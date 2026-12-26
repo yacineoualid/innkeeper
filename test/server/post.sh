@@ -56,6 +56,10 @@
 #       a message arrived at the other provider, signed, from that address
 #   post.sh post-listed NAME UID on|off
 #       Spamhaus has the server's address on its list, or has it no longer
+#   post.sh post-suspended NAME UID DOMAIN BOX PASSWORD
+#       the project is suspended: nobody signs in to the mailbox, and mail comes in
+#   post.sh post-resumed NAME UID DOMAIN BOX PASSWORD
+#       it goes on, and what came meanwhile is there
 #   post.sh post-unlisted NAME UID
 #       no list of senders of spam has it; dns.sh begins with that
 #   post.sh post-php NAME UID DOMAIN SITE-DOMAIN FOLDER
@@ -111,7 +115,7 @@ die() {
 	exit 2
 }
 usage() {
-	sed -n '9,82p' "$0" >&2
+	sed -n '9,86p' "$0" >&2
 	exit 2
 }
 
@@ -294,6 +298,33 @@ print('AUTH offered' if s.has_extn('auth') else 'AUTH not offered', s.docmd('AUT
 	for s in "by 465" "by 587" "as info"; do
 		if within 30 arrived "$s"; then ok "\"$s\" arrived"; else fail "\"$s\" did not arrive"; fi
 	done
+}
+
+# came_in USER: how many messages have come in while the project was suspended.
+came_in() { doveadm search -u "$1" mailbox INBOX subject "while suspended" 2>/dev/null | wc -l; }
+
+post_suspended() {
+	(($# == 3)) || usage
+	local user="$2@$1" password=$3 before
+	says "signing in to $user" "refused: *" "$(program "$user" "$password" count INBOX)"
+	says "sending from it" "refused: *" "$(message "$user" olga@far.iktest "while suspended" | program "$user" "$password" send 465 "$user" olga@far.iktest)"
+	local page
+	page=$(curl -sS --noproxy '*' --cacert "$pebble_root" --max-time 20 -w ' %{http_code}' --resolve "webmail.$1:443:127.0.0.1" "https://webmail.$1/" 2>&1 | tr '\n' ' ') || true
+	says "webmail.$1" "*not available* 503" "$page"
+	before=$(came_in "$user")
+	says "others write to $user" taken "$(writes x@far.iktest "$user" "while suspended")"
+	came() { [[ $(came_in "$user") == $((before + 1)) ]]; }
+	if within 60 came; then ok "it is in the mailbox"; else fail "it did not come: $(mailq | tail -5)"; fi
+}
+
+post_resumed() {
+	(($# == 3)) || usage
+	local user="$2@$1" password=$3
+	signs_in() { [[ $(program "$user" "$password" count INBOX) =~ ^[1-9][0-9]*$ ]]; }
+	if within 60 signs_in; then ok "$user signs in again"; else fail "signing in to $user: $(program "$user" "$password" count INBOX)"; fi
+	if (($(came_in "$user") > 0)); then ok "what came meanwhile is there"; else fail "what came meanwhile is not there"; fi
+	says "sending from it" taken "$(message "$user" olga@far.iktest "after all" | program "$user" "$password" send 465 "$user" olga@far.iktest)"
+	if within 30 arrived "after all"; then ok "it arrived"; else fail "it did not arrive: $(mailq | tail -5)"; fi
 }
 
 post_signed() {
@@ -842,6 +873,8 @@ post-full) post_full "$@" ;;
 post-programs) post_programs "$@" ;;
 post-signed) post_signed "$@" ;;
 post-first) post_first "$@" ;;
+post-suspended) post_suspended "$@" ;;
+post-resumed) post_resumed "$@" ;;
 post-forward) post_forward "$@" ;;
 post-projects) post_projects "$@" ;;
 post-attacks) post_attacks "$@" ;;

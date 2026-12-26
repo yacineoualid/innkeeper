@@ -496,6 +496,7 @@ For the owner besides, whenever it suits:
   - The edge shows a page of its own for its sites, with the status 503. Its mailboxes have no password that fits, what was signed in there is signed out, and mail comes in.
   - What its people may do is decided in `internal/access`: they keep the permissions to see. A test calls all methods of the contract as the owner of a suspended project: 108 are refused, and the 39 that read answer.
   - Nightly backups rest, so that a bad state does not push out the good ones.
+- P2 slice 12, third pull request: **the pages for it** ([guide](admin/suspending.md)). The console's list of hosting accounts has a search, shows only the suspended, those at their limits or not in order, and does something to several at once: suspend them, let them go on, or give them a plan. A project's page says why it is suspended, to its people too, and lets staff suspend it or let it go on. In the long browser test, the whole project is suspended and goes on (`suspend.sh`, `post.sh post-suspended`).
 
 ## Next
 

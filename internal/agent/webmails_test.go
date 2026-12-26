@@ -73,8 +73,8 @@ func TestWebmails(t *testing.T) {
 	}
 	alice.GetAccount().Held = false
 	alice.GetAccount().Suspended = true
-	if s.serveMail(t.Context()); hosts() != "" {
-		t.Errorf("suspended: %q", hosts())
+	if s.serveMail(t.Context()); hosts() != "" || len(web.webmail) != 0 || !slices.ContainsFunc(edge.routes, func(r edgeapi.Route) bool { return r.Host == "webmail.example.com" && r.Suspended && r.Lock != "" }) {
+		t.Errorf("suspended: %q, %+v, %+v", hosts(), web.webmail, edge.routes)
 	}
 	alice.GetAccount().Suspended = false
 

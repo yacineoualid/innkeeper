@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { useQuery } from "@connectrpc/connect-query";
-import { type Account, AccountState, HostingService } from "@innkeeper/api";
-import { Badge, Button, Card, Notice, SelectField } from "@innkeeper/ui";
+import { type Account, AccountState, HostingService, PlanService } from "@innkeeper/api";
+import { Badge, Button, Card, Checkbox, Field, Notice, SelectField } from "@innkeeper/ui";
 import { Link } from "@tanstack/react-router";
 import { RefreshCw } from "lucide-react";
 import { useState } from "react";
@@ -17,13 +17,16 @@ import {
   describeState,
   hasProblem,
   isDiskLimitIdle,
+  isShown,
   refreshInterval,
+  type Shown,
   stateDetail,
 } from "../../lib/hosting.ts";
 import { limitInfo, limitName } from "../../lib/plans.ts";
 import { useHasPlans } from "../plans/PlanChoice.tsx";
 import { ProjectLimits } from "./ProjectLimits.tsx";
 import { KeepAccount, RemoveAccount } from "./RemoveAccount.tsx";
+import { PlanAccounts, ResumeAccounts, SuspendAccounts, Suspended } from "./Suspend.tsx";
 
 /** The hosting accounts, with changes and removal for managers. */
 export function AccountList({ canManage }: { canManage: boolean }) {
@@ -33,26 +36,52 @@ export function AccountList({ canManage }: { canManage: boolean }) {
     { refetchInterval: (query) => refreshInterval(query.state.data?.accounts ?? []) },
   );
   const [order, setOrder] = useState<"name" | "disk" | "limits">("name");
+  const [search, setSearch] = useState("");
+  const [shown, setShown] = useState<Shown>("all");
+  const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
   const all = data?.accounts ?? [];
   const measured = all.some((a) => a.disk);
   const atLimits = all.some((a) => a.reached.length > 0);
+  const found = all.filter((a) => isShown(a, shown, search));
   const accounts =
     order === "disk" && measured
-      ? byDiskSpace(all)
+      ? byDiskSpace(found)
       : order === "limits" && atLimits
-        ? all.toSorted((a, b) => b.reached.length - a.reached.length)
-        : all;
+        ? found.toSorted((a, b) => b.reached.length - a.reached.length)
+        : found;
+  const several = all.length > 1;
 
   return (
     <Card title="Accounts">
       <div className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-fg-muted">
-            {accounts.length > 0 &&
-              `${accounts.length} ${accounts.length === 1 ? "account" : "accounts"}`}
+            {all.length > 0 &&
+              `${found.length < all.length ? `${found.length} of ` : ""}${all.length} ${all.length === 1 ? "account" : "accounts"}`}
           </p>
           <div className="flex flex-wrap items-end gap-3">
-            {(measured || atLimits) && all.length > 1 && (
+            {several && (
+              <>
+                <Field
+                  label="Search"
+                  type="search"
+                  placeholder="Name, customer or plan"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                />
+                <SelectField
+                  label="Show"
+                  value={shown}
+                  onChange={(e) => setShown(e.target.value as Shown)}
+                >
+                  <option value="all">All</option>
+                  <option value="suspended">Suspended</option>
+                  <option value="limits">At their limits</option>
+                  <option value="problems">Not in order</option>
+                </SelectField>
+              </>
+            )}
+            {(measured || atLimits) && several && (
               <SelectField
                 label="Sort by"
                 value={order}
@@ -74,10 +103,16 @@ export function AccountList({ canManage }: { canManage: boolean }) {
         </div>
         {error && <Notice tone="danger">{errorMessage(error)}</Notice>}
         {isPending && <p className="text-fg-muted">Loading…</p>}
-        {data && accounts.length === 0 && (
+        {data && all.length === 0 && (
           <p className="text-fg-muted">
             No hosting accounts yet.{canManage && " Create one below."}
           </p>
+        )}
+        {all.length > 0 && accounts.length === 0 && (
+          <p className="text-fg-muted">None of the accounts is like that.</p>
+        )}
+        {canManage && several && accounts.length > 0 && (
+          <Several shown={accounts} chosen={chosen} onChoose={setChosen} />
         )}
         {accounts.length > 0 && (
           <ul aria-label="Hosting accounts" className="divide-y divide-line">
@@ -88,6 +123,15 @@ export function AccountList({ canManage }: { canManage: boolean }) {
                 backedUp={data?.backedUp ?? false}
                 canManage={canManage}
                 onChange={refetch}
+                chosen={several && canManage ? chosen.has(a.id) : undefined}
+                onChoose={(yes) =>
+                  setChosen((now) => {
+                    const next = new Set(now);
+                    if (yes) next.add(a.id);
+                    else next.delete(a.id);
+                    return next;
+                  })
+                }
               />
             ))}
           </ul>
@@ -97,18 +141,82 @@ export function AccountList({ canManage }: { canManage: boolean }) {
   );
 }
 
+/** Does something to all accounts that are chosen among those shown (ADR-0044, decision 9). */
+function Several({
+  shown,
+  chosen,
+  onChoose,
+}: {
+  shown: Account[];
+  chosen: ReadonlySet<string>;
+  onChoose: (ids: ReadonlySet<string>) => void;
+}) {
+  const [what, setWhat] = useState<"suspend" | "resume" | "plan">();
+  const hasPlans = useHasPlans();
+  const plans = useQuery(PlanService.method.listPlans, {}, { enabled: hasPlans }).data?.plans ?? [];
+  // One that a search hides is not changed unseen.
+  const accounts = shown.filter((a) => chosen.has(a.id) && canChange(a));
+  const suspended = accounts.filter((a) => a.suspension);
+  const running = accounts.filter((a) => !a.suspension);
+  const done = () => {
+    setWhat(undefined);
+    onChoose(new Set());
+  };
+  return (
+    <fieldset className="flex flex-col gap-3 rounded-md border border-line p-3">
+      <legend className="sr-only">Several accounts at once</legend>
+      <div className="flex flex-wrap items-center gap-3">
+        <Checkbox
+          label={accounts.length > 0 ? `${accounts.length} chosen` : "Choose all"}
+          aria-label="Choose all that are shown"
+          checked={accounts.length === shown.length}
+          onChange={(e) => {
+            setWhat(undefined);
+            onChoose(new Set(e.target.checked ? shown.map((a) => a.id) : []));
+          }}
+        />
+        {accounts.length > 0 && !what && (
+          <>
+            {running.length > 0 && (
+              <Button onClick={() => setWhat("suspend")}>Suspend {running.length}…</Button>
+            )}
+            {suspended.length > 0 && (
+              <Button onClick={() => setWhat("resume")}>Let {suspended.length} go on…</Button>
+            )}
+            {plans.length > 0 && <Button onClick={() => setWhat("plan")}>Give a plan…</Button>}
+          </>
+        )}
+      </div>
+      {what === "suspend" && running.length > 0 && (
+        <SuspendAccounts accounts={running} onDone={done} />
+      )}
+      {what === "resume" && suspended.length > 0 && (
+        <ResumeAccounts accounts={suspended} onDone={done} />
+      )}
+      {what === "plan" && accounts.length > 0 && (
+        <PlanAccounts accounts={accounts} plans={plans} onDone={done} />
+      )}
+    </fieldset>
+  );
+}
+
 function AccountItem({
   account,
   backedUp,
   canManage,
   onChange,
+  chosen,
+  onChoose,
 }: {
   account: Account;
   backedUp: boolean;
   canManage: boolean;
   onChange: () => Promise<unknown>;
+  /** Undefined where nobody can choose. */
+  chosen: boolean | undefined;
+  onChoose: (chosen: boolean) => void;
 }) {
-  const [mode, setMode] = useState<"view" | "edit" | "remove">("view");
+  const [mode, setMode] = useState<"view" | "edit" | "remove" | "suspend" | "resume">("view");
   const hasPlans = useHasPlans();
   const { label, tone } = describeState(account.state);
   const detail = stateDetail(account);
@@ -118,12 +226,23 @@ function AccountItem({
   return (
     <li className="flex flex-col gap-2 py-3">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="font-medium break-words">{account.name}</p>
-          <p className="text-xs text-fg-muted">
-            {account.customerName && `${account.customerName} · `}
-            UID {account.uid} · {account.nodeName || "No server"} · {account.home}
-          </p>
+        <div className="flex min-w-0 items-start gap-3">
+          {chosen !== undefined && (
+            <input
+              type="checkbox"
+              aria-label={`Choose ${account.name}`}
+              checked={chosen}
+              onChange={(e) => onChoose(e.target.checked)}
+              className="mt-1 size-4 shrink-0 accent-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+            />
+          )}
+          <div className="min-w-0">
+            <p className="font-medium break-words">{account.name}</p>
+            <p className="text-xs text-fg-muted">
+              {account.customerName && `${account.customerName} · `}
+              UID {account.uid} · {account.nodeName || "No server"} · {account.home}
+            </p>
+          </div>
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <Badge tone={tone}>{label}</Badge>
@@ -136,6 +255,16 @@ function AccountItem({
                   aria-label={`Change the limits of ${account.name}`}
                 >
                   Change limits
+                </Button>
+              )}
+              {!serverGone && (
+                <Button
+                  onClick={() => setMode(account.suspension ? "resume" : "suspend")}
+                  aria-label={
+                    account.suspension ? `Let ${account.name} go on` : `Suspend ${account.name}`
+                  }
+                >
+                  {account.suspension ? "Let it go on" : "Suspend"}
                 </Button>
               )}
               <Button
@@ -180,6 +309,11 @@ function AccountItem({
         ) : (
           <p className="text-xs text-fg-muted">{detail}</p>
         ))}
+      <Suspended account={account} />
+      {mode === "suspend" && (
+        <SuspendAccounts accounts={[account]} onDone={() => setMode("view")} />
+      )}
+      {mode === "resume" && <ResumeAccounts accounts={[account]} onDone={() => setMode("view")} />}
       {mode === "edit" && (
         <ProjectLimits
           account={account}

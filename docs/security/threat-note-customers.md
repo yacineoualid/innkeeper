@@ -4,6 +4,7 @@ Until P2, everybody who could sign in worked for the host. Since [ADR-0034](../a
 - whose project a call is about (`internal/auth/projects.go`, `internal/access`), customers and their people (`internal/customers`), guests;
 - projects that customers make themselves (`internal/hosting/places.go`), and a personal server that lets customers in (`internal/setup/customers.go`);
 - domains beside those of others (`internal/hosting/beside.go`);
+- projects that the staff suspend ([ADR-0044](../adr/0044-suspending-a-project.md), `internal/hosting/suspend.go`, `internal/agent/held.go`);
 - the way back in by email (`internal/identity/backin.go`), and who gets which notices (`internal/notices`);
 - staff who look at the panel as a customer sees it (`internal/auth/look.go`).
 
@@ -45,6 +46,17 @@ Who attacks: a customer or one of their people, a guest, somebody who was one, w
 | Many visitors on one project's slow pages take Apache's workers from all | Each project has places with Apache, at most as many as its plan says | `TestPHPShare`, `TestEdgePlaces`, `TestCacheAndPlaces`; `share.sh share-visitors` |
 | A customer adds hundreds of domains, and uses up the certificates of all | At most 20 new domains within an hour in a project. Removing some makes no room | `TestNewDomainsAnHour` |
 | A customer keeps the control plane busy with calls | Each person who is not on the staff may make 200 calls at once, and 20 a second after that. Terminals and uploads have limits of their own | `TestPeopleLimit` |
+
+### Suspended projects
+
+| Threat | Mitigation | Test |
+|---|---|---|
+| A project that was broken into goes on attacking others, through a program that nobody knows of, or one that starts again by itself | The agent stops the project's systemd slice, in which all its processes live, containers and sessions over SSH too, and kills what its user runs outside it. What starts by itself is taken out before: its units, its timers and its PHP pool. If something does not end, the project shows as failed, and it is tried again | `TestSuspendedAccount`, `TestSuspendedProcess`; `suspend.sh suspended` looks for 15 seconds whether anything comes back |
+| Its people go on by a way that nobody thought of, or let it go on themselves | In a suspended project, customers and guests have the permissions to see and no others. It is decided in the one place that every method and every open terminal, upload and download asks. Suspending and letting go on are for staff who may manage projects, with a fresh passkey | `TestSuspendedProject` calls the whole contract as its owner; `TestAccess` |
+| Spam goes on from its mailboxes | No password fits any more. Whoever is signed in is signed out, and `ik-mail` refuses what they send, message by message | `TestClosed`; `post.sh post-suspended` |
+| Its good backups are pushed out by bad ones | Nightly backups rest. One by hand pushes out none | `TestMissingBackups` |
+| Visitors learn what the host and the customer have to settle | The page for visitors says that the site is not available, and nothing else. The reason goes to the project's people. Who of the staff did it is for the staff only | `TestClosedSite`, `Suspend.test.tsx`; `suspend.sh suspended` |
+| Somebody with a passkey of the staff's stops all customers | Accepted, as they could remove the projects too. It asks for a passkey used in the last 10 minutes, is in the audit log, and is undone in a minute | `TestSuspend`, `TestConsoleRules` |
 
 ### People
 

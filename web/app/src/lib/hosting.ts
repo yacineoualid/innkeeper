@@ -97,6 +97,37 @@ export function stateDetail(account: Account): string | undefined {
   }
 }
 
+/** Which accounts a list shows. */
+export type Shown = "all" | "suspended" | "limits" | "problems";
+
+/** Whether an account is one of those that a list shows, and has all words of a search in its name or its customer's. */
+export function isShown(account: Account, shown: Shown, search: string): boolean {
+  const words = search.toLowerCase().split(/\s+/).filter(Boolean);
+  const text = `${account.name} ${account.customerName} ${account.planName} ${account.nodeName}`;
+  if (!words.every((w) => text.toLowerCase().includes(w))) return false;
+  switch (shown) {
+    case "all":
+      return true;
+    case "suspended":
+      return !!account.suspension;
+    case "limits":
+      return account.reached.length > 0;
+    case "problems":
+      return (
+        hasProblem(account) ||
+        account.removalProblem !== "" ||
+        account.state === AccountState.DATA_MISSING ||
+        account.state === AccountState.SERVER_REMOVED
+      );
+  }
+}
+
+/** The names of accounts in a sentence, or how many they are. */
+export function describeNames(accounts: Pick<Account, "name">[]): string {
+  const [only] = accounts;
+  return accounts.length === 1 && only ? only.name : `${accounts.length} projects`;
+}
+
 /** Whether an account's server reported a problem. */
 export function hasProblem(account: Account): boolean {
   return account.state === AccountState.DEGRADED || account.state === AccountState.FAILED;
