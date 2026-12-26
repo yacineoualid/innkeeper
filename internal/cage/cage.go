@@ -23,6 +23,7 @@ import (
 	"maps"
 	"os"
 	"path"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -87,6 +88,9 @@ var shared = []string{"/opt/innkeeper/runtimes", "/opt/remi", "/etc/opt/remi"}
 // connecting to a socket needs no write access to its mount.
 var sockets = []string{"/run/mysqld", "/run/postgresql"}
 
+// Sendmail is the program by which the projects' programs send mail (ADR-0037).
+const Sendmail = "/usr/libexec/innkeeper/sendmail"
+
 // oldSocket is where programs on AlmaLinux look for MariaDB's socket: a link
 // into one of the folders above, which the cage has too. A cage that showed the
 // socket itself would keep the one of before when MariaDB restarts.
@@ -134,6 +138,13 @@ func Build(a Account, cmd []string, o Options) (*Plan, error) {
 
 	// The system, read-only.
 	add("--ro-bind", "/usr", "/usr")
+	// The mail server's own sendmail cannot work here, and Innkeeper's sends as
+	// the project (ADR-0037).
+	if to, err := filepath.EvalSymlinks(path.Join(root, "/usr/sbin/sendmail")); err == nil {
+		if in := path.Join("/", strings.TrimPrefix(to, path.Clean(root))); strings.HasPrefix(in, "/usr/") {
+			add("--ro-bind-try", Sendmail, in)
+		}
+	}
 	for _, d := range topLinks {
 		hostPath := path.Join(root, d)
 		if target, err := os.Readlink(hostPath); err == nil {

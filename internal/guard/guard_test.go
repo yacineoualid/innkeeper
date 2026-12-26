@@ -150,6 +150,34 @@ func (h *harness) sync() {
 	}
 }
 
+// Mailboxes are counted apart, and with more patience: phones try by themselves.
+func TestMailSignIns(t *testing.T) {
+	h := newHarness(t)
+	h.record(&agentv1.SignInAttempts{Address: stranger, MailFailed: 29})
+	h.fail(stranger, 4)
+	if got := h.bans(); got != "" {
+		t.Errorf("after 29 wrong passwords, and 4 over SSH: %s", got)
+	}
+	h.record(&agentv1.SignInAttempts{Address: stranger, MailFailed: 1})
+	b := h.get().GetBans()
+	if len(b) != 1 || b[0].GetFailures() != 30 || b[0].GetServer() != "web-2" || b[0].GetService() != guardv1.SignInService_SIGN_IN_SERVICE_MAIL {
+		t.Fatalf("after 30: %v", b)
+	}
+	h.sync()
+	if s, _ := h.spec(h.other); len(s.GetPorts()) != 0 {
+		t.Errorf("a server without mail closes %v", s.GetPorts())
+	}
+	if _, err := h.st.Pool().Exec(bg, `WITH a AS (INSERT INTO hosting_accounts (name, node_id, cpu_percent, memory_bytes, processes, created_at, updated_at)
+		VALUES ('shop', $1, 100, 1073741824, 100, now(), now()) RETURNING id)
+		INSERT INTO mail_domains (account_id, name, selector, public_key, private_key, created_at, updated_at) SELECT id, 'example.com', 'ik1', 'p', 'x', now(), now() FROM a`, h.other); err != nil {
+		t.Fatal(err)
+	}
+	h.sync()
+	if s, _ := h.spec(h.other); fmt.Sprint(s.GetPorts()) != "[465 587 993 995]" {
+		t.Errorf("a server with mail closes %v", s.GetPorts())
+	}
+}
+
 func TestBans(t *testing.T) {
 	h := newHarness(t)
 	h.fail(stranger, 2)

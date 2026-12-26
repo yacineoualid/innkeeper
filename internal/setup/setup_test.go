@@ -453,6 +453,67 @@ func TestEmailRelay(t *testing.T) {
 	}
 }
 
+func TestRelayOfProjects(t *testing.T) {
+	h := newHarness(t)
+	pub := &fakePublisher{}
+	h.svc.cfg.Events = pub
+	password := func(p string) *setupv1.SetupSecrets { return &setupv1.SetupSecrets{SmtpPassword: &p} }
+	answers := func(change func(*setupv1.EmailRelay)) *setupv1.SetupAnswers {
+		e := &setupv1.EmailRelay{Host: "relay.example.com", Sender: "panel@example.com", User: "panel"}
+		if change != nil {
+			change(e)
+		}
+		return &setupv1.SetupAnswers{Email: e}
+	}
+	relay := func() *ProjectsRelay {
+		t.Helper()
+		r, err := RelayOfProjects(bg, h.st.Queries())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	for name, tc := range map[string]struct {
+		change func(*setupv1.EmailRelay)
+		want   string
+	}{
+		"by its address":  {func(e *setupv1.EmailRelay) { e.Host, e.Projects = "192.0.2.7", true }, "Relay: enter the relay's name"},
+		"nonsense in SPF": {func(e *setupv1.EmailRelay) { e.Spf = "include:relay.example.com; drop" }, "What SPF needs: enter what"},
+		"no relay":        {func(e *setupv1.EmailRelay) { *e = setupv1.EmailRelay{Projects: true} }, "Relay: enter the relay's host name"}, //nolint:govet // a new one
+	} {
+		if _, err := h.save(answers(tc.change), 0, password("s3cret")); connect.CodeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	h.mustSave(answers(nil), 0, password("s3cret"))
+	if r := relay(); r != nil {
+		t.Errorf("a relay for Innkeeper's own emails takes the projects', too: %+v", r)
+	}
+	st := h.mustSave(answers(func(e *setupv1.EmailRelay) {
+		e.Projects, e.Spf = true, "v=spf1 include:relay.example.com ip4:192.0.2.0/24 include:relay.example.com ~all"
+	}), 0, nil)
+	if got := st.GetAnswers().GetEmail().GetSpf(); got != "include:relay.example.com ip4:192.0.2.0/24" {
+		t.Errorf("kept %q of the record", got)
+	}
+	r := relay()
+	if r == nil || r.Host != "relay.example.com" || r.Port != 587 || r.User != "panel" || len(r.SPF) != 2 {
+		t.Fatalf("the relay %+v", r)
+	}
+	if b, err := h.keyring.Open(r.Password, r.AAD); err != nil || string(b) != "s3cret" {
+		t.Errorf("its password: %q, %v", b, err)
+	}
+	// Whoever has a copy of the password has to hear of a new one.
+	before := len(pub.got)
+	h.mustSave(st.GetAnswers(), 0, password("another"))
+	if len(pub.got) != before+1 || pub.got[before].Data["changed"] != "email" {
+		t.Errorf("after a new password alone: %v", pub.got[before:])
+	}
+	h.mustSave(st.GetAnswers(), 0, nil)
+	if len(pub.got) != before+1 {
+		t.Errorf("after nothing: %v", pub.got[before+1:])
+	}
+}
+
 func TestTryWatchdog(t *testing.T) {
 	h := newHarness(t)
 	var called []string

@@ -993,7 +993,13 @@ type EmailRelay struct {
 	// The address that the emails are from, which the relay must allow.
 	Sender string `protobuf:"bytes,3,opt,name=sender,proto3" json:"sender,omitempty"`
 	// Empty for a relay that asks for none.
-	User          string `protobuf:"bytes,4,opt,name=user,proto3" json:"user,omitempty"`
+	User string `protobuf:"bytes,4,opt,name=user,proto3" json:"user,omitempty"`
+	// The mail of the projects' domains goes out through it, too, and not straight to
+	// others (ADR-0037, decision 19). The relay must allow all of their domains.
+	Projects bool `protobuf:"varint,5,opt,name=projects,proto3" json:"projects,omitempty"`
+	// What the relay's provider says that a domain's SPF record needs then, such as
+	// "include:mailgun.org"; empty if nothing.
+	Spf           string `protobuf:"bytes,6,opt,name=spf,proto3" json:"spf,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1052,6 +1058,20 @@ func (x *EmailRelay) GetSender() string {
 func (x *EmailRelay) GetUser() string {
 	if x != nil {
 		return x.User
+	}
+	return ""
+}
+
+func (x *EmailRelay) GetProjects() bool {
+	if x != nil {
+		return x.Projects
+	}
+	return false
+}
+
+func (x *EmailRelay) GetSpf() string {
+	if x != nil {
+		return x.Spf
 	}
 	return ""
 }
@@ -3036,13 +3056,15 @@ const file_innkeeper_setup_v1_setup_proto_rawDesc = "" +
 	"\x04done\x18\t \x03(\x0e2\x1d.innkeeper.setup.v1.SetupStepR\x04done\x124\n" +
 	"\x05email\x18\n" +
 	" \x01(\v2\x1e.innkeeper.setup.v1.EmailRelayR\x05email\x12!\n" +
-	"\fwatchdog_url\x18\v \x01(\tR\vwatchdogUrl\"`\n" +
+	"\fwatchdog_url\x18\v \x01(\tR\vwatchdogUrl\"\x8e\x01\n" +
 	"\n" +
 	"EmailRelay\x12\x12\n" +
 	"\x04host\x18\x01 \x01(\tR\x04host\x12\x12\n" +
 	"\x04port\x18\x02 \x01(\rR\x04port\x12\x16\n" +
 	"\x06sender\x18\x03 \x01(\tR\x06sender\x12\x12\n" +
-	"\x04user\x18\x04 \x01(\tR\x04user\"\x9e\x02\n" +
+	"\x04user\x18\x04 \x01(\tR\x04user\x12\x1a\n" +
+	"\bprojects\x18\x05 \x01(\bR\bprojects\x12\x10\n" +
+	"\x03spf\x18\x06 \x01(\tR\x03spf\"\x9e\x02\n" +
 	"\x0eServerIdentity\x12\x1a\n" +
 	"\bhostname\x18\x01 \x01(\tR\bhostname\x12\x1f\n" +
 	"\vpublic_ipv4\x18\x02 \x01(\tR\n" +

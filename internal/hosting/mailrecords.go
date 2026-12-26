@@ -23,6 +23,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/hosting/post"
 	"github.com/yacineoualid/innkeeper/internal/hosting/zone"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
+	"github.com/yacineoualid/innkeeper/internal/setup"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
@@ -76,6 +77,10 @@ func putZoneMail(ctx context.Context, q *db.Queries, id uuid.UUID, domain string
 		return false, err
 	}
 	var want []db.ZoneMailRow
+	relay, err := relaySPF(ctx, q)
+	if err != nil {
+		return false, err
+	}
 	for _, d := range domains {
 		host, _, err := mailServerOf(ctx, q, d.NodeID)
 		if err != nil {
@@ -84,7 +89,7 @@ func putZoneMail(ctx context.Context, q *db.Queries, id uuid.UUID, domain string
 		if host == "" {
 			continue
 		}
-		for _, w := range post.Records(d.Name, host, d.Selector, d.PublicKey) {
+		for _, w := range post.Records(d.Name, host, relay, d.Selector, d.PublicKey) {
 			name, ok := zone.Relative(domain, w.Name)
 			if !ok || len(inTheWay(records, w, name)) > 0 || w.Type == "CNAME" && slices.ContainsFunc(sites, func(s db.ZoneSitesRow) bool { return s.Name == w.Name }) {
 				continue
@@ -169,6 +174,16 @@ func (s *Service) syncMailZones(ctx context.Context, e jobs.Event) error {
 	return nil
 }
 
+// relaySPF is what an SPF record needs for the relay by which the projects' mail goes
+// out; nothing if it goes straight to others.
+func relaySPF(ctx context.Context, q *db.Queries) ([]string, error) {
+	r, err := setup.RelayOfProjects(ctx, q)
+	if err != nil || r == nil {
+		return nil, err
+	}
+	return r.SPF, nil
+}
+
 // mailRecordsWithin is for how long the DNS may take for all of a domain's records.
 const mailRecordsWithin = 15 * time.Second
 
@@ -196,8 +211,12 @@ func (h mailHandler) ListMailRecords(ctx context.Context, req *hostingv1.ListMai
 	if host == "" {
 		return nil, noMailHere(ctx, why)
 	}
+	relay, err := relaySPF(ctx, q)
+	if err != nil {
+		return nil, h.s.fail(ctx, "read the relay's settings", err)
+	}
 	out := &hostingv1.ListMailRecordsResponse{}
-	wanted := post.Records(d.Name, host, d.Selector, d.PublicKey)
+	wanted := post.Records(d.Name, host, relay, d.Selector, d.PublicKey)
 	for _, w := range wanted {
 		out.Records = append(out.Records, &hostingv1.MailRecord{Purpose: hostingv1.MailRecordPurpose(w.Purpose), Name: w.Name, Type: w.Type, Data: w.Data}) //nolint:gosec // a few
 	}
@@ -207,17 +226,17 @@ func (h mailHandler) ListMailRecords(ctx context.Context, req *hostingv1.ListMai
 	}
 	if err == nil {
 		out.Zone, out.ZoneUsed = z.Zone.Name, z.Zone.Leads == leadsHere || z.Zone.Leads == leadsPartly
-		if err := h.inZone(ctx, q, z.Zone, wanted, out.Records); err != nil {
+		if err := h.inZone(ctx, q, z.Zone, post.Senders(host, relay), wanted, out.Records); err != nil {
 			return nil, h.s.fail(ctx, "read a zone's records", err)
 		}
 	}
-	h.lookUp(ctx, d.Name, host, wanted, out.Records)
+	h.lookUp(ctx, d.Name, host, relay, wanted, out.Records)
 	return out, nil
 }
 
 // inZone says which of the records a zone here has by itself, and which of its own
 // are in their place.
-func (h mailHandler) inZone(ctx context.Context, q *db.Queries, z db.Zone, wanted []post.Record, out []*hostingv1.MailRecord) error {
+func (h mailHandler) inZone(ctx context.Context, q *db.Queries, z db.Zone, senders []string, wanted []post.Record, out []*hostingv1.MailRecord) error {
 	records, err := zoneHandler(h).version(ctx, q, z.ID, z.Version)
 	if err != nil {
 		return err
@@ -235,7 +254,7 @@ func (h mailHandler) inZone(ctx context.Context, q *db.Queries, z db.Zone, wante
 		for _, r := range inTheWay(records, w, name) {
 			out[i].InTheWay = append(out[i].InTheWay, r.Type+" "+r.Data)
 			if w.Purpose == post.SPF && r.Type == "TXT" {
-				out[i].Data = post.AddSPF(r.Data, strings.TrimPrefix(strings.Fields(w.Data)[1], "a:"))
+				out[i].Data = post.AddSPF(r.Data, senders)
 			}
 		}
 	}
@@ -243,7 +262,7 @@ func (h mailHandler) inZone(ctx context.Context, q *db.Queries, z db.Zone, wante
 }
 
 // lookUp asks the DNS what others find.
-func (h mailHandler) lookUp(ctx context.Context, domain, host string, wanted []post.Record, out []*hostingv1.MailRecord) {
+func (h mailHandler) lookUp(ctx context.Context, domain, host string, relay []string, wanted []post.Record, out []*hostingv1.MailRecord) {
 	ctx, cancel := context.WithTimeout(ctx, mailRecordsWithin)
 	defer cancel()
 	own, err := publicAddresses(ctx, h.s.store.Queries())
@@ -253,14 +272,14 @@ func (h mailHandler) lookUp(ctx context.Context, domain, host string, wanted []p
 	var wg sync.WaitGroup
 	for i, w := range wanted {
 		wg.Go(func() {
-			state, found, err := h.find(ctx, domain, host, w, own)
+			state, found, err := h.find(ctx, domain, host, relay, w, own)
 			if err != nil {
 				h.s.log.DebugContext(ctx, "could not look for a record of a domain with mail", "name", w.Name, "error", err)
 				return
 			}
 			out[i].State, out[i].Found = state, found
 			if w.Purpose == post.SPF && out[i].InTheWay == nil && len(found) == 1 {
-				out[i].Data = post.AddSPF(found[0], host)
+				out[i].Data = post.AddSPF(found[0], post.Senders(host, relay))
 			}
 		})
 	}
@@ -274,7 +293,7 @@ const (
 )
 
 // find looks for a record, and says what others find in its place.
-func (h mailHandler) find(ctx context.Context, domain, host string, w post.Record, own []netip.Addr) (state hostingv1.MailRecordState, found []string, err error) {
+func (h mailHandler) find(ctx context.Context, domain, host string, relay []string, w post.Record, own []netip.Addr) (state hostingv1.MailRecordState, found []string, err error) {
 	dns := h.s.cfg.MX
 	answer := func(ok bool, found []string, err error) (hostingv1.MailRecordState, []string, error) {
 		switch {
@@ -302,6 +321,10 @@ func (h mailHandler) find(ctx context.Context, domain, host string, w post.Recor
 		found, err := texts(post.IsSPF)
 		if err != nil || len(found) != 1 {
 			return answer(false, found, err)
+		}
+		if len(relay) > 0 {
+			// The relay's addresses are its provider's business.
+			return answer(post.HasSenders(found[0], relay), found, nil)
 		}
 		// Mail goes out over IPv4 (ADR-0037, decision 19).
 		for _, a := range own {
@@ -386,8 +409,12 @@ func (h mailHandler) ChangeMailRecords(ctx context.Context, req *hostingv1.Chang
 		if err != nil {
 			return err
 		}
+		relay, err := relaySPF(ctx, q)
+		if err != nil {
+			return err
+		}
 		after := slices.Clone(before)
-		for _, w := range post.Records(d.Name, host, d.Selector, d.PublicKey) {
+		for _, w := range post.Records(d.Name, host, relay, d.Selector, d.PublicKey) {
 			name, _ := zone.Relative(z.Name, w.Name)
 			switch {
 			case w.Purpose == post.MX && req.GetMx():
@@ -395,7 +422,7 @@ func (h mailHandler) ChangeMailRecords(ctx context.Context, req *hostingv1.Chang
 			case w.Purpose == post.SPF && req.GetSpf():
 				for i, r := range after {
 					if r.Type == "TXT" && r.Name == name && post.IsSPF(r.Data) {
-						after[i].Data = post.AddSPF(r.Data, host)
+						after[i].Data = post.AddSPF(r.Data, post.Senders(host, relay))
 					}
 				}
 			}

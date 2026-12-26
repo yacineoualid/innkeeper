@@ -378,6 +378,16 @@ func (s *Service) mailServerSpec(ctx context.Context, q *db.Queries, node uuid.U
 		return nil, err
 	}
 	spec.Seal = &agentv1.SealedValue{Sealed: m.Seal, Aad: mailSealAAD(node)}
+	relay, err := setup.RelayOfProjects(ctx, q)
+	if err != nil {
+		return nil, err
+	}
+	if relay != nil {
+		spec.Relay = &agentv1.MailRelay{Host: relay.Host, Port: relay.Port, User: relay.User}
+		if len(relay.Password) > 0 {
+			spec.Relay.Password = &agentv1.SealedValue{Sealed: relay.Password, Aad: relay.AAD}
+		}
+	}
 	projects, err := q.MailProjectsOnNode(ctx, node)
 	if err != nil {
 		return nil, err

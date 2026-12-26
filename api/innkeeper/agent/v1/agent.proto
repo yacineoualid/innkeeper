@@ -78,8 +78,8 @@ message ConnectRequest {
   }
 }
 
-// SignInReport is what came of attempts to sign in to the node over SSH since
-// the last report (ADR-0029, decision 12). The user names that were tried are
+// SignInReport is what came of attempts to sign in to the node over SSH, and to
+// its mailboxes, since the last report (ADR-0029, decision 12). The user names that were tried are
 // not in it: people type passwords there by mistake.
 message SignInReport {
   repeated SignInAttempts attempts = 1;
@@ -94,6 +94,9 @@ message SignInAttempts {
   bool trusted = 3;
   // The address is the node's own.
   bool own = 4;
+  // How often a password for a mailbox was wrong. Those who fail over SSH are in
+  // failed alone.
+  uint32 mail_failed = 5;
 }
 
 // MetricsReport is what the node measured since its last report (ADR-0029,

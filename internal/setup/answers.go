@@ -85,6 +85,8 @@ var labels = map[string]string{
 	"email.port":                   "Port",
 	"email.sender":                 "Sender",
 	"email.user":                   "User name",
+	"email.projects":               "Mail of the projects",
+	"email.spf":                    "What SPF needs",
 	"smtp_password":                "Password",
 	"watchdog_url":                 "Watchdog",
 }

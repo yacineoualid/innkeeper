@@ -194,6 +194,7 @@ describe("summarise", () => {
       ["Emails are from", "a@example.com"],
       ["User name", "a"],
       ["Password", "Not set"],
+      ["The projects' mail", "Straight to others"],
       ["Watchdog", "None: nobody hears of it when this server is off"],
     ]);
     expect(summarise(SetupStep.AI, a, secrets)).toEqual([

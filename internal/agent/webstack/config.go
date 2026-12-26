@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/yacineoualid/innkeeper/internal/cage"
 	"github.com/yacineoualid/innkeeper/internal/hosting/site"
 )
 
@@ -445,8 +446,9 @@ pm.max_requests = 500
 clear_env = yes
 security.limit_extensions = .php
 php_admin_value[session.save_path] = /home/%[1]s/.php/sessions
+php_admin_value[sendmail_path] = "%[7]s -t -i"
 php_admin_flag[expose_php] = off
-`, p.account, p.version, unitPrefix, name, SocketPath(p.account, p.version), p.maxChildren)
+`, p.account, p.version, unitPrefix, name, SocketPath(p.account, p.version), p.maxChildren, cage.Sendmail)
 }
 
 // socketUnit is the pool's socket: open whether or not the master runs,

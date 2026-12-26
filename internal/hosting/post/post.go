@@ -30,7 +30,10 @@ const (
 )
 
 // Ports are where others bring mail (25), and where mail programs connect.
-var Ports = []uint32{25, 465, 587, 993, 995}
+var Ports = append([]uint32{25}, SignInPorts...)
+
+// SignInPorts are those at which one can sign in.
+var SignInPorts = []uint32{465, 587, 993, 995}
 
 const (
 	// MinSize and MaxSize bound how much mail a mailbox may have, and UsualSize is

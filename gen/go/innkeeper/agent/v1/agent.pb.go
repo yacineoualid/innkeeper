@@ -950,8 +950,8 @@ func (*ConnectRequest_Metrics) isConnectRequest_Message() {}
 
 func (*ConnectRequest_SignIns) isConnectRequest_Message() {}
 
-// SignInReport is what came of attempts to sign in to the node over SSH since
-// the last report (ADR-0029, decision 12). The user names that were tried are
+// SignInReport is what came of attempts to sign in to the node over SSH, and to
+// its mailboxes, since the last report (ADR-0029, decision 12). The user names that were tried are
 // not in it: people type passwords there by mistake.
 type SignInReport struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -1006,7 +1006,10 @@ type SignInAttempts struct {
 	// Somebody who is not a hosting account signed in from there.
 	Trusted bool `protobuf:"varint,3,opt,name=trusted,proto3" json:"trusted,omitempty"`
 	// The address is the node's own.
-	Own           bool `protobuf:"varint,4,opt,name=own,proto3" json:"own,omitempty"`
+	Own bool `protobuf:"varint,4,opt,name=own,proto3" json:"own,omitempty"`
+	// How often a password for a mailbox was wrong. Those who fail over SSH are in
+	// failed alone.
+	MailFailed    uint32 `protobuf:"varint,5,opt,name=mail_failed,json=mailFailed,proto3" json:"mail_failed,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1067,6 +1070,13 @@ func (x *SignInAttempts) GetOwn() bool {
 		return x.Own
 	}
 	return false
+}
+
+func (x *SignInAttempts) GetMailFailed() uint32 {
+	if x != nil {
+		return x.MailFailed
+	}
+	return 0
 }
 
 // MetricsReport is what the node measured since its last report (ADR-0029,
@@ -15047,12 +15057,14 @@ const file_innkeeper_agent_v1_agent_proto_rawDesc = "" +
 	"\bsign_ins\x18\b \x01(\v2 .innkeeper.agent.v1.SignInReportH\x00R\asignInsB\t\n" +
 	"\amessage\"N\n" +
 	"\fSignInReport\x12>\n" +
-	"\battempts\x18\x01 \x03(\v2\".innkeeper.agent.v1.SignInAttemptsR\battempts\"n\n" +
+	"\battempts\x18\x01 \x03(\v2\".innkeeper.agent.v1.SignInAttemptsR\battempts\"\x8f\x01\n" +
 	"\x0eSignInAttempts\x12\x18\n" +
 	"\aaddress\x18\x01 \x01(\tR\aaddress\x12\x16\n" +
 	"\x06failed\x18\x02 \x01(\rR\x06failed\x12\x18\n" +
 	"\atrusted\x18\x03 \x01(\bR\atrusted\x12\x10\n" +
-	"\x03own\x18\x04 \x01(\bR\x03own\"\x8c\x01\n" +
+	"\x03own\x18\x04 \x01(\bR\x03own\x12\x1f\n" +
+	"\vmail_failed\x18\x05 \x01(\rR\n" +
+	"mailFailed\"\x8c\x01\n" +
 	"\rMetricsReport\x12;\n" +
 	"\asamples\x18\x01 \x03(\v2!.innkeeper.agent.v1.MetricsSampleR\asamples\x12>\n" +
 	"\vsite_checks\x18\x02 \x03(\v2\x1d.innkeeper.agent.v1.SiteCheckR\n" +

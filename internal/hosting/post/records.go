@@ -38,12 +38,17 @@ type Record struct {
 // settings. Thunderbird and others look there.
 func SettingsHost(domain string) string { return "autoconfig." + domain }
 
+// Senders are the parts of an SPF record that let a domain's mail go out: the
+// server, and what a relay's provider wants.
+func Senders(host string, relay []string) []string { return append([]string{"a:" + host}, relay...) }
+
 // Records are those that a domain needs whose mail is at a server: host is the
-// server's name, and selector and key are the domain's, as a Key has them.
-func Records(domain, host, selector, key string) []Record {
+// server's name, relay what the SPF record needs for a relay, and selector and key
+// are the domain's, as a Key has them.
+func Records(domain, host string, relay []string, selector, key string) []Record {
 	return []Record{
 		{MX, domain, "MX", "10 " + host + "."},
-		{SPF, domain, "TXT", "v=spf1 a:" + host + " ~all"},
+		{SPF, domain, "TXT", "v=spf1 " + strings.Join(Senders(host, relay), " ") + " ~all"},
 		{DKIM, selector + "._domainkey." + domain, "TXT", key},
 		// It asks others for nothing, and satisfies those that want one.
 		{DMARC, "_dmarc." + domain, "TXT", "v=DMARC1; p=none"},
@@ -62,10 +67,17 @@ func IsDMARC(text string) bool {
 	return strings.TrimSpace(version) == "v=DMARC1"
 }
 
-// AddSPF returns an SPF record that lets one more server send.
-func AddSPF(record, host string) string {
-	add, words := "a:"+host, strings.Fields(record)
-	if slices.Contains(words, add) || slices.Contains(words, "+"+add) {
+// HasSenders reports whether an SPF record has all these parts.
+func HasSenders(record string, senders []string) bool {
+	words := strings.Fields(record)
+	return !slices.ContainsFunc(senders, func(s string) bool { return !slices.Contains(words, s) && !slices.Contains(words, "+"+s) })
+}
+
+// AddSPF returns an SPF record that lets more servers send.
+func AddSPF(record string, senders []string) string {
+	words := strings.Fields(record)
+	add := slices.DeleteFunc(slices.Clone(senders), func(s string) bool { return HasSenders(record, []string{s}) })
+	if len(add) == 0 {
 		return record
 	}
 	// Before what ends it: "all", and "redirect", which comes after everything.
@@ -75,7 +87,7 @@ func AddSPF(record, host string) string {
 	}); i > 0 {
 		at = i
 	}
-	return strings.Join(slices.Insert(words, at, add), " ")
+	return strings.Join(slices.Insert(words, at, add...), " ")
 }
 
 // DNS is what the check of an SPF record asks; *net.Resolver is one.

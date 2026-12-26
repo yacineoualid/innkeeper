@@ -44,6 +44,11 @@ email:
   port: 587
   sender: innkeeper@example.com
   user: innkeeper@example.com
+  # Send the mail of the projects' domains through it, too, if the server cannot
+  # open port 25 to others. spf is what the relay's provider wants in the domains'
+  # SPF records.
+  projects: false
+  # spf: include:relay.example.com
 
 backups:
   # none, local, s3 or remote.

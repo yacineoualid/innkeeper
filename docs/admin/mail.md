@@ -9,7 +9,7 @@ A project can have mailboxes under its own domains, such as `anna@example.com`, 
 An administrator does this once. The first two decide whether others take your mail at all.
 
 1. **The server has a name, and its address leads back to it.** In **Settings → Server identity**, the host name is such as `host1.example.com`, with an `A` record that leads to the server. At your hoster, set the *reverse DNS* (also *PTR* or *rDNS*) of the address to the same name. Big providers [ask for that](https://support.google.com/mail/answer/81126).
-2. **Port 25 to others is open.** Many hosters close it on new servers and open it when asked. **Settings → Email** says how both are.
+2. **Port 25 to others is open.** Many hosters close it on new servers and open it when asked. **Settings → Email** says how both are. If yours stays closed, or the server's address has a bad name, use [a relay](#through-a-relay).
 3. The server needs the roles *Mail in*, *Mailboxes* and *Mail out*. The first server has all roles unless you chose others at setup.
 
 With the first domain, Innkeeper installs Postfix and Dovecot, gets a certificate for the server's name, and opens the ports 25, 465, 587, 993 and 995 in the [firewall](firewall.md). If your hoster has a firewall of its own, open them there too. If `ufw` or `firewalld` runs on the server, Innkeeper [leaves it alone](firewall.md), and the server's page has the command.
@@ -85,6 +85,31 @@ Mailboxes at big providers are strict: if much spam comes to an address that lea
 - **Each mailbox and each project can write to 500 recipients an hour.** For newsletters, use a service that is made for them.
 - **It goes out over IPv4.**
 
+### From sites and apps
+
+**A site can send without any settings and without a password.** It hands the mail to its own server, which sees which project it is from:
+
+| | |
+|---|---|
+| PHP, WordPress | `mail()` works |
+| Programs, workers, jobs, the terminal | `sendmail` works, and so does SMTP to `localhost`, port 25 or 587, with no user name and no encryption |
+| [Container apps](container-apps.md) | SMTP to `host.containers.internal` or `host.docker.internal`, port 25 |
+
+The project needs a domain under **Email** first, whether it has mailboxes or not. Without one there is no address that its mail could be from, and it is refused.
+
+**A site can write from any address of the project's domains.** Contact forms like to send as the visitor, which no big provider takes any more. Innkeeper turns that round: the mail goes out as *"Anna via example.com"* from an address of the project, with Anna under *Reply-To*. So it arrives, and an answer goes to her.
+
+A site that sends as a mailbox, with its address and a password, can do that too, like any mail program.
+
+### Through a relay
+
+A sending service, such as Mailgun or Amazon SES, or the server of your provider can bring the mail to others in place of your server. In **Settings → Email**, enter it as the [relay](setup-and-settings.md#email-relay), and choose **The projects' mail goes through it, too**.
+
+- **The relay must let you send for all domains with mail here.** Most ask you to show that a domain is yours, with a record in its DNS.
+- **What SPF needs** is what the relay's provider wants in the SPF record, such as `include:mailgun.org`. Innkeeper adds it to the domains whose DNS is here, and shows it for the others.
+- Mail within the server does not go through it, and what comes in does not either.
+- The connection is encrypted, and the relay needs a certificate for its name. Otherwise nothing is sent, and `mailq` says why.
+
 ## If something is wrong
 
 | What you see | What to do |
@@ -94,6 +119,8 @@ Mailboxes at big providers are strict: if much spam comes to an address that lea
 | "there is no certificate for … yet" | The server's name has to lead to the server, and port 80 has to be open. Until then, mail programs warn of the server |
 | A mail program says that the password is wrong | The user name is the whole address. Add a new password under **Passwords** |
 | Your mail arrives as spam | Look at the records first: all four have to be **Found**. Then test with [mail-tester.com](https://www.mail-tester.com). The address of a new server has no good name yet, which takes some weeks |
+| A site's mail is refused with "may not send mail" | Its project has no domain under **Email** yet |
+| A mail program cannot connect at all, but others can | Its address may be banned after wrong passwords: look at [Guard](guard.md) |
 | Your mail does not arrive | `mailq` on the server shows what waits, and why. "Connection timed out" to many servers means that port 25 is closed |
 | Others get "please come again" | The domain's mail does not lead here yet as Innkeeper sees it. Choose **Look again** |
 

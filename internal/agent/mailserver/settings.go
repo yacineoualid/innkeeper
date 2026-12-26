@@ -39,7 +39,8 @@ func mainConf(lay layout, s Settings, ipv6 bool) string {
 	table := func(name string) string { return "socketmap:unix:innkeeper/" + maild.TablesSocket + ":" + name }
 	relay := "relayhost =\n"
 	if r := s.Relay; r != nil {
-		relay = "relayhost = " + r.at() + "\n"
+		// Its name may be in /etc/hosts alone, as with Innkeeper's own emails.
+		relay = "relayhost = " + r.at() + "\nsmtp_host_lookup = dns, native\n"
 		if r.User != "" {
 			relay += `smtp_sasl_auth_enable = yes
 smtp_sasl_password_maps = texthash:` + relayFile + `
@@ -47,7 +48,8 @@ smtp_sasl_security_options = noanonymous
 smtp_sasl_tls_security_options = noanonymous
 `
 		}
-		if r.Port == 465 {
+		// On such a port, TLS begins at once.
+		if strings.HasSuffix(strconv.Itoa(int(r.Port)), "465") {
 			relay += "smtp_tls_wrappermode = yes\n"
 		}
 	}
@@ -56,10 +58,11 @@ smtp_sasl_tls_security_options = noanonymous
 	if ipv6 {
 		protocols = "all"
 	}
-	// A password goes to the relay only over an encrypted connection.
+	// To the relay only over an encrypted connection to the right one, as with
+	// Innkeeper's own emails: it gets a password, and everybody's mail.
 	towards := "may"
-	if s.Relay != nil && (s.Relay.User != "" || s.Relay.Port == 465) {
-		towards = "encrypt"
+	if s.Relay != nil {
+		towards = "secure"
 	}
 	return header + `compatibility_level = ` + lay.level + `
 myhostname = ` + s.Host + `
