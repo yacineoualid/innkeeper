@@ -471,6 +471,7 @@ For the owner besides, whenever it suits:
 - P2 slice 8, second pull request: **the filter for attacks**. `ik-filter` looks at requests by the rules of the OWASP Core Rule Set. It sees nothing else of the server, has no network, and uses half of the processors at most.
 - P2 slice 8, third pull request: **rules for sites** ([guide](admin/site-rules.md)). The edge leads paths elsewhere, asks for passwords, keeps addresses out, sets headers and shows a site's own pages for errors, for each kind of site. With the filter, a site first only hears of attacks, and refuses them once its owner says so. What was no attack becomes an exception with one click.
 - P2 slice 8, fourth pull request: **the checks**: the ways round a password, attacks on a real WordPress, an editor's work in it, and a flood beside another site.
+- P2 slice 9, design: [ADR-0041](adr/0041-harmful-files-and-advice.md), **harmful files, and advice**. A trial showed that ClamAV finds neither of the two shortest back doors, and that comparing with what makers published, and a few signs of our own, find both within a second.
 
 ## Next
 
