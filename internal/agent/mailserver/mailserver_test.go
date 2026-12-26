@@ -118,12 +118,12 @@ func TestEnsure(t *testing.T) {
 		{
 			noble, `debconf-set-selections /run/innkeeper/postfix.debconf
 apt-get update -q
-apt-get install -y -q --no-install-recommends -o Dpkg::Options::=--force-confold postfix dovecot-core dovecot-imapd dovecot-pop3d dovecot-lmtpd dovecot-sieve
+apt-get install -y -q --no-install-recommends -o Dpkg::Options::=--force-confold postfix dovecot-core dovecot-imapd dovecot-pop3d dovecot-lmtpd dovecot-sieve libsasl2-modules
 systemctl daemon-reload
 `, []string{"compatibility_level = 3.6", "smtp_tls_CAfile = /etc/ssl/certs/ca-certificates.crt"}, "smtp            inet  n       -       y       -       -       smtpd",
 		},
 		{
-			alma, "dnf install -y -q --setopt=install_weak_deps=False postfix dovecot dovecot-pigeonhole\n",
+			alma, "dnf install -y -q --setopt=install_weak_deps=False postfix dovecot dovecot-pigeonhole cyrus-sasl-plain\n",
 			[]string{"compatibility_level = 2", "smtp_tls_CAfile = /etc/pki/tls/certs/ca-bundle.crt"},
 			"smtp            inet  n       -       n       -       -       smtpd",
 		},
@@ -214,7 +214,7 @@ systemctl daemon-reload
 			if err := s.Ensure(t.Context(), want); !errors.As(err, &none) || strings.Count(s.run.take(), "restart postfix.service") != 1 {
 				t.Errorf("a relay: %v", err)
 			}
-			if m := s.read(t, mainFile); !strings.Contains(m, "relayhost = [smtp.relay.example]:587\nsmtp_sasl_auth_enable = yes") || !strings.Contains(m, "smtp_tls_security_level = encrypt") || strings.Contains(m, "s3cret") || !strings.Contains(s.read(t, relayFile), "[smtp.relay.example]:587 olive:s3cret\n") {
+			if m := s.read(t, mainFile); !strings.Contains(m, "relayhost = [smtp.relay.example]:587\nsmtp_host_lookup = dns, native\nsmtp_sasl_auth_enable = yes") || !strings.Contains(m, "smtp_tls_security_level = secure") || strings.Contains(m, "s3cret") || !strings.Contains(s.read(t, relayFile), "[smtp.relay.example]:587 olive:s3cret\n") {
 				t.Errorf("with a relay:\n%s", m)
 			}
 

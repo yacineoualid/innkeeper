@@ -6,7 +6,10 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"net/netip"
 	"os"
+	"regexp"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -43,15 +46,83 @@ func cleanEmail(in *setupv1.EmailRelay) (*setupv1.EmailRelay, error) {
 	if len(e.GetUser()) > maxEmail || strings.ContainsFunc(e.GetUser(), unicode.IsControl) {
 		return nil, fieldError("email.user", "enter the user name that the relay's provider gave you")
 	}
+	if e.Spf, err = cleanSPF(e.GetSpf()); err != nil {
+		return nil, err
+	}
 	switch {
-	case e.GetHost() == "" && e.GetSender() == "" && e.GetUser() == "":
+	case e.GetHost() == "" && e.GetSender() == "" && e.GetUser() == "" && !e.GetProjects():
 		return nil, nil
 	case e.GetHost() == "":
 		return nil, fieldError("email.host", "enter the relay's host name, or leave the sender and the user name empty too")
 	case e.GetSender() == "":
 		return nil, fieldError("email.sender", "enter the address that the emails are from")
 	}
+	if _, err := netip.ParseAddr(e.GetHost()); err == nil && e.GetProjects() {
+		// The mail server compares its certificate with a name alone.
+		return nil, fieldError("email.host", "enter the relay's name and not its address, for the mail of the projects")
+	}
 	return e, nil
+}
+
+// spfPart is what lets others send in an SPF record, such as include:mailgun.org.
+var spfPart = regexp.MustCompile(`^(include|a|mx|ip4|ip6|exists):[A-Za-z0-9._:/%{}-]{1,250}$`)
+
+// cleanSPF returns the parts that a relay's provider wants in an SPF record. Many
+// give a whole record to copy, of which the rest is not the relay's.
+func cleanSPF(text string) (string, error) {
+	var out []string
+	for _, w := range strings.Fields(text) {
+		w = strings.TrimPrefix(w, "+")
+		if w == "v=spf1" || strings.TrimLeft(w, "~-?") == "all" {
+			continue
+		}
+		if !spfPart.MatchString(w) {
+			return "", fieldError("email.spf", "enter what the relay's provider says, such as include:mailgun.org")
+		}
+		if !slices.Contains(out, w) {
+			out = append(out, w)
+		}
+	}
+	return strings.Join(out, " "), nil
+}
+
+// ProjectsRelay is the relay for the mail of the projects' domains. Its password is
+// sealed, for the servers.
+type ProjectsRelay struct {
+	Host string
+	Port uint32
+	User string
+	// Password is empty if there is none, and AAD goes with it.
+	Password, AAD []byte
+	// SPF are the parts that a domain's SPF record needs.
+	SPF []string
+}
+
+// RelayOfProjects returns the relay by which the mail of the projects' domains goes
+// out, or nil if it goes straight to others.
+func RelayOfProjects(ctx context.Context, q *db.Queries) (*ProjectsRelay, error) {
+	row, err := q.GetInstallation(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("read the setup answers: %w", err)
+	}
+	a, err := readAnswers(row.Answers)
+	if err != nil {
+		return nil, fmt.Errorf("read the setup answers: %w", err)
+	}
+	e := a.GetEmail()
+	if e.GetHost() == "" || !e.GetProjects() {
+		return nil, nil
+	}
+	r := &ProjectsRelay{Host: e.GetHost(), Port: uint32(relayPort(e)), User: e.GetUser(), SPF: strings.Fields(e.GetSpf())} //nolint:gosec // checked
+	if r.User == "" {
+		return r, nil
+	}
+	r.Password, err = q.GetSettingsSecret(ctx, SecretSMTP)
+	if store.IsNotFound(err) {
+		return r, nil
+	}
+	r.AAD = secretAAD(SecretSMTP)
+	return r, err
 }
 
 // checkPassword makes sure that a relay with a user name has a password, and

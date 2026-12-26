@@ -93,6 +93,7 @@ Under **Settings → Email**, or in the setup wizard:
 | Emails are from | An address that the relay lets you write from |
 | User name | Often the address itself. Empty for a relay that asks for no password, such as one in your own network that knows this server's address |
 | Password | Only with a user name. Many providers want one made for this, an **app password** |
+| The projects' mail goes through it, too | For servers that cannot send [mail of the projects' domains](mail.md#through-a-relay) by themselves |
 
 **Send a test email** sends one to your own address, through what is saved. If the relay refuses it, the page shows the relay's own words, which often say what to do.
 

@@ -74,7 +74,7 @@ func layoutOf(o OS) (layout, error) {
 	switch {
 	case o.ID == "ubuntu":
 		return layout{
-			packages: []string{"postfix", "dovecot-core", "dovecot-imapd", "dovecot-pop3d", "dovecot-lmtpd", "dovecot-sieve"},
+			packages: []string{"postfix", "dovecot-core", "dovecot-imapd", "dovecot-pop3d", "dovecot-lmtpd", "dovecot-sieve", "libsasl2-modules"},
 			apt:      true, chroot: true, level: "3.6", roots: "/etc/ssl/certs/ca-certificates.crt",
 		}, nil
 	case o.ID == "almalinux" || o.ID == "rocky" || o.ID == "rhel" || slices.Contains(o.IDLike, "rhel"):
@@ -82,7 +82,7 @@ func layoutOf(o OS) (layout, error) {
 			return layout{}, fmt.Errorf("a mail server needs Enterprise Linux 9, not %s", o.VersionID)
 		}
 		return layout{
-			packages: []string{"postfix", "dovecot", "dovecot-pigeonhole"},
+			packages: []string{"postfix", "dovecot", "dovecot-pigeonhole", "cyrus-sasl-plain"},
 			level:    "2", roots: "/etc/pki/tls/certs/ca-bundle.crt",
 		}, nil
 	}

@@ -243,6 +243,12 @@ message EmailRelay {
   string sender = 3;
   // Empty for a relay that asks for none.
   string user = 4;
+  // The mail of the projects' domains goes out through it, too, and not straight to
+  // others (ADR-0037, decision 19). The relay must allow all of their domains.
+  bool projects = 5;
+  // What the relay's provider says that a domain's SPF record needs then, such as
+  // "include:mailgun.org"; empty if nothing.
+  string spf = 6;
 }
 
 // ServerIdentity is how the installation names itself.

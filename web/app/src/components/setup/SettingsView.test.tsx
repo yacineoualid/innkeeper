@@ -175,6 +175,11 @@ describe("SettingsView", () => {
     expect(screen.queryByLabelText("Password")).toBeNull();
     fireEvent.change(screen.getByLabelText("User name"), { target: { value: "panel" } });
     fireEvent.change(screen.getByLabelText("Password"), { target: { value: "s3cret" } });
+    expect(screen.queryByLabelText("What SPF needs")).toBeNull();
+    fireEvent.click(screen.getByLabelText("The projects' mail goes through it, too"));
+    fireEvent.change(screen.getByLabelText("What SPF needs"), {
+      target: { value: "include:relay.example.com" },
+    });
     await expectAccessible(container);
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
@@ -186,7 +191,10 @@ describe("SettingsView", () => {
       port: 2525,
       sender: "panel@example.com",
       user: "panel",
+      projects: true,
+      spf: "include:relay.example.com",
     });
+    expect(screen.getByText("Goes through it, too")).toBeInTheDocument();
     expect(req.secrets?.smtpPassword).toBe("s3cret");
     expect(screen.getByText("Stored")).toBeInTheDocument();
     expect(container).not.toHaveTextContent("s3cret");

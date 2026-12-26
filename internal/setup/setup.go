@@ -538,6 +538,10 @@ func (s *Service) Save(ctx context.Context, who Actor, in Input) error {
 		}
 		changed := changedAreas(old, a)
 		if len(changed) == 0 {
+			if relayChanged {
+				// The mail servers need the new password.
+				return s.publish(ctx, tx, []string{"email"})
+			}
 			return nil
 		}
 		if slices.Contains(changed, "watchdog_url") {

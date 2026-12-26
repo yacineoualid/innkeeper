@@ -459,6 +459,32 @@ function EmailStep({ answers, update, setup, secrets, setSecrets }: StepProps) {
           }
         />
       )}
+      {e.host.trim() !== "" && (
+        <Checkbox
+          label="The projects' mail goes through it, too"
+          hint="For servers whose hoster closes port 25, or whose address has a bad name. The relay must let you send for all domains with mailboxes here."
+          checked={e.projects}
+          onChange={(ev) =>
+            update((a) => {
+              if (a.email) a.email.projects = ev.target.checked;
+            })
+          }
+        />
+      )}
+      {e.host.trim() !== "" && e.projects && (
+        <Field
+          label="What SPF needs"
+          value={e.spf}
+          onChange={(ev) =>
+            update((a) => {
+              if (a.email) a.email.spf = ev.target.value;
+            })
+          }
+          hint="What the relay's provider asks for in a domain's SPF record, such as include:relay.example.com. Innkeeper adds it to the record of every domain. Leave it empty if there is nothing."
+          autoComplete="off"
+          spellCheck={false}
+        />
+      )}
       <Field
         label="Watchdog"
         type="url"

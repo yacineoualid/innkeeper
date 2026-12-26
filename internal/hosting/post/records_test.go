@@ -48,7 +48,7 @@ func (b book) LookupNetIP(_ context.Context, _, host string) ([]netip.Addr, erro
 
 func TestRecords(t *testing.T) {
 	var got []string
-	for _, r := range Records("example.com", "host1.example.net", "ik202612", "v=DKIM1; k=rsa; p=AAAA") {
+	for _, r := range Records("example.com", "host1.example.net", nil, "ik202612", "v=DKIM1; k=rsa; p=AAAA") {
 		got = append(got, r.Name+" "+r.Type+" "+r.Data)
 	}
 	if want := `example.com MX 10 host1.example.net.
@@ -78,9 +78,22 @@ func TestAddSPF(t *testing.T) {
 		"v=spf1 a:h.example ~all":                 "v=spf1 a:h.example ~all",
 		"v=spf1  ip4:192.0.2.0/24   +a:h.example": "v=spf1  ip4:192.0.2.0/24   +a:h.example",
 	} {
-		if got := AddSPF(in, "h.example"); got != want {
+		if got := AddSPF(in, Senders("h.example", nil)); got != want {
 			t.Errorf("%q: %q, want %q", in, got, want)
 		}
+	}
+}
+
+func TestSendersOfARelay(t *testing.T) {
+	relay := Senders("h.example", []string{"include:relay.example"})
+	if got := Records("example.com", "h.example", relay[1:], "ik1", "k")[1].Data; got != "v=spf1 a:h.example include:relay.example ~all" {
+		t.Errorf("the record is %q", got)
+	}
+	if got := AddSPF("v=spf1 a:h.example -all", relay); got != "v=spf1 a:h.example include:relay.example -all" {
+		t.Errorf("with the relay: %q", got)
+	}
+	if HasSenders("v=spf1 a:h.example -all", relay) || !HasSenders("v=spf1 +include:relay.example a:h.example -all", relay) {
+		t.Error("does not see which senders a record has")
 	}
 }
 

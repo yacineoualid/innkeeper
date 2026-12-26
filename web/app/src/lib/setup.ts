@@ -338,6 +338,11 @@ export function summarise(
             ["Password", secrets?.smtpPassword ? "Stored" : "Not set"],
           );
         }
+        rows.push([
+          "The projects' mail",
+          e.projects ? "Goes through it, too" : "Straight to others",
+        ]);
+        if (e.projects && e.spf) rows.push(["What SPF needs", e.spf]);
       } else {
         rows.push(["Relay", "None: nobody is written to when something is wrong"]);
       }
