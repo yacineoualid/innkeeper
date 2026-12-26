@@ -2885,9 +2885,10 @@ test("takes, keeps and sends mail, and no more than it should", async () => {
   await expect(stopped).toBeVisible({ timeout: 60_000 });
   await expect(page.getByText(/^Within an hour, \d+ of the \d+ addresses/)).toBeVisible();
   await expect(page.getByText(/There is nobody of this name/).first()).toBeVisible();
-  await expect(page.getByLabel("Send the message that was held back, too")).toBeVisible({
-    timeout: 60_000,
-  });
+  // One that was just being delivered is held back, too.
+  await expect(
+    page.getByLabel(/^Send the (message that was|\d+ messages that were) held back, too$/),
+  ).toBeVisible({ timeout: 60_000 });
   await page.getByRole("button", { name: "Let the project send again" }).click();
   await expect(stopped).toHaveCount(0, { timeout: 60_000 });
   systemCheck("post-freed", account, uid, moved.domain, "deleted");
