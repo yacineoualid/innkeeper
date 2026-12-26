@@ -204,7 +204,7 @@ func (f *fakeWeb) LabelPrepared(dir int, name string) error {
 	return err
 }
 
-func (f *fakeWeb) StopIdle(context.Context, time.Time, func(string) (bool, int, error)) error {
+func (f *fakeWeb) StopIdle(context.Context, time.Time, func(string) (bool, string, error)) error {
 	return nil
 }
 

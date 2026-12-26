@@ -3,14 +3,15 @@
 package webstack
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
 	"io/fs"
 	"maps"
 	"os"
+	"path/filepath"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
@@ -77,7 +78,7 @@ const (
 	poolSockDir = "/run/innkeeper/php"
 	unitDir     = "/etc/systemd/system"
 	unitPrefix  = "innkeeper-php-"
-	// IdleAfter is how long a master may run without a worker before the
+	// IdleAfter is how long a master's workers may have nothing to do before the
 	// agent stops it; its socket stays, so the next request starts it.
 	IdleAfter = 15 * time.Minute
 )
@@ -429,9 +430,17 @@ func (s *Stack) fcontext(ctx context.Context, typ, spec string) error {
 	return err
 }
 
-// StopIdle stops the PHP-FPM masters that have run no worker for
-// IdleAfter. With pm = ondemand, an idle master is its only task.
-func (s *Stack) StopIdle(ctx context.Context, now time.Time, tasks func(unit string) (active bool, n int, err error)) error {
+// lastWork is what a master's workers had done when somebody last looked, and
+// since when that is all.
+type lastWork struct {
+	done  string
+	since time.Time
+}
+
+// StopIdle stops the PHP-FPM masters whose workers have done nothing for
+// IdleAfter. work says whether a unit runs, and what its workers have done: a
+// text that changes whenever one of them works.
+func (s *Stack) StopIdle(ctx context.Context, now time.Time, work func(unit string) (active bool, done string, err error)) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	units, err := os.ReadDir(s.path(unitDir))
@@ -441,57 +450,93 @@ func (s *Stack) StopIdle(ctx context.Context, now time.Time, tasks func(unit str
 		}
 		return err
 	}
-	if s.busy == nil {
-		s.busy = map[string]time.Time{}
+	if s.work == nil {
+		s.work = map[string]lastWork{}
 	}
 	var errs []error
 	for _, e := range units {
 		if !strings.HasPrefix(e.Name(), unitPrefix) || !strings.HasSuffix(e.Name(), ".service") {
 			continue
 		}
-		active, n, err := tasks(e.Name())
+		active, done, err := work(e.Name())
+		last, seen := s.work[e.Name()]
 		switch {
 		case err != nil:
 			errs = append(errs, err)
 		case !active:
-			delete(s.busy, e.Name())
-		case n > 1:
-			s.busy[e.Name()] = now
-		default:
-			last, seen := s.busy[e.Name()]
-			if !seen {
-				s.busy[e.Name()] = now
-			} else if now.Sub(last) >= IdleAfter {
-				if err := s.Run.Run(ctx, nil, "systemctl", "stop", e.Name()); err != nil {
-					errs = append(errs, err)
-				}
-				delete(s.busy, e.Name())
+			delete(s.work, e.Name())
+		case !seen || last.done != done:
+			s.work[e.Name()] = lastWork{done: done, since: now}
+		case now.Sub(last.since) >= IdleAfter:
+			if err := s.Run.Run(ctx, nil, "systemctl", "stop", e.Name()); err != nil {
+				errs = append(errs, err)
 			}
+			delete(s.work, e.Name())
 		}
 	}
 	return errors.Join(errs...)
 }
 
-// SystemdTasks reads a unit's state and task count from systemd.
-func SystemdTasks(ctx context.Context) func(unit string) (bool, int, error) {
-	return func(unit string) (bool, int, error) {
-		out, err := outputOf(ctx, "systemctl", "show", "-p", "ActiveState", "-p", "TasksCurrent", unit)
+// PoolWork is what StopIdle asks: systemd for the master and its control group,
+// and the kernel for the workers in it.
+func PoolWork(ctx context.Context) func(unit string) (bool, string, error) {
+	return func(unit string) (bool, string, error) {
+		out, err := outputOf(ctx, "systemctl", "show", "-p", "ActiveState", "-p", "MainPID", "-p", "ControlGroup", unit)
 		if err != nil {
-			return false, 0, err
+			return false, "", err
 		}
-		var active bool
-		n := 0
+		about := map[string]string{}
 		for line := range strings.SplitSeq(out, "\n") {
 			k, v, _ := strings.Cut(strings.TrimSpace(line), "=")
-			switch k {
-			case "ActiveState":
-				active = v == "active"
-			case "TasksCurrent":
-				n, _ = strconv.Atoi(v)
+			about[k] = v
+		}
+		if about["ActiveState"] != "active" {
+			return false, "", nil
+		}
+		done, err := workDone("/", about["ControlGroup"], about["MainPID"])
+		return true, done, err
+	}
+}
+
+// workDone tells what the workers in a master's control group have done, each as
+// its ID, the processor time that it used, and how often it waited for
+// something. A worker without a visitor waits for the next one, and nothing of it
+// changes. The master looks after its workers every second, so it does not count.
+func workDone(root, group, master string) (string, error) {
+	ids, err := os.ReadFile(filepath.Join(root, "sys/fs/cgroup", group, "cgroup.procs")) //nolint:gosec // the kernel's
+	if err != nil {
+		return "", fmt.Errorf("read the processes of %s: %w", group, err)
+	}
+	var out []string
+	for _, id := range strings.Fields(string(ids)) {
+		if id == master {
+			continue
+		}
+		// It may be gone by now.
+		stat, err := os.ReadFile(filepath.Join(root, "proc", id, "stat")) //nolint:gosec // the kernel's
+		if err != nil {
+			continue
+		}
+		status, err := os.ReadFile(filepath.Join(root, "proc", id, "status")) //nolint:gosec // the kernel's
+		if err != nil {
+			continue
+		}
+		// The name in brackets may hold anything, so the fields count from its end:
+		// the 14th and 15th are the time in the program and in the kernel.
+		fields := strings.Fields(string(stat[bytes.LastIndexByte(stat, ')')+1:]))
+		if len(fields) < 13 {
+			continue
+		}
+		waited := ""
+		for line := range strings.Lines(string(status)) {
+			if v, ok := strings.CutPrefix(line, "voluntary_ctxt_switches:"); ok {
+				waited = strings.TrimSpace(v)
 			}
 		}
-		return active, n, nil
+		out = append(out, id+":"+fields[11]+"+"+fields[12]+":"+waited)
 	}
+	slices.Sort(out)
+	return strings.Join(out, " "), nil
 }
 
 // LogFile is where Apache writes a PHP site's access or error log.
