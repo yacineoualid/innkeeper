@@ -84,7 +84,7 @@ In webmail, under **Settings → Filters**:
 
 A filter cannot send messages on to somebody else. Make [an address](#addresses-that-lead-to-others) for that: there, Innkeeper sees to it that the next provider takes them.
 
-**Calendars** are not in it, and nobody can change their password there.
+**Calendars** are not in it, and nobody can change their password there. Contacts, filters and settings are in the project's [backups](backups.md#mail).
 
 After ten wrong passwords in five minutes, an address has to wait. The server's page says nothing about webmail unless something is wrong: `journalctl -t innkeeper-webmail` has who signed in.
 

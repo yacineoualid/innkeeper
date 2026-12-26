@@ -1913,18 +1913,17 @@ function closedSiteAddress(button: Locator, domain: string): Promise<string> {
 /** Where a button that opens a new tab at a site leads it. */
 async function addressOfTab(button: Locator, domain: string, form: RegExp): Promise<string> {
   const host = `https://${domain}/**`;
-  await page
-    .context()
-    .route(host, (route) => route.fulfill({ body: "", contentType: "text/html" }));
+  const on = button.page();
+  await on.context().route(host, (route) => route.fulfill({ body: "", contentType: "text/html" }));
   try {
-    const [tab] = await Promise.all([page.waitForEvent("popup"), button.click()]);
+    const [tab] = await Promise.all([on.waitForEvent("popup"), button.click()]);
     await expect.poll(() => tab.url(), { timeout: 60_000 }).toMatch(form);
     const address = tab.url();
     expect(await tab.evaluate(() => window.opener)).toBeNull();
     await tab.close();
     return address;
   } finally {
-    await page.context().unroute(host);
+    await on.context().unroute(host);
   }
 }
 
@@ -2474,6 +2473,49 @@ test("takes, keeps and sends mail, and no more than it should", async () => {
   await anna.getByRole("button", { name: "Save", exact: true }).click();
   await expect(anna.getByLabel("Never comes in")).toHaveCount(0);
   systemCheck("post-spam", ...at);
+
+  // Webmail opens from the panel without the mailbox's password, and once (ADR-0039).
+  // The host has no business in a customer's mail: if the project is one's, only they can.
+  systemCheck("post-webmail", ...at);
+  const theirs = people[customers[0].owner.name];
+  const button = { name: `Open webmail of ${mail.box}@${moved.domain}` };
+  if (theirs) {
+    await expect(anna.getByRole("button", button)).toHaveCount(0);
+    await theirs.goto(new URL(page.url()).pathname);
+    await theirs.getByRole("button", { name: `Open ${moved.domain}` }).click();
+  }
+  const openWebmail = () =>
+    addressOfTab(
+      (theirs ?? page).getByRole("button", button),
+      `webmail.${moved.domain}`,
+      /^https:\/\/webmail\.[a-z.]+\/signon\.php#[A-Za-z0-9_-]{43}$/,
+    );
+  const opened = await openWebmail();
+  await visit(opened, async (tab) => {
+    const problems: string[] = [];
+    tab.on("console", (m) => m.type() === "error" && problems.push(m.text()));
+    await tab.waitForURL(/_task=mail/, { timeout: 30_000 });
+    // A click before Roundcube's script is ready does nothing.
+    await expect(async () => {
+      if (!/_action=compose/.test(tab.url())) {
+        await tab.getByRole("button", { name: "Compose" }).click({ timeout: 5_000 });
+      }
+      await expect(tab).toHaveURL(/_action=compose/, { timeout: 5_000 });
+    }).toPass({ timeout: 60_000 });
+    // Roundcube puts a field without a name over the one that has the label.
+    await tab.locator("#compose_to li.input input").fill("olga@far.iktest,");
+    await tab.getByRole("textbox", { name: "Subject" }).fill("from webmail");
+    await tab.locator("#composebody").fill("Hello from the browser");
+    await tab.getByRole("button", { name: "Send" }).click();
+    await expect(tab).not.toHaveURL(/_action=compose/, { timeout: 30_000 });
+    expect(problems, "nothing of the page is refused").toEqual([]);
+  });
+  systemCheck("post-arrived", account, uid, "from webmail", `${mail.box}@${moved.domain}`);
+  await visit(opened, async (tab) => {
+    await expect(tab.getByText(/was used already/)).toBeVisible({ timeout: 30_000 });
+  });
+  // Somebody else can open it as well.
+  await visit(await openWebmail(), (tab) => tab.waitForURL(/_task=mail/, { timeout: 30_000 }));
   await page.goto("/console/servers");
   // The second server, if there is one, has no mail.
   const servers = page.getByRole("list", { name: "Servers" }).getByRole("link");

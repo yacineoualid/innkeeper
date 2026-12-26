@@ -28,11 +28,16 @@ who write, and a mail program.
           number FOLDER         prints the numbers by which programs know the folder and
                                 its messages again
           send PORT FROM TO     sends the message from standard input
+    postworld.py webmail SERVER HOST CA USER PASSWORD...
+        somebody signs in to the webmail at HOST, once with each password; prints "in" and
+        how many messages the first page has, or the status of the answer
+    postworld.py rules USER PASSWORD <SCRIPT
+        gives a mailbox these rules, as webmail does; prints what the server says
     postworld.py checked KEY <MESSAGE
         checks the message's signature (DKIM) with the text of its DNS record, as the
         next mail server does; prints the domain that signed it
 """
-import base64, gzip, hashlib, imaplib, json, os, poplib, re, smtplib, socketserver, ssl, subprocess, sys, tempfile, time
+import base64, gzip, hashlib, http.client, imaplib, json, os, poplib, re, smtplib, socket, socketserver, ssl, subprocess, sys, tempfile, time, urllib.parse
 from email.message import EmailMessage
 from email.utils import formatdate, make_msgid
 
@@ -186,4 +191,53 @@ def report(sender, domain, own, other):
     sys.stdout.write(m.as_string())
 
 
-{"listen": listen, "report": report, "write": write, "program": program, "checked": checked}[sys.argv[1]](*sys.argv[2:])
+def webmail(server, host, ca, user, *passwords):
+    context = ssl.create_default_context(cafile=ca)
+
+    class Connection(http.client.HTTPSConnection):
+        def connect(self):  # to the server, whatever the DNS says
+            self.sock = context.wrap_socket(socket.create_connection((server, 443), timeout=30), server_hostname=host)
+
+    cookies = {}
+
+    def ask(method, path, form=None, **more):
+        c = Connection(host)
+        head = {**more, "Cookie": "; ".join(f"{k}={v}" for k, v in cookies.items()), "Content-Type": "application/x-www-form-urlencoded"}
+        c.request(method, path, urllib.parse.urlencode(form) if form else None, head)
+        a = c.getresponse(); text = a.read().decode("utf-8", "replace")
+        for h in a.headers.get_all("Set-Cookie") or []:
+            k, v = h.split(";", 1)[0].split("=", 1)
+            cookies.pop(k, None) if v == "-del-" else cookies.update({k: v})
+        return a, text
+
+    for password in passwords:
+        cookies.clear()
+        a, page = ask("GET", "/")
+        token = re.search(r'name="_token" value="([^"]+)"', page)
+        if not token: print(f"no page to sign in: {a.status}"); continue
+        a, _ = ask("POST", "/?_task=login", {"_token": token[1], "_task": "login", "_action": "login", "_timezone": "UTC", "_url": "", "_user": user, "_pass": password})
+        if a.status != 302: print(a.status); continue
+        a, page = ask("GET", "/?_task=mail&_mbox=INBOX")
+        _, rows = ask("GET", "/?_task=mail&_action=list&_mbox=INBOX&_remote=1", **{"X-Roundcube-Request": re.search(r'"request_token":"([^"]+)"', page)[1]})
+        print("in", rows.count("add_message_row") if 'id="messagelist"' in page else "without a list")
+
+
+def rules(user, password):
+    s = socket.create_connection(("127.0.0.1", 4190), timeout=30); f = s.makefile("rwb")
+
+    def answer():
+        while True:
+            line = f.readline().decode().strip()
+            if line.startswith(("OK", "NO", "BYE")): return line
+
+    def do(text): f.write(text.encode()); f.flush(); return answer()
+
+    answer()
+    script = sys.stdin.read()
+    for step in ('AUTHENTICATE "PLAIN" "' + base64.b64encode(f"\0{user}\0{password}".encode()).decode() + '"', 'PUTSCRIPT "webmail" {%d+}\r\n%s' % (len(script.encode()), script), 'SETACTIVE "webmail"'):
+        said = do(step + "\r\n")
+        if not said.startswith("OK"): break
+    print(said)
+
+
+{"listen": listen, "webmail": webmail, "rules": rules, "report": report, "write": write, "program": program, "checked": checked}[sys.argv[1]](*sys.argv[2:])

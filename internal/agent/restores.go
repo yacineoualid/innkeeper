@@ -63,6 +63,8 @@ type restores struct {
 	preparePodman func(ctx context.Context, a podman.Account) error
 	// mailbox opens a mailbox for mail that comes back; nil without a mail server.
 	mailbox func(box mailserver.Mailbox, id string) (*mailserver.Return, error)
+	// webmail has what mailboxes have in it; nil without webmail.
+	webmail boxKeeper
 	// downloads has room for as many as may go on at once.
 	downloads chan struct{}
 	log       *slog.Logger

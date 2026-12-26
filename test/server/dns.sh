@@ -125,6 +125,7 @@ dns_world() {
 		lead moved.iktest ns1.old.iktest ns2.old.iktest
 		at ns1.host.iktest $server
 		at ns2.host.iktest $server
+		at host1.example.com $server
 		old moved.iktest A $provider
 		old moved.iktest MX 10 mail.moved.iktest
 		old moved.iktest TXT v=spf1 mx -all

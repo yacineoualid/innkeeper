@@ -162,6 +162,7 @@ Choose a mailbox, or single folders of it under **Folders**. **The messages that
 - A message counts as there in whichever folder of the mailbox it is now. What somebody only moved does not come back twice.
 - Messages come back as read or unread as they were, and with the time at which they came. Labels do not come back.
 - A folder that is gone comes back with its messages.
+- With a whole mailbox come its [filters](mail.md#webmail), and its contacts and settings in webmail, unless it has some now.
 - If the messages do not fit into the mailbox, nothing is changed. Make it larger first, under **Email**.
 - **A mailbox that was removed**: add one with the same address under **Email** first, then put its mail back.
 

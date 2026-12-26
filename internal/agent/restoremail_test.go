@@ -6,6 +6,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
+	"io/fs"
 	"os"
 	"path"
 	"strings"
@@ -38,12 +40,33 @@ func (b *restoreBed) withMail() *mailRunner {
 	b.file(mailBefore+"then-1/Maildir/tmp/9.z.h", "half", 0o600)
 	b.file(mailBefore+"then-1/Maildir/.Old.Entw&APw-rfe/cur/3.c.h,S=5:2,Da", "three", 0o600)
 	b.file(mailBefore+"then-1/Maildir/subscriptions", "V\t2\n\nOld\tEntw&APw-rfe\n", 0o600)
+	b.file(mailBefore+"then-1/own-rules/webmail.sieve", "keep;", 0o600)
+	b.file(mailBefore+"then-1/webmail.sqlite", "contacts", 0o600)
 	b.file(mailBefore+"then-2/Maildir/cur/4.d.h,S=4:2,", "four", 0o600)
 	b.file("snap/config/server.json", fmt.Sprintf(`{"format":1,"uid":%d,"web_gid":%d,"mailboxes":{"then-1":"anna@example.com","then-2":"gone@example.com"}}`, b.uid, b.web), 0o600)
 	return run
 }
 
 type mailRunner struct{ cmds []string }
+
+// fakeBoxes has what mailboxes have in webmail.
+type fakeBoxes map[string]string
+
+func (f fakeBoxes) Save(_, id string, to io.Writer) error {
+	if f[id] == "" {
+		return fs.ErrNotExist
+	}
+	_, err := io.WriteString(to, f[id])
+	return err
+}
+
+func (f fakeBoxes) Restore(acct string, uid uint32, id string, from io.Reader) error {
+	b, err := io.ReadAll(from)
+	if f[id] == "" {
+		f[id] = fmt.Sprintf("%s %d %s", acct, uid, b)
+	}
+	return err
+}
 
 func (r *mailRunner) Run(_ context.Context, _ []string, name string, args ...string) error {
 	r.cmds = append(r.cmds, name+" "+strings.Join(args, " "))
@@ -95,6 +118,8 @@ func (b *restoreBed) noMailLeft() {
 func TestRestoreMailbox(t *testing.T) {
 	b := newRestoreBed(t)
 	run := b.withMail()
+	boxes := fakeBoxes{}
+	b.r.webmail = boxes
 	got := b.restore(restoreRequest("again", mailItem("anna@example.com", "", "now-1")))
 	if got.GetProblem() != "" || got.GetMissing() != "" || got.GetMessages() != 2 || got.GetFolder() != "" {
 		t.Fatalf("result %v", got)
@@ -106,6 +131,11 @@ func TestRestoreMailbox(t *testing.T) {
 		if got := b.read(mailNow + name); got != want {
 			t.Errorf("%s is %q", name, got)
 		}
+	}
+	// Its rules and what it had in webmail came with it.
+	const box = "home/.innkeeper/mail/alice/now-1/"
+	if to, err := os.Readlink(b.root + "/" + box + "own-rules.active"); err != nil || to != "own-rules/webmail.sieve" || b.read(box+to) != "keep;" || boxes["now-1"] != fmt.Sprintf("alice %d contacts", b.uid) {
+		t.Errorf("the rules are %q, %v, and webmail has %v", to, err, boxes)
 	}
 	if got := strings.Join(run.cmds, "\n"); !strings.Contains(got, "-u anna@example.com messages vsize Old/Entwürfe") {
 		t.Errorf("Dovecot does not hear of it: %s", got)
@@ -231,5 +261,20 @@ func TestRestoreMailOfAWholeProject(t *testing.T) {
 	b.objects["account"][0].GetAccount().Held = true
 	if got := b.restore(q); got.GetProblem() != "The mail of anna@example.com could not be put back: this agent has no mail server." || b.read("home/alice/notes") != "before" {
 		t.Errorf("without a mail server: %v", got)
+	}
+}
+
+// TestKeepWebmail: before a backup, what people have in webmail is beside their messages.
+func TestKeepWebmail(t *testing.T) {
+	b := newRestoreBed(t)
+	b.withMail()
+	b.r.webmail = fakeBoxes{"now-1": "anna's contacts"}
+	b.file("home/.innkeeper/mail/alice/now-2/webmail.sqlite", "of long ago", 0o600)
+	b.r.keepWebmail("alice", 100000, map[string]string{"now-1": "anna@example.com", "now-2": "bert@example.com"})
+	if got := b.read("home/.innkeeper/mail/alice/now-1/webmail.sqlite"); got != "anna's contacts" {
+		t.Errorf("anna's is %q", got)
+	}
+	if got := b.read("home/.innkeeper/mail/alice/now-2/webmail.sqlite"); got != "none" {
+		t.Errorf("bert's is %q, who never opened webmail", got)
 	}
 }

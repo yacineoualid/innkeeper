@@ -131,6 +131,10 @@ func New(cfg Config, log *slog.Logger) *Agent {
 			if s, ok := mailer.server.(*mailserver.Server); ok {
 				accts.restores.mailbox = s.Return
 			}
+			if w, ok := web.webmail.(boxKeeper); ok {
+				accts.restores.webmail = w
+			}
+			accts.backups.keep = accts.restores.keepWebmail
 		}
 		cfg.Reconcilers = map[string]Reconciler{
 			account.Kind: accts, edgeapi.Kind: newEdge(), site.Kind: web,

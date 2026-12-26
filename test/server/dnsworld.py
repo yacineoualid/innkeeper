@@ -112,6 +112,20 @@ def ask(server, q, tcp=False):
         return a
 
 
+def leads_to(a):
+    """The name that the only record of an answer leads to, if it is a CNAME."""
+    def read(i):
+        parts, end = [], None
+        while a[i]:
+            if a[i] >= 0xC0: end, i = end or i + 2, struct.unpack("!H", a[i : i + 2])[0] & 0x3FFF; continue
+            parts.append(a[i + 1 : i + 1 + a[i]].decode()); i += 1 + a[i]
+        return ".".join(parts).lower(), end or i + 1
+
+    if struct.unpack("!H", a[6:8])[0] != 1: return None
+    _, i = read(12 + len(question(a)[2]))
+    return read(i + 10)[0] if struct.unpack("!H", a[i : i + 2])[0] == CNAME else None
+
+
 def resolver(q):
     name, typ, _ = question(q)
     if not under(name, END):
@@ -122,6 +136,8 @@ def resolver(q):
                 # A list of senders of spam, which has one address.
                 on = name == ".".join(reversed(w[1].split("."))) + "." + w[2]
                 return reply(q, [rr(name, A, w[3])] if on and typ == A else [], rcode=0 if on or name == w[2] else 3)
+        at = world()[1]
+        if name in at: return reply(q, [rr(name, A, at[name])] if typ == A else [])
         return ask(UPSTREAM, q)
     lead, at, _, _ = world()
     domain = next((d for d in lead if under(name, d)), None)
@@ -133,7 +149,9 @@ def resolver(q):
         except OSError:
             continue
         if a[3] & 15 in (0, 3):
-            # As resolvers do, it follows a name that leads into the same ending.
+            # As resolvers do, it follows a name that leads elsewhere, if we know that one.
+            to = leads_to(a) if typ == A else None
+            if to in at: return reply(q, [rr(name, CNAME, to), rr(to, A, at[to])])
             return a[:2] + bytes([a[2] & ~4, a[3] | 0x80]) + a[4:]
     return reply(q, rcode=2, authoritative=False)
 

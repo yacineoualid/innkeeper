@@ -45,6 +45,12 @@
 #   post.sh post-reports NAME UID DOMAIN
 #       another provider's report about the domain is taken in, and nothing else that
 #       comes to the address for reports
+#   post.sh post-webmail NAME UID DOMAIN BOX PASSWORD
+#       people sign in to webmail.DOMAIN with their password, and are stopped after ten
+#       wrong ones. Their rules sort mail and answer it once, and send nothing on. What
+#       runs in the project's webmail gets at nothing else on the server
+#   post.sh post-arrived NAME UID SUBJECT FROM
+#       a message arrived at the other provider, signed, from that address
 #   post.sh post-listed NAME UID on|off
 #       Spamhaus has the server's address on its list, or has it no longer
 #   post.sh post-php NAME UID DOMAIN SITE-DOMAIN FOLDER
@@ -100,7 +106,7 @@ die() {
 	exit 2
 }
 usage() {
-	sed -n '9,74p' "$0" >&2
+	sed -n '9,80p' "$0" >&2
 	exit 2
 }
 
@@ -542,6 +548,71 @@ post_reports() {
 	return 0
 }
 
+post_webmail() {
+	(($# == 3)) || usage
+	local domain=$1 user="$2@$1" password=$3 unit="innkeeper-php-innkeeper-webmail-$name.service" id=$((910000000 + uid - 100000)) pid out i
+	browses() { outside python3 -I "$here/postworld.py" webmail "$server" "webmail.$domain" "$pebble_root" "$user" "$@"; }
+	signs_in() { out=$(browses "$password") && [[ $out == "in "[0-9]* ]]; }
+	if within 120 signs_in; then ok "signing in to webmail: $out messages"; else fail "signing in to webmail: ${out:-nothing}; $(journalctl -t innkeeper-webmail -n 5 --no-pager | tail -3)"; fi
+
+	program "$user" "$password" drop "IK bills" >/dev/null || true
+	says "rules that sort and answer" "OK *" "$(printf '%s\n' 'require ["fileinto", "mailbox", "vacation"];' 'if header :contains "subject" "ik bill" { fileinto :create "IK bills"; stop; }' \
+		'if header :contains "subject" "ik away" { vacation :days 1 :subject "ik I am away" "Until Monday."; }' | post rules "$user" "$password")"
+	says "a message to be sorted" taken "$(writes x@far.iktest "$user" "ik bill")"
+	sorted() { [[ $(program "$user" "$password" count "IK bills") == 1 ]]; }
+	if within 30 sorted; then ok "it is in its folder"; else fail "it is not in its folder: $(journalctl -u dovecot -n 5 --no-pager | tail -3)"; fi
+	says "a message to be answered" taken "$(writes x@far.iktest "$user" "ik away 1")"
+	if within 30 arrived "ik I am away"; then says "the answer has no sender, so that nobody answers it" "" "$(got "ik I am away" | field from)"; else fail "no answer came: $(journalctl -u dovecot -u innkeeper-mail -n 8 --no-pager | tail -5)"; fi
+	says "another one from there" taken "$(writes x@far.iktest "$user" "ik away 2")"
+	sleep 3
+	says "answers to both" 1 "$(grep -lF "Subject: ik I am away" "$state"/*.json | wc -l)"
+	says "a rule that sends mail on" "OK *" "$(printf 'redirect "olga@far.iktest";\n' | post rules "$user" "$password")"
+	says "a message that would go on" taken "$(writes x@far.iktest "$user" "ik goes on")"
+	sleep 3
+	if arrived "ik goes on"; then fail "a rule sent a message on"; else ok "it did not go on"; fi
+	says "a rule that refuses mail" "NO *" "$(printf 'require "reject"; reject "no";\n' | post rules "$user" "$password")"
+	says "no rules any longer" "OK *" "$(printf 'keep;\n' | post rules "$user" "$password")"
+	program "$user" "$password" drop "IK bills" >/dev/null || true
+	signs_in || true
+	says "what webmail shows" "in [1-9]*" "$out"
+
+	# What somebody could do who broke into the project's webmail.
+	pid=$(systemctl show -p MainPID --value "$unit")
+	inside() { nsenter -t "$pid" -m setpriv --reuid="$id" --regid="$id" --clear-groups --no-new-privs "$@" 2>/dev/null; }
+	says "the user of the project's webmail" "$id" "$(awk '/^Uid:/ { print $2 }' "/proc/$pid/status")"
+	says "webmail reads its own settings" "*boxes*" "$(inside cat "/etc/innkeeper/webmail/$name.json")"
+	says "what else it reads of the server's settings" "/etc/innkeeper/php/innkeeper-webmail-$name.conf /etc/innkeeper/webmail/$name.json" \
+		"$(inside find /etc/innkeeper /etc/dovecot/innkeeper /etc/postfix/innkeeper /etc/shadow -type f -readable | sort | xargs)"
+	says "what it reads of projects" "" "$(inside find /home /root /var/backups /var/log/innkeeper -mindepth 1 -type f -readable | head -3 | xargs)"
+	says "what it sees of Innkeeper's files" "/var/lib/innkeeper/webmail /var/lib/innkeeper/webmail/$name" "$(inside find /var/lib/innkeeper -mindepth 1 -maxdepth 2 | sort | xargs)"
+	says "the sockets that it could speak to" "" "$(inside find /run -type s -writable -not -path '/run/systemd/journal/*' -not -path /run/systemd/notify | xargs)"
+	if inside touch /usr/share/innkeeper/webmail/roundcube/x; then fail "webmail writes to its own code"; else ok "webmail does not write to its own code"; fi
+	reaches() { setpriv --reuid="$id" --regid="$id" --clear-groups python3 -I -c 'import socket,sys; socket.create_connection((sys.argv[1], int(sys.argv[2])), 3)' "$@" >/dev/null 2>&1; }
+	if reaches 127.0.0.1 143; then ok "webmail reaches the mailboxes"; else fail "webmail does not reach the mailboxes"; fi
+	for out in 25 80 443 993 3306 5432 8443; do
+		if reaches 127.0.0.1 "$out"; then fail "webmail reaches port $out of the server"; else ok "webmail does not reach port $out"; fi
+	done
+	for out in 143 4190 10587; do
+		if as_project python3 -I -c 'import socket,sys; socket.create_connection(("127.0.0.1", int(sys.argv[1])), 3)' "$out" >/dev/null 2>&1; then fail "the project reaches webmail's port $out"; else ok "the project does not reach webmail's port $out"; fi
+	done
+	if reaches "$provider" 25; then fail "webmail reaches other servers"; else ok "webmail does not reach other servers"; fi
+	systemctl stop "$unit" 2>/dev/null
+	if signs_in; then ok "it starts again with its next visitor"; else fail "it does not start again: $out"; fi
+
+	# Ten wrong passwords stop an address, for five minutes.
+	out=$(browses wrong1 wrong2 wrong3 wrong4 wrong5 wrong6 wrong7 wrong8 wrong9 wrong10 "$password" | xargs)
+	says "ten wrong passwords, and the right one" "401 401 401 401 401 401 401 401 401 401 429" "$out"
+	i=$(date +%s)
+	says "somebody else then" "OK *" "$(printf 'keep;\n' | post rules "$user" "$password")"
+	says "and does not wait" "[0-3] seconds" "$(($(date +%s) - i)) seconds"
+}
+
+post_arrived() {
+	(($# == 2)) || usage
+	if within 60 arrived "$1"; then says "\"$1\" arrived from" "$2" "$(got "$1" | field from)"; else fail "\"$1\" did not arrive: $(postqueue -p | tail -5 | xargs)"; return; fi
+	says "and it is signed" "*DKIM-Signature:*" "$(got "$1" | field message | xargs -d '\n')"
+}
+
 post_listed() {
 	(($# == 1)) || usage
 	sed -i '/^listed /d' "$world"
@@ -652,6 +723,7 @@ post_keep() {
 	for i in 1 2 3; do message x@far.iktest "$user" "kept $i" | program "$user" "$3" put "$old" >/dev/null; done
 	message x@far.iktest "$user" "moves" | program "$user" "$3" put INBOX >/dev/null
 	program "$user" "$3" mark "$old"
+	says "it has a rule" "OK *" "$(printf 'keep; # ik kept\n' | post rules "$user" "$3")"
 	says "the folder with an ü" "3 Later Seen" "$(program "$user" "$3" count "$old" marks "$old" | xargs -d '\n')"
 	program "$user" "$3" number "$old" count INBOX >"$kept"
 	cat "$kept"
@@ -684,6 +756,8 @@ post_whole() {
 	got() { got=$(program "$user" "$3" number "$old") && [[ $got == *' '* ]]; }
 	within 120 got "$@" || true
 	says "mail programs know the folder and its messages again" "$(head -1 "$whole")" "$got"
+	says "it has its rule again" "*ik kept*" "$(cat "/home/.innkeeper/mail/$name"/*/own-rules.active 2>&1)"
+	says "and what it had in webmail" "/var/lib/innkeeper/webmail/$name/boxes/*.sqlite" "$(grep -lF "$user" "/var/lib/innkeeper/webmail/$name/boxes"/*.sqlite 2>&1 | head -1)"
 	says "and all that is read and labelled" "$(tail -n +2 "$whole" | xargs -d '\n')" "$(program "$user" "$3" marks "$old" count Later shown | xargs -d '\n')"
 }
 
@@ -734,6 +808,8 @@ post-spammer) post_spammer "$@" ;;
 post-freed) post_freed "$@" ;;
 post-reports) post_reports "$@" ;;
 post-listed) post_listed "$@" ;;
+post-webmail) post_webmail "$@" ;;
+post-arrived) post_arrived "$@" ;;
 post-php) post_php "$@" ;;
 post-container) post_container "$@" ;;
 post-relay) post_relay "$@" ;;
