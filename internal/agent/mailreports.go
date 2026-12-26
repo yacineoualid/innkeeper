@@ -43,7 +43,8 @@ func (m *mail) readReports(ctx context.Context, req *agentv1.AgentRequest) *agen
 	if !s.Since.IsZero() {
 		out.Since, out.Until = timestamppb.New(s.Since), timestamppb.New(s.Until)
 	}
-	own := m.lists.sends(ctx, m.lists.dns(ctx), m.sendsAs())
+	host, _ := m.sendsAs()
+	own := m.lists.sends(ctx, m.lists.dns(ctx), host)
 	for _, r := range s.Rows {
 		out.Sources = append(out.Sources, &agentv1.MailSource{Address: r.Address.String(), Own: slices.Contains(own, r.Address), Messages: r.Messages, Passed: r.Passed, Refused: r.Refused})
 	}
