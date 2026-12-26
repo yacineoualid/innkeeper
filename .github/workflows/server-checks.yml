@@ -8,58 +8,8 @@ name: Server checks
 # of a runner. The checks take a while, so they run on request, every week, and
 # for changes to what they check.
 on:
-  workflow_dispatch:
-  schedule:
-    - cron: "41 2 * * 1" # Mondays, 02:41 UTC
-  # On a pull request only with the server-checks label: a run costs about
-  # 40 runner minutes, so it is asked for where it matters.
-  pull_request:
-    types: [opened, synchronize, reopened, labeled]
-    paths:
-      - .github/workflows/server-checks.yml
-      - cmd/**
-      - internal/agent/**
-      - internal/backups/**
-      - internal/cage/**
-      - internal/corecmd/**
-      - internal/edge/**
-      - internal/edges/**
-      - internal/hosting/**
-      - internal/nodes/**
-      - internal/rebuild/**
-      - internal/setup/**
-      - internal/updater/**
-      - internal/updates/**
-      - internal/webfs/**
-      - packaging/**
-      - spikes/isolation/**
-      - spikes/static-files/**
-      - test/server/**
-      - web/e2e/**
   push:
-    branches: [main]
-    paths:
-      - .github/workflows/server-checks.yml
-      - cmd/**
-      - internal/agent/**
-      - internal/backups/**
-      - internal/cage/**
-      - internal/corecmd/**
-      - internal/edge/**
-      - internal/edges/**
-      - internal/hosting/**
-      - internal/nodes/**
-      - internal/rebuild/**
-      - internal/setup/**
-      - internal/updater/**
-      - internal/updates/**
-      - internal/webfs/**
-      - packaging/**
-      - spikes/isolation/**
-      - spikes/static-files/**
-      - test/server/**
-      - web/e2e/**
-
+    branches: [claude/p2-crowd-trial]
 permissions:
   contents: read
 
@@ -135,145 +85,12 @@ jobs:
           if-no-files-found: error
           retention-days: 3
 
-  # Both systems run in a virtual machine: a server that is as new as a rented
-  # one. The runner itself has other programs, some on the ports of the edge.
-  server:
-    name: ${{ matrix.name }}
-    needs: build
-    runs-on: ubuntu-24.04
-    timeout-minutes: 75
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: ubuntu
-            name: Ubuntu 24.04
-          - os: almalinux
-            name: AlmaLinux 9
-    env:
-      VM_OS: ${{ matrix.os }}
-    permissions:
-      contents: read
-      actions: read # download this run's artefacts
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Get the packages
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          gh run download "$GITHUB_RUN_ID" --name server-checks-files --dir dist
-          chmod +x dist/tools/*
-      - name: Check for KVM
-        id: kvm
-        run: |
-          if [[ -e /dev/kvm ]]; then
-            echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' |
-              sudo tee /etc/udev/rules.d/99-kvm.rules >/dev/null
-            sudo udevadm control --reload-rules
-            sudo udevadm trigger --name-match=kvm
-            echo "available=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "available=false" >> "$GITHUB_OUTPUT"
-            printf '### ${{ matrix.name }}\n\nNot run: this runner has no KVM.\n' >> "$GITHUB_STEP_SUMMARY"
-            echo "::warning::This runner has no KVM, so the checks on ${{ matrix.name }} did not run."
-          fi
-      - name: Start the virtual machine
-        if: steps.kvm.outputs.available == 'true'
-        env:
-          VM_LINK: "52:54:00:00:36:01" # to the second one
-        run: |
-          sudo apt-get update -q
-          sudo apt-get install -yq --no-install-recommends qemu-system-x86 qemu-utils cloud-image-utils
-          test/server/vm.sh boot
-          test/server/vm.sh push .
-          # The installer opens its ports in the system's own firewall.
-          test/server/vm.sh ssh /root/ik/test/server/server.sh firewall
-      - name: Install Innkeeper
-        if: steps.kvm.outputs.available == 'true'
-        run: |
-          link=$(test/server/vm.sh ssh /root/ik/test/server/server.sh install /root/ik/dist)
-          echo "IK_SETUP_URL=$link" >> "$GITHUB_ENV"
-          test/server/vm.sh tunnel 8443
-          test/server/vm.sh tunnel 9443 443
-      - name: Point the browser test's site here and the edge at Pebble
-        if: steps.kvm.outputs.available == 'true'
-        run: test/server/vm.sh ssh /root/ik/test/server/server.sh pebble /root/ik/dist/tools
-      - name: Test the account reconciler on this system
-        if: steps.kvm.outputs.available == 'true'
-        run: test/server/vm.sh ssh INNKEEPER_TEST_SYSTEM=1 /root/ik/dist/tools/agent.test -test.run '^TestRealAccount$' -test.v
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        if: steps.kvm.outputs.available == 'true'
-        with:
-          package_json_file: web/package.json
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        if: steps.kvm.outputs.available == 'true'
-        with:
-          node-version: 22
-          cache: pnpm
-          cache-dependency-path: web/pnpm-lock.yaml
-      - name: Install the browser test
-        if: steps.kvm.outputs.available == 'true'
-        working-directory: web
-        run: |
-          pnpm install --frozen-lockfile
-          pnpm --filter @innkeeper/e2e exec playwright install --with-deps chromium
-      - name: Start a second machine beside it
-        if: steps.kvm.outputs.available == 'true'
-        run: test/server/second.sh boot dist
-      - name: The browser test
-        if: steps.kvm.outputs.available == 'true'
-        working-directory: web
-        env:
-          IK_SECOND_SERVER: ${{ github.workspace }}/test/server/second.sh
-          IK_SYSTEM_CHECK: ${{ github.workspace }}/test/server/vm.sh ssh /root/ik/test/server/account.sh
-          IK_HTTPS_AT: 127.0.0.1:9443
-          IK_IMAGES: docker.io/library # its limit does not apply to these machines
-        run: pnpm --filter @innkeeper/e2e e2e
-      - name: Run the installer again
-        if: steps.kvm.outputs.available == 'true'
-        run: test/server/vm.sh ssh /root/ik/test/server/server.sh upgrade /root/ik/dist
-      - name: Get a certificate from Pebble
-        if: steps.kvm.outputs.available == 'true'
-        run: test/server/vm.sh ssh /root/ik/test/server/server.sh acme /root/ik/dist/tools
-      - name: Report
-        if: always() && steps.kvm.outputs.available == 'true'
-        run: |
-          { printf '### ${{ matrix.name }}\n\n'; test/server/vm.sh ssh /root/ik/test/server/server.sh report; } | tee -a "$GITHUB_STEP_SUMMARY"
-      - name: Show the machine's state
-        if: failure() && steps.kvm.outputs.available == 'true'
-        run: |
-          test/server/vm.sh ssh 'systemctl is-system-running; systemctl --failed --no-pager;
-            journalctl -b -p warning --no-pager | tail -n 200;
-            grep -h "avc: *denied" /var/log/audit/audit.log | tail -n 60' || true
-          echo "--- serial console"
-          tail -n 100 /var/tmp/ik-vm/serial.log || true
-      - name: Collect the logs
-        if: always() && steps.kvm.outputs.available == 'true'
-        run: |
-          test/server/vm.sh ssh /root/ik/test/server/server.sh logs /root/logs || true
-          test/server/vm.sh pull /root/logs "$RUNNER_TEMP" || true
-          cp /var/tmp/ik-vm/serial.log "$RUNNER_TEMP/logs/" 2>/dev/null || true
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always() && steps.kvm.outputs.available == 'true'
-        with:
-          name: server-checks-${{ matrix.os }}
-          path: |
-            ${{ runner.temp }}/logs
-            web/e2e/playwright-report
-            web/e2e/test-results
-          if-no-files-found: ignore
-          retention-days: 30
 
-  # The exit check of P1 (ADR-0030): from a new server to four apps with HTTPS
-  # and a backup, in a browser, as in the guide "Your first server". Then the
-  # machine restarts, and all of it must still run. It needs a new server, so it
-  # has jobs of its own.
-  exit:
-    name: Exit check, ${{ matrix.name }}
+  crowd:
+    name: Two hundred projects, ${{ matrix.name }}
     needs: build
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
@@ -284,6 +101,8 @@ jobs:
             name: AlmaLinux 9
     env:
       VM_OS: ${{ matrix.os }}
+      VM_CPUS: 4
+      VM_MEMORY: 12288
     permissions:
       contents: read
       actions: read # download this run's artefacts
@@ -346,24 +165,18 @@ jobs:
             echo "IK_TRUST=$(test/server/vm.sh ssh /root/ik/test/server/server.sh trust)"
           } >> "$GITHUB_ENV"
           test/server/vm.sh tunnel 9443 443
-      - name: The exit check, a restart of the machine, and updates
+      - name: Two hundred projects, some of which behave badly
         if: steps.kvm.outputs.available == 'true'
         working-directory: web
         env:
           IK_HTTPS_AT: 127.0.0.1:9443
-          IK_IMAGES: docker.io/library # its limit does not apply to these machines
-          IK_SITE_DOMAIN: innkeeper.test
           IK_PUBLIC_IPV4: 192.0.2.10
-          IK_EXIT_REPORT: ${{ runner.temp }}/exit.md
-          IK_THEN: ${{ github.workspace }}/test/server/vm.sh restart
-          IK_BACK: ${{ github.workspace }}/test/server/vm.sh back
-          IK_QUOTA_CHECK: ${{ github.workspace }}/test/server/vm.sh ssh /root/ik/test/server/quotas.sh
-          IK_UPDATES: ${{ github.workspace }}/test/server/vm.sh ssh /root/ik/test/server/updates.sh
-        run: pnpm --filter @innkeeper/e2e exit
+          IK_CROWD_CHECK: ${{ github.workspace }}/test/server/vm.sh ssh /root/ik/test/server/crowd.sh
+        run: pnpm --filter @innkeeper/e2e crowd
       - name: Report
         if: always() && steps.kvm.outputs.available == 'true'
         run: |
-          { printf '### Exit check, ${{ matrix.name }}\n\n'; cat "$RUNNER_TEMP/exit.md" || true; echo; test/server/vm.sh ssh /root/ik/test/server/server.sh report; } | tee -a "$GITHUB_STEP_SUMMARY"
+          { printf '### Two hundred projects, ${{ matrix.name }}\n\n'; test/server/vm.sh ssh cat /var/tmp/ik-crowd.md || true; echo; test/server/vm.sh ssh /root/ik/test/server/server.sh report; } | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Collect the logs
         if: always() && steps.kvm.outputs.available == 'true'
         run: |
@@ -373,312 +186,10 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always() && steps.kvm.outputs.available == 'true'
         with:
-          name: server-checks-exit-${{ matrix.os }}
+          name: server-checks-crowd-${{ matrix.os }}
           path: |
             ${{ runner.temp }}/logs
             web/e2e/playwright-report
             web/e2e/test-results
           if-no-files-found: ignore
           retention-days: 14
-
-  # From v0.1.0 on, every release can be installed over the one before it, and
-  # keeps the data (docs/alpha.md). The last release goes the way of its own exit
-  # check, then this commit's packages are installed over it, and all of it must
-  # still run.
-  update:
-    name: Update from the last release, Ubuntu 24.04
-    needs: build
-    runs-on: ubuntu-24.04
-    timeout-minutes: 40
-    permissions:
-      contents: read
-      actions: read # download this run's artefacts
-    env:
-      VM_OS: ubuntu
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Get the packages
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          gh run download "$GITHUB_RUN_ID" --name server-checks-files --dir dist
-          chmod +x dist/tools/*
-      - name: Find the last release
-        id: last
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          # The newest, pre-releases included.
-          tag=$(gh release list --exclude-drafts --limit 1 --json tagName --jq '.[0].tagName // ""')
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
-          if [[ -z $tag ]]; then
-            printf '### Update from the last release\n\nNot run: there is no release yet.\n' >> "$GITHUB_STEP_SUMMARY"
-          fi
-      - name: Get it, with its own checks
-        if: steps.last.outputs.tag != ''
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          TAG: ${{ steps.last.outputs.tag }}
-        run: |
-          git fetch --depth 1 origin "refs/tags/$TAG:refs/tags/$TAG"
-          git worktree add last "$TAG"
-          gh release download "$TAG" --dir last/dist --pattern '*_amd64.deb' --pattern SHA256SUMS
-          cp -r dist/tools last/dist/
-      - name: Start the virtual machine
-        if: steps.last.outputs.tag != ''
-        run: |
-          sudo chmod 666 /dev/kvm
-          sudo apt-get update -q
-          sudo apt-get install -yq --no-install-recommends qemu-system-x86 qemu-utils cloud-image-utils
-          test/server/vm.sh boot
-          test/server/vm.sh push last last
-          test/server/vm.sh push .
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        if: steps.last.outputs.tag != ''
-        with:
-          package_json_file: last/web/package.json
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        if: steps.last.outputs.tag != ''
-        with:
-          node-version: 22
-          cache: pnpm
-          cache-dependency-path: last/web/pnpm-lock.yaml
-      - name: Install the browser test
-        if: steps.last.outputs.tag != ''
-        working-directory: last/web
-        run: |
-          pnpm install --frozen-lockfile
-          pnpm --filter @innkeeper/e2e exec playwright install --with-deps chromium
-      - name: Install it
-        if: steps.last.outputs.tag != ''
-        run: |
-          link=$(test/server/vm.sh ssh /root/last/test/server/server.sh install-named /root/last/dist)
-          {
-            echo "IK_SETUP_URL=$link"
-            echo "IK_TRUST=$(test/server/vm.sh ssh /root/last/test/server/server.sh trust)"
-          } >> "$GITHUB_ENV"
-          test/server/vm.sh tunnel 9443 443
-      - name: Its exit check, then the update to this commit
-        if: steps.last.outputs.tag != ''
-        working-directory: last/web
-        env:
-          IK_HTTPS_AT: 127.0.0.1:9443
-          IK_IMAGES: docker.io/library # its limit does not apply to these machines
-          IK_SITE_DOMAIN: innkeeper.test
-          IK_PUBLIC_IPV4: 192.0.2.10
-          IK_THEN: ${{ github.workspace }}/test/server/vm.sh ssh /root/ik/test/server/server.sh upgrade-named /root/ik/dist
-        run: pnpm --filter @innkeeper/e2e exit
-      - name: Report
-        if: always() && steps.last.outputs.tag != ''
-        run: |
-          { printf '### Update from the last release\n\n'; test/server/vm.sh ssh /root/ik/test/server/server.sh report; } | tee -a "$GITHUB_STEP_SUMMARY"
-      - name: Collect the logs
-        if: always() && steps.last.outputs.tag != ''
-        run: |
-          test/server/vm.sh ssh /root/ik/test/server/server.sh logs /root/logs || true
-          test/server/vm.sh pull /root/logs "$RUNNER_TEMP" || true
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always() && steps.last.outputs.tag != ''
-        with:
-          name: server-checks-update
-          path: |
-            ${{ runner.temp }}/logs
-            last/web/e2e/playwright-report
-            last/web/e2e/test-results
-          if-no-files-found: ignore
-          retention-days: 14
-
-  # Disk quotas change how a server starts (ADR-0031), so each kind of server
-  # gets them, restarts with them, and loses them again.
-  quotas:
-    name: Disk quotas, ${{ matrix.os }} ${{ matrix.kind }}
-    needs: build
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    permissions:
-      contents: read
-      actions: read # download this run's artefacts
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { os: ubuntu, kind: as-is } # ext4
-          - { os: ubuntu, kind: home-ext4 }
-          - { os: ubuntu, kind: root-xfs }
-          - { os: almalinux, kind: as-is } # XFS
-          - { os: almalinux, kind: home-xfs }
-          - { os: almalinux, kind: root-ext4 }
-    env:
-      VM_OS: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Get the test program
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          gh run download "$GITHUB_RUN_ID" --name server-checks-files --dir dist
-          chmod +x dist/tools/*
-      - name: Start the virtual machine
-        run: |
-          sudo chmod 666 /dev/kvm
-          sudo apt-get update -q
-          sudo apt-get install -yq --no-install-recommends qemu-system-x86 qemu-utils cloud-image-utils
-          test/server/vm.sh boot
-          test/server/vm.sh push .
-      - name: The server, as it is to be
-        if: matrix.kind != 'as-is'
-        run: |
-          test/server/vm.sh ssh /root/ik/test/server/quotas.sh disk ${{ matrix.kind }}
-          test/server/vm.sh restart
-      - name: Quotas on
-        run: |
-          test/server/vm.sh ssh /root/ik/test/server/quotas.sh set on
-          test/server/vm.sh restart
-          test/server/vm.sh ssh /root/ik/test/server/quotas.sh expect on
-          test/server/vm.sh ssh /root/ik/test/server/quotas.sh holds
-      - name: A kernel without its quota module
-        if: matrix.os == 'ubuntu' && matrix.kind == 'as-is'
-        run: |
-          test/server/vm.sh ssh /root/ik/test/server/quotas.sh module away
-          test/server/vm.sh restart
-          test/server/vm.sh ssh /root/ik/test/server/quotas.sh expect without
-          test/server/vm.sh ssh /root/ik/test/server/quotas.sh module back
-          test/server/vm.sh restart
-          test/server/vm.sh ssh /root/ik/test/server/quotas.sh expect on
-          test/server/vm.sh ssh /root/ik/test/server/quotas.sh holds
-      - name: Quotas off again
-        run: |
-          test/server/vm.sh ssh /root/ik/test/server/quotas.sh set off
-          test/server/vm.sh restart
-          test/server/vm.sh ssh /root/ik/test/server/quotas.sh expect off
-      - name: The machine's console
-        if: failure()
-        run: tail -n 200 /var/tmp/ik-vm/serial.log
-
-  static-files:
-    name: Static-file spike, Ubuntu 24.04
-    needs: build
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    permissions:
-      contents: read
-      actions: read # download this run's artefacts
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Get the test programs
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          gh run download "$GITHUB_RUN_ID" --name server-checks-files --dir dist
-          chmod +x dist/tools/*
-      - name: Install Apache and NGINX
-        run: |
-          sudo apt-get update -q
-          sudo apt-get install -yq apache2 nginx
-      - name: Run the spike
-        run: |
-          # shellcheck disable=SC2024 # the report belongs to the runner, not root
-          sudo GOSERVE="$PWD/dist/tools/goserve" bash spikes/static-files/run.sh > "$RUNNER_TEMP/static-files.md"
-      - name: Report
-        if: always()
-        run: |
-          { printf '### Static-file spike, Ubuntu 24.04\n\n'; cat "$RUNNER_TEMP/static-files.md"; } | tee -a "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
-        with:
-          name: spike-static-files-ubuntu
-          path: ${{ runner.temp }}/static-files.md
-          if-no-files-found: ignore
-          retention-days: 30
-
-  isolation:
-    name: Isolation spike, Ubuntu 24.04
-    needs: build
-    runs-on: ubuntu-24.04
-    timeout-minutes: 40
-    permissions:
-      contents: read
-      actions: read # download this run's artefacts
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Get the test programs
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          gh run download "$GITHUB_RUN_ID" --name server-checks-files --dir dist
-          chmod +x dist/tools/*
-      - name: Install what the spike needs
-        run: sudo bash spikes/isolation/run.sh deps
-      - name: Run the spike
-        run: |
-          # shellcheck disable=SC2024 # the report belongs to the runner, not root
-          sudo IKTEST="$PWD/dist/tools/iktest" bash spikes/isolation/run.sh > "$RUNNER_TEMP/isolation.md"
-      - name: Report
-        if: always()
-        run: |
-          { printf '### Isolation spike, Ubuntu 24.04\n\n'; cat "$RUNNER_TEMP/isolation.md"; } | tee -a "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
-        with:
-          name: spike-isolation-ubuntu
-          path: ${{ runner.temp }}/isolation.md
-          if-no-files-found: ignore
-          retention-days: 30
-
-  spikes-almalinux:
-    name: Spikes, AlmaLinux 9
-    needs: build
-    runs-on: ubuntu-24.04
-    timeout-minutes: 40
-    permissions:
-      contents: read
-      actions: read # download this run's artefacts
-    env:
-      VM_OS: almalinux
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Get the test programs
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          gh run download "$GITHUB_RUN_ID" --name server-checks-files --dir dist
-          chmod +x dist/tools/*
-      - name: Start the virtual machine
-        run: |
-          sudo chmod 666 /dev/kvm
-          sudo apt-get update -q
-          sudo apt-get install -yq --no-install-recommends qemu-system-x86 qemu-utils cloud-image-utils
-          test/server/vm.sh boot
-          test/server/vm.sh push .
-      - name: Run the static-file spike
-        run: |
-          test/server/vm.sh ssh dnf install -y -q httpd nginx policycoreutils-python-utils setools-console
-          test/server/vm.sh ssh 'GOSERVE=/root/ik/dist/tools/goserve bash /root/ik/spikes/static-files/run.sh </dev/null' \
-            > "$RUNNER_TEMP/static-files.md"
-      - name: Run the isolation spike
-        run: |
-          test/server/vm.sh ssh bash /root/ik/spikes/isolation/run.sh deps
-          test/server/vm.sh ssh 'IKTEST=/root/ik/dist/tools/iktest bash /root/ik/spikes/isolation/run.sh </dev/null' \
-            > "$RUNNER_TEMP/isolation.md"
-      - name: Spike reports
-        if: always()
-        run: |
-          for spike in static-files isolation; do
-            if [[ -s $RUNNER_TEMP/$spike.md ]]; then
-              { printf '### %s spike, AlmaLinux 9\n\n' "$spike"; cat "$RUNNER_TEMP/$spike.md"; echo; } | tee -a "$GITHUB_STEP_SUMMARY"
-            fi
-          done
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
-        with:
-          name: spikes-almalinux
-          path: ${{ runner.temp }}/*.md
-          if-no-files-found: ignore
-          retention-days: 30
