@@ -318,7 +318,8 @@ const (
 	BackupTarget_BACKUP_TARGET_LOCAL BackupTarget = 2
 	// An S3-compatible bucket.
 	BackupTarget_BACKUP_TARGET_S3 BackupTarget = 3
-	// Another server, over SSH.
+	// Another server, over SSH: not offered (ADR-0043, decision 5). Setup cannot
+	// be finished with it, and nothing is backed up.
 	BackupTarget_BACKUP_TARGET_REMOTE BackupTarget = 4
 )
 
@@ -1189,7 +1190,7 @@ type Backups struct {
 	LocalPath string `protobuf:"bytes,2,opt,name=local_path,json=localPath,proto3" json:"local_path,omitempty"`
 	// With BACKUP_TARGET_S3.
 	S3 *S3Target `protobuf:"bytes,3,opt,name=s3,proto3" json:"s3,omitempty"`
-	// With BACKUP_TARGET_REMOTE. Nothing is backed up there yet.
+	// With BACKUP_TARGET_REMOTE.
 	Remote        *RemoteTarget    `protobuf:"bytes,4,opt,name=remote,proto3" json:"remote,omitempty"`
 	Keep          *BackupRetention `protobuf:"bytes,5,opt,name=keep,proto3" json:"keep,omitempty"`
 	unknownFields protoimpl.UnknownFields

@@ -407,7 +407,7 @@ export type Backups = Message<"innkeeper.setup.v1.Backups"> & {
   s3?: S3Target | undefined;
 
   /**
-   * With BACKUP_TARGET_REMOTE. Nothing is backed up there yet.
+   * With BACKUP_TARGET_REMOTE.
    *
    * @generated from field: innkeeper.setup.v1.RemoteTarget remote = 4;
    */
@@ -1530,7 +1530,8 @@ export enum BackupTarget {
   S3 = 3,
 
   /**
-   * Another server, over SSH.
+   * Another server, over SSH: not offered (ADR-0043, decision 5). Setup cannot
+   * be finished with it, and nothing is backed up.
    *
    * @generated from enum value: BACKUP_TARGET_REMOTE = 4;
    */

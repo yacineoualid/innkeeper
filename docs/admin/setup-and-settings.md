@@ -25,7 +25,7 @@ The console's **Finish setup** page asks the rest, one step at a time. Each step
 | Roles of this server | The jobs this server does, such as web, database or mail. The control plane role is always on |
 | Server identity | The public addresses, and who serves [DNS](domains.md): an external provider, or this installation with name servers of its own. A host name and a contact email for certificates are optional. It starts with what the server detected. It also shows [the panel's address](installation.md#the-panels-address), which the installer sets |
 | Email | Optional: the [relay](#email-relay) through which Innkeeper writes to administrators when [something is wrong](monitoring.md#alerts), a [watchdog](monitoring.md#if-innkeeper-itself-is-gone) outside, and checks of outbound port 25 and reverse DNS (see below). Nothing here blocks setup |
-| Backups | Where [backups](backups.md) go: a directory on this server, an S3-compatible bucket, or none for now; and how long they are kept. The server tries the place when you save it. Another server over SSH can be chosen, but nothing is backed up there yet |
+| Backups | Where [backups](backups.md) go: a directory on this server, an S3-compatible bucket, or none for now; and how long they are kept. The server tries the place when you save it. |
 | Business | Only for a commercial service: legal name, address, country, currency, tax number and regime, invoice numbering, storefront domain and brand colour |
 | AI | Optional: an AI provider and its key, or an OpenAI-compatible endpoint, such as Ollama, which may need no key. The model and its budget come after setup: see [Ask an AI](assistant.md) |
 

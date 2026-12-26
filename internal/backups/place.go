@@ -44,7 +44,7 @@ func location(b *setupv1.Backups) db.FindBackupPlaceParams {
 }
 
 // usable reports whether the settings name a place that backups can go to: a
-// whole answer, and not another server over SSH, which comes later.
+// whole answer, and not another server over SSH, which is not offered.
 func usable(b *setupv1.Backups) bool {
 	switch b.GetTarget() {
 	case setupv1.BackupTarget_BACKUP_TARGET_LOCAL:

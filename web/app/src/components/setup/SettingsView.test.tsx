@@ -89,8 +89,8 @@ describe("SettingsView", () => {
     // What the server found stays in view.
     expect(await screen.findByText(/on the same disk as the projects/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Change Backups" }));
-    fireEvent.click(screen.getByRole("radio", { name: /Another server, over SSH/ }));
-    expect(screen.getByText(/nothing is backed up. Choose a directory/)).toBeInTheDocument();
+    expect(screen.queryByRole("radio", { name: /over SSH/ })).toBeNull();
+    fireEvent.click(screen.getByRole("radio", { name: /No backups for now/ }));
     expect(screen.queryByLabelText("Every backup, days")).toBeNull();
     fireEvent.click(screen.getByRole("radio", { name: "A directory on this server" }));
     fireEvent.change(screen.getByLabelText("Directory"), { target: { value: "/srv/backups" } });

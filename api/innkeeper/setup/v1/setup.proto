@@ -179,7 +179,8 @@ enum BackupTarget {
   BACKUP_TARGET_LOCAL = 2;
   // An S3-compatible bucket.
   BACKUP_TARGET_S3 = 3;
-  // Another server, over SSH.
+  // Another server, over SSH: not offered (ADR-0043, decision 5). Setup cannot
+  // be finished with it, and nothing is backed up.
   BACKUP_TARGET_REMOTE = 4;
 }
 
@@ -281,7 +282,7 @@ message Backups {
   string local_path = 2;
   // With BACKUP_TARGET_S3.
   S3Target s3 = 3;
-  // With BACKUP_TARGET_REMOTE. Nothing is backed up there yet.
+  // With BACKUP_TARGET_REMOTE.
   RemoteTarget remote = 4;
   BackupRetention keep = 5;
 }
