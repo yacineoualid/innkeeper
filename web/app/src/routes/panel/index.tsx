@@ -5,12 +5,16 @@ import { createFileRoute } from "@tanstack/react-router";
 import { NewProject } from "../../components/panel/NewProject.tsx";
 import { NewInPlaces } from "../../components/panel/OwnProjects.tsx";
 import { ProjectList } from "../../components/panel/ProjectList.tsx";
-import { can, isStaff, Permission, useCurrentUser } from "../../lib/session.ts";
+import { TermsAsked } from "../../components/sales/OwnTerms.tsx";
+import { can, customersWith, isStaff, Permission, useCurrentUser } from "../../lib/session.ts";
+import { Feature, useInstallation } from "../../lib/setup.ts";
 
 export const Route = createFileRoute("/panel/")({ component: ProjectsPage });
 
 function ProjectsPage() {
   const me = useCurrentUser().data;
+  const sells = useInstallation().data?.features.includes(Feature.Commerce) ?? false;
+  const owned = sells ? customersWith(me, Permission.BillingRead) : [];
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-1">
@@ -20,6 +24,13 @@ function ProjectsPage() {
           cannot reach another.
         </p>
       </div>
+      {owned.map((c) => (
+        <TermsAsked
+          key={c.customerId}
+          customerId={c.customerId}
+          name={owned.length === 1 ? undefined : c.name}
+        />
+      ))}
       {me && isStaff(me) && !can(me, Permission.HostingRead) ? (
         <Notice tone="warning">Your role does not include projects.</Notice>
       ) : me && !isStaff(me) && me.customers.length === 0 && !me.guest ? (

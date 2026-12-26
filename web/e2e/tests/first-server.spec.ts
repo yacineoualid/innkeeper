@@ -195,6 +195,8 @@ const customers = [
 // The project that the first customer makes in a place of theirs (ADR-0035), and
 // its site, on a domain that server.sh pebble points at the server.
 const first = { project: "annasfirst", site: "first", domain: "first.innkeeper.test" };
+// The project that the first customer makes with the hosting that they bought (ADR-0045).
+const bought = "annasbought";
 const guest = { name: "Gus", email: "gus@example.com" };
 const lookReason = "You asked why your site is slow";
 
@@ -1328,6 +1330,146 @@ test("lets a customer make a project in a place, with what its plan has", async 
   await expect(anna.getByRole("list", { name: "Projects" }).getByRole("link")).toHaveText([
     account,
   ]);
+});
+
+test("sells a customer hosting, at a price that stays theirs, on the host's terms", async () => {
+  test.setTimeout(8 * 60_000);
+  const anna = browserOf(customers[0].owner);
+  const small = "Small hosting";
+  const more = "5 GiB more";
+  await page.goto("/console/settings");
+  await page.getByRole("button", { name: "Sell from this server…" }).click();
+  await page.getByRole("button", { name: "Sell from this server", exact: true }).click();
+  await expect(page.getByText("Commercial shared", { exact: true })).toBeVisible();
+
+  // Who sells.
+  await page.goto("/console/sales/seller");
+  const seller = page.getByRole("form", { name: "Who sells" });
+  await seller.getByLabel("Legal name").fill("Ada Hosting GmbH");
+  await seller.getByLabel("Street and number").fill("Musterstraße 1");
+  await seller.getByLabel("Postcode").fill("10115");
+  await seller.getByLabel("City").fill("Berlin");
+  await seller.getByLabel("Country").selectOption({ label: "Germany" });
+  await seller.getByLabel("Currency").selectOption("EUR");
+  await confirmed(
+    page,
+    () => seller.getByRole("button", { name: "Save who sells" }).click(),
+    page.getByText("Saved.", { exact: true }),
+  );
+
+  // A product in two currencies, and an extra.
+  await page.goto("/console/sales");
+  const product = page.getByRole("form", { name: "New product" });
+  const products = page.getByRole("list", { name: "Products", exact: true });
+  const price = async (n: number, amount: string, currency: string) => {
+    await product.getByRole("button", { name: "Add a price" }).click();
+    const group = product.getByRole("group", { name: `Price ${n}` });
+    await group.getByLabel("Currency").selectOption(currency);
+    await group.getByLabel("Paid").selectOption({ label: "Each month" });
+    await group.getByLabel("Amount").fill(amount);
+  };
+  await product.getByLabel("Name", { exact: true }).fill(small);
+  await product.getByLabel("Plan").selectOption({ label: "Small" });
+  await price(1, "5", "EUR");
+  await price(2, "6", "USD");
+  await product.getByRole("radio", { name: "On sale" }).check();
+  await product.getByRole("button", { name: "Add product" }).click();
+  await expect(products.getByText(small, { exact: true })).toBeVisible();
+  await product.getByRole("radio", { name: "Extra" }).check();
+  await product.getByLabel("Name", { exact: true }).fill(more);
+  await product.getByLabel("Disk space (GiB)").fill("5");
+  await price(1, "1.50", "EUR");
+  await product.getByRole("radio", { name: "On request" }).check();
+  await product.getByRole("button", { name: "Add product" }).click();
+  await expect(products.getByText(more, { exact: true })).toBeVisible();
+
+  // The host's terms.
+  await page.goto("/console/sales/terms");
+  const terms = page.getByRole("form", { name: "New text" });
+  await terms.getByLabel("Name", { exact: true }).fill("Terms of service");
+  await terms.getByLabel("Text", { exact: true }).fill("# Terms\n\nBe **kind** to each other.");
+  await terms.getByRole("button", { name: "Publish" }).click();
+  await expect(page.getByText(/0 of 2 customers agreed/)).toBeVisible();
+
+  // The customer gets it. Then it costs more, for all who come after.
+  const openCustomer = async () => {
+    await page.goto("/console/customers");
+    await page.getByRole("link", { name: customers[0].name, exact: true }).click();
+  };
+  const give = page.getByRole("form", { name: "Give them a product" });
+  const has = page.getByRole("list", { name: "What they have" });
+  await openCustomer();
+  await give.getByLabel("Product").selectOption({ label: small });
+  await give.getByRole("button", { name: `Give it to ${customers[0].name}` }).click();
+  await expect(has).toContainText("€5.00 a month");
+  await page.goto("/console/sales");
+  await page.getByRole("button", { name: `Set the prices of ${small}` }).click();
+  const prices = page.getByRole("form", { name: `Prices of ${small}` });
+  await prices.getByRole("group", { name: "Price 1" }).getByLabel("Amount").fill("6.50");
+  await prices.getByRole("button", { name: "Save prices" }).click();
+  await expect(products).toContainText("€6.50 a month");
+
+  // They agree to the terms, see the price at which they took it, and make its project.
+  await anna.goto("/panel");
+  await anna
+    .getByText(/^Please read, and agree to/)
+    .getByRole("link")
+    .click();
+  const own = anna.getByRole("list", { name: "Products", exact: true });
+  await expect(own).toContainText("€5.00 a month");
+  await expect(own).not.toContainText("6.50");
+  await expect(anna.getByText("Be kind to each other.")).toBeVisible();
+  await anna.getByRole("button", { name: "I agree to Terms of service, version 1" }).click();
+  await expect(anna.getByText(/^Anna agreed to version 1 on /)).toBeVisible();
+  await anna.getByRole("link", { name: "Projects", exact: true }).click();
+  await expect(anna.getByText(/^Please read, and agree to/)).toHaveCount(0);
+  await anna.getByLabel("Name", { exact: true }).fill(bought);
+  await anna.getByLabel("Place", { exact: true }).selectOption({ label: small });
+  await anna.getByRole("button", { name: "Create project" }).click();
+  await expect(anna.getByRole("heading", { name: bought, level: 1 })).toBeVisible();
+  await expect(anna.getByText(settings.accountState, { exact: true }).first()).toBeVisible({
+    timeout: 90_000,
+  });
+
+  // An extra comes on top of the plan.
+  await openCustomer();
+  await expect(has).toContainText(`Project: ${bought}`);
+  await expect(page.getByRole("list", { name: "Terms", exact: true })).toContainText(
+    `Anna (${customers[0].owner.email}) agreed to version 1 on `,
+  );
+  await give.getByLabel("Product").selectOption({ label: more });
+  await give.getByLabel("For the project").selectOption({ label: bought });
+  await give.getByRole("button", { name: `Give it to ${customers[0].name}` }).click();
+  await expect(has).toContainText("5 GiB more disk space");
+  await anna.reload();
+  await expect(anna.getByText("Extras are in it: 5 GiB more disk space.")).toBeVisible();
+
+  // Nobody stops selling what somebody has. After the end of it all, they can.
+  await page.goto("/console/settings");
+  await page.getByRole("button", { name: "Stop selling…" }).click();
+  await page.getByRole("button", { name: "Stop selling", exact: true }).click();
+  await expect(page.getByText("Customers have products (2): end them first.")).toBeVisible();
+  await anna.getByRole("button", { name: "Remove…" }).click();
+  await confirmed(
+    anna,
+    () => anna.getByRole("button", { name: `Remove ${bought}` }).click(),
+    anna.getByRole("button", { name: "Create project" }),
+  );
+  await openCustomer();
+  for (const name of [more, small]) {
+    await has
+      .getByRole("listitem")
+      .filter({ hasText: name })
+      .getByRole("button", { name: /^End / })
+      .click();
+    await has.getByRole("button", { name: `End ${name}`, exact: true }).click();
+    await expect(has.getByText(name, { exact: true })).toHaveCount(0);
+  }
+  await expect(page.getByText("What they had (2)")).toBeVisible();
+  await page.goto("/console/settings");
+  await page.getByRole("button", { name: "Stop selling…" }).click();
+  await page.getByRole("button", { name: "Stop selling", exact: true }).click();
+  await expect(page.getByText("Personal shared", { exact: true })).toBeVisible();
 });
 
 test("closes what a guest has open once they are removed", async ({ browser }) => {

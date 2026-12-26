@@ -66,7 +66,16 @@ A personal server becomes a shared one under **Settings → Profile → Let cust
 
 **Back to a personal server…** is there while you have no customers. Customers and plans are out of sight then. A project that has a plan keeps what it says, as limits of its own, and your plans are there again if you let customers in once more.
 
-A commercial hosting service always has customers, and a shared one of your own cannot become commercial yet.
+### Sell from this server
+
+If you have customers already and want to sell to them, press **Settings → Profile → Sell from this server**. The installation becomes a commercial one. What changes:
+
+- The console has [Sales](products-and-prices.md): products with prices, your terms, and who sells. Look through **Sales → Seller** first, as the setup did not ask you for it.
+- You can give customers products. Those of today stay as they are, with their projects, and nobody pays anything by this.
+
+**Stop selling…** is the way back, while no customer has a product. Sales is out of sight then. Your products, prices and terms are kept.
+
+A personal server [lets customers in](#let-customers-in) first.
 
 ## Settings
 

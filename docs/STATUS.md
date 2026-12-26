@@ -510,6 +510,11 @@ For the owner besides, whenever it suits:
   - Hosting comes with a place for one project, which belongs to it. `PlaceService` has these places beside those that staff give.
   - Extras are added in `internal/plans`, the one place that counts: on top of the plan or of an exception.
   - `billing.read` says who sees prices: a customer's owners, and on the staff owners, *Billing* and auditors. A test goes through all roles.
+- P3 slice 1, fourth and last pull request: **the host's terms, with who agreed to which version** ([guide](admin/products-and-prices.md#your-terms)), with migration 00071 and the `TermsService`. The slice is built.
+  - A version never changes, and what somebody agreed to neither: triggers refuse it. Names stay when people and customers go.
+  - Sales → Terms lists which texts hosts in the EU, the UK and the USA usually need. Each point was looked up in the law or at an authority's page on 2026-12-26, and the guide links to them. It should be read by a lawyer before `v0.3.0`.
+  - *Settings → Profile → Sell from this server* turns an installation with customers into a commercial one, and back while nobody has a product.
+  - The [threat note for sales](security/threat-note-sales.md). The long browser test sells a product, from *Sell from this server* to the end.
 
 ## Next
 
