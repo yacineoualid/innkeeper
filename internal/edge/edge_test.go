@@ -616,6 +616,11 @@ func TestEdgeWildcard(t *testing.T) {
 		certs, err := client.Certificates(t.Context())
 		return err == nil && len(certs) == 1 && certs[0].Host == "*.shop.test"
 	})
+	// It is stored a moment before connections get it.
+	waitUntil(t, "an answer with that certificate", func() bool {
+		_, _, _, err := fetch(t, c, "first.shop.test")
+		return err == nil
+	})
 	for host, want := range map[string]string{
 		"any.shop.test": "all any.shop.test *.shop.test", "Other.Shop.test": "all Other.Shop.test *.shop.test",
 		"own.shop.test": "own own.shop.test *.shop.test", "shop.test": "top shop.test shop.test",
