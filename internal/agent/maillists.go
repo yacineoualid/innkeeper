@@ -26,6 +26,8 @@ const (
 	// listsFirst how long after the agent's start.
 	listsAgain = time.Hour
 	listsFirst = 30 * time.Second
+	// listsBelieved is for how long an answer counts if there is no newer one.
+	listsBelieved = 48 * time.Hour
 	// maxAsked is about how many addresses they are asked.
 	maxAsked = 4
 )
@@ -68,8 +70,12 @@ func (l *listings) look(ctx context.Context, host string) bool {
 				if ctx.Err() != nil {
 					return false
 				}
-				all = all && state != agentv1.MailListState_MAIL_LIST_STATE_SILENT
-				found = append(found, &agentv1.MailListing{List: list.Zone, Address: a.String(), State: state, At: timestamppb.New(l.now())})
+				one := &agentv1.MailListing{List: list.Zone, Address: a.String(), State: state, At: timestamppb.New(l.now())}
+				if state == agentv1.MailListState_MAIL_LIST_STATE_SILENT {
+					all = false
+					one = l.before(one)
+				}
+				found = append(found, one)
 			}
 		}
 		all = all && len(found) > 0
@@ -84,6 +90,17 @@ func (l *listings) look(ctx context.Context, host string) bool {
 		l.changed()
 	}
 	return all
+}
+
+// before returns what a list said when it last answered, unless that is long ago: one that
+// falls silent has not taken an address off.
+func (l *listings) before(now *agentv1.MailListing) *agentv1.MailListing {
+	for _, was := range l.report() {
+		if was.GetList() == now.GetList() && was.GetAddress() == now.GetAddress() && l.now().Sub(was.GetAt().AsTime()) < listsBelieved {
+			return was
+		}
+	}
+	return now
 }
 
 // sends returns the addresses from which mail goes out: those of the server's name, and

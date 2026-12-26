@@ -40,13 +40,13 @@ func (n book) LookupNetIP(_ context.Context, network, host string) ([]netip.Addr
 }
 
 func TestListings(t *testing.T) {
-	dns, changes := book{"host1.example.net": "203.0.113.5"}, 0
+	dns, changes, now := book{"host1.example.net": "203.0.113.5"}, 0, time.Now()
 	l := &listings{
 		dns: func(context.Context) finder { return dns },
 		addresses: func() []netip.Addr {
 			return []netip.Addr{netip.MustParseAddr("10.0.0.1"), netip.MustParseAddr("127.0.0.1"), netip.MustParseAddr("100.64.0.3"), netip.MustParseAddr("2001:db8::1"), netip.MustParseAddr("::ffff:203.0.113.5"), netip.MustParseAddr("169.254.1.1")}
 		},
-		now: time.Now, changed: func() { changes++ },
+		now: func() time.Time { return now }, changed: func() { changes++ },
 	}
 	const zen, cop, psbl = "5.113.0.203.zen.spamhaus.org.", "5.113.0.203.bl.spamcop.net.", "5.113.0.203.psbl.surriel.com."
 	for _, step := range []struct {
@@ -61,9 +61,13 @@ func TestListings(t *testing.T) {
 		{"on two", "127.0.0.2 127.0.0.9", "127.0.0.2", "", "LISTED LISTED CLEAN", true, 2},
 		{"a home, and worse", "127.0.0.10 127.0.0.4", "", "", "LISTED CLEAN CLEAN", true, 3},
 		{"a home", "127.0.0.11", "", "", "NO_SENDER CLEAN CLEAN", true, 4},
-		{"it may not ask", "127.255.255.254", "?", "", "SILENT SILENT CLEAN", false, 5},
-		{"somebody else answers", "198.51.100.1", "127.0.0.2", "198.51.100.1", "SILENT LISTED SILENT", false, 6},
+		{"it may not ask any longer", "127.255.255.254", "?", "", "NO_SENDER CLEAN CLEAN", false, 4},
+		{"and that for days", "127.255.255.254", "?", "", "SILENT SILENT CLEAN", false, 5},
+		{"somebody else answers", "198.51.100.1", "127.0.0.2", "198.51.100.1", "SILENT LISTED CLEAN", false, 6},
 	} {
+		if step.what == "and that for days" {
+			now = now.Add(49 * time.Hour)
+		}
 		dns[zen], dns[cop], dns[psbl] = step.zen, step.cop, step.by
 		all := l.look(bg, "host1.example.net")
 		var got []string
