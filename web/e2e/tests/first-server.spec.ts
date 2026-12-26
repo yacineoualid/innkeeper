@@ -2226,8 +2226,13 @@ test("takes a domain's DNS over from another provider", async () => {
   );
 
   systemCheck("dns-lead", account, uid, moved.domain, "here");
-  await page.getByRole("button", { name: "Look again" }).click();
-  await expect(page.getByRole("heading", { name: "This domain leads here" })).toBeVisible();
+  // Within five seconds, the registry is not asked again.
+  await expect(async () => {
+    await page.getByRole("button", { name: "Look again" }).click();
+    await expect(page.getByRole("heading", { name: "This domain leads here" })).toBeVisible({
+      timeout: 3_000,
+    });
+  }).toPass({ timeout: 60_000 });
 });
 
 test("changes the domain's records, and brings an earlier version back", async () => {

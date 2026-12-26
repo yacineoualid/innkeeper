@@ -207,4 +207,29 @@ describe("Installing an update", () => {
     act(() => noteAnswer("0.3.0"));
     await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
   });
+
+  it("waits with that until the update is over", async () => {
+    const reload = vi.fn();
+    vi.stubGlobal("location", { ...window.location, reload });
+    const { api } = show(before);
+    expect(await screen.findByRole("button", { name: "Install 0.3.0…" })).toBeVisible();
+    act(() => noteAnswer("0.2.0"));
+    // Somebody else started it, and the new control plane answers already.
+    api.state.run = create(UpdateRunSchema, {
+      version: "0.3.0",
+      startedAt: at,
+      servers: [{ nodeId: "1", name: "main", step: UpdateStep.INSTALL }],
+    });
+    act(() => noteAnswer("0.3.0"));
+    expect(
+      await screen.findByRole("heading", { name: "Innkeeper 0.3.0 is being installed" }),
+    ).toBeVisible();
+    // The edge starts again.
+    api.away = true;
+    expect(await screen.findByText(/The panel starts again/, {}, { timeout: 4_000 })).toBeVisible();
+    expect(reload).not.toHaveBeenCalled();
+    api.away = false;
+    Object.assign(api.state.run, { endedAt: at, result: UpdateResult.INSTALLED });
+    await waitFor(() => expect(reload).toHaveBeenCalledTimes(1), { timeout: 4_000 });
+  });
 });
