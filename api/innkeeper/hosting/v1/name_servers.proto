@@ -1,0 +1,131 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.hosting.v1;
+
+import "innkeeper/options/v1/options.proto";
+
+// NameServerService is about the installation's own name servers: which server
+// goes by which name, and others elsewhere that copy the zones (ADR-0036,
+// decisions 18 to 21). Their names come from the setup answers.
+service NameServerService {
+  rpc GetNameServers(GetNameServersRequest) returns (GetNameServersResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "settings.read";
+  }
+  // SetServerAddresses says at which addresses the internet reaches a server that
+  // answers for zones. The main server's are in the setup answers.
+  rpc SetServerAddresses(SetServerAddressesRequest) returns (SetServerAddressesResponse) {
+    option (innkeeper.options.v1.permission) = "settings.manage";
+  }
+  // AddCopy lets a name server elsewhere copy all zones, with a key.
+  rpc AddCopy(AddCopyRequest) returns (AddCopyResponse) {
+    option (innkeeper.options.v1.permission) = "settings.manage";
+    option (innkeeper.options.v1.step_up) = true;
+  }
+  // ShowCopyKey returns the key again, for whoever sets up the one elsewhere.
+  rpc ShowCopyKey(ShowCopyKeyRequest) returns (ShowCopyKeyResponse) {
+    option (innkeeper.options.v1.permission) = "settings.manage";
+    option (innkeeper.options.v1.step_up) = true;
+  }
+  rpc RemoveCopy(RemoveCopyRequest) returns (RemoveCopyResponse) {
+    option (innkeeper.options.v1.permission) = "settings.manage";
+    option (innkeeper.options.v1.step_up) = true;
+  }
+}
+
+// NameServer is a name of the installation's name servers.
+message NameServer {
+  // Such as ns1.example.com.
+  string name = 1;
+  // The server that goes by it.
+  string node_id = 2;
+  string node_name = 3;
+  // Where that server is, and where the name leads now. They should be the same.
+  repeated string addresses = 4;
+  repeated string found = 5;
+  bool leads_there = 6;
+}
+
+// DnsServer is a server here that answers for zones.
+message DnsServer {
+  string node_id = 1;
+  string name = 2;
+  bool online = 3;
+  // Where the internet reaches it, as somebody entered it or as it said itself.
+  string public_ipv4 = 4;
+  string public_ipv6 = 5;
+  // Whether that is in the setup answers, as for the main server.
+  bool in_setup = 6;
+  // The addresses that the server has.
+  repeated string own_addresses = 7;
+  // None of the names is its. It has all zones, but nobody asks it.
+  bool nameless = 8;
+}
+
+// NameServerCopy is a name server elsewhere that copies the zones.
+message NameServerCopy {
+  string id = 1;
+  // Its name, which goes to the registrar beside the installation's own.
+  string name = 2;
+  // Its addresses, which are told of changes.
+  repeated string addresses = 3;
+  string key_name = 4;
+}
+
+message GetNameServersRequest {}
+
+message GetNameServersResponse {
+  repeated NameServer names = 1;
+  repeated DnsServer servers = 2;
+  repeated NameServerCopy copies = 3;
+  // Whether all names, those of copies among them, lead to one address.
+  bool one_address = 4;
+  // How many zones there are.
+  uint32 zones = 5;
+}
+
+message SetServerAddressesRequest {
+  string node_id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  // Both empty for what the server says itself.
+  string public_ipv4 = 2;
+  string public_ipv6 = 3;
+}
+
+message SetServerAddressesResponse {}
+
+message AddCopyRequest {
+  string name = 1;
+  repeated string addresses = 2;
+}
+
+message AddCopyResponse {
+  NameServerCopy copy = 1;
+  CopyKey key = 2;
+}
+
+// CopyKey is what the one elsewhere needs to copy zones.
+message CopyKey {
+  string name = 1;
+  // Such as hmac-sha256.
+  string algorithm = 2;
+  // Base64.
+  string secret = 3;
+  // From where it copies.
+  repeated string addresses = 4;
+}
+
+message ShowCopyKeyRequest {
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+}
+
+message ShowCopyKeyResponse {
+  CopyKey key = 1;
+}
+
+message RemoveCopyRequest {
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+}
+
+message RemoveCopyResponse {}

@@ -27,7 +27,7 @@ type nameServer interface {
 	Installed() bool
 	Ensure(ctx context.Context) error
 	Stop(ctx context.Context) error
-	ApplyZone(ctx context.Context, name string, want []powerdns.RRSet) error
+	ApplyZone(ctx context.Context, z powerdns.Zone) error
 	DeleteZone(ctx context.Context, name string) error
 	// Zones returns the names of the zones that it has.
 	Zones(ctx context.Context) (map[string]bool, error)
@@ -109,11 +109,17 @@ func (z *zones) Apply(ctx context.Context, obj *agentv1.DesiredObject) Result {
 	if err := z.server.Ensure(ctx); err != nil {
 		return failed("NameServer", err.Error())
 	}
-	var want []powerdns.RRSet
+	want := powerdns.Zone{Name: spec.GetName()}
 	for _, r := range spec.GetRecords() {
-		want = append(want, powerdns.RRSet{Name: r.GetName(), Type: r.GetType(), TTL: r.GetTtl(), Contents: r.GetContents()})
+		want.Records = append(want.Records, powerdns.RRSet{Name: r.GetName(), Type: r.GetType(), TTL: r.GetTtl(), Contents: r.GetContents()})
 	}
-	if err := z.server.ApplyZone(ctx, spec.GetName(), want); err != nil {
+	if k := spec.GetKey(); k != nil {
+		want.Key = &powerdns.Key{DNSKEY: k.GetDnskey(), Private: k.GetPrivate().GetValue(), Leaving: k.GetLeaving()}
+	}
+	for _, c := range spec.GetCopies() {
+		want.Copies = append(want.Copies, powerdns.Copy{KeyName: c.GetKeyName(), Secret: c.GetSecret().GetValue(), Notify: c.GetNotify()})
+	}
+	if err := z.server.ApplyZone(ctx, want); err != nil {
 		return failed("Zone", err.Error())
 	}
 	return ready()

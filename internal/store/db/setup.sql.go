@@ -13,7 +13,7 @@ import (
 )
 
 const controlNodes = `-- name: ControlNodes :many
-SELECT id, name, roles, enrolled_at, removed_at, cert_serial, prev_cert_serial, cert_expires_at, agent_version, facts, last_seen_at, last_address, desired_revision, acked_revision, compacted_revision, restored_at, restored_revision FROM nodes WHERE removed_at IS NULL AND 'control' = ANY (roles) ORDER BY enrolled_at, id
+SELECT id, name, roles, enrolled_at, removed_at, cert_serial, prev_cert_serial, cert_expires_at, agent_version, facts, last_seen_at, last_address, desired_revision, acked_revision, compacted_revision, restored_at, restored_revision, public_ipv4, public_ipv6 FROM nodes WHERE removed_at IS NULL AND 'control' = ANY (roles) ORDER BY enrolled_at, id
 `
 
 // Servers with the control role that are not removed, oldest first.
@@ -44,6 +44,8 @@ func (q *Queries) ControlNodes(ctx context.Context) ([]Node, error) {
 			&i.CompactedRevision,
 			&i.RestoredAt,
 			&i.RestoredRevision,
+			&i.PublicIpv4,
+			&i.PublicIpv6,
 		); err != nil {
 			return nil, err
 		}

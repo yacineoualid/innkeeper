@@ -29,7 +29,7 @@
 #   account.sh outside-start|outside-reach|outside-wait|firewall-agent|firewall-flush|firewall-other-off|firewall-off NAME UID ...  the server as seen from outside: see firewall.sh
 #   account.sh guard-fail|guard-forge|guard-attacks|guard-trust|guard-banned|guard-ends|guard-unban|wordpress-guess NAME UID ...  sign-ins that fail: see guard.sh
 #   account.sh restore-change|restore-watch|restore-back|restore-beside|restore-swap|restore-app-change|restore-app-back|whole-before|whole-watch|whole-after NAME UID ...  backups put back: see restore.sh
-#   account.sh dns-world|dns-lead|dns-answers|dns-certificate|dns-attacks|dns-flood|dns-lost|dns-end NAME UID ...  the name server for the projects' domains: see dns.sh
+#   account.sh dns-world|dns-lead|dns-answers|dns-certificate|dns-signed|dns-unsigned|dns-copy|dns-copied|dns-attacks|dns-flood|dns-lost|dns-end NAME UID ...  the name server for the projects' domains: see dns.sh
 #   account.sh share-visitors|share-memory|share-limits|share-databases|share-neighbours|share-mail NAME UID ...  one project cannot take the server from the others: see share.sh
 #   account.sh server-kit|server-lost|server-back|server-refuses NAME UID ...  the server lost, and rebuilt from its backups: see rebuild.sh
 #
@@ -252,7 +252,7 @@ hostile-plant | hostile-check | bucket-start | bucket-thief | bucket-back)
 share-visitors | share-memory | share-limits | share-databases | share-neighbours | share-mail)
 	exec bash "$(dirname "$0")/share.sh" "$@"
 	;;
-dns-world | dns-lead | dns-answers | dns-certificate | dns-attacks | dns-flood | dns-lost | dns-end)
+dns-world | dns-lead | dns-answers | dns-certificate | dns-signed | dns-unsigned | dns-copy | dns-copied | dns-attacks | dns-flood | dns-lost | dns-end)
 	exec bash "$(dirname "$0")/dns.sh" "$@"
 	;;
 server-kit | server-lost | server-back | server-refuses)

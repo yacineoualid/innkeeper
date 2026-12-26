@@ -3,7 +3,7 @@
 
 -- name: ListZones :many
 -- A project's, or a single one, with how the name servers got on with each.
-SELECT sqlc.embed(z), jsonb_array_length(v.records)::integer AS records,
+SELECT sqlc.embed(z), COALESCE((SELECT k.dnskey FROM zone_keys k WHERE k.zone_id = z.id), '')::text AS dnskey, jsonb_array_length(v.records)::integer AS records,
     (SELECT count(*) FROM nodes n WHERE n.removed_at IS NULL AND 'dns' = ANY (n.roles))::integer AS servers,
     (SELECT count(*) FROM node_objects o JOIN nodes n ON n.id = o.node_id AND n.removed_at IS NULL
         WHERE o.kind = 'zone' AND o.object_id = z.id AND NOT o.deleted AND o.generation >= z.generation
@@ -116,7 +116,8 @@ LIMIT 200;
 
 -- name: ZoneLookedAt :execrows
 -- What the registry says of a zone.
-UPDATE zones SET leads = @leads, found_servers = @found_servers, found_signers = @found_signers, looked_at = @now::timestamptz
+UPDATE zones SET leads = @leads, found_servers = @found_servers, found_signers = @found_signers, looked_at = @now::timestamptz,
+    signers_seen_at = CASE WHEN cardinality(@found_signers::text[]) > 0 THEN @now::timestamptz ELSE signers_seen_at END
 WHERE id = @id AND removed_at IS NULL;
 
 -- name: ZoneLookFailed :exec
@@ -223,3 +224,53 @@ SELECT z.id, z.name, z.leads FROM zones z JOIN hosting_accounts za ON za.id = z.
 WHERE z.removed_at IS NULL AND right(@name::text, length(z.name) + 1) = '.' || z.name
     AND (za.customer_id IS NULL OR za.customer_id = sqlc.narg('customer_id')::uuid)
 ORDER BY length(z.name) DESC LIMIT 1;
+
+-- name: SetZoneSigning :one
+UPDATE zones SET signing = @signing, serial = GREATEST(serial + 1, @serial), generation = generation + 1, updated_at = @now
+WHERE id = @id AND removed_at IS NULL
+RETURNING *;
+
+-- name: GetZoneKey :one
+SELECT * FROM zone_keys WHERE zone_id = @zone_id;
+
+-- name: InsertZoneKey :exec
+INSERT INTO zone_keys (zone_id, dnskey, private, created_by, created_at) VALUES (@zone_id, @dnskey, @private, @created_by, @now);
+
+-- name: DeleteZoneKey :exec
+DELETE FROM zone_keys WHERE zone_id = @zone_id;
+
+-- name: SignedZonesInUse :many
+-- Zones that lead here while the registry has DS records for them, for the look
+-- whether one fits.
+SELECT z.id, z.name, z.account_id, z.signing, z.found_signers, a.node_id, COALESCE((SELECT k.dnskey FROM zone_keys k WHERE k.zone_id = z.id), '')::text AS dnskey
+FROM zones z JOIN hosting_accounts a ON a.id = z.account_id
+WHERE z.removed_at IS NULL AND z.leads IN ('used', 'partly') AND cardinality(z.found_signers) > 0;
+
+-- name: DNSServers :many
+-- The servers that answer for zones, the main one first.
+SELECT id, name, roles, last_seen_at, facts, public_ipv4, public_ipv6 FROM nodes
+WHERE removed_at IS NULL AND 'dns' = ANY (roles)
+ORDER BY ('control' = ANY (roles)) DESC, enrolled_at, id;
+
+-- name: SetNodeAddresses :one
+UPDATE nodes SET public_ipv4 = @public_ipv4, public_ipv6 = @public_ipv6 WHERE id = @id AND removed_at IS NULL AND 'dns' = ANY (roles)
+RETURNING name;
+
+-- name: NameServerCopies :many
+SELECT * FROM name_server_copies ORDER BY created_at, id;
+
+-- name: GetNameServerCopy :one
+SELECT * FROM name_server_copies WHERE id = @id;
+
+-- name: InsertNameServerCopy :one
+INSERT INTO name_server_copies (name, addresses, key_name, secret, created_by, created_at) VALUES (@name, @addresses, @key_name, @secret, @created_by, @now)
+RETURNING *;
+
+-- name: DeleteNameServerCopy :one
+DELETE FROM name_server_copies WHERE id = @id RETURNING *;
+
+-- name: TellNameServers :execrows
+UPDATE installation SET name_servers_told = @told WHERE name_servers_told <> @told;
+
+-- name: NameServersTold :one
+SELECT name_servers_told FROM installation;

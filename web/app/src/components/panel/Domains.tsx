@@ -2,7 +2,13 @@
 
 import { createClient } from "@connectrpc/connect";
 import { useQuery, useTransport } from "@connectrpc/connect-query";
-import { type FindRecordsResponse, type Zone, ZoneService } from "@innkeeper/api";
+import {
+  DnssecState,
+  type FindRecordsResponse,
+  type Zone,
+  ZoneService,
+  ZoneUse,
+} from "@innkeeper/api";
 import { Badge, Button, Card, EmptyState, Field, Notice } from "@innkeeper/ui";
 import { Link } from "@tanstack/react-router";
 import { Network, Plus } from "lucide-react";
@@ -121,6 +127,10 @@ function ZoneItem({ zone: z, staff, onOpen }: { zone: Zone; staff: boolean; onOp
           <h3 className="font-medium break-all">{z.name}</h3>
           <Badge tone={use.tone}>{use.label}</Badge>
           {state.tone !== "success" && <Badge tone={state.tone}>{state.label}</Badge>}
+          {z.dnssec?.state === DnssecState.WRONG && z.use === ZoneUse.USED && (
+            <Badge tone="danger">DNSSEC does not fit</Badge>
+          )}
+          {z.dnssec?.state === DnssecState.PROTECTED && <Badge tone="success">DNSSEC</Badge>}
         </div>
         <Button aria-label={`Open ${z.name}`} onClick={onOpen}>
           Open

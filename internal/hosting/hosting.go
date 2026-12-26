@@ -178,6 +178,7 @@ func (s *Service) Register(server *connect.Server) {
 	hostingv1connect.RegisterWordPressServiceHandler(server, wordPressHandler{s})
 	hostingv1connect.RegisterPlaceServiceHandler(server, placeHandler{s})
 	hostingv1connect.RegisterZoneServiceHandler(server, zoneHandler{s})
+	hostingv1connect.RegisterNameServerServiceHandler(server, nameServerHandler{s})
 	s.plans.Register(server)
 }
 

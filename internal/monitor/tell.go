@@ -38,7 +38,7 @@ const (
 )
 
 // kinds are what people choose to hear about; all else is about servers.
-var kinds = map[string]notices.Kind{kindSite: notices.Sites, kindCertificate: notices.Sites, kindProject: notices.Space, kindLimit: notices.Limits}
+var kinds = map[string]notices.Kind{kindSite: notices.Sites, kindCertificate: notices.Sites, kindProject: notices.Space, kindLimit: notices.Limits, kindDNSSEC: notices.Sites}
 
 func kindOf(a db.AlertsToTellRow) notices.Kind {
 	if k, ok := kinds[a.Kind]; ok {
@@ -224,6 +224,10 @@ func (s *Service) write(n news, customer bool) (subject, text string) {
 		b.WriteString("What helps against a limit: the page cache of a site that is busy, a look at what the project's programs do, or a larger plan. " +
 			"The project's overview shows what it uses.\n\n")
 	}
+	if slices.ContainsFunc(slices.Concat(n.begun, n.still), func(a db.AlertsToTellRow) bool { return a.Kind == kindDNSSEC }) {
+		b.WriteString("What helps with a key (DNSSEC) that does not fit: the domain's page shows the DS record that the registrar should have. " +
+			"Enter it there in place of the old one, or have the old one removed.\n\n")
+	}
 	if customer {
 		b.WriteString("If you do not know what to do, ask your host.")
 	} else {
@@ -257,8 +261,11 @@ func short(list []db.AlertsToTellRow) string {
 func (s *Service) link(a db.AlertsToTellRow) string {
 	if a.ProjectID != nil {
 		link := s.cfg.PublicURL + "/panel/projects/" + a.ProjectID.String()
-		if a.SiteID != nil {
+		switch {
+		case a.SiteID != nil:
 			link += "/sites"
+		case a.Kind == kindDNSSEC:
+			link += "/domains"
 		}
 		return link
 	}

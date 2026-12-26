@@ -28,14 +28,15 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
 
-// registry says where domains lead.
+// registry says where domains lead, and which DS records it has for them: those
+// of example.com are at "example.com DS".
 type registry map[string][]string
 
 func (r registry) Delegation(_ context.Context, domain string) (zone.Delegation, error) {
 	if len(r[domain]) > 0 && r[domain][0] == "?" {
 		return zone.Delegation{}, errors.New("i/o timeout")
 	}
-	d := zone.Delegation{Servers: r[domain]}
+	d := zone.Delegation{Servers: r[domain], Signers: r[domain+" DS"]}
 	if domain == "signed.example" {
 		d.Signers = []string{"4711 13 2 ABAB"}
 	}
@@ -100,7 +101,7 @@ func record(name, typ, data string) *hostingv1.Record {
 
 func TestZones(t *testing.T) {
 	h := newHarness(t)
-	first, second := h.addNode("main", time.Second, "web", "dns"), h.addNode("second", time.Second, "dns")
+	first, second := h.addNode("main", time.Second, "control", "web", "dns"), h.addNode("second", time.Second, "dns")
 	other := h.addNode("other", time.Second, "web")
 	zones := zoneHandler{h.svc}
 	project := h.mustCreate("shop", first.String()).GetId()
@@ -253,7 +254,7 @@ www.example.com. CNAME example.com.`
 // one that is none any more gives them up.
 func TestZonesFollowTheRole(t *testing.T) {
 	h := newHarness(t)
-	first := h.addNode("main", time.Second, "web", "dns")
+	first := h.addNode("main", time.Second, "control", "web", "dns")
 	h.withNameServers("ns1.host.example", "ns2.host.example")
 	project := h.mustCreate("shop", first.String()).GetId()
 	var ids []string
@@ -312,7 +313,7 @@ func TestZonesFollowTheRole(t *testing.T) {
 // that leads here and was never theirs (ADR-0036, decisions 11 to 13).
 func TestWhoseZone(t *testing.T) {
 	h := newHarness(t)
-	h.addNode("main", time.Second, "web", "dns")
+	h.addNode("main", time.Second, "control", "web", "dns")
 	leads := h.withNameServers("ns1.host.example", "ns2.host.example")
 	zones, sites := zoneHandler{h.svc}, siteHandler{h.svc}
 	project := func(name, customer string) string {
@@ -391,7 +392,7 @@ func TestWhoseZone(t *testing.T) {
 // TestZonesOfRemovedProjects: they go with their project and come back with it.
 func TestZonesOfRemovedProjects(t *testing.T) {
 	h := newHarness(t)
-	node := h.addNode("main", time.Second, "web", "dns")
+	node := h.addNode("main", time.Second, "control", "web", "dns")
 	h.withNameServers("ns1.host.example", "ns2.host.example")
 	project := h.mustCreate("shop", node.String()).GetId()
 	zones := zoneHandler{h.svc}
@@ -433,7 +434,7 @@ func TestZonesOfRemovedProjects(t *testing.T) {
 // TestZoneUse: Innkeeper looks from time to time whether a domain leads here.
 func TestZoneUse(t *testing.T) {
 	h := newHarness(t)
-	node := h.addNode("main", time.Second, "web", "dns")
+	node := h.addNode("main", time.Second, "control", "web", "dns")
 	leads := h.withNameServers("ns1.host.example", "ns2.host.example")
 	zones := zoneHandler{h.svc}
 	project := h.mustCreate("shop", node.String()).GetId()
@@ -492,7 +493,7 @@ func TestZoneUse(t *testing.T) {
 // TestFindRecords: before a domain is added, the panel shows what it has.
 func TestFindRecords(t *testing.T) {
 	h := newHarness(t)
-	h.addNode("main", time.Second, "web", "dns")
+	h.addNode("main", time.Second, "control", "web", "dns")
 	leads := h.withNameServers("ns1.host.example", "ns2.host.example")
 	zones, sites := zoneHandler{h.svc}, siteHandler{h.svc}
 	project := h.mustCreate("shop", "").GetId()
@@ -552,7 +553,7 @@ func TestFindRecords(t *testing.T) {
 // here, and the zone's own records come first (ADR-0036, decision 8).
 func TestSitesInZones(t *testing.T) {
 	h := newHarness(t)
-	node := h.addNode("main", time.Second, "web", "dns")
+	node := h.addNode("main", time.Second, "control", "web", "dns")
 	h.withNameServers("ns1.host.example", "ns2.host.example")
 	zones, sites := zoneHandler{h.svc}, siteHandler{h.svc}
 	annas, berts := h.customer("Annas Bakery"), h.customer("Berts Bikes")

@@ -3,6 +3,7 @@
 import { Code, ConnectError, createClient } from "@connectrpc/connect";
 import { useQuery, useTransport } from "@connectrpc/connect-query";
 import {
+  DnssecState,
   type SiteElsewhere,
   type SiteRecord,
   type Zone,
@@ -31,6 +32,7 @@ import {
 } from "../../lib/zones.ts";
 import { useStepUp } from "../StepUp.tsx";
 import { CopyField } from "./CopyField.tsx";
+import { DnssecCard } from "./Dnssec.tsx";
 import { LeftOut } from "./Domains.tsx";
 import { RecordForm } from "./RecordForm.tsx";
 import { RecordTable } from "./RecordTable.tsx";
@@ -69,6 +71,7 @@ export function ZoneEditor({
   const reload = async () => {
     await Promise.all([refetch(), onChange()]);
   };
+  const dnssec = <DnssecCard zone={z} canManage={canManage} onChange={reload} />;
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-2">
@@ -91,6 +94,8 @@ export function ZoneEditor({
         canManage={canManage}
         onChange={onChange}
       />
+      {/* Before the records, as long as it is in the way of the domain. */}
+      {z.dnssec?.state === DnssecState.WRONG && dnssec}
       {error && <Notice tone="danger">{errorMessage(error)}</Notice>}
       {data?.zone && (
         <Records
@@ -103,6 +108,7 @@ export function ZoneEditor({
           onSaved={reload}
         />
       )}
+      {z.dnssec?.state !== DnssecState.WRONG && dnssec}
       {canManage && <RemoveZone zone={z} onRemoved={onChange} onBack={onBack} />}
     </div>
   );
@@ -155,13 +161,6 @@ function Use({
           <Notice tone="warning">
             Its name servers are {there}. Some of them are not of this installation, so people get
             answers from here and from there. Take the others away at the registrar.
-          </Notice>
-        )}
-        {z.registrySigned && (
-          <Notice tone="danger" title="The registry says that this domain is signed (DNSSEC)">
-            It is not signed here. {used ? "Large parts of the internet do not find it." : ""} Have
-            the DS records removed at the registrar
-            {used ? " at once." : ", and wait for two days, before the domain leads here."}
           </Notice>
         )}
         {!used && (
@@ -621,7 +620,12 @@ function RemoveZone({
         ) : (
           <p>Its records and their history go. Sites with this domain stay as they are.</p>
         )}
-        {asking ? (
+        {used && z.registrySigned ? (
+          <Notice tone="info">
+            The registry says that it is signed (DNSSEC). Turn that off first, or nobody finds it
+            for days, wherever it leads.
+          </Notice>
+        ) : asking ? (
           <div className="flex flex-wrap gap-2">
             <Button variant="danger" busy={busy} onClick={() => void remove()}>
               Remove {z.name}

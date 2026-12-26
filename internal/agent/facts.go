@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	nodev1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/node/v1"
+	"github.com/yacineoualid/innkeeper/internal/agent/powerdns"
 	"github.com/yacineoualid/innkeeper/internal/webfs"
 )
 
@@ -31,6 +32,8 @@ type Facts struct {
 	// "ED25519 SHA256:…", and SSHPort sshd's port (ADR-0024).
 	SSHHostKeys []string `json:"ssh_host_keys,omitempty"`
 	SSHPort     uint32   `json:"ssh_port,omitempty"`
+	// Addresses are the node's own that others can reach.
+	Addresses []string `json:"addresses,omitempty"`
 	// Supported is true when the node meets every requirement; Problems
 	// says what is missing otherwise.
 	Supported bool     `json:"supported"`
@@ -91,6 +94,12 @@ func CollectFacts(root fs.FS) Facts {
 		}
 	}
 	f.SSHHostKeys, f.SSHPort = sshHostKeys(root), sshPort(root)
+	if own, err := powerdns.OwnAddresses(); err == nil {
+		for _, a := range own {
+			f.Addresses = append(f.Addresses, a.String())
+		}
+		slices.Sort(f.Addresses)
+	}
 	f.Problems = append(f.Problems, webfs.CheckHost(root)...)
 	f.Supported = len(f.Problems) == 0
 	return f
@@ -192,5 +201,6 @@ func (f Facts) Proto() *nodev1.NodeFacts {
 		Problems:          f.Problems,
 		SshHostKeys:       f.SSHHostKeys,
 		SshPort:           f.SSHPort,
+		Addresses:         f.Addresses,
 	}
 }

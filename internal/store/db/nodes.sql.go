@@ -50,7 +50,7 @@ func (q *Queries) GetCertificateAuthority(ctx context.Context) (GetCertificateAu
 }
 
 const getNode = `-- name: GetNode :one
-SELECT id, name, roles, enrolled_at, removed_at, cert_serial, prev_cert_serial, cert_expires_at, agent_version, facts, last_seen_at, last_address, desired_revision, acked_revision, compacted_revision, restored_at, restored_revision FROM nodes WHERE id = $1
+SELECT id, name, roles, enrolled_at, removed_at, cert_serial, prev_cert_serial, cert_expires_at, agent_version, facts, last_seen_at, last_address, desired_revision, acked_revision, compacted_revision, restored_at, restored_revision, public_ipv4, public_ipv6 FROM nodes WHERE id = $1
 `
 
 func (q *Queries) GetNode(ctx context.Context, id uuid.UUID) (Node, error) {
@@ -74,6 +74,8 @@ func (q *Queries) GetNode(ctx context.Context, id uuid.UUID) (Node, error) {
 		&i.CompactedRevision,
 		&i.RestoredAt,
 		&i.RestoredRevision,
+		&i.PublicIpv4,
+		&i.PublicIpv6,
 	)
 	return i, err
 }
@@ -142,7 +144,7 @@ func (q *Queries) InsertJoinToken(ctx context.Context, arg InsertJoinTokenParams
 const insertNode = `-- name: InsertNode :one
 INSERT INTO nodes (id, name, roles, enrolled_at, cert_serial, cert_expires_at, agent_version, facts, last_address)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-RETURNING id, name, roles, enrolled_at, removed_at, cert_serial, prev_cert_serial, cert_expires_at, agent_version, facts, last_seen_at, last_address, desired_revision, acked_revision, compacted_revision, restored_at, restored_revision
+RETURNING id, name, roles, enrolled_at, removed_at, cert_serial, prev_cert_serial, cert_expires_at, agent_version, facts, last_seen_at, last_address, desired_revision, acked_revision, compacted_revision, restored_at, restored_revision, public_ipv4, public_ipv6
 `
 
 type InsertNodeParams struct {
@@ -188,12 +190,14 @@ func (q *Queries) InsertNode(ctx context.Context, arg InsertNodeParams) (Node, e
 		&i.CompactedRevision,
 		&i.RestoredAt,
 		&i.RestoredRevision,
+		&i.PublicIpv4,
+		&i.PublicIpv6,
 	)
 	return i, err
 }
 
 const listNodes = `-- name: ListNodes :many
-SELECT id, name, roles, enrolled_at, removed_at, cert_serial, prev_cert_serial, cert_expires_at, agent_version, facts, last_seen_at, last_address, desired_revision, acked_revision, compacted_revision, restored_at, restored_revision FROM nodes
+SELECT id, name, roles, enrolled_at, removed_at, cert_serial, prev_cert_serial, cert_expires_at, agent_version, facts, last_seen_at, last_address, desired_revision, acked_revision, compacted_revision, restored_at, restored_revision, public_ipv4, public_ipv6 FROM nodes
 WHERE removed_at IS NULL OR $1::boolean
 ORDER BY enrolled_at DESC
 `
@@ -225,6 +229,8 @@ func (q *Queries) ListNodes(ctx context.Context, includeRemoved bool) ([]Node, e
 			&i.CompactedRevision,
 			&i.RestoredAt,
 			&i.RestoredRevision,
+			&i.PublicIpv4,
+			&i.PublicIpv6,
 		); err != nil {
 			return nil, err
 		}
@@ -329,7 +335,7 @@ func (q *Queries) NodeSeen(ctx context.Context, arg NodeSeenParams) (int64, erro
 const removeNode = `-- name: RemoveNode :one
 UPDATE nodes SET removed_at = $1::timestamptz
 WHERE id = $2 AND removed_at IS NULL
-RETURNING id, name, roles, enrolled_at, removed_at, cert_serial, prev_cert_serial, cert_expires_at, agent_version, facts, last_seen_at, last_address, desired_revision, acked_revision, compacted_revision, restored_at, restored_revision
+RETURNING id, name, roles, enrolled_at, removed_at, cert_serial, prev_cert_serial, cert_expires_at, agent_version, facts, last_seen_at, last_address, desired_revision, acked_revision, compacted_revision, restored_at, restored_revision, public_ipv4, public_ipv6
 `
 
 type RemoveNodeParams struct {
@@ -358,6 +364,8 @@ func (q *Queries) RemoveNode(ctx context.Context, arg RemoveNodeParams) (Node, e
 		&i.CompactedRevision,
 		&i.RestoredAt,
 		&i.RestoredRevision,
+		&i.PublicIpv4,
+		&i.PublicIpv6,
 	)
 	return i, err
 }

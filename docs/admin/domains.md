@@ -15,7 +15,9 @@ An administrator does this once.
 
 The server needs the role *DNS*. The first server has all roles unless you chose others at setup. With the first domain, Innkeeper installs [PowerDNS](https://www.powerdns.com/powerdns-authoritative-server) and opens port 53 in the [firewall](firewall.md). If your hoster has a firewall of its own, open port 53 there too, for TCP and UDP. If `ufw` or `firewalld` runs on the server, Innkeeper [leaves it alone](firewall.md): open the port with `sudo ufw allow 53`, or with `sudo firewall-cmd --permanent --add-port=53/tcp --add-port=53/udp` and `sudo firewall-cmd --reload`.
 
-Both names can lead to one server. That is enough for most endings. Some registries want two different addresses, such as that of `.de`; the panel says so. When the only name server is down, nobody finds your domains, not even for mail that another provider takes. A second name server is on its way.
+Both names can lead to one server. That is enough for most endings. Some registries want two different addresses, such as that of `.de`; the panel says so. When the only name server is down, nobody finds your domains, not even for mail that another provider takes. [A second one](#a-second-name-server) helps with both.
+
+**Settings → Name servers** shows whether both names lead where they should, and what to enter if they do not.
 
 ## Move a domain here
 
@@ -85,6 +87,59 @@ One such name has one level: `*.example.com` has `shop.example.com`, but not `ww
 
 If the domain has `CAA` records, `issuewild` or `issue` must allow `letsencrypt.org`.
 
+## DNSSEC: signed domains
+
+With signatures, nobody can lead visitors or mail to a false address on their way here. Many of the internet's resolvers check them, and take no other answer. Turn it on once the domain leads here:
+
+1. On the domain's page, choose **Turn DNSSEC on**. Innkeeper makes a key and signs the domain. Nothing changes for anybody yet.
+2. Enter what the page shows at the registrar, under *DNSSEC*. Most ask for the key tag, algorithm, digest type and digest. Some ask for the key itself: that is under **The registrar asks for something else**. A few registries, such as those of `.ch` and `.cz`, find the key by themselves within some days.
+3. The page says **Protected** once the registry has it.
+
+**The registry comes first and last.** If it says that a domain is signed, and it is not, or with another key, large parts of the internet do not find it at all. So:
+
+- **To turn it off**, choose **Turn DNSSEC off**. If the registry knows the key, everything goes on as it is until you have the DS record removed at the registrar. Two days after it is gone, Innkeeper takes the signatures away by itself. Until then, **Keep DNSSEC on** takes it back.
+- **To leave for another provider**, turn it off first, and wait until the page says **Off**. While the registry knows the key, Innkeeper does not remove the domain.
+- If the registry's key does not fit, the page says so at the top, and there is an [email](monitoring.md#alerts) to the project's customer and to you.
+
+Anybody can make a list of all names in a signed domain. Do not give a secret away in a name.
+
+## A second name server
+
+### Of your own
+
+A small server is enough: it needs little memory, and holds no projects. It should be at another hoster, or at least in another place.
+
+1. In the console, open **Servers** and create a join token with the role *DNS* alone. Install the server with it: see [Add a secondary server](installation.md#add-a-secondary-server).
+2. It gets all domains by itself, with their keys, and the second name becomes its. **Settings → Name servers** shows its address. If it is behind a router, choose **Change its address** and enter the one that it has from outside.
+3. Enter that address for the second name, where the DNS of its domain is, or at the registrar as *glue*. The page says **Leads there** once that is done.
+
+Names go to servers in their order: the first to the main server, the second to the server that joined first. If the second server goes, its name goes back to the main one, and all domains with it. Then change the address of the name as well.
+
+### Elsewhere
+
+A name server that is not yours can copy all domains and answer for them. There are providers for that, also free ones. In **Settings → Name servers**, choose **Add one elsewhere**, and enter its name and the addresses that hear of changes, as the provider gives them. Innkeeper makes a key, and shows what to enter there.
+
+- Each domain has to be entered at the provider by hand, as a *secondary* or *slave* zone.
+- Its name is then in all domains here. Enter it at their registrars as well, beside the two others.
+- With the key, one can read the records of all domains, but change nothing. **Show the key** shows it again.
+- Before you remove it, take its name away from the domains at their registrars.
+
+A change is there within seconds: Innkeeper sends a notice, signed with the same key. Signed domains are copied with their signatures, and the copy gets new ones each week.
+
+If you run it yourself, this is a zone for [NSD](https://nsd.docs.nlnetlabs.nl/), and others have the same:
+
+```
+key:
+  name: "innkeeper-…"
+  algorithm: hmac-sha256
+  secret: "…"
+zone:
+  name: "example.com"
+  zonefile: "example.com.zone"
+  allow-notify: 192.0.2.10 innkeeper-…
+  request-xfr: AXFR 192.0.2.10 innkeeper-…
+```
+
 ## Who may have which domain
 
 - Whoever has a domain here has all names below it. A customer cannot add `shop.example.com` if `example.com` is somebody else's, and cannot add the domain of somebody else's site.
@@ -93,7 +148,7 @@ If the domain has `CAA` records, `issuewild` or `issue` must allow `letsencrypt.
 
 ## Remove a domain
 
-Let it lead to another provider first, with all records there, and wait for two days. Then choose **Remove** at the bottom of its page. If a project is removed, its domains go with it, and come back with it.
+Let it lead to another provider first, with all records there, and wait for two days. If it is [signed](#dnssec-signed-domains), turn that off before. Then choose **Remove** at the bottom of its page. If a project is removed, its domains go with it, and come back with it.
 
 ## If something is wrong
 
@@ -102,6 +157,8 @@ Let it lead to another provider first, with all records there, and wait for two 
 | "There are no name servers yet" | See [above](#before-the-first-domain-the-name-servers) |
 | "another program on this server answers DNS questions" | Another name server or a DNS cache, such as BIND or dnsmasq, has port 53. Stop it, or take the role *DNS* from the server |
 | "the registry did not say where … leads" | The server could not ask. Check that it can send DNS questions out: `dig com NS` |
+| "Large parts of the internet do not find …" | The registry has another key than the domain is signed with. Enter the one that the page shows at the registrar, or have the DS record removed |
+| "address not known" at a server in **Settings → Name servers** | It has no address of its own that others can reach. Enter it with **Change its address** |
 | A domain stays at **Applying** | The server is offline, or PowerDNS does not run: `systemctl status pdns` and `journalctl -u pdns` on the server |
 | A domain is **Ready**, and nobody outside gets an answer | Port 53 is closed on the way. The card *Firewall* on the server's page names the ports that are closed there. Look at your hoster's firewall, too |
 | Some people see the old site | They remember the old records, for as long as these say |
@@ -111,5 +168,3 @@ On the server, `dig @127.0.0.1 example.com` shows what the name server answers. 
 ## Limits
 
 The name server answers 100 questions a second over UDP for each network, after the first 500, and all over TCP. This keeps others from using it to flood somebody. A zone has up to 1,000 records.
-
-Not there yet: a second name server, and DNSSEC. These are the next steps of [this part](../adr/0036-dns.md).

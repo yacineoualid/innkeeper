@@ -151,6 +151,12 @@ non-local-bind=yes
 max-tcp-connections=500
 max-tcp-connections-per-client=20
 
+# Name servers elsewhere copy zones with a key only, and only they hear of
+# changes: not everybody whose name is in a zone.
+allow-axfr-ips=
+only-notify=
+primary=yes
+
 # The agent brings the zones over a socket that only root reaches.
 api=yes
 api-key=` + key + `
@@ -194,6 +200,8 @@ type Server struct {
 
 	mu    sync.Mutex
 	ready atomic.Bool
+	// keys are the secrets of those who copy zones that PowerDNS has, by name.
+	keys sync.Map
 }
 
 // New returns the Server for a real server.
@@ -425,7 +433,7 @@ func tryPort(ctx context.Context, a netip.Addr) error {
 func (s *Server) addresses() ([]netip.Addr, error) {
 	ask := s.Addresses
 	if ask == nil {
-		ask = ownAddresses
+		ask = OwnAddresses
 	}
 	list, err := ask()
 	if err != nil {
@@ -440,7 +448,9 @@ func (s *Server) addresses() ([]netip.Addr, error) {
 // questions there.
 var inside = []string{"docker", "br-", "veth", "podman", "cni", "virbr", "vnet", "lxc", "lxd", "incus"}
 
-func ownAddresses() ([]netip.Addr, error) {
+// OwnAddresses returns the node's own addresses that others can reach, private
+// ones among them, in no order.
+func OwnAddresses() ([]netip.Addr, error) {
 	interfaces, err := net.Interfaces()
 	if err != nil {
 		return nil, err

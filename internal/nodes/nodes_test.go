@@ -26,6 +26,8 @@ import (
 	"connectrpc.com/connect/v2"
 	"connectrpc.com/connect/v2/connecthttp"
 	"github.com/google/uuid"
+	"google.golang.org/protobuf/encoding/protojson"
+	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
 
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
@@ -1028,6 +1030,49 @@ func TestFactsAreTrimmed(t *testing.T) {
 	}
 	if _, err := factsJSON(nil); err != nil {
 		t.Error(err)
+	}
+}
+
+// TestFactsAreKept: what a server says of itself is kept by name, so a new field
+// is easily forgotten.
+func TestFactsAreKept(t *testing.T) {
+	f := &nodev1.NodeFacts{}
+	m := f.ProtoReflect()
+	fields := m.Descriptor().Fields()
+	for i := range fields.Len() {
+		fd := fields.Get(i)
+		var v protoreflect.Value
+		switch fd.Kind() { //nolint:exhaustive // the kinds that facts have
+		case protoreflect.StringKind:
+			v = protoreflect.ValueOfString("x")
+		case protoreflect.BoolKind:
+			v = protoreflect.ValueOfBool(true)
+		case protoreflect.Int32Kind:
+			v = protoreflect.ValueOfInt32(7)
+		case protoreflect.Uint32Kind:
+			v = protoreflect.ValueOfUint32(7)
+		case protoreflect.Uint64Kind:
+			v = protoreflect.ValueOfUint64(7)
+		default:
+			t.Fatalf("%s is of a kind that this test does not know", fd.FullName())
+		}
+		if fd.IsList() {
+			l := m.NewField(fd)
+			l.List().Append(v)
+			v = l
+		}
+		m.Set(fd, v)
+	}
+	b, err := factsJSON(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	kept := &nodev1.NodeFacts{}
+	if err := protojson.Unmarshal(b, kept); err != nil {
+		t.Fatal(err)
+	}
+	if !proto.Equal(kept, f) {
+		t.Errorf("kept %v of %v", kept, f)
 	}
 }
 

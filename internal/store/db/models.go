@@ -308,6 +308,7 @@ type Installation struct {
 	Profile         string
 	SetupFinishedAt *time.Time
 	UpdatedAt       time.Time
+	NameServersTold string
 }
 
 type Invitation struct {
@@ -346,6 +347,16 @@ type Membership struct {
 	CreatedAt      time.Time
 }
 
+type NameServerCopy struct {
+	ID        uuid.UUID
+	Name      string
+	Addresses []string
+	KeyName   string
+	Secret    []byte
+	CreatedBy *uuid.UUID
+	CreatedAt time.Time
+}
+
 type Node struct {
 	ID                uuid.UUID
 	Name              string
@@ -364,6 +375,8 @@ type Node struct {
 	CompactedRevision int64
 	RestoredAt        *time.Time
 	RestoredRevision  int64
+	PublicIpv4        string
+	PublicIpv6        string
 }
 
 type NodeObject struct {
@@ -783,21 +796,23 @@ type WebauthnCeremony struct {
 }
 
 type Zone struct {
-	ID           uuid.UUID
-	AccountID    uuid.UUID
-	Name         string
-	Version      int32
-	Serial       int64
-	Generation   int64
-	CreatedBy    *uuid.UUID
-	CreatedAt    time.Time
-	UpdatedAt    time.Time
-	RemovedAt    *time.Time
-	DeletedAt    *time.Time
-	Leads        string
-	FoundServers []string
-	FoundSigners []string
-	LookedAt     *time.Time
+	ID            uuid.UUID
+	AccountID     uuid.UUID
+	Name          string
+	Version       int32
+	Serial        int64
+	Generation    int64
+	CreatedBy     *uuid.UUID
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
+	RemovedAt     *time.Time
+	DeletedAt     *time.Time
+	Leads         string
+	FoundServers  []string
+	FoundSigners  []string
+	LookedAt      *time.Time
+	Signing       string
+	SignersSeenAt *time.Time
 }
 
 type ZoneChallenge struct {
@@ -805,6 +820,14 @@ type ZoneChallenge struct {
 	ZoneID    uuid.UUID
 	Name      string
 	Value     string
+	CreatedAt time.Time
+}
+
+type ZoneKey struct {
+	ZoneID    uuid.UUID
+	Dnskey    string
+	Private   []byte
+	CreatedBy *uuid.UUID
 	CreatedAt time.Time
 }
 

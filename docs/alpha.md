@@ -29,7 +29,6 @@ Until 1.0, there is no promise that these stay as they are. The [release notes](
 | Not there yet | Until then |
 |---|---|
 | **Email hosting**: mailboxes, forwarders | Use an email provider. Your apps can send through its relay |
-| **A second name server, and DNSSEC**, for [domains whose DNS is here](admin/domains.md) | Leave the DNS of important domains at their provider. The panel shows which records to add there, and checks them |
 | **Projects on more than one server** | Install Innkeeper on each |
 | **Deploying with Git**: a push that builds and publishes | `git pull` in the project's terminal, then **Build and restart** |
 | **Moving from cPanel** | Copy files and databases by hand |

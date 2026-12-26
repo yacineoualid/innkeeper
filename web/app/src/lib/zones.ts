@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { ConnectError } from "@connectrpc/connect";
-import { RecordProblemsSchema, type Zone, ZoneState, ZoneUse } from "@innkeeper/api";
+import { DnssecState, RecordProblemsSchema, type Zone, ZoneState, ZoneUse } from "@innkeeper/api";
 import type { Tone } from "@innkeeper/ui";
 
 /** A record of a zone, as the API has it (ADR-0036). */
@@ -434,6 +434,20 @@ const uses: Record<ZoneUse, { label: string; tone: Tone }> = {
 /** Whether the domain leads here. */
 export function describeUse(u: ZoneUse): { label: string; tone: Tone } {
   return uses[u] ?? uses[ZoneUse.UNSPECIFIED];
+}
+
+const dnssec: Record<DnssecState, { label: string; tone: Tone }> = {
+  [DnssecState.UNSPECIFIED]: { label: "Unknown", tone: "neutral" },
+  [DnssecState.OFF]: { label: "Off", tone: "neutral" },
+  [DnssecState.WAITING]: { label: "Waits for the registry", tone: "info" },
+  [DnssecState.PROTECTED]: { label: "Protected", tone: "success" },
+  [DnssecState.WRONG]: { label: "Does not fit", tone: "danger" },
+  [DnssecState.LEAVING]: { label: "Being turned off", tone: "info" },
+};
+
+/** How far it is with a domain's signatures. */
+export function describeDnssec(s: DnssecState): { label: string; tone: Tone } {
+  return dnssec[s] ?? dnssec[DnssecState.UNSPECIFIED];
 }
 
 /** How soon to ask again: at once while a name server is at work. */

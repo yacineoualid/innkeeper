@@ -15,7 +15,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file innkeeper/hosting/v1/zones.proto.
  */
 export const file_innkeeper_hosting_v1_zones: GenFile = /*@__PURE__*/
-  fileDesc("CiBpbm5rZWVwZXIvaG9zdGluZy92MS96b25lcy5wcm90bxIUaW5ua2VlcGVyLmhvc3RpbmcudjEiiAMKBFpvbmUSCgoCaWQYASABKAkSEgoKcHJvamVjdF9pZBgCIAEoCRIMCgRuYW1lGAMgASgJEg8KB3ZlcnNpb24YBCABKA0SDwoHcmVjb3JkcxgFIAEoDRIuCgVzdGF0ZRgGIAEoDjIfLmlubmtlZXBlci5ob3N0aW5nLnYxLlpvbmVTdGF0ZRIVCgdtZXNzYWdlGAcgASgJQgSg9BgBEi4KCmNyZWF0ZWRfYXQYCCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCnVwZGF0ZWRfYXQYCSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEioKA3VzZRgKIAEoDjIdLmlubmtlZXBlci5ob3N0aW5nLnYxLlpvbmVVc2USFQoNZm91bmRfc2VydmVycxgLIAMoCRItCglsb29rZWRfYXQYDCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhcKD3JlZ2lzdHJ5X3NpZ25lZBgNIAEoCCI/CgZSZWNvcmQSDAoEbmFtZRgBIAEoCRIMCgR0eXBlGAIgASgJEgsKA3R0bBgDIAEoDRIMCgRkYXRhGAQgASgJIkcKDlJlY29yZFByb2JsZW1zEjUKCHByb2JsZW1zGAEgAygLMiMuaW5ua2VlcGVyLmhvc3RpbmcudjEuUmVjb3JkUHJvYmxlbSIvCg1SZWNvcmRQcm9ibGVtEg0KBWluZGV4GAEgASgNEg8KB21lc3NhZ2UYAiABKAkilgEKC1pvbmVWZXJzaW9uEg4KBm51bWJlchgBIAEoDRIuCgpjcmVhdGVkX2F0GAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIKCgJieRgDIAEoCRIPCgdyZWNvcmRzGAQgASgNEg0KBWFkZGVkGAUgASgNEg8KB3JlbW92ZWQYBiABKA0SCgoCb2YYByABKA0iLAoQTGlzdFpvbmVzUmVxdWVzdBIYCgpwcm9qZWN0X2lkGAEgASgJQgSY9BgBImkKEUxpc3Rab25lc1Jlc3BvbnNlEikKBXpvbmVzGAEgAygLMhouaW5ua2VlcGVyLmhvc3RpbmcudjEuWm9uZRIUCgxuYW1lX3NlcnZlcnMYAiADKAkSEwoLb25lX2FkZHJlc3MYAyABKAgiVQoSRmluZFJlY29yZHNSZXF1ZXN0EhgKCnByb2plY3RfaWQYASABKAlCBJj0GAESDgoGZG9tYWluGAIgASgJEhUKDWJlc2lkZV9vdGhlcnMYAyABKAgivQEKE0ZpbmRSZWNvcmRzUmVzcG9uc2USDgoGZG9tYWluGAEgASgJEi0KB3JlY29yZHMYAiADKAsyHC5pbm5rZWVwZXIuaG9zdGluZy52MS5SZWNvcmQSEAoIbGVmdF9vdXQYAyADKAkSFAoMbmFtZV9zZXJ2ZXJzGAQgAygJEhIKCmxlYWRzX2hlcmUYBSABKAgSFwoPcmVnaXN0cnlfc2lnbmVkGAYgASgIEhIKCmluY29tcGxldGUYByABKAgiTQoTUmVhZFpvbmVGaWxlUmVxdWVzdBIYCgpwcm9qZWN0X2lkGAEgASgJQgSY9BgBEg4KBmRvbWFpbhgCIAEoCRIMCgRmaWxlGAMgASgJIlcKFFJlYWRab25lRmlsZVJlc3BvbnNlEi0KB3JlY29yZHMYASADKAsyHC5pbm5rZWVwZXIuaG9zdGluZy52MS5SZWNvcmQSEAoIbGVmdF9vdXQYAiADKAkiLQoUV3JpdGVab25lRmlsZVJlcXVlc3QSFQoHem9uZV9pZBgBIAEoCUIEmPQYDyIlChVXcml0ZVpvbmVGaWxlUmVzcG9uc2USDAoEZmlsZRgBIAEoCSIqChFMb29rQXRab25lUmVxdWVzdBIVCgd6b25lX2lkGAEgASgJQgSY9BgPIj4KEkxvb2tBdFpvbmVSZXNwb25zZRIoCgR6b25lGAEgASgLMhouaW5ua2VlcGVyLmhvc3RpbmcudjEuWm9uZSInCg5HZXRab25lUmVxdWVzdBIVCgd6b25lX2lkGAEgASgJQgSY9BgPItoBCg9HZXRab25lUmVzcG9uc2USKAoEem9uZRgBIAEoCzIaLmlubmtlZXBlci5ob3N0aW5nLnYxLlpvbmUSLQoHcmVjb3JkcxgCIAMoCzIcLmlubmtlZXBlci5ob3N0aW5nLnYxLlJlY29yZBI2CgxzaXRlX3JlY29yZHMYAyADKAsyIC5pbm5rZWVwZXIuaG9zdGluZy52MS5TaXRlUmVjb3JkEjYKCWVsc2V3aGVyZRgEIAMoCzIjLmlubmtlZXBlci5ob3N0aW5nLnYxLlNpdGVFbHNld2hlcmUiWQoKU2l0ZVJlY29yZBIsCgZyZWNvcmQYASABKAsyHC5pbm5rZWVwZXIuaG9zdGluZy52MS5SZWNvcmQSDAoEc2l0ZRgCIAEoCRIPCgdwcm9qZWN0GAMgASgJIisKDVNpdGVFbHNld2hlcmUSDAoEbmFtZRgBIAEoCRIMCgRzaXRlGAIgASgJIoEBChFDcmVhdGVab25lUmVxdWVzdBIYCgpwcm9qZWN0X2lkGAEgASgJQgSY9BgBEgwKBG5hbWUYAiABKAkSLQoHcmVjb3JkcxgDIAMoCzIcLmlubmtlZXBlci5ob3N0aW5nLnYxLlJlY29yZBIVCg1iZXNpZGVfb3RoZXJzGAQgASgIIj4KEkNyZWF0ZVpvbmVSZXNwb25zZRIoCgR6b25lGAEgASgLMhouaW5ua2VlcGVyLmhvc3RpbmcudjEuWm9uZSJ3ChJTYXZlUmVjb3Jkc1JlcXVlc3QSFQoHem9uZV9pZBgBIAEoCUIEmPQYDxIPCgd2ZXJzaW9uGAIgASgNEi0KB3JlY29yZHMYAyADKAsyHC5pbm5rZWVwZXIuaG9zdGluZy52MS5SZWNvcmQSCgoCb2YYBCABKA0iPwoTU2F2ZVJlY29yZHNSZXNwb25zZRIoCgR6b25lGAEgASgLMhouaW5ua2VlcGVyLmhvc3RpbmcudjEuWm9uZSIwChdMaXN0Wm9uZVZlcnNpb25zUmVxdWVzdBIVCgd6b25lX2lkGAEgASgJQgSY9BgPIk8KGExpc3Rab25lVmVyc2lvbnNSZXNwb25zZRIzCgh2ZXJzaW9ucxgBIAMoCzIhLmlubmtlZXBlci5ob3N0aW5nLnYxLlpvbmVWZXJzaW9uIj4KFUdldFpvbmVWZXJzaW9uUmVxdWVzdBIVCgd6b25lX2lkGAEgASgJQgSY9BgPEg4KBm51bWJlchgCIAEoDSJHChZHZXRab25lVmVyc2lvblJlc3BvbnNlEi0KB3JlY29yZHMYASADKAsyHC5pbm5rZWVwZXIuaG9zdGluZy52MS5SZWNvcmQiKgoRUmVtb3ZlWm9uZVJlcXVlc3QSFQoHem9uZV9pZBgBIAEoCUIEmPQYDyIUChJSZW1vdmVab25lUmVzcG9uc2UqbQoJWm9uZVN0YXRlEhoKFlpPTkVfU1RBVEVfVU5TUEVDSUZJRUQQABIXChNaT05FX1NUQVRFX0FQUExZSU5HEAESFAoQWk9ORV9TVEFURV9SRUFEWRACEhUKEVpPTkVfU1RBVEVfRkFJTEVEEAMqeQoHWm9uZVVzZRIYChRaT05FX1VTRV9VTlNQRUNJRklFRBAAEhQKEFpPTkVfVVNFX05PVF9ZRVQQARIRCg1aT05FX1VTRV9VU0VEEAISEwoPWk9ORV9VU0VfUEFSVExZEAMSFgoSWk9ORV9VU0VfTk9fTE9OR0VSEAQyxwoKC1pvbmVTZXJ2aWNlEnEKCUxpc3Rab25lcxImLmlubmtlZXBlci5ob3N0aW5nLnYxLkxpc3Rab25lc1JlcXVlc3QaJy5pbm5rZWVwZXIuaG9zdGluZy52MS5MaXN0Wm9uZXNSZXNwb25zZSITkAIB0vMYDGhvc3RpbmcucmVhZBJrCgdHZXRab25lEiQuaW5ua2VlcGVyLmhvc3RpbmcudjEuR2V0Wm9uZVJlcXVlc3QaJS5pbm5rZWVwZXIuaG9zdGluZy52MS5HZXRab25lUmVzcG9uc2UiE5ACAdLzGAxob3N0aW5nLnJlYWQSdgoLRmluZFJlY29yZHMSKC5pbm5rZWVwZXIuaG9zdGluZy52MS5GaW5kUmVjb3Jkc1JlcXVlc3QaKS5pbm5rZWVwZXIuaG9zdGluZy52MS5GaW5kUmVjb3Jkc1Jlc3BvbnNlIhLS8xgOaG9zdGluZy5tYW5hZ2USegoMUmVhZFpvbmVGaWxlEikuaW5ua2VlcGVyLmhvc3RpbmcudjEuUmVhZFpvbmVGaWxlUmVxdWVzdBoqLmlubmtlZXBlci5ob3N0aW5nLnYxLlJlYWRab25lRmlsZVJlc3BvbnNlIhOQAgHS8xgMaG9zdGluZy5yZWFkEn0KDVdyaXRlWm9uZUZpbGUSKi5pbm5rZWVwZXIuaG9zdGluZy52MS5Xcml0ZVpvbmVGaWxlUmVxdWVzdBorLmlubmtlZXBlci5ob3N0aW5nLnYxLldyaXRlWm9uZUZpbGVSZXNwb25zZSITkAIB0vMYDGhvc3RpbmcucmVhZBJzCgpMb29rQXRab25lEicuaW5ua2VlcGVyLmhvc3RpbmcudjEuTG9va0F0Wm9uZVJlcXVlc3QaKC5pbm5rZWVwZXIuaG9zdGluZy52MS5Mb29rQXRab25lUmVzcG9uc2UiEtLzGA5ob3N0aW5nLm1hbmFnZRJzCgpDcmVhdGVab25lEicuaW5ua2VlcGVyLmhvc3RpbmcudjEuQ3JlYXRlWm9uZVJlcXVlc3QaKC5pbm5rZWVwZXIuaG9zdGluZy52MS5DcmVhdGVab25lUmVzcG9uc2UiEtLzGA5ob3N0aW5nLm1hbmFnZRJ2CgtTYXZlUmVjb3JkcxIoLmlubmtlZXBlci5ob3N0aW5nLnYxLlNhdmVSZWNvcmRzUmVxdWVzdBopLmlubmtlZXBlci5ob3N0aW5nLnYxLlNhdmVSZWNvcmRzUmVzcG9uc2UiEtLzGA5ob3N0aW5nLm1hbmFnZRKGAQoQTGlzdFpvbmVWZXJzaW9ucxItLmlubmtlZXBlci5ob3N0aW5nLnYxLkxpc3Rab25lVmVyc2lvbnNSZXF1ZXN0Gi4uaW5ua2VlcGVyLmhvc3RpbmcudjEuTGlzdFpvbmVWZXJzaW9uc1Jlc3BvbnNlIhOQAgHS8xgMaG9zdGluZy5yZWFkEoABCg5HZXRab25lVmVyc2lvbhIrLmlubmtlZXBlci5ob3N0aW5nLnYxLkdldFpvbmVWZXJzaW9uUmVxdWVzdBosLmlubmtlZXBlci5ob3N0aW5nLnYxLkdldFpvbmVWZXJzaW9uUmVzcG9uc2UiE5ACAdLzGAxob3N0aW5nLnJlYWQSdwoKUmVtb3ZlWm9uZRInLmlubmtlZXBlci5ob3N0aW5nLnYxLlJlbW92ZVpvbmVSZXF1ZXN0GiguaW5ua2VlcGVyLmhvc3RpbmcudjEuUmVtb3ZlWm9uZVJlc3BvbnNlIhbS8xgOaG9zdGluZy5tYW5hZ2XY8xgBQuEBChhjb20uaW5ua2VlcGVyLmhvc3RpbmcudjFCClpvbmVzUHJvdG9QAVpHZ2l0aHViLmNvbS95YWNpbmVvdWFsaWQvaW5ua2VlcGVyL2dlbi9nby9pbm5rZWVwZXIvaG9zdGluZy92MTtob3N0aW5ndjGiAgNJSFiqAhRJbm5rZWVwZXIuSG9zdGluZy5WMcoCFElubmtlZXBlclxIb3N0aW5nXFYx4gIgSW5ua2VlcGVyXEhvc3RpbmdcVjFcR1BCTWV0YWRhdGHqAhZJbm5rZWVwZXI6Okhvc3Rpbmc6OlYxYgZwcm90bzM", [file_google_protobuf_timestamp, file_innkeeper_options_v1_options]);
+  fileDesc("CiBpbm5rZWVwZXIvaG9zdGluZy92MS96b25lcy5wcm90bxIUaW5ua2VlcGVyLmhvc3RpbmcudjEitgMKBFpvbmUSCgoCaWQYASABKAkSEgoKcHJvamVjdF9pZBgCIAEoCRIMCgRuYW1lGAMgASgJEg8KB3ZlcnNpb24YBCABKA0SDwoHcmVjb3JkcxgFIAEoDRIuCgVzdGF0ZRgGIAEoDjIfLmlubmtlZXBlci5ob3N0aW5nLnYxLlpvbmVTdGF0ZRIVCgdtZXNzYWdlGAcgASgJQgSg9BgBEi4KCmNyZWF0ZWRfYXQYCCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCnVwZGF0ZWRfYXQYCSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEioKA3VzZRgKIAEoDjIdLmlubmtlZXBlci5ob3N0aW5nLnYxLlpvbmVVc2USFQoNZm91bmRfc2VydmVycxgLIAMoCRItCglsb29rZWRfYXQYDCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhcKD3JlZ2lzdHJ5X3NpZ25lZBgNIAEoCBIsCgZkbnNzZWMYDiABKAsyHC5pbm5rZWVwZXIuaG9zdGluZy52MS5EbnNzZWMi3gEKBkRuc3NlYxIwCgVzdGF0ZRgBIAEoDjIhLmlubmtlZXBlci5ob3N0aW5nLnYxLkRuc3NlY1N0YXRlEg8KB2tleV90YWcYAiABKA0SEQoJYWxnb3JpdGhtGAMgASgNEhMKC2RpZ2VzdF90eXBlGAQgASgNEg4KBmRpZ2VzdBgFIAEoCRIKCgJkcxgGIAEoCRIOCgZkbnNrZXkYByABKAkSEAoIcmVnaXN0cnkYCCADKAkSKwoHc2FmZV9hdBgJIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiPwoGUmVjb3JkEgwKBG5hbWUYASABKAkSDAoEdHlwZRgCIAEoCRILCgN0dGwYAyABKA0SDAoEZGF0YRgEIAEoCSJHCg5SZWNvcmRQcm9ibGVtcxI1Cghwcm9ibGVtcxgBIAMoCzIjLmlubmtlZXBlci5ob3N0aW5nLnYxLlJlY29yZFByb2JsZW0iLwoNUmVjb3JkUHJvYmxlbRINCgVpbmRleBgBIAEoDRIPCgdtZXNzYWdlGAIgASgJIpYBCgtab25lVmVyc2lvbhIOCgZudW1iZXIYASABKA0SLgoKY3JlYXRlZF9hdBgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASCgoCYnkYAyABKAkSDwoHcmVjb3JkcxgEIAEoDRINCgVhZGRlZBgFIAEoDRIPCgdyZW1vdmVkGAYgASgNEgoKAm9mGAcgASgNIiwKEExpc3Rab25lc1JlcXVlc3QSGAoKcHJvamVjdF9pZBgBIAEoCUIEmPQYASJpChFMaXN0Wm9uZXNSZXNwb25zZRIpCgV6b25lcxgBIAMoCzIaLmlubmtlZXBlci5ob3N0aW5nLnYxLlpvbmUSFAoMbmFtZV9zZXJ2ZXJzGAIgAygJEhMKC29uZV9hZGRyZXNzGAMgASgIIlUKEkZpbmRSZWNvcmRzUmVxdWVzdBIYCgpwcm9qZWN0X2lkGAEgASgJQgSY9BgBEg4KBmRvbWFpbhgCIAEoCRIVCg1iZXNpZGVfb3RoZXJzGAMgASgIIr0BChNGaW5kUmVjb3Jkc1Jlc3BvbnNlEg4KBmRvbWFpbhgBIAEoCRItCgdyZWNvcmRzGAIgAygLMhwuaW5ua2VlcGVyLmhvc3RpbmcudjEuUmVjb3JkEhAKCGxlZnRfb3V0GAMgAygJEhQKDG5hbWVfc2VydmVycxgEIAMoCRISCgpsZWFkc19oZXJlGAUgASgIEhcKD3JlZ2lzdHJ5X3NpZ25lZBgGIAEoCBISCgppbmNvbXBsZXRlGAcgASgIIk0KE1JlYWRab25lRmlsZVJlcXVlc3QSGAoKcHJvamVjdF9pZBgBIAEoCUIEmPQYARIOCgZkb21haW4YAiABKAkSDAoEZmlsZRgDIAEoCSJXChRSZWFkWm9uZUZpbGVSZXNwb25zZRItCgdyZWNvcmRzGAEgAygLMhwuaW5ua2VlcGVyLmhvc3RpbmcudjEuUmVjb3JkEhAKCGxlZnRfb3V0GAIgAygJIi0KFFdyaXRlWm9uZUZpbGVSZXF1ZXN0EhUKB3pvbmVfaWQYASABKAlCBJj0GA8iJQoVV3JpdGVab25lRmlsZVJlc3BvbnNlEgwKBGZpbGUYASABKAkiKgoRTG9va0F0Wm9uZVJlcXVlc3QSFQoHem9uZV9pZBgBIAEoCUIEmPQYDyI+ChJMb29rQXRab25lUmVzcG9uc2USKAoEem9uZRgBIAEoCzIaLmlubmtlZXBlci5ob3N0aW5nLnYxLlpvbmUiJwoOR2V0Wm9uZVJlcXVlc3QSFQoHem9uZV9pZBgBIAEoCUIEmPQYDyLaAQoPR2V0Wm9uZVJlc3BvbnNlEigKBHpvbmUYASABKAsyGi5pbm5rZWVwZXIuaG9zdGluZy52MS5ab25lEi0KB3JlY29yZHMYAiADKAsyHC5pbm5rZWVwZXIuaG9zdGluZy52MS5SZWNvcmQSNgoMc2l0ZV9yZWNvcmRzGAMgAygLMiAuaW5ua2VlcGVyLmhvc3RpbmcudjEuU2l0ZVJlY29yZBI2CgllbHNld2hlcmUYBCADKAsyIy5pbm5rZWVwZXIuaG9zdGluZy52MS5TaXRlRWxzZXdoZXJlIlkKClNpdGVSZWNvcmQSLAoGcmVjb3JkGAEgASgLMhwuaW5ua2VlcGVyLmhvc3RpbmcudjEuUmVjb3JkEgwKBHNpdGUYAiABKAkSDwoHcHJvamVjdBgDIAEoCSIrCg1TaXRlRWxzZXdoZXJlEgwKBG5hbWUYASABKAkSDAoEc2l0ZRgCIAEoCSKBAQoRQ3JlYXRlWm9uZVJlcXVlc3QSGAoKcHJvamVjdF9pZBgBIAEoCUIEmPQYARIMCgRuYW1lGAIgASgJEi0KB3JlY29yZHMYAyADKAsyHC5pbm5rZWVwZXIuaG9zdGluZy52MS5SZWNvcmQSFQoNYmVzaWRlX290aGVycxgEIAEoCCI+ChJDcmVhdGVab25lUmVzcG9uc2USKAoEem9uZRgBIAEoCzIaLmlubmtlZXBlci5ob3N0aW5nLnYxLlpvbmUidwoSU2F2ZVJlY29yZHNSZXF1ZXN0EhUKB3pvbmVfaWQYASABKAlCBJj0GA8SDwoHdmVyc2lvbhgCIAEoDRItCgdyZWNvcmRzGAMgAygLMhwuaW5ua2VlcGVyLmhvc3RpbmcudjEuUmVjb3JkEgoKAm9mGAQgASgNIj8KE1NhdmVSZWNvcmRzUmVzcG9uc2USKAoEem9uZRgBIAEoCzIaLmlubmtlZXBlci5ob3N0aW5nLnYxLlpvbmUiMAoXTGlzdFpvbmVWZXJzaW9uc1JlcXVlc3QSFQoHem9uZV9pZBgBIAEoCUIEmPQYDyJPChhMaXN0Wm9uZVZlcnNpb25zUmVzcG9uc2USMwoIdmVyc2lvbnMYASADKAsyIS5pbm5rZWVwZXIuaG9zdGluZy52MS5ab25lVmVyc2lvbiI+ChVHZXRab25lVmVyc2lvblJlcXVlc3QSFQoHem9uZV9pZBgBIAEoCUIEmPQYDxIOCgZudW1iZXIYAiABKA0iRwoWR2V0Wm9uZVZlcnNpb25SZXNwb25zZRItCgdyZWNvcmRzGAEgAygLMhwuaW5ua2VlcGVyLmhvc3RpbmcudjEuUmVjb3JkIigKD1NpZ25ab25lUmVxdWVzdBIVCgd6b25lX2lkGAEgASgJQgSY9BgPIjwKEFNpZ25ab25lUmVzcG9uc2USKAoEem9uZRgBIAEoCzIaLmlubmtlZXBlci5ob3N0aW5nLnYxLlpvbmUiKgoRVW5zaWduWm9uZVJlcXVlc3QSFQoHem9uZV9pZBgBIAEoCUIEmPQYDyI+ChJVbnNpZ25ab25lUmVzcG9uc2USKAoEem9uZRgBIAEoCzIaLmlubmtlZXBlci5ob3N0aW5nLnYxLlpvbmUiKgoRUmVtb3ZlWm9uZVJlcXVlc3QSFQoHem9uZV9pZBgBIAEoCUIEmPQYDyIUChJSZW1vdmVab25lUmVzcG9uc2UqbQoJWm9uZVN0YXRlEhoKFlpPTkVfU1RBVEVfVU5TUEVDSUZJRUQQABIXChNaT05FX1NUQVRFX0FQUExZSU5HEAESFAoQWk9ORV9TVEFURV9SRUFEWRACEhUKEVpPTkVfU1RBVEVfRkFJTEVEEAMqeQoHWm9uZVVzZRIYChRaT05FX1VTRV9VTlNQRUNJRklFRBAAEhQKEFpPTkVfVVNFX05PVF9ZRVQQARIRCg1aT05FX1VTRV9VU0VEEAISEwoPWk9ORV9VU0VfUEFSVExZEAMSFgoSWk9ORV9VU0VfTk9fTE9OR0VSEAQqqQEKC0Ruc3NlY1N0YXRlEhwKGEROU1NFQ19TVEFURV9VTlNQRUNJRklFRBAAEhQKEEROU1NFQ19TVEFURV9PRkYQARIYChRETlNTRUNfU1RBVEVfV0FJVElORxACEhoKFkROU1NFQ19TVEFURV9QUk9URUNURUQQAxIWChJETlNTRUNfU1RBVEVfV1JPTkcQBBIYChRETlNTRUNfU1RBVEVfTEVBVklORxAFMq8MCgtab25lU2VydmljZRJxCglMaXN0Wm9uZXMSJi5pbm5rZWVwZXIuaG9zdGluZy52MS5MaXN0Wm9uZXNSZXF1ZXN0GicuaW5ua2VlcGVyLmhvc3RpbmcudjEuTGlzdFpvbmVzUmVzcG9uc2UiE5ACAdLzGAxob3N0aW5nLnJlYWQSawoHR2V0Wm9uZRIkLmlubmtlZXBlci5ob3N0aW5nLnYxLkdldFpvbmVSZXF1ZXN0GiUuaW5ua2VlcGVyLmhvc3RpbmcudjEuR2V0Wm9uZVJlc3BvbnNlIhOQAgHS8xgMaG9zdGluZy5yZWFkEnYKC0ZpbmRSZWNvcmRzEiguaW5ua2VlcGVyLmhvc3RpbmcudjEuRmluZFJlY29yZHNSZXF1ZXN0GikuaW5ua2VlcGVyLmhvc3RpbmcudjEuRmluZFJlY29yZHNSZXNwb25zZSIS0vMYDmhvc3RpbmcubWFuYWdlEnoKDFJlYWRab25lRmlsZRIpLmlubmtlZXBlci5ob3N0aW5nLnYxLlJlYWRab25lRmlsZVJlcXVlc3QaKi5pbm5rZWVwZXIuaG9zdGluZy52MS5SZWFkWm9uZUZpbGVSZXNwb25zZSITkAIB0vMYDGhvc3RpbmcucmVhZBJ9Cg1Xcml0ZVpvbmVGaWxlEiouaW5ua2VlcGVyLmhvc3RpbmcudjEuV3JpdGVab25lRmlsZVJlcXVlc3QaKy5pbm5rZWVwZXIuaG9zdGluZy52MS5Xcml0ZVpvbmVGaWxlUmVzcG9uc2UiE5ACAdLzGAxob3N0aW5nLnJlYWQScwoKTG9va0F0Wm9uZRInLmlubmtlZXBlci5ob3N0aW5nLnYxLkxvb2tBdFpvbmVSZXF1ZXN0GiguaW5ua2VlcGVyLmhvc3RpbmcudjEuTG9va0F0Wm9uZVJlc3BvbnNlIhLS8xgOaG9zdGluZy5tYW5hZ2UScwoKQ3JlYXRlWm9uZRInLmlubmtlZXBlci5ob3N0aW5nLnYxLkNyZWF0ZVpvbmVSZXF1ZXN0GiguaW5ua2VlcGVyLmhvc3RpbmcudjEuQ3JlYXRlWm9uZVJlc3BvbnNlIhLS8xgOaG9zdGluZy5tYW5hZ2USdgoLU2F2ZVJlY29yZHMSKC5pbm5rZWVwZXIuaG9zdGluZy52MS5TYXZlUmVjb3Jkc1JlcXVlc3QaKS5pbm5rZWVwZXIuaG9zdGluZy52MS5TYXZlUmVjb3Jkc1Jlc3BvbnNlIhLS8xgOaG9zdGluZy5tYW5hZ2UShgEKEExpc3Rab25lVmVyc2lvbnMSLS5pbm5rZWVwZXIuaG9zdGluZy52MS5MaXN0Wm9uZVZlcnNpb25zUmVxdWVzdBouLmlubmtlZXBlci5ob3N0aW5nLnYxLkxpc3Rab25lVmVyc2lvbnNSZXNwb25zZSITkAIB0vMYDGhvc3RpbmcucmVhZBKAAQoOR2V0Wm9uZVZlcnNpb24SKy5pbm5rZWVwZXIuaG9zdGluZy52MS5HZXRab25lVmVyc2lvblJlcXVlc3QaLC5pbm5rZWVwZXIuaG9zdGluZy52MS5HZXRab25lVmVyc2lvblJlc3BvbnNlIhOQAgHS8xgMaG9zdGluZy5yZWFkEm0KCFNpZ25ab25lEiUuaW5ua2VlcGVyLmhvc3RpbmcudjEuU2lnblpvbmVSZXF1ZXN0GiYuaW5ua2VlcGVyLmhvc3RpbmcudjEuU2lnblpvbmVSZXNwb25zZSIS0vMYDmhvc3RpbmcubWFuYWdlEncKClVuc2lnblpvbmUSJy5pbm5rZWVwZXIuaG9zdGluZy52MS5VbnNpZ25ab25lUmVxdWVzdBooLmlubmtlZXBlci5ob3N0aW5nLnYxLlVuc2lnblpvbmVSZXNwb25zZSIW0vMYDmhvc3RpbmcubWFuYWdl2PMYARJ3CgpSZW1vdmVab25lEicuaW5ua2VlcGVyLmhvc3RpbmcudjEuUmVtb3ZlWm9uZVJlcXVlc3QaKC5pbm5rZWVwZXIuaG9zdGluZy52MS5SZW1vdmVab25lUmVzcG9uc2UiFtLzGA5ob3N0aW5nLm1hbmFnZdjzGAFC4QEKGGNvbS5pbm5rZWVwZXIuaG9zdGluZy52MUIKWm9uZXNQcm90b1ABWkdnaXRodWIuY29tL3lhY2luZW91YWxpZC9pbm5rZWVwZXIvZ2VuL2dvL2lubmtlZXBlci9ob3N0aW5nL3YxO2hvc3Rpbmd2MaICA0lIWKoCFElubmtlZXBlci5Ib3N0aW5nLlYxygIUSW5ua2VlcGVyXEhvc3RpbmdcVjHiAiBJbm5rZWVwZXJcSG9zdGluZ1xWMVxHUEJNZXRhZGF0YeoCFklubmtlZXBlcjo6SG9zdGluZzo6VjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_innkeeper_options_v1_options]);
 
 /**
  * Zone is a domain whose DNS is here.
@@ -101,6 +101,11 @@ export type Zone = Message<"innkeeper.hosting.v1.Zone"> & {
    * @generated from field: bool registry_signed = 13;
    */
   registrySigned: boolean;
+
+  /**
+   * @generated from field: innkeeper.hosting.v1.Dnssec dnssec = 14;
+   */
+  dnssec?: Dnssec | undefined;
 };
 
 /**
@@ -109,6 +114,75 @@ export type Zone = Message<"innkeeper.hosting.v1.Zone"> & {
  */
 export const ZoneSchema: GenMessage<Zone> = /*@__PURE__*/
   messageDesc(file_innkeeper_hosting_v1_zones, 0);
+
+/**
+ * Dnssec is a domain's signing.
+ *
+ * @generated from message innkeeper.hosting.v1.Dnssec
+ */
+export type Dnssec = Message<"innkeeper.hosting.v1.Dnssec"> & {
+  /**
+   * @generated from field: innkeeper.hosting.v1.DnssecState state = 1;
+   */
+  state: DnssecState;
+
+  /**
+   * What the registrar has to know of the key: one field for each, and the whole
+   * DS record.
+   *
+   * @generated from field: uint32 key_tag = 2;
+   */
+  keyTag: number;
+
+  /**
+   * @generated from field: uint32 algorithm = 3;
+   */
+  algorithm: number;
+
+  /**
+   * @generated from field: uint32 digest_type = 4;
+   */
+  digestType: number;
+
+  /**
+   * @generated from field: string digest = 5;
+   */
+  digest: string;
+
+  /**
+   * @generated from field: string ds = 6;
+   */
+  ds: string;
+
+  /**
+   * The DNSKEY record's data, which some registrars ask for in its place.
+   *
+   * @generated from field: string dnskey = 7;
+   */
+  dnskey: string;
+
+  /**
+   * The DS records that the registry has.
+   *
+   * @generated from field: repeated string registry = 8;
+   */
+  registry: string[];
+
+  /**
+   * While it leaves: from when on the zone can do without signatures, once the
+   * registry has forgotten the key.
+   *
+   * @generated from field: google.protobuf.Timestamp safe_at = 9;
+   */
+  safeAt?: Timestamp | undefined;
+};
+
+/**
+ * Describes the message innkeeper.hosting.v1.Dnssec.
+ * Use `create(DnssecSchema)` to create a new message.
+ */
+export const DnssecSchema: GenMessage<Dnssec> = /*@__PURE__*/
+  messageDesc(file_innkeeper_hosting_v1_zones, 1);
 
 /**
  * Record is one record of a zone.
@@ -152,7 +226,7 @@ export type Record = Message<"innkeeper.hosting.v1.Record"> & {
  * Use `create(RecordSchema)` to create a new message.
  */
 export const RecordSchema: GenMessage<Record> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_zones, 1);
+  messageDesc(file_innkeeper_hosting_v1_zones, 2);
 
 /**
  * RecordProblems is the detail of an error about records.
@@ -171,7 +245,7 @@ export type RecordProblems = Message<"innkeeper.hosting.v1.RecordProblems"> & {
  * Use `create(RecordProblemsSchema)` to create a new message.
  */
 export const RecordProblemsSchema: GenMessage<RecordProblems> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_zones, 2);
+  messageDesc(file_innkeeper_hosting_v1_zones, 3);
 
 /**
  * @generated from message innkeeper.hosting.v1.RecordProblem
@@ -195,7 +269,7 @@ export type RecordProblem = Message<"innkeeper.hosting.v1.RecordProblem"> & {
  * Use `create(RecordProblemSchema)` to create a new message.
  */
 export const RecordProblemSchema: GenMessage<RecordProblem> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_zones, 3);
+  messageDesc(file_innkeeper_hosting_v1_zones, 4);
 
 /**
  * ZoneVersion is a zone as somebody saved it.
@@ -251,7 +325,7 @@ export type ZoneVersion = Message<"innkeeper.hosting.v1.ZoneVersion"> & {
  * Use `create(ZoneVersionSchema)` to create a new message.
  */
 export const ZoneVersionSchema: GenMessage<ZoneVersion> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_zones, 4);
+  messageDesc(file_innkeeper_hosting_v1_zones, 5);
 
 /**
  * @generated from message innkeeper.hosting.v1.ListZonesRequest
@@ -268,7 +342,7 @@ export type ListZonesRequest = Message<"innkeeper.hosting.v1.ListZonesRequest"> 
  * Use `create(ListZonesRequestSchema)` to create a new message.
  */
 export const ListZonesRequestSchema: GenMessage<ListZonesRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_zones, 5);
+  messageDesc(file_innkeeper_hosting_v1_zones, 6);
 
 /**
  * @generated from message innkeeper.hosting.v1.ListZonesResponse
@@ -301,7 +375,7 @@ export type ListZonesResponse = Message<"innkeeper.hosting.v1.ListZonesResponse"
  * Use `create(ListZonesResponseSchema)` to create a new message.
  */
 export const ListZonesResponseSchema: GenMessage<ListZonesResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_zones, 6);
+  messageDesc(file_innkeeper_hosting_v1_zones, 7);
 
 /**
  * @generated from message innkeeper.hosting.v1.FindRecordsRequest
@@ -330,7 +404,7 @@ export type FindRecordsRequest = Message<"innkeeper.hosting.v1.FindRecordsReques
  * Use `create(FindRecordsRequestSchema)` to create a new message.
  */
 export const FindRecordsRequestSchema: GenMessage<FindRecordsRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_zones, 7);
+  messageDesc(file_innkeeper_hosting_v1_zones, 8);
 
 /**
  * @generated from message innkeeper.hosting.v1.FindRecordsResponse
@@ -390,7 +464,7 @@ export type FindRecordsResponse = Message<"innkeeper.hosting.v1.FindRecordsRespo
  * Use `create(FindRecordsResponseSchema)` to create a new message.
  */
 export const FindRecordsResponseSchema: GenMessage<FindRecordsResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_zones, 8);
+  messageDesc(file_innkeeper_hosting_v1_zones, 9);
 
 /**
  * @generated from message innkeeper.hosting.v1.ReadZoneFileRequest
@@ -417,7 +491,7 @@ export type ReadZoneFileRequest = Message<"innkeeper.hosting.v1.ReadZoneFileRequ
  * Use `create(ReadZoneFileRequestSchema)` to create a new message.
  */
 export const ReadZoneFileRequestSchema: GenMessage<ReadZoneFileRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_zones, 9);
+  messageDesc(file_innkeeper_hosting_v1_zones, 10);
 
 /**
  * @generated from message innkeeper.hosting.v1.ReadZoneFileResponse
@@ -441,7 +515,7 @@ export type ReadZoneFileResponse = Message<"innkeeper.hosting.v1.ReadZoneFileRes
  * Use `create(ReadZoneFileResponseSchema)` to create a new message.
  */
 export const ReadZoneFileResponseSchema: GenMessage<ReadZoneFileResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_zones, 10);
+  messageDesc(file_innkeeper_hosting_v1_zones, 11);
 
 /**
  * @generated from message innkeeper.hosting.v1.WriteZoneFileRequest
@@ -458,7 +532,7 @@ export type WriteZoneFileRequest = Message<"innkeeper.hosting.v1.WriteZoneFileRe
  * Use `create(WriteZoneFileRequestSchema)` to create a new message.
  */
 export const WriteZoneFileRequestSchema: GenMessage<WriteZoneFileRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_zones, 11);
+  messageDesc(file_innkeeper_hosting_v1_zones, 12);
 
 /**
  * @generated from message innkeeper.hosting.v1.WriteZoneFileResponse
@@ -475,7 +549,7 @@ export type WriteZoneFileResponse = Message<"innkeeper.hosting.v1.WriteZoneFileR
  * Use `create(WriteZoneFileResponseSchema)` to create a new message.
  */
 export const WriteZoneFileResponseSchema: GenMessage<WriteZoneFileResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_zones, 12);
+  messageDesc(file_innkeeper_hosting_v1_zones, 13);
 
 /**
  * @generated from message innkeeper.hosting.v1.LookAtZoneRequest
@@ -492,7 +566,7 @@ export type LookAtZoneRequest = Message<"innkeeper.hosting.v1.LookAtZoneRequest"
  * Use `create(LookAtZoneRequestSchema)` to create a new message.
  */
 export const LookAtZoneRequestSchema: GenMessage<LookAtZoneRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_zones, 13);
+  messageDesc(file_innkeeper_hosting_v1_zones, 14);
 
 /**
  * @generated from message innkeeper.hosting.v1.LookAtZoneResponse
@@ -509,7 +583,7 @@ export type LookAtZoneResponse = Message<"innkeeper.hosting.v1.LookAtZoneRespons
  * Use `create(LookAtZoneResponseSchema)` to create a new message.
  */
 export const LookAtZoneResponseSchema: GenMessage<LookAtZoneResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_zones, 14);
+  messageDesc(file_innkeeper_hosting_v1_zones, 15);
 
 /**
  * @generated from message innkeeper.hosting.v1.GetZoneRequest
@@ -526,7 +600,7 @@ export type GetZoneRequest = Message<"innkeeper.hosting.v1.GetZoneRequest"> & {
  * Use `create(GetZoneRequestSchema)` to create a new message.
  */
 export const GetZoneRequestSchema: GenMessage<GetZoneRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_zones, 15);
+  messageDesc(file_innkeeper_hosting_v1_zones, 16);
 
 /**
  * @generated from message innkeeper.hosting.v1.GetZoneResponse
@@ -563,7 +637,7 @@ export type GetZoneResponse = Message<"innkeeper.hosting.v1.GetZoneResponse"> & 
  * Use `create(GetZoneResponseSchema)` to create a new message.
  */
 export const GetZoneResponseSchema: GenMessage<GetZoneResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_zones, 16);
+  messageDesc(file_innkeeper_hosting_v1_zones, 17);
 
 /**
  * SiteRecord is a record that leads to a site here.
@@ -595,7 +669,7 @@ export type SiteRecord = Message<"innkeeper.hosting.v1.SiteRecord"> & {
  * Use `create(SiteRecordSchema)` to create a new message.
  */
 export const SiteRecordSchema: GenMessage<SiteRecord> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_zones, 17);
+  messageDesc(file_innkeeper_hosting_v1_zones, 18);
 
 /**
  * SiteElsewhere is a site's name that a record of the zone leads elsewhere.
@@ -621,7 +695,7 @@ export type SiteElsewhere = Message<"innkeeper.hosting.v1.SiteElsewhere"> & {
  * Use `create(SiteElsewhereSchema)` to create a new message.
  */
 export const SiteElsewhereSchema: GenMessage<SiteElsewhere> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_zones, 18);
+  messageDesc(file_innkeeper_hosting_v1_zones, 19);
 
 /**
  * @generated from message innkeeper.hosting.v1.CreateZoneRequest
@@ -656,7 +730,7 @@ export type CreateZoneRequest = Message<"innkeeper.hosting.v1.CreateZoneRequest"
  * Use `create(CreateZoneRequestSchema)` to create a new message.
  */
 export const CreateZoneRequestSchema: GenMessage<CreateZoneRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_zones, 19);
+  messageDesc(file_innkeeper_hosting_v1_zones, 20);
 
 /**
  * @generated from message innkeeper.hosting.v1.CreateZoneResponse
@@ -673,7 +747,7 @@ export type CreateZoneResponse = Message<"innkeeper.hosting.v1.CreateZoneRespons
  * Use `create(CreateZoneResponseSchema)` to create a new message.
  */
 export const CreateZoneResponseSchema: GenMessage<CreateZoneResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_zones, 20);
+  messageDesc(file_innkeeper_hosting_v1_zones, 21);
 
 /**
  * @generated from message innkeeper.hosting.v1.SaveRecordsRequest
@@ -711,7 +785,7 @@ export type SaveRecordsRequest = Message<"innkeeper.hosting.v1.SaveRecordsReques
  * Use `create(SaveRecordsRequestSchema)` to create a new message.
  */
 export const SaveRecordsRequestSchema: GenMessage<SaveRecordsRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_zones, 21);
+  messageDesc(file_innkeeper_hosting_v1_zones, 22);
 
 /**
  * @generated from message innkeeper.hosting.v1.SaveRecordsResponse
@@ -728,7 +802,7 @@ export type SaveRecordsResponse = Message<"innkeeper.hosting.v1.SaveRecordsRespo
  * Use `create(SaveRecordsResponseSchema)` to create a new message.
  */
 export const SaveRecordsResponseSchema: GenMessage<SaveRecordsResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_zones, 22);
+  messageDesc(file_innkeeper_hosting_v1_zones, 23);
 
 /**
  * @generated from message innkeeper.hosting.v1.ListZoneVersionsRequest
@@ -745,7 +819,7 @@ export type ListZoneVersionsRequest = Message<"innkeeper.hosting.v1.ListZoneVers
  * Use `create(ListZoneVersionsRequestSchema)` to create a new message.
  */
 export const ListZoneVersionsRequestSchema: GenMessage<ListZoneVersionsRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_zones, 23);
+  messageDesc(file_innkeeper_hosting_v1_zones, 24);
 
 /**
  * @generated from message innkeeper.hosting.v1.ListZoneVersionsResponse
@@ -762,7 +836,7 @@ export type ListZoneVersionsResponse = Message<"innkeeper.hosting.v1.ListZoneVer
  * Use `create(ListZoneVersionsResponseSchema)` to create a new message.
  */
 export const ListZoneVersionsResponseSchema: GenMessage<ListZoneVersionsResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_zones, 24);
+  messageDesc(file_innkeeper_hosting_v1_zones, 25);
 
 /**
  * @generated from message innkeeper.hosting.v1.GetZoneVersionRequest
@@ -784,7 +858,7 @@ export type GetZoneVersionRequest = Message<"innkeeper.hosting.v1.GetZoneVersion
  * Use `create(GetZoneVersionRequestSchema)` to create a new message.
  */
 export const GetZoneVersionRequestSchema: GenMessage<GetZoneVersionRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_zones, 25);
+  messageDesc(file_innkeeper_hosting_v1_zones, 26);
 
 /**
  * @generated from message innkeeper.hosting.v1.GetZoneVersionResponse
@@ -801,7 +875,75 @@ export type GetZoneVersionResponse = Message<"innkeeper.hosting.v1.GetZoneVersio
  * Use `create(GetZoneVersionResponseSchema)` to create a new message.
  */
 export const GetZoneVersionResponseSchema: GenMessage<GetZoneVersionResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_zones, 26);
+  messageDesc(file_innkeeper_hosting_v1_zones, 27);
+
+/**
+ * @generated from message innkeeper.hosting.v1.SignZoneRequest
+ */
+export type SignZoneRequest = Message<"innkeeper.hosting.v1.SignZoneRequest"> & {
+  /**
+   * @generated from field: string zone_id = 1;
+   */
+  zoneId: string;
+};
+
+/**
+ * Describes the message innkeeper.hosting.v1.SignZoneRequest.
+ * Use `create(SignZoneRequestSchema)` to create a new message.
+ */
+export const SignZoneRequestSchema: GenMessage<SignZoneRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_hosting_v1_zones, 28);
+
+/**
+ * @generated from message innkeeper.hosting.v1.SignZoneResponse
+ */
+export type SignZoneResponse = Message<"innkeeper.hosting.v1.SignZoneResponse"> & {
+  /**
+   * @generated from field: innkeeper.hosting.v1.Zone zone = 1;
+   */
+  zone?: Zone | undefined;
+};
+
+/**
+ * Describes the message innkeeper.hosting.v1.SignZoneResponse.
+ * Use `create(SignZoneResponseSchema)` to create a new message.
+ */
+export const SignZoneResponseSchema: GenMessage<SignZoneResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_hosting_v1_zones, 29);
+
+/**
+ * @generated from message innkeeper.hosting.v1.UnsignZoneRequest
+ */
+export type UnsignZoneRequest = Message<"innkeeper.hosting.v1.UnsignZoneRequest"> & {
+  /**
+   * @generated from field: string zone_id = 1;
+   */
+  zoneId: string;
+};
+
+/**
+ * Describes the message innkeeper.hosting.v1.UnsignZoneRequest.
+ * Use `create(UnsignZoneRequestSchema)` to create a new message.
+ */
+export const UnsignZoneRequestSchema: GenMessage<UnsignZoneRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_hosting_v1_zones, 30);
+
+/**
+ * @generated from message innkeeper.hosting.v1.UnsignZoneResponse
+ */
+export type UnsignZoneResponse = Message<"innkeeper.hosting.v1.UnsignZoneResponse"> & {
+  /**
+   * @generated from field: innkeeper.hosting.v1.Zone zone = 1;
+   */
+  zone?: Zone | undefined;
+};
+
+/**
+ * Describes the message innkeeper.hosting.v1.UnsignZoneResponse.
+ * Use `create(UnsignZoneResponseSchema)` to create a new message.
+ */
+export const UnsignZoneResponseSchema: GenMessage<UnsignZoneResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_hosting_v1_zones, 31);
 
 /**
  * @generated from message innkeeper.hosting.v1.RemoveZoneRequest
@@ -818,7 +960,7 @@ export type RemoveZoneRequest = Message<"innkeeper.hosting.v1.RemoveZoneRequest"
  * Use `create(RemoveZoneRequestSchema)` to create a new message.
  */
 export const RemoveZoneRequestSchema: GenMessage<RemoveZoneRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_zones, 27);
+  messageDesc(file_innkeeper_hosting_v1_zones, 32);
 
 /**
  * @generated from message innkeeper.hosting.v1.RemoveZoneResponse
@@ -831,7 +973,7 @@ export type RemoveZoneResponse = Message<"innkeeper.hosting.v1.RemoveZoneRespons
  * Use `create(RemoveZoneResponseSchema)` to create a new message.
  */
 export const RemoveZoneResponseSchema: GenMessage<RemoveZoneResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_zones, 28);
+  messageDesc(file_innkeeper_hosting_v1_zones, 33);
 
 /**
  * ZoneState says how far the name servers got with a zone.
@@ -918,6 +1060,60 @@ export enum ZoneUse {
  */
 export const ZoneUseSchema: GenEnum<ZoneUse> = /*@__PURE__*/
   enumDesc(file_innkeeper_hosting_v1_zones, 1);
+
+/**
+ * DnssecState says how far it is with a domain's signatures.
+ *
+ * @generated from enum innkeeper.hosting.v1.DnssecState
+ */
+export enum DnssecState {
+  /**
+   * @generated from enum value: DNSSEC_STATE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * The zone is not signed, and the registry knows of no key.
+   *
+   * @generated from enum value: DNSSEC_STATE_OFF = 1;
+   */
+  OFF = 1,
+
+  /**
+   * It is signed, and the registry does not know of the key yet.
+   *
+   * @generated from enum value: DNSSEC_STATE_WAITING = 2;
+   */
+  WAITING = 2,
+
+  /**
+   * The registry knows of the key.
+   *
+   * @generated from enum value: DNSSEC_STATE_PROTECTED = 3;
+   */
+  PROTECTED = 3,
+
+  /**
+   * The registry knows of other keys only, or of one although the zone is not
+   * signed. If the domain leads here, large parts of the internet do not find it.
+   *
+   * @generated from enum value: DNSSEC_STATE_WRONG = 4;
+   */
+  WRONG = 4,
+
+  /**
+   * The signatures go once the registry has forgotten the key.
+   *
+   * @generated from enum value: DNSSEC_STATE_LEAVING = 5;
+   */
+  LEAVING = 5,
+}
+
+/**
+ * Describes the enum innkeeper.hosting.v1.DnssecState.
+ */
+export const DnssecStateSchema: GenEnum<DnssecState> = /*@__PURE__*/
+  enumDesc(file_innkeeper_hosting_v1_zones, 2);
 
 /**
  * ZoneService is about the domains whose DNS the installation answers for
@@ -1035,8 +1231,32 @@ export const ZoneService: GenService<{
     output: typeof GetZoneVersionResponseSchema;
   },
   /**
+   * SignZone signs a zone (DNSSEC), with a key that Innkeeper makes. Nothing
+   * changes for anybody until the registry knows of the key (Dnssec.ds). It also
+   * takes back an UnsignZone that is not over yet.
+   *
+   * @generated from rpc innkeeper.hosting.v1.ZoneService.SignZone
+   */
+  signZone: {
+    methodKind: "unary";
+    input: typeof SignZoneRequestSchema;
+    output: typeof SignZoneResponseSchema;
+  },
+  /**
+   * UnsignZone takes the signatures away again: at once if the registry never
+   * knew of them, and otherwise two days after it has forgotten them.
+   *
+   * @generated from rpc innkeeper.hosting.v1.ZoneService.UnsignZone
+   */
+  unsignZone: {
+    methodKind: "unary";
+    input: typeof UnsignZoneRequestSchema;
+    output: typeof UnsignZoneResponseSchema;
+  },
+  /**
    * RemoveZone removes a zone. While the domain leads here, nobody else can add
-   * it for 30 days.
+   * it for 30 days. FailedPrecondition if it leads here and the registry says
+   * that it is signed: nobody would find it for days, wherever it goes.
    *
    * @generated from rpc innkeeper.hosting.v1.ZoneService.RemoveZone
    */

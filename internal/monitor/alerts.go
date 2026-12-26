@@ -24,6 +24,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/auth"
 	"github.com/yacineoualid/innkeeper/internal/edge/edgeapi"
 	"github.com/yacineoualid/innkeeper/internal/hosting/account"
+	"github.com/yacineoualid/innkeeper/internal/hosting/zone"
 	"github.com/yacineoualid/innkeeper/internal/nodes"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
@@ -38,13 +39,14 @@ const (
 	kindSite        = "site"
 	kindProject     = "project"
 	kindLimit       = "limit"
+	kindDNSSEC      = "dnssec"
 )
 
 var alertKinds = map[string]monitorv1.AlertKind{
 	kindDisk: monitorv1.AlertKind_ALERT_KIND_DISK, kindService: monitorv1.AlertKind_ALERT_KIND_SERVICE,
 	kindServer: monitorv1.AlertKind_ALERT_KIND_SERVER, kindCertificate: monitorv1.AlertKind_ALERT_KIND_CERTIFICATE,
 	kindSite: monitorv1.AlertKind_ALERT_KIND_SITE, kindProject: monitorv1.AlertKind_ALERT_KIND_PROJECT,
-	kindLimit: monitorv1.AlertKind_ALERT_KIND_LIMIT,
+	kindLimit: monitorv1.AlertKind_ALERT_KIND_LIMIT, kindDNSSEC: monitorv1.AlertKind_ALERT_KIND_DNSSEC,
 }
 
 const (
@@ -211,6 +213,9 @@ func (s *Service) look(ctx context.Context, q *db.Queries, now time.Time) (map[a
 	if err := lookAtLimits(ctx, q, found, there, silent, now); err != nil {
 		return nil, nil, err
 	}
+	if err := lookAtSignatures(ctx, q, found); err != nil {
+		return nil, nil, err
+	}
 	return found, silent, s.lookAtCertificates(ctx, q, found, silent, now)
 }
 
@@ -292,6 +297,30 @@ func lookAtLimits(ctx context.Context, q *db.Queries, found map[about]finding, t
 		say(r.ConnectionsRefused, "a connection to its databases was refused", "%d connections to its databases were refused")
 		found[about{kind: kindLimit, subject: r.Name, node: r.NodeID, project: r.ID}] = finding{
 			wrong: true, summary: fmt.Sprintf("the project %s reached its limits: within a day, %s", r.Name, strings.Join(what, ", and ")),
+		}
+	}
+	return nil
+}
+
+// lookAtSignatures finds the domains that the registry says are signed with
+// another key than they are here, or although they are not. It does not matter
+// whether the server says anything: what the registry has is known here
+// (ADR-0036, decision 24).
+func lookAtSignatures(ctx context.Context, q *db.Queries, found map[about]finding) error {
+	rows, err := q.SignedZonesInUse(ctx)
+	if err != nil {
+		return err
+	}
+	for _, r := range rows {
+		if r.Signing != "" && zone.Known(r.Name, r.Dnskey, r.FoundSigners) {
+			continue
+		}
+		why := "the registry says that it is signed (DNSSEC), and it is not"
+		if r.Signing != "" {
+			why = "the registry has another key for it (DNSSEC) than it is signed with"
+		}
+		found[about{kind: kindDNSSEC, subject: r.Name, node: r.NodeID, project: r.AccountID}] = finding{
+			wrong: true, grave: true, summary: fmt.Sprintf("large parts of the internet do not find the domain %s: %s", r.Name, why),
 		}
 	}
 	return nil

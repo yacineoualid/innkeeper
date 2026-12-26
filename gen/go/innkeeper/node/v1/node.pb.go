@@ -619,7 +619,9 @@ type NodeFacts struct {
 	// "ED25519 SHA256:…", for people to check on their first connection.
 	SshHostKeys []string `protobuf:"bytes,13,rep,name=ssh_host_keys,json=sshHostKeys,proto3" json:"ssh_host_keys,omitempty"`
 	// The port sshd listens on; 0 when the server has no sshd settings.
-	SshPort       uint32 `protobuf:"varint,14,opt,name=ssh_port,json=sshPort,proto3" json:"ssh_port,omitempty"`
+	SshPort uint32 `protobuf:"varint,14,opt,name=ssh_port,json=sshPort,proto3" json:"ssh_port,omitempty"`
+	// The server's own addresses that others can reach, private ones among them.
+	Addresses     []string `protobuf:"bytes,15,rep,name=addresses,proto3" json:"addresses,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -750,6 +752,13 @@ func (x *NodeFacts) GetSshPort() uint32 {
 		return x.SshPort
 	}
 	return 0
+}
+
+func (x *NodeFacts) GetAddresses() []string {
+	if x != nil {
+		return x.Addresses
+	}
+	return nil
 }
 
 // JoinToken describes a token that can still enrol a server. Its secret is
@@ -1392,7 +1401,7 @@ const file_innkeeper_node_v1_node_proto_rawDesc = "" +
 	"\x0fEdgeCertificate\x12\x12\n" +
 	"\x04host\x18\x01 \x01(\tR\x04host\x12\x16\n" +
 	"\x06issuer\x18\x02 \x01(\tR\x06issuer\x127\n" +
-	"\tnot_after\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\bnotAfter\"\x9c\x03\n" +
+	"\tnot_after\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\bnotAfter\"\xba\x03\n" +
 	"\tNodeFacts\x12\x1a\n" +
 	"\bhostname\x18\x01 \x01(\tR\bhostname\x12\x13\n" +
 	"\x05os_id\x18\x02 \x01(\tR\x04osId\x12\x1d\n" +
@@ -1409,7 +1418,8 @@ const file_innkeeper_node_v1_node_proto_rawDesc = "" +
 	"\tsupported\x18\v \x01(\bR\tsupported\x12\x1a\n" +
 	"\bproblems\x18\f \x03(\tR\bproblems\x12\"\n" +
 	"\rssh_host_keys\x18\r \x03(\tR\vsshHostKeys\x12\x19\n" +
-	"\bssh_port\x18\x0e \x01(\rR\asshPort\"\xec\x01\n" +
+	"\bssh_port\x18\x0e \x01(\rR\asshPort\x12\x1c\n" +
+	"\taddresses\x18\x0f \x03(\tR\taddresses\"\xec\x01\n" +
 	"\tJoinToken\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x121\n" +
 	"\x05roles\x18\x02 \x03(\x0e2\x1b.innkeeper.node.v1.NodeRoleR\x05roles\x129\n" +

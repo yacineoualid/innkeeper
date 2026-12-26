@@ -141,6 +141,7 @@ func zoneMessage(r db.ListZonesRow) *hostingv1.Zone {
 		Id: z.ID.String(), ProjectId: z.AccountID.String(), Name: z.Name, Version: uint32(z.Version), Records: uint32(r.Records), //nolint:gosec // small and positive
 		State: hostingv1.ZoneState_ZONE_STATE_APPLYING, CreatedAt: timestamppb.New(z.CreatedAt), UpdatedAt: timestamppb.New(z.UpdatedAt),
 	}, z)
+	m.Dnssec = dnssecOf(z, r.Dnskey)
 	switch {
 	case r.Problem != "":
 		m.State, m.Message = hostingv1.ZoneState_ZONE_STATE_FAILED, r.Problem
@@ -171,11 +172,14 @@ func (h zoneHandler) ListZones(ctx context.Context, req *hostingv1.ListZonesRequ
 	if err != nil {
 		return nil, h.s.fail(ctx, "list zones", err)
 	}
-	names, err := setup.NameServers(ctx, q)
+	about, err := aboutServers(ctx, q)
 	if err != nil {
 		return nil, h.s.fail(ctx, "read the name servers", err)
 	}
-	out := &hostingv1.ListZonesResponse{NameServers: names, OneAddress: len(names) > 0 && h.s.oneAddress(ctx, names)}
+	out := &hostingv1.ListZonesResponse{}
+	if len(about.names) > 0 {
+		out.NameServers, out.OneAddress = about.all(), h.s.oneAddress(ctx, about.all())
+	}
 	for _, z := range rows {
 		out.Zones = append(out.Zones, zoneMessage(z))
 	}
@@ -532,6 +536,9 @@ func (h zoneHandler) RemoveZone(ctx context.Context, req *hostingv1.RemoveZoneRe
 		if err != nil {
 			return err
 		}
+		if (z.Leads == leadsHere || z.Leads == leadsPartly) && len(z.FoundSigners) > 0 {
+			return errStillSigned
+		}
 		if _, err := q.RemoveZone(ctx, db.RemoveZoneParams{ID: id, Now: now}); err != nil {
 			return err
 		}
@@ -676,7 +683,11 @@ func (s *Service) placeZone(ctx context.Context, q *db.Queries, node uuid.UUID, 
 			records = append(records, zone.Record{Name: name, Type: "TXT", TTL: zone.MinTTL, Data: c.Value})
 		}
 	}
-	want, generation := about.spec(z.Name, records, z.Serial), z.Generation
+	spec := about.spec(z.Name, records, z.Serial)
+	if spec.Key, err = zoneKey(ctx, q, z); err != nil {
+		return false, err
+	}
+	want, generation := &agentv1.DesiredObject{Spec: &agentv1.DesiredObject_Zone{Zone: spec}}, z.Generation
 	if placed {
 		have := &agentv1.DesiredObject{}
 		if err := proto.Unmarshal(row.Spec, have); err != nil {
@@ -688,63 +699,6 @@ func (s *Service) placeZone(ctx context.Context, q *db.Queries, node uuid.UUID, 
 		}
 	}
 	return nodes.Put(ctx, q, node, nodes.Object{Kind: zone.Kind, ID: id, Generation: generation, Spec: want})
-}
-
-// nameServers is what all zones say of the installation's name servers.
-type nameServers struct {
-	names     []string
-	addresses []netip.Addr
-}
-
-func aboutServers(ctx context.Context, q *db.Queries) (nameServers, error) {
-	names, err := setup.NameServers(ctx, q)
-	if err != nil {
-		return nameServers{}, err
-	}
-	addresses, err := publicAddresses(ctx, q)
-	return nameServers{names, addresses}, err
-}
-
-// spec is a zone as the servers get it.
-func (n nameServers) spec(domain string, records []zone.Record, serial int64) *agentv1.DesiredObject {
-	records = slices.Concat(records, n.glue(domain, records))
-	m := &agentv1.ZoneSpec{Name: domain}
-	for _, s := range zone.RRSets(domain, records, zone.Servers{Names: n.names}, uint32(serial)) { //nolint:gosec // bounded by the database
-		m.Records = append(m.Records, &agentv1.ZoneRecords{Name: s.Name, Type: s.Type, Ttl: s.TTL, Contents: s.Contents})
-	}
-	return &agentv1.DesiredObject{Spec: &agentv1.DesiredObject_Zone{Zone: m}}
-}
-
-// glue are the addresses of name servers whose names are in the zone itself, such
-// as ns1.example.com for example.com. Without them, nobody finds the domain.
-func (n nameServers) glue(domain string, records []zone.Record) []zone.Record {
-	var out []zone.Record
-	for _, name := range n.names {
-		in, ok := zone.Relative(domain, name)
-		if !ok || slices.ContainsFunc(records, func(r zone.Record) bool { return r.Name == in }) {
-			continue
-		}
-		for _, a := range n.addresses {
-			out = append(out, zone.Record{Name: in, Type: addressType(a), TTL: zone.DefaultTTL, Data: a.String()})
-		}
-	}
-	return out
-}
-
-// syncNameServers gives all zones a new version when the names or the addresses
-// of the name servers may have changed.
-func (s *Service) syncNameServers(ctx context.Context, e jobs.Event) error {
-	if !slices.Contains(strings.Split(e.Data["changed"], ","), "identity") {
-		return nil
-	}
-	now := s.cfg.Now()
-	return s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
-		ids, err := q.TouchZones(ctx, db.TouchZonesParams{Serial: serialAt(now), Now: now})
-		if err != nil {
-			return err
-		}
-		return publishAll(ctx, s.events, tx, changed(EventZoneChanged, ids))
-	})
 }
 
 func (s *Service) zoneDeleted(ctx context.Context, q *db.Queries, id uuid.UUID, now time.Time) error {

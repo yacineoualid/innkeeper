@@ -1148,6 +1148,30 @@ message ZoneSpec {
   string name = 1;
   // All its records, the SOA and the name servers' among them.
   repeated ZoneRecords records = 2;
+  // The key that signs it; unset for a zone without signatures.
+  ZoneKey key = 3;
+  // Name servers elsewhere that copy it.
+  repeated ZoneCopy copies = 4;
+}
+
+// ZoneKey signs a zone (DNSSEC).
+message ZoneKey {
+  // The DNSKEY record's data.
+  string dnskey = 1;
+  // The private key, as BIND and PowerDNS read it.
+  SealedValue private = 2;
+  // Tells registries that look for it themselves that the key is to go (RFC
+  // 8078), in place of what it is.
+  bool leaving = 3;
+}
+
+// ZoneCopy is a name server elsewhere that may copy a zone.
+message ZoneCopy {
+  // The key's name and its secret, in base64, for HMAC-SHA-256.
+  string key_name = 1;
+  SealedValue secret = 2;
+  // Its addresses, which are told of a new version.
+  repeated string notify = 3;
 }
 
 // ZoneRecords are all records of one name and type.
