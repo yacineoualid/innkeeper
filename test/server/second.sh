@@ -91,7 +91,8 @@ same() {
 	done
 	got=$(first "delv -a $state/anchor +root=$domain @$second_at www.$domain A" 2>&1 | grep -m 1 '^; ' || true)
 	if [[ $got == *"fully validated"* && $got != *unsigned* ]]; then ok "a resolver believes the second one"; else fail "a resolver on the second one: ${got:-no signature}"; fi
-	got=$(second "systemctl is-active pdns.service innkeeperd.service; ls /home; systemctl is-active innkeeper-edge.service" 2>&1 | xargs || true)
+	# The system's image may have a user of its own, with a home.
+	got=$(second "systemctl is-active pdns.service innkeeperd.service; awk -F: '\$3 >= 100000 && \$3 < 200000 { print \$1 }' /etc/passwd; systemctl is-active innkeeper-edge.service" 2>&1 | xargs || true)
 	if [[ $got == "active active inactive" ]]; then ok "it has no edge and no projects"; else fail "at the second one: $got"; fi
 }
 

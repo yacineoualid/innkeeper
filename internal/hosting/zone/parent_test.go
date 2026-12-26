@@ -69,6 +69,14 @@ func TestDelegation(t *testing.T) {
 		"resolver ns1.host.example. A":     "ns1.host.example. 60 IN A 192.0.2.4\n",
 		"192.0.2.4:53 dev.example.com. NS": "",
 		"resolver a.root. A":               "a.root. 60 IN A 192.0.2.5\n",
+		// A resolver that does not say who has an ending.
+		"resolver net. NS":             "",
+		"192.0.2.5:53 example.net. NS": "refers: net. 60 IN NS a.gtld.\n",
+		"192.0.2.2:53 example.net. NS": "refers: example.net. 60 IN NS ns1.host.example.\n",
+		"192.0.2.2:53 example.net. DS": "",
+		"192.0.2.5:53 nowhere.net. NS": "refers: net. 60 IN NS nobody.gtld.\n",
+		"resolver org. NS":             "",
+		"192.0.2.5:53 circle.org. NS":  "refers: org. 60 IN NS a.root.\n",
 	}
 	l := &Lookup{Resolvers: []string{"resolver"}, Exchange: w.exchange}
 	for domain, want := range map[string]Delegation{
@@ -76,11 +84,17 @@ func TestDelegation(t *testing.T) {
 		"shop.co.uk":      {Servers: []string{"ns1.host.example"}},
 		"dev.example.com": {}, // its records are in the zone above
 		"free.com":        {}, // nobody has it
+		"example.net":     {Servers: []string{"ns1.host.example"}},
 		"shop.test":       {}, // there is no such ending
 	} {
 		got, err := l.Delegation(t.Context(), domain)
 		if err != nil || !slices.Equal(got.Servers, want.Servers) || !slices.Equal(got.Signers, want.Signers) {
 			t.Errorf("%s: %+v, %v, want %+v", domain, got, err, want)
+		}
+	}
+	for domain, want := range map[string]string{"nowhere.net": "have no addresses", "circle.org": "refer to each other"} {
+		if got, err := l.Delegation(t.Context(), domain); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: %+v, %v", domain, got, err)
 		}
 	}
 	w["192.0.2.3:53 example.com. NS"] = "refused"
