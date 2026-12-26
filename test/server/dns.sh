@@ -386,12 +386,12 @@ dns_lost() {
 	local before keys got
 	before=$(asked SOA "$1") keys=$(asked DNSKEY "$1")
 	# The agent writes them again at once when it happens to look just then.
-	systemctl stop innkeeper-agent.service pdns.service
+	systemctl stop innkeeperd.service pdns.service
 	mkdir -p "$state/lost"
 	mv /var/lib/pdns/innkeeper.lmdb* "$state/lost/"
 	systemctl start pdns.service
 	got=$(asked SOA "$1")
-	systemctl start innkeeper-agent.service
+	systemctl start innkeeperd.service
 	if [[ $got != "$before" ]]; then ok "without its files, the name server knows nothing of $1"; else fail "the name server still answers for $1"; fi
 	is() { [[ $(asked SOA "$1") == "$before" && $(asked DNSKEY "$1") == "$keys" ]]; }
 	if within 150 is "$1"; then ok "the zones are there again, as they were${keys:+, signed with the same key}"; else fail "the name server says of $1: $(asked SOA "$1"), want $before"; fi
