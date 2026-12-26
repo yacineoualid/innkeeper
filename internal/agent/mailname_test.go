@@ -91,6 +91,50 @@ func TestListings(t *testing.T) {
 	}
 }
 
+func TestListingsAfterAStart(t *testing.T) {
+	now := time.Now()
+	start := func(file string) *listings {
+		l := &listings{
+			dns: func(context.Context) finder {
+				return book{"host1.example.net": "203.0.113.5", "5.113.0.203.zen.spamhaus.org.": "127.0.0.2"}
+			},
+			addresses: func() []netip.Addr { return nil }, now: func() time.Time { return now }, changed: func() {}, file: file,
+		}
+		l.load()
+		return l
+	}
+	says := func(l *listings) (out string) {
+		for _, r := range l.report() {
+			out += " " + strings.TrimPrefix(r.GetState().String(), "MAIL_LIST_STATE_")
+		}
+		return strings.TrimSpace(out)
+	}
+	file := filepath.Join(t.TempDir(), listsFile)
+	const listed = "LISTED CLEAN CLEAN"
+	known := func() (string, bool) { return "host1.example.net", true }
+	l := start(file)
+	if says(l) != "" || l.turn(bg, known) != listsEvery || says(l) != listed {
+		t.Fatalf("at first: %q", says(l))
+	}
+	// Started again, it says the same before it has asked, or heard what it should do.
+	l = start(file)
+	if says(l) != listed {
+		t.Errorf("after a start: %q", says(l))
+	}
+	if wait := l.turn(bg, func() (string, bool) { return "", false }); wait != listsFirst || says(l) != listed {
+		t.Errorf("without settings: %q, and asks again in %v", says(l), wait)
+	}
+	// By a relay, the server's address does not matter.
+	if l.turn(bg, func() (string, bool) { return "", true }); says(l) != "" || says(start(file)) != "" {
+		t.Errorf("by a relay: %q", says(l))
+	}
+	l.turn(bg, known)
+	now = now.Add(listsBelieved)
+	if got := says(start(file)); got != "" {
+		t.Errorf("after two days: %q", got)
+	}
+}
+
 func TestReadMailReports(t *testing.T) {
 	dir, now := t.TempDir(), time.Date(2026, 12, 26, 0, 0, 0, 0, time.UTC)
 	m := &mail{
