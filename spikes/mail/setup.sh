@@ -3,7 +3,7 @@
 # Trial for ADR-0037: Postfix and Dovecot as Innkeeper would set them up, on a new machine that
 # holds nothing else. Run as root in this folder.
 set -e
-cd "$(dirname "$0")"; HERE=$PWD; AT=$(hostname -I | cut -d" " -f1)
+cd "$(dirname "$0")"; AT=$(hostname -I | cut -d" " -f1)
 if command -v apt-get >/dev/null; then
   CHROOT=y LEVEL=3.6 CERT=/etc/ssl/ik-trial
   command -v dovecot >/dev/null || { echo "postfix postfix/main_mailer_type select No configuration" | debconf-set-selections; DEBIAN_FRONTEND=noninteractive apt-get install -yq --no-install-recommends postfix dovecot-core dovecot-imapd dovecot-pop3d dovecot-lmtpd dovecot-sieve >/dev/null; }
