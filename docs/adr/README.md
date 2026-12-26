@@ -51,6 +51,7 @@ Each significant technical choice is recorded here as a short ADR, so the reason
 | [0045](0045-products-prices-and-the-seller.md) | Products, prices, and who sells them | Proposed (accepted with its merge) |
 | [0046](0046-taxes.md) | Taxes | Proposed (accepted with its merge) |
 | [0047](0047-invoices-and-the-ledger.md) | Invoices, payments and the ledger | Proposed (accepted with its merge) |
+| [0048](0048-subscriptions-that-renew.md) | Subscriptions that renew | Proposed (accepted with its merge) |
 
 ## Process
 
