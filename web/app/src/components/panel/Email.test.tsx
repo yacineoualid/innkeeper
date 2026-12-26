@@ -507,9 +507,7 @@ describe("Email", () => {
     expect(await screen.findByText("anna@example.com cannot send mail for now")).toBeVisible();
     expect(screen.getByText(/it was used from 23 networks/)).toBeVisible();
     expect(screen.getByText(/First take back all passwords/)).toBeVisible();
-    expect(
-      screen.getByRole("button", { name: "Let anna@example.com send again" }),
-    ).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Let anna@example.com send again" })).toBeDisabled();
   });
 
   it("removes a mailbox after a question", async () => {
