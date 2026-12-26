@@ -112,6 +112,10 @@ pebble_again() {
 	old=$(<"$pebble_root")
 	kill -KILL "$(cat "${pebble_root%/*}/pebble.pid")" 2>/dev/null || true
 	sleep 1
+	# The edge has an account at the earlier one, and would go on with it.
+	systemctl stop innkeeper-edge.service
+	rm -rf /var/lib/innkeeper/edge/caddy/acme/localhost-14000-dir
+	systemctl start innkeeper-edge.service
 	"$here/server.sh" pebble "$here/../../dist/tools" >/dev/null
 	printf '%s\n' "$old" >>"$pebble_root"
 	echo "no site got a certificate for a minute: Pebble was stuck, and starts anew"
