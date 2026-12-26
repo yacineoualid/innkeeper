@@ -2541,7 +2541,12 @@ test("keeps the name server from floods and from the project, and mends it", asy
     .click();
   await expect(siteItem(moved.site)).toHaveCount(0);
   await openSection("Domains");
-  await expect(page.getByText("moved.iktest leads here.")).toBeVisible();
+  // The domain's page is open still, unless there was another one since.
+  const leads = page.getByText("moved.iktest leads here.");
+  const openIt = page.getByRole("button", { name: `Open ${moved.domain}` });
+  await expect(leads.or(openIt)).toBeVisible();
+  if (await openIt.isVisible()) await openIt.click();
+  await expect(leads).toBeVisible();
   // The registry still says that it is signed.
   await expect(page.getByText(/^The registry says that it is signed/)).toBeVisible();
   await confirmed(
