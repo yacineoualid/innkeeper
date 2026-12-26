@@ -19,6 +19,8 @@ What `v0.1.0` waits for, in order ([ADR-0030](adr/0030-the-exit-check-and-the-fi
 
 **P2 is built, and waits.** What is left of P1, slices 12 (disk quotas) and 13 (fast sites), and all slices of [P2](p2-plan.md) are pull requests, each on top of the one before. They are merged in that order once `v0.1.0` is out.
 
+**P3 has a plan**, [commerce and support](p3-plan.md), in fourteen slices. It is proposed: nine decisions in it are the owner's.
+
 **No visitor of a quiet site waits for the next one.** The trial of 200 projects for the end of P2 showed a fault in how PHP ran: on a site with a visitor every ten seconds or so, one page in some hundreds hung until somebody else came. Each pool now has one worker that always waits.
 
 **A package source that fails once no longer costs ten minutes.** On AlmaLinux, one try to install PHP was refused, as if EPEL were not there, and a minute later all of it could be installed. But the agent did not try a runtime again for ten minutes, and so WordPress took eleven. Now it tries again a minute later, then after longer and longer waits.

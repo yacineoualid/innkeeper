@@ -1022,6 +1022,8 @@ In slices: [P2 plan](p2-plan.md).
 
 **P3 · Commerce and support (v0.3 beta)**
 
+In slices, with what comes later: [P3 plan](p3-plan.md).
+
 - Catalogue, one-page checkout with Apple Pay, Google Pay and passkey sign-up, subscriptions, proration.
 - Invoices with the ledger, credit and debit notes, numbering series, the EN 16931 model with Factur-X and UBL output.
 - Tax: EU VAT with VIES and OSS, UK VAT, Stripe Tax for the USA.
