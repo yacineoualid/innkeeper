@@ -102,6 +102,7 @@ Its settings come from the environment:
 | `IK_SETUP_URL` | The setup link that the installer printed. The panel's address is taken from it. |
 | `IK_SYSTEM_CHECK` | The command that runs `test/server/account.sh` on the server, such as `sudo /path/to/test/server/account.sh`. Without it, the test checks only what the browser shows. With it, run `server.sh pebble` on the server first. |
 | `IK_SECOND_SERVER` | How to run `test/server/second.sh`, which has a second server beside this one. Without it, none joins |
+| `IK_THIS_MACHINE` | Where the server finds the machine that runs the test, for the made-up provider of AI: `127.0.0.1` by default, if both are one. In the server checks it is `10.0.2.2`, by which QEMU's machines reach the runner |
 | `IK_ACCOUNT_STATE` | The state a new account should reach: `Ready` by default, `Degraded` on a machine without systemd. |
 | `IK_EDGE_STATE` | The state the server's edge should show on the Servers page: `Ready` by default, `Failed` where `innkeeper-edge` does not run. |
 | `IK_IMAGES` | Where Docker's official images come from: `public.ecr.aws/docker/library` by default, for Docker Hub lets an address without a login download only a few an hour. That registry has a limit too, by the month, which GitHub's machines reach together. Docker Hub's does not apply to them, so the server checks use `docker.io/library`, and their machines take the images of the app catalogue from there too (`vm.sh`) |

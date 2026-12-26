@@ -2,6 +2,7 @@
 
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
+import { settings } from "./settings.ts";
 
 /** What a made-up provider was asked. */
 export interface Asked {
@@ -84,10 +85,10 @@ export class MadeUpProvider {
     });
   }
 
-  /** Begins to listen, and returns its address. */
+  /** Begins to listen on this machine only, and returns its address as the server has it. */
   async start(): Promise<string> {
     await new Promise<void>((resolve) => this.#server.listen(0, "127.0.0.1", resolve));
-    return `http://127.0.0.1:${(this.#server.address() as AddressInfo).port}/v1`;
+    return `http://${settings.thisMachine}:${(this.#server.address() as AddressInfo).port}/v1`;
   }
 
   /** Forgets what it was asked, and answers like this from now on. */
