@@ -6,6 +6,7 @@ import { salesSection, salesSections } from "../../lib/sales.ts";
 import { SectionRow, sectionClasses } from "../SectionRow.tsx";
 import { ProductList } from "./ProductList.tsx";
 import { SellerForm } from "./SellerForm.tsx";
+import { TaxesPage } from "./TaxesPage.tsx";
 import { TermsList } from "./TermsList.tsx";
 
 /** What the host sells, at which prices and as whom (ADR-0045). */
@@ -42,6 +43,7 @@ export function SalesPage({
         ))}
       </SectionRow>
       {current === "products" && <ProductList canManage={canManage} />}
+      {current === "taxes" && <TaxesPage canManage={canManage} />}
       {current === "terms" && <TermsList canManage={canManage} />}
       {current === "seller" && <SellerForm canManage={canManage} />}
       {!current && <Notice tone="warning">There is no such section.</Notice>}

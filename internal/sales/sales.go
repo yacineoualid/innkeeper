@@ -58,6 +58,7 @@ var (
 
 	_ salesv1connect.SubscriptionServiceHandler = (*Service)(nil)
 	_ salesv1connect.TermsServiceHandler        = (*Service)(nil)
+	_ salesv1connect.TaxServiceHandler          = (*Service)(nil)
 )
 
 // New returns the service.
@@ -77,6 +78,7 @@ func (s *Service) Register(server *connect.Server) {
 	salesv1connect.RegisterProductServiceHandler(server, s)
 	salesv1connect.RegisterSubscriptionServiceHandler(server, s)
 	salesv1connect.RegisterTermsServiceHandler(server, s)
+	salesv1connect.RegisterTaxServiceHandler(server, s)
 }
 
 var errClosed = connect.NewError(connect.CodeFailedPrecondition, "nothing is sold here: this installation is not a commercial hosting service")

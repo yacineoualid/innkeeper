@@ -108,9 +108,9 @@ func (q *Queries) InsertPrice(ctx context.Context, arg InsertPriceParams) error 
 }
 
 const insertProduct = `-- name: InsertProduct :one
-INSERT INTO products (kind, name, description, shelf, plan_id, created_at, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6, $6)
-RETURNING id, kind, name, description, shelf, plan_id, created_at, updated_at
+INSERT INTO products (kind, name, description, shelf, plan_id, by_hand, created_at, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $7)
+RETURNING id, kind, name, description, shelf, plan_id, created_at, updated_at, by_hand
 `
 
 type InsertProductParams struct {
@@ -119,6 +119,7 @@ type InsertProductParams struct {
 	Description string
 	Shelf       string
 	PlanID      *uuid.UUID
+	ByHand      bool
 	Now         time.Time
 }
 
@@ -129,6 +130,7 @@ func (q *Queries) InsertProduct(ctx context.Context, arg InsertProductParams) (P
 		arg.Description,
 		arg.Shelf,
 		arg.PlanID,
+		arg.ByHand,
 		arg.Now,
 	)
 	var i Product
@@ -141,6 +143,7 @@ func (q *Queries) InsertProduct(ctx context.Context, arg InsertProductParams) (P
 		&i.PlanID,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.ByHand,
 	)
 	return i, err
 }
@@ -328,7 +331,7 @@ func (q *Queries) ListProductExtras(ctx context.Context, productIds []uuid.UUID)
 }
 
 const listProducts = `-- name: ListProducts :many
-SELECT p.id, p.kind, p.name, p.description, p.shelf, p.plan_id, p.created_at, p.updated_at, coalesce(l.name, '')::text AS plan_name
+SELECT p.id, p.kind, p.name, p.description, p.shelf, p.plan_id, p.created_at, p.updated_at, p.by_hand, coalesce(l.name, '')::text AS plan_name
 FROM products p LEFT JOIN plans l ON l.id = p.plan_id
 WHERE $1::uuid = '00000000-0000-0000-0000-000000000000' OR p.id = $1
 ORDER BY array_position(ARRAY['on_sale', 'on_request', 'preparing', 'retired'], p.shelf), lower(p.name)
@@ -358,6 +361,7 @@ func (q *Queries) ListProducts(ctx context.Context, id uuid.UUID) ([]ListProduct
 			&i.Product.PlanID,
 			&i.Product.CreatedAt,
 			&i.Product.UpdatedAt,
+			&i.Product.ByHand,
 			&i.PlanName,
 		); err != nil {
 			return nil, err
@@ -371,7 +375,7 @@ func (q *Queries) ListProducts(ctx context.Context, id uuid.UUID) ([]ListProduct
 }
 
 const lockProduct = `-- name: LockProduct :one
-SELECT id, kind, name, description, shelf, plan_id, created_at, updated_at FROM products WHERE id = $1 FOR UPDATE
+SELECT id, kind, name, description, shelf, plan_id, created_at, updated_at, by_hand FROM products WHERE id = $1 FOR UPDATE
 `
 
 func (q *Queries) LockProduct(ctx context.Context, id uuid.UUID) (Product, error) {
@@ -386,6 +390,7 @@ func (q *Queries) LockProduct(ctx context.Context, id uuid.UUID) (Product, error
 		&i.PlanID,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.ByHand,
 	)
 	return i, err
 }
@@ -415,7 +420,7 @@ func (q *Queries) NamesOfProductsWithPlan(ctx context.Context, planID *uuid.UUID
 }
 
 const updateProduct = `-- name: UpdateProduct :exec
-UPDATE products SET name = $1, description = $2, shelf = $3, plan_id = $4, updated_at = $5 WHERE id = $6
+UPDATE products SET name = $1, description = $2, shelf = $3, plan_id = $4, by_hand = $5, updated_at = $6 WHERE id = $7
 `
 
 type UpdateProductParams struct {
@@ -423,6 +428,7 @@ type UpdateProductParams struct {
 	Description string
 	Shelf       string
 	PlanID      *uuid.UUID
+	ByHand      bool
 	Now         time.Time
 	ID          uuid.UUID
 }
@@ -433,6 +439,7 @@ func (q *Queries) UpdateProduct(ctx context.Context, arg UpdateProductParams) er
 		arg.Description,
 		arg.Shelf,
 		arg.PlanID,
+		arg.ByHand,
 		arg.Now,
 		arg.ID,
 	)

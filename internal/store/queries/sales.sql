@@ -31,12 +31,12 @@ ORDER BY array_position(ARRAY['on_sale', 'on_request', 'preparing', 'retired'], 
 SELECT * FROM products WHERE id = @id FOR UPDATE;
 
 -- name: InsertProduct :one
-INSERT INTO products (kind, name, description, shelf, plan_id, created_at, updated_at)
-VALUES (@kind, @name, @description, @shelf, @plan_id, @now, @now)
+INSERT INTO products (kind, name, description, shelf, plan_id, by_hand, created_at, updated_at)
+VALUES (@kind, @name, @description, @shelf, @plan_id, @by_hand, @now, @now)
 RETURNING *;
 
 -- name: UpdateProduct :exec
-UPDATE products SET name = @name, description = @description, shelf = @shelf, plan_id = @plan_id, updated_at = @now WHERE id = @id;
+UPDATE products SET name = @name, description = @description, shelf = @shelf, plan_id = @plan_id, by_hand = @by_hand, updated_at = @now WHERE id = @id;
 
 -- name: DeleteProduct :exec
 DELETE FROM products WHERE id = @id;

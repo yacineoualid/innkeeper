@@ -53,8 +53,9 @@ In the repository's settings on GitHub:
 ## Make a release
 
 1. Check that `main` is green and that `docs/STATUS.md` says what this release contains. The [server checks](testing.md#server-checks) must be green on that commit too: among them are [the exit check](testing.md#the-exit-check) and the upgrade from the last release. CI does not run them for a tag, so start them by hand if the last run is older.
-2. Optionally, do a dry run. On the Actions page, open **Release**, choose **Run workflow** on `main`, and wait for it. The `release-dry-run` artefact holds every file and the release notes, but nothing is signed or published.
-3. Tag the commit and push the tag:
+2. Check that the rates of tax are still right: `make check-tax-rates` asks the [Commission's database](https://ec.europa.eu/taxation_customs/tedb/). If it says something else by now, `make tax-rates` writes it down, for a pull request of its own. Look at the tax offices' pages for those of the UK, Switzerland and Norway ([ADR-0046](adr/0046-taxes.md)).
+3. Optionally, do a dry run. On the Actions page, open **Release**, choose **Run workflow** on `main`, and wait for it. The `release-dry-run` artefact holds every file and the release notes, but nothing is signed or published.
+4. Tag the commit and push the tag:
 
    ```bash
    git switch main && git pull --ff-only
@@ -69,7 +70,7 @@ In the repository's settings on GitHub:
    ```
 
    `-s` signs the tag with the GPG or SSH key that GitHub knows for your account. Use `-a` if you have none.
-4. The **Release** workflow starts. It takes about as long as CI. The release then appears on the Releases page, with its notes.
+5. The **Release** workflow starts. It takes about as long as CI. The release then appears on the Releases page, with its notes.
 
 ## What the workflow does
 

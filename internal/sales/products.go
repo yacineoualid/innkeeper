@@ -67,6 +67,8 @@ type details struct {
 	name, description, shelf string
 	plan                     *uuid.UUID
 	extras                   plans.Extras
+	// byHand says that people do it, and not a program.
+	byHand bool
 }
 
 func parseDetails(kind string, in *salesv1.ProductDetails) (details, error) {
@@ -91,6 +93,9 @@ func parseDetails(kind string, in *salesv1.ProductDetails) (details, error) {
 		out.plan = &id
 	} else if in.GetPlanId() != "" {
 		return out, invalid("only hosting has a plan")
+	}
+	if out.byHand = in.GetByHand(); out.byHand && kind != "other" {
+		return out, invalid("hosting and extras are done by a program: only something else is done by people")
 	}
 	if kind != "extra" {
 		if len(in.GetExtras()) > 0 {
@@ -239,7 +244,7 @@ func (s *Service) products(ctx context.Context, q *db.Queries, id uuid.UUID) ([]
 		out[i] = &salesv1.Product{
 			Id: p.ID.String(), Kind: valueOf(kinds, p.Kind), Name: p.Name, Description: p.Description, Shelf: valueOf(shelves, p.Shelf), PlanName: r.PlanName,
 			Extras: more[p.ID].Messages(), Prices: offered[p.ID], CreatedAt: timestamppb.New(p.CreatedAt), UpdatedAt: timestamppb.New(p.UpdatedAt),
-			Subscriptions: have.living[p.ID],
+			Subscriptions: have.living[p.ID], ByHand: p.ByHand,
 		}
 		if p.PlanID != nil {
 			out[i].PlanId = p.PlanID.String()
@@ -299,6 +304,9 @@ func (d details) log(plan string) map[string]string {
 	out := map[string]string{"name": d.name, "shelf": d.shelf}
 	if plan != "" {
 		out["plan"] = plan
+	}
+	if d.byHand {
+		out["by_hand"] = "yes"
 	}
 	for k, n := range d.extras {
 		out["more_"+string(k)] = strconv.FormatUint(n, 10)
@@ -368,7 +376,7 @@ func (s *Service) CreateProduct(ctx context.Context, req *salesv1.CreateProductR
 		if err != nil {
 			return err
 		}
-		p, err := q.InsertProduct(ctx, db.InsertProductParams{Kind: kind, Name: d.name, Description: d.description, Shelf: d.shelf, PlanID: d.plan, Now: now})
+		p, err := q.InsertProduct(ctx, db.InsertProductParams{Kind: kind, Name: d.name, Description: d.description, Shelf: d.shelf, PlanID: d.plan, ByHand: d.byHand, Now: now})
 		if store.IsUniqueViolation(err) {
 			return errNameTaken
 		}
@@ -448,7 +456,7 @@ func (s *Service) UpdateProduct(ctx context.Context, req *salesv1.UpdateProductR
 				return errNoPrice
 			}
 		}
-		err = q.UpdateProduct(ctx, db.UpdateProductParams{ID: id, Name: d.name, Description: d.description, Shelf: d.shelf, PlanID: d.plan, Now: now})
+		err = q.UpdateProduct(ctx, db.UpdateProductParams{ID: id, Name: d.name, Description: d.description, Shelf: d.shelf, PlanID: d.plan, ByHand: d.byHand, Now: now})
 		if store.IsUniqueViolation(err) {
 			return errNameTaken
 		}

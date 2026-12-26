@@ -115,6 +115,9 @@ message Product {
   google.protobuf.Timestamp updated_at = 11;
   // How many have it now, at whatever price.
   uint32 subscriptions = 12;
+  // Of something else: people do it, such as moving a site, and not a program. The tax
+  // office tells the two apart (ADR-0046).
+  bool by_hand = 13;
 }
 
 message ListProductsRequest {}
@@ -135,6 +138,8 @@ message ProductDetails {
   // For an extra, and only for that: at least one. Not every kind can be more: SSH is
   // there or not. A change holds for all who have it, at once, as that of a plan does.
   repeated innkeeper.plan.v1.Limit extras = 5;
+  // For something else, and only for that: people do it, and not a program.
+  bool by_hand = 6;
 }
 
 // NewPrice is a price that is to be offered.

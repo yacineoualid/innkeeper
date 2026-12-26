@@ -632,6 +632,7 @@ type Product struct {
 	PlanID      *uuid.UUID
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
+	ByHand      bool
 }
 
 type ProductExtra struct {
@@ -776,6 +777,15 @@ type Seller struct {
 	Currency     string
 	CreatedAt    time.Time
 	UpdatedAt    time.Time
+}
+
+type SellerTax struct {
+	SellerID  uuid.UUID
+	Status    string
+	OneStop   bool
+	Elsewhere []string
+	Note      string
+	UpdatedAt time.Time
 }
 
 type ServerSample struct {
@@ -955,6 +965,19 @@ type Subscription struct {
 	StartedBy    *uuid.UUID
 	EndedAt      *time.Time
 	EndedBy      *uuid.UUID
+}
+
+type TaxRate struct {
+	ID        uuid.UUID
+	SellerID  uuid.UUID
+	Country   string
+	Region    string
+	Name      string
+	Rate      int32
+	Firms     bool
+	HoldsFrom time.Time
+	CreatedAt time.Time
+	RemovedAt *time.Time
 }
 
 type Term struct {

@@ -27,6 +27,7 @@ import {
 /** The sections of the page about sales, in their order. */
 export const salesSections = [
   { id: "products", label: "Products" },
+  { id: "taxes", label: "Taxes" },
   { id: "terms", label: "Terms" },
   { id: "seller", label: "Seller" },
 ] as const;
