@@ -92,10 +92,11 @@ const (
 var serviceNames = map[nodev1.ServerService]string{
 	nodev1.ServerService_SERVER_SERVICE_EDGE: "the edge", nodev1.ServerService_SERVER_SERVICE_WEB_SERVER: "Apache",
 	nodev1.ServerService_SERVER_SERVICE_MARIADB: "MariaDB", nodev1.ServerService_SERVER_SERVICE_POSTGRESQL: "PostgreSQL",
-	nodev1.ServerService_SERVER_SERVICE_NAME_SERVER: "the name server",
-	nodev1.ServerService_SERVER_SERVICE_MAIL_SERVER: "the mail server",
-	nodev1.ServerService_SERVER_SERVICE_MAILBOXES:   "the server for mailboxes",
-	nodev1.ServerService_SERVER_SERVICE_SPAM_FILTER: "the spam filter",
+	nodev1.ServerService_SERVER_SERVICE_NAME_SERVER:   "the name server",
+	nodev1.ServerService_SERVER_SERVICE_MAIL_SERVER:   "the mail server",
+	nodev1.ServerService_SERVER_SERVICE_MAILBOXES:     "the server for mailboxes",
+	nodev1.ServerService_SERVER_SERVICE_SPAM_FILTER:   "the spam filter",
+	nodev1.ServerService_SERVER_SERVICE_ATTACK_FILTER: "the filter for attacks",
 }
 
 // about is what an alert is about.

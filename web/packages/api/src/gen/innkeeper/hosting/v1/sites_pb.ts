@@ -15,7 +15,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file innkeeper/hosting/v1/sites.proto.
  */
 export const file_innkeeper_hosting_v1_sites: GenFile = /*@__PURE__*/
-  fileDesc("CiBpbm5rZWVwZXIvaG9zdGluZy92MS9zaXRlcy5wcm90bxIUaW5ua2VlcGVyLmhvc3RpbmcudjEidgoLUGhwU2V0dGluZ3MSGAoQbWVtb3J5X2xpbWl0X21pYhgBIAEoDRIWCg51cGxvYWRfbWF4X21pYhgCIAEoDRIdChVtYXhfZXhlY3V0aW9uX3NlY29uZHMYAyABKA0SFgoOZGlzcGxheV9lcnJvcnMYBCABKAgiiQEKClBocFZlcnNpb24SDwoHdmVyc2lvbhgBIAEoCRI6ChZzZWN1cml0eV9zdXBwb3J0X3VudGlsGAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIaChJzZWN1cml0eV9zdXBwb3J0ZWQYAyABKAgSEgoKaXNfZGVmYXVsdBgEIAEoCCLKAQoGRG9tYWluEgwKBG5hbWUYASABKAkSDwoHcHJpbWFyeRgCIAEoCBITCgtyZWRpcmVjdF90bxgDIAEoCRI5ChVjZXJ0aWZpY2F0ZV9ub3RfYWZ0ZXIYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhoKEmNlcnRpZmljYXRlX2lzc3VlchgFIAEoCRIMCgR6b25lGAYgASgJEhEKCXpvbmVfdXNlZBgHIAEoCBIUCgx6b25lX3JlY29yZHMYCCABKAgiVAoLRG9tYWluQ2hlY2sSDAoEbmFtZRgBIAEoCRITCgtwb2ludHNfaGVyZRgCIAEoCBIRCglhZGRyZXNzZXMYAyADKAkSDwoHcHJvYmxlbRgEIAEoCSI2CglEbnNSZWNvcmQSDAoEbmFtZRgBIAEoCRIMCgR0eXBlGAIgASgJEg0KBXZhbHVlGAMgASgJIt8FCgRTaXRlEgoKAmlkGAEgASgJEhIKCnByb2plY3RfaWQYAiABKAkSFAoMcHJvamVjdF9uYW1lGAMgASgJEgwKBG5hbWUYBCABKAkSLAoEa2luZBgFIAEoDjIeLmlubmtlZXBlci5ob3N0aW5nLnYxLlNpdGVLaW5kEi0KB2RvbWFpbnMYBiADKAsyHC5pbm5rZWVwZXIuaG9zdGluZy52MS5Eb21haW4SFQoNZG9jdW1lbnRfcm9vdBgHIAEoCRIuCgVzdGF0ZRgIIAEoDjIfLmlubmtlZXBlci5ob3N0aW5nLnYxLlNpdGVTdGF0ZRI0CgtkbnNfcmVjb3JkcxgJIAMoCzIfLmlubmtlZXBlci5ob3N0aW5nLnYxLkRuc1JlY29yZBIuCgpjcmVhdGVkX2F0GAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIOCgZyZWFzb24YCyABKAkSDwoHbWVzc2FnZRgMIAEoCRIWCg5wcmV2aWV3X2RvbWFpbhgNIAEoCRITCgtwaHBfdmVyc2lvbhgOIAEoCRI3CgxwaHBfc2V0dGluZ3MYDyABKAsyIS5pbm5rZWVwZXIuaG9zdGluZy52MS5QaHBTZXR0aW5ncxIWCg5hcHBfcHJvY2Vzc19pZBgQIAEoCRIQCghhcHBfbmFtZRgRIAEoCRI0CgtwYXRoX3JvdXRlcxgSIAMoCzIfLmlubmtlZXBlci5ob3N0aW5nLnYxLlBhdGhSb3V0ZRI9Cg1hcHBfY29udGFpbmVyGBMgASgLMiYuaW5ua2VlcGVyLmhvc3RpbmcudjEuQ29udGFpbmVyQmFja2VuZBIOCgZsb2NrZWQYFCABKAgSPAoMaW5zdGFsbGF0aW9uGBUgASgLMiYuaW5ua2VlcGVyLmhvc3RpbmcudjEuU2l0ZUluc3RhbGxhdGlvbhIVCg1jYWNoZV9zZWNvbmRzGBYgASgNIp0BChBTaXRlSW5zdGFsbGF0aW9uEhAKCGFwcF9uYW1lGAEgASgJEjYKBXN0YXRlGAIgASgOMicuaW5ua2VlcGVyLmhvc3RpbmcudjEuSW5zdGFsbGF0aW9uU3RhdGUSDwoHbWVzc2FnZRgDIAEoCRIuCgpzdGFydGVkX2F0GAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCKAAQoJUGF0aFJvdXRlEg4KBnByZWZpeBgBIAEoCRISCgpwcm9jZXNzX2lkGAIgASgJEhQKDHByb2Nlc3NfbmFtZRgDIAEoCRI5Cgljb250YWluZXIYBCABKAsyJi5pbm5rZWVwZXIuaG9zdGluZy52MS5Db250YWluZXJCYWNrZW5kImMKEENvbnRhaW5lckJhY2tlbmQSFAoGYXBwX2lkGAEgASgJQgSY9BgEEg8KB3NlcnZpY2UYAiABKAkSFgoOY29udGFpbmVyX3BvcnQYAyABKA0SEAoIYXBwX25hbWUYBCABKAkiLAoQTGlzdFNpdGVzUmVxdWVzdBIYCgpwcm9qZWN0X2lkGAEgASgJQgSY9BgBIj4KEUxpc3RTaXRlc1Jlc3BvbnNlEikKBXNpdGVzGAEgAygLMhouaW5ua2VlcGVyLmhvc3RpbmcudjEuU2l0ZSKTAgoRQ3JlYXRlU2l0ZVJlcXVlc3QSGAoKcHJvamVjdF9pZBgBIAEoCUIEmPQYARIMCgRuYW1lGAIgASgJEg4KBmRvbWFpbhgDIAEoCRIPCgdhZGRfd3d3GAQgASgIEiwKBGtpbmQYBSABKA4yHi5pbm5rZWVwZXIuaG9zdGluZy52MS5TaXRlS2luZBITCgtwaHBfdmVyc2lvbhgGIAEoCRIcCg5hcHBfcHJvY2Vzc19pZBgHIAEoCUIEmPQYAxI9Cg1hcHBfY29udGFpbmVyGAggASgLMiYuaW5ua2VlcGVyLmhvc3RpbmcudjEuQ29udGFpbmVyQmFja2VuZBIVCg1iZXNpZGVfb3RoZXJzGAkgASgIIj4KEkNyZWF0ZVNpdGVSZXNwb25zZRIoCgRzaXRlGAEgASgLMhouaW5ua2VlcGVyLmhvc3RpbmcudjEuU2l0ZSJhChBBZGREb21haW5SZXF1ZXN0EhUKB3NpdGVfaWQYASABKAlCBJj0GAISDgoGZG9tYWluGAIgASgJEg8KB2FkZF93d3cYAyABKAgSFQoNYmVzaWRlX290aGVycxgEIAEoCCJWChJEb21haW5CZXNpZGVPdGhlcnMSDgoGZG9tYWluGAEgASgJEg0KBW90aGVyGAIgASgJEg8KB3Byb2plY3QYAyABKAkSEAoIY3VzdG9tZXIYBCABKAkiPQoRQWRkRG9tYWluUmVzcG9uc2USKAoEc2l0ZRgBIAEoCzIaLmlubmtlZXBlci5ob3N0aW5nLnYxLlNpdGUiPAoTUmVtb3ZlRG9tYWluUmVxdWVzdBIVCgdzaXRlX2lkGAEgASgJQgSY9BgCEg4KBmRvbWFpbhgCIAEoCSJAChRSZW1vdmVEb21haW5SZXNwb25zZRIoCgRzaXRlGAEgASgLMhouaW5ua2VlcGVyLmhvc3RpbmcudjEuU2l0ZSIsChNDaGVja0RvbWFpbnNSZXF1ZXN0EhUKB3NpdGVfaWQYASABKAlCBJj0GAIiSQoUQ2hlY2tEb21haW5zUmVzcG9uc2USMQoGY2hlY2tzGAEgAygLMiEuaW5ua2VlcGVyLmhvc3RpbmcudjEuRG9tYWluQ2hlY2si/gEKEVVwZGF0ZVNpdGVSZXF1ZXN0EhAKAmlkGAEgASgJQgSY9BgCEiwKBGtpbmQYAiABKA4yHi5pbm5rZWVwZXIuaG9zdGluZy52MS5TaXRlS2luZBITCgtwaHBfdmVyc2lvbhgDIAEoCRI3CgxwaHBfc2V0dGluZ3MYBCABKAsyIS5pbm5rZWVwZXIuaG9zdGluZy52MS5QaHBTZXR0aW5ncxIcCg5hcHBfcHJvY2Vzc19pZBgFIAEoCUIEmPQYAxI9Cg1hcHBfY29udGFpbmVyGAYgASgLMiYuaW5ua2VlcGVyLmhvc3RpbmcudjEuQ29udGFpbmVyQmFja2VuZCI+ChJVcGRhdGVTaXRlUmVzcG9uc2USKAoEc2l0ZRgBIAEoCzIaLmlubmtlZXBlci5ob3N0aW5nLnYxLlNpdGUikQEKE0FkZFBhdGhSb3V0ZVJlcXVlc3QSFQoHc2l0ZV9pZBgBIAEoCUIEmPQYAhIOCgZwcmVmaXgYAiABKAkSGAoKcHJvY2Vzc19pZBgDIAEoCUIEmPQYAxI5Cgljb250YWluZXIYBCABKAsyJi5pbm5rZWVwZXIuaG9zdGluZy52MS5Db250YWluZXJCYWNrZW5kIkAKFEFkZFBhdGhSb3V0ZVJlc3BvbnNlEigKBHNpdGUYASABKAsyGi5pbm5rZWVwZXIuaG9zdGluZy52MS5TaXRlIj8KFlJlbW92ZVBhdGhSb3V0ZVJlcXVlc3QSFQoHc2l0ZV9pZBgBIAEoCUIEmPQYAhIOCgZwcmVmaXgYAiABKAkiQwoXUmVtb3ZlUGF0aFJvdXRlUmVzcG9uc2USKAoEc2l0ZRgBIAEoCzIaLmlubmtlZXBlci5ob3N0aW5nLnYxLlNpdGUiGAoWTGlzdFBocFZlcnNpb25zUmVxdWVzdCJNChdMaXN0UGhwVmVyc2lvbnNSZXNwb25zZRIyCgh2ZXJzaW9ucxgBIAMoCzIgLmlubmtlZXBlci5ob3N0aW5nLnYxLlBocFZlcnNpb24iZgoSUmVhZFNpdGVMb2dSZXF1ZXN0EhUKB3NpdGVfaWQYASABKAlCBJj0GAISKgoDbG9nGAIgASgOMh0uaW5ua2VlcGVyLmhvc3RpbmcudjEuU2l0ZUxvZxINCgVsaW5lcxgDIAEoDSJ4ChNSZWFkU2l0ZUxvZ1Jlc3BvbnNlEg0KBWxpbmVzGAEgAygJEhIKCnNpemVfYnl0ZXMYAiABKAQSEQoJdHJ1bmNhdGVkGAMgASgIEisKB3JlYWRfYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIjsKElNldFNpdGVMb2NrUmVxdWVzdBIVCgdzaXRlX2lkGAEgASgJQgSY9BgCEg4KBmxvY2tlZBgCIAEoCCI/ChNTZXRTaXRlTG9ja1Jlc3BvbnNlEigKBHNpdGUYASABKAsyGi5pbm5rZWVwZXIuaG9zdGluZy52MS5TaXRlIj4KFU9wZW5Mb2NrZWRTaXRlUmVxdWVzdBIVCgdzaXRlX2lkGAEgASgJQgSY9BgCEg4KBmRvbWFpbhgCIAEoCSJAChZPcGVuTG9ja2VkU2l0ZVJlc3BvbnNlEgsKA3VybBgBIAEoCRILCgNrZXkYAiABKAkSDAoEcGF0aBgDIAEoCSI9ChNTZXRTaXRlQ2FjaGVSZXF1ZXN0EhUKB3NpdGVfaWQYASABKAlCBJj0GAISDwoHc2Vjb25kcxgCIAEoDSJAChRTZXRTaXRlQ2FjaGVSZXNwb25zZRIoCgRzaXRlGAEgASgLMhouaW5ua2VlcGVyLmhvc3RpbmcudjEuU2l0ZSIuChVFbXB0eVNpdGVDYWNoZVJlcXVlc3QSFQoHc2l0ZV9pZBgBIAEoCUIEmPQYAiIYChZFbXB0eVNpdGVDYWNoZVJlc3BvbnNlIiUKEVJlbW92ZVNpdGVSZXF1ZXN0EhAKAmlkGAEgASgJQgSY9BgCIhQKElJlbW92ZVNpdGVSZXNwb25zZSphCghTaXRlS2luZBIZChVTSVRFX0tJTkRfVU5TUEVDSUZJRUQQABIUChBTSVRFX0tJTkRfU1RBVElDEAESEQoNU0lURV9LSU5EX1BIUBACEhEKDVNJVEVfS0lORF9BUFAQAyqeAQoJU2l0ZVN0YXRlEhoKFlNJVEVfU1RBVEVfVU5TUEVDSUZJRUQQABIWChJTSVRFX1NUQVRFX1dBSVRJTkcQARIXChNTSVRFX1NUQVRFX0FQUExZSU5HEAISFAoQU0lURV9TVEFURV9SRUFEWRADEhcKE1NJVEVfU1RBVEVfREVHUkFERUQQBBIVChFTSVRFX1NUQVRFX0ZBSUxFRBAFKpYBChFJbnN0YWxsYXRpb25TdGF0ZRIiCh5JTlNUQUxMQVRJT05fU1RBVEVfVU5TUEVDSUZJRUQQABIeChpJTlNUQUxMQVRJT05fU1RBVEVfV0FJVElORxABEh4KGklOU1RBTExBVElPTl9TVEFURV9SVU5OSU5HEAISHQoZSU5TVEFMTEFUSU9OX1NUQVRFX0ZBSUxFRBADKkwKB1NpdGVMb2cSGAoUU0lURV9MT0dfVU5TUEVDSUZJRUQQABITCg9TSVRFX0xPR19BQ0NFU1MQARISCg5TSVRFX0xPR19FUlJPUhACMsAOCgtTaXRlU2VydmljZRJxCglMaXN0U2l0ZXMSJi5pbm5rZWVwZXIuaG9zdGluZy52MS5MaXN0U2l0ZXNSZXF1ZXN0GicuaW5ua2VlcGVyLmhvc3RpbmcudjEuTGlzdFNpdGVzUmVzcG9uc2UiE5ACAdLzGAxob3N0aW5nLnJlYWQScwoKQ3JlYXRlU2l0ZRInLmlubmtlZXBlci5ob3N0aW5nLnYxLkNyZWF0ZVNpdGVSZXF1ZXN0GiguaW5ua2VlcGVyLmhvc3RpbmcudjEuQ3JlYXRlU2l0ZVJlc3BvbnNlIhLS8xgOaG9zdGluZy5tYW5hZ2UScAoJQWRkRG9tYWluEiYuaW5ua2VlcGVyLmhvc3RpbmcudjEuQWRkRG9tYWluUmVxdWVzdBonLmlubmtlZXBlci5ob3N0aW5nLnYxLkFkZERvbWFpblJlc3BvbnNlIhLS8xgOaG9zdGluZy5tYW5hZ2USeQoMUmVtb3ZlRG9tYWluEikuaW5ua2VlcGVyLmhvc3RpbmcudjEuUmVtb3ZlRG9tYWluUmVxdWVzdBoqLmlubmtlZXBlci5ob3N0aW5nLnYxLlJlbW92ZURvbWFpblJlc3BvbnNlIhLS8xgOaG9zdGluZy5tYW5hZ2USegoMQ2hlY2tEb21haW5zEikuaW5ua2VlcGVyLmhvc3RpbmcudjEuQ2hlY2tEb21haW5zUmVxdWVzdBoqLmlubmtlZXBlci5ob3N0aW5nLnYxLkNoZWNrRG9tYWluc1Jlc3BvbnNlIhOQAgHS8xgMaG9zdGluZy5yZWFkEnMKClVwZGF0ZVNpdGUSJy5pbm5rZWVwZXIuaG9zdGluZy52MS5VcGRhdGVTaXRlUmVxdWVzdBooLmlubmtlZXBlci5ob3N0aW5nLnYxLlVwZGF0ZVNpdGVSZXNwb25zZSIS0vMYDmhvc3RpbmcubWFuYWdlEnkKDEFkZFBhdGhSb3V0ZRIpLmlubmtlZXBlci5ob3N0aW5nLnYxLkFkZFBhdGhSb3V0ZVJlcXVlc3QaKi5pbm5rZWVwZXIuaG9zdGluZy52MS5BZGRQYXRoUm91dGVSZXNwb25zZSIS0vMYDmhvc3RpbmcubWFuYWdlEoIBCg9SZW1vdmVQYXRoUm91dGUSLC5pbm5rZWVwZXIuaG9zdGluZy52MS5SZW1vdmVQYXRoUm91dGVSZXF1ZXN0Gi0uaW5ua2VlcGVyLmhvc3RpbmcudjEuUmVtb3ZlUGF0aFJvdXRlUmVzcG9uc2UiEtLzGA5ob3N0aW5nLm1hbmFnZRJ2CgtTZXRTaXRlTG9jaxIoLmlubmtlZXBlci5ob3N0aW5nLnYxLlNldFNpdGVMb2NrUmVxdWVzdBopLmlubmtlZXBlci5ob3N0aW5nLnYxLlNldFNpdGVMb2NrUmVzcG9uc2UiEtLzGA5ob3N0aW5nLm1hbmFnZRJ/Cg5PcGVuTG9ja2VkU2l0ZRIrLmlubmtlZXBlci5ob3N0aW5nLnYxLk9wZW5Mb2NrZWRTaXRlUmVxdWVzdBosLmlubmtlZXBlci5ob3N0aW5nLnYxLk9wZW5Mb2NrZWRTaXRlUmVzcG9uc2UiEtLzGA5ob3N0aW5nLm1hbmFnZRJ5CgxTZXRTaXRlQ2FjaGUSKS5pbm5rZWVwZXIuaG9zdGluZy52MS5TZXRTaXRlQ2FjaGVSZXF1ZXN0GiouaW5ua2VlcGVyLmhvc3RpbmcudjEuU2V0U2l0ZUNhY2hlUmVzcG9uc2UiEtLzGA5ob3N0aW5nLm1hbmFnZRJ/Cg5FbXB0eVNpdGVDYWNoZRIrLmlubmtlZXBlci5ob3N0aW5nLnYxLkVtcHR5U2l0ZUNhY2hlUmVxdWVzdBosLmlubmtlZXBlci5ob3N0aW5nLnYxLkVtcHR5U2l0ZUNhY2hlUmVzcG9uc2UiEtLzGA5ob3N0aW5nLm1hbmFnZRKHAQoPTGlzdFBocFZlcnNpb25zEiwuaW5ua2VlcGVyLmhvc3RpbmcudjEuTGlzdFBocFZlcnNpb25zUmVxdWVzdBotLmlubmtlZXBlci5ob3N0aW5nLnYxLkxpc3RQaHBWZXJzaW9uc1Jlc3BvbnNlIheQAgHS8xgMaG9zdGluZy5yZWFk4PMYARJ3CgtSZWFkU2l0ZUxvZxIoLmlubmtlZXBlci5ob3N0aW5nLnYxLlJlYWRTaXRlTG9nUmVxdWVzdBopLmlubmtlZXBlci5ob3N0aW5nLnYxLlJlYWRTaXRlTG9nUmVzcG9uc2UiE5ACAdLzGAxob3N0aW5nLnJlYWQScwoKUmVtb3ZlU2l0ZRInLmlubmtlZXBlci5ob3N0aW5nLnYxLlJlbW92ZVNpdGVSZXF1ZXN0GiguaW5ua2VlcGVyLmhvc3RpbmcudjEuUmVtb3ZlU2l0ZVJlc3BvbnNlIhLS8xgOaG9zdGluZy5tYW5hZ2VC4QEKGGNvbS5pbm5rZWVwZXIuaG9zdGluZy52MUIKU2l0ZXNQcm90b1ABWkdnaXRodWIuY29tL3lhY2luZW91YWxpZC9pbm5rZWVwZXIvZ2VuL2dvL2lubmtlZXBlci9ob3N0aW5nL3YxO2hvc3Rpbmd2MaICA0lIWKoCFElubmtlZXBlci5Ib3N0aW5nLlYxygIUSW5ua2VlcGVyXEhvc3RpbmdcVjHiAiBJbm5rZWVwZXJcSG9zdGluZ1xWMVxHUEJNZXRhZGF0YeoCFklubmtlZXBlcjo6SG9zdGluZzo6VjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_innkeeper_options_v1_options]);
+  fileDesc("CiBpbm5rZWVwZXIvaG9zdGluZy92MS9zaXRlcy5wcm90bxIUaW5ua2VlcGVyLmhvc3RpbmcudjEidgoLUGhwU2V0dGluZ3MSGAoQbWVtb3J5X2xpbWl0X21pYhgBIAEoDRIWCg51cGxvYWRfbWF4X21pYhgCIAEoDRIdChVtYXhfZXhlY3V0aW9uX3NlY29uZHMYAyABKA0SFgoOZGlzcGxheV9lcnJvcnMYBCABKAgiiQEKClBocFZlcnNpb24SDwoHdmVyc2lvbhgBIAEoCRI6ChZzZWN1cml0eV9zdXBwb3J0X3VudGlsGAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIaChJzZWN1cml0eV9zdXBwb3J0ZWQYAyABKAgSEgoKaXNfZGVmYXVsdBgEIAEoCCLKAQoGRG9tYWluEgwKBG5hbWUYASABKAkSDwoHcHJpbWFyeRgCIAEoCBITCgtyZWRpcmVjdF90bxgDIAEoCRI5ChVjZXJ0aWZpY2F0ZV9ub3RfYWZ0ZXIYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhoKEmNlcnRpZmljYXRlX2lzc3VlchgFIAEoCRIMCgR6b25lGAYgASgJEhEKCXpvbmVfdXNlZBgHIAEoCBIUCgx6b25lX3JlY29yZHMYCCABKAgiVAoLRG9tYWluQ2hlY2sSDAoEbmFtZRgBIAEoCRITCgtwb2ludHNfaGVyZRgCIAEoCBIRCglhZGRyZXNzZXMYAyADKAkSDwoHcHJvYmxlbRgEIAEoCSI2CglEbnNSZWNvcmQSDAoEbmFtZRgBIAEoCRIMCgR0eXBlGAIgASgJEg0KBXZhbHVlGAMgASgJIt8FCgRTaXRlEgoKAmlkGAEgASgJEhIKCnByb2plY3RfaWQYAiABKAkSFAoMcHJvamVjdF9uYW1lGAMgASgJEgwKBG5hbWUYBCABKAkSLAoEa2luZBgFIAEoDjIeLmlubmtlZXBlci5ob3N0aW5nLnYxLlNpdGVLaW5kEi0KB2RvbWFpbnMYBiADKAsyHC5pbm5rZWVwZXIuaG9zdGluZy52MS5Eb21haW4SFQoNZG9jdW1lbnRfcm9vdBgHIAEoCRIuCgVzdGF0ZRgIIAEoDjIfLmlubmtlZXBlci5ob3N0aW5nLnYxLlNpdGVTdGF0ZRI0CgtkbnNfcmVjb3JkcxgJIAMoCzIfLmlubmtlZXBlci5ob3N0aW5nLnYxLkRuc1JlY29yZBIuCgpjcmVhdGVkX2F0GAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIOCgZyZWFzb24YCyABKAkSDwoHbWVzc2FnZRgMIAEoCRIWCg5wcmV2aWV3X2RvbWFpbhgNIAEoCRITCgtwaHBfdmVyc2lvbhgOIAEoCRI3CgxwaHBfc2V0dGluZ3MYDyABKAsyIS5pbm5rZWVwZXIuaG9zdGluZy52MS5QaHBTZXR0aW5ncxIWCg5hcHBfcHJvY2Vzc19pZBgQIAEoCRIQCghhcHBfbmFtZRgRIAEoCRI0CgtwYXRoX3JvdXRlcxgSIAMoCzIfLmlubmtlZXBlci5ob3N0aW5nLnYxLlBhdGhSb3V0ZRI9Cg1hcHBfY29udGFpbmVyGBMgASgLMiYuaW5ua2VlcGVyLmhvc3RpbmcudjEuQ29udGFpbmVyQmFja2VuZBIOCgZsb2NrZWQYFCABKAgSPAoMaW5zdGFsbGF0aW9uGBUgASgLMiYuaW5ua2VlcGVyLmhvc3RpbmcudjEuU2l0ZUluc3RhbGxhdGlvbhIVCg1jYWNoZV9zZWNvbmRzGBYgASgNIp0BChBTaXRlSW5zdGFsbGF0aW9uEhAKCGFwcF9uYW1lGAEgASgJEjYKBXN0YXRlGAIgASgOMicuaW5ua2VlcGVyLmhvc3RpbmcudjEuSW5zdGFsbGF0aW9uU3RhdGUSDwoHbWVzc2FnZRgDIAEoCRIuCgpzdGFydGVkX2F0GAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCKAAQoJUGF0aFJvdXRlEg4KBnByZWZpeBgBIAEoCRISCgpwcm9jZXNzX2lkGAIgASgJEhQKDHByb2Nlc3NfbmFtZRgDIAEoCRI5Cgljb250YWluZXIYBCABKAsyJi5pbm5rZWVwZXIuaG9zdGluZy52MS5Db250YWluZXJCYWNrZW5kImMKEENvbnRhaW5lckJhY2tlbmQSFAoGYXBwX2lkGAEgASgJQgSY9BgEEg8KB3NlcnZpY2UYAiABKAkSFgoOY29udGFpbmVyX3BvcnQYAyABKA0SEAoIYXBwX25hbWUYBCABKAkiLAoQTGlzdFNpdGVzUmVxdWVzdBIYCgpwcm9qZWN0X2lkGAEgASgJQgSY9BgBIj4KEUxpc3RTaXRlc1Jlc3BvbnNlEikKBXNpdGVzGAEgAygLMhouaW5ua2VlcGVyLmhvc3RpbmcudjEuU2l0ZSKTAgoRQ3JlYXRlU2l0ZVJlcXVlc3QSGAoKcHJvamVjdF9pZBgBIAEoCUIEmPQYARIMCgRuYW1lGAIgASgJEg4KBmRvbWFpbhgDIAEoCRIPCgdhZGRfd3d3GAQgASgIEiwKBGtpbmQYBSABKA4yHi5pbm5rZWVwZXIuaG9zdGluZy52MS5TaXRlS2luZBITCgtwaHBfdmVyc2lvbhgGIAEoCRIcCg5hcHBfcHJvY2Vzc19pZBgHIAEoCUIEmPQYAxI9Cg1hcHBfY29udGFpbmVyGAggASgLMiYuaW5ua2VlcGVyLmhvc3RpbmcudjEuQ29udGFpbmVyQmFja2VuZBIVCg1iZXNpZGVfb3RoZXJzGAkgASgIIj4KEkNyZWF0ZVNpdGVSZXNwb25zZRIoCgRzaXRlGAEgASgLMhouaW5ua2VlcGVyLmhvc3RpbmcudjEuU2l0ZSJhChBBZGREb21haW5SZXF1ZXN0EhUKB3NpdGVfaWQYASABKAlCBJj0GAISDgoGZG9tYWluGAIgASgJEg8KB2FkZF93d3cYAyABKAgSFQoNYmVzaWRlX290aGVycxgEIAEoCCJWChJEb21haW5CZXNpZGVPdGhlcnMSDgoGZG9tYWluGAEgASgJEg0KBW90aGVyGAIgASgJEg8KB3Byb2plY3QYAyABKAkSEAoIY3VzdG9tZXIYBCABKAkiPQoRQWRkRG9tYWluUmVzcG9uc2USKAoEc2l0ZRgBIAEoCzIaLmlubmtlZXBlci5ob3N0aW5nLnYxLlNpdGUiPAoTUmVtb3ZlRG9tYWluUmVxdWVzdBIVCgdzaXRlX2lkGAEgASgJQgSY9BgCEg4KBmRvbWFpbhgCIAEoCSJAChRSZW1vdmVEb21haW5SZXNwb25zZRIoCgRzaXRlGAEgASgLMhouaW5ua2VlcGVyLmhvc3RpbmcudjEuU2l0ZSIsChNDaGVja0RvbWFpbnNSZXF1ZXN0EhUKB3NpdGVfaWQYASABKAlCBJj0GAIiSQoUQ2hlY2tEb21haW5zUmVzcG9uc2USMQoGY2hlY2tzGAEgAygLMiEuaW5ua2VlcGVyLmhvc3RpbmcudjEuRG9tYWluQ2hlY2si/gEKEVVwZGF0ZVNpdGVSZXF1ZXN0EhAKAmlkGAEgASgJQgSY9BgCEiwKBGtpbmQYAiABKA4yHi5pbm5rZWVwZXIuaG9zdGluZy52MS5TaXRlS2luZBITCgtwaHBfdmVyc2lvbhgDIAEoCRI3CgxwaHBfc2V0dGluZ3MYBCABKAsyIS5pbm5rZWVwZXIuaG9zdGluZy52MS5QaHBTZXR0aW5ncxIcCg5hcHBfcHJvY2Vzc19pZBgFIAEoCUIEmPQYAxI9Cg1hcHBfY29udGFpbmVyGAYgASgLMiYuaW5ua2VlcGVyLmhvc3RpbmcudjEuQ29udGFpbmVyQmFja2VuZCI+ChJVcGRhdGVTaXRlUmVzcG9uc2USKAoEc2l0ZRgBIAEoCzIaLmlubmtlZXBlci5ob3N0aW5nLnYxLlNpdGUikQEKE0FkZFBhdGhSb3V0ZVJlcXVlc3QSFQoHc2l0ZV9pZBgBIAEoCUIEmPQYAhIOCgZwcmVmaXgYAiABKAkSGAoKcHJvY2Vzc19pZBgDIAEoCUIEmPQYAxI5Cgljb250YWluZXIYBCABKAsyJi5pbm5rZWVwZXIuaG9zdGluZy52MS5Db250YWluZXJCYWNrZW5kIkAKFEFkZFBhdGhSb3V0ZVJlc3BvbnNlEigKBHNpdGUYASABKAsyGi5pbm5rZWVwZXIuaG9zdGluZy52MS5TaXRlIj8KFlJlbW92ZVBhdGhSb3V0ZVJlcXVlc3QSFQoHc2l0ZV9pZBgBIAEoCUIEmPQYAhIOCgZwcmVmaXgYAiABKAkiQwoXUmVtb3ZlUGF0aFJvdXRlUmVzcG9uc2USKAoEc2l0ZRgBIAEoCzIaLmlubmtlZXBlci5ob3N0aW5nLnYxLlNpdGUiGAoWTGlzdFBocFZlcnNpb25zUmVxdWVzdCJNChdMaXN0UGhwVmVyc2lvbnNSZXNwb25zZRIyCgh2ZXJzaW9ucxgBIAMoCzIgLmlubmtlZXBlci5ob3N0aW5nLnYxLlBocFZlcnNpb24iZgoSUmVhZFNpdGVMb2dSZXF1ZXN0EhUKB3NpdGVfaWQYASABKAlCBJj0GAISKgoDbG9nGAIgASgOMh0uaW5ua2VlcGVyLmhvc3RpbmcudjEuU2l0ZUxvZxINCgVsaW5lcxgDIAEoDSJ4ChNSZWFkU2l0ZUxvZ1Jlc3BvbnNlEg0KBWxpbmVzGAEgAygJEhIKCnNpemVfYnl0ZXMYAiABKAQSEQoJdHJ1bmNhdGVkGAMgASgIEisKB3JlYWRfYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIjsKElNldFNpdGVMb2NrUmVxdWVzdBIVCgdzaXRlX2lkGAEgASgJQgSY9BgCEg4KBmxvY2tlZBgCIAEoCCI/ChNTZXRTaXRlTG9ja1Jlc3BvbnNlEigKBHNpdGUYASABKAsyGi5pbm5rZWVwZXIuaG9zdGluZy52MS5TaXRlIj4KFU9wZW5Mb2NrZWRTaXRlUmVxdWVzdBIVCgdzaXRlX2lkGAEgASgJQgSY9BgCEg4KBmRvbWFpbhgCIAEoCSJAChZPcGVuTG9ja2VkU2l0ZVJlc3BvbnNlEgsKA3VybBgBIAEoCRILCgNrZXkYAiABKAkSDAoEcGF0aBgDIAEoCSI9ChNTZXRTaXRlQ2FjaGVSZXF1ZXN0EhUKB3NpdGVfaWQYASABKAlCBJj0GAISDwoHc2Vjb25kcxgCIAEoDSJAChRTZXRTaXRlQ2FjaGVSZXNwb25zZRIoCgRzaXRlGAEgASgLMhouaW5ua2VlcGVyLmhvc3RpbmcudjEuU2l0ZSIuChVFbXB0eVNpdGVDYWNoZVJlcXVlc3QSFQoHc2l0ZV9pZBgBIAEoCUIEmPQYAiIYChZFbXB0eVNpdGVDYWNoZVJlc3BvbnNlIpQCCglTaXRlUnVsZXMSNQoJcmVkaXJlY3RzGAEgAygLMiIuaW5ua2VlcGVyLmhvc3RpbmcudjEuU2l0ZVJlZGlyZWN0EjAKBmFjY2VzcxgCIAMoCzIgLmlubmtlZXBlci5ob3N0aW5nLnYxLlNpdGVBY2Nlc3MSMQoHaGVhZGVycxgDIAMoCzIgLmlubmtlZXBlci5ob3N0aW5nLnYxLlNpdGVIZWFkZXISOQoLZXJyb3JfcGFnZXMYBCABKAsyJC5pbm5rZWVwZXIuaG9zdGluZy52MS5TaXRlRXJyb3JQYWdlcxIwCgZmaWx0ZXIYBSABKAsyIC5pbm5rZWVwZXIuaG9zdGluZy52MS5TaXRlRmlsdGVyIn8KClNpdGVGaWx0ZXISMgoEbW9kZRgBIAEoDjIkLmlubmtlZXBlci5ob3N0aW5nLnYxLlNpdGVGaWx0ZXJNb2RlEj0KCmV4Y2VwdGlvbnMYAiADKAsyKS5pbm5rZWVwZXIuaG9zdGluZy52MS5TaXRlRmlsdGVyRXhjZXB0aW9uIjEKE1NpdGVGaWx0ZXJFeGNlcHRpb24SDAoEcnVsZRgBIAEoDRIMCgRwYXRoGAIgASgJIjkKDFNpdGVSZWRpcmVjdBIMCgRmcm9tGAEgASgJEgoKAnRvGAIgASgJEg8KB2Zvcl9ub3cYAyABKAgilQEKClNpdGVBY2Nlc3MSDAoEcGF0aBgBIAEoCRIyCgRraW5kGAIgASgOMiQuaW5ua2VlcGVyLmhvc3RpbmcudjEuU2l0ZUFjY2Vzc0tpbmQSMwoFdXNlcnMYAyADKAsyJC5pbm5rZWVwZXIuaG9zdGluZy52MS5TaXRlQWNjZXNzVXNlchIQCghuZXR3b3JrcxgEIAMoCSIwCg5TaXRlQWNjZXNzVXNlchIMCgRuYW1lGAEgASgJEhAKCHBhc3N3b3JkGAIgASgJIikKClNpdGVIZWFkZXISDAoEbmFtZRgBIAEoCRINCgV2YWx1ZRgCIAEoCSJGCg5TaXRlRXJyb3JQYWdlcxIRCglub3RfZm91bmQYASABKAkSEQoJZm9yYmlkZGVuGAIgASgJEg4KBmJyb2tlbhgDIAEoCSIsChNHZXRTaXRlUnVsZXNSZXF1ZXN0EhUKB3NpdGVfaWQYASABKAlCBJj0GAIiVwoUR2V0U2l0ZVJ1bGVzUmVzcG9uc2USLgoFcnVsZXMYASABKAsyHy5pbm5rZWVwZXIuaG9zdGluZy52MS5TaXRlUnVsZXMSDwoHdmVyc2lvbhgCIAEoBCJtChNTZXRTaXRlUnVsZXNSZXF1ZXN0EhUKB3NpdGVfaWQYASABKAlCBJj0GAISLgoFcnVsZXMYAiABKAsyHy5pbm5rZWVwZXIuaG9zdGluZy52MS5TaXRlUnVsZXMSDwoHdmVyc2lvbhgDIAEoBCJXChRTZXRTaXRlUnVsZXNSZXNwb25zZRIuCgVydWxlcxgBIAEoCzIfLmlubmtlZXBlci5ob3N0aW5nLnYxLlNpdGVSdWxlcxIPCgd2ZXJzaW9uGAIgASgEIi8KFkxpc3RTaXRlQXR0YWNrc1JlcXVlc3QSFQoHc2l0ZV9pZBgBIAEoCUIEmPQYAiJMChdMaXN0U2l0ZUF0dGFja3NSZXNwb25zZRIxCgdhdHRhY2tzGAEgAygLMiAuaW5ua2VlcGVyLmhvc3RpbmcudjEuU2l0ZUF0dGFjayK1AQoKU2l0ZUF0dGFjaxImCgJhdBgBIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDAoEZnJvbRgCIAEoCRIOCgZtZXRob2QYAyABKAkSDAoEcGF0aBgEIAEoCRIPCgdyZWZ1c2VkGAUgASgIEg0KBXRpbWVzGAYgASgNEjMKBXNpZ25zGAcgAygLMiQuaW5ua2VlcGVyLmhvc3RpbmcudjEuU2l0ZUF0dGFja1NpZ24iLQoOU2l0ZUF0dGFja1NpZ24SDAoEcnVsZRgBIAEoDRINCgV3aGVyZRgCIAEoCSIlChFSZW1vdmVTaXRlUmVxdWVzdBIQCgJpZBgBIAEoCUIEmPQYAiIUChJSZW1vdmVTaXRlUmVzcG9uc2UqYQoIU2l0ZUtpbmQSGQoVU0lURV9LSU5EX1VOU1BFQ0lGSUVEEAASFAoQU0lURV9LSU5EX1NUQVRJQxABEhEKDVNJVEVfS0lORF9QSFAQAhIRCg1TSVRFX0tJTkRfQVBQEAMqngEKCVNpdGVTdGF0ZRIaChZTSVRFX1NUQVRFX1VOU1BFQ0lGSUVEEAASFgoSU0lURV9TVEFURV9XQUlUSU5HEAESFwoTU0lURV9TVEFURV9BUFBMWUlORxACEhQKEFNJVEVfU1RBVEVfUkVBRFkQAxIXChNTSVRFX1NUQVRFX0RFR1JBREVEEAQSFQoRU0lURV9TVEFURV9GQUlMRUQQBSqWAQoRSW5zdGFsbGF0aW9uU3RhdGUSIgoeSU5TVEFMTEFUSU9OX1NUQVRFX1VOU1BFQ0lGSUVEEAASHgoaSU5TVEFMTEFUSU9OX1NUQVRFX1dBSVRJTkcQARIeChpJTlNUQUxMQVRJT05fU1RBVEVfUlVOTklORxACEh0KGUlOU1RBTExBVElPTl9TVEFURV9GQUlMRUQQAypMCgdTaXRlTG9nEhgKFFNJVEVfTE9HX1VOU1BFQ0lGSUVEEAASEwoPU0lURV9MT0dfQUNDRVNTEAESEgoOU0lURV9MT0dfRVJST1IQAipqCg5TaXRlRmlsdGVyTW9kZRIgChxTSVRFX0ZJTFRFUl9NT0RFX1VOU1BFQ0lGSUVEEAASGQoVU0lURV9GSUxURVJfTU9ERV9URUxMEAESGwoXU0lURV9GSUxURVJfTU9ERV9SRUZVU0UQAiqyAQoOU2l0ZUFjY2Vzc0tpbmQSIAocU0lURV9BQ0NFU1NfS0lORF9VTlNQRUNJRklFRBAAEh0KGVNJVEVfQUNDRVNTX0tJTkRfUEFTU1dPUkQQARIeChpTSVRFX0FDQ0VTU19LSU5EX0VWRVJZQk9EWRACEh4KGlNJVEVfQUNDRVNTX0tJTkRfT05MWV9GUk9NEAMSHwobU0lURV9BQ0NFU1NfS0lORF9ORVZFUl9GUk9NEAQytxEKC1NpdGVTZXJ2aWNlEnEKCUxpc3RTaXRlcxImLmlubmtlZXBlci5ob3N0aW5nLnYxLkxpc3RTaXRlc1JlcXVlc3QaJy5pbm5rZWVwZXIuaG9zdGluZy52MS5MaXN0U2l0ZXNSZXNwb25zZSITkAIB0vMYDGhvc3RpbmcucmVhZBJzCgpDcmVhdGVTaXRlEicuaW5ua2VlcGVyLmhvc3RpbmcudjEuQ3JlYXRlU2l0ZVJlcXVlc3QaKC5pbm5rZWVwZXIuaG9zdGluZy52MS5DcmVhdGVTaXRlUmVzcG9uc2UiEtLzGA5ob3N0aW5nLm1hbmFnZRJwCglBZGREb21haW4SJi5pbm5rZWVwZXIuaG9zdGluZy52MS5BZGREb21haW5SZXF1ZXN0GicuaW5ua2VlcGVyLmhvc3RpbmcudjEuQWRkRG9tYWluUmVzcG9uc2UiEtLzGA5ob3N0aW5nLm1hbmFnZRJ5CgxSZW1vdmVEb21haW4SKS5pbm5rZWVwZXIuaG9zdGluZy52MS5SZW1vdmVEb21haW5SZXF1ZXN0GiouaW5ua2VlcGVyLmhvc3RpbmcudjEuUmVtb3ZlRG9tYWluUmVzcG9uc2UiEtLzGA5ob3N0aW5nLm1hbmFnZRJ6CgxDaGVja0RvbWFpbnMSKS5pbm5rZWVwZXIuaG9zdGluZy52MS5DaGVja0RvbWFpbnNSZXF1ZXN0GiouaW5ua2VlcGVyLmhvc3RpbmcudjEuQ2hlY2tEb21haW5zUmVzcG9uc2UiE5ACAdLzGAxob3N0aW5nLnJlYWQScwoKVXBkYXRlU2l0ZRInLmlubmtlZXBlci5ob3N0aW5nLnYxLlVwZGF0ZVNpdGVSZXF1ZXN0GiguaW5ua2VlcGVyLmhvc3RpbmcudjEuVXBkYXRlU2l0ZVJlc3BvbnNlIhLS8xgOaG9zdGluZy5tYW5hZ2USeQoMQWRkUGF0aFJvdXRlEikuaW5ua2VlcGVyLmhvc3RpbmcudjEuQWRkUGF0aFJvdXRlUmVxdWVzdBoqLmlubmtlZXBlci5ob3N0aW5nLnYxLkFkZFBhdGhSb3V0ZVJlc3BvbnNlIhLS8xgOaG9zdGluZy5tYW5hZ2USggEKD1JlbW92ZVBhdGhSb3V0ZRIsLmlubmtlZXBlci5ob3N0aW5nLnYxLlJlbW92ZVBhdGhSb3V0ZVJlcXVlc3QaLS5pbm5rZWVwZXIuaG9zdGluZy52MS5SZW1vdmVQYXRoUm91dGVSZXNwb25zZSIS0vMYDmhvc3RpbmcubWFuYWdlEnYKC1NldFNpdGVMb2NrEiguaW5ua2VlcGVyLmhvc3RpbmcudjEuU2V0U2l0ZUxvY2tSZXF1ZXN0GikuaW5ua2VlcGVyLmhvc3RpbmcudjEuU2V0U2l0ZUxvY2tSZXNwb25zZSIS0vMYDmhvc3RpbmcubWFuYWdlEn8KDk9wZW5Mb2NrZWRTaXRlEisuaW5ua2VlcGVyLmhvc3RpbmcudjEuT3BlbkxvY2tlZFNpdGVSZXF1ZXN0GiwuaW5ua2VlcGVyLmhvc3RpbmcudjEuT3BlbkxvY2tlZFNpdGVSZXNwb25zZSIS0vMYDmhvc3RpbmcubWFuYWdlEncKDEdldFNpdGVSdWxlcxIpLmlubmtlZXBlci5ob3N0aW5nLnYxLkdldFNpdGVSdWxlc1JlcXVlc3QaKi5pbm5rZWVwZXIuaG9zdGluZy52MS5HZXRTaXRlUnVsZXNSZXNwb25zZSIQ0vMYDGhvc3RpbmcucmVhZBJ5CgxTZXRTaXRlUnVsZXMSKS5pbm5rZWVwZXIuaG9zdGluZy52MS5TZXRTaXRlUnVsZXNSZXF1ZXN0GiouaW5ua2VlcGVyLmhvc3RpbmcudjEuU2V0U2l0ZVJ1bGVzUmVzcG9uc2UiEtLzGA5ob3N0aW5nLm1hbmFnZRKAAQoPTGlzdFNpdGVBdHRhY2tzEiwuaW5ua2VlcGVyLmhvc3RpbmcudjEuTGlzdFNpdGVBdHRhY2tzUmVxdWVzdBotLmlubmtlZXBlci5ob3N0aW5nLnYxLkxpc3RTaXRlQXR0YWNrc1Jlc3BvbnNlIhDS8xgMaG9zdGluZy5yZWFkEnkKDFNldFNpdGVDYWNoZRIpLmlubmtlZXBlci5ob3N0aW5nLnYxLlNldFNpdGVDYWNoZVJlcXVlc3QaKi5pbm5rZWVwZXIuaG9zdGluZy52MS5TZXRTaXRlQ2FjaGVSZXNwb25zZSIS0vMYDmhvc3RpbmcubWFuYWdlEn8KDkVtcHR5U2l0ZUNhY2hlEisuaW5ua2VlcGVyLmhvc3RpbmcudjEuRW1wdHlTaXRlQ2FjaGVSZXF1ZXN0GiwuaW5ua2VlcGVyLmhvc3RpbmcudjEuRW1wdHlTaXRlQ2FjaGVSZXNwb25zZSIS0vMYDmhvc3RpbmcubWFuYWdlEocBCg9MaXN0UGhwVmVyc2lvbnMSLC5pbm5rZWVwZXIuaG9zdGluZy52MS5MaXN0UGhwVmVyc2lvbnNSZXF1ZXN0Gi0uaW5ua2VlcGVyLmhvc3RpbmcudjEuTGlzdFBocFZlcnNpb25zUmVzcG9uc2UiF5ACAdLzGAxob3N0aW5nLnJlYWTg8xgBEncKC1JlYWRTaXRlTG9nEiguaW5ua2VlcGVyLmhvc3RpbmcudjEuUmVhZFNpdGVMb2dSZXF1ZXN0GikuaW5ua2VlcGVyLmhvc3RpbmcudjEuUmVhZFNpdGVMb2dSZXNwb25zZSITkAIB0vMYDGhvc3RpbmcucmVhZBJzCgpSZW1vdmVTaXRlEicuaW5ua2VlcGVyLmhvc3RpbmcudjEuUmVtb3ZlU2l0ZVJlcXVlc3QaKC5pbm5rZWVwZXIuaG9zdGluZy52MS5SZW1vdmVTaXRlUmVzcG9uc2UiEtLzGA5ob3N0aW5nLm1hbmFnZULhAQoYY29tLmlubmtlZXBlci5ob3N0aW5nLnYxQgpTaXRlc1Byb3RvUAFaR2dpdGh1Yi5jb20veWFjaW5lb3VhbGlkL2lubmtlZXBlci9nZW4vZ28vaW5ua2VlcGVyL2hvc3RpbmcvdjE7aG9zdGluZ3YxogIDSUhYqgIUSW5ua2VlcGVyLkhvc3RpbmcuVjHKAhRJbm5rZWVwZXJcSG9zdGluZ1xWMeICIElubmtlZXBlclxIb3N0aW5nXFYxXEdQQk1ldGFkYXRh6gIWSW5ua2VlcGVyOjpIb3N0aW5nOjpWMWIGcHJvdG8z", [file_google_protobuf_timestamp, file_innkeeper_options_v1_options]);
 
 /**
  * PhpSettings are a PHP site's php.ini settings that the panel offers
@@ -1297,6 +1297,480 @@ export const EmptySiteCacheResponseSchema: GenMessage<EmptySiteCacheResponse> = 
   messageDesc(file_innkeeper_hosting_v1_sites, 37);
 
 /**
+ * SiteRules are what the server does with a site's requests before the site sees them
+ * (ADR-0040). They hold for all its names that do not redirect.
+ *
+ * @generated from message innkeeper.hosting.v1.SiteRules
+ */
+export type SiteRules = Message<"innkeeper.hosting.v1.SiteRules"> & {
+  /**
+   * At most 200.
+   *
+   * @generated from field: repeated innkeeper.hosting.v1.SiteRedirect redirects = 1;
+   */
+  redirects: SiteRedirect[];
+
+  /**
+   * At most 30.
+   *
+   * @generated from field: repeated innkeeper.hosting.v1.SiteAccess access = 2;
+   */
+  access: SiteAccess[];
+
+  /**
+   * At most 20.
+   *
+   * @generated from field: repeated innkeeper.hosting.v1.SiteHeader headers = 3;
+   */
+  headers: SiteHeader[];
+
+  /**
+   * @generated from field: innkeeper.hosting.v1.SiteErrorPages error_pages = 4;
+   */
+  errorPages?: SiteErrorPages | undefined;
+
+  /**
+   * @generated from field: innkeeper.hosting.v1.SiteFilter filter = 5;
+   */
+  filter?: SiteFilter | undefined;
+};
+
+/**
+ * Describes the message innkeeper.hosting.v1.SiteRules.
+ * Use `create(SiteRulesSchema)` to create a new message.
+ */
+export const SiteRulesSchema: GenMessage<SiteRules> = /*@__PURE__*/
+  messageDesc(file_innkeeper_hosting_v1_sites, 38);
+
+/**
+ * SiteFilter is how requests for the site's program are looked at (ADR-0040, decision 7).
+ *
+ * @generated from message innkeeper.hosting.v1.SiteFilter
+ */
+export type SiteFilter = Message<"innkeeper.hosting.v1.SiteFilter"> & {
+  /**
+   * @generated from field: innkeeper.hosting.v1.SiteFilterMode mode = 1;
+   */
+  mode: SiteFilterMode;
+
+  /**
+   * At most 100.
+   *
+   * @generated from field: repeated innkeeper.hosting.v1.SiteFilterException exceptions = 2;
+   */
+  exceptions: SiteFilterException[];
+};
+
+/**
+ * Describes the message innkeeper.hosting.v1.SiteFilter.
+ * Use `create(SiteFilterSchema)` to create a new message.
+ */
+export const SiteFilterSchema: GenMessage<SiteFilter> = /*@__PURE__*/
+  messageDesc(file_innkeeper_hosting_v1_sites, 39);
+
+/**
+ * SiteFilterException is a rule that does not hold at a path.
+ *
+ * @generated from message innkeeper.hosting.v1.SiteFilterException
+ */
+export type SiteFilterException = Message<"innkeeper.hosting.v1.SiteFilterException"> & {
+  /**
+   * The number that ListSiteAttacks has.
+   *
+   * @generated from field: uint32 rule = 1;
+   */
+  rule: number;
+
+  /**
+   * @generated from field: string path = 2;
+   */
+  path: string;
+};
+
+/**
+ * Describes the message innkeeper.hosting.v1.SiteFilterException.
+ * Use `create(SiteFilterExceptionSchema)` to create a new message.
+ */
+export const SiteFilterExceptionSchema: GenMessage<SiteFilterException> = /*@__PURE__*/
+  messageDesc(file_innkeeper_hosting_v1_sites, 40);
+
+/**
+ * SiteRedirect leads a path elsewhere.
+ *
+ * @generated from message innkeeper.hosting.v1.SiteRedirect
+ */
+export type SiteRedirect = Message<"innkeeper.hosting.v1.SiteRedirect"> & {
+  /**
+   * Such as /old, or /shop/* for all at and below /shop.
+   *
+   * @generated from field: string from = 1;
+   */
+  from: string;
+
+  /**
+   * A path of the site, or an address elsewhere. With a * at the end of both, what comes
+   * after from's is put in its place.
+   *
+   * @generated from field: string to = 2;
+   */
+  to: string;
+
+  /**
+   * Not for good: search engines keep the old address.
+   *
+   * @generated from field: bool for_now = 3;
+   */
+  forNow: boolean;
+};
+
+/**
+ * Describes the message innkeeper.hosting.v1.SiteRedirect.
+ * Use `create(SiteRedirectSchema)` to create a new message.
+ */
+export const SiteRedirectSchema: GenMessage<SiteRedirect> = /*@__PURE__*/
+  messageDesc(file_innkeeper_hosting_v1_sites, 41);
+
+/**
+ * SiteAccess says who may come in to a path and all below it.
+ *
+ * @generated from message innkeeper.hosting.v1.SiteAccess
+ */
+export type SiteAccess = Message<"innkeeper.hosting.v1.SiteAccess"> & {
+  /**
+   * @generated from field: string path = 1;
+   */
+  path: string;
+
+  /**
+   * @generated from field: innkeeper.hosting.v1.SiteAccessKind kind = 2;
+   */
+  kind: SiteAccessKind;
+
+  /**
+   * For PASSWORD, at most 20.
+   *
+   * @generated from field: repeated innkeeper.hosting.v1.SiteAccessUser users = 3;
+   */
+  users: SiteAccessUser[];
+
+  /**
+   * For ONLY_FROM and NEVER_FROM: addresses such as 203.0.113.7 and networks such as
+   * 2001:db8::/32, at most 200.
+   *
+   * @generated from field: repeated string networks = 4;
+   */
+  networks: string[];
+};
+
+/**
+ * Describes the message innkeeper.hosting.v1.SiteAccess.
+ * Use `create(SiteAccessSchema)` to create a new message.
+ */
+export const SiteAccessSchema: GenMessage<SiteAccess> = /*@__PURE__*/
+  messageDesc(file_innkeeper_hosting_v1_sites, 42);
+
+/**
+ * SiteAccessUser is somebody with a password.
+ *
+ * @generated from message innkeeper.hosting.v1.SiteAccessUser
+ */
+export type SiteAccessUser = Message<"innkeeper.hosting.v1.SiteAccessUser"> & {
+  /**
+   * @generated from field: string name = 1;
+   */
+  name: string;
+
+  /**
+   * From 8 to 72 characters. Never returned. Empty keeps the one that the name has at
+   * this path.
+   *
+   * @generated from field: string password = 2;
+   */
+  password: string;
+};
+
+/**
+ * Describes the message innkeeper.hosting.v1.SiteAccessUser.
+ * Use `create(SiteAccessUserSchema)` to create a new message.
+ */
+export const SiteAccessUserSchema: GenMessage<SiteAccessUser> = /*@__PURE__*/
+  messageDesc(file_innkeeper_hosting_v1_sites, 43);
+
+/**
+ * SiteHeader is one that each answer gets, or without a value is taken out of it.
+ *
+ * @generated from message innkeeper.hosting.v1.SiteHeader
+ */
+export type SiteHeader = Message<"innkeeper.hosting.v1.SiteHeader"> & {
+  /**
+   * @generated from field: string name = 1;
+   */
+  name: string;
+
+  /**
+   * @generated from field: string value = 2;
+   */
+  value: string;
+};
+
+/**
+ * Describes the message innkeeper.hosting.v1.SiteHeader.
+ * Use `create(SiteHeaderSchema)` to create a new message.
+ */
+export const SiteHeaderSchema: GenMessage<SiteHeader> = /*@__PURE__*/
+  messageDesc(file_innkeeper_hosting_v1_sites, 44);
+
+/**
+ * SiteErrorPages are HTML files of the site, by their paths in it, such as /404.html.
+ *
+ * @generated from message innkeeper.hosting.v1.SiteErrorPages
+ */
+export type SiteErrorPages = Message<"innkeeper.hosting.v1.SiteErrorPages"> & {
+  /**
+   * @generated from field: string not_found = 1;
+   */
+  notFound: string;
+
+  /**
+   * @generated from field: string forbidden = 2;
+   */
+  forbidden: string;
+
+  /**
+   * For when the site's app does not answer.
+   *
+   * @generated from field: string broken = 3;
+   */
+  broken: string;
+};
+
+/**
+ * Describes the message innkeeper.hosting.v1.SiteErrorPages.
+ * Use `create(SiteErrorPagesSchema)` to create a new message.
+ */
+export const SiteErrorPagesSchema: GenMessage<SiteErrorPages> = /*@__PURE__*/
+  messageDesc(file_innkeeper_hosting_v1_sites, 45);
+
+/**
+ * GetSiteRulesRequest asks for a site's rules.
+ *
+ * @generated from message innkeeper.hosting.v1.GetSiteRulesRequest
+ */
+export type GetSiteRulesRequest = Message<"innkeeper.hosting.v1.GetSiteRulesRequest"> & {
+  /**
+   * @generated from field: string site_id = 1;
+   */
+  siteId: string;
+};
+
+/**
+ * Describes the message innkeeper.hosting.v1.GetSiteRulesRequest.
+ * Use `create(GetSiteRulesRequestSchema)` to create a new message.
+ */
+export const GetSiteRulesRequestSchema: GenMessage<GetSiteRulesRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_hosting_v1_sites, 46);
+
+/**
+ * GetSiteRulesResponse holds them, without passwords.
+ *
+ * @generated from message innkeeper.hosting.v1.GetSiteRulesResponse
+ */
+export type GetSiteRulesResponse = Message<"innkeeper.hosting.v1.GetSiteRulesResponse"> & {
+  /**
+   * @generated from field: innkeeper.hosting.v1.SiteRules rules = 1;
+   */
+  rules?: SiteRules | undefined;
+
+  /**
+   * Changes with each change, for SetSiteRules.
+   *
+   * @generated from field: uint64 version = 2;
+   */
+  version: bigint;
+};
+
+/**
+ * Describes the message innkeeper.hosting.v1.GetSiteRulesResponse.
+ * Use `create(GetSiteRulesResponseSchema)` to create a new message.
+ */
+export const GetSiteRulesResponseSchema: GenMessage<GetSiteRulesResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_hosting_v1_sites, 47);
+
+/**
+ * SetSiteRulesRequest replaces a site's rules.
+ *
+ * @generated from message innkeeper.hosting.v1.SetSiteRulesRequest
+ */
+export type SetSiteRulesRequest = Message<"innkeeper.hosting.v1.SetSiteRulesRequest"> & {
+  /**
+   * @generated from field: string site_id = 1;
+   */
+  siteId: string;
+
+  /**
+   * @generated from field: innkeeper.hosting.v1.SiteRules rules = 2;
+   */
+  rules?: SiteRules | undefined;
+
+  /**
+   * As GetSiteRules returned it.
+   *
+   * @generated from field: uint64 version = 3;
+   */
+  version: bigint;
+};
+
+/**
+ * Describes the message innkeeper.hosting.v1.SetSiteRulesRequest.
+ * Use `create(SetSiteRulesRequestSchema)` to create a new message.
+ */
+export const SetSiteRulesRequestSchema: GenMessage<SetSiteRulesRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_hosting_v1_sites, 48);
+
+/**
+ * SetSiteRulesResponse holds the rules as they are kept.
+ *
+ * @generated from message innkeeper.hosting.v1.SetSiteRulesResponse
+ */
+export type SetSiteRulesResponse = Message<"innkeeper.hosting.v1.SetSiteRulesResponse"> & {
+  /**
+   * @generated from field: innkeeper.hosting.v1.SiteRules rules = 1;
+   */
+  rules?: SiteRules | undefined;
+
+  /**
+   * @generated from field: uint64 version = 2;
+   */
+  version: bigint;
+};
+
+/**
+ * Describes the message innkeeper.hosting.v1.SetSiteRulesResponse.
+ * Use `create(SetSiteRulesResponseSchema)` to create a new message.
+ */
+export const SetSiteRulesResponseSchema: GenMessage<SetSiteRulesResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_hosting_v1_sites, 49);
+
+/**
+ * ListSiteAttacksRequest asks what looked like an attack on a site.
+ *
+ * @generated from message innkeeper.hosting.v1.ListSiteAttacksRequest
+ */
+export type ListSiteAttacksRequest = Message<"innkeeper.hosting.v1.ListSiteAttacksRequest"> & {
+  /**
+   * @generated from field: string site_id = 1;
+   */
+  siteId: string;
+};
+
+/**
+ * Describes the message innkeeper.hosting.v1.ListSiteAttacksRequest.
+ * Use `create(ListSiteAttacksRequestSchema)` to create a new message.
+ */
+export const ListSiteAttacksRequestSchema: GenMessage<ListSiteAttacksRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_hosting_v1_sites, 50);
+
+/**
+ * ListSiteAttacksResponse holds at most 200, of a week.
+ *
+ * @generated from message innkeeper.hosting.v1.ListSiteAttacksResponse
+ */
+export type ListSiteAttacksResponse = Message<"innkeeper.hosting.v1.ListSiteAttacksResponse"> & {
+  /**
+   * @generated from field: repeated innkeeper.hosting.v1.SiteAttack attacks = 1;
+   */
+  attacks: SiteAttack[];
+};
+
+/**
+ * Describes the message innkeeper.hosting.v1.ListSiteAttacksResponse.
+ * Use `create(ListSiteAttacksResponseSchema)` to create a new message.
+ */
+export const ListSiteAttacksResponseSchema: GenMessage<ListSiteAttacksResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_hosting_v1_sites, 51);
+
+/**
+ * SiteAttack is a request that looked like an attack, and those like it within an hour.
+ *
+ * @generated from message innkeeper.hosting.v1.SiteAttack
+ */
+export type SiteAttack = Message<"innkeeper.hosting.v1.SiteAttack"> & {
+  /**
+   * @generated from field: google.protobuf.Timestamp at = 1;
+   */
+  at?: Timestamp | undefined;
+
+  /**
+   * @generated from field: string from = 2;
+   */
+  from: string;
+
+  /**
+   * @generated from field: string method = 3;
+   */
+  method: string;
+
+  /**
+   * Without what came after a ?.
+   *
+   * @generated from field: string path = 4;
+   */
+  path: string;
+
+  /**
+   * The site did not see it.
+   *
+   * @generated from field: bool refused = 5;
+   */
+  refused: boolean;
+
+  /**
+   * @generated from field: uint32 times = 6;
+   */
+  times: number;
+
+  /**
+   * @generated from field: repeated innkeeper.hosting.v1.SiteAttackSign signs = 7;
+   */
+  signs: SiteAttackSign[];
+};
+
+/**
+ * Describes the message innkeeper.hosting.v1.SiteAttack.
+ * Use `create(SiteAttackSchema)` to create a new message.
+ */
+export const SiteAttackSchema: GenMessage<SiteAttack> = /*@__PURE__*/
+  messageDesc(file_innkeeper_hosting_v1_sites, 52);
+
+/**
+ * SiteAttackSign is why it looked like one.
+ *
+ * @generated from message innkeeper.hosting.v1.SiteAttackSign
+ */
+export type SiteAttackSign = Message<"innkeeper.hosting.v1.SiteAttackSign"> & {
+  /**
+   * The rule of the OWASP Core Rule Set.
+   *
+   * @generated from field: uint32 rule = 1;
+   */
+  rule: number;
+
+  /**
+   * Which part of the request, such as "field q" or "header User-Agent".
+   *
+   * @generated from field: string where = 2;
+   */
+  where: string;
+};
+
+/**
+ * Describes the message innkeeper.hosting.v1.SiteAttackSign.
+ * Use `create(SiteAttackSignSchema)` to create a new message.
+ */
+export const SiteAttackSignSchema: GenMessage<SiteAttackSign> = /*@__PURE__*/
+  messageDesc(file_innkeeper_hosting_v1_sites, 53);
+
+/**
  * RemoveSiteRequest removes a site.
  *
  * @generated from message innkeeper.hosting.v1.RemoveSiteRequest
@@ -1313,7 +1787,7 @@ export type RemoveSiteRequest = Message<"innkeeper.hosting.v1.RemoveSiteRequest"
  * Use `create(RemoveSiteRequestSchema)` to create a new message.
  */
 export const RemoveSiteRequestSchema: GenMessage<RemoveSiteRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_sites, 38);
+  messageDesc(file_innkeeper_hosting_v1_sites, 54);
 
 /**
  * RemoveSiteResponse has no fields.
@@ -1328,7 +1802,7 @@ export type RemoveSiteResponse = Message<"innkeeper.hosting.v1.RemoveSiteRespons
  * Use `create(RemoveSiteResponseSchema)` to create a new message.
  */
 export const RemoveSiteResponseSchema: GenMessage<RemoveSiteResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_sites, 39);
+  messageDesc(file_innkeeper_hosting_v1_sites, 55);
 
 /**
  * SiteKind is what a site runs.
@@ -1494,6 +1968,80 @@ export const SiteLogSchema: GenEnum<SiteLog> = /*@__PURE__*/
   enumDesc(file_innkeeper_hosting_v1_sites, 3);
 
 /**
+ * SiteFilterMode is what happens with a request that looks like an attack.
+ *
+ * @generated from enum innkeeper.hosting.v1.SiteFilterMode
+ */
+export enum SiteFilterMode {
+  /**
+   * It is not looked at.
+   *
+   * @generated from enum value: SITE_FILTER_MODE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * The site gets it, and ListSiteAttacks tells of it.
+   *
+   * @generated from enum value: SITE_FILTER_MODE_TELL = 1;
+   */
+  TELL = 1,
+
+  /**
+   * @generated from enum value: SITE_FILTER_MODE_REFUSE = 2;
+   */
+  REFUSE = 2,
+}
+
+/**
+ * Describes the enum innkeeper.hosting.v1.SiteFilterMode.
+ */
+export const SiteFilterModeSchema: GenEnum<SiteFilterMode> = /*@__PURE__*/
+  enumDesc(file_innkeeper_hosting_v1_sites, 4);
+
+/**
+ * SiteAccessKind is who may come in to a path. All rules that match a request hold, but for
+ * three things: of those with a password, the one with the longest path does; EVERYBODY lifts
+ * what a shorter path says, and nothing lifts NEVER_FROM.
+ *
+ * @generated from enum innkeeper.hosting.v1.SiteAccessKind
+ */
+export enum SiteAccessKind {
+  /**
+   * @generated from enum value: SITE_ACCESS_KIND_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: SITE_ACCESS_KIND_PASSWORD = 1;
+   */
+  PASSWORD = 1,
+
+  /**
+   * For a path below one that is closed.
+   *
+   * @generated from enum value: SITE_ACCESS_KIND_EVERYBODY = 2;
+   */
+  EVERYBODY = 2,
+
+  /**
+   * @generated from enum value: SITE_ACCESS_KIND_ONLY_FROM = 3;
+   */
+  ONLY_FROM = 3,
+
+  /**
+   * @generated from enum value: SITE_ACCESS_KIND_NEVER_FROM = 4;
+   */
+  NEVER_FROM = 4,
+}
+
+/**
+ * Describes the enum innkeeper.hosting.v1.SiteAccessKind.
+ */
+export const SiteAccessKindSchema: GenEnum<SiteAccessKind> = /*@__PURE__*/
+  enumDesc(file_innkeeper_hosting_v1_sites, 5);
+
+/**
  * SiteService manages sites: what a project serves on its domains
  * (ADR-0020).
  *
@@ -1609,6 +2157,39 @@ export const SiteService: GenService<{
     methodKind: "unary";
     input: typeof OpenLockedSiteRequestSchema;
     output: typeof OpenLockedSiteResponseSchema;
+  },
+  /**
+   * GetSiteRules returns what the server does with a site's requests before the site sees
+   * them.
+   *
+   * @generated from rpc innkeeper.hosting.v1.SiteService.GetSiteRules
+   */
+  getSiteRules: {
+    methodKind: "unary";
+    input: typeof GetSiteRulesRequestSchema;
+    output: typeof GetSiteRulesResponseSchema;
+  },
+  /**
+   * SetSiteRules replaces a site's rules. Aborted if somebody else changed them since they
+   * were read.
+   *
+   * @generated from rpc innkeeper.hosting.v1.SiteService.SetSiteRules
+   */
+  setSiteRules: {
+    methodKind: "unary";
+    input: typeof SetSiteRulesRequestSchema;
+    output: typeof SetSiteRulesResponseSchema;
+  },
+  /**
+   * ListSiteAttacks returns the requests that looked like an attack, newest first, from the
+   * site's server. FailedPrecondition while it is offline.
+   *
+   * @generated from rpc innkeeper.hosting.v1.SiteService.ListSiteAttacks
+   */
+  listSiteAttacks: {
+    methodKind: "unary";
+    input: typeof ListSiteAttacksRequestSchema;
+    output: typeof ListSiteAttacksResponseSchema;
   },
   /**
    * SetSiteCache has the server keep the pages of a PHP or App site for the

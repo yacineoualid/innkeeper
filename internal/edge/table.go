@@ -67,6 +67,8 @@ type site struct {
 	places *edgeapi.Places
 	// mail are settings that the edge itself answers with; nil for a site.
 	mail *edgeapi.Mail
+	// rules are the site's own; nil for none.
+	rules *rules
 	// hold is closed when the hold ends; nil when the site is not held.
 	hold chan struct{}
 }
@@ -120,13 +122,14 @@ type Table struct {
 	traffic  traffic
 	signIns  *signIns
 	// pages are the kept pages; nil in tests that need none.
-	pages  *pagecache.Cache
-	places *places
+	pages     *pagecache.Cache
+	places    *places
+	passwords *passwords
 }
 
 // NewTable returns an empty table.
 func NewTable() *Table {
-	t := &Table{traffic: traffic{started: time.Now()}, signIns: newSignIns(), places: newPlaces()}
+	t := &Table{traffic: traffic{started: time.Now()}, signIns: newSignIns(), places: newPlaces(), passwords: newPasswords()}
 	m := map[string]*site{}
 	t.sites.Store(&m)
 	return t
@@ -213,6 +216,15 @@ func CheckRoutes(routes []Route) error {
 		if r.Lock != "" && r.Redirect != "" {
 			return fmt.Errorf("edge: %s redirects, so it has no lock", h)
 		}
+		if r.Rules != nil {
+			if r.Redirect != "" || r.Mail != nil {
+				return fmt.Errorf("edge: %s is no site, and has rules", h)
+			}
+			own := r.Rules.Rules
+			if err := own.Clean(); err != nil {
+				return fmt.Errorf("edge: the rules of %s: %w", h, err)
+			}
+		}
 		prefixes := map[string]bool{}
 		for _, p := range r.Paths {
 			if err := checkPrefix(p.Prefix); err != nil {
@@ -270,9 +282,13 @@ func (t *Table) Routes() []Route {
 }
 
 func (s *site) route(host string) Route {
+	var own *edgeapi.Rules
+	if s.rules != nil {
+		own = s.rules.Rules
+	}
 	return Route{
 		Host: host, Backend: s.backend, Owner: s.owner, Home: s.home, Root: s.root, Redirect: s.redirect, Paths: s.paths,
-		Lock: hex.EncodeToString(s.lock), FreeSignIns: s.freeSignIns, Webmail: s.webmail, Cache: s.cache, Places: s.places, Mail: s.mail,
+		Lock: hex.EncodeToString(s.lock), FreeSignIns: s.freeSignIns, Webmail: s.webmail, Cache: s.cache, Places: s.places, Mail: s.mail, Rules: own,
 	}
 }
 
@@ -285,7 +301,7 @@ func (t *Table) Replace(routes []Route) {
 	m, projects := make(map[string]*site, len(routes)), map[string]bool{}
 	for _, r := range routes {
 		h := normalise(r.Host)
-		s := &site{backend: r.Backend, owner: r.Owner, home: r.Home, root: r.Root, redirect: r.Redirect, freeSignIns: r.FreeSignIns, webmail: r.Webmail, cache: r.Cache, places: r.Places, mail: r.Mail}
+		s := &site{backend: r.Backend, owner: r.Owner, home: r.Home, root: r.Root, redirect: r.Redirect, freeSignIns: r.FreeSignIns, webmail: r.Webmail, cache: r.Cache, places: r.Places, mail: r.Mail, rules: newRules(r.Rules)}
 		if r.Places != nil {
 			projects[r.Places.Project] = true
 		}

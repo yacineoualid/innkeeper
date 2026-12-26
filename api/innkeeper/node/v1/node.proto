@@ -78,6 +78,8 @@ enum ServerService {
   SERVER_SERVICE_MAILBOXES = 7;
   // Rspamd, which looks at mail that comes in, and what stands beside it.
   SERVER_SERVICE_SPAM_FILTER = 8;
+  // ik-filter, which looks for attacks in requests to the sites that want it.
+  SERVER_SERVICE_ATTACK_FILTER = 9;
 }
 
 // NodeStatus says whether the control plane hears from a node.

@@ -50,6 +50,7 @@ const actions: Record<string, string> = {
   "hosting.site_locked": "Site closed to visitors",
   "hosting.site_unlocked": "Site opened to everyone",
   "hosting.site_cache_changed": "Page cache of a site changed",
+  "hosting.site_rules_changed": "Rules of a site changed",
   "hosting.site_sign_ins_limited": "Limit on sign-ins to a site's WordPress changed",
   "hosting.locked_site_opened": "Closed site opened in a browser",
   "hosting.app_installed": "App installed into a site",

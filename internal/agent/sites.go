@@ -86,7 +86,12 @@ type sites struct {
 	// when it was last given the sites.
 	absent atomic.Pointer[map[string]bool]
 
+	// systemctl runs it; nil in some tests.
+	systemctl func(ctx context.Context, args ...string) error
+
 	mu sync.Mutex
+	// filterIs says whether the filter for attacks was last turned on; nil before.
+	filterIs *bool
 	// applied is the generation of each site that was applied last, by ID.
 	applied map[string]int64
 }
@@ -132,6 +137,7 @@ func newSites() *sites {
 	return &sites{
 		edge: edgeapi.NewClient(edgeapi.DefaultSocket), web: web, users: shadowUsers{root: "/"}, root: "/", fchown: unix.Fchown,
 		systemd: systemdManager{root: "/"}, log: slog.Default(), tools: dbtools.New(), webmail: webmail.New(),
+		systemctl: func(ctx context.Context, args ...string) error { return run(ctx, "systemctl", args...) },
 	}
 }
 
@@ -157,6 +163,9 @@ func (s *sites) phpSites() []webstack.Site {
 				MemoryLimitMiB: int(php.GetMemoryLimitMib()), UploadMaxMiB: int(php.GetUploadMaxMib()),
 				MaxExecutionSeconds: int(php.GetMaxExecutionSeconds()), DisplayErrors: php.GetDisplayErrors(),
 			},
+		}
+		if r, _ := rulesOf(spec); r != nil {
+			st.NotFoundPage, st.ForbiddenPage = r.Pages.NotFound, r.Pages.Forbidden
 		}
 		for _, d := range spec.GetDomains() {
 			if d.GetRedirectTo() == "" {
@@ -343,6 +352,7 @@ func (s *sites) background(ctx context.Context) {
 				s.log.Warn("stop idle PHP-FPM masters", "error", err)
 			}
 			s.ensurePlugins()
+			s.lookForWordPress(ctx)
 		}
 	}
 }
@@ -393,6 +403,10 @@ func siteOf(obj *agentv1.DesiredObject) (*agentv1.SiteSpec, *Result) {
 			return bad(fmt.Sprintf("the port %d of path prefix %s is outside the apps' range", r.GetPort(), r.GetPrefix()))
 		}
 		prefixes[r.GetPrefix()] = true
+	}
+	if _, err := rulesOf(spec); err != nil {
+		// A site without them would let in whoever they keep out.
+		return bad("the site's rules: " + err.Error())
 	}
 	for _, d := range spec.GetDomains() {
 		// CleanName, not CleanDomain: the site's preview is one of its hosts.
@@ -445,12 +459,16 @@ func (s *sites) Apply(ctx context.Context, obj *agentv1.DesiredObject) Result {
 			s.log.Warn("Apache and PHP for the node's PHP sites", "error", err)
 		}
 	}
+	filterErr := s.ensureFilter(ctx)
 	if r := s.publish(ctx); r != nil {
 		return *r
 	}
 	s.changed(ctx, obj)
 	if held {
 		return whileHeld(ready())
+	}
+	if filterErr != nil && spec.GetRules().GetFilter() != "" {
+		return degraded("AttackFilter", "the site works, and nothing looks for attacks: "+filterErr.Error())
 	}
 	return ready()
 }
@@ -488,6 +506,9 @@ func (s *sites) Delete(ctx context.Context, obj *agentv1.DesiredObject) Result {
 		if err := s.removed(ctx, spec); err != nil {
 			return failed("SystemError", err.Error())
 		}
+	}
+	if err := errors.Join(s.ensureFilter(ctx), s.forgetAttacks(obj.GetId())); err != nil && s.log != nil {
+		s.log.Warn("a removed site's filter for attacks", "error", err)
 	}
 	return deleted()
 }
@@ -529,6 +550,7 @@ func (s *sites) routes() []edgeapi.Route {
 		if len(paths) == 0 {
 			paths = nil
 		}
+		rules := s.edgeRules(o.GetId(), spec, home, root)
 		for _, d := range spec.GetDomains() {
 			r := edgeapi.Route{Host: d.GetName()}
 			switch {
@@ -545,6 +567,7 @@ func (s *sites) routes() []edgeapi.Route {
 			}
 			if r.Redirect == "" {
 				r.Paths, r.Lock, r.FreeSignIns = paths, hex.EncodeToString(lock), spec.GetUnlimitedSignIns()
+				r.Rules = rules
 			}
 			if n := spec.GetPageCacheSeconds(); n > 0 && r.Backend != "" {
 				r.Cache = &edgeapi.Cache{Seconds: int(n), Site: o.GetId(), Account: owner}
@@ -763,6 +786,9 @@ const maxLogRead = 256 << 10
 
 // answer answers ReadSiteLog requests (ADR-0022).
 func (s *sites) answer(ctx context.Context, req *agentv1.AgentRequest) (*agentv1.AgentResponse, bool) {
+	if a := req.GetReadSiteAttacks(); a != nil {
+		return s.readAttacks(a), true
+	}
 	if e := req.GetEmptyPageCache(); e != nil {
 		return s.emptyCache(ctx, e), true
 	}

@@ -47,6 +47,13 @@ const (
 	SiteServiceSetSiteLockProcedure = "/innkeeper.hosting.v1.SiteService/SetSiteLock"
 	// SiteServiceOpenLockedSiteProcedure is the procedure name of the SiteService's OpenLockedSite RPC.
 	SiteServiceOpenLockedSiteProcedure = "/innkeeper.hosting.v1.SiteService/OpenLockedSite"
+	// SiteServiceGetSiteRulesProcedure is the procedure name of the SiteService's GetSiteRules RPC.
+	SiteServiceGetSiteRulesProcedure = "/innkeeper.hosting.v1.SiteService/GetSiteRules"
+	// SiteServiceSetSiteRulesProcedure is the procedure name of the SiteService's SetSiteRules RPC.
+	SiteServiceSetSiteRulesProcedure = "/innkeeper.hosting.v1.SiteService/SetSiteRules"
+	// SiteServiceListSiteAttacksProcedure is the procedure name of the SiteService's ListSiteAttacks
+	// RPC.
+	SiteServiceListSiteAttacksProcedure = "/innkeeper.hosting.v1.SiteService/ListSiteAttacks"
 	// SiteServiceSetSiteCacheProcedure is the procedure name of the SiteService's SetSiteCache RPC.
 	SiteServiceSetSiteCacheProcedure = "/innkeeper.hosting.v1.SiteService/SetSiteCache"
 	// SiteServiceEmptySiteCacheProcedure is the procedure name of the SiteService's EmptySiteCache RPC.
@@ -133,6 +140,27 @@ var (
 			Procedure:  SiteServiceOpenLockedSiteProcedure,
 		}
 	})
+	siteServiceGetSiteRulesSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_hosting_v1_sites_proto.Services().ByName("SiteService").Methods().ByName("GetSiteRules"),
+			Procedure:  SiteServiceGetSiteRulesProcedure,
+		}
+	})
+	siteServiceSetSiteRulesSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_hosting_v1_sites_proto.Services().ByName("SiteService").Methods().ByName("SetSiteRules"),
+			Procedure:  SiteServiceSetSiteRulesProcedure,
+		}
+	})
+	siteServiceListSiteAttacksSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_hosting_v1_sites_proto.Services().ByName("SiteService").Methods().ByName("ListSiteAttacks"),
+			Procedure:  SiteServiceListSiteAttacksProcedure,
+		}
+	})
 	siteServiceSetSiteCacheSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -204,6 +232,15 @@ type SiteServiceClient interface {
 	// OpenLockedSite returns what lets the caller's browser in to a site that
 	// is closed to visitors. It is audited.
 	OpenLockedSite(context.Context, *v1.OpenLockedSiteRequest) (*v1.OpenLockedSiteResponse, error)
+	// GetSiteRules returns what the server does with a site's requests before the site sees
+	// them.
+	GetSiteRules(context.Context, *v1.GetSiteRulesRequest) (*v1.GetSiteRulesResponse, error)
+	// SetSiteRules replaces a site's rules. Aborted if somebody else changed them since they
+	// were read.
+	SetSiteRules(context.Context, *v1.SetSiteRulesRequest) (*v1.SetSiteRulesResponse, error)
+	// ListSiteAttacks returns the requests that looked like an attack, newest first, from the
+	// site's server. FailedPrecondition while it is offline.
+	ListSiteAttacks(context.Context, *v1.ListSiteAttacksRequest) (*v1.ListSiteAttacksResponse, error)
 	// SetSiteCache has the server keep the pages of a PHP or App site for the
 	// next visitors, for a time, or not (ADR-0032). Only what is the same for
 	// everybody is kept.
@@ -262,6 +299,15 @@ type SiteServiceHandler interface {
 	// OpenLockedSite returns what lets the caller's browser in to a site that
 	// is closed to visitors. It is audited.
 	OpenLockedSite(context.Context, *v1.OpenLockedSiteRequest) (*v1.OpenLockedSiteResponse, error)
+	// GetSiteRules returns what the server does with a site's requests before the site sees
+	// them.
+	GetSiteRules(context.Context, *v1.GetSiteRulesRequest) (*v1.GetSiteRulesResponse, error)
+	// SetSiteRules replaces a site's rules. Aborted if somebody else changed them since they
+	// were read.
+	SetSiteRules(context.Context, *v1.SetSiteRulesRequest) (*v1.SetSiteRulesResponse, error)
+	// ListSiteAttacks returns the requests that looked like an attack, newest first, from the
+	// site's server. FailedPrecondition while it is offline.
+	ListSiteAttacks(context.Context, *v1.ListSiteAttacksRequest) (*v1.ListSiteAttacksResponse, error)
 	// SetSiteCache has the server keep the pages of a PHP or App site for the
 	// next visitors, for a time, or not (ADR-0032). Only what is the same for
 	// everybody is kept.
@@ -297,6 +343,9 @@ func RegisterSiteServiceHandler(server *connect.Server, svc SiteServiceHandler) 
 		connect.Method{Spec: siteServiceRemovePathRouteSpec(), Handler: adapter.removePathRoute},
 		connect.Method{Spec: siteServiceSetSiteLockSpec(), Handler: adapter.setSiteLock},
 		connect.Method{Spec: siteServiceOpenLockedSiteSpec(), Handler: adapter.openLockedSite},
+		connect.Method{Spec: siteServiceGetSiteRulesSpec(), Handler: adapter.getSiteRules},
+		connect.Method{Spec: siteServiceSetSiteRulesSpec(), Handler: adapter.setSiteRules},
+		connect.Method{Spec: siteServiceListSiteAttacksSpec(), Handler: adapter.listSiteAttacks},
 		connect.Method{Spec: siteServiceSetSiteCacheSpec(), Handler: adapter.setSiteCache},
 		connect.Method{Spec: siteServiceEmptySiteCacheSpec(), Handler: adapter.emptySiteCache},
 		connect.Method{Spec: siteServiceListPhpVersionsSpec(), Handler: adapter.listPhpVersions},
@@ -346,6 +395,18 @@ func (UnimplementedSiteServiceHandler) SetSiteLock(context.Context, *v1.SetSiteL
 
 func (UnimplementedSiteServiceHandler) OpenLockedSite(context.Context, *v1.OpenLockedSiteRequest) (*v1.OpenLockedSiteResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.SiteService.OpenLockedSite is not implemented")
+}
+
+func (UnimplementedSiteServiceHandler) GetSiteRules(context.Context, *v1.GetSiteRulesRequest) (*v1.GetSiteRulesResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.SiteService.GetSiteRules is not implemented")
+}
+
+func (UnimplementedSiteServiceHandler) SetSiteRules(context.Context, *v1.SetSiteRulesRequest) (*v1.SetSiteRulesResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.SiteService.SetSiteRules is not implemented")
+}
+
+func (UnimplementedSiteServiceHandler) ListSiteAttacks(context.Context, *v1.ListSiteAttacksRequest) (*v1.ListSiteAttacksResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.SiteService.ListSiteAttacks is not implemented")
 }
 
 func (UnimplementedSiteServiceHandler) SetSiteCache(context.Context, *v1.SetSiteCacheRequest) (*v1.SetSiteCacheResponse, error) {
@@ -447,6 +508,30 @@ func (c *siteServiceClient) SetSiteLock(ctx context.Context, req *v1.SetSiteLock
 func (c *siteServiceClient) OpenLockedSite(ctx context.Context, req *v1.OpenLockedSiteRequest) (*v1.OpenLockedSiteResponse, error) {
 	var res v1.OpenLockedSiteResponse
 	if err := c.client.CallUnary(ctx, siteServiceOpenLockedSiteSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *siteServiceClient) GetSiteRules(ctx context.Context, req *v1.GetSiteRulesRequest) (*v1.GetSiteRulesResponse, error) {
+	var res v1.GetSiteRulesResponse
+	if err := c.client.CallUnary(ctx, siteServiceGetSiteRulesSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *siteServiceClient) SetSiteRules(ctx context.Context, req *v1.SetSiteRulesRequest) (*v1.SetSiteRulesResponse, error) {
+	var res v1.SetSiteRulesResponse
+	if err := c.client.CallUnary(ctx, siteServiceSetSiteRulesSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *siteServiceClient) ListSiteAttacks(ctx context.Context, req *v1.ListSiteAttacksRequest) (*v1.ListSiteAttacksResponse, error) {
+	var res v1.ListSiteAttacksResponse
+	if err := c.client.CallUnary(ctx, siteServiceListSiteAttacksSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -608,6 +693,42 @@ func (h siteServiceHandler) openLockedSite(ctx context.Context, _ connect.Spec, 
 		return err
 	}
 	res, err := h.svc.OpenLockedSite(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h siteServiceHandler) getSiteRules(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetSiteRulesRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetSiteRules(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h siteServiceHandler) setSiteRules(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SetSiteRulesRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SetSiteRules(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h siteServiceHandler) listSiteAttacks(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListSiteAttacksRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListSiteAttacks(ctx, &req)
 	if err != nil {
 		return err
 	}

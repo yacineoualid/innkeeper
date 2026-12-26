@@ -289,7 +289,7 @@ func vhostConf(st Site, logDir string) string {
     RewriteCond "` + ClosedFile(st.Account, st.Name) + `" -f
     RewriteRule "^" "-" [R=503,L]
     ErrorDocument 503 "` + closedPage + `"
-    # What Laravel publishes (decision 9). It serves these files through a link
+` + errorPages(st) + `    # What Laravel publishes (decision 9). It serves these files through a link
     # in public, which Apache does not follow (ADR-0017). As with the link,
     # only files that are there: the app answers for the rest.
     RewriteCond "` + st.Root + `/storage/$1" !-f
@@ -318,6 +318,19 @@ const LoginPage = "/usr/share/innkeeper/wordpress/login.php"
 
 //go:embed login.php
 var loginPage []byte
+
+// errorPages are the site's own pages for Apache's errors. A .htaccess file of the site
+// comes before them. siterules lets nothing into their names that Apache would read.
+func errorPages(st Site) string {
+	out := ""
+	if st.NotFoundPage != "" {
+		out += `    ErrorDocument 404 "` + st.NotFoundPage + "\"\n"
+	}
+	if st.ForbiddenPage != "" {
+		out += `    ErrorDocument 403 "` + st.ForbiddenPage + "\"\n"
+	}
+	return out
+}
 
 // PageCacheHook is what a site's must-use plugin loads (PageCachePlugin). It has
 // the edge forget the kept pages when WordPress changes something.

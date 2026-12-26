@@ -112,6 +112,7 @@ const services: Record<ServerService, string> = {
   [ServerService.MAIL_SERVER]: "The mail server",
   [ServerService.MAILBOXES]: "The server for mailboxes",
   [ServerService.SPAM_FILTER]: "The spam filter",
+  [ServerService.ATTACK_FILTER]: "Filter for attacks",
 };
 
 export function serviceName(s: ServerService): string {

@@ -112,6 +112,7 @@ const (
 	ActionSiteLocked            = "hosting.site_locked"
 	ActionSiteUnlocked          = "hosting.site_unlocked"
 	ActionSiteCacheChanged      = "hosting.site_cache_changed"
+	ActionSiteRulesChanged      = "hosting.site_rules_changed"
 	ActionSiteWatched           = "hosting.site_watched"
 	ActionSiteSignInsLimited    = "hosting.site_sign_ins_limited"
 	ActionLockedSiteOpened      = "hosting.locked_site_opened"

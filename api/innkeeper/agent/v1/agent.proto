@@ -564,6 +564,7 @@ message AgentRequest {
     ReadMailReportsRequest read_mail_reports = 52;
     OpenMailboxRequest open_mailbox = 53;
     CloseMailboxRequest close_mailbox = 54;
+    ReadSiteAttacksRequest read_site_attacks = 55;
   }
 }
 
@@ -616,6 +617,7 @@ message AgentResponse {
     ReadMailReportsResponse read_mail_reports = 52;
     OpenMailboxResponse open_mailbox = 53;
     CloseMailboxResponse close_mailbox = 54;
+    ReadSiteAttacksResponse read_site_attacks = 55;
   }
 }
 
@@ -1421,6 +1423,33 @@ message RestartNodeRequest {}
 
 message RestartNodeResponse {}
 
+// ReadSiteAttacksRequest asks what looked like an attack on a site (ADR-0040, decision 15).
+message ReadSiteAttacksRequest {
+  string site_id = 1;
+}
+
+// ReadSiteAttacksResponse holds at most 200, newest first.
+message ReadSiteAttacksResponse {
+  repeated SiteAttack attacks = 1;
+}
+
+// SiteAttack is a request that looked like an attack, and those like it within an hour.
+message SiteAttack {
+  google.protobuf.Timestamp at = 1;
+  string from = 2;
+  string method = 3;
+  string path = 4;
+  bool refused = 5;
+  uint32 times = 6;
+  repeated SiteAttackSign signs = 7;
+}
+
+// SiteAttackSign is why it looked like one.
+message SiteAttackSign {
+  uint32 rule = 1;
+  string where = 2;
+}
+
 // EmptyPageCacheRequest has the edge forget the pages that it keeps of a site
 // (ADR-0032), so that visitors get them as they are now.
 message EmptyPageCacheRequest {
@@ -1542,6 +1571,57 @@ message SiteSpec {
   // How long the edge keeps a page of a PHP or App site for the next
   // visitors, up to an hour (ADR-0032). 0 for not at all.
   uint32 page_cache_seconds = 13;
+  // What the edge does before the site sees a request (ADR-0040).
+  SiteRulesSpec rules = 14;
+}
+
+// SiteRulesSpec are a site's rules, as innkeeper.hosting.v1.SiteRules has them.
+message SiteRulesSpec {
+  repeated SiteRedirectSpec redirects = 1;
+  repeated SiteAccessSpec access = 2;
+  repeated SiteHeaderSpec headers = 3;
+  // HTML files of the site, by their paths in it.
+  string not_found_page = 4;
+  string forbidden_page = 5;
+  string broken_page = 6;
+  // "tell" or "refuse"; empty if requests are not looked at for attacks.
+  string filter = 7;
+  repeated SiteFilterExceptionSpec filter_exceptions = 8;
+}
+
+// SiteFilterExceptionSpec is a rule of the filter that does not hold at a path.
+message SiteFilterExceptionSpec {
+  uint32 rule = 1;
+  string path = 2;
+}
+
+// SiteRedirectSpec leads a path elsewhere.
+message SiteRedirectSpec {
+  string from = 1;
+  string to = 2;
+  bool for_now = 3;
+}
+
+// SiteAccessSpec says who may come in to a path and all below it.
+message SiteAccessSpec {
+  string path = 1;
+  // "password", "everybody", "only_from" or "never_from".
+  string kind = 2;
+  repeated SiteAccessUserSpec users = 3;
+  repeated string networks = 4;
+}
+
+// SiteAccessUserSpec is somebody with a password.
+message SiteAccessUserSpec {
+  string name = 1;
+  // The password's bcrypt hash.
+  string password_hash = 2;
+}
+
+// SiteHeaderSpec is one that each answer gets, or without a value is taken out of it.
+message SiteHeaderSpec {
+  string name = 1;
+  string value = 2;
 }
 
 // SitePathRoute sends a path prefix of a site to a web app.
