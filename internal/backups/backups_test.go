@@ -851,7 +851,7 @@ SELECT oid::regclass::text FROM t ORDER BY 1`)
 		if strings.HasPrefix(table, "update_run") {
 			continue // of Innkeeper itself, whose own backup comes first
 		}
-		if table == "invitations" || table == "database_tool_sessions" {
+		if table == "invitations" || table == "database_tool_sessions" || table == "mail_let_go" {
 			continue // over within days, or an hour
 		}
 		n++
