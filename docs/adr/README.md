@@ -34,6 +34,7 @@ Each significant technical choice is recorded here as a short ADR, so the reason
 | [0028](0028-backups.md) | Backups | Accepted |
 | [0029](0029-monitoring-firewall-and-guard.md) | Monitoring, alerts, the firewall and Guard | Accepted |
 | [0030](0030-the-exit-check-and-the-first-release.md) | The panel's own address, the exit check and the first release | Accepted |
+| [0031](0031-disk-quotas.md) | Disk quotas | Proposed |
 
 ## Process
 

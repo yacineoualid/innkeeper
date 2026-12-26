@@ -76,16 +76,19 @@ start_relay() {
 	say "a relay runs at $host:$port; for the control plane it will be noon ($zone)"
 }
 
-# check_mail ADDRESS SUBJECT TEXT...
+# check_mail ADDRESS SUBJECT TEXT... wants one email. What came up at the same
+# moment is in it too: its subject says "and 1 more" then.
 check_mail() {
-	local address=$1 subject=$2 found=() text f
+	local address=$1 subject=$2 found=() text f has
 	shift 2
 	# Problems are looked for every 30 seconds, and an email is a job.
 	for _ in $(seq 60); do
 		found=()
 		for f in "$state"/emails/*.txt; do
 			[[ -f $f ]] || continue
-			if grep -qxF "Subject: $subject" "$f" && grep -qxF "To: $address" "$f"; then found+=("$f"); fi
+			has=$(sed -n 's/^Subject: //p' "$f" | head -n 1)
+			if [[ $has =~ ^(.*)\ and\ [0-9]+\ more$ ]]; then has=${BASH_REMATCH[1]}; fi
+			if [[ $has == "$subject" ]] && grep -qxF "To: $address" "$f"; then found+=("$f"); fi
 		done
 		((${#found[@]} == 0)) || break
 		sleep 1

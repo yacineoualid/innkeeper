@@ -1,0 +1,67 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Tries project quotas on real systems (spikes/quotas), when that changes.
+name: Spike, disk quotas
+
+on:
+  pull_request:
+    paths:
+      - spikes/quotas/**
+      - .github/workflows/spike-quotas.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: spike-quotas-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quotas:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Ubuntu 24.04
+            os: ubuntu
+          - name: AlmaLinux 9
+            os: almalinux
+    env:
+      VM_OS: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Start the virtual machine
+        run: |
+          sudo chmod 666 /dev/kvm
+          sudo apt-get update -q
+          sudo apt-get install -yq --no-install-recommends qemu-system-x86 qemu-utils cloud-image-utils
+          test/server/vm.sh boot
+          test/server/vm.sh push .
+      - name: Turn the quotas on, and try them
+        run: |
+          run() { test/server/vm.sh ssh /root/ik/spikes/quotas/run.sh "$1" | tee -a "$GITHUB_STEP_SUMMARY"; }
+          run facts
+          run prepare
+          test/server/vm.sh restart
+          run check
+      - name: Take the module away
+        if: matrix.os == 'ubuntu'
+        run: |
+          run() { test/server/vm.sh ssh /root/ik/spikes/quotas/run.sh "$1" | tee -a "$GITHUB_STEP_SUMMARY"; }
+          run break
+          test/server/vm.sh restart
+          run broken
+          test/server/vm.sh restart
+          run check
+      - name: Turn them off
+        run: |
+          run() { test/server/vm.sh ssh /root/ik/spikes/quotas/run.sh "$1" | tee -a "$GITHUB_STEP_SUMMARY"; }
+          run off
+          test/server/vm.sh restart
+          run gone
+      - name: The machine's console
+        if: always()
+        run: tail -n 150 /var/tmp/ik-vm/serial.log

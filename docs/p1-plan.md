@@ -149,7 +149,8 @@ Moved out of slice 7 by the owner on 2026-12-22 (ADR-0026, Q6). The exit check d
 - Project quotas on the homes' file system, ext4 or XFS, with a disk limit for each project that counts its container storage too (ADR-0005).
 - Turning them on needs the file system offline, which is a restart on most servers: the console says whether a server has them, and guides through it.
 - Usage in the panel, and what a project sees when it is full.
-- Server checks: a project stopped at its limit on both systems, containers included. It waits for the checks to run again, as Claude's container has no quotas.
+- Server checks: a project stopped at its limit on both systems, containers included.
+- Design: [ADR-0031](adr/0031-disk-quotas.md), its four questions decided by the owner on 2026-12-24 as recommended: quotas are turned on in the console, with a restart; a new project has no limit of its own; a reserve of the disk that no project can use; and databases shown, not limited. Its pull requests: turning quotas on and off; limits, the reserve and the space used; the alert, the size of databases, the threat note and the server checks. A [trial](../spikes/quotas/README.md) on new virtual machines showed that one restart is enough on both systems.
 
 ### 13. NGINX with PHP (M)
 
