@@ -43,7 +43,7 @@ CROSS JOIN LATERAL (
     WHERE b.account_id = a.id AND b.gone_at >= $1::timestamptz
 ) x
 LEFT JOIN backup_repositories r ON r.account_id = a.id AND r.place_id = $2
-WHERE a.removed_at IS NULL AND NOT a.held AND n.removed_at IS NULL
+WHERE a.removed_at IS NULL AND NOT a.held AND a.suspended_at IS NULL AND n.removed_at IS NULL
     AND ($3::uuid = '00000000-0000-0000-0000-000000000000' OR a.id = $3)
 ORDER BY a.name
 `
@@ -783,7 +783,7 @@ const nightlyBackupAccounts = `-- name: NightlyBackupAccounts :many
 SELECT a.id, a.created_at
 FROM hosting_accounts a
 JOIN nodes n ON n.id = a.node_id
-WHERE a.removed_at IS NULL AND a.leaving_since IS NULL AND NOT a.held AND a.nightly_backups AND n.removed_at IS NULL
+WHERE a.removed_at IS NULL AND a.leaving_since IS NULL AND NOT a.held AND a.suspended_at IS NULL AND a.nightly_backups AND n.removed_at IS NULL
     AND NOT EXISTS (SELECT 1 FROM backups b WHERE b.account_id = a.id AND b.state IN ('waiting', 'running'))
 ORDER BY a.created_at, a.id
 `
@@ -794,7 +794,8 @@ type NightlyBackupAccountsRow struct {
 }
 
 // Projects that are backed up every night, but for those that are being
-// backed up, that leave, or whose data is not back yet.
+// backed up, that leave, whose data is not back yet, or that are suspended: what
+// was wrong with them would push out the good backups.
 func (q *Queries) NightlyBackupAccounts(ctx context.Context) ([]NightlyBackupAccountsRow, error) {
 	rows, err := q.db.Query(ctx, nightlyBackupAccounts)
 	if err != nil {

@@ -1520,6 +1520,10 @@ message AccountSpec {
   // Until this is unset, its sites are closed to visitors, nothing of it runs,
   // and nobody can sign in as it. Its databases are there, to be filled.
   bool held = 5;
+  // Somebody on the staff stopped it (ADR-0044). Its sites say so, nothing of it
+  // runs, and nobody can sign in as it or to its mailboxes. Its data is there:
+  // it can be looked into and backed up, and its mail comes in.
+  bool suspended = 6;
 }
 
 // SshKey is a public key of an account. Nothing in it is secret.

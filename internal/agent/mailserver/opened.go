@@ -67,6 +67,9 @@ func (s *Server) openedFile(want Settings) (string, error) {
 	}
 	there := map[string]bool{}
 	for _, d := range want.Domains {
+		if d.Closed {
+			continue
+		}
 		for _, b := range d.Boxes {
 			there[b.Name+"@"+d.Name] = true
 		}

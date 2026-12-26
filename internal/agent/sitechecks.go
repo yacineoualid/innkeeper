@@ -144,7 +144,7 @@ func (c *siteChecks) check(ctx context.Context, now time.Time, failing map[strin
 func (c *siteChecks) due(now time.Time, failing map[string]bool) (out map[string][]string, early map[string]bool) {
 	out, early = map[string][]string{}, map[string]bool{}
 	there, starting := map[string]bool{}, now.Sub(c.began) < checkEvery*time.Minute
-	held := heldAccounts(c.objects)
+	held := restingAccounts(c.objects)
 	for _, o := range c.objects(site.Kind) {
 		s := o.GetSite()
 		if o.GetDeleted() || s.GetUnwatched() || len(s.GetLockSha256()) > 0 || held[s.GetAccount()] {

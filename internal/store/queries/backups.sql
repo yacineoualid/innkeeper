@@ -114,11 +114,12 @@ DELETE FROM backups WHERE account_id IS NOT DISTINCT FROM sqlc.narg('account_id'
 
 -- name: NightlyBackupAccounts :many
 -- Projects that are backed up every night, but for those that are being
--- backed up, that leave, or whose data is not back yet.
+-- backed up, that leave, whose data is not back yet, or that are suspended: what
+-- was wrong with them would push out the good backups.
 SELECT a.id, a.created_at
 FROM hosting_accounts a
 JOIN nodes n ON n.id = a.node_id
-WHERE a.removed_at IS NULL AND a.leaving_since IS NULL AND NOT a.held AND a.nightly_backups AND n.removed_at IS NULL
+WHERE a.removed_at IS NULL AND a.leaving_since IS NULL AND NOT a.held AND a.suspended_at IS NULL AND a.nightly_backups AND n.removed_at IS NULL
     AND NOT EXISTS (SELECT 1 FROM backups b WHERE b.account_id = a.id AND b.state IN ('waiting', 'running'))
 ORDER BY a.created_at, a.id;
 
@@ -258,6 +259,6 @@ CROSS JOIN LATERAL (
     WHERE b.account_id = a.id AND b.gone_at >= @gone_since::timestamptz
 ) x
 LEFT JOIN backup_repositories r ON r.account_id = a.id AND r.place_id = @place_id
-WHERE a.removed_at IS NULL AND NOT a.held AND n.removed_at IS NULL
+WHERE a.removed_at IS NULL AND NOT a.held AND a.suspended_at IS NULL AND n.removed_at IS NULL
     AND (@id::uuid = '00000000-0000-0000-0000-000000000000' OR a.id = @id)
 ORDER BY a.name;

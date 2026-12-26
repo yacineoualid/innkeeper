@@ -11239,7 +11239,11 @@ type AccountSpec struct {
 	// Its data is still to come back from a backup (ADR-0028, decision 11).
 	// Until this is unset, its sites are closed to visitors, nothing of it runs,
 	// and nobody can sign in as it. Its databases are there, to be filled.
-	Held          bool `protobuf:"varint,5,opt,name=held,proto3" json:"held,omitempty"`
+	Held bool `protobuf:"varint,5,opt,name=held,proto3" json:"held,omitempty"`
+	// Somebody on the staff stopped it (ADR-0044). Its sites say so, nothing of it
+	// runs, and nobody can sign in as it or to its mailboxes. Its data is there:
+	// it can be looked into and backed up, and its mail comes in.
+	Suspended     bool `protobuf:"varint,6,opt,name=suspended,proto3" json:"suspended,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -11305,6 +11309,13 @@ func (x *AccountSpec) GetSshKeys() []*SshKey {
 func (x *AccountSpec) GetHeld() bool {
 	if x != nil {
 		return x.Held
+	}
+	return false
+}
+
+func (x *AccountSpec) GetSuspended() bool {
+	if x != nil {
+		return x.Suspended
 	}
 	return false
 }
@@ -19985,13 +19996,14 @@ const file_innkeeper_agent_v1_agent_proto_rawDesc = "" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
 	"\x04type\x18\x02 \x01(\tR\x04type\x12\x10\n" +
 	"\x03ttl\x18\x03 \x01(\rR\x03ttl\x12\x1a\n" +
-	"\bcontents\x18\x04 \x03(\tR\bcontents\"\xb9\x01\n" +
+	"\bcontents\x18\x04 \x03(\tR\bcontents\"\xd7\x01\n" +
 	"\vAccountSpec\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x10\n" +
 	"\x03uid\x18\x02 \x01(\rR\x03uid\x129\n" +
 	"\x06limits\x18\x03 \x01(\v2!.innkeeper.agent.v1.AccountLimitsR\x06limits\x125\n" +
 	"\bssh_keys\x18\x04 \x03(\v2\x1a.innkeeper.agent.v1.SshKeyR\asshKeys\x12\x12\n" +
-	"\x04held\x18\x05 \x01(\bR\x04held\"O\n" +
+	"\x04held\x18\x05 \x01(\bR\x04held\x12\x1c\n" +
+	"\tsuspended\x18\x06 \x01(\bR\tsuspended\"O\n" +
 	"\x06SshKey\x12\x12\n" +
 	"\x04type\x18\x01 \x01(\tR\x04type\x12\x1d\n" +
 	"\n" +

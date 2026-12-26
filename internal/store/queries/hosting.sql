@@ -12,6 +12,7 @@ SELECT * FROM hosting_accounts WHERE id = @id;
 -- name: ListHostingAccounts :many
 SELECT a.id, a.name, a.uid, a.node_id, a.generation, a.cpu_percent, a.memory_bytes, a.processes, a.disk_bytes,
     a.created_at, a.updated_at, a.removed_at, a.leaving_since, a.removal_problem, a.held, a.customer_id, c.name AS customer_name,
+    a.suspended_at, a.suspended_for, COALESCE(b.name, '')::text AS suspended_by_name,
     a.plan_id, p.name AS plan_name,
     -- What lets that person in: roles in the customer, and in the project.
     COALESCE((SELECT m.role FROM memberships m WHERE m.organization_id = a.customer_id AND m.user_id = @person::uuid), '')::text AS customer_role,
@@ -32,6 +33,7 @@ FROM hosting_accounts a
 JOIN nodes n ON n.id = a.node_id
 LEFT JOIN organizations c ON c.id = a.customer_id
 LEFT JOIN plans p ON p.id = a.plan_id
+LEFT JOIN users b ON b.id = a.suspended_by
 LEFT JOIN node_objects o ON o.node_id = a.node_id AND o.kind = 'account' AND o.object_id = a.id
 LEFT JOIN node_objects q ON q.node_id = a.node_id AND q.kind = 'quotas' AND q.object_id = a.node_id
 LEFT JOIN LATERAL (
@@ -52,6 +54,20 @@ UPDATE hosting_accounts
 SET cpu_percent = @cpu_percent, memory_bytes = @memory_bytes, processes = @processes, disk_bytes = @disk_bytes,
     generation = generation + 1, updated_at = @now
 WHERE id = @id AND removed_at IS NULL
+RETURNING *;
+
+-- name: SuspendHostingAccount :one
+-- One that is suspended already gets another reason.
+UPDATE hosting_accounts
+SET suspended_at = COALESCE(suspended_at, @now::timestamptz), suspended_by = @by, suspended_for = @reason,
+    generation = generation + 1, updated_at = @now
+WHERE id = @id
+RETURNING *;
+
+-- name: ResumeHostingAccount :one
+UPDATE hosting_accounts
+SET suspended_at = NULL, suspended_by = NULL, suspended_for = '', generation = generation + 1, updated_at = @now
+WHERE id = @id
 RETURNING *;
 
 -- name: RemoveHostingAccount :one

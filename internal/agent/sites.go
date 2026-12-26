@@ -148,7 +148,7 @@ func (s *sites) phpSites() []webstack.Site {
 		return out
 	}
 	share := s.phpShare()
-	held := heldAccounts(s.objects)
+	held := restingAccounts(s.objects)
 	for _, o := range s.objects(site.Kind) {
 		spec, bad := siteOf(o)
 		if bad != nil || o.GetDeleted() || spec.GetKind() != site.KindPHP || held[spec.GetAccount()] {
@@ -238,7 +238,7 @@ func (s *sites) syncAll(ctx context.Context) (noWebmail, err error) {
 	defer s.syncing.Unlock()
 	held := map[string]bool{}
 	if s.objects != nil {
-		held = heldAccounts(s.objects)
+		held = restingAccounts(s.objects)
 	}
 	if noWebmail, err = s.syncStack(ctx); err == nil {
 		s.absent.Store(&held)
@@ -438,7 +438,7 @@ func (s *sites) Apply(ctx context.Context, obj *agentv1.DesiredObject) Result {
 	}
 	// A held project's files are still to come: a new site's page among them
 	// would stay.
-	held := heldAccounts(s.objects)[spec.GetAccount()]
+	held := restingAccounts(s.objects)[spec.GetAccount()]
 	// An App site has no files: its app answers.
 	if spec.GetKind() != site.KindApp && !held {
 		if err := s.ensureDocumentRoot(spec); err != nil {
@@ -465,7 +465,7 @@ func (s *sites) Apply(ctx context.Context, obj *agentv1.DesiredObject) Result {
 	}
 	s.changed(ctx, obj)
 	if held {
-		return whileHeld(ready())
+		return whileResting(ready(), s.objects, spec.GetAccount())
 	}
 	if filterErr != nil && spec.GetRules().GetFilter() != "" {
 		return degraded("AttackFilter", "the site works, and nothing looks for attacks: "+filterErr.Error())
@@ -520,7 +520,7 @@ func (s *sites) routes() []edgeapi.Route {
 	if s.objects == nil {
 		return out
 	}
-	held, share := heldAccounts(s.objects), s.phpShare()
+	resting, suspended, share := restingAccounts(s.objects), suspendedAccounts(s.objects), s.phpShare()
 	absent := map[string]bool{}
 	if a := s.absent.Load(); a != nil {
 		absent = *a
@@ -531,7 +531,7 @@ func (s *sites) routes() []edgeapi.Route {
 			continue
 		}
 		lock := spec.GetLockSha256()
-		if held[spec.GetAccount()] || absent[spec.GetAccount()] {
+		if resting[spec.GetAccount()] || absent[spec.GetAccount()] {
 			lock = heldLock
 		}
 		home := account.Home(spec.GetAccount())
@@ -567,7 +567,7 @@ func (s *sites) routes() []edgeapi.Route {
 			}
 			if r.Redirect == "" {
 				r.Paths, r.Lock, r.FreeSignIns = paths, hex.EncodeToString(lock), spec.GetUnlimitedSignIns()
-				r.Rules = rules
+				r.Rules, r.Suspended = rules, suspended[spec.GetAccount()]
 			}
 			if n := spec.GetPageCacheSeconds(); n > 0 && r.Backend != "" {
 				r.Cache = &edgeapi.Cache{Seconds: int(n), Site: o.GetId(), Account: owner}

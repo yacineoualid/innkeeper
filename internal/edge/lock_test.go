@@ -125,6 +125,7 @@ func TestClosedSite(t *testing.T) {
 	routes := []Route{
 		{Host: "closed.test", Backend: backend, Lock: lockOf(key), Paths: []PathRoute{{Prefix: "/api", Backend: backend}}},
 		{Host: "files.test", Home: filepath.Dir(home), Root: filepath.Base(home), Lock: lockOf("another")},
+		{Host: "suspended.test", Backend: backend, Lock: strings.Repeat("0", 64), Suspended: true, Paths: []PathRoute{{Prefix: "/api", Backend: backend}}},
 		{Host: "www.closed.test", Redirect: "closed.test"},
 		{Host: "open.test", Backend: backend},
 	}
@@ -190,6 +191,14 @@ func TestClosedSite(t *testing.T) {
 	}
 	resp, body := do(http.MethodGet, "files.test", "/", jar(key), "")
 	closed("another site's key", resp, body)
+
+	// A suspended one says so, whatever it is asked, and has no page that opens it.
+	for _, path := range []string{"/", "/api/users", edgeapi.OpenPath} {
+		resp, body := do(http.MethodPost, "suspended.test", path, jar(key), key)
+		if resp.StatusCode != http.StatusServiceUnavailable || !strings.Contains(body, "This site is not available") || resp.Header.Get("Retry-After") == "" || resp.Header.Get("Cache-Control") != "no-store" || resp.Header.Get("X-Robots-Tag") != "" {
+			t.Errorf("suspended, %s: %d %v %.80q", path, resp.StatusCode, resp.Header, body)
+		}
+	}
 
 	// The page takes the key, and gives the cookie for it.
 	resp, body = do(http.MethodGet, "closed.test", edgeapi.OpenPath, "", "")

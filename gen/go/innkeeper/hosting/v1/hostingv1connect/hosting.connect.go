@@ -40,6 +40,12 @@ const (
 	HostingServiceRemoveAccountProcedure = "/innkeeper.hosting.v1.HostingService/RemoveAccount"
 	// HostingServiceKeepAccountProcedure is the procedure name of the HostingService's KeepAccount RPC.
 	HostingServiceKeepAccountProcedure = "/innkeeper.hosting.v1.HostingService/KeepAccount"
+	// HostingServiceSuspendAccountProcedure is the procedure name of the HostingService's
+	// SuspendAccount RPC.
+	HostingServiceSuspendAccountProcedure = "/innkeeper.hosting.v1.HostingService/SuspendAccount"
+	// HostingServiceResumeAccountProcedure is the procedure name of the HostingService's ResumeAccount
+	// RPC.
+	HostingServiceResumeAccountProcedure = "/innkeeper.hosting.v1.HostingService/ResumeAccount"
 )
 
 var (
@@ -79,6 +85,20 @@ var (
 			Procedure:  HostingServiceKeepAccountProcedure,
 		}
 	})
+	hostingServiceSuspendAccountSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_hosting_v1_hosting_proto.Services().ByName("HostingService").Methods().ByName("SuspendAccount"),
+			Procedure:  HostingServiceSuspendAccountProcedure,
+		}
+	})
+	hostingServiceResumeAccountSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_hosting_v1_hosting_proto.Services().ByName("HostingService").Methods().ByName("ResumeAccount"),
+			Procedure:  HostingServiceResumeAccountProcedure,
+		}
+	})
 )
 
 // HostingServiceClient is a client for the innkeeper.hosting.v1.HostingService service.
@@ -100,6 +120,13 @@ type HostingServiceClient interface {
 	RemoveAccount(context.Context, *v1.RemoveAccountRequest) (*v1.RemoveAccountResponse, error)
 	// KeepAccount keeps an account that waits for its last backup to be removed.
 	KeepAccount(context.Context, *v1.KeepAccountRequest) (*v1.KeepAccountResponse, error)
+	// SuspendAccount stops an account and removes nothing (ADR-0044): its sites are
+	// closed, nothing of it runs, and nobody signs in as it or to its mailboxes. Its
+	// mail still comes in. Its people can see it, and change nothing. For one that
+	// is suspended already, it changes the reason.
+	SuspendAccount(context.Context, *v1.SuspendAccountRequest) (*v1.SuspendAccountResponse, error)
+	// ResumeAccount lets a suspended account go on, as it was.
+	ResumeAccount(context.Context, *v1.ResumeAccountRequest) (*v1.ResumeAccountResponse, error)
 }
 
 // NewHostingServiceClient constructs a client for the innkeeper.hosting.v1.HostingService service.
@@ -127,6 +154,13 @@ type HostingServiceHandler interface {
 	RemoveAccount(context.Context, *v1.RemoveAccountRequest) (*v1.RemoveAccountResponse, error)
 	// KeepAccount keeps an account that waits for its last backup to be removed.
 	KeepAccount(context.Context, *v1.KeepAccountRequest) (*v1.KeepAccountResponse, error)
+	// SuspendAccount stops an account and removes nothing (ADR-0044): its sites are
+	// closed, nothing of it runs, and nobody signs in as it or to its mailboxes. Its
+	// mail still comes in. Its people can see it, and change nothing. For one that
+	// is suspended already, it changes the reason.
+	SuspendAccount(context.Context, *v1.SuspendAccountRequest) (*v1.SuspendAccountResponse, error)
+	// ResumeAccount lets a suspended account go on, as it was.
+	ResumeAccount(context.Context, *v1.ResumeAccountRequest) (*v1.ResumeAccountResponse, error)
 }
 
 // RegisterHostingServiceHandler registers svc as the innkeeper.hosting.v1.HostingService
@@ -139,6 +173,8 @@ func RegisterHostingServiceHandler(server *connect.Server, svc HostingServiceHan
 		connect.Method{Spec: hostingServiceUpdateAccountSpec(), Handler: adapter.updateAccount},
 		connect.Method{Spec: hostingServiceRemoveAccountSpec(), Handler: adapter.removeAccount},
 		connect.Method{Spec: hostingServiceKeepAccountSpec(), Handler: adapter.keepAccount},
+		connect.Method{Spec: hostingServiceSuspendAccountSpec(), Handler: adapter.suspendAccount},
+		connect.Method{Spec: hostingServiceResumeAccountSpec(), Handler: adapter.resumeAccount},
 	)
 }
 
@@ -163,6 +199,14 @@ func (UnimplementedHostingServiceHandler) RemoveAccount(context.Context, *v1.Rem
 
 func (UnimplementedHostingServiceHandler) KeepAccount(context.Context, *v1.KeepAccountRequest) (*v1.KeepAccountResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.HostingService.KeepAccount is not implemented")
+}
+
+func (UnimplementedHostingServiceHandler) SuspendAccount(context.Context, *v1.SuspendAccountRequest) (*v1.SuspendAccountResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.HostingService.SuspendAccount is not implemented")
+}
+
+func (UnimplementedHostingServiceHandler) ResumeAccount(context.Context, *v1.ResumeAccountRequest) (*v1.ResumeAccountResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.HostingService.ResumeAccount is not implemented")
 }
 
 type hostingServiceClient struct {
@@ -204,6 +248,22 @@ func (c *hostingServiceClient) RemoveAccount(ctx context.Context, req *v1.Remove
 func (c *hostingServiceClient) KeepAccount(ctx context.Context, req *v1.KeepAccountRequest) (*v1.KeepAccountResponse, error) {
 	var res v1.KeepAccountResponse
 	if err := c.client.CallUnary(ctx, hostingServiceKeepAccountSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *hostingServiceClient) SuspendAccount(ctx context.Context, req *v1.SuspendAccountRequest) (*v1.SuspendAccountResponse, error) {
+	var res v1.SuspendAccountResponse
+	if err := c.client.CallUnary(ctx, hostingServiceSuspendAccountSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *hostingServiceClient) ResumeAccount(ctx context.Context, req *v1.ResumeAccountRequest) (*v1.ResumeAccountResponse, error) {
+	var res v1.ResumeAccountResponse
+	if err := c.client.CallUnary(ctx, hostingServiceResumeAccountSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -265,6 +325,30 @@ func (h hostingServiceHandler) keepAccount(ctx context.Context, _ connect.Spec, 
 		return err
 	}
 	res, err := h.svc.KeepAccount(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h hostingServiceHandler) suspendAccount(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SuspendAccountRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SuspendAccount(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h hostingServiceHandler) resumeAccount(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ResumeAccountRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ResumeAccount(ctx, &req)
 	if err != nil {
 		return err
 	}

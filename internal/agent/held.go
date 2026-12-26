@@ -3,10 +3,13 @@
 package agent
 
 import (
+	"context"
+
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
 	"github.com/yacineoualid/innkeeper/internal/hosting/account"
 	"github.com/yacineoualid/innkeeper/internal/hosting/container"
 	"github.com/yacineoualid/innkeeper/internal/hosting/installation"
+	"github.com/yacineoualid/innkeeper/internal/hosting/post"
 	"github.com/yacineoualid/innkeeper/internal/hosting/process"
 	"github.com/yacineoualid/innkeeper/internal/hosting/site"
 )
@@ -16,40 +19,75 @@ import (
 // installer, and a program that finds its files missing gives up. So until the
 // control plane says that all is there, its sites are closed to visitors,
 // nothing of it runs, and nobody signs in as it.
+//
+// The same is so for a project that somebody on the staff suspended (ADR-0044).
+// But its data is there: the staff may look into it, back it up, and put
+// something back.
 
-// heldLock closes the sites of held projects: no key is known to have this
-// hash.
+// heldLock closes the sites of held and suspended projects: no key is known to
+// have this hash.
 var heldLock = make([]byte, 32)
 
 const (
-	reasonHeld  = "Restoring"
-	messageHeld = "the project waits for its data from a backup"
+	reasonHeld       = "Restoring"
+	messageHeld      = "the project waits for its data from a backup"
+	reasonSuspended  = "Suspended"
+	messageSuspended = "the project is suspended"
 )
 
-// heldAccounts are the accounts of the node that are held.
-func heldAccounts(objects func(kind string) []*agentv1.DesiredObject) map[string]bool {
+// accountsThat are the accounts of the node of which something is so.
+func accountsThat(objects func(kind string) []*agentv1.DesiredObject, so func(*agentv1.AccountSpec) bool) map[string]bool {
 	if objects == nil {
 		return nil
 	}
 	out := map[string]bool{}
 	for _, o := range objects(account.Kind) {
-		if a := o.GetAccount(); a.GetHeld() && !o.GetDeleted() {
+		if a := o.GetAccount(); a != nil && !o.GetDeleted() && so(a) {
 			out[a.GetName()] = true
 		}
 	}
 	return out
 }
 
-// whileHeld says of something that is set up, but not used, that it waits.
-func whileHeld(r Result) Result {
+// rests reports whether nothing of an account is to run, for either reason.
+func rests(a *agentv1.AccountSpec) bool { return a.GetHeld() || a.GetSuspended() }
+
+// restingAccounts are those of the node of which nothing is to run.
+func restingAccounts(objects func(kind string) []*agentv1.DesiredObject) map[string]bool {
+	return accountsThat(objects, rests)
+}
+
+// heldAccounts are those whose data is still to come back.
+func heldAccounts(objects func(kind string) []*agentv1.DesiredObject) map[string]bool {
+	return accountsThat(objects, (*agentv1.AccountSpec).GetHeld)
+}
+
+// suspendedAccounts are those that somebody suspended.
+func suspendedAccounts(objects func(kind string) []*agentv1.DesiredObject) map[string]bool {
+	return accountsThat(objects, (*agentv1.AccountSpec).GetSuspended)
+}
+
+// whyResting is what an account waits for, as a code and in words.
+func whyResting(objects func(kind string) []*agentv1.DesiredObject, acct string) (reason, message string) {
+	if heldAccounts(objects)[acct] {
+		return reasonHeld, messageHeld
+	}
+	return reasonSuspended, messageSuspended
+}
+
+// whileResting says of something of an account that rests, which is set up but not
+// used, what it waits for.
+func whileResting(r Result, objects func(kind string) []*agentv1.DesiredObject, acct string) Result {
 	if r.State == agentv1.ObjectState_OBJECT_STATE_READY {
-		r.State, r.Reason, r.Message = agentv1.ObjectState_OBJECT_STATE_DEGRADED, reasonHeld, messageHeld
+		r.State = agentv1.ObjectState_OBJECT_STATE_DEGRADED
+		r.Reason, r.Message = whyResting(objects, acct)
 	}
 	return r
 }
 
-// released has all that waited for an account's data looked at again.
-func (a *accounts) released(acct string) {
+// lookAgain has everything of an account looked at again that runs, as it is to
+// stop, or may go on.
+func (a *accounts) lookAgain(acct string) {
 	if a.objects == nil || a.requeue == nil {
 		return
 	}
@@ -58,6 +96,7 @@ func (a *accounts) released(acct string) {
 		process.Kind:      func(o *agentv1.DesiredObject) string { return o.GetProcess().GetAccount() },
 		container.Kind:    func(o *agentv1.DesiredObject) string { return o.GetContainerApp().GetAccount() },
 		installation.Kind: func(o *agentv1.DesiredObject) string { return o.GetAppInstallation().GetAccount() },
+		post.DomainKind:   func(o *agentv1.DesiredObject) string { return o.GetMailDomain().GetAccount() },
 	} {
 		for _, o := range a.objects(kind) {
 			if of(o) == acct {
@@ -75,21 +114,32 @@ func (a *accounts) useRequeue(requeue func(kind, id string)) {
 	}
 }
 
-// setHeld notes whether an account is held, and reports whether it was until
-// now.
-func (a *accounts) setHeld(acct string, held bool) (released bool) {
+// setResting notes whether an account rests, and reports whether that is new.
+func (a *accounts) setResting(acct string, now bool) (changed bool) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	was := a.held[acct]
-	if a.held == nil {
-		a.held = map[string]bool{}
+	was := a.resting[acct]
+	if a.resting == nil {
+		a.resting = map[string]bool{}
 	}
-	if held {
-		a.held[acct] = true
+	if now {
+		a.resting[acct] = true
 	} else {
-		delete(a.held, acct)
+		delete(a.resting, acct)
 	}
-	return was && !held
+	return was != now
+}
+
+// endAll ends everything that runs as an account, which is removed or was suspended:
+// through systemd for its slice, so that its services stop instead of starting again,
+// then any left outside it. The reason is a code for what went wrong.
+func (a *accounts) endAll(ctx context.Context, uid uint32) (reason string, err error) {
+	if a.systemd.Running() {
+		if err := a.systemd.Stop(ctx, sliceName(uid)); err != nil {
+			return "SystemdStop", err
+		}
+	}
+	return "ProcessesLeft", a.processes.KillUser(ctx, uid)
 }
 
 // looksInto is the account that somebody looks into with a request; "" for
@@ -128,15 +178,21 @@ func runsIn(req *agentv1.AgentRequest) string {
 		return b.StartWordpressJob.GetAccount()
 	case *agentv1.AgentRequest_StartBackup:
 		return b.StartBackup.GetAccount()
+	case *agentv1.AgentRequest_OpenMailbox:
+		return b.OpenMailbox.GetAccount()
 	}
 	return ""
 }
 
-// refuseHeld answers a request that a held project cannot serve; nil if it can.
-// Once its restore ended, and it is held still, something is missing: then
-// people may look at what is there.
-func (r *requests) refuseHeld(req *agentv1.AgentRequest) *agentv1.AgentResponse {
+// refuseResting answers a request that a held or suspended project cannot serve; nil
+// if it can. Once its restore ended, and it is held still, something is missing: then
+// people may look at what is there. Who may look into a suspended one, the control
+// plane says.
+func (r *requests) refuseResting(req *agentv1.AgentRequest) *agentv1.AgentResponse {
 	acct := runsIn(req)
+	if acct != "" && req.GetStartBackup() == nil && suspendedAccounts(r.objects)[acct] {
+		return requestError(req, agentv1.AgentError_CODE_INVALID, "the project is suspended: nothing of it runs until it goes on")
+	}
 	if look := looksInto(req); look != "" && (r.restored == nil || !r.restored(look)) {
 		acct = look
 	}

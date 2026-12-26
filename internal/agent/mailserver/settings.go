@@ -456,6 +456,9 @@ func accounts(s Settings) (users string, passwords [post.MaxPasswords]string) {
 		for _, b := range d.Boxes {
 			address := b.Name + "@" + d.Name
 			fmt.Fprintf(&u, "%s::%d:%d::%s::userdb_quota_rule=*:bytes=%d userdb_sieve_before=file:%s%s\n", address, id, id, folder(d.Account, b.ID), b.Size, ruleFile(b.ID), compiled)
+			if d.Closed {
+				continue // mail comes in, and no password fits
+			}
 			for n, h := range b.Passwords[:min(len(b.Passwords), post.MaxPasswords)] {
 				fmt.Fprintf(&p[n], "%s:%s\n", address, h)
 			}

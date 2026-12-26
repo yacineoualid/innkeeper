@@ -30,7 +30,7 @@ func (s *sites) webmails() (run []webstack.Webmail, all []webmail.Project, insta
 			taken[d.GetName()] = taken[d.GetName()] || !o.GetDeleted()
 		}
 	}
-	held := heldAccounts(s.objects)
+	held := restingAccounts(s.objects)
 	at := map[string]int{}
 	hosts := map[string]int{}
 	for _, o := range s.objects(post.DomainKind) {

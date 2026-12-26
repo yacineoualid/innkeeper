@@ -91,7 +91,7 @@ func (s *Service) May(ctx context.Context, p *auth.Principal, in auth.Scope, per
 	q := s.store.Queries()
 	if p.Look != nil {
 		// Whatever roles of their own they have do not count.
-		of := in.Customer
+		of, stopped := in.Customer, false
 		if in.Project != uuid.Nil {
 			a, err := q.GetHostingAccount(ctx, in.Project)
 			if store.IsNotFound(err) || err == nil && a.CustomerID == nil {
@@ -100,9 +100,9 @@ func (s *Service) May(ctx context.Context, p *auth.Principal, in auth.Scope, per
 			if err != nil {
 				return false, err
 			}
-			of = *a.CustomerID
+			of, stopped = *a.CustomerID, a.SuspendedAt != nil
 		}
-		return of == p.Look.Customer && p.Look.Can(permission), nil
+		return of == p.Look.Customer && p.Look.Can(permission) && (!stopped || auth.WhileSuspended(permission)), nil
 	}
 	if in.Customer != uuid.Nil {
 		role, err := q.RoleInCustomer(ctx, db.RoleInCustomerParams{CustomerID: in.Customer, UserID: p.UserID})
@@ -116,11 +116,26 @@ func (s *Service) May(ctx context.Context, p *auth.Principal, in auth.Scope, per
 		return false, err
 	}
 	for _, r := range rows {
+		if r.Suspended && !auth.WhileSuspended(permission) {
+			continue
+		}
 		if r.InCustomer && auth.CustomerCan(r.Role, permission) || !r.InCustomer && auth.GuestCan(r.Role, permission) {
 			return true, nil
 		}
 	}
 	return false, nil
+}
+
+// Suspended implements auth.Access.
+func (s *Service) Suspended(ctx context.Context, in auth.Scope) (bool, error) {
+	if in.Project == uuid.Nil {
+		return false, nil
+	}
+	a, err := s.store.Queries().GetHostingAccount(ctx, in.Project)
+	if store.IsNotFound(err) {
+		return false, nil
+	}
+	return a.SuspendedAt != nil, err
 }
 
 // Look finds a look at a customer's panel that p began in this browser and that

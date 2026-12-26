@@ -474,14 +474,14 @@ func newServices(ctx context.Context, o options, st *store.Store, keyring *secre
 	}
 	var backupSvc *backups.Service
 	accessSvc := access.New(st, nil)
+	noticeSvc := notices.New(st, notices.Config{Keyring: keyring, Events: runner, PublicURL: o.publicURL}, log)
 	hostingSvc := hosting.New(st, nodeSvc, runner, hosting.Config{
 		Access:  accessSvc,
 		Keyring: keyring, Catalog: apps, BackedUp: backups.HasPlace, WakeBackups: func() { backupSvc.Wake() },
-		PanelHost: panelHost(o.publicURL),
+		PanelHost: panelHost(o.publicURL), Tell: noticeSvc.Tell,
 	}, log)
 	edgeSvc := edges.New(st, nodeSvc, log)
 	edgeSvc.Register(nodeSvc)
-	noticeSvc := notices.New(st, notices.Config{Keyring: keyring, Events: runner, PublicURL: o.publicURL}, log)
 	backupSvc = backups.New(st, backups.Config{
 		PublicURL: o.publicURL, Projects: hostingSvc, Access: accessSvc,
 		Notify: func(ctx context.Context, tx pgx.Tx, q *db.Queries, customer *uuid.UUID, subject, text string) (bool, error) {

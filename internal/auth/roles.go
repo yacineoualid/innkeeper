@@ -213,6 +213,10 @@ func CustomerCan(role, p string) bool { return has(customerRoles, role, p) }
 // GuestCan reports whether a role in one project grants permission p there.
 func GuestCan(role, p string) bool { return has(guestRoles, role, p) }
 
+// WhileSuspended reports whether a customer's people keep permission p in a
+// project that is suspended (ADR-0044): they see it, and change nothing.
+func WhileSuspended(p string) bool { return p == PermHostingRead || p == PermPeopleRead }
+
 func has(roles []Role, id, p string) bool {
 	return slices.ContainsFunc(roles, func(r Role) bool { return r.ID == id && slices.Contains(r.Permissions, p) })
 }

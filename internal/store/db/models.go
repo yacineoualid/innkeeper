@@ -353,6 +353,9 @@ type HostingAccount struct {
 	PlanID         *uuid.UUID
 	DomainsAdded   int32
 	DomainsSince   *time.Time
+	SuspendedAt    *time.Time
+	SuspendedBy    *uuid.UUID
+	SuspendedFor   string
 }
 
 type Installation struct {

@@ -106,6 +106,8 @@ const (
 	ActionAccountRemoved        = "hosting.account_removed"
 	ActionAccountLeaving        = "hosting.account_removal_started"
 	ActionAccountKept           = "hosting.account_kept"
+	ActionAccountSuspended      = "hosting.account_suspended"
+	ActionAccountResumed        = "hosting.account_resumed"
 	ActionSiteCreated           = "hosting.site_created"
 	ActionSiteRemoved           = "hosting.site_removed"
 	ActionSitePutBack           = "hosting.site_put_back"

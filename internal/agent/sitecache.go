@@ -86,7 +86,7 @@ func (s *sites) ensurePlugins() {
 	if s.objects == nil {
 		return
 	}
-	held := heldAccounts(s.objects)
+	held := restingAccounts(s.objects)
 	for _, o := range s.objects(site.Kind) {
 		if spec, bad := siteOf(o); bad == nil && !o.GetDeleted() && spec.GetPageCacheSeconds() > 0 && !held[spec.GetAccount()] {
 			s.ensurePlugin(spec)

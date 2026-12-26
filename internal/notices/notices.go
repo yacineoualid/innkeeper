@@ -140,7 +140,7 @@ func (s *Service) people(ctx context.Context, q *db.Queries, customer *uuid.UUID
 // Notice is something to tell people.
 type Notice struct {
 	Subject, Text string
-	// Kinds are what it is about.
+	// Kinds are what it is about; none for one that people get whatever they chose.
 	Kinds []Kind
 }
 
@@ -150,7 +150,7 @@ func (s *Service) Write(ctx context.Context, tx pgx.Tx, to Person, n Notice) err
 	for i, k := range n.Kinds {
 		kinds[i] = string(k)
 	}
-	data := map[string]string{"subject": n.Subject, "text": n.Text + "\n" + s.footer(to), "kinds": strings.Join(kinds, ",")}
+	data := map[string]string{"subject": n.Subject, "text": n.Text + "\n" + s.footer(to, len(n.Kinds) > 0), "kinds": strings.Join(kinds, ",")}
 	if to.Customer != nil {
 		data["customer"] = to.Customer.String()
 	}
@@ -158,7 +158,10 @@ func (s *Service) Write(ctx context.Context, tx pgx.Tx, to Person, n Notice) err
 }
 
 // footer says why somebody gets an email, and where to change that.
-func (s *Service) footer(to Person) string {
+func (s *Service) footer(to Person, chosen bool) string {
+	if !chosen {
+		return "You get this email, whichever emails you chose, as an owner of " + to.CustomerName + " at " + s.cfg.PublicURL + ".\n"
+	}
 	if to.Customer == nil {
 		return "You get this email as an owner or a system administrator of Innkeeper at " + s.cfg.PublicURL +
 			". Which emails you get, you choose there under Your account: " + s.cfg.PublicURL + "/console/account\n"
@@ -180,6 +183,26 @@ func (s *Service) Send(ctx context.Context, tx pgx.Tx, q *db.Queries, customer *
 			continue
 		}
 		if err := s.Write(ctx, tx, p, Notice{Subject: subject, Text: text, Kinds: []Kind{k}}); err != nil {
+			return false, err
+		}
+		sent = true
+	}
+	return sent, nil
+}
+
+// Tell has an email sent to a customer's owners that they get whatever they chose. It
+// reports false if there are none, or if there is no relay.
+func (s *Service) Tell(ctx context.Context, tx pgx.Tx, q *db.Queries, customer uuid.UUID, subject, text string) (bool, error) {
+	people, err := s.People(ctx, q, &customer)
+	if err != nil {
+		return false, err
+	}
+	sent := false
+	for _, p := range people {
+		if p.Role != auth.CustomerOwner {
+			continue
+		}
+		if err := s.Write(ctx, tx, p, Notice{Subject: subject, Text: text}); err != nil {
 			return false, err
 		}
 		sent = true

@@ -129,9 +129,9 @@ type accounts struct {
 	changed func()
 
 	mu sync.Mutex
-	// held are the accounts that waited for their data when they were last
-	// applied.
-	held map[string]bool
+	// resting are the accounts of which nothing ran when they were last
+	// looked at (held.go).
+	resting map[string]bool
 	// shares are the limits of each account that others than its slice need, as
 	// they were when it was last applied.
 	shares map[string]accountShare
@@ -286,8 +286,11 @@ func (a *accounts) apply(ctx context.Context, obj *agentv1.DesiredObject) Result
 	if bad != nil {
 		return *bad
 	}
-	if a.setHeld(spec.GetName(), spec.GetHeld()) {
-		defer a.released(spec.GetName())
+	// Of a project that is held from the beginning, nothing runs yet.
+	news := a.setResting(spec.GetName(), rests(spec))
+	stops := news && spec.GetSuspended()
+	if stops || news && !rests(spec) {
+		defer a.lookAgain(spec.GetName())
 	}
 	if !a.isRoot() {
 		return failed("NotRoot", "the agent must run as root to manage Linux users")
@@ -355,11 +358,17 @@ func (a *accounts) apply(ctx context.Context, obj *agentv1.DesiredObject) Result
 		return failed("SystemError", err.Error())
 	}
 	keys := spec.GetSshKeys()
-	if spec.GetHeld() {
+	if rests(spec) {
 		keys = nil
 	}
 	if err := a.ssh.writeKeys(name, keys); err != nil {
 		return failed("SshKeys", err.Error())
+	}
+	if stops {
+		if reason, err := a.endAll(ctx, id); err != nil {
+			a.setResting(name, false) // it is tried again
+			return failed(reason, "the project is suspended, and something of it still runs: "+err.Error())
+		}
 	}
 	sshProblem := a.sshState(ctx, name, len(keys) > 0)
 
@@ -498,13 +507,8 @@ func (a *accounts) Delete(ctx context.Context, obj *agentv1.DesiredObject) Resul
 	// instead of restarting, then any left outside it. Only the account's
 	// own user: the UID may belong to someone else.
 	if own {
-		if a.systemd.Running() {
-			if err := a.systemd.Stop(ctx, sliceName(id)); err != nil {
-				return failed("SystemdStop", err.Error())
-			}
-		}
-		if err := a.processes.KillUser(ctx, id); err != nil {
-			return failed("ProcessesLeft", err.Error())
+		if reason, err := a.endAll(ctx, id); err != nil {
+			return failed(reason, err.Error())
 		}
 	}
 
