@@ -251,7 +251,8 @@ func (x *NeverBanned) GetNote() string {
 	return ""
 }
 
-// Ban is an address that cannot reach SSH, the panel and the port for servers.
+// Ban is an address that cannot reach SSH, the panel, the port for servers and
+// those where mail programs sign in.
 type Ban struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`

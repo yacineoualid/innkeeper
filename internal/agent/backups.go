@@ -22,6 +22,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/agent/dump"
 	"github.com/yacineoualid/innkeeper/internal/hosting/account"
 	"github.com/yacineoualid/innkeeper/internal/hosting/container"
+	"github.com/yacineoualid/innkeeper/internal/hosting/post"
 )
 
 // backups backs projects up when the control plane asks for it (ADR-0028). One
@@ -226,6 +227,18 @@ func (b *backups) factsOf(acct string) (backup.ServerFacts, bool) {
 	}
 	if known && b.webGroup != nil {
 		facts.WebGID = b.webGroup()
+	}
+	for _, o := range b.objects(post.DomainKind) {
+		d := o.GetMailDomain()
+		if d.GetAccount() != acct || o.GetDeleted() {
+			continue
+		}
+		for _, m := range d.GetMailboxes() {
+			if facts.Mailboxes == nil {
+				facts.Mailboxes = map[string]string{}
+			}
+			facts.Mailboxes[m.GetId()] = m.GetName() + "@" + d.GetName()
+		}
 	}
 	return facts, known
 }

@@ -189,3 +189,7 @@ JOIN zones z ON z.removed_at IS NULL AND (d.name = z.name OR right(d.name, lengt
 JOIN hosting_accounts za ON za.id = z.account_id
 WHERE d.id = @id AND (za.customer_id IS NULL OR za.customer_id IS NOT DISTINCT FROM da.customer_id)
 ORDER BY length(z.name) DESC LIMIT 1;
+
+-- name: ProjectMailboxes :many
+SELECT b.id, (b.name || '@' || m.name)::text AS address FROM mailboxes b JOIN mail_domains m ON m.id = b.domain_id
+WHERE m.account_id = @account_id AND m.removed_at IS NULL ORDER BY m.name, b.name;

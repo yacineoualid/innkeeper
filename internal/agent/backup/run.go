@@ -30,6 +30,7 @@ type service struct {
 	// credentials where systemd put those.
 	restic                               string
 	files, databases, containers, config string
+	mail                                 string
 	own                                  string
 	out, credentials, cache, tmp         string
 	log                                  io.Writer
@@ -101,7 +102,7 @@ func Main(ctx context.Context, args []string, log io.Writer) error {
 		return errors.New("usage: innkeeperd backup step|read, pause|resume|release ACCOUNT, or unpack FOLDER [SKIP...] (systemd and the agent start these)")
 	}
 	s := &service{
-		restic: runtimes.Restic, files: insideFiles, databases: insideDatabases, containers: insideContainers, config: insideConfig, own: insideOwn, out: insideOut,
+		restic: runtimes.Restic, files: insideFiles, databases: insideDatabases, containers: insideContainers, config: insideConfig, mail: insideMail, own: insideOwn, out: insideOut,
 		credentials: os.Getenv("CREDENTIALS_DIRECTORY"), cache: os.Getenv("CACHE_DIRECTORY"), tmp: os.TempDir(), log: log,
 	}
 	if s.credentials == "" {
@@ -291,6 +292,13 @@ func (s *service) backup(ctx context.Context, t Task, tags ...string) (output, s
 	args = append(args, "--exclude", RestoreFolder+"*", s.files, s.config)
 	if _, err := os.Stat(s.databases); err == nil { // a project may have none
 		args = append(args, s.databases)
+	}
+	if _, err := os.Stat(s.mail); err == nil {
+		// What Dovecot can make again, and what is on its way or put away.
+		for _, e := range []string{".*", "*/Maildir/tmp", "*/Maildir/*/tmp", "**/dovecot.index*", "**/dovecot.list.index*"} {
+			args = append(args, "--exclude", filepath.Join(s.mail, e))
+		}
+		args = append(args, s.mail)
 	}
 	storage := filepath.Join(s.containers, storageDir)
 	if fi, err := os.Lstat(filepath.Join(storage, volumesDir)); err == nil && fi.IsDir() {

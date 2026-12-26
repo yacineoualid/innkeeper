@@ -71,6 +71,7 @@ const (
 	insideFiles      = "/files"
 	insideDatabases  = "/databases"
 	insideContainers = "/containers"
+	insideMail       = "/mail"
 	insideConfig     = "/config"
 	insideOwn        = ownbackup.Inside
 	insideOut        = "/out"

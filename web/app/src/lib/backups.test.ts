@@ -7,13 +7,18 @@ import {
   BackupSchema,
   BackupState,
   OldVersions,
+  RestoreSchema,
+  RestoreState,
 } from "@innkeeper/api";
 import { describe, expect, it } from "vitest";
 import {
   backupSize,
   describeBackupState,
+  describeItem,
   describeRetention,
   goesOn,
+  mailBack,
+  onlyMail,
   placeAdvice,
 } from "./backups.ts";
 
@@ -31,6 +36,20 @@ describe("backups", () => {
     expect(goesOn(b)).toBe(false);
     expect(goesOn({ ...b, state: BackupState.WAITING })).toBe(true);
     expect(describeBackupState(99 as BackupState).label).toBe("Unknown");
+  });
+
+  it("says what came back into mailboxes", () => {
+    const mailbox = { item: { case: "mailbox" as const, value: { address: "anna@example.com" } } };
+    const r = create(RestoreSchema, { state: RestoreState.RUNNING, items: [mailbox] });
+    expect(mailBack(r)).toBe("");
+    expect(mailBack({ ...r, state: RestoreState.SUCCEEDED })).toBe("No message was missing.");
+    expect(mailBack({ ...r, state: RestoreState.SUCCEEDED, messages: 1204n })).toBe(
+      "1,204 messages came back.",
+    );
+    expect(mailBack({ ...r, state: RestoreState.SUCCEEDED, items: [], messages: 0n })).toBe("");
+    expect(onlyMail(r.items)).toBe(true);
+    expect(onlyMail([])).toBe(false);
+    expect(r.items.map(describeItem)).toEqual(["the mail of anna@example.com"]);
   });
 
   it("says how long backups are kept", () => {

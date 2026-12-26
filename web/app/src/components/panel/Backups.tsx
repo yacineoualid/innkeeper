@@ -21,6 +21,8 @@ import {
   describeRestoreState,
   goesOn,
   itemKey,
+  mailBack,
+  onlyMail,
   placeAdvice,
   restoring,
   usable,
@@ -228,6 +230,7 @@ function Restores({ restores }: { restores: Restore[] }) {
 
 function where(r: Restore): string {
   if (r.whole) return "the whole project";
+  if (onlyMail(r.items)) return "into the mailbox";
   return r.inPlace ? "in place" : "beside what is there";
 }
 
@@ -263,6 +266,7 @@ function RestoreEntry({ restore: r }: { restore: Restore }) {
           it with the tools there.
         </p>
       )}
+      {mailBack(r) && <p>{mailBack(r)}</p>}
       {r.problem && <p className="break-words">{r.problem}</p>}
     </li>
   );

@@ -232,6 +232,8 @@ type ServerFacts struct {
 	IDBase uint32 `json:"id_base,omitempty"`
 	// WebGID is the web servers' group, which a site's files have.
 	WebGID uint32 `json:"web_gid,omitempty"`
+	// Mailboxes are the addresses of its mailboxes, by the names of their folders.
+	Mailboxes map[string]string `json:"mailboxes,omitempty"`
 }
 
 const serverFormat = 1

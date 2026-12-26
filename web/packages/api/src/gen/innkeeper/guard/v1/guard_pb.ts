@@ -68,7 +68,8 @@ export const NeverBannedSchema: GenMessage<NeverBanned> = /*@__PURE__*/
   messageDesc(file_innkeeper_guard_v1_guard, 1);
 
 /**
- * Ban is an address that cannot reach SSH, the panel and the port for servers.
+ * Ban is an address that cannot reach SSH, the panel, the port for servers and
+ * those where mail programs sign in.
  *
  * @generated from message innkeeper.guard.v1.Ban
  */

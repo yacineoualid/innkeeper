@@ -218,7 +218,7 @@ UPDATE restores SET state = @state, started_at = sqlc.narg('started_at')
 WHERE id = @id AND state IN ('waiting', 'running');
 
 -- name: FinishRestore :execrows
-UPDATE restores SET state = @state, problem = @problem, folder = @folder, ended_at = @now::timestamptz
+UPDATE restores SET state = @state, problem = @problem, folder = @folder, messages = @messages, ended_at = @now::timestamptz
 WHERE id = @id AND state IN ('waiting', 'running');
 
 -- name: BackupStandings :many

@@ -8,12 +8,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"path"
 	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"connectrpc.com/connect/v2"
 	"github.com/google/uuid"
@@ -248,13 +250,55 @@ func databasesOf(ctx context.Context, q *db.Queries, account uuid.UUID) (map[str
 	return out, err
 }
 
+// ListBackupMailboxes returns the mailboxes that are in a backup.
+func (s *Service) ListBackupMailboxes(ctx context.Context, req *backupv1.ListBackupMailboxesRequest) (*backupv1.ListBackupMailboxesResponse, error) {
+	id, err := uuid.Parse(req.GetBackupId())
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, "the backup ID is not valid")
+	}
+	b, src, err := s.source(ctx, s.store.Queries(), id)
+	if err != nil {
+		return nil, s.fail(ctx, "list a backup's mailboxes", err)
+	}
+	resp, err := s.cfg.Ask(ctx, b.NodeID, &agentv1.AgentRequest{Body: &agentv1.AgentRequest_ListBackupMailboxes{
+		ListBackupMailboxes: &agentv1.ListBackupMailboxesRequest{Source: src},
+	}}, nodes.MaxRequestTimeout)
+	if err := readError(resp, err); err != nil {
+		return nil, s.fail(ctx, "list a backup's mailboxes", err)
+	}
+	there, err := mailboxesOf(ctx, s.store.Queries(), b.AccountID)
+	if err != nil {
+		return nil, s.fail(ctx, "list the project's mailboxes", err)
+	}
+	out := &backupv1.ListBackupMailboxesResponse{}
+	for _, m := range resp.GetListBackupMailboxes().GetMailboxes() {
+		_, exists := there[m.GetAddress()]
+		box := &backupv1.BackupMailbox{Address: m.GetAddress(), Messages: m.GetMessages(), Bytes: m.GetBytes(), Exists: exists}
+		for _, f := range m.GetFolders() {
+			box.Folders = append(box.Folders, &backupv1.BackupMailFolder{Name: f.GetName(), Messages: f.GetMessages(), Bytes: f.GetBytes()})
+		}
+		out.Mailboxes = append(out.Mailboxes, box)
+	}
+	return out, nil
+}
+
+// mailboxesOf returns the IDs of a project's mailboxes, by their addresses.
+func mailboxesOf(ctx context.Context, q *db.Queries, account uuid.UUID) (map[string]uuid.UUID, error) {
+	rows, err := q.ProjectMailboxes(ctx, account)
+	out := map[string]uuid.UUID{}
+	for _, r := range rows {
+		out[r.Address] = r.ID
+	}
+	return out, err
+}
+
 // maxItems is how many parts one restore puts back, as in the agent.
 const maxItems = 50
 
 // checkItems checks what is to be put back, and returns it in its shortest
-// form. exists tells which databases the project has, and apps which container
-// apps.
-func checkItems(account string, items []*backupv1.RestoreItem, inPlace bool, exists, apps map[string]bool) ([]*backupv1.RestoreItem, error) {
+// form. exists tells which databases the project has, apps which container apps,
+// and mail which mailboxes.
+func checkItems(account string, items []*backupv1.RestoreItem, inPlace bool, exists, apps map[string]bool, mail map[string]uuid.UUID) ([]*backupv1.RestoreItem, error) {
 	bad := func(format string, args ...any) ([]*backupv1.RestoreItem, error) {
 		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Sprintf(format, args...))
 	}
@@ -305,6 +349,25 @@ func checkItems(account string, items []*backupv1.RestoreItem, inPlace bool, exi
 			}
 			seen["app "+name] = true
 			out = append(out, &backupv1.RestoreItem{Item: &backupv1.RestoreItem_ContainerApp{ContainerApp: name}})
+		case *backupv1.RestoreItem_Mailbox:
+			m := i.Mailbox
+			if _, ok := mail[m.GetAddress()]; !ok {
+				return bad("the project has no mailbox %s: add it first, then put its messages back", m.GetAddress())
+			}
+			if len(m.GetFolder()) > 1000 || strings.ContainsFunc(m.GetFolder(), unicode.IsControl) {
+				return bad("the name of the mailbox's folder is not valid")
+			}
+			key, whole := "mail "+m.GetAddress()+" ", "mail "+m.GetAddress()+" all"
+			if m.GetFolder() == "" {
+				key = whole
+			} else {
+				key += "in " + m.GetFolder()
+			}
+			if seen[key] || seen[whole] || key == whole && seen["mail "+m.GetAddress()] {
+				return bad("choose %s as a whole, or some of its folders", m.GetAddress())
+			}
+			seen[key], seen["mail "+m.GetAddress()] = true, true
+			out = append(out, &backupv1.RestoreItem{Item: &backupv1.RestoreItem_Mailbox{Mailbox: &backupv1.RestoreMailbox{Address: m.GetAddress(), Folder: m.GetFolder()}}})
 		default:
 			return bad("a part of the backup is not named")
 		}
@@ -345,16 +408,22 @@ func (s *Service) RestoreBackup(ctx context.Context, req *backupv1.RestoreBackup
 		if err != nil {
 			return err
 		}
-		items, err := checkItems(a.Name, req.GetItems(), req.GetInPlace(), exists, apps)
+		mail, err := mailboxesOf(ctx, q, a.ID)
 		if err != nil {
 			return err
 		}
+		items, err := checkItems(a.Name, req.GetItems(), req.GetInPlace(), exists, apps, mail)
+		if err != nil {
+			return err
+		}
+		// Nothing of a mailbox changes, so there is no state of before to keep.
+		inPlace := req.GetInPlace() && slices.ContainsFunc(items, func(i *backupv1.RestoreItem) bool { return i.GetMailbox() == nil })
 		at := b.Backup.CreatedAt.In(s.cfg.Location)
 		row := db.InsertRestoreParams{
-			AccountID: a.ID, BackupID: b.Backup.ID, BackupAt: b.Backup.CreatedAt, InPlace: req.GetInPlace(),
+			AccountID: a.ID, BackupID: b.Backup.ID, BackupAt: b.Backup.CreatedAt, InPlace: inPlace,
 			Folder: "restored-" + at.Format("2006-01-02-1504"), CreatedBy: &p.UserID, Now: now,
 		}
-		if req.GetInPlace() {
+		if inPlace {
 			row.Folder = ""
 			if place, err := currentPlace(ctx, q); err != nil {
 				return err
@@ -391,7 +460,7 @@ func (s *Service) RestoreBackup(ctx context.Context, req *backupv1.RestoreBackup
 		_, err = audit.Append(ctx, q, now, audit.Event{
 			Action: audit.ActionBackupRestored, ActorUserID: &p.UserID, ActorIP: &ip, TargetType: "hosting_account", TargetID: a.ID.String(),
 			Details: map[string]string{
-				"name": a.Name, "backup": b.Backup.ID.String(), "restore": made.ID.String(), "in_place": strconv.FormatBool(req.GetInPlace()), "what": describe(items),
+				"name": a.Name, "backup": b.Backup.ID.String(), "restore": made.ID.String(), "in_place": strconv.FormatBool(inPlace), "what": describe(items),
 			},
 		})
 		return err
@@ -422,6 +491,14 @@ func describe(items []*backupv1.RestoreItem) string {
 		}
 		if app := i.GetContainerApp(); app != "" {
 			out = append(out, "data of the container app "+app)
+			continue
+		}
+		if m := i.GetMailbox(); m != nil {
+			name := "mail of " + m.GetAddress()
+			if m.GetFolder() != "" {
+				name += " in " + m.GetFolder()
+			}
+			out = append(out, name)
 			continue
 		}
 		out = append(out, "~/"+i.GetFile())
@@ -482,6 +559,7 @@ func (s *Service) restores(ctx context.Context, q *db.Queries, account uuid.UUID
 		m := &backupv1.Restore{
 			Id: r.ID.String(), BackupAt: timestamppb.New(r.BackupAt), InPlace: r.InPlace, Items: items, State: restoreStates[r.State],
 			CreatedAt: timestamppb.New(r.CreatedAt), Problem: strings.TrimSpace(r.LeftOut + " " + r.Problem), Whole: r.Whole,
+			Messages: uint64(r.Messages), //nolint:gosec // not negative
 		}
 		if r.State == stateWaiting && (r.BeforeState == stateWaiting || r.BeforeState == stateRunning) {
 			m.State = backupv1.RestoreState_RESTORE_STATE_BACKING_UP
@@ -551,6 +629,10 @@ func (s *Service) beginRestore(ctx context.Context, r db.OpenRestoresRow) error 
 	if err == nil {
 		items, err = unmarshalItems(r.Items)
 	}
+	var mail map[string]uuid.UUID
+	if err == nil {
+		mail, err = mailboxesOf(ctx, q, r.AccountID)
+	}
 	if err != nil {
 		return errors.Join(err, s.failRestore(ctx, r, "The control plane could not prepare the restore; its log says why. Nothing was changed."))
 	}
@@ -567,6 +649,12 @@ func (s *Service) beginRestore(ctx context.Context, r db.OpenRestoresRow) error 
 			out.Item = &agentv1.RestoreItem_Database{Database: &agentv1.RestoreDatabase{Engine: i.Database.GetEngine(), Name: i.Database.GetName(), To: i.Database.GetTo()}}
 		case *backupv1.RestoreItem_ContainerApp:
 			out.Item = &agentv1.RestoreItem_ContainerApp{ContainerApp: i.ContainerApp}
+		case *backupv1.RestoreItem_Mailbox:
+			to, ok := mail[i.Mailbox.GetAddress()]
+			if !ok {
+				return s.failRestore(ctx, r, "The mailbox "+i.Mailbox.GetAddress()+" was removed meanwhile, so nothing was changed.")
+			}
+			out.Item = &agentv1.RestoreItem_Mailbox{Mailbox: &agentv1.RestoreMailbox{Address: i.Mailbox.GetAddress(), Folder: i.Mailbox.GetFolder(), To: to.String()}}
 		}
 		req.Items = append(req.Items, out)
 	}
@@ -618,25 +706,25 @@ func (s *Service) followRestore(ctx context.Context, r db.OpenRestoresRow) error
 	case problem != "":
 		state = stateIncomplete
 	}
-	return s.finishRestore(ctx, r, state, problem, got.GetFolder())
+	return s.finishRestore(ctx, r, state, problem, got.GetFolder(), got.GetMessages())
 }
 
 // restoreLostAfter is how long a server may say nothing of a restore.
 const restoreLostAfter = 7 * 24 * time.Hour
 
 func (s *Service) failRestore(ctx context.Context, r db.OpenRestoresRow, why string) error {
-	return s.finishRestore(ctx, r, stateFailed, why, "")
+	return s.finishRestore(ctx, r, stateFailed, why, "", 0)
 }
 
 // finishRestore writes down what came of a restore. A whole project runs from
 // then on, unless it failed: without its data, it could do harm, such as offer
 // an app's installer to whoever comes first.
-func (s *Service) finishRestore(ctx context.Context, r db.OpenRestoresRow, state, problem, folder string) error {
+func (s *Service) finishRestore(ctx context.Context, r db.OpenRestoresRow, state, problem, folder string, messages uint64) error {
 	if r.Whole && state == stateSucceeded && r.LeftOut != "" {
 		state = stateIncomplete
 	}
 	err := s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
-		n, err := q.FinishRestore(ctx, db.FinishRestoreParams{ID: r.ID, State: state, Problem: sentence(problem), Folder: folder, Now: s.cfg.Now()})
+		n, err := q.FinishRestore(ctx, db.FinishRestoreParams{ID: r.ID, State: state, Problem: sentence(problem), Folder: folder, Messages: int64(min(messages, math.MaxInt64)), Now: s.cfg.Now()}) //nolint:gosec // capped
 		if err != nil || n == 0 || !r.Whole || state == stateFailed {
 			return err
 		}

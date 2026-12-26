@@ -98,11 +98,12 @@ If the control plane itself is off, nobody is written to. Watch it from elsewher
 - **The project's files**: all of its home, `/home/<project>`.
 - **Its databases**, MariaDB and PostgreSQL, those of the server.
 - **The data of its container apps**: their volumes. Images are not in it, as they can be fetched again.
+- **[Its mail](mail.md)**: all mailboxes with their folders.
 - **Its settings in Innkeeper**: its sites, domains, databases, processes and apps, as a JSON document, from which the project can be made again. Passwords and secrets in it are sealed with the installation's key-encryption key.
 
 Left out: `.cache`, the caches of npm and Composer, `wp-content/cache`, and the copies that undo an update of WordPress. Nothing else is, whatever a folder says of itself: a `CACHEDIR.TAG` file has no effect.
 
-The project's page shows each backup with its size and what it added. **Incomplete** means that the backup is there, but something could not be read; the page names it. Files that programs delete while the backup runs are not missed.
+The project's page shows each backup with its size and what it added. **Incomplete** means that the backup is there, but something could not be read; the page names it. Files that programs delete while the backup runs are not missed. A message whose folder or mark changes in the very second in which it is copied may be missing from that one backup.
 
 ### The project stands still for a moment
 
@@ -121,7 +122,7 @@ A database that cannot be copied does not stop the rest: the backup is then **In
 
 ## Putting something back
 
-On the project's page, **Look inside** next to a backup shows what is in it (Owner, System administrator). The project's server reads the backup for that, which takes a second or more. Choose files, folders, databases and the data of container apps, and where they go:
+On the project's page, **Look inside** next to a backup shows what is in it (Owner, System administrator). The project's server reads the backup for that, which takes a second or more. Choose files, folders, databases, the data of container apps and [mail](#mail), and where they go:
 
 | | Beside what is there | In place of what is there |
 |---|---|---|
@@ -153,6 +154,16 @@ A site whose database is being filled says for that time that it cannot reach it
 It needs room on the server's disk for the files and volumes, and for two copies of each database, until it is done.
 
 A restore goes on when the agent or the server restarts in the middle. One runs at a time per server, and the project is not backed up meanwhile.
+
+### Mail
+
+Choose a mailbox, or single folders of it under **Folders**. **The messages that the mailbox does not have any more are added to it.** Nothing that is in it changes, so there is no choice of where to, and no backup is made first. Afterwards the page says how many came back.
+
+- A message counts as there in whichever folder of the mailbox it is now. What somebody only moved does not come back twice.
+- Messages come back as read or unread as they were, and with the time at which they came. Labels do not come back.
+- A folder that is gone comes back with its messages.
+- If the messages do not fit into the mailbox, nothing is changed. Make it larger first, under **Email**.
+- **A mailbox that was removed**: add one with the same address under **Email** first, then put its mail back.
 
 ### What comes back
 
@@ -198,7 +209,7 @@ What a visitor changes between the moment that the last backup copies the files 
 
 ### Putting a removed project back
 
-**Put it back** brings the project back on its server as it was: its sites with their domains and settings, its databases with their users and passwords, its web apps, workers, jobs and container apps with their variables and secrets, its SSH keys, and its limits. Then its files, its databases and the data of its container apps come from its newest backup.
+**Put it back** brings the project back on its server as it was: its sites with their domains and settings, its databases with their users and passwords, its web apps, workers, jobs and container apps with their variables and secrets, its SSH keys, and its limits. Then its files, its databases, the data of its container apps and its mail come from its newest backup. Mail programs find their folders and messages as before.
 
 **Until its data is there, its sites are closed to visitors, nothing of it runs, and nobody can sign in to it**, whether over SSH or from the panel. A website that met an empty database might offer its installer to whoever comes first. The project's page in the Customer panel says how far it is. Once all is there, the project runs, and if its nightly backups are on, it is backed up at once.
 
@@ -256,7 +267,8 @@ In a backup are:
 | `/databases/mariadb` | For each database, `<name>.sql` with its tables and their data, and `<name>.definitions.json` with its views, routines, triggers and events |
 | `/databases/postgresql` | For each database, `<name>.dump`, which `pg_restore` reads |
 | `/volumes` | The volumes of container apps, as `<app>_<volume>/_data`. Their files belong to the users inside the containers |
-| `/config` | `project.json`, its settings, and `server.json`, the numbers of its users on this server |
+| `/mail` | Its mailboxes, as `<ID>/Maildir`, with a file for each message. Which address has which ID is in `server.json` |
+| `/config` | `project.json`, its settings, and `server.json`, the numbers of its users on this server and the IDs of its mailboxes |
 
 Restic 0.14 or later opens them on any computer. Only the databases of the newest backup, for example, go to `/root/from-backup` with:
 

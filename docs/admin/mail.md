@@ -52,7 +52,8 @@ Where the domain's DNS is here, Innkeeper keeps them by itself, and lists them u
 Each has a size, 1 GiB unless you choose another. All of a project's mail counts towards its [disk space](disk-limits.md), too. A mailbox that is full refuses new mail, and whoever wrote is told. Some more things to know:
 
 - **`anna+shop@example.com` arrives at `anna@example.com`.** It is handy for shops and newsletters.
-- **A removed mailbox** goes with all mail in it, after a week for good.
+- **A removed mailbox** goes with all mail in it, after a week for good. It stays in the backups from before.
+- **Every night, all mail is [backed up](backups.md)** with the project, if there is a place for backups. If somebody deleted what they still need, [put the mailbox or one folder back](backups.md#mail): only messages that are missing are added.
 - **`postmaster@` and `abuse@`** of each domain have to exist. If you have neither, they go to the contact address of the server.
 
 ### Passwords

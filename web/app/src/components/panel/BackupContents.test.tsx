@@ -86,6 +86,26 @@ function open(
             },
           ],
         }),
+        listBackupMailboxes: () => ({
+          mailboxes: [
+            {
+              address: "anna@example.com",
+              messages: 1204n,
+              bytes: 5n << 20n,
+              exists: true,
+              folders: [
+                { name: "INBOX", messages: 1203n, bytes: 4n << 20n },
+                { name: "Old/2025", messages: 1n, bytes: 1n << 20n },
+              ],
+            },
+            {
+              address: "gone@example.com",
+              messages: 0n,
+              exists: false,
+              folders: [{ name: "INBOX" }],
+            },
+          ],
+        }),
         createBackupDownload: (req) => {
           download(req.part);
           return { url: "/backups/download/t1" };
@@ -117,6 +137,44 @@ const lookInside = async () => {
 };
 
 describe("BackupContents", () => {
+  it("puts folders of a mailbox back, without a choice of where to", async () => {
+    const restore = vi.fn();
+    const { container } = open(restore);
+    await lookInside();
+    const box = await screen.findByRole("checkbox", { name: /^anna@example.com/ });
+    expect(screen.getByText("1,204 messages, 5.0 MiB")).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: /^gone@example.com/ })).toBeDisabled();
+    expect(screen.getByText(/add this mailbox under Email first/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Folders of gone@example.com" })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Folders of anna@example.com" }));
+    const folders = screen.getByRole("list", { name: "Folders of anna@example.com" });
+    fireEvent.click(within(folders).getByRole("checkbox", { name: /^Old\/2025/ }));
+    const chosen = () =>
+      within(screen.getByRole("list", { name: "Chosen" }))
+        .getAllByRole("listitem")
+        .map((i) => i.textContent);
+    expect(chosen()).toEqual(["Old/2025 of anna@example.com"]);
+    expect(screen.queryByRole("radio", { name: /In place of what is there/ })).toBeNull();
+    // All of it stands for its folders.
+    fireEvent.click(box);
+    expect(chosen()).toEqual(["the mail of anna@example.com"]);
+    expect(within(folders).getByRole("checkbox", { name: /^INBOX/ })).toBeDisabled();
+    await expectAccessible(container);
+    fireEvent.click(box);
+    fireEvent.click(within(folders).getByRole("checkbox", { name: /^INBOX/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Put back" }));
+    await waitFor(() => expect(restore).toHaveBeenCalledOnce());
+    expect(restore.mock.calls[0]?.[0]).toMatchObject({
+      inPlace: false,
+      items: [
+        { item: { case: "mailbox", value: { address: "anna@example.com", folder: "INBOX" } } },
+      ],
+    });
+    expect(await screen.findByText("INBOX of anna@example.com")).toBeInTheDocument();
+    expect(screen.getByText(/into the mailbox/)).toBeInTheDocument();
+  });
+
   it("puts a site and its database back in place, once that is confirmed", async () => {
     const restore = vi.fn();
     const { container } = open(restore);

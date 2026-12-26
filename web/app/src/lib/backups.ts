@@ -85,6 +85,8 @@ export function itemKey(i: RestoreItem): string {
       return `database:${i.item.value.engine}:${i.item.value.name}`;
     case "containerApp":
       return `app:${i.item.value}`;
+    case "mailbox":
+      return `mail:${i.item.value.address}:${i.item.value.folder}`;
     default:
       return `file:${i.item.value ?? ""}`;
   }
@@ -97,6 +99,10 @@ export function describeItem(i: RestoreItem): string {
     return to && to !== name ? `the database ${name}, as ${to}` : `the database ${name}`;
   }
   if (i.item.case === "containerApp") return `the data of ${i.item.value}`;
+  if (i.item.case === "mailbox") {
+    const { address, folder } = i.item.value;
+    return folder ? `${folder} of ${address}` : `the mail of ${address}`;
+  }
   return i.item.value || "all of the home";
 }
 
@@ -106,6 +112,22 @@ export function overlaps(i: RestoreItem, file: string): boolean {
   const other = i.item.value;
   const has = (dir: string, p: string) => dir === "" || p === dir || p.startsWith(`${dir}/`);
   return has(other, file) || has(file, other);
+}
+
+/** Whether only mail is put back, which goes neither beside nor in place. */
+export const onlyMail = (items: RestoreItem[]) =>
+  items.length > 0 && items.every((i) => i.item.case === "mailbox");
+
+/** How many messages, such as "1,204 messages". */
+export const messagesText = (n: bigint) =>
+  n === 1n ? "1 message" : `${n.toLocaleString("en")} messages`;
+
+/** What came back into mailboxes, once a restore ended; empty if that says nothing. */
+export function mailBack(r: Restore): string {
+  const ended = r.state === RestoreState.SUCCEEDED || r.state === RestoreState.INCOMPLETE;
+  if (!ended || !r.items.some((i) => i.item.case === "mailbox")) return "";
+  if (r.messages === 0n) return "No message was missing.";
+  return `${messagesText(r.messages)} came back.`;
 }
 
 /** What a backup holds, such as "1,204 files, 61.0 MiB; 1.2 MiB added". */

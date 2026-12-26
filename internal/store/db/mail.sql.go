@@ -820,6 +820,36 @@ func (q *Queries) NodeOfMailDomain(ctx context.Context, id uuid.UUID) (uuid.UUID
 	return node_id, err
 }
 
+const projectMailboxes = `-- name: ProjectMailboxes :many
+SELECT b.id, (b.name || '@' || m.name)::text AS address FROM mailboxes b JOIN mail_domains m ON m.id = b.domain_id
+WHERE m.account_id = $1 AND m.removed_at IS NULL ORDER BY m.name, b.name
+`
+
+type ProjectMailboxesRow struct {
+	ID      uuid.UUID
+	Address string
+}
+
+func (q *Queries) ProjectMailboxes(ctx context.Context, accountID uuid.UUID) ([]ProjectMailboxesRow, error) {
+	rows, err := q.db.Query(ctx, projectMailboxes, accountID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ProjectMailboxesRow{}
+	for rows.Next() {
+		var i ProjectMailboxesRow
+		if err := rows.Scan(&i.ID, &i.Address); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const removeAccountMailDomains = `-- name: RemoveAccountMailDomains :many
 UPDATE mail_domains SET removed_at = $1::timestamptz, updated_at = $1, generation = generation + 1
 WHERE account_id = $2 AND removed_at IS NULL
