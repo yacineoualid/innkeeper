@@ -2462,13 +2462,14 @@ test("takes, keeps and sends mail, and no more than it should", async () => {
   systemCheck("post-projects", ...at);
   systemCheck("post-attacks", ...at);
 
-  // Everything that comes in is looked at, and the mailbox does not want mail from one
-  // domain (ADR-0038).
+  // Everything that comes in is looked at. The mailbox never wants mail from one domain,
+  // and always that of one address (ADR-0038).
   await openProject("Email");
   await page.getByRole("button", { name: `Open ${moved.domain}` }).click();
   const anna = listed("Mailboxes of moved.iktest", `${mail.box}@${moved.domain}`);
   await anna.getByRole("button", { name: `Spam of ${mail.box}@${moved.domain}` }).click();
   await expect(anna.getByLabel("What looks like spam")).toHaveValue("3");
+  await anna.getByLabel("Always comes in").fill("one@far.iktest");
   await anna.getByLabel("Never comes in").fill("pest.iktest");
   await anna.getByRole("button", { name: "Save", exact: true }).click();
   await expect(anna.getByLabel("Never comes in")).toHaveCount(0);

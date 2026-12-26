@@ -33,8 +33,9 @@
 #       mailboxes, and the project's programs at the mail server's own doors
 #   post.sh post-spam NAME UID DOMAIN BOX PASSWORD
 #       spam and programs as attachments are refused, what looks like spam goes into
-#       Junk and is not passed on, the mailbox does not take mail from pest.iktest, the
-#       spam filter learns from what is moved, and without it mail still comes in
+#       Junk and is not passed on, the mailbox does not take mail from pest.iktest and
+#       always takes that of one@far.iktest, the spam filter learns from what is moved,
+#       and without it mail still comes in
 #   post.sh post-php NAME UID DOMAIN SITE-DOMAIN FOLDER
 #       PHP's mail() works in the site whose files are in FOLDER
 #   post.sh post-container NAME UID DOMAIN APP SERVICE
@@ -71,7 +72,7 @@ state=/var/tmp/ik-server-checks/post
 world=/var/tmp/ik-server-checks/dns/world
 pebble_root=/var/tmp/ik-server-checks/acme/root.pem
 # As in dns.sh.
-server=192.0.2.10 provider=198.18.53.55 visitor=198.18.53.80
+server=192.0.2.10 provider=198.18.53.55 visitor=198.18.53.80 copy=198.18.53.90
 host=host1.example.com
 ports="25 465 587 993 995"
 # How the mailbox was before a backup, and before its project went.
@@ -162,7 +163,24 @@ post_world() {
 		lead far.iktest ns1.old.iktest ns2.old.iktest
 		old far.iktest MX 10 mail.far.iktest
 		old mail.far.iktest A $provider
+		old far.iktest A $visitor
+		old far.iktest TXT v=spf1 ip4:$visitor -all
+		back $visitor far.iktest
 	W
+	# The spam filter asks the DNS of the real internet itself. It has to know that
+	# far.iktest is a proper sender.
+	mkdir -p /etc/unbound/innkeeper.d
+	cat >/etc/unbound/innkeeper.d/iktest.conf <<-C
+		server:
+		  do-not-query-localhost: no
+		forward-zone:
+		  name: "iktest."
+		  forward-addr: 127.0.0.253
+		forward-zone:
+		  name: "53.18.198.in-addr.arpa."
+		  forward-addr: 127.0.0.253
+	C
+	systemctl try-restart innkeeper-spam-dns.service || true
 	setsid ip netns exec ikdns python3 -I "$here/postworld.py" listen "$provider" "mail.$1" "$state" >"$state/log" 2>&1 </dev/null &
 	echo $! >"$state/pid"
 	if within 20 grep -q ready "$state/log"; then ok "another mail server is at $provider"; else fail "the other mail server: $(cat "$state/log")"; fi
@@ -320,7 +338,7 @@ post_attacks() {
 		def say(text): c.sendall(text.encode()); return said()
 		said(); say("EHLO far.iktest\r\n"); print("vrfy", say(f"VRFY {to}\r\n")[:3], "expn", say("EXPN info\r\n")[:3])
 		say("MAIL FROM:<x@far.iktest>\r\n"); say(f"RCPT TO:<{to}>\r\n"); say("DATA\r\n")
-		c.sendall(f"Subject: outer\r\n\r\nhi\n.\r\nMAIL FROM:<boss@far.iktest>\r\nRCPT TO:<{to}>\r\nDATA\r\nSubject: smuggled\r\n\r\nhi\r\n.\r\n".encode())
+		c.sendall(f"From: <x@far.iktest>\r\nTo: <{to}>\r\nSubject: outer\r\n\r\nhi\n.\r\nMAIL FROM:<boss@far.iktest>\r\nRCPT TO:<{to}>\r\nDATA\r\nSubject: smuggled\r\n\r\nhi\r\n.\r\n".encode())
 		print("as one message", said()[:3])
 	P
 	) || true
@@ -373,8 +391,9 @@ post_spam() {
 	}
 	# The filter learns nothing from a few words.
 	brings() {
+		local at=${4:-$visitor}
 		printf 'From: <%s>\nTo: <%s>\nSubject: %s\n\nDear customer, the summer offers of our bakery are here: fresh rolls, bread with walnuts, and cakes for every birthday in your family. Number %s\n' "$1" "$2" "$3" "$RANDOM" |
-			outside python3 -I "$here/postworld.py" write "$visitor" "$server" "$1" "$2"
+			outside python3 -I "$here/postworld.py" write "$at" "$server" "$1" "$2"
 	}
 	# With a rule of our own, a message looks like spam as much as we want.
 	cat >"$rule" <<-'C'
@@ -400,12 +419,17 @@ sys.stdout.buffer.write(m.as_bytes())' "$to" | outside python3 -I "$here/postwor
 	has Junk 1
 	says "what looks good" taken "$(brings x@far.iktest "$to" "ik looks good $run")"
 	has INBOX $((before + 1))
-	says "why" "*X-Innkeeper-Spam: 1?* IK_LOOKS_LIKE_SPAM*" "$(program "$to" "$password" read Junk X-Innkeeper-Spam | tr -d '\r' | tr '\n' ' ')"
+	says "why" "*X-Innkeeper-Spam: ? IK_LOOKS_LIKE_SPAM*" "$(program "$to" "$password" read Junk X-Innkeeper-Spam | tr -d '\r' | tr '\n' ' ')"
 	# info@ leads to the mailbox and to olga@far.iktest.
 	says "what looks like spam, to info@" taken "$(brings x@far.iktest "info@$domain" "ik looks like spam $run")"
 	says "what looks good, to info@" taken "$(brings x@far.iktest "info@$domain" "ik looks good to olga $run")"
 	has Junk 2
 	if within 30 arrived "ik looks good to olga $run"; then ok "what looks good goes on to olga@far.iktest"; else fail "what looks good did not reach olga@far.iktest"; fi
+	# one@far.iktest always comes in, if it is proven by the domain's SPF record.
+	before=$(count INBOX)
+	says "somebody who always comes in" taken "$(brings one@far.iktest "$to" "ik looks like spam $run")"
+	has INBOX $((before + 1))
+	says "somebody else in that name" "550 5.7.1 *looks like spam*" "$(brings one@far.iktest "$to" "ik looks like spam $run" "$copy")"
 	if arrived "ik looks like spam $run"; then fail "spam went on to olga@far.iktest"; else ok "spam does not"; fi
 
 	# Moved out of Junk it is good, into it spam, and thrown away neither.
@@ -590,6 +614,8 @@ post_end() {
 	ports_of_mail close
 	if [[ -e $state/pid ]]; then kill "$(cat "$state/pid")" 2>/dev/null || true; fi
 	mv "$state" "$state.$(date +%s)"
+	rm -f /etc/unbound/innkeeper.d/iktest.conf
+	systemctl try-restart innkeeper-spam-dns.service || true
 	ok "the other mail server is away"
 }
 

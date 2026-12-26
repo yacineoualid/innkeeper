@@ -259,7 +259,12 @@ WantedBy=multi-user.target
   hide-version: yes
 remote-control:
   control-enable: no
+
+# For names that only your own network knows.
+include: "/etc/unbound/innkeeper.d/*.conf"
 `),
+		// Unbound does not start if there is no file at all.
+		"/etc/unbound/innkeeper.d/00-innkeeper.conf": own("# Yours go beside this one.\n"),
 		"/etc/systemd/system/" + dnsService: own(`[Unit]
 Description=The resolver of Innkeeper's spam filter (Unbound)
 After=network.target
@@ -355,7 +360,7 @@ func (s *Server) Ensure(ctx context.Context) error {
 		for p, body := range files(lay, names, s.exists("/proc/net/if_inet6")) {
 			then := []string{restartFilter}
 			switch {
-			case p == "/etc/unbound/innkeeper.conf":
+			case strings.HasPrefix(p, "/etc/unbound/"):
 				then = []string{restartNames}
 			case strings.HasSuffix(p, storeService):
 				then = []string{reloadUnits, restartStore}

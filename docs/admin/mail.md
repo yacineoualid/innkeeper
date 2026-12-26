@@ -108,6 +108,7 @@ The server's page in the console has a card **Mail**. It says how many messages 
 - **Those lists are free for small amounts, and some not for commercial use.** Spamhaus has [its terms](https://www.spamhaus.org/organization/dnsblusage/). If you host many mailboxes for others, read them.
 - **What Rspamd's own makers offer besides is off**: a store of others' spam, and lists of their own. They are [not for commercial use](https://docs.rspamd.com/other/usage_policy/).
 - **If the filter does not run, mail comes in unlooked at.** After five minutes you get an [alert](monitoring.md).
+- Names that only your own network knows, such as those of another mail server in it, go into a file such as `/etc/unbound/innkeeper.d/home.conf`, with a [`forward-zone`](https://unbound.docs.nlnetlabs.nl/en/latest/manpages/unbound.conf.html).
 - Your own rules for Rspamd go into `/etc/rspamd/local.d` or `/etc/rspamd/rspamd.local.lua`. Innkeeper writes its own into `/etc/rspamd/override.d`, and those win.
 - `journalctl -u innkeeper-mail` says of each message how much it looks like spam, and by which signs. So does the line `X-Innkeeper-Spam` in the message.
 

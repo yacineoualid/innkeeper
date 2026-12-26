@@ -88,6 +88,7 @@ func TestEnsure(t *testing.T) {
 				"etc/rspamd/override.d/worker-controller.inc":           `bind_socket = "/run/rspamd/innkeeper.sock mode=0660 owner=_rspamd group=innkeeper-mail";`,
 				"etc/rspamd/override.d/options.inc":                     `nameserver = "127.0.0.55:53:1";`,
 				"etc/rspamd/override.d/rbl.conf":                        "RSPAMD_URIBL { enabled = false; }",
+				"etc/unbound/innkeeper.d/00-innkeeper.conf":             "# Yours go beside this one.\n",
 				"etc/unbound/innkeeper.conf":                            "interface: 127.0.0.55\n",
 				"etc/systemd/system/rspamd.service.d/50-innkeeper.conf": "SupplementaryGroups=innkeeper-mail\n",
 			},
