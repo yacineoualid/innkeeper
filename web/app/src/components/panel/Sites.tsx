@@ -30,6 +30,7 @@ import { InstallationProgress } from "./InstallationProgress.tsx";
 import { PageCache } from "./PageCache.tsx";
 import { SectionLink } from "./ProjectNav.tsx";
 import { SiteLogs } from "./SiteLogs.tsx";
+import { SiteRulesPage } from "./SiteRules.tsx";
 import {
   AppSelect,
   chosenBackend,
@@ -55,6 +56,19 @@ export function Sites({ projectId, canManage }: { projectId: string; canManage: 
   const sites = data?.sites ?? [];
   const versions = usePhpVersions();
   const apps = useBackends(projectId);
+  // The site whose rules are open.
+  const [opened, setOpened] = useState<string>();
+  const site = sites.find((s) => s.id === opened);
+  if (site) {
+    return (
+      <SiteRulesPage
+        key={site.id}
+        site={site}
+        canManage={canManage}
+        onBack={() => setOpened(undefined)}
+      />
+    );
+  }
   return (
     <Card title="Sites">
       <div className="flex flex-col gap-4">
@@ -76,6 +90,7 @@ export function Sites({ projectId, canManage }: { projectId: string; canManage: 
                 versions={versions}
                 apps={apps}
                 onChange={refetch}
+                onRules={() => setOpened(s.id)}
               />
             ))}
           </ul>
@@ -94,12 +109,14 @@ function SiteItem({
   versions,
   apps,
   onChange,
+  onRules,
 }: {
   site: Site;
   canManage: boolean;
   versions: PhpVersion[];
   apps: Backend[];
   onChange: () => Promise<unknown>;
+  onRules: () => void;
 }) {
   const [changing, setChanging] = useState(false);
   const [showLogs, setShowLogs] = useState(false);
@@ -160,6 +177,11 @@ function SiteItem({
               onClick={() => setShowLogs(!showLogs)}
             >
               Logs
+            </Button>
+          )}
+          {!installation && (
+            <Button aria-label={`Rules of ${site.name}`} onClick={onRules}>
+              Rules
             </Button>
           )}
           {canManage && !changing && !installation && (

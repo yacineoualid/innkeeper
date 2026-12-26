@@ -22,6 +22,8 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"github.com/yacineoualid/innkeeper/internal/hosting/siterules"
 )
 
 // Kind is the kind of the edge's object in a node's desired state.
@@ -164,6 +166,22 @@ type Route struct {
 	// Mail has the edge itself answer with the settings of a domain's mail, in
 	// place of a site (ADR-0037, decision 14).
 	Mail *Mail `json:"mail,omitempty"`
+	// Rules are the site's own (ADR-0040); nil for none, and for a redirect.
+	Rules *Rules `json:"rules,omitempty"`
+}
+
+// Rules are what the edge does before a site sees a request.
+type Rules struct {
+	siterules.Rules
+	// Home and Root are where the site's pages for errors are, as for a site that the edge
+	// serves itself.
+	Home string `json:"home,omitempty"`
+	Root string `json:"root,omitempty"`
+	// Site is the site's ID, Project whose places in the filter for attacks it takes, and
+	// WordPress says that the site is one. They are for a site with the filter.
+	Site      string `json:"site,omitempty"`
+	Project   string `json:"project,omitempty"`
+	WordPress bool   `json:"wordpress,omitempty"`
 }
 
 // Mail are the settings of a domain's mailboxes.
@@ -208,14 +226,17 @@ type PathRoute struct {
 // Equal reports whether two routes say the same, owners by their value.
 func (r Route) Equal(o Route) bool {
 	return r.Host == o.Host && r.Backend == o.Backend && sameOwner(r.Owner, o.Owner) && r.Home == o.Home &&
-		r.Root == o.Root && r.Redirect == o.Redirect && r.Lock == o.Lock && r.FreeSignIns == o.FreeSignIns && r.Webmail == o.Webmail && sameCache(r.Cache, o.Cache) && samePlaces(r.Places, o.Places) && sameMail(r.Mail, o.Mail) && slices.EqualFunc(r.Paths, o.Paths, func(a, b PathRoute) bool {
+		r.Root == o.Root && r.Redirect == o.Redirect && r.Lock == o.Lock && r.FreeSignIns == o.FreeSignIns && r.Webmail == o.Webmail && sameCache(r.Cache, o.Cache) && samePlaces(r.Places, o.Places) && sameMail(r.Mail, o.Mail) && sameRules(r.Rules, o.Rules) && slices.EqualFunc(r.Paths, o.Paths, func(a, b PathRoute) bool {
 		return a.Prefix == b.Prefix && a.Backend == b.Backend && sameOwner(a.Owner, b.Owner)
 	})
 }
 
 func sameOwner(a, b *uint32) bool { return (a == nil) == (b == nil) && (a == nil || *a == *b) }
 
-func sameCache(a, b *Cache) bool   { return (a == nil) == (b == nil) && (a == nil || *a == *b) }
+func sameCache(a, b *Cache) bool { return (a == nil) == (b == nil) && (a == nil || *a == *b) }
+func sameRules(a, b *Rules) bool {
+	return (a == nil) == (b == nil) && (a == nil || a.Home == b.Home && a.Root == b.Root && a.Site == b.Site && a.Project == b.Project && a.WordPress == b.WordPress && a.Equal(&b.Rules))
+}
 func sameMail(a, b *Mail) bool     { return (a == nil) == (b == nil) && (a == nil || *a == *b) }
 func samePlaces(a, b *Places) bool { return (a == nil) == (b == nil) && (a == nil || *a == *b) }
 

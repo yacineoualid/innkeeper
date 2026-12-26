@@ -62,6 +62,21 @@ service SiteService {
   rpc OpenLockedSite(OpenLockedSiteRequest) returns (OpenLockedSiteResponse) {
     option (innkeeper.options.v1.permission) = "hosting.manage";
   }
+  // GetSiteRules returns what the server does with a site's requests before the site sees
+  // them.
+  rpc GetSiteRules(GetSiteRulesRequest) returns (GetSiteRulesResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.read";
+  }
+  // SetSiteRules replaces a site's rules. Aborted if somebody else changed them since they
+  // were read.
+  rpc SetSiteRules(SetSiteRulesRequest) returns (SetSiteRulesResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // ListSiteAttacks returns the requests that looked like an attack, newest first, from the
+  // site's server. FailedPrecondition while it is offline.
+  rpc ListSiteAttacks(ListSiteAttacksRequest) returns (ListSiteAttacksResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.read";
+  }
   // SetSiteCache has the server keep the pages of a PHP or App site for the
   // next visitors, for a time, or not (ADR-0032). Only what is the same for
   // everybody is kept.
@@ -503,6 +518,155 @@ message EmptySiteCacheRequest {
 
 // EmptySiteCacheResponse has no fields.
 message EmptySiteCacheResponse {}
+
+// SiteRules are what the server does with a site's requests before the site sees them
+// (ADR-0040). They hold for all its names that do not redirect.
+message SiteRules {
+  // At most 200.
+  repeated SiteRedirect redirects = 1;
+  // At most 30.
+  repeated SiteAccess access = 2;
+  // At most 20.
+  repeated SiteHeader headers = 3;
+  SiteErrorPages error_pages = 4;
+  SiteFilter filter = 5;
+}
+
+// SiteFilterMode is what happens with a request that looks like an attack.
+enum SiteFilterMode {
+  // It is not looked at.
+  SITE_FILTER_MODE_UNSPECIFIED = 0;
+  // The site gets it, and ListSiteAttacks tells of it.
+  SITE_FILTER_MODE_TELL = 1;
+  SITE_FILTER_MODE_REFUSE = 2;
+}
+
+// SiteFilter is how requests for the site's program are looked at (ADR-0040, decision 7).
+message SiteFilter {
+  SiteFilterMode mode = 1;
+  // At most 100.
+  repeated SiteFilterException exceptions = 2;
+}
+
+// SiteFilterException is a rule that does not hold at a path.
+message SiteFilterException {
+  // The number that ListSiteAttacks has.
+  uint32 rule = 1;
+  string path = 2;
+}
+
+// SiteRedirect leads a path elsewhere.
+message SiteRedirect {
+  // Such as /old, or /shop/* for all at and below /shop.
+  string from = 1;
+  // A path of the site, or an address elsewhere. With a * at the end of both, what comes
+  // after from's is put in its place.
+  string to = 2;
+  // Not for good: search engines keep the old address.
+  bool for_now = 3;
+}
+
+// SiteAccessKind is who may come in to a path. All rules that match a request hold, but for
+// three things: of those with a password, the one with the longest path does; EVERYBODY lifts
+// what a shorter path says, and nothing lifts NEVER_FROM.
+enum SiteAccessKind {
+  SITE_ACCESS_KIND_UNSPECIFIED = 0;
+  SITE_ACCESS_KIND_PASSWORD = 1;
+  // For a path below one that is closed.
+  SITE_ACCESS_KIND_EVERYBODY = 2;
+  SITE_ACCESS_KIND_ONLY_FROM = 3;
+  SITE_ACCESS_KIND_NEVER_FROM = 4;
+}
+
+// SiteAccess says who may come in to a path and all below it.
+message SiteAccess {
+  string path = 1;
+  SiteAccessKind kind = 2;
+  // For PASSWORD, at most 20.
+  repeated SiteAccessUser users = 3;
+  // For ONLY_FROM and NEVER_FROM: addresses such as 203.0.113.7 and networks such as
+  // 2001:db8::/32, at most 200.
+  repeated string networks = 4;
+}
+
+// SiteAccessUser is somebody with a password.
+message SiteAccessUser {
+  string name = 1;
+  // From 8 to 72 characters. Never returned. Empty keeps the one that the name has at
+  // this path.
+  string password = 2;
+}
+
+// SiteHeader is one that each answer gets, or without a value is taken out of it.
+message SiteHeader {
+  string name = 1;
+  string value = 2;
+}
+
+// SiteErrorPages are HTML files of the site, by their paths in it, such as /404.html.
+message SiteErrorPages {
+  string not_found = 1;
+  string forbidden = 2;
+  // For when the site's app does not answer.
+  string broken = 3;
+}
+
+// GetSiteRulesRequest asks for a site's rules.
+message GetSiteRulesRequest {
+  string site_id = 1 [(innkeeper.options.v1.names) = NAMES_SITE];
+}
+
+// GetSiteRulesResponse holds them, without passwords.
+message GetSiteRulesResponse {
+  SiteRules rules = 1;
+  // Changes with each change, for SetSiteRules.
+  uint64 version = 2;
+}
+
+// SetSiteRulesRequest replaces a site's rules.
+message SetSiteRulesRequest {
+  string site_id = 1 [(innkeeper.options.v1.names) = NAMES_SITE];
+  SiteRules rules = 2;
+  // As GetSiteRules returned it.
+  uint64 version = 3;
+}
+
+// SetSiteRulesResponse holds the rules as they are kept.
+message SetSiteRulesResponse {
+  SiteRules rules = 1;
+  uint64 version = 2;
+}
+
+// ListSiteAttacksRequest asks what looked like an attack on a site.
+message ListSiteAttacksRequest {
+  string site_id = 1 [(innkeeper.options.v1.names) = NAMES_SITE];
+}
+
+// ListSiteAttacksResponse holds at most 200, of a week.
+message ListSiteAttacksResponse {
+  repeated SiteAttack attacks = 1;
+}
+
+// SiteAttack is a request that looked like an attack, and those like it within an hour.
+message SiteAttack {
+  google.protobuf.Timestamp at = 1;
+  string from = 2;
+  string method = 3;
+  // Without what came after a ?.
+  string path = 4;
+  // The site did not see it.
+  bool refused = 5;
+  uint32 times = 6;
+  repeated SiteAttackSign signs = 7;
+}
+
+// SiteAttackSign is why it looked like one.
+message SiteAttackSign {
+  // The rule of the OWASP Core Rule Set.
+  uint32 rule = 1;
+  // Which part of the request, such as "field q" or "header User-Agent".
+  string where = 2;
+}
 
 // RemoveSiteRequest removes a site.
 message RemoveSiteRequest {

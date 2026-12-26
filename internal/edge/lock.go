@@ -145,6 +145,12 @@ var (
 	limitedPage = newPage("limited.html")
 	busyPage    = newPage("busy.html")
 	awayPage    = newPage("away.html")
+
+	// For the edge's own errors, where a site has no page of its own.
+	notFoundPage  = newPage("notfound.html")
+	forbiddenPage = newPage("forbidden.html")
+	brokenPage    = newPage("broken.html")
+	passwordPage  = newPage("password.html")
 )
 
 // page is one of the edge's own pages, whole: its style and script are in

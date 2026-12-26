@@ -25,6 +25,8 @@ It serves static sites ([ADR-0020](../adr/0020-sites-and-the-edge-routing-table.
 
 The edge can keep a site's pages and give them to the next visitors, without the site's work. This makes a busy site much faster. See [the page cache](page-cache.md).
 
+It also follows the [rules of a site](site-rules.md), and has its requests looked at for attacks.
+
 ## Closing a site to visitors
 
 A site can be closed to visitors ([ADR-0027](../adr/0027-app-catalogue-and-wordpress.md), decision 4). A new app of the [catalogue](app-catalogue.md) is from the start; any other site with **Close to visitors**, in the project's **Sites** section, for instance while you work on it.

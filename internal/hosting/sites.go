@@ -824,6 +824,9 @@ func (s *Service) syncSite(ctx context.Context, e jobs.Event) error {
 				Account: st.AccountName, Uid: uint32(st.Uid), Name: st.Name, Kind: st.Kind, //nolint:gosec // UIDs are in the account range
 				DocumentRoot: site.DocumentRoot(st.AccountName, st.Name), LockSha256: st.LockSha256, Unwatched: !st.Watched, UnlimitedSignIns: !st.SignInsLimited,
 			}
+			if spec.Rules, err = rulesSpec(st.Rules); err != nil {
+				return err
+			}
 			if st.Kind != site.KindStatic {
 				spec.PageCacheSeconds = uint32(st.CacheSeconds) //nolint:gosec // 0 to 3600
 			}

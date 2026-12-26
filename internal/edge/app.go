@@ -19,6 +19,7 @@ import (
 
 	"github.com/caddyserver/caddy/v2"
 
+	"github.com/yacineoualid/innkeeper/internal/attackfilter"
 	"github.com/yacineoualid/innkeeper/internal/edge/edgeapi"
 	"github.com/yacineoualid/innkeeper/internal/edge/pagecache"
 )
@@ -136,6 +137,10 @@ type shared struct {
 	expired atomic.Int64
 	// first lets one certificate be asked for alone.
 	first firstAccount
+	// filter looks at requests for attacks, and unfilteredAt is when it was last said that
+	// it does not run.
+	filter       *attackfilter.Client
+	unfilteredAt atomic.Int64
 	// challenges are the DNS records that are wanted now.
 	challenges challenges
 
@@ -174,7 +179,7 @@ func (sh *shared) whenReady(h http.Handler) http.Handler {
 }
 
 func newShared(control, state, settingsFile string) (*shared, error) {
-	sh := &shared{control: control, state: state, settingsFile: settingsFile, table: NewTable(), ready: make(chan struct{})}
+	sh := &shared{control: control, state: state, settingsFile: settingsFile, table: NewTable(), ready: make(chan struct{}), filter: attackfilter.NewClient(attackfilter.Socket)}
 	sh.table.pages = pagecache.New(cacheRoom())
 	if state != "" {
 		routes, err := readState(state)

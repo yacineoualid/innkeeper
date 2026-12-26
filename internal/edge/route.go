@@ -121,6 +121,16 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request, next caddyht
 			c := t.counter(under)
 			c.Add(1)
 			defer c.Add(-1)
+			if s.redirect == "" {
+				out := newShaped(w, s.rules)
+				w = out
+				defer func() { err = failed(out, r, s.rules, err) }()
+				if s.rules != nil {
+					if done, err := h.follow(w, r, t, s.rules); done || err != nil {
+						return err
+					}
+				}
+			}
 			if s.redirect == "" && !s.freeSignIns {
 				done, wait := t.signIns.begin(r, s.webmail)
 				if wait > 0 {
@@ -156,6 +166,16 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request, next caddyht
 				return h.inPlace(t, limit, w, r, next.ServeHTTP)
 			})
 			send := func(w http.ResponseWriter, r *http.Request) error {
+				// One that looks like an attack takes no place, and a page that is kept is
+				// not looked at.
+				if s.rules != nil && s.rules.Filter.Mode != "" {
+					if err := h.filter(r, s.rules); errors.Is(err, errFilterBusy) {
+						serveBusy(w, r)
+						return nil
+					} else if err != nil {
+						return err
+					}
+				}
 				caddyhttp.SetVar(r.Context(), VarBackend, backend)
 				if owner != nil {
 					caddyhttp.SetVar(r.Context(), VarOwner, *owner)

@@ -33,6 +33,9 @@ type Site struct {
 	Settings site.PHPSettings
 	// MaxChildren bounds the account's PHP workers for this version.
 	MaxChildren int
+	// NotFoundPage and ForbiddenPage are HTML files of the site, by their paths in it, for
+	// Apache's own errors (ADR-0040, decision 6). Empty for Apache's.
+	NotFoundPage, ForbiddenPage string
 }
 
 // Tools are the database tools (ADR-0023, decision 7): phpMyAdmin and

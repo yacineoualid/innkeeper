@@ -469,6 +469,7 @@ For the owner besides, whenever it suits:
 - P2 slice 7, third pull request: **filters, contacts and settings are in the backups**, and come back with their mailbox. The threat note counts on a hole in Roundcube, and the server checks try what somebody could do with one.
 - P2 slice 8, design: [ADR-0040](adr/0040-rules-for-sites-and-a-filter-for-attacks.md), **rules for sites, and a filter for attacks**, with the measurement that the plan asked for ([`spikes/attack-filter`](../spikes/attack-filter/README.md)): a web application firewall costs more than all else that the edge does, so it is a program of its own.
 - P2 slice 8, second pull request: **the filter for attacks**. `ik-filter` looks at requests by the rules of the OWASP Core Rule Set. It sees nothing else of the server, has no network, and uses half of the processors at most.
+- P2 slice 8, third pull request: **rules for sites** ([guide](admin/site-rules.md)). The edge leads paths elsewhere, asks for passwords, keeps addresses out, sets headers and shows a site's own pages for errors, for each kind of site. With the filter, a site first only hears of attacks, and refuses them once its owner says so. What was no attack becomes an exception with one click.
 
 ## Next
 

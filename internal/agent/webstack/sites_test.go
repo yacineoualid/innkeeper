@@ -478,3 +478,15 @@ func TestSyncWebmail(t *testing.T) {
 		}
 	}
 }
+
+// TestErrorPages: a site's own pages are for Apache's errors, too.
+func TestErrorPages(t *testing.T) {
+	st := phpSite("alice", 100000, "blog", "8.4", "blog.example.com")
+	if c := vhostConf(st, "/var/log/apache2/innkeeper"); strings.Contains(c, "ErrorDocument 404") {
+		t.Errorf("without a page:\n%s", c)
+	}
+	st.NotFoundPage, st.ForbiddenPage = "/404.html", "/errors/no.html"
+	if c := vhostConf(st, "/var/log/apache2/innkeeper"); !strings.Contains(c, "    ErrorDocument 404 \"/404.html\"\n    ErrorDocument 403 \"/errors/no.html\"\n") {
+		t.Errorf("with pages:\n%s", c)
+	}
+}

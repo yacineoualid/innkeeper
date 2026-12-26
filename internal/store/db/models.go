@@ -743,6 +743,8 @@ type Site struct {
 	Watched                bool
 	SignInsLimited         bool
 	CacheSeconds           int32
+	Rules                  []byte
+	RulesVersion           int64
 }
 
 type SiteCheck struct {

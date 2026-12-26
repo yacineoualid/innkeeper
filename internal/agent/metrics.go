@@ -319,6 +319,7 @@ func upTo32(n uint64) uint32 { return uint32(min(n, math.MaxUint32)) } //nolint:
 func neededServices() map[string]nodev1.ServerService {
 	units := map[string]nodev1.ServerService{
 		"innkeeper-edge.service": nodev1.ServerService_SERVER_SERVICE_EDGE,
+		filterSocket:             nodev1.ServerService_SERVER_SERVICE_ATTACK_FILTER,
 		mariadb.Service:          nodev1.ServerService_SERVER_SERVICE_MARIADB,
 		powerdns.Service:         nodev1.ServerService_SERVER_SERVICE_NAME_SERVER,
 

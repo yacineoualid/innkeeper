@@ -74,12 +74,17 @@ func TestTraffic(t *testing.T) {
 		return nil
 	}
 	_ = ask("app.test", visitor)
-	// The backend does not answer: Caddy makes the answer.
-	for _, err := range []error{caddyhttp.Error(http.StatusBadGateway, errors.New("refused")), errors.New("other")} {
-		next = func(http.ResponseWriter, *http.Request) error { return err }
-		if ask("app.test", visitor) == nil {
-			t.Error("the error got lost")
-		}
+	// The backend does not answer: the edge does. Of what it knows nothing about, Caddy
+	// makes the answer.
+	next = func(http.ResponseWriter, *http.Request) error {
+		return caddyhttp.Error(http.StatusBadGateway, errors.New("refused"))
+	}
+	if err := ask("app.test", visitor); err != nil {
+		t.Error(err)
+	}
+	next = func(http.ResponseWriter, *http.Request) error { return errors.New("other") }
+	if ask("app.test", visitor) == nil {
+		t.Error("the error got lost")
 	}
 	// It broke off in the middle of an answer that had begun well.
 	next = func(w http.ResponseWriter, _ *http.Request) error {

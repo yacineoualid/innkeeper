@@ -38,6 +38,8 @@ type signInKey struct {
 	host    string
 	network netip.Prefix
 	limit   int
+	// rule is for the passwords of a site's rules, which are counted apart.
+	rule bool
 }
 
 func newSignIns() *signIns { return &signIns{now: time.Now, tries: map[signInKey]*[]time.Time{}} }
@@ -75,8 +77,23 @@ func (s *signIns) begin(r *http.Request, webmail bool) (done func(status int), w
 	if limit == 0 || err != nil {
 		return nil, 0
 	}
-	k := signInKey{host: normalise(r.Host), network: network(from.Addr()), limit: limit}
-	now := s.now()
+	undo, wait := s.try(signInKey{host: normalise(r.Host), network: network(from.Addr()), limit: limit})
+	if undo == nil || limit == maxXMLRPC {
+		return nil, wait
+	}
+	return func(status int) {
+		// WordPress and Roundcube send whoever signed in to another page, and show the
+		// form again to others.
+		if status >= 300 && status < 400 || status >= 500 {
+			undo()
+		}
+	}, 0
+}
+
+// try counts an attempt, unless there were too many: then it returns how long to wait.
+// undo takes it back, once it went well. It is nil if there is no room to count.
+func (s *signIns) try(k signInKey) (undo func(), wait time.Duration) {
+	limit, now := k.limit, s.now()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if len(s.tries) >= maxSignInKeys || now.Sub(s.swept) >= signInWindow {
@@ -95,18 +112,11 @@ func (s *signIns) begin(r *http.Request, webmail bool) (done func(status int), w
 		return nil, max((*t)[len(*t)-limit].Add(signInWindow).Sub(now), time.Second)
 	}
 	*t = append(*t, now)
-	if limit == maxXMLRPC {
-		return nil, 0
-	}
-	return func(status int) {
-		// WordPress and Roundcube send whoever signed in to another page, and show the
-		// form again to others.
-		if status >= 300 && status < 400 || status >= 500 {
-			s.mu.Lock()
-			defer s.mu.Unlock()
-			if i := slices.Index(*t, now); i >= 0 {
-				*t = slices.Delete(*t, i, i+1)
-			}
+	return func() {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		if i := slices.Index(*t, now); i >= 0 {
+			*t = slices.Delete(*t, i, i+1)
 		}
 	}, 0
 }
