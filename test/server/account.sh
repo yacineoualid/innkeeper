@@ -33,7 +33,7 @@
 #   account.sh guard-fail|guard-forge|guard-attacks|guard-trust|guard-banned|guard-ends|guard-unban|wordpress-guess NAME UID ...  sign-ins that fail: see guard.sh
 #   account.sh restore-change|restore-watch|restore-back|restore-beside|restore-swap|restore-app-change|restore-app-back|whole-before|whole-watch|whole-after NAME UID ...  backups put back: see restore.sh
 #   account.sh dns-world|dns-lead|dns-answers|dns-certificate|dns-signed|dns-unsigned|dns-copy|dns-copied|dns-attacks|dns-flood|dns-lost|dns-end NAME UID ...  the name server for the projects' domains: see dns.sh
-#   account.sh post-world|post-early|post-in|post-full|post-programs|post-signed|post-forward|post-projects|post-spam|post-spammer|post-freed|post-reports|post-listed|post-webmail|post-arrived|post-settings|post-away|post-end NAME UID ...  the mail server for the projects' domains: see post.sh
+#   account.sh post-world|post-early|post-in|post-full|post-programs|post-signed|post-first|post-forward|post-projects|post-spam|post-spammer|post-freed|post-reports|post-listed|post-webmail|post-arrived|post-settings|post-away|post-end NAME UID ...  the mail server for the projects' domains: see post.sh
 #   account.sh share-visitors|share-memory|share-limits|share-databases|share-neighbours|share-mail NAME UID ...  one project cannot take the server from the others: see share.sh
 #   account.sh server-kit|server-lost|server-back|server-refuses NAME UID ...  the server lost, and rebuilt from its backups: see rebuild.sh
 #
@@ -265,7 +265,7 @@ hostile-plant | hostile-check | bucket-start | bucket-thief | bucket-back)
 share-visitors | share-memory | share-limits | share-databases | share-neighbours | share-mail)
 	exec bash "$(dirname "$0")/share.sh" "$@"
 	;;
-post-world | post-early | post-in | post-full | post-programs | post-signed | post-forward | post-projects | post-attacks | post-spam | post-spammer | post-freed | post-reports | post-listed | post-webmail | post-arrived | post-php | post-container | post-relay | post-guess | post-keep | post-lose | post-regained | post-whole | post-settings | post-away | post-end)
+post-world | post-early | post-in | post-full | post-programs | post-signed | post-first | post-forward | post-projects | post-attacks | post-spam | post-spammer | post-freed | post-reports | post-listed | post-webmail | post-arrived | post-php | post-container | post-relay | post-guess | post-keep | post-lose | post-regained | post-whole | post-settings | post-away | post-end)
 	exec bash "$(dirname "$0")/post.sh" "$@"
 	;;
 dns-world | dns-lead | dns-answers | dns-certificate | dns-signed | dns-unsigned | dns-copy | dns-copied | dns-attacks | dns-flood | dns-lost | dns-end)

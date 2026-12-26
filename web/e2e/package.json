@@ -8,6 +8,7 @@
   "scripts": {
     "e2e": "playwright test first-server",
     "exit": "playwright test exit",
+    "host": "playwright test host",
     "typecheck": "tsc -p ."
   },
   "devDependencies": {

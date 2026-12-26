@@ -40,6 +40,7 @@ make dev-setup-url    # a new setup link for the dev web app
 make storybook        # the component catalogue on 127.0.0.1:6006
 make e2e              # the browser test against an installed Innkeeper (docs/testing.md)
 make exit-check       # the exit check against a new server, with its setup link (docs/testing.md)
+make host-check       # P2's exit check: the first customer (docs/testing.md)
 ```
 
 - Go: the toolchain is pinned in `go.mod`; the Makefile sets `GOTOOLCHAIN=go1.27.5`. Outside make, export it too.

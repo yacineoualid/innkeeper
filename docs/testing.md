@@ -181,6 +181,39 @@ It creates the owner's account with a passkey that is lost when the test ends. S
 | `IK_IMAGES` | Where Docker's official images come from: `public.ecr.aws/docker/library` by default, for Docker Hub lets an address without a login download only a few an hour. That registry has a limit too, by the month, which GitHub's machines reach together. Docker Hub's does not apply to them, so the server checks use `docker.io/library` |
 | `IK_CHROMIUM` | A Chromium to use instead of the one Playwright installs |
 
+## The exit check of P2
+
+`web/e2e/tests/host.spec.ts` is the exit check of P2 ([the plan](p2-plan.md), [ADR-0043](adr/0043-the-exit-check-of-p2-and-v0.2.md)), on a new server of its own. It goes the way of the guide [Your first customer](admin/first-customer.md), as the host in one browser and as the customer in another: name servers, plans, a customer with a place, their project, their domain from another provider, WordPress, and a mailbox. `dns.sh` and `post.sh` play the internet around the server. `post.sh post-first` then brings the first message and takes one out, and asks a spam filter what SPF, DKIM and DMARC say of it. The run's summary has the time of each part.
+
+To run it on a server of your own, which you delete afterwards, copy a checkout with the packages in `dist` there, and [Pebble](#on-a-test-server), and install:
+
+```bash
+sudo test/server/server.sh install-named dist
+```
+
+It prints the setup link. The next command prints what the browser has to trust:
+
+```bash
+sudo test/server/server.sh trust
+```
+
+Open a tunnel from your computer:
+
+```bash
+ssh -L 9443:localhost:443 root@SERVER
+```
+
+Then run the check in your checkout, with the path of the one on the server:
+
+```bash
+IK_SETUP_URL='https://panel.innkeeper.test/setup#token=…' IK_TRUST='…' IK_HTTPS_AT=127.0.0.1:9443 IK_PUBLIC_IPV4=192.0.2.10 \
+  IK_SYSTEM_CHECK='ssh root@SERVER /root/ik/test/server/account.sh' make host-check
+```
+
+The other variables are those of the exit check.
+
+**What no made-up internet shows** is whether the big providers take your server's mail. For that, install the pre-release on a rented server with a name, reverse DNS and port 25 open, go the way of [the guide](admin/first-customer.md) by hand, and write from the new mailbox to addresses at Google, at Microsoft and at one more. Their page for a message ("Show original", "View message source") has the results for SPF, DKIM and DMARC.
+
 ## The scripts
 
 | Script | Runs on | What it does |
@@ -201,7 +234,7 @@ It creates the owner's account with a passkey that is lost when the test ends. S
 | `test/server/numbers.sh` | the server, as root | something for the charts to show: `numbers-busy` (a program of a project's that uses a processor) and `numbers-visits` (visits to a site, good and bad, and some that must not count) |
 | `test/server/alerts.sh` | the server, as root | what Innkeeper has to tell of: `alert-break` (a site that answers 500), `alert-disk` (a small disk that is 92% full), `alert-mend`, and `watchdog-start` and `watchdog-called` (a watchdog, and what it was sent) |
 | `test/server/dns.sh` | the server, as root | the name server for the projects' domains: `dns-world` (makes the rest of the internet's DNS beside the server), `dns-lead` (other name servers at the registry), `dns-answers` (what another network is told), `dns-certificate` (a site as a visitor from there sees it), `dns-signed` and `dns-unsigned` (the registry gets the domain's key, or loses it), `dns-copy` and `dns-copied` (NSD copies the domain), `dns-attacks`, `dns-flood`, `dns-lost` (its files are lost) and `dns-end` |
-| `test/server/post.sh` | the server, as root | the mail server for the projects' domains ([ADR-0037](adr/0037-mailboxes.md)), beside `dns.sh`'s network, with another provider's mail server and a mail program of its own (`postworld.py`): `post-early` (the mail leads elsewhere yet), `post-in` and `post-full` (what comes in, and what is refused), `post-programs` (IMAP, POP3 and sending, with the edge's certificate), `post-signed` (the signature, checked by a program that is not Innkeeper's), `post-forward` (and a report of failure that finds its way back), `post-projects`, `post-php` and `post-container` (what sites and apps send, a contact form, and what a project must not reach), `post-relay` (through `mail.sh`'s relay), `post-spam` (what is refused, what goes into Junk, and what the filter learns), `post-spammer` and `post-freed` (a project that writes to many who are not there, and is let go again), `post-reports` (another provider's report about a domain), `post-listed` (Spamhaus has the server's address on its list), `post-webmail` (signing in, rules, ten wrong passwords, and what code in a project's webmail does not reach), `post-arrived` (a message from webmail, signed), `post-guess` (30 wrong passwords), `post-attacks` (what must not be possible), `post-keep`, `post-lose`, `post-regained` and `post-whole` (mail in the backups), `post-settings` (for Thunderbird, iPhones and people), `post-away` |
+| `test/server/post.sh` | the server, as root | the mail server for the projects' domains ([ADR-0037](adr/0037-mailboxes.md)), beside `dns.sh`'s network, with another provider's mail server and a mail program of its own (`postworld.py`): `post-early` (the mail leads elsewhere yet), `post-in` and `post-full` (what comes in, and what is refused), `post-programs` (IMAP, POP3 and sending, with the edge's certificate), `post-signed` (the signature, checked by a program that is not Innkeeper's), `post-first` (the first message in and out, and what SPF, DKIM and DMARC say of it), `post-forward` (and a report of failure that finds its way back), `post-projects`, `post-php` and `post-container` (what sites and apps send, a contact form, and what a project must not reach), `post-relay` (through `mail.sh`'s relay), `post-spam` (what is refused, what goes into Junk, and what the filter learns), `post-spammer` and `post-freed` (a project that writes to many who are not there, and is let go again), `post-reports` (another provider's report about a domain), `post-listed` (Spamhaus has the server's address on its list), `post-webmail` (signing in, rules, ten wrong passwords, and what code in a project's webmail does not reach), `post-arrived` (a message from webmail, signed), `post-guess` (30 wrong passwords), `post-attacks` (what must not be possible), `post-keep`, `post-lose`, `post-regained` and `post-whole` (mail in the backups), `post-settings` (for Thunderbird, iPhones and people), `post-away` |
 | `test/server/second.sh` | where `vm.sh` runs | a second, small machine beside the first, on a network that both share: `boot` starts it, `join` has it join as a name server, `same` compares what both say of a domain |
 | `test/server/share.sh` | the server, as root | one project cannot take the server from the others: `share-visitors` (many visitors on a slow page), `share-memory` (all projects together keep to their part of the memory) and `share-limits` (the disk's and the network's limits, port 25 and new connections, from a network beside the server) and `share-databases` (long questions to both database servers, and connections), `share-neighbours` (a noisy neighbour of each kind beside a page that must stay fast, with the times in the report) and `share-mail` (port 25 of another server, from a container) |
 | `test/server/firewall.sh` | the server, as root | the server as seen from another network, a network namespace beside it: `outside-start`, `outside-reach` (which ports answer and which do not), `outside-wait`, and `firewall-agent`, `firewall-flush` and `firewall-off` (the agent stopped, the rules taken away, the firewall turned off on the server) |

@@ -38,6 +38,7 @@ Email and DNS hosting, more than one server for projects, moving accounts from c
 | Guide | What it covers |
 |---|---|
 | [Your first server](docs/admin/first-server.md) | From an empty server to WordPress, Laravel, a Node.js app and a Compose app |
+| [Your first customer](docs/admin/first-customer.md) | From there to a customer with a website and mail on their own domain |
 | [What "alpha" means](docs/alpha.md) | What you can count on, what may change, what is missing, and how to update |
 | [Installation](docs/admin/installation.md) | The installer: getting and checking it, the panel's address, other servers, answers in a file and upgrades |
 | [Setup and Settings](docs/admin/setup-and-settings.md) | The setup questions, profiles, the Settings page and emails |
