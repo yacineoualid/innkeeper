@@ -1,6 +1,6 @@
 # 0045. Products, prices, and who sells them
 
-- **Status**: Proposed
+- **Status**: Proposed (decided by the owner on 2026-12-26, accepted with its merge)
 - **Date**: 2026-12-26
 
 ## Context
@@ -81,7 +81,7 @@ What exists:
 25. **The whole contract as a stranger** (P2) covers the new methods. A customer never reads another's price, nor that somebody else has one.
 26. **The browser test**: a host fills in who sells, makes a product in two currencies with an extra, gives it to a customer, raises the price for new ones, and the customer sees the old one, makes a project in it, and agrees to the terms.
 
-## Questions for the owner
+## Questions for the owner (decided as recommended, 2026-12-26)
 
 | | Question | Options | Recommended |
 |---|---|---|---|
