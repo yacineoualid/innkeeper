@@ -2344,6 +2344,16 @@ test("signs the domain, and has a name server elsewhere copy it", async () => {
   await expect(changes).toHaveCount(0);
   systemCheck("dns-answers", account, uid, "_dmarc.moved.iktest", "TXT", "none");
   systemCheck("dns-copied", account, uid, moved.domain);
+  // Whoever sends mail for the domain counts on the record: it comes back.
+  await records.getByRole("button", { name: "Add a record" }).click();
+  const form = page.getByRole("dialog", { name: "Add a record" });
+  await form.getByLabel("Type").selectOption("TXT");
+  await form.getByLabel("Name", { exact: true }).fill("_dmarc.moved.iktest");
+  await form.getByLabel("Text", { exact: true }).fill("v=DMARC1; p=reject");
+  await form.getByRole("button", { name: "Add", exact: true }).click();
+  await changes.getByRole("button", { name: "Save" }).click();
+  await expect(changes).toHaveCount(0);
+  systemCheck("dns-answers", account, uid, "_dmarc.moved.iktest", "TXT", '"v=DMARC1; p=reject"');
 });
 
 test("has a second name server join, which answers the same", async () => {
