@@ -44,6 +44,11 @@ service BackupService {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "hosting.manage";
   }
+  // ListBackupMailboxes returns the mailboxes that are in a backup.
+  rpc ListBackupMailboxes(ListBackupMailboxesRequest) returns (ListBackupMailboxesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
   // CreateBackupDownload returns a link to download a part of a backup: a file
   // as it is, a folder or a volume as a ZIP archive, and a database as SQL,
   // compressed with gzip. It works once, for a minute, in the caller's session.
@@ -433,6 +438,33 @@ message BackupVolume {
   uint64 bytes = 2;
 }
 
+message ListBackupMailboxesRequest {
+  string backup_id = 1 [(innkeeper.options.v1.names) = NAMES_BACKUP];
+}
+
+message ListBackupMailboxesResponse {
+  repeated BackupMailbox mailboxes = 1;
+}
+
+// BackupMailbox is a mailbox in a backup.
+message BackupMailbox {
+  // Such as anna@example.com.
+  string address = 1;
+  // INBOX first, and the others by name.
+  repeated BackupMailFolder folders = 2;
+  uint64 messages = 3;
+  uint64 bytes = 4;
+  // The project has a mailbox of this address, which can get the messages.
+  bool exists = 5;
+}
+
+message BackupMailFolder {
+  // As mail programs show it, such as "Archive/2025".
+  string name = 1;
+  uint64 messages = 2;
+  uint64 bytes = 3;
+}
+
 message CreateBackupDownloadRequest {
   string backup_id = 1 [(innkeeper.options.v1.names) = NAMES_BACKUP];
   oneof part {
@@ -482,7 +514,16 @@ message RestoreItem {
     // All volumes of a container app, by the app's name. In place, the app is
     // stopped meanwhile.
     string container_app = 3;
+    // The messages that a mailbox does not have any more are added to it, whatever
+    // in_place says. Nothing in it is changed.
+    RestoreMailbox mailbox = 4;
   }
+}
+
+message RestoreMailbox {
+  string address = 1;
+  // As BackupMailFolder names it; empty for all of them.
+  string folder = 2;
 }
 
 message RestoreDatabase {
@@ -511,6 +552,8 @@ message Restore {
   string problem = 9;
   // The project was removed, and all of it was put back.
   bool whole = 10;
+  // How many messages came back into mailboxes.
+  uint64 messages = 11;
 }
 
 enum RestoreState {

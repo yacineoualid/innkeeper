@@ -624,6 +624,7 @@ type Restore struct {
 	EndedAt   *time.Time
 	Whole     bool
 	LeftOut   string
+	Messages  int64
 }
 
 type ServerSample struct {

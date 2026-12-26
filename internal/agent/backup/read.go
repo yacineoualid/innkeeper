@@ -67,6 +67,7 @@ const (
 	InFiles     = insideFiles
 	InDatabases = insideDatabases
 	InVolumes   = "/" + volumesDir
+	InMail      = insideMail
 	inServer    = insideConfig + "/" + ServerFile
 )
 
@@ -268,7 +269,7 @@ func (s Source) checkPath(p string) error {
 	if path.Clean(p) != p || strings.ContainsRune(p, 0) {
 		return errors.New("the path is not clean")
 	}
-	tops := []string{InFiles, InDatabases, InVolumes, insideConfig}
+	tops := []string{InFiles, InDatabases, InVolumes, InMail, insideConfig}
 	if s.Account == Own {
 		tops = []string{insideOwn}
 	}

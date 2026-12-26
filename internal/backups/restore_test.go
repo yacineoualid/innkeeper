@@ -28,6 +28,7 @@ import (
 type restoring struct {
 	listed  []*agentv1.ListBackupFilesRequest
 	files   []*agentv1.BackupFile
+	mail    []*agentv1.BackupMailbox
 	started []*agentv1.StartRestoreRequest
 	// refuse answers all of it with an error, if set.
 	refuse  *agentv1.AgentError
@@ -45,6 +46,8 @@ func (s *server) answerRestore(req *agentv1.AgentRequest) (*agentv1.AgentRespons
 	case req.GetListBackupFiles() != nil:
 		r.listed = append(r.listed, req.GetListBackupFiles())
 		return &agentv1.AgentResponse{Result: &agentv1.AgentResponse_ListBackupFiles{ListBackupFiles: &agentv1.ListBackupFilesResponse{Files: r.files}}}, nil
+	case req.GetListBackupMailboxes() != nil:
+		return &agentv1.AgentResponse{Result: &agentv1.AgentResponse_ListBackupMailboxes{ListBackupMailboxes: &agentv1.ListBackupMailboxesResponse{Mailboxes: r.mail}}}, nil
 	case req.GetStartRestore() != nil:
 		r.started = append(r.started, req.GetStartRestore())
 		return &agentv1.AgentResponse{Result: &agentv1.AgentResponse_StartRestore{StartRestore: &agentv1.StartRestoreResponse{}}}, nil
@@ -322,6 +325,101 @@ func TestRestoreContainerApp(t *testing.T) {
 	// Beside, one that is gone comes back too.
 	if _, err := h.restore(b, false, appItem("gone"), file("")); err != nil {
 		t.Error(err)
+	}
+}
+
+func mailItem(address, folder string) *backupv1.RestoreItem {
+	return &backupv1.RestoreItem{Item: &backupv1.RestoreItem_Mailbox{Mailbox: &backupv1.RestoreMailbox{Address: address, Folder: folder}}}
+}
+
+// addMailbox gives a project a mailbox, whose ID it returns.
+func (h *harness) addMailbox(project, name, domain string) string {
+	h.t.Helper()
+	var id string
+	if err := h.st.Pool().QueryRow(bg, `WITH d AS (INSERT INTO mail_domains (account_id, name, selector, public_key, private_key, created_at, updated_at)
+			VALUES ($1, $3, 'ik1', 'p', 'x', $4, $4) ON CONFLICT DO NOTHING RETURNING id)
+		INSERT INTO mailboxes (domain_id, name, size_bytes, created_at) SELECT id, $2, 1073741824, $4 FROM d RETURNING id`, project, name, domain, h.now).Scan(&id); err != nil {
+		h.t.Fatal(err)
+	}
+	return id
+}
+
+func TestRestoreMailbox(t *testing.T) {
+	h, sv, p, b := withBackup(t)
+	id := h.addMailbox(p, "anna", "example.com")
+	h.addMailbox(h.addProject("bob", h.node, 1), "bob", "bob.example")
+	for name, tc := range map[string]struct {
+		items []*backupv1.RestoreItem
+		want  string
+	}{
+		"one that is gone":    {[]*backupv1.RestoreItem{mailItem("bert@example.com", "")}, "the project has no mailbox bert@example.com: add it first"},
+		"another project's":   {[]*backupv1.RestoreItem{mailItem("bob@bob.example", "")}, "has no mailbox bob@bob.example"},
+		"twice":               {[]*backupv1.RestoreItem{mailItem("anna@example.com", ""), mailItem("anna@example.com", "")}, "as a whole, or some of its folders"},
+		"all and a folder":    {[]*backupv1.RestoreItem{mailItem("anna@example.com", ""), mailItem("anna@example.com", "Sent")}, "as a whole, or some of its folders"},
+		"a folder and all":    {[]*backupv1.RestoreItem{mailItem("anna@example.com", "Sent"), mailItem("anna@example.com", "")}, "as a whole, or some of its folders"},
+		"a name of two lines": {[]*backupv1.RestoreItem{mailItem("anna@example.com", "a\nb")}, "folder is not valid"},
+	} {
+		if _, err := h.restore(b, false, tc.items...); connect.CodeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	// Nothing of it changes, so no backup has to be made first.
+	r, err := h.restore(b, true, mailItem("anna@example.com", "INBOX"), mailItem("anna@example.com", "Old/Entwürfe"))
+	if err != nil || r.GetInPlace() {
+		t.Fatalf("%v, %v", r, err)
+	}
+	h.step()
+	if len(sv.restoring.started) != 1 {
+		t.Fatalf("started %v", sv.restoring.started)
+	}
+	if m := sv.restoring.started[0].GetItems()[1].GetMailbox(); m.GetTo() != id || m.GetFolder() != "Old/Entwürfe" || m.GetAddress() != "anna@example.com" {
+		t.Errorf("the server was asked for %v", m)
+	}
+	sv.restoring.result = &agentv1.RestoreResult{Messages: 12}
+	h.step()
+	h.wantRestored(p, "succeeded")
+	if r := h.list(p).GetRestores()[0]; r.GetMessages() != 12 || r.GetItems()[0].GetMailbox().GetFolder() != "INBOX" {
+		t.Errorf("listed %v", r)
+	}
+	var what string
+	if err := h.st.Pool().QueryRow(bg, "SELECT details->>'what' FROM audit_events WHERE action = 'backup.restore_started'").Scan(&what); err != nil || what != "mail of anna@example.com in INBOX, mail of anna@example.com in Old/Entwürfe" {
+		t.Errorf("audited %q, %v", what, err)
+	}
+	// One that goes before the server begins.
+	sv.restoring.offline = true
+	if _, err := h.restore(b, false, mailItem("anna@example.com", "")); err != nil {
+		t.Fatal(err)
+	}
+	h.step()
+	h.exec("DELETE FROM mailboxes WHERE id = $1", id)
+	sv.restoring.offline = false
+	h.step()
+	if got := h.restored(p); !strings.HasPrefix(got, "failed: The mailbox anna@example.com was removed meanwhile, so nothing was changed.") {
+		t.Errorf("without its mailbox: %s", got)
+	}
+}
+
+func TestListBackupMailboxes(t *testing.T) {
+	h, sv, p, b := withBackup(t)
+	h.addMailbox(p, "anna", "example.com")
+	sv.restoring.mail = []*agentv1.BackupMailbox{
+		{Address: "anna@example.com", Messages: 3, Bytes: 11, Folders: []*agentv1.BackupMailFolder{{Name: "INBOX", Messages: 2, Bytes: 6}, {Name: "Sent", Messages: 1, Bytes: 5}}},
+		{Address: "gone@example.com", Folders: []*agentv1.BackupMailFolder{{Name: "INBOX"}}},
+	}
+	l, err := h.svc.ListBackupMailboxes(h.owner, &backupv1.ListBackupMailboxesRequest{BackupId: b})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, m := range l.GetMailboxes() {
+		got = append(got, fmt.Sprintf("%s %v %d %d %d", m.GetAddress(), m.GetExists(), m.GetMessages(), m.GetBytes(), len(m.GetFolders())))
+	}
+	if s := strings.Join(got, "; "); s != "anna@example.com true 3 11 2; gone@example.com false 0 0 1" {
+		t.Errorf("listed %s", s)
+	}
+	sv.restoring.refuse = &agentv1.AgentError{Code: agentv1.AgentError_CODE_UNSUPPORTED}
+	if _, err := h.svc.ListBackupMailboxes(h.owner, &backupv1.ListBackupMailboxesRequest{BackupId: b}); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+		t.Errorf("an old agent: %v", err)
 	}
 }
 

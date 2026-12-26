@@ -74,7 +74,7 @@ check_server_lost() {
 		done
 		# The engines too: one that still ran would write into the files of the
 		# next that has its folder.
-		systemctl stop 'postgresql*' 'mariadb*' apache2 httpd || true
+		systemctl stop 'postgresql*' 'mariadb*' apache2 httpd postfix dovecot || true
 		pkill -KILL -u postgres || true
 		pkill -KILL -u mysql || true
 		for u in $(server_accounts); do
@@ -93,9 +93,9 @@ check_server_lost() {
 	fi
 	{
 		find /home/.innkeeper -mindepth 1 -maxdepth 1 -exec rm -rf --one-file-system {} + || true
-		gone 'innkeeper*' 'mariadb-server*' 'MariaDB-server*' 'apache2*' 'libapache2*' 'httpd*' 'php*' 'postgresql*'
+		gone 'innkeeper*' 'mariadb-server*' 'MariaDB-server*' 'apache2*' 'libapache2*' 'httpd*' 'php*' 'postgresql*' 'postfix*' 'dovecot*'
 		rm -rf --one-file-system /etc/innkeeper /var/lib/innkeeper /opt/innkeeper /run/innkeeper /var/cache/innkeeper-backup /var/lib/mysql /etc/mysql /etc/my.cnf.d/innkeeper.cnf \
-			/var/lib/postgresql /etc/postgresql /var/lib/pgsql /etc/apache2 /etc/httpd /etc/php /etc/opt/remi /var/log/innkeeper \
+			/var/lib/postgresql /etc/postgresql /var/lib/pgsql /etc/apache2 /etc/httpd /etc/php /etc/opt/remi /var/log/innkeeper /etc/postfix /etc/dovecot \
 			/etc/ssh/sshd_config.d/00-innkeeper.conf
 		systemctl daemon-reload
 		systemctl reset-failed

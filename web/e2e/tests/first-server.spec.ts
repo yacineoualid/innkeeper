@@ -109,6 +109,8 @@ let pgPassword = "";
 const moved = { domain: "moved.iktest", site: "moved" };
 // Its mail: a mailbox with a password that Innkeeper makes, and a small one.
 const mail = { box: "anna", password: "", small: "bert", smallPassword: "correct horse battery" };
+/** What post.sh is asked of the mailbox. */
+const mailbox = () => [account, uid, moved.domain, mail.box, mail.password] as const;
 const app = { name: "api", site: "app", domain: "app.innkeeper.test", prefix: "/api" };
 const pythonApp = "open";
 const processFolder = "apps/check";
@@ -2452,7 +2454,7 @@ test("has mailboxes under the domain, and lets its mail come here", async () => 
 test("takes, keeps and sends mail, and no more than it should", async () => {
   test.skip(!mail.password, "there are no mailboxes");
   test.setTimeout(20 * 60_000);
-  const at = [account, uid, moved.domain, mail.box, mail.password] as const;
+  const at = mailbox();
   systemCheck("post-programs", ...at);
   systemCheck("post-in", ...at);
   systemCheck("post-forward", account, uid, moved.domain);
@@ -2593,6 +2595,7 @@ test("backs the project up to a directory chosen in Settings", async () => {
   await openProject("Backups");
   await expect(backups.getByText(backupDirectory)).toBeVisible();
   await expect(backups.getByRole("switch", { name: "Back up every night" })).toBeChecked();
+  if (mail.password) systemCheck("post-keep", ...mailbox());
   await backups.getByRole("button", { name: "Back up now" }).click();
   const first = backups.getByRole("list", { name: "Backups" }).getByRole("listitem").first();
   await expect(first.getByText("Done", { exact: true })).toBeVisible({ timeout: 5 * 60_000 });
@@ -2760,6 +2763,31 @@ test("puts files and databases of the backup back", async () => {
   } finally {
     systemCheck("restore-swap", account, uid, site.name, victim.account, "end");
   }
+});
+
+test("puts the messages back that somebody lost", async () => {
+  test.skip(!backedUp || !mail.password, "there is no backup with mail");
+  test.setTimeout(4 * 60_000);
+  systemCheck("post-lose", ...mailbox());
+  await openProject("Backups");
+  const backups = card("Backups");
+  await backups
+    .getByRole("listitem")
+    .filter({ hasText: "By hand" })
+    .getByRole("button", { name: /^Look inside/ })
+    .first()
+    .click();
+  const address = `${mail.box}@${moved.domain}`;
+  await backups.getByRole("checkbox", { name: address }).check({ timeout: 60_000 });
+  await backups.getByRole("button", { name: `Folders of ${address}` }).click();
+  await expect(backups.getByRole("checkbox", { name: "Old/Entwürfe" })).toBeChecked();
+  await expect(backups.getByText("3 messages, 255 B")).toBeVisible();
+  await expect(backups.getByRole("radio", { name: "In place of what is there" })).toHaveCount(0);
+  await backups.getByRole("button", { name: "Put back" }).click();
+  const back = backups.getByRole("region", { name: "Put back" }).getByRole("listitem").first();
+  await expect(back).toContainText(`the mail of ${address}`);
+  await expect(back.getByText("3 messages came back.")).toBeVisible({ timeout: 2 * 60_000 });
+  systemCheck("post-regained", ...mailbox());
 });
 
 test("downloads parts of the backup", async () => {
@@ -3302,6 +3330,7 @@ test("removes the project after a last backup, and puts it back as it was", asyn
     systemCheck("whole-watch", account, uid, "end", box.name, ...domains);
   }
   systemCheck("whole-after", account, uid, box.name, ...domains);
+  if (mail.password) systemCheck("post-whole", ...mailbox());
   await openProject("Backups");
   const put = card("Backups").getByRole("region", { name: "Put back" }).getByRole("listitem");
   await expect(put.first()).toContainText("the whole project");
@@ -3370,6 +3399,7 @@ test("rebuilds the lost server from its backups, with the recovery kit", async (
     await expect(accountItem(project).getByText("Ready", { exact: true })).toBeVisible();
   }
   systemCheck("whole-after", account, uid, box.name, ...domains);
+  if (mail.password) systemCheck("post-whole", ...mailbox());
   await openProject("Backups");
   const put = card("Backups").getByRole("region", { name: "Put back" }).getByRole("listitem");
   await expect(put.first()).toContainText("the whole project");

@@ -37,6 +37,8 @@ BindReadOnlyPaths=/var/lib/innkeeper/backup/%i/config:/config:norbind
 BindReadOnlyPaths=-/var/lib/innkeeper/backup/%i/databases:/databases:norbind
 BindReadOnlyPaths=-/run/innkeeper/backupvolumes/%i:/containers:norbind
 BindPaths=/var/lib/innkeeper/backup/%i/out:/out:norbind
+# Its mail (ADR-0037), which belongs to a user of its own.
+BindReadOnlyPaths=-/home/.innkeeper/mail/%i:/mail:norbind
 # The project's folder where backups go, if that is a directory of the server.
 BindPaths=-/var/lib/innkeeper/backup/%i/repository:/repository:norbind
 BindReadOnlyPaths=/usr/bin/innkeeperd /opt/innkeeper/tools

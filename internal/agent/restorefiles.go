@@ -573,7 +573,7 @@ func (j *restoreJob) putFiles(ctx context.Context) error {
 	}
 	for n, i := range j.req.GetItems() {
 		item := &j.st.Items[n]
-		if i.GetDatabase() != nil || item.Stage == itemDone {
+		if i.GetDatabase() != nil || i.GetMailbox() != nil || item.Stage == itemDone {
 			continue
 		}
 		if err := ctx.Err(); err != nil {
@@ -689,7 +689,7 @@ const replaced = "-before"
 
 // nameFolder gives the gathered files' folder its name in the home.
 func (j *restoreJob) nameFolder() error {
-	if !slices.ContainsFunc(j.req.GetItems(), func(i *agentv1.RestoreItem) bool { return i.GetDatabase() == nil }) {
+	if !slices.ContainsFunc(j.req.GetItems(), func(i *agentv1.RestoreItem) bool { return i.GetDatabase() == nil && i.GetMailbox() == nil }) {
 		return nil
 	}
 	home, err := openTop(j.home())
@@ -724,7 +724,7 @@ func (j *restoreJob) nameFolder() error {
 func (j *restoreJob) removeFetched() error {
 	var errs []error
 	for n, i := range j.req.GetItems() {
-		if i.GetDatabase() != nil {
+		if i.GetDatabase() != nil || i.GetMailbox() != nil {
 			continue
 		}
 		if j.st.Items[n].App == "" {

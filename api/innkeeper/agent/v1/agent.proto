@@ -483,6 +483,7 @@ message AgentRequest {
     StartUpdateRequest start_update = 45;
     ReadUpdateRequest read_update = 46;
     CloseDatabaseToolRequest close_database_tool = 47;
+    ListBackupMailboxesRequest list_backup_mailboxes = 48;
   }
 }
 
@@ -528,6 +529,7 @@ message AgentResponse {
     StartUpdateResponse start_update = 45;
     ReadUpdateResponse read_update = 46;
     CloseDatabaseToolResponse close_database_tool = 47;
+    ListBackupMailboxesResponse list_backup_mailboxes = 48;
   }
 }
 
@@ -1997,6 +1999,35 @@ enum BackupFileType {
   BACKUP_FILE_TYPE_OTHER = 4;
 }
 
+// ListBackupMailboxesRequest asks which mailboxes are in a backup (ADR-0037,
+// decision 22).
+message ListBackupMailboxesRequest {
+  BackupSource source = 1;
+}
+
+message ListBackupMailboxesResponse {
+  // By address.
+  repeated BackupMailbox mailboxes = 1;
+}
+
+// BackupMailbox is a mailbox in a backup.
+message BackupMailbox {
+  // Such as anna@example.com.
+  string address = 1;
+  // INBOX first, and the others by name. There are at most 200.
+  repeated BackupMailFolder folders = 2;
+  // Of all of its folders.
+  uint64 messages = 3;
+  uint64 bytes = 4;
+}
+
+message BackupMailFolder {
+  // As mail programs show it, such as "Archive/2025".
+  string name = 1;
+  uint64 messages = 2;
+  uint64 bytes = 3;
+}
+
 // StartRestoreRequest asks to put parts of a backup back. The restore goes on
 // by itself, also when the agent restarts; ReadRestore tells how it does.
 // Asked again with the same ID, nothing new starts. While the project is being
@@ -2032,7 +2063,19 @@ message RestoreItem {
     // the app has now are put back, and the app is stopped meanwhile; beside,
     // all of them go into the folder container-data/<app> of the new folder.
     string container_app = 3;
+    // Mail goes neither beside nor in the place of what is there: the messages that
+    // the mailbox does not have are added.
+    RestoreMailbox mailbox = 4;
   }
+}
+
+message RestoreMailbox {
+  // Its address in the backup.
+  string address = 1;
+  // A folder as BackupMailFolder names it; empty for all of them.
+  string folder = 2;
+  // The ID of the mailbox that gets the messages, in the desired state.
+  string to = 3;
 }
 
 message RestoreDatabase {
@@ -2069,6 +2112,8 @@ message RestoreResult {
   // What could not be made again, such as a view that names a table that is
   // gone, as sentences.
   string missing = 3;
+  // How many messages came back into mailboxes.
+  uint64 messages = 4;
 }
 
 // DeleteRepositoryRequest asks to delete all backups of a project that is not

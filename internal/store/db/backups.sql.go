@@ -367,16 +367,17 @@ func (q *Queries) FinishBackup(ctx context.Context, arg FinishBackupParams) (int
 }
 
 const finishRestore = `-- name: FinishRestore :execrows
-UPDATE restores SET state = $1, problem = $2, folder = $3, ended_at = $4::timestamptz
-WHERE id = $5 AND state IN ('waiting', 'running')
+UPDATE restores SET state = $1, problem = $2, folder = $3, messages = $4, ended_at = $5::timestamptz
+WHERE id = $6 AND state IN ('waiting', 'running')
 `
 
 type FinishRestoreParams struct {
-	State   string
-	Problem string
-	Folder  string
-	Now     time.Time
-	ID      uuid.UUID
+	State    string
+	Problem  string
+	Folder   string
+	Messages int64
+	Now      time.Time
+	ID       uuid.UUID
 }
 
 func (q *Queries) FinishRestore(ctx context.Context, arg FinishRestoreParams) (int64, error) {
@@ -384,6 +385,7 @@ func (q *Queries) FinishRestore(ctx context.Context, arg FinishRestoreParams) (i
 		arg.State,
 		arg.Problem,
 		arg.Folder,
+		arg.Messages,
 		arg.Now,
 		arg.ID,
 	)
@@ -553,7 +555,7 @@ func (q *Queries) InsertBackupRepository(ctx context.Context, arg InsertBackupRe
 const insertRestore = `-- name: InsertRestore :one
 INSERT INTO restores (account_id, backup_id, backup_at, in_place, whole, items, folder, before_id, left_out, state, created_by, created_at)
 VALUES ($1, $2::uuid, $3, $4, $5, $6, $7, $8, $9, 'waiting', $10, $11)
-RETURNING id, account_id, backup_id, backup_at, in_place, items, folder, before_id, state, problem, created_by, created_at, started_at, ended_at, whole, left_out
+RETURNING id, account_id, backup_id, backup_at, in_place, items, folder, before_id, state, problem, created_by, created_at, started_at, ended_at, whole, left_out, messages
 `
 
 type InsertRestoreParams struct {
@@ -602,6 +604,7 @@ func (q *Queries) InsertRestore(ctx context.Context, arg InsertRestoreParams) (R
 		&i.EndedAt,
 		&i.Whole,
 		&i.LeftOut,
+		&i.Messages,
 	)
 	return i, err
 }
@@ -687,7 +690,7 @@ func (q *Queries) ListBackups(ctx context.Context, arg ListBackupsParams) ([]Lis
 }
 
 const listRestores = `-- name: ListRestores :many
-SELECT r.id, r.account_id, r.backup_id, r.backup_at, r.in_place, r.items, r.folder, r.before_id, r.state, r.problem, r.created_by, r.created_at, r.started_at, r.ended_at, r.whole, r.left_out, COALESCE(b.state, '')::text AS before_state
+SELECT r.id, r.account_id, r.backup_id, r.backup_at, r.in_place, r.items, r.folder, r.before_id, r.state, r.problem, r.created_by, r.created_at, r.started_at, r.ended_at, r.whole, r.left_out, r.messages, COALESCE(b.state, '')::text AS before_state
 FROM restores r
 LEFT JOIN backups b ON b.id = r.before_id
 WHERE r.account_id = $1
@@ -712,6 +715,7 @@ type ListRestoresRow struct {
 	EndedAt     *time.Time
 	Whole       bool
 	LeftOut     string
+	Messages    int64
 	BeforeState string
 }
 
@@ -741,6 +745,7 @@ func (q *Queries) ListRestores(ctx context.Context, accountID uuid.UUID) ([]List
 			&i.EndedAt,
 			&i.Whole,
 			&i.LeftOut,
+			&i.Messages,
 			&i.BeforeState,
 		); err != nil {
 			return nil, err
@@ -938,7 +943,7 @@ func (q *Queries) OpenBackups(ctx context.Context) ([]OpenBackupsRow, error) {
 }
 
 const openRestores = `-- name: OpenRestores :many
-SELECT r.id, r.account_id, r.backup_id, r.backup_at, r.in_place, r.items, r.folder, r.before_id, r.state, r.problem, r.created_by, r.created_at, r.started_at, r.ended_at, r.whole, r.left_out, COALESCE(b.state, '')::text AS before_state, COALESCE(b.problem, '')::text AS before_problem,
+SELECT r.id, r.account_id, r.backup_id, r.backup_at, r.in_place, r.items, r.folder, r.before_id, r.state, r.problem, r.created_by, r.created_at, r.started_at, r.ended_at, r.whole, r.left_out, r.messages, COALESCE(b.state, '')::text AS before_state, COALESCE(b.problem, '')::text AS before_problem,
     a.name AS account_name, a.node_id, a.removed_at, n.removed_at AS node_removed_at
 FROM restores r
 JOIN hosting_accounts a ON a.id = r.account_id
@@ -965,6 +970,7 @@ type OpenRestoresRow struct {
 	EndedAt       *time.Time
 	Whole         bool
 	LeftOut       string
+	Messages      int64
 	BeforeState   string
 	BeforeProblem string
 	AccountName   string
@@ -1000,6 +1006,7 @@ func (q *Queries) OpenRestores(ctx context.Context) ([]OpenRestoresRow, error) {
 			&i.EndedAt,
 			&i.Whole,
 			&i.LeftOut,
+			&i.Messages,
 			&i.BeforeState,
 			&i.BeforeProblem,
 			&i.AccountName,

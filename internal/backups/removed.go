@@ -235,7 +235,7 @@ func (s *Service) RestoreProject(ctx context.Context, req *backupv1.RestoreProje
 }
 
 // wholeProject is all that a restore of a whole project puts back: its home,
-// its databases, and the container apps that have volumes.
+// its databases, the container apps that have volumes, and its mail.
 func wholeProject(ctx context.Context, q *db.Queries, account uuid.UUID) ([]*backupv1.RestoreItem, error) {
 	items := []*backupv1.RestoreItem{{Item: &backupv1.RestoreItem_File{File: ""}}}
 	databases, err := q.ListDatabases(ctx, account)
@@ -259,6 +259,13 @@ func wholeProject(ctx context.Context, q *db.Queries, account uuid.UUID) ([]*bac
 		if len(spec.GetVolumes()) > 0 {
 			items = append(items, &backupv1.RestoreItem{Item: &backupv1.RestoreItem_ContainerApp{ContainerApp: a.Name}})
 		}
+	}
+	boxes, err := q.ProjectMailboxes(ctx, account)
+	if err != nil {
+		return nil, err
+	}
+	for _, b := range boxes {
+		items = append(items, &backupv1.RestoreItem{Item: &backupv1.RestoreItem_Mailbox{Mailbox: &backupv1.RestoreMailbox{Address: b.Address}}})
 	}
 	return items, nil
 }

@@ -38,6 +38,14 @@
 #   post.sh post-guess NAME UID DOMAIN BOX
 #       somebody who tries 30 passwords is banned from the ports for mail programs, and
 #       can still bring mail
+#   post.sh post-keep NAME UID DOMAIN BOX PASSWORD
+#       the mailbox gets a folder with messages, read and labelled, before a backup
+#   post.sh post-lose NAME UID DOMAIN BOX PASSWORD
+#       the folder goes, a message moves to another one, and a new one comes
+#   post.sh post-regained NAME UID DOMAIN BOX PASSWORD
+#       what was lost is back, once each, and what came since is still there
+#   post.sh post-whole NAME UID DOMAIN BOX PASSWORD
+#       the project came back as a whole: mail programs know its mail again
 #   post.sh post-settings NAME UID DOMAIN BOX
 #       https://autoconfig.DOMAIN/ has the settings for mail programs, and a profile
 #   post.sh post-away NAME UID DOMAIN BOX PASSWORD
@@ -59,6 +67,8 @@ pebble_root=/var/tmp/ik-server-checks/acme/root.pem
 server=192.0.2.10 provider=198.18.53.55 visitor=198.18.53.80
 host=host1.example.com
 ports="25 465 587 993 995"
+# How the mailbox was before a backup, and before its project went.
+kept=/var/tmp/ik-server-checks/post-kept whole=/var/tmp/ik-server-checks/post-whole
 failures=0
 
 ok() { printf 'ok    %s\n' "$*"; }
@@ -71,7 +81,7 @@ die() {
 	exit 2
 }
 usage() {
-	sed -n '9,49p' "$0" >&2
+	sed -n '9,57p' "$0" >&2
 	exit 2
 }
 
@@ -369,6 +379,51 @@ post_guess() {
 	bash "$here/guard.sh" guard-banned "$name" "$uid" "$visitor" no 90 || failures=$((failures + 1))
 }
 
+# Folders' names have letters that are written otherwise on the way: Old/Entwürfe.
+old='Old/Entw&APw-rfe'
+
+post_keep() {
+	(($# == 3)) || usage
+	local user="$2@$1" i
+	program "$user" "$3" make "$old"
+	for i in 1 2 3; do message x@far.iktest "$user" "kept $i" | program "$user" "$3" put "$old" >/dev/null; done
+	message x@far.iktest "$user" "moves" | program "$user" "$3" put INBOX >/dev/null
+	program "$user" "$3" mark "$old"
+	says "the folder with an ü" "3 Later Seen" "$(program "$user" "$3" count "$old" marks "$old" | xargs -d '\n')"
+	program "$user" "$3" number "$old" count INBOX >"$kept"
+	cat "$kept"
+}
+
+post_lose() {
+	(($# == 3)) || usage
+	local user="$2@$1"
+	says "the folder goes" OK "$(program "$user" "$3" drop "$old")"
+	says "all messages move" OK "$(program "$user" "$3" make Later move INBOX Later)"
+	message x@far.iktest "$user" "since then" | program "$user" "$3" put INBOX >/dev/null
+	says "and one came" 1 "$(program "$user" "$3" count INBOX)"
+}
+
+post_regained() {
+	(($# == 3)) || usage
+	local user="$2@$1"
+	says "the folder is back, and read" "3 Seen" "$(program "$user" "$3" count "$old" marks "$old" | xargs -d '\n')"
+	says "it is shown again" "*$old*" "$(program "$user" "$3" shown)"
+	says "what was moved is not there twice, and what came is there" "1 $(sed -n 2p "$kept")" "$(program "$user" "$3" count INBOX count Later | xargs)"
+	if as_project ls /home/.innkeeper/mail/"$name"/ >/dev/null 2>&1; then fail "the project reads the mail"; else ok "the project does not read the mail"; fi
+	says "nothing is left of it" "" "$(find "/home/.innkeeper/mail/$name" -maxdepth 1 -name '.restore-*')"
+	says "whose the messages are" "$((900000000 + uid - 100000))" "$(find "/home/.innkeeper/mail/$name" -mindepth 1 -printf '%U\n' | sort -u | xargs)"
+	program "$user" "$3" number "$old" marks "$old" count Later shown >"$whole"
+}
+
+post_whole() {
+	(($# == 3)) || usage
+	local user="$2@$1" got
+	got() { got=$(program "$user" "$3" number "$old") && [[ $got == *' '* ]]; }
+	within 120 got "$@" || true
+	says "mail programs know the folder and its messages again" "$(head -1 "$whole")" "$got"
+	says "and all that is read and labelled" "$(tail -n +2 "$whole" | xargs -d '\n')" "$(program "$user" "$3" marks "$old" count Later shown | xargs -d '\n')"
+}
+
 post_settings() {
 	(($# == 2)) || usage
 	local domain=$1 user="$2@$1" page
@@ -412,6 +467,10 @@ post-php) post_php "$@" ;;
 post-container) post_container "$@" ;;
 post-relay) post_relay "$@" ;;
 post-guess) post_guess "$@" ;;
+post-keep) post_keep "$@" ;;
+post-lose) post_lose "$@" ;;
+post-regained) post_regained "$@" ;;
+post-whole) post_whole "$@" ;;
 post-settings) post_settings "$@" ;;
 post-away) post_away "$@" ;;
 post-end) post_end ;;

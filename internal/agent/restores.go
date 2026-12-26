@@ -28,6 +28,7 @@ import (
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
 	"github.com/yacineoualid/innkeeper/internal/agent/backup"
 	"github.com/yacineoualid/innkeeper/internal/agent/dump"
+	"github.com/yacineoualid/innkeeper/internal/agent/mailserver"
 	"github.com/yacineoualid/innkeeper/internal/agent/podman"
 	"github.com/yacineoualid/innkeeper/internal/hosting/database"
 	"github.com/yacineoualid/innkeeper/internal/hosting/process"
@@ -60,6 +61,8 @@ type restores struct {
 	unpackVolume func(ctx context.Context, a podman.Account, dir string, how backup.Unpacking, archive io.Reader) error
 	// preparePodman makes what an account's volumes need.
 	preparePodman func(ctx context.Context, a podman.Account) error
+	// mailbox opens a mailbox for mail that comes back; nil without a mail server.
+	mailbox func(box mailserver.Mailbox, id string) (*mailserver.Return, error)
 	// downloads has room for as many as may go on at once.
 	downloads chan struct{}
 	log       *slog.Logger
@@ -132,6 +135,8 @@ type restoreItem struct {
 	// Inode is the fetched file's or folder's, to tell it from the one that it
 	// takes the place of.
 	Inode uint64 `json:"inode,omitempty"`
+	// Messages is how many go into a mailbox.
+	Messages uint64 `json:"messages,omitempty"`
 	// Missing says what could not be made again, and Problem why it failed.
 	Missing string `json:"missing,omitempty"`
 	Problem string `json:"problem,omitempty"`
@@ -152,9 +157,10 @@ const (
 )
 
 type restoreResult struct {
-	Problem string `json:"problem,omitempty"`
-	Folder  string `json:"folder,omitempty"`
-	Missing string `json:"missing,omitempty"`
+	Problem  string `json:"problem,omitempty"`
+	Folder   string `json:"folder,omitempty"`
+	Missing  string `json:"missing,omitempty"`
+	Messages uint64 `json:"messages,omitempty"`
 }
 
 func newRestores(b *backups, web *sites, procs *processes, containers *containerApps) *restores {
@@ -284,6 +290,8 @@ func (r *restores) answer(ctx context.Context, req *agentv1.AgentRequest) (*agen
 	switch {
 	case req.GetListBackupFiles() != nil:
 		return r.list(ctx, req.GetListBackupFiles()), true
+	case req.GetListBackupMailboxes() != nil:
+		return r.listMail(ctx, req.GetListBackupMailboxes()), true
 	case req.GetStartRestore() != nil:
 		return r.start(req.GetStartRestore()), true
 	case req.GetReadRestore() != nil:
@@ -381,10 +389,10 @@ func (r *restores) list(ctx context.Context, q *agentv1.ListBackupFilesRequest) 
 }
 
 // maxRestoreItems is how many parts one restore puts back, and maxWholeItems
-// how many databases and container apps a whole project has.
+// how many databases, container apps and mailboxes a whole project has.
 const (
 	maxRestoreItems = 50
-	maxWholeItems   = 1000
+	maxWholeItems   = 5000
 )
 
 var restoreFolderForm = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,62}$`)
@@ -408,6 +416,7 @@ func (r *restores) checkRestoreItems(q *agentv1.StartRestoreRequest) (*restoreSt
 		return nil, errors.New("the project does not wait for its data: all of it cannot be put back while it runs")
 	}
 	var files, dbs, apps []string
+	var mailboxes []*agentv1.RestoreMailbox
 	for _, i := range q.GetItems() {
 		switch i := i.GetItem().(type) {
 		case *agentv1.RestoreItem_File:
@@ -446,6 +455,18 @@ func (r *restores) checkRestoreItems(q *agentv1.StartRestoreRequest) (*restoreSt
 				item.App = i.ContainerApp
 			}
 			st.Items = append(st.Items, item)
+		case *agentv1.RestoreItem_Mailbox:
+			m := i.Mailbox
+			if _, _, ok := r.liveMailbox(acct, m.GetTo()); !ok {
+				return nil, fmt.Errorf("there is no mailbox %s on this server", m.GetAddress())
+			}
+			for _, o := range mailboxes {
+				if o.GetTo() == m.GetTo() && (o.GetFolder() == m.GetFolder() || o.GetFolder() == "" || m.GetFolder() == "") {
+					return nil, fmt.Errorf("%s is named twice", m.GetAddress())
+				}
+			}
+			mailboxes = append(mailboxes, m)
+			st.Items = append(st.Items, restoreItem{})
 		default:
 			return nil, errors.New("this agent does not know a part that is to be put back; update it")
 		}
@@ -544,7 +565,7 @@ func (r *restores) read(q *agentv1.ReadRestoreRequest) *agentv1.AgentResponse {
 	}
 	out := &agentv1.ReadRestoreResponse{}
 	if res := st.Result; res != nil {
-		out.Result = &agentv1.RestoreResult{Problem: res.Problem, Folder: res.Folder, Missing: res.Missing}
+		out.Result = &agentv1.RestoreResult{Problem: res.Problem, Folder: res.Folder, Missing: res.Missing, Messages: res.Messages}
 	}
 	return &agentv1.AgentResponse{Result: &agentv1.AgentResponse_ReadRestore{ReadRestore: out}}
 }
@@ -662,6 +683,8 @@ type restoreJob struct {
 	web, webBefore uint32
 	// owners are the numbers that the project's users have in the backup.
 	owners backup.Owners
+	// server is what the backup says of itself.
+	server backup.ServerFacts
 }
 
 // job returns a restore with what was asked, for as long as that is kept.
@@ -708,7 +731,7 @@ func (r *restores) run(ctx context.Context, acct string, st *restoreState) *rest
 
 // clean removes what a restore gathered.
 func (j *restoreJob) clean() {
-	if err := j.removeFetched(); err != nil {
+	if err := errors.Join(j.removeFetched(), j.removeMail()); err != nil {
 		j.log.Error("remove what a restore gathered", "account", j.acct, "error", err)
 	}
 	if err := errors.Join(j.removeDumps(), os.RemoveAll(j.dir(j.acct, restoreRequestFile))); err != nil {
@@ -727,13 +750,14 @@ func (j *restoreJob) removeDumps() error {
 
 // fetch gets everything from the backup, beside where it goes.
 func (j *restoreJob) fetch(ctx context.Context) error {
-	if err := errors.Join(j.removeFetched(), j.removeDumps()); err != nil { // of a try that was cut short
+	if err := errors.Join(j.removeFetched(), j.removeMail(), j.removeDumps()); err != nil { // of a try that was cut short
 		return err
 	}
 	server, err := j.reader.Server(ctx)
 	if err != nil {
 		return err
 	}
+	j.server = server
 	// One that lacks a number is from an earlier agent, so of this server.
 	j.webBefore = cmp.Or(server.WebGID, j.web)
 	j.owners = backup.Owners{UID: cmp.Or(server.UID, j.uid), IDBase: cmp.Or(server.IDBase, j.containers.host.IDBase(j.acct))}
@@ -761,6 +785,19 @@ func (j *restoreJob) fetch(ctx context.Context) error {
 			}
 			if err := lacks(n, j.fetchApp(ctx, n, i.ContainerApp), "The backup has no data of the container app "+i.ContainerApp); err != nil {
 				return fmt.Errorf("the data of %s: %w", i.ContainerApp, err)
+			}
+		case *agentv1.RestoreItem_Mailbox:
+			err := j.fetchMail(ctx, n, i.Mailbox)
+			if errors.Is(err, errNotInBackup) && j.st.Whole {
+				// It is newer than the backup.
+				err = j.change(j.acct, j.st, func() { j.st.Items[n].Stage = itemDone })
+			}
+			if err != nil {
+				what := i.Mailbox.GetAddress()
+				if f := i.Mailbox.GetFolder(); f != "" {
+					what = f + " of " + what
+				}
+				return fmt.Errorf("%s: %w", what, err)
 			}
 		case *agentv1.RestoreItem_File:
 			inode, err := j.fetchFile(ctx, n, path.Join(backup.InFiles, i.File), i.File)
@@ -810,6 +847,9 @@ func (j *restoreJob) put(ctx context.Context) *restoreResult {
 	if err == nil {
 		err = j.putFiles(ctx)
 	}
+	if err == nil {
+		err = j.putMail(ctx)
+	}
 	openErr := error(nil)
 	if ctx.Err() == nil {
 		openErr = j.open(ctx)
@@ -827,6 +867,7 @@ func (j *restoreJob) put(ctx context.Context) *restoreResult {
 	var problems, missing []string
 	for _, i := range st.Items {
 		problems, missing = append(problems, i.Problem), append(missing, i.Missing)
+		res.Messages += i.Messages
 	}
 	if st.InPlace {
 		if err := j.sites.relabel(ctx, j.acct); err != nil {

@@ -17,6 +17,13 @@ who write, and a mail program.
           put FOLDER            keeps a message from standard input there
           move FOLDER TO        moves all messages
           delete FOLDER         deletes all messages
+          make FOLDER           makes a folder, and has it shown
+          drop FOLDER           deletes a folder with all that is in it
+          mark FOLDER           marks all messages as read, and with the label Later
+          marks FOLDER          prints what the messages are marked with
+          shown                 prints the folders that are shown
+          number FOLDER         prints the numbers by which programs know the folder and
+                                its messages again
           send PORT FROM TO     sends the message from standard input
     postworld.py checked KEY <MESSAGE
         checks the message's signature (DKIM) with the text of its DNS record, as the
@@ -107,6 +114,18 @@ def program(host, ca, user, password, *actions):
                 if folder(name): print(imap.uid("MOVE", "1:*", f'"{to}"')[0])
             elif do == "delete":
                 if folder(actions.pop(0)): imap.store("1:*", "+FLAGS", r"\Deleted"); imap.expunge()
+            elif do == "make":
+                name = actions.pop(0); folder("INBOX"); imap.create(f'"{name}"'); imap.subscribe(f'"{name}"')
+            elif do == "drop":
+                name = actions.pop(0); folder("INBOX"); print(imap.delete(f'"{name}"')[0]); imap.unsubscribe(f'"{name}"')
+            elif do == "mark":
+                if folder(actions.pop(0)): imap.store("1:*", "+FLAGS", r"(\Seen Later)")
+            elif do == "marks":
+                if folder(actions.pop(0), True): print(*sorted({f for m in imap.fetch("1:*", "(FLAGS)")[1] for f in re.search(rb"FLAGS \((.*?)\)", m)[1].decode().replace("\\", "").split() if f != "Recent"}))
+            elif do == "shown": folder("INBOX"); print(*sorted(m.decode().split(' "/" ')[1].strip('"') for m in imap.lsub()[1]))
+            elif do == "number":
+                n = folder(actions.pop(0), True)
+                print(imap.response("UIDVALIDITY")[1][0].decode(), imap.uid("SEARCH", None, "ALL")[1][0].decode() if n else "")
             elif do == "pop":
                 p = poplib.POP3_SSL(host, 995, context=c); p.user(user); p.pass_(password); print(p.stat()[0]); p.quit()
             elif do == "send":

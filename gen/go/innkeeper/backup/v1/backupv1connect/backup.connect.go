@@ -42,6 +42,9 @@ const (
 	// BackupServiceListBackupContainerAppsProcedure is the procedure name of the BackupService's
 	// ListBackupContainerApps RPC.
 	BackupServiceListBackupContainerAppsProcedure = "/innkeeper.backup.v1.BackupService/ListBackupContainerApps"
+	// BackupServiceListBackupMailboxesProcedure is the procedure name of the BackupService's
+	// ListBackupMailboxes RPC.
+	BackupServiceListBackupMailboxesProcedure = "/innkeeper.backup.v1.BackupService/ListBackupMailboxes"
 	// BackupServiceCreateBackupDownloadProcedure is the procedure name of the BackupService's
 	// CreateBackupDownload RPC.
 	BackupServiceCreateBackupDownloadProcedure = "/innkeeper.backup.v1.BackupService/CreateBackupDownload"
@@ -120,6 +123,14 @@ var (
 			StreamType:       connect.StreamTypeUnary,
 			Schema:           v1.File_innkeeper_backup_v1_backup_proto.Services().ByName("BackupService").Methods().ByName("ListBackupContainerApps"),
 			Procedure:        BackupServiceListBackupContainerAppsProcedure,
+			IdempotencyLevel: connect.IdempotencyNoSideEffects,
+		}
+	})
+	backupServiceListBackupMailboxesSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType:       connect.StreamTypeUnary,
+			Schema:           v1.File_innkeeper_backup_v1_backup_proto.Services().ByName("BackupService").Methods().ByName("ListBackupMailboxes"),
+			Procedure:        BackupServiceListBackupMailboxesProcedure,
 			IdempotencyLevel: connect.IdempotencyNoSideEffects,
 		}
 	})
@@ -226,6 +237,8 @@ type BackupServiceClient interface {
 	// ListBackupContainerApps returns the container apps whose data is in a
 	// backup.
 	ListBackupContainerApps(context.Context, *v1.ListBackupContainerAppsRequest) (*v1.ListBackupContainerAppsResponse, error)
+	// ListBackupMailboxes returns the mailboxes that are in a backup.
+	ListBackupMailboxes(context.Context, *v1.ListBackupMailboxesRequest) (*v1.ListBackupMailboxesResponse, error)
 	// CreateBackupDownload returns a link to download a part of a backup: a file
 	// as it is, a folder or a volume as a ZIP archive, and a database as SQL,
 	// compressed with gzip. It works once, for a minute, in the caller's session.
@@ -294,6 +307,8 @@ type BackupServiceHandler interface {
 	// ListBackupContainerApps returns the container apps whose data is in a
 	// backup.
 	ListBackupContainerApps(context.Context, *v1.ListBackupContainerAppsRequest) (*v1.ListBackupContainerAppsResponse, error)
+	// ListBackupMailboxes returns the mailboxes that are in a backup.
+	ListBackupMailboxes(context.Context, *v1.ListBackupMailboxesRequest) (*v1.ListBackupMailboxesResponse, error)
 	// CreateBackupDownload returns a link to download a part of a backup: a file
 	// as it is, a folder or a volume as a ZIP archive, and a database as SQL,
 	// compressed with gzip. It works once, for a minute, in the caller's session.
@@ -347,6 +362,7 @@ func RegisterBackupServiceHandler(server *connect.Server, svc BackupServiceHandl
 		connect.Method{Spec: backupServiceListBackupFilesSpec(), Handler: adapter.listBackupFiles},
 		connect.Method{Spec: backupServiceListBackupDatabasesSpec(), Handler: adapter.listBackupDatabases},
 		connect.Method{Spec: backupServiceListBackupContainerAppsSpec(), Handler: adapter.listBackupContainerApps},
+		connect.Method{Spec: backupServiceListBackupMailboxesSpec(), Handler: adapter.listBackupMailboxes},
 		connect.Method{Spec: backupServiceCreateBackupDownloadSpec(), Handler: adapter.createBackupDownload},
 		connect.Method{Spec: backupServiceRestoreBackupSpec(), Handler: adapter.restoreBackup},
 		connect.Method{Spec: backupServiceListRemovedProjectsSpec(), Handler: adapter.listRemovedProjects},
@@ -386,6 +402,10 @@ func (UnimplementedBackupServiceHandler) ListBackupDatabases(context.Context, *v
 
 func (UnimplementedBackupServiceHandler) ListBackupContainerApps(context.Context, *v1.ListBackupContainerAppsRequest) (*v1.ListBackupContainerAppsResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.backup.v1.BackupService.ListBackupContainerApps is not implemented")
+}
+
+func (UnimplementedBackupServiceHandler) ListBackupMailboxes(context.Context, *v1.ListBackupMailboxesRequest) (*v1.ListBackupMailboxesResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.backup.v1.BackupService.ListBackupMailboxes is not implemented")
 }
 
 func (UnimplementedBackupServiceHandler) CreateBackupDownload(context.Context, *v1.CreateBackupDownloadRequest) (*v1.CreateBackupDownloadResponse, error) {
@@ -479,6 +499,14 @@ func (c *backupServiceClient) ListBackupDatabases(ctx context.Context, req *v1.L
 func (c *backupServiceClient) ListBackupContainerApps(ctx context.Context, req *v1.ListBackupContainerAppsRequest) (*v1.ListBackupContainerAppsResponse, error) {
 	var res v1.ListBackupContainerAppsResponse
 	if err := c.client.CallUnary(ctx, backupServiceListBackupContainerAppsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *backupServiceClient) ListBackupMailboxes(ctx context.Context, req *v1.ListBackupMailboxesRequest) (*v1.ListBackupMailboxesResponse, error) {
+	var res v1.ListBackupMailboxesResponse
+	if err := c.client.CallUnary(ctx, backupServiceListBackupMailboxesSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -640,6 +668,18 @@ func (h backupServiceHandler) listBackupContainerApps(ctx context.Context, _ con
 		return err
 	}
 	res, err := h.svc.ListBackupContainerApps(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h backupServiceHandler) listBackupMailboxes(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListBackupMailboxesRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListBackupMailboxes(ctx, &req)
 	if err != nil {
 		return err
 	}

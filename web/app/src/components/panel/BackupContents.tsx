@@ -8,6 +8,7 @@ import {
   type BackupDatabase,
   type BackupFile,
   BackupFileType,
+  type BackupMailbox,
   BackupService,
   type CreateBackupDownloadRequestSchema,
   type RestoreItem,
@@ -33,7 +34,14 @@ import {
   X,
 } from "lucide-react";
 import { type ReactNode, useState } from "react";
-import { describeItem, engineNames, itemKey, overlaps } from "../../lib/backups.ts";
+import {
+  describeItem,
+  engineNames,
+  itemKey,
+  messagesText,
+  onlyMail,
+  overlaps,
+} from "../../lib/backups.ts";
 import { errorMessage } from "../../lib/errors.ts";
 import { breadcrumbs, joinPath, parentPath, saveLink } from "../../lib/files.ts";
 import { formatTime } from "../../lib/format.ts";
@@ -49,6 +57,8 @@ const databaseItem = (d: BackupDatabase) =>
   });
 const appItem = (name: string) =>
   create(RestoreItemSchema, { item: { case: "containerApp", value: name } });
+const mailItem = (address: string, folder = "") =>
+  create(RestoreItemSchema, { item: { case: "mailbox", value: { address, folder } } });
 
 type Part = NonNullable<MessageInitShape<typeof CreateBackupDownloadRequestSchema>["part"]>;
 type Download = (part: Part) => void;
@@ -77,10 +87,16 @@ export function BackupContents({
   const toggle = (item: RestoreItem) => {
     const key = itemKey(item);
     setFailure(undefined);
-    setChosen(keys.has(key) ? chosen.filter((i) => itemKey(i) !== key) : [...chosen, item]);
+    setChosen(
+      keys.has(key)
+        ? chosen.filter((i) => itemKey(i) !== key)
+        : [...chosen.filter((i) => !partOf(i, item)), item],
+    );
   };
   const whole = keys.has(itemKey(fileItem("")));
   const apps = chosen.some((i) => i.item.case === "containerApp");
+  const mail = chosen.some((i) => i.item.case === "mailbox");
+  const inPlace = mode === "in-place" && !onlyMail(chosen);
 
   const [downloadError, setDownloadError] = useState<string>();
   const download: Download = async (part) => {
@@ -103,7 +119,7 @@ export function BackupContents({
       await createClient(BackupService, transport).restoreBackup({
         backupId: backup.id,
         items: chosen,
-        inPlace: mode === "in-place",
+        inPlace,
       });
       onStarted();
     } catch (e) {
@@ -132,6 +148,7 @@ export function BackupContents({
       {downloadError && <Notice tone="danger">{downloadError}</Notice>}
       <Databases backup={backup} chosen={keys} onToggle={toggle} onDownload={download} />
       <Apps backup={backup} chosen={keys} onToggle={toggle} onDownload={download} />
+      <Mail backup={backup} chosen={keys} onToggle={toggle} />
       <Files backup={backup} chosen={chosen} onToggle={toggle} onDownload={download} />
 
       <div className="flex flex-col gap-4 border-t border-line pt-4">
@@ -157,25 +174,33 @@ export function BackupContents({
             ))}
           </ul>
         )}
-        <ChoiceGroup<Mode>
-          legend="Where to"
-          name="restore-mode"
-          value={mode}
-          onChange={setMode}
-          choices={[
-            {
-              value: "beside",
-              label: "Beside what is there",
-              hint: "Files and the data of container apps go into a new folder in the project's home, and each database into a new one. Nothing that is there changes.",
-            },
-            {
-              value: "in-place",
-              label: "In place of what is there",
-              hint: "Files and folders take the place of those that are there, with nothing newer left in them. Databases are emptied and filled again. The present state is backed up first and kept for 7 days, so you can undo it.",
-            },
-          ]}
-        />
-        {mode === "in-place" && whole && (
+        {mail && (
+          <p className="text-sm text-fg-muted">
+            Of mail, the messages that a mailbox does not have any more are added to it. Nothing
+            that is in it changes.
+          </p>
+        )}
+        {!onlyMail(chosen) && (
+          <ChoiceGroup<Mode>
+            legend="Where to"
+            name="restore-mode"
+            value={mode}
+            onChange={setMode}
+            choices={[
+              {
+                value: "beside",
+                label: "Beside what is there",
+                hint: "Files and the data of container apps go into a new folder in the project's home, and each database into a new one. Nothing that is there changes.",
+              },
+              {
+                value: "in-place",
+                label: "In place of what is there",
+                hint: "Files and folders take the place of those that are there, with nothing newer left in them. Databases are emptied and filled again. The present state is backed up first and kept for 7 days, so you can undo it.",
+              },
+            ]}
+          />
+        )}
+        {inPlace && whole && (
           <Notice tone="warning">
             All of the home cannot go in place. Choose single sites or folders.
           </Notice>
@@ -185,8 +210,8 @@ export function BackupContents({
           <PrimaryButton
             type="button"
             busy={busy}
-            disabled={busy || chosen.length === 0 || (mode === "in-place" && whole)}
-            onClick={() => (mode === "in-place" ? setConfirming(true) : void start())}
+            disabled={busy || chosen.length === 0 || (inPlace && whole)}
+            onClick={() => (inPlace ? setConfirming(true) : void start())}
           >
             Put back
           </PrimaryButton>
@@ -346,6 +371,100 @@ function Apps({
         );
       })}
     </fieldset>
+  );
+}
+
+/** Whether an item is a folder of the mailbox that another one is all of. */
+function partOf(i: RestoreItem, all: RestoreItem): boolean {
+  return (
+    i.item.case === "mailbox" &&
+    all.item.case === "mailbox" &&
+    all.item.value.folder === "" &&
+    i.item.value.address === all.item.value.address
+  );
+}
+
+/** The mailboxes in the backup, with their folders; nothing without any. */
+function Mail({
+  backup,
+  chosen,
+  onToggle,
+}: {
+  backup: Backup;
+  chosen: Set<string>;
+  onToggle: (item: RestoreItem) => void;
+}) {
+  const { data, error } = useQuery(
+    BackupService.method.listBackupMailboxes,
+    { backupId: backup.id },
+    { staleTime: 60_000 },
+  );
+  if (!error && !data?.mailboxes.length) return null;
+  return (
+    <fieldset className="flex flex-col gap-2">
+      <legend className="mb-2 text-sm font-medium">Mail</legend>
+      {error && <Notice tone="danger">{errorMessage(error)}</Notice>}
+      {data?.mailboxes.map((m) => (
+        <MailboxChoice key={m.address} mailbox={m} chosen={chosen} onToggle={onToggle} />
+      ))}
+    </fieldset>
+  );
+}
+
+function MailboxChoice({
+  mailbox: m,
+  chosen,
+  onToggle,
+}: {
+  mailbox: BackupMailbox;
+  chosen: Set<string>;
+  onToggle: (item: RestoreItem) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const all = mailItem(m.address);
+  const whole = chosen.has(itemKey(all));
+  const size = `${messagesText(m.messages)}, ${formatBytes(m.bytes)}`;
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex items-start justify-between gap-3">
+        <Checkbox
+          label={m.address}
+          hint={m.exists ? size : `${size}; to put it back, add this mailbox under Email first`}
+          checked={whole}
+          disabled={!m.exists}
+          onChange={() => onToggle(all)}
+        />
+        {m.folders.length > 1 && (
+          <Button
+            size="sm"
+            aria-expanded={open}
+            aria-label={`Folders of ${m.address}`}
+            onClick={() => setOpen(!open)}
+          >
+            Folders
+          </Button>
+        )}
+      </div>
+      {open && (
+        <ul aria-label={`Folders of ${m.address}`} className="flex flex-col gap-2 pl-7">
+          {m.folders.map((f) => {
+            const item = mailItem(m.address, f.name);
+            return (
+              <li key={f.name}>
+                <Checkbox
+                  label={f.name}
+                  hint={`${messagesText(f.messages)}, ${formatBytes(f.bytes)}`}
+                  checked={whole || chosen.has(itemKey(item))}
+                  // The whole mailbox brings all of its folders.
+                  disabled={!m.exists || whole}
+                  onChange={() => onToggle(item)}
+                />
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
   );
 }
 

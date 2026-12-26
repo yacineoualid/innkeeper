@@ -31,6 +31,7 @@ import (
 
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
 	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1/agentv1connect"
+	"github.com/yacineoualid/innkeeper/internal/agent/mailserver"
 	"github.com/yacineoualid/innkeeper/internal/agent/runtimes"
 	"github.com/yacineoualid/innkeeper/internal/agent/webstack"
 	"github.com/yacineoualid/innkeeper/internal/edge/edgeapi"
@@ -126,6 +127,11 @@ func New(cfg Config, log *slog.Logger) *Agent {
 		mailer := newMail()
 		mailer.publish = web.publishMail
 		accts.changed, accts.forgetMail = disks.changed, mailer.server.Forget
+		if accts.restores != nil {
+			if s, ok := mailer.server.(*mailserver.Server); ok {
+				accts.restores.mailbox = s.Return
+			}
+		}
 		cfg.Reconcilers = map[string]Reconciler{
 			account.Kind: accts, edgeapi.Kind: newEdge(), site.Kind: web,
 			database.Kind: dbs, database.UserKind: dbs, database.ToolsKind: toolsReconciler{web},

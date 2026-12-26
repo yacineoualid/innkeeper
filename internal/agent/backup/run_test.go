@@ -27,7 +27,7 @@ const (
 func inSandbox(t *testing.T, restic string) (*service, string) {
 	t.Helper()
 	root := t.TempDir()
-	s := &service{restic: restic, files: root + "/files", databases: root + "/databases", containers: root + "/containers", config: root + "/config", out: root + "/out", credentials: root + "/cred", cache: root + "/cache", tmp: root + "/tmp", log: io.Discard}
+	s := &service{restic: restic, files: root + "/files", databases: root + "/databases", containers: root + "/containers", mail: root + "/mail", config: root + "/config", out: root + "/out", credentials: root + "/cred", cache: root + "/cache", tmp: root + "/tmp", log: io.Discard}
 	for _, d := range []string{s.files, s.config, s.out, s.credentials, s.cache, s.tmp} {
 		if err := os.Mkdir(d, 0o700); err != nil {
 			t.Fatal(err)
@@ -358,6 +358,26 @@ func TestNoCacheForADirectory(t *testing.T) {
 }
 
 // TestVolumes: the project may put anything where its volumes are.
+func TestMailInBackups(t *testing.T) {
+	s, root := inSandbox(t, fake)
+	if err := os.Mkdir(s.mail, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if r := s.test(t.Context(), t, Task{ID: testID, Account: "alice", Repository: "/r", Keep: Keep{Days: 7}}); r.Problem != "" {
+		t.Fatal(r.Problem)
+	}
+	b, _ := os.ReadFile(root + "/calls")
+	first, _, _ := strings.Cut(string(b), "\n")
+	for _, want := range []string{" --exclude " + s.mail + "/.*", " --exclude " + s.mail + "/*/Maildir/tmp", " --exclude " + s.mail + "/**/dovecot.index*"} {
+		if !strings.Contains(first, want+" ") {
+			t.Errorf("without %q: %s", want, first)
+		}
+	}
+	if !strings.HasSuffix(first, " "+s.mail) {
+		t.Errorf("without the mail: %s", first)
+	}
+}
+
 func TestVolumes(t *testing.T) {
 	s, root := inSandbox(t, strings.Replace(fake, "echo \"$@\" >> ROOT/calls\n", "echo \"$PWD $@\" >> ROOT/calls\n", 1))
 	task := Task{ID: testID, Account: "alice", Repository: "/r", Keep: Keep{Days: 7}}
