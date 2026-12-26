@@ -1913,18 +1913,17 @@ function closedSiteAddress(button: Locator, domain: string): Promise<string> {
 /** Where a button that opens a new tab at a site leads it. */
 async function addressOfTab(button: Locator, domain: string, form: RegExp): Promise<string> {
   const host = `https://${domain}/**`;
-  await page
-    .context()
-    .route(host, (route) => route.fulfill({ body: "", contentType: "text/html" }));
+  const on = button.page();
+  await on.context().route(host, (route) => route.fulfill({ body: "", contentType: "text/html" }));
   try {
-    const [tab] = await Promise.all([page.waitForEvent("popup"), button.click()]);
+    const [tab] = await Promise.all([on.waitForEvent("popup"), button.click()]);
     await expect.poll(() => tab.url(), { timeout: 60_000 }).toMatch(form);
     const address = tab.url();
     expect(await tab.evaluate(() => window.opener)).toBeNull();
     await tab.close();
     return address;
   } finally {
-    await page.context().unroute(host);
+    await on.context().unroute(host);
   }
 }
 
@@ -2620,10 +2619,18 @@ test("takes, keeps and sends mail, and no more than it should", async () => {
   systemCheck("post-spam", ...at);
 
   // Webmail opens from the panel without the mailbox's password, and once (ADR-0039).
+  // The host has no business in a customer's mail: if the project is one's, only they can.
   systemCheck("post-webmail", ...at);
+  const theirs = people[customers[0].owner.name];
+  const button = { name: `Open webmail of ${mail.box}@${moved.domain}` };
+  if (theirs) {
+    await expect(anna.getByRole("button", button)).toHaveCount(0);
+    await theirs.goto(new URL(page.url()).pathname);
+    await theirs.getByRole("button", { name: `Open ${moved.domain}` }).click();
+  }
   const openWebmail = () =>
     addressOfTab(
-      anna.getByRole("button", { name: `Open webmail of ${mail.box}@${moved.domain}` }),
+      (theirs ?? page).getByRole("button", button),
       `webmail.${moved.domain}`,
       /^https:\/\/webmail\.[a-z.]+\/signon\.php#[A-Za-z0-9_-]{43}$/,
     );
