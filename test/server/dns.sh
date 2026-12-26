@@ -39,7 +39,8 @@ pebble_root=/var/tmp/ik-server-checks/acme/root.pem
 # old provider, a visitor, and the one in whose name others ask.
 server=192.0.2.10 gateway=198.18.53.1 registry=198.18.53.54 provider=198.18.53.55 visitor=198.18.53.80 victim=198.18.60
 resolver=127.0.0.253
-resolved=/etc/systemd/resolved.conf.d/ik-dns-checks.conf
+# The last file wins, and the machine may have one already.
+resolved=/etc/systemd/resolved.conf.d/zz-ik-dns-checks.conf
 failures=0
 
 ok() { printf 'ok    %s\n' "$*"; }
@@ -132,7 +133,10 @@ dns_world() {
 	ip -n ikdns link set world up
 	ip -n ikdns route add default via "$gateway"
 	ip route add "$victim.0/24" dev ikdns0
-	upstream=$(awk '$1 == "nameserver" {print $2; exit}' /etc/resolv.conf)
+	upstream=/etc/resolv.conf
+	# That names systemd-resolved itself, which is to ask us.
+	if systemctl is-active -q systemd-resolved.service; then upstream=/run/systemd/resolve/resolv.conf; fi
+	upstream=$(awk '$1 == "nameserver" {print $2; exit}' "$upstream")
 	setsid ip netns exec ikdns python3 -I "$here/dnsworld.py" others "$state/world" "$resolver" "$registry" "$provider" "$upstream" >"$state/others.log" 2>&1 </dev/null &
 	echo $! >"$state/others.pid"
 	setsid python3 -I "$here/dnsworld.py" resolver "$state/world" "$resolver" "$registry" "$provider" "$upstream" >"$state/resolver.log" 2>&1 </dev/null &
@@ -142,7 +146,9 @@ dns_world() {
 	port_53 open
 	if systemctl is-active -q systemd-resolved.service; then
 		mkdir -p "${resolved%/*}"
-		printf '[Resolve]\nDNS=%s\nDomains=~iktest\nCache=no\n' "$resolver" >"$resolved"
+		# Ours is the only one: it moves to another as soon as one is slow once, and
+		# stays there, and the others say that there is no iktest.
+		printf '[Resolve]\nDNS=\nDNS=%s\nDomains=\nDomains=~.\nCache=no\n' "$resolver" >"$resolved"
 		systemctl restart systemd-resolved.service
 	else
 		cp -L /etc/resolv.conf "$state/resolv.conf"
