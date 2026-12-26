@@ -476,6 +476,7 @@ For the owner besides, whenever it suits:
 - P2 slice 9, third pull request: **advice** ([guide](admin/advice.md)): what is not right with Innkeeper, the servers and each project, why that matters, and what to do.
 - P2 slice 9, fourth pull request: **the threat note and the checks**: an intruder is played in a real WordPress, and what the program that reads can get at.
 - P2 slice 10, design: [ADR-0042](adr/0042-ai-for-the-one-who-runs-the-server.md), **AI for the one who runs the server**: it can look and change nothing, secrets and people are taken out of what is sent, and a budget ends it.
+- P2 slice 10, second pull request: **the base**: Claude by Anthropic's own interface, all others by the one that OpenAI began, what is hidden before anything leaves, the budget, the record of all that was asked, and the settings.
 
 ## Next
 

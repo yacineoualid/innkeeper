@@ -43,6 +43,9 @@ const (
 	// PermRecoveryKit is an owner's: the kit opens all backups, wherever they
 	// are, for as long as they are kept.
 	PermRecoveryKit = "recovery.kit"
+	// PermAiUse is asking a language model (ADR-0042), which costs money and sends
+	// something out. What it gets to see is up to the other permissions of whoever asks.
+	PermAiUse = "ai.use"
 )
 
 // permissions lists every known permission. A method that names another one
@@ -51,7 +54,7 @@ var permissions = []string{
 	PermStaffRead, PermStaffManage, PermAuditRead, PermJobsRead, PermJobsManage, PermNodesRead, PermNodesManage,
 	PermHostingRead, PermHostingManage, PermProjectsRead, PermProjectsManage, PermProjectsMake,
 	PermCustomersRead, PermCustomersManage, PermPlansRead, PermPlansManage, PermPeopleRead, PermPeopleManage,
-	PermSettingsRead, PermSettingsManage, PermRecoveryKit,
+	PermSettingsRead, PermSettingsManage, PermRecoveryKit, PermAiUse,
 }
 
 // KnownPermission reports whether p is a permission the control plane knows.
@@ -84,7 +87,7 @@ var roles = []Role{
 			PermStaffRead, PermStaffManage, PermAuditRead, PermJobsRead, PermJobsManage, PermNodesRead, PermNodesManage,
 			PermHostingRead, PermHostingManage, PermProjectsRead, PermProjectsManage, PermProjectsMake,
 			PermCustomersRead, PermCustomersManage, PermPlansRead, PermPlansManage, PermPeopleRead, PermPeopleManage,
-			PermSettingsRead, PermSettingsManage, PermRecoveryKit,
+			PermSettingsRead, PermSettingsManage, PermRecoveryKit, PermAiUse,
 		},
 	},
 	{
@@ -95,7 +98,7 @@ var roles = []Role{
 			PermStaffRead, PermAuditRead, PermJobsRead, PermJobsManage, PermNodesRead, PermNodesManage,
 			PermHostingRead, PermHostingManage, PermProjectsRead, PermProjectsManage, PermProjectsMake,
 			PermCustomersRead, PermCustomersManage, PermPlansRead, PermPlansManage, PermPeopleRead, PermPeopleManage,
-			PermSettingsRead, PermSettingsManage,
+			PermSettingsRead, PermSettingsManage, PermAiUse,
 		},
 	},
 	{

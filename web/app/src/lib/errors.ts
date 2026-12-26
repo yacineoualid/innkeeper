@@ -9,7 +9,13 @@ export function errorMessage(error: unknown): string {
   const passkey = describePasskeyError(error);
   if (passkey) return passkey;
   if (error instanceof ConnectError) {
-    if (error.code === Code.Unavailable || error.code === Code.Unknown) {
+    // Unavailable is also what Innkeeper says when somebody else does not answer it, such
+    // as a server or a provider. Then it says who. What stands between it and the browser
+    // says no more than "HTTP 502".
+    const silent =
+      error.code === Code.Unknown ||
+      (error.code === Code.Unavailable && /^(HTTP \d+)?$/.test(error.rawMessage));
+    if (silent) {
       return "Innkeeper did not answer. Try again in a moment. If that does not help, its server is down, or innkeeper-core does not run.";
     }
     return sentence(error.rawMessage);

@@ -31,6 +31,8 @@ export const Permission = {
   SettingsRead: "settings.read",
   SettingsManage: "settings.manage",
   RecoveryKit: "recovery.kit",
+  /** Asking a language model (ADR-0042). */
+  AiUse: "ai.use",
 } as const;
 
 export type PermissionName = (typeof Permission)[keyof typeof Permission];

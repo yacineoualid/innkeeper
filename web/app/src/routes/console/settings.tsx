@@ -22,6 +22,7 @@ function SettingsPage() {
         <SettingsView
           canManage={can(me, Permission.SettingsManage)}
           canTakeKit={can(me, Permission.RecoveryKit)}
+          canUseAi={can(me, Permission.AiUse)}
         />
       ) : (
         <Notice tone="warning">Your role does not include settings.</Notice>

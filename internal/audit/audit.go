@@ -113,6 +113,7 @@ const (
 	ActionSiteUnlocked          = "hosting.site_unlocked"
 	ActionSiteCacheChanged      = "hosting.site_cache_changed"
 	ActionSiteRulesChanged      = "hosting.site_rules_changed"
+	ActionAiChanged             = "ai.changed"
 	ActionAdvicePutAway         = "advice.put_away"
 	ActionAdviceTakenBack       = "advice.taken_back"
 	ActionVirusScannerChanged   = "nodes.virus_scanner_changed"

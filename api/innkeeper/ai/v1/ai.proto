@@ -1,0 +1,189 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.ai.v1;
+
+import "google/protobuf/timestamp.proto";
+import "innkeeper/options/v1/options.proto";
+import "innkeeper/setup/v1/setup.proto";
+
+// AiService asks language models for the one who runs the servers (ADR-0042). Which
+// provider that is, and its key, are in the setup's answers. Nothing is asked by itself:
+// each question has somebody who clicked.
+service AiService {
+  // GetAi says whether there is a model to ask, and what is left of the budget.
+  rpc GetAi(GetAiRequest) returns (GetAiResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "ai.use";
+  }
+  // SetAi chooses the model, what it costs, the budget, and whether people's addresses may
+  // be sent.
+  rpc SetAi(SetAiRequest) returns (SetAiResponse) {
+    option (innkeeper.options.v1.permission) = "settings.manage";
+    option (innkeeper.options.v1.step_up) = true;
+  }
+  // ListModels asks the provider which models it has.
+  rpc ListModels(ListModelsRequest) returns (ListModelsResponse) {
+    option (innkeeper.options.v1.permission) = "settings.manage";
+  }
+  // TryAi has the chosen model say hello.
+  rpc TryAi(TryAiRequest) returns (TryAiResponse) {
+    option (innkeeper.options.v1.permission) = "settings.manage";
+  }
+  // ListQuestions lists what was asked in the last 90 days.
+  rpc ListQuestions(ListQuestionsRequest) returns (ListQuestionsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "audit.read";
+  }
+  // ReadQuestion returns all that was sent for a question, and all that came back.
+  rpc ReadQuestion(ReadQuestionRequest) returns (ReadQuestionResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "audit.read";
+  }
+}
+
+// Ai is how it is with AI here. Amounts of money are in millionths of a dollar.
+message Ai {
+  // AI_PROVIDER_NONE, or not set, if there is none.
+  innkeeper.setup.v1.AiProvider provider = 1;
+  // Whether it can be asked: there is a provider, its key if it wants one, a model, and
+  // what that costs.
+  bool ready = 2;
+  // Why not, in a sentence; empty if it can.
+  string missing = 3;
+  // The model; empty until one is chosen for this provider.
+  string model = 4;
+  AiSettings settings = 5;
+  // What was spent this month, with what is put aside for questions that go on.
+  int64 spent = 6;
+}
+
+// AiSettings are the owner's. Amounts of money are in millionths of a dollar.
+message AiSettings {
+  // For a million tokens that the model reads, and that it writes. A model of one's own
+  // costs nothing.
+  int64 input_price = 1;
+  int64 output_price = 2;
+  int64 monthly_budget = 3;
+  // Whether email addresses and public IP addresses are sent as they are. Otherwise they
+  // have names, such as [address-1].
+  bool send_people = 4;
+}
+
+message GetAiRequest {}
+
+message GetAiResponse {
+  Ai ai = 1;
+}
+
+message SetAiRequest {
+  string model = 1;
+  AiSettings settings = 2;
+}
+
+message SetAiResponse {
+  Ai ai = 1;
+}
+
+message ListModelsRequest {}
+
+message ListModelsResponse {
+  // The newest first.
+  repeated AiModel models = 1;
+}
+
+message AiModel {
+  string id = 1;
+  string name = 2;
+  google.protobuf.Timestamp since = 3;
+}
+
+message TryAiRequest {}
+
+message TryAiResponse {
+  string answer = 1;
+  uint32 milliseconds = 2;
+  // What it cost, in millionths of a dollar.
+  int64 cost = 3;
+}
+
+// QuestionKind is what somebody clicked.
+enum QuestionKind {
+  QUESTION_KIND_UNSPECIFIED = 0;
+  QUESTION_KIND_TRY = 1;
+  // Asked on the page Ask.
+  QUESTION_KIND_QUESTION = 2;
+  // The advice, explained and put in order.
+  QUESTION_KIND_ADVICE = 3;
+}
+
+enum QuestionState {
+  QUESTION_STATE_UNSPECIFIED = 0;
+  QUESTION_STATE_OPEN = 1;
+  QUESTION_STATE_ANSWERED = 2;
+  QUESTION_STATE_FAILED = 3;
+}
+
+// Question is something that a model was asked.
+message Question {
+  string id = 1;
+  QuestionKind kind = 2;
+  QuestionState state = 3;
+  google.protobuf.Timestamp at = 4;
+  // Who asked; empty if they are gone.
+  string by = 5;
+  innkeeper.setup.v1.AiProvider provider = 6;
+  string model = 7;
+  // How it begins.
+  string about = 8;
+  // How often the model was asked for it, and what that took.
+  uint32 rounds = 9;
+  int64 tokens_read = 10;
+  int64 tokens_written = 11;
+  // In millionths of a dollar.
+  int64 cost = 12;
+  // Why there is no answer.
+  string problem = 13;
+  // Questions of one conversation have the same.
+  string conversation_id = 14;
+}
+
+message ListQuestionsRequest {
+  // Those before this one; empty for the newest.
+  string before_id = 1;
+}
+
+message ListQuestionsResponse {
+  // The newest first, at most 50.
+  repeated Question questions = 1;
+  bool more = 2;
+}
+
+message ReadQuestionRequest {
+  string id = 1;
+}
+
+message ReadQuestionResponse {
+  Question question = 1;
+  // In order, as it went out and came back: with secrets taken out.
+  repeated Exchanged exchange = 2;
+}
+
+// Exchanged is a piece of what went to the provider, or came from there.
+message Exchanged {
+  enum Kind {
+    KIND_UNSPECIFIED = 0;
+    // What Innkeeper tells the model before every question.
+    KIND_BEGINNING = 1;
+    KIND_QUESTION = 2;
+    // The model wants to look at something, and what it got to see.
+    KIND_LOOK = 3;
+    KIND_SEEN = 4;
+    KIND_ANSWER = 5;
+  }
+  Kind kind = 1;
+  // What it looked at.
+  string title = 2;
+  string text = 3;
+}

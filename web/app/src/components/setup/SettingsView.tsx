@@ -28,6 +28,7 @@ import {
   useInstallation,
   withDefaults,
 } from "../../lib/setup.ts";
+import { AiSettingsCard } from "../ai/AiSettingsCard.tsx";
 import { OwnBackup } from "../backups/OwnBackup.tsx";
 import { LetCustomersIn } from "./LetCustomersIn.tsx";
 import { NameServers } from "./NameServers.tsx";
@@ -53,9 +54,11 @@ const editable = [
 export function SettingsView({
   canManage,
   canTakeKit = false,
+  canUseAi = false,
 }: {
   canManage: boolean;
   canTakeKit?: boolean;
+  canUseAi?: boolean;
 }) {
   const { data, error, isPending } = useQuery(SetupService.method.getSetup);
   if (error) return <Notice tone="danger">{errorMessage(error)}</Notice>;
@@ -110,6 +113,7 @@ export function SettingsView({
             {step === SetupStep.BACKUPS && (
               <OwnBackup canManage={canManage} canTakeKit={canTakeKit} />
             )}
+            {step === SetupStep.AI && canUseAi && <AiSettingsCard canManage={canManage} />}
           </Fragment>
         ))}
       {canManage && (
