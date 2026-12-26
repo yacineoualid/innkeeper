@@ -14,6 +14,20 @@ ik_say() {
 	echo "$*" >/run/innkeeper-quota
 }
 
+# ik_alone DISK PROGRAM...: runs a program that writes to a disk, and keeps udev from
+# reading the disk meanwhile. udev looks at a disk again whenever something was written
+# to it. One that it finds half written loses its names for a moment, and systemd then
+# starts the server without it.
+ik_alone() {
+	disk=$1
+	shift
+	if [ -b "$disk" ] && udevadm lock --help >/dev/null 2>&1; then
+		udevadm lock --timeout=30 --device="$disk" "$@"
+	else
+		"$@"
+	fi
+}
+
 ik_fit() {
 	tune2fs -l "$1" >/dev/null 2>&1 || return 0 # it is not ext4
 	is=off should=off can=off
@@ -24,7 +38,7 @@ ik_fit() {
 	rm -f /run/innkeeper-quota
 	if [ "$ik_want$can" = onoff ]; then ik_say module; fi
 	if [ "$is" = "$should" ]; then return 0; fi
-	said=$(e2fsck -p "$1" 2>&1)
+	said=$(ik_alone "$1" e2fsck -p "$1" 2>&1)
 	code=$?
 	if [ $code -ge 4 ]; then
 		# In one line, for the console.
@@ -32,9 +46,15 @@ ik_fit() {
 		ik_say "e2fsck ended with $code: $(echo $said)"
 		return 0
 	fi
-	if [ "$should" = on ]; then said=$(tune2fs -Q prjquota "$1" 2>&1); else said=$(tune2fs -O ^quota "$1" 2>&1); fi || {
+	if [ "$should" = on ]; then set -- "$1" -Q prjquota; else set -- "$1" -O ^quota; fi
+	said=$(ik_alone "$1" tune2fs "$2" "$3" "$1" 2>&1)
+	code=$?
+	# It is mounted by its name next, which udev gives it again.
+	udevadm trigger --action=change "$1" >/dev/null 2>&1
+	udevadm settle --timeout=30 >/dev/null 2>&1
+	if [ $code -ne 0 ]; then
 		ik_say "tune2fs: $said"
 		return 0
-	}
+	fi
 	echo "innkeeper-quota: turned $should on $1" >/dev/kmsg
 }
