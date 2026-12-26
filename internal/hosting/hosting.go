@@ -83,6 +83,10 @@ type Config struct {
 	// begin at once.
 	BackedUp    func(ctx context.Context, q *db.Queries) (bool, error)
 	WakeBackups func()
+	// Tell has an email sent to a customer's owners, whatever they chose to get, as
+	// notices.Service.Tell does, and reports whether there is anybody; nil for
+	// never.
+	Tell func(ctx context.Context, tx pgx.Tx, q *db.Queries, customer uuid.UUID, subject, text string) (bool, error)
 	// PanelHost is the host name of the panel, which no site can have, nor a
 	// name below it: a page there could have browsers ask for the panel's
 	// passkeys (ADR-0030, decision 4). Empty for a panel without a name.
@@ -312,9 +316,9 @@ func accountSpec(ctx context.Context, q *db.Queries, a db.HostingAccount) (*agen
 	n := func(k plans.Kind) uint64 { most, _ := may.Most(k); return most }
 	return &agentv1.DesiredObject{Spec: &agentv1.DesiredObject_Account{Account: &agentv1.AccountSpec{
 		SshKeys: accountSSHKeys(keys),
-		Held:    a.Held,
-		Name:    a.Name,
-		Uid:     uint32(a.Uid), //nolint:gosec // from the reserved range, checked by the database sequence
+		Held:    a.Held, Suspended: a.SuspendedAt != nil,
+		Name: a.Name,
+		Uid:  uint32(a.Uid), //nolint:gosec // from the reserved range, checked by the database sequence
 		Limits: &agentv1.AccountLimits{
 			CpuPercent:     uint32(a.CpuPercent),  //nolint:gosec // checked against the limit ranges
 			MemoryMaxBytes: uint64(a.MemoryBytes), //nolint:gosec // checked against the limit ranges
@@ -466,6 +470,9 @@ func accountState(r db.ListHostingAccountsRow) (state hostingv1.AccountState, re
 	case r.ObservedGeneration < r.Generation:
 		return hostingv1.AccountState_ACCOUNT_STATE_APPLYING, "", ""
 	}
+	if r.SuspendedAt != nil && r.State != "failed" {
+		return hostingv1.AccountState_ACCOUNT_STATE_SUSPENDED, "", ""
+	}
 	switch r.State {
 	case "ready":
 		return hostingv1.AccountState_ACCOUNT_STATE_READY, "", ""
@@ -491,7 +498,13 @@ func accountMessage(r db.ListHostingAccountsRow, p *auth.Principal) *hostingv1.A
 			disk.FilesLimit = 0 // what the disk has left
 		}
 	}
+	var stopped *hostingv1.Suspension
+	if r.SuspendedAt != nil {
+		stopped = &hostingv1.Suspension{At: timestamppb.New(*r.SuspendedAt), Reason: r.SuspendedFor, By: r.SuspendedByName}
+	}
 	return &hostingv1.Account{
+		Suspension: stopped,
+
 		Id:       r.ID.String(),
 		Name:     r.Name,
 		Uid:      uint32(r.Uid), //nolint:gosec // from the reserved range
@@ -540,7 +553,8 @@ func permissionsIn(r db.ListHostingAccountsRow, p *auth.Principal) []string {
 	for _, perm := range []string{
 		auth.PermHostingRead, auth.PermHostingManage, auth.PermProjectsMake, auth.PermPeopleRead, auth.PermPeopleManage,
 	} {
-		if p.Can(perm) || p.Look != nil && p.Look.Can(perm) || auth.CustomerCan(r.CustomerRole, perm) || auth.GuestCan(r.GuestRole, perm) {
+		theirs := p.Look != nil && p.Look.Can(perm) || auth.CustomerCan(r.CustomerRole, perm) || auth.GuestCan(r.GuestRole, perm)
+		if p.Can(perm) || theirs && (r.SuspendedAt == nil || auth.WhileSuspended(perm)) {
 			out = append(out, perm)
 		}
 	}

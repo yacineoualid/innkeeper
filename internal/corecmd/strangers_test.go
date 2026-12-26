@@ -44,6 +44,7 @@ const (
 	// What the check answers. Nothing else in the control plane says this.
 	notYours = "there is no such thing, or it is not yours"
 	notRole  = "your role does not allow this"
+	stopped  = "the project is suspended: until your host lets it go on, you can look at it and change nothing"
 	// What customers never see.
 	serverName, bucketName = "the-hosts-server", "the-hosts-bucket"
 )
@@ -435,6 +436,53 @@ func TestStrangers(t *testing.T) {
 		t.Errorf("only %d methods about projects, %d others and %d for staff were tried", about, others, staffs)
 	}
 	t.Logf("%d methods about projects, %d others, %d for staff", about, others, staffs)
+}
+
+// TestSuspendedProject calls every method with the IDs of a suspended project's things as
+// its owner: what reads answers as before, and all else is refused (ADR-0044).
+func TestSuspendedProject(t *testing.T) {
+	h, _, berts, berts2 := newHotel(t)
+	h.one(`UPDATE hosting_accounts SET suspended_at = now(), suspended_for = 'why' WHERE id = $1 RETURNING id`, berts[optionsv1.Names_NAMES_PROJECT])
+	ms := contract()
+	slices.SortStableFunc(ms, func(a, b method) int { return strings.Compare(b.rule.Permission, a.rule.Permission) })
+	refused, read := 0, 0
+	for _, m := range ms {
+		if !m.forAll || !m.about() {
+			continue
+		}
+		for _, way := range m.ways(berts) {
+			if len(way) == 0 || !slices.ContainsFunc(m.names, func(n optionsv1.Names) bool {
+				return way[n] != "" && n != optionsv1.Names_NAMES_CUSTOMER && n != optionsv1.Names_NAMES_INVITATION
+			}) {
+				continue // about the customer
+			}
+			a := h.call("bert", m, request(t, m, way))
+			if auth.WhileSuspended(m.rule.Permission) {
+				if read++; a.message == stopped || a.message == notRole {
+					t.Errorf("%s, which reads, in a suspended project = %+v", m.name(), a)
+				}
+				continue
+			}
+			if refused++; a.code != "failed_precondition" || a.message != stopped {
+				t.Errorf("%s in a suspended project = %+v", m.name(), a)
+			}
+		}
+	}
+	if refused < 108 || read < 39 {
+		t.Errorf("only %d methods that change something and %d that read were tried", refused, read)
+	}
+	t.Logf("%d refused, %d that read", refused, read)
+	// It is about that project only.
+	for _, m := range ms {
+		if m.name() == "CreateSite" {
+			if a := h.call("bert", m, request(t, m, berts2)); a.message == stopped {
+				t.Errorf("in another project of the customer's: %+v", a)
+			}
+			if a := h.call("rita", m, request(t, m, berts)); a.message != stopped {
+				t.Errorf("as somebody who only reads: %+v", a)
+			}
+		}
+	}
 }
 
 // TestOneIsLetIn calls every method with the IDs of a project's things as those

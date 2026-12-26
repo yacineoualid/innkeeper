@@ -285,7 +285,7 @@ func (r *restores) holds(acct, app string) bool {
 	r.load()
 	st := r.states[acct]
 	return st != nil && st.Phase == restoreChanging && !st.Open &&
-		slices.ContainsFunc(st.Items, func(i restoreItem) bool { return i.App == app }) || heldAccounts(r.objects)[acct]
+		slices.ContainsFunc(st.Items, func(i restoreItem) bool { return i.App == app }) || restingAccounts(r.objects)[acct]
 }
 
 func (r *restores) answer(ctx context.Context, req *agentv1.AgentRequest) (*agentv1.AgentResponse, bool) {

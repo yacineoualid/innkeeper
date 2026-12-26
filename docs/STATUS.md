@@ -491,6 +491,11 @@ For the owner besides, whenever it suits:
 - P2 slice 11, fourth pull request: **the full server**: 200 projects, 20 of which behave badly, on every change that matters.
 - P2 slice 11, fifth pull request: [what alpha means](alpha.md) for `v0.2`, the README, and the guides read again.
 - P2 slice 12, design: [ADR-0044](adr/0044-suspending-a-project.md), **suspending a project**. The feature matrix had it in P2, and no slice did. The matrix and both plans were compared with the code and brought in line: what P2 leaves, and where it goes, is a [table in its plan](p2-plan.md#what-p2-leaves-and-where-it-goes).
+- P2 slice 12, second pull request: **a project can be suspended**, on the server (migration 00068, `SuspendAccount` and `ResumeAccount`).
+  - The agent ends all that runs as the project, through its systemd slice, and nothing of it starts again. It uses the paths of a project that waits for its backup (`internal/agent/held.go`).
+  - The edge shows a page of its own for its sites, with the status 503. Its mailboxes have no password that fits, what was signed in there is signed out, and mail comes in.
+  - What its people may do is decided in `internal/access`: they keep the permissions to see. A test calls all methods of the contract as the owner of a suspended project: 108 are refused, and the 39 that read answer.
+  - Nightly backups rest, so that a bad state does not push out the good ones.
 
 ## Next
 

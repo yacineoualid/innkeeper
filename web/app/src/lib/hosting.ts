@@ -40,6 +40,7 @@ const states: Record<AccountState, { label: string; tone: Tone }> = {
   [AccountState.LAST_BACKUP]: { label: "Last backup", tone: "info" },
   [AccountState.RESTORING]: { label: "Being put back", tone: "info" },
   [AccountState.DATA_MISSING]: { label: "Data missing", tone: "danger" },
+  [AccountState.SUSPENDED]: { label: "Suspended", tone: "warning" },
 };
 
 /** A label and a colour tone for an account's state. */
@@ -87,6 +88,8 @@ export function stateDetail(account: Account): string | undefined {
       return "It is put back from its backup. Until its data is there, its sites are closed to visitors and nothing of it runs.";
     case AccountState.DATA_MISSING:
       return "Its data could not all be put back, so its sites are closed to visitors and nothing of it runs. Open the project in the panel to try again.";
+    case AccountState.SUSPENDED:
+      return "Its sites say that they are not available, nothing of it runs, and nobody can sign in to it or to its mailboxes. Mail that comes in is kept.";
     case AccountState.SERVER_REMOVED:
       return `${account.nodeName || "Its server"} was removed from the installation, so the account cannot change any more. Remove the account to free its name.`;
     default:

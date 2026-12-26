@@ -212,7 +212,7 @@ func (s *Service) ListBackups(ctx context.Context, req *backupv1.ListBackupsRequ
 		return nil, s.fail(ctx, "look for problems with backups", err)
 	}
 	out.Place = p.message()
-	if a.NightlyBackups {
+	if a.NightlyBackups && a.SuspendedAt == nil {
 		out.NextAt = timestamppb.New(s.nextNight(a.ID))
 	}
 	if p.row == nil {

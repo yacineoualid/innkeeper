@@ -175,7 +175,7 @@ func liveContainerApps(objects func(kind string) []*agentv1.DesiredObject) map[s
 	if objects == nil {
 		return out
 	}
-	held := heldAccounts(objects)
+	held := restingAccounts(objects)
 	for _, o := range objects(container.Kind) {
 		if spec := o.GetContainerApp(); !o.GetDeleted() && podman.CheckApp(spec, false) == nil {
 			if held[spec.GetAccount()] {
@@ -295,7 +295,10 @@ func (c *containerApps) apply(ctx context.Context, obj *agentv1.DesiredObject) R
 	if held := c.isHeld(spec); held || spec.GetStopped() {
 		r := c.stop(ctx, obj.GetId(), spec)
 		if held && r.State != agentv1.ObjectState_OBJECT_STATE_FAILED {
-			r.State, r.Reason, r.Message = agentv1.ObjectState_OBJECT_STATE_DEGRADED, "Restoring", "its data is being put back from a backup: it is stopped until that is done"
+			r.State, r.Reason, r.Message = agentv1.ObjectState_OBJECT_STATE_DEGRADED, reasonHeld, "its data is being put back from a backup: it is stopped until that is done"
+			if suspendedAccounts(c.objects)[spec.GetAccount()] {
+				r.Reason, r.Message = reasonSuspended, messageSuspended
+			}
 		}
 		return r
 	}

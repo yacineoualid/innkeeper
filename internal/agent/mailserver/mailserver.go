@@ -129,6 +129,9 @@ type Domain struct {
 	Account  string
 	UID      uint32
 	Receives bool
+	// Closed says that its project is suspended (ADR-0044): nobody signs in to its
+	// mailboxes or sends from them, and mail comes in.
+	Closed   bool
 	Boxes    []Box
 	Forwards []maild.Forward
 	Rest     string
@@ -191,8 +194,15 @@ func (d Domain) Check() error {
 
 // known is what ik-mail gets.
 func (s Settings) known() maild.World {
-	w := maild.World{Host: s.Host, Contact: s.Contact, Seal: s.Seal, Projects: s.Projects, Look: s.Look, Stopped: s.Stopped}
+	w := maild.World{Host: s.Host, Contact: s.Contact, Seal: s.Seal, Projects: s.Projects, Look: s.Look, Stopped: slices.Clone(s.Stopped)}
 	for _, d := range s.Domains {
+		if d.Closed {
+			// What signed in before may be sending still.
+			w.Stopped = append(w.Stopped, d.Account)
+			for _, b := range d.Boxes {
+				w.Stopped = append(w.Stopped, b.Name+"@"+d.Name)
+			}
+		}
 		in := maild.Domain{Name: d.Name, Project: d.Account, Receives: d.Receives, Forwards: d.Forwards, Rest: d.Rest, Selector: d.Selector, Key: d.Key}
 		for _, b := range d.Boxes {
 			in.Boxes = append(in.Boxes, b.Name)
@@ -230,6 +240,9 @@ type Server struct {
 
 	mu    sync.Mutex
 	ready bool
+	// closed are the mailboxes whose sessions were ended, as their project is
+	// suspended.
+	closed map[string]bool
 	// labelled says that SELinux knows the store.
 	labelled bool
 	// last are the settings that were last seen to be in place, when, and what
@@ -332,6 +345,7 @@ func (s *Server) ensure(ctx context.Context, want Settings) error {
 	if err := s.start(ctx, todo); err != nil {
 		return err
 	}
+	s.endSessions(ctx, want)
 	s.ready = true
 	if !trusted {
 		return NoCertificateError{want.Host}
@@ -481,6 +495,27 @@ func (s *Server) start(ctx context.Context, todo sysfile.Todo) error {
 		return err
 	}
 	return todo.Do(reloadPostfix, func() error { return s.Run.Run(ctx, nil, "systemctl", "reload", postfixService) })
+}
+
+// endSessions signs everybody out of the mailboxes that were closed since it last
+// looked. Whoever had signed in could read on otherwise.
+func (s *Server) endSessions(ctx context.Context, want Settings) {
+	closed := map[string]bool{}
+	for _, d := range want.Domains {
+		if !d.Closed {
+			continue
+		}
+		for _, b := range d.Boxes {
+			address := b.Name + "@" + d.Name
+			if !s.closed[address] {
+				// It fails where nobody is signed in. If it fails for another reason,
+				// whoever is in can read on, and send nothing.
+				_ = s.Run.Run(ctx, nil, "doveadm", "kick", address)
+			}
+			closed[address] = true
+		}
+	}
+	s.closed = closed
 }
 
 // Stop turns the mail server off, when the last domain is gone. What is in the

@@ -57,6 +57,8 @@ type site struct {
 	// lock is the SHA-256 of the key that opens a closed site; nil when the
 	// site is open.
 	lock []byte
+	// suspended says that its project is, and the site not available.
+	suspended bool
 	// freeSignIns leaves out the limit on failed sign-ins to WordPress.
 	freeSignIns bool
 	// webmail says that people sign in to their mail there.
@@ -216,6 +218,9 @@ func CheckRoutes(routes []Route) error {
 		if r.Lock != "" && r.Redirect != "" {
 			return fmt.Errorf("edge: %s redirects, so it has no lock", h)
 		}
+		if r.Suspended && r.Lock == "" {
+			return fmt.Errorf("edge: %s is suspended, and not closed", h)
+		}
 		if r.Rules != nil {
 			if r.Redirect != "" || r.Mail != nil {
 				return fmt.Errorf("edge: %s is no site, and has rules", h)
@@ -288,7 +293,7 @@ func (s *site) route(host string) Route {
 	}
 	return Route{
 		Host: host, Backend: s.backend, Owner: s.owner, Home: s.home, Root: s.root, Redirect: s.redirect, Paths: s.paths,
-		Lock: hex.EncodeToString(s.lock), FreeSignIns: s.freeSignIns, Webmail: s.webmail, Cache: s.cache, Places: s.places, Mail: s.mail, Rules: own,
+		Lock: hex.EncodeToString(s.lock), Suspended: s.suspended, FreeSignIns: s.freeSignIns, Webmail: s.webmail, Cache: s.cache, Places: s.places, Mail: s.mail, Rules: own,
 	}
 }
 
@@ -301,7 +306,7 @@ func (t *Table) Replace(routes []Route) {
 	m, projects := make(map[string]*site, len(routes)), map[string]bool{}
 	for _, r := range routes {
 		h := normalise(r.Host)
-		s := &site{backend: r.Backend, owner: r.Owner, home: r.Home, root: r.Root, redirect: r.Redirect, freeSignIns: r.FreeSignIns, webmail: r.Webmail, cache: r.Cache, places: r.Places, mail: r.Mail, rules: newRules(r.Rules)}
+		s := &site{backend: r.Backend, owner: r.Owner, home: r.Home, root: r.Root, redirect: r.Redirect, suspended: r.Suspended, freeSignIns: r.FreeSignIns, webmail: r.Webmail, cache: r.Cache, places: r.Places, mail: r.Mail, rules: newRules(r.Rules)}
 		if r.Places != nil {
 			projects[r.Places.Project] = true
 		}

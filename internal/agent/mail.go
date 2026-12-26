@@ -175,11 +175,13 @@ func (m *mail) settings() (s mailserver.Settings, ok bool) {
 			s.Projects = append(s.Projects, maild.Project{Name: p.GetAccount(), UID: p.GetUid(), Hourly: int(p.GetRecipientsAnHour())})
 		}
 	}
+	suspended := suspendedAccounts(m.objects)
 	for _, o := range m.desired(post.DomainKind) {
 		if o.GetDeleted() {
 			continue
 		}
 		if d, err := mailDomain(o); err == nil {
+			d.Closed = suspended[d.Account]
 			s.Domains = append(s.Domains, d)
 		}
 	}

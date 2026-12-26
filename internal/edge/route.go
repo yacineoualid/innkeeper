@@ -104,6 +104,10 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request, next caddyht
 		if s.mail != nil {
 			return serveMail(w, r, s.mail)
 		}
+		if s.suspended {
+			serveSuspended(w, r)
+			return nil
+		}
 		if s.redirect == "" {
 			if r.URL.Path == edgeapi.OpenPath {
 				return serveOpen(w, r, s.lock)

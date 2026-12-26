@@ -136,15 +136,23 @@ func serveClosed(w http.ResponseWriter, r *http.Request) {
 	closedPage.serve(w, r, http.StatusServiceUnavailable)
 }
 
+// serveSuspended answers for a site of a suspended project, with the same status. Why
+// it is so is between its host and its owner, and not for visitors.
+func serveSuspended(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Retry-After", "3600")
+	suspendedPage.serve(w, r, http.StatusServiceUnavailable)
+}
+
 //go:embed pages
 var pageFiles embed.FS
 
 var (
-	closedPage  = newPage("closed.html")
-	openPage    = newPage("open.html")
-	limitedPage = newPage("limited.html")
-	busyPage    = newPage("busy.html")
-	awayPage    = newPage("away.html")
+	closedPage    = newPage("closed.html")
+	suspendedPage = newPage("suspended.html")
+	openPage      = newPage("open.html")
+	limitedPage   = newPage("limited.html")
+	busyPage      = newPage("busy.html")
+	awayPage      = newPage("away.html")
 
 	// For the edge's own errors, where a site has no page of its own.
 	notFoundPage  = newPage("notfound.html")

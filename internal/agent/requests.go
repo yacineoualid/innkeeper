@@ -77,7 +77,7 @@ func (r *requests) start(ctx context.Context, req *agentv1.AgentRequest) {
 
 // run answers a request with the first answerer that knows its kind.
 func (r *requests) run(ctx context.Context, req *agentv1.AgentRequest) *agentv1.AgentResponse {
-	if resp := r.refuseHeld(req); resp != nil {
+	if resp := r.refuseResting(req); resp != nil {
 		return resp
 	}
 	for _, a := range r.answerers {

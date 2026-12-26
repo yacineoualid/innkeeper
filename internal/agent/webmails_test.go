@@ -72,6 +72,11 @@ func TestWebmails(t *testing.T) {
 		t.Errorf("held: %q, %+v, %+v", hosts(), web.webmail, mail.asked)
 	}
 	alice.GetAccount().Held = false
+	alice.GetAccount().Suspended = true
+	if s.serveMail(t.Context()); hosts() != "" {
+		t.Errorf("suspended: %q", hosts())
+	}
+	alice.GetAccount().Suspended = false
 
 	// If it cannot be installed, mail and sites work, and it is said.
 	mail.err = errors.New("no such release")

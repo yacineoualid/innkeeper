@@ -240,15 +240,15 @@ func serviceFile(spec *agentv1.ProcessSpec) string {
 
 func (p *processes) path(name string) string { return filepath.Join(p.root, name) }
 
-// Apply sets a process up and has it run; one of a held project does not run
-// yet.
+// Apply sets a process up and has it run; one of a held or suspended project does not
+// run.
 func (p *processes) Apply(ctx context.Context, obj *agentv1.DesiredObject) Result {
-	if !heldAccounts(p.objects)[obj.GetProcess().GetAccount()] {
+	if !restingAccounts(p.objects)[obj.GetProcess().GetAccount()] {
 		return p.apply(ctx, obj)
 	}
 	obj = proto.CloneOf(obj)
 	obj.GetProcess().Stopped = true
-	return whileHeld(p.apply(ctx, obj))
+	return whileResting(p.apply(ctx, obj), p.objects, obj.GetProcess().GetAccount())
 }
 
 func (p *processes) apply(ctx context.Context, obj *agentv1.DesiredObject) Result {
@@ -642,7 +642,7 @@ func (p *processes) live() map[string]*agentv1.ProcessSpec {
 	if p.objects == nil {
 		return out
 	}
-	held := heldAccounts(p.objects)
+	held := restingAccounts(p.objects)
 	for _, o := range p.objects(process.Kind) {
 		if spec, bad := processOf(o); bad == nil && !o.GetDeleted() {
 			if held[spec.GetAccount()] {

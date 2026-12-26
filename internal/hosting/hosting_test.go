@@ -336,6 +336,9 @@ func TestConsoleRules(t *testing.T) {
 		"UpdateAccount": {Permission: auth.PermProjectsManage},
 		"RemoveAccount": {Permission: auth.PermProjectsManage, StepUp: true},
 		"KeepAccount":   {Permission: auth.PermProjectsManage},
+
+		"SuspendAccount": {Permission: auth.PermProjectsManage, StepUp: true},
+		"ResumeAccount":  {Permission: auth.PermProjectsManage, StepUp: true},
 	}
 	if methods.Len() != len(tests) {
 		t.Errorf("HostingService has %d methods, the test knows %d", methods.Len(), len(tests))

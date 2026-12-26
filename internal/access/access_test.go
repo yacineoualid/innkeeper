@@ -76,6 +76,40 @@ func TestAccess(t *testing.T) {
 		}
 	}
 
+	// In a suspended project, its people see and change nothing; the staff may do what
+	// they could. A look at a customer's panel shows the same as they see.
+	look := &auth.Principal{UserID: support.UserID, SessionID: support.SessionID, Look: &auth.Look{Customer: customer}}
+	for _, stopped := range []bool{true, false} {
+		if _, err := st.Pool().Exec(ctx, `UPDATE hosting_accounts SET suspended_at = CASE WHEN $1 THEN now() END, suspended_for = CASE WHEN $1 THEN 'why' ELSE '' END`, stopped); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := s.Suspended(ctx, auth.InProject(theirs)); got != stopped || err != nil {
+			t.Errorf("Suspended = %t, %v; want %t", got, err, stopped)
+		}
+		for name, tc := range map[string]struct {
+			who     *auth.Principal
+			project uuid.UUID
+			perms   map[string]bool // what they may while it is not suspended
+		}{
+			"the owner":     {owner, theirs, map[string]bool{auth.PermHostingRead: true, auth.PermPeopleRead: true, auth.PermHostingManage: false, auth.PermProjectsMake: false, auth.PermPeopleManage: false}},
+			"a guest":       {guest, hosts, map[string]bool{auth.PermHostingRead: true, auth.PermHostingManage: false}},
+			"the support":   {support, theirs, map[string]bool{auth.PermHostingRead: true}},
+			"who looks":     {look, theirs, map[string]bool{auth.PermHostingRead: true}},
+			"an owner here": {&auth.Principal{UserID: support.UserID, Role: auth.RoleOwner}, theirs, map[string]bool{auth.PermHostingRead: true, auth.PermHostingManage: true, auth.PermProjectsManage: true}},
+		} {
+			for perm, while := range tc.perms {
+				if got, err := s.May(ctx, tc.who, auth.InProject(tc.project), perm); err != nil || got != (while || !stopped) {
+					t.Errorf("%s, suspended %t: %s = %t, %v", name, stopped, perm, got, err)
+				}
+			}
+		}
+	}
+	for _, in := range []auth.Scope{auth.InCustomer(customer), auth.InProject(uuid.New())} {
+		if got, err := s.Suspended(ctx, in); got || err != nil {
+			t.Errorf("Suspended(%v) = %t, %v", in, got, err)
+		}
+	}
+
 	// What somebody has open ends with their role, their session and their
 	// account, whatever the principal said when it began.
 	still := func(what string, p *auth.Principal, project uuid.UUID, want bool) {

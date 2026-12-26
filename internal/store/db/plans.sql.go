@@ -498,7 +498,7 @@ func (q *Queries) LockPlan(ctx context.Context, id uuid.UUID) (Plan, error) {
 }
 
 const lockProjectsOfPlan = `-- name: LockProjectsOfPlan :many
-SELECT id, name, uid, node_id, generation, cpu_percent, memory_bytes, processes, created_by, created_at, updated_at, removed_at, deleted_at, container_ids, nightly_backups, leaving_since, leaving_by, removal_problem, kept_until, delete_tried_at, delete_problem, held, disk_bytes, customer_id, plan_id, domains_added, domains_since FROM hosting_accounts WHERE plan_id = $1 ORDER BY id FOR UPDATE
+SELECT id, name, uid, node_id, generation, cpu_percent, memory_bytes, processes, created_by, created_at, updated_at, removed_at, deleted_at, container_ids, nightly_backups, leaving_since, leaving_by, removal_problem, kept_until, delete_tried_at, delete_problem, held, disk_bytes, customer_id, plan_id, domains_added, domains_since, suspended_at, suspended_by, suspended_for FROM hosting_accounts WHERE plan_id = $1 ORDER BY id FOR UPDATE
 `
 
 // With those that are removed and can come back, in one order for everybody.
@@ -539,6 +539,9 @@ func (q *Queries) LockProjectsOfPlan(ctx context.Context, planID *uuid.UUID) ([]
 			&i.PlanID,
 			&i.DomainsAdded,
 			&i.DomainsSince,
+			&i.SuspendedAt,
+			&i.SuspendedBy,
+			&i.SuspendedFor,
 		); err != nil {
 			return nil, err
 		}

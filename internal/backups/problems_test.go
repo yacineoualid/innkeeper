@@ -339,6 +339,33 @@ func TestMissingBackups(t *testing.T) {
 	h.now = h.now.Add(100 * time.Hour)
 	h.step()
 	h.wantProblems("")
+	// The same goes for a project that was suspended (ADR-0044): what was wrong with it
+	// must not push out the good backups. Somebody can still make one by hand.
+	suspended := func(on bool) {
+		if _, err := h.st.Pool().Exec(bg, `UPDATE hosting_accounts SET suspended_at = CASE WHEN $2 THEN $3::timestamptz END, suspended_for = CASE WHEN $2 THEN 'why' ELSE '' END WHERE id = $1`, alice, on, h.now); err != nil {
+			t.Fatal(err)
+		}
+	}
+	h.nights(sv, 26*time.Hour, good)
+	suspended(true)
+	before := len(sv.started)
+	h.nights(sv, 72*time.Hour, good)
+	h.wantProblems("")
+	if n := len(sv.started) - before; n != 0 || h.list(alice).GetNextAt() != nil {
+		t.Errorf("%d backups of a suspended project, the next at %v", n, h.list(alice).GetNextAt())
+	}
+	if err := h.manual(alice); err != nil {
+		t.Errorf("one by hand: %v", err)
+	}
+	h.nights(sv, 2*time.Hour, good)
+	suspended(false)
+	h.step()
+	h.wantProblems("")
+	h.nights(sv, 26*time.Hour, good)
+	if len(sv.started)-before < 2 || h.list(alice).GetNextAt() == nil {
+		t.Errorf("%d backups once it goes on", len(sv.started)-before)
+	}
+	h.wantProblems("")
 	// A project that is new waits for its first night.
 	h.nights(sv, time.Hour, good)
 	h.addProject("carol", h.node, 0)

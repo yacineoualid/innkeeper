@@ -149,11 +149,12 @@ func (q *Queries) RoleInCustomer(ctx context.Context, arg RoleInCustomerParams) 
 }
 
 const rolesInProject = `-- name: RolesInProject :many
-SELECT m.role, true AS in_customer FROM hosting_accounts a
+SELECT m.role, true AS in_customer, (a.suspended_at IS NOT NULL)::boolean AS suspended FROM hosting_accounts a
 JOIN memberships m ON m.organization_id = a.customer_id AND m.user_id = $1
 WHERE a.id = $2
 UNION ALL
-SELECT p.role, false AS in_customer FROM project_members p
+SELECT p.role, false AS in_customer, (a.suspended_at IS NOT NULL)::boolean AS suspended FROM project_members p
+JOIN hosting_accounts a ON a.id = p.account_id
 WHERE p.account_id = $2 AND p.user_id = $1
 `
 
@@ -165,6 +166,7 @@ type RolesInProjectParams struct {
 type RolesInProjectRow struct {
 	Role       string
 	InCustomer bool
+	Suspended  bool
 }
 
 // What lets a person into a project: a role in the customer that has it, and
@@ -178,7 +180,7 @@ func (q *Queries) RolesInProject(ctx context.Context, arg RolesInProjectParams) 
 	items := []RolesInProjectRow{}
 	for rows.Next() {
 		var i RolesInProjectRow
-		if err := rows.Scan(&i.Role, &i.InCustomer); err != nil {
+		if err := rows.Scan(&i.Role, &i.InCustomer, &i.Suspended); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

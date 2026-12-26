@@ -44,6 +44,9 @@ type Access interface {
 	// staff, in the customer, which may be the one that has the project, or in
 	// the project itself.
 	May(ctx context.Context, p *Principal, in Scope, permission string) (bool, error)
+	// Suspended reports whether a project is suspended (ADR-0044). May says no to
+	// those who are not on the staff, but for seeing it.
+	Suspended(ctx context.Context, in Scope) (bool, error)
 	// Still reports whether what p has open somewhere may go on: p's session is
 	// still good, and May as of now.
 	Still(ctx context.Context, p *Principal, in Scope, permission string) (bool, error)
@@ -103,6 +106,9 @@ func (StaffOnly) May(_ context.Context, p *Principal, _ Scope, permission string
 	return p.Can(permission), nil
 }
 
+// Suspended implements Access: staff can do everything in any project.
+func (StaffOnly) Suspended(context.Context, Scope) (bool, error) { return false, nil }
+
 // Still implements Access.
 func (StaffOnly) Still(_ context.Context, p *Principal, _ Scope, permission string) (bool, error) {
 	return p.Can(permission), nil
@@ -111,6 +117,7 @@ func (StaffOnly) Still(_ context.Context, p *Principal, _ Scope, permission stri
 var (
 	errNotYours = connect.NewError(connect.CodeNotFound, "there is no such thing, or it is not yours")
 	errNotRole  = connect.NewError(connect.CodePermissionDenied, "your role does not allow this")
+	errStopped  = connect.NewError(connect.CodeFailedPrecondition, "the project is suspended: until your host lets it go on, you can look at it and change nothing")
 )
 
 // named is a thing that a request names.
@@ -249,13 +256,19 @@ func (r Rule) inScope(ctx context.Context, a Access, p *Principal, m proto.Messa
 	case ok:
 		return nil
 	}
-	// Whoever sees the project may know that their role is the reason.
+	// Whoever sees the project may know that their role is the reason, or that it is
+	// suspended.
 	if ok, err := a.May(ctx, p, scope, PermHostingRead); err != nil {
 		return err
-	} else if ok {
-		return errNotRole
+	} else if !ok {
+		return refused
 	}
-	return refused
+	if stopped, err := a.Suspended(ctx, scope); err != nil {
+		return err
+	} else if stopped {
+		return errStopped
+	}
+	return errNotRole
 }
 
 // projectChecks checks the calls of those who are not let in by a role on the

@@ -41,6 +41,19 @@ service HostingService {
   rpc KeepAccount(KeepAccountRequest) returns (KeepAccountResponse) {
     option (innkeeper.options.v1.permission) = "projects.manage";
   }
+  // SuspendAccount stops an account and removes nothing (ADR-0044): its sites are
+  // closed, nothing of it runs, and nobody signs in as it or to its mailboxes. Its
+  // mail still comes in. Its people can see it, and change nothing. For one that
+  // is suspended already, it changes the reason.
+  rpc SuspendAccount(SuspendAccountRequest) returns (SuspendAccountResponse) {
+    option (innkeeper.options.v1.permission) = "projects.manage";
+    option (innkeeper.options.v1.step_up) = true;
+  }
+  // ResumeAccount lets a suspended account go on, as it was.
+  rpc ResumeAccount(ResumeAccountRequest) returns (ResumeAccountResponse) {
+    option (innkeeper.options.v1.permission) = "projects.manage";
+    option (innkeeper.options.v1.step_up) = true;
+  }
 }
 
 // AccountState says how far an account's server got with it.
@@ -69,6 +82,9 @@ enum AccountState {
   // somebody is to try again, or to let it run as it is (innkeeper.backup.v1,
   // RestoreProject and ReleaseProject).
   ACCOUNT_STATE_DATA_MISSING = 10;
+  // Somebody on the staff stopped it (Account.suspension), and its server has
+  // done so.
+  ACCOUNT_STATE_SUSPENDED = 11;
 }
 
 // Limits are an account's resource limits.
@@ -93,6 +109,15 @@ message AccountDisk {
   uint64 files_limit = 3;
   // When it was measured.
   google.protobuf.Timestamp at = 4;
+}
+
+// Suspension is why an account is stopped, and since when (ADR-0044).
+message Suspension {
+  google.protobuf.Timestamp at = 1;
+  // What the staff wrote. The account's people read it.
+  string reason = 2;
+  // Who did it; empty once they are gone.
+  string by = 3 [(innkeeper.options.v1.staff_only) = true];
 }
 
 // Account is a hosting account.
@@ -133,6 +158,8 @@ message Account {
   string plan_name = 20;
   // The limits that it reached in the last day, for the staff's list.
   repeated innkeeper.plan.v1.LimitKind reached = 21;
+  // Set while it is suspended, from the moment that somebody asked for that.
+  Suspension suspension = 22;
 }
 
 // Server is a web server that can take new accounts.
@@ -207,6 +234,30 @@ message RemoveAccountRequest {
 message RemoveAccountResponse {
   // Its last backup is made first.
   bool waits = 1;
+}
+
+message SuspendAccountRequest {
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];
+  // Why, for its people to read: 1 to 1000 characters.
+  string reason = 2;
+  // Its owners get no email.
+  bool silent = 3;
+}
+
+message SuspendAccountResponse {
+  // Its owners get an email.
+  bool told = 1;
+}
+
+message ResumeAccountRequest {
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];
+  // Its owners get no email.
+  bool silent = 2;
+}
+
+message ResumeAccountResponse {
+  // Its owners get an email.
+  bool told = 1;
 }
 
 message KeepAccountRequest {

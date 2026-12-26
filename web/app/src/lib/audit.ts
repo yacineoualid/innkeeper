@@ -43,6 +43,8 @@ const actions: Record<string, string> = {
   "hosting.account_removed": "Hosting account removed",
   "hosting.account_removal_started": "Last backup before a hosting account is removed",
   "hosting.account_kept": "Hosting account not removed after all",
+  "hosting.account_suspended": "Hosting account suspended",
+  "hosting.account_resumed": "Suspended hosting account goes on",
   "hosting.site_created": "Site created",
   "hosting.site_updated": "Site changed",
   "hosting.site_removed": "Site removed",
