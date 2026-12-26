@@ -17,7 +17,7 @@ What `v0.1.0` waits for, in order ([ADR-0030](adr/0030-the-exit-check-and-the-fi
 
 **One project can no longer stop the others by accident.** The trial for P2's plans showed two weaknesses of every server. 200 visitors on one project's slow page took all of Apache's workers, and no other PHP site answered, for minutes after they had gone. And when the projects together wanted more memory than there was, the kernel could end MariaDB. Now the edge gives each project places with Apache ([Many visitors at once](admin/apache-and-php.md#many-visitors-at-once)), and all projects together keep to three quarters of the memory ([Memory that is kept for the server](admin/hosting-accounts.md#memory-that-is-kept-for-the-server)). The server checks try both.
 
-**P2 is built, and waits.** What is left of P1, slices 12 (disk quotas) and 13 (fast sites), and all eleven slices of [P2](p2-plan.md) are pull requests, each on top of the one before. They are merged in that order once `v0.1.0` is out.
+**P2 is built, and waits.** What is left of P1, slices 12 (disk quotas) and 13 (fast sites), and all slices of [P2](p2-plan.md) are pull requests, each on top of the one before. They are merged in that order once `v0.1.0` is out.
 
 **No visitor of a quiet site waits for the next one.** The trial of 200 projects for the end of P2 showed a fault in how PHP ran: on a site with a visitor every ten seconds or so, one page in some hundreds hung until somebody else came. Each pool now has one worker that always waits.
 
@@ -490,6 +490,7 @@ For the owner besides, whenever it suits:
 - P2 slice 11, third pull request: **the first customer** ([guide](admin/first-customer.md)), and the check that goes the guide's way: from a new server to a customer with WordPress and mail on their own domain, whose mail passes SPF, DKIM and DMARC.
 - P2 slice 11, fourth pull request: **the full server**: 200 projects, 20 of which behave badly, on every change that matters.
 - P2 slice 11, fifth pull request: [what alpha means](alpha.md) for `v0.2`, the README, and the guides read again.
+- P2 slice 12, design: [ADR-0044](adr/0044-suspending-a-project.md), **suspending a project**. The feature matrix had it in P2, and no slice did. The matrix and both plans were compared with the code and brought in line: what P2 leaves, and where it goes, is a [table in its plan](p2-plan.md#what-p2-leaves-and-where-it-goes).
 
 ## Next
 

@@ -1011,10 +1011,10 @@ The order is chosen for two people:
 
 In slices: [P2 plan](p2-plan.md).
 
-- Accounts, plans, quotas and full isolation (§7.3), with resource charts and limit notices.
+- Accounts, plans, quotas and full isolation (§7.3), with resource charts and limit notices; staff can suspend a project ([ADR-0044](adr/0044-suspending-a-project.md)).
 - Customer panel (hosting part), team members and roles.
 - Email: Postfix, Dovecot, Rspamd, Roundcube, deliverability tools.
-- Authoritative DNS (PowerDNS) with DNSSEC; FTP/FTPS and WebDAV.
+- Authoritative DNS (PowerDNS) with DNSSEC. FTP/FTPS and WebDAV come with P4 ([D3](p2-plan.md#decisions)).
 - WAF, malware scanning, first version of the security advisor.
 - **AI foundation**: provider adapters, settings, budgets, redaction, audit log; the admin **troubleshooting copilot** and **health advisor**, with read-only tools.
 - Profile available: **Personal shared**.
@@ -1037,6 +1037,7 @@ In slices: [P2 plan](p2-plan.md).
 - `cpmove` import and the live WHM transfer tool with delta sync, package mapping and before-and-after site checks.
 - WHMCS importer with a dry run and payment-token carry-over.
 - Resellers v1: own customers, plans, branding, vanity nameservers.
+- FTP/FTPS and WebDAV, for the habits and programs that people bring from cPanel ([D3 of P2](p2-plan.md#decisions)); mailboxes from other servers and from a list.
 - **Exit**: 200 real cPanel accounts from volunteer hosts move with over 99% passing the automated comparison; one real WHMCS database (with permission) reconciles to the cent.
 
 **P5 · Cluster and live migration (v0.5)**
@@ -1051,7 +1052,7 @@ In slices: [P2 plan](p2-plan.md).
 
 - Build runners, Git integrations (GitHub, GitLab, Gitea/Forgejo), zero-downtime deploys, rollbacks, preview environments with database cloning and pull-request comments.
 - Multi-tenant container hardening (quotas, registry policies), Valkey per account.
-- WordPress smart updates and staging.
+- WordPress smart updates and staging, and known holes in its plugins.
 - **Exit**: a push to a branch produces a preview URL in under 2 minutes for reference Next.js, Laravel and Django apps, and merging removes it.
 
 **P7 · Hardening and 1.0**
@@ -1059,6 +1060,7 @@ In slices: [P2 plan](p2-plan.md).
 - External security audit (paid by donations or a grant) and fixes.
 - Scale and performance tests against the 1.0 targets in §11.4.
 - More gateways (GoCardless, Mollie, Authorize.net, Braintree) and registrars (Enom, Namecheap, Name.com, InterNetX, Realtime Register); affiliates.
+- What P2 left of mail and DNS: MTA-STS and BIMI, dynamic DNS, records at other providers.
 - Documentation, upgrade paths from every pre-release, LTS process, accessibility audit, the first 8 languages.
 - **Exit**: v1.0 with LTS support; 10 hosts in production.
 
