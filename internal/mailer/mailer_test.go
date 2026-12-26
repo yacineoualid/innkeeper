@@ -3,9 +3,13 @@
 package mailer_test
 
 import (
+	"bytes"
 	"context"
+	"encoding/base64"
 	"errors"
+	"io"
 	"mime"
+	"mime/multipart"
 	"net"
 	"strings"
 	"testing"
@@ -57,6 +61,48 @@ func TestSend(t *testing.T) {
 		if id := e.Header.Get("Message-ID"); !strings.HasSuffix(id, "@example.com>") || len(id) < 40 {
 			t.Errorf("%s: Message-ID %q", name, id)
 		}
+	}
+}
+
+// TestFiles: an email from a host to its customer, with a file.
+func TestFiles(t *testing.T) {
+	r := mailertest.New(t, false)
+	file := bytes.Repeat([]byte{0, 1, 2, 250, '.', '\r', '\n'}, 100)
+	if err := through(r).Send(t.Context(), mailer.Email{
+		To: "olive@example.org", Subject: "Invoice", Text: "Hello, é.\n", At: at, From: "Adas\r\nBcc: x Hosting é", ReplyTo: "Ada <bills@ada.example>",
+		Files: []mailer.File{{Name: "Rechnung \"é\".pdf", Type: "application/pdf", Data: file}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	e := r.Emails()[0]
+	from, err := e.Header.AddressList("From")
+	if err != nil || from[0].Name != "Adas Bcc: x Hosting é" || from[0].Address != "panel@example.com" || e.Header.Get("Reply-To") != "<bills@ada.example>" || e.Header.Get("Bcc") != "" {
+		t.Errorf("it is from %v (%v), and answers go to %q", from, err, e.Header.Get("Reply-To"))
+	}
+	kind, params, err := mime.ParseMediaType(e.Header.Get("Content-Type"))
+	if err != nil || kind != "multipart/mixed" {
+		t.Fatalf("it is %q (%v)", kind, err)
+	}
+	parts := multipart.NewReader(strings.NewReader(e.Text), params["boundary"])
+	text, err := parts.NextPart()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := io.ReadAll(text); string(got) != "Hello, é.\r\n" && string(got) != "Hello, é.\n" {
+		t.Errorf("its text is %q", got)
+	}
+	with, err := parts.NextPart()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if with.FileName() != "Rechnung \"é\".pdf" || with.Header.Get("Content-Type") != "application/pdf" {
+		t.Errorf("the file is %q, %q", with.FileName(), with.Header.Get("Content-Type"))
+	}
+	if got, err := io.ReadAll(base64.NewDecoder(base64.StdEncoding, with)); err != nil || !bytes.Equal(got, file) {
+		t.Errorf("the file has %d bytes, and should have %d (%v)", len(got), len(file), err)
+	}
+	if err := through(r).Send(t.Context(), mailer.Email{To: "olive@example.org", ReplyTo: "nobody\r\nBcc: x"}); err == nil || !strings.Contains(err.Error(), "could not be written") {
+		t.Errorf("answers to a line break: %v", err)
 	}
 }
 

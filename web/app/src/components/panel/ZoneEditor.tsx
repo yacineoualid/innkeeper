@@ -15,6 +15,7 @@ import { Plus } from "lucide-react";
 import { useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatTime } from "../../lib/format.ts";
+import { saveText } from "../../lib/saveFile.ts";
 import { isStaff, useCurrentUser } from "../../lib/session.ts";
 import { StepUpCancelled } from "../../lib/stepup.ts";
 import {
@@ -37,7 +38,7 @@ import { LeftOut } from "./Domains.tsx";
 import { SectionLink } from "./ProjectNav.tsx";
 import { RecordForm } from "./RecordForm.tsx";
 import { RecordTable } from "./RecordTable.tsx";
-import { saveText, ZoneFileInput } from "./ZoneFile.tsx";
+import { ZoneFileInput } from "./ZoneFile.tsx";
 import { ZoneHistory } from "./ZoneHistory.tsx";
 import { ZoneTemplates } from "./ZoneTemplates.tsx";
 

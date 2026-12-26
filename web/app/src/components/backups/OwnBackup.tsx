@@ -9,6 +9,7 @@ import { describeBackupState, goesOn } from "../../lib/backups.ts";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatTime } from "../../lib/format.ts";
 import { formatBytes } from "../../lib/nodes.ts";
+import { saveText } from "../../lib/saveFile.ts";
 import { StepUpCancelled } from "../../lib/stepup.ts";
 import { useStepUp } from "../StepUp.tsx";
 
@@ -177,14 +178,4 @@ export function kitAdvice(own: GetOwnBackupResponse): string {
     return "Backups go to another place now than the last recovery kit says. Download a new one. The key in it is the same.";
   }
   return "";
-}
-
-/** Saves text as a file of the browser's. */
-function saveText(name: string, text: string) {
-  const url = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = name;
-  a.click();
-  URL.revokeObjectURL(url);
 }

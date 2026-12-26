@@ -9,6 +9,7 @@ package billing
 import (
 	"context"
 	"log/slog"
+	"sync"
 	"time"
 
 	"connectrpc.com/connect/v2"
@@ -17,19 +18,29 @@ import (
 
 	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/billing/v1/billingv1connect"
 	salesv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/sales/v1"
+	"github.com/yacineoualid/innkeeper/internal/jobs"
+	"github.com/yacineoualid/innkeeper/internal/mailer"
 	"github.com/yacineoualid/innkeeper/internal/money"
 	"github.com/yacineoualid/innkeeper/internal/sales/form"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
+	"github.com/yacineoualid/innkeeper/internal/tax/ecb"
 )
 
 // Config configures the service.
 type Config struct {
 	// Now is the clock; nil means time.Now.
 	Now func() time.Time
-	// Issued has a bill or a credit note sent to the customer, once the transaction is done;
-	// nil for nothing.
-	Issued func(ctx context.Context, tx pgx.Tx, id uuid.UUID) error
+	// Rates asks for the rates of exchange; nil means the European Central Bank itself.
+	Rates *ecb.Client
+	// Emails reports whether there is a relay, and Send sends an email, for a job: its error
+	// ends the job if trying again cannot help. Nil for no emails at all.
+	Emails func(ctx context.Context, q *db.Queries) (bool, error)
+	Send   func(ctx context.Context, m mailer.Email) error
+	// Publish adds a job to a transaction.
+	Publish func(ctx context.Context, tx pgx.Tx, e jobs.Event) error
+	// PublicURL is the panel's address, for the links in emails.
+	PublicURL string
 }
 
 // Service answers the methods of the contract innkeeper.billing.v1.
@@ -37,6 +48,11 @@ type Service struct {
 	store *store.Store
 	cfg   Config
 	log   *slog.Logger
+	// rates says when the rates of exchange were read last.
+	rates struct {
+		sync.Mutex
+		at time.Time
+	}
 }
 
 var (
@@ -50,8 +66,11 @@ func New(st *store.Store, cfg Config, log *slog.Logger) *Service {
 	if cfg.Now == nil {
 		cfg.Now = time.Now
 	}
-	if cfg.Issued == nil {
-		cfg.Issued = func(context.Context, pgx.Tx, uuid.UUID) error { return nil }
+	if cfg.Rates == nil {
+		cfg.Rates = &ecb.Client{}
+	}
+	if cfg.Emails == nil {
+		cfg.Emails = func(context.Context, *db.Queries) (bool, error) { return false, nil }
 	}
 	return &Service{store: st, cfg: cfg, log: log}
 }

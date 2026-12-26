@@ -1,0 +1,190 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package paper
+
+import (
+	"fmt"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"golang.org/x/text/language"
+	"golang.org/x/text/language/display"
+
+	salesv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/sales/v1"
+	"github.com/yacineoualid/innkeeper/internal/money"
+)
+
+// Usual is the language of papers if nobody chose one.
+const Usual = "en"
+
+// words are what a paper and its email say in a language.
+type words struct {
+	language language.Tag
+
+	invoice, creditNote                     string
+	number, date, due, theirNumber          string
+	reference                               string
+	what, quantity, one, tax, amount        string
+	net, total, back, paid, toPay           string
+	onNet                                   string // "%s on %s", a tax and its net
+	vat                                     string
+	takesBack                               string // number and date of the bill
+	reverse, outside                        string
+	sameDay                                 string
+	homeTax                                 string // the tax, the rate, its day
+	pay, covered                            string // the amount and the day; nothing
+	holder, account, iban, bankCode, bic    string
+	bank                                    string
+	taxNumber, vatNumber, page              string
+	period                                  string // two days
+	mailInvoice, mailCredit, mailCreditRest string
+	mailSubject, mailGreeting, mailAll      string
+
+	// decimal and group stand in numbers, and symbolAfter says where that of a currency is.
+	decimal, group string
+	symbolAfter    bool
+	percent        string
+	day            string // of the month, its name, the year
+	months         [12]string
+}
+
+var languages = map[string]*words{
+	"en": {
+		language: language.BritishEnglish,
+		invoice:  "Invoice", creditNote: "Credit note",
+		number: "Number", date: "Date", due: "To be paid by", theirNumber: "Your VAT number", reference: "Reference",
+		what: "Description", quantity: "Quantity", one: "Unit price", tax: "Tax", amount: "Amount",
+		net: "Without tax", total: "Total", back: "Taken back", paid: "Paid from your credit", toPay: "To be paid",
+		onNet: "%s on %s", vat: "VAT",
+		takesBack: "It takes back invoice %s of %s, or a part of it. What was paid for that part is your credit.",
+		reverse:   "Reverse charge: the customer pays the VAT.",
+		outside:   "Not subject to VAT here: the place of supply is where the customer is.",
+		sameDay:   "Where no days are named, the day of supply is the day of this paper.",
+		homeTax:   "The tax is %s, at the rate %s of the European Central Bank of %s.",
+		pay:       "Please transfer %s by %s:", covered: "Nothing is to be paid any more.",
+		holder: "To", account: "Account", iban: "IBAN", bankCode: "Bank code", bic: "BIC", bank: "Bank",
+		taxNumber: "Tax number", vatNumber: "VAT number", page: "Page %d of %d", period: "%s to %s",
+		mailSubject: "%s %s from %s", mailGreeting: "Hello,",
+		mailInvoice:    "Here is invoice %s of %s for %s.",
+		mailCredit:     "Here is credit note %s of %s for %s. It takes back invoice %s, or a part of it.",
+		mailCreditRest: "What you paid for it is your credit. It pays your next invoice.",
+		mailAll:        "All your invoices are here: %s",
+		decimal:        ".", group: ",", percent: "%", day: "%d %s %d",
+		months: [12]string{"January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"},
+	},
+	// In Germany, a "Gutschrift" is an invoice that the buyer writes. What takes an invoice
+	// back is a "Rechnungskorrektur".
+	"de": { //nolint:gosec // words, and no credentials
+		language: language.German,
+		invoice:  "Rechnung", creditNote: "Rechnungskorrektur",
+		number: "Nummer", date: "Datum", due: "Zahlbar bis", theirNumber: "Ihre USt-IdNr.", reference: "Verwendungszweck",
+		what: "Leistung", quantity: "Menge", one: "Einzelpreis", tax: "Steuer", amount: "Betrag",
+		net: "Nettobetrag", total: "Gesamtbetrag", back: "Korrekturbetrag", paid: "Mit Guthaben bezahlt", toPay: "Zu zahlen",
+		onNet: "%s auf %s", vat: "Umsatzsteuer",
+		takesBack: "Korrektur der Rechnung %s vom %s, ganz oder zum Teil. Was dafür schon bezahlt wurde, ist Ihr Guthaben.",
+		reverse:   "Steuerschuldnerschaft des Leistungsempfängers (reverse charge).",
+		outside:   "Hier nicht steuerbar: Der Ort der Leistung liegt im Land des Kunden.",
+		sameDay:   "Wo kein Zeitraum genannt ist, entspricht das Leistungsdatum dem Datum dieses Belegs.",
+		homeTax:   "Die Steuer beträgt %s, zum Kurs %s der Europäischen Zentralbank vom %s.",
+		pay:       "Bitte überweisen Sie %s bis zum %s:", covered: "Es ist nichts mehr zu zahlen.",
+		holder: "Empfänger", account: "Konto", iban: "IBAN", bankCode: "Bankleitzahl", bic: "BIC", bank: "Bank",
+		taxNumber: "Steuernummer", vatNumber: "USt-IdNr.", page: "Seite %d von %d", period: "%s bis %s",
+		mailSubject: "%s %s von %s", mailGreeting: "Guten Tag,",
+		mailInvoice:    "anbei erhalten Sie die Rechnung %s vom %s über %s.",
+		mailCredit:     "anbei erhalten Sie die Rechnungskorrektur %s vom %s über %s. Sie korrigiert die Rechnung %s, ganz oder zum Teil.",
+		mailCreditRest: "Was Sie dafür schon bezahlt haben, ist Ihr Guthaben. Es wird mit der nächsten Rechnung verrechnet.",
+		mailAll:        "Alle Ihre Rechnungen finden Sie hier: %s",
+		decimal:        ",", group: ".", symbolAfter: true, percent: "\u00A0%", day: "%d. %s %d",
+		months: [12]string{"Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"},
+	},
+}
+
+// Languages returns the codes of the languages that papers come in.
+func Languages() []string {
+	out := make([]string, 0, len(languages))
+	for l := range languages {
+		out = append(out, l)
+	}
+	slices.Sort(out)
+	return out
+}
+
+// Known reports whether papers come in a language.
+func Known(code string) bool { return languages[code] != nil }
+
+func wordsIn(code string) *words {
+	if w := languages[code]; w != nil {
+		return w
+	}
+	return languages[Usual]
+}
+
+var symbols = map[string]string{"EUR": "€", "GBP": "£", "USD": "$"}
+
+// money writes an amount as people read it: €1,234.50, or 1.234,50 €.
+func (w *words) money(m *salesv1.Money) string {
+	a, err := money.New(m.GetUnits(), m.GetCurrency())
+	if err != nil {
+		return ""
+	}
+	text, _, _ := strings.Cut(a.String(), " ")
+	text = w.figure(text)
+	s, ok := symbols[m.GetCurrency()]
+	if !ok {
+		s = m.GetCurrency()
+	}
+	switch {
+	case w.symbolAfter:
+		return text + "\u00A0" + s
+	case !ok:
+		return s + "\u00A0" + text
+	}
+	return s + text
+}
+
+// figure writes a number such as 1234.50 with the signs of the language.
+func (w *words) figure(plain string) string {
+	whole, rest, has := strings.Cut(plain, ".")
+	var b strings.Builder
+	for i, c := range whole {
+		if i > 0 && (len(whole)-i)%3 == 0 && whole[i-1] != '-' {
+			b.WriteString(w.group)
+		}
+		b.WriteRune(c)
+	}
+	if has {
+		b.WriteString(w.decimal + rest)
+	}
+	return b.String()
+}
+
+// rate writes hundredths of a percent.
+func (w *words) rate(hundredths uint32) string {
+	text := strconv.FormatFloat(float64(hundredths)/100, 'f', -1, 64)
+	return strings.Replace(text, ".", w.decimal, 1) + w.percent
+}
+
+// on writes a day.
+func (w *words) on(t time.Time) string {
+	return fmt.Sprintf(w.day, t.Day(), w.months[t.Month()-1], t.Year())
+}
+
+// country is the name of a country.
+func (w *words) country(code string) string {
+	r, err := language.ParseRegion(code)
+	if err != nil {
+		return code
+	}
+	return display.Regions(w.language).Name(r)
+}
+
+// taxName is what a tax is called: people in Germany do not know it as VAT.
+func (w *words) taxName(t *salesv1.Tax) string {
+	name := t.GetName()
+	if name == "VAT" {
+		name = w.vat
+	}
+	return w.rate(t.GetRate()) + " " + name
+}

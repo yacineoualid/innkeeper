@@ -9,6 +9,7 @@ import {
   CustomerSchema,
   GetInstallationResponseSchema,
   InvoiceDetailsSchema,
+  InvoiceEmailSchema,
   InvoiceKind,
   InvoiceSchema,
   InvoiceService,
@@ -18,6 +19,7 @@ import {
   ListInvoicesResponseSchema,
   ListSubscriptionsResponseSchema,
   MovementKind,
+  PaperFormat,
   PaymentMethod,
   PaymentService,
   ReadAccountResponseSchema,
@@ -40,6 +42,7 @@ import { BillsPage } from "./BillsPage.tsx";
 import { CustomerAccount } from "./CustomerAccount.tsx";
 import { DraftForm } from "./DraftForm.tsx";
 import { InvoicePage } from "./InvoicePage.tsx";
+import { OwnBills } from "./OwnBills.tsx";
 
 vi.mock("@tanstack/react-router", async (original) => ({
   ...(await original<typeof import("@tanstack/react-router")>()),
@@ -56,8 +59,8 @@ const open = create(InvoiceSchema, {
   kind: InvoiceKind.INVOICE,
   state: InvoiceState.OPEN,
   number: "INV-1",
-  issuedAt: on(1, 4),
-  dueAt: on(1, 18),
+  issuedOn: on(1, 4),
+  dueOn: on(1, 18),
   net: euro(1261n),
   tax: euro(239n),
   gross: euro(1500n),
@@ -75,6 +78,8 @@ interface Calls {
   back: TakeBackPaymentRequest[];
   settings: SaveBillingSettingsRequest[];
   after: string[];
+  papers: string[];
+  sent: number;
 }
 const none = (): Calls => ({
   drafts: [],
@@ -84,6 +89,8 @@ const none = (): Calls => ({
   back: [],
   settings: [],
   after: [],
+  papers: [],
+  sent: 0,
 });
 
 function server(calls: Calls, state = InvoiceState.OPEN, enough = true) {
@@ -99,10 +106,20 @@ function server(calls: Calls, state = InvoiceState.OPEN, enough = true) {
       { tax: { country: "DE", name: "VAT", rate: 1900 }, net: euro(1261n), amount: euro(239n) },
     ],
     parties: {
-      seller: { name: "Ada Hosting GmbH" },
+      seller: { name: "Ada Hosting GmbH", bank: { number: "DE89370400440532013000" } },
       buyer: { name: "Anna", address: { lines: ["Backstraße 2"], city: "München", country: "DE" } },
     },
   });
+  if (state !== InvoiceState.DRAFT) {
+    details.emails = [
+      create(InvoiceEmailSchema, { address: "a@b.example", askedAt: on(1, 4), sentAt: on(1, 4) }),
+      create(InvoiceEmailSchema, {
+        address: "c@b.example",
+        askedAt: on(1, 4),
+        problem: "The relay is full.",
+      }),
+    ];
+  }
   return createRouterTransport(({ service }) => {
     service(SetupService, {
       getInstallation: () => create(GetInstallationResponseSchema, { features: ["commerce"] }),
@@ -158,6 +175,26 @@ function server(calls: Calls, state = InvoiceState.OPEN, enough = true) {
         });
       },
       readInvoice: () => create(ReadInvoiceResponseSchema, { details }),
+      readPaper: (req) => {
+        calls.papers.push(PaperFormat[req.format]);
+        if (req.format === PaperFormat.XML) {
+          throw new ConnectError("this bill has no data", Code.FailedPrecondition);
+        }
+        return {
+          paper: { name: "INV-1.pdf", type: "application/pdf", content: new Uint8Array(3) },
+        };
+      },
+      readAnyPaper: () => {
+        calls.papers.push("any");
+        return {
+          paper: { name: "INV-1.pdf", type: "application/pdf", content: new Uint8Array(3) },
+        };
+      },
+      readAnyInvoice: () => ({ details }),
+      sendInvoice: () => {
+        calls.sent++;
+        return {};
+      },
       saveDraft: (req) => {
         calls.drafts.push(req);
         return { details };
@@ -211,7 +248,7 @@ describe("InvoicePage", () => {
     expect(screen.getByText("19% VAT on €12.61")).toBeVisible();
     expect(screen.getByText("RF18539007547034")).toBeVisible();
     expect(screen.getByText("Still owed")).toBeVisible();
-    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.queryByRole("button", { name: /Take it back|Send|payment/ })).toBeNull();
     await expectAccessible(container);
   });
 
@@ -262,6 +299,73 @@ describe("InvoicePage", () => {
       lines: [{ line: 1, amount: euro(500n) }],
       reason: "One month less",
     });
+  });
+});
+
+describe("papers", () => {
+  it("downloads them, and says why it cannot", async () => {
+    const calls = none();
+    const saved: Blob[] = [];
+    URL.createObjectURL = vi.fn((b: Blob) => {
+      saved.push(b);
+      return "blob:x";
+    }) as typeof URL.createObjectURL;
+    URL.revokeObjectURL = vi.fn();
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    renderWithApi(page(), server(calls));
+    fireEvent.click(await screen.findByRole("button", { name: "Download the PDF" }));
+    await waitFor(() => expect(saved).toHaveLength(1));
+    expect(saved[0]).toMatchObject({ type: "application/pdf", size: 3 });
+    fireEvent.click(screen.getByRole("button", { name: "Data for programs (XML)" }));
+    expect(await screen.findByText(/this bill has no data/i)).toBeVisible();
+    expect(calls.papers).toEqual(["PDF", "XML"]);
+    expect(click).toHaveBeenCalledTimes(1);
+    click.mockRestore();
+  });
+
+  it("says to whom it went, and sends it again", async () => {
+    const calls = none();
+    renderWithApi(page(), server(calls));
+    const list = await screen.findByRole("list", { name: "Emails" });
+    expect(within(list).getByText(/The relay is full/)).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Send it again" }));
+    await waitFor(() => expect(calls.sent).toBe(1));
+  });
+
+  it("tells a customer how to pay, and nothing of emails", async () => {
+    renderWithApi(
+      <InvoicePage customerId="c1" invoiceId="i1" area="panel" back={null} />,
+      server(none()),
+    );
+    expect(await screen.findByRole("heading", { name: "How to pay" })).toBeVisible();
+    expect(screen.getByLabelText("Reference")).toHaveValue("RF18539007547034");
+    expect(screen.getByLabelText("Account")).toHaveValue("DE89370400440532013000");
+    expect(screen.queryByText("Sent by email")).toBeNull();
+  });
+
+  it("reads the bill of a customer who is gone, and changes nothing there", async () => {
+    const calls = none();
+    renderWithApi(
+      <InvoicePage customerId="gone" invoiceId="i1" area="console" canManage back={null} />,
+      server(calls),
+    );
+    expect(await screen.findByText("19% VAT on €12.61")).toBeVisible();
+    expect(screen.queryByText("What you can do")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Download the PDF" }));
+    await waitFor(() => expect(calls.papers).toEqual(["any"]));
+  });
+});
+
+describe("OwnBills", () => {
+  it("shows what a customer owes, without a way to change it", async () => {
+    const { container } = renderWithApi(
+      <OwnBills customerId="c1" title="Your bills" />,
+      server(none()),
+    );
+    expect(await screen.findByText(/You owe/)).toBeVisible();
+    expect(await screen.findByRole("list", { name: "Your bills" })).toBeVisible();
+    expect(screen.queryByRole("button")).toBeNull();
+    await expectAccessible(container);
   });
 });
 
@@ -332,13 +436,19 @@ describe("BillsPage", () => {
     const calls = none();
     renderWithApi(<BillsPage canManage />, server(calls));
     fireEvent.click(await screen.findByRole("button", { name: "Change…" }));
-    const form = within(screen.getByRole("form", { name: "How bills are numbered" }));
+    const form = within(screen.getByRole("form", { name: "How bills are made" }));
     fireEvent.change(form.getByLabelText("Next bill"), { target: { value: "x" } });
     fireEvent.click(form.getByRole("button", { name: "Save" }));
     expect(form.getByText("Enter whole numbers.")).toBeVisible();
     fireEvent.change(form.getByLabelText("Next bill"), { target: { value: "2" } });
+    fireEvent.change(form.getByLabelText("Language"), { target: { value: "de" } });
+    fireEvent.change(form.getByLabelText("Time zone"), { target: { value: "Europe/Berlin" } });
     fireEvent.click(form.getByRole("button", { name: "Save" }));
     expect(await form.findByText(/INV-0002 was given already/)).toBeVisible();
+    expect(calls.settings[0]?.settings).toMatchObject({
+      language: "de",
+      timeZone: "Europe/Berlin",
+    });
     expect(calls.settings[0]?.settings?.invoices).toMatchObject({ prefix: "INV-", next: 2n });
   });
 });

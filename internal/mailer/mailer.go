@@ -12,11 +12,13 @@ import (
 	"crypto/rand"
 	"crypto/tls"
 	"crypto/x509"
+	"encoding/base64"
 	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
 	"mime"
+	"mime/multipart"
 	"mime/quotedprintable"
 	"net"
 	"net/mail"
@@ -52,10 +54,22 @@ type Relay struct {
 	Roots *x509.CertPool
 }
 
-// Email is a plain text email to one address.
+// Email is an email to one address: plain text, and files with it if there are some.
 type Email struct {
 	To, Subject, Text string
 	At                time.Time
+	// From is the name that people see as the sender; empty for "Innkeeper". The address is
+	// the relay's.
+	From string
+	// ReplyTo is where answers go; empty for the sender.
+	ReplyTo string
+	Files   []File
+}
+
+// File is one that comes with an email.
+type File struct {
+	Name, Type string
+	Data       []byte
 }
 
 // Error is why an email could not be sent, for people.
@@ -287,9 +301,20 @@ func (r Relay) write(m Email) ([]byte, error) {
 	id := make([]byte, 16)
 	_, _ = rand.Read(id) // never fails (crypto/rand)
 	_, domain, _ := strings.Cut(from.Address, "@")
+	reply := ""
+	if m.ReplyTo != "" {
+		a, err := mail.ParseAddress(m.ReplyTo)
+		if err != nil {
+			return nil, fmt.Errorf("the address for answers: %w", err)
+		}
+		reply = (&mail.Address{Address: a.Address}).String()
+	}
+	// Words that come from people stay on their line.
+	name := strings.Join(strings.Fields(cmp.Or(m.From, "Innkeeper")), " ")
 	var b bytes.Buffer
 	for _, h := range [][2]string{
-		{"From", (&mail.Address{Name: "Innkeeper", Address: from.Address}).String()},
+		{"From", (&mail.Address{Name: name, Address: from.Address}).String()},
+		{"Reply-To", reply},
 		{"To", (&mail.Address{Address: to.Address}).String()},
 		{"Subject", mime.QEncoding.Encode("utf-8", m.Subject)},
 		{"Date", m.At.Format(time.RFC1123Z)},
@@ -297,13 +322,54 @@ func (r Relay) write(m Email) ([]byte, error) {
 		// Out-of-office answers and the like are not for it (RFC 3834).
 		{"Auto-Submitted", "auto-generated"},
 		{"MIME-Version", "1.0"},
-		{"Content-Type", "text/plain; charset=utf-8"},
-		{"Content-Transfer-Encoding", "quoted-printable"},
 	} {
-		b.WriteString(h[0] + ": " + h[1] + "\r\n")
+		if h[1] != "" {
+			b.WriteString(h[0] + ": " + h[1] + "\r\n")
+		}
 	}
-	b.WriteString("\r\n")
-	w := quotedprintable.NewWriter(&b)
-	_, err = io.WriteString(w, m.Text)
-	return b.Bytes(), errors.Join(err, w.Close())
+	if len(m.Files) == 0 {
+		b.WriteString("Content-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\n")
+		err := writeText(&b, m.Text)
+		return b.Bytes(), err
+	}
+	parts := multipart.NewWriter(&b)
+	b.WriteString("Content-Type: multipart/mixed; boundary=" + parts.Boundary() + "\r\n\r\n")
+	w, err := parts.CreatePart(textproto.MIMEHeader{"Content-Type": {"text/plain; charset=utf-8"}, "Content-Transfer-Encoding": {"quoted-printable"}})
+	if err == nil {
+		err = writeText(w, m.Text)
+	}
+	for _, f := range m.Files {
+		if err != nil {
+			return nil, err
+		}
+		w, err = parts.CreatePart(textproto.MIMEHeader{
+			"Content-Type":              {f.Type},
+			"Content-Disposition":       {mime.FormatMediaType("attachment", map[string]string{"filename": f.Name})},
+			"Content-Transfer-Encoding": {"base64"},
+		})
+		if err == nil {
+			err = writeFile(w, f.Data)
+		}
+	}
+	err = errors.Join(err, parts.Close())
+	return b.Bytes(), err
+}
+
+func writeText(w io.Writer, text string) error {
+	q := quotedprintable.NewWriter(w)
+	_, err := io.WriteString(q, text)
+	return errors.Join(err, q.Close())
+}
+
+// writeFile writes data in lines of 76 letters, as emails have them.
+func writeFile(w io.Writer, data []byte) error {
+	text := base64.StdEncoding.EncodeToString(data)
+	for text != "" {
+		n := min(76, len(text))
+		if _, err := io.WriteString(w, text[:n]+"\r\n"); err != nil {
+			return err
+		}
+		text = text[n:]
+	}
+	return nil
 }

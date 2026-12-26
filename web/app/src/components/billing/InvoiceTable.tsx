@@ -46,7 +46,7 @@ export function InvoiceTable({
               </p>
               <p className="text-sm break-words text-fg-muted">
                 {withCustomer && `${i.customerName}${i.customerId ? "" : " (gone)"} · `}
-                {i.issuedAt && `${formatDate(i.issuedAt)} · `}
+                {i.issuedOn && `${formatDate(i.issuedOn)} · `}
                 {owedText(i)}
               </p>
             </div>

@@ -40,6 +40,11 @@ message BillingSettings {
   // What stands at the end of each bill, up to 1,000 characters.
   string footer = 4;
   google.protobuf.Timestamp updated_at = 5;
+  // Of papers for customers who did not choose one: "en" or "de". Empty for "en".
+  string language = 6;
+  // Where the seller is, such as "Europe/Berlin": it decides which day a bill has. Empty for
+  // that of the seller's country.
+  string time_zone = 7;
 }
 
 message ReadBillingSettingsRequest {}

@@ -532,6 +532,12 @@ For the owner besides, whenever it suits:
   - The tax is counted once for each rate. 20,000 made-up bills agree to the cent.
   - Sales → **Bills**, a page for each bill, and *Bills and payments* on the customer's page. The page says where a host cannot simply use these bills (`internal/billing/countries.go`).
   - A customer who owes something, or has credit, cannot be removed. Bills of those who are gone stay.
+- P3 slice 3, third pull request: **the paper** ([guide](admin/bills.md#the-paper)), with migration 00075.
+  - `internal/pdf` writes PDF/A-3 without a library: text in Noto Sans, of which each file has only the letters that it uses, lines, and a file inside. A bill has about 19 kB.
+  - `internal/billing/paper`: the layout, the data of EN 16931, the email, in English and German. `make check-papers` has twelve kinds of bills judged by Mustang and veraPDF, in CI too.
+  - Papers are made in the transaction that issues the bill, and kept. The database refuses to change one.
+  - Bills go out by email, each address with a job of its own, and customers have a page **Bills**.
+  - The day of a bill is that of the seller's time zone. A bill in another currency says the tax at home, at the rate of the European Central Bank (`internal/tax/ecb`).
 
 ## Next
 

@@ -21,6 +21,7 @@ import (
 	salesv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/sales/v1"
 	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/billing/paper"
 	"github.com/yacineoualid/innkeeper/internal/ledger"
 	"github.com/yacineoualid/innkeeper/internal/money"
 	"github.com/yacineoualid/innkeeper/internal/sales"
@@ -36,7 +37,6 @@ const (
 	maxQuantity     = 100_000
 	maxInvoiceNote  = 1000
 	pageOfInvoices  = 100
-	usualLanguage   = "en"
 )
 
 var (
@@ -180,10 +180,11 @@ func (s *Service) SaveDraft(ctx context.Context, req *billingv1.SaveDraftRequest
 		if err := checkSubscriptions(ctx, q, customer, lines); err != nil {
 			return err
 		}
-		deal, err := sales.ReadDeal(ctx, q, customer, now)
+		deal, set, _, err := readDeal(ctx, q, customer, now)
 		if err != nil {
 			return err
 		}
+		language := languageOf(deal, set)
 		t, err := Sum(currency, lines, deal.Tax)
 		if err != nil {
 			return errTooMuch
@@ -191,7 +192,7 @@ func (s *Service) SaveDraft(ctx context.Context, req *billingv1.SaveDraftRequest
 		if req.GetInvoiceId() == "" {
 			made, err := q.InsertInvoice(ctx, db.InsertInvoiceParams{
 				SellerID: deal.Seller.ID, CustomerID: &customer, Kind: kindInvoice, Currency: currency, Net: t.Net.Units(), Tax: t.Tax.Units(), Gross: t.Gross.Units(),
-				Language: usualLanguage, Note: note, Now: now, By: &by.User,
+				Language: language, Note: note, Now: now, By: &by.User,
 			})
 			if err != nil {
 				return err
@@ -205,7 +206,7 @@ func (s *Service) SaveDraft(ctx context.Context, req *billingv1.SaveDraftRequest
 		if err := draft(ctx, q, customer, id); err != nil {
 			return err
 		}
-		if _, err := q.UpdateDraftInvoice(ctx, db.UpdateDraftInvoiceParams{ID: id, Currency: currency, Net: t.Net.Units(), Tax: t.Tax.Units(), Gross: t.Gross.Units(), Language: usualLanguage, Note: note, Now: now}); err != nil {
+		if _, err := q.UpdateDraftInvoice(ctx, db.UpdateDraftInvoiceParams{ID: id, Currency: currency, Net: t.Net.Units(), Tax: t.Tax.Units(), Gross: t.Gross.Units(), Language: language, Note: note, Now: now}); err != nil {
 			return err
 		}
 		return put(ctx, q, id, t, nil)
@@ -286,12 +287,14 @@ func partiesOf(d sales.Deal) *billingv1.Parties {
 }
 
 // issue gives a paper its number, its day, and all that it says of both sides.
-func issue(ctx context.Context, q *db.Queries, id uuid.UUID, kind string, deal sales.Deal, parties *billingv1.Parties, now time.Time) (db.Invoice, error) {
-	number, err := takeNumber(ctx, q, deal.Seller, kind, now)
+func issue(ctx context.Context, q *db.Queries, id uuid.UUID, kind string, deal sales.Deal, parties *billingv1.Parties, home homeTax, now time.Time) (db.Invoice, error) {
+	set, err := readSettings(ctx, q, deal.Seller, now)
 	if err != nil {
 		return db.Invoice{}, err
 	}
-	set, err := readSettings(ctx, q, deal.Seller, now)
+	zone := zoneOf(set.zone, deal.Seller.Country)
+	today := dayIn(zone, now)
+	number, err := takeNumber(ctx, q, deal.Seller, kind, today, now)
 	if err != nil {
 		return db.Invoice{}, err
 	}
@@ -300,12 +303,14 @@ func issue(ctx context.Context, q *db.Queries, id uuid.UUID, kind string, deal s
 		return db.Invoice{}, err
 	}
 	p := db.IssueInvoiceParams{
-		ID: id, Number: number, Now: now, Parties: both, BuyerCountry: parties.GetBuyer().GetAddress().GetCountry(), BuyerFirm: parties.GetBuyer().GetFirm(),
+		ID: id, Number: number, Now: now, IssuedOn: today, Parties: both, BuyerCountry: parties.GetBuyer().GetAddress().GetCountry(), BuyerFirm: parties.GetBuyer().GetFirm(),
+		HomeCurrency: home.currency, HomeTax: home.tax, HomeRate: home.rate, HomeRateOn: home.on,
 	}
 	if kind == kindInvoice {
 		// The whole of the last day is theirs.
-		due := day(now).AddDate(0, 0, int(set.dueDays)+1).Add(-time.Second)
-		p.DueAt, p.Reference = &due, reference(number)
+		due := today.AddDate(0, 0, int(set.dueDays))
+		until := time.Date(due.Year(), due.Month(), due.Day()+1, 0, 0, 0, 0, zone).Add(-time.Second)
+		p.DueOn, p.DueAt, p.Reference = &due, &until, reference(number)
 	}
 	return q.IssueInvoice(ctx, p)
 }
@@ -346,6 +351,12 @@ func (s *Service) IssueInvoice(ctx context.Context, req *billingv1.IssueInvoiceR
 	if err != nil {
 		return nil, err
 	}
+	if was, err := s.store.Queries().GetInvoice(ctx, id); err == nil {
+		// Whoever waits for the bank holds nobody's row.
+		if err := s.freshRates(ctx, was.Currency); err != nil {
+			return nil, s.fail(ctx, "read the rates of exchange", err)
+		}
+	}
 	err = s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
 		org, err := lock(ctx, q, customer)
 		if err != nil {
@@ -354,11 +365,13 @@ func (s *Service) IssueInvoice(ctx context.Context, req *billingv1.IssueInvoiceR
 		if err := draft(ctx, q, customer, id); err != nil {
 			return err
 		}
-		i, err := s.issueDraft(ctx, tx, q, customer, id, &by.User)
+		i, hash, err := s.issueDraft(ctx, tx, q, customer, id, &by.User)
 		if err != nil {
 			return err
 		}
-		return by.Record(ctx, q, audit.ActionInvoiceIssued, "invoice", id, *i.IssuedAt, map[string]string{"customer": org.Name, "number": *i.Number, "gross": amount(i.Gross, i.Currency).String()})
+		return by.Record(ctx, q, audit.ActionInvoiceIssued, "invoice", id, *i.IssuedAt, map[string]string{
+			"customer": org.Name, "number": *i.Number, "gross": amount(i.Gross, i.Currency).String(), "sha256": hash,
+		})
 	})
 	if err != nil {
 		return nil, s.fail(ctx, "issue a bill", err)
@@ -367,53 +380,84 @@ func (s *Service) IssueInvoice(ctx context.Context, req *billingv1.IssueInvoiceR
 	return &billingv1.IssueInvoiceResponse{Details: d}, err
 }
 
-// issueDraft issues a draft of a customer who is held. The tax is worked out anew, for the
-// day on which it is issued.
-func (s *Service) issueDraft(ctx context.Context, tx pgx.Tx, q *db.Queries, customer, id uuid.UUID, by *uuid.UUID) (db.Invoice, error) {
+// issueDraft issues a draft of a customer who is held, and returns the hash of its paper.
+// The tax is worked out anew, for the day on which it is issued.
+func (s *Service) issueDraft(ctx context.Context, tx pgx.Tx, q *db.Queries, customer, id uuid.UUID, by *uuid.UUID) (db.Invoice, string, error) {
 	now := s.now()
-	deal, err := sales.ReadDeal(ctx, q, customer, now)
+	deal, set, today, err := readDeal(ctx, q, customer, now)
 	if err != nil {
-		return db.Invoice{}, err
+		return db.Invoice{}, "", err
 	}
 	if deal.Buyer == nil {
-		return db.Invoice{}, errNoBuyer
+		return db.Invoice{}, "", errNoBuyer
 	}
 	was, err := q.LockInvoice(ctx, db.LockInvoiceParams{ID: id, CustomerID: customer})
 	if err != nil {
-		return db.Invoice{}, err
+		return db.Invoice{}, "", err
 	}
 	rows, err := q.ListInvoiceLines(ctx, id)
 	if err != nil {
-		return db.Invoice{}, err
+		return db.Invoice{}, "", err
 	}
 	t, err := Sum(was.Currency, linesOf(rows, was.Currency), deal.Tax)
 	if err != nil {
-		return db.Invoice{}, err
+		return db.Invoice{}, "", err
+	}
+	home, err := atHome(ctx, q, deal.Seller.Country, t.Tax, today)
+	if err != nil {
+		return db.Invoice{}, "", err
 	}
 	if _, err := q.UpdateDraftInvoice(ctx, db.UpdateDraftInvoiceParams{
-		ID: id, Currency: was.Currency, Net: t.Net.Units(), Tax: t.Tax.Units(), Gross: t.Gross.Units(), Language: was.Language, Note: was.Note, Now: now,
+		ID: id, Currency: was.Currency, Net: t.Net.Units(), Tax: t.Tax.Units(), Gross: t.Gross.Units(), Language: languageOf(deal, set), Note: was.Note, Now: now,
 	}); err != nil {
-		return db.Invoice{}, err
+		return db.Invoice{}, "", err
 	}
 	if err := put(ctx, q, id, t, nil); err != nil {
-		return db.Invoice{}, err
+		return db.Invoice{}, "", err
 	}
-	i, err := issue(ctx, q, id, kindInvoice, deal, partiesOf(deal), now)
+	i, err := issue(ctx, q, id, kindInvoice, deal, partiesOf(deal), home, now)
 	if err != nil {
-		return db.Invoice{}, err
+		return db.Invoice{}, "", err
 	}
 	if !t.Gross.IsZero() {
 		m := ledger.Movement{Key: "issue:" + id.String(), Kind: ledger.Issued, Customer: customer, At: now, By: by, Entries: []ledger.Entry{{Account: ledger.Receivable, Invoice: &id, Amount: t.Gross}}}
 		m.Entries = append(m.Entries, nonzero(ledger.Income, neg(t.Net))...)
 		m.Entries = append(m.Entries, nonzero(ledger.Tax, neg(t.Tax))...)
 		if err := ledger.Post(ctx, q, m, now); err != nil {
-			return db.Invoice{}, err
+			return db.Invoice{}, "", err
 		}
 		if err := s.useCredit(ctx, q, customer, was.Currency, nil, "issue:"+id.String(), by, now, now); err != nil {
-			return db.Invoice{}, err
+			return db.Invoice{}, "", err
 		}
 	}
-	return i, s.cfg.Issued(ctx, tx, id)
+	hash, err := s.makePaper(ctx, tx, q, id, now)
+	return i, hash, err
+}
+
+// readDeal is the deal with a customer today, which is a day where the seller is.
+func readDeal(ctx context.Context, q *db.Queries, customer uuid.UUID, now time.Time) (sales.Deal, settings, time.Time, error) {
+	seller, err := q.GetSeller(ctx)
+	if store.IsNotFound(err) {
+		return sales.Deal{}, settings{}, now, errNoSeller
+	}
+	if err != nil {
+		return sales.Deal{}, settings{}, now, err
+	}
+	set, err := readSettings(ctx, q, seller, now)
+	if err != nil {
+		return sales.Deal{}, settings{}, now, err
+	}
+	today := dayOf(set, seller, now)
+	deal, err := sales.ReadDeal(ctx, q, customer, today)
+	return deal, set, today, err
+}
+
+// languageOf is the language that a customer reads.
+func languageOf(deal sales.Deal, set settings) string {
+	if deal.Buyer != nil && paper.Known(deal.Buyer.Language) {
+		return deal.Buyer.Language
+	}
+	return set.language
 }
 
 func nonzero(a ledger.Account, m money.Amount) []ledger.Entry {
@@ -443,9 +487,9 @@ func invoiceMessage(r db.ListInvoicesRow, now time.Time) *billingv1.Invoice {
 		out.State, out.Owed = billingv1.InvoiceState_INVOICE_STATE_DRAFT, units(i.Gross, i.Currency)
 		return out
 	}
-	out.Number, out.IssuedAt = *i.Number, timestamppb.New(*i.IssuedAt)
-	if i.DueAt != nil {
-		out.DueAt = timestamppb.New(*i.DueAt)
+	out.Number, out.IssuedOn = *i.Number, timestamppb.New(*i.IssuedOn)
+	if i.DueOn != nil {
+		out.DueOn = timestamppb.New(*i.DueOn)
 	}
 	switch {
 	case r.Owed == 0:
@@ -615,6 +659,23 @@ func (s *Service) readDetails(ctx context.Context, q *db.Queries, customer *uuid
 			Tax: &salesv1.Tax{Kind: saleKinds[x.Kind], Country: x.Country, Name: x.Name, Rate: uint32(x.Rate)}, Net: units(x.Net, i.Currency), Amount: units(x.Tax, i.Currency), //nolint:gosec // 0 to 10,000
 		})
 	}
+	if i.HomeRateOn != nil {
+		out.HomeTax, out.HomeRate, out.HomeRateOn = units(i.HomeTax, i.HomeCurrency), rateText(i.HomeRate), timestamppb.New(*i.HomeRateOn)
+	}
+	if i.CorrectsID != nil {
+		bill, err := q.GetInvoice(ctx, *i.CorrectsID)
+		if err != nil {
+			return nil, err
+		}
+		out.CorrectsOn = timestamppb.New(*bill.IssuedOn)
+	}
+	if drafts { // that is the staff
+		emails, err := q.ListInvoiceEmails(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		out.Emails = emailMessages(emails)
+	}
 	notes, err := q.ListInvoices(ctx, db.ListInvoicesParams{CorrectsID: &id, Drafts: false, Now: now, Most: 1000})
 	if err != nil {
 		return nil, err
@@ -627,7 +688,7 @@ func (s *Service) readDetails(ctx context.Context, q *db.Queries, customer *uuid
 
 // draftDetails fills in who sells and who buys as they are now, and what is missing.
 func (s *Service) draftDetails(ctx context.Context, q *db.Queries, customer uuid.UUID, now time.Time, out *billingv1.InvoiceDetails) error {
-	deal, err := sales.ReadDeal(ctx, q, customer, now)
+	deal, _, _, err := readDeal(ctx, q, customer, now)
 	var known *connect.Error
 	if errors.As(err, &known) {
 		out.Missing = known.Message()

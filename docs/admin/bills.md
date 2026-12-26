@@ -28,9 +28,11 @@ You also need:
 
 ## Numbers
 
-**How bills are numbered**, on the same page, says what stands before the number, which one comes next, and how many days customers have to pay. Numbers follow each other without a gap. With `{year}` in the words before them, they begin at one again each year: `INV-{year}-` makes `INV-2027-0001`.
+**How bills are made**, on the same page, says what stands before the number, which one comes next, and how many days customers have to pay. Numbers follow each other without a gap. With `{year}` in the words before them, they begin at one again each year: `INV-{year}-` makes `INV-2027-0001`.
 
 If you come from another program, go on where that one stopped, or begin with other words. A number that was given cannot come again. Credit notes have numbers of their own.
+
+The same card has the **language** of bills for customers who chose none, and the **time zone**, which decides on the day of a bill. Empty is that of your country.
 
 ## Write a bill
 
@@ -42,6 +44,20 @@ On the customer's page, **New bill…**:
 4. **Issue it.** It gets its number and the date of today, and the tax is worked out for this day.
 
 **From then on, nothing on it changes.** What it says of you and of the customer stays as it was, whatever changes later.
+
+## The paper
+
+Each bill and each credit note is a PDF, made once and kept as it is. What it looks like does not change when you or the customer move, nor with an update of Innkeeper. Its fingerprint is in the audit log, so you can show years later that it is the same.
+
+**It is an e-invoice, too.** Inside is the data that the European standard EN 16931 wants, in the format that Germany calls ZUGFeRD and France Factur-X. Bookkeeping programs read it. **Data for programs (XML)** gives it alone. Hosts outside Europe get a PDF without it.
+
+**Languages** are English and German. Customers choose theirs in their billing details.
+
+**By email** it goes to the address in the customer's billing details, or to their owners. The bill's page says when it went, or what was wrong. **Send it again** does just that. This needs [an email relay](setup-and-settings.md#email-relay) in the settings. Answers go to the email address of the seller.
+
+**In another currency** than that of your country, a bill also says its tax in yours, at the rate that the European Central Bank published last. Innkeeper asks the bank when you issue such a bill. If there is no rate, the bill waits.
+
+Names in Latin, Greek and Cyrillic letters are fine. Others, such as Chinese, are question marks in the PDF for now, and right in the data.
 
 ## Take a bill back
 
@@ -65,4 +81,4 @@ Keep [Innkeeper's own backup](recovery.md): the bills are in it.
 
 ## Who can do what
 
-Owners and staff with the role *Billing* write bills and payments. Auditors read them. A customer's owners see their own bills in the panel, without drafts and without your notes.
+Owners and staff with the role *Billing* write bills and payments. Auditors read them. A customer's owners see their own bills in the panel under **Bills**, with the papers and how to pay, without drafts and without your notes.
