@@ -195,6 +195,17 @@ message InvoiceDetails {
   google.protobuf.Timestamp corrects_on = 11;
   // To whom it was sent by email, the last first.
   repeated InvoiceEmail emails = 12 [(innkeeper.options.v1.staff_only) = true];
+  // A code with which banking apps in Europe fill in the transfer. Unset if there is none for
+  // this account or currency, or if nothing is owed.
+  PayCode pay_code = 13;
+}
+
+// PayCode is a QR code.
+message PayCode {
+  // How many modules each side has, without the border of four that belongs around it.
+  uint32 size = 1;
+  // Whether each is dark, row by row: eight in a byte, the first one highest.
+  bytes dark = 2;
 }
 
 // InvoiceEmail is an email with a paper.

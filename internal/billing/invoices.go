@@ -676,6 +676,7 @@ func (s *Service) readDetails(ctx context.Context, q *db.Queries, customer *uuid
 		}
 		out.Emails = emailMessages(emails)
 	}
+	out.PayCode = paper.PayCodeMessage(out)
 	notes, err := q.ListInvoices(ctx, db.ListInvoicesParams{CorrectsID: &id, Drafts: false, Now: now, Most: 1000})
 	if err != nil {
 		return nil, err

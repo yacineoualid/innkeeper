@@ -189,6 +189,31 @@ type Ban struct {
 	LiftedAt *time.Time
 }
 
+type BankEntry struct {
+	ID           uuid.UUID
+	SellerID     uuid.UUID
+	Key          string
+	BookedOn     time.Time
+	Currency     string
+	Amount       int64
+	Payer        string
+	PayerAccount string
+	Reference    string
+	Text         string
+	State        string
+	MovementID   *uuid.UUID
+	CustomerID   *uuid.UUID
+	LoadedAt     time.Time
+	LoadedBy     *uuid.UUID
+}
+
+type BankTable struct {
+	SellerID  uuid.UUID
+	Header    string
+	Columns   []byte
+	UpdatedAt time.Time
+}
+
 type BillingSetting struct {
 	SellerID  uuid.UUID
 	DueDays   int32

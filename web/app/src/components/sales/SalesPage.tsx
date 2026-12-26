@@ -3,6 +3,7 @@
 import { Notice } from "@innkeeper/ui";
 import { Link } from "@tanstack/react-router";
 import { salesSection, salesSections } from "../../lib/sales.ts";
+import { BankPage } from "../billing/BankPage.tsx";
 import { BillsPage } from "../billing/BillsPage.tsx";
 import { SectionRow, sectionClasses } from "../SectionRow.tsx";
 import { ProductList } from "./ProductList.tsx";
@@ -45,6 +46,7 @@ export function SalesPage({
       </SectionRow>
       {current === "products" && <ProductList canManage={canManage} />}
       {current === "bills" && <BillsPage canManage={canManage} />}
+      {current === "payments" && <BankPage canManage={canManage} />}
       {current === "taxes" && <TaxesPage canManage={canManage} />}
       {current === "terms" && <TermsList canManage={canManage} />}
       {current === "seller" && <SellerForm canManage={canManage} />}

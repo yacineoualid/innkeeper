@@ -327,12 +327,20 @@ func (p Paper) pay(s *sheet) {
 	if len(rows) == 0 {
 		return // the host said nothing of a bank account
 	}
-	s.room(float64(len(rows)+2) * 1.1 * line)
+	code := PayCode(p.Details)
+	const codeWidth = 28 * pdf.MM
+	s.room(max(float64(len(rows)+2)*1.1*line, codeWidth+2.5*line))
 	s.paragraph(pdf.Regular, black, fmt.Sprintf(w.pay, w.money(i.GetOwed()), w.on(i.GetDueOn().AsTime())))
+	top := s.y - 0.8*line
 	for _, r := range rows {
 		s.Text(left, s.y, pdf.Regular, size, gray, r[0])
 		s.Text(left+34*pdf.MM, s.y, pdf.Regular, size, black, r[1])
 		s.y += 1.1 * line
+	}
+	if code != nil {
+		drawCode(s.Page, code, right-codeWidth, top, codeWidth)
+		s.TextRight(right, top+codeWidth+0.9*line, pdf.Regular, small, gray, w.scan)
+		s.y = max(s.y, top+codeWidth+2*line)
 	}
 	s.y += line / 2
 }

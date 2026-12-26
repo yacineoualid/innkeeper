@@ -29,6 +29,7 @@ import { rateText } from "./taxes.ts";
 export const salesSections = [
   { id: "products", label: "Products" },
   { id: "bills", label: "Bills" },
+  { id: "payments", label: "Payments" },
   { id: "taxes", label: "Taxes" },
   { id: "terms", label: "Terms" },
   { id: "seller", label: "Seller" },

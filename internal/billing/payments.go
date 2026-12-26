@@ -28,6 +28,7 @@ var (
 
 	errNoPayment   = connect.NewError(connect.CodeNotFound, "this customer made no such payment")
 	errGoneAlready = connect.NewError(connect.CodeFailedPrecondition, "this payment was taken back already")
+	errNotFromBank = connect.NewError(connect.CodeFailedPrecondition, "this payment came from no bank's file: there is no list for it to go back to")
 	errNothingOwed = connect.NewError(connect.CodeFailedPrecondition, "nothing is owed for this bill any more")
 
 	methods = map[billingv1.PaymentMethod]ledger.Account{
@@ -101,7 +102,7 @@ func (s *Service) ReadAccount(ctx context.Context, req *billingv1.ReadAccountReq
 	}
 	for _, m := range moved {
 		one := &billingv1.Movement{
-			Id: m.ID.String(), Kind: movementKinds[m.Kind], At: timestamppb.New(m.HappenedAt), Amount: units(m.Amount, m.Currency), Method: methodOf(m.Method), Note: m.Note, By: m.ByName, TakenBack: m.TakenBack,
+			Id: m.ID.String(), Kind: movementKinds[m.Kind], At: timestamppb.New(m.HappenedAt), Amount: units(m.Amount, m.Currency), Method: methodOf(m.Method), Note: m.Note, By: m.ByName, TakenBack: m.TakenBack, FromBank: m.FromBank,
 		}
 		if m.InvoiceID != uuid.Nil {
 			one.InvoiceId, one.InvoiceNumber = m.InvoiceID.String(), numbers[m.InvoiceID]
@@ -182,15 +183,9 @@ func (s *Service) RecordPayment(ctx context.Context, req *billingv1.RecordPaymen
 		}
 		all := map[string]string{"customer": org.Name, "amount": p.amount.String(), "method": string(p.where), "on": p.at.Format(time.DateOnly)}
 		if first != nil {
-			i, err := q.LockInvoice(ctx, db.LockInvoiceParams{ID: *first, CustomerID: customer})
-			if store.IsNotFound(err) || err == nil && (i.Number == nil || i.Kind != kindInvoice) {
-				return errNoInvoice
-			}
+			i, err := payable(ctx, q, customer, *first, p.amount.Currency())
 			if err != nil {
 				return err
-			}
-			if i.Currency != p.amount.Currency() {
-				return form.Invalid("the bill %s is in %s", *i.Number, i.Currency)
 			}
 			all["number"] = *i.Number
 		}
@@ -212,9 +207,25 @@ func (s *Service) RecordPayment(ctx context.Context, req *billingv1.RecordPaymen
 	return &billingv1.RecordPaymentResponse{}, nil
 }
 
+// payable is a bill of a customer's that money in a currency can pay.
+func payable(ctx context.Context, q *db.Queries, customer, id uuid.UUID, currency string) (db.Invoice, error) {
+	i, err := q.LockInvoice(ctx, db.LockInvoiceParams{ID: id, CustomerID: customer})
+	if store.IsNotFound(err) || err == nil && (i.Number == nil || i.Kind != kindInvoice) {
+		return i, errNoInvoice
+	}
+	if err == nil && i.Currency != currency {
+		return i, form.Invalid("the bill %s is in %s", *i.Number, i.Currency)
+	}
+	return i, err
+}
+
+func paymentKey(customer uuid.UUID, key string) string {
+	return "payment:" + customer.String() + ":" + key
+}
+
 // receive writes down that money came, and pays bills with it.
 func (s *Service) receive(ctx context.Context, q *db.Queries, customer uuid.UUID, p came, first, by *uuid.UUID, now time.Time) error {
-	key := "payment:" + customer.String() + ":" + p.key
+	key := paymentKey(customer, p.key)
 	if err := ledger.Post(ctx, q, ledger.Movement{
 		Key: key, Kind: ledger.Received, Customer: customer, At: p.at, By: by, Note: p.note,
 		Entries: []ledger.Entry{ledger.Debit(p.where, p.amount), {Account: ledger.Credit, Amount: neg(p.amount)}},
@@ -256,6 +267,13 @@ func (s *Service) TakeBackPayment(ctx context.Context, req *billingv1.TakeBackPa
 		}
 		if err := s.takeBack(ctx, q, customer, m, why, &by.User, now); err != nil {
 			return err
+		}
+		if req.GetPutBack() {
+			if n, err := q.PutBankEntryBack(ctx, id); err != nil {
+				return err
+			} else if n == 0 {
+				return errNotFromBank
+			}
 		}
 		return by.Record(ctx, q, audit.ActionPaymentTakenBack, "customer", customer, now, map[string]string{"customer": org.Name, "amount": amount(m.Amount, m.Currency).String(), "on": m.HappenedAt.Format(time.DateOnly), "why": why})
 	})

@@ -49,6 +49,7 @@ FROM ledger_movements m WHERE m.id = @id;
 -- less.
 SELECT m.id, m.kind, m.happened_at, m.note, coalesce(u.name, '')::text AS by_name,
     EXISTS (SELECT 1 FROM ledger_movements x WHERE x.undoes_id = m.id)::boolean AS taken_back,
+    EXISTS (SELECT 1 FROM bank_entries b WHERE b.movement_id = m.id)::boolean AS from_bank,
     e.currency, coalesce(sum(e.amount) FILTER (WHERE e.account IN ('receivable', 'credit')), 0)::bigint AS amount,
     coalesce(max(e.account) FILTER (WHERE e.account IN ('bank', 'cash')), '')::text AS method,
     coalesce((array_agg(e.invoice_id) FILTER (WHERE e.invoice_id IS NOT NULL))[1], '00000000-0000-0000-0000-000000000000')::uuid AS invoice_id
@@ -62,3 +63,6 @@ LIMIT 500;
 -- Whether a customer owes something, or is owed something.
 SELECT EXISTS (SELECT 1 FROM ledger_entries WHERE customer_id = @customer_id::uuid AND account IN ('receivable', 'credit')
     GROUP BY account, currency, invoice_id HAVING sum(amount) <> 0)::boolean;
+
+-- name: MovementOfKey :one
+SELECT id FROM ledger_movements WHERE key = @key;

@@ -71,6 +71,24 @@ A bill is not deleted. **Take it back…** writes a credit note, for all of it o
 - **You send credit back:** transfer the money yourself, and write it down with **Pay credit out…**.
 - **Nobody will pay any more:** **Give it up…** on the bill. The bill stays as it is.
 
+### Load the bank's file
+
+Under **Sales → Payments**, so that nobody has to type payments in:
+
+1. **Download the statement** of your account from your bank. The format CAMT.053 says the most. It is XML, or an archive (ZIP) of such files. A table (CSV) is fine, too. Stay with one of the two: Innkeeper cannot tell that a payment in one is the same as in the other.
+2. **Load a file…** Of a table, Innkeeper asks what the columns are, and knows it the next time. A file has up to 3 MB, and an archive up to 16 MB in it.
+3. **Look at the list.** What has a tick is clear:
+   - the transfer has the reference or the number of a bill, or
+   - the amount is that of an open bill, and the name is the customer's, or the account paid for them before.
+4. **Choose** whose the others are. Take money off the list that is **no customer's**, such as from the tax office. Innkeeper forgets who sent it.
+5. **Book** them.
+
+The same payment is there once, also if it is in two files. What you paid yourself is counted, and not kept. A payment that you booked for the wrong customer goes back on the list: take it back on that customer's page, with the tick **It was somebody else's**.
+
+### The code on the paper
+
+Bills in euros, to an account in Europe, have a code. Many banking apps in Europe read it and fill in the transfer, with the reference. Customers see it in the panel, too. There is none for other currencies, and the Swiss QR bill is not there yet.
+
 **All that moved** has everything that happened on the account, and who wrote it down. Nothing in it can be changed, not even in the database.
 
 ## A customer who goes

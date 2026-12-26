@@ -10,7 +10,7 @@ import {
   MovementKind,
   PaymentService,
 } from "@innkeeper/api";
-import { Button, Card, Field, Notice } from "@innkeeper/ui";
+import { Button, Card, Checkbox, Field, Notice } from "@innkeeper/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
@@ -157,6 +157,7 @@ export function MovementItem({
   const transport = useTransport();
   const [asked, setAsked] = useState(false);
   const [why, setWhy] = useState("");
+  const [putBack, setPutBack] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const canTakeBack = customerId && m.kind === MovementKind.RECEIVED && !m.takenBack;
@@ -170,6 +171,7 @@ export function MovementItem({
         customerId,
         movementId: m.id,
         why,
+        putBack,
       });
       setAsked(false);
       await onChange?.();
@@ -213,6 +215,13 @@ export function MovementItem({
             value={why}
             onChange={(e) => setWhy(e.target.value)}
           />
+          {m.fromBank && (
+            <Checkbox
+              label="It was somebody else's: put it back on the list of what came in"
+              checked={putBack}
+              onChange={(e) => setPutBack(e.target.checked)}
+            />
+          )}
           {error && <Notice tone="danger">{error}</Notice>}
           <div className="flex flex-wrap gap-2">
             <Button type="submit" variant="danger" busy={busy}>

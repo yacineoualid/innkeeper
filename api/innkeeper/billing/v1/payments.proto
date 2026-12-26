@@ -77,6 +77,8 @@ message Movement {
   string by = 9 [(innkeeper.options.v1.staff_only) = true];
   // It was a payment, and was taken back.
   bool taken_back = 10;
+  // It came from a bank's file.
+  bool from_bank = 11 [(innkeeper.options.v1.staff_only) = true];
 }
 
 message ReadAccountRequest {
@@ -121,6 +123,9 @@ message TakeBackPaymentRequest {
   string movement_id = 2 [(innkeeper.options.v1.names) = NAMES_PART];
   // 1 to 300 characters.
   string why = 3;
+  // It was somebody else's: what the bank's file says of it goes back on the list, to be
+  // booked again. Only for one that came from there.
+  bool put_back = 4;
 }
 
 message TakeBackPaymentResponse {}

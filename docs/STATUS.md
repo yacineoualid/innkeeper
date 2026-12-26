@@ -538,6 +538,11 @@ For the owner besides, whenever it suits:
   - Papers are made in the transaction that issues the bill, and kept. The database refuses to change one.
   - Bills go out by email, each address with a job of its own, and customers have a page **Bills**.
   - The day of a bill is that of the seller's time zone. A bill in another currency says the tax at home, at the rate of the European Central Bank (`internal/tax/ecb`).
+- P3 slice 3, fourth pull request: **the bank's file, and the code for banking apps** ([guide](admin/bills.md#load-the-banks-file)), with migration 00076.
+  - `internal/bankfile` reads CAMT.052, 053 and 054 in all versions, archives of them, and tables in the ways of ten kinds of banks. 137,000 broken files did not break it.
+  - `internal/billing/match.go` finds the bill: by its reference, its number, the name and the amount, or the account that paid before. Only a person books.
+  - Each payment has a key, so the same one in two files is there once. Who sent money that is no customer's is forgotten.
+  - `internal/qr` draws QR codes without a library. Two other programs draw the same, and a third one reads it from a picture of the paper.
 
 ## Next
 
