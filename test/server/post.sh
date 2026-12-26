@@ -166,6 +166,13 @@ ports_of_mail() {
 	fi
 }
 
+# no_lists: the lists of senders of spam know nobody. The addresses here are for tests, and
+# Spamhaus itself has them as some from which no mail should come. They are not asked.
+no_lists() {
+	printf 'server:\n' >/etc/unbound/innkeeper.d/listed.conf
+	printf '  local-zone: "%s." static\n' zen.spamhaus.org bl.spamcop.net psbl.surriel.com >>/etc/unbound/innkeeper.d/listed.conf
+}
+
 post_world() {
 	(($# == 1)) || usage
 	mkdir -p "$state"
@@ -194,6 +201,7 @@ post_world() {
 		  name: "53.18.198.in-addr.arpa."
 		  forward-addr: 127.0.0.253
 	C
+	no_lists
 	systemctl try-restart innkeeper-spam-dns.service || true
 	setsid ip netns exec ikdns python3 -I "$here/postworld.py" listen "$provider" "mail.$1" "$state" >"$state/log" 2>&1 </dev/null &
 	echo $! >"$state/pid"
@@ -546,7 +554,7 @@ post_listed() {
 			  forward-addr: 127.0.0.253
 		C
 		;;
-	off) rm -f /etc/unbound/innkeeper.d/listed.conf ;;
+	off) no_lists ;;
 	*) usage ;;
 	esac
 	systemctl try-restart innkeeper-spam-dns.service
