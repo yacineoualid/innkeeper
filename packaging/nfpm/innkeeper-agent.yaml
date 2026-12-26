@@ -68,6 +68,20 @@ contents:
     dst: /usr/libexec/innkeeper/ik-mail
     file_info:
       mode: 0755
+  # Looks at requests for the sites that want it (ADR-0040): it alone has the rules and
+  # what runs them.
+  - src: ${BIN_DIR}/ik-filter
+    dst: /usr/libexec/innkeeper/ik-filter
+    file_info:
+      mode: 0755
+  - src: packaging/systemd/innkeeper-filter.service
+    dst: /usr/lib/systemd/system/innkeeper-filter.service
+    file_info:
+      mode: 0644
+  - src: packaging/systemd/innkeeper-filter.socket
+    dst: /usr/lib/systemd/system/innkeeper-filter.socket
+    file_info:
+      mode: 0644
   # The sendmail of the projects' programs.
   - src: ${BIN_DIR}/ik-sendmail
     dst: /usr/libexec/innkeeper/sendmail

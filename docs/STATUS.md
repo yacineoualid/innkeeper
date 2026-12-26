@@ -468,6 +468,7 @@ For the owner besides, whenever it suits:
 - P2 slice 7, second pull request: **webmail**. The agent installs Roundcube, pinned with its sum, and each project's domains have it at `webmail.`, with the record and the certificate made by themselves. It runs as a user of its own that sees neither mail files nor sockets, and reaches three ports of the server. **Open webmail** beside a mailbox opens it without a password for 8 hours, for whoever may manage the project. In webmail are filters and answers while away, which Dovecot runs and which cannot send messages on.
 - P2 slice 7, third pull request: **filters, contacts and settings are in the backups**, and come back with their mailbox. The threat note counts on a hole in Roundcube, and the server checks try what somebody could do with one.
 - P2 slice 8, design: [ADR-0040](adr/0040-rules-for-sites-and-a-filter-for-attacks.md), **rules for sites, and a filter for attacks**, with the measurement that the plan asked for ([`spikes/attack-filter`](../spikes/attack-filter/README.md)): a web application firewall costs more than all else that the edge does, so it is a program of its own.
+- P2 slice 8, second pull request: **the filter for attacks**. `ik-filter` looks at requests by the rules of the OWASP Core Rule Set. It sees nothing else of the server, has no network, and uses half of the processors at most.
 
 ## Next
 

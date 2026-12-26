@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# The agent turns it on while a site wants its requests looked at (ADR-0040).
+[Unit]
+Description=Innkeeper attack filter (where the edge asks it)
+Documentation=https://github.com/yacineoualid/innkeeper
+
+[Socket]
+ListenStream=/run/innkeeper-filter.sock
+# The edge alone asks.
+SocketUser=innkeeper-edge
+SocketGroup=innkeeper-edge
+SocketMode=0600
+Backlog=1024
+
+[Install]
+WantedBy=sockets.target

@@ -6,7 +6,7 @@ set -e
 case "$1" in
   remove | 0)
     if [ -d /run/systemd/system ]; then
-      systemctl disable --now innkeeperd.service innkeeper-mail.service >/dev/null 2>&1 || true
+      systemctl disable --now innkeeperd.service innkeeper-mail.service innkeeper-filter.socket innkeeper-filter.service >/dev/null 2>&1 || true
     fi
     if [ -f /etc/apparmor.d/innkeeper-cage ] && command -v apparmor_parser >/dev/null 2>&1; then
       apparmor_parser -R /etc/apparmor.d/innkeeper-cage >/dev/null 2>&1 || true
