@@ -1027,9 +1027,9 @@ In slices, with what comes later: [P3 plan](p3-plan.md).
 - Catalogue, one-page checkout with Apple Pay, Google Pay and passkey sign-up, subscriptions, proration.
 - Invoices with the ledger, credit and debit notes, numbering series, the EN 16931 model with Factur-X and UBL output.
 - Tax: EU VAT with VIES and OSS, UK VAT, Stripe Tax for the USA.
-- Gateways: Stripe, PayPal, bank transfer, manual payments.
+- Gateways: Stripe, which brings PayPal in most of Europe, bank transfer, manual payments.
 - Dunning, automatic suspension and unsuspension, termination.
-- Domains: registrar SDK with OpenSRS, Openprovider and CentralNic Reseller; TLD pricing; domain search with AI suggestions.
+- Domains: registrar SDK with Openprovider and OpenSRS; TLD pricing; domain search with AI suggestions.
 - Support desk, knowledge base, status page, notifications and templates; AI ticket drafts and triage.
 - Profile available: **Commercial single server**.
 - **Exit**: pilot hosts (ideally one in the USA and two in Europe) sell, bill, collect, suspend and support customers on one server; order to live site in under 60 s; ledger property tests pass.
@@ -1038,7 +1038,7 @@ In slices, with what comes later: [P3 plan](p3-plan.md).
 
 - `cpmove` import and the live WHM transfer tool with delta sync, package mapping and before-and-after site checks.
 - WHMCS importer with a dry run and payment-token carry-over.
-- Resellers v1: own customers, plans, branding, vanity nameservers.
+- Resellers v1: own customers, plans, branding, vanity nameservers; several brands and legal entities in one installation.
 - FTP/FTPS and WebDAV, for the habits and programs that people bring from cPanel ([D3 of P2](p2-plan.md#decisions)); mailboxes from other servers and from a list.
 - **Exit**: 200 real cPanel accounts from volunteer hosts move with over 99% passing the automated comparison; one real WHMCS database (with permission) reconciles to the cent.
 
@@ -1053,7 +1053,7 @@ In slices, with what comes later: [P3 plan](p3-plan.md).
 **P6 · DevOps (v0.6)**
 
 - Build runners, Git integrations (GitHub, GitLab, Gitea/Forgejo), zero-downtime deploys, rollbacks, preview environments with database cloning and pull-request comments.
-- Multi-tenant container hardening (quotas, registry policies), Valkey per account.
+- Multi-tenant container hardening (quotas, registry policies), Valkey per account; paying by use.
 - WordPress smart updates and staging, and known holes in its plugins.
 - **Exit**: a push to a branch produces a preview URL in under 2 minutes for reference Next.js, Laravel and Django apps, and merging removes it.
 
@@ -1061,7 +1061,8 @@ In slices, with what comes later: [P3 plan](p3-plan.md).
 
 - External security audit (paid by donations or a grant) and fixes.
 - Scale and performance tests against the 1.0 targets in §11.4.
-- More gateways (GoCardless, Mollie, Authorize.net, Braintree) and registrars (Enom, Namecheap, Name.com, InterNetX, Realtime Register); affiliates.
+- More gateways (our own PayPal, GoCardless, Mollie, Authorize.net, Braintree, a merchant of record) and registrars (CentralNic Reseller, Enom, Namecheap, Name.com, InterNetX, Realtime Register); affiliates, quotes and gift cards.
+- What [P3 put off](p3-plan.md#what-comes-later) of the shop and the support desk. Sending e-invoices over Peppol comes before that, after `v0.3`.
 - What P2 left of mail and DNS: MTA-STS and BIMI, dynamic DNS, records at other providers.
 - Documentation, upgrade paths from every pre-release, LTS process, accessibility audit, the first 8 languages.
 - **Exit**: v1.0 with LTS support; 10 hosts in production.

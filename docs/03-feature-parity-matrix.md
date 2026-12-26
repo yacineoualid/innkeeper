@@ -58,16 +58,16 @@ Maps every group in the [feature inventory](01-feature-inventory-whm-cpanel-whmc
 | ID | Group | Innkeeper module | Milestone | Status and notes |
 |---|---|---|---|---|
 | WHMCS-1 | Clients, users and contacts | §7.1 Identity, §7.16 wallet | P0–P3 | *Better*: passkeys, one identity, resource-scoped roles |
-| WHMCS-2 | Products, services and catalogue | §7.16 Commerce | P3 | *Better*: trials, metered usage, co-terming. VPS and dedicated server products: provisioning *Plugin* (Post) |
-| WHMCS-3 | Ordering and cart | §7.16 Storefront and checkout | P3 | *Better*: one-page checkout, wallets, passkey sign-up, embeddable checkout, abandoned-cart recovery |
+| WHMCS-2 | Products, services and catalogue | §7.16 Commerce | P3 (metered usage P6, reseller plans P4) | *Better*: one renewal date for all, plans changed at once with days counted. Free trials: once the shop has shown what they attract. VPS and dedicated server products: provisioning *Plugin* (Post) |
+| WHMCS-3 | Ordering and cart | §7.16 Storefront and checkout | P3 (checkout in other pages, abandoned carts P7) | *Better*: one-page checkout, wallets, passkey sign-up, links to a product |
 | WHMCS-4 | Provisioning and servers | §7.2 Cluster (own nodes), provisioning plugins | P3 (one server), P5 (server groups → placement) | *Replaced*: Innkeeper provisions its own nodes natively. A cPanel/WHM provisioning plugin helps hosts during a gradual move (P4) |
 | WHMCS-5 | MarketConnect | Partner service plugins | P7 (certificates), Post | *Plugin* |
-| WHMCS-6 | Domains | §7.18 Domains and registrars | P3 (OpenSRS, Openprovider, CentralNic Reseller), P7 (five more) | *Better*: AI suggestions, automatic DS records, domain portfolio view |
-| WHMCS-7 | Billing and invoicing | §7.17 Invoicing, payments, tax | P3 (Stripe, PayPal, bank transfer), P7 (more gateways) | *Better*: double-entry ledger, EU e-invoicing formats, Stripe Tax for the USA, legal entities, payment routing |
+| WHMCS-6 | Domains | §7.18 Domains and registrars | P3 (Openprovider, OpenSRS), P7 (CentralNic Reseller and five more) | *Better*: AI suggestions, automatic DS records, domain portfolio view |
+| WHMCS-7 | Billing and invoicing | §7.17 Invoicing, payments, tax | P3 (Stripe with PayPal, bank transfer), P4 (several legal entities), P7 (more gateways, payment routing) | *Better*: double-entry ledger, EU e-invoicing formats (sent over Peppol after `v0.3`), Stripe Tax for the USA |
 | WHMCS-8 | Automation (cron) | §4.2 jobs and sagas, §7.17 dunning | P3 | *Better*: event-driven jobs instead of one daily cron; smart retries; instant unsuspension |
-| WHMCS-9 | Support | §7.19 Support desk | P3 | *Better*: SLAs, context sidebar, macros, AI drafts and triage |
+| WHMCS-9 | Support | §7.19 Support desk | P3 (SLAs, live chat P7) | *Better*: context sidebar, macros, AI drafts and triage |
 | WHMCS-10 | Client area | §8.3 Customer panel | P2 (hosting), P3 (billing) | *Better*: merged with the hosting panel |
-| WHMCS-11 | Affiliates and marketing | §7.16 promotions and affiliates, §7.22 campaigns | P3 (promotions), P7 (affiliates and campaigns) | *Match* |
+| WHMCS-11 | Affiliates and marketing | §7.16 promotions and affiliates, §7.22 campaigns | P3 (vouchers), P7 (affiliates, gift cards and campaigns) | *Match* |
 | WHMCS-12 | Reports | §7.24 Reports | P3 (v1), P7 | *Better*: MRR, churn, cohorts, margin per node |
 | WHMCS-13 | Utilities and logs | §7.13 logs, §7.1 audit, §7.15 import | P1–P7 (ImportAssist → WHMCS importer, P4) | *Better*: hash-chained audit log, log explorer |
 | WHMCS-14 | Setup and configuration | Settings, §7.1, §7.22 | P0–P3 | *Match* |

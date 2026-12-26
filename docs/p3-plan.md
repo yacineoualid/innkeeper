@@ -1,6 +1,6 @@
 # P3 · Commerce and support: the plan in slices
 
-**Status**: proposed. The decisions D1 to D9 below are the owner's.
+**Status**: accepted. The owner took the recommendations D1 to D9 on 2026-12-26. Which language comes second (D9) is still to be said; slice 3 is the first that needs it.
 
 After P2 a host can let customers in whom they know. P3 lets them live from it: sell to people whom they do not know, take their money, write their invoices, and answer their questions. The [development plan](02-development-plan.md#113-milestone-contents-and-exit-criteria) sets its scope and its exit:
 
@@ -28,7 +28,7 @@ The rules are those of the [P1](p1-plan.md) and the [P2 plan](p2-plan.md): verti
 
 ## Decisions
 
-| # | Question | Recommended |
+| # | Question | Decided as recommended |
 |---|---|---|
 | D1 | **What comes first?** (a) Prices, invoices and subscriptions, paid by bank transfer; then cards, then the shop. (b) The shop. (c) The support desk. | **(a)**. A host with customers from P2 can bill them after four slices, long before there is a shop. A shop without invoices sells what nobody can bill. |
 | D2 | **Who keeps subscriptions and invoices?** (a) Innkeeper, and a payment service only takes the money. (b) Stripe, with its Billing and Invoicing. | **(a)**. Then a customer who pays by transfer, one who pays by card and one who changes from one to the other are the same, all invoices are in one series, and a host can leave Stripe. (b) would save us work, and costs hosts [0.7% of what they bill](https://stripe.com/billing/pricing) besides the card fees. The price of (a) is that every mistake is ours, hence the first two rules above. |

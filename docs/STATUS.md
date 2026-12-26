@@ -19,7 +19,7 @@ What `v0.1.0` waits for, in order ([ADR-0030](adr/0030-the-exit-check-and-the-fi
 
 **P2 is built, and waits.** What is left of P1, slices 12 (disk quotas) and 13 (fast sites), and all slices of [P2](p2-plan.md) are pull requests, each on top of the one before. They are merged in that order once `v0.1.0` is out.
 
-**P3 has a plan**, [commerce and support](p3-plan.md), in fourteen slices. It is proposed: nine decisions in it are the owner's.
+**P3 has a plan**, [commerce and support](p3-plan.md), in fourteen slices. The owner took its nine decisions as recommended on 2026-12-26. Slice 1, what is sold and by whom, is being designed.
 
 **No visitor of a quiet site waits for the next one.** The trial of 200 projects for the end of P2 showed a fault in how PHP ran: on a site with a visitor every ten seconds or so, one page in some hundreds hung until somebody else came. Each pool now has one worker that always waits.
 
