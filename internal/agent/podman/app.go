@@ -123,10 +123,14 @@ func (a *App) Update(network uint32, services []*agentv1.ContainerServiceSpec) (
 }
 
 // HostsFile is the /etc/hosts of the app's containers: the services find
-// each other by name without a DNS server of Podman's.
-func (a App) HostsFile(services []*agentv1.ContainerServiceSpec) string {
+// each other by name without a DNS server of Podman's. server is where they reach the
+// server itself, for mail, by the names that Podman and Docker have for it.
+func (a App) HostsFile(services []*agentv1.ContainerServiceSpec, server string) string {
 	var b strings.Builder
 	b.WriteString("127.0.0.1\tlocalhost\n::1\tlocalhost ip6-localhost ip6-loopback\n")
+	if server != "" {
+		b.WriteString(server + "\thost.containers.internal host.docker.internal\n")
+	}
 	for _, s := range services {
 		names := []string{s.GetName()}
 		for _, n := range append(slices.Clone(s.GetAliases()), s.GetHostname()) {
