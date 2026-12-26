@@ -27,12 +27,12 @@ import {
   MailService,
   MailState,
   MailUse,
+  MessageState,
   RemoveMailAddressResponseSchema,
   RemoveMailboxResponseSchema,
   RemoveMailDomainResponseSchema,
   RemoveMailPasswordResponseSchema,
   SaveMailAddressResponseSchema,
-  MessageState,
   SetMailboxFilterResponseSchema,
   SetRestResponseSchema,
   SpamLevel,
@@ -315,7 +315,7 @@ describe("Email", () => {
     expect(await screen.findByText("Enter a domain, such as example.com.")).toBeVisible();
     // The likely ones are those whose DNS is here, without those that have mail.
     await waitFor(() =>
-      expect([...container.querySelectorAll("option")].map((o) => o.value)).toEqual([
+      expect([...container.querySelectorAll("datalist option")].map((o) => o.value)).toEqual([
         "example.org",
       ]),
     );

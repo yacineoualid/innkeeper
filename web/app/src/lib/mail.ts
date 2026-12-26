@@ -214,9 +214,11 @@ export function describeStop(
 }
 
 /** What became of a message, in a word and with the server's own. */
-export function describeMessage(
-  m: Pick<Message, "state" | "out" | "said" | "score" | "signs">,
-): { label: string; tone: Tone; more: string } {
+export function describeMessage(m: Pick<Message, "state" | "out" | "said" | "score" | "signs">): {
+  label: string;
+  tone: Tone;
+  more: string;
+} {
   const spam =
     m.score !== undefined && m.score >= 4
       ? `It looked like spam (${m.score}: ${m.signs || "no signs"}).`
