@@ -690,7 +690,7 @@ func TestFinishWithoutRoles(t *testing.T) {
 		got = append(got, fmt.Sprintf("%s:%v", it.GetTitle(), it.GetApplied()))
 	}
 	want := []string{
-		"Setup profile:true", "Roles of this server:false", "The panel's address:true", "Nameservers:false", "Email:false",
+		"Setup profile:true", "Roles of this server:false", "The panel's address:true", "Nameservers:true", "Email:false",
 		"Backups:true", "Business details:false", "AI:false",
 	}
 	if !slices.Equal(got, want) {

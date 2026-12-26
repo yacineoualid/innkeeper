@@ -26,7 +26,7 @@ The console's **Finish setup** page asks the rest, one step at a time. Each step
 | Server identity | The public addresses, and who serves [DNS](domains.md): an external provider, or this installation with name servers of its own. A host name and a contact email for certificates are optional. It starts with what the server detected. It also shows [the panel's address](installation.md#the-panels-address), which the installer sets |
 | Email | Optional: the [relay](#email-relay) through which Innkeeper writes to administrators when [something is wrong](monitoring.md#alerts), a [watchdog](monitoring.md#if-innkeeper-itself-is-gone) outside, and checks of outbound port 25 and reverse DNS (see below). Nothing here blocks setup |
 | Backups | Where [backups](backups.md) go: a directory on this server, an S3-compatible bucket, or none for now; and how long they are kept. The server tries the place when you save it. |
-| Business | Only for a commercial service: legal name, address, country, currency, tax number and regime, invoice numbering, storefront domain and brand colour |
+| Business | Only for a commercial service: legal name, address, country, currency, tax number and regime, invoice numbering, storefront domain and brand colour. After setup, who sells is under [Sales → Seller](products-and-prices.md#who-sells) |
 | AI | Optional: an AI provider and its key, or an OpenAI-compatible endpoint, such as Ollama, which may need no key. The model and its budget come after setup: see [Ask an AI](assistant.md) |
 
 Keys and secrets (the S3 secret key, the AI key and the relay's password) are stored encrypted and never shown again. The page only says whether one is stored. To replace one, type a new value; to delete a key, choose **Remove the stored key**. The relay's password goes with its user name, and the AI key with its provider: with another one, it has to be entered again.
@@ -72,7 +72,7 @@ A commercial hosting service always has customers, and a shared one of your own 
 
 **Settings** in the console shows the profile, its features, this server's roles and the answers. Owners, system administrators and auditors can read it; owners and system administrators can change it.
 
-Each section that stays editable (server identity, email, backups, business for a commercial service, and AI) has a **Change** button. **Save** stores the section; **Cancel** leaves it as it was.
+Each section that stays editable (server identity, email, backups and AI) has a **Change** button. **Save** stores the section; **Cancel** leaves it as it was.
 
 While setup is not finished, Settings links to the setup page instead. Until then, the console's Overview takes owners and system administrators to setup, and other pages show a banner. After setup, the Overview shows a **Get started** checklist: a domain of its own for the panel, a web server, your [plans](plans.md) if the profile has customers, the first project, and your team.
 

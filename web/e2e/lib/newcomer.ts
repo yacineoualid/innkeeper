@@ -22,6 +22,8 @@ interface Answers {
   hostName?: string;
   /** Those of this installation, which then has the DNS of its domains. */
   nameServers?: string;
+  /** Who sells, for a commercial hosting service. */
+  business?: { name: string; address: string; country: string; currency: string };
 }
 
 /** Answers the wizard as a newcomer does. */
@@ -31,7 +33,17 @@ export async function wizard(page: Page, answers: Answers = {}) {
     await title.waitFor();
     const step = (await title.textContent()) ?? "";
     if (step === "Review and finish") break;
-    if (step === "Purpose") await page.getByText("My own apps and sites").click();
+    if (step === "Purpose") {
+      const purpose = answers.business ? "A commercial hosting service" : "My own apps and sites";
+      await page.getByText(purpose).click();
+    }
+    if (step === "Business" && answers.business) {
+      await page.getByLabel("Legal name").fill(answers.business.name);
+      await page.getByLabel("Address").fill(answers.business.address);
+      await page.getByLabel("Country").fill(answers.business.country);
+      await page.getByLabel("Currency").fill(answers.business.currency);
+      await page.getByLabel("Tax regime").selectOption({ label: "EU VAT, with the One-Stop Shop" });
+    }
     if (step === "Hosting model") {
       const model = answers.model ?? "Manage only this server";
       await page.getByText(model, { exact: true }).click();
