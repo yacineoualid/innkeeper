@@ -1,6 +1,6 @@
 # Status
 
-Last updated: 2026-12-25.
+Last updated: 2026-12-26.
 
 **Current milestone: P1 · Personal server** ([plan](02-development-plan.md) §11.3, [P1 plan](p1-plan.md)), before its first release, `v0.1.0`, an [alpha](alpha.md).
 
@@ -18,6 +18,8 @@ What `v0.1.0` waits for, in order ([ADR-0030](adr/0030-the-exit-check-and-the-fi
 **One project can no longer stop the others by accident.** The trial for P2's plans showed two weaknesses of every server. 200 visitors on one project's slow page took all of Apache's workers, and no other PHP site answered, for minutes after they had gone. And when the projects together wanted more memory than there was, the kernel could end MariaDB. Now the edge gives each project places with Apache ([Many visitors at once](admin/apache-and-php.md#many-visitors-at-once)), and all projects together keep to three quarters of the memory ([Memory that is kept for the server](admin/hosting-accounts.md#memory-that-is-kept-for-the-server)). The server checks try both.
 
 **No visitor of a quiet site waits for the next one.** The trial of 200 projects for the end of P2 showed a fault in how PHP ran: on a site with a visitor every ten seconds or so, one page in some hundreds hung until somebody else came. Each pool now has one worker that always waits.
+
+**A package source that fails once no longer costs ten minutes.** On AlmaLinux, one try to install PHP was refused, as if EPEL were not there, and a minute later all of it could be installed. But the agent did not try a runtime again for ten minutes, and so WordPress took eleven. Now it tries again a minute later, then after longer and longer waits.
 
 Slices 12 (disk quotas) and 13 (fast sites) and the plan of P2 are pull requests that wait for that.
 

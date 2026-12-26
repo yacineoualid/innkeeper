@@ -42,7 +42,7 @@ Each web app and worker runs as a service of the server's, started again when th
 | **Degraded**, `HealthCheckFailing` | Its health check failed 3 times in a row, so the server restarted it. |
 | **Degraded**, `PortTaken` | Another project's program held the web app's port; the server ended it and started the app (see [Ports](#ports)). |
 | **Failed**, `AccountNotReady` | The project's user is not on the server yet; it starts once it is. |
-| **Failed**, `RuntimeNotInstalled` | Its runtime could not be installed; the reason is shown, and the server tries again after 10 minutes. |
+| **Failed**, `RuntimeNotInstalled` | Its runtime could not be installed; the reason is shown, and the server tries again a minute later, then less often, and in the end every 10 minutes. |
 | **Failed**, `TimerFailed` | A scheduled job's schedule could not be set; the reason is shown. |
 | **Stopped** | You stopped it: it does not run, on its schedule or with the server, until you start it again. |
 
@@ -81,7 +81,7 @@ The edge reaches the web app on its port, on `127.0.0.1`, and only if the projec
 
 ## Runtimes
 
-The server installs a runtime the first time a process asks for it, which can take a minute; a runtime that cannot be installed shows the process **Failed** with `RuntimeNotInstalled` and the reason, and is tried again after 10 minutes.
+The server installs a runtime the first time a process asks for it, which can take a minute; a runtime that cannot be installed shows the process **Failed** with `RuntimeNotInstalled` and the reason, and is tried again a minute later, then less often, and in the end every 10 minutes.
 
 - **Node.js**: the newest release of the line, from [Node.js's own builds](https://nodejs.org/dist/). The server checks each download against the release's list of checksums, and that list's signature against the Node.js releasers' keys, which Innkeeper carries; a release that fails either is not installed. Once a day the server looks for a newer release of each line in use, installs it, and restarts that line's processes. It never goes back to an older release. `node`, `npm`, `npx` and `corepack` come first in `PATH`. The runtime is read-only: install packages in the project (`npm ci`), not globally.
 - **Python 3.12**: the distribution's, with what virtual environments need. `python` and `python3` are 3.12, also on AlmaLinux, whose own `python3` is 3.9. Make a virtual environment in the project, such as `python3 -m venv .venv`, and use its programs: `.venv/bin/pip install -r requirements.txt`, then a command such as `.venv/bin/gunicorn app:app`.

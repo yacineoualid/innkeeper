@@ -34,9 +34,11 @@ import (
 // Dir holds the runtimes.
 const Dir = "/opt/innkeeper/runtimes"
 
-// retryAfter is how long a runtime that failed to install is not tried
-// again: each try may download tens of megabytes.
-const retryAfter = 10 * time.Minute
+// retryAfter is how long a runtime that failed to install is not tried again,
+// after its first failure, its second and so on: each try may download tens of
+// megabytes. A package source that fails once often works a minute later, and
+// somebody waits for their app.
+var retryAfter = []time.Duration{30 * time.Second, 2 * time.Minute, 5 * time.Minute, 10 * time.Minute}
 
 //go:embed keys/nodejs-releasers.asc
 var nodeReleasers []byte
@@ -80,6 +82,8 @@ type Manager struct {
 type failure struct {
 	at  time.Time
 	err error
+	// times is how often it failed in a row.
+	times int
 }
 
 // Bin is where a runtime's programs are, as a process sees them.
@@ -113,7 +117,8 @@ func (m *Manager) Ensure(ctx context.Context, name string) error {
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if f, ok := m.failed[name]; ok && m.now().Sub(f.at) < retryAfter {
+	f, ok := m.failed[name]
+	if ok && m.now().Sub(f.at) < retryAfter[min(f.times, len(retryAfter))-1] {
 		return f.err
 	}
 	switch kind {
@@ -128,7 +133,7 @@ func (m *Manager) Ensure(ctx context.Context, name string) error {
 		if m.failed == nil {
 			m.failed = map[string]failure{}
 		}
-		m.failed[name] = failure{at: m.now(), err: err}
+		m.failed[name] = failure{at: m.now(), err: err, times: f.times + 1}
 		return err
 	}
 	delete(m.failed, name)
