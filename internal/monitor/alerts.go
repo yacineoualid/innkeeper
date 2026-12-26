@@ -42,6 +42,7 @@ const (
 	kindLimit       = "limit"
 	kindDNSSEC      = "dnssec"
 	kindMail        = "mail"
+	kindMailList    = "mail_list"
 )
 
 var alertKinds = map[string]monitorv1.AlertKind{
@@ -49,7 +50,7 @@ var alertKinds = map[string]monitorv1.AlertKind{
 	kindServer: monitorv1.AlertKind_ALERT_KIND_SERVER, kindCertificate: monitorv1.AlertKind_ALERT_KIND_CERTIFICATE,
 	kindSite: monitorv1.AlertKind_ALERT_KIND_SITE, kindProject: monitorv1.AlertKind_ALERT_KIND_PROJECT,
 	kindLimit: monitorv1.AlertKind_ALERT_KIND_LIMIT, kindDNSSEC: monitorv1.AlertKind_ALERT_KIND_DNSSEC,
-	kindMail: monitorv1.AlertKind_ALERT_KIND_MAIL,
+	kindMail: monitorv1.AlertKind_ALERT_KIND_MAIL, kindMailList: monitorv1.AlertKind_ALERT_KIND_MAIL_LIST,
 }
 
 const (
@@ -345,7 +346,11 @@ func lookAtMail(ctx context.Context, q *db.Queries, found map[about]finding, the
 	}
 	for _, s := range servers {
 		r := &agentv1.MailServerReport{}
-		if !there[s.NodeID] || silent[s.NodeID] || len(s.Report) == 0 || proto.Unmarshal(s.Report, r) != nil || len(r.GetStops()) == 0 {
+		if !there[s.NodeID] || silent[s.NodeID] || len(s.Report) == 0 || proto.Unmarshal(s.Report, r) != nil {
+			continue
+		}
+		lookAtLists(found, s.NodeID, r.GetLists())
+		if len(r.GetStops()) == 0 {
 			continue
 		}
 		projects, err := q.MailProjectsOnNode(ctx, s.NodeID)
@@ -375,6 +380,41 @@ func lookAtMail(ctx context.Context, q *db.Queries, found map[about]finding, the
 		}
 	}
 	return nil
+}
+
+// lookAtLists finds the addresses of a server that a list has as one of a sender of spam
+// (ADR-0038, decision 17).
+func lookAtLists(found map[about]finding, node uuid.UUID, lists []*agentv1.MailListing) {
+	on, home := map[string][]string{}, map[string]bool{}
+	for _, l := range lists {
+		i := slices.IndexFunc(post.SenderLists, func(s post.SenderList) bool { return s.Zone == l.GetList() })
+		if i < 0 {
+			continue
+		}
+		switch l.GetState() {
+		case agentv1.MailListState_MAIL_LIST_STATE_LISTED:
+			on[l.GetAddress()] = append(on[l.GetAddress()], post.SenderLists[i].Name)
+		case agentv1.MailListState_MAIL_LIST_STATE_NO_SENDER:
+			home[l.GetAddress()] = true
+		}
+	}
+	for a, names := range on {
+		many := "a list"
+		if len(names) > 1 {
+			many = "lists"
+		}
+		found[about{kind: kindMailList, subject: plain(a), node: node}] = finding{
+			wrong: true, grave: slices.Contains(names, post.SenderLists[0].Name),
+			summary: fmt.Sprintf("the address %s is on %s of senders of spam: %s. Many providers refuse mail from it", plain(a), many, strings.Join(names, " and ")),
+		}
+	}
+	for a := range home {
+		if len(on[a]) == 0 {
+			found[about{kind: kindMailList, subject: plain(a), node: node}] = finding{
+				wrong: true, summary: fmt.Sprintf("Spamhaus has the address %s as one from which no mail should come. Many providers refuse mail from it", plain(a)),
+			}
+		}
+	}
 }
 
 // whyStopped says how a sender behaved like a spammer, within an hour.

@@ -48,23 +48,42 @@ func (b book) LookupNetIP(_ context.Context, _, host string) ([]netip.Addr, erro
 
 func TestRecords(t *testing.T) {
 	var got []string
-	for _, r := range Records("example.com", "host1.example.net", nil, "ik202612", "v=DKIM1; k=rsa; p=AAAA") {
+	for _, r := range Records("example.com", "host1.example.net", nil, "ik202612", "v=DKIM1; k=rsa; p=AAAA", false) {
 		got = append(got, r.Name+" "+r.Type+" "+r.Data)
 	}
 	if want := `example.com MX 10 host1.example.net.
 example.com TXT v=spf1 a:host1.example.net ~all
 ik202612._domainkey.example.com TXT v=DKIM1; k=rsa; p=AAAA
-_dmarc.example.com TXT v=DMARC1; p=none
+_dmarc.example.com TXT v=DMARC1; p=none; rua=mailto:mail-reports@example.com
 _imaps._tcp.example.com SRV 0 1 993 host1.example.net.
 _submissions._tcp.example.com SRV 0 1 465 host1.example.net.
 _pop3s._tcp.example.com SRV 10 1 995 host1.example.net.
-autoconfig.example.com CNAME host1.example.net.`; strings.Join(got, "\n") != want {
+autoconfig.example.com CNAME host1.example.net.
+_smtp._tls.example.com TXT v=TLSRPTv1; rua=mailto:mail-reports@example.com`; strings.Join(got, "\n") != want {
 		t.Errorf("records\n%s", strings.Join(got, "\n"))
 	}
 	for text, want := range map[string]bool{"v=DMARC1; p=reject": true, "v=DMARC1;p=none": true, "v=DMARC10; p=none": false, "p=none": false} {
 		if IsDMARC(text) != want {
 			t.Errorf("%q is DMARC: %v", text, !want)
 		}
+	}
+	refuse := Records("example.com", "host1.example.net", nil, "ik202612", "", true)[3].Data
+	if refuse != "v=DMARC1; p=reject; rua=mailto:mail-reports@example.com" {
+		t.Errorf("a domain that has fakes refused: %s", refuse)
+	}
+	for record, want := range map[string][2]bool{
+		refuse: {true, true},
+		"v=DMARC1; P=Quarantine; rua=mailto:x@far.example, mailto:Mail-Reports@example.com!10m": {true, true},
+		"v=DMARC1; p=none; sp=reject":                                {false, false},
+		"v=DMARC1; p=none; rua=mailto:mail-reports@example.com.evil": {false, false},
+		"v=DMARC1": {false, false},
+	} {
+		if got := [2]bool{Refuses(record), ReportsHere(record, "example.com")}; got != want {
+			t.Errorf("%q refuses and reports here: %v, want %v", record, got, want)
+		}
+	}
+	if !IsTLSReports("v=TLSRPTv1;rua=mailto:x@y.example") || IsTLSReports("v=TLSRPTv10") {
+		t.Error("what a record for reports about encryption is")
 	}
 }
 
@@ -86,7 +105,7 @@ func TestAddSPF(t *testing.T) {
 
 func TestSendersOfARelay(t *testing.T) {
 	relay := Senders("h.example", []string{"include:relay.example"})
-	if got := Records("example.com", "h.example", relay[1:], "ik1", "k")[1].Data; got != "v=spf1 a:h.example include:relay.example ~all" {
+	if got := Records("example.com", "h.example", relay[1:], "ik1", "k", false)[1].Data; got != "v=spf1 a:h.example include:relay.example ~all" {
 		t.Errorf("the record is %q", got)
 	}
 	if got := AddSPF("v=spf1 a:h.example -all", relay); got != "v=spf1 a:h.example include:relay.example -all" {

@@ -9,6 +9,8 @@ import (
 	"net/netip"
 	"slices"
 	"strings"
+
+	"github.com/yacineoualid/innkeeper/internal/mailreport"
 )
 
 // Purpose is what a record of a domain with mail is for.
@@ -24,6 +26,7 @@ const (
 	Sending
 	POP3
 	Settings
+	TLSReports
 )
 
 // Record is a record that a domain with mail needs, with whole names.
@@ -42,20 +45,31 @@ func SettingsHost(domain string) string { return "autoconfig." + domain }
 // server, and what a relay's provider wants.
 func Senders(host string, relay []string) []string { return append([]string{"a:" + host}, relay...) }
 
+// Reports is the address to which others send their reports about a domain. ik-mail
+// reads them (ADR-0038, decision 18).
+func Reports(domain string) string { return mailreport.Name + "@" + domain }
+
 // Records are those that a domain needs whose mail is at a server: host is the
-// server's name, relay what the SPF record needs for a relay, and selector and key
-// are the domain's, as a Key has them.
-func Records(domain, host string, relay []string, selector, key string) []Record {
+// server's name, relay what the SPF record needs for a relay, selector and key are the
+// domain's, as a Key has them, and refuse says that others are asked to refuse what
+// only claims to be from the domain.
+func Records(domain, host string, relay []string, selector, key string, refuse bool) []Record {
+	policy := "none"
+	if refuse {
+		policy = "reject"
+	}
 	return []Record{
 		{MX, domain, "MX", "10 " + host + "."},
 		{SPF, domain, "TXT", "v=spf1 " + strings.Join(Senders(host, relay), " ") + " ~all"},
 		{DKIM, selector + "._domainkey." + domain, "TXT", key},
-		// It asks others for nothing, and satisfies those that want one.
-		{DMARC, "_dmarc." + domain, "TXT", "v=DMARC1; p=none"},
+		// Without refuse it asks others only for reports, and satisfies those that want
+		// one.
+		{DMARC, "_dmarc." + domain, "TXT", "v=DMARC1; p=" + policy + "; rua=mailto:" + Reports(domain)},
 		{IMAP, "_imaps._tcp." + domain, "SRV", "0 1 993 " + host + "."},
 		{Sending, "_submissions._tcp." + domain, "SRV", "0 1 465 " + host + "."},
 		{POP3, "_pop3s._tcp." + domain, "SRV", "10 1 995 " + host + "."},
 		{Settings, SettingsHost(domain), "CNAME", host + "."},
+		{TLSReports, "_smtp._tls." + domain, "TXT", "v=TLSRPTv1; rua=mailto:" + Reports(domain)},
 	}
 }
 
@@ -65,6 +79,40 @@ func IsSPF(text string) bool { return text == "v=spf1" || strings.HasPrefix(text
 func IsDMARC(text string) bool {
 	version, _, _ := strings.Cut(text, ";")
 	return strings.TrimSpace(version) == "v=DMARC1"
+}
+
+// IsTLSReports reports whether a text says where reports about encryption go.
+func IsTLSReports(text string) bool {
+	version, _, _ := strings.Cut(text, ";")
+	return strings.TrimSpace(version) == "v=TLSRPTv1"
+}
+
+// tag returns what a DMARC record or one like it says for a name.
+func tag(record, name string) string {
+	for _, t := range strings.Split(record, ";") {
+		if k, v, ok := strings.Cut(t, "="); ok && strings.EqualFold(strings.TrimSpace(k), name) {
+			return strings.TrimSpace(v)
+		}
+	}
+	return ""
+}
+
+// Refuses reports whether a DMARC record asks others not to deliver fakes to inboxes.
+func Refuses(record string) bool {
+	p := strings.ToLower(tag(record, "p"))
+	return p == "reject" || p == "quarantine"
+}
+
+// ReportsHere reports whether a record has others send their reports to the address
+// that is read here.
+func ReportsHere(record, domain string) bool {
+	for _, a := range strings.Split(tag(record, "rua"), ",") {
+		a, _, _ = strings.Cut(strings.TrimSpace(a), "!")
+		if strings.EqualFold(a, "mailto:"+Reports(domain)) {
+			return true
+		}
+	}
+	return false
 }
 
 // HasSenders reports whether an SPF record has all these parts.

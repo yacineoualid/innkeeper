@@ -51,6 +51,31 @@ message GetMailServerResponse {
   uint64 learned_spam = 6;
   uint64 learned_good = 7;
   uint32 learned_enough = 8;
+  // What the lists of senders of spam say about the server's addresses; empty while
+  // nobody asked them, or if all mail goes out by a relay.
+  repeated MailListing lists = 9;
+}
+
+// MailListState is whether a list has an address.
+enum MailListState {
+  MAIL_LIST_STATE_UNSPECIFIED = 0;
+  // It does not have it.
+  MAIL_LIST_STATE_CLEAN = 1;
+  MAIL_LIST_STATE_LISTED = 2;
+  // It has it as one of those from which no mail comes usually, such as homes.
+  MAIL_LIST_STATE_NO_SENDER = 3;
+  // It does not answer this server.
+  MAIL_LIST_STATE_SILENT = 4;
+}
+
+// MailListing is what a list says about an address of the server's.
+message MailListing {
+  // Such as Spamhaus, and where one looks an address up and has it taken off.
+  string name = 1;
+  string link = 2;
+  string address = 3;
+  MailListState state = 4;
+  google.protobuf.Timestamp at = 5;
 }
 
 message SetSpamFilterRequest {

@@ -15,6 +15,7 @@ import (
 	"syscall"
 
 	"github.com/yacineoualid/innkeeper/internal/maild"
+	"github.com/yacineoualid/innkeeper/internal/mailreport"
 	"github.com/yacineoualid/innkeeper/internal/version"
 )
 
@@ -25,6 +26,7 @@ func main() {
 	flags.StringVar(&c.Dir, "sockets", maild.Dir, "directory for its sockets")
 	flags.StringVar(&c.Judge, "rspamd", maild.JudgeSocket, "socket of Rspamd")
 	flags.StringVar(&c.Learn, "learn", filepath.Join(maild.LearnDir, maild.LearnName), "socket for messages to learn from")
+	flags.StringVar(&c.Reports, "reports", mailreport.Dir, "folder for other providers' reports")
 	showVersion := flags.Bool("version", false, "print the version and exit")
 	_ = flags.Parse(os.Args[1:])
 	if *showVersion {

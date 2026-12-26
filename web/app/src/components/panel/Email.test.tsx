@@ -9,6 +9,8 @@ import {
   ChangeMailRecordsResponseSchema,
   CreateMailboxResponseSchema,
   DomainBesideOthersSchema,
+  FakesAdvice,
+  GetMailReportsResponseSchema,
   LetSendAgainResponseSchema,
   ListMailRecordsResponseSchema,
   ListMailResponseSchema,
@@ -34,6 +36,7 @@ import {
   SaveMailAddressResponseSchema,
   MessageState,
   SetMailboxFilterResponseSchema,
+  SetMailFakesResponseSchema,
   SetRestResponseSchema,
   SpamLevel,
   type StoppedSenderSchema,
@@ -87,6 +90,7 @@ interface World {
   states?: Partial<Record<MailRecordPurpose, MailRecordState>>;
   refuse?: Record<string, (req: never) => ConnectError | undefined>;
   stopped?: MessageInitShape<typeof StoppedSenderSchema>[];
+  reports?: MessageInitShape<typeof GetMailReportsResponseSchema>;
 }
 
 function show(
@@ -99,6 +103,7 @@ function show(
   let addresses: MailAddress[] = [create(MailAddressSchema, info)];
   let changed = false;
   let stopped = world.stopped ?? [];
+  let refuseFakes = world.reports?.refuseFakes ?? false;
   const take = (name: string, req: unknown) => {
     const { $typeName: _, ...rest } = req as Record<string, unknown>;
     did(name, rest);
@@ -227,6 +232,17 @@ function show(
         take("takeBack", req);
         boxes = boxes.map((b) => create(MailboxSchema, { ...b, passwords: [] }));
         return create(RemoveMailPasswordResponseSchema, {});
+      },
+      getMailReports: () =>
+        create(GetMailReportsResponseSchema, {
+          advice: FakesAdvice.NO_REPORTS,
+          ...world.reports,
+          ...(refuseFakes && { refuseFakes, advice: FakesAdvice.DONE }),
+        }),
+      setMailFakes: (req) => {
+        take("fakes", req);
+        refuseFakes = req.refuse;
+        return create(SetMailFakesResponseSchema, {});
       },
       listMessages: (req) => {
         take("messages", req);
@@ -561,6 +577,55 @@ describe("Email", () => {
     expect(within(list).getByText("It is on its way.")).toBeVisible();
     expect(screen.getByText(/There are more, which are older/)).toBeVisible();
     await expectAccessible(container);
+  });
+
+  it("says who sends in a domain's name, and has others refuse fakes", async () => {
+    const { did, container } = show({
+      reports: {
+        advice: FakesAdvice.READY,
+        since: at,
+        until: at,
+        reporters: ["google.com", "yahoo.com"],
+        sources: [
+          { address: "198.51.100.9", name: "mail.far.example", messages: 1200n, refused: 7n },
+          { address: "203.0.113.5", own: true, messages: 30n, passed: 30n },
+          { address: "198.51.100.10", messages: 1n, passed: 1n },
+          { address: "198.51.100.11", name: "news.example", messages: 10n, passed: 4n },
+        ],
+        connections: 42n,
+        connectionsFailed: 2n,
+        failures: ["certificate-expired"],
+        record: "v=DMARC1; p=none; rua=mailto:mail-reports@example.com",
+        reportsHere: true,
+      },
+    });
+    await open();
+    const list = within(await screen.findByRole("list", { name: "Servers that sent" }));
+    const lines = list.getAllByRole("listitem").map((l) => l.textContent);
+    expect(lines).toEqual([
+      "mail.far.exampleNone proved198.51.100.9, 7 refused or put into Junk1,200 messages",
+      "Your serverAll proved203.0.113.530 messages",
+      "198.51.100.10All provedIt has no name in the DNS1 message",
+      "news.example4 of 10 proved198.51.100.1110 messages",
+    ]);
+    expect(screen.getByText(/Of 42 connections that brought mail here, 2 could/)).toBeVisible();
+    expect(screen.getByText(/as reported by google.com, yahoo.com/)).toBeVisible();
+    expect(screen.queryByText(/is another one, and has no reports sent/)).toBeNull();
+    await expectAccessible(container);
+    click("Have others refuse fakes");
+    expect(await screen.findByText(/Others are asked to refuse messages/)).toBeVisible();
+    expect(did).toHaveBeenCalledWith("fakes", { domainId: "d1", refuse: true });
+    click("Do not ask them any more");
+    expect(await screen.findByText("You can have others refuse fakes now")).toBeVisible();
+    expect(did).toHaveBeenLastCalledWith("fakes", { domainId: "d1", refuse: false });
+  });
+
+  it("says why there are no reports", async () => {
+    show({ reports: { record: "v=DMARC1; p=none" } });
+    await open();
+    expect(await screen.findByText(/There are no reports yet/)).toBeVisible();
+    expect(screen.getByText(/is another one, and has no reports sent/)).toBeVisible();
+    expect(screen.getByText("rua=mailto:mail-reports@example.com")).toBeVisible();
   });
 
   it("removes a mailbox after a question", async () => {

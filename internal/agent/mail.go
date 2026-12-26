@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log/slog"
 	"maps"
+	"net"
 	"os"
 	"path/filepath"
 	"slices"
@@ -26,6 +27,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/hosting/post"
 	"github.com/yacineoualid/innkeeper/internal/hosting/zone"
 	"github.com/yacineoualid/innkeeper/internal/maild"
+	"github.com/yacineoualid/innkeeper/internal/mailreport"
 )
 
 const (
@@ -60,15 +62,20 @@ type mail struct {
 	// without them.
 	look    *lookout
 	senders *senders
+	lists   *listings
 	// queue is what still has to go out, and readJournal reads what the mail server
 	// said since some time, for one after the other: see reading.
 	queue       mailQueue
 	readJournal func(ctx context.Context, since time.Time, line func(time.Time, string)) error
 	reading     chan struct{}
-	objects     func(kind string) []*agentv1.DesiredObject
-	requeue     func(kind, id string)
-	log         *slog.Logger
-	now         func() time.Time
+	// reportsDir is where ik-mail keeps other providers' reports, and names looks up the
+	// names of an address.
+	reportsDir string
+	names      func(ctx context.Context, address string) ([]string, error)
+	objects    func(kind string) []*agentv1.DesiredObject
+	requeue    func(kind, id string)
+	log        *slog.Logger
+	now        func() time.Time
 	// publish gives the edge the node's routes, among which are the names of the
 	// settings for mail; nil on a node without an edge.
 	publish func(ctx context.Context) *Result
@@ -83,14 +90,17 @@ func newMail(stateDir string) *mail {
 	if b, err := os.ReadFile("/etc/os-release"); err == nil {
 		o = parseOSRelease(string(b))
 	}
+	filter := spamfilter.New(spamfilter.OS{ID: o.ID, IDLike: o.IDLike, VersionID: o.VersionID, Codename: o.VersionCodename}, webstack.ExecRunner{})
 	m := &mail{
 		server:  mailserver.New(mailserver.OS{ID: o.ID, IDLike: o.IDLike, VersionID: o.VersionID}, webstack.ExecRunner{}),
-		look:    newLookout(spamfilter.New(spamfilter.OS{ID: o.ID, IDLike: o.IDLike, VersionID: o.VersionID, Codename: o.VersionCodename}, webstack.ExecRunner{}), slog.Default()),
+		look:    newLookout(filter, slog.Default()),
 		senders: newSenders(filepath.Join(stateDir, stopsFile)),
 		log:     slog.Default(), now: time.Now, uses: map[string]*agentv1.MailDomainReport{},
 	}
 	m.queue, m.readJournal, m.reading = postfixQueue{}, readMailJournal, make(chan struct{}, 1)
+	m.reportsDir, m.names = mailreport.Dir, net.DefaultResolver.LookupAddr
 	m.look.changed, m.senders.changed, m.senders.whose = m.again, m.again, m.whose
+	m.lists = &listings{dns: func(ctx context.Context) finder { return filter.Resolver(ctx) }, addresses: ownAddresses, now: time.Now, changed: m.again}
 	return m
 }
 
@@ -265,6 +275,9 @@ func (m *mail) Apply(ctx context.Context, obj *agentv1.DesiredObject) Result {
 		if m.senders != nil {
 			report.Stops = m.senders.stopped(obj.GetMailServer().GetLetGo())
 		}
+		if m.lists != nil {
+			report.Lists = m.lists.report()
+		}
 		r.MailServer = report
 	}
 	if domain {
@@ -304,6 +317,9 @@ func (m *mail) Delete(ctx context.Context, obj *agentv1.DesiredObject) Result {
 			if err := m.server.Empty(d.GetAccount()); err != nil {
 				return failed("MailStore", err.Error())
 			}
+		}
+		if err := m.forgetReports(d.GetName(), s); err != nil {
+			return failed("MailReports", err.Error())
 		}
 		m.mu.Lock()
 		delete(m.uses, obj.GetId())
@@ -347,6 +363,9 @@ func (m *mail) background(ctx context.Context) {
 	}
 	if m.senders != nil {
 		go m.senders.run(ctx)
+	}
+	if m.lists != nil {
+		go m.lists.run(ctx, m.sendsAs)
 	}
 	var counted, purged time.Time
 	for {

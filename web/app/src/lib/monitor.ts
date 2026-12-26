@@ -94,6 +94,7 @@ const kinds: Record<AlertKind, string> = {
   [AlertKind.LIMIT]: "Limit reached",
   [AlertKind.DNSSEC]: "Domain not found",
   [AlertKind.MAIL]: "Mail stopped",
+  [AlertKind.MAIL_LIST]: "Address on a list",
 };
 
 /** What an alert is about, in a word or two. */

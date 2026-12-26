@@ -6,6 +6,7 @@ import {
   ChangeMailQueueResponseSchema,
   GetMailServerResponseSchema,
   ListMailQueueResponseSchema,
+  MailListState,
   MailServerService,
   MailState,
   type QueuedMessageSchema,
@@ -103,6 +104,23 @@ describe("MailServerCard", () => {
     await press("Delete the message from c@example.com to z@far.example");
     await waitFor(() => expect(screen.queryByText("Held back")).toBeNull());
     expect(did).toHaveBeenLastCalledWith("delete", ["C3"]);
+  });
+
+  it("says whether the server is on a list of senders of spam", async () => {
+    const list = { address: "203.0.113.5", link: "https://check.example/" };
+    const { container } = show({
+      lists: [
+        { ...list, name: "Spamhaus", state: MailListState.LISTED },
+        { ...list, name: "SpamCop", state: MailListState.CLEAN },
+        { ...list, name: "PSBL", state: MailListState.SILENT },
+      ],
+    });
+    expect(await screen.findByText("On the list")).toBeVisible();
+    expect(screen.getByText("Not on it")).toBeVisible();
+    expect(screen.getByText("It does not answer")).toBeVisible();
+    expect(screen.getAllByRole("link")).toHaveLength(1);
+    expect(screen.getByText(/Lists do not answer everybody/)).toBeVisible();
+    await expectAccessible(container);
   });
 
   it("only shows what waits to those who may not change it", async () => {

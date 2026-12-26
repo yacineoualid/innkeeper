@@ -861,3 +861,42 @@ func TestMailAlert(t *testing.T) {
 		t.Errorf("still open: %q", open)
 	}
 }
+
+// TestMailListAlert: a server's address that is on a list of senders of spam is told of
+// (ADR-0038, decision 17).
+func TestMailListAlert(t *testing.T) {
+	w := newWatched(t)
+	const listed, home, clean, silent = agentv1.MailListState_MAIL_LIST_STATE_LISTED, agentv1.MailListState_MAIL_LIST_STATE_NO_SENDER, agentv1.MailListState_MAIL_LIST_STATE_CLEAN, agentv1.MailListState_MAIL_LIST_STATE_SILENT
+	report := func(zen, cop agentv1.MailListState) {
+		t.Helper()
+		b, err := proto.Marshal(&agentv1.MailServerReport{Lists: []*agentv1.MailListing{
+			{List: "zen.spamhaus.org", Address: "203.0.113.5", State: zen}, {List: "bl.spamcop.net", Address: "203.0.113.5", State: cop}, {List: "other.example", Address: "203.0.113.5", State: listed},
+		}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := w.st.Pool().Exec(bg, `INSERT INTO node_objects (node_id, kind, object_id, revision, generation, spec, state, report)
+			VALUES ($1, 'mail_server', $1, 1, 1, '', 'ready', $2) ON CONFLICT (node_id, kind, object_id) DO UPDATE SET report = excluded.report`, w.node, b); err != nil {
+			t.Fatal(err)
+		}
+	}
+	report(clean, silent)
+	w.minutes(2)
+	if open, _ := w.alerts(); len(open) != 0 {
+		t.Errorf("on no list: %q", open)
+	}
+	report(home, clean)
+	w.minutes(2)
+	w.want("an address of homes", "Spamhaus has the address 203.0.113.5 as one from which no mail should come. Many providers refuse mail from it.")
+	report(listed, listed)
+	w.minutes(2)
+	w.want("on two lists", "The address 203.0.113.5 is on lists of senders of spam: Spamhaus and SpamCop. Many providers refuse mail from it.")
+	if len(w.emails) == 0 || !strings.Contains(w.emails[0].text, "- PSBL: https://psbl.org/remove") || !strings.Contains(w.emails[0].text, "/console/servers/") {
+		t.Errorf("told %v", w.emails)
+	}
+	report(clean, clean)
+	w.minutes(2)
+	if open, _ := w.alerts(); len(open) != 0 {
+		t.Errorf("still open: %q", open)
+	}
+}

@@ -26,6 +26,9 @@ RETURNING *;
 -- Its mailboxes or addresses changed.
 UPDATE mail_domains SET generation = generation + 1, updated_at = @now WHERE id = @id;
 
+-- name: SetMailFakes :exec
+UPDATE mail_domains SET refuse_fakes = @refuse, generation = generation + 1, updated_at = @now WHERE id = @id;
+
 -- name: SetMailRest :exec
 UPDATE mail_domains SET rest = @rest, generation = generation + 1, updated_at = @now WHERE id = @id;
 
@@ -166,7 +169,7 @@ INSERT INTO mail_servers (node_id, seal, created_at) VALUES (@node_id, @seal, @n
 -- name: MailInZone :many
 -- The domains with mail whose records belong in a zone, by the same rule as those
 -- of sites: SitesInZone.
-SELECT d.name, d.selector, d.public_key, da.node_id
+SELECT d.name, d.selector, d.public_key, d.refuse_fakes, da.node_id
 FROM zones z
 JOIN hosting_accounts za ON za.id = z.account_id
 JOIN mail_domains d ON (d.name = z.name OR right(d.name, length(z.name) + 1) = '.' || z.name) AND d.removed_at IS NULL

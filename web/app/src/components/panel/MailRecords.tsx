@@ -33,7 +33,7 @@ export function MailRecords({
   const records = useQuery(
     MailService.method.listMailRecords,
     { domainId: d.id },
-    // It asks the DNS eight questions, so not all the time.
+    // It asks the DNS nine questions, so not all the time.
     { refetchOnWindowFocus: false, retry: false },
   );
   const [busy, setBusy] = useState<"look" | "mx" | "spf">();

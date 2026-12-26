@@ -64,6 +64,10 @@ const (
 	MailServiceSaveMailAddressProcedure = "/innkeeper.hosting.v1.MailService/SaveMailAddress"
 	// MailServiceListMessagesProcedure is the procedure name of the MailService's ListMessages RPC.
 	MailServiceListMessagesProcedure = "/innkeeper.hosting.v1.MailService/ListMessages"
+	// MailServiceGetMailReportsProcedure is the procedure name of the MailService's GetMailReports RPC.
+	MailServiceGetMailReportsProcedure = "/innkeeper.hosting.v1.MailService/GetMailReports"
+	// MailServiceSetMailFakesProcedure is the procedure name of the MailService's SetMailFakes RPC.
+	MailServiceSetMailFakesProcedure = "/innkeeper.hosting.v1.MailService/SetMailFakes"
 	// MailServiceLetSendAgainProcedure is the procedure name of the MailService's LetSendAgain RPC.
 	MailServiceLetSendAgainProcedure = "/innkeeper.hosting.v1.MailService/LetSendAgain"
 	// MailServiceRemoveMailAddressProcedure is the procedure name of the MailService's
@@ -179,6 +183,21 @@ var (
 			IdempotencyLevel: connect.IdempotencyNoSideEffects,
 		}
 	})
+	mailServiceGetMailReportsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType:       connect.StreamTypeUnary,
+			Schema:           v1.File_innkeeper_hosting_v1_mail_proto.Services().ByName("MailService").Methods().ByName("GetMailReports"),
+			Procedure:        MailServiceGetMailReportsProcedure,
+			IdempotencyLevel: connect.IdempotencyNoSideEffects,
+		}
+	})
+	mailServiceSetMailFakesSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_hosting_v1_mail_proto.Services().ByName("MailService").Methods().ByName("SetMailFakes"),
+			Procedure:  MailServiceSetMailFakesProcedure,
+		}
+	})
 	mailServiceLetSendAgainSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -233,6 +252,12 @@ type MailServiceClient interface {
 	// lately, as the logs of its server have it. Unavailable if the server does not
 	// answer.
 	ListMessages(context.Context, *v1.ListMessagesRequest) (*v1.ListMessagesResponse, error)
+	// GetMailReports says what other providers reported about a domain in the last 30
+	// days: who sends in its name.
+	GetMailReports(context.Context, *v1.GetMailReportsRequest) (*v1.GetMailReportsResponse, error)
+	// SetMailFakes says what others are asked to do with messages that only claim to be
+	// from a domain.
+	SetMailFakes(context.Context, *v1.SetMailFakesRequest) (*v1.SetMailFakesResponse, error)
 	// LetSendAgain ends a stop. Whoever is not on the staff can do so once a day for
 	// each sender. FailedPrecondition if a mailbox needs new passwords first.
 	LetSendAgain(context.Context, *v1.LetSendAgainRequest) (*v1.LetSendAgainResponse, error)
@@ -283,6 +308,12 @@ type MailServiceHandler interface {
 	// lately, as the logs of its server have it. Unavailable if the server does not
 	// answer.
 	ListMessages(context.Context, *v1.ListMessagesRequest) (*v1.ListMessagesResponse, error)
+	// GetMailReports says what other providers reported about a domain in the last 30
+	// days: who sends in its name.
+	GetMailReports(context.Context, *v1.GetMailReportsRequest) (*v1.GetMailReportsResponse, error)
+	// SetMailFakes says what others are asked to do with messages that only claim to be
+	// from a domain.
+	SetMailFakes(context.Context, *v1.SetMailFakesRequest) (*v1.SetMailFakesResponse, error)
 	// LetSendAgain ends a stop. Whoever is not on the staff can do so once a day for
 	// each sender. FailedPrecondition if a mailbox needs new passwords first.
 	LetSendAgain(context.Context, *v1.LetSendAgainRequest) (*v1.LetSendAgainResponse, error)
@@ -309,6 +340,8 @@ func RegisterMailServiceHandler(server *connect.Server, svc MailServiceHandler) 
 		connect.Method{Spec: mailServiceRemoveMailPasswordSpec(), Handler: adapter.removeMailPassword},
 		connect.Method{Spec: mailServiceSaveMailAddressSpec(), Handler: adapter.saveMailAddress},
 		connect.Method{Spec: mailServiceListMessagesSpec(), Handler: adapter.listMessages},
+		connect.Method{Spec: mailServiceGetMailReportsSpec(), Handler: adapter.getMailReports},
+		connect.Method{Spec: mailServiceSetMailFakesSpec(), Handler: adapter.setMailFakes},
 		connect.Method{Spec: mailServiceLetSendAgainSpec(), Handler: adapter.letSendAgain},
 		connect.Method{Spec: mailServiceRemoveMailAddressSpec(), Handler: adapter.removeMailAddress},
 	)
@@ -375,6 +408,14 @@ func (UnimplementedMailServiceHandler) SaveMailAddress(context.Context, *v1.Save
 
 func (UnimplementedMailServiceHandler) ListMessages(context.Context, *v1.ListMessagesRequest) (*v1.ListMessagesResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.MailService.ListMessages is not implemented")
+}
+
+func (UnimplementedMailServiceHandler) GetMailReports(context.Context, *v1.GetMailReportsRequest) (*v1.GetMailReportsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.MailService.GetMailReports is not implemented")
+}
+
+func (UnimplementedMailServiceHandler) SetMailFakes(context.Context, *v1.SetMailFakesRequest) (*v1.SetMailFakesResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.MailService.SetMailFakes is not implemented")
 }
 
 func (UnimplementedMailServiceHandler) LetSendAgain(context.Context, *v1.LetSendAgainRequest) (*v1.LetSendAgainResponse, error) {
@@ -504,6 +545,22 @@ func (c *mailServiceClient) SaveMailAddress(ctx context.Context, req *v1.SaveMai
 func (c *mailServiceClient) ListMessages(ctx context.Context, req *v1.ListMessagesRequest) (*v1.ListMessagesResponse, error) {
 	var res v1.ListMessagesResponse
 	if err := c.client.CallUnary(ctx, mailServiceListMessagesSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *mailServiceClient) GetMailReports(ctx context.Context, req *v1.GetMailReportsRequest) (*v1.GetMailReportsResponse, error) {
+	var res v1.GetMailReportsResponse
+	if err := c.client.CallUnary(ctx, mailServiceGetMailReportsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *mailServiceClient) SetMailFakes(ctx context.Context, req *v1.SetMailFakesRequest) (*v1.SetMailFakesResponse, error) {
+	var res v1.SetMailFakesResponse
+	if err := c.client.CallUnary(ctx, mailServiceSetMailFakesSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -701,6 +758,30 @@ func (h mailServiceHandler) listMessages(ctx context.Context, _ connect.Spec, st
 		return err
 	}
 	res, err := h.svc.ListMessages(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h mailServiceHandler) getMailReports(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetMailReportsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetMailReports(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h mailServiceHandler) setMailFakes(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SetMailFakesRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SetMailFakes(ctx, &req)
 	if err != nil {
 		return err
 	}

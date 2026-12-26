@@ -72,6 +72,8 @@ enum AlertKind {
   // A mailbox or a project's programs cannot send, as they behaved like a spammer
   // (ADR-0038, decision 11); the subject is the mailbox or the project.
   ALERT_KIND_MAIL = 9;
+  // A server's address is on a list of senders of spam; the subject is the address.
+  ALERT_KIND_MAIL_LIST = 10;
 }
 
 // TimeRange is how far back to look, from now.

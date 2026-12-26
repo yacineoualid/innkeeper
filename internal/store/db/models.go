@@ -366,6 +366,7 @@ type MailDomain struct {
 	UpdatedAt    time.Time
 	RemovedAt    *time.Time
 	DeletedAt    *time.Time
+	RefuseFakes  bool
 }
 
 type MailLetGo struct {

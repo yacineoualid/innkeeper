@@ -27,6 +27,8 @@ type filter struct {
 	// judge says what is spam.
 	judge *judge
 	log   *slog.Logger
+	// reports is nil to take none in.
+	reports *reports
 	// owner says whose program is at the other end of a connection from this
 	// machine.
 	owner func(server, client *net.TCPAddr) (uint32, error)
@@ -173,6 +175,9 @@ func (v *view) address(project string) string {
 func (o *outgoing) recipient(address string) verdict {
 	if o.author == (author{}) {
 		return goOn // the server's own reports
+	}
+	if o.view.report(address) {
+		return refuse("550 5.7.1 This address takes other providers' reports only")
 	}
 	if o.view.stopped[o.author.name()] {
 		return o.not("a stopped sender wants to send", address, refuse("554 5.7.1 %s cannot send mail for now: the section Email of the panel says why", o.author.name()))

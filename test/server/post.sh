@@ -42,6 +42,11 @@
 #   post.sh post-freed NAME UID DOMAIN sent|deleted
 #       somebody let the project go: it sends again, and what was held back went on, or
 #       is deleted
+#   post.sh post-reports NAME UID DOMAIN
+#       another provider's report about the domain is taken in, and nothing else that
+#       comes to the address for reports
+#   post.sh post-listed NAME UID on|off
+#       Spamhaus has the server's address on its list, or has it no longer
 #   post.sh post-php NAME UID DOMAIN SITE-DOMAIN FOLDER
 #       PHP's mail() works in the site whose files are in FOLDER
 #   post.sh post-container NAME UID DOMAIN APP SERVICE
@@ -95,7 +100,7 @@ die() {
 	exit 2
 }
 usage() {
-	sed -n '9,60p' "$0" >&2
+	sed -n '9,74p' "$0" >&2
 	exit 2
 }
 
@@ -515,6 +520,41 @@ for l in sys.stdin:
     if any(r["address"] == "waits@away.iktest" for r in m["recipients"]): print(m["queue_id"])' | xargs -r -n1 postsuper -d >/dev/null 2>&1 || true
 }
 
+post_reports() {
+	(($# == 1)) || usage
+	local domain=$1 to="mail-reports@$1"
+	# report FROM CLIENT brings one about the domain's mail of yesterday.
+	report() { post report "$1" "$domain" "$server" "$copy" | outside python3 -I "$here/postworld.py" write "$2" "$server" "$1" "$to"; }
+	says "a report" taken "$(report x@far.iktest "$visitor")"
+	says "one from somebody who does not prove who they are" "550 5.7.1 Reports are taken only from *" \
+		"$(report x@far.iktest "$copy")"
+	says "a letter to there" "550 5.7.1 This address takes reports about $domain only*" "$(writes x@far.iktest "$to" "hello")"
+	says "reports that are kept" 1 "$(find /var/lib/innkeeper-mail/reports/ -name '*.json' | wc -l)"
+	as_project ls /var/lib/innkeeper-mail/ >/dev/null 2>&1 && fail "the project can read others' reports"
+	return 0
+}
+
+post_listed() {
+	(($# == 1)) || usage
+	sed -i '/^listed /d' "$world"
+	case $1 in
+	on)
+		echo "listed $server zen.spamhaus.org 127.0.0.2" >>"$world"
+		cat >/etc/unbound/innkeeper.d/listed.conf <<-C
+			forward-zone:
+			  name: "zen.spamhaus.org."
+			  forward-addr: 127.0.0.253
+		C
+		;;
+	off) rm -f /etc/unbound/innkeeper.d/listed.conf ;;
+	*) usage ;;
+	esac
+	systemctl try-restart innkeeper-spam-dns.service
+	# The agent asks half a minute after its start.
+	systemctl restart innkeeperd.service
+	ok "Spamhaus has the server on its list: $1"
+}
+
 post_php() {
 	(($# == 3)) || usage
 	local domain=$1 site=$2 file="$3/mail-check.php" out
@@ -684,6 +724,8 @@ post-attacks) post_attacks "$@" ;;
 post-spam) post_spam "$@" ;;
 post-spammer) post_spammer "$@" ;;
 post-freed) post_freed "$@" ;;
+post-reports) post_reports "$@" ;;
+post-listed) post_listed "$@" ;;
 post-php) post_php "$@" ;;
 post-container) post_container "$@" ;;
 post-relay) post_relay "$@" ;;

@@ -90,7 +90,7 @@ func (q *Queries) DeleteZoneMail(ctx context.Context, zoneID uuid.UUID) error {
 }
 
 const getMailDomain = `-- name: GetMailDomain :one
-SELECT id, account_id, name, leads, found_servers, looked_at, rest, selector, public_key, private_key, generation, created_by, created_at, updated_at, removed_at, deleted_at FROM mail_domains WHERE id = $1
+SELECT id, account_id, name, leads, found_servers, looked_at, rest, selector, public_key, private_key, generation, created_by, created_at, updated_at, removed_at, deleted_at, refuse_fakes FROM mail_domains WHERE id = $1
 `
 
 func (q *Queries) GetMailDomain(ctx context.Context, id uuid.UUID) (MailDomain, error) {
@@ -113,6 +113,7 @@ func (q *Queries) GetMailDomain(ctx context.Context, id uuid.UUID) (MailDomain, 
 		&i.UpdatedAt,
 		&i.RemovedAt,
 		&i.DeletedAt,
+		&i.RefuseFakes,
 	)
 	return i, err
 }
@@ -152,7 +153,7 @@ func (q *Queries) GetMailbox(ctx context.Context, id uuid.UUID) (Mailbox, error)
 const insertMailDomain = `-- name: InsertMailDomain :one
 INSERT INTO mail_domains (id, account_id, name, selector, public_key, private_key, created_by, created_at, updated_at)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $8)
-RETURNING id, account_id, name, leads, found_servers, looked_at, rest, selector, public_key, private_key, generation, created_by, created_at, updated_at, removed_at, deleted_at
+RETURNING id, account_id, name, leads, found_servers, looked_at, rest, selector, public_key, private_key, generation, created_by, created_at, updated_at, removed_at, deleted_at, refuse_fakes
 `
 
 type InsertMailDomainParams struct {
@@ -195,6 +196,7 @@ func (q *Queries) InsertMailDomain(ctx context.Context, arg InsertMailDomainPara
 		&i.UpdatedAt,
 		&i.RemovedAt,
 		&i.DeletedAt,
+		&i.RefuseFakes,
 	)
 	return i, err
 }
@@ -347,7 +349,7 @@ func (q *Queries) LetMailGo(ctx context.Context, arg LetMailGoParams) (int64, er
 
 const listMailDomains = `-- name: ListMailDomains :many
 
-SELECT m.id, m.account_id, m.name, m.leads, m.found_servers, m.looked_at, m.rest, m.selector, m.public_key, m.private_key, m.generation, m.created_by, m.created_at, m.updated_at, m.removed_at, m.deleted_at, COALESCE(o.state, '')::text AS state, COALESCE(o.message, '')::text AS message,
+SELECT m.id, m.account_id, m.name, m.leads, m.found_servers, m.looked_at, m.rest, m.selector, m.public_key, m.private_key, m.generation, m.created_by, m.created_at, m.updated_at, m.removed_at, m.deleted_at, m.refuse_fakes, COALESCE(o.state, '')::text AS state, COALESCE(o.message, '')::text AS message,
     (o.object_id IS NOT NULL AND o.generation >= m.generation AND o.observed_generation >= o.generation)::boolean AS current, o.report
 FROM mail_domains m
 JOIN hosting_accounts a ON a.id = m.account_id
@@ -398,6 +400,7 @@ func (q *Queries) ListMailDomains(ctx context.Context, arg ListMailDomainsParams
 			&i.MailDomain.UpdatedAt,
 			&i.MailDomain.RemovedAt,
 			&i.MailDomain.DeletedAt,
+			&i.MailDomain.RefuseFakes,
 			&i.State,
 			&i.Message,
 			&i.Current,
@@ -414,7 +417,7 @@ func (q *Queries) ListMailDomains(ctx context.Context, arg ListMailDomainsParams
 }
 
 const lockMailDomain = `-- name: LockMailDomain :one
-SELECT id, account_id, name, leads, found_servers, looked_at, rest, selector, public_key, private_key, generation, created_by, created_at, updated_at, removed_at, deleted_at FROM mail_domains WHERE id = $1 FOR UPDATE
+SELECT id, account_id, name, leads, found_servers, looked_at, rest, selector, public_key, private_key, generation, created_by, created_at, updated_at, removed_at, deleted_at, refuse_fakes FROM mail_domains WHERE id = $1 FOR UPDATE
 `
 
 func (q *Queries) LockMailDomain(ctx context.Context, id uuid.UUID) (MailDomain, error) {
@@ -437,6 +440,7 @@ func (q *Queries) LockMailDomain(ctx context.Context, id uuid.UUID) (MailDomain,
 		&i.UpdatedAt,
 		&i.RemovedAt,
 		&i.DeletedAt,
+		&i.RefuseFakes,
 	)
 	return i, err
 }
@@ -633,7 +637,7 @@ func (q *Queries) MailDomainsToLookAt(ctx context.Context, arg MailDomainsToLook
 }
 
 const mailInZone = `-- name: MailInZone :many
-SELECT d.name, d.selector, d.public_key, da.node_id
+SELECT d.name, d.selector, d.public_key, d.refuse_fakes, da.node_id
 FROM zones z
 JOIN hosting_accounts za ON za.id = z.account_id
 JOIN mail_domains d ON (d.name = z.name OR right(d.name, length(z.name) + 1) = '.' || z.name) AND d.removed_at IS NULL
@@ -645,10 +649,11 @@ ORDER BY d.name
 `
 
 type MailInZoneRow struct {
-	Name      string
-	Selector  string
-	PublicKey string
-	NodeID    uuid.UUID
+	Name        string
+	Selector    string
+	PublicKey   string
+	RefuseFakes bool
+	NodeID      uuid.UUID
 }
 
 // The domains with mail whose records belong in a zone, by the same rule as those
@@ -666,6 +671,7 @@ func (q *Queries) MailInZone(ctx context.Context, zoneID uuid.UUID) ([]MailInZon
 			&i.Name,
 			&i.Selector,
 			&i.PublicKey,
+			&i.RefuseFakes,
 			&i.NodeID,
 		); err != nil {
 			return nil, err
@@ -1023,7 +1029,7 @@ func (q *Queries) RemoveAccountMailDomains(ctx context.Context, arg RemoveAccoun
 const removeMailDomain = `-- name: RemoveMailDomain :one
 UPDATE mail_domains SET removed_at = $1::timestamptz, updated_at = $1, generation = generation + 1
 WHERE id = $2 AND removed_at IS NULL
-RETURNING id, account_id, name, leads, found_servers, looked_at, rest, selector, public_key, private_key, generation, created_by, created_at, updated_at, removed_at, deleted_at
+RETURNING id, account_id, name, leads, found_servers, looked_at, rest, selector, public_key, private_key, generation, created_by, created_at, updated_at, removed_at, deleted_at, refuse_fakes
 `
 
 type RemoveMailDomainParams struct {
@@ -1051,6 +1057,7 @@ func (q *Queries) RemoveMailDomain(ctx context.Context, arg RemoveMailDomainPara
 		&i.UpdatedAt,
 		&i.RemovedAt,
 		&i.DeletedAt,
+		&i.RefuseFakes,
 	)
 	return i, err
 }
@@ -1136,6 +1143,21 @@ type SetLookForSpamParams struct {
 
 func (q *Queries) SetLookForSpam(ctx context.Context, arg SetLookForSpamParams) error {
 	_, err := q.db.Exec(ctx, setLookForSpam, arg.NodeID, arg.LookForSpam)
+	return err
+}
+
+const setMailFakes = `-- name: SetMailFakes :exec
+UPDATE mail_domains SET refuse_fakes = $1, generation = generation + 1, updated_at = $2 WHERE id = $3
+`
+
+type SetMailFakesParams struct {
+	Refuse bool
+	Now    time.Time
+	ID     uuid.UUID
+}
+
+func (q *Queries) SetMailFakes(ctx context.Context, arg SetMailFakesParams) error {
+	_, err := q.db.Exec(ctx, setMailFakes, arg.Refuse, arg.Now, arg.ID)
 	return err
 }
 
