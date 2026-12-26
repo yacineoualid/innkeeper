@@ -23,6 +23,7 @@ export function consoleNav(
     ...(can(me, Permission.NodesRead)
       ? [
           { label: "Servers", to: "/console/servers" },
+          { label: "Advice", to: "/console/advice" },
           { label: "Guard", to: "/console/guard" },
           { label: "Updates", to: "/console/updates" },
         ]

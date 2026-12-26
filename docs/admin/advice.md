@@ -1,0 +1,61 @@
+# Advice
+
+Innkeeper knows a lot that nobody looks at: a site on a PHP that gets no more fixes, SSH that lets anybody guess passwords, a server that waits for a restart. The page **Advice** in the console says what is not right, why that matters, and what to do. Each project has its own list on its page **Security**, which its people see too. The design is in [ADR-0041](../adr/0041-harmful-files-and-advice.md#advice).
+
+It is not the same as an [alert](monitoring.md#alerts). An alert says that something broke. Advice says what may break.
+
+- **Now**: somebody can use it today.
+- **Soon**: do it this week.
+- **Better**: nothing is wrong, and it could be better.
+
+**Not for us** takes an entry off the list for everybody, for a year or until it gets worse. Write down why, for whoever asks next year.
+
+## What it looks at
+
+| About | |
+|---|---|
+| **Innkeeper** | An update that waits; where backups go, and whether somebody has the recovery kit; whether alerts reach anybody; staff with a single passkey |
+| **Each server** | Passwords for SSH; the firewall; updates of the system; a restart that waits; disk limits, once there are customers |
+| **Each project** | [Harmful files](harmful-files.md); updates of WordPress, plugins and themes, and plugins that WordPress.org took away; versions of PHP that get no more fixes; the nightly backup; domains with mail that do not say what to do with fakes (DMARC) |
+
+The servers say once a day how it is with their updates. So an entry can stay for a day after you did what it says.
+
+## Have the system install its updates
+
+Updates that close a hole should not wait for somebody to think of them.
+
+**Ubuntu** has a program for that, which most servers have from the beginning:
+
+```bash
+sudo apt install unattended-upgrades
+```
+
+```bash
+sudo dpkg-reconfigure -plow unattended-upgrades
+```
+
+**AlmaLinux**:
+
+```bash
+sudo dnf install dnf-automatic
+```
+
+```bash
+sudo systemctl enable --now dnf-automatic-install.timer
+```
+
+An update of the kernel takes effect with the next restart. The advice says when one waits.
+
+## Have SSH take keys only
+
+First see that you can sign in with a key. Leave the session open, and try it from a second window. Then:
+
+```bash
+printf 'PasswordAuthentication no\nKbdInteractiveAuthentication no\n' | sudo tee /etc/ssh/sshd_config.d/10-keys.conf
+```
+
+```bash
+sudo systemctl restart ssh || sudo systemctl restart sshd
+```
+
+Projects never sign in with a password, whatever is set here ([ADR-0024](../adr/0024-ssh-files-and-terminal.md)).

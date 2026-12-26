@@ -1037,7 +1037,23 @@ func TestFactsAreTrimmed(t *testing.T) {
 // is easily forgotten.
 func TestFactsAreKept(t *testing.T) {
 	f := &nodev1.NodeFacts{}
-	m := f.ProtoReflect()
+	fillIn(t, f.ProtoReflect())
+	b, err := factsJSON(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	kept := &nodev1.NodeFacts{}
+	if err := protojson.Unmarshal(b, kept); err != nil {
+		t.Fatal(err)
+	}
+	if !proto.Equal(kept, f) {
+		t.Errorf("kept %v of %v", kept, f)
+	}
+}
+
+// fillIn sets every field of a message.
+func fillIn(t *testing.T, m protoreflect.Message) {
+	t.Helper()
 	fields := m.Descriptor().Fields()
 	for i := range fields.Len() {
 		fd := fields.Get(i)
@@ -1053,6 +1069,14 @@ func TestFactsAreKept(t *testing.T) {
 			v = protoreflect.ValueOfUint32(7)
 		case protoreflect.Uint64Kind:
 			v = protoreflect.ValueOfUint64(7)
+		case protoreflect.Int64Kind:
+			v = protoreflect.ValueOfInt64(7)
+		case protoreflect.MessageKind:
+			if !fd.IsList() {
+				fillIn(t, m.Mutable(fd).Message())
+				continue
+			}
+			t.Fatalf("%s is a list of messages, which this test does not know", fd.FullName())
 		default:
 			t.Fatalf("%s is of a kind that this test does not know", fd.FullName())
 		}
@@ -1062,17 +1086,6 @@ func TestFactsAreKept(t *testing.T) {
 			v = l
 		}
 		m.Set(fd, v)
-	}
-	b, err := factsJSON(f)
-	if err != nil {
-		t.Fatal(err)
-	}
-	kept := &nodev1.NodeFacts{}
-	if err := protojson.Unmarshal(b, kept); err != nil {
-		t.Fatal(err)
-	}
-	if !proto.Equal(kept, f) {
-		t.Errorf("kept %v of %v", kept, f)
 	}
 }
 

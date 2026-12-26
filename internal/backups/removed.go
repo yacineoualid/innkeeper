@@ -50,6 +50,17 @@ func HasPlace(ctx context.Context, q *db.Queries) (bool, error) {
 	return p != nil, err
 }
 
+// Where says where backups go: whether there is a place, whether that is a folder of the
+// server, and whether it is on the disk with the projects.
+func Where(ctx context.Context, q *db.Queries) (there, folder, sameDisk bool, err error) {
+	p, err := currentPlace(ctx, q)
+	if err != nil || p == nil {
+		return false, false, false, err
+	}
+	folder = location(p.answers).Kind == placeDirectory
+	return true, folder, folder && p.row != nil && p.row.SameDisk, nil
+}
+
 // stepLeaving has the projects that leave backed up a last time, and removes
 // those for which that is done. One whose last backup failed, or lacks
 // something, stays: somebody is to look at that and choose.

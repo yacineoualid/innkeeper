@@ -217,6 +217,20 @@ func (s *Service) newer(u db.Update) (*release.Release, error) {
 	return r, nil
 }
 
+// Waiting returns the version that waits to be installed; empty for none. mends says that
+// it closes a hole in what runs.
+func (s *Service) Waiting(ctx context.Context) (version string, mends bool, err error) {
+	u, err := s.store.Queries().GetUpdates(ctx)
+	if err != nil {
+		return "", false, err
+	}
+	r, err := s.newer(u)
+	if err != nil || r == nil {
+		return "", false, err
+	}
+	return r.Version, len(r.Mends(s.cfg.Version)) > 0, nil
+}
+
 // newerThan reports whether a release comes after what runs. Anything does
 // after a build that has no version.
 func newerThan(r, runs string) bool {

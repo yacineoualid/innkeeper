@@ -184,6 +184,23 @@ message NodeFacts {
   uint32 ssh_port = 14;
   // The server's own addresses that others can reach, private ones among them.
   repeated string addresses = 15;
+  // How it is with updates of the system; empty until the server looked, once a
+  // day.
+  SystemUpdates system_updates = 16;
+}
+
+// SystemUpdates is how it is with updates of a server's operating system
+// (ADR-0041, decision 13).
+message SystemUpdates {
+  google.protobuf.Timestamp looked_at = 1;
+  // Packages for which there is a newer version, and those of them where it
+  // closes a hole.
+  uint32 waiting = 2;
+  uint32 waiting_security = 3;
+  // The system installs those that close holes by itself.
+  bool by_themselves = 4;
+  // What was updated runs only after a restart of the server.
+  bool restart_waits = 5;
 }
 
 // JoinToken describes a token that can still enrol a server. Its secret is

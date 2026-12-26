@@ -9,6 +9,7 @@ import { errorMessage } from "../../lib/errors.ts";
 import { describeState, diskLeft, refreshInterval, stateDetail } from "../../lib/hosting.ts";
 import { type ProjectSection, projectSection, projectSections } from "../../lib/projects.ts";
 import { can, Permission, useCurrentUser } from "../../lib/session.ts";
+import { ProjectAdviceCard } from "../advice/AdviceList.tsx";
 import { AlertNotices } from "../monitor/Alerts.tsx";
 import { SiteRequests } from "../monitor/SiteRequests.tsx";
 import { Backups } from "./Backups.tsx";
@@ -167,6 +168,11 @@ function Section({
     case "backups":
       return <Backups {...props} />;
     case "security":
-      return <FileCheckCard {...props} projectName={project.name} />;
+      return (
+        <>
+          <ProjectAdviceCard {...props} />
+          <FileCheckCard {...props} projectName={project.name} />
+        </>
+      );
   }
 }

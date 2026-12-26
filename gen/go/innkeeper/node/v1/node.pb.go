@@ -637,7 +637,10 @@ type NodeFacts struct {
 	// The port sshd listens on; 0 when the server has no sshd settings.
 	SshPort uint32 `protobuf:"varint,14,opt,name=ssh_port,json=sshPort,proto3" json:"ssh_port,omitempty"`
 	// The server's own addresses that others can reach, private ones among them.
-	Addresses     []string `protobuf:"bytes,15,rep,name=addresses,proto3" json:"addresses,omitempty"`
+	Addresses []string `protobuf:"bytes,15,rep,name=addresses,proto3" json:"addresses,omitempty"`
+	// How it is with updates of the system; empty until the server looked, once a
+	// day.
+	SystemUpdates *SystemUpdates `protobuf:"bytes,16,opt,name=system_updates,json=systemUpdates,proto3" json:"system_updates,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -777,6 +780,95 @@ func (x *NodeFacts) GetAddresses() []string {
 	return nil
 }
 
+func (x *NodeFacts) GetSystemUpdates() *SystemUpdates {
+	if x != nil {
+		return x.SystemUpdates
+	}
+	return nil
+}
+
+// SystemUpdates is how it is with updates of a server's operating system
+// (ADR-0041, decision 13).
+type SystemUpdates struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	LookedAt *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=looked_at,json=lookedAt,proto3" json:"looked_at,omitempty"`
+	// Packages for which there is a newer version, and those of them where it
+	// closes a hole.
+	Waiting         uint32 `protobuf:"varint,2,opt,name=waiting,proto3" json:"waiting,omitempty"`
+	WaitingSecurity uint32 `protobuf:"varint,3,opt,name=waiting_security,json=waitingSecurity,proto3" json:"waiting_security,omitempty"`
+	// The system installs those that close holes by itself.
+	ByThemselves bool `protobuf:"varint,4,opt,name=by_themselves,json=byThemselves,proto3" json:"by_themselves,omitempty"`
+	// What was updated runs only after a restart of the server.
+	RestartWaits  bool `protobuf:"varint,5,opt,name=restart_waits,json=restartWaits,proto3" json:"restart_waits,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SystemUpdates) Reset() {
+	*x = SystemUpdates{}
+	mi := &file_innkeeper_node_v1_node_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SystemUpdates) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SystemUpdates) ProtoMessage() {}
+
+func (x *SystemUpdates) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_node_v1_node_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SystemUpdates.ProtoReflect.Descriptor instead.
+func (*SystemUpdates) Descriptor() ([]byte, []int) {
+	return file_innkeeper_node_v1_node_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *SystemUpdates) GetLookedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.LookedAt
+	}
+	return nil
+}
+
+func (x *SystemUpdates) GetWaiting() uint32 {
+	if x != nil {
+		return x.Waiting
+	}
+	return 0
+}
+
+func (x *SystemUpdates) GetWaitingSecurity() uint32 {
+	if x != nil {
+		return x.WaitingSecurity
+	}
+	return 0
+}
+
+func (x *SystemUpdates) GetByThemselves() bool {
+	if x != nil {
+		return x.ByThemselves
+	}
+	return false
+}
+
+func (x *SystemUpdates) GetRestartWaits() bool {
+	if x != nil {
+		return x.RestartWaits
+	}
+	return false
+}
+
 // JoinToken describes a token that can still enrol a server. Its secret is
 // never shown again.
 type JoinToken struct {
@@ -794,7 +886,7 @@ type JoinToken struct {
 
 func (x *JoinToken) Reset() {
 	*x = JoinToken{}
-	mi := &file_innkeeper_node_v1_node_proto_msgTypes[4]
+	mi := &file_innkeeper_node_v1_node_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -806,7 +898,7 @@ func (x *JoinToken) String() string {
 func (*JoinToken) ProtoMessage() {}
 
 func (x *JoinToken) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_node_v1_node_proto_msgTypes[4]
+	mi := &file_innkeeper_node_v1_node_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -819,7 +911,7 @@ func (x *JoinToken) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use JoinToken.ProtoReflect.Descriptor instead.
 func (*JoinToken) Descriptor() ([]byte, []int) {
-	return file_innkeeper_node_v1_node_proto_rawDescGZIP(), []int{4}
+	return file_innkeeper_node_v1_node_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *JoinToken) GetId() string {
@@ -868,7 +960,7 @@ type ListNodesRequest struct {
 
 func (x *ListNodesRequest) Reset() {
 	*x = ListNodesRequest{}
-	mi := &file_innkeeper_node_v1_node_proto_msgTypes[5]
+	mi := &file_innkeeper_node_v1_node_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -880,7 +972,7 @@ func (x *ListNodesRequest) String() string {
 func (*ListNodesRequest) ProtoMessage() {}
 
 func (x *ListNodesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_node_v1_node_proto_msgTypes[5]
+	mi := &file_innkeeper_node_v1_node_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -893,7 +985,7 @@ func (x *ListNodesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListNodesRequest.ProtoReflect.Descriptor instead.
 func (*ListNodesRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_node_v1_node_proto_rawDescGZIP(), []int{5}
+	return file_innkeeper_node_v1_node_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *ListNodesRequest) GetIncludeRemoved() bool {
@@ -913,7 +1005,7 @@ type ListNodesResponse struct {
 
 func (x *ListNodesResponse) Reset() {
 	*x = ListNodesResponse{}
-	mi := &file_innkeeper_node_v1_node_proto_msgTypes[6]
+	mi := &file_innkeeper_node_v1_node_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -925,7 +1017,7 @@ func (x *ListNodesResponse) String() string {
 func (*ListNodesResponse) ProtoMessage() {}
 
 func (x *ListNodesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_node_v1_node_proto_msgTypes[6]
+	mi := &file_innkeeper_node_v1_node_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -938,7 +1030,7 @@ func (x *ListNodesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListNodesResponse.ProtoReflect.Descriptor instead.
 func (*ListNodesResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_node_v1_node_proto_rawDescGZIP(), []int{6}
+	return file_innkeeper_node_v1_node_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *ListNodesResponse) GetNodes() []*Node {
@@ -957,7 +1049,7 @@ type ListJoinTokensRequest struct {
 
 func (x *ListJoinTokensRequest) Reset() {
 	*x = ListJoinTokensRequest{}
-	mi := &file_innkeeper_node_v1_node_proto_msgTypes[7]
+	mi := &file_innkeeper_node_v1_node_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -969,7 +1061,7 @@ func (x *ListJoinTokensRequest) String() string {
 func (*ListJoinTokensRequest) ProtoMessage() {}
 
 func (x *ListJoinTokensRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_node_v1_node_proto_msgTypes[7]
+	mi := &file_innkeeper_node_v1_node_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -982,7 +1074,7 @@ func (x *ListJoinTokensRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListJoinTokensRequest.ProtoReflect.Descriptor instead.
 func (*ListJoinTokensRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_node_v1_node_proto_rawDescGZIP(), []int{7}
+	return file_innkeeper_node_v1_node_proto_rawDescGZIP(), []int{8}
 }
 
 // ListJoinTokensResponse holds the tokens that can still be used.
@@ -995,7 +1087,7 @@ type ListJoinTokensResponse struct {
 
 func (x *ListJoinTokensResponse) Reset() {
 	*x = ListJoinTokensResponse{}
-	mi := &file_innkeeper_node_v1_node_proto_msgTypes[8]
+	mi := &file_innkeeper_node_v1_node_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1007,7 +1099,7 @@ func (x *ListJoinTokensResponse) String() string {
 func (*ListJoinTokensResponse) ProtoMessage() {}
 
 func (x *ListJoinTokensResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_node_v1_node_proto_msgTypes[8]
+	mi := &file_innkeeper_node_v1_node_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1020,7 +1112,7 @@ func (x *ListJoinTokensResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListJoinTokensResponse.ProtoReflect.Descriptor instead.
 func (*ListJoinTokensResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_node_v1_node_proto_rawDescGZIP(), []int{8}
+	return file_innkeeper_node_v1_node_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *ListJoinTokensResponse) GetJoinTokens() []*JoinToken {
@@ -1041,7 +1133,7 @@ type CreateJoinTokenRequest struct {
 
 func (x *CreateJoinTokenRequest) Reset() {
 	*x = CreateJoinTokenRequest{}
-	mi := &file_innkeeper_node_v1_node_proto_msgTypes[9]
+	mi := &file_innkeeper_node_v1_node_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1053,7 +1145,7 @@ func (x *CreateJoinTokenRequest) String() string {
 func (*CreateJoinTokenRequest) ProtoMessage() {}
 
 func (x *CreateJoinTokenRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_node_v1_node_proto_msgTypes[9]
+	mi := &file_innkeeper_node_v1_node_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1066,7 +1158,7 @@ func (x *CreateJoinTokenRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateJoinTokenRequest.ProtoReflect.Descriptor instead.
 func (*CreateJoinTokenRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_node_v1_node_proto_rawDescGZIP(), []int{9}
+	return file_innkeeper_node_v1_node_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *CreateJoinTokenRequest) GetRoles() []NodeRole {
@@ -1088,7 +1180,7 @@ type CreateJoinTokenResponse struct {
 
 func (x *CreateJoinTokenResponse) Reset() {
 	*x = CreateJoinTokenResponse{}
-	mi := &file_innkeeper_node_v1_node_proto_msgTypes[10]
+	mi := &file_innkeeper_node_v1_node_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1100,7 +1192,7 @@ func (x *CreateJoinTokenResponse) String() string {
 func (*CreateJoinTokenResponse) ProtoMessage() {}
 
 func (x *CreateJoinTokenResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_node_v1_node_proto_msgTypes[10]
+	mi := &file_innkeeper_node_v1_node_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1113,7 +1205,7 @@ func (x *CreateJoinTokenResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateJoinTokenResponse.ProtoReflect.Descriptor instead.
 func (*CreateJoinTokenResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_node_v1_node_proto_rawDescGZIP(), []int{10}
+	return file_innkeeper_node_v1_node_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *CreateJoinTokenResponse) GetJoinToken() *JoinToken {
@@ -1140,7 +1232,7 @@ type CancelJoinTokenRequest struct {
 
 func (x *CancelJoinTokenRequest) Reset() {
 	*x = CancelJoinTokenRequest{}
-	mi := &file_innkeeper_node_v1_node_proto_msgTypes[11]
+	mi := &file_innkeeper_node_v1_node_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1152,7 +1244,7 @@ func (x *CancelJoinTokenRequest) String() string {
 func (*CancelJoinTokenRequest) ProtoMessage() {}
 
 func (x *CancelJoinTokenRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_node_v1_node_proto_msgTypes[11]
+	mi := &file_innkeeper_node_v1_node_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1165,7 +1257,7 @@ func (x *CancelJoinTokenRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelJoinTokenRequest.ProtoReflect.Descriptor instead.
 func (*CancelJoinTokenRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_node_v1_node_proto_rawDescGZIP(), []int{11}
+	return file_innkeeper_node_v1_node_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *CancelJoinTokenRequest) GetId() string {
@@ -1184,7 +1276,7 @@ type CancelJoinTokenResponse struct {
 
 func (x *CancelJoinTokenResponse) Reset() {
 	*x = CancelJoinTokenResponse{}
-	mi := &file_innkeeper_node_v1_node_proto_msgTypes[12]
+	mi := &file_innkeeper_node_v1_node_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1196,7 +1288,7 @@ func (x *CancelJoinTokenResponse) String() string {
 func (*CancelJoinTokenResponse) ProtoMessage() {}
 
 func (x *CancelJoinTokenResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_node_v1_node_proto_msgTypes[12]
+	mi := &file_innkeeper_node_v1_node_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1209,7 +1301,7 @@ func (x *CancelJoinTokenResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelJoinTokenResponse.ProtoReflect.Descriptor instead.
 func (*CancelJoinTokenResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_node_v1_node_proto_rawDescGZIP(), []int{12}
+	return file_innkeeper_node_v1_node_proto_rawDescGZIP(), []int{13}
 }
 
 // RemoveNodeRequest names the server to remove.
@@ -1222,7 +1314,7 @@ type RestartNodeRequest struct {
 
 func (x *RestartNodeRequest) Reset() {
 	*x = RestartNodeRequest{}
-	mi := &file_innkeeper_node_v1_node_proto_msgTypes[13]
+	mi := &file_innkeeper_node_v1_node_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1234,7 +1326,7 @@ func (x *RestartNodeRequest) String() string {
 func (*RestartNodeRequest) ProtoMessage() {}
 
 func (x *RestartNodeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_node_v1_node_proto_msgTypes[13]
+	mi := &file_innkeeper_node_v1_node_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1247,7 +1339,7 @@ func (x *RestartNodeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestartNodeRequest.ProtoReflect.Descriptor instead.
 func (*RestartNodeRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_node_v1_node_proto_rawDescGZIP(), []int{13}
+	return file_innkeeper_node_v1_node_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *RestartNodeRequest) GetId() string {
@@ -1265,7 +1357,7 @@ type RestartNodeResponse struct {
 
 func (x *RestartNodeResponse) Reset() {
 	*x = RestartNodeResponse{}
-	mi := &file_innkeeper_node_v1_node_proto_msgTypes[14]
+	mi := &file_innkeeper_node_v1_node_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1277,7 +1369,7 @@ func (x *RestartNodeResponse) String() string {
 func (*RestartNodeResponse) ProtoMessage() {}
 
 func (x *RestartNodeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_node_v1_node_proto_msgTypes[14]
+	mi := &file_innkeeper_node_v1_node_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1290,7 +1382,7 @@ func (x *RestartNodeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestartNodeResponse.ProtoReflect.Descriptor instead.
 func (*RestartNodeResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_node_v1_node_proto_rawDescGZIP(), []int{14}
+	return file_innkeeper_node_v1_node_proto_rawDescGZIP(), []int{15}
 }
 
 type RemoveNodeRequest struct {
@@ -1302,7 +1394,7 @@ type RemoveNodeRequest struct {
 
 func (x *RemoveNodeRequest) Reset() {
 	*x = RemoveNodeRequest{}
-	mi := &file_innkeeper_node_v1_node_proto_msgTypes[15]
+	mi := &file_innkeeper_node_v1_node_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1314,7 +1406,7 @@ func (x *RemoveNodeRequest) String() string {
 func (*RemoveNodeRequest) ProtoMessage() {}
 
 func (x *RemoveNodeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_node_v1_node_proto_msgTypes[15]
+	mi := &file_innkeeper_node_v1_node_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1327,7 +1419,7 @@ func (x *RemoveNodeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveNodeRequest.ProtoReflect.Descriptor instead.
 func (*RemoveNodeRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_node_v1_node_proto_rawDescGZIP(), []int{15}
+	return file_innkeeper_node_v1_node_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *RemoveNodeRequest) GetId() string {
@@ -1347,7 +1439,7 @@ type RemoveNodeResponse struct {
 
 func (x *RemoveNodeResponse) Reset() {
 	*x = RemoveNodeResponse{}
-	mi := &file_innkeeper_node_v1_node_proto_msgTypes[16]
+	mi := &file_innkeeper_node_v1_node_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1359,7 +1451,7 @@ func (x *RemoveNodeResponse) String() string {
 func (*RemoveNodeResponse) ProtoMessage() {}
 
 func (x *RemoveNodeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_node_v1_node_proto_msgTypes[16]
+	mi := &file_innkeeper_node_v1_node_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1372,7 +1464,7 @@ func (x *RemoveNodeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveNodeResponse.ProtoReflect.Descriptor instead.
 func (*RemoveNodeResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_node_v1_node_proto_rawDescGZIP(), []int{16}
+	return file_innkeeper_node_v1_node_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *RemoveNodeResponse) GetNode() *Node {
@@ -1417,7 +1509,7 @@ const file_innkeeper_node_v1_node_proto_rawDesc = "" +
 	"\x0fEdgeCertificate\x12\x12\n" +
 	"\x04host\x18\x01 \x01(\tR\x04host\x12\x16\n" +
 	"\x06issuer\x18\x02 \x01(\tR\x06issuer\x127\n" +
-	"\tnot_after\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\bnotAfter\"\xba\x03\n" +
+	"\tnot_after\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\bnotAfter\"\x83\x04\n" +
 	"\tNodeFacts\x12\x1a\n" +
 	"\bhostname\x18\x01 \x01(\tR\bhostname\x12\x13\n" +
 	"\x05os_id\x18\x02 \x01(\tR\x04osId\x12\x1d\n" +
@@ -1435,7 +1527,14 @@ const file_innkeeper_node_v1_node_proto_rawDesc = "" +
 	"\bproblems\x18\f \x03(\tR\bproblems\x12\"\n" +
 	"\rssh_host_keys\x18\r \x03(\tR\vsshHostKeys\x12\x19\n" +
 	"\bssh_port\x18\x0e \x01(\rR\asshPort\x12\x1c\n" +
-	"\taddresses\x18\x0f \x03(\tR\taddresses\"\xec\x01\n" +
+	"\taddresses\x18\x0f \x03(\tR\taddresses\x12G\n" +
+	"\x0esystem_updates\x18\x10 \x01(\v2 .innkeeper.node.v1.SystemUpdatesR\rsystemUpdates\"\xd7\x01\n" +
+	"\rSystemUpdates\x127\n" +
+	"\tlooked_at\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\blookedAt\x12\x18\n" +
+	"\awaiting\x18\x02 \x01(\rR\awaiting\x12)\n" +
+	"\x10waiting_security\x18\x03 \x01(\rR\x0fwaitingSecurity\x12#\n" +
+	"\rby_themselves\x18\x04 \x01(\bR\fbyThemselves\x12#\n" +
+	"\rrestart_waits\x18\x05 \x01(\bR\frestartWaits\"\xec\x01\n" +
 	"\tJoinToken\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x121\n" +
 	"\x05roles\x18\x02 \x03(\x0e2\x1b.innkeeper.node.v1.NodeRoleR\x05roles\x129\n" +
@@ -1531,7 +1630,7 @@ func file_innkeeper_node_v1_node_proto_rawDescGZIP() []byte {
 }
 
 var file_innkeeper_node_v1_node_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
-var file_innkeeper_node_v1_node_proto_msgTypes = make([]protoimpl.MessageInfo, 17)
+var file_innkeeper_node_v1_node_proto_msgTypes = make([]protoimpl.MessageInfo, 18)
 var file_innkeeper_node_v1_node_proto_goTypes = []any{
 	(NodeRole)(0),                   // 0: innkeeper.node.v1.NodeRole
 	(ServerService)(0),              // 1: innkeeper.node.v1.ServerService
@@ -1541,59 +1640,62 @@ var file_innkeeper_node_v1_node_proto_goTypes = []any{
 	(*NodeEdge)(nil),                // 5: innkeeper.node.v1.NodeEdge
 	(*EdgeCertificate)(nil),         // 6: innkeeper.node.v1.EdgeCertificate
 	(*NodeFacts)(nil),               // 7: innkeeper.node.v1.NodeFacts
-	(*JoinToken)(nil),               // 8: innkeeper.node.v1.JoinToken
-	(*ListNodesRequest)(nil),        // 9: innkeeper.node.v1.ListNodesRequest
-	(*ListNodesResponse)(nil),       // 10: innkeeper.node.v1.ListNodesResponse
-	(*ListJoinTokensRequest)(nil),   // 11: innkeeper.node.v1.ListJoinTokensRequest
-	(*ListJoinTokensResponse)(nil),  // 12: innkeeper.node.v1.ListJoinTokensResponse
-	(*CreateJoinTokenRequest)(nil),  // 13: innkeeper.node.v1.CreateJoinTokenRequest
-	(*CreateJoinTokenResponse)(nil), // 14: innkeeper.node.v1.CreateJoinTokenResponse
-	(*CancelJoinTokenRequest)(nil),  // 15: innkeeper.node.v1.CancelJoinTokenRequest
-	(*CancelJoinTokenResponse)(nil), // 16: innkeeper.node.v1.CancelJoinTokenResponse
-	(*RestartNodeRequest)(nil),      // 17: innkeeper.node.v1.RestartNodeRequest
-	(*RestartNodeResponse)(nil),     // 18: innkeeper.node.v1.RestartNodeResponse
-	(*RemoveNodeRequest)(nil),       // 19: innkeeper.node.v1.RemoveNodeRequest
-	(*RemoveNodeResponse)(nil),      // 20: innkeeper.node.v1.RemoveNodeResponse
-	(*timestamppb.Timestamp)(nil),   // 21: google.protobuf.Timestamp
+	(*SystemUpdates)(nil),           // 8: innkeeper.node.v1.SystemUpdates
+	(*JoinToken)(nil),               // 9: innkeeper.node.v1.JoinToken
+	(*ListNodesRequest)(nil),        // 10: innkeeper.node.v1.ListNodesRequest
+	(*ListNodesResponse)(nil),       // 11: innkeeper.node.v1.ListNodesResponse
+	(*ListJoinTokensRequest)(nil),   // 12: innkeeper.node.v1.ListJoinTokensRequest
+	(*ListJoinTokensResponse)(nil),  // 13: innkeeper.node.v1.ListJoinTokensResponse
+	(*CreateJoinTokenRequest)(nil),  // 14: innkeeper.node.v1.CreateJoinTokenRequest
+	(*CreateJoinTokenResponse)(nil), // 15: innkeeper.node.v1.CreateJoinTokenResponse
+	(*CancelJoinTokenRequest)(nil),  // 16: innkeeper.node.v1.CancelJoinTokenRequest
+	(*CancelJoinTokenResponse)(nil), // 17: innkeeper.node.v1.CancelJoinTokenResponse
+	(*RestartNodeRequest)(nil),      // 18: innkeeper.node.v1.RestartNodeRequest
+	(*RestartNodeResponse)(nil),     // 19: innkeeper.node.v1.RestartNodeResponse
+	(*RemoveNodeRequest)(nil),       // 20: innkeeper.node.v1.RemoveNodeRequest
+	(*RemoveNodeResponse)(nil),      // 21: innkeeper.node.v1.RemoveNodeResponse
+	(*timestamppb.Timestamp)(nil),   // 22: google.protobuf.Timestamp
 }
 var file_innkeeper_node_v1_node_proto_depIdxs = []int32{
 	0,  // 0: innkeeper.node.v1.Node.roles:type_name -> innkeeper.node.v1.NodeRole
 	2,  // 1: innkeeper.node.v1.Node.status:type_name -> innkeeper.node.v1.NodeStatus
-	21, // 2: innkeeper.node.v1.Node.enrolled_at:type_name -> google.protobuf.Timestamp
-	21, // 3: innkeeper.node.v1.Node.last_seen_at:type_name -> google.protobuf.Timestamp
+	22, // 2: innkeeper.node.v1.Node.enrolled_at:type_name -> google.protobuf.Timestamp
+	22, // 3: innkeeper.node.v1.Node.last_seen_at:type_name -> google.protobuf.Timestamp
 	7,  // 4: innkeeper.node.v1.Node.facts:type_name -> innkeeper.node.v1.NodeFacts
-	21, // 5: innkeeper.node.v1.Node.certificate_expires_at:type_name -> google.protobuf.Timestamp
-	21, // 6: innkeeper.node.v1.Node.removed_at:type_name -> google.protobuf.Timestamp
+	22, // 5: innkeeper.node.v1.Node.certificate_expires_at:type_name -> google.protobuf.Timestamp
+	22, // 6: innkeeper.node.v1.Node.removed_at:type_name -> google.protobuf.Timestamp
 	5,  // 7: innkeeper.node.v1.Node.edge:type_name -> innkeeper.node.v1.NodeEdge
 	3,  // 8: innkeeper.node.v1.NodeEdge.state:type_name -> innkeeper.node.v1.EdgeState
-	21, // 9: innkeeper.node.v1.NodeEdge.reported_at:type_name -> google.protobuf.Timestamp
+	22, // 9: innkeeper.node.v1.NodeEdge.reported_at:type_name -> google.protobuf.Timestamp
 	6,  // 10: innkeeper.node.v1.NodeEdge.certificates:type_name -> innkeeper.node.v1.EdgeCertificate
-	21, // 11: innkeeper.node.v1.EdgeCertificate.not_after:type_name -> google.protobuf.Timestamp
-	0,  // 12: innkeeper.node.v1.JoinToken.roles:type_name -> innkeeper.node.v1.NodeRole
-	21, // 13: innkeeper.node.v1.JoinToken.created_at:type_name -> google.protobuf.Timestamp
-	21, // 14: innkeeper.node.v1.JoinToken.expires_at:type_name -> google.protobuf.Timestamp
-	4,  // 15: innkeeper.node.v1.ListNodesResponse.nodes:type_name -> innkeeper.node.v1.Node
-	8,  // 16: innkeeper.node.v1.ListJoinTokensResponse.join_tokens:type_name -> innkeeper.node.v1.JoinToken
-	0,  // 17: innkeeper.node.v1.CreateJoinTokenRequest.roles:type_name -> innkeeper.node.v1.NodeRole
-	8,  // 18: innkeeper.node.v1.CreateJoinTokenResponse.join_token:type_name -> innkeeper.node.v1.JoinToken
-	4,  // 19: innkeeper.node.v1.RemoveNodeResponse.node:type_name -> innkeeper.node.v1.Node
-	9,  // 20: innkeeper.node.v1.NodeService.ListNodes:input_type -> innkeeper.node.v1.ListNodesRequest
-	11, // 21: innkeeper.node.v1.NodeService.ListJoinTokens:input_type -> innkeeper.node.v1.ListJoinTokensRequest
-	13, // 22: innkeeper.node.v1.NodeService.CreateJoinToken:input_type -> innkeeper.node.v1.CreateJoinTokenRequest
-	15, // 23: innkeeper.node.v1.NodeService.CancelJoinToken:input_type -> innkeeper.node.v1.CancelJoinTokenRequest
-	19, // 24: innkeeper.node.v1.NodeService.RemoveNode:input_type -> innkeeper.node.v1.RemoveNodeRequest
-	17, // 25: innkeeper.node.v1.NodeService.RestartNode:input_type -> innkeeper.node.v1.RestartNodeRequest
-	10, // 26: innkeeper.node.v1.NodeService.ListNodes:output_type -> innkeeper.node.v1.ListNodesResponse
-	12, // 27: innkeeper.node.v1.NodeService.ListJoinTokens:output_type -> innkeeper.node.v1.ListJoinTokensResponse
-	14, // 28: innkeeper.node.v1.NodeService.CreateJoinToken:output_type -> innkeeper.node.v1.CreateJoinTokenResponse
-	16, // 29: innkeeper.node.v1.NodeService.CancelJoinToken:output_type -> innkeeper.node.v1.CancelJoinTokenResponse
-	20, // 30: innkeeper.node.v1.NodeService.RemoveNode:output_type -> innkeeper.node.v1.RemoveNodeResponse
-	18, // 31: innkeeper.node.v1.NodeService.RestartNode:output_type -> innkeeper.node.v1.RestartNodeResponse
-	26, // [26:32] is the sub-list for method output_type
-	20, // [20:26] is the sub-list for method input_type
-	20, // [20:20] is the sub-list for extension type_name
-	20, // [20:20] is the sub-list for extension extendee
-	0,  // [0:20] is the sub-list for field type_name
+	22, // 11: innkeeper.node.v1.EdgeCertificate.not_after:type_name -> google.protobuf.Timestamp
+	8,  // 12: innkeeper.node.v1.NodeFacts.system_updates:type_name -> innkeeper.node.v1.SystemUpdates
+	22, // 13: innkeeper.node.v1.SystemUpdates.looked_at:type_name -> google.protobuf.Timestamp
+	0,  // 14: innkeeper.node.v1.JoinToken.roles:type_name -> innkeeper.node.v1.NodeRole
+	22, // 15: innkeeper.node.v1.JoinToken.created_at:type_name -> google.protobuf.Timestamp
+	22, // 16: innkeeper.node.v1.JoinToken.expires_at:type_name -> google.protobuf.Timestamp
+	4,  // 17: innkeeper.node.v1.ListNodesResponse.nodes:type_name -> innkeeper.node.v1.Node
+	9,  // 18: innkeeper.node.v1.ListJoinTokensResponse.join_tokens:type_name -> innkeeper.node.v1.JoinToken
+	0,  // 19: innkeeper.node.v1.CreateJoinTokenRequest.roles:type_name -> innkeeper.node.v1.NodeRole
+	9,  // 20: innkeeper.node.v1.CreateJoinTokenResponse.join_token:type_name -> innkeeper.node.v1.JoinToken
+	4,  // 21: innkeeper.node.v1.RemoveNodeResponse.node:type_name -> innkeeper.node.v1.Node
+	10, // 22: innkeeper.node.v1.NodeService.ListNodes:input_type -> innkeeper.node.v1.ListNodesRequest
+	12, // 23: innkeeper.node.v1.NodeService.ListJoinTokens:input_type -> innkeeper.node.v1.ListJoinTokensRequest
+	14, // 24: innkeeper.node.v1.NodeService.CreateJoinToken:input_type -> innkeeper.node.v1.CreateJoinTokenRequest
+	16, // 25: innkeeper.node.v1.NodeService.CancelJoinToken:input_type -> innkeeper.node.v1.CancelJoinTokenRequest
+	20, // 26: innkeeper.node.v1.NodeService.RemoveNode:input_type -> innkeeper.node.v1.RemoveNodeRequest
+	18, // 27: innkeeper.node.v1.NodeService.RestartNode:input_type -> innkeeper.node.v1.RestartNodeRequest
+	11, // 28: innkeeper.node.v1.NodeService.ListNodes:output_type -> innkeeper.node.v1.ListNodesResponse
+	13, // 29: innkeeper.node.v1.NodeService.ListJoinTokens:output_type -> innkeeper.node.v1.ListJoinTokensResponse
+	15, // 30: innkeeper.node.v1.NodeService.CreateJoinToken:output_type -> innkeeper.node.v1.CreateJoinTokenResponse
+	17, // 31: innkeeper.node.v1.NodeService.CancelJoinToken:output_type -> innkeeper.node.v1.CancelJoinTokenResponse
+	21, // 32: innkeeper.node.v1.NodeService.RemoveNode:output_type -> innkeeper.node.v1.RemoveNodeResponse
+	19, // 33: innkeeper.node.v1.NodeService.RestartNode:output_type -> innkeeper.node.v1.RestartNodeResponse
+	28, // [28:34] is the sub-list for method output_type
+	22, // [22:28] is the sub-list for method input_type
+	22, // [22:22] is the sub-list for extension type_name
+	22, // [22:22] is the sub-list for extension extendee
+	0,  // [0:22] is the sub-list for field type_name
 }
 
 func init() { file_innkeeper_node_v1_node_proto_init() }
@@ -1607,7 +1709,7 @@ func file_innkeeper_node_v1_node_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_innkeeper_node_v1_node_proto_rawDesc), len(file_innkeeper_node_v1_node_proto_rawDesc)),
 			NumEnums:      4,
-			NumMessages:   17,
+			NumMessages:   18,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

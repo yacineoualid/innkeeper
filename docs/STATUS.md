@@ -473,6 +473,7 @@ For the owner besides, whenever it suits:
 - P2 slice 8, fourth pull request: **the checks**: the ways round a password, attacks on a real WordPress, an editor's work in it, and a flood beside another site.
 - P2 slice 9, design: [ADR-0041](adr/0041-harmful-files-and-advice.md), **harmful files, and advice**. A trial showed that ClamAV finds neither of the two shortest back doors, and that comparing with what makers published, and a few signs of our own, find both within a second.
 - P2 slice 9, second pull request: **harmful files** ([guide](admin/harmful-files.md)). Each night a server looks through all projects: WordPress, plugins and themes are compared with WordPress.org's lists, and all PHP is read for what back doors have in common. The page Security sets files aside, puts originals back and says what else to do. ClamAV is there for servers that want it.
+- P2 slice 9, third pull request: **advice** ([guide](admin/advice.md)): what is not right with Innkeeper, the servers and each project, why that matters, and what to do.
 
 ## Next
 

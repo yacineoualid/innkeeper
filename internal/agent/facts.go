@@ -12,6 +12,8 @@ import (
 	"strconv"
 	"strings"
 
+	"google.golang.org/protobuf/types/known/timestamppb"
+
 	nodev1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/node/v1"
 	"github.com/yacineoualid/innkeeper/internal/agent/powerdns"
 	"github.com/yacineoualid/innkeeper/internal/webfs"
@@ -34,6 +36,9 @@ type Facts struct {
 	SSHPort     uint32   `json:"ssh_port,omitempty"`
 	// Addresses are the node's own that others can reach.
 	Addresses []string `json:"addresses,omitempty"`
+	// Updates is how it is with updates of the system; nil until the agent
+	// looked.
+	Updates *SystemUpdates `json:"updates,omitempty"`
 	// Supported is true when the node meets every requirement; Problems
 	// says what is missing otherwise.
 	Supported bool     `json:"supported"`
@@ -186,7 +191,7 @@ func readTrimmed(root fs.FS, name string) string {
 
 // Proto returns the facts as the control plane's API has them.
 func (f Facts) Proto() *nodev1.NodeFacts {
-	return &nodev1.NodeFacts{
+	out := &nodev1.NodeFacts{
 		Hostname:          f.Hostname,
 		OsId:              f.OS.ID,
 		OsVersion:         f.OS.VersionID,
@@ -203,4 +208,10 @@ func (f Facts) Proto() *nodev1.NodeFacts {
 		SshPort:           f.SSHPort,
 		Addresses:         f.Addresses,
 	}
+	if u := f.Updates; u != nil {
+		out.SystemUpdates = &nodev1.SystemUpdates{
+			LookedAt: timestamppb.New(u.LookedAt), Waiting: u.Waiting, WaitingSecurity: u.Security, ByThemselves: u.ByThemselves, RestartWaits: u.RestartWaits,
+		}
+	}
+	return out
 }
