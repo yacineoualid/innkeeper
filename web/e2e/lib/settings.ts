@@ -17,6 +17,8 @@
  * - IK_CHROMIUM: a Chromium to use instead of the one Playwright installed.
  * - IK_SECOND_SERVER: how to run test/server/second.sh, which has a second
  *   server beside this one. Without it, no other server joins.
+ * - IK_THIS_MACHINE: where the server finds the machine that runs the test, for
+ *   the made-up provider of AI: 127.0.0.1 by default, if both are one.
  * - IK_TRUST: the hash of a public key (SPKI, SHA-256, base64). The browser
  *   trusts certificates that it signed: server.sh prints the test authority's.
  * - IK_HTTPS_AT: where to find port 443 of every host, such as
@@ -49,6 +51,7 @@ export const settings = {
   baseURL: setupURL ? new URL(setupURL).origin : "http://localhost:8443",
   systemCheck: (process.env.IK_SYSTEM_CHECK ?? "").trim(),
   secondServer: (process.env.IK_SECOND_SERVER ?? "").trim(),
+  thisMachine: process.env.IK_THIS_MACHINE || "127.0.0.1",
   accountState: process.env.IK_ACCOUNT_STATE || "Ready",
   edgeState: process.env.IK_EDGE_STATE || "Ready",
   chromium: process.env.IK_CHROMIUM || undefined,
