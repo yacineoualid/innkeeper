@@ -2297,6 +2297,72 @@ test("follows a site's rules, and refuses what looks like an attack", async () =
   await page.getByRole("button", { name: "All sites" }).click();
 });
 
+test("finds what an intruder left in a WordPress, and sets it aside", async () => {
+  test.skip(!canCheckSystem, "harmful files are put there on the server");
+  test.setTimeout(5 * 60_000);
+  const files = (action: string) => systemCheck(action, account, uid, press.name);
+  const at = (path: string) => `sites/${press.name}/public/${path}`;
+  const door = at("wp-content/uploads/ik-check/ik-check.php");
+  files("files-break");
+  await openProject("Security");
+  const found = page.getByRole("list", { name: `Files found in ${account}` });
+  const lookNow = async () => {
+    await page.getByRole("button", { name: "Look now" }).click();
+    await expect(page.getByText("Looking through the files…")).toBeVisible();
+    await expect(page.getByText("Looking through the files…")).toBeHidden({ timeout: 120_000 });
+  };
+  await lookNow();
+  const entry = (path: string) => found.getByRole("listitem").filter({ hasText: path });
+  await expect(entry(door)).toContainText("It runs whatever a visitor sends");
+  await expect(entry(at("wp-content/themes/ik-check.png"))).toContainText("calls itself a picture");
+  await expect(entry(at("wp-admin/ik-check.php"))).toContainText("did not put it there");
+  await expect(entry(at("wp-includes/plugin.php"))).toContainText("It is not as the makers of");
+  await expect(entry("tricks/a?b.php")).toBeVisible();
+  await expect(found.getByRole("listitem")).toHaveCount(5);
+  await expect(page.getByText("Somebody may have broken in")).toBeVisible();
+
+  await page
+    .getByRole("button", { name: `Put the original of ${at("wp-includes/plugin.php")} back` })
+    .click();
+  await expect(page.getByText(/^The original of WordPress .* is back/)).toBeVisible({
+    timeout: 70_000,
+  });
+  await page.getByRole("button", { name: `Set ${door} aside` }).click();
+  const aside = page.getByRole("list", { name: `Files of ${account} set aside` });
+  await expect(aside.getByText(door)).toBeVisible();
+  await page.getByRole("button", { name: `${at("wp-admin/ik-check.php")} belongs here` }).click();
+  await expect(page.getByRole("list", { name: `Files that belong in ${account}` })).toBeVisible();
+  files("files-mended");
+
+  // The staff read of it on the page Advice, with what else is not right.
+  await page.goto("/console/advice");
+  const advice = page.getByRole("list", { name: "Advice" });
+  await expect(advice.getByText(`Files look harmful · the project ${account}`)).toBeVisible();
+  const unheard = "Nobody hears when the whole server is down";
+  await page.getByRole("button", { name: `Not for us: ${unheard}` }).click();
+  await page.getByLabel("Why (optional)").fill("It is only a test.");
+  await page.getByRole("button", { name: "Put it away" }).click();
+  await expect(page.getByText(/: It is only a test\.$/)).toBeVisible();
+  await page.getByRole("button", { name: `On the list again: ${unheard}` }).click();
+  await expect(page.getByRole("button", { name: `Not for us: ${unheard}` })).toBeVisible();
+  await page.getByRole("link", { name: "Go there: Files look harmful" }).click();
+
+  // Somebody finds that it was a mistake.
+  await aside.getByRole("button", { name: `Put ${door} back` }).click();
+  await page.getByRole("button", { name: "Put the file back" }).click();
+  await expect(aside.getByText(door)).toHaveCount(0);
+  files("files-back");
+  await lookNow();
+  await expect(entry(door)).toBeVisible();
+  await page
+    .getByRole("button", { name: `Put ${at("wp-admin/ik-check.php")} on the list again` })
+    .click();
+  files("files-clean");
+  await lookNow();
+  await expect(page.getByText("Nothing was found.")).toBeVisible();
+  await expect(found).toHaveCount(0);
+});
+
 test("installs Laravel from the catalogue, with its queue worker and scheduler", async () => {
   test.skip(phpSite.state !== "Ready", "PHP sites do not run here");
   test.setTimeout(20 * 60_000);
