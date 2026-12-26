@@ -50,6 +50,8 @@ Email and DNS hosting, more than one server for projects, moving accounts from c
 | [Apps, workers and scheduled jobs](docs/admin/processes.md) | Your own Node.js, Python and PHP programs |
 | [Container apps](docs/admin/container-apps.md) | Apps from a Compose file |
 | [Databases](docs/admin/databases.md) | MariaDB and PostgreSQL databases and users, and how sites connect |
+| [Domains and DNS](docs/admin/domains.md) | Your own name servers, a domain's records, `*.` certificates and DNSSEC |
+| [Email](docs/admin/mail.md) | Mailboxes, addresses that lead to others, what sites send, and how to move a domain's mail here |
 | [SSH, files and the terminal](docs/admin/ssh-and-files.md) | A project's SSH keys, SFTP, the file manager and the terminal |
 | [Backups](docs/admin/backups.md) | Where they go, what is in them, putting things back, removing a project |
 | [Recovery](docs/admin/recovery.md) | Innkeeper's own backup, the recovery kit, and a server that is lost |

@@ -107,6 +107,9 @@ smtpd_forbid_bare_newline = yes
 # The system's own reports, such as cron's. All others come over a connection,
 # where ik-mail sees who they are.
 authorized_submit_users = root
+# Who writes to whom is nobody else's business.
+authorized_mailq_users = root
+authorized_flush_users = root
 
 # ik-mail sees all that somebody here sends, and signs it.
 smtpd_milters = unix:innkeeper/` + maild.FilterSocket + `
@@ -287,14 +290,32 @@ namespace inbox {
     auto = create
   }
 }
+# Dovecot leaves some of its sockets open to all programs of the server. Whoever gets
+# at the first one can put mail into any mailbox, past everything that looks at it.
 service lmtp {
+  unix_listener lmtp {
+    mode = 0
+  }
   unix_listener ` + queue + `/private/innkeeper-lmtp {
     user = postfix
     group = postfix
     mode = 0600
   }
 }
+service indexer {
+  unix_listener indexer {
+    mode = 0600
+  }
+}
+service imap-urlauth-login {
+  unix_listener imap-urlauth {
+    mode = 0
+  }
+}
 service auth {
+  unix_listener auth-userdb {
+    mode = 0600
+  }
   unix_listener ` + queue + `/private/innkeeper-auth {
     user = postfix
     group = postfix
