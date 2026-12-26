@@ -293,4 +293,5 @@ test(`the server has ${count} projects, ${bad} of which behave badly`, async () 
 
   crowd("crowd-pages", count);
   crowd("crowd-rounds", count, bad);
+  crowd("crowd-services", count);
 });

@@ -21,6 +21,8 @@ What `v0.1.0` waits for, in order ([ADR-0030](adr/0030-the-exit-check-and-the-fi
 
 **No visitor of a quiet site waits for the next one.** The trial of 200 projects for the end of P2 showed a fault in how PHP ran: on a site with a visitor every ten seconds or so, one page in some hundreds hung until somebody else came. Each pool now has one worker that always waits.
 
+**A package source that fails once no longer costs ten minutes.** On AlmaLinux, one try to install PHP was refused, as if EPEL were not there, and a minute later all of it could be installed. But the agent did not try a runtime again for ten minutes, and so WordPress took eleven. Now it tries again a minute later, then after longer and longer waits.
+
 For the owner besides, whenever it suits:
 
 - Register the project's domain (decision D2 of the P1 plan). Until then, addresses for those without a domain are names of sslip.io.

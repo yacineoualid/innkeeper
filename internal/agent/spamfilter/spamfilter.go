@@ -149,8 +149,13 @@ func files(lay layout, names string, ipv6, selinux bool) map[string]string {
 	return map[string]string{
 		// One process does all the work. It is the one that learns, and it looks at
 		// messages just as well.
+		//
+		// The socket has the group that Rspamd runs in, ik-mail's. It is not named
+		// here: Rspamd looks groups up with room for 1024 bytes, and finds none if a
+		// line of /etc/group is longer, as that of the projects' users is from some
+		// 60 projects on.
 		over + "worker-controller.inc": own(`count = 1;
-bind_socket = "` + maild.JudgeSocket + ` mode=0660 owner=` + user + ` group=` + mailUser + `";
+bind_socket = "` + maild.JudgeSocket + ` mode=0660";
 `),
 		over + "worker-normal.inc": own("enabled = false;\n"),
 		over + "worker-proxy.inc":  own("enabled = false;\n"),
@@ -181,8 +186,10 @@ Wants=` + storeService + ` ` + dnsService + `
 After=` + storeService + ` ` + dnsService + `
 
 [Service]
-# ik-mail comes in by its group.
-SupplementaryGroups=` + mailUser + `
+# ik-mail comes in by its group, which the socket gets from here. The other is for
+# Redis.
+Group=` + mailUser + `
+SupplementaryGroups=` + user + `
 # Its lists of names come with the package.
 Environment=RSPAMD_MAPS_MIRROR=/usr/share/rspamd/none
 MemoryHigh=400M

@@ -76,6 +76,8 @@ Its slices each have their checks. What nobody had tried is all of it together: 
 
 **It found a fault that every server had.** Now and then, one page hung for 10 or 20 seconds, with nothing wrong anywhere. PHP ran with `pm = ondemand`, which ends the last idle process of a site after ten seconds. Whoever came in just that moment was not answered until the next visitor came. With 200 sites and a visit to each every nine seconds, that is no rare moment. PHP-FPM alone showed it 5 times in 1,177 pages. With one process that always waits, it was never in 3,143 (a fix of its own, for `main`).
 
+**The spam filter ended with many projects.** Rspamd looks up the group of its socket when it starts, with room for 1024 bytes. The users of all projects stand on one line of `/etc/group`, and from some 60 projects on, that line is longer. The filter ran on, but could not start again. Now nothing has to be looked up: Rspamd runs in the group that its socket needs. The check now also starts all of the server's own programs again beside the 200 projects.
+
 **Two more faults** showed in the checks that ran meanwhile. On a server whose `/home` has a disk of its own, turning on disk quotas could end in a start without `/home` ([ADR-0031](0031-disk-quotas.md)). And the checks themselves were impatient in three places.
 
 ## Alternatives considered
