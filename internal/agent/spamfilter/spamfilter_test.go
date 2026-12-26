@@ -70,6 +70,8 @@ func TestEnsure(t *testing.T) {
 		os   OS
 		want []string
 		has  map[string]string // a part of each file
+		// store is the folder of Redis's data below /var/lib.
+		store string
 	}{
 		"ubuntu": {
 			OS{ID: "ubuntu", VersionID: "24.04", Codename: "noble"},
@@ -92,6 +94,7 @@ func TestEnsure(t *testing.T) {
 				"etc/unbound/innkeeper.conf":                            "interface: 127.0.0.55\n",
 				"etc/systemd/system/rspamd.service.d/50-innkeeper.conf": "SupplementaryGroups=innkeeper-mail\n",
 			},
+			"innkeeper-spam",
 		},
 		"almalinux": {
 			OS{ID: "almalinux", IDLike: []string{"rhel"}, VersionID: "9.7"},
@@ -99,9 +102,10 @@ func TestEnsure(t *testing.T) {
 			map[string]string{
 				"etc/yum.repos.d/innkeeper-rspamd.repo":           "baseurl=https://rspamd.com/rpm-stable/centos-9/$basearch/\n",
 				"etc/pki/rpm-gpg/RPM-GPG-KEY-innkeeper-rspamd":    "BEGIN PGP PUBLIC KEY BLOCK",
-				"etc/systemd/system/innkeeper-spam-store.service": "StateDirectory=redis/innkeeper\n",
+				"etc/systemd/system/innkeeper-spam-store.service": "ReadWritePaths=/var/lib/redis/innkeeper\n",
 				"etc/rspamd/override.d/redis.conf":                `servers = "/run/redis/innkeeper/redis.sock";`,
 			},
+			"redis/innkeeper",
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -111,6 +115,7 @@ func TestEnsure(t *testing.T) {
 			}
 			want := append(slices.Clone(tc.want),
 				"systemctl daemon-reload",
+				"install -d -m 0700 -o redis -g _rspamd /var/lib/"+tc.store,
 				"systemctl enable rspamd.service innkeeper-spam-store.service innkeeper-spam-dns.service",
 				"systemctl restart innkeeper-spam-store.service", "systemctl restart innkeeper-spam-dns.service", "systemctl restart rspamd.service",
 			)
