@@ -95,8 +95,12 @@ func (h mailHandler) ListMail(ctx context.Context, req *hostingv1.ListMailReques
 			out.Why = why
 		}
 	}
-	if out.ServerState, out.ServerMessage, _, err = mailServerState(ctx, q, a.NodeID); err != nil {
+	var report *agentv1.MailServerReport
+	if out.ServerState, out.ServerMessage, report, err = mailServerState(ctx, q, a.NodeID); err != nil {
 		return nil, h.s.fail(ctx, "read how a mail server is", err)
+	}
+	if out.Stopped, err = h.stopped(ctx, q, a, report); err != nil {
+		return nil, h.s.fail(ctx, "read which senders are stopped", err)
 	}
 	if out.LooksForSpam, err = q.LooksForSpam(ctx, a.NodeID); err != nil {
 		return nil, h.s.fail(ctx, "read whether a server looks for spam", err)

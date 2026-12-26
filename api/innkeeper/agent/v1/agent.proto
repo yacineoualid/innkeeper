@@ -223,6 +223,9 @@ message ProjectSample {
   // Connections to a database server that it did not get, or lost, as it had as
   // many as it may. PostgreSQL does not say what it refuses.
   uint32 connections_refused = 14;
+  // Recipients that had to wait, as the project had written to as many as it may
+  // in an hour.
+  uint32 recipients_refused = 15;
 }
 
 // DiskUse is what a project has on the disk at the end of a minute, in its home
@@ -307,6 +310,45 @@ message MailServerReport {
   // Messages that people moved into Junk, and out of it.
   uint64 learned_spam = 1;
   uint64 learned_good = 2;
+  // Who cannot send for now.
+  repeated MailStop stops = 3;
+}
+
+// MailStopReason is how a sender behaves like a spammer (ADR-0038, decision 11).
+enum MailStopReason {
+  MAIL_STOP_REASON_UNSPECIFIED = 0;
+  // Many of the addresses that it wrote to do not exist.
+  MAIL_STOP_REASON_NOBODY_THERE = 1;
+  // Many of its messages look like spam.
+  MAIL_STOP_REASON_SPAM = 2;
+  // Somebody signed in to the mailbox from many networks, so its password is known
+  // to others.
+  MAIL_STOP_REASON_NETWORKS = 3;
+}
+
+// MailStop is a mailbox, or a project's programs, that the node stopped.
+message MailStop {
+  // A UUID that the node made up.
+  string id = 1;
+  google.protobuf.Timestamp at = 2;
+  // The project's Linux user name.
+  string account = 3;
+  // The mailbox's ID; empty for the project's programs.
+  string mailbox_id = 4;
+  // The mailbox's address, or the project's name.
+  string sender = 5;
+  MailStopReason reason = 6;
+  // Within the hour before: how many of how many recipients do not exist, how many
+  // of how many messages look like spam, and from how many networks they came.
+  uint32 refused = 7;
+  uint32 recipients = 8;
+  uint32 spam = 9;
+  uint32 messages = 10;
+  uint32 networks = 11;
+  // A few of what was seen, for people.
+  repeated string examples = 12;
+  // How many of its messages wait, and are held back.
+  uint32 held = 13;
 }
 
 message MailboxUse {
@@ -1185,6 +1227,15 @@ message MailServerSpec {
   repeated MailProject projects = 5;
   // Whether what comes in is looked at for spam (ADR-0038).
   bool look_for_spam = 6;
+  // The stops of this node's that somebody ended.
+  repeated MailLetGo let_go = 7;
+}
+
+// MailLetGo ends a stop.
+message MailLetGo {
+  string stop_id = 1;
+  // Whether what was held back goes out, too. It is deleted otherwise.
+  bool send_held = 2;
 }
 
 // MailRelay is another server that takes all mail that goes out.
@@ -1200,6 +1251,9 @@ message MailRelay {
 message MailProject {
   string account = 1;
   uint32 uid = 2;
+  // To how many recipients an hour its programs can write, and as many each of its
+  // mailboxes; 0 is no limit.
+  uint32 recipients_an_hour = 3;
 }
 
 // MailDomainSpec is a domain with mail on the node.

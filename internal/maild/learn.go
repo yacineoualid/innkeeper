@@ -25,6 +25,7 @@ type learner struct {
 	judge *judge
 	// taught counts what each mailbox taught today.
 	taught *limits
+	most   int
 	// peer says who is at the other end; tests have none.
 	peer func(net.Conn) (uint32, error)
 	log  *slog.Logger
@@ -136,8 +137,8 @@ func (l *learner) take(ctx context.Context, c net.Conn) error {
 	if text.over || text.size == 0 {
 		return refusedError("it is too large, or empty")
 	}
-	if !l.taught.take(name + "@" + domain) {
-		return refusedError(fmt.Sprintf("%s has taught %d messages today, which is enough", box, learnsADay))
+	if !l.taught.take(name+"@"+domain, l.most) {
+		return refusedError(fmt.Sprintf("%s has taught %d messages today, which is enough", box, l.most))
 	}
 	body, err := text.read()
 	if err != nil {

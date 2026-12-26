@@ -52,6 +52,9 @@ const (
 	// The registry says that a domain is signed with another key than it is here
 	// (ADR-0036, decision 24): large parts of the internet do not find it.
 	AlertKind_ALERT_KIND_DNSSEC AlertKind = 8
+	// A mailbox or a project's programs cannot send, as they behaved like a spammer
+	// (ADR-0038, decision 11); the subject is the mailbox or the project.
+	AlertKind_ALERT_KIND_MAIL AlertKind = 9
 )
 
 // Enum value maps for AlertKind.
@@ -66,6 +69,7 @@ var (
 		6: "ALERT_KIND_PROJECT",
 		7: "ALERT_KIND_LIMIT",
 		8: "ALERT_KIND_DNSSEC",
+		9: "ALERT_KIND_MAIL",
 	}
 	AlertKind_value = map[string]int32{
 		"ALERT_KIND_UNSPECIFIED": 0,
@@ -77,6 +81,7 @@ var (
 		"ALERT_KIND_PROJECT":     6,
 		"ALERT_KIND_LIMIT":       7,
 		"ALERT_KIND_DNSSEC":      8,
+		"ALERT_KIND_MAIL":        9,
 	}
 )
 
@@ -1946,7 +1951,7 @@ const file_innkeeper_monitor_v1_monitor_proto_rawDesc = "" +
 	"\x15SetSiteWatchedRequest\x12\x1d\n" +
 	"\asite_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x02R\x06siteId\x12\x18\n" +
 	"\awatched\x18\x02 \x01(\bR\awatched\"\x18\n" +
-	"\x16SetSiteWatchedResponse*\xe1\x01\n" +
+	"\x16SetSiteWatchedResponse*\xf6\x01\n" +
 	"\tAlertKind\x12\x1a\n" +
 	"\x16ALERT_KIND_UNSPECIFIED\x10\x00\x12\x13\n" +
 	"\x0fALERT_KIND_DISK\x10\x01\x12\x16\n" +
@@ -1956,7 +1961,8 @@ const file_innkeeper_monitor_v1_monitor_proto_rawDesc = "" +
 	"\x0fALERT_KIND_SITE\x10\x05\x12\x16\n" +
 	"\x12ALERT_KIND_PROJECT\x10\x06\x12\x14\n" +
 	"\x10ALERT_KIND_LIMIT\x10\a\x12\x15\n" +
-	"\x11ALERT_KIND_DNSSEC\x10\b*}\n" +
+	"\x11ALERT_KIND_DNSSEC\x10\b\x12\x13\n" +
+	"\x0fALERT_KIND_MAIL\x10\t*}\n" +
 	"\tTimeRange\x12\x1a\n" +
 	"\x16TIME_RANGE_UNSPECIFIED\x10\x00\x12\x13\n" +
 	"\x0fTIME_RANGE_HOUR\x10\x01\x12\x12\n" +

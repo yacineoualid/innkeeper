@@ -71,6 +71,10 @@ const (
 	LimitKind_LIMIT_KIND_DATABASE_CONNECTIONS LimitKind = 17
 	// Mailboxes of all domains together.
 	LimitKind_LIMIT_KIND_MAILBOXES LimitKind = 18
+	// To how many recipients an hour each mailbox of the project can write, and as
+	// many the project's programs together (ADR-0038, decision 10). 500 for a plan
+	// or project that does not say.
+	LimitKind_LIMIT_KIND_MAIL_RECIPIENTS LimitKind = 19
 )
 
 // Enum value maps for LimitKind.
@@ -95,6 +99,7 @@ var (
 		16: "LIMIT_KIND_DIRECT_MAIL",
 		17: "LIMIT_KIND_DATABASE_CONNECTIONS",
 		18: "LIMIT_KIND_MAILBOXES",
+		19: "LIMIT_KIND_MAIL_RECIPIENTS",
 	}
 	LimitKind_value = map[string]int32{
 		"LIMIT_KIND_UNSPECIFIED":          0,
@@ -116,6 +121,7 @@ var (
 		"LIMIT_KIND_DIRECT_MAIL":          16,
 		"LIMIT_KIND_DATABASE_CONNECTIONS": 17,
 		"LIMIT_KIND_MAILBOXES":            18,
+		"LIMIT_KIND_MAIL_RECIPIENTS":      19,
 	}
 )
 
@@ -1068,6 +1074,9 @@ type LimitsReached struct {
 	ProgramsRefused uint64 `protobuf:"varint,3,opt,name=programs_refused,json=programsRefused,proto3" json:"programs_refused,omitempty"`
 	// Visitors who read that a site is busy.
 	VisitorsRefused uint64 `protobuf:"varint,4,opt,name=visitors_refused,json=visitorsRefused,proto3" json:"visitors_refused,omitempty"`
+	// Recipients that had to wait, as a mailbox or the project's programs had written
+	// to as many as they may in an hour.
+	RecipientsRefused uint64 `protobuf:"varint,7,opt,name=recipients_refused,json=recipientsRefused,proto3" json:"recipients_refused,omitempty"`
 	// For how long all its connections to a database server were in use, and how
 	// many more were refused or closed. PostgreSQL does not say what it refuses.
 	ConnectionsFull    *durationpb.Duration `protobuf:"bytes,5,opt,name=connections_full,json=connectionsFull,proto3" json:"connections_full,omitempty"`
@@ -1130,6 +1139,13 @@ func (x *LimitsReached) GetProgramsRefused() uint64 {
 func (x *LimitsReached) GetVisitorsRefused() uint64 {
 	if x != nil {
 		return x.VisitorsRefused
+	}
+	return 0
+}
+
+func (x *LimitsReached) GetRecipientsRefused() uint64 {
+	if x != nil {
+		return x.RecipientsRefused
 	}
 	return 0
 }
@@ -1481,12 +1497,13 @@ const file_innkeeper_plan_v1_plan_proto_rawDesc = "" +
 	"\x10plan_description\x18\x03 \x01(\tR\x0fplanDescription\x127\n" +
 	"\x06limits\x18\x04 \x03(\v2\x1f.innkeeper.plan.v1.ProjectLimitR\x06limits\x12:\n" +
 	"\areached\x18\x05 \x01(\v2 .innkeeper.plan.v1.LimitsReachedR\areached\x124\n" +
-	"\x05month\x18\x06 \x01(\v2\x1e.innkeeper.plan.v1.SentTrafficR\x05month\"\xb6\x02\n" +
+	"\x05month\x18\x06 \x01(\v2\x1e.innkeeper.plan.v1.SentTrafficR\x05month\"\xe5\x02\n" +
 	"\rLimitsReached\x121\n" +
 	"\x06slowed\x18\x01 \x01(\v2\x19.google.protobuf.DurationR\x06slowed\x12%\n" +
 	"\x0eprograms_ended\x18\x02 \x01(\x04R\rprogramsEnded\x12)\n" +
 	"\x10programs_refused\x18\x03 \x01(\x04R\x0fprogramsRefused\x12)\n" +
-	"\x10visitors_refused\x18\x04 \x01(\x04R\x0fvisitorsRefused\x12D\n" +
+	"\x10visitors_refused\x18\x04 \x01(\x04R\x0fvisitorsRefused\x12-\n" +
+	"\x12recipients_refused\x18\a \x01(\x04R\x11recipientsRefused\x12D\n" +
 	"\x10connections_full\x18\x05 \x01(\v2\x19.google.protobuf.DurationR\x0fconnectionsFull\x12/\n" +
 	"\x13connections_refused\x18\x06 \x01(\x04R\x12connectionsRefused\"\x87\x01\n" +
 	"\vSentTraffic\x120\n" +
@@ -1505,7 +1522,7 @@ const file_innkeeper_plan_v1_plan_proto_rawDesc = "" +
 	"\x06limits\x18\x01 \x01(\v2 .innkeeper.plan.v1.ProjectLimitsR\x06limits\"T\n" +
 	"\fLimitReached\x120\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\x1c.innkeeper.plan.v1.LimitKindR\x04kind\x12\x12\n" +
-	"\x04most\x18\x02 \x01(\x04R\x04most*\xfd\x03\n" +
+	"\x04most\x18\x02 \x01(\x04R\x04most*\x9d\x04\n" +
 	"\tLimitKind\x12\x1a\n" +
 	"\x16LIMIT_KIND_UNSPECIFIED\x10\x00\x12\x12\n" +
 	"\x0eLIMIT_KIND_CPU\x10\x01\x12\x15\n" +
@@ -1526,7 +1543,8 @@ const file_innkeeper_plan_v1_plan_proto_rawDesc = "" +
 	"\x17LIMIT_KIND_PHP_REQUESTS\x10\x0f\x12\x1a\n" +
 	"\x16LIMIT_KIND_DIRECT_MAIL\x10\x10\x12#\n" +
 	"\x1fLIMIT_KIND_DATABASE_CONNECTIONS\x10\x11\x12\x18\n" +
-	"\x14LIMIT_KIND_MAILBOXES\x10\x122\xb9\x06\n" +
+	"\x14LIMIT_KIND_MAILBOXES\x10\x12\x12\x1e\n" +
+	"\x1aLIMIT_KIND_MAIL_RECIPIENTS\x10\x132\xb9\x06\n" +
 	"\vPlanService\x12i\n" +
 	"\tListPlans\x12#.innkeeper.plan.v1.ListPlansRequest\x1a$.innkeeper.plan.v1.ListPlansResponse\"\x11\xd2\xf3\x18\n" +
 	"plans.read\x90\x02\x01\x12k\n" +

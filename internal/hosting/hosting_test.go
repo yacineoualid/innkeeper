@@ -174,6 +174,11 @@ func (h *harness) sync() {
 		if err := sync(bg, e); err != nil {
 			h.t.Fatalf("sync(%v): %v", e, err)
 		}
+		if e.Type == EventAccountChanged {
+			if err := h.svc.syncMailServers(bg, e); err != nil {
+				h.t.Fatalf("the mail servers of %v: %v", e, err)
+			}
+		}
 		if e.Type == EventSiteChanged || e.Type == EventAccountChanged {
 			if err := h.svc.syncZoneSites(bg, e); err != nil {
 				h.t.Fatalf("the zones of %v: %v", e, err)

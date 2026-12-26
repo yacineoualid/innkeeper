@@ -155,7 +155,7 @@ SELECT a.node_id FROM mail_domains m JOIN hosting_accounts a ON a.id = m.account
 
 -- name: MailProjectsOnNode :many
 -- The projects of a server whose programs may send.
-SELECT name, uid FROM hosting_accounts WHERE node_id = @node_id AND removed_at IS NULL ORDER BY uid;
+SELECT id, name, uid FROM hosting_accounts WHERE node_id = @node_id AND removed_at IS NULL ORDER BY uid;
 
 -- name: GetMailServer :one
 SELECT * FROM mail_servers WHERE node_id = @node_id;
@@ -205,3 +205,20 @@ ORDER BY length(z.name) DESC LIMIT 1;
 -- name: ProjectMailboxes :many
 SELECT b.id, (b.name || '@' || m.name)::text AS address FROM mailboxes b JOIN mail_domains m ON m.id = b.domain_id
 WHERE m.account_id = @account_id AND m.removed_at IS NULL ORDER BY m.name, b.name;
+
+-- name: MailLetGoOnNode :many
+-- The stops of a server's senders that somebody ended lately. By then, the server
+-- knows of the older ones.
+SELECT stop_id, sender, send_held, by_staff, at FROM mail_let_go WHERE node_id = @node_id AND at >= @since ORDER BY at, stop_id;
+
+-- name: LetMailGo :execrows
+INSERT INTO mail_let_go (stop_id, node_id, account_id, sender, send_held, by_staff, let_go_by, at)
+VALUES (@stop_id, @node_id, @account_id, @sender, @send_held, @by_staff, @let_go_by, @now) ON CONFLICT DO NOTHING;
+
+-- name: LetGoByCustomerSince :one
+-- Whether somebody who is not on the staff let a sender go since some time.
+SELECT EXISTS (SELECT 1 FROM mail_let_go WHERE account_id = @account_id AND sender = @sender AND NOT by_staff AND at >= @since);
+
+-- name: OldMailPasswords :one
+-- How many of a mailbox's passwords are from before some time.
+SELECT count(*) FROM mail_passwords WHERE mailbox_id = @mailbox_id AND created_at < @before;

@@ -15,7 +15,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file innkeeper/hosting/v1/mail.proto.
  */
 export const file_innkeeper_hosting_v1_mail: GenFile = /*@__PURE__*/
-  fileDesc("Ch9pbm5rZWVwZXIvaG9zdGluZy92MS9tYWlsLnByb3RvEhRpbm5rZWVwZXIuaG9zdGluZy52MSJaCgpNYWlsRmlsdGVyEi4KBWxldmVsGAEgASgOMh8uaW5ua2VlcGVyLmhvc3RpbmcudjEuU3BhbUxldmVsEg0KBWFsbG93GAIgAygJEg0KBWJsb2NrGAMgAygJIrECCgpNYWlsRG9tYWluEgoKAmlkGAEgASgJEhIKCnByb2plY3RfaWQYAiABKAkSDAoEbmFtZRgDIAEoCRIuCgVzdGF0ZRgEIAEoDjIfLmlubmtlZXBlci5ob3N0aW5nLnYxLk1haWxTdGF0ZRIVCgdtZXNzYWdlGAUgASgJQgSg9BgBEioKA3VzZRgGIAEoDjIdLmlubmtlZXBlci5ob3N0aW5nLnYxLk1haWxVc2USFQoNZm91bmRfc2VydmVycxgHIAMoCRItCglsb29rZWRfYXQYCCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEgwKBHJlc3QYCSABKAkSLgoKY3JlYXRlZF9hdBgKIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAivAIKB01haWxib3gSCgoCaWQYASABKAkSEQoJZG9tYWluX2lkGAIgASgJEg8KB2FkZHJlc3MYAyABKAkSEgoKc2l6ZV9ieXRlcxgEIAEoBBISCgp1c2VkX2J5dGVzGAUgASgEEhAKCG1lc3NhZ2VzGAYgASgNEi4KCmNvdW50ZWRfYXQYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjUKCXBhc3N3b3JkcxgIIAMoCzIiLmlubmtlZXBlci5ob3N0aW5nLnYxLk1haWxQYXNzd29yZBIuCgpjcmVhdGVkX2F0GAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIwCgZmaWx0ZXIYCiABKAsyIC5pbm5rZWVwZXIuaG9zdGluZy52MS5NYWlsRmlsdGVyIlgKDE1haWxQYXNzd29yZBIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEi4KCmNyZWF0ZWRfYXQYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIkkKC01haWxBZGRyZXNzEgoKAmlkGAEgASgJEhEKCWRvbWFpbl9pZBgCIAEoCRIPCgdhZGRyZXNzGAMgASgJEgoKAnRvGAQgAygJIisKD0xpc3RNYWlsUmVxdWVzdBIYCgpwcm9qZWN0X2lkGAEgASgJQgSY9BgBItECChBMaXN0TWFpbFJlc3BvbnNlEjEKB2RvbWFpbnMYASADKAsyIC5pbm5rZWVwZXIuaG9zdGluZy52MS5NYWlsRG9tYWluEjAKCW1haWxib3hlcxgCIAMoCzIdLmlubmtlZXBlci5ob3N0aW5nLnYxLk1haWxib3gSNAoJYWRkcmVzc2VzGAMgAygLMiEuaW5ua2VlcGVyLmhvc3RpbmcudjEuTWFpbEFkZHJlc3MSDgoGc2VydmVyGAQgASgJEgsKA3doeRgFIAEoCRIYChB1c3VhbF9zaXplX2J5dGVzGAYgASgEEjUKDHNlcnZlcl9zdGF0ZRgHIAEoDjIfLmlubmtlZXBlci5ob3N0aW5nLnYxLk1haWxTdGF0ZRIcCg5zZXJ2ZXJfbWVzc2FnZRgIIAEoCUIEoPQYARIWCg5sb29rc19mb3Jfc3BhbRgJIAEoCCJVChRBZGRNYWlsRG9tYWluUmVxdWVzdBIYCgpwcm9qZWN0X2lkGAEgASgJQgSY9BgBEgwKBG5hbWUYAiABKAkSFQoNYmVzaWRlX290aGVycxgDIAEoCCJJChVBZGRNYWlsRG9tYWluUmVzcG9uc2USMAoGZG9tYWluGAEgASgLMiAuaW5ua2VlcGVyLmhvc3RpbmcudjEuTWFpbERvbWFpbiIyChdMb29rQXRNYWlsRG9tYWluUmVxdWVzdBIXCglkb21haW5faWQYASABKAlCBJj0GBAiTAoYTG9va0F0TWFpbERvbWFpblJlc3BvbnNlEjAKBmRvbWFpbhgBIAEoCzIgLmlubmtlZXBlci5ob3N0aW5nLnYxLk1haWxEb21haW4i3AEKCk1haWxSZWNvcmQSOAoHcHVycG9zZRgBIAEoDjInLmlubmtlZXBlci5ob3N0aW5nLnYxLk1haWxSZWNvcmRQdXJwb3NlEgwKBG5hbWUYAiABKAkSDAoEdHlwZRgDIAEoCRIMCgRkYXRhGAQgASgJEjQKBXN0YXRlGAUgASgOMiUuaW5ua2VlcGVyLmhvc3RpbmcudjEuTWFpbFJlY29yZFN0YXRlEg0KBWZvdW5kGAYgAygJEhEKCWJ5X2l0c2VsZhgHIAEoCBISCgppbl90aGVfd2F5GAggAygJIjEKFkxpc3RNYWlsUmVjb3Jkc1JlcXVlc3QSFwoJZG9tYWluX2lkGAEgASgJQgSY9BgQIm0KF0xpc3RNYWlsUmVjb3Jkc1Jlc3BvbnNlEjEKB3JlY29yZHMYASADKAsyIC5pbm5rZWVwZXIuaG9zdGluZy52MS5NYWlsUmVjb3JkEgwKBHpvbmUYAiABKAkSEQoJem9uZV91c2VkGAMgASgIIkwKGENoYW5nZU1haWxSZWNvcmRzUmVxdWVzdBIXCglkb21haW5faWQYASABKAlCBJj0GBASCgoCbXgYAiABKAgSCwoDc3BmGAMgASgIIhsKGUNoYW5nZU1haWxSZWNvcmRzUmVzcG9uc2UiNQoOU2V0UmVzdFJlcXVlc3QSFwoJZG9tYWluX2lkGAEgASgJQgSY9BgQEgoKAnRvGAIgASgJIkMKD1NldFJlc3RSZXNwb25zZRIwCgZkb21haW4YASABKAsyIC5pbm5rZWVwZXIuaG9zdGluZy52MS5NYWlsRG9tYWluIjIKF1JlbW92ZU1haWxEb21haW5SZXF1ZXN0EhcKCWRvbWFpbl9pZBgBIAEoCUIEmPQYECIaChhSZW1vdmVNYWlsRG9tYWluUmVzcG9uc2UiegoUQ3JlYXRlTWFpbGJveFJlcXVlc3QSFwoJZG9tYWluX2lkGAEgASgJQgSY9BgQEgwKBG5hbWUYAiABKAkSEgoKc2l6ZV9ieXRlcxgDIAEoBBIVCg1wYXNzd29yZF9uYW1lGAQgASgJEhAKCHBhc3N3b3JkGAUgASgJIlkKFUNyZWF0ZU1haWxib3hSZXNwb25zZRIuCgdtYWlsYm94GAEgASgLMh0uaW5ua2VlcGVyLmhvc3RpbmcudjEuTWFpbGJveBIQCghwYXNzd29yZBgCIAEoCSJEChRVcGRhdGVNYWlsYm94UmVxdWVzdBIYCgptYWlsYm94X2lkGAEgASgJQgSY9BgREhIKCnNpemVfYnl0ZXMYAiABKAQiRwoVVXBkYXRlTWFpbGJveFJlc3BvbnNlEi4KB21haWxib3gYASABKAsyHS5pbm5rZWVwZXIuaG9zdGluZy52MS5NYWlsYm94ImUKF1NldE1haWxib3hGaWx0ZXJSZXF1ZXN0EhgKCm1haWxib3hfaWQYASABKAlCBJj0GBESMAoGZmlsdGVyGAIgASgLMiAuaW5ua2VlcGVyLmhvc3RpbmcudjEuTWFpbEZpbHRlciJKChhTZXRNYWlsYm94RmlsdGVyUmVzcG9uc2USLgoHbWFpbGJveBgBIAEoCzIdLmlubmtlZXBlci5ob3N0aW5nLnYxLk1haWxib3giMAoUUmVtb3ZlTWFpbGJveFJlcXVlc3QSGAoKbWFpbGJveF9pZBgBIAEoCUIEmPQYESIXChVSZW1vdmVNYWlsYm94UmVzcG9uc2UiUgoWQWRkTWFpbFBhc3N3b3JkUmVxdWVzdBIYCgptYWlsYm94X2lkGAEgASgJQgSY9BgREgwKBG5hbWUYAiABKAkSEAoIcGFzc3dvcmQYAyABKAkiWwoXQWRkTWFpbFBhc3N3b3JkUmVzcG9uc2USLgoHbWFpbGJveBgBIAEoCzIdLmlubmtlZXBlci5ob3N0aW5nLnYxLk1haWxib3gSEAoIcGFzc3dvcmQYAiABKAkiUAoZUmVtb3ZlTWFpbFBhc3N3b3JkUmVxdWVzdBIYCgptYWlsYm94X2lkGAEgASgJQgSY9BgREhkKC3Bhc3N3b3JkX2lkGAIgASgJQgSY9BgKIkwKGlJlbW92ZU1haWxQYXNzd29yZFJlc3BvbnNlEi4KB21haWxib3gYASABKAsyHS5pbm5rZWVwZXIuaG9zdGluZy52MS5NYWlsYm94IksKFlNhdmVNYWlsQWRkcmVzc1JlcXVlc3QSFwoJZG9tYWluX2lkGAEgASgJQgSY9BgQEgwKBG5hbWUYAiABKAkSCgoCdG8YAyADKAkiTQoXU2F2ZU1haWxBZGRyZXNzUmVzcG9uc2USMgoHYWRkcmVzcxgBIAEoCzIhLmlubmtlZXBlci5ob3N0aW5nLnYxLk1haWxBZGRyZXNzIk0KGFJlbW92ZU1haWxBZGRyZXNzUmVxdWVzdBIXCglkb21haW5faWQYASABKAlCBJj0GBASGAoKYWRkcmVzc19pZBgCIAEoCUIEmPQYCiIbChlSZW1vdmVNYWlsQWRkcmVzc1Jlc3BvbnNlKm0KCU1haWxTdGF0ZRIaChZNQUlMX1NUQVRFX1VOU1BFQ0lGSUVEEAASFwoTTUFJTF9TVEFURV9BUFBMWUlORxABEhQKEE1BSUxfU1RBVEVfUkVBRFkQAhIVChFNQUlMX1NUQVRFX0ZBSUxFRBADKmQKB01haWxVc2USGAoUTUFJTF9VU0VfVU5TUEVDSUZJRUQQABIUChBNQUlMX1VTRV9OT1RfWUVUEAESEQoNTUFJTF9VU0VfVVNFRBACEhYKEk1BSUxfVVNFX05PX0xPTkdFUhADKoEBCglTcGFtTGV2ZWwSGgoWU1BBTV9MRVZFTF9VTlNQRUNJRklFRBAAEhIKDlNQQU1fTEVWRUxfT0ZGEAESFgoSU1BBTV9MRVZFTF9DQVJFRlVMEAISFQoRU1BBTV9MRVZFTF9OT1JNQUwQAxIVChFTUEFNX0xFVkVMX1NUUklDVBAEKq0CChFNYWlsUmVjb3JkUHVycG9zZRIjCh9NQUlMX1JFQ09SRF9QVVJQT1NFX1VOU1BFQ0lGSUVEEAASGgoWTUFJTF9SRUNPUkRfUFVSUE9TRV9NWBABEhsKF01BSUxfUkVDT1JEX1BVUlBPU0VfU1BGEAISHAoYTUFJTF9SRUNPUkRfUFVSUE9TRV9ES0lNEAMSHQoZTUFJTF9SRUNPUkRfUFVSUE9TRV9ETUFSQxAEEhwKGE1BSUxfUkVDT1JEX1BVUlBPU0VfSU1BUBAFEh8KG01BSUxfUkVDT1JEX1BVUlBPU0VfU0VORElORxAGEhwKGE1BSUxfUkVDT1JEX1BVUlBPU0VfUE9QMxAHEiAKHE1BSUxfUkVDT1JEX1BVUlBPU0VfU0VUVElOR1MQCCqNAQoPTWFpbFJlY29yZFN0YXRlEiEKHU1BSUxfUkVDT1JEX1NUQVRFX1VOU1BFQ0lGSUVEEAASGwoXTUFJTF9SRUNPUkRfU1RBVEVfVEhFUkUQARIdChlNQUlMX1JFQ09SRF9TVEFURV9NSVNTSU5HEAISGwoXTUFJTF9SRUNPUkRfU1RBVEVfT1RIRVIQAzK3DwoLTWFpbFNlcnZpY2USbgoITGlzdE1haWwSJS5pbm5rZWVwZXIuaG9zdGluZy52MS5MaXN0TWFpbFJlcXVlc3QaJi5pbm5rZWVwZXIuaG9zdGluZy52MS5MaXN0TWFpbFJlc3BvbnNlIhOQAgHS8xgMaG9zdGluZy5yZWFkEnwKDUFkZE1haWxEb21haW4SKi5pbm5rZWVwZXIuaG9zdGluZy52MS5BZGRNYWlsRG9tYWluUmVxdWVzdBorLmlubmtlZXBlci5ob3N0aW5nLnYxLkFkZE1haWxEb21haW5SZXNwb25zZSIS0vMYDmhvc3RpbmcubWFuYWdlEoUBChBMb29rQXRNYWlsRG9tYWluEi0uaW5ua2VlcGVyLmhvc3RpbmcudjEuTG9va0F0TWFpbERvbWFpblJlcXVlc3QaLi5pbm5rZWVwZXIuaG9zdGluZy52MS5Mb29rQXRNYWlsRG9tYWluUmVzcG9uc2UiEtLzGA5ob3N0aW5nLm1hbmFnZRKAAQoPTGlzdE1haWxSZWNvcmRzEiwuaW5ua2VlcGVyLmhvc3RpbmcudjEuTGlzdE1haWxSZWNvcmRzUmVxdWVzdBotLmlubmtlZXBlci5ob3N0aW5nLnYxLkxpc3RNYWlsUmVjb3Jkc1Jlc3BvbnNlIhDS8xgMaG9zdGluZy5yZWFkEogBChFDaGFuZ2VNYWlsUmVjb3JkcxIuLmlubmtlZXBlci5ob3N0aW5nLnYxLkNoYW5nZU1haWxSZWNvcmRzUmVxdWVzdBovLmlubmtlZXBlci5ob3N0aW5nLnYxLkNoYW5nZU1haWxSZWNvcmRzUmVzcG9uc2UiEtLzGA5ob3N0aW5nLm1hbmFnZRJqCgdTZXRSZXN0EiQuaW5ua2VlcGVyLmhvc3RpbmcudjEuU2V0UmVzdFJlcXVlc3QaJS5pbm5rZWVwZXIuaG9zdGluZy52MS5TZXRSZXN0UmVzcG9uc2UiEtLzGA5ob3N0aW5nLm1hbmFnZRKJAQoQUmVtb3ZlTWFpbERvbWFpbhItLmlubmtlZXBlci5ob3N0aW5nLnYxLlJlbW92ZU1haWxEb21haW5SZXF1ZXN0Gi4uaW5ua2VlcGVyLmhvc3RpbmcudjEuUmVtb3ZlTWFpbERvbWFpblJlc3BvbnNlIhbS8xgOaG9zdGluZy5tYW5hZ2XY8xgBEnwKDUNyZWF0ZU1haWxib3gSKi5pbm5rZWVwZXIuaG9zdGluZy52MS5DcmVhdGVNYWlsYm94UmVxdWVzdBorLmlubmtlZXBlci5ob3N0aW5nLnYxLkNyZWF0ZU1haWxib3hSZXNwb25zZSIS0vMYDmhvc3RpbmcubWFuYWdlEnwKDVVwZGF0ZU1haWxib3gSKi5pbm5rZWVwZXIuaG9zdGluZy52MS5VcGRhdGVNYWlsYm94UmVxdWVzdBorLmlubmtlZXBlci5ob3N0aW5nLnYxLlVwZGF0ZU1haWxib3hSZXNwb25zZSIS0vMYDmhvc3RpbmcubWFuYWdlEoUBChBTZXRNYWlsYm94RmlsdGVyEi0uaW5ua2VlcGVyLmhvc3RpbmcudjEuU2V0TWFpbGJveEZpbHRlclJlcXVlc3QaLi5pbm5rZWVwZXIuaG9zdGluZy52MS5TZXRNYWlsYm94RmlsdGVyUmVzcG9uc2UiEtLzGA5ob3N0aW5nLm1hbmFnZRKAAQoNUmVtb3ZlTWFpbGJveBIqLmlubmtlZXBlci5ob3N0aW5nLnYxLlJlbW92ZU1haWxib3hSZXF1ZXN0GisuaW5ua2VlcGVyLmhvc3RpbmcudjEuUmVtb3ZlTWFpbGJveFJlc3BvbnNlIhbS8xgOaG9zdGluZy5tYW5hZ2XY8xgBEoYBCg9BZGRNYWlsUGFzc3dvcmQSLC5pbm5rZWVwZXIuaG9zdGluZy52MS5BZGRNYWlsUGFzc3dvcmRSZXF1ZXN0Gi0uaW5ua2VlcGVyLmhvc3RpbmcudjEuQWRkTWFpbFBhc3N3b3JkUmVzcG9uc2UiFtLzGA5ob3N0aW5nLm1hbmFnZdjzGAESiwEKElJlbW92ZU1haWxQYXNzd29yZBIvLmlubmtlZXBlci5ob3N0aW5nLnYxLlJlbW92ZU1haWxQYXNzd29yZFJlcXVlc3QaMC5pbm5rZWVwZXIuaG9zdGluZy52MS5SZW1vdmVNYWlsUGFzc3dvcmRSZXNwb25zZSIS0vMYDmhvc3RpbmcubWFuYWdlEoIBCg9TYXZlTWFpbEFkZHJlc3MSLC5pbm5rZWVwZXIuaG9zdGluZy52MS5TYXZlTWFpbEFkZHJlc3NSZXF1ZXN0Gi0uaW5ua2VlcGVyLmhvc3RpbmcudjEuU2F2ZU1haWxBZGRyZXNzUmVzcG9uc2UiEtLzGA5ob3N0aW5nLm1hbmFnZRKIAQoRUmVtb3ZlTWFpbEFkZHJlc3MSLi5pbm5rZWVwZXIuaG9zdGluZy52MS5SZW1vdmVNYWlsQWRkcmVzc1JlcXVlc3QaLy5pbm5rZWVwZXIuaG9zdGluZy52MS5SZW1vdmVNYWlsQWRkcmVzc1Jlc3BvbnNlIhLS8xgOaG9zdGluZy5tYW5hZ2VC4AEKGGNvbS5pbm5rZWVwZXIuaG9zdGluZy52MUIJTWFpbFByb3RvUAFaR2dpdGh1Yi5jb20veWFjaW5lb3VhbGlkL2lubmtlZXBlci9nZW4vZ28vaW5ua2VlcGVyL2hvc3RpbmcvdjE7aG9zdGluZ3YxogIDSUhYqgIUSW5ua2VlcGVyLkhvc3RpbmcuVjHKAhRJbm5rZWVwZXJcSG9zdGluZ1xWMeICIElubmtlZXBlclxIb3N0aW5nXFYxXEdQQk1ldGFkYXRh6gIWSW5ua2VlcGVyOjpIb3N0aW5nOjpWMWIGcHJvdG8z", [file_google_protobuf_timestamp, file_innkeeper_options_v1_options]);
+  fileDesc("Ch9pbm5rZWVwZXIvaG9zdGluZy92MS9tYWlsLnByb3RvEhRpbm5rZWVwZXIuaG9zdGluZy52MSJaCgpNYWlsRmlsdGVyEi4KBWxldmVsGAEgASgOMh8uaW5ua2VlcGVyLmhvc3RpbmcudjEuU3BhbUxldmVsEg0KBWFsbG93GAIgAygJEg0KBWJsb2NrGAMgAygJIrECCgpNYWlsRG9tYWluEgoKAmlkGAEgASgJEhIKCnByb2plY3RfaWQYAiABKAkSDAoEbmFtZRgDIAEoCRIuCgVzdGF0ZRgEIAEoDjIfLmlubmtlZXBlci5ob3N0aW5nLnYxLk1haWxTdGF0ZRIVCgdtZXNzYWdlGAUgASgJQgSg9BgBEioKA3VzZRgGIAEoDjIdLmlubmtlZXBlci5ob3N0aW5nLnYxLk1haWxVc2USFQoNZm91bmRfc2VydmVycxgHIAMoCRItCglsb29rZWRfYXQYCCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEgwKBHJlc3QYCSABKAkSLgoKY3JlYXRlZF9hdBgKIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAivAIKB01haWxib3gSCgoCaWQYASABKAkSEQoJZG9tYWluX2lkGAIgASgJEg8KB2FkZHJlc3MYAyABKAkSEgoKc2l6ZV9ieXRlcxgEIAEoBBISCgp1c2VkX2J5dGVzGAUgASgEEhAKCG1lc3NhZ2VzGAYgASgNEi4KCmNvdW50ZWRfYXQYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjUKCXBhc3N3b3JkcxgIIAMoCzIiLmlubmtlZXBlci5ob3N0aW5nLnYxLk1haWxQYXNzd29yZBIuCgpjcmVhdGVkX2F0GAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIwCgZmaWx0ZXIYCiABKAsyIC5pbm5rZWVwZXIuaG9zdGluZy52MS5NYWlsRmlsdGVyIlgKDE1haWxQYXNzd29yZBIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEi4KCmNyZWF0ZWRfYXQYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIkkKC01haWxBZGRyZXNzEgoKAmlkGAEgASgJEhEKCWRvbWFpbl9pZBgCIAEoCRIPCgdhZGRyZXNzGAMgASgJEgoKAnRvGAQgAygJIisKD0xpc3RNYWlsUmVxdWVzdBIYCgpwcm9qZWN0X2lkGAEgASgJQgSY9BgBIocDChBMaXN0TWFpbFJlc3BvbnNlEjEKB2RvbWFpbnMYASADKAsyIC5pbm5rZWVwZXIuaG9zdGluZy52MS5NYWlsRG9tYWluEjAKCW1haWxib3hlcxgCIAMoCzIdLmlubmtlZXBlci5ob3N0aW5nLnYxLk1haWxib3gSNAoJYWRkcmVzc2VzGAMgAygLMiEuaW5ua2VlcGVyLmhvc3RpbmcudjEuTWFpbEFkZHJlc3MSDgoGc2VydmVyGAQgASgJEgsKA3doeRgFIAEoCRIYChB1c3VhbF9zaXplX2J5dGVzGAYgASgEEjUKDHNlcnZlcl9zdGF0ZRgHIAEoDjIfLmlubmtlZXBlci5ob3N0aW5nLnYxLk1haWxTdGF0ZRIcCg5zZXJ2ZXJfbWVzc2FnZRgIIAEoCUIEoPQYARIWCg5sb29rc19mb3Jfc3BhbRgJIAEoCBI0CgdzdG9wcGVkGAogAygLMiMuaW5ua2VlcGVyLmhvc3RpbmcudjEuU3RvcHBlZFNlbmRlciK5AgoNU3RvcHBlZFNlbmRlchIKCgJpZBgBIAEoCRISCgptYWlsYm94X2lkGAIgASgJEg4KBnNlbmRlchgDIAEoCRImCgJhdBgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASMAoGcmVhc29uGAUgASgOMiAuaW5ua2VlcGVyLmhvc3RpbmcudjEuU3RvcFJlYXNvbhIPCgdyZWZ1c2VkGAYgASgNEhIKCnJlY2lwaWVudHMYByABKA0SDAoEc3BhbRgIIAEoDRIQCghtZXNzYWdlcxgJIAEoDRIQCghuZXR3b3JrcxgKIAEoDRIQCghleGFtcGxlcxgLIAMoCRIMCgRoZWxkGAwgASgNEhcKD25lZWRzX3Bhc3N3b3JkcxgNIAEoCBIOCgZsZXRfZ28YDiABKAgiWQoTTGV0U2VuZEFnYWluUmVxdWVzdBIYCgpwcm9qZWN0X2lkGAEgASgJQgSY9BgBEhUKB3N0b3BfaWQYAiABKAlCBJj0GAoSEQoJc2VuZF9oZWxkGAMgASgIIhYKFExldFNlbmRBZ2FpblJlc3BvbnNlIlUKFEFkZE1haWxEb21haW5SZXF1ZXN0EhgKCnByb2plY3RfaWQYASABKAlCBJj0GAESDAoEbmFtZRgCIAEoCRIVCg1iZXNpZGVfb3RoZXJzGAMgASgIIkkKFUFkZE1haWxEb21haW5SZXNwb25zZRIwCgZkb21haW4YASABKAsyIC5pbm5rZWVwZXIuaG9zdGluZy52MS5NYWlsRG9tYWluIjIKF0xvb2tBdE1haWxEb21haW5SZXF1ZXN0EhcKCWRvbWFpbl9pZBgBIAEoCUIEmPQYECJMChhMb29rQXRNYWlsRG9tYWluUmVzcG9uc2USMAoGZG9tYWluGAEgASgLMiAuaW5ua2VlcGVyLmhvc3RpbmcudjEuTWFpbERvbWFpbiLcAQoKTWFpbFJlY29yZBI4CgdwdXJwb3NlGAEgASgOMicuaW5ua2VlcGVyLmhvc3RpbmcudjEuTWFpbFJlY29yZFB1cnBvc2USDAoEbmFtZRgCIAEoCRIMCgR0eXBlGAMgASgJEgwKBGRhdGEYBCABKAkSNAoFc3RhdGUYBSABKA4yJS5pbm5rZWVwZXIuaG9zdGluZy52MS5NYWlsUmVjb3JkU3RhdGUSDQoFZm91bmQYBiADKAkSEQoJYnlfaXRzZWxmGAcgASgIEhIKCmluX3RoZV93YXkYCCADKAkiMQoWTGlzdE1haWxSZWNvcmRzUmVxdWVzdBIXCglkb21haW5faWQYASABKAlCBJj0GBAibQoXTGlzdE1haWxSZWNvcmRzUmVzcG9uc2USMQoHcmVjb3JkcxgBIAMoCzIgLmlubmtlZXBlci5ob3N0aW5nLnYxLk1haWxSZWNvcmQSDAoEem9uZRgCIAEoCRIRCgl6b25lX3VzZWQYAyABKAgiTAoYQ2hhbmdlTWFpbFJlY29yZHNSZXF1ZXN0EhcKCWRvbWFpbl9pZBgBIAEoCUIEmPQYEBIKCgJteBgCIAEoCBILCgNzcGYYAyABKAgiGwoZQ2hhbmdlTWFpbFJlY29yZHNSZXNwb25zZSI1Cg5TZXRSZXN0UmVxdWVzdBIXCglkb21haW5faWQYASABKAlCBJj0GBASCgoCdG8YAiABKAkiQwoPU2V0UmVzdFJlc3BvbnNlEjAKBmRvbWFpbhgBIAEoCzIgLmlubmtlZXBlci5ob3N0aW5nLnYxLk1haWxEb21haW4iMgoXUmVtb3ZlTWFpbERvbWFpblJlcXVlc3QSFwoJZG9tYWluX2lkGAEgASgJQgSY9BgQIhoKGFJlbW92ZU1haWxEb21haW5SZXNwb25zZSJ6ChRDcmVhdGVNYWlsYm94UmVxdWVzdBIXCglkb21haW5faWQYASABKAlCBJj0GBASDAoEbmFtZRgCIAEoCRISCgpzaXplX2J5dGVzGAMgASgEEhUKDXBhc3N3b3JkX25hbWUYBCABKAkSEAoIcGFzc3dvcmQYBSABKAkiWQoVQ3JlYXRlTWFpbGJveFJlc3BvbnNlEi4KB21haWxib3gYASABKAsyHS5pbm5rZWVwZXIuaG9zdGluZy52MS5NYWlsYm94EhAKCHBhc3N3b3JkGAIgASgJIkQKFFVwZGF0ZU1haWxib3hSZXF1ZXN0EhgKCm1haWxib3hfaWQYASABKAlCBJj0GBESEgoKc2l6ZV9ieXRlcxgCIAEoBCJHChVVcGRhdGVNYWlsYm94UmVzcG9uc2USLgoHbWFpbGJveBgBIAEoCzIdLmlubmtlZXBlci5ob3N0aW5nLnYxLk1haWxib3giZQoXU2V0TWFpbGJveEZpbHRlclJlcXVlc3QSGAoKbWFpbGJveF9pZBgBIAEoCUIEmPQYERIwCgZmaWx0ZXIYAiABKAsyIC5pbm5rZWVwZXIuaG9zdGluZy52MS5NYWlsRmlsdGVyIkoKGFNldE1haWxib3hGaWx0ZXJSZXNwb25zZRIuCgdtYWlsYm94GAEgASgLMh0uaW5ua2VlcGVyLmhvc3RpbmcudjEuTWFpbGJveCIwChRSZW1vdmVNYWlsYm94UmVxdWVzdBIYCgptYWlsYm94X2lkGAEgASgJQgSY9BgRIhcKFVJlbW92ZU1haWxib3hSZXNwb25zZSJSChZBZGRNYWlsUGFzc3dvcmRSZXF1ZXN0EhgKCm1haWxib3hfaWQYASABKAlCBJj0GBESDAoEbmFtZRgCIAEoCRIQCghwYXNzd29yZBgDIAEoCSJbChdBZGRNYWlsUGFzc3dvcmRSZXNwb25zZRIuCgdtYWlsYm94GAEgASgLMh0uaW5ua2VlcGVyLmhvc3RpbmcudjEuTWFpbGJveBIQCghwYXNzd29yZBgCIAEoCSJQChlSZW1vdmVNYWlsUGFzc3dvcmRSZXF1ZXN0EhgKCm1haWxib3hfaWQYASABKAlCBJj0GBESGQoLcGFzc3dvcmRfaWQYAiABKAlCBJj0GAoiTAoaUmVtb3ZlTWFpbFBhc3N3b3JkUmVzcG9uc2USLgoHbWFpbGJveBgBIAEoCzIdLmlubmtlZXBlci5ob3N0aW5nLnYxLk1haWxib3giSwoWU2F2ZU1haWxBZGRyZXNzUmVxdWVzdBIXCglkb21haW5faWQYASABKAlCBJj0GBASDAoEbmFtZRgCIAEoCRIKCgJ0bxgDIAMoCSJNChdTYXZlTWFpbEFkZHJlc3NSZXNwb25zZRIyCgdhZGRyZXNzGAEgASgLMiEuaW5ua2VlcGVyLmhvc3RpbmcudjEuTWFpbEFkZHJlc3MiTQoYUmVtb3ZlTWFpbEFkZHJlc3NSZXF1ZXN0EhcKCWRvbWFpbl9pZBgBIAEoCUIEmPQYEBIYCgphZGRyZXNzX2lkGAIgASgJQgSY9BgKIhsKGVJlbW92ZU1haWxBZGRyZXNzUmVzcG9uc2UqbQoJTWFpbFN0YXRlEhoKFk1BSUxfU1RBVEVfVU5TUEVDSUZJRUQQABIXChNNQUlMX1NUQVRFX0FQUExZSU5HEAESFAoQTUFJTF9TVEFURV9SRUFEWRACEhUKEU1BSUxfU1RBVEVfRkFJTEVEEAMqZAoHTWFpbFVzZRIYChRNQUlMX1VTRV9VTlNQRUNJRklFRBAAEhQKEE1BSUxfVVNFX05PVF9ZRVQQARIRCg1NQUlMX1VTRV9VU0VEEAISFgoSTUFJTF9VU0VfTk9fTE9OR0VSEAMqgQEKCVNwYW1MZXZlbBIaChZTUEFNX0xFVkVMX1VOU1BFQ0lGSUVEEAASEgoOU1BBTV9MRVZFTF9PRkYQARIWChJTUEFNX0xFVkVMX0NBUkVGVUwQAhIVChFTUEFNX0xFVkVMX05PUk1BTBADEhUKEVNQQU1fTEVWRUxfU1RSSUNUEAQqdwoKU3RvcFJlYXNvbhIbChdTVE9QX1JFQVNPTl9VTlNQRUNJRklFRBAAEhwKGFNUT1BfUkVBU09OX05PQk9EWV9USEVSRRABEhQKEFNUT1BfUkVBU09OX1NQQU0QAhIYChRTVE9QX1JFQVNPTl9ORVRXT1JLUxADKq0CChFNYWlsUmVjb3JkUHVycG9zZRIjCh9NQUlMX1JFQ09SRF9QVVJQT1NFX1VOU1BFQ0lGSUVEEAASGgoWTUFJTF9SRUNPUkRfUFVSUE9TRV9NWBABEhsKF01BSUxfUkVDT1JEX1BVUlBPU0VfU1BGEAISHAoYTUFJTF9SRUNPUkRfUFVSUE9TRV9ES0lNEAMSHQoZTUFJTF9SRUNPUkRfUFVSUE9TRV9ETUFSQxAEEhwKGE1BSUxfUkVDT1JEX1BVUlBPU0VfSU1BUBAFEh8KG01BSUxfUkVDT1JEX1BVUlBPU0VfU0VORElORxAGEhwKGE1BSUxfUkVDT1JEX1BVUlBPU0VfUE9QMxAHEiAKHE1BSUxfUkVDT1JEX1BVUlBPU0VfU0VUVElOR1MQCCqNAQoPTWFpbFJlY29yZFN0YXRlEiEKHU1BSUxfUkVDT1JEX1NUQVRFX1VOU1BFQ0lGSUVEEAASGwoXTUFJTF9SRUNPUkRfU1RBVEVfVEhFUkUQARIdChlNQUlMX1JFQ09SRF9TVEFURV9NSVNTSU5HEAISGwoXTUFJTF9SRUNPUkRfU1RBVEVfT1RIRVIQAzKyEAoLTWFpbFNlcnZpY2USbgoITGlzdE1haWwSJS5pbm5rZWVwZXIuaG9zdGluZy52MS5MaXN0TWFpbFJlcXVlc3QaJi5pbm5rZWVwZXIuaG9zdGluZy52MS5MaXN0TWFpbFJlc3BvbnNlIhOQAgHS8xgMaG9zdGluZy5yZWFkEnwKDUFkZE1haWxEb21haW4SKi5pbm5rZWVwZXIuaG9zdGluZy52MS5BZGRNYWlsRG9tYWluUmVxdWVzdBorLmlubmtlZXBlci5ob3N0aW5nLnYxLkFkZE1haWxEb21haW5SZXNwb25zZSIS0vMYDmhvc3RpbmcubWFuYWdlEoUBChBMb29rQXRNYWlsRG9tYWluEi0uaW5ua2VlcGVyLmhvc3RpbmcudjEuTG9va0F0TWFpbERvbWFpblJlcXVlc3QaLi5pbm5rZWVwZXIuaG9zdGluZy52MS5Mb29rQXRNYWlsRG9tYWluUmVzcG9uc2UiEtLzGA5ob3N0aW5nLm1hbmFnZRKAAQoPTGlzdE1haWxSZWNvcmRzEiwuaW5ua2VlcGVyLmhvc3RpbmcudjEuTGlzdE1haWxSZWNvcmRzUmVxdWVzdBotLmlubmtlZXBlci5ob3N0aW5nLnYxLkxpc3RNYWlsUmVjb3Jkc1Jlc3BvbnNlIhDS8xgMaG9zdGluZy5yZWFkEogBChFDaGFuZ2VNYWlsUmVjb3JkcxIuLmlubmtlZXBlci5ob3N0aW5nLnYxLkNoYW5nZU1haWxSZWNvcmRzUmVxdWVzdBovLmlubmtlZXBlci5ob3N0aW5nLnYxLkNoYW5nZU1haWxSZWNvcmRzUmVzcG9uc2UiEtLzGA5ob3N0aW5nLm1hbmFnZRJqCgdTZXRSZXN0EiQuaW5ua2VlcGVyLmhvc3RpbmcudjEuU2V0UmVzdFJlcXVlc3QaJS5pbm5rZWVwZXIuaG9zdGluZy52MS5TZXRSZXN0UmVzcG9uc2UiEtLzGA5ob3N0aW5nLm1hbmFnZRKJAQoQUmVtb3ZlTWFpbERvbWFpbhItLmlubmtlZXBlci5ob3N0aW5nLnYxLlJlbW92ZU1haWxEb21haW5SZXF1ZXN0Gi4uaW5ua2VlcGVyLmhvc3RpbmcudjEuUmVtb3ZlTWFpbERvbWFpblJlc3BvbnNlIhbS8xgOaG9zdGluZy5tYW5hZ2XY8xgBEnwKDUNyZWF0ZU1haWxib3gSKi5pbm5rZWVwZXIuaG9zdGluZy52MS5DcmVhdGVNYWlsYm94UmVxdWVzdBorLmlubmtlZXBlci5ob3N0aW5nLnYxLkNyZWF0ZU1haWxib3hSZXNwb25zZSIS0vMYDmhvc3RpbmcubWFuYWdlEnwKDVVwZGF0ZU1haWxib3gSKi5pbm5rZWVwZXIuaG9zdGluZy52MS5VcGRhdGVNYWlsYm94UmVxdWVzdBorLmlubmtlZXBlci5ob3N0aW5nLnYxLlVwZGF0ZU1haWxib3hSZXNwb25zZSIS0vMYDmhvc3RpbmcubWFuYWdlEoUBChBTZXRNYWlsYm94RmlsdGVyEi0uaW5ua2VlcGVyLmhvc3RpbmcudjEuU2V0TWFpbGJveEZpbHRlclJlcXVlc3QaLi5pbm5rZWVwZXIuaG9zdGluZy52MS5TZXRNYWlsYm94RmlsdGVyUmVzcG9uc2UiEtLzGA5ob3N0aW5nLm1hbmFnZRKAAQoNUmVtb3ZlTWFpbGJveBIqLmlubmtlZXBlci5ob3N0aW5nLnYxLlJlbW92ZU1haWxib3hSZXF1ZXN0GisuaW5ua2VlcGVyLmhvc3RpbmcudjEuUmVtb3ZlTWFpbGJveFJlc3BvbnNlIhbS8xgOaG9zdGluZy5tYW5hZ2XY8xgBEoYBCg9BZGRNYWlsUGFzc3dvcmQSLC5pbm5rZWVwZXIuaG9zdGluZy52MS5BZGRNYWlsUGFzc3dvcmRSZXF1ZXN0Gi0uaW5ua2VlcGVyLmhvc3RpbmcudjEuQWRkTWFpbFBhc3N3b3JkUmVzcG9uc2UiFtLzGA5ob3N0aW5nLm1hbmFnZdjzGAESiwEKElJlbW92ZU1haWxQYXNzd29yZBIvLmlubmtlZXBlci5ob3N0aW5nLnYxLlJlbW92ZU1haWxQYXNzd29yZFJlcXVlc3QaMC5pbm5rZWVwZXIuaG9zdGluZy52MS5SZW1vdmVNYWlsUGFzc3dvcmRSZXNwb25zZSIS0vMYDmhvc3RpbmcubWFuYWdlEoIBCg9TYXZlTWFpbEFkZHJlc3MSLC5pbm5rZWVwZXIuaG9zdGluZy52MS5TYXZlTWFpbEFkZHJlc3NSZXF1ZXN0Gi0uaW5ua2VlcGVyLmhvc3RpbmcudjEuU2F2ZU1haWxBZGRyZXNzUmVzcG9uc2UiEtLzGA5ob3N0aW5nLm1hbmFnZRJ5CgxMZXRTZW5kQWdhaW4SKS5pbm5rZWVwZXIuaG9zdGluZy52MS5MZXRTZW5kQWdhaW5SZXF1ZXN0GiouaW5ua2VlcGVyLmhvc3RpbmcudjEuTGV0U2VuZEFnYWluUmVzcG9uc2UiEtLzGA5ob3N0aW5nLm1hbmFnZRKIAQoRUmVtb3ZlTWFpbEFkZHJlc3MSLi5pbm5rZWVwZXIuaG9zdGluZy52MS5SZW1vdmVNYWlsQWRkcmVzc1JlcXVlc3QaLy5pbm5rZWVwZXIuaG9zdGluZy52MS5SZW1vdmVNYWlsQWRkcmVzc1Jlc3BvbnNlIhLS8xgOaG9zdGluZy5tYW5hZ2VC4AEKGGNvbS5pbm5rZWVwZXIuaG9zdGluZy52MUIJTWFpbFByb3RvUAFaR2dpdGh1Yi5jb20veWFjaW5lb3VhbGlkL2lubmtlZXBlci9nZW4vZ28vaW5ua2VlcGVyL2hvc3RpbmcvdjE7aG9zdGluZ3YxogIDSUhYqgIUSW5ua2VlcGVyLkhvc3RpbmcuVjHKAhRJbm5rZWVwZXJcSG9zdGluZ1xWMeICIElubmtlZXBlclxIb3N0aW5nXFYxXEdQQk1ldGFkYXRh6gIWSW5ua2VlcGVyOjpIb3N0aW5nOjpWMWIGcHJvdG8z", [file_google_protobuf_timestamp, file_innkeeper_options_v1_options]);
 
 /**
  * MailFilter is how a mailbox's mail is sorted.
@@ -333,6 +333,13 @@ export type ListMailResponse = Message<"innkeeper.hosting.v1.ListMailResponse"> 
    * @generated from field: bool looks_for_spam = 9;
    */
   looksForSpam: boolean;
+
+  /**
+   * Who cannot send for now, as they behaved like a spammer (ADR-0038).
+   *
+   * @generated from field: repeated innkeeper.hosting.v1.StoppedSender stopped = 10;
+   */
+  stopped: StoppedSender[];
 };
 
 /**
@@ -341,6 +348,146 @@ export type ListMailResponse = Message<"innkeeper.hosting.v1.ListMailResponse"> 
  */
 export const ListMailResponseSchema: GenMessage<ListMailResponse> = /*@__PURE__*/
   messageDesc(file_innkeeper_hosting_v1_mail, 6);
+
+/**
+ * StoppedSender is a mailbox, or the project's programs, that cannot send for now.
+ *
+ * @generated from message innkeeper.hosting.v1.StoppedSender
+ */
+export type StoppedSender = Message<"innkeeper.hosting.v1.StoppedSender"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * Empty for the project's programs.
+   *
+   * @generated from field: string mailbox_id = 2;
+   */
+  mailboxId: string;
+
+  /**
+   * The mailbox's address, or the project's name.
+   *
+   * @generated from field: string sender = 3;
+   */
+  sender: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp at = 4;
+   */
+  at?: Timestamp | undefined;
+
+  /**
+   * @generated from field: innkeeper.hosting.v1.StopReason reason = 5;
+   */
+  reason: StopReason;
+
+  /**
+   * Within the hour before.
+   *
+   * @generated from field: uint32 refused = 6;
+   */
+  refused: number;
+
+  /**
+   * @generated from field: uint32 recipients = 7;
+   */
+  recipients: number;
+
+  /**
+   * @generated from field: uint32 spam = 8;
+   */
+  spam: number;
+
+  /**
+   * @generated from field: uint32 messages = 9;
+   */
+  messages: number;
+
+  /**
+   * @generated from field: uint32 networks = 10;
+   */
+  networks: number;
+
+  /**
+   * A few of what was seen, for people.
+   *
+   * @generated from field: repeated string examples = 11;
+   */
+  examples: string[];
+
+  /**
+   * How many of its messages are held back.
+   *
+   * @generated from field: uint32 held = 12;
+   */
+  held: number;
+
+  /**
+   * The mailbox needs new passwords before it can send again.
+   *
+   * @generated from field: bool needs_passwords = 13;
+   */
+  needsPasswords: boolean;
+
+  /**
+   * Somebody let it send again, and the server does not know yet.
+   *
+   * @generated from field: bool let_go = 14;
+   */
+  letGo: boolean;
+};
+
+/**
+ * Describes the message innkeeper.hosting.v1.StoppedSender.
+ * Use `create(StoppedSenderSchema)` to create a new message.
+ */
+export const StoppedSenderSchema: GenMessage<StoppedSender> = /*@__PURE__*/
+  messageDesc(file_innkeeper_hosting_v1_mail, 7);
+
+/**
+ * @generated from message innkeeper.hosting.v1.LetSendAgainRequest
+ */
+export type LetSendAgainRequest = Message<"innkeeper.hosting.v1.LetSendAgainRequest"> & {
+  /**
+   * @generated from field: string project_id = 1;
+   */
+  projectId: string;
+
+  /**
+   * @generated from field: string stop_id = 2;
+   */
+  stopId: string;
+
+  /**
+   * Whether what was held back goes out, too. It is deleted otherwise.
+   *
+   * @generated from field: bool send_held = 3;
+   */
+  sendHeld: boolean;
+};
+
+/**
+ * Describes the message innkeeper.hosting.v1.LetSendAgainRequest.
+ * Use `create(LetSendAgainRequestSchema)` to create a new message.
+ */
+export const LetSendAgainRequestSchema: GenMessage<LetSendAgainRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_hosting_v1_mail, 8);
+
+/**
+ * @generated from message innkeeper.hosting.v1.LetSendAgainResponse
+ */
+export type LetSendAgainResponse = Message<"innkeeper.hosting.v1.LetSendAgainResponse"> & {
+};
+
+/**
+ * Describes the message innkeeper.hosting.v1.LetSendAgainResponse.
+ * Use `create(LetSendAgainResponseSchema)` to create a new message.
+ */
+export const LetSendAgainResponseSchema: GenMessage<LetSendAgainResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_hosting_v1_mail, 9);
 
 /**
  * @generated from message innkeeper.hosting.v1.AddMailDomainRequest
@@ -369,7 +516,7 @@ export type AddMailDomainRequest = Message<"innkeeper.hosting.v1.AddMailDomainRe
  * Use `create(AddMailDomainRequestSchema)` to create a new message.
  */
 export const AddMailDomainRequestSchema: GenMessage<AddMailDomainRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_mail, 7);
+  messageDesc(file_innkeeper_hosting_v1_mail, 10);
 
 /**
  * @generated from message innkeeper.hosting.v1.AddMailDomainResponse
@@ -386,7 +533,7 @@ export type AddMailDomainResponse = Message<"innkeeper.hosting.v1.AddMailDomainR
  * Use `create(AddMailDomainResponseSchema)` to create a new message.
  */
 export const AddMailDomainResponseSchema: GenMessage<AddMailDomainResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_mail, 8);
+  messageDesc(file_innkeeper_hosting_v1_mail, 11);
 
 /**
  * @generated from message innkeeper.hosting.v1.LookAtMailDomainRequest
@@ -403,7 +550,7 @@ export type LookAtMailDomainRequest = Message<"innkeeper.hosting.v1.LookAtMailDo
  * Use `create(LookAtMailDomainRequestSchema)` to create a new message.
  */
 export const LookAtMailDomainRequestSchema: GenMessage<LookAtMailDomainRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_mail, 9);
+  messageDesc(file_innkeeper_hosting_v1_mail, 12);
 
 /**
  * @generated from message innkeeper.hosting.v1.LookAtMailDomainResponse
@@ -420,7 +567,7 @@ export type LookAtMailDomainResponse = Message<"innkeeper.hosting.v1.LookAtMailD
  * Use `create(LookAtMailDomainResponseSchema)` to create a new message.
  */
 export const LookAtMailDomainResponseSchema: GenMessage<LookAtMailDomainResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_mail, 10);
+  messageDesc(file_innkeeper_hosting_v1_mail, 13);
 
 /**
  * MailRecord is a record that a domain needs for its mail.
@@ -486,7 +633,7 @@ export type MailRecord = Message<"innkeeper.hosting.v1.MailRecord"> & {
  * Use `create(MailRecordSchema)` to create a new message.
  */
 export const MailRecordSchema: GenMessage<MailRecord> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_mail, 11);
+  messageDesc(file_innkeeper_hosting_v1_mail, 14);
 
 /**
  * @generated from message innkeeper.hosting.v1.ListMailRecordsRequest
@@ -503,7 +650,7 @@ export type ListMailRecordsRequest = Message<"innkeeper.hosting.v1.ListMailRecor
  * Use `create(ListMailRecordsRequestSchema)` to create a new message.
  */
 export const ListMailRecordsRequestSchema: GenMessage<ListMailRecordsRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_mail, 12);
+  messageDesc(file_innkeeper_hosting_v1_mail, 15);
 
 /**
  * @generated from message innkeeper.hosting.v1.ListMailRecordsResponse
@@ -535,7 +682,7 @@ export type ListMailRecordsResponse = Message<"innkeeper.hosting.v1.ListMailReco
  * Use `create(ListMailRecordsResponseSchema)` to create a new message.
  */
 export const ListMailRecordsResponseSchema: GenMessage<ListMailRecordsResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_mail, 13);
+  messageDesc(file_innkeeper_hosting_v1_mail, 16);
 
 /**
  * @generated from message innkeeper.hosting.v1.ChangeMailRecordsRequest
@@ -566,7 +713,7 @@ export type ChangeMailRecordsRequest = Message<"innkeeper.hosting.v1.ChangeMailR
  * Use `create(ChangeMailRecordsRequestSchema)` to create a new message.
  */
 export const ChangeMailRecordsRequestSchema: GenMessage<ChangeMailRecordsRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_mail, 14);
+  messageDesc(file_innkeeper_hosting_v1_mail, 17);
 
 /**
  * @generated from message innkeeper.hosting.v1.ChangeMailRecordsResponse
@@ -579,7 +726,7 @@ export type ChangeMailRecordsResponse = Message<"innkeeper.hosting.v1.ChangeMail
  * Use `create(ChangeMailRecordsResponseSchema)` to create a new message.
  */
 export const ChangeMailRecordsResponseSchema: GenMessage<ChangeMailRecordsResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_mail, 15);
+  messageDesc(file_innkeeper_hosting_v1_mail, 18);
 
 /**
  * @generated from message innkeeper.hosting.v1.SetRestRequest
@@ -603,7 +750,7 @@ export type SetRestRequest = Message<"innkeeper.hosting.v1.SetRestRequest"> & {
  * Use `create(SetRestRequestSchema)` to create a new message.
  */
 export const SetRestRequestSchema: GenMessage<SetRestRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_mail, 16);
+  messageDesc(file_innkeeper_hosting_v1_mail, 19);
 
 /**
  * @generated from message innkeeper.hosting.v1.SetRestResponse
@@ -620,7 +767,7 @@ export type SetRestResponse = Message<"innkeeper.hosting.v1.SetRestResponse"> & 
  * Use `create(SetRestResponseSchema)` to create a new message.
  */
 export const SetRestResponseSchema: GenMessage<SetRestResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_mail, 17);
+  messageDesc(file_innkeeper_hosting_v1_mail, 20);
 
 /**
  * @generated from message innkeeper.hosting.v1.RemoveMailDomainRequest
@@ -637,7 +784,7 @@ export type RemoveMailDomainRequest = Message<"innkeeper.hosting.v1.RemoveMailDo
  * Use `create(RemoveMailDomainRequestSchema)` to create a new message.
  */
 export const RemoveMailDomainRequestSchema: GenMessage<RemoveMailDomainRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_mail, 18);
+  messageDesc(file_innkeeper_hosting_v1_mail, 21);
 
 /**
  * @generated from message innkeeper.hosting.v1.RemoveMailDomainResponse
@@ -650,7 +797,7 @@ export type RemoveMailDomainResponse = Message<"innkeeper.hosting.v1.RemoveMailD
  * Use `create(RemoveMailDomainResponseSchema)` to create a new message.
  */
 export const RemoveMailDomainResponseSchema: GenMessage<RemoveMailDomainResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_mail, 19);
+  messageDesc(file_innkeeper_hosting_v1_mail, 22);
 
 /**
  * @generated from message innkeeper.hosting.v1.CreateMailboxRequest
@@ -696,7 +843,7 @@ export type CreateMailboxRequest = Message<"innkeeper.hosting.v1.CreateMailboxRe
  * Use `create(CreateMailboxRequestSchema)` to create a new message.
  */
 export const CreateMailboxRequestSchema: GenMessage<CreateMailboxRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_mail, 20);
+  messageDesc(file_innkeeper_hosting_v1_mail, 23);
 
 /**
  * @generated from message innkeeper.hosting.v1.CreateMailboxResponse
@@ -721,7 +868,7 @@ export type CreateMailboxResponse = Message<"innkeeper.hosting.v1.CreateMailboxR
  * Use `create(CreateMailboxResponseSchema)` to create a new message.
  */
 export const CreateMailboxResponseSchema: GenMessage<CreateMailboxResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_mail, 21);
+  messageDesc(file_innkeeper_hosting_v1_mail, 24);
 
 /**
  * @generated from message innkeeper.hosting.v1.UpdateMailboxRequest
@@ -743,7 +890,7 @@ export type UpdateMailboxRequest = Message<"innkeeper.hosting.v1.UpdateMailboxRe
  * Use `create(UpdateMailboxRequestSchema)` to create a new message.
  */
 export const UpdateMailboxRequestSchema: GenMessage<UpdateMailboxRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_mail, 22);
+  messageDesc(file_innkeeper_hosting_v1_mail, 25);
 
 /**
  * @generated from message innkeeper.hosting.v1.UpdateMailboxResponse
@@ -760,7 +907,7 @@ export type UpdateMailboxResponse = Message<"innkeeper.hosting.v1.UpdateMailboxR
  * Use `create(UpdateMailboxResponseSchema)` to create a new message.
  */
 export const UpdateMailboxResponseSchema: GenMessage<UpdateMailboxResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_mail, 23);
+  messageDesc(file_innkeeper_hosting_v1_mail, 26);
 
 /**
  * @generated from message innkeeper.hosting.v1.SetMailboxFilterRequest
@@ -782,7 +929,7 @@ export type SetMailboxFilterRequest = Message<"innkeeper.hosting.v1.SetMailboxFi
  * Use `create(SetMailboxFilterRequestSchema)` to create a new message.
  */
 export const SetMailboxFilterRequestSchema: GenMessage<SetMailboxFilterRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_mail, 24);
+  messageDesc(file_innkeeper_hosting_v1_mail, 27);
 
 /**
  * @generated from message innkeeper.hosting.v1.SetMailboxFilterResponse
@@ -799,7 +946,7 @@ export type SetMailboxFilterResponse = Message<"innkeeper.hosting.v1.SetMailboxF
  * Use `create(SetMailboxFilterResponseSchema)` to create a new message.
  */
 export const SetMailboxFilterResponseSchema: GenMessage<SetMailboxFilterResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_mail, 25);
+  messageDesc(file_innkeeper_hosting_v1_mail, 28);
 
 /**
  * @generated from message innkeeper.hosting.v1.RemoveMailboxRequest
@@ -816,7 +963,7 @@ export type RemoveMailboxRequest = Message<"innkeeper.hosting.v1.RemoveMailboxRe
  * Use `create(RemoveMailboxRequestSchema)` to create a new message.
  */
 export const RemoveMailboxRequestSchema: GenMessage<RemoveMailboxRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_mail, 26);
+  messageDesc(file_innkeeper_hosting_v1_mail, 29);
 
 /**
  * @generated from message innkeeper.hosting.v1.RemoveMailboxResponse
@@ -829,7 +976,7 @@ export type RemoveMailboxResponse = Message<"innkeeper.hosting.v1.RemoveMailboxR
  * Use `create(RemoveMailboxResponseSchema)` to create a new message.
  */
 export const RemoveMailboxResponseSchema: GenMessage<RemoveMailboxResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_mail, 27);
+  messageDesc(file_innkeeper_hosting_v1_mail, 30);
 
 /**
  * @generated from message innkeeper.hosting.v1.AddMailPasswordRequest
@@ -860,7 +1007,7 @@ export type AddMailPasswordRequest = Message<"innkeeper.hosting.v1.AddMailPasswo
  * Use `create(AddMailPasswordRequestSchema)` to create a new message.
  */
 export const AddMailPasswordRequestSchema: GenMessage<AddMailPasswordRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_mail, 28);
+  messageDesc(file_innkeeper_hosting_v1_mail, 31);
 
 /**
  * @generated from message innkeeper.hosting.v1.AddMailPasswordResponse
@@ -882,7 +1029,7 @@ export type AddMailPasswordResponse = Message<"innkeeper.hosting.v1.AddMailPassw
  * Use `create(AddMailPasswordResponseSchema)` to create a new message.
  */
 export const AddMailPasswordResponseSchema: GenMessage<AddMailPasswordResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_mail, 29);
+  messageDesc(file_innkeeper_hosting_v1_mail, 32);
 
 /**
  * @generated from message innkeeper.hosting.v1.RemoveMailPasswordRequest
@@ -904,7 +1051,7 @@ export type RemoveMailPasswordRequest = Message<"innkeeper.hosting.v1.RemoveMail
  * Use `create(RemoveMailPasswordRequestSchema)` to create a new message.
  */
 export const RemoveMailPasswordRequestSchema: GenMessage<RemoveMailPasswordRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_mail, 30);
+  messageDesc(file_innkeeper_hosting_v1_mail, 33);
 
 /**
  * @generated from message innkeeper.hosting.v1.RemoveMailPasswordResponse
@@ -921,7 +1068,7 @@ export type RemoveMailPasswordResponse = Message<"innkeeper.hosting.v1.RemoveMai
  * Use `create(RemoveMailPasswordResponseSchema)` to create a new message.
  */
 export const RemoveMailPasswordResponseSchema: GenMessage<RemoveMailPasswordResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_mail, 31);
+  messageDesc(file_innkeeper_hosting_v1_mail, 34);
 
 /**
  * @generated from message innkeeper.hosting.v1.SaveMailAddressRequest
@@ -952,7 +1099,7 @@ export type SaveMailAddressRequest = Message<"innkeeper.hosting.v1.SaveMailAddre
  * Use `create(SaveMailAddressRequestSchema)` to create a new message.
  */
 export const SaveMailAddressRequestSchema: GenMessage<SaveMailAddressRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_mail, 32);
+  messageDesc(file_innkeeper_hosting_v1_mail, 35);
 
 /**
  * @generated from message innkeeper.hosting.v1.SaveMailAddressResponse
@@ -969,7 +1116,7 @@ export type SaveMailAddressResponse = Message<"innkeeper.hosting.v1.SaveMailAddr
  * Use `create(SaveMailAddressResponseSchema)` to create a new message.
  */
 export const SaveMailAddressResponseSchema: GenMessage<SaveMailAddressResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_mail, 33);
+  messageDesc(file_innkeeper_hosting_v1_mail, 36);
 
 /**
  * @generated from message innkeeper.hosting.v1.RemoveMailAddressRequest
@@ -991,7 +1138,7 @@ export type RemoveMailAddressRequest = Message<"innkeeper.hosting.v1.RemoveMailA
  * Use `create(RemoveMailAddressRequestSchema)` to create a new message.
  */
 export const RemoveMailAddressRequestSchema: GenMessage<RemoveMailAddressRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_mail, 34);
+  messageDesc(file_innkeeper_hosting_v1_mail, 37);
 
 /**
  * @generated from message innkeeper.hosting.v1.RemoveMailAddressResponse
@@ -1004,7 +1151,7 @@ export type RemoveMailAddressResponse = Message<"innkeeper.hosting.v1.RemoveMail
  * Use `create(RemoveMailAddressResponseSchema)` to create a new message.
  */
 export const RemoveMailAddressResponseSchema: GenMessage<RemoveMailAddressResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_mail, 35);
+  messageDesc(file_innkeeper_hosting_v1_mail, 38);
 
 /**
  * MailState says how far the server got with a domain's mail.
@@ -1126,6 +1273,45 @@ export const SpamLevelSchema: GenEnum<SpamLevel> = /*@__PURE__*/
   enumDesc(file_innkeeper_hosting_v1_mail, 2);
 
 /**
+ * StopReason is how a sender behaves like a spammer.
+ *
+ * @generated from enum innkeeper.hosting.v1.StopReason
+ */
+export enum StopReason {
+  /**
+   * @generated from enum value: STOP_REASON_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * Many of the addresses that it wrote to do not exist.
+   *
+   * @generated from enum value: STOP_REASON_NOBODY_THERE = 1;
+   */
+  NOBODY_THERE = 1,
+
+  /**
+   * Many of its messages look like spam.
+   *
+   * @generated from enum value: STOP_REASON_SPAM = 2;
+   */
+  SPAM = 2,
+
+  /**
+   * Somebody signed in to the mailbox from many networks.
+   *
+   * @generated from enum value: STOP_REASON_NETWORKS = 3;
+   */
+  NETWORKS = 3,
+}
+
+/**
+ * Describes the enum innkeeper.hosting.v1.StopReason.
+ */
+export const StopReasonSchema: GenEnum<StopReason> = /*@__PURE__*/
+  enumDesc(file_innkeeper_hosting_v1_mail, 3);
+
+/**
  * MailRecordPurpose is what a record is for.
  *
  * @generated from enum innkeeper.hosting.v1.MailRecordPurpose
@@ -1193,7 +1379,7 @@ export enum MailRecordPurpose {
  * Describes the enum innkeeper.hosting.v1.MailRecordPurpose.
  */
 export const MailRecordPurposeSchema: GenEnum<MailRecordPurpose> = /*@__PURE__*/
-  enumDesc(file_innkeeper_hosting_v1_mail, 3);
+  enumDesc(file_innkeeper_hosting_v1_mail, 4);
 
 /**
  * MailRecordState says what others find.
@@ -1230,7 +1416,7 @@ export enum MailRecordState {
  * Describes the enum innkeeper.hosting.v1.MailRecordState.
  */
 export const MailRecordStateSchema: GenEnum<MailRecordState> = /*@__PURE__*/
-  enumDesc(file_innkeeper_hosting_v1_mail, 4);
+  enumDesc(file_innkeeper_hosting_v1_mail, 5);
 
 /**
  * MailService is about the mail of projects' domains: mailboxes, addresses that
@@ -1380,6 +1566,17 @@ export const MailService: GenService<{
     methodKind: "unary";
     input: typeof SaveMailAddressRequestSchema;
     output: typeof SaveMailAddressResponseSchema;
+  },
+  /**
+   * LetSendAgain ends a stop. Whoever is not on the staff can do so once a day for
+   * each sender. FailedPrecondition if a mailbox needs new passwords first.
+   *
+   * @generated from rpc innkeeper.hosting.v1.MailService.LetSendAgain
+   */
+  letSendAgain: {
+    methodKind: "unary";
+    input: typeof LetSendAgainRequestSchema;
+    output: typeof LetSendAgainResponseSchema;
   },
   /**
    * @generated from rpc innkeeper.hosting.v1.MailService.RemoveMailAddress

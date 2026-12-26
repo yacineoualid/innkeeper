@@ -89,7 +89,8 @@ UPDATE hosting_accounts SET domains_added = @domains_added, domains_since = @dom
 SELECT m.account_id, COALESCE(sum(m.slowed), 0)::bigint AS slowed, COALESCE(sum(m.programs_ended), 0)::bigint AS programs_ended,
     COALESCE(sum(m.programs_refused), 0)::bigint AS programs_refused, COALESCE(sum(m.visitors_refused), 0)::bigint AS visitors_refused,
     COALESCE(sum(m.connections_full), 0)::bigint AS connections_full,
-    COALESCE(sum(m.connections_refused), 0)::bigint AS connections_refused, COALESCE(sum(m.network_sent), 0)::bigint AS network_sent
+    COALESCE(sum(m.connections_refused), 0)::bigint AS connections_refused, COALESCE(sum(m.network_sent), 0)::bigint AS network_sent,
+    COALESCE(sum(m.recipients_refused), 0)::bigint AS recipients_refused
 FROM project_samples m
 WHERE m.account_id = ANY (@account_ids::uuid[]) AND m.at >= @since
     AND (m.minutes = 60 AND m.at < @minutes_from::timestamptz OR m.minutes = 1 AND m.at >= @minutes_from)
@@ -111,9 +112,9 @@ ORDER BY at DESC LIMIT 1;
 -- The projects whose limits did harm since some time, and when that was last. Of
 -- the last two days, all minutes are kept.
 SELECT a.id, a.name, a.node_id, sum(m.programs_ended)::bigint AS programs_ended, sum(m.visitors_refused)::bigint AS visitors_refused,
-    sum(m.connections_refused)::bigint AS connections_refused, max(m.at)::timestamptz AS last_at
+    sum(m.connections_refused)::bigint AS connections_refused, sum(m.recipients_refused)::bigint AS recipients_refused, max(m.at)::timestamptz AS last_at
 FROM project_samples m JOIN hosting_accounts a ON a.id = m.account_id
-WHERE m.minutes = 1 AND m.at >= @since AND (m.programs_ended > 0 OR m.visitors_refused > 0 OR m.connections_refused > 0)
+WHERE m.minutes = 1 AND m.at >= @since AND (m.programs_ended > 0 OR m.visitors_refused > 0 OR m.connections_refused > 0 OR m.recipients_refused > 0)
     AND a.removed_at IS NULL
 GROUP BY a.id;
 

@@ -48,7 +48,7 @@ func newKey(t *testing.T) (private, public string) {
 func world(key string) World {
 	return World{
 		Host: "mail.host.example", Contact: "admin@host.example", Seal: []byte("0123456789abcdef"),
-		Projects: []Project{{"shop", 100000}, {"blog", 100001}},
+		Projects: []Project{{"shop", 100000, 500}, {"blog", 100001, 500}},
 		Domains: []Domain{
 			{
 				Name: "shop.example", Project: "shop", Receives: true, Boxes: []string{"anna", "o'neil"}, Rest: "anna@shop.example", Selector: "ik1", Key: key,
@@ -460,8 +460,9 @@ func TestFilter(t *testing.T) {
 }
 
 func TestLimit(t *testing.T) {
-	f := filterOf(t, world(""))
-	f.limits.most = 3
+	w := world("")
+	w.Projects[0].Hourly = 3
+	f := filterOf(t, w)
 	clock := time.Now()
 	now = func() time.Time { return clock }
 	t.Cleanup(func() { now = time.Now })
@@ -470,7 +471,7 @@ func TestLimit(t *testing.T) {
 	if got := p.send(m); !strings.HasPrefix(got, "<a@") {
 		t.Errorf("the first: %s", got)
 	}
-	if got := p.send(m); !strings.HasPrefix(got, "y450 4.7.1 shop has written to 500 in an hour") {
+	if got := p.send(m); !strings.HasPrefix(got, "y450 4.7.1 shop has written to 3 in an hour") {
 		t.Errorf("the second: %s", got)
 	}
 	m.client = "127.0.0.1:2"

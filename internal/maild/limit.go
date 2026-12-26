@@ -7,14 +7,9 @@ import (
 	"time"
 )
 
-// hourly is how many recipients a mailbox or a project may write to in an hour
-// (ADR-0037, decision 20).
-const hourly = 500
-
-// limits counts the recipients of each sender.
+// limits counts what each sender did, such as to how many recipients it wrote.
 type limits struct {
-	mu   sync.Mutex
-	most float64
+	mu sync.Mutex
 	// within is the time that most is for; an hour if it is 0.
 	within time.Duration
 	left   map[string]*allowance
@@ -29,13 +24,14 @@ type allowance struct {
 // all of their allowance again.
 const maxSenders = 10_000
 
-// take lets a sender write to one more, or says that it has to wait.
-func (l *limits) take(sender string) bool {
+// take lets a sender write to one more, or says that it has to wait. most is how
+// many it may in the time that is meant; 0 is no limit.
+func (l *limits) take(sender string, most int) bool {
+	if most == 0 {
+		return true
+	}
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	if l.most == 0 {
-		l.most = hourly
-	}
 	within := l.within
 	if within == 0 {
 		within = time.Hour
@@ -53,10 +49,10 @@ func (l *limits) take(sender string) bool {
 		if l.left == nil {
 			l.left = map[string]*allowance{}
 		}
-		a = &allowance{left: l.most, at: t}
+		a = &allowance{left: float64(most), at: t}
 		l.left[sender] = a
 	}
-	a.left = min(l.most, a.left+t.Sub(a.at).Seconds()/within.Seconds()*l.most)
+	a.left = min(float64(most), a.left+t.Sub(a.at).Seconds()/within.Seconds()*float64(most))
 	a.at = t
 	if a.left < 1 {
 		return false

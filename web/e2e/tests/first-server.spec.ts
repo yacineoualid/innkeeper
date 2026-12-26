@@ -2493,6 +2493,20 @@ test("takes, keeps and sends mail, and no more than it should", async () => {
     systemCheck("post-container", account, uid, moved.domain, box.name, "web");
   }
   systemCheck("post-guess", account, uid, moved.domain, mail.box);
+  // A project that writes to many who are not there is stopped, until somebody lets it
+  // go (ADR-0038).
+  systemCheck("post-spammer", ...at);
+  await openProject("Email");
+  const stopped = page.getByText("The project’s sites and apps cannot send mail for now");
+  await expect(stopped).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText(/^Within an hour, \d+ of the \d+ addresses/)).toBeVisible();
+  await expect(page.getByText(/There is nobody of this name/).first()).toBeVisible();
+  await expect(page.getByLabel("Send the message that was held back, too")).toBeVisible({
+    timeout: 60_000,
+  });
+  await page.getByRole("button", { name: "Let the project send again" }).click();
+  await expect(stopped).toHaveCount(0, { timeout: 60_000 });
+  systemCheck("post-freed", account, uid, moved.domain, "deleted");
   systemCheck("post-settings", account, uid, moved.domain, mail.box);
   systemCheck("post-full", account, uid, moved.domain, mail.small);
 

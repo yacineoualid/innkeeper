@@ -66,12 +66,12 @@ func (q *Queries) DeleteOldSiteSamples(ctx context.Context, arg DeleteOldSiteSam
 
 const insertProjectSamples = `-- name: InsertProjectSamples :exec
 INSERT INTO project_samples (account_id, minutes, at, seconds, cpu, memory, processes, disk_read, disk_written,
-    slowed, programs_ended, programs_refused, visitors_refused, connections_full, connections_refused, network_sent, disk_used, disk_limit, files, files_limit)
+    slowed, programs_ended, programs_refused, visitors_refused, connections_full, connections_refused, network_sent, disk_used, disk_limit, files, files_limit, recipients_refused)
 SELECT a.id, 1, $1, $2, s.cpu, s.memory, s.processes, s.disk_read, s.disk_written,
     s.slowed, s.programs_ended, s.programs_refused, s.visitors_refused, s.connections_full, s.connections_refused, s.network_sent,
     -- -1 is what was not measured.
     NULLIF(s.disk_used, -1), CASE WHEN s.disk_used >= 0 THEN s.disk_limit END,
-    CASE WHEN s.disk_used >= 0 THEN s.files END, CASE WHEN s.disk_used >= 0 THEN s.files_limit END
+    CASE WHEN s.disk_used >= 0 THEN s.files END, CASE WHEN s.disk_used >= 0 THEN s.files_limit END, s.recipients_refused
 FROM (
     SELECT unnest($3::uuid[]) AS account_id, unnest($4::bigint[]) AS cpu, unnest($5::bigint[]) AS memory,
         unnest($6::integer[]) AS processes, unnest($7::bigint[]) AS disk_read,
@@ -80,10 +80,11 @@ FROM (
         unnest($12::bigint[]) AS visitors_refused, unnest($13::bigint[]) AS connections_full,
         unnest($14::bigint[]) AS connections_refused,
         unnest($15::bigint[]) AS network_sent, unnest($16::bigint[]) AS disk_used,
-        unnest($17::bigint[]) AS disk_limit, unnest($18::bigint[]) AS files, unnest($19::bigint[]) AS files_limit
+        unnest($17::bigint[]) AS disk_limit, unnest($18::bigint[]) AS files, unnest($19::bigint[]) AS files_limit,
+        unnest($20::bigint[]) AS recipients_refused
 ) s
 JOIN hosting_accounts a ON a.id = s.account_id
-WHERE a.node_id = $20 AND a.deleted_at IS NULL
+WHERE a.node_id = $21 AND a.deleted_at IS NULL
 ON CONFLICT DO NOTHING
 `
 
@@ -107,6 +108,7 @@ type InsertProjectSamplesParams struct {
 	DiskLimit          []int64
 	Files              []int64
 	FilesLimit         []int64
+	RecipientsRefused  []int64
 	NodeID             uuid.UUID
 }
 
@@ -132,6 +134,7 @@ func (q *Queries) InsertProjectSamples(ctx context.Context, arg InsertProjectSam
 		arg.DiskLimit,
 		arg.Files,
 		arg.FilesLimit,
+		arg.RecipientsRefused,
 		arg.NodeID,
 	)
 	return err
@@ -366,10 +369,10 @@ func (q *Queries) ProjectPoints(ctx context.Context, arg ProjectPointsParams) ([
 
 const rollUpProjectSamples = `-- name: RollUpProjectSamples :exec
 INSERT INTO project_samples (account_id, minutes, at, seconds, cpu, memory, processes, disk_read, disk_written,
-    slowed, programs_ended, programs_refused, visitors_refused, connections_full, connections_refused, network_sent, disk_used, disk_limit, files, files_limit)
+    slowed, programs_ended, programs_refused, visitors_refused, connections_full, connections_refused, network_sent, disk_used, disk_limit, files, files_limit, recipients_refused)
 SELECT account_id, 60, date_bin('1 hour', m.at, 'epoch'), sum(seconds), sum(cpu), avg(memory), avg(processes),
     sum(disk_read), sum(disk_written), sum(slowed), sum(programs_ended), sum(programs_refused), sum(visitors_refused),
-    sum(connections_full), sum(connections_refused), sum(network_sent), avg(disk_used), avg(disk_limit), avg(files), avg(files_limit)
+    sum(connections_full), sum(connections_refused), sum(network_sent), avg(disk_used), avg(disk_limit), avg(files), avg(files_limit), sum(recipients_refused)
 FROM project_samples m
 WHERE m.minutes = 1 AND m.at >= $1
 GROUP BY 1, 3
@@ -380,7 +383,8 @@ ON CONFLICT (account_id, minutes, at) DO UPDATE SET
     visitors_refused = EXCLUDED.visitors_refused, connections_full = EXCLUDED.connections_full,
     connections_refused = EXCLUDED.connections_refused,
     network_sent = EXCLUDED.network_sent, disk_used = EXCLUDED.disk_used,
-    disk_limit = EXCLUDED.disk_limit, files = EXCLUDED.files, files_limit = EXCLUDED.files_limit
+    disk_limit = EXCLUDED.disk_limit, files = EXCLUDED.files, files_limit = EXCLUDED.files_limit,
+    recipients_refused = EXCLUDED.recipients_refused
 `
 
 func (q *Queries) RollUpProjectSamples(ctx context.Context, since time.Time) error {

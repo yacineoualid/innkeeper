@@ -23,6 +23,7 @@ Choose **Start with Small, Medium, Large**, and change them as you like. A serve
 | Scheduled jobs | 5 | 20 | 50 |
 | Container apps | none | 2 | 10 |
 | Mailboxes, of all domains together | 10 | 50 | 200 |
+| Recipients of mail an hour, for each mailbox and for the sites and apps | 100 | 300 | 1,000 |
 | SSH and the terminal | allowed | allowed | allowed |
 | Disk speed | 50 MB/s | 100 MB/s | 200 MB/s |
 | Disk operations a second | 1,000 | 2,000 | 4,000 |
@@ -40,6 +41,7 @@ Choose **Start with Small, Medium, Large**, and change them as you like. A serve
 | **Processes** | No other program can start |
 | **Disk space** | Nothing more can be written. It holds on servers with [disk limits](disk-limits.md) on. Databases are not in it |
 | **Sites, domains, databases, web apps and workers, scheduled jobs, container apps, mailboxes** | No more can be added. **0** is none at all, and an empty field is no limit |
+| **Recipients of mail an hour** | Each [mailbox](mail.md#what-is-sent) can write to so many, and all sites and apps of the project together to as many. Mail programs hear that they should try again later, and whoever runs the project gets an email. A plan that does not say has 500 |
 | **SSH and the terminal** | Allowed or not |
 | **Disk speed, disk operations** | The project's programs wait for the disk, and nobody else does. Reading and writing have the same limit, each for itself |
 | **Network speed** | What the project's programs send to other servers gets slower. The pages of its sites are not in it, as the edge sends them |

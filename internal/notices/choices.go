@@ -18,7 +18,7 @@ import (
 var _ noticev1connect.NoticeServiceHandler = (*Service)(nil)
 
 // choices are the kinds that people can choose, in the order that they see: a
-// customer's people the first four.
+// customer's people the first five.
 var choices = []struct {
 	kind Kind
 	name noticev1.NoticeKind
@@ -26,12 +26,13 @@ var choices = []struct {
 	{Sites, noticev1.NoticeKind_NOTICE_KIND_SITES},
 	{Space, noticev1.NoticeKind_NOTICE_KIND_SPACE},
 	{Limits, noticev1.NoticeKind_NOTICE_KIND_LIMITS},
+	{Mail, noticev1.NoticeKind_NOTICE_KIND_MAIL},
 	{Backups, noticev1.NoticeKind_NOTICE_KIND_BACKUPS},
 	{Servers, noticev1.NoticeKind_NOTICE_KIND_SERVERS},
 	{Updates, noticev1.NoticeKind_NOTICE_KIND_UPDATES},
 }
 
-const customersChoices = 4
+const customersChoices = 5
 
 // Register adds the service to the web API's server.
 func (s *Service) Register(server *connect.Server) {

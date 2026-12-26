@@ -24,6 +24,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/auth"
 	"github.com/yacineoualid/innkeeper/internal/edge/edgeapi"
 	"github.com/yacineoualid/innkeeper/internal/hosting/account"
+	"github.com/yacineoualid/innkeeper/internal/hosting/post"
 	"github.com/yacineoualid/innkeeper/internal/hosting/zone"
 	"github.com/yacineoualid/innkeeper/internal/nodes"
 	"github.com/yacineoualid/innkeeper/internal/store"
@@ -40,6 +41,7 @@ const (
 	kindProject     = "project"
 	kindLimit       = "limit"
 	kindDNSSEC      = "dnssec"
+	kindMail        = "mail"
 )
 
 var alertKinds = map[string]monitorv1.AlertKind{
@@ -47,6 +49,7 @@ var alertKinds = map[string]monitorv1.AlertKind{
 	kindServer: monitorv1.AlertKind_ALERT_KIND_SERVER, kindCertificate: monitorv1.AlertKind_ALERT_KIND_CERTIFICATE,
 	kindSite: monitorv1.AlertKind_ALERT_KIND_SITE, kindProject: monitorv1.AlertKind_ALERT_KIND_PROJECT,
 	kindLimit: monitorv1.AlertKind_ALERT_KIND_LIMIT, kindDNSSEC: monitorv1.AlertKind_ALERT_KIND_DNSSEC,
+	kindMail: monitorv1.AlertKind_ALERT_KIND_MAIL,
 }
 
 const (
@@ -219,6 +222,9 @@ func (s *Service) look(ctx context.Context, q *db.Queries, now time.Time) (map[a
 	if err := lookAtSignatures(ctx, q, found); err != nil {
 		return nil, nil, err
 	}
+	if err := lookAtMail(ctx, q, found, there, silent, now); err != nil {
+		return nil, nil, err
+	}
 	return found, silent, s.lookAtCertificates(ctx, q, found, silent, now)
 }
 
@@ -298,6 +304,7 @@ func lookAtLimits(ctx context.Context, q *db.Queries, found map[about]finding, t
 		say(r.VisitorsRefused, "a visitor read that its site is busy", "%d visitors read that its site is busy")
 		say(r.ProgramsEnded, "a program was ended because its memory was used up", "%d programs were ended because its memory was used up")
 		say(r.ConnectionsRefused, "a connection to its databases was refused", "%d connections to its databases were refused")
+		say(r.RecipientsRefused, "a recipient of its mail had to wait", "%d recipients of its mail had to wait")
 		found[about{kind: kindLimit, subject: r.Name, node: r.NodeID, project: r.ID}] = finding{
 			wrong: true, summary: fmt.Sprintf("the project %s reached its limits: within a day, %s", r.Name, strings.Join(what, ", and ")),
 		}
@@ -327,6 +334,60 @@ func lookAtSignatures(ctx context.Context, q *db.Queries, found map[about]findin
 		}
 	}
 	return nil
+}
+
+// lookAtMail finds the senders that a server stopped, as they behaved like a spammer
+// (ADR-0038, decision 11).
+func lookAtMail(ctx context.Context, q *db.Queries, found map[about]finding, there, silent map[uuid.UUID]bool, now time.Time) error {
+	servers, err := q.ListLiveNodeObjects(ctx, post.ServerKind)
+	if err != nil {
+		return err
+	}
+	for _, s := range servers {
+		r := &agentv1.MailServerReport{}
+		if !there[s.NodeID] || silent[s.NodeID] || len(s.Report) == 0 || proto.Unmarshal(s.Report, r) != nil || len(r.GetStops()) == 0 {
+			continue
+		}
+		projects, err := q.MailProjectsOnNode(ctx, s.NodeID)
+		if err != nil {
+			return err
+		}
+		ids := map[string]uuid.UUID{}
+		for _, p := range projects {
+			ids[p.Name] = p.ID
+		}
+		gone, err := q.MailLetGoOnNode(ctx, db.MailLetGoOnNodeParams{NodeID: s.NodeID, Since: now.Add(-post.LetGoFor)})
+		if err != nil {
+			return err
+		}
+		for _, stop := range r.GetStops() {
+			id, ok := ids[stop.GetAccount()]
+			if !ok || slices.ContainsFunc(gone, func(g db.MailLetGoOnNodeRow) bool { return g.StopID.String() == stop.GetId() }) {
+				continue
+			}
+			who := "the mailbox " + stop.GetSender()
+			if stop.GetMailboxId() == "" {
+				who = "the project " + stop.GetSender() + " with its sites and apps"
+			}
+			found[about{kind: kindMail, subject: plain(stop.GetSender()), node: s.NodeID, project: id}] = finding{
+				wrong: true, grave: true, summary: who + " cannot send mail for now: " + whyStopped(stop),
+			}
+		}
+	}
+	return nil
+}
+
+// whyStopped says how a sender behaved like a spammer, within an hour.
+func whyStopped(s *agentv1.MailStop) string {
+	switch s.GetReason() {
+	case agentv1.MailStopReason_MAIL_STOP_REASON_NOBODY_THERE:
+		return fmt.Sprintf("within an hour, %d of the %d addresses that it wrote to did not exist", s.GetRefused(), s.GetRecipients())
+	case agentv1.MailStopReason_MAIL_STOP_REASON_SPAM:
+		return fmt.Sprintf("within an hour, %d of its %d messages looked like spam", s.GetSpam(), s.GetMessages())
+	case agentv1.MailStopReason_MAIL_STOP_REASON_NETWORKS:
+		return fmt.Sprintf("within an hour, it was used from %d networks, so others know its password", s.GetNetworks())
+	}
+	return "it behaved like a spammer"
 }
 
 // sizeText writes a number of bytes as people read it, such as "10 GiB".

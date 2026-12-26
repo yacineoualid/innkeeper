@@ -93,6 +93,7 @@ const kinds: Record<AlertKind, string> = {
   [AlertKind.PROJECT]: "Disk space",
   [AlertKind.LIMIT]: "Limit reached",
   [AlertKind.DNSSEC]: "Domain not found",
+  [AlertKind.MAIL]: "Mail stopped",
 };
 
 /** What an alert is about, in a word or two. */

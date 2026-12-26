@@ -84,6 +84,7 @@ const (
 	Backups Kind = "backups"
 	Servers Kind = "servers"
 	Updates Kind = "updates"
+	Mail    Kind = "mail"
 )
 
 // Person is somebody who can be written to.

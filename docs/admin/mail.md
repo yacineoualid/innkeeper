@@ -115,7 +115,7 @@ The server's page in the console has a card **Mail**. It says how many messages 
 ## What is sent
 
 - **From a mailbox**, one can write as that mailbox and as the addresses that lead to it, and as nobody else. From where somebody wrote is left out.
-- **Each mailbox and each project can write to 500 recipients an hour.** For newsletters, use a service that is made for them.
+- **Each mailbox can write to so many recipients an hour, and all sites and apps of a project together to as many.** How many is in the project's [plan](plans.md): 500 if it does not say. For newsletters, use a service that is made for them.
 - **It goes out over IPv4.**
 
 ### From sites and apps
@@ -133,6 +133,28 @@ The project needs a domain under **Email** first, whether it has mailboxes or no
 **A site can write from any address of the project's domains.** Contact forms like to send as the visitor, which no big provider takes any more. Innkeeper turns that round: the mail goes out as *"Anna via example.com"* from an address of the project, with Anna under *Reply-To*. So it arrives, and an answer goes to her.
 
 A site that sends as a mailbox, with its address and a password, can do that too, like any mail program.
+
+### Who behaves like a spammer is stopped
+
+All projects share the good name of the server's address. One site that is broken into can have everybody's mail refused for weeks. So Innkeeper stops a mailbox, or the sites and apps of a project, at once if one of these is true within an hour:
+
+| | |
+|---|---|
+| **Nobody is there** | At least 30 of the addresses that it wrote to do not exist, and they are a third of all. That is what an old list of addresses looks like |
+| **It looks like spam** | At least 20 of its messages to other servers look like spam, and they are half of all |
+| **Too many places** | A mailbox is used from more than 20 networks. Others know its password |
+
+**Whoever is stopped still gets mail, and cannot send.** What still waited for others is held back. The project's owners and the staff get an email, and the project's page **Email** says what was seen, with examples.
+
+**What to do:**
+
+1. Find out what sent it: a site that somebody broke into, a form that robots fill in, or a mail program with an old list.
+2. Take back all passwords of a stolen mailbox, and add new ones. Innkeeper asks for that before it can send again.
+3. Choose **Let it send again**. What was held back is deleted, unless you choose to send it, too.
+
+You can do so at any time. A customer can once a day for each mailbox, and then has to ask you.
+
+A newsletter to people who want it shows none of these signs. If a sender is stopped all the same, its list has too many old addresses.
 
 ### Through a relay
 
@@ -152,6 +174,8 @@ A sending service, such as Mailgun or Amazon SES, or the server of your provider
 | "there is no certificate for … yet" | The server's name has to lead to the server, and port 80 has to be open. Until then, mail programs warn of the server |
 | A mail program says that the password is wrong | The user name is the whole address. Add a new password under **Passwords** |
 | Your mail arrives as spam | Look at the records first: all four have to be **Found**. Then test with [mail-tester.com](https://www.mail-tester.com). The address of a new server has no good name yet, which takes some weeks |
+| Mail is refused with "cannot send mail for now" | The sender was stopped, as it [behaved like a spammer](#who-behaves-like-a-spammer-is-stopped). The page **Email** says why |
+| A mail program says "has written to … in an hour, which is the most" | It tries again by itself. More an hour is in the project's [plan](plans.md) |
 | A site's mail is refused with "may not send mail" | Its project has no domain under **Email** yet |
 | A mail program cannot connect at all, but others can | Its address may be banned after wrong passwords: look at [Guard](guard.md) |
 | Your mail does not arrive | `mailq` on the server shows what waits, and why. "Connection timed out" to many servers means that port 25 is closed |

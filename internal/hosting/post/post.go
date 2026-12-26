@@ -67,6 +67,9 @@ const (
 	LearnedEnough = 200
 )
 
+// LetGoFor is for how long a server is told that somebody ended a stop of its.
+const LetGoFor = 7 * 24 * time.Hour
+
 // nameForm is what may be before the @ of an address here. Others elsewhere may
 // have more.
 var nameForm = regexp.MustCompile(`^[a-z0-9]+(['._-]+[a-z0-9]+)*$`)

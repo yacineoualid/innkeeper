@@ -43,10 +43,10 @@ With Rspamd 4.3 on Ubuntu 24.04 and AlmaLinux 9 ([`spikes/spam`](../../spikes/sp
 10. **How many recipients an hour** a project's programs and each of its mailboxes can write to is in the plan: 100, 300 and 1,000 in those that Innkeeper makes. 500 stays the limit without a plan.
 11. **A sender that behaves like a spammer is stopped** (Q2). Three things show it:
     - others refuse a third of all recipients, and at least 30, within an hour. That is what an old list of addresses looks like;
-    - at least 20 messages within an hour look like spam to Rspamd, and they are at least half;
+    - at least 20 messages within an hour look like spam to Rspamd, and they are at least half. Only those to other servers count: a form that robots fill in, and that writes to the site's own mailbox, does no harm;
     - a mailbox sends from more than 20 networks within an hour. That is a stolen password.
 
-    A stopped mailbox or project can receive, and cannot send. What still waits for others is held back. Its owner and the staff get an email that says why, with examples.
+    The server decides that by itself, from its own logs, so that it also does so while the control plane is away. A stopped mailbox or project can receive, and cannot send. What still waits for others is held back. Its owner and the staff get an email that says why, with examples.
 12. **Letting it send again is one click**, for the staff at any time, and for the customer once a day. Before a stolen mailbox can, it needs new passwords.
 13. **Reaching the limit is not a reason to stop**, but the owner hears of it, as with other limits (ADR-0035).
 

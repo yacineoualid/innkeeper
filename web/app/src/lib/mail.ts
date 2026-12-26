@@ -9,6 +9,8 @@ import {
   MailState,
   MailUse,
   SpamLevel,
+  type StoppedSender,
+  StopReason,
 } from "@innkeeper/api";
 import type { Tone } from "@innkeeper/ui";
 
@@ -176,4 +178,35 @@ export function describeLearned(spam: bigint, good: bigint, enough: number): str
   return spam >= enough && good >= enough
     ? `It learned from ${messages} that people moved into Junk or out of it.`
     : `It learned from ${messages} that people moved into Junk or out of it, and uses that from ${enough} of each on.`;
+}
+
+/** Why a sender was stopped, and what helps. */
+export function describeStop(
+  s: Pick<
+    StoppedSender,
+    "reason" | "refused" | "recipients" | "spam" | "messages" | "networks" | "mailboxId"
+  >,
+): { what: string; help: string } {
+  const n = (of: number) => of.toLocaleString("en");
+  switch (s.reason) {
+    case StopReason.NOBODY_THERE:
+      return {
+        what: `Within an hour, ${n(s.refused)} of the ${n(s.recipients)} addresses that it wrote to did not exist.`,
+        help: "An old list of addresses does that, and so does a site that somebody broke into. Find out what wrote to them, and stop that first.",
+      };
+    case StopReason.SPAM:
+      return {
+        what: `Within an hour, ${n(s.spam)} of its ${n(s.messages)} messages looked like spam.`,
+        help: s.mailboxId
+          ? "Most likely somebody else knows a password of the mailbox."
+          : "Look for a form that robots fill in, or a site that somebody broke into, and stop that first.",
+      };
+    case StopReason.NETWORKS:
+      return {
+        what: `Within an hour, it was used from ${n(s.networks)} networks.`,
+        help: "Nobody travels that fast: others know a password of the mailbox.",
+      };
+    default:
+      return { what: "It behaved like a spammer.", help: "Ask your host for more." };
+  }
 }

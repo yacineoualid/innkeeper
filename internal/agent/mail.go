@@ -9,7 +9,9 @@ import (
 	"log/slog"
 	"maps"
 	"os"
+	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -54,8 +56,10 @@ type mailServer interface {
 // of it looked at.
 type mail struct {
 	server mailServer
-	// look keeps the spam filter; nil in tests without one.
+	// look keeps the spam filter, and senders watches who sends; nil in tests
+	// without them.
 	look    *lookout
+	senders *senders
 	objects func(kind string) []*agentv1.DesiredObject
 	requeue func(kind, id string)
 	log     *slog.Logger
@@ -69,17 +73,18 @@ type mail struct {
 	uses map[string]*agentv1.MailDomainReport
 }
 
-func newMail() *mail {
+func newMail(stateDir string) *mail {
 	var o OSRelease
 	if b, err := os.ReadFile("/etc/os-release"); err == nil {
 		o = parseOSRelease(string(b))
 	}
 	m := &mail{
-		server: mailserver.New(mailserver.OS{ID: o.ID, IDLike: o.IDLike, VersionID: o.VersionID}, webstack.ExecRunner{}),
-		look:   newLookout(spamfilter.New(spamfilter.OS{ID: o.ID, IDLike: o.IDLike, VersionID: o.VersionID, Codename: o.VersionCodename}, webstack.ExecRunner{}), slog.Default()),
-		log:    slog.Default(), now: time.Now, uses: map[string]*agentv1.MailDomainReport{},
+		server:  mailserver.New(mailserver.OS{ID: o.ID, IDLike: o.IDLike, VersionID: o.VersionID}, webstack.ExecRunner{}),
+		look:    newLookout(spamfilter.New(spamfilter.OS{ID: o.ID, IDLike: o.IDLike, VersionID: o.VersionID, Codename: o.VersionCodename}, webstack.ExecRunner{}), slog.Default()),
+		senders: newSenders(filepath.Join(stateDir, stopsFile)),
+		log:     slog.Default(), now: time.Now, uses: map[string]*agentv1.MailDomainReport{},
 	}
-	m.look.changed = m.again
+	m.look.changed, m.senders.changed, m.senders.whose = m.again, m.again, m.whose
 	return m
 }
 
@@ -144,7 +149,7 @@ func (m *mail) settings() (s mailserver.Settings, ok bool) {
 			s.Relay = &mailserver.Relay{Host: r.GetHost(), Port: r.GetPort(), User: r.GetUser(), Password: r.GetPassword().GetValue()}
 		}
 		for _, p := range spec.GetProjects() {
-			s.Projects = append(s.Projects, maild.Project{Name: p.GetAccount(), UID: p.GetUid()})
+			s.Projects = append(s.Projects, maild.Project{Name: p.GetAccount(), UID: p.GetUid(), Hourly: int(p.GetRecipientsAnHour())})
 		}
 	}
 	for _, o := range m.desired(post.DomainKind) {
@@ -153,6 +158,11 @@ func (m *mail) settings() (s mailserver.Settings, ok bool) {
 		}
 		if d, err := mailDomain(o); err == nil {
 			s.Domains = append(s.Domains, d)
+		}
+	}
+	if m.senders != nil {
+		for _, stop := range m.senders.stopped(nil) {
+			s.Stopped = append(s.Stopped, stop.GetSender())
 		}
 	}
 	slices.SortFunc(s.Domains, func(a, b mailserver.Domain) int { return compare(a.Name, b.Name) })
@@ -180,6 +190,33 @@ func mailRoutes(objects func(kind string) []*agentv1.DesiredObject) []edgeapi.Ro
 	return out
 }
 
+// whose returns the project of a sender, and of a mailbox its ID, for senders.
+func (m *mail) whose(sender string) (project, mailbox string) {
+	name, domain, isBox := strings.Cut(sender, "@")
+	if !isBox {
+		for _, o := range m.desired(post.ServerKind) {
+			for _, p := range o.GetMailServer().GetProjects() {
+				if !o.GetDeleted() && p.GetAccount() == sender {
+					return sender, ""
+				}
+			}
+		}
+		return "", ""
+	}
+	for _, o := range m.desired(post.DomainKind) {
+		d := o.GetMailDomain()
+		if o.GetDeleted() || d.GetName() != domain {
+			continue
+		}
+		for _, b := range d.GetMailboxes() {
+			if b.GetName() == name {
+				return d.GetAccount(), b.GetId()
+			}
+		}
+	}
+	return "", ""
+}
+
 func (m *mail) Apply(ctx context.Context, obj *agentv1.DesiredObject) Result {
 	domain := obj.GetMailDomain() != nil
 	if domain {
@@ -204,20 +241,25 @@ func (m *mail) Apply(ctx context.Context, obj *agentv1.DesiredObject) Result {
 	}
 	r := ready()
 	if !domain {
-		// Its domains are well without these.
+		// Its domains are well without the certificate and the filter.
+		report := &agentv1.MailServerReport{}
 		if err != nil {
 			r = degraded("NoCertificate", err.Error())
 		}
 		if m.look != nil {
 			var trouble string
-			if trouble, r.MailServer = m.look.set(s.Look); trouble != "" {
-				report := r.MailServer
-				if r = degraded("SpamFilter", trouble); err != nil {
-					r = degraded("NoCertificate", err.Error()+". "+trouble)
+			if trouble, report = m.look.set(s.Look); trouble != "" {
+				if err != nil {
+					r.Message += ". " + trouble
+				} else {
+					r = degraded("SpamFilter", trouble)
 				}
-				r.MailServer = report
 			}
 		}
+		if m.senders != nil {
+			report.Stops = m.senders.stopped(obj.GetMailServer().GetLetGo())
+		}
+		r.MailServer = report
 	}
 	if domain {
 		if bad := m.atEdge(ctx); bad != nil {
@@ -296,6 +338,9 @@ func (m *mail) count(obj *agentv1.DesiredObject) *agentv1.MailDomainReport {
 func (m *mail) background(ctx context.Context) {
 	if m.look != nil {
 		go m.look.run(ctx)
+	}
+	if m.senders != nil {
+		go m.senders.run(ctx)
 	}
 	var counted, purged time.Time
 	for {

@@ -36,6 +36,12 @@
 #       Junk and is not passed on, the mailbox does not take mail from pest.iktest and
 #       always takes that of one@far.iktest, the spam filter learns from what is moved,
 #       and without it mail still comes in
+#   post.sh post-spammer NAME UID DOMAIN BOX PASSWORD
+#       the project writes to 45 addresses that do not exist, and is stopped: what waits
+#       is held back, the mailbox still sends, and mail still comes in
+#   post.sh post-freed NAME UID DOMAIN sent|deleted
+#       somebody let the project go: it sends again, and what was held back went on, or
+#       is deleted
 #   post.sh post-php NAME UID DOMAIN SITE-DOMAIN FOLDER
 #       PHP's mail() works in the site whose files are in FOLDER
 #   post.sh post-container NAME UID DOMAIN APP SERVICE
@@ -72,7 +78,7 @@ state=/var/tmp/ik-server-checks/post
 world=/var/tmp/ik-server-checks/dns/world
 pebble_root=/var/tmp/ik-server-checks/acme/root.pem
 # As in dns.sh.
-server=192.0.2.10 provider=198.18.53.55 visitor=198.18.53.80 copy=198.18.53.90
+server=192.0.2.10 provider=198.18.53.55 visitor=198.18.53.80 copy=198.18.53.90 away=198.18.53.99
 host=host1.example.com
 ports="25 465 587 993 995"
 # How the mailbox was before a backup, and before its project went.
@@ -164,6 +170,9 @@ post_world() {
 		old far.iktest MX 10 mail.far.iktest
 		old mail.far.iktest A $provider
 		old far.iktest A $visitor
+		lead away.iktest ns1.old.iktest ns2.old.iktest
+		old away.iktest MX 10 mail.away.iktest
+		old mail.away.iktest A $away
 		old far.iktest TXT v=spf1 ip4:$visitor -all
 		back $visitor far.iktest
 	W
@@ -464,6 +473,48 @@ s.shutdown(socket.SHUT_WR); s.recv(10)' "$to" || true
 	within 60 filter_knows || fail "the spam filter does not come back"
 }
 
+# queued ADDRESS: in which of Postfix's queues the message to this address is.
+queued() { postqueue -j | python3 -I -c 'import json,sys
+for l in sys.stdin:
+    m = json.loads(l)
+    if any(r["address"] == sys.argv[1] for r in m["recipients"]): print(m["queue_name"])' "$1"; }
+
+post_spammer() {
+	(($# == 3)) || usage
+	local domain=$1 user="$2@$1" password=$3 out="" i
+	sends() { message "$name@$domain" "$1" "from the project" | as_project /usr/libexec/innkeeper/sendmail -i "$1" 2>&1; }
+	sends waits@away.iktest >/dev/null || fail "the project cannot send"
+	# shellcheck disable=SC2317 # within calls it
+	waits() { [[ $(queued waits@away.iktest) == deferred ]]; }
+	if within 60 waits; then ok "a message waits for a server that is away"; else fail "the message to a server that is away is in the queue ${out:-$(queued waits@away.iktest)}"; fi
+	for ((i = 0; i < 45; i++)); do sends "nobody$i@far.iktest" >/dev/null || break; done
+	ok "the project wrote to $i addresses that do not exist"
+	# shellcheck disable=SC2317 # within calls it
+	stopped() { ! out=$(sends olga@far.iktest) && [[ $out == *"554 5.7.1 $name cannot send mail for now"* ]]; }
+	if within 60 stopped; then ok "it is stopped: $out"; else fail "it can still send: ${out:-nothing is said}; $(journalctl -u innkeeperd -n 50 --no-pager | grep -i spammer | tail -2)"; fi
+	# shellcheck disable=SC2317 # within calls it
+	held() { [[ $(queued waits@away.iktest) == hold ]]; }
+	if within 60 held; then ok "what waited is held back"; else fail "what waited is in the queue $(queued waits@away.iktest)"; fi
+	says "the mailbox still sends" taken "$(message "$user" olga@far.iktest "not stopped" | program "$user" "$password" send 465 "$user" olga@far.iktest)"
+	says "and mail still comes in" taken "$(writes x@far.iktest "$user" "not stopped")"
+}
+
+post_freed() {
+	(($# == 2)) || usage
+	local out=""
+	# shellcheck disable=SC2317 # within calls it
+	sends() { out=$(message "$name@$1" olga@far.iktest "free again" | as_project /usr/libexec/innkeeper/sendmail -i olga@far.iktest 2>&1); }
+	if within 60 sends "$1" && within 30 arrived "free again"; then ok "the project sends again"; else fail "the project still cannot send: $out"; fi
+	case $2 in
+	deleted) says "what was held back" "" "$(queued waits@away.iktest)" ;;
+	sent) says "what was held back" "[!h]*" "$(queued waits@away.iktest)" ;;
+	esac
+	postqueue -j | python3 -I -c 'import json,sys
+for l in sys.stdin:
+    m = json.loads(l)
+    if any(r["address"] == "waits@away.iktest" for r in m["recipients"]): print(m["queue_id"])' | xargs -r -n1 postsuper -d >/dev/null 2>&1 || true
+}
+
 post_php() {
 	(($# == 3)) || usage
 	local domain=$1 site=$2 file="$3/mail-check.php" out
@@ -631,6 +682,8 @@ post-forward) post_forward "$@" ;;
 post-projects) post_projects "$@" ;;
 post-attacks) post_attacks "$@" ;;
 post-spam) post_spam "$@" ;;
+post-spammer) post_spammer "$@" ;;
+post-freed) post_freed "$@" ;;
 post-php) post_php "$@" ;;
 post-container) post_container "$@" ;;
 post-relay) post_relay "$@" ;;

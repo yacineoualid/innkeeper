@@ -67,6 +67,9 @@ type metrics struct {
 	// full returns the projects whose connections to a database server were all in
 	// use since the last call, by name; nil where that is not looked at.
 	full func() map[string]fullShare
+	// waited returns how many recipients of each project had to wait since the last
+	// call, by name; nil where nobody sends mail.
+	waited func() map[string]uint64
 
 	mu      sync.Mutex
 	unsent  []*agentv1.MetricsSample
@@ -170,6 +173,10 @@ func (m *metrics) take(ctx context.Context) []*agentv1.SiteSample {
 	if m.full != nil {
 		full = m.full()
 	}
+	var waited map[string]uint64
+	if m.waited != nil {
+		waited = m.waited()
+	}
 	if !ok || s.Took < leastMeasured {
 		return sites
 	}
@@ -186,13 +193,13 @@ func (m *metrics) take(ctx context.Context) []*agentv1.SiteSample {
 		// Files take space also when nothing of the project runs.
 		p, runs := s.Projects[uid]
 		use, counted := disk[uid]
-		if !runs && !counted {
+		name := who[uid].name
+		if !runs && !counted && waited[name] == 0 {
 			continue
 		}
-		name := who[uid].name
 		ps := &agentv1.ProjectSample{
 			AccountId: who[uid].id, Slowed: durationpb.New(p.Slowed), ProgramsEnded: upTo32(p.Ended), ProgramsRefused: upTo32(p.Refused),
-			VisitorsRefused: upTo32(busy[name]), ConnectionsFull: durationpb.New(min(full[name].last, s.Took)), ConnectionsRefused: upTo32(full[name].refused), NetworkSentBytes: sent[uid],
+			VisitorsRefused: upTo32(busy[name]), ConnectionsFull: durationpb.New(min(full[name].last, s.Took)), ConnectionsRefused: upTo32(full[name].refused), NetworkSentBytes: sent[uid], RecipientsRefused: upTo32(waited[name]),
 			Cpu: durationpb.New(p.CPU), MemoryBytes: p.Memory, Processes: upTo32(p.Processes),
 			DiskReadBytes: p.DiskRead, DiskWrittenBytes: p.DiskWritten,
 		}

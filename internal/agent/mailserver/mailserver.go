@@ -99,8 +99,11 @@ type Settings struct {
 	Relay    *Relay
 	Projects []maild.Project
 	Domains  []Domain
-	// Look says that Rspamd looks at what comes in.
+	// Look says that Rspamd looks at what comes in, and at what goes out.
 	Look bool
+	// Stopped are the mailboxes, by their addresses, and the projects, by their
+	// names, that cannot send for now.
+	Stopped []string
 }
 
 // Relay is another server that takes all mail that goes out.
@@ -181,7 +184,7 @@ func (d Domain) Check() error {
 
 // known is what ik-mail gets.
 func (s Settings) known() maild.World {
-	w := maild.World{Host: s.Host, Contact: s.Contact, Seal: s.Seal, Projects: s.Projects, Look: s.Look}
+	w := maild.World{Host: s.Host, Contact: s.Contact, Seal: s.Seal, Projects: s.Projects, Look: s.Look, Stopped: s.Stopped}
 	for _, d := range s.Domains {
 		in := maild.Domain{Name: d.Name, Project: d.Account, Receives: d.Receives, Forwards: d.Forwards, Rest: d.Rest, Selector: d.Selector, Key: d.Key}
 		for _, b := range d.Boxes {
