@@ -110,7 +110,9 @@ visit() {
 # secret_places SECRET: the files of the server and the journal that have it.
 # webhome is the web servers' view of the homes, so the same files again.
 secret_places() {
-	grep -rlF --exclude-dir=webhome -- "$1" /etc/innkeeper /etc/systemd/system /var/lib/innkeeper /run/innkeeper /run/systemd 2>/dev/null || true
+	# webhome and backuphome are the homes themselves, as Apache, the backups and the look for
+	# harmful files see them: backup.sh checks that no project gets there.
+	grep -rlF --exclude-dir=webhome --exclude-dir=backuphome -- "$1" /etc/innkeeper /etc/systemd/system /var/lib/innkeeper /run/innkeeper /run/systemd 2>/dev/null || true
 	if journalctl -q -b --no-pager 2>/dev/null | grep -qF -- "$1"; then echo "the journal"; fi
 }
 
