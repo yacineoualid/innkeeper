@@ -368,6 +368,17 @@ type MailDomain struct {
 	DeletedAt    *time.Time
 }
 
+type MailLetGo struct {
+	StopID    uuid.UUID
+	NodeID    uuid.UUID
+	AccountID uuid.UUID
+	Sender    string
+	SendHeld  bool
+	ByStaff   bool
+	LetGoBy   *uuid.UUID
+	At        time.Time
+}
+
 type MailPassword struct {
 	ID        uuid.UUID
 	MailboxID uuid.UUID
@@ -571,6 +582,7 @@ type ProjectSample struct {
 	ConnectionsFull    int64
 	ConnectionsRefused int64
 	NetworkSent        int64
+	RecipientsRefused  int64
 }
 
 type RecoveryKey struct {

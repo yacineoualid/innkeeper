@@ -56,6 +56,7 @@ const (
 	ActionMailboxCreated        = "mail.mailbox_created"
 	ActionMailboxChanged        = "mail.mailbox_changed"
 	ActionMailboxRemoved        = "mail.mailbox_removed"
+	ActionSenderLetGo           = "mail.sender_let_go"
 	ActionMailPasswordAdded     = "mail.password_added"
 	ActionMailPasswordRemoved   = "mail.password_removed"
 	ActionMailAddressSaved      = "mail.address_saved"

@@ -294,6 +294,57 @@ func (q *Queries) InsertZoneMail(ctx context.Context, arg InsertZoneMailParams) 
 	return err
 }
 
+const letGoByCustomerSince = `-- name: LetGoByCustomerSince :one
+SELECT EXISTS (SELECT 1 FROM mail_let_go WHERE account_id = $1 AND sender = $2 AND NOT by_staff AND at >= $3)
+`
+
+type LetGoByCustomerSinceParams struct {
+	AccountID uuid.UUID
+	Sender    string
+	Since     time.Time
+}
+
+// Whether somebody who is not on the staff let a sender go since some time.
+func (q *Queries) LetGoByCustomerSince(ctx context.Context, arg LetGoByCustomerSinceParams) (bool, error) {
+	row := q.db.QueryRow(ctx, letGoByCustomerSince, arg.AccountID, arg.Sender, arg.Since)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
+const letMailGo = `-- name: LetMailGo :execrows
+INSERT INTO mail_let_go (stop_id, node_id, account_id, sender, send_held, by_staff, let_go_by, at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT DO NOTHING
+`
+
+type LetMailGoParams struct {
+	StopID    uuid.UUID
+	NodeID    uuid.UUID
+	AccountID uuid.UUID
+	Sender    string
+	SendHeld  bool
+	ByStaff   bool
+	LetGoBy   *uuid.UUID
+	Now       time.Time
+}
+
+func (q *Queries) LetMailGo(ctx context.Context, arg LetMailGoParams) (int64, error) {
+	result, err := q.db.Exec(ctx, letMailGo,
+		arg.StopID,
+		arg.NodeID,
+		arg.AccountID,
+		arg.Sender,
+		arg.SendHeld,
+		arg.ByStaff,
+		arg.LetGoBy,
+		arg.Now,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const listMailDomains = `-- name: ListMailDomains :many
 
 SELECT m.id, m.account_id, m.name, m.leads, m.found_servers, m.looked_at, m.rest, m.selector, m.public_key, m.private_key, m.generation, m.created_by, m.created_at, m.updated_at, m.removed_at, m.deleted_at, COALESCE(o.state, '')::text AS state, COALESCE(o.message, '')::text AS message,
@@ -658,6 +709,51 @@ func (q *Queries) MailLeadsTo(ctx context.Context, arg MailLeadsToParams) ([][]s
 	return items, nil
 }
 
+const mailLetGoOnNode = `-- name: MailLetGoOnNode :many
+SELECT stop_id, sender, send_held, by_staff, at FROM mail_let_go WHERE node_id = $1 AND at >= $2 ORDER BY at, stop_id
+`
+
+type MailLetGoOnNodeParams struct {
+	NodeID uuid.UUID
+	Since  time.Time
+}
+
+type MailLetGoOnNodeRow struct {
+	StopID   uuid.UUID
+	Sender   string
+	SendHeld bool
+	ByStaff  bool
+	At       time.Time
+}
+
+// The stops of a server's senders that somebody ended lately. By then, the server
+// knows of the older ones.
+func (q *Queries) MailLetGoOnNode(ctx context.Context, arg MailLetGoOnNodeParams) ([]MailLetGoOnNodeRow, error) {
+	rows, err := q.db.Query(ctx, mailLetGoOnNode, arg.NodeID, arg.Since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []MailLetGoOnNodeRow{}
+	for rows.Next() {
+		var i MailLetGoOnNodeRow
+		if err := rows.Scan(
+			&i.StopID,
+			&i.Sender,
+			&i.SendHeld,
+			&i.ByStaff,
+			&i.At,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const mailNameTaken = `-- name: MailNameTaken :one
 SELECT EXISTS (SELECT 1 FROM mailboxes b WHERE b.domain_id = $1 AND b.name = $2) AS mailbox,
     EXISTS (SELECT 1 FROM mail_addresses a WHERE a.domain_id = $1 AND a.name = $2) AS address
@@ -738,10 +834,11 @@ func (q *Queries) MailPasswordsOfDomains(ctx context.Context, domains []uuid.UUI
 }
 
 const mailProjectsOnNode = `-- name: MailProjectsOnNode :many
-SELECT name, uid FROM hosting_accounts WHERE node_id = $1 AND removed_at IS NULL ORDER BY uid
+SELECT id, name, uid FROM hosting_accounts WHERE node_id = $1 AND removed_at IS NULL ORDER BY uid
 `
 
 type MailProjectsOnNodeRow struct {
+	ID   uuid.UUID
 	Name string
 	Uid  int32
 }
@@ -756,7 +853,7 @@ func (q *Queries) MailProjectsOnNode(ctx context.Context, nodeID uuid.UUID) ([]M
 	items := []MailProjectsOnNodeRow{}
 	for rows.Next() {
 		var i MailProjectsOnNodeRow
-		if err := rows.Scan(&i.Name, &i.Uid); err != nil {
+		if err := rows.Scan(&i.ID, &i.Name, &i.Uid); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -843,6 +940,23 @@ func (q *Queries) NodeOfMailDomain(ctx context.Context, id uuid.UUID) (uuid.UUID
 	var node_id uuid.UUID
 	err := row.Scan(&node_id)
 	return node_id, err
+}
+
+const oldMailPasswords = `-- name: OldMailPasswords :one
+SELECT count(*) FROM mail_passwords WHERE mailbox_id = $1 AND created_at < $2
+`
+
+type OldMailPasswordsParams struct {
+	MailboxID uuid.UUID
+	Before    time.Time
+}
+
+// How many of a mailbox's passwords are from before some time.
+func (q *Queries) OldMailPasswords(ctx context.Context, arg OldMailPasswordsParams) (int64, error) {
+	row := q.db.QueryRow(ctx, oldMailPasswords, arg.MailboxID, arg.Before)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
 }
 
 const projectMailboxes = `-- name: ProjectMailboxes :many

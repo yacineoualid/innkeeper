@@ -235,7 +235,8 @@ const limitsReached = `-- name: LimitsReached :many
 SELECT m.account_id, COALESCE(sum(m.slowed), 0)::bigint AS slowed, COALESCE(sum(m.programs_ended), 0)::bigint AS programs_ended,
     COALESCE(sum(m.programs_refused), 0)::bigint AS programs_refused, COALESCE(sum(m.visitors_refused), 0)::bigint AS visitors_refused,
     COALESCE(sum(m.connections_full), 0)::bigint AS connections_full,
-    COALESCE(sum(m.connections_refused), 0)::bigint AS connections_refused, COALESCE(sum(m.network_sent), 0)::bigint AS network_sent
+    COALESCE(sum(m.connections_refused), 0)::bigint AS connections_refused, COALESCE(sum(m.network_sent), 0)::bigint AS network_sent,
+    COALESCE(sum(m.recipients_refused), 0)::bigint AS recipients_refused
 FROM project_samples m
 WHERE m.account_id = ANY ($1::uuid[]) AND m.at >= $2
     AND (m.minutes = 60 AND m.at < $3::timestamptz OR m.minutes = 1 AND m.at >= $3)
@@ -257,6 +258,7 @@ type LimitsReachedRow struct {
 	ConnectionsFull    int64
 	ConnectionsRefused int64
 	NetworkSent        int64
+	RecipientsRefused  int64
 }
 
 // What projects reached of their limits since some time: from the hours up to
@@ -280,6 +282,7 @@ func (q *Queries) LimitsReached(ctx context.Context, arg LimitsReachedParams) ([
 			&i.ConnectionsFull,
 			&i.ConnectionsRefused,
 			&i.NetworkSent,
+			&i.RecipientsRefused,
 		); err != nil {
 			return nil, err
 		}
@@ -293,9 +296,9 @@ func (q *Queries) LimitsReached(ctx context.Context, arg LimitsReachedParams) ([
 
 const limitsThatHarmed = `-- name: LimitsThatHarmed :many
 SELECT a.id, a.name, a.node_id, sum(m.programs_ended)::bigint AS programs_ended, sum(m.visitors_refused)::bigint AS visitors_refused,
-    sum(m.connections_refused)::bigint AS connections_refused, max(m.at)::timestamptz AS last_at
+    sum(m.connections_refused)::bigint AS connections_refused, sum(m.recipients_refused)::bigint AS recipients_refused, max(m.at)::timestamptz AS last_at
 FROM project_samples m JOIN hosting_accounts a ON a.id = m.account_id
-WHERE m.minutes = 1 AND m.at >= $1 AND (m.programs_ended > 0 OR m.visitors_refused > 0 OR m.connections_refused > 0)
+WHERE m.minutes = 1 AND m.at >= $1 AND (m.programs_ended > 0 OR m.visitors_refused > 0 OR m.connections_refused > 0 OR m.recipients_refused > 0)
     AND a.removed_at IS NULL
 GROUP BY a.id
 `
@@ -307,6 +310,7 @@ type LimitsThatHarmedRow struct {
 	ProgramsEnded      int64
 	VisitorsRefused    int64
 	ConnectionsRefused int64
+	RecipientsRefused  int64
 	LastAt             time.Time
 }
 
@@ -328,6 +332,7 @@ func (q *Queries) LimitsThatHarmed(ctx context.Context, since time.Time) ([]Limi
 			&i.ProgramsEnded,
 			&i.VisitorsRefused,
 			&i.ConnectionsRefused,
+			&i.RecipientsRefused,
 			&i.LastAt,
 		); err != nil {
 			return nil, err

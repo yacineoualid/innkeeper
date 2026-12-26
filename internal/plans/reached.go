@@ -65,6 +65,7 @@ func ReachedLately(ctx context.Context, q *db.Queries, projects []uuid.UUID, now
 			{planv1.LimitKind_LIMIT_KIND_MEMORY, r.ProgramsEnded > 0},
 			{planv1.LimitKind_LIMIT_KIND_PROCESSES, r.ProgramsRefused > 0},
 			{planv1.LimitKind_LIMIT_KIND_PHP_REQUESTS, r.VisitorsRefused > 0},
+			{planv1.LimitKind_LIMIT_KIND_MAIL_RECIPIENTS, r.RecipientsRefused > 0},
 			{planv1.LimitKind_LIMIT_KIND_DATABASE_CONNECTIONS, r.ConnectionsRefused > 0 || r.ConnectionsFull >= fullLong.Milliseconds()},
 		} {
 			if k.reached {
@@ -97,6 +98,7 @@ func (s *Service) addUse(ctx context.Context, q *db.Queries, id uuid.UUID, uses 
 	out.Reached = &planv1.LimitsReached{
 		Slowed: milliseconds(r.Slowed), ProgramsEnded: natural(r.ProgramsEnded), ProgramsRefused: natural(r.ProgramsRefused),
 		VisitorsRefused: natural(r.VisitorsRefused), ConnectionsFull: milliseconds(r.ConnectionsFull), ConnectionsRefused: natural(r.ConnectionsRefused),
+		RecipientsRefused: natural(r.RecipientsRefused),
 	}
 	month := time.Date(now.UTC().Year(), now.UTC().Month(), 1, 0, 0, 0, 0, time.UTC)
 	if rows, err = reachedSince(ctx, q, []uuid.UUID{id}, month, now); err != nil {

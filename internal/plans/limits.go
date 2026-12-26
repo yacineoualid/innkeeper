@@ -54,7 +54,14 @@ const (
 	// MailDomains are domains with mail here, of which there may be as many, too.
 	MailDomains Kind = "mail_domains"
 	Mailboxes   Kind = "mailboxes"
+	// MailRecipients is to how many recipients an hour a mailbox can write, and as
+	// many the project's programs (ADR-0038, decision 10).
+	MailRecipients Kind = "mail_recipients"
 )
+
+// UsualMailRecipients is what a plan or a project has that does not say. A sender
+// without a limit could spoil the server's good name in an hour.
+const UsualMailRecipients = 500
 
 // rule is what there is to know of a kind.
 type rule struct {
@@ -95,6 +102,7 @@ var rules = []rule{
 	{kind: DirectMail, message: planv1.LimitKind_LIMIT_KIND_DIRECT_MAIL, name: "mail to other servers", none: true, not: "connections to other mail servers"},
 	{kind: DatabaseConnections, message: planv1.LimitKind_LIMIT_KIND_DATABASE_CONNECTIONS, name: "database connections", least: 1, most: 1000},
 	counted(Mailboxes, planv1.LimitKind_LIMIT_KIND_MAILBOXES, "mailbox", "mailboxes"),
+	{kind: MailRecipients, message: planv1.LimitKind_LIMIT_KIND_MAIL_RECIPIENTS, name: "recipients of mail an hour", least: 1, most: 1_000_000},
 }
 
 func counted(k Kind, m planv1.LimitKind, one, some string) rule {
@@ -135,6 +143,14 @@ func (l Limits) with(own Limits) Limits {
 	}
 	maps.Copy(out, own)
 	return out
+}
+
+// full adds what the limits do not say, and is not simply no limit.
+func (l Limits) full() Limits {
+	if _, ok := l[MailRecipients]; !ok {
+		l[MailRecipients] = number(UsualMailRecipients)
+	}
+	return l
 }
 
 // number is a limit for a Limits.
@@ -182,6 +198,9 @@ func parse(in []*planv1.Limit, whole bool) (Limits, error) {
 		if whole && r.always && out[r.kind] == nil {
 			return nil, fmt.Errorf("the limit on %s needs a number", r.name)
 		}
+	}
+	if whole {
+		out.full()
 	}
 	return out, nil
 }
@@ -289,6 +308,9 @@ func limitsOf(ctx context.Context, q *db.Queries, projects []uuid.UUID) (map[uui
 		if r.Own {
 			out[r.AccountID].own[Kind(r.Kind)] = true
 		}
+	}
+	for _, l := range out {
+		l.full()
 	}
 	return out, nil
 }

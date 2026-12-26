@@ -18,6 +18,10 @@ const kinds: Record<NoticeKind, { label: string; hint: string } | undefined> = {
     label: "Limits",
     hint: "One did harm: visitors were turned away, a program was ended, or a database refused a connection. At most once a day.",
   },
+  [NoticeKind.MAIL]: {
+    label: "Mail that is stopped",
+    hint: "A mailbox or a site behaved like a spammer, and cannot send for now.",
+  },
   [NoticeKind.BACKUPS]: { label: "Backups", hint: "One failed, or there was none for a day." },
   [NoticeKind.SERVERS]: {
     label: "Servers",

@@ -797,3 +797,67 @@ func TestSignatureAlert(t *testing.T) {
 	w.minutes(1)
 	w.want("it leads elsewhere")
 }
+
+// TestMailAlert: whoever behaves like a spammer is told of, to its owner and, as the
+// server's good name is theirs, to the staff (ADR-0038, decision 11).
+func TestMailAlert(t *testing.T) {
+	w := newWatched(t)
+	var annas uuid.UUID
+	if err := w.st.Pool().QueryRow(bg, "INSERT INTO organizations (name, kind) VALUES ('Annas', 'customer') RETURNING id").Scan(&annas); err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range []string{
+		"UPDATE hosting_accounts SET customer_id = $1 WHERE id = '" + w.account.String() + "'",
+		`WITH u AS (INSERT INTO users (email, name, webauthn_handle) VALUES ('anna', 'Anna', 'a') RETURNING id)
+			INSERT INTO memberships (user_id, organization_id, role) SELECT id, $1, 'owner' FROM u`,
+	} {
+		if _, err := w.st.Pool().Exec(bg, q, annas); err != nil {
+			t.Fatal(err)
+		}
+	}
+	w.people[annas] = []notices.Person{{Email: "anna", Customer: &annas, Role: auth.CustomerOwner}}
+	report := func(stops ...*agentv1.MailStop) {
+		t.Helper()
+		b, err := proto.Marshal(&agentv1.MailServerReport{Stops: stops})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := w.st.Pool().Exec(bg, `INSERT INTO node_objects (node_id, kind, object_id, revision, generation, spec, state, report)
+			VALUES ($1, 'mail_server', $1, 1, 1, '', 'ready', $2) ON CONFLICT (node_id, kind, object_id) DO UPDATE SET report = excluded.report`, w.node, b); err != nil {
+			t.Fatal(err)
+		}
+	}
+	id := uuid.New()
+	report(
+		&agentv1.MailStop{Id: id.String(), Account: "shop", MailboxId: "b1", Sender: "anna@example.com", Reason: agentv1.MailStopReason_MAIL_STOP_REASON_NETWORKS, Networks: 23},
+		&agentv1.MailStop{Id: uuid.NewString(), Account: "gone", Sender: "gone", Reason: agentv1.MailStopReason_MAIL_STOP_REASON_SPAM},
+	)
+	w.minutes(2)
+	const says = "The mailbox anna@example.com cannot send mail for now: within an hour, it was used from 23 networks, so others know its password"
+	w.want("a stopped mailbox", says+".")
+	var to []string
+	for _, e := range w.emails {
+		to = append(to, e.to)
+		if e.subject != says || !strings.Contains(e.text, "https://panel.test/panel/projects/"+w.account.String()+"/email") || !strings.Contains(e.text, "Give a mailbox new passwords") {
+			t.Errorf("%s got %q: %s", e.to, e.subject, e.text)
+		}
+	}
+	if slices.Sort(to); !slices.Equal(to, []string{"anna", "olive"}) {
+		t.Errorf("told %q", to)
+	}
+	w.emails = nil
+	w.minutes(10)
+	if len(w.emails) != 0 {
+		t.Errorf("told again: %v", w.emails)
+	}
+
+	// Once somebody let it go, it is over, whatever the server still says.
+	if _, err := w.st.Pool().Exec(bg, `INSERT INTO mail_let_go (stop_id, node_id, account_id, sender, send_held, by_staff, at) VALUES ($1, $2, $3, 'anna@example.com', false, true, $4)`,
+		id, w.node, w.account, w.now); err != nil {
+		t.Fatal(err)
+	}
+	w.minutes(2)
+	if open, _ := w.alerts(); len(open) != 0 {
+		t.Errorf("still open: %q", open)
+	}
+}

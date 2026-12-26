@@ -4,6 +4,7 @@ package maild
 
 import (
 	"cmp"
+	"context"
 	"errors"
 	"io"
 	"log/slog"
@@ -40,6 +41,16 @@ type author struct {
 
 func (a author) name() string { return cmp.Or(a.box, a.project, "the server") }
 
+// hourly is to how many recipients an hour somebody can write: as the project's plan
+// has it, each mailbox for itself.
+func (v *view) most(a author) int {
+	project := a.project
+	if _, domain, ok := split(a.box); ok && v.domains[domain] != nil {
+		project = v.domains[domain].Project
+	}
+	return v.hourly[project]
+}
+
 // outgoing is a message that somebody here sends.
 type outgoing struct {
 	f      *filter
@@ -47,10 +58,14 @@ type outgoing struct {
 	view   *view
 	author author
 	from   string // the envelope's sender
-	to     int
-	change change
-	signer *dkim.Signer
-	domain string // for which it is signed
+	// to is how many recipients there are, and away how many of them are on other
+	// servers.
+	to, away int
+	change   change
+	signer   *dkim.Signer
+	domain   string // for which it is signed
+	// text is the message for Rspamd.
+	text spool
 }
 
 func (f *filter) begin(c client) letter { return &unknown{f: f, client: c} }
@@ -128,6 +143,10 @@ func (o *outgoing) sender(address string, macros map[string]string) verdict {
 			return v
 		}
 	}
+	if o.view.stopped[o.author.name()] {
+		o.f.log.Info("a stopped sender wants to send", "sender", o.author.name())
+		return refuse("554 5.7.1 %s cannot send mail for now: the section Email of the panel says why", o.author.name())
+	}
 	if p := o.author.project; p != "" && address != "" && !o.view.owns(p, address) {
 		o.change.sender = o.view.address(p)
 	}
@@ -155,17 +174,19 @@ func (v *view) address(project string) string {
 	return project + "@" + slices.Min(own)
 }
 
-func (o *outgoing) recipient(string) verdict {
+func (o *outgoing) recipient(address string) verdict {
 	if o.author == (author{}) {
 		return goOn // the server's own reports
 	}
-	if !o.f.limits.take(o.author.name()) {
-		if o.to == 0 {
-			o.f.log.Warn("a sender has to wait", "sender", o.author.name())
-		}
-		return refuse("450 4.7.1 %s has written to %d in an hour, which is the most: please try again later", o.author.name(), hourly)
+	most := o.view.most(o.author)
+	if !o.f.limits.take(o.author.name(), most) {
+		o.f.log.Warn("a sender has to wait", "sender", o.author.name(), "project", o.author.project, "mailbox", o.author.box, "most", most)
+		return refuse("450 4.7.1 %s has written to %d in an hour, which is the most: please try again later", o.author.name(), most)
 	}
 	o.to++
+	if _, domain, ok := split(address); ok && !o.view.receives(domain) {
+		o.away++
+	}
 	return goOn
 }
 
@@ -174,6 +195,8 @@ func (o *outgoing) recipient(string) verdict {
 var words = &mime.WordDecoder{CharsetReader: func(string, io.Reader) (io.Reader, error) { return nil, errors.New("unknown letters") }}
 
 func (o *outgoing) head(headers []header) verdict {
+	o.text.over = !o.view.Look || o.author == author{}
+	o.keep(headLines(headers))
 	var from, replyTo string
 	for _, h := range headers {
 		switch {
@@ -296,7 +319,17 @@ func (o *outgoing) sign(as string, headers []header) verdict {
 	return goOn
 }
 
+// keep adds to what Rspamd is shown. Without it, the message goes out all the same.
+func (o *outgoing) keep(text []byte) {
+	if _, err := o.text.Write(text); err != nil {
+		o.f.log.Error("a message goes out unlooked at", "error", err)
+		o.text.drop()
+		o.text.over = true
+	}
+}
+
 func (o *outgoing) body(chunk []byte) error {
+	o.keep(chunk)
 	if o.signer == nil {
 		return nil
 	}
@@ -315,12 +348,35 @@ func (o *outgoing) end(id string) (change, verdict) {
 		_, value, _ := strings.Cut(s.Signature(), ":")
 		o.change.signature = strings.TrimSpace(value)
 	}
+	score, signs := o.look(id)
 	o.f.log.Info("a message goes out", "message", id, "mailbox", o.author.box, "project", o.author.project,
-		"recipients", o.to, "signed", o.domain, "turned", o.change.from != "")
+		"recipients", o.to, "elsewhere", o.away, "signed", o.domain, "turned", o.change.from != "", "client", o.client.from.Addr().String(), "score", score, "signs", signs)
 	return o.change, goOn
 }
 
+// look asks Rspamd how much a message looks like spam; -1 if it does not say. Many
+// that do, from one sender, are a reason to stop it (ADR-0038, decision 11).
+func (o *outgoing) look(id string) (score int, signs string) {
+	if o.text.over {
+		return -1, ""
+	}
+	body, err := o.text.read()
+	if err == nil {
+		var found finding
+		// Who sends is known, so that nothing is held against their address.
+		found, err = o.f.judge.look(context.Background(), map[string]string{
+			"User": o.author.name(), "From": o.from, "Queue-Id": id, "MTA-Name": o.view.Host,
+		}, o.text.size, body)
+		if err == nil {
+			return found.whole(), found.why()
+		}
+	}
+	o.f.log.Warn("a message goes out unlooked at", "message", id, "error", err)
+	return -1, ""
+}
+
 func (o *outgoing) drop() {
+	o.text.drop()
 	if o.signer != nil {
 		_ = o.signer.Close()
 		o.signer = nil

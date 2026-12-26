@@ -179,9 +179,41 @@ func TestIncoming(t *testing.T) {
 	if r.count() != before+1 {
 		t.Errorf("Rspamd was asked %d times", r.count()-before)
 	}
-	p.send(sent{client, "anna@shop.example", "anna@shop.example", []string{"x@far.example"}, "From: anna@shop.example\n\nhi\n"})
-	if r.count() != before+1 {
-		t.Error("Rspamd looks at what goes out")
+}
+
+func TestGoesOut(t *testing.T) {
+	w := world("")
+	w.Look = true
+	w.Stopped = []string{"o'neil@shop.example", "blog"}
+	f := filterOf(t, w)
+	r, j := startRspamd(t)
+	f.judge = j
+	said := &lastLine{}
+	f.log = slog.New(slog.NewTextHandler(said, nil))
+	p := connect(t, f)
+	const client = "203.0.113.5:4000"
+	mine := sent{client, "Anna@shop.example", "anna@shop.example", []string{"x@far.example"}, "From: anna@shop.example\nX-Test: {\"score\":8.7,\"symbols\":{\"URL_BAD\":{\"score\":5}}}\n\nhi\n"}
+	if got := p.send(mine); !strings.HasPrefix(got, "<anna@shop.example>") || strings.Contains(got, HeaderSpam) || !strings.Contains(said.String(), "client=203.0.113.5 score=8 signs=URL_BAD") {
+		t.Errorf("one that looks like spam: %q, and %s", got, said)
+	}
+	q, text := r.last()
+	if q.Header.Get("User") != "anna@shop.example" || q.Header.Get("Ip") != "" || !strings.HasSuffix(text, "}}}\r\n\r\nhi\r\n") {
+		t.Errorf("Rspamd is told %v, %q", q.Header, text)
+	}
+	r.stop()
+	if got := p.send(mine); !strings.HasPrefix(got, "<anna@shop.example>") || !strings.Contains(said.String(), "score=-1") {
+		t.Errorf("without Rspamd: %q, and %s", got, said)
+	}
+	for _, m := range []sent{
+		{client, "o'neil@shop.example", "o'neil@shop.example", nil, "From: o'neil@shop.example\n\nhi\n"},
+		{"127.0.0.1:2", "", "bert@blog.example", nil, "From: bert@blog.example\n\nhi\n"},
+	} {
+		if got := p.send(m); !strings.HasPrefix(got, "y554 5.7.1 ") || !strings.Contains(got, "cannot send mail for now") {
+			t.Errorf("a stopped one: %q", got)
+		}
+	}
+	if got := p.send(sent{client, "bert@blog.example", "bert@blog.example", nil, "From: bert@blog.example\n\nhi\n"}); !strings.HasPrefix(got, "<bert@") {
+		t.Errorf("a mailbox of a project whose programs are stopped: %q", got)
 	}
 }
 
@@ -245,7 +277,7 @@ func TestLearn(t *testing.T) {
 	r, j := startRspamd(t)
 	var uid atomic.Uint32
 	l := &learner{
-		known: filterOf(t, w).known, judge: j, taught: &limits{most: 2, within: 24 * time.Hour},
+		known: filterOf(t, w).known, judge: j, taught: &limits{within: 24 * time.Hour}, most: 2,
 		peer: func(net.Conn) (uint32, error) { return uid.Load(), nil }, log: slog.New(slog.DiscardHandler),
 	}
 	socket := filepath.Join(t.TempDir(), "l")

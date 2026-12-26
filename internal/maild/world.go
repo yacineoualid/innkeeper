@@ -33,14 +33,20 @@ type World struct {
 	// Projects whose programs may send from this server.
 	Projects []Project `json:"projects"`
 	Domains  []Domain  `json:"domains"`
-	// Look says that Rspamd looks at what comes in.
+	// Look says that Rspamd looks at what comes in, and at what goes out.
 	Look bool `json:"look,omitempty"`
+	// Stopped are the mailboxes, by their addresses, and the projects, by their
+	// names, that cannot send for now.
+	Stopped []string `json:"stopped,omitempty"`
 }
 
 // Project may send with its programs, which run as its user.
 type Project struct {
 	Name string `json:"name"`
 	UID  uint32 `json:"uid"`
+	// Hourly is to how many recipients an hour its programs can write, and as many
+	// each of its mailboxes; 0 is no limit.
+	Hourly int `json:"hourly,omitempty"`
 }
 
 // Domain is a domain with mail here.
@@ -73,6 +79,8 @@ type Forward struct {
 type view struct {
 	World
 	projects map[uint32]string
+	hourly   map[string]int // by the project's name
+	stopped  map[string]bool
 	domains  map[string]*domain
 }
 
@@ -84,12 +92,15 @@ type domain struct {
 }
 
 func newView(w World) (*view, error) {
-	v := &view{World: w, projects: map[uint32]string{}, domains: map[string]*domain{}}
+	v := &view{World: w, projects: map[uint32]string{}, hourly: map[string]int{}, stopped: map[string]bool{}, domains: map[string]*domain{}}
 	if w.Host == "" || len(w.Seal) < 16 {
 		return nil, errors.New("maild: the file names no host, or has no seal")
 	}
 	for _, p := range w.Projects {
-		v.projects[p.UID] = p.Name
+		v.projects[p.UID], v.hourly[p.Name] = p.Name, p.Hourly
+	}
+	for _, s := range w.Stopped {
+		v.stopped[s] = true
 	}
 	for _, d := range w.Domains {
 		in := &domain{Domain: d, boxes: map[string]bool{}, forwards: map[string][]string{}}

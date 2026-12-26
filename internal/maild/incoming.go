@@ -3,8 +3,8 @@
 package maild
 
 import (
+	"bytes"
 	"context"
-	"io"
 	"net/mail"
 	"slices"
 	"strconv"
@@ -34,15 +34,20 @@ func (m *incoming) recipient(address string) verdict {
 
 func (m *incoming) head(headers []header) verdict {
 	m.headers = headers
-	for _, h := range headers {
-		if _, err := io.WriteString(&m.text, h.name+": "+strings.ReplaceAll(strings.ReplaceAll(h.value, "\r\n", "\n"), "\n", "\r\n")+"\r\n"); err != nil {
-			return m.unseen(err)
-		}
-	}
-	if _, err := io.WriteString(&m.text, "\r\n"); err != nil {
+	if _, err := m.text.Write(headLines(headers)); err != nil {
 		return m.unseen(err)
 	}
 	return goOn
+}
+
+// headLines is a message's head as it is on the way, with the empty line at its end.
+func headLines(headers []header) []byte {
+	var b bytes.Buffer
+	for _, h := range headers {
+		b.WriteString(h.name + ": " + strings.ReplaceAll(strings.ReplaceAll(h.value, "\r\n", "\n"), "\n", "\r\n") + "\r\n")
+	}
+	b.WriteString("\r\n")
+	return b.Bytes()
 }
 
 func (m *incoming) body(chunk []byte) error {
@@ -141,9 +146,7 @@ func (m *incoming) end(id string) (change, verdict) {
 	body, err := m.text.read()
 	var found finding
 	if err == nil {
-		ctx, cancel := context.WithTimeout(context.Background(), judgeWithin)
-		defer cancel()
-		found, err = m.f.judge.look(ctx, map[string]string{
+		found, err = m.f.judge.look(context.Background(), map[string]string{
 			"IP": m.client.from.Addr().String(), "Hostname": m.client.name, "Helo": m.client.helo, "From": m.from,
 			"Rcpt": strings.Join(m.to[:min(len(m.to), 1)], ""), "Queue-Id": id, "MTA-Name": m.view.Host,
 		}, m.text.size, body)

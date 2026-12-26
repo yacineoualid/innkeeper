@@ -82,7 +82,7 @@ func Run(ctx context.Context, c Config) error {
 		if err != nil {
 			return fmt.Errorf("maild: %w", err)
 		}
-		l := &learner{known: known, judge: j, taught: &limits{most: learnsADay, within: 24 * time.Hour}, peer: peerOf, log: c.Log}
+		l := &learner{known: known, judge: j, taught: &limits{within: 24 * time.Hour}, most: learnsADay, peer: peerOf, log: c.Log}
 		go func() { ended <- serveLearner(ctx, learn, l) }()
 	}
 	go func() { ended <- serveTables(tables, known, c.Log) }()

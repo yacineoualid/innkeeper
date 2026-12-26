@@ -92,6 +92,10 @@ enum LimitKind {
   LIMIT_KIND_DATABASE_CONNECTIONS = 17;
   // Mailboxes of all domains together.
   LIMIT_KIND_MAILBOXES = 18;
+  // To how many recipients an hour each mailbox of the project can write, and as
+  // many the project's programs together (ADR-0038, decision 10). 500 for a plan
+  // or project that does not say.
+  LIMIT_KIND_MAIL_RECIPIENTS = 19;
 }
 
 // Limit is how much there may be of something.
@@ -212,6 +216,9 @@ message LimitsReached {
   uint64 programs_refused = 3;
   // Visitors who read that a site is busy.
   uint64 visitors_refused = 4;
+  // Recipients that had to wait, as a mailbox or the project's programs had written
+  // to as many as they may in an hour.
+  uint64 recipients_refused = 7;
   // For how long all its connections to a database server were in use, and how
   // many more were refused or closed. PostgreSQL does not say what it refuses.
   google.protobuf.Duration connections_full = 5;

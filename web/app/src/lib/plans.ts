@@ -100,6 +100,15 @@ export const limitKinds: LimitInfo[] = [
   count(LimitKind.JOBS, "Scheduled jobs"),
   count(LimitKind.CONTAINER_APPS, "Container apps"),
   count(LimitKind.MAILBOXES, "Mailboxes", "Of all domains together."),
+  {
+    kind: LimitKind.MAIL_RECIPIENTS,
+    label: "Recipients of mail an hour",
+    factor: 1,
+    min: 1,
+    max: 1_000_000,
+    hint: "For each mailbox, and as many for its sites and apps together.",
+    text: (n) => `${n.toLocaleString("en")} an hour`,
+  },
   choice(LimitKind.SSH, "SSH and the terminal"),
   {
     kind: LimitKind.DISK_SPEED,
@@ -167,6 +176,7 @@ export const shareKinds: LimitInfo[] = limitKinds.filter((k) =>
     LimitKind.DISK_SPACE,
     LimitKind.DISK_SPEED,
     LimitKind.NETWORK_SPEED,
+    LimitKind.MAIL_RECIPIENTS,
   ].includes(k.kind),
 );
 
@@ -290,19 +300,19 @@ export const starterPlans: Starter[] = [
   starter(
     "Small",
     "One site, such as a WordPress",
-    ...[100, 1024, 100, 10, 1, 5, 2, 1, 5, 0, 10],
+    ...[100, 1024, 100, 10, 1, 5, 2, 1, 5, 0, 10, 100],
     ...[undefined, 50, 1000, 100, 10, 20, 0],
   ),
   starter(
     "Medium",
     "A few sites and apps",
-    ...[200, 2048, 200, 25, 5, 25, 10, 5, 20, 2, 50],
+    ...[200, 2048, 200, 25, 5, 25, 10, 5, 20, 2, 50, 300],
     ...[undefined, 100, 2000, 200, 20, 40, 0],
   ),
   starter(
     "Large",
     "Many sites, or a busy one",
-    ...[400, 4096, 400, 100, 25, 100, 50, 20, 50, 10, 200],
+    ...[400, 4096, 400, 100, 25, 100, 50, 20, 50, 10, 200, 1000],
     ...[undefined, 200, 4000, 500, 40, 100, 0],
   ),
 ];
@@ -343,6 +353,11 @@ export function describeReached(reached: LimitsReached | undefined): string[] {
     reached.connectionsRefused,
     "One connection to a database was refused, as there were too many.",
     "connections to databases were refused, as there were too many.",
+  );
+  count(
+    reached.recipientsRefused,
+    "One recipient of its mail had to wait, as it had written to as many as it may in an hour.",
+    "recipients of its mail had to wait, as it had written to as many as it may in an hour.",
   );
   const full = reached.connectionsFull ? durationMs(reached.connectionsFull) : 0;
   if (full >= 60_000) {

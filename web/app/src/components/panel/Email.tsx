@@ -23,6 +23,7 @@ import {
 import { isStaff, useCurrentUser } from "../../lib/session.ts";
 import { DomainRefused } from "./DomainRefused.tsx";
 import { MailDomainPage } from "./MailDomainPage.tsx";
+import { StoppedSenders } from "./StoppedSenders.tsx";
 
 /** The mail of a project's domains (ADR-0037). */
 export function Email({ projectId, canManage }: { projectId: string; canManage: boolean }) {
@@ -36,20 +37,31 @@ export function Email({ projectId, canManage }: { projectId: string; canManage: 
   const [adding, setAdding] = useState(false);
   const domains = data?.domains ?? [];
   const domain = domains.find((d) => d.id === opened);
+  const stopped = data && data.stopped.length > 0 && (
+    <StoppedSenders
+      projectId={projectId}
+      stopped={data.stopped}
+      canManage={canManage}
+      onChange={refetch}
+    />
+  );
   if (data && domain) {
     return (
-      <MailDomainPage
-        key={domain.id}
-        domain={domain}
-        mail={data}
-        canManage={canManage}
-        onChange={refetch}
-        onBack={() => setOpened(undefined)}
-      />
+      <div className="flex flex-col gap-6">
+        {stopped}
+        <MailDomainPage
+          key={domain.id}
+          domain={domain}
+          mail={data}
+          canManage={canManage}
+          onChange={refetch}
+          onBack={() => setOpened(undefined)}
+        />
+      </div>
     );
   }
   const ready = !!data?.server;
-  return (
+  const list = (
     <Card
       title="Email"
       description="Mailboxes under your own domains, such as anna@example.com, and addresses that lead to others."
@@ -113,6 +125,14 @@ export function Email({ projectId, canManage }: { projectId: string; canManage: 
           ))}
       </div>
     </Card>
+  );
+  return stopped ? (
+    <div className="flex flex-col gap-6">
+      {stopped}
+      {list}
+    </div>
+  ) : (
+    list
   );
 }
 

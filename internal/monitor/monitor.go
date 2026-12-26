@@ -238,6 +238,7 @@ func insert(ctx context.Context, q *db.Queries, node uuid.UUID, at time.Time, se
 		p.ConnectionsFull = append(p.ConnectionsFull, max(a.GetConnectionsFull().AsDuration().Milliseconds(), 0))
 		p.ConnectionsRefused = append(p.ConnectionsRefused, requests(uint64(a.GetConnectionsRefused())))
 		p.NetworkSent = append(p.NetworkSent, amount(a.GetNetworkSentBytes()))
+		p.RecipientsRefused = append(p.RecipientsRefused, requests(uint64(a.GetRecipientsRefused())))
 		used, d := int64(-1), a.GetDisk() // -1 is not measured
 		if d != nil {
 			used = amount(d.GetUsedBytes())

@@ -38,7 +38,7 @@ const (
 )
 
 // kinds are what people choose to hear about; all else is about servers.
-var kinds = map[string]notices.Kind{kindSite: notices.Sites, kindCertificate: notices.Sites, kindProject: notices.Space, kindLimit: notices.Limits, kindDNSSEC: notices.Sites}
+var kinds = map[string]notices.Kind{kindSite: notices.Sites, kindCertificate: notices.Sites, kindProject: notices.Space, kindLimit: notices.Limits, kindDNSSEC: notices.Sites, kindMail: notices.Mail}
 
 func kindOf(a db.AlertsToTellRow) notices.Kind {
 	if k, ok := kinds[a.Kind]; ok {
@@ -138,10 +138,15 @@ func (s *Service) tellThem(ctx context.Context, customer *uuid.UUID) error {
 			return nil
 		}
 		people, err := s.cfg.Post.People(ctx, q, customer)
-		if err != nil || len(people) == 0 {
+		if err != nil || len(people) == 0 && !slices.ContainsFunc(all.begun, isMail) {
 			return err // without a relay, it is told once there is one
 		}
 		told := map[uuid.UUID]bool{}
+		if customer != nil {
+			if err := s.tellStaff(ctx, tx, q, all.begun, told); err != nil {
+				return err
+			}
+		}
 		for _, p := range people {
 			theirs, about := all.of(p)
 			remind := slices.ContainsFunc(theirs.still, due)
@@ -174,6 +179,39 @@ func (s *Service) tellThem(ctx context.Context, customer *uuid.UUID) error {
 		}
 		return q.SetNotice(ctx, db.SetNoticeParams{Topic: topicAlerts, CustomerID: customer, Open: len(all.begun)+len(all.still) > 0, ToldAt: &now})
 	})
+}
+
+func isMail(a db.AlertsToTellRow) bool { return a.Kind == kindMail }
+
+// tellStaff writes to the staff about senders of a customer's that were stopped: the
+// server's good name is theirs (ADR-0038, decision 11).
+func (s *Service) tellStaff(ctx context.Context, tx pgx.Tx, q *db.Queries, begun []db.AlertsToTellRow, told map[uuid.UUID]bool) error {
+	mail := news{}
+	for _, a := range begun {
+		if isMail(a) {
+			mail.begun = append(mail.begun, a)
+		}
+	}
+	if len(mail.begun) == 0 {
+		return nil
+	}
+	staff, err := s.cfg.Post.People(ctx, q, nil)
+	if err != nil {
+		return err
+	}
+	subject, text := s.write(mail, false)
+	for _, p := range staff {
+		if !p.Wants(notices.Mail) {
+			continue
+		}
+		if err := s.cfg.Post.Write(ctx, tx, p, notices.Notice{Subject: subject, Text: text, Kinds: []notices.Kind{notices.Mail}}); err != nil {
+			return err
+		}
+		for _, a := range mail.begun {
+			told[a.ID] = true
+		}
+	}
+	return nil
 }
 
 // write writes an email, to the staff or to a customer.
@@ -228,6 +266,11 @@ func (s *Service) write(n news, customer bool) (subject, text string) {
 		b.WriteString("What helps with a key (DNSSEC) that does not fit: the domain's page shows the DS record that the registrar should have. " +
 			"Enter it there in place of the old one, or have the old one removed.\n\n")
 	}
+	if slices.ContainsFunc(slices.Concat(n.begun, n.still), func(a db.AlertsToTellRow) bool { return a.Kind == kindMail }) {
+		b.WriteString("What helps when mail is stopped: the project's page Email says what was seen, with examples. Look for what sends it, such as a site that " +
+			"somebody broke into, a form that robots fill in, or an old list of addresses. Give a mailbox new passwords. Then let it send again there. " +
+			"Mail to it still arrives.\n\n")
+	}
 	if customer {
 		b.WriteString("If you do not know what to do, ask your host.")
 	} else {
@@ -266,6 +309,8 @@ func (s *Service) link(a db.AlertsToTellRow) string {
 			link += "/sites"
 		case a.Kind == kindDNSSEC:
 			link += "/domains"
+		case a.Kind == kindMail:
+			link += "/email"
 		}
 		return link
 	}

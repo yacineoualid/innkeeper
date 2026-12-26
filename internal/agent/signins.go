@@ -44,6 +44,8 @@ type signIns struct {
 	// follow calls line with each new message of sshd's, until ctx ends or it
 	// cannot go on, and followMail with those of Postfix and Dovecot.
 	follow, followMail func(ctx context.Context, line func(string)) error
+	// mail gets everything that the mail server says, too; nil for nobody.
+	mail func(line string)
 	// account reports whether a user is a hosting account.
 	account func(name string) (bool, error)
 	// own are the node's own addresses.
@@ -140,6 +142,9 @@ var (
 
 // readMail reads one message of Postfix's or Dovecot's.
 func (s *signIns) readMail(ctx context.Context, m string) {
+	if s.mail != nil {
+		s.mail(m)
+	}
 	address, n := "", uint64(1)
 	if f := postfixRefused.FindStringSubmatch(m); f != nil {
 		address = f[1]

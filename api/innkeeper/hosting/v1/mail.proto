@@ -74,6 +74,11 @@ service MailService {
   rpc SaveMailAddress(SaveMailAddressRequest) returns (SaveMailAddressResponse) {
     option (innkeeper.options.v1.permission) = "hosting.manage";
   }
+  // LetSendAgain ends a stop. Whoever is not on the staff can do so once a day for
+  // each sender. FailedPrecondition if a mailbox needs new passwords first.
+  rpc LetSendAgain(LetSendAgainRequest) returns (LetSendAgainResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
   rpc RemoveMailAddress(RemoveMailAddressRequest) returns (RemoveMailAddressResponse) {
     option (innkeeper.options.v1.permission) = "hosting.manage";
   }
@@ -193,7 +198,54 @@ message ListMailResponse {
   string server_message = 8 [(innkeeper.options.v1.staff_only) = true];
   // Whether the server looks for spam in what comes in.
   bool looks_for_spam = 9;
+  // Who cannot send for now, as they behaved like a spammer (ADR-0038).
+  repeated StoppedSender stopped = 10;
 }
+
+// StopReason is how a sender behaves like a spammer.
+enum StopReason {
+  STOP_REASON_UNSPECIFIED = 0;
+  // Many of the addresses that it wrote to do not exist.
+  STOP_REASON_NOBODY_THERE = 1;
+  // Many of its messages look like spam.
+  STOP_REASON_SPAM = 2;
+  // Somebody signed in to the mailbox from many networks.
+  STOP_REASON_NETWORKS = 3;
+}
+
+// StoppedSender is a mailbox, or the project's programs, that cannot send for now.
+message StoppedSender {
+  string id = 1;
+  // Empty for the project's programs.
+  string mailbox_id = 2;
+  // The mailbox's address, or the project's name.
+  string sender = 3;
+  google.protobuf.Timestamp at = 4;
+  StopReason reason = 5;
+  // Within the hour before.
+  uint32 refused = 6;
+  uint32 recipients = 7;
+  uint32 spam = 8;
+  uint32 messages = 9;
+  uint32 networks = 10;
+  // A few of what was seen, for people.
+  repeated string examples = 11;
+  // How many of its messages are held back.
+  uint32 held = 12;
+  // The mailbox needs new passwords before it can send again.
+  bool needs_passwords = 13;
+  // Somebody let it send again, and the server does not know yet.
+  bool let_go = 14;
+}
+
+message LetSendAgainRequest {
+  string project_id = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];
+  string stop_id = 2;
+  // Whether what was held back goes out, too. It is deleted otherwise.
+  bool send_held = 3;
+}
+
+message LetSendAgainResponse {}
 
 message AddMailDomainRequest {
   string project_id = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];

@@ -40,6 +40,8 @@ enum NoticeKind {
   // A limit of a project's that did harm: visitors who were turned away,
   // programs that were ended, connections to databases that were refused.
   NOTICE_KIND_LIMITS = 6;
+  // A mailbox or a site that cannot send for now, as it behaved like a spammer.
+  NOTICE_KIND_MAIL = 7;
 }
 
 message ListNoticeChoicesRequest {}

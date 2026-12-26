@@ -133,6 +133,9 @@ func LimitsOfPlans(ctx context.Context, q *db.Queries, ids ...uuid.UUID) (map[uu
 	for _, r := range rows {
 		out[r.PlanID][Kind(r.Kind)] = loaded(r.Most)
 	}
+	for _, l := range out {
+		l.full()
+	}
 	return out, nil
 }
 

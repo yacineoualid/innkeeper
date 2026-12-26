@@ -9,6 +9,7 @@ import {
   ChangeMailRecordsResponseSchema,
   CreateMailboxResponseSchema,
   DomainBesideOthersSchema,
+  LetSendAgainResponseSchema,
   ListMailRecordsResponseSchema,
   ListMailResponseSchema,
   ListZonesResponseSchema,
@@ -33,6 +34,8 @@ import {
   SetMailboxFilterResponseSchema,
   SetRestResponseSchema,
   SpamLevel,
+  type StoppedSenderSchema,
+  StopReason,
   UpdateMailboxResponseSchema,
   ZoneService,
 } from "@innkeeper/api";
@@ -81,6 +84,7 @@ interface World {
   inTheWay?: { mx?: string[]; spf?: string[] };
   states?: Partial<Record<MailRecordPurpose, MailRecordState>>;
   refuse?: Record<string, (req: never) => ConnectError | undefined>;
+  stopped?: MessageInitShape<typeof StoppedSenderSchema>[];
 }
 
 function show(
@@ -92,6 +96,7 @@ function show(
   let boxes: Mailbox[] = (world.mailboxes ?? [anna]).map((b) => create(MailboxSchema, b));
   let addresses: MailAddress[] = [create(MailAddressSchema, info)];
   let changed = false;
+  let stopped = world.stopped ?? [];
   const take = (name: string, req: unknown) => {
     const { $typeName: _, ...rest } = req as Record<string, unknown>;
     did(name, rest);
@@ -116,6 +121,7 @@ function show(
           usualSizeBytes: 1n << 30n,
           serverState: MailState.READY,
           looksForSpam: true,
+          stopped,
           ...world.answer,
         }),
       addMailDomain: (req) => {
@@ -219,6 +225,11 @@ function show(
         take("takeBack", req);
         boxes = boxes.map((b) => create(MailboxSchema, { ...b, passwords: [] }));
         return create(RemoveMailPasswordResponseSchema, {});
+      },
+      letSendAgain: (req) => {
+        take("letGo", req);
+        stopped = stopped.map((s) => ({ ...s, letGo: true }));
+        return create(LetSendAgainResponseSchema, {});
       },
       setMailboxFilter: (req) => {
         take("filter", req);
@@ -448,6 +459,57 @@ describe("Email", () => {
     await open();
     click("Spam of anna@example.com");
     expect(screen.getByText(/This server does not look for spam/)).toBeVisible();
+  });
+
+  it("says who is stopped and why, and lets it go", async () => {
+    const { did, container } = show({
+      stopped: [
+        {
+          id: "s1",
+          sender: "shop",
+          at,
+          reason: StopReason.NOBODY_THERE,
+          refused: 40,
+          recipients: 1060,
+          examples: ["x@far.example: 550 No such user"],
+          held: 12,
+        },
+      ],
+    });
+    const says = "The project’s sites and apps cannot send mail for now";
+    expect(await screen.findByText(says)).toBeVisible();
+    expect(screen.getByText(/40 of the 1,060 addresses that it wrote to did not/)).toBeVisible();
+    expect(screen.getByText("x@far.example: 550 No such user")).toBeVisible();
+    await expectAccessible(container);
+    fireEvent.click(screen.getByLabelText("Send the 12 messages that were held back, too"));
+    click("Let the project send again");
+    expect(await screen.findByText(/can send again in a moment/)).toBeVisible();
+    expect(did).toHaveBeenCalledWith("letGo", { projectId: "p1", stopId: "s1", sendHeld: true });
+    // It is there beside a domain's own page, too.
+    await open();
+    expect(screen.getByText(/can send again in a moment/)).toBeVisible();
+  });
+
+  it("asks for new passwords before a stolen mailbox can send again", async () => {
+    show({
+      stopped: [
+        {
+          id: "s1",
+          mailboxId: "b1",
+          sender: "anna@example.com",
+          at,
+          reason: StopReason.NETWORKS,
+          networks: 23,
+          needsPasswords: true,
+        },
+      ],
+    });
+    expect(await screen.findByText("anna@example.com cannot send mail for now")).toBeVisible();
+    expect(screen.getByText(/it was used from 23 networks/)).toBeVisible();
+    expect(screen.getByText(/First take back all passwords/)).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "Let anna@example.com send again" }),
+    ).toBeDisabled();
   });
 
   it("removes a mailbox after a question", async () => {

@@ -396,7 +396,14 @@ func (s *Service) mailServerSpec(ctx context.Context, q *db.Queries, node uuid.U
 		return nil, err
 	}
 	for _, p := range projects {
-		spec.Projects = append(spec.Projects, &agentv1.MailProject{Account: p.Name, Uid: uint32(p.Uid)}) //nolint:gosec // in the range of projects
+		most, err := recipientsAnHour(ctx, q, p.ID)
+		if err != nil {
+			return nil, err
+		}
+		spec.Projects = append(spec.Projects, &agentv1.MailProject{Account: p.Name, Uid: uint32(p.Uid), RecipientsAnHour: most}) //nolint:gosec // in the range of projects
+	}
+	if spec.LetGo, err = s.letGo(ctx, q, node); err != nil {
+		return nil, err
 	}
 	return &agentv1.DesiredObject{Spec: &agentv1.DesiredObject_MailServer{MailServer: spec}}, nil
 }
