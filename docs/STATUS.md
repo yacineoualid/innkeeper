@@ -475,6 +475,7 @@ For the owner besides, whenever it suits:
 - P2 slice 9, second pull request: **harmful files** ([guide](admin/harmful-files.md)). Each night a server looks through all projects: WordPress, plugins and themes are compared with WordPress.org's lists, and all PHP is read for what back doors have in common. The page Security sets files aside, puts originals back and says what else to do. ClamAV is there for servers that want it.
 - P2 slice 9, third pull request: **advice** ([guide](admin/advice.md)): what is not right with Innkeeper, the servers and each project, why that matters, and what to do.
 - P2 slice 9, fourth pull request: **the threat note and the checks**: an intruder is played in a real WordPress, and what the program that reads can get at.
+- P2 slice 10, design: [ADR-0042](adr/0042-ai-for-the-one-who-runs-the-server.md), **AI for the one who runs the server**: it can look and change nothing, secrets and people are taken out of what is sent, and a budget ends it.
 
 ## Next
 

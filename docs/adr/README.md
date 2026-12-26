@@ -45,6 +45,7 @@ Each significant technical choice is recorded here as a short ADR, so the reason
 | [0039](0039-webmail.md) | Webmail | Proposed (decided by the owner, accepted with its merge) |
 | [0040](0040-rules-for-sites-and-a-filter-for-attacks.md) | Rules for sites, and a filter for attacks | Proposed (decided by the owner, accepted with its merge) |
 | [0041](0041-harmful-files-and-advice.md) | Harmful files, and advice | Proposed (decided by the owner, accepted with its merge) |
+| [0042](0042-ai-for-the-one-who-runs-the-server.md) | AI for the one who runs the server | Proposed (decided by the owner, accepted with its merge) |
 
 ## Process
 
