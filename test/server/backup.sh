@@ -423,6 +423,10 @@ FLIP
 		n=$((n + 1))
 	done
 	wait "$flipper" || true
+	# Once more while nobody swaps anything: it shows that the check looks at the right place.
+	id=$(cat /proc/sys/kernel/random/uuid)
+	prepare "$id"
+	timeout 60 systemctl start "$unit" || fail "a backup after the attack: $(cat "$state/$name/out/result.json" 2>&1)"
 	export RESTIC_REPOSITORY=$repository RESTIC_PASSWORD=$password
 	list=$("$restic" --no-cache snapshots --json | grep -oE '"short_id":"[0-9a-f]+"' | cut -d'"' -f4)
 	out=$(mktemp)
