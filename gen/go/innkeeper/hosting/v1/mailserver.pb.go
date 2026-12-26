@@ -25,6 +25,65 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// MailListState is whether a list has an address.
+type MailListState int32
+
+const (
+	MailListState_MAIL_LIST_STATE_UNSPECIFIED MailListState = 0
+	// It does not have it.
+	MailListState_MAIL_LIST_STATE_CLEAN  MailListState = 1
+	MailListState_MAIL_LIST_STATE_LISTED MailListState = 2
+	// It has it as one of those from which no mail comes usually, such as homes.
+	MailListState_MAIL_LIST_STATE_NO_SENDER MailListState = 3
+	// It does not answer this server.
+	MailListState_MAIL_LIST_STATE_SILENT MailListState = 4
+)
+
+// Enum value maps for MailListState.
+var (
+	MailListState_name = map[int32]string{
+		0: "MAIL_LIST_STATE_UNSPECIFIED",
+		1: "MAIL_LIST_STATE_CLEAN",
+		2: "MAIL_LIST_STATE_LISTED",
+		3: "MAIL_LIST_STATE_NO_SENDER",
+		4: "MAIL_LIST_STATE_SILENT",
+	}
+	MailListState_value = map[string]int32{
+		"MAIL_LIST_STATE_UNSPECIFIED": 0,
+		"MAIL_LIST_STATE_CLEAN":       1,
+		"MAIL_LIST_STATE_LISTED":      2,
+		"MAIL_LIST_STATE_NO_SENDER":   3,
+		"MAIL_LIST_STATE_SILENT":      4,
+	}
+)
+
+func (x MailListState) Enum() *MailListState {
+	p := new(MailListState)
+	*p = x
+	return p
+}
+
+func (x MailListState) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (MailListState) Descriptor() protoreflect.EnumDescriptor {
+	return file_innkeeper_hosting_v1_mailserver_proto_enumTypes[0].Descriptor()
+}
+
+func (MailListState) Type() protoreflect.EnumType {
+	return &file_innkeeper_hosting_v1_mailserver_proto_enumTypes[0]
+}
+
+func (x MailListState) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use MailListState.Descriptor instead.
+func (MailListState) EnumDescriptor() ([]byte, []int) {
+	return file_innkeeper_hosting_v1_mailserver_proto_rawDescGZIP(), []int{0}
+}
+
 type GetMailServerRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	NodeId        string                 `protobuf:"bytes,1,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
@@ -86,6 +145,9 @@ type GetMailServerResponse struct {
 	LearnedSpam   uint64 `protobuf:"varint,6,opt,name=learned_spam,json=learnedSpam,proto3" json:"learned_spam,omitempty"`
 	LearnedGood   uint64 `protobuf:"varint,7,opt,name=learned_good,json=learnedGood,proto3" json:"learned_good,omitempty"`
 	LearnedEnough uint32 `protobuf:"varint,8,opt,name=learned_enough,json=learnedEnough,proto3" json:"learned_enough,omitempty"`
+	// What the lists of senders of spam say about the server's addresses; empty while
+	// nobody asked them, or if all mail goes out by a relay.
+	Lists         []*MailListing `protobuf:"bytes,9,rep,name=lists,proto3" json:"lists,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -176,6 +238,91 @@ func (x *GetMailServerResponse) GetLearnedEnough() uint32 {
 	return 0
 }
 
+func (x *GetMailServerResponse) GetLists() []*MailListing {
+	if x != nil {
+		return x.Lists
+	}
+	return nil
+}
+
+// MailListing is what a list says about an address of the server's.
+type MailListing struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Such as Spamhaus, and where one looks an address up and has it taken off.
+	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Link          string                 `protobuf:"bytes,2,opt,name=link,proto3" json:"link,omitempty"`
+	Address       string                 `protobuf:"bytes,3,opt,name=address,proto3" json:"address,omitempty"`
+	State         MailListState          `protobuf:"varint,4,opt,name=state,proto3,enum=innkeeper.hosting.v1.MailListState" json:"state,omitempty"`
+	At            *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=at,proto3" json:"at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MailListing) Reset() {
+	*x = MailListing{}
+	mi := &file_innkeeper_hosting_v1_mailserver_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MailListing) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MailListing) ProtoMessage() {}
+
+func (x *MailListing) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_hosting_v1_mailserver_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MailListing.ProtoReflect.Descriptor instead.
+func (*MailListing) Descriptor() ([]byte, []int) {
+	return file_innkeeper_hosting_v1_mailserver_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *MailListing) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *MailListing) GetLink() string {
+	if x != nil {
+		return x.Link
+	}
+	return ""
+}
+
+func (x *MailListing) GetAddress() string {
+	if x != nil {
+		return x.Address
+	}
+	return ""
+}
+
+func (x *MailListing) GetState() MailListState {
+	if x != nil {
+		return x.State
+	}
+	return MailListState_MAIL_LIST_STATE_UNSPECIFIED
+}
+
+func (x *MailListing) GetAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.At
+	}
+	return nil
+}
+
 type SetSpamFilterRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	NodeId        string                 `protobuf:"bytes,1,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
@@ -186,7 +333,7 @@ type SetSpamFilterRequest struct {
 
 func (x *SetSpamFilterRequest) Reset() {
 	*x = SetSpamFilterRequest{}
-	mi := &file_innkeeper_hosting_v1_mailserver_proto_msgTypes[2]
+	mi := &file_innkeeper_hosting_v1_mailserver_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -198,7 +345,7 @@ func (x *SetSpamFilterRequest) String() string {
 func (*SetSpamFilterRequest) ProtoMessage() {}
 
 func (x *SetSpamFilterRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_mailserver_proto_msgTypes[2]
+	mi := &file_innkeeper_hosting_v1_mailserver_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -211,7 +358,7 @@ func (x *SetSpamFilterRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetSpamFilterRequest.ProtoReflect.Descriptor instead.
 func (*SetSpamFilterRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_mailserver_proto_rawDescGZIP(), []int{2}
+	return file_innkeeper_hosting_v1_mailserver_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *SetSpamFilterRequest) GetNodeId() string {
@@ -236,7 +383,7 @@ type SetSpamFilterResponse struct {
 
 func (x *SetSpamFilterResponse) Reset() {
 	*x = SetSpamFilterResponse{}
-	mi := &file_innkeeper_hosting_v1_mailserver_proto_msgTypes[3]
+	mi := &file_innkeeper_hosting_v1_mailserver_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -248,7 +395,7 @@ func (x *SetSpamFilterResponse) String() string {
 func (*SetSpamFilterResponse) ProtoMessage() {}
 
 func (x *SetSpamFilterResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_mailserver_proto_msgTypes[3]
+	mi := &file_innkeeper_hosting_v1_mailserver_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -261,7 +408,7 @@ func (x *SetSpamFilterResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetSpamFilterResponse.ProtoReflect.Descriptor instead.
 func (*SetSpamFilterResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_mailserver_proto_rawDescGZIP(), []int{3}
+	return file_innkeeper_hosting_v1_mailserver_proto_rawDescGZIP(), []int{4}
 }
 
 type ListMailQueueRequest struct {
@@ -273,7 +420,7 @@ type ListMailQueueRequest struct {
 
 func (x *ListMailQueueRequest) Reset() {
 	*x = ListMailQueueRequest{}
-	mi := &file_innkeeper_hosting_v1_mailserver_proto_msgTypes[4]
+	mi := &file_innkeeper_hosting_v1_mailserver_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -285,7 +432,7 @@ func (x *ListMailQueueRequest) String() string {
 func (*ListMailQueueRequest) ProtoMessage() {}
 
 func (x *ListMailQueueRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_mailserver_proto_msgTypes[4]
+	mi := &file_innkeeper_hosting_v1_mailserver_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -298,7 +445,7 @@ func (x *ListMailQueueRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMailQueueRequest.ProtoReflect.Descriptor instead.
 func (*ListMailQueueRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_mailserver_proto_rawDescGZIP(), []int{4}
+	return file_innkeeper_hosting_v1_mailserver_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *ListMailQueueRequest) GetNodeId() string {
@@ -320,7 +467,7 @@ type ListMailQueueResponse struct {
 
 func (x *ListMailQueueResponse) Reset() {
 	*x = ListMailQueueResponse{}
-	mi := &file_innkeeper_hosting_v1_mailserver_proto_msgTypes[5]
+	mi := &file_innkeeper_hosting_v1_mailserver_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -332,7 +479,7 @@ func (x *ListMailQueueResponse) String() string {
 func (*ListMailQueueResponse) ProtoMessage() {}
 
 func (x *ListMailQueueResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_mailserver_proto_msgTypes[5]
+	mi := &file_innkeeper_hosting_v1_mailserver_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -345,7 +492,7 @@ func (x *ListMailQueueResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMailQueueResponse.ProtoReflect.Descriptor instead.
 func (*ListMailQueueResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_mailserver_proto_rawDescGZIP(), []int{5}
+	return file_innkeeper_hosting_v1_mailserver_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *ListMailQueueResponse) GetMessages() []*QueuedMessage {
@@ -380,7 +527,7 @@ type QueuedMessage struct {
 
 func (x *QueuedMessage) Reset() {
 	*x = QueuedMessage{}
-	mi := &file_innkeeper_hosting_v1_mailserver_proto_msgTypes[6]
+	mi := &file_innkeeper_hosting_v1_mailserver_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -392,7 +539,7 @@ func (x *QueuedMessage) String() string {
 func (*QueuedMessage) ProtoMessage() {}
 
 func (x *QueuedMessage) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_mailserver_proto_msgTypes[6]
+	mi := &file_innkeeper_hosting_v1_mailserver_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -405,7 +552,7 @@ func (x *QueuedMessage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QueuedMessage.ProtoReflect.Descriptor instead.
 func (*QueuedMessage) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_mailserver_proto_rawDescGZIP(), []int{6}
+	return file_innkeeper_hosting_v1_mailserver_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *QueuedMessage) GetId() string {
@@ -470,7 +617,7 @@ type ChangeMailQueueRequest struct {
 
 func (x *ChangeMailQueueRequest) Reset() {
 	*x = ChangeMailQueueRequest{}
-	mi := &file_innkeeper_hosting_v1_mailserver_proto_msgTypes[7]
+	mi := &file_innkeeper_hosting_v1_mailserver_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -482,7 +629,7 @@ func (x *ChangeMailQueueRequest) String() string {
 func (*ChangeMailQueueRequest) ProtoMessage() {}
 
 func (x *ChangeMailQueueRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_mailserver_proto_msgTypes[7]
+	mi := &file_innkeeper_hosting_v1_mailserver_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -495,7 +642,7 @@ func (x *ChangeMailQueueRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChangeMailQueueRequest.ProtoReflect.Descriptor instead.
 func (*ChangeMailQueueRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_mailserver_proto_rawDescGZIP(), []int{7}
+	return file_innkeeper_hosting_v1_mailserver_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *ChangeMailQueueRequest) GetNodeId() string {
@@ -534,7 +681,7 @@ type ChangeMailQueueResponse struct {
 
 func (x *ChangeMailQueueResponse) Reset() {
 	*x = ChangeMailQueueResponse{}
-	mi := &file_innkeeper_hosting_v1_mailserver_proto_msgTypes[8]
+	mi := &file_innkeeper_hosting_v1_mailserver_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -546,7 +693,7 @@ func (x *ChangeMailQueueResponse) String() string {
 func (*ChangeMailQueueResponse) ProtoMessage() {}
 
 func (x *ChangeMailQueueResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_mailserver_proto_msgTypes[8]
+	mi := &file_innkeeper_hosting_v1_mailserver_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -559,7 +706,7 @@ func (x *ChangeMailQueueResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChangeMailQueueResponse.ProtoReflect.Descriptor instead.
 func (*ChangeMailQueueResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_mailserver_proto_rawDescGZIP(), []int{8}
+	return file_innkeeper_hosting_v1_mailserver_proto_rawDescGZIP(), []int{9}
 }
 
 var File_innkeeper_hosting_v1_mailserver_proto protoreflect.FileDescriptor
@@ -568,7 +715,7 @@ const file_innkeeper_hosting_v1_mailserver_proto_rawDesc = "" +
 	"\n" +
 	"%innkeeper/hosting/v1/mailserver.proto\x12\x14innkeeper.hosting.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1finnkeeper/hosting/v1/mail.proto\x1a\"innkeeper/options/v1/options.proto\"/\n" +
 	"\x14GetMailServerRequest\x12\x17\n" +
-	"\anode_id\x18\x01 \x01(\tR\x06nodeId\"\xa1\x02\n" +
+	"\anode_id\x18\x01 \x01(\tR\x06nodeId\"\xda\x02\n" +
 	"\x15GetMailServerResponse\x12\x12\n" +
 	"\x04host\x18\x01 \x01(\tR\x04host\x12\x10\n" +
 	"\x03why\x18\x02 \x01(\tR\x03why\x125\n" +
@@ -577,7 +724,14 @@ const file_innkeeper_hosting_v1_mailserver_proto_rawDesc = "" +
 	"\x0elooks_for_spam\x18\x05 \x01(\bR\flooksForSpam\x12!\n" +
 	"\flearned_spam\x18\x06 \x01(\x04R\vlearnedSpam\x12!\n" +
 	"\flearned_good\x18\a \x01(\x04R\vlearnedGood\x12%\n" +
-	"\x0elearned_enough\x18\b \x01(\rR\rlearnedEnough\"?\n" +
+	"\x0elearned_enough\x18\b \x01(\rR\rlearnedEnough\x127\n" +
+	"\x05lists\x18\t \x03(\v2!.innkeeper.hosting.v1.MailListingR\x05lists\"\xb6\x01\n" +
+	"\vMailListing\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
+	"\x04link\x18\x02 \x01(\tR\x04link\x12\x18\n" +
+	"\aaddress\x18\x03 \x01(\tR\aaddress\x129\n" +
+	"\x05state\x18\x04 \x01(\x0e2#.innkeeper.hosting.v1.MailListStateR\x05state\x12*\n" +
+	"\x02at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\x02at\"?\n" +
 	"\x14SetSpamFilterRequest\x12\x17\n" +
 	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x12\x0e\n" +
 	"\x02on\x18\x02 \x01(\bR\x02on\"\x17\n" +
@@ -601,7 +755,13 @@ const file_innkeeper_hosting_v1_mailserver_proto_rawDesc = "" +
 	"\x03ids\x18\x02 \x03(\tR\x03ids\x12\x17\n" +
 	"\atry_now\x18\x03 \x01(\bR\x06tryNow\x12\x16\n" +
 	"\x06delete\x18\x04 \x01(\bR\x06delete\"\x19\n" +
-	"\x17ChangeMailQueueResponse2\x8c\x04\n" +
+	"\x17ChangeMailQueueResponse*\xa2\x01\n" +
+	"\rMailListState\x12\x1f\n" +
+	"\x1bMAIL_LIST_STATE_UNSPECIFIED\x10\x00\x12\x19\n" +
+	"\x15MAIL_LIST_STATE_CLEAN\x10\x01\x12\x1a\n" +
+	"\x16MAIL_LIST_STATE_LISTED\x10\x02\x12\x1d\n" +
+	"\x19MAIL_LIST_STATE_NO_SENDER\x10\x03\x12\x1a\n" +
+	"\x16MAIL_LIST_STATE_SILENT\x10\x042\x8c\x04\n" +
 	"\x11MailServerService\x12{\n" +
 	"\rGetMailServer\x12*.innkeeper.hosting.v1.GetMailServerRequest\x1a+.innkeeper.hosting.v1.GetMailServerResponse\"\x11\xd2\xf3\x18\n" +
 	"nodes.read\x90\x02\x01\x12z\n" +
@@ -623,37 +783,43 @@ func file_innkeeper_hosting_v1_mailserver_proto_rawDescGZIP() []byte {
 	return file_innkeeper_hosting_v1_mailserver_proto_rawDescData
 }
 
-var file_innkeeper_hosting_v1_mailserver_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
+var file_innkeeper_hosting_v1_mailserver_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
+var file_innkeeper_hosting_v1_mailserver_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
 var file_innkeeper_hosting_v1_mailserver_proto_goTypes = []any{
-	(*GetMailServerRequest)(nil),    // 0: innkeeper.hosting.v1.GetMailServerRequest
-	(*GetMailServerResponse)(nil),   // 1: innkeeper.hosting.v1.GetMailServerResponse
-	(*SetSpamFilterRequest)(nil),    // 2: innkeeper.hosting.v1.SetSpamFilterRequest
-	(*SetSpamFilterResponse)(nil),   // 3: innkeeper.hosting.v1.SetSpamFilterResponse
-	(*ListMailQueueRequest)(nil),    // 4: innkeeper.hosting.v1.ListMailQueueRequest
-	(*ListMailQueueResponse)(nil),   // 5: innkeeper.hosting.v1.ListMailQueueResponse
-	(*QueuedMessage)(nil),           // 6: innkeeper.hosting.v1.QueuedMessage
-	(*ChangeMailQueueRequest)(nil),  // 7: innkeeper.hosting.v1.ChangeMailQueueRequest
-	(*ChangeMailQueueResponse)(nil), // 8: innkeeper.hosting.v1.ChangeMailQueueResponse
-	(MailState)(0),                  // 9: innkeeper.hosting.v1.MailState
-	(*timestamppb.Timestamp)(nil),   // 10: google.protobuf.Timestamp
+	(MailListState)(0),              // 0: innkeeper.hosting.v1.MailListState
+	(*GetMailServerRequest)(nil),    // 1: innkeeper.hosting.v1.GetMailServerRequest
+	(*GetMailServerResponse)(nil),   // 2: innkeeper.hosting.v1.GetMailServerResponse
+	(*MailListing)(nil),             // 3: innkeeper.hosting.v1.MailListing
+	(*SetSpamFilterRequest)(nil),    // 4: innkeeper.hosting.v1.SetSpamFilterRequest
+	(*SetSpamFilterResponse)(nil),   // 5: innkeeper.hosting.v1.SetSpamFilterResponse
+	(*ListMailQueueRequest)(nil),    // 6: innkeeper.hosting.v1.ListMailQueueRequest
+	(*ListMailQueueResponse)(nil),   // 7: innkeeper.hosting.v1.ListMailQueueResponse
+	(*QueuedMessage)(nil),           // 8: innkeeper.hosting.v1.QueuedMessage
+	(*ChangeMailQueueRequest)(nil),  // 9: innkeeper.hosting.v1.ChangeMailQueueRequest
+	(*ChangeMailQueueResponse)(nil), // 10: innkeeper.hosting.v1.ChangeMailQueueResponse
+	(MailState)(0),                  // 11: innkeeper.hosting.v1.MailState
+	(*timestamppb.Timestamp)(nil),   // 12: google.protobuf.Timestamp
 }
 var file_innkeeper_hosting_v1_mailserver_proto_depIdxs = []int32{
-	9,  // 0: innkeeper.hosting.v1.GetMailServerResponse.state:type_name -> innkeeper.hosting.v1.MailState
-	6,  // 1: innkeeper.hosting.v1.ListMailQueueResponse.messages:type_name -> innkeeper.hosting.v1.QueuedMessage
-	10, // 2: innkeeper.hosting.v1.QueuedMessage.at:type_name -> google.protobuf.Timestamp
-	0,  // 3: innkeeper.hosting.v1.MailServerService.GetMailServer:input_type -> innkeeper.hosting.v1.GetMailServerRequest
-	2,  // 4: innkeeper.hosting.v1.MailServerService.SetSpamFilter:input_type -> innkeeper.hosting.v1.SetSpamFilterRequest
-	4,  // 5: innkeeper.hosting.v1.MailServerService.ListMailQueue:input_type -> innkeeper.hosting.v1.ListMailQueueRequest
-	7,  // 6: innkeeper.hosting.v1.MailServerService.ChangeMailQueue:input_type -> innkeeper.hosting.v1.ChangeMailQueueRequest
-	1,  // 7: innkeeper.hosting.v1.MailServerService.GetMailServer:output_type -> innkeeper.hosting.v1.GetMailServerResponse
-	3,  // 8: innkeeper.hosting.v1.MailServerService.SetSpamFilter:output_type -> innkeeper.hosting.v1.SetSpamFilterResponse
-	5,  // 9: innkeeper.hosting.v1.MailServerService.ListMailQueue:output_type -> innkeeper.hosting.v1.ListMailQueueResponse
-	8,  // 10: innkeeper.hosting.v1.MailServerService.ChangeMailQueue:output_type -> innkeeper.hosting.v1.ChangeMailQueueResponse
-	7,  // [7:11] is the sub-list for method output_type
-	3,  // [3:7] is the sub-list for method input_type
-	3,  // [3:3] is the sub-list for extension type_name
-	3,  // [3:3] is the sub-list for extension extendee
-	0,  // [0:3] is the sub-list for field type_name
+	11, // 0: innkeeper.hosting.v1.GetMailServerResponse.state:type_name -> innkeeper.hosting.v1.MailState
+	3,  // 1: innkeeper.hosting.v1.GetMailServerResponse.lists:type_name -> innkeeper.hosting.v1.MailListing
+	0,  // 2: innkeeper.hosting.v1.MailListing.state:type_name -> innkeeper.hosting.v1.MailListState
+	12, // 3: innkeeper.hosting.v1.MailListing.at:type_name -> google.protobuf.Timestamp
+	8,  // 4: innkeeper.hosting.v1.ListMailQueueResponse.messages:type_name -> innkeeper.hosting.v1.QueuedMessage
+	12, // 5: innkeeper.hosting.v1.QueuedMessage.at:type_name -> google.protobuf.Timestamp
+	1,  // 6: innkeeper.hosting.v1.MailServerService.GetMailServer:input_type -> innkeeper.hosting.v1.GetMailServerRequest
+	4,  // 7: innkeeper.hosting.v1.MailServerService.SetSpamFilter:input_type -> innkeeper.hosting.v1.SetSpamFilterRequest
+	6,  // 8: innkeeper.hosting.v1.MailServerService.ListMailQueue:input_type -> innkeeper.hosting.v1.ListMailQueueRequest
+	9,  // 9: innkeeper.hosting.v1.MailServerService.ChangeMailQueue:input_type -> innkeeper.hosting.v1.ChangeMailQueueRequest
+	2,  // 10: innkeeper.hosting.v1.MailServerService.GetMailServer:output_type -> innkeeper.hosting.v1.GetMailServerResponse
+	5,  // 11: innkeeper.hosting.v1.MailServerService.SetSpamFilter:output_type -> innkeeper.hosting.v1.SetSpamFilterResponse
+	7,  // 12: innkeeper.hosting.v1.MailServerService.ListMailQueue:output_type -> innkeeper.hosting.v1.ListMailQueueResponse
+	10, // 13: innkeeper.hosting.v1.MailServerService.ChangeMailQueue:output_type -> innkeeper.hosting.v1.ChangeMailQueueResponse
+	10, // [10:14] is the sub-list for method output_type
+	6,  // [6:10] is the sub-list for method input_type
+	6,  // [6:6] is the sub-list for extension type_name
+	6,  // [6:6] is the sub-list for extension extendee
+	0,  // [0:6] is the sub-list for field type_name
 }
 
 func init() { file_innkeeper_hosting_v1_mailserver_proto_init() }
@@ -667,13 +833,14 @@ func file_innkeeper_hosting_v1_mailserver_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_innkeeper_hosting_v1_mailserver_proto_rawDesc), len(file_innkeeper_hosting_v1_mailserver_proto_rawDesc)),
-			NumEnums:      0,
-			NumMessages:   9,
+			NumEnums:      1,
+			NumMessages:   10,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
 		GoTypes:           file_innkeeper_hosting_v1_mailserver_proto_goTypes,
 		DependencyIndexes: file_innkeeper_hosting_v1_mailserver_proto_depIdxs,
+		EnumInfos:         file_innkeeper_hosting_v1_mailserver_proto_enumTypes,
 		MessageInfos:      file_innkeeper_hosting_v1_mailserver_proto_msgTypes,
 	}.Build()
 	File_innkeeper_hosting_v1_mailserver_proto = out.File

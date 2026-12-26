@@ -2,11 +2,11 @@
 
 import { createClient } from "@connectrpc/connect";
 import { useQuery, useTransport } from "@connectrpc/connect-query";
-import { MailServerService, MailState } from "@innkeeper/api";
+import { type MailListing, MailListState, MailServerService, MailState } from "@innkeeper/api";
 import { Badge, Button, Card, Notice } from "@innkeeper/ui";
 import { useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
-import { describeLearned, describeMailState } from "../../lib/mail.ts";
+import { describeLearned, describeListing, describeMailState } from "../../lib/mail.ts";
 import { MailQueue } from "./MailQueue.tsx";
 
 /** A server's mail server, for those who look after it (ADR-0037, ADR-0038). */
@@ -93,8 +93,52 @@ export function MailServerCard({ nodeId, canManage }: { nodeId: string; canManag
             <span className="text-sm text-fg-muted">It needs about 150 MiB of memory.</span>
           </div>
         )}
+        {data.lists.length > 0 && <Listings lists={data.lists} />}
         {data.state === MailState.READY && <MailQueue nodeId={nodeId} canManage={canManage} />}
       </div>
     </Card>
+  );
+}
+
+/** Whether the server's addresses are on lists of senders of spam (ADR-0038). */
+function Listings({ lists }: { lists: MailListing[] }) {
+  return (
+    <section aria-label="Lists of senders of spam" className="flex flex-col gap-2">
+      <h3 className="font-medium">Is the server on a list of senders of spam?</h3>
+      <ul className="divide-y divide-line">
+        {lists.map((l) => {
+          const { label, tone } = describeListing(l.state);
+          const bad = l.state === MailListState.LISTED || l.state === MailListState.NO_SENDER;
+          return (
+            <li
+              key={`${l.name} ${l.address}`}
+              className="flex flex-wrap items-center justify-between gap-2 py-2"
+            >
+              <span>
+                {l.name} <span className="text-fg-muted">for {l.address}</span>
+              </span>
+              <span className="flex flex-wrap items-center gap-3">
+                {bad && (
+                  <a
+                    className="font-medium underline underline-offset-4"
+                    href={l.link}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    Look it up, and have it taken off
+                  </a>
+                )}
+                <Badge tone={tone}>{label}</Badge>
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+      {lists.some((l) => l.state === MailListState.SILENT) && (
+        <p className="text-sm text-fg-muted">
+          Lists do not answer everybody: many refuse whoever asks by a large public resolver.
+        </p>
+      )}
+    </section>
   );
 }

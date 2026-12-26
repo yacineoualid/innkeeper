@@ -4,6 +4,7 @@ package hosting
 
 import (
 	"context"
+	"slices"
 	"strconv"
 
 	"connectrpc.com/connect/v2"
@@ -82,6 +83,13 @@ func (h mailServerHandler) GetMailServer(ctx context.Context, req *hostingv1.Get
 	out.LearnedSpam, out.LearnedGood = report.GetLearnedSpam(), report.GetLearnedGood()
 	if out.LooksForSpam, err = q.LooksForSpam(ctx, n.ID); err != nil {
 		return nil, h.s.fail(ctx, "read whether a server looks for spam", err)
+	}
+	for _, l := range report.GetLists() {
+		if i := slices.IndexFunc(post.SenderLists, func(s post.SenderList) bool { return s.Zone == l.GetList() }); i >= 0 {
+			out.Lists = append(out.Lists, &hostingv1.MailListing{
+				Name: post.SenderLists[i].Name, Link: post.SenderLists[i].Link, Address: l.GetAddress(), State: hostingv1.MailListState(l.GetState()), At: l.GetAt(),
+			})
+		}
 	}
 	return out, nil
 }

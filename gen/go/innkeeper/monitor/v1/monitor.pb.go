@@ -55,21 +55,24 @@ const (
 	// A mailbox or a project's programs cannot send, as they behaved like a spammer
 	// (ADR-0038, decision 11); the subject is the mailbox or the project.
 	AlertKind_ALERT_KIND_MAIL AlertKind = 9
+	// A server's address is on a list of senders of spam; the subject is the address.
+	AlertKind_ALERT_KIND_MAIL_LIST AlertKind = 10
 )
 
 // Enum value maps for AlertKind.
 var (
 	AlertKind_name = map[int32]string{
-		0: "ALERT_KIND_UNSPECIFIED",
-		1: "ALERT_KIND_DISK",
-		2: "ALERT_KIND_SERVICE",
-		3: "ALERT_KIND_SERVER",
-		4: "ALERT_KIND_CERTIFICATE",
-		5: "ALERT_KIND_SITE",
-		6: "ALERT_KIND_PROJECT",
-		7: "ALERT_KIND_LIMIT",
-		8: "ALERT_KIND_DNSSEC",
-		9: "ALERT_KIND_MAIL",
+		0:  "ALERT_KIND_UNSPECIFIED",
+		1:  "ALERT_KIND_DISK",
+		2:  "ALERT_KIND_SERVICE",
+		3:  "ALERT_KIND_SERVER",
+		4:  "ALERT_KIND_CERTIFICATE",
+		5:  "ALERT_KIND_SITE",
+		6:  "ALERT_KIND_PROJECT",
+		7:  "ALERT_KIND_LIMIT",
+		8:  "ALERT_KIND_DNSSEC",
+		9:  "ALERT_KIND_MAIL",
+		10: "ALERT_KIND_MAIL_LIST",
 	}
 	AlertKind_value = map[string]int32{
 		"ALERT_KIND_UNSPECIFIED": 0,
@@ -82,6 +85,7 @@ var (
 		"ALERT_KIND_LIMIT":       7,
 		"ALERT_KIND_DNSSEC":      8,
 		"ALERT_KIND_MAIL":        9,
+		"ALERT_KIND_MAIL_LIST":   10,
 	}
 )
 
@@ -1951,7 +1955,7 @@ const file_innkeeper_monitor_v1_monitor_proto_rawDesc = "" +
 	"\x15SetSiteWatchedRequest\x12\x1d\n" +
 	"\asite_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x02R\x06siteId\x12\x18\n" +
 	"\awatched\x18\x02 \x01(\bR\awatched\"\x18\n" +
-	"\x16SetSiteWatchedResponse*\xf6\x01\n" +
+	"\x16SetSiteWatchedResponse*\x90\x02\n" +
 	"\tAlertKind\x12\x1a\n" +
 	"\x16ALERT_KIND_UNSPECIFIED\x10\x00\x12\x13\n" +
 	"\x0fALERT_KIND_DISK\x10\x01\x12\x16\n" +
@@ -1962,7 +1966,9 @@ const file_innkeeper_monitor_v1_monitor_proto_rawDesc = "" +
 	"\x12ALERT_KIND_PROJECT\x10\x06\x12\x14\n" +
 	"\x10ALERT_KIND_LIMIT\x10\a\x12\x15\n" +
 	"\x11ALERT_KIND_DNSSEC\x10\b\x12\x13\n" +
-	"\x0fALERT_KIND_MAIL\x10\t*}\n" +
+	"\x0fALERT_KIND_MAIL\x10\t\x12\x18\n" +
+	"\x14ALERT_KIND_MAIL_LIST\x10\n" +
+	"*}\n" +
 	"\tTimeRange\x12\x1a\n" +
 	"\x16TIME_RANGE_UNSPECIFIED\x10\x00\x12\x13\n" +
 	"\x0fTIME_RANGE_HOUR\x10\x01\x12\x12\n" +

@@ -312,6 +312,30 @@ message MailServerReport {
   uint64 learned_good = 2;
   // Who cannot send for now.
   repeated MailStop stops = 3;
+  // What the lists of known senders of spam say about the node's addresses; empty
+  // while nobody asked, or if all mail goes out by a relay.
+  repeated MailListing lists = 4;
+}
+
+// MailListState is whether a list has an address.
+enum MailListState {
+  MAIL_LIST_STATE_UNSPECIFIED = 0;
+  // It does not have it.
+  MAIL_LIST_STATE_CLEAN = 1;
+  MAIL_LIST_STATE_LISTED = 2;
+  // It has it as one of those from which no mail comes usually, such as homes.
+  MAIL_LIST_STATE_NO_SENDER = 3;
+  // It does not answer this node.
+  MAIL_LIST_STATE_SILENT = 4;
+}
+
+// MailListing is what a list says about an address of the node's.
+message MailListing {
+  // Such as zen.spamhaus.org.
+  string list = 1;
+  string address = 2;
+  MailListState state = 3;
+  google.protobuf.Timestamp at = 4;
 }
 
 // MailStopReason is how a sender behaves like a spammer (ADR-0038, decision 11).
@@ -537,6 +561,7 @@ message AgentRequest {
     ListMessagesRequest list_messages = 49;
     ListMailQueueRequest list_mail_queue = 50;
     ChangeMailQueueRequest change_mail_queue = 51;
+    ReadMailReportsRequest read_mail_reports = 52;
   }
 }
 
@@ -586,6 +611,7 @@ message AgentResponse {
     ListMessagesResponse list_messages = 49;
     ListMailQueueResponse list_mail_queue = 50;
     ChangeMailQueueResponse change_mail_queue = 51;
+    ReadMailReportsResponse read_mail_reports = 52;
   }
 }
 
@@ -2376,3 +2402,38 @@ message ChangeMailQueueRequest {
 }
 
 message ChangeMailQueueResponse {}
+
+// ReadMailReportsRequest asks what others reported about a domain with mail on the
+// node (ADR-0038, decision 18).
+message ReadMailReportsRequest {
+  string domain = 1;
+}
+
+message ReadMailReportsResponse {
+  // When the first report begins that the node has; unset for none.
+  google.protobuf.Timestamp since = 1;
+  google.protobuf.Timestamp until = 2;
+  // Who sent reports, such as google.com.
+  repeated string reporters = 3;
+  // The servers that sent in the domain's name; those with the most messages first.
+  repeated MailSource sources = 4;
+  // The connections with which others brought mail for the domain, and those of them
+  // that were not encrypted as they wanted, with the reasons.
+  uint64 connections = 5;
+  uint64 connections_failed = 6;
+  repeated string failures = 7;
+}
+
+// MailSource is a server that sent messages in a domain's name.
+message MailSource {
+  string address = 1;
+  // The name of the address in the DNS; empty for none.
+  string name = 2;
+  // Whether it is the node itself.
+  bool own = 3;
+  uint64 messages = 4;
+  // Those of them that were proved to be from the domain.
+  uint64 passed = 5;
+  // Those that the recipients' servers refused or put into Junk for it.
+  uint64 refused = 6;
+}

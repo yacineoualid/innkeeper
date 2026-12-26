@@ -183,6 +183,33 @@ This is read from the server's logs when you ask. Innkeeper stores nothing about
 
 The server's page in the console shows under **Mail** what still **waits** to be brought to others, for whom, and why. You can have it tried at once, for example after you mended a firewall, or delete it. Whoever sent a deleted message hears nothing.
 
+## The good name of a domain and of the server
+
+Other providers judge each message by who sent it before: by the domain, and by the server's address. Innkeeper watches both.
+
+### Who sends in a domain's name
+
+Anybody can write any sender. Large providers report each day which servers sent mail in your domain's name, and which of them could prove that they may. They send these reports to `mail-reports@example.com`, which Innkeeper reads. The domain's page has them for 30 days, under **Who sends in the name of**.
+
+**Once all your own mail can prove it, have others refuse the rest.** The page says when that is so: after two weeks with reports, if what your server sent passed. Look at the other servers in the list first. If one is a service of yours, such as one for newsletters or invoices, set it up with the records that it gives you. Otherwise its mail is refused, too. Then choose **Have others refuse fakes**. This changes the record `_dmarc` to `p=reject`. If the domain's DNS is elsewhere, enter the record there, as the page shows it. You can take it back at any time.
+
+- **A report counts only if its sender proves who they are.** Otherwise anybody could have the page say anything. That is the spam filter's work, so without it no reports are read.
+- **If the domain has a `_dmarc` record of its own**, its reports go where that says. The page shows what to add.
+- **Reports about encryption** come to the same address. They say if others could not bring mail here safely, for example because a certificate ran out.
+
+### Whether the server is on a list
+
+Many providers ask lists of known senders of spam about each server that brings them mail. Every six hours, Innkeeper asks three of them about your server's address: [Spamhaus](https://check.spamhaus.org/), [SpamCop](https://www.spamcop.net/bl.shtml) and [PSBL](https://psbl.org/remove). The server's page shows what they say. If one has the address, you get an [alert](monitoring.md).
+
+If that happens:
+
+1. **Find out what sent the spam**, and stop it. Whoever [behaves like a spammer](#who-behaves-like-a-spammer-is-stopped) has an alert of their own. The address of a new server may have belonged to somebody who sent spam.
+2. **Have the address taken off**, by the link beside the list.
+
+"On it as a place without mail" means that the address counts as one of a home. Ask your hoster to change that, or do so at Spamhaus.
+
+A list that "does not answer" refuses whoever asks through a large public resolver, or asks too often. If all your mail goes out through a relay, that is its provider's business, and nobody is asked.
+
 ## If something is wrong
 
 | What you see | What to do |
@@ -193,6 +220,7 @@ The server's page in the console shows under **Mail** what still **waits** to be
 | A mail program says that the password is wrong | The user name is the whole address. Add a new password under **Passwords** |
 | Your mail arrives as spam | Look at the records first: all four have to be **Found**. Then test with [mail-tester.com](https://www.mail-tester.com). The address of a new server has no good name yet, which takes some weeks |
 | Mail is refused with "cannot send mail for now" | The sender was stopped, as it [behaved like a spammer](#who-behaves-like-a-spammer-is-stopped). The page **Email** says why |
+| `mail-reports@` cannot be a mailbox | It is where other providers send their [reports](#who-sends-in-a-domains-name) |
 | A mail program says "has written to … in an hour, which is the most" | It tries again by itself. More an hour is in the project's [plan](plans.md) |
 | A site's mail is refused with "may not send mail" | Its project has no domain under **Email** yet |
 | A mail program cannot connect at all, but others can | Its address may be banned after wrong passwords: look at [Guard](guard.md) |

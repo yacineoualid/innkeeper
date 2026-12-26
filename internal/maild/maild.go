@@ -35,7 +35,10 @@ type Config struct {
 	// Judge is Rspamd's socket, and Learn where messages to learn from come in; empty
 	// for none.
 	Judge, Learn string
-	Log          *slog.Logger
+	// Reports is the folder for what others report about the domains here; empty to take
+	// none.
+	Reports string
+	Log     *slog.Logger
 }
 
 // Run serves Postfix until ctx ends.
@@ -46,6 +49,9 @@ func Run(ctx context.Context, c Config) error {
 	}
 	j := newJudge(c.Judge)
 	f := &filter{known: known, limits: &limits{}, judge: j, log: c.Log, owner: sockowner.Of, local: (&machine{}).has}
+	if c.Reports != "" {
+		f.reports = &reports{dir: c.Reports, taken: &limits{within: 24 * time.Hour}, now: time.Now}
+	}
 	var servers []net.Listener
 	defer func() {
 		for _, ln := range servers {

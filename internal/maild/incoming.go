@@ -28,6 +28,9 @@ func (m *incoming) sender(address string, _ map[string]string) verdict {
 }
 
 func (m *incoming) recipient(address string) verdict {
+	if v := m.alone(address); v.say != sayContinue {
+		return v
+	}
 	m.to = append(m.to, address)
 	return goOn
 }
@@ -121,8 +124,11 @@ func (m *incoming) author() string {
 
 func (m *incoming) end(id string) (change, verdict) {
 	defer m.text.drop()
-	// Nobody else writes these.
 	var c change
+	if len(m.to) == 1 && m.view.report(m.to[0]) {
+		return c, m.read(id)
+	}
+	// Nobody else writes these.
 	seen := map[string]int{}
 	for _, h := range m.headers {
 		if n := strings.ToLower(h.name); strings.HasPrefix(n, ours) {

@@ -14,6 +14,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/yacineoualid/innkeeper/internal/hosting/post"
 	"github.com/yacineoualid/innkeeper/internal/notices"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
@@ -271,6 +272,13 @@ func (s *Service) write(n news, customer bool) (subject, text string) {
 			"somebody broke into, a form that robots fill in, or an old list of addresses. Give a mailbox new passwords. Then let it send again there. " +
 			"Mail to it still arrives.\n\n")
 	}
+	if slices.ContainsFunc(slices.Concat(n.begun, n.still), func(a db.AlertsToTellRow) bool { return a.Kind == kindMailList }) {
+		b.WriteString("What helps when an address is on a list: first find out what sent the spam, or it is back on it soon. Then have the address taken off:")
+		for _, l := range post.SenderLists {
+			fmt.Fprintf(&b, "\n- %s: %s", l.Name, l.Link)
+		}
+		b.WriteString("\n\n")
+	}
 	if customer {
 		b.WriteString("If you do not know what to do, ask your host.")
 	} else {
@@ -294,6 +302,8 @@ func short(list []db.AlertsToTellRow) string {
 		name = a.Server
 	case kindProject, kindLimit:
 		name = "the project " + a.Subject
+	case kindMailList:
+		name = "the address " + a.Subject + " of " + a.Server
 	}
 	if len(list) > 1 {
 		name = fmt.Sprintf("%s and %d more", name, len(list)-1)

@@ -4,8 +4,8 @@
 // @generated from file innkeeper/hosting/v1/mailserver.proto (package innkeeper.hosting.v1, syntax proto3)
 /* eslint-disable */
 
-import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
-import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
+import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
 import type { MailState } from "./mail_pb";
@@ -17,7 +17,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file innkeeper/hosting/v1/mailserver.proto.
  */
 export const file_innkeeper_hosting_v1_mailserver: GenFile = /*@__PURE__*/
-  fileDesc("CiVpbm5rZWVwZXIvaG9zdGluZy92MS9tYWlsc2VydmVyLnByb3RvEhRpbm5rZWVwZXIuaG9zdGluZy52MSInChRHZXRNYWlsU2VydmVyUmVxdWVzdBIPCgdub2RlX2lkGAEgASgJIs8BChVHZXRNYWlsU2VydmVyUmVzcG9uc2USDAoEaG9zdBgBIAEoCRILCgN3aHkYAiABKAkSLgoFc3RhdGUYAyABKA4yHy5pbm5rZWVwZXIuaG9zdGluZy52MS5NYWlsU3RhdGUSDwoHbWVzc2FnZRgEIAEoCRIWCg5sb29rc19mb3Jfc3BhbRgFIAEoCBIUCgxsZWFybmVkX3NwYW0YBiABKAQSFAoMbGVhcm5lZF9nb29kGAcgASgEEhYKDmxlYXJuZWRfZW5vdWdoGAggASgNIjMKFFNldFNwYW1GaWx0ZXJSZXF1ZXN0Eg8KB25vZGVfaWQYASABKAkSCgoCb24YAiABKAgiFwoVU2V0U3BhbUZpbHRlclJlc3BvbnNlIicKFExpc3RNYWlsUXVldWVSZXF1ZXN0Eg8KB25vZGVfaWQYASABKAkiXQoVTGlzdE1haWxRdWV1ZVJlc3BvbnNlEjUKCG1lc3NhZ2VzGAEgAygLMiMuaW5ua2VlcGVyLmhvc3RpbmcudjEuUXVldWVkTWVzc2FnZRINCgVjb3VudBgCIAEoDSKMAQoNUXVldWVkTWVzc2FnZRIKCgJpZBgBIAEoCRImCgJhdBgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEgoKc2l6ZV9ieXRlcxgDIAEoBBIMCgRmcm9tGAQgASgJEgoKAnRvGAUgAygJEgsKA3doeRgGIAEoCRIMCgRoZWxkGAcgASgIIlcKFkNoYW5nZU1haWxRdWV1ZVJlcXVlc3QSDwoHbm9kZV9pZBgBIAEoCRILCgNpZHMYAiADKAkSDwoHdHJ5X25vdxgDIAEoCBIOCgZkZWxldGUYBCABKAgiGQoXQ2hhbmdlTWFpbFF1ZXVlUmVzcG9uc2UyjAQKEU1haWxTZXJ2ZXJTZXJ2aWNlEnsKDUdldE1haWxTZXJ2ZXISKi5pbm5rZWVwZXIuaG9zdGluZy52MS5HZXRNYWlsU2VydmVyUmVxdWVzdBorLmlubmtlZXBlci5ob3N0aW5nLnYxLkdldE1haWxTZXJ2ZXJSZXNwb25zZSIRkAIB0vMYCm5vZGVzLnJlYWQSegoNU2V0U3BhbUZpbHRlchIqLmlubmtlZXBlci5ob3N0aW5nLnYxLlNldFNwYW1GaWx0ZXJSZXF1ZXN0GisuaW5ua2VlcGVyLmhvc3RpbmcudjEuU2V0U3BhbUZpbHRlclJlc3BvbnNlIhDS8xgMbm9kZXMubWFuYWdlEnsKDUxpc3RNYWlsUXVldWUSKi5pbm5rZWVwZXIuaG9zdGluZy52MS5MaXN0TWFpbFF1ZXVlUmVxdWVzdBorLmlubmtlZXBlci5ob3N0aW5nLnYxLkxpc3RNYWlsUXVldWVSZXNwb25zZSIRkAIB0vMYCm5vZGVzLnJlYWQSgAEKD0NoYW5nZU1haWxRdWV1ZRIsLmlubmtlZXBlci5ob3N0aW5nLnYxLkNoYW5nZU1haWxRdWV1ZVJlcXVlc3QaLS5pbm5rZWVwZXIuaG9zdGluZy52MS5DaGFuZ2VNYWlsUXVldWVSZXNwb25zZSIQ0vMYDG5vZGVzLm1hbmFnZULmAQoYY29tLmlubmtlZXBlci5ob3N0aW5nLnYxQg9NYWlsc2VydmVyUHJvdG9QAVpHZ2l0aHViLmNvbS95YWNpbmVvdWFsaWQvaW5ua2VlcGVyL2dlbi9nby9pbm5rZWVwZXIvaG9zdGluZy92MTtob3N0aW5ndjGiAgNJSFiqAhRJbm5rZWVwZXIuSG9zdGluZy5WMcoCFElubmtlZXBlclxIb3N0aW5nXFYx4gIgSW5ua2VlcGVyXEhvc3RpbmdcVjFcR1BCTWV0YWRhdGHqAhZJbm5rZWVwZXI6Okhvc3Rpbmc6OlYxYgZwcm90bzM", [file_google_protobuf_timestamp, file_innkeeper_hosting_v1_mail, file_innkeeper_options_v1_options]);
+  fileDesc("CiVpbm5rZWVwZXIvaG9zdGluZy92MS9tYWlsc2VydmVyLnByb3RvEhRpbm5rZWVwZXIuaG9zdGluZy52MSInChRHZXRNYWlsU2VydmVyUmVxdWVzdBIPCgdub2RlX2lkGAEgASgJIoECChVHZXRNYWlsU2VydmVyUmVzcG9uc2USDAoEaG9zdBgBIAEoCRILCgN3aHkYAiABKAkSLgoFc3RhdGUYAyABKA4yHy5pbm5rZWVwZXIuaG9zdGluZy52MS5NYWlsU3RhdGUSDwoHbWVzc2FnZRgEIAEoCRIWCg5sb29rc19mb3Jfc3BhbRgFIAEoCBIUCgxsZWFybmVkX3NwYW0YBiABKAQSFAoMbGVhcm5lZF9nb29kGAcgASgEEhYKDmxlYXJuZWRfZW5vdWdoGAggASgNEjAKBWxpc3RzGAkgAygLMiEuaW5ua2VlcGVyLmhvc3RpbmcudjEuTWFpbExpc3RpbmcilgEKC01haWxMaXN0aW5nEgwKBG5hbWUYASABKAkSDAoEbGluaxgCIAEoCRIPCgdhZGRyZXNzGAMgASgJEjIKBXN0YXRlGAQgASgOMiMuaW5ua2VlcGVyLmhvc3RpbmcudjEuTWFpbExpc3RTdGF0ZRImCgJhdBgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiMwoUU2V0U3BhbUZpbHRlclJlcXVlc3QSDwoHbm9kZV9pZBgBIAEoCRIKCgJvbhgCIAEoCCIXChVTZXRTcGFtRmlsdGVyUmVzcG9uc2UiJwoUTGlzdE1haWxRdWV1ZVJlcXVlc3QSDwoHbm9kZV9pZBgBIAEoCSJdChVMaXN0TWFpbFF1ZXVlUmVzcG9uc2USNQoIbWVzc2FnZXMYASADKAsyIy5pbm5rZWVwZXIuaG9zdGluZy52MS5RdWV1ZWRNZXNzYWdlEg0KBWNvdW50GAIgASgNIowBCg1RdWV1ZWRNZXNzYWdlEgoKAmlkGAEgASgJEiYKAmF0GAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBISCgpzaXplX2J5dGVzGAMgASgEEgwKBGZyb20YBCABKAkSCgoCdG8YBSADKAkSCwoDd2h5GAYgASgJEgwKBGhlbGQYByABKAgiVwoWQ2hhbmdlTWFpbFF1ZXVlUmVxdWVzdBIPCgdub2RlX2lkGAEgASgJEgsKA2lkcxgCIAMoCRIPCgd0cnlfbm93GAMgASgIEg4KBmRlbGV0ZRgEIAEoCCIZChdDaGFuZ2VNYWlsUXVldWVSZXNwb25zZSqiAQoNTWFpbExpc3RTdGF0ZRIfChtNQUlMX0xJU1RfU1RBVEVfVU5TUEVDSUZJRUQQABIZChVNQUlMX0xJU1RfU1RBVEVfQ0xFQU4QARIaChZNQUlMX0xJU1RfU1RBVEVfTElTVEVEEAISHQoZTUFJTF9MSVNUX1NUQVRFX05PX1NFTkRFUhADEhoKFk1BSUxfTElTVF9TVEFURV9TSUxFTlQQBDKMBAoRTWFpbFNlcnZlclNlcnZpY2USewoNR2V0TWFpbFNlcnZlchIqLmlubmtlZXBlci5ob3N0aW5nLnYxLkdldE1haWxTZXJ2ZXJSZXF1ZXN0GisuaW5ua2VlcGVyLmhvc3RpbmcudjEuR2V0TWFpbFNlcnZlclJlc3BvbnNlIhGQAgHS8xgKbm9kZXMucmVhZBJ6Cg1TZXRTcGFtRmlsdGVyEiouaW5ua2VlcGVyLmhvc3RpbmcudjEuU2V0U3BhbUZpbHRlclJlcXVlc3QaKy5pbm5rZWVwZXIuaG9zdGluZy52MS5TZXRTcGFtRmlsdGVyUmVzcG9uc2UiENLzGAxub2Rlcy5tYW5hZ2USewoNTGlzdE1haWxRdWV1ZRIqLmlubmtlZXBlci5ob3N0aW5nLnYxLkxpc3RNYWlsUXVldWVSZXF1ZXN0GisuaW5ua2VlcGVyLmhvc3RpbmcudjEuTGlzdE1haWxRdWV1ZVJlc3BvbnNlIhGQAgHS8xgKbm9kZXMucmVhZBKAAQoPQ2hhbmdlTWFpbFF1ZXVlEiwuaW5ua2VlcGVyLmhvc3RpbmcudjEuQ2hhbmdlTWFpbFF1ZXVlUmVxdWVzdBotLmlubmtlZXBlci5ob3N0aW5nLnYxLkNoYW5nZU1haWxRdWV1ZVJlc3BvbnNlIhDS8xgMbm9kZXMubWFuYWdlQuYBChhjb20uaW5ua2VlcGVyLmhvc3RpbmcudjFCD01haWxzZXJ2ZXJQcm90b1ABWkdnaXRodWIuY29tL3lhY2luZW91YWxpZC9pbm5rZWVwZXIvZ2VuL2dvL2lubmtlZXBlci9ob3N0aW5nL3YxO2hvc3Rpbmd2MaICA0lIWKoCFElubmtlZXBlci5Ib3N0aW5nLlYxygIUSW5ua2VlcGVyXEhvc3RpbmdcVjHiAiBJbm5rZWVwZXJcSG9zdGluZ1xWMVxHUEJNZXRhZGF0YeoCFklubmtlZXBlcjo6SG9zdGluZzo6VjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_innkeeper_hosting_v1_mail, file_innkeeper_options_v1_options]);
 
 /**
  * @generated from message innkeeper.hosting.v1.GetMailServerRequest
@@ -91,6 +91,14 @@ export type GetMailServerResponse = Message<"innkeeper.hosting.v1.GetMailServerR
    * @generated from field: uint32 learned_enough = 8;
    */
   learnedEnough: number;
+
+  /**
+   * What the lists of senders of spam say about the server's addresses; empty while
+   * nobody asked them, or if all mail goes out by a relay.
+   *
+   * @generated from field: repeated innkeeper.hosting.v1.MailListing lists = 9;
+   */
+  lists: MailListing[];
 };
 
 /**
@@ -99,6 +107,47 @@ export type GetMailServerResponse = Message<"innkeeper.hosting.v1.GetMailServerR
  */
 export const GetMailServerResponseSchema: GenMessage<GetMailServerResponse> = /*@__PURE__*/
   messageDesc(file_innkeeper_hosting_v1_mailserver, 1);
+
+/**
+ * MailListing is what a list says about an address of the server's.
+ *
+ * @generated from message innkeeper.hosting.v1.MailListing
+ */
+export type MailListing = Message<"innkeeper.hosting.v1.MailListing"> & {
+  /**
+   * Such as Spamhaus, and where one looks an address up and has it taken off.
+   *
+   * @generated from field: string name = 1;
+   */
+  name: string;
+
+  /**
+   * @generated from field: string link = 2;
+   */
+  link: string;
+
+  /**
+   * @generated from field: string address = 3;
+   */
+  address: string;
+
+  /**
+   * @generated from field: innkeeper.hosting.v1.MailListState state = 4;
+   */
+  state: MailListState;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp at = 5;
+   */
+  at?: Timestamp | undefined;
+};
+
+/**
+ * Describes the message innkeeper.hosting.v1.MailListing.
+ * Use `create(MailListingSchema)` to create a new message.
+ */
+export const MailListingSchema: GenMessage<MailListing> = /*@__PURE__*/
+  messageDesc(file_innkeeper_hosting_v1_mailserver, 2);
 
 /**
  * @generated from message innkeeper.hosting.v1.SetSpamFilterRequest
@@ -120,7 +169,7 @@ export type SetSpamFilterRequest = Message<"innkeeper.hosting.v1.SetSpamFilterRe
  * Use `create(SetSpamFilterRequestSchema)` to create a new message.
  */
 export const SetSpamFilterRequestSchema: GenMessage<SetSpamFilterRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_mailserver, 2);
+  messageDesc(file_innkeeper_hosting_v1_mailserver, 3);
 
 /**
  * @generated from message innkeeper.hosting.v1.SetSpamFilterResponse
@@ -133,7 +182,7 @@ export type SetSpamFilterResponse = Message<"innkeeper.hosting.v1.SetSpamFilterR
  * Use `create(SetSpamFilterResponseSchema)` to create a new message.
  */
 export const SetSpamFilterResponseSchema: GenMessage<SetSpamFilterResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_mailserver, 3);
+  messageDesc(file_innkeeper_hosting_v1_mailserver, 4);
 
 /**
  * @generated from message innkeeper.hosting.v1.ListMailQueueRequest
@@ -150,7 +199,7 @@ export type ListMailQueueRequest = Message<"innkeeper.hosting.v1.ListMailQueueRe
  * Use `create(ListMailQueueRequestSchema)` to create a new message.
  */
 export const ListMailQueueRequestSchema: GenMessage<ListMailQueueRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_mailserver, 4);
+  messageDesc(file_innkeeper_hosting_v1_mailserver, 5);
 
 /**
  * @generated from message innkeeper.hosting.v1.ListMailQueueResponse
@@ -176,7 +225,7 @@ export type ListMailQueueResponse = Message<"innkeeper.hosting.v1.ListMailQueueR
  * Use `create(ListMailQueueResponseSchema)` to create a new message.
  */
 export const ListMailQueueResponseSchema: GenMessage<ListMailQueueResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_mailserver, 5);
+  messageDesc(file_innkeeper_hosting_v1_mailserver, 6);
 
 /**
  * QueuedMessage waits in the mail server.
@@ -229,7 +278,7 @@ export type QueuedMessage = Message<"innkeeper.hosting.v1.QueuedMessage"> & {
  * Use `create(QueuedMessageSchema)` to create a new message.
  */
 export const QueuedMessageSchema: GenMessage<QueuedMessage> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_mailserver, 6);
+  messageDesc(file_innkeeper_hosting_v1_mailserver, 7);
 
 /**
  * @generated from message innkeeper.hosting.v1.ChangeMailQueueRequest
@@ -263,7 +312,7 @@ export type ChangeMailQueueRequest = Message<"innkeeper.hosting.v1.ChangeMailQue
  * Use `create(ChangeMailQueueRequestSchema)` to create a new message.
  */
 export const ChangeMailQueueRequestSchema: GenMessage<ChangeMailQueueRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_mailserver, 7);
+  messageDesc(file_innkeeper_hosting_v1_mailserver, 8);
 
 /**
  * @generated from message innkeeper.hosting.v1.ChangeMailQueueResponse
@@ -276,7 +325,51 @@ export type ChangeMailQueueResponse = Message<"innkeeper.hosting.v1.ChangeMailQu
  * Use `create(ChangeMailQueueResponseSchema)` to create a new message.
  */
 export const ChangeMailQueueResponseSchema: GenMessage<ChangeMailQueueResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_hosting_v1_mailserver, 8);
+  messageDesc(file_innkeeper_hosting_v1_mailserver, 9);
+
+/**
+ * MailListState is whether a list has an address.
+ *
+ * @generated from enum innkeeper.hosting.v1.MailListState
+ */
+export enum MailListState {
+  /**
+   * @generated from enum value: MAIL_LIST_STATE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * It does not have it.
+   *
+   * @generated from enum value: MAIL_LIST_STATE_CLEAN = 1;
+   */
+  CLEAN = 1,
+
+  /**
+   * @generated from enum value: MAIL_LIST_STATE_LISTED = 2;
+   */
+  LISTED = 2,
+
+  /**
+   * It has it as one of those from which no mail comes usually, such as homes.
+   *
+   * @generated from enum value: MAIL_LIST_STATE_NO_SENDER = 3;
+   */
+  NO_SENDER = 3,
+
+  /**
+   * It does not answer this server.
+   *
+   * @generated from enum value: MAIL_LIST_STATE_SILENT = 4;
+   */
+  SILENT = 4,
+}
+
+/**
+ * Describes the enum innkeeper.hosting.v1.MailListState.
+ */
+export const MailListStateSchema: GenEnum<MailListState> = /*@__PURE__*/
+  enumDesc(file_innkeeper_hosting_v1_mailserver, 0);
 
 /**
  * MailServerService is about the mail server of one of the installation's servers,

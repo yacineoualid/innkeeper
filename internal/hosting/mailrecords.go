@@ -89,7 +89,7 @@ func putZoneMail(ctx context.Context, q *db.Queries, id uuid.UUID, domain string
 		if host == "" {
 			continue
 		}
-		for _, w := range post.Records(d.Name, host, relay, d.Selector, d.PublicKey) {
+		for _, w := range post.Records(d.Name, host, relay, d.Selector, d.PublicKey, d.RefuseFakes) {
 			name, ok := zone.Relative(domain, w.Name)
 			if !ok || len(inTheWay(records, w, name)) > 0 || w.Type == "CNAME" && slices.ContainsFunc(sites, func(s db.ZoneSitesRow) bool { return s.Name == w.Name }) {
 				continue
@@ -216,7 +216,7 @@ func (h mailHandler) ListMailRecords(ctx context.Context, req *hostingv1.ListMai
 		return nil, h.s.fail(ctx, "read the relay's settings", err)
 	}
 	out := &hostingv1.ListMailRecordsResponse{}
-	wanted := post.Records(d.Name, host, relay, d.Selector, d.PublicKey)
+	wanted := post.Records(d.Name, host, relay, d.Selector, d.PublicKey, d.RefuseFakes)
 	for _, w := range wanted {
 		out.Records = append(out.Records, &hostingv1.MailRecord{Purpose: hostingv1.MailRecordPurpose(w.Purpose), Name: w.Name, Type: w.Type, Data: w.Data}) //nolint:gosec // a few
 	}
@@ -345,6 +345,9 @@ func (h mailHandler) find(ctx context.Context, domain, host string, relay []stri
 		return answer(slices.ContainsFunc(found, same), found, err)
 	case post.DMARC:
 		found, err := texts(post.IsDMARC)
+		return answer(len(found) == 1 && (!post.Refuses(w.Data) || post.Refuses(found[0])), found, err)
+	case post.TLSReports:
+		found, err := texts(post.IsTLSReports)
 		return answer(len(found) == 1, found, err)
 	case post.Settings:
 		addresses, err := h.s.cfg.Resolver.LookupNetIP(ctx, "ip", w.Name)
@@ -414,7 +417,7 @@ func (h mailHandler) ChangeMailRecords(ctx context.Context, req *hostingv1.Chang
 			return err
 		}
 		after := slices.Clone(before)
-		for _, w := range post.Records(d.Name, host, relay, d.Selector, d.PublicKey) {
+		for _, w := range post.Records(d.Name, host, relay, d.Selector, d.PublicKey, d.RefuseFakes) {
 			name, _ := zone.Relative(z.Name, w.Name)
 			switch {
 			case w.Purpose == post.MX && req.GetMx():

@@ -58,8 +58,8 @@ With Rspamd 4.3 on Ubuntu 24.04 and AlmaLinux 9 ([`spikes/spam`](../../spikes/sp
 
 ### The good name
 
-17. **Every six hours, Innkeeper asks whether the server's address is on a list** (Q3): Spamhaus, SpamCop, and PSBL. If it is, there is an alert with a link to where one asks to be taken off.
-18. **Reports of others are read.** Providers send daily reports about who sends in a domain's name (DMARC), and about encryption (TLS). They go to an address of the domain that `ik-mail` takes in itself. The page shows for 30 days which servers sent in the domain's name, how many messages, and whether they passed. That is what one needs to know before a domain asks others to refuse fakes (`p=reject`), and the page says when the time has come.
+17. **Every six hours, Innkeeper asks whether the server's address is on a list** (Q3): Spamhaus, SpamCop, and PSBL. The server itself asks, as they do not answer large public resolvers. If it is, there is an alert with a link to where one asks to be taken off.
+18. **Reports of others are read.** Providers send daily reports about who sends in a domain's name (DMARC), and about encryption (TLS). They go to `mail-reports@` the domain, which `ik-mail` takes in itself, and keeps on the server. Only those count whose senders prove who they are. The page shows for 30 days which servers sent in the domain's name, how many messages, and whether they passed. That is what one needs to know before a domain asks others to refuse fakes (`p=reject`), and the page says when the time has come, and does it.
 
 ### In the server checks
 

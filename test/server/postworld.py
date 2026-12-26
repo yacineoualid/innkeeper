@@ -8,6 +8,9 @@ who write, and a mail program.
     postworld.py write FROM SERVER FROM-ADDRESS TO... <MESSAGE
         somebody at the address FROM (or - for any) brings SERVER a message; prints
         "taken" or what SERVER says instead
+    postworld.py report FROM-ADDRESS DOMAIN OWN OTHER
+        prints a large provider's report about DOMAIN: the server OWN sent in its name,
+        and proved that it may, and OTHER did not
     postworld.py program HOST CA USER PASSWORD ACTION...
         a mail program signs in, over encrypted connections that it checks with the
         certificate authority in the file CA (or - for none), and does each ACTION:
@@ -29,7 +32,9 @@ who write, and a mail program.
         checks the message's signature (DKIM) with the text of its DNS record, as the
         next mail server does; prints the domain that signed it
 """
-import base64, hashlib, imaplib, json, os, poplib, re, smtplib, socketserver, ssl, subprocess, sys, tempfile, time
+import base64, gzip, hashlib, imaplib, json, os, poplib, re, smtplib, socketserver, ssl, subprocess, sys, tempfile, time
+from email.message import EmailMessage
+from email.utils import formatdate, make_msgid
 
 
 def listen(address, name, folder):
@@ -163,4 +168,22 @@ def checked(record):
     print(tags["d"])
 
 
-{"listen": listen, "write": write, "program": program, "checked": checked}[sys.argv[1]](*sys.argv[2:])
+def report(sender, domain, own, other):
+    """Print what a large provider writes about a domain's mail of yesterday."""
+    now = int(time.time())
+    row = "<record><row><source_ip>{}</source_ip><count>{}</count><policy_evaluated><disposition>none</disposition><dkim>{}</dkim><spf>{}</spf></policy_evaluated></row></record>"
+    text = (
+        f'<?xml version="1.0"?><feedback><report_metadata><org_name>far</org_name><report_id>{now}</report_id>'
+        f"<date_range><begin>{now - 86400}</begin><end>{now}</end></date_range></report_metadata>"
+        f"<policy_published><domain>{domain}</domain><p>none</p></policy_published>"
+        + row.format(own, 12, "pass", "pass") + row.format(other, 34, "fail", "fail") + "</feedback>"
+    )
+    m = EmailMessage()
+    m["From"], m["To"], m["Subject"] = sender, "mail-reports@" + domain, "Report domain: " + domain
+    m["Date"], m["Message-ID"] = formatdate(), make_msgid(domain="far.iktest")
+    m.set_content("This is a report.")
+    m.add_attachment(gzip.compress(text.encode()), maintype="application", subtype="gzip", filename=f"far!{domain}!1!2.xml.gz")
+    sys.stdout.write(m.as_string())
+
+
+{"listen": listen, "report": report, "write": write, "program": program, "checked": checked}[sys.argv[1]](*sys.argv[2:])

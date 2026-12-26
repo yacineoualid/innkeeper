@@ -3,9 +3,11 @@
 import {
   type Mailbox,
   type MailDomain,
+  MailListState,
   type MailRecord,
   MailRecordPurpose,
   MailRecordState,
+  type MailSource,
   MailState,
   MailUse,
   type Message,
@@ -62,7 +64,7 @@ export const recordPurposes: Record<MailRecordPurpose, { label: string; about: s
   },
   [MailRecordPurpose.DMARC]: {
     label: "What to do with fakes (DMARC)",
-    about: "Big providers want one. This one asks them for nothing yet.",
+    about: "Big providers want one. It has them send reports, too.",
   },
   [MailRecordPurpose.IMAP]: { label: "Mail programs: mailboxes", about: "They find the server." },
   [MailRecordPurpose.SENDING]: { label: "Mail programs: sending", about: "They find the server." },
@@ -70,6 +72,10 @@ export const recordPurposes: Record<MailRecordPurpose, { label: string; about: s
   [MailRecordPurpose.SETTINGS]: {
     label: "Page with the settings",
     about: "For Thunderbird, iPhones and Macs, and for people.",
+  },
+  [MailRecordPurpose.TLS_REPORTS]: {
+    label: "Reports about encryption",
+    about: "Others say whether they could bring your mail here safely.",
   },
 };
 
@@ -210,6 +216,31 @@ export function describeStop(
       };
     default:
       return { what: "It behaved like a spammer.", help: "Ask your host for more." };
+  }
+}
+
+/** How many of a server's messages could prove that they are from the domain. */
+export function describeProof(s: Pick<MailSource, "messages" | "passed">): {
+  label: string;
+  tone: Tone;
+} {
+  if (s.passed >= s.messages) return { label: "All proved", tone: "success" };
+  if (s.passed === 0n) return { label: "None proved", tone: "warning" };
+  const n = (v: bigint) => v.toLocaleString("en");
+  return { label: `${n(s.passed)} of ${n(s.messages)} proved`, tone: "warning" };
+}
+
+/** What a list of senders of spam says about an address. */
+export function describeListing(state: MailListState): { label: string; tone: Tone } {
+  switch (state) {
+    case MailListState.CLEAN:
+      return { label: "Not on it", tone: "success" };
+    case MailListState.LISTED:
+      return { label: "On the list", tone: "danger" };
+    case MailListState.NO_SENDER:
+      return { label: "On it as a place without mail", tone: "warning" };
+    default:
+      return { label: "It does not answer", tone: "neutral" };
   }
 }
 

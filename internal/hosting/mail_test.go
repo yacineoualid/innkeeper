@@ -678,11 +678,11 @@ _submissions._tcp.example.com. SRV 0 1 465 host1.host.example.
 autoconfig.example.com. CNAME host1.host.example.` {
 		t.Errorf("the zone has\n%s", got)
 	}
-	if got := h.zoneHas(main, z.GetId(), "TXT"); !strings.Contains(got, `_dmarc.example.com. TXT "v=DMARC1; p=none"`) || !strings.Contains(got, `._domainkey.example.com. TXT "v=DKIM1; k=rsa; p=MIIB`) || strings.Contains(got, "host1") {
+	if got := h.zoneHas(main, z.GetId(), "TXT"); !strings.Contains(got, `_dmarc.example.com. TXT "v=DMARC1; p=none; rua=mailto:mail-reports@example.com"`) || !strings.Contains(got, `_smtp._tls.example.com. TXT "v=TLSRPTv1; rua=mailto:mail-reports@example.com"`) || !strings.Contains(got, `._domainkey.example.com. TXT "v=DKIM1; k=rsa; p=MIIB`) || strings.Contains(got, "host1") {
 		t.Errorf("the zone has\n%s", got)
 	}
 	got := must[*hostingv1.GetZoneResponse](h)(zones.GetZone(h.owner, &hostingv1.GetZoneRequest{ZoneId: z.GetId()}))
-	if len(got.GetRecords()) != 4 || len(got.GetMailRecords()) != 6 {
+	if len(got.GetRecords()) != 4 || len(got.GetMailRecords()) != 7 {
 		t.Errorf("shown %v and %v", got.GetRecords(), got.GetMailRecords())
 	}
 	file := must[*hostingv1.WriteZoneFileResponse](h)(zones.WriteZoneFile(h.owner, &hostingv1.WriteZoneFileRequest{ZoneId: z.GetId()})).GetFile()
@@ -701,12 +701,13 @@ autoconfig.example.com. CNAME host1.host.example.` {
 		}
 		return out, res
 	}
+	const reports = hostingv1.MailRecordPurpose_MAIL_RECORD_PURPOSE_TLS_REPORTS
 	const mx, spf, dkim, dmarc, imap, settings = hostingv1.MailRecordPurpose_MAIL_RECORD_PURPOSE_MX, hostingv1.MailRecordPurpose_MAIL_RECORD_PURPOSE_SPF,
 		hostingv1.MailRecordPurpose_MAIL_RECORD_PURPOSE_DKIM, hostingv1.MailRecordPurpose_MAIL_RECORD_PURPOSE_DMARC, hostingv1.MailRecordPurpose_MAIL_RECORD_PURPOSE_IMAP, hostingv1.MailRecordPurpose_MAIL_RECORD_PURPOSE_SETTINGS
 	const there, missing, another = recordThere, recordMissing, recordOther
 	dns["example.com MX"], dns["example.com TXT"], dns["old.example TXT"] = "10 mx.old.example.", "proof=1 | v=spf1 include:old.example ~all", "v=spf1 ip4:198.51.100.1 -all"
 	r, res := list()
-	if len(r) != 8 || res.GetZone() != "example.com" || res.GetZoneUsed() {
+	if len(r) != 9 || res.GetZone() != "example.com" || res.GetZoneUsed() {
 		t.Fatalf("records %v", res)
 	}
 	if m := r[mx]; m.GetState() != another || strings.Join(m.GetFound(), " ") != "mx.old.example" || m.GetByItself() || strings.Join(m.GetInTheWay(), ", ") != "MX 10 mx.old.example." || m.GetData() != "10 host1.host.example." {
@@ -715,7 +716,7 @@ autoconfig.example.com. CNAME host1.host.example.` {
 	if m := r[spf]; m.GetState() != another || m.GetData() != "v=spf1 include:old.example a:host1.host.example ~all" || len(m.GetInTheWay()) != 1 {
 		t.Errorf("SPF: %v", m)
 	}
-	for _, p := range []hostingv1.MailRecordPurpose{dkim, dmarc, imap, settings} {
+	for _, p := range []hostingv1.MailRecordPurpose{dkim, dmarc, imap, settings, reports} {
 		if m := r[p]; m.GetState() != missing || !m.GetByItself() || len(m.GetInTheWay()) != 0 {
 			t.Errorf("%v: %v", p, m)
 		}
@@ -723,6 +724,7 @@ autoconfig.example.com. CNAME host1.host.example.` {
 	// As others see it once the domain leads here.
 	h.exec(`UPDATE zones SET leads = 'used' WHERE id = $1`, z.GetId())
 	dns["_dmarc.example.com TXT"], dns[r[dkim].GetName()+" TXT"] = "v=DMARC1; p=reject", r[dkim].GetData()
+	dns["_smtp._tls.example.com TXT"] = "v=TLSRPTv1; rua=mailto:x@far.example"
 	dns["_imaps._tcp.example.com SRV"], dns["autoconfig.example.com"] = "0 1 993 host1.host.example.", "192.0.2.10"
 	dns["host1.host.example"] = "192.0.2.10"
 	if _, err := mail.ChangeMailRecords(h.owner, &hostingv1.ChangeMailRecordsRequest{DomainId: d.GetId(), Spf: true}); err != nil {
@@ -747,10 +749,28 @@ autoconfig.example.com. CNAME host1.host.example.` {
 	if !res.GetZoneUsed() {
 		t.Error("the zone is not used")
 	}
-	for _, p := range []hostingv1.MailRecordPurpose{mx, spf, dkim, dmarc, imap, settings} {
+	for _, p := range []hostingv1.MailRecordPurpose{mx, spf, dkim, dmarc, imap, settings, reports} {
 		if m := r[p]; m.GetState() != there || p != spf && !m.GetByItself() {
 			t.Errorf("%v: %v", p, m)
 		}
+	}
+	// Others are asked to refuse fakes: the record is another one then.
+	if _, err := mail.SetMailFakes(h.owner, &hostingv1.SetMailFakesRequest{DomainId: d.GetId(), Refuse: true}); err != nil {
+		t.Fatal(err)
+	}
+	h.deliverMail()
+	if got := h.zoneHas(main, z.GetId(), "TXT"); !strings.Contains(got, `_dmarc.example.com. TXT "v=DMARC1; p=reject; rua=mailto:mail-reports@example.com"`) {
+		t.Errorf("with fakes refused, the zone has\n%s", got)
+	}
+	if r, _ = list(); r[dmarc].GetState() != there {
+		t.Errorf("DMARC: %v", r[dmarc])
+	}
+	dns["_dmarc.example.com TXT"] = "v=DMARC1; p=none"
+	if r, _ = list(); r[dmarc].GetState() != another {
+		t.Errorf("DMARC that lets fakes in: %v", r[dmarc])
+	}
+	if a := h.auditDetails(audit.ActionMailDomainChanged, "mail_domain"); a["refuse_fakes"] != "true" {
+		t.Errorf("the audit log says %v", a)
 	}
 	dns["example.com TXT"] = "?"
 	if r, _ = list(); r[spf].GetState() != 0 {

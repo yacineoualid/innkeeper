@@ -198,6 +198,9 @@ func (v *view) leads(address string) []string {
 		return []string{strings.ToLower(address)}
 	case len(to) > 0:
 		return to
+	case v.report(address):
+		// It is read, and comes to nobody.
+		return []string{strings.ToLower(address)}
 	case d.Rest != "":
 		return []string{d.Rest}
 	case v.Contact != "" && slices.Contains(caretaker[:2], name):

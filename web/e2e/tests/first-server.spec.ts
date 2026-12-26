@@ -2476,8 +2476,9 @@ test("takes, keeps and sends mail, and no more than it should", async () => {
   systemCheck("post-spam", ...at);
   await page.goto("/console/servers");
   // The second server, if there is one, has no mail.
-  const first = page.getByRole("list", { name: "Servers" }).getByRole("link");
-  await first.filter({ hasNotText: secondName }).first().click();
+  const servers = page.getByRole("list", { name: "Servers" }).getByRole("link");
+  const firstServer = servers.filter({ hasNotText: secondName }).first();
+  await firstServer.click();
   const mailCard = card("Mail");
   await expect(mailCard.getByText("Others bring mail to host1.example.com")).toBeVisible();
   // The agent asks every five minutes how much was learned.
@@ -2517,6 +2518,21 @@ test("takes, keeps and sends mail, and no more than it should", async () => {
   await page.getByRole("button", { name: "Look", exact: true }).click();
   await expect(became.filter({ hasText: "In Junk" }).first()).toBeVisible({ timeout: 60_000 });
   await expect(became.filter({ hasText: "In the mailbox" }).first()).toBeVisible();
+
+  // Others report who sends in the domain's name.
+  systemCheck("post-reports", account, uid, moved.domain);
+  await page.getByRole("button", { name: `Open ${moved.domain}` }).click();
+  const sent = page.getByRole("list", { name: "Servers that sent" }).getByRole("listitem");
+  await expect(sent.filter({ hasText: "Your server" })).toContainText(/All proved.*12 messages/);
+  await expect(sent.filter({ hasText: "198.18.53.90" })).toContainText("None proved");
+
+  // A list has the server's address as one of a sender of spam, until it is taken off.
+  systemCheck("post-listed", account, uid, "on");
+  await page.goto("/console/servers");
+  await firstServer.click();
+  await expect(mailCard.getByText("On the list")).toBeVisible({ timeout: 3 * 60_000 });
+  systemCheck("post-listed", account, uid, "off");
+  await expect(mailCard.getByText("On the list")).toHaveCount(0, { timeout: 3 * 60_000 });
   systemCheck("post-settings", account, uid, moved.domain, mail.box);
   systemCheck("post-full", account, uid, moved.domain, mail.small);
 
@@ -3404,10 +3420,10 @@ test("rebuilds the lost server from its backups, with the recovery kit", async (
   test.setTimeout(45 * 60_000);
   if (phpSite.state === "Ready") {
     // The site that was down is well again. There are at least five minutes
-    // between two emails about alerts.
-    const over = `All is well again: ${phpSite.domain}`;
+    // between two emails about alerts, and other news may be in the same one.
+    const was = `The site ${phpSite.domain} does not work`;
     await expect(() =>
-      systemCheck("mail", account, uid, admin.email, over, "Over:", "This was so from "),
+      systemCheck("mail-line", account, uid, admin.email, was, "This was so from "),
     ).toPass({ timeout: 6 * 60_000 });
   }
   const domains = [site.domain, phpSite.domain, app.domain, box.domain, press.domain, lara.domain];

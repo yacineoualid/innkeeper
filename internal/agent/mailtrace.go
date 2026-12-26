@@ -279,6 +279,8 @@ func (m *mail) answer(ctx context.Context, req *agentv1.AgentRequest) (*agentv1.
 		return m.listQueue(ctx, req), true
 	case req.GetChangeMailQueue() != nil:
 		return m.changeQueue(ctx, req), true
+	case req.GetReadMailReports() != nil:
+		return m.readReports(ctx, req), true
 	}
 	return nil, false
 }

@@ -118,6 +118,10 @@ def resolver(q):
         for w in map(str.split, open(FILE)):
             if w and w[0] == "back" and name == ipaddress.ip_address(w[1]).reverse_pointer:
                 return reply(q, [rr(name, PTR, w[2])] if typ == PTR else [])
+            if w and w[0] == "listed" and under(name, w[2]):
+                # A list of senders of spam, which has one address.
+                on = name == ".".join(reversed(w[1].split("."))) + "." + w[2]
+                return reply(q, [rr(name, A, w[3])] if on and typ == A else [], rcode=0 if on or name == w[2] else 3)
         return ask(UPSTREAM, q)
     lead, at, _, _ = world()
     domain = next((d for d in lead if under(name, d)), None)

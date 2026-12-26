@@ -81,6 +81,17 @@ service MailService {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "hosting.read";
   }
+  // GetMailReports says what other providers reported about a domain in the last 30
+  // days: who sends in its name.
+  rpc GetMailReports(GetMailReportsRequest) returns (GetMailReportsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "hosting.read";
+  }
+  // SetMailFakes says what others are asked to do with messages that only claim to be
+  // from a domain.
+  rpc SetMailFakes(SetMailFakesRequest) returns (SetMailFakesResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
   // LetSendAgain ends a stop. Whoever is not on the staff can do so once a day for
   // each sender. FailedPrecondition if a mailbox needs new passwords first.
   rpc LetSendAgain(LetSendAgainRequest) returns (LetSendAgainResponse) {
@@ -293,6 +304,73 @@ message ListMessagesResponse {
   bool more = 2;
 }
 
+message GetMailReportsRequest {
+  string domain_id = 1 [(innkeeper.options.v1.names) = NAMES_MAIL_DOMAIN];
+}
+
+// FakesAdvice is whether a domain can have others refuse fakes.
+enum FakesAdvice {
+  FAKES_ADVICE_UNSPECIFIED = 0;
+  // The filter for spam is off, without which nobody can tell a report from a fake.
+  FAKES_ADVICE_NO_FILTER = 1;
+  // There is no report yet.
+  FAKES_ADVICE_NO_REPORTS = 2;
+  // The first one is less than two weeks old.
+  FAKES_ADVICE_WAIT = 3;
+  // Messages of the domain's own server did not pass.
+  FAKES_ADVICE_OWN_FAIL = 4;
+  // All that the domain's own server sent passed, and there is enough to see who else
+  // sends.
+  FAKES_ADVICE_READY = 5;
+  // They are refused already.
+  FAKES_ADVICE_DONE = 6;
+}
+
+message GetMailReportsResponse {
+  // When the first report begins, and the last one ends; unset for none.
+  google.protobuf.Timestamp since = 1;
+  google.protobuf.Timestamp until = 2;
+  // Who sent reports, such as google.com.
+  repeated string reporters = 3;
+  // The servers that sent in the domain's name; those with the most messages first.
+  repeated MailSource sources = 4;
+  // The connections with which others brought mail for the domain, and those of them
+  // that failed, with the reasons.
+  uint64 connections = 5;
+  uint64 connections_failed = 6;
+  repeated string failures = 7;
+  // Whether others are asked to refuse messages that only claim to be from here.
+  bool refuse_fakes = 8;
+  FakesAdvice advice = 9;
+  // The domain's record for reports and fakes (DMARC) as others find it now; empty for
+  // none, or if the DNS did not answer.
+  string record = 10;
+  // Whether that has others send their reports here.
+  bool reports_here = 11;
+}
+
+// MailSource is a server that sent messages in a domain's name.
+message MailSource {
+  string address = 1;
+  // The name of the address in the DNS; empty for none.
+  string name = 2;
+  // Whether it is the domain's own server.
+  bool own = 3;
+  uint64 messages = 4;
+  // Those of them that were proved to be from the domain.
+  uint64 passed = 5;
+  // Those that the recipients' servers refused or put into Junk for it.
+  uint64 refused = 6;
+}
+
+message SetMailFakesRequest {
+  string domain_id = 1 [(innkeeper.options.v1.names) = NAMES_MAIL_DOMAIN];
+  // Whether others are asked to refuse them.
+  bool refuse = 2;
+}
+
+message SetMailFakesResponse {}
+
 message LetSendAgainRequest {
   string project_id = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];
   string stop_id = 2 [(innkeeper.options.v1.names) = NAMES_PART];
@@ -338,6 +416,8 @@ enum MailRecordPurpose {
   MAIL_RECORD_PURPOSE_POP3 = 7;
   // A page with the settings for mail programs, and for people.
   MAIL_RECORD_PURPOSE_SETTINGS = 8;
+  // Where others report whether they could bring mail with encryption.
+  MAIL_RECORD_PURPOSE_TLS_REPORTS = 9;
 }
 
 // MailRecordState says what others find.

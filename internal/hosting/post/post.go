@@ -20,6 +20,7 @@ import (
 
 	"github.com/yacineoualid/innkeeper/internal/hosting/account"
 	"github.com/yacineoualid/innkeeper/internal/hosting/zone"
+	"github.com/yacineoualid/innkeeper/internal/mailreport"
 )
 
 // The kinds of objects in a node's desired state: its mail server, and a domain
@@ -67,6 +68,20 @@ const (
 	LearnedEnough = 200
 )
 
+// SenderList is a list of addresses that send spam. It answers in the DNS, below Zone,
+// and at Link one looks an address up, and has it taken off.
+type SenderList struct{ Zone, Name, Link string }
+
+// Spamhaus is the list that most providers ask.
+const Spamhaus = "zen.spamhaus.org"
+
+// SenderLists are those that Innkeeper asks about its servers' own addresses.
+var SenderLists = []SenderList{
+	{Spamhaus, "Spamhaus", "https://check.spamhaus.org/"},
+	{"bl.spamcop.net", "SpamCop", "https://www.spamcop.net/bl.shtml"},
+	{"psbl.surriel.com", "PSBL", "https://psbl.org/remove"},
+}
+
 // LetGoFor is for how long a server is told that somebody ended a stop of its.
 const LetGoFor = 7 * 24 * time.Hour
 
@@ -88,6 +103,8 @@ func CheckName(name string) (string, error) {
 		return "", fmt.Errorf("at most %d characters", maxName)
 	case !nameForm.MatchString(name):
 		return "", errors.New("use letters from a to z, digits, and . - _ between them")
+	case name == mailreport.Name:
+		return "", errors.New(name + " is for other providers' reports, which Innkeeper reads: choose another name")
 	}
 	return name, nil
 }

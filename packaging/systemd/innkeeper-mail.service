@@ -16,10 +16,13 @@ UMask=0117
 # Where Dovecot brings messages that somebody moved into Junk or out of it.
 RuntimeDirectory=innkeeper-mail
 RuntimeDirectoryMode=0755
+# What other providers report about the domains here.
+StateDirectory=innkeeper-mail
+StateDirectoryMode=0750
 LimitNOFILE=65536
 
-# Sandboxing: it reads one file, has two sockets below Postfix's queue, and asks
-# Rspamd at another one.
+# Sandboxing: it reads one file, has two sockets below Postfix's queue, asks Rspamd at
+# another one, and keeps reports.
 NoNewPrivileges=yes
 CapabilityBoundingSet=
 ProtectSystem=strict

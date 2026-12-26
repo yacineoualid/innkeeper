@@ -13,6 +13,7 @@ import { useStepUp } from "../StepUp.tsx";
 import { MailAddresses } from "./MailAddresses.tsx";
 import { Mailboxes, type NewPassword, PasswordNotice, ProgramSettings } from "./Mailboxes.tsx";
 import { MailRecords } from "./MailRecords.tsx";
+import { MailReports } from "./MailReports.tsx";
 
 /** A domain with its mailboxes, addresses and records (ADR-0037). */
 export function MailDomainPage({
@@ -73,6 +74,7 @@ export function MailDomainPage({
         onChange={onChange}
       />
       {d.use !== MailUse.NO_LONGER && records}
+      <MailReports domain={d} canManage={canManage} onChange={onChange} />
       {boxes.length > 0 && <ProgramSettings domain={d.name} server={mail.server} />}
       {canManage && (
         <RemoveDomain domain={d} boxes={boxes.length} onChange={onChange} onBack={onBack} />

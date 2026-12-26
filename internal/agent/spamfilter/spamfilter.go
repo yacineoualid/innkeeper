@@ -515,10 +515,24 @@ func (s *Server) whoKnows(ctx context.Context) string {
 	return system.String()
 }
 
-func askRoot(ctx context.Context, resolver netip.Addr) error {
-	r := net.Resolver{PreferGo: true, Dial: func(ctx context.Context, network, _ string) (net.Conn, error) {
-		return (&net.Dialer{}).DialContext(ctx, network, netip.AddrPortFrom(resolver, 53).String())
+// Resolver asks the resolver that Rspamd asks: many lists do not answer the big public
+// ones.
+func (s *Server) Resolver(ctx context.Context) *net.Resolver {
+	a, err := netip.ParseAddr(s.whoKnows(ctx))
+	if err != nil {
+		return net.DefaultResolver
+	}
+	return resolverAt(a)
+}
+
+func resolverAt(a netip.Addr) *net.Resolver {
+	return &net.Resolver{PreferGo: true, Dial: func(ctx context.Context, network, _ string) (net.Conn, error) {
+		return (&net.Dialer{}).DialContext(ctx, network, netip.AddrPortFrom(a, 53).String())
 	}}
+}
+
+func askRoot(ctx context.Context, resolver netip.Addr) error {
+	r := resolverAt(resolver)
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 	_, err := r.LookupNS(ctx, ".")
