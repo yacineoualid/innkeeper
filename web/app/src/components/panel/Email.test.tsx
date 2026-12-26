@@ -30,7 +30,9 @@ import {
   RemoveMailDomainResponseSchema,
   RemoveMailPasswordResponseSchema,
   SaveMailAddressResponseSchema,
+  SetMailboxFilterResponseSchema,
   SetRestResponseSchema,
+  SpamLevel,
   UpdateMailboxResponseSchema,
   ZoneService,
 } from "@innkeeper/api";
@@ -113,6 +115,7 @@ function show(
           server: "host1.example.net",
           usualSizeBytes: 1n << 30n,
           serverState: MailState.READY,
+          looksForSpam: true,
           ...world.answer,
         }),
       addMailDomain: (req) => {
@@ -216,6 +219,11 @@ function show(
         take("takeBack", req);
         boxes = boxes.map((b) => create(MailboxSchema, { ...b, passwords: [] }));
         return create(RemoveMailPasswordResponseSchema, {});
+      },
+      setMailboxFilter: (req) => {
+        take("filter", req);
+        boxes = boxes.map((b) => create(MailboxSchema, { ...b, filter: req.filter }));
+        return create(SetMailboxFilterResponseSchema, { mailbox: boxes[0] });
       },
       saveMailAddress: (req) => {
         take("address", req);
@@ -406,6 +414,40 @@ describe("Email", () => {
     await waitFor(() =>
       expect(did).toHaveBeenCalledWith("size", { mailboxId: "b1", sizeBytes: 4n << 30n }),
     );
+  });
+
+  it("says how strict a mailbox is with spam", async () => {
+    const { did, container } = show();
+    await open();
+    click("Spam of anna@example.com");
+    expect(screen.getByLabelText("What looks like spam")).toHaveValue(String(SpamLevel.NORMAL));
+    await expectAccessible(container);
+    type("What looks like spam", String(SpamLevel.STRICT));
+    expect(screen.getByText(/The least doubt is enough for Junk/)).toBeVisible();
+    type("Always comes in", "friend.example\nx@far.example");
+    type("Never comes in", "pest.example");
+    click("Save");
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Save" })).toBeNull());
+    expect(did).toHaveBeenCalledWith(
+      "filter",
+      expect.objectContaining({
+        mailboxId: "b1",
+        filter: expect.objectContaining({
+          level: SpamLevel.STRICT,
+          allow: ["friend.example", "x@far.example"],
+          block: ["pest.example"],
+        }),
+      }),
+    );
+    click("Spam of anna@example.com");
+    expect(screen.getByLabelText("Never comes in")).toHaveValue("pest.example");
+  });
+
+  it("says that nobody looks for spam", async () => {
+    show({ answer: { looksForSpam: false } });
+    await open();
+    click("Spam of anna@example.com");
+    expect(screen.getByText(/This server does not look for spam/)).toBeVisible();
   });
 
   it("removes a mailbox after a question", async () => {

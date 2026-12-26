@@ -23,6 +23,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/agent/postgres"
 	"github.com/yacineoualid/innkeeper/internal/agent/powerdns"
 	"github.com/yacineoualid/innkeeper/internal/agent/quota"
+	"github.com/yacineoualid/innkeeper/internal/agent/spamfilter"
 	"github.com/yacineoualid/innkeeper/internal/agent/webstack"
 	"github.com/yacineoualid/innkeeper/internal/edge/edgeapi"
 	"github.com/yacineoualid/innkeeper/internal/hosting/account"
@@ -318,6 +319,9 @@ func neededServices() map[string]nodev1.ServerService {
 	}
 	for _, u := range mailserver.PostfixServices() {
 		units[u] = nodev1.ServerService_SERVER_SERVICE_MAIL_SERVER
+	}
+	for _, u := range spamfilter.Services() {
+		units[u] = nodev1.ServerService_SERVER_SERVICE_SPAM_FILTER
 	}
 	for _, u := range webstack.Services() {
 		units[u] = nodev1.ServerService_SERVER_SERVICE_WEB_SERVER

@@ -11,6 +11,7 @@ import (
 	"log/slog"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"syscall"
 
 	"github.com/yacineoualid/innkeeper/internal/maild"
@@ -22,6 +23,8 @@ func main() {
 	flags := flag.NewFlagSet("ik-mail", flag.ExitOnError)
 	flags.StringVar(&c.File, "known", maild.File, "file with what it knows, which the agent writes")
 	flags.StringVar(&c.Dir, "sockets", maild.Dir, "directory for its sockets")
+	flags.StringVar(&c.Judge, "rspamd", maild.JudgeSocket, "socket of Rspamd")
+	flags.StringVar(&c.Learn, "learn", filepath.Join(maild.LearnDir, maild.LearnName), "socket for messages to learn from")
 	showVersion := flags.Bool("version", false, "print the version and exit")
 	_ = flags.Parse(os.Args[1:])
 	if *showVersion {

@@ -41,6 +41,11 @@ const (
   (allow postfix_master_t unconfined_service_t (unix_stream_socket (connectto)))
   (allow postfix_smtpd_t unconfined_service_t (unix_stream_socket (connectto)))
   (allow postfix_cleanup_t unconfined_service_t (unix_stream_socket (connectto))))
+; Dovecot brings ik-mail messages that somebody moved into Junk or out of it
+; (ADR-0038).
+(optional innkeeper_mail_learn
+  (allow dovecot_t var_run_t (sock_file (write getattr)))
+  (allow dovecot_t unconfined_service_t (unix_stream_socket (connectto))))
 `
 )
 

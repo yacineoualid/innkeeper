@@ -17,6 +17,7 @@ import (
 
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
 	"github.com/yacineoualid/innkeeper/internal/agent/mailserver"
+	"github.com/yacineoualid/innkeeper/internal/agent/spamfilter"
 	"github.com/yacineoualid/innkeeper/internal/agent/webstack"
 	"github.com/yacineoualid/innkeeper/internal/edge/edgeapi"
 	"github.com/yacineoualid/innkeeper/internal/hosting/account"
@@ -52,7 +53,9 @@ type mailServer interface {
 // (ADR-0037). Postfix and Dovecot get everything at once, so each object has all
 // of it looked at.
 type mail struct {
-	server  mailServer
+	server mailServer
+	// look keeps the spam filter; nil in tests without one.
+	look    *lookout
 	objects func(kind string) []*agentv1.DesiredObject
 	requeue func(kind, id string)
 	log     *slog.Logger
@@ -73,6 +76,7 @@ func newMail() *mail {
 	}
 	return &mail{
 		server: mailserver.New(mailserver.OS{ID: o.ID, IDLike: o.IDLike, VersionID: o.VersionID}, webstack.ExecRunner{}),
+		look:   newLookout(spamfilter.New(spamfilter.OS{ID: o.ID, IDLike: o.IDLike, VersionID: o.VersionID, Codename: o.VersionCodename}, webstack.ExecRunner{}), slog.Default()),
 		log:    slog.Default(), now: time.Now, uses: map[string]*agentv1.MailDomainReport{},
 	}
 }
@@ -106,7 +110,10 @@ func mailDomain(obj *agentv1.DesiredObject) (mailserver.Domain, error) {
 		return d, fmt.Errorf("%q is not a domain", d.Name)
 	}
 	for _, b := range spec.GetMailboxes() {
-		d.Boxes = append(d.Boxes, mailserver.Box{ID: b.GetId(), Name: b.GetName(), Size: b.GetSizeBytes(), Passwords: b.GetPasswordHashes()})
+		d.Boxes = append(d.Boxes, mailserver.Box{
+			ID: b.GetId(), Name: b.GetName(), Size: b.GetSizeBytes(), Passwords: b.GetPasswordHashes(),
+			Rule: maild.Rule{Junk: int(b.GetJunkFrom()), Allow: b.GetAllow(), Block: b.GetBlock()},
+		})
 	}
 	for _, a := range spec.GetAddresses() {
 		d.Forwards = append(d.Forwards, maild.Forward{Name: a.GetName(), To: a.GetTo()})
@@ -123,7 +130,7 @@ func (m *mail) settings() (s mailserver.Settings, ok bool) {
 			continue
 		}
 		ok = true
-		s.Host, s.Contact, s.Seal = spec.GetHost(), spec.GetContact(), []byte(spec.GetSeal().GetValue())
+		s.Host, s.Contact, s.Seal, s.Look = spec.GetHost(), spec.GetContact(), []byte(spec.GetSeal().GetValue()), spec.GetLookForSpam()
 		if r := spec.GetRelay(); r.GetHost() != "" {
 			s.Relay = &mailserver.Relay{Host: r.GetHost(), Port: r.GetPort(), User: r.GetUser(), Password: r.GetPassword().GetValue()}
 		}
@@ -182,16 +189,27 @@ func (m *mail) Apply(ctx context.Context, obj *agentv1.DesiredObject) Result {
 		return failed("NoMailServer", "this server has no mail server yet")
 	}
 	err := m.server.Ensure(ctx, s)
-	if none := (mailserver.NoCertificateError{}); errors.As(err, &none) {
-		if !domain {
-			return degraded("NoCertificate", err.Error())
-		}
-		err = nil // the domain is well
-	}
-	if err != nil {
+	none := mailserver.NoCertificateError{}
+	if err != nil && !errors.As(err, &none) {
 		return failed("MailServer", err.Error())
 	}
 	r := ready()
+	if !domain {
+		// Its domains are well without these.
+		if err != nil {
+			r = degraded("NoCertificate", err.Error())
+		}
+		if m.look != nil {
+			var trouble string
+			if trouble, r.MailServer = m.look.set(s.Look); trouble != "" {
+				report := r.MailServer
+				if r = degraded("SpamFilter", trouble); err != nil {
+					r = degraded("NoCertificate", err.Error()+". "+trouble)
+				}
+				r.MailServer = report
+			}
+		}
+	}
 	if domain {
 		if bad := m.atEdge(ctx); bad != nil {
 			return *bad
@@ -214,6 +232,9 @@ func (m *mail) Delete(ctx context.Context, obj *agentv1.DesiredObject) Result {
 	if !ok {
 		if err := m.server.Stop(ctx); err != nil {
 			return failed("MailServer", err.Error())
+		}
+		if m.look != nil {
+			m.look.set(false)
 		}
 	} else if err := m.server.Ensure(ctx, s); err != nil && !errors.As(err, new(mailserver.NoCertificateError)) {
 		return failed("MailServer", err.Error())
@@ -264,6 +285,14 @@ func (m *mail) count(obj *agentv1.DesiredObject) *agentv1.MailDomainReport {
 // background takes new certificates over, counts the mail, and deletes what was
 // put away long ago.
 func (m *mail) background(ctx context.Context) {
+	if m.look != nil {
+		m.look.changed = func() {
+			for _, o := range m.desired(post.ServerKind) {
+				m.requeue(post.ServerKind, o.GetId())
+			}
+		}
+		go m.look.run(ctx)
+	}
 	var counted, purged time.Time
 	for {
 		if sleep(ctx, mailCheckEvery); ctx.Err() != nil {

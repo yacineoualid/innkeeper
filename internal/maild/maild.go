@@ -32,7 +32,10 @@ const (
 // Config says where ik-mail listens and what it reads.
 type Config struct {
 	File, Dir string
-	Log       *slog.Logger
+	// Judge is Rspamd's socket, and Learn where messages to learn from come in; empty
+	// for none.
+	Judge, Learn string
+	Log          *slog.Logger
 }
 
 // Run serves Postfix until ctx ends.
@@ -41,15 +44,15 @@ func Run(ctx context.Context, c Config) error {
 	if _, err := known.now(); err != nil {
 		c.Log.Warn("nothing is known of this server's mail yet", "error", err)
 	}
-	f := &filter{known: known, limits: &limits{}, log: c.Log, owner: sockowner.Of, local: (&machine{}).has}
+	j := newJudge(c.Judge)
+	f := &filter{known: known, limits: &limits{}, judge: j, log: c.Log, owner: sockowner.Of, local: (&machine{}).has}
 	var servers []net.Listener
 	defer func() {
 		for _, ln := range servers {
 			_ = ln.Close()
 		}
 	}()
-	open := func(name string) (net.Listener, error) {
-		p := filepath.Join(c.Dir, name)
+	open := func(p string, mode os.FileMode) (net.Listener, error) {
 		if err := os.Remove(p); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return nil, err
 		}
@@ -58,21 +61,30 @@ func Run(ctx context.Context, c Config) error {
 			return nil, err
 		}
 		servers = append(servers, ln)
-		// The folder lets in Postfix's programs only.
-		if err := os.Chmod(p, 0o660); err != nil { //nolint:gosec // the group is Postfix's
+		if err := os.Chmod(p, mode); err != nil {
 			return nil, err
 		}
 		return ln, nil
 	}
-	tables, err := open(TablesSocket)
+	// The folder of these lets in Postfix's programs only.
+	tables, err := open(filepath.Join(c.Dir, TablesSocket), 0o660)
 	if err != nil {
 		return fmt.Errorf("maild: %w", err)
 	}
-	messages, err := open(FilterSocket)
+	messages, err := open(filepath.Join(c.Dir, FilterSocket), 0o660)
 	if err != nil {
 		return fmt.Errorf("maild: %w", err)
 	}
-	ended := make(chan error, 2)
+	ended := make(chan error, 3)
+	if c.Learn != "" {
+		// Everybody can knock here: the kernel says who it is.
+		learn, err := open(c.Learn, 0o666)
+		if err != nil {
+			return fmt.Errorf("maild: %w", err)
+		}
+		l := &learner{known: known, judge: j, taught: &limits{most: learnsADay, within: 24 * time.Hour}, peer: peerOf, log: c.Log}
+		go func() { ended <- serveLearner(ctx, learn, l) }()
+	}
 	go func() { ended <- serveTables(tables, known, c.Log) }()
 	go func() { ended <- serveMilter(messages, f.begin, c.Log) }()
 	select {

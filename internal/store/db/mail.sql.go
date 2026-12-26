@@ -129,7 +129,7 @@ func (q *Queries) GetMailServer(ctx context.Context, nodeID uuid.UUID) (MailServ
 }
 
 const getMailbox = `-- name: GetMailbox :one
-SELECT id, domain_id, name, size_bytes, created_by, created_at FROM mailboxes WHERE id = $1
+SELECT id, domain_id, name, size_bytes, created_by, created_at, spam_level, allow_from, block_from FROM mailboxes WHERE id = $1
 `
 
 func (q *Queries) GetMailbox(ctx context.Context, id uuid.UUID) (Mailbox, error) {
@@ -142,6 +142,9 @@ func (q *Queries) GetMailbox(ctx context.Context, id uuid.UUID) (Mailbox, error)
 		&i.SizeBytes,
 		&i.CreatedBy,
 		&i.CreatedAt,
+		&i.SpamLevel,
+		&i.AllowFrom,
+		&i.BlockFrom,
 	)
 	return i, err
 }
@@ -236,7 +239,7 @@ func (q *Queries) InsertMailServer(ctx context.Context, arg InsertMailServerPara
 
 const insertMailbox = `-- name: InsertMailbox :one
 INSERT INTO mailboxes (domain_id, name, size_bytes, created_by, created_at) VALUES ($1, $2, $3, $4, $5)
-RETURNING id, domain_id, name, size_bytes, created_by, created_at
+RETURNING id, domain_id, name, size_bytes, created_by, created_at, spam_level, allow_from, block_from
 `
 
 type InsertMailboxParams struct {
@@ -263,6 +266,9 @@ func (q *Queries) InsertMailbox(ctx context.Context, arg InsertMailboxParams) (M
 		&i.SizeBytes,
 		&i.CreatedBy,
 		&i.CreatedAt,
+		&i.SpamLevel,
+		&i.AllowFrom,
+		&i.BlockFrom,
 	)
 	return i, err
 }
@@ -382,6 +388,19 @@ func (q *Queries) LockMailDomain(ctx context.Context, id uuid.UUID) (MailDomain,
 		&i.DeletedAt,
 	)
 	return i, err
+}
+
+const looksForSpam = `-- name: LooksForSpam :one
+SELECT COALESCE((SELECT m.look_for_spam FROM node_mail m WHERE m.node_id = $1), true)::boolean
+`
+
+// Whether a server looks for spam in what comes in: it does unless somebody turned
+// that off.
+func (q *Queries) LooksForSpam(ctx context.Context, nodeID uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, looksForSpam, nodeID)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
 }
 
 const mailAddressesOfDomains = `-- name: MailAddressesOfDomains :many
@@ -749,7 +768,7 @@ func (q *Queries) MailProjectsOnNode(ctx context.Context, nodeID uuid.UUID) ([]M
 }
 
 const mailboxesOfDomains = `-- name: MailboxesOfDomains :many
-SELECT b.id, b.domain_id, b.name, b.size_bytes, b.created_by, b.created_at, m.name AS domain FROM mailboxes b JOIN mail_domains m ON m.id = b.domain_id
+SELECT b.id, b.domain_id, b.name, b.size_bytes, b.created_by, b.created_at, b.spam_level, b.allow_from, b.block_from, m.name AS domain FROM mailboxes b JOIN mail_domains m ON m.id = b.domain_id
 WHERE b.domain_id = ANY ($1::uuid[]) ORDER BY m.name, b.name
 `
 
@@ -760,6 +779,9 @@ type MailboxesOfDomainsRow struct {
 	SizeBytes int64
 	CreatedBy *uuid.UUID
 	CreatedAt time.Time
+	SpamLevel string
+	AllowFrom []string
+	BlockFrom []string
 	Domain    string
 }
 
@@ -779,6 +801,9 @@ func (q *Queries) MailboxesOfDomains(ctx context.Context, domains []uuid.UUID) (
 			&i.SizeBytes,
 			&i.CreatedBy,
 			&i.CreatedAt,
+			&i.SpamLevel,
+			&i.AllowFrom,
+			&i.BlockFrom,
 			&i.Domain,
 		); err != nil {
 			return nil, err
@@ -985,6 +1010,21 @@ func (q *Queries) SaveMailAddress(ctx context.Context, arg SaveMailAddressParams
 	return i, err
 }
 
+const setLookForSpam = `-- name: SetLookForSpam :exec
+INSERT INTO node_mail (node_id, look_for_spam) VALUES ($1, $2)
+ON CONFLICT (node_id) DO UPDATE SET look_for_spam = excluded.look_for_spam
+`
+
+type SetLookForSpamParams struct {
+	NodeID      uuid.UUID
+	LookForSpam bool
+}
+
+func (q *Queries) SetLookForSpam(ctx context.Context, arg SetLookForSpamParams) error {
+	_, err := q.db.Exec(ctx, setLookForSpam, arg.NodeID, arg.LookForSpam)
+	return err
+}
+
 const setMailRest = `-- name: SetMailRest :exec
 UPDATE mail_domains SET rest = $1, generation = generation + 1, updated_at = $2 WHERE id = $3
 `
@@ -997,6 +1037,27 @@ type SetMailRestParams struct {
 
 func (q *Queries) SetMailRest(ctx context.Context, arg SetMailRestParams) error {
 	_, err := q.db.Exec(ctx, setMailRest, arg.Rest, arg.Now, arg.ID)
+	return err
+}
+
+const setMailboxFilter = `-- name: SetMailboxFilter :exec
+UPDATE mailboxes SET spam_level = $1, allow_from = $2, block_from = $3 WHERE id = $4
+`
+
+type SetMailboxFilterParams struct {
+	SpamLevel string
+	AllowFrom []string
+	BlockFrom []string
+	ID        uuid.UUID
+}
+
+func (q *Queries) SetMailboxFilter(ctx context.Context, arg SetMailboxFilterParams) error {
+	_, err := q.db.Exec(ctx, setMailboxFilter,
+		arg.SpamLevel,
+		arg.AllowFrom,
+		arg.BlockFrom,
+		arg.ID,
+	)
 	return err
 }
 

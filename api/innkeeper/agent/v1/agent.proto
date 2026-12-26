@@ -292,6 +292,7 @@ message ObjectStatus {
     FirewallReport firewall = 9;
     QuotasReport quotas = 10;
     MailDomainReport mail_domain = 11;
+    MailServerReport mail_server = 12;
   }
 }
 
@@ -299,6 +300,13 @@ message ObjectStatus {
 message MailDomainReport {
   repeated MailboxUse mailboxes = 1;
   google.protobuf.Timestamp counted_at = 2;
+}
+
+// MailServerReport says how much the node's spam filter learned (ADR-0038).
+message MailServerReport {
+  // Messages that people moved into Junk, and out of it.
+  uint64 learned_spam = 1;
+  uint64 learned_good = 2;
 }
 
 message MailboxUse {
@@ -1175,6 +1183,8 @@ message MailServerSpec {
   MailRelay relay = 4;
   // The projects whose programs may send.
   repeated MailProject projects = 5;
+  // Whether what comes in is looked at for spam (ADR-0038).
+  bool look_for_spam = 6;
 }
 
 // MailRelay is another server that takes all mail that goes out.
@@ -1221,6 +1231,11 @@ message MailboxSpec {
   uint64 size_bytes = 3;
   // Hashes that Dovecot knows, such as {BLF-CRYPT}$2y$….
   repeated string password_hashes = 4;
+  // The score from which on a message goes into Junk; 0 for none (ADR-0038).
+  uint32 junk_from = 5;
+  // Senders and domains whose mail always comes in, or never.
+  repeated string allow = 6;
+  repeated string block = 7;
 }
 
 message MailAddressSpec {

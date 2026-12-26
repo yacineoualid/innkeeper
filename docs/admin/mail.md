@@ -2,8 +2,6 @@
 
 A project can have mailboxes under its own domains, such as `anna@example.com`, and addresses that lead to others.
 
-> **What comes in is not looked at for spam yet.** That is the next part of P2. Until then, keep mailboxes that get much of it where they are.
-
 ## Before the first domain: the server
 
 An administrator does this once. The first two decide whether others take your mail at all.
@@ -80,6 +78,39 @@ What goes on to another provider gets a sender of this server, such as `SRS0=…
 
 Mailboxes at big providers are strict: if much spam comes to an address that leads there, they hold it against your server. A mailbox here, which the other provider fetches, is better then.
 
+## Spam
+
+**Everything that comes in from other servers is looked at**, by [Rspamd](https://rspamd.com), which Innkeeper installs on the server. One of three things happens to a message:
+
+| | |
+|---|---|
+| **Clearly spam, or with a program as an attachment** | It is refused, and whoever sent it hears that. Files such as `.exe`, `.js` and `.iso` count as programs, in a ZIP file too |
+| **It looks like spam** | It goes into the folder **Junk**, which is emptied after 30 days |
+| **All else** | It goes to the inbox |
+
+Nothing is thrown away without a word.
+
+**Each mailbox has its own rules**, under **Spam** beside its name:
+
+- **What looks like spam** says how strict it is. *Strict* puts more into Junk, and *Careful* less. With *Let everything in*, all of it goes to the inbox.
+- **Always comes in** has addresses and whole domains that never go into Junk. It counts only if the message proves that it is from there, as anybody can write a name.
+- **Never comes in** has those whose mail is refused.
+
+**The filter learns from people.** Whoever moves spam from the inbox into Junk, or a good message out of it, teaches the server, in any mail program. It uses that once it knows 200 of each kind. What one mailbox teaches goes for all on the server, up to 50 messages a day.
+
+**What looks like spam is not passed on** to addresses at other providers. They would hold it against your server. If the address leads to a mailbox here as well, that one has it in Junk.
+
+### For whoever looks after the server
+
+The server's page in the console has a card **Mail**. It says how many messages the filter learned from, and turns it off and on. It needs about 150 MiB of memory.
+
+- **Your server asks the DNS itself**, as lists of known senders of spam do not answer big public resolvers. If your network lets nobody ask DNS servers directly, Rspamd asks the system's resolver, and the lists say little.
+- **Those lists are free for small amounts, and some not for commercial use.** Spamhaus has [its terms](https://www.spamhaus.org/organization/dnsblusage/). If you host many mailboxes for others, read them.
+- **What Rspamd's own makers offer besides is off**: a store of others' spam, and lists of their own. They are [not for commercial use](https://docs.rspamd.com/other/usage_policy/).
+- **If the filter does not run, mail comes in unlooked at.** After five minutes you get an [alert](monitoring.md).
+- Your own rules for Rspamd go into `/etc/rspamd/local.d` or `/etc/rspamd/rspamd.local.lua`. Innkeeper writes its own into `/etc/rspamd/override.d`, and those win.
+- `journalctl -u innkeeper-mail` says of each message how much it looks like spam, and by which signs. So does the line `X-Innkeeper-Spam` in the message.
+
 ## What is sent
 
 - **From a mailbox**, one can write as that mailbox and as the addresses that lead to it, and as nobody else. From where somebody wrote is left out.
@@ -123,6 +154,8 @@ A sending service, such as Mailgun or Amazon SES, or the server of your provider
 | A site's mail is refused with "may not send mail" | Its project has no domain under **Email** yet |
 | A mail program cannot connect at all, but others can | Its address may be banned after wrong passwords: look at [Guard](guard.md) |
 | Your mail does not arrive | `mailq` on the server shows what waits, and why. "Connection timed out" to many servers means that port 25 is closed |
+| A good message is in Junk | Move it to the inbox, and add its sender to **Always comes in** |
+| Somebody hears that their message "looks like spam" | Add them to **Always comes in**. If that does not help, their mail proves nothing: their provider has to set up SPF or DKIM |
 | Others get "please come again" | The domain's mail does not lead here yet as Innkeeper sees it. Choose **Look again** |
 
 On the server, `journalctl -t postfix/smtpd -t postfix/smtp -t postfix/submission/smtpd` shows each message, `journalctl -u innkeeper-mail` who sent it, and `journalctl -u dovecot` who signed in.

@@ -60,6 +60,7 @@ export function MailDomainPage({
         domain={d}
         mailboxes={boxes}
         usual={mail.usualSizeBytes}
+        looksForSpam={mail.looksForSpam}
         canManage={canManage}
         onChange={onChange}
         onPassword={setMade}

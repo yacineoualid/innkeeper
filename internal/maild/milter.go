@@ -40,6 +40,8 @@ const (
 	sayContinue = 'c'
 	sayReply    = 'y'
 	sayTemp     = 't'
+	// sayDiscard has Postfix take a message and throw it away.
+	sayDiscard = 'd'
 
 	doAddHeader    = 'h'
 	doInsertHeader = 'i'
@@ -50,7 +52,7 @@ const (
 	// sender.
 	mayAddHeaders, mayChangeHeaders, mayChangeFrom = 0x01, 0x10, 0x40
 	// What it need not be told of, and that headers get no answer each.
-	noHelo, noUnknown, noData, noHeaderReply = 0x02, 0x100, 0x200, 0x80
+	noUnknown, noData, noHeaderReply = 0x100, 0x200, 0x80
 
 	milterVersion = 6
 	maxPacket     = 1 << 20
@@ -81,6 +83,8 @@ func refuse(format string, args ...any) verdict {
 type client struct {
 	from   netip.AddrPort
 	server netip.AddrPort
+	// name is what the address leads back to, and helo what it calls itself.
+	name, helo string
 }
 
 // header is a line of a message's head.
@@ -94,8 +98,16 @@ type change struct {
 	from  string
 	first bool // there was one
 	add   []header
+	// remove are headers that go, the last first.
+	remove []place
 	// signature goes to the top.
 	signature string
+}
+
+// place is the n-th header of a name.
+type place struct {
+	name string
+	n    int
 }
 
 // letter is a message on its way, as a filter sees it.
@@ -272,7 +284,10 @@ func (s *session) handle(cmd byte, data []byte) error {
 		return s.answer(goOn)
 	case cmdBodyEnd:
 		return s.end(data)
-	case cmdHelo, cmdData, cmdUnknown:
+	case cmdHelo:
+		s.client.helo = address(data)
+		return s.answer(goOn)
+	case cmdData, cmdUnknown:
 		return s.answer(goOn)
 	}
 	return fmt.Errorf("a command %q from Postfix, which nobody knows", cmd)
@@ -287,7 +302,7 @@ func (s *session) negotiate(data []byte) error {
 	if version < milterVersion || actions&need != need {
 		return fmt.Errorf("version %d of the protocol, which allows %#x, is too little", version, actions)
 	}
-	steps &= noHelo | noUnknown | noData | noHeaderReply
+	steps &= noUnknown | noData | noHeaderReply
 	s.quiet = steps&noHeaderReply != 0
 	var b [12]byte
 	binary.BigEndian.PutUint32(b[:], milterVersion)
@@ -301,6 +316,9 @@ func (s *session) negotiate(data []byte) error {
 func (s *session) connected(data []byte) {
 	s.client = client{}
 	i := bytes.IndexByte(data, 0)
+	if i > 0 && data[0] != '[' {
+		s.client.name = string(data[:i])
+	}
 	if i < 0 || len(data) < i+4 || data[i+1] != '4' && data[i+1] != '6' {
 		return
 	}
@@ -374,6 +392,12 @@ func (s *session) change(c change) error {
 			do, data = doAddHeader, data[4:]
 		}
 		if err := s.write(do, data); err != nil {
+			return err
+		}
+	}
+	for _, p := range c.remove {
+		data := binary.BigEndian.AppendUint32(nil, uint32(p.n)) //nolint:gosec // few
+		if err := s.write(doChangeHeader, append(data, p.name+"\x00\x00"...)); err != nil {
 			return err
 		}
 	}

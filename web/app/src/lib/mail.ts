@@ -8,6 +8,7 @@ import {
   MailRecordState,
   MailState,
   MailUse,
+  SpamLevel,
 } from "@innkeeper/api";
 import type { Tone } from "@innkeeper/ui";
 
@@ -140,4 +141,39 @@ export function byFullness(boxes: Mailbox[]): Mailbox[] {
   return [...boxes].sort((a, b) =>
     part(a) >= 0.9 || part(b) >= 0.9 ? part(b) - part(a) : a.address.localeCompare(b.address),
   );
+}
+
+/** How strict a mailbox can be with spam. */
+export const spamLevels: { level: SpamLevel; label: string; about: string }[] = [
+  {
+    level: SpamLevel.STRICT,
+    label: "Strict",
+    about: "The least doubt is enough for Junk. Look there now and then for what is not spam.",
+  },
+  {
+    level: SpamLevel.NORMAL,
+    label: "Normal",
+    about: "What looks like spam goes into Junk, and what clearly is spam is refused.",
+  },
+  {
+    level: SpamLevel.CAREFUL,
+    label: "Careful",
+    about: "Only what is most likely spam goes into Junk, and what clearly is spam is refused.",
+  },
+  {
+    level: SpamLevel.OFF,
+    label: "Let everything in",
+    about: "All of it goes to the inbox, spam too.",
+  },
+];
+
+/** What a server's spam filter learned from the people who have mailboxes there. */
+export function describeLearned(spam: bigint, good: bigint, enough: number): string {
+  const messages = `${spam.toLocaleString("en")} spam and ${good.toLocaleString("en")} good messages`;
+  if (spam === 0n && good === 0n) {
+    return `It learned nothing yet. It learns when people move messages into Junk or out of it, and uses that from ${enough} of each on.`;
+  }
+  return spam >= enough && good >= enough
+    ? `It learned from ${messages} that people moved into Junk or out of it.`
+    : `It learned from ${messages} that people moved into Junk or out of it, and uses that from ${enough} of each on.`;
 }

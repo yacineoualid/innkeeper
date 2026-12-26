@@ -7,11 +7,13 @@ import (
 	"errors"
 	"log/slog"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
 	"github.com/yacineoualid/innkeeper/internal/agent/mailserver"
+	"github.com/yacineoualid/innkeeper/internal/agent/spamfilter"
 	"github.com/yacineoualid/innkeeper/internal/hosting/post"
 )
 
@@ -128,7 +130,19 @@ func TestMail(t *testing.T) {
 	server.trouble = mailserver.NoCertificateError{Host: "host1.example.net"}
 	expect("the mail server without a certificate", m.Apply(bg, node), isDegraded, "there is no certificate for host1.example.net yet")
 	expect("a domain without a certificate", m.Apply(bg, one), isReady, "")
+	filter := &fakeFilter{}
+	m.look = newLookout(filter, m.log)
+	node.GetMailServer().LookForSpam = true
+	expect("without either", m.Apply(bg, node), isDegraded, "the certificate comes by itself. The spam filter is being set up.")
 	server.trouble = nil
+	r = m.Apply(bg, node)
+	expect("while the filter is set up", r, isDegraded, "Until it runs, mail comes in unlooked at.")
+	if !server.has.Look || r.MailServer == nil {
+		t.Errorf("the mail server does not know that mail is looked at: %+v", r)
+	}
+	expect("a domain meanwhile", m.Apply(bg, one), isReady, "")
+	m.look.once(bg)
+	expect("once it runs", m.Apply(bg, node), isReady, "")
 	server.fail = errors.New("port 25 is taken")
 	expect("a mail server that does not start", m.Apply(bg, one), isFailed, "port 25 is taken")
 	server.fail = nil
@@ -175,5 +189,73 @@ func TestMail(t *testing.T) {
 	expect("the mail server goes", m.Delete(bg, node), isDeleted, "")
 	if server.runs || strings.Join(server.emptied, " ") != "shop" {
 		t.Errorf("runs: %v, emptied %v", server.runs, server.emptied)
+	}
+}
+
+type fakeFilter struct {
+	mu             sync.Mutex
+	runs           bool
+	fail           error
+	learned        spamfilter.Knowledge
+	ensured, stops int
+}
+
+func (f *fakeFilter) Ensure(context.Context) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.ensured++
+	f.runs = f.fail == nil
+	return f.fail
+}
+
+func (f *fakeFilter) Stop(context.Context) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.stops++
+	f.runs = false
+	return nil
+}
+
+func (f *fakeFilter) Learned(context.Context) (spamfilter.Knowledge, error) { return f.learned, nil }
+
+func TestLookout(t *testing.T) {
+	f := &fakeFilter{fail: errors.New("no such package"), learned: spamfilter.Knowledge{Spam: 3, Good: 4}}
+	l := newLookout(f, slog.New(slog.DiscardHandler))
+	news := 0
+	l.changed = func() { news++ }
+	if !l.once(bg) || f.ensured+f.stops != 0 {
+		t.Error("it does something before anybody said what is wanted")
+	}
+	if says, _ := l.set(true); says != notLooking {
+		t.Errorf("at first: %q", says)
+	}
+	if l.once(bg) || news != 1 {
+		t.Errorf("a failure is told %d times", news)
+	}
+	if says, _ := l.set(true); !strings.Contains(says, "Nobody looks for spam in mail that comes in: no such package") {
+		t.Errorf("once it failed: %q", says)
+	}
+	if l.once(bg); news != 1 {
+		t.Error("the same failure is told again")
+	}
+	f.fail = nil
+	if !l.once(bg) || news != 2 {
+		t.Errorf("that it runs is told %d times", news-1)
+	}
+	if says, r := l.set(true); says != "" || r.GetLearnedSpam() != 3 || r.GetLearnedGood() != 4 {
+		t.Errorf("once it runs: %q %v", says, r)
+	}
+	if l.once(bg); news != 2 {
+		t.Error("nothing new is told")
+	}
+	f.learned.Good++
+	if l.once(bg); news != 3 {
+		t.Error("what it learned is not told")
+	}
+	if says, _ := l.set(false); says != "" {
+		t.Errorf("turned off: %q", says)
+	}
+	if l.once(bg); f.runs || f.stops != 1 || news != 3 {
+		t.Errorf("it is not off: %+v", f)
 	}
 }

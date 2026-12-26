@@ -91,6 +91,7 @@ var serviceNames = map[nodev1.ServerService]string{
 	nodev1.ServerService_SERVER_SERVICE_NAME_SERVER: "the name server",
 	nodev1.ServerService_SERVER_SERVICE_MAIL_SERVER: "the mail server",
 	nodev1.ServerService_SERVER_SERVICE_MAILBOXES:   "the server for mailboxes",
+	nodev1.ServerService_SERVER_SERVICE_SPAM_FILTER: "the spam filter",
 }
 
 // about is what an alert is about.

@@ -55,6 +55,18 @@ const (
 	maxAddress  = 254
 )
 
+// JunkFrom is the score of Rspamd's from which on a message goes into a mailbox's
+// Junk, by how strict the mailbox is; 0 for never (ADR-0038).
+var JunkFrom = map[string]uint32{"off": 0, "careful": 10, "normal": 6, "strict": 4}
+
+const (
+	// MaxSenders is how many senders each of a mailbox's lists may have.
+	MaxSenders = 200
+	// LearnedEnough is from how many messages of spam, and as many good ones, on the
+	// filter uses what it learned.
+	LearnedEnough = 200
+)
+
 // nameForm is what may be before the @ of an address here. Others elsewhere may
 // have more.
 var nameForm = regexp.MustCompile(`^[a-z0-9]+(['._-]+[a-z0-9]+)*$`)
@@ -93,6 +105,20 @@ func CheckAddress(address string) (string, error) {
 		return "", fmt.Errorf("%q is not an address such as anna@example.com", address)
 	}
 	return address[:i] + "@" + domain, nil
+}
+
+// CheckSender returns an entry of a mailbox's lists of senders as it is kept: an
+// address, or a domain with all that is below it.
+func CheckSender(sender string) (string, error) {
+	sender = strings.ToLower(strings.TrimSpace(sender))
+	if domain := strings.TrimPrefix(strings.TrimPrefix(sender, "*"), "@"); !strings.Contains(domain, "@") {
+		if d, err := zone.CheckDomain(strings.TrimPrefix(domain, ".")); err == nil {
+			return d, nil
+		}
+	} else if a, err := CheckAddress(sender); err == nil {
+		return a, nil
+	}
+	return "", fmt.Errorf("%q is neither an address such as anna@example.com nor a domain such as example.com", sender)
 }
 
 // letters of passwords, without those that look alike.
