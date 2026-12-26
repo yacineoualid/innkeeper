@@ -117,11 +117,7 @@ daemonize = no
 
 [` + name + `]
 listen = ` + p.socket() + `
-pm = ondemand
-pm.max_children = ` + strconv.Itoa(p.maxChildren) + `
-pm.process_idle_timeout = 10s
-pm.max_requests = 500
-clear_env = yes
+` + poolProcesses(p.maxChildren) + `clear_env = yes
 env[INNKEEPER_WEBMAIL] = ` + webmailConfDir + `/` + p.account + `.json
 security.limit_extensions = .php
 php_admin_value[session.save_path] = ` + data + `/sessions

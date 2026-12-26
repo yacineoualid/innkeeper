@@ -246,8 +246,8 @@ type Stack struct {
 	// ready holds the PHP versions this process has made sure of, so that
 	// each site's apply does not run the whole sequence again.
 	ready map[string]bool
-	// busy is when each pool's master last had a worker (StopIdle).
-	busy map[string]time.Time
+	// work is what each pool's workers had done when somebody last looked (StopIdle).
+	work map[string]lastWork
 }
 
 // New returns the Stack for a real server.

@@ -50,8 +50,8 @@ Each account has a PHP-FPM master for each PHP version its sites use, **started 
 - **The socket**, `innkeeper-php-<account>-<version>.socket` (such as `innkeeper-php-alice-84.socket`), is always open: `/run/innkeeper/php/alice-84.sock`, owned by root with Apache's group, mode `0660`. Apache can reach it; accounts cannot.
 - **The master**, `innkeeper-php-alice-84.service`, runs as the account in its slice (`user-<uid>.slice`), so the account's CPU, memory and process limits hold. systemd hands it the socket, so the first request starts it: the connection waits in the socket's queue for the few tens of milliseconds a start takes.
 - **The sandbox** (ADR-0005): the account's own home and nothing else of `/home`, a private `/tmp` (on the server: `/home/.innkeeper/tmp/<project>`, which counts for its [disk space](disk-limits.md)), no other process, the system read-only, and no FIFOs (ADR-0017). On AlmaLinux it runs in `unconfined_service_t`.
-- **Idle masters stop**: with no worker for 15 minutes, the agent stops the master. Its socket stays, and the next request starts it again. Workers themselves stop after 10 seconds without work.
-- **Workers**: at most one per 64 MiB of the account's memory limit, between 2 and 32. That is how many PHP requests an account works on at once. A project's [plan](plans.md) can say fewer.
+- **Idle masters stop**: when no worker had anything to do for 15 minutes, the agent stops the master with its workers. Its socket stays, and the next request starts it again.
+- **Workers**: at most one per 64 MiB of the account's memory limit, between 2 and 32. That is how many PHP requests an account works on at once. A project's [plan](plans.md) can say fewer. One worker always waits for the next visitor. When all are busy, another one starts within a second; of those that wait, more than two end again.
 - **Sessions** are kept in `~/.php/sessions`, as `/tmp` is emptied whenever an idle master stops.
 - The configuration is `/etc/innkeeper/php/alice-84.conf`. The master's own messages go to the journal (`journalctl -u innkeeper-php-alice-84`); PHP's errors go to the site's Apache error log.
 
