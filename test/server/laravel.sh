@@ -142,7 +142,9 @@ check_laravel() {
 	password=$(setting DB_PASSWORD)
 	if ((${#password} >= 20)); then ok "the database has a password of ${#password} characters"; else fail "no password in .env"; fi
 	for _ in $(seq 30); do # the control plane takes the installation off the server a moment after
-		out=$(grep -rlF --exclude-dir=webhome -- "$password" /etc/innkeeper /etc/systemd/system /var/lib/innkeeper /run/innkeeper /run/systemd 2>/dev/null | paste -sd' ') || true
+		# webhome and backuphome are the homes themselves, as Apache, the backups and the look for
+		# harmful files see them: backup.sh checks that no project gets there.
+		out=$(grep -rlF --exclude-dir=webhome --exclude-dir=backuphome -- "$password" /etc/innkeeper /etc/systemd/system /var/lib/innkeeper /run/innkeeper /run/systemd 2>/dev/null | paste -sd' ') || true
 		if journalctl -q -b --no-pager 2>/dev/null | grep -qF -- "$password"; then out+=" the journal"; fi
 		[[ -n $out ]] || break
 		sleep 1
