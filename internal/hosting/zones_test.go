@@ -431,6 +431,54 @@ func TestZonesOfRemovedProjects(t *testing.T) {
 	}
 }
 
+// TestPutZoneBack: a domain that somebody removed by mistake comes back with its records.
+func TestPutZoneBack(t *testing.T) {
+	h := newHarness(t)
+	node := h.addNode("main", time.Second, "control", "web", "dns")
+	h.withNameServers("ns1.host.example", "ns2.host.example")
+	project, other := h.mustCreate("shop", node.String()).GetId(), h.mustCreate("other", node.String()).GetId()
+	zones := zoneHandler{h.svc}
+	removed := func(project string) []*hostingv1.RemovedZone {
+		t.Helper()
+		return must[*hostingv1.ListZonesResponse](h)(zones.ListZones(h.owner, &hostingv1.ListZonesRequest{ProjectId: project})).GetRemoved()
+	}
+	add := func(project, value string) string {
+		t.Helper()
+		return must[*hostingv1.CreateZoneResponse](h)(zones.CreateZone(h.owner, &hostingv1.CreateZoneRequest{ProjectId: project, Name: "example.com", Records: []*hostingv1.Record{record("", "A", value), record("", "TXT", "\"x\"")}})).GetZone().GetId()
+	}
+	for _, v := range []string{"192.0.2.10", "192.0.2.11"} { // the last one counts
+		must[*hostingv1.RemoveZoneResponse](h)(zones.RemoveZone(h.owner, &hostingv1.RemoveZoneRequest{ZoneId: add(project, v)}))
+		h.now = h.now.Add(time.Minute)
+	}
+	list := removed(project)
+	if len(list) != 1 || list[0].GetName() != "example.com" || list[0].GetRecords() != 2 || len(removed(other)) != 0 {
+		t.Fatalf("removed: %v", list)
+	}
+	z := must[*hostingv1.PutZoneBackResponse](h)(zones.PutZoneBack(h.owner, &hostingv1.PutZoneBackRequest{ZoneId: list[0].GetId()})).GetZone()
+	h.sync()
+	if _, got := h.zoneOn(node, z.GetId()); !strings.Contains(got, "example.com. A 192.0.2.11") || !strings.Contains(got, "TXT") {
+		t.Errorf("it came back as\n%s", got)
+	}
+	if len(removed(project)) != 0 {
+		t.Error("it is still on the list")
+	}
+	if _, err := zones.PutZoneBack(h.owner, &hostingv1.PutZoneBackRequest{ZoneId: z.GetId()}); code(err) != connect.CodeNotFound {
+		t.Errorf("a zone that is there: %v", err)
+	}
+	// Somebody else has it by now, or it is too long ago.
+	must[*hostingv1.RemoveZoneResponse](h)(zones.RemoveZone(h.owner, &hostingv1.RemoveZoneRequest{ZoneId: z.GetId()}))
+	id := removed(project)[0].GetId()
+	theirs := add(other, "192.0.2.12")
+	if _, err := zones.PutZoneBack(h.owner, &hostingv1.PutZoneBackRequest{ZoneId: id}); err == nil || len(removed(project)) != 0 {
+		t.Errorf("somebody else's: %v, %v", err, removed(project))
+	}
+	must[*hostingv1.RemoveZoneResponse](h)(zones.RemoveZone(h.owner, &hostingv1.RemoveZoneRequest{ZoneId: theirs}))
+	h.now = h.now.Add(removedZoneFor + time.Minute)
+	if _, err := zones.PutZoneBack(h.owner, &hostingv1.PutZoneBackRequest{ZoneId: id}); code(err) != connect.CodeNotFound || len(removed(project)) != 0 {
+		t.Errorf("after 30 days: %v", err)
+	}
+}
+
 // TestZoneUse: Innkeeper looks from time to time whether a domain leads here.
 func TestZoneUse(t *testing.T) {
 	h := newHarness(t)

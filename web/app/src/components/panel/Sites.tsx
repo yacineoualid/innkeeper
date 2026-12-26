@@ -29,6 +29,7 @@ import { DomainRefused } from "./DomainRefused.tsx";
 import { InstallationProgress } from "./InstallationProgress.tsx";
 import { PageCache } from "./PageCache.tsx";
 import { SectionLink } from "./ProjectNav.tsx";
+import { RemovedLately } from "./RemovedLately.tsx";
 import { SiteLogs } from "./SiteLogs.tsx";
 import { SiteRulesPage } from "./SiteRules.tsx";
 import {
@@ -59,6 +60,9 @@ export function Sites({ projectId, canManage }: { projectId: string; canManage: 
   // The site whose rules are open.
   const [opened, setOpened] = useState<string>();
   const site = sites.find((s) => s.id === opened);
+  const transport = useTransport();
+  // What did not come back with a site that was put back.
+  const [leftOut, setLeftOut] = useState<string[]>([]);
   if (site) {
     return (
       <SiteRulesPage
@@ -97,6 +101,23 @@ export function Sites({ projectId, canManage }: { projectId: string; canManage: 
         )}
         {canManage && (
           <NewSite projectId={projectId} versions={versions} apps={apps} onCreated={refetch} />
+        )}
+        {leftOut.length > 0 && (
+          <Notice tone="warning">The site is back, but not all of it. {leftOut.join(" ")}</Notice>
+        )}
+        {canManage && data && (
+          <RemovedLately
+            removed={data.removed.map((s) => ({
+              ...s,
+              had: s.domains.length > 0 ? s.domains.join(", ") : "no domain",
+            }))}
+            onPutBack={async (siteId) => {
+              setLeftOut([]);
+              const res = await createClient(SiteService, transport).putSiteBack({ siteId });
+              setLeftOut(res.leftOut);
+              await refetch();
+            }}
+          />
         )}
       </div>
     </Card>

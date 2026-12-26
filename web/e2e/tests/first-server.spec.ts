@@ -2956,13 +2956,32 @@ test("keeps the name server from floods and from the project, and mends it", asy
   systemCheck("dns-attacks", account, uid, moved.domain);
   systemCheck("dns-flood", account, uid, moved.domain);
   systemCheck("dns-lost", account, uid, moved.domain);
+});
+
+// ADR-0043, decision 4: neither is in the project's backups as such, and both come back.
+test("puts a site and a domain back that somebody removed", async () => {
+  test.skip(!canCheckSystem || siteState !== "Ready", "IK_SYSTEM_CHECK is not set, or no edge");
+  test.setTimeout(8 * 60_000);
+  await openSection("Sites");
+  const item = siteItem(moved.site);
+  const domains = await item.getByRole("list", { name: `Domains of ${moved.site}` }).textContent();
+  const removeSite = async () => {
+    await item.getByRole("button", { name: `Remove ${moved.site}`, exact: true }).click();
+    await expect(item).toHaveCount(0);
+  };
+  await removeSite();
+  await page.getByRole("button", { name: `Put ${moved.site} back`, exact: true }).click();
+  await expect(item.getByText("Ready", { exact: true })).toBeVisible({ timeout: 90_000 });
+  await expect(item.getByRole("list", { name: `Domains of ${moved.site}` })).toHaveText(
+    domains ?? "",
+  );
+  systemCheck(
+    "dns-certificate",
+    ...[account, uid, `any.${moved.domain}`, `*.${moved.domain}`, "This site is ready"],
+  );
+  await removeSite();
 
   // Without the domain, nobody finds it here, and nothing listens for it.
-  await openSection("Sites");
-  await siteItem(moved.site)
-    .getByRole("button", { name: `Remove ${moved.site}`, exact: true })
-    .click();
-  await expect(siteItem(moved.site)).toHaveCount(0);
   await openSection("Domains");
   // The domain's page is open still, unless there was another one since.
   const leads = page.getByText("moved.iktest leads here.");
@@ -2979,12 +2998,21 @@ test("keeps the name server from floods and from the project, and mends it", asy
   );
   systemCheck("dns-unsigned", account, uid, moved.domain);
   await lookUntil(/^The registry has forgotten the key/);
-  await page.getByRole("button", { name: "Remove…" }).click();
-  await confirmed(
-    page,
-    () => page.getByRole("button", { name: `Remove ${moved.domain}` }).click(),
-    page.getByText("No domains yet"),
-  );
+  const removeDomain = async () => {
+    await page.getByRole("button", { name: "Remove…" }).click();
+    await confirmed(
+      page,
+      () => page.getByRole("button", { name: `Remove ${moved.domain}` }).click(),
+      page.getByText("No domains yet"),
+    );
+  };
+  await removeDomain();
+  await page.getByRole("button", { name: `Put ${moved.domain} back` }).click();
+  const state = page.getByRole("heading", { name: moved.domain, exact: true }).locator("..");
+  await expect(state.getByText("Ready", { exact: true })).toBeVisible({ timeout: 2 * 60_000 });
+  const mx = mail.password ? "10 host1.example.com." : "10 mail.moved.iktest.";
+  systemCheck("dns-answers", account, uid, moved.domain, "MX", mx);
+  await removeDomain();
   systemCheck("dns-end", account, uid);
 });
 

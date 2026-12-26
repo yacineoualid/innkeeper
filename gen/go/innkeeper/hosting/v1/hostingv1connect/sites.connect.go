@@ -65,6 +65,8 @@ const (
 	SiteServiceReadSiteLogProcedure = "/innkeeper.hosting.v1.SiteService/ReadSiteLog"
 	// SiteServiceRemoveSiteProcedure is the procedure name of the SiteService's RemoveSite RPC.
 	SiteServiceRemoveSiteProcedure = "/innkeeper.hosting.v1.SiteService/RemoveSite"
+	// SiteServicePutSiteBackProcedure is the procedure name of the SiteService's PutSiteBack RPC.
+	SiteServicePutSiteBackProcedure = "/innkeeper.hosting.v1.SiteService/PutSiteBack"
 )
 
 var (
@@ -198,6 +200,13 @@ var (
 			Procedure:  SiteServiceRemoveSiteProcedure,
 		}
 	})
+	siteServicePutSiteBackSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_hosting_v1_sites_proto.Services().ByName("SiteService").Methods().ByName("PutSiteBack"),
+			Procedure:  SiteServicePutSiteBackProcedure,
+		}
+	})
 )
 
 // SiteServiceClient is a client for the innkeeper.hosting.v1.SiteService service.
@@ -259,6 +268,11 @@ type SiteServiceClient interface {
 	// project's home. While an app is being installed into it, the app's
 	// database and its user go too.
 	RemoveSite(context.Context, *v1.RemoveSiteRequest) (*v1.RemoveSiteResponse, error)
+	// PutSiteBack adds a site again that was removed within 30 days, as it was:
+	// with its settings, its domains but for those that somebody else has by now,
+	// and its path routes to apps that are still there. It serves the files that
+	// are in its folder.
+	PutSiteBack(context.Context, *v1.PutSiteBackRequest) (*v1.PutSiteBackResponse, error)
 }
 
 // NewSiteServiceClient constructs a client for the innkeeper.hosting.v1.SiteService service.
@@ -326,6 +340,11 @@ type SiteServiceHandler interface {
 	// project's home. While an app is being installed into it, the app's
 	// database and its user go too.
 	RemoveSite(context.Context, *v1.RemoveSiteRequest) (*v1.RemoveSiteResponse, error)
+	// PutSiteBack adds a site again that was removed within 30 days, as it was:
+	// with its settings, its domains but for those that somebody else has by now,
+	// and its path routes to apps that are still there. It serves the files that
+	// are in its folder.
+	PutSiteBack(context.Context, *v1.PutSiteBackRequest) (*v1.PutSiteBackResponse, error)
 }
 
 // RegisterSiteServiceHandler registers svc as the innkeeper.hosting.v1.SiteService implementation
@@ -351,6 +370,7 @@ func RegisterSiteServiceHandler(server *connect.Server, svc SiteServiceHandler) 
 		connect.Method{Spec: siteServiceListPhpVersionsSpec(), Handler: adapter.listPhpVersions},
 		connect.Method{Spec: siteServiceReadSiteLogSpec(), Handler: adapter.readSiteLog},
 		connect.Method{Spec: siteServiceRemoveSiteSpec(), Handler: adapter.removeSite},
+		connect.Method{Spec: siteServicePutSiteBackSpec(), Handler: adapter.putSiteBack},
 	)
 }
 
@@ -427,6 +447,10 @@ func (UnimplementedSiteServiceHandler) ReadSiteLog(context.Context, *v1.ReadSite
 
 func (UnimplementedSiteServiceHandler) RemoveSite(context.Context, *v1.RemoveSiteRequest) (*v1.RemoveSiteResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.SiteService.RemoveSite is not implemented")
+}
+
+func (UnimplementedSiteServiceHandler) PutSiteBack(context.Context, *v1.PutSiteBackRequest) (*v1.PutSiteBackResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.SiteService.PutSiteBack is not implemented")
 }
 
 type siteServiceClient struct {
@@ -572,6 +596,14 @@ func (c *siteServiceClient) ReadSiteLog(ctx context.Context, req *v1.ReadSiteLog
 func (c *siteServiceClient) RemoveSite(ctx context.Context, req *v1.RemoveSiteRequest) (*v1.RemoveSiteResponse, error) {
 	var res v1.RemoveSiteResponse
 	if err := c.client.CallUnary(ctx, siteServiceRemoveSiteSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *siteServiceClient) PutSiteBack(ctx context.Context, req *v1.PutSiteBackRequest) (*v1.PutSiteBackResponse, error) {
+	var res v1.PutSiteBackResponse
+	if err := c.client.CallUnary(ctx, siteServicePutSiteBackSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -789,6 +821,18 @@ func (h siteServiceHandler) removeSite(ctx context.Context, _ connect.Spec, stre
 		return err
 	}
 	res, err := h.svc.RemoveSite(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h siteServiceHandler) putSiteBack(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.PutSiteBackRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.PutSiteBack(ctx, &req)
 	if err != nil {
 		return err
 	}

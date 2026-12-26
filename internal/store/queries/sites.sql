@@ -103,9 +103,34 @@ UPDATE sites SET generation = generation + 1, updated_at = @now WHERE id = @id;
 
 -- name: RemoveSite :one
 UPDATE sites SET removed_at = @now::timestamptz, updated_at = @now, generation = generation + 1,
-    lock_key_sealed = NULL, lock_sha256 = NULL
+    lock_key_sealed = NULL, lock_sha256 = NULL, had = sqlc.narg(had)
 WHERE id = @id AND removed_at IS NULL
 RETURNING *;
+
+-- name: RemovedSites :many
+-- A project's that can be put back: the last one of each name, if there is none of that
+-- name now, and if the app that it shows is still there.
+SELECT * FROM (
+    SELECT DISTINCT ON (s.name) s.id, s.name, s.removed_at::timestamptz AS removed_at, s.had
+    FROM sites s
+    WHERE s.account_id = @account_id AND s.removed_at > @since::timestamptz AND s.had IS NOT NULL
+        AND NOT EXISTS (SELECT 1 FROM sites o WHERE o.account_id = s.account_id AND o.name = s.name AND o.removed_at IS NULL)
+        AND NOT EXISTS (SELECT 1 FROM processes p WHERE p.id = s.app_process_id AND p.removed_at IS NOT NULL)
+        AND NOT EXISTS (SELECT 1 FROM container_apps c WHERE c.id = s.container_app_id AND c.removed_at IS NOT NULL)
+    ORDER BY s.name, s.removed_at DESC
+) r ORDER BY r.removed_at DESC LIMIT 50;
+
+-- name: LockRemovedSite :one
+-- A site that was removed on its own since then.
+SELECT * FROM sites WHERE id = @id AND removed_at > @since::timestamptz AND had IS NOT NULL FOR UPDATE;
+
+-- name: PutSiteBack :one
+UPDATE sites SET removed_at = NULL, had = NULL, updated_at = @now, generation = generation + 1
+WHERE id = @id AND removed_at IS NOT NULL
+RETURNING *;
+
+-- name: DomainsInUse :many
+SELECT name FROM site_domains WHERE name = ANY (@names::text[]);
 
 -- name: GetSiteForSync :one
 -- A site, removed or not, with its project's user and server, and the

@@ -10,7 +10,6 @@ Choose the place in the setup wizard, or later in **Settings → Backups** (Owne
 |---|---|
 | A directory on this server | Such as `/var/backups/innkeeper`. It and all the folders above it must belong to root, and only root may change them. It cannot be in `/home`, `/etc`, `/usr`, `/var/lib` or another folder of the system |
 | An S3-compatible bucket | Its endpoint (an `https` address), name, region if the provider needs one, and an access key. Innkeeper keeps to the folder `innkeeper/` in it |
-| Another server, over SSH | Comes in a later version. Nothing is backed up until then |
 
 When you save the place, the server tries it: it writes, reads and deletes a small file. If that fails, the place is not saved and the page says why.
 
@@ -31,6 +30,10 @@ The server needs the bucket's key to make backups, so somebody who breaks into t
 Settings and each project's page warn when a bucket says that it keeps no old versions. Some keys may not ask, and then nothing is shown. Not every provider has versioning.
 
 Tried so far with [Versity's S3 gateway](https://github.com/versity/versitygw) on a test server, not with a provider's bucket.
+
+### Another server of yours
+
+Innkeeper does not copy backups to another server over SSH. It would need a key to that server, and whoever breaks into this one would have it, and with it everything there: the backups first. Run a server for S3 there instead, such as the gateway above, on an `https` address. It gives out a key for one bucket, and keeps old versions.
 
 ### When backups are gone
 
@@ -121,6 +124,18 @@ The server's own MariaDB and PostgreSQL are never stopped, as they serve every p
 A database that cannot be copied does not stop the rest: the backup is then **Incomplete**, and names it. Of a MariaDB database with a damaged table, or one that a program keeps locked for more than five minutes, only that table is left out. The copies need as much free disk space in `/var/lib/innkeeper` as the databases take, for the length of the backup. When less than 1 GB would be left on the disk, the database is left out and the backup says so.
 
 ## Putting something back
+
+| What was lost | Where it comes back |
+|---|---|
+| A file or a folder | The project's **Backups**, below |
+| A database | The same. If the database itself was removed, add one with its name first, or let the backup make a new one |
+| The data of a container app | The same. If the app was removed, add it again first |
+| [Messages, or a mailbox](#mail) | The same. If the mailbox was removed, add it again first |
+| A site that was removed | **Sites**, under **Removed in the last 30 days** ([how](hosting-accounts.md#sites)). Its files are still in the project's home, or come from a backup |
+| A domain that was removed, with its DNS | **Domains**, in the same way ([how](domains.md#remove-a-domain)) |
+| Records of a domain | The domain's page, under its [earlier versions](domains.md) |
+| A project that was removed | **Removed projects** in the console ([how](#putting-a-removed-project-back)) |
+| The whole server | A new server, with the [recovery kit](recovery.md#when-the-server-is-lost) |
 
 On the project's page, **Look inside** next to a backup shows what is in it (Owner, System administrator). The project's server reads the backup for that, which takes a second or more. Choose files, folders, databases, the data of container apps and [mail](#mail), and where they go:
 

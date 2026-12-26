@@ -87,6 +87,16 @@ SELECT a.customer_id, z.removed_at::timestamptz AS removed_at FROM zones z JOIN 
 WHERE z.name = @name AND z.removed_at > @since::timestamptz
 ORDER BY z.removed_at DESC LIMIT 1;
 
+-- name: RemovedZones :many
+-- A project's that can come back: the last one of each name, if nobody has it now.
+SELECT * FROM (
+    SELECT DISTINCT ON (z.name) z.id, z.name, z.removed_at::timestamptz AS removed_at, jsonb_array_length(v.records)::integer AS records
+    FROM zones z JOIN zone_versions v ON v.zone_id = z.id AND v.number = z.version
+    WHERE z.account_id = @account_id AND z.removed_at > @since::timestamptz
+        AND NOT EXISTS (SELECT 1 FROM zones o WHERE o.name = z.name AND o.removed_at IS NULL)
+    ORDER BY z.name, z.removed_at DESC
+) r ORDER BY r.removed_at DESC LIMIT 50;
+
 -- name: ZoneIDs :many
 SELECT id FROM zones WHERE removed_at IS NULL ORDER BY id;
 

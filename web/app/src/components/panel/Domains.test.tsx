@@ -13,8 +13,10 @@ import {
   ListZonesResponseSchema,
   ListZoneVersionsResponseSchema,
   LookAtZoneResponseSchema,
+  PutZoneBackResponseSchema,
   ReadZoneFileResponseSchema,
   RecordProblemsSchema,
+  RemovedZoneSchema,
   RemoveZoneResponseSchema,
   SaveRecordsResponseSchema,
   WriteZoneFileResponseSchema,
@@ -58,6 +60,8 @@ const bakery = {
 
 interface World {
   zones?: MessageInitShape<typeof ZoneSchema>[];
+  /** Those that somebody removed. */
+  removed?: MessageInitShape<typeof RemovedZoneSchema>[];
   nameServers?: string[];
   oneAddress?: boolean;
   found?: MessageInitShape<typeof FindRecordsResponseSchema>;
@@ -73,8 +77,16 @@ function show(
   world: World = {},
   { canManage = true, me }: { canManage?: boolean; me?: Parameters<typeof signedIn>[1] } = {},
 ) {
-  const calls = { find: vi.fn(), create: vi.fn(), save: vi.fn(), look: vi.fn(), remove: vi.fn() };
+  const calls = {
+    find: vi.fn(),
+    create: vi.fn(),
+    save: vi.fn(),
+    look: vi.fn(),
+    remove: vi.fn(),
+    back: vi.fn(),
+  };
   let zones: Zone[] = (world.zones ?? [bakery]).map((z) => create(ZoneSchema, z));
+  let removed = (world.removed ?? []).map((z) => create(RemovedZoneSchema, z));
   const versions = new Map<number, ZoneRecord[]>([
     [2, [record("@", "A", "192.0.2.9")]],
     [3, first],
@@ -91,6 +103,7 @@ function show(
           zones,
           nameServers: world.nameServers ?? ["ns1.host.example", "ns2.host.example"],
           oneAddress: world.oneAddress ?? true,
+          removed,
         }),
       findRecords: (req) => {
         calls.find(req);
@@ -150,6 +163,14 @@ function show(
         calls.remove(req);
         zones = zones.filter((z) => z.id !== req.zoneId);
         return create(RemoveZoneResponseSchema, {});
+      },
+      putZoneBack: (req) => {
+        calls.back(req);
+        refused("back", req);
+        const z = create(ZoneSchema, { ...bakery, id: "z9" });
+        removed = removed.filter((r) => r.id !== req.zoneId);
+        zones = [...zones, z];
+        return create(PutZoneBackResponseSchema, { zone: z });
       },
     });
   });
@@ -481,6 +502,42 @@ describe("Domains", () => {
     click("Remove example.com");
     expect(await screen.findByText("No domains yet")).toBeInTheDocument();
     expect(calls.remove).toHaveBeenCalledOnce();
+  });
+
+  it("puts a removed domain back with its records", async () => {
+    const removed = [
+      { id: "old", name: "example.com", records: 3, removedAt: bakery.lookedAt },
+      { id: "older", name: "example.net", records: 1, removedAt: bakery.lookedAt },
+    ];
+    let taken = true;
+    const calls = show({
+      zones: [],
+      removed,
+      refuse: {
+        back: () =>
+          taken ? new ConnectError("somebody else has it", Code.FailedPrecondition) : undefined,
+      },
+    });
+    const list = await screen.findByRole("list", { name: "Removed in the last 30 days" });
+    const items = within(list).getAllByRole("listitem");
+    expect(items[0]).toHaveTextContent(/^example\.com · 3 records, removed on /);
+    expect(items[1]).toHaveTextContent(/^example\.net · 1 record, removed on /);
+    await expectAccessible();
+    click("Put example.com back");
+    expect(await screen.findByText(/somebody else has it/i)).toBeInTheDocument();
+    taken = false;
+    click("Put example.com back");
+    await screen.findByRole("table", { name: "Records of example.com" });
+    expect(calls.back).toHaveBeenLastCalledWith(expect.objectContaining({ zoneId: "old" }));
+  });
+
+  it("shows removed domains only to those who can put them back", async () => {
+    show(
+      { removed: [{ id: "old", name: "example.net", records: 3, removedAt: bakery.lookedAt }] },
+      { canManage: false },
+    );
+    await screen.findByRole("list", { name: "Domains" });
+    expect(screen.queryByText("Removed in the last 30 days")).not.toBeInTheDocument();
   });
 
   it("does not remove a domain that the registry says is signed", async () => {

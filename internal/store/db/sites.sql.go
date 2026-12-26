@@ -185,8 +185,32 @@ func (q *Queries) DomainsBeside(ctx context.Context, arg DomainsBesideParams) ([
 	return items, nil
 }
 
+const domainsInUse = `-- name: DomainsInUse :many
+SELECT name FROM site_domains WHERE name = ANY ($1::text[])
+`
+
+func (q *Queries) DomainsInUse(ctx context.Context, names []string) ([]string, error) {
+	rows, err := q.db.Query(ctx, domainsInUse, names)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, err
+		}
+		items = append(items, name)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getSiteForSync = `-- name: GetSiteForSync :one
-SELECT s.id, s.account_id, s.name, s.kind, s.generation, s.created_by, s.created_at, s.updated_at, s.removed_at, s.php_version, s.php_memory_limit_mib, s.php_upload_max_mib, s.php_max_execution_seconds, s.php_display_errors, s.app_process_id, s.container_app_id, s.container_service, s.container_port, s.lock_key_sealed, s.lock_sha256, s.watched, s.sign_ins_limited, s.cache_seconds, s.rules, s.rules_version, a.name AS account_name, a.uid, a.node_id, ap.port AS app_port, cp.port AS container_app_port
+SELECT s.id, s.account_id, s.name, s.kind, s.generation, s.created_by, s.created_at, s.updated_at, s.removed_at, s.php_version, s.php_memory_limit_mib, s.php_upload_max_mib, s.php_max_execution_seconds, s.php_display_errors, s.app_process_id, s.container_app_id, s.container_service, s.container_port, s.lock_key_sealed, s.lock_sha256, s.watched, s.sign_ins_limited, s.cache_seconds, s.rules, s.rules_version, s.had, a.name AS account_name, a.uid, a.node_id, ap.port AS app_port, cp.port AS container_app_port
 FROM sites s
 JOIN hosting_accounts a ON a.id = s.account_id
 LEFT JOIN processes ap ON ap.id = s.app_process_id
@@ -221,6 +245,7 @@ type GetSiteForSyncRow struct {
 	CacheSeconds           int32
 	Rules                  []byte
 	RulesVersion           int64
+	Had                    []byte
 	AccountName            string
 	Uid                    int32
 	NodeID                 uuid.UUID
@@ -259,6 +284,7 @@ func (q *Queries) GetSiteForSync(ctx context.Context, id uuid.UUID) (GetSiteForS
 		&i.CacheSeconds,
 		&i.Rules,
 		&i.RulesVersion,
+		&i.Had,
 		&i.AccountName,
 		&i.Uid,
 		&i.NodeID,
@@ -274,7 +300,7 @@ INSERT INTO sites (account_id, name, kind, php_version, app_process_id, containe
     created_by, created_at, updated_at)
 VALUES ($1, $2, $3, $4, $5, $6, $7,
     $8, $9, $10, $10)
-RETURNING id, account_id, name, kind, generation, created_by, created_at, updated_at, removed_at, php_version, php_memory_limit_mib, php_upload_max_mib, php_max_execution_seconds, php_display_errors, app_process_id, container_app_id, container_service, container_port, lock_key_sealed, lock_sha256, watched, sign_ins_limited, cache_seconds, rules, rules_version
+RETURNING id, account_id, name, kind, generation, created_by, created_at, updated_at, removed_at, php_version, php_memory_limit_mib, php_upload_max_mib, php_max_execution_seconds, php_display_errors, app_process_id, container_app_id, container_service, container_port, lock_key_sealed, lock_sha256, watched, sign_ins_limited, cache_seconds, rules, rules_version, had
 `
 
 type InsertSiteParams struct {
@@ -332,6 +358,7 @@ func (q *Queries) InsertSite(ctx context.Context, arg InsertSiteParams) (Site, e
 		&i.CacheSeconds,
 		&i.Rules,
 		&i.RulesVersion,
+		&i.Had,
 	)
 	return i, err
 }
@@ -479,7 +506,7 @@ func (q *Queries) ListSitePathRoutes(ctx context.Context, siteIds []uuid.UUID) (
 }
 
 const listSites = `-- name: ListSites :many
-SELECT s.id, s.account_id, s.name, s.kind, s.generation, s.created_by, s.created_at, s.updated_at, s.removed_at, s.php_version, s.php_memory_limit_mib, s.php_upload_max_mib, s.php_max_execution_seconds, s.php_display_errors, s.app_process_id, s.container_app_id, s.container_service, s.container_port, s.lock_key_sealed, s.lock_sha256, s.watched, s.sign_ins_limited, s.cache_seconds, s.rules, s.rules_version, a.name AS account_name, a.node_id, ap.name AS app_name, ca.name AS container_app_name
+SELECT s.id, s.account_id, s.name, s.kind, s.generation, s.created_by, s.created_at, s.updated_at, s.removed_at, s.php_version, s.php_memory_limit_mib, s.php_upload_max_mib, s.php_max_execution_seconds, s.php_display_errors, s.app_process_id, s.container_app_id, s.container_service, s.container_port, s.lock_key_sealed, s.lock_sha256, s.watched, s.sign_ins_limited, s.cache_seconds, s.rules, s.rules_version, s.had, a.name AS account_name, a.node_id, ap.name AS app_name, ca.name AS container_app_name
 FROM sites s
 JOIN hosting_accounts a ON a.id = s.account_id
 LEFT JOIN processes ap ON ap.id = s.app_process_id
@@ -515,6 +542,7 @@ type ListSitesRow struct {
 	CacheSeconds           int32
 	Rules                  []byte
 	RulesVersion           int64
+	Had                    []byte
 	AccountName            string
 	NodeID                 uuid.UUID
 	AppName                *string
@@ -558,6 +586,7 @@ func (q *Queries) ListSites(ctx context.Context, accountID *uuid.UUID) ([]ListSi
 			&i.CacheSeconds,
 			&i.Rules,
 			&i.RulesVersion,
+			&i.Had,
 			&i.AccountName,
 			&i.NodeID,
 			&i.AppName,
@@ -583,8 +612,52 @@ func (q *Queries) LockDomains(ctx context.Context) error {
 	return err
 }
 
+const lockRemovedSite = `-- name: LockRemovedSite :one
+SELECT id, account_id, name, kind, generation, created_by, created_at, updated_at, removed_at, php_version, php_memory_limit_mib, php_upload_max_mib, php_max_execution_seconds, php_display_errors, app_process_id, container_app_id, container_service, container_port, lock_key_sealed, lock_sha256, watched, sign_ins_limited, cache_seconds, rules, rules_version, had FROM sites WHERE id = $1 AND removed_at > $2::timestamptz AND had IS NOT NULL FOR UPDATE
+`
+
+type LockRemovedSiteParams struct {
+	ID    uuid.UUID
+	Since time.Time
+}
+
+// A site that was removed on its own since then.
+func (q *Queries) LockRemovedSite(ctx context.Context, arg LockRemovedSiteParams) (Site, error) {
+	row := q.db.QueryRow(ctx, lockRemovedSite, arg.ID, arg.Since)
+	var i Site
+	err := row.Scan(
+		&i.ID,
+		&i.AccountID,
+		&i.Name,
+		&i.Kind,
+		&i.Generation,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.RemovedAt,
+		&i.PhpVersion,
+		&i.PhpMemoryLimitMib,
+		&i.PhpUploadMaxMib,
+		&i.PhpMaxExecutionSeconds,
+		&i.PhpDisplayErrors,
+		&i.AppProcessID,
+		&i.ContainerAppID,
+		&i.ContainerService,
+		&i.ContainerPort,
+		&i.LockKeySealed,
+		&i.LockSha256,
+		&i.Watched,
+		&i.SignInsLimited,
+		&i.CacheSeconds,
+		&i.Rules,
+		&i.RulesVersion,
+		&i.Had,
+	)
+	return i, err
+}
+
 const lockSite = `-- name: LockSite :one
-SELECT id, account_id, name, kind, generation, created_by, created_at, updated_at, removed_at, php_version, php_memory_limit_mib, php_upload_max_mib, php_max_execution_seconds, php_display_errors, app_process_id, container_app_id, container_service, container_port, lock_key_sealed, lock_sha256, watched, sign_ins_limited, cache_seconds, rules, rules_version FROM sites WHERE id = $1 AND removed_at IS NULL FOR UPDATE
+SELECT id, account_id, name, kind, generation, created_by, created_at, updated_at, removed_at, php_version, php_memory_limit_mib, php_upload_max_mib, php_max_execution_seconds, php_display_errors, app_process_id, container_app_id, container_service, container_port, lock_key_sealed, lock_sha256, watched, sign_ins_limited, cache_seconds, rules, rules_version, had FROM sites WHERE id = $1 AND removed_at IS NULL FOR UPDATE
 `
 
 // A site not removed, locked until the transaction ends.
@@ -617,6 +690,52 @@ func (q *Queries) LockSite(ctx context.Context, id uuid.UUID) (Site, error) {
 		&i.CacheSeconds,
 		&i.Rules,
 		&i.RulesVersion,
+		&i.Had,
+	)
+	return i, err
+}
+
+const putSiteBack = `-- name: PutSiteBack :one
+UPDATE sites SET removed_at = NULL, had = NULL, updated_at = $1, generation = generation + 1
+WHERE id = $2 AND removed_at IS NOT NULL
+RETURNING id, account_id, name, kind, generation, created_by, created_at, updated_at, removed_at, php_version, php_memory_limit_mib, php_upload_max_mib, php_max_execution_seconds, php_display_errors, app_process_id, container_app_id, container_service, container_port, lock_key_sealed, lock_sha256, watched, sign_ins_limited, cache_seconds, rules, rules_version, had
+`
+
+type PutSiteBackParams struct {
+	Now time.Time
+	ID  uuid.UUID
+}
+
+func (q *Queries) PutSiteBack(ctx context.Context, arg PutSiteBackParams) (Site, error) {
+	row := q.db.QueryRow(ctx, putSiteBack, arg.Now, arg.ID)
+	var i Site
+	err := row.Scan(
+		&i.ID,
+		&i.AccountID,
+		&i.Name,
+		&i.Kind,
+		&i.Generation,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.RemovedAt,
+		&i.PhpVersion,
+		&i.PhpMemoryLimitMib,
+		&i.PhpUploadMaxMib,
+		&i.PhpMaxExecutionSeconds,
+		&i.PhpDisplayErrors,
+		&i.AppProcessID,
+		&i.ContainerAppID,
+		&i.ContainerService,
+		&i.ContainerPort,
+		&i.LockKeySealed,
+		&i.LockSha256,
+		&i.Watched,
+		&i.SignInsLimited,
+		&i.CacheSeconds,
+		&i.Rules,
+		&i.RulesVersion,
+		&i.Had,
 	)
 	return i, err
 }
@@ -658,18 +777,19 @@ func (q *Queries) RemoveAccountSites(ctx context.Context, arg RemoveAccountSites
 
 const removeSite = `-- name: RemoveSite :one
 UPDATE sites SET removed_at = $1::timestamptz, updated_at = $1, generation = generation + 1,
-    lock_key_sealed = NULL, lock_sha256 = NULL
-WHERE id = $2 AND removed_at IS NULL
-RETURNING id, account_id, name, kind, generation, created_by, created_at, updated_at, removed_at, php_version, php_memory_limit_mib, php_upload_max_mib, php_max_execution_seconds, php_display_errors, app_process_id, container_app_id, container_service, container_port, lock_key_sealed, lock_sha256, watched, sign_ins_limited, cache_seconds, rules, rules_version
+    lock_key_sealed = NULL, lock_sha256 = NULL, had = $2
+WHERE id = $3 AND removed_at IS NULL
+RETURNING id, account_id, name, kind, generation, created_by, created_at, updated_at, removed_at, php_version, php_memory_limit_mib, php_upload_max_mib, php_max_execution_seconds, php_display_errors, app_process_id, container_app_id, container_service, container_port, lock_key_sealed, lock_sha256, watched, sign_ins_limited, cache_seconds, rules, rules_version, had
 `
 
 type RemoveSiteParams struct {
 	Now time.Time
+	Had []byte
 	ID  uuid.UUID
 }
 
 func (q *Queries) RemoveSite(ctx context.Context, arg RemoveSiteParams) (Site, error) {
-	row := q.db.QueryRow(ctx, removeSite, arg.Now, arg.ID)
+	row := q.db.QueryRow(ctx, removeSite, arg.Now, arg.Had, arg.ID)
 	var i Site
 	err := row.Scan(
 		&i.ID,
@@ -697,8 +817,60 @@ func (q *Queries) RemoveSite(ctx context.Context, arg RemoveSiteParams) (Site, e
 		&i.CacheSeconds,
 		&i.Rules,
 		&i.RulesVersion,
+		&i.Had,
 	)
 	return i, err
+}
+
+const removedSites = `-- name: RemovedSites :many
+SELECT id, name, removed_at, had FROM (
+    SELECT DISTINCT ON (s.name) s.id, s.name, s.removed_at::timestamptz AS removed_at, s.had
+    FROM sites s
+    WHERE s.account_id = $1 AND s.removed_at > $2::timestamptz AND s.had IS NOT NULL
+        AND NOT EXISTS (SELECT 1 FROM sites o WHERE o.account_id = s.account_id AND o.name = s.name AND o.removed_at IS NULL)
+        AND NOT EXISTS (SELECT 1 FROM processes p WHERE p.id = s.app_process_id AND p.removed_at IS NOT NULL)
+        AND NOT EXISTS (SELECT 1 FROM container_apps c WHERE c.id = s.container_app_id AND c.removed_at IS NOT NULL)
+    ORDER BY s.name, s.removed_at DESC
+) r ORDER BY r.removed_at DESC LIMIT 50
+`
+
+type RemovedSitesParams struct {
+	AccountID uuid.UUID
+	Since     time.Time
+}
+
+type RemovedSitesRow struct {
+	ID        uuid.UUID
+	Name      string
+	RemovedAt time.Time
+	Had       []byte
+}
+
+// A project's that can be put back: the last one of each name, if there is none of that
+// name now, and if the app that it shows is still there.
+func (q *Queries) RemovedSites(ctx context.Context, arg RemovedSitesParams) ([]RemovedSitesRow, error) {
+	rows, err := q.db.Query(ctx, removedSites, arg.AccountID, arg.Since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []RemovedSitesRow{}
+	for rows.Next() {
+		var i RemovedSitesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.RemovedAt,
+			&i.Had,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const setSiteCache = `-- name: SetSiteCache :exec
@@ -849,7 +1021,7 @@ UPDATE sites SET kind = $1, php_version = $2, app_process_id = $3,
     php_max_execution_seconds = $9, php_display_errors = $10,
     generation = generation + 1, updated_at = $11
 WHERE id = $12 AND removed_at IS NULL
-RETURNING id, account_id, name, kind, generation, created_by, created_at, updated_at, removed_at, php_version, php_memory_limit_mib, php_upload_max_mib, php_max_execution_seconds, php_display_errors, app_process_id, container_app_id, container_service, container_port, lock_key_sealed, lock_sha256, watched, sign_ins_limited, cache_seconds, rules, rules_version
+RETURNING id, account_id, name, kind, generation, created_by, created_at, updated_at, removed_at, php_version, php_memory_limit_mib, php_upload_max_mib, php_max_execution_seconds, php_display_errors, app_process_id, container_app_id, container_service, container_port, lock_key_sealed, lock_sha256, watched, sign_ins_limited, cache_seconds, rules, rules_version, had
 `
 
 type UpdateSiteStackParams struct {
@@ -910,6 +1082,7 @@ func (q *Queries) UpdateSiteStack(ctx context.Context, arg UpdateSiteStackParams
 		&i.CacheSeconds,
 		&i.Rules,
 		&i.RulesVersion,
+		&i.Had,
 	)
 	return i, err
 }

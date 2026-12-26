@@ -27,12 +27,14 @@ import {
 } from "../../lib/zones.ts";
 import { DomainRefused } from "./DomainRefused.tsx";
 import { RecordTable } from "./RecordTable.tsx";
+import { RemovedLately } from "./RemovedLately.tsx";
 import { ZoneEditor } from "./ZoneEditor.tsx";
 import { ZoneFileInput } from "./ZoneFile.tsx";
 
 /** The domains whose DNS is here (ADR-0036). */
 export function Domains({ projectId, canManage }: { projectId: string; canManage: boolean }) {
   const staff = isStaff(useCurrentUser().data);
+  const transport = useTransport();
   const { data, error, isPending, refetch } = useQuery(
     ZoneService.method.listZones,
     { projectId },
@@ -91,6 +93,19 @@ export function Domains({ projectId, canManage }: { projectId: string; canManage
               <ZoneItem key={z.id} zone={z} staff={staff} onOpen={() => setOpened(z.id)} />
             ))}
           </ul>
+        )}
+        {ready && canManage && !adding && (
+          <RemovedLately
+            removed={data.removed.map((z) => ({
+              ...z,
+              had: z.records === 1 ? "1 record" : `${z.records} records`,
+            }))}
+            onPutBack={async (zoneId) => {
+              const res = await createClient(ZoneService, transport).putZoneBack({ zoneId });
+              await refetch();
+              setOpened(res.zone?.id);
+            }}
+          />
         )}
         {ready &&
           canManage &&

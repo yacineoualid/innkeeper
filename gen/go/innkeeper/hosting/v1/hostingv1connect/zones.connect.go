@@ -53,6 +53,8 @@ const (
 	ZoneServiceUnsignZoneProcedure = "/innkeeper.hosting.v1.ZoneService/UnsignZone"
 	// ZoneServiceRemoveZoneProcedure is the procedure name of the ZoneService's RemoveZone RPC.
 	ZoneServiceRemoveZoneProcedure = "/innkeeper.hosting.v1.ZoneService/RemoveZone"
+	// ZoneServicePutZoneBackProcedure is the procedure name of the ZoneService's PutZoneBack RPC.
+	ZoneServicePutZoneBackProcedure = "/innkeeper.hosting.v1.ZoneService/PutZoneBack"
 )
 
 var (
@@ -153,6 +155,13 @@ var (
 			Procedure:  ZoneServiceRemoveZoneProcedure,
 		}
 	})
+	zoneServicePutZoneBackSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_hosting_v1_zones_proto.Services().ByName("ZoneService").Methods().ByName("PutZoneBack"),
+			Procedure:  ZoneServicePutZoneBackProcedure,
+		}
+	})
 )
 
 // ZoneServiceClient is a client for the innkeeper.hosting.v1.ZoneService service.
@@ -195,6 +204,9 @@ type ZoneServiceClient interface {
 	// it for 30 days. FailedPrecondition if it leads here and the registry says
 	// that it is signed: nobody would find it for days, wherever it goes.
 	RemoveZone(context.Context, *v1.RemoveZoneRequest) (*v1.RemoveZoneResponse, error)
+	// PutZoneBack adds a zone again that was removed from its project within 30 days, with
+	// the records that it had. It fails as CreateZone does.
+	PutZoneBack(context.Context, *v1.PutZoneBackRequest) (*v1.PutZoneBackResponse, error)
 }
 
 // NewZoneServiceClient constructs a client for the innkeeper.hosting.v1.ZoneService service.
@@ -243,6 +255,9 @@ type ZoneServiceHandler interface {
 	// it for 30 days. FailedPrecondition if it leads here and the registry says
 	// that it is signed: nobody would find it for days, wherever it goes.
 	RemoveZone(context.Context, *v1.RemoveZoneRequest) (*v1.RemoveZoneResponse, error)
+	// PutZoneBack adds a zone again that was removed from its project within 30 days, with
+	// the records that it had. It fails as CreateZone does.
+	PutZoneBack(context.Context, *v1.PutZoneBackRequest) (*v1.PutZoneBackResponse, error)
 }
 
 // RegisterZoneServiceHandler registers svc as the innkeeper.hosting.v1.ZoneService implementation
@@ -263,6 +278,7 @@ func RegisterZoneServiceHandler(server *connect.Server, svc ZoneServiceHandler) 
 		connect.Method{Spec: zoneServiceSignZoneSpec(), Handler: adapter.signZone},
 		connect.Method{Spec: zoneServiceUnsignZoneSpec(), Handler: adapter.unsignZone},
 		connect.Method{Spec: zoneServiceRemoveZoneSpec(), Handler: adapter.removeZone},
+		connect.Method{Spec: zoneServicePutZoneBackSpec(), Handler: adapter.putZoneBack},
 	)
 }
 
@@ -319,6 +335,10 @@ func (UnimplementedZoneServiceHandler) UnsignZone(context.Context, *v1.UnsignZon
 
 func (UnimplementedZoneServiceHandler) RemoveZone(context.Context, *v1.RemoveZoneRequest) (*v1.RemoveZoneResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.ZoneService.RemoveZone is not implemented")
+}
+
+func (UnimplementedZoneServiceHandler) PutZoneBack(context.Context, *v1.PutZoneBackRequest) (*v1.PutZoneBackResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.ZoneService.PutZoneBack is not implemented")
 }
 
 type zoneServiceClient struct {
@@ -424,6 +444,14 @@ func (c *zoneServiceClient) UnsignZone(ctx context.Context, req *v1.UnsignZoneRe
 func (c *zoneServiceClient) RemoveZone(ctx context.Context, req *v1.RemoveZoneRequest) (*v1.RemoveZoneResponse, error) {
 	var res v1.RemoveZoneResponse
 	if err := c.client.CallUnary(ctx, zoneServiceRemoveZoneSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *zoneServiceClient) PutZoneBack(ctx context.Context, req *v1.PutZoneBackRequest) (*v1.PutZoneBackResponse, error) {
+	var res v1.PutZoneBackResponse
+	if err := c.client.CallUnary(ctx, zoneServicePutZoneBackSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -581,6 +609,18 @@ func (h zoneServiceHandler) removeZone(ctx context.Context, _ connect.Spec, stre
 		return err
 	}
 	res, err := h.svc.RemoveZone(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h zoneServiceHandler) putZoneBack(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.PutZoneBackRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.PutZoneBack(ctx, &req)
 	if err != nil {
 		return err
 	}

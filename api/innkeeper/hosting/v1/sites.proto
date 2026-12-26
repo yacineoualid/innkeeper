@@ -108,6 +108,13 @@ service SiteService {
   rpc RemoveSite(RemoveSiteRequest) returns (RemoveSiteResponse) {
     option (innkeeper.options.v1.permission) = "hosting.manage";
   }
+  // PutSiteBack adds a site again that was removed within 30 days, as it was:
+  // with its settings, its domains but for those that somebody else has by now,
+  // and its path routes to apps that are still there. It serves the files that
+  // are in its folder.
+  rpc PutSiteBack(PutSiteBackRequest) returns (PutSiteBackResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
 }
 
 // SiteKind is what a site runs.
@@ -311,6 +318,18 @@ message ListSitesRequest {
 // ListSitesResponse holds the sites.
 message ListSitesResponse {
   repeated Site sites = 1;
+  // Those that were removed within 30 days and can be put back, the last one
+  // first. Only if the request names a project.
+  repeated RemovedSite removed = 2;
+}
+
+// RemovedSite is a site that somebody removed.
+message RemovedSite {
+  string id = 1;
+  string name = 2;
+  google.protobuf.Timestamp removed_at = 3;
+  // The domains that it had, the primary one first.
+  repeated string domains = 4;
 }
 
 // CreateSiteRequest creates a site.
@@ -675,3 +694,13 @@ message RemoveSiteRequest {
 
 // RemoveSiteResponse has no fields.
 message RemoveSiteResponse {}
+
+message PutSiteBackRequest {
+  string site_id = 1 [(innkeeper.options.v1.names) = NAMES_SITE];
+}
+
+message PutSiteBackResponse {
+  Site site = 1;
+  // What did not come back with it, as sentences.
+  repeated string left_out = 2;
+}

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { create } from "@bufbuild/protobuf";
+import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError, createRouterTransport } from "@connectrpc/connect";
 import {
@@ -27,6 +27,7 @@ import {
   ProcessService,
   type ReadSiteLogRequest,
   ReadSiteLogResponseSchema,
+  type RemovedSiteSchema,
   RemovePathRouteResponseSchema,
   RemoveSiteResponseSchema,
   SiteInstallationSchema,
@@ -41,6 +42,8 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { expectAccessible, renderWithApi } from "../test-utils.tsx";
 import { Sites } from "./Sites.tsx";
+
+const day = timestampFromDate(new Date("2026-12-25T10:00:00Z"));
 
 const blog = create(SiteSchema, {
   id: "s1",
@@ -135,6 +138,7 @@ function api(
   sites = [blog],
   processes = apps,
   containerApps: typeof containers = [],
+  removed: MessageInitShape<typeof RemovedSiteSchema>[] = [],
 ) {
   return createRouterTransport(({ service }) => {
     service(ContainerAppService, { listContainerApps: () => ({ apps: containerApps }) });
@@ -144,7 +148,14 @@ function api(
     service(SiteService, {
       listSites: (req) => {
         calls.list?.(req);
-        return create(ListSitesResponseSchema, { sites });
+        return create(ListSitesResponseSchema, { sites, removed });
+      },
+      putSiteBack: (req) => {
+        calls.back?.(req);
+        return {
+          site: blog,
+          leftOut: ["example.net did not come back: another site has it now."],
+        };
       },
       createSite: (req: CreateSiteRequest) => {
         calls.create?.(req);
@@ -228,6 +239,25 @@ function api(
 }
 
 describe("Sites", () => {
+  it("puts a removed site back, and says what did not come with it", async () => {
+    const back = vi.fn();
+    const removed = [
+      { id: "old", name: "old", domains: ["example.net", "www.example.net"], removedAt: day },
+      { id: "bare", name: "bare", removedAt: day },
+    ];
+    renderWithApi(<Sites projectId="p1" canManage />, api({ back }, [blog], apps, [], removed));
+    const list = await screen.findByRole("list", { name: "Removed in the last 30 days" });
+    const items = within(list).getAllByRole("listitem");
+    expect(items[0]).toHaveTextContent(/^old · example\.net, www\.example\.net, removed on /);
+    expect(items[1]).toHaveTextContent(/^bare · no domain, removed on /);
+    fireEvent.click(screen.getByRole("button", { name: "Put old back" }));
+    expect(
+      await screen.findByText(/not all of it. example.net did not come back: another site/),
+    ).toBeInTheDocument();
+    expect(back).toHaveBeenCalledWith(expect.objectContaining({ siteId: "old" }));
+    await expectAccessible();
+  });
+
   it("lets staff add a domain beside somebody else's, once they know", async () => {
     const add = vi.fn((req: { besideOthers: boolean }) => {
       if (req.besideOthers) return;

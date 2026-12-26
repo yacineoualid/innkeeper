@@ -150,6 +150,8 @@ zone:
 
 Let it lead to another provider first, with all records there, and wait for two days. If it is [signed](#dnssec-signed-domains), turn that off before. Then choose **Remove** at the bottom of its page. If a project is removed, its domains go with it, and come back with it.
 
+**Removed by mistake?** For 30 days, the domain is listed under **Domains** as removed. **Put back** adds it again with the records that it had. If it was signed, turn DNSSEC on again: it gets a new key.
+
 ## If something is wrong
 
 | What you see | What to do |
