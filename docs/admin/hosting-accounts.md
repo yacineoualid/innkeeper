@@ -112,6 +112,7 @@ Each project's page has seven sections. Each has an address of its own, so you c
 | **Overview** | The sites with their addresses, what the project uses, and its server, user, home directory and limits |
 | **Sites** | [Sites](#sites), their domains and logs, [WordPress](wordpress.md), and the [requests](monitoring.md#the-sites-of-a-project) they get |
 | **Domains** | The [DNS of your domains](domains.md), if it is here |
+| **Email** | [Mailboxes and addresses](mail.md) under your domains |
 | **Apps** | The [app catalogue](app-catalogue.md), [apps, workers and scheduled jobs](processes.md), and [container apps](container-apps.md) |
 | **Databases** | [Databases, their users](databases.md), phpMyAdmin and Adminer |
 | **Files and access** | [Files, the terminal, and SSH keys](ssh-and-files.md) |

@@ -75,6 +75,8 @@ type sites struct {
 	// removed is told of each site that is removed; nil in some tests.
 	removed func(ctx context.Context, spec *agentv1.SiteSpec) error
 
+	publishing sync.Mutex
+
 	mu sync.Mutex
 	// applied is the generation of each site that was applied last, by ID.
 	applied map[string]int64
@@ -504,6 +506,12 @@ func (s *sites) routes() []edgeapi.Route {
 			Host: t.Host, Backend: webstack.ApacheAddr, Places: atApache(webstack.ToolsName, webstack.ToolsWorkers),
 		})
 	}
+	// The settings for mail programs, at a name that no site has (ADR-0037).
+	for _, r := range mailRoutes(s.objects) {
+		if !slices.ContainsFunc(out, func(o edgeapi.Route) bool { return o.Host == r.Host }) {
+			out = append(out, r)
+		}
+	}
 	// The control plane keeps each host to one site, but while a domain
 	// moves between sites the old and the new object can both name it. The
 	// edge refuses a table with a host twice, which would stop every site's
@@ -516,10 +524,24 @@ func (s *sites) routes() []edgeapi.Route {
 	return slices.CompactFunc(out, func(a, b edgeapi.Route) bool { return a.Host == b.Host })
 }
 
+// publishMail brings the names of the settings for mail to the edge. Mail works
+// without them, as on a server without an edge.
+func (s *sites) publishMail(ctx context.Context) *Result {
+	r := s.publish(ctx)
+	if r != nil && r.Reason == "EdgeNotRunning" {
+		return nil
+	}
+	return r
+}
+
 // publish gives the edge the node's routing table if it differs from the
 // one the edge has. It returns a failed result if the edge does not take
 // it.
 func (s *sites) publish(ctx context.Context) *Result {
+	// Sites and mail are applied beside each other. An older table must not come
+	// after a newer one.
+	s.publishing.Lock()
+	defer s.publishing.Unlock()
 	want := s.routes()
 	have, err := s.edge.Routes(ctx)
 	if err == nil && slices.EqualFunc(have, want, edgeapi.Route.Equal) {

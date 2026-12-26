@@ -18,6 +18,7 @@ import (
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
 	"github.com/yacineoualid/innkeeper/internal/agent/mailserver"
 	"github.com/yacineoualid/innkeeper/internal/agent/webstack"
+	"github.com/yacineoualid/innkeeper/internal/edge/edgeapi"
 	"github.com/yacineoualid/innkeeper/internal/hosting/account"
 	"github.com/yacineoualid/innkeeper/internal/hosting/post"
 	"github.com/yacineoualid/innkeeper/internal/hosting/zone"
@@ -56,6 +57,9 @@ type mail struct {
 	requeue func(kind, id string)
 	log     *slog.Logger
 	now     func() time.Time
+	// publish gives the edge the node's routes, among which are the names of the
+	// settings for mail; nil on a node without an edge.
+	publish func(ctx context.Context) *Result
 
 	mu sync.Mutex
 	// uses is how much mail each domain's mailboxes have, by the domain's ID.
@@ -139,6 +143,27 @@ func (m *mail) settings() (s mailserver.Settings, ok bool) {
 	return s, ok
 }
 
+// mailRoutes are the names at which the edge has the settings of the node's domains
+// with mail.
+func mailRoutes(objects func(kind string) []*agentv1.DesiredObject) []edgeapi.Route {
+	host := ""
+	for _, o := range objects(post.ServerKind) {
+		if !o.GetDeleted() {
+			host = o.GetMailServer().GetHost()
+		}
+	}
+	if host == "" {
+		return nil
+	}
+	var out []edgeapi.Route
+	for _, o := range objects(post.DomainKind) {
+		if d, err := mailDomain(o); err == nil && !o.GetDeleted() {
+			out = append(out, edgeapi.Route{Host: post.SettingsHost(d.Name), Mail: &edgeapi.Mail{Domain: d.Name, Server: host}})
+		}
+	}
+	return out
+}
+
 func (m *mail) Apply(ctx context.Context, obj *agentv1.DesiredObject) Result {
 	domain := obj.GetMailDomain() != nil
 	if domain {
@@ -168,9 +193,20 @@ func (m *mail) Apply(ctx context.Context, obj *agentv1.DesiredObject) Result {
 	}
 	r := ready()
 	if domain {
+		if bad := m.atEdge(ctx); bad != nil {
+			return *bad
+		}
 		r.MailDomain = m.report(obj)
 	}
 	return r
+}
+
+// atEdge has the edge know the names of the settings; nil if it does.
+func (m *mail) atEdge(ctx context.Context) *Result {
+	if m.publish == nil {
+		return nil
+	}
+	return m.publish(ctx)
 }
 
 func (m *mail) Delete(ctx context.Context, obj *agentv1.DesiredObject) Result {
@@ -181,6 +217,9 @@ func (m *mail) Delete(ctx context.Context, obj *agentv1.DesiredObject) Result {
 		}
 	} else if err := m.server.Ensure(ctx, s); err != nil && !errors.As(err, new(mailserver.NoCertificateError)) {
 		return failed("MailServer", err.Error())
+	}
+	if bad := m.atEdge(ctx); bad != nil {
+		return *bad
 	}
 	if d := obj.GetMailDomain(); d != nil {
 		if !slices.ContainsFunc(s.Domains, func(o mailserver.Domain) bool { return o.Account == d.GetAccount() }) && account.CheckName(d.GetAccount()) == nil {

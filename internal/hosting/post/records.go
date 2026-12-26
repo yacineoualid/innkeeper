@@ -1,0 +1,209 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package post
+
+import (
+	"context"
+	"errors"
+	"net"
+	"net/netip"
+	"slices"
+	"strings"
+)
+
+// Purpose is what a record of a domain with mail is for.
+type Purpose int
+
+// The purposes, in the order in which people read them.
+const (
+	MX Purpose = iota + 1
+	SPF
+	DKIM
+	DMARC
+	IMAP
+	Sending
+	POP3
+	Settings
+)
+
+// Record is a record that a domain with mail needs, with whole names.
+type Record struct {
+	Purpose Purpose
+	Name    string
+	Type    string
+	Data    string
+}
+
+// SettingsHost is the name at which mail programs, and people, find a domain's
+// settings. Thunderbird and others look there.
+func SettingsHost(domain string) string { return "autoconfig." + domain }
+
+// Records are those that a domain needs whose mail is at a server: host is the
+// server's name, and selector and key are the domain's, as a Key has them.
+func Records(domain, host, selector, key string) []Record {
+	return []Record{
+		{MX, domain, "MX", "10 " + host + "."},
+		{SPF, domain, "TXT", "v=spf1 a:" + host + " ~all"},
+		{DKIM, selector + "._domainkey." + domain, "TXT", key},
+		// It asks others for nothing, and satisfies those that want one.
+		{DMARC, "_dmarc." + domain, "TXT", "v=DMARC1; p=none"},
+		{IMAP, "_imaps._tcp." + domain, "SRV", "0 1 993 " + host + "."},
+		{Sending, "_submissions._tcp." + domain, "SRV", "0 1 465 " + host + "."},
+		{POP3, "_pop3s._tcp." + domain, "SRV", "10 1 995 " + host + "."},
+		{Settings, SettingsHost(domain), "CNAME", host + "."},
+	}
+}
+
+// IsSPF and IsDMARC report whether a text is such a record.
+func IsSPF(text string) bool { return text == "v=spf1" || strings.HasPrefix(text, "v=spf1 ") }
+
+func IsDMARC(text string) bool {
+	version, _, _ := strings.Cut(text, ";")
+	return strings.TrimSpace(version) == "v=DMARC1"
+}
+
+// AddSPF returns an SPF record that lets one more server send.
+func AddSPF(record, host string) string {
+	add, words := "a:"+host, strings.Fields(record)
+	if slices.Contains(words, add) || slices.Contains(words, "+"+add) {
+		return record
+	}
+	// Before what ends it: "all", and "redirect", which comes after everything.
+	at := len(words)
+	if i := slices.IndexFunc(words, func(w string) bool {
+		return strings.TrimLeft(w, "+-~?") == "all" || strings.HasPrefix(w, "redirect=")
+	}); i > 0 {
+		at = i
+	}
+	return strings.Join(slices.Insert(words, at, add), " ")
+}
+
+// DNS is what the check of an SPF record asks; *net.Resolver is one.
+type DNS interface {
+	LookupTXT(ctx context.Context, name string) ([]string, error)
+	LookupMX(ctx context.Context, name string) ([]*net.MX, error)
+	LookupNetIP(ctx context.Context, network, host string) ([]netip.Addr, error)
+}
+
+// errSPF says that a record cannot be used, so that others take it for none.
+var errSPF = errors.New("the SPF record is not one that others can use")
+
+// maxAsked is how many questions a record may need (RFC 7208, section 4.6.4).
+const maxAsked = 10
+
+// MaySend reports whether a domain's SPF record lets an address send, as others
+// see it. Macros, "ptr" and "exists" are taken for a no.
+func MaySend(ctx context.Context, dns DNS, domain string, from netip.Addr) (bool, error) {
+	asked := 0
+	return maySend(ctx, dns, domain, from, &asked)
+}
+
+func maySend(ctx context.Context, dns DNS, domain string, from netip.Addr, asked *int) (bool, error) {
+	texts, err := dns.LookupTXT(ctx, domain)
+	if err != nil && !NotThere(err) {
+		return false, err
+	}
+	texts = slices.DeleteFunc(slices.Clone(texts), func(t string) bool { return !IsSPF(t) })
+	if len(texts) != 1 {
+		return false, errSPF
+	}
+	ask := func() error {
+		if *asked++; *asked > maxAsked {
+			return errSPF
+		}
+		return nil
+	}
+	has := func(host, size string) (bool, error) {
+		found, err := dns.LookupNetIP(ctx, "ip", host)
+		if err != nil && !NotThere(err) {
+			return false, err
+		}
+		return slices.ContainsFunc(found, func(a netip.Addr) bool { return within(a.Unmap(), size, from) }), nil
+	}
+	redirect := ""
+	for _, w := range strings.Fields(texts[0])[1:] {
+		if to, ok := strings.CutPrefix(w, "redirect="); ok {
+			redirect = to
+			continue
+		}
+		plus := !strings.ContainsAny(w[:1], "-~?")
+		name, value, _ := strings.Cut(strings.TrimLeft(w, "+-~?"), ":")
+		name, size, _ := strings.Cut(name, "/")
+		if value != "" && !strings.HasPrefix(name, "ip") {
+			value, size, _ = strings.Cut(value, "/")
+		}
+		if value == "" {
+			value = domain
+		}
+		hit := false
+		switch strings.ToLower(name) {
+		case "all":
+			hit = true
+		case "ip4", "ip6":
+			if p, perr := netip.ParsePrefix(value); perr == nil {
+				hit = p.Contains(from)
+			} else if a, aerr := netip.ParseAddr(value); aerr == nil {
+				hit = a == from
+			}
+		case "a":
+			if err := ask(); err != nil {
+				return false, err
+			}
+			if hit, err = has(value, size); err != nil {
+				return false, err
+			}
+		case "mx":
+			if err := ask(); err != nil {
+				return false, err
+			}
+			servers, err := dns.LookupMX(ctx, value)
+			if err != nil && !NotThere(err) {
+				return false, err
+			}
+			for _, m := range servers {
+				if hit, err = has(strings.TrimSuffix(m.Host, "."), size); err != nil {
+					return false, err
+				} else if hit {
+					break
+				}
+			}
+		case "include":
+			if err := ask(); err != nil {
+				return false, err
+			}
+			if hit, err = maySend(ctx, dns, value, from, asked); err != nil {
+				return false, err
+			}
+		}
+		if hit {
+			return plus, nil
+		}
+	}
+	if redirect != "" {
+		if err := ask(); err != nil {
+			return false, err
+		}
+		return maySend(ctx, dns, redirect, from, asked)
+	}
+	return false, nil
+}
+
+// within reports whether an address is in the network of another one, such as /24.
+func within(a netip.Addr, size string, from netip.Addr) bool {
+	if size == "" {
+		return a == from
+	}
+	four, six, _ := strings.Cut(size, "//")
+	if a.Is6() {
+		four = six
+	}
+	p, err := netip.ParsePrefix(a.String() + "/" + four)
+	return err == nil && p.Contains(from)
+}
+
+// NotThere reports whether an error of the DNS says that there is no such record,
+// which is an answer.
+func NotThere(err error) bool {
+	var d *net.DNSError
+	return errors.As(err, &d) && d.IsNotFound
+}

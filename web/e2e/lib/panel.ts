@@ -7,6 +7,7 @@ export type Section =
   | "Overview"
   | "Sites"
   | "Domains"
+  | "Email"
   | "Apps"
   | "Databases"
   | "Files and access"

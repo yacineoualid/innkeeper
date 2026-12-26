@@ -13,7 +13,7 @@ import {
   request,
   test,
 } from "@playwright/test";
-import { type Section, openSection as showSection } from "../lib/panel.ts";
+import { entry as entryOf, type Section, openSection as showSection } from "../lib/panel.ts";
 import { addVirtualAuthenticator } from "../lib/passkey.ts";
 import { settings } from "../lib/settings.ts";
 import { canCheckSystem, secondServer, systemCheck, systemCheckFor } from "../lib/system.ts";
@@ -107,6 +107,8 @@ let pgPassword = "";
 // the server.
 // A domain that comes from another provider, with a site, in the made-up DNS of dns.sh.
 const moved = { domain: "moved.iktest", site: "moved" };
+// Its mail: a mailbox with a password that Innkeeper makes, and a small one.
+const mail = { box: "anna", password: "", small: "bert", smallPassword: "correct horse battery" };
 const app = { name: "api", site: "app", domain: "app.innkeeper.test", prefix: "/api" };
 const pythonApp = "open";
 const processFolder = "apps/check";
@@ -357,6 +359,9 @@ async function openProject(section: Section, name = account) {
 
 /** Opens another section of the project's page. */
 const openSection = (section: Section) => showSection(page, section);
+
+/** An entry of a list on the open page, by a text in it. */
+const listed = (list: string, name: string) => entryOf(page, list, name);
 
 /** Creates a process on the open project's page; fields are the dialog's, by label. */
 async function createProcess(
@@ -2368,6 +2373,94 @@ test("has a second name server join, which answers the same", async () => {
   await expect(servers.getByText("All names lead to one server")).toHaveCount(0);
   await openProject("Domains");
   await page.getByRole("button", { name: `Open ${moved.domain}` }).click();
+});
+
+test("has mailboxes under the domain, and lets its mail come here", async () => {
+  test.skip(!canCheckSystem || siteState !== "Ready", "IK_SYSTEM_CHECK is not set, or no edge");
+  test.setTimeout(15 * 60_000);
+  await openProject("Email");
+  await page.getByRole("button", { name: "Add a domain" }).click();
+  await page.getByLabel("Domain", { exact: true }).fill(moved.domain);
+  await page.getByRole("button", { name: "Add the domain" }).click();
+  const heading = page.getByRole("heading", { name: moved.domain, exact: true, level: 2 });
+  await expect(heading).toBeVisible();
+  // The agent installs Postfix and Dovecot with the first one.
+  await expect(heading.locator("..").getByText("Ready", { exact: true })).toBeVisible({
+    timeout: 5 * 60_000,
+  });
+  await expect(page.getByText("Its mail goes to mail.moved.iktest now.")).toBeVisible();
+
+  const create = async (name: string, size: string, password?: string) => {
+    await page.getByRole("button", { name: "Add a mailbox" }).click();
+    const form = page.getByRole("form", { name: "New mailbox" });
+    await form.getByLabel("Name", { exact: true }).fill(name);
+    await form.getByLabel("Size (GiB)").fill(size);
+    if (password) {
+      await form.getByRole("checkbox", { name: "Type a password of your own" }).check();
+      await form.getByLabel("Password", { exact: true }).fill(password);
+    }
+    await form.getByRole("button", { name: "Create the mailbox" }).click();
+    await expect(listed("Mailboxes of moved.iktest", `${name}@${moved.domain}`)).toBeVisible();
+  };
+  await create(mail.box, "1");
+  mail.password = await page.getByRole("textbox", { name: "Password", exact: true }).inputValue();
+  expect(mail.password).toMatch(/^[a-z2-9]{5}(-[a-z2-9]{5}){3}$/);
+  await page.getByRole("button", { name: "Done", exact: true }).click();
+  await create(mail.small, "0.01", mail.smallPassword);
+  await page.getByRole("button", { name: "Add an address" }).click();
+  const address = page.getByRole("form", { name: "New address" });
+  await address.getByLabel("Name", { exact: true }).fill("info");
+  await address.getByLabel("Leads to").fill(`${mail.box}@${moved.domain}\nolga@far.iktest`);
+  await address.getByRole("button", { name: "Add the address" }).click();
+  await expect(listed("Addresses of moved.iktest", `info@${moved.domain}`)).toBeVisible();
+
+  // Nothing is here yet for anybody else.
+  systemCheck("post-world", account, uid, moved.domain);
+  systemCheck("post-early", account, uid, moved.domain);
+
+  await page.getByRole("button", { name: "Let the mail come here…" }).click();
+  const ask = page.getByRole("region", { name: "Let the mail come here" });
+  await expect(ask.getByText("MX 10 mail.moved.iktest.")).toBeVisible();
+  await ask.getByRole("button", { name: "Let it come here" }).click();
+  await expect(ask).toHaveCount(0);
+  systemCheck("dns-answers", account, uid, moved.domain, "MX", "10 host1.example.com.");
+  const records = page.getByRole("list", { name: "Records for mail", exact: true });
+  await expect(async () => {
+    await page.getByRole("button", { name: "Look again" }).click();
+    await expect(page.getByRole("heading", { name: "Its mail comes here" })).toBeVisible();
+    await expect(records.getByText("Found", { exact: true })).toHaveCount(4);
+  }).toPass({ timeout: 3 * 60_000 });
+  // Its own DMARC record, from the old provider, stays.
+  systemCheck("dns-answers", account, uid, `_dmarc.${moved.domain}`, "TXT", '"v=DMARC1; p=reject"');
+});
+
+test("takes, keeps and sends mail, and no more than it should", async () => {
+  test.skip(!mail.password, "there are no mailboxes");
+  test.setTimeout(20 * 60_000);
+  const box = [account, uid, moved.domain, mail.box, mail.password] as const;
+  systemCheck("post-programs", ...box);
+  systemCheck("post-in", ...box);
+  systemCheck("post-forward", account, uid, moved.domain);
+  systemCheck("post-signed", ...box);
+  systemCheck("post-projects", ...box);
+  systemCheck("post-settings", account, uid, moved.domain, mail.box);
+  systemCheck("post-full", account, uid, moved.domain, mail.small);
+
+  // The agent counts every five minutes.
+  await openProject("Email");
+  await page.getByRole("button", { name: `Open ${moved.domain}` }).click();
+  const small = listed("Mailboxes of moved.iktest", `${mail.small}@${moved.domain}`);
+  await expect(small.getByText("2 messages")).toBeVisible({ timeout: 7 * 60_000 });
+
+  await small.getByRole("button", { name: `Remove ${mail.small}@${moved.domain}` }).click();
+  await small
+    .getByRole("button", { name: `Remove ${mail.small}@${moved.domain}` })
+    .last()
+    .click();
+  await stepUpIfAsked();
+  await expect(small).toHaveCount(0);
+  systemCheck("post-away", account, uid, moved.domain, mail.small, mail.smallPassword);
+  systemCheck("post-end", account, uid);
 });
 
 test("keeps the name server from floods and from the project, and mends it", async () => {

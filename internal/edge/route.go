@@ -101,6 +101,9 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request, next caddyht
 		if under = name; s == nil {
 			return caddyhttp.Error(http.StatusMisdirectedRequest, fmt.Errorf("unknown site %q", r.Host))
 		}
+		if s.mail != nil {
+			return serveMail(w, r, s.mail)
+		}
 		if s.redirect == "" {
 			if r.URL.Path == edgeapi.OpenPath {
 				return serveOpen(w, r, s.lock)

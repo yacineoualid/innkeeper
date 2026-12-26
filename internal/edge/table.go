@@ -63,6 +63,8 @@ type site struct {
 	cache *edgeapi.Cache
 	// places are the project's places with the backend; nil for no limit.
 	places *edgeapi.Places
+	// mail are settings that the edge itself answers with; nil for a site.
+	mail *edgeapi.Mail
 	// hold is closed when the hold ends; nil when the site is not held.
 	hold chan struct{}
 }
@@ -172,8 +174,17 @@ func CheckRoutes(routes []Route) error {
 				return fmt.Errorf("edge: redirect %q of %s is not a host name", r.Redirect, h)
 			}
 		}
+		if r.Mail != nil {
+			kinds++
+			if normalise(r.Mail.Domain) != r.Mail.Domain || normalise(r.Mail.Server) != r.Mail.Server || r.Mail.Domain == "" || r.Mail.Server == "" {
+				return fmt.Errorf("edge: the settings for mail at %s need a domain and a server", h)
+			}
+			if r.Lock != "" || len(r.Paths) > 0 {
+				return fmt.Errorf("edge: %s has settings for mail, and is no site", h)
+			}
+		}
 		if kinds != 1 {
-			return fmt.Errorf("edge: %s needs exactly one of a backend, a document root or a redirect", h)
+			return fmt.Errorf("edge: %s needs exactly one of a backend, a document root, a redirect or settings for mail", h)
 		}
 		if r.Owner != nil && r.Backend == "" {
 			return fmt.Errorf("edge: %s has an owner but no backend", h)
@@ -259,7 +270,7 @@ func (t *Table) Routes() []Route {
 func (s *site) route(host string) Route {
 	return Route{
 		Host: host, Backend: s.backend, Owner: s.owner, Home: s.home, Root: s.root, Redirect: s.redirect, Paths: s.paths,
-		Lock: hex.EncodeToString(s.lock), FreeSignIns: s.freeSignIns, Cache: s.cache, Places: s.places,
+		Lock: hex.EncodeToString(s.lock), FreeSignIns: s.freeSignIns, Cache: s.cache, Places: s.places, Mail: s.mail,
 	}
 }
 
@@ -272,7 +283,7 @@ func (t *Table) Replace(routes []Route) {
 	m, projects := make(map[string]*site, len(routes)), map[string]bool{}
 	for _, r := range routes {
 		h := normalise(r.Host)
-		s := &site{backend: r.Backend, owner: r.Owner, home: r.Home, root: r.Root, redirect: r.Redirect, freeSignIns: r.FreeSignIns, cache: r.Cache, places: r.Places}
+		s := &site{backend: r.Backend, owner: r.Owner, home: r.Home, root: r.Root, redirect: r.Redirect, freeSignIns: r.FreeSignIns, cache: r.Cache, places: r.Places, mail: r.Mail}
 		if r.Places != nil {
 			projects[r.Places.Project] = true
 		}

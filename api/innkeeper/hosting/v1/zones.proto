@@ -289,6 +289,9 @@ message GetZoneResponse {
   repeated SiteRecord site_records = 3;
   // Sites whose names lead elsewhere, by a record of the zone.
   repeated SiteElsewhere elsewhere = 4;
+  // Records that Innkeeper adds by itself for the domains with mail here. They are
+  // in no version, either.
+  repeated Record mail_records = 5;
 }
 
 // SiteRecord is a record that leads to a site here.

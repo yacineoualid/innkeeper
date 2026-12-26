@@ -23,7 +23,7 @@ This slice is about mail that comes and goes. Spam is the next one, webmail the 
 On Ubuntu 24.04 and AlmaLinux 9 ([`spikes/mail`](../../spikes/mail/README.md), [the numbers](#the-trial)):
 
 1. **They are small.** Postfix and Dovecot need 15 MiB when nothing happens. A hundred mail programs that wait for new mail need 10 MiB more, once Dovecot lets waiting ones share a process. As it is shipped, it would be 160.
-2. **Postfix can ask a small program of ours** for everything that is Innkeeper's: which domains and addresses there are, where they lead, and who may send. A change holds at once, without a new start. While that program is away, Postfix says "later", and nothing is lost.
+2. **Postfix can ask a small program of ours** for everything that is Innkeeper's: which domains and addresses there are, where they lead, and who may send. A new mailbox is there at once, without a new start. (Which domains there are, Postfix remembers for up to 100 seconds, so the agent tells it to look again. The browser test found that.) While that program is away, Postfix says "later", and nothing is lost.
 3. **The kernel says which project a program belongs to** when it connects to the mail server on the same machine. So projects need no password to send, and cannot send as another.
 4. **A full mailbox can be refused before the message is taken.** So nobody gets a report of failure for a message that they never sent.
 5. **Forwarding needs a sender of our own.** Otherwise the next server sees mail for `far.example` that comes from here, and refuses it. Reports of failure still find their way back.

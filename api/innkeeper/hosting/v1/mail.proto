@@ -25,6 +25,17 @@ service MailService {
   rpc LookAtMailDomain(LookAtMailDomainRequest) returns (LookAtMailDomainResponse) {
     option (innkeeper.options.v1.permission) = "hosting.manage";
   }
+  // ListMailRecords says which records a domain needs for its mail, and asks the DNS
+  // which of them others find.
+  rpc ListMailRecords(ListMailRecordsRequest) returns (ListMailRecordsResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.read";
+  }
+  // ChangeMailRecords changes a domain's own records that are in the way of its
+  // mail, where its DNS is here. Each change is a version of the zone, like any
+  // other. FailedPrecondition if its DNS is elsewhere.
+  rpc ChangeMailRecords(ChangeMailRecordsRequest) returns (ChangeMailRecordsResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
   // SetRest says who gets what no mailbox and no address of the domain takes.
   rpc SetRest(SetRestRequest) returns (SetRestResponse) {
     option (innkeeper.options.v1.permission) = "hosting.manage";
@@ -174,6 +185,77 @@ message LookAtMailDomainRequest {
 message LookAtMailDomainResponse {
   MailDomain domain = 1;
 }
+
+// MailRecordPurpose is what a record is for.
+enum MailRecordPurpose {
+  MAIL_RECORD_PURPOSE_UNSPECIFIED = 0;
+  // Where the domain's mail goes.
+  MAIL_RECORD_PURPOSE_MX = 1;
+  // Which servers may send for it.
+  MAIL_RECORD_PURPOSE_SPF = 2;
+  // The key with which others check its signatures.
+  MAIL_RECORD_PURPOSE_DKIM = 3;
+  // What others do with mail that is not from it.
+  MAIL_RECORD_PURPOSE_DMARC = 4;
+  // Where mail programs find the server, for mailboxes, sending, and POP3.
+  MAIL_RECORD_PURPOSE_IMAP = 5;
+  MAIL_RECORD_PURPOSE_SENDING = 6;
+  MAIL_RECORD_PURPOSE_POP3 = 7;
+  // A page with the settings for mail programs, and for people.
+  MAIL_RECORD_PURPOSE_SETTINGS = 8;
+}
+
+// MailRecordState says what others find.
+enum MailRecordState {
+  // The DNS did not answer.
+  MAIL_RECORD_STATE_UNSPECIFIED = 0;
+  MAIL_RECORD_STATE_THERE = 1;
+  MAIL_RECORD_STATE_MISSING = 2;
+  // There is another one, which does not do.
+  MAIL_RECORD_STATE_OTHER = 3;
+}
+
+// MailRecord is a record that a domain needs for its mail.
+message MailRecord {
+  MailRecordPurpose purpose = 1;
+  // Its whole name, such as _dmarc.example.com.
+  string name = 2;
+  string type = 3;
+  // As Record.data. For a domain with an SPF record of its own, that one with this
+  // server added.
+  string data = 4;
+  MailRecordState state = 5;
+  // What others find in its place, or besides.
+  repeated string found = 6;
+  // Whether Innkeeper keeps it in the domain's zone here, by itself.
+  bool by_itself = 7;
+  // The zone's own records that are in its place. Those for MX and SPF can be
+  // changed with ChangeMailRecords.
+  repeated string in_the_way = 8;
+}
+
+message ListMailRecordsRequest {
+  string domain_id = 1 [(innkeeper.options.v1.names) = NAMES_MAIL_DOMAIN];
+}
+
+message ListMailRecordsResponse {
+  repeated MailRecord records = 1;
+  // The domain whose DNS is here and has them, such as example.com for
+  // shop.example.com; empty if the DNS is elsewhere.
+  string zone = 2;
+  // Whether that domain leads here, so that others get what is in it.
+  bool zone_used = 3;
+}
+
+message ChangeMailRecordsRequest {
+  string domain_id = 1 [(innkeeper.options.v1.names) = NAMES_MAIL_DOMAIN];
+  // Take away the MX records of its own, so that its mail comes here.
+  bool mx = 2;
+  // Add this server to its own SPF record.
+  bool spf = 3;
+}
+
+message ChangeMailRecordsResponse {}
 
 message SetRestRequest {
   string domain_id = 1 [(innkeeper.options.v1.names) = NAMES_MAIL_DOMAIN];

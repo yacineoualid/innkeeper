@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Your mailbox at {{.Domain}}</title>
+<style>{{css}}</style>
+</head>
+<body>
+<main>
+<h1>Your mailbox at {{.Domain}}</h1>
+{{with .Problem}}<p role="alert">{{.}}</p>{{end}}
+<h2>iPhone, iPad and Mac</h2>
+<form action="/profile" method="get">
+<label for="address">Your address</label>
+<input id="address" name="address" type="email" autocomplete="email" autocapitalize="none" placeholder="anna@{{.Domain}}" value="{{.Address}}" required>
+<button>Download the settings</button>
+</form>
+<p>Then open the <em>Settings</em> app, tap the profile that was loaded at the top, and install it. It asks for your password.</p>
+<h2>Thunderbird and many others</h2>
+<p>Enter your address and password. They find the rest here by themselves.</p>
+<h2>Outlook, and by hand</h2>
+<table>
+<tr><th scope="row">User name</th><td>your whole address</td></tr>
+<tr><th scope="row">Incoming mail (IMAP)</th><td>{{.Server}}, port 993, SSL/TLS</td></tr>
+<tr><th scope="row">Outgoing mail (SMTP)</th><td>{{.Server}}, port 465, SSL/TLS, with user name and password</td></tr>
+<tr><th scope="row">Or POP3</th><td>{{.Server}}, port 995, SSL/TLS</td></tr>
+</table>
+</main>
+</body>
+</html>

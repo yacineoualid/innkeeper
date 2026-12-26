@@ -58,6 +58,26 @@ func (m mailRecords) LookupMX(_ context.Context, name string) ([]*net.MX, error)
 	return out, nil
 }
 
+func (m mailRecords) LookupTXT(_ context.Context, name string) ([]string, error) {
+	switch m[name+" TXT"] {
+	case "":
+		return nil, &net.DNSError{Err: "no such record", Name: name, IsNotFound: true}
+	case "?":
+		return nil, errors.New("i/o timeout")
+	}
+	return strings.Split(m[name+" TXT"], " | "), nil
+}
+
+func (m mailRecords) LookupSRV(_ context.Context, service, proto, name string) (string, []*net.SRV, error) {
+	text := m["_"+service+"._"+proto+"."+name+" SRV"]
+	if text == "" {
+		return "", nil, &net.DNSError{Err: "no such record", Name: name, IsNotFound: true}
+	}
+	r := &net.SRV{}
+	_, err := fmt.Sscan(text, &r.Priority, &r.Weight, &r.Port, &r.Target)
+	return "", []*net.SRV{r}, err
+}
+
 // withMail gives the main server a name, and returns the service for mail. Its DNS
 // is empty, and the test's to change.
 func (h *harness) withMail() mailHandler {
@@ -535,5 +555,170 @@ func TestMailAndItsProject(t *testing.T) {
 	h.confirmAll()
 	if left, err := h.revive(annas); err != nil || strings.Join(left, " ") != "The mail of example.com does not come back: somebody else has it here now." {
 		t.Errorf("left out: %v, %v", left, err)
+	}
+}
+
+// zoneHas is what a zone on a server has of some types, one rrset on each line.
+func (h *harness) zoneHas(node uuid.UUID, zone string, types ...string) string {
+	h.t.Helper()
+	_, all := h.zoneOn(node, zone)
+	var out []string
+	for l := range strings.Lines(all) {
+		if f := strings.Fields(l); slices.Contains(types, f[1]) {
+			out = append(out, strings.TrimSpace(l))
+		}
+	}
+	return strings.Join(out, "\n")
+}
+
+// deliverMail has the zones follow what happened to mail, as the jobs do, until
+// nothing more happens.
+func (h *harness) deliverMail() {
+	h.t.Helper()
+	for range 5 {
+		events := h.events.take()
+		if len(events) == 0 {
+			return
+		}
+		for _, e := range events {
+			if e.Type != EventMailChanged {
+				continue
+			}
+			if err := h.svc.syncMailZones(bg, e); err != nil {
+				h.t.Fatal(err)
+			}
+		}
+		h.events.events = append(events, h.events.take()...)
+		h.sync()
+	}
+	h.t.Fatal("there is no end to what happens")
+}
+
+func TestMailRecords(t *testing.T) {
+	h := newHarness(t)
+	main := h.addNode("main", time.Second, "control", "web", "dns", "mail-mx", "mail-store", "mail-out")
+	h.withNameServers("ns1.host.example", "ns2.host.example")
+	mail := h.withMail()
+	dns := h.svc.cfg.MX.(mailRecords) //nolint:forcetypeassert // set above
+	zones := zoneHandler{h.svc}
+	project := h.mustCreate("shop", main.String()).GetId()
+	z := must[*hostingv1.CreateZoneResponse](h)(zones.CreateZone(h.owner, &hostingv1.CreateZoneRequest{ProjectId: project, Name: "example.com", Records: []*hostingv1.Record{
+		record("@", "A", "192.0.2.10"), record("@", "MX", "10 mx.old.example."), record("@", "TXT", "v=spf1 include:old.example ~all"), record("@", "TXT", "proof=1"),
+	}})).GetZone()
+	d := must[*hostingv1.AddMailDomainResponse](h)(mail.AddMailDomain(h.owner, &hostingv1.AddMailDomainRequest{ProjectId: project, Name: "example.com"})).GetDomain()
+	h.deliverMail()
+
+	// One's own records come first, and all others are there by themselves.
+	if got := h.zoneHas(main, z.GetId(), "MX", "SRV", "CNAME"); got != `example.com. MX 10 mx.old.example.
+_imaps._tcp.example.com. SRV 0 1 993 host1.host.example.
+_pop3s._tcp.example.com. SRV 10 1 995 host1.host.example.
+_submissions._tcp.example.com. SRV 0 1 465 host1.host.example.
+autoconfig.example.com. CNAME host1.host.example.` {
+		t.Errorf("the zone has\n%s", got)
+	}
+	if got := h.zoneHas(main, z.GetId(), "TXT"); !strings.Contains(got, `_dmarc.example.com. TXT "v=DMARC1; p=none"`) || !strings.Contains(got, `._domainkey.example.com. TXT "v=DKIM1; k=rsa; p=MIIB`) || strings.Contains(got, "host1") {
+		t.Errorf("the zone has\n%s", got)
+	}
+	got := must[*hostingv1.GetZoneResponse](h)(zones.GetZone(h.owner, &hostingv1.GetZoneRequest{ZoneId: z.GetId()}))
+	if len(got.GetRecords()) != 4 || len(got.GetMailRecords()) != 6 {
+		t.Errorf("shown %v and %v", got.GetRecords(), got.GetMailRecords())
+	}
+	file := must[*hostingv1.WriteZoneFileResponse](h)(zones.WriteZoneFile(h.owner, &hostingv1.WriteZoneFileRequest{ZoneId: z.GetId()})).GetFile()
+	if !strings.Contains(file, "_dmarc") {
+		t.Errorf("the file lacks the records for mail:\n%s", file)
+	}
+
+	// What is to be done, and what others see.
+	type line = map[hostingv1.MailRecordPurpose]*hostingv1.MailRecord
+	list := func() (line, *hostingv1.ListMailRecordsResponse) {
+		t.Helper()
+		res := must[*hostingv1.ListMailRecordsResponse](h)(mail.ListMailRecords(h.owner, &hostingv1.ListMailRecordsRequest{DomainId: d.GetId()}))
+		out := line{}
+		for _, r := range res.GetRecords() {
+			out[r.GetPurpose()] = r
+		}
+		return out, res
+	}
+	const mx, spf, dkim, dmarc, imap, settings = hostingv1.MailRecordPurpose_MAIL_RECORD_PURPOSE_MX, hostingv1.MailRecordPurpose_MAIL_RECORD_PURPOSE_SPF,
+		hostingv1.MailRecordPurpose_MAIL_RECORD_PURPOSE_DKIM, hostingv1.MailRecordPurpose_MAIL_RECORD_PURPOSE_DMARC, hostingv1.MailRecordPurpose_MAIL_RECORD_PURPOSE_IMAP, hostingv1.MailRecordPurpose_MAIL_RECORD_PURPOSE_SETTINGS
+	const there, missing, another = recordThere, recordMissing, recordOther
+	dns["example.com MX"], dns["example.com TXT"], dns["old.example TXT"] = "10 mx.old.example.", "proof=1 | v=spf1 include:old.example ~all", "v=spf1 ip4:198.51.100.1 -all"
+	r, res := list()
+	if len(r) != 8 || res.GetZone() != "example.com" || res.GetZoneUsed() {
+		t.Fatalf("records %v", res)
+	}
+	if m := r[mx]; m.GetState() != another || strings.Join(m.GetFound(), " ") != "mx.old.example" || m.GetByItself() || strings.Join(m.GetInTheWay(), ", ") != "MX 10 mx.old.example." || m.GetData() != "10 host1.host.example." {
+		t.Errorf("MX: %v", m)
+	}
+	if m := r[spf]; m.GetState() != another || m.GetData() != "v=spf1 include:old.example a:host1.host.example ~all" || len(m.GetInTheWay()) != 1 {
+		t.Errorf("SPF: %v", m)
+	}
+	for _, p := range []hostingv1.MailRecordPurpose{dkim, dmarc, imap, settings} {
+		if m := r[p]; m.GetState() != missing || !m.GetByItself() || len(m.GetInTheWay()) != 0 {
+			t.Errorf("%v: %v", p, m)
+		}
+	}
+	// As others see it once the domain leads here.
+	h.exec(`UPDATE zones SET leads = 'used' WHERE id = $1`, z.GetId())
+	dns["_dmarc.example.com TXT"], dns[r[dkim].GetName()+" TXT"] = "v=DMARC1; p=reject", r[dkim].GetData()
+	dns["_imaps._tcp.example.com SRV"], dns["autoconfig.example.com"] = "0 1 993 host1.host.example.", "192.0.2.10"
+	dns["host1.host.example"] = "192.0.2.10"
+	if _, err := mail.ChangeMailRecords(h.owner, &hostingv1.ChangeMailRecordsRequest{DomainId: d.GetId(), Spf: true}); err != nil {
+		t.Fatal(err)
+	}
+	h.deliverMail()
+	if got := h.zoneHas(main, z.GetId(), "MX", "TXT"); !strings.Contains(got, "MX 10 mx.old.example.") || !strings.Contains(got, `"proof=1", "v=spf1 include:old.example a:host1.host.example ~all"`) {
+		t.Errorf("after the change of SPF\n%s", got)
+	}
+	if _, err := mail.ChangeMailRecords(h.owner, &hostingv1.ChangeMailRecordsRequest{DomainId: d.GetId(), Mx: true}); err != nil {
+		t.Fatal(err)
+	}
+	h.deliverMail()
+	if got := h.zoneHas(main, z.GetId(), "MX"); got != "example.com. MX 10 host1.host.example." {
+		t.Errorf("after the change of MX: %s", got)
+	}
+	if a := h.auditDetails(audit.ActionZoneChanged, "zone"); a["for"] != "the mail of example.com" || a["version"] != "3" {
+		t.Errorf("the audit log says %v", a)
+	}
+	dns["example.com MX"], dns["example.com TXT"] = "10 host1.host.example.", "proof=1 | v=spf1 include:old.example a:host1.host.example ~all"
+	r, res = list()
+	if !res.GetZoneUsed() {
+		t.Error("the zone is not used")
+	}
+	for _, p := range []hostingv1.MailRecordPurpose{mx, spf, dkim, dmarc, imap, settings} {
+		if m := r[p]; m.GetState() != there || p != spf && !m.GetByItself() {
+			t.Errorf("%v: %v", p, m)
+		}
+	}
+	dns["example.com TXT"] = "?"
+	if r, _ = list(); r[spf].GetState() != 0 {
+		t.Errorf("a DNS that is silent: %v", r[spf])
+	}
+
+	// A site at the name of the settings has it, and a name server of one's own has
+	// all below it.
+	site := must[*hostingv1.CreateSiteResponse](h)(siteHandler{h.svc}.CreateSite(h.owner, &hostingv1.CreateSiteRequest{ProjectId: project, Name: "auto"})).GetSite().GetId()
+	must[*hostingv1.AddDomainResponse](h)(siteHandler{h.svc}.AddDomain(h.owner, &hostingv1.AddDomainRequest{SiteId: site, Domain: "autoconfig.example.com"}))
+	h.sync()
+	h.sync()
+	if got := h.zoneHas(main, z.GetId(), "CNAME"); got != "" {
+		t.Errorf("a site has the name of the settings, and the zone has %s", got)
+	}
+
+	// Mail goes, and its records with it.
+	must[*hostingv1.RemoveMailDomainResponse](h)(mail.RemoveMailDomain(h.owner, &hostingv1.RemoveMailDomainRequest{DomainId: d.GetId()}))
+	h.deliverMail()
+	if got := h.zoneHas(main, z.GetId(), "MX", "SRV", "CNAME"); got != "" {
+		t.Errorf("without mail the zone has\n%s", got)
+	}
+
+	// Elsewhere, there is nothing to change here.
+	far := must[*hostingv1.AddMailDomainResponse](h)(mail.AddMailDomain(h.owner, &hostingv1.AddMailDomainRequest{ProjectId: project, Name: "far.example"})).GetDomain()
+	if _, err := mail.ChangeMailRecords(h.owner, &hostingv1.ChangeMailRecordsRequest{DomainId: far.GetId(), Mx: true}); code(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "is not here") {
+		t.Errorf("a domain with its DNS elsewhere: %v", err)
+	}
+	d = far
+	if r, res = list(); res.GetZone() != "" || r[mx].GetState() != missing || r[spf].GetData() != "v=spf1 a:host1.host.example ~all" {
+		t.Errorf("elsewhere: %v", res)
 	}
 }

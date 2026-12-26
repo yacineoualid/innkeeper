@@ -34,6 +34,7 @@ import { useStepUp } from "../StepUp.tsx";
 import { CopyField } from "./CopyField.tsx";
 import { DnssecCard } from "./Dnssec.tsx";
 import { LeftOut } from "./Domains.tsx";
+import { SectionLink } from "./ProjectNav.tsx";
 import { RecordForm } from "./RecordForm.tsx";
 import { RecordTable } from "./RecordTable.tsx";
 import { saveText, ZoneFileInput } from "./ZoneFile.tsx";
@@ -103,6 +104,7 @@ export function ZoneEditor({
           zone={data.zone}
           records={data.records}
           siteRecords={data.siteRecords}
+          mailRecords={data.mailRecords}
           elsewhere={data.elsewhere}
           canManage={canManage}
           onSaved={reload}
@@ -213,6 +215,7 @@ function Records({
   zone: z,
   records,
   siteRecords,
+  mailRecords,
   elsewhere,
   canManage,
   onSaved,
@@ -220,6 +223,7 @@ function Records({
   zone: Zone;
   records: ZoneRecord[];
   siteRecords: SiteRecord[];
+  mailRecords: ZoneRecord[];
   elsewhere: SiteElsewhere[];
   canManage: boolean;
   onSaved: () => Promise<unknown>;
@@ -281,6 +285,7 @@ function Records({
   const bySites = siteRecords.flatMap((s) =>
     s.record && found(s.record) ? [{ key: `${s.record.name} ${s.record.type}`, ...s }] : [],
   );
+  const forMail = mailRecords.filter(found);
   // A name whose own record is among the changes to go leads here once they are saved.
   const away = elsewhere.filter((e) => rows.some((r) => !r.removed && leadsAway(r.record, e.name)));
 
@@ -297,7 +302,7 @@ function Records({
       }
     >
       <div className="flex flex-col gap-4">
-        {rows.length + siteRecords.length === 0 && (
+        {rows.length + siteRecords.length + mailRecords.length === 0 && (
           <p className="text-fg-muted">
             There are no records yet, so nothing is found under this domain.
           </p>
@@ -361,10 +366,11 @@ function Records({
             }
           />
         )}
-        {looking && shown.length + bySites.length === 0 && (
+        {looking && shown.length + bySites.length + forMail.length === 0 && (
           <p className="text-fg-muted">No record has that.</p>
         )}
         {bySites.length > 0 && <SiteRecords domain={z.name} records={bySites} />}
+        {forMail.length > 0 && <RecordsForMail zone={z} records={forMail} />}
         {leftOut.length > 0 && <LeftOut lines={leftOut} />}
         {moved && changed > 0 && (
           <Notice
@@ -477,6 +483,35 @@ function SiteRecords({
             </span>
             <span className="text-xs text-fg-muted">
               {s.site ? `for the site ${s.site} of ${s.project}` : "for a site of somebody else"}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** What Innkeeper adds for the domains with mail in the zone (ADR-0037). */
+function RecordsForMail({ zone: z, records }: { zone: Zone; records: ZoneRecord[] }) {
+  return (
+    <div className="flex flex-col gap-2 border-t border-line pt-4">
+      <h3 className="font-medium">Added for mail</h3>
+      <p className="text-fg-muted">
+        Innkeeper keeps these by itself for the domains under{" "}
+        <SectionLink projectId={z.projectId} section="email">
+          Email
+        </SectionLink>
+        . A record of your own takes the place of the one that is for the same.
+      </p>
+      <ul aria-label="Records added for mail" className="flex flex-col divide-y divide-line">
+        {records.map((r) => (
+          <li
+            key={`${r.name} ${r.type} ${r.data}`}
+            className="flex flex-wrap items-baseline gap-x-3 gap-y-1 py-2"
+          >
+            <span className="break-all">{fullName(z.name, r.name)}</span>
+            <span className="font-mono text-xs break-all">
+              {r.type} {r.data}
             </span>
           </li>
         ))}

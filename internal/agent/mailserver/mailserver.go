@@ -190,6 +190,7 @@ const (
 	restartPostfix = "restart-postfix"
 	restartDovecot = "restart-dovecot"
 	reloadBoth     = "reload-mail"
+	reloadPostfix  = "reload-postfix"
 )
 
 // Server installs Postfix and Dovecot and gives them their settings.
@@ -327,7 +328,7 @@ func (s *Server) files(ctx context.Context, todo sysfile.Todo, lay layout, want 
 	}
 	list := []file{
 		// ik-mail and Dovecot see by themselves that these are others.
-		{maild.File, string(known), 0o640, "root:" + ownUser, nil},
+		{maild.File, string(known), 0o640, "root:" + ownUser, s.afterKnown(want)},
 		{usersFile, users, 0o640, "root:dovecot", nil},
 		{relayFile, relay, 0o600, "", []string{restartPostfix}},
 		{hideFile, hide, 0o644, "", []string{restartPostfix}},
@@ -356,9 +357,53 @@ func (s *Server) files(ctx context.Context, todo sysfile.Todo, lay layout, want 
 				return err
 			}
 		}
+		if err := s.laterThan(made, f.path); err != nil {
+			return err
+		}
 		if err := os.Rename(s.path(made), s.path(f.path)); err != nil {
 			return err
 		}
+	}
+	return nil
+}
+
+// afterKnown is what is to be done once ik-mail knows something else. Postfix asks
+// it each time for mailboxes and addresses. But its processes remember for up to
+// 100 seconds which domains are here, and would refuse mail for good that has just
+// begun to come here.
+func (s *Server) afterKnown(want Settings) []string {
+	var old maild.World
+	if b, err := os.ReadFile(s.path(maild.File)); err != nil || json.Unmarshal(b, &old) != nil {
+		return nil // Postfix is still to be started
+	}
+	which := func(w maild.World) string {
+		out := []string{w.Host}
+		for _, d := range w.Domains {
+			out = append(out, fmt.Sprint(d.Name, d.Receives))
+		}
+		slices.Sort(out)
+		return strings.Join(out, " ")
+	}
+	if which(old) == which(want.known()) {
+		return nil
+	}
+	return []string{reloadPostfix}
+}
+
+// laterThan gives a file a time in a later second than the one that it replaces.
+// Dovecot sees by the second and the size that a file is another one, and would go
+// on with a password that was taken back.
+func (s *Server) laterThan(made, old string) error {
+	was, err := os.Stat(s.path(old))
+	if err != nil {
+		return nil //nolint:nilerr // there is none yet
+	}
+	now, err := os.Stat(s.path(made))
+	if err != nil {
+		return err
+	}
+	if at := was.ModTime().Truncate(time.Second).Add(time.Second); now.ModTime().Before(at) {
+		return os.Chtimes(s.path(made), at, at)
 	}
 	return nil
 }
@@ -394,9 +439,12 @@ func (s *Server) start(ctx context.Context, todo sysfile.Todo) error {
 			return err
 		}
 	}
-	return todo.Do(reloadBoth, func() error {
+	if err := todo.Do(reloadBoth, func() error {
 		return s.Run.Run(ctx, nil, "systemctl", "reload", DovecotService, postfixService)
-	})
+	}); err != nil {
+		return err
+	}
+	return todo.Do(reloadPostfix, func() error { return s.Run.Run(ctx, nil, "systemctl", "reload", postfixService) })
 }
 
 // Stop turns the mail server off, when the last domain is gone. What is in the

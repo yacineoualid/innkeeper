@@ -33,6 +33,12 @@ const (
 	// MailServiceLookAtMailDomainProcedure is the procedure name of the MailService's LookAtMailDomain
 	// RPC.
 	MailServiceLookAtMailDomainProcedure = "/innkeeper.hosting.v1.MailService/LookAtMailDomain"
+	// MailServiceListMailRecordsProcedure is the procedure name of the MailService's ListMailRecords
+	// RPC.
+	MailServiceListMailRecordsProcedure = "/innkeeper.hosting.v1.MailService/ListMailRecords"
+	// MailServiceChangeMailRecordsProcedure is the procedure name of the MailService's
+	// ChangeMailRecords RPC.
+	MailServiceChangeMailRecordsProcedure = "/innkeeper.hosting.v1.MailService/ChangeMailRecords"
 	// MailServiceSetRestProcedure is the procedure name of the MailService's SetRest RPC.
 	MailServiceSetRestProcedure = "/innkeeper.hosting.v1.MailService/SetRest"
 	// MailServiceRemoveMailDomainProcedure is the procedure name of the MailService's RemoveMailDomain
@@ -79,6 +85,20 @@ var (
 			StreamType: connect.StreamTypeUnary,
 			Schema:     v1.File_innkeeper_hosting_v1_mail_proto.Services().ByName("MailService").Methods().ByName("LookAtMailDomain"),
 			Procedure:  MailServiceLookAtMailDomainProcedure,
+		}
+	})
+	mailServiceListMailRecordsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_hosting_v1_mail_proto.Services().ByName("MailService").Methods().ByName("ListMailRecords"),
+			Procedure:  MailServiceListMailRecordsProcedure,
+		}
+	})
+	mailServiceChangeMailRecordsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_hosting_v1_mail_proto.Services().ByName("MailService").Methods().ByName("ChangeMailRecords"),
+			Procedure:  MailServiceChangeMailRecordsProcedure,
 		}
 	})
 	mailServiceSetRestSpec = sync.OnceValue(func() connect.Spec {
@@ -156,6 +176,13 @@ type MailServiceClient interface {
 	AddMailDomain(context.Context, *v1.AddMailDomainRequest) (*v1.AddMailDomainResponse, error)
 	// LookAtMailDomain asks the DNS where the domain's mail leads now.
 	LookAtMailDomain(context.Context, *v1.LookAtMailDomainRequest) (*v1.LookAtMailDomainResponse, error)
+	// ListMailRecords says which records a domain needs for its mail, and asks the DNS
+	// which of them others find.
+	ListMailRecords(context.Context, *v1.ListMailRecordsRequest) (*v1.ListMailRecordsResponse, error)
+	// ChangeMailRecords changes a domain's own records that are in the way of its
+	// mail, where its DNS is here. Each change is a version of the zone, like any
+	// other. FailedPrecondition if its DNS is elsewhere.
+	ChangeMailRecords(context.Context, *v1.ChangeMailRecordsRequest) (*v1.ChangeMailRecordsResponse, error)
 	// SetRest says who gets what no mailbox and no address of the domain takes.
 	SetRest(context.Context, *v1.SetRestRequest) (*v1.SetRestResponse, error)
 	// RemoveMailDomain removes a domain with all its mailboxes and addresses.
@@ -190,6 +217,13 @@ type MailServiceHandler interface {
 	AddMailDomain(context.Context, *v1.AddMailDomainRequest) (*v1.AddMailDomainResponse, error)
 	// LookAtMailDomain asks the DNS where the domain's mail leads now.
 	LookAtMailDomain(context.Context, *v1.LookAtMailDomainRequest) (*v1.LookAtMailDomainResponse, error)
+	// ListMailRecords says which records a domain needs for its mail, and asks the DNS
+	// which of them others find.
+	ListMailRecords(context.Context, *v1.ListMailRecordsRequest) (*v1.ListMailRecordsResponse, error)
+	// ChangeMailRecords changes a domain's own records that are in the way of its
+	// mail, where its DNS is here. Each change is a version of the zone, like any
+	// other. FailedPrecondition if its DNS is elsewhere.
+	ChangeMailRecords(context.Context, *v1.ChangeMailRecordsRequest) (*v1.ChangeMailRecordsResponse, error)
 	// SetRest says who gets what no mailbox and no address of the domain takes.
 	SetRest(context.Context, *v1.SetRestRequest) (*v1.SetRestResponse, error)
 	// RemoveMailDomain removes a domain with all its mailboxes and addresses.
@@ -216,6 +250,8 @@ func RegisterMailServiceHandler(server *connect.Server, svc MailServiceHandler) 
 		connect.Method{Spec: mailServiceListMailSpec(), Handler: adapter.listMail},
 		connect.Method{Spec: mailServiceAddMailDomainSpec(), Handler: adapter.addMailDomain},
 		connect.Method{Spec: mailServiceLookAtMailDomainSpec(), Handler: adapter.lookAtMailDomain},
+		connect.Method{Spec: mailServiceListMailRecordsSpec(), Handler: adapter.listMailRecords},
+		connect.Method{Spec: mailServiceChangeMailRecordsSpec(), Handler: adapter.changeMailRecords},
 		connect.Method{Spec: mailServiceSetRestSpec(), Handler: adapter.setRest},
 		connect.Method{Spec: mailServiceRemoveMailDomainSpec(), Handler: adapter.removeMailDomain},
 		connect.Method{Spec: mailServiceCreateMailboxSpec(), Handler: adapter.createMailbox},
@@ -241,6 +277,14 @@ func (UnimplementedMailServiceHandler) AddMailDomain(context.Context, *v1.AddMai
 
 func (UnimplementedMailServiceHandler) LookAtMailDomain(context.Context, *v1.LookAtMailDomainRequest) (*v1.LookAtMailDomainResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.MailService.LookAtMailDomain is not implemented")
+}
+
+func (UnimplementedMailServiceHandler) ListMailRecords(context.Context, *v1.ListMailRecordsRequest) (*v1.ListMailRecordsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.MailService.ListMailRecords is not implemented")
+}
+
+func (UnimplementedMailServiceHandler) ChangeMailRecords(context.Context, *v1.ChangeMailRecordsRequest) (*v1.ChangeMailRecordsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.MailService.ChangeMailRecords is not implemented")
 }
 
 func (UnimplementedMailServiceHandler) SetRest(context.Context, *v1.SetRestRequest) (*v1.SetRestResponse, error) {
@@ -302,6 +346,22 @@ func (c *mailServiceClient) AddMailDomain(ctx context.Context, req *v1.AddMailDo
 func (c *mailServiceClient) LookAtMailDomain(ctx context.Context, req *v1.LookAtMailDomainRequest) (*v1.LookAtMailDomainResponse, error) {
 	var res v1.LookAtMailDomainResponse
 	if err := c.client.CallUnary(ctx, mailServiceLookAtMailDomainSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *mailServiceClient) ListMailRecords(ctx context.Context, req *v1.ListMailRecordsRequest) (*v1.ListMailRecordsResponse, error) {
+	var res v1.ListMailRecordsResponse
+	if err := c.client.CallUnary(ctx, mailServiceListMailRecordsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *mailServiceClient) ChangeMailRecords(ctx context.Context, req *v1.ChangeMailRecordsRequest) (*v1.ChangeMailRecordsResponse, error) {
+	var res v1.ChangeMailRecordsResponse
+	if err := c.client.CallUnary(ctx, mailServiceChangeMailRecordsSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -411,6 +471,30 @@ func (h mailServiceHandler) lookAtMailDomain(ctx context.Context, _ connect.Spec
 		return err
 	}
 	res, err := h.svc.LookAtMailDomain(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h mailServiceHandler) listMailRecords(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListMailRecordsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListMailRecords(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h mailServiceHandler) changeMailRecords(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ChangeMailRecordsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ChangeMailRecords(ctx, &req)
 	if err != nil {
 		return err
 	}

@@ -883,6 +883,13 @@ type ZoneKey struct {
 	CreatedAt time.Time
 }
 
+type ZoneMail struct {
+	ZoneID uuid.UUID
+	Name   string
+	Type   string
+	Data   string
+}
+
 type ZoneSite struct {
 	ZoneID uuid.UUID
 	Name   string

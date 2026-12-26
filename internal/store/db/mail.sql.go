@@ -80,6 +80,15 @@ func (q *Queries) DeleteMailbox(ctx context.Context, id uuid.UUID) error {
 	return err
 }
 
+const deleteZoneMail = `-- name: DeleteZoneMail :exec
+DELETE FROM zone_mail WHERE zone_id = $1
+`
+
+func (q *Queries) DeleteZoneMail(ctx context.Context, zoneID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteZoneMail, zoneID)
+	return err
+}
+
 const getMailDomain = `-- name: GetMailDomain :one
 SELECT id, account_id, name, leads, found_servers, looked_at, rest, selector, public_key, private_key, generation, created_by, created_at, updated_at, removed_at, deleted_at FROM mail_domains WHERE id = $1
 `
@@ -256,6 +265,27 @@ func (q *Queries) InsertMailbox(ctx context.Context, arg InsertMailboxParams) (M
 		&i.CreatedAt,
 	)
 	return i, err
+}
+
+const insertZoneMail = `-- name: InsertZoneMail :exec
+INSERT INTO zone_mail (zone_id, name, type, data) VALUES ($1, $2, $3, $4)
+`
+
+type InsertZoneMailParams struct {
+	ZoneID uuid.UUID
+	Name   string
+	Type   string
+	Data   string
+}
+
+func (q *Queries) InsertZoneMail(ctx context.Context, arg InsertZoneMailParams) error {
+	_, err := q.db.Exec(ctx, insertZoneMail,
+		arg.ZoneID,
+		arg.Name,
+		arg.Type,
+		arg.Data,
+	)
+	return err
 }
 
 const listMailDomains = `-- name: ListMailDomains :many
@@ -522,6 +552,52 @@ func (q *Queries) MailDomainsToLookAt(ctx context.Context, arg MailDomainsToLook
 	for rows.Next() {
 		var i MailDomainsToLookAtRow
 		if err := rows.Scan(&i.ID, &i.Name, &i.Leads); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const mailInZone = `-- name: MailInZone :many
+SELECT d.name, d.selector, d.public_key, da.node_id
+FROM zones z
+JOIN hosting_accounts za ON za.id = z.account_id
+JOIN mail_domains d ON (d.name = z.name OR right(d.name, length(z.name) + 1) = '.' || z.name) AND d.removed_at IS NULL
+JOIN hosting_accounts da ON da.id = d.account_id AND da.removed_at IS NULL
+WHERE z.id = $1 AND z.removed_at IS NULL AND (za.customer_id IS NULL OR za.customer_id IS NOT DISTINCT FROM da.customer_id)
+    AND NOT EXISTS (SELECT 1 FROM zones o WHERE o.removed_at IS NULL AND length(o.name) > length(z.name)
+        AND (d.name = o.name OR right(d.name, length(o.name) + 1) = '.' || o.name))
+ORDER BY d.name
+`
+
+type MailInZoneRow struct {
+	Name      string
+	Selector  string
+	PublicKey string
+	NodeID    uuid.UUID
+}
+
+// The domains with mail whose records belong in a zone, by the same rule as those
+// of sites: SitesInZone.
+func (q *Queries) MailInZone(ctx context.Context, zoneID uuid.UUID) ([]MailInZoneRow, error) {
+	rows, err := q.db.Query(ctx, mailInZone, zoneID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []MailInZoneRow{}
+	for rows.Next() {
+		var i MailInZoneRow
+		if err := rows.Scan(
+			&i.Name,
+			&i.Selector,
+			&i.PublicKey,
+			&i.NodeID,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -921,4 +997,123 @@ type TouchMailDomainParams struct {
 func (q *Queries) TouchMailDomain(ctx context.Context, arg TouchMailDomainParams) error {
 	_, err := q.db.Exec(ctx, touchMailDomain, arg.Now, arg.ID)
 	return err
+}
+
+const zoneMail = `-- name: ZoneMail :many
+SELECT name, type, data FROM zone_mail WHERE zone_id = $1 ORDER BY name, type, data
+`
+
+type ZoneMailRow struct {
+	Name string
+	Type string
+	Data string
+}
+
+func (q *Queries) ZoneMail(ctx context.Context, zoneID uuid.UUID) ([]ZoneMailRow, error) {
+	rows, err := q.db.Query(ctx, zoneMail, zoneID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ZoneMailRow{}
+	for rows.Next() {
+		var i ZoneMailRow
+		if err := rows.Scan(&i.Name, &i.Type, &i.Data); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const zoneOfMail = `-- name: ZoneOfMail :one
+SELECT z.id, z.account_id, z.name, z.version, z.serial, z.generation, z.created_by, z.created_at, z.updated_at, z.removed_at, z.deleted_at, z.leads, z.found_servers, z.found_signers, z.looked_at, z.signing, z.signers_seen_at FROM mail_domains d
+JOIN hosting_accounts da ON da.id = d.account_id
+JOIN zones z ON z.removed_at IS NULL AND (d.name = z.name OR right(d.name, length(z.name) + 1) = '.' || z.name)
+JOIN hosting_accounts za ON za.id = z.account_id
+WHERE d.id = $1 AND (za.customer_id IS NULL OR za.customer_id IS NOT DISTINCT FROM da.customer_id)
+ORDER BY length(z.name) DESC LIMIT 1
+`
+
+type ZoneOfMailRow struct {
+	Zone Zone
+}
+
+// The nearest zone that has a domain's records.
+func (q *Queries) ZoneOfMail(ctx context.Context, id uuid.UUID) (ZoneOfMailRow, error) {
+	row := q.db.QueryRow(ctx, zoneOfMail, id)
+	var i ZoneOfMailRow
+	err := row.Scan(
+		&i.Zone.ID,
+		&i.Zone.AccountID,
+		&i.Zone.Name,
+		&i.Zone.Version,
+		&i.Zone.Serial,
+		&i.Zone.Generation,
+		&i.Zone.CreatedBy,
+		&i.Zone.CreatedAt,
+		&i.Zone.UpdatedAt,
+		&i.Zone.RemovedAt,
+		&i.Zone.DeletedAt,
+		&i.Zone.Leads,
+		&i.Zone.FoundServers,
+		&i.Zone.FoundSigners,
+		&i.Zone.LookedAt,
+		&i.Zone.Signing,
+		&i.Zone.SignersSeenAt,
+	)
+	return i, err
+}
+
+const zonesAt = `-- name: ZonesAt :many
+SELECT id FROM zones WHERE removed_at IS NULL AND (name = $1::text OR right($1, length(name) + 1) = '.' || name) ORDER BY id
+`
+
+// The zones that a name is in, one of the same name among them.
+func (q *Queries) ZonesAt(ctx context.Context, name string) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, zonesAt, name)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const zonesWithMail = `-- name: ZonesWithMail :many
+SELECT DISTINCT z.id FROM zones z JOIN mail_domains d ON d.name = z.name OR right(d.name, length(z.name) + 1) = '.' || z.name
+WHERE z.removed_at IS NULL AND d.removed_at IS NULL ORDER BY z.id
+`
+
+func (q *Queries) ZonesWithMail(ctx context.Context) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, zonesWithMail)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

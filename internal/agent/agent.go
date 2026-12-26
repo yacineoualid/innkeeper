@@ -124,6 +124,7 @@ func New(cfg Config, log *slog.Logger) *Agent {
 		}
 		fw, disks := newFirewall(), newQuotas()
 		mailer := newMail()
+		mailer.publish = web.publishMail
 		accts.changed, accts.forgetMail = disks.changed, mailer.server.Forget
 		cfg.Reconcilers = map[string]Reconciler{
 			account.Kind: accts, edgeapi.Kind: newEdge(), site.Kind: web,
