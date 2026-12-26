@@ -112,8 +112,12 @@ func overNetwork(ctx context.Context, m *dns.Msg, server string) (*dns.Msg, erro
 	return r, err
 }
 
-// maxParents is how many of a registry's name servers are asked.
-const maxParents = 4
+const (
+	// maxParents is how many of a registry's name servers are asked.
+	maxParents = 4
+	// maxReferrals is how many zones are asked on the way down to a registry.
+	maxReferrals = 5
+)
 
 // Delegation asks the registry where a domain leads. A resolver cannot say that
 // of a domain whose name servers do not know it, which is what matters most
@@ -143,16 +147,30 @@ func (l *Lookup) Delegation(ctx context.Context, domain string) (Delegation, err
 	if len(addresses) == 0 {
 		return Delegation{}, errors.New("the registry's name servers have no addresses")
 	}
-	r, err := l.ask(ctx, addresses, domain, dns.TypeNS, false)
-	if err != nil {
-		return Delegation{}, fmt.Errorf("ask the registry: %w", err)
+	var out Delegation
+	for range maxReferrals {
+		r, err := l.ask(ctx, addresses, domain, dns.TypeNS, false)
+		if err != nil {
+			return Delegation{}, fmt.Errorf("ask the registry: %w", err)
+		}
+		// It answers itself where it has both, and refers to others where not.
+		if out.Servers = serversOf(slices.Concat(r.Answer, r.Ns), domain); len(out.Servers) > 0 {
+			break
+		}
+		// Some resolvers do not say which name servers an ending has. Then it was
+		// one further up that was asked, and it refers to the registry.
+		next := between(r.Ns, domain)
+		if len(next) == 0 {
+			return out, nil
+		}
+		if addresses = l.addresses(ctx, resolvers, next[:min(len(next), maxParents)]); len(addresses) == 0 {
+			return Delegation{}, errors.New("the registry's name servers have no addresses")
+		}
 	}
-	// It answers itself where it has both, and refers to others where not.
-	out := Delegation{Servers: serversOf(slices.Concat(r.Answer, r.Ns), domain)}
 	if len(out.Servers) == 0 {
-		return out, nil
+		return out, errors.New("the registries refer to each other")
 	}
-	r, err = l.ask(ctx, addresses, domain, dns.TypeDS, false)
+	r, err := l.ask(ctx, addresses, domain, dns.TypeDS, false)
 	if err != nil {
 		return Delegation{}, fmt.Errorf("ask the registry: %w", err)
 	}
@@ -163,6 +181,17 @@ func (l *Lookup) Delegation(ctx context.Context, domain string) (Delegation, err
 	}
 	slices.Sort(out.Signers)
 	return out, nil
+}
+
+// between returns the name servers of a zone above a domain that somebody further up
+// refers to.
+func between(records []dns.RR, domain string) []string {
+	for _, rr := range records {
+		if ns, ok := rr.(*dns.NS); ok && ns.Hdr.Name != "." && dns.IsSubDomain(ns.Hdr.Name, dns.Fqdn(domain)) {
+			return serversOf(records, ns.Hdr.Name)
+		}
+	}
+	return nil
 }
 
 // serversOf returns the name servers that records name for a domain.
