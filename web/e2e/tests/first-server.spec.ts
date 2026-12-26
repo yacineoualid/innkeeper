@@ -2442,12 +2442,20 @@ test("has mailboxes under the domain, and lets its mail come here", async () => 
 test("takes, keeps and sends mail, and no more than it should", async () => {
   test.skip(!mail.password, "there are no mailboxes");
   test.setTimeout(20 * 60_000);
-  const box = [account, uid, moved.domain, mail.box, mail.password] as const;
-  systemCheck("post-programs", ...box);
-  systemCheck("post-in", ...box);
+  const at = [account, uid, moved.domain, mail.box, mail.password] as const;
+  systemCheck("post-programs", ...at);
+  systemCheck("post-in", ...at);
   systemCheck("post-forward", account, uid, moved.domain);
-  systemCheck("post-signed", ...box);
-  systemCheck("post-projects", ...box);
+  systemCheck("post-signed", ...at);
+  systemCheck("post-projects", ...at);
+  if (phpVersion !== "") {
+    const folder = `/home/${account}/sites/${phpSite.name}/public`;
+    systemCheck("post-php", account, uid, moved.domain, phpSite.domain, folder);
+  }
+  if (boxPort !== "") {
+    systemCheck("post-container", account, uid, moved.domain, box.name, "web");
+  }
+  systemCheck("post-guess", account, uid, moved.domain, mail.box);
   systemCheck("post-settings", account, uid, moved.domain, mail.box);
   systemCheck("post-full", account, uid, moved.domain, mail.small);
 
@@ -2881,6 +2889,36 @@ test("writes to administrators when a backup fails, and when all is well again",
   if (phpSite.state === "Ready") {
     systemCheck("alert-break", account, uid, phpSite.name, phpSite.domain);
   }
+});
+
+test("sends the projects' mail through the relay", async () => {
+  test.skip(!mail.password, "there are no mailboxes");
+  test.setTimeout(4 * 60_000);
+  await page.goto("/console/settings");
+  const projects = page.getByLabel("The projects' mail goes through it, too");
+  await page.getByRole("button", { name: "Change Email" }).click();
+  await page.getByLabel("Relay", { exact: true }).fill(relay.host);
+  await page.getByLabel("Port", { exact: true }).fill(relay.port);
+  await page.getByLabel("Emails are from").fill(relay.sender);
+  await page.getByLabel("User name").fill(relay.user);
+  await page.getByLabel("Password").fill(relay.password);
+  await projects.check();
+  await page.getByLabel("What SPF needs").fill("v=spf1 include:relay.innkeeper.test ~all");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("Goes through it, too")).toBeVisible();
+  await expect(page.getByText("include:relay.innkeeper.test", { exact: true })).toBeVisible();
+  systemCheck("post-relay", account, uid, moved.domain);
+  await openProject("Email");
+  await page.getByRole("button", { name: `Open ${moved.domain}` }).click();
+  await expect(
+    page.getByText(/a:host1\.example\.com include:relay\.innkeeper\.test/),
+  ).toBeVisible();
+
+  await page.goto("/console/settings");
+  await page.getByRole("button", { name: "Change Email" }).click();
+  await projects.uncheck();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("Straight to others")).toBeVisible();
 });
 
 test("backs up to a bucket, and tells when a thief deleted the backups", async () => {

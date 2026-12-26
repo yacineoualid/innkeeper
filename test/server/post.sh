@@ -28,6 +28,16 @@
 #   post.sh post-projects NAME UID DOMAIN BOX PASSWORD
 #       the project's own programs send without a password, a stranger's name is turned
 #       round, and they get at nobody's mail, passwords and keys
+#   post.sh post-php NAME UID DOMAIN SITE-DOMAIN FOLDER
+#       PHP's mail() works in the site whose files are in FOLDER
+#   post.sh post-container NAME UID DOMAIN APP SERVICE
+#       a container sends through the server, without a password
+#   post.sh post-relay NAME UID DOMAIN
+#       what the project sends goes through the relay of mail.sh, signed, and nobody
+#       else finds the relay's password
+#   post.sh post-guess NAME UID DOMAIN BOX
+#       somebody who tries 30 passwords is banned from the ports for mail programs, and
+#       can still bring mail
 #   post.sh post-settings NAME UID DOMAIN BOX
 #       https://autoconfig.DOMAIN/ has the settings for mail programs, and a profile
 #   post.sh post-away NAME UID DOMAIN BOX PASSWORD
@@ -61,7 +71,7 @@ die() {
 	exit 2
 }
 usage() {
-	sed -n '9,39p' "$0" >&2
+	sed -n '9,49p' "$0" >&2
 	exit 2
 }
 
@@ -255,6 +265,15 @@ post_projects() {
 	P
 	)
 	says "the project's programs" "contact form taken as a stranger taken back door refused" "$(xargs <<<"$out")"
+	# In the cage, sendmail is Innkeeper's.
+	out=$(cd / && printf 'To: olga@far.iktest\nBcc: hidden@far.iktest\nSubject: by sendmail\n\nhi\n.\nstill here\n' |
+		setpriv --reuid="$uid" --regid="$uid" --clear-groups env -i PATH=/usr/bin:/bin "HOME=/home/$name" \
+			/usr/libexec/innkeeper/ik-cage -- /usr/sbin/sendmail -t -i 2>&1) || out="exit $?: $out"
+	says "sendmail in the cage" "" "$out"
+	within 30 arrived "by sendmail" || fail "what sendmail sent did not arrive"
+	says "it is to" "hidden@far.iktest olga@far.iktest" "$(got "by sendmail" | field to)"
+	text=$(got "by sendmail" | field message | tr -d '\r')
+	if [[ $text == *"@$domain"*"still here"* && $text != *hidden* ]]; then ok "and is from the project, without the hidden address"; else fail "it is: $text"; fi
 	came() { text=$(program "$user" "$password" read INBOX "Subject: contact form") && [[ -n $text ]]; }
 	within 30 came || fail "the contact form did not arrive"
 	text=$(tr -d '\r' <<<"$text")
@@ -269,6 +288,85 @@ post_projects() {
 	done
 	says "sendmail of the system" "*not allowed to submit mail" "$(as_project /usr/sbin/sendmail root </dev/null 2>&1 | tail -1)"
 	says "who the mail belongs to" "7?? $((900000000 + uid - 100000))" "$(stat -c '%a %u' "/home/.innkeeper/mail/$name")"
+}
+
+post_php() {
+	(($# == 3)) || usage
+	local domain=$1 site=$2 file="$3/mail-check.php" out
+	as_project tee "$file" >/dev/null <<-PHP
+		<?php echo mail("olga@far.iktest", "by PHP", "hi", "From: Shop <shop@$domain>\r\nReply-To: carla@gmail.example", "-fbounce@$domain") ? "sent" : "failed";
+	PHP
+	out=$(curl -fsS --noproxy '*' --max-time 60 --cacert "$pebble_root" --resolve "$site:443:127.0.0.1" "https://$site/mail-check.php" 2>&1) || true
+	as_project rm -f "$file"
+	says "PHP's mail()" sent "$out"
+	within 30 arrived "by PHP" || fail "it did not arrive"
+	says "its sender" "bounce@$domain" "$(got "by PHP" | field from)"
+	says "it is from" "From: Shop <shop@$domain>" "$(got "by PHP" | field message | tr -d '\r' | grep '^From: ')"
+}
+
+post_container() {
+	(($# == 3)) || usage
+	local out
+	# shellcheck disable=SC2016 # the container's shell
+	out=$(bash "$here/container.sh" container-run "$name" "$uid" "$2" "$3" sh -c '
+		{ sleep 2; for l in "EHLO app" "MAIL FROM:<app@$1>" "RCPT TO:<olga@far.iktest>" DATA; do printf "%s\r\n" "$l"; sleep 1; done
+		printf "From: app@%s\r\nSubject: by a container\r\n\r\nhi\r\n.\r\n" "$1"; sleep 2; printf "QUIT\r\n"; sleep 1; } | nc -w 10 host.containers.internal 25' sh "$1" 2>&1 | tr -d '\r' | xargs) || true
+	says "a container" "220 *250 2.0.0 Ok: queued*" "$out"
+	if within 30 arrived "by a container"; then says "its sender" "app@$1" "$(got "by a container" | field from)"; else fail "it did not arrive"; fi
+}
+
+post_relay() {
+	(($# == 1)) || usage
+	local there=/var/lib/ik-server-checks/mail/emails p text subject="by the relay $RANDOM"
+	at_relay() { text=$(grep -lxF "Subject: $subject" "$there"/*.txt 2>/dev/null | head -1 | xargs -r cat) && [[ -n $text ]]; }
+	# The mail server hears of the settings within some seconds.
+	within 60 grep -q "^relayhost = \[mail.innkeeper.test\]:2587" /etc/postfix/main.cf || fail "Postfix does not know the relay: $(grep relayhost /etc/postfix/main.cf)"
+	within 30 systemctl is-active -q postfix.service || fail "Postfix does not run"
+	sleep 3
+	message "shop@$1" olga@far.iktest "$subject" | as_project /usr/libexec/innkeeper/sendmail -i olga@far.iktest || fail "the server does not take it"
+	if within 60 at_relay; then ok "what the project sent went through the relay"; else fail "it did not come to the relay: $(mailq | tail -5)"; fi
+	if [[ $text == *"DKIM-Signature: "*"d=$1"* ]]; then ok "with a signature for $1"; else fail "without a signature for $1: $text"; fi
+	p=/etc/postfix/innkeeper-relay
+	says "who reads the password" "600 root" "$(stat -c '%a %U' "$p")"
+	grep -q pw-of-the-relay "$p" || fail "the password is not in $p"
+	if postconf -n | grep -q pw-of-the-relay || journalctl -q -b --no-pager | grep -q pw-of-the-relay; then fail "the password is in the open"; else ok "the password is in no other place"; fi
+}
+
+post_guess() {
+	(($# == 2)) || usage
+	local user="$2@$1" got
+	reaches() { outside python3 -I -c "import socket,sys; socket.create_connection(('$server', int(sys.argv[1])), 5, ('$visitor', 0))" "$1" 2>/dev/null; }
+	reaches 993 || fail "$visitor does not reach port 993 to begin with"
+	got=$(outside python3 -I - "$visitor" "$server" "$user" <<-'P'
+		import concurrent.futures, imaplib, smtplib, ssl, sys
+		at, server, user = sys.argv[1:]
+		c = ssl._create_unverified_context()
+		class From(imaplib.IMAP4_SSL):
+		    def _create_socket(self, timeout):
+		        import socket
+		        return c.wrap_socket(socket.create_connection((server, 993), 30, (at, 0)))
+		def imap(n):
+		    s = From(server, 993, ssl_context=c); wrong = 0
+		    for i in range(3):
+		        try: s.login(user, f"guess {n} {i}")
+		        except imaplib.IMAP4.error: wrong += 1
+		    s.shutdown(); return wrong
+		def smtp(n):
+		    s = smtplib.SMTP_SSL(server, 465, context=c, timeout=60, source_address=(at, 0)); s.ehlo()
+		    try: s.login(user, f"guess {n}"); return 0
+		    except smtplib.SMTPException: return 1
+		with concurrent.futures.ThreadPoolExecutor(9) as p:
+		    a, b = [p.submit(imap, n) for n in range(9)], [p.submit(smtp, n) for n in range(6)]
+		    print(sum(f.result() for f in a), sum(f.result() for f in b))
+	P
+	) || true
+	says "wrong passwords over IMAP and for sending" "27 *" "$got"
+	bash "$here/guard.sh" guard-banned "$name" "$uid" "$visitor" yes 60 || failures=$((failures + 1))
+	if reaches 993; then fail "$visitor still reaches port 993"; else ok "$visitor does not reach port 993 any more"; fi
+	if reaches 465; then fail "$visitor still reaches port 465"; else ok "nor port 465"; fi
+	says "it brings mail all the same" taken "$(writes x@far.iktest "$user" "from the banned")"
+	bash "$here/guard.sh" guard-unban "$name" "$uid" "$visitor" || failures=$((failures + 1))
+	bash "$here/guard.sh" guard-banned "$name" "$uid" "$visitor" no 90 || failures=$((failures + 1))
 }
 
 post_settings() {
@@ -310,6 +408,10 @@ post-programs) post_programs "$@" ;;
 post-signed) post_signed "$@" ;;
 post-forward) post_forward "$@" ;;
 post-projects) post_projects "$@" ;;
+post-php) post_php "$@" ;;
+post-container) post_container "$@" ;;
+post-relay) post_relay "$@" ;;
+post-guess) post_guess "$@" ;;
 post-settings) post_settings "$@" ;;
 post-away) post_away "$@" ;;
 post-end) post_end ;;

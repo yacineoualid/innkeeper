@@ -253,7 +253,7 @@ hostile-plant | hostile-check | bucket-start | bucket-thief | bucket-back)
 share-visitors | share-memory | share-limits | share-databases | share-neighbours | share-mail)
 	exec bash "$(dirname "$0")/share.sh" "$@"
 	;;
-post-world | post-early | post-in | post-full | post-programs | post-signed | post-forward | post-projects | post-settings | post-away | post-end)
+post-world | post-early | post-in | post-full | post-programs | post-signed | post-forward | post-projects | post-php | post-container | post-relay | post-guess | post-settings | post-away | post-end)
 	exec bash "$(dirname "$0")/post.sh" "$@"
 	;;
 dns-world | dns-lead | dns-answers | dns-certificate | dns-signed | dns-unsigned | dns-copy | dns-copied | dns-attacks | dns-flood | dns-lost | dns-end)
