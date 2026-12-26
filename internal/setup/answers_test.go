@@ -236,9 +236,9 @@ func TestIssues(t *testing.T) {
 		{"local without a path", func(a *setupv1.SetupAnswers) {
 			a.Backups = &setupv1.Backups{Target: setupv1.BackupTarget_BACKUP_TARGET_LOCAL}
 		}, none, []setupv1.SetupStep{backups}},
-		{"remote without a user", func(a *setupv1.SetupAnswers) {
+		{"another server, which is not offered", func(a *setupv1.SetupAnswers) {
 			a.Backups = &setupv1.Backups{Target: setupv1.BackupTarget_BACKUP_TARGET_REMOTE, Remote: &setupv1.RemoteTarget{
-				Host: "b.example.com", Path: "/srv",
+				Host: "b.example.com", User: "backup", Path: "/srv",
 			}}
 		}, none, []setupv1.SetupStep{backups}},
 		{"commercial without business", func(a *setupv1.SetupAnswers) {

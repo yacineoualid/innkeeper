@@ -83,6 +83,11 @@ service ZoneService {
     option (innkeeper.options.v1.permission) = "hosting.manage";
     option (innkeeper.options.v1.step_up) = true;
   }
+  // PutZoneBack adds a zone again that was removed from its project within 30 days, with
+  // the records that it had. It fails as CreateZone does.
+  rpc PutZoneBack(PutZoneBackRequest) returns (PutZoneBackResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
 }
 
 // ZoneState says how far the name servers got with a zone.
@@ -223,6 +228,26 @@ message ListZonesResponse {
   // Whether all of them are one server. Some registries, such as that of .de, do
   // not take a domain then.
   bool one_address = 3;
+  // Those that were removed within 30 days and can come back, the last one first.
+  repeated RemovedZone removed = 4;
+}
+
+// RemovedZone is a zone that somebody removed.
+message RemovedZone {
+  string id = 1;
+  string name = 2;
+  google.protobuf.Timestamp removed_at = 3;
+  uint32 records = 4;
+}
+
+message PutZoneBackRequest {
+  string zone_id = 1 [(innkeeper.options.v1.names) = NAMES_ZONE];
+  // As in CreateZoneRequest.
+  bool beside_others = 2;
+}
+
+message PutZoneBackResponse {
+  Zone zone = 1;
 }
 
 message FindRecordsRequest {

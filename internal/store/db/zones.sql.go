@@ -867,6 +867,54 @@ func (q *Queries) RemoveZone(ctx context.Context, arg RemoveZoneParams) (Zone, e
 	return i, err
 }
 
+const removedZones = `-- name: RemovedZones :many
+SELECT id, name, removed_at, records FROM (
+    SELECT DISTINCT ON (z.name) z.id, z.name, z.removed_at::timestamptz AS removed_at, jsonb_array_length(v.records)::integer AS records
+    FROM zones z JOIN zone_versions v ON v.zone_id = z.id AND v.number = z.version
+    WHERE z.account_id = $1 AND z.removed_at > $2::timestamptz
+        AND NOT EXISTS (SELECT 1 FROM zones o WHERE o.name = z.name AND o.removed_at IS NULL)
+    ORDER BY z.name, z.removed_at DESC
+) r ORDER BY r.removed_at DESC LIMIT 50
+`
+
+type RemovedZonesParams struct {
+	AccountID uuid.UUID
+	Since     time.Time
+}
+
+type RemovedZonesRow struct {
+	ID        uuid.UUID
+	Name      string
+	RemovedAt time.Time
+	Records   int32
+}
+
+// A project's that can come back: the last one of each name, if nobody has it now.
+func (q *Queries) RemovedZones(ctx context.Context, arg RemovedZonesParams) ([]RemovedZonesRow, error) {
+	rows, err := q.db.Query(ctx, removedZones, arg.AccountID, arg.Since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []RemovedZonesRow{}
+	for rows.Next() {
+		var i RemovedZonesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.RemovedAt,
+			&i.Records,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const reviveZones = `-- name: ReviveZones :many
 UPDATE zones z SET removed_at = NULL, deleted_at = NULL, serial = GREATEST(z.serial + 1, $1), generation = z.generation + 1, updated_at = $2
 WHERE z.account_id = $3 AND z.removed_at = $4::timestamptz

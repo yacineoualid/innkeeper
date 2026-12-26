@@ -108,6 +108,7 @@ const (
 	ActionAccountKept           = "hosting.account_kept"
 	ActionSiteCreated           = "hosting.site_created"
 	ActionSiteRemoved           = "hosting.site_removed"
+	ActionSitePutBack           = "hosting.site_put_back"
 	ActionSiteUpdated           = "hosting.site_updated"
 	ActionSiteLocked            = "hosting.site_locked"
 	ActionSiteUnlocked          = "hosting.site_unlocked"

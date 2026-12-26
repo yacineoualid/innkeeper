@@ -736,64 +736,6 @@ function BackupsStep({ answers, update, setup, secrets, setSecrets }: StepProps)
           />
         </>
       )}
-      {b.target === BackupTarget.REMOTE && b.remote && (
-        <>
-          <div className="grid gap-4 sm:grid-cols-[1fr_8rem]">
-            <Field
-              label="Server"
-              value={b.remote.host}
-              onChange={(e) =>
-                update((a) => {
-                  if (a.backups?.remote) a.backups.remote.host = e.target.value;
-                })
-              }
-              hint="A host name or an IP address."
-              autoComplete="off"
-            />
-            <Field
-              label="Port"
-              type="number"
-              min={1}
-              max={65535}
-              value={b.remote.port || ""}
-              placeholder="22"
-              onChange={(e) =>
-                update((a) => {
-                  if (a.backups?.remote) a.backups.remote.port = Number(e.target.value);
-                })
-              }
-            />
-          </div>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field
-              label="User"
-              value={b.remote.user}
-              onChange={(e) =>
-                update((a) => {
-                  if (a.backups?.remote) a.backups.remote.user = e.target.value;
-                })
-              }
-              autoComplete="off"
-            />
-            <Field
-              label="Directory there"
-              value={b.remote.path}
-              onChange={(e) =>
-                update((a) => {
-                  if (a.backups?.remote) a.backups.remote.path = e.target.value;
-                })
-              }
-              autoComplete="off"
-            />
-          </div>
-        </>
-      )}
-      {b.target === BackupTarget.REMOTE && (
-        <Notice tone="warning">
-          Backups over SSH come in a later version. Until then, nothing is backed up. Choose a
-          directory or a bucket to have backups now.
-        </Notice>
-      )}
       {(b.target === BackupTarget.LOCAL || b.target === BackupTarget.S3) && b.keep && (
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-2 text-sm font-medium">How long backups are kept</legend>

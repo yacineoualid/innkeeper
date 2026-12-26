@@ -16,7 +16,6 @@ import {
   NodeRole,
   Profile,
   Purpose,
-  RemoteTargetSchema,
   S3TargetSchema,
   type SecretsSet,
   ServerIdentitySchema,
@@ -197,11 +196,6 @@ export const backupTargets: Choice<BackupTarget>[] = [
   { value: BackupTarget.LOCAL, label: "A directory on this server" },
   { value: BackupTarget.S3, label: "An S3-compatible bucket" },
   {
-    value: BackupTarget.REMOTE,
-    label: "Another server, over SSH",
-    hint: "Comes in a later version: nothing is backed up until then.",
-  },
-  {
     value: BackupTarget.NONE,
     label: "No backups for now",
     hint: "Not recommended: a lost disk loses every site.",
@@ -244,7 +238,6 @@ export function withDefaults(answers: SetupAnswers, setup: Setup): SetupAnswers 
   a.email ??= create(EmailRelaySchema);
   a.backups ??= create(BackupsSchema);
   a.backups.s3 ??= create(S3TargetSchema);
-  a.backups.remote ??= create(RemoteTargetSchema);
   a.backups.keep ??= create(BackupRetentionSchema, defaultRetention);
   a.business ??= create(BusinessSchema);
   a.ai ??= create(AISettingsSchema);
@@ -351,15 +344,15 @@ export function summarise(
     }
     case SetupStep.BACKUPS: {
       const target = b?.target ?? BackupTarget.UNSPECIFIED;
+      // An earlier version let people choose this.
+      if (target === BackupTarget.REMOTE) {
+        return [["Backups", "Another server, over SSH: not offered, so nothing is backed up"]];
+      }
       const rows: [string, string][] = [["Backups", labelOf(backupTargets, target)]];
       if (target === BackupTarget.LOCAL) rows.push(["Directory", b?.localPath || "Not answered"]);
       if (target === BackupTarget.S3) {
         rows.push(["Bucket", [b?.s3?.endpoint, b?.s3?.bucket].filter(Boolean).join(" / ")]);
         rows.push(["Secret key", secrets?.s3SecretKey ? "Stored" : "Not set"]);
-      }
-      if (target === BackupTarget.REMOTE) {
-        const r = b?.remote;
-        rows.push(["Server", r?.host ? `${r.user}@${r.host}:${r.port || 22} ${r.path}` : ""]);
       }
       if (target === BackupTarget.LOCAL || target === BackupTarget.S3) {
         rows.push(["Kept", describeRetention(b?.keep)]);

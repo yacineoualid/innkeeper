@@ -799,6 +799,7 @@ type Site struct {
 	CacheSeconds           int32
 	Rules                  []byte
 	RulesVersion           int64
+	Had                    []byte
 }
 
 type SiteCheck struct {

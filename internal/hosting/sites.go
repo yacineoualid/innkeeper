@@ -60,7 +60,13 @@ func (h siteHandler) ListSites(ctx context.Context, req *hostingv1.ListSitesRequ
 	if err != nil {
 		return nil, h.s.fail(ctx, "list sites", err)
 	}
-	return &hostingv1.ListSitesResponse{Sites: sites}, nil
+	out := &hostingv1.ListSitesResponse{Sites: sites}
+	if account != nil {
+		if out.Removed, err = h.removed(ctx, *account); err != nil {
+			return nil, h.s.fail(ctx, "list removed sites", err)
+		}
+	}
+	return out, nil
 }
 
 // list returns the sites, with their domains and DNS records.
@@ -482,7 +488,11 @@ func (h siteHandler) RemoveSite(ctx context.Context, req *hostingv1.RemoveSiteRe
 // remove removes a site, and an installation in it that is not done. The
 // caller holds the project's lock.
 func (h siteHandler) remove(ctx context.Context, tx pgx.Tx, q *db.Queries, id, by uuid.UUID, ip netip.Addr, now time.Time) error {
-	st, err := q.RemoveSite(ctx, db.RemoveSiteParams{ID: id, Now: now})
+	had, err := whatSiteHad(ctx, q, id)
+	if err != nil {
+		return err
+	}
+	st, err := q.RemoveSite(ctx, db.RemoveSiteParams{ID: id, Now: now, Had: had})
 	if store.IsNotFound(err) {
 		return errNoSite
 	}
@@ -706,21 +716,8 @@ func (h siteHandler) insertDomains(ctx context.Context, q *db.Queries, a db.Host
 		return err
 	}
 	for _, d := range domains {
-		if h.s.cfg.panels(d.name) {
-			return connect.NewError(connect.CodeInvalidArgument, d.name+" belongs to Innkeeper's own address, "+h.s.cfg.PanelHost+": choose another domain")
-		}
-		if err := h.s.mayHaveDomain(ctx, q, a, d.name, besideOthers, domainForSite); err != nil {
+		if err := h.freeDomain(ctx, q, a, d.name, besideOthers); err != nil {
 			return err
-		}
-		if below, ok := site.AllBelow(d.name); ok {
-			// Its certificate takes a record in the domain's DNS.
-			_, err := q.ZoneForNames(ctx, db.ZoneForNamesParams{Name: d.name, CustomerID: a.CustomerID})
-			if store.IsNotFound(err) {
-				return connect.NewError(connect.CodeFailedPrecondition, d.name+" needs the DNS of "+below+", or of the domain above it, to be here: add that domain in the section Domains first")
-			}
-			if err != nil {
-				return err
-			}
 		}
 		var to *string
 		if d.redirectTo != "" {
@@ -735,6 +732,26 @@ func (h siteHandler) insertDomains(ctx context.Context, q *db.Queries, a db.Host
 		if err != nil {
 			return err
 		}
+	}
+	return nil
+}
+
+// freeDomain refuses a domain that a site of the project may not have, but for one that
+// another site has: adding it says so.
+func (h siteHandler) freeDomain(ctx context.Context, q *db.Queries, a db.HostingAccount, name string, besideOthers bool) error {
+	if h.s.cfg.panels(name) {
+		return connect.NewError(connect.CodeInvalidArgument, name+" belongs to Innkeeper's own address, "+h.s.cfg.PanelHost+": choose another domain")
+	}
+	if err := h.s.mayHaveDomain(ctx, q, a, name, besideOthers, domainForSite); err != nil {
+		return err
+	}
+	if below, ok := site.AllBelow(name); ok {
+		// Its certificate takes a record in the domain's DNS.
+		_, err := q.ZoneForNames(ctx, db.ZoneForNamesParams{Name: name, CustomerID: a.CustomerID})
+		if store.IsNotFound(err) {
+			return connect.NewError(connect.CodeFailedPrecondition, name+" needs the DNS of "+below+", or of the domain above it, to be here: add that domain in the section Domains first")
+		}
+		return err
 	}
 	return nil
 }

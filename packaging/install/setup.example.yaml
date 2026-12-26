@@ -51,7 +51,7 @@ email:
   # spf: include:relay.example.com
 
 backups:
-  # none, local, s3 or remote.
+  # none, local or s3.
   target: s3
   s3:
     endpoint: https://s3.eu-central-1.amazonaws.com
@@ -59,7 +59,6 @@ backups:
     bucket: example-backups
     access_key_id: AKIAEXAMPLE
   # local_path: /var/backups/innkeeper
-  # remote: {host: backup.example.com, port: 22, user: backup, path: /srv/backups}
 
 # Only for purpose: commercial.
 # business:

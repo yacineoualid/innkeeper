@@ -183,6 +183,13 @@ func (h zoneHandler) ListZones(ctx context.Context, req *hostingv1.ListZonesRequ
 	for _, z := range rows {
 		out.Zones = append(out.Zones, zoneMessage(z))
 	}
+	removed, err := q.RemovedZones(ctx, db.RemovedZonesParams{AccountID: project, Since: h.s.cfg.Now().Add(-removedZoneFor)})
+	if err != nil {
+		return nil, h.s.fail(ctx, "list removed zones", err)
+	}
+	for _, z := range removed {
+		out.Removed = append(out.Removed, &hostingv1.RemovedZone{Id: z.ID.String(), Name: z.Name, RemovedAt: timestamppb.New(z.RemovedAt), Records: uint32(max(z.Records, 0))}) //nolint:gosec // at most 1000
+	}
 	return out, nil
 }
 
@@ -565,6 +572,33 @@ func (h zoneHandler) RemoveZone(ctx context.Context, req *hostingv1.RemoveZoneRe
 		return nil, s.fail(ctx, "remove a zone", err)
 	}
 	return &hostingv1.RemoveZoneResponse{}, nil
+}
+
+// PutZoneBack adds a removed zone again, with the records that it had. It is a new zone,
+// for which all is asked that is asked for a new one: its domain may be somebody else's by
+// now.
+func (h zoneHandler) PutZoneBack(ctx context.Context, req *hostingv1.PutZoneBackRequest) (*hostingv1.PutZoneBackResponse, error) {
+	id, err := uuid.Parse(req.GetZoneId())
+	if err != nil {
+		return nil, errNoZone
+	}
+	q := h.s.store.Queries()
+	z, err := q.GetZone(ctx, id)
+	if store.IsNotFound(err) || err == nil && (z.RemovedAt == nil || h.s.cfg.Now().Sub(*z.RemovedAt) > removedZoneFor) {
+		return nil, errNoZone
+	}
+	if err != nil {
+		return nil, h.s.fail(ctx, "read a removed zone", err)
+	}
+	records, err := h.version(ctx, q, id, z.Version)
+	if err != nil {
+		return nil, err
+	}
+	made, err := h.CreateZone(ctx, &hostingv1.CreateZoneRequest{ProjectId: z.AccountID.String(), Name: z.Name, Records: recordMessages(records), BesideOthers: req.GetBesideOthers()})
+	if err != nil {
+		return nil, err
+	}
+	return &hostingv1.PutZoneBackResponse{Zone: made.GetZone()}, nil
 }
 
 // syncZone brings a zone to every name server, and takes it from those that are

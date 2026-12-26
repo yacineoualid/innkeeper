@@ -481,6 +481,7 @@ For the owner besides, whenever it suits:
 - P2 slice 10, fourth pull request: **advice, explained**: the model puts the list of advice in order, and says what hangs together.
 - P2 slice 10, fifth pull request: [the threat note](security/threat-note-assistant.md) and the checks: a made-up provider looks at all that it is sent, while a log gives the model orders. **No real provider was asked yet**: that needs a key, and is to be done before a release.
 - P2 slice 11, design: [ADR-0043](adr/0043-the-exit-check-of-p2-and-v0.2.md), **the exit check of P2, and v0.2**, with a trial of 200 projects on one server.
+- P2 slice 11, second pull request: **what was lost comes back**. A site or a domain that somebody removed can be put back for 30 days ([where everything comes back from](admin/backups.md#putting-something-back)). Backups to another server over SSH are no longer offered.
 
 ## Next
 

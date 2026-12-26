@@ -523,10 +523,7 @@ func issues(a *setupv1.SetupAnswers, set *setupv1.SecretsSet) []*setupv1.SetupIs
 			add(backups, "Enter the bucket's secret key.")
 		}
 	case setupv1.BackupTarget_BACKUP_TARGET_REMOTE:
-		r := b.GetRemote()
-		if r.GetHost() == "" || r.GetUser() == "" || r.GetPath() == "" {
-			add(backups, "Enter the remote server's host, user and path.")
-		}
+		add(backups, "Backups to another server over SSH are not offered. Choose a directory or a bucket, or no backups for now.")
 	}
 
 	if commercial(a) {

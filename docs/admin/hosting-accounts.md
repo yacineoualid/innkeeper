@@ -1,6 +1,6 @@
 # Hosting accounts
 
-A hosting account is a Linux user on a web server, with its own group, its own home directory and limits on CPU, memory, processes and [disk space](disk-limits.md). Everything the account runs stays inside those limits. Sites, apps, databases and SSH access are added to it from the panel; email comes in a later version.
+A hosting account is a Linux user on a web server, with its own group, its own home directory and limits on CPU, memory, processes and [disk space](disk-limits.md). Everything the account runs stays inside those limits. Sites, apps, databases, [domains](domains.md), [mail](mail.md) and SSH access are added to it from the panel.
 
 This guide covers creating, changing and removing accounts, and what each state on the **Hosting accounts** page means. The decisions behind it are in [ADR-0013](../adr/0013-desired-state-sync-and-hosting-accounts.md); the isolation model they build on is [ADR-0005](../adr/0005-account-isolation.md).
 
@@ -136,7 +136,7 @@ A project's **Sites** section holds its sites ([ADR-0020](../adr/0020-sites-and-
   - **A PHP site that turns static** keeps its PHP version and settings for later. The edge serves no PHP source as a file (`.php`, `.phtml`, `.phar` and the like), so a `wp-config.php` stays private.
   - **The first PHP site** on a server makes the agent install Apache and PHP, and each version the first time a site uses it ([Apache and PHP](apache-and-php.md)). The site shows **Applying** meanwhile, which takes a few minutes.
   - **Apache serves PHP sites**, with `.htaccess` files, and hands their PHP to the project's own PHP-FPM, which runs as the project's user in its limits and sandbox, starting at the first request ([Apache and PHP](apache-and-php.md)). If installing or configuring fails, the site shows **Failed** (`WebStack`) with the error, and the agent tries again.
-- **Remove** takes a site away and frees its domains; its files stay in the project's home.
+- **Remove** takes a site away and frees its domains; its files stay in the project's home. For 30 days, it is listed below under **Removed in the last 30 days**. **Put back** brings it back as it was: its settings, domains, rules and path routes, and closed to visitors if it was. The page says what does not come back: a domain that another site has by now, and a path whose app is gone.
 
 Each change goes to the project's server, where the agent makes the document root and gives the edge its routes. The site shows **Applying** until the server has done so, then **Ready**, or **Failed** with the reason, such as `EdgeNotRunning`. A new site's empty document root gets a placeholder `index.html` that says it is ready; upload the site's files over it. Removing a project removes its sites, and its databases and their users ([Databases](databases.md)).
 
