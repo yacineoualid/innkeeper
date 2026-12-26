@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -37,7 +38,7 @@ type harness struct {
 	emails   bool
 	watchdog string
 	texts    map[string][]string
-	asked    int
+	asked    atomic.Int32 // several domains are asked about at once
 }
 
 func newHarness(t *testing.T) *harness {
@@ -49,7 +50,7 @@ func newHarness(t *testing.T) *harness {
 		Emails:   func(context.Context, *db.Queries) (bool, error) { return h.emails, nil },
 		Watchdog: func(context.Context, *db.Queries) (string, error) { return h.watchdog, nil },
 		TXT: func(_ context.Context, name string) ([]string, error) {
-			h.asked++
+			h.asked.Add(1)
 			t, ok := h.texts[name]
 			if !ok {
 				return nil, errors.New("no answer")
@@ -240,9 +241,9 @@ func TestProjects(t *testing.T) {
 	h.texts["_dmarc.good.example"] = []string{"other", " V=DMARC1; p=none"}
 	h.texts["_dmarc.bad.example"] = []string{}
 	h.want("a domain without a rule", &blog, "dmarc soon")
-	n := h.asked
-	if h.has(&blog); h.asked != n+1 {
-		t.Errorf("it asked %d more times: only for what did not answer", h.asked-n)
+	n := h.asked.Load()
+	if h.has(&blog); h.asked.Load() != n+1 {
+		t.Errorf("it asked %d more times: only for what did not answer", h.asked.Load()-n)
 	}
 	h.texts["_dmarc.bad.example"] = []string{"v=DMARC1; p=none"}
 	h.now = h.now.Add(11 * time.Minute)
