@@ -133,7 +133,10 @@ function Advice({
       );
     case FakesAdvice.OWN_FAIL:
       return (
-        <Notice tone="warning" title="Some of your own messages could not prove where they are from">
+        <Notice
+          tone="warning"
+          title="Some of your own messages could not prove where they are from"
+        >
           <div className="flex flex-col items-start gap-3">
             <p>
               Look at the records of the domain: the ones for sending and for your signature have to

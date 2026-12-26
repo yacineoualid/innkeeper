@@ -119,7 +119,12 @@ function Listings({ lists }: { lists: MailListing[] }) {
               </span>
               <span className="flex flex-wrap items-center gap-3">
                 {bad && (
-                  <a className="font-medium underline underline-offset-4" href={l.link} target="_blank" rel="noreferrer">
+                  <a
+                    className="font-medium underline underline-offset-4"
+                    href={l.link}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
                     Look it up, and have it taken off
                   </a>
                 )}
