@@ -107,7 +107,16 @@ func (s *Server) talk(ctx context.Context, c net.Conn) {
 			s.Log.Error("the edge asks something else", "error", err)
 			return
 		}
-		b, err := json.Marshal(s.answer(ctx, &q))
+		// While it ends, it answers nobody: the edge asks again, or goes on without it.
+		// "Busy" would have a visitor refused who did nothing.
+		if ctx.Err() != nil {
+			return
+		}
+		a := s.answer(ctx, &q)
+		if a.Busy && ctx.Err() != nil {
+			return
+		}
+		b, err := json.Marshal(a)
 		if err != nil {
 			return
 		}
