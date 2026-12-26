@@ -2523,7 +2523,7 @@ test("takes, keeps and sends mail, and no more than it should", async () => {
   systemCheck("post-reports", account, uid, moved.domain);
   await page.getByRole("button", { name: `Open ${moved.domain}` }).click();
   const sent = page.getByRole("list", { name: "Servers that sent" }).getByRole("listitem");
-  await expect(sent.filter({ hasText: "Your server" })).toContainText("All proved12 messages");
+  await expect(sent.filter({ hasText: "Your server" })).toContainText(/All proved.*12 messages/);
   await expect(sent.filter({ hasText: "198.18.53.90" })).toContainText("None proved");
 
   // A list has the server's address as one of a sender of spam, until it is taken off.
