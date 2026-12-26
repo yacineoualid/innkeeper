@@ -299,6 +299,19 @@ func readAnswers(b []byte) (*setupv1.SetupAnswers, error) {
 	return a, nil
 }
 
+// Business returns what the setup asked about the host's business.
+func Business(ctx context.Context, q *db.Queries) (*setupv1.Business, error) {
+	row, err := q.GetInstallation(ctx)
+	if err != nil {
+		return nil, err
+	}
+	a, err := readAnswers(row.Answers)
+	if err != nil {
+		return nil, err
+	}
+	return a.GetBusiness(), nil
+}
+
 // GetInstallation returns the profile and its features.
 func (s *Service) GetInstallation(ctx context.Context, _ *setupv1.GetInstallationRequest) (*setupv1.GetInstallationResponse, error) {
 	row, err := s.store.Queries().GetInstallation(ctx)

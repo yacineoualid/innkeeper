@@ -1,0 +1,188 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.sales.v1;
+
+import "google/protobuf/timestamp.proto";
+import "innkeeper/options/v1/options.proto";
+import "innkeeper/plan/v1/plan.proto";
+import "innkeeper/sales/v1/money.proto";
+
+// ProductService is about what is sold, and at which prices (ADR-0045, decisions 7 to
+// 13). FailedPrecondition where nothing is sold, as on a personal server.
+service ProductService {
+  // ListProducts returns the products: those on sale first, then by name.
+  rpc ListProducts(ListProductsRequest) returns (ListProductsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "sales.read";
+  }
+  // CreateProduct adds a product with its prices. AlreadyExists if one has its name.
+  rpc CreateProduct(CreateProductRequest) returns (CreateProductResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+  }
+  // UpdateProduct changes all of a product but its kind and its prices.
+  rpc UpdateProduct(UpdateProductRequest) returns (UpdateProductResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+  }
+  // SetPrices says what a product costs from now on. A price that is another one gets a
+  // successor, and one that is left out is no longer offered. Whoever has the product
+  // keeps the price at which they took it.
+  rpc SetPrices(SetPricesRequest) returns (SetPricesResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+  }
+  // ListPrices returns all prices that a product ever had, the newest first.
+  rpc ListPrices(ListPricesRequest) returns (ListPricesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "sales.read";
+  }
+  // RemoveProduct removes a product that nobody has or had. FailedPrecondition for any
+  // other: retire it.
+  rpc RemoveProduct(RemoveProductRequest) returns (RemoveProductResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+  }
+}
+
+// ProductKind is what a product does. It never changes.
+enum ProductKind {
+  PRODUCT_KIND_UNSPECIFIED = 0;
+  // The place for a project with a plan.
+  PRODUCT_KIND_HOSTING = 1;
+  // More of something for a project that is there.
+  PRODUCT_KIND_EXTRA = 2;
+  // Nothing on a server: it is only on the bill, such as an hour of work.
+  PRODUCT_KIND_OTHER = 3;
+}
+
+// Shelf is who can get a product.
+enum Shelf {
+  SHELF_UNSPECIFIED = 0;
+  // Nobody yet: it is being prepared.
+  SHELF_PREPARING = 1;
+  // Everybody, in the shop.
+  SHELF_ON_SALE = 2;
+  // Those whom the staff give it.
+  SHELF_ON_REQUEST = 3;
+  // Nobody any more. Who has it keeps it.
+  SHELF_RETIRED = 4;
+}
+
+// Period is how often a price is paid.
+enum Period {
+  PERIOD_UNSPECIFIED = 0;
+  PERIOD_ONCE = 1;
+  PERIOD_MONTH = 2;
+  PERIOD_QUARTER = 3;
+  PERIOD_HALF_YEAR = 4;
+  PERIOD_YEAR = 5;
+  PERIOD_TWO_YEARS = 6;
+  PERIOD_THREE_YEARS = 7;
+}
+
+// Price is what a product costs, in one currency and for one period. It never changes:
+// another one takes its place.
+message Price {
+  string id = 1;
+  Period period = 2;
+  Money amount = 3;
+  // To pay once more at the beginning. Unset for nothing.
+  Money setup = 4;
+  // Tax is in both amounts. Otherwise it is added to them.
+  bool tax_included = 5;
+  google.protobuf.Timestamp created_at = 6;
+  // Since when it is no longer offered. Unset for one that is.
+  google.protobuf.Timestamp ended_at = 7;
+}
+
+// Product is something that is sold.
+message Product {
+  string id = 1;
+  ProductKind kind = 2;
+  string name = 3;
+  // For those who buy it. May be empty.
+  string description = 4;
+  Shelf shelf = 5;
+  // Of hosting: the plan of its project.
+  string plan_id = 6;
+  string plan_name = 7;
+  // Of an extra: how much more there is of what. Each kind once, and always a number.
+  repeated innkeeper.plan.v1.Limit extras = 8;
+  // Those that are offered now: by currency, then by period.
+  repeated Price prices = 9;
+  google.protobuf.Timestamp created_at = 10;
+  google.protobuf.Timestamp updated_at = 11;
+}
+
+message ListProductsRequest {}
+
+message ListProductsResponse {
+  repeated Product products = 1;
+}
+
+// ProductDetails is what can change of a product.
+message ProductDetails {
+  // 1 to 80 characters.
+  string name = 1;
+  // At most 2,000 characters, on several lines.
+  string description = 2;
+  Shelf shelf = 3;
+  // For hosting, and only for that.
+  string plan_id = 4 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  // For an extra, and only for that: at least one. Not every kind can be more: SSH is
+  // there or not.
+  repeated innkeeper.plan.v1.Limit extras = 5;
+}
+
+// NewPrice is a price that is to be offered.
+message NewPrice {
+  Period period = 1;
+  // Zero is free.
+  Money amount = 2;
+  // In the same currency. Unset or zero for nothing. A price that is paid once has none.
+  Money setup = 3;
+  bool tax_included = 4;
+}
+
+message CreateProductRequest {
+  ProductKind kind = 1;
+  ProductDetails details = 2;
+  // One for each currency and period at most. A product on sale has one.
+  repeated NewPrice prices = 3;
+}
+
+message CreateProductResponse {
+  Product product = 1;
+}
+
+message UpdateProductRequest {
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  ProductDetails details = 2;
+}
+
+message UpdateProductResponse {
+  Product product = 1;
+}
+
+message SetPricesRequest {
+  string product_id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  // All that are to be offered.
+  repeated NewPrice prices = 2;
+}
+
+message SetPricesResponse {
+  Product product = 1;
+}
+
+message ListPricesRequest {
+  string product_id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+}
+
+message ListPricesResponse {
+  repeated Price prices = 1;
+}
+
+message RemoveProductRequest {
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+}
+
+message RemoveProductResponse {}
