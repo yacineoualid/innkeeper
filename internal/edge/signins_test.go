@@ -129,7 +129,7 @@ func TestSignInsAtOnce(t *testing.T) {
 	ask := func(from netip.Addr) (func(int), time.Duration) {
 		r := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "https://blog.test/wp-login.php", nil)
 		r.RemoteAddr = netip.AddrPortFrom(from, 1).String()
-		return s.begin(r)
+		return s.begin(r, false)
 	}
 	one := netip.MustParseAddr("192.0.2.7")
 	var done []func(int)
@@ -157,5 +157,37 @@ func TestSignInsAtOnce(t *testing.T) {
 	ask(one)
 	if len(s.tries) != 1 {
 		t.Errorf("%d addresses are remembered an hour later", len(s.tries))
+	}
+}
+
+// TestWebmailSignIns: whoever guesses a mailbox's password gets as few tries, and whoever
+// reads mail is not counted (ADR-0039, decision 9).
+func TestWebmailSignIns(t *testing.T) {
+	for _, tc := range []struct {
+		method, url string
+		webmail     bool
+		want        int
+	}{
+		{"POST", "/?_task=login", true, maxFailed},
+		{"POST", "/index.php?_task=login", true, maxFailed},
+		{"GET", "/?_task=login", true, 0},
+		{"POST", "/?_task=mail&_action=list", true, 0},
+		{"POST", "/wp-login.php", true, 0},
+		{"POST", "/?_task=login", false, 0},
+	} {
+		if got := signInLimit(httptest.NewRequest(tc.method, tc.url, nil), tc.webmail); got != tc.want {
+			t.Errorf("%s %s, webmail %t: %d, want %d", tc.method, tc.url, tc.webmail, got, tc.want)
+		}
+	}
+	s := newSignIns()
+	r := httptest.NewRequest(http.MethodPost, "https://webmail.example.com/?_task=login", nil)
+	for i := range maxFailed + 1 {
+		done, wait := s.begin(r, true)
+		if (wait > 0) != (i == maxFailed) {
+			t.Fatalf("try %d waits %v", i+1, wait)
+		}
+		if done != nil {
+			done(http.StatusOK) // the form again
+		}
 	}
 }

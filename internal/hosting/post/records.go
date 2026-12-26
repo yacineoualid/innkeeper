@@ -27,6 +27,7 @@ const (
 	POP3
 	Settings
 	TLSReports
+	Webmail
 )
 
 // Record is a record that a domain with mail needs, with whole names.
@@ -41,6 +42,9 @@ type Record struct {
 // settings. Thunderbird and others look there.
 func SettingsHost(domain string) string { return "autoconfig." + domain }
 
+// WebmailHost is the name at which people read a domain's mail in the browser (ADR-0039).
+func WebmailHost(domain string) string { return "webmail." + domain }
+
 // Senders are the parts of an SPF record that let a domain's mail go out: the
 // server, and what a relay's provider wants.
 func Senders(host string, relay []string) []string { return append([]string{"a:" + host}, relay...) }
@@ -52,13 +56,13 @@ func Reports(domain string) string { return mailreport.Name + "@" + domain }
 // Records are those that a domain needs whose mail is at a server: host is the
 // server's name, relay what the SPF record needs for a relay, selector and key are the
 // domain's, as a Key has them, and refuse says that others are asked to refuse what
-// only claims to be from the domain.
-func Records(domain, host string, relay []string, selector, key string, refuse bool) []Record {
+// only claims to be from the domain. webmail says that the server has webmail.
+func Records(domain, host string, relay []string, selector, key string, refuse, webmail bool) []Record {
 	policy := "none"
 	if refuse {
 		policy = "reject"
 	}
-	return []Record{
+	out := []Record{
 		{MX, domain, "MX", "10 " + host + "."},
 		{SPF, domain, "TXT", "v=spf1 " + strings.Join(Senders(host, relay), " ") + " ~all"},
 		{DKIM, selector + "._domainkey." + domain, "TXT", key},
@@ -71,6 +75,10 @@ func Records(domain, host string, relay []string, selector, key string, refuse b
 		{Settings, SettingsHost(domain), "CNAME", host + "."},
 		{TLSReports, "_smtp._tls." + domain, "TXT", "v=TLSRPTv1; rua=mailto:" + Reports(domain)},
 	}
+	if webmail {
+		out = append(out, Record{Webmail, WebmailHost(domain), "CNAME", host + "."})
+	}
+	return out
 }
 
 // IsSPF and IsDMARC report whether a text is such a record.

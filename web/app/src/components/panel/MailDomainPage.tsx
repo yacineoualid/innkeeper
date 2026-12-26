@@ -62,6 +62,7 @@ export function MailDomainPage({
         mailboxes={boxes}
         usual={mail.usualSizeBytes}
         looksForSpam={mail.looksForSpam}
+        mayOpen={mail.mayOpen}
         canManage={canManage}
         onChange={onChange}
         onPassword={setMade}
@@ -75,7 +76,9 @@ export function MailDomainPage({
       />
       {d.use !== MailUse.NO_LONGER && records}
       <MailReports domain={d} canManage={canManage} onChange={onChange} />
-      {boxes.length > 0 && <ProgramSettings domain={d.name} server={mail.server} />}
+      {boxes.length > 0 && (
+        <ProgramSettings domain={d.name} server={mail.server} webmail={mail.webmail} />
+      )}
       {canManage && (
         <RemoveDomain domain={d} boxes={boxes.length} onChange={onChange} onBack={onBack} />
       )}

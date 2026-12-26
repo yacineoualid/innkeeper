@@ -840,7 +840,7 @@ func (h databaseHandler) OpenDatabaseTool(ctx context.Context, req *hostingv1.Op
 // open may still manage the projects.
 const toolsEvery = 30 * time.Second
 
-// Run closes the database tools of people whose access to the project ended,
+// Run closes the database tools, and the mailboxes in webmail, of people whose access to the project ended,
 // or who signed out (ADR-0034, decision 8), and looks where the zones' domains
 // lead, until ctx ends.
 func (s *Service) Run(ctx context.Context) {
@@ -858,6 +858,9 @@ func (s *Service) Run(ctx context.Context) {
 		}
 		if err := s.closeTools(ctx); err != nil && ctx.Err() == nil {
 			s.log.WarnContext(ctx, "could not look at the open database tools", "error", err)
+		}
+		if err := s.closeMailboxes(ctx); err != nil && ctx.Err() == nil {
+			s.log.WarnContext(ctx, "could not look at the mailboxes that are open from the panel", "error", err)
 		}
 	}
 }

@@ -36,6 +36,13 @@ var Ports = append([]uint32{25}, SignInPorts...)
 // SignInPorts are those at which one can sign in.
 var SignInPorts = []uint32{465, 587, 993, 995}
 
+// Where webmail finds the mail server, on the loopback alone (ADR-0039).
+const (
+	WebmailIMAP  = 143
+	WebmailSieve = 4190
+	WebmailSMTP  = 10587
+)
+
 const (
 	// MinSize and MaxSize bound how much mail a mailbox may have, and UsualSize is
 	// what it gets if nobody says.
@@ -244,4 +251,16 @@ func UserID(uid uint32) (uint32, error) {
 		return 0, fmt.Errorf("%d is no project's user", uid)
 	}
 	return mailIDs + uid - account.MinUID, nil
+}
+
+// webmailIDs is where the user IDs begin that projects' webmail has: a program that all
+// the internet reaches gets nothing that is the mail's (ADR-0039, decision 4).
+const webmailIDs = 910_000_000
+
+// WebmailUserID is the user of a project's webmail.
+func WebmailUserID(uid uint32) (uint32, error) {
+	if uid < account.MinUID || uid > account.MaxUID {
+		return 0, fmt.Errorf("%d is no project's user", uid)
+	}
+	return webmailIDs + uid - account.MinUID, nil
 }

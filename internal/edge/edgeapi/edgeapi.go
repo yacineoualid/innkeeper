@@ -158,6 +158,9 @@ type Route struct {
 	// others wait for a moment (ADR-0035, decision 11). Nil for any number, as
 	// for an app, which nobody shares.
 	Places *Places `json:"places,omitempty"`
+	// Webmail says that people sign in to their mail there: few tries, as with a
+	// WordPress (ADR-0039).
+	Webmail bool `json:"webmail,omitempty"`
 	// Mail has the edge itself answer with the settings of a domain's mail, in
 	// place of a site (ADR-0037, decision 14).
 	Mail *Mail `json:"mail,omitempty"`
@@ -205,7 +208,7 @@ type PathRoute struct {
 // Equal reports whether two routes say the same, owners by their value.
 func (r Route) Equal(o Route) bool {
 	return r.Host == o.Host && r.Backend == o.Backend && sameOwner(r.Owner, o.Owner) && r.Home == o.Home &&
-		r.Root == o.Root && r.Redirect == o.Redirect && r.Lock == o.Lock && r.FreeSignIns == o.FreeSignIns && sameCache(r.Cache, o.Cache) && samePlaces(r.Places, o.Places) && sameMail(r.Mail, o.Mail) && slices.EqualFunc(r.Paths, o.Paths, func(a, b PathRoute) bool {
+		r.Root == o.Root && r.Redirect == o.Redirect && r.Lock == o.Lock && r.FreeSignIns == o.FreeSignIns && r.Webmail == o.Webmail && sameCache(r.Cache, o.Cache) && samePlaces(r.Places, o.Places) && sameMail(r.Mail, o.Mail) && slices.EqualFunc(r.Paths, o.Paths, func(a, b PathRoute) bool {
 		return a.Prefix == b.Prefix && a.Backend == b.Backend && sameOwner(a.Owner, b.Owner)
 	})
 }

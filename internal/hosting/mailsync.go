@@ -64,6 +64,13 @@ func mailServerOf(ctx context.Context, q *db.Queries, node uuid.UUID) (host, why
 	return host, "", nil
 }
 
+// hasWebmail reports whether the domains on a server have webmail: its web server runs it
+// (ADR-0039).
+func hasWebmail(ctx context.Context, q *db.Queries, node uuid.UUID) (bool, error) {
+	n, err := q.GetNode(ctx, node)
+	return slices.Contains(n.Roles, "web"), err
+}
+
 func isDomain(name string) bool {
 	clean, err := zone.CheckDomain(name)
 	return err == nil && clean == name
@@ -362,6 +369,9 @@ func (s *Service) mailServerSpec(ctx context.Context, q *db.Queries, node uuid.U
 		return nil, err
 	}
 	spec := &agentv1.MailServerSpec{Host: host}
+	if spec.Webmail, err = hasWebmail(ctx, q, node); err != nil {
+		return nil, err
+	}
 	if spec.LookForSpam, err = q.LooksForSpam(ctx, node); err != nil {
 		return nil, err
 	}

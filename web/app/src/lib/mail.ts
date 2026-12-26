@@ -73,6 +73,10 @@ export const recordPurposes: Record<MailRecordPurpose, { label: string; about: s
     label: "Page with the settings",
     about: "For Thunderbird, iPhones and Macs, and for people.",
   },
+  [MailRecordPurpose.WEBMAIL]: {
+    label: "Webmail",
+    about: "People read their mail in the browser there.",
+  },
   [MailRecordPurpose.TLS_REPORTS]: {
     label: "Reports about encryption",
     about: "Others say whether they could bring your mail here safely.",

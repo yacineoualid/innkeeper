@@ -26,6 +26,7 @@ import (
 
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
 	"github.com/yacineoualid/innkeeper/internal/agent/dbtools"
+	"github.com/yacineoualid/innkeeper/internal/agent/webmail"
 	"github.com/yacineoualid/innkeeper/internal/agent/webstack"
 	"github.com/yacineoualid/innkeeper/internal/edge/edgeapi"
 	"github.com/yacineoualid/innkeeper/internal/hosting/account"
@@ -73,6 +74,8 @@ type sites struct {
 	// tools installs the database tools' files (ADR-0023, decision 7),
 	// which Apache serves with the sites.
 	tools ToolsInstaller
+	// webmail installs Roundcube, and what each project's webmail has (ADR-0039).
+	webmail WebmailInstaller
 	// removed is told of each site that is removed; nil in some tests.
 	removed func(ctx context.Context, spec *agentv1.SiteSpec) error
 
@@ -94,13 +97,19 @@ type ToolsInstaller interface {
 	Ensure(ctx context.Context) error
 }
 
+// WebmailInstaller puts the projects' webmail in place; *webmail.Installer is one.
+type WebmailInstaller interface {
+	Ensure(ctx context.Context, projects []webmail.Project) error
+}
+
 // WebStack installs and configures Apache and the PHP versions that the
 // server's PHP sites use (ADR-0021).
 type WebStack interface {
 	Ensure(ctx context.Context, phpVersions []string) error
 	// Sync makes Apache's virtual hosts and the PHP-FPM pools match the
 	// PHP sites and the database tools, if tools is set.
-	Sync(ctx context.Context, sites []webstack.Site, tools *webstack.Tools) error
+	// and the projects' webmail.
+	Sync(ctx context.Context, sites []webstack.Site, tools *webstack.Tools, webmail ...webstack.Webmail) error
 	// Relabel has the next Sync give the sites in a home their SELinux labels
 	// again.
 	Relabel(home string)
@@ -122,7 +131,7 @@ func newSites() *sites {
 	web := webstack.New(webstack.OS{ID: o.ID, IDLike: o.IDLike, VersionID: o.VersionID, Codename: o.VersionCodename})
 	return &sites{
 		edge: edgeapi.NewClient(edgeapi.DefaultSocket), web: web, users: shadowUsers{root: "/"}, root: "/", fchown: unix.Fchown,
-		systemd: systemdManager{root: "/"}, log: slog.Default(), tools: dbtools.New(),
+		systemd: systemdManager{root: "/"}, log: slog.Default(), tools: dbtools.New(), webmail: webmail.New(),
 	}
 }
 
@@ -202,49 +211,68 @@ func maxChildren(memoryBytes uint64) int {
 	return min(max(int(memoryBytes/(64<<20)), 2), 32) //nolint:gosec // bounded above
 }
 
-// syncWeb installs what the node's PHP sites and database tools need and
-// makes Apache and the pools match them; with none left, it removes what
-// they had.
+// syncWeb is syncAll for the sites and the tools, which do without webmail if it cannot
+// be had.
 func (s *sites) syncWeb(ctx context.Context) error {
+	noWebmail, err := s.syncAll(ctx)
+	if noWebmail != nil && s.log != nil {
+		s.log.Warn("there is no webmail", "error", noWebmail)
+	}
+	return err
+}
+
+// syncAll installs what the node's PHP sites, database tools and webmail need and
+// makes Apache and the pools match them; with none left, it removes what
+// they had. noWebmail says why there is no webmail.
+func (s *sites) syncAll(ctx context.Context) (noWebmail, err error) {
 	s.syncing.Lock()
 	defer s.syncing.Unlock()
 	held := map[string]bool{}
 	if s.objects != nil {
 		held = heldAccounts(s.objects)
 	}
-	if err := s.syncStack(ctx); err != nil {
-		return err
+	if noWebmail, err = s.syncStack(ctx); err == nil {
+		s.absent.Store(&held)
 	}
-	s.absent.Store(&held)
-	return nil
+	return noWebmail, err
 }
 
-func (s *sites) syncStack(ctx context.Context) error {
+func (s *sites) syncStack(ctx context.Context) (noWebmail, err error) {
 	if s.web == nil {
-		return nil
+		return nil, nil
 	}
 	sites, tools := s.phpSites(), s.databaseTools()
 	versions := make([]string, 0, len(sites)+1)
 	for _, st := range sites {
 		versions = append(versions, st.PHP)
 		if err := s.ensureSessions(st.Account, st.UID); err != nil {
-			return err
+			return nil, err
 		}
 	}
 	if tools != nil {
 		versions = append(versions, tools.PHP)
 	}
+	mail, projects, install := s.webmails()
+	for _, w := range mail {
+		versions = append(versions, w.PHP)
+	}
 	if len(versions) > 0 {
 		if err := s.web.Ensure(ctx, versions); err != nil {
-			return err
+			return nil, err
+		}
+	}
+	// The sites do without webmail, if it cannot be had.
+	if s.webmail != nil && install {
+		if noWebmail = s.webmail.Ensure(ctx, projects); noWebmail != nil {
+			mail = nil
 		}
 	}
 	if tools != nil && s.tools != nil {
 		if err := s.tools.Ensure(ctx); err != nil {
-			return fmt.Errorf("install the database tools: %w", err)
+			return nil, fmt.Errorf("install the database tools: %w", err)
 		}
 	}
-	return s.web.Sync(ctx, sites, tools)
+	return noWebmail, s.web.Sync(ctx, sites, tools, mail...)
 }
 
 // databaseTools is the node's database tools, if its desired state has
@@ -530,6 +558,16 @@ func (s *sites) routes() []edgeapi.Route {
 			Host: t.Host, Backend: webstack.ApacheAddr, Places: atApache(webstack.ToolsName, webstack.ToolsWorkers),
 		})
 	}
+	// Webmail, at names that no site has, served by Apache.
+	mail, _, _ := s.webmails()
+	for _, w := range mail {
+		if absent[w.Account] {
+			continue
+		}
+		for _, h := range w.Hosts {
+			out = append(out, edgeapi.Route{Host: h, Backend: webstack.ApacheAddr, Places: atApache(webstack.WebmailName(w.Account), webstack.WebmailWorkers), Webmail: true})
+		}
+	}
 	// The settings for mail programs, at a name that no site has (ADR-0037).
 	for _, r := range mailRoutes(s.objects) {
 		if !slices.ContainsFunc(out, func(o edgeapi.Route) bool { return o.Host == r.Host }) {
@@ -546,19 +584,6 @@ func (s *sites) routes() []edgeapi.Route {
 			strings.Compare(a.Home, b.Home), strings.Compare(a.Root, b.Root))
 	})
 	return slices.CompactFunc(out, func(a, b edgeapi.Route) bool { return a.Host == b.Host })
-}
-
-// publishMail brings the names of the settings for mail to the edge. Mail works
-// without them, as on a server without an edge.
-func (s *sites) publishMail(ctx context.Context) *Result {
-	// The table has the sites as well, and Apache must have them before their visitors
-	// come. If it fails, the sites say so.
-	_ = s.syncWeb(ctx)
-	r := s.publish(ctx)
-	if r != nil && r.Reason == "EdgeNotRunning" {
-		return nil
-	}
-	return r
 }
 
 // publish gives the edge the node's routing table if it differs from the

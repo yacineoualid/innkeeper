@@ -281,6 +281,10 @@ func (m *mail) answer(ctx context.Context, req *agentv1.AgentRequest) (*agentv1.
 		return m.changeQueue(ctx, req), true
 	case req.GetReadMailReports() != nil:
 		return m.readReports(ctx, req), true
+	case req.GetOpenMailbox() != nil:
+		return m.openMailbox(ctx, req), true
+	case req.GetCloseMailbox() != nil:
+		return m.closeMailbox(ctx, req), true
 	}
 	return nil, false
 }

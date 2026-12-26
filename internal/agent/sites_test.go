@@ -192,6 +192,8 @@ type fakeWeb struct {
 	logDir   string
 	// relabelled are the homes whose files were labelled again.
 	relabelled []string
+	// webmail is what it was last given to serve.
+	webmail []webstack.Webmail
 	// prepared is what was in the folders that were labelled before they took
 	// a site's place.
 	prepared []string
@@ -202,8 +204,8 @@ func (f *fakeWeb) Ensure(_ context.Context, versions []string) error {
 	return f.err
 }
 
-func (f *fakeWeb) Sync(_ context.Context, sites []webstack.Site, tools *webstack.Tools) error {
-	f.tools = append(f.tools, tools)
+func (f *fakeWeb) Sync(_ context.Context, sites []webstack.Site, tools *webstack.Tools, webmail ...webstack.Webmail) error {
+	f.tools, f.webmail = append(f.tools, tools), webmail
 	f.synced = append(f.synced, sites)
 	return f.err
 }

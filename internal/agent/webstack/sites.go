@@ -58,13 +58,15 @@ const (
 	toolsRunDir  = "/run/innkeeper/dbtools"
 )
 
-// pool is one PHP-FPM master: an account's PHP version, or the tools'.
+// pool is one PHP-FPM master: an account's PHP version, the tools', or an account's
+// webmail.
 type pool struct {
 	account     string
 	uid         uint32
 	version     string
 	maxChildren int
 	tools       bool
+	webmail     bool
 }
 
 // poolName names a pool's files and units, such as alice-84.
@@ -99,6 +101,9 @@ func (p pool) socket() string {
 	if p.tools {
 		return toolsSocket
 	}
+	if p.webmail {
+		return poolSockDir + "/" + WebmailName(p.account) + ".sock"
+	}
 	return SocketPath(p.account, p.version)
 }
 
@@ -106,8 +111,9 @@ func (p pool) socket() string {
 // the server's PHP sites, and the database tools if tools is set: it writes
 // what is missing or changed, removes what nothing needs, and reloads
 // Apache once if anything changed. Ensure must have installed Apache and
-// the PHP versions, and package dbtools the tools.
-func (s *Stack) Sync(ctx context.Context, sites []Site, tools *Tools) error {
+// the PHP versions, package dbtools the tools, and package webmail the projects'
+// webmail.
+func (s *Stack) Sync(ctx context.Context, sites []Site, tools *Tools, webmail ...Webmail) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	fam, err := familyOf(s.OS)
@@ -116,7 +122,7 @@ func (s *Stack) Sync(ctx context.Context, sites []Site, tools *Tools) error {
 	}
 	lay := layouts[fam]
 	if !s.exists(lay.binary) {
-		if len(sites) == 0 && tools == nil {
+		if len(sites) == 0 && tools == nil && len(webmail) == 0 {
 			return nil // Apache was never installed; nothing to remove.
 		}
 		return errors.New("apache is not installed")
@@ -156,6 +162,18 @@ func (s *Stack) Sync(ctx context.Context, sites []Site, tools *Tools) error {
 		}
 	}
 
+	for _, w := range webmail {
+		if err := w.check(); err != nil {
+			return err
+		}
+		name := WebmailName(w.Account)
+		pools[name] = pool{account: w.Account, uid: w.UID, version: w.PHP, maxChildren: WebmailWorkers, webmail: true}
+		vhosts[name+".conf"] = webmailVhostConf(w, lay.logDir)
+		if err := s.mkdirMode(lay.logDir+"/"+name, 0o750); err != nil {
+			return err
+		}
+	}
+
 	if len(sites) > 0 {
 		for name, body := range map[string][]byte{LoginPage: loginPage, PageCacheHook: pageCacheHook} {
 			if _, err := s.write(name, body, 0o644); err != nil {
@@ -178,7 +196,7 @@ func (s *Stack) Sync(ctx context.Context, sites []Site, tools *Tools) error {
 	}
 	var restart, start []string
 	for name, p := range pools {
-		if !p.tools {
+		if !p.tools && !p.webmail {
 			if err := s.makeTemp(p); err != nil {
 				return err
 			}

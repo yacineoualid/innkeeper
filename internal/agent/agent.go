@@ -125,7 +125,7 @@ func New(cfg Config, log *slog.Logger) *Agent {
 		}
 		fw, disks := newFirewall(), newQuotas()
 		mailer := newMail(cfg.StateDir)
-		mailer.publish = web.publishMail
+		mailer.publish = web.serveMail
 		accts.changed, accts.forgetMail = disks.changed, mailer.server.Forget
 		if accts.restores != nil {
 			if s, ok := mailer.server.(*mailserver.Server); ok {

@@ -225,3 +225,13 @@ SELECT EXISTS (SELECT 1 FROM mail_let_go WHERE account_id = @account_id AND send
 -- name: OldMailPasswords :one
 -- How many of a mailbox's passwords are from before some time.
 SELECT count(*) FROM mail_passwords WHERE mailbox_id = @mailbox_id AND created_at < @before;
+
+-- name: InsertMailboxOpening :exec
+INSERT INTO mailbox_openings (account_id, user_id, session_id, opening, ends_at)
+VALUES (@account_id, @user_id, @session_id, @opening, @ends_at);
+
+-- name: ListMailboxOpenings :many
+SELECT o.*, a.name AS account_name, a.node_id FROM mailbox_openings o JOIN hosting_accounts a ON a.id = o.account_id ORDER BY o.ends_at;
+
+-- name: DeleteMailboxOpening :exec
+DELETE FROM mailbox_openings WHERE id = @id;

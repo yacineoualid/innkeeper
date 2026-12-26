@@ -407,6 +407,15 @@ type Mailbox struct {
 	BlockFrom []string
 }
 
+type MailboxOpening struct {
+	ID        uuid.UUID
+	AccountID uuid.UUID
+	UserID    uuid.UUID
+	SessionID uuid.UUID
+	Opening   string
+	EndsAt    time.Time
+}
+
 type Membership struct {
 	UserID         uuid.UUID
 	OrganizationID uuid.UUID

@@ -427,3 +427,54 @@ func TestNamesBelow(t *testing.T) {
 		}
 	}
 }
+
+// TestSyncWebmail: each project's webmail has a pool and a user of its own, and all have
+// one copy of Roundcube (ADR-0039).
+func TestSyncWebmail(t *testing.T) {
+	s, run, root := newStack(t, noble)
+	touch(t, root, "usr/sbin/apache2")
+	shop := Webmail{Account: "shop", UID: 100001, Hosts: []string{"webmail.example.com", "webmail.example.org"}, PHP: "8.4"}
+	blog := Webmail{Account: "blog", UID: 100002, Hosts: []string{"webmail.example.net"}, PHP: "8.4"}
+	if err := s.Sync(context.Background(), nil, nil, shop, blog); err != nil {
+		t.Fatal(err)
+	}
+	has := func(file string, wants ...string) {
+		t.Helper()
+		body := read(t, root, file)
+		for _, want := range wants {
+			if !strings.Contains(body, want) {
+				t.Errorf("%s lacks %q", file, want)
+			}
+		}
+	}
+	has("etc/apache2/innkeeper/sites/innkeeper-webmail-shop.conf",
+		"ServerName https://webmail.example.com:443\n", "ServerAlias webmail.example.org\n", "DocumentRoot /usr/share/innkeeper/webmail/roundcube/public_html\n",
+		"proxy:unix:/run/innkeeper/php/innkeeper-webmail-shop.sock|fcgi://innkeeper-webmail-shop/", "Content-Security-Policy", "Require all denied")
+	has("etc/innkeeper/php/innkeeper-webmail-shop.conf", "env[INNKEEPER_WEBMAIL] = /etc/innkeeper/webmail/shop.json\n",
+		"php_admin_value[open_basedir] = /usr/share/innkeeper/webmail/:/var/lib/innkeeper/webmail/shop/:/etc/innkeeper/webmail/:/run/innkeeper/webmail/\n", "disable_functions] = exec,")
+	has("etc/systemd/system/innkeeper-php-innkeeper-webmail-shop.service",
+		"Slice=user-100001.slice\n", "/usr/bin/setpriv --reuid=910000001 --regid=910000001 --clear-groups --inh-caps=-all ", "ProtectHome=yes\n", "IPAddressAllow=localhost\n",
+		"TemporaryFileSystem=/var/lib/innkeeper:ro /etc/innkeeper:ro /run:ro\n", "BindPaths=/var/lib/innkeeper/webmail/shop /run/innkeeper/webmail/shop\n", "BindReadOnlyPaths=/etc/innkeeper/webmail/shop.json /etc/innkeeper/php/innkeeper-webmail-shop.conf /run/systemd/notify /run/systemd/journal\n", "NoNewPrivileges=yes\n")
+	has("etc/systemd/system/innkeeper-php-innkeeper-webmail-blog.service", "--reuid=910000002 ")
+	if run.index("systemctl enable --now innkeeper-php-innkeeper-webmail-blog.socket innkeeper-php-innkeeper-webmail-shop.socket") < 0 {
+		t.Errorf("sockets: %q", run.cmds)
+	}
+	if err := s.Sync(context.Background(), nil, nil, shop); err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range []string{"etc/apache2/innkeeper/sites/innkeeper-webmail-blog.conf", "etc/innkeeper/php/innkeeper-webmail-blog.conf", "etc/systemd/system/innkeeper-php-innkeeper-webmail-blog.service"} {
+		if _, err := os.Stat(filepath.Join(root, f)); err == nil {
+			t.Errorf("%s stayed", f)
+		}
+	}
+	for _, bad := range []Webmail{
+		{Account: "shop", UID: 5, Hosts: shop.Hosts, PHP: "8.4"},
+		{Account: "shop", UID: 100001, PHP: "8.4"},
+		{Account: "shop", UID: 100001, Hosts: shop.Hosts, PHP: "5.2"},
+		{Account: "shop", UID: 100001, Hosts: []string{"x\nInclude /etc/shadow"}, PHP: "8.4"},
+	} {
+		if err := s.Sync(context.Background(), nil, nil, bad); err == nil {
+			t.Errorf("%+v was taken", bad)
+		}
+	}
+}

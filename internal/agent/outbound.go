@@ -17,6 +17,7 @@ import (
 
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
 	"github.com/yacineoualid/innkeeper/internal/hosting/account"
+	"github.com/yacineoualid/innkeeper/internal/hosting/post"
 )
 
 const (
@@ -35,8 +36,10 @@ func newOutbound() *outbound {
 	return &outbound{&nftRules{
 		table: outboundTable, file: outboundFile, unit: outboundUnit, about: "what projects send to other machines", adr: "ADR-0035",
 		// Without a limit, only the count of what was sent is missing.
-		matters: func(rules string) bool { return strings.Contains(rules, " drop") || strings.Contains(rules, " reject") },
-		root:    "/", log: slog.Default(), run: run, out: output,
+		matters: func(rules string) bool {
+			return strings.Contains(rules, " drop") || strings.Contains(rules, "@no_mail")
+		},
+		root: "/", log: slog.Default(), run: run, out: output,
 	}}
 }
 
@@ -82,7 +85,7 @@ func outboundRules(accounts []*agentv1.AccountSpec) string {
 	}
 	// What each project sent, for its numbers.
 	b.WriteString("\tset sent { type uid; size 65535; flags dynamic; }\n")
-	b.WriteString("\tchain out {\n\t\ttype filter hook output priority filter; policy accept;\n\t\toifname \"lo\" accept\n")
+	b.WriteString("\tchain out {\n\t\ttype filter hook output priority filter; policy accept;\n" + webmailRules() + "\t\toifname \"lo\" accept\n")
 	if len(closed) > 0 {
 		b.WriteString("\t\tmeta skuid @no_mail tcp dport 25 counter reject with tcp reset\n")
 	}
@@ -94,6 +97,21 @@ func outboundRules(accounts []*agentv1.AccountSpec) string {
 	}
 	fmt.Fprintf(&b, "\t\tmeta skuid %d-%d add @sent { meta skuid counter }\n\t}\n", account.MinUID, account.MaxUID)
 	return b.String()
+}
+
+// webmailRules let projects' webmail reach the mail server on the loopback, and nothing
+// else: a program that all the internet talks to must not talk to the server's others
+// (ADR-0039, decision 5).
+//
+// Those doors are for webmail alone. Nobody counts wrong passwords there.
+func webmailRules() string {
+	first, _ := post.WebmailUserID(account.MinUID)
+	last, _ := post.WebmailUserID(account.MaxUID)
+	of := fmt.Sprintf("\t\tmeta skuid %d-%d ", first, last)
+	doors := fmt.Sprintf("{ %d, %d, %d }", post.WebmailIMAP, post.WebmailSieve, post.WebmailSMTP)
+	return of + "meta l4proto != tcp counter reject\n" + of + "oifname != \"lo\" counter reject with tcp reset\n" +
+		of + "tcp dport != " + doors + " counter reject with tcp reset\n" +
+		fmt.Sprintf("\t\toifname \"lo\" tcp dport %s meta skuid != { 0, %d-%d } counter reject with tcp reset\n", doors, first, last)
 }
 
 // keep writes the rules for the accounts that are in objects, and loads them

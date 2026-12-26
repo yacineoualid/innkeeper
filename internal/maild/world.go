@@ -19,6 +19,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/yacineoualid/innkeeper/internal/hosting/post"
 )
 
 // World is what ik-mail knows.
@@ -98,6 +100,10 @@ func newView(w World) (*view, error) {
 	}
 	for _, p := range w.Projects {
 		v.projects[p.UID], v.hourly[p.Name] = p.Name, p.Hourly
+		// Dovecot sends as this user, when somebody who is away has an answer sent.
+		if id, err := post.UserID(p.UID); err == nil {
+			v.projects[id] = p.Name
+		}
 	}
 	for _, s := range w.Stopped {
 		v.stopped[s] = true

@@ -430,6 +430,9 @@ func poolConf(p pool) string {
 	if p.tools {
 		return toolsPoolConf()
 	}
+	if p.webmail {
+		return webmailPoolConf(p)
+	}
 	name := poolName(p.account, p.version)
 	return fmt.Sprintf(`; Written by innkeeper-agent (ADR-0021): %[1]s's PHP %[2]s.
 [global]
@@ -457,6 +460,9 @@ func socketUnit(p pool, apacheGroup string) string {
 	what := p.account
 	if p.tools {
 		what = "the database tools"
+	}
+	if p.webmail {
+		what = "the webmail of " + p.account
 	}
 	return `# Written by innkeeper-agent (ADR-0021).
 [Unit]
@@ -498,6 +504,9 @@ WantedBy=sockets.target
 func serviceUnit(p pool, fam family, selinux bool) string {
 	if p.tools {
 		return toolsServiceUnit(p, fam, selinux)
+	}
+	if p.webmail {
+		return webmailServiceUnit(p, fam, selinux)
 	}
 	name := poolName(p.account, p.version)
 	uid := strconv.FormatUint(uint64(p.uid), 10)

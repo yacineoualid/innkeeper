@@ -68,11 +68,11 @@ func TestHeldSites(t *testing.T) {
 		t.Errorf("before Apache has them: %+v, %+v", r, edge.routes)
 	}
 	web.err = errors.New("Apache does not start")
-	if r := s.publishMail(t.Context()); r != nil || edge.routes[0].Lock == "" {
+	if r := s.serveMail(t.Context()); r == nil || edge.routes[0].Lock == "" {
 		t.Errorf("without Apache: %+v, %+v", r, edge.routes)
 	}
 	web.err = nil
-	if r := s.publishMail(t.Context()); r != nil || edge.routes[0].Lock != "" {
+	if r := s.serveMail(t.Context()); r != nil || edge.routes[0].Lock != "" {
 		t.Errorf("once Apache has them: %+v, %+v", r, edge.routes)
 	}
 	if r := s.Apply(t.Context(), blog); r.State != agentv1.ObjectState_OBJECT_STATE_READY || len(web.synced[1]) != 1 || edge.routes[0].Lock != "" {

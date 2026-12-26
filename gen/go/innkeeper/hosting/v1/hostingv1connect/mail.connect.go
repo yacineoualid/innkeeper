@@ -68,6 +68,8 @@ const (
 	MailServiceGetMailReportsProcedure = "/innkeeper.hosting.v1.MailService/GetMailReports"
 	// MailServiceSetMailFakesProcedure is the procedure name of the MailService's SetMailFakes RPC.
 	MailServiceSetMailFakesProcedure = "/innkeeper.hosting.v1.MailService/SetMailFakes"
+	// MailServiceOpenMailboxProcedure is the procedure name of the MailService's OpenMailbox RPC.
+	MailServiceOpenMailboxProcedure = "/innkeeper.hosting.v1.MailService/OpenMailbox"
 	// MailServiceLetSendAgainProcedure is the procedure name of the MailService's LetSendAgain RPC.
 	MailServiceLetSendAgainProcedure = "/innkeeper.hosting.v1.MailService/LetSendAgain"
 	// MailServiceRemoveMailAddressProcedure is the procedure name of the MailService's
@@ -198,6 +200,13 @@ var (
 			Procedure:  MailServiceSetMailFakesProcedure,
 		}
 	})
+	mailServiceOpenMailboxSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_hosting_v1_mail_proto.Services().ByName("MailService").Methods().ByName("OpenMailbox"),
+			Procedure:  MailServiceOpenMailboxProcedure,
+		}
+	})
 	mailServiceLetSendAgainSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -258,6 +267,9 @@ type MailServiceClient interface {
 	// SetMailFakes says what others are asked to do with messages that only claim to be
 	// from a domain.
 	SetMailFakes(context.Context, *v1.SetMailFakesRequest) (*v1.SetMailFakesResponse, error)
+	// OpenMailbox opens a mailbox in webmail without its password. The staff can do so only
+	// in projects that no customer has. It is in the audit log.
+	OpenMailbox(context.Context, *v1.OpenMailboxRequest) (*v1.OpenMailboxResponse, error)
 	// LetSendAgain ends a stop. Whoever is not on the staff can do so once a day for
 	// each sender. FailedPrecondition if a mailbox needs new passwords first.
 	LetSendAgain(context.Context, *v1.LetSendAgainRequest) (*v1.LetSendAgainResponse, error)
@@ -314,6 +326,9 @@ type MailServiceHandler interface {
 	// SetMailFakes says what others are asked to do with messages that only claim to be
 	// from a domain.
 	SetMailFakes(context.Context, *v1.SetMailFakesRequest) (*v1.SetMailFakesResponse, error)
+	// OpenMailbox opens a mailbox in webmail without its password. The staff can do so only
+	// in projects that no customer has. It is in the audit log.
+	OpenMailbox(context.Context, *v1.OpenMailboxRequest) (*v1.OpenMailboxResponse, error)
 	// LetSendAgain ends a stop. Whoever is not on the staff can do so once a day for
 	// each sender. FailedPrecondition if a mailbox needs new passwords first.
 	LetSendAgain(context.Context, *v1.LetSendAgainRequest) (*v1.LetSendAgainResponse, error)
@@ -342,6 +357,7 @@ func RegisterMailServiceHandler(server *connect.Server, svc MailServiceHandler) 
 		connect.Method{Spec: mailServiceListMessagesSpec(), Handler: adapter.listMessages},
 		connect.Method{Spec: mailServiceGetMailReportsSpec(), Handler: adapter.getMailReports},
 		connect.Method{Spec: mailServiceSetMailFakesSpec(), Handler: adapter.setMailFakes},
+		connect.Method{Spec: mailServiceOpenMailboxSpec(), Handler: adapter.openMailbox},
 		connect.Method{Spec: mailServiceLetSendAgainSpec(), Handler: adapter.letSendAgain},
 		connect.Method{Spec: mailServiceRemoveMailAddressSpec(), Handler: adapter.removeMailAddress},
 	)
@@ -416,6 +432,10 @@ func (UnimplementedMailServiceHandler) GetMailReports(context.Context, *v1.GetMa
 
 func (UnimplementedMailServiceHandler) SetMailFakes(context.Context, *v1.SetMailFakesRequest) (*v1.SetMailFakesResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.MailService.SetMailFakes is not implemented")
+}
+
+func (UnimplementedMailServiceHandler) OpenMailbox(context.Context, *v1.OpenMailboxRequest) (*v1.OpenMailboxResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.MailService.OpenMailbox is not implemented")
 }
 
 func (UnimplementedMailServiceHandler) LetSendAgain(context.Context, *v1.LetSendAgainRequest) (*v1.LetSendAgainResponse, error) {
@@ -561,6 +581,14 @@ func (c *mailServiceClient) GetMailReports(ctx context.Context, req *v1.GetMailR
 func (c *mailServiceClient) SetMailFakes(ctx context.Context, req *v1.SetMailFakesRequest) (*v1.SetMailFakesResponse, error) {
 	var res v1.SetMailFakesResponse
 	if err := c.client.CallUnary(ctx, mailServiceSetMailFakesSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *mailServiceClient) OpenMailbox(ctx context.Context, req *v1.OpenMailboxRequest) (*v1.OpenMailboxResponse, error) {
+	var res v1.OpenMailboxResponse
+	if err := c.client.CallUnary(ctx, mailServiceOpenMailboxSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -782,6 +810,18 @@ func (h mailServiceHandler) setMailFakes(ctx context.Context, _ connect.Spec, st
 		return err
 	}
 	res, err := h.svc.SetMailFakes(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h mailServiceHandler) openMailbox(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.OpenMailboxRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.OpenMailbox(ctx, &req)
 	if err != nil {
 		return err
 	}

@@ -95,6 +95,7 @@ const (
 	ActionQuotasChanged         = "nodes.quotas_changed"
 	ActionSpamFilterChanged     = "nodes.spam_filter_changed"
 	ActionQueuedMailDeleted     = "nodes.queued_mail_deleted"
+	ActionMailboxOpened         = "hosting.mailbox_opened"
 	ActionGuardChanged          = "guard.changed"
 	ActionDailyLookChanged      = "updates.daily_look_changed"
 	ActionUpdateStarted         = "updates.install_started"
