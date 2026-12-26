@@ -21,6 +21,7 @@ type fakeQueue struct {
 	sent                   map[string]string
 	held, released, thrown []string
 	tried                  []string
+	leaving                []string // before they can be held back
 	fail                   error
 	asked                  int
 }
@@ -31,6 +32,7 @@ func (q *fakeQueue) Sent(context.Context) (map[string]string, error) { q.asked++
 
 func (q *fakeQueue) Hold(_ context.Context, ids []string) error {
 	q.held = append(q.held, ids...)
+	q.list = slices.DeleteFunc(q.list, func(w waiting) bool { return slices.Contains(q.leaving, w.ID) })
 	for i, w := range q.list {
 		if slices.Contains(ids, w.ID) {
 			q.list[i].Name = "hold"
@@ -207,6 +209,22 @@ func TestHoldsBackAndLetsGo(t *testing.T) {
 	s.stopped([]*agentv1.MailLetGo{{StopId: "s1"}, {StopId: "s2", SendHeld: true}})
 	if err := s.once(bg); err != nil || len(s.stopped(nil)) != 0 || strings.Join(q.released, " ") != "A1 A2" {
 		t.Errorf("let go with what was held back: %v, sent %q", err, q.released)
+	}
+}
+
+func TestCountsWhatIsHeldBack(t *testing.T) {
+	s, q, _ := testSenders(t)
+	news := 0
+	s.changed = func() { news++ }
+	q.list = []waiting{{ID: "A1", Name: "hold"}, {ID: "A2", Name: "active"}, {ID: "A3", Name: "deferred"}, {ID: "A4", Name: "hold"}}
+	q.leaving = []string{"A2"}
+	s.letters["A1"], s.letters["A2"], s.letters["A3"], s.letters["A4"] = "shop", "shop", "shop", "anna@example.com"
+	s.stops["shop"] = &agentv1.MailStop{Id: "s1", Sender: "shop", Account: "shop"}
+	if err := s.once(bg); err != nil || strings.Join(q.held, " ") != "A2 A3" || news != 1 {
+		t.Errorf("held %q, told %d times, %v", q.held, news, err)
+	}
+	if n := s.stopped(nil)[0].GetHeld(); n != 2 {
+		t.Errorf("%d messages are said to be held back, want 2: one had left", n)
 	}
 }
 
