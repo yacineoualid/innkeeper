@@ -147,6 +147,9 @@ systemctl daemon-reload
 			if m := s.read(t, masterFile); !strings.Contains(m, tc.master+"\n") || !strings.Contains(m, "\n127.0.0.1:10027") {
 				t.Errorf("Postfix's programs:\n%s", m)
 			}
+			if !strings.Contains(s.read(t, dovecotFile), "\nlisten = *\n") {
+				t.Error("Dovecot listens over IPv6 where there is none")
+			}
 			for p, wants := range map[string]string{
 				usersFile:          "anna@example.com::900000001:900000001::/home/.innkeeper/mail/shop/b1::userdb_quota_rule=*:bytes=1073741824\nbert@example.com::900000001:900000001::/home/.innkeeper/mail/shop/b2::userdb_quota_rule=*:bytes=5000\n",
 				passwordFile + "1": "anna@example.com:{BLF-CRYPT}one\n", passwordFile + "2": "anna@example.com:{BLF-CRYPT}two\n", passwordFile + "10": "",
@@ -198,6 +201,14 @@ systemctl daemon-reload
 			}
 			if m := s.read(t, mainFile); !strings.Contains(m, "relayhost = [smtp.relay.example]:587\nsmtp_sasl_auth_enable = yes") || !strings.Contains(m, "smtp_tls_security_level = encrypt") || strings.Contains(m, "s3cret") || !strings.Contains(s.read(t, relayFile), "[smtp.relay.example]:587 olive:s3cret\n") {
 				t.Errorf("with a relay:\n%s", m)
+			}
+
+			if err := sysfile.Write(s.path("/proc/net/if_inet6"), nil, 0o600); err != nil {
+				t.Fatal(err)
+			}
+			s.clock = s.clock.Add(time.Minute)
+			if err := s.Ensure(t.Context(), want); !errors.As(err, &none) || !strings.Contains(s.run.take(), "restart dovecot") || !strings.Contains(s.read(t, dovecotFile), "\nlisten = *, ::\n") {
+				t.Errorf("with IPv6: %v", err)
 			}
 
 			if err := s.Stop(t.Context()); err != nil || s.run.take() != "systemctl disable --now postfix.service dovecot.service innkeeper-mail.service" {

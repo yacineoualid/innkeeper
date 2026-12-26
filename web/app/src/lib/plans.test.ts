@@ -29,10 +29,10 @@ describe("plans", () => {
     expect(describeLimit({ kind: LimitKind.NETWORK_SPEED, most: 1_500_000n })).toBe("1.5 Mbit/s");
     expect(describeLimit({ kind: 99 as LimitKind, most: 7n })).toBe("7");
     expect(describePlan({ limits: starterPlans[0]?.limits ?? [] })).toBe(
-      "1 CPU · 1 GiB memory · 10 GiB disk space · 1 site · 2 databases · no container apps",
+      "1 CPU · 1 GiB memory · 10 GiB disk space · 1 site · 2 databases · no container apps · 10 mailboxes",
     );
     expect(describePlan({ limits: [] })).toBe(
-      "no limit on disk space · any number of sites · any number of databases · any number of container apps",
+      "no limit on disk space · any number of sites · any number of databases · any number of container apps · any number of mailboxes",
     );
   });
 

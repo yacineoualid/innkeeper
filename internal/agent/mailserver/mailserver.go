@@ -318,6 +318,7 @@ func (s *Server) files(ctx context.Context, todo sysfile.Todo, lay layout, want 
 		relay += r.at() + " " + r.User + ":" + r.Password + "\n"
 	}
 	users, passwords := accounts(want)
+	ipv6 := s.exists("/proc/net/if_inet6")
 	type file struct {
 		path, body string
 		mode       fs.FileMode
@@ -329,9 +330,10 @@ func (s *Server) files(ctx context.Context, todo sysfile.Todo, lay layout, want 
 		{maild.File, string(known), 0o640, "root:" + ownUser, nil},
 		{usersFile, users, 0o640, "root:dovecot", nil},
 		{relayFile, relay, 0o600, "", []string{restartPostfix}},
-		{dovecotFile, dovecotConf(lay, want), 0o644, "", []string{restartDovecot}},
+		{hideFile, hide, 0o644, "", []string{restartPostfix}},
+		{dovecotFile, dovecotConf(want, ipv6), 0o644, "", []string{restartDovecot}},
 		{masterFile, masterConf(lay), 0o644, "", []string{restartPostfix}},
-		{mainFile, mainConf(lay, want), 0o644, "", []string{restartPostfix}},
+		{mainFile, mainConf(lay, want, ipv6), 0o644, "", []string{restartPostfix}},
 	}
 	for n, p := range passwords {
 		list = append(list, file{passwordFile + strconv.Itoa(n+1), p, 0o640, "root:dovecot", nil})

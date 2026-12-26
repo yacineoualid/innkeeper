@@ -20,6 +20,7 @@ const (
 	mainFile     = "/etc/postfix/main.cf"
 	masterFile   = "/etc/postfix/master.cf"
 	relayFile    = "/etc/postfix/innkeeper-relay"
+	hideFile     = "/etc/postfix/innkeeper-signed-in"
 	dovecotFile  = "/etc/dovecot/dovecot.conf"
 	accountsDir  = "/etc/dovecot/innkeeper"
 	usersFile    = accountsDir + "/users"
@@ -34,7 +35,7 @@ const (
 const MaxMessage = 50 << 20
 
 // mainConf is Postfix's settings. All tables are ik-mail's.
-func mainConf(lay layout, s Settings) string {
+func mainConf(lay layout, s Settings, ipv6 bool) string {
 	table := func(name string) string { return "socketmap:unix:innkeeper/" + maild.TablesSocket + ":" + name }
 	relay := "relayhost =\n"
 	if r := s.Relay; r != nil {
@@ -49,6 +50,11 @@ smtp_sasl_tls_security_options = noanonymous
 		if r.Port == 465 {
 			relay += "smtp_tls_wrappermode = yes\n"
 		}
+	}
+	// Without IPv6, each of its programs would complain of that.
+	protocols := "ipv4"
+	if ipv6 {
+		protocols = "all"
 	}
 	// A password goes to the relay only over an encrypted connection.
 	towards := "may"
@@ -68,7 +74,7 @@ local_transport = error:5.1.1 nobody has mail on this server itself
 local_recipient_maps =
 
 inet_interfaces = all
-inet_protocols = all
+inet_protocols = ` + protocols + `
 # The server itself, at each of its addresses: what runs in a container comes from
 # another one than the rest.
 mynetworks_style = host
@@ -135,6 +141,11 @@ notify_classes =
 `
 }
 
+// hide leaves out from where somebody who signed in sent a message: whoever gets
+// it need not know where the sender lives.
+const hide = header + `/^Received: from .*[[:space:]]by ([^[:space:]]+ \(Postfix\) with E?SMTPS?A .*)$/ REPLACE Received: by $1
+`
+
 // masterConf is which of Postfix's programs run, and with what settings of their
 // own.
 func masterConf(lay layout) string {
@@ -155,7 +166,7 @@ func masterConf(lay layout) string {
 	// differently.
 	signedIn := []string{
 		"syslog_name=postfix/submission", "smtpd_sasl_auth_enable=yes", "smtpd_tls_security_level=encrypt", "smtpd_helo_restrictions=",
-		"smtpd_sender_restrictions=", "smtpd_recipient_restrictions=reject_non_fqdn_recipient",
+		"smtpd_sender_restrictions=", "smtpd_recipient_restrictions=reject_non_fqdn_recipient", "cleanup_service_name=submitted",
 	}
 	add("465", "inet", "n", "-", jail, "-", "-", "smtpd", append(slices.Clone(signedIn),
 		"smtpd_tls_wrappermode=yes", "smtpd_relay_restrictions=permit_sasl_authenticated,reject")...)
@@ -166,6 +177,7 @@ func masterConf(lay layout) string {
 		"smtpd_relay_restrictions=permit_mynetworks,permit_sasl_authenticated,reject")...)
 	add("pickup", "unix", "n", "-", jail, "60", "1", "pickup")
 	add("cleanup", "unix", "n", "-", jail, "-", "0", "cleanup")
+	add("submitted", "unix", "n", "-", jail, "-", "0", "cleanup", "syslog_name=postfix/submission", "header_checks=regexp:"+hideFile)
 	add("qmgr", "unix", "n", "-", "n", "300", "1", "qmgr")
 	add("tlsmgr", "unix", "-", "-", jail, "1000?", "1", "tlsmgr")
 	add("rewrite", "unix", "-", "-", jail, "-", "-", "trivial-rewrite")
@@ -200,7 +212,7 @@ func masterConf(lay layout) string {
 
 // dovecotConf is Dovecot's settings. It knows the mailboxes from files, one for
 // each password that a mailbox can have.
-func dovecotConf(lay layout, s Settings) string {
+func dovecotConf(s Settings, ipv6 bool) string {
 	first, last := mailUsers()
 	var passwords strings.Builder
 	for n := range post.MaxPasswords {
@@ -210,8 +222,13 @@ func dovecotConf(lay layout, s Settings) string {
 	if contact == "" {
 		contact = "postmaster@" + s.Host
 	}
+	// It does not start if it is told to listen where the kernel has nothing.
+	listen := "*"
+	if ipv6 {
+		listen += ", ::"
+	}
 	return header + `protocols = imap pop3 lmtp
-listen = *, ::
+listen = ` + listen + `
 login_greeting = Ready.
 hostname = ` + s.Host + `
 postmaster_address = ` + contact + `
@@ -264,6 +281,7 @@ namespace inbox {
   }
   mailbox Archive {
     special_use = \Archive
+    auto = create
   }
 }
 service lmtp {

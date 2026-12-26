@@ -171,7 +171,7 @@ describe("Places", () => {
     );
     expect(await screen.findByLabelText("Small")).toHaveValue(2);
     expect(screen.getByLabelText("Large")).toHaveValue(0);
-    expect(screen.getByText(/no container apps · 2 taken$/)).toBeVisible();
+    expect(screen.getByText(/no container apps · 10 mailboxes · 2 taken$/)).toBeVisible();
     await expectAccessible(container);
     fireEvent.change(screen.getByLabelText("Large"), { target: { value: "1.5" } });
     fireEvent.click(screen.getByRole("button", { name: "Save places" }));
