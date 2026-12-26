@@ -38,6 +38,9 @@ type backups struct {
 	restoring func(acct string) bool
 	// webGroup is the ID of the web servers' group, 0 if there is none.
 	webGroup func() uint32
+	// keep puts what people have in webmail beside their messages, by the IDs of their
+	// mailboxes; nil without a mail server.
+	keep func(acct string, uid uint32, boxes map[string]string)
 	// idBase is podman.Host.IDBase.
 	idBase func(acct string) uint32
 	// objects are the node's desired objects of a kind.
@@ -292,6 +295,9 @@ func (b *backups) start(r *agentv1.StartBackupRequest) *agentv1.AgentResponse {
 	task := backup.Task{
 		ID: r.GetId(), Account: acct, Nightly: r.GetNightly(), Keep: keep, Prune: r.GetPrune(), CheckPart: r.GetCheckPart(),
 		BeforeRestore: r.GetBeforeRestore(), Forget: r.GetForget(),
+	}
+	if b.keep != nil && len(facts.Mailboxes) > 0 {
+		b.keep(acct, facts.UID, facts.Mailboxes)
 	}
 	return b.take(acct, r.GetId(), func() error {
 		return b.host.Prepare(task, place, r.GetRepository(), r.GetPassword(), r.GetConfiguration(), facts)

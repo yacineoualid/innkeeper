@@ -4,9 +4,10 @@ This note covers mailboxes and mail under the projects' own domains ([ADR-0037](
 - domains, mailboxes, passwords and addresses (`internal/hosting/mail.go`, `mailsync.go`, `internal/hosting/post`);
 - the records that mail needs, and the settings for mail programs (`mailrecords.go`, `internal/edge/mailsettings.go`);
 - Postfix and Dovecot on the servers (`internal/agent/mailserver`, `internal/agent/mail.go`), and `ik-mail`, which stands beside Postfix (`internal/maild`);
+- webmail ([ADR-0039](../adr/0039-webmail.md)): Roundcube for each project (`internal/agent/webmail`, `internal/agent/webstack/webmail.go`), and opening a mailbox from the panel (`internal/hosting/mailopen.go`, `internal/agent/mailserver/opened.go`);
 - what sites and apps send (`cmd/ik-sendmail`), the relay, and mail in the backups (`internal/agent/restoremail.go`).
 
-What comes in is not looked at for spam and harmful files yet. That is the next slice.
+Spam is looked for ([ADR-0038](../adr/0038-spam-and-trust.md)), harmful files are not yet.
 
 It is listed for the external security audit.
 
@@ -72,6 +73,27 @@ Who attacks: the internet, on five open ports; somebody with the password of one
 | `ik-mail` has a hole: it reads what strangers write | It runs as a user of its own, locked in by systemd, without the network. It has the keys that sign, and no passwords and no mail | `packaging/systemd/innkeeper-mail.service` |
 | The user of a project's mail puts links in the way of a restore | The agent works below that project's mail folder only, and never outside it, wherever a link leads | `TestReturnStaysInTheProjectsMail` |
 
+### Webmail
+
+Roundcube shows what strangers write, in the browser of whoever reads it, and has had holes in most years. So this takes one for granted: somebody runs code in it.
+
+| Threat | Mitigation | Test |
+|---|---|---|
+| Code in one customer's webmail reads the mail of another | Each project has one of its own that runs, as a user of its own. It has the passwords of those who are signed in to it, and nobody else's | `TestSyncWebmail`; `post.sh post-webmail` |
+| It reads mail past Dovecot, passwords, or a project's files | Of the server's files it sees its own code, which it cannot change, and its project's settings. The mail's files, the homes, and Innkeeper's and Dovecot's settings are not there for it | `post.sh post-webmail` |
+| It attacks the server's other programs, or sends spam past the filter | It reaches three ports of the server, for reading, sending and rules, and no other server. It sees no sockets but the journal's. What it sends goes through `ik-mail`, which counts it for the mailbox | `TestOutboundRules`, `TestWebmail`; `post.sh post-webmail` |
+| A program of the project does what webmail can | The user of a project's webmail is another than the project's. Its files and its socket are closed to the project | `post.sh post-projects` |
+| A message has a script, which reads what else is in the mailbox | Roundcube takes scripts out. If one gets through, the policy of the page lets it load nothing from elsewhere and fetch nothing there. It still acts as the reader, and could hide what it learned in the address of a picture | – (Roundcube's own tests) |
+| Pictures in a message tell its sender that it was read | They are loaded only once somebody asks | – |
+| A script in one domain's webmail gets at another's, or at the panel | Each domain has its own address, and so its own cookies | `TestSyncWebmail` |
+| Passwords are guessed | The edge answers after 10 tries in 5 minutes from an address. Roundcube takes a password only in the form that the edge counts. Dovecot sees only the server's own address there, so it makes nobody wait for another's wrong passwords, and Guard bans nobody. The doors of webmail are closed to the projects' programs | `TestWebmailSignIns`; `post.sh post-webmail` |
+| Somebody opens a mailbox from the panel who should not | It takes the right to manage the project. The staff can do it only where there is no customer. It is in the audit log | `TestOpenMailbox`, `TestStrangers` |
+| Such an opening is used again, or stays open | The ticket is good once, for a minute. The password behind it is known to nobody, works from the server itself only, and is gone after 8 hours, or a minute after whoever opened it lost their access | `TestTickets`, `TestWebmail` (`mailserver`), `TestOpenMailbox`; the browser test |
+| Somebody signs a victim in to a mailbox of their own, to read what they write there | A ticket works only for whoever sends it from the address after `#`, and what was open before is closed. Who is signed in is on each page | – |
+| Rules send everything on to a thief who knew the password for a minute | Rules cannot send messages on, nor refuse them. Dovecot says no, whoever wrote the rule | `post.sh post-webmail` |
+| Answers while away go round for ever, or to whoever a spammer names | One in three days for each sender, none to lists and robots, and none for what is in Junk. They have no sender, so that nothing answers them | `post.sh post-webmail` |
+| Holes stay open | Roundcube is pinned with its sum, and its makers' notices are followed. A fix is a release of Innkeeper's, which the console offers | `TestDownloadPinned` |
+
 ### Settings for mail programs
 
 | Threat | Mitigation | Test |
@@ -81,8 +103,9 @@ Who attacks: the internet, on five open ports; somebody with the password of one
 
 ## Known gaps (accepted for now)
 
-- **Spam and harmful files** come in as they are, and a project that sends spam is only slowed down. That is slice 6.
-- **No second step at sign-in**: mail programs know only passwords. Webmail (slice 7) can do better.
+- **Harmful files** are refused by their names and by what the filter knows of them. A scanner is slice 9.
+- **No second step at sign-in**: mail programs know only passwords, and webmail takes the same ones.
+- **Whoever breaks into a project's webmail** can read the mail of that project's people who sign in from then on, until it is mended.
 - **All projects share one address** to send from. One that is on a blocklist holds up the mail of all.
 - **Mail is not encrypted on the disk**, nor from server to server if the other one cannot. Backups are.
 - **MTA-STS and DANE** are not used when sending: somebody on the way who can change connections can have a message sent in the open.

@@ -194,6 +194,7 @@ func (j *restoreJob) fetchMail(ctx context.Context, n int, m *agentv1.RestoreMai
 		return errNotInBackup
 	}
 	if messages == 0 {
+		j.putBesides(ctx, back, id, m)
 		return j.change(j.acct, j.st, func() { j.st.Items[n].Stage = itemDone })
 	}
 	if size > 0 && !j.st.Whole && used+needs > size {
@@ -246,6 +247,7 @@ func (j *restoreJob) fetchMail(ctx context.Context, n int, m *agentv1.RestoreMai
 			return err
 		}
 	}
+	j.putBesides(ctx, back, id, m)
 	return j.change(j.acct, j.st, func() { j.st.Items[n].Messages = uint64(messages) }) //nolint:gosec // positive
 }
 

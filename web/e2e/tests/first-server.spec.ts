@@ -2474,6 +2474,35 @@ test("takes, keeps and sends mail, and no more than it should", async () => {
   await anna.getByRole("button", { name: "Save", exact: true }).click();
   await expect(anna.getByLabel("Never comes in")).toHaveCount(0);
   systemCheck("post-spam", ...at);
+
+  // Webmail opens from the panel without the mailbox's password, and once (ADR-0039).
+  systemCheck("post-webmail", ...at);
+  const openWebmail = () =>
+    addressOfTab(
+      anna.getByRole("button", { name: `Open webmail of ${mail.box}@${moved.domain}` }),
+      `webmail.${moved.domain}`,
+      /^https:\/\/webmail\.[a-z.]+\/signon\.php#[A-Za-z0-9_-]{43}$/,
+    );
+  const opened = await openWebmail();
+  await visit(opened, async (tab) => {
+    const problems: string[] = [];
+    tab.on("console", (m) => m.type() === "error" && problems.push(m.text()));
+    await tab.waitForURL(/_task=mail/, { timeout: 30_000 });
+    await tab.getByRole("button", { name: "Compose" }).click();
+    // Roundcube puts a field without a name over the one that has the label.
+    await tab.locator("#compose_to li.input input").fill("olga@far.iktest,");
+    await tab.getByRole("textbox", { name: "Subject" }).fill("from webmail");
+    await tab.locator("#composebody").fill("Hello from the browser");
+    await tab.getByRole("button", { name: "Send" }).click();
+    await expect(tab).not.toHaveURL(/_action=compose/, { timeout: 30_000 });
+    expect(problems, "nothing of the page is refused").toEqual([]);
+  });
+  systemCheck("post-arrived", account, uid, "from webmail", `${mail.box}@${moved.domain}`);
+  await visit(opened, async (tab) => {
+    await expect(tab.getByText(/was used already/)).toBeVisible({ timeout: 30_000 });
+  });
+  // Somebody else can open it as well.
+  await visit(await openWebmail(), (tab) => tab.waitForURL(/_task=mail/, { timeout: 30_000 }));
   await page.goto("/console/servers");
   // The second server, if there is one, has no mail.
   const servers = page.getByRole("list", { name: "Servers" }).getByRole("link");
