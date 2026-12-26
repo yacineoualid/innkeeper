@@ -10,6 +10,7 @@ export type Section =
   | "Email"
   | "Apps"
   | "Databases"
+  | "Security"
   | "Files and access"
   | "Backups";
 
