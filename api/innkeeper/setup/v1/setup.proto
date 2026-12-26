@@ -58,6 +58,13 @@ service SetupService {
   rpc LetCustomersIn(LetCustomersInRequest) returns (LetCustomersInResponse) {
     option (innkeeper.options.v1.permission) = "settings.manage";
   }
+  // SellFromHere turns an installation that has customers into a commercial one, which
+  // sells (ADR-0045, decision 21), or back. Nothing of what is there changes.
+  // FailedPrecondition for a personal server, which has no customers, and for the way
+  // back while a customer has a product.
+  rpc SellFromHere(SellFromHereRequest) returns (SellFromHereResponse) {
+    option (innkeeper.options.v1.permission) = "settings.manage";
+  }
   // CheckEmail checks whether this server can send mail: outbound port 25
   // and reverse DNS of its public addresses.
   rpc CheckEmail(CheckEmailRequest) returns (CheckEmailResponse) {
@@ -508,6 +515,15 @@ message LetCustomersInRequest {
 }
 
 message LetCustomersInResponse {
+  Setup setup = 1;
+}
+
+message SellFromHereRequest {
+  // False for the way back.
+  bool sell = 1;
+}
+
+message SellFromHereResponse {
   Setup setup = 1;
 }
 

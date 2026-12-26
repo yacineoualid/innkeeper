@@ -29,6 +29,18 @@ type AdvicePutAway struct {
 	At        time.Time
 }
 
+type Agreement struct {
+	ID           uuid.UUID
+	VersionID    uuid.UUID
+	CustomerID   *uuid.UUID
+	UserID       *uuid.UUID
+	CustomerName string
+	UserName     string
+	UserEmail    string
+	AgreedAt     time.Time
+	Ip           *netip.Addr
+}
+
 type AiAdvice struct {
 	OnlyOne bool
 	Advice  string
@@ -943,6 +955,24 @@ type Subscription struct {
 	StartedBy    *uuid.UUID
 	EndedAt      *time.Time
 	EndedBy      *uuid.UUID
+}
+
+type Term struct {
+	ID        uuid.UUID
+	Name      string
+	CreatedAt time.Time
+	RetiredAt *time.Time
+}
+
+type TermVersion struct {
+	ID        uuid.UUID
+	TermsID   uuid.UUID
+	Number    int32
+	Body      string
+	HoldsFrom time.Time
+	Asks      bool
+	CreatedAt time.Time
+	CreatedBy *uuid.UUID
 }
 
 type Update struct {

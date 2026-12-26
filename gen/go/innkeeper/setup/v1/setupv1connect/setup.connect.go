@@ -44,6 +44,8 @@ const (
 	// SetupServiceLetCustomersInProcedure is the procedure name of the SetupService's LetCustomersIn
 	// RPC.
 	SetupServiceLetCustomersInProcedure = "/innkeeper.setup.v1.SetupService/LetCustomersIn"
+	// SetupServiceSellFromHereProcedure is the procedure name of the SetupService's SellFromHere RPC.
+	SetupServiceSellFromHereProcedure = "/innkeeper.setup.v1.SetupService/SellFromHere"
 	// SetupServiceCheckEmailProcedure is the procedure name of the SetupService's CheckEmail RPC.
 	SetupServiceCheckEmailProcedure = "/innkeeper.setup.v1.SetupService/CheckEmail"
 	// SetupServiceSendTestEmailProcedure is the procedure name of the SetupService's SendTestEmail RPC.
@@ -105,6 +107,13 @@ var (
 			Procedure:  SetupServiceLetCustomersInProcedure,
 		}
 	})
+	setupServiceSellFromHereSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_setup_v1_setup_proto.Services().ByName("SetupService").Methods().ByName("SellFromHere"),
+			Procedure:  SetupServiceSellFromHereProcedure,
+		}
+	})
 	setupServiceCheckEmailSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -156,6 +165,11 @@ type SetupServiceClient interface {
 	// there are customers, and for a commercial installation, which has them
 	// always.
 	LetCustomersIn(context.Context, *v1.LetCustomersInRequest) (*v1.LetCustomersInResponse, error)
+	// SellFromHere turns an installation that has customers into a commercial one, which
+	// sells (ADR-0045, decision 21), or back. Nothing of what is there changes.
+	// FailedPrecondition for a personal server, which has no customers, and for the way
+	// back while a customer has a product.
+	SellFromHere(context.Context, *v1.SellFromHereRequest) (*v1.SellFromHereResponse, error)
 	// CheckEmail checks whether this server can send mail: outbound port 25
 	// and reverse DNS of its public addresses.
 	CheckEmail(context.Context, *v1.CheckEmailRequest) (*v1.CheckEmailResponse, error)
@@ -202,6 +216,11 @@ type SetupServiceHandler interface {
 	// there are customers, and for a commercial installation, which has them
 	// always.
 	LetCustomersIn(context.Context, *v1.LetCustomersInRequest) (*v1.LetCustomersInResponse, error)
+	// SellFromHere turns an installation that has customers into a commercial one, which
+	// sells (ADR-0045, decision 21), or back. Nothing of what is there changes.
+	// FailedPrecondition for a personal server, which has no customers, and for the way
+	// back while a customer has a product.
+	SellFromHere(context.Context, *v1.SellFromHereRequest) (*v1.SellFromHereResponse, error)
 	// CheckEmail checks whether this server can send mail: outbound port 25
 	// and reverse DNS of its public addresses.
 	CheckEmail(context.Context, *v1.CheckEmailRequest) (*v1.CheckEmailResponse, error)
@@ -226,6 +245,7 @@ func RegisterSetupServiceHandler(server *connect.Server, svc SetupServiceHandler
 		connect.Method{Spec: setupServiceGetSetupSpec(), Handler: adapter.getSetup},
 		connect.Method{Spec: setupServiceSaveSetupSpec(), Handler: adapter.saveSetup},
 		connect.Method{Spec: setupServiceLetCustomersInSpec(), Handler: adapter.letCustomersIn},
+		connect.Method{Spec: setupServiceSellFromHereSpec(), Handler: adapter.sellFromHere},
 		connect.Method{Spec: setupServiceCheckEmailSpec(), Handler: adapter.checkEmail},
 		connect.Method{Spec: setupServiceSendTestEmailSpec(), Handler: adapter.sendTestEmail},
 		connect.Method{Spec: setupServiceFinishSetupSpec(), Handler: adapter.finishSetup},
@@ -261,6 +281,10 @@ func (UnimplementedSetupServiceHandler) SaveSetup(context.Context, *v1.SaveSetup
 
 func (UnimplementedSetupServiceHandler) LetCustomersIn(context.Context, *v1.LetCustomersInRequest) (*v1.LetCustomersInResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.setup.v1.SetupService.LetCustomersIn is not implemented")
+}
+
+func (UnimplementedSetupServiceHandler) SellFromHere(context.Context, *v1.SellFromHereRequest) (*v1.SellFromHereResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.setup.v1.SetupService.SellFromHere is not implemented")
 }
 
 func (UnimplementedSetupServiceHandler) CheckEmail(context.Context, *v1.CheckEmailRequest) (*v1.CheckEmailResponse, error) {
@@ -330,6 +354,14 @@ func (c *setupServiceClient) SaveSetup(ctx context.Context, req *v1.SaveSetupReq
 func (c *setupServiceClient) LetCustomersIn(ctx context.Context, req *v1.LetCustomersInRequest) (*v1.LetCustomersInResponse, error) {
 	var res v1.LetCustomersInResponse
 	if err := c.client.CallUnary(ctx, setupServiceLetCustomersInSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *setupServiceClient) SellFromHere(ctx context.Context, req *v1.SellFromHereRequest) (*v1.SellFromHereResponse, error) {
+	var res v1.SellFromHereResponse
+	if err := c.client.CallUnary(ctx, setupServiceSellFromHereSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -439,6 +471,18 @@ func (h setupServiceHandler) letCustomersIn(ctx context.Context, _ connect.Spec,
 		return err
 	}
 	res, err := h.svc.LetCustomersIn(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h setupServiceHandler) sellFromHere(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SellFromHereRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SellFromHere(ctx, &req)
 	if err != nil {
 		return err
 	}

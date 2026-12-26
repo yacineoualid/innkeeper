@@ -4,6 +4,7 @@ package setup
 
 import (
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -83,5 +84,56 @@ func TestCommercialAlwaysLetsCustomersIn(t *testing.T) {
 	for _, in := range []bool{true, false} {
 		_, err := h.svc.LetCustomersIn(h.owner, &setupv1.LetCustomersInRequest{LetIn: in})
 		wantCode(t, "a commercial installation", err, connect.CodeFailedPrecondition)
+	}
+}
+
+// TestSellFromHere: whoever has customers can begin to sell, and stop (ADR-0045, decision 21).
+func TestSellFromHere(t *testing.T) {
+	h := newHarness(t)
+	exec := func(sql string) {
+		t.Helper()
+		if _, err := h.st.Pool().Exec(bg, sql); err != nil {
+			t.Fatal(err)
+		}
+	}
+	sell := func(yes bool) (string, error) {
+		_, err := h.svc.SellFromHere(h.owner, &setupv1.SellFromHereRequest{Sell: yes})
+		i, rerr := h.st.Queries().GetInstallation(bg)
+		if rerr != nil {
+			t.Fatal(rerr)
+		}
+		return i.Profile, err
+	}
+	if _, err := sell(true); connect.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "finish setup first") {
+		t.Errorf("before setup is finished: %v", err)
+	}
+	exec(`UPDATE installation SET setup_finished_at = now(), profile = 'personal_server', answers = '{"purpose":"PURPOSE_OWN","hosting_model":"HOSTING_MODEL_SINGLE"}'`)
+	if _, err := sell(true); connect.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "let customers in first") {
+		t.Errorf("on a personal server: %v", err)
+	}
+	exec(`UPDATE installation SET profile = 'personal_shared', answers = '{"purpose":"PURPOSE_OWN","hosting_model":"HOSTING_MODEL_SHARED"}'`)
+	if p, err := sell(true); err != nil || p != "commercial_shared" || !Has(p, FeatureCommerce) {
+		t.Errorf("sells as %s, %v", p, err)
+	}
+	if p, err := sell(true); err != nil || p != "commercial_shared" {
+		t.Errorf("once more: %s, %v", p, err)
+	}
+	// The other answers can be saved as before, although nobody gave those of a business.
+	h.mustSave(h.get().GetAnswers(), 0, nil)
+	exec(`INSERT INTO organizations (name, kind) VALUES ('Annas Bakery', 'customer')`)
+	exec(`INSERT INTO products (kind, name, shelf, created_at, updated_at) VALUES ('other', 'Work', 'on_sale', now(), now())`)
+	exec(`INSERT INTO product_prices (product_id, currency, period, amount, tax_included, created_at) SELECT id, 'EUR', 'once', 1, true, now() FROM products`)
+	exec(`INSERT INTO subscriptions (customer_id, product_id, price_id, started_at) SELECT o.id, c.product_id, c.id, now() FROM organizations o, product_prices c WHERE o.kind = 'customer'`)
+	if p, err := sell(false); connect.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "customers have products (1)") || p != "commercial_shared" {
+		t.Errorf("back while somebody has something: %s, %v", p, err)
+	}
+	exec(`UPDATE subscriptions SET ended_at = now()`)
+	if p, err := sell(false); err != nil || p != "personal_shared" {
+		t.Errorf("back: %s, %v", p, err)
+	}
+	// A commercial host with one server has customers, too, and keeps them.
+	exec(`UPDATE installation SET profile = 'commercial_single', answers = '{"purpose":"PURPOSE_COMMERCIAL","hosting_model":"HOSTING_MODEL_SINGLE"}'`)
+	if p, err := sell(false); err != nil || p != "personal_shared" {
+		t.Errorf("back from one server: %s, %v", p, err)
 	}
 }

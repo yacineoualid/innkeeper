@@ -23,6 +23,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/auth"
 	"github.com/yacineoualid/innkeeper/internal/plans"
 	"github.com/yacineoualid/innkeeper/internal/store"
+	"github.com/yacineoualid/innkeeper/internal/store/db"
 	"github.com/yacineoualid/innkeeper/internal/store/storetest"
 )
 
@@ -35,6 +36,8 @@ type harness struct {
 	plan uuid.UUID
 	// changed are the projects whose servers were told.
 	changed []uuid.UUID
+	// told are the emails to customers' owners, as "customer: subject: text".
+	told []string
 }
 
 func newHarness(t *testing.T) *harness {
@@ -45,6 +48,11 @@ func newHarness(t *testing.T) *harness {
 		ProjectChanged: func(_ context.Context, _ pgx.Tx, project uuid.UUID) error {
 			h.changed = append(h.changed, project)
 			return nil
+		},
+		PublicURL: "https://panel.example.com",
+		Tell: func(_ context.Context, _ pgx.Tx, _ *db.Queries, customer uuid.UUID, subject, text string) (bool, error) {
+			h.told = append(h.told, customer.String()+": "+subject+": "+text)
+			return true, nil
 		},
 	}, slog.New(slog.DiscardHandler))
 	h.exec(`UPDATE installation SET profile = 'commercial_shared', setup_finished_at = now(), answers = $1`,
