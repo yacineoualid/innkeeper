@@ -27,7 +27,7 @@
 #   account.sh backup|backup-busy|backup-attacks|backup-neighbour|backup-gone|backup-deleted NAME UID ...  the account's backups: see backup.sh
 #   account.sh own-backup NAME UID DIRECTORY KEY REPOSITORY  the backup of Innkeeper itself, opened with the recovery kit: see backup.sh
 #   account.sh backup-place-away|backup-place-back NAME UID DIRECTORY  the place for backups is away, and back: see backup.sh
-#   account.sh mail NAME UID ADDRESS SUBJECT TEXT...    an email of the control plane's: see mail.sh
+#   account.sh mail|mail-line NAME UID ADDRESS ...    an email of the control plane's: see mail.sh
 #   account.sh alert-break|alert-disk|alert-mend|watchdog-start|watchdog-called NAME UID ...  things to tell of, and a watchdog: see alerts.sh
 #   account.sh outside-start|outside-reach|outside-wait|firewall-agent|firewall-flush|firewall-other-off|firewall-off NAME UID ...  the server as seen from outside: see firewall.sh
 #   account.sh guard-fail|guard-forge|guard-attacks|guard-trust|guard-banned|guard-ends|guard-unban|wordpress-guess NAME UID ...  sign-ins that fail: see guard.sh
@@ -244,7 +244,7 @@ laravel | catalogue-attacks)
 backup | backup-busy | backup-attacks | backup-neighbour | backup-gone | backup-deleted | own-backup | backup-place-away | backup-place-back)
 	exec bash "$(dirname "$0")/backup.sh" "$@"
 	;;
-mail)
+mail | mail-line)
 	exec bash "$(dirname "$0")/mail.sh" "$@"
 	;;
 guard-fail | guard-forge | guard-attacks | guard-trust | guard-banned | guard-ends | guard-unban | wordpress-guess)
