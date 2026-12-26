@@ -19,6 +19,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"golang.org/x/sys/unix"
@@ -76,6 +77,11 @@ type sites struct {
 	removed func(ctx context.Context, spec *agentv1.SiteSpec) error
 
 	publishing sync.Mutex
+	// syncing is held while Apache is given the sites, which mail asks for as well.
+	syncing sync.Mutex
+	// absent are the projects that Apache does not serve, as they were being put back
+	// when it was last given the sites.
+	absent atomic.Pointer[map[string]bool]
 
 	mu sync.Mutex
 	// applied is the generation of each site that was applied last, by ID.
@@ -200,6 +206,20 @@ func maxChildren(memoryBytes uint64) int {
 // makes Apache and the pools match them; with none left, it removes what
 // they had.
 func (s *sites) syncWeb(ctx context.Context) error {
+	s.syncing.Lock()
+	defer s.syncing.Unlock()
+	held := map[string]bool{}
+	if s.objects != nil {
+		held = heldAccounts(s.objects)
+	}
+	if err := s.syncStack(ctx); err != nil {
+		return err
+	}
+	s.absent.Store(&held)
+	return nil
+}
+
+func (s *sites) syncStack(ctx context.Context) error {
 	if s.web == nil {
 		return nil
 	}
@@ -452,13 +472,17 @@ func (s *sites) routes() []edgeapi.Route {
 		return out
 	}
 	held, share := heldAccounts(s.objects), s.phpShare()
+	absent := map[string]bool{}
+	if a := s.absent.Load(); a != nil {
+		absent = *a
+	}
 	for _, o := range s.objects(site.Kind) {
 		spec, bad := siteOf(o)
 		if bad != nil || o.GetDeleted() {
 			continue
 		}
 		lock := spec.GetLockSha256()
-		if held[spec.GetAccount()] {
+		if held[spec.GetAccount()] || absent[spec.GetAccount()] {
 			lock = heldLock
 		}
 		home := account.Home(spec.GetAccount())
@@ -527,6 +551,9 @@ func (s *sites) routes() []edgeapi.Route {
 // publishMail brings the names of the settings for mail to the edge. Mail works
 // without them, as on a server without an edge.
 func (s *sites) publishMail(ctx context.Context) *Result {
+	// The table has the sites as well, and Apache must have them before their visitors
+	// come. If it fails, the sites say so.
+	_ = s.syncWeb(ctx)
 	r := s.publish(ctx)
 	if r != nil && r.Reason == "EdgeNotRunning" {
 		return nil
