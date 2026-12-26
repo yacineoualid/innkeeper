@@ -295,7 +295,7 @@ message ListMessagesResponse {
 
 message LetSendAgainRequest {
   string project_id = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];
-  string stop_id = 2;
+  string stop_id = 2 [(innkeeper.options.v1.names) = NAMES_PART];
   // Whether what was held back goes out, too. It is deleted otherwise.
   bool send_held = 3;
 }

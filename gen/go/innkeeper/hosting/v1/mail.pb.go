@@ -3136,11 +3136,12 @@ const file_innkeeper_hosting_v1_mail_proto_rawDesc = "" +
 	"\x06search\x18\x03 \x01(\tR\x06search\"e\n" +
 	"\x14ListMessagesResponse\x129\n" +
 	"\bmessages\x18\x01 \x03(\v2\x1d.innkeeper.hosting.v1.MessageR\bmessages\x12\x12\n" +
-	"\x04more\x18\x02 \x01(\bR\x04more\"p\n" +
+	"\x04more\x18\x02 \x01(\bR\x04more\"v\n" +
 	"\x13LetSendAgainRequest\x12#\n" +
 	"\n" +
-	"project_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x01R\tprojectId\x12\x17\n" +
-	"\astop_id\x18\x02 \x01(\tR\x06stopId\x12\x1b\n" +
+	"project_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x01R\tprojectId\x12\x1d\n" +
+	"\astop_id\x18\x02 \x01(\tB\x04\x98\xf4\x18\n" +
+	"R\x06stopId\x12\x1b\n" +
 	"\tsend_held\x18\x03 \x01(\bR\bsendHeld\"\x16\n" +
 	"\x14LetSendAgainResponse\"t\n" +
 	"\x14AddMailDomainRequest\x12#\n" +
