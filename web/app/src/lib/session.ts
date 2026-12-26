@@ -28,6 +28,8 @@ export const Permission = {
   /** What is sold, at which prices and by whom (ADR-0045). */
   SalesRead: "sales.read",
   SalesManage: "sales.manage",
+  /** What a customer has to pay: its owners have it for their own. */
+  BillingRead: "billing.read",
   /** Who is in a customer, and who is a guest in a project. */
   PeopleRead: "people.read",
   PeopleManage: "people.manage",

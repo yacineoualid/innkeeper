@@ -12,6 +12,7 @@ import {
   type Price,
   ProductKind,
   Shelf,
+  type Subscription,
 } from "@innkeeper/api";
 import { amountExample, decimalText, moneyText, parseAmount } from "./money.ts";
 import {
@@ -91,7 +92,7 @@ export function priceText(price: Price): string {
 }
 
 /** What an extra gives, such as "10 GiB more disk space · 5 more mailboxes". */
-export function extrasText(extras: Limit[]): string {
+export function extrasText(extras: Pick<Limit, "kind" | "most">[]): string {
   return extras
     .map((l) => {
       const info = limitInfo(l.kind);
@@ -126,6 +127,11 @@ export function extrasOf(draft: PlanDraft): { extras: Limit[] } | { error: strin
   }
   if (extras.length === 0) return { error: "Say of what there is more, and how much." };
   return { extras };
+}
+
+/** What a customer pays for something, such as "€4.00 a month, with tax". */
+export function paysText({ price, agreed }: Pick<Subscription, "price" | "agreed">): string {
+  return price ? priceText(agreed ? { ...price, amount: agreed } : price) : "";
 }
 
 /** A price as a form has it. */

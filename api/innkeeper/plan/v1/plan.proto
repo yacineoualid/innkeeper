@@ -190,6 +190,9 @@ message ProjectLimit {
   optional uint64 used = 3;
   // It is the project's own, and not the plan's.
   bool own = 4;
+  // How much of it is there by extras that the customer has besides (ADR-0045). It is
+  // in most.
+  uint64 extra = 5;
 }
 
 // ProjectLimits is what a project may have and use.

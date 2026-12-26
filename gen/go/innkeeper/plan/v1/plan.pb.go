@@ -911,7 +911,10 @@ type ProjectLimit struct {
 	// project used in the last minute that was measured.
 	Used *uint64 `protobuf:"varint,3,opt,name=used,proto3,oneof" json:"used,omitempty"`
 	// It is the project's own, and not the plan's.
-	Own           bool `protobuf:"varint,4,opt,name=own,proto3" json:"own,omitempty"`
+	Own bool `protobuf:"varint,4,opt,name=own,proto3" json:"own,omitempty"`
+	// How much of it is there by extras that the customer has besides (ADR-0045). It is
+	// in most.
+	Extra         uint64 `protobuf:"varint,5,opt,name=extra,proto3" json:"extra,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -972,6 +975,13 @@ func (x *ProjectLimit) GetOwn() bool {
 		return x.Own
 	}
 	return false
+}
+
+func (x *ProjectLimit) GetExtra() uint64 {
+	if x != nil {
+		return x.Extra
+	}
+	return 0
 }
 
 // ProjectLimits is what a project may have and use.
@@ -1483,12 +1493,13 @@ const file_innkeeper_plan_v1_plan_proto_rawDesc = "" +
 	"\x12RemovePlanResponse\"?\n" +
 	"\x18ReadProjectLimitsRequest\x12#\n" +
 	"\n" +
-	"project_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x01R\tprojectId\"\x96\x01\n" +
+	"project_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x01R\tprojectId\"\xac\x01\n" +
 	"\fProjectLimit\x120\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\x1c.innkeeper.plan.v1.LimitKindR\x04kind\x12\x17\n" +
 	"\x04most\x18\x02 \x01(\x04H\x00R\x04most\x88\x01\x01\x12\x17\n" +
 	"\x04used\x18\x03 \x01(\x04H\x01R\x04used\x88\x01\x01\x12\x10\n" +
-	"\x03own\x18\x04 \x01(\bR\x03ownB\a\n" +
+	"\x03own\x18\x04 \x01(\bR\x03own\x12\x14\n" +
+	"\x05extra\x18\x05 \x01(\x04R\x05extraB\a\n" +
 	"\x05_mostB\a\n" +
 	"\x05_used\"\xa1\x02\n" +
 	"\rProjectLimits\x12\x1d\n" +

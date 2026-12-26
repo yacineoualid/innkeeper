@@ -1,0 +1,112 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.sales.v1;
+
+import "google/protobuf/timestamp.proto";
+import "innkeeper/options/v1/options.proto";
+import "innkeeper/plan/v1/plan.proto";
+import "innkeeper/sales/v1/money.proto";
+import "innkeeper/sales/v1/products.proto";
+
+// SubscriptionService is about what customers have: which products, since when and at
+// which price (ADR-0045, decisions 14 to 17). Nobody is billed for them yet.
+service SubscriptionService {
+  // ListSubscriptions returns what a customer has, and what they had. Prices are only
+  // there for those who may see them: the customer's owners, and whoever on the staff
+  // does the billing.
+  rpc ListSubscriptions(ListSubscriptionsRequest) returns (ListSubscriptionsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "hosting.read";
+  }
+  // StartSubscription gives a customer a product. FailedPrecondition for one that is
+  // being prepared or retired, and in another currency than the one in which they pay.
+  rpc StartSubscription(StartSubscriptionRequest) returns (StartSubscriptionResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+  }
+  // AgreePrice has a customer pay another amount than the product's price, or the
+  // product's again.
+  rpc AgreePrice(AgreePriceRequest) returns (AgreePriceResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+  }
+  // EndSubscription takes a product back. What an extra gave is gone at once, but
+  // nothing that is there is taken away. Hosting with a project in it does not end just
+  // so: say what becomes of the project.
+  rpc EndSubscription(EndSubscriptionRequest) returns (EndSubscriptionResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+  }
+}
+
+// Subscription is a product that a customer has.
+message Subscription {
+  string id = 1;
+  string product_name = 2;
+  string product_description = 3;
+  ProductKind kind = 4;
+  // Of hosting.
+  string plan_name = 5;
+  // Of an extra.
+  repeated innkeeper.plan.v1.Limit extras = 6;
+  // The price at which they took it. Unset for those who may not see it.
+  Price price = 7;
+  // What was agreed instead of the price's amount. Unset if nothing was.
+  Money agreed = 8;
+  // Who agreed to it, and when.
+  string agreed_by = 9 [(innkeeper.options.v1.staff_only) = true];
+  google.protobuf.Timestamp agreed_at = 10 [(innkeeper.options.v1.staff_only) = true];
+  // Of hosting: the project in its place, if there is one by now. Of an extra: the one
+  // that has more.
+  string project_id = 11;
+  string project_name = 12;
+  // The project of an extra was removed since.
+  bool project_removed = 13;
+  google.protobuf.Timestamp started_at = 14;
+  // Unset for one that goes on.
+  google.protobuf.Timestamp ended_at = 15;
+}
+
+message ListSubscriptionsRequest {
+  string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
+}
+
+message ListSubscriptionsResponse {
+  // Those that go on first.
+  repeated Subscription subscriptions = 1;
+}
+
+message StartSubscriptionRequest {
+  string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
+  string product_id = 2 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  // One of the product's that is offered now.
+  string price_id = 3 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  // Another amount for this customer, in the price's currency. Unset for none.
+  Money agreed = 4;
+  // Of an extra: the project that gets more. Of hosting: a project that is there, to
+  // belong to it from now on. It gets the product's plan. Empty for a place in which the
+  // customer makes one.
+  string project_id = 5 [(innkeeper.options.v1.names) = NAMES_PROJECT];
+}
+
+message StartSubscriptionResponse {
+  Subscription subscription = 1;
+}
+
+message AgreePriceRequest {
+  string subscription_id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  // In the price's currency. Unset for the product's price again.
+  Money agreed = 2;
+}
+
+message AgreePriceResponse {
+  Subscription subscription = 1;
+}
+
+message EndSubscriptionRequest {
+  string subscription_id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  // The project in its place stays as it is, with its plan, and belongs to no product
+  // any more. Without this, hosting with a project does not end.
+  bool keep_project = 2;
+}
+
+message EndSubscriptionResponse {}

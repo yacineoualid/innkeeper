@@ -347,7 +347,8 @@ func (q *Queries) LimitsThatHarmed(ctx context.Context, since time.Time) ([]Limi
 
 const listPlaces = `-- name: ListPlaces :many
 SELECT p.id, p.name, p.description, p.created_at, p.updated_at, c.places, (
-        SELECT count(*) FROM hosting_accounts a WHERE a.plan_id = p.id AND a.customer_id = c.customer_id AND a.removed_at IS NULL
+        SELECT count(*) FROM hosting_accounts a
+        WHERE a.plan_id = p.id AND a.customer_id = c.customer_id AND a.removed_at IS NULL AND a.subscription_id IS NULL
     )::integer AS taken
 FROM customer_places c JOIN plans p ON p.id = c.plan_id
 WHERE c.customer_id = $1
@@ -360,7 +361,8 @@ type ListPlacesRow struct {
 	Taken  int32
 }
 
-// A customer's places, with how many projects of the plan it has.
+// A customer's places, with how many projects of the plan it has. Those that belong to a
+// product have a place of their own.
 func (q *Queries) ListPlaces(ctx context.Context, customerID uuid.UUID) ([]ListPlacesRow, error) {
 	rows, err := q.db.Query(ctx, listPlaces, customerID)
 	if err != nil {
@@ -498,7 +500,7 @@ func (q *Queries) LockPlan(ctx context.Context, id uuid.UUID) (Plan, error) {
 }
 
 const lockProjectsOfPlan = `-- name: LockProjectsOfPlan :many
-SELECT id, name, uid, node_id, generation, cpu_percent, memory_bytes, processes, created_by, created_at, updated_at, removed_at, deleted_at, container_ids, nightly_backups, leaving_since, leaving_by, removal_problem, kept_until, delete_tried_at, delete_problem, held, disk_bytes, customer_id, plan_id, domains_added, domains_since, suspended_at, suspended_by, suspended_for FROM hosting_accounts WHERE plan_id = $1 ORDER BY id FOR UPDATE
+SELECT id, name, uid, node_id, generation, cpu_percent, memory_bytes, processes, created_by, created_at, updated_at, removed_at, deleted_at, container_ids, nightly_backups, leaving_since, leaving_by, removal_problem, kept_until, delete_tried_at, delete_problem, held, disk_bytes, customer_id, plan_id, domains_added, domains_since, suspended_at, suspended_by, suspended_for, subscription_id FROM hosting_accounts WHERE plan_id = $1 ORDER BY id FOR UPDATE
 `
 
 // With those that are removed and can come back, in one order for everybody.
@@ -542,6 +544,7 @@ func (q *Queries) LockProjectsOfPlan(ctx context.Context, planID *uuid.UUID) ([]
 			&i.SuspendedAt,
 			&i.SuspendedBy,
 			&i.SuspendedFor,
+			&i.SubscriptionID,
 		); err != nil {
 			return nil, err
 		}

@@ -154,9 +154,7 @@ func New(st *store.Store, nodeSvc *nodes.Service, events Publisher, cfg Config, 
 	if s.cfg.Domains == nil {
 		s.cfg.Domains = &zone.Lookup{Allow: s.mayAskAt}
 	}
-	s.plans = plans.New(st, plans.Config{Now: cfg.Now, ProjectChanged: func(ctx context.Context, tx pgx.Tx, project uuid.UUID) error {
-		return s.events.Publish(ctx, tx, jobs.Event{Type: EventAccountChanged, Subject: project.String()})
-	}}, log)
+	s.plans = plans.New(st, plans.Config{Now: cfg.Now, ProjectChanged: s.ProjectChanged}, log)
 	s.downloads = downloads.New(DownloadPath, func() time.Time { return s.cfg.Now() }, cfg.Access,
 		func(d download) uuid.UUID { return d.target.a.ID }, s.openDownload)
 	nodeSvc.OnDeleted(nodes.KindAccount, s.accountDeleted)
@@ -172,6 +170,12 @@ func New(st *store.Store, nodeSvc *nodes.Service, events Publisher, cfg Config, 
 	nodeSvc.OnReady(edgeapi.Kind, s.edgeReported)
 	nodeSvc.OnDeleted(installation.Kind, s.installationDeleted)
 	return s
+}
+
+// ProjectChanged has a project's server learn of what it may have, once the transaction
+// is done.
+func (s *Service) ProjectChanged(ctx context.Context, tx pgx.Tx, project uuid.UUID) error {
+	return s.events.Publish(ctx, tx, jobs.Event{Type: EventAccountChanged, Subject: project.String()})
 }
 
 // Register adds innkeeper.hosting.v1.HostingService and what belongs to it to
@@ -551,7 +555,7 @@ func stringOf(s *string) string {
 func permissionsIn(r db.ListHostingAccountsRow, p *auth.Principal) []string {
 	var out []string
 	for _, perm := range []string{
-		auth.PermHostingRead, auth.PermHostingManage, auth.PermProjectsMake, auth.PermPeopleRead, auth.PermPeopleManage,
+		auth.PermHostingRead, auth.PermHostingManage, auth.PermProjectsMake, auth.PermPeopleRead, auth.PermPeopleManage, auth.PermBillingRead,
 	} {
 		theirs := p.Look != nil && p.Look.Can(perm) || auth.CustomerCan(r.CustomerRole, perm) || auth.GuestCan(r.GuestRole, perm)
 		if p.Can(perm) || theirs && (r.SuspendedAt == nil || auth.WhileSuspended(perm)) {

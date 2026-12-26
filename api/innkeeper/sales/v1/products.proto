@@ -92,6 +92,8 @@ message Price {
   google.protobuf.Timestamp created_at = 6;
   // Since when it is no longer offered. Unset for one that is.
   google.protobuf.Timestamp ended_at = 7;
+  // How many have the product at this price now.
+  uint32 subscriptions = 8 [(innkeeper.options.v1.staff_only) = true];
 }
 
 // Product is something that is sold.
@@ -111,6 +113,8 @@ message Product {
   repeated Price prices = 9;
   google.protobuf.Timestamp created_at = 10;
   google.protobuf.Timestamp updated_at = 11;
+  // How many have it now, at whatever price.
+  uint32 subscriptions = 12;
 }
 
 message ListProductsRequest {}
@@ -126,10 +130,10 @@ message ProductDetails {
   // At most 2,000 characters, on several lines.
   string description = 2;
   Shelf shelf = 3;
-  // For hosting, and only for that.
+  // For hosting, and only for that. It stays as long as somebody has the product.
   string plan_id = 4 [(innkeeper.options.v1.names) = NAMES_STAFF];
   // For an extra, and only for that: at least one. Not every kind can be more: SSH is
-  // there or not.
+  // there or not. A change holds for all who have it, at once, as that of a plan does.
   repeated innkeeper.plan.v1.Limit extras = 5;
 }
 
