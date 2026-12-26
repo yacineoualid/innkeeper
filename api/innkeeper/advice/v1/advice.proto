@@ -1,0 +1,127 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.advice.v1;
+
+import "google/protobuf/timestamp.proto";
+import "innkeeper/options/v1/options.proto";
+
+// AdviceService says what is not right on the servers and in the projects, and what to do
+// (ADR-0041, decisions 13 to 16). It is worked out from what Innkeeper knows when somebody
+// asks.
+service AdviceService {
+  // ListAdvice is for the staff: about Innkeeper itself, its servers, and all projects.
+  rpc ListAdvice(ListAdviceRequest) returns (ListAdviceResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "nodes.read";
+  }
+  // PutAdviceAway takes an entry about Innkeeper or a server off the list, for a year or
+  // until it gets worse.
+  rpc PutAdviceAway(PutAdviceAwayRequest) returns (PutAdviceAwayResponse) {
+    option (innkeeper.options.v1.permission) = "nodes.manage";
+  }
+  // TakeAdviceBack puts it on the list again.
+  rpc TakeAdviceBack(TakeAdviceBackRequest) returns (TakeAdviceBackResponse) {
+    option (innkeeper.options.v1.permission) = "nodes.manage";
+  }
+  // ListProjectAdvice is about one project.
+  rpc ListProjectAdvice(ListProjectAdviceRequest) returns (ListProjectAdviceResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "hosting.read";
+  }
+  // PutProjectAdviceAway takes an entry about a project off the list, for the project's
+  // people and for the staff.
+  rpc PutProjectAdviceAway(PutProjectAdviceAwayRequest) returns (PutProjectAdviceAwayResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  rpc TakeProjectAdviceBack(TakeProjectAdviceBackRequest) returns (TakeProjectAdviceBackResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+}
+
+// AdviceGrade is how soon something should be done.
+enum AdviceGrade {
+  ADVICE_GRADE_UNSPECIFIED = 0;
+  // Somebody can use it today.
+  ADVICE_GRADE_NOW = 1;
+  ADVICE_GRADE_SOON = 2;
+  // It is not wrong, and could be better.
+  ADVICE_GRADE_BETTER = 3;
+}
+
+// Advice is something that is not right.
+message Advice {
+  // Names it, such as "ssh-passwords:SERVER": what it is, and what it is about.
+  string id = 1;
+  AdviceGrade grade = 2;
+  // What is not right, such as "SSH lets people in with a password".
+  string title = 3;
+  // Why that matters.
+  string why = 4;
+  // What to do.
+  string what = 5;
+  // The page where one does it, such as /console/servers/ID; empty if there is none.
+  string link = 6;
+  // What it is about: a server's name, a project's, or neither for Innkeeper itself.
+  string server_name = 7;
+  string project_id = 8;
+  string project_name = 9;
+  // Single things that it is about, such as plugins with their versions.
+  repeated string details = 10;
+  // Set if somebody put it away.
+  PutAway put_away = 11;
+}
+
+// PutAway is who took an entry off the list, and why.
+message PutAway {
+  string by = 1;
+  string reason = 2;
+  google.protobuf.Timestamp at = 3;
+  // When it comes back.
+  google.protobuf.Timestamp until = 4;
+}
+
+message ListAdviceRequest {}
+
+message ListAdviceResponse {
+  // The most pressing first; those that were put away last.
+  repeated Advice advice = 1;
+}
+
+message PutAdviceAwayRequest {
+  // An Advice's.
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  string reason = 2;
+}
+
+message PutAdviceAwayResponse {}
+
+message TakeAdviceBackRequest {
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+}
+
+message TakeAdviceBackResponse {}
+
+message ListProjectAdviceRequest {
+  string project_id = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];
+}
+
+message ListProjectAdviceResponse {
+  repeated Advice advice = 1;
+}
+
+message PutProjectAdviceAwayRequest {
+  string project_id = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];
+  string advice_id = 2 [(innkeeper.options.v1.names) = NAMES_PART];
+  string reason = 3;
+}
+
+message PutProjectAdviceAwayResponse {}
+
+message TakeProjectAdviceBackRequest {
+  string project_id = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];
+  string advice_id = 2 [(innkeeper.options.v1.names) = NAMES_PART];
+}
+
+message TakeProjectAdviceBackResponse {}

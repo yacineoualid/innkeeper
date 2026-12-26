@@ -34,6 +34,7 @@ import (
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
 	setupv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/setup/v1"
 	"github.com/yacineoualid/innkeeper/internal/access"
+	"github.com/yacineoualid/innkeeper/internal/advice"
 	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/backups"
 	"github.com/yacineoualid/innkeeper/internal/core"
@@ -44,6 +45,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/guard"
 	"github.com/yacineoualid/innkeeper/internal/hosting"
 	"github.com/yacineoualid/innkeeper/internal/hosting/catalog"
+	"github.com/yacineoualid/innkeeper/internal/hosting/post"
 	"github.com/yacineoualid/innkeeper/internal/hosting/site"
 	"github.com/yacineoualid/innkeeper/internal/identity"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
@@ -411,6 +413,7 @@ func openIdentity(ctx context.Context, o options, log *slog.Logger) (*store.Stor
 // services are the control plane's: serve runs them, and restoreDatabase uses
 // what they know of a database that was put back.
 type services struct {
+	advice  *advice.Service
 	jobs    *jobs.Runner
 	nodes   *nodes.Service
 	hosting *hosting.Service
@@ -442,6 +445,7 @@ func (s *services) register(server *connect.Server, st *store.Store, log *slog.L
 	s.updates.Register(server)
 	s.customers.Register(server)
 	s.notices.Register(server)
+	s.advice.Register(server)
 }
 
 // routes are the services' plain HTTP handlers, such as for downloads.
@@ -529,8 +533,23 @@ func newServices(ctx context.Context, o options, st *store.Store, keyring *secre
 			return noticeSvc.Send(ctx, tx, q, nil, notices.Updates, subject, text)
 		},
 	}, log)
+	adviceSvc := advice.New(st, advice.Config{
+		Update: updateSvc.Waiting, Emails: noticeSvc.Emails, Watchdog: setup.WatchdogURL,
+		Backups: func(ctx context.Context, q *db.Queries) (advice.BackupPlace, error) {
+			there, folder, same, err := backups.Where(ctx, q)
+			return advice.BackupPlace{There: there, OnServer: folder, SameDisk: same}, err
+		},
+		TXT: func(ctx context.Context, name string) ([]string, error) {
+			texts, err := net.DefaultResolver.LookupTXT(ctx, name)
+			if post.NotThere(err) {
+				return nil, nil
+			}
+			return texts, err
+		},
+	}, log)
 	return &services{
-		jobs: runner, nodes: nodeSvc, hosting: hostingSvc, backups: backupSvc, setup: setupSvc, monitor: monitorSvc, firewall: firewallSvc, guard: guardSvc, quota: quotaSvc, updates: updateSvc,
+		advice: adviceSvc,
+		jobs:   runner, nodes: nodeSvc, hosting: hostingSvc, backups: backupSvc, setup: setupSvc, monitor: monitorSvc, firewall: firewallSvc, guard: guardSvc, quota: quotaSvc, updates: updateSvc,
 		access: accessSvc, customers: customerSvc, backIn: backInSvc, notices: noticeSvc,
 	}, nil
 }

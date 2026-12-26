@@ -139,6 +139,7 @@ UNION ALL SELECT 'project_limits', to_jsonb(t) FROM project_limits t WHERE t.acc
 UNION ALL SELECT 'plans', to_jsonb(t) FROM plans t JOIN hosting_accounts a ON a.plan_id = t.id WHERE a.id = @account_id
 UNION ALL SELECT 'plan_limits', to_jsonb(t) FROM plan_limits t JOIN hosting_accounts a ON a.plan_id = t.plan_id WHERE a.id = @account_id
 UNION ALL SELECT 'ssh_keys', to_jsonb(t) FROM ssh_keys t WHERE t.account_id = @account_id
+UNION ALL SELECT 'advice_put_away', to_jsonb(t) FROM advice_put_away t WHERE t.account_id = @account_id
 UNION ALL SELECT 'accepted_files', to_jsonb(t) FROM accepted_files t WHERE t.account_id = @account_id
 UNION ALL SELECT 'zones', to_jsonb(t) FROM zones t WHERE t.account_id = @account_id AND t.removed_at IS NULL
 UNION ALL SELECT 'zone_versions', to_jsonb(t) FROM zone_versions t JOIN zones z ON z.id = t.zone_id AND z.version = t.number

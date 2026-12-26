@@ -6,6 +6,7 @@ import { SystemService } from "@innkeeper/api";
 import { Card, Notice } from "@innkeeper/ui";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
+import { AdviceCard } from "../../components/advice/AdviceList.tsx";
 import { BackupHealth } from "../../components/backups/BackupHealth.tsx";
 import { AlertsCard } from "../../components/monitor/Alerts.tsx";
 import { Checklist } from "../../components/setup/Checklist.tsx";
@@ -42,6 +43,7 @@ function Overview() {
           <Checklist me={me} host={window.location.hostname} />
         </Card>
         {can(me, Permission.HostingRead) && <AlertsCard />}
+        {can(me, Permission.NodesRead) && <AdviceCard />}
         {can(me, Permission.ProjectsRead) && <BackupHealth me={me} />}
         <Card title="Control plane">
           <VersionDetails />

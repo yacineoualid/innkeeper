@@ -113,6 +113,8 @@ const (
 	ActionSiteUnlocked          = "hosting.site_unlocked"
 	ActionSiteCacheChanged      = "hosting.site_cache_changed"
 	ActionSiteRulesChanged      = "hosting.site_rules_changed"
+	ActionAdvicePutAway         = "advice.put_away"
+	ActionAdviceTakenBack       = "advice.taken_back"
 	ActionVirusScannerChanged   = "nodes.virus_scanner_changed"
 	ActionFileSetAside          = "hosting.file_set_aside"
 	ActionFilePutBack           = "hosting.file_put_back"

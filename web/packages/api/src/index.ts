@@ -3,6 +3,7 @@
 import type { Interceptor, Transport } from "@connectrpc/connect";
 import { createConnectTransport } from "@connectrpc/connect-web";
 
+export * from "./gen/innkeeper/advice/v1/advice_pb.ts";
 export * from "./gen/innkeeper/audit/v1/audit_pb.ts";
 export * from "./gen/innkeeper/backup/v1/backup_pb.ts";
 export * from "./gen/innkeeper/customer/v1/customer_pb.ts";

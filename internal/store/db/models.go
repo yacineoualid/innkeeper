@@ -20,6 +20,15 @@ type AcceptedFile struct {
 	UserID    *uuid.UUID
 }
 
+type AdvicePutAway struct {
+	ID        string
+	AccountID *uuid.UUID
+	Grade     int32
+	Reason    string
+	UserID    *uuid.UUID
+	At        time.Time
+}
+
 type Alert struct {
 	ID        uuid.UUID
 	Kind      string

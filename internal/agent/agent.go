@@ -84,6 +84,8 @@ type Config struct {
 	// RetryInterval is how soon a failed object is tried again; zero means
 	// one minute.
 	RetryInterval time.Duration
+	// background is the default configuration's own work beside that.
+	background []func(ctx context.Context)
 }
 
 // Agent is the node agent.
@@ -98,7 +100,13 @@ func New(cfg Config, log *slog.Logger) *Agent {
 		cfg.StateDir = DefaultStateDir
 	}
 	if cfg.Facts == nil {
-		cfg.Facts = func() Facts { return CollectFacts(os.DirFS("/")) }
+		looks := newSystemLooks()
+		cfg.Facts = func() Facts {
+			f := CollectFacts(os.DirFS("/"))
+			f.Updates = looks.last()
+			return f
+		}
+		cfg.background = append(cfg.background, looks.run)
 	}
 	if cfg.Now == nil {
 		cfg.Now = time.Now
@@ -250,6 +258,9 @@ func (a *Agent) startWorker(ctx context.Context, node uuid.UUID) *nodeWorker {
 	wg.Go(func() { w.metrics.run(ctx) })
 	wg.Go(func() { w.signIns.run(ctx) })
 	wg.Go(func() { w.updates.background(ctx) })
+	for _, run := range a.cfg.background {
+		wg.Go(func() { run(ctx) })
+	}
 	for _, r := range a.cfg.Reconcilers {
 		if b, ok := r.(backgrounder); ok {
 			wg.Go(func() { b.background(ctx) })

@@ -39,6 +39,7 @@ describe("consoleNav", () => {
     expect(links(["nodes.read", "staff.read"])).toEqual([
       "Overview",
       "Servers",
+      "Advice",
       "Guard",
       "Updates",
       "Staff and roles",
@@ -47,6 +48,7 @@ describe("consoleNav", () => {
     expect(links(["nodes.read", "hosting.read"])).toEqual([
       "Overview",
       "Servers",
+      "Advice",
       "Guard",
       "Updates",
       "Projects",

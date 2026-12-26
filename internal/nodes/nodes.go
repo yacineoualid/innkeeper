@@ -394,6 +394,15 @@ func factsJSON(f *nodev1.NodeFacts) ([]byte, error) {
 		SshPort:           f.GetSshPort(),
 		Addresses:         trimList(f.GetAddresses()),
 	}
+	if u := f.GetSystemUpdates(); u != nil {
+		c.SystemUpdates = &nodev1.SystemUpdates{
+			LookedAt: u.GetLookedAt(), Waiting: u.GetWaiting(), WaitingSecurity: u.GetWaitingSecurity(),
+			ByThemselves: u.GetByThemselves(), RestartWaits: u.GetRestartWaits(),
+		}
+		if c.SystemUpdates.LookedAt.CheckValid() != nil {
+			c.SystemUpdates.LookedAt = nil
+		}
+	}
 	if c.SshPort > 65535 {
 		c.SshPort = 0
 	}
