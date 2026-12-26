@@ -68,6 +68,11 @@ contents:
     dst: /usr/libexec/innkeeper/ik-mail
     file_info:
       mode: 0755
+  # The sendmail of the projects' programs.
+  - src: ${BIN_DIR}/ik-sendmail
+    dst: /usr/libexec/innkeeper/sendmail
+    file_info:
+      mode: 0755
   - src: packaging/systemd/innkeeper-mail.service
     dst: /usr/lib/systemd/system/innkeeper-mail.service
     file_info:

@@ -48,6 +48,10 @@ This changes the address in WordPress's settings, and in `wp-config.php` if it i
 
 A network of sites (multisite) cannot be moved this way.
 
+## Its emails
+
+WordPress writes to people, such as when somebody forgets a password or fills in a contact form. That works once the project has a domain under **Email**, without a plugin and without a password: see [mail from sites and apps](mail.md#from-sites-and-apps).
+
 ## A site whose code does not run
 
 If a plugin or a theme breaks the site, the card shows the error, with what can be read without the plugins. You can undo the last update, or remove the plugin in the [file manager](ssh-and-files.md#the-file-manager), in `wp-content/plugins`. An update then runs without the site's plugins and themes.

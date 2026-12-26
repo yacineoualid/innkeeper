@@ -75,7 +75,8 @@ func TestSyncUbuntu(t *testing.T) {
 		t.Errorf("socket: %s", sock)
 	}
 	if conf := read(t, root, "etc/innkeeper/php/alice-84.conf"); !strings.Contains(conf, "listen = /run/innkeeper/php/alice-84.sock\n") ||
-		!strings.Contains(conf, "php_admin_value[session.save_path] = /home/alice/.php/sessions\n") {
+		!strings.Contains(conf, "php_admin_value[session.save_path] = /home/alice/.php/sessions\n") ||
+		!strings.Contains(conf, "php_admin_value[sendmail_path] = \"/usr/libexec/innkeeper/sendmail -t -i\"\n") {
 		t.Errorf("pool: %s", conf)
 	}
 	vhost := read(t, root, "etc/apache2/innkeeper/sites/alice-blog.conf")
