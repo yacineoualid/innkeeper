@@ -355,11 +355,7 @@ daemonize = no
 
 [` + ToolsName + `]
 listen = ` + toolsSocket + `
-pm = ondemand
-pm.max_children = 4
-pm.process_idle_timeout = 10s
-pm.max_requests = 500
-clear_env = yes
+` + poolProcesses(4) + `clear_env = yes
 security.limit_extensions = .php
 php_admin_value[session.save_path] = ` + toolsDataDir + `/sessions
 php_admin_value[upload_tmp_dir] = ` + toolsDataDir + `/tmp
@@ -390,15 +386,28 @@ daemonize = no
 
 [%[1]s]
 listen = %[5]s
-pm = ondemand
-pm.max_children = %[6]d
-pm.process_idle_timeout = 10s
-pm.max_requests = 500
-clear_env = yes
+%[6]sclear_env = yes
 security.limit_extensions = .php
 php_admin_value[session.save_path] = /home/%[1]s/.php/sessions
 php_admin_flag[expose_php] = off
-`, p.account, p.version, unitPrefix, name, SocketPath(p.account, p.version), p.maxChildren)
+`, p.account, p.version, unitPrefix, name, SocketPath(p.account, p.version), poolProcesses(p.maxChildren))
+}
+
+// poolProcesses are a pool's settings for its workers: at most so many at once,
+// and always one that waits for a visitor.
+//
+// With pm = ondemand, the last worker ends after a while without visitors. That
+// has a fault: if somebody comes in just that moment, PHP-FPM counts on the
+// worker that is about to end, and nobody answers until the next visitor comes.
+// On a site with a visitor every ten seconds, one page in some hundreds hung.
+func poolProcesses(most int) string {
+	return fmt.Sprintf(`pm = dynamic
+pm.max_children = %d
+pm.start_servers = 1
+pm.min_spare_servers = 1
+pm.max_spare_servers = %d
+pm.max_requests = 500
+`, most, min(2, most))
 }
 
 // socketUnit is the pool's socket: open whether or not the master runs,

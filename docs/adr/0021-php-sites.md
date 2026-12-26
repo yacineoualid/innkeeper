@@ -51,8 +51,8 @@ What the spikes measured:
      - in `unconfined_service_t` on AlmaLinux.
    - **PHP-FPM adopts systemd's socket** through `FPM_SOCKETS`, so **the first request starts the master**. The connection waits in the socket's queue during the cold start, so the edge holds nothing.
    - **Pools stay small and stop when idle:**
-     - `pm = ondemand`, and workers stop after 10 seconds without work;
-     - the agent stops a master that has had no worker for 15 minutes; its socket stays, so the next request starts it again;
+     - `pm = ondemand`, and workers stop after 10 seconds without work *(since 2026-12-26 `pm = dynamic` with one worker that always waits: with `ondemand`, PHP-FPM can count on a worker that is just about to stop, and then nobody answers the visitor until the next one comes)*;
+     - the agent stops a master that has had no worker for 15 minutes *(now: whose workers have done nothing for 15 minutes, which it sees from their processor time and from how often they waited)*; its socket stays, so the next request starts it again;
      - `pm.max_children` follows the account's memory limit.
    - **Only the account's own sites reach its pools.** Apache's user may connect to every pool's socket, and a `.htaccess` file can send a request to any of them (`SetHandler proxy:unix:…`). If it could also choose the script and PHP settings (`ProxyFCGISetEnvIf`), it would run code as the other account. Three measures together stop this. They were tried in a lab (below), after the first idea failed there.
      - **Each virtual host forces the script into its own document root.** A `<Location />` section, which Apache merges after `.htaccess` files, sets `SCRIPT_FILENAME` from the document root and the script's path, removes `PHP_ADMIN_VALUE`, and sends the panel's settings as `PHP_VALUE`.
