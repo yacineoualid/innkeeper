@@ -62,7 +62,12 @@ self=$(hostname -I | cut -d' ' -f1)
 curls=(curl -s --noproxy '*' --cacert "$pebble_root" --max-time 30 --path-as-is)
 
 # ask PATH ARGS: a visitor asks; prints the status and where it leads
-ask() { "${curls[@]}" --resolve "$domain:443:$self" -o "$work/page" -w '%{http_code} %header{location}' "${@:2}" "https://$domain$1" | sed 's/ $//' || true; }
+ask() {
+	local status
+	status=$("${curls[@]}" --resolve "$domain:443:$self" -o "$work/page" -D "$work/head" -w '%{http_code}' "${@:2}" "https://$domain$1") || true
+	# AlmaLinux 9 has a curl that cannot print a single header.
+	printf '%s %s\n' "$status" "$(tr -d '\r' <"$work/head" | sed -n 's/^[Ll]ocation: *//p' | tail -n 1)" | sed 's/ $//'
+}
 
 # within SECONDS PATTERN PATH ARGS: waits until the answer is like that; $out is the last
 within() {
