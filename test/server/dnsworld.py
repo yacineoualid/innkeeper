@@ -13,12 +13,16 @@ the others in another network. FILE is read again for each question:
     old NAME TYPE DATA...           a record at the old provider
     back ADDRESS NAME               the name of an address
 
-The resolver follows the registry, and asks UPSTREAM about all other endings.
+    listed ADDRESS LIST ANSWER      a list of senders of spam has this address
+
+The resolver follows the registry, and asks UPSTREAM about all other endings but the
+lists: Spamhaus has the addresses of these tests as some from which no mail should come.
 """
 import ipaddress, socket, struct, sys, threading
 
 WHO, FILE, RESOLVER, REGISTRY, PROVIDER, UPSTREAM = sys.argv[1:]
 END = "iktest"
+LISTS = "zen.spamhaus.org", "bl.spamcop.net", "psbl.surriel.com"
 A, NS, CNAME, SOA, PTR, MX, TXT, AAAA, DS = 1, 2, 5, 6, 12, 15, 16, 28, 43
 TYPES = {"A": A, "CNAME": CNAME, "MX": MX, "TXT": TXT, "AAAA": AAAA}
 
@@ -136,6 +140,8 @@ def resolver(q):
                 # A list of senders of spam, which has one address.
                 on = name == ".".join(reversed(w[1].split("."))) + "." + w[2]
                 return reply(q, [rr(name, A, w[3])] if on and typ == A else [], rcode=0 if on or name == w[2] else 3)
+        for l in LISTS:
+            if under(name, l): return reply(q, rcode=0 if name == l else 3)
         at = world()[1]
         if name in at: return reply(q, [rr(name, A, at[name])] if typ == A else [])
         return ask(UPSTREAM, q)

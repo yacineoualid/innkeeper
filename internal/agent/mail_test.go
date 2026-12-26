@@ -140,9 +140,15 @@ func TestMail(t *testing.T) {
 	if !server.has.Look || r.MailServer == nil {
 		t.Errorf("the mail server does not know that mail is looked at: %+v", r)
 	}
+	if _, known := m.mayBeListedAs(); known {
+		t.Error("the lists are asked before the filter's resolver is there")
+	}
 	expect("a domain meanwhile", m.Apply(bg, one), isReady, "")
 	m.look.once(bg)
 	expect("once it runs", m.Apply(bg, node), isReady, "")
+	if host, known := m.mayBeListedAs(); !known || host != "" {
+		t.Errorf("by a relay, the lists are asked about %q, %v", host, known)
+	}
 	server.fail = errors.New("port 25 is taken")
 	expect("a mail server that does not start", m.Apply(bg, one), isFailed, "port 25 is taken")
 	server.fail = nil
@@ -223,14 +229,17 @@ func TestLookout(t *testing.T) {
 	l := newLookout(f, slog.New(slog.DiscardHandler))
 	news := 0
 	l.changed = func() { news++ }
-	if !l.once(bg) || f.ensured+f.stops != 0 {
+	if !l.once(bg) || f.ensured+f.stops != 0 || !l.beginning() {
 		t.Error("it does something before anybody said what is wanted")
 	}
-	if says, _ := l.set(true); says != notLooking {
+	if says, _ := l.set(true); says != notLooking || !l.beginning() {
 		t.Errorf("at first: %q", says)
 	}
 	if l.once(bg) || news != 1 {
 		t.Errorf("a failure is told %d times", news)
+	}
+	if l.beginning() {
+		t.Error("one that cannot be set up is awaited for ever")
 	}
 	if says, _ := l.set(true); !strings.Contains(says, "Nobody looks for spam in mail that comes in: no such package") {
 		t.Errorf("once it failed: %q", says)
@@ -252,7 +261,7 @@ func TestLookout(t *testing.T) {
 	if l.once(bg); news != 3 {
 		t.Error("what it learned is not told")
 	}
-	if says, _ := l.set(false); says != "" {
+	if says, _ := l.set(false); says != "" || l.beginning() {
 		t.Errorf("turned off: %q", says)
 	}
 	if l.once(bg); f.runs || f.stops != 1 || news != 3 {
