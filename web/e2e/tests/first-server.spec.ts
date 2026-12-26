@@ -13,6 +13,7 @@ import {
   request,
   test,
 } from "@playwright/test";
+import { accept as acceptInvitation, confirmed } from "../lib/newcomer.ts";
 import { entry as entryOf, type Section, openSection as showSection } from "../lib/panel.ts";
 import { addVirtualAuthenticator } from "../lib/passkey.ts";
 import { MadeUpProvider, shown } from "../lib/provider.ts";
@@ -215,19 +216,6 @@ test.afterAll(async () => {
 });
 
 /**
- * Does something that needs a passkey used in the last 10 minutes, and waits
- * for what comes of it. Whether the page asks for one depends on the time.
- */
-async function confirmed(on: Page, act: () => Promise<void>, done: Locator) {
-  await act();
-  const stepUp = on.getByRole("dialog", { name: "Confirm it is you" });
-  await expect(async () => {
-    if (await stepUp.isVisible()) await stepUp.getByRole("button", { name: "Use passkey" }).click();
-    await expect(done).toBeVisible({ timeout: 2_000 });
-  }).toPass({ timeout: 60_000 });
-}
-
-/**
  * Opens the console's page of customers from its menu. The page before it stays
  * for a moment, and may have a field of the same name.
  */
@@ -239,17 +227,9 @@ async function openCustomers() {
   await expect(page.getByRole("heading", { name: "Customers", level: 1 })).toBeVisible();
 }
 
-/** Accepts an invitation in a browser of its own, with a new passkey. */
+/** Accepts an invitation in a browser of its own, which is kept for later. */
 async function accept(browser: Browser, link: string, who: { name: string; email: string }) {
-  const context = await browser.newContext({ baseURL: settings.baseURL });
-  const own = await context.newPage();
-  await addVirtualAuthenticator(own);
-  await own.goto(link);
-  await expect(own.getByText(who.email)).toBeVisible();
-  await own.getByLabel("Your name").fill(who.name);
-  await own.getByRole("button", { name: /passkey/ }).click();
-  // Whoever is not on the staff comes to the panel.
-  await expect(own).toHaveURL(/\/panel$/);
+  const own = await acceptInvitation(browser, link, who);
   people[who.name] = own;
   return own;
 }

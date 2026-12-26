@@ -144,6 +144,7 @@ cmd_install_named() {
 	local dist=$1 link
 	mkdir -p "$state"
 	names_here "$panel_host" {press,lara,hello,shelf}.innkeeper.test
+	names_here host1.example.com # the server's own, once it has mail
 	pebble_run "$dist/tools"
 	printf 'INNKEEPER_EDGE_ACME_DIRECTORY=https://localhost:14000/dir\nINNKEEPER_EDGE_ACME_ROOT=%s\n' "$pebble_ca" >/etc/innkeeper/edge.env
 	named_install --from "$dist" --domain "$panel_host" 2>&1 | tee "$state/install.log" >&2

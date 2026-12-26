@@ -22,6 +22,9 @@
 #   post.sh post-signed NAME UID DOMAIN BOX PASSWORD
 #       what the mailbox sends has a signature that fits the key in the domain's DNS,
 #       and does not say from where it was sent
+#   post.sh post-first NAME UID DOMAIN BOX PASSWORD
+#       the first mail of a new domain: a message comes in, one goes out, and others see
+#       from SPF, DKIM and DMARC that it is the domain's
 #   post.sh post-forward NAME UID DOMAIN
 #       info@ also leads to olga@far.iktest: it arrives there with a sender of this
 #       server, to whom a report of failure finds its way back, but none with a false seal
@@ -188,13 +191,16 @@ post_world() {
 		back $visitor far.iktest
 	W
 	# The spam filter asks the DNS of the real internet itself. It has to know that
-	# far.iktest is a proper sender.
+	# far.iktest is a proper sender, and where this server is.
 	mkdir -p /etc/unbound/innkeeper.d
 	cat >/etc/unbound/innkeeper.d/iktest.conf <<-C
 		server:
 		  do-not-query-localhost: no
 		forward-zone:
 		  name: "iktest."
+		  forward-addr: 127.0.0.253
+		forward-zone:
+		  name: "$host."
 		  forward-addr: 127.0.0.253
 		forward-zone:
 		  name: "53.18.198.in-addr.arpa."
@@ -395,6 +401,36 @@ filter_knows() {
 		python3 -I -c 'import json,sys; s={f["symbol"]: f["revision"] for f in json.load(sys.stdin)["statfiles"]}; print(s["BAYES_SPAM"], s["BAYES_HAM"])'
 }
 
+# believed ADDRESS: what another provider makes of the message "signed", which ADDRESS sent
+# from here. The spam filter asks as anybody would: it finds the records in the DNS, and knows
+# nothing else of the domain.
+believed() {
+	local got_from said
+	for got_from in "$server" "$visitor"; do
+		said=$(got signed | field message | curl -fsS --max-time 30 --unix-socket /run/rspamd/innkeeper.sock --data-binary @- \
+			-H "IP: $got_from" -H "Helo: $host" -H "Hostname: $host" -H "From: $1" -H "Rcpt: olga@far.iktest" http://rspamd/checkv2 |
+			python3 -I -c 'import json,sys; s = json.load(sys.stdin)["symbols"]; print(*(n for n in ("R_SPF_ALLOW", "R_DKIM_ALLOW", "DMARC_POLICY_ALLOW") if n in s))') || true
+		if [[ $got_from == "$server" ]]; then
+			says "SPF, DKIM and DMARC of a message from here" "R_SPF_ALLOW R_DKIM_ALLOW DMARC_POLICY_ALLOW" "$said"
+		else says "of the same one from another server, but for its signature" "R_DKIM_ALLOW DMARC_POLICY_ALLOW" "$said"; fi
+	done
+}
+
+post_first() {
+	(($# == 3)) || usage
+	local user="$2@$1" before
+	before=$(program "$user" "$3" count INBOX)
+	# For some seconds after the domain's mail was let in, others are asked to come again.
+	# shellcheck disable=SC2317 # within calls it
+	comes() { [[ $(writes x@far.iktest "$user" "first") == taken ]]; }
+	if within 60 comes; then ok "others write to $user"; else fail "others write to $user: $(writes x@far.iktest "$user" "first")"; fi
+	came() { [[ $(program "$user" "$3" count INBOX) == $((before + 1)) ]]; }
+	if within 60 came "$@"; then ok "it is in the mailbox"; else fail "it did not come: $(mailq | tail -5)"; fi
+	post_signed "$@"
+	within 60 filter_knows || fail "the spam filter does not answer: $(journalctl -u rspamd -n 5 --no-pager)"
+	believed "$user"
+}
+
 post_spam() {
 	(($# == 3)) || usage
 	local domain=$1 to="$2@$1" password=$3 run=$RANDOM unit begun before after rule=/etc/rspamd/rspamd.local.lua
@@ -482,6 +518,8 @@ s.shutdown(socket.SHUT_WR); s.recv(10)' "$to" || true
 	mv "$rule" "$state/rspamd.local.lua"
 	systemctl start rspamd.service
 	within 60 filter_knows || fail "the spam filter does not come back"
+
+	believed "$to"
 }
 
 # queued ADDRESS: in which of Postfix's queues the message to this address is.
@@ -792,6 +830,7 @@ post-in) post_in "$@" ;;
 post-full) post_full "$@" ;;
 post-programs) post_programs "$@" ;;
 post-signed) post_signed "$@" ;;
+post-first) post_first "$@" ;;
 post-forward) post_forward "$@" ;;
 post-projects) post_projects "$@" ;;
 post-attacks) post_attacks "$@" ;;

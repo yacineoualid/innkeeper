@@ -131,6 +131,10 @@ e2e: ## Run the browser test against an installed Innkeeper (IK_SETUP_URL; see d
 exit-check: ## Run the exit check against a new server (IK_SETUP_URL; see docs/testing.md)
 	cd web && $(PNPM) --filter @innkeeper/e2e exit
 
+.PHONY: host-check
+host-check: ## Run P2's exit check against a new server: its first customer (IK_SETUP_URL; see docs/testing.md)
+	cd web && $(PNPM) --filter @innkeeper/e2e host
+
 .PHONY: lint
 lint: ## Run all linters and format checks
 	$(TOOLS)/golangci-lint run ./...
