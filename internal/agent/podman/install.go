@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"net/netip"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -75,7 +76,39 @@ const (
 	slirpDNS = "10.0.2.3"
 	// pastaDNS is the one that Podman has pasta answer at, since 5.3.
 	pastaDNS = "169.254.1.1"
+	// pastaServer is the address by which Podman has pasta lead to the server itself,
+	// since 5.3.
+	pastaServer = "169.254.1.2"
 )
+
+// slirpNetwork is what slirp4netns has inside: the server's own addresses there cannot
+// be reached by it.
+var slirpNetwork = netip.MustParsePrefix("10.0.2.0/24")
+
+// Server returns the address by which containers reach the server itself, out of its own
+// ones; empty if there is none. It is not the loopback, which they do not see.
+func (h *Host) Server(ctx context.Context, own []netip.Addr) (string, error) {
+	dns, err := h.DNS(ctx)
+	if err != nil {
+		return "", err
+	}
+	if dns == pastaDNS {
+		return pastaServer, nil
+	}
+	best := netip.Addr{}
+	for _, a := range own {
+		if a = a.Unmap(); !a.Is4() || !a.IsGlobalUnicast() || slirpNetwork.Contains(a) {
+			continue
+		}
+		if !best.IsValid() || best.IsPrivate() && !a.IsPrivate() {
+			best = a
+		}
+	}
+	if !best.IsValid() {
+		return "", nil
+	}
+	return best.String(), nil
+}
 
 // dnsOf reads podman --version, such as "podman version 4.9.3".
 func dnsOf(version string) string {
