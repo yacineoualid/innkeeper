@@ -36,6 +36,17 @@ service AiService {
   rpc Ask(AskRequest) returns (stream AskResponse) {
     option (innkeeper.options.v1.permission) = "ai.use";
   }
+  // GetExplainedAdvice returns the last explanation of the console's advice, if the advice
+  // is still the same.
+  rpc GetExplainedAdvice(GetExplainedAdviceRequest) returns (GetExplainedAdviceResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "ai.use";
+  }
+  // ExplainAdvice has the model put the console's advice in order, and say why. It cannot
+  // add anything to it.
+  rpc ExplainAdvice(ExplainAdviceRequest) returns (ExplainAdviceResponse) {
+    option (innkeeper.options.v1.permission) = "ai.use";
+  }
   // ListQuestions lists what was asked in the last 90 days.
   rpc ListQuestions(ListQuestionsRequest) returns (ListQuestionsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
@@ -160,6 +171,39 @@ message AskEnded {
   // What the question cost, and what was spent this month, in millionths of a dollar.
   int64 cost = 1;
   int64 spent = 2;
+}
+
+// ExplainedAdvice is the console's advice in the order in which a model would go about it.
+message ExplainedAdvice {
+  // How it is altogether, in a few sentences.
+  string summary = 1;
+  // All entries that are not put away, the first one first.
+  repeated ExplainedEntry entries = 2;
+  google.protobuf.Timestamp at = 3;
+  string model = 4;
+}
+
+message ExplainedEntry {
+  // The entry's ID, as innkeeper.advice.v1.Advice has it.
+  string advice_id = 1;
+  // Why it comes where it does, and what is particular about it here; empty if the model
+  // said nothing.
+  string why = 2;
+}
+
+message GetExplainedAdviceRequest {}
+
+message GetExplainedAdviceResponse {
+  // Not set if there is none, or if the advice is another one by now.
+  ExplainedAdvice explained = 1;
+}
+
+message ExplainAdviceRequest {}
+
+message ExplainAdviceResponse {
+  ExplainedAdvice explained = 1;
+  // What it cost, in millionths of a dollar.
+  int64 cost = 2;
 }
 
 // QuestionKind is what somebody clicked.

@@ -8,6 +8,8 @@ It is not the same as an [alert](monitoring.md#alerts). An alert says that somet
 - **Soon**: do it this week.
 - **Better**: nothing is wrong, and it could be better.
 
+Where you have set up [an AI](assistant.md#advice-in-order), it can put the list in order, and say what hangs together.
+
 **Not for us** takes an entry off the list for everybody, for a year or until it gets worse. Write down why, for whoever asks next year.
 
 ## What it looks at

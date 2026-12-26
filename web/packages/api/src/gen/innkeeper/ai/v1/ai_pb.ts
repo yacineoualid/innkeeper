@@ -17,7 +17,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file innkeeper/ai/v1/ai.proto.
  */
 export const file_innkeeper_ai_v1_ai: GenFile = /*@__PURE__*/
-  fileDesc("Chhpbm5rZWVwZXIvYWkvdjEvYWkucHJvdG8SD2lubmtlZXBlci5haS52MSKjAQoCQWkSMAoIcHJvdmlkZXIYASABKA4yHi5pbm5rZWVwZXIuc2V0dXAudjEuQWlQcm92aWRlchINCgVyZWFkeRgCIAEoCBIPCgdtaXNzaW5nGAMgASgJEg0KBW1vZGVsGAQgASgJEi0KCHNldHRpbmdzGAUgASgLMhsuaW5ua2VlcGVyLmFpLnYxLkFpU2V0dGluZ3MSDQoFc3BlbnQYBiABKAMiZAoKQWlTZXR0aW5ncxITCgtpbnB1dF9wcmljZRgBIAEoAxIUCgxvdXRwdXRfcHJpY2UYAiABKAMSFgoObW9udGhseV9idWRnZXQYAyABKAMSEwoLc2VuZF9wZW9wbGUYBCABKAgiDgoMR2V0QWlSZXF1ZXN0IjAKDUdldEFpUmVzcG9uc2USHwoCYWkYASABKAsyEy5pbm5rZWVwZXIuYWkudjEuQWkiTAoMU2V0QWlSZXF1ZXN0Eg0KBW1vZGVsGAEgASgJEi0KCHNldHRpbmdzGAIgASgLMhsuaW5ua2VlcGVyLmFpLnYxLkFpU2V0dGluZ3MiMAoNU2V0QWlSZXNwb25zZRIfCgJhaRgBIAEoCzITLmlubmtlZXBlci5haS52MS5BaSITChFMaXN0TW9kZWxzUmVxdWVzdCI+ChJMaXN0TW9kZWxzUmVzcG9uc2USKAoGbW9kZWxzGAEgAygLMhguaW5ua2VlcGVyLmFpLnYxLkFpTW9kZWwiTgoHQWlNb2RlbBIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEikKBXNpbmNlGAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCIOCgxUcnlBaVJlcXVlc3QiQwoNVHJ5QWlSZXNwb25zZRIOCgZhbnN3ZXIYASABKAkSFAoMbWlsbGlzZWNvbmRzGAIgASgNEgwKBGNvc3QYAyABKAMiNwoKQXNrUmVxdWVzdBIXCg9jb252ZXJzYXRpb25faWQYASABKAkSEAoIcXVlc3Rpb24YAiABKAki0QEKC0Fza1Jlc3BvbnNlEioKBWJlZ3VuGAEgASgLMhkuaW5ua2VlcGVyLmFpLnYxLkFza0JlZ3VuSAASDgoEdGV4dBgCIAEoCUgAEioKBWxvb2tzGAMgASgLMhkuaW5ua2VlcGVyLmFpLnYxLkFza0xvb2tzSAASJgoDc2F3GAQgASgLMhcuaW5ua2VlcGVyLmFpLnYxLkFza1Nhd0gAEioKBWVuZGVkGAUgASgLMhkuaW5ua2VlcGVyLmFpLnYxLkFza0VuZGVkSABCBgoEcGFydCI4CghBc2tCZWd1bhIXCg9jb252ZXJzYXRpb25faWQYASABKAkSEwoLcXVlc3Rpb25faWQYAiABKAkiJQoIQXNrTG9va3MSCgoCaWQYASABKAkSDQoFdGl0bGUYAiABKAkiMgoGQXNrU2F3EgoKAmlkGAEgASgJEg4KBmZhaWxlZBgCIAEoCBIMCgR0ZXh0GAMgASgJIicKCEFza0VuZGVkEgwKBGNvc3QYASABKAMSDQoFc3BlbnQYAiABKAMi6wIKCFF1ZXN0aW9uEgoKAmlkGAEgASgJEisKBGtpbmQYAiABKA4yHS5pbm5rZWVwZXIuYWkudjEuUXVlc3Rpb25LaW5kEi0KBXN0YXRlGAMgASgOMh4uaW5ua2VlcGVyLmFpLnYxLlF1ZXN0aW9uU3RhdGUSJgoCYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEgoKAmJ5GAUgASgJEjAKCHByb3ZpZGVyGAYgASgOMh4uaW5ua2VlcGVyLnNldHVwLnYxLkFpUHJvdmlkZXISDQoFbW9kZWwYByABKAkSDQoFYWJvdXQYCCABKAkSDgoGcm91bmRzGAkgASgNEhMKC3Rva2Vuc19yZWFkGAogASgDEhYKDnRva2Vuc193cml0dGVuGAsgASgDEgwKBGNvc3QYDCABKAMSDwoHcHJvYmxlbRgNIAEoCRIXCg9jb252ZXJzYXRpb25faWQYDiABKAkiKQoUTGlzdFF1ZXN0aW9uc1JlcXVlc3QSEQoJYmVmb3JlX2lkGAEgASgJIlMKFUxpc3RRdWVzdGlvbnNSZXNwb25zZRIsCglxdWVzdGlvbnMYASADKAsyGS5pbm5rZWVwZXIuYWkudjEuUXVlc3Rpb24SDAoEbW9yZRgCIAEoCCIhChNSZWFkUXVlc3Rpb25SZXF1ZXN0EgoKAmlkGAEgASgJInEKFFJlYWRRdWVzdGlvblJlc3BvbnNlEisKCHF1ZXN0aW9uGAEgASgLMhkuaW5ua2VlcGVyLmFpLnYxLlF1ZXN0aW9uEiwKCGV4Y2hhbmdlGAIgAygLMhouaW5ua2VlcGVyLmFpLnYxLkV4Y2hhbmdlZCLLAQoJRXhjaGFuZ2VkEi0KBGtpbmQYASABKA4yHy5pbm5rZWVwZXIuYWkudjEuRXhjaGFuZ2VkLktpbmQSDQoFdGl0bGUYAiABKAkSDAoEdGV4dBgDIAEoCSJyCgRLaW5kEhQKEEtJTkRfVU5TUEVDSUZJRUQQABISCg5LSU5EX0JFR0lOTklORxABEhEKDUtJTkRfUVVFU1RJT04QAhINCglLSU5EX0xPT0sQAxINCglLSU5EX1NFRU4QBBIPCgtLSU5EX0FOU1dFUhAFKnoKDFF1ZXN0aW9uS2luZBIdChlRVUVTVElPTl9LSU5EX1VOU1BFQ0lGSUVEEAASFQoRUVVFU1RJT05fS0lORF9UUlkQARIaChZRVUVTVElPTl9LSU5EX1FVRVNUSU9OEAISGAoUUVVFU1RJT05fS0lORF9BRFZJQ0UQAyqAAQoNUXVlc3Rpb25TdGF0ZRIeChpRVUVTVElPTl9TVEFURV9VTlNQRUNJRklFRBAAEhcKE1FVRVNUSU9OX1NUQVRFX09QRU4QARIbChdRVUVTVElPTl9TVEFURV9BTlNXRVJFRBACEhkKFVFVRVNUSU9OX1NUQVRFX0ZBSUxFRBADMr8FCglBaVNlcnZpY2USVQoFR2V0QWkSHS5pbm5rZWVwZXIuYWkudjEuR2V0QWlSZXF1ZXN0Gh4uaW5ua2VlcGVyLmFpLnYxLkdldEFpUmVzcG9uc2UiDZACAdLzGAZhaS51c2USXwoFU2V0QWkSHS5pbm5rZWVwZXIuYWkudjEuU2V0QWlSZXF1ZXN0Gh4uaW5ua2VlcGVyLmFpLnYxLlNldEFpUmVzcG9uc2UiF9LzGA9zZXR0aW5ncy5tYW5hZ2XY8xgBEmoKCkxpc3RNb2RlbHMSIi5pbm5rZWVwZXIuYWkudjEuTGlzdE1vZGVsc1JlcXVlc3QaIy5pbm5rZWVwZXIuYWkudjEuTGlzdE1vZGVsc1Jlc3BvbnNlIhPS8xgPc2V0dGluZ3MubWFuYWdlElsKBVRyeUFpEh0uaW5ua2VlcGVyLmFpLnYxLlRyeUFpUmVxdWVzdBoeLmlubmtlZXBlci5haS52MS5UcnlBaVJlc3BvbnNlIhPS8xgPc2V0dGluZ3MubWFuYWdlEk4KA0FzaxIbLmlubmtlZXBlci5haS52MS5Bc2tSZXF1ZXN0GhwuaW5ua2VlcGVyLmFpLnYxLkFza1Jlc3BvbnNlIgrS8xgGYWkudXNlMAEScQoNTGlzdFF1ZXN0aW9ucxIlLmlubmtlZXBlci5haS52MS5MaXN0UXVlc3Rpb25zUmVxdWVzdBomLmlubmtlZXBlci5haS52MS5MaXN0UXVlc3Rpb25zUmVzcG9uc2UiEZACAdLzGAphdWRpdC5yZWFkEm4KDFJlYWRRdWVzdGlvbhIkLmlubmtlZXBlci5haS52MS5SZWFkUXVlc3Rpb25SZXF1ZXN0GiUuaW5ua2VlcGVyLmFpLnYxLlJlYWRRdWVzdGlvblJlc3BvbnNlIhGQAgHS8xgKYXVkaXQucmVhZEK7AQoTY29tLmlubmtlZXBlci5haS52MUIHQWlQcm90b1ABWj1naXRodWIuY29tL3lhY2luZW91YWxpZC9pbm5rZWVwZXIvZ2VuL2dvL2lubmtlZXBlci9haS92MTthaXYxogIDSUFYqgIPSW5ua2VlcGVyLkFpLlYxygIPSW5ua2VlcGVyXEFpXFYx4gIbSW5ua2VlcGVyXEFpXFYxXEdQQk1ldGFkYXRh6gIRSW5ua2VlcGVyOjpBaTo6VjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_innkeeper_options_v1_options, file_innkeeper_setup_v1_setup]);
+  fileDesc("Chhpbm5rZWVwZXIvYWkvdjEvYWkucHJvdG8SD2lubmtlZXBlci5haS52MSKjAQoCQWkSMAoIcHJvdmlkZXIYASABKA4yHi5pbm5rZWVwZXIuc2V0dXAudjEuQWlQcm92aWRlchINCgVyZWFkeRgCIAEoCBIPCgdtaXNzaW5nGAMgASgJEg0KBW1vZGVsGAQgASgJEi0KCHNldHRpbmdzGAUgASgLMhsuaW5ua2VlcGVyLmFpLnYxLkFpU2V0dGluZ3MSDQoFc3BlbnQYBiABKAMiZAoKQWlTZXR0aW5ncxITCgtpbnB1dF9wcmljZRgBIAEoAxIUCgxvdXRwdXRfcHJpY2UYAiABKAMSFgoObW9udGhseV9idWRnZXQYAyABKAMSEwoLc2VuZF9wZW9wbGUYBCABKAgiDgoMR2V0QWlSZXF1ZXN0IjAKDUdldEFpUmVzcG9uc2USHwoCYWkYASABKAsyEy5pbm5rZWVwZXIuYWkudjEuQWkiTAoMU2V0QWlSZXF1ZXN0Eg0KBW1vZGVsGAEgASgJEi0KCHNldHRpbmdzGAIgASgLMhsuaW5ua2VlcGVyLmFpLnYxLkFpU2V0dGluZ3MiMAoNU2V0QWlSZXNwb25zZRIfCgJhaRgBIAEoCzITLmlubmtlZXBlci5haS52MS5BaSITChFMaXN0TW9kZWxzUmVxdWVzdCI+ChJMaXN0TW9kZWxzUmVzcG9uc2USKAoGbW9kZWxzGAEgAygLMhguaW5ua2VlcGVyLmFpLnYxLkFpTW9kZWwiTgoHQWlNb2RlbBIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEikKBXNpbmNlGAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCIOCgxUcnlBaVJlcXVlc3QiQwoNVHJ5QWlSZXNwb25zZRIOCgZhbnN3ZXIYASABKAkSFAoMbWlsbGlzZWNvbmRzGAIgASgNEgwKBGNvc3QYAyABKAMiNwoKQXNrUmVxdWVzdBIXCg9jb252ZXJzYXRpb25faWQYASABKAkSEAoIcXVlc3Rpb24YAiABKAki0QEKC0Fza1Jlc3BvbnNlEioKBWJlZ3VuGAEgASgLMhkuaW5ua2VlcGVyLmFpLnYxLkFza0JlZ3VuSAASDgoEdGV4dBgCIAEoCUgAEioKBWxvb2tzGAMgASgLMhkuaW5ua2VlcGVyLmFpLnYxLkFza0xvb2tzSAASJgoDc2F3GAQgASgLMhcuaW5ua2VlcGVyLmFpLnYxLkFza1Nhd0gAEioKBWVuZGVkGAUgASgLMhkuaW5ua2VlcGVyLmFpLnYxLkFza0VuZGVkSABCBgoEcGFydCI4CghBc2tCZWd1bhIXCg9jb252ZXJzYXRpb25faWQYASABKAkSEwoLcXVlc3Rpb25faWQYAiABKAkiJQoIQXNrTG9va3MSCgoCaWQYASABKAkSDQoFdGl0bGUYAiABKAkiMgoGQXNrU2F3EgoKAmlkGAEgASgJEg4KBmZhaWxlZBgCIAEoCBIMCgR0ZXh0GAMgASgJIicKCEFza0VuZGVkEgwKBGNvc3QYASABKAMSDQoFc3BlbnQYAiABKAMiiwEKD0V4cGxhaW5lZEFkdmljZRIPCgdzdW1tYXJ5GAEgASgJEjAKB2VudHJpZXMYAiADKAsyHy5pbm5rZWVwZXIuYWkudjEuRXhwbGFpbmVkRW50cnkSJgoCYXQYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg0KBW1vZGVsGAQgASgJIjAKDkV4cGxhaW5lZEVudHJ5EhEKCWFkdmljZV9pZBgBIAEoCRILCgN3aHkYAiABKAkiGwoZR2V0RXhwbGFpbmVkQWR2aWNlUmVxdWVzdCJRChpHZXRFeHBsYWluZWRBZHZpY2VSZXNwb25zZRIzCglleHBsYWluZWQYASABKAsyIC5pbm5rZWVwZXIuYWkudjEuRXhwbGFpbmVkQWR2aWNlIhYKFEV4cGxhaW5BZHZpY2VSZXF1ZXN0IloKFUV4cGxhaW5BZHZpY2VSZXNwb25zZRIzCglleHBsYWluZWQYASABKAsyIC5pbm5rZWVwZXIuYWkudjEuRXhwbGFpbmVkQWR2aWNlEgwKBGNvc3QYAiABKAMi6wIKCFF1ZXN0aW9uEgoKAmlkGAEgASgJEisKBGtpbmQYAiABKA4yHS5pbm5rZWVwZXIuYWkudjEuUXVlc3Rpb25LaW5kEi0KBXN0YXRlGAMgASgOMh4uaW5ua2VlcGVyLmFpLnYxLlF1ZXN0aW9uU3RhdGUSJgoCYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEgoKAmJ5GAUgASgJEjAKCHByb3ZpZGVyGAYgASgOMh4uaW5ua2VlcGVyLnNldHVwLnYxLkFpUHJvdmlkZXISDQoFbW9kZWwYByABKAkSDQoFYWJvdXQYCCABKAkSDgoGcm91bmRzGAkgASgNEhMKC3Rva2Vuc19yZWFkGAogASgDEhYKDnRva2Vuc193cml0dGVuGAsgASgDEgwKBGNvc3QYDCABKAMSDwoHcHJvYmxlbRgNIAEoCRIXCg9jb252ZXJzYXRpb25faWQYDiABKAkiKQoUTGlzdFF1ZXN0aW9uc1JlcXVlc3QSEQoJYmVmb3JlX2lkGAEgASgJIlMKFUxpc3RRdWVzdGlvbnNSZXNwb25zZRIsCglxdWVzdGlvbnMYASADKAsyGS5pbm5rZWVwZXIuYWkudjEuUXVlc3Rpb24SDAoEbW9yZRgCIAEoCCIhChNSZWFkUXVlc3Rpb25SZXF1ZXN0EgoKAmlkGAEgASgJInEKFFJlYWRRdWVzdGlvblJlc3BvbnNlEisKCHF1ZXN0aW9uGAEgASgLMhkuaW5ua2VlcGVyLmFpLnYxLlF1ZXN0aW9uEiwKCGV4Y2hhbmdlGAIgAygLMhouaW5ua2VlcGVyLmFpLnYxLkV4Y2hhbmdlZCLLAQoJRXhjaGFuZ2VkEi0KBGtpbmQYASABKA4yHy5pbm5rZWVwZXIuYWkudjEuRXhjaGFuZ2VkLktpbmQSDQoFdGl0bGUYAiABKAkSDAoEdGV4dBgDIAEoCSJyCgRLaW5kEhQKEEtJTkRfVU5TUEVDSUZJRUQQABISCg5LSU5EX0JFR0lOTklORxABEhEKDUtJTkRfUVVFU1RJT04QAhINCglLSU5EX0xPT0sQAxINCglLSU5EX1NFRU4QBBIPCgtLSU5EX0FOU1dFUhAFKnoKDFF1ZXN0aW9uS2luZBIdChlRVUVTVElPTl9LSU5EX1VOU1BFQ0lGSUVEEAASFQoRUVVFU1RJT05fS0lORF9UUlkQARIaChZRVUVTVElPTl9LSU5EX1FVRVNUSU9OEAISGAoUUVVFU1RJT05fS0lORF9BRFZJQ0UQAyqAAQoNUXVlc3Rpb25TdGF0ZRIeChpRVUVTVElPTl9TVEFURV9VTlNQRUNJRklFRBAAEhcKE1FVRVNUSU9OX1NUQVRFX09QRU4QARIbChdRVUVTVElPTl9TVEFURV9BTlNXRVJFRBACEhkKFVFVRVNUSU9OX1NUQVRFX0ZBSUxFRBADMqkHCglBaVNlcnZpY2USVQoFR2V0QWkSHS5pbm5rZWVwZXIuYWkudjEuR2V0QWlSZXF1ZXN0Gh4uaW5ua2VlcGVyLmFpLnYxLkdldEFpUmVzcG9uc2UiDZACAdLzGAZhaS51c2USXwoFU2V0QWkSHS5pbm5rZWVwZXIuYWkudjEuU2V0QWlSZXF1ZXN0Gh4uaW5ua2VlcGVyLmFpLnYxLlNldEFpUmVzcG9uc2UiF9LzGA9zZXR0aW5ncy5tYW5hZ2XY8xgBEmoKCkxpc3RNb2RlbHMSIi5pbm5rZWVwZXIuYWkudjEuTGlzdE1vZGVsc1JlcXVlc3QaIy5pbm5rZWVwZXIuYWkudjEuTGlzdE1vZGVsc1Jlc3BvbnNlIhPS8xgPc2V0dGluZ3MubWFuYWdlElsKBVRyeUFpEh0uaW5ua2VlcGVyLmFpLnYxLlRyeUFpUmVxdWVzdBoeLmlubmtlZXBlci5haS52MS5UcnlBaVJlc3BvbnNlIhPS8xgPc2V0dGluZ3MubWFuYWdlEk4KA0FzaxIbLmlubmtlZXBlci5haS52MS5Bc2tSZXF1ZXN0GhwuaW5ua2VlcGVyLmFpLnYxLkFza1Jlc3BvbnNlIgrS8xgGYWkudXNlMAESfAoSR2V0RXhwbGFpbmVkQWR2aWNlEiouaW5ua2VlcGVyLmFpLnYxLkdldEV4cGxhaW5lZEFkdmljZVJlcXVlc3QaKy5pbm5rZWVwZXIuYWkudjEuR2V0RXhwbGFpbmVkQWR2aWNlUmVzcG9uc2UiDZACAdLzGAZhaS51c2USagoNRXhwbGFpbkFkdmljZRIlLmlubmtlZXBlci5haS52MS5FeHBsYWluQWR2aWNlUmVxdWVzdBomLmlubmtlZXBlci5haS52MS5FeHBsYWluQWR2aWNlUmVzcG9uc2UiCtLzGAZhaS51c2UScQoNTGlzdFF1ZXN0aW9ucxIlLmlubmtlZXBlci5haS52MS5MaXN0UXVlc3Rpb25zUmVxdWVzdBomLmlubmtlZXBlci5haS52MS5MaXN0UXVlc3Rpb25zUmVzcG9uc2UiEZACAdLzGAphdWRpdC5yZWFkEm4KDFJlYWRRdWVzdGlvbhIkLmlubmtlZXBlci5haS52MS5SZWFkUXVlc3Rpb25SZXF1ZXN0GiUuaW5ua2VlcGVyLmFpLnYxLlJlYWRRdWVzdGlvblJlc3BvbnNlIhGQAgHS8xgKYXVkaXQucmVhZEK7AQoTY29tLmlubmtlZXBlci5haS52MUIHQWlQcm90b1ABWj1naXRodWIuY29tL3lhY2luZW91YWxpZC9pbm5rZWVwZXIvZ2VuL2dvL2lubmtlZXBlci9haS92MTthaXYxogIDSUFYqgIPSW5ua2VlcGVyLkFpLlYxygIPSW5ua2VlcGVyXEFpXFYx4gIbSW5ua2VlcGVyXEFpXFYxXEdQQk1ldGFkYXRh6gIRSW5ua2VlcGVyOjpBaTo6VjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_innkeeper_options_v1_options, file_innkeeper_setup_v1_setup]);
 
 /**
  * Ai is how it is with AI here. Amounts of money are in millionths of a dollar.
@@ -472,6 +472,140 @@ export const AskEndedSchema: GenMessage<AskEnded> = /*@__PURE__*/
   messageDesc(file_innkeeper_ai_v1_ai, 16);
 
 /**
+ * ExplainedAdvice is the console's advice in the order in which a model would go about it.
+ *
+ * @generated from message innkeeper.ai.v1.ExplainedAdvice
+ */
+export type ExplainedAdvice = Message<"innkeeper.ai.v1.ExplainedAdvice"> & {
+  /**
+   * How it is altogether, in a few sentences.
+   *
+   * @generated from field: string summary = 1;
+   */
+  summary: string;
+
+  /**
+   * All entries that are not put away, the first one first.
+   *
+   * @generated from field: repeated innkeeper.ai.v1.ExplainedEntry entries = 2;
+   */
+  entries: ExplainedEntry[];
+
+  /**
+   * @generated from field: google.protobuf.Timestamp at = 3;
+   */
+  at?: Timestamp | undefined;
+
+  /**
+   * @generated from field: string model = 4;
+   */
+  model: string;
+};
+
+/**
+ * Describes the message innkeeper.ai.v1.ExplainedAdvice.
+ * Use `create(ExplainedAdviceSchema)` to create a new message.
+ */
+export const ExplainedAdviceSchema: GenMessage<ExplainedAdvice> = /*@__PURE__*/
+  messageDesc(file_innkeeper_ai_v1_ai, 17);
+
+/**
+ * @generated from message innkeeper.ai.v1.ExplainedEntry
+ */
+export type ExplainedEntry = Message<"innkeeper.ai.v1.ExplainedEntry"> & {
+  /**
+   * The entry's ID, as innkeeper.advice.v1.Advice has it.
+   *
+   * @generated from field: string advice_id = 1;
+   */
+  adviceId: string;
+
+  /**
+   * Why it comes where it does, and what is particular about it here; empty if the model
+   * said nothing.
+   *
+   * @generated from field: string why = 2;
+   */
+  why: string;
+};
+
+/**
+ * Describes the message innkeeper.ai.v1.ExplainedEntry.
+ * Use `create(ExplainedEntrySchema)` to create a new message.
+ */
+export const ExplainedEntrySchema: GenMessage<ExplainedEntry> = /*@__PURE__*/
+  messageDesc(file_innkeeper_ai_v1_ai, 18);
+
+/**
+ * @generated from message innkeeper.ai.v1.GetExplainedAdviceRequest
+ */
+export type GetExplainedAdviceRequest = Message<"innkeeper.ai.v1.GetExplainedAdviceRequest"> & {
+};
+
+/**
+ * Describes the message innkeeper.ai.v1.GetExplainedAdviceRequest.
+ * Use `create(GetExplainedAdviceRequestSchema)` to create a new message.
+ */
+export const GetExplainedAdviceRequestSchema: GenMessage<GetExplainedAdviceRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_ai_v1_ai, 19);
+
+/**
+ * @generated from message innkeeper.ai.v1.GetExplainedAdviceResponse
+ */
+export type GetExplainedAdviceResponse = Message<"innkeeper.ai.v1.GetExplainedAdviceResponse"> & {
+  /**
+   * Not set if there is none, or if the advice is another one by now.
+   *
+   * @generated from field: innkeeper.ai.v1.ExplainedAdvice explained = 1;
+   */
+  explained?: ExplainedAdvice | undefined;
+};
+
+/**
+ * Describes the message innkeeper.ai.v1.GetExplainedAdviceResponse.
+ * Use `create(GetExplainedAdviceResponseSchema)` to create a new message.
+ */
+export const GetExplainedAdviceResponseSchema: GenMessage<GetExplainedAdviceResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_ai_v1_ai, 20);
+
+/**
+ * @generated from message innkeeper.ai.v1.ExplainAdviceRequest
+ */
+export type ExplainAdviceRequest = Message<"innkeeper.ai.v1.ExplainAdviceRequest"> & {
+};
+
+/**
+ * Describes the message innkeeper.ai.v1.ExplainAdviceRequest.
+ * Use `create(ExplainAdviceRequestSchema)` to create a new message.
+ */
+export const ExplainAdviceRequestSchema: GenMessage<ExplainAdviceRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_ai_v1_ai, 21);
+
+/**
+ * @generated from message innkeeper.ai.v1.ExplainAdviceResponse
+ */
+export type ExplainAdviceResponse = Message<"innkeeper.ai.v1.ExplainAdviceResponse"> & {
+  /**
+   * @generated from field: innkeeper.ai.v1.ExplainedAdvice explained = 1;
+   */
+  explained?: ExplainedAdvice | undefined;
+
+  /**
+   * What it cost, in millionths of a dollar.
+   *
+   * @generated from field: int64 cost = 2;
+   */
+  cost: bigint;
+};
+
+/**
+ * Describes the message innkeeper.ai.v1.ExplainAdviceResponse.
+ * Use `create(ExplainAdviceResponseSchema)` to create a new message.
+ */
+export const ExplainAdviceResponseSchema: GenMessage<ExplainAdviceResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_ai_v1_ai, 22);
+
+/**
  * Question is something that a model was asked.
  *
  * @generated from message innkeeper.ai.v1.Question
@@ -565,7 +699,7 @@ export type Question = Message<"innkeeper.ai.v1.Question"> & {
  * Use `create(QuestionSchema)` to create a new message.
  */
 export const QuestionSchema: GenMessage<Question> = /*@__PURE__*/
-  messageDesc(file_innkeeper_ai_v1_ai, 17);
+  messageDesc(file_innkeeper_ai_v1_ai, 23);
 
 /**
  * @generated from message innkeeper.ai.v1.ListQuestionsRequest
@@ -584,7 +718,7 @@ export type ListQuestionsRequest = Message<"innkeeper.ai.v1.ListQuestionsRequest
  * Use `create(ListQuestionsRequestSchema)` to create a new message.
  */
 export const ListQuestionsRequestSchema: GenMessage<ListQuestionsRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_ai_v1_ai, 18);
+  messageDesc(file_innkeeper_ai_v1_ai, 24);
 
 /**
  * @generated from message innkeeper.ai.v1.ListQuestionsResponse
@@ -608,7 +742,7 @@ export type ListQuestionsResponse = Message<"innkeeper.ai.v1.ListQuestionsRespon
  * Use `create(ListQuestionsResponseSchema)` to create a new message.
  */
 export const ListQuestionsResponseSchema: GenMessage<ListQuestionsResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_ai_v1_ai, 19);
+  messageDesc(file_innkeeper_ai_v1_ai, 25);
 
 /**
  * @generated from message innkeeper.ai.v1.ReadQuestionRequest
@@ -625,7 +759,7 @@ export type ReadQuestionRequest = Message<"innkeeper.ai.v1.ReadQuestionRequest">
  * Use `create(ReadQuestionRequestSchema)` to create a new message.
  */
 export const ReadQuestionRequestSchema: GenMessage<ReadQuestionRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_ai_v1_ai, 20);
+  messageDesc(file_innkeeper_ai_v1_ai, 26);
 
 /**
  * @generated from message innkeeper.ai.v1.ReadQuestionResponse
@@ -649,7 +783,7 @@ export type ReadQuestionResponse = Message<"innkeeper.ai.v1.ReadQuestionResponse
  * Use `create(ReadQuestionResponseSchema)` to create a new message.
  */
 export const ReadQuestionResponseSchema: GenMessage<ReadQuestionResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_ai_v1_ai, 21);
+  messageDesc(file_innkeeper_ai_v1_ai, 27);
 
 /**
  * Exchanged is a piece of what went to the provider, or came from there.
@@ -680,7 +814,7 @@ export type Exchanged = Message<"innkeeper.ai.v1.Exchanged"> & {
  * Use `create(ExchangedSchema)` to create a new message.
  */
 export const ExchangedSchema: GenMessage<Exchanged> = /*@__PURE__*/
-  messageDesc(file_innkeeper_ai_v1_ai, 22);
+  messageDesc(file_innkeeper_ai_v1_ai, 28);
 
 /**
  * @generated from enum innkeeper.ai.v1.Exchanged.Kind
@@ -725,7 +859,7 @@ export enum Exchanged_Kind {
  * Describes the enum innkeeper.ai.v1.Exchanged.Kind.
  */
 export const Exchanged_KindSchema: GenEnum<Exchanged_Kind> = /*@__PURE__*/
-  enumDesc(file_innkeeper_ai_v1_ai, 22, 0);
+  enumDesc(file_innkeeper_ai_v1_ai, 28, 0);
 
 /**
  * QuestionKind is what somebody clicked.
@@ -854,6 +988,28 @@ export const AiService: GenService<{
     methodKind: "server_streaming";
     input: typeof AskRequestSchema;
     output: typeof AskResponseSchema;
+  },
+  /**
+   * GetExplainedAdvice returns the last explanation of the console's advice, if the advice
+   * is still the same.
+   *
+   * @generated from rpc innkeeper.ai.v1.AiService.GetExplainedAdvice
+   */
+  getExplainedAdvice: {
+    methodKind: "unary";
+    input: typeof GetExplainedAdviceRequestSchema;
+    output: typeof GetExplainedAdviceResponseSchema;
+  },
+  /**
+   * ExplainAdvice has the model put the console's advice in order, and say why. It cannot
+   * add anything to it.
+   *
+   * @generated from rpc innkeeper.ai.v1.AiService.ExplainAdvice
+   */
+  explainAdvice: {
+    methodKind: "unary";
+    input: typeof ExplainAdviceRequestSchema;
+    output: typeof ExplainAdviceResponseSchema;
   },
   /**
    * ListQuestions lists what was asked in the last 90 days.
