@@ -2495,7 +2495,13 @@ test("takes, keeps and sends mail, and no more than it should", async () => {
     const problems: string[] = [];
     tab.on("console", (m) => m.type() === "error" && problems.push(m.text()));
     await tab.waitForURL(/_task=mail/, { timeout: 30_000 });
-    await tab.getByRole("button", { name: "Compose" }).click();
+    // A click before Roundcube's script is ready does nothing.
+    await expect(async () => {
+      if (!/_action=compose/.test(tab.url())) {
+        await tab.getByRole("button", { name: "Compose" }).click({ timeout: 5_000 });
+      }
+      await expect(tab).toHaveURL(/_action=compose/, { timeout: 5_000 });
+    }).toPass({ timeout: 60_000 });
     // Roundcube puts a field without a name over the one that has the label.
     await tab.locator("#compose_to li.input input").fill("olga@far.iktest,");
     await tab.getByRole("textbox", { name: "Subject" }).fill("from webmail");
