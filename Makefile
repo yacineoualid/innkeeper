@@ -132,7 +132,7 @@ exit-check: ## Run the exit check against a new server (IK_SETUP_URL; see docs/t
 	cd web && $(PNPM) --filter @innkeeper/e2e exit
 
 .PHONY: host-check
-host-check: ## Run P2's exit check against a new server: its first customer (IK_SETUP_URL; see docs/testing.md)
+host-check: ## Run P2's exit check against a new server: a customer, and 200 projects (IK_SETUP_URL; see docs/testing.md)
 	cd web && $(PNPM) --filter @innkeeper/e2e host
 
 .PHONY: lint

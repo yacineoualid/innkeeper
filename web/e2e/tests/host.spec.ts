@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { execSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
 import { accept, confirmed, firstAdministrator, wizard } from "../lib/newcomer.ts";
@@ -10,11 +11,20 @@ import { canCheckSystem, systemCheck, systemCheckFor } from "../lib/system.ts";
 
 // The exit check of P2 (docs/p2-plan.md, ADR-0043): a new server gets its first customer,
 // who has a site and mail on a domain of their own, as the guide has it
-// (docs/admin/first-customer.md). It needs a new server of its own, and its
+// (docs/admin/first-customer.md). Then it gets two hundred projects, some of which behave
+// badly, and the pages of the others stay fast. It needs a new server of its own, and its
 // setup link.
 
 const customer = { name: "Annas Bakery", project: "bakery", domain: "moved.iktest", site: "web" };
 const anna = { name: "Anna Example", email: "anna@bakery.example" };
+
+const count = settings.crowd;
+const bad = Math.max(5, Math.round(count / 10));
+
+/** test/server/crowd.sh on the server. */
+function crowd(...args: (string | number)[]) {
+  execSync([settings.crowdCheck, ...args].join(" "), { stdio: "inherit", timeout: 25 * 60_000 });
+}
 
 /** Calls the API as the panel does, in its session. */
 async function call<T>(page: Page, method: string, request: unknown): Promise<T> {
@@ -30,6 +40,13 @@ async function call<T>(page: Page, method: string, request: unknown): Promise<T>
     },
     [method, JSON.stringify(request)] as const,
   ) as Promise<T>;
+}
+
+/** How many of the things are in each state. */
+function states(list: { state?: string }[]): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const x of list) out[x.state ?? "?"] = (out[x.state ?? "?"] ?? 0) + 1;
+  return out;
 }
 
 /** The time that each part took. */
@@ -190,4 +207,90 @@ test("a new server has a customer, with a site and mail on their domain", async 
   ].join("\n");
   console.log(`\n${report}`);
   if (settings.exitReport) appendFileSync(settings.exitReport, `${report}\n`);
+});
+
+test(`the server has ${count} projects, ${bad} of which behave badly`, async () => {
+  test.skip(settings.crowdCheck === "", "IK_CROWD_CHECK is not set");
+  test.setTimeout(60 * 60_000);
+  crowd("crowd-names", count);
+
+  const begun = Date.now();
+  const since = () => `${((Date.now() - begun) / 1000).toFixed(0)} seconds`;
+  const projects: string[] = [];
+  // What a customer's project has.
+  const { plans = [] } = await call<{ plans?: { id: string; name: string }[] }>(
+    page,
+    "plan.v1.PlanService/ListPlans",
+    {},
+  );
+  const small = plans.find((p) => p.name === "Small");
+  const limits = { cpuPercent: 100, memoryBytes: String(1 << 30), processes: 100 };
+  const make = async (i: number) => {
+    const name = `crowd${String(i).padStart(3, "0")}`;
+    const made = await call<{ account: { id: string } }>(
+      page,
+      "hosting.v1.HostingService/CreateAccount",
+      { name, ...(small ? { planId: small.id } : { limits }) },
+    );
+    await call(page, "hosting.v1.SiteService/CreateSite", {
+      projectId: made.account.id,
+      name: "web",
+      kind: i % 5 === 0 ? "SITE_KIND_STATIC" : "SITE_KIND_PHP",
+      domain: `${name}.innkeeper.test`,
+    });
+    projects.push(made.account.id);
+  };
+  // Four at a time, as somebody who moves in with everything.
+  for (let i = 1; i <= count; i += 4) {
+    await Promise.all([0, 1, 2, 3].filter((n) => i + n <= count).map((n) => make(i + n)));
+  }
+  console.log(`${count} projects are asked for after ${since()}`);
+  await expect
+    .poll(
+      async () => {
+        const list = await call<{ accounts: { name: string; state?: string }[] }>(
+          page,
+          "hosting.v1.HostingService/ListAccounts",
+          {},
+        );
+        return states(list.accounts.filter((a) => a.name.startsWith("crowd")));
+      },
+      { timeout: 15 * 60_000, intervals: [5_000] },
+    )
+    .toEqual({ ACCOUNT_STATE_READY: count });
+  console.log(`they are ready after ${since()}`);
+  await expect
+    .poll(
+      async () => {
+        const all: { state?: string }[] = [];
+        for (const projectId of projects) {
+          const r = await call<{ sites: { state?: string }[] }>(
+            page,
+            "hosting.v1.SiteService/ListSites",
+            { projectId },
+          );
+          all.push(...r.sites);
+        }
+        return states(all);
+      },
+      { timeout: 10 * 60_000, intervals: [5_000] },
+    )
+    .toEqual({ SITE_STATE_READY: count });
+  console.log(`their sites are ready after ${since()}`);
+
+  // The staff's pages have all of them.
+  for (const [address, name] of [
+    ["/panel", `crowd${String(count).padStart(3, "0")}`],
+    ["/console/accounts", "crowd001"],
+    ["/console/advice", "Advice"],
+    ["/console", "Overview"],
+  ] as const) {
+    const t = Date.now();
+    await page.goto(address);
+    await expect(page.getByText(name).first()).toBeVisible({ timeout: 10_000 });
+    console.log(`${address} takes ${Date.now() - t} ms`);
+  }
+
+  crowd("crowd-pages", count);
+  crowd("crowd-rounds", count, bad);
 });

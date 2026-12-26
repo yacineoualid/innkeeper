@@ -36,6 +36,11 @@
  * - IK_QUOTA_CHECK: how to run test/server/quotas.sh as root on the server.
  * - IK_UPDATES: how to run test/server/updates.sh there, beside the releases of
  *   test/server/releases.sh. With it, the test installs these from the console.
+ *
+ * And for the check of a full server:
+ *
+ * - IK_CROWD_CHECK: how to run test/server/crowd.sh as root on the server.
+ * - IK_CROWD: how many projects it gets, 200 by default.
  */
 const setupURL = process.env.IK_SETUP_URL ?? "";
 
@@ -67,4 +72,6 @@ export const settings = {
   back: (process.env.IK_BACK ?? "").trim(),
   quotaCheck: (process.env.IK_QUOTA_CHECK ?? "").trim(),
   updates: (process.env.IK_UPDATES ?? "").trim(),
+  crowd: Number(process.env.IK_CROWD || 200),
+  crowdCheck: (process.env.IK_CROWD_CHECK ?? "").trim(),
 };

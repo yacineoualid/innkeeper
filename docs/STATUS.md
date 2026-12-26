@@ -485,6 +485,7 @@ For the owner besides, whenever it suits:
 - P2 slice 11, design: [ADR-0043](adr/0043-the-exit-check-of-p2-and-v0.2.md), **the exit check of P2, and v0.2**, with a trial of 200 projects on one server.
 - P2 slice 11, second pull request: **what was lost comes back**. A site or a domain that somebody removed can be put back for 30 days ([where everything comes back from](admin/backups.md#putting-something-back)). Backups to another server over SSH are no longer offered.
 - P2 slice 11, third pull request: **the first customer** ([guide](admin/first-customer.md)), and the check that goes the guide's way: from a new server to a customer with WordPress and mail on their own domain, whose mail passes SPF, DKIM and DMARC.
+- P2 slice 11, fourth pull request: **the full server**: 200 projects, 20 of which behave badly, on every change that matters.
 
 ## Next
 
