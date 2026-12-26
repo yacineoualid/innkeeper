@@ -562,6 +562,8 @@ message AgentRequest {
     ListMailQueueRequest list_mail_queue = 50;
     ChangeMailQueueRequest change_mail_queue = 51;
     ReadMailReportsRequest read_mail_reports = 52;
+    OpenMailboxRequest open_mailbox = 53;
+    CloseMailboxRequest close_mailbox = 54;
   }
 }
 
@@ -612,6 +614,8 @@ message AgentResponse {
     ListMailQueueResponse list_mail_queue = 50;
     ChangeMailQueueResponse change_mail_queue = 51;
     ReadMailReportsResponse read_mail_reports = 52;
+    OpenMailboxResponse open_mailbox = 53;
+    CloseMailboxResponse close_mailbox = 54;
   }
 }
 
@@ -1261,6 +1265,8 @@ message MailServerSpec {
   bool look_for_spam = 6;
   // The stops of this node's that somebody ended.
   repeated MailLetGo let_go = 7;
+  // Whether the domains have webmail (ADR-0039), which the node's web server runs.
+  bool webmail = 8;
 }
 
 // MailLetGo ends a stop.
@@ -2437,3 +2443,27 @@ message MailSource {
   // Those that the recipients' servers refused or put into Junk for it.
   uint64 refused = 6;
 }
+
+// OpenMailboxRequest has a mailbox opened in webmail without its password (ADR-0039,
+// decision 10).
+message OpenMailboxRequest {
+  // The project's Linux user name, and the mailbox's ID.
+  string account = 1;
+  string mailbox_id = 2;
+}
+
+message OpenMailboxResponse {
+  // Names what was opened, for CloseMailboxRequest.
+  string id = 1;
+  // Works once, at the sign-on page of the domain's webmail.
+  string ticket = 2;
+  google.protobuf.Timestamp ticket_expires_at = 3;
+  google.protobuf.Timestamp session_expires_at = 4;
+}
+
+// CloseMailboxRequest ends the access to a mailbox that was opened so, before its time.
+message CloseMailboxRequest {
+  string id = 1;
+}
+
+message CloseMailboxResponse {}

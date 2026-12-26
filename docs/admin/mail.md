@@ -42,6 +42,7 @@ Innkeeper looks every five minutes where the mail goes, and later every hour. **
 | DKIM | The key with which others check your signature. Innkeeper signs each message that leaves |
 | DMARC | What others do with mail that only says it is from you. Innkeeper's asks for nothing (`p=none`), and satisfies those that want one. When all your mail arrives well for some weeks, set one of your own with `p=quarantine`, and later `p=reject` |
 | `SRV`, `autoconfig` | Mail programs find the server by themselves |
+| `webmail` | [Webmail](#webmail) in the browser |
 
 Where the domain's DNS is here, Innkeeper keeps them by itself, and lists them under **Domains** as *Added for mail*. A record of your own always comes first.
 
@@ -69,6 +70,25 @@ Whoever wants one of their own can type it, from 12 characters on. Most mailboxe
 | Outlook, and all others | User name: the whole address. IMAP: the server's name, port 993. SMTP: the same name, port 465, with user name and password. Both with SSL/TLS |
 
 You can give the page `https://autoconfig.example.com/` to everybody with a mailbox. It asks for no password. For the older kind there is POP3 at port 995, and sending with STARTTLS at port 587. Nobody can sign in without encryption.
+
+### Webmail
+
+**`https://webmail.example.com/`** has the mail of everybody with a mailbox at `example.com`, in any browser. They sign in with their address and a password of the mailbox. Where the domain's DNS is here, there is nothing to do. If it is elsewhere, enter the record for `webmail` that the page shows. A site of your own with this name comes first, and there is no webmail for the domain then.
+
+**Open webmail** beside a mailbox opens it without its password, such as for a colleague who is ill. It is for the people of the project who may manage it, for 8 hours, and the audit log says who did it. The staff of a host can do so only in projects that belong to no customer.
+
+In webmail, under **Settings → Filters**:
+
+- **Filters** sort what comes in: into folders, marked as read, or into the bin. They run on the server, so they work while no program is open.
+- **Vacation** answers while somebody is away. Whoever writes gets one answer in three days. Lists, robots and what is in Junk get none.
+
+A filter cannot send messages on to somebody else. Make [an address](#addresses-that-lead-to-others) for that: there, Innkeeper sees to it that the next provider takes them.
+
+**Calendars** are not in it, and nobody can change their password there.
+
+After ten wrong passwords in five minutes, an address has to wait. The server's page says nothing about webmail unless something is wrong: `journalctl -t innkeeper-webmail` has who signed in.
+
+For the server: webmail is [Roundcube](https://roundcube.net), and Innkeeper downloads it with the first domain on a server that also has the role *Sites*. Each project has one of its own that runs, as a user who can do nothing else. Do not change its files, as Innkeeper writes them again. A new release of Roundcube comes with one of Innkeeper's.
 
 ## Addresses that lead to others
 

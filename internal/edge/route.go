@@ -122,7 +122,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request, next caddyht
 			c.Add(1)
 			defer c.Add(-1)
 			if s.redirect == "" && !s.freeSignIns {
-				done, wait := t.signIns.begin(r)
+				done, wait := t.signIns.begin(r, s.webmail)
 				if wait > 0 {
 					serveLimited(w, r, wait)
 					return nil

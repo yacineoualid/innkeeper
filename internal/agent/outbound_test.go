@@ -41,6 +41,10 @@ table inet innkeeper-outbound {
 	set sent { type uid; size 65535; flags dynamic; }
 	chain out {
 		type filter hook output priority filter; policy accept;
+		meta skuid 910000000-910099999 meta l4proto != tcp counter reject
+		meta skuid 910000000-910099999 oifname != "lo" counter reject with tcp reset
+		meta skuid 910000000-910099999 tcp dport != { 143, 4190, 10587 } counter reject with tcp reset
+		oifname "lo" tcp dport { 143, 4190, 10587 } meta skuid != { 0, 910000000-910099999 } counter reject with tcp reset
 		oifname "lo" accept
 		meta skuid @no_mail tcp dport 25 counter reject with tcp reset
 		ct state new meta skuid @few add @starts { meta skuid limit rate over 100/second burst 200 packets } counter drop

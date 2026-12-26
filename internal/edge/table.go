@@ -59,6 +59,8 @@ type site struct {
 	lock []byte
 	// freeSignIns leaves out the limit on failed sign-ins to WordPress.
 	freeSignIns bool
+	// webmail says that people sign in to their mail there.
+	webmail bool
 	// cache keeps the site's pages; nil if it does not.
 	cache *edgeapi.Cache
 	// places are the project's places with the backend; nil for no limit.
@@ -270,7 +272,7 @@ func (t *Table) Routes() []Route {
 func (s *site) route(host string) Route {
 	return Route{
 		Host: host, Backend: s.backend, Owner: s.owner, Home: s.home, Root: s.root, Redirect: s.redirect, Paths: s.paths,
-		Lock: hex.EncodeToString(s.lock), FreeSignIns: s.freeSignIns, Cache: s.cache, Places: s.places, Mail: s.mail,
+		Lock: hex.EncodeToString(s.lock), FreeSignIns: s.freeSignIns, Webmail: s.webmail, Cache: s.cache, Places: s.places, Mail: s.mail,
 	}
 }
 
@@ -283,7 +285,7 @@ func (t *Table) Replace(routes []Route) {
 	m, projects := make(map[string]*site, len(routes)), map[string]bool{}
 	for _, r := range routes {
 		h := normalise(r.Host)
-		s := &site{backend: r.Backend, owner: r.Owner, home: r.Home, root: r.Root, redirect: r.Redirect, freeSignIns: r.FreeSignIns, cache: r.Cache, places: r.Places, mail: r.Mail}
+		s := &site{backend: r.Backend, owner: r.Owner, home: r.Home, root: r.Root, redirect: r.Redirect, freeSignIns: r.FreeSignIns, webmail: r.Webmail, cache: r.Cache, places: r.Places, mail: r.Mail}
 		if r.Places != nil {
 			projects[r.Places.Project] = true
 		}

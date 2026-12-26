@@ -154,7 +154,7 @@ const hide = header + `/^Received: from .*[[:space:]]by ([^[:space:]]+ \(Postfix
 
 // masterConf is which of Postfix's programs run, and with what settings of their
 // own.
-func masterConf(lay layout) string {
+func masterConf(lay layout, webmail bool) string {
 	jail := "n"
 	if lay.chroot {
 		jail = "y"
@@ -181,6 +181,14 @@ func masterConf(lay layout) string {
 	own[2] = "smtpd_tls_security_level=may"
 	add("587", "inet", "n", "-", jail, "-", "-", "smtpd", append(own,
 		"smtpd_relay_restrictions=permit_mynetworks,permit_sasl_authenticated,reject")...)
+	if webmail {
+		// Webmail, which signs in as its visitor. The server needs no encryption to
+		// itself.
+		here := slices.Clone(signedIn)
+		here[2] = "smtpd_tls_security_level=none"
+		add("127.0.0.1:"+strconv.Itoa(post.WebmailSMTP), "inet", "n", "-", jail, "-", "-", "smtpd", append(here,
+			"smtpd_tls_auth_only=no", "smtpd_relay_restrictions=permit_sasl_authenticated,reject")...)
+	}
 	add("pickup", "unix", "n", "-", jail, "60", "1", "pickup")
 	add("cleanup", "unix", "n", "-", jail, "-", "0", "cleanup")
 	add("submitted", "unix", "n", "-", jail, "-", "0", "cleanup", "syslog_name=postfix/submission", "header_checks=regexp:"+hideFile)
@@ -224,6 +232,20 @@ func dovecotConf(s Settings, ipv6 bool) string {
 	for n := range post.MaxPasswords {
 		fmt.Fprintf(&passwords, "passdb {\n  driver = passwd-file\n  args = username_format=%%Lu %s%d\n}\n", passwordFile, n+1)
 	}
+	protocols, imapPort, webmail := "imap pop3 lmtp", 0, ""
+	if s.Webmail {
+		protocols, imapPort = "imap pop3 lmtp sieve", post.WebmailIMAP
+		// Those that the panel made, to open a mailbox without its own.
+		passwords.WriteString("passdb {\n  driver = passwd-file\n  args = username_format=%Lu " + openedPasswords + "\n}\n")
+		webmail = `# Webmail changes a mailbox's rules by it (ADR-0039). Nobody else reaches it.
+service managesieve-login {
+  inet_listener sieve {
+    address = 127.0.0.1
+    port = ` + strconv.Itoa(post.WebmailSieve) + `
+  }
+}
+`
+	}
 	contact := s.Contact
 	if contact == "" {
 		contact = "postmaster@" + s.Host
@@ -233,11 +255,13 @@ func dovecotConf(s Settings, ipv6 bool) string {
 	if ipv6 {
 		listen += ", ::"
 	}
-	return header + `protocols = imap pop3 lmtp
+	return header + `protocols = ` + protocols + `
 listen = ` + listen + `
 login_greeting = Ready.
 hostname = ` + s.Host + `
 postmaster_address = ` + contact + `
+# An answer while somebody is away goes out as all other mail does: ik-mail sees it.
+submission_host = 127.0.0.1:25
 log_path = syslog
 syslog_facility = mail
 
@@ -313,6 +337,15 @@ service imap-urlauth-login {
     mode = 0
   }
 }
+# By itself, Dovecot lets everybody wait who comes from an address with wrong passwords. All
+# of webmail comes from the server's own. Guard bans who guesses from elsewhere, and the
+# edge who guesses in webmail.
+service anvil {
+  unix_listener anvil-auth-penalty {
+    mode = 0
+  }
+}
+
 service auth {
   unix_listener auth-userdb {
     mode = 0600
@@ -337,11 +370,13 @@ service imap-login {
   service_count = 0
   client_limit = 2000
   process_min_avail = 2
+  # For webmail alone: the server itself needs no encryption to itself (ADR-0039).
   inet_listener imap {
-    port = 0
+    address = 127.0.0.1
+    port = ` + strconv.Itoa(imapPort) + `
   }
 }
-service pop3-login {
+` + webmail + `service pop3-login {
   service_count = 0
   client_limit = 500
   inet_listener pop3 {
@@ -384,7 +419,15 @@ plugin {
 
   # What goes where in a mailbox (ADR-0038). Whoever moves messages into Junk, or
   # out of it, teaches the spam filter.
-  sieve = file:~/own-rules
+  # After that, the mailbox's own rules, which are written in webmail. They send nothing
+  # on and refuse nothing: addresses that lead elsewhere are made in the panel (ADR-0039).
+  sieve = file:~/own-rules;active=~/own-rules.active
+  sieve_extensions = -reject -enotify -editheader
+  sieve_max_redirects = 0
+  sieve_quota_max_scripts = 20
+  sieve_quota_max_storage = 1M
+  sieve_vacation_min_period = 1d
+  sieve_vacation_default_period = 3d
   sieve_plugins = sieve_imapsieve sieve_extprograms
   # ik-mail listens there. The folder is relative to Dovecot's own, /run/dovecot.
   sieve_pipe_socket_dir = ../` + filepath.Base(maild.LearnDir) + `

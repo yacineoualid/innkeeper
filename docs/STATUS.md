@@ -465,6 +465,7 @@ For the owner besides, whenever it suits:
 - P2 slice 6, fourth pull request: **what became of a message** is on a project's page Email: arrived, in Junk, waiting, refused, with the words of the other server. It is read from the server's logs when somebody asks. The server's page shows the queue, and can try messages at once or delete them
 - P2 slice 6, fifth pull request: **the good name of servers and domains**. Every server asks three lists of senders of spam about its own address, with an alert if one has it. Other providers' reports about a domain are read by `ik-mail`: the domain's page says who sends in its name, and has others refuse fakes once that is safe
 - P2 slice 7, design: [ADR-0039](adr/0039-webmail.md), **webmail**: Roundcube at `webmail.` of each domain, one of its own for each project.
+- P2 slice 7, second pull request: **webmail**. The agent installs Roundcube, pinned with its sum, and each project's domains have it at `webmail.`, with the record and the certificate made by themselves. It runs as a user of its own that sees neither mail files nor sockets, and reaches three ports of the server. **Open webmail** beside a mailbox opens it without a password for 8 hours, for whoever may manage the project. In webmail are filters and answers while away, which Dovecot runs and which cannot send messages on.
 
 ## Next
 

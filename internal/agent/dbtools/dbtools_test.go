@@ -16,6 +16,8 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/yacineoualid/innkeeper/internal/agent/pinned"
 )
 
 var bg = context.Background()
@@ -91,8 +93,8 @@ func newInstaller(t *testing.T, root string, f *fakeFetch, pma []byte, adm strin
 	f.bodies["https://adminer.test/adminer.php"] = []byte(adm)
 	return &Installer{
 		Root: root, Fetch: f.fetch, Owner: func() (int, int, bool) { return os.Getuid(), os.Getgid(), true },
-		pma: release{"9.9.9", "https://pma.test/pma.tar.gz", sum(pma)},
-		adm: release{"9.9.9", "https://adminer.test/adminer.php", sum([]byte(adm))},
+		pma: pinned.Release{Version: "9.9.9", URL: "https://pma.test/pma.tar.gz", Sum: sum(pma)},
+		adm: pinned.Release{Version: "9.9.9", URL: "https://adminer.test/adminer.php", Sum: sum([]byte(adm))},
 	}
 }
 
@@ -194,11 +196,11 @@ func TestEnsureRefuses(t *testing.T) {
 		pma  []byte
 		mod  func(*Installer)
 	}{
-		{"a wrong sum", good, func(i *Installer) { i.pma.sum = strings.Repeat("0", 64) }},
+		{"a wrong sum", good, func(i *Installer) { i.pma.Sum = strings.Repeat("0", 64) }},
 		{"a link", tarball(t, entry{"pma/", "", tar.TypeDir}, entry{"pma/shadow", "", tar.TypeSymlink}), nil},
 		{"a path outside", tarball(t, entry{"pma/", "", tar.TypeDir}, entry{"pma/../../etc/cron.d/x", "x", tar.TypeReg}), nil},
 		{"no tools' user", good, func(i *Installer) { i.Owner = func() (int, int, bool) { return 0, 0, false } }},
-		{"a failed download", good, func(i *Installer) { i.pma.url = "https://pma.test/missing" }},
+		{"a failed download", good, func(i *Installer) { i.pma.URL = "https://pma.test/missing" }},
 	} {
 		root := t.TempDir()
 		i := newInstaller(t, root, &fakeFetch{bodies: map[string][]byte{}}, tc.pma, "<?php")
@@ -240,8 +242,8 @@ func TestMakeDirsFollowsNoLink(t *testing.T) {
 
 func TestPinnedReleases(t *testing.T) {
 	hexRE := regexp.MustCompile(`^[0-9a-f]{64}$`)
-	for _, r := range []release{pinnedPhpMyAdmin, pinnedAdminer} {
-		if !hexRE.MatchString(r.sum) || !strings.HasPrefix(r.url, "https://") || !strings.Contains(r.url, r.version) {
+	for _, r := range []pinned.Release{pinnedPhpMyAdmin, pinnedAdminer} {
+		if !hexRE.MatchString(r.Sum) || !strings.HasPrefix(r.URL, "https://") || !strings.Contains(r.URL, r.Version) {
 			t.Errorf("release %+v", r)
 		}
 	}
@@ -253,9 +255,8 @@ func TestDownloadPinned(t *testing.T) {
 	if os.Getenv("INNKEEPER_TEST_DOWNLOAD") == "" {
 		t.Skip("INNKEEPER_TEST_DOWNLOAD is not set")
 	}
-	i := &Installer{}
-	for _, r := range []release{pinnedPhpMyAdmin, pinnedAdminer} {
-		if _, err := i.download(bg, r.url, r.sum); err != nil {
+	for _, r := range []pinned.Release{pinnedPhpMyAdmin, pinnedAdminer} {
+		if _, err := (pinned.Files{}).Download(bg, r); err != nil {
 			t.Error(err)
 		}
 	}

@@ -405,21 +405,24 @@ const (
 	MailRecordPurpose_MAIL_RECORD_PURPOSE_SETTINGS MailRecordPurpose = 8
 	// Where others report whether they could bring mail with encryption.
 	MailRecordPurpose_MAIL_RECORD_PURPOSE_TLS_REPORTS MailRecordPurpose = 9
+	// Where people read their mail in the browser.
+	MailRecordPurpose_MAIL_RECORD_PURPOSE_WEBMAIL MailRecordPurpose = 10
 )
 
 // Enum value maps for MailRecordPurpose.
 var (
 	MailRecordPurpose_name = map[int32]string{
-		0: "MAIL_RECORD_PURPOSE_UNSPECIFIED",
-		1: "MAIL_RECORD_PURPOSE_MX",
-		2: "MAIL_RECORD_PURPOSE_SPF",
-		3: "MAIL_RECORD_PURPOSE_DKIM",
-		4: "MAIL_RECORD_PURPOSE_DMARC",
-		5: "MAIL_RECORD_PURPOSE_IMAP",
-		6: "MAIL_RECORD_PURPOSE_SENDING",
-		7: "MAIL_RECORD_PURPOSE_POP3",
-		8: "MAIL_RECORD_PURPOSE_SETTINGS",
-		9: "MAIL_RECORD_PURPOSE_TLS_REPORTS",
+		0:  "MAIL_RECORD_PURPOSE_UNSPECIFIED",
+		1:  "MAIL_RECORD_PURPOSE_MX",
+		2:  "MAIL_RECORD_PURPOSE_SPF",
+		3:  "MAIL_RECORD_PURPOSE_DKIM",
+		4:  "MAIL_RECORD_PURPOSE_DMARC",
+		5:  "MAIL_RECORD_PURPOSE_IMAP",
+		6:  "MAIL_RECORD_PURPOSE_SENDING",
+		7:  "MAIL_RECORD_PURPOSE_POP3",
+		8:  "MAIL_RECORD_PURPOSE_SETTINGS",
+		9:  "MAIL_RECORD_PURPOSE_TLS_REPORTS",
+		10: "MAIL_RECORD_PURPOSE_WEBMAIL",
 	}
 	MailRecordPurpose_value = map[string]int32{
 		"MAIL_RECORD_PURPOSE_UNSPECIFIED": 0,
@@ -432,6 +435,7 @@ var (
 		"MAIL_RECORD_PURPOSE_POP3":        7,
 		"MAIL_RECORD_PURPOSE_SETTINGS":    8,
 		"MAIL_RECORD_PURPOSE_TLS_REPORTS": 9,
+		"MAIL_RECORD_PURPOSE_WEBMAIL":     10,
 	}
 )
 
@@ -1015,7 +1019,11 @@ type ListMailResponse struct {
 	// Whether the server looks for spam in what comes in.
 	LooksForSpam bool `protobuf:"varint,9,opt,name=looks_for_spam,json=looksForSpam,proto3" json:"looks_for_spam,omitempty"`
 	// Who cannot send for now, as they behaved like a spammer (ADR-0038).
-	Stopped       []*StoppedSender `protobuf:"bytes,10,rep,name=stopped,proto3" json:"stopped,omitempty"`
+	Stopped []*StoppedSender `protobuf:"bytes,10,rep,name=stopped,proto3" json:"stopped,omitempty"`
+	// Whether the domains have webmail, at webmail. and their name (ADR-0039).
+	Webmail bool `protobuf:"varint,11,opt,name=webmail,proto3" json:"webmail,omitempty"`
+	// Whether the caller may open mailboxes there without their passwords.
+	MayOpen       bool `protobuf:"varint,12,opt,name=may_open,json=mayOpen,proto3" json:"may_open,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1118,6 +1126,20 @@ func (x *ListMailResponse) GetStopped() []*StoppedSender {
 		return x.Stopped
 	}
 	return nil
+}
+
+func (x *ListMailResponse) GetWebmail() bool {
+	if x != nil {
+		return x.Webmail
+	}
+	return false
+}
+
+func (x *ListMailResponse) GetMayOpen() bool {
+	if x != nil {
+		return x.MayOpen
+	}
+	return false
 }
 
 // StoppedSender is a mailbox, or the project's programs, that cannot send for now.
@@ -1513,6 +1535,121 @@ func (x *ListMessagesResponse) GetMore() bool {
 	return false
 }
 
+type OpenMailboxRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	MailboxId     string                 `protobuf:"bytes,1,opt,name=mailbox_id,json=mailboxId,proto3" json:"mailbox_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *OpenMailboxRequest) Reset() {
+	*x = OpenMailboxRequest{}
+	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OpenMailboxRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OpenMailboxRequest) ProtoMessage() {}
+
+func (x *OpenMailboxRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OpenMailboxRequest.ProtoReflect.Descriptor instead.
+func (*OpenMailboxRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_hosting_v1_mail_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *OpenMailboxRequest) GetMailboxId() string {
+	if x != nil {
+		return x.MailboxId
+	}
+	return ""
+}
+
+type OpenMailboxResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The sign-on page, to be opened with the ticket after a #. It works once, for a
+	// minute.
+	Url             string                 `protobuf:"bytes,1,opt,name=url,proto3" json:"url,omitempty"`
+	Ticket          string                 `protobuf:"bytes,2,opt,name=ticket,proto3" json:"ticket,omitempty"`
+	TicketExpiresAt *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=ticket_expires_at,json=ticketExpiresAt,proto3" json:"ticket_expires_at,omitempty"`
+	// When whoever opened the mailbox is signed out.
+	SessionExpiresAt *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=session_expires_at,json=sessionExpiresAt,proto3" json:"session_expires_at,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *OpenMailboxResponse) Reset() {
+	*x = OpenMailboxResponse{}
+	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OpenMailboxResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OpenMailboxResponse) ProtoMessage() {}
+
+func (x *OpenMailboxResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OpenMailboxResponse.ProtoReflect.Descriptor instead.
+func (*OpenMailboxResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_hosting_v1_mail_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *OpenMailboxResponse) GetUrl() string {
+	if x != nil {
+		return x.Url
+	}
+	return ""
+}
+
+func (x *OpenMailboxResponse) GetTicket() string {
+	if x != nil {
+		return x.Ticket
+	}
+	return ""
+}
+
+func (x *OpenMailboxResponse) GetTicketExpiresAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.TicketExpiresAt
+	}
+	return nil
+}
+
+func (x *OpenMailboxResponse) GetSessionExpiresAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.SessionExpiresAt
+	}
+	return nil
+}
+
 type GetMailReportsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	DomainId      string                 `protobuf:"bytes,1,opt,name=domain_id,json=domainId,proto3" json:"domain_id,omitempty"`
@@ -1522,7 +1659,7 @@ type GetMailReportsRequest struct {
 
 func (x *GetMailReportsRequest) Reset() {
 	*x = GetMailReportsRequest{}
-	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[11]
+	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1534,7 +1671,7 @@ func (x *GetMailReportsRequest) String() string {
 func (*GetMailReportsRequest) ProtoMessage() {}
 
 func (x *GetMailReportsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[11]
+	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1547,7 +1684,7 @@ func (x *GetMailReportsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetMailReportsRequest.ProtoReflect.Descriptor instead.
 func (*GetMailReportsRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_mail_proto_rawDescGZIP(), []int{11}
+	return file_innkeeper_hosting_v1_mail_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *GetMailReportsRequest) GetDomainId() string {
@@ -1585,7 +1722,7 @@ type GetMailReportsResponse struct {
 
 func (x *GetMailReportsResponse) Reset() {
 	*x = GetMailReportsResponse{}
-	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[12]
+	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1597,7 +1734,7 @@ func (x *GetMailReportsResponse) String() string {
 func (*GetMailReportsResponse) ProtoMessage() {}
 
 func (x *GetMailReportsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[12]
+	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1610,7 +1747,7 @@ func (x *GetMailReportsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetMailReportsResponse.ProtoReflect.Descriptor instead.
 func (*GetMailReportsResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_mail_proto_rawDescGZIP(), []int{12}
+	return file_innkeeper_hosting_v1_mail_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *GetMailReportsResponse) GetSince() *timestamppb.Timestamp {
@@ -1709,7 +1846,7 @@ type MailSource struct {
 
 func (x *MailSource) Reset() {
 	*x = MailSource{}
-	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[13]
+	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1721,7 +1858,7 @@ func (x *MailSource) String() string {
 func (*MailSource) ProtoMessage() {}
 
 func (x *MailSource) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[13]
+	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1734,7 +1871,7 @@ func (x *MailSource) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MailSource.ProtoReflect.Descriptor instead.
 func (*MailSource) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_mail_proto_rawDescGZIP(), []int{13}
+	return file_innkeeper_hosting_v1_mail_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *MailSource) GetAddress() string {
@@ -1790,7 +1927,7 @@ type SetMailFakesRequest struct {
 
 func (x *SetMailFakesRequest) Reset() {
 	*x = SetMailFakesRequest{}
-	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[14]
+	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1802,7 +1939,7 @@ func (x *SetMailFakesRequest) String() string {
 func (*SetMailFakesRequest) ProtoMessage() {}
 
 func (x *SetMailFakesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[14]
+	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1815,7 +1952,7 @@ func (x *SetMailFakesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetMailFakesRequest.ProtoReflect.Descriptor instead.
 func (*SetMailFakesRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_mail_proto_rawDescGZIP(), []int{14}
+	return file_innkeeper_hosting_v1_mail_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *SetMailFakesRequest) GetDomainId() string {
@@ -1840,7 +1977,7 @@ type SetMailFakesResponse struct {
 
 func (x *SetMailFakesResponse) Reset() {
 	*x = SetMailFakesResponse{}
-	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[15]
+	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1852,7 +1989,7 @@ func (x *SetMailFakesResponse) String() string {
 func (*SetMailFakesResponse) ProtoMessage() {}
 
 func (x *SetMailFakesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[15]
+	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1865,7 +2002,7 @@ func (x *SetMailFakesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetMailFakesResponse.ProtoReflect.Descriptor instead.
 func (*SetMailFakesResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_mail_proto_rawDescGZIP(), []int{15}
+	return file_innkeeper_hosting_v1_mail_proto_rawDescGZIP(), []int{17}
 }
 
 type LetSendAgainRequest struct {
@@ -1880,7 +2017,7 @@ type LetSendAgainRequest struct {
 
 func (x *LetSendAgainRequest) Reset() {
 	*x = LetSendAgainRequest{}
-	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[16]
+	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1892,7 +2029,7 @@ func (x *LetSendAgainRequest) String() string {
 func (*LetSendAgainRequest) ProtoMessage() {}
 
 func (x *LetSendAgainRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[16]
+	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1905,7 +2042,7 @@ func (x *LetSendAgainRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LetSendAgainRequest.ProtoReflect.Descriptor instead.
 func (*LetSendAgainRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_mail_proto_rawDescGZIP(), []int{16}
+	return file_innkeeper_hosting_v1_mail_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *LetSendAgainRequest) GetProjectId() string {
@@ -1937,7 +2074,7 @@ type LetSendAgainResponse struct {
 
 func (x *LetSendAgainResponse) Reset() {
 	*x = LetSendAgainResponse{}
-	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[17]
+	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1949,7 +2086,7 @@ func (x *LetSendAgainResponse) String() string {
 func (*LetSendAgainResponse) ProtoMessage() {}
 
 func (x *LetSendAgainResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[17]
+	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1962,7 +2099,7 @@ func (x *LetSendAgainResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LetSendAgainResponse.ProtoReflect.Descriptor instead.
 func (*LetSendAgainResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_mail_proto_rawDescGZIP(), []int{17}
+	return file_innkeeper_hosting_v1_mail_proto_rawDescGZIP(), []int{19}
 }
 
 type AddMailDomainRequest struct {
@@ -1977,7 +2114,7 @@ type AddMailDomainRequest struct {
 
 func (x *AddMailDomainRequest) Reset() {
 	*x = AddMailDomainRequest{}
-	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[18]
+	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1989,7 +2126,7 @@ func (x *AddMailDomainRequest) String() string {
 func (*AddMailDomainRequest) ProtoMessage() {}
 
 func (x *AddMailDomainRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[18]
+	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2002,7 +2139,7 @@ func (x *AddMailDomainRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddMailDomainRequest.ProtoReflect.Descriptor instead.
 func (*AddMailDomainRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_mail_proto_rawDescGZIP(), []int{18}
+	return file_innkeeper_hosting_v1_mail_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *AddMailDomainRequest) GetProjectId() string {
@@ -2035,7 +2172,7 @@ type AddMailDomainResponse struct {
 
 func (x *AddMailDomainResponse) Reset() {
 	*x = AddMailDomainResponse{}
-	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[19]
+	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2047,7 +2184,7 @@ func (x *AddMailDomainResponse) String() string {
 func (*AddMailDomainResponse) ProtoMessage() {}
 
 func (x *AddMailDomainResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[19]
+	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2060,7 +2197,7 @@ func (x *AddMailDomainResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddMailDomainResponse.ProtoReflect.Descriptor instead.
 func (*AddMailDomainResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_mail_proto_rawDescGZIP(), []int{19}
+	return file_innkeeper_hosting_v1_mail_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *AddMailDomainResponse) GetDomain() *MailDomain {
@@ -2079,7 +2216,7 @@ type LookAtMailDomainRequest struct {
 
 func (x *LookAtMailDomainRequest) Reset() {
 	*x = LookAtMailDomainRequest{}
-	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[20]
+	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2091,7 +2228,7 @@ func (x *LookAtMailDomainRequest) String() string {
 func (*LookAtMailDomainRequest) ProtoMessage() {}
 
 func (x *LookAtMailDomainRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[20]
+	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2104,7 +2241,7 @@ func (x *LookAtMailDomainRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LookAtMailDomainRequest.ProtoReflect.Descriptor instead.
 func (*LookAtMailDomainRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_mail_proto_rawDescGZIP(), []int{20}
+	return file_innkeeper_hosting_v1_mail_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *LookAtMailDomainRequest) GetDomainId() string {
@@ -2123,7 +2260,7 @@ type LookAtMailDomainResponse struct {
 
 func (x *LookAtMailDomainResponse) Reset() {
 	*x = LookAtMailDomainResponse{}
-	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[21]
+	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2135,7 +2272,7 @@ func (x *LookAtMailDomainResponse) String() string {
 func (*LookAtMailDomainResponse) ProtoMessage() {}
 
 func (x *LookAtMailDomainResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[21]
+	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2148,7 +2285,7 @@ func (x *LookAtMailDomainResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LookAtMailDomainResponse.ProtoReflect.Descriptor instead.
 func (*LookAtMailDomainResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_mail_proto_rawDescGZIP(), []int{21}
+	return file_innkeeper_hosting_v1_mail_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *LookAtMailDomainResponse) GetDomain() *MailDomain {
@@ -2182,7 +2319,7 @@ type MailRecord struct {
 
 func (x *MailRecord) Reset() {
 	*x = MailRecord{}
-	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[22]
+	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2194,7 +2331,7 @@ func (x *MailRecord) String() string {
 func (*MailRecord) ProtoMessage() {}
 
 func (x *MailRecord) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[22]
+	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2207,7 +2344,7 @@ func (x *MailRecord) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MailRecord.ProtoReflect.Descriptor instead.
 func (*MailRecord) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_mail_proto_rawDescGZIP(), []int{22}
+	return file_innkeeper_hosting_v1_mail_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *MailRecord) GetPurpose() MailRecordPurpose {
@@ -2275,7 +2412,7 @@ type ListMailRecordsRequest struct {
 
 func (x *ListMailRecordsRequest) Reset() {
 	*x = ListMailRecordsRequest{}
-	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[23]
+	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2287,7 +2424,7 @@ func (x *ListMailRecordsRequest) String() string {
 func (*ListMailRecordsRequest) ProtoMessage() {}
 
 func (x *ListMailRecordsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[23]
+	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2300,7 +2437,7 @@ func (x *ListMailRecordsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMailRecordsRequest.ProtoReflect.Descriptor instead.
 func (*ListMailRecordsRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_mail_proto_rawDescGZIP(), []int{23}
+	return file_innkeeper_hosting_v1_mail_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *ListMailRecordsRequest) GetDomainId() string {
@@ -2324,7 +2461,7 @@ type ListMailRecordsResponse struct {
 
 func (x *ListMailRecordsResponse) Reset() {
 	*x = ListMailRecordsResponse{}
-	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[24]
+	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2336,7 +2473,7 @@ func (x *ListMailRecordsResponse) String() string {
 func (*ListMailRecordsResponse) ProtoMessage() {}
 
 func (x *ListMailRecordsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[24]
+	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2349,7 +2486,7 @@ func (x *ListMailRecordsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMailRecordsResponse.ProtoReflect.Descriptor instead.
 func (*ListMailRecordsResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_mail_proto_rawDescGZIP(), []int{24}
+	return file_innkeeper_hosting_v1_mail_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *ListMailRecordsResponse) GetRecords() []*MailRecord {
@@ -2386,7 +2523,7 @@ type ChangeMailRecordsRequest struct {
 
 func (x *ChangeMailRecordsRequest) Reset() {
 	*x = ChangeMailRecordsRequest{}
-	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[25]
+	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2398,7 +2535,7 @@ func (x *ChangeMailRecordsRequest) String() string {
 func (*ChangeMailRecordsRequest) ProtoMessage() {}
 
 func (x *ChangeMailRecordsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[25]
+	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2411,7 +2548,7 @@ func (x *ChangeMailRecordsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChangeMailRecordsRequest.ProtoReflect.Descriptor instead.
 func (*ChangeMailRecordsRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_mail_proto_rawDescGZIP(), []int{25}
+	return file_innkeeper_hosting_v1_mail_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *ChangeMailRecordsRequest) GetDomainId() string {
@@ -2443,7 +2580,7 @@ type ChangeMailRecordsResponse struct {
 
 func (x *ChangeMailRecordsResponse) Reset() {
 	*x = ChangeMailRecordsResponse{}
-	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[26]
+	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2455,7 +2592,7 @@ func (x *ChangeMailRecordsResponse) String() string {
 func (*ChangeMailRecordsResponse) ProtoMessage() {}
 
 func (x *ChangeMailRecordsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[26]
+	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2468,7 +2605,7 @@ func (x *ChangeMailRecordsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChangeMailRecordsResponse.ProtoReflect.Descriptor instead.
 func (*ChangeMailRecordsResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_mail_proto_rawDescGZIP(), []int{26}
+	return file_innkeeper_hosting_v1_mail_proto_rawDescGZIP(), []int{28}
 }
 
 type SetRestRequest struct {
@@ -2482,7 +2619,7 @@ type SetRestRequest struct {
 
 func (x *SetRestRequest) Reset() {
 	*x = SetRestRequest{}
-	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[27]
+	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2494,7 +2631,7 @@ func (x *SetRestRequest) String() string {
 func (*SetRestRequest) ProtoMessage() {}
 
 func (x *SetRestRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[27]
+	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2507,7 +2644,7 @@ func (x *SetRestRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetRestRequest.ProtoReflect.Descriptor instead.
 func (*SetRestRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_mail_proto_rawDescGZIP(), []int{27}
+	return file_innkeeper_hosting_v1_mail_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *SetRestRequest) GetDomainId() string {
@@ -2533,7 +2670,7 @@ type SetRestResponse struct {
 
 func (x *SetRestResponse) Reset() {
 	*x = SetRestResponse{}
-	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[28]
+	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2545,7 +2682,7 @@ func (x *SetRestResponse) String() string {
 func (*SetRestResponse) ProtoMessage() {}
 
 func (x *SetRestResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[28]
+	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2558,7 +2695,7 @@ func (x *SetRestResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetRestResponse.ProtoReflect.Descriptor instead.
 func (*SetRestResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_mail_proto_rawDescGZIP(), []int{28}
+	return file_innkeeper_hosting_v1_mail_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *SetRestResponse) GetDomain() *MailDomain {
@@ -2577,7 +2714,7 @@ type RemoveMailDomainRequest struct {
 
 func (x *RemoveMailDomainRequest) Reset() {
 	*x = RemoveMailDomainRequest{}
-	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[29]
+	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2589,7 +2726,7 @@ func (x *RemoveMailDomainRequest) String() string {
 func (*RemoveMailDomainRequest) ProtoMessage() {}
 
 func (x *RemoveMailDomainRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[29]
+	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2602,7 +2739,7 @@ func (x *RemoveMailDomainRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveMailDomainRequest.ProtoReflect.Descriptor instead.
 func (*RemoveMailDomainRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_mail_proto_rawDescGZIP(), []int{29}
+	return file_innkeeper_hosting_v1_mail_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *RemoveMailDomainRequest) GetDomainId() string {
@@ -2620,7 +2757,7 @@ type RemoveMailDomainResponse struct {
 
 func (x *RemoveMailDomainResponse) Reset() {
 	*x = RemoveMailDomainResponse{}
-	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[30]
+	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2632,7 +2769,7 @@ func (x *RemoveMailDomainResponse) String() string {
 func (*RemoveMailDomainResponse) ProtoMessage() {}
 
 func (x *RemoveMailDomainResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[30]
+	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2645,7 +2782,7 @@ func (x *RemoveMailDomainResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveMailDomainResponse.ProtoReflect.Descriptor instead.
 func (*RemoveMailDomainResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_mail_proto_rawDescGZIP(), []int{30}
+	return file_innkeeper_hosting_v1_mail_proto_rawDescGZIP(), []int{32}
 }
 
 type CreateMailboxRequest struct {
@@ -2666,7 +2803,7 @@ type CreateMailboxRequest struct {
 
 func (x *CreateMailboxRequest) Reset() {
 	*x = CreateMailboxRequest{}
-	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[31]
+	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2678,7 +2815,7 @@ func (x *CreateMailboxRequest) String() string {
 func (*CreateMailboxRequest) ProtoMessage() {}
 
 func (x *CreateMailboxRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[31]
+	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2691,7 +2828,7 @@ func (x *CreateMailboxRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateMailboxRequest.ProtoReflect.Descriptor instead.
 func (*CreateMailboxRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_mail_proto_rawDescGZIP(), []int{31}
+	return file_innkeeper_hosting_v1_mail_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *CreateMailboxRequest) GetDomainId() string {
@@ -2741,7 +2878,7 @@ type CreateMailboxResponse struct {
 
 func (x *CreateMailboxResponse) Reset() {
 	*x = CreateMailboxResponse{}
-	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[32]
+	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2753,7 +2890,7 @@ func (x *CreateMailboxResponse) String() string {
 func (*CreateMailboxResponse) ProtoMessage() {}
 
 func (x *CreateMailboxResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[32]
+	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2766,7 +2903,7 @@ func (x *CreateMailboxResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateMailboxResponse.ProtoReflect.Descriptor instead.
 func (*CreateMailboxResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_mail_proto_rawDescGZIP(), []int{32}
+	return file_innkeeper_hosting_v1_mail_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *CreateMailboxResponse) GetMailbox() *Mailbox {
@@ -2793,7 +2930,7 @@ type UpdateMailboxRequest struct {
 
 func (x *UpdateMailboxRequest) Reset() {
 	*x = UpdateMailboxRequest{}
-	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[33]
+	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2805,7 +2942,7 @@ func (x *UpdateMailboxRequest) String() string {
 func (*UpdateMailboxRequest) ProtoMessage() {}
 
 func (x *UpdateMailboxRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[33]
+	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2818,7 +2955,7 @@ func (x *UpdateMailboxRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateMailboxRequest.ProtoReflect.Descriptor instead.
 func (*UpdateMailboxRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_mail_proto_rawDescGZIP(), []int{33}
+	return file_innkeeper_hosting_v1_mail_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *UpdateMailboxRequest) GetMailboxId() string {
@@ -2844,7 +2981,7 @@ type UpdateMailboxResponse struct {
 
 func (x *UpdateMailboxResponse) Reset() {
 	*x = UpdateMailboxResponse{}
-	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[34]
+	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2856,7 +2993,7 @@ func (x *UpdateMailboxResponse) String() string {
 func (*UpdateMailboxResponse) ProtoMessage() {}
 
 func (x *UpdateMailboxResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[34]
+	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2869,7 +3006,7 @@ func (x *UpdateMailboxResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateMailboxResponse.ProtoReflect.Descriptor instead.
 func (*UpdateMailboxResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_mail_proto_rawDescGZIP(), []int{34}
+	return file_innkeeper_hosting_v1_mail_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *UpdateMailboxResponse) GetMailbox() *Mailbox {
@@ -2889,7 +3026,7 @@ type SetMailboxFilterRequest struct {
 
 func (x *SetMailboxFilterRequest) Reset() {
 	*x = SetMailboxFilterRequest{}
-	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[35]
+	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2901,7 +3038,7 @@ func (x *SetMailboxFilterRequest) String() string {
 func (*SetMailboxFilterRequest) ProtoMessage() {}
 
 func (x *SetMailboxFilterRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[35]
+	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2914,7 +3051,7 @@ func (x *SetMailboxFilterRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetMailboxFilterRequest.ProtoReflect.Descriptor instead.
 func (*SetMailboxFilterRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_mail_proto_rawDescGZIP(), []int{35}
+	return file_innkeeper_hosting_v1_mail_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *SetMailboxFilterRequest) GetMailboxId() string {
@@ -2940,7 +3077,7 @@ type SetMailboxFilterResponse struct {
 
 func (x *SetMailboxFilterResponse) Reset() {
 	*x = SetMailboxFilterResponse{}
-	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[36]
+	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2952,7 +3089,7 @@ func (x *SetMailboxFilterResponse) String() string {
 func (*SetMailboxFilterResponse) ProtoMessage() {}
 
 func (x *SetMailboxFilterResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[36]
+	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2965,7 +3102,7 @@ func (x *SetMailboxFilterResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetMailboxFilterResponse.ProtoReflect.Descriptor instead.
 func (*SetMailboxFilterResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_mail_proto_rawDescGZIP(), []int{36}
+	return file_innkeeper_hosting_v1_mail_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *SetMailboxFilterResponse) GetMailbox() *Mailbox {
@@ -2984,7 +3121,7 @@ type RemoveMailboxRequest struct {
 
 func (x *RemoveMailboxRequest) Reset() {
 	*x = RemoveMailboxRequest{}
-	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[37]
+	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2996,7 +3133,7 @@ func (x *RemoveMailboxRequest) String() string {
 func (*RemoveMailboxRequest) ProtoMessage() {}
 
 func (x *RemoveMailboxRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[37]
+	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3009,7 +3146,7 @@ func (x *RemoveMailboxRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveMailboxRequest.ProtoReflect.Descriptor instead.
 func (*RemoveMailboxRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_mail_proto_rawDescGZIP(), []int{37}
+	return file_innkeeper_hosting_v1_mail_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *RemoveMailboxRequest) GetMailboxId() string {
@@ -3027,7 +3164,7 @@ type RemoveMailboxResponse struct {
 
 func (x *RemoveMailboxResponse) Reset() {
 	*x = RemoveMailboxResponse{}
-	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[38]
+	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3039,7 +3176,7 @@ func (x *RemoveMailboxResponse) String() string {
 func (*RemoveMailboxResponse) ProtoMessage() {}
 
 func (x *RemoveMailboxResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[38]
+	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3052,7 +3189,7 @@ func (x *RemoveMailboxResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveMailboxResponse.ProtoReflect.Descriptor instead.
 func (*RemoveMailboxResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_mail_proto_rawDescGZIP(), []int{38}
+	return file_innkeeper_hosting_v1_mail_proto_rawDescGZIP(), []int{40}
 }
 
 type AddMailPasswordRequest struct {
@@ -3068,7 +3205,7 @@ type AddMailPasswordRequest struct {
 
 func (x *AddMailPasswordRequest) Reset() {
 	*x = AddMailPasswordRequest{}
-	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[39]
+	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3080,7 +3217,7 @@ func (x *AddMailPasswordRequest) String() string {
 func (*AddMailPasswordRequest) ProtoMessage() {}
 
 func (x *AddMailPasswordRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[39]
+	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3093,7 +3230,7 @@ func (x *AddMailPasswordRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddMailPasswordRequest.ProtoReflect.Descriptor instead.
 func (*AddMailPasswordRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_mail_proto_rawDescGZIP(), []int{39}
+	return file_innkeeper_hosting_v1_mail_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *AddMailPasswordRequest) GetMailboxId() string {
@@ -3127,7 +3264,7 @@ type AddMailPasswordResponse struct {
 
 func (x *AddMailPasswordResponse) Reset() {
 	*x = AddMailPasswordResponse{}
-	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[40]
+	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3139,7 +3276,7 @@ func (x *AddMailPasswordResponse) String() string {
 func (*AddMailPasswordResponse) ProtoMessage() {}
 
 func (x *AddMailPasswordResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[40]
+	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3152,7 +3289,7 @@ func (x *AddMailPasswordResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddMailPasswordResponse.ProtoReflect.Descriptor instead.
 func (*AddMailPasswordResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_mail_proto_rawDescGZIP(), []int{40}
+	return file_innkeeper_hosting_v1_mail_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *AddMailPasswordResponse) GetMailbox() *Mailbox {
@@ -3179,7 +3316,7 @@ type RemoveMailPasswordRequest struct {
 
 func (x *RemoveMailPasswordRequest) Reset() {
 	*x = RemoveMailPasswordRequest{}
-	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[41]
+	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3191,7 +3328,7 @@ func (x *RemoveMailPasswordRequest) String() string {
 func (*RemoveMailPasswordRequest) ProtoMessage() {}
 
 func (x *RemoveMailPasswordRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[41]
+	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3204,7 +3341,7 @@ func (x *RemoveMailPasswordRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveMailPasswordRequest.ProtoReflect.Descriptor instead.
 func (*RemoveMailPasswordRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_mail_proto_rawDescGZIP(), []int{41}
+	return file_innkeeper_hosting_v1_mail_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *RemoveMailPasswordRequest) GetMailboxId() string {
@@ -3230,7 +3367,7 @@ type RemoveMailPasswordResponse struct {
 
 func (x *RemoveMailPasswordResponse) Reset() {
 	*x = RemoveMailPasswordResponse{}
-	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[42]
+	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3242,7 +3379,7 @@ func (x *RemoveMailPasswordResponse) String() string {
 func (*RemoveMailPasswordResponse) ProtoMessage() {}
 
 func (x *RemoveMailPasswordResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[42]
+	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3255,7 +3392,7 @@ func (x *RemoveMailPasswordResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveMailPasswordResponse.ProtoReflect.Descriptor instead.
 func (*RemoveMailPasswordResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_mail_proto_rawDescGZIP(), []int{42}
+	return file_innkeeper_hosting_v1_mail_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *RemoveMailPasswordResponse) GetMailbox() *Mailbox {
@@ -3278,7 +3415,7 @@ type SaveMailAddressRequest struct {
 
 func (x *SaveMailAddressRequest) Reset() {
 	*x = SaveMailAddressRequest{}
-	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[43]
+	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3290,7 +3427,7 @@ func (x *SaveMailAddressRequest) String() string {
 func (*SaveMailAddressRequest) ProtoMessage() {}
 
 func (x *SaveMailAddressRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[43]
+	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3303,7 +3440,7 @@ func (x *SaveMailAddressRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SaveMailAddressRequest.ProtoReflect.Descriptor instead.
 func (*SaveMailAddressRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_mail_proto_rawDescGZIP(), []int{43}
+	return file_innkeeper_hosting_v1_mail_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *SaveMailAddressRequest) GetDomainId() string {
@@ -3336,7 +3473,7 @@ type SaveMailAddressResponse struct {
 
 func (x *SaveMailAddressResponse) Reset() {
 	*x = SaveMailAddressResponse{}
-	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[44]
+	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3348,7 +3485,7 @@ func (x *SaveMailAddressResponse) String() string {
 func (*SaveMailAddressResponse) ProtoMessage() {}
 
 func (x *SaveMailAddressResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[44]
+	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3361,7 +3498,7 @@ func (x *SaveMailAddressResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SaveMailAddressResponse.ProtoReflect.Descriptor instead.
 func (*SaveMailAddressResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_mail_proto_rawDescGZIP(), []int{44}
+	return file_innkeeper_hosting_v1_mail_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *SaveMailAddressResponse) GetAddress() *MailAddress {
@@ -3381,7 +3518,7 @@ type RemoveMailAddressRequest struct {
 
 func (x *RemoveMailAddressRequest) Reset() {
 	*x = RemoveMailAddressRequest{}
-	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[45]
+	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3393,7 +3530,7 @@ func (x *RemoveMailAddressRequest) String() string {
 func (*RemoveMailAddressRequest) ProtoMessage() {}
 
 func (x *RemoveMailAddressRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[45]
+	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3406,7 +3543,7 @@ func (x *RemoveMailAddressRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveMailAddressRequest.ProtoReflect.Descriptor instead.
 func (*RemoveMailAddressRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_mail_proto_rawDescGZIP(), []int{45}
+	return file_innkeeper_hosting_v1_mail_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *RemoveMailAddressRequest) GetDomainId() string {
@@ -3431,7 +3568,7 @@ type RemoveMailAddressResponse struct {
 
 func (x *RemoveMailAddressResponse) Reset() {
 	*x = RemoveMailAddressResponse{}
-	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[46]
+	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3443,7 +3580,7 @@ func (x *RemoveMailAddressResponse) String() string {
 func (*RemoveMailAddressResponse) ProtoMessage() {}
 
 func (x *RemoveMailAddressResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[46]
+	mi := &file_innkeeper_hosting_v1_mail_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3456,7 +3593,7 @@ func (x *RemoveMailAddressResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveMailAddressResponse.ProtoReflect.Descriptor instead.
 func (*RemoveMailAddressResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_mail_proto_rawDescGZIP(), []int{46}
+	return file_innkeeper_hosting_v1_mail_proto_rawDescGZIP(), []int{48}
 }
 
 var File_innkeeper_hosting_v1_mail_proto protoreflect.FileDescriptor
@@ -3512,7 +3649,7 @@ const file_innkeeper_hosting_v1_mail_proto_rawDesc = "" +
 	"\x02to\x18\x04 \x03(\tR\x02to\"6\n" +
 	"\x0fListMailRequest\x12#\n" +
 	"\n" +
-	"project_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x01R\tprojectId\"\xf6\x03\n" +
+	"project_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x01R\tprojectId\"\xab\x04\n" +
 	"\x10ListMailResponse\x12:\n" +
 	"\adomains\x18\x01 \x03(\v2 .innkeeper.hosting.v1.MailDomainR\adomains\x12;\n" +
 	"\tmailboxes\x18\x02 \x03(\v2\x1d.innkeeper.hosting.v1.MailboxR\tmailboxes\x12?\n" +
@@ -3524,7 +3661,9 @@ const file_innkeeper_hosting_v1_mail_proto_rawDesc = "" +
 	"\x0eserver_message\x18\b \x01(\tB\x04\xa0\xf4\x18\x01R\rserverMessage\x12$\n" +
 	"\x0elooks_for_spam\x18\t \x01(\bR\flooksForSpam\x12=\n" +
 	"\astopped\x18\n" +
-	" \x03(\v2#.innkeeper.hosting.v1.StoppedSenderR\astopped\"\xb2\x03\n" +
+	" \x03(\v2#.innkeeper.hosting.v1.StoppedSenderR\astopped\x12\x18\n" +
+	"\awebmail\x18\v \x01(\bR\awebmail\x12\x19\n" +
+	"\bmay_open\x18\f \x01(\bR\amayOpen\"\xb2\x03\n" +
 	"\rStoppedSender\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
 	"\n" +
@@ -3564,7 +3703,15 @@ const file_innkeeper_hosting_v1_mail_proto_rawDesc = "" +
 	"\x06search\x18\x03 \x01(\tR\x06search\"e\n" +
 	"\x14ListMessagesResponse\x129\n" +
 	"\bmessages\x18\x01 \x03(\v2\x1d.innkeeper.hosting.v1.MessageR\bmessages\x12\x12\n" +
-	"\x04more\x18\x02 \x01(\bR\x04more\":\n" +
+	"\x04more\x18\x02 \x01(\bR\x04more\"9\n" +
+	"\x12OpenMailboxRequest\x12#\n" +
+	"\n" +
+	"mailbox_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x11R\tmailboxId\"\xd1\x01\n" +
+	"\x13OpenMailboxResponse\x12\x10\n" +
+	"\x03url\x18\x01 \x01(\tR\x03url\x12\x16\n" +
+	"\x06ticket\x18\x02 \x01(\tR\x06ticket\x12F\n" +
+	"\x11ticket_expires_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\x0fticketExpiresAt\x12H\n" +
+	"\x12session_expires_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\x10sessionExpiresAt\":\n" +
 	"\x15GetMailReportsRequest\x12!\n" +
 	"\tdomain_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x10R\bdomainId\"\xdc\x03\n" +
 	"\x16GetMailReportsResponse\x120\n" +
@@ -3731,7 +3878,7 @@ const file_innkeeper_hosting_v1_mail_proto_rawDesc = "" +
 	"\x11FAKES_ADVICE_WAIT\x10\x03\x12\x19\n" +
 	"\x15FAKES_ADVICE_OWN_FAIL\x10\x04\x12\x16\n" +
 	"\x12FAKES_ADVICE_READY\x10\x05\x12\x15\n" +
-	"\x11FAKES_ADVICE_DONE\x10\x06*\xd2\x02\n" +
+	"\x11FAKES_ADVICE_DONE\x10\x06*\xf3\x02\n" +
 	"\x11MailRecordPurpose\x12#\n" +
 	"\x1fMAIL_RECORD_PURPOSE_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16MAIL_RECORD_PURPOSE_MX\x10\x01\x12\x1b\n" +
@@ -3742,12 +3889,14 @@ const file_innkeeper_hosting_v1_mail_proto_rawDesc = "" +
 	"\x1bMAIL_RECORD_PURPOSE_SENDING\x10\x06\x12\x1c\n" +
 	"\x18MAIL_RECORD_PURPOSE_POP3\x10\a\x12 \n" +
 	"\x1cMAIL_RECORD_PURPOSE_SETTINGS\x10\b\x12#\n" +
-	"\x1fMAIL_RECORD_PURPOSE_TLS_REPORTS\x10\t*\x8d\x01\n" +
+	"\x1fMAIL_RECORD_PURPOSE_TLS_REPORTS\x10\t\x12\x1f\n" +
+	"\x1bMAIL_RECORD_PURPOSE_WEBMAIL\x10\n" +
+	"*\x8d\x01\n" +
 	"\x0fMailRecordState\x12!\n" +
 	"\x1dMAIL_RECORD_STATE_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x17MAIL_RECORD_STATE_THERE\x10\x01\x12\x1d\n" +
 	"\x19MAIL_RECORD_STATE_MISSING\x10\x02\x12\x1b\n" +
-	"\x17MAIL_RECORD_STATE_OTHER\x10\x032\xac\x13\n" +
+	"\x17MAIL_RECORD_STATE_OTHER\x10\x032\xa4\x14\n" +
 	"\vMailService\x12n\n" +
 	"\bListMail\x12%.innkeeper.hosting.v1.ListMailRequest\x1a&.innkeeper.hosting.v1.ListMailResponse\"\x13\xd2\xf3\x18\fhosting.read\x90\x02\x01\x12|\n" +
 	"\rAddMailDomain\x12*.innkeeper.hosting.v1.AddMailDomainRequest\x1a+.innkeeper.hosting.v1.AddMailDomainResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\x85\x01\n" +
@@ -3765,7 +3914,8 @@ const file_innkeeper_hosting_v1_mail_proto_rawDesc = "" +
 	"\x0fSaveMailAddress\x12,.innkeeper.hosting.v1.SaveMailAddressRequest\x1a-.innkeeper.hosting.v1.SaveMailAddressResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12z\n" +
 	"\fListMessages\x12).innkeeper.hosting.v1.ListMessagesRequest\x1a*.innkeeper.hosting.v1.ListMessagesResponse\"\x13\xd2\xf3\x18\fhosting.read\x90\x02\x01\x12\x80\x01\n" +
 	"\x0eGetMailReports\x12+.innkeeper.hosting.v1.GetMailReportsRequest\x1a,.innkeeper.hosting.v1.GetMailReportsResponse\"\x13\xd2\xf3\x18\fhosting.read\x90\x02\x01\x12y\n" +
-	"\fSetMailFakes\x12).innkeeper.hosting.v1.SetMailFakesRequest\x1a*.innkeeper.hosting.v1.SetMailFakesResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12y\n" +
+	"\fSetMailFakes\x12).innkeeper.hosting.v1.SetMailFakesRequest\x1a*.innkeeper.hosting.v1.SetMailFakesResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12v\n" +
+	"\vOpenMailbox\x12(.innkeeper.hosting.v1.OpenMailboxRequest\x1a).innkeeper.hosting.v1.OpenMailboxResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12y\n" +
 	"\fLetSendAgain\x12).innkeeper.hosting.v1.LetSendAgainRequest\x1a*.innkeeper.hosting.v1.LetSendAgainResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\x88\x01\n" +
 	"\x11RemoveMailAddress\x12..innkeeper.hosting.v1.RemoveMailAddressRequest\x1a/.innkeeper.hosting.v1.RemoveMailAddressResponse\"\x12\xd2\xf3\x18\x0ehosting.manageB\xe0\x01\n" +
 	"\x18com.innkeeper.hosting.v1B\tMailProtoP\x01ZGgithub.com/yacineoualid/innkeeper/gen/go/innkeeper/hosting/v1;hostingv1\xa2\x02\x03IHX\xaa\x02\x14Innkeeper.Hosting.V1\xca\x02\x14Innkeeper\\Hosting\\V1\xe2\x02 Innkeeper\\Hosting\\V1\\GPBMetadata\xea\x02\x16Innkeeper::Hosting::V1b\x06proto3"
@@ -3783,7 +3933,7 @@ func file_innkeeper_hosting_v1_mail_proto_rawDescGZIP() []byte {
 }
 
 var file_innkeeper_hosting_v1_mail_proto_enumTypes = make([]protoimpl.EnumInfo, 8)
-var file_innkeeper_hosting_v1_mail_proto_msgTypes = make([]protoimpl.MessageInfo, 47)
+var file_innkeeper_hosting_v1_mail_proto_msgTypes = make([]protoimpl.MessageInfo, 49)
 var file_innkeeper_hosting_v1_mail_proto_goTypes = []any{
 	(MailState)(0),                     // 0: innkeeper.hosting.v1.MailState
 	(MailUse)(0),                       // 1: innkeeper.hosting.v1.MailUse
@@ -3804,125 +3954,131 @@ var file_innkeeper_hosting_v1_mail_proto_goTypes = []any{
 	(*Message)(nil),                    // 16: innkeeper.hosting.v1.Message
 	(*ListMessagesRequest)(nil),        // 17: innkeeper.hosting.v1.ListMessagesRequest
 	(*ListMessagesResponse)(nil),       // 18: innkeeper.hosting.v1.ListMessagesResponse
-	(*GetMailReportsRequest)(nil),      // 19: innkeeper.hosting.v1.GetMailReportsRequest
-	(*GetMailReportsResponse)(nil),     // 20: innkeeper.hosting.v1.GetMailReportsResponse
-	(*MailSource)(nil),                 // 21: innkeeper.hosting.v1.MailSource
-	(*SetMailFakesRequest)(nil),        // 22: innkeeper.hosting.v1.SetMailFakesRequest
-	(*SetMailFakesResponse)(nil),       // 23: innkeeper.hosting.v1.SetMailFakesResponse
-	(*LetSendAgainRequest)(nil),        // 24: innkeeper.hosting.v1.LetSendAgainRequest
-	(*LetSendAgainResponse)(nil),       // 25: innkeeper.hosting.v1.LetSendAgainResponse
-	(*AddMailDomainRequest)(nil),       // 26: innkeeper.hosting.v1.AddMailDomainRequest
-	(*AddMailDomainResponse)(nil),      // 27: innkeeper.hosting.v1.AddMailDomainResponse
-	(*LookAtMailDomainRequest)(nil),    // 28: innkeeper.hosting.v1.LookAtMailDomainRequest
-	(*LookAtMailDomainResponse)(nil),   // 29: innkeeper.hosting.v1.LookAtMailDomainResponse
-	(*MailRecord)(nil),                 // 30: innkeeper.hosting.v1.MailRecord
-	(*ListMailRecordsRequest)(nil),     // 31: innkeeper.hosting.v1.ListMailRecordsRequest
-	(*ListMailRecordsResponse)(nil),    // 32: innkeeper.hosting.v1.ListMailRecordsResponse
-	(*ChangeMailRecordsRequest)(nil),   // 33: innkeeper.hosting.v1.ChangeMailRecordsRequest
-	(*ChangeMailRecordsResponse)(nil),  // 34: innkeeper.hosting.v1.ChangeMailRecordsResponse
-	(*SetRestRequest)(nil),             // 35: innkeeper.hosting.v1.SetRestRequest
-	(*SetRestResponse)(nil),            // 36: innkeeper.hosting.v1.SetRestResponse
-	(*RemoveMailDomainRequest)(nil),    // 37: innkeeper.hosting.v1.RemoveMailDomainRequest
-	(*RemoveMailDomainResponse)(nil),   // 38: innkeeper.hosting.v1.RemoveMailDomainResponse
-	(*CreateMailboxRequest)(nil),       // 39: innkeeper.hosting.v1.CreateMailboxRequest
-	(*CreateMailboxResponse)(nil),      // 40: innkeeper.hosting.v1.CreateMailboxResponse
-	(*UpdateMailboxRequest)(nil),       // 41: innkeeper.hosting.v1.UpdateMailboxRequest
-	(*UpdateMailboxResponse)(nil),      // 42: innkeeper.hosting.v1.UpdateMailboxResponse
-	(*SetMailboxFilterRequest)(nil),    // 43: innkeeper.hosting.v1.SetMailboxFilterRequest
-	(*SetMailboxFilterResponse)(nil),   // 44: innkeeper.hosting.v1.SetMailboxFilterResponse
-	(*RemoveMailboxRequest)(nil),       // 45: innkeeper.hosting.v1.RemoveMailboxRequest
-	(*RemoveMailboxResponse)(nil),      // 46: innkeeper.hosting.v1.RemoveMailboxResponse
-	(*AddMailPasswordRequest)(nil),     // 47: innkeeper.hosting.v1.AddMailPasswordRequest
-	(*AddMailPasswordResponse)(nil),    // 48: innkeeper.hosting.v1.AddMailPasswordResponse
-	(*RemoveMailPasswordRequest)(nil),  // 49: innkeeper.hosting.v1.RemoveMailPasswordRequest
-	(*RemoveMailPasswordResponse)(nil), // 50: innkeeper.hosting.v1.RemoveMailPasswordResponse
-	(*SaveMailAddressRequest)(nil),     // 51: innkeeper.hosting.v1.SaveMailAddressRequest
-	(*SaveMailAddressResponse)(nil),    // 52: innkeeper.hosting.v1.SaveMailAddressResponse
-	(*RemoveMailAddressRequest)(nil),   // 53: innkeeper.hosting.v1.RemoveMailAddressRequest
-	(*RemoveMailAddressResponse)(nil),  // 54: innkeeper.hosting.v1.RemoveMailAddressResponse
-	(*timestamppb.Timestamp)(nil),      // 55: google.protobuf.Timestamp
+	(*OpenMailboxRequest)(nil),         // 19: innkeeper.hosting.v1.OpenMailboxRequest
+	(*OpenMailboxResponse)(nil),        // 20: innkeeper.hosting.v1.OpenMailboxResponse
+	(*GetMailReportsRequest)(nil),      // 21: innkeeper.hosting.v1.GetMailReportsRequest
+	(*GetMailReportsResponse)(nil),     // 22: innkeeper.hosting.v1.GetMailReportsResponse
+	(*MailSource)(nil),                 // 23: innkeeper.hosting.v1.MailSource
+	(*SetMailFakesRequest)(nil),        // 24: innkeeper.hosting.v1.SetMailFakesRequest
+	(*SetMailFakesResponse)(nil),       // 25: innkeeper.hosting.v1.SetMailFakesResponse
+	(*LetSendAgainRequest)(nil),        // 26: innkeeper.hosting.v1.LetSendAgainRequest
+	(*LetSendAgainResponse)(nil),       // 27: innkeeper.hosting.v1.LetSendAgainResponse
+	(*AddMailDomainRequest)(nil),       // 28: innkeeper.hosting.v1.AddMailDomainRequest
+	(*AddMailDomainResponse)(nil),      // 29: innkeeper.hosting.v1.AddMailDomainResponse
+	(*LookAtMailDomainRequest)(nil),    // 30: innkeeper.hosting.v1.LookAtMailDomainRequest
+	(*LookAtMailDomainResponse)(nil),   // 31: innkeeper.hosting.v1.LookAtMailDomainResponse
+	(*MailRecord)(nil),                 // 32: innkeeper.hosting.v1.MailRecord
+	(*ListMailRecordsRequest)(nil),     // 33: innkeeper.hosting.v1.ListMailRecordsRequest
+	(*ListMailRecordsResponse)(nil),    // 34: innkeeper.hosting.v1.ListMailRecordsResponse
+	(*ChangeMailRecordsRequest)(nil),   // 35: innkeeper.hosting.v1.ChangeMailRecordsRequest
+	(*ChangeMailRecordsResponse)(nil),  // 36: innkeeper.hosting.v1.ChangeMailRecordsResponse
+	(*SetRestRequest)(nil),             // 37: innkeeper.hosting.v1.SetRestRequest
+	(*SetRestResponse)(nil),            // 38: innkeeper.hosting.v1.SetRestResponse
+	(*RemoveMailDomainRequest)(nil),    // 39: innkeeper.hosting.v1.RemoveMailDomainRequest
+	(*RemoveMailDomainResponse)(nil),   // 40: innkeeper.hosting.v1.RemoveMailDomainResponse
+	(*CreateMailboxRequest)(nil),       // 41: innkeeper.hosting.v1.CreateMailboxRequest
+	(*CreateMailboxResponse)(nil),      // 42: innkeeper.hosting.v1.CreateMailboxResponse
+	(*UpdateMailboxRequest)(nil),       // 43: innkeeper.hosting.v1.UpdateMailboxRequest
+	(*UpdateMailboxResponse)(nil),      // 44: innkeeper.hosting.v1.UpdateMailboxResponse
+	(*SetMailboxFilterRequest)(nil),    // 45: innkeeper.hosting.v1.SetMailboxFilterRequest
+	(*SetMailboxFilterResponse)(nil),   // 46: innkeeper.hosting.v1.SetMailboxFilterResponse
+	(*RemoveMailboxRequest)(nil),       // 47: innkeeper.hosting.v1.RemoveMailboxRequest
+	(*RemoveMailboxResponse)(nil),      // 48: innkeeper.hosting.v1.RemoveMailboxResponse
+	(*AddMailPasswordRequest)(nil),     // 49: innkeeper.hosting.v1.AddMailPasswordRequest
+	(*AddMailPasswordResponse)(nil),    // 50: innkeeper.hosting.v1.AddMailPasswordResponse
+	(*RemoveMailPasswordRequest)(nil),  // 51: innkeeper.hosting.v1.RemoveMailPasswordRequest
+	(*RemoveMailPasswordResponse)(nil), // 52: innkeeper.hosting.v1.RemoveMailPasswordResponse
+	(*SaveMailAddressRequest)(nil),     // 53: innkeeper.hosting.v1.SaveMailAddressRequest
+	(*SaveMailAddressResponse)(nil),    // 54: innkeeper.hosting.v1.SaveMailAddressResponse
+	(*RemoveMailAddressRequest)(nil),   // 55: innkeeper.hosting.v1.RemoveMailAddressRequest
+	(*RemoveMailAddressResponse)(nil),  // 56: innkeeper.hosting.v1.RemoveMailAddressResponse
+	(*timestamppb.Timestamp)(nil),      // 57: google.protobuf.Timestamp
 }
 var file_innkeeper_hosting_v1_mail_proto_depIdxs = []int32{
 	2,  // 0: innkeeper.hosting.v1.MailFilter.level:type_name -> innkeeper.hosting.v1.SpamLevel
 	0,  // 1: innkeeper.hosting.v1.MailDomain.state:type_name -> innkeeper.hosting.v1.MailState
 	1,  // 2: innkeeper.hosting.v1.MailDomain.use:type_name -> innkeeper.hosting.v1.MailUse
-	55, // 3: innkeeper.hosting.v1.MailDomain.looked_at:type_name -> google.protobuf.Timestamp
-	55, // 4: innkeeper.hosting.v1.MailDomain.created_at:type_name -> google.protobuf.Timestamp
-	55, // 5: innkeeper.hosting.v1.Mailbox.counted_at:type_name -> google.protobuf.Timestamp
+	57, // 3: innkeeper.hosting.v1.MailDomain.looked_at:type_name -> google.protobuf.Timestamp
+	57, // 4: innkeeper.hosting.v1.MailDomain.created_at:type_name -> google.protobuf.Timestamp
+	57, // 5: innkeeper.hosting.v1.Mailbox.counted_at:type_name -> google.protobuf.Timestamp
 	11, // 6: innkeeper.hosting.v1.Mailbox.passwords:type_name -> innkeeper.hosting.v1.MailPassword
-	55, // 7: innkeeper.hosting.v1.Mailbox.created_at:type_name -> google.protobuf.Timestamp
+	57, // 7: innkeeper.hosting.v1.Mailbox.created_at:type_name -> google.protobuf.Timestamp
 	8,  // 8: innkeeper.hosting.v1.Mailbox.filter:type_name -> innkeeper.hosting.v1.MailFilter
-	55, // 9: innkeeper.hosting.v1.MailPassword.created_at:type_name -> google.protobuf.Timestamp
+	57, // 9: innkeeper.hosting.v1.MailPassword.created_at:type_name -> google.protobuf.Timestamp
 	9,  // 10: innkeeper.hosting.v1.ListMailResponse.domains:type_name -> innkeeper.hosting.v1.MailDomain
 	10, // 11: innkeeper.hosting.v1.ListMailResponse.mailboxes:type_name -> innkeeper.hosting.v1.Mailbox
 	12, // 12: innkeeper.hosting.v1.ListMailResponse.addresses:type_name -> innkeeper.hosting.v1.MailAddress
 	0,  // 13: innkeeper.hosting.v1.ListMailResponse.server_state:type_name -> innkeeper.hosting.v1.MailState
 	15, // 14: innkeeper.hosting.v1.ListMailResponse.stopped:type_name -> innkeeper.hosting.v1.StoppedSender
-	55, // 15: innkeeper.hosting.v1.StoppedSender.at:type_name -> google.protobuf.Timestamp
+	57, // 15: innkeeper.hosting.v1.StoppedSender.at:type_name -> google.protobuf.Timestamp
 	3,  // 16: innkeeper.hosting.v1.StoppedSender.reason:type_name -> innkeeper.hosting.v1.StopReason
-	55, // 17: innkeeper.hosting.v1.Message.at:type_name -> google.protobuf.Timestamp
+	57, // 17: innkeeper.hosting.v1.Message.at:type_name -> google.protobuf.Timestamp
 	4,  // 18: innkeeper.hosting.v1.Message.state:type_name -> innkeeper.hosting.v1.MessageState
 	16, // 19: innkeeper.hosting.v1.ListMessagesResponse.messages:type_name -> innkeeper.hosting.v1.Message
-	55, // 20: innkeeper.hosting.v1.GetMailReportsResponse.since:type_name -> google.protobuf.Timestamp
-	55, // 21: innkeeper.hosting.v1.GetMailReportsResponse.until:type_name -> google.protobuf.Timestamp
-	21, // 22: innkeeper.hosting.v1.GetMailReportsResponse.sources:type_name -> innkeeper.hosting.v1.MailSource
-	5,  // 23: innkeeper.hosting.v1.GetMailReportsResponse.advice:type_name -> innkeeper.hosting.v1.FakesAdvice
-	9,  // 24: innkeeper.hosting.v1.AddMailDomainResponse.domain:type_name -> innkeeper.hosting.v1.MailDomain
-	9,  // 25: innkeeper.hosting.v1.LookAtMailDomainResponse.domain:type_name -> innkeeper.hosting.v1.MailDomain
-	6,  // 26: innkeeper.hosting.v1.MailRecord.purpose:type_name -> innkeeper.hosting.v1.MailRecordPurpose
-	7,  // 27: innkeeper.hosting.v1.MailRecord.state:type_name -> innkeeper.hosting.v1.MailRecordState
-	30, // 28: innkeeper.hosting.v1.ListMailRecordsResponse.records:type_name -> innkeeper.hosting.v1.MailRecord
-	9,  // 29: innkeeper.hosting.v1.SetRestResponse.domain:type_name -> innkeeper.hosting.v1.MailDomain
-	10, // 30: innkeeper.hosting.v1.CreateMailboxResponse.mailbox:type_name -> innkeeper.hosting.v1.Mailbox
-	10, // 31: innkeeper.hosting.v1.UpdateMailboxResponse.mailbox:type_name -> innkeeper.hosting.v1.Mailbox
-	8,  // 32: innkeeper.hosting.v1.SetMailboxFilterRequest.filter:type_name -> innkeeper.hosting.v1.MailFilter
-	10, // 33: innkeeper.hosting.v1.SetMailboxFilterResponse.mailbox:type_name -> innkeeper.hosting.v1.Mailbox
-	10, // 34: innkeeper.hosting.v1.AddMailPasswordResponse.mailbox:type_name -> innkeeper.hosting.v1.Mailbox
-	10, // 35: innkeeper.hosting.v1.RemoveMailPasswordResponse.mailbox:type_name -> innkeeper.hosting.v1.Mailbox
-	12, // 36: innkeeper.hosting.v1.SaveMailAddressResponse.address:type_name -> innkeeper.hosting.v1.MailAddress
-	13, // 37: innkeeper.hosting.v1.MailService.ListMail:input_type -> innkeeper.hosting.v1.ListMailRequest
-	26, // 38: innkeeper.hosting.v1.MailService.AddMailDomain:input_type -> innkeeper.hosting.v1.AddMailDomainRequest
-	28, // 39: innkeeper.hosting.v1.MailService.LookAtMailDomain:input_type -> innkeeper.hosting.v1.LookAtMailDomainRequest
-	31, // 40: innkeeper.hosting.v1.MailService.ListMailRecords:input_type -> innkeeper.hosting.v1.ListMailRecordsRequest
-	33, // 41: innkeeper.hosting.v1.MailService.ChangeMailRecords:input_type -> innkeeper.hosting.v1.ChangeMailRecordsRequest
-	35, // 42: innkeeper.hosting.v1.MailService.SetRest:input_type -> innkeeper.hosting.v1.SetRestRequest
-	37, // 43: innkeeper.hosting.v1.MailService.RemoveMailDomain:input_type -> innkeeper.hosting.v1.RemoveMailDomainRequest
-	39, // 44: innkeeper.hosting.v1.MailService.CreateMailbox:input_type -> innkeeper.hosting.v1.CreateMailboxRequest
-	41, // 45: innkeeper.hosting.v1.MailService.UpdateMailbox:input_type -> innkeeper.hosting.v1.UpdateMailboxRequest
-	43, // 46: innkeeper.hosting.v1.MailService.SetMailboxFilter:input_type -> innkeeper.hosting.v1.SetMailboxFilterRequest
-	45, // 47: innkeeper.hosting.v1.MailService.RemoveMailbox:input_type -> innkeeper.hosting.v1.RemoveMailboxRequest
-	47, // 48: innkeeper.hosting.v1.MailService.AddMailPassword:input_type -> innkeeper.hosting.v1.AddMailPasswordRequest
-	49, // 49: innkeeper.hosting.v1.MailService.RemoveMailPassword:input_type -> innkeeper.hosting.v1.RemoveMailPasswordRequest
-	51, // 50: innkeeper.hosting.v1.MailService.SaveMailAddress:input_type -> innkeeper.hosting.v1.SaveMailAddressRequest
-	17, // 51: innkeeper.hosting.v1.MailService.ListMessages:input_type -> innkeeper.hosting.v1.ListMessagesRequest
-	19, // 52: innkeeper.hosting.v1.MailService.GetMailReports:input_type -> innkeeper.hosting.v1.GetMailReportsRequest
-	22, // 53: innkeeper.hosting.v1.MailService.SetMailFakes:input_type -> innkeeper.hosting.v1.SetMailFakesRequest
-	24, // 54: innkeeper.hosting.v1.MailService.LetSendAgain:input_type -> innkeeper.hosting.v1.LetSendAgainRequest
-	53, // 55: innkeeper.hosting.v1.MailService.RemoveMailAddress:input_type -> innkeeper.hosting.v1.RemoveMailAddressRequest
-	14, // 56: innkeeper.hosting.v1.MailService.ListMail:output_type -> innkeeper.hosting.v1.ListMailResponse
-	27, // 57: innkeeper.hosting.v1.MailService.AddMailDomain:output_type -> innkeeper.hosting.v1.AddMailDomainResponse
-	29, // 58: innkeeper.hosting.v1.MailService.LookAtMailDomain:output_type -> innkeeper.hosting.v1.LookAtMailDomainResponse
-	32, // 59: innkeeper.hosting.v1.MailService.ListMailRecords:output_type -> innkeeper.hosting.v1.ListMailRecordsResponse
-	34, // 60: innkeeper.hosting.v1.MailService.ChangeMailRecords:output_type -> innkeeper.hosting.v1.ChangeMailRecordsResponse
-	36, // 61: innkeeper.hosting.v1.MailService.SetRest:output_type -> innkeeper.hosting.v1.SetRestResponse
-	38, // 62: innkeeper.hosting.v1.MailService.RemoveMailDomain:output_type -> innkeeper.hosting.v1.RemoveMailDomainResponse
-	40, // 63: innkeeper.hosting.v1.MailService.CreateMailbox:output_type -> innkeeper.hosting.v1.CreateMailboxResponse
-	42, // 64: innkeeper.hosting.v1.MailService.UpdateMailbox:output_type -> innkeeper.hosting.v1.UpdateMailboxResponse
-	44, // 65: innkeeper.hosting.v1.MailService.SetMailboxFilter:output_type -> innkeeper.hosting.v1.SetMailboxFilterResponse
-	46, // 66: innkeeper.hosting.v1.MailService.RemoveMailbox:output_type -> innkeeper.hosting.v1.RemoveMailboxResponse
-	48, // 67: innkeeper.hosting.v1.MailService.AddMailPassword:output_type -> innkeeper.hosting.v1.AddMailPasswordResponse
-	50, // 68: innkeeper.hosting.v1.MailService.RemoveMailPassword:output_type -> innkeeper.hosting.v1.RemoveMailPasswordResponse
-	52, // 69: innkeeper.hosting.v1.MailService.SaveMailAddress:output_type -> innkeeper.hosting.v1.SaveMailAddressResponse
-	18, // 70: innkeeper.hosting.v1.MailService.ListMessages:output_type -> innkeeper.hosting.v1.ListMessagesResponse
-	20, // 71: innkeeper.hosting.v1.MailService.GetMailReports:output_type -> innkeeper.hosting.v1.GetMailReportsResponse
-	23, // 72: innkeeper.hosting.v1.MailService.SetMailFakes:output_type -> innkeeper.hosting.v1.SetMailFakesResponse
-	25, // 73: innkeeper.hosting.v1.MailService.LetSendAgain:output_type -> innkeeper.hosting.v1.LetSendAgainResponse
-	54, // 74: innkeeper.hosting.v1.MailService.RemoveMailAddress:output_type -> innkeeper.hosting.v1.RemoveMailAddressResponse
-	56, // [56:75] is the sub-list for method output_type
-	37, // [37:56] is the sub-list for method input_type
-	37, // [37:37] is the sub-list for extension type_name
-	37, // [37:37] is the sub-list for extension extendee
-	0,  // [0:37] is the sub-list for field type_name
+	57, // 20: innkeeper.hosting.v1.OpenMailboxResponse.ticket_expires_at:type_name -> google.protobuf.Timestamp
+	57, // 21: innkeeper.hosting.v1.OpenMailboxResponse.session_expires_at:type_name -> google.protobuf.Timestamp
+	57, // 22: innkeeper.hosting.v1.GetMailReportsResponse.since:type_name -> google.protobuf.Timestamp
+	57, // 23: innkeeper.hosting.v1.GetMailReportsResponse.until:type_name -> google.protobuf.Timestamp
+	23, // 24: innkeeper.hosting.v1.GetMailReportsResponse.sources:type_name -> innkeeper.hosting.v1.MailSource
+	5,  // 25: innkeeper.hosting.v1.GetMailReportsResponse.advice:type_name -> innkeeper.hosting.v1.FakesAdvice
+	9,  // 26: innkeeper.hosting.v1.AddMailDomainResponse.domain:type_name -> innkeeper.hosting.v1.MailDomain
+	9,  // 27: innkeeper.hosting.v1.LookAtMailDomainResponse.domain:type_name -> innkeeper.hosting.v1.MailDomain
+	6,  // 28: innkeeper.hosting.v1.MailRecord.purpose:type_name -> innkeeper.hosting.v1.MailRecordPurpose
+	7,  // 29: innkeeper.hosting.v1.MailRecord.state:type_name -> innkeeper.hosting.v1.MailRecordState
+	32, // 30: innkeeper.hosting.v1.ListMailRecordsResponse.records:type_name -> innkeeper.hosting.v1.MailRecord
+	9,  // 31: innkeeper.hosting.v1.SetRestResponse.domain:type_name -> innkeeper.hosting.v1.MailDomain
+	10, // 32: innkeeper.hosting.v1.CreateMailboxResponse.mailbox:type_name -> innkeeper.hosting.v1.Mailbox
+	10, // 33: innkeeper.hosting.v1.UpdateMailboxResponse.mailbox:type_name -> innkeeper.hosting.v1.Mailbox
+	8,  // 34: innkeeper.hosting.v1.SetMailboxFilterRequest.filter:type_name -> innkeeper.hosting.v1.MailFilter
+	10, // 35: innkeeper.hosting.v1.SetMailboxFilterResponse.mailbox:type_name -> innkeeper.hosting.v1.Mailbox
+	10, // 36: innkeeper.hosting.v1.AddMailPasswordResponse.mailbox:type_name -> innkeeper.hosting.v1.Mailbox
+	10, // 37: innkeeper.hosting.v1.RemoveMailPasswordResponse.mailbox:type_name -> innkeeper.hosting.v1.Mailbox
+	12, // 38: innkeeper.hosting.v1.SaveMailAddressResponse.address:type_name -> innkeeper.hosting.v1.MailAddress
+	13, // 39: innkeeper.hosting.v1.MailService.ListMail:input_type -> innkeeper.hosting.v1.ListMailRequest
+	28, // 40: innkeeper.hosting.v1.MailService.AddMailDomain:input_type -> innkeeper.hosting.v1.AddMailDomainRequest
+	30, // 41: innkeeper.hosting.v1.MailService.LookAtMailDomain:input_type -> innkeeper.hosting.v1.LookAtMailDomainRequest
+	33, // 42: innkeeper.hosting.v1.MailService.ListMailRecords:input_type -> innkeeper.hosting.v1.ListMailRecordsRequest
+	35, // 43: innkeeper.hosting.v1.MailService.ChangeMailRecords:input_type -> innkeeper.hosting.v1.ChangeMailRecordsRequest
+	37, // 44: innkeeper.hosting.v1.MailService.SetRest:input_type -> innkeeper.hosting.v1.SetRestRequest
+	39, // 45: innkeeper.hosting.v1.MailService.RemoveMailDomain:input_type -> innkeeper.hosting.v1.RemoveMailDomainRequest
+	41, // 46: innkeeper.hosting.v1.MailService.CreateMailbox:input_type -> innkeeper.hosting.v1.CreateMailboxRequest
+	43, // 47: innkeeper.hosting.v1.MailService.UpdateMailbox:input_type -> innkeeper.hosting.v1.UpdateMailboxRequest
+	45, // 48: innkeeper.hosting.v1.MailService.SetMailboxFilter:input_type -> innkeeper.hosting.v1.SetMailboxFilterRequest
+	47, // 49: innkeeper.hosting.v1.MailService.RemoveMailbox:input_type -> innkeeper.hosting.v1.RemoveMailboxRequest
+	49, // 50: innkeeper.hosting.v1.MailService.AddMailPassword:input_type -> innkeeper.hosting.v1.AddMailPasswordRequest
+	51, // 51: innkeeper.hosting.v1.MailService.RemoveMailPassword:input_type -> innkeeper.hosting.v1.RemoveMailPasswordRequest
+	53, // 52: innkeeper.hosting.v1.MailService.SaveMailAddress:input_type -> innkeeper.hosting.v1.SaveMailAddressRequest
+	17, // 53: innkeeper.hosting.v1.MailService.ListMessages:input_type -> innkeeper.hosting.v1.ListMessagesRequest
+	21, // 54: innkeeper.hosting.v1.MailService.GetMailReports:input_type -> innkeeper.hosting.v1.GetMailReportsRequest
+	24, // 55: innkeeper.hosting.v1.MailService.SetMailFakes:input_type -> innkeeper.hosting.v1.SetMailFakesRequest
+	19, // 56: innkeeper.hosting.v1.MailService.OpenMailbox:input_type -> innkeeper.hosting.v1.OpenMailboxRequest
+	26, // 57: innkeeper.hosting.v1.MailService.LetSendAgain:input_type -> innkeeper.hosting.v1.LetSendAgainRequest
+	55, // 58: innkeeper.hosting.v1.MailService.RemoveMailAddress:input_type -> innkeeper.hosting.v1.RemoveMailAddressRequest
+	14, // 59: innkeeper.hosting.v1.MailService.ListMail:output_type -> innkeeper.hosting.v1.ListMailResponse
+	29, // 60: innkeeper.hosting.v1.MailService.AddMailDomain:output_type -> innkeeper.hosting.v1.AddMailDomainResponse
+	31, // 61: innkeeper.hosting.v1.MailService.LookAtMailDomain:output_type -> innkeeper.hosting.v1.LookAtMailDomainResponse
+	34, // 62: innkeeper.hosting.v1.MailService.ListMailRecords:output_type -> innkeeper.hosting.v1.ListMailRecordsResponse
+	36, // 63: innkeeper.hosting.v1.MailService.ChangeMailRecords:output_type -> innkeeper.hosting.v1.ChangeMailRecordsResponse
+	38, // 64: innkeeper.hosting.v1.MailService.SetRest:output_type -> innkeeper.hosting.v1.SetRestResponse
+	40, // 65: innkeeper.hosting.v1.MailService.RemoveMailDomain:output_type -> innkeeper.hosting.v1.RemoveMailDomainResponse
+	42, // 66: innkeeper.hosting.v1.MailService.CreateMailbox:output_type -> innkeeper.hosting.v1.CreateMailboxResponse
+	44, // 67: innkeeper.hosting.v1.MailService.UpdateMailbox:output_type -> innkeeper.hosting.v1.UpdateMailboxResponse
+	46, // 68: innkeeper.hosting.v1.MailService.SetMailboxFilter:output_type -> innkeeper.hosting.v1.SetMailboxFilterResponse
+	48, // 69: innkeeper.hosting.v1.MailService.RemoveMailbox:output_type -> innkeeper.hosting.v1.RemoveMailboxResponse
+	50, // 70: innkeeper.hosting.v1.MailService.AddMailPassword:output_type -> innkeeper.hosting.v1.AddMailPasswordResponse
+	52, // 71: innkeeper.hosting.v1.MailService.RemoveMailPassword:output_type -> innkeeper.hosting.v1.RemoveMailPasswordResponse
+	54, // 72: innkeeper.hosting.v1.MailService.SaveMailAddress:output_type -> innkeeper.hosting.v1.SaveMailAddressResponse
+	18, // 73: innkeeper.hosting.v1.MailService.ListMessages:output_type -> innkeeper.hosting.v1.ListMessagesResponse
+	22, // 74: innkeeper.hosting.v1.MailService.GetMailReports:output_type -> innkeeper.hosting.v1.GetMailReportsResponse
+	25, // 75: innkeeper.hosting.v1.MailService.SetMailFakes:output_type -> innkeeper.hosting.v1.SetMailFakesResponse
+	20, // 76: innkeeper.hosting.v1.MailService.OpenMailbox:output_type -> innkeeper.hosting.v1.OpenMailboxResponse
+	27, // 77: innkeeper.hosting.v1.MailService.LetSendAgain:output_type -> innkeeper.hosting.v1.LetSendAgainResponse
+	56, // 78: innkeeper.hosting.v1.MailService.RemoveMailAddress:output_type -> innkeeper.hosting.v1.RemoveMailAddressResponse
+	59, // [59:79] is the sub-list for method output_type
+	39, // [39:59] is the sub-list for method input_type
+	39, // [39:39] is the sub-list for extension type_name
+	39, // [39:39] is the sub-list for extension extendee
+	0,  // [0:39] is the sub-list for field type_name
 }
 
 func init() { file_innkeeper_hosting_v1_mail_proto_init() }
@@ -3937,7 +4093,7 @@ func file_innkeeper_hosting_v1_mail_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_innkeeper_hosting_v1_mail_proto_rawDesc), len(file_innkeeper_hosting_v1_mail_proto_rawDesc)),
 			NumEnums:      8,
-			NumMessages:   47,
+			NumMessages:   49,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

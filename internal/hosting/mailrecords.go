@@ -44,7 +44,7 @@ func inTheWay(records []zone.Record, w post.Record, name string) []zone.Record {
 		case r.Type == "NS":
 			hit = r.Name == name || strings.HasSuffix(name, "."+r.Name)
 		case r.Name != name:
-		case r.Type == "CNAME" || w.Purpose == post.Settings:
+		case r.Type == "CNAME" || w.Purpose == post.Settings || w.Purpose == post.Webmail:
 			hit = true
 		case w.Purpose == post.SPF:
 			hit = r.Type == "TXT" && post.IsSPF(r.Data)
@@ -89,7 +89,11 @@ func putZoneMail(ctx context.Context, q *db.Queries, id uuid.UUID, domain string
 		if host == "" {
 			continue
 		}
-		for _, w := range post.Records(d.Name, host, relay, d.Selector, d.PublicKey, d.RefuseFakes) {
+		webmail, err := hasWebmail(ctx, q, d.NodeID)
+		if err != nil {
+			return false, err
+		}
+		for _, w := range post.Records(d.Name, host, relay, d.Selector, d.PublicKey, d.RefuseFakes, webmail) {
 			name, ok := zone.Relative(domain, w.Name)
 			if !ok || len(inTheWay(records, w, name)) > 0 || w.Type == "CNAME" && slices.ContainsFunc(sites, func(s db.ZoneSitesRow) bool { return s.Name == w.Name }) {
 				continue
@@ -215,8 +219,12 @@ func (h mailHandler) ListMailRecords(ctx context.Context, req *hostingv1.ListMai
 	if err != nil {
 		return nil, h.s.fail(ctx, "read the relay's settings", err)
 	}
+	webmail, err := hasWebmail(ctx, q, node)
+	if err != nil {
+		return nil, h.s.fail(ctx, "read a server's roles", err)
+	}
 	out := &hostingv1.ListMailRecordsResponse{}
-	wanted := post.Records(d.Name, host, relay, d.Selector, d.PublicKey, d.RefuseFakes)
+	wanted := post.Records(d.Name, host, relay, d.Selector, d.PublicKey, d.RefuseFakes, webmail)
 	for _, w := range wanted {
 		out.Records = append(out.Records, &hostingv1.MailRecord{Purpose: hostingv1.MailRecordPurpose(w.Purpose), Name: w.Name, Type: w.Type, Data: w.Data}) //nolint:gosec // a few
 	}
@@ -349,7 +357,7 @@ func (h mailHandler) find(ctx context.Context, domain, host string, relay []stri
 	case post.TLSReports:
 		found, err := texts(post.IsTLSReports)
 		return answer(len(found) == 1, found, err)
-	case post.Settings:
+	case post.Settings, post.Webmail:
 		addresses, err := h.s.cfg.Resolver.LookupNetIP(ctx, "ip", w.Name)
 		ok := false
 		for _, a := range addresses {
@@ -417,7 +425,8 @@ func (h mailHandler) ChangeMailRecords(ctx context.Context, req *hostingv1.Chang
 			return err
 		}
 		after := slices.Clone(before)
-		for _, w := range post.Records(d.Name, host, relay, d.Selector, d.PublicKey, d.RefuseFakes) {
+		// Webmail's record has nothing to change.
+		for _, w := range post.Records(d.Name, host, relay, d.Selector, d.PublicKey, d.RefuseFakes, false) {
 			name, _ := zone.Relative(z.Name, w.Name)
 			switch {
 			case w.Purpose == post.MX && req.GetMx():

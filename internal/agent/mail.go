@@ -21,6 +21,7 @@ import (
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
 	"github.com/yacineoualid/innkeeper/internal/agent/mailserver"
 	"github.com/yacineoualid/innkeeper/internal/agent/spamfilter"
+	"github.com/yacineoualid/innkeeper/internal/agent/webmail"
 	"github.com/yacineoualid/innkeeper/internal/agent/webstack"
 	"github.com/yacineoualid/innkeeper/internal/edge/edgeapi"
 	"github.com/yacineoualid/innkeeper/internal/hosting/account"
@@ -63,6 +64,9 @@ type mail struct {
 	look    *lookout
 	senders *senders
 	lists   *listings
+	// opener and tickets open mailboxes from the panel.
+	opener  mailOpener
+	tickets ticketer
 	// queue is what still has to go out, and readJournal reads what the mail server
 	// said since some time, for one after the other: see reading.
 	queue       mailQueue
@@ -91,8 +95,9 @@ func newMail(stateDir string) *mail {
 		o = parseOSRelease(string(b))
 	}
 	filter := spamfilter.New(spamfilter.OS{ID: o.ID, IDLike: o.IDLike, VersionID: o.VersionID, Codename: o.VersionCodename}, webstack.ExecRunner{})
+	server := mailserver.New(mailserver.OS{ID: o.ID, IDLike: o.IDLike, VersionID: o.VersionID}, webstack.ExecRunner{})
 	m := &mail{
-		server:  mailserver.New(mailserver.OS{ID: o.ID, IDLike: o.IDLike, VersionID: o.VersionID}, webstack.ExecRunner{}),
+		server: server, opener: server, tickets: webmail.New(),
 		look:    newLookout(filter, slog.Default()),
 		senders: newSenders(filepath.Join(stateDir, stopsFile)),
 		log:     slog.Default(), now: time.Now, uses: map[string]*agentv1.MailDomainReport{},
@@ -162,6 +167,7 @@ func (m *mail) settings() (s mailserver.Settings, ok bool) {
 		}
 		ok = true
 		s.Host, s.Contact, s.Seal, s.Look = spec.GetHost(), spec.GetContact(), []byte(spec.GetSeal().GetValue()), spec.GetLookForSpam()
+		s.Webmail = spec.GetWebmail()
 		if r := spec.GetRelay(); r.GetHost() != "" {
 			s.Relay = &mailserver.Relay{Host: r.GetHost(), Port: r.GetPort(), User: r.GetUser(), Password: r.GetPassword().GetValue()}
 		}
@@ -283,7 +289,11 @@ func (m *mail) Apply(ctx context.Context, obj *agentv1.DesiredObject) Result {
 	}
 	if domain {
 		if bad := m.atEdge(ctx); bad != nil {
-			return *bad
+			// Without webmail, mail comes and goes all the same.
+			if bad.State != agentv1.ObjectState_OBJECT_STATE_DEGRADED {
+				return *bad
+			}
+			r = *bad
 		}
 		r.MailDomain = m.report(obj)
 	}
@@ -310,7 +320,7 @@ func (m *mail) Delete(ctx context.Context, obj *agentv1.DesiredObject) Result {
 	} else if err := m.server.Ensure(ctx, s); err != nil && !errors.As(err, new(mailserver.NoCertificateError)) {
 		return failed("MailServer", err.Error())
 	}
-	if bad := m.atEdge(ctx); bad != nil {
+	if bad := m.atEdge(ctx); bad != nil && bad.State != agentv1.ObjectState_OBJECT_STATE_DEGRADED {
 		return *bad
 	}
 	if d := obj.GetMailDomain(); d != nil {
@@ -374,6 +384,7 @@ func (m *mail) background(ctx context.Context) {
 			return
 		}
 		m.renew()
+		m.sweepOpened(ctx)
 		if m.now().Sub(counted) >= mailCountEvery {
 			counted = m.now()
 			m.countAll()

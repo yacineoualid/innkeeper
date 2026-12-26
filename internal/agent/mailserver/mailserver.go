@@ -60,7 +60,10 @@ type OS struct {
 // layout is what differs between the systems.
 type layout struct {
 	packages []string
-	apt      bool
+	// sieved is Dovecot's program by which webmail changes a mailbox's rules, and
+	// sievedPackage has it.
+	sieved, sievedPackage string
+	apt                   bool
 	// chroot says that Postfix's programs see nothing but its queue, as Ubuntu has
 	// it. On AlmaLinux SELinux keeps them apart.
 	chroot bool
@@ -75,7 +78,8 @@ func layoutOf(o OS) (layout, error) {
 	case o.ID == "ubuntu":
 		return layout{
 			packages: []string{"postfix", "dovecot-core", "dovecot-imapd", "dovecot-pop3d", "dovecot-lmtpd", "dovecot-sieve", "libsasl2-modules"},
-			apt:      true, chroot: true, level: "3.6", roots: "/etc/ssl/certs/ca-certificates.crt",
+			sieved:   "/usr/lib/dovecot/managesieve-login", sievedPackage: "dovecot-managesieved",
+			apt: true, chroot: true, level: "3.6", roots: "/etc/ssl/certs/ca-certificates.crt",
 		}, nil
 	case o.ID == "almalinux" || o.ID == "rocky" || o.ID == "rhel" || slices.Contains(o.IDLike, "rhel"):
 		if major, _, _ := strings.Cut(o.VersionID, "."); major != "9" {
@@ -83,7 +87,8 @@ func layoutOf(o OS) (layout, error) {
 		}
 		return layout{
 			packages: []string{"postfix", "dovecot", "dovecot-pigeonhole", "cyrus-sasl-plain"},
-			level:    "2", roots: "/etc/pki/tls/certs/ca-bundle.crt",
+			sieved:   "/usr/libexec/dovecot/managesieve-login", sievedPackage: "dovecot-pigeonhole",
+			level: "2", roots: "/etc/pki/tls/certs/ca-bundle.crt",
 		}, nil
 	}
 	return layout{}, fmt.Errorf("a mail server is not supported on %s %s yet", o.ID, o.VersionID)
@@ -101,6 +106,8 @@ type Settings struct {
 	Domains  []Domain
 	// Look says that Rspamd looks at what comes in, and at what goes out.
 	Look bool
+	// Webmail says that the projects' webmail runs on the server (ADR-0039).
+	Webmail bool
 	// Stopped are the mailboxes, by their addresses, and the projects, by their
 	// names, that cannot send for now.
 	Stopped []string
@@ -230,6 +237,8 @@ type Server struct {
 	last   string
 	at     time.Time
 	result error
+	// panel are the passwords of mailboxes that are open from the panel (opened.go).
+	panel map[string]string
 }
 
 // New returns the Server for a real server.
@@ -301,6 +310,11 @@ func (s *Server) ensure(ctx context.Context, want Settings) error {
 			}
 		}
 	}
+	if want.Webmail && !s.exists(lay.sieved) {
+		if err := s.packages(ctx, lay, lay.sievedPackage); err != nil {
+			return fmt.Errorf("install %s: %w", lay.sievedPackage, err)
+		}
+	}
 	todo := sysfile.Todo(s.path(sysfile.TodoDir))
 	if err := s.folders(ctx, want); err != nil {
 		return err
@@ -336,6 +350,10 @@ func (s *Server) files(ctx context.Context, todo sysfile.Todo, lay layout, want 
 		relay += r.at() + " " + r.User + ":" + r.Password + "\n"
 	}
 	users, passwords := accounts(want)
+	opened, err := s.openedFile(want)
+	if err != nil {
+		return err
+	}
 	ipv6 := s.exists("/proc/net/if_inet6")
 	type file struct {
 		path, body string
@@ -350,7 +368,8 @@ func (s *Server) files(ctx context.Context, todo sysfile.Todo, lay layout, want 
 		{relayFile, relay, 0o600, "", []string{restartPostfix}},
 		{hideFile, hide, 0o644, "", []string{restartPostfix}},
 		{dovecotFile, dovecotConf(want, ipv6), 0o644, "", []string{restartDovecot}},
-		{masterFile, masterConf(lay), 0o644, "", []string{restartPostfix}},
+		{openedPasswords, opened, 0o640, "root:dovecot", nil},
+		{masterFile, masterConf(lay, want.Webmail), 0o644, "", []string{restartPostfix}},
 		{mainFile, mainConf(lay, want, ipv6), 0o644, "", []string{restartPostfix}},
 	}
 	for n, p := range passwords {
@@ -476,9 +495,21 @@ func (s *Server) Stop(ctx context.Context) error {
 	return s.Run.Run(ctx, nil, "systemctl", "disable", "--now", postfixService, DovecotService, OwnService)
 }
 
+// packages installs packages of the system's.
+func (s *Server) packages(ctx context.Context, lay layout, names ...string) error {
+	if !lay.apt {
+		return s.Run.Run(ctx, nil, "dnf", append([]string{"install", "-y", "-q", "--setopt=install_weak_deps=False"}, names...)...)
+	}
+	env := []string{"DEBIAN_FRONTEND=noninteractive"}
+	if err := s.Run.Run(ctx, env, "apt-get", "update", "-q"); err != nil {
+		return err
+	}
+	return s.Run.Run(ctx, env, "apt-get", append([]string{"install", "-y", "-q", "--no-install-recommends", "-o", "Dpkg::Options::=--force-confold"}, names...)...)
+}
+
 func (s *Server) install(ctx context.Context, lay layout) error {
 	if !lay.apt {
-		return s.Run.Run(ctx, nil, "dnf", append([]string{"install", "-y", "-q", "--setopt=install_weak_deps=False"}, lay.packages...)...)
+		return s.packages(ctx, lay, lay.packages...)
 	}
 	// Ubuntu's packages ask what kind of server it is to be, and start what they
 	// install with settings of their own. Neither is wanted.
@@ -517,10 +548,7 @@ func (s *Server) installDebs(ctx context.Context, lay layout) error {
 	if err := s.Run.Run(ctx, env, "debconf-set-selections", answer); err != nil {
 		return err
 	}
-	if err := s.Run.Run(ctx, env, "apt-get", "update", "-q"); err != nil {
-		return err
-	}
-	return s.Run.Run(ctx, env, "apt-get", append([]string{"install", "-y", "-q", "--no-install-recommends", "-o", "Dpkg::Options::=--force-confold"}, lay.packages...)...)
+	return s.packages(ctx, lay, lay.packages...)
 }
 
 // ErrTaken says that another mail server is on the server.

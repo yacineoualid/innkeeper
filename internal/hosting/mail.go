@@ -88,9 +88,9 @@ func (h mailHandler) ListMail(ctx context.Context, req *hostingv1.ListMailReques
 	if err != nil {
 		return nil, h.s.fail(ctx, "read a mail server's name", err)
 	}
+	p, _ := auth.PrincipalFrom(ctx)
 	out.Server = host
 	if why != "" {
-		p, _ := auth.PrincipalFrom(ctx)
 		if out.Why = "Your host has no mail here."; p != nil && p.Can(auth.PermHostingRead) {
 			out.Why = why
 		}
@@ -105,6 +105,10 @@ func (h mailHandler) ListMail(ctx context.Context, req *hostingv1.ListMailReques
 	if out.LooksForSpam, err = q.LooksForSpam(ctx, a.NodeID); err != nil {
 		return nil, h.s.fail(ctx, "read whether a server looks for spam", err)
 	}
+	if out.Webmail, err = hasWebmail(ctx, q, a.NodeID); err != nil {
+		return nil, h.s.fail(ctx, "read a server's roles", err)
+	}
+	out.MayOpen = out.Webmail && mayOpen(p, a)
 	rows, err := q.ListMailDomains(ctx, db.ListMailDomainsParams{AccountID: project})
 	if err != nil {
 		return nil, h.s.fail(ctx, "list domains with mail", err)

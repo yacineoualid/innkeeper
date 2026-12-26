@@ -92,6 +92,11 @@ service MailService {
   rpc SetMailFakes(SetMailFakesRequest) returns (SetMailFakesResponse) {
     option (innkeeper.options.v1.permission) = "hosting.manage";
   }
+  // OpenMailbox opens a mailbox in webmail without its password. The staff can do so only
+  // in projects that no customer has. It is in the audit log.
+  rpc OpenMailbox(OpenMailboxRequest) returns (OpenMailboxResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
   // LetSendAgain ends a stop. Whoever is not on the staff can do so once a day for
   // each sender. FailedPrecondition if a mailbox needs new passwords first.
   rpc LetSendAgain(LetSendAgainRequest) returns (LetSendAgainResponse) {
@@ -218,6 +223,10 @@ message ListMailResponse {
   bool looks_for_spam = 9;
   // Who cannot send for now, as they behaved like a spammer (ADR-0038).
   repeated StoppedSender stopped = 10;
+  // Whether the domains have webmail, at webmail. and their name (ADR-0039).
+  bool webmail = 11;
+  // Whether the caller may open mailboxes there without their passwords.
+  bool may_open = 12;
 }
 
 // StopReason is how a sender behaves like a spammer.
@@ -302,6 +311,20 @@ message ListMessagesResponse {
   repeated Message messages = 1;
   // There are more, which are older.
   bool more = 2;
+}
+
+message OpenMailboxRequest {
+  string mailbox_id = 1 [(innkeeper.options.v1.names) = NAMES_MAILBOX];
+}
+
+message OpenMailboxResponse {
+  // The sign-on page, to be opened with the ticket after a #. It works once, for a
+  // minute.
+  string url = 1;
+  string ticket = 2;
+  google.protobuf.Timestamp ticket_expires_at = 3;
+  // When whoever opened the mailbox is signed out.
+  google.protobuf.Timestamp session_expires_at = 4;
 }
 
 message GetMailReportsRequest {
@@ -418,6 +441,8 @@ enum MailRecordPurpose {
   MAIL_RECORD_PURPOSE_SETTINGS = 8;
   // Where others report whether they could bring mail with encryption.
   MAIL_RECORD_PURPOSE_TLS_REPORTS = 9;
+  // Where people read their mail in the browser.
+  MAIL_RECORD_PURPOSE_WEBMAIL = 10;
 }
 
 // MailRecordState says what others find.

@@ -4,13 +4,14 @@ import { createClient } from "@connectrpc/connect";
 import { useTransport } from "@connectrpc/connect-query";
 import { type Mailbox, type MailDomain, MailService } from "@innkeeper/api";
 import { Button, Card, Checkbox, Field, Meter, Notice } from "@innkeeper/ui";
-import { Plus } from "lucide-react";
+import { ExternalLink, Plus } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatTime } from "../../lib/format.ts";
 import { byFullness, mailPorts, nameOf, sizeFrom, sizeText } from "../../lib/mail.ts";
 import { formatBytes } from "../../lib/nodes.ts";
 import { StepUpCancelled } from "../../lib/stepup.ts";
+import { openInNewTab } from "../../lib/tabs.ts";
 import { useStepUp } from "../StepUp.tsx";
 import { CopyField } from "./CopyField.tsx";
 import { MailboxFilter } from "./MailboxFilter.tsx";
@@ -27,6 +28,7 @@ export function Mailboxes({
   mailboxes,
   usual,
   looksForSpam,
+  mayOpen,
   canManage,
   onChange,
   onPassword,
@@ -37,6 +39,8 @@ export function Mailboxes({
   usual: bigint;
   /** Whether the server looks for spam. */
   looksForSpam: boolean;
+  /** Whether they can be opened in webmail without their passwords. */
+  mayOpen: boolean;
   canManage: boolean;
   onChange: () => Promise<unknown>;
   onPassword: (made: NewPassword | undefined) => void;
@@ -79,6 +83,7 @@ export function Mailboxes({
                 key={m.id}
                 mailbox={m}
                 looksForSpam={looksForSpam}
+                mayOpen={mayOpen}
                 canManage={canManage}
                 onChange={onChange}
                 onPassword={onPassword}
@@ -253,12 +258,15 @@ function NewMailbox({
 function MailboxItem({
   mailbox: m,
   looksForSpam,
+  mayOpen,
   canManage,
   onChange,
   onPassword,
 }: {
   mailbox: Mailbox;
   looksForSpam: boolean;
+  /** Whether it can be opened in webmail without its password. */
+  mayOpen: boolean;
   canManage: boolean;
   onChange: () => Promise<unknown>;
   onPassword: (made: NewPassword | undefined) => void;
@@ -266,6 +274,29 @@ function MailboxItem({
   const [open, setOpen] = useState<"passwords" | "spam" | "size" | "remove">();
   const toggle = (what: typeof open) => setOpen((was) => (was === what ? undefined : what));
   const full = m.usedBytes >= m.sizeBytes;
+  const transport = useTransport();
+  const [opening, setOpening] = useState(false);
+  const [problem, setProblem] = useState<string>();
+  // Where the webmail waits when the browser blocked the new tab.
+  const [blocked, setBlocked] = useState<string>();
+
+  async function openWebmail() {
+    setProblem(undefined);
+    setBlocked(undefined);
+    setOpening(true);
+    try {
+      const href = await openInNewTab(async () => {
+        const res = await createClient(MailService, transport).openMailbox({ mailboxId: m.id });
+        return `${res.url}#${res.ticket}`;
+      });
+      if (href) setBlocked(href);
+    } catch (e) {
+      setProblem(errorMessage(e));
+    } finally {
+      setOpening(false);
+    }
+  }
+
   return (
     <li className="flex flex-col gap-3 py-3">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -291,6 +322,16 @@ function MailboxItem({
         </div>
         {canManage && (
           <div className="flex flex-wrap gap-2">
+            {mayOpen && (
+              <Button
+                aria-label={`Open webmail of ${m.address}`}
+                busy={opening}
+                onClick={() => void openWebmail()}
+              >
+                <ExternalLink aria-hidden size={14} />
+                Open webmail
+              </Button>
+            )}
             <Button
               aria-label={`Passwords of ${m.address}`}
               aria-expanded={open === "passwords"}
@@ -322,6 +363,22 @@ function MailboxItem({
           </div>
         )}
       </div>
+      {blocked && (
+        <Notice tone="info">
+          Your browser did not open a new tab.{" "}
+          <a
+            href={blocked}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-medium underline underline-offset-4"
+            onClick={() => setBlocked(undefined)}
+          >
+            Open the webmail of {m.address}
+          </a>{" "}
+          within a minute, or try again.
+        </Notice>
+      )}
+      {problem && <Notice tone="danger">{problem}</Notice>}
       {open === "passwords" && (
         <Passwords mailbox={m} onChange={onChange} onPassword={onPassword} />
       )}
@@ -602,7 +659,15 @@ export function PasswordNotice({
 }
 
 /** What to enter where a mail program does not find it by itself. */
-export function ProgramSettings({ domain, server }: { domain: string; server: string }) {
+export function ProgramSettings({
+  domain,
+  server,
+  webmail,
+}: {
+  domain: string;
+  server: string;
+  webmail: boolean;
+}) {
   const page = `https://autoconfig.${domain}/`;
   const rows: [string, string][] = [
     ["User name", "the whole address"],
@@ -611,8 +676,25 @@ export function ProgramSettings({ domain, server }: { domain: string; server: st
     ["Or POP3", `${server}, port ${mailPorts.pop3}, SSL/TLS`],
   ];
   return (
-    <Card title="Settings for mail programs">
+    <Card
+      title={webmail ? "Webmail, and settings for mail programs" : "Settings for mail programs"}
+    >
       <div className="flex flex-col gap-3">
+        {webmail && (
+          <p>
+            In the browser, everybody with a mailbox reads their mail, sorts it by rules, and has
+            answers sent while they are away, at{" "}
+            <a
+              href={`https://webmail.${domain}/`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="wrap-anywhere underline underline-offset-4"
+            >
+              https://webmail.{domain}/
+            </a>
+            . They sign in with their address and password.
+          </p>
+        )}
         <p>
           Thunderbird and many others need the address and a password only. For iPhones, iPads and
           Macs there is a file with the settings, at a page that you can give to everybody with a

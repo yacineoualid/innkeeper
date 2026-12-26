@@ -80,6 +80,15 @@ func (q *Queries) DeleteMailbox(ctx context.Context, id uuid.UUID) error {
 	return err
 }
 
+const deleteMailboxOpening = `-- name: DeleteMailboxOpening :exec
+DELETE FROM mailbox_openings WHERE id = $1
+`
+
+func (q *Queries) DeleteMailboxOpening(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteMailboxOpening, id)
+	return err
+}
+
 const deleteZoneMail = `-- name: DeleteZoneMail :exec
 DELETE FROM zone_mail WHERE zone_id = $1
 `
@@ -275,6 +284,30 @@ func (q *Queries) InsertMailbox(ctx context.Context, arg InsertMailboxParams) (M
 	return i, err
 }
 
+const insertMailboxOpening = `-- name: InsertMailboxOpening :exec
+INSERT INTO mailbox_openings (account_id, user_id, session_id, opening, ends_at)
+VALUES ($1, $2, $3, $4, $5)
+`
+
+type InsertMailboxOpeningParams struct {
+	AccountID uuid.UUID
+	UserID    uuid.UUID
+	SessionID uuid.UUID
+	Opening   string
+	EndsAt    time.Time
+}
+
+func (q *Queries) InsertMailboxOpening(ctx context.Context, arg InsertMailboxOpeningParams) error {
+	_, err := q.db.Exec(ctx, insertMailboxOpening,
+		arg.AccountID,
+		arg.UserID,
+		arg.SessionID,
+		arg.Opening,
+		arg.EndsAt,
+	)
+	return err
+}
+
 const insertZoneMail = `-- name: InsertZoneMail :exec
 INSERT INTO zone_mail (zone_id, name, type, data) VALUES ($1, $2, $3, $4)
 `
@@ -405,6 +438,50 @@ func (q *Queries) ListMailDomains(ctx context.Context, arg ListMailDomainsParams
 			&i.Message,
 			&i.Current,
 			&i.Report,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listMailboxOpenings = `-- name: ListMailboxOpenings :many
+SELECT o.id, o.account_id, o.user_id, o.session_id, o.opening, o.ends_at, a.name AS account_name, a.node_id FROM mailbox_openings o JOIN hosting_accounts a ON a.id = o.account_id ORDER BY o.ends_at
+`
+
+type ListMailboxOpeningsRow struct {
+	ID          uuid.UUID
+	AccountID   uuid.UUID
+	UserID      uuid.UUID
+	SessionID   uuid.UUID
+	Opening     string
+	EndsAt      time.Time
+	AccountName string
+	NodeID      uuid.UUID
+}
+
+func (q *Queries) ListMailboxOpenings(ctx context.Context) ([]ListMailboxOpeningsRow, error) {
+	rows, err := q.db.Query(ctx, listMailboxOpenings)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListMailboxOpeningsRow{}
+	for rows.Next() {
+		var i ListMailboxOpeningsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.AccountID,
+			&i.UserID,
+			&i.SessionID,
+			&i.Opening,
+			&i.EndsAt,
+			&i.AccountName,
+			&i.NodeID,
 		); err != nil {
 			return nil, err
 		}

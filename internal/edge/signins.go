@@ -13,8 +13,8 @@ import (
 	"time"
 )
 
-// Whoever guesses passwords of a WordPress gets few tries (ADR-0029, decision
-// 17): an address may fail to sign in 10 times within 5 minutes, and call
+// Whoever guesses passwords of a WordPress or of a mailbox gets few tries (ADR-0029,
+// decision 17, and ADR-0039, decision 9): an address may fail to sign in 10 times within 5 minutes, and call
 // xmlrpc.php, which takes many passwords in one call, 60 times. It is not
 // banned for more, as behind a proxy many visitors have one address.
 const (
@@ -25,7 +25,7 @@ const (
 	maxSignInKeys = 50_000
 )
 
-// signIns counts attempts to sign in to WordPress, in memory.
+// signIns counts attempts to sign in, in memory.
 type signIns struct {
 	now func() time.Time
 
@@ -45,8 +45,15 @@ func newSignIns() *signIns { return &signIns{now: time.Now, tries: map[signInKey
 // signInLimit returns how often an address may make a request within the window,
 // or 0 if it is no attempt to sign in. Apache runs a script for what is behind
 // its name in a path as well.
-func signInLimit(r *http.Request) int {
+func signInLimit(r *http.Request, webmail bool) int {
 	if r.Method != http.MethodPost {
+		return 0
+	}
+	if webmail {
+		// Innkeeper's plugin takes no sign-in that comes in any other way.
+		if r.URL.RawQuery == "_task=login" {
+			return maxFailed
+		}
 		return 0
 	}
 	parts := strings.Split(cleanPath(r.URL.Path), "/")
@@ -62,8 +69,8 @@ func signInLimit(r *http.Request) int {
 // begin counts an attempt before anybody knows how it ends, so that many at once
 // are not more. If there were too many, it returns how long to wait. done takes
 // the status of the answer; a sign-in that went well does not count.
-func (s *signIns) begin(r *http.Request) (done func(status int), wait time.Duration) {
-	limit := signInLimit(r)
+func (s *signIns) begin(r *http.Request, webmail bool) (done func(status int), wait time.Duration) {
+	limit := signInLimit(r, webmail)
 	from, err := netip.ParseAddrPort(r.RemoteAddr)
 	if limit == 0 || err != nil {
 		return nil, 0
@@ -92,8 +99,8 @@ func (s *signIns) begin(r *http.Request) (done func(status int), wait time.Durat
 		return nil, 0
 	}
 	return func(status int) {
-		// WordPress sends whoever signed in to another page, and shows the form
-		// again to others.
+		// WordPress and Roundcube send whoever signed in to another page, and show the
+		// form again to others.
 		if status >= 300 && status < 400 || status >= 500 {
 			s.mu.Lock()
 			defer s.mu.Unlock()
