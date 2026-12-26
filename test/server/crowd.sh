@@ -15,6 +15,10 @@
 #       visitors of all sites, first in peace; then while the last BAD of the projects behave
 #       badly, five kinds of them, first one kind after the other, then all at once. The
 #       pages of the others must stay fast. Writes a table to /var/tmp/ik-crowd.md
+#   crowd.sh crowd-services COUNT
+#       the server's own programs start again beside so many projects, and the sites still
+#       answer. Some program may read a list of all projects, such as a line of /etc/group,
+#       and have room for a short one
 #
 # Each check prints "ok" or "FAIL" with what it found; the script exits 1
 # when any fails.
@@ -31,7 +35,7 @@ fail() {
 	failures=$((failures + 1))
 }
 usage() {
-	sed -n '9,19p' "$0" >&2
+	sed -n '9,23p' "$0" >&2
 	exit 2
 }
 
@@ -98,8 +102,23 @@ visit() {
 }
 ms() { printf '%d.%d ms' $(($1 / 1000)) $(($1 % 1000 / 100)); }
 
+# pebble_again: Pebble, the certificate authority of these checks, starts anew. With many
+# orders at once, two of its pages may wait for each other for ever, and then all others wait
+# for them (v2.10.3: order.GetStatus and wfe.Authz take the same two locks the other way
+# round). It is another authority then, so the earlier one's root stays beside the new.
+pebble_again() {
+	local here old
+	here=$(cd "$(dirname "$0")" && pwd)
+	old=$(<"$pebble_root")
+	kill -KILL "$(cat "${pebble_root%/*}/pebble.pid")" 2>/dev/null || true
+	sleep 1
+	"$here/server.sh" pebble "$here/../../dist/tools" >/dev/null
+	printf '%s\n' "$old" >>"$pebble_root"
+	echo "no site got a certificate for a minute: Pebble was stuck, and starts anew"
+}
+
 crowd_pages() {
-	local i name folder uid until waiting status
+	local i name folder uid until waiting status before moved
 	for i in $(seq -f '%03g' 1 "$count"); do
 		name=crowd$i folder=/home/crowd$i/sites/web/public
 		((10#$i % 5 != 0)) || continue
@@ -116,7 +135,7 @@ crowd_pages() {
 		[[ ! -f $folder/index.html ]] || mv "$folder/index.html" "$folder/../first.html"
 	done
 	# The edge asks for one certificate a second, as authorities want it.
-	until=$((SECONDS + 60 + count * 5))
+	until=$((SECONDS + 60 + count * 5)) before=$count moved=$SECONDS
 	waiting=$(seq -f 'crowd%03g.innkeeper.test' 1 "$count")
 	while [[ -n $waiting ]]; do
 		# shellcheck disable=SC2016 # the inner shell fills it in
@@ -125,6 +144,13 @@ crowd_pages() {
 			status=$(wc -l <<<"$waiting")
 			fail "$status sites do not answer: $(xargs <<<"${waiting:0:300}")"
 			return
+		fi
+		status=$(grep -c . <<<"$waiting" || true)
+		if ((status != before)); then
+			before=$status moved=$SECONDS
+		elif ((SECONDS - moved > 60)); then
+			pebble_again
+			moved=$SECONDS
 		fi
 	done
 	ok "all $count sites answer, $SECONDS seconds later"
@@ -240,6 +266,34 @@ crowd_rounds() {
 	cat "$table"
 }
 
+crowd_services() {
+	local s i bad services=() pids=()
+	for s in rspamd innkeeper-spam-store innkeeper-spam-dns innkeeper-mail postfix dovecot innkeeper-filter pdns mariadb apache2 httpd \
+		innkeeper-edge innkeeperd innkeeper-core ssh sshd; do
+		if systemctl is-active -q "$s.service"; then services+=("$s"); fi
+	done
+	bad=$(systemctl list-units --failed --plain --no-legend 'innkeeper*' 'rspamd*' 'postfix*' 'dovecot*' | awk '{print $1}' | xargs)
+	if [[ -z $bad ]]; then ok "none of the server's programs has failed"; else fail "failed: $bad"; fi
+	for s in "${services[@]}"; do systemctl restart "$s.service" || true; done
+	sleep 5
+	for s in "${services[@]}"; do pids+=("$(systemctl show -P MainPID "$s.service")"); done
+	sleep 10
+	for i in "${!services[@]}"; do
+		s=${services[i]}
+		if ! systemctl is-active -q "$s.service" || [[ $(systemctl show -P MainPID "$s.service") != "${pids[i]}" ]]; then
+			fail "$s does not start again: $(journalctl -q -u "$s.service" -n 3 --no-pager -o cat | xargs -d '\n')"
+		fi
+	done
+	((failures > 0)) || ok "with $count projects, these start again: ${services[*]}"
+	if curl -fsS --max-time 10 --unix-socket /run/rspamd/innkeeper.sock http://rspamd/stat >/dev/null; then ok "the spam filter answers"; else fail "the spam filter does not answer"; fi
+	s="$(stat -c '%U:%G %a' /run/rspamd/innkeeper.sock 2>&1)"
+	if [[ $s == *":innkeeper-mail 660" ]]; then ok "its socket: $s"; else fail "its socket: $s"; fi
+	for i in 1 $((count / 2)) "$count"; do
+		s=$(printf 'crowd%03d.innkeeper.test' "$i")
+		if curl -fsS --noproxy '*' --cacert "$pebble_root" --retry 10 --retry-delay 1 --retry-all-errors --max-time 20 -o /dev/null "https://$s/"; then ok "$s answers"; else fail "$s does not answer"; fi
+	done
+}
+
 case $action in
 crowd-names) crowd_names ;;
 crowd-pages) crowd_pages ;;
@@ -249,6 +303,7 @@ crowd-rounds)
 	(($3 >= 5 && $3 < count)) || usage
 	crowd_rounds "$3"
 	;;
+crowd-services) crowd_services ;;
 *) usage ;;
 esac
 
