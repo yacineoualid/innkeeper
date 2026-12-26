@@ -396,7 +396,11 @@ func (c *containerApps) install(ctx context.Context, obj *agentv1.DesiredObject,
 		return fail("SystemError", err)
 	}
 
-	hosts := app.HostsFile(spec.GetServices())
+	server, err := c.host.Server(ctx, ownAddresses())
+	if err != nil {
+		return fail("SystemError", err)
+	}
+	hosts := app.HostsFile(spec.GetServices(), server)
 	for _, s := range spec.GetServices() {
 		svc := podman.Service{
 			Account: a, App: spec.GetName(), Network: spec.GetNetwork(), Spec: s, Host: app.Hosts[s.GetName()],
