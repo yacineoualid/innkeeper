@@ -478,6 +478,7 @@ For the owner besides, whenever it suits:
 - P2 slice 10, design: [ADR-0042](adr/0042-ai-for-the-one-who-runs-the-server.md), **AI for the one who runs the server**: it can look and change nothing, secrets and people are taken out of what is sent, and a budget ends it.
 - P2 slice 10, second pull request: **the base**: Claude by Anthropic's own interface, all others by the one that OpenAI began, what is hidden before anything leaves, the budget, the record of all that was asked, and the settings.
 - P2 slice 10, third pull request: **the assistant** ([guide](admin/assistant.md)): the page **Ask**, on which a model looks at servers, projects and logs with the rights of whoever asks, and says what it finds.
+- P2 slice 10, fourth pull request: **advice, explained**: the model puts the list of advice in order, and says what hangs together.
 
 ## Next
 

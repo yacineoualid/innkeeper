@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { create } from "@bufbuild/protobuf";
+import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
-import { createRouterTransport } from "@connectrpc/connect";
+import { Code, ConnectError, createRouterTransport } from "@connectrpc/connect";
 import {
   type Advice,
   AdviceGrade,
   AdviceSchema,
   AdviceService,
+  AiService,
+  type ExplainedAdviceSchema,
   PutAwaySchema,
 } from "@innkeeper/api";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
@@ -157,4 +159,45 @@ it("shows the most pressing on the first page", async () => {
 it("says when all is well", async () => {
   renderWithApi(<AdviceCard />, api([]).transport);
   expect(await screen.findByText("All that Innkeeper looks at is as it should be.")).toBeVisible();
+});
+
+it("shows the order that the AI found, and what it says", async () => {
+  let explained: MessageInitShape<typeof ExplainedAdviceSchema> | undefined;
+  let fails = true;
+  const [first, second] = some();
+  const transport = createRouterTransport(({ service }) => {
+    service(AdviceService, { listAdvice: () => ({ advice: [first, second].filter((a) => !!a) }) });
+    service(AiService, {
+      getExplainedAdvice: () => ({ explained }),
+      explainAdvice: () => {
+        if (fails) throw new ConnectError("the budget is used up", Code.ResourceExhausted);
+        explained = {
+          summary: "Begin with the second.",
+          model: "large",
+          entries: [
+            { adviceId: second?.id ?? "", why: "It keeps the first from coming back." },
+            { adviceId: "gone", why: "Made up." },
+          ],
+        };
+        return { explained };
+      },
+    });
+  });
+  const { container } = renderWithApi(<ConsoleAdvice canManage canExplain />, transport);
+  const titles = () =>
+    within(screen.getByRole("list", { name: "Advice" }))
+      .getAllByRole("listitem")
+      .map((li) => li.textContent ?? "")
+      .filter((t) => t.includes(first?.title ?? "?") || t.includes(second?.title ?? "?"));
+  fireEvent.click(await screen.findByRole("button", { name: "Explain, and put in order" }));
+  expect(await screen.findByText(/the budget is used up/i)).toBeInTheDocument();
+  expect(titles()[0]).toContain(first?.title);
+  fails = false;
+  fireEvent.click(screen.getByRole("button", { name: "Explain, and put in order" }));
+  expect(await screen.findByText("Begin with the second.")).toBeInTheDocument();
+  expect(titles()[0]).toContain(second?.title);
+  expect(titles()[0]).toContain("Here: It keeps the first from coming back.");
+  expect(screen.queryByText(/Made up/)).toBeNull();
+  expect(screen.getByRole("button", { name: "Explain again" })).toBeInTheDocument();
+  await expectAccessible(container);
 });

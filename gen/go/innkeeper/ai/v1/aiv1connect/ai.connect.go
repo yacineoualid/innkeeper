@@ -36,6 +36,11 @@ const (
 	AiServiceTryAiProcedure = "/innkeeper.ai.v1.AiService/TryAi"
 	// AiServiceAskProcedure is the procedure name of the AiService's Ask RPC.
 	AiServiceAskProcedure = "/innkeeper.ai.v1.AiService/Ask"
+	// AiServiceGetExplainedAdviceProcedure is the procedure name of the AiService's GetExplainedAdvice
+	// RPC.
+	AiServiceGetExplainedAdviceProcedure = "/innkeeper.ai.v1.AiService/GetExplainedAdvice"
+	// AiServiceExplainAdviceProcedure is the procedure name of the AiService's ExplainAdvice RPC.
+	AiServiceExplainAdviceProcedure = "/innkeeper.ai.v1.AiService/ExplainAdvice"
 	// AiServiceListQuestionsProcedure is the procedure name of the AiService's ListQuestions RPC.
 	AiServiceListQuestionsProcedure = "/innkeeper.ai.v1.AiService/ListQuestions"
 	// AiServiceReadQuestionProcedure is the procedure name of the AiService's ReadQuestion RPC.
@@ -79,6 +84,21 @@ var (
 			Procedure:  AiServiceAskProcedure,
 		}
 	})
+	aiServiceGetExplainedAdviceSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType:       connect.StreamTypeUnary,
+			Schema:           v1.File_innkeeper_ai_v1_ai_proto.Services().ByName("AiService").Methods().ByName("GetExplainedAdvice"),
+			Procedure:        AiServiceGetExplainedAdviceProcedure,
+			IdempotencyLevel: connect.IdempotencyNoSideEffects,
+		}
+	})
+	aiServiceExplainAdviceSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_ai_v1_ai_proto.Services().ByName("AiService").Methods().ByName("ExplainAdvice"),
+			Procedure:  AiServiceExplainAdviceProcedure,
+		}
+	})
 	aiServiceListQuestionsSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType:       connect.StreamTypeUnary,
@@ -111,6 +131,12 @@ type AiServiceClient interface {
 	// Ask asks a question. The model may look at things here before it answers, as whoever
 	// asks could, and can change nothing. The answer comes as it is written.
 	Ask(context.Context, *v1.AskRequest) (AiServiceAskClientStream, error)
+	// GetExplainedAdvice returns the last explanation of the console's advice, if the advice
+	// is still the same.
+	GetExplainedAdvice(context.Context, *v1.GetExplainedAdviceRequest) (*v1.GetExplainedAdviceResponse, error)
+	// ExplainAdvice has the model put the console's advice in order, and say why. It cannot
+	// add anything to it.
+	ExplainAdvice(context.Context, *v1.ExplainAdviceRequest) (*v1.ExplainAdviceResponse, error)
 	// ListQuestions lists what was asked in the last 90 days.
 	ListQuestions(context.Context, *v1.ListQuestionsRequest) (*v1.ListQuestionsResponse, error)
 	// ReadQuestion returns all that was sent for a question, and all that came back.
@@ -157,6 +183,12 @@ type AiServiceHandler interface {
 	// Ask asks a question. The model may look at things here before it answers, as whoever
 	// asks could, and can change nothing. The answer comes as it is written.
 	Ask(context.Context, *v1.AskRequest, AiServiceAskServerStream) error
+	// GetExplainedAdvice returns the last explanation of the console's advice, if the advice
+	// is still the same.
+	GetExplainedAdvice(context.Context, *v1.GetExplainedAdviceRequest) (*v1.GetExplainedAdviceResponse, error)
+	// ExplainAdvice has the model put the console's advice in order, and say why. It cannot
+	// add anything to it.
+	ExplainAdvice(context.Context, *v1.ExplainAdviceRequest) (*v1.ExplainAdviceResponse, error)
 	// ListQuestions lists what was asked in the last 90 days.
 	ListQuestions(context.Context, *v1.ListQuestionsRequest) (*v1.ListQuestionsResponse, error)
 	// ReadQuestion returns all that was sent for a question, and all that came back.
@@ -172,6 +204,8 @@ func RegisterAiServiceHandler(server *connect.Server, svc AiServiceHandler) {
 		connect.Method{Spec: aiServiceListModelsSpec(), Handler: adapter.listModels},
 		connect.Method{Spec: aiServiceTryAiSpec(), Handler: adapter.tryAi},
 		connect.Method{Spec: aiServiceAskSpec(), Handler: adapter.ask},
+		connect.Method{Spec: aiServiceGetExplainedAdviceSpec(), Handler: adapter.getExplainedAdvice},
+		connect.Method{Spec: aiServiceExplainAdviceSpec(), Handler: adapter.explainAdvice},
 		connect.Method{Spec: aiServiceListQuestionsSpec(), Handler: adapter.listQuestions},
 		connect.Method{Spec: aiServiceReadQuestionSpec(), Handler: adapter.readQuestion},
 	)
@@ -213,6 +247,14 @@ func (UnimplementedAiServiceHandler) TryAi(context.Context, *v1.TryAiRequest) (*
 
 func (UnimplementedAiServiceHandler) Ask(context.Context, *v1.AskRequest, AiServiceAskServerStream) error {
 	return connect.NewError(connect.CodeUnimplemented, "innkeeper.ai.v1.AiService.Ask is not implemented")
+}
+
+func (UnimplementedAiServiceHandler) GetExplainedAdvice(context.Context, *v1.GetExplainedAdviceRequest) (*v1.GetExplainedAdviceResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.ai.v1.AiService.GetExplainedAdvice is not implemented")
+}
+
+func (UnimplementedAiServiceHandler) ExplainAdvice(context.Context, *v1.ExplainAdviceRequest) (*v1.ExplainAdviceResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.ai.v1.AiService.ExplainAdvice is not implemented")
 }
 
 func (UnimplementedAiServiceHandler) ListQuestions(context.Context, *v1.ListQuestionsRequest) (*v1.ListQuestionsResponse, error) {
@@ -265,6 +307,22 @@ func (c *aiServiceClient) Ask(ctx context.Context, req *v1.AskRequest) (AiServic
 		return AiServiceAskClientStream{}, err
 	}
 	return AiServiceAskClientStream{stream: stream}, nil
+}
+
+func (c *aiServiceClient) GetExplainedAdvice(ctx context.Context, req *v1.GetExplainedAdviceRequest) (*v1.GetExplainedAdviceResponse, error) {
+	var res v1.GetExplainedAdviceResponse
+	if err := c.client.CallUnary(ctx, aiServiceGetExplainedAdviceSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *aiServiceClient) ExplainAdvice(ctx context.Context, req *v1.ExplainAdviceRequest) (*v1.ExplainAdviceResponse, error) {
+	var res v1.ExplainAdviceResponse
+	if err := c.client.CallUnary(ctx, aiServiceExplainAdviceSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
 }
 
 func (c *aiServiceClient) ListQuestions(ctx context.Context, req *v1.ListQuestionsRequest) (*v1.ListQuestionsResponse, error) {
@@ -339,6 +397,30 @@ func (h aiServiceHandler) ask(ctx context.Context, _ connect.Spec, stream connec
 		return err
 	}
 	return h.svc.Ask(ctx, &req, AiServiceAskServerStream{stream: stream})
+}
+
+func (h aiServiceHandler) getExplainedAdvice(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetExplainedAdviceRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetExplainedAdvice(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h aiServiceHandler) explainAdvice(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ExplainAdviceRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ExplainAdvice(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
 }
 
 func (h aiServiceHandler) listQuestions(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {

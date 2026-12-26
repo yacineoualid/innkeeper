@@ -2,7 +2,13 @@
 
 import { createClient } from "@connectrpc/connect";
 import { useQuery, useTransport } from "@connectrpc/connect-query";
-import { type Advice, AdviceGrade, AdviceService } from "@innkeeper/api";
+import {
+  type Advice,
+  AdviceGrade,
+  AdviceService,
+  AiService,
+  type ExplainedAdvice,
+} from "@innkeeper/api";
 import {
   Badge,
   Button,
@@ -16,7 +22,7 @@ import {
   type Tone,
 } from "@innkeeper/ui";
 import { Link } from "@tanstack/react-router";
-import { useId, useState } from "react";
+import { type ReactNode, useId, useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatTime } from "../../lib/format.ts";
 
@@ -27,13 +33,35 @@ const grades: Record<AdviceGrade, { label: string; tone: Tone }> = {
   [AdviceGrade.BETTER]: { label: "Better", tone: "info" },
 };
 
-/** What is not right anywhere, for the staff (ADR-0041). */
-export function ConsoleAdvice({ canManage }: { canManage: boolean }) {
+/**
+ * What is not right anywhere, for the staff (ADR-0041). Where there is a language model, it
+ * can put the list in order, and say why (ADR-0042, decision 14).
+ */
+export function ConsoleAdvice({
+  canManage,
+  canExplain = false,
+}: {
+  canManage: boolean;
+  canExplain?: boolean;
+}) {
   const transport = useTransport();
   const { data, error, refetch } = useQuery(AdviceService.method.listAdvice, {}, { staleTime: 0 });
+  const kept = useQuery(
+    AiService.method.getExplainedAdvice,
+    {},
+    { enabled: canExplain, staleTime: 0 },
+  );
   const client = () => createClient(AdviceService, transport);
+  const explained = canExplain ? kept.data?.explained : undefined;
   return (
     <AdviceItems
+      explained={explained}
+      above={
+        canExplain &&
+        data?.advice.some((a) => !a.putAway) && (
+          <Explain explained={explained} done={async () => void (await kept.refetch())} />
+        )
+      }
       name="Advice"
       advice={data?.advice}
       error={error}
@@ -49,6 +77,55 @@ export function ConsoleAdvice({ canManage }: { canManage: boolean }) {
         await refetch();
       }}
     />
+  );
+}
+
+/** Has the model put the advice in order. */
+function Explain({
+  explained,
+  done,
+}: {
+  explained: ExplainedAdvice | undefined;
+  done: () => Promise<void>;
+}) {
+  const transport = useTransport();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  async function run() {
+    setBusy(true);
+    setError(undefined);
+    try {
+      await createClient(AiService, transport).explainAdvice({});
+      await done();
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="flex flex-col gap-3 rounded-lg border border-line bg-canvas p-4 text-sm">
+      {explained ? (
+        <>
+          <p className="break-words">{explained.summary}</p>
+          <p className="text-fg-muted">
+            {explained.model} put the list in this order, and wrote what stands under “Here”
+            {explained.at && ` on ${formatTime(explained.at)}`}. It can be wrong.
+          </p>
+        </>
+      ) : (
+        <p className="text-fg-muted">
+          The AI can put this list in order, and say what hangs together. It gets the list and the
+          open alerts, without secrets and addresses.
+        </p>
+      )}
+      {error && <Notice tone="danger">{error}</Notice>}
+      <div>
+        <Button busy={busy} onClick={() => void run()}>
+          {explained ? "Explain again" : "Explain, and put in order"}
+        </Button>
+      </div>
+    </div>
   );
 }
 
@@ -143,6 +220,8 @@ function AdviceItems({
   error,
   none,
   inProject = false,
+  explained,
+  above,
   canPutAway,
   putAway,
   takeBack,
@@ -152,6 +231,9 @@ function AdviceItems({
   error: unknown;
   none: string;
   inProject?: boolean;
+  /** The order that a model put it in, and why. */
+  explained?: ExplainedAdvice | undefined;
+  above?: ReactNode;
   canPutAway: (a: Advice) => boolean;
   putAway: (a: Advice, reason: string) => Promise<void>;
   takeBack: (a: Advice) => Promise<void>;
@@ -164,7 +246,11 @@ function AdviceItems({
 
   if (error) return <Notice tone="danger">{errorMessage(error)}</Notice>;
   if (!advice) return <Skeleton className="h-24" />;
-  const open = advice.filter((a) => !a.putAway);
+  const place = new Map(explained?.entries.map((e, i) => [e.adviceId, { at: i, why: e.why }]));
+  const last = place.size;
+  const open = advice
+    .filter((a) => !a.putAway)
+    .sort((a, b) => (place.get(a.id)?.at ?? last) - (place.get(b.id)?.at ?? last));
   const away = advice.filter((a) => a.putAway);
 
   async function act(a: Advice, what: () => Promise<void>) {
@@ -186,6 +272,7 @@ function AdviceItems({
           {failed}
         </Notice>
       )}
+      {above}
       {open.length === 0 && <p className="text-fg-muted">{none}</p>}
       {open.length > 0 && (
         <ul aria-label={name} className="divide-y divide-line">
@@ -209,6 +296,12 @@ function AdviceItems({
                 </ul>
               )}
               <p>{a.what}</p>
+              {place.get(a.id)?.why && (
+                <p className="border-s-2 border-line-strong ps-3 text-sm break-words">
+                  <span className="font-medium">Here: </span>
+                  {place.get(a.id)?.why}
+                </p>
+              )}
               <div className="flex flex-wrap gap-2">
                 {a.link && (
                   <Link
