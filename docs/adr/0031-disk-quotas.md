@@ -89,7 +89,7 @@ On 2026-12-24, on GitHub's runners with KVM: [`spikes/quotas`](../../spikes/quot
 | The module `quota_v2` taken away, then a restart | The script turned the quotas off, and the server started as usual. With the module back, they were on again | Not needed: it is built in |
 | Turned off again | With one restart | With one restart |
 
-The second pull request tried its own code on six kinds of servers, each with two restarts and one more for the module: both systems as their makers have them, with the other file system, and with the homes on a disk of their own (`test/server/quotas.sh`). That found one fault: on a disk of its own, the script and systemd's check of the disk ran at the same time, and either could fail. The script goes first now.
+The second pull request tried its own code on six kinds of servers, each with two restarts and one more for the module: both systems as their makers have them, with the other file system, and with the homes on a disk of their own (`test/server/quotas.sh`). That found one fault: on a disk of its own, the script and systemd's check of the disk ran at the same time, and either could fail. The script goes first now. Later the same check found another: udev, which gives disks their names, read the disk while the script wrote to it, and systemd then started the server without `/home`. The script holds the disk's lock now, and udev waits for it.
 
 Not tried: large disks with millions of files, and the kernels of Amazon, Google and Azure.
 
