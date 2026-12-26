@@ -162,7 +162,8 @@ rules_refused() {
 	expect "its memory" "$(awk '/^VmRSS/ { print int($2 / 1024) " MiB" }' "/proc/$pid/status")" "[1-9]* MiB"
 	if setpriv --reuid="$uid" --regid="$uid" --clear-groups python3 -I -c 'import socket; socket.socket(socket.AF_UNIX).connect("/run/innkeeper-filter.sock")' 2>/dev/null; then fail "the project's programs ask the filter"; else ok "the project's programs do not get at the filter"; fi
 
-	systemctl kill -s KILL $filter
+	# Not all of it: systemctl may say that one process of the unit is gone already.
+	systemctl kill --kill-whom=main -s KILL $filter
 	expect "right after it was killed, a page" "$(ask /)" 200
 	if within 20 403 "$attack"; then ok "it is there again, and refuses attacks"; else fail "after it was killed, an attack: $out"; fi
 	systemctl stop innkeeper-filter.socket $filter
