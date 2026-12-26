@@ -132,12 +132,18 @@ includepkgs=rspamd*
 }
 
 // files are the settings of all three programs, by their paths.
-func files(lay layout, names string, ipv6 bool) map[string]string {
+func files(lay layout, names string, ipv6, selinux bool) map[string]string {
 	own := func(more string) string { return header + more }
 	socket := "/run/" + lay.store + "/redis.sock"
 	do6 := "no"
 	if ipv6 {
 		do6 = "yes"
+	}
+	// Without a context, SELinux leaves Redis in systemd's own, as it may gain no
+	// rights. That one may not write below /var/lib/redis.
+	context := ""
+	if selinux {
+		context = "SELinuxContext=system_u:system_r:unconfined_service_t:s0\n"
 	}
 	const over = "/etc/rspamd/override.d/"
 	return map[string]string{
@@ -212,8 +218,7 @@ User=redis
 Group=` + user + `
 RuntimeDirectory=` + lay.store + `
 RuntimeDirectoryMode=0750
-StateDirectory=` + lay.store + `
-StateDirectoryMode=0700
+ReadWritePaths=/var/lib/` + lay.store + `
 ExecStart=/usr/bin/redis-server --port 0 --unixsocket ` + socket + ` --unixsocketperm 770 --dir /var/lib/` + lay.store + ` --save "900 1" --maxmemory 64mb --maxmemory-policy volatile-ttl --daemonize no --logfile "" --loglevel warning --databases 1
 Restart=always
 RestartSec=1s
@@ -232,7 +237,7 @@ RestrictSUIDSGID=yes
 RestrictAddressFamilies=AF_UNIX
 LockPersonality=yes
 SystemCallArchitectures=native
-
+` + context + `
 [Install]
 WantedBy=multi-user.target
 `),
@@ -357,7 +362,7 @@ func (s *Server) Ensure(ctx context.Context) error {
 	}
 	todo := sysfile.Todo(s.path(sysfile.TodoDir))
 	write := func(names string) error {
-		for p, body := range files(lay, names, s.exists("/proc/net/if_inet6")) {
+		for p, body := range files(lay, names, s.exists("/proc/net/if_inet6"), s.exists("/sys/fs/selinux/enforce")) {
 			then := []string{restartFilter}
 			switch {
 			case strings.HasPrefix(p, "/etc/unbound/"):
@@ -385,6 +390,10 @@ func (s *Server) Ensure(ctx context.Context) error {
 		return err
 	}
 	if !s.ready {
+		// SELinux does not let systemd make a folder in Redis's own.
+		if err := s.Run.Run(ctx, nil, "install", "-d", "-m", "0700", "-o", "redis", "-g", user, "/var/lib/"+lay.store); err != nil {
+			return err
+		}
 		if err := s.Run.Run(ctx, nil, "systemctl", append([]string{"enable"}, Services()...)...); err != nil {
 			return err
 		}
