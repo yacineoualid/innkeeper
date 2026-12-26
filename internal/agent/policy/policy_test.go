@@ -67,6 +67,8 @@ func TestModule(t *testing.T) {
 		"  (allow postfix_master_t unconfined_service_t (unix_stream_socket (connectto)))",
 		"  (allow postfix_smtpd_t unconfined_service_t (unix_stream_socket (connectto)))",
 		"  (allow postfix_cleanup_t unconfined_service_t (unix_stream_socket (connectto))))",
+		"  (allow dovecot_t var_run_t (sock_file (write getattr)))",
+		"  (allow dovecot_t unconfined_service_t (unix_stream_socket (connectto))))",
 	}
 	if len(rules) != len(want) {
 		t.Fatalf("%d rules: %q", len(rules), rules)

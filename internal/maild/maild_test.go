@@ -220,6 +220,9 @@ func (p postfix) ask(cmd byte, data string) string {
 	return string(say) + strings.TrimSuffix(text, "\x00")
 }
 
+// again stands for the user of a message that Postfix brings back.
+const again = "(again)"
+
 type sent struct {
 	client, user, from string
 	to                 []string
@@ -237,8 +240,15 @@ func (p postfix) send(m sent) string {
 	if strings.Contains(ip, ":") {
 		kind = "6"
 	}
-	p.say('D', "C{daemon_addr}\x00127.0.0.1\x00{daemon_port}\x0025\x00")
+	at := "25"
+	if m.user == again {
+		at, m.user = "10027", ""
+	}
+	p.say('D', "C{daemon_addr}\x00127.0.0.1\x00{daemon_port}\x00"+at+"\x00")
 	if got := p.ask('C', "host\x00"+kind+string(binary.BigEndian.AppendUint16(nil, uint16(n)))+ip+"\x00"); got != "c" { //nolint:gosec // a port
+		return got
+	}
+	if got := p.ask('H', "helo.far.example\x00"); got != "c" {
 		return got
 	}
 	p.say('D', "M{auth_authen}\x00"+m.user+"\x00")
@@ -268,7 +278,13 @@ func (p postfix) send(m sent) string {
 		name, value, _ := strings.Cut(h, ": ")
 		p.say('L', name+"\x00"+value+"\x00")
 	}
-	if got := p.ask('N', ""); got != "c" {
+	switch got := p.ask('N', ""); got {
+	case "a":
+		return "not looked at"
+	case "d":
+		return "thrown away"
+	case "c":
+	default:
 		return got
 	}
 	if got := p.ask('B', strings.ReplaceAll(body, "\n", "\r\n")); got != "c" {
@@ -279,18 +295,30 @@ func (p postfix) send(m sent) string {
 	from := m.from
 	for {
 		cmd, data := p.hear()
+		at := 1
 		if cmd == 'm' || cmd == 'i' {
-			data = data[4:] // the place, which is always the first
+			at, data = int(binary.BigEndian.Uint32([]byte(data))), data[4:]
 		}
 		f := strings.Split(strings.TrimSuffix(data, "\x00"), "\x00")
 		switch cmd {
+		case 'd':
+			return "thrown away"
 		case 'c':
 			return "<" + from + ">\n" + strings.Join(headers, "\n") + "\n\n" + body
 		case 'e':
 			from = strings.Trim(f[0], "<>")
 		case 'm':
-			i := slices.IndexFunc(headers, func(h string) bool { return strings.HasPrefix(h, f[0]+": ") })
-			headers[i] = f[0] + ": " + f[1]
+			for i, h := range headers {
+				if strings.HasPrefix(h, f[0]+": ") {
+					if at--; at == 0 {
+						headers[i] = f[0] + ": " + f[1]
+						if f[1] == "" {
+							headers = slices.Delete(headers, i, i+1)
+						}
+						break
+					}
+				}
+			}
 		case 'h':
 			headers = append(headers, f[0]+": "+f[1])
 		case 'i':
@@ -331,7 +359,7 @@ func filterOf(t *testing.T, w World) *filter {
 		t.Fatal(err)
 	}
 	return &filter{
-		known: &store{file: file}, limits: &limits{}, log: slog.New(slog.DiscardHandler),
+		known: &store{file: file}, limits: &limits{}, judge: newJudge(filepath.Join(t.TempDir(), "nobody")), log: slog.New(slog.DiscardHandler),
 		owner: func(_, client *net.TCPAddr) (uint32, error) {
 			switch client.Port {
 			case 1:
@@ -384,9 +412,9 @@ func TestFilter(t *testing.T) {
 		{"with nonsense for a From", sent{"203.0.113.5:4000", "anna@shop.example", "anna@shop.example", nil, "From: @@\nTo: x\n\nhi\n"}, "y550 5.6.0 The From of the message cannot be read", ""},
 		{"without a From", sent{"203.0.113.5:4000", "anna@shop.example", "anna@shop.example", nil, "To: x@far.example\n\nhi\n"}, "From: anna@shop.example", "shop.example"},
 		{"a mailbox that is gone", sent{"203.0.113.5:4000", "old@shop.example", "old@shop.example", nil, mine}, "y550 5.7.1 There is no mailbox old@shop.example", ""},
-		{"from elsewhere", sent{"203.0.113.5:4000", "", "x@far.example", nil, mine}, "not looked at", ""},
-		{"from elsewhere, over IPv6", sent{"[2001:db8::5]:4000", "", "x@far.example", nil, mine}, "not looked at", ""},
-		{"a report of failure from elsewhere", sent{"203.0.113.5:4000", "", "", nil, mine}, "not looked at", ""},
+		{"from elsewhere", sent{"203.0.113.5:4000", "", "x@far.example", nil, mine}, "From: Anna <anna@shop.example>", ""},
+		{"from elsewhere, over IPv6", sent{"[2001:db8::5]:4000", "", "x@far.example", nil, mine}, "From: Anna <anna@shop.example>", ""},
+		{"a report of failure from elsewhere", sent{"203.0.113.5:4000", "", "", nil, mine}, "From: Anna <anna@shop.example>", ""},
 
 		{"a project's site", sent{"127.0.0.1:1", "", "wordpress@shop.example", nil, "From: Shop <wordpress@shop.example>\nTo: x@far.example\n\nhi\n"}, "<wordpress@shop.example>\nFrom: Shop <wordpress@shop.example>", "shop.example"},
 		{"by the server's own address", sent{"192.0.2.10:1", "", "wordpress@shop.example", nil, "From: Shop <wordpress@shop.example>\n\nhi\n"}, "<wordpress@shop.example>", "shop.example"},

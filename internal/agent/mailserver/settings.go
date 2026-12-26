@@ -280,6 +280,7 @@ namespace inbox {
   mailbox Junk {
     special_use = \Junk
     auto = subscribe
+    autoexpunge = 30d
   }
   mailbox Trash {
     special_use = \Trash
@@ -363,7 +364,10 @@ service imap-hibernate {
 }
 protocol imap {
   mail_max_userip_connections = 50
-  mail_plugins = $mail_plugins imap_quota
+  mail_plugins = $mail_plugins imap_quota imap_sieve
+}
+protocol lmtp {
+  mail_plugins = $mail_plugins sieve
 }
 protocol pop3 {
   mail_max_userip_connections = 10
@@ -377,6 +381,21 @@ plugin {
   quota_status_success = DUNNO
   quota_status_nouser = DUNNO
   quota_status_overquota = "552 5.2.2 This mailbox is full"
+
+  # What goes where in a mailbox (ADR-0038). Whoever moves messages into Junk, or
+  # out of it, teaches the spam filter.
+  sieve = file:~/own-rules
+  sieve_plugins = sieve_imapsieve sieve_extprograms
+  # ik-mail listens there. The folder is relative to Dovecot's own, /run/dovecot.
+  sieve_pipe_socket_dir = ../` + filepath.Base(maild.LearnDir) + `
+  sieve_global_extensions = +vnd.dovecot.pipe
+  imapsieve_mailbox1_name = Junk
+  imapsieve_mailbox1_causes = COPY APPEND
+  imapsieve_mailbox1_before = file:` + learnSpam + compiled + `
+  imapsieve_mailbox2_name = *
+  imapsieve_mailbox2_from = Junk
+  imapsieve_mailbox2_causes = COPY
+  imapsieve_mailbox2_before = file:` + learnGood + compiled + `
 }
 `
 }
@@ -393,7 +412,7 @@ func accounts(s Settings) (users string, passwords [post.MaxPasswords]string) {
 		}
 		for _, b := range d.Boxes {
 			address := b.Name + "@" + d.Name
-			fmt.Fprintf(&u, "%s::%d:%d::%s::userdb_quota_rule=*:bytes=%d\n", address, id, id, folder(d.Account, b.ID), b.Size)
+			fmt.Fprintf(&u, "%s::%d:%d::%s::userdb_quota_rule=*:bytes=%d userdb_sieve_before=file:%s%s\n", address, id, id, folder(d.Account, b.ID), b.Size, ruleFile(b.ID), compiled)
 			for n, h := range b.Passwords[:min(len(b.Passwords), post.MaxPasswords)] {
 				fmt.Fprintf(&p[n], "%s:%s\n", address, h)
 			}

@@ -95,18 +95,11 @@ func (h mailHandler) ListMail(ctx context.Context, req *hostingv1.ListMailReques
 			out.Why = why
 		}
 	}
-	server, err := q.GetNodeObject(ctx, db.GetNodeObjectParams{NodeID: a.NodeID, Kind: post.ServerKind, ObjectID: a.NodeID})
-	if err != nil && !store.IsNotFound(err) {
+	if out.ServerState, out.ServerMessage, _, err = mailServerState(ctx, q, a.NodeID); err != nil {
 		return nil, h.s.fail(ctx, "read how a mail server is", err)
 	}
-	if err == nil && !server.Deleted {
-		out.ServerState, out.ServerMessage = hostingv1.MailState_MAIL_STATE_APPLYING, server.Message
-		switch {
-		case server.State == "failed":
-			out.ServerState = hostingv1.MailState_MAIL_STATE_FAILED
-		case (server.State == "ready" || server.State == "degraded") && server.ObservedGeneration >= server.Generation:
-			out.ServerState = hostingv1.MailState_MAIL_STATE_READY
-		}
+	if out.LooksForSpam, err = q.LooksForSpam(ctx, a.NodeID); err != nil {
+		return nil, h.s.fail(ctx, "read whether a server looks for spam", err)
 	}
 	rows, err := q.ListMailDomains(ctx, db.ListMailDomainsParams{AccountID: project})
 	if err != nil {
@@ -147,6 +140,7 @@ func (h mailHandler) fill(ctx context.Context, q *db.Queries, rows []db.ListMail
 		m := &hostingv1.Mailbox{
 			Id: b.ID.String(), DomainId: b.DomainID.String(), Address: b.Name + "@" + b.Domain, SizeBytes: uint64(b.SizeBytes), //nolint:gosec // positive
 			Passwords: of[b.ID], CreatedAt: timestamppb.New(b.CreatedAt),
+			Filter: &hostingv1.MailFilter{Level: spamLevels[b.SpamLevel], Allow: b.AllowFrom, Block: b.BlockFrom},
 		}
 		if u := uses[m.GetId()]; u != nil {
 			m.UsedBytes, m.Messages, m.CountedAt = u.GetBytes(), u.GetMessages(), at[b.DomainID]
@@ -587,6 +581,69 @@ func (h mailHandler) UpdateMailbox(ctx context.Context, req *hostingv1.UpdateMai
 		return nil, err
 	}
 	return &hostingv1.UpdateMailboxResponse{Mailbox: m}, nil
+}
+
+// How strict a mailbox is with spam, in the database.
+var spamLevels = map[string]hostingv1.SpamLevel{
+	"off": hostingv1.SpamLevel_SPAM_LEVEL_OFF, "careful": hostingv1.SpamLevel_SPAM_LEVEL_CAREFUL,
+	"normal": hostingv1.SpamLevel_SPAM_LEVEL_NORMAL, "strict": hostingv1.SpamLevel_SPAM_LEVEL_STRICT,
+}
+
+// senderList checks a mailbox's list of senders.
+func senderList(what string, in []string) ([]string, error) {
+	out := []string{}
+	for _, e := range in {
+		c, err := post.CheckSender(e)
+		if err != nil {
+			return nil, connect.NewError(connect.CodeInvalidArgument, err.Error())
+		}
+		if !slices.Contains(out, c) {
+			out = append(out, c)
+		}
+	}
+	if len(out) > post.MaxSenders {
+		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Sprintf("at most %d senders %s", post.MaxSenders, what))
+	}
+	slices.Sort(out)
+	return out, nil
+}
+
+func (h mailHandler) SetMailboxFilter(ctx context.Context, req *hostingv1.SetMailboxFilterRequest) (*hostingv1.SetMailboxFilterResponse, error) {
+	level := ""
+	for name, l := range spamLevels {
+		if l == req.GetFilter().GetLevel() {
+			level = name
+		}
+	}
+	if level == "" {
+		return nil, connect.NewError(connect.CodeInvalidArgument, "say how strict the mailbox is with spam")
+	}
+	allow, err := senderList("whose mail always comes in", req.GetFilter().GetAllow())
+	if err != nil {
+		return nil, err
+	}
+	block, err := senderList("whose mail never comes in", req.GetFilter().GetBlock())
+	if err != nil {
+		return nil, err
+	}
+	for _, e := range allow {
+		if slices.Contains(block, e) {
+			return nil, connect.NewError(connect.CodeInvalidArgument, e+" is in both lists")
+		}
+	}
+	m, err := h.changeMailbox(ctx, "change how a mailbox is sorted", req.GetMailboxId(), func(c mailChange, b db.Mailbox) (audit.Event, error) {
+		if b.SpamLevel == level && slices.Equal(b.AllowFrom, allow) && slices.Equal(b.BlockFrom, block) {
+			return audit.Event{}, nil
+		}
+		return audit.Event{Action: audit.ActionMailboxChanged, Details: map[string]string{
+				"spam": level, "always_from": fmt.Sprint(len(allow)), "never_from": fmt.Sprint(len(block)),
+			}},
+			c.q.SetMailboxFilter(ctx, db.SetMailboxFilterParams{ID: b.ID, SpamLevel: level, AllowFrom: allow, BlockFrom: block})
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &hostingv1.SetMailboxFilterResponse{Mailbox: m}, nil
 }
 
 func (h mailHandler) RemoveMailbox(ctx context.Context, req *hostingv1.RemoveMailboxRequest) (*hostingv1.RemoveMailboxResponse, error) {

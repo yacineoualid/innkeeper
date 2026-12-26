@@ -28,12 +28,13 @@ With Rspamd 4.3 on Ubuntu 24.04 and AlmaLinux 9 ([`spikes/spam`](../../spikes/sp
 ### What comes in
 
 1. **Rspamd looks at all mail that comes in**, from its makers' packages, as those of Ubuntu are years behind. `ik-mail` asks it over a socket and decides. So there is one place that knows what becomes of a message, and Rspamd's own settings stay small.
-2. **It asks a resolver of its own**, Unbound from the system, on the server alone. Lists of known senders of spam do not answer those who ask through a big public resolver: Spamhaus [says so](https://www.spamhaus.org/resource-hub/dnsbl/using-our-public-mirrors-check-your-return-codes-now/). They also want the server's address to lead back to its name, which mail needs anyway.
-3. **Three things can become of a message.** Clear spam is refused, and whoever sent it hears that. What looks like spam goes into the mailbox's folder *Junk*. All else goes to the inbox. Nothing is thrown away without a word.
+2. **It asks a resolver of its own**, Unbound from the system, on the server alone. Lists of known senders of spam do not answer those who ask through a big public resolver: Spamhaus [says so](https://www.spamhaus.org/resource-hub/dnsbl/using-our-public-mirrors-check-your-return-codes-now/). They also want the server's address to lead back to its name, which mail needs anyway. Where the network lets nobody ask the DNS directly, Rspamd asks the system's resolver.
+   **Nothing goes to Rspamd's makers.** They run a store of others' spam and lists of their own. These are [free only for non-commercial use](https://docs.rspamd.com/other/usage_policy/) and below 5,000 questions a day, and they want to be asked before Rspamd is built into something. So Innkeeper turns all of them off. The owner can write to them, and they can be turned on later.
+3. **Three things can become of a message.** Clear spam is refused, and whoever sent it hears that. What looks like spam goes into the mailbox's folder *Junk*. All else goes to the inbox. Nothing is thrown away without a word. A message with a program as an attachment is refused as well, as the big providers do.
 4. **Each mailbox chooses how strict that is**: careful, normal, strict, or not at all. And it can name senders and domains that always come in, or never. One that always comes in must be proven by its signature or SPF, as anybody can write a name.
 5. **Nobody is made to wait** (Q1). *Greylisting*, telling unknown senders to come again, keeps some spam away, and holds up every sign-in code by minutes.
-6. **It learns from what people do.** A message that somebody moves into *Junk* is spam, and one that they take out is good. A mailbox can teach 50 messages a day, so that nobody spoils it for the others. What it learned stays on the server and is not in the texts: words are kept as numbers.
-7. **Addresses that lead to others pass no spam on.** What would go into *Junk* is refused there. To the next provider, it would come from us.
+6. **It learns from what people do.** A message that somebody moves into *Junk* is spam, and one that they take out is good. A mailbox can teach 50 messages a day, so that nobody spoils it for the others. What it learned stays on the server and is not in the texts: words are kept as numbers. Dovecot brings the message to a socket of `ik-mail`'s, where the kernel says whose mailbox it is.
+7. **Addresses that lead to others pass no spam on.** What would go into *Junk* is refused there. To the next provider, it would come from us. Reports of failure are passed on all the same, as they often have the spam in them that they are about.
 8. ***Junk* is emptied after 30 days.**
 9. **If Rspamd does not answer within ten seconds, mail comes in unlooked at.** A full inbox is better than lost mail. The console says so after five minutes, as for the other services.
 
@@ -85,7 +86,7 @@ Each on top of the one before.
 
 ## Not in this slice
 
-- **Viruses and harmful attachments**: with harmful files in slice 9. Until then, Rspamd refuses attachments that are programs.
+- **Viruses and harmful attachments**: with harmful files in slice 9. Programs are refused already.
 - **An email each day about what is in *Junk*.** Mail programs show it, and webmail will.
 - **A filter for whole domains or projects.** Each mailbox has its own; a new one gets *normal*.
 - **MTA-STS and DANE.** The reports about encryption come first.
@@ -95,6 +96,7 @@ Each on top of the one before.
 - Rspamd's makers become one more source of packages, next to those of PowerDNS and PHP. On AlmaLinux it needs libraries from EPEL, which PHP brought already.
 - A server with mail needs some 150 MiB more. On the smallest servers that is a good part of what there is, so the server's page can turn it off.
 - A shared server's filter learns from all of its people. What is good mail to one is spam to another, so a mailbox's own lists go first.
+- Without what Rspamd's makers offer, less spam is known at first. What people teach the filter makes up for it.
 - Spamhaus's lists are free [for small amounts and not for everybody](https://www.spamhaus.org/organization/dnsblusage/). A host with many mailboxes needs a contract with them. The guide says so.
 - Innkeeper stops senders by itself. That will be wrong at times, so what it saw has to be easy to see, and the way back short.
 

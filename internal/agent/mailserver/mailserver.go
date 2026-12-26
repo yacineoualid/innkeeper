@@ -99,6 +99,8 @@ type Settings struct {
 	Relay    *Relay
 	Projects []maild.Project
 	Domains  []Domain
+	// Look says that Rspamd looks at what comes in.
+	Look bool
 }
 
 // Relay is another server that takes all mail that goes out.
@@ -130,6 +132,8 @@ type Box struct {
 	Size     uint64
 	// Passwords are hashes that Dovecot knows.
 	Passwords []string
+	// Rule is how its mail is sorted.
+	Rule maild.Rule
 }
 
 // Check says what is wrong with a domain. What it lets through can stand in the
@@ -147,6 +151,9 @@ func (d Domain) Check() error {
 		}
 		if b.ID == "" || strings.ContainsAny(b.ID, "/:\n.") {
 			return fmt.Errorf("%q is not a mailbox's ID", b.ID)
+		}
+		if err := b.Rule.Check(); err != nil {
+			return fmt.Errorf("the rules of %s: %w", b.Name, err)
 		}
 		for _, h := range b.Passwords {
 			if strings.ContainsAny(h, ":\n\r") {
@@ -174,11 +181,15 @@ func (d Domain) Check() error {
 
 // known is what ik-mail gets.
 func (s Settings) known() maild.World {
-	w := maild.World{Host: s.Host, Contact: s.Contact, Seal: s.Seal, Projects: s.Projects}
+	w := maild.World{Host: s.Host, Contact: s.Contact, Seal: s.Seal, Projects: s.Projects, Look: s.Look}
 	for _, d := range s.Domains {
 		in := maild.Domain{Name: d.Name, Project: d.Account, Receives: d.Receives, Forwards: d.Forwards, Rest: d.Rest, Selector: d.Selector, Key: d.Key}
 		for _, b := range d.Boxes {
 			in.Boxes = append(in.Boxes, b.Name)
+			if in.Rules == nil {
+				in.Rules = map[string]maild.Rule{}
+			}
+			in.Rules[b.Name] = b.Rule
 		}
 		w.Domains = append(w.Domains, in)
 	}
@@ -294,6 +305,9 @@ func (s *Server) ensure(ctx context.Context, want Settings) error {
 	trusted, err := s.certificate(todo, want.Host)
 	if err != nil {
 		return fmt.Errorf("the mail server's certificate: %w", err)
+	}
+	if err := s.scripts(ctx, want); err != nil {
+		return fmt.Errorf("the mailboxes' rules: %w", err)
 	}
 	if err := s.files(ctx, todo, lay, want); err != nil {
 		return err

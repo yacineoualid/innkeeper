@@ -2461,6 +2461,30 @@ test("takes, keeps and sends mail, and no more than it should", async () => {
   systemCheck("post-signed", ...at);
   systemCheck("post-projects", ...at);
   systemCheck("post-attacks", ...at);
+
+  // Everything that comes in is looked at. The mailbox never wants mail from one domain,
+  // and always that of one address (ADR-0038).
+  await openProject("Email");
+  await page.getByRole("button", { name: `Open ${moved.domain}` }).click();
+  const anna = listed("Mailboxes of moved.iktest", `${mail.box}@${moved.domain}`);
+  await anna.getByRole("button", { name: `Spam of ${mail.box}@${moved.domain}` }).click();
+  await expect(anna.getByLabel("What looks like spam")).toHaveValue("3");
+  await anna.getByLabel("Always comes in").fill("one@far.iktest");
+  await anna.getByLabel("Never comes in").fill("pest.iktest");
+  await anna.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(anna.getByLabel("Never comes in")).toHaveCount(0);
+  systemCheck("post-spam", ...at);
+  await page.goto("/console/servers");
+  // The second server, if there is one, has no mail.
+  const first = page.getByRole("list", { name: "Servers" }).getByRole("link");
+  await first.filter({ hasNotText: secondName }).first().click();
+  const mailCard = card("Mail");
+  await expect(mailCard.getByText("Others bring mail to host1.example.com")).toBeVisible();
+  // The agent asks every five minutes how much was learned.
+  await expect(mailCard.getByText(/^It learned from 2 spam and \d+ good messages/)).toBeVisible({
+    timeout: 6 * 60_000,
+  });
+
   if (phpVersion !== "") {
     const folder = `/home/${account}/sites/${phpSite.name}/public`;
     systemCheck("post-php", account, uid, moved.domain, phpSite.domain, folder);

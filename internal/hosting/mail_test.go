@@ -318,6 +318,68 @@ func TestMail(t *testing.T) {
 		t.Errorf("on the server: %v", obj)
 	}
 
+	// How it is sorted.
+	filter := func(level hostingv1.SpamLevel, allow, block []string) (*hostingv1.MailFilter, error) {
+		res, err := mail.SetMailboxFilter(h.owner, &hostingv1.SetMailboxFilterRequest{
+			MailboxId: bert.GetMailbox().GetId(), Filter: &hostingv1.MailFilter{Level: level, Allow: allow, Block: block},
+		})
+		return res.GetMailbox().GetFilter(), err
+	}
+	const strict = hostingv1.SpamLevel_SPAM_LEVEL_STRICT
+	if f := list(project).GetMailboxes()[1].GetFilter(); f.GetLevel() != hostingv1.SpamLevel_SPAM_LEVEL_NORMAL || len(f.GetAllow())+len(f.GetBlock()) != 0 || !list(project).GetLooksForSpam() {
+		t.Errorf("at first: %v", f)
+	}
+	for says, list := range map[string][2][]string{
+		`"nobody" is neither an address`:    {{"nobody"}, nil},
+		"example.org is in both lists":      {{"@Example.org"}, {"x@example.org", "*.example.org"}},
+		"at most 200 senders whose mail ne": {nil, manySenders(201)},
+	} {
+		_, err := filter(strict, list[0], list[1])
+		refused(says, err, connect.CodeInvalidArgument, says)
+	}
+	_, err = filter(0, nil, nil)
+	refused("without a level", err, connect.CodeInvalidArgument, "how strict")
+	f, err := filter(strict, []string{"X@Example.org ", "example.net", "example.net"}, []string{"pest.example"})
+	if err != nil || f.GetLevel() != strict || strings.Join(f.GetAllow(), " ") != "example.net x@example.org" || strings.Join(f.GetBlock(), " ") != "pest.example" {
+		t.Errorf("sorted by %v, %v", f, err)
+	}
+	if a := h.auditDetails(audit.ActionMailboxChanged, "mailbox"); a["spam"] != "strict" || a["always_from"] != "2" || a["never_from"] != "1" {
+		t.Errorf("the audit log says %v", a)
+	}
+	h.sync()
+	if _, obj = h.mailObject(main, post.DomainKind, uuid.MustParse(d.GetId())); true {
+		one, two := obj.GetMailDomain().GetMailboxes()[0], obj.GetMailDomain().GetMailboxes()[1]
+		if one.GetJunkFrom() != 6 || len(one.GetBlock()) != 0 || two.GetJunkFrom() != 4 || strings.Join(two.GetAllow(), " ") != "example.net x@example.org" || strings.Join(two.GetBlock(), " ") != "pest.example" {
+			t.Errorf("the server sorts by %v and %v", one, two)
+		}
+	}
+
+	// The staff can have a server look for no spam at all.
+	servers := mailServerHandler{h.svc}
+	get := func() *hostingv1.GetMailServerResponse {
+		t.Helper()
+		return must[*hostingv1.GetMailServerResponse](h)(servers.GetMailServer(h.owner, &hostingv1.GetMailServerRequest{NodeId: main.String()}))
+	}
+	if s := get(); s.GetHost() != "host1.host.example" || s.GetState() != hostingv1.MailState_MAIL_STATE_READY || s.GetMessage() != "no certificate yet" || !s.GetLooksForSpam() || s.GetLearnedEnough() != 200 {
+		t.Errorf("the mail server: %v", s)
+	}
+	for _, on := range []bool{false, false, true} {
+		if _, err := servers.SetSpamFilter(h.owner, &hostingv1.SetSpamFilterRequest{NodeId: main.String(), On: on}); err != nil {
+			t.Fatal(err)
+		}
+		if _, obj = h.mailObject(main, post.ServerKind, main); obj.GetMailServer().GetLookForSpam() != on || get().GetLooksForSpam() != on || list(project).GetLooksForSpam() != on {
+			t.Errorf("turned to %t: %v", on, obj)
+		}
+	}
+	if a := h.auditDetails(audit.ActionSpamFilterChanged, "node"); a["on"] != "true" || a["name"] != "main" {
+		t.Errorf("the audit log says %v", a)
+	}
+	if s := must[*hostingv1.GetMailServerResponse](h)(servers.GetMailServer(h.owner, &hostingv1.GetMailServerRequest{NodeId: other.String()})); s.GetHost() != "" || !strings.Contains(s.GetWhy(), "lacks one of the roles") || s.GetState() != 0 {
+		t.Errorf("a server without mail: %v", s)
+	}
+	_, err = servers.GetMailServer(h.owner, &hostingv1.GetMailServerRequest{NodeId: project})
+	refused("no server", err, connect.CodeNotFound, "no server has this ID")
+
 	// The MX record leads here.
 	look := func() *hostingv1.MailDomain {
 		t.Helper()
@@ -721,4 +783,12 @@ autoconfig.example.com. CNAME host1.host.example.` {
 	if r, res = list(); res.GetZone() != "" || r[mx].GetState() != missing || r[spf].GetData() != "v=spf1 a:host1.host.example ~all" {
 		t.Errorf("elsewhere: %v", res)
 	}
+}
+
+func manySenders(n int) []string {
+	out := make([]string, n)
+	for i := range out {
+		out[i] = fmt.Sprintf("x%d@example.org", i)
+	}
+	return out
 }

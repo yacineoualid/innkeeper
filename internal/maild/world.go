@@ -33,6 +33,8 @@ type World struct {
 	// Projects whose programs may send from this server.
 	Projects []Project `json:"projects"`
 	Domains  []Domain  `json:"domains"`
+	// Look says that Rspamd looks at what comes in.
+	Look bool `json:"look,omitempty"`
 }
 
 // Project may send with its programs, which run as its user.
@@ -50,6 +52,8 @@ type Domain struct {
 	Receives bool `json:"receives"`
 	// Boxes are the names of mailboxes, such as anna, by which Dovecot has them.
 	Boxes []string `json:"boxes,omitempty"`
+	// Rules say how mailboxes want their mail sorted, by their names.
+	Rules map[string]Rule `json:"rules,omitempty"`
 	// Forwards are addresses that lead to others.
 	Forwards []Forward `json:"forwards,omitempty"`
 	// Rest gets what no mailbox and no address takes; empty to refuse it.

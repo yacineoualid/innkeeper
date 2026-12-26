@@ -120,6 +120,8 @@ const (
 	ServerService_SERVER_SERVICE_MAIL_SERVER ServerService = 6
 	// Dovecot, which has the mailboxes.
 	ServerService_SERVER_SERVICE_MAILBOXES ServerService = 7
+	// Rspamd, which looks at mail that comes in, and what stands beside it.
+	ServerService_SERVER_SERVICE_SPAM_FILTER ServerService = 8
 )
 
 // Enum value maps for ServerService.
@@ -133,6 +135,7 @@ var (
 		5: "SERVER_SERVICE_NAME_SERVER",
 		6: "SERVER_SERVICE_MAIL_SERVER",
 		7: "SERVER_SERVICE_MAILBOXES",
+		8: "SERVER_SERVICE_SPAM_FILTER",
 	}
 	ServerService_value = map[string]int32{
 		"SERVER_SERVICE_UNSPECIFIED": 0,
@@ -143,6 +146,7 @@ var (
 		"SERVER_SERVICE_NAME_SERVER": 5,
 		"SERVER_SERVICE_MAIL_SERVER": 6,
 		"SERVER_SERVICE_MAILBOXES":   7,
+		"SERVER_SERVICE_SPAM_FILTER": 8,
 	}
 )
 
@@ -1473,7 +1477,7 @@ const file_innkeeper_node_v1_node_proto_rawDesc = "" +
 	"\x10NODE_ROLE_BACKUP\x10\t\x12\x13\n" +
 	"\x0fNODE_ROLE_BUILD\x10\n" +
 	"\x12\x15\n" +
-	"\x11NODE_ROLE_GATEWAY\x10\v*\x80\x02\n" +
+	"\x11NODE_ROLE_GATEWAY\x10\v*\xa0\x02\n" +
 	"\rServerService\x12\x1e\n" +
 	"\x1aSERVER_SERVICE_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13SERVER_SERVICE_EDGE\x10\x01\x12\x1d\n" +
@@ -1482,7 +1486,8 @@ const file_innkeeper_node_v1_node_proto_rawDesc = "" +
 	"\x19SERVER_SERVICE_POSTGRESQL\x10\x04\x12\x1e\n" +
 	"\x1aSERVER_SERVICE_NAME_SERVER\x10\x05\x12\x1e\n" +
 	"\x1aSERVER_SERVICE_MAIL_SERVER\x10\x06\x12\x1c\n" +
-	"\x18SERVER_SERVICE_MAILBOXES\x10\a*\x8c\x01\n" +
+	"\x18SERVER_SERVICE_MAILBOXES\x10\a\x12\x1e\n" +
+	"\x1aSERVER_SERVICE_SPAM_FILTER\x10\b*\x8c\x01\n" +
 	"\n" +
 	"NodeStatus\x12\x1b\n" +
 	"\x17NODE_STATUS_UNSPECIFIED\x10\x00\x12\x16\n" +

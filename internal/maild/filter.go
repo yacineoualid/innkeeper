@@ -23,7 +23,9 @@ import (
 type filter struct {
 	known  *store
 	limits *limits
-	log    *slog.Logger
+	// judge says what is spam.
+	judge *judge
+	log   *slog.Logger
 	// owner says whose program is at the other end of a connection from this
 	// machine.
 	owner func(server, client *net.TCPAddr) (uint32, error)
@@ -51,21 +53,57 @@ type outgoing struct {
 	domain string // for which it is signed
 }
 
-func (f *filter) begin(c client) letter { return &outgoing{f: f, client: c} }
+func (f *filter) begin(c client) letter { return &unknown{f: f, client: c} }
+
+// unknown is a message of which nobody knows yet whether it comes in or goes out.
+type unknown struct {
+	letter
+	f      *filter
+	client client
+}
+
+func (u *unknown) sender(address string, macros map[string]string) verdict {
+	view, err := u.f.known.now()
+	if err != nil {
+		u.f.log.Error("cannot look at a message", "error", err)
+		return tryNow
+	}
+	from := u.client.from
+	switch {
+	case u.client.server.Port() == ForwardedPort:
+		if by, v := u.f.whose(u.client, view); v.say != sayContinue {
+			return v
+		} else if by.project != "" {
+			return refuse("550 5.7.1 This is no way for a project's mail")
+		}
+		u.letter = &forwarded{f: u.f}
+	case macros["auth_authen"] != "", !from.IsValid(), from.Addr().IsLoopback(), u.f.local(from.Addr()):
+		u.letter = &outgoing{f: u.f, client: u.client, view: view}
+	default:
+		u.letter = &incoming{f: u.f, client: u.client, view: view}
+	}
+	return u.letter.sender(address, macros)
+}
+
+func (u *unknown) drop() {
+	if u.letter != nil {
+		u.letter.drop()
+	}
+}
 
 // whose says which program sends from this machine. A project is known by its
 // user, which nobody but the kernel says.
-func (o *outgoing) whose() (author, verdict) {
-	if !o.client.server.IsValid() {
-		o.f.log.Error("Postfix does not say where a program is connected", "client", o.client.from)
+func (f *filter) whose(c client, v *view) (author, verdict) {
+	if !c.server.IsValid() {
+		f.log.Error("Postfix does not say where a program is connected", "client", c.from)
 		return author{}, tryNow
 	}
-	uid, err := o.f.owner(net.TCPAddrFromAddrPort(o.client.server), net.TCPAddrFromAddrPort(o.client.from))
+	uid, err := f.owner(net.TCPAddrFromAddrPort(c.server), net.TCPAddrFromAddrPort(c.from))
 	if err != nil {
-		o.f.log.Warn("cannot see whose program sends", "client", o.client.from, "error", err)
+		f.log.Warn("cannot see whose program sends", "client", c.from, "error", err)
 		return author{}, tryNow
 	}
-	if p := o.view.projects[uid]; p != "" {
+	if p := v.projects[uid]; p != "" {
 		return author{project: p}, goOn
 	}
 	if uid >= account.MinUID {
@@ -75,24 +113,8 @@ func (o *outgoing) whose() (author, verdict) {
 }
 
 func (o *outgoing) sender(address string, macros map[string]string) verdict {
-	var err error
-	if o.view, err = o.f.known.now(); err != nil {
-		o.f.log.Error("cannot look at a message", "error", err)
-		return tryNow
-	}
 	o.from = address
-	if o.client.server.Port() == ForwardedPort {
-		// Mail from elsewhere that goes on to elsewhere, with a sender of ours. Only
-		// Postfix brings it, and it is not signed: we did not write it.
-		if by, v := o.whose(); v.say != sayContinue {
-			return v
-		} else if by.project != "" {
-			return refuse("550 5.7.1 This is no way for a project's mail")
-		}
-		return letGo
-	}
-	switch user := strings.ToLower(macros["auth_authen"]); {
-	case user != "":
+	if user := strings.ToLower(macros["auth_authen"]); user != "" {
 		if name, domain, ok := split(user); !ok || o.view.domains[domain] == nil || !o.view.domains[domain].boxes[name] {
 			return refuse("550 5.7.1 There is no mailbox %s", user)
 		}
@@ -100,13 +122,11 @@ func (o *outgoing) sender(address string, macros map[string]string) verdict {
 		if address != "" && !o.view.may(user, address) {
 			return refuse("553 5.7.1 %s may not send as %s", user, address)
 		}
-	case !o.client.from.IsValid() || o.client.from.Addr().IsLoopback() || o.f.local(o.client.from.Addr()):
+	} else {
 		var v verdict
-		if o.author, v = o.whose(); v.say != sayContinue {
+		if o.author, v = o.f.whose(o.client, o.view); v.say != sayContinue {
 			return v
 		}
-	default:
-		return letGo // it comes from elsewhere
 	}
 	if p := o.author.project; p != "" && address != "" && !o.view.owns(p, address) {
 		o.change.sender = o.view.address(p)

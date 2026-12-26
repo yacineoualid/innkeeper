@@ -390,6 +390,9 @@ type Mailbox struct {
 	SizeBytes int64
 	CreatedBy *uuid.UUID
 	CreatedAt time.Time
+	SpamLevel string
+	AllowFrom []string
+	BlockFrom []string
 }
 
 type Membership struct {
@@ -429,6 +432,11 @@ type Node struct {
 	RestoredRevision  int64
 	PublicIpv4        string
 	PublicIpv6        string
+}
+
+type NodeMail struct {
+	NodeID      uuid.UUID
+	LookForSpam bool
 }
 
 type NodeObject struct {

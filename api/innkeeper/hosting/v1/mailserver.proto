@@ -1,0 +1,51 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.hosting.v1;
+
+import "innkeeper/hosting/v1/mail.proto";
+import "innkeeper/options/v1/options.proto";
+
+// MailServerService is about the mail server of one of the installation's servers,
+// for those who look after it (ADR-0037, ADR-0038).
+service MailServerService {
+  rpc GetMailServer(GetMailServerRequest) returns (GetMailServerResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "nodes.read";
+  }
+  // SetSpamFilter turns the look for spam on or off. It needs some 150 MiB of
+  // memory.
+  rpc SetSpamFilter(SetSpamFilterRequest) returns (SetSpamFilterResponse) {
+    option (innkeeper.options.v1.permission) = "nodes.manage";
+  }
+}
+
+message GetMailServerRequest {
+  string node_id = 1;
+}
+
+message GetMailServerResponse {
+  // The name to which mail goes and mail programs connect. Empty if the server can
+  // have no mail, and then why says so.
+  string host = 1;
+  string why = 2;
+  // Unspecified while no domain has mail.
+  MailState state = 3;
+  // What is wrong, or missing.
+  string message = 4;
+  // Whether what comes in is looked at for spam.
+  bool looks_for_spam = 5;
+  // From how many messages the filter learned what people here take for spam, and
+  // what not; and from how many of each on it uses that.
+  uint64 learned_spam = 6;
+  uint64 learned_good = 7;
+  uint32 learned_enough = 8;
+}
+
+message SetSpamFilterRequest {
+  string node_id = 1;
+  bool on = 2;
+}
+
+message SetSpamFilterResponse {}

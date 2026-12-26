@@ -48,6 +48,9 @@ const (
 	MailServiceCreateMailboxProcedure = "/innkeeper.hosting.v1.MailService/CreateMailbox"
 	// MailServiceUpdateMailboxProcedure is the procedure name of the MailService's UpdateMailbox RPC.
 	MailServiceUpdateMailboxProcedure = "/innkeeper.hosting.v1.MailService/UpdateMailbox"
+	// MailServiceSetMailboxFilterProcedure is the procedure name of the MailService's SetMailboxFilter
+	// RPC.
+	MailServiceSetMailboxFilterProcedure = "/innkeeper.hosting.v1.MailService/SetMailboxFilter"
 	// MailServiceRemoveMailboxProcedure is the procedure name of the MailService's RemoveMailbox RPC.
 	MailServiceRemoveMailboxProcedure = "/innkeeper.hosting.v1.MailService/RemoveMailbox"
 	// MailServiceAddMailPasswordProcedure is the procedure name of the MailService's AddMailPassword
@@ -129,6 +132,13 @@ var (
 			Procedure:  MailServiceUpdateMailboxProcedure,
 		}
 	})
+	mailServiceSetMailboxFilterSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_hosting_v1_mail_proto.Services().ByName("MailService").Methods().ByName("SetMailboxFilter"),
+			Procedure:  MailServiceSetMailboxFilterProcedure,
+		}
+	})
 	mailServiceRemoveMailboxSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -190,6 +200,8 @@ type MailServiceClient interface {
 	// CreateMailbox makes a mailbox with its first password.
 	CreateMailbox(context.Context, *v1.CreateMailboxRequest) (*v1.CreateMailboxResponse, error)
 	UpdateMailbox(context.Context, *v1.UpdateMailboxRequest) (*v1.UpdateMailboxResponse, error)
+	// SetMailboxFilter says how a mailbox's mail is sorted (ADR-0038).
+	SetMailboxFilter(context.Context, *v1.SetMailboxFilterRequest) (*v1.SetMailboxFilterResponse, error)
 	// RemoveMailbox removes a mailbox with the mail in it.
 	RemoveMailbox(context.Context, *v1.RemoveMailboxRequest) (*v1.RemoveMailboxResponse, error)
 	// AddMailPassword gives a mailbox another password, such as for one more device.
@@ -231,6 +243,8 @@ type MailServiceHandler interface {
 	// CreateMailbox makes a mailbox with its first password.
 	CreateMailbox(context.Context, *v1.CreateMailboxRequest) (*v1.CreateMailboxResponse, error)
 	UpdateMailbox(context.Context, *v1.UpdateMailboxRequest) (*v1.UpdateMailboxResponse, error)
+	// SetMailboxFilter says how a mailbox's mail is sorted (ADR-0038).
+	SetMailboxFilter(context.Context, *v1.SetMailboxFilterRequest) (*v1.SetMailboxFilterResponse, error)
 	// RemoveMailbox removes a mailbox with the mail in it.
 	RemoveMailbox(context.Context, *v1.RemoveMailboxRequest) (*v1.RemoveMailboxResponse, error)
 	// AddMailPassword gives a mailbox another password, such as for one more device.
@@ -256,6 +270,7 @@ func RegisterMailServiceHandler(server *connect.Server, svc MailServiceHandler) 
 		connect.Method{Spec: mailServiceRemoveMailDomainSpec(), Handler: adapter.removeMailDomain},
 		connect.Method{Spec: mailServiceCreateMailboxSpec(), Handler: adapter.createMailbox},
 		connect.Method{Spec: mailServiceUpdateMailboxSpec(), Handler: adapter.updateMailbox},
+		connect.Method{Spec: mailServiceSetMailboxFilterSpec(), Handler: adapter.setMailboxFilter},
 		connect.Method{Spec: mailServiceRemoveMailboxSpec(), Handler: adapter.removeMailbox},
 		connect.Method{Spec: mailServiceAddMailPasswordSpec(), Handler: adapter.addMailPassword},
 		connect.Method{Spec: mailServiceRemoveMailPasswordSpec(), Handler: adapter.removeMailPassword},
@@ -301,6 +316,10 @@ func (UnimplementedMailServiceHandler) CreateMailbox(context.Context, *v1.Create
 
 func (UnimplementedMailServiceHandler) UpdateMailbox(context.Context, *v1.UpdateMailboxRequest) (*v1.UpdateMailboxResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.MailService.UpdateMailbox is not implemented")
+}
+
+func (UnimplementedMailServiceHandler) SetMailboxFilter(context.Context, *v1.SetMailboxFilterRequest) (*v1.SetMailboxFilterResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.MailService.SetMailboxFilter is not implemented")
 }
 
 func (UnimplementedMailServiceHandler) RemoveMailbox(context.Context, *v1.RemoveMailboxRequest) (*v1.RemoveMailboxResponse, error) {
@@ -394,6 +413,14 @@ func (c *mailServiceClient) CreateMailbox(ctx context.Context, req *v1.CreateMai
 func (c *mailServiceClient) UpdateMailbox(ctx context.Context, req *v1.UpdateMailboxRequest) (*v1.UpdateMailboxResponse, error) {
 	var res v1.UpdateMailboxResponse
 	if err := c.client.CallUnary(ctx, mailServiceUpdateMailboxSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *mailServiceClient) SetMailboxFilter(ctx context.Context, req *v1.SetMailboxFilterRequest) (*v1.SetMailboxFilterResponse, error) {
+	var res v1.SetMailboxFilterResponse
+	if err := c.client.CallUnary(ctx, mailServiceSetMailboxFilterSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -543,6 +570,18 @@ func (h mailServiceHandler) updateMailbox(ctx context.Context, _ connect.Spec, s
 		return err
 	}
 	res, err := h.svc.UpdateMailbox(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h mailServiceHandler) setMailboxFilter(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SetMailboxFilterRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SetMailboxFilter(ctx, &req)
 	if err != nil {
 		return err
 	}

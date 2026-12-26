@@ -11,6 +11,7 @@ the others in another network. FILE is read again for each question:
     signed DOMAIN TAG ALG TYPE HASH and this DS record
     at NAME ADDRESS                 the address of a name, such as a name server's
     old NAME TYPE DATA...           a record at the old provider
+    back ADDRESS NAME               the name of an address
 
 The resolver follows the registry, and asks UPSTREAM about all other endings.
 """
@@ -18,7 +19,7 @@ import ipaddress, socket, struct, sys, threading
 
 WHO, FILE, RESOLVER, REGISTRY, PROVIDER, UPSTREAM = sys.argv[1:]
 END = "iktest"
-A, NS, CNAME, SOA, MX, TXT, AAAA, DS = 1, 2, 5, 6, 15, 16, 28, 43
+A, NS, CNAME, SOA, PTR, MX, TXT, AAAA, DS = 1, 2, 5, 6, 12, 15, 16, 28, 43
 TYPES = {"A": A, "CNAME": CNAME, "MX": MX, "TXT": TXT, "AAAA": AAAA}
 
 
@@ -42,7 +43,7 @@ def pack(name):
 def rdata(typ, data):
     if typ == A: return ipaddress.IPv4Address(data).packed
     if typ == AAAA: return ipaddress.IPv6Address(data).packed
-    if typ in (NS, CNAME): return pack(data)
+    if typ in (NS, CNAME, PTR): return pack(data)
     if typ == MX:
         n, to = data.split()
         return struct.pack("!H", int(n)) + pack(to)
@@ -114,6 +115,9 @@ def ask(server, q, tcp=False):
 def resolver(q):
     name, typ, _ = question(q)
     if not under(name, END):
+        for w in map(str.split, open(FILE)):
+            if w and w[0] == "back" and name == ipaddress.ip_address(w[1]).reverse_pointer:
+                return reply(q, [rr(name, PTR, w[2])] if typ == PTR else [])
         return ask(UPSTREAM, q)
     lead, at, _, _ = world()
     domain = next((d for d in lead if under(name, d)), None)

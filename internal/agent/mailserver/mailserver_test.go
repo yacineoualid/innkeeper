@@ -91,7 +91,7 @@ func someSettings() Settings {
 		Host: "host1.example.net", Contact: "olive@example.net", Seal: []byte("0123456789abcdef"), Projects: []maild.Project{{Name: "shop", UID: 100001}},
 		Domains: []Domain{{
 			Name: "example.com", Account: "shop", UID: 100001, Receives: true, Rest: "anna@example.com",
-			Boxes:    []Box{{ID: "b1", Name: "anna", Size: 1 << 30, Passwords: []string{"{BLF-CRYPT}one", "{BLF-CRYPT}two"}}, {ID: "b2", Name: "bert", Size: 5000}},
+			Boxes:    []Box{{ID: "b1", Name: "anna", Size: 1 << 30, Passwords: []string{"{BLF-CRYPT}one", "{BLF-CRYPT}two"}, Rule: maild.Rule{Junk: 6, Block: []string{"pest.example"}}}, {ID: "b2", Name: "bert", Size: 5000}},
 			Forwards: []maild.Forward{{Name: "info", To: []string{"anna@example.com", "x@far.example"}}},
 		}},
 	}
@@ -151,15 +151,18 @@ systemctl daemon-reload
 				t.Error("Dovecot listens over IPv6 where there is none")
 			}
 			for p, wants := range map[string]string{
-				usersFile:          "anna@example.com::900000001:900000001::/home/.innkeeper/mail/shop/b1::userdb_quota_rule=*:bytes=1073741824\nbert@example.com::900000001:900000001::/home/.innkeeper/mail/shop/b2::userdb_quota_rule=*:bytes=5000\n",
+				usersFile:          "anna@example.com::900000001:900000001::/home/.innkeeper/mail/shop/b1::userdb_quota_rule=*:bytes=1073741824 userdb_sieve_before=file:/etc/dovecot/innkeeper/rules/b1.sieve;bindir=~/rules\nbert@example.com::900000001:900000001::/home/.innkeeper/mail/shop/b2::userdb_quota_rule=*:bytes=5000 userdb_sieve_before=file:/etc/dovecot/innkeeper/rules/b2.sieve;bindir=~/rules\n",
 				passwordFile + "1": "anna@example.com:{BLF-CRYPT}one\n", passwordFile + "2": "anna@example.com:{BLF-CRYPT}two\n", passwordFile + "10": "",
 			} {
 				if got := s.read(t, p); got != wants || s.owners[p] != "root:dovecot" {
 					t.Errorf("%s of %s: %q", p, s.owners[p], got)
 				}
 			}
+			if r := s.read(t, ruleFile("b1")); !strings.Contains(r, "pest.example") || !strings.Contains(s.read(t, learnGood), `"learn" ["good", "${box}"]`) || !strings.Contains(s.read(t, learnSpam), `"learn" ["spam", "${box}"]`) {
+				t.Errorf("anna's rules are\n%s", r)
+			}
 			var w maild.World
-			if err := json.Unmarshal([]byte(s.read(t, maild.File)), &w); err != nil || w.Host != want.Host || len(w.Domains) != 1 || strings.Join(w.Domains[0].Boxes, " ") != "anna bert" || w.Domains[0].Project != "shop" || w.Projects[0].UID != 100001 {
+			if err := json.Unmarshal([]byte(s.read(t, maild.File)), &w); err != nil || w.Host != want.Host || len(w.Domains) != 1 || strings.Join(w.Domains[0].Boxes, " ") != "anna bert" || w.Domains[0].Project != "shop" || w.Domains[0].Rules["anna"].Junk != 6 || w.Projects[0].UID != 100001 {
 				t.Errorf("ik-mail gets %+v, %v", w, err)
 			}
 			for p, mode := range map[string]os.FileMode{
@@ -189,10 +192,17 @@ systemctl daemon-reload
 				t.Errorf("later it ran\n%s", got)
 			}
 
+			// Whoever goes takes the rules along.
+			if err := os.WriteFile(s.path(ruleFile("b0")), nil, 0o600); err != nil {
+				t.Fatal(err)
+			}
 			// Another mailbox needs no new start.
 			want.Domains[0].Boxes = append(want.Domains[0].Boxes, Box{ID: "b3", Name: "carl", Size: 1})
 			if err := s.Ensure(t.Context(), want); !errors.As(err, &none) || s.run.take() != still || !strings.Contains(s.read(t, usersFile), "carl@") {
 				t.Errorf("another mailbox: %v", err)
+			}
+			if list, _ := filepath.Glob(s.path(rulesDir) + "/*"); len(list) != 3 || filepath.Base(list[2]) != "b3.sieve" {
+				t.Errorf("rules for %q", list)
 			}
 			// Another domain, and one whose mail begins to come here, do: Postfix
 			// remembers which there are.

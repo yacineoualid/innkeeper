@@ -15,7 +15,9 @@ const hourly = 500
 type limits struct {
 	mu   sync.Mutex
 	most float64
-	left map[string]*allowance
+	// within is the time that most is for; an hour if it is 0.
+	within time.Duration
+	left   map[string]*allowance
 }
 
 type allowance struct {
@@ -34,10 +36,14 @@ func (l *limits) take(sender string) bool {
 	if l.most == 0 {
 		l.most = hourly
 	}
+	within := l.within
+	if within == 0 {
+		within = time.Hour
+	}
 	t := now()
 	if len(l.left) >= maxSenders {
 		for s, a := range l.left {
-			if t.Sub(a.at) > time.Hour {
+			if t.Sub(a.at) > within {
 				delete(l.left, s)
 			}
 		}
@@ -50,7 +56,7 @@ func (l *limits) take(sender string) bool {
 		a = &allowance{left: l.most, at: t}
 		l.left[sender] = a
 	}
-	a.left = min(l.most, a.left+t.Sub(a.at).Hours()*l.most)
+	a.left = min(l.most, a.left+t.Sub(a.at).Seconds()/within.Seconds()*l.most)
 	a.at = t
 	if a.left < 1 {
 		return false

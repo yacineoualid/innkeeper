@@ -79,6 +79,18 @@ RETURNING *;
 -- name: SetMailboxSize :exec
 UPDATE mailboxes SET size_bytes = @size_bytes WHERE id = @id;
 
+-- name: SetMailboxFilter :exec
+UPDATE mailboxes SET spam_level = @spam_level, allow_from = @allow_from, block_from = @block_from WHERE id = @id;
+
+-- name: LooksForSpam :one
+-- Whether a server looks for spam in what comes in: it does unless somebody turned
+-- that off.
+SELECT COALESCE((SELECT m.look_for_spam FROM node_mail m WHERE m.node_id = @node_id), true)::boolean;
+
+-- name: SetLookForSpam :exec
+INSERT INTO node_mail (node_id, look_for_spam) VALUES (@node_id, @look_for_spam)
+ON CONFLICT (node_id) DO UPDATE SET look_for_spam = excluded.look_for_spam;
+
 -- name: DeleteMailbox :exec
 DELETE FROM mailboxes WHERE id = @id;
 

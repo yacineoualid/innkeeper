@@ -362,6 +362,9 @@ func (s *Service) mailServerSpec(ctx context.Context, q *db.Queries, node uuid.U
 		return nil, err
 	}
 	spec := &agentv1.MailServerSpec{Host: host}
+	if spec.LookForSpam, err = q.LooksForSpam(ctx, node); err != nil {
+		return nil, err
+	}
 	if spec.Contact, err = setup.ACMEEmail(ctx, q); err != nil {
 		return nil, err
 	}
@@ -429,7 +432,10 @@ func (s *Service) mailDomainSpec(ctx context.Context, q *db.Queries, node, id uu
 		hashes[p.MailboxID] = append(hashes[p.MailboxID], p.Hash)
 	}
 	for _, b := range boxes {
-		spec.Mailboxes = append(spec.Mailboxes, &agentv1.MailboxSpec{Id: b.ID.String(), Name: b.Name, SizeBytes: clampSize(b.SizeBytes), PasswordHashes: hashes[b.ID]})
+		spec.Mailboxes = append(spec.Mailboxes, &agentv1.MailboxSpec{
+			Id: b.ID.String(), Name: b.Name, SizeBytes: clampSize(b.SizeBytes), PasswordHashes: hashes[b.ID],
+			JunkFrom: post.JunkFrom[b.SpamLevel], Allow: b.AllowFrom, Block: b.BlockFrom,
+		})
 	}
 	addresses, err := q.MailAddressesOfDomains(ctx, one)
 	if err != nil {

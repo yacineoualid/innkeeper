@@ -84,6 +84,9 @@ type Result struct {
 	Quotas *agentv1.QuotasReport
 	// MailDomain is how much mail there is, for a domain with mail; nil otherwise.
 	MailDomain *agentv1.MailDomainReport
+	// MailServer is how much the spam filter learned, for a mail server; nil
+	// otherwise.
+	MailServer *agentv1.MailServerReport
 }
 
 func ready() Result { return Result{State: agentv1.ObjectState_OBJECT_STATE_READY} }
@@ -317,6 +320,8 @@ func (w *worker) reconcile(ctx context.Context, k key) {
 		st.Report = &agentv1.ObjectStatus_Quotas{Quotas: res.Quotas}
 	case res.MailDomain != nil:
 		st.Report = &agentv1.ObjectStatus_MailDomain{MailDomain: res.MailDomain}
+	case res.MailServer != nil:
+		st.Report = &agentv1.ObjectStatus_MailServer{MailServer: res.MailServer}
 	case res.Containers != nil:
 		st.Report = &agentv1.ObjectStatus_ContainerApp{ContainerApp: res.Containers}
 	}

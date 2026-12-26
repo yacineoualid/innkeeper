@@ -52,6 +52,10 @@ service MailService {
   rpc UpdateMailbox(UpdateMailboxRequest) returns (UpdateMailboxResponse) {
     option (innkeeper.options.v1.permission) = "hosting.manage";
   }
+  // SetMailboxFilter says how a mailbox's mail is sorted (ADR-0038).
+  rpc SetMailboxFilter(SetMailboxFilterRequest) returns (SetMailboxFilterResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
   // RemoveMailbox removes a mailbox with the mail in it.
   rpc RemoveMailbox(RemoveMailboxRequest) returns (RemoveMailboxResponse) {
     option (innkeeper.options.v1.permission) = "hosting.manage";
@@ -96,6 +100,27 @@ enum MailUse {
   MAIL_USE_NO_LONGER = 3;
 }
 
+// SpamLevel says how much a message has to look like spam to go into a mailbox's
+// folder Junk. What is clearly spam is refused, unless the level is off.
+enum SpamLevel {
+  SPAM_LEVEL_UNSPECIFIED = 0;
+  // Everything goes to the inbox.
+  SPAM_LEVEL_OFF = 1;
+  // Only what is most likely spam goes into Junk.
+  SPAM_LEVEL_CAREFUL = 2;
+  SPAM_LEVEL_NORMAL = 3;
+  SPAM_LEVEL_STRICT = 4;
+}
+
+// MailFilter is how a mailbox's mail is sorted.
+message MailFilter {
+  SpamLevel level = 1;
+  // Senders whose mail always comes in, if it is proven to be from them, and those
+  // whose mail never does: addresses, and domains with all that is below them.
+  repeated string allow = 2;
+  repeated string block = 3;
+}
+
 // MailDomain is a domain with mail here.
 message MailDomain {
   string id = 1;
@@ -128,6 +153,7 @@ message Mailbox {
   google.protobuf.Timestamp counted_at = 7;
   repeated MailPassword passwords = 8;
   google.protobuf.Timestamp created_at = 9;
+  MailFilter filter = 10;
 }
 
 // MailPassword is one of a mailbox's passwords. It is shown only when it is made.
@@ -165,6 +191,8 @@ message ListMailResponse {
   // Ready also while it has no certificate yet, which server_message says then.
   MailState server_state = 7;
   string server_message = 8 [(innkeeper.options.v1.staff_only) = true];
+  // Whether the server looks for spam in what comes in.
+  bool looks_for_spam = 9;
 }
 
 message AddMailDomainRequest {
@@ -299,6 +327,15 @@ message UpdateMailboxRequest {
 }
 
 message UpdateMailboxResponse {
+  Mailbox mailbox = 1;
+}
+
+message SetMailboxFilterRequest {
+  string mailbox_id = 1 [(innkeeper.options.v1.names) = NAMES_MAILBOX];
+  MailFilter filter = 2;
+}
+
+message SetMailboxFilterResponse {
   Mailbox mailbox = 1;
 }
 

@@ -92,6 +92,7 @@ const (
 	ActionFirewallChanged       = "nodes.firewall_changed"
 	ActionNodeRestarted         = "nodes.node_restarted"
 	ActionQuotasChanged         = "nodes.quotas_changed"
+	ActionSpamFilterChanged     = "nodes.spam_filter_changed"
 	ActionGuardChanged          = "guard.changed"
 	ActionDailyLookChanged      = "updates.daily_look_changed"
 	ActionUpdateStarted         = "updates.install_started"

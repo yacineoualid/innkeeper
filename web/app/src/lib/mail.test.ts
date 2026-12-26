@@ -7,6 +7,7 @@ import {
   addressesFrom,
   byFullness,
   describeContents,
+  describeLearned,
   describeMailState,
   describeMailUse,
   isNeeded,
@@ -45,6 +46,14 @@ describe("mail", () => {
     expect(mailRefreshInterval([{ state: MailState.APPLYING }])).toBeLessThan(
       mailRefreshInterval([{ state: MailState.READY }]),
     );
+  });
+
+  it("says what the spam filter learned", () => {
+    expect(describeLearned(0n, 0n, 200)).toContain("learned nothing yet");
+    expect(describeLearned(1200n, 20n, 200)).toBe(
+      "It learned from 1,200 spam and 20 good messages that people moved into Junk or out of it, and uses that from 200 of each on.",
+    );
+    expect(describeLearned(200n, 200n, 200)).not.toContain("on.");
   });
 
   it("puts those first that are about to refuse mail", () => {

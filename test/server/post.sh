@@ -31,6 +31,11 @@
 #   post.sh post-attacks NAME UID DOMAIN BOX PASSWORD
 #       a message that hides another one, questions for who is here, folders of others'
 #       mailboxes, and the project's programs at the mail server's own doors
+#   post.sh post-spam NAME UID DOMAIN BOX PASSWORD
+#       spam and programs as attachments are refused, what looks like spam goes into
+#       Junk and is not passed on, the mailbox does not take mail from pest.iktest and
+#       always takes that of one@far.iktest, the spam filter learns from what is moved,
+#       and without it mail still comes in
 #   post.sh post-php NAME UID DOMAIN SITE-DOMAIN FOLDER
 #       PHP's mail() works in the site whose files are in FOLDER
 #   post.sh post-container NAME UID DOMAIN APP SERVICE
@@ -67,7 +72,7 @@ state=/var/tmp/ik-server-checks/post
 world=/var/tmp/ik-server-checks/dns/world
 pebble_root=/var/tmp/ik-server-checks/acme/root.pem
 # As in dns.sh.
-server=192.0.2.10 provider=198.18.53.55 visitor=198.18.53.80
+server=192.0.2.10 provider=198.18.53.55 visitor=198.18.53.80 copy=198.18.53.90
 host=host1.example.com
 ports="25 465 587 993 995"
 # How the mailbox was before a backup, and before its project went.
@@ -158,7 +163,24 @@ post_world() {
 		lead far.iktest ns1.old.iktest ns2.old.iktest
 		old far.iktest MX 10 mail.far.iktest
 		old mail.far.iktest A $provider
+		old far.iktest A $visitor
+		old far.iktest TXT v=spf1 ip4:$visitor -all
+		back $visitor far.iktest
 	W
+	# The spam filter asks the DNS of the real internet itself. It has to know that
+	# far.iktest is a proper sender.
+	mkdir -p /etc/unbound/innkeeper.d
+	cat >/etc/unbound/innkeeper.d/iktest.conf <<-C
+		server:
+		  do-not-query-localhost: no
+		forward-zone:
+		  name: "iktest."
+		  forward-addr: 127.0.0.253
+		forward-zone:
+		  name: "53.18.198.in-addr.arpa."
+		  forward-addr: 127.0.0.253
+	C
+	systemctl try-restart innkeeper-spam-dns.service || true
 	setsid ip netns exec ikdns python3 -I "$here/postworld.py" listen "$provider" "mail.$1" "$state" >"$state/log" 2>&1 </dev/null &
 	echo $! >"$state/pid"
 	if within 20 grep -q ready "$state/log"; then ok "another mail server is at $provider"; else fail "the other mail server: $(cat "$state/log")"; fi
@@ -316,7 +338,7 @@ post_attacks() {
 		def say(text): c.sendall(text.encode()); return said()
 		said(); say("EHLO far.iktest\r\n"); print("vrfy", say(f"VRFY {to}\r\n")[:3], "expn", say("EXPN info\r\n")[:3])
 		say("MAIL FROM:<x@far.iktest>\r\n"); say(f"RCPT TO:<{to}>\r\n"); say("DATA\r\n")
-		c.sendall(f"Subject: outer\r\n\r\nhi\n.\r\nMAIL FROM:<boss@far.iktest>\r\nRCPT TO:<{to}>\r\nDATA\r\nSubject: smuggled\r\n\r\nhi\r\n.\r\n".encode())
+		c.sendall(f"From: <x@far.iktest>\r\nTo: <{to}>\r\nSubject: outer\r\n\r\nhi\n.\r\nMAIL FROM:<boss@far.iktest>\r\nRCPT TO:<{to}>\r\nDATA\r\nSubject: smuggled\r\n\r\nhi\r\n.\r\n".encode())
 		print("as one message", said()[:3])
 	P
 	) || true
@@ -345,6 +367,101 @@ post_attacks() {
 	says "the sockets that are open to the project" "" "$open"
 	says "who writes to whom" "*not allowed*" "$(as_project postqueue -p 2>&1 | tail -1)"
 	says "and sending what waits" "*not allowed*" "$(as_project postqueue -f 2>&1 | tail -1)"
+}
+
+# filter_knows: how much the spam filter learned: spam and good messages.
+filter_knows() {
+	curl -fsS --max-time 10 --unix-socket /run/rspamd/innkeeper.sock http://rspamd/stat |
+		python3 -I -c 'import json,sys; s={f["symbol"]: f["revision"] for f in json.load(sys.stdin)["statfiles"]}; print(s["BAYES_SPAM"], s["BAYES_HAM"])'
+}
+
+post_spam() {
+	(($# == 3)) || usage
+	local domain=$1 to="$2@$1" password=$3 run=$RANDOM unit begun before after rule=/etc/rspamd/rspamd.local.lua
+	for unit in rspamd innkeeper-spam-store innkeeper-spam-dns; do
+		if within 180 systemctl is-active -q "$unit.service"; then ok "$unit runs"; else fail "$unit: $(systemctl is-active "$unit.service") $(journalctl -u innkeeperd -n 200 --no-pager | grep -i spam | tail -3)"; fi
+	done
+	within 60 filter_knows || fail "the spam filter does not answer: $(journalctl -u rspamd -n 5 --no-pager)"
+	count() { program "$to" "$password" count "$1"; }
+	# has FOLDER NUMBER: waits until the folder has as many messages.
+	has() {
+		# shellcheck disable=SC2317 # within calls it
+		has_now() { [[ $(count "$1") == "$2" ]]; }
+		if within 20 has_now "$1" "$2"; then ok "$1 has $2"; else fail "$1 has $(count "$1"), want $2"; fi
+	}
+	# The filter learns nothing from a few words.
+	brings() {
+		local at=${4:-$visitor}
+		printf 'From: <%s>\nTo: <%s>\nSubject: %s\n\nDear customer, the summer offers of our bakery are here: fresh rolls, bread with walnuts, and cakes for every birthday in your family. Number %s\n' "$1" "$2" "$3" "$RANDOM" |
+			outside python3 -I "$here/postworld.py" write "$at" "$server" "$1" "$2"
+	}
+	# With a rule of our own, a message looks like spam as much as we want.
+	cat >"$rule" <<-'C'
+		config['regexp']['IK_LOOKS_LIKE_SPAM'] = { re = 'Subject=/ik looks like spam/H', score = 9.0, group = 'ik' }
+		config['regexp']['IK_LOOKS_GOOD'] = { re = 'Subject=/ik looks good/H', score = -20.0, group = 'ik' }
+	C
+	systemctl restart rspamd.service
+	within 60 filter_knows || fail "the spam filter does not come back: $(journalctl -u rspamd -n 5 --no-pager)"
+	# shellcheck disable=SC2016 # the test message of all spam filters
+	says "a message that all spam filters know" "550 5.7.1 *looks like spam, and was not delivered*" "$(printf 'From: <x@far.iktest>\nTo: <%s>\nSubject: test\n\nXJS*C4JDBQADN1.NSBN3*2IDNEN*GTUBE-STANDARD-ANTI-UBE-TEST-EMAIL*C.34X\n' "$to" | outside python3 -I "$here/postworld.py" write "$visitor" "$server" x@far.iktest "$to")"
+	says "a program" "550 5.7.1 Programs (.exe) are not taken*" "$(python3 -I -c '
+import email.message, sys
+m = email.message.EmailMessage()
+m["From"], m["To"], m["Subject"] = "x@far.iktest", sys.argv[1], "ik looks good"
+m.set_content("Your invoice")
+m.add_attachment(b"MZ" + bytes(3000), maintype="application", subtype="octet-stream", filename="invoice.pdf.exe")
+sys.stdout.buffer.write(m.as_bytes())' "$to" | outside python3 -I "$here/postworld.py" write "$visitor" "$server" x@far.iktest "$to")"
+	says "somebody whom the mailbox does not want" "550 5.7.1 *does not take mail from this sender" "$(brings x@news.pest.iktest "$to" "ik looks good $run")"
+
+	program "$to" "$password" delete Junk >/dev/null 2>&1 || true
+	before=$(count INBOX)
+	says "what looks like spam" taken "$(brings x@far.iktest "$to" "ik looks like spam $run")"
+	has Junk 1
+	says "what looks good" taken "$(brings x@far.iktest "$to" "ik looks good $run")"
+	has INBOX $((before + 1))
+	says "why" "*X-Innkeeper-Spam: ? IK_LOOKS_LIKE_SPAM*" "$(program "$to" "$password" read Junk X-Innkeeper-Spam | tr -d '\r' | tr '\n' ' ')"
+	# info@ leads to the mailbox and to olga@far.iktest.
+	says "what looks like spam, to info@" taken "$(brings x@far.iktest "info@$domain" "ik looks like spam $run")"
+	says "what looks good, to info@" taken "$(brings x@far.iktest "info@$domain" "ik looks good to olga $run")"
+	has Junk 2
+	if within 30 arrived "ik looks good to olga $run"; then ok "what looks good goes on to olga@far.iktest"; else fail "what looks good did not reach olga@far.iktest"; fi
+	# one@far.iktest always comes in, if it is proven by the domain's SPF record.
+	before=$(count INBOX)
+	says "somebody who always comes in" taken "$(brings one@far.iktest "$to" "ik looks like spam $run")"
+	has INBOX $((before + 1))
+	says "somebody else in that name" "550 5.7.1 *looks like spam*" "$(brings one@far.iktest "$to" "ik looks like spam $run" "$copy")"
+	if arrived "ik looks like spam $run"; then fail "spam went on to olga@far.iktest"; else ok "spam does not"; fi
+
+	# Moved out of Junk it is good, into it spam, and thrown away neither.
+	begun=$(date +%s)
+	taught() { journalctl -u innkeeper-mail --since "@$begun" -o cat --no-pager | grep -c "\"a message is learned\".*\"as\":\"$1\"" || true; }
+	before=$(filter_knows)
+	program "$to" "$password" make Moved move Junk Moved >/dev/null
+	says "learned as good and as spam, once two are moved out of Junk" "2 0" "$(taught good) $(taught spam)"
+	program "$to" "$password" move Moved Junk >/dev/null
+	says "once they are moved back" "2 2" "$(taught good) $(taught spam)"
+	program "$to" "$password" move Junk Trash >/dev/null
+	says "once they are thrown away" "2 2" "$(taught good) $(taught spam)"
+	if as_project curl -s --max-time 5 --unix-socket /run/rspamd/innkeeper.sock http://rspamd/stat >/dev/null; then fail "$name gets at the spam filter"; else ok "$name does not get at the spam filter"; fi
+	# The door for that is open to everybody, and the kernel says who it is.
+	as_project python3 -I -c '
+import socket, sys
+s = socket.socket(socket.AF_UNIX); s.settimeout(10); s.connect("/run/innkeeper-mail/learn")
+s.sendall(f"VERSION\tscript\t4\t0\n-\nspam\n{sys.argv[1]}\n\nSubject: ik looks good\n\nfresh rolls, bread with walnuts, and cakes for every birthday in your family\n".encode())
+s.shutdown(socket.SHUT_WR); s.recv(10)' "$to" || true
+	says "$name wants to teach for the mailbox" "2 2" "$(taught good) $(taught spam)"
+	# It counts once a minute.
+	# shellcheck disable=SC2317 # within calls it
+	knows_more() { after=$(filter_knows) && ((${after% *} >= ${before% *} + 2)); }
+	if within 90 knows_more; then ok "the spam filter knows two more, now $after"; else fail "the spam filter knew $before, and knows ${after:-nothing}"; fi
+
+	systemctl stop rspamd.service
+	before=$(count INBOX)
+	says "without the spam filter" taken "$(brings x@far.iktest "$to" "ik looks like spam $run")"
+	has INBOX $((before + 1))
+	mv "$rule" "$state/rspamd.local.lua"
+	systemctl start rspamd.service
+	within 60 filter_knows || fail "the spam filter does not come back"
 }
 
 post_php() {
@@ -497,6 +614,8 @@ post_end() {
 	ports_of_mail close
 	if [[ -e $state/pid ]]; then kill "$(cat "$state/pid")" 2>/dev/null || true; fi
 	mv "$state" "$state.$(date +%s)"
+	rm -f /etc/unbound/innkeeper.d/iktest.conf
+	systemctl try-restart innkeeper-spam-dns.service || true
 	ok "the other mail server is away"
 }
 
@@ -511,6 +630,7 @@ post-signed) post_signed "$@" ;;
 post-forward) post_forward "$@" ;;
 post-projects) post_projects "$@" ;;
 post-attacks) post_attacks "$@" ;;
+post-spam) post_spam "$@" ;;
 post-php) post_php "$@" ;;
 post-container) post_container "$@" ;;
 post-relay) post_relay "$@" ;;

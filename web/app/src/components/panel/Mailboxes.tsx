@@ -13,6 +13,7 @@ import { formatBytes } from "../../lib/nodes.ts";
 import { StepUpCancelled } from "../../lib/stepup.ts";
 import { useStepUp } from "../StepUp.tsx";
 import { CopyField } from "./CopyField.tsx";
+import { MailboxFilter } from "./MailboxFilter.tsx";
 
 /** A password that is shown once. */
 export interface NewPassword {
@@ -25,6 +26,7 @@ export function Mailboxes({
   domain: d,
   mailboxes,
   usual,
+  looksForSpam,
   canManage,
   onChange,
   onPassword,
@@ -33,6 +35,8 @@ export function Mailboxes({
   mailboxes: Mailbox[];
   /** The size of a new one, in bytes. */
   usual: bigint;
+  /** Whether the server looks for spam. */
+  looksForSpam: boolean;
   canManage: boolean;
   onChange: () => Promise<unknown>;
   onPassword: (made: NewPassword | undefined) => void;
@@ -74,6 +78,7 @@ export function Mailboxes({
               <MailboxItem
                 key={m.id}
                 mailbox={m}
+                looksForSpam={looksForSpam}
                 canManage={canManage}
                 onChange={onChange}
                 onPassword={onPassword}
@@ -247,16 +252,18 @@ function NewMailbox({
 
 function MailboxItem({
   mailbox: m,
+  looksForSpam,
   canManage,
   onChange,
   onPassword,
 }: {
   mailbox: Mailbox;
+  looksForSpam: boolean;
   canManage: boolean;
   onChange: () => Promise<unknown>;
   onPassword: (made: NewPassword | undefined) => void;
 }) {
-  const [open, setOpen] = useState<"passwords" | "size" | "remove">();
+  const [open, setOpen] = useState<"passwords" | "spam" | "size" | "remove">();
   const toggle = (what: typeof open) => setOpen((was) => (was === what ? undefined : what));
   const full = m.usedBytes >= m.sizeBytes;
   return (
@@ -292,6 +299,13 @@ function MailboxItem({
               Passwords
             </Button>
             <Button
+              aria-label={`Spam of ${m.address}`}
+              aria-expanded={open === "spam"}
+              onClick={() => toggle("spam")}
+            >
+              Spam
+            </Button>
+            <Button
               aria-label={`Size of ${m.address}`}
               aria-expanded={open === "size"}
               onClick={() => toggle("size")}
@@ -310,6 +324,14 @@ function MailboxItem({
       </div>
       {open === "passwords" && (
         <Passwords mailbox={m} onChange={onChange} onPassword={onPassword} />
+      )}
+      {open === "spam" && (
+        <MailboxFilter
+          mailbox={m}
+          looksForSpam={looksForSpam}
+          onChange={onChange}
+          onClose={() => setOpen(undefined)}
+        />
       )}
       {open === "size" && (
         <Size mailbox={m} onChange={onChange} onClose={() => setOpen(undefined)} />
