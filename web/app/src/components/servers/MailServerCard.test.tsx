@@ -124,7 +124,10 @@ describe("MailServerCard", () => {
   });
 
   it("only shows what waits to those who may not change it", async () => {
-    show({}, { canManage: false, waiting: [{ id: "A1", from: "a@example.com", to: ["x@far.example"] }] });
+    show(
+      {},
+      { canManage: false, waiting: [{ id: "A1", from: "a@example.com", to: ["x@far.example"] }] },
+    );
     expect(await screen.findByRole("list", { name: "Messages that wait" })).toBeVisible();
     expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual(["Look again"]);
   });

@@ -3591,11 +3591,12 @@ const file_innkeeper_hosting_v1_mail_proto_rawDesc = "" +
 	"\x13SetMailFakesRequest\x12!\n" +
 	"\tdomain_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x10R\bdomainId\x12\x16\n" +
 	"\x06refuse\x18\x02 \x01(\bR\x06refuse\"\x16\n" +
-	"\x14SetMailFakesResponse\"p\n" +
+	"\x14SetMailFakesResponse\"v\n" +
 	"\x13LetSendAgainRequest\x12#\n" +
 	"\n" +
-	"project_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x01R\tprojectId\x12\x17\n" +
-	"\astop_id\x18\x02 \x01(\tR\x06stopId\x12\x1b\n" +
+	"project_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x01R\tprojectId\x12\x1d\n" +
+	"\astop_id\x18\x02 \x01(\tB\x04\x98\xf4\x18\n" +
+	"R\x06stopId\x12\x1b\n" +
 	"\tsend_held\x18\x03 \x01(\bR\bsendHeld\"\x16\n" +
 	"\x14LetSendAgainResponse\"t\n" +
 	"\x14AddMailDomainRequest\x12#\n" +

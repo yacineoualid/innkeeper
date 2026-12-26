@@ -29,12 +29,12 @@ import {
   MailService,
   MailState,
   MailUse,
+  MessageState,
   RemoveMailAddressResponseSchema,
   RemoveMailboxResponseSchema,
   RemoveMailDomainResponseSchema,
   RemoveMailPasswordResponseSchema,
   SaveMailAddressResponseSchema,
-  MessageState,
   SetMailboxFilterResponseSchema,
   SetMailFakesResponseSchema,
   SetRestResponseSchema,
@@ -331,7 +331,7 @@ describe("Email", () => {
     expect(await screen.findByText("Enter a domain, such as example.com.")).toBeVisible();
     // The likely ones are those whose DNS is here, without those that have mail.
     await waitFor(() =>
-      expect([...container.querySelectorAll("option")].map((o) => o.value)).toEqual([
+      expect([...container.querySelectorAll("datalist option")].map((o) => o.value)).toEqual([
         "example.org",
       ]),
     );
@@ -552,9 +552,7 @@ describe("Email", () => {
     expect(await screen.findByText("anna@example.com cannot send mail for now")).toBeVisible();
     expect(screen.getByText(/it was used from 23 networks/)).toBeVisible();
     expect(screen.getByText(/First take back all passwords/)).toBeVisible();
-    expect(
-      screen.getByRole("button", { name: "Let anna@example.com send again" }),
-    ).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Let anna@example.com send again" })).toBeDisabled();
   });
 
   it("says what became of a message", async () => {

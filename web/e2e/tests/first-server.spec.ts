@@ -2475,7 +2475,10 @@ test("takes, keeps and sends mail, and no more than it should", async () => {
   await expect(anna.getByLabel("Never comes in")).toHaveCount(0);
   systemCheck("post-spam", ...at);
   await page.goto("/console/servers");
-  await page.getByRole("link", { name: "main", exact: true }).click();
+  // The second server, if there is one, has no mail.
+  const servers = page.getByRole("list", { name: "Servers" }).getByRole("link");
+  const firstServer = servers.filter({ hasNotText: secondName }).first();
+  await firstServer.click();
   const mailCard = card("Mail");
   await expect(mailCard.getByText("Others bring mail to host1.example.com")).toBeVisible();
   // The agent asks every five minutes how much was learned.
