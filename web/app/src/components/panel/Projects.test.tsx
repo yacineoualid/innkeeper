@@ -177,6 +177,7 @@ describe("ProjectPage", () => {
       ["Databases", "/panel/projects/a1/databases"],
       ["Files and access", "/panel/projects/a1/files"],
       ["Backups", "/panel/projects/a1/backups"],
+      ["Security", "/panel/projects/a1/security"],
     ]);
     expect(links[0]).toHaveAttribute("aria-current", "page");
     expect(screen.queryByRole("heading", { name: "Databases" })).toBeNull();

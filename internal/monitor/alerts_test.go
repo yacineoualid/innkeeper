@@ -900,3 +900,52 @@ func TestMailListAlert(t *testing.T) {
 		t.Errorf("still open: %q", open)
 	}
 }
+
+// TestFilesAlert: a project with files that look harmful is told of, until somebody took
+// them away or said that they belong there (ADR-0041, decision 7).
+func TestFilesAlert(t *testing.T) {
+	w := newWatched(t)
+	one, two := strings.Repeat("1", 64), strings.Repeat("2", 64)
+	report := func(findings ...*agentv1.FileFinding) {
+		t.Helper()
+		b, err := proto.Marshal(&agentv1.FileCheckReport{Findings: findings})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := w.st.Pool().Exec(bg, `INSERT INTO node_objects (node_id, kind, object_id, revision, generation, spec, state, report)
+			VALUES ($1, 'account', $2, 1, 1, '', 'ready', $3) ON CONFLICT (node_id, kind, object_id) DO UPDATE SET report = excluded.report`, w.node, w.account, b); err != nil {
+			t.Fatal(err)
+		}
+	}
+	changed := &agentv1.FileFinding{Path: "sites/a/public/index.php", Kind: agentv1.FileFindingKind_FILE_FINDING_KIND_CHANGED, Sha256: one}
+	harmful := &agentv1.FileFinding{Path: "sites/a/public/x.php", Kind: agentv1.FileFindingKind_FILE_FINDING_KIND_HARMFUL, Signs: []agentv1.FileSign{agentv1.FileSign_FILE_SIGN_RUNS_REQUEST}, Sha256: two}
+	report()
+	w.minutes(2)
+	if open, _ := w.alerts(); len(open) != 0 {
+		t.Errorf("without any: %q", open)
+	}
+	report(changed)
+	w.minutes(2)
+	w.want("one that somebody changed", "The project shop has a file that nobody published, or that somebody changed: sites/a/public/index.php.")
+	report(changed, harmful)
+	w.minutes(2)
+	w.want("one that looks harmful", "The project shop has a file that looks harmful: sites/a/public/x.php, and 1 more.")
+	if len(w.emails) == 0 || !strings.Contains(w.emails[len(w.emails)-1].text, "/panel/projects/"+w.account.String()+"/security") || !strings.Contains(w.emails[len(w.emails)-1].text, "closes no hole") {
+		t.Errorf("told %v", w.emails)
+	}
+	accept := func(f *agentv1.FileFinding, sum string) {
+		t.Helper()
+		if err := w.st.Queries().AcceptFile(bg, db.AcceptFileParams{AccountID: w.account, Path: f.GetPath(), Sha256: sum, At: w.now}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	accept(changed, one)
+	accept(harmful, one) // as it was before it changed
+	w.minutes(2)
+	w.want("one that belongs there", "The project shop has a file that looks harmful: sites/a/public/x.php.")
+	accept(harmful, two)
+	w.minutes(2)
+	if open, _ := w.alerts(); len(open) != 0 {
+		t.Errorf("still open: %q", open)
+	}
+}

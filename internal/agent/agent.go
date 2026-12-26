@@ -113,6 +113,7 @@ func New(cfg Config, log *slog.Logger) *Agent {
 			php = st.EnsureCLI
 		}
 		procs, accts := newProcesses(php), newAccounts()
+		accts.checks = newFileChecks(accts.files, procs.units)
 		apps := newContainerApps(procs.guardPorts, procs.ports)
 		procs.pages, apps.pages = web.emptyPages, web.emptyPages
 		if m, ok := procs.runtimes.(*runtimes.Manager); ok {
@@ -146,6 +147,7 @@ func New(cfg Config, log *slog.Logger) *Agent {
 			FirewallKind:      fw,
 			GuardKind:         newGuard(fw.sshPorts),
 			QuotasKind:        disks,
+			VirusScannerKind:  newVirusScanner(accts.checks),
 			zone.Kind:         newZones(),
 			post.ServerKind:   mailer,
 			post.DomainKind:   mailer,

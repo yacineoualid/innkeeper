@@ -114,6 +114,8 @@ type accounts struct {
 	backups *backups
 	// restores puts parts of backups back; nil for none.
 	restores *restores
+	// checks look for harmful files (ADR-0041); nil for none.
+	checks *fileChecks
 	// objects are the node's, and requeue has one looked at again (useDesired,
 	// useRequeue).
 	objects func(kind string) []*agentv1.DesiredObject
@@ -157,6 +159,9 @@ func (a *accounts) useDesired(objects func(kind string) []*agentv1.DesiredObject
 	if a.restores != nil {
 		a.restores.objects = objects
 	}
+	if a.checks != nil {
+		a.checks.objects = objects
+	}
 }
 
 func (a *accounts) background(ctx context.Context) {
@@ -167,6 +172,9 @@ func (a *accounts) background(ctx context.Context) {
 	}
 	if a.restores != nil {
 		wg.Go(func() { a.restores.background(ctx) })
+	}
+	if a.checks != nil {
+		wg.Go(func() { a.checks.background(ctx) })
 	}
 	if a.backups != nil {
 		a.backups.background(ctx)
@@ -188,6 +196,11 @@ func (a *accounts) answer(ctx context.Context, req *agentv1.AgentRequest) (*agen
 	}
 	if fr := req.GetFile(); fr != nil && a.files != nil {
 		return a.files.answer(ctx, req, fr), true
+	}
+	if a.checks != nil {
+		if resp, ok := a.checks.answer(ctx, req); ok {
+			return resp, true
+		}
 	}
 	if a.restores != nil {
 		if resp, ok := a.restores.answer(ctx, req); ok {
@@ -259,7 +272,16 @@ func accountOf(obj *agentv1.DesiredObject) (*agentv1.AccountSpec, *Result) {
 	return spec, nil
 }
 
+// Apply makes the account, and says what the last look through its files found.
 func (a *accounts) Apply(ctx context.Context, obj *agentv1.DesiredObject) Result {
+	r := a.apply(ctx, obj)
+	if a.checks != nil {
+		r.FileCheck = a.checks.report(obj.GetAccount().GetName())
+	}
+	return r
+}
+
+func (a *accounts) apply(ctx context.Context, obj *agentv1.DesiredObject) Result {
 	spec, bad := accountOf(obj)
 	if bad != nil {
 		return *bad
@@ -507,6 +529,11 @@ func (a *accounts) Delete(ctx context.Context, obj *agentv1.DesiredObject) Resul
 
 	if a.forgetMail != nil {
 		if err := a.forgetMail(name); err != nil {
+			return failed("SystemError", err.Error())
+		}
+	}
+	if a.checks != nil {
+		if err := a.checks.forget(name); err != nil {
 			return failed("SystemError", err.Error())
 		}
 	}

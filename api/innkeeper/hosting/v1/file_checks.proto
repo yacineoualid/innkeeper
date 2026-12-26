@@ -1,0 +1,232 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.hosting.v1;
+
+import "google/protobuf/timestamp.proto";
+import "innkeeper/options/v1/options.proto";
+
+// FileCheckService finds harmful files in a project (ADR-0041). Its server looks through the
+// project's files each night: it compares WordPress, its plugins and its themes with what
+// their makers published, and looks for what back doors have in common.
+service FileCheckService {
+  // GetFileCheck returns what the last look found.
+  rpc GetFileCheck(GetFileCheckRequest) returns (GetFileCheckResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "hosting.read";
+  }
+  // StartFileCheck has the server look now. GetFileCheck says when it is done.
+  rpc StartFileCheck(StartFileCheckRequest) returns (StartFileCheckResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // SetFileAside takes a file out of the project, and keeps it for 90 days where nobody can
+  // run it.
+  rpc SetFileAside(SetFileAsideRequest) returns (SetFileAsideResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // PutOriginalBack replaces a file of WordPress, a plugin or a theme with its makers', and
+  // sets the other aside.
+  rpc PutOriginalBack(PutOriginalBackRequest) returns (PutOriginalBackResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // AcceptFile says that a file belongs there. It is off the list until it changes.
+  rpc AcceptFile(AcceptFileRequest) returns (AcceptFileResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // UnacceptFile takes that back.
+  rpc UnacceptFile(UnacceptFileRequest) returns (UnacceptFileResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // ListFilesAside returns the files that were set aside, newest first.
+  rpc ListFilesAside(ListFilesAsideRequest) returns (ListFilesAsideResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "hosting.read";
+  }
+  // PutFileBack puts one back where it was.
+  rpc PutFileBack(PutFileBackRequest) returns (PutFileBackResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // GetVirusScanner says whether ClamAV looks at the files of a server's projects, too.
+  rpc GetVirusScanner(GetVirusScannerRequest) returns (GetVirusScannerResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "nodes.read";
+  }
+  // SetVirusScanner turns that on or off.
+  rpc SetVirusScanner(SetVirusScannerRequest) returns (SetVirusScannerResponse) {
+    option (innkeeper.options.v1.permission) = "nodes.manage";
+  }
+}
+
+// FoundFileKind is what is wrong with a file.
+enum FoundFileKind {
+  FOUND_FILE_KIND_UNSPECIFIED = 0;
+  // It is not as its makers published it.
+  FOUND_FILE_KIND_CHANGED = 1;
+  // A program that is among a maker's files, and that they did not put there.
+  FOUND_FILE_KIND_ADDED = 2;
+  // A program among the uploads.
+  FOUND_FILE_KIND_OUT_OF_PLACE = 3;
+  // It looks harmful; the signs say why.
+  FOUND_FILE_KIND_HARMFUL = 4;
+  // ClamAV knows it.
+  FOUND_FILE_KIND_VIRUS = 5;
+}
+
+// FoundFileSign is why a file looks harmful.
+enum FoundFileSign {
+  FOUND_FILE_SIGN_UNSPECIFIED = 0;
+  // It runs what a visitor sends.
+  FOUND_FILE_SIGN_RUNS_REQUEST = 1;
+  // It runs code that it first has to decode.
+  FOUND_FILE_SIGN_RUNS_HIDDEN = 2;
+  // It hides which functions it calls.
+  FOUND_FILE_SIGN_HIDES_NAMES = 3;
+  // It has the name of a well-known back door in it.
+  FOUND_FILE_SIGN_KNOWN_SHELL = 4;
+  // A picture or a font with a program in it.
+  FOUND_FILE_SIGN_CODE_IN_PICTURE = 5;
+  // It has the web server run pictures or other files as programs.
+  FOUND_FILE_SIGN_RUNS_PICTURES = 6;
+}
+
+// FoundFile is a file that somebody should look at.
+message FoundFile {
+  // Below the project's home, such as sites/blog/public/index.php.
+  string path = 1;
+  FoundFileKind kind = 2;
+  repeated FoundFileSign signs = 3;
+  // Whose file it is or lies among, such as "WordPress 7.1".
+  string of = 4;
+  // What ClamAV calls it.
+  string virus = 5;
+  string sha256 = 6;
+  uint64 size_bytes = 7;
+  // When it last changed. No program of the project can set this.
+  google.protobuf.Timestamp changed_at = 8;
+  // PutOriginalBack works for it.
+  bool original = 9;
+}
+
+// AcceptedFile is a file that belongs there, as somebody said.
+message AcceptedFile {
+  string path = 1;
+  string sha256 = 2;
+  google.protobuf.Timestamp at = 3;
+  // Their name, or an email address; empty once they are gone.
+  string by = 4;
+}
+
+message GetFileCheckRequest {
+  string project_id = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];
+}
+
+message GetFileCheckResponse {
+  // When the last whole look ended; empty before the first.
+  google.protobuf.Timestamp looked_at = 1;
+  // One goes on.
+  bool running = 2;
+  // Why the last one ended without an answer; empty if it did not.
+  string problem = 3;
+  uint64 files = 4;
+  // There was no time for all files.
+  bool partial = 5;
+  // At most 200, those that look most harmful first.
+  repeated FoundFile found = 6;
+  // How many there are besides.
+  uint64 more = 7;
+  repeated AcceptedFile accepted = 8;
+  // Plugins and themes that WordPress.org does not know, so that nobody could compare them.
+  repeated string unknown = 9;
+}
+
+message StartFileCheckRequest {
+  string project_id = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];
+}
+
+message StartFileCheckResponse {}
+
+message SetFileAsideRequest {
+  string project_id = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];
+  string path = 2;
+  // As FoundFile has it. A file that changed since stays.
+  string sha256 = 3;
+}
+
+message SetFileAsideResponse {}
+
+message PutOriginalBackRequest {
+  string project_id = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];
+  string path = 2;
+  string sha256 = 3;
+}
+
+message PutOriginalBackResponse {}
+
+message AcceptFileRequest {
+  string project_id = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];
+  string path = 2;
+  string sha256 = 3;
+}
+
+message AcceptFileResponse {}
+
+message UnacceptFileRequest {
+  string project_id = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];
+  string path = 2;
+}
+
+message UnacceptFileResponse {}
+
+message ListFilesAsideRequest {
+  string project_id = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];
+}
+
+message ListFilesAsideResponse {
+  repeated FileAside files = 1;
+}
+
+// FileAside is a file that was set aside.
+message FileAside {
+  string id = 1;
+  string path = 2;
+  string sha256 = 3;
+  uint64 size_bytes = 4;
+  google.protobuf.Timestamp at = 5;
+  // When the server deletes it.
+  google.protobuf.Timestamp deleted_at = 6;
+}
+
+message PutFileBackRequest {
+  string project_id = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];
+  // The file's, from ListFilesAside.
+  string file_id = 2 [(innkeeper.options.v1.names) = NAMES_PART];
+}
+
+message PutFileBackResponse {
+  string path = 1;
+}
+
+message GetVirusScannerRequest {
+  string node_id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+}
+
+message GetVirusScannerResponse {
+  // Whether somebody wants it.
+  bool on = 1;
+  // The server is still at it.
+  bool applying = 2;
+  // Why it does not work, for people; empty if it does.
+  string problem = 3;
+  // How old its signatures are; empty without any.
+  google.protobuf.Timestamp signatures_at = 4;
+  // The server has the memory for it.
+  bool possible = 5;
+}
+
+message SetVirusScannerRequest {
+  string node_id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  bool on = 2;
+}
+
+message SetVirusScannerResponse {}

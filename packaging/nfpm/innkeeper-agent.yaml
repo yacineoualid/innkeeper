@@ -119,6 +119,18 @@ contents:
     dst: /usr/lib/systemd/system/innkeeper-backup-own.service
     file_info:
       mode: 0644
+  - src: packaging/systemd/innkeeper-scan@.service
+    dst: /usr/lib/systemd/system/innkeeper-scan@.service
+    file_info:
+      mode: 0644
+  - src: packaging/systemd/innkeeper-signatures.service
+    dst: /usr/lib/systemd/system/innkeeper-signatures.service
+    file_info:
+      mode: 0644
+  - src: packaging/systemd/innkeeper-virus@.service
+    dst: /usr/lib/systemd/system/innkeeper-virus@.service
+    file_info:
+      mode: 0644
   - src: packaging/systemd/run-innkeeper-backuphome.mount
     dst: /usr/lib/systemd/system/run-innkeeper-backuphome.mount
     file_info:

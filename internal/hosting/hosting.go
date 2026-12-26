@@ -179,6 +179,7 @@ func (s *Service) Register(server *connect.Server) {
 	hostingv1connect.RegisterSiteServiceHandler(server, siteHandler{s})
 	hostingv1connect.RegisterDatabaseServiceHandler(server, databaseHandler{s})
 	hostingv1connect.RegisterSshKeyServiceHandler(server, sshKeyHandler{s})
+	hostingv1connect.RegisterFileCheckServiceHandler(server, fileCheckHandler{s})
 	hostingv1connect.RegisterTerminalServiceHandler(server, terminalHandler{s})
 	hostingv1connect.RegisterFileServiceHandler(server, fileHandler{s})
 	hostingv1connect.RegisterProcessServiceHandler(server, processHandler{s})

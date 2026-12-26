@@ -68,7 +68,12 @@ func (a *accounts) released(acct string) {
 }
 
 // useRequeue lets an account that is no longer held have its programs run.
-func (a *accounts) useRequeue(requeue func(kind, id string)) { a.requeue = requeue }
+func (a *accounts) useRequeue(requeue func(kind, id string)) {
+	a.requeue = requeue
+	if a.checks != nil {
+		a.checks.requeue = requeue
+	}
+}
 
 // setHeld notes whether an account is held, and reports whether it was until
 // now.

@@ -17,6 +17,7 @@ import { ContainerAppsCard } from "./ContainerApps.tsx";
 import { Databases } from "./Databases.tsx";
 import { Domains } from "./Domains.tsx";
 import { Email } from "./Email.tsx";
+import { FileCheckCard } from "./FileCheck.tsx";
 import { FilesCard } from "./Files.tsx";
 import { Guests } from "./Guests.tsx";
 import { ProcessesCard } from "./Processes.tsx";
@@ -165,5 +166,7 @@ function Section({
       );
     case "backups":
       return <Backups {...props} />;
+    case "security":
+      return <FileCheckCard {...props} projectName={project.name} />;
   }
 }

@@ -11,6 +11,7 @@ export * from "./gen/innkeeper/guard/v1/guard_pb.ts";
 export * from "./gen/innkeeper/hosting/v1/catalog_pb.ts";
 export * from "./gen/innkeeper/hosting/v1/containers_pb.ts";
 export * from "./gen/innkeeper/hosting/v1/databases_pb.ts";
+export * from "./gen/innkeeper/hosting/v1/file_checks_pb.ts";
 export * from "./gen/innkeeper/hosting/v1/files_pb.ts";
 export * from "./gen/innkeeper/hosting/v1/hosting_pb.ts";
 export * from "./gen/innkeeper/hosting/v1/mail_pb.ts";

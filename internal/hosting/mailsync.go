@@ -302,7 +302,7 @@ func (s *Service) placeMail(ctx context.Context, node uuid.UUID, domains ...uuid
 			return fmt.Errorf("the mail server: %w", err)
 		}
 		// The server first, as nothing works without.
-		if changed, err = s.putMail(ctx, q, node, post.ServerKind, node, 1, spec); err != nil {
+		if changed, err = s.putObject(ctx, q, node, post.ServerKind, node, 1, spec); err != nil {
 			return err
 		}
 		for _, id := range domains {
@@ -310,7 +310,7 @@ func (s *Service) placeMail(ctx context.Context, node uuid.UUID, domains ...uuid
 			if err != nil {
 				return fmt.Errorf("mail domain %s: %w", id, err)
 			}
-			put, err := s.putMail(ctx, q, node, post.DomainKind, id, generation, spec)
+			put, err := s.putObject(ctx, q, node, post.DomainKind, id, generation, spec)
 			if err != nil {
 				return err
 			}
@@ -327,9 +327,9 @@ func (s *Service) placeMail(ctx context.Context, node uuid.UUID, domains ...uuid
 	return nil
 }
 
-// putMail writes an object if it is another one than the server has, or its
+// putObject writes an object if it is another one than the server has, or its
 // tombstone if want is nil.
-func (s *Service) putMail(ctx context.Context, q *db.Queries, node uuid.UUID, kind string, id uuid.UUID, generation int64, want *agentv1.DesiredObject) (bool, error) {
+func (s *Service) putObject(ctx context.Context, q *db.Queries, node uuid.UUID, kind string, id uuid.UUID, generation int64, want *agentv1.DesiredObject) (bool, error) {
 	row, err := q.GetNodeObject(ctx, db.GetNodeObjectParams{NodeID: node, Kind: kind, ObjectID: id})
 	if err != nil && !store.IsNotFound(err) {
 		return false, err
