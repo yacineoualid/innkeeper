@@ -1,6 +1,6 @@
 # P2 · Shared hosting on one server: the plan in slices
 
-**Status**: accepted. The owner took the five recommendations below on 2026-12-25. All eleven slices are built, as pull requests one on top of the other (2026-12-26). Before `v0.2.0`, two things take a real server ([ADR-0043](adr/0043-the-exit-check-of-p2-and-v0.2.md), decision 6).
+**Status**: accepted. The owner took the five recommendations below on 2026-12-25. All eleven slices are built, as pull requests one on top of the other (2026-12-26). A twelfth came at the end, as the feature matrix had something that no slice had: suspending a project. Before `v0.2.0`, two things take a real server ([ADR-0043](adr/0043-the-exit-check-of-p2-and-v0.2.md), decision 6).
 
 P2 lets other people in. Until now everybody who signs in works for the one who runs the server. After P2 a server has customers, who see their own projects and nobody else's, with their own mail and DNS. The [development plan](02-development-plan.md#113-milestone-contents-and-exit-criteria) sets its scope and its exit:
 
@@ -122,6 +122,13 @@ The design is [ADR-0036](adr/0036-dns.md). It is five pull requests after the de
 - Mail to the big providers, from a server with a name and an address of its own.
 - What the way of a newcomer shows to be wrong, the guides, `v0.2.0`.
 
+### 12. Suspending a project (S)
+
+The design is [ADR-0044](adr/0044-suspending-a-project.md). It is two pull requests after the design.
+
+- Staff suspend a project with a reason, and let it go on: its sites are closed, nothing of it runs, nobody signs in as it. Its mail still comes in, and everything is there again afterwards.
+- The console's list of projects can be searched, and does something to several at once.
+
 ## What P1 leaves, and where it goes
 
 | Left over | Goes to |
@@ -132,6 +139,19 @@ The design is [ADR-0036](adr/0036-dns.md). It is five pull requests after the de
 | A page cache's store for WordPress's own objects (Valkey) | P6, as the development plan has it |
 | Deploying with Git | P6 |
 | Reading `cpmove` archives of real servers (ADR-0018) | P4, once there is a cPanel server to try |
+
+## What P2 leaves, and where it goes
+
+| Left over | Goes to |
+|---|---|
+| FTP and WebDAV (D3) | P4, with the import from cPanel |
+| Mailboxes from other servers, and from a list ([ADR-0037](adr/0037-mailboxes.md)) | P4 |
+| MTA-STS, DANE and BIMI ([ADR-0038](adr/0038-spam-and-trust.md)) | P7 |
+| Calendars, contacts for phones, shared folders | A design of their own once somebody asks |
+| Dynamic DNS, and records at other providers ([ADR-0036](adr/0036-dns.md)) | P7 |
+| Known holes in WordPress's plugins ([ADR-0041](adr/0041-harmful-files-and-advice.md)) | P6, with its smart updates |
+| Scanning files while they are written | After 1.0 |
+| Suspending by itself, for bills | P3 |
 
 ## Risks
 

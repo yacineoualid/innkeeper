@@ -10,15 +10,15 @@ Maps every group in the [feature inventory](01-feature-inventory-whm-cpanel-whmc
 
 | ID | Group | Innkeeper module | Milestone | Status and notes |
 |---|---|---|---|---|
-| CP-1 | Email | §7.8 Email | P2 | *Better*: Rspamd, Sieve visual editor, DMARC/MTA-STS/TLS-RPT/BIMI, compromised-account detection. Mailing lists: *Plugin* (Post). BoxTrapper: *Replaced* by quarantine and greylisting. GnuPG: Roundcube encryption plugin (P7) |
-| CP-2 | Files | §7.10 Files, §7.11 Backups, §7.6 Git | P1 (FTP and WebDAV P2, Git pipelines P6) | *Better*: resumable uploads, restore from backup on any file, treemap. Basic Git clone and deploy in P1. Anonymous FTP: *Dropped* |
+| CP-1 | Email | §7.8 Email | P2 (import of mailboxes P4; MTA-STS and BIMI P7) | *Better*: Rspamd, filters in webmail, reports about DMARC and encryption, senders stopped by themselves. BoxTrapper: *Replaced* by the spam filter; nobody is made to wait ([ADR-0038](adr/0038-spam-and-trust.md)). Mailing lists: *Plugin* (Post). Calendars, contacts for phones and shared folders: once somebody asks ([ADR-0037](adr/0037-mailboxes.md)). GnuPG: Roundcube encryption plugin (P7) |
+| CP-2 | Files | §7.10 Files, §7.11 Backups, §7.6 Git | P1 (FTP and WebDAV P4, Git pipelines P6) | *Better*: resumable uploads, restore from backup on any file, treemap. Basic Git clone and deploy in P1. Anonymous FTP: *Dropped* |
 | CP-3 | Databases | §7.7 Databases | P1 | *Better*: SSO to phpMyAdmin and Adminer, slow-query viewer, copy to staging or preview |
-| CP-4 | Domains | §7.4 Web, §7.9 DNS | P1 (zone editor P2) | *Better*: change history and undo in the zone editor, provider templates. Website builder: *Plugin* (Post) |
+| CP-4 | Domains | §7.4 Web, §7.9 DNS | P1 (zone editor P2) | *Better*: change history and undo in the zone editor, provider templates. Dynamic DNS: P7. Website builder: *Plugin* (Post) |
 | CP-5 | Metrics | §7.4 logs and analytics, §7.3 resource usage, §7.13 uptime | P1 (per-account resource usage P2) | *Replaced*: AWStats and Webalizer replaced by built-in analytics. Resource usage needs no CloudLinux |
 | CP-6 | Security | §7.4, §7.12, §7.1 | P1–P2 | *Better*: passkeys, edge WAF with rule exclusions. Leech protection: covered by Guard (P7). Certificate purchase: *Plugin* (P7) |
 | CP-7 | Software | §7.4 PHP, §7.5 apps and App Catalog | P1 (multi-tenant containers P6) | *Better*: process apps, Docker Compose, App Catalog, WordPress manager. PEAR and Perl module installers: *Replaced* by Composer, pip and npm inside the account cage. Optimize Website: *Replaced* by automatic compression at the edge |
 | CP-8 | Advanced | §7.10 terminal, §7.5 cron, §7.9 DNS checker, §7.4 advanced settings, §7.12 scanner | P1 (virus scanner P2) | *Better*: cron run history, output capture and timeouts |
-| CP-9 | Preferences and account | §7.1 Identity, §7.25 Localisation | P0–P2 | *Better*: one identity for billing and hosting, roles and resource scoping |
+| CP-9 | Preferences and account | §7.1 Identity, §7.25 Localisation | P0–P2 (languages P7) | *Better*: one identity for billing and hosting, roles and resource scoping |
 | CP-10 | Shell and cross-cutting | §8 UX, §7.23 API | P1 | *Better*: command palette, global search, task-based navigation. cPanel Store: *Replaced* by the storefront (§7.16, P3) |
 
 ## WHM
@@ -31,18 +31,18 @@ Maps every group in the [feature inventory](01-feature-inventory-whm-cpanel-whmc
 | WHM-4 | Security Center | §7.12 Security, §7.1 Identity, §7.3 Isolation | P1 (firewall, Guard), P2 (WAF, malware, advisor), P7 (full advisor) | *Better*: Guard bans across all nodes, cgroups replace fork-bomb protection, passkeys |
 | WHM-5 | Server Contacts | §7.22 Notifications, §7.13 Alerts | P1 (email alerts), P3 (rules and all channels) | *Better*: more channels, rules, on-call rotations |
 | WHM-6 | Resellers | §7.21 Resellers | P4 | *Better*: white-label panel domain, own catalogue and billing |
-| WHM-7 | Service Configuration | Infrastructure → role settings | P1–P2 | *Better*: managed per role and per node. FTP server choice: *Dropped* (SFTPGo) |
+| WHM-7 | Service Configuration | Infrastructure → role settings | P1–P2 | *Better*: managed per role and per node. FTP server choice: *Dropped* |
 | WHM-8 | Locales | §7.25 Localisation | P0 (framework), P7 (first 8 languages) | *Better*: community translations in Weblate, RTL support |
 | WHM-9 | Backup | §7.11 Backups | P1 (backup nodes P5) | *Better*: per-account encrypted repositories, self-service granular restore, verification, `cpmove` export |
 | WHM-10 | Clusters | §4 Architecture, §7.2 Cluster | P5 | *Better*: one control plane for all roles instead of separate WHM instances |
 | WHM-11 | Reboot, Restart Services, Server Status | §7.13 Monitoring, node actions | P1 | *Match*, plus automatic service recovery |
-| WHM-12 | Account Information | Admin console → Services | P2 | *Better*: filters, saved views, bulk actions |
-| WHM-13 | Account Functions | Admin console → Services, §7.3, §7.14 | P2 (Rearrange → live migration P5; demo mode P7) | *Better*: suspension policies tied to billing (P3), plan changes apply live |
-| WHM-14 | Multi Account Functions | Bulk actions | P2 | *Match* |
+| WHM-12 | Account Information | Admin console → Services | P2 | *Match*: search, those that are suspended, at their limits or not in order. Saved views: P3, with the shop's lists |
+| WHM-13 | Account Functions | Admin console → Services, §7.3, §7.14 | P2 (suspension by itself P3; writing to all customers P3; Rearrange → live migration P5; demo mode P7) | *Better*: a suspended project keeps its mail and can be repaired ([ADR-0044](adr/0044-suspending-a-project.md)); plan changes apply live |
+| WHM-14 | Multi Account Functions | Actions on several projects | P2 (owner in bulk P4) | *Match* ([ADR-0044](adr/0044-suspending-a-project.md), decision 9) |
 | WHM-15 | Transfers | §7.15 Migration suite | P4 | *Better*: live delta sync, package mapping, before-and-after site checks |
 | WHM-16 | Themes and branding | §7.25 Theming, §7.21 White-label | P3 (host branding), P4 (reseller white-label) | *Better*: per brand and per reseller |
 | WHM-17 | Packages and Feature Manager | Plans and plan features (§7.16, §7.3) | P2 | *Better*: plans include isolation limits and app, container and preview quotas |
-| WHM-18 | DNS Functions | §7.9 DNS | P2 (DNS nodes P5) | *Better*: external DNS providers, vanity nameservers per reseller |
+| WHM-18 | DNS Functions | §7.9 DNS | P2 (vanity nameservers P4, DNS nodes P5, other providers' DNS P7) | *Better*: DNSSEC, history with undo, templates, vanity nameservers per reseller |
 | WHM-19 | SQL Services | §7.7 Databases | P1 (database nodes P5, guided upgrades P7) | *Better*: databases placed on database nodes by the scheduler |
 | WHM-20 | IP Functions | §4.5 Networking, IP pools | P1 (floating edge IPs P5) | *Better*: IPs live on edges, so accounts keep them when they move |
 | WHM-21 | Software | §5 runtime providers, §7.4 stack profiles, §7.26 | P1 | *Replaced*: EasyApache becomes stack profiles and runtime selectors. Perl and PEAR installers: *Dropped* |
@@ -78,7 +78,7 @@ Maps every group in the [feature inventory](01-feature-inventory-whm-cpanel-whmc
 | Product | Innkeeper module | Milestone | Status |
 |---|---|---|---|
 | CloudLinux (LVE, CageFS, selectors, MySQL Governor) | §7.3 Isolation, §7.5 runtimes, §7.7 governor | P2 (runtimes P1) | *Replaced*, built in |
-| Imunify360 / ImunifyAV | §7.12 Security | P2 (real-time scanning Post) | *Replaced*, built in |
+| Imunify360 / ImunifyAV | §7.12 Security | P2 (known holes in plugins P6, real-time scanning Post) | *Replaced*, built in |
 | JetBackup | §7.11 Backups | P1 | *Replaced*, built in |
 | Softaculous / Installatron | §7.5 App Catalog | P1 (WordPress and first apps), P6 (more container apps) | *Replaced*, built in |
 | WP Toolkit | §7.5 WordPress manager | P1 (basic), P6 (smart updates and staging) | *Replaced*, built in |
