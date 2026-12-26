@@ -8,6 +8,7 @@ export const projectSections = [
   { id: "overview", label: "Overview" },
   { id: "sites", label: "Sites" },
   { id: "domains", label: "Domains" },
+  { id: "email", label: "Email" },
   { id: "apps", label: "Apps" },
   { id: "databases", label: "Databases" },
   { id: "files", label: "Files and access" },

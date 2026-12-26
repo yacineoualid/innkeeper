@@ -181,6 +181,15 @@ func mailDomainMessage(r db.ListMailDomainsRow) *hostingv1.MailDomain {
 	return m
 }
 
+// noMailHere says why a server can have no mail. The reason names the server, so it
+// is for the staff.
+func noMailHere(ctx context.Context, why string) error {
+	if p, _ := auth.PrincipalFrom(ctx); p == nil || !p.Can(auth.PermHostingRead) {
+		why = "your host has no mail here"
+	}
+	return connect.NewError(connect.CodeFailedPrecondition, why)
+}
+
 // domain reads a single domain with all that it has.
 func (h mailHandler) domain(ctx context.Context, id uuid.UUID) (*hostingv1.ListMailResponse, error) {
 	q := h.s.store.Queries()
@@ -311,10 +320,8 @@ func (h mailHandler) AddMailDomain(ctx context.Context, req *hostingv1.AddMailDo
 		switch {
 		case err != nil:
 			return err
-		case why != "" && p.Can(auth.PermHostingManage):
-			return connect.NewError(connect.CodeFailedPrecondition, why)
 		case why != "":
-			return connect.NewError(connect.CodeFailedPrecondition, "your host has no mail here")
+			return noMailHere(ctx, why)
 		case name == strings.ToLower(host):
 			return connect.NewError(connect.CodeInvalidArgument, "this is the name of the mail server itself")
 		}

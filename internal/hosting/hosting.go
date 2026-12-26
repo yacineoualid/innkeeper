@@ -68,8 +68,9 @@ type Config struct {
 	Access auth.Access
 	// Resolver looks up where sites' domains point; nil means the system's.
 	Resolver Resolver
-	// MX looks up where domains' mail leads; nil means the system's.
-	MX MXResolver
+	// MX looks up where domains' mail leads, and their other records for mail; nil
+	// means the system's.
+	MX MailDNS
 	// Domains asks the registries where domains lead; nil means over the network.
 	Domains DomainLookup
 	// Keyring seals processes' secrets (ADR-0025); without it, secrets
@@ -206,6 +207,7 @@ func (s *Service) Subscribers() []jobs.Subscriber {
 		{Name: "zones-sync", Types: []string{EventZoneChanged}, Handle: s.syncZone},
 		{Name: "name-servers", Types: []string{setup.EventChanged}, Handle: s.syncNameServers},
 		{Name: "mail-sync", Types: []string{EventMailChanged}, Handle: s.syncMail},
+		{Name: "mail-zones", Types: []string{EventMailChanged, setup.EventChanged}, Handle: s.syncMailZones},
 		// Who may send, and what the server is called.
 		{Name: "mail-servers-sync", Types: []string{EventAccountChanged, setup.EventChanged}, Handle: s.syncMailServers},
 		{Name: "container-apps-sync", Types: []string{EventContainerAppChanged}, Handle: s.syncContainerApp},

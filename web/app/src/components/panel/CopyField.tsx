@@ -5,13 +5,22 @@ import { Check, Copy } from "lucide-react";
 import { useState } from "react";
 
 /** A read-only value with a button that copies it. */
-export function CopyField({ label, value }: { label: string; value: string }) {
+export function CopyField({
+  label,
+  value,
+  caption,
+}: {
+  label: string;
+  value: string;
+  /** What is shown above it, where nothing else says what it is. */
+  caption?: string;
+}) {
   const [copied, setCopied] = useState(false);
   async function copy() {
     await navigator.clipboard.writeText(value);
     setCopied(true);
   }
-  return (
+  const field = (
     <div className="flex gap-2">
       <input
         readOnly
@@ -24,6 +33,15 @@ export function CopyField({ label, value }: { label: string; value: string }) {
         {copied ? <Check aria-hidden size={14} /> : <Copy aria-hidden size={14} />}
         {copied ? "Copied" : "Copy"}
       </Button>
+    </div>
+  );
+  if (!caption) return field;
+  return (
+    <div className="flex flex-col gap-1">
+      <span aria-hidden className="text-xs text-fg-muted">
+        {caption}
+      </span>
+      {field}
     </div>
   );
 }

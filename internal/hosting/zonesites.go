@@ -80,7 +80,7 @@ func (s *Service) refreshZone(ctx context.Context, tx pgx.Tx, q *db.Queries, id 
 	if err != nil {
 		return err
 	}
-	changed, err := putZoneSites(ctx, q, id, z.Name, records)
+	changed, err := putByItself(ctx, q, id, z.Name, records)
 	if err != nil || !changed {
 		return err
 	}

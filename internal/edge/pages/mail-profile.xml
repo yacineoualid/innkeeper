@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>PayloadContent</key>
+  <array>
+    <dict>
+      <key>PayloadType</key><string>com.apple.mail.managed</string>
+      <key>PayloadVersion</key><integer>1</integer>
+      <key>PayloadIdentifier</key><string>{{uuid "mail" .Address}}</string>
+      <key>PayloadUUID</key><string>{{uuid "mail" .Address}}</string>
+      <key>PayloadDisplayName</key><string>{{xml .Address}}</string>
+      <key>EmailAccountType</key><string>EmailTypeIMAP</string>
+      <key>EmailAccountDescription</key><string>{{xml .Address}}</string>
+      <key>EmailAddress</key><string>{{xml .Address}}</string>
+      <key>IncomingMailServerAuthentication</key><string>EmailAuthPassword</string>
+      <key>IncomingMailServerHostName</key><string>{{xml .Server}}</string>
+      <key>IncomingMailServerPortNumber</key><integer>993</integer>
+      <key>IncomingMailServerUseSSL</key><true/>
+      <key>IncomingMailServerUsername</key><string>{{xml .Address}}</string>
+      <key>OutgoingMailServerAuthentication</key><string>EmailAuthPassword</string>
+      <key>OutgoingMailServerHostName</key><string>{{xml .Server}}</string>
+      <key>OutgoingMailServerPortNumber</key><integer>465</integer>
+      <key>OutgoingMailServerUseSSL</key><true/>
+      <key>OutgoingMailServerUsername</key><string>{{xml .Address}}</string>
+      <key>OutgoingPasswordSameAsIncomingPassword</key><true/>
+    </dict>
+  </array>
+  <key>PayloadType</key><string>Configuration</string>
+  <key>PayloadVersion</key><integer>1</integer>
+  <key>PayloadIdentifier</key><string>{{uuid "profile" .Address}}</string>
+  <key>PayloadUUID</key><string>{{uuid "profile" .Address}}</string>
+  <key>PayloadDisplayName</key><string>Mail: {{xml .Address}}</string>
+  <key>PayloadDescription</key><string>Adds the mailbox {{xml .Address}}. It has no password in it: you are asked for it.</string>
+  <key>PayloadOrganization</key><string>{{xml .Domain}}</string>
+</dict>
+</plist>

@@ -194,6 +194,21 @@ systemctl daemon-reload
 			if err := s.Ensure(t.Context(), want); !errors.As(err, &none) || s.run.take() != still || !strings.Contains(s.read(t, usersFile), "carl@") {
 				t.Errorf("another mailbox: %v", err)
 			}
+			// Another domain, and one whose mail begins to come here, do: Postfix
+			// remembers which there are.
+			for _, change := range []struct {
+				what string
+				do   func()
+			}{
+				{"mail elsewhere", func() { want.Domains[0].Receives = false }},
+				{"mail here again", func() { want.Domains[0].Receives = true }},
+				{"another domain", func() { want.Domains = append(want.Domains, Domain{Name: "example.org", Account: "shop", UID: 100001}) }},
+			} {
+				change.do()
+				if err := s.Ensure(t.Context(), want); !errors.As(err, &none) || s.run.take() != still+"\nsystemctl reload postfix.service" {
+					t.Errorf("%s: %v", change.what, err)
+				}
+			}
 			// A relay does. Its password is where only root reads it.
 			want.Relay = &Relay{Host: "smtp.relay.example", Port: 587, User: "olive", Password: "s3cret"}
 			if err := s.Ensure(t.Context(), want); !errors.As(err, &none) || strings.Count(s.run.take(), "restart postfix.service") != 1 {
@@ -215,6 +230,26 @@ systemctl daemon-reload
 				t.Error(err)
 			}
 		})
+	}
+}
+
+// Dovecot sees by the second and the size that a file is another one.
+func TestPasswordsAreSeenToChange(t *testing.T) {
+	s := newServer(t, noble)
+	want := someSettings()
+	seen := map[string]bool{}
+	for i := range 5 {
+		want.Domains[0].Boxes[0].Passwords = []string{"{BLF-CRYPT}" + string(rune('a'+i))}
+		_ = s.Ensure(t.Context(), want)
+		fi, err := os.Stat(s.path(passwordFile + "1"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		at := fi.ModTime().Format(time.DateTime)
+		if seen[at] {
+			t.Errorf("change %d has the time of an earlier one: %s", i, at)
+		}
+		seen[at] = true
 	}
 }
 

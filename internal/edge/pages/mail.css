@@ -1,0 +1,36 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+main {
+  max-width: 36rem;
+  text-align: start;
+}
+h2 {
+  margin: 1.5rem 0 0.5rem;
+  font-size: 1.125rem;
+}
+[role="alert"] {
+  border-inline-start: 0.25rem solid;
+  padding-inline-start: 0.75rem;
+}
+form {
+  display: grid;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+input,
+button {
+  font: inherit;
+  padding: 0.5rem 0.75rem;
+}
+button {
+  justify-self: start;
+}
+th {
+  text-align: start;
+  vertical-align: top;
+  font-weight: 600;
+  padding: 0.25rem 1rem 0.25rem 0;
+}
+td {
+  padding: 0.25rem 0;
+  overflow-wrap: anywhere;
+}

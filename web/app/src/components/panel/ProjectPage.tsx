@@ -16,6 +16,7 @@ import { CatalogueCard } from "./Catalogue.tsx";
 import { ContainerAppsCard } from "./ContainerApps.tsx";
 import { Databases } from "./Databases.tsx";
 import { Domains } from "./Domains.tsx";
+import { Email } from "./Email.tsx";
 import { FilesCard } from "./Files.tsx";
 import { Guests } from "./Guests.tsx";
 import { ProcessesCard } from "./Processes.tsx";
@@ -135,6 +136,8 @@ function Section({
       );
     case "domains":
       return <Domains {...props} />;
+    case "email":
+      return <Email {...props} />;
     case "apps":
       return (
         <>

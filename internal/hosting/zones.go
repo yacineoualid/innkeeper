@@ -204,6 +204,11 @@ func (h zoneHandler) GetZone(ctx context.Context, req *hostingv1.GetZoneRequest)
 	if err := h.addSites(ctx, out, id, z.GetName(), records, p.Can(auth.PermHostingRead)); err != nil {
 		return nil, h.s.fail(ctx, "read a zone's sites", err)
 	}
+	mail, err := mailRecordsOf(ctx, h.s.store.Queries(), id)
+	if err != nil {
+		return nil, h.s.fail(ctx, "read a zone's records for mail", err)
+	}
+	out.MailRecords = recordMessages(mail)
 	return out, nil
 }
 
@@ -278,7 +283,7 @@ func (h zoneHandler) CreateZone(ctx context.Context, req *hostingv1.CreateZoneRe
 		}); err != nil {
 			return err
 		}
-		if _, err := putZoneSites(ctx, q, created.ID, name, records); err != nil {
+		if _, err := putByItself(ctx, q, created.ID, name, records); err != nil {
 			return err
 		}
 		// Names that were in a zone above are in this one now.
@@ -451,7 +456,7 @@ func (s *Service) saveVersion(ctx context.Context, tx pgx.Tx, q *db.Queries, z d
 	}); err != nil {
 		return err
 	}
-	if _, err := putZoneSites(ctx, q, z.ID, z.Name, records); err != nil {
+	if _, err := putByItself(ctx, q, z.ID, z.Name, records); err != nil {
 		return err
 	}
 	if _, err := q.ChangeZone(ctx, db.ChangeZoneParams{ID: z.ID, Version: number, Serial: serialAt(now), Now: now}); err != nil {
@@ -674,6 +679,11 @@ func (s *Service) placeZone(ctx context.Context, q *db.Queries, node uuid.UUID, 
 	for _, n := range names {
 		records = append(records, about.leadHere(z.Name, n.Name)...)
 	}
+	mail, err := mailRecordsOf(ctx, q, id)
+	if err != nil {
+		return false, err
+	}
+	records = slices.Concat(records, mail)
 	wanted, err := q.ZoneChallenges(ctx, id)
 	if err != nil {
 		return false, err

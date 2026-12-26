@@ -61,7 +61,10 @@ interface World {
   nameServers?: string[];
   oneAddress?: boolean;
   found?: MessageInitShape<typeof FindRecordsResponseSchema>;
-  sites?: Pick<MessageInitShape<typeof GetZoneResponseSchema>, "siteRecords" | "elsewhere">;
+  sites?: Pick<
+    MessageInitShape<typeof GetZoneResponseSchema>,
+    "siteRecords" | "elsewhere" | "mailRecords"
+  >;
   /** What a call answers instead, by its name. */
   refuse?: Record<string, (req: never) => ConnectError | undefined>;
 }
@@ -354,9 +357,13 @@ describe("Domains", () => {
           { record: record("theirs", "A", "192.0.2.10") },
         ],
         elsewhere: [{ name: "@", site: "main" }, { name: "sub.cloud" }],
+        mailRecords: [record("_dmarc", "TXT", "v=DMARC1; p=none")],
       },
     });
     await open();
+    expect(screen.getByRole("list", { name: "Records added for mail" })).toHaveTextContent(
+      "_dmarc.example.comTXT v=DMARC1; p=none",
+    );
     const added = screen.getByRole("list", { name: "Records added for sites" });
     expect(
       within(added)

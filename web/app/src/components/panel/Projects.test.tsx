@@ -172,6 +172,7 @@ describe("ProjectPage", () => {
       ["Overview", "/panel/projects/a1"],
       ["Sites", "/panel/projects/a1/sites"],
       ["Domains", "/panel/projects/a1/domains"],
+      ["Email", "/panel/projects/a1/email"],
       ["Apps", "/panel/projects/a1/apps"],
       ["Databases", "/panel/projects/a1/databases"],
       ["Files and access", "/panel/projects/a1/files"],

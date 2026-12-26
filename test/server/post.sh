@@ -1,0 +1,318 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: AGPL-3.0-only
+#
+# Checks of the mail server for the projects' domains (ADR-0037), for account.sh,
+# which passes its own arguments on. Run it as root on the server, after
+# `dns.sh dns-world`, whose network has the rest of the internet:
+#
+#   post.sh post-world NAME UID DOMAIN
+#       a mail server at mail.DOMAIN, where the domain's mail was so far, which also
+#       has far.iktest
+#   post.sh post-early NAME UID DOMAIN
+#       the domain's mail does not lead here yet: others hear "later", and what the
+#       project's own programs send goes to the old provider
+#   post.sh post-in NAME UID DOMAIN BOX PASSWORD
+#       others write to BOX@DOMAIN, to BOX+shop@ and to info@, and all of it is in the
+#       mailbox. nobody@ is refused, and so is who wants to send through here
+#   post.sh post-full NAME UID DOMAIN BOX
+#       a mailbox of 10 MiB takes mail until it is full, and then refuses it
+#   post.sh post-programs NAME UID DOMAIN BOX PASSWORD
+#       a mail program signs in with a certificate that it trusts, for IMAP, POP3 and
+#       sending, moves and deletes, and cannot write as somebody else
+#   post.sh post-signed NAME UID DOMAIN BOX PASSWORD
+#       what the mailbox sends has a signature that fits the key in the domain's DNS,
+#       and does not say from where it was sent
+#   post.sh post-forward NAME UID DOMAIN
+#       info@ also leads to olga@far.iktest: it arrives there with a sender of this
+#       server, to whom a report of failure finds its way back, but none with a false seal
+#   post.sh post-projects NAME UID DOMAIN BOX PASSWORD
+#       the project's own programs send without a password, a stranger's name is turned
+#       round, and they get at nobody's mail, passwords and keys
+#   post.sh post-settings NAME UID DOMAIN BOX
+#       https://autoconfig.DOMAIN/ has the settings for mail programs, and a profile
+#   post.sh post-away NAME UID DOMAIN BOX PASSWORD
+#       the mailbox is gone: nobody signs in, mail to it is refused, and its folder is
+#       put away
+#   post.sh post-end NAME UID
+#       the other mail server stops
+#
+# Each check prints "ok" or "FAIL" with what it found; the script exits 1
+# when any fails.
+set -euo pipefail
+export LC_ALL=C.UTF-8
+
+here=$(cd "$(dirname "$0")" && pwd)
+state=/var/tmp/ik-server-checks/post
+world=/var/tmp/ik-server-checks/dns/world
+pebble_root=/var/tmp/ik-server-checks/acme/root.pem
+# As in dns.sh.
+server=192.0.2.10 provider=198.18.53.55 visitor=198.18.53.80
+host=host1.example.com
+ports="25 465 587 993 995"
+failures=0
+
+ok() { printf 'ok    %s\n' "$*"; }
+fail() {
+	printf 'FAIL  %s\n' "$*"
+	failures=$((failures + 1))
+}
+die() {
+	echo "post.sh: $*" >&2
+	exit 2
+}
+usage() {
+	sed -n '9,39p' "$0" >&2
+	exit 2
+}
+
+[[ $EUID -eq 0 ]] || die "run me as root"
+(($# >= 3)) || usage
+action=$1 name=$2 uid=$3
+[[ $name =~ ^[a-z][a-z0-9]*$ && $uid =~ ^[0-9]+$ ]] || usage
+
+outside() { ip netns exec ikdns "$@"; }
+as_project() { runuser -u "$name" -- "$@"; }
+post() { python3 -I "$here/postworld.py" "$@"; }
+
+# message FROM TO SUBJECT: a small message.
+message() { printf 'From: <%s>\nTo: <%s>\nSubject: %s\n\nHello from the checks.\n' "$1" "$2" "$3"; }
+
+# writes FROM TO SUBJECT: somebody in the other network brings a message, and what
+# the server says to that.
+writes() { message "$@" | outside python3 -I "$here/postworld.py" write "$visitor" "$server" "$1" "$2"; }
+
+# program USER PASSWORD ACTION...: a mail program, which trusts the edge's authority.
+program() {
+	local user=$1 password=$2
+	shift 2
+	post program "$host" "$pebble_root" "$user" "$password" "$@"
+}
+
+says() {
+	local what=$1 want=$2 got=$3
+	# shellcheck disable=SC2053 # want is a pattern
+	if [[ $got == $want ]]; then ok "$what: ${got:0:160}"; else fail "$what: ${got:0:400}, want $want"; fi
+}
+
+# within SECONDS COMMAND...: waits until a command succeeds.
+within() {
+	local until=$((SECONDS + $1))
+	shift
+	until "$@" >/dev/null 2>&1; do
+		((SECONDS < until)) || return 1
+		sleep 1
+	done
+}
+
+# got SUBJECT: what the other mail server got with this subject, as JSON; nothing if
+# it did not.
+got() { grep -lF "Subject: $1\\r" "$state"/*.json 2>/dev/null | head -1 | xargs -r cat; }
+
+field() { python3 -I -c 'import json,sys; v=json.load(sys.stdin)[sys.argv[1]]; print(v if isinstance(v,str) else " ".join(v), end="")' "$1"; }
+
+arrived() { [[ -n $(got "$1") ]]; }
+
+# ports_of_mail open|close: as port_53 in dns.sh.
+ports_of_mail() {
+	local p
+	if systemctl is-active -q firewalld.service; then
+		for p in $ports; do
+			firewall-cmd -q --permanent "--$([[ $1 == open ]] && echo add || echo remove)-port=$p/tcp"
+		done
+		firewall-cmd -q --reload
+	elif command -v ufw >/dev/null && ufw status | grep -q '^Status: active'; then
+		for p in $ports; do
+			if [[ $1 == open ]]; then ufw allow "$p/tcp" >/dev/null; else ufw delete allow "$p/tcp" >/dev/null; fi
+		done
+	fi
+}
+
+post_world() {
+	(($# == 1)) || usage
+	mkdir -p "$state"
+	chmod 700 "$state"
+	grep -q '^lead far.iktest ' "$world" || cat >>"$world" <<-W
+		lead far.iktest ns1.old.iktest ns2.old.iktest
+		old far.iktest MX 10 mail.far.iktest
+		old mail.far.iktest A $provider
+	W
+	setsid ip netns exec ikdns python3 -I "$here/postworld.py" listen "$provider" "mail.$1" "$state" >"$state/log" 2>&1 </dev/null &
+	echo $! >"$state/pid"
+	if within 20 grep -q ready "$state/log"; then ok "another mail server is at $provider"; else fail "the other mail server: $(cat "$state/log")"; fi
+	ports_of_mail open
+	local unit
+	for unit in innkeeper-mail postfix dovecot; do
+		says "$unit" active "$(systemctl is-active "$unit.service" || true)"
+	done
+}
+
+post_early() {
+	(($# == 1)) || usage
+	says "others write to anna@$1" "451 *please come again" "$(writes x@far.iktest "anna@$1" early)"
+	as_project python3 -I - "$1" <<-'P' || true
+		import smtplib, sys
+		d = sys.argv[1]
+		smtplib.SMTP("127.0.0.1", 25).sendmail(f"shop@{d}", f"anna@{d}", f"From: shop@{d}\r\nSubject: from the site\r\n\r\nhi\r\n")
+	P
+	if within 30 arrived "from the site"; then ok "what the site sends goes to where the domain's mail is"; else fail "what the site sends did not reach the old provider: $(mailq | tail -5)"; fi
+}
+
+post_in() {
+	(($# == 3)) || usage
+	local domain=$1 box=$2 password=$3 before after to
+	before=$(program "$box@$domain" "$password" count INBOX)
+	for to in "$box@$domain" "${box^^}+Shop@$domain" "info@$domain"; do
+		says "others write to $to" taken "$(writes x@far.iktest "$to" "in")"
+	done
+	says "others write to nobody" "550 *" "$(writes x@far.iktest "nobody@$domain" "in")"
+	says "a stranger wants to send through here" "554 *Relay access denied" "$(writes x@far.iktest y@far.iktest relay)"
+	says "a stranger writes as $box, to somebody else" "554 *" "$(writes "$box@$domain" y@far.iktest relay)"
+	says "to whoever looks after the server" taken "$(writes x@far.iktest "abuse@$domain" "in")"
+	there() { after=$(program "$box@$domain" "$password" count INBOX) && [[ $after == $((before + 3)) ]]; }
+	if within 30 there; then ok "all three are in the mailbox"; else fail "the mailbox has ${after:-nothing}, want $((before + 3))"; fi
+}
+
+post_full() {
+	(($# == 2)) || usage
+	local answer="" i
+	for ((i = 0; i < 4; i++)); do
+		answer=$({
+			printf 'From: <x@far.iktest>\nSubject: large\n\n'
+			head -c 4500000 /dev/zero | tr '\0' x | fold -w 76
+		} | outside python3 -I "$here/postworld.py" write "$visitor" "$server" x@far.iktest "$2@$1")
+		[[ $answer == taken ]] || break
+		sleep 2
+	done
+	says "the fourth large message, or an earlier one" "552 5.2.2 *This mailbox is full" "$answer"
+	says "all of 60 MB" "552 5.3.4 *" "$({
+		printf 'From: <x@far.iktest>\nSubject: larger\n\n'
+		head -c 60000000 /dev/zero | tr '\0' x | fold -w 76
+	} | outside python3 -I "$here/postworld.py" write "$visitor" "$server" x@far.iktest "abuse@$1")"
+}
+
+post_programs() {
+	(($# == 3)) || usage
+	local domain=$1 user="$2@$1" password=$3 all
+	signs_in() { all=$(program "$user" "$password" count INBOX pop) && [[ $all =~ ^[0-9]+$'\n'[0-9]+$ ]]; }
+	# The edge gets the certificate from its authority.
+	if within 120 signs_in; then ok "IMAP and POP3, with a certificate for $host: ${all//$'\n'/ and } messages"; else fail "$user cannot sign in: ${all:-nothing} $(program "$user" "$password" count INBOX 2>&1 | tail -1)"; fi
+	says "in capitals" "[0-9]*" "$(program "${user^^}" "$password" count INBOX)"
+	says "a wrong password" "refused: *" "$(program "$user" "not the password" count INBOX)"
+	says "put, move, count and delete" "OK OK 1 0 0" "$(printf 'Subject: kept\n\nto keep' | program "$user" "$password" put Drafts move Drafts Archive count Archive delete Archive count Archive count Drafts | xargs)"
+	says "over port 465" taken "$(message "$user" olga@far.iktest "by 465" | program "$user" "$password" send 465 "$user" olga@far.iktest)"
+	says "over port 587" taken "$(message "$user" olga@far.iktest "by 587" | program "$user" "$password" send 587 "$user" olga@far.iktest)"
+	says "as info@, which leads to it" taken "$(message "info@$domain" olga@far.iktest "as info" | program "$user" "$password" send 465 "info@$domain" olga@far.iktest)"
+	says "as somebody else" "refused: 553 *" "$(message "other@$domain" olga@far.iktest forged | program "$user" "$password" send 465 "other@$domain" olga@far.iktest)"
+	says "with somebody else's name in the message" "refused: 550 *" "$(message boss@far.iktest olga@far.iktest forged | program "$user" "$password" send 465 "$user" olga@far.iktest)"
+	says "without encryption" "*not*" "$(outside python3 -I -c "
+import smtplib
+s = smtplib.SMTP('$server', 587); s.ehlo()
+print('AUTH offered' if s.has_extn('auth') else 'AUTH not offered', s.docmd('AUTH PLAIN AGEAYg==')[0])" 2>&1 | tail -1)"
+	local s
+	for s in "by 465" "by 587" "as info"; do
+		if within 30 arrived "$s"; then ok "\"$s\" arrived"; else fail "\"$s\" did not arrive"; fi
+	done
+}
+
+post_signed() {
+	(($# == 3)) || usage
+	local domain=$1 user="$2@$1" password=$3 selector key text
+	says "a message" taken "$(message "$user" olga@far.iktest signed | program "$user" "$password" send 465 "$user" olga@far.iktest)"
+	within 30 arrived signed || fail "it did not arrive"
+	text=$(got signed | field message)
+	selector=$(tr -d '\r' <<<"$text" | tr '\n' ' ' | sed -n 's/.*[; ]s=\([a-z0-9]*\);.*/\1/p')
+	key=$(outside dig +short +time=3 -b "$visitor" "@$server" "$selector._domainkey.$domain" TXT)
+	says "its signature, by the key $selector in the DNS" "$domain" "$(got signed | field message | post checked "$key" 2>&1)"
+	says "and once somebody changed it" "the message was changed" "$(got signed | field message | sed 's/^Hello/Hallo/' | post checked "$key" 2>&1)"
+	if grep -q "Received: from\|127\.0\.0\.1\|\[$server\]" <<<"$text"; then fail "it says from where it was sent: $(grep Received <<<"$text")"; else ok "it does not say from where it was sent"; fi
+}
+
+post_forward() {
+	(($# == 1)) || usage
+	local from
+	says "others write to info@$1" taken "$(writes x@far.iktest "info@$1" forwarded)"
+	within 30 arrived forwarded || fail "it did not arrive at olga@far.iktest"
+	from=$(got forwarded | field from)
+	says "its sender now" "SRS0=*=far.iktest=x@$host" "$from"
+	says "a report of failure" taken "$(writes "" "$from" failure)"
+	if within 30 arrived failure; then says "it goes back to" x@far.iktest "$(got failure | field to)"; else fail "it did not find the way back"; fi
+	says "one with a false seal" "550 *" "$(writes "" "SRS0=aaaa${from#SRS0=????}" failure)"
+}
+
+post_projects() {
+	(($# == 3)) || usage
+	local domain=$1 user="$2@$1" password=$3 text p out
+	out=$(as_project python3 -I - "$domain" "$user" <<-'P'
+		import smtplib, sys
+		d, box = sys.argv[1:]
+		def go(what, port, sender, to, head):
+		    s = smtplib.SMTP("127.0.0.1", port)
+		    try: s.sendmail(sender, to, f"{head}\r\nSubject: {what}\r\n\r\nhi\r\n"); print(what, "taken")
+		    except smtplib.SMTPException as e: print(what, "refused")
+		go("contact form", 25, f"shop@{d}", box, 'From: "Carla Guest" <carla@gmail.example>')
+		go("as a stranger", 587, "carla@gmail.example", "olga@far.iktest", "From: carla@gmail.example")
+		go("back door", 10027, "carla@gmail.example", "olga@far.iktest", "From: carla@gmail.example")
+	P
+	)
+	says "the project's programs" "contact form taken as a stranger taken back door refused" "$(xargs <<<"$out")"
+	came() { text=$(program "$user" "$password" read INBOX "Subject: contact form") && [[ -n $text ]]; }
+	within 30 came || fail "the contact form did not arrive"
+	text=$(tr -d '\r' <<<"$text")
+	says "it is from" "From: \"Carla Guest via $domain\" <shop@$domain>" "$(grep '^From: ' <<<"$text")"
+	says "an answer goes to" 'Reply-To: "Carla Guest" <carla@gmail.example>' "$(grep '^Reply-To: ' <<<"$text")"
+	within 30 arrived "as a stranger" || fail "what it sent as a stranger did not arrive"
+	says "the other one's sender" "*@$domain" "$(got "as a stranger" | field from)"
+	for p in "/home/.innkeeper/mail/$name" /home/.innkeeper/mail /etc/innkeeper/mail/known.json /etc/innkeeper/mail/tls/key.pem /etc/dovecot/innkeeper/users \
+		/etc/dovecot/innkeeper/passwords.1 /etc/postfix/innkeeper-relay /var/spool/postfix/innkeeper /var/spool/postfix/private /var/spool/postfix/active; do
+		[[ -e $p ]] || fail "$p is not there"
+		if as_project ls "$p"/ >/dev/null 2>&1 || as_project cat "$p" >/dev/null 2>&1; then fail "the project reads $p"; else ok "the project does not read $p"; fi
+	done
+	says "sendmail of the system" "*not allowed to submit mail" "$(as_project /usr/sbin/sendmail root </dev/null 2>&1 | tail -1)"
+	says "who the mail belongs to" "7?? $((900000000 + uid - 100000))" "$(stat -c '%a %u' "/home/.innkeeper/mail/$name")"
+}
+
+post_settings() {
+	(($# == 2)) || usage
+	local domain=$1 user="$2@$1" page
+	fetch() {
+		page=$(outside curl -fsS --noproxy '*' --max-time 10 --cacert "$pebble_root" --resolve "autoconfig.$domain:443:$server" "https://autoconfig.$domain$1" 2>&1)
+	}
+	if within 120 fetch "/mail/config-v1.1.xml?emailaddress=$user"; then says "Thunderbird finds" "*<hostname>$host</hostname>*<port>993</port>*" "${page//$'\n'/ }"; else fail "no settings at autoconfig.$domain: $page"; fi
+	fetch "/profile?address=$user" || fail "no profile: $page"
+	says "an iPhone gets a profile for" "*<string>$user</string>*<string>$host</string>*" "${page//$'\n'/ }"
+	fetch / || fail "no page: $page"
+	says "and people a page" "*Your mailbox at $domain*" "${page//$'\n'/ }"
+}
+
+post_away() {
+	(($# == 3)) || usage
+	local domain=$1 user="$2@$1" password=$3 answer
+	refused() { answer=$(writes x@far.iktest "$user" gone) && [[ $answer == 550* ]]; }
+	if within 60 refused; then ok "mail to $user: $answer"; else fail "mail to $user, which is gone: $answer"; fi
+	says "signing in" "refused: *" "$(program "$user" "$password" count INBOX)"
+	if compgen -G "/home/.innkeeper/mail/$name/.gone-*" >/dev/null; then ok "its folder is put away"; else fail "its folder is not put away: $(ls -A "/home/.innkeeper/mail/$name")"; fi
+}
+
+post_end() {
+	ports_of_mail close
+	if [[ -e $state/pid ]]; then kill "$(cat "$state/pid")" 2>/dev/null || true; fi
+	mv "$state" "$state.$(date +%s)"
+	ok "the other mail server is away"
+}
+
+shift 3
+case $action in
+post-world) post_world "$@" ;;
+post-early) post_early "$@" ;;
+post-in) post_in "$@" ;;
+post-full) post_full "$@" ;;
+post-programs) post_programs "$@" ;;
+post-signed) post_signed "$@" ;;
+post-forward) post_forward "$@" ;;
+post-projects) post_projects "$@" ;;
+post-settings) post_settings "$@" ;;
+post-away) post_away "$@" ;;
+post-end) post_end ;;
+*) usage ;;
+esac
+((failures == 0))

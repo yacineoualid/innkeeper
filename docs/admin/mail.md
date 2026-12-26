@@ -1,0 +1,100 @@
+# Email
+
+A project can have mailboxes under its own domains, such as `anna@example.com`, and addresses that lead to others.
+
+> **What comes in is not looked at for spam yet.** That is the next part of P2. Until then, keep mailboxes that get much of it where they are.
+
+## Before the first domain: the server
+
+An administrator does this once. The first two decide whether others take your mail at all.
+
+1. **The server has a name, and its address leads back to it.** In **Settings → Server identity**, the host name is such as `host1.example.com`, with an `A` record that leads to the server. At your hoster, set the *reverse DNS* (also *PTR* or *rDNS*) of the address to the same name. Big providers [ask for that](https://support.google.com/mail/answer/81126).
+2. **Port 25 to others is open.** Many hosters close it on new servers and open it when asked. **Settings → Email** says how both are.
+3. The server needs the roles *Mail in*, *Mailboxes* and *Mail out*. The first server has all roles unless you chose others at setup.
+
+With the first domain, Innkeeper installs Postfix and Dovecot, gets a certificate for the server's name, and opens the ports 25, 465, 587, 993 and 995 in the [firewall](firewall.md). If your hoster has a firewall of its own, open them there too. If `ufw` or `firewalld` runs on the server, Innkeeper [leaves it alone](firewall.md), and the server's page has the command.
+
+If another mail server runs on the machine, Innkeeper changes nothing and says so.
+
+## Move a domain's mail here
+
+**The mailboxes first, then the records.** Until the domain's mail comes here, nothing changes for anybody: mail goes to where it is now, also what is sent from this server.
+
+1. In the project, open **Email**, choose **Add a domain**, and enter what comes after the `@`.
+2. **Add all mailboxes** that people use at the old provider, and the addresses that lead to others. What has neither is refused once the mail comes here.
+3. **Let the mail come here.**
+   - If the domain's [DNS is here](domains.md), choose **Let the mail come here**. Innkeeper takes the old `MX` record away, and adds this server to your SPF record.
+   - If its DNS is elsewhere, the page shows each record with a button to copy it. Enter them at that provider. If there is an SPF record already, change it to what the page shows: there can be only one.
+4. For up to an hour, some mail still arrives at the old provider. **Move the old mail** with a mail program that has both mailboxes: drag the folders over. Then end the contract there.
+
+Innkeeper looks every five minutes where the mail goes, and later every hour. **Look again** asks at once.
+
+| | |
+|---|---|
+| **Not used yet** | Its mail goes to another server |
+| **Mail comes here** | The `MX` record leads to this server |
+| **Mail goes elsewhere** | It came here, and does not any more. What is in the mailboxes stays |
+
+### The records
+
+| Record | For |
+|---|---|
+| `MX` | Where the domain's mail goes |
+| SPF | Which servers may send for the domain. Without it, others take your mail for spam |
+| DKIM | The key with which others check your signature. Innkeeper signs each message that leaves |
+| DMARC | What others do with mail that only says it is from you. Innkeeper's asks for nothing (`p=none`), and satisfies those that want one. When all your mail arrives well for some weeks, set one of your own with `p=quarantine`, and later `p=reject` |
+| `SRV`, `autoconfig` | Mail programs find the server by themselves |
+
+Where the domain's DNS is here, Innkeeper keeps them by itself, and lists them under **Domains** as *Added for mail*. A record of your own always comes first.
+
+## Mailboxes
+
+Each has a size, 1 GiB unless you choose another. All of a project's mail counts towards its [disk space](disk-limits.md), too. A mailbox that is full refuses new mail, and whoever wrote is told. Some more things to know:
+
+- **`anna+shop@example.com` arrives at `anna@example.com`.** It is handy for shops and newsletters.
+- **A removed mailbox** goes with all mail in it, after a week for good.
+- **`postmaster@` and `abuse@`** of each domain have to exist. If you have neither, they go to the contact address of the server.
+
+### Passwords
+
+**One for each phone and program.** Then a lost phone is one click, and all others go on. Innkeeper makes them, shows them once, and keeps only what they are checked against. **Passwords** adds up to ten, each with a name, and takes single ones back.
+
+Whoever wants one of their own can type it, from 12 characters on. Most mailboxes are broken into with a password that was used elsewhere, too.
+
+### Phones and mail programs
+
+| | |
+|---|---|
+| Thunderbird and many others | Address and password. They find the rest |
+| iPhone, iPad, Mac | Open `https://autoconfig.example.com/` on the device, enter the address, and install the profile |
+| Outlook, and all others | User name: the whole address. IMAP: the server's name, port 993. SMTP: the same name, port 465, with user name and password. Both with SSL/TLS |
+
+You can give the page `https://autoconfig.example.com/` to everybody with a mailbox. It asks for no password. For the older kind there is POP3 at port 995, and sending with STARTTLS at port 587. Nobody can sign in without encryption.
+
+## Addresses that lead to others
+
+`info@example.com` can lead to one or up to 50 addresses, here or at other providers. **All other addresses** says who gets what nobody has: refuse it, or let one mailbox take it, along with much spam.
+
+What goes on to another provider gets a sender of this server, such as `SRS0=…@host1.example.com`. Otherwise the next one sees mail for `far.example` that comes from here, and refuses it. A report of failure still finds its way back.
+
+Mailboxes at big providers are strict: if much spam comes to an address that leads there, they hold it against your server. A mailbox here, which the other provider fetches, is better then.
+
+## What is sent
+
+- **From a mailbox**, one can write as that mailbox and as the addresses that lead to it, and as nobody else. From where somebody wrote is left out.
+- **Each mailbox and each project can write to 500 recipients an hour.** For newsletters, use a service that is made for them.
+- **It goes out over IPv4.**
+
+## If something is wrong
+
+| What you see | What to do |
+|---|---|
+| "the server has no host name of its own" | See [above](#before-the-first-domain-the-server) |
+| "another mail server is on this server" | Stop it, such as with `systemctl disable --now postfix exim4`, or remove the domains with mail |
+| "there is no certificate for … yet" | The server's name has to lead to the server, and port 80 has to be open. Until then, mail programs warn of the server |
+| A mail program says that the password is wrong | The user name is the whole address. Add a new password under **Passwords** |
+| Your mail arrives as spam | Look at the records first: all four have to be **Found**. Then test with [mail-tester.com](https://www.mail-tester.com). The address of a new server has no good name yet, which takes some weeks |
+| Your mail does not arrive | `mailq` on the server shows what waits, and why. "Connection timed out" to many servers means that port 25 is closed |
+| Others get "please come again" | The domain's mail does not lead here yet as Innkeeper sees it. Choose **Look again** |
+
+On the server, `journalctl -t postfix/smtpd -t postfix/smtp -t postfix/submission/smtpd` shows each message, `journalctl -u innkeeper-mail` who sent it, and `journalctl -u dovecot` who signed in.

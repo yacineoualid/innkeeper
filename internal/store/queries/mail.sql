@@ -150,3 +150,42 @@ SELECT * FROM mail_servers WHERE node_id = @node_id;
 
 -- name: InsertMailServer :exec
 INSERT INTO mail_servers (node_id, seal, created_at) VALUES (@node_id, @seal, @now) ON CONFLICT DO NOTHING;
+
+-- name: MailInZone :many
+-- The domains with mail whose records belong in a zone, by the same rule as those
+-- of sites: SitesInZone.
+SELECT d.name, d.selector, d.public_key, da.node_id
+FROM zones z
+JOIN hosting_accounts za ON za.id = z.account_id
+JOIN mail_domains d ON (d.name = z.name OR right(d.name, length(z.name) + 1) = '.' || z.name) AND d.removed_at IS NULL
+JOIN hosting_accounts da ON da.id = d.account_id AND da.removed_at IS NULL
+WHERE z.id = @zone_id AND z.removed_at IS NULL AND (za.customer_id IS NULL OR za.customer_id IS NOT DISTINCT FROM da.customer_id)
+    AND NOT EXISTS (SELECT 1 FROM zones o WHERE o.removed_at IS NULL AND length(o.name) > length(z.name)
+        AND (d.name = o.name OR right(d.name, length(o.name) + 1) = '.' || o.name))
+ORDER BY d.name;
+
+-- name: ZoneMail :many
+SELECT name, type, data FROM zone_mail WHERE zone_id = @zone_id ORDER BY name, type, data;
+
+-- name: DeleteZoneMail :exec
+DELETE FROM zone_mail WHERE zone_id = @zone_id;
+
+-- name: InsertZoneMail :exec
+INSERT INTO zone_mail (zone_id, name, type, data) VALUES (@zone_id, @name, @type, @data);
+
+-- name: ZonesAt :many
+-- The zones that a name is in, one of the same name among them.
+SELECT id FROM zones WHERE removed_at IS NULL AND (name = @name::text OR right(@name, length(name) + 1) = '.' || name) ORDER BY id;
+
+-- name: ZonesWithMail :many
+SELECT DISTINCT z.id FROM zones z JOIN mail_domains d ON d.name = z.name OR right(d.name, length(z.name) + 1) = '.' || z.name
+WHERE z.removed_at IS NULL AND d.removed_at IS NULL ORDER BY z.id;
+
+-- name: ZoneOfMail :one
+-- The nearest zone that has a domain's records.
+SELECT sqlc.embed(z) FROM mail_domains d
+JOIN hosting_accounts da ON da.id = d.account_id
+JOIN zones z ON z.removed_at IS NULL AND (d.name = z.name OR right(d.name, length(z.name) + 1) = '.' || z.name)
+JOIN hosting_accounts za ON za.id = z.account_id
+WHERE d.id = @id AND (za.customer_id IS NULL OR za.customer_id IS NOT DISTINCT FROM da.customer_id)
+ORDER BY length(z.name) DESC LIMIT 1;

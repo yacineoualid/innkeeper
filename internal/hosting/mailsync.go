@@ -32,12 +32,6 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
 
-// MXResolver asks the DNS for the servers that take a domain's mail;
-// *net.Resolver is one.
-type MXResolver interface {
-	LookupMX(ctx context.Context, name string) ([]*net.MX, error)
-}
-
 // mailRoles are the roles that a server with mail has. In P2 one server has them
 // all, for its own projects (ADR-0037).
 var mailRoles = []string{"mail-mx", "mail-store", "mail-out"}
@@ -110,13 +104,13 @@ func (s *Service) mailLeads(ctx context.Context, name, host string) (here bool, 
 			return true, nil
 		}
 		found, err := s.cfg.Resolver.LookupNetIP(ctx, "ip", server)
-		if err != nil && !notThere(err) {
+		if err != nil && !post.NotThere(err) {
 			return false, err
 		}
 		return slices.ContainsFunc(found, func(a netip.Addr) bool { return slices.Contains(own, a.Unmap()) }), nil
 	}
 	list, err := s.cfg.MX.LookupMX(ctx, name)
-	if err != nil && !notThere(err) {
+	if err != nil && !post.NotThere(err) {
 		return false, nil, err
 	}
 	if len(list) == 0 {
@@ -136,13 +130,6 @@ func (s *Service) mailLeads(ctx context.Context, name, host string) (here bool, 
 		}
 	}
 	return here, servers, nil
-}
-
-// notThere reports whether the DNS says that there is no such record, which is an
-// answer.
-func notThere(err error) bool {
-	var d *net.DNSError
-	return errors.As(err, &d) && d.IsNotFound
 }
 
 // lookAtMail asks where a domain's mail leads and keeps what the DNS says.

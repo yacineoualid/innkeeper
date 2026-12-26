@@ -1358,7 +1358,10 @@ type GetZoneResponse struct {
 	// zone. They follow the sites, and are in no version.
 	SiteRecords []*SiteRecord `protobuf:"bytes,3,rep,name=site_records,json=siteRecords,proto3" json:"site_records,omitempty"`
 	// Sites whose names lead elsewhere, by a record of the zone.
-	Elsewhere     []*SiteElsewhere `protobuf:"bytes,4,rep,name=elsewhere,proto3" json:"elsewhere,omitempty"`
+	Elsewhere []*SiteElsewhere `protobuf:"bytes,4,rep,name=elsewhere,proto3" json:"elsewhere,omitempty"`
+	// Records that Innkeeper adds by itself for the domains with mail here. They are
+	// in no version, either.
+	MailRecords   []*Record `protobuf:"bytes,5,rep,name=mail_records,json=mailRecords,proto3" json:"mail_records,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1417,6 +1420,13 @@ func (x *GetZoneResponse) GetSiteRecords() []*SiteRecord {
 func (x *GetZoneResponse) GetElsewhere() []*SiteElsewhere {
 	if x != nil {
 		return x.Elsewhere
+	}
+	return nil
+}
+
+func (x *GetZoneResponse) GetMailRecords() []*Record {
+	if x != nil {
+		return x.MailRecords
 	}
 	return nil
 }
@@ -2302,12 +2312,13 @@ const file_innkeeper_hosting_v1_zones_proto_rawDesc = "" +
 	"\x12LookAtZoneResponse\x12.\n" +
 	"\x04zone\x18\x01 \x01(\v2\x1a.innkeeper.hosting.v1.ZoneR\x04zone\"/\n" +
 	"\x0eGetZoneRequest\x12\x1d\n" +
-	"\azone_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x0fR\x06zoneId\"\x81\x02\n" +
+	"\azone_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x0fR\x06zoneId\"\xc2\x02\n" +
 	"\x0fGetZoneResponse\x12.\n" +
 	"\x04zone\x18\x01 \x01(\v2\x1a.innkeeper.hosting.v1.ZoneR\x04zone\x126\n" +
 	"\arecords\x18\x02 \x03(\v2\x1c.innkeeper.hosting.v1.RecordR\arecords\x12C\n" +
 	"\fsite_records\x18\x03 \x03(\v2 .innkeeper.hosting.v1.SiteRecordR\vsiteRecords\x12A\n" +
-	"\telsewhere\x18\x04 \x03(\v2#.innkeeper.hosting.v1.SiteElsewhereR\telsewhere\"p\n" +
+	"\telsewhere\x18\x04 \x03(\v2#.innkeeper.hosting.v1.SiteElsewhereR\telsewhere\x12?\n" +
+	"\fmail_records\x18\x05 \x03(\v2\x1c.innkeeper.hosting.v1.RecordR\vmailRecords\"p\n" +
 	"\n" +
 	"SiteRecord\x124\n" +
 	"\x06record\x18\x01 \x01(\v2\x1c.innkeeper.hosting.v1.RecordR\x06record\x12\x12\n" +
@@ -2463,46 +2474,47 @@ var file_innkeeper_hosting_v1_zones_proto_depIdxs = []int32{
 	5,  // 15: innkeeper.hosting.v1.GetZoneResponse.records:type_name -> innkeeper.hosting.v1.Record
 	21, // 16: innkeeper.hosting.v1.GetZoneResponse.site_records:type_name -> innkeeper.hosting.v1.SiteRecord
 	22, // 17: innkeeper.hosting.v1.GetZoneResponse.elsewhere:type_name -> innkeeper.hosting.v1.SiteElsewhere
-	5,  // 18: innkeeper.hosting.v1.SiteRecord.record:type_name -> innkeeper.hosting.v1.Record
-	5,  // 19: innkeeper.hosting.v1.CreateZoneRequest.records:type_name -> innkeeper.hosting.v1.Record
-	3,  // 20: innkeeper.hosting.v1.CreateZoneResponse.zone:type_name -> innkeeper.hosting.v1.Zone
-	5,  // 21: innkeeper.hosting.v1.SaveRecordsRequest.records:type_name -> innkeeper.hosting.v1.Record
-	3,  // 22: innkeeper.hosting.v1.SaveRecordsResponse.zone:type_name -> innkeeper.hosting.v1.Zone
-	8,  // 23: innkeeper.hosting.v1.ListZoneVersionsResponse.versions:type_name -> innkeeper.hosting.v1.ZoneVersion
-	5,  // 24: innkeeper.hosting.v1.GetZoneVersionResponse.records:type_name -> innkeeper.hosting.v1.Record
-	3,  // 25: innkeeper.hosting.v1.SignZoneResponse.zone:type_name -> innkeeper.hosting.v1.Zone
-	3,  // 26: innkeeper.hosting.v1.UnsignZoneResponse.zone:type_name -> innkeeper.hosting.v1.Zone
-	9,  // 27: innkeeper.hosting.v1.ZoneService.ListZones:input_type -> innkeeper.hosting.v1.ListZonesRequest
-	19, // 28: innkeeper.hosting.v1.ZoneService.GetZone:input_type -> innkeeper.hosting.v1.GetZoneRequest
-	11, // 29: innkeeper.hosting.v1.ZoneService.FindRecords:input_type -> innkeeper.hosting.v1.FindRecordsRequest
-	13, // 30: innkeeper.hosting.v1.ZoneService.ReadZoneFile:input_type -> innkeeper.hosting.v1.ReadZoneFileRequest
-	15, // 31: innkeeper.hosting.v1.ZoneService.WriteZoneFile:input_type -> innkeeper.hosting.v1.WriteZoneFileRequest
-	17, // 32: innkeeper.hosting.v1.ZoneService.LookAtZone:input_type -> innkeeper.hosting.v1.LookAtZoneRequest
-	23, // 33: innkeeper.hosting.v1.ZoneService.CreateZone:input_type -> innkeeper.hosting.v1.CreateZoneRequest
-	25, // 34: innkeeper.hosting.v1.ZoneService.SaveRecords:input_type -> innkeeper.hosting.v1.SaveRecordsRequest
-	27, // 35: innkeeper.hosting.v1.ZoneService.ListZoneVersions:input_type -> innkeeper.hosting.v1.ListZoneVersionsRequest
-	29, // 36: innkeeper.hosting.v1.ZoneService.GetZoneVersion:input_type -> innkeeper.hosting.v1.GetZoneVersionRequest
-	31, // 37: innkeeper.hosting.v1.ZoneService.SignZone:input_type -> innkeeper.hosting.v1.SignZoneRequest
-	33, // 38: innkeeper.hosting.v1.ZoneService.UnsignZone:input_type -> innkeeper.hosting.v1.UnsignZoneRequest
-	35, // 39: innkeeper.hosting.v1.ZoneService.RemoveZone:input_type -> innkeeper.hosting.v1.RemoveZoneRequest
-	10, // 40: innkeeper.hosting.v1.ZoneService.ListZones:output_type -> innkeeper.hosting.v1.ListZonesResponse
-	20, // 41: innkeeper.hosting.v1.ZoneService.GetZone:output_type -> innkeeper.hosting.v1.GetZoneResponse
-	12, // 42: innkeeper.hosting.v1.ZoneService.FindRecords:output_type -> innkeeper.hosting.v1.FindRecordsResponse
-	14, // 43: innkeeper.hosting.v1.ZoneService.ReadZoneFile:output_type -> innkeeper.hosting.v1.ReadZoneFileResponse
-	16, // 44: innkeeper.hosting.v1.ZoneService.WriteZoneFile:output_type -> innkeeper.hosting.v1.WriteZoneFileResponse
-	18, // 45: innkeeper.hosting.v1.ZoneService.LookAtZone:output_type -> innkeeper.hosting.v1.LookAtZoneResponse
-	24, // 46: innkeeper.hosting.v1.ZoneService.CreateZone:output_type -> innkeeper.hosting.v1.CreateZoneResponse
-	26, // 47: innkeeper.hosting.v1.ZoneService.SaveRecords:output_type -> innkeeper.hosting.v1.SaveRecordsResponse
-	28, // 48: innkeeper.hosting.v1.ZoneService.ListZoneVersions:output_type -> innkeeper.hosting.v1.ListZoneVersionsResponse
-	30, // 49: innkeeper.hosting.v1.ZoneService.GetZoneVersion:output_type -> innkeeper.hosting.v1.GetZoneVersionResponse
-	32, // 50: innkeeper.hosting.v1.ZoneService.SignZone:output_type -> innkeeper.hosting.v1.SignZoneResponse
-	34, // 51: innkeeper.hosting.v1.ZoneService.UnsignZone:output_type -> innkeeper.hosting.v1.UnsignZoneResponse
-	36, // 52: innkeeper.hosting.v1.ZoneService.RemoveZone:output_type -> innkeeper.hosting.v1.RemoveZoneResponse
-	40, // [40:53] is the sub-list for method output_type
-	27, // [27:40] is the sub-list for method input_type
-	27, // [27:27] is the sub-list for extension type_name
-	27, // [27:27] is the sub-list for extension extendee
-	0,  // [0:27] is the sub-list for field type_name
+	5,  // 18: innkeeper.hosting.v1.GetZoneResponse.mail_records:type_name -> innkeeper.hosting.v1.Record
+	5,  // 19: innkeeper.hosting.v1.SiteRecord.record:type_name -> innkeeper.hosting.v1.Record
+	5,  // 20: innkeeper.hosting.v1.CreateZoneRequest.records:type_name -> innkeeper.hosting.v1.Record
+	3,  // 21: innkeeper.hosting.v1.CreateZoneResponse.zone:type_name -> innkeeper.hosting.v1.Zone
+	5,  // 22: innkeeper.hosting.v1.SaveRecordsRequest.records:type_name -> innkeeper.hosting.v1.Record
+	3,  // 23: innkeeper.hosting.v1.SaveRecordsResponse.zone:type_name -> innkeeper.hosting.v1.Zone
+	8,  // 24: innkeeper.hosting.v1.ListZoneVersionsResponse.versions:type_name -> innkeeper.hosting.v1.ZoneVersion
+	5,  // 25: innkeeper.hosting.v1.GetZoneVersionResponse.records:type_name -> innkeeper.hosting.v1.Record
+	3,  // 26: innkeeper.hosting.v1.SignZoneResponse.zone:type_name -> innkeeper.hosting.v1.Zone
+	3,  // 27: innkeeper.hosting.v1.UnsignZoneResponse.zone:type_name -> innkeeper.hosting.v1.Zone
+	9,  // 28: innkeeper.hosting.v1.ZoneService.ListZones:input_type -> innkeeper.hosting.v1.ListZonesRequest
+	19, // 29: innkeeper.hosting.v1.ZoneService.GetZone:input_type -> innkeeper.hosting.v1.GetZoneRequest
+	11, // 30: innkeeper.hosting.v1.ZoneService.FindRecords:input_type -> innkeeper.hosting.v1.FindRecordsRequest
+	13, // 31: innkeeper.hosting.v1.ZoneService.ReadZoneFile:input_type -> innkeeper.hosting.v1.ReadZoneFileRequest
+	15, // 32: innkeeper.hosting.v1.ZoneService.WriteZoneFile:input_type -> innkeeper.hosting.v1.WriteZoneFileRequest
+	17, // 33: innkeeper.hosting.v1.ZoneService.LookAtZone:input_type -> innkeeper.hosting.v1.LookAtZoneRequest
+	23, // 34: innkeeper.hosting.v1.ZoneService.CreateZone:input_type -> innkeeper.hosting.v1.CreateZoneRequest
+	25, // 35: innkeeper.hosting.v1.ZoneService.SaveRecords:input_type -> innkeeper.hosting.v1.SaveRecordsRequest
+	27, // 36: innkeeper.hosting.v1.ZoneService.ListZoneVersions:input_type -> innkeeper.hosting.v1.ListZoneVersionsRequest
+	29, // 37: innkeeper.hosting.v1.ZoneService.GetZoneVersion:input_type -> innkeeper.hosting.v1.GetZoneVersionRequest
+	31, // 38: innkeeper.hosting.v1.ZoneService.SignZone:input_type -> innkeeper.hosting.v1.SignZoneRequest
+	33, // 39: innkeeper.hosting.v1.ZoneService.UnsignZone:input_type -> innkeeper.hosting.v1.UnsignZoneRequest
+	35, // 40: innkeeper.hosting.v1.ZoneService.RemoveZone:input_type -> innkeeper.hosting.v1.RemoveZoneRequest
+	10, // 41: innkeeper.hosting.v1.ZoneService.ListZones:output_type -> innkeeper.hosting.v1.ListZonesResponse
+	20, // 42: innkeeper.hosting.v1.ZoneService.GetZone:output_type -> innkeeper.hosting.v1.GetZoneResponse
+	12, // 43: innkeeper.hosting.v1.ZoneService.FindRecords:output_type -> innkeeper.hosting.v1.FindRecordsResponse
+	14, // 44: innkeeper.hosting.v1.ZoneService.ReadZoneFile:output_type -> innkeeper.hosting.v1.ReadZoneFileResponse
+	16, // 45: innkeeper.hosting.v1.ZoneService.WriteZoneFile:output_type -> innkeeper.hosting.v1.WriteZoneFileResponse
+	18, // 46: innkeeper.hosting.v1.ZoneService.LookAtZone:output_type -> innkeeper.hosting.v1.LookAtZoneResponse
+	24, // 47: innkeeper.hosting.v1.ZoneService.CreateZone:output_type -> innkeeper.hosting.v1.CreateZoneResponse
+	26, // 48: innkeeper.hosting.v1.ZoneService.SaveRecords:output_type -> innkeeper.hosting.v1.SaveRecordsResponse
+	28, // 49: innkeeper.hosting.v1.ZoneService.ListZoneVersions:output_type -> innkeeper.hosting.v1.ListZoneVersionsResponse
+	30, // 50: innkeeper.hosting.v1.ZoneService.GetZoneVersion:output_type -> innkeeper.hosting.v1.GetZoneVersionResponse
+	32, // 51: innkeeper.hosting.v1.ZoneService.SignZone:output_type -> innkeeper.hosting.v1.SignZoneResponse
+	34, // 52: innkeeper.hosting.v1.ZoneService.UnsignZone:output_type -> innkeeper.hosting.v1.UnsignZoneResponse
+	36, // 53: innkeeper.hosting.v1.ZoneService.RemoveZone:output_type -> innkeeper.hosting.v1.RemoveZoneResponse
+	41, // [41:54] is the sub-list for method output_type
+	28, // [28:41] is the sub-list for method input_type
+	28, // [28:28] is the sub-list for extension type_name
+	28, // [28:28] is the sub-list for extension extendee
+	0,  // [0:28] is the sub-list for field type_name
 }
 
 func init() { file_innkeeper_hosting_v1_zones_proto_init() }

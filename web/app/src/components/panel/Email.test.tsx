@@ -1,0 +1,523 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+import { create, type MessageInitShape } from "@bufbuild/protobuf";
+import { timestampFromDate } from "@bufbuild/protobuf/wkt";
+import { Code, ConnectError, createRouterTransport } from "@connectrpc/connect";
+import {
+  AddMailDomainResponseSchema,
+  AddMailPasswordResponseSchema,
+  ChangeMailRecordsResponseSchema,
+  CreateMailboxResponseSchema,
+  DomainBesideOthersSchema,
+  ListMailRecordsResponseSchema,
+  ListMailResponseSchema,
+  ListZonesResponseSchema,
+  LookAtMailDomainResponseSchema,
+  type MailAddress,
+  MailAddressSchema,
+  type Mailbox,
+  MailboxSchema,
+  type MailDomain,
+  MailDomainSchema,
+  MailRecordPurpose,
+  MailRecordSchema,
+  MailRecordState,
+  MailService,
+  MailState,
+  MailUse,
+  RemoveMailAddressResponseSchema,
+  RemoveMailboxResponseSchema,
+  RemoveMailDomainResponseSchema,
+  RemoveMailPasswordResponseSchema,
+  SaveMailAddressResponseSchema,
+  SetRestResponseSchema,
+  UpdateMailboxResponseSchema,
+  ZoneService,
+} from "@innkeeper/api";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { StepUpProvider } from "../StepUp.tsx";
+import { expectAccessible, renderWithApi, signedIn } from "../test-utils.tsx";
+import { Email } from "./Email.tsx";
+
+const at = timestampFromDate(new Date("2026-12-26T10:00:00Z"));
+
+const bakery: MessageInitShape<typeof MailDomainSchema> = {
+  id: "d1",
+  projectId: "p1",
+  name: "example.com",
+  state: MailState.READY,
+  use: MailUse.NOT_YET,
+  foundServers: ["mx.old.example"],
+  lookedAt: at,
+};
+
+const anna: MessageInitShape<typeof MailboxSchema> = {
+  id: "b1",
+  domainId: "d1",
+  address: "anna@example.com",
+  sizeBytes: 1n << 30n,
+  usedBytes: 1n << 29n,
+  messages: 1200,
+  countedAt: at,
+  passwords: [{ id: "w1", name: "First password", createdAt: at }],
+};
+
+const info: MessageInitShape<typeof MailAddressSchema> = {
+  id: "a1",
+  domainId: "d1",
+  address: "info@example.com",
+  to: ["anna@example.com", "x@far.example"],
+};
+
+interface World {
+  domains?: MessageInitShape<typeof MailDomainSchema>[];
+  mailboxes?: MessageInitShape<typeof MailboxSchema>[];
+  answer?: MessageInitShape<typeof ListMailResponseSchema>;
+  /** Where the DNS is, and what stands in the way there. */
+  zone?: string;
+  inTheWay?: { mx?: string[]; spf?: string[] };
+  states?: Partial<Record<MailRecordPurpose, MailRecordState>>;
+  refuse?: Record<string, (req: never) => ConnectError | undefined>;
+}
+
+function show(
+  world: World = {},
+  { canManage = true, me }: { canManage?: boolean; me?: Parameters<typeof signedIn>[1] } = {},
+) {
+  const did = vi.fn();
+  let domains: MailDomain[] = (world.domains ?? [bakery]).map((d) => create(MailDomainSchema, d));
+  let boxes: Mailbox[] = (world.mailboxes ?? [anna]).map((b) => create(MailboxSchema, b));
+  let addresses: MailAddress[] = [create(MailAddressSchema, info)];
+  let changed = false;
+  const take = (name: string, req: unknown) => {
+    const { $typeName: _, ...rest } = req as Record<string, unknown>;
+    did(name, rest);
+    const e = world.refuse?.[name]?.(req as never);
+    if (e) throw e;
+  };
+  const transport = createRouterTransport(({ service }) => {
+    signedIn(service, me);
+    service(ZoneService, {
+      listZones: () =>
+        create(ListZonesResponseSchema, {
+          zones: [{ name: "example.com" }, { name: "example.org" }],
+        }),
+    });
+    service(MailService, {
+      listMail: () =>
+        create(ListMailResponseSchema, {
+          domains,
+          mailboxes: boxes,
+          addresses,
+          server: "host1.example.net",
+          usualSizeBytes: 1n << 30n,
+          serverState: MailState.READY,
+          ...world.answer,
+        }),
+      addMailDomain: (req) => {
+        take("add", req);
+        const domain = create(MailDomainSchema, { ...bakery, id: "d2", name: req.name });
+        domains = [...domains, domain];
+        return create(AddMailDomainResponseSchema, { domain });
+      },
+      lookAtMailDomain: (req) => {
+        take("look", req);
+        domains = domains.map((d) => create(MailDomainSchema, { ...d, use: MailUse.USED }));
+        return create(LookAtMailDomainResponseSchema, { domain: domains[0] });
+      },
+      listMailRecords: () => {
+        const record = (
+          purpose: MailRecordPurpose,
+          name: string,
+          type: string,
+          data: string,
+          own: string[] = [],
+        ) =>
+          create(MailRecordSchema, {
+            purpose,
+            name,
+            type,
+            data,
+            state: world.states?.[purpose] ?? MailRecordState.MISSING,
+            found: purpose === MailRecordPurpose.MX ? ["mx.old.example"] : [],
+            byItself: !!world.zone && (own.length === 0 || changed),
+            inTheWay: changed ? [] : own,
+          });
+        const host = "host1.example.net.";
+        return create(ListMailRecordsResponseSchema, {
+          zone: world.zone ?? "",
+          records: [
+            record(
+              MailRecordPurpose.MX,
+              "example.com",
+              "MX",
+              `10 ${host}`,
+              world.inTheWay?.mx ?? [],
+            ),
+            record(
+              MailRecordPurpose.SPF,
+              "example.com",
+              "TXT",
+              "v=spf1 a:host1.example.net ~all",
+              world.inTheWay?.spf ?? [],
+            ),
+            record(MailRecordPurpose.DKIM, "ik1._domainkey.example.com", "TXT", "v=DKIM1; p=AAAA"),
+            record(MailRecordPurpose.DMARC, "_dmarc.example.com", "TXT", "v=DMARC1; p=none"),
+            record(MailRecordPurpose.IMAP, "_imaps._tcp.example.com", "SRV", `0 1 993 ${host}`),
+          ],
+        });
+      },
+      changeMailRecords: (req) => {
+        take("records", req);
+        changed = true;
+        return create(ChangeMailRecordsResponseSchema, {});
+      },
+      setRest: (req) => {
+        take("rest", req);
+        domains = domains.map((d) => create(MailDomainSchema, { ...d, rest: req.to }));
+        return create(SetRestResponseSchema, {});
+      },
+      removeMailDomain: (req) => {
+        take("removeDomain", req);
+        domains = [];
+        return create(RemoveMailDomainResponseSchema, {});
+      },
+      createMailbox: (req) => {
+        take("create", req);
+        const mailbox = create(MailboxSchema, {
+          ...anna,
+          id: "b2",
+          address: `${req.name}@example.com`,
+          sizeBytes: req.sizeBytes,
+          usedBytes: 0n,
+        });
+        boxes = [...boxes, mailbox];
+        return create(CreateMailboxResponseSchema, {
+          mailbox,
+          password: req.password ? "" : "made-for-you",
+        });
+      },
+      updateMailbox: (req) => {
+        take("size", req);
+        boxes = boxes.map((b) => create(MailboxSchema, { ...b, sizeBytes: req.sizeBytes }));
+        return create(UpdateMailboxResponseSchema, {});
+      },
+      removeMailbox: (req) => {
+        take("remove", req);
+        boxes = boxes.filter((b) => b.id !== req.mailboxId);
+        return create(RemoveMailboxResponseSchema, {});
+      },
+      addMailPassword: (req) => {
+        take("password", req);
+        return create(AddMailPasswordResponseSchema, { password: "another-one" });
+      },
+      removeMailPassword: (req) => {
+        take("takeBack", req);
+        boxes = boxes.map((b) => create(MailboxSchema, { ...b, passwords: [] }));
+        return create(RemoveMailPasswordResponseSchema, {});
+      },
+      saveMailAddress: (req) => {
+        take("address", req);
+        addresses = [
+          ...addresses.filter((a) => a.address !== `${req.name}@example.com`),
+          create(MailAddressSchema, {
+            ...info,
+            id: "a2",
+            address: `${req.name}@example.com`,
+            to: req.to,
+          }),
+        ];
+        return create(SaveMailAddressResponseSchema, {});
+      },
+      removeMailAddress: (req) => {
+        take("removeAddress", req);
+        addresses = [];
+        return create(RemoveMailAddressResponseSchema, {});
+      },
+    });
+  });
+  const view = renderWithApi(
+    <StepUpProvider>
+      <Email projectId="p1" canManage={canManage} />
+    </StepUpProvider>,
+    transport,
+  );
+  return { ...view, did };
+}
+
+const click = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
+const type = (label: string | RegExp, value: string) =>
+  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+const open = async () => {
+  fireEvent.click(await screen.findByRole("button", { name: "Open example.com" }));
+  await screen.findByRole("heading", { name: "example.com", level: 2 });
+};
+
+describe("Email", () => {
+  it("lists domains, and adds one", async () => {
+    const { did, container } = show();
+    const list = await screen.findByRole("list", { name: "Domains with mail" });
+    expect(list).toHaveTextContent("example.com");
+    expect(list).toHaveTextContent("Not used yet");
+    expect(list).toHaveTextContent("1 mailbox, 1 address that leads to others");
+    await expectAccessible(container);
+    click("Add a domain");
+    click("Add the domain");
+    expect(await screen.findByText("Enter a domain, such as example.com.")).toBeVisible();
+    // The likely ones are those whose DNS is here, without those that have mail.
+    await waitFor(() =>
+      expect([...container.querySelectorAll("option")].map((o) => o.value)).toEqual([
+        "example.org",
+      ]),
+    );
+    type("Domain", " example.org ");
+    click("Add the domain");
+    await screen.findByRole("heading", { name: "example.org", level: 2 });
+    expect(did).toHaveBeenCalledWith("add", {
+      projectId: "p1",
+      name: "example.org",
+      besideOthers: false,
+    });
+  });
+
+  it("asks staff before it is beside somebody else's", async () => {
+    const { did } = show({
+      refuse: {
+        add: ((req: { besideOthers: boolean }) =>
+          req.besideOthers
+            ? undefined
+            : new ConnectError("somebody else has it", Code.FailedPrecondition, undefined, [
+                {
+                  desc: DomainBesideOthersSchema,
+                  value: { domain: "example.org", other: "x.example.org", project: "bikes" },
+                },
+              ])) as (req: never) => ConnectError | undefined,
+      },
+    });
+    await screen.findByRole("list", { name: "Domains with mail" });
+    click("Add a domain");
+    type("Domain", "example.org");
+    click("Add the domain");
+    fireEvent.click(await screen.findByRole("button", { name: "Add example.org all the same" }));
+    await screen.findByRole("heading", { name: "example.org", level: 2 });
+    expect(did).toHaveBeenLastCalledWith("add", expect.objectContaining({ besideOthers: true }));
+  });
+
+  it("says why there can be no mail", async () => {
+    show(
+      { domains: [], answer: { server: "", why: "the server has no host name of its own" } },
+      { me: {} },
+    );
+    expect(await screen.findByText("the server has no host name of its own")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Add a domain" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "To the settings" })).toBeNull();
+  });
+
+  it("leads staff to the settings", async () => {
+    show({ domains: [], answer: { server: "", why: "the server has no host name of its own" } });
+    expect(await screen.findByRole("link", { name: "To the settings" })).toBeVisible();
+  });
+
+  it("tells staff of a server without a certificate", async () => {
+    show({ answer: { serverMessage: "there is no certificate yet" } });
+    expect(await screen.findByText("there is no certificate yet")).toBeVisible();
+  });
+
+  it("makes a mailbox and shows its password once", async () => {
+    const { did, container } = show();
+    await open();
+    expect(screen.getByRole("list", { name: "Mailboxes of example.com" })).toHaveTextContent(
+      "1,200 messages · 1 password",
+    );
+    await screen.findByRole("list", { name: "Records for mail" });
+    await expectAccessible(container);
+    click("Add a mailbox");
+    const form = within(screen.getByRole("form", { name: "New mailbox" }));
+    fireEvent.change(form.getByLabelText("Size (GiB)"), { target: { value: "none" } });
+    fireEvent.click(form.getByRole("button", { name: "Create the mailbox" }));
+    expect(form.getByText("Enter what is before the @, such as anna.")).toBeVisible();
+    expect(form.getByText("Enter a size from 0.01 to 1,024 GiB.")).toBeVisible();
+    fireEvent.change(form.getByLabelText("Name"), { target: { value: "Bert@example.com" } });
+    fireEvent.change(form.getByLabelText("Size (GiB)"), { target: { value: "2" } });
+    await expectAccessible(container);
+    fireEvent.click(form.getByRole("button", { name: "Create the mailbox" }));
+    expect(await screen.findByLabelText("Password")).toHaveValue("made-for-you");
+    expect(screen.getByLabelText("Address")).toHaveValue("bert@example.com");
+    expect(did).toHaveBeenCalledWith("create", {
+      domainId: "d1",
+      name: "bert",
+      sizeBytes: 2n << 30n,
+      passwordName: "",
+      password: "",
+    });
+    click("Done");
+    expect(screen.queryByLabelText("Password")).toBeNull();
+  });
+
+  it("takes a password of one's own", async () => {
+    const { did } = show();
+    await open();
+    click("Add a mailbox");
+    type("Name", "bert");
+    fireEvent.click(screen.getByLabelText("Type a password of your own"));
+    click("Create the mailbox");
+    expect(await screen.findByText("Enter the password, or let Innkeeper make one.")).toBeVisible();
+    type("Password", "correct horse battery");
+    click("Create the mailbox");
+    await waitFor(() =>
+      expect(did).toHaveBeenCalledWith(
+        "create",
+        expect.objectContaining({ password: "correct horse battery" }),
+      ),
+    );
+    await screen.findByText("bert@example.com");
+    expect(screen.queryByText(/^The password for/)).toBeNull();
+  });
+
+  it("adds passwords and takes them back", async () => {
+    const { did } = show();
+    await open();
+    click("Passwords of anna@example.com");
+    click("Add the password");
+    expect(await screen.findByText(/^Say what the password is for/)).toBeVisible();
+    type("A new password for", "Anna's phone");
+    click("Add the password");
+    expect(await screen.findByLabelText("Password")).toHaveValue("another-one");
+    expect(did).toHaveBeenCalledWith("password", {
+      mailboxId: "b1",
+      name: "Anna's phone",
+      password: "",
+    });
+    click("Take back First password");
+    expect(await screen.findByText(/^Nobody can sign in to it/)).toBeVisible();
+    expect(did).toHaveBeenCalledWith("takeBack", { mailboxId: "b1", passwordId: "w1" });
+  });
+
+  it("changes a size, and warns of one that is too small", async () => {
+    const { did } = show();
+    await open();
+    click("Size of anna@example.com");
+    const form = within(screen.getByRole("form", { name: "Size of anna@example.com" }));
+    fireEvent.change(form.getByLabelText("Size (GiB)"), { target: { value: "0.1" } });
+    expect(form.getByText(/^It has more than that already/)).toBeVisible();
+    fireEvent.change(form.getByLabelText("Size (GiB)"), { target: { value: "4" } });
+    fireEvent.click(form.getByRole("button", { name: "Save the size" }));
+    await waitFor(() =>
+      expect(did).toHaveBeenCalledWith("size", { mailboxId: "b1", sizeBytes: 4n << 30n }),
+    );
+  });
+
+  it("removes a mailbox after a question", async () => {
+    const { did } = show();
+    await open();
+    click("Remove anna@example.com");
+    expect(screen.getByText("All mail in anna@example.com goes with it.")).toBeVisible();
+    expect(did).not.toHaveBeenCalled();
+    fireEvent.click(
+      screen.getAllByRole("button", { name: "Remove anna@example.com" }).at(-1) as HTMLElement,
+    );
+    expect(await screen.findByText("There are no mailboxes under example.com yet.")).toBeVisible();
+    expect(did).toHaveBeenCalledWith("remove", { mailboxId: "b1" });
+  });
+
+  it("adds, changes and removes addresses, and says who gets the rest", async () => {
+    const { did } = show();
+    await open();
+    click("Add an address");
+    click("Add the address");
+    expect(await screen.findByText("Enter at least one address.")).toBeVisible();
+    type("Name", "sales");
+    type("Leads to", "anna@example.com\nbert@far.example");
+    click("Add the address");
+    await screen.findByText("sales@example.com");
+    expect(did).toHaveBeenCalledWith("address", {
+      domainId: "d1",
+      name: "sales",
+      to: ["anna@example.com", "bert@far.example"],
+    });
+    click("Change info@example.com");
+    expect(screen.getByLabelText("Leads to")).toHaveValue("anna@example.com\nx@far.example");
+    click("Cancel");
+    fireEvent.change(screen.getByLabelText("All other addresses"), {
+      target: { value: "anna@example.com" },
+    });
+    await waitFor(() =>
+      expect(did).toHaveBeenCalledWith("rest", { domainId: "d1", to: "anna@example.com" }),
+    );
+    click("Remove info@example.com");
+    expect(await screen.findByText("There are none under example.com.")).toBeVisible();
+  });
+
+  it("shows which records to enter at another provider", async () => {
+    const { did, container } = show();
+    await open();
+    expect(await screen.findByText(/^The DNS of example.com is at another provider/)).toBeVisible();
+    const list = within(screen.getByRole("list", { name: "Records for mail" }));
+    expect(list.getAllByRole("listitem")).toHaveLength(4);
+    expect(list.getByLabelText("Value of the MX record")).toHaveValue("10 host1.example.net.");
+    expect(list.getByText("Where mail goes (MX)").parentElement).toHaveTextContent("Missing");
+    expect(screen.queryByRole("button", { name: "Let the mail come here…" })).toBeNull();
+    await expectAccessible(container);
+    click("Look again");
+    await screen.findByRole("heading", { name: "Its mail comes here" });
+    expect(did).toHaveBeenCalledWith("look", { domainId: "d1" });
+  });
+
+  it("lets the mail come here where the DNS is here", async () => {
+    const { did } = show({
+      zone: "example.com",
+      inTheWay: { mx: ["MX 10 mx.old.example."], spf: ["TXT v=spf1 mx -all"] },
+    });
+    await open();
+    const list = await screen.findByRole("list", { name: "Records for mail" });
+    expect(list).toHaveTextContent("A record of your own is in its place: TXT v=spf1 mx -all.");
+    expect(list).toHaveTextContent("Others see it once example.com leads here.");
+    fireEvent.click(screen.getByRole("button", { name: "Add this server to it" }));
+    await waitFor(() =>
+      expect(did).toHaveBeenCalledWith("records", { domainId: "d1", mx: false, spf: true }),
+    );
+  });
+
+  it("asks before the mail comes here", async () => {
+    const { did } = show({ zone: "example.com", inTheWay: { mx: ["MX 10 mx.old.example."] } });
+    await open();
+    fireEvent.click(await screen.findByRole("button", { name: "Let the mail come here…" }));
+    expect(screen.getByText("MX 10 mx.old.example.")).toBeVisible();
+    expect(did).not.toHaveBeenCalled();
+    click("Let it come here");
+    await waitFor(() =>
+      expect(did).toHaveBeenCalledWith("records", { domainId: "d1", mx: true, spf: false }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "Let the mail come here…" })).toBeNull(),
+    );
+  });
+
+  it("says that mail goes elsewhere again", async () => {
+    show({ domains: [{ ...bakery, use: MailUse.NO_LONGER }] });
+    await open();
+    expect(screen.getByText(/came here, and goes to mx.old.example now/)).toBeVisible();
+  });
+
+  it("removes a domain with its name typed", async () => {
+    const { did } = show();
+    await open();
+    click("Remove…");
+    const remove = screen.getByRole("button", { name: "Remove the mail of example.com" });
+    expect(remove).toBeDisabled();
+    type("Type example.com to confirm", "example.com");
+    fireEvent.click(remove);
+    expect(await screen.findByText("No mail yet")).toBeVisible();
+    expect(did).toHaveBeenCalledWith("removeDomain", { domainId: "d1" });
+  });
+
+  it("changes nothing for those who may only look", async () => {
+    show({}, { canManage: false });
+    await open();
+    await screen.findByRole("list", { name: "Records for mail" });
+    expect(screen.getByText(/^Mail to all other addresses/)).toHaveTextContent("is refused.");
+    const names = screen.getAllByRole("button").map((b) => b.textContent);
+    expect(names.filter((n) => n !== "Copy")).toEqual(["All domains with mail"]);
+  });
+});
