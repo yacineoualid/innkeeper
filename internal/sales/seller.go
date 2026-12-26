@@ -76,25 +76,15 @@ func (c *checked) match(text string, re *regexp.Regexp, wrong string) string {
 
 // parseSeller checks a seller.
 func parseSeller(in *salesv1.Seller) (db.UpdateSellerParams, error) {
-	c, a := &checked{}, in.GetAddress()
+	c := &checked{}
+	name, trade, at := c.line("the legal name", in.GetLegalName(), 1, maxName), c.line("the name that people know", in.GetTradeName(), 0, maxName), c.postal(in.GetAddress())
 	out := db.UpdateSellerParams{
-		LegalName: c.line("the legal name", in.GetLegalName(), 1, maxName),
-		TradeName: c.line("the name that people know", in.GetTradeName(), 0, maxName),
-		Postcode:  c.line("the postcode", a.GetPostcode(), 0, 20),
-		City:      c.line("the city", a.GetCity(), 1, maxAddress),
-		Region:    c.line("the state or province", a.GetRegion(), 0, maxAddress),
-		Country: c.match(strings.ToUpper(strings.TrimSpace(a.GetCountry())), countryCode,
-			"choose a country"),
+		LegalName: name, TradeName: trade, AddressLines: at.lines, Postcode: at.postcode, City: at.city, Region: at.region, Country: at.country,
 		Phone:     c.match(strings.TrimSpace(in.GetPhone()), phone, "enter the phone number with digits, such as +33 1 23 45 67 89"),
 		TaxNumber: c.match(strings.ToUpper(strings.TrimSpace(in.GetTaxNumber())), taxNumber, "enter the tax number with letters, digits, spaces, dots, slashes and hyphens only"),
 
 		Registration: c.line("the registration", in.GetRegistration(), 0, maxName),
 		Currency:     strings.ToUpper(strings.TrimSpace(in.GetCurrency())),
-	}
-	for _, l := range a.GetLines() {
-		if l = c.line("a line of the address", l, 0, maxAddress); l != "" {
-			out.AddressLines = append(out.AddressLines, l)
-		}
 	}
 	if b := in.GetBank(); b.GetNumber() != "" || b.GetHolder() != "" || b.GetBankCode() != "" || b.GetBankName() != "" {
 		out.BankNumber = tight(b.GetNumber())
@@ -113,12 +103,6 @@ func parseSeller(in *salesv1.Seller) (db.UpdateSellerParams, error) {
 	}
 	if c.err != nil {
 		return out, c.err
-	}
-	if len(out.AddressLines) == 0 {
-		return out, invalid("enter the street with its number")
-	}
-	if len(out.AddressLines) > maxLines {
-		return out, invalid("the address has more than %d lines before the city: postcode, city and country have fields of their own", maxLines)
 	}
 	if _, ok := money.CurrencyOf(out.Currency); !ok {
 		return out, invalid("choose the currency that new prices begin with")

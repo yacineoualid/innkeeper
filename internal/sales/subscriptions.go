@@ -4,6 +4,7 @@ package sales
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"connectrpc.com/connect/v2"
@@ -19,6 +20,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/plans"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
+	"github.com/yacineoualid/innkeeper/internal/tax"
 )
 
 var (
@@ -40,7 +42,7 @@ func (s *Service) applyTo(ctx context.Context, tx pgx.Tx, q *db.Queries, a db.Ho
 }
 
 // subscriptions are what a customer has and had, or one of it.
-func subscriptions(ctx context.Context, q *db.Queries, customer, id uuid.UUID, prices bool) ([]*salesv1.Subscription, error) {
+func (s *Service) subscriptions(ctx context.Context, q *db.Queries, customer, id uuid.UUID, prices bool) ([]*salesv1.Subscription, error) {
 	rows, err := q.ListSubscriptions(ctx, db.ListSubscriptionsParams{CustomerID: customer, ID: id})
 	if err != nil {
 		return nil, err
@@ -60,6 +62,12 @@ func subscriptions(ctx context.Context, q *db.Queries, customer, id uuid.UUID, p
 		}
 		more[e.ProductID][plans.Kind(e.Kind)] = uint64(e.More) //nolint:gosec // more than zero, says the database
 	}
+	withTax := func(db.ListSubscriptionsRow, *salesv1.Subscription) error { return nil }
+	if prices {
+		if withTax, err = s.taxer(ctx, q, customer); err != nil {
+			return nil, err
+		}
+	}
 	out := make([]*salesv1.Subscription, len(rows))
 	for i, r := range rows {
 		m := &salesv1.Subscription{
@@ -74,6 +82,9 @@ func subscriptions(ctx context.Context, q *db.Queries, customer, id uuid.UUID, p
 					m.AgreedBy = *r.AgreedByName
 				}
 			}
+			if err := withTax(r, m); err != nil {
+				return nil, err
+			}
 		}
 		if r.ProjectID != nil {
 			m.ProjectId, m.ProjectName, m.ProjectRemoved = r.ProjectID.String(), *r.ProjectName, r.ProjectRemovedAt != nil
@@ -84,6 +95,45 @@ func subscriptions(ctx context.Context, q *db.Queries, customer, id uuid.UUID, p
 		out[i] = m
 	}
 	return out, nil
+}
+
+// taxer returns what writes to a subscription how it is taxed for a customer, and what they
+// pay with that. It writes nothing as long as nobody said who sells.
+func (s *Service) taxer(ctx context.Context, q *db.Queries, customer uuid.UUID) (func(db.ListSubscriptionsRow, *salesv1.Subscription) error, error) {
+	t, err := readTaxes(ctx, q)
+	if errors.Is(err, errNoSeller) {
+		return func(db.ListSubscriptionsRow, *salesv1.Subscription) error { return nil }, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	row, err := buyer(ctx, q, customer)
+	if err != nil {
+		return nil, err
+	}
+	var known *db.Buyer
+	if row != nil {
+		known = &row.Buyer
+	}
+	now := s.cfg.Now()
+	seller, buys := t.on(now), buyerOf(known)
+	return func(r db.ListSubscriptionsRow, m *salesv1.Subscription) error {
+		units := r.ProductPrice.Amount
+		if r.Subscription.AgreedAmount.Valid {
+			units = r.Subscription.AgreedAmount.Int64
+		}
+		price, err := money.New(units, r.ProductPrice.Currency)
+		if err != nil {
+			return err
+		}
+		d := tax.Decide(seller, buys, r.Product.ByHand, now)
+		pays, err := d.Price(price, r.ProductPrice.TaxIncluded)
+		if err != nil {
+			return err
+		}
+		m.Tax, m.Pays = taxMessage(d), taxedMessage(pays)
+		return nil
+	}, nil
 }
 
 // ListSubscriptions implements the SubscriptionService.
@@ -109,7 +159,7 @@ func (s *Service) ListSubscriptions(ctx context.Context, req *salesv1.ListSubscr
 	if err != nil {
 		return nil, s.fail(ctx, "see who may read prices", err)
 	}
-	out, err := subscriptions(ctx, q, id, uuid.Nil, prices)
+	out, err := s.subscriptions(ctx, q, id, uuid.Nil, prices)
 	if err != nil {
 		return nil, s.fail(ctx, "list what a customer has", err)
 	}
@@ -118,7 +168,7 @@ func (s *Service) ListSubscriptions(ctx context.Context, req *salesv1.ListSubscr
 
 // one is a subscription as the contract has it, after a change.
 func (s *Service) one(ctx context.Context, customer, id uuid.UUID) (*salesv1.Subscription, error) {
-	out, err := subscriptions(ctx, s.store.Queries(), customer, id, true)
+	out, err := s.subscriptions(ctx, s.store.Queries(), customer, id, true)
 	if err != nil {
 		return nil, s.fail(ctx, "read what a customer has", err)
 	}

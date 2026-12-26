@@ -23,6 +23,7 @@ import {
   limitName,
   type PlanDraft,
 } from "./plans.ts";
+import { rateText } from "./taxes.ts";
 
 /** The sections of the page about sales, in their order. */
 export const salesSections = [
@@ -131,9 +132,26 @@ export function extrasOf(draft: PlanDraft): { extras: Limit[] } | { error: strin
   return { extras };
 }
 
-/** What a customer pays for something, such as "€4.00 a month, with tax". */
-export function paysText({ price, agreed }: Pick<Subscription, "price" | "agreed">): string {
-  return price ? priceText(agreed ? { ...price, amount: agreed } : price) : "";
+/**
+ * What a customer pays for something, such as "€4.00 a month, with €0.64 VAT (19%)". As long
+ * as nobody said who sells, it is the price as it is: "€4.00 a month, with tax".
+ */
+export function paysText({
+  price,
+  agreed,
+  tax,
+  pays,
+}: Pick<Subscription, "price" | "agreed" | "tax" | "pays">): string {
+  if (!price) return "";
+  if (!tax || !pays?.gross || pays.gross.units === 0n) {
+    return priceText(agreed ? { ...price, amount: agreed } : price);
+  }
+  const after = periods.find((p) => p.value === price.period)?.after ?? "";
+  const part =
+    pays.tax && pays.tax.units > 0n
+      ? `with ${moneyText(pays.tax)} ${tax.name} (${rateText(tax.rate)})`
+      : "without tax";
+  return `${moneyText(pays.gross)} ${after}, ${part}`;
 }
 
 /** A price as a form has it. */

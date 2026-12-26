@@ -30,6 +30,8 @@ export const Permission = {
   SalesManage: "sales.manage",
   /** What a customer has to pay: its owners have it for their own. */
   BillingRead: "billing.read",
+  /** What a customer's bills will say. */
+  BillingManage: "billing.manage",
   /** Who is in a customer, and who is a guest in a project. */
   PeopleRead: "people.read",
   PeopleManage: "people.manage",

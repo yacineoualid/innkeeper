@@ -14,6 +14,7 @@ import { Looks } from "../people/Looks.tsx";
 import { People } from "../people/People.tsx";
 import { PlanChoice, usePlanChoice } from "../plans/PlanChoice.tsx";
 import { useStepUp } from "../StepUp.tsx";
+import { CustomerBuyer } from "../sales/CustomerBuyer.tsx";
 import { CustomerProducts } from "../sales/CustomerProducts.tsx";
 import { CustomerTerms } from "../sales/CustomerTerms.tsx";
 import { LookAs } from "./LookAs.tsx";
@@ -75,6 +76,7 @@ export function CustomerPage({
         onChange={refetch}
       />
       <CustomerProducts customer={customer} />
+      <CustomerBuyer customer={customer} />
       <CustomerTerms customer={customer} />
       <Places customer={customer} canManage={canManage} />
       <LookAs customer={customer} />

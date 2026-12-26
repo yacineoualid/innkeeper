@@ -37,6 +37,7 @@ export * from "./gen/innkeeper/notice/v1/notice_pb.ts";
 export * from "./gen/innkeeper/options/v1/options_pb.ts";
 export * from "./gen/innkeeper/plan/v1/plan_pb.ts";
 export * from "./gen/innkeeper/quota/v1/quota_pb.ts";
+export * from "./gen/innkeeper/sales/v1/buyers_pb.ts";
 export * from "./gen/innkeeper/sales/v1/money_pb.ts";
 export * from "./gen/innkeeper/sales/v1/products_pb.ts";
 export * from "./gen/innkeeper/sales/v1/seller_pb.ts";

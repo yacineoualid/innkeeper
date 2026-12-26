@@ -9,6 +9,7 @@ import "innkeeper/options/v1/options.proto";
 import "innkeeper/plan/v1/plan.proto";
 import "innkeeper/sales/v1/money.proto";
 import "innkeeper/sales/v1/products.proto";
+import "innkeeper/sales/v1/taxes.proto";
 
 // SubscriptionService is about what customers have: which products, since when and at
 // which price (ADR-0045, decisions 14 to 17). Nobody is billed for them yet.
@@ -64,6 +65,10 @@ message Subscription {
   google.protobuf.Timestamp started_at = 14;
   // Unset for one that goes on.
   google.protobuf.Timestamp ended_at = 15;
+  // How it is taxed for this customer, and what they pay with that. Unset for those who may
+  // not see the price, and as long as the seller is not known.
+  Tax tax = 16;
+  TaxedAmount pays = 17;
 }
 
 message ListSubscriptionsRequest {
