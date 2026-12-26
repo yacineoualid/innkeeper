@@ -2910,9 +2910,22 @@ test("sends the projects' mail through the relay", async () => {
   systemCheck("post-relay", account, uid, moved.domain);
   await openProject("Email");
   await page.getByRole("button", { name: `Open ${moved.domain}` }).click();
-  await expect(
-    page.getByText(/a:host1\.example\.com include:relay\.innkeeper\.test/),
-  ).toBeVisible();
+  const spf = page
+    .getByRole("list", { name: "Records for mail", exact: true })
+    .getByRole("listitem")
+    .filter({ hasText: "Who may send (SPF)" });
+  // Its DNS went back to another provider, or is here still.
+  const value = spf.getByLabel(/ of the TXT record/).last();
+  const add = spf.getByRole("button", { name: "Add what is missing" });
+  await expect(value.or(add)).toBeVisible();
+  if (await add.isVisible()) {
+    await add.click();
+    await expect(spf.getByText("Found", { exact: true })).toBeVisible({ timeout: 60_000 });
+    const want = '"v=spf1 mx a:host1.example.com include:relay.innkeeper.test -all"';
+    systemCheck("dns-answers", account, uid, moved.domain, "TXT", want);
+  } else {
+    await expect(value).toHaveValue(/a:host1\.example\.com include:relay\.innkeeper\.test/);
+  }
 
   await page.goto("/console/settings");
   await page.getByRole("button", { name: "Change Email" }).click();

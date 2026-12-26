@@ -473,7 +473,7 @@ describe("Email", () => {
     const list = await screen.findByRole("list", { name: "Records for mail" });
     expect(list).toHaveTextContent("A record of your own is in its place: TXT v=spf1 mx -all.");
     expect(list).toHaveTextContent("Others see it once example.com leads here.");
-    fireEvent.click(screen.getByRole("button", { name: "Add this server to it" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add what is missing" }));
     await waitFor(() =>
       expect(did).toHaveBeenCalledWith("records", { domainId: "d1", mx: false, spf: true }),
     );

@@ -265,7 +265,7 @@ function RecordItem({
           {r.found.length > 0 && (
             <p className="text-fg-muted">
               Others find <span className="font-mono text-xs break-all">{r.found.join(", ")}</span>
-              {isSpf ? ", which does not let this server send." : "."}
+              {isSpf ? ", which does not let all mail from here go out." : "."}
             </p>
           )}
           {zone && r.byItself && (
@@ -285,7 +285,7 @@ function RecordItem({
               {isSpf && onAddSpf && (
                 <div>
                   <Button busy={busy} onClick={onAddSpf}>
-                    Add this server to it
+                    Add what is missing
                   </Button>
                 </div>
               )}
