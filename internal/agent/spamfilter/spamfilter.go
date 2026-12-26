@@ -219,7 +219,8 @@ Group=` + user + `
 RuntimeDirectory=` + lay.store + `
 RuntimeDirectoryMode=0750
 ReadWritePaths=/var/lib/` + lay.store + `
-ExecStart=/usr/bin/redis-server --port 0 --unixsocket ` + socket + ` --unixsocketperm 770 --dir /var/lib/` + lay.store + ` --save "900 1" --maxmemory 64mb --maxmemory-policy volatile-ttl --daemonize no --logfile "" --loglevel warning --databases 1
+# By way of a program that has no domain of its own in SELinux, as Redis has.
+ExecStart=/usr/bin/setpriv --nnp /usr/bin/redis-server --port 0 --unixsocket ` + socket + ` --unixsocketperm 770 --dir /var/lib/` + lay.store + ` --save "900 1" --maxmemory 64mb --maxmemory-policy volatile-ttl --daemonize no --logfile "" --loglevel warning --databases 1
 Restart=always
 RestartSec=1s
 NoNewPrivileges=yes
