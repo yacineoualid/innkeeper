@@ -5,16 +5,21 @@ package agent
 import (
 	"context"
 	"errors"
+	"io/fs"
+	"log/slog"
 	"net"
 	"net/netip"
+	"os"
 	"slices"
 	"strings"
 	"sync"
 	"time"
 
+	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
+	"github.com/yacineoualid/innkeeper/internal/agent/sysfile"
 	"github.com/yacineoualid/innkeeper/internal/hosting/post"
 )
 
@@ -32,6 +37,9 @@ const (
 	maxAsked = 4
 )
 
+// listsFile has what the lists said, in the agent's state directory.
+const listsFile = "mail-lists.json"
+
 // finder looks up addresses; *net.Resolver is one.
 type finder interface {
 	LookupNetIP(ctx context.Context, network, host string) ([]netip.Addr, error)
@@ -46,9 +54,42 @@ type listings struct {
 	now       func() time.Time
 	// changed is called when there is something else to say.
 	changed func()
+	// file keeps the answers for the agent's next start. Without them, an address would
+	// be on no list until they are asked again, and people would read that all is well.
+	// Empty in tests that need none.
+	file string
 
 	mu    sync.Mutex
 	found []*agentv1.MailListing
+}
+
+// load reads what the lists said before the agent's start.
+func (l *listings) load() {
+	b, err := os.ReadFile(l.file)
+	r := &agentv1.MailServerReport{}
+	if err == nil {
+		err = protojson.UnmarshalOptions{DiscardUnknown: true}.Unmarshal(b, r)
+	}
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		slog.Error("cannot read what the lists of senders of spam said", "error", err)
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.found = slices.DeleteFunc(r.GetLists(), func(o *agentv1.MailListing) bool { return l.now().Sub(o.GetAt().AsTime()) >= listsBelieved })
+}
+
+// save writes it down. The caller holds l.mu.
+func (l *listings) save() {
+	if l.file == "" {
+		return
+	}
+	b, err := protojson.Marshal(&agentv1.MailServerReport{Lists: l.found})
+	if err == nil {
+		err = sysfile.Write(l.file, b, 0o600)
+	}
+	if err != nil {
+		slog.Error("cannot write down what the lists of senders of spam said", "error", err)
+	}
 }
 
 func (l *listings) report() []*agentv1.MailListing {
@@ -85,6 +126,7 @@ func (l *listings) look(ctx context.Context, host string) bool {
 		return a.GetList() == b.GetList() && a.GetAddress() == b.GetAddress() && a.GetState() == b.GetState()
 	})
 	l.found = found
+	l.save()
 	l.mu.Unlock()
 	if !same {
 		l.changed()
@@ -148,24 +190,35 @@ func askList(ctx context.Context, dns finder, list string, a netip.Addr) agentv1
 }
 
 // run asks now and then, until ctx ends. sends returns the server's name, or nothing
-// if no mail goes out directly.
-func (l *listings) run(ctx context.Context, sends func() string) {
+// if no mail goes out directly, and whether that is known: just after its start, the agent
+// may not have heard yet what it should do.
+func (l *listings) run(ctx context.Context, sends func() (host string, known bool)) {
 	for wait := listsFirst; ; {
 		if sleep(ctx, wait); ctx.Err() != nil {
 			return
 		}
-		if wait = listsEvery; !l.look(ctx, sends()) {
-			wait = listsAgain
-		}
+		wait = l.turn(ctx, sends)
 	}
 }
 
-// sendsAs is the name from which the node's mail goes to others; nothing if it goes out
-// by a relay, or if no domain has mail.
-func (m *mail) sendsAs() string {
+// turn asks once, and returns how long to wait until the next time.
+func (l *listings) turn(ctx context.Context, sends func() (host string, known bool)) time.Duration {
+	host, known := sends()
+	switch {
+	case !known:
+		return listsFirst
+	case l.look(ctx, host):
+		return listsEvery
+	}
+	return listsAgain
+}
+
+// sendsAs is the name from which the node's mail goes to others, or nothing if it goes out
+// by a relay. It is not known if no domain has mail, or the agent has not heard yet.
+func (m *mail) sendsAs() (host string, known bool) {
 	s, ok := m.settings()
 	if !ok || s.Relay != nil {
-		return ""
+		return "", ok
 	}
-	return strings.TrimSuffix(s.Host, ".")
+	return strings.TrimSuffix(s.Host, "."), true
 }
