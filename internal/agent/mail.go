@@ -105,7 +105,8 @@ func newMail(stateDir string) *mail {
 	m.queue, m.readJournal, m.reading = postfixQueue{}, readMailJournal, make(chan struct{}, 1)
 	m.reportsDir, m.names = mailreport.Dir, net.DefaultResolver.LookupAddr
 	m.look.changed, m.senders.changed, m.senders.whose = m.again, m.again, m.whose
-	m.lists = &listings{dns: func(ctx context.Context) finder { return filter.Resolver(ctx) }, addresses: ownAddresses, now: time.Now, changed: m.again}
+	m.lists = &listings{dns: func(ctx context.Context) finder { return filter.Resolver(ctx) }, addresses: ownAddresses, now: time.Now, changed: m.again, file: filepath.Join(stateDir, listsFile)}
+	m.lists.load()
 	return m
 }
 
