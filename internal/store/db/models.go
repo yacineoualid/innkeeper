@@ -800,6 +800,20 @@ type Zone struct {
 	LookedAt     *time.Time
 }
 
+type ZoneChallenge struct {
+	NodeID    uuid.UUID
+	ZoneID    uuid.UUID
+	Name      string
+	Value     string
+	CreatedAt time.Time
+}
+
+type ZoneSite struct {
+	ZoneID uuid.UUID
+	Name   string
+	SiteID uuid.UUID
+}
+
 type ZoneVersion struct {
 	ZoneID      uuid.UUID
 	Number      int32

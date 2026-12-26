@@ -37,14 +37,26 @@ function useUpdates() {
 export function Updates({ canManage }: { canManage: boolean }) {
   const transport = useTransport();
   const queryClient = useQueryClient();
-  const { data, error, isPending } = useUpdates();
+  const { data, error, isPending, refetch } = useUpdates();
   const [busy, setBusy] = useState("");
   const [problem, setProblem] = useState<string>();
-  // Nothing is lost here by loading the new version's page.
+  // Nothing is lost here by loading the new version's page. But not while the
+  // update goes on: the installer starts the edge again after the control plane,
+  // and a page that is loaded at that moment stays empty.
   const outdated = useOutdated();
+  const going = goesOn(data?.updates?.run);
+  const away = error !== null;
   useEffect(() => {
-    if (outdated) window.location.reload();
-  }, [outdated]);
+    if (!outdated || going || away) return;
+    let gone = false;
+    // What is here may be from before the update began.
+    void refetch().then(({ data }) => {
+      if (!gone && data && !goesOn(data.updates?.run)) window.location.reload();
+    });
+    return () => {
+      gone = true;
+    };
+  }, [outdated, going, away, refetch]);
   if (isPending) return <p className="text-fg-muted">Loading…</p>;
   const u = data?.updates;
   if (!u) return <Notice tone="danger">{errorMessage(error)}</Notice>;

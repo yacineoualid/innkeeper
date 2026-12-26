@@ -105,6 +105,8 @@ let pgPassword = "";
 // app that listens on every address; a PHP worker; and two scheduled jobs.
 // process.sh writes their programs. server.sh pebble points the domain at
 // the server.
+// A domain that comes from another provider, with a site, in the made-up DNS of dns.sh.
+const moved = { domain: "moved.iktest", site: "moved" };
 const app = { name: "api", site: "app", domain: "app.innkeeper.test", prefix: "/api" };
 const pythonApp = "open";
 const processFolder = "apps/check";
@@ -2172,6 +2174,147 @@ test("installs Laravel from the catalogue, with its queue worker and scheduler",
       ...[account, uid, lara.name, press.name, victim.account, other],
     );
   }
+});
+
+test("takes a domain's DNS over from another provider", async () => {
+  test.skip(!canCheckSystem || siteState !== "Ready", "IK_SYSTEM_CHECK is not set, or no edge");
+  test.setTimeout(10 * 60_000);
+  systemCheck("dns-world", account, uid);
+  await page.goto("/console/settings");
+  await page.getByRole("button", { name: "Change Server identity" }).click();
+  await page.getByRole("radio", { name: "This installation" }).check();
+  await page.getByLabel("Name servers").fill("ns1.host.iktest, ns2.host.iktest");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("Saved.")).toBeVisible();
+
+  await openProject("Domains");
+  await page.getByRole("button", { name: "Add a domain" }).click();
+  await page.getByLabel("Domain", { exact: true }).fill(moved.domain);
+  await page.getByRole("button", { name: "Look for its records" }).click();
+  const found = page.getByRole("region", { name: `Records of ${moved.domain}` });
+  await expect(found.getByText("ns1.old.iktest, ns2.old.iktest")).toBeVisible({ timeout: 40_000 });
+  for (const [name, value] of [
+    [moved.domain, "10 mail.moved.iktest"],
+    ["www.moved.iktest", "moved.iktest"],
+    ["_dmarc.moved.iktest", "v=DMARC1; p=reject"],
+    ["mail.moved.iktest", ""],
+  ] as const) {
+    await expect(
+      found.getByRole("row", { name: new RegExp(`^${name.replaceAll(".", "\\.")} .*${value}`) }),
+    ).not.toHaveCount(0);
+  }
+  await found.getByRole("button", { name: "Add moved.iktest with 6 records" }).click();
+  await expect(page.getByRole("heading", { name: moved.domain, exact: true })).toBeVisible();
+  // The agent installs PowerDNS with the first one.
+  const state = page.getByRole("heading", { name: moved.domain, exact: true }).locator("..");
+  await expect(state.getByText("Ready", { exact: true })).toBeVisible({ timeout: 4 * 60_000 });
+  await expect(state.getByText("Not used yet", { exact: true })).toBeVisible({ timeout: 90_000 });
+  systemCheck("dns-answers", account, uid, moved.domain, "MX", "10 mail.moved.iktest.");
+  systemCheck(
+    "dns-answers",
+    account,
+    uid,
+    moved.domain,
+    "NS",
+    "ns1.host.iktest.",
+    "ns2.host.iktest.",
+  );
+
+  systemCheck("dns-lead", account, uid, moved.domain, "here");
+  // Within five seconds, the registry is not asked again.
+  await expect(async () => {
+    await page.getByRole("button", { name: "Look again" }).click();
+    await expect(page.getByRole("heading", { name: "This domain leads here" })).toBeVisible({
+      timeout: 3_000,
+    });
+  }).toPass({ timeout: 60_000 });
+});
+
+test("changes the domain's records, and brings an earlier version back", async () => {
+  test.skip(!canCheckSystem || siteState !== "Ready", "IK_SYSTEM_CHECK is not set, or no edge");
+  const records = card("Records");
+  await records.getByRole("button", { name: "Add a record" }).click();
+  const form = page.getByRole("dialog", { name: "Add a record" });
+  await form.getByLabel("Type").selectOption("TXT");
+  await form.getByLabel("Name", { exact: true }).fill("note.moved.iktest");
+  await form.getByLabel("Text", { exact: true }).fill('says "hello"; twice \\ ü');
+  await form.getByRole("button", { name: "Add", exact: true }).click();
+  await records.getByRole("button", { name: "Remove TXT _dmarc.moved.iktest" }).click();
+  const changes = records.getByRole("region", { name: "Changes" });
+  await expect(changes).toContainText("2 changes are not saved yet");
+  await changes.getByRole("button", { name: "Save" }).click();
+  await expect(changes).toHaveCount(0);
+  const note = '"says \\"hello\\"; twice \\\\ \\195\\188"';
+  systemCheck("dns-answers", account, uid, "note.moved.iktest", "TXT", note);
+  systemCheck("dns-answers", account, uid, "_dmarc.moved.iktest", "TXT", "none");
+
+  await records.getByRole("button", { name: "History" }).click();
+  await page.getByRole("button", { name: "Compare version 1" }).click();
+  await page.getByRole("button", { name: "Bring version 1 back" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  systemCheck("dns-answers", account, uid, "note.moved.iktest", "TXT", "none");
+  systemCheck("dns-answers", account, uid, "_dmarc.moved.iktest", "TXT", '"v=DMARC1; p=reject"');
+});
+
+test("gives sites their DNS records, and one certificate for all names below", async () => {
+  test.skip(!canCheckSystem || siteState !== "Ready", "IK_SYSTEM_CHECK is not set, or no edge");
+  test.setTimeout(8 * 60_000);
+  await openSection("Sites");
+  const create = page.getByRole("form", { name: "New site" });
+  await create.getByLabel("Site name").fill(moved.site);
+  await create.getByLabel("Domain", { exact: true }).fill(moved.domain);
+  await create.getByRole("button", { name: "Create site" }).click();
+  const item = siteItem(moved.site);
+  await expect(item.getByText("Ready", { exact: true })).toBeVisible({ timeout: 90_000 });
+  // Both names have records from the old provider, which stay until somebody says so.
+  await openSection("Domains");
+  const records = card("Records");
+  await records.getByRole("button", { name: `Lead ${moved.domain} here` }).click();
+  await records
+    .getByRole("region", { name: "Changes" })
+    .getByRole("button", { name: "Save" })
+    .click();
+  await expect(records.getByRole("list", { name: "Records added for sites" })).toContainText(
+    `${moved.domain}A 192.0.2.10for the site ${moved.site} of ${account}`,
+  );
+  systemCheck("dns-answers", account, uid, moved.domain, "A", "192.0.2.10");
+  systemCheck("dns-certificate", account, uid, moved.domain, moved.domain, "This site is ready");
+
+  await openSection("Sites");
+  await item.getByLabel(`Add a domain to ${moved.site}`).fill("*.moved.iktest");
+  await item.getByRole("button", { name: "Add domain" }).click();
+  const domains = item.getByRole("list", { name: `Domains of ${moved.site}` });
+  await expect(domains.getByText("*.moved.iktest", { exact: true })).toBeVisible();
+  systemCheck("dns-answers", account, uid, "any.moved.iktest", "A", "192.0.2.10");
+  systemCheck(
+    "dns-certificate",
+    ...[account, uid, "any.moved.iktest", "*.moved.iktest", "This site is ready"],
+  );
+  await expect(domains.getByText(/^Certificate until/).last()).toBeVisible({ timeout: 90_000 });
+});
+
+test("keeps the name server from floods and from the project, and mends it", async () => {
+  test.skip(!canCheckSystem || siteState !== "Ready", "IK_SYSTEM_CHECK is not set, or no edge");
+  test.setTimeout(8 * 60_000);
+  systemCheck("dns-attacks", account, uid, moved.domain);
+  systemCheck("dns-flood", account, uid, moved.domain);
+  systemCheck("dns-lost", account, uid, moved.domain);
+
+  // Without the domain, nobody finds it here, and nothing listens for it.
+  await openSection("Sites");
+  await siteItem(moved.site)
+    .getByRole("button", { name: `Remove ${moved.site}`, exact: true })
+    .click();
+  await expect(siteItem(moved.site)).toHaveCount(0);
+  await openSection("Domains");
+  await expect(page.getByText("moved.iktest leads here.")).toBeVisible();
+  await page.getByRole("button", { name: "Remove…" }).click();
+  await confirmed(
+    page,
+    () => page.getByRole("button", { name: `Remove ${moved.domain}` }).click(),
+    page.getByText("No domains yet"),
+  );
+  systemCheck("dns-end", account, uid);
 });
 
 test("takes the projects back from the customers, who lose them at once", async () => {

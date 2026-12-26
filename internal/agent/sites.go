@@ -345,8 +345,8 @@ func siteOf(obj *agentv1.DesiredObject) (*agentv1.SiteSpec, *Result) {
 		prefixes[r.GetPrefix()] = true
 	}
 	for _, d := range spec.GetDomains() {
-		// CleanHost, not CleanDomain: the site's preview is one of its hosts.
-		if n, err := site.CleanHost(d.GetName()); err != nil || n != d.GetName() {
+		// CleanName, not CleanDomain: the site's preview is one of its hosts.
+		if n, err := site.CleanName(d.GetName()); err != nil || n != d.GetName() {
 			return bad(fmt.Sprintf("domain %q is not valid", d.GetName()))
 		}
 	}

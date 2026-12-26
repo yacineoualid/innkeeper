@@ -195,7 +195,12 @@ func (h zoneHandler) GetZone(ctx context.Context, req *hostingv1.GetZoneRequest)
 	if err != nil {
 		return nil, err
 	}
-	return &hostingv1.GetZoneResponse{Zone: z, Records: recordMessages(records)}, nil
+	out := &hostingv1.GetZoneResponse{Zone: z, Records: recordMessages(records)}
+	p, _ := auth.PrincipalFrom(ctx)
+	if err := h.addSites(ctx, out, id, z.GetName(), records, p.Can(auth.PermHostingRead)); err != nil {
+		return nil, h.s.fail(ctx, "read a zone's sites", err)
+	}
+	return out, nil
 }
 
 // version returns the records of a zone's version.
@@ -267,6 +272,13 @@ func (h zoneHandler) CreateZone(ctx context.Context, req *hostingv1.CreateZoneRe
 		if err := q.InsertZoneVersion(ctx, db.InsertZoneVersionParams{
 			ZoneID: created.ID, Number: 1, Records: stored, Added: int32(len(records)), CreatedBy: &p.UserID, Now: now, //nolint:gosec // at most 1000
 		}); err != nil {
+			return err
+		}
+		if _, err := putZoneSites(ctx, q, created.ID, name, records); err != nil {
+			return err
+		}
+		// Names that were in a zone above are in this one now.
+		if err := s.refreshZonesAbove(ctx, tx, q, name); err != nil {
 			return err
 		}
 		if _, err := audit.Append(ctx, q, now, audit.Event{
@@ -435,6 +447,9 @@ func (s *Service) saveVersion(ctx context.Context, tx pgx.Tx, q *db.Queries, z d
 	}); err != nil {
 		return err
 	}
+	if _, err := putZoneSites(ctx, q, z.ID, z.Name, records); err != nil {
+		return err
+	}
 	if _, err := q.ChangeZone(ctx, db.ChangeZoneParams{ID: z.ID, Version: number, Serial: serialAt(now), Now: now}); err != nil {
 		return err
 	}
@@ -520,10 +535,16 @@ func (h zoneHandler) RemoveZone(ctx context.Context, req *hostingv1.RemoveZoneRe
 		if _, err := q.RemoveZone(ctx, db.RemoveZoneParams{ID: id, Now: now}); err != nil {
 			return err
 		}
+		if err := s.refreshZonesAbove(ctx, tx, q, z.Name); err != nil {
+			return err
+		}
 		if _, err := audit.Append(ctx, q, now, audit.Event{
 			Action: audit.ActionZoneRemoved, ActorUserID: &p.UserID, ActorIP: &ip, TargetType: "zone", TargetID: id.String(),
 			Details: map[string]string{"name": z.Name, "project": a.Name},
 		}); err != nil {
+			return err
+		}
+		if err := s.events.Publish(ctx, tx, jobs.Event{Type: EventZoneLeads, Subject: id.String()}); err != nil {
 			return err
 		}
 		return s.events.Publish(ctx, tx, jobs.Event{Type: EventZoneChanged, Subject: id.String()})
@@ -639,6 +660,22 @@ func (s *Service) placeZone(ctx context.Context, q *db.Queries, node uuid.UUID, 
 	if err != nil {
 		return false, err
 	}
+	names, err := q.ZoneSites(ctx, id)
+	if err != nil {
+		return false, err
+	}
+	for _, n := range names {
+		records = append(records, about.leadHere(z.Name, n.Name)...)
+	}
+	wanted, err := q.ZoneChallenges(ctx, id)
+	if err != nil {
+		return false, err
+	}
+	for _, c := range wanted {
+		if name, ok := zone.Relative(z.Name, c.Name); ok {
+			records = append(records, zone.Record{Name: name, Type: "TXT", TTL: zone.MinTTL, Data: c.Value})
+		}
+	}
 	want, generation := about.spec(z.Name, records, z.Serial), z.Generation
 	if placed {
 		have := &agentv1.DesiredObject{}
@@ -688,11 +725,7 @@ func (n nameServers) glue(domain string, records []zone.Record) []zone.Record {
 			continue
 		}
 		for _, a := range n.addresses {
-			typ := "AAAA"
-			if a.Is4() {
-				typ = "A"
-			}
-			out = append(out, zone.Record{Name: in, Type: typ, TTL: zone.DefaultTTL, Data: a.String()})
+			out = append(out, zone.Record{Name: in, Type: addressType(a), TTL: zone.DefaultTTL, Data: a.String()})
 		}
 	}
 	return out

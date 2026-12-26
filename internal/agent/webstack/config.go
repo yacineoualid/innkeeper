@@ -8,6 +8,8 @@ import (
 	"path"
 	"strconv"
 	"strings"
+
+	"github.com/yacineoualid/innkeeper/internal/hosting/site"
 )
 
 // header starts every file Innkeeper writes for Apache.
@@ -199,6 +201,29 @@ var htaccessDirectives = []string{
 // links by the nosymfollow view, programs and includes by leaving their
 // modules out.
 const htaccessOptions = "ExecCGI,FollowSymLinks,Includes,IncludesNOEXEC,Indexes,MultiViews,SymLinksIfOwnerMatch"
+
+// vhostConfs are a PHP site's virtual hosts, by the names of their files. Names
+// for all below a domain have one each: Apache takes the first host that fits, in
+// the order of the files, and must not give a name of its own that somebody has
+// to whoever has all names around it. The names begin with "~", which sorts after
+// all letters, and those with more dots come first.
+func vhostConfs(st Site, logDir string) map[string]string {
+	file := st.Account + "-" + st.Name
+	out, own := map[string]string{}, st
+	own.Hosts = nil
+	for _, h := range st.Hosts {
+		domain, below := site.AllBelow(h)
+		if !below {
+			own.Hosts = append(own.Hosts, h)
+			continue
+		}
+		w := st
+		w.Hosts = []string{"all." + domain + ".innkeeper.invalid", h}
+		out[fmt.Sprintf("~%03d-%s-%s.conf", 999-strings.Count(domain, "."), file, domain)] = vhostConf(w, logDir)
+	}
+	out[file+".conf"] = vhostConf(own, logDir)
+	return out
+}
 
 // vhostConf is a PHP site's virtual host. Whatever its .htaccess files
 // do, PHP gets a script inside the site's own document root, and the

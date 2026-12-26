@@ -28,6 +28,10 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
 
+// EventProjectMoved is published when a project belongs to another customer, or to
+// the host. Its subject is the project's ID.
+const EventProjectMoved = "customers.project_moved"
+
 // Publisher adds events to a transaction; *jobs.Runner is one.
 type Publisher interface {
 	Publish(ctx context.Context, tx pgx.Tx, e jobs.Event) error
@@ -240,7 +244,7 @@ func (s *Service) MoveProject(ctx context.Context, req *customerv1.MoveProjectRe
 	if err != nil {
 		return nil, errNoProject
 	}
-	err = s.store.Tx(ctx, func(q *db.Queries) error {
+	err = s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
 		// The customer first, as RemoveCustomer has it.
 		var to *uuid.UUID
 		details := map[string]string{}
@@ -280,7 +284,13 @@ func (s *Service) MoveProject(ctx context.Context, req *customerv1.MoveProjectRe
 		if err := q.RevokeProjectInvitations(ctx, db.RevokeProjectInvitationsParams{AccountID: &a.ID, Now: now}); err != nil {
 			return err
 		}
-		return s.record(ctx, q, by, audit.ActionProjectMoved, "hosting_account", a.ID, details)
+		if err := s.record(ctx, q, by, audit.ActionProjectMoved, "hosting_account", a.ID, details); err != nil {
+			return err
+		}
+		if s.cfg.Events == nil {
+			return nil
+		}
+		return s.cfg.Events.Publish(ctx, tx, jobs.Event{Type: EventProjectMoved, Subject: a.ID.String()})
 	})
 	if err != nil {
 		return nil, s.fail(ctx, "move a project", err)

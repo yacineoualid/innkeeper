@@ -1163,9 +1163,14 @@ func (x *GetZoneRequest) GetZoneId() string {
 }
 
 type GetZoneResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Zone          *Zone                  `protobuf:"bytes,1,opt,name=zone,proto3" json:"zone,omitempty"`
-	Records       []*Record              `protobuf:"bytes,2,rep,name=records,proto3" json:"records,omitempty"`
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Zone    *Zone                  `protobuf:"bytes,1,opt,name=zone,proto3" json:"zone,omitempty"`
+	Records []*Record              `protobuf:"bytes,2,rep,name=records,proto3" json:"records,omitempty"`
+	// Records that Innkeeper adds by itself, for the sites whose domains are in the
+	// zone. They follow the sites, and are in no version.
+	SiteRecords []*SiteRecord `protobuf:"bytes,3,rep,name=site_records,json=siteRecords,proto3" json:"site_records,omitempty"`
+	// Sites whose names lead elsewhere, by a record of the zone.
+	Elsewhere     []*SiteElsewhere `protobuf:"bytes,4,rep,name=elsewhere,proto3" json:"elsewhere,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1214,6 +1219,137 @@ func (x *GetZoneResponse) GetRecords() []*Record {
 	return nil
 }
 
+func (x *GetZoneResponse) GetSiteRecords() []*SiteRecord {
+	if x != nil {
+		return x.SiteRecords
+	}
+	return nil
+}
+
+func (x *GetZoneResponse) GetElsewhere() []*SiteElsewhere {
+	if x != nil {
+		return x.Elsewhere
+	}
+	return nil
+}
+
+// SiteRecord is a record that leads to a site here.
+type SiteRecord struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Record *Record                `protobuf:"bytes,1,opt,name=record,proto3" json:"record,omitempty"`
+	// The names of the site and of its project. A site in the host's zone can be
+	// somebody else's: then both are empty for a customer's people.
+	Site          string `protobuf:"bytes,2,opt,name=site,proto3" json:"site,omitempty"`
+	Project       string `protobuf:"bytes,3,opt,name=project,proto3" json:"project,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SiteRecord) Reset() {
+	*x = SiteRecord{}
+	mi := &file_innkeeper_hosting_v1_zones_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SiteRecord) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SiteRecord) ProtoMessage() {}
+
+func (x *SiteRecord) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_hosting_v1_zones_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SiteRecord.ProtoReflect.Descriptor instead.
+func (*SiteRecord) Descriptor() ([]byte, []int) {
+	return file_innkeeper_hosting_v1_zones_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *SiteRecord) GetRecord() *Record {
+	if x != nil {
+		return x.Record
+	}
+	return nil
+}
+
+func (x *SiteRecord) GetSite() string {
+	if x != nil {
+		return x.Site
+	}
+	return ""
+}
+
+func (x *SiteRecord) GetProject() string {
+	if x != nil {
+		return x.Project
+	}
+	return ""
+}
+
+// SiteElsewhere is a site's name that a record of the zone leads elsewhere.
+type SiteElsewhere struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// As in Record.
+	Name          string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Site          string `protobuf:"bytes,2,opt,name=site,proto3" json:"site,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SiteElsewhere) Reset() {
+	*x = SiteElsewhere{}
+	mi := &file_innkeeper_hosting_v1_zones_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SiteElsewhere) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SiteElsewhere) ProtoMessage() {}
+
+func (x *SiteElsewhere) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_hosting_v1_zones_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SiteElsewhere.ProtoReflect.Descriptor instead.
+func (*SiteElsewhere) Descriptor() ([]byte, []int) {
+	return file_innkeeper_hosting_v1_zones_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *SiteElsewhere) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *SiteElsewhere) GetSite() string {
+	if x != nil {
+		return x.Site
+	}
+	return ""
+}
+
 type CreateZoneRequest struct {
 	state     protoimpl.MessageState `protogen:"open.v1"`
 	ProjectId string                 `protobuf:"bytes,1,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
@@ -1228,7 +1364,7 @@ type CreateZoneRequest struct {
 
 func (x *CreateZoneRequest) Reset() {
 	*x = CreateZoneRequest{}
-	mi := &file_innkeeper_hosting_v1_zones_proto_msgTypes[17]
+	mi := &file_innkeeper_hosting_v1_zones_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1240,7 +1376,7 @@ func (x *CreateZoneRequest) String() string {
 func (*CreateZoneRequest) ProtoMessage() {}
 
 func (x *CreateZoneRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_zones_proto_msgTypes[17]
+	mi := &file_innkeeper_hosting_v1_zones_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1253,7 +1389,7 @@ func (x *CreateZoneRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateZoneRequest.ProtoReflect.Descriptor instead.
 func (*CreateZoneRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_zones_proto_rawDescGZIP(), []int{17}
+	return file_innkeeper_hosting_v1_zones_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *CreateZoneRequest) GetProjectId() string {
@@ -1293,7 +1429,7 @@ type CreateZoneResponse struct {
 
 func (x *CreateZoneResponse) Reset() {
 	*x = CreateZoneResponse{}
-	mi := &file_innkeeper_hosting_v1_zones_proto_msgTypes[18]
+	mi := &file_innkeeper_hosting_v1_zones_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1305,7 +1441,7 @@ func (x *CreateZoneResponse) String() string {
 func (*CreateZoneResponse) ProtoMessage() {}
 
 func (x *CreateZoneResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_zones_proto_msgTypes[18]
+	mi := &file_innkeeper_hosting_v1_zones_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1318,7 +1454,7 @@ func (x *CreateZoneResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateZoneResponse.ProtoReflect.Descriptor instead.
 func (*CreateZoneResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_zones_proto_rawDescGZIP(), []int{18}
+	return file_innkeeper_hosting_v1_zones_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *CreateZoneResponse) GetZone() *Zone {
@@ -1343,7 +1479,7 @@ type SaveRecordsRequest struct {
 
 func (x *SaveRecordsRequest) Reset() {
 	*x = SaveRecordsRequest{}
-	mi := &file_innkeeper_hosting_v1_zones_proto_msgTypes[19]
+	mi := &file_innkeeper_hosting_v1_zones_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1355,7 +1491,7 @@ func (x *SaveRecordsRequest) String() string {
 func (*SaveRecordsRequest) ProtoMessage() {}
 
 func (x *SaveRecordsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_zones_proto_msgTypes[19]
+	mi := &file_innkeeper_hosting_v1_zones_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1368,7 +1504,7 @@ func (x *SaveRecordsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SaveRecordsRequest.ProtoReflect.Descriptor instead.
 func (*SaveRecordsRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_zones_proto_rawDescGZIP(), []int{19}
+	return file_innkeeper_hosting_v1_zones_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *SaveRecordsRequest) GetZoneId() string {
@@ -1408,7 +1544,7 @@ type SaveRecordsResponse struct {
 
 func (x *SaveRecordsResponse) Reset() {
 	*x = SaveRecordsResponse{}
-	mi := &file_innkeeper_hosting_v1_zones_proto_msgTypes[20]
+	mi := &file_innkeeper_hosting_v1_zones_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1420,7 +1556,7 @@ func (x *SaveRecordsResponse) String() string {
 func (*SaveRecordsResponse) ProtoMessage() {}
 
 func (x *SaveRecordsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_zones_proto_msgTypes[20]
+	mi := &file_innkeeper_hosting_v1_zones_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1433,7 +1569,7 @@ func (x *SaveRecordsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SaveRecordsResponse.ProtoReflect.Descriptor instead.
 func (*SaveRecordsResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_zones_proto_rawDescGZIP(), []int{20}
+	return file_innkeeper_hosting_v1_zones_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *SaveRecordsResponse) GetZone() *Zone {
@@ -1452,7 +1588,7 @@ type ListZoneVersionsRequest struct {
 
 func (x *ListZoneVersionsRequest) Reset() {
 	*x = ListZoneVersionsRequest{}
-	mi := &file_innkeeper_hosting_v1_zones_proto_msgTypes[21]
+	mi := &file_innkeeper_hosting_v1_zones_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1464,7 +1600,7 @@ func (x *ListZoneVersionsRequest) String() string {
 func (*ListZoneVersionsRequest) ProtoMessage() {}
 
 func (x *ListZoneVersionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_zones_proto_msgTypes[21]
+	mi := &file_innkeeper_hosting_v1_zones_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1477,7 +1613,7 @@ func (x *ListZoneVersionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListZoneVersionsRequest.ProtoReflect.Descriptor instead.
 func (*ListZoneVersionsRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_zones_proto_rawDescGZIP(), []int{21}
+	return file_innkeeper_hosting_v1_zones_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *ListZoneVersionsRequest) GetZoneId() string {
@@ -1496,7 +1632,7 @@ type ListZoneVersionsResponse struct {
 
 func (x *ListZoneVersionsResponse) Reset() {
 	*x = ListZoneVersionsResponse{}
-	mi := &file_innkeeper_hosting_v1_zones_proto_msgTypes[22]
+	mi := &file_innkeeper_hosting_v1_zones_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1508,7 +1644,7 @@ func (x *ListZoneVersionsResponse) String() string {
 func (*ListZoneVersionsResponse) ProtoMessage() {}
 
 func (x *ListZoneVersionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_zones_proto_msgTypes[22]
+	mi := &file_innkeeper_hosting_v1_zones_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1521,7 +1657,7 @@ func (x *ListZoneVersionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListZoneVersionsResponse.ProtoReflect.Descriptor instead.
 func (*ListZoneVersionsResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_zones_proto_rawDescGZIP(), []int{22}
+	return file_innkeeper_hosting_v1_zones_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *ListZoneVersionsResponse) GetVersions() []*ZoneVersion {
@@ -1541,7 +1677,7 @@ type GetZoneVersionRequest struct {
 
 func (x *GetZoneVersionRequest) Reset() {
 	*x = GetZoneVersionRequest{}
-	mi := &file_innkeeper_hosting_v1_zones_proto_msgTypes[23]
+	mi := &file_innkeeper_hosting_v1_zones_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1553,7 +1689,7 @@ func (x *GetZoneVersionRequest) String() string {
 func (*GetZoneVersionRequest) ProtoMessage() {}
 
 func (x *GetZoneVersionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_zones_proto_msgTypes[23]
+	mi := &file_innkeeper_hosting_v1_zones_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1566,7 +1702,7 @@ func (x *GetZoneVersionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetZoneVersionRequest.ProtoReflect.Descriptor instead.
 func (*GetZoneVersionRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_zones_proto_rawDescGZIP(), []int{23}
+	return file_innkeeper_hosting_v1_zones_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *GetZoneVersionRequest) GetZoneId() string {
@@ -1592,7 +1728,7 @@ type GetZoneVersionResponse struct {
 
 func (x *GetZoneVersionResponse) Reset() {
 	*x = GetZoneVersionResponse{}
-	mi := &file_innkeeper_hosting_v1_zones_proto_msgTypes[24]
+	mi := &file_innkeeper_hosting_v1_zones_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1604,7 +1740,7 @@ func (x *GetZoneVersionResponse) String() string {
 func (*GetZoneVersionResponse) ProtoMessage() {}
 
 func (x *GetZoneVersionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_zones_proto_msgTypes[24]
+	mi := &file_innkeeper_hosting_v1_zones_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1617,7 +1753,7 @@ func (x *GetZoneVersionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetZoneVersionResponse.ProtoReflect.Descriptor instead.
 func (*GetZoneVersionResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_zones_proto_rawDescGZIP(), []int{24}
+	return file_innkeeper_hosting_v1_zones_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *GetZoneVersionResponse) GetRecords() []*Record {
@@ -1636,7 +1772,7 @@ type RemoveZoneRequest struct {
 
 func (x *RemoveZoneRequest) Reset() {
 	*x = RemoveZoneRequest{}
-	mi := &file_innkeeper_hosting_v1_zones_proto_msgTypes[25]
+	mi := &file_innkeeper_hosting_v1_zones_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1648,7 +1784,7 @@ func (x *RemoveZoneRequest) String() string {
 func (*RemoveZoneRequest) ProtoMessage() {}
 
 func (x *RemoveZoneRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_zones_proto_msgTypes[25]
+	mi := &file_innkeeper_hosting_v1_zones_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1661,7 +1797,7 @@ func (x *RemoveZoneRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveZoneRequest.ProtoReflect.Descriptor instead.
 func (*RemoveZoneRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_zones_proto_rawDescGZIP(), []int{25}
+	return file_innkeeper_hosting_v1_zones_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *RemoveZoneRequest) GetZoneId() string {
@@ -1679,7 +1815,7 @@ type RemoveZoneResponse struct {
 
 func (x *RemoveZoneResponse) Reset() {
 	*x = RemoveZoneResponse{}
-	mi := &file_innkeeper_hosting_v1_zones_proto_msgTypes[26]
+	mi := &file_innkeeper_hosting_v1_zones_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1691,7 +1827,7 @@ func (x *RemoveZoneResponse) String() string {
 func (*RemoveZoneResponse) ProtoMessage() {}
 
 func (x *RemoveZoneResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_hosting_v1_zones_proto_msgTypes[26]
+	mi := &file_innkeeper_hosting_v1_zones_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1704,7 +1840,7 @@ func (x *RemoveZoneResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveZoneResponse.ProtoReflect.Descriptor instead.
 func (*RemoveZoneResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_hosting_v1_zones_proto_rawDescGZIP(), []int{26}
+	return file_innkeeper_hosting_v1_zones_proto_rawDescGZIP(), []int{28}
 }
 
 var File_innkeeper_hosting_v1_zones_proto protoreflect.FileDescriptor
@@ -1790,10 +1926,20 @@ const file_innkeeper_hosting_v1_zones_proto_rawDesc = "" +
 	"\x12LookAtZoneResponse\x12.\n" +
 	"\x04zone\x18\x01 \x01(\v2\x1a.innkeeper.hosting.v1.ZoneR\x04zone\"/\n" +
 	"\x0eGetZoneRequest\x12\x1d\n" +
-	"\azone_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x0fR\x06zoneId\"y\n" +
+	"\azone_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x0fR\x06zoneId\"\x81\x02\n" +
 	"\x0fGetZoneResponse\x12.\n" +
 	"\x04zone\x18\x01 \x01(\v2\x1a.innkeeper.hosting.v1.ZoneR\x04zone\x126\n" +
-	"\arecords\x18\x02 \x03(\v2\x1c.innkeeper.hosting.v1.RecordR\arecords\"\xa9\x01\n" +
+	"\arecords\x18\x02 \x03(\v2\x1c.innkeeper.hosting.v1.RecordR\arecords\x12C\n" +
+	"\fsite_records\x18\x03 \x03(\v2 .innkeeper.hosting.v1.SiteRecordR\vsiteRecords\x12A\n" +
+	"\telsewhere\x18\x04 \x03(\v2#.innkeeper.hosting.v1.SiteElsewhereR\telsewhere\"p\n" +
+	"\n" +
+	"SiteRecord\x124\n" +
+	"\x06record\x18\x01 \x01(\v2\x1c.innkeeper.hosting.v1.RecordR\x06record\x12\x12\n" +
+	"\x04site\x18\x02 \x01(\tR\x04site\x12\x18\n" +
+	"\aproject\x18\x03 \x01(\tR\aproject\"7\n" +
+	"\rSiteElsewhere\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
+	"\x04site\x18\x02 \x01(\tR\x04site\"\xa9\x01\n" +
 	"\x11CreateZoneRequest\x12#\n" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x01R\tprojectId\x12\x12\n" +
@@ -1864,7 +2010,7 @@ func file_innkeeper_hosting_v1_zones_proto_rawDescGZIP() []byte {
 }
 
 var file_innkeeper_hosting_v1_zones_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_innkeeper_hosting_v1_zones_proto_msgTypes = make([]protoimpl.MessageInfo, 27)
+var file_innkeeper_hosting_v1_zones_proto_msgTypes = make([]protoimpl.MessageInfo, 29)
 var file_innkeeper_hosting_v1_zones_proto_goTypes = []any{
 	(ZoneState)(0),                   // 0: innkeeper.hosting.v1.ZoneState
 	(ZoneUse)(0),                     // 1: innkeeper.hosting.v1.ZoneUse
@@ -1885,65 +2031,70 @@ var file_innkeeper_hosting_v1_zones_proto_goTypes = []any{
 	(*LookAtZoneResponse)(nil),       // 16: innkeeper.hosting.v1.LookAtZoneResponse
 	(*GetZoneRequest)(nil),           // 17: innkeeper.hosting.v1.GetZoneRequest
 	(*GetZoneResponse)(nil),          // 18: innkeeper.hosting.v1.GetZoneResponse
-	(*CreateZoneRequest)(nil),        // 19: innkeeper.hosting.v1.CreateZoneRequest
-	(*CreateZoneResponse)(nil),       // 20: innkeeper.hosting.v1.CreateZoneResponse
-	(*SaveRecordsRequest)(nil),       // 21: innkeeper.hosting.v1.SaveRecordsRequest
-	(*SaveRecordsResponse)(nil),      // 22: innkeeper.hosting.v1.SaveRecordsResponse
-	(*ListZoneVersionsRequest)(nil),  // 23: innkeeper.hosting.v1.ListZoneVersionsRequest
-	(*ListZoneVersionsResponse)(nil), // 24: innkeeper.hosting.v1.ListZoneVersionsResponse
-	(*GetZoneVersionRequest)(nil),    // 25: innkeeper.hosting.v1.GetZoneVersionRequest
-	(*GetZoneVersionResponse)(nil),   // 26: innkeeper.hosting.v1.GetZoneVersionResponse
-	(*RemoveZoneRequest)(nil),        // 27: innkeeper.hosting.v1.RemoveZoneRequest
-	(*RemoveZoneResponse)(nil),       // 28: innkeeper.hosting.v1.RemoveZoneResponse
-	(*timestamppb.Timestamp)(nil),    // 29: google.protobuf.Timestamp
+	(*SiteRecord)(nil),               // 19: innkeeper.hosting.v1.SiteRecord
+	(*SiteElsewhere)(nil),            // 20: innkeeper.hosting.v1.SiteElsewhere
+	(*CreateZoneRequest)(nil),        // 21: innkeeper.hosting.v1.CreateZoneRequest
+	(*CreateZoneResponse)(nil),       // 22: innkeeper.hosting.v1.CreateZoneResponse
+	(*SaveRecordsRequest)(nil),       // 23: innkeeper.hosting.v1.SaveRecordsRequest
+	(*SaveRecordsResponse)(nil),      // 24: innkeeper.hosting.v1.SaveRecordsResponse
+	(*ListZoneVersionsRequest)(nil),  // 25: innkeeper.hosting.v1.ListZoneVersionsRequest
+	(*ListZoneVersionsResponse)(nil), // 26: innkeeper.hosting.v1.ListZoneVersionsResponse
+	(*GetZoneVersionRequest)(nil),    // 27: innkeeper.hosting.v1.GetZoneVersionRequest
+	(*GetZoneVersionResponse)(nil),   // 28: innkeeper.hosting.v1.GetZoneVersionResponse
+	(*RemoveZoneRequest)(nil),        // 29: innkeeper.hosting.v1.RemoveZoneRequest
+	(*RemoveZoneResponse)(nil),       // 30: innkeeper.hosting.v1.RemoveZoneResponse
+	(*timestamppb.Timestamp)(nil),    // 31: google.protobuf.Timestamp
 }
 var file_innkeeper_hosting_v1_zones_proto_depIdxs = []int32{
 	0,  // 0: innkeeper.hosting.v1.Zone.state:type_name -> innkeeper.hosting.v1.ZoneState
-	29, // 1: innkeeper.hosting.v1.Zone.created_at:type_name -> google.protobuf.Timestamp
-	29, // 2: innkeeper.hosting.v1.Zone.updated_at:type_name -> google.protobuf.Timestamp
+	31, // 1: innkeeper.hosting.v1.Zone.created_at:type_name -> google.protobuf.Timestamp
+	31, // 2: innkeeper.hosting.v1.Zone.updated_at:type_name -> google.protobuf.Timestamp
 	1,  // 3: innkeeper.hosting.v1.Zone.use:type_name -> innkeeper.hosting.v1.ZoneUse
-	29, // 4: innkeeper.hosting.v1.Zone.looked_at:type_name -> google.protobuf.Timestamp
+	31, // 4: innkeeper.hosting.v1.Zone.looked_at:type_name -> google.protobuf.Timestamp
 	5,  // 5: innkeeper.hosting.v1.RecordProblems.problems:type_name -> innkeeper.hosting.v1.RecordProblem
-	29, // 6: innkeeper.hosting.v1.ZoneVersion.created_at:type_name -> google.protobuf.Timestamp
+	31, // 6: innkeeper.hosting.v1.ZoneVersion.created_at:type_name -> google.protobuf.Timestamp
 	2,  // 7: innkeeper.hosting.v1.ListZonesResponse.zones:type_name -> innkeeper.hosting.v1.Zone
 	3,  // 8: innkeeper.hosting.v1.FindRecordsResponse.records:type_name -> innkeeper.hosting.v1.Record
 	3,  // 9: innkeeper.hosting.v1.ReadZoneFileResponse.records:type_name -> innkeeper.hosting.v1.Record
 	2,  // 10: innkeeper.hosting.v1.LookAtZoneResponse.zone:type_name -> innkeeper.hosting.v1.Zone
 	2,  // 11: innkeeper.hosting.v1.GetZoneResponse.zone:type_name -> innkeeper.hosting.v1.Zone
 	3,  // 12: innkeeper.hosting.v1.GetZoneResponse.records:type_name -> innkeeper.hosting.v1.Record
-	3,  // 13: innkeeper.hosting.v1.CreateZoneRequest.records:type_name -> innkeeper.hosting.v1.Record
-	2,  // 14: innkeeper.hosting.v1.CreateZoneResponse.zone:type_name -> innkeeper.hosting.v1.Zone
-	3,  // 15: innkeeper.hosting.v1.SaveRecordsRequest.records:type_name -> innkeeper.hosting.v1.Record
-	2,  // 16: innkeeper.hosting.v1.SaveRecordsResponse.zone:type_name -> innkeeper.hosting.v1.Zone
-	6,  // 17: innkeeper.hosting.v1.ListZoneVersionsResponse.versions:type_name -> innkeeper.hosting.v1.ZoneVersion
-	3,  // 18: innkeeper.hosting.v1.GetZoneVersionResponse.records:type_name -> innkeeper.hosting.v1.Record
-	7,  // 19: innkeeper.hosting.v1.ZoneService.ListZones:input_type -> innkeeper.hosting.v1.ListZonesRequest
-	17, // 20: innkeeper.hosting.v1.ZoneService.GetZone:input_type -> innkeeper.hosting.v1.GetZoneRequest
-	9,  // 21: innkeeper.hosting.v1.ZoneService.FindRecords:input_type -> innkeeper.hosting.v1.FindRecordsRequest
-	11, // 22: innkeeper.hosting.v1.ZoneService.ReadZoneFile:input_type -> innkeeper.hosting.v1.ReadZoneFileRequest
-	13, // 23: innkeeper.hosting.v1.ZoneService.WriteZoneFile:input_type -> innkeeper.hosting.v1.WriteZoneFileRequest
-	15, // 24: innkeeper.hosting.v1.ZoneService.LookAtZone:input_type -> innkeeper.hosting.v1.LookAtZoneRequest
-	19, // 25: innkeeper.hosting.v1.ZoneService.CreateZone:input_type -> innkeeper.hosting.v1.CreateZoneRequest
-	21, // 26: innkeeper.hosting.v1.ZoneService.SaveRecords:input_type -> innkeeper.hosting.v1.SaveRecordsRequest
-	23, // 27: innkeeper.hosting.v1.ZoneService.ListZoneVersions:input_type -> innkeeper.hosting.v1.ListZoneVersionsRequest
-	25, // 28: innkeeper.hosting.v1.ZoneService.GetZoneVersion:input_type -> innkeeper.hosting.v1.GetZoneVersionRequest
-	27, // 29: innkeeper.hosting.v1.ZoneService.RemoveZone:input_type -> innkeeper.hosting.v1.RemoveZoneRequest
-	8,  // 30: innkeeper.hosting.v1.ZoneService.ListZones:output_type -> innkeeper.hosting.v1.ListZonesResponse
-	18, // 31: innkeeper.hosting.v1.ZoneService.GetZone:output_type -> innkeeper.hosting.v1.GetZoneResponse
-	10, // 32: innkeeper.hosting.v1.ZoneService.FindRecords:output_type -> innkeeper.hosting.v1.FindRecordsResponse
-	12, // 33: innkeeper.hosting.v1.ZoneService.ReadZoneFile:output_type -> innkeeper.hosting.v1.ReadZoneFileResponse
-	14, // 34: innkeeper.hosting.v1.ZoneService.WriteZoneFile:output_type -> innkeeper.hosting.v1.WriteZoneFileResponse
-	16, // 35: innkeeper.hosting.v1.ZoneService.LookAtZone:output_type -> innkeeper.hosting.v1.LookAtZoneResponse
-	20, // 36: innkeeper.hosting.v1.ZoneService.CreateZone:output_type -> innkeeper.hosting.v1.CreateZoneResponse
-	22, // 37: innkeeper.hosting.v1.ZoneService.SaveRecords:output_type -> innkeeper.hosting.v1.SaveRecordsResponse
-	24, // 38: innkeeper.hosting.v1.ZoneService.ListZoneVersions:output_type -> innkeeper.hosting.v1.ListZoneVersionsResponse
-	26, // 39: innkeeper.hosting.v1.ZoneService.GetZoneVersion:output_type -> innkeeper.hosting.v1.GetZoneVersionResponse
-	28, // 40: innkeeper.hosting.v1.ZoneService.RemoveZone:output_type -> innkeeper.hosting.v1.RemoveZoneResponse
-	30, // [30:41] is the sub-list for method output_type
-	19, // [19:30] is the sub-list for method input_type
-	19, // [19:19] is the sub-list for extension type_name
-	19, // [19:19] is the sub-list for extension extendee
-	0,  // [0:19] is the sub-list for field type_name
+	19, // 13: innkeeper.hosting.v1.GetZoneResponse.site_records:type_name -> innkeeper.hosting.v1.SiteRecord
+	20, // 14: innkeeper.hosting.v1.GetZoneResponse.elsewhere:type_name -> innkeeper.hosting.v1.SiteElsewhere
+	3,  // 15: innkeeper.hosting.v1.SiteRecord.record:type_name -> innkeeper.hosting.v1.Record
+	3,  // 16: innkeeper.hosting.v1.CreateZoneRequest.records:type_name -> innkeeper.hosting.v1.Record
+	2,  // 17: innkeeper.hosting.v1.CreateZoneResponse.zone:type_name -> innkeeper.hosting.v1.Zone
+	3,  // 18: innkeeper.hosting.v1.SaveRecordsRequest.records:type_name -> innkeeper.hosting.v1.Record
+	2,  // 19: innkeeper.hosting.v1.SaveRecordsResponse.zone:type_name -> innkeeper.hosting.v1.Zone
+	6,  // 20: innkeeper.hosting.v1.ListZoneVersionsResponse.versions:type_name -> innkeeper.hosting.v1.ZoneVersion
+	3,  // 21: innkeeper.hosting.v1.GetZoneVersionResponse.records:type_name -> innkeeper.hosting.v1.Record
+	7,  // 22: innkeeper.hosting.v1.ZoneService.ListZones:input_type -> innkeeper.hosting.v1.ListZonesRequest
+	17, // 23: innkeeper.hosting.v1.ZoneService.GetZone:input_type -> innkeeper.hosting.v1.GetZoneRequest
+	9,  // 24: innkeeper.hosting.v1.ZoneService.FindRecords:input_type -> innkeeper.hosting.v1.FindRecordsRequest
+	11, // 25: innkeeper.hosting.v1.ZoneService.ReadZoneFile:input_type -> innkeeper.hosting.v1.ReadZoneFileRequest
+	13, // 26: innkeeper.hosting.v1.ZoneService.WriteZoneFile:input_type -> innkeeper.hosting.v1.WriteZoneFileRequest
+	15, // 27: innkeeper.hosting.v1.ZoneService.LookAtZone:input_type -> innkeeper.hosting.v1.LookAtZoneRequest
+	21, // 28: innkeeper.hosting.v1.ZoneService.CreateZone:input_type -> innkeeper.hosting.v1.CreateZoneRequest
+	23, // 29: innkeeper.hosting.v1.ZoneService.SaveRecords:input_type -> innkeeper.hosting.v1.SaveRecordsRequest
+	25, // 30: innkeeper.hosting.v1.ZoneService.ListZoneVersions:input_type -> innkeeper.hosting.v1.ListZoneVersionsRequest
+	27, // 31: innkeeper.hosting.v1.ZoneService.GetZoneVersion:input_type -> innkeeper.hosting.v1.GetZoneVersionRequest
+	29, // 32: innkeeper.hosting.v1.ZoneService.RemoveZone:input_type -> innkeeper.hosting.v1.RemoveZoneRequest
+	8,  // 33: innkeeper.hosting.v1.ZoneService.ListZones:output_type -> innkeeper.hosting.v1.ListZonesResponse
+	18, // 34: innkeeper.hosting.v1.ZoneService.GetZone:output_type -> innkeeper.hosting.v1.GetZoneResponse
+	10, // 35: innkeeper.hosting.v1.ZoneService.FindRecords:output_type -> innkeeper.hosting.v1.FindRecordsResponse
+	12, // 36: innkeeper.hosting.v1.ZoneService.ReadZoneFile:output_type -> innkeeper.hosting.v1.ReadZoneFileResponse
+	14, // 37: innkeeper.hosting.v1.ZoneService.WriteZoneFile:output_type -> innkeeper.hosting.v1.WriteZoneFileResponse
+	16, // 38: innkeeper.hosting.v1.ZoneService.LookAtZone:output_type -> innkeeper.hosting.v1.LookAtZoneResponse
+	22, // 39: innkeeper.hosting.v1.ZoneService.CreateZone:output_type -> innkeeper.hosting.v1.CreateZoneResponse
+	24, // 40: innkeeper.hosting.v1.ZoneService.SaveRecords:output_type -> innkeeper.hosting.v1.SaveRecordsResponse
+	26, // 41: innkeeper.hosting.v1.ZoneService.ListZoneVersions:output_type -> innkeeper.hosting.v1.ListZoneVersionsResponse
+	28, // 42: innkeeper.hosting.v1.ZoneService.GetZoneVersion:output_type -> innkeeper.hosting.v1.GetZoneVersionResponse
+	30, // 43: innkeeper.hosting.v1.ZoneService.RemoveZone:output_type -> innkeeper.hosting.v1.RemoveZoneResponse
+	33, // [33:44] is the sub-list for method output_type
+	22, // [22:33] is the sub-list for method input_type
+	22, // [22:22] is the sub-list for extension type_name
+	22, // [22:22] is the sub-list for extension extendee
+	0,  // [0:22] is the sub-list for field type_name
 }
 
 func init() { file_innkeeper_hosting_v1_zones_proto_init() }
@@ -1957,7 +2108,7 @@ func file_innkeeper_hosting_v1_zones_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_innkeeper_hosting_v1_zones_proto_rawDesc), len(file_innkeeper_hosting_v1_zones_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   27,
+			NumMessages:   29,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

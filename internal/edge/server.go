@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net"
 	"path/filepath"
 	"strconv"
@@ -54,6 +55,9 @@ type Config struct {
 	// is a PEM file of a CA that signs the ACME server's own certificate,
 	// for test CAs such as Pebble.
 	ACMEDirectory, ACMEEmail, ACMERoot string
+	// Wildcards are the names for all below a domain that the edge gets
+	// certificates for (edgeapi.Settings).
+	Wildcards []string
 	// Panel is the host under which this edge serves the panel (ADR-0030);
 	// empty for none. PanelSocket is the control plane's door for the edge,
 	// and PanelWait how long a request waits for a control plane that starts,
@@ -123,7 +127,7 @@ func (c Config) accounts() string {
 
 // with returns the configuration with the control plane's settings.
 func (c Config) with(s edgeapi.Settings) Config {
-	c.ACMEEmail = s.ACMEEmail
+	c.ACMEEmail, c.Wildcards = s.ACMEEmail, s.Wildcards
 	return c
 }
 
@@ -131,17 +135,45 @@ func (c Config) with(s edgeapi.Settings) Config {
 // Caddy reloads or stops.
 const gracePeriod = 10 * time.Second
 
+// dnsTimeout is how long the name servers may take to show a record that the
+// certificate authority wants to see. It goes by way of the control plane.
+const dnsTimeout = 10 * time.Minute
+
+// tls is Caddy's configuration for certificates. Sites get theirs at the
+// first visit. For all names below a domain, the edge gets one beforehand, with a
+// record in the domain's DNS.
+func (c Config) tls() map[string]any {
+	issuer := func(more map[string]any) map[string]any {
+		if c.Issuer != IssuerACME {
+			return map[string]any{"module": IssuerInternal}
+		}
+		m := map[string]any{"module": "acme", "ca": c.ACMEDirectory, "email": c.ACMEEmail}
+		if c.ACMERoot != "" {
+			m["trusted_roots_pem_files"] = []string{c.ACMERoot}
+		}
+		maps.Copy(m, more)
+		return m
+	}
+	policies := []any{map[string]any{"issuers": []any{issuer(nil)}, "on_demand": true}}
+	out := map[string]any{}
+	if len(c.Wildcards) > 0 {
+		byDNS := map[string]any{"challenges": map[string]any{"dns": map[string]any{
+			"provider": map[string]any{"name": "innkeeper"}, "propagation_timeout": dnsTimeout.String(),
+		}}}
+		policies = append([]any{map[string]any{"subjects": c.Wildcards, "issuers": []any{issuer(byDNS)}}}, policies...)
+		out["certificates"] = map[string]any{"automate": c.Wildcards}
+	}
+	out["automation"] = map[string]any{
+		"policies":  policies,
+		"on_demand": map[string]any{"permission": map[string]any{"module": "innkeeper"}},
+	}
+	return out
+}
+
 // CaddyConfig returns Caddy's JSON configuration for the edge.
 func CaddyConfig(c Config) ([]byte, error) {
 	if err := c.check(); err != nil {
 		return nil, err
-	}
-	issuer := map[string]any{"module": IssuerInternal}
-	if c.Issuer == IssuerACME {
-		issuer = map[string]any{"module": "acme", "ca": c.ACMEDirectory, "email": c.ACMEEmail}
-		if c.ACMERoot != "" {
-			issuer["trusted_roots_pem_files"] = []string{c.ACMERoot}
-		}
 	}
 	apps := map[string]any{
 		"innkeeper": map[string]any{
@@ -171,12 +203,7 @@ func CaddyConfig(c Config) ([]byte, error) {
 				},
 			},
 		},
-		"tls": map[string]any{
-			"automation": map[string]any{
-				"policies":  []any{map[string]any{"issuers": []any{issuer}, "on_demand": true}},
-				"on_demand": map[string]any{"permission": map[string]any{"module": "innkeeper"}},
-			},
-		},
+		"tls": c.tls(),
 	}
 	if c.Issuer == IssuerInternal {
 		// Never into the system's trust store.

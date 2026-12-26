@@ -3,7 +3,14 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
 /** The sections of a project's page. */
-export type Section = "Overview" | "Sites" | "Apps" | "Databases" | "Files and access" | "Backups";
+export type Section =
+  | "Overview"
+  | "Sites"
+  | "Domains"
+  | "Apps"
+  | "Databases"
+  | "Files and access"
+  | "Backups";
 
 /** Opens a section of the project's page. What is in the others is out of sight, and not found. */
 export async function openSection(page: Page, section: Section) {

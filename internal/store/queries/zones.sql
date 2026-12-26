@@ -127,3 +127,99 @@ UPDATE zones SET looked_at = @now::timestamptz WHERE id = @id;
 -- The names below a domain that a project has sites at.
 SELECT d.name FROM site_domains d JOIN sites s ON s.id = d.site_id
 WHERE s.account_id = @account_id AND right(d.name, length(@domain::text) + 1) = '.' || @domain::text;
+
+-- name: SitesInZone :many
+-- The domains of sites whose records belong in a zone: those of the zone's
+-- customer, or of anybody if the zone is the host's, and none that has a nearer
+-- zone.
+SELECT d.name, d.site_id, s.name AS site, sa.name AS project, (za.customer_id IS NOT DISTINCT FROM sa.customer_id)::boolean AS same_owner
+FROM zones z
+JOIN hosting_accounts za ON za.id = z.account_id
+JOIN site_domains d ON d.name = z.name OR right(d.name, length(z.name) + 1) = '.' || z.name
+JOIN sites s ON s.id = d.site_id AND s.removed_at IS NULL
+JOIN hosting_accounts sa ON sa.id = s.account_id AND sa.removed_at IS NULL
+WHERE z.id = @zone_id AND z.removed_at IS NULL AND (za.customer_id IS NULL OR za.customer_id = sa.customer_id)
+    AND NOT EXISTS (SELECT 1 FROM zones o WHERE o.removed_at IS NULL AND length(o.name) > length(z.name)
+        AND (d.name = o.name OR right(d.name, length(o.name) + 1) = '.' || o.name))
+ORDER BY d.name;
+
+-- name: ZoneSites :many
+SELECT name, site_id FROM zone_sites WHERE zone_id = @zone_id ORDER BY name;
+
+-- name: DeleteZoneSites :exec
+DELETE FROM zone_sites WHERE zone_id = @zone_id;
+
+-- name: InsertZoneSite :exec
+INSERT INTO zone_sites (zone_id, name, site_id) VALUES (@zone_id, @name, @site_id);
+
+-- name: ZonesOfSites :many
+-- The zones that have, or may have to have, records for some sites, those of the
+-- sites of a project among them.
+SELECT z.id FROM zones z WHERE z.removed_at IS NULL AND (
+    z.account_id = sqlc.narg('account_id')::uuid
+    OR EXISTS (SELECT 1 FROM zone_sites zs JOIN sites s ON s.id = zs.site_id
+        WHERE zs.zone_id = z.id AND (s.id = sqlc.narg('site_id')::uuid OR s.account_id = sqlc.narg('account_id')::uuid))
+    OR EXISTS (SELECT 1 FROM site_domains d JOIN sites s ON s.id = d.site_id
+        WHERE (s.id = sqlc.narg('site_id')::uuid OR s.account_id = sqlc.narg('account_id')::uuid)
+            AND (d.name = z.name OR right(d.name, length(z.name) + 1) = '.' || z.name)))
+ORDER BY z.id;
+
+-- name: ZonesAbove :many
+-- The zones that a name is in.
+SELECT id FROM zones WHERE removed_at IS NULL AND right(@name::text, length(name) + 1) = '.' || name ORDER BY id;
+
+-- name: ZoneOtherwise :one
+-- Something else than its records changed.
+UPDATE zones SET serial = GREATEST(serial + 1, @serial), generation = generation + 1, updated_at = @now
+WHERE id = @id AND removed_at IS NULL
+RETURNING *;
+
+-- name: DomainsWithZone :many
+-- Which domains of sites have their DNS here, and whether they lead here.
+SELECT d.name, z.id AS zone_id, z.name AS zone, z.leads, EXISTS (SELECT 1 FROM zone_sites zs WHERE zs.zone_id = z.id AND zs.name = d.name) AS by_itself
+FROM site_domains d
+JOIN sites s ON s.id = d.site_id
+JOIN hosting_accounts sa ON sa.id = s.account_id
+JOIN LATERAL (
+    SELECT o.id, o.name, o.leads FROM zones o JOIN hosting_accounts oa ON oa.id = o.account_id
+    WHERE o.removed_at IS NULL AND (d.name = o.name OR right(d.name, length(o.name) + 1) = '.' || o.name)
+        AND (oa.customer_id IS NULL OR oa.customer_id = sa.customer_id)
+    ORDER BY length(o.name) DESC LIMIT 1
+) z ON true
+WHERE d.site_id = ANY (@sites::uuid[]);
+
+-- name: WildcardsOnNode :many
+-- The names for all below a domain that a server's sites have, whose DNS is here
+-- and leads here: the edge gets certificates for them.
+SELECT d.name, z.id AS zone_id
+FROM site_domains d
+JOIN sites s ON s.id = d.site_id AND s.removed_at IS NULL
+JOIN hosting_accounts sa ON sa.id = s.account_id AND sa.removed_at IS NULL
+JOIN LATERAL (
+    SELECT o.id, o.leads FROM zones o JOIN hosting_accounts oa ON oa.id = o.account_id
+    WHERE o.removed_at IS NULL AND right(d.name, length(o.name) + 1) = '.' || o.name
+        AND (oa.customer_id IS NULL OR oa.customer_id = sa.customer_id)
+    ORDER BY length(o.name) DESC LIMIT 1
+) z ON z.leads = 'used'
+WHERE sa.node_id = @node_id AND left(d.name, 2) = '*.'
+ORDER BY d.name COLLATE "C";
+
+-- name: NodeChallenges :many
+SELECT zone_id, name, value FROM zone_challenges WHERE node_id = @node_id ORDER BY zone_id, name, value;
+
+-- name: ZoneChallenges :many
+SELECT DISTINCT name, value FROM zone_challenges WHERE zone_id = @zone_id ORDER BY name, value;
+
+-- name: InsertZoneChallenge :exec
+INSERT INTO zone_challenges (node_id, zone_id, name, value, created_at) VALUES (@node_id, @zone_id, @name, @value, @now)
+ON CONFLICT DO NOTHING;
+
+-- name: DeleteZoneChallenge :exec
+DELETE FROM zone_challenges WHERE node_id = @node_id AND zone_id = @zone_id AND name = @name AND value = @value;
+
+-- name: ZoneForNames :one
+-- The nearest zone that a project may use for a name of its sites.
+SELECT z.id, z.name, z.leads FROM zones z JOIN hosting_accounts za ON za.id = z.account_id
+WHERE z.removed_at IS NULL AND right(@name::text, length(z.name) + 1) = '.' || z.name
+    AND (za.customer_id IS NULL OR za.customer_id = sqlc.narg('customer_id')::uuid)
+ORDER BY length(z.name) DESC LIMIT 1;

@@ -132,7 +132,9 @@ func (s *Stack) Sync(ctx context.Context, sites []Site, tools *Tools) error {
 		p.account, p.uid, p.version = st.Account, st.UID, st.PHP
 		p.maxChildren = max(p.maxChildren, st.MaxChildren)
 		pools[name] = p
-		vhosts[st.Account+"-"+st.Name+".conf"] = vhostConf(st, lay.logDir)
+		for file, conf := range vhostConfs(st, lay.logDir) {
+			vhosts[file] = conf
+		}
 		// Logs stay out of homes: Apache opens them as root, so a link in a
 		// home would let it write anywhere (ADR-0021).
 		if err := s.mkdirMode(lay.logDir+"/"+st.Account+"-"+st.Name, 0o750); err != nil {

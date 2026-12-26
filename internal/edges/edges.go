@@ -22,6 +22,7 @@ import (
 
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
 	"github.com/yacineoualid/innkeeper/internal/edge/edgeapi"
+	"github.com/yacineoualid/innkeeper/internal/hosting"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
 	"github.com/yacineoualid/innkeeper/internal/nodes"
 	"github.com/yacineoualid/innkeeper/internal/setup"
@@ -57,10 +58,12 @@ func New(st *store.Store, notify Notifier, log *slog.Logger) *Service {
 // the node connects. Call it before the agent listener starts.
 func (s *Service) Register(nodeSvc *nodes.Service) { nodeSvc.OnConnect(s.Sync) }
 
-// Subscribers returns the job that updates every edge when setup's answers
-// change.
+// Subscribers returns the job that updates every edge when setup's answers change,
+// or when a site may have another name for all below a domain.
 func (s *Service) Subscribers() []jobs.Subscriber {
-	return []jobs.Subscriber{{Name: "edges-sync", Types: []string{setup.EventChanged}, Handle: s.syncAll}}
+	return []jobs.Subscriber{{
+		Name: "edges-sync", Types: []string{setup.EventChanged, hosting.EventSiteChanged, hosting.EventZoneLeads}, Handle: s.syncAll,
+	}}
 }
 
 func (s *Service) syncAll(ctx context.Context, _ jobs.Event) error {
@@ -100,7 +103,15 @@ func (s *Service) Sync(ctx context.Context, nodeID uuid.UUID) error {
 		if err != nil {
 			return err
 		}
-		want := &agentv1.DesiredObject{Spec: &agentv1.DesiredObject_Edge{Edge: &agentv1.EdgeSpec{AcmeEmail: email}}}
+		spec := &agentv1.EdgeSpec{AcmeEmail: email}
+		wildcards, err := q.WildcardsOnNode(ctx, nodeID)
+		if err != nil {
+			return err
+		}
+		for _, w := range wildcards {
+			spec.Wildcards = append(spec.Wildcards, w.Name)
+		}
+		want := &agentv1.DesiredObject{Spec: &agentv1.DesiredObject_Edge{Edge: spec}}
 		changed, err = put(ctx, q, nodeID, slices.Contains(n.Roles, role), want)
 		return err
 	})

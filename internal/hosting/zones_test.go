@@ -15,11 +15,13 @@ import (
 	"connectrpc.com/connect/v2"
 	"connectrpc.com/connect/v2/connectproto"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"google.golang.org/protobuf/proto"
 
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
 	hostingv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/hosting/v1"
 	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/customers"
 	"github.com/yacineoualid/innkeeper/internal/hosting/zone"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
 	"github.com/yacineoualid/innkeeper/internal/setup"
@@ -532,7 +534,7 @@ func TestFindRecords(t *testing.T) {
 	}
 	z := must[*hostingv1.CreateZoneResponse](h)(zones.CreateZone(person, &hostingv1.CreateZoneRequest{ProjectId: project, Name: "example.com", Records: read.GetRecords()})).GetZone()
 	file := must[*hostingv1.WriteZoneFileResponse](h)(zones.WriteZoneFile(person, &hostingv1.WriteZoneFileRequest{ZoneId: z.GetId()})).GetFile()
-	if !strings.HasPrefix(file, "$ORIGIN example.com.\n@\t3600\tIN\tSOA\tns1.host.example. ") || !strings.HasSuffix(file, "@\t300\tIN\tMX\t10 mail.old.example.\n") {
+	if !strings.HasPrefix(file, "$ORIGIN example.com.\n@\t3600\tIN\tSOA\tns1.host.example. ") || !strings.Contains(file, "@\t300\tIN\tMX\t10 mail.old.example.\n") || !strings.Contains(file, "rare\t3600\tIN\tA\t192.0.2.10\n") {
 		t.Errorf("wrote\n%s", file)
 	}
 	list := must[*hostingv1.ListZonesResponse](h)(zones.ListZones(person, &hostingv1.ListZonesRequest{ProjectId: project}))
@@ -543,5 +545,241 @@ func TestFindRecords(t *testing.T) {
 	h.now = h.now.Add(time.Hour)
 	if list := must[*hostingv1.ListZonesResponse](h)(zones.ListZones(person, &hostingv1.ListZonesRequest{ProjectId: project})); list.GetOneAddress() {
 		t.Error("two servers count as one")
+	}
+}
+
+// TestSitesInZones: a site's domain has its records by itself if the zone is
+// here, and the zone's own records come first (ADR-0036, decision 8).
+func TestSitesInZones(t *testing.T) {
+	h := newHarness(t)
+	node := h.addNode("main", time.Second, "web", "dns")
+	h.withNameServers("ns1.host.example", "ns2.host.example")
+	zones, sites := zoneHandler{h.svc}, siteHandler{h.svc}
+	annas, berts := h.customer("Annas Bakery"), h.customer("Berts Bikes")
+	project := func(name, customer string) string {
+		return must[*hostingv1.CreateAccountResponse](h)(h.h.CreateAccount(h.owner, &hostingv1.CreateAccountRequest{Name: name, CustomerId: customer})).GetAccount().GetId()
+	}
+	anna, anna2, bert, host := project("anna", annas), project("anna2", annas), project("bert", berts), project("host", "")
+	create := func(project, name string, records ...*hostingv1.Record) string {
+		return must[*hostingv1.CreateZoneResponse](h)(zones.CreateZone(h.owner, &hostingv1.CreateZoneRequest{ProjectId: project, Name: name, Records: records})).GetZone().GetId()
+	}
+	site := func(project, name, domain string, www bool) string {
+		return must[*hostingv1.CreateSiteResponse](h)(sites.CreateSite(h.owner, &hostingv1.CreateSiteRequest{ProjectId: project, Name: name, Domain: domain, AddWww: www, BesideOthers: true})).GetSite().GetId()
+	}
+	// The addresses that a name server gives out, but for the name servers' own.
+	addresses := func(zone string) string {
+		_, all := h.zoneOn(node, zone)
+		var out []string
+		for l := range strings.Lines(all) {
+			if f := strings.Fields(l); f[1] == "A" || f[1] == "CNAME" {
+				out = append(out, f[0]+" "+f[2])
+			}
+		}
+		return strings.Join(out, ", ")
+	}
+	expect := func(what, zone, want string) {
+		t.Helper()
+		h.sync()
+		h.sync() // what the first round changed
+		if got := addresses(zone); got != want {
+			t.Errorf("%s: %q, want %q", what, got, want)
+		}
+	}
+	site(anna, "early", "early.example.com", false)
+	hosts, theirs := create(host, "host.example"), create(anna, "example.com",
+		record("old", "A", "203.0.113.80"), record("alias", "CNAME", "old.example.com"), record("cloud", "NS", "ns.cloud.example"), record("own", "A", "192.0.2.10"))
+	expect("a site that was there before the zone", theirs, "alias.example.com. old.example.com., early.example.com. 192.0.2.10, old.example.com. 203.0.113.80, own.example.com. 192.0.2.10")
+	shop := site(anna2, "shop", "shop.example.com", true)
+	for i, d := range []string{"old", "alias", "own", "git.cloud"} {
+		site(anna2, fmt.Sprintf("site%d", i), d+".example.com", false)
+	}
+	site(anna, "photos", "photos.host.example", false)
+	site(bert, "bikes", "bikes.host.example", false)
+	expect("sites of two projects", theirs, "alias.example.com. old.example.com., early.example.com. 192.0.2.10, old.example.com. 203.0.113.80, own.example.com. 192.0.2.10, shop.example.com. 192.0.2.10, www.shop.example.com. 192.0.2.10")
+	expect("customers in the host's zone", hosts, "bikes.host.example. 192.0.2.10, ns1.host.example. 192.0.2.10, ns2.host.example. 192.0.2.10, photos.host.example. 192.0.2.10")
+
+	person := auth.WithPrincipal(bg, &auth.Principal{UserID: h.ownerID, Name: "Somebody"})
+	got := must[*hostingv1.GetZoneResponse](h)(zones.GetZone(person, &hostingv1.GetZoneRequest{ZoneId: theirs}))
+	var by, elsewhere []string
+	for _, r := range got.GetSiteRecords() {
+		by = append(by, fmt.Sprintf("%s %s %s/%s", r.GetRecord().GetName(), r.GetRecord().GetType(), r.GetProject(), r.GetSite()))
+	}
+	for _, e := range got.GetElsewhere() {
+		elsewhere = append(elsewhere, e.GetName()+" "+e.GetSite())
+	}
+	if want := "early A anna/early, early AAAA anna/early, shop A anna2/shop, shop AAAA anna2/shop, www.shop A anna2/shop, www.shop AAAA anna2/shop"; strings.Join(by, ", ") != want {
+		t.Errorf("by itself: %q, want %q", by, want)
+	}
+	if want := "alias site1, git.cloud site3, old site0"; strings.Join(elsewhere, ", ") != want {
+		t.Errorf("elsewhere: %q, want %q", elsewhere, want)
+	}
+	// Who else has sites in the host's zone is nobody's business.
+	if r := must[*hostingv1.GetZoneResponse](h)(zones.GetZone(person, &hostingv1.GetZoneRequest{ZoneId: hosts})).GetSiteRecords(); len(r) != 4 || r[0].GetSite() != "" || r[0].GetProject() != "" {
+		t.Errorf("the host's zone shows %v", r)
+	}
+
+	// What a site says of its domains.
+	domains := map[string]string{}
+	for _, st := range must[*hostingv1.ListSitesResponse](h)(sites.ListSites(h.owner, &hostingv1.ListSitesRequest{ProjectId: anna2})).GetSites() {
+		if len(st.GetDnsRecords()) != 0 {
+			t.Errorf("%s wants records %v elsewhere", st.GetName(), st.GetDnsRecords())
+		}
+		for _, d := range st.GetDomains() {
+			domains[d.GetName()] = fmt.Sprintf("%s %t %t", d.GetZone(), d.GetZoneUsed(), d.GetZoneRecords())
+		}
+	}
+	if domains["shop.example.com"] != "example.com false true" || domains["old.example.com"] != "example.com false false" {
+		t.Errorf("domains %v", domains)
+	}
+
+	// The zone's own record goes, and Innkeeper's comes.
+	records := got.GetRecords()[:0]
+	for _, r := range got.GetRecords() {
+		if r.GetName() != "old" && r.GetName() != "own" {
+			records = append(records, r)
+		}
+	}
+	must[*hostingv1.SaveRecordsResponse](h)(zones.SaveRecords(person, &hostingv1.SaveRecordsRequest{ZoneId: theirs, Version: 1, Records: records}))
+	expect("without the old record", theirs, "alias.example.com. old.example.com., early.example.com. 192.0.2.10, old.example.com. 192.0.2.10, own.example.com. 192.0.2.10, shop.example.com. 192.0.2.10, www.shop.example.com. 192.0.2.10")
+
+	// A nearer zone has the names in it, until it is removed.
+	near := create(anna, "shop.example.com")
+	expect("beside a nearer zone", theirs, "alias.example.com. old.example.com., early.example.com. 192.0.2.10, old.example.com. 192.0.2.10, own.example.com. 192.0.2.10")
+	expect("the nearer zone", near, "shop.example.com. 192.0.2.10, www.shop.example.com. 192.0.2.10")
+	must[*hostingv1.RemoveZoneResponse](h)(zones.RemoveZone(person, &hostingv1.RemoveZoneRequest{ZoneId: near}))
+	must[*hostingv1.RemoveSiteResponse](h)(sites.RemoveSite(h.owner, &hostingv1.RemoveSiteRequest{Id: shop}))
+	expect("without the site", theirs, "alias.example.com. old.example.com., early.example.com. 192.0.2.10, old.example.com. 192.0.2.10, own.example.com. 192.0.2.10")
+
+	// A project that is somebody else's now takes its sites out of the zone.
+	h.exec(`UPDATE hosting_accounts SET customer_id = $1 WHERE id = $2`, berts, anna2)
+	if err := h.svc.syncZoneSites(bg, jobs.Event{Type: customers.EventProjectMoved, Subject: anna2}); err != nil {
+		t.Fatal(err)
+	}
+	expect("without the other project", theirs, "alias.example.com. old.example.com., early.example.com. 192.0.2.10")
+
+	// Another address of the server is in all of them.
+	h.withNameServers("ns1.host.example", "ns2.host.example")
+	h.exec(`UPDATE installation SET answers = jsonb_set(answers, '{identity,public_ipv4}', '"192.0.2.99"')`)
+	if err := h.svc.syncNameServers(bg, jobs.Event{Type: setup.EventChanged, Data: map[string]string{"changed": "identity"}}); err != nil {
+		t.Fatal(err)
+	}
+	expect("with another address", theirs, "alias.example.com. old.example.com., early.example.com. 192.0.2.99")
+}
+
+// TestNamesBelow: a site can have all names below a domain whose DNS is here, and
+// the records that its certificate takes go into the zone and out again
+// (ADR-0036, decision 9).
+func TestNamesBelow(t *testing.T) {
+	h := newHarness(t)
+	node, other := h.addNode("main", time.Second, "web", "dns", "edge"), h.addNode("second", time.Second, "dns")
+	leads := h.withNameServers("ns1.host.example", "ns2.host.example")
+	zones, sites := zoneHandler{h.svc}, siteHandler{h.svc}
+	person := auth.WithPrincipal(bg, &auth.Principal{UserID: h.ownerID, Name: "Somebody"})
+	project := must[*hostingv1.CreateAccountResponse](h)(h.h.CreateAccount(h.owner, &hostingv1.CreateAccountRequest{Name: "anna", NodeId: node.String(), CustomerId: h.customer("Annas Bakery")})).GetAccount().GetId()
+	refused := func(what string, err error, want connect.Code, says string) {
+		t.Helper()
+		if code(err) != want || !strings.Contains(err.Error(), says) {
+			t.Errorf("%s: %v, want %v with %q", what, err, want, says)
+		}
+	}
+	_, err := sites.CreateSite(person, &hostingv1.CreateSiteRequest{ProjectId: project, Name: "shop", Domain: "*.shop.example.com"})
+	refused("as a first domain", err, connect.CodeInvalidArgument, "add that first")
+	site := must[*hostingv1.CreateSiteResponse](h)(sites.CreateSite(person, &hostingv1.CreateSiteRequest{ProjectId: project, Name: "shop", Domain: "shop.example.com"})).GetSite().GetId()
+	add := func(domain string) error {
+		_, err := sites.AddDomain(person, &hostingv1.AddDomainRequest{SiteId: site, Domain: domain})
+		return err
+	}
+	refused("without the zone", add("*.shop.example.com"), connect.CodeFailedPrecondition, "needs the DNS of shop.example.com, or of the domain above it, to be here")
+	zone := must[*hostingv1.CreateZoneResponse](h)(zones.CreateZone(person, &hostingv1.CreateZoneRequest{ProjectId: project, Name: "example.com"})).GetZone().GetId()
+	if err := add("*.Shop.example.com"); err != nil {
+		t.Fatal(err)
+	}
+	_, err = sites.AddDomain(person, &hostingv1.AddDomainRequest{SiteId: site, Domain: "*.example.com", AddWww: true})
+	refused("with www.", err, connect.CodeInvalidArgument, "leave www. out")
+	h.sync()
+	h.sync()
+	if _, z := h.zoneOn(node, zone); !strings.Contains(z, "*.shop.example.com. A 192.0.2.10") {
+		t.Errorf("the zone has\n%s", z)
+	}
+
+	// The edge gets a certificate once the domain leads here.
+	wildcards := func() string {
+		rows, err := h.st.Queries().WildcardsOnNode(bg, node)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out []string
+		for _, r := range rows {
+			out = append(out, r.Name)
+		}
+		return strings.Join(out, " ")
+	}
+	if w := wildcards(); w != "" {
+		t.Errorf("certificates for %q before the domain leads here", w)
+	}
+	leads["example.com"] = []string{"ns1.host.example", "ns2.host.example"}
+	h.events.take()
+	must[*hostingv1.LookAtZoneResponse](h)(zones.LookAtZone(person, &hostingv1.LookAtZoneRequest{ZoneId: zone}))
+	if e := h.events.take(); len(e) != 1 || e[0].Type != EventZoneLeads || wildcards() != "*.shop.example.com" {
+		t.Errorf("once it leads here: %v, certificates for %q", e, wildcards())
+	}
+
+	// Its server asks for a record, and later for none.
+	const value = "LPJNul-wow4m6DsqxbninhsWHlwfp0JecwQzYpOLmCQ"
+	report := func(node uuid.UUID, wants ...*agentv1.DnsChallenge) {
+		t.Helper()
+		b, err := proto.Marshal(&agentv1.EdgeReport{Challenges: wants})
+		if err != nil {
+			t.Fatal(err)
+		}
+		h.exec(`INSERT INTO node_objects (node_id, kind, object_id, generation, spec, revision, report) VALUES ($1, 'edge', $1, 1, '', 1, $2)
+			ON CONFLICT (node_id, kind, object_id) DO UPDATE SET report = EXCLUDED.report`, node, b)
+		if err := h.st.TxPgx(bg, func(tx pgx.Tx, q *db.Queries) error { return h.svc.edgeReported(bg, tx, q, node, h.now) }); err != nil {
+			t.Fatal(err)
+		}
+	}
+	texts := func(node uuid.UUID) string {
+		_, z := h.zoneOn(node, zone)
+		var out []string
+		for l := range strings.Lines(z) {
+			if strings.Contains(l, " TXT ") {
+				out = append(out, strings.TrimSpace(l))
+			}
+		}
+		return strings.Join(out, "; ")
+	}
+	wants := &agentv1.DnsChallenge{Name: "_acme-challenge.shop.example.com", Value: value}
+	report(node, wants, &agentv1.DnsChallenge{Name: "_acme-challenge.example.com", Value: value}, &agentv1.DnsChallenge{Name: "www.example.com", Value: value},
+		&agentv1.DnsChallenge{Name: "_acme-challenge.shop.example.com", Value: "v=spf1 -all"})
+	report(other, wants) // which has no such site
+	if e := h.events.events; len(e) != 1 || e[0].Type != EventZoneChanged {
+		t.Errorf("published %v", e)
+	}
+	h.sync()
+	for _, n := range []uuid.UUID{node, other} {
+		if got, want := texts(n), `_acme-challenge.shop.example.com. TXT "`+value+`"`; got != want {
+			t.Errorf("a name server has %q, want %q", got, want)
+		}
+	}
+	report(node, wants)
+	if e := h.events.take(); len(e) != 0 {
+		t.Errorf("the same again: %v", e)
+	}
+	// It is no record of the zone's, for people.
+	if z := must[*hostingv1.GetZoneResponse](h)(zones.GetZone(person, &hostingv1.GetZoneRequest{ZoneId: zone})); len(z.GetRecords()) != 0 {
+		t.Errorf("people see %v", z.GetRecords())
+	}
+	report(node)
+	h.sync()
+	if got := texts(node) + texts(other); got != "" {
+		t.Errorf("left: %q", got)
+	}
+
+	if _, err := sites.CheckDomains(person, &hostingv1.CheckDomainsRequest{SiteId: site}); err != nil {
+		t.Error(err)
+	}
+	must[*hostingv1.RemoveDomainResponse](h)(sites.RemoveDomain(person, &hostingv1.RemoveDomainRequest{SiteId: site, Domain: "*.shop.example.com"}))
+	if w := wildcards(); w != "" {
+		t.Errorf("certificates for %q after the name was removed", w)
 	}
 }

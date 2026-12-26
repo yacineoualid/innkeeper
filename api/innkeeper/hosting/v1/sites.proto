@@ -162,6 +162,14 @@ message Domain {
   // HTTPS once the domain points at the server).
   google.protobuf.Timestamp certificate_not_after = 4;
   string certificate_issuer = 5;
+  // The domain whose DNS is here that the name is in, if there is one that
+  // belongs to the project's customer or to the host.
+  string zone = 6;
+  // Whether that domain leads here, as the registry has it.
+  bool zone_used = 7;
+  // Whether the name has its records there by itself. If not, a record of the
+  // domain says where the name leads.
+  bool zone_records = 8;
 }
 
 // DomainCheck is where a domain points.
@@ -198,7 +206,8 @@ message Site {
   string document_root = 7;
   SiteState state = 8;
   // The records that point its domains at its server, from the server's
-  // public addresses in setup.
+  // public addresses in setup. Those of domains whose DNS is here (Domain.zone)
+  // are left out.
   repeated DnsRecord dns_records = 9;
   google.protobuf.Timestamp created_at = 10;
   // A short code from the server, such as "EdgeNotRunning", when the state

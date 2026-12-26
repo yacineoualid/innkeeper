@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -401,5 +402,27 @@ func TestSyncSiteToCome(t *testing.T) {
 	touch(t, root, "home/alice/sites/blog/public/index.php")
 	if err := s.Sync(t.Context(), sites, nil); err != nil || run.index(label) < 0 {
 		t.Errorf("%v: no label in %q", err, run.cmds)
+	}
+}
+
+// TestNamesBelow: a name for all below a domain has a virtual host of its own,
+// which Apache reads after those of all single names, and after those that are
+// nearer to a name.
+func TestNamesBelow(t *testing.T) {
+	alice := vhostConfs(Site{Account: "alice", Name: "shop", PHP: "8.4", Root: "/home/alice/sites/shop/public", Hosts: []string{"shop.example.com", "*.shop.example.com", "*.example.com"}}, "/var/log/apache2")
+	zed := vhostConfs(Site{Account: "zed", Name: "own", PHP: "8.4", Root: "/home/zed/sites/own/public", Hosts: []string{"login.shop.example.com"}}, "/var/log/apache2")
+	maps.Copy(alice, zed)
+	files := slices.Sorted(maps.Keys(alice))
+	if want := []string{"alice-shop.conf", "zed-own.conf", "~997-alice-shop-shop.example.com.conf", "~998-alice-shop-example.com.conf"}; !slices.Equal(files, want) {
+		t.Fatalf("Apache reads %v, want %v", files, want)
+	}
+	for file, want := range map[string]string{
+		"alice-shop.conf":                       "    ServerName https://shop.example.com:443\n    DocumentRoot /home/alice/sites/shop/public\n",
+		"~997-alice-shop-shop.example.com.conf": "    ServerName https://all.shop.example.com.innkeeper.invalid:443\n    ServerAlias *.shop.example.com\n    DocumentRoot /home/alice/sites/shop/public\n",
+		"~998-alice-shop-example.com.conf":      "    ServerName https://all.example.com.innkeeper.invalid:443\n    ServerAlias *.example.com\n",
+	} {
+		if !strings.Contains(alice[file], want) || !strings.Contains(alice[file], "/alice-shop/access.log") {
+			t.Errorf("%s:\n%s", file, alice[file])
+		}
 	}
 }

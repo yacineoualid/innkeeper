@@ -274,6 +274,11 @@ export function same(a: ZoneRecord, b: ZoneRecord): boolean {
   return a.name === b.name && a.type === b.type && a.ttl === b.ttl && a.data === b.data;
 }
 
+/** Whether a record says where a name leads, so that Innkeeper does not. */
+export function leadsAway(r: ZoneRecord, name: string): boolean {
+  return r.name === name && ["A", "AAAA", "CNAME"].includes(r.type);
+}
+
 export type Change = "new" | "changed" | "removed";
 
 export function changeOf(row: Row): Change | undefined {

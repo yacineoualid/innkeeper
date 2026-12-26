@@ -105,3 +105,17 @@ func TestCheckPathPrefix(t *testing.T) {
 		}
 	}
 }
+
+func TestCleanName(t *testing.T) {
+	for in, want := range map[string]string{
+		"Shop.example.com": "shop.example.com", " *.Shop.Example.com. ": "*.shop.example.com", "*.example.com": "*.example.com",
+		"*.com": "", "*": "", "*.": "", "a.*.example.com": "", "*.*.example.com": "", "*shop.example.com": "", "*.192.0.2.1": "",
+	} {
+		if got, err := CleanName(in); got != want || (err == nil) != (want != "") {
+			t.Errorf("CleanName(%q) = %q, %v, want %q", in, got, err, want)
+		}
+	}
+	if _, err := CleanDomain("*.example.com"); err == nil {
+		t.Error("a zone or a first domain for all names below one")
+	}
+}

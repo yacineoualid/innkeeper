@@ -2,7 +2,13 @@
 
 import { Code, ConnectError, createClient } from "@connectrpc/connect";
 import { useQuery, useTransport } from "@connectrpc/connect-query";
-import { type Zone, ZoneService, ZoneUse } from "@innkeeper/api";
+import {
+  type SiteElsewhere,
+  type SiteRecord,
+  type Zone,
+  ZoneService,
+  ZoneUse,
+} from "@innkeeper/api";
 import { Badge, Button, Card, Field, Notice } from "@innkeeper/ui";
 import { Plus } from "lucide-react";
 import { useState } from "react";
@@ -15,6 +21,7 @@ import {
   describeUse,
   describeZoneState,
   fullName,
+  leadsAway,
   newRow,
   put,
   type Row,
@@ -54,8 +61,8 @@ export function ZoneEditor({
   const { data, error, refetch } = useQuery(
     ZoneService.method.getZone,
     { zoneId: z.id },
-    // Somebody else may be at work.
-    { refetchInterval: 60_000 },
+    // Somebody else may be at work, and sites come and go.
+    { refetchInterval: 10_000 },
   );
   const use = describeUse(z.use);
   const state = describeZoneState(z.state);
@@ -90,6 +97,8 @@ export function ZoneEditor({
           // A version that somebody else saved is not mixed into changes that are under way.
           zone={data.zone}
           records={data.records}
+          siteRecords={data.siteRecords}
+          elsewhere={data.elsewhere}
           canManage={canManage}
           onSaved={reload}
         />
@@ -204,11 +213,15 @@ function Use({
 function Records({
   zone: z,
   records,
+  siteRecords,
+  elsewhere,
   canManage,
   onSaved,
 }: {
   zone: Zone;
   records: ZoneRecord[];
+  siteRecords: SiteRecord[];
+  elsewhere: SiteElsewhere[];
   canManage: boolean;
   onSaved: () => Promise<unknown>;
 }) {
@@ -263,13 +276,14 @@ function Records({
   }
 
   const looking = filter.trim().toLowerCase();
-  const shown = looking
-    ? rows.filter((r) =>
-        `${fullName(z.name, r.record.name)} ${r.record.type} ${r.record.data}`
-          .toLowerCase()
-          .includes(looking),
-      )
-    : rows;
+  const found = (r: ZoneRecord) =>
+    `${fullName(z.name, r.name)} ${r.type} ${r.data}`.toLowerCase().includes(looking);
+  const shown = rows.filter((r) => found(r.record));
+  const bySites = siteRecords.flatMap((s) =>
+    s.record && found(s.record) ? [{ key: `${s.record.name} ${s.record.type}`, ...s }] : [],
+  );
+  // A name whose own record is among the changes to go leads here once they are saved.
+  const away = elsewhere.filter((e) => rows.some((r) => !r.removed && leadsAway(r.record, e.name)));
 
   return (
     <Card
@@ -284,10 +298,26 @@ function Records({
       }
     >
       <div className="flex flex-col gap-4">
-        {rows.length === 0 && (
+        {rows.length + siteRecords.length === 0 && (
           <p className="text-fg-muted">
             There are no records yet, so nothing is found under this domain.
           </p>
+        )}
+        {away.length > 0 && (
+          <Elsewhere
+            domain={z.name}
+            names={away}
+            onLeadHere={
+              canManage
+                ? (name) =>
+                    setRows((old) =>
+                      old.flatMap((r) =>
+                        !leadsAway(r.record, name) ? [r] : r.saved ? [{ ...r, removed: true }] : [],
+                      ),
+                    )
+                : undefined
+            }
+          />
         )}
         {(rows.length > manyRecords || looking) && (
           <Field
@@ -332,7 +362,10 @@ function Records({
             }
           />
         )}
-        {looking && shown.length === 0 && <p className="text-fg-muted">No record has that.</p>}
+        {looking && shown.length + bySites.length === 0 && (
+          <p className="text-fg-muted">No record has that.</p>
+        )}
+        {bySites.length > 0 && <SiteRecords domain={z.name} records={bySites} />}
         {leftOut.length > 0 && <LeftOut lines={leftOut} />}
         {moved && changed > 0 && (
           <Notice
@@ -418,6 +451,76 @@ function Records({
         />
       )}
     </Card>
+  );
+}
+
+/** What Innkeeper adds for the sites in the zone. */
+function SiteRecords({
+  domain,
+  records,
+}: {
+  domain: string;
+  records: (SiteRecord & { key: string })[];
+}) {
+  return (
+    <div className="flex flex-col gap-2 border-t border-line pt-4">
+      <h3 className="font-medium">Added for sites</h3>
+      <p className="text-fg-muted">
+        Innkeeper keeps these by itself: they come and go with the sites' domains, and follow the
+        server's address. A record of your own for the same name takes their place.
+      </p>
+      <ul aria-label="Records added for sites" className="flex flex-col divide-y divide-line">
+        {records.map((s) => (
+          <li key={s.key} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 py-2">
+            <span className="break-all">{fullName(domain, s.record?.name ?? "")}</span>
+            <span className="font-mono text-xs">
+              {s.record?.type} {s.record?.data}
+            </span>
+            <span className="text-xs text-fg-muted">
+              {s.site ? `for the site ${s.site} of ${s.project}` : "for a site of somebody else"}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** Sites here whose names a record leads elsewhere, such as to the old provider. */
+function Elsewhere({
+  domain,
+  names,
+  onLeadHere,
+}: {
+  domain: string;
+  names: SiteElsewhere[];
+  onLeadHere?: (name: string) => void;
+}) {
+  return (
+    <Notice tone="info" title="Some of your sites are here, and their names lead elsewhere">
+      <div className="flex flex-col gap-2">
+        <p>
+          As long as you still move a site, that is right. Once it is ready here, take the old
+          record away, and Innkeeper leads the name to the site.
+        </p>
+        <ul aria-label="Names that lead elsewhere" className="flex flex-col gap-2">
+          {names.map((e) => (
+            <li key={e.name} className="flex flex-wrap items-center gap-3">
+              <span className="break-all">{fullName(domain, e.name)}</span>
+              {e.site && <span className="text-xs">the site {e.site}</span>}
+              {onLeadHere && (
+                <Button
+                  aria-label={`Lead ${fullName(domain, e.name)} here`}
+                  onClick={() => onLeadHere(e.name)}
+                >
+                  Lead it here
+                </Button>
+              )}
+            </li>
+          ))}
+        </ul>
+      </div>
+    </Notice>
   );
 }
 

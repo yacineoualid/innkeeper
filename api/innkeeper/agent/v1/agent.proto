@@ -302,6 +302,16 @@ message EdgeReport {
   repeated innkeeper.node.v1.EdgeCertificate certificates = 3;
   // How many certificates it has in all.
   int32 certificates_total = 4;
+  // DNS records that the certificate authority wants to see now, before it gives
+  // out certificates for the wildcards.
+  repeated DnsChallenge challenges = 5;
+}
+
+// DnsChallenge is a TXT record that a certificate authority wants to see.
+message DnsChallenge {
+  // Such as _acme-challenge.example.com.
+  string name = 1;
+  string value = 2;
 }
 
 // QuotasReport is how it is with the node's disk quotas.
@@ -1270,6 +1280,10 @@ message EdgeSpec {
   // The contact email for the ACME certificate authority, from setup.
   // Empty: the edge gets no certificates.
   string acme_email = 1;
+  // The names for all below a domain, such as *.example.com, that the edge gets
+  // certificates for: those of the node's sites whose domain's DNS is here and
+  // leads here. Sorted.
+  repeated string wildcards = 2;
 }
 
 // SiteSpec is a site on the node (ADR-0020): its files in a hosting

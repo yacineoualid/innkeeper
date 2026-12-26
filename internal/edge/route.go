@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 
@@ -79,11 +80,15 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request, next caddyht
 	}
 	t := h.app.sh.table
 	var timer *time.Timer
-	// answer is set once the visitor is let in.
-	var answer *tally
+	// answer is set once the visitor is let in, and under is the name in the
+	// table that the host goes by.
+	var (
+		answer *tally
+		under  string
+	)
 	defer func() {
 		if answer != nil {
-			h := t.traffic.of(normalise(r.Host))
+			h := t.traffic.of(under)
 			h.count(answer.end(err))
 			if answer.kept() {
 				h.kept.Add(1)
@@ -91,8 +96,8 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request, next caddyht
 		}
 	}()
 	for {
-		s := t.lookup(r.Host)
-		if s == nil {
+		name, s := t.lookup(r.Host)
+		if under = name; s == nil {
 			return caddyhttp.Error(http.StatusMisdirectedRequest, fmt.Errorf("unknown site %q", r.Host))
 		}
 		if s.redirect == "" {
@@ -109,7 +114,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request, next caddyht
 			w = answer
 		}
 		if s.hold == nil {
-			c := t.counter(r.Host)
+			c := t.counter(under)
 			c.Add(1)
 			defer c.Add(-1)
 			if s.redirect == "" && !s.freeSignIns {
@@ -161,8 +166,10 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request, next caddyht
 					return placed.ServeHTTP(w, r)
 				})
 			}
-			if s.cache == nil || s.lock != nil || t.pages == nil || !visitor(r) {
-				return send(w, r) // Innkeeper's own checks see how the site is
+			// Innkeeper's own checks see how the site is. Pages are kept by their
+			// host, and there is no end to those that one for all names has.
+			if s.cache == nil || s.lock != nil || t.pages == nil || !visitor(r) || strings.HasPrefix(under, "*.") {
+				return send(w, r)
 			}
 			return t.pages.Serve(w, r, cacheSite(r.Host, s.cache), send, own(placed, c, backend, owner))
 		}

@@ -283,6 +283,45 @@ describe("Sites", () => {
     await expectAccessible();
   });
 
+  it("says of a domain whether its DNS is here, and when all names below one work", async () => {
+    const site = [
+      create(SiteSchema, {
+        ...blog,
+        dnsRecords: [],
+        domains: [
+          create(DomainSchema, { name: "example.com", primary: true, zone: "example.com" }),
+          create(DomainSchema, {
+            name: "*.example.com",
+            zone: "example.com",
+            zoneRecords: true,
+          }),
+          create(DomainSchema, {
+            name: "*.example.net",
+            zone: "example.net",
+            zoneRecords: true,
+            zoneUsed: true,
+          }),
+        ],
+      }),
+    ];
+    renderWithApi(<Sites projectId="a1" canManage />, api({}, site));
+    const list = await screen.findByRole("list", { name: "Domains of blog" });
+    const [own, below, used] = within(list).getAllByRole("listitem");
+    expect(own).toHaveTextContent(
+      "Its DNS is here: a record of example.com says where it leads. example.com does not lead here yet",
+    );
+    expect(below).toHaveTextContent("Its certificate comes once example.com leads here");
+    expect(below).toHaveTextContent("Its DNS is here, in example.com");
+    expect(used).toHaveTextContent("Its certificate is on its way");
+    expect(screen.queryByText(/Add these records/)).not.toBeInTheDocument();
+    // All names below have www. among them.
+    fireEvent.change(screen.getByLabelText("Add a domain to blog"), {
+      target: { value: "*.shop.example.com" },
+    });
+    expect(screen.getAllByLabelText("Also www.")[0]).toBeDisabled();
+    await expectAccessible();
+  });
+
   it("creates a site with its domain and www.", async () => {
     const create = vi.fn();
     renderWithApi(<Sites projectId="a1" canManage />, api({ create }, []));

@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"net"
 	"net/netip"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -108,6 +109,14 @@ func (h siteHandler) list(ctx context.Context, q *db.Queries, account *uuid.UUID
 	if err != nil {
 		return nil, err
 	}
+	withZone, err := q.DomainsWithZone(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	zones := make(map[string]db.DomainsWithZoneRow, len(withZone))
+	for _, z := range withZone {
+		zones[z.Name] = z
+	}
 	installations, err := h.s.installationsOf(ctx, q, ids)
 	if err != nil {
 		return nil, err
@@ -115,6 +124,7 @@ func (h siteHandler) list(ctx context.Context, q *db.Queries, account *uuid.UUID
 	out := make([]*hostingv1.Site, len(rows))
 	for i, r := range rows {
 		out[i] = siteMessage(r, bySite[r.ID], ipv4, ipv6)
+		out[i].DnsRecords = slices.DeleteFunc(out[i].GetDnsRecords(), func(r *hostingv1.DnsRecord) bool { _, here := zones[r.GetName()]; return here })
 		out[i].Installation = installations[r.ID]
 		out[i].PathRoutes = routesBySite[r.ID]
 		out[i].PreviewDomain = site.PreviewDomain(r.Name, r.AccountName, ipv4)
@@ -122,6 +132,9 @@ func (h siteHandler) list(ctx context.Context, q *db.Queries, account *uuid.UUID
 			out[i].State, out[i].Reason, out[i].Message = siteState(r.Generation, o)
 		}
 		for _, d := range out[i].GetDomains() {
+			if z, ok := zones[d.GetName()]; ok {
+				d.Zone, d.ZoneUsed, d.ZoneRecords = z.Zone, z.Leads == leadsHere, z.ByItself
+			}
 			if c := certs[r.NodeID][d.GetName()]; c != nil {
 				d.CertificateNotAfter, d.CertificateIssuer = c.GetNotAfter(), c.GetIssuer()
 			}
@@ -658,6 +671,18 @@ func newDomains(name string, addWWW, primary bool) ([]newDomain, error) {
 		}
 		return nil, connect.NewError(connect.CodeInvalidArgument, "enter a domain, such as example.com")
 	}
+	if below, ok := site.AllBelow(strings.TrimSpace(name)); ok {
+		d, err := site.CleanDomain(below)
+		switch {
+		case err != nil:
+			return nil, connect.NewError(connect.CodeInvalidArgument, err.Error())
+		case primary:
+			return nil, connect.NewError(connect.CodeInvalidArgument, "a site's first domain is a single one, such as "+d+": add that first, and then *."+d)
+		case addWWW:
+			return nil, connect.NewError(connect.CodeInvalidArgument, "*."+d+" has all names below "+d+" already: leave www. out")
+		}
+		return []newDomain{{name: "*." + d}}, nil
+	}
 	d, err := site.CleanDomain(name)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, err.Error())
@@ -686,6 +711,16 @@ func (h siteHandler) insertDomains(ctx context.Context, q *db.Queries, a db.Host
 		}
 		if err := h.s.mayHaveDomain(ctx, q, a, d.name, besideOthers, false); err != nil {
 			return err
+		}
+		if below, ok := site.AllBelow(d.name); ok {
+			// Its certificate takes a record in the domain's DNS.
+			_, err := q.ZoneForNames(ctx, db.ZoneForNamesParams{Name: d.name, CustomerID: a.CustomerID})
+			if store.IsNotFound(err) {
+				return connect.NewError(connect.CodeFailedPrecondition, d.name+" needs the DNS of "+below+", or of the domain above it, to be here: add that domain in the section Domains first")
+			}
+			if err != nil {
+				return err
+			}
 		}
 		var to *string
 		if d.redirectTo != "" {
@@ -924,10 +959,14 @@ func (h siteHandler) CheckDomains(ctx context.Context, req *hostingv1.CheckDomai
 // checkDomain looks up a domain: it points here if it resolves to at least
 // one address and every address is one of the server's.
 func (h siteHandler) checkDomain(ctx context.Context, name string, want map[netip.Addr]bool) *hostingv1.DomainCheck {
+	host := name
+	if below, ok := site.AllBelow(name); ok {
+		host = "innkeeper-looks." + below
+	}
 	c := &hostingv1.DomainCheck{Name: name}
 	ctx, cancel := context.WithTimeout(ctx, dnsTimeout)
 	defer cancel()
-	addrs, err := h.s.cfg.Resolver.LookupNetIP(ctx, "ip", name)
+	addrs, err := h.s.cfg.Resolver.LookupNetIP(ctx, "ip", host)
 	if err != nil {
 		var dnsErr *net.DNSError
 		if errors.As(err, &dnsErr) && dnsErr.IsNotFound {

@@ -60,6 +60,7 @@ interface World {
   nameServers?: string[];
   oneAddress?: boolean;
   found?: MessageInitShape<typeof FindRecordsResponseSchema>;
+  sites?: Pick<MessageInitShape<typeof GetZoneResponseSchema>, "siteRecords" | "elsewhere">;
   /** What a call answers instead, by its name. */
   refuse?: Record<string, (req: never) => ConnectError | undefined>;
 }
@@ -110,6 +111,7 @@ function show(
         return create(GetZoneResponseSchema, {
           zone,
           records: versions.get(zone?.version ?? 0),
+          ...world.sites,
         });
       },
       saveRecords: (req) => {
@@ -331,6 +333,41 @@ describe("Domains", () => {
       "shop A 192.0.2.12",
     ]);
     expect(await rows("Records of example.com")).toHaveLength(3);
+  });
+
+  it("shows what sites have by themselves, and leads a name to its site", async () => {
+    const calls = show({
+      sites: {
+        siteRecords: [
+          { record: record("shop", "A", "192.0.2.10"), site: "shop", project: "anna" },
+          { record: record("theirs", "A", "192.0.2.10") },
+        ],
+        elsewhere: [{ name: "@", site: "main" }, { name: "sub.cloud" }],
+      },
+    });
+    await open();
+    const added = screen.getByRole("list", { name: "Records added for sites" });
+    expect(
+      within(added)
+        .getAllByRole("listitem")
+        .map((l) => l.textContent),
+    ).toEqual([
+      "shop.example.comA 192.0.2.10for the site shop of anna",
+      "theirs.example.comA 192.0.2.10for a site of somebody else",
+    ]);
+    // The other has name servers of its own, which no button here changes.
+    const away = screen.getByRole("list", { name: "Names that lead elsewhere" });
+    expect(within(away).getAllByRole("listitem")).toHaveLength(1);
+    await expectAccessible();
+    click("Lead example.com here");
+    expect(screen.queryByRole("list", { name: "Names that lead elsewhere" })).toBeNull();
+    expect(screen.getByText("1 change is not saved yet")).toBeInTheDocument();
+    click("Save");
+    await waitFor(() => expect(calls.save).toHaveBeenCalled());
+    expect(calls.save.mock.calls[0]?.[0].records.map((r: ZoneRecord) => r.type)).toEqual([
+      "MX",
+      "CNAME",
+    ]);
   });
 
   it("shows what is wrong at the record", async () => {

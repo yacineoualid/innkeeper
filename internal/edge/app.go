@@ -31,7 +31,7 @@ func init() {
 const maxTable = 64 << 20
 
 // maxSettings is the largest settings document it accepts.
-const maxSettings = 64 << 10
+const maxSettings = 1 << 20
 
 // App is the edge's Caddy app. Caddy makes a new one each time it loads a
 // configuration; every App with the same control socket shares one
@@ -136,6 +136,8 @@ type shared struct {
 	expired atomic.Int64
 	// first lets one certificate be asked for alone.
 	first firstAccount
+	// challenges are the DNS records that are wanted now.
+	challenges challenges
 
 	// mu serialises changes of settings.
 	mu       sync.Mutex
@@ -241,7 +243,7 @@ var errFixed = errors.New("edge: the settings cannot change while the edge runs 
 func (sh *shared) putSettings(s edgeapi.Settings) error {
 	sh.mu.Lock()
 	defer sh.mu.Unlock()
-	if sh.saved && s == sh.settings {
+	if sh.saved && s.Equal(sh.settings) {
 		return nil
 	}
 	if sh.apply == nil {
@@ -349,6 +351,7 @@ func writeJSON(path, pattern string, v any) error {
 //	POST /cache/empty?site=S        forget the kept pages of a site
 //	POST /cache/empty?account=N     or of all sites of an account
 //	GET  /certificates              the certificates, soonest to expire first
+//	GET  /challenges                DNS records that the certificate authority wants to see
 //	GET  /traffic                   answers to visitors, counted by host
 //	GET  /status                    counters
 func (sh *shared) controlAPI() http.Handler {
@@ -456,6 +459,10 @@ func (sh *shared) controlAPI() http.Handler {
 		}
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(certs)
+	})
+	mux.HandleFunc("GET /challenges", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(sh.challenges.list())
 	})
 	mux.HandleFunc("GET /traffic", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
