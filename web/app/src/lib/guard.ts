@@ -7,6 +7,7 @@ const services: Record<SignInService, string> = {
   [SignInService.SSH]: "SSH",
   [SignInService.PANEL]: "The panel",
   [SignInService.SERVERS]: "Joining as a server",
+  [SignInService.MAIL]: "Mailboxes",
 };
 
 /** What somebody tried to sign in to, with the server where that says more. */

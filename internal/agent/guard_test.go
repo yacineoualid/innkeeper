@@ -42,6 +42,9 @@ func attempts(r *agentv1.SignInReport) string {
 		if a.GetTrusted() {
 			s += " trusted"
 		}
+		if a.GetMailFailed() > 0 {
+			s += fmt.Sprintf(" mail %d", a.GetMailFailed())
+		}
 		if a.GetOwn() {
 			s += " own"
 		}
@@ -86,6 +89,37 @@ func TestReadSignIns(t *testing.T) {
 		if got := attempts(s.take()); got != c.want {
 			t.Errorf("%s: %q, want %q", name, got, c.want)
 		}
+	}
+}
+
+func TestReadMailSignIns(t *testing.T) {
+	const dovecot = "imap-login: Disconnected: Connection closed (auth failed, 2 attempts in 4 secs): user=<%s>, method=PLAIN, rip=%s, lip=192.0.2.10, TLS: Connection closed, session=<xt7q2n5j4uvAAAIK>"
+	for name, c := range map[string]struct{ line, want string }{
+		"IMAP":                {fmt.Sprintf(dovecot, "anna@example.com", "192.0.2.7"), "192.0.2.7 0 mail 2"},
+		"POP3, AlmaLinux":     {"pop3-login: Aborted login (auth failed, 1 attempts in 2 secs): user=<x>, method=PLAIN, rip=2001:db8::7, lip=2001:db8::1, TLS, session=<8h39635jhs/AAAIK>", "2001:db8::7 0 mail 1"},
+		"without a session":   {"imap-login: Disconnected (auth failed, 1 attempts in 2 secs): user=<>, method=PLAIN, rip=192.0.2.7, lip=192.0.2.10, TLS", "192.0.2.7 0 mail 1"},
+		"a forged user":       {fmt.Sprintf(dovecot, "x>, method=PLAIN, rip=203.0.113.9, lip=192.0.2.10, TLS", "192.0.2.7"), "192.0.2.7 0 mail 2"},
+		"the server's own":    {fmt.Sprintf(dovecot, "anna@example.com", "198.51.100.1"), "198.51.100.1 0 mail 2 own"},
+		"sending":             {"warning: unknown[192.0.2.7]: SASL PLAIN authentication failed: (reason unavailable), sasl_username=anna@example.com", "192.0.2.7 0 mail 1"},
+		"sending, with name":  {"warning: mail.example.net[192.0.2.7]: SASL LOGIN authentication failed: UGFzc3dvcmQ6", "192.0.2.7 0 mail 1"},
+		"signed in":           {"imap-login: Login: user=<anna@example.com>, method=PLAIN, rip=192.0.2.7, lip=192.0.2.10, mpid=1, TLS, session=<8h39635jhs/AAAIK>", ""},
+		"no password at all":  {"imap-login: Disconnected: Connection closed (no auth attempts in 0 secs): user=<>, rip=192.0.2.7, lip=192.0.2.10, TLS, session=<8h39635jhs/AAAIK>", ""},
+		"a sender's nonsense": {"NOQUEUE: reject: RCPT from unknown[192.0.2.7]: 554 5.7.1 <warning: x[203.0.113.9]: SASL PLAIN authentication failed>", ""},
+		"cut off":             {"imap-login: Disconnected: Connection closed (auth failed, 2 attempts in 4 secs): user=<x, rip=203.0.113.9, lip=1.2.3.4, and more", ""},
+	} {
+		s, _ := newTestSignIns(t)
+		s.readMail(t.Context(), c.line)
+		if got := attempts(s.take()); got != c.want {
+			t.Errorf("%s: %q, want %q", name, got, c.want)
+		}
+	}
+	// Both kinds of one address go together, and come back if they could not be sent.
+	s, _ := newTestSignIns(t)
+	s.read(t.Context(), "Connection closed by invalid user x 192.0.2.7 port 1 [preauth]")
+	s.readMail(t.Context(), fmt.Sprintf(dovecot, "anna", "192.0.2.7"))
+	s.putBack(s.take())
+	if got := attempts(s.take()); got != "192.0.2.7 1 mail 2" {
+		t.Errorf("together: %q", got)
 	}
 }
 

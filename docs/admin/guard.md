@@ -11,15 +11,16 @@ Strangers try passwords on every server on the Internet, all day. Guard counts t
 | SSH and SFTP | A connection that ended without signing in, once each, however many keys or passwords it tried | 5 within 10 minutes |
 | The panel | A passkey that was refused; a wrong link for setup, an invitation or recovery | 10 within 10 minutes |
 | The port for servers, 8444 | A wrong join token | 10 within 10 minutes |
+| [Mailboxes](mail.md): IMAP, POP3 and sending | A wrong password | 30 within 10 minutes, as a phone with an old password tries again and again by itself |
 
 - The first ban lasts **15 minutes**. If the address comes back within 30 days, the next ones last an hour, 6 hours, a day, and a week.
 - **All your servers keep a banned address out**, whichever it tried.
 - An IPv6 address counts with its network of 64 bits, as one machine usually has all of it.
 - A connection that ends before it names a user is no failure: monitoring services and port scanners make those.
 
-**A banned address cannot reach SSH, the panel and the port for servers. Your sites stay open to it**, as behind one address there may be many people. Connections that are open already stay open.
+**A banned address cannot reach SSH, the panel, the port for servers and those where mail programs sign in. Your sites stay open to it**, as behind one address there may be many people. Connections that are open already stay open.
 
-The panel shares port 443 with the sites, so there it is Innkeeper that turns a banned address away, with a page that says so. The firewall does it for SSH and the other ports.
+The panel shares port 443 with the sites, so there it is Innkeeper that turns a banned address away, with a page that says so. The firewall does it for SSH and the other ports. Port 25 stays open: other servers go on bringing mail.
 
 ## Who is never banned
 

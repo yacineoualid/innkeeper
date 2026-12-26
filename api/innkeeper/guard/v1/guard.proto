@@ -45,6 +45,8 @@ enum SignInService {
   SIGN_IN_SERVICE_PANEL = 2;
   // The port that servers join at, with a token.
   SIGN_IN_SERVICE_SERVERS = 3;
+  // Mailboxes: IMAP, POP3 and sending.
+  SIGN_IN_SERVICE_MAIL = 4;
 }
 
 message GuardSettings {
@@ -60,7 +62,8 @@ message NeverBanned {
   string note = 2;
 }
 
-// Ban is an address that cannot reach SSH, the panel and the port for servers.
+// Ban is an address that cannot reach SSH, the panel, the port for servers and
+// those where mail programs sign in.
 message Ban {
   string id = 1;
   // An IPv4 address, or an IPv6 network of 64 bits.

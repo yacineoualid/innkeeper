@@ -36,7 +36,7 @@ const (
 
 var services = map[string]guardv1.SignInService{
 	SSH: guardv1.SignInService_SIGN_IN_SERVICE_SSH, Panel: guardv1.SignInService_SIGN_IN_SERVICE_PANEL,
-	Servers: guardv1.SignInService_SIGN_IN_SERVICE_SERVERS,
+	Servers: guardv1.SignInService_SIGN_IN_SERVICE_SERVERS, Mail: guardv1.SignInService_SIGN_IN_SERVICE_MAIL,
 }
 
 // The reasons why an address is spared, as the database has them.

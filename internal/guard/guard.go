@@ -24,6 +24,7 @@ import (
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
 	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/guard/v1/guardv1connect"
 	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/hosting/post"
 	"github.com/yacineoualid/innkeeper/internal/nodes"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
@@ -64,10 +65,13 @@ const (
 	SSH     = "ssh"
 	Panel   = "panel"
 	Servers = "servers"
+	Mail    = "mail"
 )
 
-// limits are how many failures within the window lead to a ban.
-var limits = map[string]int64{SSH: 5, Panel: 10, Servers: 10}
+// limits are how many failures within the window lead to a ban. A phone with an
+// old password tries again and again by itself, with several connections each
+// time, and an office has many behind one address.
+var limits = map[string]int64{SSH: 5, Panel: 10, Servers: 10, Mail: 30}
 
 // trustedRoles are the roles whose sign-ins to the panel make an address one
 // that is never banned.
@@ -169,27 +173,39 @@ func fromAnotherSite(ctx context.Context) bool {
 	return from == "cross-site" || from == "same-site"
 }
 
-// Record counts what a server says of sign-ins over SSH. It is a
+// Record counts what a server says of sign-ins over SSH and to mailboxes. It is a
 // nodes.SignInsFunc.
 func (s *Service) Record(ctx context.Context, node uuid.UUID, r *agentv1.SignInReport) error {
 	// Several addresses of a report may be of one network.
-	byNetwork := map[netip.Prefix]int{}
+	type of struct {
+		network netip.Prefix
+		service string
+	}
+	index := map[of]int{}
 	var all []attempts
+	add := func(n netip.Prefix, service string, failed uint32, trusted, own bool) {
+		i, ok := index[of{n, service}]
+		if !ok {
+			i = len(all)
+			index[of{n, service}] = i
+			all = append(all, attempts{network: n, service: service, node: &node})
+		}
+		all[i].failed += int32(min(failed, 1_000_000)) //nolint:gosec // capped
+		all[i].trusted = all[i].trusted || trusted
+		all[i].own = all[i].own || own
+	}
 	for _, a := range r.GetAttempts() {
 		addr, err := netip.ParseAddr(a.GetAddress())
 		if err != nil {
 			continue
 		}
-		n := auth.Network(addr)
-		i, ok := byNetwork[n]
-		if !ok {
-			i = len(all)
-			byNetwork[n] = i
-			all = append(all, attempts{network: n, service: SSH, node: &node})
+		n, own := auth.Network(addr), a.GetOwn() || addr.IsLoopback()
+		if a.GetFailed() > 0 || a.GetTrusted() {
+			add(n, SSH, a.GetFailed(), a.GetTrusted(), own)
 		}
-		all[i].failed += int32(min(a.GetFailed(), 1_000_000)) //nolint:gosec // capped
-		all[i].trusted = all[i].trusted || a.GetTrusted()
-		all[i].own = all[i].own || a.GetOwn() || addr.IsLoopback()
+		if a.GetMailFailed() > 0 {
+			add(n, Mail, a.GetMailFailed(), false, own)
+		}
 	}
 	for part := range slices.Chunk(all, perTx) {
 		if err := s.count(ctx, part); err != nil {
@@ -407,7 +423,15 @@ func (s *Service) place(ctx context.Context, q *db.Queries, node uuid.UUID) (boo
 		want.Bans = append(want.Bans, &agentv1.GuardBan{Address: name(b.Network), Until: timestamppb.New(b.EndsAt)})
 	}
 	if slices.Contains(n.Roles, "control") {
-		want.Ports = s.cfg.Ports
+		want.Ports = slices.Clone(s.cfg.Ports)
+	}
+	// Where mail programs sign in. Other servers go on bringing mail.
+	mail, err := q.MailDomainsOnNode(ctx, node)
+	if err != nil {
+		return false, err
+	}
+	if len(mail) > 0 {
+		want.Ports = append(want.Ports, post.SignInPorts...)
 	}
 	row, err := q.GetNodeObject(ctx, db.GetNodeObjectParams{NodeID: node, Kind: kind, ObjectID: node})
 	obj := nodes.Object{Kind: kind, ID: node, Generation: 1, Spec: &agentv1.DesiredObject{Spec: &agentv1.DesiredObject_Guard{Guard: want}}}

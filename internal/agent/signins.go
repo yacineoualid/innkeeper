@@ -18,6 +18,7 @@ import (
 	"time"
 
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
+	"github.com/yacineoualid/innkeeper/internal/agent/mailserver"
 	"github.com/yacineoualid/innkeeper/internal/hosting/account"
 )
 
@@ -35,14 +36,14 @@ const (
 	maxJournalLine = 64 << 10
 )
 
-// signIns follows what sshd says of attempts to sign in to the node, until the
-// stream takes it (ADR-0029, decision 12).
+// signIns follows what sshd and the mail server say of attempts to sign in to the
+// node, until the stream takes it (ADR-0029, decision 12).
 type signIns struct {
 	now func() time.Time
 	log *slog.Logger
 	// follow calls line with each new message of sshd's, until ctx ends or it
-	// cannot go on.
-	follow func(ctx context.Context, line func(string)) error
+	// cannot go on, and followMail with those of Postfix and Dovecot.
+	follow, followMail func(ctx context.Context, line func(string)) error
 	// account reports whether a user is a hosting account.
 	account func(name string) (bool, error)
 	// own are the node's own addresses.
@@ -59,29 +60,38 @@ type signIns struct {
 // attemptsFrom are the attempts from one address that were not sent yet.
 type attemptsFrom struct {
 	last         time.Time
-	failed       uint32
+	failed, mail uint32
 	trusted, own bool
 }
 
 func newSignIns() *signIns {
 	return &signIns{
-		now: time.Now, log: slog.Default(), follow: followSSHD, account: isHostingAccount, own: ownAddresses,
+		now: time.Now, log: slog.Default(), follow: followSSHD, followMail: followMail, account: isHostingAccount, own: ownAddresses,
 		unsent: map[netip.Addr]*attemptsFrom{}, ready: make(chan struct{}, 1),
 	}
 }
 
 func (s *signIns) run(ctx context.Context) {
+	var wg sync.WaitGroup
+	wg.Go(func() { s.keepFollowing(ctx, "sshd", s.follow, s.read) })
+	if s.followMail != nil {
+		wg.Go(func() { s.keepFollowing(ctx, "the mail server", s.followMail, s.readMail) })
+	}
+	wg.Wait()
+}
+
+func (s *signIns) keepFollowing(ctx context.Context, whom string, follow func(context.Context, func(string)) error, read func(context.Context, string)) {
 	wait := time.Second
 	for ctx.Err() == nil {
 		began := time.Now()
-		err := s.follow(ctx, func(m string) { s.read(ctx, m) })
+		err := follow(ctx, func(m string) { read(ctx, m) })
 		if ctx.Err() != nil {
 			return
 		}
 		if time.Since(began) > time.Minute {
 			wait = time.Second
 		}
-		s.log.Warn("cannot follow what sshd says; trying again", "error", err, "retry_in", wait)
+		s.log.Warn("cannot follow what "+whom+" says; trying again", "error", err, "retry_in", wait)
 		sleep(ctx, wait)
 		wait = min(2*wait, 5*time.Minute)
 	}
@@ -119,6 +129,29 @@ func (s *signIns) read(ctx context.Context, m string) {
 	s.add(ctx, peer, true)
 }
 
+// What Postfix says of a wrong password, and Dovecot at the end of a connection with
+// some. The name of the other side's machine comes from its own DNS, and has no
+// brackets. The user name in Dovecot's line may be anything, a whole such line too,
+// so only what Dovecot wrote behind it counts.
+var (
+	postfixRefused = regexp.MustCompile(`^warning: [\w.-]+\[([0-9A-Fa-f:.]+)\]: SASL [\w-]+ authentication failed`)
+	dovecotRefused = regexp.MustCompile(`^(?:imap|pop3)-login: .*\(auth failed, (\d{1,6}) attempts.*, rip=([0-9A-Fa-f:.]+), lip=[0-9A-Fa-f:.]+(?:, (?:TLS|secured|session=<[\w+/=]*>)[^,]*)*$`)
+)
+
+// readMail reads one message of Postfix's or Dovecot's.
+func (s *signIns) readMail(ctx context.Context, m string) {
+	address, n := "", uint64(1)
+	if f := postfixRefused.FindStringSubmatch(m); f != nil {
+		address = f[1]
+	} else if f := dovecotRefused.FindStringSubmatch(m); f != nil {
+		address = f[2]
+		n, _ = strconv.ParseUint(f[1], 10, 32)
+	}
+	if a, err := netip.ParseAddr(address); err == nil {
+		s.note(ctx, a.Unmap(), func(t *attemptsFrom) { t.mail += uint32(min(n, 1000)) }) //nolint:gosec // capped
+	}
+}
+
 func peerOf(address, port string) (netip.AddrPort, bool) {
 	a, err := netip.ParseAddr(address)
 	p, perr := strconv.ParseUint(port, 10, 16)
@@ -126,17 +159,28 @@ func peerOf(address, port string) (netip.AddrPort, bool) {
 }
 
 func (s *signIns) add(ctx context.Context, peer netip.AddrPort, trusted bool) {
+	if trusted {
+		s.note(ctx, peer.Addr(), func(t *attemptsFrom) { t.trusted = true })
+		return
+	}
+	// Each connection counts once, whatever sshd says of its end.
 	s.mu.Lock()
-	defer s.mu.Unlock()
-	if !trusted {
-		// Each connection counts once, whatever sshd says of its end.
-		if slices.Contains(s.last[:], peer) {
-			return
-		}
+	again := slices.Contains(s.last[:], peer)
+	if !again {
 		s.last[s.next%len(s.last)] = peer
 		s.next++
 	}
-	now, a := s.now(), peer.Addr()
+	s.mu.Unlock()
+	if !again {
+		s.note(ctx, peer.Addr(), func(t *attemptsFrom) { t.failed++ })
+	}
+}
+
+// note remembers something of an address, and has it sent soon.
+func (s *signIns) note(ctx context.Context, a netip.Addr, what func(*attemptsFrom)) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	now := s.now()
 	t := s.unsent[a]
 	if t == nil {
 		if len(s.unsent) >= maxAttempts {
@@ -149,11 +193,7 @@ func (s *signIns) add(ctx context.Context, peer netip.AddrPort, trusted bool) {
 		s.unsent[a] = t
 	}
 	t.last = now
-	if trusted {
-		t.trusted = true
-	} else {
-		t.failed++
-	}
+	what(t)
 	if !s.waiting {
 		s.waiting = true
 		time.AfterFunc(gatherSignIns, func() {
@@ -192,7 +232,7 @@ func (s *signIns) take() *agentv1.SignInReport {
 		if len(out.Attempts) == maxAttemptsSent {
 			break
 		}
-		out.Attempts = append(out.Attempts, &agentv1.SignInAttempts{Address: a.String(), Failed: t.failed, Trusted: t.trusted, Own: t.own})
+		out.Attempts = append(out.Attempts, &agentv1.SignInAttempts{Address: a.String(), Failed: t.failed, Trusted: t.trusted, Own: t.own, MailFailed: t.mail})
 		delete(s.unsent, a)
 	}
 	if len(out.Attempts) == 0 {
@@ -215,6 +255,7 @@ func (s *signIns) putBack(r *agentv1.SignInReport) {
 			s.unsent[a] = n
 		}
 		n.failed += t.GetFailed()
+		n.mail += t.GetMailFailed()
 		n.trusted = n.trusted || t.GetTrusted()
 	}
 }
@@ -223,14 +264,30 @@ func (s *signIns) putBack(r *agentv1.SignInReport) {
 // the unit and the user of whoever writes a line, so the lines of a project,
 // which can say anything, are not among them.
 func followSSHD(ctx context.Context, line func(string)) error {
+	const root = "_UID=0"
+	return followJournal(ctx, line, root, "_SYSTEMD_UNIT=ssh.service", "+", root, "_SYSTEMD_UNIT=sshd.service")
+}
+
+// followMail follows those of the node's Postfix and Dovecot, in whose units no
+// project runs anything.
+func followMail(ctx context.Context, line func(string)) error {
+	var of []string
+	for _, u := range append(mailserver.PostfixServices(), mailserver.DovecotService) {
+		if len(of) > 0 {
+			of = append(of, "+")
+		}
+		of = append(of, "_SYSTEMD_UNIT="+u)
+	}
+	return followJournal(ctx, line, of...)
+}
+
+func followJournal(ctx context.Context, line func(string), of ...string) error {
 	// Once nobody reads, journalctl has to end, or it would go on for ever.
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	const root = "_UID=0"
-	return readJournal(ctx, []string{
+	return readJournal(ctx, append([]string{
 		"--follow", "--lines=0", "--quiet", "--no-pager", "--output=json", "--output-fields=MESSAGE",
-		root, "_SYSTEMD_UNIT=ssh.service", "+", root, "_SYSTEMD_UNIT=sshd.service",
-	}, func(r io.Reader) error {
+	}, of...), func(r io.Reader) error {
 		defer cancel()
 		return readMessages(r, line)
 	})
