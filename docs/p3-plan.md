@@ -1,6 +1,6 @@
 # P3 · Commerce and support: the plan in slices
 
-**Status**: accepted. The owner took the recommendations D1 to D9 on 2026-12-26, and later that day those of all slices to come: each design decides its questions as it recommends, and says so. Which language comes second (D9) is chosen in slice 3.
+**Status**: accepted. The owner took the recommendations D1 to D9 on 2026-12-26, and later that day those of all slices to come: each design decides its questions as it recommends, and says so. The second language (D9) is German ([ADR-0047](adr/0047-invoices-and-the-ledger.md), Q1).
 
 After P2 a host can let customers in whom they know. P3 lets them live from it: sell to people whom they do not know, take their money, write their invoices, and answer their questions. The [development plan](02-development-plan.md#113-milestone-contents-and-exit-criteria) sets its scope and its exit:
 
@@ -65,6 +65,8 @@ The design is [ADR-0046](adr/0046-taxes.md). It is two pull requests after the d
 - Everywhere else, the host enters a rate, or none.
 
 ### 3. Invoices and the ledger (L)
+
+The design is [ADR-0047](adr/0047-invoices-and-the-ledger.md). It is four pull requests after the design: the ledger with bills and payments, the paper, the bank's file, and what the tax office wants. **In some countries a host cannot simply write bills with a new program**: Italy, Portugal, Croatia, Hungary, Romania, Poland, Belgium, Greece, and France for consumers. The design has the list, and Innkeeper will say so. For the pilot hosts, that means to look first in Germany, Austria, the Netherlands, the UK, Switzerland and the USA.
 
 - **The ledger**: two sides to every movement, and nothing in it is ever changed.
 - **Invoices** with numbers without gaps, a PDF, and the data of the European standard ([EN 16931](https://docs.invopop.com/compliance/europe)); what is wrong is mended by a credit note. The design begins by comparing the libraries that there are, such as [GOBL](https://github.com/invopop/gobl), with writing it ourselves.

@@ -50,6 +50,7 @@ Each significant technical choice is recorded here as a short ADR, so the reason
 | [0044](0044-suspending-a-project.md) | Suspending a project | Proposed (accepted with its merge) |
 | [0045](0045-products-prices-and-the-seller.md) | Products, prices, and who sells them | Proposed (accepted with its merge) |
 | [0046](0046-taxes.md) | Taxes | Proposed (accepted with its merge) |
+| [0047](0047-invoices-and-the-ledger.md) | Invoices, payments and the ledger | Proposed (accepted with its merge) |
 
 ## Process
 
