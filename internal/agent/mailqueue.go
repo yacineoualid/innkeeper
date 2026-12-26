@@ -20,6 +20,14 @@ const queueKept = 6 * 24 * time.Hour
 type waiting struct {
 	ID   string `json:"queue_id"`
 	Name string `json:"queue_name"` // "hold" for one that is held back
+	// Arrived is when, in seconds since 1970.
+	Arrived    int64  `json:"arrival_time"`
+	Size       uint64 `json:"message_size"`
+	Sender     string `json:"sender"`
+	Recipients []struct {
+		Address string `json:"address"`
+		Why     string `json:"delay_reason"`
+	} `json:"recipients"`
 }
 
 // mailQueue is what Postfix still has to bring to others.
@@ -33,6 +41,8 @@ type mailQueue interface {
 	Hold(ctx context.Context, ids []string) error
 	Release(ctx context.Context, ids []string) error
 	Delete(ctx context.Context, ids []string) error
+	// Try has messages tried at once.
+	Try(ctx context.Context, ids []string) error
 }
 
 // postfixQueue is that of the node's Postfix.
@@ -103,6 +113,18 @@ func super(ctx context.Context, what string, ids []string) error {
 // queueLetters are those of Postfix's IDs of messages.
 const queueLetters = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
 
+func (postfixQueue) Try(ctx context.Context, ids []string) error {
+	for _, id := range ids {
+		if id == "" || strings.Trim(id, queueLetters) != "" {
+			continue
+		}
+		if err := (webstack.ExecRunner{}).Run(ctx, nil, "postqueue", "-i", id); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func (postfixQueue) Hold(ctx context.Context, ids []string) error { return super(ctx, "-h", ids) }
 
 func (postfixQueue) Release(ctx context.Context, ids []string) error { return super(ctx, "-H", ids) }
@@ -125,6 +147,10 @@ type ownMessage struct {
 	Elsewhere uint32 `json:"elsewhere"`
 	Score     int    `json:"score"`
 	Signs     string `json:"signs"`
+	// From, To and Said are of a message that it did not take.
+	From string `json:"from"`
+	To   string `json:"to"`
+	Said string `json:"said"`
 }
 
 func (o ownMessage) sender() string {

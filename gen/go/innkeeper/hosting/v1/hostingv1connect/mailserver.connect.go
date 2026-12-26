@@ -32,6 +32,12 @@ const (
 	// MailServerServiceSetSpamFilterProcedure is the procedure name of the MailServerService's
 	// SetSpamFilter RPC.
 	MailServerServiceSetSpamFilterProcedure = "/innkeeper.hosting.v1.MailServerService/SetSpamFilter"
+	// MailServerServiceListMailQueueProcedure is the procedure name of the MailServerService's
+	// ListMailQueue RPC.
+	MailServerServiceListMailQueueProcedure = "/innkeeper.hosting.v1.MailServerService/ListMailQueue"
+	// MailServerServiceChangeMailQueueProcedure is the procedure name of the MailServerService's
+	// ChangeMailQueue RPC.
+	MailServerServiceChangeMailQueueProcedure = "/innkeeper.hosting.v1.MailServerService/ChangeMailQueue"
 )
 
 var (
@@ -50,6 +56,21 @@ var (
 			Procedure:  MailServerServiceSetSpamFilterProcedure,
 		}
 	})
+	mailServerServiceListMailQueueSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType:       connect.StreamTypeUnary,
+			Schema:           v1.File_innkeeper_hosting_v1_mailserver_proto.Services().ByName("MailServerService").Methods().ByName("ListMailQueue"),
+			Procedure:        MailServerServiceListMailQueueProcedure,
+			IdempotencyLevel: connect.IdempotencyNoSideEffects,
+		}
+	})
+	mailServerServiceChangeMailQueueSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_hosting_v1_mailserver_proto.Services().ByName("MailServerService").Methods().ByName("ChangeMailQueue"),
+			Procedure:  MailServerServiceChangeMailQueueProcedure,
+		}
+	})
 )
 
 // MailServerServiceClient is a client for the innkeeper.hosting.v1.MailServerService service.
@@ -58,6 +79,10 @@ type MailServerServiceClient interface {
 	// SetSpamFilter turns the look for spam on or off. It needs some 150 MiB of
 	// memory.
 	SetSpamFilter(context.Context, *v1.SetSpamFilterRequest) (*v1.SetSpamFilterResponse, error)
+	// ListMailQueue returns what the server still has to bring to others.
+	ListMailQueue(context.Context, *v1.ListMailQueueRequest) (*v1.ListMailQueueResponse, error)
+	// ChangeMailQueue has the server try messages at once, or delete them.
+	ChangeMailQueue(context.Context, *v1.ChangeMailQueueRequest) (*v1.ChangeMailQueueResponse, error)
 }
 
 // NewMailServerServiceClient constructs a client for the innkeeper.hosting.v1.MailServerService
@@ -73,6 +98,10 @@ type MailServerServiceHandler interface {
 	// SetSpamFilter turns the look for spam on or off. It needs some 150 MiB of
 	// memory.
 	SetSpamFilter(context.Context, *v1.SetSpamFilterRequest) (*v1.SetSpamFilterResponse, error)
+	// ListMailQueue returns what the server still has to bring to others.
+	ListMailQueue(context.Context, *v1.ListMailQueueRequest) (*v1.ListMailQueueResponse, error)
+	// ChangeMailQueue has the server try messages at once, or delete them.
+	ChangeMailQueue(context.Context, *v1.ChangeMailQueueRequest) (*v1.ChangeMailQueueResponse, error)
 }
 
 // RegisterMailServerServiceHandler registers svc as the innkeeper.hosting.v1.MailServerService
@@ -82,6 +111,8 @@ func RegisterMailServerServiceHandler(server *connect.Server, svc MailServerServ
 	server.Register(
 		connect.Method{Spec: mailServerServiceGetMailServerSpec(), Handler: adapter.getMailServer},
 		connect.Method{Spec: mailServerServiceSetSpamFilterSpec(), Handler: adapter.setSpamFilter},
+		connect.Method{Spec: mailServerServiceListMailQueueSpec(), Handler: adapter.listMailQueue},
+		connect.Method{Spec: mailServerServiceChangeMailQueueSpec(), Handler: adapter.changeMailQueue},
 	)
 }
 
@@ -94,6 +125,14 @@ func (UnimplementedMailServerServiceHandler) GetMailServer(context.Context, *v1.
 
 func (UnimplementedMailServerServiceHandler) SetSpamFilter(context.Context, *v1.SetSpamFilterRequest) (*v1.SetSpamFilterResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.MailServerService.SetSpamFilter is not implemented")
+}
+
+func (UnimplementedMailServerServiceHandler) ListMailQueue(context.Context, *v1.ListMailQueueRequest) (*v1.ListMailQueueResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.MailServerService.ListMailQueue is not implemented")
+}
+
+func (UnimplementedMailServerServiceHandler) ChangeMailQueue(context.Context, *v1.ChangeMailQueueRequest) (*v1.ChangeMailQueueResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.MailServerService.ChangeMailQueue is not implemented")
 }
 
 type mailServerServiceClient struct {
@@ -111,6 +150,22 @@ func (c *mailServerServiceClient) GetMailServer(ctx context.Context, req *v1.Get
 func (c *mailServerServiceClient) SetSpamFilter(ctx context.Context, req *v1.SetSpamFilterRequest) (*v1.SetSpamFilterResponse, error) {
 	var res v1.SetSpamFilterResponse
 	if err := c.client.CallUnary(ctx, mailServerServiceSetSpamFilterSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *mailServerServiceClient) ListMailQueue(ctx context.Context, req *v1.ListMailQueueRequest) (*v1.ListMailQueueResponse, error) {
+	var res v1.ListMailQueueResponse
+	if err := c.client.CallUnary(ctx, mailServerServiceListMailQueueSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *mailServerServiceClient) ChangeMailQueue(ctx context.Context, req *v1.ChangeMailQueueRequest) (*v1.ChangeMailQueueResponse, error) {
+	var res v1.ChangeMailQueueResponse
+	if err := c.client.CallUnary(ctx, mailServerServiceChangeMailQueueSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -136,6 +191,30 @@ func (h mailServerServiceHandler) setSpamFilter(ctx context.Context, _ connect.S
 		return err
 	}
 	res, err := h.svc.SetSpamFilter(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h mailServerServiceHandler) listMailQueue(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListMailQueueRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListMailQueue(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h mailServerServiceHandler) changeMailQueue(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ChangeMailQueueRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ChangeMailQueue(ctx, &req)
 	if err != nil {
 		return err
 	}

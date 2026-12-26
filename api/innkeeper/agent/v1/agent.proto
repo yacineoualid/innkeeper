@@ -534,6 +534,9 @@ message AgentRequest {
     ReadUpdateRequest read_update = 46;
     CloseDatabaseToolRequest close_database_tool = 47;
     ListBackupMailboxesRequest list_backup_mailboxes = 48;
+    ListMessagesRequest list_messages = 49;
+    ListMailQueueRequest list_mail_queue = 50;
+    ChangeMailQueueRequest change_mail_queue = 51;
   }
 }
 
@@ -580,6 +583,9 @@ message AgentResponse {
     ReadUpdateResponse read_update = 46;
     CloseDatabaseToolResponse close_database_tool = 47;
     ListBackupMailboxesResponse list_backup_mailboxes = 48;
+    ListMessagesResponse list_messages = 49;
+    ListMailQueueResponse list_mail_queue = 50;
+    ChangeMailQueueResponse change_mail_queue = 51;
   }
 }
 
@@ -2286,3 +2292,87 @@ enum UpdateResult {
   // Neither runs as it should: somebody has to look.
   UPDATE_RESULT_BROKEN = 4;
 }
+
+// ListMessagesRequest asks what became of a project's messages, as the logs of the
+// node's mail server have it (ADR-0038, decision 14).
+message ListMessagesRequest {
+  // The project's Linux user name.
+  string account = 1;
+  google.protobuf.Timestamp since = 2;
+  // A part of an address, or empty for all.
+  string search = 3;
+}
+
+message ListMessagesResponse {
+  // The newest first.
+  repeated MailMessage messages = 1;
+  // There are more, which are older.
+  bool more = 2;
+}
+
+// MailMessageState is what became of a message for one of its recipients.
+enum MailMessageState {
+  MAIL_MESSAGE_STATE_UNSPECIFIED = 0;
+  // It is in the mailbox, or the next server took it.
+  MAIL_MESSAGE_STATE_ARRIVED = 1;
+  // It is in the mailbox's folder Junk.
+  MAIL_MESSAGE_STATE_JUNK = 2;
+  // It waits, and is tried again.
+  MAIL_MESSAGE_STATE_WAITING = 3;
+  // This server did not take it, or the next one did not and its sender got a report.
+  MAIL_MESSAGE_STATE_REFUSED = 4;
+  // It looked like spam, and was not passed on to another server.
+  MAIL_MESSAGE_STATE_NOT_PASSED_ON = 5;
+}
+
+// MailMessage is a message for one recipient.
+message MailMessage {
+  // The message's ID in the mail server's queue; empty for one that was refused
+  // before it had one.
+  string id = 1;
+  google.protobuf.Timestamp at = 2;
+  // Whether somebody here sent it.
+  bool out = 3;
+  string from = 4;
+  string to = 5;
+  MailMessageState state = 6;
+  // The words of whoever took it or did not.
+  string said = 7;
+  // The address here that led to the recipient, such as info@; empty for none.
+  string by = 8;
+  // How much it looked like spam, and the signs of that; unset if nobody looked.
+  optional int32 score = 9;
+  string signs = 10;
+}
+
+// ListMailQueueRequest asks what the node's mail server still has to bring to others.
+message ListMailQueueRequest {}
+
+message ListMailQueueResponse {
+  // The oldest first.
+  repeated QueuedMessage messages = 1;
+  // How many there are, which may be more than are listed.
+  uint32 count = 2;
+}
+
+message QueuedMessage {
+  string id = 1;
+  google.protobuf.Timestamp at = 2;
+  uint64 size_bytes = 3;
+  string from = 4;
+  repeated string to = 5;
+  // Why it could not be brought yet; empty for one that is on its way.
+  string why = 6;
+  // Whether it is held back, as its sender was stopped.
+  bool held = 7;
+}
+
+// ChangeMailQueueRequest has the mail server do something with messages that wait.
+message ChangeMailQueueRequest {
+  repeated string ids = 1;
+  // Try them now, or delete them.
+  bool try_now = 2;
+  bool delete = 3;
+}
+
+message ChangeMailQueueResponse {}

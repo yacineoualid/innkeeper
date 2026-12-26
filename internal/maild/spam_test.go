@@ -205,11 +205,11 @@ func TestGoesOut(t *testing.T) {
 		t.Errorf("without Rspamd: %q, and %s", got, said)
 	}
 	for _, m := range []sent{
-		{client, "o'neil@shop.example", "o'neil@shop.example", nil, "From: o'neil@shop.example\n\nhi\n"},
-		{"127.0.0.1:2", "", "bert@blog.example", nil, "From: bert@blog.example\n\nhi\n"},
+		{client, "o'neil@shop.example", "o'neil@shop.example", []string{"x@far.example"}, "From: o'neil@shop.example\n\nhi\n"},
+		{"127.0.0.1:2", "", "bert@blog.example", []string{"x@far.example"}, "From: bert@blog.example\n\nhi\n"},
 	} {
-		if got := p.send(m); !strings.HasPrefix(got, "y554 5.7.1 ") || !strings.Contains(got, "cannot send mail for now") {
-			t.Errorf("a stopped one: %q", got)
+		if got := p.send(m); !strings.HasPrefix(got, "y554 5.7.1 ") || !strings.Contains(got, "cannot send mail for now") || !strings.Contains(said.String(), "to=x@far.example said=\"554 5.7.1") {
+			t.Errorf("a stopped one: %q, and %s", got, said)
 		}
 	}
 	if got := p.send(sent{client, "bert@blog.example", "bert@blog.example", nil, "From: bert@blog.example\n\nhi\n"}); !strings.HasPrefix(got, "<bert@") {

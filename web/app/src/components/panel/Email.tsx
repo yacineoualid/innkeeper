@@ -23,6 +23,7 @@ import {
 import { isStaff, useCurrentUser } from "../../lib/session.ts";
 import { DomainRefused } from "./DomainRefused.tsx";
 import { MailDomainPage } from "./MailDomainPage.tsx";
+import { Messages } from "./Messages.tsx";
 import { StoppedSenders } from "./StoppedSenders.tsx";
 
 /** The mail of a project's domains (ADR-0037). */
@@ -126,13 +127,12 @@ export function Email({ projectId, canManage }: { projectId: string; canManage: 
       </div>
     </Card>
   );
-  return stopped ? (
+  return (
     <div className="flex flex-col gap-6">
       {stopped}
       {list}
+      {domains.length > 0 && <Messages projectId={projectId} />}
     </div>
-  ) : (
-    list
   );
 }
 

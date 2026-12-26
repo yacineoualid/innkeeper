@@ -8,6 +8,8 @@ import {
   MailRecordState,
   MailState,
   MailUse,
+  type Message,
+  MessageState,
   SpamLevel,
   type StoppedSender,
   StopReason,
@@ -208,5 +210,37 @@ export function describeStop(
       };
     default:
       return { what: "It behaved like a spammer.", help: "Ask your host for more." };
+  }
+}
+
+/** What became of a message, in a word and with the server's own. */
+export function describeMessage(
+  m: Pick<Message, "state" | "out" | "said" | "score" | "signs">,
+): { label: string; tone: Tone; more: string } {
+  const spam =
+    m.score !== undefined && m.score >= 4
+      ? `It looked like spam (${m.score}: ${m.signs || "no signs"}).`
+      : "";
+  switch (m.state) {
+    case MessageState.ARRIVED:
+      return {
+        label: m.out ? "Arrived" : "In the mailbox",
+        tone: "success",
+        more: m.out ? "The next server took it." : spam,
+      };
+    case MessageState.JUNK:
+      return { label: "In Junk", tone: "warning", more: spam };
+    case MessageState.WAITING:
+      return {
+        label: "Waits",
+        tone: "info",
+        more: m.said ? `It is tried again. The last time: ${m.said}` : "It is on its way.",
+      };
+    case MessageState.REFUSED:
+      return { label: m.out ? "Came back" : "Refused", tone: "danger", more: m.said };
+    case MessageState.NOT_PASSED_ON:
+      return { label: "Not passed on", tone: "warning", more: spam || "It looked like spam." };
+    default:
+      return { label: "Unknown", tone: "neutral", more: m.said };
   }
 }
