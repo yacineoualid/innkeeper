@@ -61,7 +61,12 @@ func TestSend(t *testing.T) {
 }
 
 func TestSendFails(t *testing.T) {
+	// On a port that ends in 465, TLS begins at once, and the words are others.
 	quiet, err := net.Listen("tcp", "127.0.0.1:0") //nolint:noctx // a test's
+	for err == nil && strings.HasSuffix(quiet.Addr().String(), "465") {
+		t.Cleanup(func() { _ = quiet.Close() })
+		quiet, err = net.Listen("tcp", "127.0.0.1:0") //nolint:noctx // as above
+	}
 	if err != nil {
 		t.Fatal(err)
 	}

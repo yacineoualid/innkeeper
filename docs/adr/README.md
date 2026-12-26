@@ -41,6 +41,7 @@ Each significant technical choice is recorded here as a short ADR, so the reason
 | [0035](0035-plans-and-a-fair-share.md) | Plans, and a fair share for everybody | Proposed (decided by the owner, accepted with its merge) |
 | [0036](0036-dns.md) | DNS for the projects' domains | Proposed (decided by the owner, accepted with its merge) |
 | [0037](0037-mailboxes.md) | Mailboxes | Proposed (decided by the owner, accepted with its merge) |
+| [0038](0038-spam-and-trust.md) | Spam and trust | Proposed (decided by the owner, accepted with its merge) |
 
 ## Process
 
