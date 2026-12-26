@@ -1282,7 +1282,7 @@ test("lets a customer make a project in a place, with what its plan has", async 
   expect((await saved).status()).toBe(200);
 
   await anna.reload();
-  await expect(anna.getByLabel("Plan", { exact: true })).toHaveText("Small (1 of 1 free)");
+  await expect(anna.getByLabel("Place", { exact: true })).toHaveText("Small (1 of 1 free)");
   await anna.getByLabel("Name", { exact: true }).fill(first.project);
   await anna.getByRole("button", { name: "Create project" }).click();
   await expect(anna.getByRole("heading", { name: first.project, level: 1 })).toBeVisible();
@@ -1324,7 +1324,7 @@ test("lets a customer make a project in a place, with what its plan has", async 
     () => anna.getByRole("button", { name: `Remove ${first.project}` }).click(),
     anna.getByRole("button", { name: "Create project" }),
   );
-  await expect(anna.getByLabel("Plan", { exact: true })).toHaveText("Small (1 of 1 free)");
+  await expect(anna.getByLabel("Place", { exact: true })).toHaveText("Small (1 of 1 free)");
   await expect(anna.getByRole("list", { name: "Projects" }).getByRole("link")).toHaveText([
     account,
   ]);
