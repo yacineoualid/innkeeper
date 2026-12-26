@@ -88,6 +88,20 @@ restart_edge() {
 	within 30 test -S /run/innkeeper-edge/control.sock || die "the edge does not start again"
 }
 
+# port_53 open|close: Innkeeper leaves the system's own firewall alone where one runs
+# (ADR-0029, decision 10), so whoever looks after the server opens the port there.
+port_53() {
+	local p
+	if systemctl is-active -q firewalld.service; then
+		for p in tcp udp; do
+			firewall-cmd -q --permanent "--$([[ $1 == open ]] && echo add || echo remove)-port=53/$p"
+		done
+		firewall-cmd -q --reload
+	elif command -v ufw >/dev/null && ufw status | grep -q '^Status: active'; then
+		if [[ $1 == open ]]; then ufw allow 53 >/dev/null; else ufw delete allow 53 >/dev/null; fi
+	fi
+}
+
 dns_world() {
 	local upstream
 	command -v dig >/dev/null || {
@@ -125,6 +139,7 @@ dns_world() {
 	echo $! >"$state/resolver.pid"
 	wait_ready "$state/others.log"
 	wait_ready "$state/resolver.log"
+	port_53 open
 	if systemctl is-active -q systemd-resolved.service; then
 		mkdir -p "${resolved%/*}"
 		printf '[Resolve]\nDNS=%s\nDomains=~iktest\nCache=no\n' "$resolver" >"$resolved"
@@ -261,6 +276,7 @@ dns_lost() {
 
 dns_end() {
 	local p
+	port_53 close
 	if [[ -e $resolved ]]; then
 		rm -f "$resolved"
 		systemctl restart systemd-resolved.service

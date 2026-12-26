@@ -13,7 +13,7 @@ An administrator does this once.
 2. Where that domain's DNS is, add an `A` record for each, with the server's address. If the domain itself is to have its DNS here, enter them at its registrar as well, with the address. Registrars call that *glue*, *host* or *child name servers*.
 3. In **Settings → Server identity**, choose *This server* for DNS, and enter both names.
 
-The server needs the role *DNS*. The first server has all roles unless you chose others at setup. With the first domain, Innkeeper installs [PowerDNS](https://www.powerdns.com/powerdns-authoritative-server) and opens port 53 in the [firewall](firewall.md). If your hoster has a firewall of its own, open port 53 there too, for TCP and UDP.
+The server needs the role *DNS*. The first server has all roles unless you chose others at setup. With the first domain, Innkeeper installs [PowerDNS](https://www.powerdns.com/powerdns-authoritative-server) and opens port 53 in the [firewall](firewall.md). If your hoster has a firewall of its own, open port 53 there too, for TCP and UDP. If `ufw` or `firewalld` runs on the server, Innkeeper [leaves it alone](firewall.md): open the port with `sudo ufw allow 53`, or with `sudo firewall-cmd --permanent --add-port=53/tcp --add-port=53/udp` and `sudo firewall-cmd --reload`.
 
 Both names can lead to one server. That is enough for most endings. Some registries want two different addresses, such as that of `.de`; the panel says so. When the only name server is down, nobody finds your domains, not even for mail that another provider takes. A second name server is on its way.
 
@@ -103,6 +103,7 @@ Let it lead to another provider first, with all records there, and wait for two 
 | "another program on this server answers DNS questions" | Another name server or a DNS cache, such as BIND or dnsmasq, has port 53. Stop it, or take the role *DNS* from the server |
 | "the registry did not say where … leads" | The server could not ask. Check that it can send DNS questions out: `dig com NS` |
 | A domain stays at **Applying** | The server is offline, or PowerDNS does not run: `systemctl status pdns` and `journalctl -u pdns` on the server |
+| A domain is **Ready**, and nobody outside gets an answer | Port 53 is closed on the way. The card *Firewall* on the server's page names the ports that are closed there. Look at your hoster's firewall, too |
 | Some people see the old site | They remember the old records, for as long as these say |
 
 On the server, `dig @127.0.0.1 example.com` shows what the name server answers. Do not change PowerDNS's settings or zones there: Innkeeper writes both again.
