@@ -376,7 +376,7 @@ func (m *mail) background(ctx context.Context) {
 		go m.senders.run(ctx)
 	}
 	if m.lists != nil {
-		go m.lists.run(ctx, m.sendsAs)
+		go m.lists.run(ctx, m.mayBeListedAs)
 	}
 	var counted, purged time.Time
 	for {

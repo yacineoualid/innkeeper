@@ -122,7 +122,7 @@ type WebStack interface {
 	// site's document root, before it takes that place.
 	LabelPrepared(dir int, name string) error
 	// StopIdle stops the PHP-FPM masters that have been idle long enough.
-	StopIdle(ctx context.Context, now time.Time, tasks func(unit string) (bool, int, error)) error
+	StopIdle(ctx context.Context, now time.Time, work func(unit string) (bool, string, error)) error
 	// LogFile is where a PHP site's access or error log is.
 	LogFile(account, site string, errorLog bool) (string, error)
 }
@@ -348,7 +348,7 @@ func (s *sites) background(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case now := <-t.C:
-			if err := s.web.StopIdle(ctx, now, webstack.SystemdTasks(ctx)); err != nil && s.log != nil {
+			if err := s.web.StopIdle(ctx, now, webstack.PoolWork(ctx)); err != nil && s.log != nil {
 				s.log.Warn("stop idle PHP-FPM masters", "error", err)
 			}
 			s.ensurePlugins()

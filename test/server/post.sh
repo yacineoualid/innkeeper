@@ -56,6 +56,8 @@
 #       a message arrived at the other provider, signed, from that address
 #   post.sh post-listed NAME UID on|off
 #       Spamhaus has the server's address on its list, or has it no longer
+#   post.sh post-unlisted NAME UID
+#       no list of senders of spam has it; dns.sh begins with that
 #   post.sh post-php NAME UID DOMAIN SITE-DOMAIN FOLDER
 #       PHP's mail() works in the site whose files are in FOLDER
 #   post.sh post-container NAME UID DOMAIN APP SERVICE
@@ -109,7 +111,7 @@ die() {
 	exit 2
 }
 usage() {
-	sed -n '9,80p' "$0" >&2
+	sed -n '9,82p' "$0" >&2
 	exit 2
 }
 
@@ -176,8 +178,10 @@ ports_of_mail() {
 }
 
 # no_lists: the lists of senders of spam know nobody. The addresses here are for tests, and
-# Spamhaus itself has them as some from which no mail should come. They are not asked.
+# Spamhaus itself has them as some from which no mail should come. They are not asked, from
+# before there is any mail.
 no_lists() {
+	mkdir -p /etc/unbound/innkeeper.d
 	printf 'server:\n' >/etc/unbound/innkeeper.d/listed.conf
 	printf '  local-zone: "%s." static\n' zen.spamhaus.org bl.spamcop.net psbl.surriel.com >>/etc/unbound/innkeeper.d/listed.conf
 }
@@ -213,7 +217,6 @@ post_world() {
 		  name: "53.18.198.in-addr.arpa."
 		  forward-addr: 127.0.0.253
 	C
-	no_lists
 	systemctl try-restart innkeeper-spam-dns.service || true
 	setsid ip netns exec ikdns python3 -I "$here/postworld.py" listen "$provider" "mail.$1" "$state" >"$state/log" 2>&1 </dev/null &
 	echo $! >"$state/pid"
@@ -847,6 +850,7 @@ post-spammer) post_spammer "$@" ;;
 post-freed) post_freed "$@" ;;
 post-reports) post_reports "$@" ;;
 post-listed) post_listed "$@" ;;
+post-unlisted) no_lists ;;
 post-webmail) post_webmail "$@" ;;
 post-arrived) post_arrived "$@" ;;
 post-php) post_php "$@" ;;

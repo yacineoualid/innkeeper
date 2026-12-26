@@ -352,10 +352,21 @@ func TestNode(t *testing.T) {
 	if err := m.Ensure(bg, "node-24"); err == nil || len(dist.take()) != 0 {
 		t.Errorf("tried again at once: %v", err)
 	}
-	now = now.Add(retryAfter)
+	// The first refusals may be over soon. After several, it waits longer.
+	for i, wait := range []time.Duration{30 * time.Second, 2 * time.Minute, 5 * time.Minute, 10 * time.Minute, 10 * time.Minute} {
+		now = now.Add(wait - time.Second)
+		if err := m.Ensure(bg, "node-24"); err == nil || len(dist.take()) != 0 {
+			t.Errorf("tried again before %v had passed: %v", wait, err)
+		}
+		now = now.Add(time.Second)
+		if err := m.Ensure(bg, "node-24"); err == nil || len(dist.take()) == 0 {
+			t.Errorf("after refusal %d, not tried again when %v had passed: %v", i+1, wait, err)
+		}
+	}
+	now = now.Add(10 * time.Minute)
 	dist.index("v24.0.0")
 	if err := m.Ensure(bg, "node-24"); err != nil {
-		t.Errorf("after %v: %v", retryAfter, err)
+		t.Errorf("once it is there: %v", err)
 	}
 }
 

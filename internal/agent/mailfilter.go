@@ -72,6 +72,14 @@ func (l *lookout) set(want bool) (string, *agentv1.MailServerReport) {
 	return l.trouble, r
 }
 
+// beginning says whether the filter has yet to be set up for the first time since the
+// agent started. One that could not be set up is not awaited.
+func (l *lookout) beginning() bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return !l.asked || l.want && l.trouble == notLooking
+}
+
 // run does what set says, until ctx ends.
 func (l *lookout) run(ctx context.Context) {
 	for {

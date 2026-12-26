@@ -191,7 +191,7 @@ func askList(ctx context.Context, dns finder, list string, a netip.Addr) agentv1
 
 // run asks now and then, until ctx ends. sends returns the server's name, or nothing
 // if no mail goes out directly, and whether that is known: just after its start, the agent
-// may not have heard yet what it should do.
+// may not have heard yet what it should do, or still set up what it asks with.
 func (l *listings) run(ctx context.Context, sends func() (host string, known bool)) {
 	for wait := listsFirst; ; {
 		if sleep(ctx, wait); ctx.Err() != nil {
@@ -221,4 +221,14 @@ func (m *mail) sendsAs() (host string, known bool) {
 		return "", ok
 	}
 	return strings.TrimSuffix(s.Host, "."), true
+}
+
+// mayBeListedAs is sendsAs for the lists. They are asked by the resolver that comes with the
+// spam filter, as they do not answer the big public ones: while it is being set up, it is
+// too early to ask.
+func (m *mail) mayBeListedAs() (host string, known bool) {
+	if m.look != nil && m.look.beginning() {
+		return "", false
+	}
+	return m.sendsAs()
 }

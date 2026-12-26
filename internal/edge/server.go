@@ -7,9 +7,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"maps"
 	"net"
+	"os"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -126,6 +128,31 @@ func (c Config) accounts() string {
 	}
 	ca := (&certmagic.ACMEIssuer{CA: c.ACMEDirectory}).IssuerKey()
 	return filepath.Join(c.Storage, "acme", certmagic.StorageKeys.Safe(ca), "users")
+}
+
+// noEmail is the folder of an account without an email address.
+const noEmail = "default"
+
+// tidyAccount removes such an account if it is not whole: the disk may have been full, or the
+// CA has forgotten it and Caddy began to make another. Caddy would take the folder's name for
+// an email address, which the CA refuses, and no site would get a certificate any more.
+func (c Config) tidyAccount() error {
+	users := c.accounts()
+	if users == "" {
+		return nil
+	}
+	dir := filepath.Join(users, noEmail)
+	for _, ext := range []string{".json", ".key"} {
+		if i, err := os.Stat(filepath.Join(dir, noEmail+ext)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return fmt.Errorf("edge: look at the account at the CA: %w", err)
+		} else if err != nil || i.Size() == 0 {
+			if err := os.RemoveAll(dir); err != nil {
+				return fmt.Errorf("edge: remove what is left of an account at the CA: %w", err)
+			}
+			return nil
+		}
+	}
+	return nil
 }
 
 // with returns the configuration with the control plane's settings.
@@ -246,6 +273,9 @@ func Run(ctx context.Context, c Config) error {
 		sh.mu.Lock()
 		sh.settings = edgeapi.Settings{ACMEEmail: c.ACMEEmail}
 		sh.mu.Unlock()
+	}
+	if err := c.tidyAccount(); err != nil {
+		slog.Warn("certificates may fail", "error", err)
 	}
 	b, err := CaddyConfig(c)
 	if err != nil {

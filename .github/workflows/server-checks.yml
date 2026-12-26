@@ -397,12 +397,13 @@ jobs:
           retention-days: 14
 
   # The exit check of P2 (ADR-0043): a new server gets its first customer, with a site and
-  # mail on their domain, as in the guide "Your first customer".
+  # mail on their domain, as in the guide "Your first customer". Then it gets 200 projects,
+  # some of which behave badly, and the pages of the others must stay fast.
   host:
     name: Exit check of P2, ${{ matrix.name }}
     needs: build
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
@@ -413,6 +414,8 @@ jobs:
             name: AlmaLinux 9
     env:
       VM_OS: ${{ matrix.os }}
+      VM_CPUS: 4
+      VM_MEMORY: 12288
     permissions:
       contents: read
       actions: read # download this run's artefacts
@@ -474,7 +477,7 @@ jobs:
             echo "IK_TRUST=$(test/server/vm.sh ssh /root/ik/test/server/server.sh trust)"
           } >> "$GITHUB_ENV"
           test/server/vm.sh tunnel 9443 443
-      - name: The first customer
+      - name: The first customer, and two hundred projects
         if: steps.kvm.outputs.available == 'true'
         working-directory: web
         env:
@@ -482,11 +485,12 @@ jobs:
           IK_PUBLIC_IPV4: 192.0.2.10
           IK_EXIT_REPORT: ${{ runner.temp }}/exit.md
           IK_SYSTEM_CHECK: ${{ github.workspace }}/test/server/vm.sh ssh /root/ik/test/server/account.sh
+          IK_CROWD_CHECK: ${{ github.workspace }}/test/server/vm.sh ssh /root/ik/test/server/crowd.sh
         run: pnpm --filter @innkeeper/e2e host
       - name: Report
         if: always() && steps.kvm.outputs.available == 'true'
         run: |
-          { printf '### Exit check of P2, ${{ matrix.name }}\n\n'; cat "$RUNNER_TEMP/exit.md" || true; echo; test/server/vm.sh ssh /root/ik/test/server/server.sh report; } | tee -a "$GITHUB_STEP_SUMMARY"
+          { printf '### Exit check of P2, ${{ matrix.name }}\n\n'; cat "$RUNNER_TEMP/exit.md" || true; echo; test/server/vm.sh ssh cat /var/tmp/ik-crowd.md || true; echo; test/server/vm.sh ssh /root/ik/test/server/server.sh report; } | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Collect the logs
         if: always() && steps.kvm.outputs.available == 'true'
         run: |

@@ -171,6 +171,10 @@ dns_world() {
 	if [[ $got == ns.registry.iktest. ]]; then ok "the server's resolver knows the registry for iktest"; else fail "the server's resolver says of iktest: ${got:-nothing}"; fi
 	got=$(dig +short +time=3 www.moved.iktest A | sort | xargs)
 	if [[ $got == *"$provider"* || $got == "moved.iktest." ]]; then ok "moved.iktest is at its old provider"; else fail "www.moved.iktest leads to ${got:-nothing}"; fi
+	# Nor do the lists of senders of spam of the real internet have a say about addresses of tests.
+	bash "$here/post.sh" post-unlisted "$name" "$uid"
+	got=$(dig +short +time=3 1.53.18.198.zen.spamhaus.org A)
+	if [[ -z $got ]]; then ok "no list of senders of spam has an address of the checks"; else fail "Spamhaus has $gateway: $got"; fi
 }
 
 dns_lead() {

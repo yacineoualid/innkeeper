@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -248,35 +249,75 @@ func TestSyncRHELSELinux(t *testing.T) {
 
 func TestStopIdle(t *testing.T) {
 	s, run, root := newStack(t, noble)
-	touch(t, root, "etc/systemd/system/innkeeper-php-alice-84.service", "etc/systemd/system/innkeeper-php-bob-83.service",
+	const alice, bob = "innkeeper-php-alice-84.service", "innkeeper-php-bob-83.service"
+	touch(t, root, "etc/systemd/system/"+alice, "etc/systemd/system/"+bob,
 		"etc/systemd/system/innkeeper-php-carol-84.service", "etc/systemd/system/innkeeper-php-alice-84.socket")
-	tasks := map[string]int{"innkeeper-php-alice-84.service": 1, "innkeeper-php-bob-83.service": 3}
-	state := func(unit string) (bool, int, error) {
-		n, ok := tasks[unit]
-		return ok, n, nil
+	done := map[string]string{alice: "11:3+1:20", bob: "21:3+1:20"}
+	work := func(unit string) (bool, string, error) {
+		d, ok := done[unit]
+		return ok, d, nil
 	}
 	t0 := time.Date(2026, 12, 19, 10, 0, 0, 0, time.UTC)
-	for _, now := range []time.Time{t0, t0.Add(10 * time.Minute)} {
-		if err := s.StopIdle(context.Background(), now, state); err != nil {
+	look := func(after time.Duration, want ...string) {
+		t.Helper()
+		run.cmds = nil
+		if err := s.StopIdle(context.Background(), t0.Add(after), work); err != nil || !slices.Equal(run.cmds, want) {
+			t.Errorf("after %s: %v, %q, want %q", after, err, run.cmds, want)
+		}
+	}
+	look(0)
+	look(IdleAfter - time.Minute)
+	// Bob had a visitor since. Alice's workers waited all the time; carol's master
+	// does not run.
+	done[bob] = "21:3+1:22"
+	look(IdleAfter, "systemctl stop "+alice)
+	delete(done, alice)
+	// Another worker took the place of bob's: the clock starts again.
+	done[bob] = "22:0+0:1"
+	look(IdleAfter + 5*time.Minute)
+	look(2*IdleAfter + 4*time.Minute)
+	look(2*IdleAfter+5*time.Minute, "systemctl stop "+bob)
+}
+
+func TestWorkDone(t *testing.T) {
+	root := t.TempDir()
+	write := func(name, text string) {
+		t.Helper()
+		name = filepath.Join(root, name)
+		if err := os.MkdirAll(filepath.Dir(name), 0o750); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(name, []byte(text), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if len(run.cmds) != 0 {
-		t.Errorf("stopped before 15 minutes: %q", run.cmds)
+	const group = "/user.slice/user-100000.slice/innkeeper-php-alice-84.service"
+	write("sys/fs/cgroup"+group+"/cgroup.procs", "10\n12\n11\n13\n") // 13 has just ended
+	for id, name := range map[string]string{"10": "php-fpm: master", "11": "php-fpm: pool) 1 2", "12": "php-fpm: pool"} {
+		write("proc/"+id+"/stat", id+" ("+name+") S 10 1 1 0 -1 4 500 0 0 0 7 "+id+" 0 0 20 0 1 0 100 1000 50\n")
+		write("proc/"+id+"/status", "Name:\tphp-fpm\nvoluntary_ctxt_switches:\t4"+id+"\nnonvoluntary_ctxt_switches:\t9\n")
 	}
-	if err := s.StopIdle(context.Background(), t0.Add(IdleAfter), state); err != nil {
-		t.Fatal(err)
+	got, err := workDone(root, group, "10")
+	if want := "11:7+11:411 12:7+12:412"; err != nil || got != want {
+		t.Errorf("%q, %v, want %q", got, err, want)
 	}
-	// Alice's master only had itself for 15 minutes; bob's has workers;
-	// carol's does not run.
-	if !slices.Equal(run.cmds, []string{"systemctl stop innkeeper-php-alice-84.service"}) {
-		t.Errorf("commands: %q", run.cmds)
+	if _, err := workDone(root, "/no.slice", "10"); err == nil {
+		t.Error("a control group that is not there")
 	}
-	// A worker since: the clock starts again.
-	tasks["innkeeper-php-bob-83.service"] = 1
-	run.cmds = nil
-	if err := s.StopIdle(context.Background(), t0.Add(20*time.Minute), state); err != nil || len(run.cmds) != 0 {
-		t.Errorf("bob idle for 5 minutes: %v %q", err, run.cmds)
+}
+
+// A pool always has a worker that waits for a visitor, whatever its limit.
+func TestPoolProcesses(t *testing.T) {
+	for most, spare := range map[int]string{1: "1", 2: "2", 32: "2"} {
+		conf := poolConf(pool{account: "alice", version: "8.4", maxChildren: most})
+		for _, line := range []string{"pm = dynamic", "pm.max_children = " + strconv.Itoa(most), "pm.start_servers = 1", "pm.min_spare_servers = 1", "pm.max_spare_servers = " + spare, "clear_env = yes"} {
+			if !strings.Contains(conf, "\n"+line+"\n") {
+				t.Errorf("%d: the pool has no %q:\n%s", most, line, conf)
+			}
+		}
+	}
+	if !strings.Contains(toolsPoolConf(), "\npm.max_children = 4\n") {
+		t.Error(toolsPoolConf())
 	}
 }
 

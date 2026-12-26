@@ -170,7 +170,7 @@ All projects share the good name of the server's address. One site that is broke
 
 1. Find out what sent it: a site that somebody broke into, a form that robots fill in, or a mail program with an old list.
 2. Take back all passwords of a stolen mailbox, and add new ones. Innkeeper asks for that before it can send again.
-3. Choose **Let it send again**. What was held back is deleted, unless you choose to send it, too.
+3. Choose **Let it send again**. What was held back is deleted, unless you choose to send it, too. A message that was just being delivered can be among it, and then arrives twice.
 
 You can do so at any time. A customer can once a day for each mailbox, and then has to ask you.
 
