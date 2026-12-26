@@ -226,6 +226,7 @@ jobs:
         working-directory: web
         env:
           IK_SECOND_SERVER: ${{ github.workspace }}/test/server/second.sh
+          IK_THIS_MACHINE: 10.0.2.2 # as QEMU has it: the runner's own 127.0.0.1
           IK_SYSTEM_CHECK: ${{ github.workspace }}/test/server/vm.sh ssh /root/ik/test/server/account.sh
           IK_HTTPS_AT: 127.0.0.1:9443
           IK_IMAGES: docker.io/library # its limit does not apply to these machines
