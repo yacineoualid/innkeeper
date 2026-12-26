@@ -15,6 +15,10 @@ import (
 // MaxFile is how large a zone file may be.
 const MaxFile = 1 << 20
 
+// maxRead is how many records a zone file may have, with those that are left out
+// without a word, such as signatures.
+const maxRead = 20 * MaxRecords
+
 // errNotHere is for records that are the name servers' own business, or not in
 // the zone.
 var errNotHere = errors.New("it is not a record of this zone's own")
@@ -93,7 +97,12 @@ func ReadFile(domain, text string) (records []Record, left []string, err error) 
 	}
 	p := dns.NewZoneParser(strings.NewReader(text), dns.Fqdn(domain), "")
 	p.SetDefaultTTL(DefaultTTL)
+	read := 0
 	for rr, ok := p.Next(); ok; rr, ok = p.Next() {
+		// One line can make thousands ($GENERATE), also of those that do not count.
+		if read++; read > maxRead {
+			return nil, nil, fmt.Errorf("the file has more than %d records", maxRead)
+		}
 		r, err := fromRR(domain, rr)
 		switch {
 		case errors.Is(err, errNotHere):

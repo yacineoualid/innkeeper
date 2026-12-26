@@ -15,6 +15,8 @@
  *   finished, "Ready" by default. Where innkeeper-edge does not run, it is
  *   "Failed".
  * - IK_CHROMIUM: a Chromium to use instead of the one Playwright installed.
+ * - IK_SECOND_SERVER: how to run test/server/second.sh, which has a second
+ *   server beside this one. Without it, no other server joins.
  * - IK_TRUST: the hash of a public key (SPKI, SHA-256, base64). The browser
  *   trusts certificates that it signed: server.sh prints the test authority's.
  * - IK_HTTPS_AT: where to find port 443 of every host, such as
@@ -41,6 +43,7 @@ export const settings = {
   setupURL,
   baseURL: setupURL ? new URL(setupURL).origin : "http://localhost:8443",
   systemCheck: (process.env.IK_SYSTEM_CHECK ?? "").trim(),
+  secondServer: (process.env.IK_SECOND_SERVER ?? "").trim(),
   accountState: process.env.IK_ACCOUNT_STATE || "Ready",
   edgeState: process.env.IK_EDGE_STATE || "Ready",
   chromium: process.env.IK_CHROMIUM || undefined,

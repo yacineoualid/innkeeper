@@ -180,6 +180,8 @@ jobs:
           fi
       - name: Start the virtual machine
         if: steps.kvm.outputs.available == 'true'
+        env:
+          VM_LINK: "52:54:00:00:36:01" # to the second one
         run: |
           sudo apt-get update -q
           sudo apt-get install -yq --no-install-recommends qemu-system-x86 qemu-utils cloud-image-utils
@@ -216,10 +218,14 @@ jobs:
         run: |
           pnpm install --frozen-lockfile
           pnpm --filter @innkeeper/e2e exec playwright install --with-deps chromium
+      - name: Start a second machine beside it
+        if: steps.kvm.outputs.available == 'true'
+        run: test/server/second.sh boot dist
       - name: The browser test
         if: steps.kvm.outputs.available == 'true'
         working-directory: web
         env:
+          IK_SECOND_SERVER: ${{ github.workspace }}/test/server/second.sh
           IK_SYSTEM_CHECK: ${{ github.workspace }}/test/server/vm.sh ssh /root/ik/test/server/account.sh
           IK_HTTPS_AT: 127.0.0.1:9443
           IK_IMAGES: docker.io/library # its limit does not apply to these machines

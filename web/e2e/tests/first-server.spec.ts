@@ -16,7 +16,7 @@ import {
 import { type Section, openSection as showSection } from "../lib/panel.ts";
 import { addVirtualAuthenticator } from "../lib/passkey.ts";
 import { settings } from "../lib/settings.ts";
-import { canCheckSystem, systemCheck, systemCheckFor } from "../lib/system.ts";
+import { canCheckSystem, secondServer, systemCheck, systemCheckFor } from "../lib/system.ts";
 
 /**
  * The P0 exit check (plan §11.3), on a freshly installed server: create the
@@ -2293,6 +2293,9 @@ test("gives sites their DNS records, and one certificate for all names below", a
   await expect(domains.getByText(/^Certificate until/).last()).toBeVisible({ timeout: 90_000 });
 });
 
+/** The server of second.sh. */
+const secondName = "second.example.test";
+
 /** Asks the registry about the open domain until the page says what it should. */
 async function lookUntil(text: string | RegExp) {
   await expect(async () => {
@@ -2338,6 +2341,40 @@ test("signs the domain, and has a name server elsewhere copy it", async () => {
   systemCheck("dns-copied", account, uid, moved.domain);
 });
 
+test("has a second name server join, which answers the same", async () => {
+  test.skip(!settings.secondServer || siteState !== "Ready", "IK_SECOND_SERVER is not set");
+  test.setTimeout(12 * 60_000);
+  secondServer("ready");
+  await page.goto("/console/servers");
+  const roles = page.getByRole("group", { name: "Roles of the new server" });
+  await roles.getByRole("checkbox", { name: /^Web/ }).uncheck();
+  await roles.getByRole("checkbox", { name: /^DNS/ }).check();
+  await confirmed(
+    page,
+    () => page.getByRole("button", { name: "Create join token" }).click(),
+    page.getByLabel("Join command"),
+  );
+  const command = await page.getByLabel("Join command").inputValue();
+  secondServer("join", command.match(/ikjoin_\S+/)?.[0] ?? "");
+  secondServer("same", moved.domain);
+
+  // It is behind a router, as far as it knows, and the second name is to be its.
+  const [address = ""] = secondServer("where").trim().split(/\s+/);
+  await page.goto("/console/settings");
+  const servers = card("Name servers");
+  await servers.getByRole("button", { name: /^Change the address of/ }).click();
+  await servers.getByLabel("IPv4 address").fill(address);
+  await servers.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(servers.getByRole("list", { name: "Names" })).toContainText(`at ${address}`);
+  await expect(servers.getByText("Leads elsewhere")).toBeVisible();
+  secondServer("address", address, "ns2.host.iktest");
+  await page.reload();
+  await expect(servers.getByText("Leads there")).toHaveCount(2);
+  await expect(servers.getByText("All names lead to one server")).toHaveCount(0);
+  await openProject("Domains");
+  await page.getByRole("button", { name: `Open ${moved.domain}` }).click();
+});
+
 test("keeps the name server from floods and from the project, and mends it", async () => {
   test.skip(!canCheckSystem || siteState !== "Ready", "IK_SYSTEM_CHECK is not set, or no edge");
   test.setTimeout(8 * 60_000);
@@ -2369,6 +2406,16 @@ test("keeps the name server from floods and from the project, and mends it", asy
     page.getByText("No domains yet"),
   );
   systemCheck("dns-end", account, uid);
+});
+
+test("removes the second server", async () => {
+  test.skip(!settings.secondServer || siteState !== "Ready", "IK_SECOND_SERVER is not set");
+  await page.goto("/console/servers");
+  await page.getByLabel("Show removed servers").check();
+  const remove = page.getByRole("button", { name: `Remove ${secondName}` });
+  await remove.click();
+  await confirmed(page, () => remove.click(), page.getByText(/Removed \w+ \d+, \d{4}/));
+  secondServer("stop");
 });
 
 test("takes the projects back from the customers, who lose them at once", async () => {

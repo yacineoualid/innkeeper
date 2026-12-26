@@ -19,12 +19,14 @@
 # VM_OS is the system: almalinux (9, the default) or ubuntu (24.04), each from
 # the latest of its makers' own cloud images, checked against the checksums next
 # to it. VM_DIR is the working directory (default /var/tmp/ik-vm). VM_MEMORY
-# (MiB, default 4096) and VM_CPUS (default 2) size the machine.
+# (MiB, default 4096) and VM_CPUS (default 2) size the machine. VM_SSH_PORT
+# (default 2222) is where it answers here. With VM_LINK=MAC, it has another network
+# card with that address, on a network that all such machines here share.
 set -euo pipefail
 
 dir=${VM_DIR:-/var/tmp/ik-vm}
 os=${VM_OS:-almalinux}
-ssh_port=2222
+ssh_port=${VM_SSH_PORT:-2222}
 
 say() { printf 'vm.sh: %s\n' "$*" >&2; }
 die() {
@@ -127,6 +129,10 @@ EOF
 	# An empty one, for the check of disk quotas.
 	rm -f "$dir/spare.qcow2"
 	qemu-img create -q -f qcow2 "$dir/spare.qcow2" 20G
+	local link=()
+	if [[ -n ${VM_LINK:-} ]]; then
+		link=(-netdev "socket,id=net1,mcast=230.0.0.1:5353,localaddr=127.0.0.1" -device "virtio-net-pci,netdev=net1,mac=$VM_LINK")
+	fi
 	say "Starting the machine"
 	qemu-system-x86_64 -machine q35,accel=kvm -cpu host \
 		-smp "${VM_CPUS:-2}" -m "${VM_MEMORY:-4096}" \
@@ -134,7 +140,7 @@ EOF
 		-drive "if=virtio,format=raw,file=$dir/seed.img" \
 		-drive "if=virtio,file=$dir/spare.qcow2" \
 		-netdev "user,id=net0,hostfwd=tcp:127.0.0.1:$ssh_port-:22" \
-		-device virtio-net-pci,netdev=net0 \
+		-device virtio-net-pci,netdev=net0 "${link[@]}" \
 		-display none -serial "file:$dir/serial.log" \
 		-daemonize -pidfile "$dir/qemu.pid"
 
