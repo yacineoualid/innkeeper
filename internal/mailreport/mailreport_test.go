@@ -161,7 +161,7 @@ func TestStore(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := save("new.example", dmarcReport, now); !errors.Is(err, Full) {
+	if err := save("new.example", dmarcReport, now); !errors.Is(err, ErrFull) {
 		t.Errorf("one more: %v", err)
 	}
 	if err := save("google.com", dmarcReport, now); err != nil {

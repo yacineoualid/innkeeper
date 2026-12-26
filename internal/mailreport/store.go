@@ -31,8 +31,8 @@ const (
 	maxFile    = 256 << 10
 )
 
-// Full says that a domain has as many reports as are kept.
-var Full = errors.New("the domain has as many reports as are kept") //nolint:revive,staticcheck // it reads better as mailreport.Full
+// ErrFull says that a domain has as many reports as are kept.
+var ErrFull = errors.New("the domain has as many reports as are kept")
 
 // Save keeps a report. One that is there already is written once more. The caller
 // made sure that the domain is one of the server's.
@@ -56,7 +56,7 @@ func Save(dir string, r *Report, now time.Time) error {
 	sum := sha256.Sum256([]byte(r.From + "\x00" + r.ID + "\x00" + r.Begin.Format(time.RFC3339)))
 	name := hex.EncodeToString(sum[:16]) + ".json"
 	if kept >= maxReports && !exists(filepath.Join(own, name)) {
-		return Full
+		return ErrFull
 	}
 	b, err := json.Marshal(r)
 	if err != nil {
@@ -88,7 +88,7 @@ func folder(path string) error {
 	if err != nil {
 		return err
 	}
-	return os.Chmod(path, 0o750)
+	return os.Chmod(path, 0o750) //nolint:gosec // a folder
 }
 
 func exists(path string) bool {

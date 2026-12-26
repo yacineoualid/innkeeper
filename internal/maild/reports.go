@@ -88,7 +88,7 @@ func (m *incoming) read(id string) verdict {
 	}
 	r.From = from
 	switch err := f.reports.keep(r); {
-	case errors.Is(err, mailreport.Full):
+	case errors.Is(err, mailreport.ErrFull):
 		return no("there are too many", refuse("452 4.2.2 There are too many reports"))
 	case err != nil:
 		log.Warn("a report cannot be kept", "error", err)

@@ -56,10 +56,10 @@ func (m *mail) forgetReports(domain string, s mailserver.Settings) error {
 	if m.reportsDir == "" || slices.ContainsFunc(s.Domains, func(o mailserver.Domain) bool { return o.Name == domain }) {
 		return nil
 	}
-	if name, err := zone.CheckDomain(domain); err != nil || name != domain {
-		return nil // it never had any
+	if name, _ := zone.CheckDomain(domain); name == domain && name != "" { // any other never had one
+		return mailreport.Forget(m.reportsDir, domain)
 	}
-	return mailreport.Forget(m.reportsDir, domain)
+	return nil
 }
 
 // name adds the names that addresses have in the DNS, as far as it answers soon.
