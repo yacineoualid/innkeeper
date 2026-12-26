@@ -100,6 +100,10 @@ write_files:
       location = "public.ecr.aws/docker/library"
       [[registry.mirror]]
       location = "docker.io/library"
+# Ubuntu upgrades itself between 6 and 7 o'clock (UTC). In the middle of a check that
+# restarts the services, and holds the lock that an update of Innkeeper needs.
+bootcmd:
+  - systemctl mask --now apt-daily.timer apt-daily-upgrade.timer || true
 runcmd:
   - systemctl try-restart systemd-resolved
   - systemctl try-reload-or-restart NetworkManager
