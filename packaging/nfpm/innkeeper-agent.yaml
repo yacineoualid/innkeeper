@@ -63,6 +63,15 @@ contents:
     dst: /usr/libexec/innkeeper/ik-update
     file_info:
       mode: 0755
+  # Stands beside Postfix where there are domains with mail (ADR-0037).
+  - src: ${BIN_DIR}/ik-mail
+    dst: /usr/libexec/innkeeper/ik-mail
+    file_info:
+      mode: 0755
+  - src: packaging/systemd/innkeeper-mail.service
+    dst: /usr/lib/systemd/system/innkeeper-mail.service
+    file_info:
+      mode: 0644
   # Lets ik-cage make the cage's user namespace where AppArmor restricts
   # them (Ubuntu). AlmaLinux has no AppArmor, so only the deb has it.
   - src: packaging/apparmor/innkeeper-cage

@@ -36,6 +36,7 @@ const (
 	kindJobs       = planv1.LimitKind_LIMIT_KIND_JOBS
 	kindContainers = planv1.LimitKind_LIMIT_KIND_CONTAINER_APPS
 	kindSSH        = planv1.LimitKind_LIMIT_KIND_SSH
+	kindMailboxes  = planv1.LimitKind_LIMIT_KIND_MAILBOXES
 	kindDiskSpeed  = planv1.LimitKind_LIMIT_KIND_DISK_SPEED
 	kindDiskOps    = planv1.LimitKind_LIMIT_KIND_DISK_OPERATIONS
 	kindNetwork    = planv1.LimitKind_LIMIT_KIND_NETWORK_SPEED
@@ -278,10 +279,11 @@ func reached(t *testing.T, what string, err error, kind planv1.LimitKind, n uint
 // something must be in here, or among those that take no place.
 func TestFullProject(t *testing.T) {
 	h := newHarness(t)
-	h.addNode("main", time.Second, "web", "dns")
+	h.addNode("main", time.Second, "control", "web", "dns", "mail-mx", "mail-store", "mail-out")
 	h.withCatalog()
 	h.withNameServers("ns1.host.example", "ns2.host.example")
 	sites, procs, containers, dbs, zones := siteHandler{h.svc}, processHandler{h.svc}, containerHandler{h.svc}, databaseHandler{h.svc}, zoneHandler{h.svc}
+	mails := h.withMail()
 	keys, terms, cat := sshKeyHandler{h.svc}, terminalHandler{h.svc}, catalogHandler{h.svc}
 	process := func(project, name string, kind hostingv1.ProcessKind) error {
 		s := &hostingv1.ProcessSettings{Command: "node a.js", Runtime: node22()}
@@ -336,6 +338,20 @@ func TestFullProject(t *testing.T) {
 			_, err := zones.CreateZone(h.owner, &hostingv1.CreateZoneRequest{ProjectId: p, Name: "z" + p[:8] + ".example"})
 			return err
 		}},
+		{"AddMailDomain", kindDomains, func(p string) error {
+			_, err := mails.AddMailDomain(h.owner, &hostingv1.AddMailDomainRequest{ProjectId: p, Name: "m" + p[:8] + ".example"})
+			return err
+		}},
+		{"CreateMailbox", kindMailboxes, func(p string) error {
+			// The full project has the domain from before its plan.
+			var domain string
+			if err := h.st.Pool().QueryRow(bg, `INSERT INTO mail_domains (account_id, name, selector, public_key, private_key, created_at, updated_at)
+				VALUES ($1, $2, 'ik1', 'p', 'x', now(), now()) RETURNING id`, p, "b"+p[:8]+".example").Scan(&domain); err != nil {
+				t.Fatal(err)
+			}
+			_, err := mails.CreateMailbox(h.owner, &hostingv1.CreateMailboxRequest{DomainId: domain, Name: "anna"})
+			return err
+		}},
 		{"AddSshKey", kindSSH, func(p string) error {
 			_, err := keys.AddSshKey(h.owner, &hostingv1.AddSshKeyRequest{ProjectId: p, Name: "laptop", PublicKey: newSSHKey(t)})
 			return err
@@ -360,6 +376,7 @@ func TestFullProject(t *testing.T) {
 		"OpenLockedSite":     "a way into a site that is there",
 		"UpgradeCatalogApp":  "an app that is there, in a newer version",
 		"AddCopy":            "a name server elsewhere, which is the host's",
+		"AddMailPassword":    "a part of a mailbox",
 	}
 	var known []string
 	for _, c := range calls {
@@ -380,7 +397,7 @@ func TestFullProject(t *testing.T) {
 	})
 
 	nothing := []*planv1.Limit{
-		most(kindSites, 1), most(kindDomains, 0), most(kindDatabases, 0), most(kindApps, 0), most(kindJobs, 0), most(kindContainers, 0), most(kindSSH, 0),
+		most(kindSites, 1), most(kindDomains, 0), most(kindDatabases, 0), most(kindApps, 0), most(kindJobs, 0), most(kindContainers, 0), most(kindSSH, 0), most(kindMailboxes, 0),
 	}
 	full := h.withPlan("full", h.plan("Nothing", nothing...).GetId())
 	room := h.withPlan("room", h.plan("Anything").GetId())

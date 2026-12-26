@@ -1,0 +1,268 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.hosting.v1;
+
+import "google/protobuf/timestamp.proto";
+import "innkeeper/options/v1/options.proto";
+
+// MailService is about the mail of projects' domains: mailboxes, addresses that
+// lead to others, and the passwords of mail programs (ADR-0037).
+service MailService {
+  // ListMail returns all of a project's mail.
+  rpc ListMail(ListMailRequest) returns (ListMailResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "hosting.read";
+  }
+  // AddMailDomain has mail for a domain here. Nothing changes until its MX record
+  // leads here. AlreadyExists or FailedPrecondition with DomainBesideOthers for
+  // one that is somebody else's.
+  rpc AddMailDomain(AddMailDomainRequest) returns (AddMailDomainResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // LookAtMailDomain asks the DNS where the domain's mail leads now.
+  rpc LookAtMailDomain(LookAtMailDomainRequest) returns (LookAtMailDomainResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // SetRest says who gets what no mailbox and no address of the domain takes.
+  rpc SetRest(SetRestRequest) returns (SetRestResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // RemoveMailDomain removes a domain with all its mailboxes and addresses.
+  rpc RemoveMailDomain(RemoveMailDomainRequest) returns (RemoveMailDomainResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+    option (innkeeper.options.v1.step_up) = true;
+  }
+  // CreateMailbox makes a mailbox with its first password.
+  rpc CreateMailbox(CreateMailboxRequest) returns (CreateMailboxResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  rpc UpdateMailbox(UpdateMailboxRequest) returns (UpdateMailboxResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // RemoveMailbox removes a mailbox with the mail in it.
+  rpc RemoveMailbox(RemoveMailboxRequest) returns (RemoveMailboxResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+    option (innkeeper.options.v1.step_up) = true;
+  }
+  // AddMailPassword gives a mailbox another password, such as for one more device.
+  rpc AddMailPassword(AddMailPasswordRequest) returns (AddMailPasswordResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+    option (innkeeper.options.v1.step_up) = true;
+  }
+  rpc RemoveMailPassword(RemoveMailPasswordRequest) returns (RemoveMailPasswordResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // SaveMailAddress makes an address that leads to others, or changes where one
+  // leads.
+  rpc SaveMailAddress(SaveMailAddressRequest) returns (SaveMailAddressResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  rpc RemoveMailAddress(RemoveMailAddressRequest) returns (RemoveMailAddressResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+}
+
+// MailState says how far the server got with a domain's mail.
+enum MailState {
+  MAIL_STATE_UNSPECIFIED = 0;
+  MAIL_STATE_APPLYING = 1;
+  MAIL_STATE_READY = 2;
+  // The mail server could not take it; it is tried again.
+  MAIL_STATE_FAILED = 3;
+}
+
+// MailUse says whether a domain's mail leads here, as its MX record has it.
+enum MailUse {
+  // It was not looked yet.
+  MAIL_USE_UNSPECIFIED = 0;
+  // Its mail goes elsewhere. What is sent from here goes there as well.
+  MAIL_USE_NOT_YET = 1;
+  // Its mail comes here.
+  MAIL_USE_USED = 2;
+  // It came here, and goes elsewhere now.
+  MAIL_USE_NO_LONGER = 3;
+}
+
+// MailDomain is a domain with mail here.
+message MailDomain {
+  string id = 1;
+  string project_id = 2;
+  // Such as example.com.
+  string name = 3;
+  MailState state = 4;
+  // Why the server failed.
+  string message = 5 [(innkeeper.options.v1.staff_only) = true];
+  MailUse use = 6;
+  // The servers that the MX record names, the first choice first.
+  repeated string found_servers = 7;
+  google.protobuf.Timestamp looked_at = 8;
+  // The address that gets the rest; empty to refuse it.
+  string rest = 9;
+  google.protobuf.Timestamp created_at = 10;
+}
+
+// Mailbox is a place for mail with an address of its own.
+message Mailbox {
+  string id = 1;
+  string domain_id = 2;
+  // Such as anna@example.com.
+  string address = 3;
+  // How much mail it may have.
+  uint64 size_bytes = 4;
+  // How much it has, and how many messages, when it was last counted.
+  uint64 used_bytes = 5;
+  uint32 messages = 6;
+  google.protobuf.Timestamp counted_at = 7;
+  repeated MailPassword passwords = 8;
+  google.protobuf.Timestamp created_at = 9;
+}
+
+// MailPassword is one of a mailbox's passwords. It is shown only when it is made.
+message MailPassword {
+  string id = 1;
+  // What it is for, such as "Anna's phone".
+  string name = 2;
+  google.protobuf.Timestamp created_at = 3;
+}
+
+// MailAddress is an address that leads to others.
+message MailAddress {
+  string id = 1;
+  string domain_id = 2;
+  // Such as info@example.com.
+  string address = 3;
+  repeated string to = 4;
+}
+
+message ListMailRequest {
+  string project_id = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];
+}
+
+message ListMailResponse {
+  repeated MailDomain domains = 1;
+  repeated Mailbox mailboxes = 2;
+  repeated MailAddress addresses = 3;
+  // The server's name, to which MX records lead and mail programs connect. Empty
+  // if this server can have no mail, and then why says so.
+  string server = 4;
+  string why = 5;
+  // The size of a new mailbox if nobody says another.
+  uint64 usual_size_bytes = 6;
+  // How far the mail server itself is; unspecified while no domain has mail.
+  // Ready also while it has no certificate yet, which server_message says then.
+  MailState server_state = 7;
+  string server_message = 8 [(innkeeper.options.v1.staff_only) = true];
+}
+
+message AddMailDomainRequest {
+  string project_id = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];
+  string name = 2;
+  // Staff only: also if it is beside another customer's, see DomainBesideOthers.
+  bool beside_others = 3;
+}
+
+message AddMailDomainResponse {
+  MailDomain domain = 1;
+}
+
+message LookAtMailDomainRequest {
+  string domain_id = 1 [(innkeeper.options.v1.names) = NAMES_MAIL_DOMAIN];
+}
+
+message LookAtMailDomainResponse {
+  MailDomain domain = 1;
+}
+
+message SetRestRequest {
+  string domain_id = 1 [(innkeeper.options.v1.names) = NAMES_MAIL_DOMAIN];
+  // One address; empty to refuse the rest.
+  string to = 2;
+}
+
+message SetRestResponse {
+  MailDomain domain = 1;
+}
+
+message RemoveMailDomainRequest {
+  string domain_id = 1 [(innkeeper.options.v1.names) = NAMES_MAIL_DOMAIN];
+}
+
+message RemoveMailDomainResponse {}
+
+message CreateMailboxRequest {
+  string domain_id = 1 [(innkeeper.options.v1.names) = NAMES_MAIL_DOMAIN];
+  // What is before the @, such as anna.
+  string name = 2;
+  // 0 for the usual size.
+  uint64 size_bytes = 3;
+  // What the first password is for; "First password" if empty.
+  string password_name = 4;
+  // One that somebody chose, from 12 characters on; empty for one that Innkeeper
+  // makes.
+  string password = 5;
+}
+
+message CreateMailboxResponse {
+  Mailbox mailbox = 1;
+  // The password that Innkeeper made; empty for one that somebody chose. It is
+  // not shown again.
+  string password = 2;
+}
+
+message UpdateMailboxRequest {
+  string mailbox_id = 1 [(innkeeper.options.v1.names) = NAMES_MAILBOX];
+  uint64 size_bytes = 2;
+}
+
+message UpdateMailboxResponse {
+  Mailbox mailbox = 1;
+}
+
+message RemoveMailboxRequest {
+  string mailbox_id = 1 [(innkeeper.options.v1.names) = NAMES_MAILBOX];
+}
+
+message RemoveMailboxResponse {}
+
+message AddMailPasswordRequest {
+  string mailbox_id = 1 [(innkeeper.options.v1.names) = NAMES_MAILBOX];
+  // What it is for, such as "Anna's phone".
+  string name = 2;
+  // As in CreateMailboxRequest.
+  string password = 3;
+}
+
+message AddMailPasswordResponse {
+  Mailbox mailbox = 1;
+  string password = 2;
+}
+
+message RemoveMailPasswordRequest {
+  string mailbox_id = 1 [(innkeeper.options.v1.names) = NAMES_MAILBOX];
+  string password_id = 2 [(innkeeper.options.v1.names) = NAMES_PART];
+}
+
+message RemoveMailPasswordResponse {
+  Mailbox mailbox = 1;
+}
+
+message SaveMailAddressRequest {
+  string domain_id = 1 [(innkeeper.options.v1.names) = NAMES_MAIL_DOMAIN];
+  // What is before the @, such as info.
+  string name = 2;
+  // Where it leads: up to 50 addresses, here or elsewhere.
+  repeated string to = 3;
+}
+
+message SaveMailAddressResponse {
+  MailAddress address = 1;
+}
+
+message RemoveMailAddressRequest {
+  string domain_id = 1 [(innkeeper.options.v1.names) = NAMES_MAIL_DOMAIN];
+  string address_id = 2 [(innkeeper.options.v1.names) = NAMES_PART];
+}
+
+message RemoveMailAddressResponse {}

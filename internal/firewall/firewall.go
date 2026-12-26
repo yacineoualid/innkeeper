@@ -29,6 +29,7 @@ import (
 	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/firewall/v1/firewallv1connect"
 	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/hosting/post"
 	"github.com/yacineoualid/innkeeper/internal/nodes"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
@@ -210,6 +211,15 @@ func (s *Service) rules(ctx context.Context, q *db.Queries, n db.Node) ([]*firew
 		if zones > 0 {
 			add(53, tcp, firewallv1.RulePurpose_RULE_PURPOSE_DNS)
 			add(53, udp, firewallv1.RulePurpose_RULE_PURPOSE_DNS)
+		}
+	}
+	mail, err := q.MailDomainsOnNode(ctx, n.ID)
+	if err != nil {
+		return nil, err
+	}
+	if len(mail) > 0 {
+		for _, p := range post.Ports {
+			add(p, tcp, firewallv1.RulePurpose_RULE_PURPOSE_MAIL)
 		}
 	}
 	if slices.Contains(n.Roles, "control") {

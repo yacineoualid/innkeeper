@@ -11,6 +11,7 @@ import (
 	"maps"
 	"net"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"time"
 
@@ -58,6 +59,8 @@ type Config struct {
 	// Wildcards are the names for all below a domain that the edge gets
 	// certificates for (edgeapi.Settings).
 	Wildcards []string
+	// Names are the server's own, for which it gets one beforehand as well.
+	Names []string
 	// Panel is the host under which this edge serves the panel (ADR-0030);
 	// empty for none. PanelSocket is the control plane's door for the edge,
 	// and PanelWait how long a request waits for a control plane that starts,
@@ -127,7 +130,7 @@ func (c Config) accounts() string {
 
 // with returns the configuration with the control plane's settings.
 func (c Config) with(s edgeapi.Settings) Config {
-	c.ACMEEmail, c.Wildcards = s.ACMEEmail, s.Wildcards
+	c.ACMEEmail, c.Wildcards, c.Names = s.ACMEEmail, s.Wildcards, s.Names
 	return c
 }
 
@@ -161,7 +164,12 @@ func (c Config) tls() map[string]any {
 			"provider": map[string]any{"name": "innkeeper"}, "propagation_timeout": dnsTimeout.String(),
 		}}}
 		policies = append([]any{map[string]any{"subjects": c.Wildcards, "issuers": []any{issuer(byDNS)}}}, policies...)
-		out["certificates"] = map[string]any{"automate": c.Wildcards}
+	}
+	if len(c.Names) > 0 {
+		policies = append([]any{map[string]any{"subjects": c.Names, "issuers": []any{issuer(nil)}}}, policies...)
+	}
+	if early := slices.Concat(c.Wildcards, c.Names); len(early) > 0 {
+		out["certificates"] = map[string]any{"automate": early}
 	}
 	out["automation"] = map[string]any{
 		"policies":  policies,

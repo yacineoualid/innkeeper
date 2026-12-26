@@ -110,6 +110,10 @@ UNION ALL
 SELECT t.account_id FROM backups t WHERE $1 = 'backup' AND t.id = $2 AND t.account_id IS NOT NULL
 UNION ALL
 SELECT t.account_id FROM zones t WHERE $1 = 'zone' AND t.id = $2
+UNION ALL
+SELECT t.account_id FROM mail_domains t WHERE $1 = 'mail_domain' AND t.id = $2
+UNION ALL
+SELECT d.account_id FROM mailboxes t JOIN mail_domains d ON d.id = t.domain_id WHERE $1 = 'mailbox' AND t.id = $2
 `
 
 type ProjectOfParams struct {

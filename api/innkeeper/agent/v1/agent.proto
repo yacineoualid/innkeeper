@@ -288,7 +288,20 @@ message ObjectStatus {
     ContainerAppReport container_app = 8;
     FirewallReport firewall = 9;
     QuotasReport quotas = 10;
+    MailDomainReport mail_domain = 11;
   }
+}
+
+// MailDomainReport says how much mail a domain's mailboxes have.
+message MailDomainReport {
+  repeated MailboxUse mailboxes = 1;
+  google.protobuf.Timestamp counted_at = 2;
+}
+
+message MailboxUse {
+  string id = 1;
+  uint64 bytes = 2;
+  uint32 messages = 3;
 }
 
 // EdgeReport is what the node's edge has, as its agent found it when it
@@ -1137,7 +1150,77 @@ message DesiredObject {
     GuardSpec guard = 20;
     QuotasSpec quotas = 21;
     ZoneSpec zone = 22;
+    MailServerSpec mail_server = 23;
+    MailDomainSpec mail_domain = 24;
   }
+}
+
+// MailServerSpec is the node's mail server (ADR-0037). Its object's ID is the
+// node's. The agent installs it with the first one, and stops it when the object
+// goes.
+message MailServerSpec {
+  // The server's name, such as host1.example.com, for which the edge has a
+  // certificate.
+  string host = 1;
+  // Who gets mail to the server itself, such as postmaster@; empty for nobody.
+  string contact = 2;
+  // The secret with which the senders of forwarded mail are made.
+  SealedValue seal = 3;
+  // Where all mail goes out, if not directly.
+  MailRelay relay = 4;
+  // The projects whose programs may send.
+  repeated MailProject projects = 5;
+}
+
+// MailRelay is another server that takes all mail that goes out.
+message MailRelay {
+  string host = 1;
+  uint32 port = 2;
+  // Empty for one that asks for none.
+  string user = 3;
+  SealedValue password = 4;
+}
+
+// MailProject may send mail with its programs, which run as its user.
+message MailProject {
+  string account = 1;
+  uint32 uid = 2;
+}
+
+// MailDomainSpec is a domain with mail on the node.
+message MailDomainSpec {
+  // Such as example.com.
+  string name = 1;
+  // The project's Linux user name and UID.
+  string account = 2;
+  uint32 uid = 3;
+  // Whether its mail leads here. Until then, mailboxes can be signed in to, and
+  // mail for them goes to where the domain leads.
+  bool receives = 4;
+  repeated MailboxSpec mailboxes = 5;
+  repeated MailAddressSpec addresses = 6;
+  // Who gets the rest; empty to refuse it.
+  string rest = 7;
+  // The key that signs what the domain sends: its name in the DNS, and the key as
+  // PEM (PKCS 8).
+  string selector = 8;
+  SealedValue key = 9;
+}
+
+message MailboxSpec {
+  // A UUID. Its files are under it, so that a new mailbox of the same name does
+  // not have the old one's mail.
+  string id = 1;
+  // What is before the @.
+  string name = 2;
+  uint64 size_bytes = 3;
+  // Hashes that Dovecot knows, such as {BLF-CRYPT}$2y$….
+  repeated string password_hashes = 4;
+}
+
+message MailAddressSpec {
+  string name = 1;
+  repeated string to = 2;
 }
 
 // ZoneSpec is a domain that the node's name server answers for (ADR-0036). The
@@ -1308,6 +1391,9 @@ message EdgeSpec {
   // certificates for: those of the node's sites whose domain's DNS is here and
   // leads here. Sorted.
   repeated string wildcards = 2;
+  // Names of the server itself for which the edge gets a certificate beforehand,
+  // such as the mail server's. Sorted.
+  repeated string names = 3;
 }
 
 // SiteSpec is a site on the node (ADR-0020): its files in a hosting

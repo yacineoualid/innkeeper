@@ -9,6 +9,7 @@ import (
 	"time"
 
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
+	"github.com/yacineoualid/innkeeper/internal/agent/mailserver"
 	"github.com/yacineoualid/innkeeper/internal/agent/podman"
 	"github.com/yacineoualid/innkeeper/internal/agent/quota"
 	"github.com/yacineoualid/innkeeper/internal/agent/webstack"
@@ -118,7 +119,7 @@ func (q *quotas) list() []quota.Project {
 		}
 		pr := quota.Project{
 			Name: a.GetName(), ID: a.GetUid(), Limit: a.GetLimits().GetDiskMaxBytes(),
-			Folders: []string{account.Home(a.GetName()), podman.StoreDir + "/" + a.GetName(), webstack.TempDir + "/" + a.GetName()},
+			Folders: []string{account.Home(a.GetName()), podman.StoreDir + "/" + a.GetName(), webstack.TempDir + "/" + a.GetName(), mailserver.Folder(a.GetName())},
 		}
 		if a.GetHeld() {
 			// Its data is being put back, however much it is. Its limit holds

@@ -1,0 +1,539 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package hosting
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net"
+	"net/netip"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"connectrpc.com/connect/v2"
+	"github.com/google/uuid"
+	"golang.org/x/crypto/bcrypt"
+	"google.golang.org/protobuf/proto"
+
+	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
+	hostingv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/hosting/v1"
+	"github.com/yacineoualid/innkeeper/internal/audit"
+	"github.com/yacineoualid/innkeeper/internal/hosting/post"
+	"github.com/yacineoualid/innkeeper/internal/store/db"
+)
+
+// mailRecords is a DNS for mail: a name leads to addresses, and "example.com MX"
+// to servers, each with its number. One that is "?" does not answer.
+type mailRecords map[string]string
+
+func (m mailRecords) LookupNetIP(_ context.Context, _, host string) ([]netip.Addr, error) {
+	switch m[host] {
+	case "":
+		return nil, &net.DNSError{Err: "no such host", Name: host, IsNotFound: true}
+	case "?":
+		return nil, errors.New("i/o timeout")
+	}
+	return []netip.Addr{netip.MustParseAddr(m[host])}, nil
+}
+
+func (m mailRecords) LookupMX(_ context.Context, name string) ([]*net.MX, error) {
+	text := m[name+" MX"]
+	switch text {
+	case "":
+		return nil, &net.DNSError{Err: "no such record", Name: name, IsNotFound: true}
+	case "?":
+		return nil, errors.New("i/o timeout")
+	}
+	var out []*net.MX
+	for r := range strings.SplitSeq(text, ", ") {
+		mx := &net.MX{}
+		if _, err := fmt.Sscan(r, &mx.Pref, &mx.Host); err != nil {
+			return nil, err
+		}
+		out = append(out, mx)
+	}
+	return out, nil
+}
+
+// withMail gives the main server a name, and returns the service for mail. Its DNS
+// is empty, and the test's to change.
+func (h *harness) withMail() mailHandler {
+	h.t.Helper()
+	h.exec(`UPDATE installation SET answers = answers || jsonb_build_object('identity', COALESCE(answers->'identity', '{}'::jsonb) ||
+		jsonb_build_object('hostname', 'host1.host.example', 'public_ipv4', '192.0.2.10', 'acme_email', 'olive@host.example'))`)
+	dns := mailRecords{}
+	h.svc.cfg.Resolver, h.svc.cfg.MX = dns, dns
+	return mailHandler{h.svc}
+}
+
+func (h *harness) mailObject(node uuid.UUID, kind string, id uuid.UUID) (db.NodeObject, *agentv1.DesiredObject) {
+	h.t.Helper()
+	row, err := h.st.Queries().GetNodeObject(bg, db.GetNodeObjectParams{NodeID: node, Kind: kind, ObjectID: id})
+	obj := &agentv1.DesiredObject{}
+	if err != nil {
+		return row, obj
+	}
+	if err := proto.Unmarshal(row.Spec, obj); err != nil {
+		h.t.Fatal(err)
+	}
+	return row, obj
+}
+
+func TestMail(t *testing.T) {
+	h := newHarness(t)
+	main := h.addNode("main", time.Second, "control", "web", "mail-mx", "mail-store", "mail-out")
+	other := h.addNode("other", time.Second, "web")
+	project, elsewhere := h.mustCreate("shop", main.String()).GetId(), h.mustCreate("far", other.String()).GetId()
+	mail := mailHandler{h.svc}
+	list := func(project string) *hostingv1.ListMailResponse {
+		t.Helper()
+		return must[*hostingv1.ListMailResponse](h)(mail.ListMail(h.owner, &hostingv1.ListMailRequest{ProjectId: project}))
+	}
+	add := func(project, name string) (*hostingv1.MailDomain, error) {
+		res, err := mail.AddMailDomain(h.owner, &hostingv1.AddMailDomainRequest{ProjectId: project, Name: name})
+		return res.GetDomain(), err
+	}
+	refused := func(what string, err error, want connect.Code, says string) {
+		t.Helper()
+		if code(err) != want || !strings.Contains(err.Error(), says) {
+			t.Errorf("%s: %v, want %v with %q", what, err, want, says)
+		}
+	}
+
+	// A server needs a name, and the roles.
+	_, err := add(project, "example.com")
+	refused("without a name for the server", err, connect.CodeFailedPrecondition, "no host name of its own")
+	if l := list(project); l.GetServer() != "" || !strings.Contains(l.GetWhy(), "no host name") {
+		t.Errorf("without a name: %v", l)
+	}
+	h.withMail()
+	dns := h.svc.cfg.MX.(mailRecords) //nolint:forcetypeassert // set above
+	_, err = add(elsewhere, "example.com")
+	refused("on a server without the roles", err, connect.CodeFailedPrecondition, "lacks one of the roles")
+	if l := list(project); l.GetServer() != "host1.host.example" || l.GetWhy() != "" || l.GetUsualSizeBytes() != 1<<30 {
+		t.Errorf("a server that may: %v", l)
+	}
+
+	dns["example.com MX"] = "10 mx1.old.example., 20 host1.host.example."
+	d, err := add(project, "Example.COM.")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d.GetName() != "example.com" || d.GetUse() != hostingv1.MailUse_MAIL_USE_NOT_YET || strings.Join(d.GetFoundServers(), " ") != "mx1.old.example host1.host.example" || d.GetState() != hostingv1.MailState_MAIL_STATE_APPLYING {
+		t.Errorf("added %v", d)
+	}
+	if a := h.auditDetails(audit.ActionMailDomainAdded, "mail_domain"); a["domain"] != "example.com" || a["project"] != "shop" {
+		t.Errorf("the audit log says %v", a)
+	}
+	_, err = add(project, "example.com")
+	refused("again", err, connect.CodeAlreadyExists, "has mail here already")
+	_, err = add(project, "host1.host.example")
+	refused("the server's own name", err, connect.CodeInvalidArgument, "the mail server itself")
+	for _, bad := range []string{"", "com", "192.0.2.1", "a b.example", "*.example.org"} {
+		_, err := add(project, bad)
+		refused(bad, err, connect.CodeInvalidArgument, "domain: ")
+	}
+
+	// A mailbox, with a password that Innkeeper makes, and one that somebody types.
+	create := func(req *hostingv1.CreateMailboxRequest) (*hostingv1.CreateMailboxResponse, error) {
+		if req.GetDomainId() == "" {
+			req.DomainId = d.GetId()
+		}
+		return mail.CreateMailbox(h.owner, req)
+	}
+	anna, err := create(&hostingv1.CreateMailboxRequest{Name: "Anna"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b := anna.GetMailbox(); b.GetAddress() != "anna@example.com" || b.GetSizeBytes() != 1<<30 || len(b.GetPasswords()) != 1 || b.GetPasswords()[0].GetName() != "First password" || len(anna.GetPassword()) != 23 {
+		t.Errorf("created %v", anna)
+	}
+	bert, err := create(&hostingv1.CreateMailboxRequest{Name: "bert", SizeBytes: 50 << 20, PasswordName: " Bert's   phone ", Password: "correct horse battery"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b := bert.GetMailbox(); bert.GetPassword() != "" || b.GetSizeBytes() != 50<<20 || b.GetPasswords()[0].GetName() != "Bert's phone" {
+		t.Errorf("created %v", bert)
+	}
+	for _, tc := range []struct {
+		req  *hostingv1.CreateMailboxRequest
+		code connect.Code
+		says string
+	}{
+		{&hostingv1.CreateMailboxRequest{Name: "anna"}, connect.CodeAlreadyExists, "a mailbox anna@example.com already"},
+		{&hostingv1.CreateMailboxRequest{Name: "a b"}, connect.CodeInvalidArgument, "name: "},
+		{&hostingv1.CreateMailboxRequest{Name: "carl", SizeBytes: 5}, connect.CodeInvalidArgument, "10 MiB"},
+		{&hostingv1.CreateMailboxRequest{Name: "carl", Password: "short"}, connect.CodeInvalidArgument, "at least 12"},
+		{&hostingv1.CreateMailboxRequest{Name: "carl", PasswordName: strings.Repeat("x", 61)}, connect.CodeInvalidArgument, "at most 60"},
+		{&hostingv1.CreateMailboxRequest{Name: "carl", DomainId: uuid.NewString()}, connect.CodeNotFound, "no domain with mail"},
+	} {
+		_, err := create(tc.req)
+		refused(tc.req.String(), err, tc.code, tc.says)
+	}
+
+	// Addresses that lead to others.
+	save := func(name string, to ...string) (*hostingv1.MailAddress, error) {
+		res, err := mail.SaveMailAddress(h.owner, &hostingv1.SaveMailAddressRequest{DomainId: d.GetId(), Name: name, To: to})
+		return res.GetAddress(), err
+	}
+	info, err := save("info", "anna@example.com", "Bert@far.example", "ANNA@example.com")
+	if err != nil || info.GetAddress() != "info@example.com" || strings.Join(info.GetTo(), " ") != "anna@example.com Bert@far.example" {
+		t.Fatalf("saved %v, %v", info, err)
+	}
+	if again, err := save("info", "bert@example.com"); err != nil || again.GetId() != info.GetId() || strings.Join(again.GetTo(), " ") != "bert@example.com" {
+		t.Errorf("changed %v, %v", again, err)
+	}
+	must[*hostingv1.MailAddress](h)(save("sales", "info@example.com"))
+	_, err = save("info", "x@far.example", "sales+eu@example.com")
+	refused("one that leads round", err, connect.CodeInvalidArgument, "info@example.com would lead back to itself")
+	_, err = save("me", "me@example.com")
+	refused("one that leads to itself", err, connect.CodeInvalidArgument, "would lead back to itself")
+	_, err = save("anna", "x@far.example")
+	refused("a mailbox's", err, connect.CodeAlreadyExists, "there is a mailbox")
+	_, err = save("x")
+	refused("to nowhere", err, connect.CodeInvalidArgument, "from 1 to 50")
+	_, err = save("x", "nobody")
+	refused("to nonsense", err, connect.CodeInvalidArgument, "is not an address")
+	_, err = create(&hostingv1.CreateMailboxRequest{Name: "info"})
+	refused("a mailbox of the same name", err, connect.CodeAlreadyExists, "leads to others already")
+
+	rest := func(to string) (*hostingv1.MailDomain, error) {
+		res, err := mail.SetRest(h.owner, &hostingv1.SetRestRequest{DomainId: d.GetId(), To: to})
+		return res.GetDomain(), err
+	}
+	if got, err := rest("anna@example.com"); err != nil || got.GetRest() != "anna@example.com" {
+		t.Errorf("the rest: %v, %v", got, err)
+	}
+	_, err = rest("nobody@example.com")
+	refused("the rest to nobody", err, connect.CodeInvalidArgument, "there is no mailbox and no address nobody@example.com")
+
+	// All of it is on the server, which knows it by its hashes. Until the domain's
+	// mail leads here, it is kept from being used.
+	h.sync()
+	row, obj := h.mailObject(main, post.DomainKind, uuid.MustParse(d.GetId()))
+	spec := obj.GetMailDomain()
+	if spec.GetName() != "example.com" || spec.GetAccount() != "shop" || spec.GetUid() < 100000 || spec.GetReceives() || spec.GetRest() != "anna@example.com" || len(spec.GetMailboxes()) != 2 || len(spec.GetAddresses()) != 2 || !strings.HasPrefix(spec.GetSelector(), "ik20") {
+		t.Fatalf("on the server: %v", spec)
+	}
+	hash := strings.TrimPrefix(spec.GetMailboxes()[1].GetPasswordHashes()[0], "{BLF-CRYPT}")
+	if bcrypt.CompareHashAndPassword([]byte(hash), []byte("correct horse battery")) != nil {
+		t.Errorf("Bert's hash is %q", hash)
+	}
+	if hash := strings.TrimPrefix(spec.GetMailboxes()[0].GetPasswordHashes()[0], "{BLF-CRYPT}"); bcrypt.CompareHashAndPassword([]byte(hash), []byte(anna.GetPassword())) != nil {
+		t.Error("Anna's hash is not of the password that was shown")
+	}
+	key, err := h.keyring.Open(spec.GetKey().GetSealed(), spec.GetKey().GetAad())
+	if err != nil || !strings.HasPrefix(string(key), "-----BEGIN PRIVATE KEY-----") || spec.GetKey().GetValue() != "" {
+		t.Errorf("the key: %v", err)
+	}
+	_, obj = h.mailObject(main, post.ServerKind, main)
+	server := obj.GetMailServer()
+	if server.GetHost() != "host1.host.example" || server.GetContact() != "olive@host.example" || len(server.GetProjects()) != 1 || server.GetProjects()[0].GetAccount() != "shop" || server.GetRelay() != nil {
+		t.Errorf("the mail server: %v", server)
+	}
+	if seal, err := h.keyring.Open(server.GetSeal().GetSealed(), server.GetSeal().GetAad()); err != nil || len(seal) < 26 {
+		t.Errorf("the seal: %v", err)
+	}
+	if err := h.svc.SyncMail(bg, main); err != nil {
+		t.Fatal(err)
+	}
+	if again, _ := h.mailObject(main, post.DomainKind, uuid.MustParse(d.GetId())); again.Revision != row.Revision {
+		t.Error("the same again is something new")
+	}
+
+	// What the server says.
+	h.exec(`UPDATE node_objects SET state = 'ready', observed_generation = generation WHERE kind IN ('mail_domain', 'mail_server')`)
+	report, _ := proto.Marshal(&agentv1.MailDomainReport{Mailboxes: []*agentv1.MailboxUse{{Id: bert.GetMailbox().GetId(), Bytes: 4711, Messages: 3}}})
+	h.exec(`UPDATE node_objects SET report = $1 WHERE kind = 'mail_domain'`, report)
+	h.exec(`UPDATE node_objects SET state = 'degraded', message = 'no certificate yet' WHERE kind = 'mail_server'`)
+	l := list(project)
+	if l.GetDomains()[0].GetState() != hostingv1.MailState_MAIL_STATE_READY || l.GetServerState() != hostingv1.MailState_MAIL_STATE_READY || l.GetServerMessage() != "no certificate yet" {
+		t.Errorf("listed %v", l)
+	}
+	if b := l.GetMailboxes(); len(b) != 2 || b[0].GetUsedBytes() != 0 || b[1].GetUsedBytes() != 4711 || b[1].GetMessages() != 3 {
+		t.Errorf("mailboxes %v", b)
+	}
+	if a := l.GetAddresses(); len(a) != 2 || a[0].GetAddress() != "info@example.com" || a[1].GetTo()[0] != "info@example.com" {
+		t.Errorf("addresses %v", a)
+	}
+
+	// More passwords, up to ten, and fewer.
+	addPassword := func(name string) (*hostingv1.AddMailPasswordResponse, error) {
+		return mail.AddMailPassword(h.owner, &hostingv1.AddMailPasswordRequest{MailboxId: bert.GetMailbox().GetId(), Name: name})
+	}
+	_, err = addPassword(" ")
+	refused("a password for nothing", err, connect.CodeInvalidArgument, "say what the password is for")
+	var last *hostingv1.AddMailPasswordResponse
+	for n := range 9 {
+		h.now = h.now.Add(time.Second)
+		if last, err = addPassword(fmt.Sprint("device ", n)); err != nil || last.GetPassword() == "" {
+			t.Fatalf("password %d: %v", n, err)
+		}
+	}
+	_, err = addPassword("one more")
+	refused("an eleventh password", err, connect.CodeResourceExhausted, "at most 10 passwords")
+	if len(last.GetMailbox().GetPasswords()) != 10 {
+		t.Errorf("%d passwords", len(last.GetMailbox().GetPasswords()))
+	}
+	first := last.GetMailbox().GetPasswords()[0].GetId()
+	removePassword := func(mailbox, id string) (*hostingv1.RemoveMailPasswordResponse, error) {
+		return mail.RemoveMailPassword(h.owner, &hostingv1.RemoveMailPasswordRequest{MailboxId: mailbox, PasswordId: id})
+	}
+	_, err = removePassword(anna.GetMailbox().GetId(), first)
+	refused("another mailbox's password", err, connect.CodeNotFound, "no password with this ID")
+	if res, err := removePassword(bert.GetMailbox().GetId(), first); err != nil || len(res.GetMailbox().GetPasswords()) != 9 {
+		t.Errorf("removed: %v, %v", res, err)
+	}
+	if a := h.auditDetails(audit.ActionMailPasswordRemoved, "mailbox"); a["name"] != "Bert's phone" || a["address"] != "bert@example.com" || a["domain"] != "example.com" {
+		t.Errorf("the audit log says %v", a)
+	}
+	if res, err := mail.UpdateMailbox(h.owner, &hostingv1.UpdateMailboxRequest{MailboxId: bert.GetMailbox().GetId(), SizeBytes: 2 << 30}); err != nil || res.GetMailbox().GetSizeBytes() != 2<<30 {
+		t.Errorf("a larger mailbox: %v, %v", res, err)
+	}
+	h.sync()
+	if _, obj = h.mailObject(main, post.DomainKind, uuid.MustParse(d.GetId())); obj.GetMailDomain().GetMailboxes()[1].GetSizeBytes() != 2<<30 || len(obj.GetMailDomain().GetMailboxes()[1].GetPasswordHashes()) != 9 {
+		t.Errorf("on the server: %v", obj)
+	}
+
+	// The MX record leads here.
+	look := func() *hostingv1.MailDomain {
+		t.Helper()
+		h.now = h.now.Add(time.Minute)
+		res, err := mail.LookAtMailDomain(h.owner, &hostingv1.LookAtMailDomainRequest{DomainId: d.GetId()})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res.GetDomain()
+	}
+	dns["example.com MX"] = "10 HOST1.host.example."
+	if got := look(); got.GetUse() != hostingv1.MailUse_MAIL_USE_USED {
+		t.Errorf("leads here: %v", got)
+	}
+	h.sync()
+	if _, obj = h.mailObject(main, post.DomainKind, uuid.MustParse(d.GetId())); !obj.GetMailDomain().GetReceives() {
+		t.Error("the server does not take its mail")
+	}
+	dns["example.com MX"] = "?"
+	h.now = h.now.Add(time.Minute)
+	_, err = mail.LookAtMailDomain(h.owner, &hostingv1.LookAtMailDomainRequest{DomainId: d.GetId()})
+	refused("a DNS that is silent", err, connect.CodeFailedPrecondition, "Try again")
+	if l := list(project); l.GetDomains()[0].GetUse() != hostingv1.MailUse_MAIL_USE_USED {
+		t.Error("a DNS that is silent changes something")
+	}
+	dns["example.com MX"] = "10 mx1.old.example."
+	if got := look(); got.GetUse() != hostingv1.MailUse_MAIL_USE_NO_LONGER {
+		t.Errorf("leads elsewhere again: %v", got)
+	}
+	h.sync()
+	if _, obj = h.mailObject(main, post.DomainKind, uuid.MustParse(d.GetId())); obj.GetMailDomain().GetReceives() {
+		t.Error("the server still takes its mail")
+	}
+
+	// Away again.
+	if _, err := mail.RemoveMailAddress(h.owner, &hostingv1.RemoveMailAddressRequest{DomainId: d.GetId(), AddressId: info.GetId()}); err != nil {
+		t.Error(err)
+	}
+	_, err = mail.RemoveMailAddress(h.owner, &hostingv1.RemoveMailAddressRequest{DomainId: d.GetId(), AddressId: info.GetId()})
+	refused("an address that is gone", err, connect.CodeNotFound, "no address with this ID")
+	if _, err := mail.RemoveMailbox(h.owner, &hostingv1.RemoveMailboxRequest{MailboxId: bert.GetMailbox().GetId()}); err != nil {
+		t.Error(err)
+	}
+	_, err = mail.UpdateMailbox(h.owner, &hostingv1.UpdateMailboxRequest{MailboxId: bert.GetMailbox().GetId(), SizeBytes: 1 << 30})
+	refused("a mailbox that is gone", err, connect.CodeNotFound, "no mailbox has this ID")
+	if l := list(project); len(l.GetMailboxes()) != 1 || len(l.GetAddresses()) != 1 {
+		t.Errorf("left %v", l)
+	}
+	if _, err := mail.RemoveMailDomain(h.owner, &hostingv1.RemoveMailDomainRequest{DomainId: d.GetId()}); err != nil {
+		t.Fatal(err)
+	}
+	h.sync()
+	for kind, id := range map[string]uuid.UUID{post.DomainKind: uuid.MustParse(d.GetId()), post.ServerKind: main} {
+		if row, _ := h.mailObject(main, kind, id); !row.Deleted {
+			t.Errorf("the server still has the %s", kind)
+		}
+	}
+	h.confirmAll()
+	var deleted bool
+	if err := h.st.Pool().QueryRow(bg, `SELECT deleted_at IS NOT NULL FROM mail_domains WHERE id = $1`, d.GetId()).Scan(&deleted); err != nil || !deleted {
+		t.Errorf("removed for good: %v, %v", deleted, err)
+	}
+	if _, err := add(project, "example.com"); err != nil {
+		t.Errorf("the name is not free: %v", err)
+	}
+}
+
+func TestWhereMailLeads(t *testing.T) {
+	h := newHarness(t)
+	h.withMail()
+	dns := h.svc.cfg.MX.(mailRecords) //nolint:forcetypeassert // set above
+	dns["here.example"], dns["mail.example.net"], dns["mx.far.example"] = "192.0.2.10", "192.0.2.10", "198.51.100.1"
+	for mx, want := range map[string]string{
+		"10 host1.host.example.": "true host1.host.example",
+		// Another name of this server is as good.
+		"10 mail.example.net.": "true mail.example.net",
+		// Only the first choice counts.
+		"20 mail.example.net., 10 mx.far.example.": "false mx.far.example mail.example.net",
+		"10 mx.far.example., 10 mail.example.net.": "true mx.far.example mail.example.net",
+		// No mail at all (RFC 7505).
+		"0 .":               "false ",
+		"10 gone.example.":  "false gone.example",
+		"10 weird.example.": "error",
+		"?":                 "error",
+	} {
+		dns["example.com MX"], dns["weird.example"] = mx, "?"
+		here, servers, err := h.svc.mailLeads(bg, "example.com", "host1.host.example")
+		got := fmt.Sprint(here, " ", strings.Join(servers, " "))
+		if err != nil {
+			got = "error"
+		}
+		if got != want {
+			t.Errorf("%s: %s, want %s (%v)", mx, got, want, err)
+		}
+	}
+	// Without an MX record, mail goes to the domain's own address.
+	if here, servers, err := h.svc.mailLeads(bg, "here.example", "host1.host.example"); !here || len(servers) != 0 || err != nil {
+		t.Errorf("without a record: %v %v %v", here, servers, err)
+	}
+	if here, _, err := h.svc.mailLeads(bg, "nothing.example", "host1.host.example"); here || err != nil {
+		t.Errorf("without anything: %v %v", here, err)
+	}
+}
+
+// Domains are looked at again: soon while they are not used, and else each hour.
+func TestWatchMail(t *testing.T) {
+	h := newHarness(t)
+	main := h.addNode("main", time.Second, "control", "web", "mail-mx", "mail-store", "mail-out")
+	project := h.mustCreate("shop", main.String()).GetId()
+	mail := h.withMail()
+	dns := h.svc.cfg.MX.(mailRecords) //nolint:forcetypeassert // set above
+	for _, name := range []string{"one.example", "two.example"} {
+		must[*hostingv1.AddMailDomainResponse](h)(mail.AddMailDomain(h.owner, &hostingv1.AddMailDomainRequest{ProjectId: project, Name: name}))
+	}
+	h.sync()
+	uses := func() string {
+		t.Helper()
+		if err := h.svc.lookAtAllMail(bg); err != nil {
+			t.Fatal(err)
+		}
+		var out []string
+		for _, d := range must[*hostingv1.ListMailResponse](h)(mail.ListMail(h.owner, &hostingv1.ListMailRequest{ProjectId: project})).GetDomains() {
+			out = append(out, strings.TrimPrefix(d.GetUse().String(), "MAIL_USE_"))
+		}
+		return strings.Join(out, " ")
+	}
+	dns["one.example MX"] = "10 host1.host.example."
+	if got := uses(); got != "NOT_YET NOT_YET" {
+		t.Errorf("at once: %s", got)
+	}
+	h.now = h.now.Add(6 * time.Minute)
+	if got := uses(); got != "USED NOT_YET" {
+		t.Errorf("after six minutes: %s", got)
+	}
+	if e := h.events.take(); len(e) != 1 || e[0].Type != EventMailChanged {
+		t.Errorf("events %v", e)
+	}
+	dns["one.example MX"], dns["two.example"] = "10 far.example.", "192.0.2.10"
+	h.now = h.now.Add(6 * time.Minute)
+	if got := uses(); got != "USED USED" {
+		t.Errorf("after twelve: %s", got)
+	}
+	h.now = h.now.Add(time.Hour)
+	if got := uses(); got != "NO_LONGER USED" {
+		t.Errorf("after an hour: %s", got)
+	}
+}
+
+// Mail counts like sites and zones for whose a domain is, and goes and comes with
+// its project.
+func TestMailAndItsProject(t *testing.T) {
+	h := newHarness(t)
+	main := h.addNode("main", time.Second, "control", "web", "mail-mx", "mail-store", "mail-out")
+	anna, bert := h.customer("Anna"), h.customer("Bert")
+	project := func(name, customer string) string {
+		id := h.mustCreate(name, main.String()).GetId()
+		h.exec(`UPDATE hosting_accounts SET customer_id = $2 WHERE id = $1`, id, customer)
+		return id
+	}
+	annas, berts := project("annas", anna), project("berts", bert)
+	mail := h.withMail()
+	add := func(p, name string, beside bool) (string, error) {
+		res, err := mail.AddMailDomain(h.owner, &hostingv1.AddMailDomainRequest{ProjectId: p, Name: name, BesideOthers: beside})
+		return res.GetDomain().GetId(), err
+	}
+	id, err := add(annas, "example.com", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := add(berts, "mail.example.com", false); code(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "is below example.com") {
+		t.Errorf("below somebody else's: %v", err)
+	}
+	site := must[*hostingv1.CreateSiteResponse](h)(siteHandler{h.svc}.CreateSite(h.owner, &hostingv1.CreateSiteRequest{ProjectId: berts, Name: "bikes"})).GetSite().GetId()
+	if _, err := (siteHandler{h.svc}).AddDomain(h.owner, &hostingv1.AddDomainRequest{SiteId: site, Domain: "www.example.com"}); code(err) != connect.CodeFailedPrecondition {
+		t.Errorf("a site below somebody else's mail: %v", err)
+	}
+	if _, err := add(berts, "shop.example.com", true); err != nil {
+		t.Errorf("staff allow it: %v", err)
+	}
+	box := must[*hostingv1.CreateMailboxResponse](h)(mail.CreateMailbox(h.owner, &hostingv1.CreateMailboxRequest{DomainId: id, Name: "anna"})).GetMailbox().GetId()
+	h.sync()
+	before := h.configuration(annas)
+	names := slices.Sorted(func(yield func(string) bool) {
+		for k := range before {
+			if strings.HasPrefix(k, "mail") && !yield(strings.Fields(k)[0]) {
+				return
+			}
+		}
+	})
+	if strings.Join(names, " ") != "mail_domains mail_passwords mailboxes" {
+		t.Errorf("the configuration has %v", names)
+	}
+
+	// Another server name, or another project, is news for the mail server.
+	h.mustCreate("third", main.String())
+	h.exec(`UPDATE installation SET answers = jsonb_set(answers, '{identity,hostname}', '"new.host.example"')`)
+	for _, e := range h.events.take() {
+		if err := h.svc.syncMailServers(bg, e); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, obj := h.mailObject(main, post.ServerKind, main); obj.GetMailServer().GetHost() != "new.host.example" || len(obj.GetMailServer().GetProjects()) != 3 {
+		t.Errorf("the mail server: %v", obj)
+	}
+	h.exec(`UPDATE installation SET answers = jsonb_set(answers, '{identity,hostname}', '"host1.host.example"')`)
+	if err := h.svc.SyncMail(bg, main); err != nil {
+		t.Fatal(err)
+	}
+
+	h.backedUp(annas)
+	h.remove(&hostingv1.RemoveAccountRequest{Id: annas, SkipLastBackup: true})
+	h.sync()
+	if row, _ := h.mailObject(main, post.DomainKind, uuid.MustParse(id)); !row.Deleted {
+		t.Error("the server still has a removed project's mail")
+	}
+	// Bert cannot have what comes back with Anna's project.
+	if _, err := add(berts, "example.com", false); code(err) != connect.CodeFailedPrecondition {
+		t.Errorf("a removed project's domain: %v", err)
+	}
+	h.confirmAll()
+	if left, err := h.revive(annas); err != nil || len(left) != 0 {
+		t.Fatalf("back: %v, %v", left, err)
+	}
+	h.sync()
+	if _, obj := h.mailObject(main, post.DomainKind, uuid.MustParse(id)); len(obj.GetMailDomain().GetMailboxes()) != 1 || obj.GetMailDomain().GetMailboxes()[0].GetId() != box {
+		t.Errorf("came back as %v", obj)
+	}
+
+	// If staff gave the domain to somebody else meanwhile, it stays theirs.
+	h.remove(&hostingv1.RemoveAccountRequest{Id: annas, SkipLastBackup: true})
+	if _, err := add(berts, "example.com", true); err != nil {
+		t.Fatal(err)
+	}
+	h.sync()
+	h.confirmAll()
+	if left, err := h.revive(annas); err != nil || strings.Join(left, " ") != "The mail of example.com does not come back: somebody else has it here now." {
+		t.Errorf("left out: %v, %v", left, err)
+	}
+}

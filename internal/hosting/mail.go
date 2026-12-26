@@ -1,0 +1,756 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package hosting
+
+import (
+	"cmp"
+	"context"
+	"fmt"
+	"math"
+	"slices"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"connectrpc.com/connect/v2"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/timestamppb"
+
+	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
+	hostingv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/hosting/v1"
+	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/hosting/v1/hostingv1connect"
+	"github.com/yacineoualid/innkeeper/internal/audit"
+	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/hosting/post"
+	"github.com/yacineoualid/innkeeper/internal/hosting/zone"
+	"github.com/yacineoualid/innkeeper/internal/jobs"
+	"github.com/yacineoualid/innkeeper/internal/plans"
+	"github.com/yacineoualid/innkeeper/internal/store"
+	"github.com/yacineoualid/innkeeper/internal/store/db"
+)
+
+// EventMailChanged is published when a domain's mail changes: the domain itself,
+// a mailbox, a password or an address. Its subject is the domain's ID.
+const EventMailChanged = "hosting.mail_changed"
+
+var (
+	errNoMailDomain = connect.NewError(connect.CodeNotFound, "no domain with mail has this ID, or it was removed")
+	errNoMailbox    = connect.NewError(connect.CodeNotFound, "no mailbox has this ID, or it was removed")
+	errNoPassword   = connect.NewError(connect.CodeNotFound, "the mailbox has no password with this ID")
+	errNoAddress    = connect.NewError(connect.CodeNotFound, "the domain has no address with this ID")
+)
+
+// maxMailPasswordName is how long the name of a password may be.
+const maxMailPasswordName = 60
+
+// firstPassword is the name of a mailbox's first password if nobody says another.
+const firstPassword = "First password"
+
+// How a domain's mail leads here, in the database.
+const (
+	mailNotYet   = "not_yet"
+	mailHere     = "used"
+	mailNoLonger = "no_longer"
+)
+
+var mailUses = map[string]hostingv1.MailUse{
+	mailNotYet: hostingv1.MailUse_MAIL_USE_NOT_YET, mailHere: hostingv1.MailUse_MAIL_USE_USED, mailNoLonger: hostingv1.MailUse_MAIL_USE_NO_LONGER,
+}
+
+// mailHandler serves innkeeper.hosting.v1.MailService. Each change is in a
+// transaction that has the project and the domain locked, with an audit event and
+// EventMailChanged; a job then brings the domain to the project's server.
+type mailHandler struct{ s *Service }
+
+var _ hostingv1connect.MailServiceHandler = mailHandler{}
+
+func domainKeyAAD(id uuid.UUID, selector string) []byte {
+	return []byte("mail-domain-key/" + id.String() + "/" + selector)
+}
+
+func (h mailHandler) ListMail(ctx context.Context, req *hostingv1.ListMailRequest) (*hostingv1.ListMailResponse, error) {
+	project, err := uuid.Parse(req.GetProjectId())
+	if err != nil {
+		return nil, errNoProject
+	}
+	q := h.s.store.Queries()
+	a, err := q.GetHostingAccount(ctx, project)
+	if store.IsNotFound(err) || err == nil && a.RemovedAt != nil {
+		return nil, errNoProject
+	}
+	if err != nil {
+		return nil, h.s.fail(ctx, "read a project", err)
+	}
+	out := &hostingv1.ListMailResponse{UsualSizeBytes: post.UsualSize}
+	host, why, err := mailServerOf(ctx, q, a.NodeID)
+	if err != nil {
+		return nil, h.s.fail(ctx, "read a mail server's name", err)
+	}
+	out.Server = host
+	if why != "" {
+		p, _ := auth.PrincipalFrom(ctx)
+		if out.Why = "Your host has no mail here."; p != nil && p.Can(auth.PermHostingRead) {
+			out.Why = why
+		}
+	}
+	server, err := q.GetNodeObject(ctx, db.GetNodeObjectParams{NodeID: a.NodeID, Kind: post.ServerKind, ObjectID: a.NodeID})
+	if err != nil && !store.IsNotFound(err) {
+		return nil, h.s.fail(ctx, "read how a mail server is", err)
+	}
+	if err == nil && !server.Deleted {
+		out.ServerState, out.ServerMessage = hostingv1.MailState_MAIL_STATE_APPLYING, server.Message
+		switch {
+		case server.State == "failed":
+			out.ServerState = hostingv1.MailState_MAIL_STATE_FAILED
+		case (server.State == "ready" || server.State == "degraded") && server.ObservedGeneration >= server.Generation:
+			out.ServerState = hostingv1.MailState_MAIL_STATE_READY
+		}
+	}
+	rows, err := q.ListMailDomains(ctx, db.ListMailDomainsParams{AccountID: project})
+	if err != nil {
+		return nil, h.s.fail(ctx, "list domains with mail", err)
+	}
+	return out, h.fill(ctx, q, rows, out)
+}
+
+// fill adds domains with all that they have to an answer.
+func (h mailHandler) fill(ctx context.Context, q *db.Queries, rows []db.ListMailDomainsRow, out *hostingv1.ListMailResponse) error {
+	ids, uses := make([]uuid.UUID, len(rows)), map[string]*agentv1.MailboxUse{}
+	at := map[uuid.UUID]*timestamppb.Timestamp{}
+	for i, r := range rows {
+		ids[i] = r.MailDomain.ID
+		out.Domains = append(out.Domains, mailDomainMessage(r))
+		report := &agentv1.MailDomainReport{}
+		if err := proto.Unmarshal(r.Report, report); err != nil {
+			return h.s.fail(ctx, "read how much mail there is", err)
+		}
+		for _, u := range report.GetMailboxes() {
+			uses[u.GetId()] = u
+		}
+		at[r.MailDomain.ID] = report.GetCountedAt()
+	}
+	boxes, err := q.MailboxesOfDomains(ctx, ids)
+	if err != nil {
+		return h.s.fail(ctx, "list mailboxes", err)
+	}
+	passwords, err := q.MailPasswordsOfDomains(ctx, ids)
+	if err != nil {
+		return h.s.fail(ctx, "list mail passwords", err)
+	}
+	of := map[uuid.UUID][]*hostingv1.MailPassword{}
+	for _, p := range passwords {
+		of[p.MailboxID] = append(of[p.MailboxID], &hostingv1.MailPassword{Id: p.ID.String(), Name: p.Name, CreatedAt: timestamppb.New(p.CreatedAt)})
+	}
+	for _, b := range boxes {
+		m := &hostingv1.Mailbox{
+			Id: b.ID.String(), DomainId: b.DomainID.String(), Address: b.Name + "@" + b.Domain, SizeBytes: uint64(b.SizeBytes), //nolint:gosec // positive
+			Passwords: of[b.ID], CreatedAt: timestamppb.New(b.CreatedAt),
+		}
+		if u := uses[m.GetId()]; u != nil {
+			m.UsedBytes, m.Messages, m.CountedAt = u.GetBytes(), u.GetMessages(), at[b.DomainID]
+		}
+		out.Mailboxes = append(out.Mailboxes, m)
+	}
+	addresses, err := q.MailAddressesOfDomains(ctx, ids)
+	if err != nil {
+		return h.s.fail(ctx, "list mail addresses", err)
+	}
+	for _, a := range addresses {
+		out.Addresses = append(out.Addresses, &hostingv1.MailAddress{Id: a.ID.String(), DomainId: a.DomainID.String(), Address: a.Name + "@" + a.Domain, To: a.LeadsTo})
+	}
+	return nil
+}
+
+func mailDomainMessage(r db.ListMailDomainsRow) *hostingv1.MailDomain {
+	d := r.MailDomain
+	m := &hostingv1.MailDomain{
+		Id: d.ID.String(), ProjectId: d.AccountID.String(), Name: d.Name, State: hostingv1.MailState_MAIL_STATE_APPLYING,
+		Use: mailUses[d.Leads], FoundServers: d.FoundServers, Rest: d.Rest, CreatedAt: timestamppb.New(d.CreatedAt),
+	}
+	if d.LookedAt != nil {
+		m.LookedAt = timestamppb.New(*d.LookedAt)
+	}
+	switch {
+	case r.State == "failed" || r.State == "degraded":
+		m.State, m.Message = hostingv1.MailState_MAIL_STATE_FAILED, r.Message
+	case r.Current && r.State == "ready":
+		m.State = hostingv1.MailState_MAIL_STATE_READY
+	}
+	return m
+}
+
+// domain reads a single domain with all that it has.
+func (h mailHandler) domain(ctx context.Context, id uuid.UUID) (*hostingv1.ListMailResponse, error) {
+	q := h.s.store.Queries()
+	rows, err := q.ListMailDomains(ctx, db.ListMailDomainsParams{ID: id})
+	if err != nil {
+		return nil, h.s.fail(ctx, "read a domain with mail", err)
+	}
+	if len(rows) != 1 {
+		return nil, errNoMailDomain
+	}
+	out := &hostingv1.ListMailResponse{}
+	return out, h.fill(ctx, q, rows, out)
+}
+
+func (h mailHandler) mailbox(ctx context.Context, domain, id uuid.UUID) (*hostingv1.Mailbox, error) {
+	all, err := h.domain(ctx, domain)
+	if err != nil {
+		return nil, err
+	}
+	for _, m := range all.GetMailboxes() {
+		if m.GetId() == id.String() {
+			return m, nil
+		}
+	}
+	return nil, errNoMailbox
+}
+
+// mailChange is a change of a domain's mail, with the domain and its project locked.
+type mailChange struct {
+	q       *db.Queries
+	by      uuid.UUID
+	now     time.Time
+	project db.HostingAccount
+	domain  db.MailDomain
+}
+
+// change runs a change, writes it down, and has the server get it.
+func (h mailHandler) change(ctx context.Context, what string, domain uuid.UUID, do func(mailChange) (audit.Event, error)) error {
+	s := h.s
+	p, ok := auth.PrincipalFrom(ctx)
+	if !ok {
+		return connect.NewError(connect.CodeUnauthenticated, "sign in to continue")
+	}
+	ip, now := auth.PeerAddr(ctx), s.cfg.Now()
+	err := s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
+		d, a, err := lockMailDomain(ctx, q, domain)
+		if err != nil {
+			return err
+		}
+		e, err := do(mailChange{q: q, by: p.UserID, now: now, project: a, domain: d})
+		if err != nil {
+			return err
+		}
+		if e.Action == "" {
+			return nil // nothing changed
+		}
+		if err := q.TouchMailDomain(ctx, db.TouchMailDomainParams{ID: domain, Now: now}); err != nil {
+			return err
+		}
+		e.ActorUserID, e.ActorIP = &p.UserID, &ip
+		if e.TargetType == "" {
+			e.TargetType, e.TargetID = "mail_domain", domain.String()
+		}
+		if e.Details == nil {
+			e.Details = map[string]string{}
+		}
+		e.Details["domain"], e.Details["project"] = d.Name, a.Name
+		if _, err := audit.Append(ctx, q, now, e); err != nil {
+			return err
+		}
+		return s.events.Publish(ctx, tx, jobs.Event{Type: EventMailChanged, Subject: domain.String()})
+	})
+	if err != nil {
+		return s.fail(ctx, what, err)
+	}
+	return nil
+}
+
+func lockMailDomain(ctx context.Context, q *db.Queries, id uuid.UUID) (db.MailDomain, db.HostingAccount, error) {
+	d, err := q.GetMailDomain(ctx, id)
+	if store.IsNotFound(err) || err == nil && d.RemovedAt != nil {
+		return d, db.HostingAccount{}, errNoMailDomain
+	}
+	if err != nil {
+		return d, db.HostingAccount{}, err
+	}
+	a, err := lockProject(ctx, q, d.AccountID)
+	if err != nil {
+		return d, a, err
+	}
+	d, err = q.LockMailDomain(ctx, id)
+	if store.IsNotFound(err) || err == nil && d.RemovedAt != nil {
+		return d, a, errNoMailDomain
+	}
+	return d, a, err
+}
+
+func (h mailHandler) AddMailDomain(ctx context.Context, req *hostingv1.AddMailDomainRequest) (*hostingv1.AddMailDomainResponse, error) {
+	s := h.s
+	p, ok := auth.PrincipalFrom(ctx)
+	if !ok {
+		return nil, connect.NewError(connect.CodeUnauthenticated, "sign in to continue")
+	}
+	project, err := uuid.Parse(req.GetProjectId())
+	if err != nil {
+		return nil, errNoProject
+	}
+	name, err := zone.CheckDomain(req.GetName())
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, "domain: "+err.Error())
+	}
+	ip, now := auth.PeerAddr(ctx), s.cfg.Now()
+	key, err := post.NewKey(now)
+	if err != nil {
+		return nil, s.fail(ctx, "make a domain's key", err)
+	}
+	id := uuid.New()
+	sealed, err := containerHandler(h).seal(key.Private, domainKeyAAD(id, key.Selector))
+	if err != nil {
+		return nil, s.fail(ctx, "seal a domain's key", err)
+	}
+	err = s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
+		a, err := lockProject(ctx, q, project)
+		if err != nil {
+			return err
+		}
+		host, why, err := mailServerOf(ctx, q, a.NodeID)
+		switch {
+		case err != nil:
+			return err
+		case why != "" && p.Can(auth.PermHostingManage):
+			return connect.NewError(connect.CodeFailedPrecondition, why)
+		case why != "":
+			return connect.NewError(connect.CodeFailedPrecondition, "your host has no mail here")
+		case name == strings.ToLower(host):
+			return connect.NewError(connect.CodeInvalidArgument, "this is the name of the mail server itself")
+		}
+		if err := plans.Take(ctx, q, a.ID, map[plans.Kind]int{plans.MailDomains: 1}); err != nil {
+			return err
+		}
+		if err := s.mayHaveDomain(ctx, q, a, name, req.GetBesideOthers(), domainForMail); err != nil {
+			return err
+		}
+		d, err := q.InsertMailDomain(ctx, db.InsertMailDomainParams{
+			ID: id, AccountID: a.ID, Name: name, Selector: key.Selector, PublicKey: key.Record, PrivateKey: sealed, CreatedBy: &p.UserID, Now: now,
+		})
+		if store.IsUniqueViolation(err) {
+			return connect.NewError(connect.CodeAlreadyExists, name+" has mail here already")
+		}
+		if err != nil {
+			return err
+		}
+		if _, err := audit.Append(ctx, q, now, audit.Event{
+			Action: audit.ActionMailDomainAdded, ActorUserID: &p.UserID, ActorIP: &ip, TargetType: "mail_domain", TargetID: d.ID.String(),
+			Details: map[string]string{"domain": name, "project": a.Name},
+		}); err != nil {
+			return err
+		}
+		return s.events.Publish(ctx, tx, jobs.Event{Type: EventMailChanged, Subject: d.ID.String()})
+	})
+	if err != nil {
+		return nil, s.fail(ctx, "add a domain with mail", err)
+	}
+	// Where its mail is now, for whoever waits for the page. If the DNS does not
+	// answer, it is asked again soon.
+	if err := s.lookAtMail(ctx, id, name, ""); err != nil {
+		s.log.InfoContext(ctx, "could not look where a domain's mail leads", "domain", name, "error", err)
+	}
+	all, err := h.domain(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	return &hostingv1.AddMailDomainResponse{Domain: all.GetDomains()[0]}, nil
+}
+
+func (h mailHandler) SetRest(ctx context.Context, req *hostingv1.SetRestRequest) (*hostingv1.SetRestResponse, error) {
+	id, err := uuid.Parse(req.GetDomainId())
+	if err != nil {
+		return nil, errNoMailDomain
+	}
+	to := ""
+	if req.GetTo() != "" {
+		if to, err = post.CheckAddress(req.GetTo()); err != nil {
+			return nil, connect.NewError(connect.CodeInvalidArgument, err.Error())
+		}
+	}
+	err = h.change(ctx, "say who gets the rest of a domain's mail", id, func(c mailChange) (audit.Event, error) {
+		if to == c.domain.Rest {
+			return audit.Event{}, nil
+		}
+		if to != "" {
+			if err := goesRound(ctx, c.q, "", c.domain.Name, []string{to}); err != nil {
+				return audit.Event{}, err
+			}
+			// The rest of the domain must not lead to what is the rest itself.
+			if name, domain, _ := strings.Cut(strings.ToLower(to), "@"); domain == c.domain.Name {
+				taken, err := c.q.MailNameTaken(ctx, db.MailNameTakenParams{DomainID: id, Name: name})
+				if err != nil {
+					return audit.Event{}, err
+				}
+				if !taken.Mailbox && !taken.Address {
+					return audit.Event{}, connect.NewError(connect.CodeInvalidArgument, "there is no mailbox and no address "+to)
+				}
+			}
+		}
+		return audit.Event{Action: audit.ActionMailDomainChanged, Details: map[string]string{"rest": cmp.Or(to, "refused")}},
+			c.q.SetMailRest(ctx, db.SetMailRestParams{ID: id, Rest: to, Now: c.now})
+	})
+	if err != nil {
+		return nil, err
+	}
+	all, err := h.domain(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	return &hostingv1.SetRestResponse{Domain: all.GetDomains()[0]}, nil
+}
+
+func (h mailHandler) RemoveMailDomain(ctx context.Context, req *hostingv1.RemoveMailDomainRequest) (*hostingv1.RemoveMailDomainResponse, error) {
+	id, err := uuid.Parse(req.GetDomainId())
+	if err != nil {
+		return nil, errNoMailDomain
+	}
+	err = h.change(ctx, "remove a domain with mail", id, func(c mailChange) (audit.Event, error) {
+		_, err := c.q.RemoveMailDomain(ctx, db.RemoveMailDomainParams{ID: id, Now: c.now})
+		return audit.Event{Action: audit.ActionMailDomainRemoved}, err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &hostingv1.RemoveMailDomainResponse{}, nil
+}
+
+// checkSize returns a mailbox's size as it is kept.
+func checkSize(size uint64) (int64, error) {
+	if size == 0 {
+		size = post.UsualSize
+	}
+	if size < post.MinSize || size > post.MaxSize {
+		return 0, connect.NewError(connect.CodeInvalidArgument, "a mailbox has from 10 MiB to 1 TiB")
+	}
+	return int64(size), nil //nolint:gosec // bounded above
+}
+
+// password checks one that somebody chose, or makes one, and returns its hash.
+func password(chosen, address string) (hash, made string, err error) {
+	if chosen == "" {
+		made = post.NewPassword()
+		chosen = made
+	} else if err := post.CheckPassword(chosen, address); err != nil {
+		return "", "", connect.NewError(connect.CodeInvalidArgument, "password: "+err.Error())
+	}
+	hash, err = post.HashPassword(chosen)
+	return hash, made, err
+}
+
+func passwordName(name, usual string) (string, error) {
+	name = strings.Join(strings.Fields(name), " ")
+	if name = cmp.Or(name, usual); name == "" {
+		return "", connect.NewError(connect.CodeInvalidArgument, "say what the password is for, such as \"Anna's phone\"")
+	}
+	if utf8.RuneCountInString(name) > maxMailPasswordName || !utf8.ValidString(name) {
+		return "", connect.NewError(connect.CodeInvalidArgument, fmt.Sprintf("the name of a password has at most %d characters", maxMailPasswordName))
+	}
+	return name, nil
+}
+
+// nameTaken says why a domain cannot have a mailbox or an address of a name.
+func nameTaken(ctx context.Context, c mailChange, name string) error {
+	taken, err := c.q.MailNameTaken(ctx, db.MailNameTakenParams{DomainID: c.domain.ID, Name: name})
+	switch {
+	case err != nil:
+		return err
+	case taken.Mailbox:
+		return connect.NewError(connect.CodeAlreadyExists, "there is a mailbox "+name+"@"+c.domain.Name+" already")
+	case taken.Address:
+		return connect.NewError(connect.CodeAlreadyExists, name+"@"+c.domain.Name+" leads to others already: remove that first")
+	}
+	return nil
+}
+
+func (h mailHandler) CreateMailbox(ctx context.Context, req *hostingv1.CreateMailboxRequest) (*hostingv1.CreateMailboxResponse, error) {
+	domain, err := uuid.Parse(req.GetDomainId())
+	if err != nil {
+		return nil, errNoMailDomain
+	}
+	name, err := post.CheckName(req.GetName())
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, "name: "+err.Error())
+	}
+	size, err := checkSize(req.GetSizeBytes())
+	if err != nil {
+		return nil, err
+	}
+	called, err := passwordName(req.GetPasswordName(), firstPassword)
+	if err != nil {
+		return nil, err
+	}
+	d, err := h.s.store.Queries().GetMailDomain(ctx, domain)
+	if store.IsNotFound(err) {
+		return nil, errNoMailDomain
+	}
+	if err != nil {
+		return nil, h.s.fail(ctx, "read a domain with mail", err)
+	}
+	hash, made, err := password(req.GetPassword(), name+"@"+d.Name)
+	if err != nil {
+		return nil, h.s.fail(ctx, "make a password", err)
+	}
+	var id uuid.UUID
+	err = h.change(ctx, "create a mailbox", domain, func(c mailChange) (audit.Event, error) {
+		if err := plans.Take(ctx, c.q, c.project.ID, map[plans.Kind]int{plans.Mailboxes: 1}); err != nil {
+			return audit.Event{}, err
+		}
+		if err := nameTaken(ctx, c, name); err != nil {
+			return audit.Event{}, err
+		}
+		n, err := c.q.CountMailNames(ctx, domain)
+		if err != nil {
+			return audit.Event{}, err
+		}
+		if n.Mailboxes >= post.MaxNames {
+			return audit.Event{}, connect.NewError(connect.CodeResourceExhausted, fmt.Sprintf("a domain has at most %d mailboxes", post.MaxNames))
+		}
+		b, err := c.q.InsertMailbox(ctx, db.InsertMailboxParams{DomainID: domain, Name: name, SizeBytes: size, CreatedBy: &c.by, Now: c.now})
+		if err != nil {
+			return audit.Event{}, err
+		}
+		id = b.ID
+		if err := c.q.InsertMailPassword(ctx, db.InsertMailPasswordParams{MailboxID: b.ID, Name: called, Hash: hash, CreatedBy: &c.by, Now: c.now}); err != nil {
+			return audit.Event{}, err
+		}
+		return audit.Event{Action: audit.ActionMailboxCreated, TargetType: "mailbox", TargetID: b.ID.String(), Details: map[string]string{"address": name + "@" + c.domain.Name}}, nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	m, err := h.mailbox(ctx, domain, id)
+	if err != nil {
+		return nil, err
+	}
+	return &hostingv1.CreateMailboxResponse{Mailbox: m, Password: made}, nil
+}
+
+// changeMailbox is change for one of a domain's mailboxes.
+func (h mailHandler) changeMailbox(ctx context.Context, what, mailbox string, do func(mailChange, db.Mailbox) (audit.Event, error)) (*hostingv1.Mailbox, error) {
+	id, err := uuid.Parse(mailbox)
+	if err != nil {
+		return nil, errNoMailbox
+	}
+	b, err := h.s.store.Queries().GetMailbox(ctx, id)
+	if store.IsNotFound(err) {
+		return nil, errNoMailbox
+	}
+	if err != nil {
+		return nil, h.s.fail(ctx, what, err)
+	}
+	gone := false
+	err = h.change(ctx, what, b.DomainID, func(c mailChange) (audit.Event, error) {
+		b, err := c.q.GetMailbox(ctx, id)
+		if store.IsNotFound(err) {
+			return audit.Event{}, errNoMailbox
+		}
+		if err != nil {
+			return audit.Event{}, err
+		}
+		e, err := do(c, b)
+		if e.Action != "" {
+			e.TargetType, e.TargetID = "mailbox", id.String()
+			if e.Details == nil {
+				e.Details = map[string]string{}
+			}
+			e.Details["address"] = b.Name + "@" + c.domain.Name
+			gone = e.Action == audit.ActionMailboxRemoved
+		}
+		return e, err
+	})
+	if err != nil || gone {
+		return nil, err
+	}
+	return h.mailbox(ctx, b.DomainID, id)
+}
+
+func (h mailHandler) UpdateMailbox(ctx context.Context, req *hostingv1.UpdateMailboxRequest) (*hostingv1.UpdateMailboxResponse, error) {
+	size, err := checkSize(req.GetSizeBytes())
+	if err != nil {
+		return nil, err
+	}
+	m, err := h.changeMailbox(ctx, "change a mailbox", req.GetMailboxId(), func(c mailChange, b db.Mailbox) (audit.Event, error) {
+		if b.SizeBytes == size {
+			return audit.Event{}, nil
+		}
+		return audit.Event{Action: audit.ActionMailboxChanged, Details: map[string]string{"size_bytes": fmt.Sprint(size)}},
+			c.q.SetMailboxSize(ctx, db.SetMailboxSizeParams{ID: b.ID, SizeBytes: size})
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &hostingv1.UpdateMailboxResponse{Mailbox: m}, nil
+}
+
+func (h mailHandler) RemoveMailbox(ctx context.Context, req *hostingv1.RemoveMailboxRequest) (*hostingv1.RemoveMailboxResponse, error) {
+	_, err := h.changeMailbox(ctx, "remove a mailbox", req.GetMailboxId(), func(c mailChange, b db.Mailbox) (audit.Event, error) {
+		return audit.Event{Action: audit.ActionMailboxRemoved}, c.q.DeleteMailbox(ctx, b.ID)
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &hostingv1.RemoveMailboxResponse{}, nil
+}
+
+func (h mailHandler) AddMailPassword(ctx context.Context, req *hostingv1.AddMailPasswordRequest) (*hostingv1.AddMailPasswordResponse, error) {
+	called, err := passwordName(req.GetName(), "")
+	if err != nil {
+		return nil, err
+	}
+	var made string
+	m, err := h.changeMailbox(ctx, "add a mail password", req.GetMailboxId(), func(c mailChange, b db.Mailbox) (audit.Event, error) {
+		n, err := c.q.CountMailPasswords(ctx, b.ID)
+		if err != nil {
+			return audit.Event{}, err
+		}
+		if n >= post.MaxPasswords {
+			return audit.Event{}, connect.NewError(connect.CodeResourceExhausted, fmt.Sprintf("a mailbox has at most %d passwords: remove one that nobody uses any more", post.MaxPasswords))
+		}
+		hash, own, err := password(req.GetPassword(), b.Name+"@"+c.domain.Name)
+		if err != nil {
+			return audit.Event{}, err
+		}
+		made = own
+		return audit.Event{Action: audit.ActionMailPasswordAdded, Details: map[string]string{"name": called}},
+			c.q.InsertMailPassword(ctx, db.InsertMailPasswordParams{MailboxID: b.ID, Name: called, Hash: hash, CreatedBy: &c.by, Now: c.now})
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &hostingv1.AddMailPasswordResponse{Mailbox: m, Password: made}, nil
+}
+
+func (h mailHandler) RemoveMailPassword(ctx context.Context, req *hostingv1.RemoveMailPasswordRequest) (*hostingv1.RemoveMailPasswordResponse, error) {
+	id, err := uuid.Parse(req.GetPasswordId())
+	if err != nil {
+		return nil, errNoPassword
+	}
+	m, err := h.changeMailbox(ctx, "remove a mail password", req.GetMailboxId(), func(c mailChange, b db.Mailbox) (audit.Event, error) {
+		name, err := c.q.DeleteMailPassword(ctx, db.DeleteMailPasswordParams{ID: id, MailboxID: b.ID})
+		if store.IsNotFound(err) {
+			return audit.Event{}, errNoPassword
+		}
+		return audit.Event{Action: audit.ActionMailPasswordRemoved, Details: map[string]string{"name": name}}, err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &hostingv1.RemoveMailPasswordResponse{Mailbox: m}, nil
+}
+
+// maxTurns is how many addresses in a row are followed.
+const maxTurns = 20
+
+// goesRound refuses targets that lead back to the address from which they come,
+// over any number of addresses here.
+func goesRound(ctx context.Context, q *db.Queries, name, domain string, to []string) error {
+	seen, next := map[string]bool{}, to
+	for range maxTurns {
+		var then []string
+		for _, t := range next {
+			low := strings.ToLower(t)
+			n, d, _ := strings.Cut(low, "@")
+			if at, _, plus := strings.Cut(n, "+"); plus && at != "" {
+				n = at
+			}
+			if name != "" && n == name && d == domain {
+				return connect.NewError(connect.CodeInvalidArgument, name+"@"+domain+" would lead back to itself")
+			}
+			if seen[n+"@"+d] {
+				continue
+			}
+			seen[n+"@"+d] = true
+			more, err := q.MailLeadsTo(ctx, db.MailLeadsToParams{Domain: d, Name: n})
+			if err != nil {
+				return err
+			}
+			for _, m := range more {
+				then = append(then, m...)
+			}
+		}
+		if len(then) == 0 {
+			return nil
+		}
+		next = then
+	}
+	return connect.NewError(connect.CodeInvalidArgument, fmt.Sprintf("this leads over more than %d addresses in a row", maxTurns))
+}
+
+func (h mailHandler) SaveMailAddress(ctx context.Context, req *hostingv1.SaveMailAddressRequest) (*hostingv1.SaveMailAddressResponse, error) {
+	domain, err := uuid.Parse(req.GetDomainId())
+	if err != nil {
+		return nil, errNoMailDomain
+	}
+	name, err := post.CheckName(req.GetName())
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, "name: "+err.Error())
+	}
+	var to []string
+	for _, t := range req.GetTo() {
+		a, err := post.CheckAddress(t)
+		if err != nil {
+			return nil, connect.NewError(connect.CodeInvalidArgument, err.Error())
+		}
+		if !slices.ContainsFunc(to, func(o string) bool { return strings.EqualFold(o, a) }) {
+			to = append(to, a)
+		}
+	}
+	if len(to) == 0 || len(to) > post.MaxTargets {
+		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Sprintf("enter where it leads: from 1 to %d addresses", post.MaxTargets))
+	}
+	var saved db.MailAddress
+	err = h.change(ctx, "save a mail address", domain, func(c mailChange) (audit.Event, error) {
+		taken, err := c.q.MailNameTaken(ctx, db.MailNameTakenParams{DomainID: domain, Name: name})
+		if err != nil {
+			return audit.Event{}, err
+		}
+		if taken.Mailbox {
+			return audit.Event{}, connect.NewError(connect.CodeAlreadyExists, "there is a mailbox "+name+"@"+c.domain.Name+" already")
+		}
+		if err := goesRound(ctx, c.q, name, c.domain.Name, to); err != nil {
+			return audit.Event{}, err
+		}
+		n, err := c.q.CountMailNames(ctx, domain)
+		if err != nil {
+			return audit.Event{}, err
+		}
+		if !taken.Address && n.Addresses >= post.MaxNames {
+			return audit.Event{}, connect.NewError(connect.CodeResourceExhausted, fmt.Sprintf("a domain has at most %d addresses that lead to others", post.MaxNames))
+		}
+		saved, err = c.q.SaveMailAddress(ctx, db.SaveMailAddressParams{DomainID: domain, Name: name, LeadsTo: to, CreatedBy: &c.by, Now: c.now})
+		return audit.Event{Action: audit.ActionMailAddressSaved, Details: map[string]string{"address": name + "@" + c.domain.Name, "to": strings.Join(to, ", ")}}, err
+	})
+	if err != nil {
+		return nil, err
+	}
+	d, err := h.s.store.Queries().GetMailDomain(ctx, domain)
+	if err != nil {
+		return nil, h.s.fail(ctx, "read a domain with mail", err)
+	}
+	return &hostingv1.SaveMailAddressResponse{Address: &hostingv1.MailAddress{Id: saved.ID.String(), DomainId: domain.String(), Address: name + "@" + d.Name, To: saved.LeadsTo}}, nil
+}
+
+func (h mailHandler) RemoveMailAddress(ctx context.Context, req *hostingv1.RemoveMailAddressRequest) (*hostingv1.RemoveMailAddressResponse, error) {
+	domain, err := uuid.Parse(req.GetDomainId())
+	if err != nil {
+		return nil, errNoMailDomain
+	}
+	id, err := uuid.Parse(req.GetAddressId())
+	if err != nil {
+		return nil, errNoAddress
+	}
+	err = h.change(ctx, "remove a mail address", domain, func(c mailChange) (audit.Event, error) {
+		name, err := c.q.DeleteMailAddress(ctx, db.DeleteMailAddressParams{ID: id, DomainID: domain})
+		if store.IsNotFound(err) {
+			return audit.Event{}, errNoAddress
+		}
+		return audit.Event{Action: audit.ActionMailAddressRemoved, Details: map[string]string{"address": name + "@" + c.domain.Name}}, err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &hostingv1.RemoveMailAddressResponse{}, nil
+}
+
+// clampSize keeps a size from the database in the contract's range.
+func clampSize(n int64) uint64 { return uint64(min(max(n, 0), math.MaxInt64)) } //nolint:gosec // not negative

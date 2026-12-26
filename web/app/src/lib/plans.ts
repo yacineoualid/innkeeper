@@ -99,6 +99,7 @@ export const limitKinds: LimitInfo[] = [
   count(LimitKind.APPS, "Web apps and workers"),
   count(LimitKind.JOBS, "Scheduled jobs"),
   count(LimitKind.CONTAINER_APPS, "Container apps"),
+  count(LimitKind.MAILBOXES, "Mailboxes", "Of all domains together."),
   choice(LimitKind.SSH, "SSH and the terminal"),
   {
     kind: LimitKind.DISK_SPEED,
@@ -193,6 +194,7 @@ export function describePlan(plan: Pick<Plan, "limits">): string {
     [LimitKind.SITES, "site", "sites", "any number of sites"],
     [LimitKind.DATABASES, "database", "databases", "any number of databases"],
     [LimitKind.CONTAINER_APPS, "container app", "container apps", "any number of container apps"],
+    [LimitKind.MAILBOXES, "mailbox", "mailboxes", "any number of mailboxes"],
   ];
   return shown
     .map(([kind, one, many, any]) => {

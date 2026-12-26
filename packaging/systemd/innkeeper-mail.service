@@ -1,0 +1,48 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+[Unit]
+Description=Innkeeper mail (answers Postfix and signs what goes out)
+Documentation=https://github.com/yacineoualid/innkeeper
+Before=postfix.service
+
+[Service]
+Type=exec
+User=innkeeper-mail
+Group=innkeeper-mail
+ExecStart=/usr/libexec/innkeeper/ik-mail
+Restart=always
+RestartSec=1s
+# Its sockets get the group of their folder, which is Postfix's.
+UMask=0117
+LimitNOFILE=65536
+
+# Sandboxing: it reads one file and has two sockets below Postfix's queue.
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ReadWritePaths=/var/spool/postfix/innkeeper
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectProc=invisible
+ProcSubset=pid
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+# AF_NETLINK for the kernel's socket diagnostics, which say whose program sends.
+RestrictAddressFamilies=AF_UNIX AF_NETLINK
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RemoveIPC=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged
+SystemCallErrorNumber=EPERM
+
+[Install]
+WantedBy=multi-user.target

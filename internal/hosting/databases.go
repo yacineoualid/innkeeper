@@ -847,6 +847,7 @@ func (s *Service) Run(ctx context.Context) {
 	var wg sync.WaitGroup
 	defer wg.Wait()
 	wg.Go(func() { s.watchZones(ctx) })
+	wg.Go(func() { s.watchMail(ctx) })
 	t := time.NewTicker(toolsEvery)
 	defer t.Stop()
 	for {

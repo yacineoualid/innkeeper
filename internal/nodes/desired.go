@@ -407,6 +407,8 @@ func reportBytes(st *agentv1.ObjectStatus) []byte {
 		m = r.Firewall
 	case *agentv1.ObjectStatus_Quotas:
 		m = r.Quotas
+	case *agentv1.ObjectStatus_MailDomain:
+		m = r.MailDomain
 	default:
 		return nil
 	}

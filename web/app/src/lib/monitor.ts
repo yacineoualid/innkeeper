@@ -107,6 +107,8 @@ const services: Record<ServerService, string> = {
   [ServerService.MARIADB]: "MariaDB",
   [ServerService.POSTGRESQL]: "PostgreSQL",
   [ServerService.NAME_SERVER]: "The name server",
+  [ServerService.MAIL_SERVER]: "The mail server",
+  [ServerService.MAILBOXES]: "The server for mailboxes",
 };
 
 export function serviceName(s: ServerService): string {

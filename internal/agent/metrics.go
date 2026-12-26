@@ -17,6 +17,7 @@ import (
 
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
 	nodev1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/node/v1"
+	"github.com/yacineoualid/innkeeper/internal/agent/mailserver"
 	"github.com/yacineoualid/innkeeper/internal/agent/mariadb"
 	"github.com/yacineoualid/innkeeper/internal/agent/measure"
 	"github.com/yacineoualid/innkeeper/internal/agent/postgres"
@@ -312,6 +313,11 @@ func neededServices() map[string]nodev1.ServerService {
 		"innkeeper-edge.service": nodev1.ServerService_SERVER_SERVICE_EDGE,
 		mariadb.Service:          nodev1.ServerService_SERVER_SERVICE_MARIADB,
 		powerdns.Service:         nodev1.ServerService_SERVER_SERVICE_NAME_SERVER,
+
+		mailserver.DovecotService: nodev1.ServerService_SERVER_SERVICE_MAILBOXES,
+	}
+	for _, u := range mailserver.PostfixServices() {
+		units[u] = nodev1.ServerService_SERVER_SERVICE_MAIL_SERVER
 	}
 	for _, u := range webstack.Services() {
 		units[u] = nodev1.ServerService_SERVER_SERVICE_WEB_SERVER

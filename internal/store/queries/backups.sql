@@ -144,6 +144,13 @@ UNION ALL SELECT 'zone_versions', to_jsonb(t) FROM zone_versions t JOIN zones z 
     WHERE z.account_id = @account_id AND z.removed_at IS NULL
 UNION ALL SELECT 'zone_keys', to_jsonb(t) FROM zone_keys t JOIN zones z ON z.id = t.zone_id
     WHERE z.account_id = @account_id AND z.removed_at IS NULL
+UNION ALL SELECT 'mail_domains', to_jsonb(t) FROM mail_domains t WHERE t.account_id = @account_id AND t.removed_at IS NULL
+UNION ALL SELECT 'mailboxes', to_jsonb(t) FROM mailboxes t JOIN mail_domains m ON m.id = t.domain_id
+    WHERE m.account_id = @account_id AND m.removed_at IS NULL
+UNION ALL SELECT 'mail_passwords', to_jsonb(t) FROM mail_passwords t JOIN mailboxes b ON b.id = t.mailbox_id JOIN mail_domains m ON m.id = b.domain_id
+    WHERE m.account_id = @account_id AND m.removed_at IS NULL
+UNION ALL SELECT 'mail_addresses', to_jsonb(t) FROM mail_addresses t JOIN mail_domains m ON m.id = t.domain_id
+    WHERE m.account_id = @account_id AND m.removed_at IS NULL
 UNION ALL SELECT 'databases', to_jsonb(t) FROM databases t WHERE t.account_id = @account_id AND t.removed_at IS NULL
 UNION ALL SELECT 'database_users', to_jsonb(t) FROM database_users t WHERE t.account_id = @account_id AND t.removed_at IS NULL
 UNION ALL SELECT 'database_grants', to_jsonb(t) FROM database_grants t

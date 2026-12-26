@@ -38,6 +38,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/hosting/container"
 	"github.com/yacineoualid/innkeeper/internal/hosting/database"
 	"github.com/yacineoualid/innkeeper/internal/hosting/installation"
+	"github.com/yacineoualid/innkeeper/internal/hosting/post"
 	"github.com/yacineoualid/innkeeper/internal/hosting/process"
 	"github.com/yacineoualid/innkeeper/internal/hosting/site"
 	"github.com/yacineoualid/innkeeper/internal/hosting/zone"
@@ -122,7 +123,8 @@ func New(cfg Config, log *slog.Logger) *Agent {
 			accts.restores = newRestores(accts.backups, web, procs, apps)
 		}
 		fw, disks := newFirewall(), newQuotas()
-		accts.changed = disks.changed
+		mailer := newMail()
+		accts.changed, accts.forgetMail = disks.changed, mailer.server.Forget
 		cfg.Reconcilers = map[string]Reconciler{
 			account.Kind: accts, edgeapi.Kind: newEdge(), site.Kind: web,
 			database.Kind: dbs, database.UserKind: dbs, database.ToolsKind: toolsReconciler{web},
@@ -134,6 +136,8 @@ func New(cfg Config, log *slog.Logger) *Agent {
 			GuardKind:         newGuard(fw.sshPorts),
 			QuotasKind:        disks,
 			zone.Kind:         newZones(),
+			post.ServerKind:   mailer,
+			post.DomainKind:   mailer,
 		}
 	}
 	if cfg.ResyncInterval == 0 {

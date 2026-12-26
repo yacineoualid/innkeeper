@@ -107,6 +107,9 @@ type accounts struct {
 	// removeContainers removes what is left of an account's containers,
 	// once nothing of it runs (ADR-0026); nil for nothing.
 	removeContainers func(ctx context.Context, name string, uid uint32) error
+	// forgetMail deletes what is left of an account's mail, which is not in its
+	// home either; nil for none.
+	forgetMail func(name string) error
 	// backups backs the accounts up (ADR-0028); nil for none.
 	backups *backups
 	// restores puts parts of backups back; nil for none.
@@ -498,6 +501,12 @@ func (a *accounts) Delete(ctx context.Context, obj *agentv1.DesiredObject) Resul
 	// Its containers' storage is outside its home.
 	if a.removeContainers != nil {
 		if err := a.removeContainers(ctx, name, id); err != nil {
+			return failed("SystemError", err.Error())
+		}
+	}
+
+	if a.forgetMail != nil {
+		if err := a.forgetMail(name); err != nil {
 			return failed("SystemError", err.Error())
 		}
 	}

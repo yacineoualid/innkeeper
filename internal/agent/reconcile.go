@@ -82,6 +82,8 @@ type Result struct {
 	// Quotas is how it is with the node's disk quotas, for that object; nil
 	// otherwise.
 	Quotas *agentv1.QuotasReport
+	// MailDomain is how much mail there is, for a domain with mail; nil otherwise.
+	MailDomain *agentv1.MailDomainReport
 }
 
 func ready() Result { return Result{State: agentv1.ObjectState_OBJECT_STATE_READY} }
@@ -313,6 +315,8 @@ func (w *worker) reconcile(ctx context.Context, k key) {
 		st.Report = &agentv1.ObjectStatus_Firewall{Firewall: res.Firewall}
 	case res.Quotas != nil:
 		st.Report = &agentv1.ObjectStatus_Quotas{Quotas: res.Quotas}
+	case res.MailDomain != nil:
+		st.Report = &agentv1.ObjectStatus_MailDomain{MailDomain: res.MailDomain}
 	case res.Containers != nil:
 		st.Report = &agentv1.ObjectStatus_ContainerApp{ContainerApp: res.Containers}
 	}

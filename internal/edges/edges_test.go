@@ -5,6 +5,7 @@ package edges
 import (
 	"context"
 	"log/slog"
+	"strings"
 	"testing"
 	"time"
 
@@ -130,5 +131,42 @@ func TestSync(t *testing.T) {
 	}
 	if err := svc.Sync(bg, web); err != nil {
 		t.Errorf("Sync of a removed server: %v", err)
+	}
+}
+
+// The edge has a certificate for the mail server's name, once there is mail.
+func TestMailHost(t *testing.T) {
+	st := storetest.New(t)
+	q := st.Queries()
+	node := addNode(t, q, "main", "control", "edge", "web", "mail-mx", "mail-store", "mail-out")
+	svc := New(st, &notifier{}, slog.New(slog.DiscardHandler))
+	names := func() string {
+		t.Helper()
+		if err := svc.SyncAll(bg); err != nil {
+			t.Fatal(err)
+		}
+		row, err := q.GetNodeObject(bg, db.GetNodeObjectParams{NodeID: node, Kind: Kind, ObjectID: node})
+		if err != nil {
+			t.Fatal(err)
+		}
+		obj := &agentv1.DesiredObject{}
+		if err := proto.Unmarshal(row.Spec, obj); err != nil {
+			t.Fatal(err)
+		}
+		return strings.Join(obj.GetEdge().GetNames(), " ")
+	}
+	if _, err := st.Pool().Exec(bg, `UPDATE installation SET answers = '{"identity": {"hostname": "host1.example.net"}}'`); err != nil {
+		t.Fatal(err)
+	}
+	if got := names(); got != "" {
+		t.Errorf("without mail: %s", got)
+	}
+	if _, err := st.Pool().Exec(bg, `WITH a AS (INSERT INTO hosting_accounts (name, node_id, cpu_percent, memory_bytes, processes, created_at, updated_at)
+		VALUES ('shop', $1, 100, 1073741824, 100, now(), now()) RETURNING id)
+		INSERT INTO mail_domains (account_id, name, selector, public_key, private_key, created_at, updated_at) SELECT id, 'example.com', 'ik1', 'p', 'x', now(), now() FROM a`, node); err != nil {
+		t.Fatal(err)
+	}
+	if got := names(); got != "host1.example.net" {
+		t.Errorf("with mail: %s", got)
 	}
 }

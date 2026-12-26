@@ -4,6 +4,7 @@ package hosting
 
 import (
 	"context"
+	"slices"
 	"strings"
 
 	"connectrpc.com/connect/v2"
@@ -28,9 +29,10 @@ import (
 // is refused here. The transaction holds the lock of all domains afterwards,
 // so two customers cannot both be first.
 //
-// forZone says that it is to be a zone, and not a site's domain (ADR-0036,
-// decision 11): both count alike, and one who has the one may have the other.
-func (s *Service) mayHaveDomain(ctx context.Context, q *db.Queries, a db.HostingAccount, domain string, besideOthers, forZone bool) error {
+// use says what it is to be: a site's domain, a zone (ADR-0036, decision 11), or
+// one with mail (ADR-0037, decision 5). All count alike, and one who has it for
+// the one may have it for the other.
+func (s *Service) mayHaveDomain(ctx context.Context, q *db.Queries, a db.HostingAccount, domain string, besideOthers bool, use string) error {
 	p, _ := auth.PrincipalFrom(ctx)
 	staff := p != nil && p.Can(auth.PermProjectsManage)
 	if besideOthers && staff {
@@ -62,13 +64,14 @@ func (s *Service) mayHaveDomain(ctx context.Context, q *db.Queries, a db.Hosting
 	if err != nil {
 		return err
 	}
+	if slices.ContainsFunc(beside, func(b db.DomainsBesideRow) bool { return b.Name == domain && !b.Removed && b.Kind == use }) {
+		return nil // adding it says that it is taken
+	}
 	// Where the nearest name above is one's own, those further up do not matter:
 	// it was let in below them.
 	below := false
 	for _, b := range beside {
 		switch {
-		case b.Name == domain && !b.Removed && b.Zone == forZone:
-			return nil // adding it says that it is taken
 		case b.Above && below:
 			continue
 		case sameOwner(a.CustomerID, b.CustomerID):
@@ -88,6 +91,13 @@ func (s *Service) mayHaveDomain(ctx context.Context, q *db.Queries, a db.Hosting
 	}
 	return nil
 }
+
+// What a domain is for, as the query DomainsBeside has it.
+const (
+	domainForSite = "site"
+	domainForZone = "zone"
+	domainForMail = "mail"
+)
 
 // sameOwner compares the customers of two projects; none is the host.
 func sameOwner(a, b *uuid.UUID) bool {
