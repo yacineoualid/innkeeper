@@ -82,6 +82,10 @@ func TestSiteRules(t *testing.T) {
 		{Host: "down.test", Backend: "127.0.0.1:1", Rules: files(siterules.Rules{Pages: siterules.Pages{Broken: "/away.html"}})},
 		{Host: "lost.test", Backend: "127.0.0.1:1", Rules: files(siterules.Rules{Pages: siterules.Pages{Broken: "/none.html"}})},
 	}
+	// They are kept in one order, whatever this machine's address is.
+	if err := routes[0].Rules.Clean(); err != nil {
+		t.Fatal(err)
+	}
 	if err := api.PutRoutes(t.Context(), routes); err != nil {
 		t.Fatal(err)
 	}
