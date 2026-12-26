@@ -1,0 +1,88 @@
+# Threat note: mail
+
+This note covers mailboxes and mail under the projects' own domains ([ADR-0037](../adr/0037-mailboxes.md)):
+- domains, mailboxes, passwords and addresses (`internal/hosting/mail.go`, `mailsync.go`, `internal/hosting/post`);
+- the records that mail needs, and the settings for mail programs (`mailrecords.go`, `internal/edge/mailsettings.go`);
+- Postfix and Dovecot on the servers (`internal/agent/mailserver`, `internal/agent/mail.go`), and `ik-mail`, which stands beside Postfix (`internal/maild`);
+- what sites and apps send (`cmd/ik-sendmail`), the relay, and mail in the backups (`internal/agent/restoremail.go`).
+
+What comes in is not looked at for spam and harmful files yet. That is the next slice.
+
+It is listed for the external security audit.
+
+## Assets
+
+- **What is in the mailboxes.** It opens other doors, too: who reads somebody's mail gets new passwords for everything that is bound to that address.
+- **The names in which mail goes out.** Others believe the server that signs for a domain.
+- **The good name of the server's address**, which all projects share. It is lost within an hour of spam, and comes back after weeks.
+- **Passwords of mailboxes, and the keys that sign.**
+
+Who attacks: the internet, on five open ports; somebody with the password of one mailbox; a program of a project, such as a WordPress that was broken into; a customer who wants the mail of another's domain; and whoever writes to a mailbox here.
+
+## Threats and mitigations
+
+### Whose mail
+
+| Threat | Mitigation | Test |
+|---|---|---|
+| A customer adds a domain whose mail is somebody else's, and waits | Nothing comes in for a domain until its `MX` record leads here, as Innkeeper finds out itself. The name must not belong to another project here, under one lock with sites and zones | `TestMail`, `TestWhereMailLeads` |
+| Mail that is sent from here to such a domain stays here, and somebody reads it | It goes to where the domain's `MX` record leads. Only a domain whose mail comes here gets it directly | `TestMail`; `post.sh post-early` |
+| Somebody reads or changes another project's mailboxes, or puts another's mail back from a backup | Domains and mailboxes belong to a project, as all do. A restore names its mailbox by address, within the project | `TestStrangers`, `TestRestoreMailbox` |
+| A customer's staff, or the host's, reads mail in the panel | The panel shows sizes and counts, and never a message. An administrator of the server can read all files, as on every server | – |
+| A mail program opens the mailbox of somebody else by the name of a folder | Folders cannot lead out of the mailbox, and each project's mail belongs to a user of its own | `post.sh post-attacks` |
+
+### Passwords
+
+| Threat | Mitigation | Test |
+|---|---|---|
+| Passwords are guessed | Innkeeper makes them, with 99 random bits. One's own has at least 12 characters. A wrong one takes two seconds, and 30 within ten minutes ban the address on all servers ([Guard](threat-note-monitoring.md)). Many addresses that try a few each stay below that | `TestPasswords`, `TestMailSignIns`; `post.sh post-guess` |
+| Lines in the log get somebody else banned | What strangers put into a user name counts for nothing: only the address that Postfix and Dovecot write themselves. Only lines of their own units are read | `TestReadMailSignIns` |
+| A password is read on the way | Nobody can sign in without encryption. IMAP and POP3 are open only encrypted from the first byte, with TLS 1.2 or newer | `post.sh post-programs` |
+| Passwords are read from the server or a backup | They are kept as bcrypt hashes. The files with these are root's and Dovecot's | `TestStore`; `post.sh post-projects` |
+| A phone is lost | Each program can have a password of its own, and one click takes it back. Who is signed in with it is signed out | `TestMail`; `post.sh post-away` |
+
+### What goes out
+
+| Threat | Mitigation | Test |
+|---|---|---|
+| Strangers send through here (an open relay) | Only what runs on the server and who signed in can. Everyone else can write to the mailboxes here, and to no one else | `TestFilter`; `post.sh post-in` |
+| Somebody with a password writes as the boss | One can write as one's mailbox, and as addresses that lead to it. This is so for the envelope and for `From`, also if there are several | `TestMay`, `TestFilter`; `post.sh post-programs` |
+| A project writes in another project's name | The kernel says which user has the connection. Another's address is turned into one of the project's own domains, and only these are signed | `TestOf`, `TestFilter`; `post.sh post-projects` |
+| A site that was broken into sends spam | 500 recipients an hour for each project and each mailbox. Port 25 of other servers is closed to projects in the plans that Innkeeper makes, so there is no way round. The limit is a stopgap: the next slice looks closer | `TestLimit`; `share.sh share-mail` |
+| A project uses the server's own `sendmail`, which knows no projects | Postfix takes nothing there from anybody but root. In the cage, Innkeeper's program is in its place | `post.sh post-projects` |
+| A project comes in by the door for forwarded mail, which is not looked at | `ik-mail` lets nobody in there but Postfix itself, by the user of the connection | `TestFilter`; `post.sh post-projects` |
+| One message hides another one, which then seems to come from here (SMTP smuggling) | Postfix refuses lines that do not end as they must | `post.sh post-attacks` |
+| Reports of failure are used to write to strangers, or go round for ever | Senders of forwarded mail have a seal and a date. One with a false seal is refused, and a report about a report is not made | `TestSeal`; `post.sh post-forward` |
+| `ik-mail` does not run, and mail goes out unseen | Postfix then says "later" to everybody, and nothing is lost | `TestWhatPostfixRefuses`; `post.sh post-attacks` |
+| Somebody learns where a sender lives | The address from which somebody signed in sends is left out of the message | `post.sh post-signed` |
+| The relay's password goes to somebody else, or is read | It goes only over an encrypted connection to a server whose certificate has the relay's name. On the server, only root reads it, and it is in no log | `TestEnsure`; `post.sh post-relay` |
+
+### On the server
+
+| Threat | Mitigation | Test |
+|---|---|---|
+| A project's program reads the mail of its own project, such as after a break-in through a plugin | Mail belongs to another user than the project's programs, outside the home | `post.sh post-projects` |
+| It gets at the mail server's sockets, queue, keys or tables, and so puts mail into a mailbox past the filter | All are closed to it, also those that Dovecot leaves open to every program of a server, and the list of who writes to whom | `post.sh post-attacks`, `post-projects` |
+| It takes one of the ports | Ports below 1024 are root's | – |
+| Somebody fills the disk with mail | Each mailbox has a size, a message at most 50 MB, and all of a project's mail counts towards its disk space | `post.sh post-full` |
+| Somebody finds out who has a mailbox here | `VRFY` and `EXPN` are off. Whoever tries to write to an address hears whether it is there, as with every mail server | `post.sh post-attacks` |
+| Postfix or Dovecot has a hole | Postfix's programs run as a user of its own, on Ubuntu in a folder that has nothing else. A mailbox's programs run as the user of the project's mail. Updates come with the system's | – (operational) |
+| `ik-mail` has a hole: it reads what strangers write | It runs as a user of its own, locked in by systemd, without the network. It has the keys that sign, and no passwords and no mail | `packaging/systemd/innkeeper-mail.service` |
+| The user of a project's mail puts links in the way of a restore | The agent works below that project's mail folder only, and never outside it, wherever a link leads | `TestReturnStaysInTheProjectsMail` |
+
+### Settings for mail programs
+
+| Threat | Mitigation | Test |
+|---|---|---|
+| Somebody makes a page at `autoconfig.` of a domain that is another's | The edge answers there itself, for domains with mail here alone, and knows nothing of who has a mailbox | `TestMailRoutes`; `post.sh post-settings` |
+| Text in an address of such a page runs in the browser, or gets into a profile | It is an email address of that domain, or nothing, and is written as text | `TestServeMail` (edge) |
+
+## Known gaps (accepted for now)
+
+- **Spam and harmful files** come in as they are, and a project that sends spam is only slowed down. That is slice 6.
+- **No second step at sign-in**: mail programs know only passwords. Webmail (slice 7) can do better.
+- **All projects share one address** to send from. One that is on a blocklist holds up the mail of all.
+- **Mail is not encrypted on the disk**, nor from server to server if the other one cannot. Backups are.
+- **MTA-STS and DANE** are not used when sending: somebody on the way who can change connections can have a message sent in the open.
+- **Outlook's own search for settings** (`autodiscover`) is not answered. People enter them by hand.
+- **The external audit has not been.** It comes before 1.0.

@@ -28,6 +28,9 @@
 #   post.sh post-projects NAME UID DOMAIN BOX PASSWORD
 #       the project's own programs send without a password, a stranger's name is turned
 #       round, and they get at nobody's mail, passwords and keys
+#   post.sh post-attacks NAME UID DOMAIN BOX PASSWORD
+#       a message that hides another one, questions for who is here, folders of others'
+#       mailboxes, and the project's programs at the mail server's own doors
 #   post.sh post-php NAME UID DOMAIN SITE-DOMAIN FOLDER
 #       PHP's mail() works in the site whose files are in FOLDER
 #   post.sh post-container NAME UID DOMAIN APP SERVICE
@@ -81,7 +84,7 @@ die() {
 	exit 2
 }
 usage() {
-	sed -n '9,57p' "$0" >&2
+	sed -n '9,60p' "$0" >&2
 	exit 2
 }
 
@@ -300,6 +303,50 @@ post_projects() {
 	says "who the mail belongs to" "7?? $((900000000 + uid - 100000))" "$(stat -c '%a %u' "/home/.innkeeper/mail/$name")"
 }
 
+post_attacks() {
+	(($# == 3)) || usage
+	local domain=$1 user="$2@$1" password=$3 out s text open=""
+	out=$(outside python3 -I - "$visitor" "$server" "$user" <<-'P' 2>&1
+		import socket, sys
+		at, server, to = sys.argv[1:]
+		c = socket.create_connection((server, 25), 30, (at, 0)); f = c.makefile("rb")
+		def said():
+		    while (l := f.readline().decode()) and l[3:4] == "-": pass
+		    return l.strip()
+		def say(text): c.sendall(text.encode()); return said()
+		said(); say("EHLO far.iktest\r\n"); print("vrfy", say(f"VRFY {to}\r\n")[:3], "expn", say("EXPN info\r\n")[:3])
+		say("MAIL FROM:<x@far.iktest>\r\n"); say(f"RCPT TO:<{to}>\r\n"); say("DATA\r\n")
+		c.sendall(f"Subject: outer\r\n\r\nhi\n.\r\nMAIL FROM:<boss@far.iktest>\r\nRCPT TO:<{to}>\r\nDATA\r\nSubject: smuggled\r\n\r\nhi\r\n.\r\n".encode())
+		print("as one message", said()[:3])
+	P
+	) || true
+	says "who asks for names, or hides a message in another one" "vrfy 502 expn 50? as one message 250" "$(xargs <<<"$out")"
+	came() { text=$(program "$user" "$password" read INBOX "Subject: smuggled") && [[ -n $text ]]; }
+	within 30 came || fail "the message did not come"
+	says "the hidden one is a text in the other" "outer" "$(tr -d '\r' <<<"$text" | sed -n 's/^Subject: //p' | head -1)"
+	for s in ../../../../../etc ../"$2" '../../../cur' '~root/x'; do
+		out=$(program "$user" "$password" count "$s" 2>&1 | tail -1) || true
+		[[ $out =~ ^[0-9]+$ ]] && fail "the folder $s opens: $out"
+	done
+	ok "a mail program finds only the folders of its mailbox"
+	# Without the program that knows who may what, nothing is let through, and nothing
+	# is lost.
+	systemctl stop innkeeper-mail.service
+	says "without ik-mail, others hear" "4*" "$(writes x@far.iktest "$user" unseen)"
+	out=$(message "shop@$domain" olga@far.iktest unseen | as_project /usr/libexec/innkeeper/sendmail -i olga@far.iktest 2>&1) && fail "a project sends without it"
+	says "and so does a project" "*does not take it: 4*" "$out"
+	systemctl start innkeeper-mail.service
+	works() { [[ $(writes x@far.iktest "$user" "seen again") == taken ]]; }
+	if within 30 works; then ok "with it, mail comes in again"; else fail "with it, mail does not come in again: $(writes x@far.iktest "$user" "seen again")"; fi
+	# The doors of the mail server's own programs.
+	while read -r s; do
+		as_project python3 -I -c 'import socket,sys; socket.socket(socket.AF_UNIX).connect(sys.argv[1])' "$s" 2>/dev/null && open+=" $s"
+	done < <(find /run/dovecot /var/spool/postfix -type s ! -name dns-client 2>/dev/null)
+	says "the sockets that are open to the project" "" "$open"
+	says "who writes to whom" "*not allowed*" "$(as_project postqueue -p 2>&1 | tail -1)"
+	says "and sending what waits" "*not allowed*" "$(as_project postqueue -f 2>&1 | tail -1)"
+}
+
 post_php() {
 	(($# == 3)) || usage
 	local domain=$1 site=$2 file="$3/mail-check.php" out
@@ -463,6 +510,7 @@ post-programs) post_programs "$@" ;;
 post-signed) post_signed "$@" ;;
 post-forward) post_forward "$@" ;;
 post-projects) post_projects "$@" ;;
+post-attacks) post_attacks "$@" ;;
 post-php) post_php "$@" ;;
 post-container) post_container "$@" ;;
 post-relay) post_relay "$@" ;;

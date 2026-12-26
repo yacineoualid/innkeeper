@@ -2460,6 +2460,7 @@ test("takes, keeps and sends mail, and no more than it should", async () => {
   systemCheck("post-forward", account, uid, moved.domain);
   systemCheck("post-signed", ...at);
   systemCheck("post-projects", ...at);
+  systemCheck("post-attacks", ...at);
   if (phpVersion !== "") {
     const folder = `/home/${account}/sites/${phpSite.name}/public`;
     systemCheck("post-php", account, uid, moved.domain, phpSite.domain, folder);

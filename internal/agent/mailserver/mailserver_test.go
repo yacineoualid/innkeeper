@@ -433,6 +433,31 @@ func TestStore(t *testing.T) {
 	}
 }
 
+// These lines keep others out. The threat note for mail names them.
+func TestWhatPostfixRefuses(t *testing.T) {
+	lay, err := layoutOf(OS{ID: "ubuntu"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	conf := mainConf(lay, someSettings(), true)
+	for _, want := range []string{
+		"milter_default_action = tempfail", "smtpd_forbid_bare_newline = yes", "disable_vrfy_command = yes", "authorized_submit_users = root",
+		"authorized_mailq_users = root", "smtpd_tls_auth_only = yes", "smtpd_reject_unlisted_recipient = yes", "smtpd_sasl_auth_enable = no", "mydestination =",
+	} {
+		if !strings.Contains(conf, "\n"+want+"\n") {
+			t.Errorf("without %q", want)
+		}
+	}
+	if !strings.Contains(conf, "reject_unauth_destination\n") {
+		t.Error("strangers can send through here")
+	}
+	for _, open := range []string{"lmtp {\n    mode = 0\n", "indexer {\n    mode = 0600\n", "imap-urlauth {\n    mode = 0\n", "auth-userdb {\n    mode = 0600\n"} {
+		if !strings.Contains(dovecotConf(someSettings(), true), "  unix_listener "+open) {
+			t.Errorf("Dovecot's socket is open: %q", open)
+		}
+	}
+}
+
 func TestSELinux(t *testing.T) {
 	s := newServer(t, alma)
 	if err := sysfile.Write(s.path("/sys/fs/selinux/enforce"), []byte("1"), 0o600); err != nil {
