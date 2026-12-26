@@ -9,7 +9,7 @@
 
 Innkeeper turns a server into a place for websites and apps, with one panel for all of it. It is meant to replace WHM, cPanel and WHMCS together: hosting first, then customers, invoices and support.
 
-> **Status: alpha.** Innkeeper runs your own sites and apps on one server. It is young, and not ready for paying customers. [What that means](docs/alpha.md), and what is missing.
+> **Status: alpha.** Innkeeper runs websites, apps, DNS and mail on one server, for you and for people whom you let in. It is young, and not ready for strangers who sign up. [What that means](docs/alpha.md), and what is missing.
 
 ## What it does today
 
@@ -19,19 +19,22 @@ Innkeeper turns a server into a place for websites and apps, with one panel for 
 - **HTTPS everywhere**, with certificates that renew themselves.
 - **MariaDB and PostgreSQL**, with phpMyAdmin and Adminer, signed in from the panel.
 - **Files, a terminal, SSH and SFTP** for each project.
-- **Backups every night**, encrypted, to a bucket or a directory. Put back a file, a database, a project, or the whole server.
+- **Domains with their DNS**, on name servers of your own, with DNSSEC and a second one elsewhere.
+- **Mail**: mailboxes and webmail, a spam filter, signatures, and a look at whether others believe that your mail is yours.
+- **Backups every night**, encrypted, to a bucket or a directory. Put back a file, a database, a mailbox, a site, a domain, a project, or the whole server.
 - **Tells you when something is wrong**: a site that is down, a disk that fills up, a failed backup.
-- **A firewall, and a guard** that bans addresses which try to break in.
+- **A firewall, a guard** that bans addresses which try to break in, a filter for attacks on sites, and a nightly look for what intruders leave behind.
 - **No passwords**: people sign in with passkeys.
-- **Customers and guests** sign in too, and see their own projects and nothing else.
+- **Customers and guests** sign in too, and see their own projects and nothing else. Plans say what each may have.
+- **Advice**, and an assistant if you want one: a language model that looks at your servers, and can change nothing.
 
 ## Start here
 
-**[Your first server](docs/admin/first-server.md)** goes from an empty server to four apps with HTTPS and backups in about 15 minutes.
+**[Your first server](docs/admin/first-server.md)** goes from an empty server to four apps with HTTPS and backups in about 15 minutes. **[Your first customer](docs/admin/first-customer.md)** goes on from there, to somebody else's website and mail on their own domain.
 
 ## What comes next
 
-Email and DNS hosting, more than one server for projects, moving accounts from cPanel, Git deployments, and then the business side: plans, a shop, invoices, taxes and a support desk. The [development plan](docs/02-development-plan.md) has the order, and the [status](docs/STATUS.md) says where it stands.
+The business side: a shop, invoices, taxes and a support desk. Then moving accounts from cPanel, more than one server for projects, and Git deployments. The [development plan](docs/02-development-plan.md) has the order, and the [status](docs/STATUS.md) says where it stands.
 
 ## Guides
 

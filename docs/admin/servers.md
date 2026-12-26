@@ -4,7 +4,14 @@ An installation is one control plane and any number of servers. Each server runs
 
 The [installer](installation.md) adds the main server itself, with every role; setup then keeps the roles you choose. If you install by hand, add the control plane's own server the same way as the others.
 
-Two of the roles do something today. [Hosting accounts](hosting-accounts.md) are placed on servers with the **web** role, with everything they have: sites, databases and apps. A server with the **edge** role gets the settings of [the edge](edge.md), and shows its state. The other roles are recorded for later versions.
+What the roles do today:
+
+- **web**: [hosting accounts](hosting-accounts.md) are placed there, with everything they have: sites, databases and apps;
+- **edge**: it gets the settings of [the edge](edge.md), and shows its state;
+- **dns**: it is a [name server](domains.md#a-second-name-server) for all domains here. This is what a second server is good for;
+- **mail-mx**, **mail-store** and **mail-out**: the server of a project needs them for the project's [mail](mail.md).
+
+The other roles are recorded for later versions.
 
 ## Before you start
 

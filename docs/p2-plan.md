@@ -1,6 +1,6 @@
 # P2 · Shared hosting on one server: the plan in slices
 
-**Status**: accepted. The owner took the five recommendations below on 2026-12-25.
+**Status**: accepted. The owner took the five recommendations below on 2026-12-25. All eleven slices are built, as pull requests one on top of the other (2026-12-26). Before `v0.2.0`, two things take a real server ([ADR-0043](adr/0043-the-exit-check-of-p2-and-v0.2.md), decision 6).
 
 P2 lets other people in. Until now everybody who signs in works for the one who runs the server. After P2 a server has customers, who see their own projects and nobody else's, with their own mail and DNS. The [development plan](02-development-plan.md#113-milestone-contents-and-exit-criteria) sets its scope and its exit:
 
@@ -127,7 +127,7 @@ The design is [ADR-0036](adr/0036-dns.md). It is five pull requests after the de
 | Left over | Goes to |
 |---|---|
 | NGINX as a second web server (ADR-0032) | Waits until somebody needs it |
-| Backups to another server over SSH, which the wizard offers | Slice 11, before `v0.2.0`, or the wizard stops offering it |
+| Backups to another server over SSH, which the wizard offered | Not offered any more: a bucket is safer ([ADR-0043](adr/0043-the-exit-check-of-p2-and-v0.2.md), decision 5) |
 | Certificates for `*.example.com`, more settings of the edge | Slices 4 and 8 |
 | A page cache's store for WordPress's own objects (Valkey) | P6, as the development plan has it |
 | Deploying with Git | P6 |

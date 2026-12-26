@@ -4,7 +4,7 @@ Last updated: 2026-12-26.
 
 **Current milestone: P1 · Personal server** ([plan](02-development-plan.md) §11.3, [P1 plan](p1-plan.md)), before its first release, `v0.1.0`, an [alpha](alpha.md).
 
-## Now (2026-12-25)
+## Now (2026-12-26)
 
 Slices 1 to 11 of P1 are in `main`, by one merge of everything since 2026-12-18 ([PR 97](https://github.com/yacineoualid/innkeeper/pull/97)). P1's exit is met on GitHub's machines, on Ubuntu 24.04 and AlmaLinux 9: from a new server, WordPress, a Laravel app, a Node.js app and a Compose app with HTTPS and backups ([the exit check](testing.md#the-exit-check)). So is the whole browser test, up to a lost server that is rebuilt.
 
@@ -17,11 +17,11 @@ What `v0.1.0` waits for, in order ([ADR-0030](adr/0030-the-exit-check-and-the-fi
 
 **One project can no longer stop the others by accident.** The trial for P2's plans showed two weaknesses of every server. 200 visitors on one project's slow page took all of Apache's workers, and no other PHP site answered, for minutes after they had gone. And when the projects together wanted more memory than there was, the kernel could end MariaDB. Now the edge gives each project places with Apache ([Many visitors at once](admin/apache-and-php.md#many-visitors-at-once)), and all projects together keep to three quarters of the memory ([Memory that is kept for the server](admin/hosting-accounts.md#memory-that-is-kept-for-the-server)). The server checks try both.
 
+**P2 is built, and waits.** What is left of P1, slices 12 (disk quotas) and 13 (fast sites), and all eleven slices of [P2](p2-plan.md) are pull requests, each on top of the one before. They are merged in that order once `v0.1.0` is out.
+
 **No visitor of a quiet site waits for the next one.** The trial of 200 projects for the end of P2 showed a fault in how PHP ran: on a site with a visitor every ten seconds or so, one page in some hundreds hung until somebody else came. Each pool now has one worker that always waits.
 
 **A package source that fails once no longer costs ten minutes.** On AlmaLinux, one try to install PHP was refused, as if EPEL were not there, and a minute later all of it could be installed. But the agent did not try a runtime again for ten minutes, and so WordPress took eleven. Now it tries again a minute later, then after longer and longer waits.
-
-Slices 12 (disk quotas) and 13 (fast sites), the plan of P2 and its first slice (updates from the console) are pull requests that wait for that, each on top of the one before. All checks have passed on them.
 
 For the owner besides, whenever it suits:
 
@@ -484,10 +484,12 @@ For the owner besides, whenever it suits:
 - P2 slice 10, third pull request: **the assistant** ([guide](admin/assistant.md)): the page **Ask**, on which a model looks at servers, projects and logs with the rights of whoever asks, and says what it finds.
 - P2 slice 10, fourth pull request: **advice, explained**: the model puts the list of advice in order, and says what hangs together.
 - P2 slice 10, fifth pull request: [the threat note](security/threat-note-assistant.md) and the checks: a made-up provider looks at all that it is sent, while a log gives the model orders. **No real provider was asked yet**: that needs a key, and is to be done before a release.
+
 - P2 slice 11, design: [ADR-0043](adr/0043-the-exit-check-of-p2-and-v0.2.md), **the exit check of P2, and v0.2**, with a trial of 200 projects on one server.
 - P2 slice 11, second pull request: **what was lost comes back**. A site or a domain that somebody removed can be put back for 30 days ([where everything comes back from](admin/backups.md#putting-something-back)). Backups to another server over SSH are no longer offered.
 - P2 slice 11, third pull request: **the first customer** ([guide](admin/first-customer.md)), and the check that goes the guide's way: from a new server to a customer with WordPress and mail on their own domain, whose mail passes SPF, DKIM and DMARC.
 - P2 slice 11, fourth pull request: **the full server**: 200 projects, 20 of which behave badly, on every change that matters.
+- P2 slice 11, fifth pull request: [what alpha means](alpha.md) for `v0.2`, the README, and the guides read again.
 
 ## Next
 
@@ -496,7 +498,7 @@ For the owner besides, whenever it suits:
    - the noisy-neighbour timings with more CPUs (ADR-0005), and the static-file races with at least 4 (ADR-0017), after which both can be accepted;
    - the edge spike (`spikes/edge`) with the two origins on the two servers (ADR-0006).
 3. **`cpmove` archives** (ADR-0018): reading real ones, from at least two cPanel versions, with an account that has every kind of item. That needs a cPanel server, not one of the two (see the open questions).
-4. **P2**, shared hosting on one server: [its plan](p2-plan.md) is accepted. Its first ten slices, updates from the console ([ADR-0033](adr/0033-updates-from-the-console.md)), customers who sign in themselves ([ADR-0034](adr/0034-customers.md)), plans with a fair share of the server ([ADR-0035](adr/0035-plans-and-a-fair-share.md)), DNS ([ADR-0036](adr/0036-dns.md)), mailboxes ([ADR-0037](adr/0037-mailboxes.md)), spam and trust ([ADR-0038](adr/0038-spam-and-trust.md)), webmail ([ADR-0039](adr/0039-webmail.md)), rules for sites with a filter for attacks ([ADR-0040](adr/0040-rules-for-sites-and-a-filter-for-attacks.md)), harmful files with advice ([ADR-0041](adr/0041-harmful-files-and-advice.md)) and AI for the one who runs the server ([ADR-0042](adr/0042-ai-for-the-one-who-runs-the-server.md)), are built and wait to be merged. The next is the exit check and v0.2 (slice 11). The owner agreed on 2026-12-25 to the recommendations of the designs still to come in P2, so each slice goes on from its design to its building. The servers for the mail slices must be allowed to send mail, which some providers open only after a month.
+4. **P2**, shared hosting on one server: [its plan](p2-plan.md) is accepted. Its eleven slices, updates from the console ([ADR-0033](adr/0033-updates-from-the-console.md)), customers who sign in themselves ([ADR-0034](adr/0034-customers.md)), plans with a fair share of the server ([ADR-0035](adr/0035-plans-and-a-fair-share.md)), DNS ([ADR-0036](adr/0036-dns.md)), mailboxes ([ADR-0037](adr/0037-mailboxes.md)), spam and trust ([ADR-0038](adr/0038-spam-and-trust.md)), webmail ([ADR-0039](adr/0039-webmail.md)), rules for sites with a filter for attacks ([ADR-0040](adr/0040-rules-for-sites-and-a-filter-for-attacks.md)), harmful files with advice ([ADR-0041](adr/0041-harmful-files-and-advice.md)), AI for the one who runs the server ([ADR-0042](adr/0042-ai-for-the-one-who-runs-the-server.md)), and the exit check ([ADR-0043](adr/0043-the-exit-check-of-p2-and-v0.2.md)), are built and wait to be merged, in their order. Before `v0.2.0`, the owner has [two things to do on a rented server](testing.md#the-exit-check-of-p2): the check with 8 processors, and a message to the big providers. The servers for the mail slices must be allowed to send mail, which some providers open only after a month.
 
 ## Known limitations
 
@@ -505,7 +507,7 @@ For the owner besides, whenever it suits:
 - The installer runs in the server checks on Ubuntu 24.04 and AlmaLinux 9.9, the `postgresql:16` module stream and `postgresql-setup` included. The server checks turn on ufw (Ubuntu) and firewalld (AlmaLinux) before installing, so the installer's firewall step runs there too, and `server.sh` checks that the agent's port is open, and 80 and 443 for the edge. Not run yet: its download path (no release exists yet).
 - The release workflow has not run yet. Its first tag checks the call of `ci.yml` and `gh run download`; signing waits until the repository is public. There is no SLSA provenance yet, and reproducibility has been checked on one machine only (ADR-0015).
 - Setup answers:
-  - Own nameservers, business details and AI are stored and shown, but wait for later versions.
+  - Business details are stored and shown, but wait for the shop.
   - After setup, the profile changes only from a personal server to a shared one and back; the way to a commercial one comes with the shop.
   - The setup pages are in English only.
 - Rate limits on the public methods are in memory and per process. Behind a proxy of one's own in front of the edge, all callers share its address (threat note, known gaps).
@@ -514,7 +516,7 @@ For the owner besides, whenever it suits:
 - Passkey autofill (conditional mediation) is not used yet: sign-in is a button.
 - Jobs need PostgreSQL `LISTEN`/`NOTIFY`, so a pooler in front of the database must not use transaction pooling (ADR-0011). Without notifications River falls back to polling.
 - The Jobs page refreshes on request, not live.
-- Of the server roles, only *web* (which places hosting accounts) and *edge* (which gives the edge its settings) do something; the others are recorded.
+- Of the server roles, *web*, *edge*, *dns* and the three for mail do something; the others are recorded.
 - **The fair share has gaps** ([plans](admin/plans.md#what-is-not-limited)): many short questions to a database at once, and what databases have on the disk. On a personal server, and for a project without a plan, reading, writing and sending have no limit until somebody enters one.
 - Hosting accounts:
   - A removed project comes back on its own server only, and not under another name.
