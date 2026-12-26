@@ -48,6 +48,8 @@ Sizes as before: **S** is about one pull request, **M** two or three, **L** four
 
 ### 1. What is sold, and by whom (M)
 
+The design is [ADR-0045](adr/0045-products-prices-and-the-seller.md). It is three pull requests after the design: money with the seller and products, what a customer has, and the terms.
+
 - **The seller**: legal name, address, tax numbers, currency, and what must stand on an invoice. The setup asks for some of that since P0.
 - **Products**: a plan of P2 with prices, for each currency and each period; a fee for the setup; things to add, such as more space. They are on sale, hidden, or for those who have them only.
 - **Terms**: the host's own texts, with their versions, and who agreed to which one when.
