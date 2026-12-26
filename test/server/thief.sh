@@ -120,7 +120,10 @@ start_bucket() {
 	openssl req -new -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -subj "/CN=$host" -keyout "$state/key.pem" -out "$state/s3.csr" 2>/dev/null
 	openssl x509 -req -in "$state/s3.csr" -CA "$ca/ca.pem" -CAkey "$ca/ca.key" -CAcreateserial -days 30 \
 		-extfile <(printf 'subjectAltName=DNS:%s\n' "$host") -out "$state/cert.pem" 2>/dev/null
-	grep -q " $host" /etc/hosts || echo "127.0.0.1 $host" >>/etc/hosts
+	if ! grep -q " $host" /etc/hosts; then
+		echo "127.0.0.1 $host" >>/etc/hosts
+		sleep 6 # a Go program looks every five seconds whether that file changed
+	fi
 	systemd-run --quiet --collect --unit=ik-s3 -p Restart=no --setenv="ROOT_ACCESS_KEY=$key_id" --setenv="ROOT_SECRET_KEY=$key" \
 		"$state/versitygw" --port "127.0.0.1:$port" --cert "$state/cert.pem" --key "$state/key.pem" \
 		posix --versioning-dir "$state/versions" "$state/files"
