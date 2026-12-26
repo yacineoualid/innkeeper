@@ -503,7 +503,7 @@ func PoolWork(ctx context.Context) func(unit string) (bool, string, error) {
 // something. A worker without a visitor waits for the next one, and nothing of it
 // changes. The master looks after its workers every second, so it does not count.
 func workDone(root, group, master string) (string, error) {
-	ids, err := os.ReadFile(filepath.Join(root, "sys/fs/cgroup", group, "cgroup.procs"))
+	ids, err := os.ReadFile(filepath.Join(root, "sys/fs/cgroup", group, "cgroup.procs")) //nolint:gosec // the kernel's
 	if err != nil {
 		return "", fmt.Errorf("read the processes of %s: %w", group, err)
 	}
@@ -513,11 +513,11 @@ func workDone(root, group, master string) (string, error) {
 			continue
 		}
 		// It may be gone by now.
-		stat, err := os.ReadFile(filepath.Join(root, "proc", id, "stat"))
+		stat, err := os.ReadFile(filepath.Join(root, "proc", id, "stat")) //nolint:gosec // the kernel's
 		if err != nil {
 			continue
 		}
-		status, err := os.ReadFile(filepath.Join(root, "proc", id, "status"))
+		status, err := os.ReadFile(filepath.Join(root, "proc", id, "status")) //nolint:gosec // the kernel's
 		if err != nil {
 			continue
 		}
