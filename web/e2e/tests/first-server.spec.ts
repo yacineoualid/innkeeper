@@ -3875,12 +3875,14 @@ test("rebuilds the lost server from its backups, with the recovery kit", async (
   test.skip(recoveryKit === "" || boxPort === "", "there is no recovery kit");
   test.setTimeout(45 * 60_000);
   if (phpSite.state === "Ready") {
-    // The site that was down is well again. There are at least five minutes
-    // between two emails about alerts, and other news may be in the same one.
+    // The site that was down is well again. The agent started anew as the
+    // project was put back: it asks the site within five minutes, and once more
+    // a minute later. The email goes out within another minute and a half, and
+    // other news may be in the same one.
     const was = `The site ${phpSite.domain} does not work`;
     await expect(() =>
       systemCheck("mail-line", account, uid, admin.email, was, "This was so from "),
-    ).toPass({ timeout: 6 * 60_000 });
+    ).toPass({ timeout: 9 * 60_000 });
   }
   const domains = [site.domain, phpSite.domain, app.domain, box.domain, press.domain, lara.domain];
   systemCheck("server-kit", account, uid, recoveryKit);
