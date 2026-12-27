@@ -7,10 +7,11 @@ import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { ThemeToggle } from "../components/ThemeToggle.tsx";
 import { errorMessage } from "../lib/errors.ts";
 import { bestLanguage, ownName } from "../lib/languages.ts";
+import { DomainsPage } from "./DomainsPage.tsx";
 import { DonePage } from "./DonePage.tsx";
 import { FrontPage } from "./FrontPage.tsx";
 import { OrderPage } from "./OrderPage.tsx";
-import { at } from "./parts.tsx";
+import { at, domainOf } from "./parts.tsx";
 import { TextPage } from "./TextPage.tsx";
 import { type Language, shopWords } from "./words.ts";
 
@@ -98,9 +99,12 @@ export function ShopApp({
         productId={id}
         period={asked.get("period") ?? ""}
         voucher={asked.get("voucher") ?? ""}
+        domain={domainOf(location.hash)}
         language={language}
       />
     );
+  } else if (part === "domains") {
+    page = <DomainsPage client={client} front={front} language={language} />;
   } else if (part === "text") {
     page = <TextPage client={client} versionId={id} language={language} />;
   } else {

@@ -621,10 +621,10 @@ const file_innkeeper_shop_v1_again_proto_rawDesc = "" +
 	"\x06number\x18\x02 \x01(\tR\x06number\x12\x1d\n" +
 	"\n" +
 	"invoice_id\x18\x03 \x01(\tR\tinvoiceId\x12\x16\n" +
-	"\x06paying\x18\x04 \x01(\bR\x06paying2\xd0\x03\n" +
+	"\x06paying\x18\x04 \x01(\bR\x06paying2\xcd\x03\n" +
 	"\fAgainService\x12m\n" +
-	"\tListGoods\x12#.innkeeper.shop.v1.ListGoodsRequest\x1a$.innkeeper.shop.v1.ListGoodsResponse\"\x15\xd2\xf3\x18\x0ebilling.manage\x90\x02\x01\x12s\n" +
-	"\vFindDomains\x12%.innkeeper.shop.v1.FindDomainsRequest\x1a&.innkeeper.shop.v1.FindDomainsResponse\"\x15\xd2\xf3\x18\x0ebilling.manage\x90\x02\x01\x12m\n" +
+	"\tListGoods\x12#.innkeeper.shop.v1.ListGoodsRequest\x1a$.innkeeper.shop.v1.ListGoodsResponse\"\x15\xd2\xf3\x18\x0ebilling.manage\x90\x02\x01\x12p\n" +
+	"\vFindDomains\x12%.innkeeper.shop.v1.FindDomainsRequest\x1a&.innkeeper.shop.v1.FindDomainsResponse\"\x12\xd2\xf3\x18\x0ebilling.manage\x12m\n" +
 	"\n" +
 	"QuoteAgain\x12$.innkeeper.shop.v1.QuoteAgainRequest\x1a%.innkeeper.shop.v1.QuoteAgainResponse\"\x12\xd2\xf3\x18\x0ebilling.manage\x12m\n" +
 	"\n" +

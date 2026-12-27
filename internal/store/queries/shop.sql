@@ -50,6 +50,7 @@ UPDATE orders SET state = @state, refusal = @refusal, looked_at = @now WHERE id 
 -- name: EndOrder :exec
 -- It is over, and became nothing. Who it was goes with it, unless somebody is to hear of it, or
 -- has to look.
+WITH holder AS (DELETE FROM order_domains d WHERE d.order_id = @id AND NOT @keep::boolean)
 UPDATE orders SET state = @state, problem = @problem, looked_at = @now, ended_at = @now::timestamptz,
     buyer = CASE WHEN @keep::boolean THEN buyer ELSE '{}' END WHERE id = @id;
 
@@ -86,7 +87,8 @@ UPDATE orders SET state = 'lapsed', looked_at = @now, ended_at = @now::timestamp
 
 -- name: ForgetOrderer :exec
 -- Whoever ordered heard that it is over.
-UPDATE orders SET buyer = '{}' WHERE id = @id AND state = 'dropped';
+WITH holder AS (DELETE FROM order_domains d WHERE d.order_id = @id)
+UPDATE orders SET buyer = '{}' WHERE orders.id = @id AND state = 'dropped';
 
 -- name: ConfirmedOrder :exec
 UPDATE orders SET confirmed_at = @now::timestamptz WHERE id = @id;
@@ -117,8 +119,9 @@ DELETE FROM orders WHERE id = @id AND state = 'dropped';
 -- Those that wait for the staff, and then the newest.
 SELECT o.id, o.number, o.state, o.problem, o.refusal, o.customer_id, o.invoice_id, o.currency, o.gross, o.language, o.real, (o.service_id IS NULL AND NOT o.again)::boolean AS transfer, o.again, o.created_at, o.accepted_at, o.begins, o.site_id, o.site_ready_at, o.site_problem,
     o.signs, o.review_since, o.buyer, o.domain, o.ip, o.card_id, o.money_back, o.money_problem,
-    p.name AS product_name, coalesce(c.name, '')::text AS customer_name, coalesce(o.buyer->>'name', '')::text AS buyer_name, coalesce(i.number, '')::text AS invoice_number, coalesce(v.code, '')::text AS voucher
+    p.name AS product_name, coalesce(c.name, '')::text AS customer_name, coalesce(o.buyer->>'name', '')::text AS buyer_name, coalesce(i.number, '')::text AS invoice_number, coalesce(v.code, '')::text AS voucher, coalesce(d.name, '')::text AS registers
 FROM orders o JOIN products p ON p.id = o.product_id
+LEFT JOIN order_domains d ON d.order_id = o.id
 LEFT JOIN organizations c ON c.id = o.customer_id
 LEFT JOIN invoices i ON i.id = o.invoice_id
 LEFT JOIN vouchers v ON v.id = o.voucher_id
@@ -212,7 +215,8 @@ UPDATE orders SET money_back = @money_back, money_problem = @problem, looked_at 
 SELECT * FROM orders WHERE state = 'refused' AND money_back IN ('', 'done') AND ended_at < @before::timestamptz AND buyer <> '{}' ORDER BY ended_at LIMIT 200;
 
 -- name: ForgetRefused :exec
-UPDATE orders SET buyer = '{}', ip = NULL, payer_id = NULL, card_id = '', domain = '' WHERE id = @id AND state = 'refused';
+WITH holder AS (DELETE FROM order_domains d WHERE d.order_id = @id)
+UPDATE orders SET buyer = '{}', ip = NULL, payer_id = NULL, card_id = '', domain = '' WHERE orders.id = @id AND state = 'refused';
 
 -- name: OthersLikeOrder :one
 -- How many others ordered since a time from the same network or with the same card, under another

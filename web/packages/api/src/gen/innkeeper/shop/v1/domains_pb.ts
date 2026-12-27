@@ -17,7 +17,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file innkeeper/shop/v1/domains.proto.
  */
 export const file_innkeeper_shop_v1_domains: GenFile = /*@__PURE__*/
-  fileDesc("Ch9pbm5rZWVwZXIvc2hvcC92MS9kb21haW5zLnByb3RvEhFpbm5rZWVwZXIuc2hvcC52MSK8AQoLRm91bmREb21haW4SDAoEbmFtZRgBIAEoCRIrCgRmcmVlGAIgASgOMh0uaW5ua2VlcGVyLnNob3AudjEuRG9tYWluRnJlZRIWCghwcmljZV9pZBgDIAEoCUIEmPQYCxInCgRlYWNoGAQgASgLMhkuaW5ua2VlcGVyLnNhbGVzLnYxLk1vbmV5EjEKBGFza3MYBSADKA4yIy5pbm5rZWVwZXIuZG9tYWluLnYxLkRvbWFpblF1ZXN0aW9uIoMBCgxGb3VuZERvbWFpbnMSDQoFbGFiZWwYASABKAkSLwoHZG9tYWlucxgCIAMoCzIeLmlubmtlZXBlci5zaG9wLnYxLkZvdW5kRG9tYWluEgwKBG1vcmUYAyABKAgSFAoMb3RoZXJfZW5kaW5nGAQgASgJEg8KB2NoYW5nZWQYBSABKAgijgEKCkRvbWFpbldpc2gSDAoEbmFtZRgBIAEoCRIrCgZob2xkZXIYAiABKAsyGy5pbm5rZWVwZXIuZG9tYWluLnYxLkhvbGRlchIYCgpwcm9qZWN0X2lkGAMgASgJQgSY9BgKEhUKB3NpdGVfaWQYBCABKAlCBJj0GAoSFAoMbmFtZV9zZXJ2ZXJzGAUgAygJIn4KDU9yZGVyZWREb21haW4SDAoEbmFtZRgBIAEoCRIrCgRzdGVwGAIgASgOMh0uaW5ua2VlcGVyLnNob3AudjEuRG9tYWluU3RlcBIMCgRsYXRlGAMgASgIEhIKCnByb29mX29wZW4YBCABKAgSEAoIbGVmdF9vdXQYBSABKAkqawoKRG9tYWluRnJlZRIbChdET01BSU5fRlJFRV9VTlNQRUNJRklFRBAAEhMKD0RPTUFJTl9GUkVFX1lFUxABEhIKDkRPTUFJTl9GUkVFX05PEAISFwoTRE9NQUlOX0ZSRUVfUFJFTUlVTRADKpsBCgpEb21haW5TdGVwEhsKF0RPTUFJTl9TVEVQX1VOU1BFQ0lGSUVEEAASEwoPRE9NQUlOX1NURVBfRE5TEAESGAoURE9NQUlOX1NURVBfUkVHSVNUUlkQAhIUChBET01BSU5fU1RFUF9TSVRFEAMSFQoRRE9NQUlOX1NURVBfUkVBRFkQBBIUChBET01BSU5fU1RFUF9MT1NUEAVCzgEKFWNvbS5pbm5rZWVwZXIuc2hvcC52MUIMRG9tYWluc1Byb3RvUAFaQWdpdGh1Yi5jb20veWFjaW5lb3VhbGlkL2lubmtlZXBlci9nZW4vZ28vaW5ua2VlcGVyL3Nob3AvdjE7c2hvcHYxogIDSVNYqgIRSW5ua2VlcGVyLlNob3AuVjHKAhFJbm5rZWVwZXJcU2hvcFxWMeICHUlubmtlZXBlclxTaG9wXFYxXEdQQk1ldGFkYXRh6gITSW5ua2VlcGVyOjpTaG9wOjpWMWIGcHJvdG8z", [file_innkeeper_domain_v1_holder, file_innkeeper_options_v1_options, file_innkeeper_sales_v1_money]);
+  fileDesc("Ch9pbm5rZWVwZXIvc2hvcC92MS9kb21haW5zLnByb3RvEhFpbm5rZWVwZXIuc2hvcC52MSK8AQoLRm91bmREb21haW4SDAoEbmFtZRgBIAEoCRIrCgRmcmVlGAIgASgOMh0uaW5ua2VlcGVyLnNob3AudjEuRG9tYWluRnJlZRIWCghwcmljZV9pZBgDIAEoCUIEmPQYCxInCgRlYWNoGAQgASgLMhkuaW5ua2VlcGVyLnNhbGVzLnYxLk1vbmV5EjEKBGFza3MYBSADKA4yIy5pbm5rZWVwZXIuZG9tYWluLnYxLkRvbWFpblF1ZXN0aW9uIoMBCgxGb3VuZERvbWFpbnMSDQoFbGFiZWwYASABKAkSLwoHZG9tYWlucxgCIAMoCzIeLmlubmtlZXBlci5zaG9wLnYxLkZvdW5kRG9tYWluEgwKBG1vcmUYAyABKAgSFAoMb3RoZXJfZW5kaW5nGAQgASgJEg8KB2NoYW5nZWQYBSABKAgimQEKC0RvbWFpblByaWNlEg4KBmVuZGluZxgBIAEoCRInCgRlYWNoGAIgASgLMhkuaW5ua2VlcGVyLnNhbGVzLnYxLk1vbmV5EicKBGJhY2sYAyABKAsyGS5pbm5rZWVwZXIuc2FsZXMudjEuTW9uZXkSEQoJcmVnaXN0cmFyGAQgASgJEhUKDWFncmVlbWVudF91cmwYBSABKAkijgEKCkRvbWFpbldpc2gSDAoEbmFtZRgBIAEoCRIrCgZob2xkZXIYAiABKAsyGy5pbm5rZWVwZXIuZG9tYWluLnYxLkhvbGRlchIYCgpwcm9qZWN0X2lkGAMgASgJQgSY9BgKEhUKB3NpdGVfaWQYBCABKAlCBJj0GAoSFAoMbmFtZV9zZXJ2ZXJzGAUgAygJIn4KDU9yZGVyZWREb21haW4SDAoEbmFtZRgBIAEoCRIrCgRzdGVwGAIgASgOMh0uaW5ua2VlcGVyLnNob3AudjEuRG9tYWluU3RlcBIMCgRsYXRlGAMgASgIEhIKCnByb29mX29wZW4YBCABKAgSEAoIbGVmdF9vdXQYBSABKAkqawoKRG9tYWluRnJlZRIbChdET01BSU5fRlJFRV9VTlNQRUNJRklFRBAAEhMKD0RPTUFJTl9GUkVFX1lFUxABEhIKDkRPTUFJTl9GUkVFX05PEAISFwoTRE9NQUlOX0ZSRUVfUFJFTUlVTRADKpsBCgpEb21haW5TdGVwEhsKF0RPTUFJTl9TVEVQX1VOU1BFQ0lGSUVEEAASEwoPRE9NQUlOX1NURVBfRE5TEAESGAoURE9NQUlOX1NURVBfUkVHSVNUUlkQAhIUChBET01BSU5fU1RFUF9TSVRFEAMSFQoRRE9NQUlOX1NURVBfUkVBRFkQBBIUChBET01BSU5fU1RFUF9MT1NUEAVCzgEKFWNvbS5pbm5rZWVwZXIuc2hvcC52MUIMRG9tYWluc1Byb3RvUAFaQWdpdGh1Yi5jb20veWFjaW5lb3VhbGlkL2lubmtlZXBlci9nZW4vZ28vaW5ua2VlcGVyL3Nob3AvdjE7c2hvcHYxogIDSVNYqgIRSW5ua2VlcGVyLlNob3AuVjHKAhFJbm5rZWVwZXJcU2hvcFxWMeICHUlubmtlZXBlclxTaG9wXFYxXEdQQk1ldGFkYXRh6gITSW5ua2VlcGVyOjpTaG9wOjpWMWIGcHJvdG8z", [file_innkeeper_domain_v1_holder, file_innkeeper_options_v1_options, file_innkeeper_sales_v1_money]);
 
 /**
  * FoundDomain is a name with one of the endings that are on sale.
@@ -114,6 +114,55 @@ export const FoundDomainsSchema: GenMessage<FoundDomains> = /*@__PURE__*/
   messageDesc(file_innkeeper_shop_v1_domains, 1);
 
 /**
+ * DomainPrice is what domains with an ending cost.
+ *
+ * @generated from message innkeeper.shop.v1.DomainPrice
+ */
+export type DomainPrice = Message<"innkeeper.shop.v1.DomainPrice"> & {
+  /**
+   * Such as "com".
+   *
+   * @generated from field: string ending = 1;
+   */
+  ending: string;
+
+  /**
+   * For a year, with the tax for a consumer in the host's country. Each other year costs the same,
+   * and so does moving one here.
+   *
+   * @generated from field: innkeeper.sales.v1.Money each = 2;
+   */
+  each?: Money | undefined;
+
+  /**
+   * What it takes to get one back that ran out, besides the next year. Unset if nobody can.
+   *
+   * @generated from field: innkeeper.sales.v1.Money back = 3;
+   */
+  back?: Money | undefined;
+
+  /**
+   * With whom they are registered, such as "Openprovider (Hosting Concepts B.V.)", and the
+   * agreement that each holder has with them.
+   *
+   * @generated from field: string registrar = 4;
+   */
+  registrar: string;
+
+  /**
+   * @generated from field: string agreement_url = 5;
+   */
+  agreementUrl: string;
+};
+
+/**
+ * Describes the message innkeeper.shop.v1.DomainPrice.
+ * Use `create(DomainPriceSchema)` to create a new message.
+ */
+export const DomainPriceSchema: GenMessage<DomainPrice> = /*@__PURE__*/
+  messageDesc(file_innkeeper_shop_v1_domains, 2);
+
+/**
  * DomainWish is a domain that somebody orders.
  *
  * @generated from message innkeeper.shop.v1.DomainWish
@@ -158,7 +207,7 @@ export type DomainWish = Message<"innkeeper.shop.v1.DomainWish"> & {
  * Use `create(DomainWishSchema)` to create a new message.
  */
 export const DomainWishSchema: GenMessage<DomainWish> = /*@__PURE__*/
-  messageDesc(file_innkeeper_shop_v1_domains, 2);
+  messageDesc(file_innkeeper_shop_v1_domains, 3);
 
 /**
  * OrderedDomain is a domain that an order registers.
@@ -203,7 +252,7 @@ export type OrderedDomain = Message<"innkeeper.shop.v1.OrderedDomain"> & {
  * Use `create(OrderedDomainSchema)` to create a new message.
  */
 export const OrderedDomainSchema: GenMessage<OrderedDomain> = /*@__PURE__*/
-  messageDesc(file_innkeeper_shop_v1_domains, 3);
+  messageDesc(file_innkeeper_shop_v1_domains, 4);
 
 /**
  * DomainFree says whether somebody can have a name.

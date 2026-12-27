@@ -75,6 +75,9 @@ type right struct {
 	chain []uuid.UUID
 	// order is where it comes from. Nil for a renewal.
 	order *db.Order
+	// domain is the contract of a domain that was ordered together with it, as long as the order is
+	// not paid: then nobody has asked for the domain, and all of the order is over.
+	domain *db.LivingSubscriptionsRow
 	// since is the day of the contract, and until the last day.
 	since, until time.Time
 	// begun says that they asked for it to begin at once: then they pay the days until they
@@ -103,6 +106,15 @@ func rightsOf(ctx context.Context, q *db.Queries, h having) ([]right, error) {
 		x := right{h: h, r: r, chain: o.Chain, order: &o.Order, since: since, until: withdrawal.Last(since)}
 		if x.begun, err = askedToBegin(o.Order); err != nil {
 			return nil, err
+		}
+		if !x.paid() {
+			d, err := q.DomainOfOrder(ctx, o.Order.ID)
+			if err != nil && !store.IsNotFound(err) {
+				return nil, err
+			}
+			if one, gone := h.one(d.SubscriptionID); err == nil && gone == nil {
+				x.domain = &one
+			}
 		}
 		if !h.today.After(x.until) {
 			out = append(out, x)
@@ -245,6 +257,9 @@ func (x right) back(ctx context.Context, q *db.Queries, on time.Time) ([]back, t
 		last = x.since.AddDate(0, 0, -1)
 	}
 	subs := append(idsOf(x.h.with(x.r)), x.chain...)
+	if x.domain != nil {
+		subs = append(subs, x.domain.Subscription.ID)
+	}
 	all, err := comingBack(ctx, q, x.h.org.ID, subs, last, false, x.order != nil)
 	return all, last, err
 }
@@ -596,6 +611,9 @@ func (s *Service) withdrawn(ctx context.Context, q *db.Queries, x right, w db.Wi
 	if x.r.Kind == "hosting" {
 		out.Project = x.r.ProjectName
 	}
+	if x.domain != nil {
+		out.What += ", " + describe(*x.domain)
+	}
 	return out, all, nil
 }
 
@@ -627,6 +645,12 @@ func (s *Service) undo(ctx context.Context, tx pgx.Tx, q *db.Queries, x right, w
 	ends := []db.LivingSubscriptionsRow{x.r}
 	if x.r.Kind == "hosting" {
 		ends = append(h.with(x.r), x.r)
+	}
+	if x.domain != nil {
+		if _, err := q.LapseDomainOfOrder(ctx, db.LapseDomainOfOrderParams{OrderID: x.order.ID, Now: now}); err != nil {
+			return letter, err
+		}
+		ends = append(ends, *x.domain)
 	}
 	for _, one := range ends {
 		details, err := s.cfg.Sales.End(ctx, tx, q, one.Subscription, h.org, sales.End{Now: now, By: user, Reason: letter.Reason()})

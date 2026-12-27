@@ -47,10 +47,9 @@ var (
 	})
 	againServiceFindDomainsSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
-			StreamType:       connect.StreamTypeUnary,
-			Schema:           v1.File_innkeeper_shop_v1_again_proto.Services().ByName("AgainService").Methods().ByName("FindDomains"),
-			Procedure:        AgainServiceFindDomainsProcedure,
-			IdempotencyLevel: connect.IdempotencyNoSideEffects,
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_shop_v1_again_proto.Services().ByName("AgainService").Methods().ByName("FindDomains"),
+			Procedure:  AgainServiceFindDomainsProcedure,
 		}
 	})
 	againServiceQuoteAgainSpec = sync.OnceValue(func() connect.Spec {
@@ -74,7 +73,8 @@ type AgainServiceClient interface {
 	// ListGoods returns what is on sale, with the taxes that this customer pays.
 	ListGoods(context.Context, *v1.ListGoodsRequest) (*v1.ListGoodsResponse, error)
 	// FindDomains says whether a name is free, with the endings that are on sale. Nobody writes
-	// down what was looked for. ResourceExhausted if somebody looks for very many.
+	// down what was looked for, and as a call with GET would have it in the logs, there is none.
+	// ResourceExhausted if somebody looks for very many.
 	FindDomains(context.Context, *v1.FindDomainsRequest) (*v1.FindDomainsResponse, error)
 	// QuoteAgain says what it would cost, and what has to stand next to the button.
 	QuoteAgain(context.Context, *v1.QuoteAgainRequest) (*v1.QuoteAgainResponse, error)
@@ -94,7 +94,8 @@ type AgainServiceHandler interface {
 	// ListGoods returns what is on sale, with the taxes that this customer pays.
 	ListGoods(context.Context, *v1.ListGoodsRequest) (*v1.ListGoodsResponse, error)
 	// FindDomains says whether a name is free, with the endings that are on sale. Nobody writes
-	// down what was looked for. ResourceExhausted if somebody looks for very many.
+	// down what was looked for, and as a call with GET would have it in the logs, there is none.
+	// ResourceExhausted if somebody looks for very many.
 	FindDomains(context.Context, *v1.FindDomainsRequest) (*v1.FindDomainsResponse, error)
 	// QuoteAgain says what it would cost, and what has to stand next to the button.
 	QuoteAgain(context.Context, *v1.QuoteAgainRequest) (*v1.QuoteAgainResponse, error)

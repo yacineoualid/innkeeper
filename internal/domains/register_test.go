@@ -38,6 +38,11 @@ type madeUpHost struct {
 	unsigned int
 	claimed  map[string]uuid.UUID
 	sites    []string
+
+	// moves are the domains to which a WordPress was to move. moved says that it is there.
+	moves  []string
+	moved  bool
+	noMove error
 }
 
 const madeUpKey = "257 3 13 mdsswUyr3DPW132mOi8V9xESWE8jTo0dxCjjnopKl+GqJxpVXckHAeF+KkxLbxILfDLUT0rAK9iUzy1L53eKGQ=="
@@ -95,6 +100,11 @@ func (m *madeUpHost) AddRegisteredDomain(_ context.Context, _ pgx.Tx, _ *db.Quer
 	return m.noSite, nil
 }
 
+func (m *madeUpHost) MoveToRegistered(_ context.Context, _ uuid.UUID, name string) (bool, error) {
+	m.moves = append(m.moves, name)
+	return m.moved, m.noMove
+}
+
 func (h *harness) id(sql string, args ...any) (id uuid.UUID) {
 	h.t.Helper()
 	h.ok(h.st.Pool().QueryRow(h.t.Context(), sql, args...).Scan(&id))
@@ -124,7 +134,7 @@ func (b buyer) wish(name string) Wish {
 // wants looks at a wish as the shop does before an order.
 func (h *harness) wants(b buyer, w Wish) (Wanted, error) {
 	q := h.st.Queries()
-	got, err := h.s.Want(h.t.Context(), q, false, w.Name)
+	got, err := h.s.Want(h.t.Context(), q, false, w.Name, func() error { return nil })
 	if err != nil {
 		return got, err
 	}
@@ -145,7 +155,7 @@ func (h *harness) orders(b buyer, w Wish) uuid.UUID {
 		if err := h.s.Keep(h.t.Context(), q, order, price, got); err != nil {
 			return err
 		}
-		return h.s.Start(h.t.Context(), q, order, b.customer, sub, h.now)
+		return h.s.Start(h.t.Context(), q, order, b.customer, sub, false, h.now)
 	}))
 	return h.id(`SELECT id FROM domains WHERE order_id = $1`, order)
 }
@@ -604,7 +614,7 @@ func TestTwoWantIt(t *testing.T) {
 		if err := h.s.Keep(t.Context(), q, order, price, got); err != nil {
 			return err
 		}
-		return h.s.Start(t.Context(), q, order, b.customer, sub, h.now)
+		return h.s.Start(t.Context(), q, order, b.customer, sub, false, h.now)
 	})
 	h.isFault("the second", err, Taken, "")
 }
@@ -669,5 +679,67 @@ func TestDisconnected(t *testing.T) {
 	h.tend()
 	if d := h.domain(id); d.State != stateActive {
 		t.Errorf("with the account: %+v", d)
+	}
+}
+
+// TestWordPressMoves: a WordPress that was made for a domain moves there once it can, and nobody
+// waits for that, or hears of it if it never can.
+func TestWordPressMoves(t *testing.T) {
+	h, b := begin(t)
+	id := h.orders(b, b.wish("tulips.de"))
+	h.exec(`UPDATE domains SET move_at = $1`, h.now)
+	h.host.ready = false
+	h.tend()
+	if len(h.host.moves) != 0 {
+		t.Error("it is to move before the domain is there")
+	}
+	h.host.ready, h.host.noMove = true, errors.New("no certificate yet")
+	h.pass(zoneLook)
+	h.tend()
+	if d := h.domain(id); d.ReadyAt == nil || d.MoveAt == nil || d.Problem != "" || h.step(id).Step != StepReady {
+		t.Fatalf("the domain is %+v", d)
+	}
+	if len(h.letters) != 1 || !strings.Contains(h.letters[0], "WordPress moves there by itself then.") {
+		t.Errorf("the letters are %q", h.letters)
+	}
+	h.tend() // it is asked for in the next round at the latest
+	if !slices.Equal(h.host.moves, []string{"tulips.de"}) {
+		t.Fatalf("it is asked for %v", h.host.moves)
+	}
+	next := func(after time.Duration) {
+		t.Helper()
+		if d := h.domain(id); d.MoveAt == nil || !d.MoveAt.Equal(h.now.Add(after)) {
+			t.Errorf("it looks again at %v, now is %v", d.MoveAt, h.now)
+		}
+	}
+	next(moveLook)
+	h.pass(moveSoon)
+	h.tend()
+	next(moveLater)
+	calls := h.at("tulips.de").Calls("Look")
+	h.host.noMove = nil
+	h.pass(moveLater)
+	h.tend()
+	next(moveLater) // it was begun, and whether it came of it shows later
+	h.host.moved = true
+	h.pass(moveLater)
+	h.tend()
+	if d := h.domain(id); d.MoveAt != nil || len(h.host.moves) != 4 {
+		t.Errorf("it is there, and is looked at again at %v, after %v", d.MoveAt, h.host.moves)
+	}
+	if n := h.at("tulips.de").Calls("Look"); n != calls || len(h.staff) != 0 {
+		t.Errorf("the registrar was asked %d times for it, and the staff heard %q", n-calls, h.staff)
+	}
+	h.host.moved = false
+	h.exec(`UPDATE domains SET move_at = $1`, h.now)
+	h.pass(moveFor)
+	h.tend()
+	if d := h.domain(id); d.MoveAt != nil {
+		t.Error("it tries for ever")
+	}
+	h.exec(`UPDATE domains SET move_at = $1, left_out = 'no room'`, h.now)
+	h.tend()
+	if d := h.domain(id); d.MoveAt != nil || len(h.host.moves) != 5 {
+		t.Errorf("without the domain at the site, it is asked for %v", h.host.moves)
 	}
 }

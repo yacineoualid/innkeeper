@@ -191,6 +191,7 @@ it("lists the orders, with the customer and the bill of each", async () => {
           invoiceNumber: "INV-0001",
           gross,
           voucher: "HALF",
+          registers: "tulips.de",
           trial: true,
           siteWaits: true,
           siteProblem: "the disk is full",
@@ -218,7 +219,7 @@ it("lists the orders, with the customer and the bill of each", async () => {
   const list = within(await screen.findByRole("list", { name: "Orders" }));
   const [paid, open, odd] = list.getAllByRole("listitem");
   expect(paid).toHaveTextContent(
-    "Small hosting · Anna MüllerB7K2-9QXM · €15.50, with HALF, without real money · INV-0001Its site is not there yet: the disk is fullAccepted",
+    "Small hosting · Anna MüllerB7K2-9QXM · €15.50, with HALF, with the domain tulips.de, without real money · INV-0001Its site is not there yet: the disk is fullAccepted",
   );
   expect(list.getByRole("link", { name: "Anna Müller" })).toHaveAttribute(
     "href",
@@ -268,6 +269,7 @@ const strange = {
   email: "mallory@example.com",
   address: "Nowhere 1, 80331 München, Germany",
   domain: "paypal-help.example",
+  registers: "paypal-help.de",
   gross: { units: 1550n, currency: "EUR", decimals: 2 },
   signs: ["Stripe takes this payment for more dangerous than usual.", "It is a prepaid card."],
   reviewSince: timestampFromDate(new Date("2026-12-27T12:00:00Z")),
@@ -280,6 +282,7 @@ it("has the staff accept an order that waits, with all that is strange about it"
   const waiting = await screen.findByRole("list", { name: "Orders that wait for you" });
   expect(waiting).toHaveTextContent("mallory@example.com, Nowhere 1, 80331 München, Germany");
   expect(waiting).toHaveTextContent("For paypal-help.example");
+  expect(waiting).toHaveTextContent("Registers paypal-help.de");
   expect(waiting).toHaveTextContent("Stripe takes this payment for more dangerous than usual.");
   expect(waiting).toHaveTextContent(/the money goes back by itself on January 3, 2027/);
   // It is not among the others, too.

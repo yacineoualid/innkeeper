@@ -3,10 +3,12 @@
 package hosting
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"errors"
 	"fmt"
+	"net/url"
 	"slices"
 	"strings"
 	"time"
@@ -15,9 +17,12 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
 	"github.com/yacineoualid/innkeeper/internal/audit"
+	"github.com/yacineoualid/innkeeper/internal/hosting/site"
 	"github.com/yacineoualid/innkeeper/internal/hosting/zone"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
+	"github.com/yacineoualid/innkeeper/internal/nodes"
 	"github.com/yacineoualid/innkeeper/internal/plans"
 	"github.com/yacineoualid/innkeeper/internal/setup"
 	"github.com/yacineoualid/innkeeper/internal/store"
@@ -426,4 +431,68 @@ func (s *Service) AddRegisteredDomain(ctx context.Context, tx pgx.Tx, q *db.Quer
 		return "", err
 	}
 	return "", s.events.Publish(ctx, tx, jobs.Event{Type: EventSiteChanged, Subject: id.String()})
+}
+
+// MoveToRegistered has the WordPress of a site move from the address that Innkeeper gave it to a
+// domain that was registered for it, once a visitor would see it there. It is asked again until over,
+// which says that nothing is left to do: WordPress is there, or somebody has done something else
+// with it.
+func (s *Service) MoveToRegistered(ctx context.Context, id uuid.UUID, name string) (over bool, err error) {
+	q := s.store.Queries()
+	st, err := q.GetSiteForSync(ctx, id)
+	if store.IsNotFound(err) || err == nil && (st.RemovedAt != nil || st.Kind != site.KindPHP) {
+		return true, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	hosts, err := hostsOf(ctx, q, st)
+	if err != nil {
+		return false, err
+	}
+	if hosts.preview == "" || !slices.Contains(hosts.domains, name) {
+		return true, nil // somebody took one of them away
+	}
+	// Each visit has the edge ask for a certificate. An authority that does not find the domain yet
+	// counts that as a failure, and takes only a few of them in an hour.
+	if _, own, err := s.delegation(ctx, q, name); err != nil || own == 0 {
+		return false, cmp.Or(err, errors.New("the registry does not say yet that it leads here"))
+	}
+	to := "https://" + name
+	problem, err := s.SiteAnswers(ctx, OrderedState{node: st.NodeID}, to)
+	if err != nil {
+		return false, err
+	}
+	if problem != "" {
+		return false, errors.New(problem)
+	}
+	ask := func(what string, r *agentv1.AgentRequest) (*agentv1.AgentResponse, error) {
+		resp, err := s.ask(ctx, st.NodeID, r, nodes.MaxRequestTimeout)
+		return resp, s.askError(ctx, what, resp, err)
+	}
+	resp, err := ask("ask the server for a new WordPress", &agentv1.AgentRequest{Body: &agentv1.AgentRequest_ReadWordpress{
+		ReadWordpress: &agentv1.ReadWordPressRequest{Account: st.AccountName, Site: st.Name},
+	}})
+	if err != nil {
+		return false, err
+	}
+	got := resp.GetReadWordpress()
+	if got.GetPreparing() || got.GetError() != "" {
+		return false, errors.New("its WordPress cannot be read yet")
+	}
+	if at, err := url.Parse(got.GetHome()); got.GetAbsent() || err != nil || !strings.EqualFold(at.Host, hosts.preview) {
+		return true, nil //nolint:nilerr // it is not where Innkeeper put it
+	}
+	if _, err := ask("ask the server to move a new WordPress", &agentv1.AgentRequest{Body: &agentv1.AgentRequest_StartWordpressJob{StartWordpressJob: &agentv1.StartWordPressJobRequest{
+		Account: st.AccountName, Site: st.Name, Job: &agentv1.StartWordPressJobRequest_Move{Move: &agentv1.WordPressMove{Url: to}},
+	}}}); err != nil {
+		return false, err
+	}
+	// Whether it came of it shows the next look.
+	return false, s.store.Tx(ctx, func(q *db.Queries) error {
+		_, err := audit.Append(ctx, q, s.cfg.Now(), audit.Event{
+			Action: audit.ActionWordPressMoved, TargetType: "site", TargetID: id.String(), Details: map[string]string{"name": st.Name, "domain": name},
+		})
+		return err
+	})
 }

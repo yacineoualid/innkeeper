@@ -95,6 +95,7 @@ function Waiting({
           {o.email}, {o.address}
         </p>
         {o.domain && <p className="break-words">For {o.domain}</p>}
+        {o.registers && <p className="break-words">Registers {o.registers}</p>}
       </div>
       <ul className="list-disc pl-5 text-sm">
         {o.signs.map((s) => (

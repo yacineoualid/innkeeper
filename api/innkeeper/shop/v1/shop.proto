@@ -7,6 +7,7 @@ package innkeeper.shop.v1;
 import "google/protobuf/timestamp.proto";
 import "innkeeper/billing/v1/invoices.proto";
 import "innkeeper/billing/v1/pay.proto";
+import "innkeeper/domain/v1/holder.proto";
 import "innkeeper/options/v1/options.proto";
 import "innkeeper/plan/v1/plan.proto";
 import "innkeeper/sales/v1/buyers.proto";
@@ -32,6 +33,18 @@ service ShopService {
   }
   // Quote says what an order would cost, and what has to stand next to its button.
   rpc Quote(QuoteRequest) returns (QuoteResponse) {
+    option (innkeeper.options.v1.access) = ACCESS_PUBLIC;
+  }
+  // FindNames says whether a name is free, with the endings that are on sale. Nobody writes down
+  // what was looked for, and as a call with GET would have it in the logs, there is none.
+  // ResourceExhausted if somebody looks for very many.
+  rpc FindNames(FindNamesRequest) returns (FindNamesResponse) {
+    option (innkeeper.options.v1.access) = ACCESS_PUBLIC;
+  }
+  // ListDomainPrices returns what a year costs with each ending, and what it takes to get a domain
+  // back that ran out.
+  rpc ListDomainPrices(ListDomainPricesRequest) returns (ListDomainPricesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.access) = ACCESS_PUBLIC;
   }
   // PlaceOrder writes an order down, and gets its payment ready, which does nothing until the
@@ -83,6 +96,32 @@ message ReadShopfrontResponse {
   string language = 7;
   // Consumers can withdraw here: the page for it is linked at the foot of each page.
   bool withdraw = 8;
+  // A domain can be ordered with each of the goods that have a site.
+  bool domains = 9;
+}
+
+message FindNamesRequest {
+  // As somebody enters it: "tulips", "tulips.com", "https://www.tulips.com/".
+  string text = 1;
+  // 0 for the first one.
+  uint32 page = 2;
+  string language = 3;
+}
+
+message FindNamesResponse {
+  FoundDomains found = 1;
+}
+
+message ListDomainPricesRequest {
+  // "en" or "de". Empty for the host's usual one.
+  string language = 1;
+}
+
+message ListDomainPricesResponse {
+  // In the order of the host. Empty if none are sold here.
+  repeated DomainPrice prices = 1;
+  // Where ICANN says what the rights and the duties of a holder are.
+  string rights_url = 2;
 }
 
 // Goods is something on sale.
@@ -148,6 +187,9 @@ message QuoteRequest {
   // its tax number decide about the tax. Without a country, it is the host's.
   innkeeper.sales.v1.Buyer buyer = 3;
   string language = 4;
+  // A domain to go with it, for goods with a site. It leads to that. Its name is all that decides
+  // about the price: the rest is for the order.
+  DomainWish wish = 5;
 }
 
 // ConsentKind is what somebody ticks.
@@ -201,6 +243,12 @@ message QuoteResponse {
   // The texts to which the tick is about, and those that go with the confirmation.
   repeated ShopText texts = 17;
   string product_name = 18;
+  // Why the domain cannot be had, for people. The rest is without it then.
+  string domain_problem = 19;
+  // The words for the domain among the facts, so that the page can set them apart. Empty for none.
+  string domain_name = 20;
+  // What the domain asks of its holder besides who and where they are.
+  repeated innkeeper.domain.v1.DomainQuestion domain_asks = 21;
 }
 
 message PlaceOrderRequest {

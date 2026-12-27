@@ -200,7 +200,11 @@ func (s *Service) become(ctx context.Context, tx pgx.Tx, q *db.Queries, o db.Ord
 		return err
 	}
 	ordered := sales.Ordered{Customer: org, Product: row.Product, Price: row.ProductPrice, Number: o.Number}
-	if o.VoucherID != nil {
+	forDomain, err := q.OrderVoucherForDomain(ctx, o.ID)
+	if err != nil {
+		return err
+	}
+	if o.VoucherID != nil && !forDomain {
 		v, err := q.LockVoucher(ctx, *o.VoucherID)
 		if err != nil {
 			return err
@@ -213,9 +217,17 @@ func (s *Service) become(ctx context.Context, tx pgx.Tx, q *db.Queries, o db.Ord
 	}
 	if row.Product.Kind == kindDomain {
 		// Before the bill, which has its name.
-		if err := s.cfg.Domains.Start(ctx, q, o.ID, org.ID, sub, now); err != nil {
+		if err := s.cfg.Domains.Start(ctx, q, o.ID, org.ID, sub, false, now); err != nil {
 			return err
 		}
+	}
+	subs := []uuid.UUID{sub}
+	along, domain, err := s.startAlong(ctx, q, o, ordered, payment != nil, now)
+	if err != nil {
+		return err
+	}
+	if along != nil {
+		subs = append(subs, *along)
 	}
 	var paid *billing.OrderPayment
 	state := orderWaiting
@@ -243,7 +255,7 @@ func (s *Service) become(ctx context.Context, tx pgx.Tx, q *db.Queries, o db.Ord
 	case payment != nil:
 		way = "online"
 	}
-	number, err := s.cfg.Billing.BillOrder(ctx, tx, q, org, o.InvoiceID, sub, paid)
+	number, err := s.cfg.Billing.BillOrder(ctx, tx, q, org, o.InvoiceID, subs, paid)
 	if err != nil {
 		return err
 	}
@@ -256,9 +268,12 @@ func (s *Service) become(ctx context.Context, tx pgx.Tx, q *db.Queries, o db.Ord
 	if err := q.AcceptOrder(ctx, db.AcceptOrderParams{ID: o.ID, State: state, SubscriptionID: sub, Now: now}); err != nil {
 		return err
 	}
+	details := map[string]string{"order": o.Number, "customer": org.Name, "product": row.Product.Name, "bill": number, "gross": fmt.Sprint(form.Message(o.Gross, o.Currency).GetUnits()) + " " + o.Currency, "way": way}
+	if domain != "" {
+		details["domain"] = domain
+	}
 	if _, err := audit.Append(ctx, q, now, audit.Event{
-		Action: audit.ActionOrderAccepted, ActorUserID: o.ByUser, ActorIP: o.Ip, TargetType: "order", TargetID: o.ID.String(),
-		Details: map[string]string{"order": o.Number, "customer": org.Name, "product": row.Product.Name, "bill": number, "gross": fmt.Sprint(form.Message(o.Gross, o.Currency).GetUnits()) + " " + o.Currency, "way": way},
+		Action: audit.ActionOrderAccepted, ActorUserID: o.ByUser, ActorIP: o.Ip, TargetType: "order", TargetID: o.ID.String(), Details: details,
 	}); err != nil {
 		return err
 	}

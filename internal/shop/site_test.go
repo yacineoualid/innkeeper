@@ -45,6 +45,8 @@ type madeUpHost struct {
 	shows map[string]string
 	asked int
 	waits string
+	// project is one that the staff made by hand.
+	project uuid.UUID
 }
 
 func (m *madeUpHost) CheckDomain(name string) (string, error) {
@@ -69,6 +71,7 @@ func (m *madeUpHost) MakeOrdered(ctx context.Context, tx pgx.Tx, _ *db.Queries, 
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.fails != nil {
+		out.Project = m.project
 		return out, m.fails
 	}
 	m.made = append(m.made, o)

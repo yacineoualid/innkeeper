@@ -121,6 +121,7 @@ func (s *Service) MakeOrdered(ctx context.Context, tx pgx.Tx, q *db.Queries, o O
 	}
 	place := rows[i]
 	if place.ProjectID != nil {
+		out.Project = *place.ProjectID
 		return out, ErrNoPlace
 	}
 	name, err := orderedName(ctx, q, o.Domain)

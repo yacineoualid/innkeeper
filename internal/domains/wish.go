@@ -101,11 +101,14 @@ type Wanted struct {
 	Holder        *domainv1.Holder
 	Project, Site *uuid.UUID
 	NameServers   []string
+	// Voucher says that the voucher of the order is for the domain, and not for the hosting.
+	Voucher bool
 }
 
 // Want finds a domain that somebody asks about, and says whether they can have it. An error for
-// them is a *OrderError.
-func (s *Service) Want(ctx context.Context, q *db.Queries, staff bool, name string) (Wanted, error) {
+// them is a *OrderError. If a registrar has to be asked, may is called first, and what it returns is
+// the error.
+func (s *Service) Want(ctx context.Context, q *db.Queries, staff bool, name string, may func() error) (Wanted, error) {
 	name = strings.ToLower(strings.TrimSpace(name))
 	all, err := s.Sold(ctx, q, staff)
 	if err != nil {
@@ -128,6 +131,11 @@ func (s *Service) Want(ctx context.Context, q *db.Queries, staff bool, name stri
 	} else if !store.IsNotFound(err) {
 		return out, err
 	}
+	if _, known := s.found.get(foundKey(out.Sold, before), s.now()); !known {
+		if err := may(); err != nil {
+			return out, err
+		}
+	}
 	switch s.Free(ctx, before, []Sold{out.Sold})[0] {
 	case registrar.IsFree:
 		return out, nil
@@ -147,8 +155,18 @@ func (s *Service) Check(ctx context.Context, q *db.Queries, customer uuid.UUID, 
 	} else if n >= maxUnpaid {
 		return want, fault(PayFirst)
 	}
+	want, err := s.CheckHolder(want, w.Holder, language)
+	if err != nil {
+		return want, err
+	}
+	return s.where(ctx, customer, w, want)
+}
+
+// CheckHolder looks at whose a domain is to be: whether all is there, and whether its registrar takes
+// it. An error for them is a *OrderError.
+func (s *Service) CheckHolder(want Wanted, holder *domainv1.Holder, language string) (Wanted, error) {
 	var err error
-	if want.Holder, err = cleanHolder(w.Holder); err != nil {
+	if want.Holder, err = cleanHolder(holder); err != nil {
 		return want, err
 	}
 	c, err := s.registrarOf(want.Sold.Registrar)
@@ -158,10 +176,8 @@ func (s *Service) Check(ctx context.Context, q *db.Queries, customer uuid.UUID, 
 	switch err := c.Fits(holderFor(want.Holder, language), want.Sold.Ending.Name); {
 	case errors.Is(err, registrar.ErrRefused):
 		return want, &OrderError{Kind: Refused, Text: because(err)}
-	case err != nil:
-		return want, err
 	}
-	return s.where(ctx, customer, w, want)
+	return want, err
 }
 
 // because is what stands behind an error's own words.
@@ -334,16 +350,22 @@ func (s *Service) Keep(ctx context.Context, q *db.Queries, order, price uuid.UUI
 		servers = []string{}
 	}
 	return q.InsertOrderDomain(ctx, db.InsertOrderDomainParams{
-		OrderID: order, Name: w.Name, PriceID: price, RegistrarID: w.Sold.Registrar.ID, Holder: holder, ProjectID: w.Project, SiteID: w.Site, NameServers: servers,
+		OrderID: order, Name: w.Name, PriceID: price, RegistrarID: w.Sold.Registrar.ID, Holder: holder, ProjectID: w.Project, SiteID: w.Site, NameServers: servers, Voucher: w.Voucher,
 	})
 }
 
-// Start begins to register the domain of an order that is accepted. It is a *OrderError if somebody
-// here was faster.
-func (s *Service) Start(ctx context.Context, q *db.Queries, order, customer, subscription uuid.UUID, now time.Time) error {
+// Start begins to register the domain of an order that is accepted. One that goes to a site which is
+// yet to be made waits for Place. If somebody here was faster, it is a *OrderError, or, if the order
+// is paid already, its money goes back at its turn.
+func (s *Service) Start(ctx context.Context, q *db.Queries, order, customer, subscription uuid.UUID, paid bool, now time.Time) error {
 	d, err := q.InsertDomain(ctx, db.InsertDomainParams{OrderID: order, CustomerID: customer, SubscriptionID: subscription, Now: now})
-	if store.IsUniqueViolation(err) {
-		return fault(Taken)
+	if store.IsNotFound(err) {
+		if !paid {
+			return fault(Taken)
+		}
+		// By then, the payment is in the books.
+		_, err = q.InsertDomainBack(ctx, db.InsertDomainBackParams{OrderID: order, CustomerID: customer, SubscriptionID: subscription, Now: now, NextAt: now.Add(askSoon)})
+		return err
 	}
 	if err != nil {
 		return err
@@ -352,4 +374,17 @@ func (s *Service) Start(ctx context.Context, q *db.Queries, order, customer, sub
 		s.found.drop(d.RegistrarID.String() + " " + label + "." + ending)
 	}
 	return nil
+}
+
+// Place says to which project the domain of an order leads, now that it is there, and to which of its
+// sites, or nil for none. Wake has it registered at once.
+func (s *Service) Place(ctx context.Context, q *db.Queries, order, project uuid.UUID, site *uuid.UUID, wordPress bool, now time.Time) error {
+	_, err := q.PlaceDomain(ctx, db.PlaceDomainParams{OrderID: order, ProjectID: &project, SiteID: site, Moves: wordPress && site != nil, Now: now})
+	return err
+}
+
+// NoPlace is about the domain of an order whose site is not made any more. Its money goes back.
+func (s *Service) NoPlace(ctx context.Context, q *db.Queries, order uuid.UUID, now time.Time) error {
+	_, err := q.DomainWithoutPlace(ctx, db.DomainWithoutPlaceParams{OrderID: order, Now: now})
+	return err
 }
