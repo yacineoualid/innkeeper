@@ -365,6 +365,13 @@ func (s *Service) lookAtDispute(ctx context.Context, service pay.Service, p db.P
 		if err := q.SaveDispute(ctx, set); err != nil {
 			return err
 		}
+		if d.State == pay.DisputeLost {
+			// The bill is late as of now. If it was late before, it goes on from there, unless
+			// that was long ago.
+			if err := q.ForgetOldLetters(ctx, db.ForgetOldLettersParams{InvoiceID: a.InvoiceID, Before: now.AddDate(0, 0, -lettersCount)}); err != nil {
+				return err
+			}
+		}
 		over := d.State == pay.DisputeWon || d.State == pay.DisputeLost
 		wasOver := was.State == string(pay.DisputeWon) || was.State == string(pay.DisputeLost)
 		var action string

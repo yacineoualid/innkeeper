@@ -1,0 +1,583 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package billing
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strconv"
+	"strings"
+	"time"
+
+	"connectrpc.com/connect/v2"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"google.golang.org/protobuf/types/known/timestamppb"
+
+	billingv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/billing/v1"
+	"github.com/yacineoualid/innkeeper/internal/audit"
+	"github.com/yacineoualid/innkeeper/internal/billing/unpaid"
+	"github.com/yacineoualid/innkeeper/internal/pay"
+	"github.com/yacineoualid/innkeeper/internal/sales/form"
+	"github.com/yacineoualid/innkeeper/internal/sales/period"
+	"github.com/yacineoualid/innkeeper/internal/store"
+	"github.com/yacineoualid/innkeeper/internal/store/db"
+)
+
+// When somebody does not pay (ADR-0050): which bills are late, and the letters about them.
+
+const (
+	// lettersFrom is the hour from which letters go out, where the seller is. Money is taken
+	// before that, so that they know what came of it.
+	lettersFrom = 9
+	// lettersCount is how many days letters count, if the bill was paid meanwhile and the
+	// bank took the money back.
+	lettersCount = 60
+	mostFirst    = 60
+	mostMoreTime = 366
+	mostLate     = 500
+	maxLateNote  = 300
+)
+
+var (
+	errNotLate   = connect.NewError(connect.CodeFailedPrecondition, "this bill is not late: it is paid, or there is still time")
+	errNoLetters = connect.NewError(connect.CodeFailedPrecondition, "letters need an email relay: add one in the settings first")
+	errToldToday = connect.NewError(connect.CodeFailedPrecondition, "they were written to about this bill today: try again tomorrow")
+
+	// letterSteps are the letters, by their names in the database.
+	letterSteps = map[string]billingv1.LateStep{
+		"first": billingv1.LateStep_LATE_STEP_FIRST_LETTER, "second": billingv1.LateStep_LATE_STEP_SECOND_LETTER, "last": billingv1.LateStep_LATE_STEP_LAST_LETTER,
+	}
+	letterNames = map[unpaid.Step]string{unpaid.First: "first", unpaid.Second: "second", unpaid.Last: "last"}
+	waits       = map[billingv1.LateWait]*connect.Error{
+		billingv1.LateWait_LATE_WAIT_MOVING:    connect.NewError(connect.CodeFailedPrecondition, "the money for this bill is on its way"),
+		billingv1.LateWait_LATE_WAIT_DISPUTED:  connect.NewError(connect.CodeFailedPrecondition, "the customer has their bank look at a payment for this bill: answer the bank first"),
+		billingv1.LateWait_LATE_WAIT_MORE_TIME: connect.NewError(connect.CodeFailedPrecondition, "you gave them more time for this bill: take that back first"),
+		billingv1.LateWait_LATE_WAIT_LEFT_OUT:  connect.NewError(connect.CodeFailedPrecondition, "you leave this customer out: take that back first"),
+	}
+)
+
+// late is a bill that is not paid in time, and what comes next.
+type late struct {
+	db.LateBillsRow
+	step unpaid.Step
+	on   time.Time
+	wait billingv1.LateWait
+}
+
+// lateBills returns the bills that are late today, of all customers, of one, or one of them.
+// If letters are off, it is as if they were turned on today.
+func (set settings) lateBills(ctx context.Context, q *db.Queries, customer, invoice *uuid.UUID, today time.Time) ([]late, error) {
+	rows, err := q.LateBills(ctx, db.LateBillsParams{Today: today, CustomerID: customer, InvoiceID: invoice})
+	if err != nil {
+		return nil, err
+	}
+	rules := unpaid.Rules{From: today, First: set.firstLetter}
+	if set.lateFrom != nil {
+		rules.From = *set.lateFrom
+	}
+	out := make([]late, len(rows))
+	for i, r := range rows {
+		b := unpaid.Bill{Due: r.DueOn, More: r.MoreUntil, First: r.FirstOn, Second: r.SecondOn, Last: r.LastOn, Told: r.ToldOn}
+		if r.LostAt.Unix() > 0 {
+			lost := period.DayIn(set.place, r.LostAt)
+			b.Lost = &lost
+		}
+		l := late{LateBillsRow: r}
+		l.step, l.on = rules.Next(b)
+		switch {
+		case r.LeftOut:
+			l.wait = billingv1.LateWait_LATE_WAIT_LEFT_OUT
+		case r.Moving:
+			l.wait = billingv1.LateWait_LATE_WAIT_MOVING
+		case r.Disputed:
+			l.wait = billingv1.LateWait_LATE_WAIT_DISPUTED
+		case r.MoreUntil != nil && !r.MoreUntil.Before(today):
+			l.wait = billingv1.LateWait_LATE_WAIT_MORE_TIME
+		}
+		out[i] = l
+	}
+	return out, nil
+}
+
+// remindLate writes to customers whose bills are late, and to the staff about those for which
+// nothing more happens by itself. One with whom it fails does not keep the others from it.
+func (s *Service) remindLate(ctx context.Context) error {
+	q, now := s.store.Queries(), s.now()
+	seller, set, err := s.sellerNow(ctx, q, now)
+	if c := connect.CodeOf(err); err != nil && (c == connect.CodeFailedPrecondition || c == connect.CodeNotFound) {
+		return nil // nothing is sold here
+	}
+	if err != nil || set.lateFrom == nil || now.In(set.place).Hour() < lettersFrom {
+		return err
+	}
+	if ok, err := s.cfg.Emails(ctx, q); err != nil || !ok {
+		return err // the days begin once somebody can be written to
+	}
+	today := dayOf(set, seller, now)
+	all, err := set.lateBills(ctx, q, nil, nil, today)
+	if err != nil {
+		return err
+	}
+	var failed []error
+	var over, nobody []late
+	for _, l := range all {
+		if l.wait != billingv1.LateWait_LATE_WAIT_UNSPECIFIED || l.on.After(today) {
+			continue
+		}
+		if l.step == unpaid.None {
+			if l.GaveUpAt == nil {
+				over = append(over, l)
+			}
+			continue
+		}
+		err := s.writeLate(ctx, l.CustomerID, l.ID, nil)
+		switch {
+		case errors.Is(err, errNobody):
+			if l.Problem != errNobody.Message() {
+				nobody = append(nobody, l)
+			}
+		case errors.Is(err, errNotLate), errors.Is(err, errToldToday):
+			// somebody was faster
+		case ctx.Err() != nil:
+			return ctx.Err()
+		case err != nil:
+			failed = append(failed, fmt.Errorf("the bill %s: %w", l.Number, err))
+		}
+	}
+	return errors.Join(append(failed, s.tellLate(ctx, over, nobody))...)
+}
+
+// writeLate has the next letter about a bill sent. by is nil for Innkeeper itself, which only
+// sends what is due.
+func (s *Service) writeLate(ctx context.Context, customer, invoice uuid.UUID, by *form.Caller) error {
+	nobody := false
+	err := s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
+		org, err := lock(ctx, q, customer)
+		if err != nil {
+			return err
+		}
+		now := s.now()
+		seller, set, err := s.sellerNow(ctx, q, now)
+		if err != nil {
+			return err
+		}
+		today := dayOf(set, seller, now)
+		found, err := set.lateBills(ctx, q, &customer, &invoice, today)
+		if err != nil {
+			return err
+		}
+		if len(found) == 0 {
+			return errNotLate
+		}
+		l := found[0]
+		if why := waits[l.wait]; why != nil {
+			return why
+		}
+		if l.ToldOn != nil && !l.ToldOn.Before(today) && l.Problem == "" {
+			return errToldToday
+		}
+		if by == nil && (set.lateFrom == nil || l.step == unpaid.None || l.on.After(today)) {
+			return errNotLate
+		}
+		step := l.step
+		if step == unpaid.None {
+			step = unpaid.Last // the staff want it said once more
+		}
+		i, err := q.LockInvoice(ctx, db.LockInvoiceParams{ID: invoice, CustomerID: customer})
+		if err != nil {
+			return err
+		}
+		if err := s.send(ctx, tx, q, i, letterNames[step], now); errors.Is(err, errNobody) {
+			nobody = true
+			return q.CouldNotTell(ctx, db.CouldNotTellParams{InvoiceID: invoice, Today: today, Problem: errNobody.Message()})
+		} else if err != nil {
+			return err
+		}
+		if err := q.ToldAbout(ctx, db.ToldAboutParams{InvoiceID: invoice, Today: today}); err != nil {
+			return err
+		}
+		details := map[string]string{"customer": org.Name, "number": l.Number, "letter": letterNames[step], "amount": amount(l.Owed, l.Currency).String()}
+		if by != nil {
+			return by.Record(ctx, q, audit.ActionLateLetter, "invoice", invoice, now, details)
+		}
+		_, err = audit.Append(ctx, q, now, audit.Event{Action: audit.ActionLateLetter, TargetType: "invoice", TargetID: invoice.String(), Details: details})
+		return err
+	})
+	if err == nil && nobody {
+		return errNobody
+	}
+	return err
+}
+
+// letterNeeded reports whether a letter that was asked for is still to go out. If not, it
+// writes down why.
+func (s *Service) letterNeeded(ctx context.Context, q *db.Queries, row db.InvoiceEmail) (bool, error) {
+	newer, err := q.NewerLetter(ctx, row.ID)
+	if err != nil {
+		return false, err
+	}
+	why := "It was asked for again since."
+	if !newer {
+		now := s.now()
+		seller, set, err := s.sellerNow(ctx, q, now)
+		if err != nil {
+			return false, err
+		}
+		found, err := set.lateBills(ctx, q, nil, &row.InvoiceID, dayOf(set, seller, now))
+		if err != nil {
+			return false, err
+		}
+		if len(found) == 1 && found[0].wait == billingv1.LateWait_LATE_WAIT_UNSPECIFIED {
+			return true, nil
+		}
+		why = "It was not needed any more when it was to go out."
+	}
+	return false, q.SetInvoiceEmail(ctx, db.SetInvoiceEmailParams{ID: row.ID, Problem: why})
+}
+
+// letterSent writes down that a letter went out. The next step counts from this day.
+func (s *Service) letterSent(ctx context.Context, row db.InvoiceEmail) error {
+	q, now := s.store.Queries(), s.now()
+	seller, set, err := s.sellerNow(ctx, q, now)
+	if err != nil {
+		return err
+	}
+	return q.LetterSent(ctx, db.LetterSentParams{InvoiceID: row.InvoiceID, Letter: row.Letter, Today: dayOf(set, seller, now)})
+}
+
+// tellLate writes to the staff about bills for which all letters went out, and about customers
+// to whom nobody can write.
+func (s *Service) tellLate(ctx context.Context, over, nobody []late) error {
+	if len(over)+len(nobody) == 0 {
+		return nil
+	}
+	return s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
+		var b strings.Builder
+		list := func(before string, all []late) {
+			if len(all) == 0 {
+				return
+			}
+			b.WriteString(before + "\n\n")
+			for i, l := range all {
+				if i == 20 {
+					b.WriteString("- and " + strconv.Itoa(len(all)-i) + " more\n")
+					break
+				}
+				b.WriteString("- " + l.CustomerName + ": " + amount(l.Owed, l.Currency).String() + " for " + l.Number + "\n")
+			}
+			b.WriteString("\n")
+		}
+		list("Three letters went out about these bills, and they are still not paid. Nothing more happens by itself:", over)
+		list("These bills are late, and nobody can be written to. Enter an email address in the customer's billing details, or call them:", nobody)
+		b.WriteString(s.cfg.PublicURL + "/console/sales/not-paid\n")
+		if err := s.tell(ctx, tx, q, "Innkeeper: bills that are not paid", b.String()); err != nil {
+			return err
+		}
+		ids := make([]uuid.UUID, len(over))
+		for i, l := range over {
+			ids[i] = l.ID
+		}
+		now := s.now()
+		return q.GaveUpOn(ctx, db.GaveUpOnParams{InvoiceIds: ids, Now: &now})
+	})
+}
+
+// takeable are the bills of a customer that are late, and would be taken with a new way to
+// pay: not those for which money is on its way or a bank is asked.
+func (s *Service) takeable(ctx context.Context, q *db.Queries, customer uuid.UUID) ([]db.LateBillsRow, error) {
+	now := s.now()
+	seller, set, err := s.sellerNow(ctx, q, now)
+	if err != nil || !set.automatic {
+		return nil, err
+	}
+	all, err := set.lateBills(ctx, q, &customer, nil, dayOf(set, seller, now))
+	if err != nil {
+		return nil, err
+	}
+	var out []db.LateBillsRow
+	for _, l := range all {
+		if !l.Moving && !l.Disputed && l.LostAt.Unix() <= 0 {
+			out = append(out, l.LateBillsRow)
+		}
+	}
+	return out, nil
+}
+
+// takeLate has what is late paid with a way that a customer has just had kept, as they agreed.
+func (s *Service) takeLate(ctx context.Context, customer uuid.UUID) error {
+	bills, err := s.takeable(ctx, s.store.Queries(), customer)
+	if err != nil {
+		return err
+	}
+	var failed []error
+	for _, b := range bills {
+		a, err := s.take(ctx, customer, b.ID, true)
+		if err == nil {
+			err = s.carryOut(ctx, a)
+		}
+		var known *connect.Error
+		if err != nil && !errors.Is(err, pay.ErrLater) && !errors.As(err, &known) {
+			failed = append(failed, err)
+		}
+	}
+	return errors.Join(failed...)
+}
+
+func dayMessage(t *time.Time) *timestamppb.Timestamp {
+	if t == nil {
+		return nil
+	}
+	return timestamppb.New(*t)
+}
+
+// message is a late bill for the staff.
+func (l late) message(set settings, tried map[uuid.UUID]db.TriesOfRow, today time.Time) *billingv1.LateBill {
+	out := &billingv1.LateBill{
+		CustomerId: l.CustomerID.String(), CustomerName: l.CustomerName, InvoiceId: l.ID.String(), Number: l.Number, Owed: units(l.Owed, l.Currency),
+		DueOn: timestamppb.New(l.DueOn), Wait: l.wait, MoreUntil: dayMessage(l.MoreUntil), MoreWhy: l.MoreWhy, Problem: l.Problem,
+	}
+	for _, sent := range []struct {
+		name string
+		on   *time.Time
+	}{{"first", l.FirstOn}, {"second", l.SecondOn}, {"last", l.LastOn}} {
+		if sent.on != nil {
+			out.Letters = append(out.Letters, &billingv1.LateLetter{Letter: letterSteps[sent.name], SentOn: timestamppb.New(*sent.on)})
+		}
+	}
+	if name := letterNames[l.step]; name != "" && l.wait == billingv1.LateWait_LATE_WAIT_UNSPECIFIED {
+		on := l.on
+		if on.Before(today) {
+			on = today
+		}
+		out.Next, out.NextOn = letterSteps[name], timestamppb.New(on)
+	}
+	if t, ok := tried[l.ID]; ok {
+		out.Tries, out.Refusal = uint32(t.Tries), t.Refusal //nolint:gosec // a count
+		if on, more := set.tryAgain(t); more && set.automatic && !l.Moving && !l.Disputed {
+			if on.Before(today) {
+				on = today
+			}
+			out.TryOn = timestamppb.New(on)
+		}
+	}
+	return out
+}
+
+// ListLate implements the LateService.
+func (s *Service) ListLate(ctx context.Context, req *billingv1.ListLateRequest) (*billingv1.ListLateResponse, error) {
+	var customer *uuid.UUID
+	if req.GetCustomerId() != "" {
+		id, err := uuid.Parse(req.GetCustomerId())
+		if err != nil {
+			return nil, errNoCustomer
+		}
+		customer = &id
+	}
+	q, now := s.store.Queries(), s.now()
+	out := &billingv1.ListLateResponse{}
+	err := func() error {
+		if err := form.Open(ctx, q); err != nil {
+			return err
+		}
+		seller, set, err := s.sellerNow(ctx, q, now)
+		if err != nil {
+			return err
+		}
+		out.Rules = &billingv1.LateRules{On: set.lateFrom != nil, FirstLetterDays: uint32(set.firstLetter), Since: dayMessage(set.lateFrom)} //nolint:gosec // up to 60
+		if out.Emails, err = s.cfg.Emails(ctx, q); err != nil {
+			return err
+		}
+		today := dayOf(set, seller, now)
+		all, err := set.lateBills(ctx, q, customer, nil, today)
+		if err != nil {
+			return err
+		}
+		if out.More = len(all) > mostLate; out.More {
+			all = all[:mostLate]
+		}
+		ids := make([]uuid.UUID, len(all))
+		for i, l := range all {
+			ids[i] = l.ID
+		}
+		rows, err := q.TriesOf(ctx, ids)
+		if err != nil {
+			return err
+		}
+		tried := map[uuid.UUID]db.TriesOfRow{}
+		for _, t := range rows {
+			tried[t.InvoiceID] = t
+		}
+		for _, l := range all {
+			out.Bills = append(out.Bills, l.message(set, tried, today))
+		}
+		without, err := q.ListLeftOut(ctx, customer)
+		if err != nil {
+			return err
+		}
+		for _, l := range without {
+			out.LeftOut = append(out.LeftOut, &billingv1.LeftOut{CustomerId: l.CustomerID.String(), CustomerName: l.CustomerName, Why: l.Why, At: timestamppb.New(l.At)})
+		}
+		return nil
+	}()
+	if err != nil {
+		return nil, s.fail(ctx, "list what is late", err)
+	}
+	return out, nil
+}
+
+// SaveLateRules implements the LateService.
+func (s *Service) SaveLateRules(ctx context.Context, req *billingv1.SaveLateRulesRequest) (*billingv1.SaveLateRulesResponse, error) {
+	by, err := form.CallerOf(ctx)
+	if err != nil {
+		return nil, err
+	}
+	rules := req.GetRules()
+	if n := rules.GetFirstLetterDays(); n < 1 || n > mostFirst {
+		return nil, form.Invalid("the first letter goes out 1 to %d days after a bill was due", mostFirst)
+	}
+	now := s.now()
+	err = s.store.Tx(ctx, func(q *db.Queries) error {
+		if err := form.KeepOpen(ctx, q); err != nil {
+			return err
+		}
+		seller, set, err := s.sellerNow(ctx, q, now)
+		if err != nil {
+			return err
+		}
+		save := db.SaveLateRulesParams{SellerID: seller.ID, DueDays: usualDueDays, FirstLetter: int32(rules.GetFirstLetterDays()), Now: now} //nolint:gosec // looked at above
+		if rules.GetOn() {
+			if ok, err := s.cfg.Emails(ctx, q); err != nil {
+				return err
+			} else if !ok {
+				return errNoLetters
+			}
+			// After a backup, some of what looks late was paid already.
+			if r, err := gateway(ctx, q); err == nil && r.PaymentService.MissedSince != nil {
+				return errMissed
+			} else if err != nil && !errors.Is(err, errNoGateway) {
+				return err
+			}
+			today := dayOf(set, seller, now)
+			save.LateFrom = &today
+		}
+		if err := q.SaveLateRules(ctx, save); err != nil {
+			return err
+		}
+		return by.Record(ctx, q, audit.ActionLateRules, "seller", seller.ID, now, map[string]string{"on": strconv.FormatBool(rules.GetOn()), "first_letter_days": strconv.Itoa(int(rules.GetFirstLetterDays()))})
+	})
+	if err != nil {
+		return nil, s.fail(ctx, "save what happens to late bills", err)
+	}
+	s.Wake()
+	return &billingv1.SaveLateRulesResponse{}, nil
+}
+
+// GiveMoreTime implements the LateService.
+func (s *Service) GiveMoreTime(ctx context.Context, req *billingv1.GiveMoreTimeRequest) (*billingv1.GiveMoreTimeResponse, error) {
+	by, err := form.CallerOf(ctx)
+	if err != nil {
+		return nil, err
+	}
+	customer, id, err := ids(req.GetCustomerId(), req.GetInvoiceId(), errNoInvoice)
+	if err != nil {
+		return nil, err
+	}
+	why, err := form.Line("why they get more time", req.GetWhy(), 0, maxLateNote)
+	if err != nil {
+		return nil, err
+	}
+	now := s.now()
+	err = s.store.Tx(ctx, func(q *db.Queries) error {
+		org, err := lock(ctx, q, customer)
+		if err != nil {
+			return err
+		}
+		seller, set, err := s.sellerNow(ctx, q, now)
+		if err != nil {
+			return err
+		}
+		i, err := q.LockInvoice(ctx, db.LockInvoiceParams{ID: id, CustomerID: customer})
+		if store.IsNotFound(err) || err == nil && (i.Number == nil || i.Kind != kindInvoice) {
+			return errNoInvoice
+		}
+		if err != nil {
+			return err
+		}
+		if owed, err := owedFor(ctx, q, id); err != nil {
+			return err
+		} else if owed <= 0 {
+			return errNothingOwed
+		}
+		today, give := dayOf(set, seller, now), db.GiveMoreTimeParams{InvoiceID: id, By: by.User}
+		details := map[string]string{"customer": org.Name, "number": *i.Number, "until": "", "why": why}
+		if req.GetUntil() != nil {
+			until := period.DayIn(time.UTC, req.GetUntil().AsTime())
+			if until.Before(today) || until.After(today.AddDate(0, 0, mostMoreTime)) {
+				return form.Invalid("choose a day from today on, within a year")
+			}
+			give.Until, give.Why = &until, why
+			details["until"] = until.Format(time.DateOnly)
+		}
+		if err := q.GiveMoreTime(ctx, give); err != nil {
+			return err
+		}
+		return by.Record(ctx, q, audit.ActionMoreTime, "invoice", id, now, details)
+	})
+	if err != nil {
+		return nil, s.fail(ctx, "give more time for a bill", err)
+	}
+	return &billingv1.GiveMoreTimeResponse{}, nil
+}
+
+// RemindNow implements the LateService.
+func (s *Service) RemindNow(ctx context.Context, req *billingv1.RemindNowRequest) (*billingv1.RemindNowResponse, error) {
+	by, err := form.CallerOf(ctx)
+	if err != nil {
+		return nil, err
+	}
+	customer, id, err := ids(req.GetCustomerId(), req.GetInvoiceId(), errNoInvoice)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.writeLate(ctx, customer, id, &by); err != nil {
+		return nil, s.fail(ctx, "write about a late bill", err)
+	}
+	return &billingv1.RemindNowResponse{}, nil
+}
+
+// LeaveOut implements the LateService.
+func (s *Service) LeaveOut(ctx context.Context, req *billingv1.LeaveOutRequest) (*billingv1.LeaveOutResponse, error) {
+	by, err := form.CallerOf(ctx)
+	if err != nil {
+		return nil, err
+	}
+	customer, err := uuid.Parse(req.GetCustomerId())
+	if err != nil {
+		return nil, errNoCustomer
+	}
+	why, err := form.Line("why they are left out", req.GetWhy(), 0, maxLateNote)
+	if err != nil {
+		return nil, err
+	}
+	now := s.now()
+	err = s.store.Tx(ctx, func(q *db.Queries) error {
+		org, err := lock(ctx, q, customer)
+		if err != nil {
+			return err
+		}
+		if why == "" {
+			if n, err := q.TakeIn(ctx, customer); err != nil || n == 0 {
+				return err
+			}
+		} else if err := q.LeaveOut(ctx, db.LeaveOutParams{CustomerID: customer, Why: why, Now: now, By: by.User}); err != nil {
+			return err
+		}
+		return by.Record(ctx, q, audit.ActionLeftOut, "customer", customer, now, map[string]string{"customer": org.Name, "left_out": strconv.FormatBool(why != ""), "why": why})
+	})
+	if err != nil {
+		return nil, s.fail(ctx, "leave a customer out", err)
+	}
+	return &billingv1.LeaveOutResponse{}, nil
+}

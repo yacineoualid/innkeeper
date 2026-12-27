@@ -86,6 +86,8 @@ UPDATE payment_attempts SET state = @state, moving_since = CASE WHEN @state = 'm
     movement_id = sqlc.narg('movement_id'), problem = @problem, looked_at = @now, charge_id = coalesce(sqlc.narg('charge_id'), charge_id),
     -- What Innkeeper does by itself is done once there is an answer.
     taken_at = CASE WHEN by_itself AND taken_at IS NULL AND (@state NOT IN ('new', 'open') OR @refusal_code <> '') THEN @now ELSE taken_at END,
+    -- A debit that was on its way can still fail.
+    taken_result = CASE WHEN by_itself AND (taken_at IS NULL OR taken_result = 'moving') AND (@state NOT IN ('new', 'open') OR @refusal_code <> '') THEN coalesce(nullif(@refusal_next, ''), @state) ELSE taken_result END,
     finished_at = CASE WHEN @state IN ('paid', 'cancelled', 'odd') THEN @now END
 WHERE id = @id;
 
@@ -172,7 +174,7 @@ SELECT * FROM keep_links WHERE token = @token;
 SELECT * FROM keep_links WHERE token = @token FOR UPDATE;
 
 -- name: BeginKeepLink :exec
-UPDATE keep_links SET setup_id = @setup_id::text, agreed_text = @agreed_text, agreed_at = @now::timestamptz, agreed_ip = sqlc.narg('ip')::inet WHERE token = @token AND done_at IS NULL;
+UPDATE keep_links SET setup_id = @setup_id::text, agreed_text = @agreed_text, agreed_at = @now::timestamptz, agreed_ip = sqlc.narg('ip')::inet, late_too = @late_too WHERE token = @token AND done_at IS NULL;
 
 -- name: FinishKeepLink :exec
 UPDATE keep_links SET done_at = @now::timestamptz WHERE token = @token;
@@ -186,21 +188,23 @@ DELETE FROM keep_links WHERE expires_at < @before::timestamptz;
 
 -- name: BillsToTake :many
 -- Bills that are due, of customers who keep a way to pay that was there when they were not due
--- yet, and that it did not try by itself.
-SELECT i.id, w.customer_id::uuid AS customer_id FROM invoices i JOIN ways_to_pay w ON w.customer_id = i.customer_id AND w.service_id = @service_id AND w.removed_at IS NULL
+-- yet. A bill for which something went wrong comes again if that can help: whether it is time
+-- for it, the caller says.
+SELECT i.id, w.customer_id::uuid AS customer_id, t.tries, t.first_at FROM invoices i JOIN ways_to_pay w ON w.customer_id = i.customer_id AND w.service_id = @service_id AND w.removed_at IS NULL
+CROSS JOIN LATERAL (
+    SELECT count(*)::integer AS tries, coalesce(min(a.taken_at), 'epoch')::timestamptz AS first_at, coalesce((array_agg(a.taken_result ORDER BY a.created_at DESC))[1], '')::text AS result
+    FROM payment_attempts a WHERE a.invoice_id = i.id AND a.way_id = w.id AND a.taken_result NOT IN ('', 'cancelled')) t
 WHERE i.kind = 'invoice' AND i.number IS NOT NULL AND i.due_on BETWEEN w.agreed_on AND @today::date
     AND coalesce((SELECT sum(e.amount) FROM ledger_entries e WHERE e.invoice_id = i.id), 0) > 0
-    AND NOT EXISTS (SELECT 1 FROM payment_attempts a WHERE a.invoice_id = i.id AND (a.way_id = w.id OR a.state = 'moving'))
+    AND NOT EXISTS (SELECT 1 FROM payment_attempts a WHERE a.invoice_id = i.id AND a.state = 'moving')
+    -- Direct debits are not sent in again: the terms of the service do not allow it.
+    AND (t.tries = 0 OR t.result = 'again' AND w.kind IN ('card', 'link'))
     -- Whoever took the money for it back through their bank is not charged for it by itself.
     AND NOT EXISTS (SELECT 1 FROM gateway_disputes d JOIN payment_attempts a ON a.id = d.attempt_id WHERE a.invoice_id = i.id)
 ORDER BY i.due_on, i.issued_at, i.id LIMIT 1000;
 
 -- name: AttemptsToTake :many
 SELECT * FROM payment_attempts WHERE service_id = @service_id AND by_itself AND taken_at IS NULL AND finished_at IS NULL ORDER BY created_at LIMIT 1000;
-
--- name: TriedWith :one
--- Whether Innkeeper tried by itself to pay a bill with a way.
-SELECT EXISTS (SELECT 1 FROM payment_attempts WHERE invoice_id = @invoice_id AND way_id = @way_id::uuid)::boolean;
 
 -- name: AttemptOfCharge :one
 SELECT * FROM payment_attempts WHERE service_id = @service_id AND charge_id = @charge_id::text ORDER BY created_at DESC LIMIT 1;
@@ -239,10 +243,11 @@ SELECT * FROM gateway_refunds WHERE service_id = @service_id AND state = 'new' O
 SELECT * FROM gateway_disputes WHERE service_id = @service_id AND dispute_id = @dispute_id;
 
 -- name: SaveDispute :exec
-INSERT INTO gateway_disputes (service_id, dispute_id, attempt_id, currency, amount, reason, state, answer_by, taken_id, returned_id, opened_at, updated_at)
-VALUES (@service_id, @dispute_id, @attempt_id, @currency, @amount, @reason, @state, sqlc.narg('answer_by'), sqlc.narg('taken_id'), sqlc.narg('returned_id'), @opened_at, @now)
+INSERT INTO gateway_disputes (service_id, dispute_id, attempt_id, currency, amount, reason, state, answer_by, taken_id, returned_id, opened_at, updated_at, closed_at)
+VALUES (@service_id, @dispute_id, @attempt_id, @currency, @amount, @reason, @state, sqlc.narg('answer_by'), sqlc.narg('taken_id'), sqlc.narg('returned_id'), @opened_at, @now,
+    CASE WHEN @state IN ('won', 'lost') THEN @now::timestamptz END)
 ON CONFLICT (service_id, dispute_id) DO UPDATE SET amount = @amount, reason = @reason, state = @state, answer_by = sqlc.narg('answer_by'), taken_id = sqlc.narg('taken_id'),
-    returned_id = sqlc.narg('returned_id'), updated_at = @now;
+    returned_id = sqlc.narg('returned_id'), updated_at = @now, closed_at = CASE WHEN @state IN ('won', 'lost') THEN coalesce(gateway_disputes.closed_at, @now::timestamptz) END;
 
 -- name: ListDisputes :many
 -- Those that go on first, by the day until which one can answer, and then the last ones.

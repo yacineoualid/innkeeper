@@ -34,7 +34,7 @@ Until 1.0, there is no promise that these stay as they are. The [release notes](
 | **Deploying with Git**: a push that builds and publishes | `git pull` in the project's terminal, then **Build and restart** |
 | **Moving from cPanel** | Copy files and databases by hand |
 | **A second mail server** that takes over when the first is off | Others try again for days, so nothing is lost when a server is off for a night |
-| **Orders, invoices and support** for customers | They come after the hosting. You write down [products and prices](admin/products-and-prices.md), and give them to [customers](admin/customers.md) by hand. [Bills](admin/bills.md) can come [by themselves](admin/renewals.md), and are paid by transfer or [by card](admin/cards.md), also by themselves. There is no shop yet, and nobody reminds those who do not pay |
+| **Orders, invoices and support** for customers | They come after the hosting. You write down [products and prices](admin/products-and-prices.md), and give them to [customers](admin/customers.md) by hand. [Bills](admin/bills.md) can come [by themselves](admin/renewals.md), and are paid by transfer or [by card](admin/cards.md), also by themselves. Those who do not pay get [letters](admin/late-bills.md), and you suspend their projects yourself. There is no shop yet |
 
 **Mail needs a server that may send it.** Its address needs a name that leads back to it, and a hoster who lets port 25 out. New addresses are distrusted for weeks, whatever one does. A [relay](admin/mail.md#through-a-relay) is the way round that.
 

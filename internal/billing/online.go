@@ -493,7 +493,7 @@ func (s *Service) after(ctx context.Context, tx pgx.Tx, q *db.Queries, org db.Or
 			return err
 		}
 	}
-	if a.WayID != nil && a.TakenAt == nil {
+	if a.WayID != nil && (a.TakenAt == nil || a.State == string(pay.Moving) && set.State == string(pay.Open)) {
 		return s.took(ctx, tx, q, a, set, now)
 	}
 	return nil

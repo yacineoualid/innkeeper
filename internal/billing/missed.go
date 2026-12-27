@@ -32,12 +32,15 @@ var (
 )
 
 // Missed writes down that Innkeeper was put back from a copy that somebody made at a time, so
-// that nobody pays twice what was paid since.
+// that nobody pays twice what was paid since, or is written to about it.
 func Missed(ctx context.Context, q *db.Queries, copied time.Time) error {
 	if err := q.MissedPayments(ctx, copied); err != nil {
 		return err
 	}
-	return q.NoteCopy(ctx, db.NoteCopyParams{DueDays: usualDueDays, CopiedAt: copied})
+	if err := q.NoteCopy(ctx, db.NoteCopyParams{DueDays: usualDueDays, CopiedAt: copied}); err != nil {
+		return err
+	}
+	return q.HoldLetters(ctx)
 }
 
 // catchUp asks the service for all that was paid since the copy from which Innkeeper was put

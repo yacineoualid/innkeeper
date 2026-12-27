@@ -237,6 +237,8 @@ type BillingSetting struct {
 	RemindDays   int32
 	RemindShort  bool
 	CopiedAt     *time.Time
+	LateFrom     *time.Time
+	FirstLetter  int32
 }
 
 type Buyer struct {
@@ -441,6 +443,7 @@ type GatewayDispute struct {
 	ReturnedID *uuid.UUID
 	OpenedAt   time.Time
 	UpdatedAt  time.Time
+	ClosedAt   *time.Time
 }
 
 type GatewayEntry struct {
@@ -593,6 +596,7 @@ type InvoiceEmail struct {
 	AskedAt   time.Time
 	SentAt    *time.Time
 	Problem   string
+	Letter    string
 }
 
 type InvoiceLine struct {
@@ -664,6 +668,20 @@ type KeepLink struct {
 	AgreedAt   *time.Time
 	AgreedIp   *netip.Addr
 	DoneAt     *time.Time
+	LateToo    bool
+}
+
+type LateBill struct {
+	InvoiceID uuid.UUID
+	FirstOn   *time.Time
+	SecondOn  *time.Time
+	LastOn    *time.Time
+	ToldOn    *time.Time
+	MoreUntil *time.Time
+	MoreWhy   string
+	MoreBy    *uuid.UUID
+	Problem   string
+	GaveUpAt  *time.Time
 }
 
 type LedgerEntry struct {
@@ -686,6 +704,13 @@ type LedgerMovement struct {
 	CreatedBy  *uuid.UUID
 	Note       string
 	UndoesID   *uuid.UUID
+}
+
+type LeftOut struct {
+	CustomerID uuid.UUID
+	Why        string
+	At         time.Time
+	By         *uuid.UUID
 }
 
 type LostPayment struct {
@@ -917,6 +942,7 @@ type PaymentAttempt struct {
 	WayID       *uuid.UUID
 	TakenAt     *time.Time
 	ChargeID    *string
+	TakenResult string
 }
 
 type PaymentService struct {

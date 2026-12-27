@@ -32,6 +32,7 @@ const (
 	usualDueDays  = 14
 	usualLead     = 14
 	usualRemind   = 45
+	usualFirst    = 3
 	usualDigits   = 4
 	usualInvoices = "INV-{year}-"
 	usualCredits  = "CN-{year}-" //nolint:gosec // credit notes, and no credentials
@@ -62,22 +63,30 @@ type settings struct {
 	// never, and remindShort whether consumers hear twice a year of the rest.
 	remindDays  int
 	remindShort bool
+	// lateFrom is the day from which on customers are written to about bills that are late, nil
+	// for not at all, and firstLetter how many days after a bill was due that begins.
+	lateFrom    *time.Time
+	firstLetter int
 	updated     *time.Time
 	series      map[string]db.InvoiceSeries
+	// place is the time zone in which a day begins.
+	place *time.Location
 }
 
 // readSettings returns what somebody saved, or what is usual. The prefix and the next number
 // that the setup asked for are the beginning.
 func readSettings(ctx context.Context, q *db.Queries, seller db.Seller, now time.Time) (settings, error) {
-	out := settings{dueDays: usualDueDays, language: paper.Usual, lead: usualLead, leaveEarly: true, remindDays: usualRemind, remindShort: true, series: map[string]db.InvoiceSeries{}}
+	out := settings{dueDays: usualDueDays, language: paper.Usual, lead: usualLead, leaveEarly: true, remindDays: usualRemind, remindShort: true, firstLetter: usualFirst, series: map[string]db.InvoiceSeries{}}
 	row, err := q.GetBillingSettings(ctx, seller.ID)
 	if err == nil {
 		out.dueDays, out.footer, out.language, out.zone, out.updated = row.DueDays, row.Footer, row.Language, row.TimeZone, &row.UpdatedAt
 		out.automatic, out.lead, out.restored = row.Automatic, int(row.LeadDays), row.RestoredFrom
 		out.leaveEarly, out.remindDays, out.remindShort = row.LeaveEarly, int(row.RemindDays), row.RemindShort
+		out.lateFrom, out.firstLetter = row.LateFrom, int(row.FirstLetter)
 	} else if !store.IsNotFound(err) {
 		return out, err
 	}
+	out.place = period.Zone(out.zone, seller.Country)
 	saved, err := q.ListInvoiceSeries(ctx, seller.ID)
 	if err != nil {
 		return out, err

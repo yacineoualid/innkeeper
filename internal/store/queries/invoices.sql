@@ -132,7 +132,7 @@ SELECT sqlc.embed(p), i.number::text AS number, i.kind, i.language, i.customer_i
 WHERE p.invoice_id = @invoice_id AND (sqlc.narg('customer_id')::uuid IS NULL OR i.customer_id = sqlc.narg('customer_id'));
 
 -- name: InsertInvoiceEmail :one
-INSERT INTO invoice_emails (invoice_id, address, asked_at) VALUES (@invoice_id, @address, @now) RETURNING id;
+INSERT INTO invoice_emails (invoice_id, address, letter, asked_at) VALUES (@invoice_id, @address, @letter, @now) RETURNING id;
 
 -- name: GetInvoiceEmail :one
 SELECT * FROM invoice_emails WHERE id = @id;
