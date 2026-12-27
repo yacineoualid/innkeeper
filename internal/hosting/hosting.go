@@ -169,6 +169,7 @@ func New(st *store.Store, nodeSvc *nodes.Service, events Publisher, cfg Config, 
 	nodeSvc.OnDeleted(process.Kind, s.processDeleted)
 	nodeSvc.OnDeleted(container.Kind, s.containerAppDeleted)
 	nodeSvc.OnDeleted(zone.Kind, s.zoneDeleted)
+	nodeSvc.OnConnect(s.SyncAccounts)
 	nodeSvc.OnConnect(s.SyncZones)
 	nodeSvc.OnDeleted(post.DomainKind, s.mailDomainDeleted)
 	nodeSvc.OnConnect(s.SyncMail)
@@ -297,6 +298,55 @@ func (s *Service) syncAccount(ctx context.Context, e jobs.Event) error {
 	return nil
 }
 
+// SyncAccounts has a server learn what it was not told about its accounts, as after an update that
+// tells servers more than the one before. It is a nodes.ConnectFunc.
+func (s *Service) SyncAccounts(ctx context.Context, node uuid.UUID) error {
+	accounts, err := s.store.Queries().ProjectsOnNode(ctx, node)
+	if err != nil {
+		return err
+	}
+	for _, a := range accounts {
+		if err := s.tellMore(ctx, node, a.ID); err != nil {
+			return fmt.Errorf("bring the account %s up to date: %w", a.Name, err)
+		}
+	}
+	return nil
+}
+
+func (s *Service) tellMore(ctx context.Context, node, id uuid.UUID) error {
+	return s.store.Tx(ctx, func(q *db.Queries) error {
+		if removed, err := nodes.LockNode(ctx, q, node); err != nil || removed {
+			return err
+		}
+		a, err := q.GetHostingAccount(ctx, id)
+		if err != nil || a.RemovedAt != nil || a.NodeID != node {
+			return err
+		}
+		told, err := q.GetNodeObject(ctx, db.GetNodeObjectParams{NodeID: node, Kind: nodes.KindAccount, ObjectID: id})
+		if store.IsNotFound(err) || err == nil && (told.Deleted || told.Generation < a.Generation) {
+			return nil // an event says it soon
+		}
+		if err != nil {
+			return err
+		}
+		have := &agentv1.DesiredObject{}
+		if err := proto.Unmarshal(told.Spec, have); err != nil {
+			return err
+		}
+		spec, err := accountSpec(ctx, q, a)
+		if err != nil || proto.Equal(have, spec) {
+			return err
+		}
+		generation, err := q.TouchHostingAccount(ctx, db.TouchHostingAccountParams{ID: id, Now: s.cfg.Now()})
+		if err != nil {
+			return err
+		}
+		// The stream that is opening reads it afterwards.
+		_, err = nodes.Put(ctx, q, node, nodes.Object{Kind: nodes.KindAccount, ID: id, Generation: generation, Spec: spec})
+		return err
+	})
+}
+
 func parseID(s string) (uuid.UUID, bool) {
 	id, err := uuid.Parse(s)
 	return id, err == nil
@@ -331,7 +381,7 @@ func accountSpec(ctx context.Context, q *db.Queries, a db.HostingAccount) (*agen
 	n := func(k plans.Kind) uint64 { most, _ := may.Most(k); return most }
 	return &agentv1.DesiredObject{Spec: &agentv1.DesiredObject_Account{Account: &agentv1.AccountSpec{
 		SshKeys: accountSSHKeys(keys),
-		Held:    a.Held, Suspended: a.SuspendedAt != nil, Closely: isNew,
+		Held:    a.Held, Suspended: a.SuspendedAt != nil, Closely: isNew, OfCustomer: a.CustomerID != nil,
 		Name: a.Name,
 		Uid:  uint32(a.Uid), //nolint:gosec // from the reserved range, checked by the database sequence
 		Limits: &agentv1.AccountLimits{

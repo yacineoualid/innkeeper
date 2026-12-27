@@ -172,6 +172,7 @@ const (
 	ActionNodeEnrolled          = "nodes.node_enrolled"
 	ActionNodeRemoved           = "nodes.node_removed"
 	ActionFirewallChanged       = "nodes.firewall_changed"
+	ActionInsideChanged         = "nodes.inside_changed"
 	ActionNodeRestarted         = "nodes.node_restarted"
 	ActionQuotasChanged         = "nodes.quotas_changed"
 	ActionSpamFilterChanged     = "nodes.spam_filter_changed"

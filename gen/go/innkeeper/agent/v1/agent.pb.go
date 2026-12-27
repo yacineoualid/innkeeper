@@ -11324,7 +11324,12 @@ type AccountSpec struct {
 	Suspended bool `protobuf:"varint,6,opt,name=suspended,proto3" json:"suspended,omitempty"`
 	// Its customer is new (ADR-0052): its files are looked through every hour, and not every
 	// night.
-	Closely       bool `protobuf:"varint,7,opt,name=closely,proto3" json:"closely,omitempty"`
+	Closely bool `protobuf:"varint,7,opt,name=closely,proto3" json:"closely,omitempty"`
+	// It is a customer's, and not the host's own (ADR-0052). Its programs do not reach the network
+	// that the node is in, but for what the firewall's object opens, and make few connections to
+	// where others sign in. On a node with such an account, no project reaches what another one
+	// opens there.
+	OfCustomer    bool `protobuf:"varint,8,opt,name=of_customer,json=ofCustomer,proto3" json:"of_customer,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -11404,6 +11409,13 @@ func (x *AccountSpec) GetSuspended() bool {
 func (x *AccountSpec) GetClosely() bool {
 	if x != nil {
 		return x.Closely
+	}
+	return false
+}
+
+func (x *AccountSpec) GetOfCustomer() bool {
+	if x != nil {
+		return x.OfCustomer
 	}
 	return false
 }
@@ -12115,7 +12127,10 @@ type FirewallSpec struct {
 	Cautious bool `protobuf:"varint,3,opt,name=cautious,proto3" json:"cautious,omitempty"`
 	// When somebody last chose something. A firewall that was turned off on the
 	// node itself stays off until somebody chooses anew.
-	ChosenAt      *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=chosen_at,json=chosenAt,proto3" json:"chosen_at,omitempty"`
+	ChosenAt *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=chosen_at,json=chosenAt,proto3" json:"chosen_at,omitempty"`
+	// Addresses and networks inside, such as 10.0.0.5 or 10.0.5.0/24, that customers' projects may
+	// reach (ADR-0052). It counts whether the firewall is on or not.
+	Inside        []string `protobuf:"bytes,5,rep,name=inside,proto3" json:"inside,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -12174,6 +12189,13 @@ func (x *FirewallSpec) GetCautious() bool {
 func (x *FirewallSpec) GetChosenAt() *timestamppb.Timestamp {
 	if x != nil {
 		return x.ChosenAt
+	}
+	return nil
+}
+
+func (x *FirewallSpec) GetInside() []string {
+	if x != nil {
+		return x.Inside
 	}
 	return nil
 }
@@ -20311,7 +20333,7 @@ const file_innkeeper_agent_v1_agent_proto_rawDesc = "" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
 	"\x04type\x18\x02 \x01(\tR\x04type\x12\x10\n" +
 	"\x03ttl\x18\x03 \x01(\rR\x03ttl\x12\x1a\n" +
-	"\bcontents\x18\x04 \x03(\tR\bcontents\"\xf1\x01\n" +
+	"\bcontents\x18\x04 \x03(\tR\bcontents\"\x92\x02\n" +
 	"\vAccountSpec\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x10\n" +
 	"\x03uid\x18\x02 \x01(\rR\x03uid\x129\n" +
@@ -20319,7 +20341,9 @@ const file_innkeeper_agent_v1_agent_proto_rawDesc = "" +
 	"\bssh_keys\x18\x04 \x03(\v2\x1a.innkeeper.agent.v1.SshKeyR\asshKeys\x12\x12\n" +
 	"\x04held\x18\x05 \x01(\bR\x04held\x12\x1c\n" +
 	"\tsuspended\x18\x06 \x01(\bR\tsuspended\x12\x18\n" +
-	"\aclosely\x18\a \x01(\bR\aclosely\"O\n" +
+	"\aclosely\x18\a \x01(\bR\aclosely\x12\x1f\n" +
+	"\vof_customer\x18\b \x01(\bR\n" +
+	"ofCustomer\"O\n" +
 	"\x06SshKey\x12\x12\n" +
 	"\x04type\x18\x01 \x01(\tR\x04type\x12\x1d\n" +
 	"\n" +
@@ -20358,12 +20382,13 @@ const file_innkeeper_agent_v1_agent_proto_rawDesc = "" +
 	"\x05where\x18\x02 \x01(\tR\x05where\"0\n" +
 	"\x15EmptyPageCacheRequest\x12\x17\n" +
 	"\asite_id\x18\x01 \x01(\tR\x06siteId\"\x18\n" +
-	"\x16EmptyPageCacheResponse\"\xab\x01\n" +
+	"\x16EmptyPageCacheResponse\"\xc3\x01\n" +
 	"\fFirewallSpec\x12\x0e\n" +
 	"\x02on\x18\x01 \x01(\bR\x02on\x126\n" +
 	"\x05ports\x18\x02 \x03(\v2 .innkeeper.agent.v1.FirewallPortR\x05ports\x12\x1a\n" +
 	"\bcautious\x18\x03 \x01(\bR\bcautious\x127\n" +
-	"\tchosen_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\bchosenAt\"S\n" +
+	"\tchosen_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\bchosenAt\x12\x16\n" +
+	"\x06inside\x18\x05 \x03(\tR\x06inside\"S\n" +
 	"\tGuardSpec\x120\n" +
 	"\x04bans\x18\x01 \x03(\v2\x1c.innkeeper.agent.v1.GuardBanR\x04bans\x12\x14\n" +
 	"\x05ports\x18\x02 \x03(\rR\x05ports\"V\n" +

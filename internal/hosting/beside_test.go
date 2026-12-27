@@ -13,6 +13,7 @@ import (
 	"connectrpc.com/connect/v2"
 	"connectrpc.com/connect/v2/connectproto"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 
 	hostingv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/hosting/v1"
 	"github.com/yacineoualid/innkeeper/internal/auth"
@@ -189,5 +190,47 @@ func TestDomainsOfRemovedProjects(t *testing.T) {
 	names, err := q.DomainsBeside(bg, db.DomainsBesideParams{Domain: "example.com", Above: []string{}})
 	if err != nil || !slices.ContainsFunc(names, func(r db.DomainsBesideRow) bool { return r.Project == "anna" }) {
 		t.Errorf("what is kept = %v, %v", names, err)
+	}
+}
+
+// TestOfCustomer: a server is told which projects are customers', as it keeps these from its own
+// network, and with one there, all from each other (ADR-0052, decisions 18 to 20).
+func TestOfCustomer(t *testing.T) {
+	h := newHarness(t)
+	node := h.addNode("main", time.Second, "web").String()
+	anna := h.customer("Anna")
+	theirs := must[*hostingv1.CreateAccountResponse](h)(h.h.CreateAccount(h.owner, &hostingv1.CreateAccountRequest{Name: "anna", CustomerId: anna})).GetAccount().GetId()
+	own := h.mustCreate("own", "").GetId()
+	h.sync()
+	of := func(project string, want bool) {
+		t.Helper()
+		if _, spec := h.object(node, project); spec.GetOfCustomer() != want {
+			t.Errorf("%s: %v, want %v", spec.GetName(), spec.GetOfCustomer(), want)
+		}
+	}
+	of(theirs, true)
+	of(own, false)
+	// A server that was told less by an older Innkeeper learns of it when it connects. Here, that
+	// one of them is a customer's.
+	h.exec(`UPDATE hosting_accounts SET customer_id = $1 WHERE id = $2`, anna, own)
+	of(own, false)
+	generation := func(project string) int64 { o, _ := h.object(node, project); return o.Generation }
+	was, others := generation(own), generation(theirs)
+	for range 2 {
+		if err := h.svc.SyncAccounts(bg, uuid.MustParse(node)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	of(own, true)
+	if generation(own) != was+1 || generation(theirs) != others {
+		t.Errorf("written %d times, and the other one %d times", generation(own)-was, generation(theirs)-others)
+	}
+	// What an event says later is as new as that.
+	if err := h.st.TxPgx(bg, func(tx pgx.Tx, _ *db.Queries) error { return h.svc.ProjectChanged(bg, tx, uuid.MustParse(own)) }); err != nil {
+		t.Fatal(err)
+	}
+	h.sync()
+	if a, err := h.st.Queries().GetHostingAccount(bg, uuid.MustParse(own)); err != nil || a.Generation != generation(own) {
+		t.Errorf("the project has generation %d, its server %d: %v", a.Generation, generation(own), err)
 	}
 }

@@ -35,6 +35,12 @@ service FirewallService {
   rpc UndoFirewall(UndoFirewallRequest) returns (UndoFirewallResponse) {
     option (innkeeper.options.v1.permission) = "nodes.manage";
   }
+  // SetInsideAddresses opens addresses in the server's private networks for customers' projects,
+  // which reach none otherwise (ADR-0052). The list replaces the one before.
+  rpc SetInsideAddresses(SetInsideAddressesRequest) returns (SetInsideAddressesResponse) {
+    option (innkeeper.options.v1.permission) = "nodes.manage";
+    option (innkeeper.options.v1.step_up) = true;
+  }
 }
 
 enum Protocol {
@@ -133,7 +139,26 @@ message GetFirewallResponse {
   // Settings that are being tried, and when the server goes back from them.
   FirewallSettings trial = 7;
   google.protobuf.Timestamp trial_until = 8;
+  // What customers' projects reach in private networks.
+  repeated InsideAddress inside = 9;
+  // Whether there are customers, so that this matters.
+  bool customers = 10;
 }
+
+// InsideAddress is an address in a private network, or a part of one.
+message InsideAddress {
+  // Such as 10.0.0.5 or 10.0.5.0/24.
+  string address = 1;
+  // What is there.
+  string note = 2;
+}
+
+message SetInsideAddressesRequest {
+  string node_id = 1;
+  repeated InsideAddress addresses = 2;
+}
+
+message SetInsideAddressesResponse {}
 
 message ListListenersRequest {
   string node_id = 1;

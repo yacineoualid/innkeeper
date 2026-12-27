@@ -118,6 +118,7 @@ jobs:
           go build -trimpath -o dist/tools/ ./spikes/static-files/goserve ./spikes/isolation/iktest ./test/stripe
           go test -c -trimpath -o dist/tools/agent.test ./internal/agent
           go test -c -trimpath -o dist/tools/quota.test ./internal/agent/quota
+          go test -c -trimpath -o dist/tools/neighbours.test ./internal/agent/neighbours
           # Pebble, Let's Encrypt's test CA, for the edge's ACME check, with
           # the certificates it serves its API with.
           GOBIN=$PWD/dist/tools go install -trimpath "github.com/letsencrypt/pebble/v2/cmd/pebble@$PEBBLE_VERSION"
@@ -218,6 +219,9 @@ jobs:
       - name: Test the account reconciler on this system
         if: steps.kvm.outputs.available == 'true'
         run: test/server/vm.sh ssh INNKEEPER_TEST_SYSTEM=1 /root/ik/dist/tools/agent.test -test.run '^TestRealAccount$' -test.v
+      - name: Test the program that keeps projects apart in this system's kernel
+        if: steps.kvm.outputs.available == 'true'
+        run: test/server/vm.sh ssh INNKEEPER_TEST_SYSTEM=1 /root/ik/dist/tools/neighbours.test -test.v
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         if: steps.kvm.outputs.available == 'true'
         with:

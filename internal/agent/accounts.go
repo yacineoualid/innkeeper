@@ -125,6 +125,8 @@ type accounts struct {
 
 	// outbound limits what accounts send out; nil for nothing.
 	outbound *outbound
+	// apart keeps the projects from each other; nil for nothing.
+	apart *apart
 
 	// changed is told of each account that was applied or removed; nil for
 	// nothing.
@@ -171,6 +173,9 @@ func (a *accounts) background(ctx context.Context) {
 	defer wg.Wait()
 	if a.outbound != nil {
 		wg.Go(func() { a.outbound.background(ctx) })
+	}
+	if a.apart != nil {
+		wg.Go(func() { a.apart.background(ctx) })
 	}
 	if a.restores != nil {
 		wg.Go(func() { a.restores.background(ctx) })
@@ -238,6 +243,7 @@ func newAccounts() *accounts {
 		ownerOf:   fileOwner,
 		ssh:       &sshAccess{root: "/", sshd: openSSH{root: "/"}},
 		outbound:  newOutbound(),
+		apart:     newApart(),
 		terminals: newTerminals(systemdManager{root: "/"}, slog.Default()),
 		files:     newFiles(systemdManager{root: "/"}, slog.Default()),
 		removeContainers: func(ctx context.Context, name string, uid uint32) error {
@@ -400,6 +406,9 @@ func (a *accounts) apply(ctx context.Context, obj *agentv1.DesiredObject) Result
 	if err := a.limitOutbound(ctx); err != nil {
 		return degraded("OutboundLimits", "the account is ready, but nothing limits what it sends to other servers: "+err.Error())
 	}
+	if err := a.keepApart(); err != nil {
+		return degraded("Neighbours", "the account is ready, but programs of other projects on this server can reach what its programs open there: "+err.Error())
+	}
 	if sshProblem != nil {
 		return *sshProblem
 	}
@@ -411,7 +420,14 @@ func (a *accounts) limitOutbound(ctx context.Context) error {
 	if a.outbound == nil || a.objects == nil {
 		return nil
 	}
-	return a.outbound.keep(ctx, a.objects(account.Kind))
+	return a.outbound.keep(ctx, a.objects(account.Kind), a.objects(FirewallKind))
+}
+
+func (a *accounts) keepApart() error {
+	if a.apart == nil || a.objects == nil {
+		return nil
+	}
+	return a.apart.keep(a.objects(account.Kind))
 }
 
 // shareChanged has what depends on an account's limits applied again once they
@@ -575,6 +591,9 @@ func (a *accounts) Delete(ctx context.Context, obj *agentv1.DesiredObject) Resul
 
 	if err := a.limitOutbound(ctx); err != nil {
 		return failed("OutboundLimits", err.Error())
+	}
+	if err := a.keepApart(); err != nil {
+		return failed("Neighbours", err.Error())
 	}
 
 	// The user, only if it is the account's own.

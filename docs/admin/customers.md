@@ -98,6 +98,17 @@ They show it with a record in the domain's DNS. The site's page has it to copy: 
 
 Your own projects need none of this. For domains whose [DNS is here](domains.md#who-may-have-which-domain), there is another rule.
 
+## What projects reach of each other
+
+**Nothing, but for what goes through the front door.** All projects share the server's own network. Without more, a Redis or a test server that somebody starts in their project would answer all others. Once a project on a server is a customer's, the server keeps the programs of all its projects apart: only the project itself reaches what it opens there, and so do Innkeeper and you.
+
+- **Sites reach each other** as from everywhere else, by their domains.
+- **Databases, mail and all else that is the server's own** answer as before. That is what runs as a service. What you or others on the staff start by hand over SSH, such as a tunnel, is closed to projects, too.
+- **If two projects belong together**, such as a shop and its search, make them one project, or let the one talk to the other's domain.
+- For the program that asks, it looks as if nobody were there: a connection ends after its time is up.
+
+A small program in the server's kernel does this. If a server cannot have it, as in some containers that are sold as servers, its projects say so on their page. What they do not reach outside is in the guide to the [firewall](firewall.md#what-customers-projects-reach-inside).
+
 ## See what a customer sees
 
 Somebody asks for help, and you want to see their panel as they do. On the customer's page in the console, say why under **Look as this customer**, and choose **Look**. The panel opens in this browser tab as for somebody of the customer's who only reads. A bar at the top says whose panel it is.

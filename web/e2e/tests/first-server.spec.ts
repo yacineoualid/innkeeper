@@ -1302,6 +1302,12 @@ test("lets two customers in, each to their own project", async ({ browser }) => 
     }
   }
 
+  // Nor does what a program of the one opens on the server answer the other (ADR-0052).
+  if (canCheckSystem && siteState === "Ready") {
+    const other = await ensureAccount(victim.account);
+    systemCheck("share-apart", account, uid, victim.account, other);
+  }
+
   // A name below the first customer's domain is not the second's to take.
   const bert = browserOf(customers[1].owner);
   await bert.goto(`${addresses[1]}/sites`);

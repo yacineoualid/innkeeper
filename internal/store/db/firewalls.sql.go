@@ -49,7 +49,7 @@ func (q *Queries) CountServersToJoin(ctx context.Context, arg CountServersToJoin
 
 const getFirewall = `-- name: GetFirewall :one
 
-SELECT node_id, settings, cautious, trial, trial_at, chosen_at FROM firewalls WHERE node_id = $1
+SELECT node_id, settings, cautious, trial, trial_at, chosen_at, inside FROM firewalls WHERE node_id = $1
 `
 
 // SPDX-License-Identifier: AGPL-3.0-only
@@ -64,8 +64,20 @@ func (q *Queries) GetFirewall(ctx context.Context, nodeID uuid.UUID) (Firewall, 
 		&i.Trial,
 		&i.TrialAt,
 		&i.ChosenAt,
+		&i.Inside,
 	)
 	return i, err
+}
+
+const hasCustomers = `-- name: HasCustomers :one
+SELECT EXISTS (SELECT 1 FROM organizations WHERE kind = 'customer')::boolean
+`
+
+func (q *Queries) HasCustomers(ctx context.Context) (bool, error) {
+	row := q.db.QueryRow(ctx, hasCustomers)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
 }
 
 const setFirewallSettings = `-- name: SetFirewallSettings :exec
@@ -95,5 +107,19 @@ type SetFirewallTrialParams struct {
 
 func (q *Queries) SetFirewallTrial(ctx context.Context, arg SetFirewallTrialParams) error {
 	_, err := q.db.Exec(ctx, setFirewallTrial, arg.Trial, arg.TrialAt, arg.NodeID)
+	return err
+}
+
+const setInside = `-- name: SetInside :exec
+UPDATE firewalls SET inside = $1 WHERE node_id = $2
+`
+
+type SetInsideParams struct {
+	Inside []byte
+	NodeID uuid.UUID
+}
+
+func (q *Queries) SetInside(ctx context.Context, arg SetInsideParams) error {
+	_, err := q.db.Exec(ctx, setInside, arg.Inside, arg.NodeID)
 	return err
 }

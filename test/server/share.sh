@@ -22,6 +22,11 @@
 #       a noisy neighbour of each kind: whatever the project does, a page of
 #       OTHER's that reads both databases and saves a file takes at most twice
 #       its usual time, and 10 milliseconds. A database's user has its name
+#   share.sh share-apart NAME UID OTHER OTHER_UID
+#       both are customers'. What a program of the one opens on the server answers
+#       itself and the server, and not the other, which reaches the server's
+#       own. Neither reaches private networks, nor what tells a server about
+#       itself, and few places where others sign in
 #   share.sh share-mail NAME UID APP SERVICE
 #       a container of the project reaches other servers, but not their port 25
 #
@@ -38,8 +43,21 @@ fail() {
 	printf 'FAIL  %s\n' "$*"
 	failures=$((failures + 1))
 }
+# expect WHAT GOT WANT
+expect() {
+	if [[ $2 == "$3" ]]; then ok "$1: $2"; else fail "$1: got '${2:0:300}', want '$3'"; fi
+}
+# within SECONDS COMMAND...: waits until a command succeeds.
+within() {
+	local until=$((SECONDS + $1))
+	shift
+	until "$@" >/dev/null 2>&1; do
+		((SECONDS < until)) || return 1
+		sleep 1
+	done
+}
 usage() {
-	sed -n '8,27p' "$0" >&2
+	sed -n '8,32p' "$0" >&2
 	exit 2
 }
 
@@ -90,19 +108,19 @@ neighbour() {
 as() { systemd-run --quiet --collect --pipe --wait --slice="user-$uid.slice" --uid="$uid" --gid="$uid" --working-directory="/home/$name" "$@"; }
 
 # world_up: another machine, which is a network of its own at the end of a
-# cable, 10.203.0.2: it takes mail on port 25, and all that is sent to 5001.
+# cable, 198.18.203.2, which is no private address: it takes mail on port 25, and all that is sent to 5001.
 world_up() {
 	world_down
 	ip netns add ikworld
 	ip link add ikout type veth peer name ikin netns ikworld
-	ip addr add 10.203.0.1/30 dev ikout
+	ip addr add 198.18.203.1/30 dev ikout
 	ip link set ikout up
-	ip -n ikworld addr add 10.203.0.2/30 dev ikin
+	ip -n ikworld addr add 198.18.203.2/30 dev ikin
 	ip -n ikworld link set ikin up
 	systemd-run --quiet --collect --unit=ik-world -p NetworkNamespacePath=/run/netns/ikworld python3 -I -c '
 import socket, threading
 def serve(port, answer):
-    s = socket.create_server(("10.203.0.2", port), backlog=1024)
+    s = socket.create_server(("198.18.203.2", port), backlog=1024)
     while True:
         threading.Thread(target=answer, args=(s.accept()[0],), daemon=True).start()
 def hello(c):
@@ -214,15 +232,15 @@ share-limits)
 	world_up
 	try='
 import socket, time
-try: print("mail", socket.create_connection(("10.203.0.2", 25), 3).recv(20).decode().strip())
+try: print("mail", socket.create_connection(("198.18.203.2", 25), 3).recv(20).decode().strip())
 except OSError as e: print("mail", type(e).__name__)
-s, block, sent, start = socket.create_connection(("10.203.0.2", 5001), 5), b"x" * (1 << 16), 0, time.monotonic()
+s, block, sent, start = socket.create_connection(("198.18.203.2", 5001), 5), b"x" * (1 << 16), 0, time.monotonic()
 while time.monotonic() < start + 5: sent += s.send(block)
 print("speed %d" % (sent * 8 / 1e6 / 5))
 new, end = 0, time.monotonic() + 5
 while time.monotonic() < end:
     u = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    try: u.sendto(b"x", ("10.203.0.2", 10000 + new % 50000)); new += 1
+    try: u.sendto(b"x", ("198.18.203.2", 10000 + new % 50000)); new += 1
     except OSError: pass
     u.close()
 print("new %d" % (new / 5))'
@@ -483,13 +501,13 @@ import socket, threading
 def knock():
     while True:
         s = socket.socket(); s.setblocking(False)
-        try: s.connect(("10.203.0.2", 5001))
+        try: s.connect(("198.18.203.2", 5001))
         except OSError: pass
         s.close()
 def shout():
     while True:
         u = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        try: u.sendto(b"x" * 1000, ("10.203.0.2", 9))
+        try: u.sendto(b"x" * 1000, ("198.18.203.2", 9))
         except OSError: pass
         u.close()
 for f in (knock, shout) * 4: threading.Thread(target=f).start()'
@@ -499,13 +517,89 @@ for f in (knock, shout) * 4: threading.Thread(target=f).start()'
 	systemctl stop ik-stay.service 2>/dev/null || true
 	rm -f "$page"
 	;;
+share-apart)
+	(($# == 5)) || usage
+	other=$4 other_uid=$5
+	[[ $other =~ ^[a-z][a-z0-9]*$ && $other_uid =~ ^[0-9]+$ ]] || usage
+	server=$(ip -4 -o addr show scope global | awk '{sub("/.*", "", $4); print $4; exit}')
+	port=6380
+	programs=/run/ik-apart
+	mkdir -p "$programs"
+	# Like a Redis that somebody put into their project: it answers everybody.
+	cat >"$programs/listen.py" <<-'P'
+		import socket, sys, threading
+		port = int(sys.argv[1])
+		def tcp(family, address):
+		    s = socket.socket(family, socket.SOCK_STREAM)
+		    if family == socket.AF_INET6: s.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 1)
+		    s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+		    s.bind((address, port)); s.listen()
+		    while True:
+		        c, _ = s.accept(); c.sendall(b"secret"); c.close()
+		def udp():
+		    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); s.bind(("127.0.0.1", port))
+		    while True:
+		        _, who = s.recvfrom(100); s.sendto(b"secret", who)
+		for f in (lambda: tcp(socket.AF_INET, "0.0.0.0"), lambda: tcp(socket.AF_INET6, "::"), udp): threading.Thread(target=f).start()
+	P
+	cat >"$programs/hears.py" <<-'P'
+		import socket, sys
+		kind, address, port = sys.argv[1], sys.argv[2], int(sys.argv[3])
+		s = socket.socket(socket.AF_INET6 if ":" in address else socket.AF_INET, socket.SOCK_DGRAM if kind == "udp" else socket.SOCK_STREAM)
+		s.settimeout(3)
+		try:
+		    s.connect((address, port))
+		    if kind == "udp": s.send(b"x")
+		    print("connected" if kind == "reach" else s.recv(20).decode())
+		except (TimeoutError, socket.timeout): print("no answer") # one and the same since Python 3.10
+		except OSError as e: print(e.strerror)
+	P
+	cat >"$programs/many.py" <<-'P'
+		import socket
+		for i in range(30):
+		    s = socket.socket(); s.setblocking(False)
+		    try: s.connect((f"198.18.77.{i + 1}", 22))
+		    except OSError: pass
+	P
+	chmod -R a+rX "$programs"
+	systemd-run --quiet --collect --unit=ik-apart --slice="user-$uid.slice" --uid="$uid" --gid="$uid" python3 -I "$programs/listen.py" "$port"
+	trap 'systemctl stop ik-apart.service 2>/dev/null || true' EXIT
+	# hears UID SLICE KIND ADDRESS PORT: what a program of theirs hears there, or why nothing.
+	hears() { systemd-run --quiet --collect --pipe --wait --slice="$2" --uid="$1" --gid="$1" python3 -I "$programs/hears.py" "$3" "$4" "$5"; }
+	mine="user-$uid.slice" others="user-$other_uid.slice"
+	answers() { [[ $(hears "$uid" "$mine" tcp 127.0.0.1 "$port") == secret ]]; }
+	within 10 answers || fail "the program does not answer its own project"
+	addresses=(127.0.0.1 "$server")
+	if [[ -e /proc/net/if_inet6 ]]; then addresses+=(::1); fi
+	for a in "${addresses[@]}"; do
+		expect "$name's own program answers it at $a" "$(hears "$uid" "$mine" tcp "$a" "$port")" secret
+		expect "$other asks it at $a" "$(hears "$other_uid" "$others" tcp "$a" "$port")" "no answer"
+		expect "the server asks it at $a" "$(hears 0 system.slice tcp "$a" "$port")" secret
+	done
+	expect "$other asks it over UDP" "$(hears "$other_uid" "$others" udp 127.0.0.1 "$port")" "Operation not permitted"
+	expect "$other asks it from outside of its slice" "$(hears "$other_uid" system.slice tcp 127.0.0.1 "$port")" "no answer"
+	expect "$other reaches the edge" "$(hears "$other_uid" "$others" reach 127.0.0.1 443)" connected
+	if ss -Hltn 'sport = 3306' | grep -q .; then expect "$other reaches MariaDB" "$(hears "$other_uid" "$others" reach 127.0.0.1 3306)" connected; fi
+	# It is there before the projects' programs after a start of the server.
+	expect "at boot" "$(systemctl is-enabled innkeeper-neighbours.service)" enabled
+	systemctl restart innkeeper-neighbours.service || fail "its unit fails"
+	expect "$other asks it once more" "$(hears "$other_uid" "$others" tcp 127.0.0.1 "$port")" "no answer"
+
+	for a in 10.254.254.254 192.168.254.254 169.254.169.254; do
+		expect "$name reaches $a" "$(hears "$uid" "$mine" reach "$a" 80)" "No route to host"
+	done
+	# 198.18.0.0/15 is for tests, and leads nowhere.
+	systemd-run --quiet --collect --pipe --wait --slice="$mine" --uid="$uid" --gid="$uid" python3 -I "$programs/many.py"
+	tries=$(nft list table inet innkeeper-outbound | sed -n 's/.*@sign_ins .*counter packets \([0-9]*\) .*/\1/p')
+	if ((tries >= 15)); then ok "of 30 tries to sign in elsewhere at once, $tries wait"; else fail "of 30 tries to sign in elsewhere at once, only ${tries:-0} wait"; fi
+	;;
 share-mail)
 	(($# == 5)) || usage
 	world_up
 	# reach PORT: what the container reads there.
-	reach() { bash "$(dirname "$0")/container.sh" container-run "$name" "$uid" "$4" "$5" sh -c "echo | nc -w 4 10.203.0.2 $1 && echo open || echo closed" 2>&1 | xargs || true; }
+	reach() { bash "$(dirname "$0")/container.sh" container-run "$name" "$uid" "$4" "$5" sh -c "echo | nc -w 4 198.18.203.2 $1 && echo open || echo closed" 2>&1 | xargs || true; }
 	# shellcheck disable=SC2016 # the other bash's
-	got=$(timeout 5 bash -c 'read -r line </dev/tcp/10.203.0.2/25 && echo "$line"' | tr -d '\r' || true)
+	got=$(timeout 5 bash -c 'read -r line </dev/tcp/198.18.203.2/25 && echo "$line"' | tr -d '\r' || true)
 	if [[ $got == '220 hello' ]]; then ok "the server itself reaches port 25 of another"; else fail "the server itself at port 25: '$got'"; fi
 	got=$(reach 5001 "${@:2}")
 	if [[ $got == open ]]; then ok "a container reaches another server"; else fail "a container at another server: '$got'"; fi

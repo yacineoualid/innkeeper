@@ -55,6 +55,10 @@ SET cpu_percent = @cpu_percent, memory_bytes = @memory_bytes, processes = @proce
 WHERE id = @id AND removed_at IS NULL
 RETURNING *;
 
+-- name: TouchHostingAccount :one
+-- Its server is to learn of something else about it.
+UPDATE hosting_accounts SET generation = generation + 1, updated_at = @now WHERE id = @id AND removed_at IS NULL RETURNING generation;
+
 -- name: SaveSuspension :exec
 -- One that there is already gets another text, and keeps its time.
 INSERT INTO suspensions (account_id, kind, at, by, reason) VALUES (@account_id, @kind, @now, sqlc.narg('by'), @reason)

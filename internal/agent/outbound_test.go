@@ -27,7 +27,7 @@ func TestOutboundRules(t *testing.T) {
 		limited("bert", 100001, &agentv1.AccountLimits{NetworkBitsPerSecond: 1e6}).GetAccount(),
 		limited("carl", 100002, &agentv1.AccountLimits{NoDirectMail: true}).GetAccount(),
 		limited("dora", 100003, &agentv1.AccountLimits{}).GetAccount(),
-	})
+	}, ownNetwork{})
 	rules = newOutbound().text(rules)
 	const want = `table inet innkeeper-outbound
 delete table inet innkeeper-outbound
@@ -56,10 +56,76 @@ table inet innkeeper-outbound {
 	if _, got, _ := strings.Cut(rules, "overwritten.\n"); got != want {
 		t.Errorf("rules\n%s\nwant\n%s", got, want)
 	}
-	if got := newOutbound().text(outboundRules(nil)); strings.Contains(got, "chain") || !strings.Contains(got, "delete table") {
+	if got := newOutbound().text(outboundRules(nil, ownNetwork{})); strings.Contains(got, "chain") || !strings.Contains(got, "delete table") {
 		t.Errorf("for nobody:\n%s", got)
 	}
-	// The kernel's own program reads them, where this may run it.
+	nftTakes(t, rules)
+}
+
+// TestInsideRules: customers' projects do not reach the node's own network, but for what somebody
+// opened, and few places where others sign in.
+func TestInsideRules(t *testing.T) {
+	anna, bert := limited("anna", 100000, nil).GetAccount(), limited("bert", 100001, nil).GetAccount()
+	bert.OfCustomer = true
+	o := newOutbound()
+	o.root = t.TempDir()
+	if err := os.MkdirAll(o.path("etc"), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	// Those who resolve names inside, on the node itself, and on the internet.
+	if err := os.WriteFile(o.path("etc/resolv.conf"), []byte("# nameserver 10.9.9.9\nsearch example.com\nnameserver 169.254.169.254\nnameserver 127.0.0.53\nnameserver 1.1.1.1\nnameserver fe80::1%eth0\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	network, err := o.network([]*agentv1.DesiredObject{
+		{Kind: FirewallKind, Spec: &agentv1.DesiredObject_Firewall{Firewall: &agentv1.FirewallSpec{Inside: []string{"10.0.0.5", "10.0.0.0/24", "192.168.1.7", "fd12::5"}}}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rules := outboundRules([]*agentv1.AccountSpec{anna, bert}, network)
+	const want = `	set customers { type uid; elements = { 100001 } }
+	set sign_ins { type uid; size 65535; flags dynamic; timeout 10m; }
+	chain inside {
+		ip daddr { 169.254.169.254 } meta l4proto { tcp, udp } th dport 53 return
+		ip6 daddr { fe80::1 } meta l4proto { tcp, udp } th dport 53 return
+		ip daddr { 10.0.0.0/24, 192.168.1.7 } return
+		ip6 daddr { fd12::5 } return
+		counter reject with icmpx type admin-prohibited
+	}
+	set sent { type uid; size 65535; flags dynamic; }
+	chain out {
+		type filter hook output priority filter; policy accept;
+`
+	const then = `		oifname "lo" accept
+		meta skuid @customers ip daddr { 10.0.0.0/8, 100.64.0.0/10, 168.63.129.16, 169.254.0.0/16, 172.16.0.0/12, 192.0.0.0/24, 192.168.0.0/16, 224.0.0.0/4, 255.255.255.255 } jump inside
+		meta skuid @customers ip6 daddr { fc00::/7, fe80::/10, ff00::/8 } jump inside
+		ct state new meta skuid @customers tcp dport { 22, 23, 135, 139, 445, 2222, 2323, 3389, 5900-5909, 5985, 5986 } update @sign_ins { meta skuid limit rate over 10/minute burst 10 packets } counter drop
+		meta skuid 100000-199999 add @sent { meta skuid counter }
+	}
+`
+	if !strings.HasPrefix(rules, want) || !strings.HasSuffix(rules, then) {
+		t.Errorf("rules\n%s\nwant\n%s…\n%s", rules, want, then)
+	}
+	if !o.matters(rules) {
+		t.Error("nobody would miss them")
+	}
+	nftTakes(t, o.text(rules))
+	// The host's own have none of it.
+	if rules := outboundRules([]*agentv1.AccountSpec{anna}, network); strings.Contains(rules, "inside") || strings.Contains(rules, "sign_ins") {
+		t.Errorf("without a customer\n%s", rules)
+	}
+	nftTakes(t, o.text(outboundRules([]*agentv1.AccountSpec{bert}, ownNetwork{})))
+	// Nothing goes into the rules that is not an address, nor what tells the node about itself.
+	for _, bad := range []string{"10.0.0.5 } accept", "169.254.169.254", "0.0.0.0/0"} {
+		if _, err := o.network([]*agentv1.DesiredObject{{Spec: &agentv1.DesiredObject_Firewall{Firewall: &agentv1.FirewallSpec{Inside: []string{bad}}}}}); err == nil {
+			t.Errorf("took %q", bad)
+		}
+	}
+}
+
+// nftTakes has the kernel's own program read rules, where this may run it.
+func nftTakes(t *testing.T, rules string) {
+	t.Helper()
 	file := filepath.Join(t.TempDir(), "rules.nft")
 	if err := os.WriteFile(file, []byte(rules), 0o600); err != nil {
 		t.Fatal(err)
@@ -102,7 +168,7 @@ func TestOutboundKeep(t *testing.T) {
 	free := limited("bert", 100001, &agentv1.AccountLimits{})
 	keep := func(want int, objects ...*agentv1.DesiredObject) {
 		t.Helper()
-		if err := o.keep(t.Context(), objects); err != nil {
+		if err := o.keep(t.Context(), objects, nil); err != nil {
 			t.Fatal(err)
 		}
 		if loads != want {
@@ -111,7 +177,7 @@ func TestOutboundKeep(t *testing.T) {
 	}
 	// Without nftables, only somebody with a limit misses it.
 	keep(0, free)
-	if err := o.keep(t.Context(), []*agentv1.DesiredObject{anna}); err == nil || !strings.Contains(err.Error(), "install the nftables package") {
+	if err := o.keep(t.Context(), []*agentv1.DesiredObject{anna}, nil); err == nil || !strings.Contains(err.Error(), "install the nftables package") {
 		t.Errorf("without nftables: %v", err)
 	}
 	if err := os.MkdirAll(o.path("usr/sbin"), 0o755); err != nil {
@@ -141,7 +207,7 @@ func TestOutboundKeep(t *testing.T) {
 	// Another speed, and the kernel says no: the next try loads it.
 	anna.GetAccount().Limits.NetworkBitsPerSecond = 5e6
 	refuse = errors.New("Operation not supported")
-	if err := o.keep(t.Context(), []*agentv1.DesiredObject{anna}); err == nil {
+	if err := o.keep(t.Context(), []*agentv1.DesiredObject{anna}, nil); err == nil {
 		t.Error("rules that could not be loaded were kept")
 	}
 	refuse = nil
