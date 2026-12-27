@@ -103,6 +103,7 @@ func newHarness(t *testing.T) *harness {
 		},
 		Publish: func(_ context.Context, _ pgx.Tx, e jobs.Event) error { h.asked = append(h.asked, e); return nil },
 	}, log)
+	h.s.pause = func(context.Context, time.Duration) error { return nil }
 	h.exec(`UPDATE installation SET profile = 'commercial_shared', setup_finished_at = now()`)
 	id := h.one(`INSERT INTO users (email, name, webauthn_handle) VALUES ('ada@example.com', 'Ada', 'a') RETURNING id`)
 	h.ctx = auth.WithPrincipal(t.Context(), &auth.Principal{UserID: id, SessionID: uuid.New(), Name: "Ada", Role: auth.RoleBilling})

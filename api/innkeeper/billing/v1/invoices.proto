@@ -171,6 +171,8 @@ message Invoice {
   bool credited = 16;
   // ISO 639-1, such as "en".
   string language = 17;
+  // What is owed is on its way since then, through the payment service. Unset if not.
+  google.protobuf.Timestamp moving_since = 18;
 }
 
 // InvoiceDetails is an invoice with all that is on it.
@@ -195,9 +197,48 @@ message InvoiceDetails {
   google.protobuf.Timestamp corrects_on = 11;
   // To whom it was sent by email, the last first.
   repeated InvoiceEmail emails = 12 [(innkeeper.options.v1.staff_only) = true];
+  // Where it can be paid by card and in other ways, by whoever has the address. Empty if it
+  // cannot.
+  string pay_url = 14;
+  // What was tried through the payment service, the last first.
+  repeated PayTry tries = 15 [(innkeeper.options.v1.staff_only) = true];
   // A code with which banking apps in Europe fill in the transfer. Unset if there is none for
   // this account or currency, or if nothing is owed.
   PayCode pay_code = 13;
+}
+
+// PayTry is a try to pay a bill through the payment service.
+message PayTry {
+  google.protobuf.Timestamp at = 1;
+  innkeeper.sales.v1.Money amount = 2;
+  PayTryState state = 3;
+  // The service's name for the payment. Empty as long as there is none.
+  string payment_id = 4;
+  // With what, such as "card", "visa" and "4242". Empty if nobody tried.
+  string way_kind = 5;
+  string way_brand = 6;
+  string way_last4 = 7;
+  // Why the bank refused the last time, as the service says it. Empty if it did not.
+  string refusal = 8;
+  google.protobuf.Timestamp refused_at = 9;
+  // Why it is odd, for people.
+  string problem = 10;
+  // No real money moved.
+  bool trial = 11;
+}
+
+// PayTryState is how far a try is.
+enum PayTryState {
+  PAY_TRY_STATE_UNSPECIFIED = 0;
+  // Somebody opened the page, and has not paid.
+  PAY_TRY_STATE_OPEN = 1;
+  // The bank wants to see the customer.
+  PAY_TRY_STATE_ASKED = 2;
+  PAY_TRY_STATE_MOVING = 3;
+  PAY_TRY_STATE_PAID = 4;
+  PAY_TRY_STATE_CANCELLED = 5;
+  // The payment is not what was asked for, and was not booked. Somebody has to look.
+  PAY_TRY_STATE_ODD = 6;
 }
 
 // PayCode is a QR code.

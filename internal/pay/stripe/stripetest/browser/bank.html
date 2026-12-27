@@ -1,0 +1,21 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<meta charset="utf-8" />
+<title>Made-up bank</title>
+<style>
+  body { font: 16px system-ui; display: grid; place-items: center; height: 100vh; margin: 0 }
+  div { background: #fff; padding: 2rem; border-radius: 8px }
+</style>
+<div>
+  <p>Is it you who pays?</p>
+  <button value="true">Yes, it is me</button>
+  <button value="false">No</button>
+</div>
+<script>
+  addEventListener("message", ({ data, source, origin }) => {
+    if (data?.what !== "confirm") return;
+    for (const b of document.querySelectorAll("button")) {
+      b.onclick = () => source.postMessage({ id: data.id, answer: { yes: b.value } }, origin);
+    }
+  });
+</script>

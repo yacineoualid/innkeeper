@@ -1,0 +1,98 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.billing.v1;
+
+import "google/protobuf/timestamp.proto";
+import "innkeeper/options/v1/options.proto";
+import "innkeeper/sales/v1/money.proto";
+
+// PayService has the page on which a bill is paid through a payment service (ADR-0049). Nobody
+// has to sign in: whoever has the link can pay the one bill, and do nothing else. It is the
+// only service of the control plane that this page may call.
+service PayService {
+  // ReadPayPage returns what a link is for. NotFound if it is for nothing.
+  rpc ReadPayPage(ReadPayPageRequest) returns (ReadPayPageResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.access) = ACCESS_PUBLIC;
+  }
+  // StartPaying gets a payment ready, which does nothing until the browser carries it out.
+  // FailedPrecondition if another sum is owed than the page shows, or if it cannot be paid
+  // this way.
+  rpc StartPaying(StartPayingRequest) returns (StartPayingResponse) {
+    option (innkeeper.options.v1.access) = ACCESS_PUBLIC;
+  }
+  // FinishPaying asks the payment service what became of it, and books what was paid.
+  rpc FinishPaying(FinishPayingRequest) returns (FinishPayingResponse) {
+    option (innkeeper.options.v1.access) = ACCESS_PUBLIC;
+  }
+}
+
+// PayState is whether a bill can be paid.
+enum PayState {
+  PAY_STATE_UNSPECIFIED = 0;
+  // It can.
+  PAY_STATE_OPEN = 1;
+  // It is on its way, which takes days with some ways to pay.
+  PAY_STATE_MOVING = 2;
+  // Nothing is owed any more.
+  PAY_STATE_SETTLED = 3;
+  // Something is owed, and it cannot be paid this way now.
+  PAY_STATE_CLOSED = 4;
+}
+
+message ReadPayPageRequest {
+  // The last part of the page's address.
+  string token = 1;
+}
+
+// Checkout is what the browser needs to show the fields of a payment service.
+message Checkout {
+  // Such as "stripe".
+  string service = 1;
+  // Where its program is.
+  string script = 2;
+  // The key that everybody may have.
+  string key = 3;
+  // The sum as the service counts it, and the currency as it names it.
+  int64 amount = 4;
+  string currency = 5;
+}
+
+message ReadPayPageResponse {
+  PayState state = 1;
+  // Who is to be paid.
+  string host = 2;
+  string number = 3;
+  innkeeper.sales.v1.Money owed = 4;
+  // That of the bill: "en" or "de".
+  string language = 5;
+  // Since when it is on its way.
+  google.protobuf.Timestamp moving_since = 6;
+  // Unset if it cannot be paid.
+  Checkout checkout = 7;
+  // No real money moves.
+  bool trial = 8;
+}
+
+message StartPayingRequest {
+  string token = 1;
+  // What the page shows.
+  innkeeper.sales.v1.Money owed = 2;
+}
+
+message StartPayingResponse {
+  // With this, the browser carries out the payment, and nobody can do anything else.
+  string for_browser = 1;
+}
+
+message FinishPayingRequest {
+  string token = 1;
+}
+
+message FinishPayingResponse {
+  PayState state = 1;
+  // Somebody paid it without real money, so it stays open.
+  bool trial_paid = 2;
+}

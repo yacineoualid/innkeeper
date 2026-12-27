@@ -152,6 +152,23 @@ func (r *request) str(name string) string {
 	return r.params.Get(name)
 }
 
+func (r *request) list(name string) []string {
+	r.read[name] = true
+	return r.params[name]
+}
+
+func (r *request) number(name string) (int64, error) {
+	text := r.str(name)
+	if text == "" {
+		return 0, invalid("parameter_missing", name, "Missing required param: "+name+".")
+	}
+	n, err := strconv.ParseInt(text, 10, 64)
+	if err != nil {
+		return 0, invalid("parameter_invalid_integer", name, "Invalid integer: "+text)
+	}
+	return n, nil
+}
+
 func (r *request) flag(name string) bool { return r.str(name) == "true" }
 
 // metadata reads all settings such as metadata[bill].
@@ -196,6 +213,7 @@ func (s *Server) handle(call, right string, public bool, do func(r *request) (an
 			s.wrong(w, fault)
 			return
 		}
+		w.Header().Set("Access-Control-Allow-Origin", "*")
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(status)
 		_, _ = w.Write(body) //nolint:gosec // JSON, and for tests

@@ -14,6 +14,7 @@ export * from "./gen/innkeeper/billing/v1/changes_pb.ts";
 export * from "./gen/innkeeper/billing/v1/endings_pb.ts";
 export * from "./gen/innkeeper/billing/v1/gateway_pb.ts";
 export * from "./gen/innkeeper/billing/v1/invoices_pb.ts";
+export * from "./gen/innkeeper/billing/v1/pay_pb.ts";
 export * from "./gen/innkeeper/billing/v1/payments_pb.ts";
 export * from "./gen/innkeeper/billing/v1/pricechanges_pb.ts";
 export * from "./gen/innkeeper/billing/v1/renewals_pb.ts";

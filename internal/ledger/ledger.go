@@ -34,6 +34,8 @@ const (
 	// Bank and Cash are where the host's money is.
 	Bank Account = "bank"
 	Cash Account = "cash"
+	// Gateway is money of the host's that a payment service has, and has not paid out.
+	Gateway Account = "gateway"
 	// WrittenOff is what nobody will pay any more.
 	WrittenOff Account = "written_off"
 )

@@ -17,9 +17,11 @@ import (
 )
 
 // there is the made-up Stripe, with a client that does not wait between its tries.
-func there(t *testing.T) (*stripetest.Server, *Client) {
+func there(t *testing.T) (*stripetest.Server, *Client) { return thereAt(t, nil) }
+
+func thereAt(t *testing.T, now func() time.Time) (*stripetest.Server, *Client) {
 	t.Helper()
-	s := stripetest.New(nil)
+	s := stripetest.New(now)
 	ts := httptest.NewServer(s)
 	t.Cleanup(ts.Close)
 	return s, &Client{Key: stripetest.RealKey, PublicKey: stripetest.RealPublic, URL: ts.URL, Pause: func(context.Context, time.Duration) error { return nil }}

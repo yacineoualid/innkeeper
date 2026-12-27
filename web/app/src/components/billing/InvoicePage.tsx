@@ -25,6 +25,7 @@ import { HowToPay } from "./HowToPay.tsx";
 import { InvoiceTable } from "./InvoiceTable.tsx";
 import { MoneyForm } from "./MoneyForm.tsx";
 import { PaperButtons } from "./PaperButtons.tsx";
+import { PayTries } from "./PayTries.tsx";
 
 /** A bill or a credit note, with what the staff can do about it (ADR-0047). */
 export function InvoicePage({
@@ -79,6 +80,7 @@ export function InvoicePage({
           {canManage && !gone && (
             <Actions details={d} customerId={customerId} onRemoved={onRemoved} />
           )}
+          {area === "console" && <PayTries details={d} />}
           {area === "console" && !gone && i.number && (
             <Emails details={d} customerId={customerId} canSend={canManage} />
           )}

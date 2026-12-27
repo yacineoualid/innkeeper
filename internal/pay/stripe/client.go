@@ -59,6 +59,8 @@ type Error struct {
 	AdviceCode  string `json:"advice_code"`
 	Param       string `json:"param"`
 	Message     string `json:"message"`
+	// Method is the way to pay that it is about, if there is one.
+	Method *method `json:"payment_method"`
 }
 
 func (e *Error) Error() string {
@@ -85,6 +87,8 @@ func (e *Error) Is(target error) bool {
 		return e.Status == http.StatusForbidden
 	case pay.ErrGone:
 		return e.Status == http.StatusNotFound || e.Code == "resource_missing"
+	case pay.ErrAmount:
+		return e.Code == "amount_too_small" || e.Code == "amount_too_large" || e.Code == "currency_not_supported"
 	}
 	return false
 }

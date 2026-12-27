@@ -28,6 +28,7 @@ var (
 
 	errNoPayment   = connect.NewError(connect.CodeNotFound, "this customer made no such payment")
 	errGoneAlready = connect.NewError(connect.CodeFailedPrecondition, "this payment was taken back already")
+	errOnline      = connect.NewError(connect.CodeFailedPrecondition, "this was paid through the payment service, which has the money. Give it back there")
 	errNotFromBank = connect.NewError(connect.CodeFailedPrecondition, "this payment came from no bank's file: there is no list for it to go back to")
 	errNothingOwed = connect.NewError(connect.CodeFailedPrecondition, "nothing is owed for this bill any more")
 
@@ -44,6 +45,9 @@ var (
 )
 
 func methodOf(a string) billingv1.PaymentMethod {
+	if a == string(ledger.Gateway) {
+		return billingv1.PaymentMethod_PAYMENT_METHOD_ONLINE // nobody can say so by hand
+	}
 	for m, account := range methods {
 		if string(account) == a {
 			return m
@@ -264,6 +268,9 @@ func (s *Service) TakeBackPayment(ctx context.Context, req *billingv1.TakeBackPa
 		}
 		if m.TakenBack {
 			return errGoneAlready
+		}
+		if m.Method == string(ledger.Gateway) {
+			return errOnline
 		}
 		if err := s.takeBack(ctx, q, customer, m, why, &by.User, now); err != nil {
 			return err

@@ -21,6 +21,7 @@ import (
 
 	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/system/v1/systemv1connect"
 	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/pay"
 )
 
 // DefaultListen is the address of the web UI and API listener (ADR-0004).
@@ -43,6 +44,8 @@ type Config struct {
 	Edge EdgeDoor
 	// WebAssets holds the built web app, or nil when the binary has none.
 	WebAssets fs.FS
+	// Pay is what the browser may load on the page for paying, from the payment service.
+	Pay pay.Sources
 	// Authenticator finds the signed-in user of each call. With nil, nobody
 	// is signed in and only public methods work.
 	Authenticator auth.Authenticator
@@ -218,6 +221,9 @@ func newHandler(cfg Config, log *slog.Logger) http.Handler {
 	mux.Handle(RPCPrefix+"/", noStore(limitStrangers(cfg.Authenticator, http.StripPrefix(RPCPrefix, rpcMux))))
 	for pattern, h := range cfg.Routes {
 		mux.Handle(pattern, noStore(withPrincipal(cfg.Authenticator, log, h)))
+	}
+	if cfg.WebAssets != nil {
+		mux.Handle("GET /pay/{token}", newPayPage(cfg.WebAssets, cfg.Pay))
 	}
 	mux.Handle("/", newWebHandler(cfg.WebAssets))
 
