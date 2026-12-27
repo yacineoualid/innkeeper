@@ -1,0 +1,101 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package domains
+
+import (
+	"context"
+	"log/slog"
+	"net/http/httptest"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+
+	domainv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/domain/v1"
+	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/registrar/openprovider/openprovidertest"
+	"github.com/yacineoualid/innkeeper/internal/registrar/opensrs/opensrstest"
+	"github.com/yacineoualid/innkeeper/internal/registrar/registrartest"
+	"github.com/yacineoualid/innkeeper/internal/secrets"
+	"github.com/yacineoualid/innkeeper/internal/store"
+	"github.com/yacineoualid/innkeeper/internal/store/db"
+	"github.com/yacineoualid/innkeeper/internal/store/storetest"
+)
+
+// harness has a host who sells, and two made-up registrars with a world each.
+type harness struct {
+	t   *testing.T
+	st  *store.Store
+	s   *Service
+	now time.Time
+	ctx context.Context // of the owner
+
+	openprovider *openprovidertest.Server
+	opensrs      *opensrstest.Server
+	staff        []string
+}
+
+func newHarness(t *testing.T) *harness {
+	t.Helper()
+	h := &harness{t: t, st: storetest.New(t), now: time.Date(2027, 1, 4, 10, 0, 0, 0, time.UTC)}
+	h.openprovider, h.opensrs = openprovidertest.New(registrartest.New(h.now)), &opensrstest.Server{World: registrartest.New(h.now)}
+	one, two := httptest.NewServer(h.openprovider), httptest.NewServer(h.opensrs)
+	t.Cleanup(one.Close)
+	t.Cleanup(two.Close)
+	keyring, err := secrets.NewKeyring(make([]byte, 32))
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.s = New(h.st, Config{
+		Keyring: keyring, OpenproviderURL: one.URL, OpenSRSURL: two.URL, PublicURL: "https://panel.example.com", Now: func() time.Time { return h.now },
+		Tell: func(_ context.Context, _ pgx.Tx, _ *db.Queries, subject, text string) (bool, error) {
+			h.staff = append(h.staff, subject+"\n"+text)
+			return true, nil
+		},
+	}, slog.New(slog.DiscardHandler))
+	h.exec(`UPDATE installation SET profile = 'commercial_shared', setup_finished_at = now()`)
+	h.exec(`INSERT INTO sellers (legal_name, trade_name, address_lines, city, country, email, currency, created_at, updated_at) VALUES ('Ada Hosting GmbH', 'Ada Hosting', '{x}', 'Berlin', 'DE', 'hello@ada.example', 'EUR', now(), now())`)
+	var user uuid.UUID
+	h.ok(h.st.Pool().QueryRow(t.Context(), `INSERT INTO users (email, name, webauthn_handle) VALUES ('ada@example.com', 'Ada', 'a') RETURNING id`).Scan(&user))
+	h.ctx = auth.WithPrincipal(t.Context(), &auth.Principal{UserID: user, Name: "Ada", Role: auth.RoleOwner})
+	return h
+}
+
+func (h *harness) ok(err error) {
+	h.t.Helper()
+	if err != nil {
+		h.t.Fatal(err)
+	}
+}
+
+func (h *harness) exec(sql string, args ...any) {
+	h.t.Helper()
+	_, err := h.st.Pool().Exec(h.t.Context(), sql, args...)
+	h.ok(err)
+}
+
+func (h *harness) number(sql string, args ...any) (n int64) {
+	h.t.Helper()
+	h.ok(h.st.Pool().QueryRow(h.t.Context(), sql, args...).Scan(&n))
+	return n
+}
+
+// pass lets time go by, here and at the registrars.
+func (h *harness) pass(d time.Duration) {
+	h.now = h.now.Add(d)
+	h.openprovider.World.Pass(d)
+	h.opensrs.World.Pass(d)
+}
+
+func (h *harness) connect(kind domainv1.RegistrarKind, username, secret string, trial bool) (*domainv1.Registrar, error) {
+	r, err := h.s.ConnectRegistrar(h.ctx, &domainv1.ConnectRegistrarRequest{Kind: kind, Username: username, Secret: secret, Trial: trial})
+	return r.GetRegistrar(), err
+}
+
+func (h *harness) registrars() []*domainv1.Registrar {
+	h.t.Helper()
+	r, err := h.s.ListRegistrars(h.ctx, &domainv1.ListRegistrarsRequest{})
+	h.ok(err)
+	return r.GetRegistrars()
+}

@@ -41,6 +41,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/billing"
 	"github.com/yacineoualid/innkeeper/internal/core"
 	"github.com/yacineoualid/innkeeper/internal/customers"
+	"github.com/yacineoualid/innkeeper/internal/domains"
 	"github.com/yacineoualid/innkeeper/internal/download"
 	"github.com/yacineoualid/innkeeper/internal/edges"
 	"github.com/yacineoualid/innkeeper/internal/firewall"
@@ -123,35 +124,36 @@ Flags:
 
 // options are the settings shared by every subcommand.
 type options struct {
-	envFile      string
-	databaseURL  string
-	publicURL    string
-	extraOrigins string
-	listen       string
-	tlsCert      string
-	tlsKey       string
-	logLevel     string
-	logFormat    string
-	keyFile      string
-	agentListen  string
-	agentAddress string
-	withoutCopy  bool
-	releasesURL  string
-	viesURL      string
-	ecbURL       string
-	stripeURL    string
-	showVersion  bool
-	edgeSocket   string
-	email        string // recovery-url only
-	owner        bool   // recovery-url only
-	roles        string // join-token only
-	answersFile  string // setup-answers only
-	s3SecretFile string // setup-answers only
-	aiKeyFile    string // setup-answers only
-	smtpFile     string // setup-answers only
-	project      string // backup-access only
-	copyFile     string // load-copy only
-	restore      restoreOptions
+	envFile                     string
+	databaseURL                 string
+	publicURL                   string
+	extraOrigins                string
+	listen                      string
+	tlsCert                     string
+	tlsKey                      string
+	logLevel                    string
+	logFormat                   string
+	keyFile                     string
+	agentListen                 string
+	agentAddress                string
+	withoutCopy                 bool
+	releasesURL                 string
+	viesURL                     string
+	ecbURL                      string
+	stripeURL                   string
+	openproviderURL, opensrsURL string
+	showVersion                 bool
+	edgeSocket                  string
+	email                       string // recovery-url only
+	owner                       bool   // recovery-url only
+	roles                       string // join-token only
+	answersFile                 string // setup-answers only
+	s3SecretFile                string // setup-answers only
+	aiKeyFile                   string // setup-answers only
+	smtpFile                    string // setup-answers only
+	project                     string // backup-access only
+	copyFile                    string // load-copy only
+	restore                     restoreOptions
 }
 
 // Run runs innkeeper-core with args and returns the exit code.
@@ -220,6 +222,10 @@ func Run(args []string, stdout, stderr io.Writer) int {
 		"where the rates of exchange of the last 90 days are, instead of the European Central Bank (INNKEEPER_ECB_URL)")
 	fs.StringVar(&o.stripeURL, "stripe-url", env.get("INNKEEPER_STRIPE_URL", ""),
 		"where to ask instead of Stripe, for tests; the page for paying loads its script from there, too (INNKEEPER_STRIPE_URL)")
+	fs.StringVar(&o.openproviderURL, "openprovider-url", env.get("INNKEEPER_OPENPROVIDER_URL", ""),
+		"where to ask instead of the registrar Openprovider, for tests (INNKEEPER_OPENPROVIDER_URL)")
+	fs.StringVar(&o.opensrsURL, "opensrs-url", env.get("INNKEEPER_OPENSRS_URL", ""),
+		"where to ask instead of the registrar OpenSRS, for tests (INNKEEPER_OPENSRS_URL)")
 	fs.StringVar(&o.logLevel, "log-level", env.get("INNKEEPER_LOG_LEVEL", "info"), "log level: debug, info, warn or error")
 	fs.StringVar(&o.logFormat, "log-format", env.get("INNKEEPER_LOG_FORMAT", "text"), "log format: text or json")
 	fs.BoolVar(&o.showVersion, "version", false, "print the version and exit")
@@ -438,6 +444,7 @@ type services struct {
 	sales   *sales.Service
 	billing *billing.Service
 	reports *reports.Service
+	domains *domains.Service
 	leaving *leaving.Service
 	shop    *shop.Service
 	jobs    *jobs.Runner
@@ -475,6 +482,7 @@ func (s *services) register(server *connect.Server, st *store.Store, log *slog.L
 	s.sales.Register(server)
 	s.billing.Register(server)
 	s.reports.Register(server)
+	s.domains.Register(server)
 	s.leaving.Register(server)
 	s.shop.Register(server)
 	s.ai.Register(server)
@@ -563,6 +571,12 @@ func newServices(ctx context.Context, o options, st *store.Store, keyring *secre
 			return noticeSvc.Send(ctx, tx, q, nil, notices.Reports, subject, text)
 		},
 	}, log)
+	domainSvc := domains.New(st, domains.Config{
+		Keyring: keyring, OpenproviderURL: o.openproviderURL, OpenSRSURL: o.opensrsURL, PublicURL: o.publicURL,
+		Tell: func(ctx context.Context, tx pgx.Tx, q *db.Queries, subject, text string) (bool, error) {
+			return noticeSvc.Send(ctx, tx, q, nil, notices.Billing, subject, text)
+		},
+	}, log)
 	leavingSvc := leaving.New(st, leaving.Config{PublicURL: o.publicURL, RemoveKeys: hostingSvc.RemoveKeys, Emails: noticeSvc.Emails, Send: noticeSvc.Deliver, Publish: runner.Publish}, log)
 	if err := runner.Subscribe(slices.Concat(reportSvc.Subscribers(), leavingSvc.Subscribers(), shopSvc.Subscribers(), hostingSvc.Subscribers(), edgeSvc.Subscribers(), noticeSvc.Subscribers(), customerSvc.Subscribers(), backInSvc.Subscribers(), salesSvc.Subscribers(), billingSvc.Subscribers())...); err != nil {
 		return nil, err
@@ -624,7 +638,7 @@ func newServices(ctx context.Context, o options, st *store.Store, keyring *secre
 	return &services{
 		ai:     aiSvc,
 		inside: inside,
-		advice: adviceSvc, sales: salesSvc, billing: billingSvc, reports: reportSvc, leaving: leavingSvc,
+		advice: adviceSvc, sales: salesSvc, billing: billingSvc, reports: reportSvc, domains: domainSvc, leaving: leavingSvc,
 		shop: shopSvc,
 		jobs: runner, nodes: nodeSvc, hosting: hostingSvc, backups: backupSvc, setup: setupSvc, monitor: monitorSvc, firewall: firewallSvc, guard: guardSvc, quota: quotaSvc, updates: updateSvc,
 		access: accessSvc, customers: customerSvc, backIn: backInSvc, notices: noticeSvc,
@@ -739,6 +753,7 @@ func serve(ctx context.Context, o options, log *slog.Logger) int {
 	background.Go(func() { all.billing.Run(serveCtx) })
 	background.Go(func() { all.billing.RunCancellations(serveCtx) })
 	background.Go(func() { all.reports.Run(serveCtx) })
+	background.Go(func() { all.domains.Run(serveCtx) })
 	background.Go(func() { all.billing.Watch(serveCtx) })
 	background.Go(func() { all.shop.Run(serveCtx) })
 	background.Go(func() { all.backIn.Run(serveCtx) })

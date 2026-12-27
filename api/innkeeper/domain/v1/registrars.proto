@@ -1,0 +1,95 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.domain.v1;
+
+import "google/protobuf/timestamp.proto";
+import "innkeeper/options/v1/options.proto";
+import "innkeeper/sales/v1/money.proto";
+
+// RegistrarService has the host's accounts with registrars, through which customers get
+// domains (ADR-0053). There is one at most with each.
+service RegistrarService {
+  rpc ListRegistrars(ListRegistrarsRequest) returns (ListRegistrarsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "sales.read";
+  }
+  // ConnectRegistrar signs in at the registrar, and keeps the name and the secret. For an
+  // account that is connected, they take the place of the ones before. InvalidArgument if the
+  // registrar does not take them, or takes no calls from this server. FailedPrecondition while
+  // another account with it is connected.
+  rpc ConnectRegistrar(ConnectRegistrarRequest) returns (ConnectRegistrarResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+    option (innkeeper.options.v1.step_up) = true;
+  }
+  // CheckRegistrar signs in again, and reads how much money is there. Innkeeper does so by
+  // itself each hour, too. Unavailable if there is no answer.
+  rpc CheckRegistrar(CheckRegistrarRequest) returns (CheckRegistrarResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+  }
+  // DisconnectRegistrar forgets the secret.
+  rpc DisconnectRegistrar(DisconnectRegistrarRequest) returns (DisconnectRegistrarResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+    option (innkeeper.options.v1.step_up) = true;
+  }
+}
+
+// RegistrarKind is who registers domains.
+enum RegistrarKind {
+  REGISTRAR_KIND_UNSPECIFIED = 0;
+  REGISTRAR_KIND_OPENPROVIDER = 1;
+  REGISTRAR_KIND_OPENSRS = 2;
+}
+
+// Registrar is an account with one.
+message Registrar {
+  string id = 1;
+  RegistrarKind kind = 2;
+  // What the registrar knows the account by, and whose it is. The second can be empty.
+  string account_id = 3;
+  string account_name = 4;
+  // It is for trying out: what is registered there is not in the world.
+  bool trial = 5;
+  // The name with which Innkeeper signs in. Nobody can read the secret again.
+  string username = 6;
+  // What can be spent, as it was at the last look.
+  innkeeper.sales.v1.Money balance = 7;
+  google.protobuf.Timestamp connected_at = 8;
+  google.protobuf.Timestamp checked_at = 9;
+  // Why it cannot be used, in English, and since when. Empty for nothing.
+  string problem = 10;
+  google.protobuf.Timestamp problem_since = 11;
+}
+
+message ListRegistrarsRequest {}
+
+message ListRegistrarsResponse {
+  repeated Registrar registrars = 1;
+}
+
+message ConnectRegistrarRequest {
+  RegistrarKind kind = 1;
+  string username = 2;
+  // The password at Openprovider, or the key for the interface at OpenSRS.
+  string secret = 3;
+  bool trial = 4;
+}
+
+message ConnectRegistrarResponse {
+  Registrar registrar = 1;
+}
+
+message CheckRegistrarRequest {
+  string id = 1;
+}
+
+message CheckRegistrarResponse {
+  Registrar registrar = 1;
+}
+
+message DisconnectRegistrarRequest {
+  string id = 1;
+}
+
+message DisconnectRegistrarResponse {}

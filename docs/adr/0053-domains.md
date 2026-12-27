@@ -44,7 +44,7 @@ Read in their references, and not tried yet: that needs an account for trying ou
 ### The registrar
 
 1. **The host has an account at Openprovider or OpenSRS, or at both.** *Console → Sales → Domains* connects it. Innkeeper signs in, and shows whose account it is, how much money is in it, and whether it is for trying out. The password or key is sealed like other secrets, and nobody can read it again.
-2. **A registrar is a small interface**: what is free, what it costs, register, move, renew, get back, the holder, the name servers, the keys of DNSSEC, the lock, the code, and what the account has. Two rules hold for whoever writes another one: what was asked for may have happened although no answer came, so look before asking again; and what is not there says so, instead of pretending.
+2. **A registrar is a small interface**: what is free, what it costs, register, move, renew, get back, the holder, the name servers, the keys of DNSSEC, the lock, the code, and what the account has. Two rules hold for whoever writes another one: what was asked for may have happened although no answer came, so look before asking again; and what is not there says so, instead of pretending. (While building it: before somebody pays, a registrar is asked whether the holder fits, without a call. Openprovider wants the number of a house in each address, and we do not know how to tell OpenSRS of a citizenship for `.eu`.)
 3. **With an account for trying out**, nothing is registered in the world. Such domains are on sale for the staff alone, while the shop is closed, and are marked.
 4. **How much money is left there** is on the page. If it does not reach for what renews within 30 days, the staff get an email. An order that fails for it is not lost: it waits, the staff hear of it at once, and it goes on by itself.
 
@@ -80,7 +80,7 @@ Read in their references, and not tried yet: that needs an account for trying ou
 
 ### Renewing
 
-23. **What is paid is renewed** (Q2). Each hour, Innkeeper compares until when a domain is paid with the day by which the registrar has to know. If it is paid for longer, it renews it, and looks afterwards whether it is. The registrar's own renewing is off, so nobody pays for a domain that somebody ended.
+23. **What is paid is renewed** (Q2). Each hour, Innkeeper compares until when a domain is paid with the day by which the registrar has to know. If it is paid for longer, it renews it, and looks afterwards whether it is. The registrar's own renewing is off, so nobody pays for a domain that somebody ended. (While building it: Openprovider renews some domains only in their last 28 days. Then it is asked again each day.)
 24. **The bill comes 30 days before that day**, and is to be paid 10 days before it, and not on the last one. If it is not paid on the last day but one, Innkeeper renews it all the same if the customer owes nothing else (Q3), and the bill goes the way of all late ones. A forgotten transfer must not take somebody's site and mail down.
 25. **If a domain runs out**, because somebody ended it or did not pay, its owners hear of it from us about a month before, about a week before, and within five days after, whatever the registrar sends. As long as the registry allows, they can have it back in the panel: first at the price of a year, and later at the higher one. Each has its last day beside it.
 26. **Each night, Innkeeper asks the registrar** for all domains: until when, whether they are still there, whether they are locked. What differs from what it knows is shown to the staff.

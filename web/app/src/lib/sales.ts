@@ -30,6 +30,7 @@ export const salesSections = [
   { id: "products", label: "Products" },
   { id: "shop", label: "Shop" },
   { id: "vouchers", label: "Vouchers" },
+  { id: "domains", label: "Domains" },
   { id: "renewals", label: "Renewals" },
   { id: "bills", label: "Bills" },
   { id: "payments", label: "Payments" },

@@ -1,0 +1,101 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+// Package domains sells domains to the host's customers (ADR-0053). They are registered with
+// a registrar, on the host's account there, and Innkeeper keeps whose they are, until when
+// they are paid, and where they lead.
+package domains
+
+import (
+	"context"
+	"log/slog"
+	"sync"
+	"time"
+
+	"connectrpc.com/connect/v2"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+
+	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/domain/v1/domainv1connect"
+	"github.com/yacineoualid/innkeeper/internal/registrar"
+	"github.com/yacineoualid/innkeeper/internal/sales/form"
+	"github.com/yacineoualid/innkeeper/internal/secrets"
+	"github.com/yacineoualid/innkeeper/internal/store"
+	"github.com/yacineoualid/innkeeper/internal/store/db"
+)
+
+const (
+	// checkEvery is how often Innkeeper looks at the accounts with registrars, and checkFirst
+	// how long after a start.
+	checkEvery, checkFirst = time.Hour, time.Minute
+)
+
+// Config configures the service.
+type Config struct {
+	// Keyring seals what is needed to sign in at registrars.
+	Keyring *secrets.Keyring
+	// OpenproviderURL and OpenSRSURL are where to ask instead of the registrars, for tests.
+	OpenproviderURL, OpenSRSURL string
+	// PublicURL is the panel's address, for links.
+	PublicURL string
+	// Tell has an email sent to those of the staff who do the billing.
+	Tell func(ctx context.Context, tx pgx.Tx, q *db.Queries, subject, text string) (bool, error)
+	Now  func() time.Time
+}
+
+// Service sells domains.
+type Service struct {
+	store *store.Store
+	cfg   Config
+	log   *slog.Logger
+
+	mu sync.Mutex
+	// clients keep what they need to stay signed in, by the ID of the account.
+	clients map[uuid.UUID]client
+}
+
+// client is a registrar's, with what it was made of: another secret makes another one.
+type client struct {
+	registrar.Registrar
+	of string
+}
+
+var _ domainv1connect.RegistrarServiceHandler = (*Service)(nil)
+
+// New returns the service. Run it.
+func New(st *store.Store, cfg Config, log *slog.Logger) *Service {
+	if cfg.Now == nil {
+		cfg.Now = time.Now
+	}
+	return &Service{store: st, cfg: cfg, log: log, clients: map[uuid.UUID]client{}}
+}
+
+// Register adds the services to the web API's server.
+func (s *Service) Register(server *connect.Server) {
+	domainv1connect.RegisterRegistrarServiceHandler(server, s)
+}
+
+func (s *Service) now() time.Time { return s.cfg.Now().UTC().Truncate(time.Microsecond) }
+
+func (s *Service) fail(ctx context.Context, doing string, err error) error {
+	return form.Fail(ctx, s.log, doing, err)
+}
+
+func (s *Service) tx(ctx context.Context, do func(tx pgx.Tx, q *db.Queries) error) error {
+	return s.store.TxPgx(ctx, do)
+}
+
+// Run looks after all of it until the context ends.
+func (s *Service) Run(ctx context.Context) {
+	wait := checkFirst
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(wait):
+		}
+		wait = checkEvery
+		if err := s.CheckRegistrars(ctx); err != nil && ctx.Err() == nil {
+			s.log.WarnContext(ctx, "could not look at all accounts with registrars", "error", err)
+		}
+	}
+}
