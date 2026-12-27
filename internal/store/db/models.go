@@ -224,21 +224,25 @@ type BillingProblem struct {
 }
 
 type BillingSetting struct {
-	SellerID     uuid.UUID
-	DueDays      int32
-	Footer       string
-	UpdatedAt    time.Time
-	Language     string
-	TimeZone     string
-	Automatic    bool
-	LeadDays     int32
-	RestoredFrom *time.Time
-	LeaveEarly   bool
-	RemindDays   int32
-	RemindShort  bool
-	CopiedAt     *time.Time
-	LateFrom     *time.Time
-	FirstLetter  int32
+	SellerID       uuid.UUID
+	DueDays        int32
+	Footer         string
+	UpdatedAt      time.Time
+	Language       string
+	TimeZone       string
+	Automatic      bool
+	LeadDays       int32
+	RestoredFrom   *time.Time
+	LeaveEarly     bool
+	RemindDays     int32
+	RemindShort    bool
+	CopiedAt       *time.Time
+	LateFrom       *time.Time
+	FirstLetter    int32
+	SuspendAfter   int32
+	TransfersTo    *time.Time
+	OldBooksToldOn *time.Time
+	WeekToldOn     *time.Time
 }
 
 type Buyer struct {
@@ -672,16 +676,30 @@ type KeepLink struct {
 }
 
 type LateBill struct {
+	InvoiceID   uuid.UUID
+	FirstOn     *time.Time
+	SecondOn    *time.Time
+	LastOn      *time.Time
+	ToldOn      *time.Time
+	MoreUntil   *time.Time
+	MoreWhy     string
+	MoreBy      *uuid.UUID
+	Problem     string
+	GaveUpAt    *time.Time
+	SuspendOn   *time.Time
+	SaidOn      *time.Time
+	SuspendedOn *time.Time
+}
+
+type LateProject struct {
 	InvoiceID uuid.UUID
-	FirstOn   *time.Time
-	SecondOn  *time.Time
-	LastOn    *time.Time
-	ToldOn    *time.Time
-	MoreUntil *time.Time
-	MoreWhy   string
-	MoreBy    *uuid.UUID
-	Problem   string
-	GaveUpAt  *time.Time
+	AccountID uuid.UUID
+}
+
+type LateSum struct {
+	SellerID uuid.UUID
+	Currency string
+	Least    int64
 }
 
 type LedgerEntry struct {
@@ -1395,6 +1413,14 @@ type Subscription struct {
 	TakenBack      int32
 	RemindedFor    *time.Time
 	RemindedAt     *time.Time
+}
+
+type Suspension struct {
+	AccountID uuid.UUID
+	Kind      string
+	At        time.Time
+	By        *uuid.UUID
+	Reason    string
 }
 
 type TaxRate struct {

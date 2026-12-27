@@ -245,7 +245,7 @@ func (s *Service) RemoveDraft(ctx context.Context, req *billingv1.RemoveDraftReq
 	if err != nil {
 		return nil, err
 	}
-	err = s.store.Tx(ctx, func(q *db.Queries) error {
+	err = s.tx(ctx, func(_ pgx.Tx, q *db.Queries) error {
 		if _, err := lock(ctx, q, customer); err != nil {
 			return err
 		}

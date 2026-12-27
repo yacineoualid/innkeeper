@@ -77,8 +77,10 @@ A lawyer should read the usual days and words before `v0.3.0`, with the others o
 11. **From Monday to Thursday, from nine in the morning**, in the seller's time, and not between 23 December and 2 January. When something goes dark, there has to be somebody to talk to.
 12. **Nobody is suspended by old books.** That is what hosts get wrong most: the money is there, and nobody has entered it.
     - If the payment service gave no answer for a day, or Innkeeper is still catching up after a restore, all wait.
+    - If a transfer of just that sum came, and nobody has said yet whose it is, that one bill waits.
     - If customers can pay by transfer, the books have to know the bank up to three days ago. They know it from the bank's file, or because somebody says *All transfers are booked* on the page. If not, all wait, and the staff get an email that says so.
 13. **A project has its reasons side by side.** The staff may have suspended it for spam, and then it is not paid either. It goes on when no reason is left. So paying does not free somebody who sends spam, and staff do not have to think of the bill.
+    Refined while building it: a second bill for a project that is suspended already is quiet. Letters that threaten with what has happened are of no use, and whoever pays the first bill would find the project still closed. Its letters begin once the first one is paid.
 14. **While it is suspended**, no new bill is written for it. The customer cannot order anything more, such as a new project or a bigger plan, until it is paid. They can end what they have at any time.
 
 ### It goes on

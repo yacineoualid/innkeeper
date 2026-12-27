@@ -3,6 +3,8 @@
 package unpaid
 
 import (
+	"math/rand/v2"
+	"slices"
 	"testing"
 	"time"
 )
@@ -49,6 +51,146 @@ func TestNext(t *testing.T) {
 		if step != tt.step || !day.Equal(on(tt.wants)) {
 			t.Errorf("%s: %v on %s, want %v on %s", tt.what, step, day.Format(time.DateOnly), tt.step, tt.wants)
 		}
+	}
+}
+
+// TestSuspending follows a bill with the usual days: due on Monday, 1 March 2027.
+func TestSuspending(t *testing.T) {
+	rules := Rules{From: on("2027-01-01"), First: 3, Suspend: 14}
+	b := Bill{Due: on("2027-03-01"), Suspends: true}
+	is := func(what string, step Step, day string) {
+		t.Helper()
+		if s, d := rules.Next(b); s != step || !d.Equal(on(day)) {
+			t.Errorf("%s: %v on %s, want %v on %s", what, s, d.Format(time.DateOnly), step, day)
+		}
+	}
+	// writes sends a letter on a day, as the caller does.
+	writes := func(day string, letter **time.Time) {
+		t.Helper()
+		if says, ok := rules.Says(b, on(day)); ok {
+			b.On = &says
+			if b.Said == nil {
+				b.Said = at(day)
+			}
+		}
+		*letter, b.Told = at(day), at(day)
+	}
+	is("three days late", First, "2027-03-04") // Thursday
+	writes("2027-03-04", &b.First)
+	if !b.On.Equal(on("2027-03-18")) { // Thursday
+		t.Errorf("the first letter says %s", b.On)
+	}
+	is("a week before", Second, "2027-03-11")
+	writes("2027-03-11", &b.Second)
+	is("the day before", Last, "2027-03-17")
+	kept := b
+	writes("2027-03-17", &b.Last)
+	is("and then", Suspend, "2027-03-18")
+
+	// The last letter went out a day late: on Thursday. Nobody is suspended on a Friday.
+	b = kept
+	writes("2027-03-18", &b.Last)
+	is("a day late", Suspend, "2027-03-22")
+
+	// It is not about a small sum any more only after all letters went out.
+	b = Bill{Due: on("2027-03-01"), First: at("2027-03-04"), Second: at("2027-03-11"), Last: at("2027-03-18"), Told: at("2027-03-18")}
+	is("a small sum", None, "2027-03-25")
+	b.Suspends = true
+	is("not small any more", Last, "2027-03-25")
+	writes("2027-03-25", &b.Last)
+	if !b.On.Equal(on("2027-04-01")) {
+		t.Errorf("it says %s", b.On)
+	}
+	is("a week later", Suspend, "2027-04-01")
+
+	// The other way round: a part was paid, and the day was said.
+	b = kept
+	b.Suspends = false
+	is("a small sum is left", Last, "2027-03-18")
+
+	// Somebody turned suspending off after the letters said the day.
+	b, rules.Suspend = kept, 0
+	is("off", Last, "2027-03-18")
+
+	// With the shortest time, there is no letter between the first one and the last one.
+	rules.Suspend = 7
+	b = Bill{Due: on("2027-03-01"), Suspends: true}
+	writes("2027-03-04", &b.First)
+	if !b.On.Equal(on("2027-03-11")) {
+		t.Errorf("a week later is %s", b.On)
+	}
+	is("the shortest time", Last, "2027-03-10")
+}
+
+func TestOpen(t *testing.T) {
+	for day, want := range map[string]string{
+		"2027-03-01": "2027-03-01", "2027-03-04": "2027-03-04", "2027-03-05": "2027-03-08", "2027-03-06": "2027-03-08", "2027-03-07": "2027-03-08",
+		"2027-12-22": "2027-12-22", "2027-12-23": "2028-01-03", "2028-01-02": "2028-01-03", "2026-12-23": "2027-01-04",
+	} {
+		if got := Open(on(day)); !got.Equal(on(want)) {
+			t.Errorf("from %s on, it is %s and not %s", day, got.Format(time.DateOnly), want)
+		}
+	}
+}
+
+// TestNobodyIsSurprised follows many bills with odd days: letters that go out late, sums that
+// become small and large, and rules that change. Whatever happens, somebody who is suspended
+// had a letter that said the day a week before, and one on the day before or earlier.
+func TestNobodyIsSurprised(t *testing.T) {
+	rnd := rand.New(rand.NewPCG(1, 50))
+	suspended := 0
+	for range 3000 {
+		rules := Rules{From: on("2027-01-01"), First: 1 + rnd.IntN(20), Suspend: 7 + rnd.IntN(40)}
+		b := Bill{Due: add(on("2026-11-01"), rnd.IntN(300)), Suspends: rnd.IntN(4) > 0}
+		// said are the letters, each with the day that it said.
+		type letter struct{ sent, says time.Time }
+		var said []letter
+		for day := on("2027-01-02"); day.Before(on("2028-06-01")); day = add(day, 1) {
+			if rnd.IntN(60) == 0 {
+				b.Suspends = !b.Suspends
+			}
+			if rnd.IntN(4) == 0 {
+				continue // Innkeeper is off
+			}
+			step, when := rules.Next(b)
+			if step == None || when.After(day) {
+				continue
+			}
+			if step == Suspend {
+				if !Open(day).Equal(day) {
+					continue
+				}
+				suspended++
+				warned := slices.ContainsFunc(said, func(l letter) bool { return !add(l.sent, Warning).After(day) && !l.says.After(day) })
+				if len(said) == 0 || !warned || !said[len(said)-1].sent.Before(day) || said[len(said)-1].says.After(day) {
+					t.Fatalf("suspended on %s with %v after %v", day, rules, said)
+				}
+				break
+			}
+			b.Told = &day
+			if rnd.IntN(5) == 0 {
+				continue // it did not go out
+			}
+			sent := day
+			if says, ok := rules.Says(b, day); ok {
+				b.On = &says
+				if b.Said == nil {
+					b.Said = &sent
+				}
+				said = append(said, letter{sent, says})
+			}
+			switch step {
+			case First:
+				b.First = &sent
+			case Second:
+				b.Second = &sent
+			default:
+				b.Last = &sent
+			}
+		}
+	}
+	if suspended < 1000 {
+		t.Errorf("only %d were suspended", suspended)
 	}
 }
 

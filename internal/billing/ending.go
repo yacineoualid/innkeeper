@@ -300,7 +300,7 @@ func (s *Service) ReadEnding(ctx context.Context, req *billingv1.ReadEndingReque
 		return nil, err
 	}
 	out := &billingv1.ReadEndingResponse{}
-	err = s.store.Tx(ctx, func(q *db.Queries) error {
+	err = s.tx(ctx, func(_ pgx.Tx, q *db.Queries) error {
 		org, err := lock(ctx, q, customer)
 		if err != nil {
 			return err
@@ -648,7 +648,7 @@ func (s *Service) tellMoneyBack(ctx context.Context, tx pgx.Tx, q *db.Queries, h
 // endDue ends what was to end before today, of one customer, or puts in its place what was
 // said to come.
 func (s *Service) endDue(ctx context.Context, customer uuid.UUID) error {
-	return s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
+	return s.tx(ctx, func(tx pgx.Tx, q *db.Queries) error {
 		org, err := lock(ctx, q, customer)
 		if err != nil {
 			return err
@@ -719,7 +719,7 @@ func (s *Service) SaveEndingRules(ctx context.Context, req *billingv1.SaveEnding
 		return nil, err
 	}
 	now := s.now()
-	err = s.store.Tx(ctx, func(q *db.Queries) error {
+	err = s.tx(ctx, func(_ pgx.Tx, q *db.Queries) error {
 		if err := form.KeepOpen(ctx, q); err != nil {
 			return err
 		}

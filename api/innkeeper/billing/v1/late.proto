@@ -31,6 +31,11 @@ service LateService {
   rpc RemindNow(RemindNowRequest) returns (RemindNowResponse) {
     option (innkeeper.options.v1.permission) = "sales.manage";
   }
+  // SayTransfersBooked says that every transfer which came to the bank until today is in the
+  // books. Without that, or a file from the bank, nobody is suspended who can pay by transfer.
+  rpc SayTransfersBooked(SayTransfersBookedRequest) returns (SayTransfersBookedResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+  }
   // LeaveOut has nothing happen to a customer whose bills are late, or takes that back.
   rpc LeaveOut(LeaveOutRequest) returns (LeaveOutResponse) {
     option (innkeeper.options.v1.permission) = "sales.manage";
@@ -44,6 +49,10 @@ enum LateStep {
   LATE_STEP_FIRST_LETTER = 1;
   LATE_STEP_SECOND_LETTER = 2;
   LATE_STEP_LAST_LETTER = 3;
+  // The projects that the bill is for are suspended. As a letter, the one that says so.
+  LATE_STEP_SUSPENDED = 4;
+  // Only as a letter: they go on.
+  LATE_STEP_GOES_ON = 5;
 }
 
 // LateWait is why nothing happens for now.
@@ -57,6 +66,15 @@ enum LateWait {
   LATE_WAIT_MORE_TIME = 3;
   // The staff leave the customer out.
   LATE_WAIT_LEFT_OUT = 4;
+  // Nothing is suspended, as the books do not know the transfers of the last days.
+  LATE_WAIT_OLD_BOOKS = 5;
+  // Nothing is suspended, as the payment service gave no answer for a day.
+  LATE_WAIT_NO_ANSWER = 6;
+  // Nothing is suspended, as a transfer of that sum came of which nobody said whose it is.
+  LATE_WAIT_TRANSFER = 7;
+  // What it is for is suspended for another bill already. Once that is paid, it goes on from
+  // where it was.
+  LATE_WAIT_OTHER_BILL = 8;
 }
 
 // LateRules are the days.
@@ -67,6 +85,12 @@ message LateRules {
   uint32 first_letter_days = 2;
   // Bills that were due before this day count from it. Unset if letters are off.
   google.protobuf.Timestamp since = 3;
+  // How many days after the first letter the projects that a bill is for are suspended: 7 to
+  // 90, or 0 for never. It is always a week at least after a letter that says the day.
+  uint32 suspend_days = 4;
+  // From which sum on, in each currency in which something is sold. All that is late counts
+  // together.
+  repeated innkeeper.sales.v1.Money least = 5;
 }
 
 // LateLetter is one that went out.
@@ -98,6 +122,13 @@ message LateBill {
   google.protobuf.Timestamp try_on = 15;
   // Why the last letter did not go out, for people. Empty if it did.
   string problem = 16;
+  // The projects that it is for, by name.
+  repeated string projects = 17;
+  // The day that the letters say on which these are suspended, and since when they are.
+  google.protobuf.Timestamp suspend_on = 18;
+  google.protobuf.Timestamp suspended_on = 19;
+  // It is about so small a sum that nothing is suspended for it.
+  bool small = 20;
 }
 
 // LeftOut is a customer to whom nothing happens.
@@ -121,6 +152,12 @@ message ListLateResponse {
   repeated LeftOut left_out = 4;
   // Emails can be sent. Without them, nobody hears of anything.
   bool emails = 5;
+  // Customers can pay by transfer, and until which day the books know what came. Unset for
+  // not at all.
+  bool transfers = 6;
+  google.protobuf.Timestamp transfers_to = 7;
+  // Why nobody is suspended now, whatever the bill. Unset for nothing in the way.
+  LateWait blocked = 8;
 }
 
 message SaveLateRulesRequest {
@@ -147,6 +184,10 @@ message RemindNowRequest {
 }
 
 message RemindNowResponse {}
+
+message SayTransfersBookedRequest {}
+
+message SayTransfersBookedResponse {}
 
 message LeaveOutRequest {
   string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];

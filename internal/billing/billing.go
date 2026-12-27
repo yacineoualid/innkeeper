@@ -36,6 +36,8 @@ type Config struct {
 	Now func() time.Time
 	// Sales takes from a customer what ended.
 	Sales *sales.Service
+	// Suspend stops projects for which nobody pays, and lets them go on. Nil for never.
+	Suspend sales.Suspend
 	// Rates asks for the rates of exchange; nil means the European Central Bank itself.
 	Rates *ecb.Client
 	// Keyring seals the keys of payment services, and StripeURL is where Stripe is asked, for

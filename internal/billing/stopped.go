@@ -1,0 +1,248 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package billing
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+
+	"connectrpc.com/connect/v2"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+
+	billingv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/billing/v1"
+	"github.com/yacineoualid/innkeeper/internal/audit"
+	"github.com/yacineoualid/innkeeper/internal/billing/paper"
+	"github.com/yacineoualid/innkeeper/internal/billing/unpaid"
+	"github.com/yacineoualid/innkeeper/internal/hosting/suspend"
+	"github.com/yacineoualid/innkeeper/internal/sales/form"
+	"github.com/yacineoualid/innkeeper/internal/store"
+	"github.com/yacineoualid/innkeeper/internal/store/db"
+)
+
+// Projects for which nobody paid are suspended, and go on with the payment (ADR-0050,
+// decisions 8 to 17).
+
+// tx runs fn in a transaction, and then lets go on what was paid for in it. All changes of
+// this package go through here: so nothing that pays a bill can forget the project.
+func (s *Service) tx(ctx context.Context, fn func(tx pgx.Tx, q *db.Queries) error) error {
+	freed := false
+	err := s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
+		if err := fn(tx, q); err != nil {
+			return err
+		}
+		var err error
+		freed, err = s.free(ctx, tx, q)
+		return err
+	})
+	if err == nil && freed {
+		s.Wake() // bills for these projects rested
+	}
+	return err
+}
+
+// free lets projects go on that were suspended for a bill, once none keeps them so: it is
+// paid, the money is on its way, there is more time, or the customer is left out. It reports
+// whether there were any.
+func (s *Service) free(ctx context.Context, tx pgx.Tx, q *db.Queries) (bool, error) {
+	if s.cfg.Suspend == nil {
+		return false, nil
+	}
+	if some, err := q.AnyUnpaid(ctx); err != nil || !some {
+		return false, err
+	}
+	now := s.now()
+	seller, err := q.GetSeller(ctx)
+	if store.IsNotFound(err) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	set, err := readSettings(ctx, q, seller, now)
+	if err != nil {
+		return false, err
+	}
+	bills, err := q.PaidBills(ctx, dayOf(set, seller, now))
+	if err != nil {
+		return false, err
+	}
+	projects, err := q.PaidProjects(ctx)
+	if err != nil {
+		return false, err
+	}
+	for _, p := range projects {
+		if _, err := q.LockHostingAccount(ctx, p.ID); err != nil {
+			return false, err
+		}
+		if _, err := s.cfg.Suspend(ctx, tx, q, p.ID, suspend.Unpaid, "", nil, now); err != nil {
+			return false, fmt.Errorf("let the project %s go on: %w", p.Name, err)
+		}
+	}
+	for _, id := range bills {
+		i, err := q.GetInvoice(ctx, id)
+		if err != nil {
+			return false, err
+		}
+		if err := s.send(ctx, tx, q, i, letterGoesOn, now); err != nil && !errors.Is(err, errNobody) && !errors.Is(err, errNoRelay) {
+			return false, err
+		}
+	}
+	return len(projects) > 0, nil
+}
+
+// stopLate suspends the projects for which a bill is, if it is time for that.
+func (s *Service) stopLate(ctx context.Context, customer, invoice uuid.UUID) error {
+	if s.cfg.Suspend == nil {
+		return nil
+	}
+	return s.tx(ctx, func(tx pgx.Tx, q *db.Queries) error {
+		if _, err := lock(ctx, q, customer); err != nil {
+			return err
+		}
+		now := s.now()
+		l, seller, set, ok, err := s.oneLate(ctx, q, customer, invoice, now)
+		if err != nil {
+			return err
+		}
+		today := dayOf(set, seller, now)
+		if !ok || set.lateFrom == nil || l.step != unpaid.Suspend || l.SuspendedOn != nil || l.wait != billingv1.LateWait_LATE_WAIT_UNSPECIFIED || l.on.After(today) {
+			return errNotLate
+		}
+		i, err := q.LockInvoice(ctx, db.LockInvoiceParams{ID: invoice, CustomerID: customer})
+		if err != nil {
+			return err
+		}
+		for _, p := range l.projects {
+			a, err := q.LockHostingAccount(ctx, p.AccountID)
+			if err != nil {
+				return err
+			}
+			if a.RemovedAt != nil {
+				continue
+			}
+			if _, err := s.cfg.Suspend(ctx, tx, q, a.ID, suspend.Unpaid, paper.UnpaidReason(i.Language, l.Number), nil, now); err != nil {
+				return fmt.Errorf("suspend the project %s: %w", p.Name, err)
+			}
+			if err := q.AddLateProject(ctx, db.AddLateProjectParams{InvoiceID: invoice, AccountID: a.ID}); err != nil {
+				return err
+			}
+		}
+		if err := q.SuspendedForBill(ctx, db.SuspendedForBillParams{InvoiceID: invoice, Today: today}); err != nil {
+			return err
+		}
+		if err := s.send(ctx, tx, q, i, letterSuspended, now); err != nil && !errors.Is(err, errNobody) {
+			return err
+		}
+		return q.ToldAbout(ctx, db.ToldAboutParams{InvoiceID: invoice, Today: today})
+	})
+}
+
+// tellBlocked writes to the staff that projects are not suspended, though it is time for it,
+// because the books may not know who has paid.
+func (s *Service) tellBlocked(ctx context.Context, seller db.Seller, set settings, blocked map[billingv1.LateWait]int, today time.Time) error {
+	if len(blocked) == 0 || set.toldOldBooks != nil && set.toldOldBooks.AddDate(0, 0, tellAgain).After(today) {
+		return nil
+	}
+	var b strings.Builder
+	b.WriteString("Bills are late, and it is time to suspend the projects that they are for. Innkeeper does not do it yet, as somebody may have paid already:\n\n")
+	for _, w := range []struct {
+		wait billingv1.LateWait
+		why  string
+	}{
+		{billingv1.LateWait_LATE_WAIT_OLD_BOOKS, "The books do not know what came to your bank in the last days. Load a file from the bank under Sales, Payments, or say under Sales, Not paid that all transfers are booked."},
+		{billingv1.LateWait_LATE_WAIT_NO_ANSWER, "Stripe has not answered for a day. Look at the connection under Sales, Ways to pay."},
+		{billingv1.LateWait_LATE_WAIT_TRANSFER, "A transfer of exactly that sum came, and nobody has said yet whose it is. Do so under Sales, Payments."},
+	} {
+		if n := blocked[w.wait]; n == 1 {
+			b.WriteString("- One bill: " + w.why + "\n")
+		} else if n > 1 {
+			fmt.Fprintf(&b, "- %d bills: %s\n", n, w.why)
+		}
+	}
+	b.WriteString("\nAfter that, it goes on by itself.\n\n" + s.cfg.PublicURL + "/console/sales/not-paid\n")
+	return s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
+		if err := s.tell(ctx, tx, q, "Innkeeper: nobody is suspended, as the books may be old", b.String()); err != nil {
+			return err
+		}
+		return q.ToldOldBooks(ctx, db.ToldOldBooksParams{SellerID: seller.ID, Today: today})
+	})
+}
+
+// tellWeek writes to the staff once a week what will be suspended in the next seven days, so
+// that nobody hears of it first from the customer.
+func (s *Service) tellWeek(ctx context.Context, seller db.Seller, set settings, all []late, today time.Time) error {
+	monday := today.AddDate(0, 0, -(int(today.Weekday())+6)%7)
+	if set.toldWeek != nil && !set.toldWeek.Before(monday) {
+		return nil
+	}
+	var b strings.Builder
+	for _, l := range all {
+		if day, ok := l.stops(today); ok && day.Before(monday.AddDate(0, 0, 7)) {
+			names := make([]string, len(l.projects))
+			for i, p := range l.projects {
+				names[i] = p.Name
+			}
+			b.WriteString("- " + day.Format("Monday, 2 January") + ": " + strings.Join(names, ", ") + " of " + l.CustomerName + ", " + amount(l.Owed, l.Currency).String() + " for " + l.Number + "\n")
+		}
+	}
+	return s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
+		if b.Len() > 0 {
+			text := "These projects will be suspended this week, if their bills are not paid until then:\n\n" + b.String() + "\nWho needs more time, or should be left out, you say here:\n\n" + s.cfg.PublicURL + "/console/sales/not-paid\n"
+			if err := s.tell(ctx, tx, q, "Innkeeper: what will be suspended this week", text); err != nil {
+				return err
+			}
+		}
+		return q.ToldWeek(ctx, db.ToldWeekParams{SellerID: seller.ID, Today: today})
+	})
+}
+
+// stops is the day on which the projects of a bill are suspended, as far as the letters have
+// said one. False for none.
+func (l late) stops(today time.Time) (time.Time, bool) {
+	switch {
+	case l.quiet() || l.SuspendedOn != nil:
+		return time.Time{}, false
+	case l.step == unpaid.Suspend:
+		return l.on, true
+	case l.bill.Said == nil:
+		return time.Time{}, false
+	}
+	return l.rules.Says(l.bill, today)
+}
+
+// SayTransfersBooked implements the LateService.
+func (s *Service) SayTransfersBooked(ctx context.Context, _ *billingv1.SayTransfersBookedRequest) (*billingv1.SayTransfersBookedResponse, error) {
+	by, err := form.CallerOf(ctx)
+	if err != nil {
+		return nil, err
+	}
+	now := s.now()
+	err = s.tx(ctx, func(_ pgx.Tx, q *db.Queries) error {
+		if err := form.KeepOpen(ctx, q); err != nil {
+			return err
+		}
+		seller, set, err := s.sellerNow(ctx, q, now)
+		if err != nil {
+			return err
+		}
+		if n, err := q.CountOpenBankEntries(ctx); err != nil {
+			return err
+		} else if n > 0 {
+			return connect.NewError(connect.CodeFailedPrecondition, "transfers wait under Payments of which nobody has said whose they are: do that first")
+		}
+		today := dayOf(set, seller, now)
+		if err := q.TransfersKnown(ctx, db.TransfersKnownParams{SellerID: seller.ID, DueDays: usualDueDays, Until: today, Now: now}); err != nil {
+			return err
+		}
+		return by.Record(ctx, q, audit.ActionTransfersBooked, "seller", seller.ID, now, map[string]string{"until": today.Format(time.DateOnly)})
+	})
+	if err != nil {
+		return nil, s.fail(ctx, "say that all transfers are booked", err)
+	}
+	s.Wake()
+	return &billingv1.SayTransfersBookedResponse{}, nil
+}

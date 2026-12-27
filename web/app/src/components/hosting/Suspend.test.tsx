@@ -21,6 +21,7 @@ import {
   SetupService,
   type SuspendAccountRequest,
   SuspendAccountResponseSchema,
+  SuspensionKind,
 } from "@innkeeper/api";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
@@ -47,6 +48,14 @@ const suspension = {
   at: timestampFromDate(new Date("2026-12-26T10:00:00Z")),
   reason: "It gives its visitors harmful files.\nPlease call us.",
   by: "Olive Owner",
+  reasons: [
+    {
+      kind: SuspensionKind.STAFF,
+      at: timestampFromDate(new Date("2026-12-26T10:00:00Z")),
+      reason: "It gives its visitors harmful files.\nPlease call us.",
+      by: "Olive Owner",
+    },
+  ],
 };
 const shop = project("a1", "shop", { customerId: "c1", customerName: "Annas Bakery" });
 const bikes = project("a2", "bikes", { customerId: "c2", customerName: "Berts Bikes" });
@@ -202,7 +211,11 @@ describe("the project's page", () => {
   it("tells its people why, and that they can only look", async () => {
     const theirs = project("a4", "bad", {
       state: AccountState.SUSPENDED,
-      suspension: { ...suspension, by: "" },
+      suspension: {
+        ...suspension,
+        by: "",
+        reasons: suspension.reasons.map((r) => ({ ...r, by: "" })),
+      },
       customerId: "c1",
       permissions: ["hosting.read"],
     });
@@ -213,6 +226,47 @@ describe("the project's page", () => {
     expect(screen.queryByRole("button", { name: /go on|reason/ })).toBeNull();
     // Once, and not again below the title.
     expect(screen.getAllByText(/say that they are not available/)).toHaveLength(1);
+  });
+
+  it("leads those who pay to the bill that is not paid", async () => {
+    const reason = "Invoice INV-7 is not paid. The project goes on by itself as soon as it is.";
+    const kept = project("a4", "bad", {
+      state: AccountState.SUSPENDED,
+      customerId: "c1",
+      permissions: ["hosting.read", "billing.read"],
+      suspension: {
+        at: suspension.at,
+        reason,
+        reasons: [{ kind: SuspensionKind.UNPAID, at: suspension.at, reason }],
+      },
+    });
+    render([kept], <ProjectPage id="a4" />, { customers: [{ name: "Annas Bakery" }] });
+    expect(await screen.findByText(reason)).toBeVisible();
+    expect(screen.getByText(/change nothing until the bill is paid/)).toBeVisible();
+    expect(screen.getByRole("link", { name: "Pay it under Bills" })).toHaveAttribute(
+      "href",
+      "/panel/bills",
+    );
+  });
+
+  it("does not offer the staff to let it go on while a bill is not paid", async () => {
+    const reason = "Invoice INV-7 is not paid.";
+    const kept = project("a4", "bad", {
+      state: AccountState.SUSPENDED,
+      suspension: {
+        at: suspension.at,
+        reason,
+        reasons: [{ kind: SuspensionKind.UNPAID, at: suspension.at, reason }],
+      },
+    });
+    const asked = render([kept], <ProjectPage id="a4" />);
+    expect(await screen.findByText(/give the customer more time under Sales/)).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Let it go on…" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Suspend it for something else, too…" }));
+    expect(screen.getByLabelText("Why")).toHaveValue("");
+    fireEvent.change(screen.getByLabelText("Why"), { target: { value: "Spam" } });
+    click("Suspend bad");
+    await waitFor(() => expect(asked).toEqual(["suspend a4: Spam"]));
   });
 
   it("lets the staff suspend it, change the reason, and let it go on", async () => {

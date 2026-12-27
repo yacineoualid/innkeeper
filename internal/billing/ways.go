@@ -105,7 +105,7 @@ func (s *Service) AddWay(ctx context.Context, req *billingv1.AddWayRequest) (*bi
 		return nil, errNoCustomer
 	}
 	now, token := s.now(), ""
-	err = s.store.Tx(ctx, func(q *db.Queries) error {
+	err = s.tx(ctx, func(_ pgx.Tx, q *db.Queries) error {
 		if _, err := lock(ctx, q, customer); err != nil {
 			return err
 		}
@@ -136,7 +136,7 @@ func (s *Service) RemoveWay(ctx context.Context, req *billingv1.RemoveWayRequest
 		return nil, errNoCustomer
 	}
 	now := s.now()
-	err = s.store.Tx(ctx, func(q *db.Queries) error {
+	err = s.tx(ctx, func(_ pgx.Tx, q *db.Queries) error {
 		org, err := lock(ctx, q, customer)
 		if err != nil {
 			return err
@@ -420,7 +420,7 @@ func (s *Service) finishKeeping(ctx context.Context, l db.KeepLink) error {
 	}
 	now := s.now()
 	var named []uuid.UUID
-	err = s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
+	err = s.tx(ctx, func(tx pgx.Tx, q *db.Queries) error {
 		org, err := lock(ctx, q, l.CustomerID)
 		if err != nil {
 			return err
@@ -528,7 +528,7 @@ func (s *Service) takeWith(ctx context.Context, q *db.Queries, customer, id uuid
 // take has a bill paid with the way that is kept, and returns the attempt that does it.
 func (s *Service) take(ctx context.Context, customer, invoice uuid.UUID, asked bool) (a db.PaymentAttempt, err error) {
 	for range 3 {
-		err = s.store.Tx(ctx, func(q *db.Queries) error {
+		err = s.tx(ctx, func(_ pgx.Tx, q *db.Queries) error {
 			if _, err := lock(ctx, q, customer); err != nil {
 				return err
 			}

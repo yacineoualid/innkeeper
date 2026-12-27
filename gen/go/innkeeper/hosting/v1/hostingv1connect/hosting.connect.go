@@ -125,7 +125,8 @@ type HostingServiceClient interface {
 	// mail still comes in. Its people can see it, and change nothing. For one that
 	// is suspended already, it changes the reason.
 	SuspendAccount(context.Context, *v1.SuspendAccountRequest) (*v1.SuspendAccountResponse, error)
-	// ResumeAccount lets a suspended account go on, as it was.
+	// ResumeAccount lets a suspended account go on, as it was. One for which a bill is not paid
+	// stays suspended for that: FailedPrecondition if that is the only reason.
 	ResumeAccount(context.Context, *v1.ResumeAccountRequest) (*v1.ResumeAccountResponse, error)
 }
 
@@ -159,7 +160,8 @@ type HostingServiceHandler interface {
 	// mail still comes in. Its people can see it, and change nothing. For one that
 	// is suspended already, it changes the reason.
 	SuspendAccount(context.Context, *v1.SuspendAccountRequest) (*v1.SuspendAccountResponse, error)
-	// ResumeAccount lets a suspended account go on, as it was.
+	// ResumeAccount lets a suspended account go on, as it was. One for which a bill is not paid
+	// stays suspended for that: FailedPrecondition if that is the only reason.
 	ResumeAccount(context.Context, *v1.ResumeAccountRequest) (*v1.ResumeAccountResponse, error)
 }
 

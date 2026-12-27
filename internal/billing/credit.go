@@ -210,7 +210,7 @@ func (s *Service) CreditInvoice(ctx context.Context, req *billingv1.CreditInvoic
 		return nil, form.Invalid("say why the bill is taken back: the customer reads it")
 	}
 	var note uuid.UUID
-	err = s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
+	err = s.tx(ctx, func(tx pgx.Tx, q *db.Queries) error {
 		org, err := lock(ctx, q, customer)
 		if err != nil {
 			return err

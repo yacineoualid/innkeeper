@@ -123,6 +123,7 @@ const (
 	ActionLateLetter            = "billing.late_letter"
 	ActionMoreTime              = "billing.more_time"
 	ActionLeftOut               = "billing.left_out"
+	ActionTransfersBooked       = "billing.transfers_booked"
 	ActionDisputeOpened         = "billing.dispute_opened"
 	ActionDisputeClosed         = "billing.dispute_closed"
 	ActionWayKept               = "billing.way_kept"

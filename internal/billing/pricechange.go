@@ -89,7 +89,7 @@ func (s *Service) StartPriceChange(ctx context.Context, req *billingv1.StartPric
 	}
 	on := day(req.GetStartsOn().AsTime())
 	out := &billingv1.StartPriceChangeResponse{}
-	err = s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
+	err = s.tx(ctx, func(tx pgx.Tx, q *db.Queries) error {
 		out.Asked, out.Told, out.LeftOut = 0, 0, 0
 		seller, set, err := s.sellerNow(ctx, q, s.now())
 		if err != nil {
@@ -249,7 +249,7 @@ func (s *Service) StopPriceChange(ctx context.Context, req *billingv1.StopPriceC
 		return nil, errNoChange
 	}
 	now := s.now()
-	err = s.store.Tx(ctx, func(q *db.Queries) error {
+	err = s.tx(ctx, func(_ pgx.Tx, q *db.Queries) error {
 		n, err := q.StopPriceChange(ctx, db.StopPriceChangeParams{ID: id, Now: now})
 		if err != nil {
 			return err
@@ -311,7 +311,7 @@ func (s *Service) SaveReminders(ctx context.Context, req *billingv1.SaveReminder
 		return nil, form.Invalid("reminders can come %d days before at most", mostRemind)
 	}
 	now := s.now()
-	err = s.store.Tx(ctx, func(q *db.Queries) error {
+	err = s.tx(ctx, func(_ pgx.Tx, q *db.Queries) error {
 		if err := form.KeepOpen(ctx, q); err != nil {
 			return err
 		}
@@ -336,7 +336,7 @@ func (s *Service) SaveReminders(ctx context.Context, req *billingv1.SaveReminder
 // remind writes to a customer about what renews soon after a long time, and to consumers
 // twice a year about the rest.
 func (s *Service) remind(ctx context.Context, customer uuid.UUID) error {
-	return s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
+	return s.tx(ctx, func(tx pgx.Tx, q *db.Queries) error {
 		org, err := lock(ctx, q, customer)
 		if err != nil {
 			return err

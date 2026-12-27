@@ -175,7 +175,7 @@ func (s *Service) ConnectGateway(ctx context.Context, req *billingv1.ConnectGate
 		return nil, form.Invalid("Stripe says something else than the key does of whether this is real money")
 	}
 	now := s.now()
-	err = s.store.Tx(ctx, func(q *db.Queries) error {
+	err = s.tx(ctx, func(_ pgx.Tx, q *db.Queries) error {
 		if err := form.KeepOpen(ctx, q); err != nil {
 			return err
 		}
@@ -366,7 +366,7 @@ func (s *Service) noteProblem(ctx context.Context, p db.PaymentService, err erro
 	if !errors.Is(err, pay.ErrKey) {
 		return nil
 	}
-	return s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
+	return s.tx(ctx, func(tx pgx.Tx, q *db.Queries) error {
 		n, err := q.NotePaymentServiceProblem(ctx, db.NotePaymentServiceProblemParams{ID: p.ID, Problem: "Stripe does not take the key any more. Make a new one there, and enter it here.", Now: &now})
 		if err != nil || n == 0 {
 			return err
@@ -390,7 +390,7 @@ func (s *Service) SetTrialCustomer(ctx context.Context, req *billingv1.SetTrialC
 		customer = &id
 	}
 	now := s.now()
-	err = s.store.Tx(ctx, func(q *db.Queries) error {
+	err = s.tx(ctx, func(_ pgx.Tx, q *db.Queries) error {
 		p, err := gateway(ctx, q)
 		if err != nil {
 			return err
@@ -430,7 +430,7 @@ func (s *Service) DisconnectGateway(ctx context.Context, _ *billingv1.Disconnect
 		return nil, s.fail(ctx, "end the open payments", err)
 	}
 	now := s.now()
-	err = s.store.Tx(ctx, func(q *db.Queries) error {
+	err = s.tx(ctx, func(_ pgx.Tx, q *db.Queries) error {
 		if err := form.KeepOpen(ctx, q); err != nil {
 			return err
 		}

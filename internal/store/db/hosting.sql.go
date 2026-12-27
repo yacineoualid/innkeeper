@@ -28,6 +28,36 @@ func (q *Queries) BumpHostingAccount(ctx context.Context, arg BumpHostingAccount
 	return err
 }
 
+const customerOwes = `-- name: CustomerOwes :one
+SELECT EXISTS (SELECT 1 FROM suspensions s JOIN hosting_accounts a ON a.id = s.account_id
+    WHERE s.kind = 'unpaid' AND a.customer_id = $1::uuid AND a.removed_at IS NULL)::boolean
+`
+
+// Whether one of a customer's projects is suspended because a bill is not paid.
+func (q *Queries) CustomerOwes(ctx context.Context, customerID uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, customerOwes, customerID)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const deleteSuspension = `-- name: DeleteSuspension :execrows
+DELETE FROM suspensions WHERE account_id = $1 AND kind = $2
+`
+
+type DeleteSuspensionParams struct {
+	AccountID uuid.UUID
+	Kind      string
+}
+
+func (q *Queries) DeleteSuspension(ctx context.Context, arg DeleteSuspensionParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteSuspension, arg.AccountID, arg.Kind)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const getHostingAccount = `-- name: GetHostingAccount :one
 SELECT id, name, uid, node_id, generation, cpu_percent, memory_bytes, processes, created_by, created_at, updated_at, removed_at, deleted_at, container_ids, nightly_backups, leaving_since, leaving_by, removal_problem, kept_until, delete_tried_at, delete_problem, held, disk_bytes, customer_id, plan_id, domains_added, domains_since, suspended_at, suspended_by, suspended_for, subscription_id, ended_with FROM hosting_accounts WHERE id = $1
 `
@@ -148,7 +178,7 @@ func (q *Queries) InsertHostingAccount(ctx context.Context, arg InsertHostingAcc
 const listHostingAccounts = `-- name: ListHostingAccounts :many
 SELECT a.id, a.name, a.uid, a.node_id, a.generation, a.cpu_percent, a.memory_bytes, a.processes, a.disk_bytes,
     a.created_at, a.updated_at, a.removed_at, a.leaving_since, a.removal_problem, a.held, a.customer_id, c.name AS customer_name,
-    a.suspended_at, a.suspended_for, COALESCE(b.name, '')::text AS suspended_by_name,
+    a.suspended_at,
     a.plan_id, p.name AS plan_name,
     -- What lets that person in: roles in the customer, and in the project.
     COALESCE((SELECT m.role FROM memberships m WHERE m.organization_id = a.customer_id AND m.user_id = $1::uuid), '')::text AS customer_role,
@@ -169,7 +199,6 @@ FROM hosting_accounts a
 JOIN nodes n ON n.id = a.node_id
 LEFT JOIN organizations c ON c.id = a.customer_id
 LEFT JOIN plans p ON p.id = a.plan_id
-LEFT JOIN users b ON b.id = a.suspended_by
 LEFT JOIN node_objects o ON o.node_id = a.node_id AND o.kind = 'account' AND o.object_id = a.id
 LEFT JOIN node_objects q ON q.node_id = a.node_id AND q.kind = 'quotas' AND q.object_id = a.node_id
 LEFT JOIN LATERAL (
@@ -212,8 +241,6 @@ type ListHostingAccountsRow struct {
 	CustomerID         *uuid.UUID
 	CustomerName       *string
 	SuspendedAt        *time.Time
-	SuspendedFor       string
-	SuspendedByName    string
 	PlanID             *uuid.UUID
 	PlanName           *string
 	CustomerRole       string
@@ -267,8 +294,6 @@ func (q *Queries) ListHostingAccounts(ctx context.Context, arg ListHostingAccoun
 			&i.CustomerID,
 			&i.CustomerName,
 			&i.SuspendedAt,
-			&i.SuspendedFor,
-			&i.SuspendedByName,
 			&i.PlanID,
 			&i.PlanName,
 			&i.CustomerRole,
@@ -287,6 +312,44 @@ func (q *Queries) ListHostingAccounts(ctx context.Context, arg ListHostingAccoun
 			&i.DiskUsed,
 			&i.Files,
 			&i.FilesLimit,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listSuspensions = `-- name: ListSuspensions :many
+SELECT s.account_id, s.kind, s.at, s.by, s.reason, COALESCE(u.name, '')::text AS by_name FROM suspensions s LEFT JOIN users u ON u.id = s.by
+WHERE s.account_id = ANY ($1::uuid[]) ORDER BY s.account_id, array_position(ARRAY['staff', 'unpaid', 'ended'], s.kind)
+`
+
+type ListSuspensionsRow struct {
+	Suspension Suspension
+	ByName     string
+}
+
+// Why projects are suspended, what people should read first at the top.
+func (q *Queries) ListSuspensions(ctx context.Context, accountIds []uuid.UUID) ([]ListSuspensionsRow, error) {
+	rows, err := q.db.Query(ctx, listSuspensions, accountIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListSuspensionsRow{}
+	for rows.Next() {
+		var i ListSuspensionsRow
+		if err := rows.Scan(
+			&i.Suspension.AccountID,
+			&i.Suspension.Kind,
+			&i.Suspension.At,
+			&i.Suspension.By,
+			&i.Suspension.Reason,
+			&i.ByName,
 		); err != nil {
 			return nil, err
 		}
@@ -421,6 +484,31 @@ func (q *Queries) ResumeHostingAccount(ctx context.Context, arg ResumeHostingAcc
 		&i.EndedWith,
 	)
 	return i, err
+}
+
+const saveSuspension = `-- name: SaveSuspension :exec
+INSERT INTO suspensions (account_id, kind, at, by, reason) VALUES ($1, $2, $3, $4, $5)
+ON CONFLICT (account_id, kind) DO UPDATE SET by = $4, reason = $5
+`
+
+type SaveSuspensionParams struct {
+	AccountID uuid.UUID
+	Kind      string
+	Now       time.Time
+	By        *uuid.UUID
+	Reason    string
+}
+
+// One that there is already gets another text, and keeps its time.
+func (q *Queries) SaveSuspension(ctx context.Context, arg SaveSuspensionParams) error {
+	_, err := q.db.Exec(ctx, saveSuspension,
+		arg.AccountID,
+		arg.Kind,
+		arg.Now,
+		arg.By,
+		arg.Reason,
+	)
+	return err
 }
 
 const suspendHostingAccount = `-- name: SuspendHostingAccount :one

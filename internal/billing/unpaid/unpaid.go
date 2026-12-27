@@ -10,16 +10,24 @@ import "time"
 // Step is what happens next to a bill that is late.
 type Step int
 
-// These are the steps, one after the other. None is what is left once all letters went out.
+// These are the steps, one after the other. None is what is left once all letters went out,
+// and nothing more happens by itself.
 const (
 	None Step = iota
 	First
 	Second
 	Last
+	Suspend
 )
 
-// Between is how many days are between two letters.
-const Between = 7
+const (
+	// Between is how many days are between two letters.
+	Between = 7
+	// Warning is how many days there are at least between the letter that says on which day
+	// projects are suspended, and that day. Card companies ask for seven, too, in which
+	// somebody can pay in another way.
+	Warning = 7
+)
 
 // Rules are the days that a host has set.
 type Rules struct {
@@ -27,6 +35,8 @@ type Rules struct {
 	From time.Time
 	// First is how many days after a bill was due the first letter goes out.
 	First int
+	// Suspend is how many days after the first letter its projects are suspended. 0 for never.
+	Suspend int
 }
 
 // Bill is what is known of a bill that is late.
@@ -40,38 +50,103 @@ type Bill struct {
 	First, Second, Last *time.Time
 	// Told is the last day on which the customer was written to about it, or was to be.
 	Told *time.Time
+	// Suspends says that projects can be suspended for it: there are some, and it is not about
+	// a small sum.
+	Suspends bool
+	// On is the day that the letters say, and Said when the first one that says it went out.
+	On, Said *time.Time
 }
 
 func add(day time.Time, n int) time.Time { return day.AddDate(0, 0, n) }
+
+func latest(day time.Time, others ...*time.Time) time.Time {
+	for _, o := range others {
+		if o != nil && o.After(day) {
+			day = *o
+		}
+	}
+	return day
+}
+
+// Open returns the first day from a day on on which something may be suspended: from Monday to
+// Thursday, and not over Christmas, so that there is somebody to talk to on the next one.
+func Open(day time.Time) time.Time {
+	for ; ; day = add(day, 1) {
+		_, m, d := day.Date()
+		if w := day.Weekday(); w == time.Friday || w == time.Saturday || w == time.Sunday || m == time.December && d >= 23 || m == time.January && d <= 2 {
+			continue
+		}
+		return day
+	}
+}
+
+// Says returns the day that a letter which goes out today says projects are suspended on. False
+// if it says none.
+func (r Rules) Says(b Bill, today time.Time) (time.Time, bool) {
+	if !b.Suspends || r.Suspend == 0 {
+		return time.Time{}, false
+	}
+	on, said := today, today
+	if b.Said != nil {
+		said = *b.Said
+	}
+	switch {
+	case b.On != nil:
+		on = *b.On
+	case b.First == nil:
+		on = add(today, r.Suspend)
+	}
+	soonest := add(said, Warning)
+	return Open(latest(on, &soonest)), true
+}
 
 // Next returns the next step, and its day, which can be over. Each step counts from the one
 // before it, so that none comes early after a time in which nothing could be sent. With None,
 // it is the day from which on somebody has to decide.
 func (r Rules) Next(b Bill) (Step, time.Time) {
-	var step Step
-	var on time.Time
-	switch {
-	case b.First == nil:
-		since := b.Due
-		for _, d := range []*time.Time{&r.From, b.Lost, b.More} {
-			if d != nil && d.After(since) {
-				since = *d
-			}
-		}
-		step, on = First, add(since, r.First)
-	case b.Second == nil:
-		step, on = Second, add(*b.First, Between)
-	case b.Last == nil:
-		step, on = Last, add(*b.Second, Between)
-	default:
-		return None, add(*b.Last, Between)
-	}
+	step, on := r.next(b)
 	// One letter a day about a bill at most. One that did not go out is tried again on the
 	// next day.
-	if b.Told != nil && !on.After(*b.Told) {
+	if step != None && step != Suspend && b.Told != nil && !on.After(*b.Told) {
 		on = add(*b.Told, 1)
 	}
 	return step, on
+}
+
+func (r Rules) next(b Bill) (Step, time.Time) {
+	if b.First == nil {
+		return First, add(latest(b.Due, &r.From, b.Lost, b.More), r.First)
+	}
+	if b.Said != nil {
+		if day, ok := r.Says(b, *b.Said); ok {
+			return b.until(day)
+		}
+	}
+	switch {
+	case b.Second == nil && b.Last == nil:
+		return Second, add(*b.First, Between)
+	case b.Last == nil:
+		return Last, add(*b.Second, Between)
+	case b.Suspends && r.Suspend > 0:
+		// All of them went out while it was about a small sum, or while nothing was suspended.
+		// So there is another one, which says the day.
+		return Last, add(*b.Last, Between)
+	}
+	return None, add(*b.Last, Between)
+}
+
+// until is what comes before a day that the letters said: one a week before it, one on the day
+// before it, and then it comes.
+func (b Bill) until(day time.Time) (Step, time.Time) {
+	if b.Last != nil {
+		tomorrow := add(*b.Last, 1)
+		return Suspend, Open(latest(day, &tomorrow))
+	}
+	if second := add(day, -Between); b.Second == nil && !second.Before(add(*b.First, 2)) {
+		return Second, second
+	}
+	after := add(latest(*b.First, b.Second, b.Said), 1)
+	return Last, latest(add(day, -1), &after)
 }
 
 // again is how many days after the first try a card is tried again.

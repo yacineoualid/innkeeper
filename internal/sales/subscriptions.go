@@ -16,6 +16,7 @@ import (
 	salesv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/sales/v1"
 	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/hosting/suspend"
 	"github.com/yacineoualid/innkeeper/internal/money"
 	"github.com/yacineoualid/innkeeper/internal/plans"
 	"github.com/yacineoualid/innkeeper/internal/sales/period"
@@ -348,10 +349,13 @@ func (s *Service) StartSubscription(ctx context.Context, req *salesv1.StartSubsc
 		case project != nil:
 			// One that was suspended when its product ended goes on with this one.
 			if a.EndedWith != nil && a.SuspendedAt != nil {
-				if err := s.cfg.Suspend(ctx, tx, q, a, "", &by.User, now); err != nil {
+				goesOn, err := s.cfg.Suspend(ctx, tx, q, a.ID, suspend.Ended, "", &by.User, now)
+				if err != nil {
 					return err
 				}
-				all["goes_on"] = a.Name
+				if goesOn {
+					all["goes_on"] = a.Name
+				}
 			}
 			err = q.SetSubscriptionOfProject(ctx, db.SetSubscriptionOfProjectParams{ID: a.ID, SubscriptionID: &id, Now: now})
 		}
@@ -523,7 +527,7 @@ func (s *Service) End(ctx context.Context, tx pgx.Tx, q *db.Queries, sub db.Subs
 		with, kept := &sub.ID, "suspended_project"
 		if e.KeepProject {
 			with, kept = nil, "kept_project"
-		} else if err := s.cfg.Suspend(ctx, tx, q, a, e.Reason, e.By, e.Now); err != nil {
+		} else if _, err := s.cfg.Suspend(ctx, tx, q, a.ID, suspend.Ended, e.Reason, e.By, e.Now); err != nil {
 			return nil, err
 		}
 		all[kept] = a.Name

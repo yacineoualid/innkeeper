@@ -17,7 +17,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file innkeeper/billing/v1/late.proto.
  */
 export const file_innkeeper_billing_v1_late: GenFile = /*@__PURE__*/
-  fileDesc("Ch9pbm5rZWVwZXIvYmlsbGluZy92MS9sYXRlLnByb3RvEhRpbm5rZWVwZXIuYmlsbGluZy52MSJdCglMYXRlUnVsZXMSCgoCb24YASABKAgSGQoRZmlyc3RfbGV0dGVyX2RheXMYAiABKA0SKQoFc2luY2UYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wImkKCkxhdGVMZXR0ZXISLgoGbGV0dGVyGAEgASgOMh4uaW5ua2VlcGVyLmJpbGxpbmcudjEuTGF0ZVN0ZXASKwoHc2VudF9vbhgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiigQKCExhdGVCaWxsEhMKC2N1c3RvbWVyX2lkGAEgASgJEhUKDWN1c3RvbWVyX25hbWUYAiABKAkSEgoKaW52b2ljZV9pZBgDIAEoCRIOCgZudW1iZXIYBCABKAkSJwoEb3dlZBgFIAEoCzIZLmlubmtlZXBlci5zYWxlcy52MS5Nb25leRIqCgZkdWVfb24YBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjEKB2xldHRlcnMYByADKAsyIC5pbm5rZWVwZXIuYmlsbGluZy52MS5MYXRlTGV0dGVyEiwKBG5leHQYCCABKA4yHi5pbm5rZWVwZXIuYmlsbGluZy52MS5MYXRlU3RlcBIrCgduZXh0X29uGAkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIsCgR3YWl0GAogASgOMh4uaW5ua2VlcGVyLmJpbGxpbmcudjEuTGF0ZVdhaXQSLgoKbW9yZV91bnRpbBgLIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEAoIbW9yZV93aHkYDCABKAkSDQoFdHJpZXMYDSABKA0SDwoHcmVmdXNhbBgOIAEoCRIqCgZ0cnlfb24YDyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg8KB3Byb2JsZW0YECABKAkiagoHTGVmdE91dBITCgtjdXN0b21lcl9pZBgBIAEoCRIVCg1jdXN0b21lcl9uYW1lGAIgASgJEgsKA3doeRgDIAEoCRImCgJhdBgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiLAoPTGlzdExhdGVSZXF1ZXN0EhkKC2N1c3RvbWVyX2lkGAEgASgJQgSY9BgMIsABChBMaXN0TGF0ZVJlc3BvbnNlEi4KBXJ1bGVzGAEgASgLMh8uaW5ua2VlcGVyLmJpbGxpbmcudjEuTGF0ZVJ1bGVzEi0KBWJpbGxzGAIgAygLMh4uaW5ua2VlcGVyLmJpbGxpbmcudjEuTGF0ZUJpbGwSDAoEbW9yZRgDIAEoCBIvCghsZWZ0X291dBgEIAMoCzIdLmlubmtlZXBlci5iaWxsaW5nLnYxLkxlZnRPdXQSDgoGZW1haWxzGAUgASgIIkYKFFNhdmVMYXRlUnVsZXNSZXF1ZXN0Ei4KBXJ1bGVzGAEgASgLMh8uaW5ua2VlcGVyLmJpbGxpbmcudjEuTGF0ZVJ1bGVzIhcKFVNhdmVMYXRlUnVsZXNSZXNwb25zZSKCAQoTR2l2ZU1vcmVUaW1lUmVxdWVzdBIZCgtjdXN0b21lcl9pZBgBIAEoCUIEmPQYDBIYCgppbnZvaWNlX2lkGAIgASgJQgSY9BgMEikKBXVudGlsGAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBILCgN3aHkYBCABKAkiFgoUR2l2ZU1vcmVUaW1lUmVzcG9uc2UiRwoQUmVtaW5kTm93UmVxdWVzdBIZCgtjdXN0b21lcl9pZBgBIAEoCUIEmPQYDBIYCgppbnZvaWNlX2lkGAIgASgJQgSY9BgMIhMKEVJlbWluZE5vd1Jlc3BvbnNlIjkKD0xlYXZlT3V0UmVxdWVzdBIZCgtjdXN0b21lcl9pZBgBIAEoCUIEmPQYDBILCgN3aHkYAiABKAkiEgoQTGVhdmVPdXRSZXNwb25zZSp5CghMYXRlU3RlcBIZChVMQVRFX1NURVBfVU5TUEVDSUZJRUQQABIaChZMQVRFX1NURVBfRklSU1RfTEVUVEVSEAESGwoXTEFURV9TVEVQX1NFQ09ORF9MRVRURVIQAhIZChVMQVRFX1NURVBfTEFTVF9MRVRURVIQAyqEAQoITGF0ZVdhaXQSGQoVTEFURV9XQUlUX1VOU1BFQ0lGSUVEEAASFAoQTEFURV9XQUlUX01PVklORxABEhYKEkxBVEVfV0FJVF9ESVNQVVRFRBACEhcKE0xBVEVfV0FJVF9NT1JFX1RJTUUQAxIWChJMQVRFX1dBSVRfTEVGVF9PVVQQBDLNBAoLTGF0ZVNlcnZpY2USbAoITGlzdExhdGUSJS5pbm5rZWVwZXIuYmlsbGluZy52MS5MaXN0TGF0ZVJlcXVlc3QaJi5pbm5rZWVwZXIuYmlsbGluZy52MS5MaXN0TGF0ZVJlc3BvbnNlIhGQAgHS8xgKc2FsZXMucmVhZBJ6Cg1TYXZlTGF0ZVJ1bGVzEiouaW5ua2VlcGVyLmJpbGxpbmcudjEuU2F2ZUxhdGVSdWxlc1JlcXVlc3QaKy5pbm5rZWVwZXIuYmlsbGluZy52MS5TYXZlTGF0ZVJ1bGVzUmVzcG9uc2UiENLzGAxzYWxlcy5tYW5hZ2USdwoMR2l2ZU1vcmVUaW1lEikuaW5ua2VlcGVyLmJpbGxpbmcudjEuR2l2ZU1vcmVUaW1lUmVxdWVzdBoqLmlubmtlZXBlci5iaWxsaW5nLnYxLkdpdmVNb3JlVGltZVJlc3BvbnNlIhDS8xgMc2FsZXMubWFuYWdlEm4KCVJlbWluZE5vdxImLmlubmtlZXBlci5iaWxsaW5nLnYxLlJlbWluZE5vd1JlcXVlc3QaJy5pbm5rZWVwZXIuYmlsbGluZy52MS5SZW1pbmROb3dSZXNwb25zZSIQ0vMYDHNhbGVzLm1hbmFnZRJrCghMZWF2ZU91dBIlLmlubmtlZXBlci5iaWxsaW5nLnYxLkxlYXZlT3V0UmVxdWVzdBomLmlubmtlZXBlci5iaWxsaW5nLnYxLkxlYXZlT3V0UmVzcG9uc2UiENLzGAxzYWxlcy5tYW5hZ2VC4AEKGGNvbS5pbm5rZWVwZXIuYmlsbGluZy52MUIJTGF0ZVByb3RvUAFaR2dpdGh1Yi5jb20veWFjaW5lb3VhbGlkL2lubmtlZXBlci9nZW4vZ28vaW5ua2VlcGVyL2JpbGxpbmcvdjE7YmlsbGluZ3YxogIDSUJYqgIUSW5ua2VlcGVyLkJpbGxpbmcuVjHKAhRJbm5rZWVwZXJcQmlsbGluZ1xWMeICIElubmtlZXBlclxCaWxsaW5nXFYxXEdQQk1ldGFkYXRh6gIWSW5ua2VlcGVyOjpCaWxsaW5nOjpWMWIGcHJvdG8z", [file_google_protobuf_timestamp, file_innkeeper_options_v1_options, file_innkeeper_sales_v1_money]);
+  fileDesc("Ch9pbm5rZWVwZXIvYmlsbGluZy92MS9sYXRlLnByb3RvEhRpbm5rZWVwZXIuYmlsbGluZy52MSKdAQoJTGF0ZVJ1bGVzEgoKAm9uGAEgASgIEhkKEWZpcnN0X2xldHRlcl9kYXlzGAIgASgNEikKBXNpbmNlGAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIUCgxzdXNwZW5kX2RheXMYBCABKA0SKAoFbGVhc3QYBSADKAsyGS5pbm5rZWVwZXIuc2FsZXMudjEuTW9uZXkiaQoKTGF0ZUxldHRlchIuCgZsZXR0ZXIYASABKA4yHi5pbm5rZWVwZXIuYmlsbGluZy52MS5MYXRlU3RlcBIrCgdzZW50X29uGAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCKNBQoITGF0ZUJpbGwSEwoLY3VzdG9tZXJfaWQYASABKAkSFQoNY3VzdG9tZXJfbmFtZRgCIAEoCRISCgppbnZvaWNlX2lkGAMgASgJEg4KBm51bWJlchgEIAEoCRInCgRvd2VkGAUgASgLMhkuaW5ua2VlcGVyLnNhbGVzLnYxLk1vbmV5EioKBmR1ZV9vbhgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASMQoHbGV0dGVycxgHIAMoCzIgLmlubmtlZXBlci5iaWxsaW5nLnYxLkxhdGVMZXR0ZXISLAoEbmV4dBgIIAEoDjIeLmlubmtlZXBlci5iaWxsaW5nLnYxLkxhdGVTdGVwEisKB25leHRfb24YCSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEiwKBHdhaXQYCiABKA4yHi5pbm5rZWVwZXIuYmlsbGluZy52MS5MYXRlV2FpdBIuCgptb3JlX3VudGlsGAsgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIQCghtb3JlX3doeRgMIAEoCRINCgV0cmllcxgNIAEoDRIPCgdyZWZ1c2FsGA4gASgJEioKBnRyeV9vbhgPIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDwoHcHJvYmxlbRgQIAEoCRIQCghwcm9qZWN0cxgRIAMoCRIuCgpzdXNwZW5kX29uGBIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIwCgxzdXNwZW5kZWRfb24YEyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg0KBXNtYWxsGBQgASgIImoKB0xlZnRPdXQSEwoLY3VzdG9tZXJfaWQYASABKAkSFQoNY3VzdG9tZXJfbmFtZRgCIAEoCRILCgN3aHkYAyABKAkSJgoCYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIiwKD0xpc3RMYXRlUmVxdWVzdBIZCgtjdXN0b21lcl9pZBgBIAEoCUIEmPQYDCK2AgoQTGlzdExhdGVSZXNwb25zZRIuCgVydWxlcxgBIAEoCzIfLmlubmtlZXBlci5iaWxsaW5nLnYxLkxhdGVSdWxlcxItCgViaWxscxgCIAMoCzIeLmlubmtlZXBlci5iaWxsaW5nLnYxLkxhdGVCaWxsEgwKBG1vcmUYAyABKAgSLwoIbGVmdF9vdXQYBCADKAsyHS5pbm5rZWVwZXIuYmlsbGluZy52MS5MZWZ0T3V0Eg4KBmVtYWlscxgFIAEoCBIRCgl0cmFuc2ZlcnMYBiABKAgSMAoMdHJhbnNmZXJzX3RvGAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIvCgdibG9ja2VkGAggASgOMh4uaW5ua2VlcGVyLmJpbGxpbmcudjEuTGF0ZVdhaXQiRgoUU2F2ZUxhdGVSdWxlc1JlcXVlc3QSLgoFcnVsZXMYASABKAsyHy5pbm5rZWVwZXIuYmlsbGluZy52MS5MYXRlUnVsZXMiFwoVU2F2ZUxhdGVSdWxlc1Jlc3BvbnNlIoIBChNHaXZlTW9yZVRpbWVSZXF1ZXN0EhkKC2N1c3RvbWVyX2lkGAEgASgJQgSY9BgMEhgKCmludm9pY2VfaWQYAiABKAlCBJj0GAwSKQoFdW50aWwYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEgsKA3doeRgEIAEoCSIWChRHaXZlTW9yZVRpbWVSZXNwb25zZSJHChBSZW1pbmROb3dSZXF1ZXN0EhkKC2N1c3RvbWVyX2lkGAEgASgJQgSY9BgMEhgKCmludm9pY2VfaWQYAiABKAlCBJj0GAwiEwoRUmVtaW5kTm93UmVzcG9uc2UiGwoZU2F5VHJhbnNmZXJzQm9va2VkUmVxdWVzdCIcChpTYXlUcmFuc2ZlcnNCb29rZWRSZXNwb25zZSI5Cg9MZWF2ZU91dFJlcXVlc3QSGQoLY3VzdG9tZXJfaWQYASABKAlCBJj0GAwSCwoDd2h5GAIgASgJIhIKEExlYXZlT3V0UmVzcG9uc2UqqQEKCExhdGVTdGVwEhkKFUxBVEVfU1RFUF9VTlNQRUNJRklFRBAAEhoKFkxBVEVfU1RFUF9GSVJTVF9MRVRURVIQARIbChdMQVRFX1NURVBfU0VDT05EX0xFVFRFUhACEhkKFUxBVEVfU1RFUF9MQVNUX0xFVFRFUhADEhcKE0xBVEVfU1RFUF9TVVNQRU5ERUQQBBIVChFMQVRFX1NURVBfR09FU19PThAFKugBCghMYXRlV2FpdBIZChVMQVRFX1dBSVRfVU5TUEVDSUZJRUQQABIUChBMQVRFX1dBSVRfTU9WSU5HEAESFgoSTEFURV9XQUlUX0RJU1BVVEVEEAISFwoTTEFURV9XQUlUX01PUkVfVElNRRADEhYKEkxBVEVfV0FJVF9MRUZUX09VVBAEEhcKE0xBVEVfV0FJVF9PTERfQk9PS1MQBRIXChNMQVRFX1dBSVRfTk9fQU5TV0VSEAYSFgoSTEFURV9XQUlUX1RSQU5TRkVSEAcSGAoUTEFURV9XQUlUX09USEVSX0JJTEwQCDLZBQoLTGF0ZVNlcnZpY2USbAoITGlzdExhdGUSJS5pbm5rZWVwZXIuYmlsbGluZy52MS5MaXN0TGF0ZVJlcXVlc3QaJi5pbm5rZWVwZXIuYmlsbGluZy52MS5MaXN0TGF0ZVJlc3BvbnNlIhGQAgHS8xgKc2FsZXMucmVhZBJ6Cg1TYXZlTGF0ZVJ1bGVzEiouaW5ua2VlcGVyLmJpbGxpbmcudjEuU2F2ZUxhdGVSdWxlc1JlcXVlc3QaKy5pbm5rZWVwZXIuYmlsbGluZy52MS5TYXZlTGF0ZVJ1bGVzUmVzcG9uc2UiENLzGAxzYWxlcy5tYW5hZ2USdwoMR2l2ZU1vcmVUaW1lEikuaW5ua2VlcGVyLmJpbGxpbmcudjEuR2l2ZU1vcmVUaW1lUmVxdWVzdBoqLmlubmtlZXBlci5iaWxsaW5nLnYxLkdpdmVNb3JlVGltZVJlc3BvbnNlIhDS8xgMc2FsZXMubWFuYWdlEm4KCVJlbWluZE5vdxImLmlubmtlZXBlci5iaWxsaW5nLnYxLlJlbWluZE5vd1JlcXVlc3QaJy5pbm5rZWVwZXIuYmlsbGluZy52MS5SZW1pbmROb3dSZXNwb25zZSIQ0vMYDHNhbGVzLm1hbmFnZRKJAQoSU2F5VHJhbnNmZXJzQm9va2VkEi8uaW5ua2VlcGVyLmJpbGxpbmcudjEuU2F5VHJhbnNmZXJzQm9va2VkUmVxdWVzdBowLmlubmtlZXBlci5iaWxsaW5nLnYxLlNheVRyYW5zZmVyc0Jvb2tlZFJlc3BvbnNlIhDS8xgMc2FsZXMubWFuYWdlEmsKCExlYXZlT3V0EiUuaW5ua2VlcGVyLmJpbGxpbmcudjEuTGVhdmVPdXRSZXF1ZXN0GiYuaW5ua2VlcGVyLmJpbGxpbmcudjEuTGVhdmVPdXRSZXNwb25zZSIQ0vMYDHNhbGVzLm1hbmFnZULgAQoYY29tLmlubmtlZXBlci5iaWxsaW5nLnYxQglMYXRlUHJvdG9QAVpHZ2l0aHViLmNvbS95YWNpbmVvdWFsaWQvaW5ua2VlcGVyL2dlbi9nby9pbm5rZWVwZXIvYmlsbGluZy92MTtiaWxsaW5ndjGiAgNJQliqAhRJbm5rZWVwZXIuQmlsbGluZy5WMcoCFElubmtlZXBlclxCaWxsaW5nXFYx4gIgSW5ua2VlcGVyXEJpbGxpbmdcVjFcR1BCTWV0YWRhdGHqAhZJbm5rZWVwZXI6OkJpbGxpbmc6OlYxYgZwcm90bzM", [file_google_protobuf_timestamp, file_innkeeper_options_v1_options, file_innkeeper_sales_v1_money]);
 
 /**
  * LateRules are the days.
@@ -45,6 +45,22 @@ export type LateRules = Message<"innkeeper.billing.v1.LateRules"> & {
    * @generated from field: google.protobuf.Timestamp since = 3;
    */
   since?: Timestamp | undefined;
+
+  /**
+   * How many days after the first letter the projects that a bill is for are suspended: 7 to
+   * 90, or 0 for never. It is always a week at least after a letter that says the day.
+   *
+   * @generated from field: uint32 suspend_days = 4;
+   */
+  suspendDays: number;
+
+  /**
+   * From which sum on, in each currency in which something is sold. All that is late counts
+   * together.
+   *
+   * @generated from field: repeated innkeeper.sales.v1.Money least = 5;
+   */
+  least: Money[];
 };
 
 /**
@@ -172,6 +188,32 @@ export type LateBill = Message<"innkeeper.billing.v1.LateBill"> & {
    * @generated from field: string problem = 16;
    */
   problem: string;
+
+  /**
+   * The projects that it is for, by name.
+   *
+   * @generated from field: repeated string projects = 17;
+   */
+  projects: string[];
+
+  /**
+   * The day that the letters say on which these are suspended, and since when they are.
+   *
+   * @generated from field: google.protobuf.Timestamp suspend_on = 18;
+   */
+  suspendOn?: Timestamp | undefined;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp suspended_on = 19;
+   */
+  suspendedOn?: Timestamp | undefined;
+
+  /**
+   * It is about so small a sum that nothing is suspended for it.
+   *
+   * @generated from field: bool small = 20;
+   */
+  small: boolean;
 };
 
 /**
@@ -266,6 +308,26 @@ export type ListLateResponse = Message<"innkeeper.billing.v1.ListLateResponse"> 
    * @generated from field: bool emails = 5;
    */
   emails: boolean;
+
+  /**
+   * Customers can pay by transfer, and until which day the books know what came. Unset for
+   * not at all.
+   *
+   * @generated from field: bool transfers = 6;
+   */
+  transfers: boolean;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp transfers_to = 7;
+   */
+  transfersTo?: Timestamp | undefined;
+
+  /**
+   * Why nobody is suspended now, whatever the bill. Unset for nothing in the way.
+   *
+   * @generated from field: innkeeper.billing.v1.LateWait blocked = 8;
+   */
+  blocked: LateWait;
 };
 
 /**
@@ -392,6 +454,32 @@ export const RemindNowResponseSchema: GenMessage<RemindNowResponse> = /*@__PURE_
   messageDesc(file_innkeeper_billing_v1_late, 11);
 
 /**
+ * @generated from message innkeeper.billing.v1.SayTransfersBookedRequest
+ */
+export type SayTransfersBookedRequest = Message<"innkeeper.billing.v1.SayTransfersBookedRequest"> & {
+};
+
+/**
+ * Describes the message innkeeper.billing.v1.SayTransfersBookedRequest.
+ * Use `create(SayTransfersBookedRequestSchema)` to create a new message.
+ */
+export const SayTransfersBookedRequestSchema: GenMessage<SayTransfersBookedRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_billing_v1_late, 12);
+
+/**
+ * @generated from message innkeeper.billing.v1.SayTransfersBookedResponse
+ */
+export type SayTransfersBookedResponse = Message<"innkeeper.billing.v1.SayTransfersBookedResponse"> & {
+};
+
+/**
+ * Describes the message innkeeper.billing.v1.SayTransfersBookedResponse.
+ * Use `create(SayTransfersBookedResponseSchema)` to create a new message.
+ */
+export const SayTransfersBookedResponseSchema: GenMessage<SayTransfersBookedResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_billing_v1_late, 13);
+
+/**
  * @generated from message innkeeper.billing.v1.LeaveOutRequest
  */
 export type LeaveOutRequest = Message<"innkeeper.billing.v1.LeaveOutRequest"> & {
@@ -413,7 +501,7 @@ export type LeaveOutRequest = Message<"innkeeper.billing.v1.LeaveOutRequest"> & 
  * Use `create(LeaveOutRequestSchema)` to create a new message.
  */
 export const LeaveOutRequestSchema: GenMessage<LeaveOutRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_billing_v1_late, 12);
+  messageDesc(file_innkeeper_billing_v1_late, 14);
 
 /**
  * @generated from message innkeeper.billing.v1.LeaveOutResponse
@@ -426,7 +514,7 @@ export type LeaveOutResponse = Message<"innkeeper.billing.v1.LeaveOutResponse"> 
  * Use `create(LeaveOutResponseSchema)` to create a new message.
  */
 export const LeaveOutResponseSchema: GenMessage<LeaveOutResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_billing_v1_late, 13);
+  messageDesc(file_innkeeper_billing_v1_late, 15);
 
 /**
  * LateStep is what happens to a bill that is late.
@@ -455,6 +543,20 @@ export enum LateStep {
    * @generated from enum value: LATE_STEP_LAST_LETTER = 3;
    */
   LAST_LETTER = 3,
+
+  /**
+   * The projects that the bill is for are suspended. As a letter, the one that says so.
+   *
+   * @generated from enum value: LATE_STEP_SUSPENDED = 4;
+   */
+  SUSPENDED = 4,
+
+  /**
+   * Only as a letter: they go on.
+   *
+   * @generated from enum value: LATE_STEP_GOES_ON = 5;
+   */
+  GOES_ON = 5,
 }
 
 /**
@@ -501,6 +603,35 @@ export enum LateWait {
    * @generated from enum value: LATE_WAIT_LEFT_OUT = 4;
    */
   LEFT_OUT = 4,
+
+  /**
+   * Nothing is suspended, as the books do not know the transfers of the last days.
+   *
+   * @generated from enum value: LATE_WAIT_OLD_BOOKS = 5;
+   */
+  OLD_BOOKS = 5,
+
+  /**
+   * Nothing is suspended, as the payment service gave no answer for a day.
+   *
+   * @generated from enum value: LATE_WAIT_NO_ANSWER = 6;
+   */
+  NO_ANSWER = 6,
+
+  /**
+   * Nothing is suspended, as a transfer of that sum came of which nobody said whose it is.
+   *
+   * @generated from enum value: LATE_WAIT_TRANSFER = 7;
+   */
+  TRANSFER = 7,
+
+  /**
+   * What it is for is suspended for another bill already. Once that is paid, it goes on from
+   * where it was.
+   *
+   * @generated from enum value: LATE_WAIT_OTHER_BILL = 8;
+   */
+  OTHER_BILL = 8,
 }
 
 /**
@@ -558,6 +689,17 @@ export const LateService: GenService<{
     methodKind: "unary";
     input: typeof RemindNowRequestSchema;
     output: typeof RemindNowResponseSchema;
+  },
+  /**
+   * SayTransfersBooked says that every transfer which came to the bank until today is in the
+   * books. Without that, or a file from the bank, nobody is suspended who can pay by transfer.
+   *
+   * @generated from rpc innkeeper.billing.v1.LateService.SayTransfersBooked
+   */
+  sayTransfersBooked: {
+    methodKind: "unary";
+    input: typeof SayTransfersBookedRequestSchema;
+    output: typeof SayTransfersBookedResponseSchema;
   },
   /**
    * LeaveOut has nothing happen to a customer whose bills are late, or takes that back.

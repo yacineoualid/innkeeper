@@ -16,6 +16,7 @@ import (
 	hostingv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/hosting/v1"
 	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/hosting/suspend"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
 
@@ -154,5 +155,100 @@ func TestSuspend(t *testing.T) {
 	h.sync()
 	if _, spec := h.object(node, shop.GetId()); !spec.GetSuspended() || !spec.GetHeld() {
 		t.Errorf("it came back as %v", spec)
+	}
+}
+
+// TestReasonsSideBySide has a project suspended by the staff, for a bill, and as its product
+// ended. It goes on once none is left.
+func TestReasonsSideBySide(t *testing.T) {
+	h := newHarness(t)
+	h.addNode("main", time.Second, "web")
+	told := 0
+	h.svc.cfg.Tell = func(context.Context, pgx.Tx, *db.Queries, uuid.UUID, string, string) (bool, error) {
+		told++
+		return true, nil
+	}
+	res, err := h.h.CreateAccount(h.owner, &hostingv1.CreateAccountRequest{Name: "shop", CustomerId: h.customer("Annas Bakery")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := uuid.MustParse(res.GetAccount().GetId())
+	set := func(kind suspend.Kind, reason string) (changed bool) {
+		t.Helper()
+		if err := h.st.TxPgx(t.Context(), func(tx pgx.Tx, q *db.Queries) error {
+			var err error
+			changed, err = h.svc.Suspend(t.Context(), tx, q, id, kind, reason, nil, h.now)
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		return changed
+	}
+	resume := func() (*hostingv1.ResumeAccountResponse, error) {
+		return h.h.ResumeAccount(h.owner, &hostingv1.ResumeAccountRequest{Id: id.String()})
+	}
+	is := func(what string, kinds ...hostingv1.SuspensionKind) {
+		t.Helper()
+		var got []hostingv1.SuspensionKind
+		s := h.account(id.String()).GetSuspension()
+		for _, r := range s.GetReasons() {
+			got = append(got, r.GetKind())
+		}
+		if !slices.Equal(got, kinds) || (s != nil) != (len(kinds) > 0) || s != nil && s.GetReason() != s.GetReasons()[0].GetReason() {
+			t.Errorf("%s: %v", what, s)
+		}
+	}
+	const (
+		staff  = hostingv1.SuspensionKind_SUSPENSION_KIND_STAFF
+		unpaid = hostingv1.SuspensionKind_SUSPENSION_KIND_UNPAID
+		ended  = hostingv1.SuspensionKind_SUSPENSION_KIND_ENDED
+	)
+
+	first := h.now
+	if !set(suspend.Unpaid, "INV-1 is not paid") || set(suspend.Unpaid, "INV-2 is not paid") {
+		t.Error("the first reason stops it, and the same again changes nothing")
+	}
+	is("a bill", unpaid)
+	if _, err := resume(); connect.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "give the customer more time") {
+		t.Errorf("the staff let it go on: %v", err)
+	}
+	h.now = h.now.Add(time.Hour)
+	if _, err := h.h.SuspendAccount(h.owner, &hostingv1.SuspendAccountRequest{Id: id.String(), Reason: "It sends spam"}); err != nil || told != 1 {
+		t.Errorf("suspend it for spam, too: %v, told %d times", err, told)
+	}
+	if set(suspend.Ended, "It ended") {
+		t.Error("it stood still already")
+	}
+	is("all three", staff, unpaid, ended)
+	if s := h.account(id.String()).GetSuspension(); !s.GetAt().AsTime().Equal(first) || s.GetReason() != "It sends spam" || s.GetBy() != "Olive Owner" || s.GetReasons()[1].GetReason() != "INV-1 is not paid" || s.GetReasons()[1].GetBy() != "" {
+		t.Errorf("what people see: %v", s)
+	}
+	// The staff take theirs away, and that of the product. The bill is still not paid, and
+	// nobody is told that anything goes on.
+	if r, err := resume(); err != nil || !r.GetUnpaid() || r.GetTold() || told != 1 {
+		t.Errorf("the staff's reason is gone: %v, %v, told %d times", r, err, told)
+	}
+	is("the bill is left", unpaid)
+	if !set(suspend.Unpaid, "") || set(suspend.Unpaid, "") {
+		t.Error("with the payment, it goes on, and only once")
+	}
+	is("none")
+
+	// While a bill is not paid, its customer makes no other project.
+	a, err := h.st.Queries().GetHostingAccount(t.Context(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	may := func() error { return notTooMany(t.Context(), h.st.Queries(), *a.CustomerID, h.now) }
+	if err := may(); err != nil {
+		t.Errorf("one more project: %v", err)
+	}
+	set(suspend.Staff, "It sends spam")
+	if err := may(); err != nil {
+		t.Errorf("one more while one is suspended for spam: %v", err)
+	}
+	set(suspend.Unpaid, "INV-3 is not paid")
+	if err := may(); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+		t.Errorf("one more while a bill is not paid: %v", err)
 	}
 }

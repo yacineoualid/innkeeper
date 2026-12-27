@@ -6,7 +6,7 @@ Good reasons are:
 
 - a site was broken into, and gives its visitors harmful files or attacks others;
 - somebody has told you that a site breaks the law, and you have to act;
-- a customer has not paid, and does not answer.
+- a customer has not paid, and does not answer. Innkeeper can do that [by itself](late-bills.md#suspending-what-is-not-paid-for), after letters that say the day.
 
 You need the role owner or system administrator on the [staff](staff-and-roles.md).
 
@@ -47,7 +47,9 @@ To let nobody else in while you do the last step, [close the site to visitors](e
 
 ## Let it go on
 
-Choose **Let it go on**, in the same places. All that ran before runs again within a minute, and the mail that came meanwhile is there. The owners get an email about this too.
+**A project can be suspended for several reasons side by side**: what you wrote, a bill that is not paid, and a product that has ended. It goes on once none is left.
+
+Choose **Let it go on**, in the same places. That takes away what you wrote, and that the product has ended. A bill that is not paid stays: [the payment](late-bills.md#it-goes-on-with-the-payment) ends that by itself, or more time that you give. All that ran before runs again within a minute, and the mail that came meanwhile is there. The owners get an email about this too.
 
 ## Several at once
 

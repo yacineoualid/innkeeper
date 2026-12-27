@@ -57,7 +57,7 @@ func (s *Service) asking(ctx context.Context, do func(ctx context.Context, tx pg
 	known := answers{}
 	ctx = context.WithValue(ctx, answersKey{}, known)
 	for range askings {
-		err := s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error { return do(ctx, tx, q) })
+		err := s.tx(ctx, func(tx pgx.Tx, q *db.Queries) error { return do(ctx, tx, q) })
 		var ask *unknownTaxError
 		if !errors.As(err, &ask) {
 			return err
@@ -221,7 +221,7 @@ func (s *Service) tellTaxes(ctx context.Context, p db.PaymentService) error {
 	if len(refused) == 0 {
 		return nil
 	}
-	return s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
+	return s.tx(ctx, func(tx pgx.Tx, q *db.Queries) error {
 		text := "Stripe does not take these bills for its reports on taxes in the USA. They are right here, and your customers are not touched by it. But the report at Stripe lacks them, so look at it before you tell a state what you owe:\n\n"
 		for _, r := range refused {
 			text += "- " + r + "\n"
@@ -284,7 +284,7 @@ func (s *Service) SetUsTaxes(ctx context.Context, req *billingv1.SetUsTaxesReque
 		}
 	}
 	now := s.now()
-	err = s.store.Tx(ctx, func(q *db.Queries) error {
+	err = s.tx(ctx, func(_ pgx.Tx, q *db.Queries) error {
 		if err := form.KeepOpen(ctx, q); err != nil {
 			return err
 		}

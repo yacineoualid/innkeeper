@@ -123,7 +123,7 @@ func (s *Service) lose(ctx context.Context, p db.PaymentService, payment pay.Pay
 	if payment.State != pay.Paid || !payment.Real || payment.Received.Units() <= 0 {
 		return nil
 	}
-	return s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
+	return s.tx(ctx, func(tx pgx.Tx, q *db.Queries) error {
 		n, err := q.InsertLostPayment(ctx, db.InsertLostPaymentParams{
 			ServiceID: p.ID, PaymentID: payment.ID, ChargeID: payment.Money, Currency: payment.Received.Currency(), Amount: payment.Received.Units(), Number: cut(payment.Number, 60), CustomerID: payment.Ref.Customer,
 			PaidAt: payment.At, Now: s.now(),
@@ -161,7 +161,7 @@ func (s *Service) PlaceLostPayment(ctx context.Context, req *billingv1.PlaceLost
 	}
 	service, now := r.PaymentService.ID, s.now()
 	if req.GetCustomerId() == "" {
-		err = s.store.Tx(ctx, func(q *db.Queries) error {
+		err = s.tx(ctx, func(_ pgx.Tx, q *db.Queries) error {
 			l, err := lostPayment(ctx, q, service, req.GetPaymentId())
 			if err != nil {
 				return err
@@ -188,7 +188,7 @@ func (s *Service) PlaceLostPayment(ctx context.Context, req *billingv1.PlaceLost
 		}
 		first = &i
 	}
-	err = s.store.Tx(ctx, func(q *db.Queries) error {
+	err = s.tx(ctx, func(_ pgx.Tx, q *db.Queries) error {
 		org, err := lock(ctx, q, customer)
 		if err != nil {
 			return err

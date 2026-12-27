@@ -489,7 +489,7 @@ func accountState(r db.ListHostingAccountsRow) (state hostingv1.AccountState, re
 	}
 }
 
-func accountMessage(r db.ListHostingAccountsRow, p *auth.Principal) *hostingv1.Account {
+func accountMessage(r db.ListHostingAccountsRow, p *auth.Principal, why []db.ListSuspensionsRow) *hostingv1.Account {
 	state, reason, msg := accountState(r)
 	limited := disksLimited(r.QuotasReport)
 	var disk *hostingv1.AccountDisk
@@ -502,12 +502,8 @@ func accountMessage(r db.ListHostingAccountsRow, p *auth.Principal) *hostingv1.A
 			disk.FilesLimit = 0 // what the disk has left
 		}
 	}
-	var stopped *hostingv1.Suspension
-	if r.SuspendedAt != nil {
-		stopped = &hostingv1.Suspension{At: timestamppb.New(*r.SuspendedAt), Reason: r.SuspendedFor, By: r.SuspendedByName}
-	}
 	return &hostingv1.Account{
-		Suspension: stopped,
+		Suspension: suspensionOf(why),
 
 		Id:       r.ID.String(),
 		Name:     r.Name,

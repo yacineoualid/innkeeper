@@ -124,7 +124,7 @@ func (q *Queries) DeleteInvoiceTaxes(ctx context.Context, invoiceID uuid.UUID) e
 
 const getBillingSettings = `-- name: GetBillingSettings :one
 
-SELECT seller_id, due_days, footer, updated_at, language, time_zone, automatic, lead_days, restored_from, leave_early, remind_days, remind_short, copied_at, late_from, first_letter FROM billing_settings WHERE seller_id = $1
+SELECT seller_id, due_days, footer, updated_at, language, time_zone, automatic, lead_days, restored_from, leave_early, remind_days, remind_short, copied_at, late_from, first_letter, suspend_after, transfers_to, old_books_told_on, week_told_on FROM billing_settings WHERE seller_id = $1
 `
 
 // SPDX-License-Identifier: AGPL-3.0-only
@@ -148,6 +148,10 @@ func (q *Queries) GetBillingSettings(ctx context.Context, sellerID uuid.UUID) (B
 		&i.CopiedAt,
 		&i.LateFrom,
 		&i.FirstLetter,
+		&i.SuspendAfter,
+		&i.TransfersTo,
+		&i.OldBooksToldOn,
+		&i.WeekToldOn,
 	)
 	return i, err
 }

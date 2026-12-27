@@ -11,6 +11,7 @@ import (
 
 	"connectrpc.com/connect/v2"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	billingv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/billing/v1"
@@ -181,7 +182,7 @@ func (s *Service) RecordPayment(ctx context.Context, req *billingv1.RecordPaymen
 		}
 		first = &id
 	}
-	err = s.store.Tx(ctx, func(q *db.Queries) error {
+	err = s.tx(ctx, func(_ pgx.Tx, q *db.Queries) error {
 		org, err := lock(ctx, q, customer)
 		if err != nil {
 			return err
@@ -255,7 +256,7 @@ func (s *Service) TakeBackPayment(ctx context.Context, req *billingv1.TakeBackPa
 		return nil, err
 	}
 	now := s.now()
-	err = s.store.Tx(ctx, func(q *db.Queries) error {
+	err = s.tx(ctx, func(_ pgx.Tx, q *db.Queries) error {
 		org, err := lock(ctx, q, customer)
 		if err != nil {
 			return err
@@ -360,7 +361,7 @@ func (s *Service) RecordRefund(ctx context.Context, req *billingv1.RecordRefundR
 	if err != nil {
 		return nil, err
 	}
-	err = s.store.Tx(ctx, func(q *db.Queries) error {
+	err = s.tx(ctx, func(_ pgx.Tx, q *db.Queries) error {
 		org, err := lock(ctx, q, customer)
 		if err != nil {
 			return err
@@ -404,7 +405,7 @@ func (s *Service) WriteOff(ctx context.Context, req *billingv1.WriteOffRequest) 
 		return nil, err
 	}
 	now := s.now()
-	err = s.store.Tx(ctx, func(q *db.Queries) error {
+	err = s.tx(ctx, func(_ pgx.Tx, q *db.Queries) error {
 		org, err := lock(ctx, q, customer)
 		if err != nil {
 			return err
