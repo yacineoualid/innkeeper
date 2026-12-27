@@ -23,9 +23,9 @@ func euros(t *testing.T, units int64) money.Amount {
 }
 
 // decider is how a seller in Germany with the One-Stop-Shop taxes a buyer.
-func decider(b tax.Buyer) func(bool) tax.Decision {
+func decider(b tax.Buyer) taxes {
 	s := tax.Seller{At: tax.Place{Country: "DE"}, Status: tax.Registered, OneStop: true}
-	return func(byHand bool) tax.Decision { return tax.Decide(s, b, byHand, someDay) }
+	return taxes{decide: func(byHand bool) tax.Decision { return tax.Decide(s, b, byHand, someDay) }}
 }
 
 func in(country string) tax.Buyer { return tax.Buyer{At: tax.Place{Country: country}} }

@@ -453,7 +453,7 @@ func (q *Queries) ForgotWay(ctx context.Context, arg ForgotWayParams) error {
 }
 
 const formerPaymentService = `-- name: FormerPaymentService :one
-SELECT id, seller_id, service, account_id, account_name, country, real, public_key, key_sealed, key_hint, missing, checked_at, problem, problem_since, trial_customer_id, connected_at, connected_by, disconnected_at, news_after, news_at, announced, not_shown, statement_after, statement_begun, balance, balance_at FROM payment_services WHERE seller_id = $1 AND service = $2 AND account_id = $3 AND real = $4 AND disconnected_at IS NOT NULL
+SELECT id, seller_id, service, account_id, account_name, country, real, public_key, key_sealed, key_hint, missing, checked_at, problem, problem_since, trial_customer_id, connected_at, connected_by, disconnected_at, news_after, news_at, announced, not_shown, statement_after, statement_begun, balance, balance_at, says_us_taxes, us_states FROM payment_services WHERE seller_id = $1 AND service = $2 AND account_id = $3 AND real = $4 AND disconnected_at IS NOT NULL
 ORDER BY disconnected_at DESC LIMIT 1
 `
 
@@ -500,6 +500,8 @@ func (q *Queries) FormerPaymentService(ctx context.Context, arg FormerPaymentSer
 		&i.StatementBegun,
 		&i.Balance,
 		&i.BalanceAt,
+		&i.SaysUsTaxes,
+		&i.UsStates,
 	)
 	return i, err
 }
@@ -657,7 +659,7 @@ func (q *Queries) GetPayer(ctx context.Context, arg GetPayerParams) (string, err
 
 const getPaymentService = `-- name: GetPaymentService :one
 
-SELECT p.id, p.seller_id, p.service, p.account_id, p.account_name, p.country, p.real, p.public_key, p.key_sealed, p.key_hint, p.missing, p.checked_at, p.problem, p.problem_since, p.trial_customer_id, p.connected_at, p.connected_by, p.disconnected_at, p.news_after, p.news_at, p.announced, p.not_shown, p.statement_after, p.statement_begun, p.balance, p.balance_at, coalesce(o.name, '')::text AS trial_customer_name FROM payment_services p
+SELECT p.id, p.seller_id, p.service, p.account_id, p.account_name, p.country, p.real, p.public_key, p.key_sealed, p.key_hint, p.missing, p.checked_at, p.problem, p.problem_since, p.trial_customer_id, p.connected_at, p.connected_by, p.disconnected_at, p.news_after, p.news_at, p.announced, p.not_shown, p.statement_after, p.statement_begun, p.balance, p.balance_at, p.says_us_taxes, p.us_states, coalesce(o.name, '')::text AS trial_customer_name FROM payment_services p
 LEFT JOIN organizations o ON o.id = p.trial_customer_id
 WHERE p.seller_id = $1 AND p.disconnected_at IS NULL
 `
@@ -700,6 +702,8 @@ func (q *Queries) GetPaymentService(ctx context.Context, sellerID uuid.UUID) (Ge
 		&i.PaymentService.StatementBegun,
 		&i.PaymentService.Balance,
 		&i.PaymentService.BalanceAt,
+		&i.PaymentService.SaysUsTaxes,
+		&i.PaymentService.UsStates,
 		&i.TrialCustomerName,
 	)
 	return i, err
@@ -724,6 +728,26 @@ func (q *Queries) GetRefund(ctx context.Context, id uuid.UUID) (GatewayRefund, e
 		&i.MovementID,
 		&i.CreatedAt,
 		&i.CreatedBy,
+	)
+	return i, err
+}
+
+const getTaxReport = `-- name: GetTaxReport :one
+SELECT invoice_id, service_id, calculation_id, transaction_id, lines, problem, created_at, told_at FROM us_tax_reports WHERE invoice_id = $1
+`
+
+func (q *Queries) GetTaxReport(ctx context.Context, invoiceID uuid.UUID) (UsTaxReport, error) {
+	row := q.db.QueryRow(ctx, getTaxReport, invoiceID)
+	var i UsTaxReport
+	err := row.Scan(
+		&i.InvoiceID,
+		&i.ServiceID,
+		&i.CalculationID,
+		&i.TransactionID,
+		&i.Lines,
+		&i.Problem,
+		&i.CreatedAt,
+		&i.ToldAt,
 	)
 	return i, err
 }
@@ -1338,6 +1362,42 @@ func (q *Queries) ListPayouts(ctx context.Context) ([]ListPayoutsRow, error) {
 	return items, nil
 }
 
+const listTaxReportProblems = `-- name: ListTaxReportProblems :many
+SELECT r.invoice_id, r.problem, i.number::text AS number, i.customer_id FROM us_tax_reports r JOIN invoices i ON i.id = r.invoice_id WHERE r.problem <> '' ORDER BY r.created_at DESC LIMIT 50
+`
+
+type ListTaxReportProblemsRow struct {
+	InvoiceID  uuid.UUID
+	Problem    string
+	Number     string
+	CustomerID *uuid.UUID
+}
+
+func (q *Queries) ListTaxReportProblems(ctx context.Context) ([]ListTaxReportProblemsRow, error) {
+	rows, err := q.db.Query(ctx, listTaxReportProblems)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListTaxReportProblemsRow{}
+	for rows.Next() {
+		var i ListTaxReportProblemsRow
+		if err := rows.Scan(
+			&i.InvoiceID,
+			&i.Problem,
+			&i.Number,
+			&i.CustomerID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockAttempt = `-- name: LockAttempt :one
 SELECT id, service_id, customer_id, invoice_id, currency, amount, real, payment_id, state, moving_since, way_kind, way_brand, way_last4, refusal_code, refusal_text, refusal_next, refused_at, movement_id, problem, created_at, looked_at, finished_at, keep, agreed_text, agreed_at, agreed_ip, by_itself, way_id, taken_at, charge_id FROM payment_attempts WHERE id = $1 FOR UPDATE
 `
@@ -1621,6 +1681,52 @@ func (q *Queries) OpenAttempt(ctx context.Context, invoiceID uuid.UUID) (Payment
 	return i, err
 }
 
+const openTaxReports = `-- name: OpenTaxReports :many
+SELECT r.invoice_id, r.service_id, r.calculation_id, r.transaction_id, r.lines, r.problem, r.created_at, r.told_at, i.number::text AS number, i.issued_at::timestamptz AS issued_at, i.currency, i.corrects_id FROM us_tax_reports r JOIN invoices i ON i.id = r.invoice_id
+WHERE r.service_id = $1 AND r.told_at IS NULL AND r.problem = '' ORDER BY r.created_at, i.number LIMIT 200
+`
+
+type OpenTaxReportsRow struct {
+	UsTaxReport UsTaxReport
+	Number      string
+	IssuedAt    time.Time
+	Currency    string
+	CorrectsID  *uuid.UUID
+}
+
+func (q *Queries) OpenTaxReports(ctx context.Context, serviceID uuid.UUID) ([]OpenTaxReportsRow, error) {
+	rows, err := q.db.Query(ctx, openTaxReports, serviceID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []OpenTaxReportsRow{}
+	for rows.Next() {
+		var i OpenTaxReportsRow
+		if err := rows.Scan(
+			&i.UsTaxReport.InvoiceID,
+			&i.UsTaxReport.ServiceID,
+			&i.UsTaxReport.CalculationID,
+			&i.UsTaxReport.TransactionID,
+			&i.UsTaxReport.Lines,
+			&i.UsTaxReport.Problem,
+			&i.UsTaxReport.CreatedAt,
+			&i.UsTaxReport.ToldAt,
+			&i.Number,
+			&i.IssuedAt,
+			&i.Currency,
+			&i.CorrectsID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const payersToForget = `-- name: PayersToForget :many
 SELECT payer_id FROM payers WHERE service_id = $1 AND customer_id IS NULL LIMIT 100
 `
@@ -1646,7 +1752,7 @@ func (q *Queries) PayersToForget(ctx context.Context, serviceID uuid.UUID) ([]st
 }
 
 const paymentServiceOf = `-- name: PaymentServiceOf :one
-SELECT id, seller_id, service, account_id, account_name, country, real, public_key, key_sealed, key_hint, missing, checked_at, problem, problem_since, trial_customer_id, connected_at, connected_by, disconnected_at, news_after, news_at, announced, not_shown, statement_after, statement_begun, balance, balance_at FROM payment_services WHERE id = $1
+SELECT id, seller_id, service, account_id, account_name, country, real, public_key, key_sealed, key_hint, missing, checked_at, problem, problem_since, trial_customer_id, connected_at, connected_by, disconnected_at, news_after, news_at, announced, not_shown, statement_after, statement_begun, balance, balance_at, says_us_taxes, us_states FROM payment_services WHERE id = $1
 `
 
 // One of a payment, also if it is not connected any more.
@@ -1680,6 +1786,8 @@ func (q *Queries) PaymentServiceOf(ctx context.Context, id uuid.UUID) (PaymentSe
 		&i.StatementBegun,
 		&i.Balance,
 		&i.BalanceAt,
+		&i.SaysUsTaxes,
+		&i.UsStates,
 	)
 	return i, err
 }
@@ -1971,6 +2079,44 @@ func (q *Queries) ReplacePaymentServiceKey(ctx context.Context, arg ReplacePayme
 	return err
 }
 
+const reportTax = `-- name: ReportTax :exec
+INSERT INTO us_tax_reports (invoice_id, service_id, calculation_id, created_at) VALUES ($1, $2, $3::text, $4)
+`
+
+type ReportTaxParams struct {
+	InvoiceID     uuid.UUID
+	ServiceID     uuid.UUID
+	CalculationID string
+	Now           time.Time
+}
+
+func (q *Queries) ReportTax(ctx context.Context, arg ReportTaxParams) error {
+	_, err := q.db.Exec(ctx, reportTax,
+		arg.InvoiceID,
+		arg.ServiceID,
+		arg.CalculationID,
+		arg.Now,
+	)
+	return err
+}
+
+const reportTaxBack = `-- name: ReportTaxBack :exec
+INSERT INTO us_tax_reports (invoice_id, service_id, created_at)
+SELECT $1::uuid, r.service_id, $2::timestamptz FROM us_tax_reports r WHERE r.invoice_id = $3::uuid
+`
+
+type ReportTaxBackParams struct {
+	InvoiceID  uuid.UUID
+	Now        time.Time
+	CorrectsID uuid.UUID
+}
+
+// Of a credit note, if the service hears of its bill.
+func (q *Queries) ReportTaxBack(ctx context.Context, arg ReportTaxBackParams) error {
+	_, err := q.db.Exec(ctx, reportTaxBack, arg.InvoiceID, arg.Now, arg.CorrectsID)
+	return err
+}
+
 const saveDispute = `-- name: SaveDispute :exec
 INSERT INTO gateway_disputes (service_id, dispute_id, attempt_id, currency, amount, reason, state, answer_by, taken_id, returned_id, opened_at, updated_at)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
@@ -2165,6 +2311,21 @@ func (q *Queries) SetTrialCustomer(ctx context.Context, arg SetTrialCustomerPara
 	return err
 }
 
+const setUsTaxes = `-- name: SetUsTaxes :exec
+UPDATE payment_services SET says_us_taxes = $1, us_states = $2::text[] WHERE id = $3
+`
+
+type SetUsTaxesParams struct {
+	Says   bool
+	States []string
+	ID     uuid.UUID
+}
+
+func (q *Queries) SetUsTaxes(ctx context.Context, arg SetUsTaxesParams) error {
+	_, err := q.db.Exec(ctx, setUsTaxes, arg.Says, arg.States, arg.ID)
+	return err
+}
+
 const setWay = `-- name: SetWay :exec
 UPDATE ways_to_pay SET kind = $1, brand = $2, last4 = $3, ends_month = $4, ends_year = $5 WHERE id = $6
 `
@@ -2190,6 +2351,41 @@ func (q *Queries) SetWay(ctx context.Context, arg SetWayParams) error {
 	return err
 }
 
+const taxNotReported = `-- name: TaxNotReported :exec
+UPDATE us_tax_reports SET problem = $1 WHERE invoice_id = $2
+`
+
+type TaxNotReportedParams struct {
+	Problem   string
+	InvoiceID uuid.UUID
+}
+
+func (q *Queries) TaxNotReported(ctx context.Context, arg TaxNotReportedParams) error {
+	_, err := q.db.Exec(ctx, taxNotReported, arg.Problem, arg.InvoiceID)
+	return err
+}
+
+const taxReported = `-- name: TaxReported :exec
+UPDATE us_tax_reports SET transaction_id = $1::text, lines = $2, told_at = $3::timestamptz WHERE invoice_id = $4
+`
+
+type TaxReportedParams struct {
+	TransactionID string
+	Lines         []byte
+	Now           time.Time
+	InvoiceID     uuid.UUID
+}
+
+func (q *Queries) TaxReported(ctx context.Context, arg TaxReportedParams) error {
+	_, err := q.db.Exec(ctx, taxReported,
+		arg.TransactionID,
+		arg.Lines,
+		arg.Now,
+		arg.InvoiceID,
+	)
+	return err
+}
+
 const triedWith = `-- name: TriedWith :one
 SELECT EXISTS (SELECT 1 FROM payment_attempts WHERE invoice_id = $1 AND way_id = $2::uuid)::boolean
 `
@@ -2205,6 +2401,24 @@ func (q *Queries) TriedWith(ctx context.Context, arg TriedWithParams) (bool, err
 	var column_1 bool
 	err := row.Scan(&column_1)
 	return column_1, err
+}
+
+const usTaxService = `-- name: UsTaxService :one
+SELECT id, real, trial_customer_id FROM payment_services WHERE seller_id = $1 AND disconnected_at IS NULL AND says_us_taxes
+`
+
+type UsTaxServiceRow struct {
+	ID              uuid.UUID
+	Real            bool
+	TrialCustomerID *uuid.UUID
+}
+
+// Who says the taxes for buyers in the USA.
+func (q *Queries) UsTaxService(ctx context.Context, sellerID uuid.UUID) (UsTaxServiceRow, error) {
+	row := q.db.QueryRow(ctx, usTaxService, sellerID)
+	var i UsTaxServiceRow
+	err := row.Scan(&i.ID, &i.Real, &i.TrialCustomerID)
+	return i, err
 }
 
 const waitingEntries = `-- name: WaitingEntries :many

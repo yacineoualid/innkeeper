@@ -293,6 +293,78 @@ type Payout struct {
 	Failed  bool
 }
 
+// Taxes is a payment service that knows the taxes of the USA. Not every one does.
+type Taxes interface {
+	// TaxStates returns the states in which the host is registered there. ErrNotReady if the
+	// host has not finished setting it up.
+	TaxStates(ctx context.Context) ([]string, error)
+	// Tax says what the tax on a sale is, and changes nothing. ErrAddress if it does not know
+	// the place.
+	Tax(ctx context.Context, s Sale) (TaxAnswer, error)
+	// TellSale tells it that a sale happened as it worked it out. The reference is one of its own
+	// for each sale. It returns its name for the sale, and those of its parts by theirs.
+	TellSale(ctx context.Context, calculation, reference string, at time.Time) (sale string, parts map[string]string, err error)
+	// TellCredit tells it that something of a sale was taken back.
+	TellCredit(ctx context.Context, sale, reference string, back []TaxBack) (string, error)
+}
+
+var (
+	// ErrNotReady means that the host has to do something at the service first.
+	ErrNotReady = errors.New("the payment service is not set up for this yet")
+	// ErrAddress means that the service does not know the buyer's place.
+	ErrAddress = errors.New("the payment service does not know this address")
+	// ErrTold means that the service has a sale with this reference already.
+	ErrTold = errors.New("the payment service has a sale with this reference already")
+)
+
+// Sale is what the tax is asked for, all of it in one currency.
+type Sale struct {
+	Currency string
+	// Lines are those of the address before the city.
+	Lines                  []string
+	City, Region, Postcode string
+	// Exempt says that the buyer pays no tax there, such as for what they sell on.
+	Exempt bool
+	Parts  []SalePart
+}
+
+// SalePart is a part of a sale that is taxed in one way.
+type SalePart struct {
+	Name string
+	Net  money.Amount
+	// ByHand says that people did it, and not a program.
+	ByHand bool
+}
+
+// TaxAnswer is what the tax on a sale is.
+type TaxAnswer struct {
+	// Calculation is the service's name for it.
+	Calculation string
+	Parts       map[string]PartTax
+}
+
+// PartTax is the tax on a part of a sale, and what it is made of.
+type PartTax struct {
+	Tax    money.Amount
+	Places []PlaceTax
+}
+
+// PlaceTax is the tax of a state, a county or a city.
+type PlaceTax struct {
+	Place string
+	// Rate is in percent, with as many digits as it needs, such as "6.875".
+	Rate string
+	// On is how much of the part is taxed.
+	On, Tax money.Amount
+}
+
+// TaxBack is how much of a part of a sale was taken back, both above zero.
+type TaxBack struct {
+	// Part is the service's name for it, and Name that of the credit note.
+	Part, Name string
+	Net, Tax   money.Amount
+}
+
 // EntryKind is what an entry of the statement is.
 type EntryKind string
 

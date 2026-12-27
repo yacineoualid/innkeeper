@@ -42,6 +42,8 @@ const (
 	// GatewayServiceReadGatewayMoneyProcedure is the procedure name of the GatewayService's
 	// ReadGatewayMoney RPC.
 	GatewayServiceReadGatewayMoneyProcedure = "/innkeeper.billing.v1.GatewayService/ReadGatewayMoney"
+	// GatewayServiceSetUsTaxesProcedure is the procedure name of the GatewayService's SetUsTaxes RPC.
+	GatewayServiceSetUsTaxesProcedure = "/innkeeper.billing.v1.GatewayService/SetUsTaxes"
 	// GatewayServiceDisconnectGatewayProcedure is the procedure name of the GatewayService's
 	// DisconnectGateway RPC.
 	GatewayServiceDisconnectGatewayProcedure = "/innkeeper.billing.v1.GatewayService/DisconnectGateway"
@@ -92,6 +94,13 @@ var (
 			IdempotencyLevel: connect.IdempotencyNoSideEffects,
 		}
 	})
+	gatewayServiceSetUsTaxesSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_billing_v1_gateway_proto.Services().ByName("GatewayService").Methods().ByName("SetUsTaxes"),
+			Procedure:  GatewayServiceSetUsTaxesProcedure,
+		}
+	})
 	gatewayServiceDisconnectGatewaySpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -120,6 +129,9 @@ type GatewayServiceClient interface {
 	// ReadGatewayMoney returns what the payment service has of the host's, what it paid out, and
 	// which payments people took back through their banks.
 	ReadGatewayMoney(context.Context, *v1.ReadGatewayMoneyRequest) (*v1.ReadGatewayMoneyResponse, error)
+	// SetUsTaxes says whether the service says what the tax is for buyers in the USA. It costs
+	// money there. FailedPrecondition if it is not set up for that.
+	SetUsTaxes(context.Context, *v1.SetUsTaxesRequest) (*v1.SetUsTaxesResponse, error)
 	// DisconnectGateway forgets the key. What was paid stays in the books, and nobody can pay
 	// with it any more.
 	DisconnectGateway(context.Context, *v1.DisconnectGatewayRequest) (*v1.DisconnectGatewayResponse, error)
@@ -150,6 +162,9 @@ type GatewayServiceHandler interface {
 	// ReadGatewayMoney returns what the payment service has of the host's, what it paid out, and
 	// which payments people took back through their banks.
 	ReadGatewayMoney(context.Context, *v1.ReadGatewayMoneyRequest) (*v1.ReadGatewayMoneyResponse, error)
+	// SetUsTaxes says whether the service says what the tax is for buyers in the USA. It costs
+	// money there. FailedPrecondition if it is not set up for that.
+	SetUsTaxes(context.Context, *v1.SetUsTaxesRequest) (*v1.SetUsTaxesResponse, error)
 	// DisconnectGateway forgets the key. What was paid stays in the books, and nobody can pay
 	// with it any more.
 	DisconnectGateway(context.Context, *v1.DisconnectGatewayRequest) (*v1.DisconnectGatewayResponse, error)
@@ -166,6 +181,7 @@ func RegisterGatewayServiceHandler(server *connect.Server, svc GatewayServiceHan
 		connect.Method{Spec: gatewayServiceAskGatewaySpec(), Handler: adapter.askGateway},
 		connect.Method{Spec: gatewayServiceSetTrialCustomerSpec(), Handler: adapter.setTrialCustomer},
 		connect.Method{Spec: gatewayServiceReadGatewayMoneySpec(), Handler: adapter.readGatewayMoney},
+		connect.Method{Spec: gatewayServiceSetUsTaxesSpec(), Handler: adapter.setUsTaxes},
 		connect.Method{Spec: gatewayServiceDisconnectGatewaySpec(), Handler: adapter.disconnectGateway},
 	)
 }
@@ -195,6 +211,10 @@ func (UnimplementedGatewayServiceHandler) SetTrialCustomer(context.Context, *v1.
 
 func (UnimplementedGatewayServiceHandler) ReadGatewayMoney(context.Context, *v1.ReadGatewayMoneyRequest) (*v1.ReadGatewayMoneyResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.billing.v1.GatewayService.ReadGatewayMoney is not implemented")
+}
+
+func (UnimplementedGatewayServiceHandler) SetUsTaxes(context.Context, *v1.SetUsTaxesRequest) (*v1.SetUsTaxesResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.billing.v1.GatewayService.SetUsTaxes is not implemented")
 }
 
 func (UnimplementedGatewayServiceHandler) DisconnectGateway(context.Context, *v1.DisconnectGatewayRequest) (*v1.DisconnectGatewayResponse, error) {
@@ -248,6 +268,14 @@ func (c *gatewayServiceClient) SetTrialCustomer(ctx context.Context, req *v1.Set
 func (c *gatewayServiceClient) ReadGatewayMoney(ctx context.Context, req *v1.ReadGatewayMoneyRequest) (*v1.ReadGatewayMoneyResponse, error) {
 	var res v1.ReadGatewayMoneyResponse
 	if err := c.client.CallUnary(ctx, gatewayServiceReadGatewayMoneySpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *gatewayServiceClient) SetUsTaxes(ctx context.Context, req *v1.SetUsTaxesRequest) (*v1.SetUsTaxesResponse, error) {
+	var res v1.SetUsTaxesResponse
+	if err := c.client.CallUnary(ctx, gatewayServiceSetUsTaxesSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -329,6 +357,18 @@ func (h gatewayServiceHandler) readGatewayMoney(ctx context.Context, _ connect.S
 		return err
 	}
 	res, err := h.svc.ReadGatewayMoney(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h gatewayServiceHandler) setUsTaxes(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SetUsTaxesRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SetUsTaxes(ctx, &req)
 	if err != nil {
 		return err
 	}

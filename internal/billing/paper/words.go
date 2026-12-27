@@ -5,11 +5,13 @@ package paper
 import (
 	"cmp"
 	"fmt"
+	"math/big"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
 
+	billingv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/billing/v1"
 	salesv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/sales/v1"
 	"github.com/yacineoualid/innkeeper/internal/money"
 )
@@ -175,6 +177,32 @@ func (w *words) figure(plain string) string {
 func (w *words) rate(hundredths uint32) string {
 	text := strconv.FormatFloat(float64(hundredths)/100, 'f', -1, 64)
 	return strings.Replace(text, ".", w.decimal, 1) + w.percent
+}
+
+// exact writes a rate in percent that has as many digits as it needs, such as "6.875".
+func (w *words) exact(percent string) string {
+	return strings.Replace(percent, ".", w.decimal, 1) + w.percent
+}
+
+// rateOf is what a line is taxed with, by all places together.
+func (w *words) rateOf(t *billingv1.InvoiceTax) string {
+	if t.GetTax().GetKind() != salesv1.SaleKind_SALE_KIND_ASKED {
+		return w.rate(t.GetTax().GetRate())
+	}
+	all, digits := new(big.Rat), 0
+	for _, p := range t.GetPlaces() {
+		one, ok := new(big.Rat).SetString(p.GetRate())
+		if !ok {
+			return "" // the places are named below
+		}
+		_, rest, _ := strings.Cut(p.GetRate(), ".")
+		all, digits = all.Add(all, one), max(digits, len(rest))
+	}
+	text := all.FloatString(digits)
+	if digits > 0 {
+		text = strings.TrimSuffix(strings.TrimRight(text, "0"), ".")
+	}
+	return w.exact(text)
 }
 
 // on writes a day.

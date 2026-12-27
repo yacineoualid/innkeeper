@@ -35,6 +35,9 @@ type Seller struct {
 	Elsewhere []string
 	// Own are rates that the seller entered, which go before all others.
 	Own []OwnRate
+	// USA says that somebody else knows the taxes of buyers in the USA, and has to be asked: each
+	// state, county and city has its own.
+	USA bool
 }
 
 // OwnRate is a rate that a seller entered: for countries that this package does not know,
@@ -78,6 +81,8 @@ const (
 	None Kind = "none"
 	// Own is a rate that the seller entered.
 	Own Kind = "own"
+	// Asked is what somebody else has to say. The tax comes on top of the price.
+	Asked Kind = "asked"
 )
 
 // Caution is something that the seller should know about a sale.
@@ -146,6 +151,10 @@ func (s Seller) decide(b Buyer, byHand bool, on time.Time, from area, home OwnRa
 	}
 	if b.At.Country == "" {
 		return atHome(Unknown)
+	}
+	// Work that people in Europe do for a consumer is taxed where they are, wherever that one is.
+	if atHands := byHand && !b.Firm && (from.eu || from.country == "GB"); s.USA && b.At.Country == "US" && !atHands {
+		return Decision{Kind: Asked, Country: "US", Name: "Sales tax"}
 	}
 	to := areaOf(b.At)
 	if to.country == from.country && to.eu == from.eu && to.free == from.free {
@@ -235,7 +244,8 @@ type Taxed struct {
 // A price with tax in it is what a consumer pays, wherever they live: the tax of their
 // country is inside. Who pays no tax to the seller pays the price less the tax of the
 // seller's own country, which is what the price was made with. A price without tax is the
-// same for all, and the tax comes on top.
+// same for all, and the tax comes on top. Of a tax that somebody else has to say, Price
+// knows nothing: it is the price before that.
 func (d Decision) Price(price money.Amount, taxIn bool) (Taxed, error) {
 	if !taxIn {
 		tax, err := d.Rate.On(price)
@@ -269,7 +279,9 @@ func (d Decision) Price(price money.Amount, taxIn bool) (Taxed, error) {
 }
 
 // lessTax is a sale without tax at a price that was made with it.
-func (d Decision) lessTax() bool { return d.Kind == Reverse || d.Kind == Outside }
+func (d Decision) lessTax() bool {
+	return d.Kind == Reverse || d.Kind == Outside || d.Kind == Asked
+}
 
 // Inside reports whether a price that has tax in it keeps it for this sale. Otherwise the
 // buyer pays the price without the tax, as Price has it.

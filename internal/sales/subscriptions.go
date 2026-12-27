@@ -149,7 +149,7 @@ func (s *Service) taxer(ctx context.Context, q *db.Queries, customer uuid.UUID) 
 		known = &row.Buyer
 	}
 	now := s.cfg.Now()
-	seller, buys := t.on(now), buyerOf(known)
+	seller, buys := t.on(now, customer), buyerOf(known)
 	return func(r db.ListSubscriptionsRow, m *salesv1.Subscription) error {
 		units := r.ProductPrice.Amount
 		if r.Subscription.AgreedAmount.Valid {

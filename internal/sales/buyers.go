@@ -154,8 +154,13 @@ func buyerOf(b *db.Buyer) tax.Buyer {
 	}
 	return tax.Buyer{
 		At:   tax.Place{Country: b.Country, Region: b.Region, Postcode: b.Postcode},
-		Firm: b.Firm, Proven: slices.Contains([]string{numberGood, numberAccepted}, b.NumberState),
+		Firm: b.Firm, Proven: Proven(*b),
 	}
+}
+
+// Proven says that a firm's tax number was found good, or that the staff took it as good.
+func Proven(b db.Buyer) bool {
+	return slices.Contains([]string{numberGood, numberAccepted}, b.NumberState)
 }
 
 // buyer returns a customer's billing details, or nil if nobody entered them.
@@ -198,7 +203,7 @@ func (s *Service) ReadBuyer(ctx context.Context, req *salesv1.ReadBuyerRequest) 
 		return nil, s.fail(ctx, "read the taxes", err)
 	default:
 		now := s.cfg.Now()
-		out.Tax = taxMessage(tax.Decide(t.on(now), buyerOf(known), false, now))
+		out.Tax = taxMessage(tax.Decide(t.on(now, id), buyerOf(known), false, now))
 	}
 	return out, nil
 }

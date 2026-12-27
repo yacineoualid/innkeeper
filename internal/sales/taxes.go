@@ -45,6 +45,7 @@ var (
 		salesv1.SaleKind_SALE_KIND_EXEMPT:  string(tax.Exempt),
 		salesv1.SaleKind_SALE_KIND_NONE:    string(tax.None),
 		salesv1.SaleKind_SALE_KIND_OWN:     string(tax.Own),
+		salesv1.SaleKind_SALE_KIND_ASKED:   string(tax.Asked),
 	}
 	cautions = map[salesv1.TaxCaution]string{
 		salesv1.TaxCaution_TAX_CAUTION_NEEDS_ONE_STOP:     string(tax.NeedsOneStop),
@@ -61,6 +62,8 @@ type taxes struct {
 	// saved is nil as long as nobody said how the seller stands with the tax office.
 	saved *db.SellerTax
 	rates []db.TaxRate
+	// usa is who says the taxes for buyers in the USA. Nil for nobody.
+	usa *db.UsTaxServiceRow
 }
 
 func readTaxes(ctx context.Context, q *db.Queries) (taxes, error) {
@@ -77,15 +80,26 @@ func readTaxes(ctx context.Context, q *db.Queries) (taxes, error) {
 	} else if !store.IsNotFound(err) {
 		return out, err
 	}
-	out.rates, err = q.ListTaxRates(ctx, out.seller.ID)
-	return out, err
+	if out.rates, err = q.ListTaxRates(ctx, out.seller.ID); err != nil {
+		return out, err
+	}
+	usa, err := q.UsTaxService(ctx, out.seller.ID)
+	if err == nil {
+		out.usa = &usa
+	} else if !store.IsNotFound(err) {
+		return out, err
+	}
+	return out, nil
 }
 
-// on is the seller for the tax office on a day, with the rates that hold then.
-func (t taxes) on(day time.Time) tax.Seller {
+// on is the seller for the tax office on a day, with the rates that hold then, towards a
+// customer, or towards nobody in particular.
+func (t taxes) on(day time.Time, customer uuid.UUID) tax.Seller {
 	out := tax.Seller{
 		At:     tax.Place{Country: t.seller.Country, Region: t.seller.Region, Postcode: t.seller.Postcode},
 		Status: tax.Registered,
+		// An account for trying out says nothing that counts, but for whoever tries it.
+		USA: t.usa != nil && (t.usa.Real || t.usa.TrialCustomerID != nil && *t.usa.TrialCustomerID == customer),
 	}
 	if t.saved != nil {
 		out.Status, out.OneStop, out.Elsewhere = tax.Status(t.saved.Status), t.saved.OneStop, t.saved.Elsewhere
@@ -358,7 +372,7 @@ func (s *Service) TryTax(ctx context.Context, req *salesv1.TryTaxRequest) (*sale
 		return nil, s.fail(ctx, "try a tax", err)
 	}
 	now := s.cfg.Now()
-	d := tax.Decide(t.on(now), buyer, req.GetByHand(), now)
+	d := tax.Decide(t.on(now, uuid.Nil), buyer, req.GetByHand(), now)
 	got, err := d.Price(price, req.GetTaxIncluded())
 	if err != nil {
 		return nil, invalid("the amount is too large")

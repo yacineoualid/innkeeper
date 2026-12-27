@@ -19,7 +19,7 @@ import { owedText, paperName, stateOf } from "../../lib/billing.ts";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatDate, formatTime } from "../../lib/format.ts";
 import { decimalText, moneyText, parseAmount } from "../../lib/money.ts";
-import { countryName, rateText, taxText } from "../../lib/taxes.ts";
+import { countryName, lineRate, onTop, rateText, taxText } from "../../lib/taxes.ts";
 import { DraftForm } from "./DraftForm.tsx";
 import { HowToPay } from "./HowToPay.tsx";
 import { InvoiceTable } from "./InvoiceTable.tsx";
@@ -67,7 +67,13 @@ export function InvoicePage({
         </h1>
         {i && <p className="text-fg-muted">{owedText(i)}.</p>}
       </div>
-      {i?.number && <PaperButtons customerId={gone ? undefined : customerId} invoiceId={i.id} />}
+      {i?.number && (
+        <PaperButtons
+          customerId={gone ? undefined : customerId}
+          invoiceId={i.id}
+          data={!d?.taxes.some((t) => onTop(t.tax))}
+        />
+      )}
       {error && <Notice tone="warning">{errorMessage(error)}</Notice>}
       {isPending && <p className="text-fg-muted">Loading…</p>}
       {d && i && (
@@ -165,7 +171,7 @@ function Paper({ details: d }: { details: InvoiceDetails }) {
                   </td>
                   <td className="py-2 pe-4 text-end tabular-nums">{l.quantity}</td>
                   <td className="py-2 pe-4 text-end tabular-nums">
-                    {rateText(d.taxes[l.tax - 1]?.tax?.rate ?? 0)}
+                    {lineRate(d.taxes[l.tax - 1])}
                   </td>
                   <td className="py-2 text-end tabular-nums">{l.net && moneyText(l.net)}</td>
                 </tr>
@@ -175,8 +181,17 @@ function Paper({ details: d }: { details: InvoiceDetails }) {
         </div>
         <dl className="ms-auto grid grid-cols-[1fr_max-content] gap-x-6 gap-y-1 text-sm">
           <Sum label="Without tax" amount={i?.net} />
+          {d.taxes.flatMap((t) =>
+            t.places.map((p) => (
+              <Sum
+                key={`${p.place}${p.rate}${t.net?.units}`}
+                label={`${p.place} ${p.rate}% on ${p.on && moneyText(p.on)}`}
+                amount={p.amount}
+              />
+            )),
+          )}
           {d.taxes.map((t) =>
-            t.tax && t.amount && t.amount.units > 0n ? (
+            t.tax && t.amount && t.amount.units > 0n && t.places.length === 0 ? (
               <Sum
                 key={`${t.tax.country}${t.tax.rate}${t.tax.name}`}
                 label={`${rateText(t.tax.rate)} ${t.tax.name} on ${t.net && moneyText(t.net)}`}
@@ -196,7 +211,7 @@ function Paper({ details: d }: { details: InvoiceDetails }) {
           </p>
         )}
         {d.taxes.map((t) =>
-          t.tax && t.amount?.units === 0n ? (
+          t.tax && t.amount?.units === 0n && !onTop(t.tax) ? (
             <p key={t.tax.kind} className="text-sm text-fg-muted">
               {d.parties?.exemptNote || taxText(t.tax)}
             </p>

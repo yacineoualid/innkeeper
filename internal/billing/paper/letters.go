@@ -3,6 +3,7 @@
 package paper
 
 import (
+	"cmp"
 	"fmt"
 	"strings"
 	"time"
@@ -257,6 +258,12 @@ func Every(language string, m *salesv1.Money, period string) string {
 	}
 	return Money(language, m) + " " + all[period]
 }
+
+var plusTaxIn = map[string]string{"en": " plus sales tax", "de": " zuzüglich US-Umsatzsteuer (Sales Tax)"}
+
+// PlusTax is what is added to a price on which a tax of the USA comes, which nobody knows before
+// the bill is written.
+func PlusTax(language string) string { return cmp.Or(plusTaxIn[language], plusTaxIn[Usual]) }
 
 // PriceLetter is what customers are written about another price for what they have.
 type PriceLetter struct {

@@ -186,6 +186,24 @@ func TestData(t *testing.T) {
 	}
 }
 
+// TestStates has a bill for somebody in Texas, with the taxes of three places. The European
+// standard knows none of them.
+func TestStates(t *testing.T) {
+	usd := func(n int64) *salesv1.Money { return &salesv1.Money{Units: n, Currency: "USD"} }
+	p := bill("USD", "en", []line{{"Small hosting (tacos)", 1, 2000, 1, true}, {"Moving a site", 1, 5000, 2, false}}, taxed{salesv1.SaleKind_SALE_KIND_ASKED, "US", 0, 2000, 132}, taxed{salesv1.SaleKind_SALE_KIND_ASKED, "US", 0, 5000, 0})
+	p.Details.Parties.Buyer.Address = &salesv1.PostalAddress{Lines: []string{"1100 Congress Ave"}, Postcode: "78701", City: "Austin", Region: "TX", Country: "US"}
+	p.Details.Taxes[0].Places = []*billingv1.PlaceTax{{Place: "Texas", Rate: "6.25", On: usd(1600), Amount: usd(100)}, {Place: "Austin", Rate: "1", On: usd(1600), Amount: usd(16)}, {Place: "Austin MTA", Rate: "1", On: usd(1600), Amount: usd(16)}}
+	file, data := p.Make()
+	if len(data) != 0 || bytes.Contains(file, []byte("/EmbeddedFile")) || !bytes.HasPrefix(file, []byte("%PDF-1.7")) {
+		t.Error("a bill with taxes of the USA has the data of the European standard")
+	}
+	if folder := os.Getenv("INNKEEPER_TEST_PAPERS"); folder != "" {
+		if err := os.WriteFile(filepath.Join(folder, "states.pdf"), file, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
 func TestEmail(t *testing.T) {
 	all := papers()
 	subject, text := all["home"].Email("https://panel.example.com/panel/bills")

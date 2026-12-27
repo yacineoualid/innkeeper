@@ -4,11 +4,14 @@ package billing
 
 import (
 	"errors"
+	"math/big"
+	"strconv"
 	"time"
 
 	"github.com/google/uuid"
 
 	"github.com/yacineoualid/innkeeper/internal/money"
+	"github.com/yacineoualid/innkeeper/internal/pay"
 	"github.com/yacineoualid/innkeeper/internal/tax"
 )
 
@@ -39,10 +42,48 @@ type Taxed struct {
 	Rate    tax.Rate
 	Net     money.Amount
 	Tax     money.Amount
+	// Places is what the tax is made of, if somebody else said it. It has no rate then.
+	Places []pay.PlaceTax
+
+	byHand bool
+	// first is the net that the bill had, before some of it was taken back.
+	first money.Amount
 }
 
-func (t Taxed) same(d tax.Decision) bool {
-	return t.Kind == d.Kind && t.Country == d.Country && t.Name == d.Name && t.Rate == d.Rate
+func (t Taxed) same(d tax.Decision, byHand bool) bool {
+	return t.Kind == d.Kind && t.Country == d.Country && t.Name == d.Name && t.Rate == d.Rate &&
+		(t.Kind != tax.Asked || t.byHand == byHand) // whoever is asked tells the two apart
+}
+
+// on is the tax on a part of the net, and in is the tax that is inside a part of the gross.
+func (t Taxed) on(net money.Amount) (money.Amount, error) {
+	if t.Kind == tax.Asked {
+		return portion(net, t.Tax.Units(), t.Net.Units())
+	}
+	return t.Rate.On(net)
+}
+
+func (t Taxed) in(gross money.Amount) (money.Amount, error) {
+	if t.Kind == tax.Asked {
+		return portion(gross, t.Tax.Units(), t.Net.Units()+t.Tax.Units())
+	}
+	return t.Rate.In(gross)
+}
+
+// portion is of/whole of an amount, to the nearest unit.
+func portion(a money.Amount, of, whole int64) (money.Amount, error) {
+	if whole == 0 {
+		return money.New(0, a.Currency())
+	}
+	return money.New(round(new(big.Rat).SetFrac(new(big.Int).Mul(big.NewInt(a.Units()), big.NewInt(of)), big.NewInt(whole))), a.Currency())
+}
+
+// taxes says how lines are taxed.
+type taxes struct {
+	decide func(byHand bool) tax.Decision
+	// ask returns what somebody else says of a tax. Without it, that tax is left out, which is
+	// for showing what something will cost.
+	ask func([]pay.SalePart) (pay.TaxAnswer, error)
 }
 
 // Total is a bill with all that is on it.
@@ -51,6 +92,10 @@ type Total struct {
 	Taxes []Taxed
 
 	Net, Tax, Gross money.Amount
+	// Calculation is the name of what somebody else worked out. PlusTax says that they were not
+	// asked, and that a tax comes on top.
+	Calculation string
+	PlusTax     bool
 }
 
 var errNoLines = errors.New("a bill needs a line")
@@ -59,7 +104,7 @@ var errNoLines = errors.New("a bill needs a line")
 // that rounding does not add up: three times 0.01 lost would be a cent that nobody can
 // explain. What is left of prices with tax in them is shared by their lines, so that the
 // lines are the net of the bill to the cent, as e-invoices ask for.
-func Sum(currency string, lines []Line, decide func(byHand bool) tax.Decision) (Total, error) {
+func Sum(currency string, lines []Line, how taxes) (Total, error) {
 	if len(lines) == 0 {
 		return Total{}, errNoLines
 	}
@@ -79,16 +124,16 @@ func Sum(currency string, lines []Line, decide func(byHand bool) tax.Decision) (
 		if err != nil {
 			return Total{}, err
 		}
-		d := decide(l.ByHand)
+		d := how.decide(l.ByHand)
 		at := -1
 		for j, t := range out.Taxes {
-			if t.same(d) {
+			if t.same(d, l.ByHand) {
 				at = j
 			}
 		}
 		if at < 0 {
 			at = len(out.Taxes)
-			out.Taxes = append(out.Taxes, Taxed{Kind: d.Kind, Country: d.Country, Name: d.Name, Rate: d.Rate})
+			out.Taxes = append(out.Taxes, Taxed{Kind: d.Kind, Country: d.Country, Name: d.Name, Rate: d.Rate, Net: zero, Tax: zero, byHand: l.ByHand})
 			inside, without, within = append(inside, zero), append(without, zero), append(within, nil)
 		}
 		l.Tax = at + 1
@@ -107,10 +152,15 @@ func Sum(currency string, lines []Line, decide func(byHand bool) tax.Decision) (
 			return Total{}, err
 		}
 	}
+	if err := out.askFor(without, how.ask); err != nil {
+		return Total{}, err
+	}
 	for j := range out.Taxes {
 		t := &out.Taxes[j]
-		if err := t.sum(inside[j], without[j]); err != nil {
-			return Total{}, err
+		if t.Kind != tax.Asked {
+			if err := t.sum(inside[j], without[j]); err != nil {
+				return Total{}, err
+			}
 		}
 		if err := out.share(within[j], inside[j], *t, without[j]); err != nil {
 			return Total{}, err
@@ -124,6 +174,41 @@ func Sum(currency string, lines []Line, decide func(byHand bool) tax.Decision) (
 	}
 	out.Gross, err = out.Net.Add(out.Tax)
 	return out, err
+}
+
+// askFor fills in the taxes that somebody else says, on what comes without them.
+func (t *Total) askFor(without []money.Amount, ask func([]pay.SalePart) (pay.TaxAnswer, error)) error {
+	var parts []pay.SalePart
+	for j := range t.Taxes {
+		x := &t.Taxes[j]
+		if x.Kind != tax.Asked {
+			continue
+		}
+		if x.Net = without[j]; !x.Net.IsZero() {
+			parts = append(parts, pay.SalePart{Name: strconv.Itoa(j + 1), Net: x.Net, ByHand: x.byHand})
+		}
+	}
+	if len(parts) == 0 {
+		return nil
+	}
+	if ask == nil {
+		t.PlusTax = true
+		return nil
+	}
+	said, err := ask(parts)
+	if err != nil {
+		return err
+	}
+	t.Calculation = said.Calculation
+	for _, p := range parts {
+		n, err := strconv.Atoi(p.Name)
+		if err != nil {
+			return err
+		}
+		x := said.Parts[p.Name]
+		t.Taxes[n-1].Tax, t.Taxes[n-1].Places = x.Tax, x.Places
+	}
+	return nil
 }
 
 // sum works out how much tax there is in one amount and on another.

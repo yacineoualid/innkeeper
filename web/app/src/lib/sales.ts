@@ -23,7 +23,7 @@ import {
   limitName,
   type PlanDraft,
 } from "./plans.ts";
-import { rateText } from "./taxes.ts";
+import { onTop, plusTax, rateText } from "./taxes.ts";
 
 /** The sections of the page about sales, in their order. */
 export const salesSections = [
@@ -152,6 +152,7 @@ export function paysText({
     return priceText(agreed ? { ...price, amount: agreed } : price);
   }
   const after = periods.find((p) => p.value === price.period)?.after ?? "";
+  if (onTop(tax)) return `${moneyText(pays.gross)} ${after}${plusTax(true)}`;
   const part =
     pays.tax && pays.tax.units > 0n
       ? `with ${moneyText(pays.tax)} ${tax.name} (${rateText(tax.rate)})`

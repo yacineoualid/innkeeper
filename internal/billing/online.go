@@ -740,7 +740,7 @@ func (s *Service) ask(ctx context.Context, atOnce bool) error {
 	if host := s.payHost(); host != "" && p.Announced != host {
 		failed = append(failed, s.announce(ctx, service, p))
 	}
-	return errors.Join(append(failed, s.forget(ctx), s.readStatement(ctx, service, p, atOnce))...)
+	return errors.Join(append(failed, s.forget(ctx), s.tellTaxes(ctx, p), s.readStatement(ctx, service, p, atOnce))...)
 }
 
 // lookOrFinish looks at a payment, and ends it if its bill was paid in another way, or if

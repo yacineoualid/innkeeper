@@ -98,6 +98,11 @@ func TestDecide(t *testing.T) {
 		"American, a consumer in France":               {american, consumer(at("FR")), false, Decision{Kind: Outside, Caution: NeedsOneStop}},
 		"American, somebody of whom nothing is known":  {american, consumer(Place{}), false, Decision{Kind: Home, Country: "US", Name: "Sales tax", Rate: 660, Caution: Unknown}},
 		"where there is no such tax":                   {Seller{At: at("US"), Status: Untaxed}, consumer(at("US")), false, Decision{Kind: None}},
+		"somebody knows the taxes of the USA":          {Seller{At: at("DE", "10115"), Status: Registered, USA: true}, consumer(at("US", "73301", "TX")), false, Decision{Kind: Asked, Country: "US", Name: "Sales tax"}},
+		"and a small seller has to ask, too":           {Seller{At: at("DE", "10115"), Status: Small, USA: true}, firm(at("US")), true, Decision{Kind: Asked, Country: "US", Name: "Sales tax"}},
+		"work by hand from Germany is German":          {Seller{At: at("DE", "10115"), Status: Registered, USA: true}, consumer(at("US")), true, Decision{Kind: Home, Country: "DE", Name: "VAT", Rate: 1900}},
+		"before one's own rates":                       {Seller{At: american.At, Status: Registered, Own: american.Own, USA: true}, consumer(at("US", "73301", "Texas")), true, Decision{Kind: Asked, Country: "US", Name: "Sales tax"}},
+		"and not for others":                           {Seller{At: american.At, Status: Registered, Own: american.Own, USA: true}, consumer(at("FR")), false, Decision{Kind: Outside, Caution: NeedsOneStop}},
 		"Canadian, registered, no rate entered":        {Seller{At: at("CA"), Status: Registered}, consumer(at("CA")), false, Decision{Kind: None, Caution: Unknown}},
 	} {
 		got := Decide(tc.seller, tc.buyer, tc.byHand, today)

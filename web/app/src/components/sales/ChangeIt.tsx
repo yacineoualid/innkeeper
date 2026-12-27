@@ -16,12 +16,14 @@ import { errorMessage } from "../../lib/errors.ts";
 import { formatDate } from "../../lib/format.ts";
 import { moneyText } from "../../lib/money.ts";
 import { periods } from "../../lib/sales.ts";
+import { plusTax } from "../../lib/taxes.ts";
 import { wayName } from "../../lib/ways.ts";
 import { goesOn, nameOf } from "./EndIt.tsx";
 
 /** What a customer pays for a choice, with whatever tax is in it. */
 const pays = (c: Choice) =>
-  c.pays && `${moneyText(c.pays)} ${periods.find((p) => p.value === c.price?.period)?.after ?? ""}`;
+  c.pays &&
+  `${moneyText(c.pays)} ${periods.find((p) => p.value === c.price?.period)?.after ?? ""}${plusTax(c.plusTax)}`;
 
 /** What follows if somebody takes a choice, in sentences. */
 function Follows({
@@ -60,6 +62,7 @@ function Follows({
       {c.bill && (
         <p>
           The bill is {moneyText(c.bill)}
+          {plusTax(c.plusTax)}
           {c.comesBack && `, and a credit note takes back ${moneyText(c.comesBack)} of the old one`}
           .{way && ` What is left to pay is taken from your ${wayName(way)} at once.`}
         </p>

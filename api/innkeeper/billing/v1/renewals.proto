@@ -57,6 +57,8 @@ message ComingBill {
   innkeeper.sales.v1.Money gross = 5;
   // It comes at once, or would if it were on.
   bool due = 6;
+  // A tax of the USA comes on top, which is known when it is written.
+  bool plus_tax = 7;
 }
 
 // Undated is something of which nobody said until when it is paid, so it is not billed.

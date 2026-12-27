@@ -12,10 +12,13 @@ import { saveFile } from "../../lib/saveFile.ts";
 export function PaperButtons({
   customerId,
   invoiceId,
+  data = true,
 }: {
   /** Undefined for a customer who is gone. */
   customerId?: string;
   invoiceId: string;
+  /** It can have data for programs: the European format knows no taxes of the USA. */
+  data?: boolean;
 }) {
   const transport = useTransport();
   const [busy, setBusy] = useState<PaperFormat>();
@@ -47,13 +50,15 @@ export function PaperButtons({
         >
           Download the PDF
         </Button>
-        <Button
-          busy={busy === PaperFormat.XML}
-          disabled={busy !== undefined}
-          onClick={() => void download(PaperFormat.XML)}
-        >
-          Data for programs (XML)
-        </Button>
+        {data && (
+          <Button
+            busy={busy === PaperFormat.XML}
+            disabled={busy !== undefined}
+            onClick={() => void download(PaperFormat.XML)}
+          >
+            Data for programs (XML)
+          </Button>
+        )}
       </div>
       {error && <Notice tone="danger">{error}</Notice>}
     </div>

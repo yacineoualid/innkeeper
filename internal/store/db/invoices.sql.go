@@ -397,8 +397,8 @@ func (q *Queries) InsertInvoiceLine(ctx context.Context, arg InsertInvoiceLinePa
 }
 
 const insertInvoiceTax = `-- name: InsertInvoiceTax :exec
-INSERT INTO invoice_taxes (invoice_id, position, kind, country, name, rate, net, tax)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+INSERT INTO invoice_taxes (invoice_id, position, kind, country, name, rate, net, tax, parts)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
 `
 
 type InsertInvoiceTaxParams struct {
@@ -410,6 +410,7 @@ type InsertInvoiceTaxParams struct {
 	Rate      int32
 	Net       int64
 	Tax       int64
+	Parts     []byte
 }
 
 func (q *Queries) InsertInvoiceTax(ctx context.Context, arg InsertInvoiceTaxParams) error {
@@ -422,6 +423,7 @@ func (q *Queries) InsertInvoiceTax(ctx context.Context, arg InsertInvoiceTaxPara
 		arg.Rate,
 		arg.Net,
 		arg.Tax,
+		arg.Parts,
 	)
 	return err
 }
@@ -641,7 +643,7 @@ func (q *Queries) ListInvoiceSeries(ctx context.Context, sellerID uuid.UUID) ([]
 }
 
 const listInvoiceTaxes = `-- name: ListInvoiceTaxes :many
-SELECT invoice_id, position, kind, country, name, rate, net, tax FROM invoice_taxes WHERE invoice_id = $1 ORDER BY position
+SELECT invoice_id, position, kind, country, name, rate, net, tax, parts FROM invoice_taxes WHERE invoice_id = $1 ORDER BY position
 `
 
 func (q *Queries) ListInvoiceTaxes(ctx context.Context, invoiceID uuid.UUID) ([]InvoiceTax, error) {
@@ -662,6 +664,7 @@ func (q *Queries) ListInvoiceTaxes(ctx context.Context, invoiceID uuid.UUID) ([]
 			&i.Rate,
 			&i.Net,
 			&i.Tax,
+			&i.Parts,
 		); err != nil {
 			return nil, err
 		}

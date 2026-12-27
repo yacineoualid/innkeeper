@@ -19,11 +19,14 @@ import { moneyText, parseAmount } from "../../lib/money.ts";
 import {
   cautionText,
   countryName,
+  onTop,
   parseRate,
+  plusTax,
   rateText,
   taxStatuses,
   taxText,
 } from "../../lib/taxes.ts";
+import { BuyersInUsa } from "./BuyersInUsa.tsx";
 
 /** How sales are taxed: how the seller stands, a sale to try, and the rates (ADR-0046). */
 export function TaxesPage({ canManage }: { canManage: boolean }) {
@@ -50,6 +53,7 @@ export function TaxesPage({ canManage }: { canManage: boolean }) {
           }}
         />
       </Card>
+      <BuyersInUsa canManage={canManage} />
       <Card
         title="Try a sale"
         description="Who would pay which tax. Nothing is sold by this. Innkeeper is no tax adviser: have one look at the cases that matter to you."
@@ -328,7 +332,11 @@ function Try({ seller }: { seller: string }) {
         {result?.tax && result.amount?.gross && result.amount.net && result.amount.tax && (
           <div className="flex flex-col gap-3">
             <p>
-              <strong>They pay {moneyText(result.amount.gross)}.</strong> {taxText(result.tax)}
+              <strong>
+                They pay {moneyText(result.amount.gross)}
+                {plusTax(onTop(result.tax))}.
+              </strong>{" "}
+              {taxText(result.tax)}
               {result.amount.tax.units > 0n &&
                 ` ${moneyText(result.amount.net)} are yours, and ${moneyText(result.amount.tax)} the tax office's.`}
             </p>

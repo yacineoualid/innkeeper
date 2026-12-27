@@ -94,7 +94,9 @@ type Choice struct {
 	Bill      *v1.Money `protobuf:"bytes,7,opt,name=bill,proto3" json:"bill,omitempty"`
 	ComesBack *v1.Money `protobuf:"bytes,8,opt,name=comes_back,json=comesBack,proto3" json:"comes_back,omitempty"`
 	// What the project has more of than the plan allows, such as "3 sites, and the plan has 1".
-	TooMuch       []string `protobuf:"bytes,9,rep,name=too_much,json=tooMuch,proto3" json:"too_much,omitempty"`
+	TooMuch []string `protobuf:"bytes,9,rep,name=too_much,json=tooMuch,proto3" json:"too_much,omitempty"`
+	// A tax of the USA comes on top of both sums, which is known when the bill is written.
+	PlusTax       bool `protobuf:"varint,10,opt,name=plus_tax,json=plusTax,proto3" json:"plus_tax,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -190,6 +192,13 @@ func (x *Choice) GetTooMuch() []string {
 		return x.TooMuch
 	}
 	return nil
+}
+
+func (x *Choice) GetPlusTax() bool {
+	if x != nil {
+		return x.PlusTax
+	}
+	return false
 }
 
 type ListChoicesResponse struct {
@@ -377,7 +386,7 @@ const file_innkeeper_billing_v1_changes_proto_rawDesc = "" +
 	"\vcustomer_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\rR\n" +
 	"customerId\x12-\n" +
 	"\x0fsubscription_id\x18\x02 \x01(\tB\x04\x98\xf4\x18\n" +
-	"R\x0esubscriptionId\"\x89\x03\n" +
+	"R\x0esubscriptionId\"\xa4\x03\n" +
 	"\x06Choice\x12/\n" +
 	"\x05price\x18\x01 \x01(\v2\x19.innkeeper.sales.v1.PriceR\x05price\x12!\n" +
 	"\fproduct_name\x18\x02 \x01(\tR\vproductName\x12/\n" +
@@ -388,7 +397,9 @@ const file_innkeeper_billing_v1_changes_proto_rawDesc = "" +
 	"\x04bill\x18\a \x01(\v2\x19.innkeeper.sales.v1.MoneyR\x04bill\x128\n" +
 	"\n" +
 	"comes_back\x18\b \x01(\v2\x19.innkeeper.sales.v1.MoneyR\tcomesBack\x12\x19\n" +
-	"\btoo_much\x18\t \x03(\tR\atooMuch\"M\n" +
+	"\btoo_much\x18\t \x03(\tR\atooMuch\x12\x19\n" +
+	"\bplus_tax\x18\n" +
+	" \x01(\bR\aplusTax\"M\n" +
 	"\x13ListChoicesResponse\x126\n" +
 	"\achoices\x18\x01 \x03(\v2\x1c.innkeeper.billing.v1.ChoiceR\achoices\"\xab\x01\n" +
 	"\x19ChangeSubscriptionRequest\x12%\n" +

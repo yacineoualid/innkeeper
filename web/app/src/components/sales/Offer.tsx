@@ -10,6 +10,7 @@ import { errorMessage } from "../../lib/errors.ts";
 import { formatDate } from "../../lib/format.ts";
 import { moneyText } from "../../lib/money.ts";
 import { periods } from "../../lib/sales.ts";
+import { onTop, plusTax } from "../../lib/taxes.ts";
 import { nameOf } from "./EndIt.tsx";
 
 /** Another price for what a customer has, in a sentence. */
@@ -18,7 +19,7 @@ export function OfferLine({ subscription: s }: { subscription: Subscription }) {
   const amount = o?.pays?.gross ?? o?.amount;
   if (!o?.from || !amount) return null;
   const after = periods.find((p) => p.value === s.price?.period)?.after ?? "";
-  const from = `${moneyText(amount)} ${after} from ${formatDate(o.from)} on`;
+  const from = `${moneyText(amount)} ${after}${plusTax(onTop(s.tax))} from ${formatDate(o.from)} on`;
   if (o.state === OfferState.ASKED) return <p>Asked for another price: {from}. No answer yet.</p>;
   return (
     <p>
@@ -64,9 +65,9 @@ export function Offer({
         Your host would like to have{" "}
         <strong>
           {moneyText(amount)} {after}
-        </strong>{" "}
-        for it from {formatDate(o.from)} on. That is only so if you agree. Without your yes, the
-        price stays as it is.
+        </strong>
+        {plusTax(onTop(s.tax))} for it from {formatDate(o.from)} on. That is only so if you agree.
+        Without your yes, the price stays as it is.
       </p>
       {error && <Notice tone="danger">{error}</Notice>}
       <div className="flex flex-wrap gap-2">

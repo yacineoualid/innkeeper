@@ -47,6 +47,8 @@ message Choice {
   innkeeper.sales.v1.Money comes_back = 8;
   // What the project has more of than the plan allows, such as "3 sites, and the plan has 1".
   repeated string too_much = 9;
+  // A tax of the USA comes on top of both sums, which is known when the bill is written.
+  bool plus_tax = 10;
 }
 
 message ListChoicesResponse {
