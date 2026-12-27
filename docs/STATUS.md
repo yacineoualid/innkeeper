@@ -549,6 +549,7 @@ For the owner besides, whenever it suits:
   - A tax belongs to the day of payment, or to the end of what the bill is for (`internal/billing/chargeable.go`). For 3,000 made-up bills, the months together are what is left of each.
   - Selling cannot be stopped any more once there are bills.
   - The server checks go the whole way: bills, papers, the bank's file, the books, and the email with the paper.
+- P3 slice 4, design: [ADR-0048](adr/0048-subscriptions-that-renew.md), subscriptions that renew. Bills that come by themselves, a cancellation page that needs no sign-in (the German Federal Court decides on 14 January 2027 whether web hosts may ask for one), another plan with days counted, higher prices with consent, and reminders. Its questions are decided as recommended, as the owner said for all of P3 on 2026-12-26.
 
 ## Next
 
