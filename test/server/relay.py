@@ -71,7 +71,11 @@ class Relay(socketserver.BaseRequestHandler):
 def keep(raw: bytes) -> None:
     message = email.message_from_bytes(raw, policy=email.policy.default)
     text = "".join(f"{name}: {value}\n" for name, value in message.items())
-    text += "\n" + message.get_content()
+    # Of one with files: its text, and what the files are.
+    text += "\n" + message.get_body(("plain",)).get_content()
+    for part in message.iter_attachments():
+        data = part.get_content()
+        text += f"Attachment: {part.get_filename()}, {part.get_content_type()}, begins with {data[:5]!r}\n"
     name = os.path.join(DIRECTORY, f"{next(NUMBERS):03}")
     with open(name + ".part", "w", encoding="utf-8") as f:
         f.write(text)

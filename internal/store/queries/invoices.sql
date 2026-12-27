@@ -150,3 +150,6 @@ ON CONFLICT (currency, day) DO UPDATE SET millionths = excluded.millionths;
 -- name: LatestExchangeRate :one
 -- What was published last, on a day or before it.
 SELECT * FROM exchange_rates WHERE currency = @currency AND day <= @day::date ORDER BY day DESC LIMIT 1;
+
+-- name: HasIssuedInvoices :one
+SELECT EXISTS (SELECT 1 FROM invoices WHERE number IS NOT NULL)::boolean;

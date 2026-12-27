@@ -131,6 +131,12 @@ func (s *Service) SellFromHere(ctx context.Context, req *setupv1.SellFromHereReq
 			if n > 0 {
 				return connect.NewError(connect.CodeFailedPrecondition, fmt.Sprintf("customers have products (%d): end them first", n))
 			}
+			// Without the shop, nobody would find them any more (ADR-0047).
+			if there, err := q.HasIssuedInvoices(ctx); err != nil {
+				return err
+			} else if there {
+				return connect.NewError(connect.CodeFailedPrecondition, "there are bills, which the law wants to be kept for years, and only the pages of the shop show them. Take your products off sale instead")
+			}
 			a.Purpose = setupv1.Purpose_PURPOSE_OWN
 		}
 		want := profileID(ProfileOf(a.GetPurpose(), a.GetHostingModel()))

@@ -106,3 +106,14 @@ func areaOf(p Place) area {
 	}
 	return out
 }
+
+// Distance reports whether a sale to a consumer in another country counts for the limit
+// that the EU has for a year: both are in the area of its rules on VAT, and not in the same
+// country. Of the buyer, only the country is known.
+func Distance(seller Place, buyer string) bool {
+	from, to := areaOf(seller), areaOf(Place{Country: buyer})
+	return from.eu && to.eu && from.country != to.country
+}
+
+// AreaOfEU reports whether the EU's rules on VAT hold where somebody is.
+func AreaOfEU(p Place) bool { return areaOf(p).eu }

@@ -30,6 +30,7 @@ var choices = []struct {
 	{Backups, noticev1.NoticeKind_NOTICE_KIND_BACKUPS},
 	{Servers, noticev1.NoticeKind_NOTICE_KIND_SERVERS},
 	{Updates, noticev1.NoticeKind_NOTICE_KIND_UPDATES},
+	{Billing, noticev1.NoticeKind_NOTICE_KIND_BILLING},
 }
 
 const customersChoices = 5
@@ -79,6 +80,9 @@ func (s *Service) ListNoticeChoices(ctx context.Context, _ *noticev1.ListNoticeC
 					m.CustomerId, m.CustomerName, offered = at.String(), me.CustomerName, choices[:customersChoices]
 				}
 				for _, c := range offered {
+					if !me.hears(c.kind) {
+						continue
+					}
 					m.Choices = append(m.Choices, &noticev1.NoticeChoice{Kind: c.name, Wanted: me.Wants(c.kind)})
 				}
 				out.Places = append(out.Places, m)
@@ -121,7 +125,7 @@ func (s *Service) SetNoticeChoice(ctx context.Context, req *noticev1.SetNoticeCh
 		if err != nil {
 			return err
 		}
-		if len(rows) == 0 {
+		if len(rows) == 0 || !(Person{Role: rows[0].Role, Customer: customer}).hears(kind) {
 			return connect.NewError(connect.CodeNotFound, "you get no such emails: they go to those whom they are about")
 		}
 		return q.SetNoticeChoice(ctx, db.SetNoticeChoiceParams{

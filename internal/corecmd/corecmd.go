@@ -523,6 +523,9 @@ func newServices(ctx context.Context, o options, st *store.Store, keyring *secre
 	}, log)
 	billingSvc := billing.New(st, billing.Config{
 		Rates: &ecb.Client{URL: o.ecbURL}, Emails: noticeSvc.Emails, Send: noticeSvc.Deliver, Publish: runner.Publish, PublicURL: o.publicURL,
+		Tell: func(ctx context.Context, tx pgx.Tx, q *db.Queries, subject, text string) (bool, error) {
+			return noticeSvc.Send(ctx, tx, q, nil, notices.Billing, subject, text)
+		},
 	}, log)
 	if err := runner.Subscribe(slices.Concat(hostingSvc.Subscribers(), edgeSvc.Subscribers(), noticeSvc.Subscribers(), customerSvc.Subscribers(), backInSvc.Subscribers(), salesSvc.Subscribers(), billingSvc.Subscribers())...); err != nil {
 		return nil, err

@@ -66,8 +66,14 @@ func TestXML(t *testing.T) {
 	}
 	check(t, "version 8", f, 0, "2027-01-08 12.50 CHF|Beat|9988|RF64 INV2 0270 001|")
 
+	old, _ := charmap.Windows1252.NewEncoder().String(strings.Replace(strings.Replace(camt053, "UTF-8", "ISO-8859-1", 1), "Anna Example", "Jörg", 1))
+	if f, err = bankfile.XML([]byte(old)); err != nil || f.Entries[0].Payer != "Jörg" {
+		t.Errorf("in the letters of before, it is %v (%v)", f.Entries, err)
+	}
+
 	for name, bad := range map[string]string{
-		"nothing": "<", "another file": "<html><body/></html>", "an invoice": `<Document><Other/></Document>`,
+		"other letters": strings.Replace(camt053, "UTF-8", "KOI8-R", 1),
+		"nothing":       "<", "another file": "<html><body/></html>", "an invoice": `<Document><Other/></Document>`,
 		"no day":        `<Document><BkToCstmrStmt><Stmt><Ntry><Amt Ccy="EUR">1</Amt><CdtDbtInd>CRDT</CdtDbtInd></Ntry></Stmt></BkToCstmrStmt></Document>`,
 		"half a cent":   `<Document><BkToCstmrStmt><Stmt><Ntry><Amt Ccy="EUR">1.005</Amt><CdtDbtInd>CRDT</CdtDbtInd><BookgDt><Dt>2027-01-08</Dt></BookgDt></Ntry></Stmt></BkToCstmrStmt></Document>`,
 		"no currency":   `<Document><BkToCstmrStmt><Stmt><Ntry><Amt>1</Amt><CdtDbtInd>CRDT</CdtDbtInd><BookgDt><Dt>2027-01-08</Dt></BookgDt></Ntry></Stmt></BkToCstmrStmt></Document>`,

@@ -98,8 +98,11 @@ export function DraftForm({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const has = theirs.data?.subscriptions.filter((s) => !s.endedAt && s.price) ?? [];
-  // A customer pays in one currency for all that they have.
-  const currency = chosen || has[0]?.price?.amount?.currency || seller?.currency || "";
+  // A customer pays in one currency for all that they have. A bill for something else can be
+  // in another one.
+  const theirCurrency = has[0]?.price?.amount?.currency;
+  const isTheirs = lines.some((l) => l.subscriptionId) && theirCurrency !== undefined;
+  const currency = (isTheirs && theirCurrency) || chosen || theirCurrency || seller?.currency || "";
   const known: Currency | undefined = currencies.find((c) => c.code === currency);
   const change = (key: number, by: Partial<LineDraft>) =>
     setLines((all) => all.map((l) => (l.key === key ? { ...l, ...by } : l)));
@@ -179,22 +182,21 @@ export function DraftForm({
             ))}
           </SelectField>
         )}
-        {has.length === 0 && (
-          <SelectField
-            label="Currency"
-            value={currency}
-            onChange={(e) => setChosen(e.target.value)}
-          >
-            <option value="" disabled>
-              Choose…
+        <SelectField
+          label="Currency"
+          value={currency}
+          disabled={isTheirs}
+          onChange={(e) => setChosen(e.target.value)}
+        >
+          <option value="" disabled>
+            Choose…
+          </option>
+          {currencies.map((c) => (
+            <option key={c.code} value={c.code}>
+              {c.code} – {c.name}
             </option>
-            {currencies.map((c) => (
-              <option key={c.code} value={c.code}>
-                {c.code} – {c.name}
-              </option>
-            ))}
-          </SelectField>
-        )}
+          ))}
+        </SelectField>
       </div>
       {lines.map((l, i) => (
         <fieldset

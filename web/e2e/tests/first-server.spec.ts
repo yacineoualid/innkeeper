@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { randomBytes } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { gunzipSync } from "node:zlib";
 import {
@@ -1332,6 +1333,67 @@ test("lets a customer make a project in a place, with what its plan has", async 
   ]);
 });
 
+/** Bills a new customer, once there is a relay: the paper comes by email, from the host. Once
+ * they paid, the customer can go, and the bill stays. */
+async function billByEmail() {
+  const name = "Berts Books";
+  const address = "books@bert.example";
+  await page.goto("/console/customers");
+  await page.getByLabel("Name", { exact: true }).fill(name);
+  await page.getByLabel("Owner's email address").fill("bert@bert.example");
+  await confirmed(
+    page,
+    () => page.getByRole("button", { name: "Add customer" }).click(),
+    page.getByRole("link", { name, exact: true }),
+  );
+  await page.getByRole("link", { name, exact: true }).click();
+  await page.getByRole("button", { name: "Enter billing details…" }).click();
+  const details = page.getByRole("form", { name: "Billing details" });
+  await details.getByLabel("Name").fill("Bert Beispiel");
+  await details.getByLabel("Street and number").fill("Radweg 3");
+  await details.getByLabel("Postcode").fill("20095");
+  await details.getByLabel("City").fill("Hamburg");
+  await details.getByLabel("Country").selectOption("DE");
+  await details.getByLabel("Email address for bills").fill(address);
+  await details.getByLabel("Language of bills").selectOption("de");
+  await details.getByRole("button", { name: "Save billing details" }).click();
+  await expect(page.getByText("Radweg 3")).toBeVisible();
+  await page.getByRole("button", { name: "New bill…" }).click();
+  const bill = page.getByRole("form", { name: "New bill" });
+  await bill.getByLabel("What it is for").fill("Ein Umzug");
+  await bill.getByLabel("Price of one in EUR").fill("119");
+  await bill.getByRole("button", { name: "Save the draft" }).click();
+  await page.getByRole("button", { name: "Issue it…" }).click();
+  await page.getByRole("button", { name: "Issue it", exact: true }).click();
+  const heading = page.getByRole("heading", { level: 1, name: /^Bill INV-/ });
+  await expect(heading).toBeVisible();
+  const number = /INV-[\d-]*\d/.exec((await heading.textContent()) ?? "")?.[0] ?? "none";
+  systemCheck(
+    "mail",
+    account,
+    uid,
+    address,
+    `Rechnung ${number} von Ada Hosting GmbH`,
+    `From: Ada Hosting GmbH <${relay.sender}>`,
+    "über 119,00 €",
+    `Attachment: ${number}.pdf, application/pdf, begins with b'%PDF-'`,
+  );
+  await page.reload();
+  await expect(page.getByRole("list", { name: "Emails" })).toContainText(address);
+  await page.getByRole("button", { name: "Write a payment down…" }).click();
+  await page.getByRole("button", { name: "Write it down" }).click();
+  await expect(heading).toContainText("Settled");
+  await page.getByRole("link", { name: "The customer" }).click();
+  await page.getByRole("button", { name: "Remove customer" }).click();
+  await confirmed(
+    page,
+    () => page.getByRole("button", { name: `Remove ${name}` }).click(),
+    page.getByRole("heading", { name: "Customers", level: 1 }),
+  );
+  await page.goto("/console/sales/bills");
+  await expect(page.getByText(/^Bert Beispiel \(gone\)/)).toBeVisible();
+}
+
 test("sells a customer hosting, at a price that stays theirs, on the host's terms", async () => {
   test.setTimeout(8 * 60_000);
   const anna = browserOf(customers[0].owner);
@@ -1465,11 +1527,91 @@ test("sells a customer hosting, at a price that stays theirs, on the host's term
   await anna.reload();
   await expect(anna.getByText("Extras are in it: 5 GiB more disk space.")).toBeVisible();
 
-  // Nobody stops selling what somebody has. After the end of it all, they can.
+  // Bills for the firm in France, which pays the tax itself: one for what it has, and one in
+  // dollars. The paper is the same file for the host and for the customer.
+  const billNumbers: string[] = [];
+  const saved = async (at: Page) => {
+    const download = at.waitForEvent("download");
+    await at.getByRole("button", { name: "Download the PDF" }).click();
+    return readFileSync(await (await download).path());
+  };
+  for (const currency of ["EUR", "USD"]) {
+    await openCustomer();
+    await page.getByRole("button", { name: "New bill…" }).click();
+    const bill = page.getByRole("form", { name: "New bill" });
+    await expect(bill.getByLabel("Add what they have")).toBeVisible();
+    if (currency === "EUR") {
+      // The newest is first: that is the extra, and the hosting comes after it.
+      await bill.getByLabel("Add what they have").selectOption({ index: 2 });
+      await expect(bill.getByLabel("What it is for")).toHaveValue(`${small} (${bought})`);
+    } else {
+      await bill.getByLabel("Currency").selectOption("USD");
+      await bill.getByLabel("What it is for").fill("Moving your site here");
+      await bill.getByLabel("Price of one in USD").fill("12.50");
+      await bill.getByLabel("Tax is in the price").uncheck();
+    }
+    await bill.getByRole("button", { name: "Save the draft" }).click();
+    await page.getByRole("button", { name: "Issue it…" }).click();
+    await page.getByRole("button", { name: "Issue it", exact: true }).click();
+    const heading = page.getByRole("heading", { level: 1, name: /^Bill INV-/ });
+    await expect(heading).toBeVisible();
+    billNumbers.push(/INV-[\d-]*\d/.exec((await heading.textContent()) ?? "")?.[0] ?? "none");
+  }
+  await expect(page.getByText(/Without an email relay/)).toBeVisible();
+  const paper = await saved(page);
+  expect(paper.subarray(0, 8).toString()).toBe("%PDF-1.7");
+  await anna.goto("/panel/bills");
+  await anna.getByRole("link", { name: `Bill ${billNumbers[1]}`, exact: true }).click();
+  await expect(anna.getByText("$12.50 to be paid by")).toBeVisible();
+  expect((await saved(anna)).equals(paper)).toBe(true);
+  await anna.goto("/panel/bills");
+  await anna.getByRole("link", { name: `Bill ${billNumbers[0]}`, exact: true }).click();
+  await expect(anna.getByRole("heading", { level: 1 })).toContainText("Open");
+
+  // She pays the first one, and wrote its number in her own way. The bank's file has that,
+  // and money from somebody else.
+  const today = new Date().toISOString().slice(0, 10);
+  const came = (amount: string, who: string, text: string) =>
+    `<Ntry><Amt Ccy="EUR">${amount}</Amt><CdtDbtInd>CRDT</CdtDbtInd><Sts>BOOK</Sts><BookgDt><Dt>${today}</Dt></BookgDt><NtryDtls><TxDtls><RltdPties><Dbtr><Nm>${who}</Nm></Dbtr></RltdPties><RmtInf><Ustrd>${text}</Ustrd></RmtInf></TxDtls></NtryDtls></Ntry>`;
+  await page.goto("/console/sales/payments");
+  await page.getByLabel("The bank's file").setInputFiles({
+    name: "camt.053.xml",
+    mimeType: "text/xml",
+    buffer: Buffer.from(
+      `<Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.053.001.08"><BkToCstmrStmt><Stmt>${came("4.20", "BOULANGERIE ANNA", `merci ${(billNumbers[0] ?? "").toLowerCase().replaceAll("-", " ")}`)}${came("812.00", "Finanzamt", "back")}</Stmt></BkToCstmrStmt></Document>`,
+    ),
+  });
+  await expect(page.getByRole("checkbox", { name: "BOULANGERIE ANNA" })).toBeChecked();
+  await page.getByRole("button", { name: "Book 1 payment" }).click();
+  await expect(page.getByText("1 payment is booked.")).toBeVisible();
+  await page.getByRole("button", { name: "€812.00 from Finanzamt is no customer's" }).click();
+  await page.getByRole("button", { name: "Take it off the list" }).click();
+  await expect(page.getByText("Nothing waits.")).toBeVisible();
+  await anna.reload();
+  await expect(anna.getByRole("heading", { level: 1 })).toContainText("Settled");
+
+  // The other one was a mistake. Until it is taken back, the tax office hears of both, in
+  // euros at the made-up bank's rate.
+  await page.goto("/console/sales/books");
+  await page.getByLabel("Time").first().selectOption({ index: 0 });
+  await expect(page.getByRole("table", { name: "Firms" })).toContainText(
+    "FR12345678903Boulangerie Anna SARL€14.20",
+  );
+  await page.goto("/console/sales/bills");
+  await page.getByRole("link", { name: `Bill ${billNumbers[1]}`, exact: true }).click();
+  await page.getByRole("button", { name: "Take it back…" }).click();
+  const back = page.getByRole("form", { name: "Take it back" });
+  await back.getByLabel("Why").fill("You moved it yourself.");
+  await back.getByRole("button", { name: "Write the credit note" }).click();
+  await expect(page.getByRole("list", { name: "Credit notes" })).toContainText(/CN-\d+-0001/);
+
+  // Nobody stops selling what somebody has, nor once there are bills, which have to be kept.
   await page.goto("/console/settings");
   await page.getByRole("button", { name: "Stop selling…" }).click();
   await page.getByRole("button", { name: "Stop selling", exact: true }).click();
   await expect(page.getByText("Customers have products (2): end them first.")).toBeVisible();
+  await anna.goto("/panel");
+  await anna.getByRole("link", { name: bought, exact: true }).click();
   await anna.getByRole("button", { name: "Remove…" }).click();
   await confirmed(
     anna,
@@ -1490,7 +1632,7 @@ test("sells a customer hosting, at a price that stays theirs, on the host's term
   await page.goto("/console/settings");
   await page.getByRole("button", { name: "Stop selling…" }).click();
   await page.getByRole("button", { name: "Stop selling", exact: true }).click();
-  await expect(page.getByText("Personal shared", { exact: true })).toBeVisible();
+  await expect(page.getByText(/^There are bills, which the law wants to be kept/)).toBeVisible();
 });
 
 test("closes what a guest has open once they are removed", async ({ browser }) => {
@@ -3578,6 +3720,7 @@ test("writes to administrators when a backup fails, and when all is well again",
     timeout: 30_000,
   });
   systemCheck("mail", account, uid, admin.email, "Innkeeper: a test email", "can write to you");
+  await billByEmail();
 
   // The disk with the backups is gone.
   const backUp = async (state: string) => {

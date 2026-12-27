@@ -403,6 +403,9 @@ func (s *Service) issueDraft(ctx context.Context, tx pgx.Tx, q *db.Queries, cust
 	if err != nil {
 		return db.Invoice{}, "", err
 	}
+	if t, err = s.passLimit(ctx, tx, q, &deal, was.Currency, linesOf(rows, was.Currency), t, by, today, now); err != nil {
+		return db.Invoice{}, "", err
+	}
 	home, err := atHome(ctx, q, deal.Seller.Country, t.Tax, today)
 	if err != nil {
 		return db.Invoice{}, "", err
@@ -659,7 +662,7 @@ func (s *Service) readDetails(ctx context.Context, q *db.Queries, customer *uuid
 			Tax: &salesv1.Tax{Kind: saleKinds[x.Kind], Country: x.Country, Name: x.Name, Rate: uint32(x.Rate)}, Net: units(x.Net, i.Currency), Amount: units(x.Tax, i.Currency), //nolint:gosec // 0 to 10,000
 		})
 	}
-	if i.HomeRateOn != nil {
+	if i.HomeRateOn != nil && i.Tax > 0 {
 		out.HomeTax, out.HomeRate, out.HomeRateOn = units(i.HomeTax, i.HomeCurrency), rateText(i.HomeRate), timestamppb.New(*i.HomeRateOn)
 	}
 	if i.CorrectsID != nil {

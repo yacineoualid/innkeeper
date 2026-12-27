@@ -49,8 +49,9 @@ export function SellFromHere({ profile }: { profile: Profile }) {
       <div className="flex flex-col gap-3">
         {sells ? (
           <p>
-            This is possible while no customer has a product. Sales is out of sight then. Your
-            products, prices and terms are kept, as are your customers and their projects.
+            This is possible while no customer has a product, and as long as you wrote no bill:
+            bills have to be kept for years. Sales is out of sight then. Your products, prices and
+            terms are kept, as are your customers and their projects.
           </p>
         ) : (
           <>
@@ -60,7 +61,7 @@ export function SellFromHere({ profile }: { profile: Profile }) {
             </p>
             <p>
               Your customers and their projects stay as they are, and nobody pays anything by this.
-              You can go back while no customer has a product.
+              You can go back until you write the first bill.
             </p>
           </>
         )}

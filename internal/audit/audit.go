@@ -96,6 +96,7 @@ const (
 	ActionPaymentRecorded       = "billing.payment_recorded"
 	ActionPaymentTakenBack      = "billing.payment_taken_back"
 	ActionRefundRecorded        = "billing.refund_recorded"
+	ActionLimitPassed           = "billing.limit_passed"
 	ActionBankFileLoaded        = "billing.bank_file_loaded"
 	ActionBankEntriesSetAside   = "billing.bank_entries_set_aside"
 	ActionPersonInvited         = "people.invited"

@@ -125,7 +125,7 @@ func TestNotices(t *testing.T) {
 		}
 	}
 	got := h.relay.Emails()
-	if len(got) != 2 || got[0].To != "olive@example.org" || got[1].To != "sam@example.org" || !strings.HasPrefix(got[0].Text, "It failed.\n\nYou get this email as an owner or a system administrator of Innkeeper at https://panel.example.com. ") || got[0].Header.Get("Subject") != "Backups: alice needs attention" {
+	if len(got) != 2 || got[0].To != "olive@example.org" || got[1].To != "sam@example.org" || !strings.HasPrefix(got[0].Text, "It failed.\n\nYou get this email as one of those who run Innkeeper at https://panel.example.com. ") || got[0].Header.Get("Subject") != "Backups: alice needs attention" {
 		t.Fatalf("emails %+v", got)
 	}
 	if s := h.status(); !s.GetSentAt().AsTime().Equal(h.now) || s.GetProblem() != "" {
@@ -230,8 +230,8 @@ func TestChoices(t *testing.T) {
 	}
 	const sites, backups, servers = noticev1.NoticeKind_NOTICE_KIND_SITES, noticev1.NoticeKind_NOTICE_KIND_BACKUPS, noticev1.NoticeKind_NOTICE_KIND_SERVERS
 	for name, want := range map[string]string{
-		"olive":  "host +sites +space +limits +mail +backups +servers +updates; Customer -sites -space -limits -mail -backups",
-		"billie": "", // the staff's other roles get no emails
+		"olive":  "host +sites +space +limits +mail +backups +servers +updates +billing; Customer -sites -space -limits -mail -backups",
+		"billie": "host +billing", // the staff's other roles get no emails
 		"cleo":   "Customer +sites +space +limits +mail +backups",
 		"mia":    "Customer -sites -space -limits -mail -backups",
 	} {

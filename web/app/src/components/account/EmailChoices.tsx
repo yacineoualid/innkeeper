@@ -27,6 +27,10 @@ const kinds: Record<NoticeKind, { label: string; hint: string } | undefined> = {
     label: "Servers",
     hint: "One is away or nearly full, or a service does not run.",
   },
+  [NoticeKind.BILLING]: {
+    label: "Sales and taxes",
+    hint: "Something about your bills needs you, such as a limit of the tax office.",
+  },
   [NoticeKind.UPDATES]: {
     label: "Updates",
     hint: "Your version has a security problem, or an update failed.",

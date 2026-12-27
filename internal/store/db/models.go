@@ -954,6 +954,7 @@ type SellerTax struct {
 	Elsewhere []string
 	Note      string
 	UpdatedAt time.Time
+	LimitTold int32
 }
 
 type ServerSample struct {

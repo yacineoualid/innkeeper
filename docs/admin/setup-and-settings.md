@@ -73,7 +73,7 @@ If you have customers already and want to sell to them, press **Settings → Pro
 - The console has [Sales](products-and-prices.md): products with prices, your terms, and who sells. Look through **Sales → Seller** first, as the setup did not ask you for it.
 - You can give customers products. Those of today stay as they are, with their projects, and nobody pays anything by this.
 
-**Stop selling…** is the way back, while no customer has a product. Sales is out of sight then. Your products, prices and terms are kept.
+**Stop selling…** is the way back, while no customer has a product, and as long as you wrote no [bill](bills.md): bills have to be kept for years. Sales is out of sight then. Your products, prices and terms are kept.
 
 A personal server [lets customers in](#let-customers-in) first.
 

@@ -14,7 +14,7 @@ import (
 
 const getSellerTaxes = `-- name: GetSellerTaxes :one
 
-SELECT seller_id, status, one_stop, elsewhere, note, updated_at FROM seller_taxes WHERE seller_id = $1
+SELECT seller_id, status, one_stop, elsewhere, note, updated_at, limit_told FROM seller_taxes WHERE seller_id = $1
 `
 
 // SPDX-License-Identifier: AGPL-3.0-only
@@ -29,6 +29,7 @@ func (q *Queries) GetSellerTaxes(ctx context.Context, sellerID uuid.UUID) (Selle
 		&i.Elsewhere,
 		&i.Note,
 		&i.UpdatedAt,
+		&i.LimitTold,
 	)
 	return i, err
 }

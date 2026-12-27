@@ -234,6 +234,17 @@ func (q *Queries) GetPaper(ctx context.Context, arg GetPaperParams) (GetPaperRow
 	return i, err
 }
 
+const hasIssuedInvoices = `-- name: HasIssuedInvoices :one
+SELECT EXISTS (SELECT 1 FROM invoices WHERE number IS NOT NULL)::boolean
+`
+
+func (q *Queries) HasIssuedInvoices(ctx context.Context) (bool, error) {
+	row := q.db.QueryRow(ctx, hasIssuedInvoices)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const highestInvoiceNumber = `-- name: HighestInvoiceNumber :one
 SELECT coalesce(max(substr(number, length($1::text) + 1)::bigint), 0)::bigint AS highest
 FROM invoices WHERE seller_id = $2 AND number LIKE $3::text AND substr(number, length($1) + 1) ~ '^[0-9]{1,18}$'

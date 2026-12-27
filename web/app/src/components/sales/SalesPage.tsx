@@ -5,6 +5,7 @@ import { Link } from "@tanstack/react-router";
 import { salesSection, salesSections } from "../../lib/sales.ts";
 import { BankPage } from "../billing/BankPage.tsx";
 import { BillsPage } from "../billing/BillsPage.tsx";
+import { BooksPage } from "../billing/BooksPage.tsx";
 import { SectionRow, sectionClasses } from "../SectionRow.tsx";
 import { ProductList } from "./ProductList.tsx";
 import { SellerForm } from "./SellerForm.tsx";
@@ -47,6 +48,7 @@ export function SalesPage({
       {current === "products" && <ProductList canManage={canManage} />}
       {current === "bills" && <BillsPage canManage={canManage} />}
       {current === "payments" && <BankPage canManage={canManage} />}
+      {current === "books" && <BooksPage />}
       {current === "taxes" && <TaxesPage canManage={canManage} />}
       {current === "terms" && <TermsList canManage={canManage} />}
       {current === "seller" && <SellerForm canManage={canManage} />}

@@ -45,6 +45,8 @@ type harness struct {
 	refuse error
 	sent   []mailer.Email
 	asked  []jobs.Event
+	// told is what the staff hear.
+	told []string
 	// bank is what the European Central Bank answers; empty for nothing.
 	bank string
 }
@@ -70,6 +72,10 @@ func newHarness(t *testing.T) *harness {
 				h.sent = append(h.sent, m)
 			}
 			return h.refuse
+		},
+		Tell: func(_ context.Context, _ pgx.Tx, _ *db.Queries, subject, _ string) (bool, error) {
+			h.told = append(h.told, subject)
+			return true, nil
 		},
 		Publish: func(_ context.Context, _ pgx.Tx, e jobs.Event) error { h.asked = append(h.asked, e); return nil },
 	}, log)

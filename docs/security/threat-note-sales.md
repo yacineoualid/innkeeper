@@ -1,6 +1,6 @@
 # Threat note: sales
 
-**Date**: 2026-12-26. **Covers**: products, prices, who sells, what customers have, the host's terms ([ADR-0045](../adr/0045-products-prices-and-the-seller.md); `internal/money`, `internal/sales`, `internal/plans`), and taxes with who buys ([ADR-0046](../adr/0046-taxes.md); `internal/tax`). Nobody is billed yet: invoices, cards and the shop get notes of their own with their slices.
+**Date**: 2026-12-26. **Covers**: products, prices, who sells, what customers have, the host's terms ([ADR-0045](../adr/0045-products-prices-and-the-seller.md); `internal/money`, `internal/sales`, `internal/plans`), and taxes with who buys ([ADR-0046](../adr/0046-taxes.md); `internal/tax`). Bills and payments have [a note of their own](threat-note-billing.md), and cards and the shop get theirs with their slices.
 
 ## Assets
 
@@ -36,6 +36,6 @@ Who attacks: a customer who wants more for less or wants to know what others pay
 
 - **Whoever controls the server controls the record.** The triggers keep faults and hands in the console from changing it, but root on the server can take them away. The [audit log](threat-note-identity.md) is chained, and has each version and agreement by its name and number, but not the text itself.
 - **An owner's passkey is the customer.** Whoever has it can agree to terms, as they can remove projects. The host sees who it was, and from where.
-- **What a customer had is gone with the customer.** Products that ended are removed together with the customer. From the invoices on (slice 3), what the tax office wants kept will be kept.
+- **What a customer had is gone with the customer.** Products that ended are removed together with the customer. Their [bills](threat-note-billing.md) stay.
 - **Tax numbers leave the server**: VIES gets the number of the customer and that of the host. Names and addresses do not go along.
 - **The list of usual texts is not legal advice**, and laws change. It needs a look with each release from `v0.3.0` on.

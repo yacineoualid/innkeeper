@@ -127,7 +127,7 @@ trade_start() {
 		setsid python3 -I "$repo/test/server/tradeworld.py" "$trade_port" "$state/trade" >"$state/trade.log" 2>&1 </dev/null &
 		echo $! >"$state/trade.pid"
 	fi
-	printf '[Service]\nEnvironment=INNKEEPER_VIES_URL=http://127.0.0.1:%s/vies\n' "$trade_port" >"$dir/ik-checks.conf"
+	printf '[Service]\nEnvironment=INNKEEPER_VIES_URL=http://127.0.0.1:%s/vies\nEnvironment=INNKEEPER_ECB_URL=http://127.0.0.1:%s/ecb\n' "$trade_port" "$trade_port" >"$dir/ik-checks.conf"
 	curl -fsS --noproxy '*' --retry 20 --retry-delay 1 --retry-all-errors -o /dev/null -d '{"countryCode":"DE","vatNumber":"100"}' \
 		"http://127.0.0.1:$trade_port/vies" || die "the made-up tax office does not answer: $(tail -5 "$state/trade.log")"
 }

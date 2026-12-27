@@ -100,3 +100,33 @@ Keep [Innkeeper's own backup](recovery.md): the bills are in it.
 ## Who can do what
 
 Owners and staff with the role *Billing* write bills and payments. Auditors read them. A customer's owners see their own bills in the panel under **Bills**, with the papers and how to pay, without drafts and without your notes.
+
+## The tax office
+
+**Sales → Books** has what your tax office and your bookkeeper want. Innkeeper adds it up. The return itself you send yourself, and **your tax adviser should look at the first ones**.
+
+### The limit of 10,000 euros
+
+If you are in the EU, consumers in its other countries pay the VAT of **your** country, up to 10,000 euros a year without tax. After that, they pay that of their own. Innkeeper counts for you:
+
+- at 80%, it writes to the owners and to *Billing*;
+- with the sale that goes over it, consumers pay the VAT of their country by themselves. A price with tax in it stays the same for them, so a little more or less of it is yours.
+
+Then **register for the One-Stop-Shop** of your tax office, by the tenth day of the next month. What is counted is what programs did, such as hosting. Work by people does not count, and neither do firms with a good VAT number. If you turn **One-Stop-Shop** off under *Taxes*, although you are over the limit, the next sale turns it on again.
+
+### The figures
+
+Choose a quarter or a month:
+
+| Table | For |
+|---|---|
+| For the One-Stop-Shop | What is due to each country, by rate, in euros. It takes the European Central Bank's rate of the last day |
+| Corrections of quarters before | What you took back later. The One-Stop-Shop wants the quarter that it corrects |
+| Firms in other countries of the EU | What firms bought that pay the tax themselves, by VAT number. In Germany, that is the *Zusammenfassende Meldung* |
+| All bills of this time | By how they were taxed, by the day that is on them. For the VAT return at home |
+
+**To which time does a tax belong?** In the first three tables, to the day on which the bill was paid, or to the end of what it is for, whichever comes first. A year of hosting that is billed in January and paid in May belongs to May. Figures of a time that goes on are not final, and the page says so.
+
+### For the bookkeeper
+
+**Download** gives an archive with `bills.csv`, `ledger.csv` and, if you want, all papers. The first one has a row for each bill and rate of tax, and credit notes are below zero, so that the columns add up. The second one has every movement of money with both of its sides. With German as the language of bills, the tables have semicolons and commas, as spreadsheets there want them.

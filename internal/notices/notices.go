@@ -36,7 +36,7 @@ import (
 const eventEmail = "notice.email"
 
 // staffRoles are the roles on the staff that are written to.
-var staffRoles = []string{auth.RoleOwner, auth.RoleSysadmin}
+var staffRoles = []string{auth.RoleOwner, auth.RoleSysadmin, auth.RoleBilling}
 
 // Publisher adds events to a transaction; *jobs.Runner is one.
 type Publisher interface {
@@ -85,6 +85,8 @@ const (
 	Servers Kind = "servers"
 	Updates Kind = "updates"
 	Mail    Kind = "mail"
+	// Billing is about sales and taxes: for owners, and those who do the billing.
+	Billing Kind = "billing"
 )
 
 // Person is somebody who can be written to.
@@ -103,10 +105,25 @@ type Person struct {
 // Wants reports whether they want to hear about something. Whoever did not
 // choose does, but for a customer's members: its owners do.
 func (p Person) Wants(k Kind) bool {
+	if !p.hears(k) {
+		return false
+	}
 	if wanted, ok := p.Chosen[k]; ok {
 		return wanted
 	}
 	return p.Customer == nil || p.Role == auth.CustomerOwner
+}
+
+// hears reports whether something is their business: whoever does the billing hears of
+// nothing else, and whoever runs the servers not of the billing.
+func (p Person) hears(k Kind) bool {
+	switch {
+	case p.Customer != nil:
+		return k != Billing
+	case p.Role == auth.RoleBilling:
+		return k == Billing
+	}
+	return k != Billing || p.Role == auth.RoleOwner
 }
 
 // People returns those who can hear about something: of the staff, or of a
@@ -163,7 +180,7 @@ func (s *Service) footer(to Person, chosen bool) string {
 		return "You get this email, whichever emails you chose, as an owner of " + to.CustomerName + " at " + s.cfg.PublicURL + ".\n"
 	}
 	if to.Customer == nil {
-		return "You get this email as an owner or a system administrator of Innkeeper at " + s.cfg.PublicURL +
+		return "You get this email as one of those who run Innkeeper at " + s.cfg.PublicURL +
 			". Which emails you get, you choose there under Your account: " + s.cfg.PublicURL + "/console/account\n"
 	}
 	return "You get this email about the projects of " + to.CustomerName + " at " + s.cfg.PublicURL +

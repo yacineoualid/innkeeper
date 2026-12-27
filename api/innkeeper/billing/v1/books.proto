@@ -1,0 +1,110 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.billing.v1;
+
+import "google/protobuf/timestamp.proto";
+import "innkeeper/options/v1/options.proto";
+import "innkeeper/sales/v1/money.proto";
+import "innkeeper/sales/v1/taxes.proto";
+
+// BooksService has the figures that the tax office wants, and the files for the bookkeeper
+// (ADR-0047, decisions 19 to 21). All days are at midnight in UTC, and a time has its first
+// and its last day in it.
+service BooksService {
+  // ReadDistanceSales returns how much was sold to consumers in other countries of the EU,
+  // which has a limit.
+  rpc ReadDistanceSales(ReadDistanceSalesRequest) returns (ReadDistanceSalesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "sales.read";
+  }
+  // ReadFigures returns what to tell the tax office of a time, such as a quarter.
+  rpc ReadFigures(ReadFiguresRequest) returns (ReadFiguresResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "sales.read";
+  }
+  // ExportBooks returns an archive (ZIP) for the bookkeeper: all bills and credit notes of a
+  // time and all that moved, as tables, and the papers.
+  rpc ExportBooks(ExportBooksRequest) returns (stream ExportBooksResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "sales.read";
+  }
+}
+
+message ReadDistanceSalesRequest {}
+
+message ReadDistanceSalesResponse {
+  // Whether the limit is one for this seller: it is for those in the EU.
+  bool applies = 1;
+  innkeeper.sales.v1.Money limit = 2;
+  // In euros, without tax.
+  innkeeper.sales.v1.Money this_year = 3;
+  innkeeper.sales.v1.Money last_year = 4;
+  // Consumers in the EU pay the tax of their own country already.
+  bool one_stop = 5;
+  // Currencies of which no rate is known: what was sold in them is not counted.
+  repeated string missing = 6;
+}
+
+message ReadFiguresRequest {
+  // Up to a year.
+  google.protobuf.Timestamp first = 1;
+  google.protobuf.Timestamp last = 2;
+}
+
+// ForeignTax is what is due to another country of the EU.
+message ForeignTax {
+  // ISO 3166-1 alpha-2.
+  string country = 1;
+  // In hundredths of a percent.
+  uint32 rate = 2;
+  // In euros. Below zero in a correction.
+  innkeeper.sales.v1.Money net = 3;
+  innkeeper.sales.v1.Money tax = 4;
+  // The seller is registered there, so it does not belong into the One-Stop-Shop.
+  bool registered = 5;
+  // Of a correction: a day of the time that it corrects.
+  google.protobuf.Timestamp corrects = 6;
+}
+
+// ForeignFirm is what was sold to a firm that pays the tax itself.
+message ForeignFirm {
+  string tax_number = 1;
+  string name = 2;
+  // In the currency of the seller's country, without tax.
+  innkeeper.sales.v1.Money net = 3;
+}
+
+// TaxedSales are all papers of a time that were taxed in one way, by their own day.
+message TaxedSales {
+  innkeeper.sales.v1.Tax tax = 1;
+  innkeeper.sales.v1.Money net = 2;
+  innkeeper.sales.v1.Money amount = 3;
+  uint32 papers = 4;
+}
+
+message ReadFiguresResponse {
+  // For the One-Stop-Shop, by country and rate, and what corrects a time before.
+  repeated ForeignTax foreign = 1;
+  repeated ForeignTax corrections = 2;
+  repeated ForeignFirm firms = 3;
+  repeated TaxedSales sales = 4;
+  // The time is not over, or the rates of exchange of its last day are not there yet.
+  bool preliminary = 5;
+  // Currencies of which no rate is known: they are not in the figures in euros.
+  repeated string missing = 6;
+}
+
+message ExportBooksRequest {
+  // Up to a year.
+  google.protobuf.Timestamp first = 1;
+  google.protobuf.Timestamp last = 2;
+  // With the papers, and not the tables alone.
+  bool papers = 3;
+}
+
+message ExportBooksResponse {
+  // The next part of the file.
+  bytes part = 1;
+}
