@@ -28,6 +28,10 @@ const (
 const (
 	// OrderServiceReadShopProcedure is the procedure name of the OrderService's ReadShop RPC.
 	OrderServiceReadShopProcedure = "/innkeeper.shop.v1.OrderService/ReadShop"
+	// OrderServiceSetShopProcedure is the procedure name of the OrderService's SetShop RPC.
+	OrderServiceSetShopProcedure = "/innkeeper.shop.v1.OrderService/SetShop"
+	// OrderServiceListOrdersProcedure is the procedure name of the OrderService's ListOrders RPC.
+	OrderServiceListOrdersProcedure = "/innkeeper.shop.v1.OrderService/ListOrders"
 )
 
 var (
@@ -39,12 +43,33 @@ var (
 			IdempotencyLevel: connect.IdempotencyNoSideEffects,
 		}
 	})
+	orderServiceSetShopSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_shop_v1_orders_proto.Services().ByName("OrderService").Methods().ByName("SetShop"),
+			Procedure:  OrderServiceSetShopProcedure,
+		}
+	})
+	orderServiceListOrdersSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType:       connect.StreamTypeUnary,
+			Schema:           v1.File_innkeeper_shop_v1_orders_proto.Services().ByName("OrderService").Methods().ByName("ListOrders"),
+			Procedure:        OrderServiceListOrdersProcedure,
+			IdempotencyLevel: connect.IdempotencyNoSideEffects,
+		}
+	})
 )
 
 // OrderServiceClient is a client for the innkeeper.shop.v1.OrderService service.
 type OrderServiceClient interface {
 	// ReadShop returns what the shop needs, and what of it is there.
 	ReadShop(context.Context, *v1.ReadShopRequest) (*v1.ReadShopResponse, error)
+	// SetShop opens the shop or closes it. FailedPrecondition if something is missing that
+	// nobody can do without. Closing it changes nothing for those who ordered.
+	SetShop(context.Context, *v1.SetShopRequest) (*v1.SetShopResponse, error)
+	// ListOrders returns what people ordered, the newest first. Orders that nobody paid are gone
+	// after a week.
+	ListOrders(context.Context, *v1.ListOrdersRequest) (*v1.ListOrdersResponse, error)
 }
 
 // NewOrderServiceClient constructs a client for the innkeeper.shop.v1.OrderService service.
@@ -57,6 +82,12 @@ func NewOrderServiceClient(client *connect.Client) OrderServiceClient {
 type OrderServiceHandler interface {
 	// ReadShop returns what the shop needs, and what of it is there.
 	ReadShop(context.Context, *v1.ReadShopRequest) (*v1.ReadShopResponse, error)
+	// SetShop opens the shop or closes it. FailedPrecondition if something is missing that
+	// nobody can do without. Closing it changes nothing for those who ordered.
+	SetShop(context.Context, *v1.SetShopRequest) (*v1.SetShopResponse, error)
+	// ListOrders returns what people ordered, the newest first. Orders that nobody paid are gone
+	// after a week.
+	ListOrders(context.Context, *v1.ListOrdersRequest) (*v1.ListOrdersResponse, error)
 }
 
 // RegisterOrderServiceHandler registers svc as the innkeeper.shop.v1.OrderService implementation on
@@ -65,6 +96,8 @@ func RegisterOrderServiceHandler(server *connect.Server, svc OrderServiceHandler
 	adapter := orderServiceHandler{svc: svc}
 	server.Register(
 		connect.Method{Spec: orderServiceReadShopSpec(), Handler: adapter.readShop},
+		connect.Method{Spec: orderServiceSetShopSpec(), Handler: adapter.setShop},
+		connect.Method{Spec: orderServiceListOrdersSpec(), Handler: adapter.listOrders},
 	)
 }
 
@@ -73,6 +106,14 @@ type UnimplementedOrderServiceHandler struct{}
 
 func (UnimplementedOrderServiceHandler) ReadShop(context.Context, *v1.ReadShopRequest) (*v1.ReadShopResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.shop.v1.OrderService.ReadShop is not implemented")
+}
+
+func (UnimplementedOrderServiceHandler) SetShop(context.Context, *v1.SetShopRequest) (*v1.SetShopResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.shop.v1.OrderService.SetShop is not implemented")
+}
+
+func (UnimplementedOrderServiceHandler) ListOrders(context.Context, *v1.ListOrdersRequest) (*v1.ListOrdersResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.shop.v1.OrderService.ListOrders is not implemented")
 }
 
 type orderServiceClient struct {
@@ -87,6 +128,22 @@ func (c *orderServiceClient) ReadShop(ctx context.Context, req *v1.ReadShopReque
 	return &res, nil
 }
 
+func (c *orderServiceClient) SetShop(ctx context.Context, req *v1.SetShopRequest) (*v1.SetShopResponse, error) {
+	var res v1.SetShopResponse
+	if err := c.client.CallUnary(ctx, orderServiceSetShopSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *orderServiceClient) ListOrders(ctx context.Context, req *v1.ListOrdersRequest) (*v1.ListOrdersResponse, error) {
+	var res v1.ListOrdersResponse
+	if err := c.client.CallUnary(ctx, orderServiceListOrdersSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
 type orderServiceHandler struct{ svc OrderServiceHandler }
 
 func (h orderServiceHandler) readShop(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
@@ -95,6 +152,30 @@ func (h orderServiceHandler) readShop(ctx context.Context, _ connect.Spec, strea
 		return err
 	}
 	res, err := h.svc.ReadShop(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h orderServiceHandler) setShop(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SetShopRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SetShop(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h orderServiceHandler) listOrders(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListOrdersRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListOrders(ctx, &req)
 	if err != nil {
 		return err
 	}

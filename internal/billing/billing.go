@@ -22,6 +22,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/jobs"
 	"github.com/yacineoualid/innkeeper/internal/mailer"
 	"github.com/yacineoualid/innkeeper/internal/money"
+	"github.com/yacineoualid/innkeeper/internal/pay"
 	"github.com/yacineoualid/innkeeper/internal/sales"
 	"github.com/yacineoualid/innkeeper/internal/sales/form"
 	"github.com/yacineoualid/innkeeper/internal/secrets"
@@ -60,6 +61,9 @@ type Config struct {
 	Publish func(ctx context.Context, tx pgx.Tx, e jobs.Event) error
 	// PublicURL is the panel's address, for the links in emails.
 	PublicURL string
+	// Ordered sees to a payment for an order of the shop, and reports whether it is for one that
+	// is no bill yet. Nil for no shop.
+	Ordered func(ctx context.Context, payment pay.Payment) (bool, error)
 }
 
 // Service answers the methods of the contract innkeeper.billing.v1.

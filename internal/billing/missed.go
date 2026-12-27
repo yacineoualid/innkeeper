@@ -52,7 +52,7 @@ func (s *Service) catchUp(ctx context.Context, service pay.Service, p db.Payment
 	found := 0
 	err := service.Since(ctx, p.MissedSince.Add(-marginOfCopy), func(payment pay.Payment) error {
 		found++
-		return s.adopt(ctx, p, payment)
+		return s.orderOrAdopt(ctx, p, payment)
 	})
 	if err != nil {
 		return s.asked(ctx, p, err)
@@ -62,6 +62,17 @@ func (s *Service) catchUp(ctx context.Context, service pay.Service, p db.Payment
 	}
 	s.log.InfoContext(ctx, "asked the payment service what was paid since the backup", "since", p.MissedSince, "payments", found)
 	return nil
+}
+
+// orderOrAdopt has the shop see to a payment for an order that is no bill yet. All others are
+// adopted.
+func (s *Service) orderOrAdopt(ctx context.Context, p db.PaymentService, payment pay.Payment) error {
+	if s.cfg.Ordered != nil && payment.Ref.Attempt != uuid.Nil {
+		if known, err := s.cfg.Ordered(ctx, payment); known || err != nil {
+			return err
+		}
+	}
+	return s.adopt(ctx, p, payment)
 }
 
 // adopt writes down a payment that Innkeeper made, and that this database does not know: it was

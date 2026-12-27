@@ -711,10 +711,11 @@ func (s *Service) ask(ctx context.Context, atOnce bool) error {
 		case err == nil:
 			err = s.look(ctx, a)
 		case store.IsNotFound(err) && n.Ours:
-			// This database was put back from an older copy, or there is another one.
+			// It is for an order, or this database was put back from an older copy, or there is
+			// another one.
 			var payment pay.Payment
 			if payment, err = service.Look(ctx, n.ID); err == nil {
-				err = s.adopt(ctx, p, payment)
+				err = s.orderOrAdopt(ctx, p, payment)
 			}
 		case store.IsNotFound(err):
 			continue // the host uses the account for something else, too

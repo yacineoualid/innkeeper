@@ -142,6 +142,8 @@ const (
 	OtherCurrency
 	ForNew
 	NoFeeThere
+	// Unknown is about a code that no voucher has. Holds never says it.
+	Unknown
 )
 
 // Holds returns why it cannot be used for something, or Fine.

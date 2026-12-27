@@ -35,29 +35,34 @@ type Deal struct {
 // ReadDeal returns the deal with a customer on a day. The error says so if nobody entered
 // who sells.
 func ReadDeal(ctx context.Context, q *db.Queries, customer uuid.UUID, on time.Time) (Deal, error) {
-	t, err := readTaxes(ctx, q)
-	if err != nil {
-		return Deal{}, err
-	}
-	out := Deal{Seller: t.seller}
-	if t.saved != nil {
-		out.ExemptNote = t.saved.Note
-	}
 	row, err := buyer(ctx, q, customer)
 	if err != nil {
 		return Deal{}, err
 	}
-	if row != nil {
-		out.Buyer = &row.Buyer
+	if row == nil {
+		return DealWith(ctx, q, customer, nil, on)
 	}
-	seller, buys := t.on(on, customer), buyerOf(out.Buyer)
+	return DealWith(ctx, q, customer, &row.Buyer, on)
+}
+
+// DealWith is ReadDeal for somebody who is no customer yet, or whose details are not known.
+func DealWith(ctx context.Context, q *db.Queries, customer uuid.UUID, buys *db.Buyer, on time.Time) (Deal, error) {
+	t, err := readTaxes(ctx, q)
+	if err != nil {
+		return Deal{}, err
+	}
+	out := Deal{Seller: t.seller, Buyer: buys}
+	if t.saved != nil {
+		out.ExemptNote = t.saved.Note
+	}
+	seller, by := t.on(on, customer), buyerOf(out.Buyer)
 	if seller.USA {
 		out.USA = &t.usa.ID
 	}
-	out.Tax = func(byHand bool) tax.Decision { return tax.Decide(seller, buys, byHand, on) }
+	out.Tax = func(byHand bool) tax.Decision { return tax.Decide(seller, by, byHand, on) }
 	over := seller
 	over.OneStop = true
-	out.Abroad = func(byHand bool) tax.Decision { return tax.Decide(over, buys, byHand, on) }
+	out.Abroad = func(byHand bool) tax.Decision { return tax.Decide(over, by, byHand, on) }
 	out.OneStop, out.Elsewhere = seller.OneStop, seller.Elsewhere
 	return out, nil
 }

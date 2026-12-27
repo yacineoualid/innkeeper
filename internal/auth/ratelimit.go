@@ -80,6 +80,18 @@ func Network(addr netip.Addr) netip.Prefix {
 // returns false and how long until the next call is allowed.
 func (l *Limiter) Allow(addr netip.Addr) (bool, time.Duration) { return l.allow(Network(addr)) }
 
+// Left reports whether Allow would say yes, and takes nothing.
+func (l *Limiter) Left(addr netip.Addr) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	b, ok := l.buckets[Network(addr)]
+	if !ok {
+		return true
+	}
+	l.fill(b, l.now())
+	return b.tokens >= 1
+}
+
 // AllowPerson is Allow for a person's bucket.
 func (l *Limiter) AllowPerson(user uuid.UUID) (bool, time.Duration) { return l.allow(user) }
 

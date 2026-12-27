@@ -53,6 +53,8 @@ So a minute is enough, if the server has what it needs before the first customer
 ### The shop
 
 1. **Console → Sales → Shop** opens and closes it. Before that, the page lists what is missing: who sells, a product on sale, a way to pay, the email relay, the texts, and a server that is ready. What nobody can do without cannot be skipped. The rest is advice.
+
+   Refined while building it: bills that come by themselves are needed, too, as each order says that it renews by itself. As long as the shop is closed, the staff who may change sales can order in it, also with a Stripe account for trying out. The customer and the bill of such an order are real, and the money is not.
 2. **`/store` shows the products on sale**, with their prices, the fee at the beginning next to them, and what is in them. Whoever is not signed in and looks at a price sees it as a consumer in the host's country pays it.
 3. **A link leads straight to one product**, with a period and a voucher: `/store/order/PRODUCT?period=year&voucher=HELLO`. So a host with a site of their own needs nothing of our shop but that link. If something in a link does not hold any more, the page says so.
 4. **In German and English** (Q5). Products and the host's own texts can have both. What is missing in one is shown in the other.
@@ -70,6 +72,8 @@ So a minute is enough, if the server has what it needs before the first customer
 ### From the click to the contract
 
 12. **An order is not a customer.** Until the money is there or on its way, it is a row of its own: no customer, no bill, and no number that is missing later in the books. If nobody pays, it is deleted after 7 days, with all that was entered.
+
+    Refined while building it: it can be paid for 24 hours. Then Innkeeper ends its payment at Stripe, so that nobody pays for something that is gone, and lets go of who it was. If somebody pays in that very moment, the order is accepted. Whoever changes something on the page places another order, and the payment of the first one is ended before.
 13. **With the payment, all of it happens in one transaction**: the customer with their billing details, what they agreed to, the product, the bill, and the payment for it. The names of all of these are made up before Stripe hears of the order. So a payment that comes back after the line was cut finds its order, and there is one customer and one bill, whatever is clicked how often.
 14. **What the page shows is what is paid.** It sends the sum that it shows. If a price, a tax or a voucher has changed since, nothing is ordered, and the page says what is different.
 15. **Whoever pays by transfer is a customer at once**, and has the bill, as firms need one to pay at all. The site comes with the money. If none comes in 14 days, the order lapses: a credit note takes the bill back, and they hear of it.
@@ -89,6 +93,7 @@ So a minute is enough, if the server has what it needs before the first customer
 
 24. **A voucher** takes some percent or an amount off, or the fee at the beginning. It holds for the first period, for some, or for as long as they have it. The host can limit it: to products and periods, to a number of uses, to days, to new customers.
 25. **What it promises cannot be changed**, only stopped. Whoever has it keeps it. Uses are counted while it is locked.
+    Refined while building it: a voucher with a number of uses is kept for an order for one hour. Whoever pays later than that has it all the same, as it was promised to them. Whoever tries ten codes that do not exist waits.
 26. **The price on the bill is the lower one**, and the line says why. So what comes back when somebody ends early, and all taxes, are counted from what was really paid.
 27. **The page says what it costs later**: "€3.25 for the first month, then €6.50 a month". A voucher goes with the product that was ordered: whoever changes to another one pays its price.
 
@@ -128,15 +133,17 @@ So a minute is enough, if the server has what it needs before the first customer
 1. This design.
 2. **Vouchers**: making them, giving something with one, what bills say.
 3. **Texts and products in two languages**, what each text is, and the page *Shop* with what is missing.
-4. **Ordering**: the shop, the order page, paying, and the customer that comes of it.
-5. **The site is there**: what is made, the page that shows it, the account, confirmed addresses, addresses for new sites, a server that is ready.
-6. **Withdrawing**, and ordering as a customer.
-7. Threat note, guide, accessibility, browser test, server checks, and the seconds from paying to a live site.
+4. **Ordering**: what it costs, the order, paying, and the customer that comes of it, in the control plane.
+5. **The shop's pages**: what is on sale, the order page, and the orders in the console.
+6. **The site is there**: what is made, the page that shows it, the account, confirmed addresses, addresses for new sites, a server that is ready.
+7. **Withdrawing**, and ordering as a customer.
+8. Threat note, guide, accessibility, browser test, server checks, and the seconds from paying to a live site.
 
 ## Not in this slice
 
 - **Orders that look wrong** (slice 8), and **domains** (slice 9).
 - **Buttons of Apple and Google above the form.** Both ways to pay are among Stripe's fields. A button that orders without ours would need the words of the law on it.
+- **What costs nothing at the beginning**, such as a first month for free without a fee. There is no payment then, and so nobody would know with what the second month is paid.
 - **Reminders to those who left the page.** In Germany they need a consent of their own.
 - **A shop inside another site**, in a frame. The link does it for now.
 - **Free trials** (after slice 8), **quotes, gift cards, affiliates** (P7).

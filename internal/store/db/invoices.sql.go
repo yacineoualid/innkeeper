@@ -282,12 +282,13 @@ func (q *Queries) HighestInvoiceNumber(ctx context.Context, arg HighestInvoiceNu
 }
 
 const insertInvoice = `-- name: InsertInvoice :one
-INSERT INTO invoices (seller_id, customer_id, kind, corrects_id, currency, net, tax, gross, language, note, created_at, created_by, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $11)
+INSERT INTO invoices (id, seller_id, customer_id, kind, corrects_id, currency, net, tax, gross, language, note, created_at, created_by, updated_at)
+VALUES (coalesce($1::uuid, gen_random_uuid()), $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $12)
 RETURNING id, seller_id, customer_id, kind, corrects_id, number, issued_at, due_at, currency, net, tax, gross, language, reference, note, parties, buyer_country, buyer_firm, created_at, created_by, updated_at, issued_on, due_on, home_currency, home_tax, home_rate, home_rate_on
 `
 
 type InsertInvoiceParams struct {
+	ID         *uuid.UUID
 	SellerID   uuid.UUID
 	CustomerID *uuid.UUID
 	Kind       string
@@ -304,6 +305,7 @@ type InsertInvoiceParams struct {
 
 func (q *Queries) InsertInvoice(ctx context.Context, arg InsertInvoiceParams) (Invoice, error) {
 	row := q.db.QueryRow(ctx, insertInvoice,
+		arg.ID,
 		arg.SellerID,
 		arg.CustomerID,
 		arg.Kind,

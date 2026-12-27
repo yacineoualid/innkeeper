@@ -30,8 +30,8 @@ SELECT coalesce(max(substr(number, length(@prefix::text) + 1)::bigint), 0)::bigi
 FROM invoices WHERE seller_id = @seller_id AND number LIKE @pattern::text AND substr(number, length(@prefix) + 1) ~ '^[0-9]{1,18}$';
 
 -- name: InsertInvoice :one
-INSERT INTO invoices (seller_id, customer_id, kind, corrects_id, currency, net, tax, gross, language, note, created_at, created_by, updated_at)
-VALUES (@seller_id, @customer_id, @kind, @corrects_id, @currency, @net, @tax, @gross, @language, @note, @now, @by, @now)
+INSERT INTO invoices (id, seller_id, customer_id, kind, corrects_id, currency, net, tax, gross, language, note, created_at, created_by, updated_at)
+VALUES (coalesce(sqlc.narg('id')::uuid, gen_random_uuid()), @seller_id, @customer_id, @kind, @corrects_id, @currency, @net, @tax, @gross, @language, @note, @now, @by, @now)
 RETURNING *;
 
 -- name: UpdateDraftInvoice :one

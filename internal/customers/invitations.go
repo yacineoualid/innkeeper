@@ -63,8 +63,29 @@ func (s *Service) email(ctx context.Context, e jobs.Event) error {
 	return errors.Join(err, q.SetInvitationEmailed(context.WithoutCancel(ctx), params))
 }
 
+// ordered is the email for whoever ordered in the shop, by language: the subject has the host,
+// and the text the order, the host, the last moment and the link.
+var ordered = map[string][2]string{
+	"en": {
+		"Your panel at %s", "With your order %[1]s at %[2]s comes a panel. There you find your site, your bills, and how to end what you have.\n\nOpen this link to get in. It works once, until %[3]s:\n\n%[4]s\n\n" +
+			"Whoever has the link can use it: do not pass it on. If you ordered nothing, somebody mistyped their address. Then ignore this email, please.\n",
+	},
+	"de": {
+		"Ihr Kundenbereich bei %s", "Zu Ihrer Bestellung %[1]s bei %[2]s gehört ein Kundenbereich. Dort finden Sie Ihre Website, Ihre Rechnungen und die Kündigung.\n\nMit diesem Link kommen Sie hinein. Er funktioniert einmal, bis %[3]s:\n\n%[4]s\n\n" +
+			"Wer den Link hat, kann ihn benutzen: Geben Sie ihn nicht weiter. Falls Sie nichts bestellt haben, hat sich jemand bei der Adresse vertippt. Dann beachten Sie diese E-Mail bitte nicht.\n",
+	},
+}
+
 // letter is the email with an invitation.
 func letter(inv db.InvitationToEmailRow, link string) (subject, text string) {
+	if inv.OrderNumber != "" {
+		w, ok := ordered[inv.OrderLanguage]
+		if !ok {
+			w = ordered["en"]
+		}
+		until := inv.ExpiresAt.UTC().Format("2006-01-02, 15:04 UTC")
+		return fmt.Sprintf(w[0], inv.Host), fmt.Sprintf(w[1], inv.OrderNumber, inv.Host, until, link)
+	}
 	to, role := inv.OrganizationName, ""
 	roles := auth.CustomerRoles()
 	if inv.AccountID != nil {

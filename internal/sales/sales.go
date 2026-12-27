@@ -60,6 +60,8 @@ type Service struct {
 	cfg   Config
 	log   *slog.Logger
 	plans *plans.Service
+	// numbers are for whoever orders and waits.
+	numbers numbers
 }
 
 var (

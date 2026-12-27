@@ -54,6 +54,8 @@ type having struct {
 	now   time.Time
 	all   []db.LivingSubscriptionsRow
 	words sales.InWords
+	// billID is what the next bill is to be called in the database, if that was made up before.
+	billID *uuid.UUID
 	// usual are the products' names as the host calls them.
 	usual map[uuid.UUID]string
 }

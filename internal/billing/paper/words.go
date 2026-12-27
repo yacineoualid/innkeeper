@@ -243,3 +243,22 @@ func (w *words) taxName(t *salesv1.Tax) string {
 	}
 	return w.rate(t.GetRate()) + " " + name
 }
+
+// TaxText says how a price is taxed: what tax is in it, such as "19% VAT", or why there is none.
+// Both are empty where nobody knows of a tax, and note is what a small enterprise says.
+func TaxText(language string, t *salesv1.Tax, note string) (with, without string) {
+	w := wordsIn(language)
+	switch t.GetKind() {
+	case salesv1.SaleKind_SALE_KIND_REVERSE:
+		return "", spaced(w.reverse)
+	case salesv1.SaleKind_SALE_KIND_OUTSIDE:
+		return "", spaced(w.outside)
+	case salesv1.SaleKind_SALE_KIND_EXEMPT:
+		return "", note
+	case salesv1.SaleKind_SALE_KIND_HOME, salesv1.SaleKind_SALE_KIND_ABROAD, salesv1.SaleKind_SALE_KIND_OWN:
+		if t.GetRate() > 0 {
+			return spaced(w.taxName(t)), ""
+		}
+	}
+	return "", ""
+}
