@@ -610,6 +610,35 @@ type Process struct {
 	Stopped          bool
 }
 
+type Product struct {
+	ID          uuid.UUID
+	Kind        string
+	Name        string
+	Description string
+	Shelf       string
+	PlanID      *uuid.UUID
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+}
+
+type ProductExtra struct {
+	ProductID uuid.UUID
+	Kind      string
+	More      int64
+}
+
+type ProductPrice struct {
+	ID          uuid.UUID
+	ProductID   uuid.UUID
+	Currency    string
+	Period      string
+	Amount      int64
+	Setup       int64
+	TaxIncluded bool
+	CreatedAt   time.Time
+	EndedAt     *time.Time
+}
+
 type ProjectAudience struct {
 	AccountID  uuid.UUID
 	CustomerID *uuid.UUID
@@ -712,6 +741,28 @@ type Restore struct {
 	Whole     bool
 	LeftOut   string
 	Messages  int64
+}
+
+type Seller struct {
+	ID           uuid.UUID
+	LegalName    string
+	TradeName    string
+	AddressLines []string
+	Postcode     string
+	City         string
+	Region       string
+	Country      string
+	Email        string
+	Phone        string
+	TaxNumber    string
+	Registration string
+	BankHolder   string
+	BankNumber   string
+	BankCode     string
+	BankName     string
+	Currency     string
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
 }
 
 type ServerSample struct {

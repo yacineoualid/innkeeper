@@ -25,6 +25,9 @@ export const Permission = {
   /** What projects may have (ADR-0035). */
   PlansRead: "plans.read",
   PlansManage: "plans.manage",
+  /** What is sold, at which prices and by whom (ADR-0045). */
+  SalesRead: "sales.read",
+  SalesManage: "sales.manage",
   /** Who is in a customer, and who is a guest in a project. */
   PeopleRead: "people.read",
   PeopleManage: "people.manage",

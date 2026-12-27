@@ -84,7 +84,17 @@ describe("consoleNav", () => {
   it("hides planned sections that the profile turns off", () => {
     expect(planned([])).toEqual([]);
     expect(planned(["support", "customers", "multi_server"])).toEqual(["Support"]);
-    expect(planned(["commerce", "support"])).toEqual(["Billing", "Support"]);
+    expect(planned(["commerce", "support"])).toEqual(["Support"]);
+  });
+
+  it("shows sales where something is sold, to those whose role has them", () => {
+    const selling = create(GetInstallationResponseSchema, {
+      setupFinished: true,
+      features: ["commerce", "customers"],
+    });
+    expect(links(["sales.read"], selling)).toEqual(["Overview", "Sales", "Your account"]);
+    expect(links([], selling)).toEqual(["Overview", "Your account"]);
+    expect(links(["sales.read"])).toEqual(["Overview", "Your account"]);
   });
 });
 

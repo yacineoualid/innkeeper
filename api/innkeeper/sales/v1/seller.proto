@@ -1,0 +1,104 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.sales.v1;
+
+import "google/protobuf/timestamp.proto";
+import "innkeeper/options/v1/options.proto";
+import "innkeeper/sales/v1/money.proto";
+
+// SellerService is about who sells: the business behind the installation, as its
+// invoices will name it (ADR-0045, decisions 5 and 6). FailedPrecondition where nothing
+// is sold, as on a personal server.
+service SellerService {
+  // ReadSeller returns the seller, or what the setup knows of it as long as nobody
+  // saved it.
+  rpc ReadSeller(ReadSellerRequest) returns (ReadSellerResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "sales.read";
+  }
+  // SaveSeller replaces what is known of the seller. It says where customers send their
+  // money, so it needs a recent passkey.
+  rpc SaveSeller(SaveSellerRequest) returns (SaveSellerResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+    option (innkeeper.options.v1.step_up) = true;
+  }
+  // ListCurrencies returns the currencies that prices can be in, by their codes.
+  rpc ListCurrencies(ListCurrenciesRequest) returns (ListCurrenciesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "sales.read";
+  }
+}
+
+// PostalAddress is one in parts, as invoices need it.
+message PostalAddress {
+  // The street with its number, and what else comes before the city: up to 3 lines of
+  // up to 100 characters.
+  repeated string lines = 1;
+  string postcode = 2;
+  string city = 3;
+  // A state or province, where addresses have one.
+  string region = 4;
+  // ISO 3166-1 alpha-2, such as "FR".
+  string country = 5;
+}
+
+// BankAccount is where customers send their money.
+message BankAccount {
+  // Whose it is. Empty is the seller.
+  string holder = 1;
+  // An IBAN, or the number that the country's banks use. An IBAN with a wrong check
+  // digit is refused.
+  string number = 2;
+  // The bank's BIC, or its number in the country, such as a routing number or a sort
+  // code. Empty where the IBAN is enough.
+  string bank_code = 3;
+  string bank_name = 4;
+}
+
+// Seller is a business that sells.
+message Seller {
+  // Empty as long as nobody saved it.
+  string id = 1;
+  string legal_name = 2;
+  // What people know it by, if that is another name.
+  string trade_name = 3;
+  PostalAddress address = 4;
+  // For questions about bills.
+  string email = 5;
+  string phone = 6;
+  // The VAT number, or another tax number.
+  string tax_number = 7;
+  // The number in a register of companies, and which register: "HRB 12345, Amtsgericht
+  // Berlin".
+  string registration = 8;
+  // Unset for none.
+  BankAccount bank = 9;
+  // The currency that new prices begin with.
+  string currency = 10;
+  google.protobuf.Timestamp updated_at = 11;
+}
+
+message ReadSellerRequest {}
+
+message ReadSellerResponse {
+  // Without an ID, it is what the setup asked: it has the whole address in its lines,
+  // for somebody to look through and save.
+  Seller seller = 1;
+}
+
+message SaveSellerRequest {
+  // The ID is not needed: there is one seller.
+  Seller seller = 1;
+}
+
+message SaveSellerResponse {
+  Seller seller = 1;
+}
+
+message ListCurrenciesRequest {}
+
+message ListCurrenciesResponse {
+  repeated Currency currencies = 1;
+}

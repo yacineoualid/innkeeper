@@ -55,6 +55,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/nodes"
 	"github.com/yacineoualid/innkeeper/internal/notices"
 	"github.com/yacineoualid/innkeeper/internal/quota"
+	"github.com/yacineoualid/innkeeper/internal/sales"
 	"github.com/yacineoualid/innkeeper/internal/secrets"
 	"github.com/yacineoualid/innkeeper/internal/setup"
 	"github.com/yacineoualid/innkeeper/internal/store"
@@ -417,6 +418,7 @@ type services struct {
 	ai      *ai.Service
 	inside  *core.Inside
 	advice  *advice.Service
+	sales   *sales.Service
 	jobs    *jobs.Runner
 	nodes   *nodes.Service
 	hosting *hosting.Service
@@ -449,6 +451,7 @@ func (s *services) register(server *connect.Server, st *store.Store, log *slog.L
 	s.customers.Register(server)
 	s.notices.Register(server)
 	s.advice.Register(server)
+	s.sales.Register(server)
 	s.ai.Register(server)
 }
 
@@ -564,8 +567,8 @@ func newServices(ctx context.Context, o options, st *store.Store, keyring *secre
 	return &services{
 		ai:     aiSvc,
 		inside: inside,
-		advice: adviceSvc,
-		jobs:   runner, nodes: nodeSvc, hosting: hostingSvc, backups: backupSvc, setup: setupSvc, monitor: monitorSvc, firewall: firewallSvc, guard: guardSvc, quota: quotaSvc, updates: updateSvc,
+		advice: adviceSvc, sales: sales.New(st, sales.Config{}, log),
+		jobs: runner, nodes: nodeSvc, hosting: hostingSvc, backups: backupSvc, setup: setupSvc, monitor: monitorSvc, firewall: firewallSvc, guard: guardSvc, quota: quotaSvc, updates: updateSvc,
 		access: accessSvc, customers: customerSvc, backIn: backInSvc, notices: noticeSvc,
 	}, nil
 }

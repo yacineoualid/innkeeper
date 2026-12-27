@@ -243,6 +243,44 @@ func (r rule) span() string {
 	return fmt.Sprintf("from %d to %d, or none", r.least, r.most)
 }
 
+// Extras are how much more there is of each kind than a plan says (ADR-0045, decision
+// 13).
+type Extras map[Kind]uint64
+
+// ParseExtras checks those of a request: only what has a number can be more.
+func ParseExtras(in []*planv1.Limit) (Extras, error) {
+	out := Extras{}
+	for _, m := range in {
+		i := slices.IndexFunc(rules, func(r rule) bool { return r.message == m.GetKind() })
+		if i < 0 {
+			return nil, fmt.Errorf("there is no limit of kind %d", m.GetKind())
+		}
+		r := rules[i]
+		if _, twice := out[r.kind]; twice {
+			return nil, fmt.Errorf("%s is there twice", r.name)
+		}
+		if r.most == 0 {
+			return nil, fmt.Errorf("there cannot be more of %s: it is there or not", r.name)
+		}
+		if n := m.GetMost(); n == 0 || n > r.most {
+			return nil, fmt.Errorf("enter how much more there is for %s, up to what a plan can have", r.name)
+		}
+		out[r.kind] = m.GetMost()
+	}
+	return out, nil
+}
+
+// Messages returns the extras as the contract has them, in the order of all kinds.
+func (e Extras) Messages() []*planv1.Limit {
+	var out []*planv1.Limit
+	for _, r := range rules {
+		if n, ok := e[r.kind]; ok {
+			out = append(out, &planv1.Limit{Kind: r.message, Most: number(n)})
+		}
+	}
+	return out
+}
+
 // Messages returns the limits as the contract has them, every kind once.
 func (l Limits) Messages() []*planv1.Limit {
 	out := make([]*planv1.Limit, len(rules))

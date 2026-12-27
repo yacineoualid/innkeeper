@@ -169,8 +169,8 @@ func (s *Service) appliedItems(a *setupv1.SetupAnswers, server *db.Node, roles s
 	items = append(items, s.panelItem())
 	if id.GetNameservers() == setupv1.Nameservers_NAMESERVERS_OWN {
 		items = append(items, &setupv1.AppliedItem{
-			Title:  "Nameservers",
-			Detail: strings.Join(id.GetNameserverNames(), " and ") + " start serving DNS in a later version. Until then, add the records that the panel shows at your DNS provider.",
+			Title: "Nameservers", Applied: true,
+			Detail: strings.Join(id.GetNameserverNames(), " and ") + " answer for the domains that a project has here. Settings says what your registrar has to know of them.",
 		})
 	} else {
 		items = append(items, &setupv1.AppliedItem{
@@ -200,7 +200,7 @@ func (s *Service) appliedItems(a *setupv1.SetupAnswers, server *db.Node, roles s
 	if commercial(a) {
 		items = append(items, &setupv1.AppliedItem{
 			Title:  "Business details",
-			Detail: "Invoices, tax and the storefront use them in a later version.",
+			Detail: "Look through them under Sales, Seller: your invoices will have them.",
 		})
 	}
 	if a.GetAi().GetProvider() == setupv1.AiProvider_AI_PROVIDER_NONE {
@@ -209,7 +209,7 @@ func (s *Service) appliedItems(a *setupv1.SetupAnswers, server *db.Node, roles s
 		})
 	} else {
 		items = append(items, &setupv1.AppliedItem{
-			Title: "AI", Detail: "AI features come in a later version.",
+			Title: "AI", Detail: "Choose a model in Settings and what it may cost. Then you can ask it.",
 		})
 	}
 	return items

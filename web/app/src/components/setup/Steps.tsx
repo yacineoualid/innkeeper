@@ -155,7 +155,7 @@ function RolesStep({ answers, update, setup }: StepProps) {
     <div className="flex flex-col gap-4">
       <Intro>
         A role is a job this server does. One server can do them all; with shared hosting you can
-        move roles to other servers later. Mail and DNS do nothing yet: they come in later versions.
+        move roles to other servers later.
       </Intro>
       {local ? (
         <p className="text-sm">
@@ -817,8 +817,7 @@ function BusinessStep({ answers, update }: StepProps) {
   return (
     <div className="flex flex-col gap-4">
       <Intro>
-        Invoices and the storefront use these details in a later version. Payment gateways and plans
-        are set up then.
+        Who sells, as your invoices will name them. You can change it later, under Sales → Seller.
       </Intro>
       <Field
         label="Legal name"

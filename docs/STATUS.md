@@ -500,6 +500,11 @@ For the owner besides, whenever it suits:
   - Nightly backups rest, so that a bad state does not push out the good ones.
 - P2 slice 12, third pull request: **the pages for it** ([guide](admin/suspending.md)). The console's list of hosting accounts has a search, shows only the suspended, those at their limits or not in order, and does something to several at once: suspend them, let them go on, or give them a plan. A project's page says why it is suspended, to its people too, and lets staff suspend it or let it go on. In the long browser test, the whole project is suspended and goes on (`suspend.sh`, `post.sh post-suspended`).
 - P3 slice 1, design: [ADR-0045](adr/0045-products-prices-and-the-seller.md), **products, prices, and who sells them**. The owner took its five questions as recommended on 2026-12-26.
+- P3 slice 1, second pull request: **money, who sells, and products with their prices** ([guide](admin/products-and-prices.md)).
+  - `internal/money`: an amount is a whole number of the smallest unit of its currency. Sharing it loses nothing, which a test tries with 50,000 made-up amounts. Another test refuses numbers with a fraction in the packages for money and sales. The currencies are ISO 4217's list one of 2026-09-17.
+  - `internal/sales`, the contract `innkeeper.sales.v1` and migration 00069: the seller, products of three kinds, and prices, which a trigger keeps from being changed.
+  - Console → **Sales**, for owners and *Billing* (`sales.read`, `sales.manage`). Settings lead there for the business's details.
+  - The setup's last page says what is true since P2 of name servers and AI.
 
 ## Next
 

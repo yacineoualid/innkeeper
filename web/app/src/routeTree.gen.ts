@@ -37,6 +37,7 @@ import { Route as PanelPeopleRouteImport } from './routes/panel/people'
 import { Route as PrototypesPanelRouteImport } from './routes/prototypes/panel'
 import { Route as StoreIndexRouteImport } from './routes/store/index'
 import { Route as ConsoleCustomersCustomerIdRouteImport } from './routes/console/customers_.$customerId'
+import { Route as ConsoleSalesChar123SectionChar125RouteImport } from './routes/console/sales.{-$section}'
 import { Route as ConsoleServersServerIdRouteImport } from './routes/console/servers_.$serverId'
 import { Route as PanelProjectsProjectIdChar123SectionChar125RouteImport } from './routes/panel/projects.$projectId.{-$section}'
 
@@ -181,6 +182,12 @@ const ConsoleCustomersCustomerIdRoute =
     path: '/customers/$customerId',
     getParentRoute: () => ConsoleRouteRoute,
   } as any)
+const ConsoleSalesChar123SectionChar125Route =
+  ConsoleSalesChar123SectionChar125RouteImport.update({
+    id: '/sales/{-$section}',
+    path: '/sales/{-$section}',
+    getParentRoute: () => ConsoleRouteRoute,
+  } as any)
 const ConsoleServersServerIdRoute = ConsoleServersServerIdRouteImport.update({
   id: '/servers_/$serverId',
   path: '/servers/$serverId',
@@ -222,6 +229,7 @@ export interface FileRoutesByFullPath {
   '/panel/': typeof PanelIndexRoute
   '/store/': typeof StoreIndexRoute
   '/console/customers/$customerId': typeof ConsoleCustomersCustomerIdRoute
+  '/console/sales/{-$section}': typeof ConsoleSalesChar123SectionChar125Route
   '/console/servers/$serverId': typeof ConsoleServersServerIdRoute
   '/panel/projects/$projectId/{-$section}': typeof PanelProjectsProjectIdChar123SectionChar125Route
 }
@@ -252,6 +260,7 @@ export interface FileRoutesByTo {
   '/panel': typeof PanelIndexRoute
   '/store': typeof StoreIndexRoute
   '/console/customers/$customerId': typeof ConsoleCustomersCustomerIdRoute
+  '/console/sales/{-$section}': typeof ConsoleSalesChar123SectionChar125Route
   '/console/servers/$serverId': typeof ConsoleServersServerIdRoute
   '/panel/projects/$projectId/{-$section}': typeof PanelProjectsProjectIdChar123SectionChar125Route
 }
@@ -285,6 +294,7 @@ export interface FileRoutesById {
   '/panel/': typeof PanelIndexRoute
   '/store/': typeof StoreIndexRoute
   '/console/customers_/$customerId': typeof ConsoleCustomersCustomerIdRoute
+  '/console/sales/{-$section}': typeof ConsoleSalesChar123SectionChar125Route
   '/console/servers_/$serverId': typeof ConsoleServersServerIdRoute
   '/panel/projects/$projectId/{-$section}': typeof PanelProjectsProjectIdChar123SectionChar125Route
 }
@@ -319,6 +329,7 @@ export interface FileRouteTypes {
     | '/panel/'
     | '/store/'
     | '/console/customers/$customerId'
+    | '/console/sales/{-$section}'
     | '/console/servers/$serverId'
     | '/panel/projects/$projectId/{-$section}'
   fileRoutesByTo: FileRoutesByTo
@@ -349,6 +360,7 @@ export interface FileRouteTypes {
     | '/panel'
     | '/store'
     | '/console/customers/$customerId'
+    | '/console/sales/{-$section}'
     | '/console/servers/$serverId'
     | '/panel/projects/$projectId/{-$section}'
   id:
@@ -381,6 +393,7 @@ export interface FileRouteTypes {
     | '/panel/'
     | '/store/'
     | '/console/customers_/$customerId'
+    | '/console/sales/{-$section}'
     | '/console/servers_/$serverId'
     | '/panel/projects/$projectId/{-$section}'
   fileRoutesById: FileRoutesById
@@ -595,6 +608,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ConsoleCustomersCustomerIdRouteImport
       parentRoute: typeof ConsoleRouteRoute
     }
+    '/console/sales/{-$section}': {
+      id: '/console/sales/{-$section}'
+      path: '/sales/{-$section}'
+      fullPath: '/console/sales/{-$section}'
+      preLoaderRoute: typeof ConsoleSalesChar123SectionChar125RouteImport
+      parentRoute: typeof ConsoleRouteRoute
+    }
     '/console/servers_/$serverId': {
       id: '/console/servers_/$serverId'
       path: '/servers/$serverId'
@@ -629,6 +649,7 @@ interface ConsoleRouteRouteChildren {
   ConsoleUpdatesRoute: typeof ConsoleUpdatesRoute
   ConsoleIndexRoute: typeof ConsoleIndexRoute
   ConsoleCustomersCustomerIdRoute: typeof ConsoleCustomersCustomerIdRoute
+  ConsoleSalesChar123SectionChar125Route: typeof ConsoleSalesChar123SectionChar125Route
   ConsoleServersServerIdRoute: typeof ConsoleServersServerIdRoute
 }
 
@@ -649,6 +670,8 @@ const ConsoleRouteRouteChildren: ConsoleRouteRouteChildren = {
   ConsoleUpdatesRoute: ConsoleUpdatesRoute,
   ConsoleIndexRoute: ConsoleIndexRoute,
   ConsoleCustomersCustomerIdRoute: ConsoleCustomersCustomerIdRoute,
+  ConsoleSalesChar123SectionChar125Route:
+    ConsoleSalesChar123SectionChar125Route,
   ConsoleServersServerIdRoute: ConsoleServersServerIdRoute,
 }
 

@@ -42,13 +42,7 @@ import {
 } from "./Steps.tsx";
 
 /** Sections that stay editable after setup, in Settings. */
-const editable = [
-  SetupStep.IDENTITY,
-  SetupStep.EMAIL,
-  SetupStep.BACKUPS,
-  SetupStep.BUSINESS,
-  SetupStep.AI,
-];
+const editable = [SetupStep.IDENTITY, SetupStep.EMAIL, SetupStep.BACKUPS, SetupStep.AI];
 
 /** The installation's profile and setup answers, for Settings. */
 export function SettingsView({
@@ -104,18 +98,31 @@ export function SettingsView({
           <LetCustomersIn profile={setup.profile} canManage={canManage} />
         </div>
       </Card>
-      {editable
-        .filter((s) => s !== SetupStep.BUSINESS || answers.purpose === Purpose.COMMERCIAL)
-        .map((step) => (
-          <Fragment key={step}>
-            <Section step={step} setup={setup} answers={answers} canManage={canManage} />
-            {step === SetupStep.IDENTITY && <NameServers canManage={canManage} />}
-            {step === SetupStep.BACKUPS && (
-              <OwnBackup canManage={canManage} canTakeKit={canTakeKit} />
-            )}
-            {step === SetupStep.AI && canUseAi && <AiSettingsCard canManage={canManage} />}
-          </Fragment>
-        ))}
+      {answers.purpose === Purpose.COMMERCIAL && (
+        <Card title="Business">
+          <p className="text-sm">
+            Who sells, with the address, the tax number and the bank account, is under{" "}
+            <Link
+              to="/console/sales/{-$section}"
+              params={{ section: "seller" }}
+              className="font-medium underline"
+            >
+              Sales → Seller
+            </Link>
+            . Owners and those who do the billing can change it.
+          </p>
+        </Card>
+      )}
+      {editable.map((step) => (
+        <Fragment key={step}>
+          <Section step={step} setup={setup} answers={answers} canManage={canManage} />
+          {step === SetupStep.IDENTITY && <NameServers canManage={canManage} />}
+          {step === SetupStep.BACKUPS && (
+            <OwnBackup canManage={canManage} canTakeKit={canTakeKit} />
+          )}
+          {step === SetupStep.AI && canUseAi && <AiSettingsCard canManage={canManage} />}
+        </Fragment>
+      ))}
       {canManage && (
         <Card title="Email health">
           <div className="flex flex-col gap-3">
