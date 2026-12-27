@@ -172,7 +172,7 @@ func (m *mail) settings() (s mailserver.Settings, ok bool) {
 			s.Relay = &mailserver.Relay{Host: r.GetHost(), Port: r.GetPort(), User: r.GetUser(), Password: r.GetPassword().GetValue()}
 		}
 		for _, p := range spec.GetProjects() {
-			s.Projects = append(s.Projects, maild.Project{Name: p.GetAccount(), UID: p.GetUid(), Hourly: int(p.GetRecipientsAnHour())})
+			s.Projects = append(s.Projects, maild.Project{Name: p.GetAccount(), UID: p.GetUid(), Hourly: int(p.GetRecipientsAnHour()), Together: int(p.GetTogetherAnHour())})
 		}
 	}
 	suspended := suspendedAccounts(m.objects)

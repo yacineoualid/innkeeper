@@ -57,6 +57,9 @@ type Config struct {
 	// RemoveKeys removes SSH keys from their projects, as
 	// hosting.Service.RemoveKeys does.
 	RemoveKeys func(ctx context.Context, tx pgx.Tx, q *db.Queries, keys []uuid.UUID, by uuid.UUID, ip *netip.Addr) error
+	// ProjectChanged has a project's server learn of what it may have, as
+	// hosting.Service.ProjectChanged does.
+	ProjectChanged func(ctx context.Context, tx pgx.Tx, project uuid.UUID) error
 }
 
 // Service manages customers and their people.
@@ -134,6 +137,9 @@ func (s *Service) ListCustomers(ctx context.Context, _ *customerv1.ListCustomers
 		out.Customers = append(out.Customers, &customerv1.Customer{
 			Id: r.ID.String(), Name: r.Name, CreatedAt: timestamppb.New(r.CreatedAt), Projects: r.Projects, People: r.People, Owners: r.Owners,
 		})
+		if r.NewUntil != nil {
+			out.Customers[len(out.Customers)-1].NewUntil = timestamppb.New(*r.NewUntil)
+		}
 	}
 	return out, nil
 }
@@ -311,6 +317,10 @@ func (s *Service) MoveProject(ctx context.Context, req *customerv1.MoveProjectRe
 		}
 		if s.cfg.Events == nil {
 			return nil
+		}
+		// One of them may be new, and the other not (ADR-0052).
+		if err := s.projectChanged(ctx, tx, q, a.ID); err != nil {
+			return err
 		}
 		return s.cfg.Events.Publish(ctx, tx, jobs.Event{Type: EventProjectMoved, Subject: a.ID.String()})
 	})

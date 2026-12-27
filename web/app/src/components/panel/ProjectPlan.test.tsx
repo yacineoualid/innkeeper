@@ -19,7 +19,7 @@ import {
 } from "@innkeeper/api";
 import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { describeReached, describeTime } from "../../lib/plans.ts";
+import { describeReached, describeTime, withoutExtras } from "../../lib/plans.ts";
 import { describePromise, memoryForProjects, Promised } from "../servers/Promised.tsx";
 import { expectAccessible, renderWithApi, signedIn } from "../test-utils.tsx";
 import { ProjectPlan } from "./ProjectPlan.tsx";
@@ -103,6 +103,32 @@ describe("ProjectPlan", () => {
       "/console/accounts",
     );
     expect(screen.queryByText(/ask your host/)).toBeNull();
+  });
+});
+
+describe("the project of a new customer", () => {
+  it("says what is less, until when, and what it will be", async () => {
+    show({
+      planName: "Small",
+      limits: [
+        { kind: LimitKind.MAIL_RECIPIENTS, most: 100n, less: true, later: 500n },
+        { kind: LimitKind.DIRECT_MAIL, most: 0n, less: true },
+      ],
+      newUntil: timestampFromDate(new Date("2027-01-25T10:00:00Z")),
+    });
+    const text = await screen.findByText(/^Until January 25, 2027, this project’s mailboxes/);
+    expect(text).toHaveTextContent(/100 recipients an hour together/);
+    expect(text).toHaveTextContent(/Afterwards: .*500.*Allowed\.$/);
+  });
+
+  it("does not save what is less as the project’s own", () => {
+    expect(
+      withoutExtras([
+        { most: 100n, extra: 50n, less: true, later: 550n },
+        { most: 0n, extra: 0n, less: true, later: undefined },
+        { most: 7n, extra: 2n, less: false, later: undefined },
+      ]).map((l) => l.most),
+    ).toEqual([500n, undefined, 5n]);
   });
 });
 

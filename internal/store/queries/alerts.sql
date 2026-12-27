@@ -54,12 +54,12 @@ WHERE a.removed_at IS NULL AND a.disk_bytes > 0;
 SELECT * FROM alerts WHERE ended_at IS NULL ORDER BY began_at, id FOR UPDATE;
 
 -- name: BeginAlert :exec
-INSERT INTO alerts (kind, subject, node_id, site_id, account_id, grave, summary, began_at)
-VALUES (@kind, @subject, @node_id, sqlc.narg('site_id'), sqlc.narg('account_id'), @grave, @summary, @now)
+INSERT INTO alerts (kind, subject, node_id, site_id, account_id, grave, summary, began_at, staff)
+VALUES (@kind, @subject, @node_id, sqlc.narg('site_id'), sqlc.narg('account_id'), @grave, @summary, @now, @staff)
 ON CONFLICT DO NOTHING;
 
 -- name: ChangeAlert :exec
-UPDATE alerts SET grave = @grave, summary = @summary WHERE id = @id;
+UPDATE alerts SET grave = @grave, summary = @summary, staff = @staff WHERE id = @id;
 
 -- name: EndAlert :exec
 -- One that nobody was told of needs no email that it is over.
@@ -70,10 +70,11 @@ DELETE FROM alerts WHERE ended_at < @before::timestamptz;
 
 -- name: AlertAudiences :many
 -- Who is to hear about alerts: customers, and the staff if it is NULL.
-SELECT DISTINCT pa.customer_id
+SELECT DISTINCT c.id AS customer_id
 FROM alerts a
 LEFT JOIN sites s ON s.id = a.site_id
 LEFT JOIN project_audiences pa ON pa.account_id = COALESCE(a.account_id, s.account_id)
+LEFT JOIN organizations c ON c.id = pa.customer_id AND a.staff <> 'only'
 WHERE a.ended_at IS NULL OR NOT a.end_told;
 
 -- name: AlertsToTell :many
@@ -90,7 +91,7 @@ JOIN nodes n ON n.id = a.node_id
 LEFT JOIN sites s ON s.id = a.site_id
 LEFT JOIN hosting_accounts p ON p.id = COALESCE(a.account_id, s.account_id)
 LEFT JOIN project_audiences pa ON pa.account_id = p.id
-WHERE (a.ended_at IS NULL OR NOT a.end_told) AND pa.customer_id IS NOT DISTINCT FROM sqlc.narg('customer_id')::uuid
+WHERE (a.ended_at IS NULL OR NOT a.end_told) AND CASE WHEN a.staff <> 'only' THEN pa.customer_id END IS NOT DISTINCT FROM sqlc.narg('customer_id')::uuid
 ORDER BY a.grave DESC, a.began_at, a.id;
 
 -- name: SetAlertsTold :exec
@@ -109,7 +110,7 @@ LEFT JOIN sites s ON s.id = a.site_id
 LEFT JOIN hosting_accounts p ON p.id = COALESCE(a.account_id, s.account_id)
 WHERE (a.ended_at IS NULL OR a.ended_at >= @since::timestamptz)
     AND (sqlc.narg('account_id')::uuid IS NULL OR p.id = sqlc.narg('account_id'))
-    AND (@servers::boolean OR p.id IS NOT NULL)
+    AND (@servers::boolean OR p.id IS NOT NULL AND a.staff <> 'only')
 ORDER BY a.ended_at DESC NULLS FIRST, a.grave DESC, a.began_at DESC, a.id
 LIMIT 500;
 
@@ -133,3 +134,12 @@ UPDATE watchdog_status SET problem = @problem;
 -- name: ForgetWatchdog :exec
 -- It is another one now.
 UPDATE watchdog_status SET called_at = NULL, problem = '';
+
+-- name: BusyNewcomers :many
+-- The projects of new customers, with how much of their share of the processor they used since a
+-- time, in milliseconds of what they may, and for how many minutes that is known.
+SELECT a.id, a.name, a.node_id, a.cpu_percent, sum(m.cpu)::bigint AS used, sum(m.seconds)::bigint AS seconds, count(*)::integer AS minutes
+FROM hosting_accounts a JOIN organizations o ON o.id = a.customer_id AND o.new_until IS NOT NULL
+JOIN project_samples m ON m.account_id = a.id AND m.minutes = 1 AND m.at >= @since::timestamptz
+WHERE a.removed_at IS NULL AND a.suspended_at IS NULL
+GROUP BY a.id;

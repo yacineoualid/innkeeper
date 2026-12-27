@@ -27,7 +27,8 @@ WHERE a.id = @account_id AND a.removed_at IS NULL;
 
 -- name: ListFileChecks :many
 -- Those of all projects.
-SELECT a.id, a.name, a.node_id, o.report, o.status_at FROM hosting_accounts a
+SELECT a.id, a.name, a.node_id, o.report, o.status_at, (c.new_until IS NOT NULL)::boolean AS is_new FROM hosting_accounts a
+LEFT JOIN organizations c ON c.id = a.customer_id
 JOIN node_objects o ON o.node_id = a.node_id AND o.kind = 'account' AND o.object_id = a.id AND NOT o.deleted
 WHERE a.removed_at IS NULL AND o.report IS NOT NULL;
 

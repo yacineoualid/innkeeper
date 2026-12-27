@@ -66,7 +66,7 @@ func (q *Queries) FirstMemberWithRole(ctx context.Context, role string) (string,
 
 const getHostOrganization = `-- name: GetHostOrganization :one
 
-SELECT id, name, kind, created_at, email_recovery FROM organizations WHERE kind = 'host'
+SELECT id, name, kind, created_at, email_recovery, new_until FROM organizations WHERE kind = 'host'
 `
 
 // SPDX-License-Identifier: AGPL-3.0-only
@@ -79,6 +79,7 @@ func (q *Queries) GetHostOrganization(ctx context.Context) (Organization, error)
 		&i.Kind,
 		&i.CreatedAt,
 		&i.EmailRecovery,
+		&i.NewUntil,
 	)
 	return i, err
 }

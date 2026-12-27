@@ -25,6 +25,11 @@ service CustomerService {
   rpc RenameCustomer(RenameCustomerRequest) returns (RenameCustomerResponse) {
     option (innkeeper.options.v1.permission) = "customers.manage";
   }
+  // SetCustomerKnown says that the host knows a customer, or that they are new for 30 days from
+  // now on: then they send less mail, and Innkeeper looks closer (ADR-0052).
+  rpc SetCustomerKnown(SetCustomerKnownRequest) returns (SetCustomerKnownResponse) {
+    option (innkeeper.options.v1.permission) = "customers.manage";
+  }
   // RemoveCustomer removes a customer that has no projects. Its people lose
   // their role in it; their accounts stay. FailedPrecondition if it has any.
   rpc RemoveCustomer(RemoveCustomerRequest) returns (RemoveCustomerResponse) {
@@ -132,6 +137,17 @@ message Customer {
   int32 people = 5;
   // Its owners' names; empty while the first has not accepted yet.
   repeated string owners = 6;
+  // Until when it is new. Unset for one whom the host knows.
+  google.protobuf.Timestamp new_until = 7;
+}
+
+message SetCustomerKnownRequest {
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
+  bool known = 2;
+}
+
+message SetCustomerKnownResponse {
+  Customer customer = 1;
 }
 
 message ListCustomersRequest {}

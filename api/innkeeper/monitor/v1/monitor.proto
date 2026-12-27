@@ -76,6 +76,9 @@ enum AlertKind {
   ALERT_KIND_MAIL_LIST = 10;
   // Files of a project look harmful, or are not as their makers published them.
   ALERT_KIND_FILES = 11;
+  // Something of a new customer's has kept the processor busy for hours. Only the staff see it
+  // (ADR-0052).
+  ALERT_KIND_BUSY = 12;
 }
 
 // TimeRange is how far back to look, from now.

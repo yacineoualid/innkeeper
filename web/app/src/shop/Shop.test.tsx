@@ -7,6 +7,7 @@ import {
   ConsentKind,
   FinishOrderResponseSchema,
   LimitKind,
+  LimitSchema,
   NumberState,
   OpenAccountResponseSchema,
   OrderAccount,
@@ -32,7 +33,7 @@ import { emptyBuyer, missingIn, priceKey } from "./buyer.ts";
 import { DonePage } from "./DonePage.tsx";
 import { OrderPage } from "./OrderPage.tsx";
 import { ShopApp } from "./ShopApp.tsx";
-import { shopWords, whatIsIn } from "./words.ts";
+import { lessMailAtFirst, shopWords, whatIsIn } from "./words.ts";
 
 const euros = (units: number) => ({ units: BigInt(units), currency: "EUR", decimals: 2 });
 
@@ -873,4 +874,16 @@ it("says in both languages what is in it", () => {
     "Beliebig viele Datenbanken",
   ]);
   expect(whatIsIn("de", [])).toEqual([]);
+});
+
+it("says that new customers send less mail, where they do", () => {
+  const plan = (boxes?: bigint, recipients?: bigint) => [
+    create(LimitSchema, { kind: LimitKind.MAILBOXES, most: boxes }),
+    create(LimitSchema, { kind: LimitKind.MAIL_RECIPIENTS, most: recipients }),
+  ];
+  expect(lessMailAtFirst(plan(5n, 500n))).toBe(true);
+  expect(lessMailAtFirst(plan())).toBe(true);
+  expect(lessMailAtFirst(plan(5n, 100n))).toBe(false);
+  expect(lessMailAtFirst(plan(0n))).toBe(false);
+  expect(lessMailAtFirst([])).toBe(false);
 });

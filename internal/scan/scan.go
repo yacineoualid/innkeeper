@@ -92,7 +92,7 @@ const (
 	// maxPath is the longest path that a report has.
 	maxPath = 1024
 	// rules goes up whenever the signs change, so that files are read again.
-	rules = 1
+	rules = 2
 )
 
 // skipped are folders that hold no site: other programs' stores, which have their own ways

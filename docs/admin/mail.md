@@ -135,7 +135,7 @@ The server's page in the console has a card **Mail**. It says how many messages 
 ## What is sent
 
 - **From a mailbox**, one can write as that mailbox and as the addresses that lead to it, and as nobody else. From where somebody wrote is left out.
-- **Each mailbox can write to so many recipients an hour, and all sites and apps of a project together to as many.** How many is in the project's [plan](plans.md): 500 if it does not say. For newsletters, use a service that is made for them.
+- **Each mailbox can write to so many recipients an hour, and all sites and apps of a project together to as many.** How many is in the project's [plan](plans.md): 500 if it does not say. In a project of a [new customer](customers.md#new-customers), all of them together can write to 100. For newsletters, use a service that is made for them.
 - **It goes out over IPv4.**
 
 ### From sites and apps
@@ -241,7 +241,7 @@ A list that "does not answer" refuses whoever asks through a large public resolv
 | Your mail arrives as spam | Look at the records first: all four have to be **Found**. Then test with [mail-tester.com](https://www.mail-tester.com). The address of a new server has no good name yet, which takes some weeks |
 | Mail is refused with "cannot send mail for now" | The sender was stopped, as it [behaved like a spammer](#who-behaves-like-a-spammer-is-stopped). The page **Email** says why |
 | `mail-reports@` cannot be a mailbox | It is where other providers send their [reports](#who-sends-in-a-domains-name) |
-| A mail program says "has written to … in an hour, which is the most" | It tries again by itself. More an hour is in the project's [plan](plans.md) |
+| A mail program says "has written to … in an hour, which is the most" | It tries again by itself. More an hour is in the project's [plan](plans.md). If it adds "with all of its mailboxes", the customer is [new](customers.md#new-customers) |
 | A site's mail is refused with "may not send mail" | Its project has no domain under **Email** yet |
 | A mail program cannot connect at all, but others can | Its address may be banned after wrong passwords: look at [Guard](guard.md) |
 | Your mail does not arrive | [What became of it](#what-became-of-a-message) is on the page **Email**, and what waits is on the server's page. "Connection timed out" to many servers means that port 25 is closed |

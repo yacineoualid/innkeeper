@@ -101,6 +101,7 @@ type Alert struct {
 	ToldGrave bool
 	EndTold   bool
 	AccountID *uuid.UUID
+	Staff     string
 }
 
 type AppInstallation struct {
@@ -1003,6 +1004,7 @@ type Organization struct {
 	Kind          string
 	CreatedAt     time.Time
 	EmailRecovery bool
+	NewUntil      *time.Time
 }
 
 type Passkey struct {

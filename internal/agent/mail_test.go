@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -15,6 +16,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/agent/mailserver"
 	"github.com/yacineoualid/innkeeper/internal/agent/spamfilter"
 	"github.com/yacineoualid/innkeeper/internal/hosting/post"
+	"github.com/yacineoualid/innkeeper/internal/maild"
 )
 
 type fakeMailServer struct {
@@ -72,7 +74,7 @@ func mailServerObj(host string) *agentv1.DesiredObject {
 	return &agentv1.DesiredObject{Id: "node", Kind: post.ServerKind, Spec: &agentv1.DesiredObject_MailServer{MailServer: &agentv1.MailServerSpec{
 		Host: host, Contact: "olive@example.net", Seal: &agentv1.SealedValue{Value: "0123456789abcdef"},
 		Relay:    &agentv1.MailRelay{Host: "smtp.relay.example", Port: 587, User: "olive", Password: &agentv1.SealedValue{Value: "s3cret"}},
-		Projects: []*agentv1.MailProject{{Account: "shop", Uid: 100001}},
+		Projects: []*agentv1.MailProject{{Account: "shop", Uid: 100001, RecipientsAnHour: 90, TogetherAnHour: 100}},
 	}}}
 }
 
@@ -111,7 +113,7 @@ func TestMail(t *testing.T) {
 	expect("a domain without a mail server", m.Apply(bg, one), isFailed, "no mail server yet")
 	desired = []*agentv1.DesiredObject{node, one, two}
 	expect("the mail server", m.Apply(bg, node), isReady, "")
-	if s := server.has; server.domains() != "example.com example.org" || s.Host != "host1.example.net" || string(s.Seal) != "0123456789abcdef" || s.Relay == nil || *s.Relay != (mailserver.Relay{Host: "smtp.relay.example", Port: 587, User: "olive", Password: "s3cret"}) || len(s.Projects) != 1 {
+	if s := server.has; server.domains() != "example.com example.org" || s.Host != "host1.example.net" || string(s.Seal) != "0123456789abcdef" || s.Relay == nil || *s.Relay != (mailserver.Relay{Host: "smtp.relay.example", Port: 587, User: "olive", Password: "s3cret"}) || !slices.Equal(s.Projects, []maild.Project{{Name: "shop", UID: 100001, Hourly: 90, Together: 100}}) {
 		t.Errorf("the mail server got %+v", s)
 	}
 	if d := server.has.Domains[0]; d.Account != "shop" || d.UID != 100001 || !d.Receives || d.Key != "PEM" || d.Rest != "anna@example.com" || d.Boxes[0].Passwords[0] != "{BLF-CRYPT}x" || d.Forwards[0].To[0] != "anna@example.com" {

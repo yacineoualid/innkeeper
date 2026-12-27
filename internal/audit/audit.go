@@ -43,6 +43,8 @@ const (
 	ActionInvitationCreated     = "team.invitation_created"
 	ActionInvitationRevoked     = "team.invitation_revoked"
 	ActionInvitationAccepted    = "team.invitation_accepted"
+	ActionCustomerKnown         = "customers.known"
+	ActionCustomerNew           = "customers.new_again"
 	ActionCustomerCreated       = "customers.created"
 	ActionCustomerRenamed       = "customers.renamed"
 	ActionCustomerRemoved       = "customers.removed"

@@ -48,7 +48,7 @@ func newKey(t *testing.T) (private, public string) {
 func world(key string) World {
 	return World{
 		Host: "mail.host.example", Contact: "admin@host.example", Seal: []byte("0123456789abcdef"),
-		Projects: []Project{{"shop", 100000, 500}, {"blog", 100001, 500}},
+		Projects: []Project{{Name: "shop", UID: 100000, Hourly: 500}, {Name: "blog", UID: 100001, Hourly: 500}},
 		Domains: []Domain{
 			{
 				Name: "shop.example", Project: "shop", Receives: true, Boxes: []string{"anna", "o'neil"}, Rest: "anna@shop.example", Selector: "ik1", Key: key,
@@ -481,6 +481,41 @@ func TestLimit(t *testing.T) {
 	clock = clock.Add(time.Hour)
 	m.client = "127.0.0.1:1"
 	if got := p.send(m); !strings.HasPrefix(got, "<a@") {
+		t.Errorf("an hour later: %s", got)
+	}
+}
+
+// TestTogether: all mailboxes and programs of a new customer's project share what they may write
+// (ADR-0052, decision 10).
+func TestTogether(t *testing.T) {
+	w := world("")
+	w.Projects[0].Together = 3
+	f := filterOf(t, w)
+	clock := time.Now()
+	now = func() time.Time { return clock }
+	t.Cleanup(func() { now = time.Now })
+	p := connect(t, f)
+	program := sent{"127.0.0.1:1", "", "a@shop.example", []string{"1@far.example", "2@far.example"}, "From: a@shop.example\n\nhi\n"}
+	anna := sent{"192.0.2.1:5", "anna@shop.example", "anna@shop.example", []string{"1@far.example"}, "From: anna@shop.example\n\nhi\n"}
+	other := sent{"192.0.2.1:5", "o'neil@shop.example", "o'neil@shop.example", []string{"1@far.example"}, "From: o'neil@shop.example\n\nhi\n"}
+	if got := p.send(program); !strings.HasPrefix(got, "<a@") {
+		t.Errorf("the program: %s", got)
+	}
+	if got := p.send(anna); !strings.HasPrefix(got, "<anna@") {
+		t.Errorf("a mailbox: %s", got)
+	}
+	for _, m := range []sent{anna, other, program} {
+		if got := p.send(m); !strings.HasPrefix(got, "y450 4.7.1 shop has written to 3 in an hour with all of its mailboxes") {
+			t.Errorf("%s, after all of them: %s", m.from, got)
+		}
+	}
+	blog := program
+	blog.client = "127.0.0.1:2"
+	if got := p.send(blog); !strings.HasPrefix(got, "<blog@") {
+		t.Errorf("another project: %s", got)
+	}
+	clock = clock.Add(time.Hour)
+	if got := p.send(other); !strings.HasPrefix(got, "<o'neil@") {
 		t.Errorf("an hour later: %s", got)
 	}
 }

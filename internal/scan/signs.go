@@ -3,10 +3,14 @@
 package scan
 
 import (
+	"bytes"
+	"html"
 	"path"
 	"regexp"
 	"slices"
 	"strings"
+
+	"github.com/yacineoualid/innkeeper/internal/imitated"
 )
 
 // Sign is why a file looks harmful.
@@ -26,6 +30,9 @@ const (
 	CodeInPicture Sign = "code_in_picture"
 	// RunsPictures: settings that let the web server run pictures or other files as PHP.
 	RunsPictures Sign = "runs_pictures"
+	// FalsePage: it asks for a password or a card under the name of a bank or a well-known firm
+	// (ADR-0052, decision 12).
+	FalsePage Sign = "false_page"
 )
 
 var (
@@ -73,7 +80,71 @@ func runnable(name string) bool { return IsPHP(name) && !strings.EqualFold(path.
 
 // Looked says whether Signs has something to say about files with this name.
 func Looked(name string) bool {
-	return IsPHP(name) || pictures[strings.ToLower(path.Ext(name))] || path.Base(name) == ".htaccess"
+	return IsPHP(name) || isPage(name) || pictures[strings.ToLower(path.Ext(name))] || path.Base(name) == ".htaccess"
+}
+
+// isPage says whether browsers show a file as a page, by its name.
+func isPage(name string) bool {
+	switch strings.ToLower(path.Ext(name)) {
+	case ".html", ".htm", ".xhtml", ".shtml":
+		return true
+	}
+	return false
+}
+
+// asksFor is a field for a password, or for what is on a card or in a letter from the bank.
+var asksFor = regexp.MustCompile(`\b(?:type\s*=\s*["']?password\b|autocomplete\s*=\s*["']?(?:cc-number|cc-csc|one-time-code|current-password)\b|name\s*=\s*["']?(?:pin|tan|cvv|cvc|card_?number|kartennummer|kreditkarte)\b)`)
+
+const (
+	// maxTitle and maxTag are how much of a title and of a field is read, and maxTitles how many
+	// titles: a file must not be slow on purpose.
+	maxTitle, maxTag = 300, 2000
+	maxTitles        = 20
+)
+
+// falsePage says whether a page asks for a secret under a name that false pages like to use. A
+// title is what visitors see first, and what a page about something else has another one in.
+func falsePage(content []byte) bool {
+	low := bytes.Map(func(r rune) rune {
+		if 'A' <= r && r <= 'Z' {
+			return r + 'a' - 'A'
+		}
+		return r
+	}, content)
+	return titledFalsely(low) && asks(low)
+}
+
+func titledFalsely(low []byte) bool {
+	for range maxTitles {
+		_, rest, ok := bytes.Cut(low, []byte("<title"))
+		if !ok {
+			return false
+		}
+		low = rest
+		head := rest[:min(len(rest), maxTag)]
+		if _, text, ok := bytes.Cut(head, []byte(">")); ok {
+			text, _, _ = bytes.Cut(text, []byte("</title"))
+			if imitated.InText(html.UnescapeString(string(text[:min(len(text), maxTitle)]))) != "" {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func asks(low []byte) bool {
+	for {
+		_, rest, ok := bytes.Cut(low, []byte("<input"))
+		if !ok {
+			return false
+		}
+		tag, _, _ := bytes.Cut(rest[:min(len(rest), maxTag)], []byte(">"))
+		if asksFor.Match(tag) {
+			return true
+		}
+		// The next one begins after this one, so that nothing is read twice.
+		low = rest[len(tag):]
+	}
 }
 
 // Signs returns what in a file looks harmful.
@@ -90,10 +161,17 @@ func Signs(name string, content []byte) []Sign {
 			return []Sign{CodeInPicture}
 		}
 		return nil
-	case !IsPHP(name):
-		return nil
+	case isPage(name) || IsPHP(name):
+		var out []Sign
+		if IsPHP(name) {
+			out = phpSigns(content)
+		}
+		if falsePage(content) {
+			out = append(out, FalsePage)
+		}
+		return out
 	}
-	return phpSigns(content)
+	return nil
 }
 
 // runsPictures says whether an .htaccess file has files run as PHP that are none.

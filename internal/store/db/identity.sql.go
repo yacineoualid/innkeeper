@@ -192,7 +192,7 @@ func (q *Queries) InsertMembership(ctx context.Context, arg InsertMembershipPara
 const insertOrganization = `-- name: InsertOrganization :one
 INSERT INTO organizations (name, kind, created_at)
 VALUES ($1, $2, $3)
-RETURNING id, name, kind, created_at, email_recovery
+RETURNING id, name, kind, created_at, email_recovery, new_until
 `
 
 type InsertOrganizationParams struct {
@@ -210,6 +210,7 @@ func (q *Queries) InsertOrganization(ctx context.Context, arg InsertOrganization
 		&i.Kind,
 		&i.CreatedAt,
 		&i.EmailRecovery,
+		&i.NewUntil,
 	)
 	return i, err
 }

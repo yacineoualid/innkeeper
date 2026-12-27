@@ -36,6 +36,18 @@ Under **Places for projects** on the customer's page, say how many projects of e
 
 A plan for which somebody has places cannot be removed.
 
+## New customers
+
+Whoever comes through the [shop](shop.md) is new for 30 days, from their first payment on. Meanwhile:
+
+- **They send less mail.** All mailboxes and programs of a project together can write to 100 recipients an hour, whatever its plan says. That is plenty for the mail of a small firm, and useless for spam. Programs send only through the server's own [mail server](mail.md), and not directly. The shop says so before they buy, and the project's page says until when.
+- **Their files are looked through every hour** for [harmful ones](harmful-files.md), and not only at night. If one looks harmful, you hear of it, too.
+- **You hear of it if something keeps the processor busy.** If a project uses 80% of its share for three hours, you get an [alert](monitoring.md#alerts). It looks like that if somebody digs for coins. The customer does not see it.
+
+The customer's page says until when they are new. If you know somebody, choose **We know them**, and all of this ends at once. If you suspend a project of theirs, they stay new for 30 days more.
+
+Customers whom you added yourself are never new. If you have doubts about one, choose **Treat as new** at the foot of their page.
+
 ## Who may do what
 
 | | Owner | Member | Read-only |

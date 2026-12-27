@@ -2,7 +2,7 @@
 
 People order hosting for themselves, and pay for it, on pages of your panel at `/store` ([ADR-0051](../adr/0051-the-shop.md)). It is for a [commercial hosting service](products-and-prices.md), and closed until you open it.
 
-> **Not for strangers yet.** Orders with something strange about them [wait for you](#orders-that-wait-for-you). But what else a shop for strangers needs is [still being built](../adr/0052-strangers.md). Until it is there, open the shop only to people whom you know.
+> **Not for strangers yet.** Orders with something strange about them [wait for you](#orders-that-wait-for-you), and new customers [begin small](customers.md#new-customers). But what else a shop for strangers needs is [still being built](../adr/0052-strangers.md). Until it is there, open the shop only to people whom you know.
 
 ## What it needs
 
@@ -160,6 +160,8 @@ Whoever ordered reads on their page and in an email that the order has arrived, 
 **Which first orders wait** is up to you, on the same page: those with something strange about them, all of them, or none. The page counts how many waited in the last 90 days, and how many of them you accepted. If you accept nearly all of them, nothing is wrong with that: it takes one click each.
 
 Whoever is a customer already and [orders more](#ordering-more) does not wait, nor does somebody who pays by transfer: their site is made only once you have entered the money.
+
+Whomever you accept is still a [new customer](customers.md#new-customers) for 30 days, as everybody from the shop is. They send less mail, and Innkeeper looks closer.
 
 ### From whom you take nothing
 

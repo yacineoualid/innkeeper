@@ -44,6 +44,13 @@ const (
 	kindMail        = "mail"
 	kindMailList    = "mail_list"
 	kindFiles       = "files"
+	kindBusy        = "busy"
+)
+
+// Whether the staff hear of what is wrong with a customer's project: they too, or they alone.
+const (
+	staffToo  = "too"
+	staffOnly = "only"
 )
 
 var alertKinds = map[string]monitorv1.AlertKind{
@@ -52,7 +59,7 @@ var alertKinds = map[string]monitorv1.AlertKind{
 	kindSite: monitorv1.AlertKind_ALERT_KIND_SITE, kindProject: monitorv1.AlertKind_ALERT_KIND_PROJECT,
 	kindLimit: monitorv1.AlertKind_ALERT_KIND_LIMIT, kindDNSSEC: monitorv1.AlertKind_ALERT_KIND_DNSSEC,
 	kindMail: monitorv1.AlertKind_ALERT_KIND_MAIL, kindMailList: monitorv1.AlertKind_ALERT_KIND_MAIL_LIST,
-	kindFiles: monitorv1.AlertKind_ALERT_KIND_FILES,
+	kindFiles: monitorv1.AlertKind_ALERT_KIND_FILES, kindBusy: monitorv1.AlertKind_ALERT_KIND_BUSY,
 }
 
 const (
@@ -82,6 +89,11 @@ const (
 	// last limitDay is one alert (ADR-0035, decision 17). That is less than
 	// remindEvery, so that what happened once is told once.
 	limitDay = 22 * time.Hour
+	// Something of a new customer's is busy if it uses nearly all that it may of the processor for
+	// busyFor. Digging for coins looks like that, and few sites do (ADR-0052, decision 11). It is
+	// over once it uses half of that.
+	busyFor            = 3 * time.Hour
+	busyFrom, busyWell = 0.80, 0.40
 	// showEnded is how long an alert is shown after it is over, and keepEnded
 	// how long it is kept.
 	showEnded = 7 * 24 * time.Hour
@@ -114,6 +126,8 @@ type about struct {
 type finding struct {
 	wrong, grave bool
 	summary      string
+	// staff says whether the staff hear of it, if it is about a customer's project.
+	staff string
 }
 
 // judge looks at all servers and sites, and begins and ends alerts.
@@ -143,8 +157,8 @@ func (s *Service) judge(ctx context.Context) error {
 			case !ok && a.Kind != kindServer && silent[a.NodeID]:
 			case !ok:
 				err = q.EndAlert(ctx, db.EndAlertParams{ID: a.ID, Now: now})
-			case f.wrong && (f.grave != a.Grave || f.summary != a.Summary):
-				err = q.ChangeAlert(ctx, db.ChangeAlertParams{ID: a.ID, Grave: f.grave, Summary: f.summary})
+			case f.wrong && (f.grave != a.Grave || f.summary != a.Summary || f.staff != a.Staff):
+				err = q.ChangeAlert(ctx, db.ChangeAlertParams{ID: a.ID, Grave: f.grave, Summary: f.summary, Staff: f.staff})
 			}
 			if err != nil {
 				return err
@@ -154,7 +168,7 @@ func (s *Service) judge(ctx context.Context) error {
 			if !f.wrong {
 				continue
 			}
-			p := db.BeginAlertParams{Kind: k.kind, Subject: k.subject, NodeID: k.node, Grave: f.grave, Summary: f.summary, Now: now}
+			p := db.BeginAlertParams{Kind: k.kind, Subject: k.subject, NodeID: k.node, Grave: f.grave, Summary: f.summary, Staff: f.staff, Now: now}
 			if k.site != uuid.Nil {
 				p.SiteID = &k.site
 			}
@@ -230,6 +244,9 @@ func (s *Service) look(ctx context.Context, q *db.Queries, now time.Time) (map[a
 		return nil, nil, err
 	}
 	if err := lookAtMail(ctx, q, found, there, silent, now); err != nil {
+		return nil, nil, err
+	}
+	if err := lookAtNewcomers(ctx, q, found, there, silent, now); err != nil {
 		return nil, nil, err
 	}
 	return found, silent, s.lookAtCertificates(ctx, q, found, silent, now)
@@ -381,7 +398,7 @@ func lookAtMail(ctx context.Context, q *db.Queries, found map[about]finding, the
 				who = "the project " + stop.GetSender() + " with its sites and apps"
 			}
 			found[about{kind: kindMail, subject: plain(stop.GetSender()), node: s.NodeID, project: id}] = finding{
-				wrong: true, grave: true, summary: who + " cannot send mail for now: " + whyStopped(stop),
+				wrong: true, grave: true, summary: who + " cannot send mail for now: " + whyStopped(stop), staff: staffToo,
 			}
 		}
 	}
@@ -412,7 +429,7 @@ func lookAtFiles(ctx context.Context, q *db.Queries, found map[about]finding, th
 		if !there[c.NodeID] || proto.Unmarshal(c.Report, r) != nil {
 			continue
 		}
-		n, harmful, first := 0, 0, ""
+		n, harmful, first, page := 0, 0, "", ""
 		for _, f := range r.GetFindings() {
 			if accepted[file{c.ID, f.GetPath(), f.GetSha256()}] {
 				continue
@@ -420,6 +437,9 @@ func lookAtFiles(ctx context.Context, q *db.Queries, found map[about]finding, th
 			bad := len(f.GetSigns()) > 0 || f.GetVirus() != "" || f.GetKind() == agentv1.FileFindingKind_FILE_FINDING_KIND_OUT_OF_PLACE
 			if n++; bad {
 				harmful++
+			}
+			if page == "" && slices.Contains(f.GetSigns(), agentv1.FileSign_FILE_SIGN_FALSE_PAGE) {
+				page = plain(f.GetPath())
 			}
 			if first == "" || bad && harmful == 1 {
 				first = plain(f.GetPath())
@@ -432,10 +452,40 @@ func lookAtFiles(ctx context.Context, q *db.Queries, found map[about]finding, th
 		if harmful > 0 {
 			s = fmt.Sprintf("the project %s has %s that %s harmful: %s", c.Name, files(harmful), looks(harmful), first)
 		}
+		if page != "" {
+			s = fmt.Sprintf("the project %s has a page that asks for a password or a card under the name of somebody else: %s", c.Name, page)
+		}
 		if n > 1 {
 			s += fmt.Sprintf(", and %d more", n-1)
 		}
-		found[about{kind: kindFiles, subject: c.Name, node: c.NodeID, project: c.ID}] = finding{wrong: true, grave: harmful > 0, summary: s}
+		f := finding{wrong: true, grave: harmful > 0, summary: s}
+		if page != "" || c.IsNew && harmful > 0 {
+			f.staff = staffToo // a stranger may have put it there on purpose
+		}
+		found[about{kind: kindFiles, subject: c.Name, node: c.NodeID, project: c.ID}] = f
+	}
+	return nil
+}
+
+// lookAtNewcomers finds the projects of new customers that keep the processor busy.
+func lookAtNewcomers(ctx context.Context, q *db.Queries, found map[about]finding, there, silent map[uuid.UUID]bool, now time.Time) error {
+	rows, err := q.BusyNewcomers(ctx, now.Add(-busyFor))
+	if err != nil {
+		return err
+	}
+	for _, r := range rows {
+		// What is known has to be of nearly all the time.
+		if !there[r.NodeID] || silent[r.NodeID] || time.Duration(r.Minutes)*time.Minute < busyFor*9/10 || r.CpuPercent <= 0 {
+			continue
+		}
+		used := float64(r.Used) / (float64(r.Seconds) * 1000 * float64(r.CpuPercent) / 100)
+		if used < busyWell {
+			continue
+		}
+		found[about{kind: kindBusy, subject: r.Name, node: r.NodeID, project: r.ID}] = finding{
+			wrong: used >= busyFrom, staff: staffOnly,
+			summary: fmt.Sprintf("the project %s, whose customer is new, has used %d%% of its share of the processor for %d hours", r.Name, int(min(used, 1)*100), int(busyFor.Hours())),
+		}
 	}
 	return nil
 }

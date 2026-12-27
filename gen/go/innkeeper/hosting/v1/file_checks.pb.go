@@ -106,6 +106,8 @@ const (
 	FoundFileSign_FOUND_FILE_SIGN_CODE_IN_PICTURE FoundFileSign = 5
 	// It has the web server run pictures or other files as programs.
 	FoundFileSign_FOUND_FILE_SIGN_RUNS_PICTURES FoundFileSign = 6
+	// A page asks for a password or a card under the name of a bank or a well-known firm.
+	FoundFileSign_FOUND_FILE_SIGN_FALSE_PAGE FoundFileSign = 7
 )
 
 // Enum value maps for FoundFileSign.
@@ -118,6 +120,7 @@ var (
 		4: "FOUND_FILE_SIGN_KNOWN_SHELL",
 		5: "FOUND_FILE_SIGN_CODE_IN_PICTURE",
 		6: "FOUND_FILE_SIGN_RUNS_PICTURES",
+		7: "FOUND_FILE_SIGN_FALSE_PAGE",
 	}
 	FoundFileSign_value = map[string]int32{
 		"FOUND_FILE_SIGN_UNSPECIFIED":     0,
@@ -127,6 +130,7 @@ var (
 		"FOUND_FILE_SIGN_KNOWN_SHELL":     4,
 		"FOUND_FILE_SIGN_CODE_IN_PICTURE": 5,
 		"FOUND_FILE_SIGN_RUNS_PICTURES":   6,
+		"FOUND_FILE_SIGN_FALSE_PAGE":      7,
 	}
 )
 
@@ -1542,7 +1546,7 @@ const file_innkeeper_hosting_v1_file_checks_proto_rawDesc = "" +
 	"\x15FOUND_FILE_KIND_ADDED\x10\x02\x12 \n" +
 	"\x1cFOUND_FILE_KIND_OUT_OF_PLACE\x10\x03\x12\x1b\n" +
 	"\x17FOUND_FILE_KIND_HARMFUL\x10\x04\x12\x19\n" +
-	"\x15FOUND_FILE_KIND_VIRUS\x10\x05*\xfd\x01\n" +
+	"\x15FOUND_FILE_KIND_VIRUS\x10\x05*\x9d\x02\n" +
 	"\rFoundFileSign\x12\x1f\n" +
 	"\x1bFOUND_FILE_SIGN_UNSPECIFIED\x10\x00\x12 \n" +
 	"\x1cFOUND_FILE_SIGN_RUNS_REQUEST\x10\x01\x12\x1f\n" +
@@ -1550,7 +1554,8 @@ const file_innkeeper_hosting_v1_file_checks_proto_rawDesc = "" +
 	"\x1bFOUND_FILE_SIGN_HIDES_NAMES\x10\x03\x12\x1f\n" +
 	"\x1bFOUND_FILE_SIGN_KNOWN_SHELL\x10\x04\x12#\n" +
 	"\x1fFOUND_FILE_SIGN_CODE_IN_PICTURE\x10\x05\x12!\n" +
-	"\x1dFOUND_FILE_SIGN_RUNS_PICTURES\x10\x062\x81\n" +
+	"\x1dFOUND_FILE_SIGN_RUNS_PICTURES\x10\x06\x12\x1e\n" +
+	"\x1aFOUND_FILE_SIGN_FALSE_PAGE\x10\a2\x81\n" +
 	"\n" +
 	"\x10FileCheckService\x12z\n" +
 	"\fGetFileCheck\x12).innkeeper.hosting.v1.GetFileCheckRequest\x1a*.innkeeper.hosting.v1.GetFileCheckResponse\"\x13\xd2\xf3\x18\fhosting.read\x90\x02\x01\x12\x7f\n" +

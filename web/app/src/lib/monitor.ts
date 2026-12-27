@@ -96,6 +96,7 @@ const kinds: Record<AlertKind, string> = {
   [AlertKind.MAIL]: "Mail stopped",
   [AlertKind.MAIL_LIST]: "Address on a list",
   [AlertKind.FILES]: "Harmful files",
+  [AlertKind.BUSY]: "Busy newcomer",
 };
 
 /** What an alert is about, in a word or two. */

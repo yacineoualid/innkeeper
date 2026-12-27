@@ -28,6 +28,10 @@ const (
 	Ended Kind = "ended"
 )
 
+// NewFor is how long a customer from the shop is new (ADR-0052, decision 9): from the first
+// payment on, or from the last time that something was wrong.
+const NewFor = 30 * 24 * time.Hour
+
 // Set gives a project a reason to be suspended, or without a text takes the one of this kind
 // away, and writes that to the audit log. The project goes on once no reason is left. The
 // caller holds its lock, and lets its server know. By is nil for Innkeeper itself.
@@ -37,6 +41,10 @@ func Set(ctx context.Context, q *db.Queries, id uuid.UUID, kind Kind, reason str
 	if reason != "" {
 		action, details["reason"] = audit.ActionAccountSuspended, reason
 		err = q.SaveSuspension(ctx, db.SaveSuspensionParams{AccountID: id, Kind: string(kind), Now: now, By: by, Reason: reason})
+		if err == nil && kind == Staff {
+			// Whoever is new stays so for longer.
+			err = q.StaysNew(ctx, db.StaysNewParams{AccountID: id, Until: now.Add(NewFor)})
+		}
 	} else if _, err = q.DeleteSuspension(ctx, db.DeleteSuspensionParams{AccountID: id, Kind: string(kind)}); err == nil && kind == Ended {
 		err = q.ForgetEnded(ctx, id)
 	}

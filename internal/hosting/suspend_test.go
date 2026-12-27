@@ -252,3 +252,27 @@ func TestReasonsSideBySide(t *testing.T) {
 		t.Errorf("one more while a bill is not paid: %v", err)
 	}
 }
+
+// TestSuspendedStaysNew: a new customer with whom something was wrong is new for longer, and one
+// whom the host knows does not become new (ADR-0052, decision 9).
+func TestSuspendedStaysNew(t *testing.T) {
+	h := newHarness(t)
+	h.addNode("main", time.Second, "web")
+	known, newer := h.customer("Anna"), h.customer("Mallory")
+	h.exec("UPDATE organizations SET new_until = now() + interval '2 days' WHERE id = $1", newer)
+	for name, customer := range map[string]string{"bakery": known, "loans": newer} {
+		res, err := h.h.CreateAccount(h.owner, &hostingv1.CreateAccountRequest{Name: name, CustomerId: customer})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := h.h.SuspendAccount(h.owner, &hostingv1.SuspendAccountRequest{Id: res.GetAccount().GetId(), Reason: "It sends spam."}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for id, want := range map[string]bool{known: false, newer: true} {
+		org, err := h.st.Queries().GetCustomer(bg, uuid.MustParse(id))
+		if err != nil || (org.NewUntil != nil) != want || want && time.Until(*org.NewUntil) < suspend.NewFor-time.Hour {
+			t.Errorf("%s is new until %v, %v", org.Name, org.NewUntil, err)
+		}
+	}
+}

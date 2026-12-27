@@ -194,7 +194,7 @@ func (q *Queries) EndLook(ctx context.Context, arg EndLookParams) (uuid.UUID, er
 }
 
 const getCustomer = `-- name: GetCustomer :one
-SELECT id, name, kind, created_at, email_recovery FROM organizations WHERE id = $1 AND kind = 'customer'
+SELECT id, name, kind, created_at, email_recovery, new_until FROM organizations WHERE id = $1 AND kind = 'customer'
 `
 
 func (q *Queries) GetCustomer(ctx context.Context, id uuid.UUID) (Organization, error) {
@@ -206,6 +206,7 @@ func (q *Queries) GetCustomer(ctx context.Context, id uuid.UUID) (Organization, 
 		&i.Kind,
 		&i.CreatedAt,
 		&i.EmailRecovery,
+		&i.NewUntil,
 	)
 	return i, err
 }
@@ -494,7 +495,7 @@ func (q *Queries) LetGoOfRemovedProjects(ctx context.Context, id *uuid.UUID) err
 
 const listCustomers = `-- name: ListCustomers :many
 
-SELECT o.id, o.name, o.created_at,
+SELECT o.id, o.name, o.created_at, o.new_until,
     (SELECT count(*) FROM hosting_accounts a WHERE a.customer_id = o.id AND a.removed_at IS NULL)::integer AS projects,
     (SELECT count(*) FROM memberships m WHERE m.organization_id = o.id)::integer AS people,
     COALESCE((SELECT array_agg(u.name ORDER BY lower(u.name)) FROM memberships m JOIN users u ON u.id = m.user_id
@@ -508,6 +509,7 @@ type ListCustomersRow struct {
 	ID        uuid.UUID
 	Name      string
 	CreatedAt time.Time
+	NewUntil  *time.Time
 	Projects  int32
 	People    int32
 	Owners    []string
@@ -528,6 +530,7 @@ func (q *Queries) ListCustomers(ctx context.Context) ([]ListCustomersRow, error)
 			&i.ID,
 			&i.Name,
 			&i.CreatedAt,
+			&i.NewUntil,
 			&i.Projects,
 			&i.People,
 			&i.Owners,
@@ -677,8 +680,32 @@ func (q *Queries) ListLooks(ctx context.Context, arg ListLooksParams) ([]ListLoo
 	return items, nil
 }
 
+const liveProjectsOfCustomer = `-- name: LiveProjectsOfCustomer :many
+SELECT id FROM hosting_accounts WHERE customer_id = $1 AND removed_at IS NULL ORDER BY id
+`
+
+func (q *Queries) LiveProjectsOfCustomer(ctx context.Context, customerID *uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, liveProjectsOfCustomer, customerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockCustomer = `-- name: LockCustomer :one
-SELECT id, name, kind, created_at, email_recovery FROM organizations WHERE id = $1 AND kind = 'customer' FOR UPDATE
+SELECT id, name, kind, created_at, email_recovery, new_until FROM organizations WHERE id = $1 AND kind = 'customer' FOR UPDATE
 `
 
 func (q *Queries) LockCustomer(ctx context.Context, id uuid.UUID) (Organization, error) {
@@ -690,8 +717,72 @@ func (q *Queries) LockCustomer(ctx context.Context, id uuid.UUID) (Organization,
 		&i.Kind,
 		&i.CreatedAt,
 		&i.EmailRecovery,
+		&i.NewUntil,
 	)
 	return i, err
+}
+
+const lockGrownUp = `-- name: LockGrownUp :many
+SELECT id, name, kind, created_at, email_recovery, new_until FROM organizations WHERE new_until <= $1::timestamptz ORDER BY new_until, id LIMIT 100 FOR UPDATE SKIP LOCKED
+`
+
+// Those who have been here long enough.
+func (q *Queries) LockGrownUp(ctx context.Context, now time.Time) ([]Organization, error) {
+	rows, err := q.db.Query(ctx, lockGrownUp, now)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Organization{}
+	for rows.Next() {
+		var i Organization
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Kind,
+			&i.CreatedAt,
+			&i.EmailRecovery,
+			&i.NewUntil,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const newUntilOfProjects = `-- name: NewUntilOfProjects :many
+SELECT a.id, o.new_until::timestamptz AS new_until FROM hosting_accounts a JOIN organizations o ON o.id = a.customer_id
+WHERE a.id = ANY ($1::uuid[]) AND o.new_until IS NOT NULL
+`
+
+type NewUntilOfProjectsRow struct {
+	ID       uuid.UUID
+	NewUntil time.Time
+}
+
+// Until when the customers of projects are new, for those who are.
+func (q *Queries) NewUntilOfProjects(ctx context.Context, accountIds []uuid.UUID) ([]NewUntilOfProjectsRow, error) {
+	rows, err := q.db.Query(ctx, newUntilOfProjects, accountIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []NewUntilOfProjectsRow{}
+	for rows.Next() {
+		var i NewUntilOfProjectsRow
+		if err := rows.Scan(&i.ID, &i.NewUntil); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const openInvitationsOf = `-- name: OpenInvitationsOf :many
@@ -867,6 +958,21 @@ func (q *Queries) RevokeProjectInvitations(ctx context.Context, arg RevokeProjec
 	return err
 }
 
+const setCustomerNew = `-- name: SetCustomerNew :exec
+UPDATE organizations SET new_until = $1::timestamptz WHERE id = $2 AND kind = 'customer'
+`
+
+type SetCustomerNewParams struct {
+	Until *time.Time
+	ID    uuid.UUID
+}
+
+// Until when a customer is new; NULL for one that the host knows.
+func (q *Queries) SetCustomerNew(ctx context.Context, arg SetCustomerNewParams) error {
+	_, err := q.db.Exec(ctx, setCustomerNew, arg.Until, arg.ID)
+	return err
+}
+
 const setInvitationEmailed = `-- name: SetInvitationEmailed :exec
 UPDATE invitations SET emailed_at = COALESCE($1, emailed_at), email_problem = $2 WHERE id = $3
 `
@@ -894,6 +1000,22 @@ type SetProjectCustomerParams struct {
 
 func (q *Queries) SetProjectCustomer(ctx context.Context, arg SetProjectCustomerParams) error {
 	_, err := q.db.Exec(ctx, setProjectCustomer, arg.CustomerID, arg.Now, arg.ID)
+	return err
+}
+
+const staysNew = `-- name: StaysNew :exec
+UPDATE organizations o SET new_until = GREATEST(o.new_until, $1::timestamptz)
+FROM hosting_accounts a WHERE a.id = $2 AND o.id = a.customer_id AND o.new_until IS NOT NULL
+`
+
+type StaysNewParams struct {
+	Until     time.Time
+	AccountID uuid.UUID
+}
+
+// The customer of a project with which something was wrong is new for longer, if they still are.
+func (q *Queries) StaysNew(ctx context.Context, arg StaysNewParams) error {
+	_, err := q.db.Exec(ctx, staysNew, arg.Until, arg.AccountID)
 	return err
 }
 

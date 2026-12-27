@@ -151,6 +151,28 @@ func TestFileCheckWhen(t *testing.T) {
 	if got := who(); got != "" {
 		t.Errorf("after a restart: %q", got)
 	}
+	// Those of a new customer, every hour of the day (ADR-0052, decision 11).
+	objects := c.objects
+	c.objects = func(kind string) []*agentv1.DesiredObject {
+		all := objects(kind)
+		for i, o := range all {
+			all[i] = proto.CloneOf(o)
+			all[i].GetAccount().Closely = true
+		}
+		return all
+	}
+	at(6, 12)
+	c.look(t.Context(), "shop", "id")
+	*clock = clock.Add(lookClosely - time.Minute)
+	if got := who(); got != "" {
+		t.Errorf("closely, within the hour: %q", got)
+	}
+	*clock = clock.Add(time.Minute)
+	if got := who(); got != "shop" {
+		t.Errorf("closely, after an hour: %q", got)
+	}
+	c.look(t.Context(), "shop", "id")
+	c.objects = objects
 	// Somebody asks.
 	c.ask(t, &agentv1.AgentRequest{Body: &agentv1.AgentRequest_StartFileCheck{StartFileCheck: &agentv1.StartFileCheckRequest{Account: "shop"}}})
 	if got := who(); got != "shop" || who() != "" {

@@ -15,6 +15,7 @@ export interface ShopWords {
   closedText: string;
   staffOnly: string;
   nothing: string;
+  mailAtFirst: string;
   order: string;
   loading: string;
   once: (fee: string) => string;
@@ -142,6 +143,8 @@ export const shopWords: Record<Language, ShopWords> = {
     staffOnly:
       "The shop is closed, and only you see it, because you are signed in and may change sales. What you order here makes a real customer and a real bill.",
     nothing: "There is nothing on sale now.",
+    mailAtFirst:
+      "For the first 30 days, all mailboxes and programs of a new customer’s project together can write to 100 recipients an hour.",
     order: "Order",
     loading: "Loading…",
     once: (fee) => `and ${fee} once at the beginning`,
@@ -332,6 +335,8 @@ export const shopWords: Record<Language, ShopWords> = {
     staffOnly:
       "Der Shop ist geschlossen. Nur Sie sehen ihn, weil Sie angemeldet sind und den Verkauf ändern dürfen. Was Sie hier bestellen, ergibt einen echten Kunden und eine echte Rechnung.",
     nothing: "Gerade gibt es hier nichts zu kaufen.",
+    mailAtFirst:
+      "In den ersten 30 Tagen können alle Postfächer und Programme im Projekt eines neuen Kunden zusammen an 100 Empfänger pro Stunde schreiben.",
     order: "Bestellen",
     loading: "Wird geladen…",
     once: (fee) => `und ${fee} einmalig zu Beginn`,
@@ -577,6 +582,13 @@ const things: Record<Language, [LimitKind, string, string, string][]> = {
     [LimitKind.MEMORY, "Arbeitsspeicher", "Arbeitsspeicher", ""],
   ],
 };
+
+/** Whether a new customer can send less for a while than what the plan says (ADR-0052). */
+export function lessMailAtFirst(limits: Limit[]): boolean {
+  const of = (kind: LimitKind) => limits.find((l) => l.kind === kind);
+  const boxes = of(LimitKind.MAILBOXES);
+  return !!boxes && boxes.most !== 0n && (of(LimitKind.MAIL_RECIPIENTS)?.most ?? 101n) > 100n;
+}
 
 /** What hosting has, as a buyer wants to know it. What it has none of is left out. */
 export function whatIsIn(language: Language, limits: Limit[]): string[] {

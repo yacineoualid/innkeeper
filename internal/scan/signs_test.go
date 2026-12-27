@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestSigns(t *testing.T) {
@@ -49,7 +50,16 @@ func TestSigns(t *testing.T) {
 		{"in a function without a name", "a.php", `<?php $a = $_POST['a']; $f = function () use ($a) { eval($a); };`, []Sign{RunsRequest}},
 		{"brackets that end too often", "a.php", `<?php } } $a = $_POST['a']; } eval($a);`, []Sign{RunsRequest}},
 
+		{"a false page", "login/index.html", "<html><head><title>PayPal: Log&nbsp;in</title></head><form action=go.php><input name=email><input\n type=\"password\" name=p></form>", []Sign{FalsePage}},
+		{"a false page of a program", "a.php", `<?php session_start(); ?><title>Sparkasse Online-Banking</title><input name="pin">`, []Sign{FalsePage}},
+		{"a false page for a card", "a.htm", `<TITLE lang=de>DHL – Zoll bezahlen</TITLE><INPUT AUTOCOMPLETE='cc-number'>`, []Sign{FalsePage}},
+		{"a false page that runs what is sent", "a.php", `<title>Netflix</title><input type=password><?php eval($_POST['x']);`, []Sign{RunsRequest, FalsePage}},
+
 		// What people write.
+		{"a sign-in of one's own", "a.html", `<title>Anna's bakery: sign in</title><input type="password">`, nil},
+		{"a page about somebody", "a.html", `<title>How we take PayPal</title><p>Never enter your password elsewhere.</p><input type="search">`, nil},
+		{"a name beside the title", "a.html", `<title>Shop</title><p>Pay with PayPal</p><input type="password">`, nil},
+		{"a page in a text file", "a.txt", `<title>PayPal</title><input type="password">`, nil},
 		{"a check of what was decoded", "a.php", `<?php $bin = hex2bin($hex); assert($bin !== false); assert(is_string($bin)); assert(! is_bool($bin), 'it is good');`, nil},
 		{"a check of what was sent", "a.php", `<?php assert($_GET['a'] == 'b' && $_GET['c'] != 'd');`, nil},
 		{"the same name in two functions", "a.php", `<?php class A { function a() { $r = $_GET['r']; return $r; } function b($r) { $i = f(rawurldecode($r)); $c = $i[1]; $c($i[2]); } }`, nil},
@@ -100,6 +110,26 @@ func TestEmpty(t *testing.T) {
 	} {
 		if Empty([]byte(in)) != want {
 			t.Errorf("%q: %v", in, !want)
+		}
+	}
+}
+
+// TestFalsePageIsQuick: nobody can keep the look busy with one file.
+func TestFalsePageIsQuick(t *testing.T) {
+	for name, content := range map[string]string{
+		"titles":           strings.Repeat("<title", 700_000),
+		"titles and names": strings.Repeat("<title>paypa", 350_000),
+		"fields":           "<title>PayPal</title>" + strings.Repeat("<input ", 600_000),
+		"one long field":   "<title>PayPal</title><input " + strings.Repeat(`type = "`, 500_000),
+	} {
+		began := time.Now()
+		if got := Signs("a.html", []byte(content)); len(got) > 0 {
+			t.Errorf("%s: %v", name, got)
+		}
+		if took := time.Since(began); took > 5*time.Second {
+			t.Errorf("%s took %s", name, took)
+		} else {
+			t.Logf("%s: %s", name, took)
 		}
 	}
 }

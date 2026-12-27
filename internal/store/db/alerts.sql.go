@@ -13,10 +13,11 @@ import (
 )
 
 const alertAudiences = `-- name: AlertAudiences :many
-SELECT DISTINCT pa.customer_id
+SELECT DISTINCT c.id AS customer_id
 FROM alerts a
 LEFT JOIN sites s ON s.id = a.site_id
 LEFT JOIN project_audiences pa ON pa.account_id = COALESCE(a.account_id, s.account_id)
+LEFT JOIN organizations c ON c.id = pa.customer_id AND a.staff <> 'only'
 WHERE a.ended_at IS NULL OR NOT a.end_told
 `
 
@@ -42,7 +43,7 @@ func (q *Queries) AlertAudiences(ctx context.Context) ([]*uuid.UUID, error) {
 }
 
 const alertsToTell = `-- name: AlertsToTell :many
-SELECT a.id, a.kind, a.subject, a.node_id, a.site_id, a.grave, a.summary, a.began_at, a.ended_at, a.told_at, a.told_grave, a.end_told, a.account_id, n.name AS server, s.name AS site, p.id AS project_id, p.name AS project, (
+SELECT a.id, a.kind, a.subject, a.node_id, a.site_id, a.grave, a.summary, a.began_at, a.ended_at, a.told_at, a.told_grave, a.end_told, a.account_id, a.staff, n.name AS server, s.name AS site, p.id AS project_id, p.name AS project, (
         SELECT count(*) FROM alerts o
         WHERE o.kind = a.kind AND o.subject = a.subject AND o.node_id = a.node_id AND o.id <> a.id
             AND o.told_at > $1::timestamptz
@@ -52,7 +53,7 @@ JOIN nodes n ON n.id = a.node_id
 LEFT JOIN sites s ON s.id = a.site_id
 LEFT JOIN hosting_accounts p ON p.id = COALESCE(a.account_id, s.account_id)
 LEFT JOIN project_audiences pa ON pa.account_id = p.id
-WHERE (a.ended_at IS NULL OR NOT a.end_told) AND pa.customer_id IS NOT DISTINCT FROM $2::uuid
+WHERE (a.ended_at IS NULL OR NOT a.end_told) AND CASE WHEN a.staff <> 'only' THEN pa.customer_id END IS NOT DISTINCT FROM $2::uuid
 ORDER BY a.grave DESC, a.began_at, a.id
 `
 
@@ -75,6 +76,7 @@ type AlertsToTellRow struct {
 	ToldGrave bool
 	EndTold   bool
 	AccountID *uuid.UUID
+	Staff     string
 	Server    string
 	Site      *string
 	ProjectID *uuid.UUID
@@ -108,6 +110,7 @@ func (q *Queries) AlertsToTell(ctx context.Context, arg AlertsToTellParams) ([]A
 			&i.ToldGrave,
 			&i.EndTold,
 			&i.AccountID,
+			&i.Staff,
 			&i.Server,
 			&i.Site,
 			&i.ProjectID,
@@ -125,8 +128,8 @@ func (q *Queries) AlertsToTell(ctx context.Context, arg AlertsToTellParams) ([]A
 }
 
 const beginAlert = `-- name: BeginAlert :exec
-INSERT INTO alerts (kind, subject, node_id, site_id, account_id, grave, summary, began_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+INSERT INTO alerts (kind, subject, node_id, site_id, account_id, grave, summary, began_at, staff)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
 ON CONFLICT DO NOTHING
 `
 
@@ -139,6 +142,7 @@ type BeginAlertParams struct {
 	Grave     bool
 	Summary   string
 	Now       time.Time
+	Staff     string
 }
 
 func (q *Queries) BeginAlert(ctx context.Context, arg BeginAlertParams) error {
@@ -151,22 +155,77 @@ func (q *Queries) BeginAlert(ctx context.Context, arg BeginAlertParams) error {
 		arg.Grave,
 		arg.Summary,
 		arg.Now,
+		arg.Staff,
 	)
 	return err
 }
 
+const busyNewcomers = `-- name: BusyNewcomers :many
+SELECT a.id, a.name, a.node_id, a.cpu_percent, sum(m.cpu)::bigint AS used, sum(m.seconds)::bigint AS seconds, count(*)::integer AS minutes
+FROM hosting_accounts a JOIN organizations o ON o.id = a.customer_id AND o.new_until IS NOT NULL
+JOIN project_samples m ON m.account_id = a.id AND m.minutes = 1 AND m.at >= $1::timestamptz
+WHERE a.removed_at IS NULL AND a.suspended_at IS NULL
+GROUP BY a.id
+`
+
+type BusyNewcomersRow struct {
+	ID         uuid.UUID
+	Name       string
+	NodeID     uuid.UUID
+	CpuPercent int32
+	Used       int64
+	Seconds    int64
+	Minutes    int32
+}
+
+// The projects of new customers, with how much of their share of the processor they used since a
+// time, in milliseconds of what they may, and for how many minutes that is known.
+func (q *Queries) BusyNewcomers(ctx context.Context, since time.Time) ([]BusyNewcomersRow, error) {
+	rows, err := q.db.Query(ctx, busyNewcomers, since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []BusyNewcomersRow{}
+	for rows.Next() {
+		var i BusyNewcomersRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.NodeID,
+			&i.CpuPercent,
+			&i.Used,
+			&i.Seconds,
+			&i.Minutes,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const changeAlert = `-- name: ChangeAlert :exec
-UPDATE alerts SET grave = $1, summary = $2 WHERE id = $3
+UPDATE alerts SET grave = $1, summary = $2, staff = $3 WHERE id = $4
 `
 
 type ChangeAlertParams struct {
 	Grave   bool
 	Summary string
+	Staff   string
 	ID      uuid.UUID
 }
 
 func (q *Queries) ChangeAlert(ctx context.Context, arg ChangeAlertParams) error {
-	_, err := q.db.Exec(ctx, changeAlert, arg.Grave, arg.Summary, arg.ID)
+	_, err := q.db.Exec(ctx, changeAlert,
+		arg.Grave,
+		arg.Summary,
+		arg.Staff,
+		arg.ID,
+	)
 	return err
 }
 
@@ -238,7 +297,7 @@ LEFT JOIN sites s ON s.id = a.site_id
 LEFT JOIN hosting_accounts p ON p.id = COALESCE(a.account_id, s.account_id)
 WHERE (a.ended_at IS NULL OR a.ended_at >= $1::timestamptz)
     AND ($2::uuid IS NULL OR p.id = $2)
-    AND ($3::boolean OR p.id IS NOT NULL)
+    AND ($3::boolean OR p.id IS NOT NULL AND a.staff <> 'only')
 ORDER BY a.ended_at DESC NULLS FIRST, a.grave DESC, a.began_at DESC, a.id
 LIMIT 500
 `
@@ -434,7 +493,7 @@ func (q *Queries) ListSiteChecks(ctx context.Context) ([]ListSiteChecksRow, erro
 }
 
 const lockAlerts = `-- name: LockAlerts :many
-SELECT id, kind, subject, node_id, site_id, grave, summary, began_at, ended_at, told_at, told_grave, end_told, account_id FROM alerts WHERE ended_at IS NULL ORDER BY began_at, id FOR UPDATE
+SELECT id, kind, subject, node_id, site_id, grave, summary, began_at, ended_at, told_at, told_grave, end_told, account_id, staff FROM alerts WHERE ended_at IS NULL ORDER BY began_at, id FOR UPDATE
 `
 
 // What is wrong as far as is known.
@@ -461,6 +520,7 @@ func (q *Queries) LockAlerts(ctx context.Context) ([]Alert, error) {
 			&i.ToldGrave,
 			&i.EndTold,
 			&i.AccountID,
+			&i.Staff,
 		); err != nil {
 			return nil, err
 		}

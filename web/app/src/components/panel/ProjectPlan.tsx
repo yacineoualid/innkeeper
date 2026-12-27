@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { useQuery } from "@connectrpc/connect-query";
 import {
   type Account,
@@ -11,6 +12,7 @@ import {
 import { Card, Meter, Notice } from "@innkeeper/ui";
 import { Link } from "@tanstack/react-router";
 import { errorMessage } from "../../lib/errors.ts";
+import { formatDate } from "../../lib/format.ts";
 import { formatSize, measuredEvery, moment } from "../../lib/monitor.ts";
 import { describeLimit, describeReached, limitInfo, limitName } from "../../lib/plans.ts";
 import { extrasText } from "../../lib/sales.ts";
@@ -33,6 +35,7 @@ export function ProjectPlan({ project }: { project: Account }) {
   // What nobody counts, or may not be there at all, in a few words.
   const others = limited.filter((l) => !counted.includes(l));
   const extras = limits?.limits.filter((l) => l.extra > 0n) ?? [];
+  const less = limits?.limits.filter((l) => l.less) ?? [];
   const reached = describeReached(limits?.reached);
   return (
     <Card
@@ -71,6 +74,7 @@ export function ProjectPlan({ project }: { project: Account }) {
               })}
             </dl>
           )}
+          {limits.newUntil && <AtFirst until={limits.newUntil} less={less} />}
           {extras.length > 0 && (
             <p className="text-sm">
               Extras are in it: {extrasText(extras.map((l) => ({ ...l, most: l.extra })))}.
@@ -97,6 +101,22 @@ export function ProjectPlan({ project }: { project: Account }) {
         </div>
       )}
     </Card>
+  );
+}
+
+/** What is less for the project of a new customer, and until when (ADR-0052). */
+function AtFirst({ until, less }: { until: Timestamp; less: ProjectLimit[] }) {
+  const later = less.map((l) => {
+    const info = limitInfo(l.kind);
+    return info && `${limitName(info)}: ${describeLimit({ kind: l.kind, most: l.later })}`;
+  });
+  return (
+    <Notice tone="info">
+      Until {formatDate(until)}, this project’s mailboxes and programs can write to 100 recipients
+      an hour together, and its programs send mail through this server’s mail server only. It is so
+      for every new customer, as those who send spam come and go quickly.
+      {later.length > 0 && <> Afterwards: {later.filter(Boolean).join("; ")}.</>}
+    </Notice>
   );
 }
 

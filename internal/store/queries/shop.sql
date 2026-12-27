@@ -142,7 +142,7 @@ SELECT EXISTS (
 
 -- name: InsertOrderedCustomer :one
 -- A customer whose ID was made up when they ordered. No row if another one has the name.
-INSERT INTO organizations (id, name, kind, created_at) VALUES (@id, @name, 'customer', @now) ON CONFLICT DO NOTHING RETURNING *;
+INSERT INTO organizations (id, name, kind, created_at, new_until) VALUES (@id, @name, 'customer', @now, @new_until::timestamptz) ON CONFLICT DO NOTHING RETURNING *;
 
 -- name: InsertOrderedAgreement :exec
 INSERT INTO agreements (version_id, customer_id, customer_name, user_name, user_email, agreed_at, ip)
