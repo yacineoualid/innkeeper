@@ -1,0 +1,46 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.domain.v1;
+
+// DomainQuestion is something that an ending asks of a holder besides who and where they are.
+enum DomainQuestion {
+  DOMAIN_QUESTION_UNSPECIFIED = 0;
+  // What ties them to the United States: "C11" for a citizen, "C12" for somebody who lives there
+  // for good, "C21" for a firm or organization from there.
+  DOMAIN_QUESTION_US_NEXUS = 1;
+  // What the domain is for: "P1" business, "P2" a club or a church, "P3" somebody's own, "P4"
+  // education, "P5" the government.
+  DOMAIN_QUESTION_US_PURPOSE = 2;
+  // For somebody who does not live in the EU, Iceland, Liechtenstein or Norway: the country there
+  // of which they are a citizen, such as "FR".
+  DOMAIN_QUESTION_EU_CITIZENSHIP = 3;
+}
+
+// DomainAnswer is what a holder says to it.
+message DomainAnswer {
+  DomainQuestion question = 1;
+  string value = 2;
+}
+
+// Holder is whose a domain is. The registry learns all of it.
+message Holder {
+  string first_name = 1;
+  string last_name = 2;
+  // Empty for a person.
+  string firm = 3;
+  // With the number of the house.
+  string street = 4;
+  string postcode = 5;
+  string city = 6;
+  // The state or province, in countries that have them in their addresses.
+  string region = 7;
+  // Of two letters, such as "DE".
+  string country = 8;
+  // The registrar writes there, and wants an answer to the first email.
+  string email = 9;
+  // With the code of the country, such as "+49 30 1234567".
+  string phone = 10;
+  repeated DomainAnswer answers = 11;
+}

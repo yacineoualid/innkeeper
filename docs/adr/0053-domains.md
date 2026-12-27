@@ -58,19 +58,19 @@ Read in their references, and not tried yet: that needs an account for trying ou
 
 ### Finding one
 
-10. **One field** in the shop and in the panel. It shows the name with the endings that the host put first, what each costs, and whether it is free. Whoever enters an ending sees that one on top.
+10. **One field** in the shop and in the panel. It shows the name with the endings that the host put first, what each costs, and whether it is free. Whoever enters an ending sees that one on top. (While building it: names have letters from a to z, digits and hyphens. Others, such as *ü*, are written as *ue*, and the page says so. Each registry wants something else for such names, so they come later.)
 11. **Nobody hears what people look for**, but for the registrar who is asked. Innkeeper writes no searched name down, neither in the database nor in the log. Many believe that names are bought away from under them, and here nobody could.
-12. **Each network has a limit**, as each search costs questions at the registrar. The answers are kept for a minute.
+12. **Each network has a limit**, as each search costs questions at the registrar. The answers are kept for a minute. (While building it: 30 at once, and then one every five seconds. All together can ask twice a second, as registrars close the account of whoever asks too often.)
 13. **Names that cost more** than others of their ending (*premium*) are shown as that, and are not sold. Their price differs from name to name and from year to year. The host can register one by hand, and take it over (27).
 
 ### Ordering
 
 14. **The domain is a part of the same order** as the hosting: one page, one payment, one bill with two lines. A customer orders more in the panel, for one of their projects, or to lead elsewhere. The shop sells no domain without hosting to strangers (Q6).
-15. **Who orders is the holder**, with name, address, email and a telephone number, which registries want. Somebody else can be entered. What an ending asks besides is a question on the same page.
-16. **It is registered once the order is accepted**, and not before. Orders with something strange about them [wait](0052-strangers.md), as a domain cannot be given back. So does one whose money is on its way, if the host wants that for sites.
-17. **First written down, then asked, then looked at.** If an answer is missing, Innkeeper looks whether the domain is in the host's account, and never asks for it a second time without that.
-18. **If somebody else was faster**, the money for the domain goes back by itself, with an email that says so. The site is there all the same, at its other address.
-19. **The DNS is there first.** Some registries look whether the name servers answer before they give out a domain. So the zone is made, then the domain is registered, and then come the records of the site and of mail, and the certificate. The zone is signed, and its key goes to the registry, where the registrar takes it. If it does not, the domain works all the same, and the page says that it is not protected. (In [ADR-0036](0036-dns.md), Q3, new domains are not signed by themselves, as nobody would think of the registrar when they leave. Here Innkeeper does.) Nobody has to show that the domain is theirs: that it was registered here is the proof.
+15. **Who orders is the holder**, with name, address, email and a telephone number, which registries want. Somebody else can be entered. What an ending asks besides is a question on the same page. (While building it: the contract about a domain is between its holder and the registrar. [Openprovider](https://openprovider.help/books/quick-start/page/obligations-for-resellers) and [OpenSRS](https://opensrs.com/contract/) want each holder to agree to theirs, and in many countries the registry has terms, too. So there is a tick for that, with the links, and the order keeps it with the domain, the holder and the day. The page says who the registrar is, and links to [ICANN's page](https://www.icann.org/resources/pages/benefits-2013-09-16-en) on the rights of holders.)
+16. **It is registered once the order is accepted**, and not before. Orders with something strange about them [wait](0052-strangers.md), as a domain cannot be given back. So does one whose money is on its way, if the host wants that for sites. (While building it: customers who order in the panel have it at once, and pay the bill like any other. As each domain costs the host something right away, nobody can have more than three whose first bill is not paid.)
+17. **First written down, then asked, then looked at.** If an answer is missing, Innkeeper looks whether the domain is in the host's account, and never asks for it a second time without that. (While building it: it looks before the first time, too. So a domain is not registered twice either if the database was put back from a backup.)
+18. **If somebody else was faster**, the money for the domain goes back by itself, with an email that says so. The site is there all the same, at its other address. (While building it: if another bill of theirs is open, the money pays that first, as with a withdrawal.)
+19. **The DNS is there first.** Some registries look whether the name servers answer before they give out a domain. So the zone is made, then the domain is registered, and then come the records of the site and of mail, and the certificate. The zone is signed, and its key goes to the registry, where the registrar takes it. If it does not, the domain works all the same, and the page says that it is not protected. (In [ADR-0036](0036-dns.md), Q3, new domains are not signed by themselves, as nobody would think of the registrar when they leave. Here Innkeeper does.) Nobody has to show that the domain is theirs: that it was registered here is the proof. (While building it: somebody else may have entered the name here before, for a site or its DNS, without having the domain. That does not stand in the way, as the registry knows that nobody has it. Once it is registered, their entries go, and they hear of it. Only if they have mail for it, or if the host has it in a project of their own, has the host to look first.)
 
 ### Having one
 
@@ -124,7 +124,7 @@ Read in their references, and not tried yet: that needs an account for trying ou
 1. This design.
 2. **The registrars**: the interface, both clients, the made-up ones, and connecting an account.
 3. **Endings and their prices**, with the rule and the list.
-4. **A domain for a customer**: finding one, ordering it in the panel, the holder, registering, its DNS and its key.
+4. **A domain for a customer**: finding one, ordering it, the holder, registering, its DNS and its key. First what the control plane does, and then its pages in the panel and the console.
 5. **In the shop**, with the hosting.
 6. **Having one**: the page *Domains*, name servers, the holder and their proof, the lock, moving away.
 7. **Renewing**, running out, getting back, ending, withdrawing.

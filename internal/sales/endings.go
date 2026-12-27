@@ -70,3 +70,7 @@ func PriceEnding(ctx context.Context, q *db.Queries, product uuid.UUID, currency
 	}
 	return setPrices(ctx, q, product, want, now)
 }
+
+// DomainName is what bills and lists call a domain that somebody has. It is the same word in
+// every language that there is, and the queries for bills write it, too.
+func DomainName(name string) string { return "Domain " + name }

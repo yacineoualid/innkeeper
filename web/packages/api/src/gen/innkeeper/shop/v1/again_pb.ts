@@ -11,6 +11,8 @@ import { file_innkeeper_billing_v1_ways } from "../../billing/v1/ways_pb";
 import { file_innkeeper_options_v1_options } from "../../options/v1/options_pb";
 import type { Money } from "../../sales/v1/money_pb";
 import { file_innkeeper_sales_v1_money } from "../../sales/v1/money_pb";
+import type { DomainWish, FoundDomains } from "./domains_pb";
+import { file_innkeeper_shop_v1_domains } from "./domains_pb";
 import type { Consent, QuoteResponse, ReadShopfrontResponse, SiteBegins } from "./shop_pb";
 import { file_innkeeper_shop_v1_shop } from "./shop_pb";
 import type { Message } from "@bufbuild/protobuf";
@@ -19,7 +21,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file innkeeper/shop/v1/again.proto.
  */
 export const file_innkeeper_shop_v1_again: GenFile = /*@__PURE__*/
-  fileDesc("Ch1pbm5rZWVwZXIvc2hvcC92MS9hZ2Fpbi5wcm90bxIRaW5ua2VlcGVyLnNob3AudjEiLQoQTGlzdEdvb2RzUmVxdWVzdBIZCgtjdXN0b21lcl9pZBgBIAEoCUIEmPQYDSJcChFMaXN0R29vZHNSZXNwb25zZRI2CgRzaG9wGAEgASgLMiguaW5ua2VlcGVyLnNob3AudjEuUmVhZFNob3Bmcm9udFJlc3BvbnNlEg8KB3Byb2JsZW0YAiABKAkiVwoRUXVvdGVBZ2FpblJlcXVlc3QSGQoLY3VzdG9tZXJfaWQYASABKAlCBJj0GA0SFgoIcHJpY2VfaWQYAiABKAlCBJj0GAsSDwoHdm91Y2hlchgDIAEoCSJtChJRdW90ZUFnYWluUmVzcG9uc2USLwoFcXVvdGUYASABKAsyIC5pbm5rZWVwZXIuc2hvcC52MS5RdW90ZVJlc3BvbnNlEiYKA3dheRgCIAEoCzIZLmlubmtlZXBlci5iaWxsaW5nLnYxLldheSKKAgoRT3JkZXJBZ2FpblJlcXVlc3QSGQoLY3VzdG9tZXJfaWQYASABKAlCBJj0GA0SCwoDa2V5GAIgASgJEhYKCHByaWNlX2lkGAMgASgJQgSY9BgLEg8KB3ZvdWNoZXIYBCABKAkSKAoFZ3Jvc3MYBSABKAsyGS5pbm5rZWVwZXIuc2FsZXMudjEuTW9uZXkSDQoFZmFjdHMYBiADKAkSLAoIY29uc2VudHMYByADKAsyGi5pbm5rZWVwZXIuc2hvcC52MS5Db25zZW50Ei0KBmJlZ2lucxgIIAEoDjIdLmlubmtlZXBlci5zaG9wLnYxLlNpdGVCZWdpbnMSDgoGZG9tYWluGAkgASgJIlcKEk9yZGVyQWdhaW5SZXNwb25zZRINCgV0b2tlbhgBIAEoCRIOCgZudW1iZXIYAiABKAkSEgoKaW52b2ljZV9pZBgDIAEoCRIOCgZwYXlpbmcYBCABKAgy2wIKDEFnYWluU2VydmljZRJtCglMaXN0R29vZHMSIy5pbm5rZWVwZXIuc2hvcC52MS5MaXN0R29vZHNSZXF1ZXN0GiQuaW5ua2VlcGVyLnNob3AudjEuTGlzdEdvb2RzUmVzcG9uc2UiFZACAdLzGA5iaWxsaW5nLm1hbmFnZRJtCgpRdW90ZUFnYWluEiQuaW5ua2VlcGVyLnNob3AudjEuUXVvdGVBZ2FpblJlcXVlc3QaJS5pbm5rZWVwZXIuc2hvcC52MS5RdW90ZUFnYWluUmVzcG9uc2UiEtLzGA5iaWxsaW5nLm1hbmFnZRJtCgpPcmRlckFnYWluEiQuaW5ua2VlcGVyLnNob3AudjEuT3JkZXJBZ2FpblJlcXVlc3QaJS5pbm5rZWVwZXIuc2hvcC52MS5PcmRlckFnYWluUmVzcG9uc2UiEtLzGA5iaWxsaW5nLm1hbmFnZULMAQoVY29tLmlubmtlZXBlci5zaG9wLnYxQgpBZ2FpblByb3RvUAFaQWdpdGh1Yi5jb20veWFjaW5lb3VhbGlkL2lubmtlZXBlci9nZW4vZ28vaW5ua2VlcGVyL3Nob3AvdjE7c2hvcHYxogIDSVNYqgIRSW5ua2VlcGVyLlNob3AuVjHKAhFJbm5rZWVwZXJcU2hvcFxWMeICHUlubmtlZXBlclxTaG9wXFYxXEdQQk1ldGFkYXRh6gITSW5ua2VlcGVyOjpTaG9wOjpWMWIGcHJvdG8z", [file_innkeeper_billing_v1_ways, file_innkeeper_options_v1_options, file_innkeeper_sales_v1_money, file_innkeeper_shop_v1_shop]);
+  fileDesc("Ch1pbm5rZWVwZXIvc2hvcC92MS9hZ2Fpbi5wcm90bxIRaW5ua2VlcGVyLnNob3AudjEiLQoQTGlzdEdvb2RzUmVxdWVzdBIZCgtjdXN0b21lcl9pZBgBIAEoCUIEmPQYDSJcChFMaXN0R29vZHNSZXNwb25zZRI2CgRzaG9wGAEgASgLMiguaW5ua2VlcGVyLnNob3AudjEuUmVhZFNob3Bmcm9udFJlc3BvbnNlEg8KB3Byb2JsZW0YAiABKAkiSwoSRmluZERvbWFpbnNSZXF1ZXN0EhkKC2N1c3RvbWVyX2lkGAEgASgJQgSY9BgNEgwKBHRleHQYAiABKAkSDAoEcGFnZRgDIAEoDSJFChNGaW5kRG9tYWluc1Jlc3BvbnNlEi4KBWZvdW5kGAEgASgLMh8uaW5ua2VlcGVyLnNob3AudjEuRm91bmREb21haW5zIoQBChFRdW90ZUFnYWluUmVxdWVzdBIZCgtjdXN0b21lcl9pZBgBIAEoCUIEmPQYDRIWCghwcmljZV9pZBgCIAEoCUIEmPQYCxIPCgd2b3VjaGVyGAMgASgJEisKBHdpc2gYBCABKAsyHS5pbm5rZWVwZXIuc2hvcC52MS5Eb21haW5XaXNoIm0KElF1b3RlQWdhaW5SZXNwb25zZRIvCgVxdW90ZRgBIAEoCzIgLmlubmtlZXBlci5zaG9wLnYxLlF1b3RlUmVzcG9uc2USJgoDd2F5GAIgASgLMhkuaW5ua2VlcGVyLmJpbGxpbmcudjEuV2F5IrcCChFPcmRlckFnYWluUmVxdWVzdBIZCgtjdXN0b21lcl9pZBgBIAEoCUIEmPQYDRILCgNrZXkYAiABKAkSFgoIcHJpY2VfaWQYAyABKAlCBJj0GAsSDwoHdm91Y2hlchgEIAEoCRIoCgVncm9zcxgFIAEoCzIZLmlubmtlZXBlci5zYWxlcy52MS5Nb25leRINCgVmYWN0cxgGIAMoCRIsCghjb25zZW50cxgHIAMoCzIaLmlubmtlZXBlci5zaG9wLnYxLkNvbnNlbnQSLQoGYmVnaW5zGAggASgOMh0uaW5ua2VlcGVyLnNob3AudjEuU2l0ZUJlZ2lucxIOCgZkb21haW4YCSABKAkSKwoEd2lzaBgKIAEoCzIdLmlubmtlZXBlci5zaG9wLnYxLkRvbWFpbldpc2giVwoST3JkZXJBZ2FpblJlc3BvbnNlEg0KBXRva2VuGAEgASgJEg4KBm51bWJlchgCIAEoCRISCgppbnZvaWNlX2lkGAMgASgJEg4KBnBheWluZxgEIAEoCDLQAwoMQWdhaW5TZXJ2aWNlEm0KCUxpc3RHb29kcxIjLmlubmtlZXBlci5zaG9wLnYxLkxpc3RHb29kc1JlcXVlc3QaJC5pbm5rZWVwZXIuc2hvcC52MS5MaXN0R29vZHNSZXNwb25zZSIVkAIB0vMYDmJpbGxpbmcubWFuYWdlEnMKC0ZpbmREb21haW5zEiUuaW5ua2VlcGVyLnNob3AudjEuRmluZERvbWFpbnNSZXF1ZXN0GiYuaW5ua2VlcGVyLnNob3AudjEuRmluZERvbWFpbnNSZXNwb25zZSIVkAIB0vMYDmJpbGxpbmcubWFuYWdlEm0KClF1b3RlQWdhaW4SJC5pbm5rZWVwZXIuc2hvcC52MS5RdW90ZUFnYWluUmVxdWVzdBolLmlubmtlZXBlci5zaG9wLnYxLlF1b3RlQWdhaW5SZXNwb25zZSIS0vMYDmJpbGxpbmcubWFuYWdlEm0KCk9yZGVyQWdhaW4SJC5pbm5rZWVwZXIuc2hvcC52MS5PcmRlckFnYWluUmVxdWVzdBolLmlubmtlZXBlci5zaG9wLnYxLk9yZGVyQWdhaW5SZXNwb25zZSIS0vMYDmJpbGxpbmcubWFuYWdlQswBChVjb20uaW5ua2VlcGVyLnNob3AudjFCCkFnYWluUHJvdG9QAVpBZ2l0aHViLmNvbS95YWNpbmVvdWFsaWQvaW5ua2VlcGVyL2dlbi9nby9pbm5rZWVwZXIvc2hvcC92MTtzaG9wdjGiAgNJU1iqAhFJbm5rZWVwZXIuU2hvcC5WMcoCEUlubmtlZXBlclxTaG9wXFYx4gIdSW5ua2VlcGVyXFNob3BcVjFcR1BCTWV0YWRhdGHqAhNJbm5rZWVwZXI6OlNob3A6OlYxYgZwcm90bzM", [file_innkeeper_billing_v1_ways, file_innkeeper_options_v1_options, file_innkeeper_sales_v1_money, file_innkeeper_shop_v1_domains, file_innkeeper_shop_v1_shop]);
 
 /**
  * @generated from message innkeeper.shop.v1.ListGoodsRequest
@@ -65,6 +67,54 @@ export const ListGoodsResponseSchema: GenMessage<ListGoodsResponse> = /*@__PURE_
   messageDesc(file_innkeeper_shop_v1_again, 1);
 
 /**
+ * @generated from message innkeeper.shop.v1.FindDomainsRequest
+ */
+export type FindDomainsRequest = Message<"innkeeper.shop.v1.FindDomainsRequest"> & {
+  /**
+   * @generated from field: string customer_id = 1;
+   */
+  customerId: string;
+
+  /**
+   * As somebody enters it: "tulips", "tulips.com", "https://www.tulips.com/".
+   *
+   * @generated from field: string text = 2;
+   */
+  text: string;
+
+  /**
+   * 0 for the first one.
+   *
+   * @generated from field: uint32 page = 3;
+   */
+  page: number;
+};
+
+/**
+ * Describes the message innkeeper.shop.v1.FindDomainsRequest.
+ * Use `create(FindDomainsRequestSchema)` to create a new message.
+ */
+export const FindDomainsRequestSchema: GenMessage<FindDomainsRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_shop_v1_again, 2);
+
+/**
+ * @generated from message innkeeper.shop.v1.FindDomainsResponse
+ */
+export type FindDomainsResponse = Message<"innkeeper.shop.v1.FindDomainsResponse"> & {
+  /**
+   * @generated from field: innkeeper.shop.v1.FoundDomains found = 1;
+   */
+  found?: FoundDomains | undefined;
+};
+
+/**
+ * Describes the message innkeeper.shop.v1.FindDomainsResponse.
+ * Use `create(FindDomainsResponseSchema)` to create a new message.
+ */
+export const FindDomainsResponseSchema: GenMessage<FindDomainsResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_shop_v1_again, 3);
+
+/**
  * @generated from message innkeeper.shop.v1.QuoteAgainRequest
  */
 export type QuoteAgainRequest = Message<"innkeeper.shop.v1.QuoteAgainRequest"> & {
@@ -82,6 +132,13 @@ export type QuoteAgainRequest = Message<"innkeeper.shop.v1.QuoteAgainRequest"> &
    * @generated from field: string voucher = 3;
    */
   voucher: string;
+
+  /**
+   * For a domain: its name. The rest is for the order.
+   *
+   * @generated from field: innkeeper.shop.v1.DomainWish wish = 4;
+   */
+  wish?: DomainWish | undefined;
 };
 
 /**
@@ -89,7 +146,7 @@ export type QuoteAgainRequest = Message<"innkeeper.shop.v1.QuoteAgainRequest"> &
  * Use `create(QuoteAgainRequestSchema)` to create a new message.
  */
 export const QuoteAgainRequestSchema: GenMessage<QuoteAgainRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_shop_v1_again, 2);
+  messageDesc(file_innkeeper_shop_v1_again, 4);
 
 /**
  * @generated from message innkeeper.shop.v1.QuoteAgainResponse
@@ -113,7 +170,7 @@ export type QuoteAgainResponse = Message<"innkeeper.shop.v1.QuoteAgainResponse">
  * Use `create(QuoteAgainResponseSchema)` to create a new message.
  */
 export const QuoteAgainResponseSchema: GenMessage<QuoteAgainResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_shop_v1_again, 3);
+  messageDesc(file_innkeeper_shop_v1_again, 5);
 
 /**
  * @generated from message innkeeper.shop.v1.OrderAgainRequest
@@ -171,6 +228,13 @@ export type OrderAgainRequest = Message<"innkeeper.shop.v1.OrderAgainRequest"> &
    * @generated from field: string domain = 9;
    */
   domain: string;
+
+  /**
+   * The domain that they order.
+   *
+   * @generated from field: innkeeper.shop.v1.DomainWish wish = 10;
+   */
+  wish?: DomainWish | undefined;
 };
 
 /**
@@ -178,7 +242,7 @@ export type OrderAgainRequest = Message<"innkeeper.shop.v1.OrderAgainRequest"> &
  * Use `create(OrderAgainRequestSchema)` to create a new message.
  */
 export const OrderAgainRequestSchema: GenMessage<OrderAgainRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_shop_v1_again, 4);
+  messageDesc(file_innkeeper_shop_v1_again, 6);
 
 /**
  * @generated from message innkeeper.shop.v1.OrderAgainResponse
@@ -214,7 +278,7 @@ export type OrderAgainResponse = Message<"innkeeper.shop.v1.OrderAgainResponse">
  * Use `create(OrderAgainResponseSchema)` to create a new message.
  */
 export const OrderAgainResponseSchema: GenMessage<OrderAgainResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_shop_v1_again, 5);
+  messageDesc(file_innkeeper_shop_v1_again, 7);
 
 /**
  * AgainService is where customers order something more, in the panel (ADR-0051, decision 33). It
@@ -233,6 +297,17 @@ export const AgainService: GenService<{
     methodKind: "unary";
     input: typeof ListGoodsRequestSchema;
     output: typeof ListGoodsResponseSchema;
+  },
+  /**
+   * FindDomains says whether a name is free, with the endings that are on sale. Nobody writes
+   * down what was looked for. ResourceExhausted if somebody looks for very many.
+   *
+   * @generated from rpc innkeeper.shop.v1.AgainService.FindDomains
+   */
+  findDomains: {
+    methodKind: "unary";
+    input: typeof FindDomainsRequestSchema;
+    output: typeof FindDomainsResponseSchema;
   },
   /**
    * QuoteAgain says what it would cost, and what has to stand next to the button.

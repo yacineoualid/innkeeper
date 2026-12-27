@@ -226,6 +226,35 @@ func (q *Queries) NoteRegistrarProblem(ctx context.Context, arg NoteRegistrarPro
 	return result.RowsAffected(), nil
 }
 
+const registrarOfDomain = `-- name: RegistrarOfDomain :one
+SELECT id, seller_id, kind, account_id, account_name, trial, username, secret_sealed, currency, balance, checked_at, problem, problem_since, connected_at, connected_by, disconnected_at FROM registrars WHERE id = $1
+`
+
+// Also one that is disconnected.
+func (q *Queries) RegistrarOfDomain(ctx context.Context, id uuid.UUID) (Registrar, error) {
+	row := q.db.QueryRow(ctx, registrarOfDomain, id)
+	var i Registrar
+	err := row.Scan(
+		&i.ID,
+		&i.SellerID,
+		&i.Kind,
+		&i.AccountID,
+		&i.AccountName,
+		&i.Trial,
+		&i.Username,
+		&i.SecretSealed,
+		&i.Currency,
+		&i.Balance,
+		&i.CheckedAt,
+		&i.Problem,
+		&i.ProblemSince,
+		&i.ConnectedAt,
+		&i.ConnectedBy,
+		&i.DisconnectedAt,
+	)
+	return i, err
+}
+
 const registrarOfKind = `-- name: RegistrarOfKind :one
 SELECT id, seller_id, kind, account_id, account_name, trial, username, secret_sealed, currency, balance, checked_at, problem, problem_since, connected_at, connected_by, disconnected_at FROM registrars WHERE seller_id = $1 AND kind = $2 AND disconnected_at IS NULL FOR UPDATE
 `

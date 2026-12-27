@@ -32,9 +32,19 @@ UPDATE domain_claims SET left_at = NULL WHERE customer_id = @customer_id AND nam
 UPDATE domain_claims SET state = 'proven', proof = @proof, proven_at = @now::timestamptz
 WHERE customer_id = @customer_id AND right(name, length(@name::text) + 1) = '.' || @name::text AND state <> 'proven';
 
+-- name: RegisteredClaim :exec
+-- It was registered here for them.
+INSERT INTO domain_claims (customer_id, name, state, proof, used_for, word, entered_at, looked_at, proven_at)
+VALUES (@customer_id, @name, 'proven', 'registered', 'site', @word, @now, @now, @now)
+ON CONFLICT (customer_id, name) DO UPDATE SET state = 'proven', proof = 'registered', looked_at = @now, left_at = NULL, proven_at = coalesce(domain_claims.proven_at, @now);
+
+-- name: ForgetClaimsOfOthers :exec
+-- A domain was registered for somebody: whatever others claimed of it, and of names below, is over.
+DELETE FROM domain_claims WHERE customer_id <> @customer_id AND (name = @name::text OR right(name, length(@name::text) + 1) = '.' || @name::text);
+
 -- name: WeakenClaims :exec
 -- Somebody else's record is in the DNS now, and theirs is not any more.
-UPDATE domain_claims SET proof = 'led' WHERE name = @name AND customer_id <> @customer_id AND proof = 'record' AND NOT word = ANY (@found::text[]);
+UPDATE domain_claims SET proof = 'led' WHERE name = @name AND customer_id <> @customer_id AND proof IN ('record', 'registered') AND NOT word = ANY (@found::text[]);
 
 -- name: WaitingClaims :many
 -- The names of a customer's that nothing is served under.

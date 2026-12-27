@@ -108,13 +108,14 @@ func (q *Queries) ForgetEnded(ctx context.Context, id uuid.UUID) error {
 }
 
 const listEndings = `-- name: ListEndings :many
-SELECT s.id, s.customer_id, s.product_id, s.price_id, s.agreed_amount, s.agreed_by, s.agreed_at, s.account_id, s.started_at, s.started_by, s.ended_at, s.ended_by, s.billed_to, s.anchor, s.fresh, s.ends_on, s.ending_at, s.ending_by, s.ending_how, s.ends_with, s.keep_project, s.keep_money, s.follows_id, s.contract_since, s.coterm_to, s.becomes_price_id, s.taken_back, s.reminded_for, s.reminded_at, s.voucher_id, s.voucher_left, p.name AS product_name, o.name AS customer_name, coalesce(a.name, '')::text AS project_name, coalesce(u.name, '')::text AS by_name,
+SELECT s.id, s.customer_id, s.product_id, s.price_id, s.agreed_amount, s.agreed_by, s.agreed_at, s.account_id, s.started_at, s.started_by, s.ended_at, s.ended_by, s.billed_to, s.anchor, s.fresh, s.ends_on, s.ending_at, s.ending_by, s.ending_how, s.ends_with, s.keep_project, s.keep_money, s.follows_id, s.contract_since, s.coterm_to, s.becomes_price_id, s.taken_back, s.reminded_for, s.reminded_at, s.voucher_id, s.voucher_left, (CASE WHEN d.name IS NULL THEN p.name ELSE 'Domain ' || d.name END)::text AS product_name, o.name AS customer_name, coalesce(a.name, '')::text AS project_name, coalesce(u.name, '')::text AS by_name,
     coalesce((SELECT n.name FROM product_prices c JOIN products n ON n.id = c.product_id WHERE c.id = s.becomes_price_id), '')::text AS becomes
 FROM subscriptions s
 JOIN products p ON p.id = s.product_id
 JOIN organizations o ON o.id = s.customer_id
 LEFT JOIN hosting_accounts a ON (a.id = s.account_id OR a.subscription_id = s.id) AND a.removed_at IS NULL
 LEFT JOIN users u ON u.id = s.ending_by
+LEFT JOIN domains d ON d.subscription_id = s.id
 WHERE s.ended_at IS NULL AND s.ends_on IS NOT NULL
 ORDER BY s.ends_on, o.name, s.id LIMIT 200
 `

@@ -1,0 +1,85 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.shop.v1;
+
+import "innkeeper/domain/v1/holder.proto";
+import "innkeeper/options/v1/options.proto";
+import "innkeeper/sales/v1/money.proto";
+
+// DomainFree says whether somebody can have a name.
+enum DomainFree {
+  // Nobody could say now.
+  DOMAIN_FREE_UNSPECIFIED = 0;
+  DOMAIN_FREE_YES = 1;
+  // Somebody has it, or the registry keeps it back.
+  DOMAIN_FREE_NO = 2;
+  // It costs more than others of its ending, and is not sold here.
+  DOMAIN_FREE_PREMIUM = 3;
+}
+
+// FoundDomain is a name with one of the endings that are on sale.
+message FoundDomain {
+  // Such as "tulips.com".
+  string name = 1;
+  DomainFree free = 2;
+  string price_id = 3 [(innkeeper.options.v1.names) = NAMES_PUBLIC];
+  // For a year, with the tax. Each other year costs the same.
+  innkeeper.sales.v1.Money each = 4;
+  // What it asks of its holder.
+  repeated innkeeper.domain.v1.DomainQuestion asks = 5;
+}
+
+// FoundDomains is what there is to what somebody entered.
+message FoundDomains {
+  // What was looked for, without an ending. Empty if nothing of the text can be a name.
+  string label = 1;
+  // The one with the ending that they entered first, then in the order of the host.
+  repeated FoundDomain domains = 2;
+  // There are other endings: ask for the next page.
+  bool more = 3;
+  // They entered an ending that is not on sale here, such as "xyz". Empty for none.
+  string other_ending = 4;
+  // Some letters cannot be in a name here, and were left out or written in another way.
+  bool changed = 5;
+}
+
+// DomainWish is a domain that somebody orders.
+message DomainWish {
+  // As it was found.
+  string name = 1;
+  innkeeper.domain.v1.Holder holder = 2;
+  // The project whose DNS and site get it. Empty for one that leads elsewhere.
+  string project_id = 3 [(innkeeper.options.v1.names) = NAMES_PART];
+  // The site of this project to which it leads. Empty for none.
+  string site_id = 4 [(innkeeper.options.v1.names) = NAMES_PART];
+  // For one that leads elsewhere: the name servers there, at least two.
+  repeated string name_servers = 5;
+}
+
+// DomainStep is how far a domain is that somebody ordered.
+enum DomainStep {
+  DOMAIN_STEP_UNSPECIFIED = 0;
+  // Its DNS is being made.
+  DOMAIN_STEP_DNS = 1;
+  // It is being registered.
+  DOMAIN_STEP_REGISTRY = 2;
+  // It is theirs, and gets its records and its site.
+  DOMAIN_STEP_SITE = 3;
+  DOMAIN_STEP_READY = 4;
+  // Somebody else was faster, or the registry does not give it out. The money goes back.
+  DOMAIN_STEP_LOST = 5;
+}
+
+// OrderedDomain is a domain that an order registers.
+message OrderedDomain {
+  string name = 1;
+  DomainStep step = 2;
+  // It takes longer than usual. The staff know of it.
+  bool late = 3;
+  // The holder has to say yes to an email of the registrar.
+  bool proof_open = 4;
+  // The site to which it was to lead did not get it, and why.
+  string left_out = 5;
+}

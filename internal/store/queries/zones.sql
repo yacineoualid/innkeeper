@@ -17,6 +17,9 @@ ORDER BY z.name;
 -- name: GetZone :one
 SELECT * FROM zones WHERE id = @id;
 
+-- name: ZoneNamed :one
+SELECT * FROM zones WHERE name = @name AND removed_at IS NULL;
+
 -- name: LockZone :one
 SELECT * FROM zones WHERE id = @id FOR UPDATE;
 

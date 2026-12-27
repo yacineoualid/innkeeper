@@ -414,6 +414,39 @@ type DatabaseUser struct {
 	DeletedAt       *time.Time
 }
 
+type Domain struct {
+	ID             uuid.UUID
+	Name           string
+	CustomerID     uuid.UUID
+	SubscriptionID uuid.UUID
+	OrderID        *uuid.UUID
+	RegistrarID    uuid.UUID
+	Holder         []byte
+	ProjectID      *uuid.UUID
+	SiteID         *uuid.UUID
+	NameServers    []string
+	State          string
+	ZoneID         *uuid.UUID
+	MadeZone       bool
+	AskedAt        *time.Time
+	RegisteredAt   *time.Time
+	ReadyAt        *time.Time
+	EndedAt        *time.Time
+	EndsAt         *time.Time
+	Locked         bool
+	Proof          string
+	ProofBy        *time.Time
+	HolderEmail    string
+	LookedAt       *time.Time
+	KeyState       string
+	LeftOut        string
+	Problem        string
+	Stuck          bool
+	ToldAt         *time.Time
+	NextAt         *time.Time
+	CreatedAt      time.Time
+}
+
 type DomainClaim struct {
 	CustomerID uuid.UUID
 	Name       string
@@ -1045,6 +1078,17 @@ type Order struct {
 	Refusals       int32
 	MoneyBack      string
 	MoneyProblem   string
+}
+
+type OrderDomain struct {
+	OrderID     uuid.UUID
+	Name        string
+	PriceID     uuid.UUID
+	RegistrarID uuid.UUID
+	Holder      []byte
+	ProjectID   *uuid.UUID
+	SiteID      *uuid.UUID
+	NameServers []string
 }
 
 type OrderText struct {

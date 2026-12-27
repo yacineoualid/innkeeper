@@ -85,7 +85,7 @@ func (s *Service) mayHaveDomain(ctx context.Context, q *db.Queries, a db.Hosting
 		if sure, err := holds(ctx, q, *b.CustomerID, b.Name); err != nil || sure {
 			return false, err
 		}
-		if mine.Proof != proofRecord {
+		if !strong(mine.Proof) {
 			return false, errOthersEntered(domain, *mine)
 		}
 		take = true
@@ -103,7 +103,7 @@ func (s *Service) mayHaveDomain(ctx context.Context, q *db.Queries, a db.Hosting
 		case mine != nil && !b.Removed && b.CustomerID != nil:
 			if sure, err := holds(ctx, q, *b.CustomerID, b.Name); err != nil {
 				return false, err
-			} else if !sure && mine.Proof == proofRecord {
+			} else if !sure && strong(mine.Proof) {
 				continue
 			} else if !sure && !staff {
 				return false, errOthersEntered(domain, *mine)
@@ -175,3 +175,7 @@ func isPublicSuffix(domain string) bool {
 	suffix, _ := publicsuffix.PublicSuffix(domain)
 	return suffix == domain
 }
+
+// strong reports whether a proof takes a domain from those who never showed that it is theirs:
+// their record is in its DNS, or it was registered here for them.
+func strong(proof string) bool { return proof == proofRecord || proof == proofRegistered }

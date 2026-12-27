@@ -113,6 +113,18 @@ function server(automatic = false, restored = false) {
           },
           { id: "w3", name: "Who", contract: "nothing", email: "who@example.com" },
           {
+            id: "w5",
+            moneyBy: on(2027, 1, 18),
+            name: "Tina",
+            contract: "Domain tulips.example",
+            email: "tina@example.com",
+            customerId: "c7",
+            customerName: "Tina",
+            carriedOut: true,
+            notToBeHad: true,
+            toSend: { units: 1690n, currency: "EUR", decimals: 2 },
+          },
+          {
             id: "w4",
             name: "Eva",
             contract: "Small (eva)",
@@ -343,6 +355,9 @@ describe("RenewalsPage", () => {
     const list = await screen.findByRole("list", { name: "Withdrawals that need you" });
     expect(list).toHaveTextContent("Send €15.50 back with a transfer by January 17, 2027");
     expect(list).toHaveTextContent("The customer says that it was not them");
+    expect(list).toHaveTextContent(
+      "This could not be had, so Innkeeper took the contract back. Send €16.90 back",
+    );
     expect(list).toHaveTextContent("Nobody with this address ordered something that fits");
     // Only that which is unclear, and somebody's, can be carried out here.
     expect(within(list).getAllByRole("button", { name: /^Carry it out…/ })).toHaveLength(1);

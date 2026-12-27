@@ -204,7 +204,7 @@ func (q *Queries) ListBillingProblems(ctx context.Context) ([]ListBillingProblem
 }
 
 const livingSubscriptions = `-- name: LivingSubscriptions :many
-SELECT s.id, s.customer_id, s.product_id, s.price_id, s.agreed_amount, s.agreed_by, s.agreed_at, s.account_id, s.started_at, s.started_by, s.ended_at, s.ended_by, s.billed_to, s.anchor, s.fresh, s.ends_on, s.ending_at, s.ending_by, s.ending_how, s.ends_with, s.keep_project, s.keep_money, s.follows_id, s.contract_since, s.coterm_to, s.becomes_price_id, s.taken_back, s.reminded_for, s.reminded_at, s.voucher_id, s.voucher_left, p.name AS product_name, p.kind, p.by_hand, c.id, c.product_id, c.currency, c.period, c.amount, c.setup, c.tax_included, c.created_at, c.ended_at, o.name AS customer_name,
+SELECT s.id, s.customer_id, s.product_id, s.price_id, s.agreed_amount, s.agreed_by, s.agreed_at, s.account_id, s.started_at, s.started_by, s.ended_at, s.ended_by, s.billed_to, s.anchor, s.fresh, s.ends_on, s.ending_at, s.ending_by, s.ending_how, s.ends_with, s.keep_project, s.keep_money, s.follows_id, s.contract_since, s.coterm_to, s.becomes_price_id, s.taken_back, s.reminded_for, s.reminded_at, s.voucher_id, s.voucher_left, (CASE WHEN d.name IS NULL THEN p.name ELSE 'Domain ' || d.name END)::text AS product_name, p.kind, p.by_hand, c.id, c.product_id, c.currency, c.period, c.amount, c.setup, c.tax_included, c.created_at, c.ended_at, o.name AS customer_name,
     coalesce(a.name, '')::text AS project_name, a.id AS project_id, a.subscription_id AS hosting_id,
     -- Another price that they agreed to, or were told of, for periods from a day on.
     r.starts_on AS rise_on, n.amount AS rise_amount, n.tax_included AS rise_tax_included,
@@ -221,6 +221,7 @@ LEFT JOIN price_offers f ON f.subscription_id = s.id AND f.state IN ('agreed', '
 LEFT JOIN price_changes r ON r.id = f.change_id
 LEFT JOIN product_prices n ON n.id = r.to_price_id
 LEFT JOIN vouchers v ON v.id = s.voucher_id
+LEFT JOIN domains d ON d.subscription_id = s.id
 WHERE s.ended_at IS NULL AND ($1::uuid IS NULL OR s.customer_id = $1)
 ORDER BY o.name, s.customer_id, p.kind <> 'hosting', p.kind = 'other', s.started_at, s.id
 `
@@ -246,6 +247,7 @@ type LivingSubscriptionsRow struct {
 }
 
 // What a customer has, or all of them: hosting, then the extras for projects, then the rest.
+// A domain is known by its name, and not by its ending.
 func (q *Queries) LivingSubscriptions(ctx context.Context, customerID *uuid.UUID) ([]LivingSubscriptionsRow, error) {
 	rows, err := q.db.Query(ctx, livingSubscriptions, customerID)
 	if err != nil {

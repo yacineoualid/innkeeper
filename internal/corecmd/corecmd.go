@@ -561,20 +561,21 @@ func newServices(ctx context.Context, o options, st *store.Store, keyring *secre
 			return noticeSvc.Send(ctx, tx, q, nil, notices.Billing, subject, text)
 		},
 	}, log)
+	domainSvc := domains.New(st, domains.Config{
+		Keyring: keyring, OpenproviderURL: o.openproviderURL, OpenSRSURL: o.opensrsURL, PublicURL: o.publicURL, InCurrency: billingSvc.InCurrency,
+		Hosting: hostingSvc, TakeBack: billingSvc.TakeBack, SendBack: billingSvc.SendUnmade, ToCustomer: billingSvc.ToCustomer, LanguageOf: billingSvc.LanguageOf,
+		Tell: func(ctx context.Context, tx pgx.Tx, q *db.Queries, subject, text string) (bool, error) {
+			return noticeSvc.Send(ctx, tx, q, nil, notices.Billing, subject, text)
+		},
+	}, log)
 	shopSvc = shop.New(st, shop.Config{
 		PublicURL: o.publicURL, Emails: noticeSvc.Emails, HasPlace: backups.HasPlace, Sales: salesSvc, Billing: billingSvc, Customers: customerSvc, Publish: runner.Publish, Send: noticeSvc.Deliver,
-		Hosting: hostingSvc,
+		Hosting: hostingSvc, Domains: domainSvc,
 	}, log)
 	reportSvc := reports.New(st, reports.Config{
 		Hosting: hostingSvc, PublicURL: o.publicURL, Emails: noticeSvc.Emails, Send: noticeSvc.Deliver, Publish: runner.Publish,
 		Tell: func(ctx context.Context, tx pgx.Tx, q *db.Queries, subject, text string) (bool, error) {
 			return noticeSvc.Send(ctx, tx, q, nil, notices.Reports, subject, text)
-		},
-	}, log)
-	domainSvc := domains.New(st, domains.Config{
-		Keyring: keyring, OpenproviderURL: o.openproviderURL, OpenSRSURL: o.opensrsURL, PublicURL: o.publicURL, InCurrency: billingSvc.InCurrency,
-		Tell: func(ctx context.Context, tx pgx.Tx, q *db.Queries, subject, text string) (bool, error) {
-			return noticeSvc.Send(ctx, tx, q, nil, notices.Billing, subject, text)
 		},
 	}, log)
 	leavingSvc := leaving.New(st, leaving.Config{PublicURL: o.publicURL, RemoveKeys: hostingSvc.RemoveKeys, Emails: noticeSvc.Emails, Send: noticeSvc.Deliver, Publish: runner.Publish}, log)

@@ -16,6 +16,8 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/domain/v1/domainv1connect"
+	"github.com/yacineoualid/innkeeper/internal/billing"
+	"github.com/yacineoualid/innkeeper/internal/hosting"
 	"github.com/yacineoualid/innkeeper/internal/money"
 	"github.com/yacineoualid/innkeeper/internal/registrar"
 	"github.com/yacineoualid/innkeeper/internal/sales/form"
@@ -42,9 +44,30 @@ type Config struct {
 	PublicURL string
 	// InCurrency says what an amount is in another currency today; *billing.Service does.
 	InCurrency func(ctx context.Context, a money.Amount, currency string) (money.Amount, error)
+	// Hosting makes the DNS of a domain and gives it to a site; nil for none.
+	Hosting Hosting
+	// TakeBack ends a contract that cannot be kept, SendBack sends its money back once that is
+	// written down, ToCustomer writes to a customer, and LanguageOf says in which language.
+	// *billing.Service does all of it.
+	TakeBack   func(ctx context.Context, tx pgx.Tx, q *db.Queries, customer, subscription uuid.UUID, reason func(language string) string) (*billing.Unmade, error)
+	SendBack   func(ctx context.Context, id uuid.UUID) error
+	ToCustomer func(ctx context.Context, tx pgx.Tx, q *db.Queries, customer uuid.UUID, subject, text string) (bool, error)
+	LanguageOf func(ctx context.Context, q *db.Queries, customer uuid.UUID) (string, error)
 	// Tell has an email sent to those of the staff who do the billing.
 	Tell func(ctx context.Context, tx pgx.Tx, q *db.Queries, subject, text string) (bool, error)
 	Now  func() time.Time
+}
+
+// Hosting is what a domain needs here; *hosting.Service does it.
+type Hosting interface {
+	NameServers(ctx context.Context, q *db.Queries) ([]string, error)
+	MayRegister(ctx context.Context, customer, project, site uuid.UUID, name string) error
+	RegisteredZone(ctx context.Context, tx pgx.Tx, q *db.Queries, project uuid.UUID, name string, now time.Time) (id *uuid.UUID, made bool, err error)
+	ZoneNow(ctx context.Context, q *db.Queries, id uuid.UUID) (hosting.ZoneNow, error)
+	UnsignRegistered(ctx context.Context, tx pgx.Tx, q *db.Queries, id uuid.UUID, now time.Time) error
+	DropRegisteredZone(ctx context.Context, tx pgx.Tx, q *db.Queries, id uuid.UUID, now time.Time) error
+	DomainRegistered(ctx context.Context, tx pgx.Tx, q *db.Queries, customer uuid.UUID, name string, now time.Time) error
+	AddRegisteredDomain(ctx context.Context, tx pgx.Tx, q *db.Queries, site uuid.UUID, name string, now time.Time) (leftOut string, err error)
 }
 
 // Service sells domains.
@@ -56,6 +79,10 @@ type Service struct {
 	mu sync.Mutex
 	// clients keep what they need to stay signed in, by the ID of the account.
 	clients map[uuid.UUID]client
+	// found is what the registrars said of names a moment ago.
+	found answers
+	// woken has the domains looked at that were ordered.
+	woken chan struct{}
 }
 
 // client is a registrar's, with what it was made of: another secret makes another one.
@@ -65,8 +92,9 @@ type client struct {
 }
 
 var (
-	_ domainv1connect.RegistrarServiceHandler = (*Service)(nil)
-	_ domainv1connect.TldServiceHandler       = (*Service)(nil)
+	_ domainv1connect.RegistrarServiceHandler  = (*Service)(nil)
+	_ domainv1connect.TldServiceHandler        = (*Service)(nil)
+	_ domainv1connect.SoldDomainServiceHandler = (*Service)(nil)
 )
 
 // New returns the service. Run it.
@@ -74,13 +102,14 @@ func New(st *store.Store, cfg Config, log *slog.Logger) *Service {
 	if cfg.Now == nil {
 		cfg.Now = time.Now
 	}
-	return &Service{store: st, cfg: cfg, log: log, clients: map[uuid.UUID]client{}}
+	return &Service{store: st, cfg: cfg, log: log, clients: map[uuid.UUID]client{}, woken: make(chan struct{}, 1)}
 }
 
 // Register adds the services to the web API's server.
 func (s *Service) Register(server *connect.Server) {
 	domainv1connect.RegisterRegistrarServiceHandler(server, s)
 	domainv1connect.RegisterTldServiceHandler(server, s)
+	domainv1connect.RegisterSoldDomainServiceHandler(server, s)
 }
 
 func (s *Service) now() time.Time { return s.cfg.Now().UTC().Truncate(time.Microsecond) }
@@ -95,6 +124,9 @@ func (s *Service) tx(ctx context.Context, do func(tx pgx.Tx, q *db.Queries) erro
 
 // Run looks after all of it until the context ends.
 func (s *Service) Run(ctx context.Context) {
+	var wg sync.WaitGroup
+	defer wg.Wait()
+	wg.Go(func() { s.tendAll(ctx) })
 	wait := checkFirst
 	for {
 		select {

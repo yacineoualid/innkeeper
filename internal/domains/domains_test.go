@@ -3,6 +3,7 @@
 package domains
 
 import (
+	"bytes"
 	"context"
 	"log/slog"
 	"net/http/httptest"
@@ -15,6 +16,7 @@ import (
 
 	domainv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/domain/v1"
 	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/billing"
 	"github.com/yacineoualid/innkeeper/internal/money"
 	"github.com/yacineoualid/innkeeper/internal/registrar/openprovider/openprovidertest"
 	"github.com/yacineoualid/innkeeper/internal/registrar/opensrs/opensrstest"
@@ -37,11 +39,19 @@ type harness struct {
 	opensrs      *opensrstest.Server
 	staff        []string
 	noRates      bool
+
+	host *madeUpHost
+	// letters are what customers got, and undone the contracts that were taken back, with the
+	// reason. sent are those whose money was sent.
+	letters []string
+	undone  map[uuid.UUID]string
+	sent    []uuid.UUID
+	logged  bytes.Buffer
 }
 
 func newHarness(t *testing.T) *harness {
 	t.Helper()
-	h := &harness{t: t, st: storetest.New(t), now: time.Date(2027, 1, 4, 10, 0, 0, 0, time.UTC)}
+	h := &harness{t: t, st: storetest.New(t), now: time.Date(2027, 1, 4, 10, 0, 0, 0, time.UTC), undone: map[uuid.UUID]string{}, host: &madeUpHost{ready: true, claimed: map[string]uuid.UUID{}}}
 	h.openprovider, h.opensrs = openprovidertest.New(registrartest.New(h.now)), &opensrstest.Server{World: registrartest.New(h.now)}
 	one, two := httptest.NewServer(h.openprovider), httptest.NewServer(h.opensrs)
 	t.Cleanup(one.Close)
@@ -70,7 +80,18 @@ func newHarness(t *testing.T) *harness {
 			h.staff = append(h.staff, subject+"\n"+text)
 			return true, nil
 		},
-	}, slog.New(slog.DiscardHandler))
+		Hosting: h.host,
+		TakeBack: func(ctx context.Context, _ pgx.Tx, q *db.Queries, _, subscription uuid.UUID, reason func(string) string) (*billing.Unmade, error) {
+			h.undone[subscription] = reason("en")
+			return &billing.Unmade{ID: subscription, Money: true}, q.EndSubscription(ctx, db.EndSubscriptionParams{ID: subscription, Now: h.now})
+		},
+		SendBack: func(_ context.Context, id uuid.UUID) error { h.sent = append(h.sent, id); return nil },
+		ToCustomer: func(_ context.Context, _ pgx.Tx, _ *db.Queries, _ uuid.UUID, subject, text string) (bool, error) {
+			h.letters = append(h.letters, subject+"\n"+text)
+			return true, nil
+		},
+		LanguageOf: func(context.Context, *db.Queries, uuid.UUID) (string, error) { return "en", nil },
+	}, slog.New(slog.NewTextHandler(&h.logged, nil)))
 	h.exec(`UPDATE installation SET profile = 'commercial_shared', setup_finished_at = now()`)
 	h.exec(`INSERT INTO sellers (legal_name, trade_name, address_lines, city, country, email, currency, created_at, updated_at) VALUES ('Ada Hosting GmbH', 'Ada Hosting', '{x}', 'Berlin', 'DE', 'hello@ada.example', 'EUR', now(), now())`)
 	var user uuid.UUID

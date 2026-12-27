@@ -14,6 +14,7 @@ import "innkeeper/sales/v1/money.proto";
 import "innkeeper/sales/v1/products.proto";
 import "innkeeper/sales/v1/seller.proto";
 import "innkeeper/sales/v1/terms.proto";
+import "innkeeper/shop/v1/domains.proto";
 
 // ShopService is where people order for themselves (ADR-0051). Nobody has to sign in, and it
 // is the only service that the shop's pages may call. As long as the shop is closed, it is
@@ -158,6 +159,8 @@ enum ConsentKind {
   CONSENT_KIND_BEGIN = 2;
   // That it renews by itself, in the USA.
   CONSENT_KIND_RENEWAL = 3;
+  // The agreement of the holder of a domain with the registrar, and the terms of the registry.
+  CONSENT_KIND_DOMAIN = 4;
 }
 
 message Consent {
@@ -294,6 +297,8 @@ message PlacedOrder {
   bool again = 17;
   // Where to write to the host about it.
   string host_email = 18;
+  // A domain that it registers. Unset for none.
+  OrderedDomain registers = 19;
 }
 
 message CancelOrderRequest {

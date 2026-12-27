@@ -93,7 +93,7 @@ func (s *Service) PlaceOrder(ctx context.Context, req *shopv1.PlaceOrderRequest)
 	if err := s.mayOrder(ctx, q, at.seller, language, buyer.Email, auth.PeerAddr(ctx)); err != nil {
 		return nil, s.fail(ctx, "look whether somebody may order", err)
 	}
-	now, err := s.quote(ctx, q, at, req.GetWhat(), buyer, nil)
+	now, err := s.quote(ctx, q, at, req.GetWhat(), buyer, nil, nil)
 	if err != nil {
 		return nil, s.fail(ctx, "work out what an order costs", err)
 	}
@@ -218,6 +218,11 @@ func (s *Service) write(ctx context.Context, req *shopv1.PlaceOrderRequest, n qu
 		}
 		if out, err = q.InsertOrder(ctx, p); err != nil {
 			return err
+		}
+		if n.domain != nil {
+			if err := s.cfg.Domains.Keep(ctx, q, out.ID, n.prospect.Price.ID, *n.domain); err != nil {
+				return err
+			}
 		}
 		for _, t := range n.texts {
 			if err := q.InsertOrderText(ctx, db.InsertOrderTextParams{OrderID: out.ID, VersionID: t.Version, Agreed: t.Asks}); err != nil {
@@ -419,6 +424,12 @@ func (s *Service) placed(ctx context.Context, q *db.Queries, o db.Order) (*shopv
 	}
 	if out.Site, err = s.orderedSite(ctx, q, o); err != nil {
 		return nil, err
+	}
+	if out.Registers, err = s.registers(ctx, q, o); err != nil {
+		return nil, err
+	}
+	if d := out.GetRegisters(); d != nil {
+		out.ProductName = sales.DomainName(d.GetName())
 	}
 	if out.Account, err = s.accountOf(ctx, q, o); err != nil {
 		return nil, err

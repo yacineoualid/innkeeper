@@ -144,6 +144,21 @@ func (q *Queries) DropAliases(ctx context.Context, arg DropAliasesParams) error 
 	return err
 }
 
+const forgetClaimsOfOthers = `-- name: ForgetClaimsOfOthers :exec
+DELETE FROM domain_claims WHERE customer_id <> $1 AND (name = $2::text OR right(name, length($2::text) + 1) = '.' || $2::text)
+`
+
+type ForgetClaimsOfOthersParams struct {
+	CustomerID uuid.UUID
+	Name       string
+}
+
+// A domain was registered for somebody: whatever others claimed of it, and of names below, is over.
+func (q *Queries) ForgetClaimsOfOthers(ctx context.Context, arg ForgetClaimsOfOthersParams) error {
+	_, err := q.db.Exec(ctx, forgetClaimsOfOthers, arg.CustomerID, arg.Name)
+	return err
+}
+
 const getClaim = `-- name: GetClaim :one
 
 SELECT customer_id, name, state, proof, used_for, word, entered_at, looked_at, proven_at, left_at FROM domain_claims WHERE customer_id = $1 AND name = $2
@@ -317,6 +332,30 @@ type RedirectToPrimaryParams struct {
 // Aliases that led to a domain which is gone lead to the primary one.
 func (q *Queries) RedirectToPrimary(ctx context.Context, arg RedirectToPrimaryParams) error {
 	_, err := q.db.Exec(ctx, redirectToPrimary, arg.SiteID, arg.Gone)
+	return err
+}
+
+const registeredClaim = `-- name: RegisteredClaim :exec
+INSERT INTO domain_claims (customer_id, name, state, proof, used_for, word, entered_at, looked_at, proven_at)
+VALUES ($1, $2, 'proven', 'registered', 'site', $3, $4, $4, $4)
+ON CONFLICT (customer_id, name) DO UPDATE SET state = 'proven', proof = 'registered', looked_at = $4, left_at = NULL, proven_at = coalesce(domain_claims.proven_at, $4)
+`
+
+type RegisteredClaimParams struct {
+	CustomerID uuid.UUID
+	Name       string
+	Word       string
+	Now        time.Time
+}
+
+// It was registered here for them.
+func (q *Queries) RegisteredClaim(ctx context.Context, arg RegisteredClaimParams) error {
+	_, err := q.db.Exec(ctx, registeredClaim,
+		arg.CustomerID,
+		arg.Name,
+		arg.Word,
+		arg.Now,
+	)
 	return err
 }
 
@@ -502,7 +541,7 @@ func (q *Queries) WaitingClaims(ctx context.Context, customerID uuid.UUID) ([]Do
 }
 
 const weakenClaims = `-- name: WeakenClaims :exec
-UPDATE domain_claims SET proof = 'led' WHERE name = $1 AND customer_id <> $2 AND proof = 'record' AND NOT word = ANY ($3::text[])
+UPDATE domain_claims SET proof = 'led' WHERE name = $1 AND customer_id <> $2 AND proof IN ('record', 'registered') AND NOT word = ANY ($3::text[])
 `
 
 type WeakenClaimsParams struct {

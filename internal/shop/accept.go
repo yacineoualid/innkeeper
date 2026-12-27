@@ -211,6 +211,12 @@ func (s *Service) become(ctx context.Context, tx pgx.Tx, q *db.Queries, o db.Ord
 	if err != nil {
 		return err
 	}
+	if row.Product.Kind == kindDomain {
+		// Before the bill, which has its name.
+		if err := s.cfg.Domains.Start(ctx, q, o.ID, org.ID, sub, now); err != nil {
+			return err
+		}
+	}
 	var paid *billing.OrderPayment
 	state := orderWaiting
 	if o.Again {

@@ -752,7 +752,7 @@ func (h siteHandler) insertDomains(ctx context.Context, tx pgx.Tx, q *db.Queries
 		if take, err := h.freeDomain(ctx, q, a, d.name, besideOthers); err != nil {
 			return err
 		} else if take {
-			if err := h.s.takeDomain(ctx, tx, q, d.name, now); err != nil {
+			if err := h.s.takeDomain(ctx, tx, q, d.name, takenByRecord, now); err != nil {
 				return err
 			}
 		}

@@ -476,7 +476,7 @@ func TestOrder(t *testing.T) {
 	if len(sent) != 1 || sent[0].To != "anna@example.com" || sent[0].From != "Ada Hosting" || sent[0].ReplyTo != "hello@example.com" || sent[0].Subject != "Ihre Bestellung "+o.Number+" bei Ada Hosting" {
 		t.Fatalf("sent %v", sent)
 	}
-	for _, words := range append(slices.Clone(o.Facts), wordsIn("de").begin, "Ich stimme zu: AGB.", o.KeepText, "https://panel.example.com/store/done/"+res.GetToken(), "Ihre Website wird jetzt eingerichtet.", "Bis zum 18. Januar 2027 können Sie die Bestellung widerrufen", "https://panel.example.com/withdraw?language=de&order="+o.Number) {
+	for _, words := range append(slices.Clone(o.Facts), wordsIn("de").begin, "Ich stimme zu: AGB.", o.KeepText, "https://panel.example.com/store/done/"+res.GetToken(), "Bis zum 18. Januar 2027 können Sie die Bestellung widerrufen", "https://panel.example.com/withdraw?language=de&order="+o.Number) {
 		if !strings.Contains(sent[0].Text, words) {
 			t.Errorf("the email does not say %q:\n%s", words, sent[0].Text)
 		}

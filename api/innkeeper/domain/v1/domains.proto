@@ -1,0 +1,100 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.domain.v1;
+
+import "google/protobuf/timestamp.proto";
+import "innkeeper/domain/v1/registrars.proto";
+import "innkeeper/options/v1/options.proto";
+
+// SoldDomainService is the staff's list of the domains that were sold (ADR-0053).
+service SoldDomainService {
+  // ListSoldDomains returns all of them: first those for which somebody has to do something, then
+  // those that are on their way, and then the rest by name.
+  rpc ListSoldDomains(ListSoldDomainsRequest) returns (ListSoldDomainsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "sales.read";
+  }
+  // RetrySoldDomain goes on at once with a domain that waits. FailedPrecondition if it does not.
+  rpc RetrySoldDomain(RetrySoldDomainRequest) returns (RetrySoldDomainResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+  }
+  // GiveUpSoldDomain ends the order of a domain that is not registered. The money for it goes back, and
+  // the customer hears of it. FailedPrecondition if it is registered, or could be.
+  rpc GiveUpSoldDomain(GiveUpSoldDomainRequest) returns (GiveUpSoldDomainResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+  }
+}
+
+// SoldDomainState is how it is with a domain.
+enum SoldDomainState {
+  SOLD_DOMAIN_STATE_UNSPECIFIED = 0;
+  // It is ordered, and not registered yet.
+  SOLD_DOMAIN_STATE_ORDERED = 1;
+  // The registrar was asked for it, and did not say yet that it is there.
+  SOLD_DOMAIN_STATE_ASKED = 2;
+  SOLD_DOMAIN_STATE_ACTIVE = 3;
+  // It could not be registered, as when somebody else was faster. The money went back.
+  SOLD_DOMAIN_STATE_LOST = 4;
+  SOLD_DOMAIN_STATE_ENDED = 5;
+}
+
+// DomainKey is how it is with the key of its DNS at the registry.
+enum DomainKey {
+  // Its DNS is not here, or nobody signed it.
+  DOMAIN_KEY_UNSPECIFIED = 0;
+  // It is on its way.
+  DOMAIN_KEY_DUE = 1;
+  DOMAIN_KEY_THERE = 2;
+  // The registrar does not take it.
+  DOMAIN_KEY_REFUSED = 3;
+}
+
+// SoldDomain is one that a customer has, or ordered.
+message SoldDomain {
+  string id = 1;
+  string name = 2;
+  SoldDomainState state = 3;
+  string customer_id = 4;
+  string customer_name = 5;
+  // Where its DNS is. Empty if it leads elsewhere.
+  string project_id = 6;
+  string project_name = 7;
+  repeated string name_servers = 8;
+  RegistrarKind registrar = 9;
+  // It is with an account for trying out, and not in the world.
+  bool trial = 10;
+  google.protobuf.Timestamp ordered_at = 11;
+  google.protobuf.Timestamp registered_at = 12;
+  // Until when it is registered, as the registrar says.
+  google.protobuf.Timestamp ends_at = 13;
+  // Why it does not go on, for the staff. Empty for nothing.
+  string problem = 14;
+  // Somebody of the staff has to do something, or it does not go on.
+  bool stuck = 15;
+  DomainKey key = 16;
+  // By when the holder has to confirm their email address, or the domain stops working. Unset if
+  // they did, or need not.
+  google.protobuf.Timestamp proof_by = 17;
+  string holder_email = 18;
+}
+
+message ListSoldDomainsRequest {}
+
+message ListSoldDomainsResponse {
+  // Up to 1,000.
+  repeated SoldDomain domains = 1;
+}
+
+message RetrySoldDomainRequest {
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+}
+
+message RetrySoldDomainResponse {}
+
+message GiveUpSoldDomainRequest {
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+}
+
+message GiveUpSoldDomainResponse {}

@@ -153,6 +153,9 @@ message Withdrawal {
   // Innkeeper carried it out. The rest that is to go back takes a transfer. Unset if there is none.
   bool carried_out = 11;
   innkeeper.sales.v1.Money to_send = 12;
+  // Nobody withdrew: what they ordered could not be had, such as a domain that somebody else
+  // registered first, and Innkeeper took the contract back.
+  bool not_to_be_had = 13;
 }
 
 message ListWithdrawalsResponse {
