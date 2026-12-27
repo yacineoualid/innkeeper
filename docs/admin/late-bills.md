@@ -1,6 +1,6 @@
 # When somebody does not pay
 
-Most people who do not pay on time have forgotten it, or their card has expired. Innkeeper writes to them, tries a card again, and in the end suspends what was not paid for, once you turn that on. The page is **Sales → Not paid**. The design is in [ADR-0050](../adr/0050-when-somebody-does-not-pay.md).
+Most people who do not pay on time have forgotten it, or their card has expired. Innkeeper writes to them, tries a card again, suspends what was not paid for, and in the end ends it, once you turn that on. The page is **Sales → Not paid**. The design is in [ADR-0050](../adr/0050-when-somebody-does-not-pay.md).
 
 You need the role owner or billing on the [staff](staff-and-roles.md) to change something here.
 
@@ -8,7 +8,7 @@ You need the role owner or billing on the [staff](staff-and-roles.md) to change 
 
 1. Enter first what was paid already: read [the bank's file](bills.md#payments), or write payments down by hand. The page lists all bills that Innkeeper takes for late.
 2. Say how many days after the due day the first letter goes out. It begins with 3.
-3. Say after how many days [something is suspended](#suspending-what-is-not-paid-for), or take that tick away.
+3. Say after how many days [something is suspended](#suspending-what-is-not-paid-for), and after how many more [it ends](#the-end). Or take these ticks away.
 4. Choose **Turn them on**. For bills that were late before, the days begin today.
 
 It needs an [email relay](setup-and-settings.md#email-relay), and an address: that in the customer's billing details, or that of their owners. If nobody can be written to, you get an email, and the page says so.
@@ -38,7 +38,8 @@ These do not count as late: money that is on its way, and payments that the cust
 - **Only what the bill is for.** The customer's other projects go on.
 - **Never on a Friday or a weekend, in the evening, or between 23 December and 2 January**, so that somebody can reach you.
 - **Not for small sums.** You set from which sum on, in each currency. All that a customer is late with counts together. If less than a tenth of a bill is missing, it is only reminded of.
-- **Once a week**, you get an email with what will be suspended until Sunday.
+- **Once a week**, you get an email with what will be suspended, ended or removed until Sunday.
+- **It is backed up** in the moment in which it is suspended, if there is a [place for backups](backups.md). Its people can [download what is in it](backups.md#taking-data-along), also while they owe something.
 
 ### Nobody is suspended who may have paid
 
@@ -60,6 +61,19 @@ You get an email about it, once a week at most. If customers cannot pay you by t
 - **If you suspended the project for something else, too**, such as spam, it stays suspended for that.
 
 While something is suspended, no new bill comes for it, and the customer cannot order anything more. They can always end what they have. Letters about a second bill for the same project begin once the first one is paid.
+
+## The end
+
+45 days after a project was suspended for a bill, or as many as you set, what the bill is for ends.
+
+1. **A week before**, the customer gets another letter with the bill. It says the day, and where they can download their data. If they pay by then, all goes on.
+2. **On that day**, the contract ends. A credit note takes back what you billed for the time after it. The time until then stays owed, also the weeks in which the project was suspended. If you do not want that, [give the bill up](bills.md#payments) on its page.
+3. **The project stays suspended**, now because its product has ended. If only an extra on the bill was not paid for, the extra ends, and the project goes on.
+4. **You and the customer** get an email about it.
+
+The same rules hold as for suspending: never by old books, and not on a Friday or a weekend. If they pay the bill later, that does not bring the contract back. Give them a product for the project, and it goes on as it was.
+
+After the end, the project is [removed](renewals.md#removing-projects-whose-product-has-ended), if you turned that on.
 
 ## For one bill or one customer
 

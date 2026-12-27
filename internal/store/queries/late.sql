@@ -3,8 +3,8 @@
 
 -- name: SaveLateRules :exec
 -- Turning it on again does not begin anew for what counts already.
-INSERT INTO billing_settings (seller_id, due_days, footer, late_from, first_letter, suspend_after, updated_at) VALUES (@seller_id, @due_days, '', sqlc.narg('late_from')::date, @first_letter, @suspend_after, @now)
-ON CONFLICT (seller_id) DO UPDATE SET first_letter = @first_letter, suspend_after = @suspend_after, updated_at = @now,
+INSERT INTO billing_settings (seller_id, due_days, footer, late_from, first_letter, suspend_after, end_after, updated_at) VALUES (@seller_id, @due_days, '', sqlc.narg('late_from')::date, @first_letter, @suspend_after, @end_after, @now)
+ON CONFLICT (seller_id) DO UPDATE SET first_letter = @first_letter, suspend_after = @suspend_after, end_after = @end_after, updated_at = @now,
     late_from = CASE WHEN sqlc.narg('late_from')::date IS NULL THEN NULL ELSE coalesce(billing_settings.late_from, sqlc.narg('late_from')::date) END;
 
 -- name: ForgetDays :exec
@@ -42,7 +42,7 @@ UPDATE billing_settings SET late_from = NULL WHERE late_from IS NOT NULL;
 -- a bank took back for good counts from the time at which that was known, and is from 1970 if
 -- there is no such thing.
 SELECT i.id, i.customer_id::uuid AS customer_id, o.name AS customer_name, i.number::text AS number, i.currency, i.due_on::date AS due_on, i.gross, x.owed,
-    l.first_on, l.second_on, l.last_on, l.told_on, l.suspend_on, l.said_on, l.suspended_on, l.more_until, coalesce(l.more_why, '')::text AS more_why, l.gave_up_at,
+    l.first_on, l.second_on, l.last_on, l.told_on, l.suspend_on, l.said_on, l.suspended_on, l.end_said_on, l.ended_on, l.more_until, coalesce(l.more_why, '')::text AS more_why, l.gave_up_at,
     (f.customer_id IS NOT NULL)::boolean AS left_out,
     EXISTS (SELECT 1 FROM payment_attempts a WHERE a.invoice_id = i.id AND a.state = 'moving' AND a.real)::boolean AS moving,
     EXISTS (SELECT 1 FROM gateway_disputes d JOIN payment_attempts a ON a.id = d.attempt_id
@@ -83,23 +83,24 @@ UPDATE late_bills SET
     said_on = CASE WHEN sqlc.narg('says')::date IS NULL THEN said_on ELSE coalesce(said_on, @today::date) END,
     first_on = CASE WHEN @letter::text = 'first' THEN coalesce(first_on, @today::date) ELSE first_on END,
     second_on = CASE WHEN @letter::text = 'second' THEN coalesce(second_on, @today::date) ELSE second_on END,
-    last_on = CASE WHEN @letter::text = 'last' THEN @today::date ELSE last_on END
+    last_on = CASE WHEN @letter::text = 'last' THEN @today::date ELSE last_on END,
+    end_said_on = CASE WHEN @letter::text = 'ends' THEN @today::date ELSE end_said_on END
 WHERE invoice_id = @invoice_id;
 
 -- name: GiveMoreTime :exec
 -- What was done until now does not count any more.
 INSERT INTO late_bills (invoice_id, more_until, more_why, more_by) VALUES (@invoice_id, sqlc.narg('until')::date, @why, @by::uuid)
 ON CONFLICT (invoice_id) DO UPDATE SET more_until = sqlc.narg('until')::date, more_why = @why, more_by = @by::uuid,
-    first_on = NULL, second_on = NULL, last_on = NULL, gave_up_at = NULL, suspend_on = NULL, said_on = NULL;
+    first_on = NULL, second_on = NULL, last_on = NULL, gave_up_at = NULL, suspend_on = NULL, said_on = NULL, end_said_on = NULL;
 
 -- name: BeginAnew :exec
 -- What was done about a customer's bills does not count any more.
-UPDATE late_bills SET first_on = NULL, second_on = NULL, last_on = NULL, gave_up_at = NULL, suspend_on = NULL, said_on = NULL
+UPDATE late_bills SET first_on = NULL, second_on = NULL, last_on = NULL, gave_up_at = NULL, suspend_on = NULL, said_on = NULL, end_said_on = NULL
 WHERE invoice_id IN (SELECT i.id FROM invoices i WHERE i.customer_id = @customer_id::uuid);
 
 -- name: ForgetOldLetters :exec
 -- Letters from before a day are about another time that the bill was not paid.
-UPDATE late_bills SET first_on = NULL, second_on = NULL, last_on = NULL, gave_up_at = NULL, suspend_on = NULL, said_on = NULL WHERE invoice_id = @invoice_id AND first_on < @before::date;
+UPDATE late_bills SET first_on = NULL, second_on = NULL, last_on = NULL, gave_up_at = NULL, suspend_on = NULL, said_on = NULL, end_said_on = NULL WHERE invoice_id = @invoice_id AND first_on < @before::date;
 
 -- name: GaveUpOn :exec
 UPDATE late_bills SET gave_up_at = @now WHERE invoice_id = ANY (@invoice_ids::uuid[]);
@@ -147,13 +148,13 @@ UPDATE late_bills SET suspended_on = @today::date WHERE invoice_id = @invoice_id
 INSERT INTO late_projects (invoice_id, account_id) VALUES (@invoice_id, @account_id) ON CONFLICT DO NOTHING;
 
 -- name: AnyUnpaid :one
-SELECT EXISTS (SELECT 1 FROM late_bills WHERE suspended_on IS NOT NULL)::boolean;
+SELECT (EXISTS (SELECT 1 FROM late_bills WHERE suspended_on IS NOT NULL) OR EXISTS (SELECT 1 FROM suspensions WHERE kind = 'unpaid'))::boolean;
 
 -- name: PaidBills :many
 -- Bills for which projects are suspended and need not be any more: they are paid, the money is
 -- on its way, there is more time, or the customer is left out. Those that somebody else looks
 -- at now are left to them.
-UPDATE late_bills SET suspended_on = NULL WHERE invoice_id IN (
+UPDATE late_bills SET suspended_on = NULL, end_said_on = NULL WHERE invoice_id IN (
     SELECT l.invoice_id FROM late_bills l JOIN invoices i ON i.id = l.invoice_id
     WHERE l.suspended_on IS NOT NULL AND (
         coalesce((SELECT sum(e.amount) FROM ledger_entries e WHERE e.invoice_id = i.id), 0) <= 0
@@ -175,3 +176,49 @@ ORDER BY a.id;
 
 -- name: ProjectsSuspendedFor :many
 SELECT a.id, a.name, (a.suspended_at IS NOT NULL)::boolean AS suspended FROM late_projects p JOIN hosting_accounts a ON a.id = p.account_id WHERE p.invoice_id = @invoice_id AND a.removed_at IS NULL ORDER BY a.name;
+
+-- name: ProductsOfBill :many
+-- What a customer has of what is on a bill, or what came in its place.
+WITH RECURSIVE sold AS (
+    SELECT l.subscription_id AS id FROM invoice_lines l WHERE l.invoice_id = @invoice_id AND l.subscription_id IS NOT NULL
+    UNION
+    SELECT n.id FROM sold o JOIN subscriptions n ON n.follows_id = o.id
+)
+SELECT s.id FROM sold o JOIN subscriptions s ON s.id = o.id WHERE s.ended_at IS NULL;
+
+-- name: EndedForBill :exec
+-- Nothing is suspended for it any more: what it was for has ended.
+UPDATE late_bills SET ended_on = @today::date, suspended_on = NULL WHERE invoice_id = @invoice_id;
+
+-- name: EndedProjects :many
+-- Projects whose product has ended, those that ended first first.
+SELECT a.id, a.name, a.customer_id, coalesce(o.name, '')::text AS customer_name, s.at AS ended_at, e.keep_until, e.said_on, e.asked_on, a.removal_problem,
+    EXISTS (SELECT 1 FROM suspensions f WHERE f.account_id = a.id AND f.kind = 'staff')::boolean AS by_staff,
+    EXISTS (SELECT 1 FROM memberships m WHERE m.organization_id = a.customer_id AND m.role = 'owner')::boolean AS has_owner
+FROM suspensions s JOIN hosting_accounts a ON a.id = s.account_id
+LEFT JOIN organizations o ON o.id = a.customer_id LEFT JOIN ended_projects e ON e.account_id = a.id
+WHERE s.kind = 'ended' AND a.removed_at IS NULL AND a.leaving_since IS NULL
+ORDER BY s.at, a.name, a.id;
+
+-- name: SaveRemoval :exec
+-- Turning it on again does not begin anew for what counts already.
+INSERT INTO billing_settings (seller_id, due_days, footer, remove_from, remove_after, updated_at) VALUES (@seller_id, @due_days, '', sqlc.narg('remove_from')::date, @remove_after, @now)
+ON CONFLICT (seller_id) DO UPDATE SET remove_after = @remove_after, updated_at = @now,
+    remove_from = CASE WHEN sqlc.narg('remove_from')::date IS NULL THEN NULL ELSE coalesce(billing_settings.remove_from, sqlc.narg('remove_from')::date) END;
+
+-- name: SaidRemoval :exec
+INSERT INTO ended_projects (account_id, said_on) VALUES (@account_id, @today::date) ON CONFLICT (account_id) DO UPDATE SET said_on = @today::date;
+
+-- name: AskedRemoval :exec
+INSERT INTO ended_projects (account_id, asked_on) VALUES (@account_id, sqlc.narg('today')::date) ON CONFLICT (account_id) DO UPDATE SET asked_on = sqlc.narg('today')::date;
+
+-- name: KeepEnded :exec
+-- Its owners hear of the new day a week before it.
+INSERT INTO ended_projects (account_id, keep_until, keep_by) VALUES (@account_id, sqlc.narg('until')::date, @by::uuid)
+ON CONFLICT (account_id) DO UPDATE SET keep_until = sqlc.narg('until')::date, keep_by = @by::uuid, said_on = NULL;
+
+-- name: EndedAnew :exec
+-- A project comes back that was removed after its product had ended: the days until it is removed
+-- begin again, and its owners hear of it again.
+WITH gone AS (DELETE FROM ended_projects e WHERE e.account_id = @account_id)
+UPDATE suspensions s SET at = @now WHERE s.account_id = @account_id AND s.kind = 'ended';

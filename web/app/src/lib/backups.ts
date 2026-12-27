@@ -26,6 +26,7 @@ export const backupKinds: Record<BackupKind, string> = {
   [BackupKind.MANUAL]: "By hand",
   [BackupKind.BEFORE_RESTORE]: "Before something was put back; kept for 7 days",
   [BackupKind.LAST]: "Before the project was to be removed",
+  [BackupKind.SUSPENDED]: "When the project was suspended",
 };
 
 const states: Record<BackupState, { label: string; tone: Tone }> = {

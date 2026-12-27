@@ -130,6 +130,9 @@ SELECT account_id::uuid AS account_id, state, created_at, ended_at FROM backups 
 UPDATE hosting_accounts SET nightly_backups = @nightly, updated_at = @now
 WHERE id = @id AND removed_at IS NULL AND nightly_backups <> @nightly;
 
+-- name: IsBackedUpNow :one
+SELECT EXISTS (SELECT 1 FROM backups WHERE account_id = @account_id::uuid AND state IN ('waiting', 'running'))::boolean;
+
 -- name: ProjectConfiguration :many
 -- Every row that makes up a project, as JSON, for its backups. Secrets in them
 -- are sealed. TestProjectConfigurationHasEveryTable finds a table that is

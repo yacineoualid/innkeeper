@@ -439,10 +439,22 @@ func TestStrangers(t *testing.T) {
 }
 
 // TestSuspendedProject calls every method with the IDs of a suspended project's things as
-// its owner: what reads answers as before, and all else is refused (ADR-0044).
+// its owner: what reads answers as before, and all else is refused (ADR-0044). If only a bill
+// is not paid, they can take what is in its backups along (ADR-0050).
 func TestSuspendedProject(t *testing.T) {
+	for _, kind := range []string{"staff", "unpaid", "ended"} {
+		t.Run(kind, func(t *testing.T) {
+			t.Parallel()
+			suspendedProject(t, kind)
+		})
+	}
+}
+
+func suspendedProject(t *testing.T, kind string) {
+	t.Helper()
 	h, _, berts, berts2 := newHotel(t)
 	h.one(`UPDATE hosting_accounts SET suspended_at = now(), suspended_for = 'why' WHERE id = $1 RETURNING id`, berts[optionsv1.Names_NAMES_PROJECT])
+	h.one(`INSERT INTO suspensions (account_id, kind, at, reason) VALUES ($1, $2, now(), 'why') RETURNING account_id`, berts[optionsv1.Names_NAMES_PROJECT], kind)
 	ms := contract()
 	slices.SortStableFunc(ms, func(a, b method) int { return strings.Compare(b.rule.Permission, a.rule.Permission) })
 	refused, read := 0, 0
@@ -457,7 +469,7 @@ func TestSuspendedProject(t *testing.T) {
 				continue // about the customer
 			}
 			a := h.call("bert", m, request(t, m, way))
-			if auth.WhileSuspended(m.rule.Permission) {
+			if auth.WhileSuspended(m.rule.Permission, kind == "staff") {
 				if read++; a.message == stopped || a.message == notRole {
 					t.Errorf("%s, which reads, in a suspended project = %+v", m.name(), a)
 				}
@@ -468,7 +480,11 @@ func TestSuspendedProject(t *testing.T) {
 			}
 		}
 	}
-	if refused < 108 || read < 39 {
+	most, least := 108, 39
+	if kind != "staff" {
+		most, least = 103, 44 // the five about what is in a backup
+	}
+	if refused < most || read < least {
 		t.Errorf("only %d methods that change something and %d that read were tried", refused, read)
 	}
 	t.Logf("%d refused, %d that read", refused, read)
@@ -488,11 +504,11 @@ func TestSuspendedProject(t *testing.T) {
 // TestOneIsLetIn calls every method with the IDs of a project's things as those
 // who are let into it, each as far as their role goes.
 func TestOneIsLetIn(t *testing.T) {
-	read, manage := auth.PermHostingRead, auth.PermHostingManage
+	read, manage, take := auth.PermHostingRead, auth.PermHostingManage, auth.PermBackupsTake
 	for who, may := range map[string][]string{
-		"bert": {read, manage, auth.PermProjectsMake, auth.PermPeopleRead, auth.PermPeopleManage, auth.PermBillingRead, auth.PermBillingManage, auth.PermTermsAgree},
-		"mia":  {read, manage, auth.PermPeopleRead},
-		"gus":  {read, manage},
+		"bert": {read, manage, take, auth.PermProjectsMake, auth.PermPeopleRead, auth.PermPeopleManage, auth.PermBillingRead, auth.PermBillingManage, auth.PermTermsAgree},
+		"mia":  {read, manage, take, auth.PermPeopleRead},
+		"gus":  {read, manage, take},
 		"rita": {read},
 	} {
 		t.Run(who, func(t *testing.T) {

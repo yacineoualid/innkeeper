@@ -31,6 +31,12 @@ type lateWords struct {
 	means, again                  string
 	goesOnSubject, goesOn         string // projects; number, projects
 	reason                        string // number
+
+	endsSubject, ends string // number; day, projects
+	removed           string // days
+	take              string // address
+
+	removalSubject, removal, lastBackup, goOn string // project, day; project, day of the end, day
 }
 
 var lateIn = map[string]lateWords{
@@ -54,6 +60,16 @@ var lateIn = map[string]lateWords{
 		again:         "As soon as the invoice is paid, all goes on by itself, also at night.",
 		goesOnSubject: "It goes on: %s", goesOn: "Invoice %s no longer keeps %s suspended. Websites and programs run again as before, and you can sign in.",
 		reason: "Invoice %s is not paid. The project goes on by itself as soon as it is.",
+
+		endsSubject: "Your contract ends, as invoice %s is not paid",
+		ends:        "If it is still not paid on %s, the contract for %s ends on that day.",
+		removed:     "%d days later, all that is in there is removed.",
+		take:        "You can take your data along, also without paying: %s",
+
+		removalSubject: "Your project %s will be removed on %s",
+		removal:        "The contract for your project %s ended on %s. On %s, we will remove it with all that is in it: websites, databases, mailboxes with their messages, and the DNS records of its domains.",
+		lastBackup:     "We keep a last backup for 30 days after that. Then nothing is left.",
+		goOn:           "Do you want to go on with it, or do you need more time? Write to us before that day.",
 	},
 	"de": { //nolint:gosec // words, and no credentials
 		firstSubject: "Erinnerung: Die Rechnung %s ist noch offen", first: "die Rechnung %s vom %s war bis zum %s zu bezahlen, und %s sind noch offen. Vielleicht wurde sie übersehen.",
@@ -75,6 +91,16 @@ var lateIn = map[string]lateWords{
 		again:         "Sobald die Rechnung bezahlt ist, läuft alles von selbst weiter, auch nachts.",
 		goesOnSubject: "Es geht weiter: %s", goesOn: "Nicht mehr gesperrt wegen der Rechnung %s: %s. Websites und Programme laufen wieder wie vorher, und Sie können sich anmelden.",
 		reason: "Die Rechnung %s ist nicht bezahlt. Sobald sie bezahlt ist, läuft das Projekt von selbst weiter.",
+
+		endsSubject: "Ihr Vertrag endet, weil die Rechnung %s nicht bezahlt ist",
+		ends:        "Ist sie am %s noch nicht bezahlt, endet an diesem Tag der Vertrag für %s.",
+		removed:     "%d Tage später wird alles entfernt, was darin ist.",
+		take:        "Ihre Daten können Sie mitnehmen, auch ohne zu bezahlen: %s",
+
+		removalSubject: "Ihr Projekt %s wird am %s entfernt",
+		removal:        "der Vertrag für Ihr Projekt %s endete am %s. Am %s entfernen wir es mit allem, was darin ist: Websites, Datenbanken, Postfächer mit ihren Nachrichten und die DNS-Einträge seiner Domains.",
+		lastBackup:     "Danach bewahren wir noch 30 Tage lang eine letzte Sicherung auf. Dann ist nichts mehr da.",
+		goOn:           "Möchten Sie damit weitermachen, oder brauchen Sie mehr Zeit? Schreiben Sie uns vor diesem Tag.",
 	},
 }
 
@@ -92,6 +118,10 @@ type Late struct {
 	// all. In the letters that say that they are, or that they go on, there is none.
 	On       *time.Time
 	Projects []string
+	// Take is where they find what is in the backups, once a project is suspended. RemoveDays is
+	// how many days after the end it is removed, 0 for not by itself.
+	Take       string
+	RemoveDays int
 }
 
 // projects names them: "your project shop", or "your projects shop, blog and wiki".
@@ -120,12 +150,26 @@ func (p Paper) Late(about Late) (subject, text string) {
 		head, says = l.lastSubject, l.last
 	case billingv1.LateStep_LATE_STEP_SUSPENDED:
 		head, says = l.suspendedSubject, l.suspended
+	case billingv1.LateStep_LATE_STEP_ENDS_LETTER:
+		head, says = l.endsSubject, l.suspended
 	}
 	owed := w.money(i.GetOwed())
 	parts := []string{fmt.Sprintf(says, i.GetNumber(), w.on(i.GetIssuedOn().AsTime()), w.on(i.GetDueOn().AsTime()), owed)}
 	switch {
+	case about.Letter == billingv1.LateStep_LATE_STEP_ENDS_LETTER && about.On != nil:
+		ends := fmt.Sprintf(l.ends, w.on(*about.On), l.projects(about.Projects))
+		if about.RemoveDays > 0 {
+			ends += " " + fmt.Sprintf(l.removed, about.RemoveDays)
+		}
+		parts = append(parts, ends)
+		if about.Take != "" {
+			parts = append(parts, fmt.Sprintf(l.take, about.Take))
+		}
 	case about.Letter == billingv1.LateStep_LATE_STEP_SUSPENDED:
 		parts = append(parts, fmt.Sprintf(l.stopped, l.projects(about.Projects))+" "+l.means+" "+l.again)
+		if about.Take != "" {
+			parts = append(parts, fmt.Sprintf(l.take, about.Take))
+		}
 	case about.On != nil:
 		parts = append(parts, fmt.Sprintf(l.stops, w.on(*about.On), l.projects(about.Projects))+" "+l.means+" "+l.again)
 	}
@@ -148,6 +192,20 @@ func (p Paper) Late(about Late) (subject, text string) {
 		parts = append(parts, l.answer)
 	}
 	return fmt.Sprintf(head, i.GetNumber()), spaced(write(w, host, parts...))
+}
+
+// Removal is what the owners of a project are written whose product has ended.
+type Removal struct {
+	Language, Project string
+	Ended, On         time.Time
+	// Link is where they find what is in its backups, and Host who writes.
+	Link, Host string
+}
+
+// Letter writes it.
+func (r Removal) Letter() (subject, text string) {
+	l, w := lateFor(r.Language), wordsIn(r.Language)
+	return fmt.Sprintf(l.removalSubject, r.Project, w.on(r.On)), write(w, r.Host, fmt.Sprintf(l.removal, r.Project, w.on(r.Ended), w.on(r.On)), fmt.Sprintf(l.take, r.Link), l.lastBackup, l.goOn)
 }
 
 // UnpaidReason is what a project's people read of why it is suspended.

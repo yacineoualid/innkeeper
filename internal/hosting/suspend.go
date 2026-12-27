@@ -156,7 +156,16 @@ func (s *Service) Suspend(ctx context.Context, tx pgx.Tx, q *db.Queries, id uuid
 		return false, nil
 	}
 	a, err := s.change(ctx, tx, q, id, kind, reason, by, nil, now)
-	return err == nil && (len(was) > 0) != (a.SuspendedAt != nil), err
+	if err != nil {
+		return false, err
+	}
+	changed := (len(was) > 0) != (a.SuspendedAt != nil)
+	if changed && a.SuspendedAt != nil && kind != suspend.Staff && s.cfg.BackUpStopped != nil {
+		if err := s.cfg.BackUpStopped(ctx, q, id); err != nil {
+			return false, fmt.Errorf("back up the project %s, which was suspended: %w", a.Name, err)
+		}
+	}
+	return changed, nil
 }
 
 // suspensionsOf returns why each of the projects is suspended.

@@ -104,6 +104,15 @@ A lawyer should read the usual days and words before `v0.3.0`, with the others o
 23. **All of it is in the audit log**, with the bill.
 24. **On a server from a backup it is off**, like the bills. An older copy does not know who has paid.
 
+## Refined while building the end
+
+- **The end asks for up-to-date books too.** Decision 12 was written for suspending. An end is harder to take back, so the same holds for it.
+- **What the bill is for ends, and nothing else.** If that is only an extra, the project goes on without it. A later payment does not bring back what has ended, as the credit note has settled the time after it.
+- **Removing has its own switch**, on the page *Renewals*. It also holds for what customers ended themselves, so it does not belong to the letters. For projects whose product ended before it was turned on, the days begin on that day.
+- **Nothing is removed without a last backup, without somebody who was written to, or while the staff have a reason of their own.** The page says which of them it is. If a last backup fails, the staff get one email, and it is not tried again by itself.
+- **Mailboxes can be downloaded from a backup.** They could only be put back. Without it, a customer who moves would lose their mail.
+- **Downloading is a permission of its own**, `backups.take`. The people of a project keep it while the project is suspended for a bill or an ended product, and lose it if the staff suspended it.
+
 ## Questions for the owner (decided as recommended, 2026-12-27)
 
 | | Question | Options | Recommended |

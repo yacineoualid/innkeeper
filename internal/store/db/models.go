@@ -243,6 +243,9 @@ type BillingSetting struct {
 	TransfersTo    *time.Time
 	OldBooksToldOn *time.Time
 	WeekToldOn     *time.Time
+	EndAfter       int32
+	RemoveAfter    int32
+	RemoveFrom     *time.Time
 }
 
 type Buyer struct {
@@ -406,6 +409,14 @@ type EmailStatus struct {
 	FailedAt       *time.Time
 	Problem        string
 	RefusedAddress string
+}
+
+type EndedProject struct {
+	AccountID uuid.UUID
+	KeepUntil *time.Time
+	KeepBy    *uuid.UUID
+	SaidOn    *time.Time
+	AskedOn   *time.Time
 }
 
 type EnvironmentVariable struct {
@@ -689,6 +700,8 @@ type LateBill struct {
 	SuspendOn   *time.Time
 	SaidOn      *time.Time
 	SuspendedOn *time.Time
+	EndSaidOn   *time.Time
+	EndedOn     *time.Time
 }
 
 type LateProject struct {

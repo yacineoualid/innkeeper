@@ -26,6 +26,12 @@ type Ending struct {
 	SaidBy string
 	// Project is the one that is suspended after that day. Empty for none.
 	Project string
+	// Unpaid is the number of the bill that nobody paid, for which it has ended. Empty for none.
+	Unpaid string
+	// Take is where they find what is in the project's backups, and Until the day on which it is
+	// removed. Empty and nil for not at all.
+	Take  string
+	Until *time.Time
 	// Extras end with it.
 	Extras []string
 	// Back is what comes back. Nil for nothing.
@@ -38,6 +44,7 @@ type letters struct {
 	endsSubject, ends, saidBy, saidHost, until, project, extras, back, mistake string
 	onSubject, on                                                              string
 	endedSubject, ended, endedAtOnce, endedProject, endedBack                  string
+	endedUnpaid, endedTake, endedUntil                                         string
 	reason, creditReason                                                       string
 	at                                                                         string // a time of day
 }
@@ -60,6 +67,9 @@ var lettersIn = map[string]letters{
 		ended:        "%s ended on %s, as was confirmed to you before.",
 		endedAtOnce:  "Your host ended %s on %s.",
 		endedProject: "The project %s is suspended now. Its data is still there. If you need something of it, answer your host soon.",
+		endedUnpaid:  "%s ended on %s, as invoice %s was not paid. What is left of that invoice is still owed.",
+		endedTake:    "The project %s is suspended now. Its data is still there, and you can take it along: %s",
+		endedUntil:   "It will be removed around %s. We will write to you a week before.",
 		endedBack:    "You were billed %s for the time after that day. A credit note takes that back, and comes with another email. What you paid of it already is yours.",
 		reason:       "The contract for this project ended on %s.",
 		creditReason: "%s ends on %s.",
@@ -82,6 +92,9 @@ var lettersIn = map[string]letters{
 		ended:        "%s endete am %s, wie Ihnen bestätigt wurde.",
 		endedAtOnce:  "Ihr Anbieter hat %s zum %s beendet.",
 		endedProject: "Das Projekt %s ist jetzt gesperrt. Seine Daten sind noch da. Wenn Sie etwas davon brauchen, melden Sie sich bald bei Ihrem Anbieter.",
+		endedUnpaid:  "%s endete am %s, weil die Rechnung %s nicht bezahlt wurde. Was davon noch offen ist, schulden Sie weiterhin.",
+		endedTake:    "Das Projekt %s ist jetzt gesperrt. Seine Daten sind noch da, und Sie können sie mitnehmen: %s",
+		endedUntil:   "Um den %s wird es entfernt. Eine Woche vorher schreiben wir Ihnen noch einmal.",
 		endedBack:    "Für die Zeit nach diesem Tag wurden Ihnen %s berechnet. Dafür bekommen Sie eine Gutschrift mit einer weiteren E-Mail. Was Sie davon schon bezahlt haben, gehört Ihnen.",
 		reason:       "Der Vertrag für dieses Projekt endete am %s.",
 		creditReason: "%s endet am %s.",
@@ -150,8 +163,18 @@ func (e Ending) Ended() (subject, text string) {
 		ended = l.endedAtOnce
 	}
 	parts := []string{fmt.Sprintf(ended, e.What, w.on(e.Last))}
+	if e.Unpaid != "" {
+		parts = []string{fmt.Sprintf(l.endedUnpaid, e.What, w.on(e.Last), e.Unpaid)}
+	}
 	if e.Project != "" {
-		parts = append(parts, fmt.Sprintf(l.endedProject, e.Project))
+		project := fmt.Sprintf(l.endedProject, e.Project)
+		if e.Take != "" {
+			project = fmt.Sprintf(l.endedTake, e.Project, e.Take)
+		}
+		parts = append(parts, project)
+		if e.Until != nil {
+			parts = append(parts, fmt.Sprintf(l.endedUntil, w.on(*e.Until)))
+		}
 	}
 	if e.Back.GetUnits() > 0 {
 		parts = append(parts, fmt.Sprintf(l.endedBack, Money(e.Language, e.Back)))

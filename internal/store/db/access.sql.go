@@ -149,11 +149,13 @@ func (q *Queries) RoleInCustomer(ctx context.Context, arg RoleInCustomerParams) 
 }
 
 const rolesInProject = `-- name: RolesInProject :many
-SELECT m.role, true AS in_customer, (a.suspended_at IS NOT NULL)::boolean AS suspended FROM hosting_accounts a
+SELECT m.role, true AS in_customer, (a.suspended_at IS NOT NULL)::boolean AS suspended,
+    EXISTS (SELECT 1 FROM suspensions s WHERE s.account_id = a.id AND s.kind = 'staff')::boolean AS by_staff FROM hosting_accounts a
 JOIN memberships m ON m.organization_id = a.customer_id AND m.user_id = $1
 WHERE a.id = $2
 UNION ALL
-SELECT p.role, false AS in_customer, (a.suspended_at IS NOT NULL)::boolean AS suspended FROM project_members p
+SELECT p.role, false AS in_customer, (a.suspended_at IS NOT NULL)::boolean AS suspended,
+    EXISTS (SELECT 1 FROM suspensions s WHERE s.account_id = a.id AND s.kind = 'staff')::boolean AS by_staff FROM project_members p
 JOIN hosting_accounts a ON a.id = p.account_id
 WHERE p.account_id = $2 AND p.user_id = $1
 `
@@ -167,6 +169,7 @@ type RolesInProjectRow struct {
 	Role       string
 	InCustomer bool
 	Suspended  bool
+	ByStaff    bool
 }
 
 // What lets a person into a project: a role in the customer that has it, and
@@ -180,7 +183,12 @@ func (q *Queries) RolesInProject(ctx context.Context, arg RolesInProjectParams) 
 	items := []RolesInProjectRow{}
 	for rows.Next() {
 		var i RolesInProjectRow
-		if err := rows.Scan(&i.Role, &i.InCustomer, &i.Suspended); err != nil {
+		if err := rows.Scan(
+			&i.Role,
+			&i.InCustomer,
+			&i.Suspended,
+			&i.ByStaff,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -189,4 +197,16 @@ func (q *Queries) RolesInProject(ctx context.Context, arg RolesInProjectParams) 
 		return nil, err
 	}
 	return items, nil
+}
+
+const suspendedByStaff = `-- name: SuspendedByStaff :one
+SELECT EXISTS (SELECT 1 FROM suspensions WHERE account_id = $1 AND kind = 'staff')::boolean
+`
+
+// Whether the staff have a reason of their own to keep a project suspended.
+func (q *Queries) SuspendedByStaff(ctx context.Context, accountID uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, suspendedByStaff, accountID)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
 }

@@ -83,6 +83,9 @@ type Config struct {
 	// begin at once.
 	BackedUp    func(ctx context.Context, q *db.Queries) (bool, error)
 	WakeBackups func()
+	// BackUpStopped has a project backed up that was just suspended by Innkeeper itself, so that
+	// its people can take their data along (ADR-0050); nil for never.
+	BackUpStopped func(ctx context.Context, q *db.Queries, project uuid.UUID) error
 	// Tell has an email sent to a customer's owners, whatever they chose to get, as
 	// notices.Service.Tell does, and reports whether there is anybody; nil for
 	// never.
@@ -155,7 +158,7 @@ func New(st *store.Store, nodeSvc *nodes.Service, events Publisher, cfg Config, 
 		s.cfg.Domains = &zone.Lookup{Allow: s.mayAskAt}
 	}
 	s.plans = plans.New(st, plans.Config{Now: cfg.Now, ProjectChanged: s.ProjectChanged}, log)
-	s.downloads = downloads.New(DownloadPath, func() time.Time { return s.cfg.Now() }, cfg.Access,
+	s.downloads = downloads.New(DownloadPath, func() time.Time { return s.cfg.Now() }, cfg.Access, auth.PermHostingManage,
 		func(d download) uuid.UUID { return d.target.a.ID }, s.openDownload)
 	nodeSvc.OnDeleted(nodes.KindAccount, s.accountDeleted)
 	nodeSvc.OnDeleted(database.Kind, s.databaseDeleted)
@@ -551,10 +554,10 @@ func stringOf(s *string) string {
 func permissionsIn(r db.ListHostingAccountsRow, p *auth.Principal) []string {
 	var out []string
 	for _, perm := range []string{
-		auth.PermHostingRead, auth.PermHostingManage, auth.PermProjectsMake, auth.PermPeopleRead, auth.PermPeopleManage, auth.PermBillingRead, auth.PermBillingManage, auth.PermTermsAgree,
+		auth.PermHostingRead, auth.PermHostingManage, auth.PermBackupsTake, auth.PermProjectsMake, auth.PermPeopleRead, auth.PermPeopleManage, auth.PermBillingRead, auth.PermBillingManage, auth.PermTermsAgree,
 	} {
 		theirs := p.Look != nil && p.Look.Can(perm) || auth.CustomerCan(r.CustomerRole, perm) || auth.GuestCan(r.GuestRole, perm)
-		if p.Can(perm) || theirs && (r.SuspendedAt == nil || auth.WhileSuspended(perm)) {
+		if p.Can(perm) || theirs && (r.SuspendedAt == nil || auth.WhileSuspended(perm, r.SuspendedByStaff)) {
 			out = append(out, perm)
 		}
 	}

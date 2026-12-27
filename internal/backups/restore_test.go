@@ -517,6 +517,10 @@ func TestBackupDownload(t *testing.T) {
 			&backupv1.CreateBackupDownloadRequest{BackupId: b, Part: &backupv1.CreateBackupDownloadRequest_Volume{Volume: &backupv1.BackupVolumeName{ContainerApp: "shop", Name: "data"}}},
 			folder, `path:"/volumes/shop_data/_data"`, "shop_data.zip", "volume data of the container app shop",
 		},
+		{
+			&backupv1.CreateBackupDownloadRequest{BackupId: b, Part: &backupv1.CreateBackupDownloadRequest_Mailbox{Mailbox: "anna@example.com"}},
+			folder, `mailbox:"anna@example.com"`, "anna@example.com.zip", "mailbox anna@example.com",
+		},
 	} {
 		answer = tc.answer
 		d, err := h.svc.CreateBackupDownload(h.owner, tc.req)
@@ -524,7 +528,7 @@ func TestBackupDownload(t *testing.T) {
 			t.Fatalf("%s: %v, %v", tc.name, d, err)
 		}
 		w := get(d.GetUrl())
-		if w.Code != http.StatusOK || w.Body.String() != "hello" || w.Header().Get("Content-Disposition") != "attachment; filename="+tc.name || (w.Header().Get("Content-Length") != "") != (tc.answer.Size != nil) {
+		if w.Code != http.StatusOK || w.Body.String() != "hello" || strings.ReplaceAll(w.Header().Get("Content-Disposition"), `"`, "") != "attachment; filename="+tc.name || (w.Header().Get("Content-Length") != "") != (tc.answer.Size != nil) {
 			t.Errorf("%s: %d %q %v", tc.name, w.Code, w.Body, w.Header())
 		}
 		if got := strings.ReplaceAll(asked.String(), "  ", " "); !strings.Contains(got, tc.asked) || asked.GetSource().GetSnapshot() != snapshotID || asked.GetSource().GetAccount() != "alice" {
@@ -544,6 +548,7 @@ func TestBackupDownload(t *testing.T) {
 		"no backup":          {&backupv1.CreateBackupDownloadRequest{BackupId: p, Part: fileOf("a").GetPart()}, connect.CodeNotFound},
 		"another's database": {&backupv1.CreateBackupDownloadRequest{BackupId: b, Part: &backupv1.CreateBackupDownloadRequest_Database{Database: &backupv1.BackupDatabaseName{Engine: "mariadb", Name: "bob_shop"}}}, connect.CodeInvalidArgument},
 		"a volume's path":    {&backupv1.CreateBackupDownloadRequest{BackupId: b, Part: &backupv1.CreateBackupDownloadRequest_Volume{Volume: &backupv1.BackupVolumeName{ContainerApp: "shop", Name: "../x"}}}, connect.CodeInvalidArgument},
+		"no address":         {&backupv1.CreateBackupDownloadRequest{BackupId: b, Part: &backupv1.CreateBackupDownloadRequest_Mailbox{Mailbox: "../anna"}}, connect.CodeInvalidArgument},
 		"an app's path":      {&backupv1.CreateBackupDownloadRequest{BackupId: b, Part: &backupv1.CreateBackupDownloadRequest_Volume{Volume: &backupv1.BackupVolumeName{ContainerApp: "..", Name: "x"}}}, connect.CodeInvalidArgument},
 	} {
 		if _, err := h.svc.CreateBackupDownload(h.owner, tc.req); connect.CodeOf(err) != tc.code {

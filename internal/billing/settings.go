@@ -35,6 +35,8 @@ const (
 	usualRemind   = 45
 	usualFirst    = 3
 	usualSuspend  = 14
+	usualEnd      = 45
+	usualRemove   = 30
 	usualDigits   = 4
 	usualInvoices = "INV-{year}-"
 	usualCredits  = "CN-{year}-" //nolint:gosec // credit notes, and no credentials
@@ -74,8 +76,14 @@ type settings struct {
 	// transfersTo is the day until which the books know what came to the bank. toldOldBooks and
 	// toldWeek are the days on which the staff heard last that they do not, and of what comes.
 	transfersTo, toldOldBooks, toldWeek *time.Time
-	updated                             *time.Time
-	series                              map[string]db.InvoiceSeries
+	// endAfter is how many days after that the products on a late bill end, 0 for never.
+	endAfter int
+	// removeFrom is the day from which on projects whose product has ended are removed, nil for
+	// not at all, and removeAfter how many days after the end.
+	removeFrom  *time.Time
+	removeAfter int
+	updated     *time.Time
+	series      map[string]db.InvoiceSeries
 	// place is the time zone in which a day begins.
 	place *time.Location
 }
@@ -83,13 +91,14 @@ type settings struct {
 // readSettings returns what somebody saved, or what is usual. The prefix and the next number
 // that the setup asked for are the beginning.
 func readSettings(ctx context.Context, q *db.Queries, seller db.Seller, now time.Time) (settings, error) {
-	out := settings{dueDays: usualDueDays, language: paper.Usual, lead: usualLead, leaveEarly: true, remindDays: usualRemind, remindShort: true, firstLetter: usualFirst, suspendAfter: usualSuspend, series: map[string]db.InvoiceSeries{}}
+	out := settings{dueDays: usualDueDays, language: paper.Usual, lead: usualLead, leaveEarly: true, remindDays: usualRemind, remindShort: true, firstLetter: usualFirst, suspendAfter: usualSuspend, endAfter: usualEnd, removeAfter: usualRemove, series: map[string]db.InvoiceSeries{}}
 	row, err := q.GetBillingSettings(ctx, seller.ID)
 	if err == nil {
 		out.dueDays, out.footer, out.language, out.zone, out.updated = row.DueDays, row.Footer, row.Language, row.TimeZone, &row.UpdatedAt
 		out.automatic, out.lead, out.restored = row.Automatic, int(row.LeadDays), row.RestoredFrom
 		out.leaveEarly, out.remindDays, out.remindShort = row.LeaveEarly, int(row.RemindDays), row.RemindShort
 		out.lateFrom, out.firstLetter, out.suspendAfter = row.LateFrom, int(row.FirstLetter), int(row.SuspendAfter)
+		out.endAfter, out.removeFrom, out.removeAfter = int(row.EndAfter), row.RemoveFrom, int(row.RemoveAfter)
 		out.transfersTo, out.toldOldBooks, out.toldWeek = row.TransfersTo, row.OldBooksToldOn, row.WeekToldOn
 	} else if !store.IsNotFound(err) {
 		return out, err

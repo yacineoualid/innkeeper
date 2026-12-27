@@ -38,10 +38,11 @@ function open(
   restore: (req: unknown) => void = () => {},
   restores: Restore[] = [],
   download: (req: unknown) => void = () => {},
+  canManage = true,
 ) {
   const now = restores;
   return renderWithApi(
-    <Backups projectId="a1" canManage />,
+    <Backups projectId="a1" canManage={canManage} canTake />,
     createRouterTransport(({ service }) => {
       service(BackupService, {
         listBackups: () =>
@@ -286,10 +287,11 @@ describe("BackupContents", () => {
       "Download all of the home",
       "Download the database alice_shop",
       "Download the volume uploads of shop",
+      "Download the mailbox gone@example.com",
     ]) {
       fireEvent.click(screen.getByRole("button", { name }));
     }
-    await waitFor(() => expect(links).toHaveLength(5));
+    await waitFor(() => expect(links).toHaveLength(6));
     // The server names the files.
     expect(new Set(links)).toEqual(new Set(["/backups/download/t1 "]));
     expect(download.mock.calls.map((c) => c[0])).toMatchObject([
@@ -298,6 +300,7 @@ describe("BackupContents", () => {
       { case: "file", value: "" },
       { case: "database", value: { engine: "mariadb", name: "alice_shop" } },
       { case: "volume", value: { containerApp: "shop", name: "uploads" } },
+      { case: "mailbox", value: "gone@example.com" },
     ]);
     click.mockRestore();
 
@@ -306,6 +309,28 @@ describe("BackupContents", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Download notes.txt" }));
     expect(await screen.findByText(/Too many download links/)).toBeInTheDocument();
+  });
+
+  it("only downloads for those who can change nothing", async () => {
+    const download = vi.fn();
+    const { container } = open(undefined, [], download, false);
+    expect(await screen.findByText("You can take your data along")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Back up now" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /^Look inside the backup/ }));
+    await screen.findByRole("list", { name: "Files in the home" });
+    expect(await screen.findByText("gone@example.com")).toBeVisible();
+    expect(await screen.findByText("alice_gone")).toBeVisible();
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(screen.queryByRole("radio")).toBeNull();
+    expect(screen.queryByText(/put back|go beside|Email first/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Folders of anna@example.com" }));
+    expect(screen.getByText("Old/2025")).toBeVisible();
+    await expectAccessible(container);
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    fireEvent.click(screen.getByRole("button", { name: "Download the mailbox anna@example.com" }));
+    await waitFor(() => expect(click).toHaveBeenCalled());
+    expect(download.mock.calls).toMatchObject([[{ case: "mailbox", value: "anna@example.com" }]]);
+    click.mockRestore();
   });
 
   it("says why it could not start, and keeps the choice", async () => {

@@ -170,7 +170,7 @@ function Section({
         </>
       );
     case "backups":
-      return <Backups {...props} />;
+      return <Backups {...props} canTake={project.permissions.includes(Permission.BackupsTake)} />;
     case "security":
       return (
         <>

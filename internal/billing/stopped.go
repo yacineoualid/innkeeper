@@ -172,27 +172,59 @@ func (s *Service) tellBlocked(ctx context.Context, seller db.Seller, set setting
 	})
 }
 
-// tellWeek writes to the staff once a week what will be suspended in the next seven days, so
-// that nobody hears of it first from the customer.
+// tellWeek writes to the staff once a week what will be suspended, ended and removed until
+// Sunday, so that nobody hears of it first from the customer.
 func (s *Service) tellWeek(ctx context.Context, seller db.Seller, set settings, all []late, today time.Time) error {
 	monday := today.AddDate(0, 0, -(int(today.Weekday())+6)%7)
 	if set.toldWeek != nil && !set.toldWeek.Before(monday) {
 		return nil
 	}
-	var b strings.Builder
+	next := monday.AddDate(0, 0, 7)
+	var stop, end, remove strings.Builder
+	line := func(b *strings.Builder, day time.Time, what, whose, why string) {
+		b.WriteString("- " + day.Format("Monday, 2 January") + ": " + what + " of " + whose + why + "\n")
+	}
 	for _, l := range all {
-		if day, ok := l.stops(today); ok && day.Before(monday.AddDate(0, 0, 7)) {
-			names := make([]string, len(l.projects))
-			for i, p := range l.projects {
-				names[i] = p.Name
+		names := make([]string, len(l.projects))
+		for i, p := range l.projects {
+			names[i] = p.Name
+		}
+		what, why := strings.Join(names, ", "), ", "+amount(l.Owed, l.Currency).String()+" for "+l.Number
+		if day, ok := l.stops(today); ok && day.Before(next) {
+			line(&stop, day, what, l.CustomerName, why)
+		}
+		if l.step == unpaid.End && !l.quiet() && l.on.Before(next) {
+			line(&end, l.on, what, l.CustomerName, why)
+		}
+	}
+	if set.removeFrom != nil {
+		gone, err := s.endedProjects(ctx, s.store.Queries(), set)
+		if err != nil {
+			return err
+		}
+		for _, e := range gone {
+			if e.remove && e.wait == billingv1.EndedWait_ENDED_WAIT_UNSPECIFIED && e.on.Before(next) {
+				line(&remove, e.goes(today), e.Name, e.CustomerName, "")
 			}
-			b.WriteString("- " + day.Format("Monday, 2 January") + ": " + strings.Join(names, ", ") + " of " + l.CustomerName + ", " + amount(l.Owed, l.Currency).String() + " for " + l.Number + "\n")
+		}
+	}
+	var b strings.Builder
+	for _, part := range []struct {
+		before string
+		list   *strings.Builder
+	}{
+		{"These projects will be suspended this week, if their bills are not paid until then", &stop},
+		{"The contracts for these end this week, as nobody has paid for a long time", &end},
+		{"These will be removed this week, as their product has ended. A last backup is kept for 30 days", &remove},
+	} {
+		if part.list.Len() > 0 {
+			b.WriteString(part.before + ":\n\n" + part.list.String() + "\n")
 		}
 	}
 	return s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
 		if b.Len() > 0 {
-			text := "These projects will be suspended this week, if their bills are not paid until then:\n\n" + b.String() + "\nWho needs more time, or should be left out, you say here:\n\n" + s.cfg.PublicURL + "/console/sales/not-paid\n"
-			if err := s.tell(ctx, tx, q, "Innkeeper: what will be suspended this week", text); err != nil {
+			text := b.String() + "Who needs more time, or should be left out, you say here:\n\n" + s.cfg.PublicURL + "/console/sales/not-paid\n" + s.cfg.PublicURL + "/console/sales/renewals\n"
+			if err := s.tell(ctx, tx, q, "Innkeeper: what will be suspended, ended or removed this week", text); err != nil {
 				return err
 			}
 		}
@@ -204,7 +236,7 @@ func (s *Service) tellWeek(ctx context.Context, seller db.Seller, set settings, 
 // said one. False for none.
 func (l late) stops(today time.Time) (time.Time, bool) {
 	switch {
-	case l.quiet() || l.SuspendedOn != nil:
+	case l.quiet() || l.SuspendedOn != nil || l.EndedOn != nil:
 		return time.Time{}, false
 	case l.step == unpaid.Suspend:
 		return l.on, true

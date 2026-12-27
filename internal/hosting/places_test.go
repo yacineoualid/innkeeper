@@ -350,7 +350,7 @@ func TestPermissionsInAProject(t *testing.T) {
 			t.Errorf("a customer's %s may %v, want %v", role.ID, got, role.Permissions)
 		}
 	}
-	if got := permissionsIn(db.ListHostingAccountsRow{GuestRole: auth.CustomerMember}, &auth.Principal{}); !slices.Equal(got, []string{auth.PermHostingRead, auth.PermHostingManage}) {
+	if got := permissionsIn(db.ListHostingAccountsRow{GuestRole: auth.CustomerMember}, &auth.Principal{}); !slices.Equal(got, []string{auth.PermHostingRead, auth.PermHostingManage, auth.PermBackupsTake}) {
 		t.Errorf("a guest may %v", got)
 	}
 }

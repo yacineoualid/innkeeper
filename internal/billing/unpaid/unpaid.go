@@ -18,6 +18,9 @@ const (
 	Second
 	Last
 	Suspend
+	// EndsLetter is the letter that says when the products on the bill end, and End is that.
+	EndsLetter
+	End
 )
 
 const (
@@ -37,6 +40,8 @@ type Rules struct {
 	First int
 	// Suspend is how many days after the first letter its projects are suspended. 0 for never.
 	Suspend int
+	// End is how many days after that the products on it end. 0 for never.
+	End int
 }
 
 // Bill is what is known of a bill that is late.
@@ -147,6 +152,69 @@ func (b Bill) until(day time.Time) (Step, time.Time) {
 	}
 	after := add(latest(*b.First, b.Second, b.Said), 1)
 	return Last, latest(add(day, -1), &after)
+}
+
+// Notice is how many days there are at least between a letter that says that something ends or
+// is removed, and that day.
+const Notice = 7
+
+// Ending returns what comes next for a bill whose projects were suspended on a day, and when:
+// the letter that says when its products end, or the end. said is the day on which that letter
+// went out, and told that on which the customer was written to last. False for never.
+func (r Rules) Ending(suspended time.Time, said, told *time.Time) (Step, time.Time, bool) {
+	if r.End == 0 {
+		return None, time.Time{}, false
+	}
+	if said != nil {
+		return End, r.EndsOn(suspended, *said), true
+	}
+	day := add(suspended, max(1, r.End-Notice))
+	if told != nil && !day.After(*told) {
+		day = add(*told, 1)
+	}
+	return EndsLetter, day, true
+}
+
+// EndsOn is the day that a letter which goes out on a day says.
+func (r Rules) EndsOn(suspended, said time.Time) time.Time {
+	soonest := add(said, Notice)
+	return Open(latest(add(suspended, r.End), &soonest))
+}
+
+// Removal is what is known of a project whose product has ended.
+type Removal struct {
+	// Ended is the day on which it did.
+	Ended time.Time
+	// From is the day on which removing was turned on, and After how many days later.
+	From  time.Time
+	After int
+	// Keep is the day until which the staff keep it, and Said when its owners were written to.
+	Keep, Said *time.Time
+}
+
+// On is the day on which it is removed, if a letter goes out on said, or went out then.
+func (r Removal) On(said time.Time) time.Time {
+	soonest := add(said, Notice)
+	day := latest(add(latest(r.Ended, &r.From), r.After), &soonest)
+	if r.Keep != nil {
+		after := add(*r.Keep, 1)
+		day = latest(day, &after)
+	}
+	return Open(day)
+}
+
+// Next returns whether it is to be removed, or its owners are to be written to first, and when.
+func (r Removal) Next() (remove bool, on time.Time) {
+	if r.Said != nil {
+		return true, r.On(*r.Said)
+	}
+	// A week before the day on which it would be removed otherwise.
+	day := add(latest(r.Ended, &r.From), r.After)
+	if r.Keep != nil {
+		after := add(*r.Keep, 1)
+		day = latest(day, &after)
+	}
+	return false, add(day, -Notice)
 }
 
 // again is how many days after the first try a card is tried again.

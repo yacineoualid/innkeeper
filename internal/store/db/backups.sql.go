@@ -609,6 +609,17 @@ func (q *Queries) InsertRestore(ctx context.Context, arg InsertRestoreParams) (R
 	return i, err
 }
 
+const isBackedUpNow = `-- name: IsBackedUpNow :one
+SELECT EXISTS (SELECT 1 FROM backups WHERE account_id = $1::uuid AND state IN ('waiting', 'running'))::boolean
+`
+
+func (q *Queries) IsBackedUpNow(ctx context.Context, accountID uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, isBackedUpNow, accountID)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const listBackups = `-- name: ListBackups :many
 SELECT b.id, b.account_id, b.repository_id, b.kind, b.state, b.snapshot, b.files, b.bytes, b.added_bytes, b.problem, b.created_by, b.created_at, b.started_at, b.ended_at, b.while_running, b.gone_at, COALESCE(p.kind, '')::text AS place_kind, COALESCE(p.directory, '')::text AS directory,
     COALESCE(p.endpoint, '')::text AS endpoint, COALESCE(p.bucket, '')::text AS bucket

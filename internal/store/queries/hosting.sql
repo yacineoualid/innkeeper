@@ -12,7 +12,7 @@ SELECT * FROM hosting_accounts WHERE id = @id;
 -- name: ListHostingAccounts :many
 SELECT a.id, a.name, a.uid, a.node_id, a.generation, a.cpu_percent, a.memory_bytes, a.processes, a.disk_bytes,
     a.created_at, a.updated_at, a.removed_at, a.leaving_since, a.removal_problem, a.held, a.customer_id, c.name AS customer_name,
-    a.suspended_at,
+    a.suspended_at, EXISTS (SELECT 1 FROM suspensions s WHERE s.account_id = a.id AND s.kind = 'staff')::boolean AS suspended_by_staff,
     a.plan_id, p.name AS plan_name,
     -- What lets that person in: roles in the customer, and in the project.
     COALESCE((SELECT m.role FROM memberships m WHERE m.organization_id = a.customer_id AND m.user_id = @person::uuid), '')::text AS customer_role,
@@ -69,9 +69,12 @@ SELECT sqlc.embed(s), COALESCE(u.name, '')::text AS by_name FROM suspensions s L
 WHERE s.account_id = ANY (@account_ids::uuid[]) ORDER BY s.account_id, array_position(ARRAY['staff', 'unpaid', 'ended'], s.kind);
 
 -- name: CustomerOwes :one
--- Whether one of a customer's projects is suspended because a bill is not paid.
-SELECT EXISTS (SELECT 1 FROM suspensions s JOIN hosting_accounts a ON a.id = s.account_id
-    WHERE s.kind = 'unpaid' AND a.customer_id = @customer_id::uuid AND a.removed_at IS NULL)::boolean;
+-- Whether one of a customer's projects is suspended because a bill is not paid, or a product
+-- ended for that, and the bill is still open.
+SELECT (EXISTS (SELECT 1 FROM suspensions s JOIN hosting_accounts a ON a.id = s.account_id
+        WHERE s.kind = 'unpaid' AND a.customer_id = @customer_id::uuid AND a.removed_at IS NULL)
+    OR EXISTS (SELECT 1 FROM late_bills l JOIN invoices i ON i.id = l.invoice_id
+        WHERE l.ended_on IS NOT NULL AND i.customer_id = @customer_id::uuid AND (SELECT sum(e.amount) FROM ledger_entries e WHERE e.invoice_id = i.id) > 0))::boolean;
 
 -- name: SuspendHostingAccount :one
 -- One that is suspended already gets another reason.

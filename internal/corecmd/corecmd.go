@@ -496,6 +496,9 @@ func newServices(ctx context.Context, o options, st *store.Store, keyring *secre
 	hostingSvc := hosting.New(st, nodeSvc, runner, hosting.Config{
 		Access:  accessSvc,
 		Keyring: keyring, Catalog: apps, BackedUp: backups.HasPlace, WakeBackups: func() { backupSvc.Wake() },
+		BackUpStopped: func(ctx context.Context, q *db.Queries, project uuid.UUID) error {
+			return backupSvc.BackUpStopped(ctx, q, project)
+		},
 		PanelHost: panelHost(o.publicURL), Tell: noticeSvc.Tell,
 	}, log)
 	edgeSvc := edges.New(st, nodeSvc, log)
@@ -528,7 +531,7 @@ func newServices(ctx context.Context, o options, st *store.Store, keyring *secre
 		Renew: func() { billingSvc.Wake() }, Suspend: hostingSvc.Suspend,
 	}, log)
 	billingSvc = billing.New(st, billing.Config{
-		Sales: salesSvc, Suspend: hostingSvc.Suspend, TellCustomer: noticeSvc.Tell,
+		Sales: salesSvc, Suspend: hostingSvc.Suspend, HasPlace: backups.HasPlace, Remove: hostingSvc.Leave, TellCustomer: noticeSvc.Tell,
 		Keyring: keyring, StripeURL: o.stripeURL, Rates: &ecb.Client{URL: o.ecbURL}, Emails: noticeSvc.Emails, Send: noticeSvc.Deliver, Publish: runner.Publish, PublicURL: o.publicURL,
 		Tell: func(ctx context.Context, tx pgx.Tx, q *db.Queries, subject, text string) (bool, error) {
 			return noticeSvc.Send(ctx, tx, q, nil, notices.Billing, subject, text)

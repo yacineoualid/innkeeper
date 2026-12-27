@@ -17231,6 +17231,7 @@ type DownloadBackupRequest struct {
 	//
 	//	*DownloadBackupRequest_Path
 	//	*DownloadBackupRequest_Database
+	//	*DownloadBackupRequest_Mailbox
 	Part          isDownloadBackupRequest_Part `protobuf_oneof:"part"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -17298,6 +17299,15 @@ func (x *DownloadBackupRequest) GetDatabase() *BackupDatabase {
 	return nil
 }
 
+func (x *DownloadBackupRequest) GetMailbox() string {
+	if x != nil {
+		if x, ok := x.Part.(*DownloadBackupRequest_Mailbox); ok {
+			return x.Mailbox
+		}
+	}
+	return ""
+}
+
 type isDownloadBackupRequest_Part interface {
 	isDownloadBackupRequest_Part()
 }
@@ -17313,9 +17323,17 @@ type DownloadBackupRequest_Database struct {
 	Database *BackupDatabase `protobuf:"bytes,3,opt,name=database,proto3,oneof"`
 }
 
+type DownloadBackupRequest_Mailbox struct {
+	// The address of a mailbox. Its messages come as a ZIP archive, in folders as Maildir
+	// has them.
+	Mailbox string `protobuf:"bytes,4,opt,name=mailbox,proto3,oneof"`
+}
+
 func (*DownloadBackupRequest_Path) isDownloadBackupRequest_Part() {}
 
 func (*DownloadBackupRequest_Database) isDownloadBackupRequest_Part() {}
+
+func (*DownloadBackupRequest_Mailbox) isDownloadBackupRequest_Part() {}
 
 // BackupDatabase is a database in a backup.
 type BackupDatabase struct {
@@ -20432,11 +20450,12 @@ const file_innkeeper_agent_v1_agent_proto_rawDesc = "" +
 	"repository\x18\x02 \x01(\tR\n" +
 	"repository\".\n" +
 	"\x18DeleteRepositoryResponse\x12\x12\n" +
-	"\x04more\x18\x01 \x01(\bR\x04more\"\xb1\x01\n" +
+	"\x04more\x18\x01 \x01(\bR\x04more\"\xcd\x01\n" +
 	"\x15DownloadBackupRequest\x128\n" +
 	"\x06source\x18\x01 \x01(\v2 .innkeeper.agent.v1.BackupSourceR\x06source\x12\x14\n" +
 	"\x04path\x18\x02 \x01(\tH\x00R\x04path\x12@\n" +
-	"\bdatabase\x18\x03 \x01(\v2\".innkeeper.agent.v1.BackupDatabaseH\x00R\bdatabaseB\x06\n" +
+	"\bdatabase\x18\x03 \x01(\v2\".innkeeper.agent.v1.BackupDatabaseH\x00R\bdatabase\x12\x1a\n" +
+	"\amailbox\x18\x04 \x01(\tH\x00R\amailboxB\x06\n" +
 	"\x04part\"<\n" +
 	"\x0eBackupDatabase\x12\x16\n" +
 	"\x06engine\x18\x01 \x01(\tR\x06engine\x12\x12\n" +
@@ -21450,6 +21469,7 @@ func file_innkeeper_agent_v1_agent_proto_init() {
 	file_innkeeper_agent_v1_agent_proto_msgTypes[204].OneofWrappers = []any{
 		(*DownloadBackupRequest_Path)(nil),
 		(*DownloadBackupRequest_Database)(nil),
+		(*DownloadBackupRequest_Mailbox)(nil),
 	}
 	file_innkeeper_agent_v1_agent_proto_msgTypes[206].OneofWrappers = []any{}
 	file_innkeeper_agent_v1_agent_proto_msgTypes[214].OneofWrappers = []any{}

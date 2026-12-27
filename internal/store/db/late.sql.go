@@ -27,7 +27,7 @@ func (q *Queries) AddLateProject(ctx context.Context, arg AddLateProjectParams) 
 }
 
 const anyUnpaid = `-- name: AnyUnpaid :one
-SELECT EXISTS (SELECT 1 FROM late_bills WHERE suspended_on IS NOT NULL)::boolean
+SELECT (EXISTS (SELECT 1 FROM late_bills WHERE suspended_on IS NOT NULL) OR EXISTS (SELECT 1 FROM suspensions WHERE kind = 'unpaid'))::boolean
 `
 
 func (q *Queries) AnyUnpaid(ctx context.Context) (bool, error) {
@@ -37,8 +37,22 @@ func (q *Queries) AnyUnpaid(ctx context.Context) (bool, error) {
 	return column_1, err
 }
 
+const askedRemoval = `-- name: AskedRemoval :exec
+INSERT INTO ended_projects (account_id, asked_on) VALUES ($1, $2::date) ON CONFLICT (account_id) DO UPDATE SET asked_on = $2::date
+`
+
+type AskedRemovalParams struct {
+	AccountID uuid.UUID
+	Today     *time.Time
+}
+
+func (q *Queries) AskedRemoval(ctx context.Context, arg AskedRemovalParams) error {
+	_, err := q.db.Exec(ctx, askedRemoval, arg.AccountID, arg.Today)
+	return err
+}
+
 const beginAnew = `-- name: BeginAnew :exec
-UPDATE late_bills SET first_on = NULL, second_on = NULL, last_on = NULL, gave_up_at = NULL, suspend_on = NULL, said_on = NULL
+UPDATE late_bills SET first_on = NULL, second_on = NULL, last_on = NULL, gave_up_at = NULL, suspend_on = NULL, said_on = NULL, end_said_on = NULL
 WHERE invoice_id IN (SELECT i.id FROM invoices i WHERE i.customer_id = $1::uuid)
 `
 
@@ -90,6 +104,95 @@ func (q *Queries) CurrenciesInUse(ctx context.Context) ([]string, error) {
 	return items, nil
 }
 
+const endedAnew = `-- name: EndedAnew :exec
+WITH gone AS (DELETE FROM ended_projects e WHERE e.account_id = $2)
+UPDATE suspensions s SET at = $1 WHERE s.account_id = $2 AND s.kind = 'ended'
+`
+
+type EndedAnewParams struct {
+	Now       time.Time
+	AccountID uuid.UUID
+}
+
+// A project comes back that was removed after its product had ended: the days until it is removed
+// begin again, and its owners hear of it again.
+func (q *Queries) EndedAnew(ctx context.Context, arg EndedAnewParams) error {
+	_, err := q.db.Exec(ctx, endedAnew, arg.Now, arg.AccountID)
+	return err
+}
+
+const endedForBill = `-- name: EndedForBill :exec
+UPDATE late_bills SET ended_on = $1::date, suspended_on = NULL WHERE invoice_id = $2
+`
+
+type EndedForBillParams struct {
+	Today     time.Time
+	InvoiceID uuid.UUID
+}
+
+// Nothing is suspended for it any more: what it was for has ended.
+func (q *Queries) EndedForBill(ctx context.Context, arg EndedForBillParams) error {
+	_, err := q.db.Exec(ctx, endedForBill, arg.Today, arg.InvoiceID)
+	return err
+}
+
+const endedProjects = `-- name: EndedProjects :many
+SELECT a.id, a.name, a.customer_id, coalesce(o.name, '')::text AS customer_name, s.at AS ended_at, e.keep_until, e.said_on, e.asked_on, a.removal_problem,
+    EXISTS (SELECT 1 FROM suspensions f WHERE f.account_id = a.id AND f.kind = 'staff')::boolean AS by_staff,
+    EXISTS (SELECT 1 FROM memberships m WHERE m.organization_id = a.customer_id AND m.role = 'owner')::boolean AS has_owner
+FROM suspensions s JOIN hosting_accounts a ON a.id = s.account_id
+LEFT JOIN organizations o ON o.id = a.customer_id LEFT JOIN ended_projects e ON e.account_id = a.id
+WHERE s.kind = 'ended' AND a.removed_at IS NULL AND a.leaving_since IS NULL
+ORDER BY s.at, a.name, a.id
+`
+
+type EndedProjectsRow struct {
+	ID             uuid.UUID
+	Name           string
+	CustomerID     *uuid.UUID
+	CustomerName   string
+	EndedAt        time.Time
+	KeepUntil      *time.Time
+	SaidOn         *time.Time
+	AskedOn        *time.Time
+	RemovalProblem string
+	ByStaff        bool
+	HasOwner       bool
+}
+
+// Projects whose product has ended, those that ended first first.
+func (q *Queries) EndedProjects(ctx context.Context) ([]EndedProjectsRow, error) {
+	rows, err := q.db.Query(ctx, endedProjects)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []EndedProjectsRow{}
+	for rows.Next() {
+		var i EndedProjectsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.CustomerID,
+			&i.CustomerName,
+			&i.EndedAt,
+			&i.KeepUntil,
+			&i.SaidOn,
+			&i.AskedOn,
+			&i.RemovalProblem,
+			&i.ByStaff,
+			&i.HasOwner,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const forgetDays = `-- name: ForgetDays :exec
 UPDATE late_bills SET suspend_on = NULL, said_on = NULL WHERE suspended_on IS NULL AND suspend_on IS NOT NULL
 `
@@ -101,7 +204,7 @@ func (q *Queries) ForgetDays(ctx context.Context) error {
 }
 
 const forgetOldLetters = `-- name: ForgetOldLetters :exec
-UPDATE late_bills SET first_on = NULL, second_on = NULL, last_on = NULL, gave_up_at = NULL, suspend_on = NULL, said_on = NULL WHERE invoice_id = $1 AND first_on < $2::date
+UPDATE late_bills SET first_on = NULL, second_on = NULL, last_on = NULL, gave_up_at = NULL, suspend_on = NULL, said_on = NULL, end_said_on = NULL WHERE invoice_id = $1 AND first_on < $2::date
 `
 
 type ForgetOldLettersParams struct {
@@ -132,7 +235,7 @@ func (q *Queries) GaveUpOn(ctx context.Context, arg GaveUpOnParams) error {
 const giveMoreTime = `-- name: GiveMoreTime :exec
 INSERT INTO late_bills (invoice_id, more_until, more_why, more_by) VALUES ($1, $2::date, $3, $4::uuid)
 ON CONFLICT (invoice_id) DO UPDATE SET more_until = $2::date, more_why = $3, more_by = $4::uuid,
-    first_on = NULL, second_on = NULL, last_on = NULL, gave_up_at = NULL, suspend_on = NULL, said_on = NULL
+    first_on = NULL, second_on = NULL, last_on = NULL, gave_up_at = NULL, suspend_on = NULL, said_on = NULL, end_said_on = NULL
 `
 
 type GiveMoreTimeParams struct {
@@ -164,9 +267,26 @@ func (q *Queries) HoldLetters(ctx context.Context) error {
 	return err
 }
 
+const keepEnded = `-- name: KeepEnded :exec
+INSERT INTO ended_projects (account_id, keep_until, keep_by) VALUES ($1, $2::date, $3::uuid)
+ON CONFLICT (account_id) DO UPDATE SET keep_until = $2::date, keep_by = $3::uuid, said_on = NULL
+`
+
+type KeepEndedParams struct {
+	AccountID uuid.UUID
+	Until     *time.Time
+	By        uuid.UUID
+}
+
+// Its owners hear of the new day a week before it.
+func (q *Queries) KeepEnded(ctx context.Context, arg KeepEndedParams) error {
+	_, err := q.db.Exec(ctx, keepEnded, arg.AccountID, arg.Until, arg.By)
+	return err
+}
+
 const lateBills = `-- name: LateBills :many
 SELECT i.id, i.customer_id::uuid AS customer_id, o.name AS customer_name, i.number::text AS number, i.currency, i.due_on::date AS due_on, i.gross, x.owed,
-    l.first_on, l.second_on, l.last_on, l.told_on, l.suspend_on, l.said_on, l.suspended_on, l.more_until, coalesce(l.more_why, '')::text AS more_why, l.gave_up_at,
+    l.first_on, l.second_on, l.last_on, l.told_on, l.suspend_on, l.said_on, l.suspended_on, l.end_said_on, l.ended_on, l.more_until, coalesce(l.more_why, '')::text AS more_why, l.gave_up_at,
     (f.customer_id IS NOT NULL)::boolean AS left_out,
     EXISTS (SELECT 1 FROM payment_attempts a WHERE a.invoice_id = i.id AND a.state = 'moving' AND a.real)::boolean AS moving,
     EXISTS (SELECT 1 FROM gateway_disputes d JOIN payment_attempts a ON a.id = d.attempt_id
@@ -206,6 +326,8 @@ type LateBillsRow struct {
 	SuspendOn    *time.Time
 	SaidOn       *time.Time
 	SuspendedOn  *time.Time
+	EndSaidOn    *time.Time
+	EndedOn      *time.Time
 	MoreUntil    *time.Time
 	MoreWhy      string
 	GaveUpAt     *time.Time
@@ -245,6 +367,8 @@ func (q *Queries) LateBills(ctx context.Context, arg LateBillsParams) ([]LateBil
 			&i.SuspendOn,
 			&i.SaidOn,
 			&i.SuspendedOn,
+			&i.EndSaidOn,
+			&i.EndedOn,
 			&i.MoreUntil,
 			&i.MoreWhy,
 			&i.GaveUpAt,
@@ -322,7 +446,8 @@ UPDATE late_bills SET
     said_on = CASE WHEN $1::date IS NULL THEN said_on ELSE coalesce(said_on, $2::date) END,
     first_on = CASE WHEN $3::text = 'first' THEN coalesce(first_on, $2::date) ELSE first_on END,
     second_on = CASE WHEN $3::text = 'second' THEN coalesce(second_on, $2::date) ELSE second_on END,
-    last_on = CASE WHEN $3::text = 'last' THEN $2::date ELSE last_on END
+    last_on = CASE WHEN $3::text = 'last' THEN $2::date ELSE last_on END,
+    end_said_on = CASE WHEN $3::text = 'ends' THEN $2::date ELSE end_said_on END
 WHERE invoice_id = $4
 `
 
@@ -396,7 +521,7 @@ func (q *Queries) NewerLetter(ctx context.Context, id uuid.UUID) (bool, error) {
 }
 
 const paidBills = `-- name: PaidBills :many
-UPDATE late_bills SET suspended_on = NULL WHERE invoice_id IN (
+UPDATE late_bills SET suspended_on = NULL, end_said_on = NULL WHERE invoice_id IN (
     SELECT l.invoice_id FROM late_bills l JOIN invoices i ON i.id = l.invoice_id
     WHERE l.suspended_on IS NOT NULL AND (
         coalesce((SELECT sum(e.amount) FROM ledger_entries e WHERE e.invoice_id = i.id), 0) <= 0
@@ -459,6 +584,36 @@ func (q *Queries) PaidProjects(ctx context.Context) ([]PaidProjectsRow, error) {
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const productsOfBill = `-- name: ProductsOfBill :many
+WITH RECURSIVE sold AS (
+    SELECT l.subscription_id AS id FROM invoice_lines l WHERE l.invoice_id = $1 AND l.subscription_id IS NOT NULL
+    UNION
+    SELECT n.id FROM sold o JOIN subscriptions n ON n.follows_id = o.id
+)
+SELECT s.id FROM sold o JOIN subscriptions s ON s.id = o.id WHERE s.ended_at IS NULL
+`
+
+// What a customer has of what is on a bill, or what came in its place.
+func (q *Queries) ProductsOfBill(ctx context.Context, invoiceID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, productsOfBill, invoiceID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -544,10 +699,24 @@ func (q *Queries) ProjectsSuspendedFor(ctx context.Context, invoiceID uuid.UUID)
 	return items, nil
 }
 
+const saidRemoval = `-- name: SaidRemoval :exec
+INSERT INTO ended_projects (account_id, said_on) VALUES ($1, $2::date) ON CONFLICT (account_id) DO UPDATE SET said_on = $2::date
+`
+
+type SaidRemovalParams struct {
+	AccountID uuid.UUID
+	Today     time.Time
+}
+
+func (q *Queries) SaidRemoval(ctx context.Context, arg SaidRemovalParams) error {
+	_, err := q.db.Exec(ctx, saidRemoval, arg.AccountID, arg.Today)
+	return err
+}
+
 const saveLateRules = `-- name: SaveLateRules :exec
 
-INSERT INTO billing_settings (seller_id, due_days, footer, late_from, first_letter, suspend_after, updated_at) VALUES ($1, $2, '', $3::date, $4, $5, $6)
-ON CONFLICT (seller_id) DO UPDATE SET first_letter = $4, suspend_after = $5, updated_at = $6,
+INSERT INTO billing_settings (seller_id, due_days, footer, late_from, first_letter, suspend_after, end_after, updated_at) VALUES ($1, $2, '', $3::date, $4, $5, $6, $7)
+ON CONFLICT (seller_id) DO UPDATE SET first_letter = $4, suspend_after = $5, end_after = $6, updated_at = $7,
     late_from = CASE WHEN $3::date IS NULL THEN NULL ELSE coalesce(billing_settings.late_from, $3::date) END
 `
 
@@ -557,6 +726,7 @@ type SaveLateRulesParams struct {
 	LateFrom     *time.Time
 	FirstLetter  int32
 	SuspendAfter int32
+	EndAfter     int32
 	Now          time.Time
 }
 
@@ -570,6 +740,7 @@ func (q *Queries) SaveLateRules(ctx context.Context, arg SaveLateRulesParams) er
 		arg.LateFrom,
 		arg.FirstLetter,
 		arg.SuspendAfter,
+		arg.EndAfter,
 		arg.Now,
 	)
 	return err
@@ -587,6 +758,32 @@ type SaveLateSumParams struct {
 
 func (q *Queries) SaveLateSum(ctx context.Context, arg SaveLateSumParams) error {
 	_, err := q.db.Exec(ctx, saveLateSum, arg.SellerID, arg.Currency, arg.Least)
+	return err
+}
+
+const saveRemoval = `-- name: SaveRemoval :exec
+INSERT INTO billing_settings (seller_id, due_days, footer, remove_from, remove_after, updated_at) VALUES ($1, $2, '', $3::date, $4, $5)
+ON CONFLICT (seller_id) DO UPDATE SET remove_after = $4, updated_at = $5,
+    remove_from = CASE WHEN $3::date IS NULL THEN NULL ELSE coalesce(billing_settings.remove_from, $3::date) END
+`
+
+type SaveRemovalParams struct {
+	SellerID    uuid.UUID
+	DueDays     int32
+	RemoveFrom  *time.Time
+	RemoveAfter int32
+	Now         time.Time
+}
+
+// Turning it on again does not begin anew for what counts already.
+func (q *Queries) SaveRemoval(ctx context.Context, arg SaveRemovalParams) error {
+	_, err := q.db.Exec(ctx, saveRemoval,
+		arg.SellerID,
+		arg.DueDays,
+		arg.RemoveFrom,
+		arg.RemoveAfter,
+		arg.Now,
+	)
 	return err
 }
 

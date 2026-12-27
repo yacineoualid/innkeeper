@@ -28,13 +28,19 @@ SELECT d.account_id FROM mailboxes t JOIN mail_domains d ON d.id = t.domain_id W
 -- name: RolesInProject :many
 -- What lets a person into a project: a role in the customer that has it, and
 -- one in the project itself.
-SELECT m.role, true AS in_customer, (a.suspended_at IS NOT NULL)::boolean AS suspended FROM hosting_accounts a
+SELECT m.role, true AS in_customer, (a.suspended_at IS NOT NULL)::boolean AS suspended,
+    EXISTS (SELECT 1 FROM suspensions s WHERE s.account_id = a.id AND s.kind = 'staff')::boolean AS by_staff FROM hosting_accounts a
 JOIN memberships m ON m.organization_id = a.customer_id AND m.user_id = @user_id
 WHERE a.id = @account_id
 UNION ALL
-SELECT p.role, false AS in_customer, (a.suspended_at IS NOT NULL)::boolean AS suspended FROM project_members p
+SELECT p.role, false AS in_customer, (a.suspended_at IS NOT NULL)::boolean AS suspended,
+    EXISTS (SELECT 1 FROM suspensions s WHERE s.account_id = a.id AND s.kind = 'staff')::boolean AS by_staff FROM project_members p
 JOIN hosting_accounts a ON a.id = p.account_id
 WHERE p.account_id = @account_id AND p.user_id = @user_id;
+
+-- name: SuspendedByStaff :one
+-- Whether the staff have a reason of their own to keep a project suspended.
+SELECT EXISTS (SELECT 1 FROM suspensions WHERE account_id = @account_id AND kind = 'staff')::boolean;
 
 -- name: RoleInCustomer :one
 SELECT m.role FROM memberships m JOIN organizations o ON o.id = m.organization_id AND o.kind = 'customer'

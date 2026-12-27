@@ -60,9 +60,10 @@ type Links[T any] struct {
 	// path is where they are served, followed by the ticket.
 	path string
 	now  func() time.Time
-	// access knows who may download, and project what a ticket is about.
-	access  auth.Access
-	project func(what T) uuid.UUID
+	// access knows who may download, with which permission, and project what a ticket is about.
+	access     auth.Access
+	permission string
+	project    func(what T) uuid.UUID
 	// open has a server send what a ticket is for.
 	open func(ctx context.Context, what T) (Content, error)
 
@@ -77,13 +78,13 @@ type ticket[T any] struct {
 }
 
 // New returns links under a path, such as "/files/download/". Whoever uses one
-// must be able to manage the project that it is about, then and until the
+// must have a permission in the project that it is about, then and until the
 // download ends. A nil access is auth.StaffOnly.
-func New[T any](path string, now func() time.Time, access auth.Access, project func(what T) uuid.UUID, open func(ctx context.Context, what T) (Content, error)) *Links[T] {
+func New[T any](path string, now func() time.Time, access auth.Access, permission string, project func(what T) uuid.UUID, open func(ctx context.Context, what T) (Content, error)) *Links[T] {
 	if access == nil {
 		access = auth.StaffOnly{}
 	}
-	return &Links[T]{path: path, now: now, access: access, project: project, open: open, byTicket: map[string]ticket[T]{}}
+	return &Links[T]{path: path, now: now, access: access, permission: permission, project: project, open: open, byTicket: map[string]ticket[T]{}}
 }
 
 // Pattern is what the links' handler is served under.
@@ -158,7 +159,7 @@ func (l *Links[T]) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	project := l.project(what)
-	if ok, err := l.access.May(ctx, p, auth.InProject(project), auth.PermHostingManage); err != nil || !ok {
+	if ok, err := l.access.May(ctx, p, auth.InProject(project), l.permission); err != nil || !ok {
 		refuse(http.StatusNotFound, "You cannot download from this project any longer.")
 		return
 	}
@@ -182,7 +183,7 @@ func (l *Links[T]) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// It ends when their access does, which breaks the tunnel below.
 	watch, done := context.WithCancel(ctx)
 	defer done()
-	gone := auth.Watch(watch, l.access, watchEvery, p, auth.InProject(project), auth.PermHostingManage)
+	gone := auth.Watch(watch, l.access, watchEvery, p, auth.InProject(project), l.permission)
 	go func() {
 		select {
 		case <-gone:

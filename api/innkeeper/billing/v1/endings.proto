@@ -40,6 +40,21 @@ service EndingService {
   rpc SaveEndingRules(SaveEndingRulesRequest) returns (SaveEndingRulesResponse) {
     option (innkeeper.options.v1.permission) = "sales.manage";
   }
+  // ListEnded returns the projects whose product has ended, and when each is removed.
+  rpc ListEnded(ListEndedRequest) returns (ListEndedResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "sales.read";
+  }
+  // SaveRemoval says whether projects whose product has ended are removed by themselves, and
+  // after how many days. Their owners are written to a week before, and a last backup is kept
+  // for 30 days.
+  rpc SaveRemoval(SaveRemovalRequest) returns (SaveRemovalResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+  }
+  // KeepEnded keeps a project whose product has ended until a day at least.
+  rpc KeepEnded(KeepEndedRequest) returns (KeepEndedResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+  }
 }
 
 // EndingRule is why something ends on a day.
@@ -98,6 +113,63 @@ message EndSubscriptionRequest {
 }
 
 message EndSubscriptionResponse {}
+
+message ListEndedRequest {}
+
+// EndedWait is why a project whose product has ended is not removed by itself.
+enum EndedWait {
+  ENDED_WAIT_UNSPECIFIED = 0;
+  // There is no place for backups, so nothing of it could come back.
+  ENDED_WAIT_NO_BACKUPS = 1;
+  // The staff suspended it for something else, too, and may need what is in it.
+  ENDED_WAIT_STAFF = 2;
+  // Its customer has no owner who could be written to.
+  ENDED_WAIT_NOBODY = 3;
+  // It was to be removed, and its last backup did not work.
+  ENDED_WAIT_BACKUP_FAILED = 4;
+}
+
+// EndedProject is one whose product has ended. It is suspended.
+message EndedProject {
+  string project_id = 1;
+  string name = 2;
+  string customer_id = 3;
+  string customer_name = 4;
+  google.protobuf.Timestamp ended_on = 5;
+  // The day on which it is removed. Unset for not at all.
+  google.protobuf.Timestamp remove_on = 6;
+  // When its owners were written to about that.
+  google.protobuf.Timestamp said_on = 7;
+  // The staff keep it until then at least.
+  google.protobuf.Timestamp keep_until = 8;
+  EndedWait wait = 9;
+  // Why its last backup did not work, for people.
+  string problem = 10;
+}
+
+message ListEndedResponse {
+  // Up to 200, those that ended first first.
+  repeated EndedProject projects = 1;
+  // They are removed so many days after the end. If remove is not set, it says what is usual.
+  bool remove = 2;
+  uint32 remove_days = 3;
+}
+
+message SaveRemovalRequest {
+  bool remove = 1;
+  // 7 to 365.
+  uint32 remove_days = 2;
+}
+
+message SaveRemovalResponse {}
+
+message KeepEndedRequest {
+  string project_id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  // The last day on which it is kept at least. Unset to take that back.
+  google.protobuf.Timestamp until = 2;
+}
+
+message KeepEndedResponse {}
 
 message ListEndingsRequest {}
 

@@ -38,7 +38,16 @@ const few = 10;
 const fewRestores = 2;
 
 /** A project's backups, and how it is backed up (ADR-0028). */
-export function Backups({ projectId, canManage }: { projectId: string; canManage: boolean }) {
+export function Backups({
+  projectId,
+  canManage,
+  canTake = canManage,
+}: {
+  projectId: string;
+  canManage: boolean;
+  /** Whether they may download what is in backups, also if they can change nothing. */
+  canTake?: boolean;
+}) {
   const transport = useTransport();
   const staff = isStaff(useCurrentUser().data);
   const { data, error, isPending, refetch } = useQuery(
@@ -78,6 +87,7 @@ export function Backups({ projectId, canManage }: { projectId: string; canManage
       <Card title="Backups">
         <BackupContents
           backup={opened}
+          canManage={canManage}
           onClose={() => setOpened(undefined)}
           onStarted={() => {
             setOpened(undefined);
@@ -148,6 +158,11 @@ export function Backups({ projectId, canManage }: { projectId: string; canManage
         {place && data && !data.nightly && (
           <Notice tone="warning">Nightly backups are off for this project.</Notice>
         )}
+        {canTake && !canManage && backups.some(usable) && (
+          <Notice tone="info" title="You can take your data along">
+            Look inside a backup to download files, databases and mailboxes from it.
+          </Notice>
+        )}
         {failure && <Notice tone="danger">{failure}</Notice>}
         {restores.length > 0 && <Restores restores={restores} />}
         {place && backups.length === 0 && (
@@ -160,7 +175,7 @@ export function Backups({ projectId, canManage }: { projectId: string; canManage
                 key={b.id}
                 backup={b}
                 here={place?.name}
-                onOpen={canManage && usable(b) ? () => setOpened(b) : undefined}
+                onOpen={canTake && usable(b) ? () => setOpened(b) : undefined}
               />
             ))}
           </ul>
