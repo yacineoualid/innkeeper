@@ -37,7 +37,22 @@ func TestSigns(t *testing.T) {
 		{"pictures as programs", ".htaccess", "AddType application/x-httpd-php .jpg", []Sign{RunsPictures}},
 		{"pictures as programs, by a section", ".htaccess", "<FilesMatch \"\\.(png|gif)$\">\n  SetHandler application/x-httpd-php\n</FilesMatch>", []Sign{RunsPictures}},
 
+		{"decoded, on old versions of PHP", "a.php", `<?php $a = base64_decode("aGk="); assert($a);`, []Sign{RunsHidden}},
+		{"compared for show", "a.php", `<?php $a = base64_decode("aGk="); assert($a, 1 === 1);`, []Sign{RunsHidden}},
+		{"compared to choose", "a.php", `<?php $a = base64_decode("aGk="); assert(1 === 1 ? $a : '');`, []Sign{RunsHidden}},
+		{"compared inside", "a.php", `<?php $a = base64_decode("aGk="); assert($a . (1 === 1));`, []Sign{RunsHidden}},
+		{"asked for show", "a.php", `<?php $a = base64_decode("aGk="); assert(is_string($a) . $a);`, []Sign{RunsHidden}},
+		{"in a function", "a.php", `<?php function f() { $a = base64_decode("aGk="); eval($a); }`, []Sign{RunsHidden}},
+		{"around a function", "a.php", `<?php $a = $_POST['a']; function f($a) { if ($a) { return 1; } } eval($a);`, []Sign{RunsRequest}},
+		{"around a method without a body", "a.php", `<?php $a = $_POST['a']; interface I { function f($a); } eval($a);`, []Sign{RunsRequest}},
+		{"from outside of a function", "a.php", `<?php $a = $_POST['a']; function f() { global $b, $a; eval($a); }`, []Sign{RunsRequest}},
+		{"in a function without a name", "a.php", `<?php $a = $_POST['a']; $f = function () use ($a) { eval($a); };`, []Sign{RunsRequest}},
+		{"brackets that end too often", "a.php", `<?php } } $a = $_POST['a']; } eval($a);`, []Sign{RunsRequest}},
+
 		// What people write.
+		{"a check of what was decoded", "a.php", `<?php $bin = hex2bin($hex); assert($bin !== false); assert(is_string($bin)); assert(! is_bool($bin), 'it is good');`, nil},
+		{"a check of what was sent", "a.php", `<?php assert($_GET['a'] == 'b' && $_GET['c'] != 'd');`, nil},
+		{"the same name in two functions", "a.php", `<?php class A { function a() { $r = $_GET['r']; return $r; } function b($r) { $i = f(rawurldecode($r)); $c = $i[1]; $c($i[2]); } }`, nil},
 		{"a program that says it", "a.php", `<?php echo 'never use eval($_POST["x"])'; // eval($_GET['x'])`, nil},
 		{"a text", "a.php", "<?php echo <<<A\neval(\\$_POST['x']);\nA;\n$x = <<<'B'\n  eval($_POST['x']);\n  B;", nil},
 		{"a method of that name", "a.php", `<?php $redis->eval($_POST['x']); Lua::exec($_GET['x']); function system($a) {}`, nil},

@@ -131,10 +131,10 @@ func phpSigns(content []byte) []Sign {
 		add(KnownShell)
 	}
 	ts := read(content)
-	// from says which variables hold what a visitor sent, or something decoded.
-	type origin struct{ request, decoded bool }
+	var names scopes
 	from := map[string]origin{}
 	for i, t := range ts {
+		from = names.at(ts, i, from)
 		switch t.kind {
 		case text:
 			if (t.parts > 1 || t.escaped > 0) && hidden[strings.ToLower(t.s)] {
@@ -170,6 +170,9 @@ func phpSigns(content []byte) []Sign {
 			switch {
 			case runs[t.s] && called && !method:
 				args := inside(ts[i+1:])
+				if t.s == "assert" && yesOrNo(args) {
+					continue
+				}
 				req, dec, clean := look(args, "")
 				for _, a := range args {
 					if a.kind == variable && runsPHP[t.s] {
@@ -200,6 +203,92 @@ func phpSigns(content []byte) []Sign {
 		}
 	}
 	return out
+}
+
+// origin says of a variable whether it holds what a visitor sent, or something decoded.
+type origin struct{ request, decoded bool }
+
+// scopes knows in which function a token is: each has its own variables, and what one of
+// them holds says nothing about another function's of the same name.
+type scopes struct {
+	depth int
+	open  []scope
+}
+
+type scope struct {
+	// depth is how many brackets were open where the function begins.
+	depth int
+	body  bool
+	// outside is what was known of the variables around it.
+	outside map[string]origin
+}
+
+// at returns what is known of the variables at the token i, where from was known before it.
+func (s *scopes) at(ts []token, i int, from map[string]origin) map[string]origin {
+	t := ts[i]
+	last := len(s.open) - 1
+	switch {
+	case t == token{kind: word, s: "function"} && named(ts[i+1:]):
+		s.open = append(s.open, scope{depth: s.depth, outside: from})
+		return map[string]origin{}
+	case t == token{kind: word, s: "global"} && last >= 0:
+		for _, v := range until(ts[i+1:], ";") {
+			if o, ok := s.open[0].outside[v.s]; ok && v.kind == variable {
+				from[v.s] = o
+			}
+		}
+	case t.is("{"):
+		if last >= 0 && s.depth == s.open[last].depth {
+			s.open[last].body = true
+		}
+		s.depth++
+	case t.is("}"):
+		s.depth--
+		if last >= 0 && s.depth <= s.open[last].depth {
+			from, s.open = s.open[last].outside, s.open[:last]
+		}
+	case t.is(";") && last >= 0 && !s.open[last].body: // one without a body
+		from, s.open = s.open[last].outside, s.open[:last]
+	}
+	return from
+}
+
+// named says whether a function has a name. One without it can see what is around it.
+func named(ts []token) bool {
+	if len(ts) > 0 && ts[0].is("&") {
+		ts = ts[1:]
+	}
+	return len(ts) > 1 && ts[0].kind == word && ts[1].is("(")
+}
+
+// yesOrNo says whether the first argument of a call is a comparison, or a question such as
+// is_string($x). assert() runs a text, on old versions of PHP, and neither of them is one.
+func yesOrNo(args []token) bool {
+	depth, compares := 0, false
+	for i, t := range args {
+		switch {
+		case t.is("("), t.is("["), t.is("{"):
+			depth++
+		case t.is(")"), t.is("]"), t.is("}"):
+			depth--
+		case depth > 0:
+		case t.is(","):
+			return compares || question(args[:i])
+		case t.is("?"): // it may choose between texts
+			return false
+		case t.is("=") && i > 0 && (args[i-1].is("=") || args[i-1].is("!")):
+			compares = true
+		}
+	}
+	return compares || question(args)
+}
+
+// question says whether something is one call such as is_string($x), or "not" that.
+func question(ts []token) bool {
+	for len(ts) > 0 && ts[0].is("!") {
+		ts = ts[1:]
+	}
+	return len(ts) > 2 && ts[0].kind == word && strings.HasPrefix(ts[0].s, "is_") && ts[1].is("(") && len(inside(ts[1:]))+3 == len(ts)
 }
 
 // callsIt says whether what follows a variable calls what one of its fields names.
