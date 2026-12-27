@@ -5,6 +5,7 @@ package shop
 import (
 	"context"
 	"fmt"
+	"net/netip"
 	"slices"
 	"strings"
 
@@ -98,6 +99,15 @@ func (s *Service) quote(ctx context.Context, q *db.Queries, at place, req *shopv
 	}
 	// Stripe is asked for a tax of the USA only once there is an address.
 	whole := len(buyer.AddressLines) > 0 && buyer.City != "" && buyer.Region != "" && buyer.Postcode != ""
+	if whole && c == nil && buyer.Country == "US" {
+		if ok, _ := s.prices.Allow(auth.PeerAddr(ctx)); !ok {
+			return out, manyPrices.in(language)
+		}
+		if ok, _ := s.allPrices.Allow(netip.IPv4Unspecified()); !ok {
+			s.log.WarnContext(ctx, "so many prices with a tax of the USA were asked for that the shop holds them back")
+			return out, manyPrices.in(language)
+		}
+	}
 	if out.offer, err = s.cfg.Billing.Offer(ctx, out.prospect, whole); err != nil {
 		return out, err
 	}

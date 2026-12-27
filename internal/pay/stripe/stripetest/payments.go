@@ -3,6 +3,10 @@
 package stripetest
 
 import (
+	"cmp"
+	"crypto/sha256"
+	"fmt"
+	"maps"
 	"net/http"
 	"slices"
 	"strconv"
@@ -56,6 +60,10 @@ type charge struct {
 	Status  string `json:"status"`
 	Intent  string `json:"payment_intent"`
 	Details any    `json:"payment_method_details"`
+	Outcome any    `json:"outcome"`
+	// Returned is what went back of it.
+	Returned int64 `json:"amount_refunded"`
+	real     bool
 }
 
 type event struct {
@@ -78,6 +86,12 @@ type behaviour struct {
 	slow bool
 	// fails is why a slow one fails in the end; empty for none.
 	fails string
+	// country is that of the card's bank, "DE" if it is empty, and prepaid says that there is no
+	// account behind it. risk is what Stripe thinks of it, "normal" if it is empty. wrongCode and
+	// wrongPostcode say that the bank has others.
+	country, risk            string
+	prepaid                  bool
+	wrongCode, wrongPostcode bool
 }
 
 // numbers are those that whoever pays can enter, as Stripe has them for tests.
@@ -90,6 +104,11 @@ var numbers = map[string]behaviour{
 	"4000002760003184":       {asks: true, always: true},
 	"4000000000000341":       {later: "generic_decline"},
 	"4000000000000069":       {later: "expired_card"},
+	"4000000000009235":       {risk: "elevated"},
+	"4000000000000101":       {wrongCode: true},
+	"4000000000000036":       {wrongPostcode: true},
+	"4000001240000000":       {country: "CA"},
+	"5105105105105100":       {country: "US", prepaid: true},
 	"IDEAL":                  {},
 	"DE89370400440532013000": {slow: true},
 	"DE62370400440532013001": {slow: true, fails: "debit_not_authorized"},
@@ -110,6 +129,17 @@ func (s *Server) payments() {
 	})
 	s.handle("POST /v1/payment_intents/{id}/cancel", "payment_intent_write", false, s.cancelIntent)
 	s.handle("POST /v1/payment_intents/{id}/confirm", "payment_intent_write", true, s.confirmIntent)
+	s.handle("GET /v1/charges", "charge_read", false, func(r *request) (any, error) {
+		payment := r.str("payment_intent")
+		r.str("limit")
+		out := []*charge{}
+		for _, c := range slices.Backward(s.charges) {
+			if c.Intent == payment && c.real == r.real {
+				out = append(out, c)
+			}
+		}
+		return map[string]any{"object": "list", "data": out, "has_more": false}, nil
+	})
 	s.handle("GET /v1/events", "event_read", false, s.listEvents)
 }
 
@@ -348,7 +378,8 @@ func (s *Server) pay(i *intent, m *method, seen bool) error {
 func (s *Server) succeeded(i *intent) {
 	i.Status, i.Received = "succeeded", i.Amount
 	s.attach(i)
-	i.Charge = &charge{ID: s.id("ch"), Object: "charge", Amount: i.Amount, Created: s.now().Unix(), Paid: true, Status: "succeeded", Intent: i.ID, Details: s.detailsOf(i)}
+	s.charge(i, "succeeded")
+	i.Charge.Paid, i.Charge.Details = true, s.detailsOf(i)
 	s.moves("charge", i.Charge.ID, i.Amount, feeOf(i.Amount), i.Currency, i.Real)
 	s.happened("payment_intent.succeeded", i)
 }
@@ -370,9 +401,19 @@ func (s *Server) declined(i *intent, m *method, code, advice string) error {
 		i.Error[k] = v
 	}
 	i.Status, i.Method = "requires_payment_method", nil
-	i.Charge = &charge{ID: s.id("ch"), Object: "charge", Amount: i.Amount, Created: s.now().Unix(), Status: "failed", Intent: i.ID}
+	s.charge(i, "failed")
 	s.happened("payment_intent.payment_failed", i)
 	return p
+}
+
+// charge is a try to pay.
+func (s *Server) charge(i *intent, status string) {
+	risk := "normal"
+	if m := i.Method; m != nil && m.does.risk != "" {
+		risk = m.does.risk
+	}
+	i.Charge = &charge{ID: s.id("ch"), Object: "charge", Amount: i.Amount, Created: s.now().Unix(), Status: status, Intent: i.ID, Outcome: map[string]any{"risk_level": risk, "type": "authorized"}, real: i.Real}
+	s.charges = append(s.charges, i.Charge)
 }
 
 func (s *Server) happened(kind string, i *intent) {
@@ -390,6 +431,11 @@ func (s *Server) tell(kind, id string) {
 // can.
 func (s *Server) detailsOf(i *intent) any {
 	m := i.Method
+	if m.Type == "card" {
+		card := map[string]any{"checks": map[string]any{"cvc_check": passes(!m.does.wrongCode), "address_postal_code_check": passes(!m.does.wrongPostcode), "address_line1_check": nil}, "three_d_secure": nil}
+		maps.Copy(card, m.Card)
+		return map[string]any{"type": "card", "card": card}
+	}
 	if m.Type != "ideal" {
 		return map[string]any{"type": m.Type}
 	}
@@ -398,6 +444,13 @@ func (s *Server) detailsOf(i *intent) any {
 		in["generated_sepa_debit"] = s.debitFor(i.Customer, m.Real)
 	}
 	return map[string]any{"type": "ideal", "ideal": in}
+}
+
+func passes(ok bool) string {
+	if ok {
+		return "pass"
+	}
+	return "fail"
 }
 
 func (s *Server) debitFor(customer string, real bool) string {
@@ -465,7 +518,10 @@ func (s *Server) methodFor(number string, real bool) (*method, error) {
 	} else if number[0] >= 'A' {
 		m.Type, m.Debit = "sepa_debit", map[string]any{"last4": last, "country": number[:2], "bank_code": number[4:12]}
 	} else {
-		m.Card = map[string]any{"brand": "visa", "last4": last, "exp_month": 12, "exp_year": s.now().Year() + 3, "country": "DE", "funding": "credit"}
+		m.Card = map[string]any{"brand": "visa", "last4": last, "exp_month": 12, "exp_year": s.now().Year() + 3, "country": cmp.Or(does.country, "DE"), "funding": "credit", "fingerprint": fmt.Sprintf("%x", sha256.Sum256([]byte(number)))[:16]}
+		if does.prepaid {
+			m.Card["funding"] = "prepaid"
+		}
 	}
 	s.methods[m.ID] = m
 	return m, nil

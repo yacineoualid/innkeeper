@@ -5,26 +5,38 @@ import { useQuery, useTransport } from "@connectrpc/connect-query";
 import {
   type Need,
   type Order,
+  OrderMoney,
   OrderService,
   OrderState,
   type ReadShopResponse,
+  ShopLooks,
+  type ShopSettings,
 } from "@innkeeper/api";
-import { Badge, Button, Card, Notice, Switch, type Tone } from "@innkeeper/ui";
+import { Badge, Button, Card, Notice, SelectField, Switch, type Tone } from "@innkeeper/ui";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatTime } from "../../lib/format.ts";
 import { moneyText } from "../../lib/money.ts";
 import { needAbout } from "../../lib/shop.ts";
+import { OrdersToDecide } from "./OrdersToDecide.tsx";
+import { UnwelcomeList } from "./UnwelcomeList.tsx";
 
 /** What a shop needs before people can order for themselves (ADR-0051, decision 1). */
 export function ShopPage({ canManage }: { canManage: boolean }) {
   const { data, error, isPending, refetch } = useQuery(OrderService.method.readShop);
+  const orders = useQuery(OrderService.method.listOrders);
+  const all = orders.data?.orders ?? [];
   const must = data?.needs.filter((n) => !n.advice) ?? [];
   const advice = data?.needs.filter((n) => n.advice) ?? [];
   const missing = must.filter((n) => !n.met).length;
   return (
     <>
+      <OrdersToDecide
+        orders={all.filter((o) => o.state === OrderState.REVIEW)}
+        canManage={canManage}
+        onChange={() => Promise.all([orders.refetch(), refetch()])}
+      />
       <Card
         title="Shop"
         description="Where people order for themselves, pay, and have their site a minute later."
@@ -35,7 +47,8 @@ export function ShopPage({ canManage }: { canManage: boolean }) {
           <OpenOrClosed shop={data} missing={missing} canManage={canManage} onChange={refetch} />
         )}
       </Card>
-      <Orders />
+      {orders.error && <Notice tone="danger">{errorMessage(orders.error)}</Notice>}
+      <Orders orders={all.filter((o) => o.state !== OrderState.REVIEW)} />
       {must.length > 0 && (
         <Card title="What a shop needs">
           <Needs label="What a shop needs" needs={must} />
@@ -46,6 +59,7 @@ export function ShopPage({ canManage }: { canManage: boolean }) {
           <Needs label="Better with it" needs={advice} />
         </Card>
       )}
+      <UnwelcomeList canManage={canManage} />
     </>
   );
 }
@@ -68,11 +82,13 @@ function OpenOrClosed({
   const [error, setError] = useState<string>();
   const open = shop.settings?.open ?? false;
   const wait = shop.settings?.waitForDebits ?? false;
+  const looks = shop.settings?.looks || ShopLooks.SIGNS;
 
-  async function set(settings: { open: boolean; waitForDebits: boolean }) {
+  async function set(change: Partial<Pick<ShopSettings, "open" | "waitForDebits" | "looks">>) {
     setBusy(true);
     setError(undefined);
     try {
+      const settings = { open, waitForDebits: wait, looks, ...change };
       await createClient(OrderService, transport).setShop({ settings });
       await onChange();
     } catch (e) {
@@ -114,20 +130,42 @@ function OpenOrClosed({
             hint="That takes about a week. Without it, an order is accepted as soon as the debit is on its way."
             checked={wait}
             disabled={busy}
-            onChange={(on) => void set({ open, waitForDebits: on })}
+            onChange={(on) => void set({ waitForDebits: on })}
           />
+          <SelectField
+            label="Which first orders wait for you"
+            hint={looksHints[looks]}
+            value={looks}
+            disabled={busy}
+            onChange={(e) => void set({ looks: Number(e.target.value) })}
+          >
+            <option value={ShopLooks.SIGNS}>Those with something strange about them</option>
+            <option value={ShopLooks.ALL}>All of them</option>
+            <option value={ShopLooks.NONE}>None</option>
+          </SelectField>
+          {shop.lookedAt > 0 && (
+            <p className="text-sm text-fg-muted">
+              In the last 90 days, {shop.lookedAt === 1 ? "one" : shop.lookedAt} waited, and{" "}
+              {shop.lookedAtAccepted === 0
+                ? "none was"
+                : shop.lookedAtAccepted === 1
+                  ? "one was"
+                  : `${shop.lookedAtAccepted} were`}{" "}
+              accepted.
+            </p>
+          )}
           <div className="flex flex-col items-start gap-2">
             {!open && (
               <p className="text-sm text-fg-muted">
-                Innkeeper does not look yet at who orders. Before that comes, open it only to people
-                whom you know.
+                What a shop for strangers needs is still being built. Until it is there, open it
+                only to people whom you know.
               </p>
             )}
             <Button
               variant={open ? "secondary" : "primary"}
               busy={busy}
               disabled={!open && !shop.ready}
-              onClick={() => void set({ open: !open, waitForDebits: wait })}
+              onClick={() => void set({ open: !open })}
             >
               {open ? "Close the shop" : "Open the shop"}
             </Button>
@@ -139,6 +177,14 @@ function OpenOrClosed({
   );
 }
 
+const looksHints: Record<ShopLooks, string> = {
+  [ShopLooks.UNSPECIFIED]: "",
+  [ShopLooks.SIGNS]:
+    "Such as an email address for a day, or a payment that Stripe finds dangerous. You get an email about each.",
+  [ShopLooks.ALL]: "You get an email about each, and nothing is made before you accept it.",
+  [ShopLooks.NONE]: "Only those wait that are on your list below.",
+};
+
 const states: Record<OrderState, { label: string; tone: Tone }> = {
   [OrderState.UNSPECIFIED]: { label: "", tone: "neutral" },
   [OrderState.OPEN]: { label: "Not paid", tone: "neutral" },
@@ -148,23 +194,30 @@ const states: Record<OrderState, { label: string; tone: Tone }> = {
   [OrderState.LAPSED]: { label: "Lapsed", tone: "neutral" },
   [OrderState.DROPPED]: { label: "Nobody paid", tone: "neutral" },
   [OrderState.ODD]: { label: "Look at it", tone: "danger" },
+  [OrderState.REVIEW]: { label: "Waits for you", tone: "warning" },
+  [OrderState.REFUSED]: { label: "Not accepted", tone: "neutral" },
 };
 
 /** What people ordered. Without any orders, there is nothing to say about them. */
-function Orders() {
-  const { data, error } = useQuery(OrderService.method.listOrders);
-  if (error) return <Notice tone="danger">{errorMessage(error)}</Notice>;
-  if (!data || data.orders.length === 0) return null;
+function Orders({ orders }: { orders: Order[] }) {
+  if (orders.length === 0) return null;
   return (
     <Card title="Orders" description="Those that nobody paid are gone after a week.">
       <ul aria-label="Orders" className="divide-y divide-line">
-        {data.orders.map((o) => (
+        {orders.map((o) => (
           <OrderItem key={o.id} order={o} />
         ))}
       </ul>
     </Card>
   );
 }
+
+const moneyBack: Record<OrderMoney, string> = {
+  [OrderMoney.UNSPECIFIED]: "",
+  [OrderMoney.DUE]: "The money goes back as soon as it is here, or as Stripe answers.",
+  [OrderMoney.DONE]: "The money is on its way back.",
+  [OrderMoney.FAILED]: "The money did not go back. Look at it at Stripe:",
+};
 
 function OrderItem({ order: o }: { order: Order }) {
   const state = states[o.state];
@@ -213,6 +266,11 @@ function OrderItem({ order: o }: { order: Order }) {
             </>
           )}
         </p>
+        {o.state === OrderState.REFUSED && o.moneyBack !== OrderMoney.UNSPECIFIED && (
+          <p className="break-words">
+            {moneyBack[o.moneyBack]} {o.moneyProblem}
+          </p>
+        )}
         {(o.problem || o.refusal) && <p className="break-words">{o.problem || o.refusal}</p>}
         {o.siteWaits && (
           <p className="break-words">

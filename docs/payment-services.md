@@ -18,6 +18,7 @@ It is `pay.Service` in [`internal/pay/pay.go`](../internal/pay/pay.go), and each
 |---|---|
 | `Account` | Is the key good, whose is it, does real money move, and which rights are missing? |
 | `Begin`, `Change`, `Look`, `Cancel`, `Checkout` | A payment that a customer makes in the browser |
+| `Refusals`, and `Seen` in a payment | What makes an order look wrong: how often a try was refused, what the service thinks of it, and what the bank says of the card. What your service does not know stays empty, and then it is no sign |
 | `Take` | A payment with a way to pay that is kept, while the customer is not there |
 | `Payer`, `Keep`, `LookKept`, `LookWay`, `Forget`, `ForgetPayer` | Ways to pay that are kept |
 | `GiveBack`, `FindRefund`, `LookRefund`, `LookDispute` | Money that goes back |

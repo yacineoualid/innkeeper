@@ -11,6 +11,7 @@ type state struct {
 	setups    map[string]*setup
 	customers map[string]*customer
 	intents   map[string]*intent
+	charges   []*charge
 	methods   map[string]*method
 	events    []event
 	entries   []*entry

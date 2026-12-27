@@ -3,6 +3,7 @@
 package billing
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"net/netip"
@@ -244,6 +245,43 @@ func (s *Service) withOrder(ctx context.Context, id uuid.UUID, do func(pay.Servi
 	}
 	payment, err := do(service)
 	return payment, payProblem(s.asked(ctx, p, err))
+}
+
+// OrderRefusals is how many tries to pay an order were refused.
+func (s *Service) OrderRefusals(ctx context.Context, service uuid.UUID, payment string) (int, error) {
+	n := 0
+	_, err := s.withOrder(ctx, service, func(c pay.Service) (pay.Payment, error) {
+		var err error
+		n, err = c.Refusals(ctx, payment)
+		return pay.Payment{}, err
+	})
+	return n, err
+}
+
+// GiveBackOrder gives the money of an order back that nobody accepted, under a key of its own. It
+// can be called again after a lost answer; since is when that began. problem is why the service
+// does not do it. Nothing of this is in the books: there was no bill.
+func (s *Service) GiveBackOrder(ctx context.Context, service uuid.UUID, payment string, key uuid.UUID, since time.Time, sum money.Amount) (problem string, err error) {
+	_, err = s.withOrder(ctx, service, func(c pay.Service) (pay.Payment, error) {
+		var made pay.Refund
+		err := pay.ErrGone
+		if s.now().Sub(since) > sureFor {
+			made, err = c.FindRefund(ctx, key, payment)
+		}
+		if errors.Is(err, pay.ErrGone) {
+			made, err = c.GiveBack(ctx, key, payment, sum)
+		}
+		switch {
+		case errors.Is(err, pay.ErrLater), errors.Is(err, pay.ErrKey), errors.Is(err, pay.ErrRight), ctx.Err() != nil:
+			return pay.Payment{}, err
+		case err != nil:
+			problem = err.Error()
+		case made.Failed:
+			problem = cmp.Or(made.Problem, "the bank did not take it")
+		}
+		return pay.Payment{}, nil
+	})
+	return problem, err
 }
 
 // ForgetOrder has the service forget somebody who did not become a customer.

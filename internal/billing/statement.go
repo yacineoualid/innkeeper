@@ -275,7 +275,7 @@ func (s *Service) sourceOf(ctx context.Context, q *db.Queries, p db.PaymentServi
 			if err != nil && !store.IsNotFound(err) {
 				return none, err
 			}
-			return none, errWaits
+			return none, orderMoney(ctx, q, p, source)
 		case err != nil:
 			return none, err
 		case a.State == string(pay.Moving):
@@ -310,6 +310,23 @@ func (s *Service) sourceOf(ctx context.Context, q *db.Queries, p db.PaymentServi
 		return amount(d.Amount, d.Currency), nil
 	}
 	return none, errElsewhere
+}
+
+// orderMoney says what to do with the money of an order that is no bill yet. As long as somebody
+// may still accept it, it waits, however long that takes.
+func orderMoney(ctx context.Context, q *db.Queries, p db.PaymentService, charge string) error {
+	o, err := q.OrderOfCharge(ctx, db.OrderOfChargeParams{ServiceID: &p.ID, ChargeID: charge})
+	switch {
+	case store.IsNotFound(err):
+		return errWaits
+	case err != nil:
+		return err
+	case o.State == "open" || o.State == "moving" || o.State == "review":
+		return errMoves
+	case o.State == "accepted":
+		return errWaits
+	}
+	return errElsewhere // it goes back, or the staff see to it at the service
 }
 
 // readParts finds out what the payouts are made of, and whether that is the sum of each.

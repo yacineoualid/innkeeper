@@ -32,6 +32,17 @@ const (
 	OrderServiceSetShopProcedure = "/innkeeper.shop.v1.OrderService/SetShop"
 	// OrderServiceListOrdersProcedure is the procedure name of the OrderService's ListOrders RPC.
 	OrderServiceListOrdersProcedure = "/innkeeper.shop.v1.OrderService/ListOrders"
+	// OrderServiceAcceptOrderProcedure is the procedure name of the OrderService's AcceptOrder RPC.
+	OrderServiceAcceptOrderProcedure = "/innkeeper.shop.v1.OrderService/AcceptOrder"
+	// OrderServiceRefuseOrderProcedure is the procedure name of the OrderService's RefuseOrder RPC.
+	OrderServiceRefuseOrderProcedure = "/innkeeper.shop.v1.OrderService/RefuseOrder"
+	// OrderServiceListUnwelcomeProcedure is the procedure name of the OrderService's ListUnwelcome RPC.
+	OrderServiceListUnwelcomeProcedure = "/innkeeper.shop.v1.OrderService/ListUnwelcome"
+	// OrderServiceAddUnwelcomeProcedure is the procedure name of the OrderService's AddUnwelcome RPC.
+	OrderServiceAddUnwelcomeProcedure = "/innkeeper.shop.v1.OrderService/AddUnwelcome"
+	// OrderServiceRemoveUnwelcomeProcedure is the procedure name of the OrderService's RemoveUnwelcome
+	// RPC.
+	OrderServiceRemoveUnwelcomeProcedure = "/innkeeper.shop.v1.OrderService/RemoveUnwelcome"
 )
 
 var (
@@ -58,6 +69,42 @@ var (
 			IdempotencyLevel: connect.IdempotencyNoSideEffects,
 		}
 	})
+	orderServiceAcceptOrderSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_shop_v1_orders_proto.Services().ByName("OrderService").Methods().ByName("AcceptOrder"),
+			Procedure:  OrderServiceAcceptOrderProcedure,
+		}
+	})
+	orderServiceRefuseOrderSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_shop_v1_orders_proto.Services().ByName("OrderService").Methods().ByName("RefuseOrder"),
+			Procedure:  OrderServiceRefuseOrderProcedure,
+		}
+	})
+	orderServiceListUnwelcomeSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType:       connect.StreamTypeUnary,
+			Schema:           v1.File_innkeeper_shop_v1_orders_proto.Services().ByName("OrderService").Methods().ByName("ListUnwelcome"),
+			Procedure:        OrderServiceListUnwelcomeProcedure,
+			IdempotencyLevel: connect.IdempotencyNoSideEffects,
+		}
+	})
+	orderServiceAddUnwelcomeSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_shop_v1_orders_proto.Services().ByName("OrderService").Methods().ByName("AddUnwelcome"),
+			Procedure:  OrderServiceAddUnwelcomeProcedure,
+		}
+	})
+	orderServiceRemoveUnwelcomeSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_shop_v1_orders_proto.Services().ByName("OrderService").Methods().ByName("RemoveUnwelcome"),
+			Procedure:  OrderServiceRemoveUnwelcomeProcedure,
+		}
+	})
 )
 
 // OrderServiceClient is a client for the innkeeper.shop.v1.OrderService service.
@@ -67,9 +114,21 @@ type OrderServiceClient interface {
 	// SetShop opens the shop or closes it. FailedPrecondition if something is missing that
 	// nobody can do without. Closing it changes nothing for those who ordered.
 	SetShop(context.Context, *v1.SetShopRequest) (*v1.SetShopResponse, error)
-	// ListOrders returns what people ordered, the newest first. Orders that nobody paid are gone
-	// after a week.
+	// ListOrders returns what people ordered: first those that wait for the staff, then the
+	// newest. Orders that nobody paid are gone after a week.
 	ListOrders(context.Context, *v1.ListOrdersRequest) (*v1.ListOrdersResponse, error)
+	// AcceptOrder accepts an order that waits for the staff. It goes on as any other.
+	// FailedPrecondition if it does not wait any more.
+	AcceptOrder(context.Context, *v1.AcceptOrderRequest) (*v1.AcceptOrderResponse, error)
+	// RefuseOrder ends an order that waits for the staff. The money goes back, and whoever
+	// ordered hears of it.
+	RefuseOrder(context.Context, *v1.RefuseOrderRequest) (*v1.RefuseOrderResponse, error)
+	// ListUnwelcome returns those from whom the shop takes nothing.
+	ListUnwelcome(context.Context, *v1.ListUnwelcomeRequest) (*v1.ListUnwelcomeResponse, error)
+	// AddUnwelcome adds an email address, a domain of them or a network. For one that is there, it
+	// changes the reason and the end.
+	AddUnwelcome(context.Context, *v1.AddUnwelcomeRequest) (*v1.AddUnwelcomeResponse, error)
+	RemoveUnwelcome(context.Context, *v1.RemoveUnwelcomeRequest) (*v1.RemoveUnwelcomeResponse, error)
 }
 
 // NewOrderServiceClient constructs a client for the innkeeper.shop.v1.OrderService service.
@@ -85,9 +144,21 @@ type OrderServiceHandler interface {
 	// SetShop opens the shop or closes it. FailedPrecondition if something is missing that
 	// nobody can do without. Closing it changes nothing for those who ordered.
 	SetShop(context.Context, *v1.SetShopRequest) (*v1.SetShopResponse, error)
-	// ListOrders returns what people ordered, the newest first. Orders that nobody paid are gone
-	// after a week.
+	// ListOrders returns what people ordered: first those that wait for the staff, then the
+	// newest. Orders that nobody paid are gone after a week.
 	ListOrders(context.Context, *v1.ListOrdersRequest) (*v1.ListOrdersResponse, error)
+	// AcceptOrder accepts an order that waits for the staff. It goes on as any other.
+	// FailedPrecondition if it does not wait any more.
+	AcceptOrder(context.Context, *v1.AcceptOrderRequest) (*v1.AcceptOrderResponse, error)
+	// RefuseOrder ends an order that waits for the staff. The money goes back, and whoever
+	// ordered hears of it.
+	RefuseOrder(context.Context, *v1.RefuseOrderRequest) (*v1.RefuseOrderResponse, error)
+	// ListUnwelcome returns those from whom the shop takes nothing.
+	ListUnwelcome(context.Context, *v1.ListUnwelcomeRequest) (*v1.ListUnwelcomeResponse, error)
+	// AddUnwelcome adds an email address, a domain of them or a network. For one that is there, it
+	// changes the reason and the end.
+	AddUnwelcome(context.Context, *v1.AddUnwelcomeRequest) (*v1.AddUnwelcomeResponse, error)
+	RemoveUnwelcome(context.Context, *v1.RemoveUnwelcomeRequest) (*v1.RemoveUnwelcomeResponse, error)
 }
 
 // RegisterOrderServiceHandler registers svc as the innkeeper.shop.v1.OrderService implementation on
@@ -98,6 +169,11 @@ func RegisterOrderServiceHandler(server *connect.Server, svc OrderServiceHandler
 		connect.Method{Spec: orderServiceReadShopSpec(), Handler: adapter.readShop},
 		connect.Method{Spec: orderServiceSetShopSpec(), Handler: adapter.setShop},
 		connect.Method{Spec: orderServiceListOrdersSpec(), Handler: adapter.listOrders},
+		connect.Method{Spec: orderServiceAcceptOrderSpec(), Handler: adapter.acceptOrder},
+		connect.Method{Spec: orderServiceRefuseOrderSpec(), Handler: adapter.refuseOrder},
+		connect.Method{Spec: orderServiceListUnwelcomeSpec(), Handler: adapter.listUnwelcome},
+		connect.Method{Spec: orderServiceAddUnwelcomeSpec(), Handler: adapter.addUnwelcome},
+		connect.Method{Spec: orderServiceRemoveUnwelcomeSpec(), Handler: adapter.removeUnwelcome},
 	)
 }
 
@@ -114,6 +190,26 @@ func (UnimplementedOrderServiceHandler) SetShop(context.Context, *v1.SetShopRequ
 
 func (UnimplementedOrderServiceHandler) ListOrders(context.Context, *v1.ListOrdersRequest) (*v1.ListOrdersResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.shop.v1.OrderService.ListOrders is not implemented")
+}
+
+func (UnimplementedOrderServiceHandler) AcceptOrder(context.Context, *v1.AcceptOrderRequest) (*v1.AcceptOrderResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.shop.v1.OrderService.AcceptOrder is not implemented")
+}
+
+func (UnimplementedOrderServiceHandler) RefuseOrder(context.Context, *v1.RefuseOrderRequest) (*v1.RefuseOrderResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.shop.v1.OrderService.RefuseOrder is not implemented")
+}
+
+func (UnimplementedOrderServiceHandler) ListUnwelcome(context.Context, *v1.ListUnwelcomeRequest) (*v1.ListUnwelcomeResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.shop.v1.OrderService.ListUnwelcome is not implemented")
+}
+
+func (UnimplementedOrderServiceHandler) AddUnwelcome(context.Context, *v1.AddUnwelcomeRequest) (*v1.AddUnwelcomeResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.shop.v1.OrderService.AddUnwelcome is not implemented")
+}
+
+func (UnimplementedOrderServiceHandler) RemoveUnwelcome(context.Context, *v1.RemoveUnwelcomeRequest) (*v1.RemoveUnwelcomeResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.shop.v1.OrderService.RemoveUnwelcome is not implemented")
 }
 
 type orderServiceClient struct {
@@ -139,6 +235,46 @@ func (c *orderServiceClient) SetShop(ctx context.Context, req *v1.SetShopRequest
 func (c *orderServiceClient) ListOrders(ctx context.Context, req *v1.ListOrdersRequest) (*v1.ListOrdersResponse, error) {
 	var res v1.ListOrdersResponse
 	if err := c.client.CallUnary(ctx, orderServiceListOrdersSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *orderServiceClient) AcceptOrder(ctx context.Context, req *v1.AcceptOrderRequest) (*v1.AcceptOrderResponse, error) {
+	var res v1.AcceptOrderResponse
+	if err := c.client.CallUnary(ctx, orderServiceAcceptOrderSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *orderServiceClient) RefuseOrder(ctx context.Context, req *v1.RefuseOrderRequest) (*v1.RefuseOrderResponse, error) {
+	var res v1.RefuseOrderResponse
+	if err := c.client.CallUnary(ctx, orderServiceRefuseOrderSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *orderServiceClient) ListUnwelcome(ctx context.Context, req *v1.ListUnwelcomeRequest) (*v1.ListUnwelcomeResponse, error) {
+	var res v1.ListUnwelcomeResponse
+	if err := c.client.CallUnary(ctx, orderServiceListUnwelcomeSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *orderServiceClient) AddUnwelcome(ctx context.Context, req *v1.AddUnwelcomeRequest) (*v1.AddUnwelcomeResponse, error) {
+	var res v1.AddUnwelcomeResponse
+	if err := c.client.CallUnary(ctx, orderServiceAddUnwelcomeSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *orderServiceClient) RemoveUnwelcome(ctx context.Context, req *v1.RemoveUnwelcomeRequest) (*v1.RemoveUnwelcomeResponse, error) {
+	var res v1.RemoveUnwelcomeResponse
+	if err := c.client.CallUnary(ctx, orderServiceRemoveUnwelcomeSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -176,6 +312,66 @@ func (h orderServiceHandler) listOrders(ctx context.Context, _ connect.Spec, str
 		return err
 	}
 	res, err := h.svc.ListOrders(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h orderServiceHandler) acceptOrder(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.AcceptOrderRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.AcceptOrder(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h orderServiceHandler) refuseOrder(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.RefuseOrderRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.RefuseOrder(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h orderServiceHandler) listUnwelcome(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListUnwelcomeRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListUnwelcome(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h orderServiceHandler) addUnwelcome(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.AddUnwelcomeRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.AddUnwelcome(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h orderServiceHandler) removeUnwelcome(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.RemoveUnwelcomeRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.RemoveUnwelcome(ctx, &req)
 	if err != nil {
 		return err
 	}

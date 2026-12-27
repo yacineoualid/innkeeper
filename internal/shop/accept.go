@@ -48,7 +48,7 @@ func (s *Service) follow(ctx context.Context, o db.Order, payment pay.Payment) e
 		if why := s.cfg.Billing.OddOrder(o, payment); why != "" {
 			return s.odd(ctx, o, payment, why)
 		}
-		return s.accept(ctx, o.ID, &payment)
+		return s.goOn(ctx, o, payment)
 	case pay.Moving:
 		q := s.store.Queries()
 		seller, err := q.GetSeller(ctx)
@@ -60,15 +60,21 @@ func (s *Service) follow(ctx context.Context, o db.Order, payment pay.Payment) e
 			return err
 		}
 		if !set.WaitForDebits {
-			return s.accept(ctx, o.ID, &payment)
+			return s.goOn(ctx, o, payment)
+		}
+		if o.State == orderReview {
+			return nil // it was looked at before the host chose to wait
 		}
 		return s.note(ctx, o.ID, orderMoving, "")
 	case pay.Cancelled:
 		return s.end(ctx, o, false)
 	}
-	if o.State == orderMoving {
+	if o.State == orderMoving || o.State == orderReview {
 		// The bank did not pay the debit for which the host waited.
 		return s.end(ctx, o, true)
+	}
+	if ended, err := s.tryCount(ctx, o, payment); ended || err != nil {
+		return err
 	}
 	refusal := ""
 	if r := payment.Refusal; r != nil {
@@ -89,7 +95,7 @@ func (s *Service) note(ctx context.Context, id uuid.UUID, state, refusal string)
 func (s *Service) locked(ctx context.Context, id uuid.UUID, do func(tx pgx.Tx, q *db.Queries, o db.Order) error) error {
 	return s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
 		o, err := q.LockOrder(ctx, id)
-		if err != nil || o.State != orderOpen && o.State != orderMoving {
+		if err != nil || o.State != orderOpen && o.State != orderMoving && o.State != orderReview {
 			return err
 		}
 		return do(tx, q, o)
@@ -125,8 +131,8 @@ func (s *Service) odd(ctx context.Context, o db.Order, payment pay.Payment, why 
 
 // accept makes a customer of an order, with all that belongs to it, in one transaction. Then
 // the payment is booked. Without one, they pay by transfer. It happens once, however often and
-// from wherever it is called.
-func (s *Service) accept(ctx context.Context, id uuid.UUID, payment *pay.Payment) error {
+// from wherever it is called. One that waits for the staff is accepted only by one of them.
+func (s *Service) accept(ctx context.Context, id uuid.UUID, payment *pay.Payment, by *form.Caller) error {
 	attempt := uuid.Nil
 	err := s.cfg.Billing.Asking(ctx, func(ctx context.Context, tx pgx.Tx, q *db.Queries) error {
 		attempt = uuid.Nil
@@ -140,11 +146,16 @@ func (s *Service) accept(ctx context.Context, id uuid.UUID, payment *pay.Payment
 		if err != nil {
 			return err
 		}
-		if o.State != orderOpen && o.State != orderMoving {
+		switch {
+		case by != nil && o.State != orderReview:
+			return errDecided
+		case by == nil && o.State != orderOpen && o.State != orderMoving:
 			return nil // somebody was faster
 		}
 		if held, err := q.HeldAfterRestore(ctx); err != nil {
 			return err
+		} else if held && by != nil {
+			return errHeld
 		} else if held && !o.Again {
 			// It takes a bill, and nobody knows its number. As soon as somebody has looked at them,
 			// this is looked at again.
@@ -152,6 +163,14 @@ func (s *Service) accept(ctx context.Context, id uuid.UUID, payment *pay.Payment
 		}
 		if err := s.become(ctx, tx, q, o, payment); err != nil {
 			return err
+		}
+		if by != nil {
+			if err := q.DecidedOrder(ctx, db.DecidedOrderParams{ID: o.ID, By: by.User}); err != nil {
+				return err
+			}
+			if err := by.Record(ctx, q, audit.ActionOrderLetIn, "order", o.ID, s.now(), map[string]string{"order": o.Number}); err != nil {
+				return err
+			}
 		}
 		if payment != nil {
 			attempt = o.AttemptID
@@ -290,7 +309,7 @@ func (s *Service) Ordered(ctx context.Context, payment pay.Payment) (bool, error
 		return false, err
 	}
 	switch o.State {
-	case orderOpen, orderMoving:
+	case orderOpen, orderMoving, orderReview:
 		if o.PaymentID == nil {
 			// Its name was not written down. Nobody has seen it.
 			return true, nil
@@ -364,7 +383,7 @@ func (s *Service) Tend(ctx context.Context) error {
 			failed = append(failed, err)
 		}
 	}
-	failed = append(failed, s.getReady(ctx, q))
+	failed = append(failed, s.tendReviews(ctx, q, held), s.getReady(ctx, q))
 	old, err := q.OrdersToForget(ctx, now.Add(-forgetAfter))
 	if err != nil {
 		return err
@@ -388,7 +407,7 @@ func (s *Service) look(ctx context.Context, id uuid.UUID) error {
 		return s.drop(ctx, o)
 	}
 	ask := s.cfg.Billing.CancelOrder
-	if o.State == orderMoving {
+	if o.State == orderMoving || o.State == orderReview {
 		ask = s.cfg.Billing.LookAtOrder
 	}
 	payment, err := ask(ctx, *o.ServiceID, *o.PaymentID)

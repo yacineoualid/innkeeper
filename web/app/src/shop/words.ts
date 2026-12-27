@@ -84,6 +84,8 @@ export interface ShopWords {
   tick: string;
 
   done: Record<OrderState, { title: string; text: (host: string) => string }>;
+  /** For one that waits for somebody of the host's: ending it, and asking about it. */
+  review: { cancel: string; sure: string; yes: string; no: string; ask: (email: string) => string };
   checking: string;
   number: (n: string) => string;
   to: string;
@@ -244,6 +246,23 @@ export const shopWords: Record<Language, ShopWords> = {
         text: (host) =>
           `Your money is there, but something about it does not fit your order. ${host} looks at it, and writes to you.`,
       },
+      [OrderState.REVIEW]: {
+        title: "Your order has arrived",
+        text: (host) =>
+          `Somebody at ${host} looks at it before it is accepted. That usually takes less than a working day, and you get an email then. If it cannot be accepted, you get all of your money back.`,
+      },
+      [OrderState.REFUSED]: {
+        title: "This order is over",
+        text: () =>
+          "It became no contract. All of your money goes back to where it came from. Banks take up to ten days for that.",
+      },
+    },
+    review: {
+      cancel: "Cancel the order",
+      sure: "Then nothing is made, and all of your money goes back.",
+      yes: "Yes, cancel it",
+      no: "Keep it",
+      ask: (email) => `If you have a question, write to ${email}.`,
     },
     checking: "Asking whether it was paid…",
     number: (n) => `Order ${n}`,
@@ -424,6 +443,23 @@ export const shopWords: Record<Language, ShopWords> = {
         text: (host) =>
           `Ihr Geld ist da, aber etwas daran passt nicht zu Ihrer Bestellung. ${host} kümmert sich darum und schreibt Ihnen.`,
       },
+      [OrderState.REVIEW]: {
+        title: "Ihre Bestellung ist eingegangen",
+        text: (host) =>
+          `Bevor sie angenommen wird, sieht sie sich jemand von ${host} an. Das dauert meist weniger als einen Werktag, dann bekommen Sie eine E-Mail. Falls sie nicht angenommen werden kann, bekommen Sie Ihr ganzes Geld zurück.`,
+      },
+      [OrderState.REFUSED]: {
+        title: "Diese Bestellung ist beendet",
+        text: () =>
+          "Es gibt keinen Vertrag. Ihr ganzes Geld geht dorthin zurück, woher es kam. Banken brauchen dafür bis zu zehn Tage.",
+      },
+    },
+    review: {
+      cancel: "Bestellung stornieren",
+      sure: "Dann wird nichts eingerichtet, und Ihr ganzes Geld geht zurück.",
+      yes: "Ja, stornieren",
+      no: "Behalten",
+      ask: (email) => `Wenn Sie eine Frage haben, schreiben Sie an ${email}.`,
     },
     checking: "Wir fragen nach, ob bezahlt wurde…",
     number: (n) => `Bestellung ${n}`,

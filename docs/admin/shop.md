@@ -2,7 +2,7 @@
 
 People order hosting for themselves, and pay for it, on pages of your panel at `/store` ([ADR-0051](../adr/0051-the-shop.md)). It is for a [commercial hosting service](products-and-prices.md), and closed until you open it.
 
-> **Not for strangers yet.** Innkeeper does not look at who orders. Until [the next part of the plan](../p3-plan.md) brings that, open the shop only to people whom you know.
+> **Not for strangers yet.** Orders with something strange about them [wait for you](#orders-that-wait-for-you). But what else a shop for strangers needs is [still being built](../adr/0052-strangers.md). Until it is there, open the shop only to people whom you know.
 
 ## What it needs
 
@@ -24,7 +24,7 @@ Your servers get ready as soon as you look at this page for the first time, and 
 
 **Try it out first.** As long as it is closed, the same staff can order in it, and nobody else sees it. With a [Stripe account for trying out](cards.md), no real money moves. The customer and the bill of such an order are real, and the list of orders says *without real money*.
 
-**Closing it** has new orders end at once. Those that somebody is paying at that moment are accepted.
+**Closing it** has new orders end at once. Those that somebody is paying at that moment are accepted, or [wait for you](#orders-that-wait-for-you).
 
 ## Your own site
 
@@ -136,6 +136,45 @@ They cannot order anything while a project of theirs is suspended because of a b
 
 Whoever orders in the shop itself, without signing in, becomes a second customer. Both can belong to one account.
 
+## Orders that wait for you
+
+Some people pay with the card of somebody else, and want to send spam or keep a false page of a bank. So before Innkeeper accepts an order, it looks for something strange about it. If there is nothing, all goes on as described above, in the same seconds. If there is, the order **waits for you**: it is paid, and nothing was made yet. You get an email, and it stands on top of **Sales → Shop**, with what is strange about it.
+
+| One of these is enough | Two of these |
+|---|---|
+| Stripe takes the payment for more dangerous than usual | The card is from another country than the address |
+| The bank says that the number on the back of the card is wrong | It is a prepaid card |
+| The email address is one that people use for a day | The bank has another postcode for the card |
+| It is the third order within a day from the same internet connection or with the same card, under another name | Three tries to pay were refused before |
+| The domain has the name of a bank or a firm in it that false pages like to use | |
+| Somebody with this card took a payment back through their bank, or the card is on [your list](#from-whom-you-take-nothing) | |
+
+None of these proves anything. A present for somebody abroad is paid with a foreign card, too. So look at the whole: does the name fit the email address, and the domain what they want to do? If you are not sure, write to them.
+
+- **Accept** it, and it goes on as any other. They get their confirmation, and their site is made.
+- **Refuse…** it, and the money goes back at once. They get an email with that, and with your address for questions. They do not read why. You can also have the shop take nothing from them any more. Stripe keeps its fee for the payment.
+- **If you do nothing**, you are reminded after a day. After a week, the money goes back by itself.
+
+Whoever ordered reads on their page and in an email that the order has arrived, and that somebody looks at it first. As long as nobody has, they can cancel it there. If they pay by direct debit, the money goes back once it is here.
+
+**Which first orders wait** is up to you, on the same page: those with something strange about them, all of them, or none. The page counts how many waited in the last 90 days, and how many of them you accepted. If you accept nearly all of them, nothing is wrong with that: it takes one click each.
+
+Whoever is a customer already and [orders more](#ordering-more) does not wait, nor does somebody who pays by transfer: their site is made only once you have entered the money.
+
+### From whom you take nothing
+
+At the foot of the same page is a list of email addresses, domains of them, networks and cards. Who fits it cannot order: they read to whom they can write. That a card is on it shows only once somebody has paid with it, so that order waits for you.
+
+An entry ends after a year, unless you choose **For good**. A year is long enough for those who try it out, and people change their internet connection, so that somebody else has the old one. You cannot enter domains at which very many people have their address, such as gmail.com.
+
+**Whoever tries out cards** is held back without you: after ten refused tries, an order is over, and nobody can order from that connection for a day.
+
+### What is kept, and who hears of it
+
+Innkeeper asks nobody about the people who order. Stripe judges each payment anyway, and Innkeeper reads what it says. The list of email addresses for a day comes with Innkeeper.
+
+A week after you refused an order, what they entered is deleted, here and at Stripe. What stays is the number of the order, the sum, what was strange, and what you put on your list. Say in your privacy notice that you look at orders in this way.
+
 ## Orders
 
 **Sales → Shop** lists them, once there are any.
@@ -148,6 +187,7 @@ Whoever orders in the shop itself, without signing in, becomes a second customer
 | **Not paid** | Somebody is at it, or left. If a card was refused, it says why |
 | **Nobody paid** | It is over |
 | **Lapsed** | No transfer came in 14 days |
+| **Not accepted** | You refused it, or they cancelled it before you looked. It says what became of the money |
 | **Look at it** | Money came that does not fit the order, for example after it was over. It says what to do. That should not happen |
 
 ## What it does not do yet

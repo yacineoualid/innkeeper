@@ -32,11 +32,13 @@ import (
 const (
 	orderOpen     = "open"
 	orderMoving   = "moving"
+	orderReview   = "review"
 	orderWaiting  = "waiting"
 	orderAccepted = "accepted"
 	orderLapsed   = "lapsed"
 	orderDropped  = "dropped"
 	orderOdd      = "odd"
+	orderRefused  = "refused"
 )
 
 var (
@@ -45,7 +47,7 @@ var (
 	states = map[string]shopv1.OrderState{
 		orderOpen: shopv1.OrderState_ORDER_STATE_OPEN, orderMoving: shopv1.OrderState_ORDER_STATE_MOVING, orderWaiting: shopv1.OrderState_ORDER_STATE_WAITING,
 		orderAccepted: shopv1.OrderState_ORDER_STATE_ACCEPTED, orderLapsed: shopv1.OrderState_ORDER_STATE_LAPSED, orderDropped: shopv1.OrderState_ORDER_STATE_DROPPED,
-		orderOdd: shopv1.OrderState_ORDER_STATE_ODD,
+		orderOdd: shopv1.OrderState_ORDER_STATE_ODD, orderReview: shopv1.OrderState_ORDER_STATE_REVIEW, orderRefused: shopv1.OrderState_ORDER_STATE_REFUSED,
 	}
 )
 
@@ -88,6 +90,9 @@ func (s *Service) PlaceOrder(ctx context.Context, req *shopv1.PlaceOrderRequest)
 	if buyer.Email == "" {
 		return nil, noEmail.in(language)
 	}
+	if err := s.mayOrder(ctx, q, at.seller, language, buyer.Email, auth.PeerAddr(ctx)); err != nil {
+		return nil, s.fail(ctx, "look whether somebody may order", err)
+	}
 	now, err := s.quote(ctx, q, at, req.GetWhat(), buyer, nil)
 	if err != nil {
 		return nil, s.fail(ctx, "work out what an order costs", err)
@@ -113,7 +118,7 @@ func (s *Service) PlaceOrder(ctx context.Context, req *shopv1.PlaceOrderRequest)
 		return nil, s.fail(ctx, "write an order down", err)
 	}
 	if req.GetTransfer() {
-		if err := s.accept(ctx, o.ID, nil); err != nil {
+		if err := s.accept(ctx, o.ID, nil, nil); err != nil {
 			return nil, s.fail(ctx, "accept an order", err)
 		}
 		return &shopv1.PlaceOrderResponse{Token: o.Token}, nil
@@ -410,7 +415,7 @@ func (s *Service) placed(ctx context.Context, q *db.Queries, o db.Order) (*shopv
 	}
 	out := &shopv1.PlacedOrder{
 		Number: o.Number, State: states[o.State], Host: cmp.Or(seller.TradeName, seller.LegalName), Language: o.Language, ProductName: in.Name(o.ProductID, row.Product.Name),
-		Gross: form.Message(o.Gross, o.Currency), CreatedAt: timestamppb.New(o.CreatedAt), Refusal: o.Refusal, Trial: !o.Real, Again: o.Again,
+		Gross: form.Message(o.Gross, o.Currency), CreatedAt: timestamppb.New(o.CreatedAt), Refusal: o.Refusal, Trial: !o.Real, Again: o.Again, HostEmail: seller.Email,
 	}
 	if out.Site, err = s.orderedSite(ctx, q, o); err != nil {
 		return nil, err

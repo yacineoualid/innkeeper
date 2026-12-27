@@ -57,7 +57,9 @@ type openShop struct {
 	mu   sync.Mutex
 	jobs []jobs.Event
 	sent []mailer.Email
-	told []string
+	// told is what the staff heard: the subjects, and the whole of the last one.
+	told     []string
+	lastTold string
 
 	small, yearly string // prices
 	// valid is what the made-up tax office says of a VAT number.
@@ -103,15 +105,18 @@ func newShop(t *testing.T) *openShop {
 	h.billing = billing.New(h.st, billing.Config{
 		Now: clock, Keyring: keyring, StripeURL: service.URL, Rates: &ecb.Client{URL: bank.URL}, PublicURL: "https://panel.example.com", Sales: h.sales, Suspend: stop, Publish: publish, Emails: emails, Send: send,
 		HasPlace: func(context.Context, *db.Queries) (bool, error) { return true, nil },
-		Tell: func(_ context.Context, _ pgx.Tx, _ *db.Queries, subject, _ string) (bool, error) {
+		Tell: func(_ context.Context, _ pgx.Tx, _ *db.Queries, subject, text string) (bool, error) {
 			h.mu.Lock()
 			defer h.mu.Unlock()
-			h.told = append(h.told, subject)
+			h.told, h.lastTold = append(h.told, subject), text
 			return true, nil
 		},
 		// Whoever ordered has no account yet.
 		TellCustomer: func(context.Context, pgx.Tx, *db.Queries, uuid.UUID, string, string) (bool, error) { return false, nil },
 		Ordered:      func(ctx context.Context, p pay.Payment) (bool, error) { return h.s.Ordered(ctx, p) },
+		RefundFailed: func(ctx context.Context, ref uuid.UUID, problem string) error {
+			return h.s.RefundFailed(ctx, ref, problem)
+		},
 	}, log)
 	people := customers.New(h.st, customers.Config{Now: clock, Events: publisher(publish), Access: access.New(h.st, nil), InvitationURL: identity.InvitationURL("https://panel.example.com"), Emails: emails}, log)
 	h.relay, h.place = true, true
@@ -928,6 +933,7 @@ func TestOddPayment(t *testing.T) {
 
 func TestSameName(t *testing.T) {
 	h := newShop(t)
+	h.looks(shopv1.ShopLooks_SHOP_LOOKS_NONE) // three with the same card are strange
 	for i, want := range []string{"Anna Müller", "Anna Müller, München", "Anna Müller, München (2)"} {
 		b := anna()
 		b.Email = fmt.Sprintf("a%d@example.com", i)

@@ -49,6 +49,11 @@ service ShopService {
   rpc OpenAccount(OpenAccountRequest) returns (OpenAccountResponse) {
     option (innkeeper.options.v1.access) = ACCESS_PUBLIC;
   }
+  // CancelOrder ends an order that somebody of the staff has not looked at yet, for whoever
+  // placed it. The money goes back. FailedPrecondition if it is accepted by now, or over.
+  rpc CancelOrder(CancelOrderRequest) returns (CancelOrderResponse) {
+    option (innkeeper.options.v1.access) = ACCESS_PUBLIC;
+  }
   // ReadOrder returns how an order goes on. NotFound if there is none at this address.
   rpc ReadOrder(ReadOrderRequest) returns (ReadOrderResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
@@ -254,6 +259,12 @@ enum OrderState {
   ORDER_STATE_DROPPED = 6;
   // Something does not fit, and the host looks at it.
   ORDER_STATE_ODD = 7;
+  // It is paid, or about to be, and somebody of the staff looks at it before it is accepted
+  // (ADR-0052).
+  ORDER_STATE_REVIEW = 8;
+  // The host did not accept it, or whoever placed it changed their mind before. The money goes
+  // back.
+  ORDER_STATE_REFUSED = 9;
 }
 
 // PlacedOrder is an order for whoever placed it.
@@ -281,6 +292,16 @@ message PlacedOrder {
   OrderAccount account = 16;
   // They were a customer already, and pay the bill like any other.
   bool again = 17;
+  // Where to write to the host about it.
+  string host_email = 18;
+}
+
+message CancelOrderRequest {
+  string token = 1;
+}
+
+message CancelOrderResponse {
+  PlacedOrder order = 1;
 }
 
 // OrderAccount is how it is with the account of whoever ordered.

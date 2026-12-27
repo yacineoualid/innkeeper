@@ -980,6 +980,15 @@ type Order struct {
 	SiteNextAt     *time.Time
 	Again          bool
 	ByUser         *uuid.UUID
+	ChargeID       *string
+	CardID         string
+	Signs          []string
+	ReviewSince    *time.Time
+	RemindedAt     *time.Time
+	DecidedBy      *uuid.UUID
+	Refusals       int32
+	MoneyBack      string
+	MoneyProblem   string
 }
 
 type OrderText struct {
@@ -1374,6 +1383,7 @@ type ShopSetting struct {
 	Open          bool
 	WaitForDebits bool
 	UpdatedAt     time.Time
+	Looks         string
 }
 
 type SignInFailure struct {
@@ -1573,6 +1583,17 @@ type TermWord struct {
 	Language  string
 	Name      string
 	Body      string
+}
+
+type Unwelcome struct {
+	ID          uuid.UUID
+	Kind        string
+	Value       string
+	Reason      string
+	OrderNumber string
+	CreatedAt   time.Time
+	CreatedBy   *uuid.UUID
+	EndsAt      *time.Time
 }
 
 type Update struct {
