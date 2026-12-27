@@ -1,6 +1,6 @@
 # Threat note: bills and payments
 
-**Date**: 2026-12-26. **Covers**: the ledger, bills, credit notes, payments, the papers, the bank's file, and the figures for the tax office ([ADR-0047](../adr/0047-invoices-and-the-ledger.md); `internal/ledger`, `internal/billing`, `internal/pdf`, `internal/qr`, `internal/bankfile`, `internal/tax/ecb`). Who sells, prices and taxes are in the [note about sales](threat-note-sales.md). Cards come with a slice of their own.
+**Date**: 2026-12-26. **Covers**: the ledger, bills, credit notes, payments, the papers, the bank's file, and the figures for the tax office ([ADR-0047](../adr/0047-invoices-and-the-ledger.md); `internal/ledger`, `internal/billing`, `internal/pdf`, `internal/qr`, `internal/bankfile`, `internal/tax/ecb`). Who sells, prices and taxes are in the [note about sales](threat-note-sales.md). What renews and ends by itself has [a note of its own](threat-note-renewals.md). Cards come with a slice of their own.
 
 ## Assets
 

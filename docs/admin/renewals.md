@@ -139,7 +139,7 @@ The page does not say whether there is such a customer. From one network, ten ca
 1. **At once**, all owners of the customer get a confirmation by email, with the day. If a bill for the next period is there already, a credit note takes it back.
 2. **Until the end of the last day**, nothing changes. A bill comes only for days until then.
 3. **After it**, the [project is suspended](suspending.md), and its people read why. Extras for the project end with the hosting. What was billed for later days comes back by days.
-4. **The project stays where it is**, with its data and backups, until you or the customer remove it. If you give it another product, it goes on.
+4. **The project stays where it is**, with its data and backups, until you remove it. The customer can still look at it, but not change or remove it. If you give it another product, it goes on.
 
 ### Money back
 

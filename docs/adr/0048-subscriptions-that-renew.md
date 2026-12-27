@@ -92,9 +92,11 @@ The French code itself could not be read (its site refuses programs), so the Fre
 
 1. This design.
 2. **Bills that come by themselves**: dates, the run, the settings, what comes next.
-3. **Ending**, in the panel, by the staff and on the public page, with the confirmation.
-4. **Another plan or period, higher prices, and reminders.**
-5. Threat note, guide, browser test, server checks.
+3. **Ending**, in the panel and by the staff, with the confirmation.
+4. **The page `/cancel`**, which needs no sign-in.
+5. **Another plan or period.**
+6. **Other prices** for those who have a product, **and reminders**.
+7. Threat note, browser test, server checks.
 
 ## Not in this slice
 
