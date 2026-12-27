@@ -12,7 +12,7 @@ SELECT * FROM hosting_accounts WHERE id = @id;
 -- name: ListHostingAccounts :many
 SELECT a.id, a.name, a.uid, a.node_id, a.generation, a.cpu_percent, a.memory_bytes, a.processes, a.disk_bytes,
     a.created_at, a.updated_at, a.removed_at, a.leaving_since, a.removal_problem, a.held, a.customer_id, c.name AS customer_name,
-    a.suspended_at, a.suspended_for, COALESCE(b.name, '')::text AS suspended_by_name,
+    a.suspended_at,
     a.plan_id, p.name AS plan_name,
     -- What lets that person in: roles in the customer, and in the project.
     COALESCE((SELECT m.role FROM memberships m WHERE m.organization_id = a.customer_id AND m.user_id = @person::uuid), '')::text AS customer_role,
@@ -33,7 +33,6 @@ FROM hosting_accounts a
 JOIN nodes n ON n.id = a.node_id
 LEFT JOIN organizations c ON c.id = a.customer_id
 LEFT JOIN plans p ON p.id = a.plan_id
-LEFT JOIN users b ON b.id = a.suspended_by
 LEFT JOIN node_objects o ON o.node_id = a.node_id AND o.kind = 'account' AND o.object_id = a.id
 LEFT JOIN node_objects q ON q.node_id = a.node_id AND q.kind = 'quotas' AND q.object_id = a.node_id
 LEFT JOIN LATERAL (
@@ -55,6 +54,24 @@ SET cpu_percent = @cpu_percent, memory_bytes = @memory_bytes, processes = @proce
     generation = generation + 1, updated_at = @now
 WHERE id = @id AND removed_at IS NULL
 RETURNING *;
+
+-- name: SaveSuspension :exec
+-- One that there is already gets another text, and keeps its time.
+INSERT INTO suspensions (account_id, kind, at, by, reason) VALUES (@account_id, @kind, @now, sqlc.narg('by'), @reason)
+ON CONFLICT (account_id, kind) DO UPDATE SET by = sqlc.narg('by'), reason = @reason;
+
+-- name: DeleteSuspension :execrows
+DELETE FROM suspensions WHERE account_id = @account_id AND kind = @kind;
+
+-- name: ListSuspensions :many
+-- Why projects are suspended, what people should read first at the top.
+SELECT sqlc.embed(s), COALESCE(u.name, '')::text AS by_name FROM suspensions s LEFT JOIN users u ON u.id = s.by
+WHERE s.account_id = ANY (@account_ids::uuid[]) ORDER BY s.account_id, array_position(ARRAY['staff', 'unpaid', 'ended'], s.kind);
+
+-- name: CustomerOwes :one
+-- Whether one of a customer's projects is suspended because a bill is not paid.
+SELECT EXISTS (SELECT 1 FROM suspensions s JOIN hosting_accounts a ON a.id = s.account_id
+    WHERE s.kind = 'unpaid' AND a.customer_id = @customer_id::uuid AND a.removed_at IS NULL)::boolean;
 
 -- name: SuspendHostingAccount :one
 -- One that is suspended already gets another reason.

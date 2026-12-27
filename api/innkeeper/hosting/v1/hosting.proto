@@ -49,7 +49,8 @@ service HostingService {
     option (innkeeper.options.v1.permission) = "projects.manage";
     option (innkeeper.options.v1.step_up) = true;
   }
-  // ResumeAccount lets a suspended account go on, as it was.
+  // ResumeAccount lets a suspended account go on, as it was. One for which a bill is not paid
+  // stays suspended for that: FailedPrecondition if that is the only reason.
   rpc ResumeAccount(ResumeAccountRequest) returns (ResumeAccountResponse) {
     option (innkeeper.options.v1.permission) = "projects.manage";
     option (innkeeper.options.v1.step_up) = true;
@@ -118,6 +119,29 @@ message Suspension {
   string reason = 2;
   // Who did it; empty once they are gone.
   string by = 3 [(innkeeper.options.v1.staff_only) = true];
+  // All reasons side by side. The fields above are those of the first one, and the time of the
+  // oldest. It goes on once none is left.
+  repeated SuspensionReason reasons = 4;
+}
+
+// SuspensionKind is what a reason is about.
+enum SuspensionKind {
+  SUSPENSION_KIND_UNSPECIFIED = 0;
+  // The staff wrote why.
+  SUSPENSION_KIND_STAFF = 1;
+  // A bill is not paid. It goes on with the payment.
+  SUSPENSION_KIND_UNPAID = 2;
+  // Its product has ended.
+  SUSPENSION_KIND_ENDED = 3;
+}
+
+// SuspensionReason is one of the reasons for which an account is suspended.
+message SuspensionReason {
+  SuspensionKind kind = 1;
+  google.protobuf.Timestamp at = 2;
+  string reason = 3;
+  // Who did it; empty for Innkeeper itself.
+  string by = 4 [(innkeeper.options.v1.staff_only) = true];
 }
 
 // Account is a hosting account.
@@ -258,6 +282,8 @@ message ResumeAccountRequest {
 message ResumeAccountResponse {
   // Its owners get an email.
   bool told = 1;
+  // It stays suspended, because a bill is not paid.
+  bool unpaid = 2;
 }
 
 message KeepAccountRequest {

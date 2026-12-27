@@ -81,7 +81,7 @@ func (s *Service) GiveBack(ctx context.Context, req *billingv1.GiveBackRequest) 
 	var r db.GatewayRefund
 	// First it leaves the customer's credit: nobody can use the same credit twice, whatever
 	// becomes of the answer.
-	err = s.store.Tx(ctx, func(q *db.Queries) error {
+	err = s.tx(ctx, func(_ pgx.Tx, q *db.Queries) error {
 		org, err := lock(ctx, q, customer)
 		if err != nil {
 			return err
@@ -191,7 +191,7 @@ func (s *Service) carryBack(ctx context.Context, r db.GatewayRefund) error {
 // customer's credit again.
 func (s *Service) settleRefund(ctx context.Context, seen db.GatewayRefund, made pay.Refund) error {
 	now := s.now()
-	return s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
+	return s.tx(ctx, func(tx pgx.Tx, q *db.Queries) error {
 		a, err := q.GetAttempt(ctx, seen.AttemptID)
 		if err != nil {
 			return err
@@ -266,7 +266,7 @@ func (s *Service) lookAtRefund(ctx context.Context, service pay.Service, p db.Pa
 		return fmt.Errorf("the payment %s is given back, and is not in the books", made.Payment)
 	}
 	now := s.now()
-	return s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
+	return s.tx(ctx, func(tx pgx.Tx, q *db.Queries) error {
 		org, err := lock(ctx, q, *a.CustomerID)
 		if err != nil {
 			return err
@@ -310,7 +310,7 @@ func (s *Service) lookAtDispute(ctx context.Context, service pay.Service, p db.P
 		return fmt.Errorf("the payment %s is taken back, and is not in the books", d.Payment)
 	}
 	now := s.now()
-	return s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
+	return s.tx(ctx, func(tx pgx.Tx, q *db.Queries) error {
 		org, err := lock(ctx, q, *a.CustomerID)
 		if err != nil {
 			return err

@@ -104,8 +104,8 @@ func comes(subs []db.LivingSubscriptionsRow, today, before time.Time, lead int, 
 	var ends []after
 	for _, r := range subs {
 		sub, p := r.Subscription, period.Period(r.ProductPrice.Period)
-		if sub.BilledTo == nil {
-			continue
+		if sub.BilledTo == nil || r.Unpaid {
+			continue // the next bill waits until the last one is paid
 		}
 		line := func(text string, a money.Amount) Line {
 			return Line{Description: text, Quantity: 1, Price: a, TaxIncluded: r.ProductPrice.TaxIncluded, ByHand: r.ByHand, Subscription: &sub.ID}
@@ -378,7 +378,7 @@ func (s *Service) renewOrSay(ctx context.Context, customer uuid.UUID, automatic 
 // tellProblems writes to the staff about customers who could not be billed, once for each
 // reason.
 func (s *Service) tellProblems(ctx context.Context) error {
-	return s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
+	return s.tx(ctx, func(tx pgx.Tx, q *db.Queries) error {
 		all, err := q.ListBillingProblems(ctx)
 		if err != nil {
 			return err
@@ -455,7 +455,7 @@ func (s *Service) SetAutomaticBilling(ctx context.Context, req *billingv1.SetAut
 		}
 	}
 	now := s.now()
-	err = s.store.Tx(ctx, func(q *db.Queries) error {
+	err = s.tx(ctx, func(_ pgx.Tx, q *db.Queries) error {
 		if err := form.KeepOpen(ctx, q); err != nil {
 			return err
 		}
@@ -493,7 +493,7 @@ func (s *Service) SetBilledTo(ctx context.Context, req *billingv1.SetBilledToReq
 	if req.GetBilledTo() == nil || to.Before(now.AddDate(-1, 0, 0)) || to.After(now.AddDate(5, 0, 0)) {
 		return nil, form.Invalid("enter the last day that is paid: not more than a year ago, and not more than five years ahead")
 	}
-	err = s.store.Tx(ctx, func(q *db.Queries) error {
+	err = s.tx(ctx, func(_ pgx.Tx, q *db.Queries) error {
 		sub, err := q.GetSubscription(ctx, id)
 		if store.IsNotFound(err) {
 			return errNoSubscription

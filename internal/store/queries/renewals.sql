@@ -31,7 +31,9 @@ GROUP BY s.customer_id ORDER BY min(s.billed_to), s.customer_id;
 SELECT sqlc.embed(s), p.name AS product_name, p.kind, p.by_hand, sqlc.embed(c), o.name AS customer_name,
     coalesce(a.name, '')::text AS project_name, a.id AS project_id, a.subscription_id AS hosting_id,
     -- Another price that they agreed to, or were told of, for periods from a day on.
-    r.starts_on AS rise_on, n.amount AS rise_amount, n.tax_included AS rise_tax_included
+    r.starts_on AS rise_on, n.amount AS rise_amount, n.tax_included AS rise_tax_included,
+    -- Its project is suspended because a bill is not paid.
+    EXISTS (SELECT 1 FROM suspensions u WHERE u.account_id = a.id AND u.kind = 'unpaid')::boolean AS unpaid
 FROM subscriptions s
 JOIN products p ON p.id = s.product_id
 JOIN product_prices c ON c.id = s.price_id

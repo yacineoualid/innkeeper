@@ -126,7 +126,7 @@ func (s *Service) SendInvoice(ctx context.Context, req *billingv1.SendInvoiceReq
 		return nil, err
 	}
 	now := s.now()
-	err = s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
+	err = s.tx(ctx, func(tx pgx.Tx, q *db.Queries) error {
 		if _, err := lock(ctx, q, customer); err != nil {
 			return err
 		}
@@ -177,8 +177,10 @@ func (s *Service) deliver(ctx context.Context, e jobs.Event) error {
 	if err != nil {
 		return err
 	}
+	var late paper.Late
 	if row.Letter != "" {
-		if needed, err := s.letterNeeded(ctx, q, row); err != nil || !needed {
+		var ok bool
+		if late, ok, err = s.letterFor(ctx, q, row); err != nil || !ok {
 			return err
 		}
 	}
@@ -201,7 +203,7 @@ func (s *Service) deliver(ctx context.Context, e jobs.Event) error {
 	}
 	m.Subject, m.Text = paper.Paper{Details: d}.Email(all)
 	if row.Letter != "" {
-		m.Subject, m.Text = paper.Paper{Details: d}.Late(letterSteps[row.Letter])
+		m.Subject, m.Text = paper.Paper{Details: d}.Late(late)
 	}
 	err = s.cfg.Send(ctx, m)
 	set := db.SetInvoiceEmailParams{ID: id}
@@ -220,7 +222,7 @@ func (s *Service) deliver(ctx context.Context, e jobs.Event) error {
 		s.log.ErrorContext(ctx, "write down what became of a bill's email", "error", saved)
 	}
 	if err == nil && row.Letter != "" {
-		if saved := s.letterSent(context.WithoutCancel(ctx), row); saved != nil {
+		if saved := s.letterSent(context.WithoutCancel(ctx), row, late); saved != nil {
 			s.log.ErrorContext(ctx, "write down that a letter about a late bill went out", "error", saved)
 		}
 	}

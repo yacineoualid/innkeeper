@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	billingv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/billing/v1"
@@ -73,7 +74,7 @@ func (s *Service) readStatement(ctx context.Context, service pay.Service, p db.P
 		return s.asked(ctx, p, err) // something moved just now: the next look has both
 	}
 	now := s.now()
-	if err := s.store.Tx(ctx, func(q *db.Queries) error {
+	if err := s.tx(ctx, func(_ pgx.Tx, q *db.Queries) error {
 		for _, e := range entries {
 			if _, err := q.InsertGatewayEntry(ctx, db.InsertGatewayEntryParams{
 				ServiceID: p.ID, EntryID: e.ID, Kind: string(e.Kind), Currency: e.Amount.Currency(), Amount: e.Amount.Units(), Fee: e.Fee.Units(), Source: e.Source, HappenedAt: e.At,
@@ -184,7 +185,7 @@ func (s *Service) settleEntry(ctx context.Context, service pay.Service, p db.Pay
 			return s.asked(ctx, p, err)
 		}
 	}
-	return s.store.Tx(ctx, func(q *db.Queries) error {
+	return s.tx(ctx, func(_ pgx.Tx, q *db.Queries) error {
 		e, err := q.LockGatewayEntry(ctx, db.LockGatewayEntryParams{ServiceID: p.ID, EntryID: seen.EntryID})
 		if err != nil || e.BookedAt != nil {
 			return err
@@ -334,7 +335,7 @@ func (s *Service) readParts(ctx context.Context, service pay.Service, p db.Payme
 				sum += e.Amount.Units() - e.Fee.Units()
 			}
 		}
-		if err := s.store.Tx(ctx, func(q *db.Queries) error {
+		if err := s.tx(ctx, func(_ pgx.Tx, q *db.Queries) error {
 			if err := q.SetEntriesPayout(ctx, db.SetEntriesPayoutParams{ServiceID: p.ID, PayoutID: o.PayoutID, EntryIds: ids}); err != nil {
 				return err
 			}

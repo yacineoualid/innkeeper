@@ -21,6 +21,7 @@ import (
 	salesv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/sales/v1"
 	"github.com/yacineoualid/innkeeper/internal/access"
 	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/hosting/suspend"
 	"github.com/yacineoualid/innkeeper/internal/plans"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
@@ -51,9 +52,10 @@ func newHarness(t *testing.T) *harness {
 			h.changed = append(h.changed, project)
 			return nil
 		},
-		Suspend: func(_ context.Context, _ pgx.Tx, _ *db.Queries, a db.HostingAccount, reason string, _ *uuid.UUID, _ time.Time) error {
-			h.stopped = append(h.stopped, a.Name+": "+reason)
-			return nil
+		Suspend: func(ctx context.Context, _ pgx.Tx, q *db.Queries, id uuid.UUID, kind suspend.Kind, reason string, _ *uuid.UUID, _ time.Time) (bool, error) {
+			a, err := q.GetHostingAccount(ctx, id)
+			h.stopped = append(h.stopped, a.Name+": "+string(kind)+": "+reason)
+			return true, err
 		},
 		PublicURL: "https://panel.example.com",
 		Tell: func(_ context.Context, _ pgx.Tx, _ *db.Queries, customer uuid.UUID, subject, text string) (bool, error) {

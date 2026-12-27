@@ -68,7 +68,7 @@ func TestEndedHostingStopsItsProject(t *testing.T) {
 	}
 	a, err := h.st.Queries().GetHostingAccount(h.ctx, h.project)
 	h.ok("read the project", err)
-	if a.SubscriptionID != nil || a.EndedWith == nil || a.EndedWith.String() != sub.GetId() || len(h.stopped) != 1 || h.stopped[0] != "bakery: It ended." {
+	if a.SubscriptionID != nil || a.EndedWith == nil || a.EndedWith.String() != sub.GetId() || len(h.stopped) != 1 || h.stopped[0] != "bakery: ended: It ended." {
 		t.Errorf("the project is %+v, and %q were stopped", a, h.stopped)
 	}
 	if have := h.list(h.ctx); have[0].GetProjectName() != "bakery" || have[0].GetEndedAt() == nil {
@@ -78,7 +78,7 @@ func TestEndedHostingStopsItsProject(t *testing.T) {
 	give()
 	a, err = h.st.Queries().GetHostingAccount(h.ctx, h.project)
 	h.ok("read the project", err)
-	if a.EndedWith != nil || a.SubscriptionID == nil || len(h.stopped) != 2 || h.stopped[1] != "bakery: " {
+	if a.EndedWith != nil || a.SubscriptionID == nil || len(h.stopped) != 2 || h.stopped[1] != "bakery: ended: " {
 		t.Errorf("with a new product it is %+v, and %q", a, h.stopped)
 	}
 }

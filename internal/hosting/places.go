@@ -215,8 +215,16 @@ func (h placeHandler) CreateProject(ctx context.Context, req *hostingv1.CreatePr
 	return &hostingv1.CreateProjectResponse{Project: a}, nil
 }
 
-// notTooMany keeps a customer from making project after project.
+var errPayFirst = connect.NewError(connect.CodeFailedPrecondition, "a project of yours is suspended because a bill is not paid. Pay it first, and then make another one")
+
+// notTooMany keeps a customer from making project after project, and from making one while
+// another is suspended because nobody pays for it.
 func notTooMany(ctx context.Context, q *db.Queries, customer uuid.UUID, now time.Time) error {
+	if owes, err := q.CustomerOwes(ctx, customer); err != nil {
+		return err
+	} else if owes {
+		return errPayFirst
+	}
 	made, err := q.ProjectsMadeSince(ctx, db.ProjectsMadeSinceParams{CustomerID: &customer, Since: now.Add(-24 * time.Hour)})
 	if err != nil {
 		return err

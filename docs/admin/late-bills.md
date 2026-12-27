@@ -1,6 +1,6 @@
 # When somebody does not pay
 
-Most people who do not pay on time have forgotten it, or their card has expired. Innkeeper writes to them, and tries a card again, once you turn that on. The page is **Sales → Not paid**. The design is in [ADR-0050](../adr/0050-when-somebody-does-not-pay.md).
+Most people who do not pay on time have forgotten it, or their card has expired. Innkeeper writes to them, tries a card again, and in the end suspends what was not paid for, once you turn that on. The page is **Sales → Not paid**. The design is in [ADR-0050](../adr/0050-when-somebody-does-not-pay.md).
 
 You need the role owner or billing on the [staff](staff-and-roles.md) to change something here.
 
@@ -8,7 +8,8 @@ You need the role owner or billing on the [staff](staff-and-roles.md) to change 
 
 1. Enter first what was paid already: read [the bank's file](bills.md#payments), or write payments down by hand. The page lists all bills that Innkeeper takes for late.
 2. Say how many days after the due day the first letter goes out. It begins with 3.
-3. Choose **Turn them on**. For bills that were late before, the days begin today.
+3. Say after how many days [something is suspended](#suspending-what-is-not-paid-for), or take that tick away.
+4. Choose **Turn them on**. For bills that were late before, the days begin today.
 
 It needs an [email relay](setup-and-settings.md#email-relay), and an address: that in the customer's billing details, or that of their owners. If nobody can be written to, you get an email, and the page says so.
 
@@ -18,16 +19,47 @@ It needs an [email relay](setup-and-settings.md#email-relay), and an address: th
 |---|---|
 | **First letter**: perhaps it was overlooked | 3 days after the bill was due, or as you set it |
 | **Second letter**: please pay now | A week after the first one went out |
-| **Last letter** | A week after the second one went out |
+| **Last letter** | A week after the second one, or on the day before something is suspended |
 
 - Each has the bill as a PDF, the link for paying, and your bank account. They come in English or German, as the customer's bills do, from nine in the morning.
 - **Each counts from the one before it.** If your relay was off for a week, the letters come a week later, and not all at once.
 - **Answers come to you**, at the address under *Sales → Seller*.
-- A week after the last letter, you get an email with those who still have not paid. **Nothing more happens by itself.** You can [suspend the project](suspending.md), or [give the bill up](bills.md#payments).
+- **If a bill is for no project**, such as for an hour of work, or about a small sum, you get an email a week after the last letter. Nothing more happens by itself. You can [give the bill up](bills.md#payments).
 
 These do not count as late: money that is on its way, and payments that the customer has their bank look at.
 
 **In Germany**, the first letter is a reminder in the sense of the law (*Mahnung*): the customer is in default from then on. Innkeeper adds no fees and no interest. From consumers, you may only ask for what the letter costs, and an email costs next to nothing.
+
+## Suspending what is not paid for
+
+14 days after the first letter, or as you set it, the projects that the bill is for are [suspended](suspending.md). Sites and programs stand still, nobody signs in, and mail that comes in is kept.
+
+- **Each letter says the day.** There is always a week at least between the first one that says it and that day, and a last letter on the day before or earlier.
+- **Only what the bill is for.** The customer's other projects go on.
+- **Never on a Friday or a weekend, in the evening, or between 23 December and 2 January**, so that somebody can reach you.
+- **Not for small sums.** You set from which sum on, in each currency. All that a customer is late with counts together. If less than a tenth of a bill is missing, it is only reminded of.
+- **Once a week**, you get an email with what will be suspended until Sunday.
+
+### Nobody is suspended who may have paid
+
+It is time to suspend, and Innkeeper waits all the same:
+
+| Why | What to do |
+|---|---|
+| **Your books may be behind the bank.** They must know the transfers until three days ago at least | [Load the bank's file](bills.md#load-the-banks-file), or enter what came and choose **All transfers until today are booked** |
+| **A transfer of just that sum came**, and nobody has said whose it is | Say so under *Sales → Payments* |
+| **Stripe has not answered for a day**, or Innkeeper was put back from a backup and still asks | Look at *Sales → Ways to pay* |
+
+You get an email about it, once a week at most. If customers cannot pay you by transfer, because there is no bank account under *Sales → Seller*, the first one does not hold.
+
+### It goes on with the payment
+
+- **In the same moment** in which the payment is in the books: by card, that is within a second, at night too. The customer gets an email.
+- **While a direct debit is on its way**, it runs. If the bank does not pay in the end, it is suspended again on the next day on which that can be, without new letters.
+- **To let it go on without money**, choose **Give more time…** for the bill. If you leave the customer out, all of theirs goes on.
+- **If you suspended the project for something else, too**, such as spam, it stays suspended for that.
+
+While something is suspended, no new bill comes for it, and the customer cannot order anything more. They can always end what they have. Letters about a second bill for the same project begin once the first one is paid.
 
 ## For one bill or one customer
 
@@ -49,4 +81,4 @@ If a card ends before the day on which a bill is due, the email with the bill sa
 
 ## After a restore
 
-A [backup](recovery.md) does not know who has paid since. So a restore turns the letters off. Enter what was paid, and turn them on again.
+A [backup](recovery.md) does not know who has paid since. So a restore turns the letters off, and nothing more is suspended. Enter what was paid, and turn them on again.

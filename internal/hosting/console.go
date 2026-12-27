@@ -77,8 +77,12 @@ func (h handler) ListAccounts(ctx context.Context, _ *hostingv1.ListAccountsRequ
 	if err != nil {
 		return nil, s.fail(ctx, "read what projects reached of their limits", err)
 	}
+	why, err := suspensionsOf(ctx, q, rows)
+	if err != nil {
+		return nil, s.fail(ctx, "read why projects are suspended", err)
+	}
 	for _, r := range rows {
-		m := accountMessage(r, p)
+		m := accountMessage(r, p, why[r.ID])
 		m.Reached = reached[r.ID]
 		res.Accounts = append(res.Accounts, m)
 	}
@@ -108,9 +112,13 @@ func (s *Service) projectsOf(ctx context.Context, q *db.Queries, p *auth.Princip
 	if err != nil {
 		return nil, s.fail(ctx, "list somebody's projects", err)
 	}
+	why, err := suspensionsOf(ctx, q, rows)
+	if err != nil {
+		return nil, s.fail(ctx, "read why projects are suspended", err)
+	}
 	res := &hostingv1.ListAccountsResponse{Accounts: make([]*hostingv1.Account, 0, len(rows))}
 	for _, r := range rows {
-		res.Accounts = append(res.Accounts, accountMessage(r, p))
+		res.Accounts = append(res.Accounts, accountMessage(r, p, why[r.ID]))
 	}
 	return res, nil
 }
@@ -365,12 +373,17 @@ func (h handler) get(ctx context.Context, id uuid.UUID) (*hostingv1.Account, err
 	if !ok {
 		return nil, connect.NewError(connect.CodeUnauthenticated, "sign in to continue")
 	}
-	rows, err := h.s.store.Queries().ListHostingAccounts(ctx, db.ListHostingAccountsParams{ID: id, Person: p.UserID})
+	q := h.s.store.Queries()
+	rows, err := q.ListHostingAccounts(ctx, db.ListHostingAccountsParams{ID: id, Person: p.UserID})
 	if err != nil {
 		return nil, h.s.fail(ctx, "read account", err)
 	}
 	if len(rows) == 0 {
 		return nil, errNotFound
 	}
-	return accountMessage(rows[0], p), nil
+	why, err := suspensionsOf(ctx, q, rows)
+	if err != nil {
+		return nil, h.s.fail(ctx, "read why a project is suspended", err)
+	}
+	return accountMessage(rows[0], p, why[id]), nil
 }

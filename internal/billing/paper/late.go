@@ -23,6 +23,14 @@ type lateWords struct {
 	crossed, answer       string
 	too, tooOne           string // bills; owed, number
 	cardEnds              string // address
+
+	oneProject, manyProjects, and string
+	stops                         string // day, projects
+	suspendedSubject, suspended   string // as those of the other letters
+	stopped                       string // projects
+	means, again                  string
+	goesOnSubject, goesOn         string // projects; number, projects
+	reason                        string // number
 }
 
 var lateIn = map[string]lateWords{
@@ -37,6 +45,15 @@ var lateIn = map[string]lateWords{
 		answer:  "Do you need more time, or is something wrong with the invoice? Answer this email.",
 		too:     " What is late already is taken now: %s.", tooOne: "%s for invoice %s",
 		cardEnds: "But this card ends before that day. If you have a new one, enter it here: %s",
+
+		oneProject: "your project %s", manyProjects: "your projects %s", and: "and",
+		stops:            "If it is still not paid on %s, we will suspend %s.",
+		suspendedSubject: "Suspended, as invoice %s is not paid", suspended: "Invoice %s of %s was to be paid by %s, and %s are still open.",
+		stopped:       "So we have suspended %s.",
+		means:         "That means: websites and programs stand still, and nobody can sign in there or to the mailboxes. Nothing is deleted, and mail that comes in is kept.",
+		again:         "As soon as the invoice is paid, all goes on by itself, also at night.",
+		goesOnSubject: "It goes on: %s", goesOn: "Invoice %s no longer keeps %s suspended. Websites and programs run again as before, and you can sign in.",
+		reason: "Invoice %s is not paid. The project goes on by itself as soon as it is.",
 	},
 	"de": { //nolint:gosec // words, and no credentials
 		firstSubject: "Erinnerung: Die Rechnung %s ist noch offen", first: "die Rechnung %s vom %s war bis zum %s zu bezahlen, und %s sind noch offen. Vielleicht wurde sie übersehen.",
@@ -49,6 +66,15 @@ var lateIn = map[string]lateWords{
 		answer:  "Brauchen Sie mehr Zeit, oder stimmt etwas mit der Rechnung nicht? Antworten Sie auf diese E-Mail.",
 		too:     " Was schon überfällig ist, wird jetzt eingezogen: %s.", tooOne: "%s für die Rechnung %s",
 		cardEnds: "Diese Karte läuft aber vorher ab. Wenn Sie eine neue haben, tragen Sie sie hier ein: %s",
+
+		oneProject: "Ihr Projekt %s", manyProjects: "Ihre Projekte %s", and: "und",
+		stops:            "Ist sie am %s noch nicht bezahlt, sperren wir %s.",
+		suspendedSubject: "Gesperrt, weil die Rechnung %s nicht bezahlt ist", suspended: "die Rechnung %s vom %s war bis zum %s zu bezahlen, und %s sind noch offen.",
+		stopped:       "Deshalb haben wir %s gesperrt.",
+		means:         "Das heißt: Websites und Programme stehen still, und niemand kann sich dort oder in den Postfächern anmelden. Es wird nichts gelöscht, und eingehende E-Mails werden aufbewahrt.",
+		again:         "Sobald die Rechnung bezahlt ist, läuft alles von selbst weiter, auch nachts.",
+		goesOnSubject: "Es geht weiter: %s", goesOn: "Nicht mehr gesperrt wegen der Rechnung %s: %s. Websites und Programme laufen wieder wie vorher, und Sie können sich anmelden.",
+		reason: "Die Rechnung %s ist nicht bezahlt. Sobald sie bezahlt ist, läuft das Projekt von selbst weiter.",
 	},
 }
 
@@ -59,20 +85,50 @@ func lateFor(language string) lateWords {
 	return lateIn[Usual]
 }
 
+// Late is a letter about a bill that was not paid in time.
+type Late struct {
+	Letter billingv1.LateStep
+	// On is the day on which Projects are suspended if it is not paid until then. Nil for not at
+	// all. In the letters that say that they are, or that they go on, there is none.
+	On       *time.Time
+	Projects []string
+}
+
+// projects names them: "your project shop", or "your projects shop, blog and wiki".
+func (l lateWords) projects(names []string) string {
+	if len(names) == 1 {
+		return fmt.Sprintf(l.oneProject, names[0])
+	}
+	last := len(names) - 1
+	return fmt.Sprintf(l.manyProjects, strings.Join(names[:last], ", ")+" "+l.and+" "+names[last])
+}
+
 // Late writes a letter about the bill, which was not paid in time.
-func (p Paper) Late(letter billingv1.LateStep) (subject, text string) {
+func (p Paper) Late(about Late) (subject, text string) {
 	d, i := p.Details, p.Details.GetInvoice()
 	l, w := lateFor(i.GetLanguage()), wordsIn(i.GetLanguage())
 	seller := d.GetParties().GetSeller()
+	host := cmp.Or(seller.GetTradeName(), seller.GetName())
+	if about.Letter == billingv1.LateStep_LATE_STEP_GOES_ON {
+		return fmt.Sprintf(l.goesOnSubject, strings.Join(about.Projects, ", ")), spaced(write(w, host, fmt.Sprintf(l.goesOn, i.GetNumber(), l.projects(about.Projects))))
+	}
 	head, says := l.firstSubject, l.first
-	switch letter {
+	switch about.Letter {
 	case billingv1.LateStep_LATE_STEP_SECOND_LETTER:
 		head, says = l.secondSubject, l.second
 	case billingv1.LateStep_LATE_STEP_LAST_LETTER:
 		head, says = l.lastSubject, l.last
+	case billingv1.LateStep_LATE_STEP_SUSPENDED:
+		head, says = l.suspendedSubject, l.suspended
 	}
 	owed := w.money(i.GetOwed())
 	parts := []string{fmt.Sprintf(says, i.GetNumber(), w.on(i.GetIssuedOn().AsTime()), w.on(i.GetDueOn().AsTime()), owed)}
+	switch {
+	case about.Letter == billingv1.LateStep_LATE_STEP_SUSPENDED:
+		parts = append(parts, fmt.Sprintf(l.stopped, l.projects(about.Projects))+" "+l.means+" "+l.again)
+	case about.On != nil:
+		parts = append(parts, fmt.Sprintf(l.stops, w.on(*about.On), l.projects(about.Projects))+" "+l.means+" "+l.again)
+	}
 	if d.GetTakenOn() != nil {
 		parts = append(parts, fmt.Sprintf(l.retry, w.on(d.GetTakenOn().AsTime()), WayName(i.GetLanguage(), d.GetWay())))
 	}
@@ -91,7 +147,12 @@ func (p Paper) Late(letter billingv1.LateStep) (subject, text string) {
 	if seller.GetEmail() != "" {
 		parts = append(parts, l.answer)
 	}
-	return fmt.Sprintf(head, i.GetNumber()), spaced(write(w, cmp.Or(seller.GetTradeName(), seller.GetName()), parts...))
+	return fmt.Sprintf(head, i.GetNumber()), spaced(write(w, host, parts...))
+}
+
+// UnpaidReason is what a project's people read of why it is suspended.
+func UnpaidReason(language, number string) string {
+	return fmt.Sprintf(lateFor(language).reason, number)
 }
 
 // Open is what is owed for a bill, by the bill's number.

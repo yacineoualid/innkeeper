@@ -1085,6 +1085,7 @@ func (q *Queries) ProjectBackupRepositories(ctx context.Context, name string) ([
 const projectConfiguration = `-- name: ProjectConfiguration :many
 SELECT 'hosting_accounts'::text AS table_name, to_jsonb(t) AS content FROM hosting_accounts t WHERE t.id = $1
 UNION ALL SELECT 'project_members', to_jsonb(t) FROM project_members t WHERE t.account_id = $1
+UNION ALL SELECT 'suspensions', to_jsonb(t) FROM suspensions t WHERE t.account_id = $1
 UNION ALL SELECT 'project_limits', to_jsonb(t) FROM project_limits t WHERE t.account_id = $1
 UNION ALL SELECT 'plans', to_jsonb(t) FROM plans t JOIN hosting_accounts a ON a.plan_id = t.id WHERE a.id = $1
 UNION ALL SELECT 'plan_limits', to_jsonb(t) FROM plan_limits t JOIN hosting_accounts a ON a.plan_id = t.plan_id WHERE a.id = $1

@@ -54,6 +54,7 @@ const actions: Record<string, string> = {
   "billing.late_rules_saved": "Letters about late bills set",
   "billing.late_letter": "Letter about a late bill",
   "billing.more_time": "More time to pay a bill",
+  "billing.transfers_booked": "All transfers booked",
   "billing.left_out": "Customer left out of letters about late bills",
   "billing.way_removed": "Way to pay removed",
   "billing.gateway_connected": "Payment service connected",

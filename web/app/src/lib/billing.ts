@@ -74,6 +74,8 @@ export const letterName = (step: LateStep): string =>
     [LateStep.FIRST_LETTER]: "first letter",
     [LateStep.SECOND_LETTER]: "second letter",
     [LateStep.LAST_LETTER]: "last letter",
+    [LateStep.SUSPENDED]: "letter that it is suspended",
+    [LateStep.GOES_ON]: "letter that it goes on",
   })[step];
 
 /** The languages that bills and the emails with them come in. */

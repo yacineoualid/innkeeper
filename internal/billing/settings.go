@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect/v2"
+	"github.com/jackc/pgx/v5"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	billingv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/billing/v1"
@@ -33,6 +34,7 @@ const (
 	usualLead     = 14
 	usualRemind   = 45
 	usualFirst    = 3
+	usualSuspend  = 14
 	usualDigits   = 4
 	usualInvoices = "INV-{year}-"
 	usualCredits  = "CN-{year}-" //nolint:gosec // credit notes, and no credentials
@@ -67,8 +69,13 @@ type settings struct {
 	// for not at all, and firstLetter how many days after a bill was due that begins.
 	lateFrom    *time.Time
 	firstLetter int
-	updated     *time.Time
-	series      map[string]db.InvoiceSeries
+	// suspendAfter is how many days after that letter projects are suspended, 0 for never.
+	suspendAfter int
+	// transfersTo is the day until which the books know what came to the bank. toldOldBooks and
+	// toldWeek are the days on which the staff heard last that they do not, and of what comes.
+	transfersTo, toldOldBooks, toldWeek *time.Time
+	updated                             *time.Time
+	series                              map[string]db.InvoiceSeries
 	// place is the time zone in which a day begins.
 	place *time.Location
 }
@@ -76,13 +83,14 @@ type settings struct {
 // readSettings returns what somebody saved, or what is usual. The prefix and the next number
 // that the setup asked for are the beginning.
 func readSettings(ctx context.Context, q *db.Queries, seller db.Seller, now time.Time) (settings, error) {
-	out := settings{dueDays: usualDueDays, language: paper.Usual, lead: usualLead, leaveEarly: true, remindDays: usualRemind, remindShort: true, firstLetter: usualFirst, series: map[string]db.InvoiceSeries{}}
+	out := settings{dueDays: usualDueDays, language: paper.Usual, lead: usualLead, leaveEarly: true, remindDays: usualRemind, remindShort: true, firstLetter: usualFirst, suspendAfter: usualSuspend, series: map[string]db.InvoiceSeries{}}
 	row, err := q.GetBillingSettings(ctx, seller.ID)
 	if err == nil {
 		out.dueDays, out.footer, out.language, out.zone, out.updated = row.DueDays, row.Footer, row.Language, row.TimeZone, &row.UpdatedAt
 		out.automatic, out.lead, out.restored = row.Automatic, int(row.LeadDays), row.RestoredFrom
 		out.leaveEarly, out.remindDays, out.remindShort = row.LeaveEarly, int(row.RemindDays), row.RemindShort
-		out.lateFrom, out.firstLetter = row.LateFrom, int(row.FirstLetter)
+		out.lateFrom, out.firstLetter, out.suspendAfter = row.LateFrom, int(row.FirstLetter), int(row.SuspendAfter)
+		out.transfersTo, out.toldOldBooks, out.toldWeek = row.TransfersTo, row.OldBooksToldOn, row.WeekToldOn
 	} else if !store.IsNotFound(err) {
 		return out, err
 	}
@@ -213,7 +221,7 @@ func (s *Service) SaveBillingSettings(ctx context.Context, req *billingv1.SaveBi
 	}
 	var out settings
 	var today time.Time
-	err = s.store.Tx(ctx, func(q *db.Queries) error {
+	err = s.tx(ctx, func(_ pgx.Tx, q *db.Queries) error {
 		// It also keeps two from saving at once.
 		i, err := q.LockInstallationSetup(ctx)
 		if err != nil {

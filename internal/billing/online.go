@@ -314,7 +314,7 @@ func (s *Service) begin(ctx context.Context, bill db.Invoice, sum int64, currenc
 	var a db.PaymentAttempt
 	var p db.PaymentService
 	stale := false
-	err := s.store.Tx(ctx, func(q *db.Queries) error {
+	err := s.tx(ctx, func(_ pgx.Tx, q *db.Queries) error {
 		if _, err := lock(ctx, q, *bill.CustomerID); err != nil {
 			return err
 		}
@@ -430,7 +430,7 @@ func (s *Service) look(ctx context.Context, a db.PaymentAttempt) error {
 // what the service said when Innkeeper asked it, and nothing that somebody sent.
 func (s *Service) settle(ctx context.Context, seen db.PaymentAttempt, payment pay.Payment) error {
 	now := s.now()
-	return s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
+	return s.tx(ctx, func(tx pgx.Tx, q *db.Queries) error {
 		var org db.Organization
 		if seen.CustomerID != nil {
 			var err error

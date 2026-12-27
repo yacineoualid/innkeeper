@@ -28,6 +28,7 @@ import (
 
 var (
 	errNoChoice    = connect.NewError(connect.CodeFailedPrecondition, "this cannot be chosen here, or no longer: load the page again")
+	errPayFirst    = connect.NewError(connect.CodeFailedPrecondition, "a project of yours is suspended because a bill is not paid. Pay it first")
 	errSame        = connect.NewError(connect.CodeFailedPrecondition, "they have it at this price already")
 	errEndsAlready = connect.NewError(connect.CodeFailedPrecondition, "this ends, or changes, on a day that was said already: let it go on first")
 )
@@ -213,6 +214,11 @@ func (s *Service) ChangeSubscription(ctx context.Context, req *billingv1.ChangeS
 		out.InvoiceId, out.InvoiceNumber = "", ""
 		if err := canChange(r); err != nil {
 			return err
+		}
+		if owes, err := q.CustomerOwes(ctx, h.org.ID); err != nil {
+			return err
+		} else if owes && !ours {
+			return errPayFirst
 		}
 		if req.GetPriceId() == r.Subscription.PriceID.String() {
 			return errSame

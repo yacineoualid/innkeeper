@@ -136,6 +136,7 @@ WHERE id = @id AND removed_at IS NULL AND nightly_backups <> @nightly;
 -- missing here.
 SELECT 'hosting_accounts'::text AS table_name, to_jsonb(t) AS content FROM hosting_accounts t WHERE t.id = @account_id
 UNION ALL SELECT 'project_members', to_jsonb(t) FROM project_members t WHERE t.account_id = @account_id
+UNION ALL SELECT 'suspensions', to_jsonb(t) FROM suspensions t WHERE t.account_id = @account_id
 UNION ALL SELECT 'project_limits', to_jsonb(t) FROM project_limits t WHERE t.account_id = @account_id
 UNION ALL SELECT 'plans', to_jsonb(t) FROM plans t JOIN hosting_accounts a ON a.plan_id = t.id WHERE a.id = @account_id
 UNION ALL SELECT 'plan_limits', to_jsonb(t) FROM plan_limits t JOIN hosting_accounts a ON a.plan_id = t.plan_id WHERE a.id = @account_id

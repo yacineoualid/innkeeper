@@ -34,6 +34,9 @@ const (
 	LateServiceGiveMoreTimeProcedure = "/innkeeper.billing.v1.LateService/GiveMoreTime"
 	// LateServiceRemindNowProcedure is the procedure name of the LateService's RemindNow RPC.
 	LateServiceRemindNowProcedure = "/innkeeper.billing.v1.LateService/RemindNow"
+	// LateServiceSayTransfersBookedProcedure is the procedure name of the LateService's
+	// SayTransfersBooked RPC.
+	LateServiceSayTransfersBookedProcedure = "/innkeeper.billing.v1.LateService/SayTransfersBooked"
 	// LateServiceLeaveOutProcedure is the procedure name of the LateService's LeaveOut RPC.
 	LateServiceLeaveOutProcedure = "/innkeeper.billing.v1.LateService/LeaveOut"
 )
@@ -68,6 +71,13 @@ var (
 			Procedure:  LateServiceRemindNowProcedure,
 		}
 	})
+	lateServiceSayTransfersBookedSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_billing_v1_late_proto.Services().ByName("LateService").Methods().ByName("SayTransfersBooked"),
+			Procedure:  LateServiceSayTransfersBookedProcedure,
+		}
+	})
 	lateServiceLeaveOutSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -90,6 +100,9 @@ type LateServiceClient interface {
 	// RemindNow sends the next letter today. FailedPrecondition if one went out today, or if
 	// nobody can be written to.
 	RemindNow(context.Context, *v1.RemindNowRequest) (*v1.RemindNowResponse, error)
+	// SayTransfersBooked says that every transfer which came to the bank until today is in the
+	// books. Without that, or a file from the bank, nobody is suspended who can pay by transfer.
+	SayTransfersBooked(context.Context, *v1.SayTransfersBookedRequest) (*v1.SayTransfersBookedResponse, error)
 	// LeaveOut has nothing happen to a customer whose bills are late, or takes that back.
 	LeaveOut(context.Context, *v1.LeaveOutRequest) (*v1.LeaveOutResponse, error)
 }
@@ -113,6 +126,9 @@ type LateServiceHandler interface {
 	// RemindNow sends the next letter today. FailedPrecondition if one went out today, or if
 	// nobody can be written to.
 	RemindNow(context.Context, *v1.RemindNowRequest) (*v1.RemindNowResponse, error)
+	// SayTransfersBooked says that every transfer which came to the bank until today is in the
+	// books. Without that, or a file from the bank, nobody is suspended who can pay by transfer.
+	SayTransfersBooked(context.Context, *v1.SayTransfersBookedRequest) (*v1.SayTransfersBookedResponse, error)
 	// LeaveOut has nothing happen to a customer whose bills are late, or takes that back.
 	LeaveOut(context.Context, *v1.LeaveOutRequest) (*v1.LeaveOutResponse, error)
 }
@@ -126,6 +142,7 @@ func RegisterLateServiceHandler(server *connect.Server, svc LateServiceHandler) 
 		connect.Method{Spec: lateServiceSaveLateRulesSpec(), Handler: adapter.saveLateRules},
 		connect.Method{Spec: lateServiceGiveMoreTimeSpec(), Handler: adapter.giveMoreTime},
 		connect.Method{Spec: lateServiceRemindNowSpec(), Handler: adapter.remindNow},
+		connect.Method{Spec: lateServiceSayTransfersBookedSpec(), Handler: adapter.sayTransfersBooked},
 		connect.Method{Spec: lateServiceLeaveOutSpec(), Handler: adapter.leaveOut},
 	)
 }
@@ -147,6 +164,10 @@ func (UnimplementedLateServiceHandler) GiveMoreTime(context.Context, *v1.GiveMor
 
 func (UnimplementedLateServiceHandler) RemindNow(context.Context, *v1.RemindNowRequest) (*v1.RemindNowResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.billing.v1.LateService.RemindNow is not implemented")
+}
+
+func (UnimplementedLateServiceHandler) SayTransfersBooked(context.Context, *v1.SayTransfersBookedRequest) (*v1.SayTransfersBookedResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.billing.v1.LateService.SayTransfersBooked is not implemented")
 }
 
 func (UnimplementedLateServiceHandler) LeaveOut(context.Context, *v1.LeaveOutRequest) (*v1.LeaveOutResponse, error) {
@@ -184,6 +205,14 @@ func (c *lateServiceClient) GiveMoreTime(ctx context.Context, req *v1.GiveMoreTi
 func (c *lateServiceClient) RemindNow(ctx context.Context, req *v1.RemindNowRequest) (*v1.RemindNowResponse, error) {
 	var res v1.RemindNowResponse
 	if err := c.client.CallUnary(ctx, lateServiceRemindNowSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *lateServiceClient) SayTransfersBooked(ctx context.Context, req *v1.SayTransfersBookedRequest) (*v1.SayTransfersBookedResponse, error) {
+	var res v1.SayTransfersBookedResponse
+	if err := c.client.CallUnary(ctx, lateServiceSayTransfersBookedSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -241,6 +270,18 @@ func (h lateServiceHandler) remindNow(ctx context.Context, _ connect.Spec, strea
 		return err
 	}
 	res, err := h.svc.RemindNow(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h lateServiceHandler) sayTransfersBooked(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SayTransfersBookedRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SayTransfersBooked(ctx, &req)
 	if err != nil {
 		return err
 	}

@@ -173,7 +173,9 @@ const livingSubscriptions = `-- name: LivingSubscriptions :many
 SELECT s.id, s.customer_id, s.product_id, s.price_id, s.agreed_amount, s.agreed_by, s.agreed_at, s.account_id, s.started_at, s.started_by, s.ended_at, s.ended_by, s.billed_to, s.anchor, s.fresh, s.ends_on, s.ending_at, s.ending_by, s.ending_how, s.ends_with, s.keep_project, s.keep_money, s.follows_id, s.contract_since, s.coterm_to, s.becomes_price_id, s.taken_back, s.reminded_for, s.reminded_at, p.name AS product_name, p.kind, p.by_hand, c.id, c.product_id, c.currency, c.period, c.amount, c.setup, c.tax_included, c.created_at, c.ended_at, o.name AS customer_name,
     coalesce(a.name, '')::text AS project_name, a.id AS project_id, a.subscription_id AS hosting_id,
     -- Another price that they agreed to, or were told of, for periods from a day on.
-    r.starts_on AS rise_on, n.amount AS rise_amount, n.tax_included AS rise_tax_included
+    r.starts_on AS rise_on, n.amount AS rise_amount, n.tax_included AS rise_tax_included,
+    -- Its project is suspended because a bill is not paid.
+    EXISTS (SELECT 1 FROM suspensions u WHERE u.account_id = a.id AND u.kind = 'unpaid')::boolean AS unpaid
 FROM subscriptions s
 JOIN products p ON p.id = s.product_id
 JOIN product_prices c ON c.id = s.price_id
@@ -199,6 +201,7 @@ type LivingSubscriptionsRow struct {
 	RiseOn          *time.Time
 	RiseAmount      pgtype.Int8
 	RiseTaxIncluded pgtype.Bool
+	Unpaid          bool
 }
 
 // What a customer has, or all of them: hosting, then the extras for projects, then the rest.
@@ -260,6 +263,7 @@ func (q *Queries) LivingSubscriptions(ctx context.Context, customerID *uuid.UUID
 			&i.RiseOn,
 			&i.RiseAmount,
 			&i.RiseTaxIncluded,
+			&i.Unpaid,
 		); err != nil {
 			return nil, err
 		}

@@ -35,6 +35,10 @@ SELECT * FROM invoices i WHERE i.customer_id = @customer_id::uuid AND i.kind = '
     AND EXISTS (SELECT 1 FROM invoice_lines l WHERE l.invoice_id = i.id AND l.subscription_id = ANY (@subscription_ids::uuid[]) AND l.period_to > @day::date)
 ORDER BY i.issued_at, i.id;
 
+-- name: ForgetEnded :exec
+-- A project goes on, though its product has ended.
+UPDATE hosting_accounts SET ended_with = NULL WHERE id = @id;
+
 -- name: SetEndedWith :exec
 UPDATE hosting_accounts SET subscription_id = NULL, ended_with = sqlc.narg('ended_with'), updated_at = @now WHERE id = @id;
 

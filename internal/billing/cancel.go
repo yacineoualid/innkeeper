@@ -138,7 +138,7 @@ func (s *Service) Cancel(ctx context.Context, req *billingv1.CancelRequest) (*bi
 	}
 	row.Now = now
 	emailed := false
-	err = s.store.Tx(ctx, func(q *db.Queries) error {
+	err = s.tx(ctx, func(_ pgx.Tx, q *db.Queries) error {
 		n, err := q.CountCancellationsOf(ctx, db.CountCancellationsOfParams{Email: row.Email, Since: now.Add(-24 * time.Hour)})
 		if err != nil {
 			return err
@@ -237,7 +237,7 @@ func (s *Service) enter(ctx context.Context, id uuid.UUID) error {
 			return nil
 		}
 	}
-	return s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
+	return s.tx(ctx, func(tx pgx.Tx, q *db.Queries) error {
 		// The customers first, as wherever something of theirs changes.
 		var all []having
 		for _, id := range customers {
@@ -434,7 +434,7 @@ func (s *Service) CloseCancellation(ctx context.Context, req *billingv1.CloseCan
 		return nil, errNoCancellation
 	}
 	now := s.now()
-	err = s.store.Tx(ctx, func(q *db.Queries) error {
+	err = s.tx(ctx, func(_ pgx.Tx, q *db.Queries) error {
 		n, err := q.CloseCancellation(ctx, db.CloseCancellationParams{ID: id, Now: now, By: &by.User})
 		if err != nil {
 			return err

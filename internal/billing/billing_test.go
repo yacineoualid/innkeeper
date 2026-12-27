@@ -23,6 +23,7 @@ import (
 	salesv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/sales/v1"
 	"github.com/yacineoualid/innkeeper/internal/access"
 	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/hosting/suspend"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
 	"github.com/yacineoualid/innkeeper/internal/mailer"
 	"github.com/yacineoualid/innkeeper/internal/pay/stripe/stripetest"
@@ -63,12 +64,13 @@ func newHarness(t *testing.T) *harness {
 	h := &harness{t: t, st: storetest.New(t), now: time.Date(2027, 1, 4, 10, 0, 0, 0, time.UTC)}
 	clock := func() time.Time { return h.now }
 	log := slog.New(slog.DiscardHandler)
+	stop := func(ctx context.Context, _ pgx.Tx, q *db.Queries, id uuid.UUID, kind suspend.Kind, reason string, by *uuid.UUID, now time.Time) (bool, error) {
+		_, err := suspend.Set(ctx, q, id, kind, reason, by, nil, now)
+		return true, err
+	}
 	h.sales = sales.New(h.st, sales.Config{
 		Now: clock, Access: access.New(h.st, nil), ProjectChanged: func(context.Context, pgx.Tx, uuid.UUID) error { return nil },
-		Suspend: func(ctx context.Context, _ pgx.Tx, q *db.Queries, a db.HostingAccount, reason string, by *uuid.UUID, now time.Time) error {
-			_, err := q.SuspendHostingAccount(ctx, db.SuspendHostingAccountParams{ID: a.ID, Now: now, By: by, Reason: reason})
-			return err
-		},
+		Suspend: stop,
 	}, log)
 	bank := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		if h.bank == "" {
@@ -96,7 +98,7 @@ func newHarness(t *testing.T) *harness {
 			h.told = append(h.told, subject)
 			return true, nil
 		},
-		Sales: h.sales,
+		Sales: h.sales, Suspend: stop,
 		TellCustomer: func(_ context.Context, _ pgx.Tx, _ *db.Queries, _ uuid.UUID, subject, text string) (bool, error) {
 			h.wrote = append(h.wrote, subject+"\n"+text)
 			return true, nil

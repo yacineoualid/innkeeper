@@ -15,6 +15,7 @@ import (
 	salesv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/sales/v1"
 	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/sales/v1/salesv1connect"
 	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/hosting/suspend"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
 	"github.com/yacineoualid/innkeeper/internal/money"
 	"github.com/yacineoualid/innkeeper/internal/plans"
@@ -43,10 +44,15 @@ type Config struct {
 	VIES *vies.Client
 	// Renew has what is due billed now; nil for nothing.
 	Renew func()
-	// Suspend stops a project for a reason, or without one lets it go on, in a transaction
-	// that has its lock. Its people do not hear of it from there.
-	Suspend func(ctx context.Context, tx pgx.Tx, q *db.Queries, a db.HostingAccount, reason string, by *uuid.UUID, now time.Time) error
+	// Suspend gives a project a reason to be suspended, or without a text takes the one of this
+	// kind away.
+	Suspend Suspend
 }
+
+// Suspend gives a project a reason to be suspended, in a transaction that has its lock, or
+// without a text takes the one of this kind away. It reports whether the project stands still,
+// or goes on, since then. Its people do not hear of it from there.
+type Suspend func(ctx context.Context, tx pgx.Tx, q *db.Queries, id uuid.UUID, kind suspend.Kind, reason string, by *uuid.UUID, now time.Time) (bool, error)
 
 // Service answers the methods of the contract innkeeper.sales.v1.
 type Service struct {

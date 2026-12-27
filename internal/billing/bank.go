@@ -13,6 +13,7 @@ import (
 
 	"connectrpc.com/connect/v2"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
@@ -161,7 +162,7 @@ func (s *Service) LoadBankFile(ctx context.Context, req *billingv1.LoadBankFileR
 	}
 
 	out, now := &billingv1.LoadBankFileResponse{}, s.now()
-	err = s.store.Tx(ctx, func(q *db.Queries) error {
+	err = s.tx(ctx, func(_ pgx.Tx, q *db.Queries) error {
 		if err := form.KeepOpen(ctx, q); err != nil {
 			return err
 		}
@@ -186,6 +187,20 @@ func (s *Service) LoadBankFile(ctx context.Context, req *billingv1.LoadBankFileR
 				} else {
 					out.Added++
 				}
+			}
+		}
+		// The books know the transfers until the last one in it.
+		var last time.Time
+		for _, f := range all {
+			for _, e := range f.Entries {
+				if e.On.After(last) && !e.On.After(now) {
+					last = e.On
+				}
+			}
+		}
+		if !last.IsZero() {
+			if err := q.TransfersKnown(ctx, db.TransfersKnownParams{SellerID: seller.ID, DueDays: usualDueDays, Until: last, Now: now}); err != nil {
+				return err
 			}
 		}
 		if header != "" {
@@ -285,7 +300,7 @@ func (s *Service) bookPayout(ctx context.Context, b *billingv1.BankBooking, by f
 		return errNoEntry
 	}
 	now := s.now()
-	return s.store.Tx(ctx, func(q *db.Queries) error {
+	return s.tx(ctx, func(_ pgx.Tx, q *db.Queries) error {
 		if err := form.KeepOpen(ctx, q); err != nil {
 			return err
 		}
@@ -329,7 +344,7 @@ func (s *Service) bookEntry(ctx context.Context, b *billingv1.BankBooking, by fo
 		first = &i
 	}
 	now := s.now()
-	return s.store.Tx(ctx, func(q *db.Queries) error {
+	return s.tx(ctx, func(_ pgx.Tx, q *db.Queries) error {
 		org, err := lock(ctx, q, customer)
 		if err != nil {
 			return err
@@ -380,7 +395,7 @@ func (s *Service) SetAsideBankEntries(ctx context.Context, req *billingv1.SetAsi
 		}
 	}
 	var n int64
-	err = s.store.Tx(ctx, func(q *db.Queries) error {
+	err = s.tx(ctx, func(_ pgx.Tx, q *db.Queries) error {
 		if err := form.KeepOpen(ctx, q); err != nil {
 			return err
 		}
