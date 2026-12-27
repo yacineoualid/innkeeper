@@ -103,7 +103,7 @@ The program is some hundred instructions, needs no other software, and stays whe
 
 ### Neighbours on the same server
 
-18. **Projects do not reach each other** over the loopback or any address of the server, but for what goes through the front door. The program from the trial does that, on every server with customers. The agent puts it there, and looks after it.
+18. **Projects do not reach each other** over the loopback or any address of the server, but for what goes through the front door. The program from the trial does that, on every server with customers. The agent puts it there, and looks after it. Whoever listens is known by their control group, and so is whoever asks: a user ID alone would let through what runs outside of its slice, or with one of the IDs that a container gives out. What has options in its header, or is neither TCP, UDP nor ICMP, is dropped, as we could not say for whom it is.
 19. **Projects of customers do not reach private networks**, nor the addresses at which cloud providers tell a server about itself. The server's own addresses and its name servers stay open. A host whose customers need something there, such as a database, opens that address on the page of the firewall (Q5).
 20. **Ten connections a minute** from a project to the ports at which others sign in: SSH, Telnet, Windows, remote desktops. That is enough to fetch code and to publish a site, and too few to guess passwords.
 

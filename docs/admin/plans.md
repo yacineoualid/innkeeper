@@ -100,7 +100,9 @@ A plan can be removed once no project has it, and no customer has places for it.
 
 A project with a plan can open **100 new connections a second**, after the first 200, so that nobody attacks others from your server. That is far more than a site needs.
 
-Both also hold for what runs in the project's containers. Talking to the server itself, such as to its databases, is not limited. The rules are in `/etc/innkeeper/outbound.nft`, and `nft list table inet innkeeper-outbound` shows them with how much they refused.
+Projects of customers also make at most **ten connections a minute** to where people sign in on other servers: SSH, Telnet, Windows and remote desktops. That is enough to fetch code and to publish a site, and too few to guess passwords. What is more waits a few seconds. They do not reach [private networks](firewall.md#what-customers-projects-reach-inside) either.
+
+All of this also holds for what runs in the project's containers. Talking to the server itself, such as to its databases, is not limited. The rules are in `/etc/innkeeper/outbound.nft`, and `nft list table inet innkeeper-outbound` shows them with how much they refused.
 
 ## Domains, not too many at once
 

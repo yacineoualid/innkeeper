@@ -43,6 +43,18 @@ If you do not, **the server goes back by itself after two minutes**, even if the
 
 **Open a port** takes a port or a range, TCP or UDP, and what it is for. With **Only from**, it is open to those addresses or networks alone, such as a database for your office.
 
+## What customers' projects reach inside
+
+A server is often in a private network of its provider, with other machines of yours. Those often trust whoever can reach them: a database without a password, a printer, the page of a router. So **projects of customers reach no private network**. Nor do they reach the addresses at which a cloud provider tells a server about itself, often with keys for your account there. Your own projects still do.
+
+If your customers need something there, such as a database server, open its address: **Private networks → Open an address**, on the server's page. All projects of customers on this server reach it then, on every port. The section is there once you have customers.
+
+- It has nothing to do with whether the firewall is on, or with `ufw` and `firewalld`.
+- Servers that resolve names there stay open for that alone.
+- The addresses at which a provider tells a server about itself cannot be opened.
+
+What projects do not reach of each other is in [another guide](customers.md#what-projects-reach-of-each-other).
+
 ## If you are locked out
 
 Use the console of your provider, and as root:

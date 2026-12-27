@@ -19,3 +19,9 @@ UPDATE firewalls SET settings = @settings, cautious = false, trial = NULL, trial
 -- Servers besides one, and tokens with which more can join.
 SELECT (SELECT count(*) FROM nodes n WHERE n.removed_at IS NULL AND n.id <> @node_id)
     + (SELECT count(*) FROM join_tokens WHERE used_at IS NULL AND cancelled_at IS NULL AND expires_at > @now)::bigint AS servers;
+
+-- name: SetInside :exec
+UPDATE firewalls SET inside = @inside WHERE node_id = @node_id;
+
+-- name: HasCustomers :one
+SELECT EXISTS (SELECT 1 FROM organizations WHERE kind = 'customer')::boolean;

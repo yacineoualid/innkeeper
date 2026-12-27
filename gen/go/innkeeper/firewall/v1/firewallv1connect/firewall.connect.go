@@ -41,6 +41,9 @@ const (
 	// FirewallServiceUndoFirewallProcedure is the procedure name of the FirewallService's UndoFirewall
 	// RPC.
 	FirewallServiceUndoFirewallProcedure = "/innkeeper.firewall.v1.FirewallService/UndoFirewall"
+	// FirewallServiceSetInsideAddressesProcedure is the procedure name of the FirewallService's
+	// SetInsideAddresses RPC.
+	FirewallServiceSetInsideAddressesProcedure = "/innkeeper.firewall.v1.FirewallService/SetInsideAddresses"
 )
 
 var (
@@ -81,6 +84,13 @@ var (
 			Procedure:  FirewallServiceUndoFirewallProcedure,
 		}
 	})
+	firewallServiceSetInsideAddressesSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_firewall_v1_firewall_proto.Services().ByName("FirewallService").Methods().ByName("SetInsideAddresses"),
+			Procedure:  FirewallServiceSetInsideAddressesProcedure,
+		}
+	})
 )
 
 // FirewallServiceClient is a client for the innkeeper.firewall.v1.FirewallService service.
@@ -97,6 +107,9 @@ type FirewallServiceClient interface {
 	KeepFirewall(context.Context, *v1.KeepFirewallRequest) (*v1.KeepFirewallResponse, error)
 	// UndoFirewall goes back from them at once.
 	UndoFirewall(context.Context, *v1.UndoFirewallRequest) (*v1.UndoFirewallResponse, error)
+	// SetInsideAddresses opens addresses in the server's private networks for customers' projects,
+	// which reach none otherwise (ADR-0052). The list replaces the one before.
+	SetInsideAddresses(context.Context, *v1.SetInsideAddressesRequest) (*v1.SetInsideAddressesResponse, error)
 }
 
 // NewFirewallServiceClient constructs a client for the innkeeper.firewall.v1.FirewallService
@@ -119,6 +132,9 @@ type FirewallServiceHandler interface {
 	KeepFirewall(context.Context, *v1.KeepFirewallRequest) (*v1.KeepFirewallResponse, error)
 	// UndoFirewall goes back from them at once.
 	UndoFirewall(context.Context, *v1.UndoFirewallRequest) (*v1.UndoFirewallResponse, error)
+	// SetInsideAddresses opens addresses in the server's private networks for customers' projects,
+	// which reach none otherwise (ADR-0052). The list replaces the one before.
+	SetInsideAddresses(context.Context, *v1.SetInsideAddressesRequest) (*v1.SetInsideAddressesResponse, error)
 }
 
 // RegisterFirewallServiceHandler registers svc as the innkeeper.firewall.v1.FirewallService
@@ -131,6 +147,7 @@ func RegisterFirewallServiceHandler(server *connect.Server, svc FirewallServiceH
 		connect.Method{Spec: firewallServiceSetFirewallSpec(), Handler: adapter.setFirewall},
 		connect.Method{Spec: firewallServiceKeepFirewallSpec(), Handler: adapter.keepFirewall},
 		connect.Method{Spec: firewallServiceUndoFirewallSpec(), Handler: adapter.undoFirewall},
+		connect.Method{Spec: firewallServiceSetInsideAddressesSpec(), Handler: adapter.setInsideAddresses},
 	)
 }
 
@@ -155,6 +172,10 @@ func (UnimplementedFirewallServiceHandler) KeepFirewall(context.Context, *v1.Kee
 
 func (UnimplementedFirewallServiceHandler) UndoFirewall(context.Context, *v1.UndoFirewallRequest) (*v1.UndoFirewallResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.firewall.v1.FirewallService.UndoFirewall is not implemented")
+}
+
+func (UnimplementedFirewallServiceHandler) SetInsideAddresses(context.Context, *v1.SetInsideAddressesRequest) (*v1.SetInsideAddressesResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.firewall.v1.FirewallService.SetInsideAddresses is not implemented")
 }
 
 type firewallServiceClient struct {
@@ -196,6 +217,14 @@ func (c *firewallServiceClient) KeepFirewall(ctx context.Context, req *v1.KeepFi
 func (c *firewallServiceClient) UndoFirewall(ctx context.Context, req *v1.UndoFirewallRequest) (*v1.UndoFirewallResponse, error) {
 	var res v1.UndoFirewallResponse
 	if err := c.client.CallUnary(ctx, firewallServiceUndoFirewallSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *firewallServiceClient) SetInsideAddresses(ctx context.Context, req *v1.SetInsideAddressesRequest) (*v1.SetInsideAddressesResponse, error) {
+	var res v1.SetInsideAddressesResponse
+	if err := c.client.CallUnary(ctx, firewallServiceSetInsideAddressesSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -257,6 +286,18 @@ func (h firewallServiceHandler) undoFirewall(ctx context.Context, _ connect.Spec
 		return err
 	}
 	res, err := h.svc.UndoFirewall(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h firewallServiceHandler) setInsideAddresses(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SetInsideAddressesRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SetInsideAddresses(ctx, &req)
 	if err != nil {
 		return err
 	}

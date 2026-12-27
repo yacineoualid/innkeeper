@@ -8,6 +8,7 @@ import { errorMessage } from "../../lib/errors.ts";
 import { formatTime } from "../../lib/format.ts";
 import { describeStatus, describeSystem, refreshInterval, roleName } from "../../lib/nodes.ts";
 import { FirewallCard } from "../firewall/Firewall.tsx";
+import { PrivateNetworks } from "../firewall/PrivateNetworks.tsx";
 import { AlertNotices } from "../monitor/Alerts.tsx";
 import { ServerNumbers } from "../monitor/ServerNumbers.tsx";
 import { QuotaCard } from "../quota/Quota.tsx";
@@ -69,6 +70,7 @@ export function ServerPage({ id, canManage }: { id: string; canManage: boolean }
           <VirusScannerCard nodeId={node.id} canManage={canManage} />
           <MailServerCard nodeId={node.id} canManage={canManage} />
           <FirewallCard nodeId={node.id} canManage={canManage} />
+          <PrivateNetworks nodeId={node.id} canManage={canManage} />
         </>
       )}
     </div>

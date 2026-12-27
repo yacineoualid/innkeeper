@@ -168,7 +168,15 @@ func (s *Service) place(ctx context.Context, q *db.Queries, node uuid.UUID) (boo
 	if err != nil {
 		return false, err
 	}
-	want := &agentv1.DesiredObject{Spec: &agentv1.DesiredObject_Firewall{Firewall: spec(settings, rules, f.Cautious, f.ChosenAt)}}
+	firewall := spec(settings, rules, f.Cautious, f.ChosenAt)
+	opened, err := readInside(f.Inside)
+	if err != nil {
+		return false, err
+	}
+	for _, a := range opened {
+		firewall.Inside = append(firewall.Inside, a.GetAddress())
+	}
+	want := &agentv1.DesiredObject{Spec: &agentv1.DesiredObject_Firewall{Firewall: firewall}}
 	row, err := q.GetNodeObject(ctx, db.GetNodeObjectParams{NodeID: node, Kind: Kind, ObjectID: node})
 	obj := nodes.Object{Kind: Kind, ID: node, Generation: 1, Spec: want}
 	switch {
@@ -293,6 +301,12 @@ func (s *Service) firewall(ctx context.Context, q *db.Queries, n db.Node) (*fire
 		return nil, err
 	}
 	if out.Settings, err = read(f.Settings); err != nil {
+		return nil, err
+	}
+	if out.Inside, err = readInside(f.Inside); err != nil {
+		return nil, err
+	}
+	if out.Customers, err = q.HasCustomers(ctx); err != nil {
 		return nil, err
 	}
 	if f.TrialAt != nil && s.cfg.Now().Before(f.TrialAt.Add(trialTime)) {

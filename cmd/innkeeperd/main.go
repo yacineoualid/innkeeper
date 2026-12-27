@@ -63,6 +63,13 @@ func run(args []string) int {
 			return 1
 		}
 		return 0
+	case "neighbours":
+		// innkeeper-neighbours.service runs this at boot (ADR-0052).
+		if err := agent.KeepApart(true); err != nil {
+			fmt.Fprintln(os.Stderr, "innkeeperd: cannot keep the projects' programs apart:", err)
+			return 1
+		}
+		return 0
 	case "container":
 		// The units of container apps' services run this as root (ADR-0026).
 		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)

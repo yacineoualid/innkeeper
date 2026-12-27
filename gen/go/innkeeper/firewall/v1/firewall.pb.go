@@ -537,8 +537,12 @@ type GetFirewallResponse struct {
 	Other       string          `protobuf:"bytes,5,opt,name=other,proto3" json:"other,omitempty"`
 	OtherClosed []*FirewallRule `protobuf:"bytes,6,rep,name=other_closed,json=otherClosed,proto3" json:"other_closed,omitempty"`
 	// Settings that are being tried, and when the server goes back from them.
-	Trial         *FirewallSettings      `protobuf:"bytes,7,opt,name=trial,proto3" json:"trial,omitempty"`
-	TrialUntil    *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=trial_until,json=trialUntil,proto3" json:"trial_until,omitempty"`
+	Trial      *FirewallSettings      `protobuf:"bytes,7,opt,name=trial,proto3" json:"trial,omitempty"`
+	TrialUntil *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=trial_until,json=trialUntil,proto3" json:"trial_until,omitempty"`
+	// What customers' projects reach in private networks.
+	Inside []*InsideAddress `protobuf:"bytes,9,rep,name=inside,proto3" json:"inside,omitempty"`
+	// Whether there are customers, so that this matters.
+	Customers     bool `protobuf:"varint,10,opt,name=customers,proto3" json:"customers,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -629,6 +633,163 @@ func (x *GetFirewallResponse) GetTrialUntil() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *GetFirewallResponse) GetInside() []*InsideAddress {
+	if x != nil {
+		return x.Inside
+	}
+	return nil
+}
+
+func (x *GetFirewallResponse) GetCustomers() bool {
+	if x != nil {
+		return x.Customers
+	}
+	return false
+}
+
+// InsideAddress is an address in a private network, or a part of one.
+type InsideAddress struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Such as 10.0.0.5 or 10.0.5.0/24.
+	Address string `protobuf:"bytes,1,opt,name=address,proto3" json:"address,omitempty"`
+	// What is there.
+	Note          string `protobuf:"bytes,2,opt,name=note,proto3" json:"note,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *InsideAddress) Reset() {
+	*x = InsideAddress{}
+	mi := &file_innkeeper_firewall_v1_firewall_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *InsideAddress) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*InsideAddress) ProtoMessage() {}
+
+func (x *InsideAddress) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_firewall_v1_firewall_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use InsideAddress.ProtoReflect.Descriptor instead.
+func (*InsideAddress) Descriptor() ([]byte, []int) {
+	return file_innkeeper_firewall_v1_firewall_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *InsideAddress) GetAddress() string {
+	if x != nil {
+		return x.Address
+	}
+	return ""
+}
+
+func (x *InsideAddress) GetNote() string {
+	if x != nil {
+		return x.Note
+	}
+	return ""
+}
+
+type SetInsideAddressesRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	NodeId        string                 `protobuf:"bytes,1,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
+	Addresses     []*InsideAddress       `protobuf:"bytes,2,rep,name=addresses,proto3" json:"addresses,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetInsideAddressesRequest) Reset() {
+	*x = SetInsideAddressesRequest{}
+	mi := &file_innkeeper_firewall_v1_firewall_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetInsideAddressesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetInsideAddressesRequest) ProtoMessage() {}
+
+func (x *SetInsideAddressesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_firewall_v1_firewall_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetInsideAddressesRequest.ProtoReflect.Descriptor instead.
+func (*SetInsideAddressesRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_firewall_v1_firewall_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *SetInsideAddressesRequest) GetNodeId() string {
+	if x != nil {
+		return x.NodeId
+	}
+	return ""
+}
+
+func (x *SetInsideAddressesRequest) GetAddresses() []*InsideAddress {
+	if x != nil {
+		return x.Addresses
+	}
+	return nil
+}
+
+type SetInsideAddressesResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetInsideAddressesResponse) Reset() {
+	*x = SetInsideAddressesResponse{}
+	mi := &file_innkeeper_firewall_v1_firewall_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetInsideAddressesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetInsideAddressesResponse) ProtoMessage() {}
+
+func (x *SetInsideAddressesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_firewall_v1_firewall_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetInsideAddressesResponse.ProtoReflect.Descriptor instead.
+func (*SetInsideAddressesResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_firewall_v1_firewall_proto_rawDescGZIP(), []int{8}
+}
+
 type ListListenersRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	NodeId        string                 `protobuf:"bytes,1,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
@@ -638,7 +799,7 @@ type ListListenersRequest struct {
 
 func (x *ListListenersRequest) Reset() {
 	*x = ListListenersRequest{}
-	mi := &file_innkeeper_firewall_v1_firewall_proto_msgTypes[6]
+	mi := &file_innkeeper_firewall_v1_firewall_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -650,7 +811,7 @@ func (x *ListListenersRequest) String() string {
 func (*ListListenersRequest) ProtoMessage() {}
 
 func (x *ListListenersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_firewall_v1_firewall_proto_msgTypes[6]
+	mi := &file_innkeeper_firewall_v1_firewall_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -663,7 +824,7 @@ func (x *ListListenersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListListenersRequest.ProtoReflect.Descriptor instead.
 func (*ListListenersRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_firewall_v1_firewall_proto_rawDescGZIP(), []int{6}
+	return file_innkeeper_firewall_v1_firewall_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *ListListenersRequest) GetNodeId() string {
@@ -683,7 +844,7 @@ type ListListenersResponse struct {
 
 func (x *ListListenersResponse) Reset() {
 	*x = ListListenersResponse{}
-	mi := &file_innkeeper_firewall_v1_firewall_proto_msgTypes[7]
+	mi := &file_innkeeper_firewall_v1_firewall_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -695,7 +856,7 @@ func (x *ListListenersResponse) String() string {
 func (*ListListenersResponse) ProtoMessage() {}
 
 func (x *ListListenersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_firewall_v1_firewall_proto_msgTypes[7]
+	mi := &file_innkeeper_firewall_v1_firewall_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -708,7 +869,7 @@ func (x *ListListenersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListListenersResponse.ProtoReflect.Descriptor instead.
 func (*ListListenersResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_firewall_v1_firewall_proto_rawDescGZIP(), []int{7}
+	return file_innkeeper_firewall_v1_firewall_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *ListListenersResponse) GetListeners() []*ListenerState {
@@ -729,7 +890,7 @@ type ListenerState struct {
 
 func (x *ListenerState) Reset() {
 	*x = ListenerState{}
-	mi := &file_innkeeper_firewall_v1_firewall_proto_msgTypes[8]
+	mi := &file_innkeeper_firewall_v1_firewall_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -741,7 +902,7 @@ func (x *ListenerState) String() string {
 func (*ListenerState) ProtoMessage() {}
 
 func (x *ListenerState) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_firewall_v1_firewall_proto_msgTypes[8]
+	mi := &file_innkeeper_firewall_v1_firewall_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -754,7 +915,7 @@ func (x *ListenerState) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListenerState.ProtoReflect.Descriptor instead.
 func (*ListenerState) Descriptor() ([]byte, []int) {
-	return file_innkeeper_firewall_v1_firewall_proto_rawDescGZIP(), []int{8}
+	return file_innkeeper_firewall_v1_firewall_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *ListenerState) GetListener() *Listener {
@@ -781,7 +942,7 @@ type SetFirewallRequest struct {
 
 func (x *SetFirewallRequest) Reset() {
 	*x = SetFirewallRequest{}
-	mi := &file_innkeeper_firewall_v1_firewall_proto_msgTypes[9]
+	mi := &file_innkeeper_firewall_v1_firewall_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -793,7 +954,7 @@ func (x *SetFirewallRequest) String() string {
 func (*SetFirewallRequest) ProtoMessage() {}
 
 func (x *SetFirewallRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_firewall_v1_firewall_proto_msgTypes[9]
+	mi := &file_innkeeper_firewall_v1_firewall_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -806,7 +967,7 @@ func (x *SetFirewallRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetFirewallRequest.ProtoReflect.Descriptor instead.
 func (*SetFirewallRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_firewall_v1_firewall_proto_rawDescGZIP(), []int{9}
+	return file_innkeeper_firewall_v1_firewall_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *SetFirewallRequest) GetNodeId() string {
@@ -831,7 +992,7 @@ type SetFirewallResponse struct {
 
 func (x *SetFirewallResponse) Reset() {
 	*x = SetFirewallResponse{}
-	mi := &file_innkeeper_firewall_v1_firewall_proto_msgTypes[10]
+	mi := &file_innkeeper_firewall_v1_firewall_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -843,7 +1004,7 @@ func (x *SetFirewallResponse) String() string {
 func (*SetFirewallResponse) ProtoMessage() {}
 
 func (x *SetFirewallResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_firewall_v1_firewall_proto_msgTypes[10]
+	mi := &file_innkeeper_firewall_v1_firewall_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -856,7 +1017,7 @@ func (x *SetFirewallResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetFirewallResponse.ProtoReflect.Descriptor instead.
 func (*SetFirewallResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_firewall_v1_firewall_proto_rawDescGZIP(), []int{10}
+	return file_innkeeper_firewall_v1_firewall_proto_rawDescGZIP(), []int{13}
 }
 
 type KeepFirewallRequest struct {
@@ -868,7 +1029,7 @@ type KeepFirewallRequest struct {
 
 func (x *KeepFirewallRequest) Reset() {
 	*x = KeepFirewallRequest{}
-	mi := &file_innkeeper_firewall_v1_firewall_proto_msgTypes[11]
+	mi := &file_innkeeper_firewall_v1_firewall_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -880,7 +1041,7 @@ func (x *KeepFirewallRequest) String() string {
 func (*KeepFirewallRequest) ProtoMessage() {}
 
 func (x *KeepFirewallRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_firewall_v1_firewall_proto_msgTypes[11]
+	mi := &file_innkeeper_firewall_v1_firewall_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -893,7 +1054,7 @@ func (x *KeepFirewallRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use KeepFirewallRequest.ProtoReflect.Descriptor instead.
 func (*KeepFirewallRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_firewall_v1_firewall_proto_rawDescGZIP(), []int{11}
+	return file_innkeeper_firewall_v1_firewall_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *KeepFirewallRequest) GetNodeId() string {
@@ -911,7 +1072,7 @@ type KeepFirewallResponse struct {
 
 func (x *KeepFirewallResponse) Reset() {
 	*x = KeepFirewallResponse{}
-	mi := &file_innkeeper_firewall_v1_firewall_proto_msgTypes[12]
+	mi := &file_innkeeper_firewall_v1_firewall_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -923,7 +1084,7 @@ func (x *KeepFirewallResponse) String() string {
 func (*KeepFirewallResponse) ProtoMessage() {}
 
 func (x *KeepFirewallResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_firewall_v1_firewall_proto_msgTypes[12]
+	mi := &file_innkeeper_firewall_v1_firewall_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -936,7 +1097,7 @@ func (x *KeepFirewallResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use KeepFirewallResponse.ProtoReflect.Descriptor instead.
 func (*KeepFirewallResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_firewall_v1_firewall_proto_rawDescGZIP(), []int{12}
+	return file_innkeeper_firewall_v1_firewall_proto_rawDescGZIP(), []int{15}
 }
 
 type UndoFirewallRequest struct {
@@ -948,7 +1109,7 @@ type UndoFirewallRequest struct {
 
 func (x *UndoFirewallRequest) Reset() {
 	*x = UndoFirewallRequest{}
-	mi := &file_innkeeper_firewall_v1_firewall_proto_msgTypes[13]
+	mi := &file_innkeeper_firewall_v1_firewall_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -960,7 +1121,7 @@ func (x *UndoFirewallRequest) String() string {
 func (*UndoFirewallRequest) ProtoMessage() {}
 
 func (x *UndoFirewallRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_firewall_v1_firewall_proto_msgTypes[13]
+	mi := &file_innkeeper_firewall_v1_firewall_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -973,7 +1134,7 @@ func (x *UndoFirewallRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UndoFirewallRequest.ProtoReflect.Descriptor instead.
 func (*UndoFirewallRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_firewall_v1_firewall_proto_rawDescGZIP(), []int{13}
+	return file_innkeeper_firewall_v1_firewall_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *UndoFirewallRequest) GetNodeId() string {
@@ -991,7 +1152,7 @@ type UndoFirewallResponse struct {
 
 func (x *UndoFirewallResponse) Reset() {
 	*x = UndoFirewallResponse{}
-	mi := &file_innkeeper_firewall_v1_firewall_proto_msgTypes[14]
+	mi := &file_innkeeper_firewall_v1_firewall_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1003,7 +1164,7 @@ func (x *UndoFirewallResponse) String() string {
 func (*UndoFirewallResponse) ProtoMessage() {}
 
 func (x *UndoFirewallResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_firewall_v1_firewall_proto_msgTypes[14]
+	mi := &file_innkeeper_firewall_v1_firewall_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1016,7 +1177,7 @@ func (x *UndoFirewallResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UndoFirewallResponse.ProtoReflect.Descriptor instead.
 func (*UndoFirewallResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_firewall_v1_firewall_proto_rawDescGZIP(), []int{14}
+	return file_innkeeper_firewall_v1_firewall_proto_rawDescGZIP(), []int{17}
 }
 
 var File_innkeeper_firewall_v1_firewall_proto protoreflect.FileDescriptor
@@ -1043,7 +1204,7 @@ const file_innkeeper_firewall_v1_firewall_proto_rawDesc = "" +
 	"\anode_id\x18\x01 \x01(\tR\x06nodeId\"X\n" +
 	"\x10FirewallSettings\x12\x0e\n" +
 	"\x02on\x18\x01 \x01(\bR\x02on\x124\n" +
-	"\x05ports\x18\x02 \x03(\v2\x1e.innkeeper.firewall.v1.OwnPortR\x05ports\"\xc5\x03\n" +
+	"\x05ports\x18\x02 \x03(\v2\x1e.innkeeper.firewall.v1.OwnPortR\x05ports\"\xa1\x04\n" +
 	"\x13GetFirewallResponse\x12:\n" +
 	"\x05state\x18\x01 \x01(\x0e2$.innkeeper.firewall.v1.FirewallStateR\x05state\x12\x18\n" +
 	"\amessage\x18\x02 \x01(\tR\amessage\x12C\n" +
@@ -1053,7 +1214,17 @@ const file_innkeeper_firewall_v1_firewall_proto_rawDesc = "" +
 	"\fother_closed\x18\x06 \x03(\v2#.innkeeper.firewall.v1.FirewallRuleR\votherClosed\x12=\n" +
 	"\x05trial\x18\a \x01(\v2'.innkeeper.firewall.v1.FirewallSettingsR\x05trial\x12;\n" +
 	"\vtrial_until\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\n" +
-	"trialUntil\"/\n" +
+	"trialUntil\x12<\n" +
+	"\x06inside\x18\t \x03(\v2$.innkeeper.firewall.v1.InsideAddressR\x06inside\x12\x1c\n" +
+	"\tcustomers\x18\n" +
+	" \x01(\bR\tcustomers\"=\n" +
+	"\rInsideAddress\x12\x18\n" +
+	"\aaddress\x18\x01 \x01(\tR\aaddress\x12\x12\n" +
+	"\x04note\x18\x02 \x01(\tR\x04note\"x\n" +
+	"\x19SetInsideAddressesRequest\x12\x17\n" +
+	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x12B\n" +
+	"\taddresses\x18\x02 \x03(\v2$.innkeeper.firewall.v1.InsideAddressR\taddresses\"\x1c\n" +
+	"\x1aSetInsideAddressesResponse\"/\n" +
 	"\x14ListListenersRequest\x12\x17\n" +
 	"\anode_id\x18\x01 \x01(\tR\x06nodeId\"[\n" +
 	"\x15ListListenersResponse\x12B\n" +
@@ -1091,7 +1262,7 @@ const file_innkeeper_firewall_v1_firewall_proto_rawDesc = "" +
 	"\x14FIREWALL_STATE_OTHER\x10\x04\x12\x1c\n" +
 	"\x18FIREWALL_STATE_UNDECIDED\x10\x05\x12\x1c\n" +
 	"\x18FIREWALL_STATE_OFF_THERE\x10\x06\x12\x19\n" +
-	"\x15FIREWALL_STATE_FAILED\x10\a2\xfb\x04\n" +
+	"\x15FIREWALL_STATE_FAILED\x10\a2\x8d\x06\n" +
 	"\x0fFirewallService\x12w\n" +
 	"\vGetFirewall\x12).innkeeper.firewall.v1.GetFirewallRequest\x1a*.innkeeper.firewall.v1.GetFirewallResponse\"\x11\xd2\xf3\x18\n" +
 	"nodes.read\x90\x02\x01\x12}\n" +
@@ -1099,7 +1270,8 @@ const file_innkeeper_firewall_v1_firewall_proto_rawDesc = "" +
 	"nodes.read\x90\x02\x01\x12z\n" +
 	"\vSetFirewall\x12).innkeeper.firewall.v1.SetFirewallRequest\x1a*.innkeeper.firewall.v1.SetFirewallResponse\"\x14\xd2\xf3\x18\fnodes.manage\xd8\xf3\x18\x01\x12y\n" +
 	"\fKeepFirewall\x12*.innkeeper.firewall.v1.KeepFirewallRequest\x1a+.innkeeper.firewall.v1.KeepFirewallResponse\"\x10\xd2\xf3\x18\fnodes.manage\x12y\n" +
-	"\fUndoFirewall\x12*.innkeeper.firewall.v1.UndoFirewallRequest\x1a+.innkeeper.firewall.v1.UndoFirewallResponse\"\x10\xd2\xf3\x18\fnodes.manageB\xeb\x01\n" +
+	"\fUndoFirewall\x12*.innkeeper.firewall.v1.UndoFirewallRequest\x1a+.innkeeper.firewall.v1.UndoFirewallResponse\"\x10\xd2\xf3\x18\fnodes.manage\x12\x8f\x01\n" +
+	"\x12SetInsideAddresses\x120.innkeeper.firewall.v1.SetInsideAddressesRequest\x1a1.innkeeper.firewall.v1.SetInsideAddressesResponse\"\x14\xd2\xf3\x18\fnodes.manage\xd8\xf3\x18\x01B\xeb\x01\n" +
 	"\x19com.innkeeper.firewall.v1B\rFirewallProtoP\x01ZIgithub.com/yacineoualid/innkeeper/gen/go/innkeeper/firewall/v1;firewallv1\xa2\x02\x03IFX\xaa\x02\x15Innkeeper.Firewall.V1\xca\x02\x15Innkeeper\\Firewall\\V1\xe2\x02!Innkeeper\\Firewall\\V1\\GPBMetadata\xea\x02\x17Innkeeper::Firewall::V1b\x06proto3"
 
 var (
@@ -1115,27 +1287,30 @@ func file_innkeeper_firewall_v1_firewall_proto_rawDescGZIP() []byte {
 }
 
 var file_innkeeper_firewall_v1_firewall_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_innkeeper_firewall_v1_firewall_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
+var file_innkeeper_firewall_v1_firewall_proto_msgTypes = make([]protoimpl.MessageInfo, 18)
 var file_innkeeper_firewall_v1_firewall_proto_goTypes = []any{
-	(Protocol)(0),                 // 0: innkeeper.firewall.v1.Protocol
-	(RulePurpose)(0),              // 1: innkeeper.firewall.v1.RulePurpose
-	(FirewallState)(0),            // 2: innkeeper.firewall.v1.FirewallState
-	(*FirewallRule)(nil),          // 3: innkeeper.firewall.v1.FirewallRule
-	(*OwnPort)(nil),               // 4: innkeeper.firewall.v1.OwnPort
-	(*Listener)(nil),              // 5: innkeeper.firewall.v1.Listener
-	(*GetFirewallRequest)(nil),    // 6: innkeeper.firewall.v1.GetFirewallRequest
-	(*FirewallSettings)(nil),      // 7: innkeeper.firewall.v1.FirewallSettings
-	(*GetFirewallResponse)(nil),   // 8: innkeeper.firewall.v1.GetFirewallResponse
-	(*ListListenersRequest)(nil),  // 9: innkeeper.firewall.v1.ListListenersRequest
-	(*ListListenersResponse)(nil), // 10: innkeeper.firewall.v1.ListListenersResponse
-	(*ListenerState)(nil),         // 11: innkeeper.firewall.v1.ListenerState
-	(*SetFirewallRequest)(nil),    // 12: innkeeper.firewall.v1.SetFirewallRequest
-	(*SetFirewallResponse)(nil),   // 13: innkeeper.firewall.v1.SetFirewallResponse
-	(*KeepFirewallRequest)(nil),   // 14: innkeeper.firewall.v1.KeepFirewallRequest
-	(*KeepFirewallResponse)(nil),  // 15: innkeeper.firewall.v1.KeepFirewallResponse
-	(*UndoFirewallRequest)(nil),   // 16: innkeeper.firewall.v1.UndoFirewallRequest
-	(*UndoFirewallResponse)(nil),  // 17: innkeeper.firewall.v1.UndoFirewallResponse
-	(*timestamppb.Timestamp)(nil), // 18: google.protobuf.Timestamp
+	(Protocol)(0),                      // 0: innkeeper.firewall.v1.Protocol
+	(RulePurpose)(0),                   // 1: innkeeper.firewall.v1.RulePurpose
+	(FirewallState)(0),                 // 2: innkeeper.firewall.v1.FirewallState
+	(*FirewallRule)(nil),               // 3: innkeeper.firewall.v1.FirewallRule
+	(*OwnPort)(nil),                    // 4: innkeeper.firewall.v1.OwnPort
+	(*Listener)(nil),                   // 5: innkeeper.firewall.v1.Listener
+	(*GetFirewallRequest)(nil),         // 6: innkeeper.firewall.v1.GetFirewallRequest
+	(*FirewallSettings)(nil),           // 7: innkeeper.firewall.v1.FirewallSettings
+	(*GetFirewallResponse)(nil),        // 8: innkeeper.firewall.v1.GetFirewallResponse
+	(*InsideAddress)(nil),              // 9: innkeeper.firewall.v1.InsideAddress
+	(*SetInsideAddressesRequest)(nil),  // 10: innkeeper.firewall.v1.SetInsideAddressesRequest
+	(*SetInsideAddressesResponse)(nil), // 11: innkeeper.firewall.v1.SetInsideAddressesResponse
+	(*ListListenersRequest)(nil),       // 12: innkeeper.firewall.v1.ListListenersRequest
+	(*ListListenersResponse)(nil),      // 13: innkeeper.firewall.v1.ListListenersResponse
+	(*ListenerState)(nil),              // 14: innkeeper.firewall.v1.ListenerState
+	(*SetFirewallRequest)(nil),         // 15: innkeeper.firewall.v1.SetFirewallRequest
+	(*SetFirewallResponse)(nil),        // 16: innkeeper.firewall.v1.SetFirewallResponse
+	(*KeepFirewallRequest)(nil),        // 17: innkeeper.firewall.v1.KeepFirewallRequest
+	(*KeepFirewallResponse)(nil),       // 18: innkeeper.firewall.v1.KeepFirewallResponse
+	(*UndoFirewallRequest)(nil),        // 19: innkeeper.firewall.v1.UndoFirewallRequest
+	(*UndoFirewallResponse)(nil),       // 20: innkeeper.firewall.v1.UndoFirewallResponse
+	(*timestamppb.Timestamp)(nil),      // 21: google.protobuf.Timestamp
 }
 var file_innkeeper_firewall_v1_firewall_proto_depIdxs = []int32{
 	0,  // 0: innkeeper.firewall.v1.FirewallRule.protocol:type_name -> innkeeper.firewall.v1.Protocol
@@ -1148,25 +1323,29 @@ var file_innkeeper_firewall_v1_firewall_proto_depIdxs = []int32{
 	3,  // 7: innkeeper.firewall.v1.GetFirewallResponse.rules:type_name -> innkeeper.firewall.v1.FirewallRule
 	3,  // 8: innkeeper.firewall.v1.GetFirewallResponse.other_closed:type_name -> innkeeper.firewall.v1.FirewallRule
 	7,  // 9: innkeeper.firewall.v1.GetFirewallResponse.trial:type_name -> innkeeper.firewall.v1.FirewallSettings
-	18, // 10: innkeeper.firewall.v1.GetFirewallResponse.trial_until:type_name -> google.protobuf.Timestamp
-	11, // 11: innkeeper.firewall.v1.ListListenersResponse.listeners:type_name -> innkeeper.firewall.v1.ListenerState
-	5,  // 12: innkeeper.firewall.v1.ListenerState.listener:type_name -> innkeeper.firewall.v1.Listener
-	7,  // 13: innkeeper.firewall.v1.SetFirewallRequest.settings:type_name -> innkeeper.firewall.v1.FirewallSettings
-	6,  // 14: innkeeper.firewall.v1.FirewallService.GetFirewall:input_type -> innkeeper.firewall.v1.GetFirewallRequest
-	9,  // 15: innkeeper.firewall.v1.FirewallService.ListListeners:input_type -> innkeeper.firewall.v1.ListListenersRequest
-	12, // 16: innkeeper.firewall.v1.FirewallService.SetFirewall:input_type -> innkeeper.firewall.v1.SetFirewallRequest
-	14, // 17: innkeeper.firewall.v1.FirewallService.KeepFirewall:input_type -> innkeeper.firewall.v1.KeepFirewallRequest
-	16, // 18: innkeeper.firewall.v1.FirewallService.UndoFirewall:input_type -> innkeeper.firewall.v1.UndoFirewallRequest
-	8,  // 19: innkeeper.firewall.v1.FirewallService.GetFirewall:output_type -> innkeeper.firewall.v1.GetFirewallResponse
-	10, // 20: innkeeper.firewall.v1.FirewallService.ListListeners:output_type -> innkeeper.firewall.v1.ListListenersResponse
-	13, // 21: innkeeper.firewall.v1.FirewallService.SetFirewall:output_type -> innkeeper.firewall.v1.SetFirewallResponse
-	15, // 22: innkeeper.firewall.v1.FirewallService.KeepFirewall:output_type -> innkeeper.firewall.v1.KeepFirewallResponse
-	17, // 23: innkeeper.firewall.v1.FirewallService.UndoFirewall:output_type -> innkeeper.firewall.v1.UndoFirewallResponse
-	19, // [19:24] is the sub-list for method output_type
-	14, // [14:19] is the sub-list for method input_type
-	14, // [14:14] is the sub-list for extension type_name
-	14, // [14:14] is the sub-list for extension extendee
-	0,  // [0:14] is the sub-list for field type_name
+	21, // 10: innkeeper.firewall.v1.GetFirewallResponse.trial_until:type_name -> google.protobuf.Timestamp
+	9,  // 11: innkeeper.firewall.v1.GetFirewallResponse.inside:type_name -> innkeeper.firewall.v1.InsideAddress
+	9,  // 12: innkeeper.firewall.v1.SetInsideAddressesRequest.addresses:type_name -> innkeeper.firewall.v1.InsideAddress
+	14, // 13: innkeeper.firewall.v1.ListListenersResponse.listeners:type_name -> innkeeper.firewall.v1.ListenerState
+	5,  // 14: innkeeper.firewall.v1.ListenerState.listener:type_name -> innkeeper.firewall.v1.Listener
+	7,  // 15: innkeeper.firewall.v1.SetFirewallRequest.settings:type_name -> innkeeper.firewall.v1.FirewallSettings
+	6,  // 16: innkeeper.firewall.v1.FirewallService.GetFirewall:input_type -> innkeeper.firewall.v1.GetFirewallRequest
+	12, // 17: innkeeper.firewall.v1.FirewallService.ListListeners:input_type -> innkeeper.firewall.v1.ListListenersRequest
+	15, // 18: innkeeper.firewall.v1.FirewallService.SetFirewall:input_type -> innkeeper.firewall.v1.SetFirewallRequest
+	17, // 19: innkeeper.firewall.v1.FirewallService.KeepFirewall:input_type -> innkeeper.firewall.v1.KeepFirewallRequest
+	19, // 20: innkeeper.firewall.v1.FirewallService.UndoFirewall:input_type -> innkeeper.firewall.v1.UndoFirewallRequest
+	10, // 21: innkeeper.firewall.v1.FirewallService.SetInsideAddresses:input_type -> innkeeper.firewall.v1.SetInsideAddressesRequest
+	8,  // 22: innkeeper.firewall.v1.FirewallService.GetFirewall:output_type -> innkeeper.firewall.v1.GetFirewallResponse
+	13, // 23: innkeeper.firewall.v1.FirewallService.ListListeners:output_type -> innkeeper.firewall.v1.ListListenersResponse
+	16, // 24: innkeeper.firewall.v1.FirewallService.SetFirewall:output_type -> innkeeper.firewall.v1.SetFirewallResponse
+	18, // 25: innkeeper.firewall.v1.FirewallService.KeepFirewall:output_type -> innkeeper.firewall.v1.KeepFirewallResponse
+	20, // 26: innkeeper.firewall.v1.FirewallService.UndoFirewall:output_type -> innkeeper.firewall.v1.UndoFirewallResponse
+	11, // 27: innkeeper.firewall.v1.FirewallService.SetInsideAddresses:output_type -> innkeeper.firewall.v1.SetInsideAddressesResponse
+	22, // [22:28] is the sub-list for method output_type
+	16, // [16:22] is the sub-list for method input_type
+	16, // [16:16] is the sub-list for extension type_name
+	16, // [16:16] is the sub-list for extension extendee
+	0,  // [0:16] is the sub-list for field type_name
 }
 
 func init() { file_innkeeper_firewall_v1_firewall_proto_init() }
@@ -1180,7 +1359,7 @@ func file_innkeeper_firewall_v1_firewall_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_innkeeper_firewall_v1_firewall_proto_rawDesc), len(file_innkeeper_firewall_v1_firewall_proto_rawDesc)),
 			NumEnums:      3,
-			NumMessages:   15,
+			NumMessages:   18,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

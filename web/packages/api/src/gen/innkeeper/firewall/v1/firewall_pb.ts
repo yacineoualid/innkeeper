@@ -15,7 +15,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file innkeeper/firewall/v1/firewall.proto.
  */
 export const file_innkeeper_firewall_v1_firewall: GenFile = /*@__PURE__*/
-  fileDesc("CiRpbm5rZWVwZXIvZmlyZXdhbGwvdjEvZmlyZXdhbGwucHJvdG8SFWlubmtlZXBlci5maXJld2FsbC52MSKEAQoMRmlyZXdhbGxSdWxlEgwKBHBvcnQYASABKA0SMQoIcHJvdG9jb2wYAiABKA4yHy5pbm5rZWVwZXIuZmlyZXdhbGwudjEuUHJvdG9jb2wSMwoHcHVycG9zZRgDIAEoDjIiLmlubmtlZXBlci5maXJld2FsbC52MS5SdWxlUHVycG9zZSJ5CgdPd25Qb3J0EgwKBHBvcnQYASABKA0SEQoJbGFzdF9wb3J0GAIgASgNEjEKCHByb3RvY29sGAMgASgOMh8uaW5ua2VlcGVyLmZpcmV3YWxsLnYxLlByb3RvY29sEgwKBGZyb20YBCADKAkSDAoEbm90ZRgFIAEoCSJqCghMaXN0ZW5lchIxCghwcm90b2NvbBgBIAEoDjIfLmlubmtlZXBlci5maXJld2FsbC52MS5Qcm90b2NvbBIMCgRwb3J0GAIgASgNEg8KB3Byb2dyYW0YAyABKAkSDAoEdXNlchgEIAEoCSIlChJHZXRGaXJld2FsbFJlcXVlc3QSDwoHbm9kZV9pZBgBIAEoCSJNChBGaXJld2FsbFNldHRpbmdzEgoKAm9uGAEgASgIEi0KBXBvcnRzGAIgAygLMh4uaW5ua2VlcGVyLmZpcmV3YWxsLnYxLk93blBvcnQi/QIKE0dldEZpcmV3YWxsUmVzcG9uc2USMwoFc3RhdGUYASABKA4yJC5pbm5rZWVwZXIuZmlyZXdhbGwudjEuRmlyZXdhbGxTdGF0ZRIPCgdtZXNzYWdlGAIgASgJEjkKCHNldHRpbmdzGAMgASgLMicuaW5ua2VlcGVyLmZpcmV3YWxsLnYxLkZpcmV3YWxsU2V0dGluZ3MSMgoFcnVsZXMYBCADKAsyIy5pbm5rZWVwZXIuZmlyZXdhbGwudjEuRmlyZXdhbGxSdWxlEg0KBW90aGVyGAUgASgJEjkKDG90aGVyX2Nsb3NlZBgGIAMoCzIjLmlubmtlZXBlci5maXJld2FsbC52MS5GaXJld2FsbFJ1bGUSNgoFdHJpYWwYByABKAsyJy5pbm5rZWVwZXIuZmlyZXdhbGwudjEuRmlyZXdhbGxTZXR0aW5ncxIvCgt0cmlhbF91bnRpbBgIIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiJwoUTGlzdExpc3RlbmVyc1JlcXVlc3QSDwoHbm9kZV9pZBgBIAEoCSJQChVMaXN0TGlzdGVuZXJzUmVzcG9uc2USNwoJbGlzdGVuZXJzGAEgAygLMiQuaW5ua2VlcGVyLmZpcmV3YWxsLnYxLkxpc3RlbmVyU3RhdGUiUAoNTGlzdGVuZXJTdGF0ZRIxCghsaXN0ZW5lchgBIAEoCzIfLmlubmtlZXBlci5maXJld2FsbC52MS5MaXN0ZW5lchIMCgRvcGVuGAIgASgIImAKElNldEZpcmV3YWxsUmVxdWVzdBIPCgdub2RlX2lkGAEgASgJEjkKCHNldHRpbmdzGAIgASgLMicuaW5ua2VlcGVyLmZpcmV3YWxsLnYxLkZpcmV3YWxsU2V0dGluZ3MiFQoTU2V0RmlyZXdhbGxSZXNwb25zZSImChNLZWVwRmlyZXdhbGxSZXF1ZXN0Eg8KB25vZGVfaWQYASABKAkiFgoUS2VlcEZpcmV3YWxsUmVzcG9uc2UiJgoTVW5kb0ZpcmV3YWxsUmVxdWVzdBIPCgdub2RlX2lkGAEgASgJIhYKFFVuZG9GaXJld2FsbFJlc3BvbnNlKkgKCFByb3RvY29sEhgKFFBST1RPQ09MX1VOU1BFQ0lGSUVEEAASEAoMUFJPVE9DT0xfVENQEAESEAoMUFJPVE9DT0xfVURQEAIquAEKC1J1bGVQdXJwb3NlEhwKGFJVTEVfUFVSUE9TRV9VTlNQRUNJRklFRBAAEhQKEFJVTEVfUFVSUE9TRV9TU0gQARIWChJSVUxFX1BVUlBPU0VfU0lURVMQAhIWChJSVUxFX1BVUlBPU0VfUEFORUwQAxIYChRSVUxFX1BVUlBPU0VfU0VSVkVSUxAEEhQKEFJVTEVfUFVSUE9TRV9ETlMQBRIVChFSVUxFX1BVUlBPU0VfTUFJTBAGKuwBCg1GaXJld2FsbFN0YXRlEh4KGkZJUkVXQUxMX1NUQVRFX1VOU1BFQ0lGSUVEEAASGwoXRklSRVdBTExfU1RBVEVfQVBQTFlJTkcQARIVChFGSVJFV0FMTF9TVEFURV9PThACEhYKEkZJUkVXQUxMX1NUQVRFX09GRhADEhgKFEZJUkVXQUxMX1NUQVRFX09USEVSEAQSHAoYRklSRVdBTExfU1RBVEVfVU5ERUNJREVEEAUSHAoYRklSRVdBTExfU1RBVEVfT0ZGX1RIRVJFEAYSGQoVRklSRVdBTExfU1RBVEVfRkFJTEVEEAcy+wQKD0ZpcmV3YWxsU2VydmljZRJ3CgtHZXRGaXJld2FsbBIpLmlubmtlZXBlci5maXJld2FsbC52MS5HZXRGaXJld2FsbFJlcXVlc3QaKi5pbm5rZWVwZXIuZmlyZXdhbGwudjEuR2V0RmlyZXdhbGxSZXNwb25zZSIRkAIB0vMYCm5vZGVzLnJlYWQSfQoNTGlzdExpc3RlbmVycxIrLmlubmtlZXBlci5maXJld2FsbC52MS5MaXN0TGlzdGVuZXJzUmVxdWVzdBosLmlubmtlZXBlci5maXJld2FsbC52MS5MaXN0TGlzdGVuZXJzUmVzcG9uc2UiEZACAdLzGApub2Rlcy5yZWFkEnoKC1NldEZpcmV3YWxsEikuaW5ua2VlcGVyLmZpcmV3YWxsLnYxLlNldEZpcmV3YWxsUmVxdWVzdBoqLmlubmtlZXBlci5maXJld2FsbC52MS5TZXRGaXJld2FsbFJlc3BvbnNlIhTS8xgMbm9kZXMubWFuYWdl2PMYARJ5CgxLZWVwRmlyZXdhbGwSKi5pbm5rZWVwZXIuZmlyZXdhbGwudjEuS2VlcEZpcmV3YWxsUmVxdWVzdBorLmlubmtlZXBlci5maXJld2FsbC52MS5LZWVwRmlyZXdhbGxSZXNwb25zZSIQ0vMYDG5vZGVzLm1hbmFnZRJ5CgxVbmRvRmlyZXdhbGwSKi5pbm5rZWVwZXIuZmlyZXdhbGwudjEuVW5kb0ZpcmV3YWxsUmVxdWVzdBorLmlubmtlZXBlci5maXJld2FsbC52MS5VbmRvRmlyZXdhbGxSZXNwb25zZSIQ0vMYDG5vZGVzLm1hbmFnZULrAQoZY29tLmlubmtlZXBlci5maXJld2FsbC52MUINRmlyZXdhbGxQcm90b1ABWklnaXRodWIuY29tL3lhY2luZW91YWxpZC9pbm5rZWVwZXIvZ2VuL2dvL2lubmtlZXBlci9maXJld2FsbC92MTtmaXJld2FsbHYxogIDSUZYqgIVSW5ua2VlcGVyLkZpcmV3YWxsLlYxygIVSW5ua2VlcGVyXEZpcmV3YWxsXFYx4gIhSW5ua2VlcGVyXEZpcmV3YWxsXFYxXEdQQk1ldGFkYXRh6gIXSW5ua2VlcGVyOjpGaXJld2FsbDo6VjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_innkeeper_options_v1_options]);
+  fileDesc("CiRpbm5rZWVwZXIvZmlyZXdhbGwvdjEvZmlyZXdhbGwucHJvdG8SFWlubmtlZXBlci5maXJld2FsbC52MSKEAQoMRmlyZXdhbGxSdWxlEgwKBHBvcnQYASABKA0SMQoIcHJvdG9jb2wYAiABKA4yHy5pbm5rZWVwZXIuZmlyZXdhbGwudjEuUHJvdG9jb2wSMwoHcHVycG9zZRgDIAEoDjIiLmlubmtlZXBlci5maXJld2FsbC52MS5SdWxlUHVycG9zZSJ5CgdPd25Qb3J0EgwKBHBvcnQYASABKA0SEQoJbGFzdF9wb3J0GAIgASgNEjEKCHByb3RvY29sGAMgASgOMh8uaW5ua2VlcGVyLmZpcmV3YWxsLnYxLlByb3RvY29sEgwKBGZyb20YBCADKAkSDAoEbm90ZRgFIAEoCSJqCghMaXN0ZW5lchIxCghwcm90b2NvbBgBIAEoDjIfLmlubmtlZXBlci5maXJld2FsbC52MS5Qcm90b2NvbBIMCgRwb3J0GAIgASgNEg8KB3Byb2dyYW0YAyABKAkSDAoEdXNlchgEIAEoCSIlChJHZXRGaXJld2FsbFJlcXVlc3QSDwoHbm9kZV9pZBgBIAEoCSJNChBGaXJld2FsbFNldHRpbmdzEgoKAm9uGAEgASgIEi0KBXBvcnRzGAIgAygLMh4uaW5ua2VlcGVyLmZpcmV3YWxsLnYxLk93blBvcnQixgMKE0dldEZpcmV3YWxsUmVzcG9uc2USMwoFc3RhdGUYASABKA4yJC5pbm5rZWVwZXIuZmlyZXdhbGwudjEuRmlyZXdhbGxTdGF0ZRIPCgdtZXNzYWdlGAIgASgJEjkKCHNldHRpbmdzGAMgASgLMicuaW5ua2VlcGVyLmZpcmV3YWxsLnYxLkZpcmV3YWxsU2V0dGluZ3MSMgoFcnVsZXMYBCADKAsyIy5pbm5rZWVwZXIuZmlyZXdhbGwudjEuRmlyZXdhbGxSdWxlEg0KBW90aGVyGAUgASgJEjkKDG90aGVyX2Nsb3NlZBgGIAMoCzIjLmlubmtlZXBlci5maXJld2FsbC52MS5GaXJld2FsbFJ1bGUSNgoFdHJpYWwYByABKAsyJy5pbm5rZWVwZXIuZmlyZXdhbGwudjEuRmlyZXdhbGxTZXR0aW5ncxIvCgt0cmlhbF91bnRpbBgIIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASNAoGaW5zaWRlGAkgAygLMiQuaW5ua2VlcGVyLmZpcmV3YWxsLnYxLkluc2lkZUFkZHJlc3MSEQoJY3VzdG9tZXJzGAogASgIIi4KDUluc2lkZUFkZHJlc3MSDwoHYWRkcmVzcxgBIAEoCRIMCgRub3RlGAIgASgJImUKGVNldEluc2lkZUFkZHJlc3Nlc1JlcXVlc3QSDwoHbm9kZV9pZBgBIAEoCRI3CglhZGRyZXNzZXMYAiADKAsyJC5pbm5rZWVwZXIuZmlyZXdhbGwudjEuSW5zaWRlQWRkcmVzcyIcChpTZXRJbnNpZGVBZGRyZXNzZXNSZXNwb25zZSInChRMaXN0TGlzdGVuZXJzUmVxdWVzdBIPCgdub2RlX2lkGAEgASgJIlAKFUxpc3RMaXN0ZW5lcnNSZXNwb25zZRI3CglsaXN0ZW5lcnMYASADKAsyJC5pbm5rZWVwZXIuZmlyZXdhbGwudjEuTGlzdGVuZXJTdGF0ZSJQCg1MaXN0ZW5lclN0YXRlEjEKCGxpc3RlbmVyGAEgASgLMh8uaW5ua2VlcGVyLmZpcmV3YWxsLnYxLkxpc3RlbmVyEgwKBG9wZW4YAiABKAgiYAoSU2V0RmlyZXdhbGxSZXF1ZXN0Eg8KB25vZGVfaWQYASABKAkSOQoIc2V0dGluZ3MYAiABKAsyJy5pbm5rZWVwZXIuZmlyZXdhbGwudjEuRmlyZXdhbGxTZXR0aW5ncyIVChNTZXRGaXJld2FsbFJlc3BvbnNlIiYKE0tlZXBGaXJld2FsbFJlcXVlc3QSDwoHbm9kZV9pZBgBIAEoCSIWChRLZWVwRmlyZXdhbGxSZXNwb25zZSImChNVbmRvRmlyZXdhbGxSZXF1ZXN0Eg8KB25vZGVfaWQYASABKAkiFgoUVW5kb0ZpcmV3YWxsUmVzcG9uc2UqSAoIUHJvdG9jb2wSGAoUUFJPVE9DT0xfVU5TUEVDSUZJRUQQABIQCgxQUk9UT0NPTF9UQ1AQARIQCgxQUk9UT0NPTF9VRFAQAiq4AQoLUnVsZVB1cnBvc2USHAoYUlVMRV9QVVJQT1NFX1VOU1BFQ0lGSUVEEAASFAoQUlVMRV9QVVJQT1NFX1NTSBABEhYKElJVTEVfUFVSUE9TRV9TSVRFUxACEhYKElJVTEVfUFVSUE9TRV9QQU5FTBADEhgKFFJVTEVfUFVSUE9TRV9TRVJWRVJTEAQSFAoQUlVMRV9QVVJQT1NFX0ROUxAFEhUKEVJVTEVfUFVSUE9TRV9NQUlMEAYq7AEKDUZpcmV3YWxsU3RhdGUSHgoaRklSRVdBTExfU1RBVEVfVU5TUEVDSUZJRUQQABIbChdGSVJFV0FMTF9TVEFURV9BUFBMWUlORxABEhUKEUZJUkVXQUxMX1NUQVRFX09OEAISFgoSRklSRVdBTExfU1RBVEVfT0ZGEAMSGAoURklSRVdBTExfU1RBVEVfT1RIRVIQBBIcChhGSVJFV0FMTF9TVEFURV9VTkRFQ0lERUQQBRIcChhGSVJFV0FMTF9TVEFURV9PRkZfVEhFUkUQBhIZChVGSVJFV0FMTF9TVEFURV9GQUlMRUQQBzKNBgoPRmlyZXdhbGxTZXJ2aWNlEncKC0dldEZpcmV3YWxsEikuaW5ua2VlcGVyLmZpcmV3YWxsLnYxLkdldEZpcmV3YWxsUmVxdWVzdBoqLmlubmtlZXBlci5maXJld2FsbC52MS5HZXRGaXJld2FsbFJlc3BvbnNlIhGQAgHS8xgKbm9kZXMucmVhZBJ9Cg1MaXN0TGlzdGVuZXJzEisuaW5ua2VlcGVyLmZpcmV3YWxsLnYxLkxpc3RMaXN0ZW5lcnNSZXF1ZXN0GiwuaW5ua2VlcGVyLmZpcmV3YWxsLnYxLkxpc3RMaXN0ZW5lcnNSZXNwb25zZSIRkAIB0vMYCm5vZGVzLnJlYWQSegoLU2V0RmlyZXdhbGwSKS5pbm5rZWVwZXIuZmlyZXdhbGwudjEuU2V0RmlyZXdhbGxSZXF1ZXN0GiouaW5ua2VlcGVyLmZpcmV3YWxsLnYxLlNldEZpcmV3YWxsUmVzcG9uc2UiFNLzGAxub2Rlcy5tYW5hZ2XY8xgBEnkKDEtlZXBGaXJld2FsbBIqLmlubmtlZXBlci5maXJld2FsbC52MS5LZWVwRmlyZXdhbGxSZXF1ZXN0GisuaW5ua2VlcGVyLmZpcmV3YWxsLnYxLktlZXBGaXJld2FsbFJlc3BvbnNlIhDS8xgMbm9kZXMubWFuYWdlEnkKDFVuZG9GaXJld2FsbBIqLmlubmtlZXBlci5maXJld2FsbC52MS5VbmRvRmlyZXdhbGxSZXF1ZXN0GisuaW5ua2VlcGVyLmZpcmV3YWxsLnYxLlVuZG9GaXJld2FsbFJlc3BvbnNlIhDS8xgMbm9kZXMubWFuYWdlEo8BChJTZXRJbnNpZGVBZGRyZXNzZXMSMC5pbm5rZWVwZXIuZmlyZXdhbGwudjEuU2V0SW5zaWRlQWRkcmVzc2VzUmVxdWVzdBoxLmlubmtlZXBlci5maXJld2FsbC52MS5TZXRJbnNpZGVBZGRyZXNzZXNSZXNwb25zZSIU0vMYDG5vZGVzLm1hbmFnZdjzGAFC6wEKGWNvbS5pbm5rZWVwZXIuZmlyZXdhbGwudjFCDUZpcmV3YWxsUHJvdG9QAVpJZ2l0aHViLmNvbS95YWNpbmVvdWFsaWQvaW5ua2VlcGVyL2dlbi9nby9pbm5rZWVwZXIvZmlyZXdhbGwvdjE7ZmlyZXdhbGx2MaICA0lGWKoCFUlubmtlZXBlci5GaXJld2FsbC5WMcoCFUlubmtlZXBlclxGaXJld2FsbFxWMeICIUlubmtlZXBlclxGaXJld2FsbFxWMVxHUEJNZXRhZGF0YeoCF0lubmtlZXBlcjo6RmlyZXdhbGw6OlYxYgZwcm90bzM", [file_google_protobuf_timestamp, file_innkeeper_options_v1_options]);
 
 /**
  * FirewallRule is a port that Innkeeper keeps open by itself.
@@ -224,6 +224,20 @@ export type GetFirewallResponse = Message<"innkeeper.firewall.v1.GetFirewallResp
    * @generated from field: google.protobuf.Timestamp trial_until = 8;
    */
   trialUntil?: Timestamp | undefined;
+
+  /**
+   * What customers' projects reach in private networks.
+   *
+   * @generated from field: repeated innkeeper.firewall.v1.InsideAddress inside = 9;
+   */
+  inside: InsideAddress[];
+
+  /**
+   * Whether there are customers, so that this matters.
+   *
+   * @generated from field: bool customers = 10;
+   */
+  customers: boolean;
 };
 
 /**
@@ -232,6 +246,69 @@ export type GetFirewallResponse = Message<"innkeeper.firewall.v1.GetFirewallResp
  */
 export const GetFirewallResponseSchema: GenMessage<GetFirewallResponse> = /*@__PURE__*/
   messageDesc(file_innkeeper_firewall_v1_firewall, 5);
+
+/**
+ * InsideAddress is an address in a private network, or a part of one.
+ *
+ * @generated from message innkeeper.firewall.v1.InsideAddress
+ */
+export type InsideAddress = Message<"innkeeper.firewall.v1.InsideAddress"> & {
+  /**
+   * Such as 10.0.0.5 or 10.0.5.0/24.
+   *
+   * @generated from field: string address = 1;
+   */
+  address: string;
+
+  /**
+   * What is there.
+   *
+   * @generated from field: string note = 2;
+   */
+  note: string;
+};
+
+/**
+ * Describes the message innkeeper.firewall.v1.InsideAddress.
+ * Use `create(InsideAddressSchema)` to create a new message.
+ */
+export const InsideAddressSchema: GenMessage<InsideAddress> = /*@__PURE__*/
+  messageDesc(file_innkeeper_firewall_v1_firewall, 6);
+
+/**
+ * @generated from message innkeeper.firewall.v1.SetInsideAddressesRequest
+ */
+export type SetInsideAddressesRequest = Message<"innkeeper.firewall.v1.SetInsideAddressesRequest"> & {
+  /**
+   * @generated from field: string node_id = 1;
+   */
+  nodeId: string;
+
+  /**
+   * @generated from field: repeated innkeeper.firewall.v1.InsideAddress addresses = 2;
+   */
+  addresses: InsideAddress[];
+};
+
+/**
+ * Describes the message innkeeper.firewall.v1.SetInsideAddressesRequest.
+ * Use `create(SetInsideAddressesRequestSchema)` to create a new message.
+ */
+export const SetInsideAddressesRequestSchema: GenMessage<SetInsideAddressesRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_firewall_v1_firewall, 7);
+
+/**
+ * @generated from message innkeeper.firewall.v1.SetInsideAddressesResponse
+ */
+export type SetInsideAddressesResponse = Message<"innkeeper.firewall.v1.SetInsideAddressesResponse"> & {
+};
+
+/**
+ * Describes the message innkeeper.firewall.v1.SetInsideAddressesResponse.
+ * Use `create(SetInsideAddressesResponseSchema)` to create a new message.
+ */
+export const SetInsideAddressesResponseSchema: GenMessage<SetInsideAddressesResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_firewall_v1_firewall, 8);
 
 /**
  * @generated from message innkeeper.firewall.v1.ListListenersRequest
@@ -248,7 +325,7 @@ export type ListListenersRequest = Message<"innkeeper.firewall.v1.ListListenersR
  * Use `create(ListListenersRequestSchema)` to create a new message.
  */
 export const ListListenersRequestSchema: GenMessage<ListListenersRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_firewall_v1_firewall, 6);
+  messageDesc(file_innkeeper_firewall_v1_firewall, 9);
 
 /**
  * @generated from message innkeeper.firewall.v1.ListListenersResponse
@@ -267,7 +344,7 @@ export type ListListenersResponse = Message<"innkeeper.firewall.v1.ListListeners
  * Use `create(ListListenersResponseSchema)` to create a new message.
  */
 export const ListListenersResponseSchema: GenMessage<ListListenersResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_firewall_v1_firewall, 7);
+  messageDesc(file_innkeeper_firewall_v1_firewall, 10);
 
 /**
  * @generated from message innkeeper.firewall.v1.ListenerState
@@ -291,7 +368,7 @@ export type ListenerState = Message<"innkeeper.firewall.v1.ListenerState"> & {
  * Use `create(ListenerStateSchema)` to create a new message.
  */
 export const ListenerStateSchema: GenMessage<ListenerState> = /*@__PURE__*/
-  messageDesc(file_innkeeper_firewall_v1_firewall, 8);
+  messageDesc(file_innkeeper_firewall_v1_firewall, 11);
 
 /**
  * @generated from message innkeeper.firewall.v1.SetFirewallRequest
@@ -313,7 +390,7 @@ export type SetFirewallRequest = Message<"innkeeper.firewall.v1.SetFirewallReque
  * Use `create(SetFirewallRequestSchema)` to create a new message.
  */
 export const SetFirewallRequestSchema: GenMessage<SetFirewallRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_firewall_v1_firewall, 9);
+  messageDesc(file_innkeeper_firewall_v1_firewall, 12);
 
 /**
  * @generated from message innkeeper.firewall.v1.SetFirewallResponse
@@ -326,7 +403,7 @@ export type SetFirewallResponse = Message<"innkeeper.firewall.v1.SetFirewallResp
  * Use `create(SetFirewallResponseSchema)` to create a new message.
  */
 export const SetFirewallResponseSchema: GenMessage<SetFirewallResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_firewall_v1_firewall, 10);
+  messageDesc(file_innkeeper_firewall_v1_firewall, 13);
 
 /**
  * @generated from message innkeeper.firewall.v1.KeepFirewallRequest
@@ -343,7 +420,7 @@ export type KeepFirewallRequest = Message<"innkeeper.firewall.v1.KeepFirewallReq
  * Use `create(KeepFirewallRequestSchema)` to create a new message.
  */
 export const KeepFirewallRequestSchema: GenMessage<KeepFirewallRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_firewall_v1_firewall, 11);
+  messageDesc(file_innkeeper_firewall_v1_firewall, 14);
 
 /**
  * @generated from message innkeeper.firewall.v1.KeepFirewallResponse
@@ -356,7 +433,7 @@ export type KeepFirewallResponse = Message<"innkeeper.firewall.v1.KeepFirewallRe
  * Use `create(KeepFirewallResponseSchema)` to create a new message.
  */
 export const KeepFirewallResponseSchema: GenMessage<KeepFirewallResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_firewall_v1_firewall, 12);
+  messageDesc(file_innkeeper_firewall_v1_firewall, 15);
 
 /**
  * @generated from message innkeeper.firewall.v1.UndoFirewallRequest
@@ -373,7 +450,7 @@ export type UndoFirewallRequest = Message<"innkeeper.firewall.v1.UndoFirewallReq
  * Use `create(UndoFirewallRequestSchema)` to create a new message.
  */
 export const UndoFirewallRequestSchema: GenMessage<UndoFirewallRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_firewall_v1_firewall, 13);
+  messageDesc(file_innkeeper_firewall_v1_firewall, 16);
 
 /**
  * @generated from message innkeeper.firewall.v1.UndoFirewallResponse
@@ -386,7 +463,7 @@ export type UndoFirewallResponse = Message<"innkeeper.firewall.v1.UndoFirewallRe
  * Use `create(UndoFirewallResponseSchema)` to create a new message.
  */
 export const UndoFirewallResponseSchema: GenMessage<UndoFirewallResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_firewall_v1_firewall, 14);
+  messageDesc(file_innkeeper_firewall_v1_firewall, 17);
 
 /**
  * @generated from enum innkeeper.firewall.v1.Protocol
@@ -596,6 +673,17 @@ export const FirewallService: GenService<{
     methodKind: "unary";
     input: typeof UndoFirewallRequestSchema;
     output: typeof UndoFirewallResponseSchema;
+  },
+  /**
+   * SetInsideAddresses opens addresses in the server's private networks for customers' projects,
+   * which reach none otherwise (ADR-0052). The list replaces the one before.
+   *
+   * @generated from rpc innkeeper.firewall.v1.FirewallService.SetInsideAddresses
+   */
+  setInsideAddresses: {
+    methodKind: "unary";
+    input: typeof SetInsideAddressesRequestSchema;
+    output: typeof SetInsideAddressesResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_innkeeper_firewall_v1_firewall, 0);

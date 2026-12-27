@@ -590,6 +590,23 @@ func (q *Queries) SuspendHostingAccount(ctx context.Context, arg SuspendHostingA
 	return i, err
 }
 
+const touchHostingAccount = `-- name: TouchHostingAccount :one
+UPDATE hosting_accounts SET generation = generation + 1, updated_at = $1 WHERE id = $2 AND removed_at IS NULL RETURNING generation
+`
+
+type TouchHostingAccountParams struct {
+	Now time.Time
+	ID  uuid.UUID
+}
+
+// Its server is to learn of something else about it.
+func (q *Queries) TouchHostingAccount(ctx context.Context, arg TouchHostingAccountParams) (int64, error) {
+	row := q.db.QueryRow(ctx, touchHostingAccount, arg.Now, arg.ID)
+	var generation int64
+	err := row.Scan(&generation)
+	return generation, err
+}
+
 const updateHostingAccountLimits = `-- name: UpdateHostingAccountLimits :one
 UPDATE hosting_accounts
 SET cpu_percent = $1, memory_bytes = $2, processes = $3, disk_bytes = $4,

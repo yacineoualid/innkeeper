@@ -56,6 +56,9 @@ type firewall struct {
 	// listeners are the programs that can be reached from outside.
 	listeners func() ([]listener, error)
 	requeue   func(kind, id string)
+	// insideChanged is told that customers' projects may reach something else inside, as their
+	// rules are others; nil for nothing.
+	insideChanged func(ctx context.Context) error
 
 	// mu keeps a trial and a new spec apart.
 	mu sync.Mutex
@@ -89,6 +92,12 @@ func (f *firewall) Apply(ctx context.Context, obj *agentv1.DesiredObject) Result
 	spec := obj.GetFirewall()
 	if spec == nil {
 		return failed("BadSpec", "the object has no firewall spec")
+	}
+	// This holds whether the firewall is on or not.
+	if f.insideChanged != nil {
+		if err := f.insideChanged(ctx); err != nil {
+			return failed("SystemError", err.Error())
+		}
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()

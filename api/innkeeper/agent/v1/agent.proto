@@ -1536,6 +1536,11 @@ message AccountSpec {
   // Its customer is new (ADR-0052): its files are looked through every hour, and not every
   // night.
   bool closely = 7;
+  // It is a customer's, and not the host's own (ADR-0052). Its programs do not reach the network
+  // that the node is in, but for what the firewall's object opens, and make few connections to
+  // where others sign in. On a node with such an account, no project reaches what another one
+  // opens there.
+  bool of_customer = 8;
 }
 
 // SshKey is a public key of an account. Nothing in it is secret.
@@ -1633,6 +1638,9 @@ message FirewallSpec {
   // When somebody last chose something. A firewall that was turned off on the
   // node itself stays off until somebody chooses anew.
   google.protobuf.Timestamp chosen_at = 4;
+  // Addresses and networks inside, such as 10.0.0.5 or 10.0.5.0/24, that customers' projects may
+  // reach (ADR-0052). It counts whether the firewall is on or not.
+  repeated string inside = 5;
 }
 
 // GuardSpec is who is banned (ADR-0029, decision 14): no new connection from

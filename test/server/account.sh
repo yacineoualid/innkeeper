@@ -37,7 +37,7 @@
 #   account.sh suspended|resumed NAME UID ...  a project that somebody suspended: see suspend.sh
 #   account.sh late-bill|late-stopped|late-runs NAME UID ...  a bill that nobody pays, and its project: see late.sh
 #   account.sh shop-open|shop-pages|shop-site|shop-waits|shop-attacks|shop-day|shop-back NAME UID ...  the shop, and what was ordered there: see shop.sh
-#   account.sh share-visitors|share-memory|share-limits|share-databases|share-neighbours|share-mail NAME UID ...  one project cannot take the server from the others: see share.sh
+#   account.sh share-visitors|share-memory|share-limits|share-databases|share-neighbours|share-apart|share-mail NAME UID ...  one project cannot take the server from the others: see share.sh
 #   account.sh server-kit|server-lost|server-back|server-refuses NAME UID ...  the server lost, and rebuilt from its backups: see rebuild.sh
 #
 # CPU is in percent. Each check prints "ok" or "FAIL" with what it found;
@@ -274,7 +274,7 @@ restore-change | restore-watch | restore-back | restore-beside | restore-swap | 
 hostile-plant | hostile-check | bucket-start | bucket-thief | bucket-back)
 	exec bash "$(dirname "$0")/thief.sh" "$@"
 	;;
-share-visitors | share-memory | share-limits | share-databases | share-neighbours | share-mail)
+share-visitors | share-memory | share-limits | share-databases | share-neighbours | share-apart | share-mail)
 	exec bash "$(dirname "$0")/share.sh" "$@"
 	;;
 post-world | post-early | post-in | post-full | post-programs | post-signed | post-first | post-forward | post-projects | post-attacks | post-spam | post-spammer | post-freed | post-reports | post-listed | post-webmail | post-arrived | post-php | post-container | post-relay | post-guess | post-keep | post-lose | post-regained | post-whole | post-settings | post-away | post-suspended | post-resumed | post-end)

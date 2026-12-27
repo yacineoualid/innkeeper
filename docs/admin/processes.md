@@ -96,7 +96,7 @@ A web app's port is its project's alone:
 - On any of the server's own addresses, only the project's own programs, the edge and the server's administrators can connect to it. Ports 20000 to 29999 are closed to the outside, even for an app that listens on every address.
 - Another project's program that takes the app's port, such as while the app restarts, gets none of its visitors (see [Serving a web app](#serving-a-web-app)), but the app cannot start again. The server looks every 30 seconds: it pauses the other project for a moment, ends its program that holds the port, and starts the app, which shows `PortTaken` until its next check passes.
 
-**Every other port is open to every project on the server.** Only the ports that Innkeeper gives web apps are guarded. A program of yours that listens on another port, even on `127.0.0.1` only, answers any other project's programs:
+**On a server without customers, every other port is open to every project.** Only the ports that Innkeeper gives web apps are guarded there. A program of yours that listens on another port, even on `127.0.0.1` only, answers any other project's programs. Once one project on the server is a customer's, [no project reaches another's](customers.md#what-projects-reach-of-each-other). It is still good to be careful:
 
 - Never run a web app with a debugger's port open, such as `node --inspect` (9229): whoever connects runs code in your project.
 - Give a helper of your own, such as a Redis or a search engine, a Unix socket in the project's home, or a password.

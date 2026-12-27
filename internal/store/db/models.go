@@ -467,6 +467,7 @@ type Firewall struct {
 	Trial    []byte
 	TrialAt  *time.Time
 	ChosenAt time.Time
+	Inside   []byte
 }
 
 type FraudWarning struct {
