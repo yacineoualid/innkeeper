@@ -56,10 +56,13 @@ ON CONFLICT (seller_id) DO UPDATE SET remind_days = @remind_days, remind_short =
 
 -- name: CustomersToRemind :many
 -- Those with something long that renews soon, and those of whose shorter things nobody
--- reminded them for half a year.
-SELECT DISTINCT s.customer_id FROM subscriptions s JOIN product_prices c ON c.id = s.price_id
+-- reminded them for half a year. A domain is billed by the day of its registrar,
+-- and its customer hears of it before that.
+SELECT DISTINCT s.customer_id FROM subscriptions s JOIN product_prices c ON c.id = s.price_id LEFT JOIN domains d ON d.subscription_id = s.id
 WHERE s.ended_at IS NULL AND s.ends_on IS NULL AND s.billed_to IS NOT NULL AND NOT s.fresh AND (
-    c.period NOT IN ('once', 'month', 'quarter') AND s.billed_to < @soon::date AND (s.reminded_for IS NULL OR s.reminded_for <= s.billed_to)
+    c.period NOT IN ('once', 'month', 'quarter') AND (s.billed_to < @soon::date
+            OR (d.ends_at AT TIME ZONE 'UTC')::date <= @domains_soon::date AND s.billed_to < (d.ends_at AT TIME ZONE 'UTC')::date + 60)
+        AND (s.reminded_for IS NULL OR s.reminded_for <= s.billed_to)
     OR c.period IN ('month', 'quarter') AND @short::boolean AND coalesce(s.reminded_at, s.contract_since, s.started_at) < @long_ago::timestamptz)
 ORDER BY s.customer_id;
 

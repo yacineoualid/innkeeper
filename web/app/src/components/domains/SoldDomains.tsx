@@ -1,9 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { timestampMs } from "@bufbuild/protobuf/wkt";
 import { createClient } from "@connectrpc/connect";
 import { useQuery, useTransport } from "@connectrpc/connect-query";
-import { DomainKey, type SoldDomain, SoldDomainService, SoldDomainState } from "@innkeeper/api";
-import { Badge, Button, Card, Field, Notice, type Tone } from "@innkeeper/ui";
+import {
+  DomainKey,
+  DomainNotice,
+  DomainRenewal,
+  type SoldDomain,
+  SoldDomainService,
+  SoldDomainState,
+} from "@innkeeper/api";
+import { Badge, Button, Card, Checkbox, Field, Notice, type Tone } from "@innkeeper/ui";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
@@ -22,10 +30,15 @@ const over = (d: SoldDomain) =>
 
 /** The domains that customers have or ordered, for the staff (ADR-0053). */
 export function SoldDomains({ canManage }: { canManage: boolean }) {
+  // Until when the list is read again, as one was just asked to be renewed.
+  const [soon, setSoon] = useState(0);
   const { data, error, refetch } = useQuery(
     SoldDomainService.method.listSoldDomains,
     {},
-    { refetchInterval: (q) => (q.state.data?.domains.some(underway) ? AGAIN : false) },
+    {
+      refetchInterval: (q) =>
+        q.state.data?.domains.some(underway) || Date.now() < soon ? AGAIN : false,
+    },
   );
   const [text, setText] = useState("");
   const [all, setAll] = useState(false);
@@ -42,7 +55,15 @@ export function SoldDomains({ canManage }: { canManage: boolean }) {
   const list = (label: string, domains: SoldDomain[]) => (
     <ul aria-label={label} className="divide-y divide-line">
       {domains.map((d) => (
-        <Item key={d.id} domain={d} canManage={canManage} onChange={refetch} />
+        <Item
+          key={d.id}
+          domain={d}
+          canManage={canManage}
+          onChange={() => {
+            setSoon(Date.now() + 30_000);
+            return refetch();
+          }}
+        />
       ))}
     </ul>
   );
@@ -83,8 +104,48 @@ export function SoldDomains({ canManage }: { canManage: boolean }) {
             {list("Over", gone)}
           </details>
         )}
+        <Rule renewUnpaid={data.renewUnpaid} canManage={canManage} onChange={refetch} />
       </div>
     </Card>
+  );
+}
+
+/** What happens to domains that nobody has paid (ADR-0053, question 3). */
+function Rule({
+  renewUnpaid,
+  canManage,
+  onChange,
+}: {
+  renewUnpaid: boolean;
+  canManage: boolean;
+  onChange: () => Promise<unknown>;
+}) {
+  const client = createClient(SoldDomainService, useTransport());
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  async function save(on: boolean) {
+    setBusy(true);
+    setError(undefined);
+    try {
+      await client.saveDomainRenewal({ renewUnpaid: on });
+      await onChange();
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="flex flex-col gap-3 border-t border-line pt-4">
+      <Checkbox
+        label="Renew a domain also if its bill is not paid in time"
+        hint="Two days before it ends, for customers who owe you nothing else. So a forgotten transfer takes nobody's site and mail down. The bill stays open, and you pay the registrar."
+        checked={renewUnpaid}
+        disabled={!canManage || busy}
+        onChange={(e) => void save(e.target.checked)}
+      />
+      {error && <Notice tone="danger">{error}</Notice>}
+    </div>
   );
 }
 
@@ -97,6 +158,19 @@ const states: Record<SoldDomainState, { tone: Tone; text: string }> = {
   [SoldDomainState.ENDED]: { tone: "neutral", text: "Ended" },
 };
 
+type What = "retry" | "give up" | "renew" | "seen";
+
+const notices: Record<DomainNotice, string> = {
+  [DomainNotice.UNSPECIFIED]: "",
+  [DomainNotice.RENEWED]: "Somebody renewed it at your registrar. Innkeeper did not do that.",
+  [DomainNotice.SHORTER]: "At your registrar, it ends earlier than before.",
+  [DomainNotice.RENEWS_ITSELF]:
+    "Your registrar renews it by itself, whoever pays. Turn that off there.",
+};
+
+/** How long before its end the staff can have a domain renewed. */
+const SOON = 60 * 24 * 60 * 60 * 1000;
+
 function Item({
   domain: d,
   canManage,
@@ -108,14 +182,19 @@ function Item({
 }) {
   const client = createClient(SoldDomainService, useTransport());
   const [asked, setAsked] = useState(false);
-  const [busy, setBusy] = useState<"retry" | "give up">();
+  const [busy, setBusy] = useState<What>();
   const [error, setError] = useState<string>();
-  async function run(what: "retry" | "give up") {
+  const does: Record<What, (request: { id: string }) => Promise<unknown>> = {
+    retry: client.retrySoldDomain,
+    "give up": client.giveUpSoldDomain,
+    renew: client.renewSoldDomain,
+    seen: client.seenSoldDomain,
+  };
+  async function run(what: What) {
     setBusy(what);
     setError(undefined);
     try {
-      if (what === "retry") await client.retrySoldDomain({ id: d.id });
-      else await client.giveUpSoldDomain({ id: d.id });
+      await does[what]({ id: d.id });
       await onChange();
       setAsked(false);
     } catch (e) {
@@ -134,6 +213,11 @@ function Item({
       : d.nameServers.length > 0 && `DNS at ${d.nameServers.join(", ")}`,
   ].filter(Boolean);
   const state = states[d.state];
+  const early =
+    d.state === SoldDomainState.ACTIVE &&
+    (d.renewal === DomainRenewal.TRUSTED || d.renewal === DomainRenewal.UNPAID) &&
+    !!d.endsAt &&
+    timestampMs(d.endsAt) - Date.now() < SOON;
   return (
     <li className="flex flex-col gap-2 py-3">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -171,28 +255,74 @@ function Item({
           {formatDate(d.proofBy)}, or it stops working. The registrar wrote to them.
         </Notice>
       )}
+      <NextYear domain={d} />
+      {d.notice !== DomainNotice.UNSPECIFIED && (
+        <Notice tone="warning">
+          <div className="flex flex-col items-start gap-3">
+            <p>{notices[d.notice]}</p>
+            {canManage && d.notice !== DomainNotice.RENEWS_ITSELF && (
+              <Button
+                busy={busy === "seen"}
+                aria-label={`I have seen it: ${d.name}`}
+                onClick={() => void run("seen")}
+              >
+                I have seen it
+              </Button>
+            )}
+          </div>
+        </Notice>
+      )}
       {d.key === DomainKey.REFUSED && d.state === SoldDomainState.ACTIVE && (
         <p className="text-fg-muted">
           The registrar does not take the key of its DNS, so its DNS is not signed.
         </p>
       )}
       {error && <Notice tone="danger">{error}</Notice>}
-      {canManage && underway(d) && !asked && (
+      {canManage && (underway(d) || d.stuck || early) && !asked && (
         <div className="flex flex-wrap gap-3">
-          <Button
-            busy={busy === "retry"}
-            aria-label={`Go on now: ${d.name}`}
-            onClick={() => void run("retry")}
-          >
-            Go on now
-          </Button>
-          <Button
-            disabled={!!busy}
-            aria-label={`Give up…: ${d.name}`}
-            onClick={() => setAsked(true)}
-          >
-            Give up…
-          </Button>
+          {(underway(d) || d.stuck) && (
+            <Button
+              busy={busy === "retry"}
+              aria-label={`Go on now: ${d.name}`}
+              onClick={() => void run("retry")}
+            >
+              Go on now
+            </Button>
+          )}
+          {underway(d) && (
+            <Button
+              disabled={!!busy}
+              aria-label={`Give up…: ${d.name}`}
+              onClick={() => setAsked(true)}
+            >
+              Give up…
+            </Button>
+          )}
+          {early && (
+            <Button
+              disabled={!!busy}
+              aria-label={`Renew it now…: ${d.name}`}
+              onClick={() => setAsked(true)}
+            >
+              Renew it now…
+            </Button>
+          )}
+        </div>
+      )}
+      {asked && early && (
+        <div className="flex flex-col items-start gap-3">
+          <p>
+            {d.name} is renewed for a year at once. You pay {registrarInfo(d.registrar).name} for
+            that, and nobody can take it back. The bill stays open.
+          </p>
+          <div className="flex flex-wrap gap-3">
+            <Button variant="primary" busy={!!busy} onClick={() => void run("renew")}>
+              Renew {d.name}
+            </Button>
+            <Button disabled={!!busy} onClick={() => setAsked(false)}>
+              Cancel
+            </Button>
+          </div>
         </div>
       )}
       {asked && underway(d) && (
@@ -212,5 +342,40 @@ function Item({
         </div>
       )}
     </li>
+  );
+}
+
+/** Whether a domain goes on for another year, and why not. */
+function NextYear({ domain: d }: { domain: SoldDomain }) {
+  const until = d.endsAt ? formatDate(d.endsAt) : "its end";
+  const bill = d.billId ? (
+    <>
+      <Link
+        to="/console/bills/$customerId/$invoiceId"
+        params={{ customerId: d.customerId, invoiceId: d.billId }}
+        className="underline underline-offset-4"
+      >
+        {d.billNumber}
+      </Link>{" "}
+      is not paid.
+    </>
+  ) : (
+    "Nobody has billed its next year."
+  );
+  if (d.renewal === DomainRenewal.ENDS) {
+    return (
+      <p className="text-fg-muted">Its contract ends, so it is not renewed and runs out then.</p>
+    );
+  }
+  if (d.renewal === DomainRenewal.TRUSTED) {
+    return (
+      <p className="text-fg-muted">{bill} It is renewed all the same, two days before it ends.</p>
+    );
+  }
+  if (d.renewal !== DomainRenewal.UNPAID) return null;
+  return (
+    <Notice tone="warning">
+      {bill} It runs out on {until}, unless they pay, or you have it renewed.
+    </Notice>
   );
 }

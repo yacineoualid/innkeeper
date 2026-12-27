@@ -232,7 +232,14 @@ type OwnDomain struct {
 	// registry has no such rule.
 	StaysUntil *timestamppb.Timestamp `protobuf:"bytes,19,opt,name=stays_until,json=staysUntil,proto3" json:"stays_until,omitempty"`
 	// When it moved away.
-	LeftAt        *timestamppb.Timestamp `protobuf:"bytes,20,opt,name=left_at,json=leftAt,proto3" json:"left_at,omitempty"`
+	LeftAt *timestamppb.Timestamp `protobuf:"bytes,20,opt,name=left_at,json=leftAt,proto3" json:"left_at,omitempty"`
+	// Whether it is renewed for the next year.
+	Renewal DomainRenewal `protobuf:"varint,21,opt,name=renewal,proto3,enum=innkeeper.domain.v1.DomainRenewal" json:"renewal,omitempty"`
+	// The last day of its contract, if that ends. The domain stays registered until ends_at.
+	ContractEndsOn *timestamppb.Timestamp `protobuf:"bytes,22,opt,name=contract_ends_on,json=contractEndsOn,proto3" json:"contract_ends_on,omitempty"`
+	// The bill for the next year that is not paid, and by when it has to be. Empty for none.
+	BillId        string                 `protobuf:"bytes,23,opt,name=bill_id,json=billId,proto3" json:"bill_id,omitempty"`
+	PayBy         *timestamppb.Timestamp `protobuf:"bytes,24,opt,name=pay_by,json=payBy,proto3" json:"pay_by,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -403,6 +410,34 @@ func (x *OwnDomain) GetStaysUntil() *timestamppb.Timestamp {
 func (x *OwnDomain) GetLeftAt() *timestamppb.Timestamp {
 	if x != nil {
 		return x.LeftAt
+	}
+	return nil
+}
+
+func (x *OwnDomain) GetRenewal() DomainRenewal {
+	if x != nil {
+		return x.Renewal
+	}
+	return DomainRenewal_DOMAIN_RENEWAL_UNSPECIFIED
+}
+
+func (x *OwnDomain) GetContractEndsOn() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ContractEndsOn
+	}
+	return nil
+}
+
+func (x *OwnDomain) GetBillId() string {
+	if x != nil {
+		return x.BillId
+	}
+	return ""
+}
+
+func (x *OwnDomain) GetPayBy() *timestamppb.Timestamp {
+	if x != nil {
+		return x.PayBy
 	}
 	return nil
 }
@@ -1167,7 +1202,7 @@ const file_innkeeper_domain_v1_own_proto_rawDesc = "" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\x12!\n" +
 	"\fproject_name\x18\x02 \x01(\tR\vprojectName\x12!\n" +
-	"\fname_servers\x18\x03 \x03(\tR\vnameServers\"\x8a\a\n" +
+	"\fname_servers\x18\x03 \x03(\tR\vnameServers\"\xda\b\n" +
 	"\tOwnDomain\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x129\n" +
@@ -1191,7 +1226,11 @@ const file_innkeeper_domain_v1_own_proto_rawDesc = "" +
 	"codeReadAt\x12;\n" +
 	"\vstays_until\x18\x13 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"staysUntil\x123\n" +
-	"\aleft_at\x18\x14 \x01(\v2\x1a.google.protobuf.TimestampR\x06leftAt\">\n" +
+	"\aleft_at\x18\x14 \x01(\v2\x1a.google.protobuf.TimestampR\x06leftAt\x12<\n" +
+	"\arenewal\x18\x15 \x01(\x0e2\".innkeeper.domain.v1.DomainRenewalR\arenewal\x12D\n" +
+	"\x10contract_ends_on\x18\x16 \x01(\v2\x1a.google.protobuf.TimestampR\x0econtractEndsOn\x12\x17\n" +
+	"\abill_id\x18\x17 \x01(\tR\x06billId\x121\n" +
+	"\x06pay_by\x18\x18 \x01(\v2\x1a.google.protobuf.TimestampR\x05payBy\">\n" +
 	"\x15ListOwnDomainsRequest\x12%\n" +
 	"\vcustomer_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\rR\n" +
 	"customerId\"R\n" +
@@ -1306,8 +1345,9 @@ var file_innkeeper_domain_v1_own_proto_goTypes = []any{
 	(*ReadMovingCodeResponse)(nil),  // 17: innkeeper.domain.v1.ReadMovingCodeResponse
 	(*timestamppb.Timestamp)(nil),   // 18: google.protobuf.Timestamp
 	(DomainKey)(0),                  // 19: innkeeper.domain.v1.DomainKey
-	(*Holder)(nil),                  // 20: innkeeper.domain.v1.Holder
-	(DomainQuestion)(0),             // 21: innkeeper.domain.v1.DomainQuestion
+	(DomainRenewal)(0),              // 20: innkeeper.domain.v1.DomainRenewal
+	(*Holder)(nil),                  // 21: innkeeper.domain.v1.Holder
+	(DomainQuestion)(0),             // 22: innkeeper.domain.v1.DomainQuestion
 }
 var file_innkeeper_domain_v1_own_proto_depIdxs = []int32{
 	0,  // 0: innkeeper.domain.v1.OwnDomain.state:type_name -> innkeeper.domain.v1.OwnDomainState
@@ -1323,34 +1363,37 @@ var file_innkeeper_domain_v1_own_proto_depIdxs = []int32{
 	18, // 10: innkeeper.domain.v1.OwnDomain.code_read_at:type_name -> google.protobuf.Timestamp
 	18, // 11: innkeeper.domain.v1.OwnDomain.stays_until:type_name -> google.protobuf.Timestamp
 	18, // 12: innkeeper.domain.v1.OwnDomain.left_at:type_name -> google.protobuf.Timestamp
-	3,  // 13: innkeeper.domain.v1.ListOwnDomainsResponse.domains:type_name -> innkeeper.domain.v1.OwnDomain
-	3,  // 14: innkeeper.domain.v1.ReadOwnDomainResponse.domain:type_name -> innkeeper.domain.v1.OwnDomain
-	20, // 15: innkeeper.domain.v1.ReadOwnDomainResponse.holder:type_name -> innkeeper.domain.v1.Holder
-	21, // 16: innkeeper.domain.v1.ReadOwnDomainResponse.asks:type_name -> innkeeper.domain.v1.DomainQuestion
-	3,  // 17: innkeeper.domain.v1.LeadOwnDomainResponse.domain:type_name -> innkeeper.domain.v1.OwnDomain
-	20, // 18: innkeeper.domain.v1.ChangeOwnHolderRequest.holder:type_name -> innkeeper.domain.v1.Holder
-	3,  // 19: innkeeper.domain.v1.ChangeOwnHolderResponse.domain:type_name -> innkeeper.domain.v1.OwnDomain
-	3,  // 20: innkeeper.domain.v1.LockOwnDomainResponse.domain:type_name -> innkeeper.domain.v1.OwnDomain
-	3,  // 21: innkeeper.domain.v1.ReadMovingCodeResponse.domain:type_name -> innkeeper.domain.v1.OwnDomain
-	4,  // 22: innkeeper.domain.v1.OwnDomainService.ListOwnDomains:input_type -> innkeeper.domain.v1.ListOwnDomainsRequest
-	6,  // 23: innkeeper.domain.v1.OwnDomainService.ReadOwnDomain:input_type -> innkeeper.domain.v1.ReadOwnDomainRequest
-	8,  // 24: innkeeper.domain.v1.OwnDomainService.LeadOwnDomain:input_type -> innkeeper.domain.v1.LeadOwnDomainRequest
-	10, // 25: innkeeper.domain.v1.OwnDomainService.ChangeOwnHolder:input_type -> innkeeper.domain.v1.ChangeOwnHolderRequest
-	12, // 26: innkeeper.domain.v1.OwnDomainService.RemindOwnHolder:input_type -> innkeeper.domain.v1.RemindOwnHolderRequest
-	14, // 27: innkeeper.domain.v1.OwnDomainService.LockOwnDomain:input_type -> innkeeper.domain.v1.LockOwnDomainRequest
-	16, // 28: innkeeper.domain.v1.OwnDomainService.ReadMovingCode:input_type -> innkeeper.domain.v1.ReadMovingCodeRequest
-	5,  // 29: innkeeper.domain.v1.OwnDomainService.ListOwnDomains:output_type -> innkeeper.domain.v1.ListOwnDomainsResponse
-	7,  // 30: innkeeper.domain.v1.OwnDomainService.ReadOwnDomain:output_type -> innkeeper.domain.v1.ReadOwnDomainResponse
-	9,  // 31: innkeeper.domain.v1.OwnDomainService.LeadOwnDomain:output_type -> innkeeper.domain.v1.LeadOwnDomainResponse
-	11, // 32: innkeeper.domain.v1.OwnDomainService.ChangeOwnHolder:output_type -> innkeeper.domain.v1.ChangeOwnHolderResponse
-	13, // 33: innkeeper.domain.v1.OwnDomainService.RemindOwnHolder:output_type -> innkeeper.domain.v1.RemindOwnHolderResponse
-	15, // 34: innkeeper.domain.v1.OwnDomainService.LockOwnDomain:output_type -> innkeeper.domain.v1.LockOwnDomainResponse
-	17, // 35: innkeeper.domain.v1.OwnDomainService.ReadMovingCode:output_type -> innkeeper.domain.v1.ReadMovingCodeResponse
-	29, // [29:36] is the sub-list for method output_type
-	22, // [22:29] is the sub-list for method input_type
-	22, // [22:22] is the sub-list for extension type_name
-	22, // [22:22] is the sub-list for extension extendee
-	0,  // [0:22] is the sub-list for field type_name
+	20, // 13: innkeeper.domain.v1.OwnDomain.renewal:type_name -> innkeeper.domain.v1.DomainRenewal
+	18, // 14: innkeeper.domain.v1.OwnDomain.contract_ends_on:type_name -> google.protobuf.Timestamp
+	18, // 15: innkeeper.domain.v1.OwnDomain.pay_by:type_name -> google.protobuf.Timestamp
+	3,  // 16: innkeeper.domain.v1.ListOwnDomainsResponse.domains:type_name -> innkeeper.domain.v1.OwnDomain
+	3,  // 17: innkeeper.domain.v1.ReadOwnDomainResponse.domain:type_name -> innkeeper.domain.v1.OwnDomain
+	21, // 18: innkeeper.domain.v1.ReadOwnDomainResponse.holder:type_name -> innkeeper.domain.v1.Holder
+	22, // 19: innkeeper.domain.v1.ReadOwnDomainResponse.asks:type_name -> innkeeper.domain.v1.DomainQuestion
+	3,  // 20: innkeeper.domain.v1.LeadOwnDomainResponse.domain:type_name -> innkeeper.domain.v1.OwnDomain
+	21, // 21: innkeeper.domain.v1.ChangeOwnHolderRequest.holder:type_name -> innkeeper.domain.v1.Holder
+	3,  // 22: innkeeper.domain.v1.ChangeOwnHolderResponse.domain:type_name -> innkeeper.domain.v1.OwnDomain
+	3,  // 23: innkeeper.domain.v1.LockOwnDomainResponse.domain:type_name -> innkeeper.domain.v1.OwnDomain
+	3,  // 24: innkeeper.domain.v1.ReadMovingCodeResponse.domain:type_name -> innkeeper.domain.v1.OwnDomain
+	4,  // 25: innkeeper.domain.v1.OwnDomainService.ListOwnDomains:input_type -> innkeeper.domain.v1.ListOwnDomainsRequest
+	6,  // 26: innkeeper.domain.v1.OwnDomainService.ReadOwnDomain:input_type -> innkeeper.domain.v1.ReadOwnDomainRequest
+	8,  // 27: innkeeper.domain.v1.OwnDomainService.LeadOwnDomain:input_type -> innkeeper.domain.v1.LeadOwnDomainRequest
+	10, // 28: innkeeper.domain.v1.OwnDomainService.ChangeOwnHolder:input_type -> innkeeper.domain.v1.ChangeOwnHolderRequest
+	12, // 29: innkeeper.domain.v1.OwnDomainService.RemindOwnHolder:input_type -> innkeeper.domain.v1.RemindOwnHolderRequest
+	14, // 30: innkeeper.domain.v1.OwnDomainService.LockOwnDomain:input_type -> innkeeper.domain.v1.LockOwnDomainRequest
+	16, // 31: innkeeper.domain.v1.OwnDomainService.ReadMovingCode:input_type -> innkeeper.domain.v1.ReadMovingCodeRequest
+	5,  // 32: innkeeper.domain.v1.OwnDomainService.ListOwnDomains:output_type -> innkeeper.domain.v1.ListOwnDomainsResponse
+	7,  // 33: innkeeper.domain.v1.OwnDomainService.ReadOwnDomain:output_type -> innkeeper.domain.v1.ReadOwnDomainResponse
+	9,  // 34: innkeeper.domain.v1.OwnDomainService.LeadOwnDomain:output_type -> innkeeper.domain.v1.LeadOwnDomainResponse
+	11, // 35: innkeeper.domain.v1.OwnDomainService.ChangeOwnHolder:output_type -> innkeeper.domain.v1.ChangeOwnHolderResponse
+	13, // 36: innkeeper.domain.v1.OwnDomainService.RemindOwnHolder:output_type -> innkeeper.domain.v1.RemindOwnHolderResponse
+	15, // 37: innkeeper.domain.v1.OwnDomainService.LockOwnDomain:output_type -> innkeeper.domain.v1.LockOwnDomainResponse
+	17, // 38: innkeeper.domain.v1.OwnDomainService.ReadMovingCode:output_type -> innkeeper.domain.v1.ReadMovingCodeResponse
+	32, // [32:39] is the sub-list for method output_type
+	25, // [25:32] is the sub-list for method input_type
+	25, // [25:25] is the sub-list for extension type_name
+	25, // [25:25] is the sub-list for extension extendee
+	0,  // [0:25] is the sub-list for field type_name
 }
 
 func init() { file_innkeeper_domain_v1_own_proto_init() }

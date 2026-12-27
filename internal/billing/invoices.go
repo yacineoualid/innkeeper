@@ -296,9 +296,27 @@ func partiesOf(d sales.Deal) *billingv1.Parties {
 	return out
 }
 
-// issue gives a paper its number, its day, and all that it says of both sides. A bill is to
-// be paid in the days that the host gives, and not before a day, if there is one.
-func issue(ctx context.Context, q *db.Queries, id uuid.UUID, kind string, deal sales.Deal, parties *billingv1.Parties, home homeTax, notBefore *time.Time, now time.Time) (db.Invoice, error) {
+// paidBy says when a bill is to be paid, if not just in the days that the host gives: not before a
+// day, or by one, as then a registrar has to know whether a domain goes on. The second counts.
+type paidBy struct{ notBefore, by *time.Time }
+
+// due is the last day on which a bill of today is to be paid.
+func (p paidBy) due(today time.Time, days int) time.Time {
+	due := today.AddDate(0, 0, days)
+	switch {
+	case p.by != nil:
+		if soonest := today.AddDate(0, 0, min(days, leastDue)); p.by.Before(soonest) {
+			return soonest
+		}
+		return *p.by
+	case p.notBefore != nil && p.notBefore.After(due):
+		return *p.notBefore
+	}
+	return due
+}
+
+// issue gives a paper its number, its day, and all that it says of both sides.
+func issue(ctx context.Context, q *db.Queries, id uuid.UUID, kind string, deal sales.Deal, parties *billingv1.Parties, home homeTax, when paidBy, now time.Time) (db.Invoice, error) {
 	set, err := readSettings(ctx, q, deal.Seller, now)
 	if err != nil {
 		return db.Invoice{}, err
@@ -322,10 +340,7 @@ func issue(ctx context.Context, q *db.Queries, id uuid.UUID, kind string, deal s
 	}
 	if kind == kindInvoice {
 		// The whole of the last day is theirs.
-		due := today.AddDate(0, 0, int(set.dueDays))
-		if notBefore != nil && notBefore.After(due) {
-			due = *notBefore
-		}
+		due := when.due(today, int(set.dueDays))
 		until := time.Date(due.Year(), due.Month(), due.Day()+1, 0, 0, 0, 0, zone).Add(-time.Second)
 		p.DueOn, p.DueAt, p.Reference = &due, &until, reference(number)
 	}
@@ -382,7 +397,7 @@ func (s *Service) IssueInvoice(ctx context.Context, req *billingv1.IssueInvoiceR
 		if err := draft(ctx, q, customer, id); err != nil {
 			return err
 		}
-		i, hash, err := s.issueDraft(ctx, tx, q, customer, id, nil, &by.User)
+		i, hash, err := s.issueDraft(ctx, tx, q, customer, id, paidBy{}, &by.User)
 		if err != nil {
 			return err
 		}
@@ -402,7 +417,7 @@ func (s *Service) IssueInvoice(ctx context.Context, req *billingv1.IssueInvoiceR
 
 // issueDraft issues a draft of a customer who is held, and returns the hash of its paper.
 // The tax is worked out anew, for the day on which it is issued.
-func (s *Service) issueDraft(ctx context.Context, tx pgx.Tx, q *db.Queries, customer, id uuid.UUID, notBefore *time.Time, by *uuid.UUID) (db.Invoice, string, error) {
+func (s *Service) issueDraft(ctx context.Context, tx pgx.Tx, q *db.Queries, customer, id uuid.UUID, when paidBy, by *uuid.UUID) (db.Invoice, string, error) {
 	now := s.now()
 	deal, set, today, err := readDeal(ctx, q, customer, now)
 	if err != nil {
@@ -438,7 +453,7 @@ func (s *Service) issueDraft(ctx context.Context, tx pgx.Tx, q *db.Queries, cust
 	if err := put(ctx, q, id, t, nil); err != nil {
 		return db.Invoice{}, "", err
 	}
-	i, err := issue(ctx, q, id, kindInvoice, deal, partiesOf(deal), home, notBefore, now)
+	i, err := issue(ctx, q, id, kindInvoice, deal, partiesOf(deal), home, when, now)
 	if err != nil {
 		return db.Invoice{}, "", err
 	}

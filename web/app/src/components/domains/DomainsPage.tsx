@@ -65,12 +65,6 @@ function Others({
       }
     >
       <div className="flex flex-col gap-4 text-sm">
-        {none && (
-          <p className="text-fg-muted">
-            Your customers find and order domains in their panel. Being built: the same in the shop,
-            together with the hosting.
-          </p>
-        )}
         {!canManage && none && <p>No registrar is connected.</p>}
         {canManage && !chosen && (
           <ul aria-label="Registrars" className="flex flex-col divide-y divide-line">
@@ -196,6 +190,10 @@ function Connected({ registrar: r, canManage }: { registrar: Registrar; canManag
       setBusy("");
     }
   }
+  const short =
+    !!r.renewsFor &&
+    r.renewsFor.currency === r.balance?.currency &&
+    r.renewsFor.units > r.balance.units;
   return (
     <Card title={info.name}>
       <div className="flex flex-col gap-4 text-sm">
@@ -234,7 +232,27 @@ function Connected({ registrar: r, canManage }: { registrar: Registrar; canManag
               <span className="text-fg-muted">, as of {formatTime(r.checkedAt)}</span>
             )}
           </dd>
+          {r.renews > 0 && (
+            <>
+              <dt className="text-fg-muted">To renew within 30 days</dt>
+              <dd>
+                {r.renews === 1 ? "1 domain" : `${r.renews} domains`}
+                {r.renewsFor && (
+                  <>
+                    {" for "}
+                    <span className="tabular-nums">{moneyText(r.renewsFor)}</span>
+                  </>
+                )}
+              </dd>
+            </>
+          )}
         </dl>
+        {short && (
+          <Notice tone="warning" title={`Put money into your account at ${info.name}`}>
+            It does not reach for the domains that have to be renewed soon. What cannot be renewed
+            stops working.
+          </Notice>
+        )}
         {error && <Notice tone="danger">{error}</Notice>}
         {canManage && !open && (
           <div className="flex flex-wrap gap-2">

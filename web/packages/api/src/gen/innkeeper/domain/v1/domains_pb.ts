@@ -17,7 +17,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file innkeeper/domain/v1/domains.proto.
  */
 export const file_innkeeper_domain_v1_domains: GenFile = /*@__PURE__*/
-  fileDesc("CiFpbm5rZWVwZXIvZG9tYWluL3YxL2RvbWFpbnMucHJvdG8SE2lubmtlZXBlci5kb21haW4udjEirgQKClNvbGREb21haW4SCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIzCgVzdGF0ZRgDIAEoDjIkLmlubmtlZXBlci5kb21haW4udjEuU29sZERvbWFpblN0YXRlEhMKC2N1c3RvbWVyX2lkGAQgASgJEhUKDWN1c3RvbWVyX25hbWUYBSABKAkSEgoKcHJvamVjdF9pZBgGIAEoCRIUCgxwcm9qZWN0X25hbWUYByABKAkSFAoMbmFtZV9zZXJ2ZXJzGAggAygJEjUKCXJlZ2lzdHJhchgJIAEoDjIiLmlubmtlZXBlci5kb21haW4udjEuUmVnaXN0cmFyS2luZBINCgV0cmlhbBgKIAEoCBIuCgpvcmRlcmVkX2F0GAsgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIxCg1yZWdpc3RlcmVkX2F0GAwgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIrCgdlbmRzX2F0GA0gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIPCgdwcm9ibGVtGA4gASgJEg0KBXN0dWNrGA8gASgIEisKA2tleRgQIAEoDjIeLmlubmtlZXBlci5kb21haW4udjEuRG9tYWluS2V5EiwKCHByb29mX2J5GBEgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIUCgxob2xkZXJfZW1haWwYEiABKAkiGAoWTGlzdFNvbGREb21haW5zUmVxdWVzdCJLChdMaXN0U29sZERvbWFpbnNSZXNwb25zZRIwCgdkb21haW5zGAEgAygLMh8uaW5ua2VlcGVyLmRvbWFpbi52MS5Tb2xkRG9tYWluIioKFlJldHJ5U29sZERvbWFpblJlcXVlc3QSEAoCaWQYASABKAlCBJj0GAwiGQoXUmV0cnlTb2xkRG9tYWluUmVzcG9uc2UiKwoXR2l2ZVVwU29sZERvbWFpblJlcXVlc3QSEAoCaWQYASABKAlCBJj0GAwiGgoYR2l2ZVVwU29sZERvbWFpblJlc3BvbnNlKscBCg9Tb2xkRG9tYWluU3RhdGUSIQodU09MRF9ET01BSU5fU1RBVEVfVU5TUEVDSUZJRUQQABIdChlTT0xEX0RPTUFJTl9TVEFURV9PUkRFUkVEEAESGwoXU09MRF9ET01BSU5fU1RBVEVfQVNLRUQQAhIcChhTT0xEX0RPTUFJTl9TVEFURV9BQ1RJVkUQAxIaChZTT0xEX0RPTUFJTl9TVEFURV9MT1NUEAQSGwoXU09MRF9ET01BSU5fU1RBVEVfRU5ERUQQBSqBAQoJRG9tYWluS2V5EhoKFkRPTUFJTl9LRVlfVU5TUEVDSUZJRUQQABISCg5ET01BSU5fS0VZX0RVRRABEhQKEERPTUFJTl9LRVlfVEhFUkUQAhIWChJET01BSU5fS0VZX1JFRlVTRUQQAxIWChJET01BSU5fS0VZX0xFQVZJTkcQBDKYAwoRU29sZERvbWFpblNlcnZpY2USfwoPTGlzdFNvbGREb21haW5zEisuaW5ua2VlcGVyLmRvbWFpbi52MS5MaXN0U29sZERvbWFpbnNSZXF1ZXN0GiwuaW5ua2VlcGVyLmRvbWFpbi52MS5MaXN0U29sZERvbWFpbnNSZXNwb25zZSIRkAIB0vMYCnNhbGVzLnJlYWQSfgoPUmV0cnlTb2xkRG9tYWluEisuaW5ua2VlcGVyLmRvbWFpbi52MS5SZXRyeVNvbGREb21haW5SZXF1ZXN0GiwuaW5ua2VlcGVyLmRvbWFpbi52MS5SZXRyeVNvbGREb21haW5SZXNwb25zZSIQ0vMYDHNhbGVzLm1hbmFnZRKBAQoQR2l2ZVVwU29sZERvbWFpbhIsLmlubmtlZXBlci5kb21haW4udjEuR2l2ZVVwU29sZERvbWFpblJlcXVlc3QaLS5pbm5rZWVwZXIuZG9tYWluLnYxLkdpdmVVcFNvbGREb21haW5SZXNwb25zZSIQ0vMYDHNhbGVzLm1hbmFnZULcAQoXY29tLmlubmtlZXBlci5kb21haW4udjFCDERvbWFpbnNQcm90b1ABWkVnaXRodWIuY29tL3lhY2luZW91YWxpZC9pbm5rZWVwZXIvZ2VuL2dvL2lubmtlZXBlci9kb21haW4vdjE7ZG9tYWludjGiAgNJRFiqAhNJbm5rZWVwZXIuRG9tYWluLlYxygITSW5ua2VlcGVyXERvbWFpblxWMeICH0lubmtlZXBlclxEb21haW5cVjFcR1BCTWV0YWRhdGHqAhVJbm5rZWVwZXI6OkRvbWFpbjo6VjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_innkeeper_domain_v1_registrars, file_innkeeper_options_v1_options]);
+  fileDesc("CiFpbm5rZWVwZXIvZG9tYWluL3YxL2RvbWFpbnMucHJvdG8SE2lubmtlZXBlci5kb21haW4udjEivAUKClNvbGREb21haW4SCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIzCgVzdGF0ZRgDIAEoDjIkLmlubmtlZXBlci5kb21haW4udjEuU29sZERvbWFpblN0YXRlEhMKC2N1c3RvbWVyX2lkGAQgASgJEhUKDWN1c3RvbWVyX25hbWUYBSABKAkSEgoKcHJvamVjdF9pZBgGIAEoCRIUCgxwcm9qZWN0X25hbWUYByABKAkSFAoMbmFtZV9zZXJ2ZXJzGAggAygJEjUKCXJlZ2lzdHJhchgJIAEoDjIiLmlubmtlZXBlci5kb21haW4udjEuUmVnaXN0cmFyS2luZBINCgV0cmlhbBgKIAEoCBIuCgpvcmRlcmVkX2F0GAsgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIxCg1yZWdpc3RlcmVkX2F0GAwgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIrCgdlbmRzX2F0GA0gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIPCgdwcm9ibGVtGA4gASgJEg0KBXN0dWNrGA8gASgIEisKA2tleRgQIAEoDjIeLmlubmtlZXBlci5kb21haW4udjEuRG9tYWluS2V5EiwKCHByb29mX2J5GBEgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIUCgxob2xkZXJfZW1haWwYEiABKAkSMwoHcmVuZXdhbBgTIAEoDjIiLmlubmtlZXBlci5kb21haW4udjEuRG9tYWluUmVuZXdhbBIPCgdiaWxsX2lkGBQgASgJEhMKC2JpbGxfbnVtYmVyGBUgASgJEjEKBm5vdGljZRgWIAEoDjIhLmlubmtlZXBlci5kb21haW4udjEuRG9tYWluTm90aWNlIhgKFkxpc3RTb2xkRG9tYWluc1JlcXVlc3QiYQoXTGlzdFNvbGREb21haW5zUmVzcG9uc2USMAoHZG9tYWlucxgBIAMoCzIfLmlubmtlZXBlci5kb21haW4udjEuU29sZERvbWFpbhIUCgxyZW5ld191bnBhaWQYAiABKAgiKgoWUmV0cnlTb2xkRG9tYWluUmVxdWVzdBIQCgJpZBgBIAEoCUIEmPQYDCIZChdSZXRyeVNvbGREb21haW5SZXNwb25zZSIqChZSZW5ld1NvbGREb21haW5SZXF1ZXN0EhAKAmlkGAEgASgJQgSY9BgMIhkKF1JlbmV3U29sZERvbWFpblJlc3BvbnNlIikKFVNlZW5Tb2xkRG9tYWluUmVxdWVzdBIQCgJpZBgBIAEoCUIEmPQYDCIYChZTZWVuU29sZERvbWFpblJlc3BvbnNlIjAKGFNhdmVEb21haW5SZW5ld2FsUmVxdWVzdBIUCgxyZW5ld191bnBhaWQYASABKAgiGwoZU2F2ZURvbWFpblJlbmV3YWxSZXNwb25zZSIrChdHaXZlVXBTb2xkRG9tYWluUmVxdWVzdBIQCgJpZBgBIAEoCUIEmPQYDCIaChhHaXZlVXBTb2xkRG9tYWluUmVzcG9uc2UqxwEKD1NvbGREb21haW5TdGF0ZRIhCh1TT0xEX0RPTUFJTl9TVEFURV9VTlNQRUNJRklFRBAAEh0KGVNPTERfRE9NQUlOX1NUQVRFX09SREVSRUQQARIbChdTT0xEX0RPTUFJTl9TVEFURV9BU0tFRBACEhwKGFNPTERfRE9NQUlOX1NUQVRFX0FDVElWRRADEhoKFlNPTERfRE9NQUlOX1NUQVRFX0xPU1QQBBIbChdTT0xEX0RPTUFJTl9TVEFURV9FTkRFRBAFKoEBCglEb21haW5LZXkSGgoWRE9NQUlOX0tFWV9VTlNQRUNJRklFRBAAEhIKDkRPTUFJTl9LRVlfRFVFEAESFAoQRE9NQUlOX0tFWV9USEVSRRACEhYKEkRPTUFJTl9LRVlfUkVGVVNFRBADEhYKEkRPTUFJTl9LRVlfTEVBVklORxAEKpoBCg1Eb21haW5SZW5ld2FsEh4KGkRPTUFJTl9SRU5FV0FMX1VOU1BFQ0lGSUVEEAASGQoVRE9NQUlOX1JFTkVXQUxfUkVORVdTEAESGgoWRE9NQUlOX1JFTkVXQUxfVFJVU1RFRBACEhkKFURPTUFJTl9SRU5FV0FMX1VOUEFJRBADEhcKE0RPTUFJTl9SRU5FV0FMX0VORFMQBCqEAQoMRG9tYWluTm90aWNlEh0KGURPTUFJTl9OT1RJQ0VfVU5TUEVDSUZJRUQQABIZChVET01BSU5fTk9USUNFX1JFTkVXRUQQARIZChVET01BSU5fTk9USUNFX1NIT1JURVIQAhIfChtET01BSU5fTk9USUNFX1JFTkVXU19JVFNFTEYQAzKcBgoRU29sZERvbWFpblNlcnZpY2USfwoPTGlzdFNvbGREb21haW5zEisuaW5ua2VlcGVyLmRvbWFpbi52MS5MaXN0U29sZERvbWFpbnNSZXF1ZXN0GiwuaW5ua2VlcGVyLmRvbWFpbi52MS5MaXN0U29sZERvbWFpbnNSZXNwb25zZSIRkAIB0vMYCnNhbGVzLnJlYWQSfgoPUmV0cnlTb2xkRG9tYWluEisuaW5ua2VlcGVyLmRvbWFpbi52MS5SZXRyeVNvbGREb21haW5SZXF1ZXN0GiwuaW5ua2VlcGVyLmRvbWFpbi52MS5SZXRyeVNvbGREb21haW5SZXNwb25zZSIQ0vMYDHNhbGVzLm1hbmFnZRJ+Cg9SZW5ld1NvbGREb21haW4SKy5pbm5rZWVwZXIuZG9tYWluLnYxLlJlbmV3U29sZERvbWFpblJlcXVlc3QaLC5pbm5rZWVwZXIuZG9tYWluLnYxLlJlbmV3U29sZERvbWFpblJlc3BvbnNlIhDS8xgMc2FsZXMubWFuYWdlEnsKDlNlZW5Tb2xkRG9tYWluEiouaW5ua2VlcGVyLmRvbWFpbi52MS5TZWVuU29sZERvbWFpblJlcXVlc3QaKy5pbm5rZWVwZXIuZG9tYWluLnYxLlNlZW5Tb2xkRG9tYWluUmVzcG9uc2UiENLzGAxzYWxlcy5tYW5hZ2UShAEKEVNhdmVEb21haW5SZW5ld2FsEi0uaW5ua2VlcGVyLmRvbWFpbi52MS5TYXZlRG9tYWluUmVuZXdhbFJlcXVlc3QaLi5pbm5rZWVwZXIuZG9tYWluLnYxLlNhdmVEb21haW5SZW5ld2FsUmVzcG9uc2UiENLzGAxzYWxlcy5tYW5hZ2USgQEKEEdpdmVVcFNvbGREb21haW4SLC5pbm5rZWVwZXIuZG9tYWluLnYxLkdpdmVVcFNvbGREb21haW5SZXF1ZXN0Gi0uaW5ua2VlcGVyLmRvbWFpbi52MS5HaXZlVXBTb2xkRG9tYWluUmVzcG9uc2UiENLzGAxzYWxlcy5tYW5hZ2VC3AEKF2NvbS5pbm5rZWVwZXIuZG9tYWluLnYxQgxEb21haW5zUHJvdG9QAVpFZ2l0aHViLmNvbS95YWNpbmVvdWFsaWQvaW5ua2VlcGVyL2dlbi9nby9pbm5rZWVwZXIvZG9tYWluL3YxO2RvbWFpbnYxogIDSURYqgITSW5ua2VlcGVyLkRvbWFpbi5WMcoCE0lubmtlZXBlclxEb21haW5cVjHiAh9Jbm5rZWVwZXJcRG9tYWluXFYxXEdQQk1ldGFkYXRh6gIVSW5ua2VlcGVyOjpEb21haW46OlYxYgZwcm90bzM", [file_google_protobuf_timestamp, file_innkeeper_domain_v1_registrars, file_innkeeper_options_v1_options]);
 
 /**
  * SoldDomain is one that a customer has, or ordered.
@@ -127,6 +127,28 @@ export type SoldDomain = Message<"innkeeper.domain.v1.SoldDomain"> & {
    * @generated from field: string holder_email = 18;
    */
   holderEmail: string;
+
+  /**
+   * @generated from field: innkeeper.domain.v1.DomainRenewal renewal = 19;
+   */
+  renewal: DomainRenewal;
+
+  /**
+   * The bill for it that is not paid. Empty for none.
+   *
+   * @generated from field: string bill_id = 20;
+   */
+  billId: string;
+
+  /**
+   * @generated from field: string bill_number = 21;
+   */
+  billNumber: string;
+
+  /**
+   * @generated from field: innkeeper.domain.v1.DomainNotice notice = 22;
+   */
+  notice: DomainNotice;
 };
 
 /**
@@ -159,6 +181,13 @@ export type ListSoldDomainsResponse = Message<"innkeeper.domain.v1.ListSoldDomai
    * @generated from field: repeated innkeeper.domain.v1.SoldDomain domains = 1;
    */
   domains: SoldDomain[];
+
+  /**
+   * Domains that nobody has paid are renewed all the same, for customers who owe nothing else.
+   *
+   * @generated from field: bool renew_unpaid = 2;
+   */
+  renewUnpaid: boolean;
 };
 
 /**
@@ -199,6 +228,96 @@ export const RetrySoldDomainResponseSchema: GenMessage<RetrySoldDomainResponse> 
   messageDesc(file_innkeeper_domain_v1_domains, 4);
 
 /**
+ * @generated from message innkeeper.domain.v1.RenewSoldDomainRequest
+ */
+export type RenewSoldDomainRequest = Message<"innkeeper.domain.v1.RenewSoldDomainRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+};
+
+/**
+ * Describes the message innkeeper.domain.v1.RenewSoldDomainRequest.
+ * Use `create(RenewSoldDomainRequestSchema)` to create a new message.
+ */
+export const RenewSoldDomainRequestSchema: GenMessage<RenewSoldDomainRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_domain_v1_domains, 5);
+
+/**
+ * @generated from message innkeeper.domain.v1.RenewSoldDomainResponse
+ */
+export type RenewSoldDomainResponse = Message<"innkeeper.domain.v1.RenewSoldDomainResponse"> & {
+};
+
+/**
+ * Describes the message innkeeper.domain.v1.RenewSoldDomainResponse.
+ * Use `create(RenewSoldDomainResponseSchema)` to create a new message.
+ */
+export const RenewSoldDomainResponseSchema: GenMessage<RenewSoldDomainResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_domain_v1_domains, 6);
+
+/**
+ * @generated from message innkeeper.domain.v1.SeenSoldDomainRequest
+ */
+export type SeenSoldDomainRequest = Message<"innkeeper.domain.v1.SeenSoldDomainRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+};
+
+/**
+ * Describes the message innkeeper.domain.v1.SeenSoldDomainRequest.
+ * Use `create(SeenSoldDomainRequestSchema)` to create a new message.
+ */
+export const SeenSoldDomainRequestSchema: GenMessage<SeenSoldDomainRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_domain_v1_domains, 7);
+
+/**
+ * @generated from message innkeeper.domain.v1.SeenSoldDomainResponse
+ */
+export type SeenSoldDomainResponse = Message<"innkeeper.domain.v1.SeenSoldDomainResponse"> & {
+};
+
+/**
+ * Describes the message innkeeper.domain.v1.SeenSoldDomainResponse.
+ * Use `create(SeenSoldDomainResponseSchema)` to create a new message.
+ */
+export const SeenSoldDomainResponseSchema: GenMessage<SeenSoldDomainResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_domain_v1_domains, 8);
+
+/**
+ * @generated from message innkeeper.domain.v1.SaveDomainRenewalRequest
+ */
+export type SaveDomainRenewalRequest = Message<"innkeeper.domain.v1.SaveDomainRenewalRequest"> & {
+  /**
+   * @generated from field: bool renew_unpaid = 1;
+   */
+  renewUnpaid: boolean;
+};
+
+/**
+ * Describes the message innkeeper.domain.v1.SaveDomainRenewalRequest.
+ * Use `create(SaveDomainRenewalRequestSchema)` to create a new message.
+ */
+export const SaveDomainRenewalRequestSchema: GenMessage<SaveDomainRenewalRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_domain_v1_domains, 9);
+
+/**
+ * @generated from message innkeeper.domain.v1.SaveDomainRenewalResponse
+ */
+export type SaveDomainRenewalResponse = Message<"innkeeper.domain.v1.SaveDomainRenewalResponse"> & {
+};
+
+/**
+ * Describes the message innkeeper.domain.v1.SaveDomainRenewalResponse.
+ * Use `create(SaveDomainRenewalResponseSchema)` to create a new message.
+ */
+export const SaveDomainRenewalResponseSchema: GenMessage<SaveDomainRenewalResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_domain_v1_domains, 10);
+
+/**
  * @generated from message innkeeper.domain.v1.GiveUpSoldDomainRequest
  */
 export type GiveUpSoldDomainRequest = Message<"innkeeper.domain.v1.GiveUpSoldDomainRequest"> & {
@@ -213,7 +332,7 @@ export type GiveUpSoldDomainRequest = Message<"innkeeper.domain.v1.GiveUpSoldDom
  * Use `create(GiveUpSoldDomainRequestSchema)` to create a new message.
  */
 export const GiveUpSoldDomainRequestSchema: GenMessage<GiveUpSoldDomainRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_domain_v1_domains, 5);
+  messageDesc(file_innkeeper_domain_v1_domains, 11);
 
 /**
  * @generated from message innkeeper.domain.v1.GiveUpSoldDomainResponse
@@ -226,7 +345,7 @@ export type GiveUpSoldDomainResponse = Message<"innkeeper.domain.v1.GiveUpSoldDo
  * Use `create(GiveUpSoldDomainResponseSchema)` to create a new message.
  */
 export const GiveUpSoldDomainResponseSchema: GenMessage<GiveUpSoldDomainResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_domain_v1_domains, 6);
+  messageDesc(file_innkeeper_domain_v1_domains, 12);
 
 /**
  * SoldDomainState is how it is with a domain.
@@ -324,6 +443,94 @@ export const DomainKeySchema: GenEnum<DomainKey> = /*@__PURE__*/
   enumDesc(file_innkeeper_domain_v1_domains, 1);
 
 /**
+ * DomainRenewal is whether a domain is renewed for the next year.
+ *
+ * @generated from enum innkeeper.domain.v1.DomainRenewal
+ */
+export enum DomainRenewal {
+  /**
+   * It is not registered, or the registrar does not say until when.
+   *
+   * @generated from enum value: DOMAIN_RENEWAL_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * Its contract goes on. It is renewed once the next year is paid.
+   *
+   * @generated from enum value: DOMAIN_RENEWAL_RENEWS = 1;
+   */
+  RENEWS = 1,
+
+  /**
+   * The bill for the next year is there, and not paid. It is renewed all the same at the end.
+   *
+   * @generated from enum value: DOMAIN_RENEWAL_TRUSTED = 2;
+   */
+  TRUSTED = 2,
+
+  /**
+   * The next year is not paid, and so it is not renewed: the customer owes something else, too, or the
+   * host does not want that.
+   *
+   * @generated from enum value: DOMAIN_RENEWAL_UNPAID = 3;
+   */
+  UNPAID = 3,
+
+  /**
+   * Its contract has ended, or ends before the next year.
+   *
+   * @generated from enum value: DOMAIN_RENEWAL_ENDS = 4;
+   */
+  ENDS = 4,
+}
+
+/**
+ * Describes the enum innkeeper.domain.v1.DomainRenewal.
+ */
+export const DomainRenewalSchema: GenEnum<DomainRenewal> = /*@__PURE__*/
+  enumDesc(file_innkeeper_domain_v1_domains, 2);
+
+/**
+ * DomainNotice is something that Innkeeper noticed at the registrar, and did not do itself.
+ *
+ * @generated from enum innkeeper.domain.v1.DomainNotice
+ */
+export enum DomainNotice {
+  /**
+   * @generated from enum value: DOMAIN_NOTICE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * It lasts longer than before: somebody renewed it there.
+   *
+   * @generated from enum value: DOMAIN_NOTICE_RENEWED = 1;
+   */
+  RENEWED = 1,
+
+  /**
+   * It lasts shorter than before.
+   *
+   * @generated from enum value: DOMAIN_NOTICE_SHORTER = 2;
+   */
+  SHORTER = 2,
+
+  /**
+   * The registrar renews it by itself, whoever pays.
+   *
+   * @generated from enum value: DOMAIN_NOTICE_RENEWS_ITSELF = 3;
+   */
+  RENEWS_ITSELF = 3,
+}
+
+/**
+ * Describes the enum innkeeper.domain.v1.DomainNotice.
+ */
+export const DomainNoticeSchema: GenEnum<DomainNotice> = /*@__PURE__*/
+  enumDesc(file_innkeeper_domain_v1_domains, 3);
+
+/**
  * SoldDomainService is the staff's list of the domains that were sold (ADR-0053).
  *
  * @generated from service innkeeper.domain.v1.SoldDomainService
@@ -349,6 +556,38 @@ export const SoldDomainService: GenService<{
     methodKind: "unary";
     input: typeof RetrySoldDomainRequestSchema;
     output: typeof RetrySoldDomainResponseSchema;
+  },
+  /**
+   * RenewSoldDomain has a domain renewed for a year at once, whether that is paid or not. That costs the
+   * host money, and nobody can take it back. FailedPrecondition if its contract ends, or if it is
+   * renewed already.
+   *
+   * @generated from rpc innkeeper.domain.v1.SoldDomainService.RenewSoldDomain
+   */
+  renewSoldDomain: {
+    methodKind: "unary";
+    input: typeof RenewSoldDomainRequestSchema;
+    output: typeof RenewSoldDomainResponseSchema;
+  },
+  /**
+   * SeenSoldDomain takes away what Innkeeper noticed of a domain: somebody has looked at it.
+   *
+   * @generated from rpc innkeeper.domain.v1.SoldDomainService.SeenSoldDomain
+   */
+  seenSoldDomain: {
+    methodKind: "unary";
+    input: typeof SeenSoldDomainRequestSchema;
+    output: typeof SeenSoldDomainResponseSchema;
+  },
+  /**
+   * SaveDomainRenewal says what happens to domains that nobody has paid when they have to be renewed.
+   *
+   * @generated from rpc innkeeper.domain.v1.SoldDomainService.SaveDomainRenewal
+   */
+  saveDomainRenewal: {
+    methodKind: "unary";
+    input: typeof SaveDomainRenewalRequestSchema;
+    output: typeof SaveDomainRenewalResponseSchema;
   },
   /**
    * GiveUpSoldDomain ends the order of a domain that is not registered. The money for it goes back, and

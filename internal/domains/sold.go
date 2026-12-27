@@ -48,7 +48,7 @@ func moment(t *time.Time) *timestamppb.Timestamp {
 	return timestamppb.New(*t)
 }
 
-func domainMessage(r db.ListDomainsRow) *domainv1.SoldDomain {
+func domainMessage(r db.ListDomainsRow, c db.ContractsOfDomainsRow, unpaid bool, now time.Time) *domainv1.SoldDomain {
 	d := r.Domain
 	m := &domainv1.SoldDomain{
 		Id: d.ID.String(), Name: d.Name, State: domainStates[d.State], CustomerId: d.CustomerID.String(), CustomerName: r.CustomerName, ProjectName: r.ProjectName, NameServers: d.NameServers,
@@ -61,18 +61,35 @@ func domainMessage(r db.ListDomainsRow) *domainv1.SoldDomain {
 	if p := registrar.Proof(d.Proof); d.State == stateActive && (p == registrar.ProofOpen || p == registrar.ProofLate) {
 		m.ProofBy = moment(d.ProofBy)
 	}
+	if d.State == stateActive {
+		m.Notice = domainNotices[d.Noticed]
+	}
+	if c.ID == d.ID {
+		m.Renewal, _ = decide(c, unpaid, now)
+		if c.BillID != uuid.Nil {
+			m.BillId, m.BillNumber = c.BillID.String(), c.BillNumber
+		}
+	}
 	return m
 }
 
 // ListSoldDomains implements the SoldDomainService.
 func (s *Service) ListSoldDomains(ctx context.Context, _ *domainv1.ListSoldDomainsRequest) (*domainv1.ListSoldDomainsResponse, error) {
-	rows, err := s.store.Queries().ListDomains(ctx, s.now().Add(-lostFor))
+	q, now := s.store.Queries(), s.now()
+	rows, err := q.ListDomains(ctx, now.Add(-lostFor))
 	if err != nil {
 		return nil, s.fail(ctx, "list the domains", err)
 	}
+	contracts, _, err := s.contracts(ctx, q)
+	if err != nil {
+		return nil, s.fail(ctx, "read the contracts of domains", err)
+	}
 	out := &domainv1.ListSoldDomainsResponse{}
+	if out.RenewUnpaid, err = q.RenewUnpaidDomains(ctx); err != nil {
+		return nil, s.fail(ctx, "read what happens to domains that nobody paid", err)
+	}
 	for _, r := range rows {
-		out.Domains = append(out.Domains, domainMessage(r))
+		out.Domains = append(out.Domains, domainMessage(r, contracts[r.Domain.ID], out.GetRenewUnpaid(), now))
 	}
 	return out, nil
 }

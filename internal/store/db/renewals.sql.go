@@ -96,16 +96,24 @@ func (q *Queries) CloseShopAfterRestore(ctx context.Context) (int64, error) {
 }
 
 const customersToBill = `-- name: CustomersToBill :many
-SELECT s.customer_id FROM subscriptions s
-WHERE s.ended_at IS NULL AND s.billed_to IS NOT NULL AND (s.fresh OR s.billed_to < $1::date) AND (s.ends_on IS NULL OR s.billed_to < s.ends_on)
+SELECT s.customer_id FROM subscriptions s LEFT JOIN domains d ON d.subscription_id = s.id
+WHERE s.ended_at IS NULL AND s.billed_to IS NOT NULL AND (s.ends_on IS NULL OR s.billed_to < s.ends_on)
+    AND (s.fresh OR s.billed_to < $1::date
+        OR (d.ends_at AT TIME ZONE 'UTC')::date <= $2::date AND s.billed_to < (d.ends_at AT TIME ZONE 'UTC')::date + 60)
     AND EXISTS (SELECT 1 FROM product_prices c WHERE c.id = s.price_id AND (c.period <> 'once' OR s.fresh))
 GROUP BY s.customer_id ORDER BY min(s.billed_to), s.customer_id
 `
 
+type CustomersToBillParams struct {
+	Before        time.Time
+	DomainsBefore time.Time
+}
+
 // Those who have something whose next period begins on a day or before it, or that was never
-// billed, the longest waiting first.
-func (q *Queries) CustomersToBill(ctx context.Context, before time.Time) ([]uuid.UUID, error) {
-	rows, err := q.db.Query(ctx, customersToBill, before)
+// billed, the longest waiting first. A domain is billed by the day of its registrar, as long as
+// that is about the one on which its next period begins (see aheadOf).
+func (q *Queries) CustomersToBill(ctx context.Context, arg CustomersToBillParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, customersToBill, arg.Before, arg.DomainsBefore)
 	if err != nil {
 		return nil, err
 	}
@@ -208,6 +216,8 @@ SELECT s.id, s.customer_id, s.product_id, s.price_id, s.agreed_amount, s.agreed_
     coalesce(a.name, '')::text AS project_name, a.id AS project_id, a.subscription_id AS hosting_id,
     -- Another price that they agreed to, or were told of, for periods from a day on.
     r.starts_on AS rise_on, n.amount AS rise_amount, n.tax_included AS rise_tax_included,
+    -- By when the registrar of a domain has to know that it goes on.
+    d.ends_at AS domain_ends,
     -- Its project is suspended because a bill is not paid, or for a warning of a bank.
     EXISTS (SELECT 1 FROM suspensions u WHERE u.account_id = a.id AND u.kind IN ('unpaid', 'fraud'))::boolean AS unpaid,
     -- What they pay less.
@@ -239,6 +249,7 @@ type LivingSubscriptionsRow struct {
 	RiseOn          *time.Time
 	RiseAmount      pgtype.Int8
 	RiseTaxIncluded pgtype.Bool
+	DomainEnds      *time.Time
 	Unpaid          bool
 	Voucher         string
 	VoucherKind     string
@@ -308,6 +319,7 @@ func (q *Queries) LivingSubscriptions(ctx context.Context, customerID *uuid.UUID
 			&i.RiseOn,
 			&i.RiseAmount,
 			&i.RiseTaxIncluded,
+			&i.DomainEnds,
 			&i.Unpaid,
 			&i.Voucher,
 			&i.VoucherKind,

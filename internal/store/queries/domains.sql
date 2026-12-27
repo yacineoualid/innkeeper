@@ -100,7 +100,9 @@ UPDATE domains SET move_at = sqlc.narg('move_at') WHERE id = @id;
 
 -- name: DomainWaits :exec
 -- What keeps it, and when to go on.
-UPDATE domains SET state = @state, problem = @problem, stuck = @stuck, next_at = sqlc.narg('next_at') WHERE id = @id;
+-- Once one that is there has no problem any more, the staff hear of the next one.
+UPDATE domains SET state = @state, problem = @problem::text, stuck = @stuck, next_at = sqlc.narg('next_at'),
+    told_at = CASE WHEN ready_at IS NULL OR lead_since IS NOT NULL OR @problem::text <> '' THEN told_at END WHERE id = @id;
 
 -- name: DomainTold :exec
 UPDATE domains SET told_at = @now::timestamptz WHERE id = @id;
@@ -110,7 +112,86 @@ UPDATE domains SET state = 'active', registered_at = @now::timestamptz, problem 
 
 -- name: DomainLooked :exec
 -- What the registrar says of it.
-UPDATE domains SET ends_at = sqlc.narg('ends_at'), locked = @locked, lockable = @lockable, proof = @proof, proof_by = sqlc.narg('proof_by'), holder_email = @holder_email, looked_at = @now::timestamptz WHERE id = @id;
+UPDATE domains SET ends_at = sqlc.narg('ends_at'), locked = @locked, lockable = @lockable, proof = @proof, proof_by = sqlc.narg('proof_by'), holder_email = @holder_email, looked_at = @now::timestamptz,
+    noticed = @noticed, noticed_told_at = CASE WHEN noticed = @noticed THEN noticed_told_at END WHERE id = @id;
+
+-- name: DomainListed :exec
+-- What the registrar's list says of it, which is less.
+UPDATE domains SET ends_at = @ends_at::timestamptz, locked = @locked, noticed = @noticed, noticed_told_at = CASE WHEN noticed = @noticed THEN noticed_told_at END WHERE id = @id;
+
+-- name: DomainsAt :many
+-- The registered ones that are with an account.
+SELECT * FROM domains WHERE registrar_id = @registrar_id AND state = 'active' ORDER BY name;
+
+-- name: LookAtDomain :exec
+-- Its turn comes at once.
+UPDATE domains SET next_at = @now::timestamptz WHERE id = @id AND state = 'active' AND (next_at IS NULL OR next_at > @now);
+
+-- name: RegistrarListed :exec
+UPDATE registrars SET listed_at = @now::timestamptz WHERE id = @id;
+
+-- name: ContractsOfDomains :many
+-- How it is with the contracts of domains that are registered: of all of them, or of some. A domain is
+-- paid if that is for two months at least after the day by which its registrar has to know. The two
+-- are some days apart, and never so many.
+SELECT d.id, d.name, d.customer_id, d.registrar_id, d.ends_at::timestamptz AS ends_at, o.name AS customer_name, d.next_at, d.renew_anyway, d.warned_of,
+    s.ended_at AS contract_ended_at, s.ends_on AS contract_ends_on,
+    (s.ended_at IS NULL AND (s.ends_on IS NULL OR s.ends_on > (d.ends_at AT TIME ZONE 'UTC')::date + 60))::boolean AS goes_on,
+    coalesce(coalesce(u.period_from - 1, s.billed_to) > (d.ends_at AT TIME ZONE 'UTC')::date + 60, false)::boolean AS paid,
+    -- The first bill for it that is not paid.
+    coalesce(u.id, '00000000-0000-0000-0000-000000000000')::uuid AS bill_id, coalesce(u.number, '')::text AS bill_number, u.due_on,
+    -- The customer owes something else than the next year of this domain, and its time is over.
+    EXISTS (SELECT 1 FROM invoices i WHERE i.customer_id = d.customer_id AND i.kind = 'invoice' AND i.number IS NOT NULL AND i.due_on < @today::date
+        AND (SELECT coalesce(sum(l.amount), 0) FROM ledger_entries l WHERE l.invoice_id = i.id AND l.account = 'receivable') > 0
+        AND NOT EXISTS (SELECT 1 FROM invoice_lines l WHERE l.invoice_id = i.id AND l.subscription_id = s.id AND l.period_from > (d.ends_at AT TIME ZONE 'UTC')::date - 60))::boolean AS owes,
+    -- What a year costs at the registrar.
+    e.cost_currency, e.cost_renew
+FROM domains d JOIN subscriptions s ON s.id = d.subscription_id JOIN organizations o ON o.id = d.customer_id
+LEFT JOIN domain_endings e ON e.name = substr(d.name, strpos(d.name, '.') + 1) AND e.registrar_id = d.registrar_id
+LEFT JOIN LATERAL (
+    SELECT i.id, i.number, i.due_on, min(l.period_from) AS period_from FROM invoice_lines l JOIN invoices i ON i.id = l.invoice_id
+    WHERE l.subscription_id = s.id AND l.period_from IS NOT NULL AND i.kind = 'invoice' AND i.number IS NOT NULL
+        AND (SELECT coalesce(sum(r.amount), 0) FROM ledger_entries r WHERE r.invoice_id = i.id AND r.account = 'receivable') > 0
+    GROUP BY i.id ORDER BY min(l.period_from) LIMIT 1
+) u ON true
+WHERE d.state = 'active' AND d.ends_at IS NOT NULL AND (sqlc.narg('ids')::uuid[] IS NULL OR d.id = ANY (sqlc.narg('ids')::uuid[]))
+ORDER BY d.ends_at, d.name;
+
+-- name: AskedToRenew :exec
+-- NULL if nothing came of it for certain.
+UPDATE domains SET renew_from = sqlc.narg('renew_from'), renew_asked_at = @now::timestamptz WHERE id = @id;
+
+-- name: DomainRenewed :exec
+UPDATE domains SET renewed_from = @renewed_from::timestamptz, renew_anyway = NULL WHERE id = @id;
+
+-- name: RenewDomainAnyway :execrows
+UPDATE domains SET renew_anyway = ends_at, next_at = @now::timestamptz, problem = '', stuck = false, told_at = NULL WHERE id = @id AND state = 'active' AND ends_at IS NOT NULL;
+
+-- name: WarnedOfDomains :exec
+-- The staff know that these are not renewed.
+UPDATE domains SET warned_of = ends_at WHERE id = ANY (@ids::uuid[]);
+
+-- name: DomainsNoticed :many
+-- What the staff were not told yet.
+SELECT d.name, d.noticed, d.ends_at, r.kind, o.name AS customer_name FROM domains d JOIN registrars r ON r.id = d.registrar_id JOIN organizations o ON o.id = d.customer_id
+WHERE d.noticed <> '' AND d.noticed_told_at IS NULL AND d.state = 'active' ORDER BY d.name;
+
+-- name: ToldOfNoticed :exec
+UPDATE domains SET noticed_told_at = @now::timestamptz WHERE noticed <> '' AND noticed_told_at IS NULL;
+
+-- name: SeenDomain :execrows
+UPDATE domains SET noticed = '', noticed_told_at = NULL WHERE id = @id AND noticed <> '';
+
+-- name: RenewUnpaidDomains :one
+-- Whether domains are renewed that nobody paid.
+SELECT coalesce((SELECT r.unpaid FROM domain_renewal_rules r JOIN sellers s ON s.id = r.seller_id LIMIT 1), true)::boolean;
+
+-- name: SaveRenewUnpaidDomains :exec
+INSERT INTO domain_renewal_rules (seller_id, unpaid) SELECT id, @unpaid::boolean FROM sellers ON CONFLICT (seller_id) DO UPDATE SET unpaid = excluded.unpaid;
+
+-- name: ToldOfLowBalance :exec
+-- NULL once there is enough.
+UPDATE registrars SET low_told_at = sqlc.narg('told_at') WHERE id = @id;
 
 -- name: DomainReady :exec
 UPDATE domains SET ready_at = @now::timestamptz, left_out = @left_out WHERE id = @id;

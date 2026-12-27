@@ -93,8 +93,11 @@ type Registrar struct {
 	ConnectedAt *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=connected_at,json=connectedAt,proto3" json:"connected_at,omitempty"`
 	CheckedAt   *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=checked_at,json=checkedAt,proto3" json:"checked_at,omitempty"`
 	// Why it cannot be used, in English, and since when. Empty for nothing.
-	Problem       string                 `protobuf:"bytes,10,opt,name=problem,proto3" json:"problem,omitempty"`
-	ProblemSince  *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=problem_since,json=problemSince,proto3" json:"problem_since,omitempty"`
+	Problem      string                 `protobuf:"bytes,10,opt,name=problem,proto3" json:"problem,omitempty"`
+	ProblemSince *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=problem_since,json=problemSince,proto3" json:"problem_since,omitempty"`
+	// How many domains are to be renewed there within 30 days, and for how much, as far as that is known.
+	Renews        uint32    `protobuf:"varint,12,opt,name=renews,proto3" json:"renews,omitempty"`
+	RenewsFor     *v1.Money `protobuf:"bytes,13,opt,name=renews_for,json=renewsFor,proto3" json:"renews_for,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -202,6 +205,20 @@ func (x *Registrar) GetProblem() string {
 func (x *Registrar) GetProblemSince() *timestamppb.Timestamp {
 	if x != nil {
 		return x.ProblemSince
+	}
+	return nil
+}
+
+func (x *Registrar) GetRenews() uint32 {
+	if x != nil {
+		return x.Renews
+	}
+	return 0
+}
+
+func (x *Registrar) GetRenewsFor() *v1.Money {
+	if x != nil {
+		return x.RenewsFor
 	}
 	return nil
 }
@@ -571,7 +588,7 @@ var File_innkeeper_domain_v1_registrars_proto protoreflect.FileDescriptor
 
 const file_innkeeper_domain_v1_registrars_proto_rawDesc = "" +
 	"\n" +
-	"$innkeeper/domain/v1/registrars.proto\x12\x13innkeeper.domain.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"innkeeper/options/v1/options.proto\x1a\x1einnkeeper/sales/v1/money.proto\"\xd1\x03\n" +
+	"$innkeeper/domain/v1/registrars.proto\x12\x13innkeeper.domain.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"innkeeper/options/v1/options.proto\x1a\x1einnkeeper/sales/v1/money.proto\"\xa3\x04\n" +
 	"\tRegistrar\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x126\n" +
 	"\x04kind\x18\x02 \x01(\x0e2\".innkeeper.domain.v1.RegistrarKindR\x04kind\x12\x1d\n" +
@@ -586,7 +603,10 @@ const file_innkeeper_domain_v1_registrars_proto_rawDesc = "" +
 	"checked_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\tcheckedAt\x12\x18\n" +
 	"\aproblem\x18\n" +
 	" \x01(\tR\aproblem\x12?\n" +
-	"\rproblem_since\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\fproblemSince\"\x17\n" +
+	"\rproblem_since\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\fproblemSince\x12\x16\n" +
+	"\x06renews\x18\f \x01(\rR\x06renews\x128\n" +
+	"\n" +
+	"renews_for\x18\r \x01(\v2\x19.innkeeper.sales.v1.MoneyR\trenewsFor\"\x17\n" +
 	"\x15ListRegistrarsRequest\"X\n" +
 	"\x16ListRegistrarsResponse\x12>\n" +
 	"\n" +
@@ -652,23 +672,24 @@ var file_innkeeper_domain_v1_registrars_proto_depIdxs = []int32{
 	11, // 2: innkeeper.domain.v1.Registrar.connected_at:type_name -> google.protobuf.Timestamp
 	11, // 3: innkeeper.domain.v1.Registrar.checked_at:type_name -> google.protobuf.Timestamp
 	11, // 4: innkeeper.domain.v1.Registrar.problem_since:type_name -> google.protobuf.Timestamp
-	1,  // 5: innkeeper.domain.v1.ListRegistrarsResponse.registrars:type_name -> innkeeper.domain.v1.Registrar
-	0,  // 6: innkeeper.domain.v1.ConnectRegistrarRequest.kind:type_name -> innkeeper.domain.v1.RegistrarKind
-	1,  // 7: innkeeper.domain.v1.ConnectRegistrarResponse.registrar:type_name -> innkeeper.domain.v1.Registrar
-	1,  // 8: innkeeper.domain.v1.CheckRegistrarResponse.registrar:type_name -> innkeeper.domain.v1.Registrar
-	2,  // 9: innkeeper.domain.v1.RegistrarService.ListRegistrars:input_type -> innkeeper.domain.v1.ListRegistrarsRequest
-	4,  // 10: innkeeper.domain.v1.RegistrarService.ConnectRegistrar:input_type -> innkeeper.domain.v1.ConnectRegistrarRequest
-	6,  // 11: innkeeper.domain.v1.RegistrarService.CheckRegistrar:input_type -> innkeeper.domain.v1.CheckRegistrarRequest
-	8,  // 12: innkeeper.domain.v1.RegistrarService.DisconnectRegistrar:input_type -> innkeeper.domain.v1.DisconnectRegistrarRequest
-	3,  // 13: innkeeper.domain.v1.RegistrarService.ListRegistrars:output_type -> innkeeper.domain.v1.ListRegistrarsResponse
-	5,  // 14: innkeeper.domain.v1.RegistrarService.ConnectRegistrar:output_type -> innkeeper.domain.v1.ConnectRegistrarResponse
-	7,  // 15: innkeeper.domain.v1.RegistrarService.CheckRegistrar:output_type -> innkeeper.domain.v1.CheckRegistrarResponse
-	9,  // 16: innkeeper.domain.v1.RegistrarService.DisconnectRegistrar:output_type -> innkeeper.domain.v1.DisconnectRegistrarResponse
-	13, // [13:17] is the sub-list for method output_type
-	9,  // [9:13] is the sub-list for method input_type
-	9,  // [9:9] is the sub-list for extension type_name
-	9,  // [9:9] is the sub-list for extension extendee
-	0,  // [0:9] is the sub-list for field type_name
+	10, // 5: innkeeper.domain.v1.Registrar.renews_for:type_name -> innkeeper.sales.v1.Money
+	1,  // 6: innkeeper.domain.v1.ListRegistrarsResponse.registrars:type_name -> innkeeper.domain.v1.Registrar
+	0,  // 7: innkeeper.domain.v1.ConnectRegistrarRequest.kind:type_name -> innkeeper.domain.v1.RegistrarKind
+	1,  // 8: innkeeper.domain.v1.ConnectRegistrarResponse.registrar:type_name -> innkeeper.domain.v1.Registrar
+	1,  // 9: innkeeper.domain.v1.CheckRegistrarResponse.registrar:type_name -> innkeeper.domain.v1.Registrar
+	2,  // 10: innkeeper.domain.v1.RegistrarService.ListRegistrars:input_type -> innkeeper.domain.v1.ListRegistrarsRequest
+	4,  // 11: innkeeper.domain.v1.RegistrarService.ConnectRegistrar:input_type -> innkeeper.domain.v1.ConnectRegistrarRequest
+	6,  // 12: innkeeper.domain.v1.RegistrarService.CheckRegistrar:input_type -> innkeeper.domain.v1.CheckRegistrarRequest
+	8,  // 13: innkeeper.domain.v1.RegistrarService.DisconnectRegistrar:input_type -> innkeeper.domain.v1.DisconnectRegistrarRequest
+	3,  // 14: innkeeper.domain.v1.RegistrarService.ListRegistrars:output_type -> innkeeper.domain.v1.ListRegistrarsResponse
+	5,  // 15: innkeeper.domain.v1.RegistrarService.ConnectRegistrar:output_type -> innkeeper.domain.v1.ConnectRegistrarResponse
+	7,  // 16: innkeeper.domain.v1.RegistrarService.CheckRegistrar:output_type -> innkeeper.domain.v1.CheckRegistrarResponse
+	9,  // 17: innkeeper.domain.v1.RegistrarService.DisconnectRegistrar:output_type -> innkeeper.domain.v1.DisconnectRegistrarResponse
+	14, // [14:18] is the sub-list for method output_type
+	10, // [10:14] is the sub-list for method input_type
+	10, // [10:10] is the sub-list for extension type_name
+	10, // [10:10] is the sub-list for extension extendee
+	0,  // [0:10] is the sub-list for field type_name
 }
 
 func init() { file_innkeeper_domain_v1_registrars_proto_init() }

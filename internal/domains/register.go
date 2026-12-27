@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -134,7 +135,12 @@ func (s *Service) Tend(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	ids = append(ids, others...)
+	renew, untold := s.compare(ctx)
+	for _, id := range append(others, renew...) {
+		if !slices.Contains(ids, id) {
+			ids = append(ids, id)
+		}
+	}
 	moves, err := q.DomainsToMoveTo(ctx, s.now())
 	if err != nil {
 		return err
@@ -163,7 +169,7 @@ func (s *Service) Tend(ctx context.Context) error {
 		do(d.ID, func() error { return s.moveSite(ctx, d) })
 	}
 	wg.Wait()
-	return errors.Join(failed...)
+	return errors.Join(append(failed, untold)...)
 }
 
 // step is what came of a step: when to go on, and what keeps the domain.
@@ -237,16 +243,21 @@ func (s *Service) waits(ctx context.Context, id uuid.UUID, got step) error {
 		if err := q.DomainTold(ctx, db.DomainToldParams{ID: id, Now: now}); err != nil {
 			return err
 		}
-		what, then := "is not registered yet", "Innkeeper goes on trying. "
+		subject, what, then := "A customer waits for the domain "+d.Name, "is not registered yet", "Innkeeper goes on trying. "
 		if d.RegisteredAt != nil {
 			what = "is registered, and not all of it is done"
+		}
+		what = "was ordered on " + d.CreatedAt.UTC().Format("2 January 2006 at 15:04 UTC") + ", and " + what
+		if d.ReadyAt != nil {
+			subject, what = "Innkeeper cannot go on with the domain "+d.Name, "is with your registrar"
+			if d.EndsAt != nil {
+				what = "is registered until " + d.EndsAt.UTC().Format(longDay)
+			}
 		}
 		if p.Stuck {
 			then = "Somebody has to see to that. Innkeeper tries it again from time to time, and at once if you say so. "
 		}
-		_, err = s.cfg.Tell(ctx, tx, q, "A customer waits for the domain "+d.Name, fmt.Sprintf(
-			"%s was ordered on %s, and %s. This keeps it: %s.\n\n%sYou find it here: %s/console/sales/domains\n", d.Name, d.CreatedAt.UTC().Format("2 January 2006 at 15:04 UTC"), what,
-			cmp.Or(p.Problem, "the registrar does not say"), then, s.cfg.PublicURL))
+		_, err = s.cfg.Tell(ctx, tx, q, subject, fmt.Sprintf("%s %s. This keeps it: %s.\n\n%sYou find it here: %s/console/sales/domains\n", d.Name, what, cmp.Or(p.Problem, "the registrar does not say"), then, s.cfg.PublicURL))
 		return err
 	})
 }
@@ -470,6 +481,34 @@ func (s *Service) finish(ctx context.Context, d db.Domain) (step, error) {
 			return step{}, err
 		}
 	}
+	if at.State == registrar.StateEnded {
+		return s.ranOut(ctx, d, at)
+	}
+	year, err := s.renewing(ctx, d, at, c, r)
+	if err != nil {
+		return step{}, err
+	}
+	rest, err := s.rest(ctx, d, at, c, r)
+	return year.and(rest), err
+}
+
+// and is what follows from two things that are done for a domain at one time.
+func (a step) and(b step) step {
+	switch {
+	case a.next == 0 || b.done:
+		return b // if it is written down already, the next turn comes at once
+	case b.next == 0:
+		return a
+	case b.stuck && !a.stuck, a.problem == "":
+		a.problem, a.stuck = b.problem, b.stuck
+	}
+	a.next = min(a.next, b.next)
+	return a
+}
+
+// rest is all that is done for a domain besides renewing it: it leads where it is to lead, and has its
+// key and its lock.
+func (s *Service) rest(ctx context.Context, d db.Domain, at registrar.Domain, c registrar.Registrar, r db.Registrar) (step, error) {
 	if d.LeadSince != nil {
 		return s.lead(ctx, d, c, r)
 	}
@@ -499,14 +538,21 @@ func (s *Service) finish(ctx context.Context, d db.Domain) (step, error) {
 
 // looked keeps what the registrar says of a domain.
 func (s *Service) looked(ctx context.Context, id uuid.UUID, at registrar.Domain) error {
-	p := db.DomainLookedParams{ID: id, Locked: at.Locked, Lockable: at.Lockable, Proof: string(at.Proof), HolderEmail: at.HolderEmail, Now: s.now()}
-	if !at.Ends.IsZero() {
-		p.EndsAt = &at.Ends
-	}
-	if !at.ProofBy.IsZero() {
-		p.ProofBy = &at.ProofBy
-	}
-	return s.store.Queries().DomainLooked(ctx, p)
+	return s.tx(ctx, func(_ pgx.Tx, q *db.Queries) error {
+		// As it is now: it may be renewed while somebody looks at it.
+		d, err := q.LockDomain(ctx, id)
+		if err != nil {
+			return err
+		}
+		p := db.DomainLookedParams{ID: id, Noticed: notice(d, at), Locked: at.Locked, Lockable: at.Lockable, Proof: string(at.Proof), HolderEmail: at.HolderEmail, Now: s.now()}
+		if !at.Ends.IsZero() {
+			p.EndsAt = &at.Ends
+		}
+		if !at.ProofBy.IsZero() {
+			p.ProofBy = &at.ProofBy
+		}
+		return q.DomainLooked(ctx, p)
+	})
 }
 
 // isReady gives a domain to whoever ordered it: it is theirs here, their site gets it, and they

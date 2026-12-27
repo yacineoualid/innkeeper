@@ -60,6 +60,9 @@ message Registrar {
   // Why it cannot be used, in English, and since when. Empty for nothing.
   string problem = 10;
   google.protobuf.Timestamp problem_since = 11;
+  // How many domains are to be renewed there within 30 days, and for how much, as far as that is known.
+  uint32 renews = 12;
+  innkeeper.sales.v1.Money renews_for = 13;
 }
 
 message ListRegistrarsRequest {}

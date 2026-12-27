@@ -2,7 +2,7 @@
 
 Your customers can have a domain with their hosting, without going to somebody else for it. You sell it as a reseller of a **registrar**: that is who may register domains with the registries ([ADR-0053](../adr/0053-domains.md)). It is for a [commercial hosting service](products-and-prices.md).
 
-> **Being built.** Now people can find a domain and order it: in the shop together with hosting, and in their panel. They can also change where it leads and whose it is, and move it away. Still to come: renewing a domain after its first year, and moving one here. So **do not sell domains to real customers yet**.
+> **Being built.** Now people can find a domain and order it: in the shop together with hosting, and in their panel. They can also change where it leads and whose it is, and move it away. Domains are renewed each year. Still to come: getting one back that ran out, and moving one here. So **do not sell domains to real customers yet**.
 
 What you do with domains that you or your customers have already is in [Domains and DNS](domains.md).
 
@@ -21,7 +21,7 @@ You need an account of your own, with money in it: each domain is paid from that
 
 **Try it out first**, with an account for that: tick **It is an account for trying out**. Nothing that is registered with it is in the world, and it costs nothing.
 
-Each hour, Innkeeper signs in again and looks how much money is there. If the registrar does not let it in any more, such as after somebody changed the password there, those who do the billing get an email.
+Each hour, Innkeeper signs in again and looks how much money is there. If the registrar does not let it in any more, such as after somebody changed the password there, those who do the billing get an email. They get one, too, if the money does not reach for the domains that have to be renewed within 30 days. The page shows how many those are, and what they cost.
 
 **Disconnect** has Innkeeper forget the password or key. Domains that are registered there stay registered. If you connect the same account again later, they go on where they were.
 
@@ -130,6 +130,38 @@ Innkeeper tries again by itself, every ten minutes to every hour. **Go on now** 
 **Give up** ends the order. The money goes back, and the customer gets an email. Innkeeper asks the registrar first: a domain that is there already cannot be given up.
 
 **After a [backup](backups.md) was put back**, no domain is registered before you have said that the books are right, as with bills. Then Innkeeper looks at the registrar first, so nothing is registered twice.
+
+## Each year
+
+**What is paid is renewed.** The registrar's own renewing is off, so you pay for no domain that somebody has ended. Each hour, Innkeeper compares until when each domain is paid with the day by which the registrar has to know that it goes on. That day is often the last one of the year. Some registries want to know days or weeks earlier, and Innkeeper goes by what the registrar says.
+
+| Days before that day | What happens |
+|---|---|
+| 45 | The customer hears that it renews, until when, and what it costs. That is as with [everything that renews](renewals.md), and as many days as you choose there |
+| 30 | The bill for the next year comes. With a card or a debit, it is paid by itself |
+| | As soon as it is paid, the domain is renewed. Openprovider does that for some endings only in the last four weeks. Then Innkeeper asks again each day |
+| 10 | The last day to pay. Those who do the billing get an email with the domains that are not renewed yet, and why |
+| 2 | A domain that nobody has paid is renewed all the same, if that customer owes you nothing else for which the time is over |
+
+**The last line is your choice**, below the list in **Sales → Domains**. It risks the price of one year at the registrar. Without it, a transfer that somebody forgot takes their site and all their mail down. The bill stays open, and becomes a [late one](late-bills.md) like others.
+
+If somebody owes you more, you decide: **Renew it now…** next to the domain has it renewed at once, whoever pays. Nobody can take that back at the registrar, so it is offered in the last two months alone.
+
+**A domain whose contract ends is not renewed.** It stays registered until its day, and then runs out. Its page says so to its owners, and that they can move it to another provider before.
+
+**Nothing is renewed twice**, also if an answer of the registrar is lost: Innkeeper writes down from which day it asked for another year, and looks how long the domain lasts before it asks again.
+
+### What Innkeeper notices at the registrar
+
+Once a day, it compares all its domains with the registrar's list. If something is not as it was, you get an email, and the domain has a note:
+
+| What it says | What to do |
+|---|---|
+| Somebody renewed it at your registrar | It lasts longer than your customer has paid. If that is all right, press **I have seen it** |
+| It ends earlier than before | Ask your registrar |
+| Your registrar renews it by itself, whoever pays | Turn that off there, or you pay for domains that nobody wants |
+
+A lock that somebody took off there is put back on, unless the customer wanted it off.
 
 ## What your customers do with their domains
 

@@ -123,6 +123,26 @@ describe("the accounts with registrars", () => {
     expect(calls.checked).toEqual(["r1"]);
   });
 
+  it("says what has to be renewed soon, and whether the money reaches", async () => {
+    const one = page([
+      { ...openprovider, renews: 1, renewsFor: { units: 1052n, currency: "EUR" } },
+    ]);
+    expect(await screen.findByText("1 domain", { exact: false })).toHaveTextContent(
+      "1 domain for €10.52",
+    );
+    expect(screen.queryByText(/^Put money into your account/)).toBeNull();
+    one.unmount();
+    const two = page([
+      { ...openprovider, renews: 12, renewsFor: { units: 12624n, currency: "EUR" } },
+    ]);
+    expect(await screen.findByText("Put money into your account at Openprovider")).toBeVisible();
+    two.unmount();
+    // Nobody compares two currencies.
+    page([{ ...openprovider, renews: 12, renewsFor: { units: 12624n, currency: "USD" } }]);
+    expect(await screen.findByText("12 domains", { exact: false })).toBeVisible();
+    expect(screen.queryByText(/^Put money into your account/)).toBeNull();
+  });
+
   it("takes another password, and forgets the account", async () => {
     const { calls } = page([openprovider]);
     fireEvent.click(await screen.findByRole("button", { name: "Replace the password…" }));

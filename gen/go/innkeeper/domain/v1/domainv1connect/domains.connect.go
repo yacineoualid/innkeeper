@@ -32,6 +32,15 @@ const (
 	// SoldDomainServiceRetrySoldDomainProcedure is the procedure name of the SoldDomainService's
 	// RetrySoldDomain RPC.
 	SoldDomainServiceRetrySoldDomainProcedure = "/innkeeper.domain.v1.SoldDomainService/RetrySoldDomain"
+	// SoldDomainServiceRenewSoldDomainProcedure is the procedure name of the SoldDomainService's
+	// RenewSoldDomain RPC.
+	SoldDomainServiceRenewSoldDomainProcedure = "/innkeeper.domain.v1.SoldDomainService/RenewSoldDomain"
+	// SoldDomainServiceSeenSoldDomainProcedure is the procedure name of the SoldDomainService's
+	// SeenSoldDomain RPC.
+	SoldDomainServiceSeenSoldDomainProcedure = "/innkeeper.domain.v1.SoldDomainService/SeenSoldDomain"
+	// SoldDomainServiceSaveDomainRenewalProcedure is the procedure name of the SoldDomainService's
+	// SaveDomainRenewal RPC.
+	SoldDomainServiceSaveDomainRenewalProcedure = "/innkeeper.domain.v1.SoldDomainService/SaveDomainRenewal"
 	// SoldDomainServiceGiveUpSoldDomainProcedure is the procedure name of the SoldDomainService's
 	// GiveUpSoldDomain RPC.
 	SoldDomainServiceGiveUpSoldDomainProcedure = "/innkeeper.domain.v1.SoldDomainService/GiveUpSoldDomain"
@@ -53,6 +62,27 @@ var (
 			Procedure:  SoldDomainServiceRetrySoldDomainProcedure,
 		}
 	})
+	soldDomainServiceRenewSoldDomainSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_domain_v1_domains_proto.Services().ByName("SoldDomainService").Methods().ByName("RenewSoldDomain"),
+			Procedure:  SoldDomainServiceRenewSoldDomainProcedure,
+		}
+	})
+	soldDomainServiceSeenSoldDomainSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_domain_v1_domains_proto.Services().ByName("SoldDomainService").Methods().ByName("SeenSoldDomain"),
+			Procedure:  SoldDomainServiceSeenSoldDomainProcedure,
+		}
+	})
+	soldDomainServiceSaveDomainRenewalSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_domain_v1_domains_proto.Services().ByName("SoldDomainService").Methods().ByName("SaveDomainRenewal"),
+			Procedure:  SoldDomainServiceSaveDomainRenewalProcedure,
+		}
+	})
 	soldDomainServiceGiveUpSoldDomainSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -69,6 +99,14 @@ type SoldDomainServiceClient interface {
 	ListSoldDomains(context.Context, *v1.ListSoldDomainsRequest) (*v1.ListSoldDomainsResponse, error)
 	// RetrySoldDomain goes on at once with a domain that waits. FailedPrecondition if it does not.
 	RetrySoldDomain(context.Context, *v1.RetrySoldDomainRequest) (*v1.RetrySoldDomainResponse, error)
+	// RenewSoldDomain has a domain renewed for a year at once, whether that is paid or not. That costs the
+	// host money, and nobody can take it back. FailedPrecondition if its contract ends, or if it is
+	// renewed already.
+	RenewSoldDomain(context.Context, *v1.RenewSoldDomainRequest) (*v1.RenewSoldDomainResponse, error)
+	// SeenSoldDomain takes away what Innkeeper noticed of a domain: somebody has looked at it.
+	SeenSoldDomain(context.Context, *v1.SeenSoldDomainRequest) (*v1.SeenSoldDomainResponse, error)
+	// SaveDomainRenewal says what happens to domains that nobody has paid when they have to be renewed.
+	SaveDomainRenewal(context.Context, *v1.SaveDomainRenewalRequest) (*v1.SaveDomainRenewalResponse, error)
 	// GiveUpSoldDomain ends the order of a domain that is not registered. The money for it goes back, and
 	// the customer hears of it. FailedPrecondition if it is registered, or could be.
 	GiveUpSoldDomain(context.Context, *v1.GiveUpSoldDomainRequest) (*v1.GiveUpSoldDomainResponse, error)
@@ -88,6 +126,14 @@ type SoldDomainServiceHandler interface {
 	ListSoldDomains(context.Context, *v1.ListSoldDomainsRequest) (*v1.ListSoldDomainsResponse, error)
 	// RetrySoldDomain goes on at once with a domain that waits. FailedPrecondition if it does not.
 	RetrySoldDomain(context.Context, *v1.RetrySoldDomainRequest) (*v1.RetrySoldDomainResponse, error)
+	// RenewSoldDomain has a domain renewed for a year at once, whether that is paid or not. That costs the
+	// host money, and nobody can take it back. FailedPrecondition if its contract ends, or if it is
+	// renewed already.
+	RenewSoldDomain(context.Context, *v1.RenewSoldDomainRequest) (*v1.RenewSoldDomainResponse, error)
+	// SeenSoldDomain takes away what Innkeeper noticed of a domain: somebody has looked at it.
+	SeenSoldDomain(context.Context, *v1.SeenSoldDomainRequest) (*v1.SeenSoldDomainResponse, error)
+	// SaveDomainRenewal says what happens to domains that nobody has paid when they have to be renewed.
+	SaveDomainRenewal(context.Context, *v1.SaveDomainRenewalRequest) (*v1.SaveDomainRenewalResponse, error)
 	// GiveUpSoldDomain ends the order of a domain that is not registered. The money for it goes back, and
 	// the customer hears of it. FailedPrecondition if it is registered, or could be.
 	GiveUpSoldDomain(context.Context, *v1.GiveUpSoldDomainRequest) (*v1.GiveUpSoldDomainResponse, error)
@@ -100,6 +146,9 @@ func RegisterSoldDomainServiceHandler(server *connect.Server, svc SoldDomainServ
 	server.Register(
 		connect.Method{Spec: soldDomainServiceListSoldDomainsSpec(), Handler: adapter.listSoldDomains},
 		connect.Method{Spec: soldDomainServiceRetrySoldDomainSpec(), Handler: adapter.retrySoldDomain},
+		connect.Method{Spec: soldDomainServiceRenewSoldDomainSpec(), Handler: adapter.renewSoldDomain},
+		connect.Method{Spec: soldDomainServiceSeenSoldDomainSpec(), Handler: adapter.seenSoldDomain},
+		connect.Method{Spec: soldDomainServiceSaveDomainRenewalSpec(), Handler: adapter.saveDomainRenewal},
 		connect.Method{Spec: soldDomainServiceGiveUpSoldDomainSpec(), Handler: adapter.giveUpSoldDomain},
 	)
 }
@@ -113,6 +162,18 @@ func (UnimplementedSoldDomainServiceHandler) ListSoldDomains(context.Context, *v
 
 func (UnimplementedSoldDomainServiceHandler) RetrySoldDomain(context.Context, *v1.RetrySoldDomainRequest) (*v1.RetrySoldDomainResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.domain.v1.SoldDomainService.RetrySoldDomain is not implemented")
+}
+
+func (UnimplementedSoldDomainServiceHandler) RenewSoldDomain(context.Context, *v1.RenewSoldDomainRequest) (*v1.RenewSoldDomainResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.domain.v1.SoldDomainService.RenewSoldDomain is not implemented")
+}
+
+func (UnimplementedSoldDomainServiceHandler) SeenSoldDomain(context.Context, *v1.SeenSoldDomainRequest) (*v1.SeenSoldDomainResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.domain.v1.SoldDomainService.SeenSoldDomain is not implemented")
+}
+
+func (UnimplementedSoldDomainServiceHandler) SaveDomainRenewal(context.Context, *v1.SaveDomainRenewalRequest) (*v1.SaveDomainRenewalResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.domain.v1.SoldDomainService.SaveDomainRenewal is not implemented")
 }
 
 func (UnimplementedSoldDomainServiceHandler) GiveUpSoldDomain(context.Context, *v1.GiveUpSoldDomainRequest) (*v1.GiveUpSoldDomainResponse, error) {
@@ -134,6 +195,30 @@ func (c *soldDomainServiceClient) ListSoldDomains(ctx context.Context, req *v1.L
 func (c *soldDomainServiceClient) RetrySoldDomain(ctx context.Context, req *v1.RetrySoldDomainRequest) (*v1.RetrySoldDomainResponse, error) {
 	var res v1.RetrySoldDomainResponse
 	if err := c.client.CallUnary(ctx, soldDomainServiceRetrySoldDomainSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *soldDomainServiceClient) RenewSoldDomain(ctx context.Context, req *v1.RenewSoldDomainRequest) (*v1.RenewSoldDomainResponse, error) {
+	var res v1.RenewSoldDomainResponse
+	if err := c.client.CallUnary(ctx, soldDomainServiceRenewSoldDomainSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *soldDomainServiceClient) SeenSoldDomain(ctx context.Context, req *v1.SeenSoldDomainRequest) (*v1.SeenSoldDomainResponse, error) {
+	var res v1.SeenSoldDomainResponse
+	if err := c.client.CallUnary(ctx, soldDomainServiceSeenSoldDomainSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *soldDomainServiceClient) SaveDomainRenewal(ctx context.Context, req *v1.SaveDomainRenewalRequest) (*v1.SaveDomainRenewalResponse, error) {
+	var res v1.SaveDomainRenewalResponse
+	if err := c.client.CallUnary(ctx, soldDomainServiceSaveDomainRenewalSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -167,6 +252,42 @@ func (h soldDomainServiceHandler) retrySoldDomain(ctx context.Context, _ connect
 		return err
 	}
 	res, err := h.svc.RetrySoldDomain(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h soldDomainServiceHandler) renewSoldDomain(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.RenewSoldDomainRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.RenewSoldDomain(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h soldDomainServiceHandler) seenSoldDomain(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SeenSoldDomainRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SeenSoldDomain(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h soldDomainServiceHandler) saveDomainRenewal(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SaveDomainRenewalRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SaveDomainRenewal(ctx, &req)
 	if err != nil {
 		return err
 	}

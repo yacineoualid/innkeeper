@@ -456,6 +456,13 @@ type Domain struct {
 	AgreedText     string
 	AgreedAt       *time.Time
 	EndedWhy       string
+	RenewFrom      *time.Time
+	RenewAskedAt   *time.Time
+	RenewedFrom    *time.Time
+	RenewAnyway    *time.Time
+	WarnedOf       *time.Time
+	Noticed        string
+	NoticedToldAt  *time.Time
 }
 
 type DomainClaim struct {
@@ -490,6 +497,11 @@ type DomainEnding struct {
 	MovesByCode      bool
 	LookedAt         time.Time
 	LowToldAt        *time.Time
+}
+
+type DomainRenewalRule struct {
+	SellerID uuid.UUID
+	Unpaid   bool
 }
 
 type DomainSetting struct {
@@ -1384,6 +1396,8 @@ type Registrar struct {
 	ConnectedAt    time.Time
 	ConnectedBy    *uuid.UUID
 	DisconnectedAt *time.Time
+	ListedAt       *time.Time
+	LowToldAt      *time.Time
 }
 
 type RegistryLogin struct {

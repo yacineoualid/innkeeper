@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { timestampMs } from "@bufbuild/protobuf/wkt";
 import { createClient } from "@connectrpc/connect";
 import { useQuery, useTransport } from "@connectrpc/connect-query";
 import {
   AccountState,
   DomainKey,
+  DomainRenewal,
   HolderProof,
   HostingService,
   type OwnDomain,
@@ -15,6 +17,7 @@ import {
 import {
   Badge,
   Button,
+  buttonClasses,
   Card,
   Checkbox,
   ChoiceGroup,
@@ -83,6 +86,7 @@ export function OwnDomainPage({
         </Notice>
       )}
       {d.proof !== HolderProof.UNSPECIFIED && <Proof {...part} />}
+      {d.state === OwnDomainState.THERE && <NextYear customerId={customerId} domain={d} />}
       {d.state === OwnDomainState.THERE && <Leads {...part} />}
       {d.state !== OwnDomainState.LEFT && <Whose {...part} />}
       {d.state === OwnDomainState.THERE && <Away {...part} />}
@@ -162,6 +166,62 @@ function Proof({ customerId, domain: d, canManage, onChange }: PartProps) {
               Have the email sent again
             </Button>
           ))}
+      </div>
+    </Notice>
+  );
+}
+
+const plain = "underline underline-offset-4";
+
+/** Whether it goes on for another year (ADR-0053, decisions 24 and 30). */
+function NextYear({ customerId, domain: d }: { customerId: string; domain: OwnDomain }) {
+  const until = d.endsAt ? formatDate(d.endsAt) : "the end of its year";
+  const have = (
+    <Link to="/panel/products" className={plain}>
+      What you have
+    </Link>
+  );
+  if (d.renewal === DomainRenewal.ENDS) {
+    const over = !!d.contractEndsOn && timestampMs(d.contractEndsOn) < Date.now();
+    return (
+      <Notice tone="warning" title={`It is not renewed, and runs out on ${until}`}>
+        Its contract {over ? "has ended" : "ends"}
+        {d.contractEndsOn && ` on ${formatDate(d.contractEndsOn)}`}. Once it has run out, your site
+        and your mail stop working there, and later anybody can take it. If you want to keep it,{" "}
+        {over ? (
+          "ask us, or move it to another provider before."
+        ) : (
+          <>let it go on under {have}, or move it to another provider before.</>
+        )}
+      </Notice>
+    );
+  }
+  if (!d.billId) {
+    return d.renewal === DomainRenewal.RENEWS ? (
+      <p className="text-sm text-fg-muted">
+        It renews by itself each year. You can end that under {have}.
+      </p>
+    ) : null;
+  }
+  const strict = d.renewal === DomainRenewal.UNPAID;
+  return (
+    <Notice
+      tone={strict ? "warning" : "info"}
+      title={`Its next year is not paid yet${d.payBy ? `: please do that by ${formatDate(d.payBy)}` : ""}`}
+    >
+      <div className="flex flex-col items-start gap-3">
+        <p>
+          {strict
+            ? `Otherwise it runs out on ${until}. Then your site and your mail stop working there, and later anybody can take it.`
+            : `It is registered until ${until} for now.`}
+        </p>
+        <Link
+          to="/panel/bills/$customerId/$invoiceId"
+          params={{ customerId, invoiceId: d.billId }}
+          className={buttonClasses({ variant: "secondary" })}
+        >
+          See the bill
+        </Link>
       </div>
     </Notice>
   );

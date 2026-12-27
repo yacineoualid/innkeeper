@@ -30,7 +30,7 @@ func (q *Queries) DisconnectRegistrar(ctx context.Context, arg DisconnectRegistr
 }
 
 const formerRegistrar = `-- name: FormerRegistrar :one
-SELECT id, seller_id, kind, account_id, account_name, trial, username, secret_sealed, currency, balance, checked_at, problem, problem_since, connected_at, connected_by, disconnected_at FROM registrars WHERE seller_id = $1 AND kind = $2 AND account_id = $3 AND trial = $4 AND disconnected_at IS NOT NULL
+SELECT id, seller_id, kind, account_id, account_name, trial, username, secret_sealed, currency, balance, checked_at, problem, problem_since, connected_at, connected_by, disconnected_at, listed_at, low_told_at FROM registrars WHERE seller_id = $1 AND kind = $2 AND account_id = $3 AND trial = $4 AND disconnected_at IS NOT NULL
 ORDER BY disconnected_at DESC LIMIT 1
 `
 
@@ -67,12 +67,14 @@ func (q *Queries) FormerRegistrar(ctx context.Context, arg FormerRegistrarParams
 		&i.ConnectedAt,
 		&i.ConnectedBy,
 		&i.DisconnectedAt,
+		&i.ListedAt,
+		&i.LowToldAt,
 	)
 	return i, err
 }
 
 const getRegistrar = `-- name: GetRegistrar :one
-SELECT id, seller_id, kind, account_id, account_name, trial, username, secret_sealed, currency, balance, checked_at, problem, problem_since, connected_at, connected_by, disconnected_at FROM registrars WHERE id = $1 AND disconnected_at IS NULL
+SELECT id, seller_id, kind, account_id, account_name, trial, username, secret_sealed, currency, balance, checked_at, problem, problem_since, connected_at, connected_by, disconnected_at, listed_at, low_told_at FROM registrars WHERE id = $1 AND disconnected_at IS NULL
 `
 
 func (q *Queries) GetRegistrar(ctx context.Context, id uuid.UUID) (Registrar, error) {
@@ -95,6 +97,8 @@ func (q *Queries) GetRegistrar(ctx context.Context, id uuid.UUID) (Registrar, er
 		&i.ConnectedAt,
 		&i.ConnectedBy,
 		&i.DisconnectedAt,
+		&i.ListedAt,
+		&i.LowToldAt,
 	)
 	return i, err
 }
@@ -139,7 +143,7 @@ func (q *Queries) InsertRegistrar(ctx context.Context, arg InsertRegistrarParams
 
 const listRegistrars = `-- name: ListRegistrars :many
 
-SELECT id, seller_id, kind, account_id, account_name, trial, username, secret_sealed, currency, balance, checked_at, problem, problem_since, connected_at, connected_by, disconnected_at FROM registrars WHERE disconnected_at IS NULL ORDER BY kind
+SELECT id, seller_id, kind, account_id, account_name, trial, username, secret_sealed, currency, balance, checked_at, problem, problem_since, connected_at, connected_by, disconnected_at, listed_at, low_told_at FROM registrars WHERE disconnected_at IS NULL ORDER BY kind
 `
 
 // SPDX-License-Identifier: AGPL-3.0-only
@@ -171,6 +175,8 @@ func (q *Queries) ListRegistrars(ctx context.Context) ([]Registrar, error) {
 			&i.ConnectedAt,
 			&i.ConnectedBy,
 			&i.DisconnectedAt,
+			&i.ListedAt,
+			&i.LowToldAt,
 		); err != nil {
 			return nil, err
 		}
@@ -227,7 +233,7 @@ func (q *Queries) NoteRegistrarProblem(ctx context.Context, arg NoteRegistrarPro
 }
 
 const registrarOfDomain = `-- name: RegistrarOfDomain :one
-SELECT id, seller_id, kind, account_id, account_name, trial, username, secret_sealed, currency, balance, checked_at, problem, problem_since, connected_at, connected_by, disconnected_at FROM registrars WHERE id = $1
+SELECT id, seller_id, kind, account_id, account_name, trial, username, secret_sealed, currency, balance, checked_at, problem, problem_since, connected_at, connected_by, disconnected_at, listed_at, low_told_at FROM registrars WHERE id = $1
 `
 
 // Also one that is disconnected.
@@ -251,12 +257,14 @@ func (q *Queries) RegistrarOfDomain(ctx context.Context, id uuid.UUID) (Registra
 		&i.ConnectedAt,
 		&i.ConnectedBy,
 		&i.DisconnectedAt,
+		&i.ListedAt,
+		&i.LowToldAt,
 	)
 	return i, err
 }
 
 const registrarOfKind = `-- name: RegistrarOfKind :one
-SELECT id, seller_id, kind, account_id, account_name, trial, username, secret_sealed, currency, balance, checked_at, problem, problem_since, connected_at, connected_by, disconnected_at FROM registrars WHERE seller_id = $1 AND kind = $2 AND disconnected_at IS NULL FOR UPDATE
+SELECT id, seller_id, kind, account_id, account_name, trial, username, secret_sealed, currency, balance, checked_at, problem, problem_since, connected_at, connected_by, disconnected_at, listed_at, low_told_at FROM registrars WHERE seller_id = $1 AND kind = $2 AND disconnected_at IS NULL FOR UPDATE
 `
 
 type RegistrarOfKindParams struct {
@@ -284,6 +292,8 @@ func (q *Queries) RegistrarOfKind(ctx context.Context, arg RegistrarOfKindParams
 		&i.ConnectedAt,
 		&i.ConnectedBy,
 		&i.DisconnectedAt,
+		&i.ListedAt,
+		&i.LowToldAt,
 	)
 	return i, err
 }

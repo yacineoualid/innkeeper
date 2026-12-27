@@ -249,7 +249,7 @@ func (s *Service) left(ctx context.Context, id uuid.UUID) (step, error) {
 		if err := q.DomainLeft(ctx, db.DomainLeftParams{ID: id, Now: now}); err != nil {
 			return err
 		}
-		if err := s.cfg.EndMoved(ctx, tx, q, d.CustomerID, d.SubscriptionID, func(language string) string { return wordsIn(language).movedAway(d.Name) }); err != nil {
+		if err := s.cfg.EndMoved(ctx, tx, q, d.CustomerID, d.SubscriptionID, d.EndsAt, func(language string) string { return wordsIn(language).movedAway(d.Name) }); err != nil {
 			return err
 		}
 		if _, err := audit.Append(ctx, q, now, audit.Event{Action: audit.ActionDomainLeft, TargetType: "domain", TargetID: id.String(), Details: map[string]string{"domain": d.Name}}); err != nil {
