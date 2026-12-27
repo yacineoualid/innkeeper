@@ -11,6 +11,7 @@ import {
   type CreateProjectRequest,
   CreateProjectResponseSchema,
   CustomerSchema,
+  DiscountSchema,
   EndingRule,
   EndingService,
   type EndSubscriptionRequest,
@@ -41,6 +42,7 @@ import {
   type Subscription,
   SubscriptionSchema,
   SubscriptionService,
+  VoucherKind,
 } from "@innkeeper/api";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
@@ -315,10 +317,24 @@ describe("what a customer has, for the staff", () => {
     await within(form).findByRole("option", { name: "Small hosting" });
     fireEvent.change(within(form).getByLabelText("Product"), { target: { value: "p1" } });
     fireEvent.change(within(form).getByLabelText("Price"), { target: { value: "y1" } });
+    fireEvent.change(within(form).getByLabelText("Voucher"), { target: { value: "welcome" } });
     fireEvent.click(within(form).getByRole("button", { name: "Give it to Annas Bakery" }));
     await waitFor(() => expect(start).toHaveBeenCalledTimes(1));
     const r = start.mock.calls[0]?.[0] as StartSubscriptionRequest;
-    expect([r.priceId, r.projectId, r.agreed]).toEqual(["y1", "", undefined]);
+    expect([r.priceId, r.projectId, r.agreed, r.voucher]).toEqual(["y1", "", undefined, "welcome"]);
+  });
+
+  it("says what a voucher takes off, and for how long", async () => {
+    const discount = create(DiscountSchema, {
+      code: "WELCOME",
+      kind: VoucherKind.PERCENT,
+      percent: 5000,
+      periodsLeft: 2,
+      pays: { gross: euro(250n) },
+    });
+    show({ subscriptions: [create(SubscriptionSchema, { ...room, discount })] });
+    const list = await screen.findByRole("list", { name: "What they have" });
+    expect(list).toHaveTextContent("50% off with WELCOME, so €2.50, for 2 more months");
   });
 
   it("says what comes next, and until when something is billed", async () => {

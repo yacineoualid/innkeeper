@@ -102,6 +102,7 @@ func (s *Service) choice(ctx context.Context, q *db.Queries, h having, r db.Livi
 	f := follower(r, to, from)
 	then := r
 	then.ProductName, then.ByHand, then.ProductPrice = to.product.Name, to.product.ByHand, to.price
+	then.VoucherKind = "" // it was for what they ordered
 	then.Subscription = db.Subscription{ID: r.Subscription.ID, BilledTo: f.BilledTo, Anchor: r.Subscription.Anchor, Fresh: true, CotermTo: f.CotermTo, FollowsID: &r.Subscription.ID}
 	then.Subscription.Anchor.Int16 = int16(f.Anchor) //nolint:gosec // a day of the month
 	items, _, err := comes([]db.LivingSubscriptionsRow{then}, h.today, billedAhead(r, f, from), 0, h.set.language)

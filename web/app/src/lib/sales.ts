@@ -28,6 +28,7 @@ import { onTop, plusTax, rateText } from "./taxes.ts";
 /** The sections of the page about sales, in their order. */
 export const salesSections = [
   { id: "products", label: "Products" },
+  { id: "vouchers", label: "Vouchers" },
   { id: "renewals", label: "Renewals" },
   { id: "bills", label: "Bills" },
   { id: "payments", label: "Payments" },

@@ -8,7 +8,8 @@ SELECT sqlc.embed(s), sqlc.embed(p), sqlc.embed(c), coalesce(l.name, '')::text A
     coalesce((SELECT n.name FROM product_prices x JOIN products n ON n.id = x.product_id WHERE x.id = s.becomes_price_id), '')::text AS becomes,
     -- Another price that somebody asks for, or told them of.
     f.state AS offer_state, r.starts_on AS offer_on, n.amount AS offer_amount, n.tax_included AS offer_tax_included,
-    a.id AS project_id, a.name AS project_name, a.removed_at AS project_removed_at
+    a.id AS project_id, a.name AS project_name, a.removed_at AS project_removed_at,
+    coalesce(v.code, '')::text AS voucher, coalesce(v.kind, '')::text AS voucher_kind, coalesce(v.percent, 0)::integer AS voucher_percent, coalesce(v.amount, 0)::bigint AS voucher_amount
 FROM subscriptions s
 JOIN products p ON p.id = s.product_id
 JOIN product_prices c ON c.id = s.price_id
@@ -18,6 +19,7 @@ LEFT JOIN hosting_accounts a ON a.id = s.account_id OR (a.subscription_id = s.id
 LEFT JOIN price_offers f ON f.subscription_id = s.id AND f.state IN ('asked', 'agreed', 'told')
 LEFT JOIN price_changes r ON r.id = f.change_id
 LEFT JOIN product_prices n ON n.id = r.to_price_id
+LEFT JOIN vouchers v ON v.id = s.voucher_id
 WHERE s.customer_id = @customer_id
     AND (@id::uuid = '00000000-0000-0000-0000-000000000000' OR s.id = @id)
 ORDER BY s.ended_at IS NOT NULL, s.ended_at DESC, s.started_at DESC, s.id;
@@ -34,7 +36,8 @@ VALUES (@customer_id, @product_id, @price_id, @agreed_amount, @agreed_by, @agree
 RETURNING *;
 
 -- name: AgreePrice :exec
-UPDATE subscriptions SET agreed_amount = @agreed_amount, agreed_by = @agreed_by, agreed_at = @agreed_at WHERE id = @id;
+-- What is agreed takes the place of a voucher, too.
+UPDATE subscriptions SET agreed_amount = @agreed_amount, agreed_by = @agreed_by, agreed_at = @agreed_at, voucher_left = CASE WHEN voucher_id IS NOT NULL THEN 0 END WHERE id = @id;
 
 -- name: EndSubscription :exec
 UPDATE subscriptions SET ended_at = @now::timestamptz, ended_by = @by WHERE id = @id AND ended_at IS NULL;

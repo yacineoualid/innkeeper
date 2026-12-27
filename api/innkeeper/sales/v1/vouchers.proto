@@ -1,0 +1,89 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.sales.v1;
+
+import "google/protobuf/timestamp.proto";
+import "innkeeper/options/v1/options.proto";
+import "innkeeper/sales/v1/money.proto";
+import "innkeeper/sales/v1/products.proto";
+
+// VoucherService is about vouchers, with which somebody pays less (ADR-0051, decisions 20 to
+// 22).
+service VoucherService {
+  // ListVouchers returns all of them, the newest first, and those that are over last.
+  rpc ListVouchers(ListVouchersRequest) returns (ListVouchersResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "sales.read";
+  }
+  // CreateVoucher makes one. What it promises cannot be changed afterwards. AlreadyExists if
+  // there was one with this code.
+  rpc CreateVoucher(CreateVoucherRequest) returns (CreateVoucherResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+  }
+  // StopVoucher has nobody use it any more. Who did keeps what it promised. One that nobody
+  // has used is gone after it.
+  rpc StopVoucher(StopVoucherRequest) returns (StopVoucherResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+  }
+}
+
+// VoucherKind is what a voucher takes off.
+enum VoucherKind {
+  VOUCHER_KIND_UNSPECIFIED = 0;
+  // A part of the price.
+  VOUCHER_KIND_PERCENT = 1;
+  // An amount.
+  VOUCHER_KIND_AMOUNT = 2;
+  // The fee at the beginning.
+  VOUCHER_KIND_NO_FEE = 3;
+}
+
+message Voucher {
+  string id = 1;
+  // Capital letters, digits and hyphens.
+  string code = 2;
+  VoucherKind kind = 3;
+  // In hundredths of a percent: 2500 is 25%.
+  uint32 percent = 4;
+  Money amount = 5;
+  // For how many periods, from the first one on. 0 for as long as they have it.
+  uint32 periods = 6;
+  // What it can be used for. Empty for everything.
+  repeated string product_ids = 7;
+  repeated Period only_periods = 8;
+  // Only for whoever has never had anything here.
+  bool new_only = 9;
+  // How often it can be used. 0 for no limit.
+  uint32 most_uses = 10;
+  uint32 uses = 11;
+  // The first and the last day on which it can be used, at midnight in UTC.
+  google.protobuf.Timestamp holds_from = 12;
+  google.protobuf.Timestamp holds_to = 13;
+  // For the staff.
+  string note = 14;
+  google.protobuf.Timestamp created_at = 15;
+  google.protobuf.Timestamp stopped_at = 16;
+}
+
+message ListVouchersRequest {}
+
+message ListVouchersResponse {
+  repeated Voucher vouchers = 1;
+}
+
+message CreateVoucherRequest {
+  // Its ID, its uses and its times are ignored.
+  Voucher voucher = 1;
+}
+
+message CreateVoucherResponse {
+  Voucher voucher = 1;
+}
+
+message StopVoucherRequest {
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+}
+
+message StopVoucherResponse {}

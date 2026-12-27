@@ -1427,6 +1427,8 @@ type Subscription struct {
 	TakenBack      int32
 	RemindedFor    *time.Time
 	RemindedAt     *time.Time
+	VoucherID      *uuid.UUID
+	VoucherLeft    pgtype.Int4
 }
 
 type Suspension struct {
@@ -1518,6 +1520,27 @@ type User struct {
 	WebauthnHandle []byte
 	CreatedAt      time.Time
 	DisabledAt     *time.Time
+}
+
+type Voucher struct {
+	ID           uuid.UUID
+	Code         string
+	Kind         string
+	Percent      pgtype.Int4
+	Amount       pgtype.Int8
+	Currency     *string
+	Periods      pgtype.Int4
+	OnlyProducts []uuid.UUID
+	OnlyPeriods  []string
+	NewOnly      bool
+	MostUses     pgtype.Int4
+	Uses         int32
+	HoldsFrom    *time.Time
+	HoldsTo      *time.Time
+	Note         string
+	CreatedAt    time.Time
+	CreatedBy    *uuid.UUID
+	StoppedAt    *time.Time
 }
 
 type WatchdogStatus struct {

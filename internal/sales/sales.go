@@ -70,6 +70,7 @@ var (
 	_ salesv1connect.TermsServiceHandler        = (*Service)(nil)
 	_ salesv1connect.TaxServiceHandler          = (*Service)(nil)
 	_ salesv1connect.BuyerServiceHandler        = (*Service)(nil)
+	_ salesv1connect.VoucherServiceHandler      = (*Service)(nil)
 )
 
 // New returns the service.
@@ -100,6 +101,7 @@ func (s *Service) Register(server *connect.Server) {
 	salesv1connect.RegisterTermsServiceHandler(server, s)
 	salesv1connect.RegisterTaxServiceHandler(server, s)
 	salesv1connect.RegisterBuyerServiceHandler(server, s)
+	salesv1connect.RegisterVoucherServiceHandler(server, s)
 }
 
 // What requests are read with is shared with internal/billing.

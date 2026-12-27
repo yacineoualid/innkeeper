@@ -4,7 +4,9 @@ import { OfferState, ProductKind, type Subscription } from "@innkeeper/api";
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { formatDate, formatTime } from "../../lib/format.ts";
+import { moneyText } from "../../lib/money.ts";
 import { extrasText, paysText, priceText } from "../../lib/sales.ts";
+import { forHowLong, offText } from "../../lib/vouchers.ts";
 import { OfferLine } from "./Offer.tsx";
 
 /** What a subscription is, in a line. */
@@ -42,6 +44,13 @@ export function SubscriptionItem({
                 · agreed{s.agreedBy && ` by ${s.agreedBy}`}, instead of {priceText(s.price)}
               </span>
             )}
+          </p>
+        )}
+        {s.discount && !s.endedAt && (
+          <p>
+            {offText(s.discount)} with {s.discount.code}
+            {s.discount.pays?.gross && `, so ${moneyText(s.discount.pays.gross)}`},{" "}
+            {forHowLong(s.discount.periodsLeft, s.price?.period)}
           </p>
         )}
         {s.projectName ? (

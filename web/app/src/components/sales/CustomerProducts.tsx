@@ -140,6 +140,7 @@ function Give({
   const [another, setAnother] = useState(false);
   const [bill, setBill] = useState(true);
   const [amount, setAmount] = useState("");
+  const [voucher, setVoucher] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const offered = (products.data?.products ?? []).filter(
@@ -164,6 +165,7 @@ function Give({
         projectId: product.kind === ProductKind.OTHER ? "" : projectId,
         agreed: other.agreed,
         withoutBill: !bill,
+        voucher: another ? "" : voucher,
       });
       await onDone();
     } catch (e) {
@@ -256,6 +258,16 @@ function Give({
           className="sm:max-w-60"
           value={amount}
           onChange={(e) => setAmount(e.target.value)}
+        />
+      )}
+      {product && !another && (
+        <Field
+          label="Voucher"
+          hint="You can leave it empty."
+          autoComplete="off"
+          className="sm:max-w-60"
+          value={voucher}
+          onChange={(e) => setVoucher(e.target.value)}
         />
       )}
       {product && automatic && (
