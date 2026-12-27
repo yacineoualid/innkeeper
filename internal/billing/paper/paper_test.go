@@ -229,6 +229,19 @@ func TestEmail(t *testing.T) {
 	}
 }
 
+// TestWaysToPay: "or" is for a second way, and not for the only one.
+func TestWaysToPay(t *testing.T) {
+	p := papers()["home"]
+	p.Details.PayUrl = "https://panel.example.com/pay/x"
+	if _, text := p.Email(""); !strings.Contains(text, "IBAN") || !strings.Contains(text, "\nOr pay it by card and in other ways here: https://panel.example.com/pay/x\n") {
+		t.Errorf("with a bank account, it says\n%s", text)
+	}
+	p.Details.Parties.Seller.Bank = nil
+	if _, text := p.Email(""); strings.Contains(text, "Or pay") || !strings.Contains(text, "€147.80.\n\nYou can pay it by card and in other ways here: https://panel.example.com/pay/x\n") {
+		t.Errorf("without one, it says\n%s", text)
+	}
+}
+
 // TestOnItsWay: whoever has paid already is not asked for the money again.
 func TestOnItsWay(t *testing.T) {
 	for name, want := range map[string]string{
