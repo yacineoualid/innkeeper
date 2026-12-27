@@ -8,6 +8,7 @@ import {
   InvoiceService,
   type Movement,
   MovementKind,
+  PaymentMethod,
   PaymentService,
 } from "@innkeeper/api";
 import { Button, Card, Checkbox, Field, Notice } from "@innkeeper/ui";
@@ -160,7 +161,12 @@ export function MovementItem({
   const [putBack, setPutBack] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
-  const canTakeBack = customerId && m.kind === MovementKind.RECEIVED && !m.takenBack;
+  // What came through the payment service goes back there.
+  const canTakeBack =
+    customerId &&
+    m.kind === MovementKind.RECEIVED &&
+    !m.takenBack &&
+    m.method !== PaymentMethod.ONLINE;
 
   async function takeBack() {
     if (!customerId) return;

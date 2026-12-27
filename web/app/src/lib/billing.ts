@@ -13,7 +13,11 @@ export const invoiceStates: { value: InvoiceState; label: string; tone: Tone }[]
   { value: InvoiceState.SETTLED, label: "Settled", tone: "success" },
 ];
 
-export const stateOf = (i: Invoice) => invoiceStates.find((s) => s.value === i.state);
+const moving: { label: string; tone: Tone } = { label: "On its way", tone: "info" };
+
+/** How a bill stands. One whose payment is on its way is neither open nor late. */
+export const stateOf = (i: Invoice): { label: string; tone: Tone } | undefined =>
+  i.movingSince ? moving : invoiceStates.find((s) => s.value === i.state);
 
 /** What a paper is called: "Bill INV-2027-0001", "Credit note CN-2027-0001" or "Draft". */
 export function paperName(i: Pick<Invoice, "kind" | "number">): string {
@@ -27,6 +31,9 @@ export function owedText(i: Invoice): string {
   if (i.state === InvoiceState.DRAFT) return "Not issued yet";
   if (i.state === InvoiceState.SETTLED) return "Nothing is owed";
   if (!i.owed || !i.dueOn) return "";
+  if (i.movingSince) {
+    return `${moneyText(i.owed)} are on their way since ${formatDate(i.movingSince)}`;
+  }
   const by = formatDate(i.dueOn);
   return i.state === InvoiceState.OVERDUE
     ? `${moneyText(i.owed)} should have been paid by ${by}`

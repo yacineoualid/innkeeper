@@ -460,6 +460,9 @@ func (p Paper) Email(all string) (subject, text string) {
 				fmt.Fprintf(&b, "  %s: %s\n", r[0], r[1])
 			}
 		}
+		if d.GetPayUrl() != "" {
+			fmt.Fprintf(&b, "\n"+w.mailPay+"\n", d.GetPayUrl())
+		}
 	}
 	if all != "" {
 		fmt.Fprintf(&b, "\n"+w.mailAll+"\n", all)

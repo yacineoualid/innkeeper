@@ -68,6 +68,8 @@ type Service struct {
 	cancelled chan struct{}
 	cancels   *auth.Limiter
 	strangers *auth.Limiter
+	// pause waits before a payment service is asked once more; nil as long as it takes.
+	pause func(ctx context.Context, d time.Duration) error
 	// rates says when the rates of exchange were read last.
 	rates struct {
 		sync.Mutex
@@ -81,6 +83,7 @@ var (
 	_ billingv1connect.BankServiceHandler            = (*Service)(nil)
 	_ billingv1connect.BooksServiceHandler           = (*Service)(nil)
 	_ billingv1connect.GatewayServiceHandler         = (*Service)(nil)
+	_ billingv1connect.PayServiceHandler             = (*Service)(nil)
 	_ billingv1connect.RenewalServiceHandler         = (*Service)(nil)
 	_ billingv1connect.EndingServiceHandler          = (*Service)(nil)
 	_ billingv1connect.ChangeServiceHandler          = (*Service)(nil)
@@ -116,6 +119,7 @@ func (s *Service) Register(server *connect.Server) {
 	billingv1connect.RegisterBankServiceHandler(server, s)
 	billingv1connect.RegisterBooksServiceHandler(server, s)
 	billingv1connect.RegisterGatewayServiceHandler(server, s)
+	billingv1connect.RegisterPayServiceHandler(server, s)
 	billingv1connect.RegisterRenewalServiceHandler(server, s)
 	billingv1connect.RegisterEndingServiceHandler(server, s)
 	billingv1connect.RegisterChangeServiceHandler(server, s)

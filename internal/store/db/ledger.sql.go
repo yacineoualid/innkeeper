@@ -59,9 +59,9 @@ func (q *Queries) CreditOfCustomer(ctx context.Context, customerID uuid.UUID) ([
 
 const getMovement = `-- name: GetMovement :one
 SELECT m.id, m.key, m.kind, m.customer_id, m.happened_at, m.created_at, m.created_by, m.note, m.undoes_id, EXISTS (SELECT 1 FROM ledger_movements u WHERE u.undoes_id = m.id)::boolean AS taken_back,
-    coalesce((SELECT e.account FROM ledger_entries e WHERE e.movement_id = m.id AND e.account IN ('bank', 'cash')), '')::text AS method,
+    coalesce((SELECT e.account FROM ledger_entries e WHERE e.movement_id = m.id AND e.account IN ('bank', 'cash', 'gateway')), '')::text AS method,
     coalesce((SELECT e.currency FROM ledger_entries e WHERE e.movement_id = m.id LIMIT 1), '')::text AS currency,
-    coalesce((SELECT sum(e.amount) FROM ledger_entries e WHERE e.movement_id = m.id AND e.account IN ('bank', 'cash')), 0)::bigint AS amount
+    coalesce((SELECT sum(e.amount) FROM ledger_entries e WHERE e.movement_id = m.id AND e.account IN ('bank', 'cash', 'gateway')), 0)::bigint AS amount
 FROM ledger_movements m WHERE m.id = $1
 `
 
@@ -202,7 +202,7 @@ SELECT m.id, m.kind, m.happened_at, m.note, coalesce(u.name, '')::text AS by_nam
     EXISTS (SELECT 1 FROM ledger_movements x WHERE x.undoes_id = m.id)::boolean AS taken_back,
     EXISTS (SELECT 1 FROM bank_entries b WHERE b.movement_id = m.id)::boolean AS from_bank,
     e.currency, coalesce(sum(e.amount) FILTER (WHERE e.account IN ('receivable', 'credit')), 0)::bigint AS amount,
-    coalesce(max(e.account) FILTER (WHERE e.account IN ('bank', 'cash')), '')::text AS method,
+    coalesce(max(e.account) FILTER (WHERE e.account IN ('bank', 'cash', 'gateway')), '')::text AS method,
     coalesce((array_agg(e.invoice_id) FILTER (WHERE e.invoice_id IS NOT NULL))[1], '00000000-0000-0000-0000-000000000000')::uuid AS invoice_id
 FROM ledger_movements m JOIN ledger_entries e ON e.movement_id = m.id LEFT JOIN users u ON u.id = m.created_by
 WHERE m.customer_id = $1::uuid

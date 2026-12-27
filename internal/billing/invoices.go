@@ -494,6 +494,9 @@ func invoiceMessage(r db.ListInvoicesRow, now time.Time) *billingv1.Invoice {
 	if i.CorrectsID != nil {
 		out.CorrectsId = i.CorrectsID.String()
 	}
+	if r.MovingSince != nil {
+		out.MovingSince = timestamppb.New(*r.MovingSince)
+	}
 	if i.Number == nil {
 		out.State, out.Owed = billingv1.InvoiceState_INVOICE_STATE_DRAFT, units(i.Gross, i.Currency)
 		return out
@@ -686,6 +689,12 @@ func (s *Service) readDetails(ctx context.Context, q *db.Queries, customer *uuid
 			return nil, err
 		}
 		out.Emails = emailMessages(emails)
+		if out.Tries, err = tries(ctx, q, id); err != nil {
+			return nil, err
+		}
+	}
+	if out.PayUrl, err = s.payURL(ctx, q, rows[0]); err != nil {
+		return nil, err
 	}
 	out.PayCode = paper.PayCodeMessage(out)
 	notes, err := q.ListInvoices(ctx, db.ListInvoicesParams{CorrectsID: &id, Drafts: false, Now: now, Most: 1000})

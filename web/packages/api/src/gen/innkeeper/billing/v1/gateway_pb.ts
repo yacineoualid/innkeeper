@@ -9,13 +9,15 @@ import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
 import { file_innkeeper_options_v1_options } from "../../options/v1/options_pb";
+import type { Money } from "../../sales/v1/money_pb";
+import { file_innkeeper_sales_v1_money } from "../../sales/v1/money_pb";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file innkeeper/billing/v1/gateway.proto.
  */
 export const file_innkeeper_billing_v1_gateway: GenFile = /*@__PURE__*/
-  fileDesc("CiJpbm5rZWVwZXIvYmlsbGluZy92MS9nYXRld2F5LnByb3RvEhRpbm5rZWVwZXIuYmlsbGluZy52MSIUChJSZWFkR2F0ZXdheVJlcXVlc3Qi5wIKB0dhdGV3YXkSDwoHc2VydmljZRgBIAEoCRISCgphY2NvdW50X2lkGAIgASgJEhQKDGFjY291bnRfbmFtZRgDIAEoCRIMCgRyZWFsGAQgASgIEhIKCnB1YmxpY19rZXkYBSABKAkSEAoIa2V5X2hpbnQYBiABKAkSMAoMY29ubmVjdGVkX2F0GAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgpjaGVja2VkX2F0GAggASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIPCgdtaXNzaW5nGAkgAygJEg8KB3Byb2JsZW0YCiABKAkSMQoNcHJvYmxlbV9zaW5jZRgLIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASGQoRdHJpYWxfY3VzdG9tZXJfaWQYDCABKAkSGwoTdHJpYWxfY3VzdG9tZXJfbmFtZRgNIAEoCSJ5ChNSZWFkR2F0ZXdheVJlc3BvbnNlEi4KB2dhdGV3YXkYASABKAsyHS5pbm5rZWVwZXIuYmlsbGluZy52MS5HYXRld2F5EjIKBnJpZ2h0cxgCIAMoCzIiLmlubmtlZXBlci5iaWxsaW5nLnYxLkdhdGV3YXlSaWdodCJKCgxHYXRld2F5UmlnaHQSDAoEbmFtZRgBIAEoCRINCgV3cml0ZRgCIAEoCBILCgN3aHkYAyABKAkSEAoIb3B0aW9uYWwYBCABKAgiUAoVQ29ubmVjdEdhdGV3YXlSZXF1ZXN0Eg8KB3NlcnZpY2UYASABKAkSEgoKcHVibGljX2tleRgCIAEoCRISCgpzZWNyZXRfa2V5GAMgASgJIkgKFkNvbm5lY3RHYXRld2F5UmVzcG9uc2USLgoHZ2F0ZXdheRgBIAEoCzIdLmlubmtlZXBlci5iaWxsaW5nLnYxLkdhdGV3YXkiFQoTQ2hlY2tHYXRld2F5UmVxdWVzdCJGChRDaGVja0dhdGV3YXlSZXNwb25zZRIuCgdnYXRld2F5GAEgASgLMh0uaW5ua2VlcGVyLmJpbGxpbmcudjEuR2F0ZXdheSI0ChdTZXRUcmlhbEN1c3RvbWVyUmVxdWVzdBIZCgtjdXN0b21lcl9pZBgBIAEoCUIEmPQYDCIaChhTZXRUcmlhbEN1c3RvbWVyUmVzcG9uc2UiGgoYRGlzY29ubmVjdEdhdGV3YXlSZXF1ZXN0IhsKGURpc2Nvbm5lY3RHYXRld2F5UmVzcG9uc2UylwUKDkdhdGV3YXlTZXJ2aWNlEnUKC1JlYWRHYXRld2F5EiguaW5ua2VlcGVyLmJpbGxpbmcudjEuUmVhZEdhdGV3YXlSZXF1ZXN0GikuaW5ua2VlcGVyLmJpbGxpbmcudjEuUmVhZEdhdGV3YXlSZXNwb25zZSIRkAIB0vMYCnNhbGVzLnJlYWQSgQEKDkNvbm5lY3RHYXRld2F5EisuaW5ua2VlcGVyLmJpbGxpbmcudjEuQ29ubmVjdEdhdGV3YXlSZXF1ZXN0GiwuaW5ua2VlcGVyLmJpbGxpbmcudjEuQ29ubmVjdEdhdGV3YXlSZXNwb25zZSIU0vMYDHNhbGVzLm1hbmFnZdjzGAESdwoMQ2hlY2tHYXRld2F5EikuaW5ua2VlcGVyLmJpbGxpbmcudjEuQ2hlY2tHYXRld2F5UmVxdWVzdBoqLmlubmtlZXBlci5iaWxsaW5nLnYxLkNoZWNrR2F0ZXdheVJlc3BvbnNlIhDS8xgMc2FsZXMubWFuYWdlEoMBChBTZXRUcmlhbEN1c3RvbWVyEi0uaW5ua2VlcGVyLmJpbGxpbmcudjEuU2V0VHJpYWxDdXN0b21lclJlcXVlc3QaLi5pbm5rZWVwZXIuYmlsbGluZy52MS5TZXRUcmlhbEN1c3RvbWVyUmVzcG9uc2UiENLzGAxzYWxlcy5tYW5hZ2USigEKEURpc2Nvbm5lY3RHYXRld2F5Ei4uaW5ua2VlcGVyLmJpbGxpbmcudjEuRGlzY29ubmVjdEdhdGV3YXlSZXF1ZXN0Gi8uaW5ua2VlcGVyLmJpbGxpbmcudjEuRGlzY29ubmVjdEdhdGV3YXlSZXNwb25zZSIU0vMYDHNhbGVzLm1hbmFnZdjzGAFC4wEKGGNvbS5pbm5rZWVwZXIuYmlsbGluZy52MUIMR2F0ZXdheVByb3RvUAFaR2dpdGh1Yi5jb20veWFjaW5lb3VhbGlkL2lubmtlZXBlci9nZW4vZ28vaW5ua2VlcGVyL2JpbGxpbmcvdjE7YmlsbGluZ3YxogIDSUJYqgIUSW5ua2VlcGVyLkJpbGxpbmcuVjHKAhRJbm5rZWVwZXJcQmlsbGluZ1xWMeICIElubmtlZXBlclxCaWxsaW5nXFYxXEdQQk1ldGFkYXRh6gIWSW5ua2VlcGVyOjpCaWxsaW5nOjpWMWIGcHJvdG8z", [file_google_protobuf_timestamp, file_innkeeper_options_v1_options]);
+  fileDesc("CiJpbm5rZWVwZXIvYmlsbGluZy92MS9nYXRld2F5LnByb3RvEhRpbm5rZWVwZXIuYmlsbGluZy52MSIUChJSZWFkR2F0ZXdheVJlcXVlc3Qi5wIKB0dhdGV3YXkSDwoHc2VydmljZRgBIAEoCRISCgphY2NvdW50X2lkGAIgASgJEhQKDGFjY291bnRfbmFtZRgDIAEoCRIMCgRyZWFsGAQgASgIEhIKCnB1YmxpY19rZXkYBSABKAkSEAoIa2V5X2hpbnQYBiABKAkSMAoMY29ubmVjdGVkX2F0GAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgpjaGVja2VkX2F0GAggASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIPCgdtaXNzaW5nGAkgAygJEg8KB3Byb2JsZW0YCiABKAkSMQoNcHJvYmxlbV9zaW5jZRgLIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASGQoRdHJpYWxfY3VzdG9tZXJfaWQYDCABKAkSGwoTdHJpYWxfY3VzdG9tZXJfbmFtZRgNIAEoCSKoAQoTUmVhZEdhdGV3YXlSZXNwb25zZRIuCgdnYXRld2F5GAEgASgLMh0uaW5ua2VlcGVyLmJpbGxpbmcudjEuR2F0ZXdheRIyCgZyaWdodHMYAiADKAsyIi5pbm5rZWVwZXIuYmlsbGluZy52MS5HYXRld2F5UmlnaHQSLQoDb2RkGAMgAygLMiAuaW5ua2VlcGVyLmJpbGxpbmcudjEuT2RkUGF5bWVudCJKCgxHYXRld2F5UmlnaHQSDAoEbmFtZRgBIAEoCRINCgV3cml0ZRgCIAEoCBILCgN3aHkYAyABKAkSEAoIb3B0aW9uYWwYBCABKAgi3AEKCk9kZFBheW1lbnQSEgoKcGF5bWVudF9pZBgBIAEoCRITCgtjdXN0b21lcl9pZBgCIAEoCRIVCg1jdXN0b21lcl9uYW1lGAMgASgJEhIKCmludm9pY2VfaWQYBCABKAkSFgoOaW52b2ljZV9udW1iZXIYBSABKAkSKQoGYW1vdW50GAYgASgLMhkuaW5ua2VlcGVyLnNhbGVzLnYxLk1vbmV5Eg8KB3Byb2JsZW0YByABKAkSJgoCYXQYCCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIlAKFUNvbm5lY3RHYXRld2F5UmVxdWVzdBIPCgdzZXJ2aWNlGAEgASgJEhIKCnB1YmxpY19rZXkYAiABKAkSEgoKc2VjcmV0X2tleRgDIAEoCSJIChZDb25uZWN0R2F0ZXdheVJlc3BvbnNlEi4KB2dhdGV3YXkYASABKAsyHS5pbm5rZWVwZXIuYmlsbGluZy52MS5HYXRld2F5IhUKE0NoZWNrR2F0ZXdheVJlcXVlc3QiRgoUQ2hlY2tHYXRld2F5UmVzcG9uc2USLgoHZ2F0ZXdheRgBIAEoCzIdLmlubmtlZXBlci5iaWxsaW5nLnYxLkdhdGV3YXkiNAoXU2V0VHJpYWxDdXN0b21lclJlcXVlc3QSGQoLY3VzdG9tZXJfaWQYASABKAlCBJj0GAwiGgoYU2V0VHJpYWxDdXN0b21lclJlc3BvbnNlIhoKGERpc2Nvbm5lY3RHYXRld2F5UmVxdWVzdCIbChlEaXNjb25uZWN0R2F0ZXdheVJlc3BvbnNlMpcFCg5HYXRld2F5U2VydmljZRJ1CgtSZWFkR2F0ZXdheRIoLmlubmtlZXBlci5iaWxsaW5nLnYxLlJlYWRHYXRld2F5UmVxdWVzdBopLmlubmtlZXBlci5iaWxsaW5nLnYxLlJlYWRHYXRld2F5UmVzcG9uc2UiEZACAdLzGApzYWxlcy5yZWFkEoEBCg5Db25uZWN0R2F0ZXdheRIrLmlubmtlZXBlci5iaWxsaW5nLnYxLkNvbm5lY3RHYXRld2F5UmVxdWVzdBosLmlubmtlZXBlci5iaWxsaW5nLnYxLkNvbm5lY3RHYXRld2F5UmVzcG9uc2UiFNLzGAxzYWxlcy5tYW5hZ2XY8xgBEncKDENoZWNrR2F0ZXdheRIpLmlubmtlZXBlci5iaWxsaW5nLnYxLkNoZWNrR2F0ZXdheVJlcXVlc3QaKi5pbm5rZWVwZXIuYmlsbGluZy52MS5DaGVja0dhdGV3YXlSZXNwb25zZSIQ0vMYDHNhbGVzLm1hbmFnZRKDAQoQU2V0VHJpYWxDdXN0b21lchItLmlubmtlZXBlci5iaWxsaW5nLnYxLlNldFRyaWFsQ3VzdG9tZXJSZXF1ZXN0Gi4uaW5ua2VlcGVyLmJpbGxpbmcudjEuU2V0VHJpYWxDdXN0b21lclJlc3BvbnNlIhDS8xgMc2FsZXMubWFuYWdlEooBChFEaXNjb25uZWN0R2F0ZXdheRIuLmlubmtlZXBlci5iaWxsaW5nLnYxLkRpc2Nvbm5lY3RHYXRld2F5UmVxdWVzdBovLmlubmtlZXBlci5iaWxsaW5nLnYxLkRpc2Nvbm5lY3RHYXRld2F5UmVzcG9uc2UiFNLzGAxzYWxlcy5tYW5hZ2XY8xgBQuMBChhjb20uaW5ua2VlcGVyLmJpbGxpbmcudjFCDEdhdGV3YXlQcm90b1ABWkdnaXRodWIuY29tL3lhY2luZW91YWxpZC9pbm5rZWVwZXIvZ2VuL2dvL2lubmtlZXBlci9iaWxsaW5nL3YxO2JpbGxpbmd2MaICA0lCWKoCFElubmtlZXBlci5CaWxsaW5nLlYxygIUSW5ua2VlcGVyXEJpbGxpbmdcVjHiAiBJbm5rZWVwZXJcQmlsbGluZ1xWMVxHUEJNZXRhZGF0YeoCFklubmtlZXBlcjo6QmlsbGluZzo6VjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_innkeeper_options_v1_options, file_innkeeper_sales_v1_money]);
 
 /**
  * @generated from message innkeeper.billing.v1.ReadGatewayRequest
@@ -138,6 +140,13 @@ export type ReadGatewayResponse = Message<"innkeeper.billing.v1.ReadGatewayRespo
    * @generated from field: repeated innkeeper.billing.v1.GatewayRight rights = 2;
    */
   rights: GatewayRight[];
+
+  /**
+   * Payments that Innkeeper did not book, as they are not what was asked for: the last 50.
+   *
+   * @generated from field: repeated innkeeper.billing.v1.OddPayment odd = 3;
+   */
+  odd: OddPayment[];
 };
 
 /**
@@ -188,6 +197,60 @@ export const GatewayRightSchema: GenMessage<GatewayRight> = /*@__PURE__*/
   messageDesc(file_innkeeper_billing_v1_gateway, 3);
 
 /**
+ * OddPayment is one that somebody has to look at.
+ *
+ * @generated from message innkeeper.billing.v1.OddPayment
+ */
+export type OddPayment = Message<"innkeeper.billing.v1.OddPayment"> & {
+  /**
+   * @generated from field: string payment_id = 1;
+   */
+  paymentId: string;
+
+  /**
+   * @generated from field: string customer_id = 2;
+   */
+  customerId: string;
+
+  /**
+   * @generated from field: string customer_name = 3;
+   */
+  customerName: string;
+
+  /**
+   * @generated from field: string invoice_id = 4;
+   */
+  invoiceId: string;
+
+  /**
+   * @generated from field: string invoice_number = 5;
+   */
+  invoiceNumber: string;
+
+  /**
+   * @generated from field: innkeeper.sales.v1.Money amount = 6;
+   */
+  amount?: Money | undefined;
+
+  /**
+   * @generated from field: string problem = 7;
+   */
+  problem: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp at = 8;
+   */
+  at?: Timestamp | undefined;
+};
+
+/**
+ * Describes the message innkeeper.billing.v1.OddPayment.
+ * Use `create(OddPaymentSchema)` to create a new message.
+ */
+export const OddPaymentSchema: GenMessage<OddPayment> = /*@__PURE__*/
+  messageDesc(file_innkeeper_billing_v1_gateway, 4);
+
+/**
  * @generated from message innkeeper.billing.v1.ConnectGatewayRequest
  */
 export type ConnectGatewayRequest = Message<"innkeeper.billing.v1.ConnectGatewayRequest"> & {
@@ -218,7 +281,7 @@ export type ConnectGatewayRequest = Message<"innkeeper.billing.v1.ConnectGateway
  * Use `create(ConnectGatewayRequestSchema)` to create a new message.
  */
 export const ConnectGatewayRequestSchema: GenMessage<ConnectGatewayRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_billing_v1_gateway, 4);
+  messageDesc(file_innkeeper_billing_v1_gateway, 5);
 
 /**
  * @generated from message innkeeper.billing.v1.ConnectGatewayResponse
@@ -235,7 +298,7 @@ export type ConnectGatewayResponse = Message<"innkeeper.billing.v1.ConnectGatewa
  * Use `create(ConnectGatewayResponseSchema)` to create a new message.
  */
 export const ConnectGatewayResponseSchema: GenMessage<ConnectGatewayResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_billing_v1_gateway, 5);
+  messageDesc(file_innkeeper_billing_v1_gateway, 6);
 
 /**
  * @generated from message innkeeper.billing.v1.CheckGatewayRequest
@@ -248,7 +311,7 @@ export type CheckGatewayRequest = Message<"innkeeper.billing.v1.CheckGatewayRequ
  * Use `create(CheckGatewayRequestSchema)` to create a new message.
  */
 export const CheckGatewayRequestSchema: GenMessage<CheckGatewayRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_billing_v1_gateway, 6);
+  messageDesc(file_innkeeper_billing_v1_gateway, 7);
 
 /**
  * @generated from message innkeeper.billing.v1.CheckGatewayResponse
@@ -265,7 +328,7 @@ export type CheckGatewayResponse = Message<"innkeeper.billing.v1.CheckGatewayRes
  * Use `create(CheckGatewayResponseSchema)` to create a new message.
  */
 export const CheckGatewayResponseSchema: GenMessage<CheckGatewayResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_billing_v1_gateway, 7);
+  messageDesc(file_innkeeper_billing_v1_gateway, 8);
 
 /**
  * @generated from message innkeeper.billing.v1.SetTrialCustomerRequest
@@ -284,7 +347,7 @@ export type SetTrialCustomerRequest = Message<"innkeeper.billing.v1.SetTrialCust
  * Use `create(SetTrialCustomerRequestSchema)` to create a new message.
  */
 export const SetTrialCustomerRequestSchema: GenMessage<SetTrialCustomerRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_billing_v1_gateway, 8);
+  messageDesc(file_innkeeper_billing_v1_gateway, 9);
 
 /**
  * @generated from message innkeeper.billing.v1.SetTrialCustomerResponse
@@ -297,7 +360,7 @@ export type SetTrialCustomerResponse = Message<"innkeeper.billing.v1.SetTrialCus
  * Use `create(SetTrialCustomerResponseSchema)` to create a new message.
  */
 export const SetTrialCustomerResponseSchema: GenMessage<SetTrialCustomerResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_billing_v1_gateway, 9);
+  messageDesc(file_innkeeper_billing_v1_gateway, 10);
 
 /**
  * @generated from message innkeeper.billing.v1.DisconnectGatewayRequest
@@ -310,7 +373,7 @@ export type DisconnectGatewayRequest = Message<"innkeeper.billing.v1.DisconnectG
  * Use `create(DisconnectGatewayRequestSchema)` to create a new message.
  */
 export const DisconnectGatewayRequestSchema: GenMessage<DisconnectGatewayRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_billing_v1_gateway, 10);
+  messageDesc(file_innkeeper_billing_v1_gateway, 11);
 
 /**
  * @generated from message innkeeper.billing.v1.DisconnectGatewayResponse
@@ -323,7 +386,7 @@ export type DisconnectGatewayResponse = Message<"innkeeper.billing.v1.Disconnect
  * Use `create(DisconnectGatewayResponseSchema)` to create a new message.
  */
 export const DisconnectGatewayResponseSchema: GenMessage<DisconnectGatewayResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_billing_v1_gateway, 11);
+  messageDesc(file_innkeeper_billing_v1_gateway, 12);
 
 /**
  * GatewayService has the host's account with a payment service, through which customers pay

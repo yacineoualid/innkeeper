@@ -9,7 +9,10 @@ import (
 
 // state is what the account has.
 type state struct {
-	setups map[string]*setup
+	setups  map[string]*setup
+	intents map[string]*intent
+	methods map[string]*method
+	events  []event
 }
 
 type setup struct {
@@ -24,6 +27,8 @@ type setup struct {
 
 func (s *Server) routes() {
 	s.setups = map[string]*setup{}
+	s.payments()
+	s.pages()
 	s.handle("GET /v1/account", "connected_account_read", false, func(*request) (any, error) {
 		return map[string]any{
 			"id": Account, "object": "account", "country": "DE", "default_currency": "eur", "business_profile": map[string]any{"name": nil},
@@ -39,7 +44,6 @@ func (s *Server) routes() {
 
 	// What there is none of yet.
 	for call, right := range map[string]string{
-		"POST /v1/payment_intents/{id}/cancel":              "payment_intent_write",
 		"POST /v1/payment_methods/{id}/detach":              "payment_method_write",
 		"POST /v1/customers/{id}":                           "customer_write",
 		"POST /v1/refunds":                                  "charge_write",
@@ -51,7 +55,7 @@ func (s *Server) routes() {
 		})
 	}
 	for call, right := range map[string]string{
-		"GET /v1/disputes": "dispute_read", "GET /v1/balance_transactions": "balance_read", "GET /v1/payouts": "payout_read", "GET /v1/events": "event_read",
+		"GET /v1/disputes": "dispute_read", "GET /v1/balance_transactions": "balance_read", "GET /v1/payouts": "payout_read",
 	} {
 		s.handle(call, right, false, func(r *request) (any, error) {
 			r.str("limit")

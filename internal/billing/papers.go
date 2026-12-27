@@ -62,6 +62,11 @@ func (s *Service) makePaper(ctx context.Context, tx pgx.Tx, q *db.Queries, id uu
 	if err := q.InsertPaper(ctx, db.InsertPaperParams{InvoiceID: id, Pdf: file, Data: data, Now: now}); err != nil {
 		return "", err
 	}
+	if i.Kind == kindInvoice {
+		if err := q.InsertPayLink(ctx, id); err != nil {
+			return "", err
+		}
+	}
 	hash := sha256.Sum256(file)
 	// Nothing is wrong if nobody can be written to: the staff see it on the bill's page.
 	if err := s.send(ctx, tx, q, i, now); err != nil && !errors.Is(err, errNoRelay) && !errors.Is(err, errNobody) {

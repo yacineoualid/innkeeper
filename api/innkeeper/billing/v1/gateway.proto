@@ -6,6 +6,7 @@ package innkeeper.billing.v1;
 
 import "google/protobuf/timestamp.proto";
 import "innkeeper/options/v1/options.proto";
+import "innkeeper/sales/v1/money.proto";
 
 // GatewayService has the host's account with a payment service, through which customers pay
 // by card and in other ways (ADR-0049). There is one at most.
@@ -68,6 +69,8 @@ message ReadGatewayResponse {
   Gateway gateway = 1;
   // The rights that a key needs, as the service calls them.
   repeated GatewayRight rights = 2;
+  // Payments that Innkeeper did not book, as they are not what was asked for: the last 50.
+  repeated OddPayment odd = 3;
 }
 
 // GatewayRight is one that the key needs.
@@ -79,6 +82,18 @@ message GatewayRight {
   string why = 3;
   // It is for something that not every host uses.
   bool optional = 4;
+}
+
+// OddPayment is one that somebody has to look at.
+message OddPayment {
+  string payment_id = 1;
+  string customer_id = 2;
+  string customer_name = 3;
+  string invoice_id = 4;
+  string invoice_number = 5;
+  innkeeper.sales.v1.Money amount = 6;
+  string problem = 7;
+  google.protobuf.Timestamp at = 8;
 }
 
 message ConnectGatewayRequest {

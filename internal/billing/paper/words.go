@@ -42,6 +42,7 @@ type words struct {
 	period                                  string // two days
 	mailInvoice, mailCredit, mailCreditRest string
 	mailSubject, mailGreeting, mailAll      string
+	mailPay                                 string
 
 	// decimal and group stand in numbers, and symbolAfter says where that of a currency is.
 	decimal, group string
@@ -74,6 +75,7 @@ var languages = map[string]*words{
 		mailCredit:     "Here is credit note %s of %s for %s. It takes back invoice %s, or a part of it.",
 		mailCreditRest: "What you paid for it is your credit. It pays your next invoice.",
 		mailAll:        "All your invoices are here: %s",
+		mailPay:        "Or pay it by card and in other ways here: %s",
 		decimal:        ".", group: ",", percent: "%", day: "%d %s %d",
 		months: [12]string{"January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"},
 	},
@@ -101,6 +103,7 @@ var languages = map[string]*words{
 		mailCredit:     "anbei erhalten Sie die Rechnungskorrektur %s vom %s über %s. Sie korrigiert die Rechnung %s, ganz oder zum Teil.",
 		mailCreditRest: "Was Sie dafür schon bezahlt haben, ist Ihr Guthaben. Es wird mit der nächsten Rechnung verrechnet.",
 		mailAll:        "Alle Ihre Rechnungen finden Sie hier: %s",
+		mailPay:        "Oder bezahlen Sie hier mit Karte und auf anderen Wegen: %s",
 		decimal:        ",", group: ".", symbolAfter: true, percent: "\u00A0%", day: "%d. %s %d",
 		months: [12]string{"Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"},
 	},

@@ -33,6 +33,8 @@ const (
 	PaymentMethod_PAYMENT_METHOD_UNSPECIFIED PaymentMethod = 0
 	PaymentMethod_PAYMENT_METHOD_TRANSFER    PaymentMethod = 1
 	PaymentMethod_PAYMENT_METHOD_CASH        PaymentMethod = 2
+	// Through a payment service. Innkeeper writes these down by itself.
+	PaymentMethod_PAYMENT_METHOD_ONLINE PaymentMethod = 3
 )
 
 // Enum value maps for PaymentMethod.
@@ -41,11 +43,13 @@ var (
 		0: "PAYMENT_METHOD_UNSPECIFIED",
 		1: "PAYMENT_METHOD_TRANSFER",
 		2: "PAYMENT_METHOD_CASH",
+		3: "PAYMENT_METHOD_ONLINE",
 	}
 	PaymentMethod_value = map[string]int32{
 		"PAYMENT_METHOD_UNSPECIFIED": 0,
 		"PAYMENT_METHOD_TRANSFER":    1,
 		"PAYMENT_METHOD_CASH":        2,
+		"PAYMENT_METHOD_ONLINE":      3,
 	}
 )
 
@@ -963,11 +967,12 @@ const file_innkeeper_billing_v1_payments_proto_rawDesc = "" +
 	"invoice_id\x18\x02 \x01(\tB\x04\x98\xf4\x18\n" +
 	"R\tinvoiceId\x12\x10\n" +
 	"\x03why\x18\x03 \x01(\tR\x03why\"\x12\n" +
-	"\x10WriteOffResponse*e\n" +
+	"\x10WriteOffResponse*\x80\x01\n" +
 	"\rPaymentMethod\x12\x1e\n" +
 	"\x1aPAYMENT_METHOD_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x17PAYMENT_METHOD_TRANSFER\x10\x01\x12\x17\n" +
-	"\x13PAYMENT_METHOD_CASH\x10\x02*\xf3\x01\n" +
+	"\x13PAYMENT_METHOD_CASH\x10\x02\x12\x19\n" +
+	"\x15PAYMENT_METHOD_ONLINE\x10\x03*\xf3\x01\n" +
 	"\fMovementKind\x12\x1d\n" +
 	"\x19MOVEMENT_KIND_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14MOVEMENT_KIND_ISSUED\x10\x01\x12\x1a\n" +

@@ -1,0 +1,30 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<meta charset="utf-8" />
+<title>Made-up fields</title>
+<style>
+  body { font: 16px system-ui; margin: 0; color: #555 }
+  input { font: inherit; box-sizing: border-box; width: 100%; padding: 0.6rem; border: 1px solid #999; border-radius: 6px }
+  p { color: #c00; margin: 0.2rem 0 }
+</style>
+<label>Card number, or IBAN<br /><input name="number" autocomplete="off" /></label>
+<p role="alert"></p>
+<script>
+  const key = new URLSearchParams(location.search).get("key");
+  const field = document.querySelector("input");
+  const says = document.querySelector("p");
+  const answers = {
+    submit() {
+      says.textContent = field.value.trim() ? "" : "Your card number is incomplete.";
+      return says.textContent ? { error: { type: "validation_error", message: says.textContent } } : {};
+    },
+    async method() {
+      const res = await fetch("/made-up/methods", { method: "POST", body: new URLSearchParams({ number: field.value, key }) });
+      const answer = await res.json();
+      return res.ok ? { id: answer.id } : { error: answer.error };
+    },
+  };
+  addEventListener("message", async ({ data, source, origin }) => {
+    if (answers[data?.what]) source.postMessage({ id: data.id, answer: await answers[data.what]() }, origin);
+  });
+</script>

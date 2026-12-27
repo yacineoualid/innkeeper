@@ -6,11 +6,13 @@ import (
 	"context"
 	"errors"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
 	"connectrpc.com/connect/v2"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	billingv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/billing/v1"
@@ -45,7 +47,7 @@ func (s *Service) service(p db.PaymentService) (pay.Service, error) {
 }
 
 func (s *Service) stripe(public, secret string) pay.Service {
-	return &stripe.Client{Key: secret, PublicKey: public, URL: s.cfg.StripeURL}
+	return &stripe.Client{Key: secret, PublicKey: public, URL: s.cfg.StripeURL, Pause: s.pause}
 }
 
 // gateway returns the account that is connected, or errNoGateway.
@@ -84,6 +86,23 @@ func (s *Service) ReadGateway(ctx context.Context, _ *billingv1.ReadGatewayReque
 	out := &billingv1.ReadGatewayResponse{}
 	for _, r := range stripe.Rights() {
 		out.Rights = append(out.Rights, &billingv1.GatewayRight{Name: r.Name, Write: r.Write, Why: r.Why, Optional: r.Optional})
+	}
+	odd, err := s.store.Queries().OddAttempts(ctx)
+	if err != nil {
+		return nil, s.fail(ctx, "list what was not booked", err)
+	}
+	for _, r := range odd {
+		a := r.PaymentAttempt
+		m := &billingv1.OddPayment{
+			CustomerName: r.CustomerName, InvoiceId: a.InvoiceID.String(), InvoiceNumber: r.Number, Amount: units(a.Amount, a.Currency), Problem: a.Problem, At: timestamppb.New(*a.FinishedAt),
+		}
+		if a.PaymentID != nil {
+			m.PaymentId = *a.PaymentID
+		}
+		if a.CustomerID != nil {
+			m.CustomerId = a.CustomerID.String()
+		}
+		out.Odd = append(out.Odd, m)
 	}
 	p, err := gateway(ctx, s.store.Queries())
 	if errors.Is(err, errNoGateway) {
@@ -153,27 +172,36 @@ func (s *Service) ConnectGateway(ctx context.Context, req *billingv1.ConnectGate
 			return err
 		}
 		details := map[string]string{"service": serviceStripe, "account": account.ID, "key": hint(secret)}
-		was, err := q.GetPaymentService(ctx, seller.ID)
-		if store.IsNotFound(err) {
-			id := uuid.New()
-			sealed, err := s.cfg.Keyring.Seal([]byte(secret), gatewayAAD(id))
+		action := audit.ActionGatewayKeyReplaced
+		var p db.PaymentService
+		if r, err := q.GetPaymentService(ctx, seller.ID); err == nil {
+			p = r.PaymentService
+			if p.AccountID != account.ID || p.Real != real {
+				return connect.NewError(connect.CodeFailedPrecondition, "another account is connected, or the other key was for trying out. Disconnect it first")
+			}
+		} else if store.IsNotFound(err) {
+			// If it was connected before, what was paid through it goes on where it was.
+			action = audit.ActionGatewayConnected
+			p, err = q.FormerPaymentService(ctx, db.FormerPaymentServiceParams{SellerID: seller.ID, Service: serviceStripe, AccountID: account.ID, Real: real})
+			if store.IsNotFound(err) {
+				id := uuid.New()
+				sealed, err := s.cfg.Keyring.Seal([]byte(secret), gatewayAAD(id))
+				if err != nil {
+					return err
+				}
+				if err := q.InsertPaymentService(ctx, db.InsertPaymentServiceParams{
+					ID: id, SellerID: seller.ID, Service: serviceStripe, AccountID: account.ID, AccountName: account.Name, Country: account.Country, Real: real,
+					PublicKey: public, KeySealed: sealed, KeyHint: hint(secret), Missing: nonNil(account.Missing), Now: now, By: &by.User,
+				}); err != nil {
+					return err
+				}
+				return by.Record(ctx, q, action, "payment_service", id, now, details)
+			}
 			if err != nil {
 				return err
 			}
-			if err := q.InsertPaymentService(ctx, db.InsertPaymentServiceParams{
-				ID: id, SellerID: seller.ID, Service: serviceStripe, AccountID: account.ID, AccountName: account.Name, Country: account.Country, Real: real,
-				PublicKey: public, KeySealed: sealed, KeyHint: hint(secret), Missing: nonNil(account.Missing), Now: now, By: &by.User,
-			}); err != nil {
-				return err
-			}
-			return by.Record(ctx, q, audit.ActionGatewayConnected, "payment_service", id, now, details)
-		}
-		if err != nil {
+		} else {
 			return err
-		}
-		p := was.PaymentService
-		if p.AccountID != account.ID || p.Real != real {
-			return connect.NewError(connect.CodeFailedPrecondition, "another account is connected, or the other key was for trying out. Disconnect it first")
 		}
 		sealed, err := s.cfg.Keyring.Seal([]byte(secret), gatewayAAD(p.ID))
 		if err != nil {
@@ -184,7 +212,7 @@ func (s *Service) ConnectGateway(ctx context.Context, req *billingv1.ConnectGate
 		}); err != nil {
 			return err
 		}
-		return by.Record(ctx, q, audit.ActionGatewayKeyReplaced, "payment_service", p.ID, now, details)
+		return by.Record(ctx, q, action, "payment_service", p.ID, now, details)
 	})
 	if err != nil {
 		return nil, s.fail(ctx, "connect the payment service", err)
@@ -250,14 +278,19 @@ func (s *Service) check(ctx context.Context, p db.PaymentService) error {
 	return errors.Join(err, s.noteProblem(ctx, p, err, now))
 }
 
-// noteProblem keeps why a service cannot be used, for the page. No answer now is not one: the
-// next look may have it.
+// noteProblem keeps why a service cannot be used, for the page, and has the staff told once.
+// No answer now is not one: the next look may have it.
 func (s *Service) noteProblem(ctx context.Context, p db.PaymentService, err error, now time.Time) error {
 	if !errors.Is(err, pay.ErrKey) {
 		return nil
 	}
-	_, err = s.store.Queries().NotePaymentServiceProblem(ctx, db.NotePaymentServiceProblemParams{ID: p.ID, Problem: "Stripe does not take the key any more. Make a new one there, and enter it here.", Now: &now})
-	return err
+	return s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
+		n, err := q.NotePaymentServiceProblem(ctx, db.NotePaymentServiceProblemParams{ID: p.ID, Problem: "Stripe does not take the key any more. Make a new one there, and enter it here.", Now: &now})
+		if err != nil || n == 0 {
+			return err
+		}
+		return s.tell(ctx, tx, q, "Nobody can pay by card", "Stripe does not take the key any more that Innkeeper has. Your customers can pay by bank transfer alone until you make a new key at Stripe and enter it here: "+s.cfg.PublicURL+"/console/sales/ways-to-pay\n")
+	})
 }
 
 // SetTrialCustomer implements the GatewayService.
@@ -308,6 +341,9 @@ func (s *Service) DisconnectGateway(ctx context.Context, _ *billingv1.Disconnect
 	if err != nil {
 		return nil, err
 	}
+	if err := s.endAll(ctx); err != nil && !errors.Is(err, pay.ErrKey) && !errors.Is(err, pay.ErrLater) {
+		return nil, s.fail(ctx, "end the open payments", err)
+	}
 	now := s.now()
 	err = s.store.Tx(ctx, func(q *db.Queries) error {
 		if err := form.KeepOpen(ctx, q); err != nil {
@@ -326,4 +362,30 @@ func (s *Service) DisconnectGateway(ctx context.Context, _ *billingv1.Disconnect
 		return nil, s.fail(ctx, "disconnect the payment service", err)
 	}
 	return &billingv1.DisconnectGatewayResponse{}, nil
+}
+
+// endAll ends all payments that somebody could still make, before the key is gone. What is on
+// its way stays: Innkeeper goes on with it once the same account is connected again.
+func (s *Service) endAll(ctx context.Context) error {
+	q := s.store.Queries()
+	p, err := gateway(ctx, q)
+	if err != nil {
+		return err
+	}
+	all, err := q.AttemptsToEnd(ctx, p.PaymentService.ID)
+	if err != nil {
+		return err
+	}
+	for _, a := range all {
+		if err := s.finish(ctx, a); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// usable says whether customers can pay with a service: its key is good, and has all rights
+// that paying needs.
+func usable(p db.PaymentService) bool {
+	return p.KeySealed != nil && p.Problem == "" && !slices.ContainsFunc(stripe.Rights(), func(r pay.Right) bool { return !r.Optional && slices.Contains(p.Missing, r.Name) })
 }

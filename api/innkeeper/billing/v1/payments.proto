@@ -42,6 +42,8 @@ enum PaymentMethod {
   PAYMENT_METHOD_UNSPECIFIED = 0;
   PAYMENT_METHOD_TRANSFER = 1;
   PAYMENT_METHOD_CASH = 2;
+  // Through a payment service. Innkeeper writes these down by itself.
+  PAYMENT_METHOD_ONLINE = 3;
 }
 
 // MovementKind is what happened.

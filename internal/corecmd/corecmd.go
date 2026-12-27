@@ -55,6 +55,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/monitor"
 	"github.com/yacineoualid/innkeeper/internal/nodes"
 	"github.com/yacineoualid/innkeeper/internal/notices"
+	"github.com/yacineoualid/innkeeper/internal/pay/stripe"
 	"github.com/yacineoualid/innkeeper/internal/quota"
 	"github.com/yacineoualid/innkeeper/internal/sales"
 	"github.com/yacineoualid/innkeeper/internal/secrets"
@@ -667,6 +668,7 @@ func serve(ctx context.Context, o options, log *slog.Logger) int {
 		TLSKeyFile:    o.tlsKey,
 		Edge:          core.EdgeDoor{Socket: o.edgeSocket, User: edgeUser, Banned: all.guard.Banned},
 		WebAssets:     assets,
+		Pay:           stripe.Sources(o.stripeURL),
 		Authenticator: svc,
 		Access:        all.access,
 		Looks:         all.access.Look,
@@ -704,6 +706,7 @@ func serve(ctx context.Context, o options, log *slog.Logger) int {
 	background.Go(func() { backupSvc.Run(serveCtx) })
 	background.Go(func() { all.billing.Run(serveCtx) })
 	background.Go(func() { all.billing.RunCancellations(serveCtx) })
+	background.Go(func() { all.billing.Watch(serveCtx) })
 	background.Go(func() { all.backIn.Run(serveCtx) })
 	background.Go(func() { all.hosting.Run(serveCtx) })
 	background.Go(func() { all.monitor.Run(serveCtx) })

@@ -787,6 +787,36 @@ type Passkey struct {
 	LastUsedAt *time.Time
 }
 
+type PayLink struct {
+	InvoiceID uuid.UUID
+	Token     string
+}
+
+type PaymentAttempt struct {
+	ID          uuid.UUID
+	ServiceID   uuid.UUID
+	CustomerID  *uuid.UUID
+	InvoiceID   uuid.UUID
+	Currency    string
+	Amount      int64
+	Real        bool
+	PaymentID   *string
+	State       string
+	MovingSince *time.Time
+	WayKind     string
+	WayBrand    string
+	WayLast4    string
+	RefusalCode string
+	RefusalText string
+	RefusalNext string
+	RefusedAt   *time.Time
+	MovementID  *uuid.UUID
+	Problem     string
+	CreatedAt   time.Time
+	LookedAt    time.Time
+	FinishedAt  *time.Time
+}
+
 type PaymentService struct {
 	ID              uuid.UUID
 	SellerID        uuid.UUID
@@ -806,6 +836,8 @@ type PaymentService struct {
 	ConnectedAt     time.Time
 	ConnectedBy     *uuid.UUID
 	DisconnectedAt  *time.Time
+	NewsAfter       string
+	NewsAt          *time.Time
 }
 
 type Plan struct {
