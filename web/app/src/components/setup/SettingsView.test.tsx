@@ -123,8 +123,9 @@ describe("SettingsView", () => {
     const req = onSave.mock.calls[0]?.[0] as SaveSetupRequest;
     expect(req.answers?.ai?.provider).toBe(AiProvider.ANTHROPIC);
     expect(req.secrets?.aiKey).toBe("sk-2");
-    // Settings saves a section without marking a wizard step.
+    // Settings saves a section without marking a wizard step, and without answers that nobody gave.
     expect(req.step).toBe(SetupStep.UNSPECIFIED);
+    expect(req.answers?.roles).toEqual([]);
     expect(await screen.findByText("Saved.")).toBeInTheDocument();
   });
 
