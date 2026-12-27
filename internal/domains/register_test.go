@@ -401,7 +401,8 @@ func TestNoMoney(t *testing.T) {
 	}
 	h.pass(askLater)
 	h.tend()
-	if len(h.staff) != 1 || !strings.Contains(h.staff[0], "A customer waits for the domain tulips.de") || !strings.Contains(h.staff[0], "/console/sales/domains") {
+	if len(h.staff) != 1 || !strings.Contains(h.staff[0], "A customer waits for the domain tulips.de") || !strings.Contains(h.staff[0], "/console/sales/domains") ||
+		!strings.Contains(h.staff[0], "was ordered on 4 January 2027 at 10:00 UTC, and is not registered yet. This keeps it: there is not enough money in your account at Openprovider. Put some in.\n") {
 		t.Errorf("the staff heard %q", h.staff)
 	}
 	if o := h.step(id); o.Step != StepRegistry || !o.Late {

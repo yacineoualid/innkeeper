@@ -211,7 +211,7 @@ func (s *Service) waits(ctx context.Context, id uuid.UUID, got step) error {
 			then = "Somebody has to see to that. Innkeeper tries it again from time to time, and at once if you say so. "
 		}
 		_, err = s.cfg.Tell(ctx, tx, q, "A customer waits for the domain "+d.Name, fmt.Sprintf(
-			"%s was ordered on %s, and %s. This keeps it: %s\n\n%sYou find it here: %s/console/sales/domains\n", d.Name, d.CreatedAt.Format("2 January 2006 at 15:04 UTC"), what,
+			"%s was ordered on %s, and %s. This keeps it: %s.\n\n%sYou find it here: %s/console/sales/domains\n", d.Name, d.CreatedAt.UTC().Format("2 January 2006 at 15:04 UTC"), what,
 			cmp.Or(p.Problem, "the registrar does not say"), then, s.cfg.PublicURL))
 		return err
 	})
