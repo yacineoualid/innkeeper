@@ -2,7 +2,9 @@
 
 import { Notice } from "@innkeeper/ui";
 import { createFileRoute } from "@tanstack/react-router";
+import { Fragment } from "react";
 import { OwnBills } from "../../components/billing/OwnBills.tsx";
+import { PaysWith } from "../../components/billing/PaysWith.tsx";
 import { customersWith, Permission, useCurrentUser } from "../../lib/session.ts";
 
 export const Route = createFileRoute("/panel/bills/")({ component: BillsPage });
@@ -21,11 +23,21 @@ function BillsPage() {
         <Notice tone="warning">Your role does not include what is paid for.</Notice>
       )}
       {customers.map((c) => (
-        <OwnBills
-          key={c.customerId}
-          customerId={c.customerId}
-          title={customers.length === 1 ? "Your bills" : `Bills of ${c.name}`}
-        />
+        <Fragment key={c.customerId}>
+          <PaysWith
+            customerId={c.customerId}
+            title={
+              customers.length === 1
+                ? "How your bills are paid"
+                : `How the bills of ${c.name} are paid`
+            }
+            canManage={c.permissions.includes(Permission.BillingManage)}
+          />
+          <OwnBills
+            customerId={c.customerId}
+            title={customers.length === 1 ? "Your bills" : `Bills of ${c.name}`}
+          />
+        </Fragment>
       ))}
     </div>
   );

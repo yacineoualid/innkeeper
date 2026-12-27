@@ -67,7 +67,7 @@ func TestPayment(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, err := c.Look(t.Context(), p.ID)
-	if err != nil || got.State != pay.Paid || got.Received != o.Amount || got.Way == nil || *got.Way != (pay.Way{ID: got.Way.ID, Kind: "card", Brand: "visa", Last4: "4242"}) || time.Since(got.At) > time.Minute {
+	if err != nil || got.State != pay.Paid || got.Received != o.Amount || got.Way == nil || *got.Way != (pay.Way{ID: got.Way.ID, Kind: "card", Brand: "visa", Last4: "4242", Month: 12, Year: time.Now().Year() + 3}) || got.Kept != nil || time.Since(got.At) > time.Minute {
 		t.Errorf("paid: %+v, %+v, %v", got, got.Way, err)
 	}
 	// Nobody cancels what was paid.
@@ -118,7 +118,13 @@ func TestNews(t *testing.T) {
 	if err := s.Pay(made[0], "4242424242424242", true); err != nil {
 		t.Fatal(err)
 	}
-	if news, last, err = c.News(t.Context(), ""); err != nil || last == "" || !slices.Equal(news, made[:1]) {
+	paid := func(ids []string) (out []pay.News) {
+		for _, id := range ids {
+			out = append(out, pay.News{About: pay.AboutPayment, ID: id})
+		}
+		return out
+	}
+	if news, last, err = c.News(t.Context(), ""); err != nil || last == "" || !slices.Equal(news, paid(made[:1])) {
 		t.Fatalf("the first look: %v, %q, %v", news, last, err)
 	}
 	for _, id := range made[1:] { // more than two pages
@@ -128,7 +134,7 @@ func TestNews(t *testing.T) {
 	}
 	_ = s.Pay(made[5], "4242424242424242", true) // twice about one
 	news, next, err := c.News(t.Context(), last)
-	if err != nil || !slices.Equal(news, made[1:]) || next == last {
+	if err != nil || !slices.Equal(news, paid(made[1:])) || next == last {
 		t.Fatalf("%d of %d, in their order: %v", len(news), len(made)-1, err)
 	}
 	if again, same, err := c.News(t.Context(), next); err != nil || len(again) != 0 || same != next {

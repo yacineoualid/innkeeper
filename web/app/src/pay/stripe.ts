@@ -17,17 +17,22 @@ export interface Fields {
 
 export interface Elements {
   create(kind: "payment", options?: Record<string, unknown>): Fields;
+  update(options: Record<string, unknown>): unknown;
   submit(): Promise<{ error?: StripeError }>;
+}
+
+interface Confirm {
+  /** Not there if they confirm a way that was kept, which is in the parameters then. */
+  elements?: Elements;
+  clientSecret: string;
+  confirmParams: { return_url: string; payment_method?: string };
+  redirect: "if_required";
 }
 
 export interface Stripe {
   elements(options: Record<string, unknown>): Elements;
-  confirmPayment(options: {
-    elements: Elements;
-    clientSecret: string;
-    confirmParams: { return_url: string };
-    redirect: "if_required";
-  }): Promise<{ error?: StripeError; paymentIntent?: { status: string } }>;
+  confirmPayment(options: Confirm): Promise<{ error?: StripeError }>;
+  confirmSetup(options: Confirm): Promise<{ error?: StripeError }>;
 }
 
 type NewStripe = (key: string, options?: { locale?: string }) => Stripe;

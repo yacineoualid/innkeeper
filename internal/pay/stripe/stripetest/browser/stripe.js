@@ -66,6 +66,9 @@
             on: (event, then) => event === "ready" && frame.addEventListener("load", () => then({})),
           };
         },
+        update(change) {
+          Object.assign(options, change);
+        },
         async submit() {
           const answer = await ask(frame, "submit");
           submitted = !answer.error;
@@ -83,18 +86,22 @@
       const path = `/v1/${kind}s/${clientSecret.split("_secret_")[0]}`;
       const now = await call("GET", path, { client_secret: clientSecret });
       if (now.error) return now;
-      const { options } = e;
+      const options = e?.options ?? { ...now.done, currency: now.done.currency };
       if (
         options.mode === "payment" &&
         (now.done.amount !== options.amount || now.done.currency !== options.currency)
       ) {
         return { error: { type: "invalid_request_error", message: "The amounts are not the same." } };
       }
-      if ((now.done.setup_future_usage ?? null) !== (options.setupFutureUsage ?? null) && options.mode === "payment") {
+      if (
+        options.mode === "payment" &&
+        (now.done.setup_future_usage ?? null) !== (options.setupFutureUsage ?? null)
+      ) {
         return { error: { type: "invalid_request_error", message: "setup_future_usage is not the same." } };
       }
-      const method = await e.method();
+      const method = e ? await e.method() : { id: confirmParams.payment_method };
       if (method.error) return method;
+      if (!method.id) throw new Error("It needs elements, or a payment_method.");
       const params = { client_secret: clientSecret, payment_method: method.id, return_url: confirmParams.return_url };
       let r = await call("POST", `${path}/confirm`, params);
       if (r.done?.next_action) {

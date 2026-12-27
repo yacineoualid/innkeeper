@@ -288,6 +288,9 @@ func (s *Service) Run(ctx context.Context) {
 		if err := s.renewAll(ctx); err != nil && ctx.Err() == nil {
 			s.log.ErrorContext(ctx, "bill what is due", "error", err)
 		}
+		if err := s.takeDue(ctx); err != nil && ctx.Err() == nil {
+			s.log.ErrorContext(ctx, "take what is due", "error", err)
+		}
 	}
 }
 

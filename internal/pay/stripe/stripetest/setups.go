@@ -9,10 +9,11 @@ import (
 
 // state is what the account has.
 type state struct {
-	setups  map[string]*setup
-	intents map[string]*intent
-	methods map[string]*method
-	events  []event
+	setups    map[string]*setup
+	customers map[string]*customer
+	intents   map[string]*intent
+	methods   map[string]*method
+	events    []event
 }
 
 type setup struct {
@@ -23,11 +24,26 @@ type setup struct {
 	Status string            `json:"status"`
 	Usage  string            `json:"usage"`
 	Meta   map[string]string `json:"metadata"`
+	// Customer is for whom the way is to be kept.
+	Customer   string         `json:"customer,omitempty"`
+	Error      map[string]any `json:"last_setup_error"`
+	NextAction map[string]any `json:"next_action"`
+	Method     *method        `json:"-"`
+	Details    any            `json:"-"`
+}
+
+type customer struct {
+	ID     string            `json:"id"`
+	Object string            `json:"object"`
+	Email  string            `json:"email"`
+	Meta   map[string]string `json:"metadata"`
+	Real   bool              `json:"livemode"`
 }
 
 func (s *Server) routes() {
 	s.setups = map[string]*setup{}
 	s.payments()
+	s.ways()
 	s.pages()
 	s.handle("GET /v1/account", "connected_account_read", false, func(*request) (any, error) {
 		return map[string]any{
@@ -44,9 +60,7 @@ func (s *Server) routes() {
 
 	// What there is none of yet.
 	for call, right := range map[string]string{
-		"POST /v1/payment_methods/{id}/detach":              "payment_method_write",
-		"POST /v1/customers/{id}":                           "customer_write",
-		"POST /v1/refunds":                                  "charge_write",
+		"POST /v1/refunds": "charge_write",
 		"POST /v1/payment_method_domains/{id}/validate":     "payment_method_domain_write",
 		"POST /v1/tax/transactions/create_from_calculation": "tax_calculations_and_transactions_write",
 	} {
@@ -74,11 +88,14 @@ func (s *Server) makeSetup(r *request) (any, error) {
 	r.str("description")
 	i := &setup{ID: s.id("seti"), Object: "setup_intent", Real: r.real, Status: "requires_payment_method", Usage: r.str("usage"), Meta: r.metadata()}
 	i.Secret = i.ID + "_secret_madeup"
+	if i.Customer = r.str("customer"); i.Customer != "" && s.customers[i.Customer] == nil {
+		return nil, refuse(http.StatusBadRequest, "invalid_request_error", "resource_missing", "No such customer: '"+i.Customer+"'", "param", "customer")
+	}
 	if err := r.unknown(); err != nil {
 		return nil, err
 	}
 	s.setups[i.ID] = i
-	return i, nil
+	return s.showSetup(i, r), nil
 }
 
 // setupOf finds one. A browser has to know its secret, and a key for trying out does not see
@@ -92,14 +109,13 @@ func (s *Server) setupOf(r *request) (*setup, error) {
 	return i, nil
 }
 
-func (s *Server) readSetup(r *request) (any, error) { return first(s.setupOf(r)) }
-
-// first makes an answer of what was found, and none of a nil in it.
-func first[T any](v *T, err error) (any, error) {
+func (s *Server) readSetup(r *request) (any, error) {
+	r.list("expand[]")
+	i, err := s.setupOf(r)
 	if err != nil {
 		return nil, err
 	}
-	return v, nil
+	return s.showSetup(i, r), nil
 }
 
 func (s *Server) cancelSetup(r *request) (any, error) {
@@ -111,5 +127,5 @@ func (s *Server) cancelSetup(r *request) (any, error) {
 		return nil, refuse(http.StatusBadRequest, "invalid_request_error", "setup_intent_unexpected_state", "You cannot cancel this SetupIntent because it has a status of succeeded.")
 	}
 	i.Status = "canceled"
-	return i, nil
+	return s.showSetup(i, r), nil
 }

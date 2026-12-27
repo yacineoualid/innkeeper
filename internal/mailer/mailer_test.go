@@ -106,17 +106,24 @@ func TestFiles(t *testing.T) {
 	}
 }
 
+// listen returns a listener on a port that does not end in 465: there, TLS begins at once, and
+// the words are others.
+func listen(t *testing.T) (l net.Listener, port int) {
+	t.Helper()
+	for {
+		l, err := net.Listen("tcp", "127.0.0.1:0") //nolint:noctx // a test's
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = l.Close() })
+		if port := l.Addr().(*net.TCPAddr).Port; port%1000 != 465 { //nolint:forcetypeassert // it is one
+			return l, port
+		}
+	}
+}
+
 func TestSendFails(t *testing.T) {
-	// On a port that ends in 465, TLS begins at once, and the words are others.
-	quiet, err := net.Listen("tcp", "127.0.0.1:0") //nolint:noctx // a test's
-	for err == nil && strings.HasSuffix(quiet.Addr().String(), "465") {
-		t.Cleanup(func() { _ = quiet.Close() })
-		quiet, err = net.Listen("tcp", "127.0.0.1:0") //nolint:noctx // as above
-	}
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = quiet.Close() })
+	_, quiet := listen(t)
 	refuse := func(start, answer string) func(*mailertest.How, *mailer.Relay) {
 		return func(s *mailertest.How, _ *mailer.Relay) { s.Refuse[start] = answer }
 	}
@@ -138,7 +145,7 @@ func TestSendFails(t *testing.T) {
 		"the address, for now": {refuse("RCPT", "451 4.7.1 Greylisted"), "451 4.7.1 Greylisted.", false, ""},
 		"the email":            {refuse("DATA", "554 5.7.1 Spam"), "did not take the email: 554 5.7.1 Spam.", true, ""},
 		"it says nothing": {func(_ *mailertest.How, r *mailer.Relay) {
-			r.Port = quiet.Addr().(*net.TCPAddr).Port //nolint:forcetypeassert // it is one
+			r.Port = quiet
 		}, "did not greet this server in time. If it expects TLS from the start, use port 465.", false, ""},
 	} {
 		s := mailertest.New(t, false)
@@ -156,11 +163,7 @@ func TestSendFails(t *testing.T) {
 		}
 	}
 	// One that ends the connection, before and after TLS.
-	cut, err := net.Listen("tcp", "127.0.0.1:0") //nolint:noctx // a test's
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = cut.Close() })
+	cut, port := listen(t)
 	go func() {
 		for {
 			conn, err := cut.Accept()
@@ -176,7 +179,7 @@ func TestSendFails(t *testing.T) {
 			_ = conn.Close()
 		}
 	}()
-	r := mailer.Relay{Host: "localhost", Port: cut.Addr().(*net.TCPAddr).Port, Sender: "panel@example.com", Name: "h"} //nolint:forcetypeassert // it is one
+	r := mailer.Relay{Host: "localhost", Port: port, Sender: "panel@example.com", Name: "h"}
 	if err := r.Send(t.Context(), mailer.Email{To: "olive@example.org"}); err == nil || err.Error() != "The connection to localhost could not be encrypted: connection reset by peer." {
 		t.Errorf("cut off: %v", err)
 	}

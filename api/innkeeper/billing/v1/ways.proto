@@ -1,0 +1,100 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.billing.v1;
+
+import "google/protobuf/timestamp.proto";
+import "innkeeper/options/v1/options.proto";
+
+// WayService has the way to pay that a customer keeps, with which their bills are paid by
+// themselves on the day on which they are due (ADR-0049). Each customer has one at most. Only
+// the payment service has its number.
+service WayService {
+  rpc ReadWay(ReadWayRequest) returns (ReadWayResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "billing.read";
+  }
+  // AddWay returns the address of a page on which one can be kept, for a week. It takes the
+  // place of the one before.
+  rpc AddWay(AddWayRequest) returns (AddWayResponse) {
+    option (innkeeper.options.v1.permission) = "billing.manage";
+  }
+  // RemoveWay forgets it, here and at the payment service. The next bills are no longer paid
+  // by themselves.
+  rpc RemoveWay(RemoveWayRequest) returns (RemoveWayResponse) {
+    option (innkeeper.options.v1.permission) = "billing.manage";
+  }
+  // PayWithWay pays a bill with it now. FailedPrecondition without one, and for a bill that
+  // was paid.
+  rpc PayWithWay(PayWithWayRequest) returns (PayWithWayResponse) {
+    option (innkeeper.options.v1.permission) = "billing.manage";
+  }
+}
+
+// Way is a way to pay.
+message Way {
+  // The payment service's word, such as "card" or "sepa_debit".
+  string kind = 1;
+  // Of a card, such as "visa".
+  string brand = 2;
+  // The last digits of the card or of the account. Empty for others.
+  string last4 = 3;
+  // When a card ends; 0 for what does not.
+  uint32 ends_month = 4;
+  uint32 ends_year = 5;
+  // Since when, and what somebody agreed to.
+  google.protobuf.Timestamp agreed_at = 6;
+  string agreed_text = 7;
+}
+
+message ReadWayRequest {
+  string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
+}
+
+message ReadWayResponse {
+  // Unset for none.
+  Way way = 1;
+  // One can be added.
+  bool offered = 2;
+  // Bills come by themselves, and are paid by themselves.
+  bool automatic = 3;
+}
+
+message AddWayRequest {
+  string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
+}
+
+message AddWayResponse {
+  string url = 1;
+  google.protobuf.Timestamp expires_at = 2;
+}
+
+message RemoveWayRequest {
+  string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
+}
+
+message RemoveWayResponse {}
+
+message PayWithWayRequest {
+  string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
+  string invoice_id = 2 [(innkeeper.options.v1.names) = NAMES_PART];
+}
+
+message PayWithWayResponse {
+  WayResult result = 1;
+}
+
+// WayResult is what came of it.
+enum WayResult {
+  WAY_RESULT_UNSPECIFIED = 0;
+  WAY_RESULT_PAID = 1;
+  // It takes some days.
+  WAY_RESULT_MOVING = 2;
+  // The bank wants to see the customer: the page for paying leads there.
+  WAY_RESULT_ASKED = 3;
+  // The bank refused.
+  WAY_RESULT_REFUSED = 4;
+  // Nobody knows yet: the payment service did not answer.
+  WAY_RESULT_LATER = 5;
+}

@@ -8,6 +8,8 @@ import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobu
 import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
+import type { Way } from "./ways_pb";
+import { file_innkeeper_billing_v1_ways } from "./ways_pb";
 import { file_innkeeper_options_v1_options } from "../../options/v1/options_pb";
 import type { Money } from "../../sales/v1/money_pb";
 import { file_innkeeper_sales_v1_money } from "../../sales/v1/money_pb";
@@ -17,7 +19,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file innkeeper/billing/v1/pay.proto.
  */
 export const file_innkeeper_billing_v1_pay: GenFile = /*@__PURE__*/
-  fileDesc("Ch5pbm5rZWVwZXIvYmlsbGluZy92MS9wYXkucHJvdG8SFGlubmtlZXBlci5iaWxsaW5nLnYxIiMKElJlYWRQYXlQYWdlUmVxdWVzdBINCgV0b2tlbhgBIAEoCSJaCghDaGVja291dBIPCgdzZXJ2aWNlGAEgASgJEg4KBnNjcmlwdBgCIAEoCRILCgNrZXkYAyABKAkSDgoGYW1vdW50GAQgASgDEhAKCGN1cnJlbmN5GAUgASgJIpACChNSZWFkUGF5UGFnZVJlc3BvbnNlEi0KBXN0YXRlGAEgASgOMh4uaW5ua2VlcGVyLmJpbGxpbmcudjEuUGF5U3RhdGUSDAoEaG9zdBgCIAEoCRIOCgZudW1iZXIYAyABKAkSJwoEb3dlZBgEIAEoCzIZLmlubmtlZXBlci5zYWxlcy52MS5Nb25leRIQCghsYW5ndWFnZRgFIAEoCRIwCgxtb3Zpbmdfc2luY2UYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjAKCGNoZWNrb3V0GAcgASgLMh4uaW5ua2VlcGVyLmJpbGxpbmcudjEuQ2hlY2tvdXQSDQoFdHJpYWwYCCABKAgiTAoSU3RhcnRQYXlpbmdSZXF1ZXN0Eg0KBXRva2VuGAEgASgJEicKBG93ZWQYAiABKAsyGS5pbm5rZWVwZXIuc2FsZXMudjEuTW9uZXkiKgoTU3RhcnRQYXlpbmdSZXNwb25zZRITCgtmb3JfYnJvd3NlchgBIAEoCSIkChNGaW5pc2hQYXlpbmdSZXF1ZXN0Eg0KBXRva2VuGAEgASgJIlkKFEZpbmlzaFBheWluZ1Jlc3BvbnNlEi0KBXN0YXRlGAEgASgOMh4uaW5ua2VlcGVyLmJpbGxpbmcudjEuUGF5U3RhdGUSEgoKdHJpYWxfcGFpZBgCIAEoCCp8CghQYXlTdGF0ZRIZChVQQVlfU1RBVEVfVU5TUEVDSUZJRUQQABISCg5QQVlfU1RBVEVfT1BFThABEhQKEFBBWV9TVEFURV9NT1ZJTkcQAhIVChFQQVlfU1RBVEVfU0VUVExFRBADEhQKEFBBWV9TVEFURV9DTE9TRUQQBDLQAgoKUGF5U2VydmljZRJrCgtSZWFkUGF5UGFnZRIoLmlubmtlZXBlci5iaWxsaW5nLnYxLlJlYWRQYXlQYWdlUmVxdWVzdBopLmlubmtlZXBlci5iaWxsaW5nLnYxLlJlYWRQYXlQYWdlUmVzcG9uc2UiB5ACAcjzGAISaAoLU3RhcnRQYXlpbmcSKC5pbm5rZWVwZXIuYmlsbGluZy52MS5TdGFydFBheWluZ1JlcXVlc3QaKS5pbm5rZWVwZXIuYmlsbGluZy52MS5TdGFydFBheWluZ1Jlc3BvbnNlIgTI8xgCEmsKDEZpbmlzaFBheWluZxIpLmlubmtlZXBlci5iaWxsaW5nLnYxLkZpbmlzaFBheWluZ1JlcXVlc3QaKi5pbm5rZWVwZXIuYmlsbGluZy52MS5GaW5pc2hQYXlpbmdSZXNwb25zZSIEyPMYAkLfAQoYY29tLmlubmtlZXBlci5iaWxsaW5nLnYxQghQYXlQcm90b1ABWkdnaXRodWIuY29tL3lhY2luZW91YWxpZC9pbm5rZWVwZXIvZ2VuL2dvL2lubmtlZXBlci9iaWxsaW5nL3YxO2JpbGxpbmd2MaICA0lCWKoCFElubmtlZXBlci5CaWxsaW5nLlYxygIUSW5ua2VlcGVyXEJpbGxpbmdcVjHiAiBJbm5rZWVwZXJcQmlsbGluZ1xWMVxHUEJNZXRhZGF0YeoCFklubmtlZXBlcjo6QmlsbGluZzo6VjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_innkeeper_options_v1_options, file_innkeeper_sales_v1_money]);
+  fileDesc("Ch5pbm5rZWVwZXIvYmlsbGluZy92MS9wYXkucHJvdG8SFGlubmtlZXBlci5iaWxsaW5nLnYxIiMKElJlYWRQYXlQYWdlUmVxdWVzdBINCgV0b2tlbhgBIAEoCSJaCghDaGVja291dBIPCgdzZXJ2aWNlGAEgASgJEg4KBnNjcmlwdBgCIAEoCRILCgNrZXkYAyABKAkSDgoGYW1vdW50GAQgASgDEhAKCGN1cnJlbmN5GAUgASgJIt0CChNSZWFkUGF5UGFnZVJlc3BvbnNlEi0KBXN0YXRlGAEgASgOMh4uaW5ua2VlcGVyLmJpbGxpbmcudjEuUGF5U3RhdGUSDAoEaG9zdBgCIAEoCRIOCgZudW1iZXIYAyABKAkSJwoEb3dlZBgEIAEoCzIZLmlubmtlZXBlci5zYWxlcy52MS5Nb25leRIQCghsYW5ndWFnZRgFIAEoCRIwCgxtb3Zpbmdfc2luY2UYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjAKCGNoZWNrb3V0GAcgASgLMh4uaW5ua2VlcGVyLmJpbGxpbmcudjEuQ2hlY2tvdXQSDQoFdHJpYWwYCCABKAgSDwoHa2VlcGluZxgJIAEoCBIRCglrZWVwX3RleHQYCiABKAkSJwoEYXNrcxgLIAEoCzIZLmlubmtlZXBlci5iaWxsaW5nLnYxLldheSJ+ChJTdGFydFBheWluZ1JlcXVlc3QSDQoFdG9rZW4YASABKAkSJwoEb3dlZBgCIAEoCzIZLmlubmtlZXBlci5zYWxlcy52MS5Nb25leRIMCgRrZWVwGAMgASgIEhEKCWtlZXBfdGV4dBgEIAEoCRIPCgdjb25maXJtGAUgASgIIjoKE1N0YXJ0UGF5aW5nUmVzcG9uc2USEwoLZm9yX2Jyb3dzZXIYASABKAkSDgoGd2F5X2lkGAIgASgJIiQKE0ZpbmlzaFBheWluZ1JlcXVlc3QSDQoFdG9rZW4YASABKAkiWQoURmluaXNoUGF5aW5nUmVzcG9uc2USLQoFc3RhdGUYASABKA4yHi5pbm5rZWVwZXIuYmlsbGluZy52MS5QYXlTdGF0ZRISCgp0cmlhbF9wYWlkGAIgASgIKnwKCFBheVN0YXRlEhkKFVBBWV9TVEFURV9VTlNQRUNJRklFRBAAEhIKDlBBWV9TVEFURV9PUEVOEAESFAoQUEFZX1NUQVRFX01PVklORxACEhUKEVBBWV9TVEFURV9TRVRUTEVEEAMSFAoQUEFZX1NUQVRFX0NMT1NFRBAEMtACCgpQYXlTZXJ2aWNlEmsKC1JlYWRQYXlQYWdlEiguaW5ua2VlcGVyLmJpbGxpbmcudjEuUmVhZFBheVBhZ2VSZXF1ZXN0GikuaW5ua2VlcGVyLmJpbGxpbmcudjEuUmVhZFBheVBhZ2VSZXNwb25zZSIHkAIByPMYAhJoCgtTdGFydFBheWluZxIoLmlubmtlZXBlci5iaWxsaW5nLnYxLlN0YXJ0UGF5aW5nUmVxdWVzdBopLmlubmtlZXBlci5iaWxsaW5nLnYxLlN0YXJ0UGF5aW5nUmVzcG9uc2UiBMjzGAISawoMRmluaXNoUGF5aW5nEikuaW5ua2VlcGVyLmJpbGxpbmcudjEuRmluaXNoUGF5aW5nUmVxdWVzdBoqLmlubmtlZXBlci5iaWxsaW5nLnYxLkZpbmlzaFBheWluZ1Jlc3BvbnNlIgTI8xgCQt8BChhjb20uaW5ua2VlcGVyLmJpbGxpbmcudjFCCFBheVByb3RvUAFaR2dpdGh1Yi5jb20veWFjaW5lb3VhbGlkL2lubmtlZXBlci9nZW4vZ28vaW5ua2VlcGVyL2JpbGxpbmcvdjE7YmlsbGluZ3YxogIDSUJYqgIUSW5ua2VlcGVyLkJpbGxpbmcuVjHKAhRJbm5rZWVwZXJcQmlsbGluZ1xWMeICIElubmtlZXBlclxCaWxsaW5nXFYxXEdQQk1ldGFkYXRh6gIWSW5ua2VlcGVyOjpCaWxsaW5nOjpWMWIGcHJvdG8z", [file_google_protobuf_timestamp, file_innkeeper_billing_v1_ways, file_innkeeper_options_v1_options, file_innkeeper_sales_v1_money]);
 
 /**
  * @generated from message innkeeper.billing.v1.ReadPayPageRequest
@@ -138,6 +140,28 @@ export type ReadPayPageResponse = Message<"innkeeper.billing.v1.ReadPayPageRespo
    * @generated from field: bool trial = 8;
    */
   trial: boolean;
+
+  /**
+   * The page is for keeping a way to pay, and not for a bill: there is no number and no sum.
+   * Once it is kept, the state is SETTLED.
+   *
+   * @generated from field: bool keeping = 9;
+   */
+  keeping: boolean;
+
+  /**
+   * What whoever pays agrees to if it is kept for the next bills. Empty if it cannot be.
+   *
+   * @generated from field: string keep_text = 10;
+   */
+  keepText: string;
+
+  /**
+   * Their bank wanted to see them before it lets this one pay. Unset for no such thing.
+   *
+   * @generated from field: innkeeper.billing.v1.Way asks = 11;
+   */
+  asks?: Way | undefined;
 };
 
 /**
@@ -157,11 +181,30 @@ export type StartPayingRequest = Message<"innkeeper.billing.v1.StartPayingReques
   token: string;
 
   /**
-   * What the page shows.
+   * What the page shows. Unset for keeping a way to pay.
    *
    * @generated from field: innkeeper.sales.v1.Money owed = 2;
    */
   owed?: Money | undefined;
+
+  /**
+   * They agree to the text about keeping it, which is this one.
+   *
+   * @generated from field: bool keep = 3;
+   */
+  keep: boolean;
+
+  /**
+   * @generated from field: string keep_text = 4;
+   */
+  keepText: string;
+
+  /**
+   * They confirm the way that their bank asked about.
+   *
+   * @generated from field: bool confirm = 5;
+   */
+  confirm: boolean;
 };
 
 /**
@@ -181,6 +224,13 @@ export type StartPayingResponse = Message<"innkeeper.billing.v1.StartPayingRespo
    * @generated from field: string for_browser = 1;
    */
   forBrowser: string;
+
+  /**
+   * With this one, if they confirm the way that their bank asked about.
+   *
+   * @generated from field: string way_id = 2;
+   */
+  wayId: string;
 };
 
 /**

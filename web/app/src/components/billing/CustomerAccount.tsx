@@ -24,6 +24,7 @@ import { Feature, useInstallation } from "../../lib/setup.ts";
 import { DraftForm } from "./DraftForm.tsx";
 import { InvoiceTable } from "./InvoiceTable.tsx";
 import { MoneyForm } from "./MoneyForm.tsx";
+import { PaysWith } from "./PaysWith.tsx";
 
 /** How a customer stands, in a sentence for each currency. */
 export function BalanceText({ balances, own }: { balances: Balance[]; own?: boolean }) {
@@ -79,68 +80,76 @@ export function CustomerAccount({ customer }: { customer: Customer }) {
   };
   const cancel = () => setDoing(undefined);
   return (
-    <Card title="Bills and payments">
-      <div className="flex flex-col gap-4">
-        {error && <Notice tone="danger">{errorMessage(error)}</Notice>}
-        {account.data && <BalanceText balances={balances} />}
-        {canManage && !doing && (
-          <div className="flex flex-wrap gap-2">
-            <Button onClick={() => setDoing("bill")}>New bill…</Button>
-            <Button onClick={() => setDoing("payment")}>Write a payment down…</Button>
-            {credit && <Button onClick={() => setDoing("refund")}>Pay credit out…</Button>}
-          </div>
-        )}
-        {doing === "bill" && (
-          <DraftForm
-            customerId={customer.id}
-            onDone={async (saved) => {
-              await queries.invalidateQueries();
-              await navigate({
-                to: "/console/bills/$customerId/$invoiceId",
-                params: { customerId: customer.id, invoiceId: saved.invoice?.id ?? "" },
-              });
-            }}
-            onCancel={cancel}
-          />
-        )}
-        {doing === "payment" && (
-          <MoneyForm
-            customerId={customer.id}
-            kind="payment"
-            credit={balances[0]?.owed}
-            onDone={done}
-            onCancel={cancel}
-          />
-        )}
-        {doing === "refund" && (
-          <MoneyForm
-            customerId={customer.id}
-            kind="refund"
-            credit={credit}
-            onDone={done}
-            onCancel={cancel}
-          />
-        )}
-        {bills.data && bills.data.invoices.length > 0 && (
-          <InvoiceTable invoices={bills.data.invoices} label="Bills" area="console" />
-        )}
-        {account.data && account.data.movements.length > 0 && (
-          <details>
-            <summary className="cursor-pointer text-sm font-medium">All that moved</summary>
-            <ul aria-label="All that moved" className="divide-y divide-line">
-              {account.data.movements.map((m) => (
-                <MovementItem
-                  key={m.id}
-                  movement={m}
-                  customerId={canManage ? customer.id : undefined}
-                  onChange={() => queries.invalidateQueries()}
-                />
-              ))}
-            </ul>
-          </details>
-        )}
-      </div>
-    </Card>
+    <>
+      <Card title="Bills and payments">
+        <div className="flex flex-col gap-4">
+          {error && <Notice tone="danger">{errorMessage(error)}</Notice>}
+          {account.data && <BalanceText balances={balances} />}
+          {canManage && !doing && (
+            <div className="flex flex-wrap gap-2">
+              <Button onClick={() => setDoing("bill")}>New bill…</Button>
+              <Button onClick={() => setDoing("payment")}>Write a payment down…</Button>
+              {credit && <Button onClick={() => setDoing("refund")}>Pay credit out…</Button>}
+            </div>
+          )}
+          {doing === "bill" && (
+            <DraftForm
+              customerId={customer.id}
+              onDone={async (saved) => {
+                await queries.invalidateQueries();
+                await navigate({
+                  to: "/console/bills/$customerId/$invoiceId",
+                  params: { customerId: customer.id, invoiceId: saved.invoice?.id ?? "" },
+                });
+              }}
+              onCancel={cancel}
+            />
+          )}
+          {doing === "payment" && (
+            <MoneyForm
+              customerId={customer.id}
+              kind="payment"
+              credit={balances[0]?.owed}
+              onDone={done}
+              onCancel={cancel}
+            />
+          )}
+          {doing === "refund" && (
+            <MoneyForm
+              customerId={customer.id}
+              kind="refund"
+              credit={credit}
+              onDone={done}
+              onCancel={cancel}
+            />
+          )}
+          {bills.data && bills.data.invoices.length > 0 && (
+            <InvoiceTable invoices={bills.data.invoices} label="Bills" area="console" />
+          )}
+          {account.data && account.data.movements.length > 0 && (
+            <details>
+              <summary className="cursor-pointer text-sm font-medium">All that moved</summary>
+              <ul aria-label="All that moved" className="divide-y divide-line">
+                {account.data.movements.map((m) => (
+                  <MovementItem
+                    key={m.id}
+                    movement={m}
+                    customerId={canManage ? customer.id : undefined}
+                    onChange={() => queries.invalidateQueries()}
+                  />
+                ))}
+              </ul>
+            </details>
+          )}
+        </div>
+      </Card>
+      <PaysWith
+        customerId={customer.id}
+        title="How their bills are paid"
+        canManage={canManage}
+        staff
+      />
+    </>
   );
 }
 

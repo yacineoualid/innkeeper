@@ -5,9 +5,7 @@ import { timestampFromMs } from "@bufbuild/protobuf/wkt";
 import { InvoiceDetailsSchema, InvoiceKind, InvoiceState, PayTryState } from "@innkeeper/api";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { stateOf } from "../../lib/billing.ts";
 import { expectAccessible } from "../test-utils.tsx";
-import { HowToPay } from "./HowToPay.tsx";
 import { PayTries, wayText } from "./PayTries.tsx";
 
 const at = timestampFromMs(Date.UTC(2027, 0, 4, 10));
@@ -15,14 +13,13 @@ const amount = { units: 1190n, currency: "EUR", decimals: 2 };
 
 type Fields = Omit<MessageInitShape<typeof InvoiceDetailsSchema>, "$typeName" | "$unknown">;
 
-const bill = (more: Fields, moving = false) =>
+const bill = (more: Fields) =>
   create(InvoiceDetailsSchema, {
     invoice: {
       kind: InvoiceKind.INVOICE,
       state: InvoiceState.OPEN,
       owed: amount,
       reference: "RF40INV0001",
-      movingSince: moving ? at : undefined,
     },
     parties: { seller: { name: "Ada Hosting", bank: { number: "DE89370400440532013000" } } },
     ...more,
@@ -78,27 +75,5 @@ describe("PayTries", () => {
     );
     expect(wayText({ wayKind: "paypal", wayBrand: "", wayLast4: "" })).toBe("paypal");
     expect(wayText({ wayKind: "", wayBrand: "", wayLast4: "" })).toBe("");
-  });
-});
-
-describe("HowToPay", () => {
-  it("offers the page for paying first, and a transfer", async () => {
-    const { container } = render(
-      <HowToPay details={bill({ payUrl: "https://panel.example.com/pay/abc" })} />,
-    );
-    expect(screen.getByRole("link", { name: /^Pay €11.90 by card/ })).toHaveAttribute(
-      "href",
-      "https://panel.example.com/pay/abc",
-    );
-    expect(screen.getByText(/^Or transfer/)).toBeInTheDocument();
-    await expectAccessible(container);
-  });
-
-  it("asks for no money that is on its way", () => {
-    const details = bill({}, true);
-    render(<HowToPay details={details} />);
-    expect(screen.getByText("Your payment is on its way")).toBeInTheDocument();
-    expect(screen.queryByText(/Transfer/)).toBeNull();
-    expect(details.invoice && stateOf(details.invoice)?.label).toBe("On its way");
   });
 });

@@ -7,13 +7,14 @@ package db
 
 import (
 	"context"
+	"net/netip"
 	"time"
 
 	"github.com/google/uuid"
 )
 
 const attemptOfPayment = `-- name: AttemptOfPayment :one
-SELECT id, service_id, customer_id, invoice_id, currency, amount, real, payment_id, state, moving_since, way_kind, way_brand, way_last4, refusal_code, refusal_text, refusal_next, refused_at, movement_id, problem, created_at, looked_at, finished_at FROM payment_attempts WHERE service_id = $1 AND payment_id = $2::text
+SELECT id, service_id, customer_id, invoice_id, currency, amount, real, payment_id, state, moving_since, way_kind, way_brand, way_last4, refusal_code, refusal_text, refusal_next, refused_at, movement_id, problem, created_at, looked_at, finished_at, keep, agreed_text, agreed_at, agreed_ip, by_itself, way_id, taken_at FROM payment_attempts WHERE service_id = $1 AND payment_id = $2::text
 `
 
 type AttemptOfPaymentParams struct {
@@ -47,12 +48,19 @@ func (q *Queries) AttemptOfPayment(ctx context.Context, arg AttemptOfPaymentPara
 		&i.CreatedAt,
 		&i.LookedAt,
 		&i.FinishedAt,
+		&i.Keep,
+		&i.AgreedText,
+		&i.AgreedAt,
+		&i.AgreedIp,
+		&i.ByItself,
+		&i.WayID,
+		&i.TakenAt,
 	)
 	return i, err
 }
 
 const attemptsToEnd = `-- name: AttemptsToEnd :many
-SELECT id, service_id, customer_id, invoice_id, currency, amount, real, payment_id, state, moving_since, way_kind, way_brand, way_last4, refusal_code, refusal_text, refusal_next, refused_at, movement_id, problem, created_at, looked_at, finished_at FROM payment_attempts WHERE service_id = $1 AND state IN ('new', 'open', 'asked') ORDER BY created_at
+SELECT id, service_id, customer_id, invoice_id, currency, amount, real, payment_id, state, moving_since, way_kind, way_brand, way_last4, refusal_code, refusal_text, refusal_next, refused_at, movement_id, problem, created_at, looked_at, finished_at, keep, agreed_text, agreed_at, agreed_ip, by_itself, way_id, taken_at FROM payment_attempts WHERE service_id = $1 AND state IN ('new', 'open', 'asked') ORDER BY created_at
 `
 
 // Those that somebody could still pay, and that are not on their way.
@@ -88,6 +96,13 @@ func (q *Queries) AttemptsToEnd(ctx context.Context, serviceID uuid.UUID) ([]Pay
 			&i.CreatedAt,
 			&i.LookedAt,
 			&i.FinishedAt,
+			&i.Keep,
+			&i.AgreedText,
+			&i.AgreedAt,
+			&i.AgreedIp,
+			&i.ByItself,
+			&i.WayID,
+			&i.TakenAt,
 		); err != nil {
 			return nil, err
 		}
@@ -134,6 +149,137 @@ func (q *Queries) AttemptsToLookAt(ctx context.Context, arg AttemptsToLookAtPara
 	return items, nil
 }
 
+const attemptsToTake = `-- name: AttemptsToTake :many
+SELECT id, service_id, customer_id, invoice_id, currency, amount, real, payment_id, state, moving_since, way_kind, way_brand, way_last4, refusal_code, refusal_text, refusal_next, refused_at, movement_id, problem, created_at, looked_at, finished_at, keep, agreed_text, agreed_at, agreed_ip, by_itself, way_id, taken_at FROM payment_attempts WHERE service_id = $1 AND by_itself AND taken_at IS NULL AND finished_at IS NULL ORDER BY created_at LIMIT 1000
+`
+
+func (q *Queries) AttemptsToTake(ctx context.Context, serviceID uuid.UUID) ([]PaymentAttempt, error) {
+	rows, err := q.db.Query(ctx, attemptsToTake, serviceID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []PaymentAttempt{}
+	for rows.Next() {
+		var i PaymentAttempt
+		if err := rows.Scan(
+			&i.ID,
+			&i.ServiceID,
+			&i.CustomerID,
+			&i.InvoiceID,
+			&i.Currency,
+			&i.Amount,
+			&i.Real,
+			&i.PaymentID,
+			&i.State,
+			&i.MovingSince,
+			&i.WayKind,
+			&i.WayBrand,
+			&i.WayLast4,
+			&i.RefusalCode,
+			&i.RefusalText,
+			&i.RefusalNext,
+			&i.RefusedAt,
+			&i.MovementID,
+			&i.Problem,
+			&i.CreatedAt,
+			&i.LookedAt,
+			&i.FinishedAt,
+			&i.Keep,
+			&i.AgreedText,
+			&i.AgreedAt,
+			&i.AgreedIp,
+			&i.ByItself,
+			&i.WayID,
+			&i.TakenAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const beginKeepLink = `-- name: BeginKeepLink :exec
+UPDATE keep_links SET setup_id = $1::text, agreed_text = $2, agreed_at = $3::timestamptz, agreed_ip = $4::inet WHERE token = $5 AND done_at IS NULL
+`
+
+type BeginKeepLinkParams struct {
+	SetupID    string
+	AgreedText string
+	Now        time.Time
+	Ip         *netip.Addr
+	Token      string
+}
+
+func (q *Queries) BeginKeepLink(ctx context.Context, arg BeginKeepLinkParams) error {
+	_, err := q.db.Exec(ctx, beginKeepLink,
+		arg.SetupID,
+		arg.AgreedText,
+		arg.Now,
+		arg.Ip,
+		arg.Token,
+	)
+	return err
+}
+
+const billsToTake = `-- name: BillsToTake :many
+SELECT i.id, w.customer_id::uuid AS customer_id FROM invoices i JOIN ways_to_pay w ON w.customer_id = i.customer_id AND w.service_id = $1 AND w.removed_at IS NULL
+WHERE i.kind = 'invoice' AND i.number IS NOT NULL AND i.due_on BETWEEN w.agreed_on AND $2::date
+    AND coalesce((SELECT sum(e.amount) FROM ledger_entries e WHERE e.invoice_id = i.id), 0) > 0
+    AND NOT EXISTS (SELECT 1 FROM payment_attempts a WHERE a.invoice_id = i.id AND (a.way_id = w.id OR a.state = 'moving'))
+ORDER BY i.due_on, i.issued_at, i.id LIMIT 1000
+`
+
+type BillsToTakeParams struct {
+	ServiceID uuid.UUID
+	Today     time.Time
+}
+
+type BillsToTakeRow struct {
+	ID         uuid.UUID
+	CustomerID uuid.UUID
+}
+
+// Bills that are due, of customers who keep a way to pay that was there when they were not due
+// yet, and that it did not try by itself.
+func (q *Queries) BillsToTake(ctx context.Context, arg BillsToTakeParams) ([]BillsToTakeRow, error) {
+	rows, err := q.db.Query(ctx, billsToTake, arg.ServiceID, arg.Today)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []BillsToTakeRow{}
+	for rows.Next() {
+		var i BillsToTakeRow
+		if err := rows.Scan(&i.ID, &i.CustomerID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const deletePayer = `-- name: DeletePayer :exec
+DELETE FROM payers WHERE service_id = $1 AND payer_id = $2
+`
+
+type DeletePayerParams struct {
+	ServiceID uuid.UUID
+	PayerID   string
+}
+
+func (q *Queries) DeletePayer(ctx context.Context, arg DeletePayerParams) error {
+	_, err := q.db.Exec(ctx, deletePayer, arg.ServiceID, arg.PayerID)
+	return err
+}
+
 const disconnectPaymentService = `-- name: DisconnectPaymentService :exec
 UPDATE payment_services SET key_sealed = NULL, problem = '', problem_since = NULL, disconnected_at = $1::timestamptz WHERE id = $2
 `
@@ -145,6 +291,59 @@ type DisconnectPaymentServiceParams struct {
 
 func (q *Queries) DisconnectPaymentService(ctx context.Context, arg DisconnectPaymentServiceParams) error {
 	_, err := q.db.Exec(ctx, disconnectPaymentService, arg.Now, arg.ID)
+	return err
+}
+
+const dropOldKeepLinks = `-- name: DropOldKeepLinks :execrows
+DELETE FROM keep_links WHERE expires_at < $1::timestamptz
+`
+
+func (q *Queries) DropOldKeepLinks(ctx context.Context, before time.Time) (int64, error) {
+	result, err := q.db.Exec(ctx, dropOldKeepLinks, before)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const dropOldWays = `-- name: DropOldWays :execrows
+DELETE FROM ways_to_pay w WHERE w.forgotten_at < $1::timestamptz AND NOT EXISTS (SELECT 1 FROM payment_attempts a WHERE a.way_id = w.id)
+`
+
+// The proof that somebody agreed is kept until no bank can ask for it any more.
+func (q *Queries) DropOldWays(ctx context.Context, before time.Time) (int64, error) {
+	result, err := q.db.Exec(ctx, dropOldWays, before)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const finishKeepLink = `-- name: FinishKeepLink :exec
+UPDATE keep_links SET done_at = $1::timestamptz WHERE token = $2
+`
+
+type FinishKeepLinkParams struct {
+	Now   time.Time
+	Token string
+}
+
+func (q *Queries) FinishKeepLink(ctx context.Context, arg FinishKeepLinkParams) error {
+	_, err := q.db.Exec(ctx, finishKeepLink, arg.Now, arg.Token)
+	return err
+}
+
+const forgotWay = `-- name: ForgotWay :exec
+UPDATE ways_to_pay SET removed_at = coalesce(removed_at, $1::timestamptz), forgotten_at = $1::timestamptz WHERE id = $2
+`
+
+type ForgotWayParams struct {
+	Now time.Time
+	ID  uuid.UUID
+}
+
+func (q *Queries) ForgotWay(ctx context.Context, arg ForgotWayParams) error {
+	_, err := q.db.Exec(ctx, forgotWay, arg.Now, arg.ID)
 	return err
 }
 
@@ -195,7 +394,7 @@ func (q *Queries) FormerPaymentService(ctx context.Context, arg FormerPaymentSer
 }
 
 const getAttempt = `-- name: GetAttempt :one
-SELECT id, service_id, customer_id, invoice_id, currency, amount, real, payment_id, state, moving_since, way_kind, way_brand, way_last4, refusal_code, refusal_text, refusal_next, refused_at, movement_id, problem, created_at, looked_at, finished_at FROM payment_attempts WHERE id = $1
+SELECT id, service_id, customer_id, invoice_id, currency, amount, real, payment_id, state, moving_since, way_kind, way_brand, way_last4, refusal_code, refusal_text, refusal_next, refused_at, movement_id, problem, created_at, looked_at, finished_at, keep, agreed_text, agreed_at, agreed_ip, by_itself, way_id, taken_at FROM payment_attempts WHERE id = $1
 `
 
 func (q *Queries) GetAttempt(ctx context.Context, id uuid.UUID) (PaymentAttempt, error) {
@@ -224,6 +423,36 @@ func (q *Queries) GetAttempt(ctx context.Context, id uuid.UUID) (PaymentAttempt,
 		&i.CreatedAt,
 		&i.LookedAt,
 		&i.FinishedAt,
+		&i.Keep,
+		&i.AgreedText,
+		&i.AgreedAt,
+		&i.AgreedIp,
+		&i.ByItself,
+		&i.WayID,
+		&i.TakenAt,
+	)
+	return i, err
+}
+
+const getKeepLink = `-- name: GetKeepLink :one
+SELECT token, service_id, customer_id, created_at, expires_at, created_by, setup_id, agreed_text, agreed_at, agreed_ip, done_at FROM keep_links WHERE token = $1
+`
+
+func (q *Queries) GetKeepLink(ctx context.Context, token string) (KeepLink, error) {
+	row := q.db.QueryRow(ctx, getKeepLink, token)
+	var i KeepLink
+	err := row.Scan(
+		&i.Token,
+		&i.ServiceID,
+		&i.CustomerID,
+		&i.CreatedAt,
+		&i.ExpiresAt,
+		&i.CreatedBy,
+		&i.SetupID,
+		&i.AgreedText,
+		&i.AgreedAt,
+		&i.AgreedIp,
+		&i.DoneAt,
 	)
 	return i, err
 }
@@ -237,6 +466,22 @@ func (q *Queries) GetPayLink(ctx context.Context, invoiceID uuid.UUID) (string, 
 	var token string
 	err := row.Scan(&token)
 	return token, err
+}
+
+const getPayer = `-- name: GetPayer :one
+SELECT payer_id FROM payers WHERE service_id = $1 AND customer_id = $2::uuid
+`
+
+type GetPayerParams struct {
+	ServiceID  uuid.UUID
+	CustomerID uuid.UUID
+}
+
+func (q *Queries) GetPayer(ctx context.Context, arg GetPayerParams) (string, error) {
+	row := q.db.QueryRow(ctx, getPayer, arg.ServiceID, arg.CustomerID)
+	var payer_id string
+	err := row.Scan(&payer_id)
+	return payer_id, err
 }
 
 const getPaymentService = `-- name: GetPaymentService :one
@@ -283,10 +528,43 @@ func (q *Queries) GetPaymentService(ctx context.Context, sellerID uuid.UUID) (Ge
 	return i, err
 }
 
+const getWay = `-- name: GetWay :one
+SELECT id, service_id, customer_id, way_id, kind, brand, last4, ends_month, ends_year, agreed_text, agreed_at, agreed_on, agreed_ip, removed_at, forgotten_at FROM ways_to_pay WHERE customer_id = $1::uuid AND service_id = $2 AND removed_at IS NULL
+`
+
+type GetWayParams struct {
+	CustomerID uuid.UUID
+	ServiceID  uuid.UUID
+}
+
+// The one that a customer keeps, at the service that is connected.
+func (q *Queries) GetWay(ctx context.Context, arg GetWayParams) (WaysToPay, error) {
+	row := q.db.QueryRow(ctx, getWay, arg.CustomerID, arg.ServiceID)
+	var i WaysToPay
+	err := row.Scan(
+		&i.ID,
+		&i.ServiceID,
+		&i.CustomerID,
+		&i.WayID,
+		&i.Kind,
+		&i.Brand,
+		&i.Last4,
+		&i.EndsMonth,
+		&i.EndsYear,
+		&i.AgreedText,
+		&i.AgreedAt,
+		&i.AgreedOn,
+		&i.AgreedIp,
+		&i.RemovedAt,
+		&i.ForgottenAt,
+	)
+	return i, err
+}
+
 const insertAttempt = `-- name: InsertAttempt :one
-INSERT INTO payment_attempts (service_id, customer_id, invoice_id, currency, amount, real, created_at, looked_at)
-VALUES ($1, $2::uuid, $3, $4, $5, $6, $7, $7)
-RETURNING id, service_id, customer_id, invoice_id, currency, amount, real, payment_id, state, moving_since, way_kind, way_brand, way_last4, refusal_code, refusal_text, refusal_next, refused_at, movement_id, problem, created_at, looked_at, finished_at
+INSERT INTO payment_attempts (service_id, customer_id, invoice_id, currency, amount, real, by_itself, way_id, created_at, looked_at)
+VALUES ($1, $2::uuid, $3, $4, $5, $6, $7::uuid IS NOT NULL, $7::uuid, $8, $8)
+RETURNING id, service_id, customer_id, invoice_id, currency, amount, real, payment_id, state, moving_since, way_kind, way_brand, way_last4, refusal_code, refusal_text, refusal_next, refused_at, movement_id, problem, created_at, looked_at, finished_at, keep, agreed_text, agreed_at, agreed_ip, by_itself, way_id, taken_at
 `
 
 type InsertAttemptParams struct {
@@ -296,6 +574,7 @@ type InsertAttemptParams struct {
 	Currency   string
 	Amount     int64
 	Real       bool
+	WayID      *uuid.UUID
 	Now        time.Time
 }
 
@@ -307,6 +586,7 @@ func (q *Queries) InsertAttempt(ctx context.Context, arg InsertAttemptParams) (P
 		arg.Currency,
 		arg.Amount,
 		arg.Real,
+		arg.WayID,
 		arg.Now,
 	)
 	var i PaymentAttempt
@@ -333,8 +613,40 @@ func (q *Queries) InsertAttempt(ctx context.Context, arg InsertAttemptParams) (P
 		&i.CreatedAt,
 		&i.LookedAt,
 		&i.FinishedAt,
+		&i.Keep,
+		&i.AgreedText,
+		&i.AgreedAt,
+		&i.AgreedIp,
+		&i.ByItself,
+		&i.WayID,
+		&i.TakenAt,
 	)
 	return i, err
+}
+
+const insertKeepLink = `-- name: InsertKeepLink :one
+INSERT INTO keep_links (service_id, customer_id, created_at, expires_at, created_by) VALUES ($1, $2, $3, $4, $5) RETURNING token
+`
+
+type InsertKeepLinkParams struct {
+	ServiceID  uuid.UUID
+	CustomerID uuid.UUID
+	Now        time.Time
+	ExpiresAt  time.Time
+	By         *uuid.UUID
+}
+
+func (q *Queries) InsertKeepLink(ctx context.Context, arg InsertKeepLinkParams) (string, error) {
+	row := q.db.QueryRow(ctx, insertKeepLink,
+		arg.ServiceID,
+		arg.CustomerID,
+		arg.Now,
+		arg.ExpiresAt,
+		arg.By,
+	)
+	var token string
+	err := row.Scan(&token)
+	return token, err
 }
 
 const insertPayLink = `-- name: InsertPayLink :exec
@@ -343,6 +655,21 @@ INSERT INTO pay_links (invoice_id) VALUES ($1) ON CONFLICT DO NOTHING
 
 func (q *Queries) InsertPayLink(ctx context.Context, invoiceID uuid.UUID) error {
 	_, err := q.db.Exec(ctx, insertPayLink, invoiceID)
+	return err
+}
+
+const insertPayer = `-- name: InsertPayer :exec
+INSERT INTO payers (service_id, customer_id, payer_id) VALUES ($1, $2::uuid, $3) ON CONFLICT DO NOTHING
+`
+
+type InsertPayerParams struct {
+	ServiceID  uuid.UUID
+	CustomerID uuid.UUID
+	PayerID    string
+}
+
+func (q *Queries) InsertPayer(ctx context.Context, arg InsertPayerParams) error {
+	_, err := q.db.Exec(ctx, insertPayer, arg.ServiceID, arg.CustomerID, arg.PayerID)
 	return err
 }
 
@@ -386,6 +713,47 @@ func (q *Queries) InsertPaymentService(ctx context.Context, arg InsertPaymentSer
 	return err
 }
 
+const insertWay = `-- name: InsertWay :one
+INSERT INTO ways_to_pay (service_id, customer_id, way_id, kind, brand, last4, ends_month, ends_year, agreed_text, agreed_at, agreed_on, agreed_ip)
+VALUES ($1, $2::uuid, $3, $4, $5, $6, $7, $8, $9, $10, $11::date, $12)
+RETURNING id
+`
+
+type InsertWayParams struct {
+	ServiceID  uuid.UUID
+	CustomerID uuid.UUID
+	WayID      string
+	Kind       string
+	Brand      string
+	Last4      string
+	EndsMonth  int32
+	EndsYear   int32
+	AgreedText string
+	AgreedAt   time.Time
+	AgreedOn   time.Time
+	AgreedIp   *netip.Addr
+}
+
+func (q *Queries) InsertWay(ctx context.Context, arg InsertWayParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, insertWay,
+		arg.ServiceID,
+		arg.CustomerID,
+		arg.WayID,
+		arg.Kind,
+		arg.Brand,
+		arg.Last4,
+		arg.EndsMonth,
+		arg.EndsYear,
+		arg.AgreedText,
+		arg.AgreedAt,
+		arg.AgreedOn,
+		arg.AgreedIp,
+	)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
 const invoiceOfPayLink = `-- name: InvoiceOfPayLink :one
 SELECT i.id, i.seller_id, i.customer_id, i.kind, i.corrects_id, i.number, i.issued_at, i.due_at, i.currency, i.net, i.tax, i.gross, i.language, i.reference, i.note, i.parties, i.buyer_country, i.buyer_firm, i.created_at, i.created_by, i.updated_at, i.issued_on, i.due_on, i.home_currency, i.home_tax, i.home_rate, i.home_rate_on FROM pay_links l JOIN invoices i ON i.id = l.invoice_id WHERE l.token = $1
 `
@@ -425,8 +793,76 @@ func (q *Queries) InvoiceOfPayLink(ctx context.Context, token string) (Invoice, 
 	return i, err
 }
 
+const keepLinksToLookAt = `-- name: KeepLinksToLookAt :many
+SELECT token, service_id, customer_id, created_at, expires_at, created_by, setup_id, agreed_text, agreed_at, agreed_ip, done_at FROM keep_links WHERE service_id = $1 AND setup_id IS NOT NULL AND done_at IS NULL AND expires_at > $2::timestamptz AND agreed_at < $3::timestamptz ORDER BY created_at LIMIT 100
+`
+
+type KeepLinksToLookAtParams struct {
+	ServiceID uuid.UUID
+	Now       time.Time
+	Before    time.Time
+}
+
+// Those that somebody began and whose browser never came back.
+func (q *Queries) KeepLinksToLookAt(ctx context.Context, arg KeepLinksToLookAtParams) ([]KeepLink, error) {
+	rows, err := q.db.Query(ctx, keepLinksToLookAt, arg.ServiceID, arg.Now, arg.Before)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []KeepLink{}
+	for rows.Next() {
+		var i KeepLink
+		if err := rows.Scan(
+			&i.Token,
+			&i.ServiceID,
+			&i.CustomerID,
+			&i.CreatedAt,
+			&i.ExpiresAt,
+			&i.CreatedBy,
+			&i.SetupID,
+			&i.AgreedText,
+			&i.AgreedAt,
+			&i.AgreedIp,
+			&i.DoneAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const keepWithAttempt = `-- name: KeepWithAttempt :exec
+UPDATE payment_attempts SET keep = $1, agreed_text = $2, agreed_at = CASE WHEN $1 THEN $3::timestamptz END, agreed_ip = CASE WHEN $1 THEN $4::inet END
+WHERE id = $5 AND finished_at IS NULL
+`
+
+type KeepWithAttemptParams struct {
+	Keep       bool
+	AgreedText string
+	Now        time.Time
+	Ip         *netip.Addr
+	ID         uuid.UUID
+}
+
+// Whoever pays wants it kept, and agreed to these words, or does not.
+func (q *Queries) KeepWithAttempt(ctx context.Context, arg KeepWithAttemptParams) error {
+	_, err := q.db.Exec(ctx, keepWithAttempt,
+		arg.Keep,
+		arg.AgreedText,
+		arg.Now,
+		arg.Ip,
+		arg.ID,
+	)
+	return err
+}
+
 const listAttempts = `-- name: ListAttempts :many
-SELECT id, service_id, customer_id, invoice_id, currency, amount, real, payment_id, state, moving_since, way_kind, way_brand, way_last4, refusal_code, refusal_text, refusal_next, refused_at, movement_id, problem, created_at, looked_at, finished_at FROM payment_attempts WHERE invoice_id = $1 ORDER BY created_at DESC, finished_at IS NOT NULL, id LIMIT 50
+SELECT id, service_id, customer_id, invoice_id, currency, amount, real, payment_id, state, moving_since, way_kind, way_brand, way_last4, refusal_code, refusal_text, refusal_next, refused_at, movement_id, problem, created_at, looked_at, finished_at, keep, agreed_text, agreed_at, agreed_ip, by_itself, way_id, taken_at FROM payment_attempts WHERE invoice_id = $1 ORDER BY created_at DESC, finished_at IS NOT NULL, id LIMIT 50
 `
 
 // The last one first, and of two at once the one that goes on.
@@ -462,6 +898,13 @@ func (q *Queries) ListAttempts(ctx context.Context, invoiceID uuid.UUID) ([]Paym
 			&i.CreatedAt,
 			&i.LookedAt,
 			&i.FinishedAt,
+			&i.Keep,
+			&i.AgreedText,
+			&i.AgreedAt,
+			&i.AgreedIp,
+			&i.ByItself,
+			&i.WayID,
+			&i.TakenAt,
 		); err != nil {
 			return nil, err
 		}
@@ -474,7 +917,7 @@ func (q *Queries) ListAttempts(ctx context.Context, invoiceID uuid.UUID) ([]Paym
 }
 
 const lockAttempt = `-- name: LockAttempt :one
-SELECT id, service_id, customer_id, invoice_id, currency, amount, real, payment_id, state, moving_since, way_kind, way_brand, way_last4, refusal_code, refusal_text, refusal_next, refused_at, movement_id, problem, created_at, looked_at, finished_at FROM payment_attempts WHERE id = $1 FOR UPDATE
+SELECT id, service_id, customer_id, invoice_id, currency, amount, real, payment_id, state, moving_since, way_kind, way_brand, way_last4, refusal_code, refusal_text, refusal_next, refused_at, movement_id, problem, created_at, looked_at, finished_at, keep, agreed_text, agreed_at, agreed_ip, by_itself, way_id, taken_at FROM payment_attempts WHERE id = $1 FOR UPDATE
 `
 
 func (q *Queries) LockAttempt(ctx context.Context, id uuid.UUID) (PaymentAttempt, error) {
@@ -503,6 +946,36 @@ func (q *Queries) LockAttempt(ctx context.Context, id uuid.UUID) (PaymentAttempt
 		&i.CreatedAt,
 		&i.LookedAt,
 		&i.FinishedAt,
+		&i.Keep,
+		&i.AgreedText,
+		&i.AgreedAt,
+		&i.AgreedIp,
+		&i.ByItself,
+		&i.WayID,
+		&i.TakenAt,
+	)
+	return i, err
+}
+
+const lockKeepLink = `-- name: LockKeepLink :one
+SELECT token, service_id, customer_id, created_at, expires_at, created_by, setup_id, agreed_text, agreed_at, agreed_ip, done_at FROM keep_links WHERE token = $1 FOR UPDATE
+`
+
+func (q *Queries) LockKeepLink(ctx context.Context, token string) (KeepLink, error) {
+	row := q.db.QueryRow(ctx, lockKeepLink, token)
+	var i KeepLink
+	err := row.Scan(
+		&i.Token,
+		&i.ServiceID,
+		&i.CustomerID,
+		&i.CreatedAt,
+		&i.ExpiresAt,
+		&i.CreatedBy,
+		&i.SetupID,
+		&i.AgreedText,
+		&i.AgreedAt,
+		&i.AgreedIp,
+		&i.DoneAt,
 	)
 	return i, err
 }
@@ -566,7 +1039,7 @@ func (q *Queries) NotePaymentServiceProblem(ctx context.Context, arg NotePayment
 }
 
 const oddAttempts = `-- name: OddAttempts :many
-SELECT p.id, p.service_id, p.customer_id, p.invoice_id, p.currency, p.amount, p.real, p.payment_id, p.state, p.moving_since, p.way_kind, p.way_brand, p.way_last4, p.refusal_code, p.refusal_text, p.refusal_next, p.refused_at, p.movement_id, p.problem, p.created_at, p.looked_at, p.finished_at, coalesce(o.name, '')::text AS customer_name, i.number::text AS number
+SELECT p.id, p.service_id, p.customer_id, p.invoice_id, p.currency, p.amount, p.real, p.payment_id, p.state, p.moving_since, p.way_kind, p.way_brand, p.way_last4, p.refusal_code, p.refusal_text, p.refusal_next, p.refused_at, p.movement_id, p.problem, p.created_at, p.looked_at, p.finished_at, p.keep, p.agreed_text, p.agreed_at, p.agreed_ip, p.by_itself, p.way_id, p.taken_at, coalesce(o.name, '')::text AS customer_name, i.number::text AS number
 FROM payment_attempts p JOIN invoices i ON i.id = p.invoice_id LEFT JOIN organizations o ON o.id = p.customer_id
 WHERE p.state = 'odd' ORDER BY p.finished_at DESC LIMIT 50
 `
@@ -609,6 +1082,13 @@ func (q *Queries) OddAttempts(ctx context.Context) ([]OddAttemptsRow, error) {
 			&i.PaymentAttempt.CreatedAt,
 			&i.PaymentAttempt.LookedAt,
 			&i.PaymentAttempt.FinishedAt,
+			&i.PaymentAttempt.Keep,
+			&i.PaymentAttempt.AgreedText,
+			&i.PaymentAttempt.AgreedAt,
+			&i.PaymentAttempt.AgreedIp,
+			&i.PaymentAttempt.ByItself,
+			&i.PaymentAttempt.WayID,
+			&i.PaymentAttempt.TakenAt,
 			&i.CustomerName,
 			&i.Number,
 		); err != nil {
@@ -623,7 +1103,7 @@ func (q *Queries) OddAttempts(ctx context.Context) ([]OddAttemptsRow, error) {
 }
 
 const openAttempt = `-- name: OpenAttempt :one
-SELECT id, service_id, customer_id, invoice_id, currency, amount, real, payment_id, state, moving_since, way_kind, way_brand, way_last4, refusal_code, refusal_text, refusal_next, refused_at, movement_id, problem, created_at, looked_at, finished_at FROM payment_attempts WHERE invoice_id = $1 AND state IN ('new', 'open', 'asked', 'moving')
+SELECT id, service_id, customer_id, invoice_id, currency, amount, real, payment_id, state, moving_since, way_kind, way_brand, way_last4, refusal_code, refusal_text, refusal_next, refused_at, movement_id, problem, created_at, looked_at, finished_at, keep, agreed_text, agreed_at, agreed_ip, by_itself, way_id, taken_at FROM payment_attempts WHERE invoice_id = $1 AND state IN ('new', 'open', 'asked', 'moving')
 `
 
 // The one with which a bill can still be paid.
@@ -653,8 +1133,39 @@ func (q *Queries) OpenAttempt(ctx context.Context, invoiceID uuid.UUID) (Payment
 		&i.CreatedAt,
 		&i.LookedAt,
 		&i.FinishedAt,
+		&i.Keep,
+		&i.AgreedText,
+		&i.AgreedAt,
+		&i.AgreedIp,
+		&i.ByItself,
+		&i.WayID,
+		&i.TakenAt,
 	)
 	return i, err
+}
+
+const payersToForget = `-- name: PayersToForget :many
+SELECT payer_id FROM payers WHERE service_id = $1 AND customer_id IS NULL LIMIT 100
+`
+
+func (q *Queries) PayersToForget(ctx context.Context, serviceID uuid.UUID) ([]string, error) {
+	rows, err := q.db.Query(ctx, payersToForget, serviceID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var payer_id string
+		if err := rows.Scan(&payer_id); err != nil {
+			return nil, err
+		}
+		items = append(items, payer_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const paymentServiceOf = `-- name: PaymentServiceOf :one
@@ -688,6 +1199,52 @@ func (q *Queries) PaymentServiceOf(ctx context.Context, id uuid.UUID) (PaymentSe
 		&i.NewsAt,
 	)
 	return i, err
+}
+
+const removeWays = `-- name: RemoveWays :many
+UPDATE ways_to_pay SET removed_at = $1::timestamptz WHERE customer_id = $2::uuid AND removed_at IS NULL RETURNING id, service_id, customer_id, way_id, kind, brand, last4, ends_month, ends_year, agreed_text, agreed_at, agreed_on, agreed_ip, removed_at, forgotten_at
+`
+
+type RemoveWaysParams struct {
+	Now        time.Time
+	CustomerID uuid.UUID
+}
+
+// All that a customer has, which is one at most.
+func (q *Queries) RemoveWays(ctx context.Context, arg RemoveWaysParams) ([]WaysToPay, error) {
+	rows, err := q.db.Query(ctx, removeWays, arg.Now, arg.CustomerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []WaysToPay{}
+	for rows.Next() {
+		var i WaysToPay
+		if err := rows.Scan(
+			&i.ID,
+			&i.ServiceID,
+			&i.CustomerID,
+			&i.WayID,
+			&i.Kind,
+			&i.Brand,
+			&i.Last4,
+			&i.EndsMonth,
+			&i.EndsYear,
+			&i.AgreedText,
+			&i.AgreedAt,
+			&i.AgreedOn,
+			&i.AgreedIp,
+			&i.RemovedAt,
+			&i.ForgottenAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const replacePaymentServiceKey = `-- name: ReplacePaymentServiceKey :exec
@@ -727,6 +1284,8 @@ UPDATE payment_attempts SET state = $1, moving_since = CASE WHEN $1 = 'moving' T
     refusal_code = $6, refusal_text = $7, refusal_next = $8,
     refused_at = CASE WHEN $6 = '' THEN NULL WHEN refusal_code = $6 THEN refused_at ELSE $2 END,
     movement_id = $9, problem = $10, looked_at = $2,
+    -- What Innkeeper does by itself is done once there is an answer.
+    taken_at = CASE WHEN by_itself AND taken_at IS NULL AND ($1 NOT IN ('new', 'open') OR $6 <> '') THEN $2 ELSE taken_at END,
     finished_at = CASE WHEN $1 IN ('paid', 'cancelled', 'odd') THEN $2 END
 WHERE id = $11
 `
@@ -789,4 +1348,147 @@ type SetTrialCustomerParams struct {
 func (q *Queries) SetTrialCustomer(ctx context.Context, arg SetTrialCustomerParams) error {
 	_, err := q.db.Exec(ctx, setTrialCustomer, arg.CustomerID, arg.ID)
 	return err
+}
+
+const setWay = `-- name: SetWay :exec
+UPDATE ways_to_pay SET kind = $1, brand = $2, last4 = $3, ends_month = $4, ends_year = $5 WHERE id = $6
+`
+
+type SetWayParams struct {
+	Kind      string
+	Brand     string
+	Last4     string
+	EndsMonth int32
+	EndsYear  int32
+	ID        uuid.UUID
+}
+
+func (q *Queries) SetWay(ctx context.Context, arg SetWayParams) error {
+	_, err := q.db.Exec(ctx, setWay,
+		arg.Kind,
+		arg.Brand,
+		arg.Last4,
+		arg.EndsMonth,
+		arg.EndsYear,
+		arg.ID,
+	)
+	return err
+}
+
+const triedWith = `-- name: TriedWith :one
+SELECT EXISTS (SELECT 1 FROM payment_attempts WHERE invoice_id = $1 AND way_id = $2::uuid)::boolean
+`
+
+type TriedWithParams struct {
+	InvoiceID uuid.UUID
+	WayID     uuid.UUID
+}
+
+// Whether Innkeeper tried by itself to pay a bill with a way.
+func (q *Queries) TriedWith(ctx context.Context, arg TriedWithParams) (bool, error) {
+	row := q.db.QueryRow(ctx, triedWith, arg.InvoiceID, arg.WayID)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const wayByID = `-- name: WayByID :one
+SELECT id, service_id, customer_id, way_id, kind, brand, last4, ends_month, ends_year, agreed_text, agreed_at, agreed_on, agreed_ip, removed_at, forgotten_at FROM ways_to_pay WHERE id = $1
+`
+
+func (q *Queries) WayByID(ctx context.Context, id uuid.UUID) (WaysToPay, error) {
+	row := q.db.QueryRow(ctx, wayByID, id)
+	var i WaysToPay
+	err := row.Scan(
+		&i.ID,
+		&i.ServiceID,
+		&i.CustomerID,
+		&i.WayID,
+		&i.Kind,
+		&i.Brand,
+		&i.Last4,
+		&i.EndsMonth,
+		&i.EndsYear,
+		&i.AgreedText,
+		&i.AgreedAt,
+		&i.AgreedOn,
+		&i.AgreedIp,
+		&i.RemovedAt,
+		&i.ForgottenAt,
+	)
+	return i, err
+}
+
+const wayOfService = `-- name: WayOfService :one
+SELECT id, service_id, customer_id, way_id, kind, brand, last4, ends_month, ends_year, agreed_text, agreed_at, agreed_on, agreed_ip, removed_at, forgotten_at FROM ways_to_pay WHERE service_id = $1 AND way_id = $2 AND removed_at IS NULL
+`
+
+type WayOfServiceParams struct {
+	ServiceID uuid.UUID
+	WayID     string
+}
+
+// One by the service's name for it, if it is kept.
+func (q *Queries) WayOfService(ctx context.Context, arg WayOfServiceParams) (WaysToPay, error) {
+	row := q.db.QueryRow(ctx, wayOfService, arg.ServiceID, arg.WayID)
+	var i WaysToPay
+	err := row.Scan(
+		&i.ID,
+		&i.ServiceID,
+		&i.CustomerID,
+		&i.WayID,
+		&i.Kind,
+		&i.Brand,
+		&i.Last4,
+		&i.EndsMonth,
+		&i.EndsYear,
+		&i.AgreedText,
+		&i.AgreedAt,
+		&i.AgreedOn,
+		&i.AgreedIp,
+		&i.RemovedAt,
+		&i.ForgottenAt,
+	)
+	return i, err
+}
+
+const waysToForget = `-- name: WaysToForget :many
+SELECT id, service_id, customer_id, way_id, kind, brand, last4, ends_month, ends_year, agreed_text, agreed_at, agreed_on, agreed_ip, removed_at, forgotten_at FROM ways_to_pay WHERE service_id = $1 AND forgotten_at IS NULL AND (removed_at IS NOT NULL OR customer_id IS NULL) ORDER BY agreed_at LIMIT 100
+`
+
+// Those that the service still has, though they were removed, or the customer was.
+func (q *Queries) WaysToForget(ctx context.Context, serviceID uuid.UUID) ([]WaysToPay, error) {
+	rows, err := q.db.Query(ctx, waysToForget, serviceID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []WaysToPay{}
+	for rows.Next() {
+		var i WaysToPay
+		if err := rows.Scan(
+			&i.ID,
+			&i.ServiceID,
+			&i.CustomerID,
+			&i.WayID,
+			&i.Kind,
+			&i.Brand,
+			&i.Last4,
+			&i.EndsMonth,
+			&i.EndsYear,
+			&i.AgreedText,
+			&i.AgreedAt,
+			&i.AgreedOn,
+			&i.AgreedIp,
+			&i.RemovedAt,
+			&i.ForgottenAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

@@ -454,13 +454,15 @@ func (p Paper) Email(all string) (subject, text string) {
 		fmt.Fprintf(&b, w.mailInvoice+"\n\n", i.GetNumber(), w.on(i.GetIssuedOn().AsTime()), w.money(i.GetGross()))
 		if rows := w.transfer(d); i.GetOwed().GetUnits() == 0 {
 			b.WriteString(w.covered + "\n")
+		} else if d.GetTakenOn() != nil {
+			b.WriteString(willTake(i.GetLanguage(), i.GetOwed(), d.GetWay(), d.GetTakenOn().AsTime()) + "\n")
 		} else if len(rows) > 0 {
 			fmt.Fprintf(&b, w.pay+"\n\n", w.money(i.GetOwed()), w.on(i.GetDueOn().AsTime()))
 			for _, r := range rows {
 				fmt.Fprintf(&b, "  %s: %s\n", r[0], r[1])
 			}
 		}
-		if d.GetPayUrl() != "" {
+		if d.GetPayUrl() != "" && d.GetTakenOn() == nil {
 			fmt.Fprintf(&b, "\n"+w.mailPay+"\n", d.GetPayUrl())
 		}
 	}

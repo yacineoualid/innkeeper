@@ -41,18 +41,41 @@ type Service interface {
 	// Account checks the key, and says whose it is.
 	Account(ctx context.Context) (Account, error)
 
-	// Begin makes a payment that does nothing until somebody pays it in the browser. For the
-	// same attempt it is the same one, for a day at least.
+	// Begin makes a payment that does nothing until somebody pays it in the browser, or until
+	// Take does. For the same attempt it is the same one, for a day at least.
 	Begin(ctx context.Context, o Order) (Payment, error)
+	// Change says of a payment that nobody made yet for whom it is, and whether the way to
+	// pay is to be kept.
+	Change(ctx context.Context, id, payer string, keep bool) (Payment, error)
+	// Take makes a payment with a way that was kept, while the customer is not there. What
+	// the bank refuses is no error: the payment says it. For the same attempt, it happens once,
+	// also after a lost answer; after a day, look first.
+	Take(ctx context.Context, id, way string, attempt uuid.UUID) (Payment, error)
 	// Look returns a payment as it is now.
 	Look(ctx context.Context, id string) (Payment, error)
 	// Cancel ends a payment that nobody paid, and returns what it is then: somebody may have
 	// been faster.
 	Cancel(ctx context.Context, id string) (Payment, error)
-	// News returns the names of payments about which something is new, the oldest first, and
-	// what to ask with the next time. With an empty last, that is the newest one alone.
-	// ErrGone if last is too long ago: then begin anew, and look at all that is not finished.
-	News(ctx context.Context, last string) (payments []string, next string, err error)
+	// News returns about what something is new, the oldest first, and what to ask with the
+	// next time. With an empty last, that is the newest one alone. ErrGone if last is too long
+	// ago: then begin anew, and look at all that is not finished.
+	News(ctx context.Context, last string) (news []News, next string, err error)
+
+	// Payer makes an entry for a customer, for whom a way to pay can be kept, and returns its
+	// name. For the same customer it is the same one, for a day at least.
+	Payer(ctx context.Context, c Customer) (string, error)
+	// ForgetPayer has the service forget a customer, with all that is kept for them. That it
+	// does not know them is no error.
+	ForgetPayer(ctx context.Context, payer string) error
+	// Keep begins to keep a way to pay without a payment, and LookKept returns what came of
+	// it. once is a name for the try.
+	Keep(ctx context.Context, payer, once string) (Kept, error)
+	LookKept(ctx context.Context, id string) (Kept, error)
+	// LookWay returns a way that is kept, such as after the bank sent a new card. ErrGone if it
+	// is not kept any more.
+	LookWay(ctx context.Context, id string) (Way, error)
+	// Forget has the service forget a way to pay. That it does not know it is no error.
+	Forget(ctx context.Context, way string) error
 
 	// Checkout is what the browser of whoever pays needs for the fields of the service.
 	Checkout(a money.Amount) (Checkout, error)
@@ -108,6 +131,43 @@ type Order struct {
 	Amount money.Amount
 	// Number is that of the bill, which the customer finds on the bank's statement.
 	Number string
+	// Payer is the customer's entry there, from Payer. Empty for none: then nothing can be
+	// kept, and nothing that was kept can be used. Keep has the way to pay kept.
+	Payer string
+	Keep  bool
+}
+
+// Customer is what a service hears of one: no name and no address, unless they enter it
+// there.
+type Customer struct {
+	ID    uuid.UUID
+	Email string
+}
+
+// Topic is what something new is about.
+type Topic string
+
+const (
+	// AboutPayment is a payment, and AboutWay a way to pay that is kept.
+	AboutPayment Topic = "payment"
+	AboutWay     Topic = "way"
+)
+
+// News says that something is new about a thing, by the service's name for it. What is new
+// about it, only a look at it can say.
+type News struct {
+	About Topic
+	ID    string
+}
+
+// Kept is a way to pay that somebody is about to have kept.
+type Kept struct {
+	ID         string
+	ForBrowser string
+	// Way is the one that is kept. Nil as long as it is not.
+	Way *Way
+	// Refusal is why the last try failed; nil if none did.
+	Refusal *Refusal
 }
 
 // State is how far a payment is.
@@ -142,6 +202,9 @@ type Payment struct {
 	ForBrowser string
 	// Way is with what it was paid, or tried last. Nil if nobody tried.
 	Way *Way
+	// Kept is the way that is kept now because of this payment. With some, it is another one
+	// than that with which they paid: an iDEAL payment leaves a SEPA debit. Nil for none.
+	Kept *Way
 	// Refusal is why the last try failed; nil if none did.
 	Refusal *Refusal
 	// At is when it was paid.
@@ -155,6 +218,8 @@ type Way struct {
 	Kind string
 	// Brand is a card's, such as "visa", and Last4 the last digits of it or of an account.
 	Brand, Last4 string
+	// Month and Year are when a card ends; 0 for what does not.
+	Month, Year int
 }
 
 // Next is what helps after a refusal.

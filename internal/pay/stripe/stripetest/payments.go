@@ -26,6 +26,8 @@ type intent struct {
 	Text       string            `json:"description"`
 	Suffix     string            `json:"statement_descriptor_suffix"`
 	NextAction map[string]any    `json:"next_action"`
+	Customer   string            `json:"customer,omitempty"`
+	Future     string            `json:"setup_future_usage,omitempty"`
 }
 
 // method is a way to pay.
@@ -36,6 +38,9 @@ type method struct {
 	Card   map[string]any `json:"card,omitempty"`
 	Debit  map[string]any `json:"sepa_debit,omitempty"`
 	Real   bool           `json:"livemode"`
+	// Customer is for whom it is kept, and seen says that the bank has seen them.
+	Customer string `json:"customer,omitempty"`
+	seen     bool
 
 	// does is what happens when somebody pays with it.
 	does behaviour
@@ -49,6 +54,7 @@ type charge struct {
 	Paid    bool   `json:"paid"`
 	Status  string `json:"status"`
 	Intent  string `json:"payment_intent"`
+	Details any    `json:"payment_method_details"`
 }
 
 type event struct {
@@ -63,8 +69,10 @@ type event struct {
 type behaviour struct {
 	// decline is why the bank refuses, and advice what it says to do.
 	decline, advice string
-	// asks says that the bank wants to see the customer.
-	asks bool
+	// asks says that the bank wants to see the customer: once, or always.
+	asks, always bool
+	// later is why the bank refuses if the customer is not there; empty if it does not.
+	later string
 	// slow says that it takes days.
 	slow bool
 	// fails is why a slow one fails in the end; empty for none.
@@ -78,6 +86,10 @@ var numbers = map[string]behaviour{
 	"4000000000009987":       {decline: "lost_card"},
 	"4000000000000002":       {decline: "generic_decline"},
 	"4000002500003155":       {asks: true},
+	"4000002760003184":       {asks: true, always: true},
+	"4000000000000341":       {later: "generic_decline"},
+	"4000000000000069":       {later: "expired_card"},
+	"IDEAL":                  {},
 	"DE89370400440532013000": {slow: true},
 	"DE62370400440532013001": {slow: true, fails: "debit_not_authorized"},
 }
@@ -85,6 +97,7 @@ var numbers = map[string]behaviour{
 func (s *Server) payments() {
 	s.intents, s.methods = map[string]*intent{}, map[string]*method{}
 	s.handle("POST /v1/payment_intents", "payment_intent_write", false, s.makeIntent)
+	s.handle("POST /v1/payment_intents/{id}", "payment_intent_write", false, s.changeIntent)
 	s.handle("GET /v1/payment_intents/{id}", "payment_intent_read", true, func(r *request) (any, error) {
 		r.list("expand[]")
 		i, err := s.intentOf(r)
@@ -116,6 +129,9 @@ func (s *Server) makeIntent(r *request) (any, error) {
 		ID: s.id("pi"), Object: "payment_intent", Amount: n, Currency: currency, Real: r.real, Status: "requires_payment_method", Meta: r.metadata(),
 		Text: r.str("description"), Suffix: r.str("statement_descriptor_suffix"),
 	}
+	if err := s.whose(r, i); err != nil {
+		return nil, err
+	}
 	if len(i.Suffix) > 22 || i.Suffix != "" && !strings.ContainsFunc(i.Suffix, func(c rune) bool { return c >= 'A' && c <= 'Z' }) {
 		return nil, invalid("parameter_invalid", "statement_descriptor_suffix", "The statement descriptor suffix needs a letter, and 22 at most.")
 	}
@@ -125,6 +141,37 @@ func (s *Server) makeIntent(r *request) (any, error) {
 	}
 	s.intents[i.ID] = i
 	s.happened("payment_intent.created", i)
+	return s.show(i, r), nil
+}
+
+// whose reads for whom a payment is, and whether the way to pay is to be kept.
+func (s *Server) whose(r *request, i *intent) error {
+	customer, future := r.str("customer"), r.str("setup_future_usage")
+	switch {
+	case customer != "" && s.customers[customer] == nil:
+		return refuse(http.StatusBadRequest, "invalid_request_error", "resource_missing", "No such customer: '"+customer+"'", "param", "customer")
+	case future != "" && future != "off_session" && future != "on_session":
+		return invalid("parameter_invalid", "setup_future_usage", "Invalid setup_future_usage")
+	}
+	if customer != "" {
+		i.Customer = customer
+	}
+	i.Future = future
+	return nil
+}
+
+func (s *Server) changeIntent(r *request) (any, error) {
+	i, err := s.intentOf(r)
+	if err != nil {
+		return nil, err
+	}
+	r.list("expand[]")
+	if !payable(i) {
+		return nil, unexpected("update", i)
+	}
+	if err := s.whose(r, i); err != nil {
+		return nil, err
+	}
 	return s.show(i, r), nil
 }
 
@@ -188,8 +235,16 @@ func (s *Server) confirmIntent(r *request) (any, error) {
 		return nil, err
 	}
 	r.str("return_url")
+	r.list("expand[]")
 	m := s.methods[r.str("payment_method")]
+	away := r.flag("off_session")
 	switch {
+	case away && r.public:
+		return nil, refuse(http.StatusForbidden, "invalid_request_error", "secret_key_required", "off_session needs the secret key.")
+	case m != nil && m.Customer != "" && m.Customer != i.Customer:
+		return nil, invalid("payment_method_unexpected_state", "payment_method", "The PaymentMethod belongs to another customer.")
+	case m != nil && away && m.Customer == "":
+		return nil, invalid("payment_method_unexpected_state", "payment_method", "Off-session needs a PaymentMethod that is attached to a customer.")
 	case m == nil || m.Real != i.Real:
 		return nil, missing("PaymentMethod", r.params.Get("payment_method"))
 	case !payable(i):
@@ -198,10 +253,35 @@ func (s *Server) confirmIntent(r *request) (any, error) {
 	if err := r.unknown(); err != nil {
 		return nil, err
 	}
-	if err := s.pay(i, m, false); err != nil {
+	do := s.pay
+	if away {
+		do = s.payAway
+	}
+	if err := do(i, m, false); err != nil {
 		return nil, err
 	}
 	return s.show(i, r), nil
+}
+
+// payAway pays while the customer is not there.
+func (s *Server) payAway(i *intent, m *method, _ bool) error {
+	d := m.does
+	switch {
+	case d.always || d.asks && !m.seen:
+		err := s.declined(i, m, "authentication_required", "")
+		i.Error["code"] = "authentication_required"
+		return err
+	case d.later != "":
+		return s.declined(i, m, d.later, "")
+	}
+	return s.pay(i, m, true)
+}
+
+// attach keeps a way for the customer of a payment, if that was said.
+func (s *Server) attach(i *intent) {
+	if i.Customer != "" && i.Future == "off_session" && i.Method.Type != "ideal" {
+		i.Method.Customer = i.Customer
+	}
 }
 
 func payable(i *intent) bool {
@@ -211,6 +291,7 @@ func payable(i *intent) bool {
 // pay has somebody pay with a way. seen says that the bank has seen the customer.
 func (s *Server) pay(i *intent, m *method, seen bool) error {
 	i.Method, i.NextAction, i.Error = m, nil, nil
+	m.seen = m.seen || seen
 	d := m.does
 	switch {
 	case d.decline != "":
@@ -220,6 +301,7 @@ func (s *Server) pay(i *intent, m *method, seen bool) error {
 		s.happened("payment_intent.requires_action", i)
 	case d.slow:
 		i.Status = "processing"
+		s.attach(i)
 		s.happened("payment_intent.processing", i)
 	default:
 		s.succeeded(i)
@@ -229,7 +311,8 @@ func (s *Server) pay(i *intent, m *method, seen bool) error {
 
 func (s *Server) succeeded(i *intent) {
 	i.Status, i.Received = "succeeded", i.Amount
-	i.Charge = &charge{ID: s.id("ch"), Object: "charge", Amount: i.Amount, Created: s.now().Unix(), Paid: true, Status: "succeeded", Intent: i.ID}
+	s.attach(i)
+	i.Charge = &charge{ID: s.id("ch"), Object: "charge", Amount: i.Amount, Created: s.now().Unix(), Paid: true, Status: "succeeded", Intent: i.ID, Details: s.detailsOf(i)}
 	s.happened("payment_intent.succeeded", i)
 }
 
@@ -255,8 +338,32 @@ func (s *Server) declined(i *intent, m *method, code, advice string) error {
 	return p
 }
 
-func (s *Server) happened(kind string, i *intent) {
-	s.events = append(s.events, event{ID: s.id("evt"), Object: "event", Type: kind, Created: s.now().Unix(), Data: map[string]any{"object": map[string]any{"id": i.ID, "object": "payment_intent"}}})
+func (s *Server) happened(kind string, i *intent) { s.tell(kind, i.ID) }
+
+// tell adds something to what Stripe says happened.
+func (s *Server) tell(kind, id string) {
+	object, _, _ := strings.Cut(kind, ".")
+	s.events = append(s.events, event{ID: s.id("evt"), Object: "event", Type: kind, Created: s.now().Unix(), Data: map[string]any{"object": map[string]any{"id": id, "object": object}}})
+}
+
+// detailsOf is with what somebody paid. iDEAL cannot be used again, and leaves a debit that
+// can.
+func (s *Server) detailsOf(i *intent) any {
+	m := i.Method
+	if m.Type != "ideal" {
+		return map[string]any{"type": m.Type}
+	}
+	in := map[string]any{"bank": "ing", "iban_last4": "5264", "generated_sepa_debit": nil}
+	if i.Customer != "" && i.Future == "off_session" {
+		in["generated_sepa_debit"] = s.debitFor(i.Customer, m.Real)
+	}
+	return map[string]any{"type": "ideal", "ideal": in}
+}
+
+func (s *Server) debitFor(customer string, real bool) string {
+	m := &method{ID: s.id("pm"), Object: "payment_method", Type: "sepa_debit", Debit: map[string]any{"last4": "5264", "country": "NL"}, Real: real, Customer: customer, does: behaviour{slow: true}}
+	s.methods[m.ID] = m
+	return m.ID
 }
 
 // kept is how long Stripe lists what happened.
@@ -313,7 +420,9 @@ func (s *Server) methodFor(number string, real bool) (*method, error) {
 	}
 	m := &method{ID: s.id("pm"), Object: "payment_method", Type: "card", Real: real, does: does}
 	last := number[len(number)-4:]
-	if number[0] >= 'A' {
+	if number == "IDEAL" {
+		m.Type = "ideal"
+	} else if number[0] >= 'A' {
 		m.Type, m.Debit = "sepa_debit", map[string]any{"last4": last, "country": number[:2], "bank_code": number[4:12]}
 	} else {
 		m.Card = map[string]any{"brand": "visa", "last4": last, "exp_month": 12, "exp_year": s.now().Year() + 3, "country": "DE", "funding": "credit"}

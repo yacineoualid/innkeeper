@@ -3,6 +3,7 @@
 package billing
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -17,6 +18,7 @@ import (
 
 	billingv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/billing/v1"
 	"github.com/yacineoualid/innkeeper/internal/audit"
+	"github.com/yacineoualid/innkeeper/internal/billing/paper"
 	"github.com/yacineoualid/innkeeper/internal/ledger"
 	"github.com/yacineoualid/innkeeper/internal/pay"
 	"github.com/yacineoualid/innkeeper/internal/sales/form"
@@ -83,10 +85,12 @@ func (s *Service) payURL(ctx context.Context, q *db.Queries, r db.ListInvoicesRo
 	return s.cfg.PublicURL + "/pay/" + token, err
 }
 
-// linked is a bill that a link is for, with what is owed for it.
+// linked is a bill that a link is for, with what is owed for it, or a way to pay that is to
+// be kept without a bill.
 type linked struct {
 	bill db.Invoice
 	owed int64
+	keep *db.KeepLink
 }
 
 func (s *Service) linked(ctx context.Context, q *db.Queries, token string) (linked, error) {
@@ -97,14 +101,21 @@ func (s *Service) linked(ctx context.Context, q *db.Queries, token string) (link
 		return linked{}, errNoLink
 	}
 	i, err := q.InvoiceOfPayLink(ctx, token)
-	if store.IsNotFound(err) || err == nil && i.Number == nil {
+	if store.IsNotFound(err) {
+		k, err := q.GetKeepLink(ctx, token)
+		if store.IsNotFound(err) || err == nil && k.ExpiresAt.Before(s.now()) {
+			return linked{}, errNoLink
+		}
+		return linked{keep: &k}, err
+	}
+	if err == nil && i.Number == nil {
 		return linked{}, errNoLink
 	}
 	if err != nil {
 		return linked{}, err
 	}
 	owed, err := owedFor(ctx, q, i.ID)
-	return linked{i, owed}, err
+	return linked{bill: i, owed: owed}, err
 }
 
 // ReadPayPage implements the PayService.
@@ -114,22 +125,29 @@ func (s *Service) ReadPayPage(ctx context.Context, req *billingv1.ReadPayPageReq
 	if err != nil {
 		return nil, s.fail(ctx, "read what a link is for", err)
 	}
-	parties := &billingv1.Parties{}
-	if err := protojson.Unmarshal(l.bill.Parties, parties); err != nil {
+	if l.keep != nil {
+		out, err := s.keeping(ctx, q, *l.keep)
+		if err != nil {
+			return nil, s.fail(ctx, "read whether a way to pay can be kept", err)
+		}
+		return out, nil
+	}
+	host, err := hostOf(l.bill)
+	if err != nil {
 		return nil, s.fail(ctx, "read who is on a bill", err)
 	}
-	out := &billingv1.ReadPayPageResponse{Host: nameOf(parties.GetSeller()), Number: *l.bill.Number, Owed: units(max(l.owed, 0), l.bill.Currency), Language: l.bill.Language}
+	out := &billingv1.ReadPayPageResponse{Host: host, Number: *l.bill.Number, Owed: units(max(l.owed, 0), l.bill.Currency), Language: l.bill.Language}
 	if err := s.payState(ctx, q, l, out); err != nil {
 		return nil, s.fail(ctx, "read whether a bill can be paid", err)
 	}
 	return out, nil
 }
 
-func nameOf(p *billingv1.Party) string {
-	if p.GetTradeName() != "" {
-		return p.GetTradeName()
-	}
-	return p.GetName()
+// hostOf is who is to be paid for a bill, as it says.
+func hostOf(i db.Invoice) (string, error) {
+	parties := &billingv1.Parties{}
+	err := protojson.Unmarshal(i.Parties, parties)
+	return cmp.Or(parties.GetSeller().GetTradeName(), parties.GetSeller().GetName()), err
 }
 
 func (s *Service) payState(ctx context.Context, q *db.Queries, l linked, out *billingv1.ReadPayPageResponse) error {
@@ -142,6 +160,7 @@ func (s *Service) payState(ctx context.Context, q *db.Queries, l linked, out *bi
 	if err != nil && !store.IsNotFound(err) {
 		return err
 	}
+	asks := err == nil && a.WayID != nil && a.RefusalNext == string(pay.See)
 	if err == nil && a.State == string(pay.Moving) {
 		out.State, out.MovingSince, out.Trial = billingv1.PayState_PAY_STATE_MOVING, timestamppb.New(*a.MovingSince), !a.Real
 		return nil
@@ -162,6 +181,16 @@ func (s *Service) payState(ctx context.Context, q *db.Queries, l linked, out *bi
 	}
 	out.State, out.Trial = billingv1.PayState_PAY_STATE_OPEN, !p.Real
 	out.Checkout = &billingv1.Checkout{Service: c.Service, Script: c.Script, Key: c.Key, Amount: c.Amount, Currency: c.Currency}
+	out.KeepText = paper.Agreement(out.Language, out.Host)
+	if asks {
+		w, err := q.WayByID(ctx, *a.WayID)
+		if err != nil {
+			return err
+		}
+		if w.RemovedAt == nil {
+			out.Asks = &billingv1.Way{Kind: w.Kind, Brand: w.Brand, Last4: w.Last4}
+		}
+	}
 	return nil
 }
 
@@ -171,6 +200,20 @@ func (s *Service) StartPaying(ctx context.Context, req *billingv1.StartPayingReq
 	l, err := s.linked(ctx, q, req.GetToken())
 	if err != nil {
 		return nil, s.fail(ctx, "read what a link is for", err)
+	}
+	if l.keep != nil {
+		secret, err := s.beginKeeping(ctx, *l.keep, req.GetKeepText())
+		if err != nil {
+			return nil, s.fail(ctx, "begin to keep a way to pay", payProblem(err))
+		}
+		return &billingv1.StartPayingResponse{ForBrowser: secret}, nil
+	}
+	host, err := hostOf(l.bill)
+	if err != nil {
+		return nil, s.fail(ctx, "read who is on a bill", err)
+	}
+	if req.GetKeep() && req.GetKeepText() != paper.Agreement(l.bill.Language, host) {
+		return nil, errOtherWords
 	}
 	sum, err := form.Amount(req.GetOwed())
 	if err != nil {
@@ -197,9 +240,54 @@ func (s *Service) StartPaying(ctx context.Context, req *billingv1.StartPayingReq
 			}
 			return nil, errMoving
 		}
-		return &billingv1.StartPayingResponse{ForBrowser: p.ForBrowser}, nil
+		out := &billingv1.StartPayingResponse{ForBrowser: p.ForBrowser}
+		if req.GetConfirm() {
+			// It is what the bank asked about, or nothing.
+			if a.WayID == nil || a.RefusalNext != string(pay.See) {
+				return nil, errOtherSum
+			}
+			w, err := q.WayByID(ctx, *a.WayID)
+			if err != nil {
+				return nil, s.fail(ctx, "read a way to pay", err)
+			}
+			out.WayId = w.WayID
+		}
+		if err := s.keepWith(ctx, a, req.GetKeep(), req.GetKeepText()); err != nil {
+			return nil, s.fail(ctx, "say whether a way to pay is kept", payProblem(err))
+		}
+		return out, nil
 	}
 	return nil, s.fail(ctx, "begin to pay a bill", errors.New("other payments for it come again and again"))
+}
+
+// keepWith says of a payment whether the way to pay is to be kept, and writes down that they
+// agreed to it.
+func (s *Service) keepWith(ctx context.Context, a db.PaymentAttempt, keep bool, text string) error {
+	if !keep && !a.Keep {
+		return nil
+	}
+	q := s.store.Queries()
+	p, err := q.PaymentServiceOf(ctx, a.ServiceID)
+	if err != nil {
+		return err
+	}
+	service, err := s.service(p)
+	if err != nil {
+		return err
+	}
+	payer, err := s.payer(ctx, service, p, *a.CustomerID)
+	if err != nil {
+		return err
+	}
+	if !keep {
+		text = ""
+	}
+	// First what they agreed to: if the service keeps it, we know why.
+	if err := q.KeepWithAttempt(ctx, db.KeepWithAttemptParams{ID: a.ID, Keep: keep, AgreedText: text, Now: s.now(), Ip: peer(ctx)}); err != nil {
+		return err
+	}
+	_, err = service.Change(ctx, *a.PaymentID, payer, keep)
+	return s.asked(ctx, p, err)
 }
 
 // errStale is about an open payment that does not fit any more.
@@ -361,7 +449,10 @@ func (s *Service) settle(ctx context.Context, seen db.PaymentAttempt, payment pa
 			set.RefusalCode, set.RefusalText, set.RefusalNext = cut(r.Code, 80), cut(r.Text, 300), string(r.Next)
 		}
 		if payment.State != pay.Paid {
-			return q.SetAttempt(ctx, set)
+			if err := q.SetAttempt(ctx, set); err != nil {
+				return err
+			}
+			return s.after(ctx, tx, q, org, a, payment, set, now)
 		}
 		if why := s.odd(a, payment); why != "" {
 			set.State, set.Problem = tryOdd, why
@@ -370,16 +461,35 @@ func (s *Service) settle(ctx context.Context, seen db.PaymentAttempt, payment pa
 			}
 			return s.tell(ctx, tx, q, "A payment that Innkeeper did not book", fmt.Sprintf("Stripe says that the payment %s was paid, but %s. So it is not in the books. Look at it at Stripe, and then write it down for the customer, or give the money back there: %s/console/sales/ways-to-pay\n", payment.ID, why, s.cfg.PublicURL))
 		}
-		if !a.Real {
-			return q.SetAttempt(ctx, set)
+		if a.Real {
+			id, err := s.receiveOnline(ctx, q, org, a, payment, set, now)
+			if err != nil {
+				return err
+			}
+			set.MovementID = &id
 		}
-		id, err := s.receiveOnline(ctx, q, org, a, payment, set, now)
-		if err != nil {
+		if err := q.SetAttempt(ctx, set); err != nil {
 			return err
 		}
-		set.MovementID = &id
-		return q.SetAttempt(ctx, set)
+		return s.after(ctx, tx, q, org, a, payment, set, now)
 	})
+}
+
+// after does what follows from how a payment stands now: the way to pay is kept, if they
+// wanted that, and the customer hears of what Innkeeper took by itself. It happens once.
+func (s *Service) after(ctx context.Context, tx pgx.Tx, q *db.Queries, org db.Organization, a db.PaymentAttempt, payment pay.Payment, set db.SetAttemptParams, now time.Time) error {
+	if a.CustomerID == nil {
+		return nil
+	}
+	if a.Keep && a.AgreedAt != nil && payment.Kept != nil && a.State != string(pay.Moving) {
+		if err := s.keep(ctx, tx, q, org, a.ServiceID, *payment.Kept, agreed{a.AgreedText, *a.AgreedAt, a.AgreedIp}, now); err != nil {
+			return err
+		}
+	}
+	if a.WayID != nil && a.TakenAt == nil {
+		return s.took(ctx, tx, q, a, set, now)
+	}
+	return nil
 }
 
 // odd says what does not fit between a payment and what Innkeeper asked for. Empty if all
@@ -445,6 +555,20 @@ func (s *Service) FinishPaying(ctx context.Context, req *billingv1.FinishPayingR
 	if err != nil {
 		return nil, s.fail(ctx, "read what a link is for", err)
 	}
+	if l.keep != nil {
+		if err := s.finishKeeping(ctx, *l.keep); err != nil {
+			return nil, s.fail(ctx, "ask whether a way to pay is kept", payProblem(err))
+		}
+		k, err := q.GetKeepLink(ctx, l.keep.Token)
+		if err != nil {
+			return nil, s.fail(ctx, "read whether a way to pay is kept", err)
+		}
+		page, err := s.keeping(ctx, q, k)
+		if err != nil {
+			return nil, s.fail(ctx, "read whether a way to pay is kept", err)
+		}
+		return &billingv1.FinishPayingResponse{State: page.State}, nil
+	}
 	all, err := q.ListAttempts(ctx, l.bill.ID)
 	if err != nil {
 		return nil, s.fail(ctx, "read what became of a payment", err)
@@ -478,7 +602,7 @@ func tries(ctx context.Context, q *db.Queries, id uuid.UUID) ([]*billingv1.PayTr
 	for _, a := range all {
 		m := &billingv1.PayTry{
 			At: timestamppb.New(a.CreatedAt), Amount: units(a.Amount, a.Currency), State: tryStates[a.State], WayKind: a.WayKind, WayBrand: a.WayBrand, WayLast4: a.WayLast4,
-			Refusal: a.RefusalText, Problem: a.Problem, Trial: !a.Real,
+			Refusal: a.RefusalText, Problem: a.Problem, Trial: !a.Real, ByItself: a.ByItself,
 		}
 		if a.PaymentID != nil {
 			m.PaymentId = *a.PaymentID
@@ -548,8 +672,14 @@ func (s *Service) watch(ctx context.Context) error {
 	}
 	// One that fails does not keep the others from being booked, and comes again tomorrow.
 	var failed []error
-	for _, id := range news {
-		a, err := q.AttemptOfPayment(ctx, db.AttemptOfPaymentParams{ServiceID: p.ID, PaymentID: id})
+	for _, n := range news {
+		if n.About == pay.AboutWay {
+			if err := s.lookAtWay(ctx, service, p, n.ID); err != nil {
+				failed = append(failed, err)
+			}
+			continue
+		}
+		a, err := q.AttemptOfPayment(ctx, db.AttemptOfPaymentParams{ServiceID: p.ID, PaymentID: n.ID})
 		if store.IsNotFound(err) {
 			continue // the host uses the account for something else, too
 		}
@@ -574,7 +704,16 @@ func (s *Service) watch(ctx context.Context) error {
 			failed = append(failed, err)
 		}
 	}
-	return errors.Join(failed...)
+	links, err := q.KeepLinksToLookAt(ctx, db.KeepLinksToLookAtParams{ServiceID: p.ID, Now: s.now(), Before: s.now().Add(-askEvery)})
+	if err != nil {
+		return err
+	}
+	for _, l := range links {
+		if err := s.finishKeeping(ctx, l); err != nil {
+			failed = append(failed, err)
+		}
+	}
+	return errors.Join(append(failed, s.forget(ctx))...)
 }
 
 // lookOrFinish looks at a payment, and ends it if its bill was paid in another way, or if
@@ -588,7 +727,7 @@ func (s *Service) lookOrFinish(ctx context.Context, q *db.Queries, id uuid.UUID)
 	if err != nil {
 		return err
 	}
-	if a.State != string(pay.Moving) && (owed != a.Amount || a.PaymentID == nil) {
+	if a.State != string(pay.Moving) && (owed != a.Amount || a.PaymentID == nil && !a.ByItself) {
 		return s.finish(ctx, a)
 	}
 	return s.look(ctx, a)

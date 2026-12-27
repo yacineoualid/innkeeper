@@ -76,7 +76,7 @@ export function InvoicePage({
             <Notice tone="warning">It cannot be issued yet. {sentenceOf(d.missing)}</Notice>
           )}
           <Paper details={d} />
-          {area === "panel" && <HowToPay details={d} />}
+          {area === "panel" && <HowToPay details={d} customerId={customerId} />}
           {canManage && !gone && (
             <Actions details={d} customerId={customerId} onRemoved={onRemoved} />
           )}

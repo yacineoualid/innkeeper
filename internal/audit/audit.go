@@ -116,6 +116,8 @@ const (
 	ActionGatewayKeyReplaced    = "billing.gateway_key_replaced"
 	ActionGatewayDisconnected   = "billing.gateway_disconnected"
 	ActionGatewayTrial          = "billing.gateway_trial_set"
+	ActionWayKept               = "billing.way_kept"
+	ActionWayRemoved            = "billing.way_removed"
 	ActionPersonInvited         = "people.invited"
 	ActionPersonRoleChanged     = "people.role_changed"
 	ActionPersonRemoved         = "people.removed"

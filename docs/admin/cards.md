@@ -40,6 +40,32 @@ The page runs a program of Stripe's, as Stripe asks for. So it is kept apart fro
 
 **If a customer cannot pay**, look at *Paying online* on the bill. If the fields for the card do not load, their browser may block `js.stripe.com`.
 
+## Bills that are paid by themselves
+
+A customer can have one way to pay kept: with a tick while they pay a bill, or in the panel under *Bills → Pay them by themselves…*. From then on, Innkeeper takes the sum of each bill on the day on which it is due, from eight in the morning on in your time.
+
+- **The bill says so before.** Its email names the way to pay and the day, in place of your bank account.
+- **It is their choice.** Nobody sets the tick for them. Innkeeper keeps the words that they agreed to, when and from which address. A bank may ask for it if somebody says that they never agreed. It is deleted 14 months after they stopped.
+- **What they order themselves is paid at once**, such as a bigger plan. The page says so.
+- **Bills that were due before they agreed** are not taken. They pay those with one click.
+- **They change or stop it at any time** in the panel. You can stop it for them on their page in the console, or make a link on which they choose another one. Stripe forgets the old one.
+
+Stripe has the number of the card. Innkeeper has Stripe's name for it, the last four digits, and when it ends. If a bank sends a new card, Stripe often hears of it, and the next bills are paid with the new one.
+
+**It needs [bills that come by themselves](renewals.md)**, and stops with them.
+
+### If the bank refuses
+
+The customer gets an email at once, with a link to pay the bill:
+
+| What the bank says | What the email says |
+|---|---|
+| It wants to see the customer, as European rules let it | Confirm it here. One click on the page, and the bank asks |
+| The card was stolen, has ended, or may not be used any more | Pay in another way, and have that one kept |
+| Something else, such as that there is no money | Pay it here, also in another way |
+
+Innkeeper does not try again by itself yet. Look at *Sales → Bills* for those that are overdue.
+
 ## How Innkeeper hears of a payment
 
 It asks Stripe: as soon as the customer has paid, and every ten minutes for all others, such as those whose browser was closed too early. Stripe never calls your server, so you need no webhook.
