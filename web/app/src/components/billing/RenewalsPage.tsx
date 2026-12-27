@@ -374,20 +374,25 @@ function Endings({ canManage, onChange }: PartProps) {
           </ul>
         </Card>
       )}
-      <Card title="What ends" description="Until its last day, each of these can be taken back.">
+      <Card
+        title="What ends or changes"
+        description="Until its last day, each of these can be taken back."
+      >
         <div className="flex flex-col gap-4 text-sm">
           {data.endings.length === 0 ? (
             <p className="text-fg-muted">Nothing.</p>
           ) : (
-            <ul aria-label="What ends" className="divide-y divide-line">
+            <ul aria-label="What ends or changes" className="divide-y divide-line">
               {data.endings.map((e) => (
                 <li key={e.subscriptionId} className="flex flex-col gap-1 py-3">
                   <p>
                     <span className="font-medium">{e.endsOn && formatDate(e.endsOn)}</span>:{" "}
-                    {e.description} · {customerLink(e.customerId, e.customerName)}
+                    {e.description}
+                    {e.becomes && `, and then ${e.becomes}`} ·{" "}
+                    {customerLink(e.customerId, e.customerName)}
                   </p>
                   <p className="text-xs text-fg-muted">
-                    Ended {e.byCustomer ? "by the customer" : "by you"}
+                    {e.becomes ? "Changed" : "Ended"} {e.byCustomer ? "by the customer" : "by you"}
                     {e.saidBy && ` (${e.saidBy})`}
                     {e.saidAt && ` on ${formatDate(e.saidAt)}`}
                   </p>

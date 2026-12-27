@@ -6,6 +6,8 @@ import { createRouterTransport } from "@connectrpc/connect";
 import {
   type AgreePriceRequest,
   AgreePriceResponseSchema,
+  ChangeService,
+  type ChangeSubscriptionRequest,
   type CreateProjectRequest,
   CreateProjectResponseSchema,
   CustomerSchema,
@@ -90,6 +92,7 @@ type On = {
   end?: (r: EndSubscriptionRequest) => void;
   plan?: (r: PlanEndingRequest) => void;
   keep?: (id: string) => void;
+  change?: (r: ChangeSubscriptionRequest) => void;
   project?: (r: CreateProjectRequest) => void;
   until?: (r: SetBilledToRequest) => void;
 };
@@ -163,6 +166,33 @@ function server({
       agreePrice: (r) => {
         on.agree?.(r);
         return create(AgreePriceResponseSchema);
+      },
+    });
+    service(ChangeService, {
+      listChoices: () => ({
+        choices: [
+          {
+            price: { ...monthly, id: "tiny" },
+            productName: "Tiny hosting",
+            pays: euro(300n),
+            from: timestampFromMs(Date.UTC(2027, 1, 4)),
+            tooMuch: ["2 sites, and the plan has 1"],
+          },
+          {
+            price: { ...monthly, id: "large" },
+            productName: "Large hosting",
+            productDescription: "For shops",
+            pays: euro(3000n),
+            from: timestampFromMs(Date.UTC(2027, 0, 24)),
+            atOnce: true,
+            bill: euro(1065n),
+            comesBack: euro(355n),
+          },
+        ],
+      }),
+      changeSubscription: (r) => {
+        on.change?.(r);
+        return {};
       },
     });
     service(EndingService, {
@@ -398,6 +428,46 @@ describe("what a customer has, for its owners", () => {
     await waitFor(() => expect(keep).toHaveBeenCalledWith("s4"));
     // What was paid once does not go on.
     expect(screen.queryByRole("button", { name: /End… An hour/ })).toBeNull();
+  });
+
+  it("lets them change to something that fits", async () => {
+    const change = vi.fn();
+    const { container } = renderWithApi(
+      <OwnProducts customerId="c1" title="Products" canManage />,
+      server({ customer: true, subscriptions: [hosting], on: { change } }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Change… Small hosting (bakery)" }));
+    fireEvent.click(await screen.findByRole("radio", { name: /Tiny hosting/ }));
+    expect(screen.getByText(/2 sites, and the plan has 1/)).toBeVisible();
+    expect(screen.getByRole("button", { name: "Change to Tiny hosting" })).toBeDisabled();
+    // What was agreed is for the old one only, and only the staff can hurry.
+    expect(screen.getByText(/The agreed price of €4.00 is for Small hosting only/)).toBeVisible();
+    expect(screen.queryByLabelText("At once")).toBeNull();
+    fireEvent.click(screen.getByRole("radio", { name: /Large hosting/ }));
+    expect(
+      screen.getByText(/The bill is €10.65, and a credit note takes back €3.55/),
+    ).toBeVisible();
+    await expectAccessible(container);
+    fireEvent.click(screen.getByRole("button", { name: "Change to Large hosting" }));
+    await waitFor(() => expect(change).toHaveBeenCalledOnce());
+    expect(change.mock.calls[0]?.[0]).toMatchObject({
+      customerId: "c1",
+      subscriptionId: "s1",
+      priceId: "large",
+      atOnce: false,
+    });
+  });
+
+  it("lets the staff change it at once, whatever the project has", async () => {
+    const change = vi.fn();
+    show({ on: { change } });
+    fireEvent.click(await screen.findByRole("button", { name: "Change… Small hosting (bakery)" }));
+    fireEvent.click(await screen.findByRole("radio", { name: /Tiny hosting/ }));
+    fireEvent.click(screen.getByLabelText("At once"));
+    expect(screen.getByText(/nothing can\s+be added/)).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Change to Tiny hosting" }));
+    await waitFor(() => expect(change).toHaveBeenCalledOnce());
+    expect(change.mock.calls[0]?.[0]).toMatchObject({ priceId: "tiny", atOnce: true });
   });
 
   it("shows products, prices and what they had", async () => {

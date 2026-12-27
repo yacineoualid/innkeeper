@@ -102,6 +102,8 @@ const (
 	ActionEndingTakenBack       = "billing.ending_taken_back"
 	ActionCancellationReceived  = "billing.cancellation_received"
 	ActionCancellationClosed    = "billing.cancellation_closed"
+	ActionChangePlanned         = "billing.change_planned"
+	ActionChanged               = "billing.changed"
 	ActionEndingRules           = "billing.ending_rules"
 	ActionLimitPassed           = "billing.limit_passed"
 	ActionBankFileLoaded        = "billing.bank_file_loaded"

@@ -80,7 +80,7 @@ func (s *Service) subscriptions(ctx context.Context, q *db.Queries, customer, id
 			PlanName: r.PlanName, Extras: more[r.Product.ID].Messages(), StartedAt: timestamppb.New(r.Subscription.StartedAt),
 		}
 		if prices {
-			m.Price = priceMessage(r.ProductPrice)
+			m.Price = PriceMessage(r.ProductPrice)
 			if r.Subscription.AgreedAmount.Valid {
 				m.Agreed, m.AgreedAt = message(r.Subscription.AgreedAmount.Int64, r.ProductPrice.Currency), timestamppb.New(*r.Subscription.AgreedAt)
 				if r.AgreedByName != nil {
@@ -105,6 +105,7 @@ func (s *Service) subscriptions(ctx context.Context, q *db.Queries, customer, id
 			if r.Subscription.EndsWith != nil {
 				m.EndsWith = r.Subscription.EndsWith.String()
 			}
+			m.Becomes = r.Becomes
 		}
 		out[i] = m
 	}
@@ -522,4 +523,75 @@ func (s *Service) End(ctx context.Context, tx pgx.Tx, q *db.Queries, sub db.Subs
 		}
 	}
 	return all, nil
+}
+
+// Follow says how something comes in the place of something else.
+type Follow struct {
+	Price db.ProductPrice
+	// BilledTo and Anchor are of its first period, which ends before CotermTo if there is one.
+	// Nil for what is not billed by itself.
+	BilledTo *time.Time
+	Anchor   int
+	CotermTo *time.Time
+	// By is nil for Innkeeper itself.
+	By  *caller
+	Now time.Time
+}
+
+// Replace puts something in the place of what a customer has, in a transaction that has both
+// locks. A project of hosting gets the plan. It returns the new one, and what the audit log is
+// to say.
+func (s *Service) Replace(ctx context.Context, tx pgx.Tx, q *db.Queries, sub db.Subscription, org db.Organization, f Follow) (db.Subscription, map[string]string, error) {
+	p, err := lockProduct(ctx, q, f.Price.ProductID)
+	if err != nil {
+		return sub, nil, err
+	}
+	was, err := s.products(ctx, q, sub.ProductID)
+	if err != nil {
+		return sub, nil, err
+	}
+	all := map[string]string{"customer": org.Name, "product": p.Name, "old_product": was[0].GetName(), "price": offerOf(f.Price).text(), "period": f.Price.Period}
+	by := caller{}
+	var user *uuid.UUID
+	if f.By != nil {
+		by, user = *f.By, &f.By.User
+	}
+	row := db.InsertFollowerParams{ProductID: p.ID, PriceID: f.Price.ID, Now: f.Now, By: user, FollowsID: sub.ID, CotermTo: f.CotermTo}
+	if f.BilledTo != nil {
+		row.BilledTo, row.Anchor, row.Fresh = f.BilledTo, pgtype.Int2{Int16: int16(f.Anchor), Valid: true}, true //nolint:gosec // a day of the month
+	}
+	made, err := q.InsertFollower(ctx, row)
+	if err != nil {
+		return sub, nil, err
+	}
+	if err := q.EndSubscription(ctx, db.EndSubscriptionParams{ID: sub.ID, Now: f.Now, By: user}); err != nil {
+		return sub, nil, err
+	}
+	a, err := q.ProjectOfSubscription(ctx, sub.ID)
+	if err == nil {
+		all["project"] = a.Name
+		// The plan first, which only whoever has no product can get.
+		if err := q.SetSubscriptionOfProject(ctx, db.SetSubscriptionOfProjectParams{ID: a.ID, Now: f.Now}); err != nil {
+			return sub, nil, err
+		}
+		if a.PlanID == nil || *a.PlanID != *p.PlanID {
+			if err := s.plans.Set(ctx, tx, q, by.User, by.IP, a.ID, p.PlanID, nil, f.Now); err != nil {
+				return sub, nil, err
+			}
+		}
+		err = q.SetSubscriptionOfProject(ctx, db.SetSubscriptionOfProjectParams{ID: a.ID, SubscriptionID: &made.ID, Now: f.Now})
+	}
+	if err != nil && !store.IsNotFound(err) {
+		return sub, nil, err
+	}
+	if made.AccountID != nil {
+		a, err := q.LockHostingAccount(ctx, *made.AccountID)
+		if err != nil {
+			return sub, nil, err
+		}
+		if err := s.applyTo(ctx, tx, q, a, f.Now); err != nil {
+			return sub, nil, err
+		}
+	}
+	return made, all, nil
 }

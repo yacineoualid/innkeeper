@@ -18,9 +18,7 @@ function ProductsPage() {
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-1">
         <h1 className="text-2xl font-semibold">What you have</h1>
-        <p className="text-fg-muted">
-          Your products, and what they cost. To change one, ask your host.
-        </p>
+        <p className="text-fg-muted">Your products, and what they cost.</p>
       </div>
       {me && customers.length === 0 && (
         <Notice tone="warning">Your role does not include what is paid for.</Notice>

@@ -6,12 +6,12 @@ INSERT INTO billing_settings (seller_id, due_days, footer, leave_early, updated_
 ON CONFLICT (seller_id) DO UPDATE SET leave_early = @leave_early, updated_at = @now;
 
 -- name: PlanEnding :exec
-UPDATE subscriptions SET ends_on = @ends_on::date, ending_at = @now::timestamptz, ending_by = @by, ending_how = @how::text, ends_with = @ends_with, keep_project = @keep_project, keep_money = @keep_money
+UPDATE subscriptions SET ends_on = @ends_on::date, ending_at = @now::timestamptz, ending_by = @by, ending_how = @how::text, ends_with = @ends_with, keep_project = @keep_project, keep_money = @keep_money, becomes_price_id = @becomes_price_id
 WHERE id = @id AND ended_at IS NULL;
 
 -- name: TakeBackEnding :exec
 -- Also of the extras that were to end with it.
-UPDATE subscriptions SET ends_on = NULL, ending_at = NULL, ending_by = NULL, ending_how = NULL, ends_with = NULL, keep_project = false, keep_money = false
+UPDATE subscriptions SET ends_on = NULL, ending_at = NULL, ending_by = NULL, ending_how = NULL, ends_with = NULL, keep_project = false, keep_money = false, becomes_price_id = NULL, taken_back = taken_back + 1
 WHERE (id = @id OR ends_with = @id) AND ended_at IS NULL;
 
 -- name: CustomersToEnd :many
@@ -19,7 +19,8 @@ SELECT customer_id FROM subscriptions WHERE ended_at IS NULL AND ends_on < @toda
 
 -- name: ListEndings :many
 -- What ends, the next one first.
-SELECT sqlc.embed(s), p.name AS product_name, o.name AS customer_name, coalesce(a.name, '')::text AS project_name, coalesce(u.name, '')::text AS by_name
+SELECT sqlc.embed(s), p.name AS product_name, o.name AS customer_name, coalesce(a.name, '')::text AS project_name, coalesce(u.name, '')::text AS by_name,
+    coalesce((SELECT n.name FROM product_prices c JOIN products n ON n.id = c.product_id WHERE c.id = s.becomes_price_id), '')::text AS becomes
 FROM subscriptions s
 JOIN products p ON p.id = s.product_id
 JOIN organizations o ON o.id = s.customer_id
