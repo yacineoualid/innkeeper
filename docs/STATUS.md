@@ -525,6 +525,7 @@ For the owner besides, whenever it suits:
   - A VAT number of the EU is asked about in a job, which goes on until the tax office answers. Staff can accept one by hand, with a reason.
   - What a customer has shows what they pay with their own tax, and the staff read how hosting is taxed for them and what to look into.
   - The server checks have a tax office of their own (`tradeworld.py`), which cannot say at first. In the long browser test, a customer becomes a firm in France and pays less.
+- P3 slice 3, design: [ADR-0047](adr/0047-invoices-and-the-ledger.md), **invoices, payments and the ledger**. Its three questions are decided as recommended; German is the second language. The law was read for the EU, the UK, Switzerland and ten countries. In some, a host may not simply write bills with a new program, and Innkeeper will say so before the first one.
 
 ## Next
 
