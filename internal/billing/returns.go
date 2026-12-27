@@ -3,6 +3,7 @@
 package billing
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -256,6 +257,12 @@ func (s *Service) lookAtRefund(ctx context.Context, service pay.Service, p db.Pa
 		return err
 	}
 	a, err := q.AttemptOfPayment(ctx, db.AttemptOfPaymentParams{ServiceID: p.ID, PaymentID: made.Payment})
+	if store.IsNotFound(err) && made.Failed && made.Ref != uuid.Nil && s.cfg.RefundFailed != nil {
+		// It may be of an order that nobody accepted.
+		if err := s.cfg.RefundFailed(ctx, made.Ref, cmp.Or(made.Problem, "the bank did not take it")); err != nil {
+			return err
+		}
+	}
 	if store.IsNotFound(err) || err == nil && (!a.Real || a.CustomerID == nil || made.Failed) {
 		return errElsewhere // nothing of it is in the books
 	}

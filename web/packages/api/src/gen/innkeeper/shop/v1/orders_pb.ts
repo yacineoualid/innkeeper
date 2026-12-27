@@ -19,7 +19,256 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file innkeeper/shop/v1/orders.proto.
  */
 export const file_innkeeper_shop_v1_orders: GenFile = /*@__PURE__*/
-  fileDesc("Ch5pbm5rZWVwZXIvc2hvcC92MS9vcmRlcnMucHJvdG8SEWlubmtlZXBlci5zaG9wLnYxIhEKD1JlYWRTaG9wUmVxdWVzdCKJAQoQUmVhZFNob3BSZXNwb25zZRImCgVuZWVkcxgBIAMoCzIXLmlubmtlZXBlci5zaG9wLnYxLk5lZWQSDQoFcmVhZHkYAiABKAgSMQoIc2V0dGluZ3MYAyABKAsyHy5pbm5rZWVwZXIuc2hvcC52MS5TaG9wU2V0dGluZ3MSCwoDdXJsGAQgASgJIjUKDFNob3BTZXR0aW5ncxIMCgRvcGVuGAEgASgIEhcKD3dhaXRfZm9yX2RlYml0cxgCIAEoCCJDCg5TZXRTaG9wUmVxdWVzdBIxCghzZXR0aW5ncxgBIAEoCzIfLmlubmtlZXBlci5zaG9wLnYxLlNob3BTZXR0aW5ncyJECg9TZXRTaG9wUmVzcG9uc2USMQoIc2V0dGluZ3MYASABKAsyHy5pbm5rZWVwZXIuc2hvcC52MS5TaG9wU2V0dGluZ3MiEwoRTGlzdE9yZGVyc1JlcXVlc3QiPgoSTGlzdE9yZGVyc1Jlc3BvbnNlEigKBm9yZGVycxgBIAMoCzIYLmlubmtlZXBlci5zaG9wLnYxLk9yZGVyIs4DCgVPcmRlchIKCgJpZBgBIAEoCRIOCgZudW1iZXIYAiABKAkSLAoFc3RhdGUYAyABKA4yHS5pbm5rZWVwZXIuc2hvcC52MS5PcmRlclN0YXRlEhQKDHByb2R1Y3RfbmFtZRgEIAEoCRIMCgRuYW1lGAUgASgJEhMKC2N1c3RvbWVyX2lkGAYgASgJEhIKCmludm9pY2VfaWQYByABKAkSFgoOaW52b2ljZV9udW1iZXIYCCABKAkSKAoFZ3Jvc3MYCSABKAsyGS5pbm5rZWVwZXIuc2FsZXMudjEuTW9uZXkSDwoHdm91Y2hlchgKIAEoCRIQCgh0cmFuc2ZlchgLIAEoCBINCgV0cmlhbBgMIAEoCBIPCgdyZWZ1c2FsGA0gASgJEg8KB3Byb2JsZW0YDiABKAkSLgoKY3JlYXRlZF9hdBgPIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLwoLYWNjZXB0ZWRfYXQYECABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhIKCnNpdGVfd2FpdHMYESABKAgSFAoMc2l0ZV9wcm9ibGVtGBIgASgJEg0KBWFnYWluGBMgASgIIl8KBE5lZWQSKQoEa2luZBgBIAEoDjIbLmlubmtlZXBlci5zaG9wLnYxLk5lZWRLaW5kEgsKA21ldBgCIAEoCBIOCgZhZHZpY2UYAyABKAgSDwoHbWlzc2luZxgEIAEoCSrNAwoITmVlZEtpbmQSGQoVTkVFRF9LSU5EX1VOU1BFQ0lGSUVEEAASFAoQTkVFRF9LSU5EX1NFTExFUhABEhMKD05FRURfS0lORF9UQVhFUxACEhUKEU5FRURfS0lORF9QUk9EVUNUEAMSFQoRTkVFRF9LSU5EX1BBWU1FTlQQBBITCg9ORUVEX0tJTkRfRU1BSUwQBRIVChFORUVEX0tJTkRfQUREUkVTUxAGEhQKEE5FRURfS0lORF9TRVJWRVIQBxITCg9ORUVEX0tJTkRfVEVSTVMQCBIVChFORUVEX0tJTkRfUFJJVkFDWRAJEhgKFE5FRURfS0lORF9XSVRIRFJBV0FMEAoSFgoSTkVFRF9LSU5EX1BST1ZJREVSEAsSGwoXTkVFRF9LSU5EX0FDQ0VTU0lCSUxJVFkQDBISCg5ORUVEX0tJTkRfREFUQRANEhcKE05FRURfS0lORF9MQU5HVUFHRVMQDhIWChJORUVEX0tJTkRfUkVORVdBTFMQDxIVChFORUVEX0tJTkRfQkFDS1VQUxAQEhwKGE5FRURfS0lORF9TSVRFX0FERFJFU1NFUxAREhYKEk5FRURfS0lORF9QUkVQQVJFRBASMsgCCgxPcmRlclNlcnZpY2USZgoIUmVhZFNob3ASIi5pbm5rZWVwZXIuc2hvcC52MS5SZWFkU2hvcFJlcXVlc3QaIy5pbm5rZWVwZXIuc2hvcC52MS5SZWFkU2hvcFJlc3BvbnNlIhGQAgHS8xgKc2FsZXMucmVhZBJiCgdTZXRTaG9wEiEuaW5ua2VlcGVyLnNob3AudjEuU2V0U2hvcFJlcXVlc3QaIi5pbm5rZWVwZXIuc2hvcC52MS5TZXRTaG9wUmVzcG9uc2UiENLzGAxzYWxlcy5tYW5hZ2USbAoKTGlzdE9yZGVycxIkLmlubmtlZXBlci5zaG9wLnYxLkxpc3RPcmRlcnNSZXF1ZXN0GiUuaW5ua2VlcGVyLnNob3AudjEuTGlzdE9yZGVyc1Jlc3BvbnNlIhGQAgHS8xgKc2FsZXMucmVhZELNAQoVY29tLmlubmtlZXBlci5zaG9wLnYxQgtPcmRlcnNQcm90b1ABWkFnaXRodWIuY29tL3lhY2luZW91YWxpZC9pbm5rZWVwZXIvZ2VuL2dvL2lubmtlZXBlci9zaG9wL3YxO3Nob3B2MaICA0lTWKoCEUlubmtlZXBlci5TaG9wLlYxygIRSW5ua2VlcGVyXFNob3BcVjHiAh1Jbm5rZWVwZXJcU2hvcFxWMVxHUEJNZXRhZGF0YeoCE0lubmtlZXBlcjo6U2hvcDo6VjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_innkeeper_options_v1_options, file_innkeeper_sales_v1_money, file_innkeeper_shop_v1_shop]);
+  fileDesc("Ch5pbm5rZWVwZXIvc2hvcC92MS9vcmRlcnMucHJvdG8SEWlubmtlZXBlci5zaG9wLnYxIiYKEkFjY2VwdE9yZGVyUmVxdWVzdBIQCgJpZBgBIAEoCUIEmPQYDCIVChNBY2NlcHRPcmRlclJlc3BvbnNlImsKElJlZnVzZU9yZGVyUmVxdWVzdBIQCgJpZBgBIAEoCUIEmPQYDBIzCgl1bndlbGNvbWUYAiADKA4yIC5pbm5rZWVwZXIuc2hvcC52MS5VbndlbGNvbWVLaW5kEg4KBnJlYXNvbhgDIAEoCSIkChNSZWZ1c2VPcmRlclJlc3BvbnNlEg0KBWxhdGVyGAEgASgIIu0BCglVbndlbGNvbWUSCgoCaWQYASABKAkSLgoEa2luZBgCIAEoDjIgLmlubmtlZXBlci5zaG9wLnYxLlVud2VsY29tZUtpbmQSDQoFdmFsdWUYAyABKAkSDgoGcmVhc29uGAQgASgJEhQKDG9yZGVyX251bWJlchgFIAEoCRIuCgpjcmVhdGVkX2F0GAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBISCgpjcmVhdGVkX2J5GAcgASgJEisKB2VuZHNfYXQYCCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIhYKFExpc3RVbndlbGNvbWVSZXF1ZXN0IkgKFUxpc3RVbndlbGNvbWVSZXNwb25zZRIvCgl1bndlbGNvbWUYASADKAsyHC5pbm5rZWVwZXIuc2hvcC52MS5VbndlbGNvbWUidgoTQWRkVW53ZWxjb21lUmVxdWVzdBIuCgRraW5kGAEgASgOMiAuaW5ua2VlcGVyLnNob3AudjEuVW53ZWxjb21lS2luZBINCgV2YWx1ZRgCIAEoCRIOCgZyZWFzb24YAyABKAkSEAoIZm9yX2dvb2QYBCABKAgiRwoUQWRkVW53ZWxjb21lUmVzcG9uc2USLwoJdW53ZWxjb21lGAEgASgLMhwuaW5ua2VlcGVyLnNob3AudjEuVW53ZWxjb21lIioKFlJlbW92ZVVud2VsY29tZVJlcXVlc3QSEAoCaWQYASABKAlCBJj0GAwiGQoXUmVtb3ZlVW53ZWxjb21lUmVzcG9uc2UiEQoPUmVhZFNob3BSZXF1ZXN0IrgBChBSZWFkU2hvcFJlc3BvbnNlEiYKBW5lZWRzGAEgAygLMhcuaW5ua2VlcGVyLnNob3AudjEuTmVlZBINCgVyZWFkeRgCIAEoCBIxCghzZXR0aW5ncxgDIAEoCzIfLmlubmtlZXBlci5zaG9wLnYxLlNob3BTZXR0aW5ncxILCgN1cmwYBCABKAkSEQoJbG9va2VkX2F0GAUgASgNEhoKEmxvb2tlZF9hdF9hY2NlcHRlZBgGIAEoDSJiCgxTaG9wU2V0dGluZ3MSDAoEb3BlbhgBIAEoCBIXCg93YWl0X2Zvcl9kZWJpdHMYAiABKAgSKwoFbG9va3MYAyABKA4yHC5pbm5rZWVwZXIuc2hvcC52MS5TaG9wTG9va3MiQwoOU2V0U2hvcFJlcXVlc3QSMQoIc2V0dGluZ3MYASABKAsyHy5pbm5rZWVwZXIuc2hvcC52MS5TaG9wU2V0dGluZ3MiRAoPU2V0U2hvcFJlc3BvbnNlEjEKCHNldHRpbmdzGAEgASgLMh8uaW5ua2VlcGVyLnNob3AudjEuU2hvcFNldHRpbmdzIhMKEUxpc3RPcmRlcnNSZXF1ZXN0Ij4KEkxpc3RPcmRlcnNSZXNwb25zZRIoCgZvcmRlcnMYASADKAsyGC5pbm5rZWVwZXIuc2hvcC52MS5PcmRlciLvBQoFT3JkZXISCgoCaWQYASABKAkSDgoGbnVtYmVyGAIgASgJEiwKBXN0YXRlGAMgASgOMh0uaW5ua2VlcGVyLnNob3AudjEuT3JkZXJTdGF0ZRIUCgxwcm9kdWN0X25hbWUYBCABKAkSDAoEbmFtZRgFIAEoCRITCgtjdXN0b21lcl9pZBgGIAEoCRISCgppbnZvaWNlX2lkGAcgASgJEhYKDmludm9pY2VfbnVtYmVyGAggASgJEigKBWdyb3NzGAkgASgLMhkuaW5ua2VlcGVyLnNhbGVzLnYxLk1vbmV5Eg8KB3ZvdWNoZXIYCiABKAkSEAoIdHJhbnNmZXIYCyABKAgSDQoFdHJpYWwYDCABKAgSDwoHcmVmdXNhbBgNIAEoCRIPCgdwcm9ibGVtGA4gASgJEi4KCmNyZWF0ZWRfYXQYDyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi8KC2FjY2VwdGVkX2F0GBAgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBISCgpzaXRlX3dhaXRzGBEgASgIEhQKDHNpdGVfcHJvYmxlbRgSIAEoCRINCgVhZ2FpbhgTIAEoCBINCgVzaWducxgUIAMoCRIwCgxyZXZpZXdfc2luY2UYFSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjAKDHJldmlld191bnRpbBgWIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDQoFZW1haWwYFyABKAkSDwoHYWRkcmVzcxgYIAEoCRIOCgZkb21haW4YGSABKAkSMgoIa25vd25fYnkYGiADKA4yIC5pbm5rZWVwZXIuc2hvcC52MS5VbndlbGNvbWVLaW5kEjEKCm1vbmV5X2JhY2sYGyABKA4yHS5pbm5rZWVwZXIuc2hvcC52MS5PcmRlck1vbmV5EhUKDW1vbmV5X3Byb2JsZW0YHCABKAkiXwoETmVlZBIpCgRraW5kGAEgASgOMhsuaW5ua2VlcGVyLnNob3AudjEuTmVlZEtpbmQSCwoDbWV0GAIgASgIEg4KBmFkdmljZRgDIAEoCBIPCgdtaXNzaW5nGAQgASgJKpkBCg1VbndlbGNvbWVLaW5kEh4KGlVOV0VMQ09NRV9LSU5EX1VOU1BFQ0lGSUVEEAASGAoUVU5XRUxDT01FX0tJTkRfRU1BSUwQARIZChVVTldFTENPTUVfS0lORF9ET01BSU4QAhIaChZVTldFTENPTUVfS0lORF9ORVRXT1JLEAMSFwoTVU5XRUxDT01FX0tJTkRfQ0FSRBAEKmYKCVNob3BMb29rcxIaChZTSE9QX0xPT0tTX1VOU1BFQ0lGSUVEEAASFAoQU0hPUF9MT09LU19TSUdOUxABEhIKDlNIT1BfTE9PS1NfQUxMEAISEwoPU0hPUF9MT09LU19OT05FEAMqbAoKT3JkZXJNb25leRIbChdPUkRFUl9NT05FWV9VTlNQRUNJRklFRBAAEhMKD09SREVSX01PTkVZX0RVRRABEhQKEE9SREVSX01PTkVZX0RPTkUQAhIWChJPUkRFUl9NT05FWV9GQUlMRUQQAyrNAwoITmVlZEtpbmQSGQoVTkVFRF9LSU5EX1VOU1BFQ0lGSUVEEAASFAoQTkVFRF9LSU5EX1NFTExFUhABEhMKD05FRURfS0lORF9UQVhFUxACEhUKEU5FRURfS0lORF9QUk9EVUNUEAMSFQoRTkVFRF9LSU5EX1BBWU1FTlQQBBITCg9ORUVEX0tJTkRfRU1BSUwQBRIVChFORUVEX0tJTkRfQUREUkVTUxAGEhQKEE5FRURfS0lORF9TRVJWRVIQBxITCg9ORUVEX0tJTkRfVEVSTVMQCBIVChFORUVEX0tJTkRfUFJJVkFDWRAJEhgKFE5FRURfS0lORF9XSVRIRFJBV0FMEAoSFgoSTkVFRF9LSU5EX1BST1ZJREVSEAsSGwoXTkVFRF9LSU5EX0FDQ0VTU0lCSUxJVFkQDBISCg5ORUVEX0tJTkRfREFUQRANEhcKE05FRURfS0lORF9MQU5HVUFHRVMQDhIWChJORUVEX0tJTkRfUkVORVdBTFMQDxIVChFORUVEX0tJTkRfQkFDS1VQUxAQEhwKGE5FRURfS0lORF9TSVRFX0FERFJFU1NFUxAREhYKEk5FRURfS0lORF9QUkVQQVJFRBASMo4HCgxPcmRlclNlcnZpY2USZgoIUmVhZFNob3ASIi5pbm5rZWVwZXIuc2hvcC52MS5SZWFkU2hvcFJlcXVlc3QaIy5pbm5rZWVwZXIuc2hvcC52MS5SZWFkU2hvcFJlc3BvbnNlIhGQAgHS8xgKc2FsZXMucmVhZBJiCgdTZXRTaG9wEiEuaW5ua2VlcGVyLnNob3AudjEuU2V0U2hvcFJlcXVlc3QaIi5pbm5rZWVwZXIuc2hvcC52MS5TZXRTaG9wUmVzcG9uc2UiENLzGAxzYWxlcy5tYW5hZ2USbAoKTGlzdE9yZGVycxIkLmlubmtlZXBlci5zaG9wLnYxLkxpc3RPcmRlcnNSZXF1ZXN0GiUuaW5ua2VlcGVyLnNob3AudjEuTGlzdE9yZGVyc1Jlc3BvbnNlIhGQAgHS8xgKc2FsZXMucmVhZBJuCgtBY2NlcHRPcmRlchIlLmlubmtlZXBlci5zaG9wLnYxLkFjY2VwdE9yZGVyUmVxdWVzdBomLmlubmtlZXBlci5zaG9wLnYxLkFjY2VwdE9yZGVyUmVzcG9uc2UiENLzGAxzYWxlcy5tYW5hZ2USbgoLUmVmdXNlT3JkZXISJS5pbm5rZWVwZXIuc2hvcC52MS5SZWZ1c2VPcmRlclJlcXVlc3QaJi5pbm5rZWVwZXIuc2hvcC52MS5SZWZ1c2VPcmRlclJlc3BvbnNlIhDS8xgMc2FsZXMubWFuYWdlEnUKDUxpc3RVbndlbGNvbWUSJy5pbm5rZWVwZXIuc2hvcC52MS5MaXN0VW53ZWxjb21lUmVxdWVzdBooLmlubmtlZXBlci5zaG9wLnYxLkxpc3RVbndlbGNvbWVSZXNwb25zZSIRkAIB0vMYCnNhbGVzLnJlYWQScQoMQWRkVW53ZWxjb21lEiYuaW5ua2VlcGVyLnNob3AudjEuQWRkVW53ZWxjb21lUmVxdWVzdBonLmlubmtlZXBlci5zaG9wLnYxLkFkZFVud2VsY29tZVJlc3BvbnNlIhDS8xgMc2FsZXMubWFuYWdlEnoKD1JlbW92ZVVud2VsY29tZRIpLmlubmtlZXBlci5zaG9wLnYxLlJlbW92ZVVud2VsY29tZVJlcXVlc3QaKi5pbm5rZWVwZXIuc2hvcC52MS5SZW1vdmVVbndlbGNvbWVSZXNwb25zZSIQ0vMYDHNhbGVzLm1hbmFnZULNAQoVY29tLmlubmtlZXBlci5zaG9wLnYxQgtPcmRlcnNQcm90b1ABWkFnaXRodWIuY29tL3lhY2luZW91YWxpZC9pbm5rZWVwZXIvZ2VuL2dvL2lubmtlZXBlci9zaG9wL3YxO3Nob3B2MaICA0lTWKoCEUlubmtlZXBlci5TaG9wLlYxygIRSW5ua2VlcGVyXFNob3BcVjHiAh1Jbm5rZWVwZXJcU2hvcFxWMVxHUEJNZXRhZGF0YeoCE0lubmtlZXBlcjo6U2hvcDo6VjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_innkeeper_options_v1_options, file_innkeeper_sales_v1_money, file_innkeeper_shop_v1_shop]);
+
+/**
+ * @generated from message innkeeper.shop.v1.AcceptOrderRequest
+ */
+export type AcceptOrderRequest = Message<"innkeeper.shop.v1.AcceptOrderRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+};
+
+/**
+ * Describes the message innkeeper.shop.v1.AcceptOrderRequest.
+ * Use `create(AcceptOrderRequestSchema)` to create a new message.
+ */
+export const AcceptOrderRequestSchema: GenMessage<AcceptOrderRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_shop_v1_orders, 0);
+
+/**
+ * @generated from message innkeeper.shop.v1.AcceptOrderResponse
+ */
+export type AcceptOrderResponse = Message<"innkeeper.shop.v1.AcceptOrderResponse"> & {
+};
+
+/**
+ * Describes the message innkeeper.shop.v1.AcceptOrderResponse.
+ * Use `create(AcceptOrderResponseSchema)` to create a new message.
+ */
+export const AcceptOrderResponseSchema: GenMessage<AcceptOrderResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_shop_v1_orders, 1);
+
+/**
+ * @generated from message innkeeper.shop.v1.RefuseOrderRequest
+ */
+export type RefuseOrderRequest = Message<"innkeeper.shop.v1.RefuseOrderRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * Take nothing from them any more: by any of these that the order has.
+   *
+   * @generated from field: repeated innkeeper.shop.v1.UnwelcomeKind unwelcome = 2;
+   */
+  unwelcome: UnwelcomeKind[];
+
+  /**
+   * Why, for the staff. Whoever ordered does not read it.
+   *
+   * @generated from field: string reason = 3;
+   */
+  reason: string;
+};
+
+/**
+ * Describes the message innkeeper.shop.v1.RefuseOrderRequest.
+ * Use `create(RefuseOrderRequestSchema)` to create a new message.
+ */
+export const RefuseOrderRequestSchema: GenMessage<RefuseOrderRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_shop_v1_orders, 2);
+
+/**
+ * @generated from message innkeeper.shop.v1.RefuseOrderResponse
+ */
+export type RefuseOrderResponse = Message<"innkeeper.shop.v1.RefuseOrderResponse"> & {
+  /**
+   * The payment service did not answer yet. The money goes back as soon as it does.
+   *
+   * @generated from field: bool later = 1;
+   */
+  later: boolean;
+};
+
+/**
+ * Describes the message innkeeper.shop.v1.RefuseOrderResponse.
+ * Use `create(RefuseOrderResponseSchema)` to create a new message.
+ */
+export const RefuseOrderResponseSchema: GenMessage<RefuseOrderResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_shop_v1_orders, 3);
+
+/**
+ * Unwelcome is somebody from whom the shop takes nothing.
+ *
+ * @generated from message innkeeper.shop.v1.Unwelcome
+ */
+export type Unwelcome = Message<"innkeeper.shop.v1.Unwelcome"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: innkeeper.shop.v1.UnwelcomeKind kind = 2;
+   */
+  kind: UnwelcomeKind;
+
+  /**
+   * @generated from field: string value = 3;
+   */
+  value: string;
+
+  /**
+   * @generated from field: string reason = 4;
+   */
+  reason: string;
+
+  /**
+   * @generated from field: string order_number = 5;
+   */
+  orderNumber: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp created_at = 6;
+   */
+  createdAt?: Timestamp | undefined;
+
+  /**
+   * Who added it; empty if they are not on the staff any more.
+   *
+   * @generated from field: string created_by = 7;
+   */
+  createdBy: string;
+
+  /**
+   * Unset for good.
+   *
+   * @generated from field: google.protobuf.Timestamp ends_at = 8;
+   */
+  endsAt?: Timestamp | undefined;
+};
+
+/**
+ * Describes the message innkeeper.shop.v1.Unwelcome.
+ * Use `create(UnwelcomeSchema)` to create a new message.
+ */
+export const UnwelcomeSchema: GenMessage<Unwelcome> = /*@__PURE__*/
+  messageDesc(file_innkeeper_shop_v1_orders, 4);
+
+/**
+ * @generated from message innkeeper.shop.v1.ListUnwelcomeRequest
+ */
+export type ListUnwelcomeRequest = Message<"innkeeper.shop.v1.ListUnwelcomeRequest"> & {
+};
+
+/**
+ * Describes the message innkeeper.shop.v1.ListUnwelcomeRequest.
+ * Use `create(ListUnwelcomeRequestSchema)` to create a new message.
+ */
+export const ListUnwelcomeRequestSchema: GenMessage<ListUnwelcomeRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_shop_v1_orders, 5);
+
+/**
+ * @generated from message innkeeper.shop.v1.ListUnwelcomeResponse
+ */
+export type ListUnwelcomeResponse = Message<"innkeeper.shop.v1.ListUnwelcomeResponse"> & {
+  /**
+   * @generated from field: repeated innkeeper.shop.v1.Unwelcome unwelcome = 1;
+   */
+  unwelcome: Unwelcome[];
+};
+
+/**
+ * Describes the message innkeeper.shop.v1.ListUnwelcomeResponse.
+ * Use `create(ListUnwelcomeResponseSchema)` to create a new message.
+ */
+export const ListUnwelcomeResponseSchema: GenMessage<ListUnwelcomeResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_shop_v1_orders, 6);
+
+/**
+ * @generated from message innkeeper.shop.v1.AddUnwelcomeRequest
+ */
+export type AddUnwelcomeRequest = Message<"innkeeper.shop.v1.AddUnwelcomeRequest"> & {
+  /**
+   * @generated from field: innkeeper.shop.v1.UnwelcomeKind kind = 1;
+   */
+  kind: UnwelcomeKind;
+
+  /**
+   * @generated from field: string value = 2;
+   */
+  value: string;
+
+  /**
+   * @generated from field: string reason = 3;
+   */
+  reason: string;
+
+  /**
+   * For good, and not for a year.
+   *
+   * @generated from field: bool for_good = 4;
+   */
+  forGood: boolean;
+};
+
+/**
+ * Describes the message innkeeper.shop.v1.AddUnwelcomeRequest.
+ * Use `create(AddUnwelcomeRequestSchema)` to create a new message.
+ */
+export const AddUnwelcomeRequestSchema: GenMessage<AddUnwelcomeRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_shop_v1_orders, 7);
+
+/**
+ * @generated from message innkeeper.shop.v1.AddUnwelcomeResponse
+ */
+export type AddUnwelcomeResponse = Message<"innkeeper.shop.v1.AddUnwelcomeResponse"> & {
+  /**
+   * @generated from field: innkeeper.shop.v1.Unwelcome unwelcome = 1;
+   */
+  unwelcome?: Unwelcome | undefined;
+};
+
+/**
+ * Describes the message innkeeper.shop.v1.AddUnwelcomeResponse.
+ * Use `create(AddUnwelcomeResponseSchema)` to create a new message.
+ */
+export const AddUnwelcomeResponseSchema: GenMessage<AddUnwelcomeResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_shop_v1_orders, 8);
+
+/**
+ * @generated from message innkeeper.shop.v1.RemoveUnwelcomeRequest
+ */
+export type RemoveUnwelcomeRequest = Message<"innkeeper.shop.v1.RemoveUnwelcomeRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+};
+
+/**
+ * Describes the message innkeeper.shop.v1.RemoveUnwelcomeRequest.
+ * Use `create(RemoveUnwelcomeRequestSchema)` to create a new message.
+ */
+export const RemoveUnwelcomeRequestSchema: GenMessage<RemoveUnwelcomeRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_shop_v1_orders, 9);
+
+/**
+ * @generated from message innkeeper.shop.v1.RemoveUnwelcomeResponse
+ */
+export type RemoveUnwelcomeResponse = Message<"innkeeper.shop.v1.RemoveUnwelcomeResponse"> & {
+};
+
+/**
+ * Describes the message innkeeper.shop.v1.RemoveUnwelcomeResponse.
+ * Use `create(RemoveUnwelcomeResponseSchema)` to create a new message.
+ */
+export const RemoveUnwelcomeResponseSchema: GenMessage<RemoveUnwelcomeResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_shop_v1_orders, 10);
 
 /**
  * @generated from message innkeeper.shop.v1.ReadShopRequest
@@ -32,7 +281,7 @@ export type ReadShopRequest = Message<"innkeeper.shop.v1.ReadShopRequest"> & {
  * Use `create(ReadShopRequestSchema)` to create a new message.
  */
 export const ReadShopRequestSchema: GenMessage<ReadShopRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_shop_v1_orders, 0);
+  messageDesc(file_innkeeper_shop_v1_orders, 11);
 
 /**
  * @generated from message innkeeper.shop.v1.ReadShopResponse
@@ -63,6 +312,19 @@ export type ReadShopResponse = Message<"innkeeper.shop.v1.ReadShopResponse"> & {
    * @generated from field: string url = 4;
    */
   url: string;
+
+  /**
+   * Of the orders of the last 90 days that waited for the staff: how many there were, and how
+   * many of them were accepted.
+   *
+   * @generated from field: uint32 looked_at = 5;
+   */
+  lookedAt: number;
+
+  /**
+   * @generated from field: uint32 looked_at_accepted = 6;
+   */
+  lookedAtAccepted: number;
 };
 
 /**
@@ -70,7 +332,7 @@ export type ReadShopResponse = Message<"innkeeper.shop.v1.ReadShopResponse"> & {
  * Use `create(ReadShopResponseSchema)` to create a new message.
  */
 export const ReadShopResponseSchema: GenMessage<ReadShopResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_shop_v1_orders, 1);
+  messageDesc(file_innkeeper_shop_v1_orders, 12);
 
 /**
  * @generated from message innkeeper.shop.v1.ShopSettings
@@ -90,6 +352,11 @@ export type ShopSettings = Message<"innkeeper.shop.v1.ShopSettings"> & {
    * @generated from field: bool wait_for_debits = 2;
    */
   waitForDebits: boolean;
+
+  /**
+   * @generated from field: innkeeper.shop.v1.ShopLooks looks = 3;
+   */
+  looks: ShopLooks;
 };
 
 /**
@@ -97,7 +364,7 @@ export type ShopSettings = Message<"innkeeper.shop.v1.ShopSettings"> & {
  * Use `create(ShopSettingsSchema)` to create a new message.
  */
 export const ShopSettingsSchema: GenMessage<ShopSettings> = /*@__PURE__*/
-  messageDesc(file_innkeeper_shop_v1_orders, 2);
+  messageDesc(file_innkeeper_shop_v1_orders, 13);
 
 /**
  * @generated from message innkeeper.shop.v1.SetShopRequest
@@ -114,7 +381,7 @@ export type SetShopRequest = Message<"innkeeper.shop.v1.SetShopRequest"> & {
  * Use `create(SetShopRequestSchema)` to create a new message.
  */
 export const SetShopRequestSchema: GenMessage<SetShopRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_shop_v1_orders, 3);
+  messageDesc(file_innkeeper_shop_v1_orders, 14);
 
 /**
  * @generated from message innkeeper.shop.v1.SetShopResponse
@@ -131,7 +398,7 @@ export type SetShopResponse = Message<"innkeeper.shop.v1.SetShopResponse"> & {
  * Use `create(SetShopResponseSchema)` to create a new message.
  */
 export const SetShopResponseSchema: GenMessage<SetShopResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_shop_v1_orders, 4);
+  messageDesc(file_innkeeper_shop_v1_orders, 15);
 
 /**
  * @generated from message innkeeper.shop.v1.ListOrdersRequest
@@ -144,7 +411,7 @@ export type ListOrdersRequest = Message<"innkeeper.shop.v1.ListOrdersRequest"> &
  * Use `create(ListOrdersRequestSchema)` to create a new message.
  */
 export const ListOrdersRequestSchema: GenMessage<ListOrdersRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_shop_v1_orders, 5);
+  messageDesc(file_innkeeper_shop_v1_orders, 16);
 
 /**
  * @generated from message innkeeper.shop.v1.ListOrdersResponse
@@ -163,7 +430,7 @@ export type ListOrdersResponse = Message<"innkeeper.shop.v1.ListOrdersResponse">
  * Use `create(ListOrdersResponseSchema)` to create a new message.
  */
 export const ListOrdersResponseSchema: GenMessage<ListOrdersResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_shop_v1_orders, 6);
+  messageDesc(file_innkeeper_shop_v1_orders, 17);
 
 /**
  * Order is one for the staff.
@@ -277,6 +544,61 @@ export type Order = Message<"innkeeper.shop.v1.Order"> & {
    * @generated from field: bool again = 19;
    */
   again: boolean;
+
+  /**
+   * For one that waits for the staff, or did: what is strange about it, and since when it does.
+   *
+   * @generated from field: repeated string signs = 20;
+   */
+  signs: string[];
+
+  /**
+   * @generated from field: google.protobuf.Timestamp review_since = 21;
+   */
+  reviewSince?: Timestamp | undefined;
+
+  /**
+   * When the money goes back by itself, unless somebody says something.
+   *
+   * @generated from field: google.protobuf.Timestamp review_until = 22;
+   */
+  reviewUntil?: Timestamp | undefined;
+
+  /**
+   * Who ordered, for one that waits.
+   *
+   * @generated from field: string email = 23;
+   */
+  email: string;
+
+  /**
+   * @generated from field: string address = 24;
+   */
+  address: string;
+
+  /**
+   * @generated from field: string domain = 25;
+   */
+  domain: string;
+
+  /**
+   * By what one can refuse them for good.
+   *
+   * @generated from field: repeated innkeeper.shop.v1.UnwelcomeKind known_by = 26;
+   */
+  knownBy: UnwelcomeKind[];
+
+  /**
+   * For one that was refused: what became of the money, and what went wrong.
+   *
+   * @generated from field: innkeeper.shop.v1.OrderMoney money_back = 27;
+   */
+  moneyBack: OrderMoney;
+
+  /**
+   * @generated from field: string money_problem = 28;
+   */
+  moneyProblem: string;
 };
 
 /**
@@ -284,7 +606,7 @@ export type Order = Message<"innkeeper.shop.v1.Order"> & {
  * Use `create(OrderSchema)` to create a new message.
  */
 export const OrderSchema: GenMessage<Order> = /*@__PURE__*/
-  messageDesc(file_innkeeper_shop_v1_orders, 7);
+  messageDesc(file_innkeeper_shop_v1_orders, 18);
 
 /**
  * @generated from message innkeeper.shop.v1.Need
@@ -320,7 +642,127 @@ export type Need = Message<"innkeeper.shop.v1.Need"> & {
  * Use `create(NeedSchema)` to create a new message.
  */
 export const NeedSchema: GenMessage<Need> = /*@__PURE__*/
-  messageDesc(file_innkeeper_shop_v1_orders, 8);
+  messageDesc(file_innkeeper_shop_v1_orders, 19);
+
+/**
+ * UnwelcomeKind is by what the shop knows somebody.
+ *
+ * @generated from enum innkeeper.shop.v1.UnwelcomeKind
+ */
+export enum UnwelcomeKind {
+  /**
+   * @generated from enum value: UNWELCOME_KIND_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: UNWELCOME_KIND_EMAIL = 1;
+   */
+  EMAIL = 1,
+
+  /**
+   * All email addresses at a domain.
+   *
+   * @generated from enum value: UNWELCOME_KIND_DOMAIN = 2;
+   */
+  DOMAIN = 2,
+
+  /**
+   * An address on the internet, or a network of them.
+   *
+   * @generated from enum value: UNWELCOME_KIND_NETWORK = 3;
+   */
+  NETWORK = 3,
+
+  /**
+   * A card, by the name that the payment service has for it.
+   *
+   * @generated from enum value: UNWELCOME_KIND_CARD = 4;
+   */
+  CARD = 4,
+}
+
+/**
+ * Describes the enum innkeeper.shop.v1.UnwelcomeKind.
+ */
+export const UnwelcomeKindSchema: GenEnum<UnwelcomeKind> = /*@__PURE__*/
+  enumDesc(file_innkeeper_shop_v1_orders, 0);
+
+/**
+ * ShopLooks says which first orders wait for the staff.
+ *
+ * @generated from enum innkeeper.shop.v1.ShopLooks
+ */
+export enum ShopLooks {
+  /**
+   * As SIGNS.
+   *
+   * @generated from enum value: SHOP_LOOKS_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * Those with something strange about them.
+   *
+   * @generated from enum value: SHOP_LOOKS_SIGNS = 1;
+   */
+  SIGNS = 1,
+
+  /**
+   * @generated from enum value: SHOP_LOOKS_ALL = 2;
+   */
+  ALL = 2,
+
+  /**
+   * @generated from enum value: SHOP_LOOKS_NONE = 3;
+   */
+  NONE = 3,
+}
+
+/**
+ * Describes the enum innkeeper.shop.v1.ShopLooks.
+ */
+export const ShopLooksSchema: GenEnum<ShopLooks> = /*@__PURE__*/
+  enumDesc(file_innkeeper_shop_v1_orders, 1);
+
+/**
+ * OrderMoney is what became of the money of an order that was refused.
+ *
+ * @generated from enum innkeeper.shop.v1.OrderMoney
+ */
+export enum OrderMoney {
+  /**
+   * There was none, or a debit did not come.
+   *
+   * @generated from enum value: ORDER_MONEY_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * It goes back as soon as it is here, or the payment service answers.
+   *
+   * @generated from enum value: ORDER_MONEY_DUE = 1;
+   */
+  DUE = 1,
+
+  /**
+   * @generated from enum value: ORDER_MONEY_DONE = 2;
+   */
+  DONE = 2,
+
+  /**
+   * Somebody has to look at the payment service.
+   *
+   * @generated from enum value: ORDER_MONEY_FAILED = 3;
+   */
+  FAILED = 3,
+}
+
+/**
+ * Describes the enum innkeeper.shop.v1.OrderMoney.
+ */
+export const OrderMoneySchema: GenEnum<OrderMoney> = /*@__PURE__*/
+  enumDesc(file_innkeeper_shop_v1_orders, 2);
 
 /**
  * NeedKind is something that a shop needs.
@@ -452,10 +894,10 @@ export enum NeedKind {
  * Describes the enum innkeeper.shop.v1.NeedKind.
  */
 export const NeedKindSchema: GenEnum<NeedKind> = /*@__PURE__*/
-  enumDesc(file_innkeeper_shop_v1_orders, 0);
+  enumDesc(file_innkeeper_shop_v1_orders, 3);
 
 /**
- * OrderService is the staff's part of the shop (ADR-0051).
+ * OrderService is the staff's part of the shop (ADR-0051, ADR-0052).
  *
  * @generated from service innkeeper.shop.v1.OrderService
  */
@@ -482,8 +924,8 @@ export const OrderService: GenService<{
     output: typeof SetShopResponseSchema;
   },
   /**
-   * ListOrders returns what people ordered, the newest first. Orders that nobody paid are gone
-   * after a week.
+   * ListOrders returns what people ordered: first those that wait for the staff, then the
+   * newest. Orders that nobody paid are gone after a week.
    *
    * @generated from rpc innkeeper.shop.v1.OrderService.ListOrders
    */
@@ -491,6 +933,57 @@ export const OrderService: GenService<{
     methodKind: "unary";
     input: typeof ListOrdersRequestSchema;
     output: typeof ListOrdersResponseSchema;
+  },
+  /**
+   * AcceptOrder accepts an order that waits for the staff. It goes on as any other.
+   * FailedPrecondition if it does not wait any more.
+   *
+   * @generated from rpc innkeeper.shop.v1.OrderService.AcceptOrder
+   */
+  acceptOrder: {
+    methodKind: "unary";
+    input: typeof AcceptOrderRequestSchema;
+    output: typeof AcceptOrderResponseSchema;
+  },
+  /**
+   * RefuseOrder ends an order that waits for the staff. The money goes back, and whoever
+   * ordered hears of it.
+   *
+   * @generated from rpc innkeeper.shop.v1.OrderService.RefuseOrder
+   */
+  refuseOrder: {
+    methodKind: "unary";
+    input: typeof RefuseOrderRequestSchema;
+    output: typeof RefuseOrderResponseSchema;
+  },
+  /**
+   * ListUnwelcome returns those from whom the shop takes nothing.
+   *
+   * @generated from rpc innkeeper.shop.v1.OrderService.ListUnwelcome
+   */
+  listUnwelcome: {
+    methodKind: "unary";
+    input: typeof ListUnwelcomeRequestSchema;
+    output: typeof ListUnwelcomeResponseSchema;
+  },
+  /**
+   * AddUnwelcome adds an email address, a domain of them or a network. For one that is there, it
+   * changes the reason and the end.
+   *
+   * @generated from rpc innkeeper.shop.v1.OrderService.AddUnwelcome
+   */
+  addUnwelcome: {
+    methodKind: "unary";
+    input: typeof AddUnwelcomeRequestSchema;
+    output: typeof AddUnwelcomeResponseSchema;
+  },
+  /**
+   * @generated from rpc innkeeper.shop.v1.OrderService.RemoveUnwelcome
+   */
+  removeUnwelcome: {
+    methodKind: "unary";
+    input: typeof RemoveUnwelcomeRequestSchema;
+    output: typeof RemoveUnwelcomeResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_innkeeper_shop_v1_orders, 0);

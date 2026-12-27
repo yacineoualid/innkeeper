@@ -47,6 +47,18 @@ func (q *Queries) BillOfOrder(ctx context.Context, invoiceID uuid.UUID) (bool, e
 	return exists, err
 }
 
+const cardTookBack = `-- name: CardTookBack :one
+SELECT EXISTS (SELECT 1 FROM orders o JOIN gateway_disputes d ON d.attempt_id = o.attempt_id WHERE o.card_id = $1 AND d.state <> 'won')::boolean
+`
+
+// Whether somebody who ordered with this card took a payment back through their bank.
+func (q *Queries) CardTookBack(ctx context.Context, cardID string) (bool, error) {
+	row := q.db.QueryRow(ctx, cardTookBack, cardID)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const confirmOrderAgain = `-- name: ConfirmOrderAgain :exec
 UPDATE orders SET confirmed_at = NULL WHERE id = $1
 `
@@ -132,7 +144,7 @@ func (q *Queries) CorrectAddress(ctx context.Context, arg CorrectAddressParams) 
 }
 
 const countHeldVouchers = `-- name: CountHeldVouchers :one
-SELECT count(*)::integer FROM orders WHERE voucher_id = $1::uuid AND (state = 'moving' OR state = 'open' AND created_at > $2::timestamptz)
+SELECT count(*)::integer FROM orders WHERE voucher_id = $1::uuid AND (state IN ('moving', 'review') OR state = 'open' AND created_at > $2::timestamptz)
 `
 
 type CountHeldVouchersParams struct {
@@ -148,6 +160,37 @@ func (q *Queries) CountHeldVouchers(ctx context.Context, arg CountHeldVouchersPa
 	return column_1, err
 }
 
+const countLookedAt = `-- name: CountLookedAt :one
+SELECT count(*)::integer AS looked_at, count(*) FILTER (WHERE accepted_at IS NOT NULL)::integer AS accepted FROM orders WHERE review_since > $1::timestamptz AND state <> 'review'
+`
+
+type CountLookedAtRow struct {
+	LookedAt int32
+	Accepted int32
+}
+
+// How many orders waited for the staff since a time, and how many of them were accepted.
+func (q *Queries) CountLookedAt(ctx context.Context, since time.Time) (CountLookedAtRow, error) {
+	row := q.db.QueryRow(ctx, countLookedAt, since)
+	var i CountLookedAtRow
+	err := row.Scan(&i.LookedAt, &i.Accepted)
+	return i, err
+}
+
+const decidedOrder = `-- name: DecidedOrder :exec
+UPDATE orders SET decided_by = $1::uuid WHERE id = $2
+`
+
+type DecidedOrderParams struct {
+	By uuid.UUID
+	ID uuid.UUID
+}
+
+func (q *Queries) DecidedOrder(ctx context.Context, arg DecidedOrderParams) error {
+	_, err := q.db.Exec(ctx, decidedOrder, arg.By, arg.ID)
+	return err
+}
+
 const deleteOrder = `-- name: DeleteOrder :exec
 DELETE FROM orders WHERE id = $1 AND state = 'dropped'
 `
@@ -155,6 +198,26 @@ DELETE FROM orders WHERE id = $1 AND state = 'dropped'
 func (q *Queries) DeleteOrder(ctx context.Context, id uuid.UUID) error {
 	_, err := q.db.Exec(ctx, deleteOrder, id)
 	return err
+}
+
+const deleteUnwelcome = `-- name: DeleteUnwelcome :one
+DELETE FROM unwelcome WHERE id = $1 RETURNING id, kind, value, reason, order_number, created_at, created_by, ends_at
+`
+
+func (q *Queries) DeleteUnwelcome(ctx context.Context, id uuid.UUID) (Unwelcome, error) {
+	row := q.db.QueryRow(ctx, deleteUnwelcome, id)
+	var i Unwelcome
+	err := row.Scan(
+		&i.ID,
+		&i.Kind,
+		&i.Value,
+		&i.Reason,
+		&i.OrderNumber,
+		&i.CreatedAt,
+		&i.CreatedBy,
+		&i.EndsAt,
+	)
+	return i, err
 }
 
 const emailOfOrder = `-- name: EmailOfOrder :one
@@ -195,6 +258,64 @@ func (q *Queries) EndOrder(ctx context.Context, arg EndOrderParams) error {
 	return err
 }
 
+const endedUnwelcome = `-- name: EndedUnwelcome :exec
+DELETE FROM unwelcome WHERE ends_at < $1::timestamptz
+`
+
+func (q *Queries) EndedUnwelcome(ctx context.Context, now time.Time) error {
+	_, err := q.db.Exec(ctx, endedUnwelcome, now)
+	return err
+}
+
+const findUnwelcome = `-- name: FindUnwelcome :many
+SELECT id, kind, value, reason, order_number, created_at, created_by, ends_at FROM unwelcome WHERE (ends_at IS NULL OR ends_at > $1::timestamptz) AND (kind = 'email' AND value = lower($2::text) OR kind = 'domain' AND value = ANY ($3::text[])
+    OR CASE WHEN kind = 'network' THEN $4::inet <<= value::inet END OR kind = 'card' AND $5::text <> '' AND value = $5::text) ORDER BY created_at
+`
+
+type FindUnwelcomeParams struct {
+	Now     time.Time
+	Email   string
+	Domains []string
+	Ip      *netip.Addr
+	CardID  string
+}
+
+// What holds of somebody: their address, the domain of it or one above, the network, the card.
+func (q *Queries) FindUnwelcome(ctx context.Context, arg FindUnwelcomeParams) ([]Unwelcome, error) {
+	rows, err := q.db.Query(ctx, findUnwelcome,
+		arg.Now,
+		arg.Email,
+		arg.Domains,
+		arg.Ip,
+		arg.CardID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Unwelcome{}
+	for rows.Next() {
+		var i Unwelcome
+		if err := rows.Scan(
+			&i.ID,
+			&i.Kind,
+			&i.Value,
+			&i.Reason,
+			&i.OrderNumber,
+			&i.CreatedAt,
+			&i.CreatedBy,
+			&i.EndsAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const forgetOrderer = `-- name: ForgetOrderer :exec
 UPDATE orders SET buyer = '{}' WHERE id = $1 AND state = 'dropped'
 `
@@ -205,8 +326,17 @@ func (q *Queries) ForgetOrderer(ctx context.Context, id uuid.UUID) error {
 	return err
 }
 
+const forgetRefused = `-- name: ForgetRefused :exec
+UPDATE orders SET buyer = '{}', ip = NULL, payer_id = NULL, card_id = '', domain = '' WHERE id = $1 AND state = 'refused'
+`
+
+func (q *Queries) ForgetRefused(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, forgetRefused, id)
+	return err
+}
+
 const getOrder = `-- name: GetOrder :one
-SELECT id, number, token, state, problem, customer_id, invoice_id, attempt_id, subscription_id, product_id, price_id, voucher_id, buyer, language, currency, gross, facts, agreed, ip, service_id, real, payer_id, payment_id, keep_text, refusal, created_at, looked_at, accepted_at, ended_at, confirmed_at, begins, domain, domain_left_out, at_domain, site_id, paid_at, site_ready_at, site_problem, site_told_at, site_next_at, again, by_user FROM orders WHERE id = $1
+SELECT id, number, token, state, problem, customer_id, invoice_id, attempt_id, subscription_id, product_id, price_id, voucher_id, buyer, language, currency, gross, facts, agreed, ip, service_id, real, payer_id, payment_id, keep_text, refusal, created_at, looked_at, accepted_at, ended_at, confirmed_at, begins, domain, domain_left_out, at_domain, site_id, paid_at, site_ready_at, site_problem, site_told_at, site_next_at, again, by_user, charge_id, card_id, signs, review_since, reminded_at, decided_by, refusals, money_back, money_problem FROM orders WHERE id = $1
 `
 
 func (q *Queries) GetOrder(ctx context.Context, id uuid.UUID) (Order, error) {
@@ -255,13 +385,22 @@ func (q *Queries) GetOrder(ctx context.Context, id uuid.UUID) (Order, error) {
 		&i.SiteNextAt,
 		&i.Again,
 		&i.ByUser,
+		&i.ChargeID,
+		&i.CardID,
+		&i.Signs,
+		&i.ReviewSince,
+		&i.RemindedAt,
+		&i.DecidedBy,
+		&i.Refusals,
+		&i.MoneyBack,
+		&i.MoneyProblem,
 	)
 	return i, err
 }
 
 const getShopSettings = `-- name: GetShopSettings :one
 
-SELECT seller_id, open, wait_for_debits, updated_at FROM shop_settings WHERE seller_id = $1
+SELECT seller_id, open, wait_for_debits, updated_at, looks FROM shop_settings WHERE seller_id = $1
 `
 
 // SPDX-License-Identifier: AGPL-3.0-only
@@ -274,6 +413,7 @@ func (q *Queries) GetShopSettings(ctx context.Context, sellerID uuid.UUID) (Shop
 		&i.Open,
 		&i.WaitForDebits,
 		&i.UpdatedAt,
+		&i.Looks,
 	)
 	return i, err
 }
@@ -282,7 +422,7 @@ const insertOrder = `-- name: InsertOrder :one
 INSERT INTO orders (id, customer_id, again, by_user, number, product_id, price_id, voucher_id, buyer, language, currency, gross, facts, agreed, ip, service_id, real, keep_text, begins, domain, created_at, looked_at)
 VALUES (coalesce($1::uuid, gen_random_uuid()), coalesce($2::uuid, gen_random_uuid()), $2::uuid IS NOT NULL, $3,
     $4, $5, $6, $7, $8, $9, $10, $11, $12::text[], $13, $14, $15, $16, $17, $18, $19, $20, $20)
-ON CONFLICT (id) DO NOTHING RETURNING id, number, token, state, problem, customer_id, invoice_id, attempt_id, subscription_id, product_id, price_id, voucher_id, buyer, language, currency, gross, facts, agreed, ip, service_id, real, payer_id, payment_id, keep_text, refusal, created_at, looked_at, accepted_at, ended_at, confirmed_at, begins, domain, domain_left_out, at_domain, site_id, paid_at, site_ready_at, site_problem, site_told_at, site_next_at, again, by_user
+ON CONFLICT (id) DO NOTHING RETURNING id, number, token, state, problem, customer_id, invoice_id, attempt_id, subscription_id, product_id, price_id, voucher_id, buyer, language, currency, gross, facts, agreed, ip, service_id, real, payer_id, payment_id, keep_text, refusal, created_at, looked_at, accepted_at, ended_at, confirmed_at, begins, domain, domain_left_out, at_domain, site_id, paid_at, site_ready_at, site_problem, site_told_at, site_next_at, again, by_user, charge_id, card_id, signs, review_since, reminded_at, decided_by, refusals, money_back, money_problem
 `
 
 type InsertOrderParams struct {
@@ -377,6 +517,15 @@ func (q *Queries) InsertOrder(ctx context.Context, arg InsertOrderParams) (Order
 		&i.SiteNextAt,
 		&i.Again,
 		&i.ByUser,
+		&i.ChargeID,
+		&i.CardID,
+		&i.Signs,
+		&i.ReviewSince,
+		&i.RemindedAt,
+		&i.DecidedBy,
+		&i.Refusals,
+		&i.MoneyBack,
+		&i.MoneyProblem,
 	)
 	return i, err
 }
@@ -558,12 +707,13 @@ func (q *Queries) LapseOrder(ctx context.Context, arg LapseOrderParams) error {
 
 const listOrders = `-- name: ListOrders :many
 SELECT o.id, o.number, o.state, o.problem, o.refusal, o.customer_id, o.invoice_id, o.currency, o.gross, o.language, o.real, (o.service_id IS NULL AND NOT o.again)::boolean AS transfer, o.again, o.created_at, o.accepted_at, o.begins, o.site_id, o.site_ready_at, o.site_problem,
+    o.signs, o.review_since, o.buyer, o.domain, o.ip, o.card_id, o.money_back, o.money_problem,
     p.name AS product_name, coalesce(c.name, '')::text AS customer_name, coalesce(o.buyer->>'name', '')::text AS buyer_name, coalesce(i.number, '')::text AS invoice_number, coalesce(v.code, '')::text AS voucher
 FROM orders o JOIN products p ON p.id = o.product_id
 LEFT JOIN organizations c ON c.id = o.customer_id
 LEFT JOIN invoices i ON i.id = o.invoice_id
 LEFT JOIN vouchers v ON v.id = o.voucher_id
-ORDER BY o.created_at DESC, o.id LIMIT $1
+ORDER BY (o.state = 'review') DESC, o.created_at DESC, o.id LIMIT $1
 `
 
 type ListOrdersRow struct {
@@ -586,6 +736,14 @@ type ListOrdersRow struct {
 	SiteID        *uuid.UUID
 	SiteReadyAt   *time.Time
 	SiteProblem   string
+	Signs         []string
+	ReviewSince   *time.Time
+	Buyer         []byte
+	Domain        string
+	Ip            *netip.Addr
+	CardID        string
+	MoneyBack     string
+	MoneyProblem  string
 	ProductName   string
 	CustomerName  string
 	BuyerName     string
@@ -593,7 +751,7 @@ type ListOrdersRow struct {
 	Voucher       string
 }
 
-// The newest first, for the staff.
+// Those that wait for the staff, and then the newest.
 func (q *Queries) ListOrders(ctx context.Context, most int32) ([]ListOrdersRow, error) {
 	rows, err := q.db.Query(ctx, listOrders, most)
 	if err != nil {
@@ -623,6 +781,14 @@ func (q *Queries) ListOrders(ctx context.Context, most int32) ([]ListOrdersRow, 
 			&i.SiteID,
 			&i.SiteReadyAt,
 			&i.SiteProblem,
+			&i.Signs,
+			&i.ReviewSince,
+			&i.Buyer,
+			&i.Domain,
+			&i.Ip,
+			&i.CardID,
+			&i.MoneyBack,
+			&i.MoneyProblem,
 			&i.ProductName,
 			&i.CustomerName,
 			&i.BuyerName,
@@ -639,8 +805,47 @@ func (q *Queries) ListOrders(ctx context.Context, most int32) ([]ListOrdersRow, 
 	return items, nil
 }
 
+const listUnwelcome = `-- name: ListUnwelcome :many
+SELECT u.id, u.kind, u.value, u.reason, u.order_number, u.created_at, u.created_by, u.ends_at, coalesce(m.name, '')::text AS by_name FROM unwelcome u LEFT JOIN users m ON m.id = u.created_by ORDER BY u.created_at DESC, u.id
+`
+
+type ListUnwelcomeRow struct {
+	Unwelcome Unwelcome
+	ByName    string
+}
+
+func (q *Queries) ListUnwelcome(ctx context.Context) ([]ListUnwelcomeRow, error) {
+	rows, err := q.db.Query(ctx, listUnwelcome)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListUnwelcomeRow{}
+	for rows.Next() {
+		var i ListUnwelcomeRow
+		if err := rows.Scan(
+			&i.Unwelcome.ID,
+			&i.Unwelcome.Kind,
+			&i.Unwelcome.Value,
+			&i.Unwelcome.Reason,
+			&i.Unwelcome.OrderNumber,
+			&i.Unwelcome.CreatedAt,
+			&i.Unwelcome.CreatedBy,
+			&i.Unwelcome.EndsAt,
+			&i.ByName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockOrder = `-- name: LockOrder :one
-SELECT id, number, token, state, problem, customer_id, invoice_id, attempt_id, subscription_id, product_id, price_id, voucher_id, buyer, language, currency, gross, facts, agreed, ip, service_id, real, payer_id, payment_id, keep_text, refusal, created_at, looked_at, accepted_at, ended_at, confirmed_at, begins, domain, domain_left_out, at_domain, site_id, paid_at, site_ready_at, site_problem, site_told_at, site_next_at, again, by_user FROM orders WHERE id = $1 FOR UPDATE
+SELECT id, number, token, state, problem, customer_id, invoice_id, attempt_id, subscription_id, product_id, price_id, voucher_id, buyer, language, currency, gross, facts, agreed, ip, service_id, real, payer_id, payment_id, keep_text, refusal, created_at, looked_at, accepted_at, ended_at, confirmed_at, begins, domain, domain_left_out, at_domain, site_id, paid_at, site_ready_at, site_problem, site_told_at, site_next_at, again, by_user, charge_id, card_id, signs, review_since, reminded_at, decided_by, refusals, money_back, money_problem FROM orders WHERE id = $1 FOR UPDATE
 `
 
 func (q *Queries) LockOrder(ctx context.Context, id uuid.UUID) (Order, error) {
@@ -689,6 +894,15 @@ func (q *Queries) LockOrder(ctx context.Context, id uuid.UUID) (Order, error) {
 		&i.SiteNextAt,
 		&i.Again,
 		&i.ByUser,
+		&i.ChargeID,
+		&i.CardID,
+		&i.Signs,
+		&i.ReviewSince,
+		&i.RemindedAt,
+		&i.DecidedBy,
+		&i.Refusals,
+		&i.MoneyBack,
+		&i.MoneyProblem,
 	)
 	return i, err
 }
@@ -708,6 +922,27 @@ func (q *Queries) LookedAtOrder(ctx context.Context, arg LookedAtOrderParams) er
 	_, err := q.db.Exec(ctx, lookedAtOrder,
 		arg.State,
 		arg.Refusal,
+		arg.Now,
+		arg.ID,
+	)
+	return err
+}
+
+const moneyOfOrder = `-- name: MoneyOfOrder :exec
+UPDATE orders SET money_back = $1, money_problem = $2, looked_at = $3 WHERE id = $4 AND state = 'refused'
+`
+
+type MoneyOfOrderParams struct {
+	MoneyBack string
+	Problem   string
+	Now       time.Time
+	ID        uuid.UUID
+}
+
+func (q *Queries) MoneyOfOrder(ctx context.Context, arg MoneyOfOrderParams) error {
+	_, err := q.db.Exec(ctx, moneyOfOrder,
+		arg.MoneyBack,
+		arg.Problem,
 		arg.Now,
 		arg.ID,
 	)
@@ -742,7 +977,7 @@ func (q *Queries) NextSiteToMake(ctx context.Context) (time.Time, error) {
 }
 
 const orderOfAttempt = `-- name: OrderOfAttempt :one
-SELECT id, number, token, state, problem, customer_id, invoice_id, attempt_id, subscription_id, product_id, price_id, voucher_id, buyer, language, currency, gross, facts, agreed, ip, service_id, real, payer_id, payment_id, keep_text, refusal, created_at, looked_at, accepted_at, ended_at, confirmed_at, begins, domain, domain_left_out, at_domain, site_id, paid_at, site_ready_at, site_problem, site_told_at, site_next_at, again, by_user FROM orders WHERE attempt_id = $1
+SELECT id, number, token, state, problem, customer_id, invoice_id, attempt_id, subscription_id, product_id, price_id, voucher_id, buyer, language, currency, gross, facts, agreed, ip, service_id, real, payer_id, payment_id, keep_text, refusal, created_at, looked_at, accepted_at, ended_at, confirmed_at, begins, domain, domain_left_out, at_domain, site_id, paid_at, site_ready_at, site_problem, site_told_at, site_next_at, again, by_user, charge_id, card_id, signs, review_since, reminded_at, decided_by, refusals, money_back, money_problem FROM orders WHERE attempt_id = $1
 `
 
 func (q *Queries) OrderOfAttempt(ctx context.Context, attemptID uuid.UUID) (Order, error) {
@@ -791,12 +1026,89 @@ func (q *Queries) OrderOfAttempt(ctx context.Context, attemptID uuid.UUID) (Orde
 		&i.SiteNextAt,
 		&i.Again,
 		&i.ByUser,
+		&i.ChargeID,
+		&i.CardID,
+		&i.Signs,
+		&i.ReviewSince,
+		&i.RemindedAt,
+		&i.DecidedBy,
+		&i.Refusals,
+		&i.MoneyBack,
+		&i.MoneyProblem,
+	)
+	return i, err
+}
+
+const orderOfCharge = `-- name: OrderOfCharge :one
+SELECT id, number, token, state, problem, customer_id, invoice_id, attempt_id, subscription_id, product_id, price_id, voucher_id, buyer, language, currency, gross, facts, agreed, ip, service_id, real, payer_id, payment_id, keep_text, refusal, created_at, looked_at, accepted_at, ended_at, confirmed_at, begins, domain, domain_left_out, at_domain, site_id, paid_at, site_ready_at, site_problem, site_told_at, site_next_at, again, by_user, charge_id, card_id, signs, review_since, reminded_at, decided_by, refusals, money_back, money_problem FROM orders WHERE service_id = $1 AND charge_id = $2::text
+`
+
+type OrderOfChargeParams struct {
+	ServiceID *uuid.UUID
+	ChargeID  string
+}
+
+func (q *Queries) OrderOfCharge(ctx context.Context, arg OrderOfChargeParams) (Order, error) {
+	row := q.db.QueryRow(ctx, orderOfCharge, arg.ServiceID, arg.ChargeID)
+	var i Order
+	err := row.Scan(
+		&i.ID,
+		&i.Number,
+		&i.Token,
+		&i.State,
+		&i.Problem,
+		&i.CustomerID,
+		&i.InvoiceID,
+		&i.AttemptID,
+		&i.SubscriptionID,
+		&i.ProductID,
+		&i.PriceID,
+		&i.VoucherID,
+		&i.Buyer,
+		&i.Language,
+		&i.Currency,
+		&i.Gross,
+		&i.Facts,
+		&i.Agreed,
+		&i.Ip,
+		&i.ServiceID,
+		&i.Real,
+		&i.PayerID,
+		&i.PaymentID,
+		&i.KeepText,
+		&i.Refusal,
+		&i.CreatedAt,
+		&i.LookedAt,
+		&i.AcceptedAt,
+		&i.EndedAt,
+		&i.ConfirmedAt,
+		&i.Begins,
+		&i.Domain,
+		&i.DomainLeftOut,
+		&i.AtDomain,
+		&i.SiteID,
+		&i.PaidAt,
+		&i.SiteReadyAt,
+		&i.SiteProblem,
+		&i.SiteToldAt,
+		&i.SiteNextAt,
+		&i.Again,
+		&i.ByUser,
+		&i.ChargeID,
+		&i.CardID,
+		&i.Signs,
+		&i.ReviewSince,
+		&i.RemindedAt,
+		&i.DecidedBy,
+		&i.Refusals,
+		&i.MoneyBack,
+		&i.MoneyProblem,
 	)
 	return i, err
 }
 
 const orderOfToken = `-- name: OrderOfToken :one
-SELECT id, number, token, state, problem, customer_id, invoice_id, attempt_id, subscription_id, product_id, price_id, voucher_id, buyer, language, currency, gross, facts, agreed, ip, service_id, real, payer_id, payment_id, keep_text, refusal, created_at, looked_at, accepted_at, ended_at, confirmed_at, begins, domain, domain_left_out, at_domain, site_id, paid_at, site_ready_at, site_problem, site_told_at, site_next_at, again, by_user FROM orders WHERE token = $1
+SELECT id, number, token, state, problem, customer_id, invoice_id, attempt_id, subscription_id, product_id, price_id, voucher_id, buyer, language, currency, gross, facts, agreed, ip, service_id, real, payer_id, payment_id, keep_text, refusal, created_at, looked_at, accepted_at, ended_at, confirmed_at, begins, domain, domain_left_out, at_domain, site_id, paid_at, site_ready_at, site_problem, site_told_at, site_next_at, again, by_user, charge_id, card_id, signs, review_since, reminded_at, decided_by, refusals, money_back, money_problem FROM orders WHERE token = $1
 `
 
 func (q *Queries) OrderOfToken(ctx context.Context, token string) (Order, error) {
@@ -845,6 +1157,15 @@ func (q *Queries) OrderOfToken(ctx context.Context, token string) (Order, error)
 		&i.SiteNextAt,
 		&i.Again,
 		&i.ByUser,
+		&i.ChargeID,
+		&i.CardID,
+		&i.Signs,
+		&i.ReviewSince,
+		&i.RemindedAt,
+		&i.DecidedBy,
+		&i.Refusals,
+		&i.MoneyBack,
+		&i.MoneyProblem,
 	)
 	return i, err
 }
@@ -861,6 +1182,20 @@ type OrderPaidParams struct {
 // The transfer came.
 func (q *Queries) OrderPaid(ctx context.Context, arg OrderPaidParams) error {
 	_, err := q.db.Exec(ctx, orderPaid, arg.Now, arg.ID)
+	return err
+}
+
+const orderRefusals = `-- name: OrderRefusals :exec
+UPDATE orders SET refusals = $1 WHERE id = $2
+`
+
+type OrderRefusalsParams struct {
+	Refusals int32
+	ID       uuid.UUID
+}
+
+func (q *Queries) OrderRefusals(ctx context.Context, arg OrderRefusalsParams) error {
+	_, err := q.db.Exec(ctx, orderRefusals, arg.Refusals, arg.ID)
 	return err
 }
 
@@ -995,8 +1330,84 @@ func (q *Queries) OrderedWith(ctx context.Context, arg OrderedWithParams) (bool,
 	return column_1, err
 }
 
+const ordersInReview = `-- name: OrdersInReview :many
+SELECT id, number, token, state, problem, customer_id, invoice_id, attempt_id, subscription_id, product_id, price_id, voucher_id, buyer, language, currency, gross, facts, agreed, ip, service_id, real, payer_id, payment_id, keep_text, refusal, created_at, looked_at, accepted_at, ended_at, confirmed_at, begins, domain, domain_left_out, at_domain, site_id, paid_at, site_ready_at, site_problem, site_told_at, site_next_at, again, by_user, charge_id, card_id, signs, review_since, reminded_at, decided_by, refusals, money_back, money_problem FROM orders WHERE state = 'review' ORDER BY review_since, id
+`
+
+func (q *Queries) OrdersInReview(ctx context.Context) ([]Order, error) {
+	rows, err := q.db.Query(ctx, ordersInReview)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Order{}
+	for rows.Next() {
+		var i Order
+		if err := rows.Scan(
+			&i.ID,
+			&i.Number,
+			&i.Token,
+			&i.State,
+			&i.Problem,
+			&i.CustomerID,
+			&i.InvoiceID,
+			&i.AttemptID,
+			&i.SubscriptionID,
+			&i.ProductID,
+			&i.PriceID,
+			&i.VoucherID,
+			&i.Buyer,
+			&i.Language,
+			&i.Currency,
+			&i.Gross,
+			&i.Facts,
+			&i.Agreed,
+			&i.Ip,
+			&i.ServiceID,
+			&i.Real,
+			&i.PayerID,
+			&i.PaymentID,
+			&i.KeepText,
+			&i.Refusal,
+			&i.CreatedAt,
+			&i.LookedAt,
+			&i.AcceptedAt,
+			&i.EndedAt,
+			&i.ConfirmedAt,
+			&i.Begins,
+			&i.Domain,
+			&i.DomainLeftOut,
+			&i.AtDomain,
+			&i.SiteID,
+			&i.PaidAt,
+			&i.SiteReadyAt,
+			&i.SiteProblem,
+			&i.SiteToldAt,
+			&i.SiteNextAt,
+			&i.Again,
+			&i.ByUser,
+			&i.ChargeID,
+			&i.CardID,
+			&i.Signs,
+			&i.ReviewSince,
+			&i.RemindedAt,
+			&i.DecidedBy,
+			&i.Refusals,
+			&i.MoneyBack,
+			&i.MoneyProblem,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const ordersToForget = `-- name: OrdersToForget :many
-SELECT id, number, token, state, problem, customer_id, invoice_id, attempt_id, subscription_id, product_id, price_id, voucher_id, buyer, language, currency, gross, facts, agreed, ip, service_id, real, payer_id, payment_id, keep_text, refusal, created_at, looked_at, accepted_at, ended_at, confirmed_at, begins, domain, domain_left_out, at_domain, site_id, paid_at, site_ready_at, site_problem, site_told_at, site_next_at, again, by_user FROM orders WHERE state = 'dropped' AND ended_at < $1::timestamptz ORDER BY ended_at LIMIT 200
+SELECT id, number, token, state, problem, customer_id, invoice_id, attempt_id, subscription_id, product_id, price_id, voucher_id, buyer, language, currency, gross, facts, agreed, ip, service_id, real, payer_id, payment_id, keep_text, refusal, created_at, looked_at, accepted_at, ended_at, confirmed_at, begins, domain, domain_left_out, at_domain, site_id, paid_at, site_ready_at, site_problem, site_told_at, site_next_at, again, by_user, charge_id, card_id, signs, review_since, reminded_at, decided_by, refusals, money_back, money_problem FROM orders WHERE state = 'dropped' AND ended_at < $1::timestamptz ORDER BY ended_at LIMIT 200
 `
 
 func (q *Queries) OrdersToForget(ctx context.Context, before time.Time) ([]Order, error) {
@@ -1051,6 +1462,15 @@ func (q *Queries) OrdersToForget(ctx context.Context, before time.Time) ([]Order
 			&i.SiteNextAt,
 			&i.Again,
 			&i.ByUser,
+			&i.ChargeID,
+			&i.CardID,
+			&i.Signs,
+			&i.ReviewSince,
+			&i.RemindedAt,
+			&i.DecidedBy,
+			&i.Refusals,
+			&i.MoneyBack,
+			&i.MoneyProblem,
 		); err != nil {
 			return nil, err
 		}
@@ -1062,8 +1482,32 @@ func (q *Queries) OrdersToForget(ctx context.Context, before time.Time) ([]Order
 	return items, nil
 }
 
+const ordersToGiveBack = `-- name: OrdersToGiveBack :many
+SELECT id FROM orders WHERE state = 'refused' AND money_back = 'due' AND looked_at <= $1::timestamptz ORDER BY looked_at LIMIT 200
+`
+
+func (q *Queries) OrdersToGiveBack(ctx context.Context, before time.Time) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, ordersToGiveBack, before)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const ordersToLookAt = `-- name: OrdersToLookAt :many
-SELECT id FROM orders WHERE state = 'open' AND created_at < $1::timestamptz OR state = 'moving' AND looked_at <= $2::timestamptz
+SELECT id FROM orders WHERE state = 'open' AND created_at < $1::timestamptz OR state IN ('moving', 'review') AND looked_at <= $2::timestamptz
 ORDER BY looked_at LIMIT 200
 `
 
@@ -1072,7 +1516,7 @@ type OrdersToLookAtParams struct {
 	MovingBefore time.Time
 }
 
-// Those that nobody has paid since a time, and those that are on their way.
+// Those that nobody has paid since a time, and those that are on their way, or wait for the staff.
 func (q *Queries) OrdersToLookAt(ctx context.Context, arg OrdersToLookAtParams) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, ordersToLookAt, arg.Before, arg.MovingBefore)
 	if err != nil {
@@ -1093,15 +1537,172 @@ func (q *Queries) OrdersToLookAt(ctx context.Context, arg OrdersToLookAtParams) 
 	return items, nil
 }
 
+const othersLikeOrder = `-- name: OthersLikeOrder :one
+SELECT count(DISTINCT lower(buyer->>'email')) FILTER (WHERE $1::inet IS NOT NULL AND family(ip) = family($1::inet)
+        AND network(set_masklen(ip, CASE family(ip) WHEN 6 THEN 64 ELSE 32 END)) = network(set_masklen($1::inet, CASE family($1::inet) WHEN 6 THEN 64 ELSE 32 END)))::integer AS from_there,
+    count(DISTINCT lower(buyer->>'email')) FILTER (WHERE $2::text <> '' AND card_id = $2::text)::integer AS with_card
+FROM orders WHERE id <> $3 AND NOT again AND created_at > $4::timestamptz AND state IN ('review', 'waiting', 'accepted', 'refused') AND lower(buyer->>'email') <> lower($5::text)
+`
+
+type OthersLikeOrderParams struct {
+	Ip     *netip.Addr
+	CardID string
+	ID     uuid.UUID
+	Since  time.Time
+	Email  string
+}
+
+type OthersLikeOrderRow struct {
+	FromThere int32
+	WithCard  int32
+}
+
+// How many others ordered since a time from the same network or with the same card, under another
+// name, and paid. A network is one address, or what one connection has with IPv6.
+func (q *Queries) OthersLikeOrder(ctx context.Context, arg OthersLikeOrderParams) (OthersLikeOrderRow, error) {
+	row := q.db.QueryRow(ctx, othersLikeOrder,
+		arg.Ip,
+		arg.CardID,
+		arg.ID,
+		arg.Since,
+		arg.Email,
+	)
+	var i OthersLikeOrderRow
+	err := row.Scan(&i.FromThere, &i.WithCard)
+	return i, err
+}
+
+const refuseOrder = `-- name: RefuseOrder :exec
+UPDATE orders SET state = 'refused', decided_by = $1, money_back = 'due', looked_at = $2, ended_at = $2::timestamptz WHERE id = $3 AND state = 'review'
+`
+
+type RefuseOrderParams struct {
+	By  *uuid.UUID
+	Now time.Time
+	ID  uuid.UUID
+}
+
+func (q *Queries) RefuseOrder(ctx context.Context, arg RefuseOrderParams) error {
+	_, err := q.db.Exec(ctx, refuseOrder, arg.By, arg.Now, arg.ID)
+	return err
+}
+
+const refusedToForget = `-- name: RefusedToForget :many
+SELECT id, number, token, state, problem, customer_id, invoice_id, attempt_id, subscription_id, product_id, price_id, voucher_id, buyer, language, currency, gross, facts, agreed, ip, service_id, real, payer_id, payment_id, keep_text, refusal, created_at, looked_at, accepted_at, ended_at, confirmed_at, begins, domain, domain_left_out, at_domain, site_id, paid_at, site_ready_at, site_problem, site_told_at, site_next_at, again, by_user, charge_id, card_id, signs, review_since, reminded_at, decided_by, refusals, money_back, money_problem FROM orders WHERE state = 'refused' AND money_back IN ('', 'done') AND ended_at < $1::timestamptz AND buyer <> '{}' ORDER BY ended_at LIMIT 200
+`
+
+// Those whose money is back, some time after they were refused: who it was is needed no more.
+func (q *Queries) RefusedToForget(ctx context.Context, before time.Time) ([]Order, error) {
+	rows, err := q.db.Query(ctx, refusedToForget, before)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Order{}
+	for rows.Next() {
+		var i Order
+		if err := rows.Scan(
+			&i.ID,
+			&i.Number,
+			&i.Token,
+			&i.State,
+			&i.Problem,
+			&i.CustomerID,
+			&i.InvoiceID,
+			&i.AttemptID,
+			&i.SubscriptionID,
+			&i.ProductID,
+			&i.PriceID,
+			&i.VoucherID,
+			&i.Buyer,
+			&i.Language,
+			&i.Currency,
+			&i.Gross,
+			&i.Facts,
+			&i.Agreed,
+			&i.Ip,
+			&i.ServiceID,
+			&i.Real,
+			&i.PayerID,
+			&i.PaymentID,
+			&i.KeepText,
+			&i.Refusal,
+			&i.CreatedAt,
+			&i.LookedAt,
+			&i.AcceptedAt,
+			&i.EndedAt,
+			&i.ConfirmedAt,
+			&i.Begins,
+			&i.Domain,
+			&i.DomainLeftOut,
+			&i.AtDomain,
+			&i.SiteID,
+			&i.PaidAt,
+			&i.SiteReadyAt,
+			&i.SiteProblem,
+			&i.SiteToldAt,
+			&i.SiteNextAt,
+			&i.Again,
+			&i.ByUser,
+			&i.ChargeID,
+			&i.CardID,
+			&i.Signs,
+			&i.ReviewSince,
+			&i.RemindedAt,
+			&i.DecidedBy,
+			&i.Refusals,
+			&i.MoneyBack,
+			&i.MoneyProblem,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const remindedOfOrder = `-- name: RemindedOfOrder :exec
+UPDATE orders SET reminded_at = $1::timestamptz WHERE id = $2
+`
+
+type RemindedOfOrderParams struct {
+	Now time.Time
+	ID  uuid.UUID
+}
+
+func (q *Queries) RemindedOfOrder(ctx context.Context, arg RemindedOfOrderParams) error {
+	_, err := q.db.Exec(ctx, remindedOfOrder, arg.Now, arg.ID)
+	return err
+}
+
+const reviewOrder = `-- name: ReviewOrder :exec
+UPDATE orders SET state = 'review', signs = $1::text[], review_since = $2::timestamptz, refusal = '', looked_at = $2 WHERE id = $3
+`
+
+type ReviewOrderParams struct {
+	Signs []string
+	Now   time.Time
+	ID    uuid.UUID
+}
+
+func (q *Queries) ReviewOrder(ctx context.Context, arg ReviewOrderParams) error {
+	_, err := q.db.Exec(ctx, reviewOrder, arg.Signs, arg.Now, arg.ID)
+	return err
+}
+
 const saveShopSettings = `-- name: SaveShopSettings :exec
-INSERT INTO shop_settings (seller_id, open, wait_for_debits, updated_at) VALUES ($1, $2, $3, $4)
-ON CONFLICT (seller_id) DO UPDATE SET open = $2, wait_for_debits = $3, updated_at = $4
+INSERT INTO shop_settings (seller_id, open, wait_for_debits, looks, updated_at) VALUES ($1, $2, $3, $4, $5)
+ON CONFLICT (seller_id) DO UPDATE SET open = $2, wait_for_debits = $3, looks = $4, updated_at = $5
 `
 
 type SaveShopSettingsParams struct {
 	SellerID      uuid.UUID
 	Open          bool
 	WaitForDebits bool
+	Looks         string
 	Now           time.Time
 }
 
@@ -1110,8 +1711,64 @@ func (q *Queries) SaveShopSettings(ctx context.Context, arg SaveShopSettingsPara
 		arg.SellerID,
 		arg.Open,
 		arg.WaitForDebits,
+		arg.Looks,
 		arg.Now,
 	)
+	return err
+}
+
+const saveUnwelcome = `-- name: SaveUnwelcome :one
+INSERT INTO unwelcome (kind, value, reason, order_number, created_at, created_by, ends_at) VALUES ($1, $2, $3, $4, $5, $6, $7)
+ON CONFLICT (kind, value) DO UPDATE SET reason = $3, order_number = $4, created_at = $5, created_by = $6, ends_at = $7 RETURNING id, kind, value, reason, order_number, created_at, created_by, ends_at
+`
+
+type SaveUnwelcomeParams struct {
+	Kind        string
+	Value       string
+	Reason      string
+	OrderNumber string
+	Now         time.Time
+	By          *uuid.UUID
+	EndsAt      *time.Time
+}
+
+func (q *Queries) SaveUnwelcome(ctx context.Context, arg SaveUnwelcomeParams) (Unwelcome, error) {
+	row := q.db.QueryRow(ctx, saveUnwelcome,
+		arg.Kind,
+		arg.Value,
+		arg.Reason,
+		arg.OrderNumber,
+		arg.Now,
+		arg.By,
+		arg.EndsAt,
+	)
+	var i Unwelcome
+	err := row.Scan(
+		&i.ID,
+		&i.Kind,
+		&i.Value,
+		&i.Reason,
+		&i.OrderNumber,
+		&i.CreatedAt,
+		&i.CreatedBy,
+		&i.EndsAt,
+	)
+	return i, err
+}
+
+const seenOrderPayment = `-- name: SeenOrderPayment :exec
+UPDATE orders SET charge_id = coalesce($1, charge_id), card_id = CASE WHEN $2::text <> '' THEN $2::text ELSE card_id END WHERE id = $3
+`
+
+type SeenOrderPaymentParams struct {
+	ChargeID *string
+	CardID   string
+	ID       uuid.UUID
+}
+
+// What the payment service says of the money and the card.
+func (q *Queries) SeenOrderPayment(ctx context.Context, arg SeenOrderPaymentParams) error {
+	_, err := q.db.Exec(ctx, seenOrderPayment, arg.ChargeID, arg.CardID, arg.ID)
 	return err
 }
 
@@ -1154,6 +1811,25 @@ func (q *Queries) SitesToMake(ctx context.Context, now time.Time) ([]uuid.UUID, 
 		return nil, err
 	}
 	return items, nil
+}
+
+const triedCardsFrom = `-- name: TriedCardsFrom :one
+SELECT EXISTS (SELECT 1 FROM orders WHERE created_at > $1::timestamptz AND refusals >= $2::integer AND family(ip) = family($3::inet)
+    AND network(set_masklen(ip, CASE family(ip) WHEN 6 THEN 64 ELSE 32 END)) = network(set_masklen($3::inet, CASE family($3::inet) WHEN 6 THEN 64 ELSE 32 END)))::boolean
+`
+
+type TriedCardsFromParams struct {
+	Since time.Time
+	Most  int32
+	Ip    netip.Addr
+}
+
+// Whether somebody tried out so many cards since a time from the same network.
+func (q *Queries) TriedCardsFrom(ctx context.Context, arg TriedCardsFromParams) (bool, error) {
+	row := q.db.QueryRow(ctx, triedCardsFrom, arg.Since, arg.Most, arg.Ip)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
 }
 
 const waitingOrders = `-- name: WaitingOrders :many

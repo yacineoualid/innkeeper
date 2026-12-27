@@ -167,7 +167,7 @@ func (s *Service) OrderAgain(ctx context.Context, req *shopv1.OrderAgainRequest)
 	if o, err = s.writeAgain(ctx, q, c, req); err != nil {
 		return nil, s.fail(ctx, "write an order down", err)
 	}
-	if err := s.accept(ctx, o.ID, nil); err != nil {
+	if err := s.accept(ctx, o.ID, nil, nil); err != nil {
 		return nil, s.fail(ctx, "accept an order", err)
 	}
 	if o, err = q.GetOrder(ctx, key); err != nil {

@@ -114,11 +114,8 @@ export interface Order {
   card: string;
 }
 
-/**
- * Orders something in the shop and pays it by card. Returns the number of the order and how many
- * seconds after the click on the button its site was there.
- */
-export async function order(
+/** Fills in the order page and pays by card, up to the click on the button. */
+export async function place(
   page: Page,
   o: Order,
   look?: (page: Page, name: string) => Promise<void>,
@@ -139,10 +136,26 @@ export async function order(
   for (const box of await page.getByRole("checkbox", { name: /^I (agree|ask)/ }).all()) {
     await box.check();
   }
-  const began = Date.now();
   await page.getByRole("button", { name: "Order with obligation to pay" }).click();
+}
+
+/** The number of the order at whose page somebody is. */
+export const numberOf = async (page: Page) =>
+  /[2-9A-Z]{4}-[2-9A-Z]{4}/.exec(await page.title())?.[0] ?? "none";
+
+/**
+ * Orders something in the shop and pays it by card. Returns the number of the order and how many
+ * seconds after the click on the button its site was there.
+ */
+export async function order(
+  page: Page,
+  o: Order,
+  look?: (page: Page, name: string) => Promise<void>,
+) {
+  await place(page, o, look);
+  const began = Date.now();
   await expect(page.getByRole("heading", { name: "Thank you for your order" })).toBeVisible();
-  const number = /[2-9A-Z]{4}-[2-9A-Z]{4}/.exec(await page.title())?.[0] ?? "none";
+  const number = await numberOf(page);
   await look?.(page, "an accepted order");
   await expect(page.getByRole("link", { name: "Open your site" })).toBeVisible({
     timeout: 3 * 60_000,

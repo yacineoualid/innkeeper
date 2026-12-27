@@ -9,7 +9,7 @@ import "innkeeper/options/v1/options.proto";
 import "innkeeper/sales/v1/money.proto";
 import "innkeeper/shop/v1/shop.proto";
 
-// OrderService is the staff's part of the shop (ADR-0051).
+// OrderService is the staff's part of the shop (ADR-0051, ADR-0052).
 service OrderService {
   // ReadShop returns what the shop needs, and what of it is there.
   rpc ReadShop(ReadShopRequest) returns (ReadShopResponse) {
@@ -21,13 +21,105 @@ service OrderService {
   rpc SetShop(SetShopRequest) returns (SetShopResponse) {
     option (innkeeper.options.v1.permission) = "sales.manage";
   }
-  // ListOrders returns what people ordered, the newest first. Orders that nobody paid are gone
-  // after a week.
+  // ListOrders returns what people ordered: first those that wait for the staff, then the
+  // newest. Orders that nobody paid are gone after a week.
   rpc ListOrders(ListOrdersRequest) returns (ListOrdersResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "sales.read";
   }
+  // AcceptOrder accepts an order that waits for the staff. It goes on as any other.
+  // FailedPrecondition if it does not wait any more.
+  rpc AcceptOrder(AcceptOrderRequest) returns (AcceptOrderResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+  }
+  // RefuseOrder ends an order that waits for the staff. The money goes back, and whoever
+  // ordered hears of it.
+  rpc RefuseOrder(RefuseOrderRequest) returns (RefuseOrderResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+  }
+  // ListUnwelcome returns those from whom the shop takes nothing.
+  rpc ListUnwelcome(ListUnwelcomeRequest) returns (ListUnwelcomeResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "sales.read";
+  }
+  // AddUnwelcome adds an email address, a domain of them or a network. For one that is there, it
+  // changes the reason and the end.
+  rpc AddUnwelcome(AddUnwelcomeRequest) returns (AddUnwelcomeResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+  }
+  rpc RemoveUnwelcome(RemoveUnwelcomeRequest) returns (RemoveUnwelcomeResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+  }
 }
+
+message AcceptOrderRequest {
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+}
+
+message AcceptOrderResponse {}
+
+message RefuseOrderRequest {
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  // Take nothing from them any more: by any of these that the order has.
+  repeated UnwelcomeKind unwelcome = 2;
+  // Why, for the staff. Whoever ordered does not read it.
+  string reason = 3;
+}
+
+message RefuseOrderResponse {
+  // The payment service did not answer yet. The money goes back as soon as it does.
+  bool later = 1;
+}
+
+// UnwelcomeKind is by what the shop knows somebody.
+enum UnwelcomeKind {
+  UNWELCOME_KIND_UNSPECIFIED = 0;
+  UNWELCOME_KIND_EMAIL = 1;
+  // All email addresses at a domain.
+  UNWELCOME_KIND_DOMAIN = 2;
+  // An address on the internet, or a network of them.
+  UNWELCOME_KIND_NETWORK = 3;
+  // A card, by the name that the payment service has for it.
+  UNWELCOME_KIND_CARD = 4;
+}
+
+// Unwelcome is somebody from whom the shop takes nothing.
+message Unwelcome {
+  string id = 1;
+  UnwelcomeKind kind = 2;
+  string value = 3;
+  string reason = 4;
+  string order_number = 5;
+  google.protobuf.Timestamp created_at = 6;
+  // Who added it; empty if they are not on the staff any more.
+  string created_by = 7;
+  // Unset for good.
+  google.protobuf.Timestamp ends_at = 8;
+}
+
+message ListUnwelcomeRequest {}
+
+message ListUnwelcomeResponse {
+  repeated Unwelcome unwelcome = 1;
+}
+
+message AddUnwelcomeRequest {
+  UnwelcomeKind kind = 1;
+  string value = 2;
+  string reason = 3;
+  // For good, and not for a year.
+  bool for_good = 4;
+}
+
+message AddUnwelcomeResponse {
+  Unwelcome unwelcome = 1;
+}
+
+message RemoveUnwelcomeRequest {
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+}
+
+message RemoveUnwelcomeResponse {}
 
 message ReadShopRequest {}
 
@@ -39,6 +131,20 @@ message ReadShopResponse {
   ShopSettings settings = 3;
   // Where the shop is.
   string url = 4;
+  // Of the orders of the last 90 days that waited for the staff: how many there were, and how
+  // many of them were accepted.
+  uint32 looked_at = 5;
+  uint32 looked_at_accepted = 6;
+}
+
+// ShopLooks says which first orders wait for the staff.
+enum ShopLooks {
+  // As SIGNS.
+  SHOP_LOOKS_UNSPECIFIED = 0;
+  // Those with something strange about them.
+  SHOP_LOOKS_SIGNS = 1;
+  SHOP_LOOKS_ALL = 2;
+  SHOP_LOOKS_NONE = 3;
 }
 
 message ShopSettings {
@@ -47,6 +153,7 @@ message ShopSettings {
   // An order that is paid by direct debit is accepted once the money is there, which takes
   // about a week. If not, it is as soon as the debit is on its way.
   bool wait_for_debits = 2;
+  ShopLooks looks = 3;
 }
 
 message SetShopRequest {
@@ -91,6 +198,31 @@ message Order {
   string site_problem = 18;
   // Somebody ordered it in the panel who was a customer already.
   bool again = 19;
+  // For one that waits for the staff, or did: what is strange about it, and since when it does.
+  repeated string signs = 20;
+  google.protobuf.Timestamp review_since = 21;
+  // When the money goes back by itself, unless somebody says something.
+  google.protobuf.Timestamp review_until = 22;
+  // Who ordered, for one that waits.
+  string email = 23;
+  string address = 24;
+  string domain = 25;
+  // By what one can refuse them for good.
+  repeated UnwelcomeKind known_by = 26;
+  // For one that was refused: what became of the money, and what went wrong.
+  OrderMoney money_back = 27;
+  string money_problem = 28;
+}
+
+// OrderMoney is what became of the money of an order that was refused.
+enum OrderMoney {
+  // There was none, or a debit did not come.
+  ORDER_MONEY_UNSPECIFIED = 0;
+  // It goes back as soon as it is here, or the payment service answers.
+  ORDER_MONEY_DUE = 1;
+  ORDER_MONEY_DONE = 2;
+  // Somebody has to look at the payment service.
+  ORDER_MONEY_FAILED = 3;
 }
 
 // NeedKind is something that a shop needs.

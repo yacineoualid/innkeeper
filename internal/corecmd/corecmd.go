@@ -537,7 +537,10 @@ func newServices(ctx context.Context, o options, st *store.Store, keyring *secre
 	var shopSvc *shop.Service
 	billingSvc = billing.New(st, billing.Config{
 		Ordered: func(ctx context.Context, payment pay.Payment) (bool, error) { return shopSvc.Ordered(ctx, payment) },
-		Sales:   salesSvc, Suspend: hostingSvc.Suspend, HasPlace: backups.HasPlace, Remove: hostingSvc.Leave, TellCustomer: noticeSvc.Tell,
+		RefundFailed: func(ctx context.Context, ref uuid.UUID, problem string) error {
+			return shopSvc.RefundFailed(ctx, ref, problem)
+		},
+		Sales: salesSvc, Suspend: hostingSvc.Suspend, HasPlace: backups.HasPlace, Remove: hostingSvc.Leave, TellCustomer: noticeSvc.Tell,
 		Keyring: keyring, StripeURL: o.stripeURL, Rates: &ecb.Client{URL: o.ecbURL}, Emails: noticeSvc.Emails, Send: noticeSvc.Deliver, Publish: runner.Publish, PublicURL: o.publicURL,
 		Tell: func(ctx context.Context, tx pgx.Tx, q *db.Queries, subject, text string) (bool, error) {
 			return noticeSvc.Send(ctx, tx, q, nil, notices.Billing, subject, text)

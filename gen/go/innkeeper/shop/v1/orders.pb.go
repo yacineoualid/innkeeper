@@ -26,6 +26,176 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// UnwelcomeKind is by what the shop knows somebody.
+type UnwelcomeKind int32
+
+const (
+	UnwelcomeKind_UNWELCOME_KIND_UNSPECIFIED UnwelcomeKind = 0
+	UnwelcomeKind_UNWELCOME_KIND_EMAIL       UnwelcomeKind = 1
+	// All email addresses at a domain.
+	UnwelcomeKind_UNWELCOME_KIND_DOMAIN UnwelcomeKind = 2
+	// An address on the internet, or a network of them.
+	UnwelcomeKind_UNWELCOME_KIND_NETWORK UnwelcomeKind = 3
+	// A card, by the name that the payment service has for it.
+	UnwelcomeKind_UNWELCOME_KIND_CARD UnwelcomeKind = 4
+)
+
+// Enum value maps for UnwelcomeKind.
+var (
+	UnwelcomeKind_name = map[int32]string{
+		0: "UNWELCOME_KIND_UNSPECIFIED",
+		1: "UNWELCOME_KIND_EMAIL",
+		2: "UNWELCOME_KIND_DOMAIN",
+		3: "UNWELCOME_KIND_NETWORK",
+		4: "UNWELCOME_KIND_CARD",
+	}
+	UnwelcomeKind_value = map[string]int32{
+		"UNWELCOME_KIND_UNSPECIFIED": 0,
+		"UNWELCOME_KIND_EMAIL":       1,
+		"UNWELCOME_KIND_DOMAIN":      2,
+		"UNWELCOME_KIND_NETWORK":     3,
+		"UNWELCOME_KIND_CARD":        4,
+	}
+)
+
+func (x UnwelcomeKind) Enum() *UnwelcomeKind {
+	p := new(UnwelcomeKind)
+	*p = x
+	return p
+}
+
+func (x UnwelcomeKind) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (UnwelcomeKind) Descriptor() protoreflect.EnumDescriptor {
+	return file_innkeeper_shop_v1_orders_proto_enumTypes[0].Descriptor()
+}
+
+func (UnwelcomeKind) Type() protoreflect.EnumType {
+	return &file_innkeeper_shop_v1_orders_proto_enumTypes[0]
+}
+
+func (x UnwelcomeKind) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use UnwelcomeKind.Descriptor instead.
+func (UnwelcomeKind) EnumDescriptor() ([]byte, []int) {
+	return file_innkeeper_shop_v1_orders_proto_rawDescGZIP(), []int{0}
+}
+
+// ShopLooks says which first orders wait for the staff.
+type ShopLooks int32
+
+const (
+	// As SIGNS.
+	ShopLooks_SHOP_LOOKS_UNSPECIFIED ShopLooks = 0
+	// Those with something strange about them.
+	ShopLooks_SHOP_LOOKS_SIGNS ShopLooks = 1
+	ShopLooks_SHOP_LOOKS_ALL   ShopLooks = 2
+	ShopLooks_SHOP_LOOKS_NONE  ShopLooks = 3
+)
+
+// Enum value maps for ShopLooks.
+var (
+	ShopLooks_name = map[int32]string{
+		0: "SHOP_LOOKS_UNSPECIFIED",
+		1: "SHOP_LOOKS_SIGNS",
+		2: "SHOP_LOOKS_ALL",
+		3: "SHOP_LOOKS_NONE",
+	}
+	ShopLooks_value = map[string]int32{
+		"SHOP_LOOKS_UNSPECIFIED": 0,
+		"SHOP_LOOKS_SIGNS":       1,
+		"SHOP_LOOKS_ALL":         2,
+		"SHOP_LOOKS_NONE":        3,
+	}
+)
+
+func (x ShopLooks) Enum() *ShopLooks {
+	p := new(ShopLooks)
+	*p = x
+	return p
+}
+
+func (x ShopLooks) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ShopLooks) Descriptor() protoreflect.EnumDescriptor {
+	return file_innkeeper_shop_v1_orders_proto_enumTypes[1].Descriptor()
+}
+
+func (ShopLooks) Type() protoreflect.EnumType {
+	return &file_innkeeper_shop_v1_orders_proto_enumTypes[1]
+}
+
+func (x ShopLooks) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use ShopLooks.Descriptor instead.
+func (ShopLooks) EnumDescriptor() ([]byte, []int) {
+	return file_innkeeper_shop_v1_orders_proto_rawDescGZIP(), []int{1}
+}
+
+// OrderMoney is what became of the money of an order that was refused.
+type OrderMoney int32
+
+const (
+	// There was none, or a debit did not come.
+	OrderMoney_ORDER_MONEY_UNSPECIFIED OrderMoney = 0
+	// It goes back as soon as it is here, or the payment service answers.
+	OrderMoney_ORDER_MONEY_DUE  OrderMoney = 1
+	OrderMoney_ORDER_MONEY_DONE OrderMoney = 2
+	// Somebody has to look at the payment service.
+	OrderMoney_ORDER_MONEY_FAILED OrderMoney = 3
+)
+
+// Enum value maps for OrderMoney.
+var (
+	OrderMoney_name = map[int32]string{
+		0: "ORDER_MONEY_UNSPECIFIED",
+		1: "ORDER_MONEY_DUE",
+		2: "ORDER_MONEY_DONE",
+		3: "ORDER_MONEY_FAILED",
+	}
+	OrderMoney_value = map[string]int32{
+		"ORDER_MONEY_UNSPECIFIED": 0,
+		"ORDER_MONEY_DUE":         1,
+		"ORDER_MONEY_DONE":        2,
+		"ORDER_MONEY_FAILED":      3,
+	}
+)
+
+func (x OrderMoney) Enum() *OrderMoney {
+	p := new(OrderMoney)
+	*p = x
+	return p
+}
+
+func (x OrderMoney) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (OrderMoney) Descriptor() protoreflect.EnumDescriptor {
+	return file_innkeeper_shop_v1_orders_proto_enumTypes[2].Descriptor()
+}
+
+func (OrderMoney) Type() protoreflect.EnumType {
+	return &file_innkeeper_shop_v1_orders_proto_enumTypes[2]
+}
+
+func (x OrderMoney) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use OrderMoney.Descriptor instead.
+func (OrderMoney) EnumDescriptor() ([]byte, []int) {
+	return file_innkeeper_shop_v1_orders_proto_rawDescGZIP(), []int{2}
+}
+
 // NeedKind is something that a shop needs.
 type NeedKind int32
 
@@ -120,11 +290,11 @@ func (x NeedKind) String() string {
 }
 
 func (NeedKind) Descriptor() protoreflect.EnumDescriptor {
-	return file_innkeeper_shop_v1_orders_proto_enumTypes[0].Descriptor()
+	return file_innkeeper_shop_v1_orders_proto_enumTypes[3].Descriptor()
 }
 
 func (NeedKind) Type() protoreflect.EnumType {
-	return &file_innkeeper_shop_v1_orders_proto_enumTypes[0]
+	return &file_innkeeper_shop_v1_orders_proto_enumTypes[3]
 }
 
 func (x NeedKind) Number() protoreflect.EnumNumber {
@@ -133,7 +303,570 @@ func (x NeedKind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use NeedKind.Descriptor instead.
 func (NeedKind) EnumDescriptor() ([]byte, []int) {
+	return file_innkeeper_shop_v1_orders_proto_rawDescGZIP(), []int{3}
+}
+
+type AcceptOrderRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AcceptOrderRequest) Reset() {
+	*x = AcceptOrderRequest{}
+	mi := &file_innkeeper_shop_v1_orders_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AcceptOrderRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AcceptOrderRequest) ProtoMessage() {}
+
+func (x *AcceptOrderRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_shop_v1_orders_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AcceptOrderRequest.ProtoReflect.Descriptor instead.
+func (*AcceptOrderRequest) Descriptor() ([]byte, []int) {
 	return file_innkeeper_shop_v1_orders_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *AcceptOrderRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+type AcceptOrderResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AcceptOrderResponse) Reset() {
+	*x = AcceptOrderResponse{}
+	mi := &file_innkeeper_shop_v1_orders_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AcceptOrderResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AcceptOrderResponse) ProtoMessage() {}
+
+func (x *AcceptOrderResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_shop_v1_orders_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AcceptOrderResponse.ProtoReflect.Descriptor instead.
+func (*AcceptOrderResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_shop_v1_orders_proto_rawDescGZIP(), []int{1}
+}
+
+type RefuseOrderRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// Take nothing from them any more: by any of these that the order has.
+	Unwelcome []UnwelcomeKind `protobuf:"varint,2,rep,packed,name=unwelcome,proto3,enum=innkeeper.shop.v1.UnwelcomeKind" json:"unwelcome,omitempty"`
+	// Why, for the staff. Whoever ordered does not read it.
+	Reason        string `protobuf:"bytes,3,opt,name=reason,proto3" json:"reason,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RefuseOrderRequest) Reset() {
+	*x = RefuseOrderRequest{}
+	mi := &file_innkeeper_shop_v1_orders_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RefuseOrderRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RefuseOrderRequest) ProtoMessage() {}
+
+func (x *RefuseOrderRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_shop_v1_orders_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RefuseOrderRequest.ProtoReflect.Descriptor instead.
+func (*RefuseOrderRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_shop_v1_orders_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *RefuseOrderRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *RefuseOrderRequest) GetUnwelcome() []UnwelcomeKind {
+	if x != nil {
+		return x.Unwelcome
+	}
+	return nil
+}
+
+func (x *RefuseOrderRequest) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+type RefuseOrderResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The payment service did not answer yet. The money goes back as soon as it does.
+	Later         bool `protobuf:"varint,1,opt,name=later,proto3" json:"later,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RefuseOrderResponse) Reset() {
+	*x = RefuseOrderResponse{}
+	mi := &file_innkeeper_shop_v1_orders_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RefuseOrderResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RefuseOrderResponse) ProtoMessage() {}
+
+func (x *RefuseOrderResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_shop_v1_orders_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RefuseOrderResponse.ProtoReflect.Descriptor instead.
+func (*RefuseOrderResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_shop_v1_orders_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *RefuseOrderResponse) GetLater() bool {
+	if x != nil {
+		return x.Later
+	}
+	return false
+}
+
+// Unwelcome is somebody from whom the shop takes nothing.
+type Unwelcome struct {
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	Id          string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Kind        UnwelcomeKind          `protobuf:"varint,2,opt,name=kind,proto3,enum=innkeeper.shop.v1.UnwelcomeKind" json:"kind,omitempty"`
+	Value       string                 `protobuf:"bytes,3,opt,name=value,proto3" json:"value,omitempty"`
+	Reason      string                 `protobuf:"bytes,4,opt,name=reason,proto3" json:"reason,omitempty"`
+	OrderNumber string                 `protobuf:"bytes,5,opt,name=order_number,json=orderNumber,proto3" json:"order_number,omitempty"`
+	CreatedAt   *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	// Who added it; empty if they are not on the staff any more.
+	CreatedBy string `protobuf:"bytes,7,opt,name=created_by,json=createdBy,proto3" json:"created_by,omitempty"`
+	// Unset for good.
+	EndsAt        *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=ends_at,json=endsAt,proto3" json:"ends_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Unwelcome) Reset() {
+	*x = Unwelcome{}
+	mi := &file_innkeeper_shop_v1_orders_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Unwelcome) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Unwelcome) ProtoMessage() {}
+
+func (x *Unwelcome) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_shop_v1_orders_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Unwelcome.ProtoReflect.Descriptor instead.
+func (*Unwelcome) Descriptor() ([]byte, []int) {
+	return file_innkeeper_shop_v1_orders_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *Unwelcome) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *Unwelcome) GetKind() UnwelcomeKind {
+	if x != nil {
+		return x.Kind
+	}
+	return UnwelcomeKind_UNWELCOME_KIND_UNSPECIFIED
+}
+
+func (x *Unwelcome) GetValue() string {
+	if x != nil {
+		return x.Value
+	}
+	return ""
+}
+
+func (x *Unwelcome) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *Unwelcome) GetOrderNumber() string {
+	if x != nil {
+		return x.OrderNumber
+	}
+	return ""
+}
+
+func (x *Unwelcome) GetCreatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return nil
+}
+
+func (x *Unwelcome) GetCreatedBy() string {
+	if x != nil {
+		return x.CreatedBy
+	}
+	return ""
+}
+
+func (x *Unwelcome) GetEndsAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.EndsAt
+	}
+	return nil
+}
+
+type ListUnwelcomeRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListUnwelcomeRequest) Reset() {
+	*x = ListUnwelcomeRequest{}
+	mi := &file_innkeeper_shop_v1_orders_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListUnwelcomeRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListUnwelcomeRequest) ProtoMessage() {}
+
+func (x *ListUnwelcomeRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_shop_v1_orders_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListUnwelcomeRequest.ProtoReflect.Descriptor instead.
+func (*ListUnwelcomeRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_shop_v1_orders_proto_rawDescGZIP(), []int{5}
+}
+
+type ListUnwelcomeResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Unwelcome     []*Unwelcome           `protobuf:"bytes,1,rep,name=unwelcome,proto3" json:"unwelcome,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListUnwelcomeResponse) Reset() {
+	*x = ListUnwelcomeResponse{}
+	mi := &file_innkeeper_shop_v1_orders_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListUnwelcomeResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListUnwelcomeResponse) ProtoMessage() {}
+
+func (x *ListUnwelcomeResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_shop_v1_orders_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListUnwelcomeResponse.ProtoReflect.Descriptor instead.
+func (*ListUnwelcomeResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_shop_v1_orders_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *ListUnwelcomeResponse) GetUnwelcome() []*Unwelcome {
+	if x != nil {
+		return x.Unwelcome
+	}
+	return nil
+}
+
+type AddUnwelcomeRequest struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Kind   UnwelcomeKind          `protobuf:"varint,1,opt,name=kind,proto3,enum=innkeeper.shop.v1.UnwelcomeKind" json:"kind,omitempty"`
+	Value  string                 `protobuf:"bytes,2,opt,name=value,proto3" json:"value,omitempty"`
+	Reason string                 `protobuf:"bytes,3,opt,name=reason,proto3" json:"reason,omitempty"`
+	// For good, and not for a year.
+	ForGood       bool `protobuf:"varint,4,opt,name=for_good,json=forGood,proto3" json:"for_good,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AddUnwelcomeRequest) Reset() {
+	*x = AddUnwelcomeRequest{}
+	mi := &file_innkeeper_shop_v1_orders_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AddUnwelcomeRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AddUnwelcomeRequest) ProtoMessage() {}
+
+func (x *AddUnwelcomeRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_shop_v1_orders_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AddUnwelcomeRequest.ProtoReflect.Descriptor instead.
+func (*AddUnwelcomeRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_shop_v1_orders_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *AddUnwelcomeRequest) GetKind() UnwelcomeKind {
+	if x != nil {
+		return x.Kind
+	}
+	return UnwelcomeKind_UNWELCOME_KIND_UNSPECIFIED
+}
+
+func (x *AddUnwelcomeRequest) GetValue() string {
+	if x != nil {
+		return x.Value
+	}
+	return ""
+}
+
+func (x *AddUnwelcomeRequest) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+func (x *AddUnwelcomeRequest) GetForGood() bool {
+	if x != nil {
+		return x.ForGood
+	}
+	return false
+}
+
+type AddUnwelcomeResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Unwelcome     *Unwelcome             `protobuf:"bytes,1,opt,name=unwelcome,proto3" json:"unwelcome,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AddUnwelcomeResponse) Reset() {
+	*x = AddUnwelcomeResponse{}
+	mi := &file_innkeeper_shop_v1_orders_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AddUnwelcomeResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AddUnwelcomeResponse) ProtoMessage() {}
+
+func (x *AddUnwelcomeResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_shop_v1_orders_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AddUnwelcomeResponse.ProtoReflect.Descriptor instead.
+func (*AddUnwelcomeResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_shop_v1_orders_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *AddUnwelcomeResponse) GetUnwelcome() *Unwelcome {
+	if x != nil {
+		return x.Unwelcome
+	}
+	return nil
+}
+
+type RemoveUnwelcomeRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RemoveUnwelcomeRequest) Reset() {
+	*x = RemoveUnwelcomeRequest{}
+	mi := &file_innkeeper_shop_v1_orders_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RemoveUnwelcomeRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RemoveUnwelcomeRequest) ProtoMessage() {}
+
+func (x *RemoveUnwelcomeRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_shop_v1_orders_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RemoveUnwelcomeRequest.ProtoReflect.Descriptor instead.
+func (*RemoveUnwelcomeRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_shop_v1_orders_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *RemoveUnwelcomeRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+type RemoveUnwelcomeResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RemoveUnwelcomeResponse) Reset() {
+	*x = RemoveUnwelcomeResponse{}
+	mi := &file_innkeeper_shop_v1_orders_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RemoveUnwelcomeResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RemoveUnwelcomeResponse) ProtoMessage() {}
+
+func (x *RemoveUnwelcomeResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_shop_v1_orders_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RemoveUnwelcomeResponse.ProtoReflect.Descriptor instead.
+func (*RemoveUnwelcomeResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_shop_v1_orders_proto_rawDescGZIP(), []int{10}
 }
 
 type ReadShopRequest struct {
@@ -144,7 +877,7 @@ type ReadShopRequest struct {
 
 func (x *ReadShopRequest) Reset() {
 	*x = ReadShopRequest{}
-	mi := &file_innkeeper_shop_v1_orders_proto_msgTypes[0]
+	mi := &file_innkeeper_shop_v1_orders_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -156,7 +889,7 @@ func (x *ReadShopRequest) String() string {
 func (*ReadShopRequest) ProtoMessage() {}
 
 func (x *ReadShopRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_shop_v1_orders_proto_msgTypes[0]
+	mi := &file_innkeeper_shop_v1_orders_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -169,7 +902,7 @@ func (x *ReadShopRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadShopRequest.ProtoReflect.Descriptor instead.
 func (*ReadShopRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_shop_v1_orders_proto_rawDescGZIP(), []int{0}
+	return file_innkeeper_shop_v1_orders_proto_rawDescGZIP(), []int{11}
 }
 
 type ReadShopResponse struct {
@@ -180,14 +913,18 @@ type ReadShopResponse struct {
 	Ready    bool          `protobuf:"varint,2,opt,name=ready,proto3" json:"ready,omitempty"`
 	Settings *ShopSettings `protobuf:"bytes,3,opt,name=settings,proto3" json:"settings,omitempty"`
 	// Where the shop is.
-	Url           string `protobuf:"bytes,4,opt,name=url,proto3" json:"url,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Url string `protobuf:"bytes,4,opt,name=url,proto3" json:"url,omitempty"`
+	// Of the orders of the last 90 days that waited for the staff: how many there were, and how
+	// many of them were accepted.
+	LookedAt         uint32 `protobuf:"varint,5,opt,name=looked_at,json=lookedAt,proto3" json:"looked_at,omitempty"`
+	LookedAtAccepted uint32 `protobuf:"varint,6,opt,name=looked_at_accepted,json=lookedAtAccepted,proto3" json:"looked_at_accepted,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *ReadShopResponse) Reset() {
 	*x = ReadShopResponse{}
-	mi := &file_innkeeper_shop_v1_orders_proto_msgTypes[1]
+	mi := &file_innkeeper_shop_v1_orders_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -199,7 +936,7 @@ func (x *ReadShopResponse) String() string {
 func (*ReadShopResponse) ProtoMessage() {}
 
 func (x *ReadShopResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_shop_v1_orders_proto_msgTypes[1]
+	mi := &file_innkeeper_shop_v1_orders_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -212,7 +949,7 @@ func (x *ReadShopResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadShopResponse.ProtoReflect.Descriptor instead.
 func (*ReadShopResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_shop_v1_orders_proto_rawDescGZIP(), []int{1}
+	return file_innkeeper_shop_v1_orders_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *ReadShopResponse) GetNeeds() []*Need {
@@ -243,20 +980,35 @@ func (x *ReadShopResponse) GetUrl() string {
 	return ""
 }
 
+func (x *ReadShopResponse) GetLookedAt() uint32 {
+	if x != nil {
+		return x.LookedAt
+	}
+	return 0
+}
+
+func (x *ReadShopResponse) GetLookedAtAccepted() uint32 {
+	if x != nil {
+		return x.LookedAtAccepted
+	}
+	return 0
+}
+
 type ShopSettings struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Everybody can order. If not, the staff can, to try it out.
 	Open bool `protobuf:"varint,1,opt,name=open,proto3" json:"open,omitempty"`
 	// An order that is paid by direct debit is accepted once the money is there, which takes
 	// about a week. If not, it is as soon as the debit is on its way.
-	WaitForDebits bool `protobuf:"varint,2,opt,name=wait_for_debits,json=waitForDebits,proto3" json:"wait_for_debits,omitempty"`
+	WaitForDebits bool      `protobuf:"varint,2,opt,name=wait_for_debits,json=waitForDebits,proto3" json:"wait_for_debits,omitempty"`
+	Looks         ShopLooks `protobuf:"varint,3,opt,name=looks,proto3,enum=innkeeper.shop.v1.ShopLooks" json:"looks,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ShopSettings) Reset() {
 	*x = ShopSettings{}
-	mi := &file_innkeeper_shop_v1_orders_proto_msgTypes[2]
+	mi := &file_innkeeper_shop_v1_orders_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -268,7 +1020,7 @@ func (x *ShopSettings) String() string {
 func (*ShopSettings) ProtoMessage() {}
 
 func (x *ShopSettings) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_shop_v1_orders_proto_msgTypes[2]
+	mi := &file_innkeeper_shop_v1_orders_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -281,7 +1033,7 @@ func (x *ShopSettings) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShopSettings.ProtoReflect.Descriptor instead.
 func (*ShopSettings) Descriptor() ([]byte, []int) {
-	return file_innkeeper_shop_v1_orders_proto_rawDescGZIP(), []int{2}
+	return file_innkeeper_shop_v1_orders_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *ShopSettings) GetOpen() bool {
@@ -298,6 +1050,13 @@ func (x *ShopSettings) GetWaitForDebits() bool {
 	return false
 }
 
+func (x *ShopSettings) GetLooks() ShopLooks {
+	if x != nil {
+		return x.Looks
+	}
+	return ShopLooks_SHOP_LOOKS_UNSPECIFIED
+}
+
 type SetShopRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Settings      *ShopSettings          `protobuf:"bytes,1,opt,name=settings,proto3" json:"settings,omitempty"`
@@ -307,7 +1066,7 @@ type SetShopRequest struct {
 
 func (x *SetShopRequest) Reset() {
 	*x = SetShopRequest{}
-	mi := &file_innkeeper_shop_v1_orders_proto_msgTypes[3]
+	mi := &file_innkeeper_shop_v1_orders_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -319,7 +1078,7 @@ func (x *SetShopRequest) String() string {
 func (*SetShopRequest) ProtoMessage() {}
 
 func (x *SetShopRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_shop_v1_orders_proto_msgTypes[3]
+	mi := &file_innkeeper_shop_v1_orders_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -332,7 +1091,7 @@ func (x *SetShopRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetShopRequest.ProtoReflect.Descriptor instead.
 func (*SetShopRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_shop_v1_orders_proto_rawDescGZIP(), []int{3}
+	return file_innkeeper_shop_v1_orders_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *SetShopRequest) GetSettings() *ShopSettings {
@@ -351,7 +1110,7 @@ type SetShopResponse struct {
 
 func (x *SetShopResponse) Reset() {
 	*x = SetShopResponse{}
-	mi := &file_innkeeper_shop_v1_orders_proto_msgTypes[4]
+	mi := &file_innkeeper_shop_v1_orders_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -363,7 +1122,7 @@ func (x *SetShopResponse) String() string {
 func (*SetShopResponse) ProtoMessage() {}
 
 func (x *SetShopResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_shop_v1_orders_proto_msgTypes[4]
+	mi := &file_innkeeper_shop_v1_orders_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -376,7 +1135,7 @@ func (x *SetShopResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetShopResponse.ProtoReflect.Descriptor instead.
 func (*SetShopResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_shop_v1_orders_proto_rawDescGZIP(), []int{4}
+	return file_innkeeper_shop_v1_orders_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *SetShopResponse) GetSettings() *ShopSettings {
@@ -394,7 +1153,7 @@ type ListOrdersRequest struct {
 
 func (x *ListOrdersRequest) Reset() {
 	*x = ListOrdersRequest{}
-	mi := &file_innkeeper_shop_v1_orders_proto_msgTypes[5]
+	mi := &file_innkeeper_shop_v1_orders_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -406,7 +1165,7 @@ func (x *ListOrdersRequest) String() string {
 func (*ListOrdersRequest) ProtoMessage() {}
 
 func (x *ListOrdersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_shop_v1_orders_proto_msgTypes[5]
+	mi := &file_innkeeper_shop_v1_orders_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -419,7 +1178,7 @@ func (x *ListOrdersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListOrdersRequest.ProtoReflect.Descriptor instead.
 func (*ListOrdersRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_shop_v1_orders_proto_rawDescGZIP(), []int{5}
+	return file_innkeeper_shop_v1_orders_proto_rawDescGZIP(), []int{16}
 }
 
 type ListOrdersResponse struct {
@@ -432,7 +1191,7 @@ type ListOrdersResponse struct {
 
 func (x *ListOrdersResponse) Reset() {
 	*x = ListOrdersResponse{}
-	mi := &file_innkeeper_shop_v1_orders_proto_msgTypes[6]
+	mi := &file_innkeeper_shop_v1_orders_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -444,7 +1203,7 @@ func (x *ListOrdersResponse) String() string {
 func (*ListOrdersResponse) ProtoMessage() {}
 
 func (x *ListOrdersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_shop_v1_orders_proto_msgTypes[6]
+	mi := &file_innkeeper_shop_v1_orders_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -457,7 +1216,7 @@ func (x *ListOrdersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListOrdersResponse.ProtoReflect.Descriptor instead.
 func (*ListOrdersResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_shop_v1_orders_proto_rawDescGZIP(), []int{6}
+	return file_innkeeper_shop_v1_orders_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *ListOrdersResponse) GetOrders() []*Order {
@@ -494,14 +1253,28 @@ type Order struct {
 	SiteWaits   bool   `protobuf:"varint,17,opt,name=site_waits,json=siteWaits,proto3" json:"site_waits,omitempty"`
 	SiteProblem string `protobuf:"bytes,18,opt,name=site_problem,json=siteProblem,proto3" json:"site_problem,omitempty"`
 	// Somebody ordered it in the panel who was a customer already.
-	Again         bool `protobuf:"varint,19,opt,name=again,proto3" json:"again,omitempty"`
+	Again bool `protobuf:"varint,19,opt,name=again,proto3" json:"again,omitempty"`
+	// For one that waits for the staff, or did: what is strange about it, and since when it does.
+	Signs       []string               `protobuf:"bytes,20,rep,name=signs,proto3" json:"signs,omitempty"`
+	ReviewSince *timestamppb.Timestamp `protobuf:"bytes,21,opt,name=review_since,json=reviewSince,proto3" json:"review_since,omitempty"`
+	// When the money goes back by itself, unless somebody says something.
+	ReviewUntil *timestamppb.Timestamp `protobuf:"bytes,22,opt,name=review_until,json=reviewUntil,proto3" json:"review_until,omitempty"`
+	// Who ordered, for one that waits.
+	Email   string `protobuf:"bytes,23,opt,name=email,proto3" json:"email,omitempty"`
+	Address string `protobuf:"bytes,24,opt,name=address,proto3" json:"address,omitempty"`
+	Domain  string `protobuf:"bytes,25,opt,name=domain,proto3" json:"domain,omitempty"`
+	// By what one can refuse them for good.
+	KnownBy []UnwelcomeKind `protobuf:"varint,26,rep,packed,name=known_by,json=knownBy,proto3,enum=innkeeper.shop.v1.UnwelcomeKind" json:"known_by,omitempty"`
+	// For one that was refused: what became of the money, and what went wrong.
+	MoneyBack     OrderMoney `protobuf:"varint,27,opt,name=money_back,json=moneyBack,proto3,enum=innkeeper.shop.v1.OrderMoney" json:"money_back,omitempty"`
+	MoneyProblem  string     `protobuf:"bytes,28,opt,name=money_problem,json=moneyProblem,proto3" json:"money_problem,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Order) Reset() {
 	*x = Order{}
-	mi := &file_innkeeper_shop_v1_orders_proto_msgTypes[7]
+	mi := &file_innkeeper_shop_v1_orders_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -513,7 +1286,7 @@ func (x *Order) String() string {
 func (*Order) ProtoMessage() {}
 
 func (x *Order) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_shop_v1_orders_proto_msgTypes[7]
+	mi := &file_innkeeper_shop_v1_orders_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -526,7 +1299,7 @@ func (x *Order) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Order.ProtoReflect.Descriptor instead.
 func (*Order) Descriptor() ([]byte, []int) {
-	return file_innkeeper_shop_v1_orders_proto_rawDescGZIP(), []int{7}
+	return file_innkeeper_shop_v1_orders_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *Order) GetId() string {
@@ -662,6 +1435,69 @@ func (x *Order) GetAgain() bool {
 	return false
 }
 
+func (x *Order) GetSigns() []string {
+	if x != nil {
+		return x.Signs
+	}
+	return nil
+}
+
+func (x *Order) GetReviewSince() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ReviewSince
+	}
+	return nil
+}
+
+func (x *Order) GetReviewUntil() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ReviewUntil
+	}
+	return nil
+}
+
+func (x *Order) GetEmail() string {
+	if x != nil {
+		return x.Email
+	}
+	return ""
+}
+
+func (x *Order) GetAddress() string {
+	if x != nil {
+		return x.Address
+	}
+	return ""
+}
+
+func (x *Order) GetDomain() string {
+	if x != nil {
+		return x.Domain
+	}
+	return ""
+}
+
+func (x *Order) GetKnownBy() []UnwelcomeKind {
+	if x != nil {
+		return x.KnownBy
+	}
+	return nil
+}
+
+func (x *Order) GetMoneyBack() OrderMoney {
+	if x != nil {
+		return x.MoneyBack
+	}
+	return OrderMoney_ORDER_MONEY_UNSPECIFIED
+}
+
+func (x *Order) GetMoneyProblem() string {
+	if x != nil {
+		return x.MoneyProblem
+	}
+	return ""
+}
+
 type Need struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Kind  NeedKind               `protobuf:"varint,1,opt,name=kind,proto3,enum=innkeeper.shop.v1.NeedKind" json:"kind,omitempty"`
@@ -676,7 +1512,7 @@ type Need struct {
 
 func (x *Need) Reset() {
 	*x = Need{}
-	mi := &file_innkeeper_shop_v1_orders_proto_msgTypes[8]
+	mi := &file_innkeeper_shop_v1_orders_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -688,7 +1524,7 @@ func (x *Need) String() string {
 func (*Need) ProtoMessage() {}
 
 func (x *Need) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_shop_v1_orders_proto_msgTypes[8]
+	mi := &file_innkeeper_shop_v1_orders_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -701,7 +1537,7 @@ func (x *Need) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Need.ProtoReflect.Descriptor instead.
 func (*Need) Descriptor() ([]byte, []int) {
-	return file_innkeeper_shop_v1_orders_proto_rawDescGZIP(), []int{8}
+	return file_innkeeper_shop_v1_orders_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *Need) GetKind() NeedKind {
@@ -736,23 +1572,59 @@ var File_innkeeper_shop_v1_orders_proto protoreflect.FileDescriptor
 
 const file_innkeeper_shop_v1_orders_proto_rawDesc = "" +
 	"\n" +
-	"\x1einnkeeper/shop/v1/orders.proto\x12\x11innkeeper.shop.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"innkeeper/options/v1/options.proto\x1a\x1einnkeeper/sales/v1/money.proto\x1a\x1cinnkeeper/shop/v1/shop.proto\"\x11\n" +
-	"\x0fReadShopRequest\"\xa6\x01\n" +
+	"\x1einnkeeper/shop/v1/orders.proto\x12\x11innkeeper.shop.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"innkeeper/options/v1/options.proto\x1a\x1einnkeeper/sales/v1/money.proto\x1a\x1cinnkeeper/shop/v1/shop.proto\"*\n" +
+	"\x12AcceptOrderRequest\x12\x14\n" +
+	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\fR\x02id\"\x15\n" +
+	"\x13AcceptOrderResponse\"\x82\x01\n" +
+	"\x12RefuseOrderRequest\x12\x14\n" +
+	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\fR\x02id\x12>\n" +
+	"\tunwelcome\x18\x02 \x03(\x0e2 .innkeeper.shop.v1.UnwelcomeKindR\tunwelcome\x12\x16\n" +
+	"\x06reason\x18\x03 \x01(\tR\x06reason\"+\n" +
+	"\x13RefuseOrderResponse\x12\x14\n" +
+	"\x05later\x18\x01 \x01(\bR\x05later\"\xb1\x02\n" +
+	"\tUnwelcome\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x124\n" +
+	"\x04kind\x18\x02 \x01(\x0e2 .innkeeper.shop.v1.UnwelcomeKindR\x04kind\x12\x14\n" +
+	"\x05value\x18\x03 \x01(\tR\x05value\x12\x16\n" +
+	"\x06reason\x18\x04 \x01(\tR\x06reason\x12!\n" +
+	"\forder_number\x18\x05 \x01(\tR\vorderNumber\x129\n" +
+	"\n" +
+	"created_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12\x1d\n" +
+	"\n" +
+	"created_by\x18\a \x01(\tR\tcreatedBy\x123\n" +
+	"\aends_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\x06endsAt\"\x16\n" +
+	"\x14ListUnwelcomeRequest\"S\n" +
+	"\x15ListUnwelcomeResponse\x12:\n" +
+	"\tunwelcome\x18\x01 \x03(\v2\x1c.innkeeper.shop.v1.UnwelcomeR\tunwelcome\"\x94\x01\n" +
+	"\x13AddUnwelcomeRequest\x124\n" +
+	"\x04kind\x18\x01 \x01(\x0e2 .innkeeper.shop.v1.UnwelcomeKindR\x04kind\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value\x12\x16\n" +
+	"\x06reason\x18\x03 \x01(\tR\x06reason\x12\x19\n" +
+	"\bfor_good\x18\x04 \x01(\bR\aforGood\"R\n" +
+	"\x14AddUnwelcomeResponse\x12:\n" +
+	"\tunwelcome\x18\x01 \x01(\v2\x1c.innkeeper.shop.v1.UnwelcomeR\tunwelcome\".\n" +
+	"\x16RemoveUnwelcomeRequest\x12\x14\n" +
+	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\fR\x02id\"\x19\n" +
+	"\x17RemoveUnwelcomeResponse\"\x11\n" +
+	"\x0fReadShopRequest\"\xf1\x01\n" +
 	"\x10ReadShopResponse\x12-\n" +
 	"\x05needs\x18\x01 \x03(\v2\x17.innkeeper.shop.v1.NeedR\x05needs\x12\x14\n" +
 	"\x05ready\x18\x02 \x01(\bR\x05ready\x12;\n" +
 	"\bsettings\x18\x03 \x01(\v2\x1f.innkeeper.shop.v1.ShopSettingsR\bsettings\x12\x10\n" +
-	"\x03url\x18\x04 \x01(\tR\x03url\"J\n" +
+	"\x03url\x18\x04 \x01(\tR\x03url\x12\x1b\n" +
+	"\tlooked_at\x18\x05 \x01(\rR\blookedAt\x12,\n" +
+	"\x12looked_at_accepted\x18\x06 \x01(\rR\x10lookedAtAccepted\"~\n" +
 	"\fShopSettings\x12\x12\n" +
 	"\x04open\x18\x01 \x01(\bR\x04open\x12&\n" +
-	"\x0fwait_for_debits\x18\x02 \x01(\bR\rwaitForDebits\"M\n" +
+	"\x0fwait_for_debits\x18\x02 \x01(\bR\rwaitForDebits\x122\n" +
+	"\x05looks\x18\x03 \x01(\x0e2\x1c.innkeeper.shop.v1.ShopLooksR\x05looks\"M\n" +
 	"\x0eSetShopRequest\x12;\n" +
 	"\bsettings\x18\x01 \x01(\v2\x1f.innkeeper.shop.v1.ShopSettingsR\bsettings\"N\n" +
 	"\x0fSetShopResponse\x12;\n" +
 	"\bsettings\x18\x01 \x01(\v2\x1f.innkeeper.shop.v1.ShopSettingsR\bsettings\"\x13\n" +
 	"\x11ListOrdersRequest\"F\n" +
 	"\x12ListOrdersResponse\x120\n" +
-	"\x06orders\x18\x01 \x03(\v2\x18.innkeeper.shop.v1.OrderR\x06orders\"\x83\x05\n" +
+	"\x06orders\x18\x01 \x03(\v2\x18.innkeeper.shop.v1.OrderR\x06orders\"\xff\a\n" +
 	"\x05Order\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
 	"\x06number\x18\x02 \x01(\tR\x06number\x123\n" +
@@ -778,12 +1650,39 @@ const file_innkeeper_shop_v1_orders_proto_rawDesc = "" +
 	"\n" +
 	"site_waits\x18\x11 \x01(\bR\tsiteWaits\x12!\n" +
 	"\fsite_problem\x18\x12 \x01(\tR\vsiteProblem\x12\x14\n" +
-	"\x05again\x18\x13 \x01(\bR\x05again\"{\n" +
+	"\x05again\x18\x13 \x01(\bR\x05again\x12\x14\n" +
+	"\x05signs\x18\x14 \x03(\tR\x05signs\x12=\n" +
+	"\freview_since\x18\x15 \x01(\v2\x1a.google.protobuf.TimestampR\vreviewSince\x12=\n" +
+	"\freview_until\x18\x16 \x01(\v2\x1a.google.protobuf.TimestampR\vreviewUntil\x12\x14\n" +
+	"\x05email\x18\x17 \x01(\tR\x05email\x12\x18\n" +
+	"\aaddress\x18\x18 \x01(\tR\aaddress\x12\x16\n" +
+	"\x06domain\x18\x19 \x01(\tR\x06domain\x12;\n" +
+	"\bknown_by\x18\x1a \x03(\x0e2 .innkeeper.shop.v1.UnwelcomeKindR\aknownBy\x12<\n" +
+	"\n" +
+	"money_back\x18\x1b \x01(\x0e2\x1d.innkeeper.shop.v1.OrderMoneyR\tmoneyBack\x12#\n" +
+	"\rmoney_problem\x18\x1c \x01(\tR\fmoneyProblem\"{\n" +
 	"\x04Need\x12/\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\x1b.innkeeper.shop.v1.NeedKindR\x04kind\x12\x10\n" +
 	"\x03met\x18\x02 \x01(\bR\x03met\x12\x16\n" +
 	"\x06advice\x18\x03 \x01(\bR\x06advice\x12\x18\n" +
-	"\amissing\x18\x04 \x01(\tR\amissing*\xcd\x03\n" +
+	"\amissing\x18\x04 \x01(\tR\amissing*\x99\x01\n" +
+	"\rUnwelcomeKind\x12\x1e\n" +
+	"\x1aUNWELCOME_KIND_UNSPECIFIED\x10\x00\x12\x18\n" +
+	"\x14UNWELCOME_KIND_EMAIL\x10\x01\x12\x19\n" +
+	"\x15UNWELCOME_KIND_DOMAIN\x10\x02\x12\x1a\n" +
+	"\x16UNWELCOME_KIND_NETWORK\x10\x03\x12\x17\n" +
+	"\x13UNWELCOME_KIND_CARD\x10\x04*f\n" +
+	"\tShopLooks\x12\x1a\n" +
+	"\x16SHOP_LOOKS_UNSPECIFIED\x10\x00\x12\x14\n" +
+	"\x10SHOP_LOOKS_SIGNS\x10\x01\x12\x12\n" +
+	"\x0eSHOP_LOOKS_ALL\x10\x02\x12\x13\n" +
+	"\x0fSHOP_LOOKS_NONE\x10\x03*l\n" +
+	"\n" +
+	"OrderMoney\x12\x1b\n" +
+	"\x17ORDER_MONEY_UNSPECIFIED\x10\x00\x12\x13\n" +
+	"\x0fORDER_MONEY_DUE\x10\x01\x12\x14\n" +
+	"\x10ORDER_MONEY_DONE\x10\x02\x12\x16\n" +
+	"\x12ORDER_MONEY_FAILED\x10\x03*\xcd\x03\n" +
 	"\bNeedKind\x12\x19\n" +
 	"\x15NEED_KIND_UNSPECIFIED\x10\x00\x12\x14\n" +
 	"\x10NEED_KIND_SELLER\x10\x01\x12\x13\n" +
@@ -804,14 +1703,20 @@ const file_innkeeper_shop_v1_orders_proto_rawDesc = "" +
 	"\x12NEED_KIND_RENEWALS\x10\x0f\x12\x15\n" +
 	"\x11NEED_KIND_BACKUPS\x10\x10\x12\x1c\n" +
 	"\x18NEED_KIND_SITE_ADDRESSES\x10\x11\x12\x16\n" +
-	"\x12NEED_KIND_PREPARED\x10\x122\xc8\x02\n" +
+	"\x12NEED_KIND_PREPARED\x10\x122\x8e\a\n" +
 	"\fOrderService\x12f\n" +
 	"\bReadShop\x12\".innkeeper.shop.v1.ReadShopRequest\x1a#.innkeeper.shop.v1.ReadShopResponse\"\x11\xd2\xf3\x18\n" +
 	"sales.read\x90\x02\x01\x12b\n" +
 	"\aSetShop\x12!.innkeeper.shop.v1.SetShopRequest\x1a\".innkeeper.shop.v1.SetShopResponse\"\x10\xd2\xf3\x18\fsales.manage\x12l\n" +
 	"\n" +
 	"ListOrders\x12$.innkeeper.shop.v1.ListOrdersRequest\x1a%.innkeeper.shop.v1.ListOrdersResponse\"\x11\xd2\xf3\x18\n" +
-	"sales.read\x90\x02\x01B\xcd\x01\n" +
+	"sales.read\x90\x02\x01\x12n\n" +
+	"\vAcceptOrder\x12%.innkeeper.shop.v1.AcceptOrderRequest\x1a&.innkeeper.shop.v1.AcceptOrderResponse\"\x10\xd2\xf3\x18\fsales.manage\x12n\n" +
+	"\vRefuseOrder\x12%.innkeeper.shop.v1.RefuseOrderRequest\x1a&.innkeeper.shop.v1.RefuseOrderResponse\"\x10\xd2\xf3\x18\fsales.manage\x12u\n" +
+	"\rListUnwelcome\x12'.innkeeper.shop.v1.ListUnwelcomeRequest\x1a(.innkeeper.shop.v1.ListUnwelcomeResponse\"\x11\xd2\xf3\x18\n" +
+	"sales.read\x90\x02\x01\x12q\n" +
+	"\fAddUnwelcome\x12&.innkeeper.shop.v1.AddUnwelcomeRequest\x1a'.innkeeper.shop.v1.AddUnwelcomeResponse\"\x10\xd2\xf3\x18\fsales.manage\x12z\n" +
+	"\x0fRemoveUnwelcome\x12).innkeeper.shop.v1.RemoveUnwelcomeRequest\x1a*.innkeeper.shop.v1.RemoveUnwelcomeResponse\"\x10\xd2\xf3\x18\fsales.manageB\xcd\x01\n" +
 	"\x15com.innkeeper.shop.v1B\vOrdersProtoP\x01ZAgithub.com/yacineoualid/innkeeper/gen/go/innkeeper/shop/v1;shopv1\xa2\x02\x03ISX\xaa\x02\x11Innkeeper.Shop.V1\xca\x02\x11Innkeeper\\Shop\\V1\xe2\x02\x1dInnkeeper\\Shop\\V1\\GPBMetadata\xea\x02\x13Innkeeper::Shop::V1b\x06proto3"
 
 var (
@@ -826,45 +1731,81 @@ func file_innkeeper_shop_v1_orders_proto_rawDescGZIP() []byte {
 	return file_innkeeper_shop_v1_orders_proto_rawDescData
 }
 
-var file_innkeeper_shop_v1_orders_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_innkeeper_shop_v1_orders_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
+var file_innkeeper_shop_v1_orders_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
+var file_innkeeper_shop_v1_orders_proto_msgTypes = make([]protoimpl.MessageInfo, 20)
 var file_innkeeper_shop_v1_orders_proto_goTypes = []any{
-	(NeedKind)(0),                 // 0: innkeeper.shop.v1.NeedKind
-	(*ReadShopRequest)(nil),       // 1: innkeeper.shop.v1.ReadShopRequest
-	(*ReadShopResponse)(nil),      // 2: innkeeper.shop.v1.ReadShopResponse
-	(*ShopSettings)(nil),          // 3: innkeeper.shop.v1.ShopSettings
-	(*SetShopRequest)(nil),        // 4: innkeeper.shop.v1.SetShopRequest
-	(*SetShopResponse)(nil),       // 5: innkeeper.shop.v1.SetShopResponse
-	(*ListOrdersRequest)(nil),     // 6: innkeeper.shop.v1.ListOrdersRequest
-	(*ListOrdersResponse)(nil),    // 7: innkeeper.shop.v1.ListOrdersResponse
-	(*Order)(nil),                 // 8: innkeeper.shop.v1.Order
-	(*Need)(nil),                  // 9: innkeeper.shop.v1.Need
-	(OrderState)(0),               // 10: innkeeper.shop.v1.OrderState
-	(*v1.Money)(nil),              // 11: innkeeper.sales.v1.Money
-	(*timestamppb.Timestamp)(nil), // 12: google.protobuf.Timestamp
+	(UnwelcomeKind)(0),              // 0: innkeeper.shop.v1.UnwelcomeKind
+	(ShopLooks)(0),                  // 1: innkeeper.shop.v1.ShopLooks
+	(OrderMoney)(0),                 // 2: innkeeper.shop.v1.OrderMoney
+	(NeedKind)(0),                   // 3: innkeeper.shop.v1.NeedKind
+	(*AcceptOrderRequest)(nil),      // 4: innkeeper.shop.v1.AcceptOrderRequest
+	(*AcceptOrderResponse)(nil),     // 5: innkeeper.shop.v1.AcceptOrderResponse
+	(*RefuseOrderRequest)(nil),      // 6: innkeeper.shop.v1.RefuseOrderRequest
+	(*RefuseOrderResponse)(nil),     // 7: innkeeper.shop.v1.RefuseOrderResponse
+	(*Unwelcome)(nil),               // 8: innkeeper.shop.v1.Unwelcome
+	(*ListUnwelcomeRequest)(nil),    // 9: innkeeper.shop.v1.ListUnwelcomeRequest
+	(*ListUnwelcomeResponse)(nil),   // 10: innkeeper.shop.v1.ListUnwelcomeResponse
+	(*AddUnwelcomeRequest)(nil),     // 11: innkeeper.shop.v1.AddUnwelcomeRequest
+	(*AddUnwelcomeResponse)(nil),    // 12: innkeeper.shop.v1.AddUnwelcomeResponse
+	(*RemoveUnwelcomeRequest)(nil),  // 13: innkeeper.shop.v1.RemoveUnwelcomeRequest
+	(*RemoveUnwelcomeResponse)(nil), // 14: innkeeper.shop.v1.RemoveUnwelcomeResponse
+	(*ReadShopRequest)(nil),         // 15: innkeeper.shop.v1.ReadShopRequest
+	(*ReadShopResponse)(nil),        // 16: innkeeper.shop.v1.ReadShopResponse
+	(*ShopSettings)(nil),            // 17: innkeeper.shop.v1.ShopSettings
+	(*SetShopRequest)(nil),          // 18: innkeeper.shop.v1.SetShopRequest
+	(*SetShopResponse)(nil),         // 19: innkeeper.shop.v1.SetShopResponse
+	(*ListOrdersRequest)(nil),       // 20: innkeeper.shop.v1.ListOrdersRequest
+	(*ListOrdersResponse)(nil),      // 21: innkeeper.shop.v1.ListOrdersResponse
+	(*Order)(nil),                   // 22: innkeeper.shop.v1.Order
+	(*Need)(nil),                    // 23: innkeeper.shop.v1.Need
+	(*timestamppb.Timestamp)(nil),   // 24: google.protobuf.Timestamp
+	(OrderState)(0),                 // 25: innkeeper.shop.v1.OrderState
+	(*v1.Money)(nil),                // 26: innkeeper.sales.v1.Money
 }
 var file_innkeeper_shop_v1_orders_proto_depIdxs = []int32{
-	9,  // 0: innkeeper.shop.v1.ReadShopResponse.needs:type_name -> innkeeper.shop.v1.Need
-	3,  // 1: innkeeper.shop.v1.ReadShopResponse.settings:type_name -> innkeeper.shop.v1.ShopSettings
-	3,  // 2: innkeeper.shop.v1.SetShopRequest.settings:type_name -> innkeeper.shop.v1.ShopSettings
-	3,  // 3: innkeeper.shop.v1.SetShopResponse.settings:type_name -> innkeeper.shop.v1.ShopSettings
-	8,  // 4: innkeeper.shop.v1.ListOrdersResponse.orders:type_name -> innkeeper.shop.v1.Order
-	10, // 5: innkeeper.shop.v1.Order.state:type_name -> innkeeper.shop.v1.OrderState
-	11, // 6: innkeeper.shop.v1.Order.gross:type_name -> innkeeper.sales.v1.Money
-	12, // 7: innkeeper.shop.v1.Order.created_at:type_name -> google.protobuf.Timestamp
-	12, // 8: innkeeper.shop.v1.Order.accepted_at:type_name -> google.protobuf.Timestamp
-	0,  // 9: innkeeper.shop.v1.Need.kind:type_name -> innkeeper.shop.v1.NeedKind
-	1,  // 10: innkeeper.shop.v1.OrderService.ReadShop:input_type -> innkeeper.shop.v1.ReadShopRequest
-	4,  // 11: innkeeper.shop.v1.OrderService.SetShop:input_type -> innkeeper.shop.v1.SetShopRequest
-	6,  // 12: innkeeper.shop.v1.OrderService.ListOrders:input_type -> innkeeper.shop.v1.ListOrdersRequest
-	2,  // 13: innkeeper.shop.v1.OrderService.ReadShop:output_type -> innkeeper.shop.v1.ReadShopResponse
-	5,  // 14: innkeeper.shop.v1.OrderService.SetShop:output_type -> innkeeper.shop.v1.SetShopResponse
-	7,  // 15: innkeeper.shop.v1.OrderService.ListOrders:output_type -> innkeeper.shop.v1.ListOrdersResponse
-	13, // [13:16] is the sub-list for method output_type
-	10, // [10:13] is the sub-list for method input_type
-	10, // [10:10] is the sub-list for extension type_name
-	10, // [10:10] is the sub-list for extension extendee
-	0,  // [0:10] is the sub-list for field type_name
+	0,  // 0: innkeeper.shop.v1.RefuseOrderRequest.unwelcome:type_name -> innkeeper.shop.v1.UnwelcomeKind
+	0,  // 1: innkeeper.shop.v1.Unwelcome.kind:type_name -> innkeeper.shop.v1.UnwelcomeKind
+	24, // 2: innkeeper.shop.v1.Unwelcome.created_at:type_name -> google.protobuf.Timestamp
+	24, // 3: innkeeper.shop.v1.Unwelcome.ends_at:type_name -> google.protobuf.Timestamp
+	8,  // 4: innkeeper.shop.v1.ListUnwelcomeResponse.unwelcome:type_name -> innkeeper.shop.v1.Unwelcome
+	0,  // 5: innkeeper.shop.v1.AddUnwelcomeRequest.kind:type_name -> innkeeper.shop.v1.UnwelcomeKind
+	8,  // 6: innkeeper.shop.v1.AddUnwelcomeResponse.unwelcome:type_name -> innkeeper.shop.v1.Unwelcome
+	23, // 7: innkeeper.shop.v1.ReadShopResponse.needs:type_name -> innkeeper.shop.v1.Need
+	17, // 8: innkeeper.shop.v1.ReadShopResponse.settings:type_name -> innkeeper.shop.v1.ShopSettings
+	1,  // 9: innkeeper.shop.v1.ShopSettings.looks:type_name -> innkeeper.shop.v1.ShopLooks
+	17, // 10: innkeeper.shop.v1.SetShopRequest.settings:type_name -> innkeeper.shop.v1.ShopSettings
+	17, // 11: innkeeper.shop.v1.SetShopResponse.settings:type_name -> innkeeper.shop.v1.ShopSettings
+	22, // 12: innkeeper.shop.v1.ListOrdersResponse.orders:type_name -> innkeeper.shop.v1.Order
+	25, // 13: innkeeper.shop.v1.Order.state:type_name -> innkeeper.shop.v1.OrderState
+	26, // 14: innkeeper.shop.v1.Order.gross:type_name -> innkeeper.sales.v1.Money
+	24, // 15: innkeeper.shop.v1.Order.created_at:type_name -> google.protobuf.Timestamp
+	24, // 16: innkeeper.shop.v1.Order.accepted_at:type_name -> google.protobuf.Timestamp
+	24, // 17: innkeeper.shop.v1.Order.review_since:type_name -> google.protobuf.Timestamp
+	24, // 18: innkeeper.shop.v1.Order.review_until:type_name -> google.protobuf.Timestamp
+	0,  // 19: innkeeper.shop.v1.Order.known_by:type_name -> innkeeper.shop.v1.UnwelcomeKind
+	2,  // 20: innkeeper.shop.v1.Order.money_back:type_name -> innkeeper.shop.v1.OrderMoney
+	3,  // 21: innkeeper.shop.v1.Need.kind:type_name -> innkeeper.shop.v1.NeedKind
+	15, // 22: innkeeper.shop.v1.OrderService.ReadShop:input_type -> innkeeper.shop.v1.ReadShopRequest
+	18, // 23: innkeeper.shop.v1.OrderService.SetShop:input_type -> innkeeper.shop.v1.SetShopRequest
+	20, // 24: innkeeper.shop.v1.OrderService.ListOrders:input_type -> innkeeper.shop.v1.ListOrdersRequest
+	4,  // 25: innkeeper.shop.v1.OrderService.AcceptOrder:input_type -> innkeeper.shop.v1.AcceptOrderRequest
+	6,  // 26: innkeeper.shop.v1.OrderService.RefuseOrder:input_type -> innkeeper.shop.v1.RefuseOrderRequest
+	9,  // 27: innkeeper.shop.v1.OrderService.ListUnwelcome:input_type -> innkeeper.shop.v1.ListUnwelcomeRequest
+	11, // 28: innkeeper.shop.v1.OrderService.AddUnwelcome:input_type -> innkeeper.shop.v1.AddUnwelcomeRequest
+	13, // 29: innkeeper.shop.v1.OrderService.RemoveUnwelcome:input_type -> innkeeper.shop.v1.RemoveUnwelcomeRequest
+	16, // 30: innkeeper.shop.v1.OrderService.ReadShop:output_type -> innkeeper.shop.v1.ReadShopResponse
+	19, // 31: innkeeper.shop.v1.OrderService.SetShop:output_type -> innkeeper.shop.v1.SetShopResponse
+	21, // 32: innkeeper.shop.v1.OrderService.ListOrders:output_type -> innkeeper.shop.v1.ListOrdersResponse
+	5,  // 33: innkeeper.shop.v1.OrderService.AcceptOrder:output_type -> innkeeper.shop.v1.AcceptOrderResponse
+	7,  // 34: innkeeper.shop.v1.OrderService.RefuseOrder:output_type -> innkeeper.shop.v1.RefuseOrderResponse
+	10, // 35: innkeeper.shop.v1.OrderService.ListUnwelcome:output_type -> innkeeper.shop.v1.ListUnwelcomeResponse
+	12, // 36: innkeeper.shop.v1.OrderService.AddUnwelcome:output_type -> innkeeper.shop.v1.AddUnwelcomeResponse
+	14, // 37: innkeeper.shop.v1.OrderService.RemoveUnwelcome:output_type -> innkeeper.shop.v1.RemoveUnwelcomeResponse
+	30, // [30:38] is the sub-list for method output_type
+	22, // [22:30] is the sub-list for method input_type
+	22, // [22:22] is the sub-list for extension type_name
+	22, // [22:22] is the sub-list for extension extendee
+	0,  // [0:22] is the sub-list for field type_name
 }
 
 func init() { file_innkeeper_shop_v1_orders_proto_init() }
@@ -878,8 +1819,8 @@ func file_innkeeper_shop_v1_orders_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_innkeeper_shop_v1_orders_proto_rawDesc), len(file_innkeeper_shop_v1_orders_proto_rawDesc)),
-			NumEnums:      1,
-			NumMessages:   9,
+			NumEnums:      4,
+			NumMessages:   20,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

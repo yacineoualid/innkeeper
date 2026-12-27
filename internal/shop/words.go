@@ -45,6 +45,9 @@ type letters struct {
 	subject, thanks, ticked, transfer, site, look, account, again, withdraw, files string
 	paidSubject, paid, lapsedSubject, lapsed                                       string
 	bouncedSubject, bounced                                                        string
+	// Somebody looks at it first, and did not accept it, or they changed their mind before.
+	reviewSubject, review, reviewThen                                           string
+	refusedSubject, refused, refusedAsk, moneyBack, cancelledSubject, cancelled string
 	// The site is there: at which address, and what a domain still needs.
 	readySubject, ready, readyWordPress, domain, domainWait, domainMove, domainNot, panel string
 }
@@ -82,6 +85,10 @@ var (
 	numbersWait     = problem{connect.CodeFailedPrecondition, "bills wait at the moment, as this was put back from a backup. Try again tomorrow, or write to us", "Rechnungen warten gerade, weil hier eine Sicherung zurückgespielt wurde. Versuchen Sie es morgen noch einmal, oder schreiben Sie uns"}
 	firstOrderWaits = problem{connect.CodeFailedPrecondition, "your first order waits for its transfer. You can order more once the money is here", "Ihre erste Bestellung wartet noch auf die Überweisung. Sobald das Geld da ist, können Sie mehr bestellen"}
 	payFirst        = problem{connect.CodeFailedPrecondition, "a project of yours is suspended because a bill is not paid. Pay it first", "eines Ihrer Projekte ist gesperrt, weil eine Rechnung nicht bezahlt ist. Bitte bezahlen Sie sie zuerst"}
+
+	notTaken   = problem{connect.CodeFailedPrecondition, "we cannot take an order from you here. If you think that this is a mistake, write to %s", "wir können hier keine Bestellung von Ihnen annehmen. Falls das ein Irrtum ist, schreiben Sie an %s"}
+	noCancel   = problem{connect.CodeFailedPrecondition, "this order is not waiting any more, so it cannot be cancelled here", "diese Bestellung wartet nicht mehr und kann hier nicht mehr storniert werden"}
+	manyPrices = problem{connect.CodeResourceExhausted, "too many prices were asked for. Try again in some minutes", "es wurden zu viele Preise abgefragt. Versuchen Sie es in ein paar Minuten noch einmal"}
 
 	noOrder = problem{connect.CodeNotFound, "there is no order at this address", "unter dieser Adresse gibt es keine Bestellung"}
 )
@@ -122,6 +129,12 @@ var in = map[string]words{
 			paidSubject: "Your transfer for the order %s is here", paid: "Thank you: your transfer is here. Your site is being made now.",
 			lapsedSubject: "Your order %s is over", lapsed: "No transfer came for your order %s of %s, so it is over. You owe nothing, and a credit note takes the bill back. If you sent the money in the last days, write to us, please.",
 			bouncedSubject: "Your order %s was not paid", bounced: "Your bank did not pay the direct debit for your order %s. So nothing was ordered, and you owe nothing. If you still want it, please order again, and choose another way to pay.",
+			reviewSubject: "Your order %s at %s has arrived", review: "Thank you for your order. It has arrived, and your payment, too. This is what you ordered:",
+			reviewThen:     "Before we accept it, somebody here looks at it. That usually takes less than a working day. Then your site is made, and you get another email. If we cannot accept it, you get all of your money back.",
+			refusedSubject: "Your order %s", refused: "We are sorry: we could not accept your order %s. So there is no contract, and nothing was made.",
+			moneyBack:        "All of your money goes back to the card or account with which you paid. Banks take up to ten days for that.",
+			refusedAsk:       "If you think that this is a mistake, write to %s.",
+			cancelledSubject: "Your order %s is cancelled", cancelled: "You cancelled your order %s before we accepted it. So there is no contract, and nothing was made.",
 			readySubject: "Your site is there", ready: "Your site is online:\n%s",
 			readyWordPress: "WordPress is in it already. You sign in to it from your panel, without a password.",
 			domain:         "To have it at %s, enter this where the DNS of the domain is:\n%s\n\n%s",
@@ -172,6 +185,12 @@ var in = map[string]words{
 			paidSubject: "Ihre Überweisung zur Bestellung %s ist da", paid: "Vielen Dank, Ihre Überweisung ist da. Ihre Website wird jetzt eingerichtet.",
 			lapsedSubject: "Ihre Bestellung %s ist erloschen", lapsed: "Für Ihre Bestellung %s vom %s kam keine Überweisung, deshalb ist sie erloschen. Sie schulden nichts, und eine Gutschrift nimmt die Rechnung zurück. Falls Sie das Geld in den letzten Tagen überwiesen haben, schreiben Sie uns bitte.",
 			bouncedSubject: "Ihre Bestellung %s wurde nicht bezahlt", bounced: "Ihre Bank hat die Lastschrift für Ihre Bestellung %s nicht bezahlt. Deshalb wurde nichts bestellt, und Sie schulden nichts. Wenn Sie es noch möchten, bestellen Sie bitte noch einmal, und wählen Sie eine andere Zahlungsart.",
+			reviewSubject: "Ihre Bestellung %s bei %s ist eingegangen", review: "Vielen Dank für Ihre Bestellung. Sie ist bei uns eingegangen, und Ihre Zahlung auch. Das haben Sie bestellt:",
+			reviewThen:     "Bevor wir sie annehmen, sieht sie sich jemand von uns an. Das dauert meist weniger als einen Werktag. Dann wird Ihre Website eingerichtet, und Sie bekommen noch eine E-Mail. Falls wir die Bestellung nicht annehmen können, bekommen Sie Ihr ganzes Geld zurück.",
+			refusedSubject: "Ihre Bestellung %s", refused: "Es tut uns leid: Wir konnten Ihre Bestellung %s nicht annehmen. Es gibt also keinen Vertrag, und es wurde nichts eingerichtet.",
+			moneyBack:        "Ihr ganzes Geld geht zurück auf die Karte oder das Konto, mit dem Sie bezahlt haben. Banken brauchen dafür bis zu zehn Tage.",
+			refusedAsk:       "Falls Sie das für einen Irrtum halten, schreiben Sie an %s.",
+			cancelledSubject: "Ihre Bestellung %s ist storniert", cancelled: "Sie haben Ihre Bestellung %s storniert, bevor wir sie angenommen haben. Es gibt also keinen Vertrag, und es wurde nichts eingerichtet.",
 			readySubject: "Ihre Website ist da", ready: "Ihre Website ist online:\n%s",
 			readyWordPress: "WordPress ist schon darin. Sie melden sich dort von Ihrem Kundenbereich aus an, ohne Passwort.",
 			domain:         "Damit sie unter %s erreichbar ist, tragen Sie das dort ein, wo die DNS-Einträge der Domain sind:\n%s\n\n%s",

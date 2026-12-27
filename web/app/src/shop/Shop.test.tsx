@@ -102,7 +102,7 @@ function server(
   orders: MessageInitShape<typeof PlacedOrderSchema>[] = [{ state: OrderState.ACCEPTED }],
 ) {
   const calls = { quotes: [] as QuoteRequest[], placed: [] as PlaceOrderRequest[], finished: 0 };
-  const refuse: { place?: ConnectError; front?: ConnectError } = {};
+  const refuse: { place?: ConnectError; front?: ConnectError; cancel?: ConnectError } = {};
   const now = { front };
   const client = createClient(
     ShopService,
@@ -128,6 +128,17 @@ function server(
           return {
             token: `t${calls.placed.length}`,
             forBrowser: r.transfer ? "" : "pi_1_secret_2",
+          };
+        },
+        cancelOrder: () => {
+          if (refuse.cancel) throw refuse.cancel;
+          return {
+            order: {
+              number: "B7K2-9QXM",
+              host: "Ada Hosting",
+              hostEmail: "hello@ada.example",
+              state: OrderState.REFUSED,
+            },
           };
         },
         finishOrder: (r) => {
@@ -602,6 +613,8 @@ describe("after an order", () => {
     [OrderState.MOVING, "Your payment is on its way"],
     [OrderState.LAPSED, "This order is over"],
     [OrderState.ODD, "We are looking at your payment"],
+    [OrderState.REVIEW, "Your order has arrived"],
+    [OrderState.REFUSED, "This order is over"],
   ])("says how it is in state %s", async (state, title) => {
     const { container } = done(server(undefined, [{ state }]));
     expect(await screen.findByRole("heading", { name: title })).toBeVisible();
@@ -618,6 +631,25 @@ describe("after an order", () => {
     done(s, true);
     expect(await screen.findByRole("heading", { name: "Thank you for your order" })).toBeVisible();
     expect(s.calls.finished).toBe(3);
+  });
+
+  it("lets them cancel an order at which nobody has looked yet", async () => {
+    const s = server(undefined, [{ state: OrderState.REVIEW, hostEmail: "hello@ada.example" }]);
+    done(s);
+    expect(await screen.findByText(/^Somebody at Ada Hosting looks at it/)).toBeVisible();
+    expect(screen.getByText("If you have a question, write to hello@ada.example.")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel the order" }));
+    fireEvent.click(screen.getByRole("button", { name: "Keep it" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel the order" }));
+    // It was accepted a moment ago.
+    s.refuse.cancel = new ConnectError("this order is not waiting", Code.FailedPrecondition);
+    fireEvent.click(screen.getByRole("button", { name: "Yes, cancel it" }));
+    expect(await screen.findByText("This order is not waiting.")).toBeVisible();
+    s.refuse.cancel = undefined;
+    fireEvent.click(screen.getByRole("button", { name: "Yes, cancel it" }));
+    expect(await screen.findByRole("heading", { name: "This order is over" })).toBeVisible();
+    expect(screen.getByText(/All of your money goes back/)).toBeVisible();
+    expect(screen.queryByRole("button")).toBeNull();
   });
 
   it("says why it was not paid, and leads back", async () => {

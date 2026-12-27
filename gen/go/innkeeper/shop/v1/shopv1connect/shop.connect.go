@@ -38,6 +38,8 @@ const (
 	ShopServiceFinishOrderProcedure = "/innkeeper.shop.v1.ShopService/FinishOrder"
 	// ShopServiceOpenAccountProcedure is the procedure name of the ShopService's OpenAccount RPC.
 	ShopServiceOpenAccountProcedure = "/innkeeper.shop.v1.ShopService/OpenAccount"
+	// ShopServiceCancelOrderProcedure is the procedure name of the ShopService's CancelOrder RPC.
+	ShopServiceCancelOrderProcedure = "/innkeeper.shop.v1.ShopService/CancelOrder"
 	// ShopServiceReadOrderProcedure is the procedure name of the ShopService's ReadOrder RPC.
 	ShopServiceReadOrderProcedure = "/innkeeper.shop.v1.ShopService/ReadOrder"
 )
@@ -87,6 +89,13 @@ var (
 			Procedure:  ShopServiceOpenAccountProcedure,
 		}
 	})
+	shopServiceCancelOrderSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_shop_v1_shop_proto.Services().ByName("ShopService").Methods().ByName("CancelOrder"),
+			Procedure:  ShopServiceCancelOrderProcedure,
+		}
+	})
 	shopServiceReadOrderSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType:       connect.StreamTypeUnary,
@@ -115,6 +124,9 @@ type ShopServiceClient interface {
 	// OpenAccount returns a link with which whoever ordered makes their account, without waiting for
 	// the email. It is there for a day after an order was accepted, until somebody uses it.
 	OpenAccount(context.Context, *v1.OpenAccountRequest) (*v1.OpenAccountResponse, error)
+	// CancelOrder ends an order that somebody of the staff has not looked at yet, for whoever
+	// placed it. The money goes back. FailedPrecondition if it is accepted by now, or over.
+	CancelOrder(context.Context, *v1.CancelOrderRequest) (*v1.CancelOrderResponse, error)
 	// ReadOrder returns how an order goes on. NotFound if there is none at this address.
 	ReadOrder(context.Context, *v1.ReadOrderRequest) (*v1.ReadOrderResponse, error)
 }
@@ -143,6 +155,9 @@ type ShopServiceHandler interface {
 	// OpenAccount returns a link with which whoever ordered makes their account, without waiting for
 	// the email. It is there for a day after an order was accepted, until somebody uses it.
 	OpenAccount(context.Context, *v1.OpenAccountRequest) (*v1.OpenAccountResponse, error)
+	// CancelOrder ends an order that somebody of the staff has not looked at yet, for whoever
+	// placed it. The money goes back. FailedPrecondition if it is accepted by now, or over.
+	CancelOrder(context.Context, *v1.CancelOrderRequest) (*v1.CancelOrderResponse, error)
 	// ReadOrder returns how an order goes on. NotFound if there is none at this address.
 	ReadOrder(context.Context, *v1.ReadOrderRequest) (*v1.ReadOrderResponse, error)
 }
@@ -158,6 +173,7 @@ func RegisterShopServiceHandler(server *connect.Server, svc ShopServiceHandler) 
 		connect.Method{Spec: shopServicePlaceOrderSpec(), Handler: adapter.placeOrder},
 		connect.Method{Spec: shopServiceFinishOrderSpec(), Handler: adapter.finishOrder},
 		connect.Method{Spec: shopServiceOpenAccountSpec(), Handler: adapter.openAccount},
+		connect.Method{Spec: shopServiceCancelOrderSpec(), Handler: adapter.cancelOrder},
 		connect.Method{Spec: shopServiceReadOrderSpec(), Handler: adapter.readOrder},
 	)
 }
@@ -187,6 +203,10 @@ func (UnimplementedShopServiceHandler) FinishOrder(context.Context, *v1.FinishOr
 
 func (UnimplementedShopServiceHandler) OpenAccount(context.Context, *v1.OpenAccountRequest) (*v1.OpenAccountResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.shop.v1.ShopService.OpenAccount is not implemented")
+}
+
+func (UnimplementedShopServiceHandler) CancelOrder(context.Context, *v1.CancelOrderRequest) (*v1.CancelOrderResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.shop.v1.ShopService.CancelOrder is not implemented")
 }
 
 func (UnimplementedShopServiceHandler) ReadOrder(context.Context, *v1.ReadOrderRequest) (*v1.ReadOrderResponse, error) {
@@ -240,6 +260,14 @@ func (c *shopServiceClient) FinishOrder(ctx context.Context, req *v1.FinishOrder
 func (c *shopServiceClient) OpenAccount(ctx context.Context, req *v1.OpenAccountRequest) (*v1.OpenAccountResponse, error) {
 	var res v1.OpenAccountResponse
 	if err := c.client.CallUnary(ctx, shopServiceOpenAccountSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *shopServiceClient) CancelOrder(ctx context.Context, req *v1.CancelOrderRequest) (*v1.CancelOrderResponse, error) {
+	var res v1.CancelOrderResponse
+	if err := c.client.CallUnary(ctx, shopServiceCancelOrderSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -321,6 +349,18 @@ func (h shopServiceHandler) openAccount(ctx context.Context, _ connect.Spec, str
 		return err
 	}
 	res, err := h.svc.OpenAccount(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h shopServiceHandler) cancelOrder(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.CancelOrderRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.CancelOrder(ctx, &req)
 	if err != nil {
 		return err
 	}

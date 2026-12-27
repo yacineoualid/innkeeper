@@ -64,6 +64,9 @@ type Config struct {
 	// Ordered sees to a payment for an order of the shop, and reports whether it is for one that
 	// is no bill yet. Nil for no shop.
 	Ordered func(ctx context.Context, payment pay.Payment) (bool, error)
+	// RefundFailed hears of money that goes back and that a bank did not take, if it is not in the
+	// books. ref is what GiveBackOrder got as its key.
+	RefundFailed func(ctx context.Context, ref uuid.UUID, problem string) error
 }
 
 // Service answers the methods of the contract innkeeper.billing.v1.

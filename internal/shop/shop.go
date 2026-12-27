@@ -66,6 +66,9 @@ type Service struct {
 	// orders bounds how many come from one address, and codes how many vouchers are tried that
 	// do not exist.
 	orders, codes *auth.Limiter
+	// prices bounds how many prices with a tax of the USA are asked for from one address, and
+	// allPrices how many in all: each costs the host something (ADR-0052, decision 8).
+	prices, allPrices *auth.Limiter
 	// paid wakes who makes the sites.
 	paid chan struct{}
 	// prepared is when the servers were last asked to get ready for new sites.
@@ -86,6 +89,7 @@ func New(st *store.Store, cfg Config, log *slog.Logger) *Service {
 	return &Service{
 		store: st, cfg: cfg, log: log,
 		orders: auth.NewLimiter(10, 3*time.Minute, cfg.Now), codes: auth.NewLimiter(10, 6*time.Minute, cfg.Now),
+		prices: auth.NewLimiter(30, time.Minute, cfg.Now), allPrices: auth.NewLimiter(500, 3*time.Minute, cfg.Now),
 		paid: make(chan struct{}, 1),
 	}
 }

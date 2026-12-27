@@ -196,6 +196,9 @@ func (s *Server) refund(i *intent, n int64, meta map[string]string) (*refund, er
 	}
 	x := &refund{ID: s.id("re"), Object: "refund", Amount: n, Currency: i.Currency, Payment: i.ID, Status: "succeeded", Created: s.now().Unix(), Meta: meta}
 	s.refunds[x.ID] = x
+	if i.Charge != nil {
+		i.Charge.Returned += n
+	}
 	s.moves("refund", x.ID, -n, 0, i.Currency, i.Real)
 	s.tell("refund.created", x.ID)
 	return x, nil

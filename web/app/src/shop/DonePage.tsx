@@ -122,6 +122,12 @@ export function DonePage({
       {order.state === OrderState.ACCEPTED && order.site && (
         <Site site={order.site} language={language} />
       )}
+      {order.state === OrderState.REVIEW && (
+        <Cancel client={client} token={token} language={language} onDone={setOrder} />
+      )}
+      {[OrderState.REVIEW, OrderState.REFUSED].includes(order.state) && order.hostEmail && (
+        <p className="text-sm text-fg-muted">{w.review.ask(order.hostEmail)}</p>
+      )}
       <Account order={order} client={client} token={token} language={language} leave={leave} />
       {order.trial && <Notice tone="warning">{w.trial}</Notice>}
       {order.state === OrderState.WAITING && <Transfer order={order} language={language} />}
@@ -132,6 +138,57 @@ export function DonePage({
           </a>
         </p>
       )}
+    </div>
+  );
+}
+
+/** Ends an order that somebody of the host's has not looked at yet (ADR-0052). */
+function Cancel({
+  client,
+  token,
+  language,
+  onDone,
+}: {
+  client: ShopClient;
+  token: string;
+  language: Language;
+  onDone: (order: PlacedOrder) => void;
+}) {
+  const w = shopWords[language].review;
+  const [asked, setAsked] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>();
+
+  async function cancel() {
+    setBusy(true);
+    setError(undefined);
+    try {
+      const { order } = await client.cancelOrder({ token });
+      if (order) onDone(order);
+    } catch (e) {
+      setError(e);
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-col items-start gap-3">
+      {asked ? (
+        <>
+          <p>{w.sure}</p>
+          <div className="flex flex-wrap gap-3">
+            <Button variant="danger" busy={busy} onClick={() => void cancel()}>
+              {w.yes}
+            </Button>
+            <Button disabled={busy} onClick={() => setAsked(false)}>
+              {w.no}
+            </Button>
+          </div>
+        </>
+      ) : (
+        <Button onClick={() => setAsked(true)}>{w.cancel}</Button>
+      )}
+      {error !== undefined && <Notice tone="danger">{errorMessage(error)}</Notice>}
     </div>
   );
 }

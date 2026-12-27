@@ -337,13 +337,34 @@ func (s *Service) ReadShop(ctx context.Context, _ *shopv1.ReadShopRequest) (*sho
 		}
 		all = append(all, &shopv1.Need{Kind: shopv1.NeedKind_NEED_KIND_PREPARED, Advice: true, Met: words == "", Missing: words})
 	}
-	return &shopv1.ReadShopResponse{Needs: all, Ready: ready(all), Settings: set, Url: s.cfg.PublicURL + "/store"}, nil
+	looked, err := q.CountLookedAt(ctx, s.now().Add(-countLooked))
+	if err != nil {
+		return nil, s.fail(ctx, "count the orders that waited", err)
+	}
+	return &shopv1.ReadShopResponse{
+		Needs: all, Ready: ready(all), Settings: set, Url: s.cfg.PublicURL + "/store", LookedAt: uint32(looked.LookedAt), LookedAtAccepted: uint32(looked.Accepted), //nolint:gosec // counted
+	}, nil
+}
+
+// countLooked is how far back the page counts the orders that waited for the staff.
+const countLooked = 90 * 24 * time.Hour
+
+// looks are which first orders wait for the staff.
+var looks = map[string]shopv1.ShopLooks{looksAtSigns: shopv1.ShopLooks_SHOP_LOOKS_SIGNS, looksAtAll: shopv1.ShopLooks_SHOP_LOOKS_ALL, looksAtNone: shopv1.ShopLooks_SHOP_LOOKS_NONE}
+
+func looksOf(m shopv1.ShopLooks) string {
+	for name, l := range looks {
+		if l == m {
+			return name
+		}
+	}
+	return looksAtSigns
 }
 
 func settings(ctx context.Context, q *db.Queries) (*shopv1.ShopSettings, error) {
 	seller, err := q.GetSeller(ctx)
 	if store.IsNotFound(err) {
-		return &shopv1.ShopSettings{}, nil
+		return &shopv1.ShopSettings{Looks: shopv1.ShopLooks_SHOP_LOOKS_SIGNS}, nil
 	}
 	if err != nil {
 		return nil, err
@@ -352,7 +373,7 @@ func settings(ctx context.Context, q *db.Queries) (*shopv1.ShopSettings, error) 
 	if err != nil && !store.IsNotFound(err) {
 		return nil, err
 	}
-	return &shopv1.ShopSettings{Open: set.Open, WaitForDebits: set.WaitForDebits}, nil
+	return &shopv1.ShopSettings{Open: set.Open, WaitForDebits: set.WaitForDebits, Looks: looks[cmp.Or(set.Looks, looksAtSigns)]}, nil
 }
 
 // SetShop implements the OrderService.
@@ -386,17 +407,17 @@ func (s *Service) SetShop(ctx context.Context, req *shopv1.SetShopRequest) (*sho
 		if err != nil {
 			return err
 		}
-		if err := q.SaveShopSettings(ctx, db.SaveShopSettingsParams{SellerID: seller.ID, Open: want.GetOpen(), WaitForDebits: want.GetWaitForDebits(), Now: now}); err != nil {
+		if err := q.SaveShopSettings(ctx, db.SaveShopSettingsParams{SellerID: seller.ID, Open: want.GetOpen(), WaitForDebits: want.GetWaitForDebits(), Looks: looksOf(want.GetLooks()), Now: now}); err != nil {
 			return err
 		}
 		return by.Record(ctx, q, audit.ActionShopSet, "seller", seller.ID, now, map[string]string{
-			"open": strconv.FormatBool(want.GetOpen()), "was_open": strconv.FormatBool(was.GetOpen()), "wait_for_debits": strconv.FormatBool(want.GetWaitForDebits()),
+			"open": strconv.FormatBool(want.GetOpen()), "was_open": strconv.FormatBool(was.GetOpen()), "wait_for_debits": strconv.FormatBool(want.GetWaitForDebits()), "looks": looksOf(want.GetLooks()),
 		})
 	})
 	if err != nil {
 		return nil, s.fail(ctx, "set the shop", err)
 	}
-	return &shopv1.SetShopResponse{Settings: &shopv1.ShopSettings{Open: want.GetOpen(), WaitForDebits: want.GetWaitForDebits()}}, nil
+	return &shopv1.SetShopResponse{Settings: &shopv1.ShopSettings{Open: want.GetOpen(), WaitForDebits: want.GetWaitForDebits(), Looks: looks[looksOf(want.GetLooks())]}}, nil
 }
 
 // mostOrders is how many the staff see at once.
@@ -430,7 +451,36 @@ func (s *Service) ListOrders(ctx context.Context, _ *shopv1.ListOrdersRequest) (
 		if r.AcceptedAt != nil {
 			o.AcceptedAt = timestamppb.New(*r.AcceptedAt)
 		}
+		if err := reviewed(o, r); err != nil {
+			return nil, s.fail(ctx, "list the orders", err)
+		}
 		out.Orders = append(out.Orders, o)
 	}
 	return out, nil
+}
+
+var moneyBacks = map[string]shopv1.OrderMoney{backDue: shopv1.OrderMoney_ORDER_MONEY_DUE, backDone: shopv1.OrderMoney_ORDER_MONEY_DONE, backFailed: shopv1.OrderMoney_ORDER_MONEY_FAILED}
+
+// reviewed fills in what the staff need to decide about an order, and what became of its money.
+func reviewed(m *shopv1.Order, r db.ListOrdersRow) error {
+	m.Signs, m.MoneyBack, m.MoneyProblem = r.Signs, moneyBacks[r.MoneyBack], r.MoneyProblem
+	if r.ReviewSince != nil {
+		m.ReviewSince = timestamppb.New(*r.ReviewSince)
+	}
+	if r.State != orderReview {
+		return nil
+	}
+	o := db.Order{Buyer: r.Buyer, Ip: r.Ip, CardID: r.CardID}
+	buyer, err := buyerOf(o)
+	if err != nil {
+		return err
+	}
+	m.Email, m.Address, m.Domain, m.ReviewUntil = buyer.GetEmail(), addressLine(buyer.GetAddress()), r.Domain, timestamppb.New(r.ReviewSince.Add(refuseAfter))
+	by := knownBy(o)
+	for _, kind := range []shopv1.UnwelcomeKind{shopv1.UnwelcomeKind_UNWELCOME_KIND_EMAIL, shopv1.UnwelcomeKind_UNWELCOME_KIND_CARD, shopv1.UnwelcomeKind_UNWELCOME_KIND_NETWORK, shopv1.UnwelcomeKind_UNWELCOME_KIND_DOMAIN} {
+		if by[kind] != "" {
+			m.KnownBy = append(m.KnownBy, kind)
+		}
+	}
+	return nil
 }

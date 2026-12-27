@@ -29,12 +29,17 @@ const (
 	eventLapsed   = "shop.lapsed"
 	eventBounced  = "shop.debit_bounced"
 	eventReady    = "shop.site_ready"
+	// Somebody of the staff looks at it first (ADR-0052). Then they did not accept it, or whoever
+	// ordered was faster and changed their mind.
+	eventReview    = "shop.looked_at"
+	eventRefused   = "shop.refused"
+	eventCancelled = "shop.cancelled"
 )
 
 // Subscribers returns the job that writes to those who ordered.
 func (s *Service) Subscribers() []jobs.Subscriber {
 	return []jobs.Subscriber{
-		{Name: "orders", Types: []string{eventAccepted, eventPaid, eventLapsed, eventBounced, eventReady}, Handle: s.letter},
+		{Name: "orders", Types: []string{eventAccepted, eventPaid, eventLapsed, eventBounced, eventReady, eventReview, eventRefused, eventCancelled}, Handle: s.letter},
 		{Name: "corrected addresses", Types: []string{identity.EventAddressChanged}, Handle: s.corrected},
 	}
 }
@@ -75,6 +80,15 @@ func (s *Service) letter(ctx context.Context, e jobs.Event) error {
 		if m.Files, err = s.files(ctx, q, o, host); err != nil {
 			return err
 		}
+	case eventReview:
+		if o.State != orderReview {
+			return nil // it is decided by now, and they hear of that
+		}
+		m.Subject, m.Text = fmt.Sprintf(w.reviewSubject, o.Number, host), paragraphs(w.review, "- "+strings.Join(o.Facts, "\n- "), w.reviewThen, fmt.Sprintf(w.look, s.pageOf(o)))
+	case eventRefused:
+		m.Subject, m.Text = fmt.Sprintf(w.refusedSubject, o.Number), paragraphs(fmt.Sprintf(w.refused, o.Number), w.moneyBack, fmt.Sprintf(w.refusedAsk, cmp.Or(seller.Email, host)))
+	case eventCancelled:
+		m.Subject, m.Text = fmt.Sprintf(w.cancelledSubject, o.Number), paragraphs(fmt.Sprintf(w.cancelled, o.Number), w.moneyBack)
 	case eventPaid:
 		m.Subject, m.Text = fmt.Sprintf(w.paidSubject, o.Number), paragraphs(w.paid, fmt.Sprintf(w.look, s.pageOf(o)))
 	case eventReady:

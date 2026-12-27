@@ -75,9 +75,13 @@ The program is some hundred instructions, needs no other software, and stays whe
    | The domain has the name of a bank or a firm that is often imitated | |
    | Somebody with this address or card was refused, or took money back through the bank | |
 
+   Refined while building it: who is on the list with their address or network cannot order at all, so only the card is a sign. How many cards were refused, Innkeeper asks Stripe at the moment of the payment.
+
 3. **Nothing of this leaves the server.** Stripe knows the payment anyway. We ask no other service about people.
 4. **Whoever ordered reads that it came in**, that somebody looks at it first, and how long that takes. They get an email with that. Neither says which sign it was.
 5. **The staff get an email**, and find the order on top of the list, with its signs in words. **Accept**, and it goes on from there. **Refuse**, and the money goes back at once, with an email that says so and to whom they can write. If nobody does anything, the staff are reminded after a day, and after seven the money goes back by itself. Nobody's money hangs in the air for longer.
+
+   Refined while building it: whoever ordered can cancel an order that nobody has looked at yet, on its page. The money of a direct debit goes back once it is here. After a restore, nothing goes back by itself, as somebody may have accepted the order since the backup.
 6. **The host chooses**: orders with signs wait (that is how it begins), every first order waits, or none.
 7. **A list of those from whom the host takes nothing**: an email address or its domain, a network, a card. Refusing an order offers to put them there. Each entry has a reason, and ends after a year unless somebody says otherwise.
 8. **Whoever tries out cards** gets ten refusals for an order. Then its payment is ended, and that network cannot order for a day. Stripe's own fields have [guards against it](https://docs.stripe.com/disputes/prevention/card-testing), too. Prices for the USA, which cost the host something at Stripe, are worked out only for a full address, and so many a day.

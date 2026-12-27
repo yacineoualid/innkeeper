@@ -76,9 +76,35 @@ type method struct {
 }
 
 type charge struct {
-	ID      string  `json:"id"`
-	Created int64   `json:"created"`
-	Details details `json:"payment_method_details"`
+	ID       string  `json:"id"`
+	Created  int64   `json:"created"`
+	Returned int64   `json:"amount_refunded"`
+	Status   string  `json:"status"`
+	Details  details `json:"payment_method_details"`
+	Outcome  struct {
+		Risk string `json:"risk_level"`
+	} `json:"outcome"`
+}
+
+// seen is what Stripe and the bank think of it. Every account can read these words; only the
+// number from 0 to 99 is for some.
+func (c *charge) seen() pay.Seen {
+	out := pay.Seen{Risky: c.Outcome.Risk == "elevated" || c.Outcome.Risk == "highest"}
+	var card struct {
+		Country string `json:"country"`
+		Funding string `json:"funding"`
+		Name    string `json:"fingerprint"`
+		Checks  struct {
+			Code     string `json:"cvc_check"`
+			Postcode string `json:"address_postal_code_check"`
+		} `json:"checks"`
+	}
+	if json.Unmarshal(c.Details["card"], &card) != nil {
+		return out // it is something else
+	}
+	out.Card, out.Country, out.Prepaid = card.Name, card.Country, card.Funding == "prepaid"
+	out.WrongCode, out.WrongPostcode = card.Checks.Code == "fail", card.Checks.Postcode == "fail"
+	return out
 }
 
 // details are with what somebody paid.
@@ -146,7 +172,7 @@ func (i *intent) payment() (pay.Payment, error) {
 		}
 	}
 	if c := i.Charge.v; c != nil && (state == pay.Paid || state == pay.Moving) {
-		out.Money = c.ID
+		out.Money, out.GivenBack, out.Seen = c.ID, c.Returned > 0, c.seen()
 	}
 	if c := i.Charge.v; state == pay.Paid && c != nil && c.Created > 0 {
 		out.At = time.Unix(c.Created, 0).UTC()
@@ -323,6 +349,23 @@ func (e event) news() pay.News {
 	n := pay.News{About: topic(e.Type), ID: e.Data.Object.ID}
 	n.Ours = n.About == pay.AboutPayment && e.Data.Object.Meta[metaAttempt] != ""
 	return n
+}
+
+// Refusals implements pay.Service. Each try is a charge.
+func (c *Client) Refusals(ctx context.Context, id string) (int, error) {
+	var got struct {
+		Data []charge `json:"data"`
+	}
+	if err := c.call(ctx, http.MethodGet, "/v1/charges", url.Values{"payment_intent": {id}, "limit": {strconv.Itoa(page)}}, "", &got); err != nil {
+		return 0, err
+	}
+	n := 0
+	for _, x := range got.Data {
+		if x.Status == "failed" {
+			n++
+		}
+	}
+	return n, nil
 }
 
 // Since implements pay.Service.

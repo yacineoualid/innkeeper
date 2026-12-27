@@ -53,6 +53,8 @@ type Service interface {
 	Take(ctx context.Context, id, way string, attempt uuid.UUID) (Payment, error)
 	// Look returns a payment as it is now.
 	Look(ctx context.Context, id string) (Payment, error)
+	// Refusals is how many tries to pay it were refused, up to a hundred.
+	Refusals(ctx context.Context, id string) (int, error)
 	// Cancel ends a payment that nobody paid, and returns what it is then: somebody may have
 	// been faster.
 	Cancel(ctx context.Context, id string) (Payment, error)
@@ -249,6 +251,22 @@ type Payment struct {
 	// Number is that of the bill, as Begin said it, and Began when the service heard of it.
 	Number string
 	Began  time.Time
+	// GivenBack says that some of it went back already.
+	GivenBack bool
+	// Seen is what the service and the bank think of it, once it is paid or on its way.
+	Seen Seen
+}
+
+// Seen is what is known of a payment beside that it was made.
+type Seen struct {
+	// Risky says that the service takes it for more dangerous than usual.
+	Risky bool
+	// Card is the service's name for the card, the same each time, and Country where its bank is,
+	// such as "DE". Prepaid says that there is no account behind it. All are empty without a card.
+	Card, Country string
+	Prepaid       bool
+	// WrongCode and WrongPostcode say that the bank has others for this card than were entered.
+	WrongCode, WrongPostcode bool
 }
 
 // Refund is money that is given back.

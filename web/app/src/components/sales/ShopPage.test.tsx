@@ -1,13 +1,20 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
+import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError, createRouterTransport } from "@connectrpc/connect";
 import {
   ListOrdersResponseSchema,
   NeedKind,
+  OrderMoney,
   OrderService,
   OrderState,
   ReadShopResponseSchema,
+  type RefuseOrderRequest,
+  ShopLooks,
+  type Unwelcome,
+  UnwelcomeKind,
+  UnwelcomeSchema,
 } from "@innkeeper/api";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
@@ -43,13 +50,50 @@ function show(
   canManage = true,
 ) {
   const now = create(ReadShopResponseSchema, { url: "https://panel.example.com/store", ...shop });
-  const refuse: { set?: ConnectError } = {};
+  const refuse: { set?: ConnectError; decide?: ConnectError; add?: ConnectError } = {};
+  const list = create(ListOrdersResponseSchema, orders);
+  const unwelcome: Unwelcome[] = [];
+  const calls = { accepted: [] as string[], refused: [] as RefuseOrderRequest[], later: false };
+  const decided = (id: string) => {
+    if (refuse.decide) throw refuse.decide;
+    list.orders = list.orders.filter((o) => o.id !== id);
+  };
   const page = renderWithApi(
     <ShopPage canManage={canManage} />,
     createRouterTransport(({ service }) => {
       service(OrderService, {
         readShop: () => now,
-        listOrders: () => create(ListOrdersResponseSchema, orders),
+        listOrders: () => list,
+        acceptOrder: (r) => {
+          decided(r.id);
+          calls.accepted.push(r.id);
+          return {};
+        },
+        refuseOrder: (r) => {
+          decided(r.id);
+          calls.refused.push(r);
+          return { later: calls.later };
+        },
+        listUnwelcome: () => ({ unwelcome }),
+        addUnwelcome: (r) => {
+          if (refuse.add) throw refuse.add;
+          const u = create(UnwelcomeSchema, {
+            id: `u${unwelcome.length}`,
+            kind: r.kind,
+            value: r.value,
+            reason: r.reason,
+            endsAt: r.forGood ? undefined : timestampFromDate(new Date("2027-12-27T12:00:00Z")),
+          });
+          unwelcome.push(u);
+          return { unwelcome: u };
+        },
+        removeUnwelcome: (r) => {
+          unwelcome.splice(
+            unwelcome.findIndex((u) => u.id === r.id),
+            1,
+          );
+          return {};
+        },
         setShop: (r) => {
           if (refuse.set) throw refuse.set;
           now.settings = r.settings;
@@ -58,7 +102,7 @@ function show(
       });
     }),
   );
-  return { ...page, now, refuse };
+  return { ...page, now, refuse, calls, unwelcome };
 }
 
 it("lists what is missing, what is there, and what is only advice", async () => {
@@ -213,4 +257,139 @@ it("has a name for every need", () => {
   const kinds = Object.values(NeedKind).filter((k) => typeof k === "number" && k > 0);
   expect(kinds.length).toBeGreaterThan(10);
   for (const kind of kinds) expect(needAbout({ kind } as never)?.label).toBeTruthy();
+});
+
+const strange = {
+  id: "o1",
+  number: "B7K2-9QXM",
+  state: OrderState.REVIEW,
+  productName: "Small hosting",
+  name: "Mallory",
+  email: "mallory@example.com",
+  address: "Nowhere 1, 80331 München, Germany",
+  domain: "paypal-help.example",
+  gross: { units: 1550n, currency: "EUR", decimals: 2 },
+  signs: ["Stripe takes this payment for more dangerous than usual.", "It is a prepaid card."],
+  reviewSince: timestampFromDate(new Date("2026-12-27T12:00:00Z")),
+  reviewUntil: timestampFromDate(new Date("2027-01-03T12:00:00Z")),
+  knownBy: [UnwelcomeKind.EMAIL, UnwelcomeKind.CARD],
+};
+
+it("has the staff accept an order that waits, with all that is strange about it", async () => {
+  const s = show({ ready: true, lookedAt: 3, lookedAtAccepted: 1 }, { orders: [strange] });
+  const waiting = await screen.findByRole("list", { name: "Orders that wait for you" });
+  expect(waiting).toHaveTextContent("mallory@example.com, Nowhere 1, 80331 München, Germany");
+  expect(waiting).toHaveTextContent("For paypal-help.example");
+  expect(waiting).toHaveTextContent("Stripe takes this payment for more dangerous than usual.");
+  expect(waiting).toHaveTextContent(/the money goes back by itself on January 3, 2027/);
+  // It is not among the others, too.
+  expect(screen.queryByRole("list", { name: "Orders" })).toBeNull();
+  expect(screen.getByText("In the last 90 days, 3 waited, and one was accepted.")).toBeVisible();
+  await expectAccessible(s.container);
+  fireEvent.click(screen.getByRole("button", { name: "Accept the order B7K2-9QXM" }));
+  expect(await screen.findByText(/^The order B7K2-9QXM is accepted/)).toBeVisible();
+  expect(s.calls.accepted).toEqual(["o1"]);
+  await waitFor(() =>
+    expect(screen.queryByRole("list", { name: "Orders that wait for you" })).toBeNull(),
+  );
+});
+
+it("refuses one, and takes nothing from them any more", async () => {
+  const s = show({ ready: true }, { orders: [strange] });
+  fireEvent.click(await screen.findByRole("button", { name: "Refuse… the order B7K2-9QXM" }));
+  const form = within(screen.getByRole("form", { name: "Refuse the order B7K2-9QXM" }));
+  await expectAccessible(s.container);
+  expect(form.queryByRole("checkbox", { name: "from this internet connection" })).toBeNull();
+  fireEvent.click(form.getByRole("checkbox", { name: "with this email address" }));
+  fireEvent.click(form.getByRole("checkbox", { name: "with this card" }));
+  fireEvent.click(form.getByRole("checkbox", { name: "with this email address" }));
+  fireEvent.change(form.getByLabelText("Why"), { target: { value: "A stolen card" } });
+  // Somebody else was faster.
+  s.refuse.decide = new ConnectError("this order does not wait any more", Code.FailedPrecondition);
+  fireEvent.click(form.getByRole("button", { name: "Refuse it, and give the money back" }));
+  expect(await screen.findByText("This order does not wait any more.")).toBeVisible();
+  s.refuse.decide = undefined;
+  s.calls.later = true;
+  fireEvent.click(form.getByRole("button", { name: "Refuse it, and give the money back" }));
+  expect(await screen.findByText(/The money goes back as soon as it is here/)).toBeVisible();
+  expect(s.calls.refused).toMatchObject([
+    { id: "o1", reason: "A stolen card", unwelcome: [UnwelcomeKind.CARD] },
+  ]);
+});
+
+it("leaves the decision to those who may take it", async () => {
+  show({ ready: true }, { orders: [strange] }, false);
+  expect(await screen.findByText("It is a prepaid card.")).toBeVisible();
+  expect(screen.queryByRole("button")).toBeNull();
+});
+
+it("says what became of the money of a refused order", async () => {
+  const refused = { ...strange, state: OrderState.REFUSED };
+  show(
+    { ready: true },
+    {
+      orders: [
+        { ...refused, moneyBack: OrderMoney.DONE },
+        { ...refused, id: "o2", moneyBack: OrderMoney.FAILED, moneyProblem: "charged back" },
+      ],
+    },
+  );
+  const [done, failed] = await screen.findAllByText(/^The money/);
+  expect(done).toHaveTextContent("The money is on its way back.");
+  expect(failed).toHaveTextContent("The money did not go back. Look at it at Stripe: charged back");
+  expect(screen.getAllByText("Not accepted")).toHaveLength(2);
+});
+
+it("says which first orders wait", async () => {
+  const s = show({ ready: true, settings: { open: true, waitForDebits: true } });
+  const which = await screen.findByLabelText("Which first orders wait for you");
+  expect(which).toHaveValue(String(ShopLooks.SIGNS));
+  fireEvent.change(which, { target: { value: String(ShopLooks.ALL) } });
+  await waitFor(() => expect(s.now.settings).toMatchObject({ looks: ShopLooks.ALL }));
+  // What else is set stays as it is.
+  expect(s.now.settings).toMatchObject({ open: true, waitForDebits: true });
+  await waitFor(() => expect(which).toHaveValue(String(ShopLooks.ALL)));
+});
+
+it("keeps a list of those from whom nothing is taken", async () => {
+  const s = show({ ready: true });
+  expect(await screen.findByText(/^Nobody is on the list/)).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Add somebody…" }));
+  const form = within(
+    screen.getByRole("form", { name: "Add somebody from whom you take nothing" }),
+  );
+  fireEvent.change(form.getByLabelText("What you know of them"), {
+    target: { value: String(UnwelcomeKind.NETWORK) },
+  });
+  fireEvent.change(form.getByLabelText("Address or network on the internet"), {
+    target: { value: "203.0.113.0/24" },
+  });
+  fireEvent.change(form.getByLabelText("Why"), { target: { value: "Spam" } });
+  await expectAccessible(s.container);
+  s.refuse.add = new ConnectError("this network is so large", Code.InvalidArgument);
+  fireEvent.click(form.getByRole("button", { name: "Add" }));
+  expect(await screen.findByText("This network is so large.")).toBeVisible();
+  s.refuse.add = undefined;
+  fireEvent.click(form.getByRole("button", { name: "Add" }));
+  const list = await screen.findByRole("list", { name: "From whom you take nothing" });
+  expect(list).toHaveTextContent(
+    "203.0.113.0/24Address or network on the internet · until December 27, 2027Spam",
+  );
+  fireEvent.click(within(list).getByRole("button", { name: "Take off 203.0.113.0/24" }));
+  expect(await screen.findByText(/^Nobody is on the list/)).toBeVisible();
+});
+
+it("names a card by its order", async () => {
+  const s = show({ ready: true });
+  s.unwelcome.push(
+    create(UnwelcomeSchema, {
+      id: "c",
+      kind: UnwelcomeKind.CARD,
+      value: "Xt5EWLLDS7FJjR1c",
+      orderNumber: "B7K2-9QXM",
+    }),
+  );
+  const list = await screen.findByRole("list", { name: "From whom you take nothing" });
+  expect(list).toHaveTextContent("The card of the order B7K2-9QXMfor good");
+  expect(list).not.toHaveTextContent("Xt5E");
 });
