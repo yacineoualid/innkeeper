@@ -53,7 +53,7 @@ const de: Fields = {
   restoreDays: 30,
 };
 
-function page(tlds: Fields[], canManage = true) {
+function page(tlds: Fields[], canManage = true, nameServers = true) {
   let all = tlds;
   const calls = {
     priced: [] as SetTldPricesRequest[],
@@ -75,6 +75,7 @@ function page(tlds: Fields[], canManage = true) {
         tlds: all,
         currency: "EUR",
         rule: { percent: 30, rounding: Rounding.ROUNDING_90, taxIncluded: true },
+        nameServers,
       }),
       addTlds: (req) => {
         all = [...all, { id: "eu", name: "eu", registrarId: "r1" }];
@@ -189,6 +190,19 @@ describe("the endings of domains", () => {
     expect(screen.getByRole("button", { name: "Move .com up" })).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: "Move .com down" }));
     await waitFor(() => expect(calls.sorted).toEqual(["de", "com"]));
+  });
+
+  it("says that no domain can lead here without name servers", async () => {
+    const view = page([de], true, false);
+    expect(await screen.findByText("This installation has no name servers")).toBeVisible();
+    expect(screen.getByRole("link", { name: /Settings/ })).toHaveAttribute(
+      "href",
+      "/console/settings",
+    );
+    view.unmount();
+    page([de]);
+    expect(await screen.findByRole("list", { name: "Endings" })).toBeVisible();
+    expect(screen.queryByText("This installation has no name servers")).toBeNull();
   });
 
   it("only shows the prices to those who may not change them", async () => {

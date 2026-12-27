@@ -2,7 +2,7 @@
 
 Your customers can have a domain with their hosting, without going to somebody else for it. You sell it as a reseller of a **registrar**: that is who may register domains with the registries ([ADR-0053](../adr/0053-domains.md)). It is for a [commercial hosting service](products-and-prices.md).
 
-> **Being built.** Now you can connect your account with a registrar, and set your prices. Ordering a domain comes next.
+> **Being built.** Now your customers can find a domain in their panel, and order it. Still to come: ordering one in the shop, together with the hosting; the page on which they change the holder and the name servers; renewing a domain after its first year; and moving one here. So **do not sell domains to real customers yet**.
 
 What you do with domains that you or your customers have already is in [Domains and DNS](domains.md).
 
@@ -66,3 +66,46 @@ Innkeeper asks each day. If an ending on sale costs you more than what is left o
 | **Getting one back** | What it takes once a domain ran out. The next year comes on top. In the first days, many take no more than that year |
 
 OpenSRS does not say what it charges for getting a domain back, nor for how long that is possible. Look it up there before you set a price.
+
+## How a customer orders one
+
+As long as the [shop](shop.md) is open, customers find **Order a domain** in their panel, under **What you have**. Strangers cannot order a domain alone.
+
+1. **They look for a name.** The page says which names are free, with each ending on sale, and what a year costs. Names have letters from a to z, digits, and hyphens between them. Others are written in another way, such as *ue* for *ü*, and the page says so. A name that costs more than others of its ending is not sold.
+2. **They say where it leads**: to a project of theirs and one of its sites, or to name servers with somebody else. The first needs [name servers of your own](domains.md). Without them, **Sales → Domains** says so, and your customers can only choose the second.
+3. **They say whose it is.** Registries want the name, the address, an email address and a telephone number. What is known is filled in already.
+4. **They agree to the registrar's contract with holders**, order, and get a bill like any other. Whoever keeps a card or another way to pay has it paid by itself.
+
+Nobody writes down for which names somebody looked. Each network can look for about 30 names in a row, and then for one every five seconds. A customer whose last three domains are not paid yet cannot order another one, as each costs you money at once.
+
+**What the holder agrees to** is written by the registrar, and for endings of countries by the registry, too. Both registrars want each holder to agree. Innkeeper shows the links next to the tick, and keeps the words with the order. Have a lawyer look over them once, as over the rest of the order page.
+
+### What happens then
+
+Usually, all of this takes a minute or two:
+
+1. Innkeeper makes the domain's DNS here and signs it, if it leads to a project.
+2. It has the registrar register the domain. The money for it leaves your account there.
+3. It gives the domain to the site, has the registry write down the key of the DNS, and locks the domain, so that nobody can move it away.
+
+The customer sees each step on the page of their order, and gets an email at the end. Some registrars write to the holder, who then has to confirm their email address. If they do not, the domain stops working after 15 days. The email says so, and so does your list.
+
+**If somebody else was faster**, the contract is taken back whole, and the money goes back by itself. If it was a transfer, the page **Sales → Renewals** says what you have to send back.
+
+**If somebody had entered the name here before**, without having it, their entry goes once the domain is registered, and they get an email. If they have mail for it here, or if it is in a project of your own, it cannot be ordered: look at it first.
+
+### Domains that wait for you
+
+**Sales → Domains** lists the domains of your customers. Those on their way come first. **Needs you** stands next to one that does not go on without you, and the line below says why. Those who do the billing get an email, too. The usual reasons:
+
+| What it says | What to do |
+|---|---|
+| There is not enough money in your account | Put some in, at the registrar |
+| The registrar does not let Innkeeper in | Enter the new password or key above |
+| The registry did not register it, or refused it | Read why. Often, something about the holder is not as the registry wants it |
+
+Innkeeper tries again by itself, every ten minutes to every hour. **Go on now** has it try at once.
+
+**Give up** ends the order. The money goes back, and the customer gets an email. Innkeeper asks the registrar first: a domain that is there already cannot be given up.
+
+**After a [backup](backups.md) was put back**, no domain is registered before you have said that the books are right, as with bills. Then Innkeeper looks at the registrar first, so nothing is registered twice.

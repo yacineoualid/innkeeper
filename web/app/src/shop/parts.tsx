@@ -226,6 +226,10 @@ export function VoucherPart({
 const sentenceOf = (text?: string) =>
   text ? `${text.charAt(0).toUpperCase()}${text.slice(1)}.` : undefined;
 
+/** The addresses in what somebody ticks. A click on the words themselves ticks them. */
+const addressesIn = (text: string) =>
+  (text.match(/https:\/\/[^\s]+/g) ?? []).map((url) => url.replace(/[.,:;)]+$/, ""));
+
 /** What has to be ticked, and the texts that it is about. */
 export function Ticks({
   quote,
@@ -241,6 +245,7 @@ export function Ticks({
   language: Language;
 }) {
   const w = shopWords[language];
+  const outside = quote.consents.flatMap((c) => addressesIn(c.text));
   return (
     <div className="flex flex-col gap-4">
       {quote.consents.map((c) => (
@@ -252,7 +257,7 @@ export function Ticks({
           onChange={(e) => onTick(c, e.target.checked)}
         />
       ))}
-      {quote.texts.length > 0 && (
+      {quote.texts.length + outside.length > 0 && (
         <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
           <span>{w.readTexts}</span>
           {quote.texts.map((t) => (
@@ -264,6 +269,17 @@ export function Ticks({
               className="underline underline-offset-4"
             >
               {t.name}
+            </a>
+          ))}
+          {outside.map((url) => (
+            <a
+              key={url}
+              href={url}
+              target="_blank"
+              rel="noreferrer"
+              className="underline underline-offset-4"
+            >
+              {new URL(url).hostname.replace(/^www\./, "")}
             </a>
           ))}
         </p>

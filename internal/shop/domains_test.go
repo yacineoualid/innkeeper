@@ -197,6 +197,11 @@ func TestOrdersADomain(t *testing.T) {
 		t.Errorf("no name: %v", f)
 	}
 
+	goods, err := h.s.ListGoods(ctx, &shopv1.ListGoodsRequest{CustomerId: customer})
+	h.ok("read what is on sale", err)
+	if k := goods.GetHolder(); !goods.GetDomains() || !goods.GetLeadsHere() || k.GetFirstName() != "Anna" || k.GetLastName() != "Müller" || k.GetCity() == "" || k.GetCountry() != "DE" || k.GetEmail() == "" || k.GetPhone() != "" {
+		t.Errorf("before the first domain, the page knows %v", goods)
+	}
 	wish := &shopv1.DomainWish{Name: "tulips.de", Holder: holder(), ProjectId: project.String(), SiteId: site.String()}
 	req, q := h.wishes(ctx, customer, de.GetPriceId(), wish)
 	facts := strings.Join(q.GetFacts(), "\n")
@@ -216,7 +221,7 @@ func TestOrdersADomain(t *testing.T) {
 		t.Errorf("they agree to %q", text)
 	}
 	without := &shopv1.OrderAgainRequest{CustomerId: customer, Key: uuid.NewString(), PriceId: req.GetPriceId(), Gross: req.GetGross(), Facts: req.GetFacts(), Wish: wish}
-	_, err := h.s.OrderAgain(ctx, without)
+	_, err = h.s.OrderAgain(ctx, without)
 	h.code("without the ticks", err, connect.CodeInvalidArgument, "Häkchen")
 	h.post()
 	placed, err := h.s.OrderAgain(ctx, req)
@@ -239,6 +244,10 @@ func TestOrdersADomain(t *testing.T) {
 	}
 	if r := h.reads(placed.GetToken()).GetRegisters(); r.GetStep() != shopv1.DomainStep_DOMAIN_STEP_READY || !slices.Equal(host.sites, []string{"tulips.de"}) {
 		t.Errorf("at the end: %v, %v", r, host.sites)
+	}
+	// The next one has the same holder, unless they enter another.
+	if goods, err = h.s.ListGoods(ctx, &shopv1.ListGoodsRequest{CustomerId: customer}); err != nil || goods.GetHolder().GetPhone() != "+49 30 1234567" {
+		t.Errorf("after the first domain, the page knows %v, %v", goods.GetHolder(), err)
 	}
 	// The bill has its name.
 	if n := h.count(`SELECT count(*) FROM invoice_lines WHERE invoice_id = $1 AND description = 'Domain tulips.de' AND period_to = period_from + interval '1 year' - interval '1 day'`, uuid.MustParse(placed.GetInvoiceId())); n != 1 {

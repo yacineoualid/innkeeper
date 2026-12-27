@@ -5,6 +5,7 @@ import { timestampFromMs } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError, createClient, createRouterTransport } from "@connectrpc/connect";
 import {
   ConsentKind,
+  DomainStep,
   FinishOrderResponseSchema,
   LimitKind,
   LimitSchema,
@@ -706,6 +707,65 @@ describe("after an order", () => {
     const asked = s.calls.finished;
     await new Promise((r) => setTimeout(r, 150));
     expect(s.calls.finished).toBe(asked);
+  });
+
+  it("shows how a domain is registered, and what became of it", async () => {
+    const at = (step: DomainStep, more: object = {}) => ({
+      state: OrderState.ACCEPTED,
+      again: true,
+      registers: { name: "tulips.de", step, ...more },
+    });
+    const s = server(undefined, [
+      at(DomainStep.DNS),
+      at(DomainStep.REGISTRY),
+      at(DomainStep.SITE, { late: true }),
+      at(DomainStep.READY, { proofOpen: true, leftOut: "this plan has no room" }),
+    ]);
+    const steps = () =>
+      within(screen.getByRole("region", { name: "Your domain is being registered" }))
+        .getAllByRole("listitem")
+        .map((l) => l.textContent);
+    const { container } = render(
+      <DonePage client={s.client} token="t1" language="en" back={false} again={60} />,
+    );
+    expect(await screen.findByText("Your domain is being registered")).toBeVisible();
+    expect(steps()).toEqual([
+      "Its DNS is made(being done now)",
+      "The registry writes it down as yours",
+      "It gets its records, and its site",
+    ]);
+    await waitFor(() =>
+      expect(steps()[1]).toBe("The registry writes it down as yours(being done now)"),
+    );
+    expect(await screen.findByText(/^This takes longer than usual/)).toBeVisible();
+    expect(await screen.findByRole("heading", { name: "tulips.de is yours" })).toBeVisible();
+    expect(screen.getByText("The site did not get it: this plan has no room.")).toBeVisible();
+    expect(screen.getByRole("link", { name: "Go to your panel" })).toHaveAttribute(
+      "href",
+      "/panel",
+    );
+    expect(screen.getByText(/^Look for an email of the registrar/)).toBeVisible();
+    await expectAccessible(container);
+    const asked = s.calls.finished;
+    await new Promise((r) => setTimeout(r, 150));
+    expect(s.calls.finished).toBe(asked);
+  });
+
+  it("says that somebody else was faster", async () => {
+    done(
+      server(undefined, [
+        {
+          state: OrderState.ACCEPTED,
+          registers: { name: "tulips.de", step: DomainStep.LOST, proofOpen: true },
+        },
+      ]),
+      false,
+    );
+    expect(
+      await screen.findByRole("heading", { name: "tulips.de could not be registered" }),
+    ).toBeVisible();
+    expect(screen.getByText(/What you paid for it goes back to you/)).toBeVisible();
+    expect(screen.queryByText(/^Look for an email/)).toBeNull();
   });
 
   it("says what shows whose the domain is, if it led here before", async () => {

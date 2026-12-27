@@ -60,16 +60,27 @@ export function OwnProducts({
           ))}
         </ul>
       )}
-      {canManage && more && (
-        <p className="mt-3">
-          <Link
-            to="/panel/order"
-            search={{ customer: customerId }}
-            className={buttonClasses({ variant: "secondary" })}
-          >
-            Order something more…
-          </Link>
-        </p>
+      {canManage && (more || goods.data?.domains) && (
+        <div className="mt-3 flex flex-wrap gap-3">
+          {more && (
+            <Link
+              to="/panel/order"
+              search={{ customer: customerId }}
+              className={buttonClasses({ variant: "secondary" })}
+            >
+              Order something more…
+            </Link>
+          )}
+          {goods.data?.domains && (
+            <Link
+              to="/panel/order"
+              search={{ customer: customerId, what: "domain" }}
+              className={buttonClasses({ variant: "secondary" })}
+            >
+              Order a domain…
+            </Link>
+          )}
+        </div>
       )}
       {ended.length > 0 && (
         <details className="mt-3">

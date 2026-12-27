@@ -1,0 +1,276 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+import { DomainFree, DomainQuestion } from "@innkeeper/api";
+import type { HolderField } from "./holder.ts";
+import type { Language } from "./words.ts";
+
+/** What a domain is called while it is made, step by step. */
+export type DomainPart = "dns" | "registry" | "site";
+
+/** What the pages say on which somebody finds and orders a domain. */
+export interface DomainWords {
+  title: string;
+  intro: string;
+  search: string;
+  searchHint: string;
+  look: string;
+  looking: string;
+  noName: string;
+  changed: (label: string) => string;
+  otherEnding: (ending: string) => string;
+  found: string;
+  sum: (free: number, all: number) => string;
+  /** How it is with a name. */
+  free: Record<DomainFree, string>;
+  aYear: (price: string) => string;
+  choose: string;
+  more: string;
+  otherName: string;
+  another: string;
+
+  leads: string;
+  here: (project: string) => string;
+  hereHint: string;
+  elsewhere: string;
+  elsewhereHint: string;
+  project: string;
+  site: string;
+  siteHint: string;
+  noSite: string;
+  noProject: string;
+  /** The host has no name servers. */
+  notHere: string;
+  servers: string;
+  serversHint: string;
+  twoServers: string;
+
+  holder: string;
+  holderText: string;
+  forFirm: string;
+  fields: Record<HolderField, string>;
+  streetHint: string;
+  emailHint: string;
+  phoneHint: string;
+  badEmail: string;
+  badPhone: string;
+  questions: Record<DomainQuestion, string>;
+  choices: Record<string, string>;
+  choice: string;
+
+  making: string;
+  steps: Record<DomainPart, string>;
+  late: string;
+  closeIt: string;
+  ready: (name: string) => string;
+  readyText: string;
+  lost: (name: string) => string;
+  lostText: string;
+  proof: (name: string) => string;
+  leftOut: (why: string) => string;
+}
+
+export const domainWords: Record<Language, DomainWords> = {
+  en: {
+    title: "Order a domain",
+    intro: "Look for a name. You see which ones are free, and what they cost.",
+    search: "The name that you want",
+    searchHint: "Such as my-bakery, or my-bakery.com",
+    look: "Look for it",
+    looking: "Asking the registries…",
+    noName: "Nothing of this can be in a name. Use letters from a to z, digits and hyphens.",
+    changed: (label) =>
+      `Names here have letters from a to z, digits, and hyphens between them. So this is about “${label}”.`,
+    otherEnding: (ending) => `.${ending} is not on sale here. These are:`,
+    found: "Names that you can look at",
+    sum: (free, all) =>
+      free === 0 ? `None of these ${all} is free.` : `${free} of ${all} are free.`,
+    free: {
+      [DomainFree.UNSPECIFIED]: "No answer now",
+      [DomainFree.YES]: "Free",
+      [DomainFree.NO]: "Taken",
+      [DomainFree.PREMIUM]: "Costs more, not sold here",
+    },
+    aYear: (price) => `${price} a year`,
+    choose: "Choose",
+    more: "Show more endings",
+    otherName: "Choose another name",
+    another: "Order another domain",
+
+    leads: "Where it leads",
+    here: (project) => (project ? `To the project ${project}` : "To a project of mine here"),
+    hereHint: "Its DNS is here, and a site of yours gets it, with its certificate.",
+    elsewhere: "To another place",
+    elsewhereHint: "Its DNS is with somebody else, who told you their name servers.",
+    project: "Project",
+    site: "Site that visitors see there",
+    siteHint: "You can change that at any time.",
+    noSite: "None yet",
+    noProject:
+      "You have no project here to which it could lead. So enter the name servers where its DNS is.",
+    notHere:
+      "Domains cannot lead to your projects here yet. So enter the name servers where its DNS is.",
+    servers: "Name servers",
+    serversHint: "At least two, each on a line of its own, such as ns1.example.net",
+    twoServers: "Enter at least two name servers.",
+
+    holder: "Whose it is",
+    holderText:
+      "The holder has the rights to the domain. The registry gets all of this, and so does the registrar.",
+    forFirm: "It is for a firm, or an organization",
+    fields: {
+      firm: "Firm or organization",
+      firstName: "First name",
+      lastName: "Last name",
+      street: "Street and number",
+      postcode: "Postcode",
+      city: "City",
+      region: "State or province",
+      country: "Country",
+      email: "Email address",
+      phone: "Telephone number",
+    },
+    streetHint: "Some registries refuse an address without the number of the house.",
+    emailHint:
+      "The registrar may write there, and want an answer. Without one, a domain can stop working.",
+    phoneHint: "With the code of the country, such as +44 20 7946 0123",
+    badEmail: "This does not look like an email address.",
+    badPhone: "Enter it with the code of the country, such as +44 20 7946 0123.",
+    questions: {
+      [DomainQuestion.UNSPECIFIED]: "",
+      [DomainQuestion.US_NEXUS]: "What ties the holder to the United States",
+      [DomainQuestion.US_PURPOSE]: "What the domain is for",
+      [DomainQuestion.EU_CITIZENSHIP]: "Country of the EU of which the holder is a citizen",
+    },
+    choices: {
+      C11: "They are a citizen",
+      C12: "They live there for good",
+      C21: "It is a firm or an organization from there",
+      P1: "Business",
+      P2: "A club, a church, or another non-profit",
+      P3: "Somebody’s own use",
+      P4: "Education",
+      P5: "The government",
+    },
+    choice: "Choose…",
+
+    making: "Your domain is being registered",
+    steps: {
+      dns: "Its DNS is made",
+      registry: "The registry writes it down as yours",
+      site: "It gets its records, and its site",
+    },
+    late: "This takes longer than usual. Somebody looks at it, and you get an email once it is there.",
+    closeIt: "You can close this page. You get an email once it is there.",
+    ready: (name) => `${name} is yours`,
+    readyText: "It can take some hours until everybody in the world finds it.",
+    lost: (name) => `${name} could not be registered`,
+    lostText:
+      "Somebody else was faster, or the registry does not give it out. What you paid for it goes back to you. We wrote you an email.",
+    proof: (name) =>
+      `Look for an email of the registrar, and confirm your address there. Otherwise ${name} stops working after 15 days.`,
+    leftOut: (why) => `The site did not get it: ${why}`,
+  },
+  de: {
+    title: "Eine Domain bestellen",
+    intro: "Suchen Sie einen Namen. Sie sehen, welche frei sind und was sie kosten.",
+    search: "Der Name, den Sie möchten",
+    searchHint: "Zum Beispiel meine-baeckerei oder meine-baeckerei.de",
+    look: "Suchen",
+    looking: "Wir fragen die Vergabestellen…",
+    noName:
+      "Daraus lässt sich kein Name machen. Möglich sind Buchstaben von a bis z, Ziffern und Bindestriche.",
+    changed: (label) =>
+      `Namen bestehen hier aus Buchstaben von a bis z, Ziffern und Bindestrichen dazwischen. Darum geht es hier um „${label}“.`,
+    otherEnding: (ending) => `.${ending} gibt es hier nicht. Diese gibt es:`,
+    found: "Namen zur Auswahl",
+    sum: (free, all) =>
+      free === 0
+        ? `Von diesen ${all} ist keiner frei.`
+        : `${free} von ${all} ${free === 1 ? "ist" : "sind"} frei.`,
+    free: {
+      [DomainFree.UNSPECIFIED]: "Gerade keine Antwort",
+      [DomainFree.YES]: "Frei",
+      [DomainFree.NO]: "Vergeben",
+      [DomainFree.PREMIUM]: "Kostet mehr, gibt es hier nicht",
+    },
+    aYear: (price) => `${price} im Jahr`,
+    choose: "Auswählen",
+    more: "Weitere Endungen zeigen",
+    otherName: "Anderen Namen wählen",
+    another: "Noch eine Domain bestellen",
+
+    leads: "Wohin sie führt",
+    here: (project) => (project ? `Zum Projekt ${project}` : "Zu einem Projekt von mir hier"),
+    hereHint: "Ihr DNS ist hier, und eine Ihrer Websites bekommt sie, mit Zertifikat.",
+    elsewhere: "Woandershin",
+    elsewhereHint: "Ihr DNS ist bei jemand anderem, der Ihnen seine Nameserver genannt hat.",
+    project: "Projekt",
+    site: "Website, die Besucher dort sehen",
+    siteHint: "Das können Sie jederzeit ändern.",
+    noSite: "Noch keine",
+    noProject:
+      "Sie haben hier kein Projekt, zu dem sie führen könnte. Geben Sie deshalb die Nameserver ein, bei denen ihr DNS ist.",
+    notHere:
+      "Domains können noch nicht zu Ihren Projekten hier führen. Geben Sie deshalb die Nameserver ein, bei denen ihr DNS ist.",
+    servers: "Nameserver",
+    serversHint: "Mindestens zwei, jeder in einer eigenen Zeile, zum Beispiel ns1.example.net",
+    twoServers: "Geben Sie mindestens zwei Nameserver ein.",
+
+    holder: "Wem sie gehört",
+    holderText:
+      "Der Inhaber hat die Rechte an der Domain. Die Vergabestelle und der Registrar bekommen alle diese Angaben.",
+    forFirm: "Sie ist für eine Firma oder Organisation",
+    fields: {
+      firm: "Firma oder Organisation",
+      firstName: "Vorname",
+      lastName: "Nachname",
+      street: "Straße und Hausnummer",
+      postcode: "Postleitzahl",
+      city: "Ort",
+      region: "Bundesstaat oder Provinz",
+      country: "Land",
+      email: "E-Mail-Adresse",
+      phone: "Telefonnummer",
+    },
+    streetHint: "Manche Vergabestellen lehnen eine Adresse ohne Hausnummer ab.",
+    emailHint:
+      "Der Registrar schreibt vielleicht dorthin und möchte eine Antwort. Ohne sie kann eine Domain ausfallen.",
+    phoneHint: "Mit der Vorwahl des Landes, zum Beispiel +49 30 1234567",
+    badEmail: "Das sieht nicht wie eine E-Mail-Adresse aus.",
+    badPhone: "Geben Sie sie mit der Vorwahl des Landes ein, zum Beispiel +49 30 1234567.",
+    questions: {
+      [DomainQuestion.UNSPECIFIED]: "",
+      [DomainQuestion.US_NEXUS]: "Was den Inhaber mit den USA verbindet",
+      [DomainQuestion.US_PURPOSE]: "Wofür die Domain ist",
+      [DomainQuestion.EU_CITIZENSHIP]: "EU-Land, dessen Staatsangehörigkeit der Inhaber hat",
+    },
+    choices: {
+      C11: "Staatsangehörigkeit der USA",
+      C12: "Dauerhafter Wohnsitz in den USA",
+      C21: "Firma oder Organisation aus den USA",
+      P1: "Geschäftlich",
+      P2: "Verein, Kirche oder andere gemeinnützige Organisation",
+      P3: "Privat",
+      P4: "Bildung",
+      P5: "Behörde",
+    },
+    choice: "Bitte wählen…",
+
+    making: "Ihre Domain wird registriert",
+    steps: {
+      dns: "Ihr DNS wird angelegt",
+      registry: "Die Vergabestelle trägt sie für Sie ein",
+      site: "Sie bekommt ihre Einträge und ihre Website",
+    },
+    late: "Das dauert länger als sonst. Jemand sieht es sich an, und Sie bekommen eine E-Mail, sobald sie da ist.",
+    closeIt: "Sie können diese Seite schließen. Sie bekommen eine E-Mail, sobald sie da ist.",
+    ready: (name) => `${name} gehört Ihnen`,
+    readyText: "Es kann einige Stunden dauern, bis alle auf der Welt sie finden.",
+    lost: (name) => `${name} konnte nicht registriert werden`,
+    lostText:
+      "Jemand anderes war schneller, oder die Vergabestelle gibt sie nicht heraus. Was Sie dafür bezahlt haben, bekommen Sie zurück. Wir haben Ihnen eine E-Mail geschrieben.",
+    proof: (name) =>
+      `Suchen Sie nach einer E-Mail des Registrars, und bestätigen Sie dort Ihre Adresse. Sonst fällt ${name} nach 15 Tagen aus.`,
+    leftOut: (why) => `Die Website hat sie nicht bekommen: ${why}`,
+  },
+};

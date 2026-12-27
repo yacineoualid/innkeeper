@@ -2,7 +2,9 @@
 
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import {
+  DomainStep,
   OrderAccount,
+  type OrderedDomain,
   type OrderedSite,
   OrderState,
   type PlacedOrder,
@@ -14,7 +16,9 @@ import { Circle, CircleCheck, LoaderCircle } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { PayCodePicture } from "../components/billing/PayCodePicture.tsx";
 import { errorMessage } from "../lib/errors.ts";
+import { sentence } from "../lib/format.ts";
 import { moneyText } from "../lib/money.ts";
+import { type DomainPart, domainWords } from "./domainWords.ts";
 import { at } from "./parts.tsx";
 import { isNotFound, NotHere, type ShopClient } from "./ShopApp.tsx";
 import { type Language, type Step, shopWords } from "./words.ts";
@@ -69,7 +73,8 @@ export function DonePage({
         if (!paying && !isMade(known)) return;
         if (!paying) setChecking(false);
         // One that takes long takes longer than somebody looks at this page.
-        const slower = missed || known?.site?.late ? 10 : i < MINUTE ? 1 : 3;
+        const late = known?.site?.late || known?.registers?.late;
+        const slower = missed || late ? 10 : i < MINUTE ? 1 : 3;
         await new Promise((resolve) => setTimeout(resolve, slower * again));
         if (gone.current) return;
       }
@@ -122,6 +127,9 @@ export function DonePage({
       {order.state === OrderState.ACCEPTED && order.site && (
         <Site site={order.site} language={language} />
       )}
+      {order.state === OrderState.ACCEPTED && order.registers && (
+        <Registers domain={order.registers} language={language} />
+      )}
       {order.state === OrderState.REVIEW && (
         <Cancel client={client} token={token} language={language} onDone={setOrder} />
       )}
@@ -129,6 +137,13 @@ export function DonePage({
         <p className="text-sm text-fg-muted">{w.review.ask(order.hostEmail)}</p>
       )}
       <Account order={order} client={client} token={token} language={language} leave={leave} />
+      {order.again && order.account === OrderAccount.UNSPECIFIED && (
+        <p>
+          <a href="/panel" className={buttonClasses({ variant: "secondary" })}>
+            {w.access.enter}
+          </a>
+        </p>
+      )}
       {order.trial && <Notice tone="warning">{w.trial}</Notice>}
       {order.state === OrderState.WAITING && <Transfer order={order} language={language} />}
       {over && (
@@ -253,7 +268,87 @@ function Account({
 
 /** Whether something is being made for an order, so that it is worth asking again. */
 const isMade = (o?: PlacedOrder) =>
-  o?.state === OrderState.ACCEPTED && o.site !== undefined && o.site.step !== SiteStep.READY;
+  o?.state === OrderState.ACCEPTED &&
+  ((o.site !== undefined && o.site.step !== SiteStep.READY) ||
+    (o.registers !== undefined && !isOver(o.registers.step)));
+
+const isOver = (step: DomainStep) => [DomainStep.READY, DomainStep.LOST].includes(step);
+
+/** What is made, one after another. The one at which it is now turns. */
+function Steps({
+  steps,
+  language,
+}: {
+  steps: { name: string; label: string; step: "done" | "now" | "later" }[];
+  language: Language;
+}) {
+  const w = shopWords[language];
+  return (
+    <ol className="flex flex-col gap-3">
+      {steps.map(({ name, label, step }) => (
+        <li key={name} className="flex items-center gap-3">
+          {step === "done" ? (
+            <CircleCheck aria-hidden size={20} className="shrink-0 text-success-fg" />
+          ) : step === "now" ? (
+            <LoaderCircle
+              aria-hidden
+              size={20}
+              className="shrink-0 animate-spin text-fg-muted motion-reduce:animate-none"
+            />
+          ) : (
+            <Circle aria-hidden size={20} className="shrink-0 text-fg-muted" />
+          )}
+          <span className={step === "later" ? "text-fg-muted" : ""}>{label}</span>
+          <span className="sr-only">
+            {step === "done" ? `(${w.stepDone})` : step === "now" ? `(${w.stepNow})` : ""}
+          </span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+const domainSteps: [DomainPart, DomainStep][] = [
+  ["dns", DomainStep.DNS],
+  ["registry", DomainStep.REGISTRY],
+  ["site", DomainStep.SITE],
+];
+
+/** A domain that is registered for them, step by step (ADR-0053). */
+function Registers({ domain: d, language }: { domain: OrderedDomain; language: Language }) {
+  const w = domainWords[language];
+  const [title, text] =
+    d.step === DomainStep.READY
+      ? [w.ready(d.name), w.readyText]
+      : d.step === DomainStep.LOST
+        ? [w.lost(d.name), w.lostText]
+        : [w.making, d.late ? w.late : w.closeIt];
+  return (
+    <section
+      aria-label={title}
+      className="flex flex-col gap-4 rounded-xl border border-line bg-surface p-6"
+    >
+      <h2 className="text-lg font-semibold break-words">{title}</h2>
+      {!isOver(d.step) && (
+        <Steps
+          language={language}
+          steps={domainSteps.map(([name, step]) => ({
+            name,
+            label: w.steps[name],
+            step: step < d.step ? "done" : step === d.step ? "now" : "later",
+          }))}
+        />
+      )}
+      <p role="status" className="text-fg-muted">
+        {text}
+      </p>
+      {d.leftOut && <Notice tone="warning">{sentence(w.leftOut(d.leftOut))}</Notice>}
+      {d.proofOpen && d.step !== DomainStep.LOST && (
+        <Notice tone="warning">{w.proof(d.name)}</Notice>
+      )}
+    </section>
+  );
+}
 
 const madeSteps: [Step, SiteStep][] = [
   ["paid", SiteStep.MONEY],
@@ -276,30 +371,14 @@ function Site({ site: s, language }: { site: OrderedSite; language: Language }) 
         className="flex flex-col gap-4 rounded-xl border border-line bg-surface p-6"
       >
         <h2 className="text-lg font-semibold">{w.making}</h2>
-        <ol className="flex flex-col gap-3">
-          {steps.map(([name, step]) => {
-            const done = step < s.step;
-            return (
-              <li key={name} className="flex items-center gap-3">
-                {done ? (
-                  <CircleCheck aria-hidden size={20} className="shrink-0 text-success-fg" />
-                ) : name === now ? (
-                  <LoaderCircle
-                    aria-hidden
-                    size={20}
-                    className="shrink-0 animate-spin text-fg-muted motion-reduce:animate-none"
-                  />
-                ) : (
-                  <Circle aria-hidden size={20} className="shrink-0 text-fg-muted" />
-                )}
-                <span className={done || name === now ? "" : "text-fg-muted"}>{w.steps[name]}</span>
-                <span className="sr-only">
-                  {done ? `(${w.stepDone})` : name === now ? `(${w.stepNow})` : ""}
-                </span>
-              </li>
-            );
-          })}
-        </ol>
+        <Steps
+          language={language}
+          steps={steps.map(([name, step]) => ({
+            name,
+            label: w.steps[name],
+            step: step < s.step ? "done" : name === now ? "now" : "later",
+          }))}
+        />
         <p role="status" className="text-fg-muted">
           {s.late ? w.late : w.closeIt}
         </p>

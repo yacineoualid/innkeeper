@@ -1,0 +1,243 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+// How somebody finds a domain, and says whose it is to be. Nothing here knows whether that is in the
+// panel or in the shop.
+
+import { DomainFree, DomainQuestion, type FoundDomain, type FoundDomains } from "@innkeeper/api";
+import { Badge, Button, Checkbox, Field, Notice, SelectField } from "@innkeeper/ui";
+import { type FormEvent, useId, useMemo, useRef, useState } from "react";
+import { countriesIn } from "../lib/countries.ts";
+import { errorMessage } from "../lib/errors.ts";
+import { moneyText } from "../lib/money.ts";
+import { hasRegion } from "./buyer.ts";
+import { domainWords } from "./domainWords.ts";
+import { answersTo, asked, type HolderDraft, type HolderField, inEurope } from "./holder.ts";
+import { Part } from "./parts.tsx";
+import { type Language, shopWords } from "./words.ts";
+
+/** Looks for names, and has somebody choose one. */
+export function Finder({
+  find,
+  onChoose,
+  language,
+}: {
+  find: (text: string, page: number) => Promise<FoundDomains | undefined>;
+  onChoose: (domain: FoundDomain) => void;
+  language: Language;
+}) {
+  const w = domainWords[language];
+  const [text, setText] = useState("");
+  const [found, setFound] = useState<FoundDomains>();
+  const [busy, setBusy] = useState<"new" | "more">();
+  const [error, setError] = useState<string>();
+  // What the names are about that stand there, and the last page of them.
+  const at = useRef({ text: "", page: 0 });
+
+  async function look(next: { text: string; page: number }) {
+    setBusy(next.page === 0 ? "new" : "more");
+    setError(undefined);
+    try {
+      const got = await find(next.text, next.page);
+      if (!got) return;
+      at.current = next;
+      setFound((old) =>
+        next.page > 0 && old ? { ...got, domains: [...old.domains, ...got.domains] } : got,
+      );
+    } catch (e) {
+      setError(errorMessage(e));
+      if (next.page === 0) setFound(undefined);
+    } finally {
+      setBusy(undefined);
+    }
+  }
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    if (text.trim() && !busy) void look({ text: text.trim(), page: 0 });
+  }
+
+  const free = found?.domains.filter((d) => d.free === DomainFree.YES).length ?? 0;
+  return (
+    <div className="flex flex-col gap-6">
+      <search>
+        <form
+          onSubmit={submit}
+          noValidate
+          className="grid items-start gap-3 sm:grid-cols-[minmax(0,1fr)_max-content]"
+        >
+          <Field
+            label={w.search}
+            hint={w.searchHint}
+            autoCapitalize="none"
+            autoComplete="off"
+            spellCheck={false}
+            inputMode="url"
+            enterKeyHint="search"
+            maxLength={253}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+          />
+          <div className="sm:mt-7">
+            <Button
+              type="submit"
+              variant="primary"
+              busy={busy === "new"}
+              disabled={!text.trim() || busy === "more"}
+            >
+              {w.look}
+            </Button>
+          </div>
+        </form>
+      </search>
+      <div className="flex flex-col gap-4" aria-busy={!!busy}>
+        <p role="status" className="text-fg-muted empty:hidden">
+          {busy === "new"
+            ? w.looking
+            : found && found.domains.length > 0 && w.sum(free, found.domains.length)}
+        </p>
+        {error && <Notice tone="danger">{error}</Notice>}
+        {found && !found.label && <Notice tone="warning">{w.noName}</Notice>}
+        {found?.label && found.changed && <Notice tone="info">{w.changed(found.label)}</Notice>}
+        {found?.otherEnding && <Notice tone="info">{w.otherEnding(found.otherEnding)}</Notice>}
+        {found && found.domains.length > 0 && (
+          <ul
+            aria-label={w.found}
+            className="divide-y divide-line rounded-xl border border-line bg-surface px-5"
+          >
+            {found.domains.map((d) => (
+              <Found key={d.name} domain={d} onChoose={onChoose} language={language} />
+            ))}
+          </ul>
+        )}
+        {found?.more && (
+          <div>
+            <Button
+              busy={busy === "more"}
+              onClick={() => void look({ text: at.current.text, page: at.current.page + 1 })}
+            >
+              {w.more}
+            </Button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function Found({
+  domain: d,
+  onChoose,
+  language,
+}: {
+  domain: FoundDomain;
+  onChoose: (domain: FoundDomain) => void;
+  language: Language;
+}) {
+  const w = domainWords[language];
+  const free = d.free === DomainFree.YES;
+  return (
+    <li className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
+      <span
+        className={`min-w-0 flex-1 basis-40 break-all ${free ? "font-medium" : "text-fg-muted"}`}
+      >
+        {d.name}
+      </span>
+      <Badge tone={free ? "success" : "neutral"}>{w.free[d.free]}</Badge>
+      {free && d.each && <span className="text-sm">{w.aYear(moneyText(d.each, language))}</span>}
+      {free && (
+        <Button aria-label={`${w.choose}: ${d.name}`} onClick={() => onChoose(d)}>
+          {w.choose}
+        </Button>
+      )}
+    </li>
+  );
+}
+
+/** Whose it is to be. The registry learns all of this. */
+export function HolderPart({
+  draft: d,
+  onChange,
+  asks,
+  missing,
+  tried,
+  language,
+}: {
+  draft: HolderDraft;
+  onChange: (draft: HolderDraft) => void;
+  asks: DomainQuestion[];
+  /** What is wrong, by field. It is shown once somebody clicked on the button. */
+  missing: Partial<Record<HolderField, string>>;
+  tried: boolean;
+  language: Language;
+}) {
+  const w = domainWords[language];
+  const countries = useMemo(() => countriesIn(language), [language]);
+  // The page has other addresses, and browsers keep them apart by this.
+  const section = `section-${useId().replace(/\W/g, "")}`;
+  const field = (name: HolderField, autoComplete: string, maxLength = 100) => ({
+    label: w.fields[name],
+    error: tried ? missing[name] : undefined,
+    autoComplete: `${section} ${autoComplete}`,
+    maxLength,
+    value: d[name],
+    onChange: (e: { target: { value: string } }) => onChange({ ...d, [name]: e.target.value }),
+  });
+  return (
+    <Part title={w.holder}>
+      <p className="text-sm text-fg-muted">{w.holderText}</p>
+      <Checkbox
+        label={w.forFirm}
+        checked={d.forFirm}
+        onChange={(e) => onChange({ ...d, forFirm: e.target.checked })}
+      />
+      {d.forFirm && <Field required {...field("firm", "organization")} />}
+      <div className="grid items-start gap-4 sm:grid-cols-2">
+        <Field required {...field("firstName", "given-name", 60)} />
+        <Field required {...field("lastName", "family-name", 60)} />
+      </div>
+      <Field required hint={w.streetHint} {...field("street", "address-line1")} />
+      <div className="grid items-start gap-4 sm:grid-cols-[8rem_1fr]">
+        <Field required {...field("postcode", "postal-code", 20)} />
+        <Field required {...field("city", "address-level2")} />
+      </div>
+      {hasRegion(d.country) && <Field required {...field("region", "address-level1")} />}
+      <SelectField
+        label={w.fields.country}
+        autoComplete={`${section} country`}
+        value={d.country}
+        onChange={(e) => onChange({ ...d, country: e.target.value })}
+      >
+        {countries.map((c) => (
+          <option key={c.code} value={c.code}>
+            {c.name}
+          </option>
+        ))}
+      </SelectField>
+      <Field required type="email" hint={w.emailHint} {...field("email", "email", 254)} />
+      <Field required type="tel" hint={w.phoneHint} {...field("phone", "tel", 30)} />
+      {asked(d, asks).map((q) => (
+        <SelectField
+          key={q}
+          label={w.questions[q]}
+          value={d.answers[q] ?? ""}
+          error={tried && !d.answers[q] ? shopWords[language].required(w.questions[q]) : undefined}
+          onChange={(e) => onChange({ ...d, answers: { ...d.answers, [q]: e.target.value } })}
+        >
+          <option value="">{w.choice}</option>
+          {q === DomainQuestion.EU_CITIZENSHIP
+            ? countries
+                .filter((c) => inEurope.includes(c.code))
+                .map((c) => (
+                  <option key={c.code} value={c.code}>
+                    {c.name}
+                  </option>
+                ))
+            : answersTo[q]?.map((a) => (
+                <option key={a} value={a}>
+                  {w.choices[a]}
+                </option>
+              ))}
+        </SelectField>
+      ))}
+    </Part>
+  );
+}

@@ -133,6 +133,8 @@ message ListTldsResponse {
   string currency = 2;
   // As it was used last, or a usual one.
   PriceRule rule = 3;
+  // This installation has name servers, so that a domain can lead to a customer's project.
+  bool name_servers = 4;
 }
 
 message AddTldsRequest {

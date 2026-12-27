@@ -150,7 +150,7 @@ export function Checkbox({
         {...input}
       />
       <div className="flex min-w-0 flex-1 flex-col">
-        <label htmlFor={id} className="text-sm">
+        <label htmlFor={id} className="text-sm break-words">
           {label}
         </label>
         <Help id={id} hint={hint} error={error} />

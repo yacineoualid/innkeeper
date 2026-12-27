@@ -289,6 +289,28 @@ func (e Sold) Asks() []domainv1.DomainQuestion {
 	return out
 }
 
+// LeadsHere says whether a domain can lead to a project here, which takes name servers.
+func (s *Service) LeadsHere(ctx context.Context, q *db.Queries) (bool, error) {
+	if s.cfg.Hosting == nil {
+		return false, nil
+	}
+	names, err := s.cfg.Hosting.NameServers(ctx, q)
+	return len(names) > 0, err
+}
+
+// HolderBefore is who the holder of a customer's last domain was. Nil if they have none.
+func (s *Service) HolderBefore(ctx context.Context, q *db.Queries, customer uuid.UUID) (*domainv1.Holder, error) {
+	raw, err := q.LastHolder(ctx, customer)
+	if store.IsNotFound(err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var h domainv1.Holder
+	return &h, protojson.Unmarshal(raw, &h)
+}
+
 // holderFor is a holder as a registrar gets them.
 func holderFor(h *domainv1.Holder, language string) registrar.Holder {
 	out := registrar.Holder{

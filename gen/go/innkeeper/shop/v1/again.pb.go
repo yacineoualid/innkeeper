@@ -9,9 +9,10 @@
 package shopv1
 
 import (
-	v1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/billing/v1"
+	v11 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/billing/v1"
+	v1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/domain/v1"
 	_ "github.com/yacineoualid/innkeeper/gen/go/innkeeper/options/v1"
-	v11 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/sales/v1"
+	v12 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/sales/v1"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	reflect "reflect"
@@ -75,7 +76,14 @@ type ListGoodsResponse struct {
 	// In the customer's language. It is not open if nobody can order now.
 	Shop *ReadShopfrontResponse `protobuf:"bytes,1,opt,name=shop,proto3" json:"shop,omitempty"`
 	// Why this customer cannot order now, for people. Empty if they can.
-	Problem       string `protobuf:"bytes,2,opt,name=problem,proto3" json:"problem,omitempty"`
+	Problem string `protobuf:"bytes,2,opt,name=problem,proto3" json:"problem,omitempty"`
+	// They can look for a domain, and order it.
+	Domains bool `protobuf:"varint,3,opt,name=domains,proto3" json:"domains,omitempty"`
+	// What is known of the holder of a domain that they order: that of their last one, or what their
+	// bills say. Only if there are domains.
+	Holder *v1.Holder `protobuf:"bytes,4,opt,name=holder,proto3" json:"holder,omitempty"`
+	// A domain can lead to a project here: the host has name servers.
+	LeadsHere     bool `protobuf:"varint,5,opt,name=leads_here,json=leadsHere,proto3" json:"leads_here,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -122,6 +130,27 @@ func (x *ListGoodsResponse) GetProblem() string {
 		return x.Problem
 	}
 	return ""
+}
+
+func (x *ListGoodsResponse) GetDomains() bool {
+	if x != nil {
+		return x.Domains
+	}
+	return false
+}
+
+func (x *ListGoodsResponse) GetHolder() *v1.Holder {
+	if x != nil {
+		return x.Holder
+	}
+	return nil
+}
+
+func (x *ListGoodsResponse) GetLeadsHere() bool {
+	if x != nil {
+		return x.LeadsHere
+	}
+	return false
 }
 
 type FindDomainsRequest struct {
@@ -303,7 +332,7 @@ type QuoteAgainResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Quote *QuoteResponse         `protobuf:"bytes,1,opt,name=quote,proto3" json:"quote,omitempty"`
 	// With what the bill is paid by itself. Unset if they pay it themselves.
-	Way           *v1.Way `protobuf:"bytes,2,opt,name=way,proto3" json:"way,omitempty"`
+	Way           *v11.Way `protobuf:"bytes,2,opt,name=way,proto3" json:"way,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -345,7 +374,7 @@ func (x *QuoteAgainResponse) GetQuote() *QuoteResponse {
 	return nil
 }
 
-func (x *QuoteAgainResponse) GetWay() *v1.Way {
+func (x *QuoteAgainResponse) GetWay() *v11.Way {
 	if x != nil {
 		return x.Way
 	}
@@ -360,7 +389,7 @@ type OrderAgainRequest struct {
 	PriceId string `protobuf:"bytes,3,opt,name=price_id,json=priceId,proto3" json:"price_id,omitempty"`
 	Voucher string `protobuf:"bytes,4,opt,name=voucher,proto3" json:"voucher,omitempty"`
 	// What the page shows.
-	Gross *v11.Money `protobuf:"bytes,5,opt,name=gross,proto3" json:"gross,omitempty"`
+	Gross *v12.Money `protobuf:"bytes,5,opt,name=gross,proto3" json:"gross,omitempty"`
 	Facts []string   `protobuf:"bytes,6,rep,name=facts,proto3" json:"facts,omitempty"`
 	// All that QuoteAgain asked for.
 	Consents []*Consent `protobuf:"bytes,7,rep,name=consents,proto3" json:"consents,omitempty"`
@@ -431,7 +460,7 @@ func (x *OrderAgainRequest) GetVoucher() string {
 	return ""
 }
 
-func (x *OrderAgainRequest) GetGross() *v11.Money {
+func (x *OrderAgainRequest) GetGross() *v12.Money {
 	if x != nil {
 		return x.Gross
 	}
@@ -547,13 +576,17 @@ var File_innkeeper_shop_v1_again_proto protoreflect.FileDescriptor
 
 const file_innkeeper_shop_v1_again_proto_rawDesc = "" +
 	"\n" +
-	"\x1dinnkeeper/shop/v1/again.proto\x12\x11innkeeper.shop.v1\x1a\x1finnkeeper/billing/v1/ways.proto\x1a\"innkeeper/options/v1/options.proto\x1a\x1einnkeeper/sales/v1/money.proto\x1a\x1finnkeeper/shop/v1/domains.proto\x1a\x1cinnkeeper/shop/v1/shop.proto\"9\n" +
+	"\x1dinnkeeper/shop/v1/again.proto\x12\x11innkeeper.shop.v1\x1a\x1finnkeeper/billing/v1/ways.proto\x1a innkeeper/domain/v1/holder.proto\x1a\"innkeeper/options/v1/options.proto\x1a\x1einnkeeper/sales/v1/money.proto\x1a\x1finnkeeper/shop/v1/domains.proto\x1a\x1cinnkeeper/shop/v1/shop.proto\"9\n" +
 	"\x10ListGoodsRequest\x12%\n" +
 	"\vcustomer_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\rR\n" +
-	"customerId\"k\n" +
+	"customerId\"\xd9\x01\n" +
 	"\x11ListGoodsResponse\x12<\n" +
 	"\x04shop\x18\x01 \x01(\v2(.innkeeper.shop.v1.ReadShopfrontResponseR\x04shop\x12\x18\n" +
-	"\aproblem\x18\x02 \x01(\tR\aproblem\"c\n" +
+	"\aproblem\x18\x02 \x01(\tR\aproblem\x12\x18\n" +
+	"\adomains\x18\x03 \x01(\bR\adomains\x123\n" +
+	"\x06holder\x18\x04 \x01(\v2\x1b.innkeeper.domain.v1.HolderR\x06holder\x12\x1d\n" +
+	"\n" +
+	"leads_here\x18\x05 \x01(\bR\tleadsHere\"c\n" +
 	"\x12FindDomainsRequest\x12%\n" +
 	"\vcustomer_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\rR\n" +
 	"customerId\x12\x12\n" +
@@ -622,37 +655,39 @@ var file_innkeeper_shop_v1_again_proto_goTypes = []any{
 	(*OrderAgainRequest)(nil),     // 6: innkeeper.shop.v1.OrderAgainRequest
 	(*OrderAgainResponse)(nil),    // 7: innkeeper.shop.v1.OrderAgainResponse
 	(*ReadShopfrontResponse)(nil), // 8: innkeeper.shop.v1.ReadShopfrontResponse
-	(*FoundDomains)(nil),          // 9: innkeeper.shop.v1.FoundDomains
-	(*DomainWish)(nil),            // 10: innkeeper.shop.v1.DomainWish
-	(*QuoteResponse)(nil),         // 11: innkeeper.shop.v1.QuoteResponse
-	(*v1.Way)(nil),                // 12: innkeeper.billing.v1.Way
-	(*v11.Money)(nil),             // 13: innkeeper.sales.v1.Money
-	(*Consent)(nil),               // 14: innkeeper.shop.v1.Consent
-	(SiteBegins)(0),               // 15: innkeeper.shop.v1.SiteBegins
+	(*v1.Holder)(nil),             // 9: innkeeper.domain.v1.Holder
+	(*FoundDomains)(nil),          // 10: innkeeper.shop.v1.FoundDomains
+	(*DomainWish)(nil),            // 11: innkeeper.shop.v1.DomainWish
+	(*QuoteResponse)(nil),         // 12: innkeeper.shop.v1.QuoteResponse
+	(*v11.Way)(nil),               // 13: innkeeper.billing.v1.Way
+	(*v12.Money)(nil),             // 14: innkeeper.sales.v1.Money
+	(*Consent)(nil),               // 15: innkeeper.shop.v1.Consent
+	(SiteBegins)(0),               // 16: innkeeper.shop.v1.SiteBegins
 }
 var file_innkeeper_shop_v1_again_proto_depIdxs = []int32{
 	8,  // 0: innkeeper.shop.v1.ListGoodsResponse.shop:type_name -> innkeeper.shop.v1.ReadShopfrontResponse
-	9,  // 1: innkeeper.shop.v1.FindDomainsResponse.found:type_name -> innkeeper.shop.v1.FoundDomains
-	10, // 2: innkeeper.shop.v1.QuoteAgainRequest.wish:type_name -> innkeeper.shop.v1.DomainWish
-	11, // 3: innkeeper.shop.v1.QuoteAgainResponse.quote:type_name -> innkeeper.shop.v1.QuoteResponse
-	12, // 4: innkeeper.shop.v1.QuoteAgainResponse.way:type_name -> innkeeper.billing.v1.Way
-	13, // 5: innkeeper.shop.v1.OrderAgainRequest.gross:type_name -> innkeeper.sales.v1.Money
-	14, // 6: innkeeper.shop.v1.OrderAgainRequest.consents:type_name -> innkeeper.shop.v1.Consent
-	15, // 7: innkeeper.shop.v1.OrderAgainRequest.begins:type_name -> innkeeper.shop.v1.SiteBegins
-	10, // 8: innkeeper.shop.v1.OrderAgainRequest.wish:type_name -> innkeeper.shop.v1.DomainWish
-	0,  // 9: innkeeper.shop.v1.AgainService.ListGoods:input_type -> innkeeper.shop.v1.ListGoodsRequest
-	2,  // 10: innkeeper.shop.v1.AgainService.FindDomains:input_type -> innkeeper.shop.v1.FindDomainsRequest
-	4,  // 11: innkeeper.shop.v1.AgainService.QuoteAgain:input_type -> innkeeper.shop.v1.QuoteAgainRequest
-	6,  // 12: innkeeper.shop.v1.AgainService.OrderAgain:input_type -> innkeeper.shop.v1.OrderAgainRequest
-	1,  // 13: innkeeper.shop.v1.AgainService.ListGoods:output_type -> innkeeper.shop.v1.ListGoodsResponse
-	3,  // 14: innkeeper.shop.v1.AgainService.FindDomains:output_type -> innkeeper.shop.v1.FindDomainsResponse
-	5,  // 15: innkeeper.shop.v1.AgainService.QuoteAgain:output_type -> innkeeper.shop.v1.QuoteAgainResponse
-	7,  // 16: innkeeper.shop.v1.AgainService.OrderAgain:output_type -> innkeeper.shop.v1.OrderAgainResponse
-	13, // [13:17] is the sub-list for method output_type
-	9,  // [9:13] is the sub-list for method input_type
-	9,  // [9:9] is the sub-list for extension type_name
-	9,  // [9:9] is the sub-list for extension extendee
-	0,  // [0:9] is the sub-list for field type_name
+	9,  // 1: innkeeper.shop.v1.ListGoodsResponse.holder:type_name -> innkeeper.domain.v1.Holder
+	10, // 2: innkeeper.shop.v1.FindDomainsResponse.found:type_name -> innkeeper.shop.v1.FoundDomains
+	11, // 3: innkeeper.shop.v1.QuoteAgainRequest.wish:type_name -> innkeeper.shop.v1.DomainWish
+	12, // 4: innkeeper.shop.v1.QuoteAgainResponse.quote:type_name -> innkeeper.shop.v1.QuoteResponse
+	13, // 5: innkeeper.shop.v1.QuoteAgainResponse.way:type_name -> innkeeper.billing.v1.Way
+	14, // 6: innkeeper.shop.v1.OrderAgainRequest.gross:type_name -> innkeeper.sales.v1.Money
+	15, // 7: innkeeper.shop.v1.OrderAgainRequest.consents:type_name -> innkeeper.shop.v1.Consent
+	16, // 8: innkeeper.shop.v1.OrderAgainRequest.begins:type_name -> innkeeper.shop.v1.SiteBegins
+	11, // 9: innkeeper.shop.v1.OrderAgainRequest.wish:type_name -> innkeeper.shop.v1.DomainWish
+	0,  // 10: innkeeper.shop.v1.AgainService.ListGoods:input_type -> innkeeper.shop.v1.ListGoodsRequest
+	2,  // 11: innkeeper.shop.v1.AgainService.FindDomains:input_type -> innkeeper.shop.v1.FindDomainsRequest
+	4,  // 12: innkeeper.shop.v1.AgainService.QuoteAgain:input_type -> innkeeper.shop.v1.QuoteAgainRequest
+	6,  // 13: innkeeper.shop.v1.AgainService.OrderAgain:input_type -> innkeeper.shop.v1.OrderAgainRequest
+	1,  // 14: innkeeper.shop.v1.AgainService.ListGoods:output_type -> innkeeper.shop.v1.ListGoodsResponse
+	3,  // 15: innkeeper.shop.v1.AgainService.FindDomains:output_type -> innkeeper.shop.v1.FindDomainsResponse
+	5,  // 16: innkeeper.shop.v1.AgainService.QuoteAgain:output_type -> innkeeper.shop.v1.QuoteAgainResponse
+	7,  // 17: innkeeper.shop.v1.AgainService.OrderAgain:output_type -> innkeeper.shop.v1.OrderAgainResponse
+	14, // [14:18] is the sub-list for method output_type
+	10, // [10:14] is the sub-list for method input_type
+	10, // [10:10] is the sub-list for extension type_name
+	10, // [10:10] is the sub-list for extension extendee
+	0,  // [0:10] is the sub-list for field type_name
 }
 
 func init() { file_innkeeper_shop_v1_again_proto_init() }
