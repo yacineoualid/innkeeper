@@ -41,6 +41,8 @@ func PostfixServices() []string { return []string{postfixService, postfixInstanc
 const (
 	queue      = "/var/spool/postfix"
 	postfixBin = "/usr/sbin/postfix"
+	// kickBin tells a service of Postfix that there is something to do.
+	kickBin    = "/usr/sbin/postkick"
 	dovecotBin = "/usr/sbin/dovecot"
 	ownUser    = "innkeeper-mail"
 )
@@ -237,6 +239,8 @@ type Server struct {
 	Chown func(ctx context.Context, owner, path string) error
 	// Now is the clock; nil means time.Now.
 	Now func() time.Time
+	// Pause waits for a moment; nil does.
+	Pause func(ctx context.Context, d time.Duration)
 
 	mu    sync.Mutex
 	ready bool
@@ -490,11 +494,32 @@ func (s *Server) start(ctx context.Context, todo sysfile.Todo) error {
 		}
 	}
 	if err := todo.Do(reloadBoth, func() error {
-		return s.Run.Run(ctx, nil, "systemctl", "reload", DovecotService, postfixService)
+		return s.reload(ctx, DovecotService, postfixService)
 	}); err != nil {
 		return err
 	}
-	return todo.Do(reloadPostfix, func() error { return s.Run.Run(ctx, nil, "systemctl", "reload", postfixService) })
+	return todo.Do(reloadPostfix, func() error { return s.reload(ctx, postfixService) })
+}
+
+// reload has services read their settings again, Postfix among them. Postfix ends its queue
+// manager by that, and begins another one with the next message. One that came in at this very
+// moment would wait for it, up to five minutes. So the next queue manager begins now.
+func (s *Server) reload(ctx context.Context, services ...string) error {
+	if err := s.Run.Run(ctx, nil, "systemctl", append([]string{"reload"}, services...)...); err != nil {
+		return err
+	}
+	// The one of before has to be gone, or it takes the message for nothing.
+	if s.Pause != nil {
+		s.Pause(ctx, time.Second)
+	} else {
+		select {
+		case <-ctx.Done():
+		case <-time.After(time.Second):
+		}
+	}
+	// Without it, a message comes later, and nothing else is wrong.
+	_ = s.Run.Run(ctx, nil, kickBin, "public", "qmgr", "I")
+	return nil
 }
 
 // endSessions signs everybody out of the mailboxes that were closed since it last
