@@ -14,7 +14,7 @@ UPDATE billing_settings SET automatic = false, restored_from = @restored_from::t
 -- Those who have something whose next period begins on a day or before it, or that was never
 -- billed, the longest waiting first.
 SELECT s.customer_id FROM subscriptions s
-WHERE s.ended_at IS NULL AND s.billed_to IS NOT NULL AND (s.fresh OR s.billed_to < @before::date)
+WHERE s.ended_at IS NULL AND s.billed_to IS NOT NULL AND (s.fresh OR s.billed_to < @before::date) AND (s.ends_on IS NULL OR s.billed_to < s.ends_on)
     AND EXISTS (SELECT 1 FROM product_prices c WHERE c.id = s.price_id AND (c.period <> 'once' OR s.fresh))
 GROUP BY s.customer_id ORDER BY min(s.billed_to), s.customer_id;
 

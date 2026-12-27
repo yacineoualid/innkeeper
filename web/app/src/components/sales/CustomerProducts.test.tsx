@@ -9,8 +9,9 @@ import {
   type CreateProjectRequest,
   CreateProjectResponseSchema,
   CustomerSchema,
+  EndingRule,
+  EndingService,
   type EndSubscriptionRequest,
-  EndSubscriptionResponseSchema,
   GetInstallationResponseSchema,
   HostingService,
   LimitKind,
@@ -20,6 +21,7 @@ import {
   ListSubscriptionsResponseSchema,
   Period,
   PlaceService,
+  type PlanEndingRequest,
   PriceSchema,
   ProductKind,
   ProductSchema,
@@ -86,6 +88,8 @@ type On = {
   start?: (r: StartSubscriptionRequest) => void;
   agree?: (r: AgreePriceRequest) => void;
   end?: (r: EndSubscriptionRequest) => void;
+  plan?: (r: PlanEndingRequest) => void;
+  keep?: (id: string) => void;
   project?: (r: CreateProjectRequest) => void;
   until?: (r: SetBilledToRequest) => void;
 };
@@ -160,9 +164,26 @@ function server({
         on.agree?.(r);
         return create(AgreePriceResponseSchema);
       },
+    });
+    service(EndingService, {
+      readEnding: () => ({
+        endsOn: timestampFromMs(Date.UTC(2027, 1, 3)),
+        rule: EndingRule.PERIOD,
+        projectName: "bakery",
+        extras: ["More room"],
+        comesBack: euro(1200n),
+      }),
+      planEnding: (r) => {
+        on.plan?.(r);
+        return {};
+      },
+      takeBackEnding: (r) => {
+        on.keep?.(r.subscriptionId);
+        return {};
+      },
       endSubscription: (r) => {
         on.end?.(r);
-        return create(EndSubscriptionResponseSchema);
+        return {};
       },
     });
     service(RenewalService, {
@@ -308,14 +329,32 @@ describe("what a customer has, for the staff", () => {
     expect(agree.mock.calls[0]?.[0].agreed).toBeUndefined();
   });
 
-  it("ends hosting only with a word about its project", async () => {
+  it("ends something for them, now or on a day", async () => {
     const end = vi.fn();
-    show({ on: { end } });
-    fireEvent.click(await screen.findByRole("button", { name: "End Small hosting (bakery)…" }));
-    expect(screen.getByText(/^The project bakery stays as it is/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "End it, and keep bakery" }));
+    const plan = vi.fn();
+    const { container } = show({ on: { end, plan } });
+    fireEvent.click(await screen.findByRole("button", { name: "End… Small hosting (bakery)" }));
+    expect(await screen.findByText(/They were billed €12.00 for the time after/)).toBeVisible();
+    await expectAccessible(container);
+    fireEvent.click(screen.getByRole("radio", { name: /On a day/ }));
+    fireEvent.click(screen.getByRole("button", { name: "End Small hosting" }));
+    expect(await screen.findByText("Enter the last day.")).toBeVisible();
+    fireEvent.change(screen.getByLabelText("Last day"), { target: { value: "2027-03-31" } });
+    fireEvent.click(screen.getByLabelText("Keep bakery running"));
+    fireEvent.click(screen.getByRole("button", { name: "End Small hosting" }));
     await waitFor(() => expect(end).toHaveBeenCalledTimes(1));
-    expect(end.mock.calls[0]?.[0]).toMatchObject({ subscriptionId: "s1", keepProject: true });
+    expect(end.mock.calls[0]?.[0]).toMatchObject({
+      customerId: "c1",
+      subscriptionId: "s1",
+      endsOn: timestampFromMs(Date.UTC(2027, 2, 31)),
+      keepProject: true,
+      keepMoney: false,
+    });
+
+    fireEvent.click(await screen.findByRole("button", { name: "End… Small hosting (bakery)" }));
+    fireEvent.click(screen.getByRole("radio", { name: /As if they ended it today/ }));
+    fireEvent.click(screen.getByRole("button", { name: "End Small hosting" }));
+    await waitFor(() => expect(plan).toHaveBeenCalledTimes(1));
   });
 
   it("shows support what there is, without prices and buttons", async () => {
@@ -338,6 +377,29 @@ describe("what a customer has, for the staff", () => {
 });
 
 describe("what a customer has, for its owners", () => {
+  it("lets them end something, and take that back", async () => {
+    const plan = vi.fn();
+    const keep = vi.fn();
+    const ends = { ...room, id: "s4", endsOn: timestampFromMs(Date.UTC(2027, 1, 3)) };
+    const { container } = renderWithApi(
+      <OwnProducts customerId="c1" title="Products" canManage />,
+      server({ customer: true, subscriptions: [hosting, ends, over], on: { plan, keep } }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "End… Small hosting (bakery)" }));
+    const box = await screen.findByRole("region", { name: "End Small hosting (bakery)" });
+    expect(await within(box).findByText(/You were billed €12.00 for the time after/)).toBeVisible();
+    expect(box).toHaveTextContent("the project bakery is suspended");
+    expect(box).toHaveTextContent("These end with it: More room.");
+    await expectAccessible(container);
+    fireEvent.click(within(box).getByRole("button", { name: /^End it on / }));
+    await waitFor(() => expect(plan).toHaveBeenCalledOnce());
+    expect(screen.getByText(/^Ends on /)).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Let it go on: More room (bakery)" }));
+    await waitFor(() => expect(keep).toHaveBeenCalledWith("s4"));
+    // What was paid once does not go on.
+    expect(screen.queryByRole("button", { name: /End… An hour/ })).toBeNull();
+  });
+
   it("shows products, prices and what they had", async () => {
     const { container } = renderWithApi(
       <OwnProducts customerId="c1" title="Products" />,

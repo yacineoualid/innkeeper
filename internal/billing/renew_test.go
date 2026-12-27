@@ -136,7 +136,7 @@ func TestRenews(t *testing.T) {
 	h.want("after a long time", all[2], "Small 2027-03-04 to 2027-04-03 10.00 EUR", "Small 2027-04-04 to 2027-05-03 10.00 EUR", "Small 2027-05-04 to 2027-06-03 10.00 EUR")
 
 	// What ended is not billed any more.
-	_, err := h.sales.EndSubscription(h.ctx, &salesv1.EndSubscriptionRequest{SubscriptionId: sub})
+	_, err := h.s.EndSubscription(h.ctx, &billingv1.EndSubscriptionRequest{CustomerId: h.anna.String(), SubscriptionId: sub, KeepMoney: true})
 	h.ok("end it", err)
 	h.now = ymd(2027, 8, 1)
 	h.run()

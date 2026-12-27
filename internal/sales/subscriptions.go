@@ -99,6 +99,12 @@ func (s *Service) subscriptions(ctx context.Context, q *db.Queries, customer, id
 		}
 		if r.Subscription.EndedAt != nil {
 			m.EndedAt = timestamppb.New(*r.Subscription.EndedAt)
+		} else if r.Subscription.EndsOn != nil {
+			m.EndsOn = timestamppb.New(*r.Subscription.EndsOn)
+			m.Renews = m.Renews && r.Subscription.BilledTo.Before(*r.Subscription.EndsOn)
+			if r.Subscription.EndsWith != nil {
+				m.EndsWith = r.Subscription.EndsWith.String()
+			}
 		}
 		out[i] = m
 	}
@@ -321,6 +327,13 @@ func (s *Service) StartSubscription(ctx context.Context, req *salesv1.StartSubsc
 		case p.Kind == "extra":
 			err = s.applyTo(ctx, tx, q, a, now)
 		case project != nil:
+			// One that was suspended when its product ended goes on with this one.
+			if a.EndedWith != nil && a.SuspendedAt != nil {
+				if err := s.cfg.Suspend(ctx, tx, q, a, "", &by.User, now); err != nil {
+					return err
+				}
+				all["goes_on"] = a.Name
+			}
 			err = q.SetSubscriptionOfProject(ctx, db.SetSubscriptionOfProjectParams{ID: a.ID, SubscriptionID: &id, Now: now})
 		}
 		if err != nil {
@@ -456,53 +469,57 @@ func (s *Service) AgreePrice(ctx context.Context, req *salesv1.AgreePriceRequest
 	return &salesv1.AgreePriceResponse{Subscription: out}, nil
 }
 
-// EndSubscription implements the SubscriptionService.
-func (s *Service) EndSubscription(ctx context.Context, req *salesv1.EndSubscriptionRequest) (*salesv1.EndSubscriptionResponse, error) {
-	by, err := callerOf(ctx)
+// End says how something ends.
+type End struct {
+	// KeepProject lets the project in the place of hosting go on without a product. If not,
+	// it is suspended, and Reason is what its people read.
+	KeepProject bool
+	Reason      string
+	// By is nil for Innkeeper itself.
+	By  *uuid.UUID
+	Now time.Time
+}
+
+// End takes something from a customer, in a transaction that has both locks. What an extra
+// gave is gone, but nothing that is there is taken away. It returns what the audit log is to
+// say of it.
+func (s *Service) End(ctx context.Context, tx pgx.Tx, q *db.Queries, sub db.Subscription, org db.Organization, e End) (map[string]string, error) {
+	names, err := s.products(ctx, q, sub.ProductID)
 	if err != nil {
 		return nil, err
 	}
-	now := s.cfg.Now()
-	err = s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
-		sub, org, err := lockSubscription(ctx, q, req.GetSubscriptionId())
-		if err != nil {
-			return err
-		}
-		names, err := s.products(ctx, q, sub.ProductID)
-		if err != nil {
-			return err
-		}
-		all := map[string]string{"customer": org.Name, "product": names[0].GetName()}
-		a, err := q.ProjectOfSubscription(ctx, sub.ID)
-		if err != nil && !store.IsNotFound(err) {
-			return err
-		}
-		if err == nil {
-			if !req.GetKeepProject() {
-				return connect.NewError(connect.CodeFailedPrecondition, "the project "+a.Name+" is in its place: remove it first, or say that it stays without a product")
-			}
-			all["kept_project"] = a.Name
-			if err := q.SetSubscriptionOfProject(ctx, db.SetSubscriptionOfProjectParams{ID: a.ID, Now: now}); err != nil {
-				return err
-			}
-		}
-		if err := q.EndSubscription(ctx, db.EndSubscriptionParams{ID: sub.ID, Now: now, By: &by.User}); err != nil {
-			return err
-		}
-		if sub.AccountID != nil {
-			a, err := q.LockHostingAccount(ctx, *sub.AccountID)
-			if err != nil {
-				return err
-			}
-			all["project"] = a.Name
-			if err := s.applyTo(ctx, tx, q, a, now); err != nil {
-				return err
-			}
-		}
-		return s.record(ctx, q, by, audit.ActionSubscriptionEnded, "customer", sub.CustomerID, now, all)
-	})
-	if err != nil {
-		return nil, s.fail(ctx, "end what a customer has", err)
+	all := map[string]string{"customer": org.Name, "product": names[0].GetName()}
+	a, err := q.ProjectOfSubscription(ctx, sub.ID)
+	if err != nil && !store.IsNotFound(err) {
+		return nil, err
 	}
-	return &salesv1.EndSubscriptionResponse{}, nil
+	if err == nil {
+		if a, err = q.LockHostingAccount(ctx, a.ID); err != nil {
+			return nil, err
+		}
+		with, kept := &sub.ID, "suspended_project"
+		if e.KeepProject {
+			with, kept = nil, "kept_project"
+		} else if err := s.cfg.Suspend(ctx, tx, q, a, e.Reason, e.By, e.Now); err != nil {
+			return nil, err
+		}
+		all[kept] = a.Name
+		if err := q.SetEndedWith(ctx, db.SetEndedWithParams{ID: a.ID, EndedWith: with, Now: e.Now}); err != nil {
+			return nil, err
+		}
+	}
+	if err := q.EndSubscription(ctx, db.EndSubscriptionParams{ID: sub.ID, Now: e.Now, By: e.By}); err != nil {
+		return nil, err
+	}
+	if sub.AccountID != nil {
+		a, err := q.LockHostingAccount(ctx, *sub.AccountID)
+		if err != nil {
+			return nil, err
+		}
+		all["project"] = a.Name
+		if err := s.applyTo(ctx, tx, q, a, e.Now); err != nil {
+			return nil, err
+		}
+	}
+	return all, nil
 }

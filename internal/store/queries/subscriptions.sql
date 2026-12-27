@@ -11,7 +11,7 @@ JOIN products p ON p.id = s.product_id
 JOIN product_prices c ON c.id = s.price_id
 LEFT JOIN plans l ON l.id = p.plan_id
 LEFT JOIN users u ON u.id = s.agreed_by
-LEFT JOIN hosting_accounts a ON a.id = s.account_id OR a.subscription_id = s.id AND a.removed_at IS NULL
+LEFT JOIN hosting_accounts a ON a.id = s.account_id OR (a.subscription_id = s.id OR a.ended_with = s.id) AND a.removed_at IS NULL
 WHERE s.customer_id = @customer_id
     AND (@id::uuid = '00000000-0000-0000-0000-000000000000' OR s.id = @id)
 ORDER BY s.ended_at IS NOT NULL, s.ended_at DESC, s.started_at DESC, s.id;
@@ -53,7 +53,7 @@ SELECT count(*) FROM subscriptions WHERE customer_id = @customer_id AND ended_at
 SELECT * FROM hosting_accounts WHERE subscription_id = @subscription_id::uuid AND removed_at IS NULL;
 
 -- name: SetSubscriptionOfProject :exec
-UPDATE hosting_accounts SET subscription_id = sqlc.narg('subscription_id'), updated_at = @now WHERE id = @id;
+UPDATE hosting_accounts SET subscription_id = sqlc.narg('subscription_id'), ended_with = NULL, updated_at = @now WHERE id = @id;
 
 -- name: LeaveLostSubscription :exec
 -- A project that comes back finds its place taken, or ended.

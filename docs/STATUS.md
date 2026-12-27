@@ -551,6 +551,7 @@ For the owner besides, whenever it suits:
   - The server checks go the whole way: bills, papers, the bank's file, the books, and the email with the paper.
 - P3 slice 4, design: [ADR-0048](adr/0048-subscriptions-that-renew.md), subscriptions that renew. Bills that come by themselves, a cancellation page that needs no sign-in (the German Federal Court decides on 14 January 2027 whether web hosts may ask for one), another plan with days counted, higher prices with consent, and reminders. Its questions are decided as recommended, as the owner said for all of P3 on 2026-12-26.
 - P3 slice 4, second pull request: bills that come by themselves ([guide](admin/renewals.md)). A look each hour bills what begins within 14 days, one bill for each customer, in one transaction with the new date. It is off until the host turns it on, says until when old things are paid, and has seen the next 30 days. Extras renew on the day of their project's hosting. Who cannot be billed is listed, and told by email. **After a restore, or a copy older than 15 minutes, it is off again**, as the bills since are not known. Migration 00078.
+- P3 slice 4, third pull request: endings ([guide](admin/renewals.md#ending)). Customers' owners end what they have themselves, with the day, what follows and what comes back said before. Consumers can leave after their first period with a month's notice. The staff end things on a day, or now. After the last day, the project is suspended, and the rest comes back by days. Letters are in English and German. Migration 00079.
 
 ## Next
 

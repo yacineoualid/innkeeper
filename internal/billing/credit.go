@@ -30,7 +30,8 @@ var (
 // left is what of an invoice was not taken back yet.
 type left struct {
 	currency string
-	lines    []Line // with their net that is left
+	lines    []Line         // with their net that is left
+	whole    []money.Amount // what the net of each line was at first
 	taxes    []Taxed
 }
 
@@ -52,6 +53,9 @@ func readLeft(ctx context.Context, q *db.Queries, i db.Invoice) (left, error) {
 		return left{}, err
 	}
 	out := left{currency: i.Currency, lines: linesOf(rows, i.Currency)}
+	for _, l := range out.lines {
+		out.whole = append(out.whole, l.Net)
+	}
 	for _, g := range goneLines {
 		l := &out.lines[g.Line-1]
 		// A cent of rounding may have been taken from a line's neighbour.

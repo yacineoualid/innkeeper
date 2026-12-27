@@ -6,11 +6,13 @@ import { useQuery, useTransport } from "@connectrpc/connect-query";
 import {
   type BillingProblem,
   type ComingBill,
+  EndingService,
+  type ListEndingsResponse,
   type ReadRenewalsResponse,
   RenewalService,
   type Undated,
 } from "@innkeeper/api";
-import { Button, Card, Field, Notice } from "@innkeeper/ui";
+import { Button, Card, Checkbox, Field, Notice } from "@innkeeper/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
@@ -50,6 +52,7 @@ export function RenewalsPage({ canManage }: { canManage: boolean }) {
         />
       )}
       <Coming renewals={data} />
+      <Endings canManage={canManage} onChange={changed} />
     </>
   );
 }
@@ -346,5 +349,96 @@ function Coming({ renewals: r }: { renewals: ReadRenewalsResponse }) {
       )}
       {r.more && <p className="mt-3 text-sm text-fg-muted">There are more than these 100.</p>}
     </Card>
+  );
+}
+
+/** What ends, and what the host owes to those who have nothing any more. */
+function Endings({ canManage, onChange }: PartProps) {
+  const { data, error } = useQuery(EndingService.method.listEndings);
+  if (error) return <Notice tone="danger">{errorMessage(error)}</Notice>;
+  if (!data) return null;
+  return (
+    <>
+      {data.moneyBack.length > 0 && (
+        <Card
+          title="Money to send back"
+          description="These customers have nothing any more, and money with you. Transfer it, and write it down on their page with “Pay credit out…”."
+        >
+          <ul aria-label="Money to send back" className="divide-y divide-line text-sm">
+            {data.moneyBack.map((m) => (
+              <li
+                key={`${m.customerId} ${m.amount?.currency}`}
+                className="flex flex-wrap justify-between gap-4 py-3"
+              >
+                {customerLink(m.customerId, m.customerName)}
+                <span>{m.amount && moneyText(m.amount)}</span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+      <Card title="What ends" description="Until its last day, each of these can be taken back.">
+        <div className="flex flex-col gap-4 text-sm">
+          {data.endings.length === 0 ? (
+            <p className="text-fg-muted">Nothing.</p>
+          ) : (
+            <ul aria-label="What ends" className="divide-y divide-line">
+              {data.endings.map((e) => (
+                <li key={e.subscriptionId} className="flex flex-col gap-1 py-3">
+                  <p>
+                    <span className="font-medium">{e.endsOn && formatDate(e.endsOn)}</span>:{" "}
+                    {e.description} · {customerLink(e.customerId, e.customerName)}
+                  </p>
+                  <p className="text-xs text-fg-muted">
+                    Ended {e.byCustomer ? "by the customer" : "by you"}
+                    {e.saidBy && ` (${e.saidBy})`}
+                    {e.saidAt && ` on ${formatDate(e.saidAt)}`}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          )}
+          <Rules
+            key={String(data.leaveEarly)}
+            endings={data}
+            canManage={canManage}
+            onChange={onChange}
+          />
+        </div>
+      </Card>
+    </>
+  );
+}
+
+function Rules({ endings, canManage, onChange }: PartProps & { endings: ListEndingsResponse }) {
+  const client = createClient(EndingService, useTransport());
+  const [early, setEarly] = useState(endings.leaveEarly);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  async function save(leaveEarly: boolean) {
+    setEarly(leaveEarly);
+    setBusy(true);
+    setError(undefined);
+    try {
+      await client.saveEndingRules({ leaveEarly });
+      await onChange();
+    } catch (e) {
+      setEarly(!leaveEarly);
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <>
+      <Checkbox
+        label="After their first period, consumers can leave at any time with a month's notice"
+        hint="German law asks for it. Without it, all customers have it until the end of the period that goes on, as firms do."
+        checked={early}
+        disabled={!canManage || busy}
+        onChange={(e) => void save(e.target.checked)}
+      />
+      {error && <Notice tone="danger">{error}</Notice>}
+    </>
   );
 }

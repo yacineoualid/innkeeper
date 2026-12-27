@@ -337,8 +337,8 @@ func (h placeHandler) inPlace(ctx context.Context, project string) error {
 		if err != nil {
 			return err
 		}
-		if a.SubscriptionID != nil {
-			return nil // its place comes with a product
+		if a.SubscriptionID != nil || a.EndedWith != nil {
+			return nil // its place comes with a product, or did
 		}
 		if a.CustomerID == nil || a.PlanID == nil {
 			return errNoPlace

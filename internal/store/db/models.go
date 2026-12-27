@@ -231,6 +231,7 @@ type BillingSetting struct {
 	Automatic    bool
 	LeadDays     int32
 	RestoredFrom *time.Time
+	LeaveEarly   bool
 }
 
 type Buyer struct {
@@ -442,6 +443,7 @@ type HostingAccount struct {
 	SuspendedBy    *uuid.UUID
 	SuspendedFor   string
 	SubscriptionID *uuid.UUID
+	EndedWith      *uuid.UUID
 }
 
 type Installation struct {
@@ -1147,6 +1149,13 @@ type Subscription struct {
 	BilledTo     *time.Time
 	Anchor       pgtype.Int2
 	Fresh        bool
+	EndsOn       *time.Time
+	EndingAt     *time.Time
+	EndingBy     *uuid.UUID
+	EndingHow    *string
+	EndsWith     *uuid.UUID
+	KeepProject  bool
+	KeepMoney    bool
 }
 
 type TaxRate struct {

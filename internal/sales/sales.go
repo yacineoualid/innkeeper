@@ -43,6 +43,9 @@ type Config struct {
 	VIES *vies.Client
 	// Renew has what is due billed now; nil for nothing.
 	Renew func()
+	// Suspend stops a project for a reason, or without one lets it go on, in a transaction
+	// that has its lock. Its people do not hear of it from there.
+	Suspend func(ctx context.Context, tx pgx.Tx, q *db.Queries, a db.HostingAccount, reason string, by *uuid.UUID, now time.Time) error
 }
 
 // Service answers the methods of the contract innkeeper.sales.v1.

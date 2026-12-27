@@ -4,10 +4,20 @@ import { useQuery } from "@connectrpc/connect-query";
 import { SubscriptionService } from "@innkeeper/api";
 import { Card, Notice } from "@innkeeper/ui";
 import { errorMessage } from "../../lib/errors.ts";
+import { EndIt } from "./EndIt.tsx";
 import { SubscriptionItem } from "./SubscriptionItem.tsx";
 
 /** What a customer has, for its owners in the panel (ADR-0045, decision 23). */
-export function OwnProducts({ customerId, title }: { customerId: string; title: string }) {
+export function OwnProducts({
+  customerId,
+  title,
+  canManage = false,
+}: {
+  customerId: string;
+  title: string;
+  /** Whether they may end something. */
+  canManage?: boolean;
+}) {
   const { data, error, isPending } = useQuery(SubscriptionService.method.listSubscriptions, {
     customerId,
   });
@@ -21,7 +31,9 @@ export function OwnProducts({ customerId, title }: { customerId: string; title: 
       {now.length > 0 && (
         <ul aria-label={title} className="divide-y divide-line">
           {now.map((s) => (
-            <SubscriptionItem key={s.id} subscription={s} />
+            <SubscriptionItem key={s.id} subscription={s}>
+              {canManage && <EndIt customerId={customerId} subscription={s} />}
+            </SubscriptionItem>
           ))}
         </ul>
       )}

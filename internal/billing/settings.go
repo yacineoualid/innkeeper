@@ -55,18 +55,21 @@ type settings struct {
 	lead      int
 	// restored is the time of the backup from which Innkeeper was put back since.
 	restored *time.Time
-	updated  *time.Time
-	series   map[string]db.InvoiceSeries
+	// leaveEarly lets consumers leave after their first period with a month's notice.
+	leaveEarly bool
+	updated    *time.Time
+	series     map[string]db.InvoiceSeries
 }
 
 // readSettings returns what somebody saved, or what is usual. The prefix and the next number
 // that the setup asked for are the beginning.
 func readSettings(ctx context.Context, q *db.Queries, seller db.Seller, now time.Time) (settings, error) {
-	out := settings{dueDays: usualDueDays, language: paper.Usual, lead: usualLead, series: map[string]db.InvoiceSeries{}}
+	out := settings{dueDays: usualDueDays, language: paper.Usual, lead: usualLead, leaveEarly: true, series: map[string]db.InvoiceSeries{}}
 	row, err := q.GetBillingSettings(ctx, seller.ID)
 	if err == nil {
 		out.dueDays, out.footer, out.language, out.zone, out.updated = row.DueDays, row.Footer, row.Language, row.TimeZone, &row.UpdatedAt
 		out.automatic, out.lead, out.restored = row.Automatic, int(row.LeadDays), row.RestoredFrom
+		out.leaveEarly = row.LeaveEarly
 	} else if !store.IsNotFound(err) {
 		return out, err
 	}
