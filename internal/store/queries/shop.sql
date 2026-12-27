@@ -90,7 +90,7 @@ UPDATE orders SET confirmed_at = @now::timestamptz WHERE id = @id;
 
 -- name: OrdersToLookAt :many
 -- Those that nobody has paid since a time, and those that are on their way.
-SELECT id FROM orders WHERE state = 'open' AND created_at < @before::timestamptz OR state = 'moving' AND looked_at < @moving_before::timestamptz
+SELECT id FROM orders WHERE state = 'open' AND created_at < @before::timestamptz OR state = 'moving' AND looked_at <= @moving_before::timestamptz
 ORDER BY looked_at LIMIT 200;
 
 -- name: WaitingOrders :many

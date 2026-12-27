@@ -120,6 +120,7 @@ Everybody can tell their bank to take a payment back: for some months with a car
 
 - **Payments for bills that the backup has** are booked by themselves. The bills are settled then.
 - **Payments for bills that you wrote after the backup** are in a list on the same page, and you get an email. Write each of these bills again, with the number that it had ([how](renewals.md#after-a-restore)). Then say whose payment it is.
+- **Payments for orders in the shop after the backup** are in that list, too, with the number of the order. Those customers are gone, and so are their sites, if you lost the server as well. Their name and address are with the payment at Stripe. Make them customers again, with the product and the bill, or give the money back at Stripe, and write to them.
 - **What you gave back since** is booked, too. If the credit note for it is gone, the customer owes the sum, and you get an email: write the credit note again.
 - **Whoever had a card kept since** has to do so again. If somebody stopped it since, Stripe has forgotten the card, so nothing is taken.
 

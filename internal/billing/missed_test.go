@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	billingv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/billing/v1"
+	"github.com/yacineoualid/innkeeper/internal/auth"
 	"github.com/yacineoualid/innkeeper/internal/pay/stripe/stripetest"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
@@ -137,12 +138,83 @@ func TestLostPaymentOfNobody(t *testing.T) {
 	back := h.copy()
 	lost := h.paysOnline(h.anna, h.bill(h.anna, line("Hosting", 5000)), goodCard)
 	back()
+	h.told = nil
 	h.watch()
+	if len(h.told) != 1 || h.told[0] != "A payment for a bill that is gone" {
+		t.Errorf("the staff heard %q", h.told)
+	}
 	_, err := h.s.PlaceLostPayment(h.ctx, &billingv1.PlaceLostPaymentRequest{PaymentId: lost})
 	h.ok("take it off the list", err)
 	h.watch()
 	r, err := h.s.ReadGateway(h.ctx, &billingv1.ReadGatewayRequest{})
 	if err != nil || len(r.GetLost()) != 0 {
 		t.Errorf("it is on the list again: %v, %v", r.GetLost(), err)
+	}
+}
+
+// TestLostCustomer: whoever ordered after the backup is no customer any more. The staff hear what
+// to do, which is not the same as for a bill.
+func TestLostCustomer(t *testing.T) {
+	h, _, _ := online(t)
+	back := h.copy()
+	bert := h.customer("Bert")
+	h.paysOnline(bert, h.bill(bert, line("Hosting", 5000)), goodCard)
+	back()
+	h.exec(`DELETE FROM organizations WHERE id = $1`, bert)
+	h.told = nil
+	h.watch()
+	if len(h.told) != 1 || h.told[0] != "A payment of a customer who is gone" {
+		t.Errorf("the staff heard %q", h.told)
+	}
+}
+
+// TestNumbersWait: after a restore, only the staff write bills and credit notes, as nobody else
+// can look at the numbers.
+func TestNumbersWait(t *testing.T) {
+	h := newHarness(t)
+	h.relay = true
+	h.address(h.anna, "en")
+	h.ownedBy(h.anna, "anna@bakery.example")
+	h.automatic(14)
+	product, price := h.product("hosting", "Small", "month", 650, 0)
+	sub := h.give(h.anna, product, price, "")
+	_, large := h.product("hosting", "Large", "month", 1900, 0)
+	h.run()
+	n := h.number(`SELECT count(*) FROM invoices`)
+	h.exec(`INSERT INTO shop_settings (seller_id, open, updated_at) SELECT id, true, now() FROM sellers`)
+	held, err := Hold(h.ctx, h.s.store.Queries(), h.now)
+	h.ok("put a backup back", err)
+	if !held || h.number(`SELECT count(*) FROM shop_settings WHERE open`) != 0 || h.number(`SELECT count(*) FROM billing_settings WHERE automatic`) != 0 {
+		t.Error("bills come by themselves, or the shop is open")
+	}
+
+	// Their owner.
+	owner := auth.WithPrincipal(t.Context(), &auth.Principal{UserID: h.one(`SELECT user_id FROM memberships WHERE organization_id = $1`, h.anna)})
+	_, err = h.changes(owner, h.anna, sub, large, false)
+	h.code("change to something that costs more", err, connect.CodeFailedPrecondition, "somebody has to look at the numbers first")
+	// Without a sign-in, it waits for the staff, with a confirmation.
+	h.told, h.sent = nil, nil
+	h.cancels(&billingv1.CancelRequest{Name: "Anna", Contract: "Small", Email: "anna@bakery.example"})
+	if len(h.told) != 1 || len(h.sent) != 1 || h.number(`SELECT count(*) FROM subscriptions WHERE ends_on IS NOT NULL`) != 0 {
+		t.Errorf("a cancellation is entered by itself: %v", h.told)
+	}
+	if m := h.number(`SELECT count(*) FROM invoices`); m != n {
+		t.Errorf("%d bills, and there were %d", m, n)
+	}
+	// The staff know what they do.
+	h.bill(h.anna, line("Hosting", 1000))
+	h.automatic(14)
+	_, err = h.changes(owner, h.anna, sub, large, false)
+	h.ok("change to something that costs more, once bills are on again", err)
+
+	// A shop is closed also if bills had never come by themselves.
+	h.exec(`UPDATE billing_settings SET automatic = false`)
+	h.exec(`UPDATE shop_settings SET open = true`)
+	held, err = Hold(h.ctx, h.s.store.Queries(), h.now)
+	if err != nil || !held || h.number(`SELECT count(*) FROM shop_settings WHERE open`) != 0 || h.number(`SELECT count(*) FROM billing_settings WHERE restored_from IS NOT NULL`) != 1 {
+		t.Errorf("only the shop was open: %v, %v", held, err)
+	}
+	if held, err = Hold(h.ctx, h.s.store.Queries(), h.now); err != nil || held {
+		t.Errorf("nothing was on: %v, %v", held, err)
 	}
 }

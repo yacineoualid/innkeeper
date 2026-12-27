@@ -140,6 +140,13 @@ func (s *Service) accept(ctx context.Context, id uuid.UUID, payment *pay.Payment
 		if o.State != orderOpen && o.State != orderMoving {
 			return nil // somebody was faster
 		}
+		if held, err := q.HeldAfterRestore(ctx); err != nil {
+			return err
+		} else if held {
+			// It takes a bill, and nobody knows its number. As soon as somebody has looked at them,
+			// this is looked at again.
+			return q.LookedAtOrder(ctx, db.LookedAtOrderParams{ID: id, State: orderMoving, Now: s.now().Add(-lookEvery)})
+		}
 		if err := s.become(ctx, tx, q, o, payment); err != nil {
 			return err
 		}
@@ -288,9 +295,16 @@ func (s *Service) Tend(ctx context.Context) error {
 	} else if err != nil {
 		return err
 	}
-	ids, err := q.OrdersToLookAt(ctx, db.OrdersToLookAtParams{Before: now.Add(-payWithin), MovingBefore: now.Add(-lookEvery)})
+	// After a restore, nobody knows the numbers of bills, nor which transfers came since.
+	held, err := q.HeldAfterRestore(ctx)
 	if err != nil {
 		return err
+	}
+	var ids []uuid.UUID
+	if !held {
+		if ids, err = q.OrdersToLookAt(ctx, db.OrdersToLookAtParams{Before: now.Add(-payWithin), MovingBefore: now.Add(-lookEvery)}); err != nil {
+			return err
+		}
 	}
 	var failed []error
 	for _, id := range ids {
@@ -308,7 +322,7 @@ func (s *Service) Tend(ctx context.Context) error {
 			err = s.lapse(ctx, w.ID, false)
 		case w.Owed <= 0:
 			err = s.arrived(ctx, w.ID)
-		case w.AcceptedAt.Before(now.Add(-transferIn)):
+		case w.AcceptedAt.Before(now.Add(-transferIn)) && !held:
 			err = s.lapse(ctx, w.ID, true)
 		default:
 			continue

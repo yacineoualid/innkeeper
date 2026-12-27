@@ -1040,7 +1040,7 @@ func (q *Queries) OrdersToForget(ctx context.Context, before time.Time) ([]Order
 }
 
 const ordersToLookAt = `-- name: OrdersToLookAt :many
-SELECT id FROM orders WHERE state = 'open' AND created_at < $1::timestamptz OR state = 'moving' AND looked_at < $2::timestamptz
+SELECT id FROM orders WHERE state = 'open' AND created_at < $1::timestamptz OR state = 'moving' AND looked_at <= $2::timestamptz
 ORDER BY looked_at LIMIT 200
 `
 

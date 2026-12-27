@@ -162,11 +162,9 @@ func (s *Service) Rebuild(ctx context.Context, nodeSvc *nodes.Service, setupSvc 
 		}
 		// Customers have bills that this database does not know. The same time would be
 		// billed again, under the same numbers.
-		held, err := q.HoldAutomaticBilling(ctx, r.madeAt())
-		if err != nil {
+		if out.BillingHeld, err = billing.Hold(ctx, q, r.madeAt()); err != nil {
 			return err
 		}
-		out.BillingHeld = held > 0
 		// Nor does it know what they paid since.
 		if err := billing.Missed(ctx, q, r.madeAt()); err != nil {
 			return err

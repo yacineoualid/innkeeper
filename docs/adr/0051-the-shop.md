@@ -165,8 +165,9 @@ Measured again once it was built, on the same day and in the same lab, from the 
 7. **The site is there**: how it begins, what is made, the page that shows it, a server that is ready.
 8. **The account**: a passkey after the payment, and confirmed addresses.
 9. **Withdrawing**.
-10. **Ordering as a customer**, in the panel.
-11. Threat note, guide, accessibility, browser test, server checks, and the seconds from paying to a live site.
+10. **After a restore**: who may give numbers to bills.
+11. **Ordering as a customer**, in the panel.
+12. Threat note, guide, accessibility, browser test, server checks, and the seconds from paying to a live site.
 
 ## Not in this slice
 
@@ -181,6 +182,7 @@ Measured again once it was built, on the same day and in the same lab, from the 
 ## Consequences
 
 - The host has to have texts before the shop can open. That takes longer than everything else, and we cannot do it for them.
+- **A restore closes the shop.** The database does not know the bills since the backup, and new ones would get their numbers. So until somebody has looked at the numbers and turned bills on again, only the staff can do what takes a bill or a credit note. Whoever has just paid sees that their payment is on its way. Orders from after the backup are gone. Their payments are on the staff's list, with the number of the order.
 - Two pages load Stripe's program instead of one. Both are cut off from the panel.
 - An order that is paid by transfer and lapses leaves a bill and a credit note in the books. That is right, as a bill was sent.
 - Someone who orders with somebody else's email address makes that person get an email. It says what to do.

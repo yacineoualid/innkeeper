@@ -28,8 +28,28 @@ const marginOfCopy = 24 * time.Hour
 
 var (
 	errMissed = connect.NewError(connect.CodeUnavailable, "Innkeeper was put back from a backup, and has to ask Stripe first which bills were paid since. Stripe does not answer now: try again in a few minutes")
+	errHeld   = connect.NewError(connect.CodeFailedPrecondition, "this takes a bill or a credit note, and those wait: Innkeeper was put back from a backup, and somebody has to look at the numbers first. Write to us, or try again tomorrow")
 	errNoLost = connect.NewError(connect.CodeNotFound, "there is no such payment, or somebody was faster")
 )
+
+// Hold turns automatic billing off, and closes the shop, in a database that was put back from a
+// copy that somebody made at a time. It does not know the bills since: the same time would be
+// billed again, and new bills would get numbers that customers have on others. It reports whether
+// anything of this was on.
+func Hold(ctx context.Context, q *db.Queries, copied time.Time) (bool, error) {
+	bills, err := q.HoldAutomaticBilling(ctx, copied)
+	if err != nil {
+		return false, err
+	}
+	shops, err := q.CloseShopAfterRestore(ctx)
+	if store.IsUnknownToSchema(err) {
+		return bills > 0, nil // it is from before there was a shop
+	}
+	if err == nil && shops > 0 && bills == 0 {
+		err = q.HoldNumbers(ctx, copied)
+	}
+	return bills+shops > 0, err
+}
 
 // Missed writes down that Innkeeper was put back from a copy that somebody made at a time, so
 // that nobody pays twice what was paid since, or is written to about it.
@@ -142,7 +162,13 @@ func (s *Service) lose(ctx context.Context, p db.PaymentService, payment pay.Pay
 		if err != nil || n == 0 {
 			return err
 		}
-		return s.tell(ctx, tx, q, "A payment for a bill that is gone", fmt.Sprintf("Stripe has a payment of %s for the bill %s, which was written after the backup from which Innkeeper was put back. Write the bill again, and then say whose payment it is: %s/console/sales/ways-to-pay\n", payment.Received, payment.Number, s.cfg.PublicURL))
+		page := s.cfg.PublicURL + "/console/sales/ways-to-pay\n"
+		if _, err := q.GetCustomer(ctx, payment.Ref.Customer); store.IsNotFound(err) {
+			return s.tell(ctx, tx, q, "A payment of a customer who is gone", fmt.Sprintf("Stripe has a payment of %s for %s, of somebody who became a customer after the backup from which Innkeeper was put back. That can be an order in the shop: then this is its number, and what was made for it is gone, too. Their name and address are with the payment at Stripe. Make them a customer again, with the product and the bill, and then say whose payment it is. Or give the money back at Stripe, and write to them: %s", payment.Received, payment.Number, page))
+		} else if err != nil {
+			return err
+		}
+		return s.tell(ctx, tx, q, "A payment for a bill that is gone", fmt.Sprintf("Stripe has a payment of %s for the bill %s, which was written after the backup from which Innkeeper was put back. Write the bill again, and then say whose payment it is: %s", payment.Received, payment.Number, page))
 	})
 }
 

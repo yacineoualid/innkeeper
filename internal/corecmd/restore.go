@@ -482,7 +482,7 @@ func loadCopy(ctx context.Context, o options, stdout, stderr io.Writer) int {
 		return 1
 	}
 	if held {
-		fmt.Fprintln(stdout, "It does not know the bills since. So they no longer come by themselves: see Sales, Renewals.")
+		fmt.Fprintln(stdout, "It does not know the bills since. So they no longer come by themselves, and the shop is closed: see Sales, Renewals.")
 	}
 	return 0
 }
@@ -503,7 +503,7 @@ func holdBilling(ctx context.Context, o options) (bool, error) {
 		return false, err
 	}
 	defer st.Close()
-	n, err := st.Queries().HoldAutomaticBilling(ctx, info.ModTime())
+	held, err := billing.Hold(ctx, st.Queries(), info.ModTime())
 	if store.IsUnknownToSchema(err) {
 		return false, nil // it is from before there were bills
 	}
@@ -513,7 +513,7 @@ func holdBilling(ctx context.Context, o options) (bool, error) {
 	if err := billing.Missed(ctx, st.Queries(), info.ModTime()); err != nil && !store.IsUnknownToSchema(err) {
 		return false, err
 	}
-	return n > 0, nil
+	return held, nil
 }
 
 // noneConnected returns an error while a control plane uses the database. One
