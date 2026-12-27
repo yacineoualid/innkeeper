@@ -179,7 +179,7 @@ describe("RenewalsPage", () => {
   it("shows what ends, and whom the host owes money", async () => {
     const { calls, transport } = server(true);
     renderWithApi(<RenewalsPage canManage />, transport);
-    const list = await screen.findByRole("list", { name: "What ends" });
+    const list = await screen.findByRole("list", { name: "What ends or changes" });
     expect(list).toHaveTextContent(/Large \(shop\) · Annas Bakery.*by the customer \(Anna\)/);
     expect(screen.getByRole("list", { name: "Money to send back" })).toHaveTextContent(
       "Dora€21.00",

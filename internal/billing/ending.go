@@ -30,6 +30,11 @@ var (
 	errDoesNotEnd = connect.NewError(connect.CodeFailedPrecondition, "this does not end: nobody said so, or it was taken back")
 )
 
+// mostTakenBack is how often a customer can take back that something ends or changes.
+const mostTakenBack = 10
+
+var errTooOften = connect.NewError(connect.CodeResourceExhausted, "you took this back very often already: ask your host to do it")
+
 // Who says that something ends.
 const (
 	howCustomer = "customer"
@@ -87,7 +92,11 @@ func (h having) last(r db.LivingSubscriptionsRow) (time.Time, billingv1.EndingRu
 		return time.Time{}, 0, errPaidOnce
 	}
 	// The period in which today is.
-	began := period.DayIn(h.zone, sub.StartedAt)
+	since := sub.StartedAt
+	if sub.ContractSince != nil {
+		since = *sub.ContractSince // it came in the place of something else
+	}
+	began := period.DayIn(h.zone, since)
 	next, anchor := p.Next(began, began.Day()), began.Day()
 	if sub.BilledTo != nil {
 		next, anchor = sub.BilledTo.AddDate(0, 0, 1), int(sub.Anchor.Int16)
@@ -208,12 +217,12 @@ func (l left) beyond(subs []uuid.UUID, last time.Time, whole bool) (map[int]int6
 	return want, nil
 }
 
-// giveBack writes the credit notes for what comes back, and returns how much that is.
-func (s *Service) giveBack(ctx context.Context, tx pgx.Tx, q *db.Queries, org db.Organization, all []back, letter paper.Ending, by *uuid.UUID) (int64, error) {
+// giveBack writes the credit notes for what comes back, with why in the language of each bill,
+// and returns how much that is.
+func (s *Service) giveBack(ctx context.Context, tx pgx.Tx, q *db.Queries, org db.Organization, all []back, why func(language string) string, by *uuid.UUID) (int64, error) {
 	var sum int64
 	for _, b := range all {
-		letter.Language = b.invoice.Language
-		reason := letter.CreditReason()
+		reason := why(b.invoice.Language)
 		n, hash, err := s.creditNote(ctx, tx, q, org.ID, b.invoice, b.total, b.from, reason, by)
 		if err != nil {
 			return 0, err
@@ -263,13 +272,14 @@ type ending struct {
 }
 
 // ends works out what follows if a customer ends something today, or if it ends on a day.
-func (h having) ends(ctx context.Context, q *db.Queries, r db.LivingSubscriptionsRow, on *time.Time) (e ending, err error) {
+// Extras for the project end with it, unless something comes in its place.
+func (h having) ends(ctx context.Context, q *db.Queries, r db.LivingSubscriptionsRow, on *time.Time, extras bool) (e ending, err error) {
 	if on != nil {
 		e.last = *on
 	} else if e.last, e.rule, err = h.last(r); err != nil {
 		return e, err
 	}
-	if r.Kind == "hosting" {
+	if r.Kind == "hosting" && extras {
 		e.extras = h.with(r)
 	}
 	e.back, err = beyond(ctx, q, h.org.ID, append(idsOf(e.extras), r.Subscription.ID), e.last, false)
@@ -303,7 +313,7 @@ func (s *Service) ReadEnding(ctx context.Context, req *billingv1.ReadEndingReque
 		if err != nil {
 			return err
 		}
-		e, err := h.ends(ctx, q, r, nil)
+		e, err := h.ends(ctx, q, r, nil, true)
 		if err != nil {
 			return err
 		}
@@ -332,6 +342,25 @@ type end struct {
 	by                     *form.Caller // nil for nobody who is signed in
 	name                   string       // of whoever said it; empty for the host
 	keepProject, keepMoney bool
+	// becomes is what comes in its place. Nil for nothing.
+	becomes *target
+}
+
+// endReason is why something comes back that was billed for the time after the end.
+func endReason(e paper.Ending) func(language string) string {
+	return func(language string) string {
+		e.Language = language
+		return e.CreditReason()
+	}
+}
+
+func (x end) reason(e paper.Ending, r db.LivingSubscriptionsRow, last time.Time) func(language string) string {
+	if x.becomes == nil {
+		return endReason(e)
+	}
+	return func(language string) string {
+		return paper.Change{Language: language, Was: describe(r), Is: x.becomes.product.Name, From: last.AddDate(0, 0, 1)}.CreditReason()
+	}
 }
 
 // plan has something end on a day, with its extras, and confirms it to the customer. Whole
@@ -340,7 +369,7 @@ func (s *Service) plan(ctx context.Context, tx pgx.Tx, q *db.Queries, h having, 
 	if r.Subscription.EndsWith != nil {
 		return last, false, errEndsWith
 	}
-	e, err := h.ends(ctx, q, r, x.on)
+	e, err := h.ends(ctx, q, r, x.on, x.becomes == nil)
 	if err != nil {
 		return last, false, err
 	}
@@ -354,6 +383,9 @@ func (s *Service) plan(ctx context.Context, tx pgx.Tx, q *db.Queries, h having, 
 	planned := append([]db.LivingSubscriptionsRow{r}, e.extras...)
 	for i, p := range planned {
 		row := db.PlanEndingParams{ID: p.Subscription.ID, EndsOn: e.last, Now: h.now, By: by, How: x.how, KeepProject: x.keepProject && i == 0, KeepMoney: x.keepMoney}
+		if x.becomes != nil {
+			row.BecomesPriceID = &x.becomes.price.ID
+		}
 		if i > 0 {
 			row.EndsWith = &r.Subscription.ID
 			letter.Extras = append(letter.Extras, p.ProductName)
@@ -370,7 +402,7 @@ func (s *Service) plan(ctx context.Context, tx pgx.Tx, q *db.Queries, h having, 
 		if err != nil {
 			return last, false, err
 		}
-		if _, err := s.giveBack(ctx, tx, q, h.org, now, letter, by); err != nil {
+		if _, err := s.giveBack(ctx, tx, q, h.org, now, x.reason(letter, r, e.last), by); err != nil {
 			return last, false, err
 		}
 		if err := h.unbill(ctx, q, planned, e.last); err != nil {
@@ -379,6 +411,9 @@ func (s *Service) plan(ctx context.Context, tx pgx.Tx, q *db.Queries, h having, 
 	}
 	details := map[string]string{"customer": h.org.Name, "subscription": r.Subscription.ID.String(), "product": describe(r), "ends_on": e.last.Format(time.DateOnly), "how": x.how}
 	event := audit.Event{Action: audit.ActionEndingPlanned, ActorUserID: by, TargetType: "customer", TargetID: h.org.ID.String(), Details: details}
+	if x.becomes != nil {
+		event.Action, details["becomes"] = audit.ActionChangePlanned, x.becomes.product.Name
+	}
 	if x.by != nil {
 		event.ActorIP = &x.by.IP
 	}
@@ -386,6 +421,9 @@ func (s *Service) plan(ctx context.Context, tx pgx.Tx, q *db.Queries, h having, 
 		return last, false, err
 	}
 	subject, text := letter.Confirm()
+	if x.becomes != nil {
+		subject, text = paper.Change{Language: letter.Language, Was: letter.What, Is: x.becomes.product.Name, From: e.last.AddDate(0, 0, 1), Host: letter.Host, Link: letter.Link}.Confirm()
+	}
 	told, err = s.write(ctx, tx, q, h.org.ID, subject, text)
 	return e.last, told, err
 }
@@ -477,6 +515,8 @@ func (s *Service) TakeBackEnding(ctx context.Context, req *billingv1.TakeBackEnd
 			return errDoesNotEnd
 		case r.Subscription.EndsWith != nil:
 			return errEndsWith
+		case r.Subscription.TakenBack >= mostTakenBack && !staff(ctx):
+			return errTooOften
 		}
 		if err := q.TakeBackEnding(ctx, r.Subscription.ID); err != nil {
 			return err
@@ -551,7 +591,7 @@ func (s *Service) endNow(ctx context.Context, tx pgx.Tx, q *db.Queries, h having
 			if err != nil {
 				return err
 			}
-			sum, err := s.giveBack(ctx, tx, q, h.org, back, letter, by)
+			sum, err := s.giveBack(ctx, tx, q, h.org, back, endReason(letter), by)
 			if err != nil {
 				return err
 			}
@@ -605,7 +645,8 @@ func (s *Service) tellMoneyBack(ctx context.Context, tx pgx.Tx, q *db.Queries, h
 	return nil
 }
 
-// endDue ends what was to end before today, of one customer.
+// endDue ends what was to end before today, of one customer, or puts in its place what was
+// said to come.
 func (s *Service) endDue(ctx context.Context, customer uuid.UUID) error {
 	return s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
 		org, err := lock(ctx, q, customer)
@@ -622,10 +663,20 @@ func (s *Service) endDue(ctx context.Context, customer uuid.UUID) error {
 				due = append(due, r)
 			}
 		}
-		if len(due) == 0 {
+		var ended []db.LivingSubscriptionsRow
+		for _, r := range due {
+			if r.Subscription.BecomesPriceID == nil {
+				ended = append(ended, r)
+				continue
+			}
+			if err := s.changeDue(ctx, tx, q, h, r); err != nil {
+				return err
+			}
+		}
+		if len(ended) == 0 {
 			return nil
 		}
-		return s.endNow(ctx, tx, q, h, due, nil)
+		return s.endNow(ctx, tx, q, h, ended, nil)
 	})
 }
 
@@ -644,7 +695,7 @@ func (s *Service) ListEndings(ctx context.Context, _ *billingv1.ListEndingsReque
 	for _, r := range rows {
 		m := &billingv1.Ending{
 			SubscriptionId: r.Subscription.ID.String(), CustomerId: r.Subscription.CustomerID.String(), CustomerName: r.CustomerName, Description: r.ProductName,
-			EndsOn: timestamppb.New(*r.Subscription.EndsOn), SaidAt: timestamppb.New(*r.Subscription.EndingAt), SaidBy: r.ByName, ByCustomer: *r.Subscription.EndingHow != howStaff,
+			EndsOn: timestamppb.New(*r.Subscription.EndsOn), SaidAt: timestamppb.New(*r.Subscription.EndingAt), SaidBy: r.ByName, Becomes: r.Becomes, ByCustomer: *r.Subscription.EndingHow != howStaff,
 		}
 		if r.ProjectName != "" {
 			m.Description += " (" + r.ProjectName + ")"

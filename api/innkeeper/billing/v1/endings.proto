@@ -112,6 +112,8 @@ message Ending {
   google.protobuf.Timestamp said_at = 6;
   string said_by = 7;
   bool by_customer = 8;
+  // The product that comes in its place. Empty for none.
+  string becomes = 9;
 }
 
 // MoneyBack is a customer's who has nothing any more.

@@ -169,7 +169,7 @@ func (q *Queries) ListBillingProblems(ctx context.Context) ([]ListBillingProblem
 }
 
 const livingSubscriptions = `-- name: LivingSubscriptions :many
-SELECT s.id, s.customer_id, s.product_id, s.price_id, s.agreed_amount, s.agreed_by, s.agreed_at, s.account_id, s.started_at, s.started_by, s.ended_at, s.ended_by, s.billed_to, s.anchor, s.fresh, s.ends_on, s.ending_at, s.ending_by, s.ending_how, s.ends_with, s.keep_project, s.keep_money, p.name AS product_name, p.kind, p.by_hand, c.id, c.product_id, c.currency, c.period, c.amount, c.setup, c.tax_included, c.created_at, c.ended_at, o.name AS customer_name,
+SELECT s.id, s.customer_id, s.product_id, s.price_id, s.agreed_amount, s.agreed_by, s.agreed_at, s.account_id, s.started_at, s.started_by, s.ended_at, s.ended_by, s.billed_to, s.anchor, s.fresh, s.ends_on, s.ending_at, s.ending_by, s.ending_how, s.ends_with, s.keep_project, s.keep_money, s.follows_id, s.contract_since, s.coterm_to, s.becomes_price_id, s.taken_back, p.name AS product_name, p.kind, p.by_hand, c.id, c.product_id, c.currency, c.period, c.amount, c.setup, c.tax_included, c.created_at, c.ended_at, o.name AS customer_name,
     coalesce(a.name, '')::text AS project_name, a.id AS project_id, a.subscription_id AS hosting_id
 FROM subscriptions s
 JOIN products p ON p.id = s.product_id
@@ -225,6 +225,11 @@ func (q *Queries) LivingSubscriptions(ctx context.Context, customerID *uuid.UUID
 			&i.Subscription.EndsWith,
 			&i.Subscription.KeepProject,
 			&i.Subscription.KeepMoney,
+			&i.Subscription.FollowsID,
+			&i.Subscription.ContractSince,
+			&i.Subscription.CotermTo,
+			&i.Subscription.BecomesPriceID,
+			&i.Subscription.TakenBack,
 			&i.ProductName,
 			&i.Kind,
 			&i.ByHand,

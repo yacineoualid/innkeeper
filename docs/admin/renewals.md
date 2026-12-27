@@ -51,11 +51,28 @@ If the server was off for some time, all that was due since then comes with the 
 
 Keep the PDFs of the lost bills: they are valid, and your bookkeeper needs them.
 
+## Another plan or period
+
+**Change…** puts something else in the place of what a customer has. Owners of the customer do it themselves, under **What you have**, for hosting that is [on sale](products-and-prices.md) in their currency. You do it on the customer's page, also for what is *on request*. For extras and other things, only the period can change.
+
+| What | From when |
+|---|---|
+| Another product that costs at least as much a month | **At once.** What is left of the old one comes back by days with a credit note, and a bill comes for the new one. With the same kind of period, it is for the days until the next renewal, which stays as it is. With another one, a new period begins today |
+| A cheaper one, and another period of the same product | **After the last day** that the customer would have if they [ended it](#ending) today. Until then, they can take it back |
+
+- There is no fee at the beginning again, and the contract does not begin anew: a consumer who could leave with a month's notice still can.
+- **A price that you agreed on is for the old product only.** Agree on it again, if you want to.
+- **If the project has more than the new plan allows**, such as sites or disk space, the page says what, and the customer has to make room first. With the tick **At once**, you do it all the same. Nothing is taken away, but nothing can be added.
+- Exceptions of the project's own go with the old plan. Extras stay.
+- If nobody said [until when it is paid](#turn-it-on), only the plan changes, and you write the bills.
+
+A customer has the bigger plan before they paid the bill. That is so on purpose: they need the room now.
+
 ## Ending
 
 ### By the customer
 
-A customer's owners end something under **What you have**, with **End…**. The page says until when they have it, what happens to the project, and what comes back. One more click, and it is done. Until the last day, **Let it go on** takes it back.
+A customer's owners end something under **What you have**, with **End…**. The page says until when they have it, what happens to the project, and what comes back. One more click, and it is done. Until the last day, **Let it go on** takes it back. They can do that ten times for each thing. After that, you do it for them.
 
 | Who | Until when they have it |
 |---|---|

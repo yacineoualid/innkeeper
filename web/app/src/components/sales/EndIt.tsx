@@ -102,10 +102,10 @@ export function EndIt({
         <div>
           <Button
             busy={busy}
-            aria-label={`Let it go on: ${name}`}
+            aria-label={`${s.becomes ? "Do not change it" : "Let it go on"}: ${name}`}
             onClick={() => void run(() => client.takeBackEnding(request))}
           >
-            Let it go on
+            {s.becomes ? "Do not change it" : "Let it go on"}
           </Button>
         </div>
       </div>

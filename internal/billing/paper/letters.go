@@ -167,3 +167,78 @@ func (e Ending) Reason() string {
 func (e Ending) CreditReason() string {
 	return fmt.Sprintf(lettersFor(e.Language).creditReason, e.What, wordsIn(e.Language).on(e.Last))
 }
+
+// Change is what customers are written about something that comes in the place of something
+// else.
+type Change struct {
+	Language string
+	Was, Is  string
+	From     time.Time
+	// Back is what a credit note takes back, in the smallest unit, and Bill the number of the
+	// new one. Zero and empty for none.
+	Back       int64
+	Bill       string
+	Link, Host string
+}
+
+type changeWords struct {
+	subject, now, back, bill             string
+	planSubject, planned, until, mistake string
+	creditReason                         string
+}
+
+var changesIn = map[string]changeWords{
+	"en": {
+		subject: "Your contract has changed: %s", now: "Since %s you have %s, in the place of %s.",
+		back: "A credit note takes back what you were billed of the old one for the time after that.", bill: "The bill for the new one is %s.",
+		planSubject: "Your contract changes on %s: %s", planned: "From %s on you have %s, in the place of %s. This email is your confirmation.",
+		until: "Until then, nothing changes.", mistake: "You can take it back until then: %s", creditReason: "%s was replaced by %s on %s.",
+	},
+	"de": { //nolint:gosec // words, and no credentials
+		subject: "Ihr Vertrag hat sich geändert: %s", now: "Seit %s haben Sie %s, anstelle von %s.",
+		back: "Was Ihnen für die Zeit danach vom Alten schon berechnet wurde, nimmt eine Gutschrift zurück.", bill: "Die Rechnung für das Neue ist %s.",
+		planSubject: "Ihr Vertrag ändert sich am %s: %s", planned: "Ab %s haben Sie %s, anstelle von %s. Diese E-Mail ist Ihre Bestätigung.",
+		until: "Bis dahin ändert sich nichts.", mistake: "Bis dahin können Sie es zurücknehmen: %s", creditReason: "%s wurde durch %s ersetzt, am %s.",
+	},
+}
+
+func (c Change) words() (changeWords, *words) {
+	l, ok := changesIn[c.Language]
+	if !ok {
+		l = changesIn[Usual]
+	}
+	return l, wordsIn(c.Language)
+}
+
+// Letter says that something changed.
+func (c Change) Letter() (subject, text string) {
+	l, w := c.words()
+	parts := []string{fmt.Sprintf(l.now, since(c.Language, c.From), c.Is, c.Was)}
+	if c.Back > 0 {
+		parts = append(parts, l.back)
+	}
+	if c.Bill != "" {
+		parts = append(parts, fmt.Sprintf(l.bill, c.Bill))
+	}
+	return fmt.Sprintf(l.subject, c.Is), write(w, c.Host, parts...)
+}
+
+// Confirm says that something will change.
+func (c Change) Confirm() (subject, text string) {
+	l, w := c.words()
+	return fmt.Sprintf(l.planSubject, w.on(c.From), c.Is), write(w, c.Host, fmt.Sprintf(l.planned, since(c.Language, c.From), c.Is, c.Was), l.until, fmt.Sprintf(l.mistake, c.Link))
+}
+
+// CreditReason is why a part of a bill comes back.
+func (c Change) CreditReason() string {
+	l, w := c.words()
+	return fmt.Sprintf(l.creditReason, c.Was, c.Is, w.on(c.From))
+}
+
+// since is a day after "since" and "from", which in German is in another case.
+func since(language string, t time.Time) string {
+	if language == "de" {
+		return "dem " + wordsIn(language).on(t)
+	}
+	return wordsIn(language).on(t)
+}

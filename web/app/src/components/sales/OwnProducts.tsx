@@ -4,6 +4,7 @@ import { useQuery } from "@connectrpc/connect-query";
 import { SubscriptionService } from "@innkeeper/api";
 import { Card, Notice } from "@innkeeper/ui";
 import { errorMessage } from "../../lib/errors.ts";
+import { ChangeIt } from "./ChangeIt.tsx";
 import { EndIt } from "./EndIt.tsx";
 import { SubscriptionItem } from "./SubscriptionItem.tsx";
 
@@ -32,7 +33,12 @@ export function OwnProducts({
         <ul aria-label={title} className="divide-y divide-line">
           {now.map((s) => (
             <SubscriptionItem key={s.id} subscription={s}>
-              {canManage && <EndIt customerId={customerId} subscription={s} />}
+              {canManage && (
+                <>
+                  <ChangeIt customerId={customerId} subscription={s} />
+                  <EndIt customerId={customerId} subscription={s} />
+                </>
+              )}
             </SubscriptionItem>
           ))}
         </ul>

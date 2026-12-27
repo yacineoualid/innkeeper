@@ -60,7 +60,9 @@ export function SubscriptionItem({
         )}
         {s.endsOn && !s.endedAt && (
           <p className="font-medium">
-            Ends on {formatDate(s.endsOn)}
+            {s.becomes
+              ? `Until ${formatDate(s.endsOn)}, and then ${s.becomes}`
+              : `Ends on ${formatDate(s.endsOn)}`}
             {s.endsWith && ", with the hosting of its project"}
           </p>
         )}

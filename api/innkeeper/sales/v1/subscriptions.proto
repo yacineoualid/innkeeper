@@ -72,6 +72,8 @@ message Subscription {
   google.protobuf.Timestamp ends_on = 20;
   // The hosting with which an extra ends. Empty for one that ends for itself.
   string ends_with = 21;
+  // The product that comes in its place after its last day. Empty for none.
+  string becomes = 22;
 }
 
 message ListSubscriptionsRequest {

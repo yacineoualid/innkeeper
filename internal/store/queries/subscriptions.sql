@@ -5,6 +5,7 @@
 -- Those that a customer has, the newest first, and then those that ended. A zero ID of a
 -- subscription is all.
 SELECT sqlc.embed(s), sqlc.embed(p), sqlc.embed(c), coalesce(l.name, '')::text AS plan_name, u.name AS agreed_by_name,
+    coalesce((SELECT n.name FROM product_prices x JOIN products n ON n.id = x.product_id WHERE x.id = s.becomes_price_id), '')::text AS becomes,
     a.id AS project_id, a.name AS project_name, a.removed_at AS project_removed_at
 FROM subscriptions s
 JOIN products p ON p.id = s.product_id

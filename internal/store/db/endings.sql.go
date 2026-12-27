@@ -98,7 +98,8 @@ func (q *Queries) CustomersToEnd(ctx context.Context, today time.Time) ([]uuid.U
 }
 
 const listEndings = `-- name: ListEndings :many
-SELECT s.id, s.customer_id, s.product_id, s.price_id, s.agreed_amount, s.agreed_by, s.agreed_at, s.account_id, s.started_at, s.started_by, s.ended_at, s.ended_by, s.billed_to, s.anchor, s.fresh, s.ends_on, s.ending_at, s.ending_by, s.ending_how, s.ends_with, s.keep_project, s.keep_money, p.name AS product_name, o.name AS customer_name, coalesce(a.name, '')::text AS project_name, coalesce(u.name, '')::text AS by_name
+SELECT s.id, s.customer_id, s.product_id, s.price_id, s.agreed_amount, s.agreed_by, s.agreed_at, s.account_id, s.started_at, s.started_by, s.ended_at, s.ended_by, s.billed_to, s.anchor, s.fresh, s.ends_on, s.ending_at, s.ending_by, s.ending_how, s.ends_with, s.keep_project, s.keep_money, s.follows_id, s.contract_since, s.coterm_to, s.becomes_price_id, s.taken_back, p.name AS product_name, o.name AS customer_name, coalesce(a.name, '')::text AS project_name, coalesce(u.name, '')::text AS by_name,
+    coalesce((SELECT n.name FROM product_prices c JOIN products n ON n.id = c.product_id WHERE c.id = s.becomes_price_id), '')::text AS becomes
 FROM subscriptions s
 JOIN products p ON p.id = s.product_id
 JOIN organizations o ON o.id = s.customer_id
@@ -114,6 +115,7 @@ type ListEndingsRow struct {
 	CustomerName string
 	ProjectName  string
 	ByName       string
+	Becomes      string
 }
 
 // What ends, the next one first.
@@ -149,10 +151,16 @@ func (q *Queries) ListEndings(ctx context.Context) ([]ListEndingsRow, error) {
 			&i.Subscription.EndsWith,
 			&i.Subscription.KeepProject,
 			&i.Subscription.KeepMoney,
+			&i.Subscription.FollowsID,
+			&i.Subscription.ContractSince,
+			&i.Subscription.CotermTo,
+			&i.Subscription.BecomesPriceID,
+			&i.Subscription.TakenBack,
 			&i.ProductName,
 			&i.CustomerName,
 			&i.ProjectName,
 			&i.ByName,
+			&i.Becomes,
 		); err != nil {
 			return nil, err
 		}
@@ -205,19 +213,20 @@ func (q *Queries) MoneyToSendBack(ctx context.Context) ([]MoneyToSendBackRow, er
 }
 
 const planEnding = `-- name: PlanEnding :exec
-UPDATE subscriptions SET ends_on = $1::date, ending_at = $2::timestamptz, ending_by = $3, ending_how = $4::text, ends_with = $5, keep_project = $6, keep_money = $7
-WHERE id = $8 AND ended_at IS NULL
+UPDATE subscriptions SET ends_on = $1::date, ending_at = $2::timestamptz, ending_by = $3, ending_how = $4::text, ends_with = $5, keep_project = $6, keep_money = $7, becomes_price_id = $8
+WHERE id = $9 AND ended_at IS NULL
 `
 
 type PlanEndingParams struct {
-	EndsOn      time.Time
-	Now         time.Time
-	By          *uuid.UUID
-	How         string
-	EndsWith    *uuid.UUID
-	KeepProject bool
-	KeepMoney   bool
-	ID          uuid.UUID
+	EndsOn         time.Time
+	Now            time.Time
+	By             *uuid.UUID
+	How            string
+	EndsWith       *uuid.UUID
+	KeepProject    bool
+	KeepMoney      bool
+	BecomesPriceID *uuid.UUID
+	ID             uuid.UUID
 }
 
 func (q *Queries) PlanEnding(ctx context.Context, arg PlanEndingParams) error {
@@ -229,6 +238,7 @@ func (q *Queries) PlanEnding(ctx context.Context, arg PlanEndingParams) error {
 		arg.EndsWith,
 		arg.KeepProject,
 		arg.KeepMoney,
+		arg.BecomesPriceID,
 		arg.ID,
 	)
 	return err
@@ -275,7 +285,7 @@ func (q *Queries) SetEndedWith(ctx context.Context, arg SetEndedWithParams) erro
 }
 
 const takeBackEnding = `-- name: TakeBackEnding :exec
-UPDATE subscriptions SET ends_on = NULL, ending_at = NULL, ending_by = NULL, ending_how = NULL, ends_with = NULL, keep_project = false, keep_money = false
+UPDATE subscriptions SET ends_on = NULL, ending_at = NULL, ending_by = NULL, ending_how = NULL, ends_with = NULL, keep_project = false, keep_money = false, becomes_price_id = NULL, taken_back = taken_back + 1
 WHERE (id = $1 OR ends_with = $1) AND ended_at IS NULL
 `
 

@@ -65,7 +65,9 @@ type Subscription struct {
 	// The last day on which they have it. Unset for one that goes on.
 	EndsOn *timestamppb.Timestamp `protobuf:"bytes,20,opt,name=ends_on,json=endsOn,proto3" json:"ends_on,omitempty"`
 	// The hosting with which an extra ends. Empty for one that ends for itself.
-	EndsWith      string `protobuf:"bytes,21,opt,name=ends_with,json=endsWith,proto3" json:"ends_with,omitempty"`
+	EndsWith string `protobuf:"bytes,21,opt,name=ends_with,json=endsWith,proto3" json:"ends_with,omitempty"`
+	// The product that comes in its place after its last day. Empty for none.
+	Becomes       string `protobuf:"bytes,22,opt,name=becomes,proto3" json:"becomes,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -243,6 +245,13 @@ func (x *Subscription) GetEndsOn() *timestamppb.Timestamp {
 func (x *Subscription) GetEndsWith() string {
 	if x != nil {
 		return x.EndsWith
+	}
+	return ""
+}
+
+func (x *Subscription) GetBecomes() string {
+	if x != nil {
+		return x.Becomes
 	}
 	return ""
 }
@@ -572,7 +581,7 @@ var File_innkeeper_sales_v1_subscriptions_proto protoreflect.FileDescriptor
 
 const file_innkeeper_sales_v1_subscriptions_proto_rawDesc = "" +
 	"\n" +
-	"&innkeeper/sales/v1/subscriptions.proto\x12\x12innkeeper.sales.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"innkeeper/options/v1/options.proto\x1a\x1cinnkeeper/plan/v1/plan.proto\x1a\x1einnkeeper/sales/v1/money.proto\x1a!innkeeper/sales/v1/products.proto\x1a\x1einnkeeper/sales/v1/taxes.proto\"\x9c\a\n" +
+	"&innkeeper/sales/v1/subscriptions.proto\x12\x12innkeeper.sales.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"innkeeper/options/v1/options.proto\x1a\x1cinnkeeper/plan/v1/plan.proto\x1a\x1einnkeeper/sales/v1/money.proto\x1a!innkeeper/sales/v1/products.proto\x1a\x1einnkeeper/sales/v1/taxes.proto\"\xb6\a\n" +
 	"\fSubscription\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12!\n" +
 	"\fproduct_name\x18\x02 \x01(\tR\vproductName\x12/\n" +
@@ -597,7 +606,8 @@ const file_innkeeper_sales_v1_subscriptions_proto_rawDesc = "" +
 	"\tbilled_to\x18\x12 \x01(\v2\x1a.google.protobuf.TimestampR\bbilledTo\x12\x16\n" +
 	"\x06renews\x18\x13 \x01(\bR\x06renews\x123\n" +
 	"\aends_on\x18\x14 \x01(\v2\x1a.google.protobuf.TimestampR\x06endsOn\x12\x1b\n" +
-	"\tends_with\x18\x15 \x01(\tR\bendsWith\"A\n" +
+	"\tends_with\x18\x15 \x01(\tR\bendsWith\x12\x18\n" +
+	"\abecomes\x18\x16 \x01(\tR\abecomes\"A\n" +
 	"\x18ListSubscriptionsRequest\x12%\n" +
 	"\vcustomer_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\rR\n" +
 	"customerId\"c\n" +

@@ -114,9 +114,11 @@ func (s *Service) record(ctx context.Context, q *db.Queries, by caller, action, 
 	for _, d := range details {
 		maps.Copy(all, d)
 	}
-	_, err := audit.Append(ctx, q, now, audit.Event{
-		Action: action, ActorUserID: &by.user, ActorIP: &by.ip, TargetType: kind, TargetID: id.String(), Details: all,
-	})
+	e := audit.Event{Action: action, TargetType: kind, TargetID: id.String(), Details: all}
+	if by.user != uuid.Nil { // and not Innkeeper itself
+		e.ActorUserID, e.ActorIP = &by.user, &by.ip
+	}
+	_, err := audit.Append(ctx, q, now, e)
 	return err
 }
 
@@ -570,7 +572,7 @@ func (s *Service) SetProjectLimits(ctx context.Context, req *planv1.SetProjectLi
 }
 
 // Set gives a project a plan, or none, and limits of its own, has its server
-// know, and records who did it.
+// know, and records who did it. No user is Innkeeper itself.
 func (s *Service) Set(ctx context.Context, tx pgx.Tx, q *db.Queries, user uuid.UUID, ip netip.Addr, project uuid.UUID, plan *uuid.UUID, own Limits, now time.Time) error {
 	planName := ""
 	if plan != nil {

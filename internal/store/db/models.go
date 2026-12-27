@@ -1156,28 +1156,33 @@ type SshSignIn struct {
 }
 
 type Subscription struct {
-	ID           uuid.UUID
-	CustomerID   uuid.UUID
-	ProductID    uuid.UUID
-	PriceID      uuid.UUID
-	AgreedAmount pgtype.Int8
-	AgreedBy     *uuid.UUID
-	AgreedAt     *time.Time
-	AccountID    *uuid.UUID
-	StartedAt    time.Time
-	StartedBy    *uuid.UUID
-	EndedAt      *time.Time
-	EndedBy      *uuid.UUID
-	BilledTo     *time.Time
-	Anchor       pgtype.Int2
-	Fresh        bool
-	EndsOn       *time.Time
-	EndingAt     *time.Time
-	EndingBy     *uuid.UUID
-	EndingHow    *string
-	EndsWith     *uuid.UUID
-	KeepProject  bool
-	KeepMoney    bool
+	ID             uuid.UUID
+	CustomerID     uuid.UUID
+	ProductID      uuid.UUID
+	PriceID        uuid.UUID
+	AgreedAmount   pgtype.Int8
+	AgreedBy       *uuid.UUID
+	AgreedAt       *time.Time
+	AccountID      *uuid.UUID
+	StartedAt      time.Time
+	StartedBy      *uuid.UUID
+	EndedAt        *time.Time
+	EndedBy        *uuid.UUID
+	BilledTo       *time.Time
+	Anchor         pgtype.Int2
+	Fresh          bool
+	EndsOn         *time.Time
+	EndingAt       *time.Time
+	EndingBy       *uuid.UUID
+	EndingHow      *string
+	EndsWith       *uuid.UUID
+	KeepProject    bool
+	KeepMoney      bool
+	FollowsID      *uuid.UUID
+	ContractSince  *time.Time
+	CotermTo       *time.Time
+	BecomesPriceID *uuid.UUID
+	TakenBack      int32
 }
 
 type TaxRate struct {

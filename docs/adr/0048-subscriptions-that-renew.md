@@ -55,9 +55,10 @@ The French code itself could not be read (its site refuses programs), so the Fre
 ### Something else instead
 
 17. **Another plan, at once.** What is left of the old one comes back by days as a credit note, and the new one is billed for the same days. The credit pays the bill. So both papers say what happened, and the day of renewal stays.
-18. **Something smaller begins with the next period**, unless staff do it at once: what was paid for was wanted. If the project does not fit, it says what is too much.
+18. **Something smaller begins after the last day** that the customer would have if they ended it today, unless staff do it at once: what was paid for was wanted. *Smaller* is what costs less by the month. If the project does not fit, it says what is too much.
 19. **Customers do this themselves** (Q3), for products that are on sale.
-20. **Another period**, such as a year in place of a month, begins with the next one.
+20. **Another period** of the same product, such as a year in place of a month, begins with the next one.
+    What comes in the place of something is an entry of its own that follows the old one, so that each bill is for one of them. The contract goes on since the first of them, and there is no fee at the beginning again.
 
 ### A higher price
 

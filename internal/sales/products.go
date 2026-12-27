@@ -177,7 +177,8 @@ func offerOf(p db.ProductPrice) offer {
 	return offer{currency: p.Currency, period: p.Period, amount: p.Amount, setup: p.Setup, taxIncluded: p.TaxIncluded}
 }
 
-func priceMessage(p db.ProductPrice) *salesv1.Price {
+// PriceMessage is a price as the contract has it.
+func PriceMessage(p db.ProductPrice) *salesv1.Price {
 	out := &salesv1.Price{
 		Id: p.ID.String(), Period: valueOf(periods, p.Period), Amount: message(p.Amount, p.Currency), TaxIncluded: p.TaxIncluded, CreatedAt: timestamppb.New(p.CreatedAt),
 	}
@@ -234,7 +235,7 @@ func (s *Service) products(ctx context.Context, q *db.Queries, id uuid.UUID) ([]
 	}
 	offered := map[uuid.UUID][]*salesv1.Price{}
 	for _, p := range prices {
-		m := priceMessage(p)
+		m := PriceMessage(p)
 		m.Subscriptions = have.prices[p.ID]
 		offered[p.ProductID] = append(offered[p.ProductID], m)
 	}
@@ -554,7 +555,7 @@ func (s *Service) ListPrices(ctx context.Context, req *salesv1.ListPricesRequest
 	}
 	out := &salesv1.ListPricesResponse{}
 	for _, p := range rows {
-		m := priceMessage(p)
+		m := PriceMessage(p)
 		m.Subscriptions = have.prices[p.ID]
 		out.Prices = append(out.Prices, m)
 	}

@@ -111,7 +111,7 @@ func comes(subs []db.LivingSubscriptionsRow, today, before time.Time, lead int, 
 			continue
 		}
 		fresh := sub.Fresh
-		if fresh && r.ProductPrice.Setup > 0 {
+		if fresh && r.ProductPrice.Setup > 0 && sub.FollowsID == nil {
 			add(line(paper.Fee(language, describe(r)), amount(r.ProductPrice.Setup, r.ProductPrice.Currency)))
 		}
 		for n := 0; (fresh || !first.After(before)) && n < mostBehind; n++ {
@@ -124,6 +124,8 @@ func comes(subs []db.LivingSubscriptionsRow, today, before time.Time, lead int, 
 				// The first period of an extra ends when its project's hosting renews.
 				anchor = h.anchor
 				end, full = p.First(first, h.on, anchor)
+			} else if fresh && sub.CotermTo != nil && sub.CotermTo.After(first) {
+				end, full = p.First(first, *sub.CotermTo, anchor)
 			}
 			if sub.EndsOn != nil && end.After(sub.EndsOn.AddDate(0, 0, 1)) {
 				end = sub.EndsOn.AddDate(0, 0, 1)
@@ -178,69 +180,77 @@ func (s *Service) renew(ctx context.Context, customer uuid.UUID) (id uuid.UUID, 
 		if err != nil {
 			return err
 		}
-		now := s.now()
-		deal, set, today, err := readDeal(ctx, q, customer, now)
+		h, err := s.having(ctx, q, org)
 		if err != nil {
 			return err
 		}
-		if !set.automatic {
+		if !h.set.automatic {
 			return errNotAutomatic
 		}
-		subs, err := q.LivingSubscriptions(ctx, &customer)
-		if err != nil {
-			return err
-		}
-		language := languageOf(deal, set)
-		items, ends, err := comes(subs, today, today.AddDate(0, 0, set.lead), set.lead, language)
-		if err != nil || len(ends) == 0 {
-			return err
-		}
-		// What costs nothing is on no bill.
-		var lines []Line
-		begins := items[0].begins
-		for _, i := range items {
-			if !i.line.Price.IsZero() {
-				lines = append(lines, i.line)
-			}
-			if i.begins.Before(begins) {
-				begins = i.begins
-			}
-		}
-		for _, e := range ends {
-			if err := q.SetBilledTo(ctx, db.SetBilledToParams{ID: e.id, BilledTo: e.billedTo, Anchor: int16(e.anchor)}); err != nil { //nolint:gosec // a day of the month
-				return err
-			}
-		}
-		if len(lines) == 0 {
-			return nil
-		}
-		if deal.Buyer == nil {
-			return errNoBuyer
-		}
-		t, err := Sum(lines[0].Price.Currency(), lines, deal.Tax)
-		if err != nil {
-			return err
-		}
-		made, err := q.InsertInvoice(ctx, db.InsertInvoiceParams{
-			SellerID: deal.Seller.ID, CustomerID: &customer, Kind: kindInvoice, Currency: t.Gross.Currency(), Net: t.Net.Units(), Tax: t.Tax.Units(), Gross: t.Gross.Units(), Language: language, Now: now,
-		})
-		if err != nil {
-			return err
-		}
-		if err := put(ctx, q, made.ID, t, nil); err != nil {
-			return err
-		}
-		i, hash, err := s.issueDraft(ctx, tx, q, customer, made.ID, &begins, nil)
-		if err != nil {
-			return err
-		}
-		id, number = i.ID, *i.Number
-		_, err = audit.Append(ctx, q, now, audit.Event{Action: audit.ActionInvoiceIssued, TargetType: "invoice", TargetID: i.ID.String(), Details: map[string]string{
-			"customer": org.Name, "number": number, "gross": amount(i.Gross, i.Currency).String(), "sha256": hash, "by": "itself",
-		}})
+		id, number, err = s.bill(ctx, tx, q, h, nil, h.today.AddDate(0, 0, h.set.lead), nil)
 		return err
 	})
 	return id, number, err
+}
+
+// bill writes one bill for all of a customer's that begins on a day or before it, or only for
+// some of it, and moves on until when that is billed. By is nil for Innkeeper itself. It
+// returns the bill's number, or nothing if there is nothing to bill.
+func (s *Service) bill(ctx context.Context, tx pgx.Tx, q *db.Queries, h having, only func(db.LivingSubscriptionsRow) bool, before time.Time, by *uuid.UUID) (id uuid.UUID, number string, err error) {
+	language := languageOf(h.deal, h.set)
+	subs := h.all
+	if only != nil {
+		subs = slices.DeleteFunc(slices.Clone(subs), func(r db.LivingSubscriptionsRow) bool { return !only(r) })
+	}
+	items, ends, err := comes(subs, h.today, before, h.set.lead, language)
+	if err != nil || len(ends) == 0 {
+		return id, "", err
+	}
+	// What costs nothing is on no bill.
+	var lines []Line
+	begins := items[0].begins
+	for _, i := range items {
+		if !i.line.Price.IsZero() {
+			lines = append(lines, i.line)
+		}
+		if i.begins.Before(begins) {
+			begins = i.begins
+		}
+	}
+	for _, e := range ends {
+		if err := q.SetBilledTo(ctx, db.SetBilledToParams{ID: e.id, BilledTo: e.billedTo, Anchor: int16(e.anchor)}); err != nil { //nolint:gosec // a day of the month
+			return id, "", err
+		}
+	}
+	if len(lines) == 0 {
+		return id, "", nil
+	}
+	if h.deal.Buyer == nil {
+		return id, "", errNoBuyer
+	}
+	t, err := Sum(lines[0].Price.Currency(), lines, h.deal.Tax)
+	if err != nil {
+		return id, "", err
+	}
+	made, err := q.InsertInvoice(ctx, db.InsertInvoiceParams{
+		SellerID: h.deal.Seller.ID, CustomerID: &h.org.ID, Kind: kindInvoice, Currency: t.Gross.Currency(), Net: t.Net.Units(), Tax: t.Tax.Units(), Gross: t.Gross.Units(), Language: language, Now: h.now, By: by,
+	})
+	if err != nil {
+		return id, "", err
+	}
+	if err := put(ctx, q, made.ID, t, nil); err != nil {
+		return id, "", err
+	}
+	i, hash, err := s.issueDraft(ctx, tx, q, h.org.ID, made.ID, &begins, by)
+	if err != nil {
+		return id, "", err
+	}
+	details := map[string]string{"customer": h.org.Name, "number": *i.Number, "gross": amount(i.Gross, i.Currency).String(), "sha256": hash}
+	if by == nil {
+		details["by"] = "itself"
+	}
+	_, err = audit.Append(ctx, q, h.now, audit.Event{Action: audit.ActionInvoiceIssued, ActorUserID: by, TargetType: "invoice", TargetID: i.ID.String(), Details: details})
+	return i.ID, *i.Number, err
 }
 
 // Run bills customers for what is due, until ctx ends.

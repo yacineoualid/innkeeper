@@ -428,6 +428,48 @@ func Take(ctx context.Context, q *db.Queries, project uuid.UUID, more map[Kind]i
 	return nil
 }
 
+// TooMuch says what a project has more of than another plan would let it have, in words such
+// as "3 sites, and the plan has 1". Its own limits go with the old plan, and extras stay.
+func TooMuch(ctx context.Context, q *db.Queries, project, plan uuid.UUID) ([]string, error) {
+	_, l, err := OfPlan(ctx, q, plan)
+	if err != nil {
+		return nil, err
+	}
+	now, err := limitsOf(ctx, q, []uuid.UUID{project})
+	if err != nil {
+		return nil, err
+	}
+	rows, err := q.UsedByProjects(ctx, []uuid.UUID{project})
+	if err != nil || len(rows) != 1 {
+		return nil, fmt.Errorf("read what a project has: %d rows, %w", len(rows), err)
+	}
+	l, has := l.full().and(now[project].extras), used(rows[0])
+	// Domains with DNS or mail here count each for itself.
+	has[Domains] = max(has[Domains], uint64(rows[0].Zones), uint64(rows[0].MailDomains)) //nolint:gosec // counts
+	var out []string
+	for _, r := range rules {
+		most, limited := l.Most(r.kind)
+		if n := has[r.kind]; limited && n > most {
+			out = append(out, r.tooMuch(n, most))
+		}
+	}
+	return out, nil
+}
+
+func (r rule) tooMuch(has, most uint64) string {
+	if r.kind == DiskSpace {
+		return fmt.Sprintf("%.1f GiB of disk space, and the plan has %.1f GiB", float64(has)/(1<<30), float64(most)/(1<<30))
+	}
+	what := r.some
+	if has == 1 {
+		what = r.one
+	}
+	if most == 0 {
+		return fmt.Sprintf("%d %s, and the plan has none", has, what)
+	}
+	return fmt.Sprintf("%d %s, and the plan has %d", has, what, most)
+}
+
 // Allow lets somebody use what a project may or may not have, such as SSH.
 func Allow(ctx context.Context, q *db.Queries, project uuid.UUID, k Kind) error {
 	l, err := OfProject(ctx, q, project)

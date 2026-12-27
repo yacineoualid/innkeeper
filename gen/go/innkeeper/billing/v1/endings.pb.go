@@ -563,9 +563,11 @@ type Ending struct {
 	Description    string                 `protobuf:"bytes,4,opt,name=description,proto3" json:"description,omitempty"`
 	EndsOn         *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=ends_on,json=endsOn,proto3" json:"ends_on,omitempty"`
 	// When that was said, and by whom. Empty for somebody who was not signed in.
-	SaidAt        *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=said_at,json=saidAt,proto3" json:"said_at,omitempty"`
-	SaidBy        string                 `protobuf:"bytes,7,opt,name=said_by,json=saidBy,proto3" json:"said_by,omitempty"`
-	ByCustomer    bool                   `protobuf:"varint,8,opt,name=by_customer,json=byCustomer,proto3" json:"by_customer,omitempty"`
+	SaidAt     *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=said_at,json=saidAt,proto3" json:"said_at,omitempty"`
+	SaidBy     string                 `protobuf:"bytes,7,opt,name=said_by,json=saidBy,proto3" json:"said_by,omitempty"`
+	ByCustomer bool                   `protobuf:"varint,8,opt,name=by_customer,json=byCustomer,proto3" json:"by_customer,omitempty"`
+	// The product that comes in its place. Empty for none.
+	Becomes       string `protobuf:"bytes,9,opt,name=becomes,proto3" json:"becomes,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -654,6 +656,13 @@ func (x *Ending) GetByCustomer() bool {
 		return x.ByCustomer
 	}
 	return false
+}
+
+func (x *Ending) GetBecomes() string {
+	if x != nil {
+		return x.Becomes
+	}
+	return ""
 }
 
 // MoneyBack is a customer's who has nothing any more.
@@ -900,7 +909,7 @@ const file_innkeeper_billing_v1_endings_proto_rawDesc = "" +
 	"\n" +
 	"keep_money\x18\x05 \x01(\bR\tkeepMoney\"\x19\n" +
 	"\x17EndSubscriptionResponse\"\x14\n" +
-	"\x12ListEndingsRequest\"\xbd\x02\n" +
+	"\x12ListEndingsRequest\"\xd7\x02\n" +
 	"\x06Ending\x12'\n" +
 	"\x0fsubscription_id\x18\x01 \x01(\tR\x0esubscriptionId\x12\x1f\n" +
 	"\vcustomer_id\x18\x02 \x01(\tR\n" +
@@ -911,7 +920,8 @@ const file_innkeeper_billing_v1_endings_proto_rawDesc = "" +
 	"\asaid_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\x06saidAt\x12\x17\n" +
 	"\asaid_by\x18\a \x01(\tR\x06saidBy\x12\x1f\n" +
 	"\vby_customer\x18\b \x01(\bR\n" +
-	"byCustomer\"\x84\x01\n" +
+	"byCustomer\x12\x18\n" +
+	"\abecomes\x18\t \x01(\tR\abecomes\"\x84\x01\n" +
 	"\tMoneyBack\x12\x1f\n" +
 	"\vcustomer_id\x18\x01 \x01(\tR\n" +
 	"customerId\x12#\n" +

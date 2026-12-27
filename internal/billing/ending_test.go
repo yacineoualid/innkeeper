@@ -132,7 +132,11 @@ func TestCustomerEnds(t *testing.T) {
 	_, err = h.s.TakeBackEnding(anna, &billingv1.TakeBackEndingRequest{CustomerId: h.anna.String(), SubscriptionId: place})
 	h.code("take it back twice", err, connect.CodeFailedPrecondition, "does not end")
 
+	// She cannot do that for ever: it fills the books.
+	h.exec(`UPDATE subscriptions SET taken_back = 10 WHERE id = $1`, place)
 	h.leaves(anna, h.anna, place)
+	_, err = h.s.TakeBackEnding(anna, &billingv1.TakeBackEndingRequest{CustomerId: h.anna.String(), SubscriptionId: place})
+	h.code("take it back for ever", err, connect.CodeResourceExhausted, "ask your host")
 	h.now = ymd(2027, 2, 3).Add(22 * time.Hour) // in Berlin, it is 23:00
 	h.run()
 	if h.number(`SELECT count(*) FROM subscriptions WHERE ended_at IS NOT NULL`) != 0 {

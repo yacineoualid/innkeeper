@@ -26,7 +26,8 @@ import { amountExample, decimalText, moneyText, parseAmount } from "../../lib/mo
 import { priceText } from "../../lib/sales.ts";
 import { can, Permission, useCurrentUser } from "../../lib/session.ts";
 import { Feature, useInstallation } from "../../lib/setup.ts";
-import { EndIt, nameOf } from "./EndIt.tsx";
+import { ChangeForm } from "./ChangeIt.tsx";
+import { EndIt, goesOn, nameOf } from "./EndIt.tsx";
 import { StaffEndIt } from "./StaffEndIt.tsx";
 import { SubscriptionItem } from "./SubscriptionItem.tsx";
 
@@ -285,7 +286,7 @@ function Changes({
 }) {
   const client = createClient(SubscriptionService, useTransport());
   const renewals = createClient(RenewalService, useTransport());
-  const [mode, setMode] = useState<"view" | "price" | "until" | "end">("view");
+  const [mode, setMode] = useState<"view" | "price" | "until" | "change" | "end">("view");
   const [until, setUntil] = useState(() => (s.billedTo ? dayText(timestampDate(s.billedTo)) : ""));
   const [amount, setAmount] = useState(() =>
     s.agreed ? decimalText(s.agreed.units, s.agreed.decimals ?? 2) : "",
@@ -336,6 +337,11 @@ function Changes({
         {s.price && s.price.period !== Period.ONCE && (
           <Button onClick={() => setMode("until")} aria-label={`Billed until… for ${name}`}>
             Billed until…
+          </Button>
+        )}
+        {!s.endsOn && goesOn(s) && (
+          <Button onClick={() => setMode("change")} aria-label={`Change… ${name}`}>
+            Change…
           </Button>
         )}
         {!s.endsOn && (
@@ -397,6 +403,20 @@ function Changes({
           {cancel}
         </div>
       </form>
+    );
+  }
+  if (mode === "change") {
+    return (
+      <ChangeForm
+        customerId={customerId}
+        subscription={s}
+        staff
+        onDone={async () => {
+          await onChange();
+          setMode("view");
+        }}
+        onCancel={() => setMode("view")}
+      />
     );
   }
   return (

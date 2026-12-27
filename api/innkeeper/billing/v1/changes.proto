@@ -1,0 +1,71 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.billing.v1;
+
+import "google/protobuf/timestamp.proto";
+import "innkeeper/options/v1/options.proto";
+import "innkeeper/sales/v1/money.proto";
+import "innkeeper/sales/v1/products.proto";
+
+// ChangeService puts another plan or period in the place of what a customer has (ADR-0048,
+// decisions 17 to 20). Days are at midnight in UTC, whatever the time zone of the seller is.
+service ChangeService {
+  // ListChoices returns what something can become, and what follows. Customers see what is on
+  // sale, and the staff what is on request besides.
+  rpc ListChoices(ListChoicesRequest) returns (ListChoicesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "billing.read";
+  }
+  // ChangeSubscription does it, at once or from a day on, as ListChoices says. Until that day
+  // it can be taken back with EndingService.TakeBackEnding. FailedPrecondition if the project
+  // has more than the new plan allows, and if something ends already.
+  rpc ChangeSubscription(ChangeSubscriptionRequest) returns (ChangeSubscriptionResponse) {
+    option (innkeeper.options.v1.permission) = "billing.manage";
+  }
+}
+
+message ListChoicesRequest {
+  string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
+  string subscription_id = 2 [(innkeeper.options.v1.names) = NAMES_PART];
+}
+
+// Choice is one price at which a customer could have something else.
+message Choice {
+  innkeeper.sales.v1.Price price = 1;
+  string product_name = 2;
+  string product_description = 3;
+  // What they pay for a period, with tax.
+  innkeeper.sales.v1.Money pays = 4;
+  // The day from which they would have it: today for what costs at least as much.
+  google.protobuf.Timestamp from = 5;
+  bool at_once = 6;
+  // For what begins at once: the bill that comes, with tax, and what a credit note takes
+  // back of the old one. Unset where nobody said until when that is paid.
+  innkeeper.sales.v1.Money bill = 7;
+  innkeeper.sales.v1.Money comes_back = 8;
+  // What the project has more of than the plan allows, such as "3 sites, and the plan has 1".
+  repeated string too_much = 9;
+}
+
+message ListChoicesResponse {
+  // The cheapest first.
+  repeated Choice choices = 1;
+}
+
+message ChangeSubscriptionRequest {
+  string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
+  string subscription_id = 2 [(innkeeper.options.v1.names) = NAMES_PART];
+  // One of the choices.
+  string price_id = 3 [(innkeeper.options.v1.names) = NAMES_PART];
+  // For the staff: at once, also for what costs less, and whatever the project has.
+  bool at_once = 4;
+}
+
+message ChangeSubscriptionResponse {
+  google.protobuf.Timestamp from = 1;
+  // The bill that came. Empty for none.
+  string invoice_id = 2;
+  string invoice_number = 3;
+}
