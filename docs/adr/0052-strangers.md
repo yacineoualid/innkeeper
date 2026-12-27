@@ -96,9 +96,9 @@ The program is some hundred instructions, needs no other software, and stays whe
 
 ### Whose domain it is
 
-14. **A domain that leads here before it was entered needs a proof**, if a customer enters it and did not have it here before. It is a record in its DNS, `_innkeeper.example.com`, with a word that Innkeeper makes for this customer. The site and its certificate wait for that, and the panel looks by itself. The staff can say that it is right.
+14. **A domain that leads here before it was entered needs a proof**, if a customer enters it and did not have it here before. It is a record in its DNS, `_innkeeper.example.com`, with a word that Innkeeper makes for this customer. The site and its certificate wait for that, and so does its mail, if it is about that. The panel looks by itself. The staff can say that it is right. A domain whose DNS is to be here has the stricter rule of ADR-0036 already: no record can show anything there.
 15. **If it leads elsewhere when it is entered, and here later, that is the proof.** Only its owner can do that. So for most people nothing changes.
-16. **A domain that nobody has proven goes to whoever proves it.** Otherwise somebody could take the names of others only to keep them out.
+16. **A domain that nobody has proven goes to whoever proves it.** Otherwise somebody could take the names of others only to keep them out. The record has the last word: it also takes a domain from somebody for whom it only came to lead here later, as they may have entered it to wait for that. A record that is gone from the DNS does not hold against one that is there. Whom the staff confirmed, only they can take it from.
 17. **The same holds in the shop.** Without the proof, the site is at its made-up address, and the page of the order shows the record.
 
 ### Neighbours on the same server

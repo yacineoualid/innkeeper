@@ -36,7 +36,7 @@ WHERE id = @id AND removed_at IS NULL;
 -- name: ListSites :many
 -- Sites not removed, with their project, by project and name; one project's
 -- if account_id is set.
-SELECT s.*, a.name AS account_name, a.node_id, ap.name AS app_name, ca.name AS container_app_name
+SELECT s.*, a.name AS account_name, a.node_id, a.customer_id, ap.name AS app_name, ca.name AS container_app_name
 FROM sites s
 JOIN hosting_accounts a ON a.id = s.account_id
 LEFT JOIN processes ap ON ap.id = s.app_process_id

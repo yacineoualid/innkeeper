@@ -217,13 +217,13 @@ const debtor = {
   bills: "bills@debts.example",
   project: "dannysdebts",
 };
-// Somebody who orders in the shop (ADR-0051), on domains that server.sh pebble points at the
-// server.
+// Somebody who orders in the shop (ADR-0051), for domains at another provider in the made-up DNS
+// of dns.sh, which lead to the server already.
 const buyer = {
   name: "Tilda Tulip",
   email: "tilda@tulips.example",
-  domain: "tulips.innkeeper.test",
-  second: "roses.innkeeper.test",
+  domain: "tulips.iktest",
+  second: "roses.iktest",
 };
 const guest = { name: "Gus", email: "gus@example.com" };
 const lookReason = "You asked why your site is slow";
@@ -375,6 +375,22 @@ const openSection = (section: Section) => showSection(page, section);
 
 /** An entry of a list on the open page, by a text in it. */
 const listed = (list: string, name: string) => entryOf(page, list, name);
+
+/**
+ * A customer's domain led here before they entered it, so nothing is there until somebody shows
+ * whose it is (ADR-0052). The staff know. Without system checks, these domains lead nowhere.
+ */
+async function theStaffKnowWhose(theirs: Page, project: string, domain: string) {
+  if (!canCheckSystem) return;
+  const asks = `Show that ${domain} is yours`;
+  await expect(theirs.getByText(asks)).toBeVisible();
+  await expect(theirs.getByRole("button", { name: "I know that it is theirs" })).toHaveCount(0);
+  await expectAccessible(theirs, "a domain that somebody has to show to be theirs");
+  await openProject("Sites", project);
+  await expect(page.getByText(asks)).toBeVisible();
+  await page.getByRole("button", { name: "I know that it is theirs" }).click();
+  await expect(page.getByText(asks)).toHaveCount(0);
+}
 
 /** Creates a process on the open project's page; fields are the dialog's, by label. */
 async function createProcess(
@@ -1334,6 +1350,7 @@ test("lets a customer make a project in a place, with what its plan has", async 
   await expect(
     anna.getByRole("list", { name: "Sites" }).getByText(siteState, { exact: true }),
   ).toBeVisible({ timeout: 2 * 60_000 });
+  await theStaffKnowWhose(anna, first.project, first.domain);
 
   // The plan gets a second site, and with it the project, at once.
   await page.goto("/console/plans");
@@ -4107,6 +4124,7 @@ test("suspends what is not paid for, lets it go on with the payment, and ends it
   await expect(
     danny.getByRole("list", { name: "Sites" }).getByText("Ready", { exact: true }),
   ).toBeVisible({ timeout: 2 * 60_000 });
+  await theStaffKnowWhose(danny, project, first.domain);
   systemCheck("late-runs", project, theirs, first.domain, "60");
   await showSection(danny, "Backups");
   const backups = danny.getByRole("list", { name: "Backups" }).getByRole("listitem");
@@ -4276,6 +4294,11 @@ test("sells hosting to a stranger, who has a site at once, orders more, and with
     systemCheck("shop-open", account, uid),
   );
   systemCheck("shop-pages", account, uid);
+  systemCheck("dns-world", account, uid);
+  for (const d of [buyer.domain, buyer.second]) {
+    systemCheck("dns-says", account, uid, d, "A", "192.0.2.10");
+  }
+  const proofOf = (domain: string) => new RegExp(`^_innkeeper\\.${domain} TXT \\w{20,}$`);
 
   // One page, a card, and a WordPress.
   const tilda = await stranger(browser);
@@ -4287,7 +4310,10 @@ test("sells hosting to a stranger, who has a site at once, orders more, and with
   );
   console.log(`a WordPress was there ${placed.seconds} seconds after the click`);
   expect(placed.seconds).toBeLessThan(90);
-  systemCheck("shop-site", account, uid, buyer.domain, "20");
+  systemCheck("shop-site", account, uid, placed.host, "20");
+  // Her domain led here before, and anybody could have entered it.
+  await expect(tilda.getByText(proofOf(buyer.domain))).toBeVisible();
+  systemCheck("shop-waits", account, uid, buyer.domain);
   systemCheck(
     "mail",
     account,
@@ -4318,6 +4344,23 @@ test("sells hosting to a stranger, who has a site at once, orders more, and with
   await tilda.getByRole("checkbox", { name: /^I ask you to begin at once/ }).check();
   await tilda.getByRole("button", { name: "Order with obligation to pay" }).click();
   await expect(tilda.getByText("The bill is being paid with what you keep")).toBeVisible();
+  // The record in its DNS shows that the domain is hers, and the site is there.
+  const asks = tilda.getByText(`Show that ${buyer.second} is yours`);
+  const second = tilda
+    .getByRole("list", { name: /projects/i })
+    .getByRole("link")
+    .filter({ hasNotText: /^website-([a-z0-9]+)\./.exec(placed.host)?.[1] ?? "none" });
+  await expect(async () => {
+    await tilda.goto("/panel");
+    await second.click({ timeout: 2_000 });
+    await showSection(tilda, "Sites");
+    await expect(asks).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 90_000 });
+  systemCheck("shop-waits", account, uid, buyer.second);
+  const word = await tilda.getByLabel("Value of the TXT record", { exact: true }).inputValue();
+  systemCheck("dns-says", account, uid, `_innkeeper.${buyer.second}`, "TXT", word);
+  await tilda.getByRole("button", { name: `Look now for the record of ${buyer.second}` }).click();
+  await expect(asks).toHaveCount(0);
   systemCheck("shop-site", account, uid, buyer.second, "60");
 
   systemCheckFor(6, "shop-attacks", account, uid, placed.number);
@@ -4335,7 +4378,7 @@ test("sells hosting to a stranger, who has a site at once, orders more, and with
     placed.number,
   );
   systemCheck("shop-day", account, uid, placed.number);
-  systemCheck("shop-back", account, uid, placed.number, buyer.domain, "150");
+  systemCheck("shop-back", account, uid, placed.number, placed.host, "150");
   await tilda.goto("/panel/products");
   const has = tilda.getByRole("list", { name: "Products", exact: true });
   await expect(has.getByText(small, { exact: true })).toHaveCount(1);
@@ -4356,6 +4399,7 @@ test("sells hosting to a stranger, who has a site at once, orders more, and with
   await closeShop(page);
   await tilda.goto("/store?language=en");
   await expect(tilda.getByText("This shop is closed")).toBeVisible();
+  systemCheck("dns-end", account, uid);
   await page.goto("/console/customers");
   await page.getByRole("link", { name: buyer.name, exact: true }).click();
   const projects = page.getByRole("list", { name: "Projects", exact: true }).getByRole("link");

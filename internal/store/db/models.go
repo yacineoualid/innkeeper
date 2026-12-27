@@ -414,6 +414,19 @@ type DatabaseUser struct {
 	DeletedAt       *time.Time
 }
 
+type DomainClaim struct {
+	CustomerID uuid.UUID
+	Name       string
+	State      string
+	Proof      string
+	UsedFor    string
+	Word       string
+	EnteredAt  time.Time
+	LookedAt   *time.Time
+	ProvenAt   *time.Time
+	LeftAt     *time.Time
+}
+
 type EmailStatus struct {
 	ID             bool
 	SentAt         *time.Time

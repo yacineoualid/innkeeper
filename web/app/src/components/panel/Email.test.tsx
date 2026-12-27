@@ -368,6 +368,23 @@ describe("Email", () => {
     expect(did).toHaveBeenLastCalledWith("add", expect.objectContaining({ besideOthers: true }));
   });
 
+  it("asks whose a domain is whose mail came here before", async () => {
+    const proof = {
+      domain: "example.com",
+      recordName: "_innkeeper.example.com",
+      recordValue: "aword",
+    };
+    const { container } = show({ domains: [{ ...bakery, state: MailState.APPLYING, proof }] });
+    const list = await screen.findByRole("list", { name: "Domains with mail" });
+    expect(list).toHaveTextContent("Show that it is yours");
+    expect(list).not.toHaveTextContent(/setting up/i);
+    click("Open example.com");
+    expect(await screen.findByText("Show that example.com is yours")).toBeVisible();
+    expect(screen.getByText(/It has no mail here until you show that it is yours/)).toBeVisible();
+    expect(screen.getByLabelText("Value of the TXT record")).toHaveValue("aword");
+    await expectAccessible(container);
+  });
+
   it("says why there can be no mail", async () => {
     show(
       { domains: [], answer: { server: "", why: "the server has no host name of its own" } },

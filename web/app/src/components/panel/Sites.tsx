@@ -5,6 +5,7 @@ import { useQuery, useTransport } from "@connectrpc/connect-query";
 import {
   type Domain,
   type DomainCheck,
+  type DomainProof,
   type PhpVersion,
   type Site,
   SiteKind,
@@ -30,6 +31,7 @@ import { InstallationProgress } from "./InstallationProgress.tsx";
 import { PageCache } from "./PageCache.tsx";
 import { SectionLink } from "./ProjectNav.tsx";
 import { RemovedLately } from "./RemovedLately.tsx";
+import { ShowDomain } from "./ShowDomain.tsx";
 import { SiteLogs } from "./SiteLogs.tsx";
 import { SiteRulesPage } from "./SiteRules.tsx";
 import {
@@ -216,7 +218,7 @@ function SiteItem({
           )}
           {canManage && !site.locked && !installation && (
             <Button
-              aria-label={`Close ${site.name} to visitors`}
+              aria-label={`Close to visitors: ${site.name}`}
               disabled={busy}
               onClick={() => void run(() => sites.setSiteLock({ siteId: site.id, locked: true }))}
             >
@@ -308,9 +310,11 @@ function SiteItem({
                 <span className="text-xs text-fg-muted">redirects to {d.redirectTo}</span>
               )}
               <span className="text-xs text-fg-muted">
-                {d.certificateNotAfter
-                  ? `Certificate until ${formatTime(d.certificateNotAfter)}${d.certificateIssuer ? `, issued by ${d.certificateIssuer}` : ""}`
-                  : missingCertificate(d)}
+                {d.proof
+                  ? "Not shown to be yours yet"
+                  : d.certificateNotAfter
+                    ? `Certificate until ${formatTime(d.certificateNotAfter)}${d.certificateIssuer ? `, issued by ${d.certificateIssuer}` : ""}`
+                    : missingCertificate(d)}
               </span>
               {d.zone && <ZoneOf projectId={site.projectId} domain={d} />}
               <DnsResult check={checks?.[d.name]} />
@@ -331,6 +335,16 @@ function SiteItem({
       ) : (
         <p className="text-sm text-fg-muted">No domain yet.</p>
       )}
+      {toShow(site.domains).map((proof) => (
+        <ShowDomain
+          key={proof.domain}
+          proof={proof}
+          projectId={site.projectId}
+          what="The site is not there until you show that it is yours"
+          canManage={canManage}
+          onChange={onChange}
+        />
+      ))}
       {site.dnsRecords.length > 0 && (
         <div className="relative overflow-x-auto">
           <table className="w-full text-start text-sm">
@@ -460,6 +474,13 @@ function PathRoutes({
       )}
     </div>
   );
+}
+
+/** What somebody has to show for the domains of a site, once for each: www. goes with its domain. */
+function toShow(domains: Domain[]): DomainProof[] {
+  const all = new Map<string, DomainProof>();
+  for (const { proof } of domains) if (proof) all.set(proof.domain, proof);
+  return [...all.values()];
 }
 
 /** Where a domain points, from Check DNS. */

@@ -197,13 +197,26 @@ func TestOrderedDomain(t *testing.T) {
 		}
 	}
 	h.names.leads["de"] = []string{"192.0.2.10"}
-	for domain, want := range map[string]bool{"annas-bakery.de": true, "annas-bakery.fr": false} {
-		if got, err := h.svc.LeadsHere(bg, domain); err != nil || got != want {
-			t.Errorf("%s leads here: %v, %v", domain, got, err)
+	anna := h.ordered("Anna")
+	leadsHere := func(what, domain string, want bool) {
+		t.Helper()
+		if got, err := h.svc.LeadsHere(bg, anna.Customer, domain); err != nil || got != want {
+			t.Errorf("%s, %s leads here: %v, %v", what, domain, got, err)
 		}
 	}
+	// It led here before she ordered, so she has to show that it is hers.
+	leadsHere("nobody knows whose", "annas-bakery.de", false)
+	leadsHere("elsewhere", "annas-bakery.fr", false)
+	proof, err := h.svc.DomainProof(bg, h.st.Queries(), anna.Customer, "annas-bakery.de")
+	if err != nil || proof.GetRecordName() != "_innkeeper.annas-bakery.de" || len(proof.GetRecordValue()) < 20 {
+		t.Fatalf("she has to show %v, %v", proof, err)
+	}
+	if none, err := h.svc.DomainProof(bg, h.st.Queries(), anna.Customer, "annas-bakery.fr"); err != nil || none != nil {
+		t.Errorf("for one that led elsewhere, she has to show %v, %v", none, err)
+	}
+	h.svc.cfg.Domains = registry{"_innkeeper.annas-bakery.de TXT": {"v=else", proof.GetRecordValue()}}
+	leadsHere("with the record", "annas-bakery.de", true)
 
-	anna := h.ordered("Anna")
 	anna.Domain, anna.Language, anna.Country = "annas-bakery.de", "de", "AT"
 	made := h.must(anna)
 	if got := h.account(made.Project.String()).GetName(); got != "annasbakery" {
@@ -240,6 +253,10 @@ func TestOrderedDomain(t *testing.T) {
 	}
 	if why := add(second, "shop.annas-bakery.de"); !strings.Contains(why, "somebody else") {
 		t.Errorf("a name below somebody else's: %q", why)
+	}
+	// The shop looks at it before.
+	if here, err := h.svc.LeadsHere(bg, berta.Customer, "berta.example"); err != nil || here {
+		t.Errorf("hers leads here: %v, %v", here, err)
 	}
 	if why := add(second, "berta.example"); why != "" {
 		t.Errorf("their own domain: %q", why)

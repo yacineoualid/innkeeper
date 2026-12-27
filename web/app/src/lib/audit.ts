@@ -208,6 +208,8 @@ const actions: Record<string, string> = {
   "billing.fraud_warned": "A bank warned that a card was stolen",
   "billing.fraud_let_go": "Customer goes on after a warning of a bank",
   "billing.fraud_ended": "Money given back after a warning of a bank, and all ended",
+  "hosting.domain_proven": "Domain shown to be a customer’s",
+  "hosting.domain_taken": "Domain taken by whom its DNS says it is",
   "customers.created": "Customer added",
   "customers.renamed": "Customer renamed",
   "customers.removed": "Customer removed",

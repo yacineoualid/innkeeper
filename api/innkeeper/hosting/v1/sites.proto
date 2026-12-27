@@ -35,6 +35,14 @@ service SiteService {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "hosting.read";
   }
+  // LookAtDomain looks now whether the record is there that shows whose a domain is (ADR-0052).
+  rpc LookAtDomain(LookAtDomainRequest) returns (LookAtDomainResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+  }
+  // ConfirmDomain says that a domain is the customer's of a project, without a record.
+  rpc ConfirmDomain(ConfirmDomainRequest) returns (ConfirmDomainResponse) {
+    option (innkeeper.options.v1.permission) = "projects.manage";
+  }
   // UpdateSite changes what a site runs: its kind, for a PHP site its PHP
   // version and settings, and for an App site its web app. Its files and
   // domains stay as they are.
@@ -192,7 +200,40 @@ message Domain {
   // Whether the name has its records there by itself. If not, a record of the
   // domain says where the name leads.
   bool zone_records = 8;
+  // Set while nothing is served under it, because it led here before somebody entered it: what
+  // shows that it is theirs (ADR-0052).
+  DomainProof proof = 9;
 }
+
+// DomainProof is a record in the DNS that shows whose a domain is. It also comes as a detail with
+// FailedPrecondition, if somebody else has entered the domain and never showed that it is theirs.
+message DomainProof {
+  // The domain, without www., for which the record speaks, with all names below it.
+  string domain = 1;
+  // The name of the TXT record, such as _innkeeper.example.com, and what it has to say.
+  string record_name = 2;
+  string record_value = 3;
+  // When Innkeeper looked for it last. Unset if it did not yet.
+  google.protobuf.Timestamp looked_at = 4;
+}
+
+message LookAtDomainRequest {
+  string project_id = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];
+  // One that a site or the mail of the project has.
+  string domain = 2;
+}
+
+message LookAtDomainResponse {
+  // It is theirs now, or it was all the time.
+  bool proven = 1;
+}
+
+message ConfirmDomainRequest {
+  string project_id = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];
+  string domain = 2;
+}
+
+message ConfirmDomainResponse {}
 
 // DomainCheck is where a domain points.
 message DomainCheck {

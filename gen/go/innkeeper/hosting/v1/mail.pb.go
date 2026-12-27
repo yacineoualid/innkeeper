@@ -599,8 +599,10 @@ type MailDomain struct {
 	FoundServers []string               `protobuf:"bytes,7,rep,name=found_servers,json=foundServers,proto3" json:"found_servers,omitempty"`
 	LookedAt     *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=looked_at,json=lookedAt,proto3" json:"looked_at,omitempty"`
 	// The address that gets the rest; empty to refuse it.
-	Rest          string                 `protobuf:"bytes,9,opt,name=rest,proto3" json:"rest,omitempty"`
-	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	Rest      string                 `protobuf:"bytes,9,opt,name=rest,proto3" json:"rest,omitempty"`
+	CreatedAt *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	// Set while it has no mail here, because its mail led here before somebody entered it.
+	Proof         *DomainProof `protobuf:"bytes,11,opt,name=proof,proto3" json:"proof,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -701,6 +703,13 @@ func (x *MailDomain) GetRest() string {
 func (x *MailDomain) GetCreatedAt() *timestamppb.Timestamp {
 	if x != nil {
 		return x.CreatedAt
+	}
+	return nil
+}
+
+func (x *MailDomain) GetProof() *DomainProof {
+	if x != nil {
+		return x.Proof
 	}
 	return nil
 }
@@ -3600,12 +3609,12 @@ var File_innkeeper_hosting_v1_mail_proto protoreflect.FileDescriptor
 
 const file_innkeeper_hosting_v1_mail_proto_rawDesc = "" +
 	"\n" +
-	"\x1finnkeeper/hosting/v1/mail.proto\x12\x14innkeeper.hosting.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"innkeeper/options/v1/options.proto\"o\n" +
+	"\x1finnkeeper/hosting/v1/mail.proto\x12\x14innkeeper.hosting.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a innkeeper/hosting/v1/sites.proto\x1a\"innkeeper/options/v1/options.proto\"o\n" +
 	"\n" +
 	"MailFilter\x125\n" +
 	"\x05level\x18\x01 \x01(\x0e2\x1f.innkeeper.hosting.v1.SpamLevelR\x05level\x12\x14\n" +
 	"\x05allow\x18\x02 \x03(\tR\x05allow\x12\x14\n" +
-	"\x05block\x18\x03 \x03(\tR\x05block\"\x84\x03\n" +
+	"\x05block\x18\x03 \x03(\tR\x05block\"\xbd\x03\n" +
 	"\n" +
 	"MailDomain\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
@@ -3620,7 +3629,8 @@ const file_innkeeper_hosting_v1_mail_proto_rawDesc = "" +
 	"\x04rest\x18\t \x01(\tR\x04rest\x129\n" +
 	"\n" +
 	"created_at\x18\n" +
-	" \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\"\x9c\x03\n" +
+	" \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x127\n" +
+	"\x05proof\x18\v \x01(\v2!.innkeeper.hosting.v1.DomainProofR\x05proof\"\x9c\x03\n" +
 	"\aMailbox\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1b\n" +
 	"\tdomain_id\x18\x02 \x01(\tR\bdomainId\x12\x18\n" +
@@ -3993,6 +4003,7 @@ var file_innkeeper_hosting_v1_mail_proto_goTypes = []any{
 	(*RemoveMailAddressRequest)(nil),   // 55: innkeeper.hosting.v1.RemoveMailAddressRequest
 	(*RemoveMailAddressResponse)(nil),  // 56: innkeeper.hosting.v1.RemoveMailAddressResponse
 	(*timestamppb.Timestamp)(nil),      // 57: google.protobuf.Timestamp
+	(*DomainProof)(nil),                // 58: innkeeper.hosting.v1.DomainProof
 }
 var file_innkeeper_hosting_v1_mail_proto_depIdxs = []int32{
 	2,  // 0: innkeeper.hosting.v1.MailFilter.level:type_name -> innkeeper.hosting.v1.SpamLevel
@@ -4000,85 +4011,86 @@ var file_innkeeper_hosting_v1_mail_proto_depIdxs = []int32{
 	1,  // 2: innkeeper.hosting.v1.MailDomain.use:type_name -> innkeeper.hosting.v1.MailUse
 	57, // 3: innkeeper.hosting.v1.MailDomain.looked_at:type_name -> google.protobuf.Timestamp
 	57, // 4: innkeeper.hosting.v1.MailDomain.created_at:type_name -> google.protobuf.Timestamp
-	57, // 5: innkeeper.hosting.v1.Mailbox.counted_at:type_name -> google.protobuf.Timestamp
-	11, // 6: innkeeper.hosting.v1.Mailbox.passwords:type_name -> innkeeper.hosting.v1.MailPassword
-	57, // 7: innkeeper.hosting.v1.Mailbox.created_at:type_name -> google.protobuf.Timestamp
-	8,  // 8: innkeeper.hosting.v1.Mailbox.filter:type_name -> innkeeper.hosting.v1.MailFilter
-	57, // 9: innkeeper.hosting.v1.MailPassword.created_at:type_name -> google.protobuf.Timestamp
-	9,  // 10: innkeeper.hosting.v1.ListMailResponse.domains:type_name -> innkeeper.hosting.v1.MailDomain
-	10, // 11: innkeeper.hosting.v1.ListMailResponse.mailboxes:type_name -> innkeeper.hosting.v1.Mailbox
-	12, // 12: innkeeper.hosting.v1.ListMailResponse.addresses:type_name -> innkeeper.hosting.v1.MailAddress
-	0,  // 13: innkeeper.hosting.v1.ListMailResponse.server_state:type_name -> innkeeper.hosting.v1.MailState
-	15, // 14: innkeeper.hosting.v1.ListMailResponse.stopped:type_name -> innkeeper.hosting.v1.StoppedSender
-	57, // 15: innkeeper.hosting.v1.StoppedSender.at:type_name -> google.protobuf.Timestamp
-	3,  // 16: innkeeper.hosting.v1.StoppedSender.reason:type_name -> innkeeper.hosting.v1.StopReason
-	57, // 17: innkeeper.hosting.v1.Message.at:type_name -> google.protobuf.Timestamp
-	4,  // 18: innkeeper.hosting.v1.Message.state:type_name -> innkeeper.hosting.v1.MessageState
-	16, // 19: innkeeper.hosting.v1.ListMessagesResponse.messages:type_name -> innkeeper.hosting.v1.Message
-	57, // 20: innkeeper.hosting.v1.OpenMailboxResponse.ticket_expires_at:type_name -> google.protobuf.Timestamp
-	57, // 21: innkeeper.hosting.v1.OpenMailboxResponse.session_expires_at:type_name -> google.protobuf.Timestamp
-	57, // 22: innkeeper.hosting.v1.GetMailReportsResponse.since:type_name -> google.protobuf.Timestamp
-	57, // 23: innkeeper.hosting.v1.GetMailReportsResponse.until:type_name -> google.protobuf.Timestamp
-	23, // 24: innkeeper.hosting.v1.GetMailReportsResponse.sources:type_name -> innkeeper.hosting.v1.MailSource
-	5,  // 25: innkeeper.hosting.v1.GetMailReportsResponse.advice:type_name -> innkeeper.hosting.v1.FakesAdvice
-	9,  // 26: innkeeper.hosting.v1.AddMailDomainResponse.domain:type_name -> innkeeper.hosting.v1.MailDomain
-	9,  // 27: innkeeper.hosting.v1.LookAtMailDomainResponse.domain:type_name -> innkeeper.hosting.v1.MailDomain
-	6,  // 28: innkeeper.hosting.v1.MailRecord.purpose:type_name -> innkeeper.hosting.v1.MailRecordPurpose
-	7,  // 29: innkeeper.hosting.v1.MailRecord.state:type_name -> innkeeper.hosting.v1.MailRecordState
-	32, // 30: innkeeper.hosting.v1.ListMailRecordsResponse.records:type_name -> innkeeper.hosting.v1.MailRecord
-	9,  // 31: innkeeper.hosting.v1.SetRestResponse.domain:type_name -> innkeeper.hosting.v1.MailDomain
-	10, // 32: innkeeper.hosting.v1.CreateMailboxResponse.mailbox:type_name -> innkeeper.hosting.v1.Mailbox
-	10, // 33: innkeeper.hosting.v1.UpdateMailboxResponse.mailbox:type_name -> innkeeper.hosting.v1.Mailbox
-	8,  // 34: innkeeper.hosting.v1.SetMailboxFilterRequest.filter:type_name -> innkeeper.hosting.v1.MailFilter
-	10, // 35: innkeeper.hosting.v1.SetMailboxFilterResponse.mailbox:type_name -> innkeeper.hosting.v1.Mailbox
-	10, // 36: innkeeper.hosting.v1.AddMailPasswordResponse.mailbox:type_name -> innkeeper.hosting.v1.Mailbox
-	10, // 37: innkeeper.hosting.v1.RemoveMailPasswordResponse.mailbox:type_name -> innkeeper.hosting.v1.Mailbox
-	12, // 38: innkeeper.hosting.v1.SaveMailAddressResponse.address:type_name -> innkeeper.hosting.v1.MailAddress
-	13, // 39: innkeeper.hosting.v1.MailService.ListMail:input_type -> innkeeper.hosting.v1.ListMailRequest
-	28, // 40: innkeeper.hosting.v1.MailService.AddMailDomain:input_type -> innkeeper.hosting.v1.AddMailDomainRequest
-	30, // 41: innkeeper.hosting.v1.MailService.LookAtMailDomain:input_type -> innkeeper.hosting.v1.LookAtMailDomainRequest
-	33, // 42: innkeeper.hosting.v1.MailService.ListMailRecords:input_type -> innkeeper.hosting.v1.ListMailRecordsRequest
-	35, // 43: innkeeper.hosting.v1.MailService.ChangeMailRecords:input_type -> innkeeper.hosting.v1.ChangeMailRecordsRequest
-	37, // 44: innkeeper.hosting.v1.MailService.SetRest:input_type -> innkeeper.hosting.v1.SetRestRequest
-	39, // 45: innkeeper.hosting.v1.MailService.RemoveMailDomain:input_type -> innkeeper.hosting.v1.RemoveMailDomainRequest
-	41, // 46: innkeeper.hosting.v1.MailService.CreateMailbox:input_type -> innkeeper.hosting.v1.CreateMailboxRequest
-	43, // 47: innkeeper.hosting.v1.MailService.UpdateMailbox:input_type -> innkeeper.hosting.v1.UpdateMailboxRequest
-	45, // 48: innkeeper.hosting.v1.MailService.SetMailboxFilter:input_type -> innkeeper.hosting.v1.SetMailboxFilterRequest
-	47, // 49: innkeeper.hosting.v1.MailService.RemoveMailbox:input_type -> innkeeper.hosting.v1.RemoveMailboxRequest
-	49, // 50: innkeeper.hosting.v1.MailService.AddMailPassword:input_type -> innkeeper.hosting.v1.AddMailPasswordRequest
-	51, // 51: innkeeper.hosting.v1.MailService.RemoveMailPassword:input_type -> innkeeper.hosting.v1.RemoveMailPasswordRequest
-	53, // 52: innkeeper.hosting.v1.MailService.SaveMailAddress:input_type -> innkeeper.hosting.v1.SaveMailAddressRequest
-	17, // 53: innkeeper.hosting.v1.MailService.ListMessages:input_type -> innkeeper.hosting.v1.ListMessagesRequest
-	21, // 54: innkeeper.hosting.v1.MailService.GetMailReports:input_type -> innkeeper.hosting.v1.GetMailReportsRequest
-	24, // 55: innkeeper.hosting.v1.MailService.SetMailFakes:input_type -> innkeeper.hosting.v1.SetMailFakesRequest
-	19, // 56: innkeeper.hosting.v1.MailService.OpenMailbox:input_type -> innkeeper.hosting.v1.OpenMailboxRequest
-	26, // 57: innkeeper.hosting.v1.MailService.LetSendAgain:input_type -> innkeeper.hosting.v1.LetSendAgainRequest
-	55, // 58: innkeeper.hosting.v1.MailService.RemoveMailAddress:input_type -> innkeeper.hosting.v1.RemoveMailAddressRequest
-	14, // 59: innkeeper.hosting.v1.MailService.ListMail:output_type -> innkeeper.hosting.v1.ListMailResponse
-	29, // 60: innkeeper.hosting.v1.MailService.AddMailDomain:output_type -> innkeeper.hosting.v1.AddMailDomainResponse
-	31, // 61: innkeeper.hosting.v1.MailService.LookAtMailDomain:output_type -> innkeeper.hosting.v1.LookAtMailDomainResponse
-	34, // 62: innkeeper.hosting.v1.MailService.ListMailRecords:output_type -> innkeeper.hosting.v1.ListMailRecordsResponse
-	36, // 63: innkeeper.hosting.v1.MailService.ChangeMailRecords:output_type -> innkeeper.hosting.v1.ChangeMailRecordsResponse
-	38, // 64: innkeeper.hosting.v1.MailService.SetRest:output_type -> innkeeper.hosting.v1.SetRestResponse
-	40, // 65: innkeeper.hosting.v1.MailService.RemoveMailDomain:output_type -> innkeeper.hosting.v1.RemoveMailDomainResponse
-	42, // 66: innkeeper.hosting.v1.MailService.CreateMailbox:output_type -> innkeeper.hosting.v1.CreateMailboxResponse
-	44, // 67: innkeeper.hosting.v1.MailService.UpdateMailbox:output_type -> innkeeper.hosting.v1.UpdateMailboxResponse
-	46, // 68: innkeeper.hosting.v1.MailService.SetMailboxFilter:output_type -> innkeeper.hosting.v1.SetMailboxFilterResponse
-	48, // 69: innkeeper.hosting.v1.MailService.RemoveMailbox:output_type -> innkeeper.hosting.v1.RemoveMailboxResponse
-	50, // 70: innkeeper.hosting.v1.MailService.AddMailPassword:output_type -> innkeeper.hosting.v1.AddMailPasswordResponse
-	52, // 71: innkeeper.hosting.v1.MailService.RemoveMailPassword:output_type -> innkeeper.hosting.v1.RemoveMailPasswordResponse
-	54, // 72: innkeeper.hosting.v1.MailService.SaveMailAddress:output_type -> innkeeper.hosting.v1.SaveMailAddressResponse
-	18, // 73: innkeeper.hosting.v1.MailService.ListMessages:output_type -> innkeeper.hosting.v1.ListMessagesResponse
-	22, // 74: innkeeper.hosting.v1.MailService.GetMailReports:output_type -> innkeeper.hosting.v1.GetMailReportsResponse
-	25, // 75: innkeeper.hosting.v1.MailService.SetMailFakes:output_type -> innkeeper.hosting.v1.SetMailFakesResponse
-	20, // 76: innkeeper.hosting.v1.MailService.OpenMailbox:output_type -> innkeeper.hosting.v1.OpenMailboxResponse
-	27, // 77: innkeeper.hosting.v1.MailService.LetSendAgain:output_type -> innkeeper.hosting.v1.LetSendAgainResponse
-	56, // 78: innkeeper.hosting.v1.MailService.RemoveMailAddress:output_type -> innkeeper.hosting.v1.RemoveMailAddressResponse
-	59, // [59:79] is the sub-list for method output_type
-	39, // [39:59] is the sub-list for method input_type
-	39, // [39:39] is the sub-list for extension type_name
-	39, // [39:39] is the sub-list for extension extendee
-	0,  // [0:39] is the sub-list for field type_name
+	58, // 5: innkeeper.hosting.v1.MailDomain.proof:type_name -> innkeeper.hosting.v1.DomainProof
+	57, // 6: innkeeper.hosting.v1.Mailbox.counted_at:type_name -> google.protobuf.Timestamp
+	11, // 7: innkeeper.hosting.v1.Mailbox.passwords:type_name -> innkeeper.hosting.v1.MailPassword
+	57, // 8: innkeeper.hosting.v1.Mailbox.created_at:type_name -> google.protobuf.Timestamp
+	8,  // 9: innkeeper.hosting.v1.Mailbox.filter:type_name -> innkeeper.hosting.v1.MailFilter
+	57, // 10: innkeeper.hosting.v1.MailPassword.created_at:type_name -> google.protobuf.Timestamp
+	9,  // 11: innkeeper.hosting.v1.ListMailResponse.domains:type_name -> innkeeper.hosting.v1.MailDomain
+	10, // 12: innkeeper.hosting.v1.ListMailResponse.mailboxes:type_name -> innkeeper.hosting.v1.Mailbox
+	12, // 13: innkeeper.hosting.v1.ListMailResponse.addresses:type_name -> innkeeper.hosting.v1.MailAddress
+	0,  // 14: innkeeper.hosting.v1.ListMailResponse.server_state:type_name -> innkeeper.hosting.v1.MailState
+	15, // 15: innkeeper.hosting.v1.ListMailResponse.stopped:type_name -> innkeeper.hosting.v1.StoppedSender
+	57, // 16: innkeeper.hosting.v1.StoppedSender.at:type_name -> google.protobuf.Timestamp
+	3,  // 17: innkeeper.hosting.v1.StoppedSender.reason:type_name -> innkeeper.hosting.v1.StopReason
+	57, // 18: innkeeper.hosting.v1.Message.at:type_name -> google.protobuf.Timestamp
+	4,  // 19: innkeeper.hosting.v1.Message.state:type_name -> innkeeper.hosting.v1.MessageState
+	16, // 20: innkeeper.hosting.v1.ListMessagesResponse.messages:type_name -> innkeeper.hosting.v1.Message
+	57, // 21: innkeeper.hosting.v1.OpenMailboxResponse.ticket_expires_at:type_name -> google.protobuf.Timestamp
+	57, // 22: innkeeper.hosting.v1.OpenMailboxResponse.session_expires_at:type_name -> google.protobuf.Timestamp
+	57, // 23: innkeeper.hosting.v1.GetMailReportsResponse.since:type_name -> google.protobuf.Timestamp
+	57, // 24: innkeeper.hosting.v1.GetMailReportsResponse.until:type_name -> google.protobuf.Timestamp
+	23, // 25: innkeeper.hosting.v1.GetMailReportsResponse.sources:type_name -> innkeeper.hosting.v1.MailSource
+	5,  // 26: innkeeper.hosting.v1.GetMailReportsResponse.advice:type_name -> innkeeper.hosting.v1.FakesAdvice
+	9,  // 27: innkeeper.hosting.v1.AddMailDomainResponse.domain:type_name -> innkeeper.hosting.v1.MailDomain
+	9,  // 28: innkeeper.hosting.v1.LookAtMailDomainResponse.domain:type_name -> innkeeper.hosting.v1.MailDomain
+	6,  // 29: innkeeper.hosting.v1.MailRecord.purpose:type_name -> innkeeper.hosting.v1.MailRecordPurpose
+	7,  // 30: innkeeper.hosting.v1.MailRecord.state:type_name -> innkeeper.hosting.v1.MailRecordState
+	32, // 31: innkeeper.hosting.v1.ListMailRecordsResponse.records:type_name -> innkeeper.hosting.v1.MailRecord
+	9,  // 32: innkeeper.hosting.v1.SetRestResponse.domain:type_name -> innkeeper.hosting.v1.MailDomain
+	10, // 33: innkeeper.hosting.v1.CreateMailboxResponse.mailbox:type_name -> innkeeper.hosting.v1.Mailbox
+	10, // 34: innkeeper.hosting.v1.UpdateMailboxResponse.mailbox:type_name -> innkeeper.hosting.v1.Mailbox
+	8,  // 35: innkeeper.hosting.v1.SetMailboxFilterRequest.filter:type_name -> innkeeper.hosting.v1.MailFilter
+	10, // 36: innkeeper.hosting.v1.SetMailboxFilterResponse.mailbox:type_name -> innkeeper.hosting.v1.Mailbox
+	10, // 37: innkeeper.hosting.v1.AddMailPasswordResponse.mailbox:type_name -> innkeeper.hosting.v1.Mailbox
+	10, // 38: innkeeper.hosting.v1.RemoveMailPasswordResponse.mailbox:type_name -> innkeeper.hosting.v1.Mailbox
+	12, // 39: innkeeper.hosting.v1.SaveMailAddressResponse.address:type_name -> innkeeper.hosting.v1.MailAddress
+	13, // 40: innkeeper.hosting.v1.MailService.ListMail:input_type -> innkeeper.hosting.v1.ListMailRequest
+	28, // 41: innkeeper.hosting.v1.MailService.AddMailDomain:input_type -> innkeeper.hosting.v1.AddMailDomainRequest
+	30, // 42: innkeeper.hosting.v1.MailService.LookAtMailDomain:input_type -> innkeeper.hosting.v1.LookAtMailDomainRequest
+	33, // 43: innkeeper.hosting.v1.MailService.ListMailRecords:input_type -> innkeeper.hosting.v1.ListMailRecordsRequest
+	35, // 44: innkeeper.hosting.v1.MailService.ChangeMailRecords:input_type -> innkeeper.hosting.v1.ChangeMailRecordsRequest
+	37, // 45: innkeeper.hosting.v1.MailService.SetRest:input_type -> innkeeper.hosting.v1.SetRestRequest
+	39, // 46: innkeeper.hosting.v1.MailService.RemoveMailDomain:input_type -> innkeeper.hosting.v1.RemoveMailDomainRequest
+	41, // 47: innkeeper.hosting.v1.MailService.CreateMailbox:input_type -> innkeeper.hosting.v1.CreateMailboxRequest
+	43, // 48: innkeeper.hosting.v1.MailService.UpdateMailbox:input_type -> innkeeper.hosting.v1.UpdateMailboxRequest
+	45, // 49: innkeeper.hosting.v1.MailService.SetMailboxFilter:input_type -> innkeeper.hosting.v1.SetMailboxFilterRequest
+	47, // 50: innkeeper.hosting.v1.MailService.RemoveMailbox:input_type -> innkeeper.hosting.v1.RemoveMailboxRequest
+	49, // 51: innkeeper.hosting.v1.MailService.AddMailPassword:input_type -> innkeeper.hosting.v1.AddMailPasswordRequest
+	51, // 52: innkeeper.hosting.v1.MailService.RemoveMailPassword:input_type -> innkeeper.hosting.v1.RemoveMailPasswordRequest
+	53, // 53: innkeeper.hosting.v1.MailService.SaveMailAddress:input_type -> innkeeper.hosting.v1.SaveMailAddressRequest
+	17, // 54: innkeeper.hosting.v1.MailService.ListMessages:input_type -> innkeeper.hosting.v1.ListMessagesRequest
+	21, // 55: innkeeper.hosting.v1.MailService.GetMailReports:input_type -> innkeeper.hosting.v1.GetMailReportsRequest
+	24, // 56: innkeeper.hosting.v1.MailService.SetMailFakes:input_type -> innkeeper.hosting.v1.SetMailFakesRequest
+	19, // 57: innkeeper.hosting.v1.MailService.OpenMailbox:input_type -> innkeeper.hosting.v1.OpenMailboxRequest
+	26, // 58: innkeeper.hosting.v1.MailService.LetSendAgain:input_type -> innkeeper.hosting.v1.LetSendAgainRequest
+	55, // 59: innkeeper.hosting.v1.MailService.RemoveMailAddress:input_type -> innkeeper.hosting.v1.RemoveMailAddressRequest
+	14, // 60: innkeeper.hosting.v1.MailService.ListMail:output_type -> innkeeper.hosting.v1.ListMailResponse
+	29, // 61: innkeeper.hosting.v1.MailService.AddMailDomain:output_type -> innkeeper.hosting.v1.AddMailDomainResponse
+	31, // 62: innkeeper.hosting.v1.MailService.LookAtMailDomain:output_type -> innkeeper.hosting.v1.LookAtMailDomainResponse
+	34, // 63: innkeeper.hosting.v1.MailService.ListMailRecords:output_type -> innkeeper.hosting.v1.ListMailRecordsResponse
+	36, // 64: innkeeper.hosting.v1.MailService.ChangeMailRecords:output_type -> innkeeper.hosting.v1.ChangeMailRecordsResponse
+	38, // 65: innkeeper.hosting.v1.MailService.SetRest:output_type -> innkeeper.hosting.v1.SetRestResponse
+	40, // 66: innkeeper.hosting.v1.MailService.RemoveMailDomain:output_type -> innkeeper.hosting.v1.RemoveMailDomainResponse
+	42, // 67: innkeeper.hosting.v1.MailService.CreateMailbox:output_type -> innkeeper.hosting.v1.CreateMailboxResponse
+	44, // 68: innkeeper.hosting.v1.MailService.UpdateMailbox:output_type -> innkeeper.hosting.v1.UpdateMailboxResponse
+	46, // 69: innkeeper.hosting.v1.MailService.SetMailboxFilter:output_type -> innkeeper.hosting.v1.SetMailboxFilterResponse
+	48, // 70: innkeeper.hosting.v1.MailService.RemoveMailbox:output_type -> innkeeper.hosting.v1.RemoveMailboxResponse
+	50, // 71: innkeeper.hosting.v1.MailService.AddMailPassword:output_type -> innkeeper.hosting.v1.AddMailPasswordResponse
+	52, // 72: innkeeper.hosting.v1.MailService.RemoveMailPassword:output_type -> innkeeper.hosting.v1.RemoveMailPasswordResponse
+	54, // 73: innkeeper.hosting.v1.MailService.SaveMailAddress:output_type -> innkeeper.hosting.v1.SaveMailAddressResponse
+	18, // 74: innkeeper.hosting.v1.MailService.ListMessages:output_type -> innkeeper.hosting.v1.ListMessagesResponse
+	22, // 75: innkeeper.hosting.v1.MailService.GetMailReports:output_type -> innkeeper.hosting.v1.GetMailReportsResponse
+	25, // 76: innkeeper.hosting.v1.MailService.SetMailFakes:output_type -> innkeeper.hosting.v1.SetMailFakesResponse
+	20, // 77: innkeeper.hosting.v1.MailService.OpenMailbox:output_type -> innkeeper.hosting.v1.OpenMailboxResponse
+	27, // 78: innkeeper.hosting.v1.MailService.LetSendAgain:output_type -> innkeeper.hosting.v1.LetSendAgainResponse
+	56, // 79: innkeeper.hosting.v1.MailService.RemoveMailAddress:output_type -> innkeeper.hosting.v1.RemoveMailAddressResponse
+	60, // [60:80] is the sub-list for method output_type
+	40, // [40:60] is the sub-list for method input_type
+	40, // [40:40] is the sub-list for extension type_name
+	40, // [40:40] is the sub-list for extension extendee
+	0,  // [0:40] is the sub-list for field type_name
 }
 
 func init() { file_innkeeper_hosting_v1_mail_proto_init() }
@@ -4086,6 +4098,7 @@ func file_innkeeper_hosting_v1_mail_proto_init() {
 	if File_innkeeper_hosting_v1_mail_proto != nil {
 		return
 	}
+	file_innkeeper_hosting_v1_sites_proto_init()
 	file_innkeeper_hosting_v1_mail_proto_msgTypes[8].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{

@@ -252,7 +252,13 @@ func TestMoveProject(t *testing.T) {
 		_, err := h.s.MoveProject(h.staff, &customerv1.MoveProjectRequest{ProjectId: p.String(), CustomerId: to})
 		return err
 	}
+	h.one(`WITH s AS (INSERT INTO sites (account_id, name, kind, created_at, updated_at) VALUES ($1, 'main', 'static', now(), now()) RETURNING id)
+		INSERT INTO site_domains (name, site_id, is_primary, created_at) SELECT v.name, s.id, v.first, now() FROM s, (VALUES ('example.com', true), ('www.example.com', false)) v (name, first) RETURNING site_id`, p)
 	h.ok("to Anna", move(anna.String()))
+	// She need not show that its domains are hers: the staff gave them to her.
+	if n := h.one(`SELECT customer_id FROM domain_claims WHERE name = 'example.com' AND state = 'proven' AND proof = 'staff'`); n != anna {
+		t.Errorf("its domain is %v's", n)
+	}
 	if may("Gus") || !may("Anna") || len(h.list(h.staff, "", p.String()).GetInvitations()) != 0 {
 		t.Error("after the move, the guest is still in, the owner is not, or an invitation is open")
 	}

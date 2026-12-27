@@ -305,6 +305,12 @@ func (s *Service) MoveProject(ctx context.Context, req *customerv1.MoveProjectRe
 		if err := q.SetProjectCustomer(ctx, db.SetProjectCustomerParams{ID: a.ID, CustomerID: to, Now: now}); err != nil {
 			return err
 		}
+		if to != nil {
+			// Its domains go with it, as the staff say so.
+			if err := q.ClaimsOfMoved(ctx, db.ClaimsOfMovedParams{AccountID: a.ID, CustomerID: *to, Now: now}); err != nil {
+				return err
+			}
+		}
 		// Guests were let in by whoever had it.
 		if _, err := q.DeleteGuests(ctx, a.ID); err != nil {
 			return err

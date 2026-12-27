@@ -61,6 +61,8 @@ type DomainLookup interface {
 	Delegation(ctx context.Context, domain string) (zone.Delegation, error)
 	// Find looks for a domain's records at its present name servers.
 	Find(ctx context.Context, domain string, names []string) (zone.Found, error)
+	// Texts returns the texts at a name.
+	Texts(ctx context.Context, name string) ([]string, error)
 }
 
 // zoneHandler serves innkeeper.hosting.v1.ZoneService (ADR-0036). Each change
@@ -275,7 +277,7 @@ func (h zoneHandler) CreateZone(ctx context.Context, req *hostingv1.CreateZoneRe
 		if err := plans.Take(ctx, q, a.ID, map[plans.Kind]int{plans.Zones: 1}); err != nil {
 			return err
 		}
-		if err := s.mayHaveDomain(ctx, q, a, name, req.GetBesideOthers(), domainForZone); err != nil {
+		if _, err := s.mayHaveDomain(ctx, q, a, name, req.GetBesideOthers(), domainForZone); err != nil {
 			return err
 		}
 		created, err = q.InsertZone(ctx, db.InsertZoneParams{AccountID: a.ID, Name: name, Serial: serialAt(now), CreatedBy: &p.UserID, Now: now})

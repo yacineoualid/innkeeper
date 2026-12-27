@@ -5,6 +5,7 @@ syntax = "proto3";
 package innkeeper.hosting.v1;
 
 import "google/protobuf/timestamp.proto";
+import "innkeeper/hosting/v1/sites.proto";
 import "innkeeper/options/v1/options.proto";
 
 // MailService is about the mail of projects' domains: mailboxes, addresses that
@@ -165,6 +166,8 @@ message MailDomain {
   // The address that gets the rest; empty to refuse it.
   string rest = 9;
   google.protobuf.Timestamp created_at = 10;
+  // Set while it has no mail here, because its mail led here before somebody entered it.
+  DomainProof proof = 11;
 }
 
 // Mailbox is a place for mail with an address of its own.

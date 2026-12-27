@@ -14,6 +14,7 @@ import (
 
 	hostingv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/hosting/v1"
 	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
 
@@ -32,14 +33,18 @@ import (
 // use says what it is to be: a site's domain, a zone (ADR-0036, decision 11), or
 // one with mail (ADR-0037, decision 5). All count alike, and one who has it for
 // the one may have it for the other.
-func (s *Service) mayHaveDomain(ctx context.Context, q *db.Queries, a db.HostingAccount, domain string, besideOthers bool, use string) error {
+//
+// Whoever has shown with a record in its DNS that a domain is theirs need not mind what others
+// have entered who did not (ADR-0052, decision 16). If a site of theirs has the very name, take
+// says that it has to be taken from it.
+func (s *Service) mayHaveDomain(ctx context.Context, q *db.Queries, a db.HostingAccount, domain string, besideOthers bool, use string) (take bool, err error) {
 	if err := keptForNewSites(ctx, q, a, domain); err != nil {
-		return err
+		return false, err
 	}
 	p, _ := auth.PrincipalFrom(ctx)
 	staff := p != nil && p.Can(auth.PermProjectsManage)
 	if besideOthers && staff {
-		return nil
+		return false, nil
 	}
 	refuse := func(why string, d *hostingv1.DomainBesideOthers) error {
 		if !staff {
@@ -54,21 +59,36 @@ func (s *Service) mayHaveDomain(ctx context.Context, q *db.Queries, a db.Hosting
 	}
 	if a.CustomerID != nil {
 		if isPublicSuffix(domain) {
-			return refuse("anybody can have a name below "+domain+", so it cannot be a project's", &hostingv1.DomainBesideOthers{Domain: domain})
+			return false, refuse("anybody can have a name below "+domain+", so it cannot be a project's", &hostingv1.DomainBesideOthers{Domain: domain})
 		}
 		if host := s.cfg.PanelHost; host != "" && strings.HasSuffix(host, "."+domain) {
-			return refuse("somebody else here has a name below "+domain, &hostingv1.DomainBesideOthers{Domain: domain, Other: host})
+			return false, refuse("somebody else here has a name below "+domain, &hostingv1.DomainBesideOthers{Domain: domain, Other: host})
 		}
 	}
 	if err := q.LockDomains(ctx); err != nil {
-		return err
+		return false, err
 	}
 	beside, err := q.DomainsBeside(ctx, db.DomainsBesideParams{Domain: domain, Above: namesAbove(domain)})
 	if err != nil {
-		return err
+		return false, err
 	}
-	if slices.ContainsFunc(beside, func(b db.DomainsBesideRow) bool { return b.Name == domain && !b.Removed && b.Kind == use }) {
-		return nil // adding it says that it is taken
+	mine, err := claimIn(ctx, q, a.CustomerID, domain)
+	if err != nil {
+		return false, err
+	}
+	same := func(b db.DomainsBesideRow) bool { return b.Name == domain && !b.Removed && b.Kind == use }
+	if i := slices.IndexFunc(beside, same); i >= 0 {
+		b := beside[i]
+		if mine == nil || use != domainForSite || sameOwner(a.CustomerID, b.CustomerID) || b.CustomerID == nil {
+			return false, nil // adding it says that it is taken
+		}
+		if sure, err := holds(ctx, q, *b.CustomerID, b.Name); err != nil || sure {
+			return false, err
+		}
+		if mine.Proof != proofRecord {
+			return false, errOthersEntered(domain, *mine)
+		}
+		take = true
 	}
 	// Where the nearest name above is one's own, those further up do not matter:
 	// it was let in below them.
@@ -80,6 +100,14 @@ func (s *Service) mayHaveDomain(ctx context.Context, q *db.Queries, a db.Hosting
 		case sameOwner(a.CustomerID, b.CustomerID):
 			below = below || b.Above
 			continue
+		case mine != nil && !b.Removed && b.CustomerID != nil:
+			if sure, err := holds(ctx, q, *b.CustomerID, b.Name); err != nil {
+				return false, err
+			} else if !sure && mine.Proof == proofRecord {
+				continue
+			} else if !sure && !staff {
+				return false, errOthersEntered(domain, *mine)
+			}
 		}
 		why := "somebody else here has a name below " + domain
 		switch {
@@ -90,9 +118,26 @@ func (s *Service) mayHaveDomain(ctx context.Context, q *db.Queries, a db.Hosting
 		case b.Name == domain:
 			why = domain + " belongs to somebody else's project here, which was removed and can come back"
 		}
-		return refuse(why, &hostingv1.DomainBesideOthers{Domain: domain, Other: b.Name, Project: b.Project, Customer: stringOf(b.Customer)})
+		return false, refuse(why, &hostingv1.DomainBesideOthers{Domain: domain, Other: b.Name, Project: b.Project, Customer: stringOf(b.Customer)})
 	}
-	return nil
+	return take, nil
+}
+
+// claimIn is what is known of a customer's right to a domain. Nil for the host's own projects, and
+// if nothing is.
+func claimIn(ctx context.Context, q *db.Queries, customer *uuid.UUID, domain string) (*db.DomainClaim, error) {
+	if customer == nil {
+		return nil, nil //nolint:nilnil // nothing is known
+	}
+	names := upwards(claimName(domain))
+	c, err := q.ProvenClaim(ctx, db.ProvenClaimParams{CustomerID: *customer, Names: names})
+	if store.IsNotFound(err) {
+		c, err = q.GetClaim(ctx, db.GetClaimParams{CustomerID: *customer, Name: names[0]})
+	}
+	if store.IsNotFound(err) {
+		return nil, nil //nolint:nilnil // as above
+	}
+	return &c, err
 }
 
 // What a domain is for, as the query DomainsBeside has it.

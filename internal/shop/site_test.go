@@ -17,6 +17,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	billingv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/billing/v1"
+	hostingv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/hosting/v1"
 	salesv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/sales/v1"
 	shopv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/shop/v1"
 	"github.com/yacineoualid/innkeeper/internal/hosting"
@@ -40,8 +41,10 @@ type madeUpHost struct {
 	retried int
 	added   []string
 	leftOut string
-	asked   int
-	waits   string
+	// shows are the domains that somebody has to show to be theirs, with the word for each.
+	shows map[string]string
+	asked int
+	waits string
 }
 
 func (m *madeUpHost) CheckDomain(name string) (string, error) {
@@ -51,8 +54,15 @@ func (m *madeUpHost) CheckDomain(name string) (string, error) {
 	return strings.ToLower(name), nil
 }
 
-func (m *madeUpHost) LeadsHere(_ context.Context, domain string) (bool, error) {
+func (m *madeUpHost) LeadsHere(_ context.Context, _ uuid.UUID, domain string) (bool, error) {
 	return m.here[domain], nil
+}
+
+func (m *madeUpHost) DomainProof(_ context.Context, _ *db.Queries, _ uuid.UUID, domain string) (*hostingv1.DomainProof, error) {
+	if m.shows[domain] == "" {
+		return nil, nil //nolint:nilnil // nothing to show
+	}
+	return &hostingv1.DomainProof{Domain: domain, RecordName: "_innkeeper." + domain, RecordValue: m.shows[domain]}, nil
 }
 
 func (m *madeUpHost) MakeOrdered(ctx context.Context, tx pgx.Tx, _ *db.Queries, o hosting.Ordered, now time.Time) (out hosting.MadeSite, err error) {
@@ -257,6 +267,27 @@ func TestSiteAtItsDomain(t *testing.T) {
 	h.step()
 	h.step()
 	if sent := h.post(); len(sent) != 1 || !strings.Contains(sent[0].Text, "bert.example  A  192.0.2.10\nwww.bert.example  A  192.0.2.10\n\nThat takes up to some hours. Then it answers there, too.") || strings.Contains(sent[0].Text, "WordPress") {
+		t.Errorf("sent %v", sent)
+	}
+}
+
+// TestSiteWhoseDomainWasHere: whoever orders for a domain that led here before reads what shows
+// that it is theirs (ADR-0052, decision 17).
+func TestSiteWhoseDomainWasHere(t *testing.T) {
+	h := newShop(t)
+	host := withHost(h)
+	host.state.Step, host.shows = hosting.StepAnswer, map[string]string{"annas.example": "aword"}
+	placed := h.begins("de", empty, "annas.example", nil)
+	h.pays(placed.GetToken(), goodCard)
+	h.finish(placed.GetToken())
+	h.post()
+	h.step()
+	h.step()
+	site := h.finish(placed.GetToken()).GetSite()
+	if r := site.GetRecords(); len(r) != 3 || r[0].GetName() != "_innkeeper.annas.example" || r[0].GetType() != "TXT" || r[0].GetValue() != "aword" || strings.Contains(site.GetAddress(), "annas.example") {
+		t.Errorf("they see %v", site)
+	}
+	if sent := h.post(); len(sent) != 1 || !strings.Contains(sent[0].Text, "_innkeeper.annas.example  TXT  aword\nannas.example  A") || !strings.Contains(sent[0].Text, "Der erste zeigt uns, dass die Domain Ihnen gehört") {
 		t.Errorf("sent %v", sent)
 	}
 }

@@ -87,6 +87,9 @@ func (h catalogHandler) installIntoSite(ctx context.Context, req *hostingv1.Inst
 	if err != nil {
 		return nil, err
 	}
+	if err := h.s.claim(ctx, accountID, domainForSite, namesOf(domains)...); err != nil {
+		return nil, h.s.fail(ctx, "see whose a domain is", err)
+	}
 	var w *agentv1.WordPressInstallation // nil, and so empty, for Laravel
 	if app.Installer == installation.WordPress {
 		if w, err = checkWordPress(app, req.GetWordpress()); err != nil {
@@ -137,7 +140,13 @@ func (h catalogHandler) install(ctx context.Context, tx pgx.Tx, q *db.Queries, a
 	if err != nil {
 		return none, err
 	}
-	address, err := siteAddress(ctx, q, a.Name, n.name, preview, primaryOf(n.domains))
+	primary := primaryOf(n.domains)
+	if waits, err := waiting(ctx, q, a.CustomerID); err != nil {
+		return none, err
+	} else if waits.of(primary) != nil {
+		primary = "" // nobody comes there yet
+	}
+	address, err := siteAddress(ctx, q, a.Name, n.name, preview, primary)
 	if err != nil {
 		return none, err
 	}

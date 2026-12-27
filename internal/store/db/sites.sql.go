@@ -511,7 +511,7 @@ func (q *Queries) ListSitePathRoutes(ctx context.Context, siteIds []uuid.UUID) (
 }
 
 const listSites = `-- name: ListSites :many
-SELECT s.id, s.account_id, s.name, s.kind, s.generation, s.created_by, s.created_at, s.updated_at, s.removed_at, s.php_version, s.php_memory_limit_mib, s.php_upload_max_mib, s.php_max_execution_seconds, s.php_display_errors, s.app_process_id, s.container_app_id, s.container_service, s.container_port, s.lock_key_sealed, s.lock_sha256, s.watched, s.sign_ins_limited, s.cache_seconds, s.rules, s.rules_version, s.had, s.preview, a.name AS account_name, a.node_id, ap.name AS app_name, ca.name AS container_app_name
+SELECT s.id, s.account_id, s.name, s.kind, s.generation, s.created_by, s.created_at, s.updated_at, s.removed_at, s.php_version, s.php_memory_limit_mib, s.php_upload_max_mib, s.php_max_execution_seconds, s.php_display_errors, s.app_process_id, s.container_app_id, s.container_service, s.container_port, s.lock_key_sealed, s.lock_sha256, s.watched, s.sign_ins_limited, s.cache_seconds, s.rules, s.rules_version, s.had, s.preview, a.name AS account_name, a.node_id, a.customer_id, ap.name AS app_name, ca.name AS container_app_name
 FROM sites s
 JOIN hosting_accounts a ON a.id = s.account_id
 LEFT JOIN processes ap ON ap.id = s.app_process_id
@@ -551,6 +551,7 @@ type ListSitesRow struct {
 	Preview                string
 	AccountName            string
 	NodeID                 uuid.UUID
+	CustomerID             *uuid.UUID
 	AppName                *string
 	ContainerAppName       *string
 }
@@ -596,6 +597,7 @@ func (q *Queries) ListSites(ctx context.Context, accountID *uuid.UUID) ([]ListSi
 			&i.Preview,
 			&i.AccountName,
 			&i.NodeID,
+			&i.CustomerID,
 			&i.AppName,
 			&i.ContainerAppName,
 		); err != nil {

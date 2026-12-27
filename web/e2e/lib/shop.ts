@@ -144,8 +144,8 @@ export const numberOf = async (page: Page) =>
   /[2-9A-Z]{4}-[2-9A-Z]{4}/.exec(await page.title())?.[0] ?? "none";
 
 /**
- * Orders something in the shop and pays it by card. Returns the number of the order and how many
- * seconds after the click on the button its site was there.
+ * Orders something in the shop and pays it by card. Returns the number of the order, how many
+ * seconds after the click on the button its site was there, and where.
  */
 export async function order(
   page: Page,
@@ -157,12 +157,11 @@ export async function order(
   await expect(page.getByRole("heading", { name: "Thank you for your order" })).toBeVisible();
   const number = await numberOf(page);
   await look?.(page, "an accepted order");
-  await expect(page.getByRole("link", { name: "Open your site" })).toBeVisible({
-    timeout: 3 * 60_000,
-  });
+  const site = page.getByRole("link", { name: "Open your site" });
+  await expect(site).toBeVisible({ timeout: 3 * 60_000 });
   const seconds = Math.round((Date.now() - began) / 100) / 10;
   await look?.(page, "a site that is there");
-  return { number, seconds };
+  return { number, seconds, host: new URL((await site.getAttribute("href")) ?? "").host };
 }
 
 /** Withdraws from an order without signing in. */

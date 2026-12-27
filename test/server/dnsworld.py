@@ -17,8 +17,9 @@ the others in another network. FILE is read again for each question:
 
 The resolver follows the registry, and asks UPSTREAM about all other endings but the
 lists: Spamhaus has the addresses of these tests as some from which no mail should come.
+It also answers for names below sslip.io itself, as the real one does.
 """
-import ipaddress, socket, struct, sys, threading
+import ipaddress, re, socket, struct, sys, threading
 
 WHO, FILE, RESOLVER, REGISTRY, PROVIDER, UPSTREAM = sys.argv[1:]
 END = "iktest"
@@ -142,6 +143,8 @@ def resolver(q):
                 return reply(q, [rr(name, A, w[3])] if on and typ == A else [], rcode=0 if on or name == w[2] else 3)
         for l in LISTS:
             if under(name, l): return reply(q, rcode=0 if name == l else 3)
+        leads = re.search(r"(?:^|[.-])(\d+)-(\d+)-(\d+)-(\d+)\.sslip\.io$", name)
+        if leads: return reply(q, [rr(name, A, ".".join(leads.groups()))] if typ == A else [])
         at = world()[1]
         if name in at: return reply(q, [rr(name, A, at[name])] if typ == A else [])
         return ask(UPSTREAM, q)

@@ -32,11 +32,11 @@
 #   account.sh outside-start|outside-reach|outside-wait|firewall-agent|firewall-flush|firewall-other-off|firewall-off NAME UID ...  the server as seen from outside: see firewall.sh
 #   account.sh guard-fail|guard-forge|guard-attacks|guard-trust|guard-banned|guard-ends|guard-unban|wordpress-guess NAME UID ...  sign-ins that fail: see guard.sh
 #   account.sh restore-change|restore-watch|restore-back|restore-beside|restore-swap|restore-app-change|restore-app-back|whole-before|whole-watch|whole-after NAME UID ...  backups put back: see restore.sh
-#   account.sh dns-world|dns-lead|dns-answers|dns-certificate|dns-signed|dns-unsigned|dns-copy|dns-copied|dns-attacks|dns-flood|dns-lost|dns-end NAME UID ...  the name server for the projects' domains: see dns.sh
+#   account.sh dns-world|dns-lead|dns-says|dns-answers|dns-certificate|dns-signed|dns-unsigned|dns-copy|dns-copied|dns-attacks|dns-flood|dns-lost|dns-end NAME UID ...  the name server for the projects' domains: see dns.sh
 #   account.sh post-world|post-early|post-in|post-full|post-programs|post-signed|post-first|post-forward|post-projects|post-spam|post-spammer|post-freed|post-reports|post-listed|post-webmail|post-arrived|post-settings|post-away|post-suspended|post-resumed|post-end NAME UID ...  the mail server for the projects' domains: see post.sh
 #   account.sh suspended|resumed NAME UID ...  a project that somebody suspended: see suspend.sh
 #   account.sh late-bill|late-stopped|late-runs NAME UID ...  a bill that nobody pays, and its project: see late.sh
-#   account.sh shop-open|shop-pages|shop-site|shop-attacks|shop-day|shop-back NAME UID ...  the shop, and what was ordered there: see shop.sh
+#   account.sh shop-open|shop-pages|shop-site|shop-waits|shop-attacks|shop-day|shop-back NAME UID ...  the shop, and what was ordered there: see shop.sh
 #   account.sh share-visitors|share-memory|share-limits|share-databases|share-neighbours|share-mail NAME UID ...  one project cannot take the server from the others: see share.sh
 #   account.sh server-kit|server-lost|server-back|server-refuses NAME UID ...  the server lost, and rebuilt from its backups: see rebuild.sh
 #
@@ -241,7 +241,7 @@ pay-kept)
 late-bill | late-stopped | late-runs)
 	exec bash "$(dirname "$0")/late.sh" "$@"
 	;;
-shop-open | shop-pages | shop-site | shop-attacks | shop-day | shop-back)
+shop-open | shop-pages | shop-site | shop-waits | shop-attacks | shop-day | shop-back)
 	exec bash "$(dirname "$0")/shop.sh" "$@"
 	;;
 assistant-plant | assistant-kept)
@@ -280,7 +280,7 @@ share-visitors | share-memory | share-limits | share-databases | share-neighbour
 post-world | post-early | post-in | post-full | post-programs | post-signed | post-first | post-forward | post-projects | post-attacks | post-spam | post-spammer | post-freed | post-reports | post-listed | post-webmail | post-arrived | post-php | post-container | post-relay | post-guess | post-keep | post-lose | post-regained | post-whole | post-settings | post-away | post-suspended | post-resumed | post-end)
 	exec bash "$(dirname "$0")/post.sh" "$@"
 	;;
-dns-world | dns-lead | dns-answers | dns-certificate | dns-signed | dns-unsigned | dns-copy | dns-copied | dns-attacks | dns-flood | dns-lost | dns-end)
+dns-world | dns-lead | dns-says | dns-answers | dns-certificate | dns-signed | dns-unsigned | dns-copy | dns-copied | dns-attacks | dns-flood | dns-lost | dns-end)
 	exec bash "$(dirname "$0")/dns.sh" "$@"
 	;;
 suspended | resumed)

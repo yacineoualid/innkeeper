@@ -117,6 +117,9 @@ func (h catalogHandler) InstallCatalogApp(ctx context.Context, req *hostingv1.In
 	ip, now := auth.PeerAddr(ctx), s.cfg.Now()
 	id := uuid.New()
 	var created db.Site
+	if err := s.claim(ctx, accountID, domainForSite, namesOf(domains)...); err != nil {
+		return nil, s.fail(ctx, "see whose a domain is", err)
+	}
 	err = s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
 		a, err := lockProject(ctx, q, accountID)
 		if err != nil {

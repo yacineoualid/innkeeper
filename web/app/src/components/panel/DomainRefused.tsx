@@ -2,7 +2,8 @@
 
 import { Button, Notice } from "@innkeeper/ui";
 import { errorMessage } from "../../lib/errors.ts";
-import { besideOthers } from "../../lib/sites.ts";
+import { besideOthers, domainProof } from "../../lib/sites.ts";
+import { ProofRecord } from "./ShowDomain.tsx";
 
 /**
  * Why a site or a domain was refused. If that is for the domain of somebody
@@ -18,6 +19,20 @@ export function DomainRefused({
   onAllow: () => void;
 }) {
   if (!error) return null;
+  const proof = domainProof(error);
+  if (proof) {
+    return (
+      <Notice tone="warning" title={`Somebody else has entered ${proof.domain} here`}>
+        <div className="flex flex-col gap-3">
+          <p>
+            They never showed that it is theirs. If it is yours, add this record where its DNS is,
+            and then try again.
+          </p>
+          <ProofRecord proof={proof} />
+        </div>
+      </Notice>
+    );
+  }
   const beside = besideOthers(error);
   if (!beside) return <Notice tone="danger">{errorMessage(error)}</Notice>;
   return (

@@ -80,9 +80,23 @@ A customer cannot add a name **below or above one that somebody else has** here,
 - names below which everybody can have one, such as `co.uk` or `github.io`;
 - domains of a removed project of somebody else, while it can [come back](backups.md).
 
-They are told to ask you. You see whose the other name is, and can **add it all the same**, on the site's page. Do so if both belong together, or if you give customers names below your own domain. What is below a name that a customer has is theirs then.
+They are told to ask you, or to [show that the name is theirs](#whose-domain-it-is) if the other customer never did. You see whose the other name is, and can **add it all the same**, on the site's page. Do so if both belong together, or if you give customers names below your own domain. What is below a name that a customer has is theirs then.
 
-Nothing here checks whether a domain belongs to whoever adds it: the first one gets it. If a customer has taken a name that is another's, remove it from their site.
+## Whose domain it is
+
+Many domains lead to a server for years after their owners have left it. Whoever enters such a name next would get its visitors, its certificate and its mail. So a customer has to **show that a domain is theirs, if it led here before they entered it**. Until then, nothing is served under it, and it has no mail here.
+
+They show it with a record in the domain's DNS. The site's page has it to copy: a `TXT` record with the name `_innkeeper.example.com`, and a word that is made for this customer. Innkeeper looks for it every minute at first, and **Look now** does so at once. It holds for all names below the domain, and the record can go again.
+
+**Most people notice nothing of this.** They enter their domain while it leads to their old provider, and change its DNS then. Only its owner can do that, so it shows the same.
+
+- **You can say so instead.** If you know that it is theirs, choose **I know that it is theirs** next to the record. What you add to their sites yourself needs nothing.
+- **Nobody keeps others from their domain by entering it first.** If somebody else has entered it and never showed the record, the owner gets the domain with theirs. It leaves the other site at once, with its `www.`, and that customer gets an email.
+- **If a domain is sold**, the new owner gets it in the same way, as soon as the old record is gone from its DNS. If both are there, the first one keeps it, and they have to ask you.
+- **If you give a project to another customer**, its domains go with it.
+- **After a customer has removed a domain**, it stays theirs for three months. After that, they have to show it again if it still leads here.
+
+Your own projects need none of this. For domains whose [DNS is here](domains.md#who-may-have-which-domain), there is another rule.
 
 ## See what a customer sees
 

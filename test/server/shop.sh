@@ -10,6 +10,8 @@
 #                                               nobody can call what is the panel's
 #   shop.sh shop-site NAME UID DOMAIN SECONDS   the site that somebody ordered answers within so
 #                                               many seconds, with a certificate
+#   shop.sh shop-waits NAME UID DOMAIN          nothing is there under a domain that led here before
+#                                               somebody ordered for it: no site and no certificate
 #   shop.sh shop-attacks NAME UID NUMBER        orders at another price, or without what the law
 #                                               wants; guessed orders and vouchers; a page that says
 #                                               who is a customer; a flood of orders
@@ -35,7 +37,7 @@ expect() {
 	if [[ $2 == "$3" ]]; then ok "$1: $2"; else fail "$1: got '${2:0:300}', want '$3'"; fi
 }
 usage() {
-	sed -n '7,21p' "$0" >&2
+	sed -n '7,23p' "$0" >&2
 	exit 2
 }
 [[ $EUID -eq 0 ]] || {
@@ -112,6 +114,11 @@ shop-site)
 	[[ $4 =~ ^[a-z0-9.-]+$ && $5 =~ ^[0-9]+$ ]] || usage
 	there() { [[ $(answers "$1") == 200 ]]; }
 	within "$5" "https://$4/ answers with a certificate" there "$4"
+	;;
+shop-waits)
+	(($# == 4)) || usage
+	[[ $4 =~ ^[a-z0-9.-]+$ ]] || usage
+	expect "https://$4/, whose owner nobody knows" "$(answers "$4")" 000
 	;;
 shop-attacks)
 	(($# == 4)) || usage

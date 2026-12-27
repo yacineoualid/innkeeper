@@ -11,6 +11,8 @@
 #       the address 192.0.2.10, as setup has it (setup.yaml)
 #   dns.sh dns-lead NAME UID DOMAIN here|old
 #       somebody enters other name servers at the registrar
+#   dns.sh dns-says NAME UID DOMAIN TYPE DATA
+#       the old provider has one more record, for a name below iktest
 #   dns.sh dns-answers NAME UID DOMAIN TYPE ANSWER...
 #       what the server's name server says to another network: ANSWER is a line of
 #       it, and "none" for a name without an answer
@@ -63,7 +65,7 @@ die() {
 	exit 2
 }
 usage() {
-	sed -n '7,41p' "$0" >&2
+	sed -n '7,43p' "$0" >&2
 	exit 2
 }
 
@@ -198,6 +200,17 @@ dns_lead() {
 	[[ $got == "$registry" ]] || fail "the server's resolver says that the registry is at: ${got:-nothing}"
 	got=$(dig +norec +noall +answer +authority +time=3 "@$registry" "$1" NS | awk '$4 == "NS" {print $5}' | sort | xargs)
 	[[ $got == "${to// /. }." ]] || fail "the registry says: ${got:-nothing}"
+}
+
+dns_says() {
+	(($# == 3)) || usage
+	[[ $1 =~ ^[a-z0-9_.-]+\.iktest$ && $2 =~ ^(A|TXT)$ && $3 =~ ^[a-z0-9.]+$ ]] || usage
+	local domain got
+	domain=$(awk -F. '{print $(NF - 1) "." $NF}' <<<"$1")
+	grep -q "^lead $domain " "$state/world" || echo "lead $domain ns1.old.iktest ns2.old.iktest" >>"$state/world"
+	echo "old $1 $2 $3" >>"$state/world"
+	got=$(dig +short +time=3 "$1" "$2" | tr -d '"')
+	if [[ $got == "$3" ]]; then ok "$1 has a record $2: $3"; else fail "$2 of $1: ${got:-nothing}, want $3"; fi
 }
 
 dns_answers() {
@@ -425,6 +438,7 @@ shift 3
 case $action in
 dns-world) dns_world ;;
 dns-lead) dns_lead "$@" ;;
+dns-says) dns_says "$@" ;;
 dns-answers) dns_answers "$@" ;;
 dns-certificate) dns_certificate "$@" ;;
 dns-signed) dns_signed "$@" ;;

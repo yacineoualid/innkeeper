@@ -707,6 +707,27 @@ describe("after an order", () => {
     expect(s.calls.finished).toBe(asked);
   });
 
+  it("says what shows whose the domain is, if it led here before", async () => {
+    const s = server(undefined, [
+      {
+        state: OrderState.ACCEPTED,
+        site: {
+          begins: SiteBegins.EMPTY,
+          step: SiteStep.READY,
+          domain: "annas.example",
+          address: "https://calm-otter.sites.example.com",
+          records: [
+            { name: "_innkeeper.annas.example", type: "TXT", value: "aword" },
+            { name: "annas.example", type: "A", value: "192.0.2.10" },
+          ],
+        },
+      },
+    ]);
+    render(<DonePage client={s.client} token="t1" language="de" back={false} again={60} />);
+    expect(await screen.findByText("_innkeeper.annas.example TXT aword")).toBeVisible();
+    expect(screen.getByText(/^Der erste zeigt uns, dass die Domain Ihnen gehört/)).toBeVisible();
+  });
+
   it("keeps what it knows while the server does not answer, and asks less often after a minute", async () => {
     let refuse = false;
     const s = server(undefined, [
