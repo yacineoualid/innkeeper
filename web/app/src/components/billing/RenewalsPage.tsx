@@ -47,11 +47,7 @@ export function RenewalsPage({ canManage }: { canManage: boolean }) {
         <Problems problems={data.problems} canManage={canManage} onChange={changed} />
       )}
       {data.undated.length > 0 && (
-        <Days
-          undated={data.undated}
-          canManage={canManage}
-          onChange={changed}
-        />
+        <Days undated={data.undated} canManage={canManage} onChange={changed} />
       )}
       <Coming renewals={data} />
       <Endings canManage={canManage} onChange={changed} />
