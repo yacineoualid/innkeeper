@@ -38,7 +38,7 @@ type words struct {
 	reverse, outside                        string
 	sameDay                                 string
 	homeTax                                 string // the tax, the rate, its day
-	pay, covered                            string // the amount and the day; nothing
+	pay, covered, moving                    string // the amount and the day; nothing; nothing
 	holder, account, iban, bankCode, bic    string
 	bank, scan, fee, less                   string
 	taxNumber, vatNumber, page              string
@@ -71,6 +71,7 @@ var languages = map[string]*words{
 		scan:      "Or scan this with your banking app",
 		fee:       "%s, fee at the beginning", less: "%s, less %s (%s)",
 		pay: "Please transfer %s by %s:", covered: "Nothing is to be paid any more.",
+		moving: "Your payment is on its way. You need not do anything.",
 		holder: "To", account: "Account", iban: "IBAN", bankCode: "Bank code", bic: "BIC", bank: "Bank",
 		taxNumber: "Tax number", vatNumber: "VAT number", page: "Page %d of %d", period: "%s to %s",
 		mailSubject: "%s %s from %s", mailGreeting: "Hello,",
@@ -99,6 +100,7 @@ var languages = map[string]*words{
 		scan:      "Oder mit der Banking-App scannen",
 		fee:       "%s, einmalig zu Beginn", less: "%s, abzüglich %s (%s)",
 		pay: "Bitte überweisen Sie %s bis zum %s:", covered: "Es ist nichts mehr zu zahlen.",
+		moving: "Ihre Zahlung ist unterwegs. Sie müssen nichts tun.",
 		holder: "Empfänger", account: "Konto", iban: "IBAN", bankCode: "Bankleitzahl", bic: "BIC", bank: "Bank",
 		taxNumber: "Steuernummer", vatNumber: "USt-IdNr.", page: "Seite %d von %d", period: "%s bis %s",
 		mailSubject: "%s %s von %s", mailGreeting: "Guten Tag,",
