@@ -48,7 +48,6 @@ export function RenewalsPage({ canManage }: { canManage: boolean }) {
       )}
       {data.undated.length > 0 && (
         <Days
-          key={data.undated.map((u) => u.subscriptionId).join()}
           undated={data.undated}
           canManage={canManage}
           onChange={changed}
@@ -205,11 +204,10 @@ function Problems({ problems, canManage, onChange }: PartProps & { problems: Bil
 
 function Days({ undated, canManage, onChange }: PartProps & { undated: Undated[] }) {
   const client = createClient(RenewalService, useTransport());
-  const [days, setDays] = useState<Record<string, string>>(() =>
-    Object.fromEntries(
-      undated.map((u) => [u.subscriptionId, u.guess ? dayText(timestampDate(u.guess)) : ""]),
-    ),
-  );
+  // What somebody changed. The rest is a guess.
+  const [days, setDays] = useState<Record<string, string>>({});
+  const dayFor = (u: Undated) =>
+    days[u.subscriptionId] ?? (u.guess ? dayText(timestampDate(u.guess)) : "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   async function save(event: FormEvent) {
@@ -218,7 +216,7 @@ function Days({ undated, canManage, onChange }: PartProps & { undated: Undated[]
     setError(undefined);
     let failed: string | undefined;
     for (const u of undated) {
-      const day = dayOf(days[u.subscriptionId] ?? "");
+      const day = dayOf(dayFor(u));
       if (!day) continue;
       try {
         await client.setBilledTo({
@@ -261,7 +259,7 @@ function Days({ undated, canManage, onChange }: PartProps & { undated: Undated[]
                   label="Last day that is paid"
                   aria-label={`Last day that is paid: ${u.description}, ${u.customerName}`}
                   type="date"
-                  value={days[u.subscriptionId] ?? ""}
+                  value={dayFor(u)}
                   onChange={(e) =>
                     setDays((all) => ({ ...all, [u.subscriptionId]: e.target.value }))
                   }
