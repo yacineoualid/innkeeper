@@ -39,6 +39,7 @@ type intent struct {
 	Status   string            `json:"status"`
 	Meta     map[string]string `json:"metadata"`
 	Error    *Error            `json:"last_payment_error"`
+	Future   string            `json:"setup_future_usage"`
 	// These two are whole only if one asks for them, and names otherwise.
 	Method whole[method] `json:"payment_method"`
 	Charge whole[charge] `json:"latest_charge"`
@@ -59,9 +60,13 @@ func (w *whole[T]) UnmarshalJSON(b []byte) error {
 type method struct {
 	ID   string `json:"id"`
 	Type string `json:"type"`
-	Card *struct {
+	// Customer is for whom it is kept.
+	Customer string `json:"customer"`
+	Card     *struct {
 		Brand string `json:"brand"`
 		Last4 string `json:"last4"`
+		Month int    `json:"exp_month"`
+		Year  int    `json:"exp_year"`
 	} `json:"card"`
 	Debit *struct {
 		Last4 string `json:"last4"`
@@ -69,8 +74,29 @@ type method struct {
 }
 
 type charge struct {
-	ID      string `json:"id"`
-	Created int64  `json:"created"`
+	ID      string  `json:"id"`
+	Created int64   `json:"created"`
+	Details details `json:"payment_method_details"`
+}
+
+// details are with what somebody paid.
+type details map[string]json.RawMessage
+
+// debit is the SEPA debit that Stripe keeps in the place of what cannot be used again, such as
+// iDEAL. Nil for none.
+func (d details) debit() *pay.Way {
+	var kind string
+	if json.Unmarshal(d["type"], &kind) != nil {
+		return nil
+	}
+	var in struct {
+		ID    string `json:"generated_sepa_debit"`
+		Last4 string `json:"iban_last4"`
+	}
+	if json.Unmarshal(d[kind], &in) != nil || in.ID == "" {
+		return nil
+	}
+	return &pay.Way{ID: in.ID, Kind: "sepa_debit", Last4: in.Last4}
 }
 
 func (m *method) way() *pay.Way {
@@ -80,7 +106,7 @@ func (m *method) way() *pay.Way {
 	w := &pay.Way{ID: m.ID, Kind: m.Type}
 	switch {
 	case m.Card != nil:
-		w.Brand, w.Last4 = m.Card.Brand, m.Card.Last4
+		w.Brand, w.Last4, w.Month, w.Year = m.Card.Brand, m.Card.Last4, m.Card.Month, m.Card.Year
 	case m.Debit != nil:
 		w.Last4 = m.Debit.Last4
 	}
@@ -106,6 +132,14 @@ func (i *intent) payment() (pay.Payment, error) {
 		out.Refusal = i.Error.refusal()
 		if out.Way == nil {
 			out.Way = i.Error.Method.way()
+		}
+	}
+	if i.Future == "off_session" && (state == pay.Paid || state == pay.Moving) {
+		if c := i.Charge.v; c != nil {
+			out.Kept = c.Details.debit()
+		}
+		if m := i.Method.v; out.Kept == nil && m != nil && m.Customer != "" {
+			out.Kept = m.way()
 		}
 	}
 	if c := i.Charge.v; state == pay.Paid && c != nil && c.Created > 0 {
@@ -177,6 +211,12 @@ func (c *Client) Begin(ctx context.Context, o pay.Order) (pay.Payment, error) {
 		"description": {o.Number}, "statement_descriptor_suffix": {onStatement(o.Number)},
 		"metadata[" + metaAttempt + "]": {o.Attempt.String()}, "metadata[" + metaInvoice + "]": {o.Invoice.String()}, "metadata[" + metaCustomer + "]": {o.Customer.String()},
 	}
+	if o.Payer != "" {
+		params.Set("customer", o.Payer)
+		if o.Keep {
+			params.Set("setup_future_usage", "off_session")
+		}
+	}
 	return c.payment(ctx, http.MethodPost, "/v1/payment_intents", params, "begin:"+o.Attempt.String())
 }
 
@@ -237,9 +277,17 @@ func Sources(address string) pay.Sources {
 	}
 }
 
-// about are the kinds of news about payments.
+// about are the kinds of news that Innkeeper wants to hear, by the kind of thing.
 var about = []string{
 	"payment_intent.succeeded", "payment_intent.payment_failed", "payment_intent.processing", "payment_intent.canceled", "payment_intent.requires_action",
+	"payment_method.automatically_updated", "payment_method.updated", "payment_method.detached",
+}
+
+func topic(kind string) pay.Topic {
+	if strings.HasPrefix(kind, "payment_method.") {
+		return pay.AboutWay
+	}
+	return pay.AboutPayment
 }
 
 type events struct {
@@ -257,14 +305,14 @@ type events struct {
 
 // News implements pay.Service. What an event says of a payment is of the time of the event,
 // and in an older version perhaps. So only the name is read.
-func (c *Client) News(ctx context.Context, last string) (payments []string, next string, err error) {
+func (c *Client) News(ctx context.Context, last string) (news []pay.News, next string, err error) {
 	const page = 100
 	if last == "" {
 		var e events
 		if err := c.call(ctx, http.MethodGet, "/v1/events", url.Values{"limit": {"1"}, "types[]": about}, "", &e); err != nil || len(e.Data) == 0 {
 			return nil, "", err
 		}
-		return []string{e.Data[0].Data.Object.ID}, e.Data[0].ID, nil
+		return []pay.News{{About: topic(e.Data[0].Type), ID: e.Data[0].Data.Object.ID}}, e.Data[0].ID, nil
 	}
 	seen := map[string]bool{}
 	next = last
@@ -272,18 +320,18 @@ func (c *Client) News(ctx context.Context, last string) (payments []string, next
 	for range 100 {
 		var e events
 		if err := c.call(ctx, http.MethodGet, "/v1/events", url.Values{"limit": {strconv.Itoa(page)}, "ending_before": {next}, "types[]": about}, "", &e); err != nil {
-			return payments, next, err
+			return news, next, err
 		}
 		for i := len(e.Data) - 1; i >= 0; i-- { // the newest are first
 			next = e.Data[i].ID
 			if id := e.Data[i].Data.Object.ID; !seen[id] {
 				seen[id] = true
-				payments = append(payments, id)
+				news = append(news, pay.News{About: topic(e.Data[i].Type), ID: id})
 			}
 		}
 		if !e.More || len(e.Data) == 0 {
 			break
 		}
 	}
-	return payments, next, nil
+	return news, next, nil
 }

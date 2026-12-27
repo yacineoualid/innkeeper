@@ -46,6 +46,7 @@ export function PayTries({ details: d }: { details: InvoiceDetails }) {
                     {t.amount && moneyText(t.amount)}
                     {wayText(t) && `, ${wayText(t)}`}
                     {t.at && `, ${formatTime(t.at)}`}
+                    {t.byItself && ", by itself"}
                     {t.trial && ", for trying out"}
                   </span>
                 </span>

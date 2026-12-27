@@ -5,6 +5,7 @@ syntax = "proto3";
 package innkeeper.billing.v1;
 
 import "google/protobuf/timestamp.proto";
+import "innkeeper/billing/v1/ways.proto";
 import "innkeeper/options/v1/options.proto";
 import "innkeeper/sales/v1/money.proto";
 import "innkeeper/sales/v1/seller.proto";
@@ -202,6 +203,9 @@ message InvoiceDetails {
   string pay_url = 14;
   // What was tried through the payment service, the last first.
   repeated PayTry tries = 15 [(innkeeper.options.v1.staff_only) = true];
+  // It is paid by itself on this day, with the way that the customer keeps. Unset if not.
+  google.protobuf.Timestamp taken_on = 16;
+  Way way = 17;
   // A code with which banking apps in Europe fill in the transfer. Unset if there is none for
   // this account or currency, or if nothing is owed.
   PayCode pay_code = 13;
@@ -225,6 +229,8 @@ message PayTry {
   string problem = 10;
   // No real money moved.
   bool trial = 11;
+  // Innkeeper did it with the way that the customer keeps.
+  bool by_itself = 12;
 }
 
 // PayTryState is how far a try is.

@@ -696,6 +696,19 @@ func (s *Service) readDetails(ctx context.Context, q *db.Queries, customer *uuid
 	if out.PayUrl, err = s.payURL(ctx, q, rows[0]); err != nil {
 		return nil, err
 	}
+	if out.PayUrl != "" {
+		seller, set, err := s.sellerNow(ctx, q, now)
+		if err != nil {
+			return nil, err
+		}
+		on, way, err := takes(ctx, q, i, rows[0].Owed, set, dayOf(set, seller, now))
+		if err != nil {
+			return nil, err
+		}
+		if on != nil {
+			out.TakenOn, out.Way = timestamppb.New(*on), way
+		}
+	}
 	out.PayCode = paper.PayCodeMessage(out)
 	notes, err := q.ListInvoices(ctx, db.ListInvoicesParams{CorrectsID: &id, Drafts: false, Now: now, Most: 1000})
 	if err != nil {

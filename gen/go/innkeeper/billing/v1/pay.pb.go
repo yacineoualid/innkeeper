@@ -226,7 +226,14 @@ type ReadPayPageResponse struct {
 	// Unset if it cannot be paid.
 	Checkout *Checkout `protobuf:"bytes,7,opt,name=checkout,proto3" json:"checkout,omitempty"`
 	// No real money moves.
-	Trial         bool `protobuf:"varint,8,opt,name=trial,proto3" json:"trial,omitempty"`
+	Trial bool `protobuf:"varint,8,opt,name=trial,proto3" json:"trial,omitempty"`
+	// The page is for keeping a way to pay, and not for a bill: there is no number and no sum.
+	// Once it is kept, the state is SETTLED.
+	Keeping bool `protobuf:"varint,9,opt,name=keeping,proto3" json:"keeping,omitempty"`
+	// What whoever pays agrees to if it is kept for the next bills. Empty if it cannot be.
+	KeepText string `protobuf:"bytes,10,opt,name=keep_text,json=keepText,proto3" json:"keep_text,omitempty"`
+	// Their bank wanted to see them before it lets this one pay. Unset for no such thing.
+	Asks          *Way `protobuf:"bytes,11,opt,name=asks,proto3" json:"asks,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -317,11 +324,37 @@ func (x *ReadPayPageResponse) GetTrial() bool {
 	return false
 }
 
+func (x *ReadPayPageResponse) GetKeeping() bool {
+	if x != nil {
+		return x.Keeping
+	}
+	return false
+}
+
+func (x *ReadPayPageResponse) GetKeepText() string {
+	if x != nil {
+		return x.KeepText
+	}
+	return ""
+}
+
+func (x *ReadPayPageResponse) GetAsks() *Way {
+	if x != nil {
+		return x.Asks
+	}
+	return nil
+}
+
 type StartPayingRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Token string                 `protobuf:"bytes,1,opt,name=token,proto3" json:"token,omitempty"`
-	// What the page shows.
-	Owed          *v1.Money `protobuf:"bytes,2,opt,name=owed,proto3" json:"owed,omitempty"`
+	// What the page shows. Unset for keeping a way to pay.
+	Owed *v1.Money `protobuf:"bytes,2,opt,name=owed,proto3" json:"owed,omitempty"`
+	// They agree to the text about keeping it, which is this one.
+	Keep     bool   `protobuf:"varint,3,opt,name=keep,proto3" json:"keep,omitempty"`
+	KeepText string `protobuf:"bytes,4,opt,name=keep_text,json=keepText,proto3" json:"keep_text,omitempty"`
+	// They confirm the way that their bank asked about.
+	Confirm       bool `protobuf:"varint,5,opt,name=confirm,proto3" json:"confirm,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -370,10 +403,33 @@ func (x *StartPayingRequest) GetOwed() *v1.Money {
 	return nil
 }
 
+func (x *StartPayingRequest) GetKeep() bool {
+	if x != nil {
+		return x.Keep
+	}
+	return false
+}
+
+func (x *StartPayingRequest) GetKeepText() string {
+	if x != nil {
+		return x.KeepText
+	}
+	return ""
+}
+
+func (x *StartPayingRequest) GetConfirm() bool {
+	if x != nil {
+		return x.Confirm
+	}
+	return false
+}
+
 type StartPayingResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// With this, the browser carries out the payment, and nobody can do anything else.
-	ForBrowser    string `protobuf:"bytes,1,opt,name=for_browser,json=forBrowser,proto3" json:"for_browser,omitempty"`
+	ForBrowser string `protobuf:"bytes,1,opt,name=for_browser,json=forBrowser,proto3" json:"for_browser,omitempty"`
+	// With this one, if they confirm the way that their bank asked about.
+	WayId         string `protobuf:"bytes,2,opt,name=way_id,json=wayId,proto3" json:"way_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -411,6 +467,13 @@ func (*StartPayingResponse) Descriptor() ([]byte, []int) {
 func (x *StartPayingResponse) GetForBrowser() string {
 	if x != nil {
 		return x.ForBrowser
+	}
+	return ""
+}
+
+func (x *StartPayingResponse) GetWayId() string {
+	if x != nil {
+		return x.WayId
 	}
 	return ""
 }
@@ -516,7 +579,7 @@ var File_innkeeper_billing_v1_pay_proto protoreflect.FileDescriptor
 
 const file_innkeeper_billing_v1_pay_proto_rawDesc = "" +
 	"\n" +
-	"\x1einnkeeper/billing/v1/pay.proto\x12\x14innkeeper.billing.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"innkeeper/options/v1/options.proto\x1a\x1einnkeeper/sales/v1/money.proto\"*\n" +
+	"\x1einnkeeper/billing/v1/pay.proto\x12\x14innkeeper.billing.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1finnkeeper/billing/v1/ways.proto\x1a\"innkeeper/options/v1/options.proto\x1a\x1einnkeeper/sales/v1/money.proto\"*\n" +
 	"\x12ReadPayPageRequest\x12\x14\n" +
 	"\x05token\x18\x01 \x01(\tR\x05token\"\x82\x01\n" +
 	"\bCheckout\x12\x18\n" +
@@ -524,7 +587,7 @@ const file_innkeeper_billing_v1_pay_proto_rawDesc = "" +
 	"\x06script\x18\x02 \x01(\tR\x06script\x12\x10\n" +
 	"\x03key\x18\x03 \x01(\tR\x03key\x12\x16\n" +
 	"\x06amount\x18\x04 \x01(\x03R\x06amount\x12\x1a\n" +
-	"\bcurrency\x18\x05 \x01(\tR\bcurrency\"\xd3\x02\n" +
+	"\bcurrency\x18\x05 \x01(\tR\bcurrency\"\xb9\x03\n" +
 	"\x13ReadPayPageResponse\x124\n" +
 	"\x05state\x18\x01 \x01(\x0e2\x1e.innkeeper.billing.v1.PayStateR\x05state\x12\x12\n" +
 	"\x04host\x18\x02 \x01(\tR\x04host\x12\x16\n" +
@@ -533,13 +596,21 @@ const file_innkeeper_billing_v1_pay_proto_rawDesc = "" +
 	"\blanguage\x18\x05 \x01(\tR\blanguage\x12=\n" +
 	"\fmoving_since\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\vmovingSince\x12:\n" +
 	"\bcheckout\x18\a \x01(\v2\x1e.innkeeper.billing.v1.CheckoutR\bcheckout\x12\x14\n" +
-	"\x05trial\x18\b \x01(\bR\x05trial\"Y\n" +
+	"\x05trial\x18\b \x01(\bR\x05trial\x12\x18\n" +
+	"\akeeping\x18\t \x01(\bR\akeeping\x12\x1b\n" +
+	"\tkeep_text\x18\n" +
+	" \x01(\tR\bkeepText\x12-\n" +
+	"\x04asks\x18\v \x01(\v2\x19.innkeeper.billing.v1.WayR\x04asks\"\xa4\x01\n" +
 	"\x12StartPayingRequest\x12\x14\n" +
 	"\x05token\x18\x01 \x01(\tR\x05token\x12-\n" +
-	"\x04owed\x18\x02 \x01(\v2\x19.innkeeper.sales.v1.MoneyR\x04owed\"6\n" +
+	"\x04owed\x18\x02 \x01(\v2\x19.innkeeper.sales.v1.MoneyR\x04owed\x12\x12\n" +
+	"\x04keep\x18\x03 \x01(\bR\x04keep\x12\x1b\n" +
+	"\tkeep_text\x18\x04 \x01(\tR\bkeepText\x12\x18\n" +
+	"\aconfirm\x18\x05 \x01(\bR\aconfirm\"M\n" +
 	"\x13StartPayingResponse\x12\x1f\n" +
 	"\vfor_browser\x18\x01 \x01(\tR\n" +
-	"forBrowser\"+\n" +
+	"forBrowser\x12\x15\n" +
+	"\x06way_id\x18\x02 \x01(\tR\x05wayId\"+\n" +
 	"\x13FinishPayingRequest\x12\x14\n" +
 	"\x05token\x18\x01 \x01(\tR\x05token\"k\n" +
 	"\x14FinishPayingResponse\x124\n" +
@@ -584,25 +655,27 @@ var file_innkeeper_billing_v1_pay_proto_goTypes = []any{
 	(*FinishPayingResponse)(nil),  // 7: innkeeper.billing.v1.FinishPayingResponse
 	(*v1.Money)(nil),              // 8: innkeeper.sales.v1.Money
 	(*timestamppb.Timestamp)(nil), // 9: google.protobuf.Timestamp
+	(*Way)(nil),                   // 10: innkeeper.billing.v1.Way
 }
 var file_innkeeper_billing_v1_pay_proto_depIdxs = []int32{
-	0, // 0: innkeeper.billing.v1.ReadPayPageResponse.state:type_name -> innkeeper.billing.v1.PayState
-	8, // 1: innkeeper.billing.v1.ReadPayPageResponse.owed:type_name -> innkeeper.sales.v1.Money
-	9, // 2: innkeeper.billing.v1.ReadPayPageResponse.moving_since:type_name -> google.protobuf.Timestamp
-	2, // 3: innkeeper.billing.v1.ReadPayPageResponse.checkout:type_name -> innkeeper.billing.v1.Checkout
-	8, // 4: innkeeper.billing.v1.StartPayingRequest.owed:type_name -> innkeeper.sales.v1.Money
-	0, // 5: innkeeper.billing.v1.FinishPayingResponse.state:type_name -> innkeeper.billing.v1.PayState
-	1, // 6: innkeeper.billing.v1.PayService.ReadPayPage:input_type -> innkeeper.billing.v1.ReadPayPageRequest
-	4, // 7: innkeeper.billing.v1.PayService.StartPaying:input_type -> innkeeper.billing.v1.StartPayingRequest
-	6, // 8: innkeeper.billing.v1.PayService.FinishPaying:input_type -> innkeeper.billing.v1.FinishPayingRequest
-	3, // 9: innkeeper.billing.v1.PayService.ReadPayPage:output_type -> innkeeper.billing.v1.ReadPayPageResponse
-	5, // 10: innkeeper.billing.v1.PayService.StartPaying:output_type -> innkeeper.billing.v1.StartPayingResponse
-	7, // 11: innkeeper.billing.v1.PayService.FinishPaying:output_type -> innkeeper.billing.v1.FinishPayingResponse
-	9, // [9:12] is the sub-list for method output_type
-	6, // [6:9] is the sub-list for method input_type
-	6, // [6:6] is the sub-list for extension type_name
-	6, // [6:6] is the sub-list for extension extendee
-	0, // [0:6] is the sub-list for field type_name
+	0,  // 0: innkeeper.billing.v1.ReadPayPageResponse.state:type_name -> innkeeper.billing.v1.PayState
+	8,  // 1: innkeeper.billing.v1.ReadPayPageResponse.owed:type_name -> innkeeper.sales.v1.Money
+	9,  // 2: innkeeper.billing.v1.ReadPayPageResponse.moving_since:type_name -> google.protobuf.Timestamp
+	2,  // 3: innkeeper.billing.v1.ReadPayPageResponse.checkout:type_name -> innkeeper.billing.v1.Checkout
+	10, // 4: innkeeper.billing.v1.ReadPayPageResponse.asks:type_name -> innkeeper.billing.v1.Way
+	8,  // 5: innkeeper.billing.v1.StartPayingRequest.owed:type_name -> innkeeper.sales.v1.Money
+	0,  // 6: innkeeper.billing.v1.FinishPayingResponse.state:type_name -> innkeeper.billing.v1.PayState
+	1,  // 7: innkeeper.billing.v1.PayService.ReadPayPage:input_type -> innkeeper.billing.v1.ReadPayPageRequest
+	4,  // 8: innkeeper.billing.v1.PayService.StartPaying:input_type -> innkeeper.billing.v1.StartPayingRequest
+	6,  // 9: innkeeper.billing.v1.PayService.FinishPaying:input_type -> innkeeper.billing.v1.FinishPayingRequest
+	3,  // 10: innkeeper.billing.v1.PayService.ReadPayPage:output_type -> innkeeper.billing.v1.ReadPayPageResponse
+	5,  // 11: innkeeper.billing.v1.PayService.StartPaying:output_type -> innkeeper.billing.v1.StartPayingResponse
+	7,  // 12: innkeeper.billing.v1.PayService.FinishPaying:output_type -> innkeeper.billing.v1.FinishPayingResponse
+	10, // [10:13] is the sub-list for method output_type
+	7,  // [7:10] is the sub-list for method input_type
+	7,  // [7:7] is the sub-list for extension type_name
+	7,  // [7:7] is the sub-list for extension extendee
+	0,  // [0:7] is the sub-list for field type_name
 }
 
 func init() { file_innkeeper_billing_v1_pay_proto_init() }
@@ -610,6 +683,7 @@ func file_innkeeper_billing_v1_pay_proto_init() {
 	if File_innkeeper_billing_v1_pay_proto != nil {
 		return
 	}
+	file_innkeeper_billing_v1_ways_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

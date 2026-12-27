@@ -5,6 +5,7 @@ syntax = "proto3";
 package innkeeper.billing.v1;
 
 import "google/protobuf/timestamp.proto";
+import "innkeeper/billing/v1/ways.proto";
 import "innkeeper/options/v1/options.proto";
 import "innkeeper/sales/v1/money.proto";
 
@@ -74,17 +75,31 @@ message ReadPayPageResponse {
   Checkout checkout = 7;
   // No real money moves.
   bool trial = 8;
+  // The page is for keeping a way to pay, and not for a bill: there is no number and no sum.
+  // Once it is kept, the state is SETTLED.
+  bool keeping = 9;
+  // What whoever pays agrees to if it is kept for the next bills. Empty if it cannot be.
+  string keep_text = 10;
+  // Their bank wanted to see them before it lets this one pay. Unset for no such thing.
+  Way asks = 11;
 }
 
 message StartPayingRequest {
   string token = 1;
-  // What the page shows.
+  // What the page shows. Unset for keeping a way to pay.
   innkeeper.sales.v1.Money owed = 2;
+  // They agree to the text about keeping it, which is this one.
+  bool keep = 3;
+  string keep_text = 4;
+  // They confirm the way that their bank asked about.
+  bool confirm = 5;
 }
 
 message StartPayingResponse {
   // With this, the browser carries out the payment, and nobody can do anything else.
   string for_browser = 1;
+  // With this one, if they confirm the way that their bank asked about.
+  string way_id = 2;
 }
 
 message FinishPayingRequest {

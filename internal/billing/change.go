@@ -4,6 +4,7 @@ package billing
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strings"
 	"time"
@@ -245,11 +246,22 @@ func (s *Service) ChangeSubscription(ctx context.Context, req *billingv1.ChangeS
 		if number != "" {
 			out.InvoiceId, out.InvoiceNumber = id.String(), number
 		}
-		return err
+		if err != nil || number == "" || ours {
+			return err
+		}
+		// They ordered it, so it is paid at once if they keep a way to pay.
+		if _, err := s.takeWith(ctx, q, h.org.ID, id, true, h.now); err != nil {
+			var known *connect.Error
+			if !errors.As(err, &known) {
+				return err
+			}
+		}
+		return nil
 	})
 	if err != nil {
 		return nil, s.fail(ctx, "change what a customer has", err)
 	}
+	s.Wake()
 	return out, nil
 }
 

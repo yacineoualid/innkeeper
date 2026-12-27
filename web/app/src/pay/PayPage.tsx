@@ -2,12 +2,18 @@
 
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { type Client, Code, ConnectError } from "@connectrpc/connect";
-import { type PayService, PayState, type ReadPayPageResponse } from "@innkeeper/api";
-import { Button, Notice } from "@innkeeper/ui";
+import {
+  type PayService,
+  PayState,
+  type ReadPayPageResponse,
+  type StartPayingResponse,
+} from "@innkeeper/api";
+import { Button, Checkbox, Notice } from "@innkeeper/ui";
 import { type FormEvent, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { ThemeToggle } from "../components/ThemeToggle.tsx";
 import { errorMessage } from "../lib/errors.ts";
 import { moneyText } from "../lib/money.ts";
+import { wayName } from "../lib/ways.ts";
 import { appearance, type Elements, loadStripe, type Stripe } from "./stripe.ts";
 import { payWords } from "./words.ts";
 
@@ -17,7 +23,10 @@ type Language = "en" | "de";
 const AGAIN = 1500;
 const TIMES = 8;
 
-/** The page on which a bill is paid through a payment service (ADR-0049). */
+/**
+ * The page on which a bill is paid through a payment service, or a way to pay is kept for the
+ * next ones (ADR-0049).
+ */
 export function PayPage({
   token,
   back,
@@ -39,6 +48,7 @@ export function PayPage({
   const language: Language =
     page?.language === "de" || (!page && navigator.language.startsWith("de")) ? "de" : "en";
   const w = payWords[language];
+  const title = page && (page.keeping ? w.keepTitle : w.title(page.number));
 
   const read = useCallback(async () => {
     try {
@@ -79,8 +89,8 @@ export function PayPage({
 
   useEffect(() => {
     document.documentElement.lang = language;
-    if (page) document.title = `${w.title(page.number)} – ${page.host}`;
-  }, [language, page, w]);
+    if (page) document.title = `${title} – ${page.host}`;
+  }, [language, page, title]);
 
   if (error) {
     const none = error instanceof ConnectError && error.code === Code.NotFound;
@@ -90,13 +100,14 @@ export function PayPage({
       </Frame>
     );
   }
-  if (!page?.owed) return <Frame title={w.loading} />;
-  const sum = moneyText(page.owed, language);
+  if (!page) return <Frame title={w.loading} />;
   if (checking) return <Frame host={page.host} title={w.checking} />;
   if (page.state === PayState.SETTLED) {
     return (
-      <Frame host={page.host} title={w.paid}>
-        <p role="status">{w.paidText(page.number, page.host)}</p>
+      <Frame host={page.host} title={page.keeping ? w.kept : w.paid}>
+        <p role="status">
+          {page.keeping ? w.keptText(page.host) : w.paidText(page.number, page.host)}
+        </p>
         <Bills text={w.bills} />
       </Frame>
     );
@@ -115,9 +126,10 @@ export function PayPage({
       </Frame>
     );
   }
+  const sum = page.owed ? moneyText(page.owed, language) : "";
   return (
-    <Frame host={page.host} title={w.title(page.number)}>
-      <p className="text-lg">{w.sum(sum, page.host)}</p>
+    <Frame host={page.host} title={title ?? ""}>
+      <p className="text-lg">{page.keeping ? w.keepIntro(page.host) : w.sum(sum, page.host)}</p>
       {page.trial && (
         <Notice tone={trialPaid ? "success" : "warning"}>
           {trialPaid ? w.trialPaid : w.trial}
@@ -129,10 +141,15 @@ export function PayPage({
           page={page}
           sum={sum}
           language={language}
-          message={message === true ? w.notPaid : message}
-          onStart={async () => {
+          message={message === true ? (page.keeping ? w.notKept : w.notPaid) : message}
+          onStart={(options) => {
             setMessage(undefined);
-            return (await client.startPaying({ token, owed: page.owed })).forBrowser;
+            return client.startPaying({
+              token,
+              owed: page.owed,
+              ...options,
+              keepText: options.keep ? page.keepText : "",
+            });
           }}
           onDone={finish}
           onRefused={async (text) => {
@@ -177,6 +194,13 @@ const Bills = ({ text }: { text: string }) => (
   </p>
 );
 
+interface StartOptions {
+  /** Keep it for the next bills. */
+  keep: boolean;
+  /** Pay with the way that their bank asked about. */
+  confirm: boolean;
+}
+
 /** The fields of the payment service, and the button. */
 function Checkout({
   page,
@@ -193,16 +217,19 @@ function Checkout({
   language: Language;
   message?: string;
   /** Gets a payment ready, and returns what the browser needs for it. */
-  onStart: () => Promise<string>;
+  onStart: (options: StartOptions) => Promise<StartPayingResponse>;
   onDone: () => Promise<void>;
   onRefused: (text?: string) => Promise<void>;
   onFailed: (error: unknown) => void;
 }) {
   const w = payWords[language];
+  const { keeping } = page;
   const where = useRef<HTMLDivElement>(null);
   const service = useRef<{ stripe: Stripe; elements: Elements }>(undefined);
   const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<"pay" | "confirm">();
+  // Nobody sets this tick for them.
+  const [keep, setKeep] = useState(false);
   const { script, key, amount, currency } = page.checkout ?? {};
 
   useEffect(() => {
@@ -217,8 +244,9 @@ function Checkout({
         if (over) return;
         const stripe = create(key, { locale: language });
         const elements = stripe.elements({
-          mode: "payment",
-          amount: Number(amount),
+          ...(keeping
+            ? { mode: "setup", setupFutureUsage: "off_session" }
+            : { mode: "payment", amount: Number(amount) }),
           currency,
           locale: language,
           appearance: appearance(),
@@ -233,41 +261,88 @@ function Checkout({
       () => !over && setState("failed"),
     );
     return () => end();
-  }, [script, key, amount, currency, language]);
+  }, [script, key, amount, currency, language, keeping]);
 
-  async function submit(event: FormEvent) {
-    event.preventDefault();
+  function tick(on: boolean) {
+    setKeep(on);
+    // Then the service shows only what can be used again.
+    service.current?.elements.update({ setupFutureUsage: on ? "off_session" : null });
+  }
+
+  async function pay(what: "pay" | "confirm") {
     if (!service.current) return;
     const { stripe, elements } = service.current;
-    setBusy(true);
+    const confirm = what === "confirm";
+    setBusy(what);
     try {
       // It says at the fields what is missing.
-      if ((await elements.submit()).error) return;
-      const clientSecret = await onStart();
-      const { error } = await stripe.confirmPayment({
-        elements,
-        clientSecret,
-        confirmParams: { return_url: location.origin + location.pathname },
-        redirect: "if_required",
-      });
+      if (!confirm && (await elements.submit()).error) return;
+      const start = await onStart({ keep: keeping || (keep && !confirm), confirm });
+      const options = {
+        clientSecret: start.forBrowser,
+        redirect: "if_required" as const,
+        ...(confirm ? {} : { elements }),
+        confirmParams: {
+          return_url: location.origin + location.pathname,
+          ...(confirm ? { payment_method: start.wayId } : {}),
+        },
+      };
+      const { error } = await (keeping
+        ? stripe.confirmSetup(options)
+        : stripe.confirmPayment(options));
       if (error) await onRefused(error.message);
       else await onDone();
     } catch (e) {
       onFailed(e);
     } finally {
-      setBusy(false);
+      setBusy(undefined);
     }
+  }
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    void pay("pay");
   }
 
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-4">
+      {page.asks && (
+        <div className="flex flex-col gap-3">
+          <p>{w.asks(wayName(page.asks, language))}</p>
+          <Button
+            variant="primary"
+            className="w-full"
+            busy={busy === "confirm"}
+            disabled={state !== "ready" || busy !== undefined}
+            onClick={() => void pay("confirm")}
+          >
+            {w.confirm(sum)}
+          </Button>
+          <p>{w.another}</p>
+        </div>
+      )}
       {state === "loading" && <p className="text-fg-muted">{w.loading}</p>}
       {state === "failed" && <Notice tone="danger">{w.noFields}</Notice>}
       <div ref={where} />
+      {state === "ready" && page.keepText && !keeping && (
+        <Checkbox
+          label={w.keepTick}
+          hint={page.keepText}
+          checked={keep}
+          onChange={(e) => tick(e.target.checked)}
+        />
+      )}
+      {state === "ready" && keeping && <p className="text-sm">{page.keepText}</p>}
       {message && <Notice tone="danger">{message}</Notice>}
       {state === "ready" && (
-        <Button type="submit" variant="primary" busy={busy} className="w-full">
-          {w.button(sum)}
+        <Button
+          type="submit"
+          variant={page.asks ? "secondary" : "primary"}
+          busy={busy === "pay"}
+          disabled={busy !== undefined}
+          className="w-full"
+        >
+          {keeping ? w.keepButton : w.button(sum)}
         </Button>
       )}
       <p className="text-sm text-fg-muted">

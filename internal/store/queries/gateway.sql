@@ -52,8 +52,8 @@ SELECT token FROM pay_links WHERE invoice_id = @invoice_id;
 SELECT i.* FROM pay_links l JOIN invoices i ON i.id = l.invoice_id WHERE l.token = @token;
 
 -- name: InsertAttempt :one
-INSERT INTO payment_attempts (service_id, customer_id, invoice_id, currency, amount, real, created_at, looked_at)
-VALUES (@service_id, @customer_id::uuid, @invoice_id, @currency, @amount, @real, @now, @now)
+INSERT INTO payment_attempts (service_id, customer_id, invoice_id, currency, amount, real, by_itself, way_id, created_at, looked_at)
+VALUES (@service_id, @customer_id::uuid, @invoice_id, @currency, @amount, @real, sqlc.narg('way_id')::uuid IS NOT NULL, sqlc.narg('way_id')::uuid, @now, @now)
 RETURNING *;
 
 -- name: GetAttempt :one
@@ -79,6 +79,8 @@ UPDATE payment_attempts SET state = @state, moving_since = CASE WHEN @state = 'm
     refusal_code = @refusal_code, refusal_text = @refusal_text, refusal_next = @refusal_next,
     refused_at = CASE WHEN @refusal_code = '' THEN NULL WHEN refusal_code = @refusal_code THEN refused_at ELSE @now END,
     movement_id = sqlc.narg('movement_id'), problem = @problem, looked_at = @now,
+    -- What Innkeeper does by itself is done once there is an answer.
+    taken_at = CASE WHEN by_itself AND taken_at IS NULL AND (@state NOT IN ('new', 'open') OR @refusal_code <> '') THEN @now ELSE taken_at END,
     finished_at = CASE WHEN @state IN ('paid', 'cancelled', 'odd') THEN @now END
 WHERE id = @id;
 
@@ -103,3 +105,92 @@ WHERE p.state = 'odd' ORDER BY p.finished_at DESC LIMIT 50;
 -- name: AttemptsToEnd :many
 -- Those that somebody could still pay, and that are not on their way.
 SELECT * FROM payment_attempts WHERE service_id = @service_id AND state IN ('new', 'open', 'asked') ORDER BY created_at;
+
+-- name: KeepWithAttempt :exec
+-- Whoever pays wants it kept, and agreed to these words, or does not.
+UPDATE payment_attempts SET keep = @keep, agreed_text = @agreed_text, agreed_at = CASE WHEN @keep THEN @now::timestamptz END, agreed_ip = CASE WHEN @keep THEN sqlc.narg('ip')::inet END
+WHERE id = @id AND finished_at IS NULL;
+
+-- name: GetPayer :one
+SELECT payer_id FROM payers WHERE service_id = @service_id AND customer_id = @customer_id::uuid;
+
+-- name: PayersToForget :many
+SELECT payer_id FROM payers WHERE service_id = @service_id AND customer_id IS NULL LIMIT 100;
+
+-- name: DeletePayer :exec
+DELETE FROM payers WHERE service_id = @service_id AND payer_id = @payer_id;
+
+-- name: InsertPayer :exec
+INSERT INTO payers (service_id, customer_id, payer_id) VALUES (@service_id, @customer_id::uuid, @payer_id) ON CONFLICT DO NOTHING;
+
+-- name: GetWay :one
+-- The one that a customer keeps, at the service that is connected.
+SELECT * FROM ways_to_pay WHERE customer_id = @customer_id::uuid AND service_id = @service_id AND removed_at IS NULL;
+
+-- name: WayByID :one
+SELECT * FROM ways_to_pay WHERE id = @id;
+
+-- name: WayOfService :one
+-- One by the service's name for it, if it is kept.
+SELECT * FROM ways_to_pay WHERE service_id = @service_id AND way_id = @way_id AND removed_at IS NULL;
+
+-- name: InsertWay :one
+INSERT INTO ways_to_pay (service_id, customer_id, way_id, kind, brand, last4, ends_month, ends_year, agreed_text, agreed_at, agreed_on, agreed_ip)
+VALUES (@service_id, @customer_id::uuid, @way_id, @kind, @brand, @last4, @ends_month, @ends_year, @agreed_text, @agreed_at, @agreed_on::date, @agreed_ip)
+RETURNING id;
+
+-- name: SetWay :exec
+UPDATE ways_to_pay SET kind = @kind, brand = @brand, last4 = @last4, ends_month = @ends_month, ends_year = @ends_year WHERE id = @id;
+
+-- name: RemoveWays :many
+-- All that a customer has, which is one at most.
+UPDATE ways_to_pay SET removed_at = @now::timestamptz WHERE customer_id = @customer_id::uuid AND removed_at IS NULL RETURNING *;
+
+-- name: WaysToForget :many
+-- Those that the service still has, though they were removed, or the customer was.
+SELECT * FROM ways_to_pay WHERE service_id = @service_id AND forgotten_at IS NULL AND (removed_at IS NOT NULL OR customer_id IS NULL) ORDER BY agreed_at LIMIT 100;
+
+-- name: ForgotWay :exec
+UPDATE ways_to_pay SET removed_at = coalesce(removed_at, @now::timestamptz), forgotten_at = @now::timestamptz WHERE id = @id;
+
+-- name: DropOldWays :execrows
+-- The proof that somebody agreed is kept until no bank can ask for it any more.
+DELETE FROM ways_to_pay w WHERE w.forgotten_at < @before::timestamptz AND NOT EXISTS (SELECT 1 FROM payment_attempts a WHERE a.way_id = w.id);
+
+-- name: InsertKeepLink :one
+INSERT INTO keep_links (service_id, customer_id, created_at, expires_at, created_by) VALUES (@service_id, @customer_id, @now, @expires_at, sqlc.narg('by')) RETURNING token;
+
+-- name: GetKeepLink :one
+SELECT * FROM keep_links WHERE token = @token;
+
+-- name: LockKeepLink :one
+SELECT * FROM keep_links WHERE token = @token FOR UPDATE;
+
+-- name: BeginKeepLink :exec
+UPDATE keep_links SET setup_id = @setup_id::text, agreed_text = @agreed_text, agreed_at = @now::timestamptz, agreed_ip = sqlc.narg('ip')::inet WHERE token = @token AND done_at IS NULL;
+
+-- name: FinishKeepLink :exec
+UPDATE keep_links SET done_at = @now::timestamptz WHERE token = @token;
+
+-- name: KeepLinksToLookAt :many
+-- Those that somebody began and whose browser never came back.
+SELECT * FROM keep_links WHERE service_id = @service_id AND setup_id IS NOT NULL AND done_at IS NULL AND expires_at > @now::timestamptz AND agreed_at < @before::timestamptz ORDER BY created_at LIMIT 100;
+
+-- name: DropOldKeepLinks :execrows
+DELETE FROM keep_links WHERE expires_at < @before::timestamptz;
+
+-- name: BillsToTake :many
+-- Bills that are due, of customers who keep a way to pay that was there when they were not due
+-- yet, and that it did not try by itself.
+SELECT i.id, w.customer_id::uuid AS customer_id FROM invoices i JOIN ways_to_pay w ON w.customer_id = i.customer_id AND w.service_id = @service_id AND w.removed_at IS NULL
+WHERE i.kind = 'invoice' AND i.number IS NOT NULL AND i.due_on BETWEEN w.agreed_on AND @today::date
+    AND coalesce((SELECT sum(e.amount) FROM ledger_entries e WHERE e.invoice_id = i.id), 0) > 0
+    AND NOT EXISTS (SELECT 1 FROM payment_attempts a WHERE a.invoice_id = i.id AND (a.way_id = w.id OR a.state = 'moving'))
+ORDER BY i.due_on, i.issued_at, i.id LIMIT 1000;
+
+-- name: AttemptsToTake :many
+SELECT * FROM payment_attempts WHERE service_id = @service_id AND by_itself AND taken_at IS NULL AND finished_at IS NULL ORDER BY created_at LIMIT 1000;
+
+-- name: TriedWith :one
+-- Whether Innkeeper tried by itself to pay a bill with a way.
+SELECT EXISTS (SELECT 1 FROM payment_attempts WHERE invoice_id = @invoice_id AND way_id = @way_id::uuid)::boolean;

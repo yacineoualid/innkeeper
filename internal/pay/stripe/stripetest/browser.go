@@ -27,6 +27,23 @@ func (s *Server) pages() {
 		m, err := s.methodFor(r.FormValue("number"), r.FormValue("key") == RealPublic)
 		s.send(w, m, err)
 	})
+	s.mux.HandleFunc("POST /made-up/v1/setup_intents/{id}/seen", func(w http.ResponseWriter, r *http.Request) {
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		i := s.setups[r.PathValue("id")]
+		if i == nil || i.Status != "requires_action" || r.FormValue("client_secret") != i.Secret {
+			s.send(w, nil, missing("setupintent", r.PathValue("id")))
+			return
+		}
+		var err error
+		if r.FormValue("yes") == "true" {
+			err = s.setUp(i, i.Method, true)
+		} else {
+			i.Status, i.NextAction = "requires_payment_method", nil
+			err = refuse(http.StatusPaymentRequired, "card_error", "setup_intent_authentication_failure", "We are unable to authenticate your payment method.")
+		}
+		s.send(w, s.showSetup(i, nil), err)
+	})
 	s.mux.HandleFunc("POST /made-up/v1/payment_intents/{id}/seen", func(w http.ResponseWriter, r *http.Request) {
 		s.mu.Lock()
 		defer s.mu.Unlock()

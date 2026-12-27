@@ -592,6 +592,20 @@ type JoinToken struct {
 	CancelledAt *time.Time
 }
 
+type KeepLink struct {
+	Token      string
+	ServiceID  uuid.UUID
+	CustomerID uuid.UUID
+	CreatedAt  time.Time
+	ExpiresAt  time.Time
+	CreatedBy  *uuid.UUID
+	SetupID    *string
+	AgreedText string
+	AgreedAt   *time.Time
+	AgreedIp   *netip.Addr
+	DoneAt     *time.Time
+}
+
 type LedgerEntry struct {
 	ID         int64
 	MovementID uuid.UUID
@@ -792,6 +806,12 @@ type PayLink struct {
 	Token     string
 }
 
+type Payer struct {
+	ServiceID  uuid.UUID
+	PayerID    string
+	CustomerID *uuid.UUID
+}
+
 type PaymentAttempt struct {
 	ID          uuid.UUID
 	ServiceID   uuid.UUID
@@ -815,6 +835,13 @@ type PaymentAttempt struct {
 	CreatedAt   time.Time
 	LookedAt    time.Time
 	FinishedAt  *time.Time
+	Keep        bool
+	AgreedText  string
+	AgreedAt    *time.Time
+	AgreedIp    *netip.Addr
+	ByItself    bool
+	WayID       *uuid.UUID
+	TakenAt     *time.Time
 }
 
 type PaymentService struct {
@@ -1336,6 +1363,24 @@ type WatchdogStatus struct {
 	ID       bool
 	CalledAt *time.Time
 	Problem  string
+}
+
+type WaysToPay struct {
+	ID          uuid.UUID
+	ServiceID   uuid.UUID
+	CustomerID  *uuid.UUID
+	WayID       string
+	Kind        string
+	Brand       string
+	Last4       string
+	EndsMonth   int32
+	EndsYear    int32
+	AgreedText  string
+	AgreedAt    time.Time
+	AgreedOn    time.Time
+	AgreedIp    *netip.Addr
+	RemovedAt   *time.Time
+	ForgottenAt *time.Time
 }
 
 type WebauthnCeremony struct {

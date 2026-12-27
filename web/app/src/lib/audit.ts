@@ -45,6 +45,8 @@ const actions: Record<string, string> = {
   "billing.payment_recorded": "Payment written down",
   "billing.payment_taken_back": "Payment taken back",
   "billing.refund_recorded": "Credit paid out",
+  "billing.way_kept": "Way to pay kept",
+  "billing.way_removed": "Way to pay removed",
   "billing.gateway_connected": "Payment service connected",
   "billing.gateway_key_replaced": "Key of the payment service replaced",
   "billing.gateway_disconnected": "Payment service disconnected",

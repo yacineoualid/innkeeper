@@ -2,7 +2,13 @@
 
 import { createClient } from "@connectrpc/connect";
 import { useQuery, useTransport } from "@connectrpc/connect-query";
-import { ChangeService, type Choice, type Subscription } from "@innkeeper/api";
+import {
+  ChangeService,
+  type Choice,
+  type Subscription,
+  type Way,
+  WayService,
+} from "@innkeeper/api";
 import { Button, Checkbox, ChoiceGroup, Notice } from "@innkeeper/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
@@ -10,6 +16,7 @@ import { errorMessage } from "../../lib/errors.ts";
 import { formatDate } from "../../lib/format.ts";
 import { moneyText } from "../../lib/money.ts";
 import { periods } from "../../lib/sales.ts";
+import { wayName } from "../../lib/ways.ts";
 import { goesOn, nameOf } from "./EndIt.tsx";
 
 /** What a customer pays for a choice, with whatever tax is in it. */
@@ -21,10 +28,13 @@ function Follows({
   choice: c,
   atOnce,
   staff,
+  way,
 }: {
   choice: Choice;
   atOnce: boolean;
   staff: boolean;
+  /** With what the bill is paid at once. */
+  way?: Way;
 }) {
   const [have, their] = staff ? ["They have", "the project"] : ["You have", "your project"];
   if (c.tooMuch.length > 0 && !atOnce) {
@@ -51,7 +61,7 @@ function Follows({
         <p>
           The bill is {moneyText(c.bill)}
           {c.comesBack && `, and a credit note takes back ${moneyText(c.comesBack)} of the old one`}
-          .
+          .{way && ` What is left to pay is taken from your ${wayName(way)} at once.`}
         </p>
       )}
       {c.tooMuch.length > 0 && (
@@ -81,6 +91,7 @@ export function ChangeForm({
   const client = createClient(ChangeService, useTransport());
   const which = { customerId, subscriptionId: s.id };
   const { data, error: failed, isPending } = useQuery(ChangeService.method.listChoices, which);
+  const pay = useQuery(WayService.method.readWay, { customerId }, { enabled: !staff });
   const [priceId, setPriceId] = useState("");
   const [atOnce, setAtOnce] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -136,7 +147,9 @@ export function ChangeForm({
           onChange={(e) => setAtOnce(e.target.checked)}
         />
       )}
-      {chosen && <Follows choice={chosen} atOnce={staff && atOnce} staff={staff} />}
+      {chosen && (
+        <Follows choice={chosen} atOnce={staff && atOnce} staff={staff} way={pay.data?.way} />
+      )}
       {s.agreed && chosen && (
         <p>
           The agreed price of {moneyText(s.agreed)} is for {s.productName} only.
