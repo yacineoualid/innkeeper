@@ -105,8 +105,13 @@ type BillingSettings struct {
 	// How many days customers have to pay, 0 to 180.
 	DueDays uint32 `protobuf:"varint,3,opt,name=due_days,json=dueDays,proto3" json:"due_days,omitempty"`
 	// What stands at the end of each bill, up to 1,000 characters.
-	Footer        string                 `protobuf:"bytes,4,opt,name=footer,proto3" json:"footer,omitempty"`
-	UpdatedAt     *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	Footer    string                 `protobuf:"bytes,4,opt,name=footer,proto3" json:"footer,omitempty"`
+	UpdatedAt *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	// Of papers for customers who did not choose one: "en" or "de". Empty for "en".
+	Language string `protobuf:"bytes,6,opt,name=language,proto3" json:"language,omitempty"`
+	// Where the seller is, such as "Europe/Berlin": it decides which day a bill has. Empty for
+	// that of the seller's country.
+	TimeZone      string `protobuf:"bytes,7,opt,name=time_zone,json=timeZone,proto3" json:"time_zone,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -174,6 +179,20 @@ func (x *BillingSettings) GetUpdatedAt() *timestamppb.Timestamp {
 		return x.UpdatedAt
 	}
 	return nil
+}
+
+func (x *BillingSettings) GetLanguage() string {
+	if x != nil {
+		return x.Language
+	}
+	return ""
+}
+
+func (x *BillingSettings) GetTimeZone() string {
+	if x != nil {
+		return x.TimeZone
+	}
+	return ""
 }
 
 type ReadBillingSettingsRequest struct {
@@ -435,14 +454,16 @@ const file_innkeeper_billing_v1_settings_proto_rawDesc = "" +
 	"\x06prefix\x18\x01 \x01(\tR\x06prefix\x12\x16\n" +
 	"\x06digits\x18\x02 \x01(\rR\x06digits\x12\x12\n" +
 	"\x04next\x18\x03 \x01(\x04R\x04next\x12\x18\n" +
-	"\aexample\x18\x04 \x01(\tR\aexample\"\x86\x02\n" +
+	"\aexample\x18\x04 \x01(\tR\aexample\"\xbf\x02\n" +
 	"\x0fBillingSettings\x12>\n" +
 	"\binvoices\x18\x01 \x01(\v2\".innkeeper.billing.v1.NumberSeriesR\binvoices\x12E\n" +
 	"\fcredit_notes\x18\x02 \x01(\v2\".innkeeper.billing.v1.NumberSeriesR\vcreditNotes\x12\x19\n" +
 	"\bdue_days\x18\x03 \x01(\rR\adueDays\x12\x16\n" +
 	"\x06footer\x18\x04 \x01(\tR\x06footer\x129\n" +
 	"\n" +
-	"updated_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"\x1c\n" +
+	"updated_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12\x1a\n" +
+	"\blanguage\x18\x06 \x01(\tR\blanguage\x12\x1b\n" +
+	"\ttime_zone\x18\a \x01(\tR\btimeZone\"\x1c\n" +
 	"\x1aReadBillingSettingsRequest\"\x97\x01\n" +
 	"\x1bReadBillingSettingsResponse\x12A\n" +
 	"\bsettings\x18\x01 \x01(\v2%.innkeeper.billing.v1.BillingSettingsR\bsettings\x125\n" +

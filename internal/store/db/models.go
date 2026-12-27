@@ -194,6 +194,8 @@ type BillingSetting struct {
 	DueDays   int32
 	Footer    string
 	UpdatedAt time.Time
+	Language  string
+	TimeZone  string
 }
 
 type Buyer struct {
@@ -216,6 +218,7 @@ type Buyer struct {
 	AcceptedWhy   string
 	CreatedAt     time.Time
 	UpdatedAt     time.Time
+	Language      string
 }
 
 type CertificateAuthority struct {
@@ -347,6 +350,12 @@ type EnvironmentVariable struct {
 	UpdatedAt time.Time
 }
 
+type ExchangeRate struct {
+	Day        time.Time
+	Currency   string
+	Millionths int64
+}
+
 type Firewall struct {
 	NodeID   uuid.UUID
 	Settings []byte
@@ -449,6 +458,21 @@ type Invoice struct {
 	CreatedAt    time.Time
 	CreatedBy    *uuid.UUID
 	UpdatedAt    time.Time
+	IssuedOn     *time.Time
+	DueOn        *time.Time
+	HomeCurrency string
+	HomeTax      int64
+	HomeRate     int64
+	HomeRateOn   *time.Time
+}
+
+type InvoiceEmail struct {
+	ID        uuid.UUID
+	InvoiceID uuid.UUID
+	Address   string
+	AskedAt   time.Time
+	SentAt    *time.Time
+	Problem   string
 }
 
 type InvoiceLine struct {
@@ -465,6 +489,13 @@ type InvoiceLine struct {
 	PeriodTo       *time.Time
 	SubscriptionID *uuid.UUID
 	CreditsLine    pgtype.Int4
+}
+
+type InvoicePaper struct {
+	InvoiceID uuid.UUID
+	Pdf       []byte
+	Data      []byte
+	MadeAt    time.Time
 }
 
 type InvoiceSeries struct {

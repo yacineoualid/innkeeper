@@ -70,7 +70,10 @@ export function panelNav(
     return [
       projects,
       ...(has(Feature.Commerce) && customersWith(me, Permission.BillingRead).length > 0
-        ? [{ label: "What you have", to: "/panel/products" }]
+        ? [
+            { label: "What you have", to: "/panel/products" },
+            { label: "Bills", to: "/panel/bills" },
+          ]
         : []),
       ...(customersWith(me, Permission.PeopleRead).length > 0
         ? [{ label: "People", to: "/panel/people" }]

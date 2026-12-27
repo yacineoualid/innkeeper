@@ -16,6 +16,7 @@ import (
 
 	salesv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/sales/v1"
 	"github.com/yacineoualid/innkeeper/internal/audit"
+	"github.com/yacineoualid/innkeeper/internal/billing/paper"
 	"github.com/yacineoualid/innkeeper/internal/identity"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
 	"github.com/yacineoualid/innkeeper/internal/store"
@@ -107,6 +108,9 @@ func parseBuyer(in *salesv1.Buyer) (db.SaveBuyerParams, error) {
 			return out, err
 		}
 	}
+	if out.Language = in.GetLanguage(); out.Language != "" && !paper.Known(out.Language) {
+		return out, invalid("bills come in these languages: %s", strings.Join(paper.Languages(), ", "))
+	}
 	number := strings.ToUpper(strings.TrimSpace(in.GetTaxNumber()))
 	switch {
 	case number == "":
@@ -131,7 +135,7 @@ func buyerMessage(b db.Buyer, acceptedBy *string) *salesv1.Buyer {
 		Firm: b.Firm, Name: b.Name, Email: b.Email, TaxNumber: b.TaxNumber,
 		Address:     &salesv1.PostalAddress{Lines: b.AddressLines, Postcode: b.Postcode, City: b.City, Region: b.Region, Country: b.Country},
 		NumberState: valueOf(numberStates, b.NumberState), NumberName: b.NumberName, NumberAddress: b.NumberAddress, NumberProof: b.NumberProof,
-		AcceptedWhy: b.AcceptedWhy, UpdatedAt: timestamppb.New(b.UpdatedAt),
+		AcceptedWhy: b.AcceptedWhy, Language: b.Language, UpdatedAt: timestamppb.New(b.UpdatedAt),
 	}
 	if b.NumberAt != nil {
 		out.NumberAt = timestamppb.New(*b.NumberAt)

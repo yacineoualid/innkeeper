@@ -5,8 +5,8 @@
 SELECT * FROM billing_settings WHERE seller_id = @seller_id;
 
 -- name: SaveBillingSettings :exec
-INSERT INTO billing_settings (seller_id, due_days, footer, updated_at) VALUES (@seller_id, @due_days, @footer, @now)
-ON CONFLICT (seller_id) DO UPDATE SET due_days = @due_days, footer = @footer, updated_at = @now;
+INSERT INTO billing_settings (seller_id, due_days, footer, language, time_zone, updated_at) VALUES (@seller_id, @due_days, @footer, @language, @time_zone, @now)
+ON CONFLICT (seller_id) DO UPDATE SET due_days = @due_days, footer = @footer, language = @language, time_zone = @time_zone, updated_at = @now;
 
 -- name: ListInvoiceSeries :many
 SELECT * FROM invoice_series WHERE seller_id = @seller_id;
@@ -40,8 +40,9 @@ WHERE id = @id AND number IS NULL
 RETURNING *;
 
 -- name: IssueInvoice :one
-UPDATE invoices SET number = @number::text, issued_at = @now::timestamptz, due_at = @due_at, reference = @reference, parties = @parties,
-    buyer_country = @buyer_country, buyer_firm = @buyer_firm, updated_at = @now
+UPDATE invoices SET number = @number::text, issued_at = @now::timestamptz, issued_on = @issued_on::date, due_at = @due_at, due_on = @due_on, reference = @reference, parties = @parties,
+    buyer_country = @buyer_country, buyer_firm = @buyer_firm, home_currency = @home_currency, home_tax = @home_tax, home_rate = @home_rate, home_rate_on = @home_rate_on,
+    updated_at = @now
 WHERE id = @id AND number IS NULL
 RETURNING *;
 
@@ -61,6 +62,9 @@ VALUES (@invoice_id, @position, @description, @quantity, @price, @tax_included, 
 -- name: InsertInvoiceTax :exec
 INSERT INTO invoice_taxes (invoice_id, position, kind, country, name, rate, net, tax)
 VALUES (@invoice_id, @position, @kind, @country, @name, @rate, @net, @tax);
+
+-- name: GetInvoice :one
+SELECT * FROM invoices WHERE id = @id;
 
 -- name: LockInvoice :one
 SELECT * FROM invoices WHERE id = @id AND customer_id = @customer_id::uuid FOR UPDATE;
@@ -118,3 +122,31 @@ GROUP BY i.currency ORDER BY i.currency;
 
 -- name: DeleteDraftsOfCustomer :exec
 DELETE FROM invoices WHERE customer_id = @customer_id::uuid AND number IS NULL;
+
+-- name: InsertPaper :exec
+INSERT INTO invoice_papers (invoice_id, pdf, data, made_at) VALUES (@invoice_id, @pdf, @data, @now);
+
+-- name: GetPaper :one
+SELECT sqlc.embed(p), i.number::text AS number, i.kind, i.language, i.customer_id FROM invoice_papers p JOIN invoices i ON i.id = p.invoice_id
+WHERE p.invoice_id = @invoice_id AND (sqlc.narg('customer_id')::uuid IS NULL OR i.customer_id = sqlc.narg('customer_id'));
+
+-- name: InsertInvoiceEmail :one
+INSERT INTO invoice_emails (invoice_id, address, asked_at) VALUES (@invoice_id, @address, @now) RETURNING id;
+
+-- name: GetInvoiceEmail :one
+SELECT * FROM invoice_emails WHERE id = @id;
+
+-- name: ListInvoiceEmails :many
+SELECT * FROM invoice_emails WHERE invoice_id = @invoice_id ORDER BY asked_at DESC, address LIMIT 100;
+
+-- name: SetInvoiceEmail :exec
+UPDATE invoice_emails SET sent_at = @sent_at, problem = @problem WHERE id = @id;
+
+-- name: SaveExchangeRates :exec
+INSERT INTO exchange_rates (day, currency, millionths)
+SELECT unnest(@days::date[]), unnest(@currencies::text[]), unnest(@millionths::bigint[])
+ON CONFLICT (currency, day) DO UPDATE SET millionths = excluded.millionths;
+
+-- name: LatestExchangeRate :one
+-- What was published last, on a day or before it.
+SELECT * FROM exchange_rates WHERE currency = @currency AND day <= @day::date ORDER BY day DESC LIMIT 1;

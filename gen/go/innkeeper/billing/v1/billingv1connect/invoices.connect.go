@@ -37,6 +37,13 @@ const (
 	// InvoiceServiceReadAnyInvoiceProcedure is the procedure name of the InvoiceService's
 	// ReadAnyInvoice RPC.
 	InvoiceServiceReadAnyInvoiceProcedure = "/innkeeper.billing.v1.InvoiceService/ReadAnyInvoice"
+	// InvoiceServiceReadPaperProcedure is the procedure name of the InvoiceService's ReadPaper RPC.
+	InvoiceServiceReadPaperProcedure = "/innkeeper.billing.v1.InvoiceService/ReadPaper"
+	// InvoiceServiceReadAnyPaperProcedure is the procedure name of the InvoiceService's ReadAnyPaper
+	// RPC.
+	InvoiceServiceReadAnyPaperProcedure = "/innkeeper.billing.v1.InvoiceService/ReadAnyPaper"
+	// InvoiceServiceSendInvoiceProcedure is the procedure name of the InvoiceService's SendInvoice RPC.
+	InvoiceServiceSendInvoiceProcedure = "/innkeeper.billing.v1.InvoiceService/SendInvoice"
 	// InvoiceServiceSaveDraftProcedure is the procedure name of the InvoiceService's SaveDraft RPC.
 	InvoiceServiceSaveDraftProcedure = "/innkeeper.billing.v1.InvoiceService/SaveDraft"
 	// InvoiceServiceRemoveDraftProcedure is the procedure name of the InvoiceService's RemoveDraft RPC.
@@ -82,6 +89,29 @@ var (
 			IdempotencyLevel: connect.IdempotencyNoSideEffects,
 		}
 	})
+	invoiceServiceReadPaperSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType:       connect.StreamTypeUnary,
+			Schema:           v1.File_innkeeper_billing_v1_invoices_proto.Services().ByName("InvoiceService").Methods().ByName("ReadPaper"),
+			Procedure:        InvoiceServiceReadPaperProcedure,
+			IdempotencyLevel: connect.IdempotencyNoSideEffects,
+		}
+	})
+	invoiceServiceReadAnyPaperSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType:       connect.StreamTypeUnary,
+			Schema:           v1.File_innkeeper_billing_v1_invoices_proto.Services().ByName("InvoiceService").Methods().ByName("ReadAnyPaper"),
+			Procedure:        InvoiceServiceReadAnyPaperProcedure,
+			IdempotencyLevel: connect.IdempotencyNoSideEffects,
+		}
+	})
+	invoiceServiceSendInvoiceSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_billing_v1_invoices_proto.Services().ByName("InvoiceService").Methods().ByName("SendInvoice"),
+			Procedure:  InvoiceServiceSendInvoiceProcedure,
+		}
+	})
 	invoiceServiceSaveDraftSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -123,6 +153,13 @@ type InvoiceServiceClient interface {
 	ReadInvoice(context.Context, *v1.ReadInvoiceRequest) (*v1.ReadInvoiceResponse, error)
 	// ReadAnyInvoice returns any, also of a customer who is gone.
 	ReadAnyInvoice(context.Context, *v1.ReadAnyInvoiceRequest) (*v1.ReadAnyInvoiceResponse, error)
+	// ReadPaper returns the paper of one that was issued, as a file. It was made once, and is
+	// the same each time.
+	ReadPaper(context.Context, *v1.ReadPaperRequest) (*v1.ReadPaperResponse, error)
+	// ReadAnyPaper returns that of any, also of a customer who is gone.
+	ReadAnyPaper(context.Context, *v1.ReadAnyPaperRequest) (*v1.ReadAnyPaperResponse, error)
+	// SendInvoice sends the paper to the customer by email once more.
+	SendInvoice(context.Context, *v1.SendInvoiceRequest) (*v1.SendInvoiceResponse, error)
 	// SaveDraft makes a draft, or replaces all that is on one.
 	SaveDraft(context.Context, *v1.SaveDraftRequest) (*v1.SaveDraftResponse, error)
 	// RemoveDraft throws one away. It never had a number, so nothing is missing.
@@ -153,6 +190,13 @@ type InvoiceServiceHandler interface {
 	ReadInvoice(context.Context, *v1.ReadInvoiceRequest) (*v1.ReadInvoiceResponse, error)
 	// ReadAnyInvoice returns any, also of a customer who is gone.
 	ReadAnyInvoice(context.Context, *v1.ReadAnyInvoiceRequest) (*v1.ReadAnyInvoiceResponse, error)
+	// ReadPaper returns the paper of one that was issued, as a file. It was made once, and is
+	// the same each time.
+	ReadPaper(context.Context, *v1.ReadPaperRequest) (*v1.ReadPaperResponse, error)
+	// ReadAnyPaper returns that of any, also of a customer who is gone.
+	ReadAnyPaper(context.Context, *v1.ReadAnyPaperRequest) (*v1.ReadAnyPaperResponse, error)
+	// SendInvoice sends the paper to the customer by email once more.
+	SendInvoice(context.Context, *v1.SendInvoiceRequest) (*v1.SendInvoiceResponse, error)
 	// SaveDraft makes a draft, or replaces all that is on one.
 	SaveDraft(context.Context, *v1.SaveDraftRequest) (*v1.SaveDraftResponse, error)
 	// RemoveDraft throws one away. It never had a number, so nothing is missing.
@@ -175,6 +219,9 @@ func RegisterInvoiceServiceHandler(server *connect.Server, svc InvoiceServiceHan
 		connect.Method{Spec: invoiceServiceListAllInvoicesSpec(), Handler: adapter.listAllInvoices},
 		connect.Method{Spec: invoiceServiceReadInvoiceSpec(), Handler: adapter.readInvoice},
 		connect.Method{Spec: invoiceServiceReadAnyInvoiceSpec(), Handler: adapter.readAnyInvoice},
+		connect.Method{Spec: invoiceServiceReadPaperSpec(), Handler: adapter.readPaper},
+		connect.Method{Spec: invoiceServiceReadAnyPaperSpec(), Handler: adapter.readAnyPaper},
+		connect.Method{Spec: invoiceServiceSendInvoiceSpec(), Handler: adapter.sendInvoice},
 		connect.Method{Spec: invoiceServiceSaveDraftSpec(), Handler: adapter.saveDraft},
 		connect.Method{Spec: invoiceServiceRemoveDraftSpec(), Handler: adapter.removeDraft},
 		connect.Method{Spec: invoiceServiceIssueInvoiceSpec(), Handler: adapter.issueInvoice},
@@ -199,6 +246,18 @@ func (UnimplementedInvoiceServiceHandler) ReadInvoice(context.Context, *v1.ReadI
 
 func (UnimplementedInvoiceServiceHandler) ReadAnyInvoice(context.Context, *v1.ReadAnyInvoiceRequest) (*v1.ReadAnyInvoiceResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.billing.v1.InvoiceService.ReadAnyInvoice is not implemented")
+}
+
+func (UnimplementedInvoiceServiceHandler) ReadPaper(context.Context, *v1.ReadPaperRequest) (*v1.ReadPaperResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.billing.v1.InvoiceService.ReadPaper is not implemented")
+}
+
+func (UnimplementedInvoiceServiceHandler) ReadAnyPaper(context.Context, *v1.ReadAnyPaperRequest) (*v1.ReadAnyPaperResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.billing.v1.InvoiceService.ReadAnyPaper is not implemented")
+}
+
+func (UnimplementedInvoiceServiceHandler) SendInvoice(context.Context, *v1.SendInvoiceRequest) (*v1.SendInvoiceResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.billing.v1.InvoiceService.SendInvoice is not implemented")
 }
 
 func (UnimplementedInvoiceServiceHandler) SaveDraft(context.Context, *v1.SaveDraftRequest) (*v1.SaveDraftResponse, error) {
@@ -248,6 +307,30 @@ func (c *invoiceServiceClient) ReadInvoice(ctx context.Context, req *v1.ReadInvo
 func (c *invoiceServiceClient) ReadAnyInvoice(ctx context.Context, req *v1.ReadAnyInvoiceRequest) (*v1.ReadAnyInvoiceResponse, error) {
 	var res v1.ReadAnyInvoiceResponse
 	if err := c.client.CallUnary(ctx, invoiceServiceReadAnyInvoiceSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *invoiceServiceClient) ReadPaper(ctx context.Context, req *v1.ReadPaperRequest) (*v1.ReadPaperResponse, error) {
+	var res v1.ReadPaperResponse
+	if err := c.client.CallUnary(ctx, invoiceServiceReadPaperSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *invoiceServiceClient) ReadAnyPaper(ctx context.Context, req *v1.ReadAnyPaperRequest) (*v1.ReadAnyPaperResponse, error) {
+	var res v1.ReadAnyPaperResponse
+	if err := c.client.CallUnary(ctx, invoiceServiceReadAnyPaperSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *invoiceServiceClient) SendInvoice(ctx context.Context, req *v1.SendInvoiceRequest) (*v1.SendInvoiceResponse, error) {
+	var res v1.SendInvoiceResponse
+	if err := c.client.CallUnary(ctx, invoiceServiceSendInvoiceSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -329,6 +412,42 @@ func (h invoiceServiceHandler) readAnyInvoice(ctx context.Context, _ connect.Spe
 		return err
 	}
 	res, err := h.svc.ReadAnyInvoice(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h invoiceServiceHandler) readPaper(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ReadPaperRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ReadPaper(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h invoiceServiceHandler) readAnyPaper(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ReadAnyPaperRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ReadAnyPaper(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h invoiceServiceHandler) sendInvoice(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SendInvoiceRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SendInvoice(ctx, &req)
 	if err != nil {
 		return err
 	}

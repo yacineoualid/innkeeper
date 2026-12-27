@@ -23,6 +23,7 @@ import {
 } from "@innkeeper/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
+import { languageName, paperLanguages } from "../../lib/billing.ts";
 import { countries } from "../../lib/countries.ts";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatTime } from "../../lib/format.ts";
@@ -131,6 +132,7 @@ function Details({ buyer: b }: { buyer: Buyer }) {
       <p>{[a?.postcode, a?.city, a?.region].filter(Boolean).join(" ")}</p>
       <p>{a && countryName(a.country)}</p>
       {b.email && <p className="mt-1">Bills go to {b.email}.</p>}
+      {b.language && <p className="mt-1">They are in {languageName(b.language)}.</p>}
     </div>
   );
 }
@@ -295,6 +297,7 @@ function BuyerForm({
           firm: draft.firm,
           name: draft.name,
           email: draft.email,
+          language: draft.language,
           taxNumber: draft.firm ? draft.taxNumber : "",
           address: { ...address, lines: lines.split("\n") },
         },
@@ -381,6 +384,18 @@ function BuyerForm({
           value={draft.email}
           onChange={(e) => set({ email: e.target.value })}
         />
+        <SelectField
+          label="Language of bills"
+          value={draft.language}
+          onChange={(e) => set({ language: e.target.value })}
+        >
+          <option value="">The usual one of your host</option>
+          {paperLanguages.map((l) => (
+            <option key={l.code} value={l.code}>
+              {l.name}
+            </option>
+          ))}
+        </SelectField>
         {draft.firm && (
           <Field
             label="Tax number"

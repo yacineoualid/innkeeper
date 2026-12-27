@@ -11,8 +11,9 @@ import {
 } from "@innkeeper/api";
 import { Button, Card, Field, Notice, SelectField, TextArea } from "@innkeeper/ui";
 import { type FormEvent, useState } from "react";
-import { invoiceStates } from "../../lib/billing.ts";
+import { invoiceStates, languageName, paperLanguages } from "../../lib/billing.ts";
 import { errorMessage } from "../../lib/errors.ts";
+import { TimeZones } from "../panel/TimeZones.tsx";
 import { CountryRuleNotice } from "./CountryRule.tsx";
 import { InvoiceTable } from "./InvoiceTable.tsx";
 
@@ -118,7 +119,7 @@ function Numbers({ canManage }: { canManage: boolean }) {
   const s = data?.settings;
   if (!s) return null;
   return (
-    <Card title="How bills are numbered">
+    <Card title="How bills are made">
       {changing ? (
         <NumbersForm
           settings={s}
@@ -132,7 +133,8 @@ function Numbers({ canManage }: { canManage: boolean }) {
         <div className="flex flex-col gap-3 text-sm">
           <p>
             The next bill is <strong>{s.invoices?.example}</strong>, and the next credit note{" "}
-            <strong>{s.creditNotes?.example}</strong>. Customers have {s.dueDays} days to pay.
+            <strong>{s.creditNotes?.example}</strong>. Customers have {s.dueDays} days to pay, and
+            read bills in {languageName(s.language)} if they choose nothing else.
           </p>
           {s.footer && <p className="whitespace-pre-line text-fg-muted">{s.footer}</p>}
           {canManage && (
@@ -164,6 +166,8 @@ function NumbersForm({
     digits: String(settings.invoices?.digits ?? 4),
     dueDays: String(settings.dueDays),
     footer: settings.footer,
+    language: settings.language || "en",
+    timeZone: settings.timeZone,
   });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -185,6 +189,8 @@ function NumbersForm({
           creditNotes: { prefix: draft.credits, digits, next: BigInt(draft.creditsNext.trim()) },
           dueDays: Number(draft.dueDays),
           footer: draft.footer,
+          language: draft.language,
+          timeZone: draft.timeZone,
         },
       });
       await onDone();
@@ -198,7 +204,7 @@ function NumbersForm({
     <form
       onSubmit={save}
       noValidate
-      aria-label="How bills are numbered"
+      aria-label="How bills are made"
       className="flex flex-col gap-4"
     >
       <p className="text-sm text-fg-muted">
@@ -240,6 +246,28 @@ function NumbersForm({
           value={draft.dueDays}
           onChange={(e) => set({ dueDays: e.target.value })}
         />
+        <SelectField
+          label="Language"
+          hint="For customers who did not choose one."
+          value={draft.language}
+          onChange={(e) => set({ language: e.target.value })}
+        >
+          {paperLanguages.map((l) => (
+            <option key={l.code} value={l.code}>
+              {l.name}
+            </option>
+          ))}
+        </SelectField>
+        <Field
+          label="Time zone"
+          hint="It decides which day a bill has. Empty for that of your country."
+          list="ik-time-zones"
+          autoComplete="off"
+          spellCheck={false}
+          value={draft.timeZone}
+          onChange={(e) => set({ timeZone: e.target.value })}
+        />
+        <TimeZones />
       </div>
       <TextArea
         label="At the end of each bill"

@@ -124,7 +124,7 @@ func (q *Queries) DeleteInvoiceTaxes(ctx context.Context, invoiceID uuid.UUID) e
 
 const getBillingSettings = `-- name: GetBillingSettings :one
 
-SELECT seller_id, due_days, footer, updated_at FROM billing_settings WHERE seller_id = $1
+SELECT seller_id, due_days, footer, updated_at, language, time_zone FROM billing_settings WHERE seller_id = $1
 `
 
 // SPDX-License-Identifier: AGPL-3.0-only
@@ -137,6 +137,99 @@ func (q *Queries) GetBillingSettings(ctx context.Context, sellerID uuid.UUID) (B
 		&i.DueDays,
 		&i.Footer,
 		&i.UpdatedAt,
+		&i.Language,
+		&i.TimeZone,
+	)
+	return i, err
+}
+
+const getInvoice = `-- name: GetInvoice :one
+SELECT id, seller_id, customer_id, kind, corrects_id, number, issued_at, due_at, currency, net, tax, gross, language, reference, note, parties, buyer_country, buyer_firm, created_at, created_by, updated_at, issued_on, due_on, home_currency, home_tax, home_rate, home_rate_on FROM invoices WHERE id = $1
+`
+
+func (q *Queries) GetInvoice(ctx context.Context, id uuid.UUID) (Invoice, error) {
+	row := q.db.QueryRow(ctx, getInvoice, id)
+	var i Invoice
+	err := row.Scan(
+		&i.ID,
+		&i.SellerID,
+		&i.CustomerID,
+		&i.Kind,
+		&i.CorrectsID,
+		&i.Number,
+		&i.IssuedAt,
+		&i.DueAt,
+		&i.Currency,
+		&i.Net,
+		&i.Tax,
+		&i.Gross,
+		&i.Language,
+		&i.Reference,
+		&i.Note,
+		&i.Parties,
+		&i.BuyerCountry,
+		&i.BuyerFirm,
+		&i.CreatedAt,
+		&i.CreatedBy,
+		&i.UpdatedAt,
+		&i.IssuedOn,
+		&i.DueOn,
+		&i.HomeCurrency,
+		&i.HomeTax,
+		&i.HomeRate,
+		&i.HomeRateOn,
+	)
+	return i, err
+}
+
+const getInvoiceEmail = `-- name: GetInvoiceEmail :one
+SELECT id, invoice_id, address, asked_at, sent_at, problem FROM invoice_emails WHERE id = $1
+`
+
+func (q *Queries) GetInvoiceEmail(ctx context.Context, id uuid.UUID) (InvoiceEmail, error) {
+	row := q.db.QueryRow(ctx, getInvoiceEmail, id)
+	var i InvoiceEmail
+	err := row.Scan(
+		&i.ID,
+		&i.InvoiceID,
+		&i.Address,
+		&i.AskedAt,
+		&i.SentAt,
+		&i.Problem,
+	)
+	return i, err
+}
+
+const getPaper = `-- name: GetPaper :one
+SELECT p.invoice_id, p.pdf, p.data, p.made_at, i.number::text AS number, i.kind, i.language, i.customer_id FROM invoice_papers p JOIN invoices i ON i.id = p.invoice_id
+WHERE p.invoice_id = $1 AND ($2::uuid IS NULL OR i.customer_id = $2)
+`
+
+type GetPaperParams struct {
+	InvoiceID  uuid.UUID
+	CustomerID *uuid.UUID
+}
+
+type GetPaperRow struct {
+	InvoicePaper InvoicePaper
+	Number       string
+	Kind         string
+	Language     string
+	CustomerID   *uuid.UUID
+}
+
+func (q *Queries) GetPaper(ctx context.Context, arg GetPaperParams) (GetPaperRow, error) {
+	row := q.db.QueryRow(ctx, getPaper, arg.InvoiceID, arg.CustomerID)
+	var i GetPaperRow
+	err := row.Scan(
+		&i.InvoicePaper.InvoiceID,
+		&i.InvoicePaper.Pdf,
+		&i.InvoicePaper.Data,
+		&i.InvoicePaper.MadeAt,
+		&i.Number,
+		&i.Kind,
+		&i.Language,
+		&i.CustomerID,
 	)
 	return i, err
 }
@@ -163,7 +256,7 @@ func (q *Queries) HighestInvoiceNumber(ctx context.Context, arg HighestInvoiceNu
 const insertInvoice = `-- name: InsertInvoice :one
 INSERT INTO invoices (seller_id, customer_id, kind, corrects_id, currency, net, tax, gross, language, note, created_at, created_by, updated_at)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $11)
-RETURNING id, seller_id, customer_id, kind, corrects_id, number, issued_at, due_at, currency, net, tax, gross, language, reference, note, parties, buyer_country, buyer_firm, created_at, created_by, updated_at
+RETURNING id, seller_id, customer_id, kind, corrects_id, number, issued_at, due_at, currency, net, tax, gross, language, reference, note, parties, buyer_country, buyer_firm, created_at, created_by, updated_at, issued_on, due_on, home_currency, home_tax, home_rate, home_rate_on
 `
 
 type InsertInvoiceParams struct {
@@ -219,8 +312,31 @@ func (q *Queries) InsertInvoice(ctx context.Context, arg InsertInvoiceParams) (I
 		&i.CreatedAt,
 		&i.CreatedBy,
 		&i.UpdatedAt,
+		&i.IssuedOn,
+		&i.DueOn,
+		&i.HomeCurrency,
+		&i.HomeTax,
+		&i.HomeRate,
+		&i.HomeRateOn,
 	)
 	return i, err
+}
+
+const insertInvoiceEmail = `-- name: InsertInvoiceEmail :one
+INSERT INTO invoice_emails (invoice_id, address, asked_at) VALUES ($1, $2, $3) RETURNING id
+`
+
+type InsertInvoiceEmailParams struct {
+	InvoiceID uuid.UUID
+	Address   string
+	Now       time.Time
+}
+
+func (q *Queries) InsertInvoiceEmail(ctx context.Context, arg InsertInvoiceEmailParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, insertInvoiceEmail, arg.InvoiceID, arg.Address, arg.Now)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
 }
 
 const insertInvoiceLine = `-- name: InsertInvoiceLine :exec
@@ -293,21 +409,49 @@ func (q *Queries) InsertInvoiceTax(ctx context.Context, arg InsertInvoiceTaxPara
 	return err
 }
 
+const insertPaper = `-- name: InsertPaper :exec
+INSERT INTO invoice_papers (invoice_id, pdf, data, made_at) VALUES ($1, $2, $3, $4)
+`
+
+type InsertPaperParams struct {
+	InvoiceID uuid.UUID
+	Pdf       []byte
+	Data      []byte
+	Now       time.Time
+}
+
+func (q *Queries) InsertPaper(ctx context.Context, arg InsertPaperParams) error {
+	_, err := q.db.Exec(ctx, insertPaper,
+		arg.InvoiceID,
+		arg.Pdf,
+		arg.Data,
+		arg.Now,
+	)
+	return err
+}
+
 const issueInvoice = `-- name: IssueInvoice :one
-UPDATE invoices SET number = $1::text, issued_at = $2::timestamptz, due_at = $3, reference = $4, parties = $5,
-    buyer_country = $6, buyer_firm = $7, updated_at = $2
-WHERE id = $8 AND number IS NULL
-RETURNING id, seller_id, customer_id, kind, corrects_id, number, issued_at, due_at, currency, net, tax, gross, language, reference, note, parties, buyer_country, buyer_firm, created_at, created_by, updated_at
+UPDATE invoices SET number = $1::text, issued_at = $2::timestamptz, issued_on = $3::date, due_at = $4, due_on = $5, reference = $6, parties = $7,
+    buyer_country = $8, buyer_firm = $9, home_currency = $10, home_tax = $11, home_rate = $12, home_rate_on = $13,
+    updated_at = $2
+WHERE id = $14 AND number IS NULL
+RETURNING id, seller_id, customer_id, kind, corrects_id, number, issued_at, due_at, currency, net, tax, gross, language, reference, note, parties, buyer_country, buyer_firm, created_at, created_by, updated_at, issued_on, due_on, home_currency, home_tax, home_rate, home_rate_on
 `
 
 type IssueInvoiceParams struct {
 	Number       string
 	Now          time.Time
+	IssuedOn     time.Time
 	DueAt        *time.Time
+	DueOn        *time.Time
 	Reference    string
 	Parties      []byte
 	BuyerCountry string
 	BuyerFirm    bool
+	HomeCurrency string
+	HomeTax      int64
+	HomeRate     int64
+	HomeRateOn   *time.Time
 	ID           uuid.UUID
 }
 
@@ -315,11 +459,17 @@ func (q *Queries) IssueInvoice(ctx context.Context, arg IssueInvoiceParams) (Inv
 	row := q.db.QueryRow(ctx, issueInvoice,
 		arg.Number,
 		arg.Now,
+		arg.IssuedOn,
 		arg.DueAt,
+		arg.DueOn,
 		arg.Reference,
 		arg.Parties,
 		arg.BuyerCountry,
 		arg.BuyerFirm,
+		arg.HomeCurrency,
+		arg.HomeTax,
+		arg.HomeRate,
+		arg.HomeRateOn,
 		arg.ID,
 	)
 	var i Invoice
@@ -345,8 +495,62 @@ func (q *Queries) IssueInvoice(ctx context.Context, arg IssueInvoiceParams) (Inv
 		&i.CreatedAt,
 		&i.CreatedBy,
 		&i.UpdatedAt,
+		&i.IssuedOn,
+		&i.DueOn,
+		&i.HomeCurrency,
+		&i.HomeTax,
+		&i.HomeRate,
+		&i.HomeRateOn,
 	)
 	return i, err
+}
+
+const latestExchangeRate = `-- name: LatestExchangeRate :one
+SELECT day, currency, millionths FROM exchange_rates WHERE currency = $1 AND day <= $2::date ORDER BY day DESC LIMIT 1
+`
+
+type LatestExchangeRateParams struct {
+	Currency string
+	Day      time.Time
+}
+
+// What was published last, on a day or before it.
+func (q *Queries) LatestExchangeRate(ctx context.Context, arg LatestExchangeRateParams) (ExchangeRate, error) {
+	row := q.db.QueryRow(ctx, latestExchangeRate, arg.Currency, arg.Day)
+	var i ExchangeRate
+	err := row.Scan(&i.Day, &i.Currency, &i.Millionths)
+	return i, err
+}
+
+const listInvoiceEmails = `-- name: ListInvoiceEmails :many
+SELECT id, invoice_id, address, asked_at, sent_at, problem FROM invoice_emails WHERE invoice_id = $1 ORDER BY asked_at DESC, address LIMIT 100
+`
+
+func (q *Queries) ListInvoiceEmails(ctx context.Context, invoiceID uuid.UUID) ([]InvoiceEmail, error) {
+	rows, err := q.db.Query(ctx, listInvoiceEmails, invoiceID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []InvoiceEmail{}
+	for rows.Next() {
+		var i InvoiceEmail
+		if err := rows.Scan(
+			&i.ID,
+			&i.InvoiceID,
+			&i.Address,
+			&i.AskedAt,
+			&i.SentAt,
+			&i.Problem,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listInvoiceLines = `-- name: ListInvoiceLines :many
@@ -453,7 +657,7 @@ func (q *Queries) ListInvoiceTaxes(ctx context.Context, invoiceID uuid.UUID) ([]
 }
 
 const listInvoices = `-- name: ListInvoices :many
-SELECT i.id, i.seller_id, i.customer_id, i.kind, i.corrects_id, i.number, i.issued_at, i.due_at, i.currency, i.net, i.tax, i.gross, i.language, i.reference, i.note, i.parties, i.buyer_country, i.buyer_firm, i.created_at, i.created_by, i.updated_at, coalesce(o.name, i.parties->'buyer'->>'name', '')::text AS customer_name, coalesce(c.number, '')::text AS corrects_number,
+SELECT i.id, i.seller_id, i.customer_id, i.kind, i.corrects_id, i.number, i.issued_at, i.due_at, i.currency, i.net, i.tax, i.gross, i.language, i.reference, i.note, i.parties, i.buyer_country, i.buyer_firm, i.created_at, i.created_by, i.updated_at, i.issued_on, i.due_on, i.home_currency, i.home_tax, i.home_rate, i.home_rate_on, coalesce(o.name, i.parties->'buyer'->>'name', '')::text AS customer_name, coalesce(c.number, '')::text AS corrects_number,
     coalesce((SELECT sum(e.amount) FROM ledger_entries e WHERE e.invoice_id = i.id), 0)::bigint AS owed,
     EXISTS (SELECT 1 FROM invoices n WHERE n.corrects_id = i.id)::boolean AS credited
 FROM invoices i LEFT JOIN organizations o ON o.id = i.customer_id LEFT JOIN invoices c ON c.id = i.corrects_id
@@ -535,6 +739,12 @@ func (q *Queries) ListInvoices(ctx context.Context, arg ListInvoicesParams) ([]L
 			&i.Invoice.CreatedAt,
 			&i.Invoice.CreatedBy,
 			&i.Invoice.UpdatedAt,
+			&i.Invoice.IssuedOn,
+			&i.Invoice.DueOn,
+			&i.Invoice.HomeCurrency,
+			&i.Invoice.HomeTax,
+			&i.Invoice.HomeRate,
+			&i.Invoice.HomeRateOn,
 			&i.CustomerName,
 			&i.CorrectsNumber,
 			&i.Owed,
@@ -551,7 +761,7 @@ func (q *Queries) ListInvoices(ctx context.Context, arg ListInvoicesParams) ([]L
 }
 
 const lockInvoice = `-- name: LockInvoice :one
-SELECT id, seller_id, customer_id, kind, corrects_id, number, issued_at, due_at, currency, net, tax, gross, language, reference, note, parties, buyer_country, buyer_firm, created_at, created_by, updated_at FROM invoices WHERE id = $1 AND customer_id = $2::uuid FOR UPDATE
+SELECT id, seller_id, customer_id, kind, corrects_id, number, issued_at, due_at, currency, net, tax, gross, language, reference, note, parties, buyer_country, buyer_firm, created_at, created_by, updated_at, issued_on, due_on, home_currency, home_tax, home_rate, home_rate_on FROM invoices WHERE id = $1 AND customer_id = $2::uuid FOR UPDATE
 `
 
 type LockInvoiceParams struct {
@@ -584,6 +794,12 @@ func (q *Queries) LockInvoice(ctx context.Context, arg LockInvoiceParams) (Invoi
 		&i.CreatedAt,
 		&i.CreatedBy,
 		&i.UpdatedAt,
+		&i.IssuedOn,
+		&i.DueOn,
+		&i.HomeCurrency,
+		&i.HomeTax,
+		&i.HomeRate,
+		&i.HomeRateOn,
 	)
 	return i, err
 }
@@ -666,14 +882,16 @@ func (q *Queries) OwedByCustomer(ctx context.Context, arg OwedByCustomerParams) 
 }
 
 const saveBillingSettings = `-- name: SaveBillingSettings :exec
-INSERT INTO billing_settings (seller_id, due_days, footer, updated_at) VALUES ($1, $2, $3, $4)
-ON CONFLICT (seller_id) DO UPDATE SET due_days = $2, footer = $3, updated_at = $4
+INSERT INTO billing_settings (seller_id, due_days, footer, language, time_zone, updated_at) VALUES ($1, $2, $3, $4, $5, $6)
+ON CONFLICT (seller_id) DO UPDATE SET due_days = $2, footer = $3, language = $4, time_zone = $5, updated_at = $6
 `
 
 type SaveBillingSettingsParams struct {
 	SellerID uuid.UUID
 	DueDays  int32
 	Footer   string
+	Language string
+	TimeZone string
 	Now      time.Time
 }
 
@@ -682,8 +900,27 @@ func (q *Queries) SaveBillingSettings(ctx context.Context, arg SaveBillingSettin
 		arg.SellerID,
 		arg.DueDays,
 		arg.Footer,
+		arg.Language,
+		arg.TimeZone,
 		arg.Now,
 	)
+	return err
+}
+
+const saveExchangeRates = `-- name: SaveExchangeRates :exec
+INSERT INTO exchange_rates (day, currency, millionths)
+SELECT unnest($1::date[]), unnest($2::text[]), unnest($3::bigint[])
+ON CONFLICT (currency, day) DO UPDATE SET millionths = excluded.millionths
+`
+
+type SaveExchangeRatesParams struct {
+	Days       []time.Time
+	Currencies []string
+	Millionths []int64
+}
+
+func (q *Queries) SaveExchangeRates(ctx context.Context, arg SaveExchangeRatesParams) error {
+	_, err := q.db.Exec(ctx, saveExchangeRates, arg.Days, arg.Currencies, arg.Millionths)
 	return err
 }
 
@@ -713,6 +950,21 @@ func (q *Queries) SaveInvoiceSeries(ctx context.Context, arg SaveInvoiceSeriesPa
 		arg.Year,
 		arg.Now,
 	)
+	return err
+}
+
+const setInvoiceEmail = `-- name: SetInvoiceEmail :exec
+UPDATE invoice_emails SET sent_at = $1, problem = $2 WHERE id = $3
+`
+
+type SetInvoiceEmailParams struct {
+	SentAt  *time.Time
+	Problem string
+	ID      uuid.UUID
+}
+
+func (q *Queries) SetInvoiceEmail(ctx context.Context, arg SetInvoiceEmailParams) error {
+	_, err := q.db.Exec(ctx, setInvoiceEmail, arg.SentAt, arg.Problem, arg.ID)
 	return err
 }
 
@@ -753,7 +1005,7 @@ func (q *Queries) TakeInvoiceNumber(ctx context.Context, arg TakeInvoiceNumberPa
 const updateDraftInvoice = `-- name: UpdateDraftInvoice :one
 UPDATE invoices SET currency = $1, net = $2, tax = $3, gross = $4, language = $5, note = $6, updated_at = $7
 WHERE id = $8 AND number IS NULL
-RETURNING id, seller_id, customer_id, kind, corrects_id, number, issued_at, due_at, currency, net, tax, gross, language, reference, note, parties, buyer_country, buyer_firm, created_at, created_by, updated_at
+RETURNING id, seller_id, customer_id, kind, corrects_id, number, issued_at, due_at, currency, net, tax, gross, language, reference, note, parties, buyer_country, buyer_firm, created_at, created_by, updated_at, issued_on, due_on, home_currency, home_tax, home_rate, home_rate_on
 `
 
 type UpdateDraftInvoiceParams struct {
@@ -801,6 +1053,12 @@ func (q *Queries) UpdateDraftInvoice(ctx context.Context, arg UpdateDraftInvoice
 		&i.CreatedAt,
 		&i.CreatedBy,
 		&i.UpdatedAt,
+		&i.IssuedOn,
+		&i.DueOn,
+		&i.HomeCurrency,
+		&i.HomeTax,
+		&i.HomeRate,
+		&i.HomeRateOn,
 	)
 	return i, err
 }

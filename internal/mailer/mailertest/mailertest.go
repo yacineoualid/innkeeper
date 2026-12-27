@@ -215,7 +215,11 @@ func (r *Relay) talk(conn net.Conn, how How, secure bool) {
 				say("554 " + err.Error())
 				continue
 			}
-			text, _ := io.ReadAll(quotedprintable.NewReader(m.Body))
+			body := m.Body
+			if m.Header.Get("Content-Transfer-Encoding") == "quoted-printable" {
+				body = quotedprintable.NewReader(body)
+			}
+			text, _ := io.ReadAll(body)
 			e.Header, e.Text = m.Header, strings.ReplaceAll(string(text), "\r\n", "\n")
 			r.mu.Lock()
 			r.emails = append(r.emails, e)

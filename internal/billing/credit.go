@@ -4,6 +4,7 @@ package billing
 
 import (
 	"context"
+	"math/big"
 	"time"
 
 	"connectrpc.com/connect/v2"
@@ -15,7 +16,6 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/ledger"
 	"github.com/yacineoualid/innkeeper/internal/money"
-	"github.com/yacineoualid/innkeeper/internal/sales"
 	"github.com/yacineoualid/innkeeper/internal/sales/form"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
@@ -201,13 +201,13 @@ func (s *Service) CreditInvoice(ctx context.Context, req *billingv1.CreditInvoic
 		if err != nil {
 			return err
 		}
-		n, err := s.creditNote(ctx, tx, q, customer, i, t, from, reason, &by.User)
+		n, hash, err := s.creditNote(ctx, tx, q, customer, i, t, from, reason, &by.User)
 		if err != nil {
 			return err
 		}
 		note = n.ID
 		return by.Record(ctx, q, audit.ActionInvoiceCredited, "invoice", id, *n.IssuedAt, map[string]string{
-			"customer": org.Name, "number": *i.Number, "credit_note": *n.Number, "gross": t.Gross.String(), "reason": reason,
+			"customer": org.Name, "number": *i.Number, "credit_note": *n.Number, "gross": t.Gross.String(), "reason": reason, "sha256": hash,
 		})
 	})
 	if err != nil {
@@ -242,50 +242,64 @@ func parseCredit(in []*billingv1.CreditLine, l left) (map[int]int64, error) {
 
 // creditNote writes a credit note and what it moves: the income and the tax are less, and so
 // is what the customer owes for the bill. What they paid already is theirs.
-func (s *Service) creditNote(ctx context.Context, tx pgx.Tx, q *db.Queries, customer uuid.UUID, i db.Invoice, t Total, from []int, reason string, by *uuid.UUID) (db.Invoice, error) {
+func (s *Service) creditNote(ctx context.Context, tx pgx.Tx, q *db.Queries, customer uuid.UUID, i db.Invoice, t Total, from []int, reason string, by *uuid.UUID) (db.Invoice, string, error) {
 	now := s.now()
-	deal, err := sales.ReadDeal(ctx, q, customer, now)
+	deal, _, _, err := readDeal(ctx, q, customer, now)
 	if err != nil {
-		return db.Invoice{}, err
+		return db.Invoice{}, "", err
 	}
 	made, err := q.InsertInvoice(ctx, db.InsertInvoiceParams{
 		SellerID: i.SellerID, CustomerID: &customer, Kind: kindCreditNote, CorrectsID: &i.ID, Currency: i.Currency, Net: t.Net.Units(), Tax: t.Tax.Units(), Gross: t.Gross.Units(),
 		Language: i.Language, Note: reason, Now: now, By: by,
 	})
 	if err != nil {
-		return db.Invoice{}, err
+		return db.Invoice{}, "", err
 	}
 	if err := put(ctx, q, made.ID, t, from); err != nil {
-		return db.Invoice{}, err
+		return db.Invoice{}, "", err
 	}
 	// The buyer is who was billed, and the seller who they are today.
 	parties, old := partiesOf(deal), &billingv1.Parties{}
 	if err := protojson.Unmarshal(i.Parties, old); err != nil {
-		return db.Invoice{}, err
+		return db.Invoice{}, "", err
 	}
 	parties.Buyer, parties.ExemptNote = old.GetBuyer(), old.GetExemptNote()
-	n, err := issue(ctx, q, made.ID, kindCreditNote, deal, parties, now)
-	if err != nil || t.Gross.IsZero() {
-		return n, err
+	// The part of the tax that comes back, at the rate that the bill had.
+	home := homeTax{}
+	if i.HomeRateOn != nil && i.Tax > 0 && !t.Tax.IsZero() {
+		part := new(big.Rat).SetFrac(new(big.Int).Mul(big.NewInt(i.HomeTax), big.NewInt(t.Tax.Units())), big.NewInt(i.Tax))
+		home = homeTax{currency: i.HomeCurrency, tax: round(part), rate: i.HomeRate, on: i.HomeRateOn}
 	}
+	n, err := issue(ctx, q, made.ID, kindCreditNote, deal, parties, home, now)
+	if err != nil {
+		return n, "", err
+	}
+	if !t.Gross.IsZero() {
+		if err := s.moveBack(ctx, q, customer, i, made.ID, t, by, now); err != nil {
+			return n, "", err
+		}
+	}
+	hash, err := s.makePaper(ctx, tx, q, made.ID, now)
+	return n, hash, err
+}
+
+// moveBack writes down what a credit note moves.
+func (s *Service) moveBack(ctx context.Context, q *db.Queries, customer uuid.UUID, i db.Invoice, note uuid.UUID, t Total, by *uuid.UUID, now time.Time) error {
 	owed, err := owedFor(ctx, q, i.ID)
 	if err != nil {
-		return n, err
+		return err
 	}
 	less := least(owed, t.Gross.Units())
-	m := ledger.Movement{Key: "credit:" + made.ID.String(), Kind: ledger.Credited, Customer: customer, At: now, By: by, Entries: append(nonzero(ledger.Income, t.Net), nonzero(ledger.Tax, t.Tax)...)}
+	m := ledger.Movement{Key: "credit:" + note.String(), Kind: ledger.Credited, Customer: customer, At: now, By: by, Entries: append(nonzero(ledger.Income, t.Net), nonzero(ledger.Tax, t.Tax)...)}
 	if less > 0 {
 		m.Entries = append(m.Entries, ledger.Entry{Account: ledger.Receivable, Invoice: &i.ID, Amount: amount(-less, i.Currency)})
 	}
 	m.Entries = append(m.Entries, nonzero(ledger.Credit, amount(less-t.Gross.Units(), i.Currency))...)
 	if err := ledger.Post(ctx, q, m, now); err != nil {
-		return n, err
+		return err
 	}
 	// Other bills may be open, which this pays.
-	if err := s.useCredit(ctx, q, customer, i.Currency, nil, "credit:"+made.ID.String(), by, now, now); err != nil {
-		return n, err
-	}
-	return n, s.cfg.Issued(ctx, tx, made.ID)
+	return s.useCredit(ctx, q, customer, i.Currency, nil, "credit:"+note.String(), by, now, now)
 }
 
 // owedFor is what is still owed for an invoice.

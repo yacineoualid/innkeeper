@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"log/slog"
 	"math/rand/v2"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"sync"
 	"testing"
@@ -14,14 +16,19 @@ import (
 
 	"connectrpc.com/connect/v2"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	billingv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/billing/v1"
 	salesv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/sales/v1"
 	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/jobs"
+	"github.com/yacineoualid/innkeeper/internal/mailer"
 	"github.com/yacineoualid/innkeeper/internal/sales"
 	"github.com/yacineoualid/innkeeper/internal/store"
+	"github.com/yacineoualid/innkeeper/internal/store/db"
 	"github.com/yacineoualid/innkeeper/internal/store/storetest"
+	"github.com/yacineoualid/innkeeper/internal/tax/ecb"
 )
 
 type harness struct {
@@ -32,6 +39,14 @@ type harness struct {
 	now   time.Time
 	ctx   context.Context
 	anna  uuid.UUID
+
+	// What the emails do: without a relay, there are none. Asked are the jobs to send one.
+	relay  bool
+	refuse error
+	sent   []mailer.Email
+	asked  []jobs.Event
+	// bank is what the European Central Bank answers; empty for nothing.
+	bank string
 }
 
 func newHarness(t *testing.T) *harness {
@@ -40,7 +55,24 @@ func newHarness(t *testing.T) *harness {
 	clock := func() time.Time { return h.now }
 	log := slog.New(slog.DiscardHandler)
 	h.sales = sales.New(h.st, sales.Config{Now: clock}, log)
-	h.s = New(h.st, Config{Now: clock}, log)
+	bank := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		if h.bank == "" {
+			w.WriteHeader(http.StatusServiceUnavailable)
+		}
+		_, _ = w.Write([]byte(h.bank))
+	}))
+	t.Cleanup(bank.Close)
+	h.s = New(h.st, Config{
+		Now: clock, Rates: &ecb.Client{URL: bank.URL}, PublicURL: "https://panel.example.com",
+		Emails: func(context.Context, *db.Queries) (bool, error) { return h.relay, nil },
+		Send: func(_ context.Context, m mailer.Email) error {
+			if h.refuse == nil {
+				h.sent = append(h.sent, m)
+			}
+			return h.refuse
+		},
+		Publish: func(_ context.Context, _ pgx.Tx, e jobs.Event) error { h.asked = append(h.asked, e); return nil },
+	}, log)
 	h.exec(`UPDATE installation SET profile = 'commercial_shared', setup_finished_at = now()`)
 	id := h.one(`INSERT INTO users (email, name, webauthn_handle) VALUES ('ada@example.com', 'Ada', 'a') RETURNING id`)
 	h.ctx = auth.WithPrincipal(t.Context(), &auth.Principal{UserID: id, SessionID: uuid.New(), Name: "Ada", Role: auth.RoleBilling})
@@ -172,7 +204,7 @@ func TestInvoice(t *testing.T) {
 	got := res.GetDetails()
 	i := got.GetInvoice()
 	if i.GetNumber() != "INV-2027-0001" || i.GetState() != billingv1.InvoiceState_INVOICE_STATE_OPEN || i.GetOwed().GetUnits() != 14780 || i.GetReference() != "RF64INV20270001" ||
-		i.GetDueAt().AsTime() != time.Date(2027, 1, 18, 23, 59, 59, 0, time.UTC) {
+		i.GetDueOn().AsTime() != time.Date(2027, 1, 18, 0, 0, 0, 0, time.UTC) {
 		t.Errorf("issued %v", i)
 	}
 	if p := got.GetParties(); p.GetSeller().GetName() != "Ada Hosting GmbH" || p.GetSeller().GetBank().GetNumber() != "DE89370400440532013000" || p.GetBuyer().GetName() != "Annas Bakery" || p.GetBuyer().GetAddress().GetCity() != "München" {
@@ -353,7 +385,7 @@ func TestBillingSettings(t *testing.T) {
 	h.code("two years", save("{year}{year}", 1), connect.CodeInvalidArgument, "{year} once")
 	h.code("what is not safe in a name", save("A B", 1), connect.CodeInvalidArgument, "letters, digits")
 	i := h.bill(h.anna, line("Hosting", 500)).GetInvoice()
-	if i.GetNumber() != "2027/00001" || i.GetDueAt().AsTime().Day() != 11 {
+	if i.GetNumber() != "2027/00001" || i.GetDueOn().AsTime().Day() != 11 {
 		t.Errorf("the next is %v", i)
 	}
 }

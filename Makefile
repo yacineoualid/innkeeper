@@ -100,6 +100,10 @@ tax-rates: ## Take the EU's rates of VAT from the Commission's database
 check-tax-rates: ## Fail if the Commission's database says something else than the code
 	go run ./internal/tax/tedb -check
 
+.PHONY: check-papers
+check-papers: ## Have the papers of bills judged by Mustang and veraPDF (needs Java)
+	scripts/check-papers.sh
+
 .PHONY: build
 build: ## Build the binaries without the web app into dist/linux_<arch>/
 	GOOS=linux GOARCH=$(ARCH) go build -trimpath -ldflags '$(LDFLAGS)' -o $(BIN_DIR)/ ./cmd/...

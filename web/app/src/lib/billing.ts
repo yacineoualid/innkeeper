@@ -26,8 +26,8 @@ export function owedText(i: Invoice): string {
   if (i.kind === InvoiceKind.CREDIT_NOTE) return `Takes back a part of ${i.correctsNumber}`;
   if (i.state === InvoiceState.DRAFT) return "Not issued yet";
   if (i.state === InvoiceState.SETTLED) return "Nothing is owed";
-  if (!i.owed || !i.dueAt) return "";
-  const by = formatDate(i.dueAt);
+  if (!i.owed || !i.dueOn) return "";
+  const by = formatDate(i.dueOn);
   return i.state === InvoiceState.OVERDUE
     ? `${moneyText(i.owed)} should have been paid by ${by}`
     : `${moneyText(i.owed)} to be paid by ${by}`;
@@ -53,3 +53,12 @@ export const dayOf = (text: string) => (text ? new Date(`${text}T00:00:00Z`) : u
 
 /** A day for a date field. */
 export const dayText = (date: Date) => date.toISOString().slice(0, 10);
+
+/** The languages that bills and the emails with them come in. */
+export const paperLanguages = [
+  { code: "en", name: "English" },
+  { code: "de", name: "German (Deutsch)" },
+];
+
+export const languageName = (code: string) =>
+  code === "de" ? "German" : (paperLanguages.find((l) => l.code === code)?.name ?? "English");

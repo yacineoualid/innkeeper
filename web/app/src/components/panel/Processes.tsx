@@ -47,6 +47,7 @@ import { LastOutput } from "./LastOutput.tsx";
 import { ProcessBuild } from "./ProcessBuild.tsx";
 import { ProcessLogs } from "./ProcessLogs.tsx";
 import { ProcessRuns } from "./ProcessRuns.tsx";
+import { TimeZones } from "./TimeZones.tsx";
 
 /**
  * A project's web apps, workers and scheduled jobs, and the environment
@@ -590,19 +591,6 @@ function ProcessDialog({
         </div>
       </form>
     </Dialog>
-  );
-}
-
-/** The time zones the browser knows, for the time zone field. */
-function TimeZones() {
-  const zones =
-    typeof Intl.supportedValuesOf === "function" ? Intl.supportedValuesOf("timeZone") : [];
-  return (
-    <datalist id="ik-time-zones">
-      {zones.map((z) => (
-        <option key={z} value={z} />
-      ))}
-    </datalist>
   );
 }
 

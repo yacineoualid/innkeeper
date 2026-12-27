@@ -51,7 +51,7 @@ func (q *Queries) AskNumberAgain(ctx context.Context, arg AskNumberAgainParams) 
 
 const getBuyer = `-- name: GetBuyer :one
 
-SELECT b.customer_id, b.firm, b.name, b.address_lines, b.postcode, b.city, b.region, b.country, b.email, b.tax_number, b.number_state, b.number_at, b.number_name, b.number_address, b.number_proof, b.accepted_by, b.accepted_why, b.created_at, b.updated_at, u.name AS accepted_by_name
+SELECT b.customer_id, b.firm, b.name, b.address_lines, b.postcode, b.city, b.region, b.country, b.email, b.tax_number, b.number_state, b.number_at, b.number_name, b.number_address, b.number_proof, b.accepted_by, b.accepted_why, b.created_at, b.updated_at, b.language, u.name AS accepted_by_name
 FROM buyers b LEFT JOIN users u ON u.id = b.accepted_by
 WHERE b.customer_id = $1
 `
@@ -86,13 +86,14 @@ func (q *Queries) GetBuyer(ctx context.Context, customerID uuid.UUID) (GetBuyerR
 		&i.Buyer.AcceptedWhy,
 		&i.Buyer.CreatedAt,
 		&i.Buyer.UpdatedAt,
+		&i.Buyer.Language,
 		&i.AcceptedByName,
 	)
 	return i, err
 }
 
 const lockBuyer = `-- name: LockBuyer :one
-SELECT customer_id, firm, name, address_lines, postcode, city, region, country, email, tax_number, number_state, number_at, number_name, number_address, number_proof, accepted_by, accepted_why, created_at, updated_at FROM buyers WHERE customer_id = $1 FOR UPDATE
+SELECT customer_id, firm, name, address_lines, postcode, city, region, country, email, tax_number, number_state, number_at, number_name, number_address, number_proof, accepted_by, accepted_why, created_at, updated_at, language FROM buyers WHERE customer_id = $1 FOR UPDATE
 `
 
 func (q *Queries) LockBuyer(ctx context.Context, customerID uuid.UUID) (Buyer, error) {
@@ -118,22 +119,23 @@ func (q *Queries) LockBuyer(ctx context.Context, customerID uuid.UUID) (Buyer, e
 		&i.AcceptedWhy,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Language,
 	)
 	return i, err
 }
 
 const saveBuyer = `-- name: SaveBuyer :one
-INSERT INTO buyers (customer_id, firm, name, address_lines, postcode, city, region, country, email, tax_number, number_state, created_at, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $12)
+INSERT INTO buyers (customer_id, firm, name, address_lines, postcode, city, region, country, email, language, tax_number, number_state, created_at, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $13)
 ON CONFLICT (customer_id) DO UPDATE SET firm = $2, name = $3, address_lines = $4, postcode = $5, city = $6,
-    region = $7, country = $8, email = $9, tax_number = $10, number_state = $11, updated_at = $12,
-    number_at = CASE WHEN $13::boolean THEN buyers.number_at END,
-    number_name = CASE WHEN $13 THEN buyers.number_name ELSE '' END,
-    number_address = CASE WHEN $13 THEN buyers.number_address ELSE '' END,
-    number_proof = CASE WHEN $13 THEN buyers.number_proof ELSE '' END,
-    accepted_by = CASE WHEN $13 THEN buyers.accepted_by END,
-    accepted_why = CASE WHEN $13 THEN buyers.accepted_why ELSE '' END
-RETURNING customer_id, firm, name, address_lines, postcode, city, region, country, email, tax_number, number_state, number_at, number_name, number_address, number_proof, accepted_by, accepted_why, created_at, updated_at
+    region = $7, country = $8, email = $9, language = $10, tax_number = $11, number_state = $12, updated_at = $13,
+    number_at = CASE WHEN $14::boolean THEN buyers.number_at END,
+    number_name = CASE WHEN $14 THEN buyers.number_name ELSE '' END,
+    number_address = CASE WHEN $14 THEN buyers.number_address ELSE '' END,
+    number_proof = CASE WHEN $14 THEN buyers.number_proof ELSE '' END,
+    accepted_by = CASE WHEN $14 THEN buyers.accepted_by END,
+    accepted_why = CASE WHEN $14 THEN buyers.accepted_why ELSE '' END
+RETURNING customer_id, firm, name, address_lines, postcode, city, region, country, email, tax_number, number_state, number_at, number_name, number_address, number_proof, accepted_by, accepted_why, created_at, updated_at, language
 `
 
 type SaveBuyerParams struct {
@@ -146,6 +148,7 @@ type SaveBuyerParams struct {
 	Region       string
 	Country      string
 	Email        string
+	Language     string
 	TaxNumber    string
 	NumberState  string
 	Now          time.Time
@@ -164,6 +167,7 @@ func (q *Queries) SaveBuyer(ctx context.Context, arg SaveBuyerParams) (Buyer, er
 		arg.Region,
 		arg.Country,
 		arg.Email,
+		arg.Language,
 		arg.TaxNumber,
 		arg.NumberState,
 		arg.Now,
@@ -190,6 +194,7 @@ func (q *Queries) SaveBuyer(ctx context.Context, arg SaveBuyerParams) (Buyer, er
 		&i.AcceptedWhy,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.Language,
 	)
 	return i, err
 }

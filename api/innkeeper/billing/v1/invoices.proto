@@ -35,6 +35,21 @@ service InvoiceService {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "sales.read";
   }
+  // ReadPaper returns the paper of one that was issued, as a file. It was made once, and is
+  // the same each time.
+  rpc ReadPaper(ReadPaperRequest) returns (ReadPaperResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "billing.read";
+  }
+  // ReadAnyPaper returns that of any, also of a customer who is gone.
+  rpc ReadAnyPaper(ReadAnyPaperRequest) returns (ReadAnyPaperResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "sales.read";
+  }
+  // SendInvoice sends the paper to the customer by email once more.
+  rpc SendInvoice(SendInvoiceRequest) returns (SendInvoiceResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+  }
   // SaveDraft makes a draft, or replaces all that is on one.
   rpc SaveDraft(SaveDraftRequest) returns (SaveDraftResponse) {
     option (innkeeper.options.v1.permission) = "sales.manage";
@@ -135,8 +150,10 @@ message Invoice {
   InvoiceState state = 3;
   // Empty for a draft.
   string number = 4;
-  google.protobuf.Timestamp issued_at = 5;
-  google.protobuf.Timestamp due_at = 6;
+  // The day that is on it, and the last one to pay on: at midnight in UTC, whatever the time
+  // zone of the seller is.
+  google.protobuf.Timestamp issued_on = 5;
+  google.protobuf.Timestamp due_on = 6;
   innkeeper.sales.v1.Money net = 7;
   innkeeper.sales.v1.Money tax = 8;
   innkeeper.sales.v1.Money gross = 9;
@@ -169,7 +186,69 @@ message InvoiceDetails {
   string missing = 6 [(innkeeper.options.v1.staff_only) = true];
   // The credit notes for it.
   repeated Invoice credit_notes = 7;
+  // If it is in another currency than that of the seller's country: the tax in that one, at
+  // the rate of the European Central Bank of a day, such as "1.1703".
+  innkeeper.sales.v1.Money home_tax = 8;
+  string home_rate = 9;
+  google.protobuf.Timestamp home_rate_on = 10;
+  // Of a credit note: the day of the bill that it takes back.
+  google.protobuf.Timestamp corrects_on = 11;
+  // To whom it was sent by email, the last first.
+  repeated InvoiceEmail emails = 12 [(innkeeper.options.v1.staff_only) = true];
 }
+
+// InvoiceEmail is an email with a paper.
+message InvoiceEmail {
+  string address = 1;
+  google.protobuf.Timestamp asked_at = 2;
+  // Unset as long as no relay took it.
+  google.protobuf.Timestamp sent_at = 3;
+  // Why it was not sent yet, for people. Empty if nothing went wrong.
+  string problem = 4;
+}
+
+// PaperFormat is what kind of a file one wants.
+enum PaperFormat {
+  PAPER_FORMAT_UNSPECIFIED = 0;
+  // For people, with the data for programs inside.
+  PAPER_FORMAT_PDF = 1;
+  // The data alone (EN 16931).
+  PAPER_FORMAT_XML = 2;
+}
+
+// Paper is a file.
+message Paper {
+  string name = 1;
+  // Such as "application/pdf".
+  string type = 2;
+  bytes content = 3;
+}
+
+message ReadPaperRequest {
+  string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
+  string invoice_id = 2 [(innkeeper.options.v1.names) = NAMES_PART];
+  PaperFormat format = 3;
+}
+
+message ReadPaperResponse {
+  Paper paper = 1;
+}
+
+message ReadAnyPaperRequest {
+  string invoice_id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  PaperFormat format = 2;
+}
+
+message ReadAnyPaperResponse {
+  Paper paper = 1;
+}
+
+message SendInvoiceRequest {
+  string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
+  string invoice_id = 2 [(innkeeper.options.v1.names) = NAMES_PART];
+}
+
+message SendInvoiceResponse {}
 
 message ListInvoicesRequest {
   string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];

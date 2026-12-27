@@ -73,6 +73,9 @@ message Buyer {
   string accepted_by = 11 [(innkeeper.options.v1.staff_only) = true];
   string accepted_why = 12 [(innkeeper.options.v1.staff_only) = true];
   google.protobuf.Timestamp updated_at = 13;
+
+  // Of bills and the emails with them: "en" or "de". Empty for the seller's usual one.
+  string language = 14;
 }
 
 message ReadBuyerRequest {

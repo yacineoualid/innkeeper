@@ -21,7 +21,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file innkeeper/billing/v1/invoices.proto.
  */
 export const file_innkeeper_billing_v1_invoices: GenFile = /*@__PURE__*/
-  fileDesc("CiNpbm5rZWVwZXIvYmlsbGluZy92MS9pbnZvaWNlcy5wcm90bxIUaW5ua2VlcGVyLmJpbGxpbmcudjEiqwIKC0ludm9pY2VMaW5lEhMKC2Rlc2NyaXB0aW9uGAEgASgJEhAKCHF1YW50aXR5GAIgASgNEigKBXByaWNlGAMgASgLMhkuaW5ua2VlcGVyLnNhbGVzLnYxLk1vbmV5EhQKDHRheF9pbmNsdWRlZBgEIAEoCBIPCgdieV9oYW5kGAUgASgIEigKBGZyb20YBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEiYKAnRvGAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIdCg9zdWJzY3JpcHRpb25faWQYCCABKAlCBJj0GAoSJgoDbmV0GAkgASgLMhkuaW5ua2VlcGVyLnNhbGVzLnYxLk1vbmV5EgsKA3RheBgKIAEoDSKFAQoKSW52b2ljZVRheBIkCgN0YXgYASABKAsyFy5pbm5rZWVwZXIuc2FsZXMudjEuVGF4EiYKA25ldBgCIAEoCzIZLmlubmtlZXBlci5zYWxlcy52MS5Nb25leRIpCgZhbW91bnQYAyABKAsyGS5pbm5rZWVwZXIuc2FsZXMudjEuTW9uZXki4gEKBVBhcnR5EgwKBG5hbWUYASABKAkSEgoKdHJhZGVfbmFtZRgCIAEoCRIyCgdhZGRyZXNzGAMgASgLMiEuaW5ua2VlcGVyLnNhbGVzLnYxLlBvc3RhbEFkZHJlc3MSEgoKdGF4X251bWJlchgEIAEoCRIUCgxyZWdpc3RyYXRpb24YBSABKAkSDQoFZW1haWwYBiABKAkSDQoFcGhvbmUYByABKAkSLQoEYmFuaxgIIAEoCzIfLmlubmtlZXBlci5zYWxlcy52MS5CYW5rQWNjb3VudBIMCgRmaXJtGAkgASgIIncKB1BhcnRpZXMSKwoGc2VsbGVyGAEgASgLMhsuaW5ua2VlcGVyLmJpbGxpbmcudjEuUGFydHkSKgoFYnV5ZXIYAiABKAsyGy5pbm5rZWVwZXIuYmlsbGluZy52MS5QYXJ0eRITCgtleGVtcHRfbm90ZRgDIAEoCSKYBAoHSW52b2ljZRIKCgJpZBgBIAEoCRIvCgRraW5kGAIgASgOMiEuaW5ua2VlcGVyLmJpbGxpbmcudjEuSW52b2ljZUtpbmQSMQoFc3RhdGUYAyABKA4yIi5pbm5rZWVwZXIuYmlsbGluZy52MS5JbnZvaWNlU3RhdGUSDgoGbnVtYmVyGAQgASgJEi0KCWlzc3VlZF9hdBgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASKgoGZHVlX2F0GAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBImCgNuZXQYByABKAsyGS5pbm5rZWVwZXIuc2FsZXMudjEuTW9uZXkSJgoDdGF4GAggASgLMhkuaW5ua2VlcGVyLnNhbGVzLnYxLk1vbmV5EigKBWdyb3NzGAkgASgLMhkuaW5ua2VlcGVyLnNhbGVzLnYxLk1vbmV5EicKBG93ZWQYCiABKAsyGS5pbm5rZWVwZXIuc2FsZXMudjEuTW9uZXkSEwoLY3VzdG9tZXJfaWQYCyABKAkSFQoNY3VzdG9tZXJfbmFtZRgMIAEoCRITCgtjb3JyZWN0c19pZBgNIAEoCRIXCg9jb3JyZWN0c19udW1iZXIYDiABKAkSEQoJcmVmZXJlbmNlGA8gASgJEhAKCGNyZWRpdGVkGBAgASgIEhAKCGxhbmd1YWdlGBEgASgJIq0CCg5JbnZvaWNlRGV0YWlscxIuCgdpbnZvaWNlGAEgASgLMh0uaW5ua2VlcGVyLmJpbGxpbmcudjEuSW52b2ljZRIwCgVsaW5lcxgCIAMoCzIhLmlubmtlZXBlci5iaWxsaW5nLnYxLkludm9pY2VMaW5lEi8KBXRheGVzGAMgAygLMiAuaW5ua2VlcGVyLmJpbGxpbmcudjEuSW52b2ljZVRheBIuCgdwYXJ0aWVzGAQgASgLMh0uaW5ua2VlcGVyLmJpbGxpbmcudjEuUGFydGllcxIMCgRub3RlGAUgASgJEhUKB21pc3NpbmcYBiABKAlCBKD0GAESMwoMY3JlZGl0X25vdGVzGAcgAygLMh0uaW5ua2VlcGVyLmJpbGxpbmcudjEuSW52b2ljZSIwChNMaXN0SW52b2ljZXNSZXF1ZXN0EhkKC2N1c3RvbWVyX2lkGAEgASgJQgSY9BgNIkcKFExpc3RJbnZvaWNlc1Jlc3BvbnNlEi8KCGludm9pY2VzGAEgAygLMh0uaW5ua2VlcGVyLmJpbGxpbmcudjEuSW52b2ljZSJwChZMaXN0QWxsSW52b2ljZXNSZXF1ZXN0EjEKBXN0YXRlGAEgASgOMiIuaW5ua2VlcGVyLmJpbGxpbmcudjEuSW52b2ljZVN0YXRlEg4KBnNlYXJjaBgCIAEoCRITCgVhZnRlchgDIAEoCUIEmPQYDCJYChdMaXN0QWxsSW52b2ljZXNSZXNwb25zZRIvCghpbnZvaWNlcxgBIAMoCzIdLmlubmtlZXBlci5iaWxsaW5nLnYxLkludm9pY2USDAoEbW9yZRgCIAEoCCJJChJSZWFkSW52b2ljZVJlcXVlc3QSGQoLY3VzdG9tZXJfaWQYASABKAlCBJj0GA0SGAoKaW52b2ljZV9pZBgCIAEoCUIEmPQYCiJMChNSZWFkSW52b2ljZVJlc3BvbnNlEjUKB2RldGFpbHMYASABKAsyJC5pbm5rZWVwZXIuYmlsbGluZy52MS5JbnZvaWNlRGV0YWlscyIxChVSZWFkQW55SW52b2ljZVJlcXVlc3QSGAoKaW52b2ljZV9pZBgBIAEoCUIEmPQYDCJPChZSZWFkQW55SW52b2ljZVJlc3BvbnNlEjUKB2RldGFpbHMYASABKAsyJC5pbm5rZWVwZXIuYmlsbGluZy52MS5JbnZvaWNlRGV0YWlscyKHAQoQU2F2ZURyYWZ0UmVxdWVzdBIZCgtjdXN0b21lcl9pZBgBIAEoCUIEmPQYDRIYCgppbnZvaWNlX2lkGAIgASgJQgSY9BgKEjAKBWxpbmVzGAMgAygLMiEuaW5ua2VlcGVyLmJpbGxpbmcudjEuSW52b2ljZUxpbmUSDAoEbm90ZRgEIAEoCSJKChFTYXZlRHJhZnRSZXNwb25zZRI1CgdkZXRhaWxzGAEgASgLMiQuaW5ua2VlcGVyLmJpbGxpbmcudjEuSW52b2ljZURldGFpbHMiSQoSUmVtb3ZlRHJhZnRSZXF1ZXN0EhkKC2N1c3RvbWVyX2lkGAEgASgJQgSY9BgNEhgKCmludm9pY2VfaWQYAiABKAlCBJj0GAoiFQoTUmVtb3ZlRHJhZnRSZXNwb25zZSJKChNJc3N1ZUludm9pY2VSZXF1ZXN0EhkKC2N1c3RvbWVyX2lkGAEgASgJQgSY9BgNEhgKCmludm9pY2VfaWQYAiABKAlCBJj0GAoiTQoUSXNzdWVJbnZvaWNlUmVzcG9uc2USNQoHZGV0YWlscxgBIAEoCzIkLmlubmtlZXBlci5iaWxsaW5nLnYxLkludm9pY2VEZXRhaWxzIkUKCkNyZWRpdExpbmUSDAoEbGluZRgBIAEoDRIpCgZhbW91bnQYAiABKAsyGS5pbm5rZWVwZXIuc2FsZXMudjEuTW9uZXkijAEKFENyZWRpdEludm9pY2VSZXF1ZXN0EhkKC2N1c3RvbWVyX2lkGAEgASgJQgSY9BgNEhgKCmludm9pY2VfaWQYAiABKAlCBJj0GAoSLwoFbGluZXMYAyADKAsyIC5pbm5rZWVwZXIuYmlsbGluZy52MS5DcmVkaXRMaW5lEg4KBnJlYXNvbhgEIAEoCSJOChVDcmVkaXRJbnZvaWNlUmVzcG9uc2USNQoHZGV0YWlscxgBIAEoCzIkLmlubmtlZXBlci5iaWxsaW5nLnYxLkludm9pY2VEZXRhaWxzKmMKC0ludm9pY2VLaW5kEhwKGElOVk9JQ0VfS0lORF9VTlNQRUNJRklFRBAAEhgKFElOVk9JQ0VfS0lORF9JTlZPSUNFEAESHAoYSU5WT0lDRV9LSU5EX0NSRURJVF9OT1RFEAIqlAEKDEludm9pY2VTdGF0ZRIdChlJTlZPSUNFX1NUQVRFX1VOU1BFQ0lGSUVEEAASFwoTSU5WT0lDRV9TVEFURV9EUkFGVBABEhYKEklOVk9JQ0VfU1RBVEVfT1BFThACEhkKFUlOVk9JQ0VfU1RBVEVfT1ZFUkRVRRADEhkKFUlOVk9JQ0VfU1RBVEVfU0VUVExFRBAEMuQHCg5JbnZvaWNlU2VydmljZRJ6CgxMaXN0SW52b2ljZXMSKS5pbm5rZWVwZXIuYmlsbGluZy52MS5MaXN0SW52b2ljZXNSZXF1ZXN0GiouaW5ua2VlcGVyLmJpbGxpbmcudjEuTGlzdEludm9pY2VzUmVzcG9uc2UiE5ACAdLzGAxiaWxsaW5nLnJlYWQSgQEKD0xpc3RBbGxJbnZvaWNlcxIsLmlubmtlZXBlci5iaWxsaW5nLnYxLkxpc3RBbGxJbnZvaWNlc1JlcXVlc3QaLS5pbm5rZWVwZXIuYmlsbGluZy52MS5MaXN0QWxsSW52b2ljZXNSZXNwb25zZSIRkAIB0vMYCnNhbGVzLnJlYWQSdwoLUmVhZEludm9pY2USKC5pbm5rZWVwZXIuYmlsbGluZy52MS5SZWFkSW52b2ljZVJlcXVlc3QaKS5pbm5rZWVwZXIuYmlsbGluZy52MS5SZWFkSW52b2ljZVJlc3BvbnNlIhOQAgHS8xgMYmlsbGluZy5yZWFkEn4KDlJlYWRBbnlJbnZvaWNlEisuaW5ua2VlcGVyLmJpbGxpbmcudjEuUmVhZEFueUludm9pY2VSZXF1ZXN0GiwuaW5ua2VlcGVyLmJpbGxpbmcudjEuUmVhZEFueUludm9pY2VSZXNwb25zZSIRkAIB0vMYCnNhbGVzLnJlYWQSbgoJU2F2ZURyYWZ0EiYuaW5ua2VlcGVyLmJpbGxpbmcudjEuU2F2ZURyYWZ0UmVxdWVzdBonLmlubmtlZXBlci5iaWxsaW5nLnYxLlNhdmVEcmFmdFJlc3BvbnNlIhDS8xgMc2FsZXMubWFuYWdlEnQKC1JlbW92ZURyYWZ0EiguaW5ua2VlcGVyLmJpbGxpbmcudjEuUmVtb3ZlRHJhZnRSZXF1ZXN0GikuaW5ua2VlcGVyLmJpbGxpbmcudjEuUmVtb3ZlRHJhZnRSZXNwb25zZSIQ0vMYDHNhbGVzLm1hbmFnZRJ3CgxJc3N1ZUludm9pY2USKS5pbm5rZWVwZXIuYmlsbGluZy52MS5Jc3N1ZUludm9pY2VSZXF1ZXN0GiouaW5ua2VlcGVyLmJpbGxpbmcudjEuSXNzdWVJbnZvaWNlUmVzcG9uc2UiENLzGAxzYWxlcy5tYW5hZ2USegoNQ3JlZGl0SW52b2ljZRIqLmlubmtlZXBlci5iaWxsaW5nLnYxLkNyZWRpdEludm9pY2VSZXF1ZXN0GisuaW5ua2VlcGVyLmJpbGxpbmcudjEuQ3JlZGl0SW52b2ljZVJlc3BvbnNlIhDS8xgMc2FsZXMubWFuYWdlQuQBChhjb20uaW5ua2VlcGVyLmJpbGxpbmcudjFCDUludm9pY2VzUHJvdG9QAVpHZ2l0aHViLmNvbS95YWNpbmVvdWFsaWQvaW5ua2VlcGVyL2dlbi9nby9pbm5rZWVwZXIvYmlsbGluZy92MTtiaWxsaW5ndjGiAgNJQliqAhRJbm5rZWVwZXIuQmlsbGluZy5WMcoCFElubmtlZXBlclxCaWxsaW5nXFYx4gIgSW5ua2VlcGVyXEJpbGxpbmdcVjFcR1BCTWV0YWRhdGHqAhZJbm5rZWVwZXI6OkJpbGxpbmc6OlYxYgZwcm90bzM", [file_google_protobuf_timestamp, file_innkeeper_options_v1_options, file_innkeeper_sales_v1_money, file_innkeeper_sales_v1_seller, file_innkeeper_sales_v1_taxes]);
+  fileDesc("CiNpbm5rZWVwZXIvYmlsbGluZy92MS9pbnZvaWNlcy5wcm90bxIUaW5ua2VlcGVyLmJpbGxpbmcudjEiqwIKC0ludm9pY2VMaW5lEhMKC2Rlc2NyaXB0aW9uGAEgASgJEhAKCHF1YW50aXR5GAIgASgNEigKBXByaWNlGAMgASgLMhkuaW5ua2VlcGVyLnNhbGVzLnYxLk1vbmV5EhQKDHRheF9pbmNsdWRlZBgEIAEoCBIPCgdieV9oYW5kGAUgASgIEigKBGZyb20YBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEiYKAnRvGAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIdCg9zdWJzY3JpcHRpb25faWQYCCABKAlCBJj0GAoSJgoDbmV0GAkgASgLMhkuaW5ua2VlcGVyLnNhbGVzLnYxLk1vbmV5EgsKA3RheBgKIAEoDSKFAQoKSW52b2ljZVRheBIkCgN0YXgYASABKAsyFy5pbm5rZWVwZXIuc2FsZXMudjEuVGF4EiYKA25ldBgCIAEoCzIZLmlubmtlZXBlci5zYWxlcy52MS5Nb25leRIpCgZhbW91bnQYAyABKAsyGS5pbm5rZWVwZXIuc2FsZXMudjEuTW9uZXki4gEKBVBhcnR5EgwKBG5hbWUYASABKAkSEgoKdHJhZGVfbmFtZRgCIAEoCRIyCgdhZGRyZXNzGAMgASgLMiEuaW5ua2VlcGVyLnNhbGVzLnYxLlBvc3RhbEFkZHJlc3MSEgoKdGF4X251bWJlchgEIAEoCRIUCgxyZWdpc3RyYXRpb24YBSABKAkSDQoFZW1haWwYBiABKAkSDQoFcGhvbmUYByABKAkSLQoEYmFuaxgIIAEoCzIfLmlubmtlZXBlci5zYWxlcy52MS5CYW5rQWNjb3VudBIMCgRmaXJtGAkgASgIIncKB1BhcnRpZXMSKwoGc2VsbGVyGAEgASgLMhsuaW5ua2VlcGVyLmJpbGxpbmcudjEuUGFydHkSKgoFYnV5ZXIYAiABKAsyGy5pbm5rZWVwZXIuYmlsbGluZy52MS5QYXJ0eRITCgtleGVtcHRfbm90ZRgDIAEoCSKYBAoHSW52b2ljZRIKCgJpZBgBIAEoCRIvCgRraW5kGAIgASgOMiEuaW5ua2VlcGVyLmJpbGxpbmcudjEuSW52b2ljZUtpbmQSMQoFc3RhdGUYAyABKA4yIi5pbm5rZWVwZXIuYmlsbGluZy52MS5JbnZvaWNlU3RhdGUSDgoGbnVtYmVyGAQgASgJEi0KCWlzc3VlZF9vbhgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASKgoGZHVlX29uGAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBImCgNuZXQYByABKAsyGS5pbm5rZWVwZXIuc2FsZXMudjEuTW9uZXkSJgoDdGF4GAggASgLMhkuaW5ua2VlcGVyLnNhbGVzLnYxLk1vbmV5EigKBWdyb3NzGAkgASgLMhkuaW5ua2VlcGVyLnNhbGVzLnYxLk1vbmV5EicKBG93ZWQYCiABKAsyGS5pbm5rZWVwZXIuc2FsZXMudjEuTW9uZXkSEwoLY3VzdG9tZXJfaWQYCyABKAkSFQoNY3VzdG9tZXJfbmFtZRgMIAEoCRITCgtjb3JyZWN0c19pZBgNIAEoCRIXCg9jb3JyZWN0c19udW1iZXIYDiABKAkSEQoJcmVmZXJlbmNlGA8gASgJEhAKCGNyZWRpdGVkGBAgASgIEhAKCGxhbmd1YWdlGBEgASgJIooECg5JbnZvaWNlRGV0YWlscxIuCgdpbnZvaWNlGAEgASgLMh0uaW5ua2VlcGVyLmJpbGxpbmcudjEuSW52b2ljZRIwCgVsaW5lcxgCIAMoCzIhLmlubmtlZXBlci5iaWxsaW5nLnYxLkludm9pY2VMaW5lEi8KBXRheGVzGAMgAygLMiAuaW5ua2VlcGVyLmJpbGxpbmcudjEuSW52b2ljZVRheBIuCgdwYXJ0aWVzGAQgASgLMh0uaW5ua2VlcGVyLmJpbGxpbmcudjEuUGFydGllcxIMCgRub3RlGAUgASgJEhUKB21pc3NpbmcYBiABKAlCBKD0GAESMwoMY3JlZGl0X25vdGVzGAcgAygLMh0uaW5ua2VlcGVyLmJpbGxpbmcudjEuSW52b2ljZRIrCghob21lX3RheBgIIAEoCzIZLmlubmtlZXBlci5zYWxlcy52MS5Nb25leRIRCglob21lX3JhdGUYCSABKAkSMAoMaG9tZV9yYXRlX29uGAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIvCgtjb3JyZWN0c19vbhgLIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASOAoGZW1haWxzGAwgAygLMiIuaW5ua2VlcGVyLmJpbGxpbmcudjEuSW52b2ljZUVtYWlsQgSg9BgBIosBCgxJbnZvaWNlRW1haWwSDwoHYWRkcmVzcxgBIAEoCRIsCghhc2tlZF9hdBgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASKwoHc2VudF9hdBgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDwoHcHJvYmxlbRgEIAEoCSI0CgVQYXBlchIMCgRuYW1lGAEgASgJEgwKBHR5cGUYAiABKAkSDwoHY29udGVudBgDIAEoDCJ6ChBSZWFkUGFwZXJSZXF1ZXN0EhkKC2N1c3RvbWVyX2lkGAEgASgJQgSY9BgNEhgKCmludm9pY2VfaWQYAiABKAlCBJj0GAoSMQoGZm9ybWF0GAMgASgOMiEuaW5ua2VlcGVyLmJpbGxpbmcudjEuUGFwZXJGb3JtYXQiPwoRUmVhZFBhcGVyUmVzcG9uc2USKgoFcGFwZXIYASABKAsyGy5pbm5rZWVwZXIuYmlsbGluZy52MS5QYXBlciJiChNSZWFkQW55UGFwZXJSZXF1ZXN0EhgKCmludm9pY2VfaWQYASABKAlCBJj0GAwSMQoGZm9ybWF0GAIgASgOMiEuaW5ua2VlcGVyLmJpbGxpbmcudjEuUGFwZXJGb3JtYXQiQgoUUmVhZEFueVBhcGVyUmVzcG9uc2USKgoFcGFwZXIYASABKAsyGy5pbm5rZWVwZXIuYmlsbGluZy52MS5QYXBlciJJChJTZW5kSW52b2ljZVJlcXVlc3QSGQoLY3VzdG9tZXJfaWQYASABKAlCBJj0GA0SGAoKaW52b2ljZV9pZBgCIAEoCUIEmPQYCiIVChNTZW5kSW52b2ljZVJlc3BvbnNlIjAKE0xpc3RJbnZvaWNlc1JlcXVlc3QSGQoLY3VzdG9tZXJfaWQYASABKAlCBJj0GA0iRwoUTGlzdEludm9pY2VzUmVzcG9uc2USLwoIaW52b2ljZXMYASADKAsyHS5pbm5rZWVwZXIuYmlsbGluZy52MS5JbnZvaWNlInAKFkxpc3RBbGxJbnZvaWNlc1JlcXVlc3QSMQoFc3RhdGUYASABKA4yIi5pbm5rZWVwZXIuYmlsbGluZy52MS5JbnZvaWNlU3RhdGUSDgoGc2VhcmNoGAIgASgJEhMKBWFmdGVyGAMgASgJQgSY9BgMIlgKF0xpc3RBbGxJbnZvaWNlc1Jlc3BvbnNlEi8KCGludm9pY2VzGAEgAygLMh0uaW5ua2VlcGVyLmJpbGxpbmcudjEuSW52b2ljZRIMCgRtb3JlGAIgASgIIkkKElJlYWRJbnZvaWNlUmVxdWVzdBIZCgtjdXN0b21lcl9pZBgBIAEoCUIEmPQYDRIYCgppbnZvaWNlX2lkGAIgASgJQgSY9BgKIkwKE1JlYWRJbnZvaWNlUmVzcG9uc2USNQoHZGV0YWlscxgBIAEoCzIkLmlubmtlZXBlci5iaWxsaW5nLnYxLkludm9pY2VEZXRhaWxzIjEKFVJlYWRBbnlJbnZvaWNlUmVxdWVzdBIYCgppbnZvaWNlX2lkGAEgASgJQgSY9BgMIk8KFlJlYWRBbnlJbnZvaWNlUmVzcG9uc2USNQoHZGV0YWlscxgBIAEoCzIkLmlubmtlZXBlci5iaWxsaW5nLnYxLkludm9pY2VEZXRhaWxzIocBChBTYXZlRHJhZnRSZXF1ZXN0EhkKC2N1c3RvbWVyX2lkGAEgASgJQgSY9BgNEhgKCmludm9pY2VfaWQYAiABKAlCBJj0GAoSMAoFbGluZXMYAyADKAsyIS5pbm5rZWVwZXIuYmlsbGluZy52MS5JbnZvaWNlTGluZRIMCgRub3RlGAQgASgJIkoKEVNhdmVEcmFmdFJlc3BvbnNlEjUKB2RldGFpbHMYASABKAsyJC5pbm5rZWVwZXIuYmlsbGluZy52MS5JbnZvaWNlRGV0YWlscyJJChJSZW1vdmVEcmFmdFJlcXVlc3QSGQoLY3VzdG9tZXJfaWQYASABKAlCBJj0GA0SGAoKaW52b2ljZV9pZBgCIAEoCUIEmPQYCiIVChNSZW1vdmVEcmFmdFJlc3BvbnNlIkoKE0lzc3VlSW52b2ljZVJlcXVlc3QSGQoLY3VzdG9tZXJfaWQYASABKAlCBJj0GA0SGAoKaW52b2ljZV9pZBgCIAEoCUIEmPQYCiJNChRJc3N1ZUludm9pY2VSZXNwb25zZRI1CgdkZXRhaWxzGAEgASgLMiQuaW5ua2VlcGVyLmJpbGxpbmcudjEuSW52b2ljZURldGFpbHMiRQoKQ3JlZGl0TGluZRIMCgRsaW5lGAEgASgNEikKBmFtb3VudBgCIAEoCzIZLmlubmtlZXBlci5zYWxlcy52MS5Nb25leSKMAQoUQ3JlZGl0SW52b2ljZVJlcXVlc3QSGQoLY3VzdG9tZXJfaWQYASABKAlCBJj0GA0SGAoKaW52b2ljZV9pZBgCIAEoCUIEmPQYChIvCgVsaW5lcxgDIAMoCzIgLmlubmtlZXBlci5iaWxsaW5nLnYxLkNyZWRpdExpbmUSDgoGcmVhc29uGAQgASgJIk4KFUNyZWRpdEludm9pY2VSZXNwb25zZRI1CgdkZXRhaWxzGAEgASgLMiQuaW5ua2VlcGVyLmJpbGxpbmcudjEuSW52b2ljZURldGFpbHMqYwoLSW52b2ljZUtpbmQSHAoYSU5WT0lDRV9LSU5EX1VOU1BFQ0lGSUVEEAASGAoUSU5WT0lDRV9LSU5EX0lOVk9JQ0UQARIcChhJTlZPSUNFX0tJTkRfQ1JFRElUX05PVEUQAiqUAQoMSW52b2ljZVN0YXRlEh0KGUlOVk9JQ0VfU1RBVEVfVU5TUEVDSUZJRUQQABIXChNJTlZPSUNFX1NUQVRFX0RSQUZUEAESFgoSSU5WT0lDRV9TVEFURV9PUEVOEAISGQoVSU5WT0lDRV9TVEFURV9PVkVSRFVFEAMSGQoVSU5WT0lDRV9TVEFURV9TRVRUTEVEEAQqVwoLUGFwZXJGb3JtYXQSHAoYUEFQRVJfRk9STUFUX1VOU1BFQ0lGSUVEEAASFAoQUEFQRVJfRk9STUFUX1BERhABEhQKEFBBUEVSX0ZPUk1BVF9YTUwQAjLHCgoOSW52b2ljZVNlcnZpY2USegoMTGlzdEludm9pY2VzEikuaW5ua2VlcGVyLmJpbGxpbmcudjEuTGlzdEludm9pY2VzUmVxdWVzdBoqLmlubmtlZXBlci5iaWxsaW5nLnYxLkxpc3RJbnZvaWNlc1Jlc3BvbnNlIhOQAgHS8xgMYmlsbGluZy5yZWFkEoEBCg9MaXN0QWxsSW52b2ljZXMSLC5pbm5rZWVwZXIuYmlsbGluZy52MS5MaXN0QWxsSW52b2ljZXNSZXF1ZXN0Gi0uaW5ua2VlcGVyLmJpbGxpbmcudjEuTGlzdEFsbEludm9pY2VzUmVzcG9uc2UiEZACAdLzGApzYWxlcy5yZWFkEncKC1JlYWRJbnZvaWNlEiguaW5ua2VlcGVyLmJpbGxpbmcudjEuUmVhZEludm9pY2VSZXF1ZXN0GikuaW5ua2VlcGVyLmJpbGxpbmcudjEuUmVhZEludm9pY2VSZXNwb25zZSITkAIB0vMYDGJpbGxpbmcucmVhZBJ+Cg5SZWFkQW55SW52b2ljZRIrLmlubmtlZXBlci5iaWxsaW5nLnYxLlJlYWRBbnlJbnZvaWNlUmVxdWVzdBosLmlubmtlZXBlci5iaWxsaW5nLnYxLlJlYWRBbnlJbnZvaWNlUmVzcG9uc2UiEZACAdLzGApzYWxlcy5yZWFkEnEKCVJlYWRQYXBlchImLmlubmtlZXBlci5iaWxsaW5nLnYxLlJlYWRQYXBlclJlcXVlc3QaJy5pbm5rZWVwZXIuYmlsbGluZy52MS5SZWFkUGFwZXJSZXNwb25zZSITkAIB0vMYDGJpbGxpbmcucmVhZBJ4CgxSZWFkQW55UGFwZXISKS5pbm5rZWVwZXIuYmlsbGluZy52MS5SZWFkQW55UGFwZXJSZXF1ZXN0GiouaW5ua2VlcGVyLmJpbGxpbmcudjEuUmVhZEFueVBhcGVyUmVzcG9uc2UiEZACAdLzGApzYWxlcy5yZWFkEnQKC1NlbmRJbnZvaWNlEiguaW5ua2VlcGVyLmJpbGxpbmcudjEuU2VuZEludm9pY2VSZXF1ZXN0GikuaW5ua2VlcGVyLmJpbGxpbmcudjEuU2VuZEludm9pY2VSZXNwb25zZSIQ0vMYDHNhbGVzLm1hbmFnZRJuCglTYXZlRHJhZnQSJi5pbm5rZWVwZXIuYmlsbGluZy52MS5TYXZlRHJhZnRSZXF1ZXN0GicuaW5ua2VlcGVyLmJpbGxpbmcudjEuU2F2ZURyYWZ0UmVzcG9uc2UiENLzGAxzYWxlcy5tYW5hZ2USdAoLUmVtb3ZlRHJhZnQSKC5pbm5rZWVwZXIuYmlsbGluZy52MS5SZW1vdmVEcmFmdFJlcXVlc3QaKS5pbm5rZWVwZXIuYmlsbGluZy52MS5SZW1vdmVEcmFmdFJlc3BvbnNlIhDS8xgMc2FsZXMubWFuYWdlEncKDElzc3VlSW52b2ljZRIpLmlubmtlZXBlci5iaWxsaW5nLnYxLklzc3VlSW52b2ljZVJlcXVlc3QaKi5pbm5rZWVwZXIuYmlsbGluZy52MS5Jc3N1ZUludm9pY2VSZXNwb25zZSIQ0vMYDHNhbGVzLm1hbmFnZRJ6Cg1DcmVkaXRJbnZvaWNlEiouaW5ua2VlcGVyLmJpbGxpbmcudjEuQ3JlZGl0SW52b2ljZVJlcXVlc3QaKy5pbm5rZWVwZXIuYmlsbGluZy52MS5DcmVkaXRJbnZvaWNlUmVzcG9uc2UiENLzGAxzYWxlcy5tYW5hZ2VC5AEKGGNvbS5pbm5rZWVwZXIuYmlsbGluZy52MUINSW52b2ljZXNQcm90b1ABWkdnaXRodWIuY29tL3lhY2luZW91YWxpZC9pbm5rZWVwZXIvZ2VuL2dvL2lubmtlZXBlci9iaWxsaW5nL3YxO2JpbGxpbmd2MaICA0lCWKoCFElubmtlZXBlci5CaWxsaW5nLlYxygIUSW5ua2VlcGVyXEJpbGxpbmdcVjHiAiBJbm5rZWVwZXJcQmlsbGluZ1xWMVxHUEJNZXRhZGF0YeoCFklubmtlZXBlcjo6QmlsbGluZzo6VjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_innkeeper_options_v1_options, file_innkeeper_sales_v1_money, file_innkeeper_sales_v1_seller, file_innkeeper_sales_v1_taxes]);
 
 /**
  * InvoiceLine is something that is billed.
@@ -254,14 +254,17 @@ export type Invoice = Message<"innkeeper.billing.v1.Invoice"> & {
   number: string;
 
   /**
-   * @generated from field: google.protobuf.Timestamp issued_at = 5;
+   * The day that is on it, and the last one to pay on: at midnight in UTC, whatever the time
+   * zone of the seller is.
+   *
+   * @generated from field: google.protobuf.Timestamp issued_on = 5;
    */
-  issuedAt?: Timestamp | undefined;
+  issuedOn?: Timestamp | undefined;
 
   /**
-   * @generated from field: google.protobuf.Timestamp due_at = 6;
+   * @generated from field: google.protobuf.Timestamp due_on = 6;
    */
-  dueAt?: Timestamp | undefined;
+  dueOn?: Timestamp | undefined;
 
   /**
    * @generated from field: innkeeper.sales.v1.Money net = 7;
@@ -386,6 +389,38 @@ export type InvoiceDetails = Message<"innkeeper.billing.v1.InvoiceDetails"> & {
    * @generated from field: repeated innkeeper.billing.v1.Invoice credit_notes = 7;
    */
   creditNotes: Invoice[];
+
+  /**
+   * If it is in another currency than that of the seller's country: the tax in that one, at
+   * the rate of the European Central Bank of a day, such as "1.1703".
+   *
+   * @generated from field: innkeeper.sales.v1.Money home_tax = 8;
+   */
+  homeTax?: Money | undefined;
+
+  /**
+   * @generated from field: string home_rate = 9;
+   */
+  homeRate: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp home_rate_on = 10;
+   */
+  homeRateOn?: Timestamp | undefined;
+
+  /**
+   * Of a credit note: the day of the bill that it takes back.
+   *
+   * @generated from field: google.protobuf.Timestamp corrects_on = 11;
+   */
+  correctsOn?: Timestamp | undefined;
+
+  /**
+   * To whom it was sent by email, the last first.
+   *
+   * @generated from field: repeated innkeeper.billing.v1.InvoiceEmail emails = 12;
+   */
+  emails: InvoiceEmail[];
 };
 
 /**
@@ -394,6 +429,193 @@ export type InvoiceDetails = Message<"innkeeper.billing.v1.InvoiceDetails"> & {
  */
 export const InvoiceDetailsSchema: GenMessage<InvoiceDetails> = /*@__PURE__*/
   messageDesc(file_innkeeper_billing_v1_invoices, 5);
+
+/**
+ * InvoiceEmail is an email with a paper.
+ *
+ * @generated from message innkeeper.billing.v1.InvoiceEmail
+ */
+export type InvoiceEmail = Message<"innkeeper.billing.v1.InvoiceEmail"> & {
+  /**
+   * @generated from field: string address = 1;
+   */
+  address: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp asked_at = 2;
+   */
+  askedAt?: Timestamp | undefined;
+
+  /**
+   * Unset as long as no relay took it.
+   *
+   * @generated from field: google.protobuf.Timestamp sent_at = 3;
+   */
+  sentAt?: Timestamp | undefined;
+
+  /**
+   * Why it was not sent yet, for people. Empty if nothing went wrong.
+   *
+   * @generated from field: string problem = 4;
+   */
+  problem: string;
+};
+
+/**
+ * Describes the message innkeeper.billing.v1.InvoiceEmail.
+ * Use `create(InvoiceEmailSchema)` to create a new message.
+ */
+export const InvoiceEmailSchema: GenMessage<InvoiceEmail> = /*@__PURE__*/
+  messageDesc(file_innkeeper_billing_v1_invoices, 6);
+
+/**
+ * Paper is a file.
+ *
+ * @generated from message innkeeper.billing.v1.Paper
+ */
+export type Paper = Message<"innkeeper.billing.v1.Paper"> & {
+  /**
+   * @generated from field: string name = 1;
+   */
+  name: string;
+
+  /**
+   * Such as "application/pdf".
+   *
+   * @generated from field: string type = 2;
+   */
+  type: string;
+
+  /**
+   * @generated from field: bytes content = 3;
+   */
+  content: Uint8Array;
+};
+
+/**
+ * Describes the message innkeeper.billing.v1.Paper.
+ * Use `create(PaperSchema)` to create a new message.
+ */
+export const PaperSchema: GenMessage<Paper> = /*@__PURE__*/
+  messageDesc(file_innkeeper_billing_v1_invoices, 7);
+
+/**
+ * @generated from message innkeeper.billing.v1.ReadPaperRequest
+ */
+export type ReadPaperRequest = Message<"innkeeper.billing.v1.ReadPaperRequest"> & {
+  /**
+   * @generated from field: string customer_id = 1;
+   */
+  customerId: string;
+
+  /**
+   * @generated from field: string invoice_id = 2;
+   */
+  invoiceId: string;
+
+  /**
+   * @generated from field: innkeeper.billing.v1.PaperFormat format = 3;
+   */
+  format: PaperFormat;
+};
+
+/**
+ * Describes the message innkeeper.billing.v1.ReadPaperRequest.
+ * Use `create(ReadPaperRequestSchema)` to create a new message.
+ */
+export const ReadPaperRequestSchema: GenMessage<ReadPaperRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_billing_v1_invoices, 8);
+
+/**
+ * @generated from message innkeeper.billing.v1.ReadPaperResponse
+ */
+export type ReadPaperResponse = Message<"innkeeper.billing.v1.ReadPaperResponse"> & {
+  /**
+   * @generated from field: innkeeper.billing.v1.Paper paper = 1;
+   */
+  paper?: Paper | undefined;
+};
+
+/**
+ * Describes the message innkeeper.billing.v1.ReadPaperResponse.
+ * Use `create(ReadPaperResponseSchema)` to create a new message.
+ */
+export const ReadPaperResponseSchema: GenMessage<ReadPaperResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_billing_v1_invoices, 9);
+
+/**
+ * @generated from message innkeeper.billing.v1.ReadAnyPaperRequest
+ */
+export type ReadAnyPaperRequest = Message<"innkeeper.billing.v1.ReadAnyPaperRequest"> & {
+  /**
+   * @generated from field: string invoice_id = 1;
+   */
+  invoiceId: string;
+
+  /**
+   * @generated from field: innkeeper.billing.v1.PaperFormat format = 2;
+   */
+  format: PaperFormat;
+};
+
+/**
+ * Describes the message innkeeper.billing.v1.ReadAnyPaperRequest.
+ * Use `create(ReadAnyPaperRequestSchema)` to create a new message.
+ */
+export const ReadAnyPaperRequestSchema: GenMessage<ReadAnyPaperRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_billing_v1_invoices, 10);
+
+/**
+ * @generated from message innkeeper.billing.v1.ReadAnyPaperResponse
+ */
+export type ReadAnyPaperResponse = Message<"innkeeper.billing.v1.ReadAnyPaperResponse"> & {
+  /**
+   * @generated from field: innkeeper.billing.v1.Paper paper = 1;
+   */
+  paper?: Paper | undefined;
+};
+
+/**
+ * Describes the message innkeeper.billing.v1.ReadAnyPaperResponse.
+ * Use `create(ReadAnyPaperResponseSchema)` to create a new message.
+ */
+export const ReadAnyPaperResponseSchema: GenMessage<ReadAnyPaperResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_billing_v1_invoices, 11);
+
+/**
+ * @generated from message innkeeper.billing.v1.SendInvoiceRequest
+ */
+export type SendInvoiceRequest = Message<"innkeeper.billing.v1.SendInvoiceRequest"> & {
+  /**
+   * @generated from field: string customer_id = 1;
+   */
+  customerId: string;
+
+  /**
+   * @generated from field: string invoice_id = 2;
+   */
+  invoiceId: string;
+};
+
+/**
+ * Describes the message innkeeper.billing.v1.SendInvoiceRequest.
+ * Use `create(SendInvoiceRequestSchema)` to create a new message.
+ */
+export const SendInvoiceRequestSchema: GenMessage<SendInvoiceRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_billing_v1_invoices, 12);
+
+/**
+ * @generated from message innkeeper.billing.v1.SendInvoiceResponse
+ */
+export type SendInvoiceResponse = Message<"innkeeper.billing.v1.SendInvoiceResponse"> & {
+};
+
+/**
+ * Describes the message innkeeper.billing.v1.SendInvoiceResponse.
+ * Use `create(SendInvoiceResponseSchema)` to create a new message.
+ */
+export const SendInvoiceResponseSchema: GenMessage<SendInvoiceResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_billing_v1_invoices, 13);
 
 /**
  * @generated from message innkeeper.billing.v1.ListInvoicesRequest
@@ -410,7 +632,7 @@ export type ListInvoicesRequest = Message<"innkeeper.billing.v1.ListInvoicesRequ
  * Use `create(ListInvoicesRequestSchema)` to create a new message.
  */
 export const ListInvoicesRequestSchema: GenMessage<ListInvoicesRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_billing_v1_invoices, 6);
+  messageDesc(file_innkeeper_billing_v1_invoices, 14);
 
 /**
  * @generated from message innkeeper.billing.v1.ListInvoicesResponse
@@ -427,7 +649,7 @@ export type ListInvoicesResponse = Message<"innkeeper.billing.v1.ListInvoicesRes
  * Use `create(ListInvoicesResponseSchema)` to create a new message.
  */
 export const ListInvoicesResponseSchema: GenMessage<ListInvoicesResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_billing_v1_invoices, 7);
+  messageDesc(file_innkeeper_billing_v1_invoices, 15);
 
 /**
  * @generated from message innkeeper.billing.v1.ListAllInvoicesRequest
@@ -460,7 +682,7 @@ export type ListAllInvoicesRequest = Message<"innkeeper.billing.v1.ListAllInvoic
  * Use `create(ListAllInvoicesRequestSchema)` to create a new message.
  */
 export const ListAllInvoicesRequestSchema: GenMessage<ListAllInvoicesRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_billing_v1_invoices, 8);
+  messageDesc(file_innkeeper_billing_v1_invoices, 16);
 
 /**
  * @generated from message innkeeper.billing.v1.ListAllInvoicesResponse
@@ -484,7 +706,7 @@ export type ListAllInvoicesResponse = Message<"innkeeper.billing.v1.ListAllInvoi
  * Use `create(ListAllInvoicesResponseSchema)` to create a new message.
  */
 export const ListAllInvoicesResponseSchema: GenMessage<ListAllInvoicesResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_billing_v1_invoices, 9);
+  messageDesc(file_innkeeper_billing_v1_invoices, 17);
 
 /**
  * @generated from message innkeeper.billing.v1.ReadInvoiceRequest
@@ -506,7 +728,7 @@ export type ReadInvoiceRequest = Message<"innkeeper.billing.v1.ReadInvoiceReques
  * Use `create(ReadInvoiceRequestSchema)` to create a new message.
  */
 export const ReadInvoiceRequestSchema: GenMessage<ReadInvoiceRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_billing_v1_invoices, 10);
+  messageDesc(file_innkeeper_billing_v1_invoices, 18);
 
 /**
  * @generated from message innkeeper.billing.v1.ReadInvoiceResponse
@@ -523,7 +745,7 @@ export type ReadInvoiceResponse = Message<"innkeeper.billing.v1.ReadInvoiceRespo
  * Use `create(ReadInvoiceResponseSchema)` to create a new message.
  */
 export const ReadInvoiceResponseSchema: GenMessage<ReadInvoiceResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_billing_v1_invoices, 11);
+  messageDesc(file_innkeeper_billing_v1_invoices, 19);
 
 /**
  * @generated from message innkeeper.billing.v1.ReadAnyInvoiceRequest
@@ -540,7 +762,7 @@ export type ReadAnyInvoiceRequest = Message<"innkeeper.billing.v1.ReadAnyInvoice
  * Use `create(ReadAnyInvoiceRequestSchema)` to create a new message.
  */
 export const ReadAnyInvoiceRequestSchema: GenMessage<ReadAnyInvoiceRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_billing_v1_invoices, 12);
+  messageDesc(file_innkeeper_billing_v1_invoices, 20);
 
 /**
  * @generated from message innkeeper.billing.v1.ReadAnyInvoiceResponse
@@ -557,7 +779,7 @@ export type ReadAnyInvoiceResponse = Message<"innkeeper.billing.v1.ReadAnyInvoic
  * Use `create(ReadAnyInvoiceResponseSchema)` to create a new message.
  */
 export const ReadAnyInvoiceResponseSchema: GenMessage<ReadAnyInvoiceResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_billing_v1_invoices, 13);
+  messageDesc(file_innkeeper_billing_v1_invoices, 21);
 
 /**
  * @generated from message innkeeper.billing.v1.SaveDraftRequest
@@ -593,7 +815,7 @@ export type SaveDraftRequest = Message<"innkeeper.billing.v1.SaveDraftRequest"> 
  * Use `create(SaveDraftRequestSchema)` to create a new message.
  */
 export const SaveDraftRequestSchema: GenMessage<SaveDraftRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_billing_v1_invoices, 14);
+  messageDesc(file_innkeeper_billing_v1_invoices, 22);
 
 /**
  * @generated from message innkeeper.billing.v1.SaveDraftResponse
@@ -610,7 +832,7 @@ export type SaveDraftResponse = Message<"innkeeper.billing.v1.SaveDraftResponse"
  * Use `create(SaveDraftResponseSchema)` to create a new message.
  */
 export const SaveDraftResponseSchema: GenMessage<SaveDraftResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_billing_v1_invoices, 15);
+  messageDesc(file_innkeeper_billing_v1_invoices, 23);
 
 /**
  * @generated from message innkeeper.billing.v1.RemoveDraftRequest
@@ -632,7 +854,7 @@ export type RemoveDraftRequest = Message<"innkeeper.billing.v1.RemoveDraftReques
  * Use `create(RemoveDraftRequestSchema)` to create a new message.
  */
 export const RemoveDraftRequestSchema: GenMessage<RemoveDraftRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_billing_v1_invoices, 16);
+  messageDesc(file_innkeeper_billing_v1_invoices, 24);
 
 /**
  * @generated from message innkeeper.billing.v1.RemoveDraftResponse
@@ -645,7 +867,7 @@ export type RemoveDraftResponse = Message<"innkeeper.billing.v1.RemoveDraftRespo
  * Use `create(RemoveDraftResponseSchema)` to create a new message.
  */
 export const RemoveDraftResponseSchema: GenMessage<RemoveDraftResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_billing_v1_invoices, 17);
+  messageDesc(file_innkeeper_billing_v1_invoices, 25);
 
 /**
  * @generated from message innkeeper.billing.v1.IssueInvoiceRequest
@@ -667,7 +889,7 @@ export type IssueInvoiceRequest = Message<"innkeeper.billing.v1.IssueInvoiceRequ
  * Use `create(IssueInvoiceRequestSchema)` to create a new message.
  */
 export const IssueInvoiceRequestSchema: GenMessage<IssueInvoiceRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_billing_v1_invoices, 18);
+  messageDesc(file_innkeeper_billing_v1_invoices, 26);
 
 /**
  * @generated from message innkeeper.billing.v1.IssueInvoiceResponse
@@ -684,7 +906,7 @@ export type IssueInvoiceResponse = Message<"innkeeper.billing.v1.IssueInvoiceRes
  * Use `create(IssueInvoiceResponseSchema)` to create a new message.
  */
 export const IssueInvoiceResponseSchema: GenMessage<IssueInvoiceResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_billing_v1_invoices, 19);
+  messageDesc(file_innkeeper_billing_v1_invoices, 27);
 
 /**
  * CreditLine is how much of a line is taken back.
@@ -712,7 +934,7 @@ export type CreditLine = Message<"innkeeper.billing.v1.CreditLine"> & {
  * Use `create(CreditLineSchema)` to create a new message.
  */
 export const CreditLineSchema: GenMessage<CreditLine> = /*@__PURE__*/
-  messageDesc(file_innkeeper_billing_v1_invoices, 20);
+  messageDesc(file_innkeeper_billing_v1_invoices, 28);
 
 /**
  * @generated from message innkeeper.billing.v1.CreditInvoiceRequest
@@ -748,7 +970,7 @@ export type CreditInvoiceRequest = Message<"innkeeper.billing.v1.CreditInvoiceRe
  * Use `create(CreditInvoiceRequestSchema)` to create a new message.
  */
 export const CreditInvoiceRequestSchema: GenMessage<CreditInvoiceRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_billing_v1_invoices, 21);
+  messageDesc(file_innkeeper_billing_v1_invoices, 29);
 
 /**
  * @generated from message innkeeper.billing.v1.CreditInvoiceResponse
@@ -765,7 +987,7 @@ export type CreditInvoiceResponse = Message<"innkeeper.billing.v1.CreditInvoiceR
  * Use `create(CreditInvoiceResponseSchema)` to create a new message.
  */
 export const CreditInvoiceResponseSchema: GenMessage<CreditInvoiceResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_billing_v1_invoices, 22);
+  messageDesc(file_innkeeper_billing_v1_invoices, 30);
 
 /**
  * InvoiceKind is what a paper is.
@@ -840,6 +1062,38 @@ export const InvoiceStateSchema: GenEnum<InvoiceState> = /*@__PURE__*/
   enumDesc(file_innkeeper_billing_v1_invoices, 1);
 
 /**
+ * PaperFormat is what kind of a file one wants.
+ *
+ * @generated from enum innkeeper.billing.v1.PaperFormat
+ */
+export enum PaperFormat {
+  /**
+   * @generated from enum value: PAPER_FORMAT_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * For people, with the data for programs inside.
+   *
+   * @generated from enum value: PAPER_FORMAT_PDF = 1;
+   */
+  PDF = 1,
+
+  /**
+   * The data alone (EN 16931).
+   *
+   * @generated from enum value: PAPER_FORMAT_XML = 2;
+   */
+  XML = 2,
+}
+
+/**
+ * Describes the enum innkeeper.billing.v1.PaperFormat.
+ */
+export const PaperFormatSchema: GenEnum<PaperFormat> = /*@__PURE__*/
+  enumDesc(file_innkeeper_billing_v1_invoices, 2);
+
+/**
  * InvoiceService is about bills and credit notes (ADR-0047). A bill is a draft until it is
  * issued. Then it has its number, and never changes: a credit note takes it back.
  * FailedPrecondition where nothing is sold.
@@ -887,6 +1141,37 @@ export const InvoiceService: GenService<{
     methodKind: "unary";
     input: typeof ReadAnyInvoiceRequestSchema;
     output: typeof ReadAnyInvoiceResponseSchema;
+  },
+  /**
+   * ReadPaper returns the paper of one that was issued, as a file. It was made once, and is
+   * the same each time.
+   *
+   * @generated from rpc innkeeper.billing.v1.InvoiceService.ReadPaper
+   */
+  readPaper: {
+    methodKind: "unary";
+    input: typeof ReadPaperRequestSchema;
+    output: typeof ReadPaperResponseSchema;
+  },
+  /**
+   * ReadAnyPaper returns that of any, also of a customer who is gone.
+   *
+   * @generated from rpc innkeeper.billing.v1.InvoiceService.ReadAnyPaper
+   */
+  readAnyPaper: {
+    methodKind: "unary";
+    input: typeof ReadAnyPaperRequestSchema;
+    output: typeof ReadAnyPaperResponseSchema;
+  },
+  /**
+   * SendInvoice sends the paper to the customer by email once more.
+   *
+   * @generated from rpc innkeeper.billing.v1.InvoiceService.SendInvoice
+   */
+  sendInvoice: {
+    methodKind: "unary";
+    input: typeof SendInvoiceRequestSchema;
+    output: typeof SendInvoiceResponseSchema;
   },
   /**
    * SaveDraft makes a draft, or replaces all that is on one.

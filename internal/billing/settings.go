@@ -15,6 +15,7 @@ import (
 
 	billingv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/billing/v1"
 	"github.com/yacineoualid/innkeeper/internal/audit"
+	"github.com/yacineoualid/innkeeper/internal/billing/paper"
 	"github.com/yacineoualid/innkeeper/internal/sales/form"
 	"github.com/yacineoualid/innkeeper/internal/setup"
 	"github.com/yacineoualid/innkeeper/internal/store"
@@ -43,17 +44,20 @@ var errNoSeller = connect.NewError(connect.CodeFailedPrecondition, "say who sell
 type settings struct {
 	dueDays int32
 	footer  string
-	updated *time.Time
-	series  map[string]db.InvoiceSeries
+	// language is that of papers, and zone where a day begins; empty for that of the country.
+	language string
+	zone     string
+	updated  *time.Time
+	series   map[string]db.InvoiceSeries
 }
 
 // readSettings returns what somebody saved, or what is usual. The prefix and the next number
 // that the setup asked for are the beginning.
 func readSettings(ctx context.Context, q *db.Queries, seller db.Seller, now time.Time) (settings, error) {
-	out := settings{dueDays: usualDueDays, series: map[string]db.InvoiceSeries{}}
+	out := settings{dueDays: usualDueDays, language: paper.Usual, series: map[string]db.InvoiceSeries{}}
 	row, err := q.GetBillingSettings(ctx, seller.ID)
 	if err == nil {
-		out.dueDays, out.footer, out.updated = row.DueDays, row.Footer, &row.UpdatedAt
+		out.dueDays, out.footer, out.language, out.zone, out.updated = row.DueDays, row.Footer, row.Language, row.TimeZone, &row.UpdatedAt
 	} else if !store.IsNotFound(err) {
 		return out, err
 	}
@@ -82,7 +86,7 @@ func readSettings(ctx context.Context, q *db.Queries, seller db.Seller, now time
 			}
 		}
 		if strings.Contains(s.Prefix, yearWord) {
-			s.Year = int32(now.Year()) //nolint:gosec // a year
+			s.Year = int32(dayOf(out, seller, now).Year()) //nolint:gosec // a year
 		}
 		out.series[kind] = s
 	}
@@ -94,18 +98,18 @@ func numberOf(prefix string, digits int32, n int64, year int) string {
 	return strings.ReplaceAll(prefix, yearWord, strconv.Itoa(year)) + fmt.Sprintf("%0*d", digits, n)
 }
 
-func seriesMessage(s db.InvoiceSeries, now time.Time) *billingv1.NumberSeries {
+func seriesMessage(s db.InvoiceSeries, today time.Time) *billingv1.NumberSeries {
 	next := s.Next
-	if s.Year != 0 && int(s.Year) != now.Year() {
+	if s.Year != 0 && int(s.Year) != today.Year() {
 		next = 1 // another year has begun
 	}
-	return &billingv1.NumberSeries{Prefix: s.Prefix, Digits: uint32(s.Digits), Next: uint64(next), Example: numberOf(s.Prefix, s.Digits, next, now.Year())} //nolint:gosec // above zero, says the database
+	return &billingv1.NumberSeries{Prefix: s.Prefix, Digits: uint32(s.Digits), Next: uint64(next), Example: numberOf(s.Prefix, s.Digits, next, today.Year())} //nolint:gosec // above zero, says the database
 }
 
-func (s settings) message(now time.Time) *billingv1.BillingSettings {
+func (s settings) message(today time.Time) *billingv1.BillingSettings {
 	out := &billingv1.BillingSettings{
-		Invoices: seriesMessage(s.series[kindInvoice], now), CreditNotes: seriesMessage(s.series[kindCreditNote], now),
-		DueDays: uint32(s.dueDays), Footer: s.footer, //nolint:gosec // 0 to 180, says the database
+		Invoices: seriesMessage(s.series[kindInvoice], today), CreditNotes: seriesMessage(s.series[kindCreditNote], today),
+		DueDays: uint32(s.dueDays), Footer: s.footer, Language: s.language, TimeZone: s.zone, //nolint:gosec // 0 to 180, says the database
 	}
 	if s.updated != nil {
 		out.UpdatedAt = timestamppb.New(*s.updated)
@@ -130,7 +134,7 @@ func (s *Service) ReadBillingSettings(ctx context.Context, _ *billingv1.ReadBill
 	if err != nil {
 		return nil, s.fail(ctx, "read how bills are numbered", err)
 	}
-	return &billingv1.ReadBillingSettingsResponse{Settings: got.message(now), Rule: ruleOf(seller.Country)}, nil
+	return &billingv1.ReadBillingSettingsResponse{Settings: got.message(dayOf(got, seller, now)), Rule: ruleOf(seller.Country)}, nil
 }
 
 func parseSeries(what string, in *billingv1.NumberSeries, now time.Time) (db.SaveInvoiceSeriesParams, error) {
@@ -145,9 +149,6 @@ func parseSeries(what string, in *billingv1.NumberSeries, now time.Time) (db.Sav
 		return out, form.Invalid("%s: the next number is between 1 and 999,999,999", what)
 	}
 	out.Digits, out.Next = int32(in.GetDigits()), int64(in.GetNext()) //nolint:gosec // looked at above
-	if strings.Contains(out.Prefix, yearWord) {
-		out.Year = int32(now.Year()) //nolint:gosec // a year
-	}
 	return out, nil
 }
 
@@ -174,7 +175,18 @@ func (s *Service) SaveBillingSettings(ctx context.Context, req *billingv1.SaveBi
 	if err != nil {
 		return nil, err
 	}
+	language, zone := in.GetLanguage(), strings.TrimSpace(in.GetTimeZone())
+	if language == "" {
+		language = paper.Usual
+	}
+	if !paper.Known(language) {
+		return nil, form.Invalid("bills come in these languages: %s", strings.Join(paper.Languages(), ", "))
+	}
+	if _, err := time.LoadLocation(zone); err != nil || strings.EqualFold(zone, "local") {
+		return nil, form.Invalid("enter a time zone such as Europe/Berlin, or leave it empty for that of your country")
+	}
 	var out settings
+	var today time.Time
 	err = s.store.Tx(ctx, func(q *db.Queries) error {
 		// It also keeps two from saving at once.
 		i, err := q.LockInstallationSetup(ctx)
@@ -191,43 +203,48 @@ func (s *Service) SaveBillingSettings(ctx context.Context, req *billingv1.SaveBi
 		if err != nil {
 			return err
 		}
+		today = dayIn(zoneOf(zone, seller.Country), now)
 		for _, series := range []db.SaveInvoiceSeriesParams{invoices, credits} {
 			series.SellerID = seller.ID
+			if strings.Contains(series.Prefix, yearWord) {
+				series.Year = int32(today.Year()) //nolint:gosec // a year
+			}
 			if err := q.SaveInvoiceSeries(ctx, series); err != nil { // it holds the row, so no number is given meanwhile
 				return err
 			}
-			words := strings.ReplaceAll(series.Prefix, yearWord, strconv.Itoa(now.Year()))
+			words := strings.ReplaceAll(series.Prefix, yearWord, strconv.Itoa(today.Year()))
 			highest, err := q.HighestInvoiceNumber(ctx, db.HighestInvoiceNumberParams{SellerID: seller.ID, Prefix: words, Pattern: strings.ReplaceAll(words, "_", `\_`) + "%"})
 			if err != nil {
 				return err
 			}
 			if highest >= series.Next {
-				return connect.NewError(connect.CodeFailedPrecondition, fmt.Sprintf("%s was given already: the next number is %d or above", numberOf(series.Prefix, series.Digits, highest, now.Year()), highest+1))
+				return connect.NewError(connect.CodeFailedPrecondition, fmt.Sprintf("%s was given already: the next number is %d or above", numberOf(series.Prefix, series.Digits, highest, today.Year()), highest+1))
 			}
 		}
-		if err := q.SaveBillingSettings(ctx, db.SaveBillingSettingsParams{SellerID: seller.ID, DueDays: int32(in.GetDueDays()), Footer: footer, Now: now}); err != nil { //nolint:gosec // looked at above
+		if err := q.SaveBillingSettings(ctx, db.SaveBillingSettingsParams{SellerID: seller.ID, DueDays: int32(in.GetDueDays()), Footer: footer, Language: language, TimeZone: zone, Now: now}); err != nil { //nolint:gosec // looked at above
 			return err
 		}
 		if out, err = readSettings(ctx, q, seller, now); err != nil {
 			return err
 		}
 		return by.Record(ctx, q, audit.ActionBillingSettingsSaved, "seller", seller.ID, now, map[string]string{
-			"invoices": seriesMessage(out.series[kindInvoice], now).GetExample(), "credit_notes": seriesMessage(out.series[kindCreditNote], now).GetExample(), "due_days": strconv.Itoa(int(out.dueDays)),
+			"invoices": seriesMessage(out.series[kindInvoice], today).GetExample(), "credit_notes": seriesMessage(out.series[kindCreditNote], today).GetExample(),
+			"due_days": strconv.Itoa(int(out.dueDays)), "language": language, "time_zone": zone,
 		})
 	})
 	if err != nil {
 		return nil, s.fail(ctx, "save how bills are numbered", err)
 	}
-	return &billingv1.SaveBillingSettingsResponse{Settings: out.message(now)}, nil
+	return &billingv1.SaveBillingSettingsResponse{Settings: out.message(today)}, nil
 }
 
 // takeNumber gives a paper the number that comes next. Nobody else gets it, and if the
-// transaction fails, it is still free: there is never a gap.
-func takeNumber(ctx context.Context, q *db.Queries, seller db.Seller, kind string, now time.Time) (string, error) {
+// transaction fails, it is still free: there is never a gap. Today is the day on it.
+func takeNumber(ctx context.Context, q *db.Queries, seller db.Seller, kind string, today, now time.Time) (string, error) {
 	if _, err := q.LockSeller(ctx, seller.ID); err != nil {
 		return "", err
 	}
-	year := int32(now.Year()) //nolint:gosec // a year
+	year := int32(today.Year()) //nolint:gosec // a year
 	row, err := q.TakeInvoiceNumber(ctx, db.TakeInvoiceNumberParams{SellerID: seller.ID, Kind: kind, Year: year, Now: now})
 	if store.IsNotFound(err) {
 		// Nobody saved how they are numbered.
@@ -246,5 +263,5 @@ func takeNumber(ctx context.Context, q *db.Queries, seller db.Seller, kind strin
 	} else if err != nil {
 		return "", err
 	}
-	return numberOf(row.Prefix, row.Digits, row.Number, now.Year()), nil
+	return numberOf(row.Prefix, row.Digits, row.Number, today.Year()), nil
 }

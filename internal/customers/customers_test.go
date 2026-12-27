@@ -592,7 +592,7 @@ func TestCustomerWithProducts(t *testing.T) {
 	draft := h.one(`INSERT INTO invoices (seller_id, customer_id, kind, currency, net, tax, gross, language, created_at, updated_at) VALUES ($1, $2, 'invoice', 'EUR', 100, 0, 100, 'en', now(), now()) RETURNING id`, seller, bakery)
 	h.one(`WITH l AS (INSERT INTO invoice_lines (invoice_id, position, description, quantity, price, tax_included, by_hand, net, tax_position, subscription_id) VALUES ($1, 1, 'More room', 1, 100, true, false, 100, 1, $2))
 		UPDATE invoices SET id = id WHERE id = $1 RETURNING id`, bill, sub)
-	h.one(`UPDATE invoices SET number = '1', issued_at = now() WHERE id = $1 RETURNING id`, bill)
+	h.one(`UPDATE invoices SET number = '1', issued_at = now(), issued_on = current_date WHERE id = $1 RETURNING id`, bill)
 	moveMoney := func(key string, kind ledger.Kind, bank, owed int64) {
 		t.Helper()
 		euros := func(n int64) money.Amount {

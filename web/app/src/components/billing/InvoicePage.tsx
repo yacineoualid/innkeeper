@@ -17,12 +17,14 @@ import { useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, type ReactNode, useState } from "react";
 import { owedText, paperName, stateOf } from "../../lib/billing.ts";
 import { errorMessage } from "../../lib/errors.ts";
-import { formatDate } from "../../lib/format.ts";
+import { formatDate, formatTime } from "../../lib/format.ts";
 import { decimalText, moneyText, parseAmount } from "../../lib/money.ts";
 import { countryName, rateText, taxText } from "../../lib/taxes.ts";
 import { DraftForm } from "./DraftForm.tsx";
+import { HowToPay } from "./HowToPay.tsx";
 import { InvoiceTable } from "./InvoiceTable.tsx";
 import { MoneyForm } from "./MoneyForm.tsx";
+import { PaperButtons } from "./PaperButtons.tsx";
 
 /** A bill or a credit note, with what the staff can do about it (ADR-0047). */
 export function InvoicePage({
@@ -64,6 +66,7 @@ export function InvoicePage({
         </h1>
         {i && <p className="text-fg-muted">{owedText(i)}.</p>}
       </div>
+      {i?.number && <PaperButtons customerId={gone ? undefined : customerId} invoiceId={i.id} />}
       {error && <Notice tone="warning">{errorMessage(error)}</Notice>}
       {isPending && <p className="text-fg-muted">Loading…</p>}
       {d && i && (
@@ -72,8 +75,12 @@ export function InvoicePage({
             <Notice tone="warning">It cannot be issued yet. {sentenceOf(d.missing)}</Notice>
           )}
           <Paper details={d} />
+          {area === "panel" && <HowToPay details={d} />}
           {canManage && !gone && (
             <Actions details={d} customerId={customerId} onRemoved={onRemoved} />
+          )}
+          {area === "console" && !gone && i.number && (
+            <Emails details={d} customerId={customerId} canSend={canManage} />
           )}
           {d.creditNotes.length > 0 && (
             <Card title="Credit notes for it">
@@ -99,16 +106,16 @@ function Paper({ details: d }: { details: InvoiceDetails }) {
           <PartyText title="To" party={d.parties?.buyer} />
         </div>
         <dl className="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-[max-content_1fr]">
-          {i?.issuedAt && (
+          {i?.issuedOn && (
             <>
               <dt className="text-fg-muted">Date</dt>
-              <dd>{formatDate(i.issuedAt)}</dd>
+              <dd>{formatDate(i.issuedOn)}</dd>
             </>
           )}
-          {i?.dueAt && (
+          {i?.dueOn && (
             <>
               <dt className="text-fg-muted">To be paid by</dt>
-              <dd>{formatDate(i.dueAt)}</dd>
+              <dd>{formatDate(i.dueOn)}</dd>
             </>
           )}
           {i?.reference && (
@@ -180,6 +187,12 @@ function Paper({ details: d }: { details: InvoiceDetails }) {
             <Sum label="Still owed" amount={i.owed} />
           )}
         </dl>
+        {d.homeTax && (
+          <p className="text-sm text-fg-muted">
+            The tax is {moneyText(d.homeTax)}, at the rate {d.homeRate} of the European Central Bank
+            {d.homeRateOn && ` of ${formatDate(d.homeRateOn)}`}.
+          </p>
+        )}
         {d.taxes.map((t) =>
           t.tax && t.amount?.units === 0n ? (
             <p key={t.tax.kind} className="text-sm text-fg-muted">
@@ -224,6 +237,69 @@ function PartyText({ title, party: p }: { title: string; party?: Party }) {
         <p>Not known yet</p>
       )}
     </div>
+  );
+}
+
+/** To whom the paper went by email, and what went wrong. */
+function Emails({
+  details: d,
+  customerId,
+  canSend,
+}: {
+  details: InvoiceDetails;
+  customerId: string;
+  canSend: boolean;
+}) {
+  const transport = useTransport();
+  const queries = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+
+  async function send() {
+    setBusy(true);
+    setError(undefined);
+    try {
+      await createClient(InvoiceService, transport).sendInvoice({
+        customerId,
+        invoiceId: d.invoice?.id ?? "",
+      });
+      await queries.invalidateQueries();
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Card title="Sent by email">
+      <div className="flex flex-col gap-3 text-sm">
+        {d.emails.length === 0 && (
+          <p className="text-fg-muted">
+            Not yet. Without an email relay in the settings, download the PDF and send it yourself.
+          </p>
+        )}
+        {d.emails.length > 0 && (
+          <ul aria-label="Emails" className="flex flex-col gap-1">
+            {d.emails.map((e) => (
+              <li key={`${e.address} ${e.askedAt?.seconds}`} className="break-words">
+                {e.address}
+                {e.sentAt ? `, ${formatTime(e.sentAt)}` : ", on its way"}
+                {e.problem && <span className="text-danger-fg">: {e.problem}</span>}
+              </li>
+            ))}
+          </ul>
+        )}
+        {canSend && (
+          <div>
+            <Button busy={busy} onClick={() => void send()}>
+              {d.emails.length > 0 ? "Send it again" : "Send it"}
+            </Button>
+          </div>
+        )}
+        {error && <Notice tone="danger">{error}</Notice>}
+      </div>
+    </Card>
   );
 }
 

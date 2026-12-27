@@ -16,10 +16,10 @@ function Bill() {
       area="panel"
       back={
         <Link
-          to="/panel/products"
+          to="/panel/bills"
           className="text-sm text-fg-muted underline-offset-4 hover:underline"
         >
-          What you have
+          All bills
         </Link>
       }
     />
