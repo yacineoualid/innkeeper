@@ -81,8 +81,14 @@ func ParseNumber(country, text string) (Number, error) {
 		return Number{}, fmt.Errorf("%w: %s is not in the EU", ErrNumber, country)
 	}
 	rest := strings.ToUpper(strings.NewReplacer(" ", "", ".", "", "-", "", "/", "", "\u00a0", "").Replace(text))
-	if country == "GR" {
-		rest = strings.TrimPrefix(rest, "GR")
+	if country == "GR" && strings.HasPrefix(rest, "GR") {
+		rest = "EL" + rest[2:]
+	}
+	if !strings.HasPrefix(rest, prefix) && len(rest) > 2 {
+		// "DE123456789" could be a French number without its FR. It is a German one.
+		if other, ok := numberForms[rest[:2]]; ok && other.MatchString(rest[2:]) {
+			return Number{}, fmt.Errorf("%w of %s", ErrNumber, country)
+		}
 	}
 	rest = strings.TrimPrefix(rest, prefix)
 	if country == "BE" && len(rest) == 9 {

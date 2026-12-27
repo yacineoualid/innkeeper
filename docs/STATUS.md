@@ -520,6 +520,11 @@ For the owner besides, whenever it suits:
   - `internal/tax`: rates in hundredths of a percent, with their days. Those of the EU are written by `make tax-rates` from the Commission's database, and `make check-tax-rates` is part of making a release. A table has a case for each rule, and 20,000 made-up sales have parts that add up.
   - Console → Sales → **Taxes**: how the host stands, a form to try a sale, and rates of one's own from a day on.
   - `internal/tax/vies` asks the EU's service whether a VAT number is good. It answers "200 OK" also when it cannot say, so silence is told apart from "no". The next pull request uses it.
+- P3 slice 2, third and last pull request: **who buys** ([guide](admin/taxes.md#who-a-customer-is)), with migration 00073 and the `BuyerService`. The slice is built.
+  - Billing details for each customer, entered by its owners in the panel or by staff (`billing.manage`).
+  - A VAT number of the EU is asked about in a job, which goes on until the tax office answers. Staff can accept one by hand, with a reason.
+  - What a customer has shows what they pay with their own tax, and the staff read how hosting is taxed for them and what to look into.
+  - The server checks have a tax office of their own (`tradeworld.py`), which cannot say at first. In the long browser test, a customer becomes a firm in France and pays less.
 
 ## Next
 

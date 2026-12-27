@@ -23,6 +23,8 @@ func TestParseNumber(t *testing.T) {
 		{"GB", "XI 123 4567 89", "XI123456789", "GB"},
 		{"SE", "SE123456789001", "SE123456789001", "SE"},
 		{"RO", "RO-12", "RO12", "RO"},
+		{"FR", "DE123456789", "", ""}, // a German one, and not the French FRDE123456789
+		{"FR", "FRDE123456789", "FRDE123456789", "FR"},
 		{"DE", "12345678", "", ""},
 		{"DE", "FR12345678901", "", ""},
 		{"GB", "GB123456789", "", ""}, // not in the EU's list since 2021

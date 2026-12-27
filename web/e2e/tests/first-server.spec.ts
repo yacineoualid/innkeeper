@@ -1421,6 +1421,26 @@ test("sells a customer hosting, at a price that stays theirs, on the host's term
   await expect(anna.getByText("Be kind to each other.")).toBeVisible();
   await anna.getByRole("button", { name: "I agree to Terms of service, version 1" }).click();
   await expect(anna.getByText(/^Anna agreed to version 1 on /)).toBeVisible();
+
+  // She buys for a firm in France. The made-up tax office (tradeworld.py) cannot say at
+  // first, and until it can, she pays as a consumer would.
+  await expect(own).toContainText("€5.00 a month, with €0.80 VAT (19%)");
+  await anna.getByRole("button", { name: "Enter billing details…" }).click();
+  const details = anna.getByRole("form", { name: "Billing details" });
+  await details.getByRole("radio", { name: "A firm" }).check();
+  await details.getByLabel("Legal name of the firm").fill("Boulangerie Anna SARL");
+  await details.getByLabel("Street and number").fill("1 rue du Pain");
+  await details.getByLabel("Postcode").fill("75001");
+  await details.getByLabel("City").fill("Paris");
+  await details.getByLabel("Country").selectOption("FR");
+  await details.getByLabel("Tax number").fill("FR 12 345 678 903");
+  await details.getByRole("button", { name: "Save billing details" }).click();
+  await expect(anna.getByText("Tax number FR12345678903")).toBeVisible();
+  await expect(anna.getByText(/confirmed it on .* for FIRM NUMBER 903/)).toBeVisible({
+    timeout: 2 * 60_000,
+  });
+  await anna.reload();
+  await expect(own).toContainText("€4.20 a month, without tax");
   await anna.getByRole("link", { name: "Projects", exact: true }).click();
   await expect(anna.getByText(/^Please read, and agree to/)).toHaveCount(0);
   await anna.getByLabel("Name", { exact: true }).fill(bought);
@@ -1437,6 +1457,7 @@ test("sells a customer hosting, at a price that stays theirs, on the host's term
   await expect(page.getByRole("list", { name: "Terms", exact: true })).toContainText(
     `Anna (${customers[0].owner.email}) agreed to version 1 on `,
   );
+  await expect(page.getByText(/the firm pays it in France itself/)).toBeVisible();
   await give.getByLabel("Product").selectOption({ label: more });
   await give.getByLabel("For the project").selectOption({ label: bought });
   await give.getByRole("button", { name: `Give it to ${customers[0].name}` }).click();

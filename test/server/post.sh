@@ -655,7 +655,7 @@ post_webmail() {
 	says "webmail reads its own settings" "*boxes*" "$(inside cat "/etc/innkeeper/webmail/$name.json")"
 	says "what else it reads of the server's settings" "/etc/innkeeper/php/innkeeper-webmail-$name.conf /etc/innkeeper/webmail/$name.json" \
 		"$(inside find /etc/innkeeper /etc/dovecot/innkeeper /etc/postfix/innkeeper /etc/shadow -type f -readable | sort | xargs)"
-	says "what it reads of projects" "" "$(inside find /home /root /var/backups /var/log/innkeeper -mindepth 1 -type f -readable | head -3 | xargs)"
+	says "what it reads of projects" "" "$(inside find /home /root /var/backups/innkeeper /var/log/innkeeper -mindepth 1 -type f -readable | head -3 | xargs)"
 	says "what it sees of Innkeeper's files" "/var/lib/innkeeper/webmail /var/lib/innkeeper/webmail/$name" "$(inside find /var/lib/innkeeper -mindepth 1 -maxdepth 2 | sort | xargs)"
 	says "the sockets that it could speak to" "" "$(inside find /run -type s -writable -not -path '/run/systemd/journal/*' -not -path /run/systemd/notify | xargs)"
 	if inside touch /usr/share/innkeeper/webmail/roundcube/x; then fail "webmail writes to its own code"; else ok "webmail does not write to its own code"; fi

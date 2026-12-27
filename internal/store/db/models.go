@@ -189,6 +189,28 @@ type Ban struct {
 	LiftedAt *time.Time
 }
 
+type Buyer struct {
+	CustomerID    uuid.UUID
+	Firm          bool
+	Name          string
+	AddressLines  []string
+	Postcode      string
+	City          string
+	Region        string
+	Country       string
+	Email         string
+	TaxNumber     string
+	NumberState   string
+	NumberAt      *time.Time
+	NumberName    string
+	NumberAddress string
+	NumberProof   string
+	AcceptedBy    *uuid.UUID
+	AcceptedWhy   string
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
+}
+
 type CertificateAuthority struct {
 	ID          int16
 	Certificate []byte

@@ -111,4 +111,4 @@ This list is a beginning and no legal advice. Have somebody look at it who knows
 
 ## What customers see
 
-A customer's owners have a page **What you have** in the panel: their products, prices, projects, your terms, and what they had. Members and those who only read see the projects, as before, and no prices. Nor do [your support and system administrators](staff-and-roles.md): they see on the customer's page what there is, without what it costs.
+A customer's owners have a page **What you have** in the panel: their products, what they pay with [their tax](taxes.md), projects, [billing details](taxes.md#who-a-customer-is), your terms, and what they had. Members and those who only read see the projects, as before, and no prices. Nor do [your support and system administrators](staff-and-roles.md): they see on the customer's page what there is, without what it costs.

@@ -60,6 +60,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/setup"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
+	"github.com/yacineoualid/innkeeper/internal/tax/vies"
 	"github.com/yacineoualid/innkeeper/internal/updater/state"
 	"github.com/yacineoualid/innkeeper/internal/updates"
 	"github.com/yacineoualid/innkeeper/internal/version"
@@ -129,6 +130,7 @@ type options struct {
 	agentAddress string
 	withoutCopy  bool
 	releasesURL  string
+	viesURL      string
 	showVersion  bool
 	edgeSocket   string
 	email        string // recovery-url only
@@ -203,6 +205,8 @@ func Run(args []string, stdout, stderr io.Writer) int {
 		"update the database's tables even if it cannot be copied first (INNKEEPER_MIGRATE_WITHOUT_COPY=yes)")
 	fs.StringVar(&o.releasesURL, "releases-url", env.get("INNKEEPER_RELEASES_URL", ""),
 		"where to look for newer releases instead of GitHub: a mirror with the list at URL/releases and the files at URL/download/TAG (INNKEEPER_RELEASES_URL)")
+	fs.StringVar(&o.viesURL, "vies-url", env.get("INNKEEPER_VIES_URL", ""),
+		"where to ask whether a VAT number is good, instead of the European Commission's VIES (INNKEEPER_VIES_URL)")
 	fs.StringVar(&o.logLevel, "log-level", env.get("INNKEEPER_LOG_LEVEL", "info"), "log level: debug, info, warn or error")
 	fs.StringVar(&o.logFormat, "log-format", env.get("INNKEEPER_LOG_FORMAT", "text"), "log format: text or json")
 	fs.BoolVar(&o.showVersion, "version", false, "print the version and exit")
@@ -507,7 +511,10 @@ func newServices(ctx context.Context, o options, st *store.Store, keyring *secre
 		Emails: noticeSvc.Emails, Send: noticeSvc.SendTo, SendBackIn: backInSvc.Ask, RemoveKeys: hostingSvc.RemoveKeys,
 	}, log)
 	setupSvc := setup.New(st, keyring, setup.Config{PublicURL: o.publicURL, Events: runner, TryBackups: backupSvc.TryPlace, SendTestEmail: noticeSvc.SendTest, TryWatchdog: monitor.CallWatchdog}, log)
-	if err := runner.Subscribe(slices.Concat(hostingSvc.Subscribers(), edgeSvc.Subscribers(), noticeSvc.Subscribers(), customerSvc.Subscribers(), backInSvc.Subscribers())...); err != nil {
+	salesSvc := sales.New(st, sales.Config{
+		Access: accessSvc, ProjectChanged: hostingSvc.ProjectChanged, Tell: noticeSvc.Tell, PublicURL: o.publicURL, Publish: runner.Publish, VIES: &vies.Client{URL: o.viesURL},
+	}, log)
+	if err := runner.Subscribe(slices.Concat(hostingSvc.Subscribers(), edgeSvc.Subscribers(), noticeSvc.Subscribers(), customerSvc.Subscribers(), backInSvc.Subscribers(), salesSvc.Subscribers())...); err != nil {
 		return nil, err
 	}
 	monitorSvc := monitor.New(st, monitor.Config{
@@ -567,7 +574,7 @@ func newServices(ctx context.Context, o options, st *store.Store, keyring *secre
 	return &services{
 		ai:     aiSvc,
 		inside: inside,
-		advice: adviceSvc, sales: sales.New(st, sales.Config{Access: accessSvc, ProjectChanged: hostingSvc.ProjectChanged, Tell: noticeSvc.Tell, PublicURL: o.publicURL}, log),
+		advice: adviceSvc, sales: salesSvc,
 		jobs: runner, nodes: nodeSvc, hosting: hostingSvc, backups: backupSvc, setup: setupSvc, monitor: monitorSvc, firewall: firewallSvc, guard: guardSvc, quota: quotaSvc, updates: updateSvc,
 		access: accessSvc, customers: customerSvc, backIn: backInSvc, notices: noticeSvc,
 	}, nil

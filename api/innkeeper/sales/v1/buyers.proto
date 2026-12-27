@@ -1,0 +1,110 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.sales.v1;
+
+import "google/protobuf/timestamp.proto";
+import "innkeeper/options/v1/options.proto";
+import "innkeeper/sales/v1/seller.proto";
+import "innkeeper/sales/v1/taxes.proto";
+
+// BuyerService is about who a customer is on their bills, and what that means for the tax
+// (ADR-0046, decisions 14 to 16).
+service BuyerService {
+  // ReadBuyer returns a customer's billing details, and how their hosting is taxed.
+  rpc ReadBuyer(ReadBuyerRequest) returns (ReadBuyerResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "billing.read";
+  }
+  // SaveBuyer replaces them. Another tax number of the EU is asked about with VIES, which
+  // may take a while.
+  rpc SaveBuyer(SaveBuyerRequest) returns (SaveBuyerResponse) {
+    option (innkeeper.options.v1.permission) = "billing.manage";
+  }
+  // CheckTaxNumber has VIES asked about the number again. FailedPrecondition if that was
+  // done a moment ago, or for a number about which VIES knows nothing.
+  rpc CheckTaxNumber(CheckTaxNumberRequest) returns (CheckTaxNumberResponse) {
+    option (innkeeper.options.v1.permission) = "billing.manage";
+  }
+  // AcceptTaxNumber takes a number as good without VIES, as somebody of the staff looked at
+  // the firm's papers.
+  rpc AcceptTaxNumber(AcceptTaxNumberRequest) returns (AcceptTaxNumberResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+  }
+}
+
+// NumberState is what is known of a tax number.
+enum NumberState {
+  // There is none.
+  NUMBER_STATE_UNSPECIFIED = 0;
+  // Innkeeper has nobody to ask about it, as outside the EU.
+  NUMBER_STATE_UNASKED = 1;
+  // The tax office did not answer yet. It is asked again by itself.
+  NUMBER_STATE_ASKING = 2;
+  NUMBER_STATE_GOOD = 3;
+  NUMBER_STATE_BAD = 4;
+  // The staff took it as good.
+  NUMBER_STATE_ACCEPTED = 5;
+}
+
+// Buyer is what a customer's bills will say.
+message Buyer {
+  // A business that buys for itself. Otherwise a person.
+  bool firm = 1;
+  // The firm's legal name, or the person's.
+  string name = 2;
+  PostalAddress address = 3;
+  // Where bills go. Empty for the customer's owners.
+  string email = 4;
+  // Of a firm, with the country before it in the EU. May be empty.
+  string tax_number = 5;
+
+  // The rest is ignored in requests.
+  NumberState number_state = 6;
+  // When it was asked about last, or accepted.
+  google.protobuf.Timestamp number_at = 7;
+  // The name and the address that belong to the number. Empty where the country does not
+  // tell them.
+  string number_name = 8;
+  string number_address = 9;
+  // The number of the question, which shows that somebody asked.
+  string number_proof = 10 [(innkeeper.options.v1.staff_only) = true];
+  string accepted_by = 11 [(innkeeper.options.v1.staff_only) = true];
+  string accepted_why = 12 [(innkeeper.options.v1.staff_only) = true];
+  google.protobuf.Timestamp updated_at = 13;
+}
+
+message ReadBuyerRequest {
+  string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
+}
+
+message ReadBuyerResponse {
+  // Unset as long as nobody entered them.
+  Buyer buyer = 1;
+  // How hosting is taxed for them. Unset as long as the seller is not known.
+  Tax tax = 2;
+}
+
+message SaveBuyerRequest {
+  string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
+  Buyer buyer = 2;
+}
+
+message SaveBuyerResponse {
+  Buyer buyer = 1;
+}
+
+message CheckTaxNumberRequest {
+  string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
+}
+
+message CheckTaxNumberResponse {}
+
+message AcceptTaxNumberRequest {
+  string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
+  // Why, for whoever asks later: up to 300 characters.
+  string why = 2;
+}
+
+message AcceptTaxNumberResponse {}

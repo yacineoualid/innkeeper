@@ -37,6 +37,23 @@ Hosting and all that a program does is an *electronic service*, which is taxed w
 
 **Places with rules of their own**, such as the Canary Islands, Heligoland, Åland or Réunion, belong to an EU country, but not to the area of its tax. Innkeeper finds them by the postcode and tells you that it does not know what you owe there.
 
+## Who a customer is
+
+A customer's owners enter their **billing details** in the panel, under **What you have**: whether they buy as a person or as a firm, the name, the address, and a firm's tax number. You can do it for them on the customer's page, if you are an owner or do the billing. As long as there are none, Innkeeper counts them as a consumer in your country, and says that nobody knows where they are.
+
+**A VAT number of the EU is checked** with the Commission's service [VIES](https://ec.europa.eu/taxation_customs/vies/), which asks the tax office of that country. Innkeeper sends the number, and yours, so that there is proof of the question. It keeps the answer with the name, the address, the time and the number of the question.
+
+| It says | What it means |
+|---|---|
+| **Good** | The firm pays the tax itself. Compare the name that the tax office has with the one on the bill: the check is worth something only if it is the same firm |
+| **Not valid** | It pays with tax, as consumers do, and its owners get an email. Some firms have to ask their tax office first to have the number registered for business in other countries |
+| **Being checked** | The tax office does not answer now, which happens every day somewhere. Innkeeper asks again by itself, for some weeks. Until then the firm pays with tax |
+| **Accepted** | Somebody of your staff took it as good, with a reason. If it was not, the tax is yours to pay |
+
+Another name, country or number has it checked anew. Numbers of the UK, Switzerland, Norway and other countries are not checked. There, what counts is that the buyer is a firm, so look at their papers if you do not know them.
+
+What a customer has shows what they pay with their own tax: *€4.20 a month, without tax*.
+
 ## What a price means
 
 - **A price with tax in it is what every consumer pays**, wherever they live. Five euros are five euros in Berlin and in Budapest. As the tax inside differs, so does what is left for you: 4.20 of a consumer in Germany, 3.94 of one in Hungary.

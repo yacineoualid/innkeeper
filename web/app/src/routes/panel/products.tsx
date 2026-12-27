@@ -3,6 +3,7 @@
 import { Notice } from "@innkeeper/ui";
 import { createFileRoute } from "@tanstack/react-router";
 import { Fragment } from "react";
+import { BuyerCard } from "../../components/sales/BuyerCard.tsx";
 import { OwnProducts } from "../../components/sales/OwnProducts.tsx";
 import { OwnTerms } from "../../components/sales/OwnTerms.tsx";
 import { customersWith, Permission, useCurrentUser } from "../../lib/session.ts";
@@ -29,6 +30,11 @@ function ProductsPage() {
           <OwnProducts
             customerId={c.customerId}
             title={customers.length === 1 ? "Products" : c.name}
+          />
+          <BuyerCard
+            customerId={c.customerId}
+            title={customers.length === 1 ? "Billing details" : `Billing details of ${c.name}`}
+            canManage={c.permissions.includes(Permission.BillingManage)}
           />
           <OwnTerms customerId={c.customerId} name={customers.length === 1 ? undefined : c.name} />
         </Fragment>

@@ -22,11 +22,13 @@ import (
 	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/sales/v1/salesv1connect"
 	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/jobs"
 	"github.com/yacineoualid/innkeeper/internal/money"
 	"github.com/yacineoualid/innkeeper/internal/plans"
 	"github.com/yacineoualid/innkeeper/internal/setup"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
+	"github.com/yacineoualid/innkeeper/internal/tax/vies"
 )
 
 // Config configures the service.
@@ -42,6 +44,10 @@ type Config struct {
 	Tell func(ctx context.Context, tx pgx.Tx, q *db.Queries, customer uuid.UUID, subject, text string) (bool, error)
 	// PublicURL is the panel's address, for emails.
 	PublicURL string
+	// Publish has something done once the transaction is.
+	Publish func(ctx context.Context, tx pgx.Tx, e jobs.Event) error
+	// VIES says whether a VAT number of the EU is good.
+	VIES *vies.Client
 }
 
 // Service answers the methods of the contract innkeeper.sales.v1.
@@ -59,12 +65,19 @@ var (
 	_ salesv1connect.SubscriptionServiceHandler = (*Service)(nil)
 	_ salesv1connect.TermsServiceHandler        = (*Service)(nil)
 	_ salesv1connect.TaxServiceHandler          = (*Service)(nil)
+	_ salesv1connect.BuyerServiceHandler        = (*Service)(nil)
 )
 
 // New returns the service.
 func New(st *store.Store, cfg Config, log *slog.Logger) *Service {
 	if cfg.Now == nil {
 		cfg.Now = time.Now
+	}
+	if cfg.Publish == nil {
+		cfg.Publish = func(context.Context, pgx.Tx, jobs.Event) error { return nil }
+	}
+	if cfg.VIES == nil {
+		cfg.VIES = &vies.Client{}
 	}
 	if cfg.Access == nil {
 		cfg.Access = auth.StaffOnly{}
@@ -79,6 +92,7 @@ func (s *Service) Register(server *connect.Server) {
 	salesv1connect.RegisterSubscriptionServiceHandler(server, s)
 	salesv1connect.RegisterTermsServiceHandler(server, s)
 	salesv1connect.RegisterTaxServiceHandler(server, s)
+	salesv1connect.RegisterBuyerServiceHandler(server, s)
 }
 
 var errClosed = connect.NewError(connect.CodeFailedPrecondition, "nothing is sold here: this installation is not a commercial hosting service")
