@@ -92,6 +92,14 @@ check-generated: generate ## Fail if generated files are out of date
 	@git diff --exit-code -- gen internal/store/db web/packages/api/src/gen web/packages/tokens || \
 		{ echo "Generated files are out of date: run 'make generate' and commit the result."; exit 1; }
 
+.PHONY: tax-rates
+tax-rates: ## Take the EU's rates of VAT from the Commission's database
+	go run ./internal/tax/tedb
+
+.PHONY: check-tax-rates
+check-tax-rates: ## Fail if the Commission's database says something else than the code
+	go run ./internal/tax/tedb -check
+
 .PHONY: build
 build: ## Build the binaries without the web app into dist/linux_<arch>/
 	GOOS=linux GOARCH=$(ARCH) go build -trimpath -ldflags '$(LDFLAGS)' -o $(BIN_DIR)/ ./cmd/...

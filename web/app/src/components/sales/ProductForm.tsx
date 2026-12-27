@@ -13,7 +13,7 @@ import {
   SellerService,
   Shelf,
 } from "@innkeeper/api";
-import { Button, ChoiceGroup, Field, Notice, SelectField, TextArea } from "@innkeeper/ui";
+import { Button, Checkbox, ChoiceGroup, Field, Notice, SelectField, TextArea } from "@innkeeper/ui";
 import { Link } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
@@ -49,6 +49,7 @@ export function ProductForm({
   const [shelf, setShelf] = useState(product?.shelf ?? Shelf.PREPARING);
   const [planId, setPlanId] = useState(product?.planId ?? "");
   const [extras, setExtras] = useState<PlanDraft>(() => planDraft(product?.extras ?? []));
+  const [byHand, setByHand] = useState(product?.byHand ?? true);
   const [prices, setPrices] = useState<PriceDraft[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -66,6 +67,7 @@ export function ProductForm({
       shelf,
       planId: kind === ProductKind.HOSTING ? planId : "",
       extras: more.extras,
+      byHand: kind === ProductKind.OTHER && byHand,
     });
     setBusy(true);
     setError(undefined);
@@ -133,6 +135,14 @@ export function ProductForm({
           </Link>
           .
         </Notice>
+      )}
+      {kind === ProductKind.OTHER && (
+        <Checkbox
+          label="People do this, and not a program"
+          hint="Such as moving a site by hand. The tax office tells the two apart."
+          checked={byHand}
+          onChange={(e) => setByHand(e.target.checked)}
+        />
       )}
       {kind === ProductKind.EXTRA && <ExtraFields draft={extras} onChange={setExtras} />}
       <TextArea

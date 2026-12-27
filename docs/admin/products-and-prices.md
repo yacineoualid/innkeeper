@@ -2,7 +2,7 @@
 
 What you sell, at which prices, on which terms, and as whom. It is under **Sales** in the console, for a commercial hosting service. If you have customers already and want to begin, press [**Sell from this server**](setup-and-settings.md#sell-from-this-server) in the settings.
 
-**Nobody is billed yet.** Taxes, invoices, payments and the shop come one after the other, as [the plan](../p3-plan.md) has it. What you enter here is what they will use.
+**Nobody is billed yet.** [Taxes](taxes.md) are there; invoices, payments and the shop come one after the other, as [the plan](../p3-plan.md) has it. What you enter here is what they will use.
 
 Owners and staff with the role *Billing* can change all of it. Auditors can read it. System administrators and support do not see prices ([staff and roles](staff-and-roles.md)).
 
@@ -29,7 +29,7 @@ A product is one of three things:
 |---|---|---|
 | **Hosting** | The place for a project with one of your [plans](plans.md) | *Small hosting*, 5 euros a month |
 | **Extra** | More of something for a project that is there | 10 GiB, five mailboxes |
-| **Something else** | Nothing on a server. It is only on the bill | An hour of work, moving a site |
+| **Something else** | Nothing on a server. It is only on the bill. Say whether people do it: that matters for the [tax](taxes.md#who-pays-what) | An hour of work, moving a site |
 
 The kind stays for ever; all else can change. The name will be on the invoice, and the description is for those who buy it.
 

@@ -333,6 +333,9 @@ type Product struct {
 	UpdatedAt *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
 	// How many have it now, at whatever price.
 	Subscriptions uint32 `protobuf:"varint,12,opt,name=subscriptions,proto3" json:"subscriptions,omitempty"`
+	// Of something else: people do it, such as moving a site, and not a program. The tax
+	// office tells the two apart (ADR-0046).
+	ByHand        bool `protobuf:"varint,13,opt,name=by_hand,json=byHand,proto3" json:"by_hand,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -451,6 +454,13 @@ func (x *Product) GetSubscriptions() uint32 {
 	return 0
 }
 
+func (x *Product) GetByHand() bool {
+	if x != nil {
+		return x.ByHand
+	}
+	return false
+}
+
 type ListProductsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -543,7 +553,9 @@ type ProductDetails struct {
 	PlanId string `protobuf:"bytes,4,opt,name=plan_id,json=planId,proto3" json:"plan_id,omitempty"`
 	// For an extra, and only for that: at least one. Not every kind can be more: SSH is
 	// there or not. A change holds for all who have it, at once, as that of a plan does.
-	Extras        []*v1.Limit `protobuf:"bytes,5,rep,name=extras,proto3" json:"extras,omitempty"`
+	Extras []*v1.Limit `protobuf:"bytes,5,rep,name=extras,proto3" json:"extras,omitempty"`
+	// For something else, and only for that: people do it, and not a program.
+	ByHand        bool `protobuf:"varint,6,opt,name=by_hand,json=byHand,proto3" json:"by_hand,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -611,6 +623,13 @@ func (x *ProductDetails) GetExtras() []*v1.Limit {
 		return x.Extras
 	}
 	return nil
+}
+
+func (x *ProductDetails) GetByHand() bool {
+	if x != nil {
+		return x.ByHand
+	}
+	return false
 }
 
 // NewPrice is a price that is to be offered.
@@ -1164,7 +1183,7 @@ const file_innkeeper_sales_v1_products_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x125\n" +
 	"\bended_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\aendedAt\x12*\n" +
-	"\rsubscriptions\x18\b \x01(\rB\x04\xa0\xf4\x18\x01R\rsubscriptions\"\xec\x03\n" +
+	"\rsubscriptions\x18\b \x01(\rB\x04\xa0\xf4\x18\x01R\rsubscriptions\"\x85\x04\n" +
 	"\aProduct\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x123\n" +
 	"\x04kind\x18\x02 \x01(\x0e2\x1f.innkeeper.sales.v1.ProductKindR\x04kind\x12\x12\n" +
@@ -1180,16 +1199,18 @@ const file_innkeeper_sales_v1_products_proto_rawDesc = "" +
 	" \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
 	"\n" +
 	"updated_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12$\n" +
-	"\rsubscriptions\x18\f \x01(\rR\rsubscriptions\"\x15\n" +
+	"\rsubscriptions\x18\f \x01(\rR\rsubscriptions\x12\x17\n" +
+	"\aby_hand\x18\r \x01(\bR\x06byHand\"\x15\n" +
 	"\x13ListProductsRequest\"O\n" +
 	"\x14ListProductsResponse\x127\n" +
-	"\bproducts\x18\x01 \x03(\v2\x1b.innkeeper.sales.v1.ProductR\bproducts\"\xc8\x01\n" +
+	"\bproducts\x18\x01 \x03(\v2\x1b.innkeeper.sales.v1.ProductR\bproducts\"\xe1\x01\n" +
 	"\x0eProductDetails\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12 \n" +
 	"\vdescription\x18\x02 \x01(\tR\vdescription\x12/\n" +
 	"\x05shelf\x18\x03 \x01(\x0e2\x19.innkeeper.sales.v1.ShelfR\x05shelf\x12\x1d\n" +
 	"\aplan_id\x18\x04 \x01(\tB\x04\x98\xf4\x18\fR\x06planId\x120\n" +
-	"\x06extras\x18\x05 \x03(\v2\x18.innkeeper.plan.v1.LimitR\x06extras\"\xc5\x01\n" +
+	"\x06extras\x18\x05 \x03(\v2\x18.innkeeper.plan.v1.LimitR\x06extras\x12\x17\n" +
+	"\aby_hand\x18\x06 \x01(\bR\x06byHand\"\xc5\x01\n" +
 	"\bNewPrice\x122\n" +
 	"\x06period\x18\x01 \x01(\x0e2\x1a.innkeeper.sales.v1.PeriodR\x06period\x121\n" +
 	"\x06amount\x18\x02 \x01(\v2\x19.innkeeper.sales.v1.MoneyR\x06amount\x12/\n" +

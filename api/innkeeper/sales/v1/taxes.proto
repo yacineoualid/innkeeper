@@ -1,0 +1,195 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.sales.v1;
+
+import "google/protobuf/timestamp.proto";
+import "innkeeper/options/v1/options.proto";
+import "innkeeper/sales/v1/money.proto";
+
+// TaxService is about how much tax there is on a sale, whose it is, and why (ADR-0046).
+// FailedPrecondition where nothing is sold, and as long as nobody saved who sells.
+service TaxService {
+  // ReadTaxes returns how the seller stands with the tax office, the rates that the seller
+  // entered, and those that come with Innkeeper.
+  rpc ReadTaxes(ReadTaxesRequest) returns (ReadTaxesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "sales.read";
+  }
+  // SaveTaxes says how the seller stands with the tax office. It holds for what is billed
+  // from then on.
+  rpc SaveTaxes(SaveTaxesRequest) returns (SaveTaxesResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+  }
+  // AddTaxRate enters a rate, which goes before one that comes with Innkeeper. AlreadyExists
+  // if the place has one from the same day on.
+  rpc AddTaxRate(AddTaxRateRequest) returns (AddTaxRateResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+  }
+  // RemoveTaxRate takes a rate back. The one before it holds again, if there is one.
+  rpc RemoveTaxRate(RemoveTaxRateRequest) returns (RemoveTaxRateResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+  }
+  // TryTax says how a sale to somebody would be taxed, and changes nothing.
+  rpc TryTax(TryTaxRequest) returns (TryTaxResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "sales.read";
+  }
+}
+
+// TaxStatus is how the seller stands with the tax office at home.
+enum TaxStatus {
+  // Nobody said so yet. Sales are treated as those of a registered seller.
+  TAX_STATUS_UNSPECIFIED = 0;
+  // The seller charges tax.
+  TAX_STATUS_REGISTERED = 1;
+  // The seller is let off, as small enterprises are in most countries.
+  TAX_STATUS_SMALL = 2;
+  // There is no such tax where the seller is.
+  TAX_STATUS_UNTAXED = 3;
+}
+
+// TaxSettings is how the seller stands with the tax offices.
+message TaxSettings {
+  TaxStatus status = 1;
+  // Consumers in the EU pay the tax of their own country, which the seller pays through the
+  // One-Stop-Shop. Without it, a seller in the EU charges the tax of home.
+  bool one_stop = 2;
+  // Other countries where the seller is registered for tax, by their codes in ISO 3166.
+  // Consumers there pay that country's tax.
+  repeated string elsewhere = 3;
+  // What an invoice without tax says, for small enterprises: up to 300 characters.
+  string note = 4;
+  google.protobuf.Timestamp updated_at = 5;
+}
+
+// TaxRate is a rate of tax for a place, from a day on.
+message TaxRate {
+  // Empty for one that comes with Innkeeper.
+  string id = 1;
+  // ISO 3166-1 alpha-2.
+  string country = 2;
+  // A state or province; empty for the whole country.
+  string region = 3;
+  // What people call the tax, such as "VAT" or "GST".
+  string name = 4;
+  // In hundredths of a percent: 2550 is 25.5%.
+  uint32 rate = 5;
+  // Firms pay it, too.
+  bool firms = 6;
+  // The day from which it holds, at midnight in UTC.
+  google.protobuf.Timestamp holds_from = 7;
+}
+
+message ReadTaxesRequest {}
+
+message ReadTaxesResponse {
+  TaxSettings settings = 1;
+  // Those that the seller entered.
+  repeated TaxRate rates = 2;
+  // The standard rates of Europe that come with this release.
+  repeated TaxRate known = 3;
+  // The seller's country, and whether it is in the EU.
+  string country = 4;
+  bool in_eu = 5;
+  // What small enterprises write on invoices in the seller's country. Empty if Innkeeper
+  // does not know it.
+  string usual_note = 6;
+}
+
+message SaveTaxesRequest {
+  TaxSettings settings = 1;
+}
+
+message SaveTaxesResponse {
+  TaxSettings settings = 1;
+}
+
+message AddTaxRateRequest {
+  // Without an ID.
+  TaxRate rate = 1;
+}
+
+message AddTaxRateResponse {
+  TaxRate rate = 1;
+}
+
+message RemoveTaxRateRequest {
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+}
+
+message RemoveTaxRateResponse {}
+
+// SaleKind is how a sale is taxed.
+enum SaleKind {
+  SALE_KIND_UNSPECIFIED = 0;
+  // Where the seller is.
+  SALE_KIND_HOME = 1;
+  // Where the buyer is, and the seller collects it.
+  SALE_KIND_ABROAD = 2;
+  // Where the buyer is, who pays it to the tax office themselves.
+  SALE_KIND_REVERSE = 3;
+  // Not by the seller's country, as the buyer is elsewhere.
+  SALE_KIND_OUTSIDE = 4;
+  // Not at all, as the seller is a small enterprise.
+  SALE_KIND_EXEMPT = 5;
+  // There is no such tax.
+  SALE_KIND_NONE = 6;
+  // With a rate that the seller entered.
+  SALE_KIND_OWN = 7;
+}
+
+// TaxCaution is something that the seller should know about a sale.
+enum TaxCaution {
+  TAX_CAUTION_UNSPECIFIED = 0;
+  // Consumers there pay their country's tax from the first sale on, and the seller has not
+  // said that they are registered to collect it.
+  TAX_CAUTION_NEEDS_ONE_STOP = 1;
+  // The buyer's country may want the seller to register there.
+  TAX_CAUTION_NEEDS_REGISTRATION = 2;
+  // The firm would pay the tax itself if its number were found good.
+  TAX_CAUTION_NOT_PROVEN = 3;
+  // Nobody said where the buyer is, or which rate holds there.
+  TAX_CAUTION_UNKNOWN = 4;
+  // The buyer is in a region with rules of its own, such as the Canary Islands or Réunion.
+  // Whether the seller owes something there is a question for an adviser.
+  TAX_CAUTION_OWN_RULES = 5;
+}
+
+// Tax is how a sale is taxed.
+message Tax {
+  SaleKind kind = 1;
+  // Whose tax it is. Empty for none.
+  string country = 2;
+  string name = 3;
+  // In hundredths of a percent.
+  uint32 rate = 4;
+  TaxCaution caution = 5 [(innkeeper.options.v1.staff_only) = true];
+}
+
+// TaxedAmount is what a buyer pays. Net and tax are the gross.
+message TaxedAmount {
+  Money net = 1;
+  Money tax = 2;
+  Money gross = 3;
+}
+
+message TryTaxRequest {
+  // Where the buyer is.
+  string country = 1;
+  string region = 2;
+  string postcode = 3;
+  bool firm = 4;
+  // The firm's tax number was found good.
+  bool proven = 5;
+  // People do the work, and not a program.
+  bool by_hand = 6;
+  Money amount = 7;
+  bool tax_included = 8;
+}
+
+message TryTaxResponse {
+  Tax tax = 1;
+  TaxedAmount amount = 2;
+}

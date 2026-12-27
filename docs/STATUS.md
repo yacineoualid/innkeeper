@@ -516,6 +516,10 @@ For the owner besides, whenever it suits:
   - *Settings → Profile → Sell from this server* turns an installation with customers into a commercial one, and back while nobody has a product.
   - The [threat note for sales](security/threat-note-sales.md). The long browser test sells a product, from *Sell from this server* to the end.
 - P3 slice 2, design: [ADR-0046](adr/0046-taxes.md), **taxes**. The owner said on 2026-12-26 to build all slices of P3 with their recommendations taken as decided. The rules were read in the EU's directive and regulation and at the tax offices' own pages, and the rates in the Commission's database.
+- P3 slice 2, second pull request: **the rates, and one function that decides on each sale** ([guide](admin/taxes.md)), with migration 00072 and the `TaxService`.
+  - `internal/tax`: rates in hundredths of a percent, with their days. Those of the EU are written by `make tax-rates` from the Commission's database, and `make check-tax-rates` is part of making a release. A table has a case for each rule, and 20,000 made-up sales have parts that add up.
+  - Console → Sales → **Taxes**: how the host stands, a form to try a sale, and rates of one's own from a day on.
+  - `internal/tax/vies` asks the EU's service whether a VAT number is good. It answers "200 OK" also when it cannot say, so silence is told apart from "no". The next pull request uses it.
 
 ## Next
 
