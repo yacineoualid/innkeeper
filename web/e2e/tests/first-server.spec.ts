@@ -4205,6 +4205,11 @@ test("suspends what is not paid for, lets it go on with the payment, and ends it
     const keep = now.getByLabel("Do not pay back what was billed for the time after it");
     if (await keep.isVisible()) await keep.check();
     await now.getByRole("button", { name: `End ${small} now` }).click();
+    // Something may have ended before, so what they had says nothing.
+    await expect(now).toHaveCount(0);
+    await expect(
+      has.getByRole("button", { name: `End… ${small} (${project})`, exact: true }),
+    ).toHaveCount(0);
     await expect(page.getByText(/^What they had/)).toBeVisible();
   };
   await end();
@@ -4290,7 +4295,7 @@ test("sells hosting to a stranger, who has a site at once, orders more, and with
     buyer.email,
     `Your order ${placed.number} at Ada Hosting GmbH`,
     `From: Ada Hosting GmbH <${relay.sender}>`,
-    "Once at the beginning:",
+    "Price: €6.50 a month, with 19% VAT.",
     "Attachment: Withdrawal-within-14-days.pdf",
   );
 
