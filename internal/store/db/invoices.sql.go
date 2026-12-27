@@ -124,7 +124,7 @@ func (q *Queries) DeleteInvoiceTaxes(ctx context.Context, invoiceID uuid.UUID) e
 
 const getBillingSettings = `-- name: GetBillingSettings :one
 
-SELECT seller_id, due_days, footer, updated_at, language, time_zone, automatic, lead_days, restored_from, leave_early, remind_days, remind_short, copied_at FROM billing_settings WHERE seller_id = $1
+SELECT seller_id, due_days, footer, updated_at, language, time_zone, automatic, lead_days, restored_from, leave_early, remind_days, remind_short, copied_at, late_from, first_letter FROM billing_settings WHERE seller_id = $1
 `
 
 // SPDX-License-Identifier: AGPL-3.0-only
@@ -146,6 +146,8 @@ func (q *Queries) GetBillingSettings(ctx context.Context, sellerID uuid.UUID) (B
 		&i.RemindDays,
 		&i.RemindShort,
 		&i.CopiedAt,
+		&i.LateFrom,
+		&i.FirstLetter,
 	)
 	return i, err
 }
@@ -190,7 +192,7 @@ func (q *Queries) GetInvoice(ctx context.Context, id uuid.UUID) (Invoice, error)
 }
 
 const getInvoiceEmail = `-- name: GetInvoiceEmail :one
-SELECT id, invoice_id, address, asked_at, sent_at, problem FROM invoice_emails WHERE id = $1
+SELECT id, invoice_id, address, asked_at, sent_at, problem, letter FROM invoice_emails WHERE id = $1
 `
 
 func (q *Queries) GetInvoiceEmail(ctx context.Context, id uuid.UUID) (InvoiceEmail, error) {
@@ -203,6 +205,7 @@ func (q *Queries) GetInvoiceEmail(ctx context.Context, id uuid.UUID) (InvoiceEma
 		&i.AskedAt,
 		&i.SentAt,
 		&i.Problem,
+		&i.Letter,
 	)
 	return i, err
 }
@@ -341,17 +344,23 @@ func (q *Queries) InsertInvoice(ctx context.Context, arg InsertInvoiceParams) (I
 }
 
 const insertInvoiceEmail = `-- name: InsertInvoiceEmail :one
-INSERT INTO invoice_emails (invoice_id, address, asked_at) VALUES ($1, $2, $3) RETURNING id
+INSERT INTO invoice_emails (invoice_id, address, letter, asked_at) VALUES ($1, $2, $3, $4) RETURNING id
 `
 
 type InsertInvoiceEmailParams struct {
 	InvoiceID uuid.UUID
 	Address   string
+	Letter    string
 	Now       time.Time
 }
 
 func (q *Queries) InsertInvoiceEmail(ctx context.Context, arg InsertInvoiceEmailParams) (uuid.UUID, error) {
-	row := q.db.QueryRow(ctx, insertInvoiceEmail, arg.InvoiceID, arg.Address, arg.Now)
+	row := q.db.QueryRow(ctx, insertInvoiceEmail,
+		arg.InvoiceID,
+		arg.Address,
+		arg.Letter,
+		arg.Now,
+	)
 	var id uuid.UUID
 	err := row.Scan(&id)
 	return id, err
@@ -543,7 +552,7 @@ func (q *Queries) LatestExchangeRate(ctx context.Context, arg LatestExchangeRate
 }
 
 const listInvoiceEmails = `-- name: ListInvoiceEmails :many
-SELECT id, invoice_id, address, asked_at, sent_at, problem FROM invoice_emails WHERE invoice_id = $1 ORDER BY asked_at DESC, address LIMIT 100
+SELECT id, invoice_id, address, asked_at, sent_at, problem, letter FROM invoice_emails WHERE invoice_id = $1 ORDER BY asked_at DESC, address LIMIT 100
 `
 
 func (q *Queries) ListInvoiceEmails(ctx context.Context, invoiceID uuid.UUID) ([]InvoiceEmail, error) {
@@ -562,6 +571,7 @@ func (q *Queries) ListInvoiceEmails(ctx context.Context, invoiceID uuid.UUID) ([
 			&i.AskedAt,
 			&i.SentAt,
 			&i.Problem,
+			&i.Letter,
 		); err != nil {
 			return nil, err
 		}

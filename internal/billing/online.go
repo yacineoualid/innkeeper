@@ -126,7 +126,7 @@ func (s *Service) ReadPayPage(ctx context.Context, req *billingv1.ReadPayPageReq
 		return nil, s.fail(ctx, "read what a link is for", err)
 	}
 	if l.keep != nil {
-		out, err := s.keeping(ctx, q, *l.keep)
+		out, _, err := s.keeping(ctx, q, *l.keep)
 		if err != nil {
 			return nil, s.fail(ctx, "read whether a way to pay can be kept", err)
 		}
@@ -493,7 +493,7 @@ func (s *Service) after(ctx context.Context, tx pgx.Tx, q *db.Queries, org db.Or
 			return err
 		}
 	}
-	if a.WayID != nil && a.TakenAt == nil {
+	if a.WayID != nil && (a.TakenAt == nil || a.State == string(pay.Moving) && set.State == string(pay.Open)) {
 		return s.took(ctx, tx, q, a, set, now)
 	}
 	return nil
@@ -570,7 +570,7 @@ func (s *Service) FinishPaying(ctx context.Context, req *billingv1.FinishPayingR
 		if err != nil {
 			return nil, s.fail(ctx, "read whether a way to pay is kept", err)
 		}
-		page, err := s.keeping(ctx, q, k)
+		page, _, err := s.keeping(ctx, q, k)
 		if err != nil {
 			return nil, s.fail(ctx, "read whether a way to pay is kept", err)
 		}

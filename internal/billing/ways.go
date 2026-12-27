@@ -18,6 +18,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/auth"
 	"github.com/yacineoualid/innkeeper/internal/billing/paper"
+	"github.com/yacineoualid/innkeeper/internal/billing/unpaid"
 	"github.com/yacineoualid/innkeeper/internal/pay"
 	"github.com/yacineoualid/innkeeper/internal/sales/form"
 	"github.com/yacineoualid/innkeeper/internal/sales/period"
@@ -307,28 +308,29 @@ func (s *Service) wayLetter(ctx context.Context, tx pgx.Tx, q *db.Queries, custo
 	return err
 }
 
-// keeping is the page for keeping a way to pay without a bill.
-func (s *Service) keeping(ctx context.Context, q *db.Queries, l db.KeepLink) (*billingv1.ReadPayPageResponse, error) {
+// keeping is the page for keeping a way to pay without a bill. It returns the bills, too, that
+// are late and that its words name.
+func (s *Service) keeping(ctx context.Context, q *db.Queries, l db.KeepLink) (*billingv1.ReadPayPageResponse, []uuid.UUID, error) {
 	seller, set, err := s.sellerNow(ctx, q, s.now())
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	out := &billingv1.ReadPayPageResponse{Keeping: true, Host: cmp.Or(seller.TradeName, seller.LegalName), Language: set.language, State: billingv1.PayState_PAY_STATE_CLOSED}
 	if b, err := q.GetBuyer(ctx, l.CustomerID); err == nil && b.Buyer.Language != "" {
 		out.Language = b.Buyer.Language
 	} else if err != nil && !store.IsNotFound(err) {
-		return nil, err
+		return nil, nil, err
 	}
 	if l.DoneAt != nil {
 		out.State = billingv1.PayState_PAY_STATE_SETTLED
-		return out, nil
+		return out, nil, nil
 	}
 	p, err := offered(ctx, q, l.CustomerID)
 	if errors.Is(err, errNoGateway) || err == nil && p.ID != l.ServiceID {
-		return out, nil
+		return out, nil, nil
 	}
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	// The sum says nothing here. The currency decides which ways are shown.
 	currency, err := q.CurrencyOfCustomer(ctx, l.CustomerID)
@@ -336,21 +338,31 @@ func (s *Service) keeping(ctx context.Context, q *db.Queries, l db.KeepLink) (*b
 		currency, err = seller.Currency, nil // they have nothing yet
 	}
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	c, err := s.stripe(p.PublicKey, "").Checkout(amount(1_000_000, currency))
 	if err != nil {
-		return out, nil //nolint:nilerr // the service does not take this currency
+		return out, nil, nil //nolint:nilerr // the service does not take this currency
 	}
 	out.State, out.Trial, out.KeepText = billingv1.PayState_PAY_STATE_OPEN, !p.Real, paper.Agreement(out.Language, out.Host)
+	late, err := s.takeable(ctx, q, l.CustomerID)
+	if err != nil {
+		return nil, nil, err
+	}
+	open, named := make([]paper.Open, len(late)), make([]uuid.UUID, len(late))
+	for i, b := range late {
+		named[i] = b.ID
+		open[i] = paper.Open{Number: b.Number, Owed: units(b.Owed, b.Currency)}
+	}
+	out.KeepText += paper.LateToo(out.Language, open)
 	out.Checkout = &billingv1.Checkout{Service: c.Service, Script: c.Script, Key: c.Key, Currency: c.Currency}
-	return out, nil
+	return out, named, nil
 }
 
 // beginKeeping gets it ready that a way is kept without a bill.
 func (s *Service) beginKeeping(ctx context.Context, l db.KeepLink, text string) (string, error) {
 	q := s.store.Queries()
-	page, err := s.keeping(ctx, q, l)
+	page, named, err := s.keeping(ctx, q, l)
 	if err != nil {
 		return "", err
 	}
@@ -380,7 +392,9 @@ func (s *Service) beginKeeping(ctx context.Context, l db.KeepLink, text string) 
 	if err != nil {
 		return "", s.asked(ctx, p, err)
 	}
-	return k.ForBrowser, q.BeginKeepLink(ctx, db.BeginKeepLinkParams{Token: l.Token, SetupID: k.ID, AgreedText: text, Now: s.now(), Ip: peer(ctx)})
+	return k.ForBrowser, q.BeginKeepLink(ctx, db.BeginKeepLinkParams{
+		Token: l.Token, SetupID: k.ID, AgreedText: text, Now: s.now(), Ip: peer(ctx), LateBills: named,
+	})
 }
 
 // finishKeeping asks the service whether a way is kept now, and writes it down.
@@ -405,7 +419,8 @@ func (s *Service) finishKeeping(ctx context.Context, l db.KeepLink) error {
 		return nil
 	}
 	now := s.now()
-	return s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
+	var named []uuid.UUID
+	err = s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
 		org, err := lock(ctx, q, l.CustomerID)
 		if err != nil {
 			return err
@@ -414,11 +429,29 @@ func (s *Service) finishKeeping(ctx context.Context, l db.KeepLink) error {
 		if err != nil || l.DoneAt != nil || l.AgreedAt == nil {
 			return err // somebody else was here
 		}
+		named = l.LateBills
 		if err := s.keep(ctx, tx, q, org, p.ID, *k.Way, agreed{l.AgreedText, *l.AgreedAt, l.AgreedIp}, now); err != nil {
 			return err
 		}
 		return q.FinishKeepLink(ctx, db.FinishKeepLinkParams{Token: l.Token, Now: now})
 	})
+	if err != nil || len(named) == 0 {
+		return err
+	}
+	// The way is kept. What goes wrong from here is about the bills, and they hear of that.
+	if err := s.takeLate(ctx, l.CustomerID, named); err != nil {
+		s.log.ErrorContext(ctx, "take what is late with a new way to pay", "customer", l.CustomerID, "error", err)
+	}
+	return nil
+}
+
+// tryAgain returns the day on which money is taken once more, after a bank refused. False for
+// no more: a way that is refused for good is not tried again, and neither is a direct debit.
+func (set settings) tryAgain(t db.TriesOfRow) (time.Time, bool) {
+	if t.Result != string(pay.Again) || t.Kind != "card" && t.Kind != "link" {
+		return time.Time{}, false
+	}
+	return unpaid.Again(period.DayIn(set.place, t.FirstAt), int(t.Tries))
 }
 
 // takes says whether a bill will be paid by itself, on which day and with what.
@@ -433,10 +466,17 @@ func takes(ctx context.Context, q *db.Queries, i db.Invoice, owed int64, set set
 	if err != nil {
 		return nil, nil, err
 	}
-	if tried, err := q.TriedWith(ctx, db.TriedWithParams{InvoiceID: i.ID, WayID: w.ID}); err != nil || tried {
+	on := *i.DueOn
+	tried, err := q.TriesOf(ctx, []uuid.UUID{i.ID})
+	if err != nil {
 		return nil, nil, err
 	}
-	on := *i.DueOn
+	if len(tried) > 0 {
+		var more bool
+		if on, more = set.tryAgain(tried[0]); !more {
+			return nil, nil, nil
+		}
+	}
 	if on.Before(today) {
 		on = today
 	}
@@ -589,12 +629,17 @@ func (s *Service) takeDue(ctx context.Context) error {
 		return err
 	}
 	var failed []error
-	if zone := period.Zone(set.zone, seller.Country); set.automatic && now.In(zone).Hour() >= takeFrom {
-		bills, err := q.BillsToTake(ctx, db.BillsToTakeParams{ServiceID: r.PaymentService.ID, Today: dayOf(set, seller, now)})
+	if today := dayOf(set, seller, now); set.automatic && now.In(set.place).Hour() >= takeFrom {
+		bills, err := q.BillsToTake(ctx, db.BillsToTakeParams{ServiceID: r.PaymentService.ID, Today: today})
 		if err != nil {
 			return err
 		}
 		for _, b := range bills {
+			if b.Tries > 0 {
+				if on, more := unpaid.Again(period.DayIn(set.place, b.FirstAt), int(b.Tries)); !more || on.After(today) {
+					continue
+				}
+			}
 			var known *connect.Error
 			if _, err := s.take(ctx, b.CustomerID, b.ID, false); err != nil && !errors.Is(err, errBusy) && !errors.As(err, &known) {
 				failed = append(failed, err)
@@ -636,6 +681,27 @@ func (s *Service) took(ctx context.Context, tx pgx.Tx, q *db.Queries, a db.Payme
 		return nil // on its way, or over
 	}
 	if l.Next != "" {
+		seller, rules, err := s.sellerNow(ctx, q, now)
+		if err != nil {
+			return err
+		}
+		tried, err := q.TriesOf(ctx, []uuid.UUID{i.ID})
+		if err != nil {
+			return err
+		}
+		if len(tried) > 0 && rules.automatic {
+			if on, more := rules.tryAgain(tried[0]); more {
+				l.Again = &on
+			}
+			// They heard of the first refusal. The next ones are in the letters about late
+			// bills, unless there is something new to say.
+			if tried[0].Tries > 1 && l.Next == string(pay.Again) && (l.Again != nil || rules.lateFrom != nil) {
+				return nil
+			}
+		}
+		if err := q.ToldAbout(ctx, db.ToldAboutParams{InvoiceID: i.ID, Today: dayOf(rules, seller, now)}); err != nil {
+			return err
+		}
 		token, err := q.GetPayLink(ctx, i.ID)
 		if err != nil {
 			return err

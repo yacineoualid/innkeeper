@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { type Invoice, InvoiceKind, InvoiceState, MovementKind } from "@innkeeper/api";
+import { type Invoice, InvoiceKind, InvoiceState, LateStep, MovementKind } from "@innkeeper/api";
 import type { Tone } from "@innkeeper/ui";
 import { formatDate } from "./format.ts";
 import { moneyText } from "./money.ts";
@@ -60,6 +60,21 @@ export const dayOf = (text: string) => (text ? new Date(`${text}T00:00:00Z`) : u
 
 /** A day for a date field. */
 export const dayText = (date: Date) => date.toISOString().slice(0, 10);
+
+/** How many days ago a day was that is kept at midnight in UTC, for somebody here. */
+export function daysSince(day: Date, now = new Date()): number {
+  const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  return Math.max(0, Math.round((today - day.getTime()) / 86_400_000));
+}
+
+/** A letter about a bill that is not paid in time (ADR-0050), such as "second letter". */
+export const letterName = (step: LateStep): string =>
+  ({
+    [LateStep.UNSPECIFIED]: "",
+    [LateStep.FIRST_LETTER]: "first letter",
+    [LateStep.SECOND_LETTER]: "second letter",
+    [LateStep.LAST_LETTER]: "last letter",
+  })[step];
 
 /** The languages that bills and the emails with them come in. */
 export const paperLanguages = [

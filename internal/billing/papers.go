@@ -69,15 +69,16 @@ func (s *Service) makePaper(ctx context.Context, tx pgx.Tx, q *db.Queries, id uu
 	}
 	hash := sha256.Sum256(file)
 	// Nothing is wrong if nobody can be written to: the staff see it on the bill's page.
-	if err := s.send(ctx, tx, q, i, now); err != nil && !errors.Is(err, errNoRelay) && !errors.Is(err, errNobody) {
+	if err := s.send(ctx, tx, q, i, "", now); err != nil && !errors.Is(err, errNoRelay) && !errors.Is(err, errNobody) {
 		return "", err
 	}
 	return hex.EncodeToString(hash[:]), nil
 }
 
 // send has a paper sent to the customer once tx commits: to the address in their billing
-// details, or to their owners.
-func (s *Service) send(ctx context.Context, tx pgx.Tx, q *db.Queries, i db.Invoice, now time.Time) error {
+// details, or to their owners. letter says which one about a bill that is late it goes with;
+// empty for the one that brings the paper.
+func (s *Service) send(ctx context.Context, tx pgx.Tx, q *db.Queries, i db.Invoice, letter string, now time.Time) error {
 	if ok, err := s.cfg.Emails(ctx, q); err != nil {
 		return err
 	} else if !ok {
@@ -107,7 +108,7 @@ func (s *Service) send(ctx context.Context, tx pgx.Tx, q *db.Queries, i db.Invoi
 		return errNobody
 	}
 	for _, address := range to {
-		id, err := q.InsertInvoiceEmail(ctx, db.InsertInvoiceEmailParams{InvoiceID: i.ID, Address: address, Now: now})
+		id, err := q.InsertInvoiceEmail(ctx, db.InsertInvoiceEmailParams{InvoiceID: i.ID, Address: address, Letter: letter, Now: now})
 		if err != nil {
 			return err
 		}
@@ -146,7 +147,7 @@ func (s *Service) SendInvoice(ctx context.Context, req *billingv1.SendInvoiceReq
 		if len(was) > 0 && now.Sub(was[0].AskedAt) < sendAgainAfter {
 			return errJustSent
 		}
-		return s.send(ctx, tx, q, i, now)
+		return s.send(ctx, tx, q, i, "", now)
 	})
 	if err != nil {
 		return nil, s.fail(ctx, "send a bill", err)
@@ -176,6 +177,11 @@ func (s *Service) deliver(ctx context.Context, e jobs.Event) error {
 	if err != nil {
 		return err
 	}
+	if row.Letter != "" {
+		if needed, err := s.letterNeeded(ctx, q, row); err != nil || !needed {
+			return err
+		}
+	}
 	d, err := s.readDetails(ctx, q, nil, row.InvoiceID, true, s.now())
 	if err != nil {
 		return err
@@ -194,6 +200,9 @@ func (s *Service) deliver(ctx context.Context, e jobs.Event) error {
 		all = s.cfg.PublicURL + "/panel/bills"
 	}
 	m.Subject, m.Text = paper.Paper{Details: d}.Email(all)
+	if row.Letter != "" {
+		m.Subject, m.Text = paper.Paper{Details: d}.Late(letterSteps[row.Letter])
+	}
 	err = s.cfg.Send(ctx, m)
 	set := db.SetInvoiceEmailParams{ID: id}
 	var why *mailer.Error
@@ -209,6 +218,11 @@ func (s *Service) deliver(ctx context.Context, e jobs.Event) error {
 	// The email is on its way, or not, whatever happens here.
 	if saved := q.SetInvoiceEmail(context.WithoutCancel(ctx), set); saved != nil {
 		s.log.ErrorContext(ctx, "write down what became of a bill's email", "error", saved)
+	}
+	if err == nil && row.Letter != "" {
+		if saved := s.letterSent(context.WithoutCancel(ctx), row); saved != nil {
+			s.log.ErrorContext(ctx, "write down that a letter about a late bill went out", "error", saved)
+		}
 	}
 	return err
 }
@@ -273,7 +287,7 @@ func (s *Service) ReadAnyPaper(ctx context.Context, req *billingv1.ReadAnyPaperR
 func emailMessages(rows []db.InvoiceEmail) []*billingv1.InvoiceEmail {
 	out := make([]*billingv1.InvoiceEmail, len(rows))
 	for i, r := range rows {
-		out[i] = &billingv1.InvoiceEmail{Address: r.Address, AskedAt: timestamppb.New(r.AskedAt), Problem: r.Problem}
+		out[i] = &billingv1.InvoiceEmail{Address: r.Address, AskedAt: timestamppb.New(r.AskedAt), Problem: r.Problem, Letter: letterSteps[r.Letter]}
 		if r.SentAt != nil {
 			out[i].SentAt = timestamppb.New(*r.SentAt)
 		}

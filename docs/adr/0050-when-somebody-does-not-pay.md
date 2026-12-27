@@ -55,12 +55,14 @@ A lawyer should read the usual days and words before `v0.3.0`, with the others o
 
 2. **A letter comes before each step, and the steps count from it.** Nobody is suspended before 7 days at least have passed since a letter that said the day, whatever the host sets. If a letter could not go out, or Innkeeper was off for a week, the days begin later. A step is never skipped to catch up.
 3. **It is off until the host turns it on** (Q1). The page says before that who would get a letter now. For what was late already, the days begin on that day.
-4. **Before it is too late:** if the card that is kept ends before the next bill is due, the customer hears of it with that bill, and once more two weeks ahead if it is for a year.
+4. **Before it is too late:** if the card that is kept ends before the next bill is due, the customer hears of it with that bill, which comes two weeks ahead.
 
 ### Trying again
 
 5. **What the bank answers decides.** If trying again can help, it is tried 3, 7 and 12 days later, and no more. If the bank says that it will never work, or wants to see the customer, it is not tried again. If the customer adds another way to pay, that one is used at once.
 6. **A direct debit is not sent in again by itself.** The customer gets the link.
+
+   Refined while building it: whoever enters another card on the page for that agrees to a sentence that names the late bills and their sums, and only then are they taken from it. Trying again goes with bills that are paid by themselves, also if letters are off.
 7. **The customer hears of the first refusal at once**, as today, and of the next ones with the letters above. Nobody gets two emails on one day about one bill.
 
 ### Suspended

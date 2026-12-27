@@ -8,6 +8,7 @@ import {
   type InvoiceLine,
   InvoiceService,
   InvoiceState,
+  LateStep,
   type Money,
   type Party,
   PaymentService,
@@ -15,9 +16,9 @@ import {
 import { Badge, Button, Card, Checkbox, Field, Notice, TextArea } from "@innkeeper/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, type ReactNode, useState } from "react";
-import { owedText, paperName, stateOf } from "../../lib/billing.ts";
+import { letterName, owedText, paperName, stateOf } from "../../lib/billing.ts";
 import { errorMessage } from "../../lib/errors.ts";
-import { formatDate, formatTime } from "../../lib/format.ts";
+import { formatDate, formatTime, sentence } from "../../lib/format.ts";
 import { decimalText, moneyText, parseAmount } from "../../lib/money.ts";
 import { countryName, lineRate, onTop, rateText, taxText } from "../../lib/taxes.ts";
 import { DraftForm } from "./DraftForm.tsx";
@@ -300,6 +301,11 @@ function Emails({
           <ul aria-label="Emails" className="flex flex-col gap-1">
             {d.emails.map((e) => (
               <li key={`${e.address} ${e.askedAt?.seconds}`} className="break-words">
+                {e.letter !== LateStep.UNSPECIFIED && (
+                  <span className="text-fg-muted">
+                    {sentence(letterName(e.letter)).slice(0, -1)} about it being late:{" "}
+                  </span>
+                )}
                 {e.address}
                 {e.sentAt ? `, ${formatTime(e.sentAt)}` : ", on its way"}
                 {e.problem && <span className="text-danger-fg">: {e.problem}</span>}

@@ -19,7 +19,7 @@ type takenWords struct {
 	keptSubject, kept, keptEnd                   string
 	paidSubject, paid                            string
 	refusedSubject, refused, see, another, again string
-	will                                         string
+	retry, will, nothing                         string
 }
 
 var takenIn = map[string]takenWords{
@@ -33,7 +33,8 @@ var takenIn = map[string]takenWords{
 		see:     "It wants to see you before it pays. That takes a minute, here: %s",
 		another: "It does not pay with it any more. Please pay in another way, and choose there that it is kept for the next invoices: %s",
 		again:   "One reason can be that there was not enough money. You can pay the invoice here, also in another way: %s",
-		will:    "%s will be taken from your %s on %s. You need not do anything.",
+		retry:   "If it is not paid by then, we will try once more on %s.",
+		will:    "%s will be taken from your %s on %s.", nothing: "You need not do anything.",
 	},
 	"de": { //nolint:gosec // words, and no credentials
 		card: "%s-Karte mit den Endziffern %s", account: "Bankkonto mit den Endziffern %s", other: "%s", wallet: "%s-Konto",
@@ -45,7 +46,8 @@ var takenIn = map[string]takenWords{
 		see:     "Sie möchte vorher eine Bestätigung von Ihnen. Das dauert eine Minute, hier: %s",
 		another: "Sie zahlt damit nicht mehr. Bitte bezahlen Sie auf einem anderen Weg, und wählen Sie dort, dass er für die nächsten Rechnungen gespeichert wird: %s",
 		again:   "Ein Grund kann sein, dass nicht genug Geld da war. Sie können die Rechnung hier bezahlen, auch auf einem anderen Weg: %s",
-		will:    "%s werden am %s eingezogen: %s. Sie müssen nichts tun.",
+		retry:   "Wenn sie bis dahin nicht bezahlt ist, versuchen wir es am %s noch einmal.",
+		will:    "%s werden am %s eingezogen: %s.", nothing: "Sie müssen nichts tun.",
 	},
 }
 
@@ -100,6 +102,8 @@ type TakenLetter struct {
 	Sum    *salesv1.Money
 	// Next is empty if it worked, and otherwise what helps: "see", "another" or "again".
 	Next string
+	// Again is the day on which it is tried once more. Nil for not at all.
+	Again *time.Time
 	// Link is where they pay, or change the way, and Host who writes.
 	Link, Host string
 }
@@ -122,16 +126,24 @@ func (t TakenLetter) Letter() (subject, text string) {
 		subject = fmt.Sprintf(w.refusedSubject, t.Number)
 		next := map[string]string{"see": w.see, "another": w.another}[t.Next]
 		b.WriteString(fmt.Sprintf(w.refused, l.money(t.Sum), t.Number, way) + "\n\n" + fmt.Sprintf(cmp.Or(next, w.again), t.Link) + "\n")
+		if t.Again != nil {
+			b.WriteString("\n" + fmt.Sprintf(w.retry, l.on(*t.Again)) + "\n")
+		}
 	}
 	b.WriteString("\n" + t.Host + "\n")
 	return strings.ReplaceAll(subject, "\u00A0", " "), strings.ReplaceAll(b.String(), "\u00A0", " ")
 }
 
-// willTake says in a bill's email that nobody has to do anything.
-func willTake(language string, sum *salesv1.Money, way *billingv1.Way, on time.Time) string {
+// willTake says in a bill's email that nobody has to do anything, or that the card ends before
+// that day. all is where they can enter another one.
+func willTake(language string, sum *salesv1.Money, way *billingv1.Way, on time.Time, all string) string {
 	w, l := takenFor(language), wordsIn(language)
-	if language == "de" {
-		return fmt.Sprintf(w.will, l.money(sum), l.on(on), WayName(language, way))
+	after := w.nothing
+	if endsBefore(way, on) && all != "" {
+		after = fmt.Sprintf(lateFor(language).cardEnds, all)
 	}
-	return fmt.Sprintf(w.will, l.money(sum), WayName(language, way), l.on(on))
+	if language == "de" {
+		return fmt.Sprintf(w.will, l.money(sum), l.on(on), WayName(language, way)) + " " + after
+	}
+	return fmt.Sprintf(w.will, l.money(sum), WayName(language, way), l.on(on)) + " " + after
 }

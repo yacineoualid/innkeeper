@@ -47,7 +47,7 @@ A customer can have one way to pay kept: with a tick while they pay a bill, or i
 - **The bill says so before.** Its email names the way to pay and the day, in place of your bank account.
 - **It is their choice.** Nobody sets the tick for them. Innkeeper keeps the words that they agreed to, when and from which address. A bank may ask for it if somebody says that they never agreed. It is deleted 14 months after they stopped.
 - **What they order themselves is paid at once**, such as a bigger plan. The page says so.
-- **Bills that were due before they agreed** are not taken. They pay those with one click.
+- **Bills that were late before they agreed** are taken at once if they enter it on a page of its own: that says which ones, and they agree to it. If they keep it while they pay a bill, they pay the others with one click.
 - **They change or stop it at any time** in the panel. You can stop it for them on their page in the console, or make a link on which they choose another one. Stripe forgets the old one.
 
 Stripe has the number of the card. Innkeeper has Stripe's name for it, the last four digits, and when it ends. If a bank sends a new card, Stripe often hears of it, and the next bills are paid with the new one.
@@ -64,7 +64,7 @@ The customer gets an email at once, with a link to pay the bill:
 | The card was stolen, has ended, or may not be used any more | Pay in another way, and have that one kept |
 | Something else, such as that there is no money | Pay it here, also in another way |
 
-Innkeeper does not try again by itself yet. Look at *Sales → Bills* for those that are overdue.
+If it can help, a card is [tried again](late-bills.md#when-a-card-is-tried-again), three times at most. Who has not paid is under *Sales → Not paid*, where you can also have [letters](late-bills.md) sent.
 
 ## How Innkeeper hears of a payment
 

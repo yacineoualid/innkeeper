@@ -462,7 +462,7 @@ func (p Paper) Email(all string) (subject, text string) {
 		if rows := w.transfer(d); i.GetOwed().GetUnits() == 0 {
 			b.WriteString(w.covered + "\n")
 		} else if d.GetTakenOn() != nil {
-			b.WriteString(willTake(i.GetLanguage(), i.GetOwed(), d.GetWay(), d.GetTakenOn().AsTime()) + "\n")
+			b.WriteString(willTake(i.GetLanguage(), i.GetOwed(), d.GetWay(), d.GetTakenOn().AsTime(), all) + "\n")
 		} else if len(rows) > 0 {
 			fmt.Fprintf(&b, w.pay+"\n\n", w.money(i.GetOwed()), w.on(i.GetDueOn().AsTime()))
 			for _, r := range rows {

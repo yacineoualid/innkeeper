@@ -262,14 +262,20 @@ func TestOldBillsAreNotTaken(t *testing.T) {
 	h, old, _ := online(t)
 	h.automatic(14)
 	h.now = h.now.AddDate(0, 0, 30) // it is long overdue
-	h.keeps(h.anna, goodCard)
+	// They keep a card while they pay another bill. Nobody asked them about the old one.
+	another := h.due(h.anna, 500)
+	token := h.token(h.anna, another)
+	_, err := h.s.StartPaying(h.stranger(), &billingv1.StartPayingRequest{Token: token, Owed: units(500, "EUR"), Keep: true, KeepText: h.page(token).GetKeepText()})
+	h.ok("begin to pay", err)
+	h.ok("pay", h.stripe.Pay(h.payment(), goodCard, true))
+	h.finish(token)
 	h.takeAll()
 	if h.owes(h.anna) != 1190 || h.read(h.anna, old.GetInvoice().GetId()).GetTakenOn() != nil {
 		t.Error("a bill was taken that was due before they agreed")
 	}
 	// Without bills that come by themselves, nothing is taken by itself.
 	h.due(h.anna, 700)
-	_, err := h.s.SetAutomaticBilling(h.ctx, &billingv1.SetAutomaticBillingRequest{LeadDays: 14})
+	_, err = h.s.SetAutomaticBilling(h.ctx, &billingv1.SetAutomaticBillingRequest{LeadDays: 14})
 	h.ok("turn it off", err)
 	h.now = h.now.AddDate(0, 0, 30)
 	h.takeAll()
@@ -280,7 +286,7 @@ func TestOldBillsAreNotTaken(t *testing.T) {
 	h.automatic(14)
 	bill := h.due(h.anna, 300)
 	h.now = time.Date(2027, 4, 1, 9, 0, 0, 0, time.UTC)
-	token := h.token(h.anna, bill)
+	token = h.token(h.anna, bill)
 	_, err = h.start(token, 300)
 	h.ok("begin to pay", err)
 	first := h.payment()

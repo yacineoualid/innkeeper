@@ -5,6 +5,7 @@ syntax = "proto3";
 package innkeeper.billing.v1;
 
 import "google/protobuf/timestamp.proto";
+import "innkeeper/billing/v1/late.proto";
 import "innkeeper/billing/v1/ways.proto";
 import "innkeeper/options/v1/options.proto";
 import "innkeeper/sales/v1/money.proto";
@@ -276,6 +277,8 @@ message InvoiceEmail {
   google.protobuf.Timestamp sent_at = 3;
   // Why it was not sent yet, for people. Empty if nothing went wrong.
   string problem = 4;
+  // Which letter about a bill that is late it is. Unset for the one that brings the bill.
+  LateStep letter = 5;
 }
 
 // PaperFormat is what kind of a file one wants.

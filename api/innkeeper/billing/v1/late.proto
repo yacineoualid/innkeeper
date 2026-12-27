@@ -1,0 +1,157 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.billing.v1;
+
+import "google/protobuf/timestamp.proto";
+import "innkeeper/options/v1/options.proto";
+import "innkeeper/sales/v1/money.proto";
+
+// LateService has the bills that are not paid in time, and what follows (ADR-0050). Days are
+// at midnight in UTC, whatever the time zone of the seller is.
+service LateService {
+  // ListLate returns the bills that are late, with what was done about each and what comes
+  // next. If letters are off, it says what would come if they were turned on today.
+  rpc ListLate(ListLateRequest) returns (ListLateResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "sales.read";
+  }
+  // SaveLateRules says after how many days which letter goes out, or turns them off.
+  rpc SaveLateRules(SaveLateRulesRequest) returns (SaveLateRulesResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+  }
+  // GiveMoreTime lets a customer pay a bill later. Until that day nothing happens, and then it
+  // begins anew.
+  rpc GiveMoreTime(GiveMoreTimeRequest) returns (GiveMoreTimeResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+  }
+  // RemindNow sends the next letter today. FailedPrecondition if one went out today, or if
+  // nobody can be written to.
+  rpc RemindNow(RemindNowRequest) returns (RemindNowResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+  }
+  // LeaveOut has nothing happen to a customer whose bills are late, or takes that back.
+  rpc LeaveOut(LeaveOutRequest) returns (LeaveOutResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+  }
+}
+
+// LateStep is what happens to a bill that is late.
+enum LateStep {
+  // Nothing more happens by itself.
+  LATE_STEP_UNSPECIFIED = 0;
+  LATE_STEP_FIRST_LETTER = 1;
+  LATE_STEP_SECOND_LETTER = 2;
+  LATE_STEP_LAST_LETTER = 3;
+}
+
+// LateWait is why nothing happens for now.
+enum LateWait {
+  LATE_WAIT_UNSPECIFIED = 0;
+  // The money is on its way.
+  LATE_WAIT_MOVING = 1;
+  // The customer has their bank look at a payment for it.
+  LATE_WAIT_DISPUTED = 2;
+  // The staff gave more time.
+  LATE_WAIT_MORE_TIME = 3;
+  // The staff leave the customer out.
+  LATE_WAIT_LEFT_OUT = 4;
+}
+
+// LateRules are the days.
+message LateRules {
+  // Letters go out.
+  bool on = 1;
+  // How many days after a bill was due the first letter goes out, 1 to 60.
+  uint32 first_letter_days = 2;
+  // Bills that were due before this day count from it. Unset if letters are off.
+  google.protobuf.Timestamp since = 3;
+}
+
+// LateLetter is one that went out.
+message LateLetter {
+  LateStep letter = 1;
+  google.protobuf.Timestamp sent_on = 2;
+}
+
+// LateBill is a bill that is not paid in time.
+message LateBill {
+  string customer_id = 1;
+  string customer_name = 2;
+  string invoice_id = 3;
+  string number = 4;
+  innkeeper.sales.v1.Money owed = 5;
+  google.protobuf.Timestamp due_on = 6;
+  repeated LateLetter letters = 7;
+  // What comes next, and when: today if it is due.
+  LateStep next = 8;
+  google.protobuf.Timestamp next_on = 9;
+  LateWait wait = 10;
+  // Until when the staff gave more time, and why.
+  google.protobuf.Timestamp more_until = 11;
+  string more_why = 12;
+  // How often Innkeeper tried to take it by itself, what the service said last, and when it
+  // tries again. Unset for no more.
+  uint32 tries = 13;
+  string refusal = 14;
+  google.protobuf.Timestamp try_on = 15;
+  // Why the last letter did not go out, for people. Empty if it did.
+  string problem = 16;
+}
+
+// LeftOut is a customer to whom nothing happens.
+message LeftOut {
+  string customer_id = 1;
+  string customer_name = 2;
+  string why = 3;
+  google.protobuf.Timestamp at = 4;
+}
+
+message ListLateRequest {
+  // Empty for all customers.
+  string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+}
+
+message ListLateResponse {
+  LateRules rules = 1;
+  // Those that are late the longest first, up to 500.
+  repeated LateBill bills = 2;
+  bool more = 3;
+  repeated LeftOut left_out = 4;
+  // Emails can be sent. Without them, nobody hears of anything.
+  bool emails = 5;
+}
+
+message SaveLateRulesRequest {
+  // What it says about since is not read.
+  LateRules rules = 1;
+}
+
+message SaveLateRulesResponse {}
+
+message GiveMoreTimeRequest {
+  string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  string invoice_id = 2 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  // The last day on which they can pay it. Unset to take it back.
+  google.protobuf.Timestamp until = 3;
+  // For the staff, up to 300 characters.
+  string why = 4;
+}
+
+message GiveMoreTimeResponse {}
+
+message RemindNowRequest {
+  string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  string invoice_id = 2 [(innkeeper.options.v1.names) = NAMES_STAFF];
+}
+
+message RemindNowResponse {}
+
+message LeaveOutRequest {
+  string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  // Why, for the staff, up to 300 characters. Empty to take it back.
+  string why = 2;
+}
+
+message LeaveOutResponse {}

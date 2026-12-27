@@ -291,6 +291,9 @@ func (s *Service) Run(ctx context.Context) {
 		if err := s.takeDue(ctx); err != nil && ctx.Err() == nil {
 			s.log.ErrorContext(ctx, "take what is due", "error", err)
 		}
+		if err := s.remindLate(ctx); err != nil && ctx.Err() == nil {
+			s.log.ErrorContext(ctx, "write about what is late", "error", err)
+		}
 	}
 }
 

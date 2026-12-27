@@ -277,10 +277,10 @@ func TestRebuildOnTheSameServer(t *testing.T) {
 		t.Error("bills were held where there are none")
 	}
 	h.exec(`WITH s AS (INSERT INTO sellers (legal_name, address_lines, city, country, currency, created_at, updated_at) VALUES ('Ada', '{A street}', 'Berlin', 'DE', 'EUR', now(), now()) RETURNING id)
-		INSERT INTO billing_settings (seller_id, due_days, footer, automatic, updated_at) SELECT id, 14, '', true, now() FROM s`)
+		INSERT INTO billing_settings (seller_id, due_days, footer, automatic, late_from, updated_at) SELECT id, 14, '', true, '2026-01-01', now() FROM s`)
 	again, err := h.rebuild(r)
-	if n := h.count("billing_settings WHERE automatic OR restored_from IS NULL OR copied_at IS NULL"); err == nil && (!again.BillingHeld || n != 0) {
-		t.Error("bills go on by themselves")
+	if n := h.count("billing_settings WHERE automatic OR late_from IS NOT NULL OR restored_from IS NULL OR copied_at IS NULL"); err == nil && (!again.BillingHeld || n != 0) {
+		t.Error("bills or letters go on by themselves")
 	}
 	if n, nerr := h.st.Queries().GetNode(bg, h.node); err != nil || nerr != nil || again.Key != nil || again.Certificate != nil || n.CertSerial != pki.Serial(got.Certificate) {
 		t.Errorf("its certificate was replaced: %+v, %v, %v", n, err, nerr)
