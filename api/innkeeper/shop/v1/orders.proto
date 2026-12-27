@@ -4,12 +4,26 @@ syntax = "proto3";
 
 package innkeeper.shop.v1;
 
+import "google/protobuf/timestamp.proto";
 import "innkeeper/options/v1/options.proto";
+import "innkeeper/sales/v1/money.proto";
+import "innkeeper/shop/v1/shop.proto";
 
 // OrderService is the staff's part of the shop (ADR-0051).
 service OrderService {
   // ReadShop returns what the shop needs, and what of it is there.
   rpc ReadShop(ReadShopRequest) returns (ReadShopResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "sales.read";
+  }
+  // SetShop opens the shop or closes it. FailedPrecondition if something is missing that
+  // nobody can do without. Closing it changes nothing for those who ordered.
+  rpc SetShop(SetShopRequest) returns (SetShopResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+  }
+  // ListOrders returns what people ordered, the newest first. Orders that nobody paid are gone
+  // after a week.
+  rpc ListOrders(ListOrdersRequest) returns (ListOrdersResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "sales.read";
   }
@@ -22,6 +36,56 @@ message ReadShopResponse {
   repeated Need needs = 1;
   // All is there that nobody can do without.
   bool ready = 2;
+  ShopSettings settings = 3;
+  // Where the shop is.
+  string url = 4;
+}
+
+message ShopSettings {
+  // Everybody can order. If not, the staff can, to try it out.
+  bool open = 1;
+  // An order that is paid by direct debit is accepted once the money is there, which takes
+  // about a week. If not, it is as soon as the debit is on its way.
+  bool wait_for_debits = 2;
+}
+
+message SetShopRequest {
+  ShopSettings settings = 1;
+}
+
+message SetShopResponse {
+  ShopSettings settings = 1;
+}
+
+message ListOrdersRequest {}
+
+message ListOrdersResponse {
+  // Up to 200.
+  repeated Order orders = 1;
+}
+
+// Order is one for the staff.
+message Order {
+  string id = 1;
+  string number = 2;
+  OrderState state = 3;
+  string product_name = 4;
+  // Who ordered, as far as it is still known.
+  string name = 5;
+  // The customer that came of it. Empty as long as there is none.
+  string customer_id = 6;
+  string invoice_id = 7;
+  string invoice_number = 8;
+  innkeeper.sales.v1.Money gross = 9;
+  string voucher = 10;
+  bool transfer = 11;
+  // Without real money, by the staff.
+  bool trial = 12;
+  // Why the last try to pay failed, in the service's words, and what does not fit.
+  string refusal = 13;
+  string problem = 14;
+  google.protobuf.Timestamp created_at = 15;
+  google.protobuf.Timestamp accepted_at = 16;
 }
 
 // NeedKind is something that a shop needs.
@@ -49,7 +113,7 @@ enum NeedKind {
   NEED_KIND_DATA = 13;
   // Products on sale and texts in every language of the shop.
   NEED_KIND_LANGUAGES = 14;
-  // Bills that come by themselves.
+  // Bills that come by themselves: that is what an order says.
   NEED_KIND_RENEWALS = 15;
   // A place for backups.
   NEED_KIND_BACKUPS = 16;

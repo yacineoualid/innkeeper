@@ -915,6 +915,45 @@ type NoticeChoice struct {
 	Wanted         bool
 }
 
+type Order struct {
+	ID             uuid.UUID
+	Number         string
+	Token          string
+	State          string
+	Problem        string
+	CustomerID     uuid.UUID
+	InvoiceID      uuid.UUID
+	AttemptID      uuid.UUID
+	SubscriptionID *uuid.UUID
+	ProductID      uuid.UUID
+	PriceID        uuid.UUID
+	VoucherID      *uuid.UUID
+	Buyer          []byte
+	Language       string
+	Currency       string
+	Gross          int64
+	Facts          []string
+	Agreed         []byte
+	Ip             *netip.Addr
+	ServiceID      *uuid.UUID
+	Real           bool
+	PayerID        *string
+	PaymentID      *string
+	KeepText       string
+	Refusal        string
+	CreatedAt      time.Time
+	LookedAt       time.Time
+	AcceptedAt     *time.Time
+	EndedAt        *time.Time
+	ConfirmedAt    *time.Time
+}
+
+type OrderText struct {
+	OrderID   uuid.UUID
+	VersionID uuid.UUID
+	Agreed    bool
+}
+
 type Organization struct {
 	ID            uuid.UUID
 	Name          string
@@ -1287,6 +1326,13 @@ type SetupToken struct {
 	CreatedAt time.Time
 	ExpiresAt time.Time
 	UsedAt    *time.Time
+}
+
+type ShopSetting struct {
+	SellerID      uuid.UUID
+	Open          bool
+	WaitForDebits bool
+	UpdatedAt     time.Time
 }
 
 type SignInFailure struct {

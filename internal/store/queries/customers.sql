@@ -121,8 +121,12 @@ WHERE id = @id AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at > @
 RETURNING *;
 
 -- name: InvitationToEmail :one
-SELECT i.id, i.email, i.role, i.expires_at, i.account_id, o.name AS organization_name, o.kind, u.name AS inviter_name, a.name AS account_name
+-- With the order of which it comes, if nobody invited them: in the shop, people do so themselves.
+SELECT i.id, i.email, i.role, i.expires_at, i.account_id, o.name AS organization_name, o.kind, u.name AS inviter_name, a.name AS account_name,
+    coalesce(d.number, '')::text AS order_number, coalesce(d.language, '')::text AS order_language,
+    coalesce((SELECT CASE WHEN s.trade_name <> '' THEN s.trade_name ELSE s.legal_name END FROM sellers s ORDER BY s.created_at, s.id LIMIT 1), '')::text AS host
 FROM invitations i
+LEFT JOIN orders d ON d.customer_id = i.organization_id AND i.role = 'owner' AND i.invited_by IS NULL
 JOIN organizations o ON o.id = i.organization_id
 LEFT JOIN users u ON u.id = i.invited_by
 LEFT JOIN hosting_accounts a ON a.id = i.account_id

@@ -152,7 +152,7 @@ func TestReadShop(t *testing.T) {
 		"seller": "Nobody sells yet.", "taxes": "Say first who sells.", "product": "No hosting is on sale.", "payment": "There is no bank account on your bills, and no payment service.",
 		"email": "Innkeeper cannot send emails yet.", "server": "There is no server for sites.",
 		"terms": none, "privacy": none, "withdrawal": none, "provider": none, "data": "(" + none + ")", "accessibility": "(" + none + ")",
-		"renewals": "(You write each bill yourself, also for what renews.)", "backups": "(Nothing is backed up: there is no place for it.)",
+		"renewals": "You write each bill yourself, also for what renews.", "backups": "(Nothing is backed up: there is no place for it.)",
 	}
 	h.want("at first", want, false)
 
@@ -173,6 +173,10 @@ func TestReadShop(t *testing.T) {
 	h.hosting("Small", "EUR", &salesv1.ProductWords{Language: "de", Name: "Klein"})
 	delete(want, "product")
 	h.want("with something to sell", want, false)
+
+	h.exec(`INSERT INTO billing_settings (seller_id, due_days, footer, automatic, updated_at) SELECT id, 14, '', true, now() FROM sellers`)
+	delete(want, "renewals")
+	h.want("with bills that come by themselves", want, false)
 
 	node := h.one(`INSERT INTO nodes (id, name, roles, enrolled_at, cert_serial, cert_expires_at, facts, last_seen_at) VALUES (gen_random_uuid(), 'n', '{web}', $1, 's', $1, '{}', $1) RETURNING id`, h.now.Add(-time.Hour))
 	want["server"] = "No server for sites answers now."

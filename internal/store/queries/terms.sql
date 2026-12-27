@@ -31,7 +31,7 @@ DELETE FROM terms WHERE id = @id;
 -- are there agreed to each.
 SELECT v.id, v.terms_id, v.number, v.language, v.holds_from, v.asks, v.created_at, coalesce(u.name, '')::text AS created_by_name,
     (SELECT count(*) FROM agreements a WHERE a.version_id = v.id AND a.customer_id IS NOT NULL)::integer AS agreed,
-    (SELECT count(*) FROM agreements a WHERE a.version_id = v.id)::integer AS ever,
+    ((SELECT count(*) FROM agreements a WHERE a.version_id = v.id) + (SELECT count(*) FROM order_texts o WHERE o.version_id = v.id))::integer AS ever,
     ARRAY(SELECT w.language FROM term_words w WHERE w.version_id = v.id ORDER BY w.language)::text[] AS languages
 FROM term_versions v LEFT JOIN users u ON u.id = v.created_by
 ORDER BY v.terms_id, v.number DESC;

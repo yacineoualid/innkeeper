@@ -311,7 +311,7 @@ func (s *Service) bill(ctx context.Context, tx pgx.Tx, q *db.Queries, h having, 
 		return id, "", err
 	}
 	made, err := q.InsertInvoice(ctx, db.InsertInvoiceParams{
-		SellerID: h.deal.Seller.ID, CustomerID: &h.org.ID, Kind: kindInvoice, Currency: t.Gross.Currency(), Net: t.Net.Units(), Tax: t.Tax.Units(), Gross: t.Gross.Units(), Language: language, Now: h.now, By: by,
+		ID: h.billID, SellerID: h.deal.Seller.ID, CustomerID: &h.org.ID, Kind: kindInvoice, Currency: t.Gross.Currency(), Net: t.Net.Units(), Tax: t.Tax.Units(), Gross: t.Gross.Units(), Language: language, Now: h.now, By: by,
 	})
 	if err != nil {
 		return id, "", err

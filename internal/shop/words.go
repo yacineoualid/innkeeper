@@ -1,0 +1,253 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package shop
+
+import (
+	"fmt"
+	"strings"
+	"time"
+
+	"connectrpc.com/connect/v2"
+
+	salesv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/sales/v1"
+	"github.com/yacineoualid/innkeeper/internal/billing/paper"
+	"github.com/yacineoualid/innkeeper/internal/sales/voucher"
+)
+
+// All that has to stand next to the button of an order, and in the email that confirms it, is
+// written here, once for both (ADR-0051, decisions 10, 11 and 17). What somebody saw is kept
+// with their order.
+
+type words struct {
+	button string
+
+	// Prices: %s is one with how often it is paid, such as "€6.50 a month".
+	price, forGood, firstOne, firstOnes string
+	once                                string
+	taxIn, taxOut, noTax                string
+	byMonth, fee, now, nowFor           string
+	renews, monthly, longer, period     string
+
+	terms, begin, renewal string
+
+	each, first, some, name map[string]string
+
+	lapsed string
+	mail   letters
+
+	manyCodes string
+	// vouchers says why one cannot be used.
+	vouchers map[voucher.Why]string
+}
+
+// letters are the emails about an order.
+type letters struct {
+	subject, thanks, ticked, transfer, site, look, account, files string
+	paidSubject, paid, lapsedSubject, lapsed                      string
+	bouncedSubject, bounced                                       string
+}
+
+// problem is an error for whoever orders, in the language in which they do.
+type problem struct {
+	code   connect.Code
+	en, de string
+}
+
+func (p problem) in(language string) error {
+	text := p.en
+	if language == "de" {
+		text = p.de
+	}
+	return connect.NewError(p.code, text)
+}
+
+var (
+	isClosed   = problem{connect.CodeFailedPrecondition, "this shop is closed", "dieser Shop ist geschlossen"}
+	notSold    = problem{connect.CodeFailedPrecondition, "this is not on sale any more. Choose again", "das wird nicht mehr verkauft. Bitte wählen Sie neu"}
+	noText     = problem{connect.CodeNotFound, "there is no such text", "diesen Text gibt es nicht"}
+	freeFirst  = problem{connect.CodeFailedPrecondition, "what costs nothing at the beginning cannot be ordered here yet. Write to us", "was am Anfang nichts kostet, kann hier noch nicht bestellt werden. Bitte schreiben Sie uns"}
+	nobodyPays = problem{connect.CodeFailedPrecondition, "nobody can pay here now. Try again later, or write to us", "hier kann gerade niemand bezahlen. Versuchen Sie es später noch einmal, oder schreiben Sie uns"}
+	otherSum   = problem{connect.CodeAborted, "something has changed since this page was opened. Look at it again, please", "seit diese Seite geöffnet wurde, hat sich etwas geändert. Bitte sehen Sie es sich noch einmal an"}
+	notTicked  = problem{connect.CodeInvalidArgument, "tick all that is needed for the order", "setzen Sie bitte alle Häkchen, die für die Bestellung nötig sind"}
+	noEmail    = problem{connect.CodeInvalidArgument, "enter your email address", "geben Sie Ihre E-Mail-Adresse ein"}
+	noWay      = problem{connect.CodeFailedPrecondition, "this way to pay is not there now. Choose another one", "diese Zahlungsart gibt es gerade nicht. Bitte wählen Sie eine andere"}
+	manyOrders = problem{connect.CodeResourceExhausted, "there were many orders from your address. Try again in some minutes", "es kamen viele Bestellungen von Ihrer Adresse. Versuchen Sie es in ein paar Minuten noch einmal"}
+	noOrder    = problem{connect.CodeNotFound, "there is no order at this address", "unter dieser Adresse gibt es keine Bestellung"}
+)
+
+var in = map[string]words{
+	"en": {
+		button:    "Order with obligation to pay",
+		price:     "Price: %s",
+		forGood:   "Price: %s as long as you have it, with the voucher %s. Without it: %s",
+		firstOne:  "Price: %[1]s for the first %[2]s, with the voucher %[3]s, and then %[4]s",
+		firstOnes: "Price: %[1]s for the first %[5]d %[2]s, with the voucher %[3]s, and then %[4]s",
+		once:      "%s, paid once",
+		taxIn:     ", with %s.", taxOut: ", without tax: %s.", noTax: ".",
+		byMonth: "That is %s a month.",
+		fee:     "Once at the beginning: %s.",
+		now:     "To pay now: %s.",
+		nowFor:  "To pay now: %s, for %s to %s.",
+		renews:  "It renews by itself %s, until you end it.",
+		monthly: "You can end it whenever you like, to the end of the month that is paid for.",
+		longer:  "You take it for %s at least. After that, you can end it whenever you like, with a month's notice.",
+		period:  "You can end it whenever you like, to the end of the time that is paid for.",
+		terms:   "I agree to: %s.",
+		begin:   "I ask you to begin at once, and not only after the 14 days in which I can withdraw. If I withdraw, I pay for the time until then.",
+		renewal: "I agree that it renews by itself at %s, until I end it.",
+		each:    map[string]string{"month": "each month", "quarter": "every 3 months", "half_year": "every 6 months", "year": "each year", "two_years": "every 2 years", "three_years": "every 3 years"},
+		first:   map[string]string{"month": "month", "quarter": "quarter", "half_year": "half year", "year": "year", "two_years": "two years", "three_years": "three years"},
+		some:    map[string]string{"month": "months", "quarter": "quarters", "half_year": "half years", "year": "years", "two_years": "times two years", "three_years": "times three years"},
+		name:    map[string]string{"quarter": "3 months", "half_year": "6 months", "year": "a year", "two_years": "2 years", "three_years": "2 years"},
+		lapsed:  "No transfer came for this order, so it is over.",
+		mail: letters{
+			subject: "Your order %s at %s", thanks: "Thank you for your order. This is what you ordered:", ticked: "You agreed to this:",
+			transfer: "Your site is made as soon as your transfer is here. The bill, which comes in another email, says where it goes. Please send it by %s. If it does not come, the order is over, and you owe nothing.",
+			site:     "Your site is being made now.", look: "Here you see how it goes on:\n%s",
+			account:     "You also get an email with a link to your panel. There you find your site, your bills, and how to end what you have.",
+			files:       "The texts that hold for it are attached.",
+			paidSubject: "Your transfer for the order %s is here", paid: "Thank you: your transfer is here. Your site is being made now.",
+			lapsedSubject: "Your order %s is over", lapsed: "No transfer came for your order %s of %s, so it is over. You owe nothing, and a credit note takes the bill back. If you sent the money in the last days, write to us, please.",
+			bouncedSubject: "Your order %s was not paid", bounced: "Your bank did not pay the direct debit for your order %s. So nothing was ordered, and you owe nothing. If you still want it, please order again, and choose another way to pay.",
+		},
+		manyCodes: "too many vouchers were tried from your address: try again in an hour",
+		vouchers: map[voucher.Why]string{
+			voucher.Unknown: "there is no such voucher", voucher.Over: "this voucher does not hold any more", voucher.NotYet: "this voucher does not hold yet",
+			voucher.UsedUp: "this voucher was used as often as it can be", voucher.OtherProduct: "this voucher is for something else", voucher.OtherPeriod: "this voucher is for another period",
+			voucher.OtherCurrency: "this voucher is for prices in another currency", voucher.ForNew: "this voucher is for new customers", voucher.NoFeeThere: "this voucher takes the fee at the beginning off, and there is none",
+		},
+	},
+	"de": {
+		button:    "Zahlungspflichtig bestellen",
+		price:     "Preis: %s",
+		forGood:   "Preis: %s, solange Sie es haben, mit dem Gutschein %s. Ohne ihn: %s",
+		firstOne:  "Preis: %[1]s für %[2]s, mit dem Gutschein %[3]s, danach %[4]s",
+		firstOnes: "Preis: %[1]s für die ersten %[5]d %[2]s, mit dem Gutschein %[3]s, danach %[4]s",
+		once:      "%s, einmalig",
+		taxIn:     ", inklusive %s.", taxOut: ", ohne Steuer: %s.", noTax: ".",
+		byMonth: "Das sind %s im Monat.",
+		fee:     "Einmalig zu Beginn: %s.",
+		now:     "Jetzt zu bezahlen: %s.",
+		nowFor:  "Jetzt zu bezahlen: %s, für die Zeit vom %s bis zum %s.",
+		renews:  "Der Vertrag verlängert sich von selbst %s, bis Sie ihn kündigen.",
+		monthly: "Sie können jederzeit kündigen, zum Ende des bezahlten Monats.",
+		longer:  "Die Mindestlaufzeit beträgt %s. Danach können Sie jederzeit mit einer Frist von einem Monat kündigen.",
+		period:  "Sie können jederzeit kündigen, zum Ende des bezahlten Zeitraums.",
+		terms:   "Ich stimme zu: %s.",
+		begin:   "Ich verlange ausdrücklich, dass Sie sofort beginnen und nicht erst nach den 14 Tagen, in denen ich widerrufen kann. Wenn ich widerrufe, bezahle ich die Zeit bis dahin.",
+		renewal: "Ich stimme zu, dass sich der Vertrag von selbst zum Preis von %s verlängert, bis ich ihn kündige.",
+		each:    map[string]string{"month": "jeden Monat", "quarter": "alle 3 Monate", "half_year": "alle 6 Monate", "year": "jedes Jahr", "two_years": "alle 2 Jahre", "three_years": "alle 3 Jahre"},
+		first:   map[string]string{"month": "den ersten Monat", "quarter": "das erste Quartal", "half_year": "das erste halbe Jahr", "year": "das erste Jahr", "two_years": "die ersten zwei Jahre", "three_years": "die ersten drei Jahre"},
+		some:    map[string]string{"month": "Monate", "quarter": "Quartale", "half_year": "halben Jahre", "year": "Jahre", "two_years": "mal zwei Jahre", "three_years": "mal drei Jahre"},
+		name:    map[string]string{"quarter": "3 Monate", "half_year": "6 Monate", "year": "ein Jahr", "two_years": "2 Jahre", "three_years": "2 Jahre"},
+		lapsed:  "Für diese Bestellung kam keine Überweisung, deshalb ist sie erloschen.",
+		mail: letters{
+			subject: "Ihre Bestellung %s bei %s", thanks: "Vielen Dank für Ihre Bestellung. Das haben Sie bestellt:", ticked: "Dem haben Sie zugestimmt:",
+			transfer: "Ihre Website wird eingerichtet, sobald Ihre Überweisung da ist. Die Rechnung kommt in einer eigenen E-Mail, darin steht, wohin das Geld geht. Bitte überweisen Sie bis zum %s. Kommt nichts an, erlischt die Bestellung, und Sie schulden nichts.",
+			site:     "Ihre Website wird jetzt eingerichtet.", look: "Hier sehen Sie, wie es weitergeht:\n%s",
+			account:     "Sie bekommen außerdem eine E-Mail mit einem Link zu Ihrem Kundenbereich. Dort finden Sie Ihre Website, Ihre Rechnungen und die Kündigung.",
+			files:       "Die Texte, die dafür gelten, sind angehängt.",
+			paidSubject: "Ihre Überweisung zur Bestellung %s ist da", paid: "Vielen Dank, Ihre Überweisung ist da. Ihre Website wird jetzt eingerichtet.",
+			lapsedSubject: "Ihre Bestellung %s ist erloschen", lapsed: "Für Ihre Bestellung %s vom %s kam keine Überweisung, deshalb ist sie erloschen. Sie schulden nichts, und eine Gutschrift nimmt die Rechnung zurück. Falls Sie das Geld in den letzten Tagen überwiesen haben, schreiben Sie uns bitte.",
+			bouncedSubject: "Ihre Bestellung %s wurde nicht bezahlt", bounced: "Ihre Bank hat die Lastschrift für Ihre Bestellung %s nicht bezahlt. Deshalb wurde nichts bestellt, und Sie schulden nichts. Wenn Sie es noch möchten, bestellen Sie bitte noch einmal, und wählen Sie eine andere Zahlungsart.",
+		},
+		manyCodes: "von Ihrer Adresse wurden zu viele Gutscheine probiert: Versuchen Sie es in einer Stunde noch einmal",
+		vouchers: map[voucher.Why]string{
+			voucher.Unknown: "diesen Gutschein gibt es nicht", voucher.Over: "dieser Gutschein gilt nicht mehr", voucher.NotYet: "dieser Gutschein gilt noch nicht",
+			voucher.UsedUp: "dieser Gutschein wurde schon so oft benutzt, wie es geht", voucher.OtherProduct: "dieser Gutschein ist für etwas anderes", voucher.OtherPeriod: "dieser Gutschein ist für einen anderen Zeitraum",
+			voucher.OtherCurrency: "dieser Gutschein ist für Preise in einer anderen Währung", voucher.ForNew: "dieser Gutschein ist für neue Kunden", voucher.NoFeeThere: "dieser Gutschein erlässt die Einrichtungsgebühr, und es gibt keine",
+		},
+	},
+}
+
+func wordsIn(language string) words {
+	if w, ok := in[language]; ok {
+		return w
+	}
+	return in[paper.Usual]
+}
+
+// deal is what the facts are written from.
+type deal struct {
+	language, product, description string
+	period                         string
+	each, later, fee, gross        *salesv1.Money
+	// times is for how many periods each holds, and then comes later. Zero for all.
+	times   int
+	voucher string
+	// tax says how it is taxed, such as "19% VAT". Untaxed says why it is not.
+	tax, untaxed string
+	// plusTax says that a tax of the USA comes on top of each price, and nowPlus that it is not
+	// known yet for the first bill.
+	plusTax, nowPlus bool
+	byMonth          *salesv1.Money
+	from, to         time.Time
+	early            bool
+	months           int
+}
+
+// facts are the lines right above the button.
+func (d deal) facts() []string {
+	w := wordsIn(d.language)
+	every := func(m *salesv1.Money) string {
+		out := paper.Every(d.language, m, d.period)
+		if d.months == 0 {
+			out = fmt.Sprintf(w.once, paper.Money(d.language, m))
+		}
+		if d.plusTax {
+			out += paper.PlusTax(d.language)
+		}
+		return out
+	}
+	what := d.product
+	if d.description != "" {
+		what += ": " + d.description
+	}
+	out := []string{what}
+	price := fmt.Sprintf(w.price, every(d.each))
+	switch {
+	case d.voucher == "" || same(d.each, d.later):
+	case d.times == 0 && d.months > 0:
+		price = fmt.Sprintf(w.forGood, every(d.each), d.voucher, every(d.later))
+	case d.times == 1:
+		price = fmt.Sprintf(w.firstOne, every(d.each), w.first[d.period], d.voucher, every(d.later))
+	case d.times > 1:
+		price = fmt.Sprintf(w.firstOnes, every(d.each), w.some[d.period], d.voucher, every(d.later), d.times)
+	}
+	switch {
+	case d.tax != "":
+		price += fmt.Sprintf(w.taxIn, d.tax)
+	case d.untaxed != "":
+		price += fmt.Sprintf(w.taxOut, strings.TrimRight(d.untaxed, ". "))
+	default:
+		price += w.noTax
+	}
+	out = append(out, price)
+	if d.byMonth != nil {
+		out = append(out, fmt.Sprintf(w.byMonth, paper.Money(d.language, d.byMonth)))
+	}
+	if d.fee != nil {
+		out = append(out, fmt.Sprintf(w.fee, paper.Money(d.language, d.fee)))
+	}
+	sum := paper.Money(d.language, d.gross)
+	if d.nowPlus {
+		sum += paper.PlusTax(d.language)
+	}
+	if d.months == 0 {
+		return append(out, fmt.Sprintf(w.now, sum))
+	}
+	out = append(out, fmt.Sprintf(w.nowFor, sum, paper.Day(d.language, d.from), paper.Day(d.language, d.to)), fmt.Sprintf(w.renews, w.each[d.period]))
+	switch {
+	case d.months == 1:
+		out = append(out, w.monthly)
+	case d.early:
+		out = append(out, fmt.Sprintf(w.longer, w.name[d.period]))
+	default:
+		out = append(out, w.period)
+	}
+	return out
+}
+
+func same(a, b *salesv1.Money) bool {
+	return a.GetUnits() == b.GetUnits() && a.GetCurrency() == b.GetCurrency()
+}

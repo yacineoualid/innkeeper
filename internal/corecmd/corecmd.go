@@ -55,6 +55,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/monitor"
 	"github.com/yacineoualid/innkeeper/internal/nodes"
 	"github.com/yacineoualid/innkeeper/internal/notices"
+	"github.com/yacineoualid/innkeeper/internal/pay"
 	"github.com/yacineoualid/innkeeper/internal/pay/stripe"
 	"github.com/yacineoualid/innkeeper/internal/quota"
 	"github.com/yacineoualid/innkeeper/internal/sales"
@@ -533,14 +534,19 @@ func newServices(ctx context.Context, o options, st *store.Store, keyring *secre
 		Access: accessSvc, ProjectChanged: hostingSvc.ProjectChanged, Tell: noticeSvc.Tell, PublicURL: o.publicURL, Publish: runner.Publish, VIES: &vies.Client{URL: o.viesURL},
 		Renew: func() { billingSvc.Wake() }, Suspend: hostingSvc.Suspend,
 	}, log)
+	var shopSvc *shop.Service
 	billingSvc = billing.New(st, billing.Config{
-		Sales: salesSvc, Suspend: hostingSvc.Suspend, HasPlace: backups.HasPlace, Remove: hostingSvc.Leave, TellCustomer: noticeSvc.Tell,
+		Ordered: func(ctx context.Context, payment pay.Payment) (bool, error) { return shopSvc.Ordered(ctx, payment) },
+		Sales:   salesSvc, Suspend: hostingSvc.Suspend, HasPlace: backups.HasPlace, Remove: hostingSvc.Leave, TellCustomer: noticeSvc.Tell,
 		Keyring: keyring, StripeURL: o.stripeURL, Rates: &ecb.Client{URL: o.ecbURL}, Emails: noticeSvc.Emails, Send: noticeSvc.Deliver, Publish: runner.Publish, PublicURL: o.publicURL,
 		Tell: func(ctx context.Context, tx pgx.Tx, q *db.Queries, subject, text string) (bool, error) {
 			return noticeSvc.Send(ctx, tx, q, nil, notices.Billing, subject, text)
 		},
 	}, log)
-	if err := runner.Subscribe(slices.Concat(hostingSvc.Subscribers(), edgeSvc.Subscribers(), noticeSvc.Subscribers(), customerSvc.Subscribers(), backInSvc.Subscribers(), salesSvc.Subscribers(), billingSvc.Subscribers())...); err != nil {
+	shopSvc = shop.New(st, shop.Config{
+		PublicURL: o.publicURL, Emails: noticeSvc.Emails, HasPlace: backups.HasPlace, Sales: salesSvc, Billing: billingSvc, Customers: customerSvc, Publish: runner.Publish, Send: noticeSvc.Deliver,
+	}, log)
+	if err := runner.Subscribe(slices.Concat(shopSvc.Subscribers(), hostingSvc.Subscribers(), edgeSvc.Subscribers(), noticeSvc.Subscribers(), customerSvc.Subscribers(), backInSvc.Subscribers(), salesSvc.Subscribers(), billingSvc.Subscribers())...); err != nil {
 		return nil, err
 	}
 	monitorSvc := monitor.New(st, monitor.Config{
@@ -601,7 +607,7 @@ func newServices(ctx context.Context, o options, st *store.Store, keyring *secre
 		ai:     aiSvc,
 		inside: inside,
 		advice: adviceSvc, sales: salesSvc, billing: billingSvc,
-		shop: shop.New(st, shop.Config{PublicURL: o.publicURL, Emails: noticeSvc.Emails, HasPlace: backups.HasPlace}, log),
+		shop: shopSvc,
 		jobs: runner, nodes: nodeSvc, hosting: hostingSvc, backups: backupSvc, setup: setupSvc, monitor: monitorSvc, firewall: firewallSvc, guard: guardSvc, quota: quotaSvc, updates: updateSvc,
 		access: accessSvc, customers: customerSvc, backIn: backInSvc, notices: noticeSvc,
 	}, nil
@@ -714,6 +720,7 @@ func serve(ctx context.Context, o options, log *slog.Logger) int {
 	background.Go(func() { all.billing.Run(serveCtx) })
 	background.Go(func() { all.billing.RunCancellations(serveCtx) })
 	background.Go(func() { all.billing.Watch(serveCtx) })
+	background.Go(func() { all.shop.Run(serveCtx) })
 	background.Go(func() { all.backIn.Run(serveCtx) })
 	background.Go(func() { all.hosting.Run(serveCtx) })
 	background.Go(func() { all.monitor.Run(serveCtx) })

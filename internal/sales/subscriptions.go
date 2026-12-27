@@ -358,11 +358,7 @@ func (s *Service) StartSubscription(ctx context.Context, req *salesv1.StartSubsc
 			if err != nil {
 				return err
 			}
-			day, err := today(ctx, q, now)
-			if err != nil {
-				return err
-			}
-			if v, err = CheckVoucher(ctx, q, req.GetVoucher(), price, known, day, true); err != nil {
+			if v, err = CheckVoucher(ctx, q, req.GetVoucher(), price, known, now); err != nil {
 				return err
 			}
 			all["voucher"] = v.Code

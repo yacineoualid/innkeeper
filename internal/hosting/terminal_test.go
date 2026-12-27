@@ -80,6 +80,13 @@ func (t *terminal) next(tb testing.TB) *hostingv1.OpenTerminalResponse {
 	case r := <-t.out:
 		return r
 	case err := <-t.done:
+		// What it said last may be there as well: select picks one of the two at random.
+		select {
+		case r := <-t.out:
+			t.done <- err
+			return r
+		default:
+		}
 		tb.Fatalf("the terminal ended: %v", err)
 	case <-time.After(10 * time.Second):
 		tb.Fatal("nothing from the terminal within 10 seconds")

@@ -1,0 +1,256 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.shop.v1;
+
+import "google/protobuf/timestamp.proto";
+import "innkeeper/billing/v1/invoices.proto";
+import "innkeeper/billing/v1/pay.proto";
+import "innkeeper/options/v1/options.proto";
+import "innkeeper/plan/v1/plan.proto";
+import "innkeeper/sales/v1/buyers.proto";
+import "innkeeper/sales/v1/money.proto";
+import "innkeeper/sales/v1/products.proto";
+import "innkeeper/sales/v1/seller.proto";
+import "innkeeper/sales/v1/terms.proto";
+
+// ShopService is where people order for themselves (ADR-0051). Nobody has to sign in, and it
+// is the only service that the shop's pages may call. As long as the shop is closed, it is
+// there for signed-in staff who may change sales, to try it out.
+service ShopService {
+  // ReadShopfront returns what is on sale.
+  rpc ReadShopfront(ReadShopfrontRequest) returns (ReadShopfrontResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.access) = ACCESS_PUBLIC;
+  }
+  // ReadShopText returns one of the host's texts, such as the terms. NotFound if there is none.
+  rpc ReadShopText(ReadShopTextRequest) returns (ReadShopTextResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.access) = ACCESS_PUBLIC;
+  }
+  // Quote says what an order would cost, and what has to stand next to its button.
+  rpc Quote(QuoteRequest) returns (QuoteResponse) {
+    option (innkeeper.options.v1.access) = ACCESS_PUBLIC;
+  }
+  // PlaceOrder writes an order down, and gets its payment ready, which does nothing until the
+  // browser carries it out. FailedPrecondition if the page shows something else than what holds
+  // now: another sum, or other words.
+  rpc PlaceOrder(PlaceOrderRequest) returns (PlaceOrderResponse) {
+    option (innkeeper.options.v1.access) = ACCESS_PUBLIC;
+  }
+  // FinishOrder asks the payment service what became of the payment. Once it is paid, the order
+  // is accepted.
+  rpc FinishOrder(FinishOrderRequest) returns (FinishOrderResponse) {
+    option (innkeeper.options.v1.access) = ACCESS_PUBLIC;
+  }
+  // ReadOrder returns how an order goes on. NotFound if there is none at this address.
+  rpc ReadOrder(ReadOrderRequest) returns (ReadOrderResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.access) = ACCESS_PUBLIC;
+  }
+}
+
+message ReadShopfrontRequest {
+  // "en" or "de". Empty for the host's usual one.
+  string language = 1;
+}
+
+message ReadShopfrontResponse {
+  // Who sells.
+  string host = 1;
+  // Nothing else is there as long as it is closed.
+  bool open = 2;
+  // It is closed to others: only the staff see it.
+  bool staff_only = 3;
+  // Hosting first, and then the rest. The prices are those for a consumer in the host's country.
+  repeated Goods goods = 4;
+  // The texts that hold, for the foot of each page.
+  repeated ShopText texts = 5;
+  // The country with which the form begins.
+  string country = 6;
+  string language = 7;
+}
+
+// Goods is something on sale.
+message Goods {
+  string product_id = 1;
+  innkeeper.sales.v1.ProductKind kind = 2;
+  string name = 3;
+  string description = 4;
+  // What the project may have, for hosting.
+  repeated innkeeper.plan.v1.Limit limits = 5;
+  repeated Offer offers = 6;
+}
+
+// Offer is what something costs for a period.
+message Offer {
+  string price_id = 1;
+  innkeeper.sales.v1.Period period = 2;
+  // With the tax.
+  innkeeper.sales.v1.Money each = 3;
+  // For a period of several months: what that is for one.
+  innkeeper.sales.v1.Money by_the_month = 4;
+  // What the beginning costs, once. Unset for nothing.
+  innkeeper.sales.v1.Money fee = 5;
+}
+
+// ShopText is one of the host's texts.
+message ShopText {
+  innkeeper.sales.v1.TermsRole role = 1;
+  string name = 2;
+  string version_id = 3;
+}
+
+message ReadShopTextRequest {
+  string version_id = 1 [(innkeeper.options.v1.names) = NAMES_PUBLIC];
+  string language = 2;
+}
+
+message ReadShopTextResponse {
+  string name = 1;
+  string body = 2;
+  // The one in which it is, which may be another one than what was asked for.
+  string language = 3;
+  google.protobuf.Timestamp holds_from = 4;
+  uint32 number = 5;
+}
+
+message QuoteRequest {
+  string price_id = 1 [(innkeeper.options.v1.names) = NAMES_PUBLIC];
+  string voucher = 2;
+  // As far as it is entered. The country, the region, the postcode, whether it is a firm and
+  // its tax number decide about the tax. Without a country, it is the host's.
+  innkeeper.sales.v1.Buyer buyer = 3;
+  string language = 4;
+}
+
+// ConsentKind is what somebody ticks.
+enum ConsentKind {
+  CONSENT_KIND_UNSPECIFIED = 0;
+  // The terms, and other texts to which customers agree.
+  CONSENT_KIND_TERMS = 1;
+  // That it begins before the 14 days are over in which consumers can withdraw.
+  CONSENT_KIND_BEGIN = 2;
+  // That it renews by itself, in the USA.
+  CONSENT_KIND_RENEWAL = 3;
+}
+
+message Consent {
+  ConsentKind kind = 1;
+  // What they agree to, word for word.
+  string text = 2;
+}
+
+message QuoteResponse {
+  // What stands right above the button, in this order. The first line is what it is.
+  repeated string facts = 1;
+  // What has to be ticked. Nobody sets a tick beforehand.
+  repeated Consent consents = 2;
+  // The words on the button.
+  string button = 3;
+  // The first bill, as it would be today.
+  repeated innkeeper.billing.v1.InvoiceLine lines = 4;
+  repeated innkeeper.billing.v1.InvoiceTax taxes = 5;
+  innkeeper.sales.v1.Money net = 6;
+  innkeeper.sales.v1.Money tax = 7;
+  innkeeper.sales.v1.Money gross = 8;
+  // A tax of the USA comes on top. It is known once the whole address is there.
+  bool plus_tax = 9;
+  // Why the voucher does nothing, for people. The rest is without it then.
+  string voucher_problem = 10;
+  // The voucher that holds, as the host wrote it.
+  string voucher = 11;
+  // Whether the tax office knows the firm's VAT number.
+  innkeeper.sales.v1.NumberState number_state = 12;
+  // Unset if nobody can pay through a payment service.
+  innkeeper.billing.v1.Checkout checkout = 13;
+  // What holds if it is paid that way: the next bills are, too.
+  string keep_text = 14;
+  // They can pay by transfer.
+  bool transfer = 15;
+  // No real money moves: the staff try it out.
+  bool trial = 16;
+  // The texts to which the tick is about, and those that go with the confirmation.
+  repeated ShopText texts = 17;
+  string product_name = 18;
+}
+
+message PlaceOrderRequest {
+  // What was asked about with Quote, with all of who buys.
+  QuoteRequest what = 1;
+  // What the page shows.
+  innkeeper.sales.v1.Money gross = 2;
+  repeated string facts = 3;
+  // All that Quote asked for.
+  repeated Consent consents = 4;
+  // By transfer, and not through the payment service.
+  bool transfer = 5;
+  string keep_text = 6;
+  // The order that this one takes the place of, if they changed something. Empty for none.
+  string token = 7;
+}
+
+message PlaceOrderResponse {
+  // The last part of the address at which they see how it goes on.
+  string token = 1;
+  // With this, the browser carries out the payment. Empty for a transfer.
+  string for_browser = 2;
+}
+
+message FinishOrderRequest {
+  string token = 1;
+}
+
+message FinishOrderResponse {
+  PlacedOrder order = 1;
+}
+
+message ReadOrderRequest {
+  string token = 1;
+}
+
+message ReadOrderResponse {
+  PlacedOrder order = 1;
+}
+
+// OrderState is how far an order is.
+enum OrderState {
+  ORDER_STATE_UNSPECIFIED = 0;
+  // Nobody has paid it.
+  ORDER_STATE_OPEN = 1;
+  // The money is on its way, and the host waits for it.
+  ORDER_STATE_MOVING = 2;
+  // It is accepted, and waits for their transfer.
+  ORDER_STATE_WAITING = 3;
+  // It is accepted, and paid or about to be.
+  ORDER_STATE_ACCEPTED = 4;
+  // No transfer came.
+  ORDER_STATE_LAPSED = 5;
+  // Nobody paid it, and it is over.
+  ORDER_STATE_DROPPED = 6;
+  // Something does not fit, and the host looks at it.
+  ORDER_STATE_ODD = 7;
+}
+
+// PlacedOrder is an order for whoever placed it.
+message PlacedOrder {
+  // For people, such as "B7K2-9QXM".
+  string number = 1;
+  OrderState state = 2;
+  string host = 3;
+  string language = 4;
+  string product_name = 5;
+  innkeeper.sales.v1.Money gross = 6;
+  google.protobuf.Timestamp created_at = 7;
+  // Why the last try to pay failed, in the service's words.
+  string refusal = 8;
+  bool trial = 9;
+  // For a transfer: to whom it goes, and by when.
+  innkeeper.sales.v1.BankAccount bank = 10;
+  // What to write on it, and the number of the bill.
+  string reference = 11;
+  string invoice_number = 12;
+  google.protobuf.Timestamp pay_by = 13;
+  innkeeper.billing.v1.PayCode code = 14;
+}

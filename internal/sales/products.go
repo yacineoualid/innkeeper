@@ -611,6 +611,11 @@ func (s *Service) RemoveProduct(ctx context.Context, req *salesv1.RemoveProductR
 		} else if have.ever[id] > 0 {
 			return connect.NewError(connect.CodeFailedPrecondition, "customers have this product, or had it: retire it, and nobody gets it any more")
 		}
+		if ordered, err := q.OrderedWith(ctx, db.OrderedWithParams{ProductID: &id}); err != nil {
+			return err
+		} else if ordered {
+			return connect.NewError(connect.CodeFailedPrecondition, "somebody ordered this product within the last days: retire it, and nobody gets it any more")
+		}
 		if err := q.DeleteProduct(ctx, id); err != nil {
 			return err
 		}

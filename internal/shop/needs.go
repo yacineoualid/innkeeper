@@ -3,17 +3,22 @@
 package shop
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"net/netip"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
+	"connectrpc.com/connect/v2"
 	"github.com/google/uuid"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	shopv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/shop/v1"
+	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/billing/paper"
 	"github.com/yacineoualid/innkeeper/internal/nodes"
 	"github.com/yacineoualid/innkeeper/internal/sales/form"
@@ -177,6 +182,16 @@ func (n *needing) money(ctx context.Context) error {
 		}
 	}
 	n.must(shopv1.NeedKind_NEED_KIND_PAYMENT, words)
+	// An order says that it renews by itself.
+	automatic, err := n.q.BillsAutomatically(ctx)
+	if err != nil {
+		return err
+	}
+	words = ""
+	if !automatic {
+		words = "You write each bill yourself, also for what renews."
+	}
+	n.must(shopv1.NeedKind_NEED_KIND_RENEWALS, words)
 	return nil
 }
 
@@ -267,15 +282,6 @@ func (n *needing) advice(ctx context.Context) error {
 		words = "In one language only: " + strings.Join(names, ", ") + more + "."
 	}
 	n.advise(shopv1.NeedKind_NEED_KIND_LANGUAGES, words)
-	automatic, err := n.q.BillsAutomatically(ctx)
-	if err != nil {
-		return err
-	}
-	words = ""
-	if !automatic {
-		words = "You write each bill yourself, also for what renews."
-	}
-	n.advise(shopv1.NeedKind_NEED_KIND_RENEWALS, words)
 	place, err := n.cfg.HasPlace(ctx, n.q)
 	if err != nil {
 		return err
@@ -303,5 +309,101 @@ func (s *Service) ReadShop(ctx context.Context, _ *shopv1.ReadShopRequest) (*sho
 	if err != nil {
 		return nil, s.fail(ctx, "work out what the shop needs", err)
 	}
-	return &shopv1.ReadShopResponse{Needs: all, Ready: ready(all)}, nil
+	set, err := settings(ctx, q)
+	if err != nil {
+		return nil, s.fail(ctx, "read the settings of the shop", err)
+	}
+	return &shopv1.ReadShopResponse{Needs: all, Ready: ready(all), Settings: set, Url: s.cfg.PublicURL + "/store"}, nil
+}
+
+func settings(ctx context.Context, q *db.Queries) (*shopv1.ShopSettings, error) {
+	seller, err := q.GetSeller(ctx)
+	if store.IsNotFound(err) {
+		return &shopv1.ShopSettings{}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	set, err := q.GetShopSettings(ctx, seller.ID)
+	if err != nil && !store.IsNotFound(err) {
+		return nil, err
+	}
+	return &shopv1.ShopSettings{Open: set.Open, WaitForDebits: set.WaitForDebits}, nil
+}
+
+// SetShop implements the OrderService.
+func (s *Service) SetShop(ctx context.Context, req *shopv1.SetShopRequest) (*shopv1.SetShopResponse, error) {
+	by, err := form.CallerOf(ctx)
+	if err != nil {
+		return nil, err
+	}
+	now, want := s.now(), req.GetSettings()
+	err = s.store.Tx(ctx, func(q *db.Queries) error {
+		if err := form.KeepOpen(ctx, q); err != nil {
+			return err
+		}
+		was, err := settings(ctx, q)
+		if err != nil {
+			return err
+		}
+		if want.GetOpen() && !was.GetOpen() {
+			all, err := s.needs(ctx, q)
+			if err != nil {
+				return err
+			}
+			if !ready(all) {
+				return connect.NewError(connect.CodeFailedPrecondition, "something is missing that a shop cannot do without: see to it first")
+			}
+		}
+		seller, err := q.GetSeller(ctx)
+		if store.IsNotFound(err) {
+			return connect.NewError(connect.CodeFailedPrecondition, "say first who sells")
+		}
+		if err != nil {
+			return err
+		}
+		if err := q.SaveShopSettings(ctx, db.SaveShopSettingsParams{SellerID: seller.ID, Open: want.GetOpen(), WaitForDebits: want.GetWaitForDebits(), Now: now}); err != nil {
+			return err
+		}
+		return by.Record(ctx, q, audit.ActionShopSet, "seller", seller.ID, now, map[string]string{
+			"open": strconv.FormatBool(want.GetOpen()), "was_open": strconv.FormatBool(was.GetOpen()), "wait_for_debits": strconv.FormatBool(want.GetWaitForDebits()),
+		})
+	})
+	if err != nil {
+		return nil, s.fail(ctx, "set the shop", err)
+	}
+	return &shopv1.SetShopResponse{Settings: &shopv1.ShopSettings{Open: want.GetOpen(), WaitForDebits: want.GetWaitForDebits()}}, nil
+}
+
+// mostOrders is how many the staff see at once.
+const mostOrders = 200
+
+// ListOrders implements the OrderService.
+func (s *Service) ListOrders(ctx context.Context, _ *shopv1.ListOrdersRequest) (*shopv1.ListOrdersResponse, error) {
+	q := s.store.Queries()
+	if err := form.Open(ctx, q); err != nil {
+		return nil, s.fail(ctx, "list the orders", err)
+	}
+	rows, err := q.ListOrders(ctx, mostOrders)
+	if err != nil {
+		return nil, s.fail(ctx, "list the orders", err)
+	}
+	out := &shopv1.ListOrdersResponse{}
+	for _, r := range rows {
+		o := &shopv1.Order{
+			Id: r.ID.String(), Number: r.Number, State: states[r.State], ProductName: r.ProductName, Name: cmp.Or(r.CustomerName, r.BuyerName), Gross: form.Message(r.Gross, r.Currency),
+			Voucher: r.Voucher, Transfer: r.Transfer, Trial: !r.Real, Refusal: r.Refusal, Problem: r.Problem, CreatedAt: timestamppb.New(r.CreatedAt),
+		}
+		if r.CustomerName != "" {
+			o.CustomerId = r.CustomerID.String()
+		}
+		if r.InvoiceNumber != "" {
+			o.InvoiceId, o.InvoiceNumber = r.InvoiceID.String(), r.InvoiceNumber
+		}
+		if r.AcceptedAt != nil {
+			o.AcceptedAt = timestamppb.New(*r.AcceptedAt)
+		}
+		out.Orders = append(out.Orders, o)
+	}
+	return out, nil
 }

@@ -80,12 +80,30 @@ func LessOf(kind string, percent int32, amount int64, currency string, left pgty
 	return l, err
 }
 
-// CheckVoucher returns the voucher with a code, if it can be used for a price now. lock keeps
-// others from using it until the transaction is over.
-func CheckVoucher(ctx context.Context, q *db.Queries, code string, price db.ProductPrice, known bool, today time.Time, lock bool) (db.Voucher, error) {
+// heldFor is how long a voucher is kept for an order that nobody has paid yet.
+const heldFor = time.Hour
+
+// CheckVoucher returns the voucher with a code, if it can be used for a price now. The error
+// says in words for people why it cannot.
+func CheckVoucher(ctx context.Context, q *db.Queries, code string, price db.ProductPrice, known bool, now time.Time) (db.Voucher, error) {
+	v, why, err := FindVoucher(ctx, q, code, price, known, now, true)
+	switch {
+	case err != nil:
+		return v, err
+	case why == voucher.Unknown:
+		return v, errNoVoucher
+	case why != voucher.Fine:
+		return v, connect.NewError(connect.CodeFailedPrecondition, voucherWhys[why])
+	}
+	return v, nil
+}
+
+// FindVoucher returns the voucher with a code, and why it cannot be used for a price now. lock
+// keeps others from using it until the transaction is over.
+func FindVoucher(ctx context.Context, q *db.Queries, code string, price db.ProductPrice, known bool, now time.Time, lock bool) (db.Voucher, voucher.Why, error) {
 	c := voucher.Code(code)
 	if c == "" {
-		return db.Voucher{}, errNoVoucher
+		return db.Voucher{}, voucher.Unknown, nil
 	}
 	find := q.VoucherOfCode
 	if lock {
@@ -93,16 +111,23 @@ func CheckVoucher(ctx context.Context, q *db.Queries, code string, price db.Prod
 	}
 	v, err := find(ctx, c)
 	if store.IsNotFound(err) {
-		return v, errNoVoucher
+		return v, voucher.Unknown, nil
 	}
 	if err != nil {
-		return v, err
+		return v, voucher.Fine, err
 	}
-	use := voucher.Use{Product: price.ProductID.String(), Period: price.Period, Currency: price.Currency, Fee: price.Setup > 0, Today: today, Known: known}
-	if why := TermsOf(v).Holds(use); why != voucher.Fine {
-		return v, connect.NewError(connect.CodeFailedPrecondition, voucherWhys[why])
+	day, err := today(ctx, q, now)
+	if err != nil {
+		return v, voucher.Fine, err
 	}
-	return v, nil
+	held, err := q.CountHeldVouchers(ctx, db.CountHeldVouchersParams{VoucherID: v.ID, Since: now.Add(-heldFor)})
+	if err != nil {
+		return v, voucher.Fine, err
+	}
+	terms := TermsOf(v)
+	terms.Uses += int(held) // somebody is about to pay an order with it
+	use := voucher.Use{Product: price.ProductID.String(), Period: price.Period, Currency: price.Currency, Fee: price.Setup > 0, Today: day, Known: known}
+	return v, terms.Holds(use), nil
 }
 
 // useVoucher gives what a customer has just got a voucher.
@@ -334,7 +359,11 @@ func (s *Service) StopVoucher(ctx context.Context, req *salesv1.StopVoucherReque
 			return err
 		}
 		stop := func() error { return q.StopVoucher(ctx, db.StopVoucherParams{ID: id, Now: now}) }
-		if v.Uses == 0 {
+		ordered, err := q.OrderedWith(ctx, db.OrderedWithParams{VoucherID: &id})
+		if err != nil {
+			return err
+		}
+		if v.Uses == 0 && !ordered {
 			stop = func() error { return q.DeleteVoucher(ctx, id) }
 		}
 		if err := stop(); err != nil {
