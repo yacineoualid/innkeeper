@@ -1,0 +1,142 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+import { create } from "@bufbuild/protobuf";
+import { type Timestamp, timestampDate, timestampFromMs } from "@bufbuild/protobuf/wkt";
+import { Code, ConnectError, createRouterTransport } from "@connectrpc/connect";
+import {
+  ReadRenewalsResponseSchema,
+  RenewalService,
+  type SetAutomaticBillingRequest,
+  type SetBilledToRequest,
+} from "@innkeeper/api";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import { dayText } from "../../lib/billing.ts";
+import { expectAccessible, renderWithApi } from "../test-utils.tsx";
+import { RenewalsPage } from "./RenewalsPage.tsx";
+
+const on = (y: number, m: number, d: number): Timestamp => timestampFromMs(Date.UTC(y, m - 1, d));
+
+function server(automatic = false, restored = false) {
+  const calls = {
+    automatic: [] as SetAutomaticBillingRequest[],
+    days: [] as SetBilledToRequest[],
+    billed: [] as string[],
+  };
+  const transport = createRouterTransport(({ service }) => {
+    service(RenewalService, {
+      readRenewals: () =>
+        create(ReadRenewalsResponseSchema, {
+          automatic,
+          leadDays: 14,
+          restoredFrom: restored ? on(2027, 1, 3) : undefined,
+          coming: [
+            {
+              customerId: "c1",
+              customerName: "Annas Bakery",
+              billOn: on(2027, 1, 4),
+              due: true,
+              lines: [
+                { subscriptionId: "s1", description: "Small, fee at the beginning" },
+                {
+                  subscriptionId: "s1",
+                  description: "Small",
+                  from: on(2027, 1, 4),
+                  to: on(2027, 2, 3),
+                },
+              ],
+              gross: { units: 1500n, currency: "EUR", decimals: 2 },
+            },
+          ],
+          undated: ["s2", "s3"].map((id) => ({
+            subscriptionId: id,
+            customerId: "c2",
+            customerName: "Berts Bikes",
+            description: `Hosting ${id}`,
+            startedAt: on(2026, 11, 20),
+            guess: on(2027, 1, 19),
+          })),
+          problems: [
+            {
+              customerId: "c3",
+              customerName: "Carla",
+              problem: "the billing details are missing",
+              since: on(2027, 1, 2),
+            },
+          ],
+        }),
+      setAutomaticBilling: (req) => {
+        calls.automatic.push(req);
+        return {};
+      },
+      setBilledTo: (req) => {
+        calls.days.push(req);
+        if (req.subscriptionId === "s3") {
+          throw new ConnectError("INV-7 is for a time until 2027-02-25", Code.FailedPrecondition);
+        }
+        return {};
+      },
+      billNow: (req) => {
+        calls.billed.push(req.customerId);
+        throw new ConnectError("the country is missing", Code.FailedPrecondition);
+      },
+    });
+  });
+  return { calls, transport };
+}
+
+describe("RenewalsPage", () => {
+  it("shows what will be billed before it is turned on", async () => {
+    const { calls, transport } = server();
+    const { container } = renderWithApi(<RenewalsPage canManage />, transport);
+    const table = await screen.findByRole("table", { name: "The next 30 days" });
+    expect(within(table).getByText("€15.00")).toBeVisible();
+    expect(within(table).getByText(/Jan 4, 2027 to Feb 3, 2027|January 4, 2027 to/)).toBeVisible();
+    expect(screen.getByText("One bill is due, and goes out at once.")).toBeVisible();
+    await expectAccessible(container);
+
+    const days = screen.getByLabelText("Days before a period begins");
+    fireEvent.change(days, { target: { value: "90" } });
+    fireEvent.click(screen.getByRole("button", { name: "Turn them on" }));
+    expect(await screen.findByText("Enter a number of days from 0 to 60.")).toBeVisible();
+    fireEvent.change(days, { target: { value: "7" } });
+    fireEvent.click(screen.getByRole("button", { name: "Turn them on" }));
+    await waitFor(() => expect(calls.automatic).toHaveLength(1));
+    expect(calls.automatic[0]).toMatchObject({ automatic: true, leadDays: 7 });
+  });
+
+  it("asks until when things are paid, and says which one failed", async () => {
+    const { calls, transport } = server();
+    renderWithApi(<RenewalsPage canManage />, transport);
+    const first = await screen.findByLabelText("Last day that is paid: Hosting s2, Berts Bikes");
+    expect(first).toHaveValue("2027-01-19");
+    fireEvent.change(first, { target: { value: "2027-01-31" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save the days" }));
+    expect(
+      await screen.findByText(/Berts Bikes, Hosting s3: INV-7 is for a time until/),
+    ).toBeVisible();
+    expect(
+      calls.days.map((d) => [d.subscriptionId, d.billedTo && dayText(timestampDate(d.billedTo))]),
+    ).toEqual([
+      ["s2", "2027-01-31"],
+      ["s3", "2027-01-19"],
+    ]);
+  });
+
+  it("tries a customer again who could not be billed", async () => {
+    const { calls, transport } = server(true);
+    renderWithApi(<RenewalsPage canManage />, transport);
+    fireEvent.click(await screen.findByRole("button", { name: "Try again for Carla" }));
+    expect(await screen.findByText(/the country is missing/i)).toBeVisible();
+    expect(calls.billed).toEqual(["c3"]);
+    fireEvent.click(screen.getByRole("button", { name: "Turn them off" }));
+    await waitFor(() => expect(calls.automatic[0]).toMatchObject({ automatic: false }));
+  });
+
+  it("says what to do after a backup was put back", async () => {
+    const { transport } = server(false, true);
+    renderWithApi(<RenewalsPage canManage={false} />, transport);
+    expect(await screen.findByText(/does not know the bills since/)).toBeVisible();
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+});

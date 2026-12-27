@@ -21,6 +21,7 @@ import (
 
 	billingv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/billing/v1"
 	salesv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/sales/v1"
+	"github.com/yacineoualid/innkeeper/internal/access"
 	"github.com/yacineoualid/innkeeper/internal/auth"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
 	"github.com/yacineoualid/innkeeper/internal/mailer"
@@ -56,7 +57,9 @@ func newHarness(t *testing.T) *harness {
 	h := &harness{t: t, st: storetest.New(t), now: time.Date(2027, 1, 4, 10, 0, 0, 0, time.UTC)}
 	clock := func() time.Time { return h.now }
 	log := slog.New(slog.DiscardHandler)
-	h.sales = sales.New(h.st, sales.Config{Now: clock}, log)
+	h.sales = sales.New(h.st, sales.Config{
+		Now: clock, Access: access.New(h.st, nil), ProjectChanged: func(context.Context, pgx.Tx, uuid.UUID) error { return nil },
+	}, log)
 	bank := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		if h.bank == "" {
 			w.WriteHeader(http.StatusServiceUnavailable)
@@ -88,6 +91,7 @@ func newHarness(t *testing.T) *harness {
 	}})
 	h.ok("save the seller", err)
 	h.anna = h.customer("Annas Bakery")
+	h.one(`INSERT INTO nodes (id, name, roles, enrolled_at, cert_serial, cert_expires_at, facts) VALUES (gen_random_uuid(), 'n', '{web}', now(), 's', now(), '{}') RETURNING id`)
 	return h
 }
 

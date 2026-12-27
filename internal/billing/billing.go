@@ -50,6 +50,8 @@ type Service struct {
 	store *store.Store
 	cfg   Config
 	log   *slog.Logger
+	// wake has what is due billed at once.
+	wake chan struct{}
 	// rates says when the rates of exchange were read last.
 	rates struct {
 		sync.Mutex
@@ -62,6 +64,7 @@ var (
 	_ billingv1connect.PaymentServiceHandler         = (*Service)(nil)
 	_ billingv1connect.BankServiceHandler            = (*Service)(nil)
 	_ billingv1connect.BooksServiceHandler           = (*Service)(nil)
+	_ billingv1connect.RenewalServiceHandler         = (*Service)(nil)
 	_ billingv1connect.BillingSettingsServiceHandler = (*Service)(nil)
 )
 
@@ -79,7 +82,7 @@ func New(st *store.Store, cfg Config, log *slog.Logger) *Service {
 	if cfg.Tell == nil {
 		cfg.Tell = func(context.Context, pgx.Tx, *db.Queries, string, string) (bool, error) { return false, nil }
 	}
-	return &Service{store: st, cfg: cfg, log: log}
+	return &Service{store: st, cfg: cfg, log: log, wake: make(chan struct{}, 1)}
 }
 
 // Register adds the services to the web API's server.
@@ -88,6 +91,7 @@ func (s *Service) Register(server *connect.Server) {
 	billingv1connect.RegisterPaymentServiceHandler(server, s)
 	billingv1connect.RegisterBankServiceHandler(server, s)
 	billingv1connect.RegisterBooksServiceHandler(server, s)
+	billingv1connect.RegisterRenewalServiceHandler(server, s)
 	billingv1connect.RegisterBillingSettingsServiceHandler(server, s)
 }
 

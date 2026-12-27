@@ -3,7 +3,7 @@
 import { ProductKind, type Subscription } from "@innkeeper/api";
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
-import { formatTime } from "../../lib/format.ts";
+import { formatDate, formatTime } from "../../lib/format.ts";
 import { extrasText, paysText, priceText } from "../../lib/sales.ts";
 
 /** What a subscription is, in a line. */
@@ -57,6 +57,12 @@ export function SubscriptionItem({
           </p>
         ) : (
           hosting && !s.endedAt && <p className="text-fg-muted">No project is in it yet.</p>
+        )}
+        {s.billedTo && !s.endedAt && (
+          <p>
+            Billed until {formatDate(s.billedTo)}
+            {s.renews && <span className="text-fg-muted"> · it renews by itself</span>}
+          </p>
         )}
         <p className="text-xs text-fg-muted">
           Since {formatTime(s.startedAt)}

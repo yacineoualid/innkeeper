@@ -339,7 +339,7 @@ func TestSameServer(t *testing.T) {
 		{Name: "alice", UID: 100001}, {Name: "bob", UID: 100002, Held: true}, {Name: "later", UID: 100009},
 	}}
 	m.write("/var/lib/innkeeper/core/kek", "the old key")
-	m.present.Certificate, m.done.Identity = []byte("a certificate"), ownbackup.Identity{}
+	m.present.Certificate, m.done.Identity, m.done.BillingHeld = []byte("a certificate"), ownbackup.Identity{}, true
 	c, out := m.command(nil)
 	if err := c.Run(t.Context()); err != nil {
 		t.Fatal(err)
@@ -359,6 +359,9 @@ func TestSameServer(t *testing.T) {
 	}
 	if s := out.String(); !strings.Contains(s, "stay as they are: alice\n") || !strings.Contains(s, "What was changed in Innkeeper after that is lost. Whoever") || strings.Contains(s, "later") || strings.Contains(s, "old server") {
 		t.Errorf("it says\n%s", s)
+	}
+	if !strings.Contains(out.String(), "Bills no longer come by themselves") {
+		t.Errorf("it does not say that bills were stopped:\n%s", out)
 	}
 	if got := strings.Join(m.calls, "; "); strings.Contains(got, "restart innkeeper-edge") {
 		t.Errorf("the sites were cut off: %s", got)

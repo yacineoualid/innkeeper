@@ -24,6 +24,9 @@ import {
   ProductKind,
   ProductSchema,
   ProductService,
+  ReadRenewalsResponseSchema,
+  RenewalService,
+  type SetBilledToRequest,
   SetupService,
   Shelf,
   type StartSubscriptionRequest,
@@ -84,6 +87,7 @@ type On = {
   agree?: (r: AgreePriceRequest) => void;
   end?: (r: EndSubscriptionRequest) => void;
   project?: (r: CreateProjectRequest) => void;
+  until?: (r: SetBilledToRequest) => void;
 };
 
 function server({
@@ -159,6 +163,17 @@ function server({
       endSubscription: (r) => {
         on.end?.(r);
         return create(EndSubscriptionResponseSchema);
+      },
+    });
+    service(RenewalService, {
+      readRenewals: () =>
+        create(ReadRenewalsResponseSchema, {
+          automatic: true,
+          coming: [{ billOn: timestampFromMs(Date.UTC(2027, 0, 21)), gross: euro(1000n) }],
+        }),
+      setBilledTo: (r) => {
+        on.until?.(r);
+        return {};
       },
     });
     service(PlaceService, {
@@ -243,6 +258,40 @@ describe("what a customer has, for the staff", () => {
     await waitFor(() => expect(start).toHaveBeenCalledTimes(1));
     const r = start.mock.calls[0]?.[0] as StartSubscriptionRequest;
     expect([r.priceId, r.projectId, r.agreed]).toEqual(["y1", "", undefined]);
+  });
+
+  it("says what comes next, and until when something is billed", async () => {
+    const until = vi.fn();
+    const start = vi.fn();
+    const paid = { ...hosting, renews: true, billedTo: timestampFromMs(Date.UTC(2027, 1, 3)) };
+    show({
+      subscriptions: [paid],
+      permissions: ["sales.manage", "sales.read", "customers.read"],
+      on: { until, start },
+    });
+    expect(
+      await screen.findByText(/Billed until February 3, 2027|Billed until Feb 3/),
+    ).toBeVisible();
+    expect(screen.getByText(/it renews by itself/)).toBeVisible();
+    expect(await screen.findByText("€10.00")).toBeVisible();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Billed until… for Small hosting (bakery)" }),
+    );
+    const day = screen.getByLabelText("Last day that is paid");
+    expect(day).toHaveValue("2027-02-03");
+    fireEvent.change(day, { target: { value: "2027-02-28" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save the day" }));
+    await waitFor(() => expect(until).toHaveBeenCalledOnce());
+    expect(until.mock.calls[0]?.[0]).toMatchObject({
+      subscriptionId: "s1",
+      billedTo: timestampFromMs(Date.UTC(2027, 1, 28)),
+    });
+
+    fireEvent.change(await screen.findByLabelText("Product"), { target: { value: "p1" } });
+    fireEvent.click(screen.getByLabelText("Bill it now, and before each new period"));
+    fireEvent.click(screen.getByRole("button", { name: "Give it to Annas Bakery" }));
+    await waitFor(() => expect(start).toHaveBeenCalledOnce());
+    expect(start.mock.calls[0]?.[0]).toMatchObject({ withoutBill: true });
   });
 
   it("agrees on a price, and goes back to the product's", async () => {

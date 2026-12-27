@@ -1,0 +1,119 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.billing.v1;
+
+import "google/protobuf/timestamp.proto";
+import "innkeeper/options/v1/options.proto";
+import "innkeeper/sales/v1/money.proto";
+
+// RenewalService has the bills that come by themselves (ADR-0048). Days are at midnight in
+// UTC, whatever the time zone of the seller is.
+service RenewalService {
+  // ReadRenewals returns what will be billed in the next 30 days, and what stands in the way.
+  rpc ReadRenewals(ReadRenewalsRequest) returns (ReadRenewalsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "sales.read";
+  }
+  // SetAutomaticBilling turns it on or off. Once it is on, what is due is billed at once.
+  rpc SetAutomaticBilling(SetAutomaticBillingRequest) returns (SetAutomaticBillingResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+  }
+  // SetBilledTo says until when something that a customer has is paid. The next period begins
+  // on the day after. FailedPrecondition if a bill for a later time is there: take it back
+  // first.
+  rpc SetBilledTo(SetBilledToRequest) returns (SetBilledToResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+  }
+  // BillNow bills a customer for what is due, such as after what was missing was entered.
+  rpc BillNow(BillNowRequest) returns (BillNowResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+  }
+}
+
+message ReadRenewalsRequest {
+  // Empty for all customers.
+  string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+}
+
+// RenewalLine is a period of something that a customer has.
+message RenewalLine {
+  string subscription_id = 1;
+  string description = 2;
+  // Unset for what has no period.
+  google.protobuf.Timestamp from = 3;
+  google.protobuf.Timestamp to = 4;
+}
+
+// ComingBill is one that will come.
+message ComingBill {
+  string customer_id = 1;
+  string customer_name = 2;
+  // The day on which it is written: today if it is due.
+  google.protobuf.Timestamp bill_on = 3;
+  repeated RenewalLine lines = 4;
+  // With the tax as it is today.
+  innkeeper.sales.v1.Money gross = 5;
+  // It comes at once, or would if it were on.
+  bool due = 6;
+}
+
+// Undated is something of which nobody said until when it is paid, so it is not billed.
+message Undated {
+  string subscription_id = 1;
+  string customer_id = 2;
+  string customer_name = 3;
+  string description = 4;
+  google.protobuf.Timestamp started_at = 5;
+  // The end of the period that goes on, counted from the day on which it began.
+  google.protobuf.Timestamp guess = 6;
+}
+
+// BillingProblem is why a customer could not be billed.
+message BillingProblem {
+  string customer_id = 1;
+  string customer_name = 2;
+  string problem = 3;
+  google.protobuf.Timestamp since = 4;
+}
+
+message ReadRenewalsResponse {
+  bool automatic = 1;
+  // How many days before a period begins it is billed.
+  uint32 lead_days = 2;
+  // The next ones, up to 100.
+  repeated ComingBill coming = 3;
+  bool more = 4;
+  repeated Undated undated = 5;
+  repeated BillingProblem problems = 6;
+  // Innkeeper was put back from a backup of that time, and turned automatic billing off: it
+  // does not know the bills since. Unset once it was turned on again.
+  google.protobuf.Timestamp restored_from = 7;
+}
+
+message SetAutomaticBillingRequest {
+  bool automatic = 1;
+  // 0 to 60.
+  uint32 lead_days = 2;
+}
+
+message SetAutomaticBillingResponse {}
+
+message SetBilledToRequest {
+  string subscription_id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  // The last day that is paid.
+  google.protobuf.Timestamp billed_to = 2;
+}
+
+message SetBilledToResponse {}
+
+message BillNowRequest {
+  string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+}
+
+message BillNowResponse {
+  // Empty if nothing was due.
+  string invoice_id = 1;
+  string invoice_number = 2;
+}

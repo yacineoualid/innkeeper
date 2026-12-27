@@ -1,13 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { timestampDate, timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { createClient } from "@connectrpc/connect";
 import { useQuery, useTransport } from "@connectrpc/connect-query";
 import {
   type Customer,
   HostingService,
+  Period,
   type Price,
   ProductKind,
   ProductService,
+  RenewalService,
   Shelf,
   type Subscription,
   SubscriptionService,
@@ -16,8 +19,10 @@ import { Button, Card, Checkbox, Field, Notice, SelectField } from "@innkeeper/u
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
+import { dayOf, dayText } from "../../lib/billing.ts";
 import { errorMessage } from "../../lib/errors.ts";
-import { amountExample, decimalText, parseAmount } from "../../lib/money.ts";
+import { formatDate } from "../../lib/format.ts";
+import { amountExample, decimalText, moneyText, parseAmount } from "../../lib/money.ts";
 import { priceText } from "../../lib/sales.ts";
 import { can, Permission, useCurrentUser } from "../../lib/session.ts";
 import { Feature, useInstallation } from "../../lib/setup.ts";
@@ -34,6 +39,11 @@ export function CustomerProducts({ customer }: { customer: Customer }) {
     { customerId: customer.id },
     { enabled: sells },
   );
+  const renewals = useQuery(
+    RenewalService.method.readRenewals,
+    { customerId: customer.id },
+    { enabled: sells && can(me, Permission.SalesRead) },
+  ).data;
   if (!sells) return null;
   const all = data?.subscriptions ?? [];
   const now = all.filter((s) => !s.endedAt);
@@ -43,12 +53,22 @@ export function CustomerProducts({ customer }: { customer: Customer }) {
   return (
     <Card
       title="What they have"
-      description={`The products of ${customer.name}. Bills for them do not come by themselves yet.`}
+      description={
+        renewals && !renewals.automatic
+          ? `The products of ${customer.name}. Bills do not come by themselves: turn them on under Sales, Renewals.`
+          : `The products of ${customer.name}.`
+      }
     >
       <div className="flex flex-col gap-5">
         {error && <Notice tone="danger">{errorMessage(error)}</Notice>}
         {isPending && <p className="text-fg-muted">Loading…</p>}
         {data && now.length === 0 && <p className="text-fg-muted">Nothing yet.</p>}
+        {renewals?.automatic && renewals.coming[0]?.billOn && renewals.coming[0].gross && (
+          <p className="text-sm">
+            The next bill comes on {formatDate(renewals.coming[0].billOn)}:{" "}
+            <strong>{moneyText(renewals.coming[0].gross)}</strong> with tax.
+          </p>
+        )}
         {now.length > 0 && (
           <ul aria-label="What they have" className="divide-y divide-line">
             {now.map((s) => (
@@ -70,7 +90,14 @@ export function CustomerProducts({ customer }: { customer: Customer }) {
             </ul>
           </details>
         )}
-        {canManage && data && <Give key={all.length} customer={customer} onDone={changed} />}
+        {canManage && data && (
+          <Give
+            key={all.length}
+            customer={customer}
+            automatic={renewals?.automatic ?? false}
+            onDone={changed}
+          />
+        )}
       </div>
     </Card>
   );
@@ -87,7 +114,16 @@ function amountIn(price: Price, text: string) {
 }
 
 /** A form that gives a customer a product. */
-function Give({ customer, onDone }: { customer: Customer; onDone: () => Promise<unknown> }) {
+function Give({
+  customer,
+  automatic,
+  onDone,
+}: {
+  customer: Customer;
+  /** Bills come by themselves here. */
+  automatic: boolean;
+  onDone: () => Promise<unknown>;
+}) {
   const client = createClient(SubscriptionService, useTransport());
   const products = useQuery(ProductService.method.listProducts);
   const accounts = useQuery(HostingService.method.listAccounts).data?.accounts ?? [];
@@ -95,6 +131,7 @@ function Give({ customer, onDone }: { customer: Customer; onDone: () => Promise<
   const [priceId, setPriceId] = useState("");
   const [projectId, setProjectId] = useState("");
   const [another, setAnother] = useState(false);
+  const [bill, setBill] = useState(true);
   const [amount, setAmount] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -119,6 +156,7 @@ function Give({ customer, onDone }: { customer: Customer; onDone: () => Promise<
         priceId: price.id,
         projectId: product.kind === ProductKind.OTHER ? "" : projectId,
         agreed: other.agreed,
+        withoutBill: !bill,
       });
       await onDone();
     } catch (e) {
@@ -213,6 +251,14 @@ function Give({ customer, onDone }: { customer: Customer; onDone: () => Promise<
           onChange={(e) => setAmount(e.target.value)}
         />
       )}
+      {product && automatic && (
+        <Checkbox
+          label="Bill it now, and before each new period"
+          hint="Without it, nothing is billed until you say until when it is paid."
+          checked={bill}
+          onChange={(e) => setBill(e.target.checked)}
+        />
+      )}
       {error && <Notice tone="danger">{error}</Notice>}
       <div>
         <Button type="submit" variant="primary" busy={busy}>
@@ -232,7 +278,9 @@ function Changes({
   onChange: () => Promise<unknown>;
 }) {
   const client = createClient(SubscriptionService, useTransport());
-  const [mode, setMode] = useState<"view" | "price" | "end">("view");
+  const renewals = createClient(RenewalService, useTransport());
+  const [mode, setMode] = useState<"view" | "price" | "until" | "end">("view");
+  const [until, setUntil] = useState(() => (s.billedTo ? dayText(timestampDate(s.billedTo)) : ""));
   const [amount, setAmount] = useState(() =>
     s.agreed ? decimalText(s.agreed.units, s.agreed.decimals ?? 2) : "",
   );
@@ -262,6 +310,14 @@ function Changes({
     if ("error" in other) return setError(other.error);
     void run(() => client.agreePrice({ subscriptionId: s.id, agreed: other.agreed }));
   }
+  function say(event: FormEvent) {
+    event.preventDefault();
+    const day = dayOf(until);
+    if (!day) return setError("Enter the last day that is paid.");
+    void run(() =>
+      renewals.setBilledTo({ subscriptionId: s.id, billedTo: timestampFromDate(day) }),
+    );
+  }
   const cancel = (
     <Button onClick={() => setMode("view")} disabled={busy}>
       Cancel
@@ -273,6 +329,11 @@ function Changes({
         <Button onClick={() => setMode("price")} aria-label={`Agree on a price for ${name}`}>
           Agree on a price…
         </Button>
+        {s.price && s.price.period !== Period.ONCE && (
+          <Button onClick={() => setMode("until")} aria-label={`Billed until… for ${name}`}>
+            Billed until…
+          </Button>
+        )}
         <Button onClick={() => setMode("end")} aria-label={`End ${name}…`}>
           End…
         </Button>
@@ -299,6 +360,32 @@ function Changes({
         <div className="flex flex-wrap gap-2">
           <Button type="submit" variant="primary" busy={busy}>
             Save the price
+          </Button>
+          {cancel}
+        </div>
+      </form>
+    );
+  }
+  if (mode === "until") {
+    return (
+      <form
+        onSubmit={say}
+        noValidate
+        aria-label={`Until when ${name} is billed`}
+        className="flex flex-col gap-3 rounded-md border border-line p-3"
+      >
+        <Field
+          label="Last day that is paid"
+          hint="The next period begins on the day after, on the same day of each month."
+          type="date"
+          className="sm:max-w-60"
+          value={until}
+          onChange={(e) => setUntil(e.target.value)}
+        />
+        {error && <Notice tone="danger">{error}</Notice>}
+        <div className="flex flex-wrap gap-2">
+          <Button type="submit" variant="primary" busy={busy}>
+            Save the day
           </Button>
           {cancel}
         </div>

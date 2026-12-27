@@ -69,6 +69,11 @@ message Subscription {
   // not see the price, and as long as the seller is not known.
   Tax tax = 16;
   TaxedAmount pays = 17;
+  // The last day that is billed, at midnight in UTC. Unset if nobody said it, for what is
+  // paid once, and for those who may not see the price.
+  google.protobuf.Timestamp billed_to = 18;
+  // The next bill for it comes by itself, for a period that begins on the day after.
+  bool renews = 19;
 }
 
 message ListSubscriptionsRequest {
@@ -91,6 +96,9 @@ message StartSubscriptionRequest {
   // belong to it from now on. It gets the product's plan. Empty for a place in which the
   // customer makes one.
   string project_id = 5 [(innkeeper.options.v1.names) = NAMES_PROJECT];
+  // Where bills come by themselves, the first one comes at once. With this, it does not:
+  // somebody says until when it is paid, or writes the bill.
+  bool without_bill = 6;
 }
 
 message StartSubscriptionResponse {

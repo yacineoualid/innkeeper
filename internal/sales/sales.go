@@ -41,6 +41,8 @@ type Config struct {
 	Publish func(ctx context.Context, tx pgx.Tx, e jobs.Event) error
 	// VIES says whether a VAT number of the EU is good.
 	VIES *vies.Client
+	// Renew has what is due billed now; nil for nothing.
+	Renew func()
 }
 
 // Service answers the methods of the contract innkeeper.sales.v1.
@@ -71,6 +73,9 @@ func New(st *store.Store, cfg Config, log *slog.Logger) *Service {
 	}
 	if cfg.VIES == nil {
 		cfg.VIES = &vies.Client{}
+	}
+	if cfg.Renew == nil {
+		cfg.Renew = func() {}
 	}
 	if cfg.Access == nil {
 		cfg.Access = auth.StaffOnly{}

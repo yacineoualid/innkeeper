@@ -139,6 +139,7 @@ It is the same command that the installer uses. **Projects that are on the serve
 - **Projects that were made after the backup** are unknown to Innkeeper then. Their users, files and databases stay on the server, but their sites are no longer served, and nothing manages them. The agent's log names them. Make them again with other names, and copy their files.
 - **Settings** of a project that were changed after the backup, such as its domains, are as they were before.
 - **Staff whose access you took away after the backup** have it again: look at **Staff and roles**.
+- **Bills that were sent after the backup** are unknown to Innkeeper, and so are payments since. Bills no longer come by themselves until you [turn them on again](renewals.md#after-a-restore).
 
 What Innkeeper's database was before that is copied to `/var/lib/innkeeper/core/copies`. The last three copies are kept. If the database is so damaged that it cannot be copied, the command says so and changes nothing. Add `--without-copy` to replace it all the same.
 
