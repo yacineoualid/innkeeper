@@ -167,7 +167,8 @@ func (s *Service) consents(ctx context.Context, db *db.Queries, q *quote) error 
 	}
 	var names []string
 	for i, t := range all {
-		if t.Asks || slices.Contains([]string{"privacy", "withdrawal", "data"}, t.Role) {
+		// Only consumers can withdraw.
+		if t.Asks || slices.Contains([]string{"privacy", "data"}, t.Role) || t.Role == "withdrawal" && !p.Buyer.Firm {
 			q.texts, q.out.Texts = append(q.texts, t), append(q.out.Texts, shown[i])
 		}
 		if t.Asks {

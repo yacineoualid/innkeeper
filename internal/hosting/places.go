@@ -250,10 +250,14 @@ func addProductPlaces(ctx context.Context, q *db.Queries, customer uuid.UUID, ou
 	if err != nil {
 		return err
 	}
+	waits, err := q.WaitsForTransfer(ctx, customer)
+	if err != nil {
+		return err
+	}
 	for _, r := range rows {
 		p := &hostingv1.Place{
 			PlanId: r.Plan.ID.String(), PlanName: r.Plan.Name, PlanDescription: r.Plan.Description, Limits: limits[r.Plan.ID].Messages(),
-			Places: 1, SubscriptionId: r.ID.String(), ProductName: r.ProductName,
+			Places: 1, SubscriptionId: r.ID.String(), ProductName: r.ProductName, WaitsForTransfer: waits,
 		}
 		if r.ProjectID != nil {
 			p.Taken, p.ProjectName = 1, *r.ProjectName
@@ -265,6 +269,7 @@ func addProductPlaces(ctx context.Context, q *db.Queries, customer uuid.UUID, ou
 
 var (
 	errNoSubscription = connect.NewError(connect.CodeNotFound, "you have no such product, or it ended")
+	errTransferFirst  = connect.NewError(connect.CodeFailedPrecondition, "your order waits for your transfer: you can make a project once the money is here")
 	errPlaceOfProduct = connect.NewError(connect.CodeResourceExhausted, "there is a project in this place already: remove it first, or ask your host for another one")
 )
 
@@ -299,6 +304,11 @@ func (h placeHandler) inProductPlace(ctx context.Context, customer uuid.UUID, re
 			}
 			if locked.ProjectID != nil || locked.Plan.ID != place.Plan.ID {
 				return errPlaceOfProduct
+			}
+			if waits, err := q.WaitsForTransfer(ctx, customer); err != nil {
+				return err
+			} else if waits {
+				return errTransferFirst
 			}
 			return notTooMany(ctx, q, customer, now)
 		},

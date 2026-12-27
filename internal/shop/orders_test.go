@@ -392,6 +392,10 @@ func TestQuote(t *testing.T) {
 		if !slices.Equal(ticks, tc.consents) {
 			t.Errorf("%s: they tick %q, want %q", name, ticks, tc.consents)
 		}
+		withdrawal := slices.ContainsFunc(q.GetTexts(), func(x *shopv1.ShopText) bool { return x.GetRole() == salesv1.TermsRole_TERMS_ROLE_WITHDRAWAL })
+		if withdrawal == tc.buyer.GetFirm() {
+			t.Errorf("%s: the texts are %v", name, q.GetTexts())
+		}
 		if want := map[string]string{"en": "Order with obligation to pay", "de": "Zahlungspflichtig bestellen"}[tc.language]; q.GetButton() != want || !q.GetTransfer() || q.GetCheckout().GetAmount() != tc.gross || q.GetTrial() {
 			t.Errorf("%s: %v", name, q)
 		}
@@ -804,6 +808,12 @@ func TestTransfer(t *testing.T) {
 	h.state(paid, orderWaiting)
 	o := h.row(paid)
 	invoice := o.InvoiceID.String()
+	// What they ordered cannot become something else before it is paid: the order would end what
+	// it was, and what it became would go on.
+	change := &billingv1.ChangeSubscriptionRequest{CustomerId: o.CustomerID.String(), SubscriptionId: o.SubscriptionID.String(), PriceId: h.small}
+	if _, err := h.billing.ChangeSubscription(h.ctx, change); connect.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "waits for its transfer") {
+		t.Errorf("changed before the transfer: %v", err)
+	}
 	_, err := h.billing.RecordPayment(h.ctx, &billingv1.RecordPaymentRequest{CustomerId: o.CustomerID.String(), Amount: euros(6500), Method: billingv1.PaymentMethod_PAYMENT_METHOD_TRANSFER, InvoiceId: invoice, Key: uuid.NewString()})
 	h.ok("book the transfer", err)
 	_, err = h.billing.CreditInvoice(h.ctx, &billingv1.CreditInvoiceRequest{CustomerId: h.row(taken).CustomerID.String(), InvoiceId: h.row(taken).InvoiceID.String(), Reason: "They asked for it."})

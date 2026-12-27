@@ -59,6 +59,9 @@ message Place {
   string product_name = 8;
   // The project in the place of a product, if there is one.
   string project_name = 9;
+  // They ordered it in the shop, and their transfer has not come yet: there can be no project
+  // in it until then (ADR-0051).
+  bool waits_for_transfer = 10;
 }
 
 message ListPlacesRequest {

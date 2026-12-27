@@ -37,7 +37,6 @@ import { Route as PanelAccountRouteImport } from './routes/panel/account'
 import { Route as PanelPeopleRouteImport } from './routes/panel/people'
 import { Route as PanelProductsRouteImport } from './routes/panel/products'
 import { Route as PrototypesPanelRouteImport } from './routes/prototypes/panel'
-import { Route as StoreIndexRouteImport } from './routes/store/index'
 import { Route as ConsoleCustomersCustomerIdRouteImport } from './routes/console/customers_.$customerId'
 import { Route as ConsoleSalesChar123SectionChar125RouteImport } from './routes/console/sales.{-$section}'
 import { Route as ConsoleServersServerIdRouteImport } from './routes/console/servers_.$serverId'
@@ -186,11 +185,6 @@ const PrototypesPanelRoute = PrototypesPanelRouteImport.update({
   path: '/prototypes/panel',
   getParentRoute: () => rootRouteImport,
 } as any)
-const StoreIndexRoute = StoreIndexRouteImport.update({
-  id: '/store/',
-  path: '/store/',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const ConsoleCustomersCustomerIdRoute =
   ConsoleCustomersCustomerIdRouteImport.update({
     id: '/customers_/$customerId',
@@ -261,7 +255,6 @@ export interface FileRoutesByFullPath {
   '/prototypes/panel': typeof PrototypesPanelRoute
   '/console/': typeof ConsoleIndexRoute
   '/panel/': typeof PanelIndexRoute
-  '/store/': typeof StoreIndexRoute
   '/console/customers/$customerId': typeof ConsoleCustomersCustomerIdRoute
   '/console/sales/{-$section}': typeof ConsoleSalesChar123SectionChar125Route
   '/console/servers/$serverId': typeof ConsoleServersServerIdRoute
@@ -297,7 +290,6 @@ export interface FileRoutesByTo {
   '/prototypes/panel': typeof PrototypesPanelRoute
   '/console': typeof ConsoleIndexRoute
   '/panel': typeof PanelIndexRoute
-  '/store': typeof StoreIndexRoute
   '/console/customers/$customerId': typeof ConsoleCustomersCustomerIdRoute
   '/console/sales/{-$section}': typeof ConsoleSalesChar123SectionChar125Route
   '/console/servers/$serverId': typeof ConsoleServersServerIdRoute
@@ -336,7 +328,6 @@ export interface FileRoutesById {
   '/prototypes/panel': typeof PrototypesPanelRoute
   '/console/': typeof ConsoleIndexRoute
   '/panel/': typeof PanelIndexRoute
-  '/store/': typeof StoreIndexRoute
   '/console/customers_/$customerId': typeof ConsoleCustomersCustomerIdRoute
   '/console/sales/{-$section}': typeof ConsoleSalesChar123SectionChar125Route
   '/console/servers_/$serverId': typeof ConsoleServersServerIdRoute
@@ -376,7 +367,6 @@ export interface FileRouteTypes {
     | '/prototypes/panel'
     | '/console/'
     | '/panel/'
-    | '/store/'
     | '/console/customers/$customerId'
     | '/console/sales/{-$section}'
     | '/console/servers/$serverId'
@@ -412,7 +402,6 @@ export interface FileRouteTypes {
     | '/prototypes/panel'
     | '/console'
     | '/panel'
-    | '/store'
     | '/console/customers/$customerId'
     | '/console/sales/{-$section}'
     | '/console/servers/$serverId'
@@ -450,7 +439,6 @@ export interface FileRouteTypes {
     | '/prototypes/panel'
     | '/console/'
     | '/panel/'
-    | '/store/'
     | '/console/customers_/$customerId'
     | '/console/sales/{-$section}'
     | '/console/servers_/$serverId'
@@ -470,7 +458,6 @@ export interface RootRouteChildren {
   SetupRoute: typeof SetupRoute
   SignInRoute: typeof SignInRoute
   PrototypesPanelRoute: typeof PrototypesPanelRoute
-  StoreIndexRoute: typeof StoreIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -671,13 +658,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PrototypesPanelRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/store/': {
-      id: '/store/'
-      path: '/store'
-      fullPath: '/store/'
-      preLoaderRoute: typeof StoreIndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/console/customers_/$customerId': {
       id: '/console/customers_/$customerId'
       path: '/customers/$customerId'
@@ -814,7 +794,6 @@ const rootRouteChildren: RootRouteChildren = {
   SetupRoute: SetupRoute,
   SignInRoute: SignInRoute,
   PrototypesPanelRoute: PrototypesPanelRoute,
-  StoreIndexRoute: StoreIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

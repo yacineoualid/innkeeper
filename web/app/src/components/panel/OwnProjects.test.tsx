@@ -98,6 +98,30 @@ describe("NewInPlaces", () => {
     expect(screen.queryByRole("button")).toBeNull();
   });
 
+  it("waits for the transfer of an order", async () => {
+    renderWithApi(
+      <NewInPlaces />,
+      createRouterTransport(({ service }) => {
+        signedIn(service, owner);
+        service(PlaceService, {
+          listPlaces: () =>
+            create(ListPlacesResponseSchema, {
+              places: [
+                {
+                  subscriptionId: "s1",
+                  productName: "Small hosting",
+                  places: 1,
+                  waitsForTransfer: true,
+                },
+              ],
+            }),
+        });
+      }),
+    );
+    expect(await screen.findByText(/^Your order waits for your transfer\./)).toBeVisible();
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
   it("is only for a customer's owners", async () => {
     const member = {
       customers: [{ customerId: "c1", name: "Annas", permissions: ["hosting.read"] }],

@@ -65,6 +65,8 @@ So a minute is enough, if the server has what it needs before the first customer
 6. **The order is one page**: what, how often it is paid, how the site begins, who you are, how you pay, and the sum. The sum stands beside it all the time, with the tax, and with what comes after the first period.
 7. **Email, name, street, postcode, city, country**: that is what a bill and a contract need, and browsers fill it in. A firm adds its name and tax number. No telephone number and no password. The voucher is behind a link, so that nobody goes looking for one.
 8. **The page is a page of its own**, like the one for paying ([ADR-0049](0049-cards-and-other-ways-to-pay.md), decision 6). It has Stripe's fields on it, so it has nothing of the panel, and the browser lets it call one service of the control plane and no other.
+
+   Refined while building it: so is the whole shop, `shop.html`, as strangers need nothing of the panel. Only the address for ordering, `/store/order/…`, lets Stripe's program in. All links between the pages load a new one, so that the rules of each hold.
 9. **How the site begins**: with WordPress, or empty. With a domain that they have, or with an address of the host's until they have one. Buying a domain comes with slice 9.
 10. **Right above the button** stands all that the law wants there, in one block and without a link: the product, the sum for the period and by the month, the fee, what it costs later, that it renews by itself, and how it ends. The button says *Order with obligation to pay*.
 11. **Two ticks at most, and nobody sets them beforehand**: the terms, and for consumers in the EU and the UK, that it is to begin at once. In the USA, the second is the consent to the renewal. Innkeeper keeps the words, the time and the address from which they came.
@@ -77,6 +79,8 @@ So a minute is enough, if the server has what it needs before the first customer
 13. **With the payment, all of it happens in one transaction**: the customer with their billing details, what they agreed to, the product, the bill, and the payment for it. The names of all of these are made up before Stripe hears of the order. So a payment that comes back after the line was cut finds its order, and there is one customer and one bill, whatever is clicked how often.
 14. **What the page shows is what is paid.** It sends the sum that it shows. If a price, a tax or a voucher has changed since, nothing is ordered, and the page says what is different.
 15. **Whoever pays by transfer is a customer at once**, and has the bill, as firms need one to pay at all. The site comes with the money. If none comes in 14 days, the order lapses: a credit note takes the bill back, and they hear of it.
+
+    Refined while building it: until the money is there, they cannot make a project in the panel either, and what they ordered cannot become something else. Otherwise somebody has hosting for two weeks and never pays, or keeps what the order became after it has lapsed.
 16. **A direct debit that is on its way counts as paid** (Q2), as in [ADR-0050](0050-when-somebody-does-not-pay.md). The host can choose to wait for the money, which takes about a week. If the bank does not pay it, the project of a new customer is suspended on the same day.
 17. **An email confirms the order** before anything is made: what was agreed, the texts of that day as files, how to withdraw, and what they ticked.
 

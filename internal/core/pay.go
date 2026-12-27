@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/billing/v1/billingv1connect"
+	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/shop/v1/shopv1connect"
 	"github.com/yacineoualid/innkeeper/internal/pay"
 )
 
@@ -22,15 +23,44 @@ var hostLike = regexp.MustCompile(`^[A-Za-z0-9.-]+(?::[0-9]{1,5})?$`)
 // panel, with its sites and files, is out of reach.
 func newPayPage(assets fs.FS, from pay.Sources) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		h := w.Header()
-		h.Set("Content-Security-Policy", payPolicy(r.Host, from))
-		// The service may open windows of its own, such as PayPal's. A window with another
-		// page of ours, which has "same-origin", is cut off from this one all the same.
-		h.Set("Cross-Origin-Opener-Policy", "same-origin-allow-popups")
-		h.Set("Permissions-Policy", "payment=(self"+quoted(from.Frames)+")")
-		h.Set("X-Robots-Tag", "noindex")
-		h.Set("Cache-Control", "no-store") // the address is worth something
+		withService(w.Header(), r.Host, billingv1connect.PayServiceName, from)
+		w.Header().Set("X-Robots-Tag", "noindex")
+		w.Header().Set("Cache-Control", "no-store") // the address is worth something
 		http.ServeFileFS(w, r, assets, "pay.html")
+	})
+}
+
+// withService sets the rules for a page that runs the program of a payment service, and may
+// call one service of the control plane.
+func withService(h http.Header, host, service string, from pay.Sources) {
+	h.Set("Content-Security-Policy", alonePolicy(host, service, from))
+	// The service may open windows of its own, such as PayPal's. A window with another page of
+	// ours, which has "same-origin", is cut off from this one all the same.
+	h.Set("Cross-Origin-Opener-Policy", "same-origin-allow-popups")
+	h.Set("Permissions-Policy", "payment=(self"+quoted(from.Frames)+")")
+}
+
+// newShopPage serves the shop (ADR-0051, decision 8), a page of its own for the same reasons.
+// Only the page for ordering runs the payment service's program. The rest of the shop has
+// nothing from outside.
+func newShopPage(assets fs.FS, from pay.Sources) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch h := w.Header(); {
+		case strings.HasPrefix(r.URL.Path, "/store/order/"):
+			withService(h, r.Host, shopv1connect.ShopServiceName, from)
+			h.Set("X-Robots-Tag", "noindex")
+		default:
+			h.Set("Content-Security-Policy", alonePolicy(r.Host, shopv1connect.ShopServiceName, pay.Sources{}))
+			if r.URL.Path != "/store" {
+				h.Set("X-Robots-Tag", "noindex")
+			}
+		}
+		h := w.Header()
+		h.Set("Cache-Control", "no-cache")
+		if strings.HasPrefix(r.URL.Path, "/store/done/") {
+			h.Set("Cache-Control", "no-store") // the address is worth something
+		}
+		http.ServeFileFS(w, r, assets, "shop.html")
 	})
 }
 
@@ -44,18 +74,24 @@ func quoted(sources []string) string {
 	return b.String()
 }
 
-func payPolicy(host string, from pay.Sources) string {
+// alonePolicy lets a page call one service of the control plane, and load from us and from
+// somebody else what it needs, and nothing more.
+func alonePolicy(host, service string, from pay.Sources) string {
 	// The path is a part of the rule. Without a host that can be named, the page still works,
 	// and what it may call here is wider.
 	own := "'self'"
 	if hostLike.MatchString(host) {
-		own = host + RPCPrefix + "/" + billingv1connect.PayServiceName + "/"
+		own = host + RPCPrefix + "/" + service + "/"
 	}
 	rule := func(name, own string, others []string) string {
 		return name + " " + strings.Join(append([]string{own}, others...), " ")
 	}
+	frames := "'none'"
+	if len(from.Frames) > 0 {
+		frames = strings.Join(from.Frames, " ")
+	}
 	return strings.Join([]string{
 		"default-src 'none'", rule("script-src", "'self'", from.Scripts), "style-src 'self' 'unsafe-inline'", rule("img-src", "'self' data:", from.Images), "font-src 'self'",
-		rule("connect-src", own, from.Calls), "frame-src " + strings.Join(from.Frames, " "), "object-src 'none'", "base-uri 'none'", "form-action 'none'", "frame-ancestors 'none'",
+		rule("connect-src", own, from.Calls), "frame-src " + frames, "object-src 'none'", "base-uri 'none'", "form-action 'none'", "frame-ancestors 'none'",
 	}, "; ")
 }

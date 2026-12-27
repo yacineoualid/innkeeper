@@ -9,12 +9,13 @@ import { defineConfig } from "vitest/config";
 // During development, API calls go to a local innkeeper-core.
 const core = process.env.INNKEEPER_CORE_URL ?? "http://127.0.0.1:8443";
 
-// The page for paying is a page of its own (pay.html), as innkeeper-core serves it.
-const payPage = {
-  name: "innkeeper-pay-page",
+// The page for paying and the shop are pages of their own, as innkeeper-core serves them.
+const ownPages = {
+  name: "innkeeper-own-pages",
   configureServer(server: ViteDevServer) {
     server.middlewares.use((req, _res, next) => {
       if (req.url && /^\/pay\/[^/.]*(\?|$)/.test(req.url)) req.url = "/pay.html";
+      if (req.url && /^\/store(\/[^.]*)?(\?|$)/.test(req.url)) req.url = "/shop.html";
       next();
     });
   },
@@ -22,7 +23,7 @@ const payPage = {
 
 export default defineConfig({
   plugins: [
-    payPage,
+    ownPages,
     tanstackRouter({ target: "react", autoCodeSplitting: true }),
     react(),
     tailwindcss(),
@@ -37,7 +38,7 @@ export default defineConfig({
   },
   build: {
     target: "es2023",
-    rolldownOptions: { input: ["index.html", "pay.html"] },
+    rolldownOptions: { input: ["index.html", "pay.html", "shop.html"] },
   },
   test: {
     environment: "jsdom",

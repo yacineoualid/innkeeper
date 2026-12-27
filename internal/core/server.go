@@ -224,6 +224,9 @@ func newHandler(cfg Config, log *slog.Logger) http.Handler {
 	}
 	if cfg.WebAssets != nil {
 		mux.Handle("GET /pay/{token}", newPayPage(cfg.WebAssets, cfg.Pay))
+		shop := newShopPage(cfg.WebAssets, cfg.Pay)
+		mux.Handle("GET /store", shop)
+		mux.Handle("GET /store/{rest...}", shop)
 	}
 	mux.Handle("/", newWebHandler(cfg.WebAssets))
 

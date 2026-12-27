@@ -1,0 +1,209 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+import { type Client, Code, ConnectError } from "@connectrpc/connect";
+import { type ReadShopfrontResponse, type ShopService, TermsRole } from "@innkeeper/api";
+import { Button, Notice } from "@innkeeper/ui";
+import { type ReactNode, useCallback, useEffect, useState } from "react";
+import { ThemeToggle } from "../components/ThemeToggle.tsx";
+import { errorMessage } from "../lib/errors.ts";
+import { bestLanguage, ownName } from "../lib/languages.ts";
+import { DonePage } from "./DonePage.tsx";
+import { FrontPage } from "./FrontPage.tsx";
+import { OrderPage } from "./OrderPage.tsx";
+import { TextPage } from "./TextPage.tsx";
+import { type Language, shopWords } from "./words.ts";
+
+export type ShopClient = Client<typeof ShopService>;
+
+const languages = ["de", "en"] as const;
+const isLanguage = (s: string | null): s is Language => s === "de" || s === "en";
+
+/** Addresses keep the language in which somebody reads. */
+export const at = (path: string, language: Language) => `${path}?language=${language}`;
+
+/** The shop (ADR-0051): what is on sale, an order, how it goes on, and the host's texts. */
+export function ShopApp({
+  path,
+  search,
+  client,
+}: {
+  path: string;
+  search: string;
+  client: ShopClient;
+}) {
+  const asked = new URLSearchParams(search);
+  const [language, setLanguage] = useState<Language>(() => {
+    const wanted = asked.get("language");
+    return isLanguage(wanted) ? wanted : (bestLanguage(["en", "de"]) as Language);
+  });
+  const [front, setFront] = useState<ReadShopfrontResponse>();
+  const [error, setError] = useState<unknown>();
+  const w = shopWords[language];
+  const [, , part = "", id = ""] = path.split("/");
+
+  const read = useCallback(async () => {
+    setError(undefined);
+    try {
+      setFront(await client.readShopfront({ language }));
+    } catch (e) {
+      setError(e);
+    }
+  }, [client, language]);
+  useEffect(() => void read(), [read]);
+  useEffect(() => {
+    document.documentElement.lang = language;
+  }, [language]);
+
+  function choose(l: Language) {
+    setLanguage(l);
+    const now = new URLSearchParams(location.search);
+    now.set("language", l);
+    history.replaceState(null, "", `${location.pathname}?${now}`);
+  }
+
+  let page: ReactNode;
+  if (part === "done") {
+    // An order can be looked at whether the shop is open or not.
+    page = (
+      <DonePage
+        client={client}
+        token={id}
+        language={language}
+        back={asked.has("redirect_status")}
+      />
+    );
+  } else if (error) {
+    page = (
+      <Notice tone="danger" title={w.wrong}>
+        <div className="flex flex-col items-start gap-3">
+          <p>{errorMessage(error)}</p>
+          <Button onClick={() => void read()}>{w.tryAgain}</Button>
+        </div>
+      </Notice>
+    );
+  } else if (!front) {
+    page = <p className="text-fg-muted">{w.loading}</p>;
+  } else if (!front.open) {
+    page = (
+      <div className="flex flex-col gap-2">
+        <h1 className="text-3xl font-semibold tracking-tight">{w.closed}</h1>
+        <p className="text-fg-muted">{w.closedText}</p>
+      </div>
+    );
+  } else if (part === "") {
+    page = <FrontPage front={front} language={language} />;
+  } else if (part === "order") {
+    page = (
+      <OrderPage
+        client={client}
+        front={front}
+        productId={id}
+        period={asked.get("period") ?? ""}
+        voucher={asked.get("voucher") ?? ""}
+        language={language}
+      />
+    );
+  } else if (part === "text") {
+    page = <TextPage client={client} versionId={id} language={language} />;
+  } else {
+    page = <NotHere language={language} />;
+  }
+
+  return (
+    <div className="flex min-h-dvh flex-col">
+      <header className="border-b border-line bg-surface">
+        <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3">
+          <a href={at("/store", language)} className="min-w-0 text-lg font-semibold break-words">
+            {front?.host ?? "…"}
+          </a>
+          <div className="flex items-center gap-4 text-sm">
+            {languages.map((l) => (
+              <button
+                key={l}
+                type="button"
+                lang={l}
+                aria-pressed={l === language}
+                onClick={() => choose(l)}
+                className={
+                  l === language ? "font-medium" : "text-fg-muted underline underline-offset-4"
+                }
+              >
+                {ownName(l)}
+              </button>
+            ))}
+            <a href="/sign-in" className="underline underline-offset-4">
+              {w.signIn}
+            </a>
+            <ThemeToggle />
+          </div>
+        </div>
+      </header>
+      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 px-4 py-8">
+        {front?.staffOnly && <Notice tone="warning">{w.staffOnly}</Notice>}
+        {page}
+      </main>
+      <Foot front={front} language={language} />
+    </div>
+  );
+}
+
+export function NotHere({ language, text }: { language: Language; text?: string }) {
+  const w = shopWords[language];
+  return (
+    <div className="flex flex-col gap-3">
+      <h1 className="text-2xl font-semibold tracking-tight">{w.notFound}</h1>
+      {text && <p>{text}</p>}
+      <p>
+        <a href={at("/store", language)} className="underline underline-offset-4">
+          {w.back}
+        </a>
+      </p>
+    </div>
+  );
+}
+
+/** Whether an error says that something is not there. */
+export const isNotFound = (e: unknown) => e instanceof ConnectError && e.code === Code.NotFound;
+
+// The order in which people look for them.
+const order = [
+  TermsRole.PROVIDER,
+  TermsRole.PRIVACY,
+  TermsRole.TERMS,
+  TermsRole.WITHDRAWAL,
+  TermsRole.ACCESSIBILITY,
+  TermsRole.DATA,
+  TermsRole.OTHER,
+];
+
+/** The host's texts, and how to end a contract: the law wants both on every page. */
+function Foot({ front, language }: { front?: ReadShopfrontResponse; language: Language }) {
+  const w = shopWords[language];
+  const texts = [...(front?.texts ?? [])].sort(
+    (a, b) => order.indexOf(a.role) - order.indexOf(b.role),
+  );
+  return (
+    <footer className="border-t border-line bg-surface">
+      <nav
+        aria-label={front?.host || "Shop"}
+        className="mx-auto flex w-full max-w-5xl flex-wrap items-center gap-x-6 gap-y-3 px-4 py-6 text-sm"
+      >
+        {texts.map((t) => (
+          <a
+            key={t.versionId}
+            href={at(`/store/text/${t.versionId}`, language)}
+            className="underline underline-offset-4"
+          >
+            {t.name}
+          </a>
+        ))}
+        <a
+          href={at("/cancel", language)}
+          className="rounded-md border border-line-strong px-3 py-1.5 font-medium"
+        >
+          {w.cancel}
+        </a>
+      </nav>
+    </footer>
+  );
+}

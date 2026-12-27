@@ -13,7 +13,7 @@ import (
 //
 // Existing files are served as they are; hashed files under assets/ are cached
 // for a year. Any other path without a file extension gets index.html, so the
-// app's router can handle /console/..., /panel/... and /store/....
+// app's router can handle /console/... and /panel/....
 func newWebHandler(assets fs.FS) http.Handler {
 	if assets == nil {
 		return http.HandlerFunc(serveNoWebApp)

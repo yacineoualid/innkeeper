@@ -69,3 +69,42 @@ func TestPayPage(t *testing.T) {
 		}
 	}
 }
+
+// TestShopPage: the shop may call its own service and no other, and only the page for ordering
+// has something of the payment service.
+func TestShopPage(t *testing.T) {
+	s, err := New(Config{
+		Pay:       stripe.Sources(""),
+		WebAssets: fstest.MapFS{"index.html": {Data: []byte("the panel")}, "shop.html": {Data: []byte("the shop")}},
+	}, slog.New(slog.DiscardHandler))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for path, want := range map[string]struct{ stripe, listed, stored bool }{
+		"/store": {false, true, true}, "/store/": {false, false, true}, "/store/text/1": {false, false, true},
+		"/store/done/0123456789abcdef0123456789abcdef": {false, false, false}, "/store/order/1": {true, false, true}, "/store/order/1?period=year": {true, false, true},
+	} {
+		r := httptest.NewRequest(http.MethodGet, path, nil)
+		r.Host = "panel.example.com"
+		w := httptest.NewRecorder()
+		s.Handler().ServeHTTP(w, r)
+		h, policy := w.Header(), w.Header().Get("Content-Security-Policy")
+		if w.Body.String() != "the shop" {
+			t.Errorf("%s is %q", path, w.Body)
+		}
+		if strings.Contains(policy, "stripe") != want.stripe || !strings.Contains(policy, "connect-src panel.example.com/rpc/innkeeper.shop.v1.ShopService/") || !strings.Contains(policy, "default-src 'none'") || !strings.Contains(policy, "frame-ancestors 'none'") {
+			t.Errorf("%s: %s", path, policy)
+		}
+		if !want.stripe && (!strings.Contains(policy, "frame-src 'none'") || h.Get("Cross-Origin-Opener-Policy") != "same-origin") {
+			t.Errorf("%s: %v", path, h)
+		}
+		if (h.Get("X-Robots-Tag") == "") != want.listed || (h.Get("Cache-Control") != "no-store") != want.stored {
+			t.Errorf("%s: %v", path, h)
+		}
+	}
+	r := httptest.NewRequest(http.MethodGet, "/storehouse", nil)
+	w := httptest.NewRecorder()
+	if s.Handler().ServeHTTP(w, r); w.Body.String() != "the panel" {
+		t.Errorf("another page is %q", w.Body)
+	}
+}

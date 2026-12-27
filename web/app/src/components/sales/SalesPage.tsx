@@ -50,7 +50,7 @@ export function SalesPage({
         ))}
       </SectionRow>
       {current === "products" && <ProductList canManage={canManage} />}
-      {current === "shop" && <ShopPage />}
+      {current === "shop" && <ShopPage canManage={canManage} />}
       {current === "vouchers" && <VouchersPage canManage={canManage} />}
       {current === "renewals" && <RenewalsPage canManage={canManage} />}
       {current === "bills" && <BillsPage canManage={canManage} />}

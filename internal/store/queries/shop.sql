@@ -75,6 +75,10 @@ SELECT o.id, o.accepted_at,
     (SELECT coalesce(sum(c.gross), 0) >= i.gross FROM invoices c WHERE c.corrects_id = i.id AND c.number IS NOT NULL)::boolean AS credited, coalesce((SELECT sum(e.amount) FROM ledger_entries e WHERE e.invoice_id = o.invoice_id), 0)::bigint AS owed
 FROM orders o JOIN invoices i ON i.id = o.invoice_id WHERE o.state = 'waiting' ORDER BY o.accepted_at, o.id;
 
+-- name: WaitsForTransfer :one
+-- Whether what a customer ordered is not paid yet, because they pay by transfer.
+SELECT EXISTS (SELECT 1 FROM orders WHERE customer_id = @customer_id AND state = 'waiting');
+
 -- name: OrdersToForget :many
 SELECT * FROM orders WHERE state = 'dropped' AND ended_at < @before::timestamptz ORDER BY ended_at LIMIT 200;
 

@@ -20,7 +20,6 @@ import {
   SkeletonText,
   Spinner,
 } from "@innkeeper/ui";
-import { useNavigate } from "@tanstack/react-router";
 import {
   ChevronDown,
   Circle,
@@ -213,7 +212,6 @@ function ServiceSwitcher({
   serviceId: ServiceId;
   onChange: (id: ServiceId) => void;
 }) {
-  const navigate = useNavigate();
   const service = findService(serviceId);
   return (
     <Menu
@@ -236,7 +234,7 @@ function ServiceSwitcher({
         ))}
       </MenuRadioGroup>
       <MenuSeparator />
-      <MenuItem icon={<ShoppingCart size={16} />} onSelect={() => navigate({ to: "/store" })}>
+      <MenuItem icon={<ShoppingCart size={16} />} onSelect={() => location.assign("/store")}>
         Order another service
       </MenuItem>
     </Menu>

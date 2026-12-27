@@ -1,0 +1,603 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+import { create, type MessageInitShape } from "@bufbuild/protobuf";
+import { timestampFromMs } from "@bufbuild/protobuf/wkt";
+import { Code, ConnectError, createClient, createRouterTransport } from "@connectrpc/connect";
+import {
+  ConsentKind,
+  FinishOrderResponseSchema,
+  LimitKind,
+  NumberState,
+  OrderState,
+  Period,
+  PlacedOrderSchema,
+  type PlaceOrderRequest,
+  type QuoteRequest,
+  type QuoteResponse,
+  QuoteResponseSchema,
+  ReadShopfrontResponseSchema,
+  ShopService,
+  TermsRole,
+} from "@innkeeper/api";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { StrictMode } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { expectAccessible } from "../components/test-utils.tsx";
+import type { StripeError } from "../pay/stripe.ts";
+import { emptyBuyer, missingIn, priceKey } from "./buyer.ts";
+import { DonePage } from "./DonePage.tsx";
+import { OrderPage } from "./OrderPage.tsx";
+import { ShopApp } from "./ShopApp.tsx";
+import { shopWords, whatIsIn } from "./words.ts";
+
+const euros = (units: number) => ({ units: BigInt(units), currency: "EUR", decimals: 2 });
+
+const front = create(ReadShopfrontResponseSchema, {
+  host: "Ada Hosting",
+  open: true,
+  country: "DE",
+  language: "en",
+  goods: [
+    {
+      productId: "p1",
+      name: "Small hosting",
+      description: "For one site.",
+      limits: [
+        { kind: LimitKind.DISK_SPACE, most: 10n << 30n },
+        { kind: LimitKind.SITES, most: 1n },
+        { kind: LimitKind.DATABASES },
+        { kind: LimitKind.MAILBOXES, most: 0n },
+      ],
+      offers: [
+        { priceId: "month", period: Period.MONTH, each: euros(650), fee: euros(900) },
+        { priceId: "year", period: Period.YEAR, each: euros(6500), byTheMonth: euros(542) },
+      ],
+    },
+  ],
+  texts: [
+    { role: TermsRole.TERMS, name: "Terms of service", versionId: "v1" },
+    { role: TermsRole.PROVIDER, name: "Imprint", versionId: "v2" },
+  ],
+});
+
+const quoteFor = (r: QuoteRequest): MessageInitShape<typeof QuoteResponseSchema> => {
+  const year = r.priceId === "year";
+  const half = r.voucher.toUpperCase() === "HALF";
+  const gross = year ? 6500 : half ? 1225 : 1550;
+  return {
+    facts: ["Small hosting: For one site.", `To pay now: ${gross}.`],
+    consents: [
+      { kind: ConsentKind.TERMS, text: "I agree to: Terms of service." },
+      ...(r.buyer?.firm ? [] : [{ kind: ConsentKind.BEGIN, text: "Please begin at once." }]),
+    ],
+    button: "Order with obligation to pay",
+    lines: [{ description: "Small hosting", price: euros(gross) }],
+    gross: euros(gross),
+    tax: euros(247),
+    voucher: half ? "HALF" : "",
+    voucherProblem: r.voucher && !half ? "there is no such voucher" : "",
+    checkout: {
+      service: "stripe",
+      script: "https://stripe.example/stripe.js",
+      key: "pk_live_1",
+      amount: BigInt(gross),
+      currency: "eur",
+    },
+    keepText: "I allow it.",
+    transfer: true,
+    texts: [{ role: TermsRole.TERMS, name: "Terms of service", versionId: "v1" }],
+  };
+};
+
+/** A control plane that keeps what it was asked. */
+function server(
+  change: (q: QuoteResponse, r: QuoteRequest) => void = () => {},
+  orders: MessageInitShape<typeof PlacedOrderSchema>[] = [{ state: OrderState.ACCEPTED }],
+) {
+  const calls = { quotes: [] as QuoteRequest[], placed: [] as PlaceOrderRequest[], finished: 0 };
+  const refuse: { place?: ConnectError; front?: ConnectError } = {};
+  const now = { front };
+  const client = createClient(
+    ShopService,
+    createRouterTransport(({ service }) =>
+      service(ShopService, {
+        readShopfront: () => {
+          if (refuse.front) throw refuse.front;
+          return now.front;
+        },
+        readShopText: (r) => {
+          if (r.versionId !== "v1") throw new ConnectError("no text", Code.NotFound);
+          return { name: "Terms of service", body: "# Be kind\n\n- always", language: "en" };
+        },
+        quote: (r) => {
+          calls.quotes.push(r);
+          const q = create(QuoteResponseSchema, quoteFor(r));
+          change(q, r);
+          return q;
+        },
+        placeOrder: (r) => {
+          calls.placed.push(r);
+          if (refuse.place) throw refuse.place;
+          return {
+            token: `t${calls.placed.length}`,
+            forBrowser: r.transfer ? "" : "pi_1_secret_2",
+          };
+        },
+        finishOrder: (r) => {
+          if (r.token === "none") throw new ConnectError("no order", Code.NotFound);
+          const order = orders[Math.min(calls.finished++, orders.length - 1)];
+          return create(FinishOrderResponseSchema, {
+            order: create(PlacedOrderSchema, {
+              number: "B7K2-9QXM",
+              host: "Ada Hosting",
+              productName: "Small hosting",
+              gross: euros(1550),
+              ...order,
+            } as MessageInitShape<typeof PlacedOrderSchema>),
+          });
+        },
+      }),
+    ),
+  );
+  return { client, calls, refuse, now };
+}
+
+/** What Stripe's program does on the page. */
+function stripe(answers: { submit?: StripeError; confirm?: StripeError } = {}) {
+  const seen = {
+    elements: [] as Record<string, unknown>[],
+    updates: [] as Record<string, unknown>[],
+    confirmed: [] as { clientSecret: string; confirmParams: { return_url: string } }[],
+    ended: 0,
+  };
+  window.Stripe = vi.fn(() => ({
+    elements: (options: Record<string, unknown>) => {
+      seen.elements.push(options);
+      return {
+        create: () => ({
+          mount: (at: HTMLElement) => {
+            at.textContent = "Card number";
+          },
+          unmount: () => {
+            seen.ended++;
+          },
+          on: (event: string, then: (e: object) => void) => {
+            if (event === "ready") queueMicrotask(() => then({}));
+          },
+        }),
+        submit: async () => ({ error: answers.submit }),
+        update: (change: Record<string, unknown>) => seen.updates.push(change),
+      };
+    },
+    confirmPayment: async (options: never) => {
+      seen.confirmed.push(options);
+      return { error: answers.confirm };
+    },
+    confirmSetup: async () => ({}),
+  }));
+  // jsdom loads no scripts: say that it did.
+  const append = document.head.append.bind(document.head);
+  vi.spyOn(document.head, "append").mockImplementation((...nodes) => {
+    append(...nodes);
+    for (const n of nodes)
+      if (n instanceof HTMLScriptElement) queueMicrotask(() => n.onload?.(new Event("load")));
+  });
+  return seen;
+}
+
+function order(s: ReturnType<typeof server>, given: { period?: string; voucher?: string } = {}) {
+  const left: string[] = [];
+  const page = render(
+    <StrictMode>
+      <OrderPage
+        client={s.client}
+        front={front}
+        productId="p1"
+        period={given.period ?? ""}
+        voucher={given.voucher ?? ""}
+        language="en"
+        pause={1}
+        leave={(url) => left.push(url)}
+      />
+    </StrictMode>,
+  );
+  return { ...page, left };
+}
+
+const type = (label: string, value: string) =>
+  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+
+function whoAnnaIs() {
+  type("Email address", "anna@example.com");
+  type("First and last name", "Anna Müller");
+  type("Street and number", "Backstraße 2");
+  type("Postcode", "80331");
+  type("City", "München");
+}
+
+const button = () => screen.findByRole("button", { name: "Order with obligation to pay" });
+
+beforeEach(() => {
+  vi.spyOn(navigator, "languages", "get").mockReturnValue(["en-GB"]);
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+  history.replaceState(null, "", "/");
+});
+
+describe("the shop", () => {
+  const app = (s: ReturnType<typeof server>, path: string, search = "") =>
+    render(<ShopApp path={path} search={search} client={s.client} />);
+
+  it("shows what is on sale, with all that it costs", async () => {
+    const { container } = app(server(), "/store");
+    expect(await screen.findByRole("heading", { name: "Small hosting" })).toBeVisible();
+    const item = within(screen.getAllByRole("listitem")[0] as HTMLElement);
+    expect(item.getByText("10 GiB of space")).toBeVisible();
+    expect(item.getByText("1 site")).toBeVisible();
+    expect(item.getByText("Any number of databases")).toBeVisible();
+    expect(item.queryByText(/mailbox/)).toBeNull();
+    const prices = screen.getAllByRole("listitem").map((li) => li.textContent);
+    expect(prices).toContain("€6.50 a month, and €9.00 once at the beginning");
+    expect(prices).toContain("€65.00 a year, that is €5.42 a month");
+    expect(screen.getByRole("link", { name: "Order Small hosting" })).toHaveAttribute(
+      "href",
+      "/store/order/p1?language=en",
+    );
+    const foot = within(screen.getByRole("navigation"));
+    expect(foot.getAllByRole("link").map((a) => a.textContent)).toEqual([
+      "Imprint",
+      "Terms of service",
+      "Cancel a contract",
+    ]);
+    expect(document.title).toBe("What we offer – Ada Hosting");
+    await expectAccessible(container);
+  });
+
+  it("is in the language of the browser, of the address, or of a click", async () => {
+    vi.spyOn(navigator, "languages", "get").mockReturnValue(["de-AT", "en"]);
+    const first = app(server(), "/store");
+    expect(await screen.findByRole("heading", { name: "Unser Angebot" })).toBeVisible();
+    expect(document.documentElement.lang).toBe("de");
+    first.unmount();
+    app(server(), "/store", "?language=en");
+    expect(await screen.findByRole("heading", { name: "What we offer" })).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Deutsch" }));
+    expect(await screen.findByRole("heading", { name: "Unser Angebot" })).toBeVisible();
+    expect(location.search).toBe("?language=de");
+  });
+
+  it("says when it is closed, when only the staff see it, and when nobody answers", async () => {
+    const s = server();
+    s.now.front = create(ReadShopfrontResponseSchema, { host: "Ada Hosting" });
+    const closed = app(s, "/store/order/p1");
+    expect(await screen.findByRole("heading", { name: "This shop is closed" })).toBeVisible();
+    closed.unmount();
+    s.now.front = create(ReadShopfrontResponseSchema, { ...front, staffOnly: true });
+    const staff = app(s, "/store");
+    expect(await screen.findByText(/^The shop is closed, and only you see it/)).toBeVisible();
+    staff.unmount();
+    s.refuse.front = new ConnectError("it broke", Code.Internal);
+    app(s, "/store");
+    expect(await screen.findByText("It broke.")).toBeVisible();
+    s.refuse.front = undefined;
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("heading", { name: "Small hosting" })).toBeVisible();
+  });
+
+  it("shows the host's texts, and says what is not there", async () => {
+    const text = app(server(), "/store/text/v1");
+    expect(await screen.findByRole("heading", { name: "Terms of service" })).toBeVisible();
+    expect(screen.getByText("Be kind")).toBeVisible();
+    text.unmount();
+    const none = app(server(), "/store/text/v9");
+    expect(await screen.findByText("There is nothing at this address")).toBeVisible();
+    none.unmount();
+    app(server(), "/store/order/gone");
+    expect(await screen.findByText(/^This is not on sale any more/)).toBeVisible();
+  });
+});
+
+describe("an order", () => {
+  it("is paid with a card", async () => {
+    const seen = stripe();
+    const s = server();
+    const { container, left } = order(s);
+    const go = await button();
+    // All that the law wants is right above the button, and nothing in between.
+    const facts = screen.getByRole("list", { name: "Your order" });
+    expect(facts.nextElementSibling).toBe(go);
+    expect(
+      within(facts)
+        .getAllByRole("listitem")
+        .map((l) => l.textContent),
+    ).toEqual(["Small hosting: For one site.", "To pay now: 1550."]);
+    // Nobody sets a tick beforehand.
+    for (const box of screen.getAllByRole("checkbox")) expect(box).not.toBeChecked();
+    await expectAccessible(container);
+    whoAnnaIs();
+    fireEvent.click(screen.getByLabelText("I agree to: Terms of service."));
+    fireEvent.click(screen.getByLabelText("Please begin at once."));
+    fireEvent.click(go);
+    await waitFor(() => expect(left).toEqual(["/store/done/t1?language=en"]));
+    expect(s.calls.placed[0]).toMatchObject({
+      what: {
+        priceId: "month",
+        language: "en",
+        buyer: {
+          name: "Anna Müller",
+          email: "anna@example.com",
+          firm: false,
+          address: { lines: ["Backstraße 2"], postcode: "80331", city: "München", country: "DE" },
+        },
+      },
+      gross: { units: 1550n },
+      facts: ["Small hosting: For one site.", "To pay now: 1550."],
+      transfer: false,
+      keepText: "I allow it.",
+      token: "",
+    });
+    expect(s.calls.placed[0]?.consents).toHaveLength(2);
+    expect(seen.elements.at(-1)).toMatchObject({
+      mode: "payment",
+      amount: 1550,
+      setupFutureUsage: "off_session",
+    });
+    expect(seen.confirmed[0]).toMatchObject({
+      clientSecret: "pi_1_secret_2",
+      confirmParams: { return_url: "http://localhost:3000/store/done/t1?language=en" },
+    });
+  });
+
+  it("asks for what is missing before anything is ordered", async () => {
+    stripe();
+    const s = server();
+    order(s);
+    fireEvent.click(await button());
+    expect(await screen.findByText(/^Something is missing/)).toBeVisible();
+    expect(screen.getByLabelText("Email address")).toHaveAccessibleDescription(
+      /Enter this: Email address/,
+    );
+    await waitFor(() => expect(screen.getByLabelText("Email address")).toHaveFocus());
+    expect(screen.getByLabelText("Please begin at once.")).toBeInvalid();
+    whoAnnaIs();
+    type("Email address", "anna at example");
+    expect(screen.getByLabelText("Email address")).toHaveAccessibleDescription(
+      /This is no email address/,
+    );
+    fireEvent.click(await button());
+    expect(s.calls.placed).toHaveLength(0);
+  });
+
+  it("goes on with the same order after a card was refused", async () => {
+    const answers: { confirm?: StripeError } = { confirm: { message: "Your card was declined." } };
+    stripe(answers);
+    const s = server();
+    const { left } = order(s);
+    await button();
+    whoAnnaIs();
+    for (const box of [/^I agree to/, /^Please begin/]) fireEvent.click(screen.getByLabelText(box));
+    fireEvent.click(await button());
+    expect(await screen.findByText("Your card was declined.")).toBeVisible();
+    // The host hears why.
+    await waitFor(() => expect(s.calls.finished).toBe(1));
+    expect(left).toEqual([]);
+    answers.confirm = undefined;
+    fireEvent.click(await button());
+    await waitFor(() => expect(left).toHaveLength(1));
+    expect(s.calls.placed.map((p) => p.token)).toEqual(["", "t1"]);
+  });
+
+  it("shows another price without emptying the card's fields", async () => {
+    const seen = stripe();
+    const s = server();
+    order(s, { period: "year" });
+    expect(await screen.findByText("To pay now: 6500.")).toBeVisible();
+    await waitFor(() => expect(seen.elements.length).toBeGreaterThan(0));
+    const [made, ended] = [seen.elements.length, seen.ended];
+    fireEvent.click(screen.getByRole("radio", { name: "€6.50 a month" }));
+    expect(await screen.findByText("To pay now: 1550.")).toBeVisible();
+    await waitFor(() => expect(seen.updates.at(-1)).toEqual({ amount: 1550, currency: "eur" }));
+    expect([seen.elements.length, seen.ended]).toEqual([made, ended]);
+  });
+
+  it("takes a voucher, from the link or by hand", async () => {
+    stripe();
+    const linked = order(server(), { voucher: "HALF" });
+    expect(await screen.findByText("The voucher HALF holds.")).toBeVisible();
+    expect(screen.getByText("To pay now: 1225.")).toBeVisible();
+    linked.unmount();
+    const s = server();
+    order(s);
+    await button();
+    fireEvent.click(screen.getByRole("button", { name: "I have a voucher" }));
+    type("Voucher", "nix");
+    fireEvent.keyDown(screen.getByLabelText("Voucher"), { key: "Enter" });
+    expect(await screen.findByText("There is no such voucher.")).toBeVisible();
+    expect(s.calls.placed).toHaveLength(0);
+    type("Voucher", "half");
+    fireEvent.click(screen.getByRole("button", { name: "Use it" }));
+    expect(await screen.findByText("To pay now: 1225.")).toBeVisible();
+    fireEvent.click(await screen.findByRole("button", { name: "Take it away" }));
+    expect(await screen.findByText("To pay now: 1550.")).toBeVisible();
+  });
+
+  it("is for a firm, by transfer", async () => {
+    stripe();
+    const s = server((q, r) => {
+      if (r.buyer?.taxNumber) q.numberState = NumberState.BAD;
+    });
+    const { left } = order(s);
+    await button();
+    fireEvent.click(screen.getByLabelText("I order for a firm"));
+    await waitFor(() => expect(screen.queryByLabelText("Please begin at once.")).toBeNull());
+    type("Legal name of the firm", "Bert GmbH");
+    type("VAT number", "DE1");
+    expect(await screen.findByText(/^The tax office does not know this number/)).toBeVisible();
+    type("Email address", "bert@example.com");
+    type("Street and number", "Weg 1");
+    type("Postcode", "10115");
+    type("City", "Berlin");
+    fireEvent.click(screen.getByLabelText(/^I agree to/));
+    fireEvent.click(screen.getByRole("radio", { name: "Bank transfer" }));
+    fireEvent.click(await button());
+    await waitFor(() => expect(left).toHaveLength(1));
+    expect(s.calls.placed[0]).toMatchObject({
+      transfer: true,
+      keepText: "",
+      what: { buyer: { firm: true, name: "Bert GmbH", taxNumber: "DE1" } },
+    });
+  });
+
+  it("takes a tick away if its words change", async () => {
+    stripe();
+    const s = server((q, r) => {
+      const terms = q.consents[0];
+      if (terms && r.priceId === "year") terms.text = "I agree to: Other terms.";
+    });
+    order(s);
+    await button();
+    fireEvent.click(screen.getByLabelText("I agree to: Terms of service."));
+    fireEvent.click(screen.getByRole("radio", { name: "€65.00 a year" }));
+    expect(await screen.findByLabelText("I agree to: Other terms.")).not.toBeChecked();
+  });
+
+  it("asks for the price again if something has changed since", async () => {
+    stripe();
+    const s = server();
+    s.refuse.place = new ConnectError("something has changed", Code.Aborted);
+    const { left } = order(s);
+    await button();
+    whoAnnaIs();
+    for (const box of [/^I agree to/, /^Please begin/]) fireEvent.click(screen.getByLabelText(box));
+    const before = s.calls.quotes.length;
+    fireEvent.click(await button());
+    expect(await screen.findByText("Something has changed.")).toBeVisible();
+    await waitFor(() => expect(s.calls.quotes.length).toBeGreaterThan(before));
+    expect(left).toEqual([]);
+  });
+
+  it("does not order at a price that is being worked out", async () => {
+    stripe();
+    const s = server();
+    order(s);
+    await button();
+    whoAnnaIs();
+    for (const box of [/^I agree to/, /^Please begin/]) fireEvent.click(screen.getByLabelText(box));
+    fireEvent.click(screen.getByRole("radio", { name: "€65.00 a year" }));
+    fireEvent.click(screen.getByRole("button", { name: "Order with obligation to pay" }));
+    expect(await screen.findByText(shopWords.en.otherPrice)).toBeVisible();
+    expect(await screen.findByText("To pay now: 6500.")).toBeVisible();
+    expect(s.calls.placed).toHaveLength(0);
+  });
+
+  it("waits for the address if it decides about the tax", async () => {
+    stripe();
+    const s = server((q, r) => {
+      q.plusTax = r.buyer?.address?.country === "US" && !r.buyer.address.postcode;
+    });
+    order(s);
+    await button();
+    type("Country", "US");
+    expect(await screen.findByText("plus sales tax")).toBeInTheDocument();
+    expect(screen.getByLabelText("State or province")).toBeVisible();
+    whoAnnaIs();
+    type("State or province", "TX");
+    await waitFor(() => expect(screen.queryByText("plus sales tax")).toBeNull());
+    expect(s.calls.quotes.at(-1)?.buyer?.address?.region).toBe("TX");
+  });
+});
+
+describe("what decides about the price", () => {
+  const anna = { ...emptyBuyer("DE"), email: "a@example.com", name: "Anna" };
+  it("is not the name, and the email only with a voucher", () => {
+    expect(priceKey({ ...anna, name: "Bert" }, "")).toBe(priceKey(anna, ""));
+    expect(priceKey({ ...anna, email: "b@example.com" }, "")).toBe(priceKey(anna, ""));
+    expect(priceKey({ ...anna, email: "b@example.com" }, "X")).not.toBe(priceKey(anna, "X"));
+    expect(priceKey({ ...anna, postcode: "1" }, "")).toBe(priceKey(anna, ""));
+    const carol = { ...anna, country: "US" };
+    expect(priceKey({ ...carol, postcode: "1" }, "")).not.toBe(priceKey(carol, ""));
+    expect(priceKey({ ...anna, firm: true }, "")).not.toBe(priceKey(anna, ""));
+  });
+  it("some countries have no postcode, and the USA have states", () => {
+    const w = shopWords.en;
+    expect(missingIn(emptyBuyer("DE"), w).postcode).toBeTruthy();
+    expect(missingIn(emptyBuyer("HK"), w).postcode).toBeUndefined();
+    expect(missingIn(emptyBuyer("US"), w).region).toBeTruthy();
+    expect(missingIn(emptyBuyer("CA"), w).region).toBeUndefined();
+  });
+});
+
+describe("after an order", () => {
+  const done = (s: ReturnType<typeof server>, back = false, token = "t1") =>
+    render(
+      <StrictMode>
+        <DonePage client={s.client} token={token} language="en" back={back} again={1} />
+      </StrictMode>,
+    );
+
+  it.each([
+    [OrderState.ACCEPTED, "Thank you for your order"],
+    [OrderState.MOVING, "Your payment is on its way"],
+    [OrderState.LAPSED, "This order is over"],
+    [OrderState.ODD, "We are looking at your payment"],
+  ])("says how it is in state %s", async (state, title) => {
+    const { container } = done(server(undefined, [{ state }]));
+    expect(await screen.findByRole("heading", { name: title })).toBeVisible();
+    expect(screen.getByText("Order B7K2-9QXM")).toBeVisible();
+    await expectAccessible(container);
+  });
+
+  it("asks again until it is paid", async () => {
+    const s = server(undefined, [
+      { state: OrderState.OPEN },
+      { state: OrderState.OPEN },
+      { state: OrderState.ACCEPTED },
+    ]);
+    done(s, true);
+    expect(await screen.findByRole("heading", { name: "Thank you for your order" })).toBeVisible();
+    expect(s.calls.finished).toBe(3);
+  });
+
+  it("says why it was not paid, and leads back", async () => {
+    done(server(undefined, [{ state: OrderState.OPEN, refusal: "Your card was declined." }]), true);
+    expect(await screen.findByText("Your card was declined.")).toBeVisible();
+    expect(screen.getByRole("link", { name: "Back to the shop" })).toHaveAttribute(
+      "href",
+      "/store?language=en",
+    );
+  });
+
+  it("says where a transfer goes", async () => {
+    done(
+      server(undefined, [
+        {
+          state: OrderState.WAITING,
+          bank: { holder: "Ada", number: "DE89370400440532013000" },
+          reference: "RF40INV0001",
+          payBy: timestampFromMs(Date.UTC(2027, 0, 18, 12)),
+          code: { size: 1, dark: new Uint8Array([128]) },
+        },
+      ]),
+    );
+    expect(await screen.findByText("DE89 3704 0044 0532 0130 00")).toBeVisible();
+    expect(screen.getByText("RF40INV0001")).toBeVisible();
+    expect(screen.getByText("18 January 2027")).toBeVisible();
+    expect(screen.getByRole("img", { name: /scan this/ })).toBeVisible();
+  });
+
+  it("says when there is no such order", async () => {
+    done(server(), false, "none");
+    expect(await screen.findByText("There is nothing at this address")).toBeVisible();
+  });
+});
+
+it("says in both languages what is in it", () => {
+  const limits = front.goods[0]?.limits ?? [];
+  expect(whatIsIn("de", limits)).toEqual([
+    "10 GiB Speicherplatz",
+    "1 Website",
+    "Beliebig viele Datenbanken",
+  ]);
+  expect(whatIsIn("de", [])).toEqual([]);
+});

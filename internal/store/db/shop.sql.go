@@ -885,3 +885,15 @@ func (q *Queries) WaitingOrders(ctx context.Context) ([]WaitingOrdersRow, error)
 	}
 	return items, nil
 }
+
+const waitsForTransfer = `-- name: WaitsForTransfer :one
+SELECT EXISTS (SELECT 1 FROM orders WHERE customer_id = $1 AND state = 'waiting')
+`
+
+// Whether what a customer ordered is not paid yet, because they pay by transfer.
+func (q *Queries) WaitsForTransfer(ctx context.Context, customerID uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, waitsForTransfer, customerID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
