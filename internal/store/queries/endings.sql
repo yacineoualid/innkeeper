@@ -2,8 +2,8 @@
 -- What customers have ends (ADR-0048).
 
 -- name: SaveLeaveEarly :exec
-INSERT INTO billing_settings (seller_id, due_days, footer, leave_early, updated_at) VALUES (@seller_id, @due_days, '', @leave_early, @now)
-ON CONFLICT (seller_id) DO UPDATE SET leave_early = @leave_early, updated_at = @now;
+INSERT INTO billing_settings (seller_id, due_days, footer, leave_early, all_back, updated_at) VALUES (@seller_id, @due_days, '', @leave_early, @all_back, @now)
+ON CONFLICT (seller_id) DO UPDATE SET leave_early = @leave_early, all_back = @all_back, updated_at = @now;
 
 -- name: PlanEnding :exec
 UPDATE subscriptions SET ends_on = @ends_on::date, ending_at = @now::timestamptz, ending_by = @by, ending_how = @how::text, ends_with = @ends_with, keep_project = @keep_project, keep_money = @keep_money, becomes_price_id = @becomes_price_id

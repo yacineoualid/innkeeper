@@ -69,8 +69,8 @@ func (s *Service) letter(ctx context.Context, e jobs.Event) error {
 	switch e.Type {
 	case eventAccepted:
 		m.Subject = fmt.Sprintf(w.subject, o.Number, host)
-		if m.Text, err = s.confirmation(o, w); err != nil {
-			return jobs.GiveUp(err)
+		if m.Text, err = s.confirmation(ctx, q, o, w); err != nil {
+			return err
 		}
 		if m.Files, err = s.files(ctx, q, o, host); err != nil {
 			return err
@@ -109,10 +109,13 @@ func (s *Service) pageOf(o db.Order) string { return s.cfg.PublicURL + "/store/d
 
 // confirmation is the text of the email that confirms an order: all that stood above the
 // button, and what they ticked.
-func (s *Service) confirmation(o db.Order, w letters) (string, error) {
+func (s *Service) confirmation(ctx context.Context, q *db.Queries, o db.Order, w letters) (string, error) {
 	var agreed []ticked
 	if err := json.Unmarshal(o.Agreed, &agreed); err != nil {
-		return "", err
+		return "", jobs.GiveUp(err)
+	}
+	if o.AcceptedAt == nil {
+		return "", jobs.GiveUp(errors.New("an order is confirmed that nobody accepted"))
 	}
 	list := func(lines []string) string { return "- " + strings.Join(lines, "\n- ") }
 	all := []string{w.thanks, list(o.Facts)}
@@ -127,14 +130,23 @@ func (s *Service) confirmation(o db.Order, w letters) (string, error) {
 		all = append(all, w.ticked, list(words))
 	}
 	if o.ServiceID == nil {
-		if o.AcceptedAt == nil {
-			return "", errors.New("an order is confirmed that nobody accepted")
-		}
 		all = append(all, fmt.Sprintf(w.transfer, paper.Day(o.Language, o.AcceptedAt.Add(transferIn))))
 	} else {
 		all = append(all, w.site)
 	}
-	return paragraphs(append(all, fmt.Sprintf(w.look, s.pageOf(o)), w.account, w.files)...), nil
+	all = append(all, fmt.Sprintf(w.look, s.pageOf(o)), w.account)
+	buyer, err := buyerOf(o)
+	if err != nil {
+		return "", jobs.GiveUp(err)
+	}
+	until, ok, err := s.cfg.Billing.LastToWithdraw(ctx, q, buyer.GetAddress().GetCountry(), buyer.GetFirm(), *o.AcceptedAt)
+	if err != nil {
+		return "", err
+	}
+	if ok {
+		all = append(all, fmt.Sprintf(w.withdraw, paper.Day(o.Language, until), s.cfg.PublicURL+"/withdraw?language="+o.Language+"&order="+o.Number))
+	}
+	return paragraphs(append(all, w.files)...), nil
 }
 
 // files are the texts of that day, as whoever ordered reads them.

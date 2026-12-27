@@ -21,6 +21,7 @@ export interface ShopWords {
   byMonth: (sum: string) => string;
   signIn: string;
   cancel: string;
+  withdraw: string;
   back: string;
   wrong: string;
   tryAgain: string;
@@ -130,6 +131,7 @@ export const shopWords: Record<Language, ShopWords> = {
     byMonth: (sum) => `that is ${sum} a month`,
     signIn: "Sign in",
     cancel: "Cancel a contract",
+    withdraw: "Withdraw from contract here",
     back: "All that we offer",
     wrong: "Something went wrong",
     tryAgain: "Try again",
@@ -288,6 +290,7 @@ export const shopWords: Record<Language, ShopWords> = {
     byMonth: (sum) => `das sind ${sum} im Monat`,
     signIn: "Anmelden",
     cancel: "Verträge hier kündigen",
+    withdraw: "Vertrag widerrufen",
     back: "Zum ganzen Angebot",
     wrong: "Etwas ist schiefgegangen",
     tryAgain: "Noch einmal versuchen",

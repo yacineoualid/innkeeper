@@ -176,7 +176,7 @@ const order = [
   TermsRole.OTHER,
 ];
 
-/** The host's texts, and how to end a contract: the law wants both on every page. */
+/** The host's texts, and how to end a contract or withdraw: the law wants them on every page. */
 function Foot({ front, language }: { front?: ReadShopfrontResponse; language: Language }) {
   const w = shopWords[language];
   const texts = [...(front?.texts ?? [])].sort(
@@ -203,6 +203,14 @@ function Foot({ front, language }: { front?: ReadShopfrontResponse; language: La
         >
           {w.cancel}
         </a>
+        {front?.withdraw && (
+          <a
+            href={at("/withdraw", language)}
+            className="rounded-md border border-line-strong px-3 py-1.5 font-medium"
+          >
+            {w.withdraw}
+          </a>
+        )}
       </nav>
     </footer>
   );

@@ -17,6 +17,8 @@ import (
 	billingv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/billing/v1"
 	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/billing/paper"
+	"github.com/yacineoualid/innkeeper/internal/jobs"
+	"github.com/yacineoualid/innkeeper/internal/mailer"
 	"github.com/yacineoualid/innkeeper/internal/sales"
 	"github.com/yacineoualid/innkeeper/internal/sales/form"
 	"github.com/yacineoualid/innkeeper/internal/sales/period"
@@ -156,6 +158,11 @@ type back struct {
 // periods that are over by then nothing, of those that begin later all, and of the one in
 // which the day is a part by days. Whole says to leave that one out.
 func beyond(ctx context.Context, q *db.Queries, customer uuid.UUID, subs []uuid.UUID, last time.Time, whole bool) ([]back, error) {
+	return comingBack(ctx, q, customer, subs, last, whole, false)
+}
+
+// comingBack is beyond, and with fees also all that was paid once on these bills.
+func comingBack(ctx context.Context, q *db.Queries, customer uuid.UUID, subs []uuid.UUID, last time.Time, whole, fees bool) ([]back, error) {
 	bills, err := q.BillsBeyond(ctx, db.BillsBeyondParams{CustomerID: customer, SubscriptionIds: subs, Day: last})
 	if err != nil {
 		return nil, err
@@ -170,7 +177,7 @@ func beyond(ctx context.Context, q *db.Queries, customer uuid.UUID, subs []uuid.
 		if err != nil {
 			return nil, err
 		}
-		want, err := rest.beyond(subs, last, whole)
+		want, err := rest.beyond(subs, last, whole, fees)
 		if err != nil {
 			return nil, err
 		}
@@ -187,7 +194,7 @@ func beyond(ctx context.Context, q *db.Queries, customer uuid.UUID, subs []uuid.
 }
 
 // beyond is how much of each line comes back, with its tax.
-func (l left) beyond(subs []uuid.UUID, last time.Time, whole bool) (map[int]int64, error) {
+func (l left) beyond(subs []uuid.UUID, last time.Time, whole, fees bool) (map[int]int64, error) {
 	want := map[int]int64{}
 	for at, t := range l.taxes {
 		var sum int64
@@ -197,12 +204,13 @@ func (l left) beyond(subs []uuid.UUID, last time.Time, whole bool) (map[int]int6
 			if line.Tax != at+1 {
 				continue
 			}
-			if line.Subscription == nil || !slices.Contains(subs, *line.Subscription) || line.To == nil || !line.To.After(last) || line.Net.IsZero() {
+			fee := fees && line.To == nil && line.Subscription != nil && slices.Contains(subs, *line.Subscription) && !line.Net.IsZero()
+			if !fee && (line.Subscription == nil || !slices.Contains(subs, *line.Subscription) || line.To == nil || !line.To.After(last) || line.Net.IsZero()) {
 				all = all && line.Net.IsZero()
 				continue
 			}
 			net := line.Net
-			if !line.From.After(last) {
+			if !fee && !line.From.After(last) {
 				if whole {
 					all = false
 					continue
@@ -276,11 +284,47 @@ func (s *Service) letter(h having, r db.LivingSubscriptionsRow, last time.Time) 
 	return e
 }
 
+// eventLetter is a letter to a customer without an owner. Its subject is the customer's ID, and its
+// data the subject and the text.
+const eventLetter = "billing.letter"
+
+// write writes to a customer's owners. Whoever ordered in the shop may have none yet: then it goes
+// to the address for their bills. It reports whether anybody gets it.
 func (s *Service) write(ctx context.Context, tx pgx.Tx, q *db.Queries, customer uuid.UUID, subject, text string) (bool, error) {
 	if s.cfg.TellCustomer == nil {
 		return false, nil
 	}
-	return s.cfg.TellCustomer(ctx, tx, q, customer, subject, text)
+	if told, err := s.cfg.TellCustomer(ctx, tx, q, customer, subject, text); err != nil || told {
+		return told, err
+	}
+	if ok, err := s.cfg.Emails(ctx, q); err != nil || !ok {
+		return false, err
+	}
+	b, err := q.GetBuyer(ctx, customer)
+	if store.IsNotFound(err) || err == nil && b.Buyer.Email == "" {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return true, s.cfg.Publish(ctx, tx, jobs.Event{Type: eventLetter, Subject: customer.String(), Data: map[string]string{"subject": subject, "text": text}})
+}
+
+// toBuyer sends a letter to the address for a customer's bills, for a job.
+func (s *Service) toBuyer(ctx context.Context, customer uuid.UUID, subject, text string) error {
+	q := s.store.Queries()
+	b, err := q.GetBuyer(ctx, customer)
+	if store.IsNotFound(err) || err == nil && b.Buyer.Email == "" {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	seller, err := q.GetSeller(ctx)
+	if err != nil {
+		return err
+	}
+	return s.cfg.Send(ctx, mailer.Email{To: b.Buyer.Email, From: hostName(seller), ReplyTo: seller.Email, Subject: subject, Text: text})
 }
 
 // ending is what follows if something ends on a day.
@@ -729,7 +773,7 @@ func (s *Service) ListEndings(ctx context.Context, _ *billingv1.ListEndingsReque
 	if err != nil {
 		return nil, s.fail(ctx, "list what ends", err)
 	}
-	out := &billingv1.ListEndingsResponse{LeaveEarly: set.leaveEarly}
+	out := &billingv1.ListEndingsResponse{LeaveEarly: set.leaveEarly, AllBack: set.allBack}
 	for _, r := range rows {
 		m := &billingv1.Ending{
 			SubscriptionId: r.Subscription.ID.String(), CustomerId: r.Subscription.CustomerID.String(), CustomerName: r.CustomerName, Description: r.ProductName,
@@ -768,10 +812,10 @@ func (s *Service) SaveEndingRules(ctx context.Context, req *billingv1.SaveEnding
 		if err != nil {
 			return err
 		}
-		if err := q.SaveLeaveEarly(ctx, db.SaveLeaveEarlyParams{SellerID: seller.ID, DueDays: usualDueDays, LeaveEarly: req.GetLeaveEarly(), Now: now}); err != nil {
+		if err := q.SaveLeaveEarly(ctx, db.SaveLeaveEarlyParams{SellerID: seller.ID, DueDays: usualDueDays, LeaveEarly: req.GetLeaveEarly(), AllBack: req.GetAllBack(), Now: now}); err != nil {
 			return err
 		}
-		return by.Record(ctx, q, audit.ActionEndingRules, "seller", seller.ID, now, map[string]string{"leave_early": strconv.FormatBool(req.GetLeaveEarly())})
+		return by.Record(ctx, q, audit.ActionEndingRules, "seller", seller.ID, now, map[string]string{"leave_early": strconv.FormatBool(req.GetLeaveEarly()), "all_back": strconv.FormatBool(req.GetAllBack())})
 	})
 	if err != nil {
 		return nil, s.fail(ctx, "save when consumers can leave", err)

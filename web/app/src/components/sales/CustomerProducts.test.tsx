@@ -43,6 +43,8 @@ import {
   SubscriptionSchema,
   SubscriptionService,
   VoucherKind,
+  WithdrawalService,
+  type WithdrawFromRequest,
 } from "@innkeeper/api";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
@@ -92,6 +94,8 @@ const over = create(SubscriptionSchema, {
 });
 
 type On = {
+  withdraw?: (r: WithdrawFromRequest) => void;
+  refuse?: (id: string) => void;
   start?: (r: StartSubscriptionRequest) => void;
   agree?: (r: AgreePriceRequest) => void;
   end?: (r: EndSubscriptionRequest) => void;
@@ -105,15 +109,17 @@ type On = {
 
 function server({
   subscriptions = [hosting, room, over],
-  permissions = ["sales.manage", "customers.read"],
+  permissions = ["sales.manage", "customers.read", "billing.manage"],
   features = ["commerce", "customers"],
   customer = false,
+  withdraws = false,
   on = {},
 }: {
   subscriptions?: Subscription[];
   permissions?: string[];
   features?: string[];
   customer?: boolean;
+  withdraws?: boolean;
   on?: On;
 } = {}) {
   return createRouterTransport(({ service }) => {
@@ -204,6 +210,40 @@ function server({
       }),
       changeSubscription: (r) => {
         on.change?.(r);
+        return {};
+      },
+    });
+    service(WithdrawalService, {
+      listRights: () => ({
+        rights: withdraws
+          ? [
+              {
+                subscriptionId: "s1",
+                until: timestampFromMs(Date.UTC(2027, 0, 18)),
+                back: euro(1425n),
+                kept: euro(125n),
+                projectName: "bakery",
+              },
+            ]
+          : [],
+        waiting: withdraws
+          ? [
+              {
+                id: "w1",
+                receivedAt: timestampFromMs(Date.UTC(2027, 0, 10, 10)),
+                stopsAt: timestampFromMs(Date.UTC(2027, 0, 11, 10)),
+                what: "More room (bakery)",
+                name: "Anna Müller",
+              },
+            ]
+          : [],
+      }),
+      withdrawFrom: (r) => {
+        on.withdraw?.(r);
+        return {};
+      },
+      refuseWithdrawal: (r) => {
+        on.refuse?.(r.id);
         return {};
       },
     });
@@ -454,6 +494,45 @@ describe("what a customer has, for its owners", () => {
     await waitFor(() => expect(keep).toHaveBeenCalledWith("s4"));
     // What was paid once does not go on.
     expect(screen.queryByRole("button", { name: /End… An hour/ })).toBeNull();
+  });
+
+  it("lets them withdraw within 14 days, and stop what was not them", async () => {
+    const withdraw = vi.fn();
+    const refuse = vi.fn();
+    const { container } = renderWithApi(
+      <OwnProducts customerId="c1" title="Products" canManage />,
+      server({
+        customer: true,
+        subscriptions: [hosting, room],
+        withdraws: true,
+        on: { withdraw, refuse },
+      }),
+    );
+    expect(await screen.findByText("Somebody withdrew from More room (bakery)")).toBeVisible();
+    expect(screen.getByText(/in the name of Anna Müller/)).toBeVisible();
+    // Only what the law lets them has the button.
+    expect(screen.getAllByRole("button", { name: /^Withdraw…/ })).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Withdraw… Small hosting (bakery)" }));
+    const box = screen.getByRole("region", { name: "Withdraw from Small hosting (bakery)" });
+    expect(box).toHaveTextContent("until January 18, 2027, without a reason");
+    expect(box).toHaveTextContent("The project bakery is suspended at once");
+    expect(box).toHaveTextContent("You get €14.25 back. €1.25 is for the days until today");
+    await expectAccessible(container);
+    fireEvent.click(screen.getByRole("button", { name: "That was not us: let it go on" }));
+    await waitFor(() => expect(refuse).toHaveBeenCalledWith("w1"));
+    fireEvent.click(within(box).getByRole("button", { name: "Confirm withdrawal" }));
+    await waitFor(() => expect(withdraw).toHaveBeenCalledOnce());
+    const sent = withdraw.mock.calls[0]?.[0] as WithdrawFromRequest;
+    expect(sent).toMatchObject({ customerId: "c1", subscriptionId: "s1", withdrawalId: "" });
+  });
+
+  it("lets the staff do it for them, and asks nobody who may not", async () => {
+    show({ withdraws: true });
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Withdraw… Small hosting (bakery)" }),
+    );
+    expect(screen.getByText(/They can withdraw from their order/)).toBeVisible();
+    expect(screen.getByRole("button", { name: "It was not them: let it go on" })).toBeVisible();
   });
 
   it("asks them about a higher price, and tells the staff that it did", async () => {

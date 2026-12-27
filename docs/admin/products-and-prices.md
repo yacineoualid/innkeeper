@@ -124,7 +124,7 @@ The customer's page in the console has who agreed to which version, when, and fr
 
 The EU has a [model text](https://publications.europa.eu/resource/celex/02011L0083-20220528) with which consumers are told how to withdraw, and a form for it. Whoever uses it as it is, and fills it in right, has told them what the law wants. So here, Innkeeper has a text for you: choose *Withdrawal within 14 days*, and **Begin with the EU's model text**. Your name, address, telephone number and email address are filled in, in both languages. If one of them changes, publish a new version.
 
-It is the text for services, with the button to withdraw that shops need since June 2026. The page to which it leads comes with the shop. For the UK, the law has [a model of its own](https://www.legislation.gov.uk/uksi/2013/3134/schedule/3), which speaks of cancelling.
+It is the text for services, with the button to withdraw that shops need since June 2026. The page to which it leads [is there already](shop.md#withdrawing). For the UK, the law has [a model of its own](https://www.legislation.gov.uk/uksi/2013/3134/schedule/3), which speaks of cancelling.
 
 ### Which texts hosts usually need
 

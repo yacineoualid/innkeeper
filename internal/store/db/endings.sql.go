@@ -260,14 +260,15 @@ func (q *Queries) PlanEnding(ctx context.Context, arg PlanEndingParams) error {
 
 const saveLeaveEarly = `-- name: SaveLeaveEarly :exec
 
-INSERT INTO billing_settings (seller_id, due_days, footer, leave_early, updated_at) VALUES ($1, $2, '', $3, $4)
-ON CONFLICT (seller_id) DO UPDATE SET leave_early = $3, updated_at = $4
+INSERT INTO billing_settings (seller_id, due_days, footer, leave_early, all_back, updated_at) VALUES ($1, $2, '', $3, $4, $5)
+ON CONFLICT (seller_id) DO UPDATE SET leave_early = $3, all_back = $4, updated_at = $5
 `
 
 type SaveLeaveEarlyParams struct {
 	SellerID   uuid.UUID
 	DueDays    int32
 	LeaveEarly bool
+	AllBack    bool
 	Now        time.Time
 }
 
@@ -278,6 +279,7 @@ func (q *Queries) SaveLeaveEarly(ctx context.Context, arg SaveLeaveEarlyParams) 
 		arg.SellerID,
 		arg.DueDays,
 		arg.LeaveEarly,
+		arg.AllBack,
 		arg.Now,
 	)
 	return err

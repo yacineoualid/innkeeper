@@ -25,6 +25,7 @@ import { moneyText } from "../../lib/money.ts";
 import { plusTax } from "../../lib/taxes.ts";
 import { EndedProjects } from "./EndedProjects.tsx";
 import { PriceChanges, Reminders } from "./PriceChanges.tsx";
+import { Withdrawals } from "./Withdrawals.tsx";
 
 /** Bills that come by themselves, and what stands in their way (ADR-0048). */
 export function RenewalsPage({ canManage }: { canManage: boolean }) {
@@ -46,6 +47,7 @@ export function RenewalsPage({ canManage }: { canManage: boolean }) {
         </Notice>
       )}
       <Cancellations canManage={canManage} onChange={changed} />
+      <Withdrawals canManage={canManage} onChange={changed} />
       <Automatic renewals={data} canManage={canManage} onChange={changed} />
       {data.problems.length > 0 && (
         <Problems problems={data.problems} canManage={canManage} onChange={changed} />
@@ -409,7 +411,7 @@ function Endings({ canManage, onChange }: PartProps) {
             </ul>
           )}
           <Rules
-            key={String(data.leaveEarly)}
+            key={`${data.leaveEarly} ${data.allBack}`}
             endings={data}
             canManage={canManage}
             onChange={onChange}
@@ -422,18 +424,23 @@ function Endings({ canManage, onChange }: PartProps) {
 
 function Rules({ endings, canManage, onChange }: PartProps & { endings: ListEndingsResponse }) {
   const client = createClient(EndingService, useTransport());
-  const [early, setEarly] = useState(endings.leaveEarly);
+  const [rules, setRules] = useState({
+    leaveEarly: endings.leaveEarly,
+    allBack: endings.allBack,
+  });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
-  async function save(leaveEarly: boolean) {
-    setEarly(leaveEarly);
+  async function save(change: Partial<typeof rules>) {
+    const before = rules;
+    const next = { ...rules, ...change };
+    setRules(next);
     setBusy(true);
     setError(undefined);
     try {
-      await client.saveEndingRules({ leaveEarly });
+      await client.saveEndingRules(next);
       await onChange();
     } catch (e) {
-      setEarly(!leaveEarly);
+      setRules(before);
       setError(errorMessage(e));
     } finally {
       setBusy(false);
@@ -444,9 +451,16 @@ function Rules({ endings, canManage, onChange }: PartProps & { endings: ListEndi
       <Checkbox
         label="After their first period, consumers can leave at any time with a month's notice"
         hint="German law asks for it. Without it, all customers have it until the end of the period that goes on, as firms do."
-        checked={early}
+        checked={rules.leaveEarly}
         disabled={!canManage || busy}
-        onChange={(e) => void save(e.target.checked)}
+        onChange={(e) => void save({ leaveEarly: e.target.checked })}
+      />
+      <Checkbox
+        label="Whoever withdraws within 14 days gets all of it back"
+        hint="Without it, consumers who asked you to begin at once pay for the days until they withdraw, as the law has it."
+        checked={rules.allBack}
+        disabled={!canManage || busy}
+        onChange={(e) => void save({ allBack: e.target.checked })}
       />
       {error && <Notice tone="danger">{error}</Notice>}
     </>

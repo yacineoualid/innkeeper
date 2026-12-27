@@ -1189,7 +1189,9 @@ type ListEndingsResponse struct {
 	Endings   []*Ending    `protobuf:"bytes,1,rep,name=endings,proto3" json:"endings,omitempty"`
 	MoneyBack []*MoneyBack `protobuf:"bytes,2,rep,name=money_back,json=moneyBack,proto3" json:"money_back,omitempty"`
 	// Consumers can leave after their first period at any time, with a month's notice.
-	LeaveEarly    bool `protobuf:"varint,3,opt,name=leave_early,json=leaveEarly,proto3" json:"leave_early,omitempty"`
+	LeaveEarly bool `protobuf:"varint,3,opt,name=leave_early,json=leaveEarly,proto3" json:"leave_early,omitempty"`
+	// Whoever withdraws within 14 days gets all back, also for the days on which they had it.
+	AllBack       bool `protobuf:"varint,4,opt,name=all_back,json=allBack,proto3" json:"all_back,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1245,9 +1247,17 @@ func (x *ListEndingsResponse) GetLeaveEarly() bool {
 	return false
 }
 
+func (x *ListEndingsResponse) GetAllBack() bool {
+	if x != nil {
+		return x.AllBack
+	}
+	return false
+}
+
 type SaveEndingRulesRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	LeaveEarly    bool                   `protobuf:"varint,1,opt,name=leave_early,json=leaveEarly,proto3" json:"leave_early,omitempty"`
+	AllBack       bool                   `protobuf:"varint,2,opt,name=all_back,json=allBack,proto3" json:"all_back,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1285,6 +1295,13 @@ func (*SaveEndingRulesRequest) Descriptor() ([]byte, []int) {
 func (x *SaveEndingRulesRequest) GetLeaveEarly() bool {
 	if x != nil {
 		return x.LeaveEarly
+	}
+	return false
+}
+
+func (x *SaveEndingRulesRequest) GetAllBack() bool {
+	if x != nil {
+		return x.AllBack
 	}
 	return false
 }
@@ -1414,16 +1431,18 @@ const file_innkeeper_billing_v1_endings_proto_rawDesc = "" +
 	"\vcustomer_id\x18\x01 \x01(\tR\n" +
 	"customerId\x12#\n" +
 	"\rcustomer_name\x18\x02 \x01(\tR\fcustomerName\x121\n" +
-	"\x06amount\x18\x03 \x01(\v2\x19.innkeeper.sales.v1.MoneyR\x06amount\"\xae\x01\n" +
+	"\x06amount\x18\x03 \x01(\v2\x19.innkeeper.sales.v1.MoneyR\x06amount\"\xc9\x01\n" +
 	"\x13ListEndingsResponse\x126\n" +
 	"\aendings\x18\x01 \x03(\v2\x1c.innkeeper.billing.v1.EndingR\aendings\x12>\n" +
 	"\n" +
 	"money_back\x18\x02 \x03(\v2\x1f.innkeeper.billing.v1.MoneyBackR\tmoneyBack\x12\x1f\n" +
 	"\vleave_early\x18\x03 \x01(\bR\n" +
-	"leaveEarly\"9\n" +
+	"leaveEarly\x12\x19\n" +
+	"\ball_back\x18\x04 \x01(\bR\aallBack\"T\n" +
 	"\x16SaveEndingRulesRequest\x12\x1f\n" +
 	"\vleave_early\x18\x01 \x01(\bR\n" +
-	"leaveEarly\"\x19\n" +
+	"leaveEarly\x12\x19\n" +
+	"\ball_back\x18\x02 \x01(\bR\aallBack\"\x19\n" +
 	"\x17SaveEndingRulesResponse*Y\n" +
 	"\n" +
 	"EndingRule\x12\x1b\n" +

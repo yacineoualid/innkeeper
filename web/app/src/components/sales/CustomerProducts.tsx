@@ -31,6 +31,7 @@ import { ChangeForm } from "./ChangeIt.tsx";
 import { EndIt, goesOn, nameOf } from "./EndIt.tsx";
 import { StaffEndIt } from "./StaffEndIt.tsx";
 import { SubscriptionItem } from "./SubscriptionItem.tsx";
+import { useRights, Waiting, WithdrawIt } from "./WithdrawIt.tsx";
 
 /** What a customer has, and for those who do the billing forms to give and end it. */
 export function CustomerProducts({ customer }: { customer: Customer }) {
@@ -48,6 +49,7 @@ export function CustomerProducts({ customer }: { customer: Customer }) {
     { customerId: customer.id },
     { enabled: sells && can(me, Permission.SalesRead) },
   ).data;
+  const rights = useRights(customer.id, sells && canManage && can(me, Permission.BillingManage));
   if (!sells) return null;
   const all = data?.subscriptions ?? [];
   const now = all.filter((s) => !s.endedAt);
@@ -66,6 +68,7 @@ export function CustomerProducts({ customer }: { customer: Customer }) {
       <div className="flex flex-col gap-5">
         {error && <Notice tone="danger">{errorMessage(error)}</Notice>}
         {isPending && <p className="text-fg-muted">Loading…</p>}
+        <Waiting customerId={customer.id} rights={rights} whose="theirs" />
         {data && now.length === 0 && <p className="text-fg-muted">Nothing yet.</p>}
         {renewals?.automatic && renewals.coming[0]?.billOn && renewals.coming[0].gross && (
           <p className="text-sm">
@@ -79,7 +82,15 @@ export function CustomerProducts({ customer }: { customer: Customer }) {
             {now.map((s) => (
               <SubscriptionItem key={s.id} subscription={s} staff>
                 {canManage && (
-                  <Changes customerId={customer.id} subscription={s} onChange={changed} />
+                  <>
+                    <Changes customerId={customer.id} subscription={s} onChange={changed} />
+                    <WithdrawIt
+                      customerId={customer.id}
+                      subscription={s}
+                      rights={rights}
+                      whose="theirs"
+                    />
+                  </>
                 )}
               </SubscriptionItem>
             ))}

@@ -383,8 +383,10 @@ type ReadShopfrontResponse struct {
 	// The texts that hold, for the foot of each page.
 	Texts []*ShopText `protobuf:"bytes,5,rep,name=texts,proto3" json:"texts,omitempty"`
 	// The country with which the form begins.
-	Country       string `protobuf:"bytes,6,opt,name=country,proto3" json:"country,omitempty"`
-	Language      string `protobuf:"bytes,7,opt,name=language,proto3" json:"language,omitempty"`
+	Country  string `protobuf:"bytes,6,opt,name=country,proto3" json:"country,omitempty"`
+	Language string `protobuf:"bytes,7,opt,name=language,proto3" json:"language,omitempty"`
+	// Consumers can withdraw here: the page for it is linked at the foot of each page.
+	Withdraw      bool `protobuf:"varint,8,opt,name=withdraw,proto3" json:"withdraw,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -466,6 +468,13 @@ func (x *ReadShopfrontResponse) GetLanguage() string {
 		return x.Language
 	}
 	return ""
+}
+
+func (x *ReadShopfrontResponse) GetWithdraw() bool {
+	if x != nil {
+		return x.Withdraw
+	}
+	return false
 }
 
 // Goods is something on sale.
@@ -1925,7 +1934,7 @@ const file_innkeeper_shop_v1_shop_proto_rawDesc = "" +
 	"\n" +
 	"\x1cinnkeeper/shop/v1/shop.proto\x12\x11innkeeper.shop.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a#innkeeper/billing/v1/invoices.proto\x1a\x1einnkeeper/billing/v1/pay.proto\x1a\"innkeeper/options/v1/options.proto\x1a\x1cinnkeeper/plan/v1/plan.proto\x1a\x1finnkeeper/sales/v1/buyers.proto\x1a\x1einnkeeper/sales/v1/money.proto\x1a!innkeeper/sales/v1/products.proto\x1a\x1finnkeeper/sales/v1/seller.proto\x1a\x1einnkeeper/sales/v1/terms.proto\"2\n" +
 	"\x14ReadShopfrontRequest\x12\x1a\n" +
-	"\blanguage\x18\x01 \x01(\tR\blanguage\"\xf7\x01\n" +
+	"\blanguage\x18\x01 \x01(\tR\blanguage\"\x93\x02\n" +
 	"\x15ReadShopfrontResponse\x12\x12\n" +
 	"\x04host\x18\x01 \x01(\tR\x04host\x12\x12\n" +
 	"\x04open\x18\x02 \x01(\bR\x04open\x12\x1d\n" +
@@ -1934,7 +1943,8 @@ const file_innkeeper_shop_v1_shop_proto_rawDesc = "" +
 	"\x05goods\x18\x04 \x03(\v2\x18.innkeeper.shop.v1.GoodsR\x05goods\x121\n" +
 	"\x05texts\x18\x05 \x03(\v2\x1b.innkeeper.shop.v1.ShopTextR\x05texts\x12\x18\n" +
 	"\acountry\x18\x06 \x01(\tR\acountry\x12\x1a\n" +
-	"\blanguage\x18\a \x01(\tR\blanguage\"\xa8\x02\n" +
+	"\blanguage\x18\a \x01(\tR\blanguage\x12\x1a\n" +
+	"\bwithdraw\x18\b \x01(\bR\bwithdraw\"\xa8\x02\n" +
 	"\x05Goods\x12\x1d\n" +
 	"\n" +
 	"product_id\x18\x01 \x01(\tR\tproductId\x123\n" +

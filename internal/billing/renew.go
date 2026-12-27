@@ -65,6 +65,16 @@ type after struct {
 	risen bool
 	// left is for how many periods more a voucher holds; nil if that does not change.
 	left *int32
+	// again is a renewal after which the law of the United Kingdom lets consumers withdraw once
+	// more. Nil for none.
+	again *again
+}
+
+// again is the first day of such a renewal. AfterLess says that it is the first one at the full
+// price, and not one of a year or more.
+type again struct {
+	since     time.Time
+	afterLess bool
 }
 
 // describe is what a bill says of something that a customer has.
@@ -172,6 +182,7 @@ func comes(subs []db.LivingSubscriptionsRow, today, before time.Time, lead int, 
 			continue
 		}
 		fresh, risen := sub.Fresh, false
+		var renewed *again
 		if fresh && r.ProductPrice.Setup > 0 && sub.FollowsID == nil && (less.Kind != voucher.NoFee || less.Periods == 0) {
 			add(line(paper.Fee(language, describe(r)), amount(r.ProductPrice.Setup, r.ProductPrice.Currency)))
 		}
@@ -183,6 +194,13 @@ func comes(subs []db.LivingSubscriptionsRow, today, before time.Time, lead int, 
 			price, text, err := off(amount(at.Amount, at.Currency))
 			if err != nil {
 				return nil, nil, err
+			}
+			switch {
+			case fresh:
+			case p.Months() >= period.Year.Months():
+				renewed = &again{since: first}
+			case renewed == nil && sub.VoucherLeft.Valid && less.Periods == 0 && less.Kind != voucher.NoFee:
+				renewed = &again{since: first, afterLess: true}
 			}
 			less = less.Next()
 			risen = risen || r.RiseOn != nil && !first.Before(*r.RiseOn)
@@ -212,7 +230,7 @@ func comes(subs []db.LivingSubscriptionsRow, today, before time.Time, lead int, 
 			first, fresh = end, false
 		}
 		if len(items) > began {
-			ends = append(ends, after{id: sub.ID, billedTo: first.AddDate(0, 0, -1), anchor: anchor, risen: risen, left: left()})
+			ends = append(ends, after{id: sub.ID, billedTo: first.AddDate(0, 0, -1), anchor: anchor, risen: risen, left: left(), again: renewed})
 		}
 		if r.Kind == "hosting" {
 			renews[sub.ID] = start{first, anchor}
@@ -291,6 +309,11 @@ func (s *Service) bill(ctx context.Context, tx pgx.Tx, q *db.Queries, h having, 
 		}
 		if e.left != nil {
 			if err := q.SetVoucherLeft(ctx, db.SetVoucherLeftParams{ID: e.id, VoucherLeft: *e.left}); err != nil {
+				return id, "", err
+			}
+		}
+		if e.again != nil && h.withdrawsAgain(e.id) {
+			if err := q.InsertRenewalNotice(ctx, db.InsertRenewalNoticeParams{SubscriptionID: e.id, Since: e.again.since, AfterLess: e.again.afterLess}); err != nil {
 				return id, "", err
 			}
 		}

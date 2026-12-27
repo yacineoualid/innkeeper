@@ -6,7 +6,13 @@
 // them what the law wants (article 6(4)). So nothing in it is put in other words.
 package withdrawal
 
-import "strings"
+import (
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/yacineoualid/innkeeper/internal/tax"
+)
 
 // About is what is filled in.
 type About struct {
@@ -117,4 +123,27 @@ func For(language string, a About) (Text, bool) {
 	}
 	fill := strings.NewReplacer("[who]", a.who(a.Name, a.Address, a.Phone, a.Email), "[form]", a.who(a.Name, a.Address, a.Email), "[url]", a.URL)
 	return Text{Name: m.name, Body: fill.Replace(m.body)}, true
+}
+
+// Applies reports whether the law of a country has consumers told who sells, and lets them
+// withdraw within 14 days: that of the EU and its neighbours, and of the United Kingdom.
+func Applies(country string) bool {
+	return tax.InEU(country) || slices.Contains([]string{"GB", "IS", "LI", "NO"}, country)
+}
+
+// days is how long they have, from the day after the contract.
+const days = 14
+
+// Last is the last day on which consumers can withdraw from a contract of a day. One that would
+// be a Saturday or a Sunday is the Monday after it (Regulation 1182/71, article 3(4)). Public
+// holidays are not known here: whoever is a day late because of one is for people to judge.
+func Last(contract time.Time) time.Time {
+	last := contract.AddDate(0, 0, days)
+	switch last.Weekday() {
+	case time.Saturday:
+		return last.AddDate(0, 0, 2)
+	case time.Sunday:
+		return last.AddDate(0, 0, 1)
+	}
+	return last
 }

@@ -22,9 +22,9 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/billing/paper"
 	"github.com/yacineoualid/innkeeper/internal/nodes"
 	"github.com/yacineoualid/innkeeper/internal/sales/form"
+	"github.com/yacineoualid/innkeeper/internal/sales/withdrawal"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
-	"github.com/yacineoualid/innkeeper/internal/tax"
 )
 
 // What a shop needs before it opens (ADR-0051, decision 1). What nobody can do without has to
@@ -42,12 +42,6 @@ var texts = []struct {
 	{"provider", shopv1.NeedKind_NEED_KIND_PROVIDER},
 	{"data", shopv1.NeedKind_NEED_KIND_DATA},
 	{"accessibility", shopv1.NeedKind_NEED_KIND_ACCESSIBILITY},
-}
-
-// lawOfConsumers reports whether the law of a seller's country has consumers told who sells,
-// and how to withdraw: that of the EU and its neighbours, and of the United Kingdom.
-func lawOfConsumers(country string) bool {
-	return tax.InEU(country) || slices.Contains([]string{"GB", "IS", "LI", "NO"}, country)
 }
 
 // needs works all of them out.
@@ -99,7 +93,7 @@ func (n *needing) seller(ctx context.Context) error {
 		missing = append(missing, "email address")
 	}
 	// The law has people who buy at a distance know both.
-	if who.Phone == "" && lawOfConsumers(who.Country) {
+	if who.Phone == "" && withdrawal.Applies(who.Country) {
 		missing = append(missing, "telephone number")
 	}
 	words := ""
@@ -260,7 +254,7 @@ func (n *needing) texts(ctx context.Context) error {
 		}
 		must := t.role == "terms" || t.role == "privacy"
 		if t.role == "withdrawal" || t.role == "provider" {
-			must = n.who == nil || lawOfConsumers(n.who.Country)
+			must = n.who == nil || withdrawal.Applies(n.who.Country)
 		}
 		if must {
 			n.must(t.kind, words)

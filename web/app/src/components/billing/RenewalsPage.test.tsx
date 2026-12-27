@@ -11,6 +11,8 @@ import {
   RenewalService,
   type SetAutomaticBillingRequest,
   type SetBilledToRequest,
+  SubscriptionService,
+  WithdrawalService,
 } from "@innkeeper/api";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
@@ -25,7 +27,9 @@ function server(automatic = false, restored = false) {
     automatic: [] as SetAutomaticBillingRequest[],
     days: [] as SetBilledToRequest[],
     billed: [] as string[],
-    early: [] as boolean[],
+    early: [] as boolean[][],
+    rights: [] as string[][],
+    withdrawn: [] as string[][],
     closed: [] as string[],
     stopped: [] as string[],
     reminders: [] as { days: number; short: boolean }[],
@@ -82,6 +86,73 @@ function server(automatic = false, restored = false) {
         return {};
       },
     });
+    service(WithdrawalService, {
+      listWithdrawals: () => ({
+        withdrawals: [
+          {
+            id: "w1",
+            receivedAt: on(2027, 1, 3),
+            moneyBy: on(2027, 1, 17),
+            name: "Emil",
+            contract: "my site",
+            email: "emil@example.com",
+            customerId: "c5",
+            customerName: "Emils Shop",
+          },
+          {
+            id: "w2",
+            receivedAt: on(2027, 1, 3),
+            moneyBy: on(2027, 1, 17),
+            name: "Dora",
+            contract: "Small (dora)",
+            email: "dora@example.com",
+            customerId: "c4",
+            customerName: "Dora",
+            carriedOut: true,
+            toSend: { units: 1550n, currency: "EUR", decimals: 2 },
+          },
+          { id: "w3", name: "Who", contract: "nothing", email: "who@example.com" },
+          {
+            id: "w4",
+            name: "Eva",
+            contract: "Small (eva)",
+            email: "eva@example.com",
+            customerId: "c6",
+            customerName: "Eva",
+            refused: true,
+          },
+        ],
+      }),
+      listRights: (req) => {
+        calls.rights.push([req.customerId, req.withdrawalId]);
+        return {
+          rights: [
+            {
+              subscriptionId: "s7",
+              projectName: "emil",
+              back: { units: 900n, currency: "EUR", decimals: 2 },
+            },
+            { subscriptionId: "s8" },
+          ],
+        };
+      },
+      withdrawFrom: (req) => {
+        calls.withdrawn.push([req.customerId, req.subscriptionId, req.withdrawalId]);
+        return {};
+      },
+      closeWithdrawal: (req) => {
+        calls.closed.push(req.id);
+        return {};
+      },
+    });
+    service(SubscriptionService, {
+      listSubscriptions: () => ({
+        subscriptions: [
+          { id: "s7", productName: "Small", projectName: "emil" },
+          { id: "s8", productName: "More room" },
+        ],
+      }),
+    });
     service(EndingService, {
       listEndings: () => ({
         leaveEarly: true,
@@ -107,7 +178,7 @@ function server(automatic = false, restored = false) {
       }),
       listEnded: () => ({ projects: [], remove: false, removeDays: 30 }),
       saveEndingRules: (req) => {
-        calls.early.push(req.leaveEarly);
+        calls.early.push([req.leaveEarly, req.allBack]);
         return {};
       },
     });
@@ -221,7 +292,10 @@ describe("RenewalsPage", () => {
       "Dora€21.00",
     );
     fireEvent.click(screen.getByLabelText(/^After their first period/));
-    await waitFor(() => expect(calls.early).toEqual([false]));
+    await waitFor(() => expect(calls.early).toEqual([[false, false]]));
+    const all = screen.getByLabelText(/^Whoever withdraws within 14 days gets all of it back/);
+    await waitFor(() => expect(all).toBeEnabled());
+    expect(all).not.toBeChecked();
   });
 
   it("shows other prices, and stops one", async () => {
@@ -261,6 +335,29 @@ describe("RenewalsPage", () => {
     expect(within(list).getByRole("link", { name: "Emils Shop" })).toBeVisible();
     fireEvent.click(within(list).getByRole("button", { name: "Done: my site" }));
     await waitFor(() => expect(calls.closed).toEqual(["k1"]));
+  });
+
+  it("has the staff say what somebody withdrew from, as of the day on which it came in", async () => {
+    const { calls, transport } = server(true);
+    const { container } = renderWithApi(<RenewalsPage canManage />, transport);
+    const list = await screen.findByRole("list", { name: "Withdrawals that need you" });
+    expect(list).toHaveTextContent("Send €15.50 back with a transfer by January 17, 2027");
+    expect(list).toHaveTextContent("The customer says that it was not them");
+    expect(list).toHaveTextContent("Nobody with this address ordered something that fits");
+    // Only that which is unclear, and somebody's, can be carried out here.
+    expect(within(list).getAllByRole("button", { name: /^Carry it out…/ })).toHaveLength(1);
+    fireEvent.click(within(list).getByRole("button", { name: "Carry it out… my site" }));
+    const box = await screen.findByRole("region", { name: "Carry out: my site" });
+    expect(await within(box).findByText(/the project emil is suspended/)).toBeVisible();
+    expect(box).toHaveTextContent("They get €9.00 back.");
+    expect(calls.rights).toEqual([["c5", "w1"]]);
+    await expectAccessible(container);
+    fireEvent.change(within(box).getByLabelText("What they mean"), { target: { value: "s8" } });
+    expect(box).toHaveTextContent("Nothing comes back.");
+    fireEvent.click(within(box).getByRole("button", { name: "Carry it out" }));
+    await waitFor(() => expect(calls.withdrawn).toEqual([["c5", "s8", "w1"]]));
+    fireEvent.click(within(list).getByRole("button", { name: "I sent it: Small (dora)" }));
+    await waitFor(() => expect(calls.closed).toEqual(["w2"]));
   });
 
   it("tries a customer again who could not be billed", async () => {

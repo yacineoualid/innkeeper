@@ -42,9 +42,9 @@ type words struct {
 
 // letters are the emails about an order.
 type letters struct {
-	subject, thanks, ticked, transfer, site, look, account, files string
-	paidSubject, paid, lapsedSubject, lapsed                      string
-	bouncedSubject, bounced                                       string
+	subject, thanks, ticked, transfer, site, look, account, withdraw, files string
+	paidSubject, paid, lapsedSubject, lapsed                                string
+	bouncedSubject, bounced                                                 string
 	// The site is there: at which address, and what a domain still needs.
 	readySubject, ready, readyWordPress, domain, domainWait, domainMove, domainNot, panel string
 }
@@ -109,6 +109,7 @@ var in = map[string]words{
 			transfer: "Your site is made as soon as your transfer is here. The bill, which comes in another email, says where it goes. Please send it by %s. If it does not come, the order is over, and you owe nothing.",
 			site:     "Your site is being made now.", look: "Here you see how it goes on:\n%s",
 			account:     "You also get an email with a link to your panel. There you find your site, your bills, and how to end what you have.",
+			withdraw:    "If you change your mind: until %s, you can withdraw from the order, without a reason:\n%s",
 			files:       "The texts that hold for it are attached.",
 			paidSubject: "Your transfer for the order %s is here", paid: "Thank you: your transfer is here. Your site is being made now.",
 			lapsedSubject: "Your order %s is over", lapsed: "No transfer came for your order %s of %s, so it is over. You owe nothing, and a credit note takes the bill back. If you sent the money in the last days, write to us, please.",
@@ -157,6 +158,7 @@ var in = map[string]words{
 			transfer: "Ihre Website wird eingerichtet, sobald Ihre Überweisung da ist. Die Rechnung kommt in einer eigenen E-Mail, darin steht, wohin das Geld geht. Bitte überweisen Sie bis zum %s. Kommt nichts an, erlischt die Bestellung, und Sie schulden nichts.",
 			site:     "Ihre Website wird jetzt eingerichtet.", look: "Hier sehen Sie, wie es weitergeht:\n%s",
 			account:     "Sie bekommen außerdem eine E-Mail mit einem Link zu Ihrem Kundenbereich. Dort finden Sie Ihre Website, Ihre Rechnungen und die Kündigung.",
+			withdraw:    "Falls Sie es sich anders überlegen: Bis zum %s können Sie die Bestellung widerrufen, ohne Angabe von Gründen:\n%s",
 			files:       "Die Texte, die dafür gelten, sind angehängt.",
 			paidSubject: "Ihre Überweisung zur Bestellung %s ist da", paid: "Vielen Dank, Ihre Überweisung ist da. Ihre Website wird jetzt eingerichtet.",
 			lapsedSubject: "Ihre Bestellung %s ist erloschen", lapsed: "Für Ihre Bestellung %s vom %s kam keine Überweisung, deshalb ist sie erloschen. Sie schulden nichts, und eine Gutschrift nimmt die Rechnung zurück. Falls Sie das Geld in den letzten Tagen überwiesen haben, schreiben Sie uns bitte.",
