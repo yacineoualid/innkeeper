@@ -22,6 +22,7 @@ import { moneyText } from "../../lib/money.ts";
 import { can, Permission, useCurrentUser } from "../../lib/session.ts";
 import { Feature, useInstallation } from "../../lib/setup.ts";
 import { DraftForm } from "./DraftForm.tsx";
+import { GiveBackForm } from "./GiveBackForm.tsx";
 import { InvoiceTable } from "./InvoiceTable.tsx";
 import { MoneyForm } from "./MoneyForm.tsx";
 import { PaysWith } from "./PaysWith.tsx";
@@ -114,10 +115,9 @@ export function CustomerAccount({ customer }: { customer: Customer }) {
               onCancel={cancel}
             />
           )}
-          {doing === "refund" && (
-            <MoneyForm
+          {doing === "refund" && credit && (
+            <GiveBackForm
               customerId={customer.id}
-              kind="refund"
               credit={credit}
               onDone={done}
               onCancel={cancel}

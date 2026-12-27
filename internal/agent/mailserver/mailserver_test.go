@@ -67,7 +67,8 @@ func newServer(t *testing.T, o OS) *testServer {
 	run := &fakeRunner{root: t.TempDir(), fail: map[string]error{}}
 	s := &testServer{run: run, owners: map[string]string{}, clock: start}
 	s.Server = &Server{
-		Root: run.root, OS: o, Run: run, Now: func() time.Time { return s.clock },
+		Pause: func(context.Context, time.Duration) {},
+		Root:  run.root, OS: o, Run: run, Now: func() time.Time { return s.clock },
 		Free: func(context.Context, uint32) error { return nil },
 		Chown: func(_ context.Context, owner, path string) error {
 			s.owners[strings.TrimSuffix(path, ".innkeeper-next")] = owner
@@ -102,7 +103,8 @@ const (
 systemctl start innkeeper-mail.service
 systemctl restart dovecot.service
 systemctl restart postfix.service
-systemctl reload dovecot.service postfix.service`
+systemctl reload dovecot.service postfix.service
+/usr/sbin/postkick public qmgr I`
 	still = `systemctl start innkeeper-mail.service
 systemctl start dovecot.service
 systemctl start postfix.service`
@@ -215,7 +217,7 @@ systemctl daemon-reload
 				{"another domain", func() { want.Domains = append(want.Domains, Domain{Name: "example.org", Account: "shop", UID: 100001}) }},
 			} {
 				change.do()
-				if err := s.Ensure(t.Context(), want); !errors.As(err, &none) || s.run.take() != still+"\nsystemctl reload postfix.service" {
+				if err := s.Ensure(t.Context(), want); !errors.As(err, &none) || s.run.take() != still+"\nsystemctl reload postfix.service\n/usr/sbin/postkick public qmgr I" {
 					t.Errorf("%s: %v", change.what, err)
 				}
 			}
@@ -358,7 +360,7 @@ func TestCertificate(t *testing.T) {
 	if err := s.Ensure(t.Context(), want); err != nil {
 		t.Error(err)
 	}
-	if s.read(t, certFile) != first || s.run.take() != still+"\nsystemctl reload dovecot.service postfix.service" || s.Renewed(want.Host) {
+	if s.read(t, certFile) != first || s.run.take() != still+"\nsystemctl reload dovecot.service postfix.service\n/usr/sbin/postkick public qmgr I" || s.Renewed(want.Host) {
 		t.Error("the edge's certificate is not in place")
 	}
 	second := edge("another-ca", want.Host, start.AddDate(0, 2, 0))

@@ -142,6 +142,9 @@ func (i *intent) payment() (pay.Payment, error) {
 			out.Kept = m.way()
 		}
 	}
+	if c := i.Charge.v; c != nil && (state == pay.Paid || state == pay.Moving) {
+		out.Money = c.ID
+	}
 	if c := i.Charge.v; state == pay.Paid && c != nil && c.Created > 0 {
 		out.At = time.Unix(c.Created, 0).UTC()
 	}
@@ -281,11 +284,18 @@ func Sources(address string) pay.Sources {
 var about = []string{
 	"payment_intent.succeeded", "payment_intent.payment_failed", "payment_intent.processing", "payment_intent.canceled", "payment_intent.requires_action",
 	"payment_method.automatically_updated", "payment_method.updated", "payment_method.detached",
+	"refund.created", "refund.updated", "refund.failed",
+	"charge.dispute.created", "charge.dispute.updated", "charge.dispute.closed", "charge.dispute.funds_withdrawn", "charge.dispute.funds_reinstated",
+	"payout.created", "payout.failed", "payout.reconciliation_completed",
 }
 
 func topic(kind string) pay.Topic {
-	if strings.HasPrefix(kind, "payment_method.") {
-		return pay.AboutWay
+	for prefix, t := range map[string]pay.Topic{
+		"payment_method.": pay.AboutWay, "refund.": pay.AboutRefund, "charge.dispute.": pay.AboutDispute, "payout.": pay.AboutPayout,
+	} {
+		if strings.HasPrefix(kind, prefix) {
+			return t
+		}
 	}
 	return pay.AboutPayment
 }
@@ -306,7 +316,6 @@ type events struct {
 // News implements pay.Service. What an event says of a payment is of the time of the event,
 // and in an older version perhaps. So only the name is read.
 func (c *Client) News(ctx context.Context, last string) (news []pay.News, next string, err error) {
-	const page = 100
 	if last == "" {
 		var e events
 		if err := c.call(ctx, http.MethodGet, "/v1/events", url.Values{"limit": {"1"}, "types[]": about}, "", &e); err != nil || len(e.Data) == 0 {
@@ -317,7 +326,7 @@ func (c *Client) News(ctx context.Context, last string) (news []pay.News, next s
 	seen := map[string]bool{}
 	next = last
 	// More than 10,000 since the last look are no news: whoever asks comes again.
-	for range 100 {
+	for range pages {
 		var e events
 		if err := c.call(ctx, http.MethodGet, "/v1/events", url.Values{"limit": {strconv.Itoa(page)}, "ending_before": {next}, "types[]": about}, "", &e); err != nil {
 			return news, next, err

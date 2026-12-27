@@ -28,7 +28,7 @@ Then a key that somebody stole is of no use to them. Make an [access policy](htt
 
 Each bill has a link to a page for paying: in the email with the bill, in the panel on the bill's page, and in the console for you to copy. **Nobody has to sign in** to pay. Whoever has the link sees who is to be paid, the number of the bill and the sum, and can do nothing but pay.
 
-Stripe shows each of them the ways to pay that suit their country, device and currency. You choose which there are [at Stripe](https://dashboard.stripe.com/settings/payment_methods).
+Stripe shows each of them the ways to pay that suit their country, device and currency. You choose which there are [at Stripe](https://dashboard.stripe.com/settings/payment_methods). Apple Pay and Google Pay are only shown on pages that Stripe knows. Innkeeper tells it the address of your panel by itself, for which the key needs the right *Payment Method Domains*. If Stripe does not show one of them, *Sales → Ways to pay* says why. Choose *Check the key* to have Stripe look again.
 
 | What the bill says | What it means |
 |---|---|
@@ -72,7 +72,47 @@ It asks Stripe: as soon as the customer has paid, and every ten minutes for all 
 
 **Innkeeper books only what it asked for.** If the sum, the currency or the bill of a payment is another one, it is not in the books. You get an email, and the payment is in a list under *Sales → Ways to pay*. Look at it at Stripe. Then write it down for the customer, or give the money back there.
 
+If your server was off for more than a month, Stripe has forgotten its news. Then Innkeeper finds what was paid, given back and taken back on Stripe's statement.
+
 If a bill was paid by transfer and by card at the same time, the second payment is the customer's credit, and pays the next bill.
+
+## Give money back
+
+Only a customer with credit gets money back. If they do not have to pay for something any more, [take its bill back](bills.md#take-a-bill-back) first: what they paid for it is their credit then.
+
+On the customer's page, choose *Pay credit out…*, and where the money goes: back to the card or account that a payment came from, up to what was paid with it. Stripe sends it, and it takes some days until the customer sees it. **You do not get the fee for the payment back.**
+
+- **If their bank does not take it**, such as for an account that is closed, the money is their credit again, and you get an email. That can take some days. Ask them how they want to have it.
+- **If you give money back at Stripe itself**, Innkeeper hears of it and books it. If the customer had no such credit, they owe it now, and you get an email. Take the bill back that it was for.
+
+Refunds by card are possible for a long time, and those of other ways for 180 days or less. If Stripe does not do it any more, it says so, and nothing has moved. Then send the money by transfer.
+
+## If somebody takes a payment back
+
+Everybody can tell their bank to take a payment back: for some months with a card, and for eight weeks with a SEPA debit, there without a reason. If they never agreed to the debit, it is 13 months. You get an email at once.
+
+| What the page says | What it means |
+|---|---|
+| **The bank asks** | It wants to know something, and has taken nothing yet. If you give the money back now, it does not go on |
+| **Taken back** | The bank has the money, and Stripe takes a fee for it, about 20 euros for a card. You can answer once, at Stripe, until the day that the page says |
+| **You answered** | The bank decides. That can take two to three months |
+| **You have it again** | You won |
+| **Lost** | You lost, did not answer, or it was a debit, to which nobody can answer |
+
+**In Innkeeper, the bill is open again**, and the customer's way to pay is not kept any more. A bill that was taken back is never taken by itself again, also not from another card that they keep later. Their projects go on. **Speak with them first:** often they did not know your name on the statement of their card. If you win, the bill is paid again.
+
+## Your money at Stripe
+
+*Sales → Ways to pay* shows what you have at Stripe, and each payout to your bank with what it is made of: payments, what you gave back, what was taken back, and Stripe's fees. Innkeeper reads Stripe's statement every hour, and *Ask Stripe now* does it at once.
+
+**What a customer pays counts in full.** A bill of €50 for which Stripe keeps €1 is paid, and your sales are €50. The fee is a cost of yours. It is in the books, and Stripe has bills for it.
+
+- **You use the account for something else, too:** that is *Not from Innkeeper*. It is no sale here, and the sums are right all the same. What was in the account before you connected it is the same.
+- **You make payouts by hand:** then Stripe does not say what they are made of. The sum is in the books.
+- **The books have another sum than Stripe:** the page says so. Something of the statement may still wait. If it stays so for a day, compare the account `gateway` in [`ledger.csv`](bills.md#for-the-bookkeeper) with the statement at Stripe.
+- **Other currencies:** Stripe exchanges what is not in the currency of your bank account. The difference is an account of its own in the books.
+
+**In the bank's file**, Innkeeper knows a payout by its sum and its day, and says so. It is in the books already. Book it like the others, and the page shows it as arrived.
 
 ## Try it without real money
 

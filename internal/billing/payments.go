@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"regexp"
+	"slices"
 	"time"
 
 	"connectrpc.com/connect/v2"
@@ -297,25 +298,47 @@ func (s *Service) takeBack(ctx context.Context, q *db.Queries, customer uuid.UUI
 	if err != nil {
 		return err
 	}
-	fromCredit := least(max(credit, 0), m.Amount)
-	entries := append(nonzero(ledger.Credit, amount(fromCredit, m.Currency)), ledger.Entry{Account: ledger.Account(m.Method), Amount: amount(-m.Amount, m.Currency)})
-	if rest := m.Amount - fromCredit; rest > 0 {
-		paid, err := q.PaidForInvoices(ctx, db.PaidForInvoicesParams{CustomerID: customer, Currency: m.Currency})
+	entries, err := reopens(ctx, q, customer, uuid.Nil, amount(m.Amount, m.Currency), credit)
+	if err != nil {
+		return err
+	}
+	entries = append(entries, ledger.Entry{Account: ledger.Account(m.Method), Amount: amount(-m.Amount, m.Currency)})
+	return ledger.Post(ctx, q, ledger.Movement{Key: "undo:" + m.ID.String(), Kind: ledger.TakenBack, Customer: customer, At: now, By: by, Note: why, Undoes: &m.ID, Entries: entries}, now)
+}
+
+// reopens is what a customer owes again if money of theirs is gone: what of it is still credit
+// goes first. For the rest, bills are open again: the one that is named, and then those that
+// were paid last.
+func reopens(ctx context.Context, q *db.Queries, customer, first uuid.UUID, sum money.Amount, credit int64) ([]ledger.Entry, error) {
+	currency := sum.Currency()
+	fromCredit := least(max(credit, 0), sum.Units())
+	entries := nonzero(ledger.Credit, amount(fromCredit, currency))
+	if rest := sum.Units() - fromCredit; rest > 0 {
+		paid, err := q.PaidForInvoices(ctx, db.PaidForInvoicesParams{CustomerID: customer, Currency: currency})
 		if err != nil {
-			return err
+			return nil, err
 		}
+		slices.SortStableFunc(paid, func(a, b db.PaidForInvoicesRow) int {
+			switch {
+			case a.InvoiceID == first && b.InvoiceID != first:
+				return -1
+			case b.InvoiceID == first && a.InvoiceID != first:
+				return 1
+			}
+			return 0
+		})
 		for _, p := range paid {
 			if rest == 0 {
 				break
 			}
 			n := least(rest, p.Paid)
-			entries = append(entries, ledger.Entry{Account: ledger.Receivable, Invoice: &p.InvoiceID, Amount: amount(n, m.Currency)})
+			entries = append(entries, ledger.Entry{Account: ledger.Receivable, Invoice: &p.InvoiceID, Amount: amount(n, currency)})
 			rest -= n
 		}
 		// It was paid out to them since: they owe it, as credit below zero.
-		entries = append(entries, nonzero(ledger.Credit, amount(rest, m.Currency))...)
+		entries = append(entries, nonzero(ledger.Credit, amount(rest, currency))...)
 	}
-	return ledger.Post(ctx, q, ledger.Movement{Key: "undo:" + m.ID.String(), Kind: ledger.TakenBack, Customer: customer, At: now, By: by, Note: why, Undoes: &m.ID, Entries: entries}, now)
+	return entries, nil
 }
 
 // RecordRefund implements the PaymentService.

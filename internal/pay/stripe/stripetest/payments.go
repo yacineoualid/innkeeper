@@ -313,6 +313,7 @@ func (s *Server) succeeded(i *intent) {
 	i.Status, i.Received = "succeeded", i.Amount
 	s.attach(i)
 	i.Charge = &charge{ID: s.id("ch"), Object: "charge", Amount: i.Amount, Created: s.now().Unix(), Paid: true, Status: "succeeded", Intent: i.ID, Details: s.detailsOf(i)}
+	s.moves("charge", i.Charge.ID, i.Amount, feeOf(i.Amount), i.Currency, i.Real)
 	s.happened("payment_intent.succeeded", i)
 }
 
@@ -342,7 +343,7 @@ func (s *Server) happened(kind string, i *intent) { s.tell(kind, i.ID) }
 
 // tell adds something to what Stripe says happened.
 func (s *Server) tell(kind, id string) {
-	object, _, _ := strings.Cut(kind, ".")
+	object := kind[:strings.LastIndex(kind, ".")]
 	s.events = append(s.events, event{ID: s.id("evt"), Object: "event", Type: kind, Created: s.now().Unix(), Data: map[string]any{"object": map[string]any{"id": id, "object": object}}})
 }
 

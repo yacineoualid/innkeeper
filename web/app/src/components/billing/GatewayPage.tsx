@@ -19,6 +19,7 @@ import { formatDate, formatTime, sentence } from "../../lib/format.ts";
 import { moneyText } from "../../lib/money.ts";
 import { StepUpCancelled } from "../../lib/stepup.ts";
 import { useStepUp } from "../StepUp.tsx";
+import { GatewayMoney } from "./GatewayMoney.tsx";
 
 /** Where Stripe has the keys of an account. */
 const KEYS = {
@@ -39,6 +40,7 @@ export function GatewayPage({ canManage }: { canManage: boolean }) {
       ) : (
         <None gateway={data} canManage={canManage} />
       )}
+      <GatewayMoney canManage={canManage} connected={data.gateway?.real ?? false} />
     </>
   );
 }
@@ -291,6 +293,15 @@ function Connected({
             )}
           </dl>
           {g.missing.length > 0 && <Rights rights={rights} missing={g.missing} />}
+          {g.notShown.length > 0 && (
+            <Notice tone="warning" title="Not shown on your page for paying">
+              <ul className="flex flex-col gap-1">
+                {g.notShown.map((w) => (
+                  <li key={w}>{sentence(w)}</li>
+                ))}
+              </ul>
+            </Notice>
+          )}
           {g.real && (
             <p className="text-fg-muted">
               Which ways to pay there are, you choose{" "}

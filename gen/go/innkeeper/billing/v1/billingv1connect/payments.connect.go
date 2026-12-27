@@ -37,6 +37,11 @@ const (
 	// PaymentServiceRecordRefundProcedure is the procedure name of the PaymentService's RecordRefund
 	// RPC.
 	PaymentServiceRecordRefundProcedure = "/innkeeper.billing.v1.PaymentService/RecordRefund"
+	// PaymentServiceListGiveBacksProcedure is the procedure name of the PaymentService's ListGiveBacks
+	// RPC.
+	PaymentServiceListGiveBacksProcedure = "/innkeeper.billing.v1.PaymentService/ListGiveBacks"
+	// PaymentServiceGiveBackProcedure is the procedure name of the PaymentService's GiveBack RPC.
+	PaymentServiceGiveBackProcedure = "/innkeeper.billing.v1.PaymentService/GiveBack"
 	// PaymentServiceWriteOffProcedure is the procedure name of the PaymentService's WriteOff RPC.
 	PaymentServiceWriteOffProcedure = "/innkeeper.billing.v1.PaymentService/WriteOff"
 )
@@ -71,6 +76,21 @@ var (
 			Procedure:  PaymentServiceRecordRefundProcedure,
 		}
 	})
+	paymentServiceListGiveBacksSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType:       connect.StreamTypeUnary,
+			Schema:           v1.File_innkeeper_billing_v1_payments_proto.Services().ByName("PaymentService").Methods().ByName("ListGiveBacks"),
+			Procedure:        PaymentServiceListGiveBacksProcedure,
+			IdempotencyLevel: connect.IdempotencyNoSideEffects,
+		}
+	})
+	paymentServiceGiveBackSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_billing_v1_payments_proto.Services().ByName("PaymentService").Methods().ByName("GiveBack"),
+			Procedure:  PaymentServiceGiveBackProcedure,
+		}
+	})
 	paymentServiceWriteOffSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -93,6 +113,12 @@ type PaymentServiceClient interface {
 	TakeBackPayment(context.Context, *v1.TakeBackPaymentRequest) (*v1.TakeBackPaymentResponse, error)
 	// RecordRefund writes down that some of the customer's credit was paid out to them.
 	RecordRefund(context.Context, *v1.RecordRefundRequest) (*v1.RecordRefundResponse, error)
+	// ListGiveBacks returns the payments that came through the payment service and of which
+	// something can still be given back there, the last first.
+	ListGiveBacks(context.Context, *v1.ListGiveBacksRequest) (*v1.ListGiveBacksResponse, error)
+	// GiveBack has the payment service give some of the customer's credit back to where a
+	// payment came from. FailedPrecondition if the service does not do it: then nothing moved.
+	GiveBack(context.Context, *v1.GiveBackRequest) (*v1.GiveBackResponse, error)
 	// WriteOff gives up what is still owed for a bill. The bill stays as it is.
 	WriteOff(context.Context, *v1.WriteOffRequest) (*v1.WriteOffResponse, error)
 }
@@ -116,6 +142,12 @@ type PaymentServiceHandler interface {
 	TakeBackPayment(context.Context, *v1.TakeBackPaymentRequest) (*v1.TakeBackPaymentResponse, error)
 	// RecordRefund writes down that some of the customer's credit was paid out to them.
 	RecordRefund(context.Context, *v1.RecordRefundRequest) (*v1.RecordRefundResponse, error)
+	// ListGiveBacks returns the payments that came through the payment service and of which
+	// something can still be given back there, the last first.
+	ListGiveBacks(context.Context, *v1.ListGiveBacksRequest) (*v1.ListGiveBacksResponse, error)
+	// GiveBack has the payment service give some of the customer's credit back to where a
+	// payment came from. FailedPrecondition if the service does not do it: then nothing moved.
+	GiveBack(context.Context, *v1.GiveBackRequest) (*v1.GiveBackResponse, error)
 	// WriteOff gives up what is still owed for a bill. The bill stays as it is.
 	WriteOff(context.Context, *v1.WriteOffRequest) (*v1.WriteOffResponse, error)
 }
@@ -129,6 +161,8 @@ func RegisterPaymentServiceHandler(server *connect.Server, svc PaymentServiceHan
 		connect.Method{Spec: paymentServiceRecordPaymentSpec(), Handler: adapter.recordPayment},
 		connect.Method{Spec: paymentServiceTakeBackPaymentSpec(), Handler: adapter.takeBackPayment},
 		connect.Method{Spec: paymentServiceRecordRefundSpec(), Handler: adapter.recordRefund},
+		connect.Method{Spec: paymentServiceListGiveBacksSpec(), Handler: adapter.listGiveBacks},
+		connect.Method{Spec: paymentServiceGiveBackSpec(), Handler: adapter.giveBack},
 		connect.Method{Spec: paymentServiceWriteOffSpec(), Handler: adapter.writeOff},
 	)
 }
@@ -150,6 +184,14 @@ func (UnimplementedPaymentServiceHandler) TakeBackPayment(context.Context, *v1.T
 
 func (UnimplementedPaymentServiceHandler) RecordRefund(context.Context, *v1.RecordRefundRequest) (*v1.RecordRefundResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.billing.v1.PaymentService.RecordRefund is not implemented")
+}
+
+func (UnimplementedPaymentServiceHandler) ListGiveBacks(context.Context, *v1.ListGiveBacksRequest) (*v1.ListGiveBacksResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.billing.v1.PaymentService.ListGiveBacks is not implemented")
+}
+
+func (UnimplementedPaymentServiceHandler) GiveBack(context.Context, *v1.GiveBackRequest) (*v1.GiveBackResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.billing.v1.PaymentService.GiveBack is not implemented")
 }
 
 func (UnimplementedPaymentServiceHandler) WriteOff(context.Context, *v1.WriteOffRequest) (*v1.WriteOffResponse, error) {
@@ -187,6 +229,22 @@ func (c *paymentServiceClient) TakeBackPayment(ctx context.Context, req *v1.Take
 func (c *paymentServiceClient) RecordRefund(ctx context.Context, req *v1.RecordRefundRequest) (*v1.RecordRefundResponse, error) {
 	var res v1.RecordRefundResponse
 	if err := c.client.CallUnary(ctx, paymentServiceRecordRefundSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *paymentServiceClient) ListGiveBacks(ctx context.Context, req *v1.ListGiveBacksRequest) (*v1.ListGiveBacksResponse, error) {
+	var res v1.ListGiveBacksResponse
+	if err := c.client.CallUnary(ctx, paymentServiceListGiveBacksSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *paymentServiceClient) GiveBack(ctx context.Context, req *v1.GiveBackRequest) (*v1.GiveBackResponse, error) {
+	var res v1.GiveBackResponse
+	if err := c.client.CallUnary(ctx, paymentServiceGiveBackSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -244,6 +302,30 @@ func (h paymentServiceHandler) recordRefund(ctx context.Context, _ connect.Spec,
 		return err
 	}
 	res, err := h.svc.RecordRefund(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h paymentServiceHandler) listGiveBacks(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListGiveBacksRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListGiveBacks(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h paymentServiceHandler) giveBack(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GiveBackRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GiveBack(ctx, &req)
 	if err != nil {
 		return err
 	}

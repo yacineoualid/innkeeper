@@ -4,7 +4,6 @@ package stripetest
 
 import (
 	"net/http"
-	"strings"
 )
 
 // state is what the account has.
@@ -14,6 +13,13 @@ type state struct {
 	intents   map[string]*intent
 	methods   map[string]*method
 	events    []event
+	entries   []*entry
+	hosts     map[string]*host
+	// apple is why Apple Pay is not shown.
+	apple    string
+	refunds  map[string]*refund
+	disputes map[string]*dispute
+	payouts  map[string]*payout
 }
 
 type setup struct {
@@ -44,6 +50,8 @@ func (s *Server) routes() {
 	s.setups = map[string]*setup{}
 	s.payments()
 	s.ways()
+	s.moneys()
+	s.hostCalls()
 	s.pages()
 	s.handle("GET /v1/account", "connected_account_read", false, func(*request) (any, error) {
 		return map[string]any{
@@ -51,25 +59,16 @@ func (s *Server) routes() {
 			"settings": map[string]any{"dashboard": map[string]any{"display_name": "Ada Hosting"}},
 		}, nil
 	})
-	s.handle("GET /v1/balance", "balance_read", false, func(r *request) (any, error) {
-		return map[string]any{"object": "balance", "livemode": r.real}, nil
-	})
 	s.handle("POST /v1/setup_intents", "setup_intent_write", false, s.makeSetup)
 	s.handle("GET /v1/setup_intents/{id}", "setup_intent_read", true, s.readSetup)
 	s.handle("POST /v1/setup_intents/{id}/cancel", "setup_intent_write", false, s.cancelSetup)
 
 	// What there is none of yet.
+	s.handle("POST /v1/tax/transactions/create_from_calculation", "tax_calculations_and_transactions_write", false, func(r *request) (any, error) {
+		return nil, missing("tax", r.str("calculation"))
+	})
 	for call, right := range map[string]string{
-		"POST /v1/refunds": "charge_write",
-		"POST /v1/payment_method_domains/{id}/validate":     "payment_method_domain_write",
-		"POST /v1/tax/transactions/create_from_calculation": "tax_calculations_and_transactions_write",
-	} {
-		s.handle(call, right, false, func(r *request) (any, error) {
-			return nil, missing(strings.Split(r.URL.Path, "/")[2], r.PathValue("id"))
-		})
-	}
-	for call, right := range map[string]string{
-		"GET /v1/disputes": "dispute_read", "GET /v1/balance_transactions": "balance_read", "GET /v1/payouts": "payout_read",
+		"GET /v1/disputes": "dispute_read", "GET /v1/payouts": "payout_read",
 	} {
 		s.handle(call, right, false, func(r *request) (any, error) {
 			r.str("limit")

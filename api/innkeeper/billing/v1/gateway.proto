@@ -27,9 +27,21 @@ service GatewayService {
   rpc CheckGateway(CheckGatewayRequest) returns (CheckGatewayResponse) {
     option (innkeeper.options.v1.permission) = "sales.manage";
   }
+  // AskGateway asks the service at once what is new, and what it has of the host's. Innkeeper
+  // does so by itself, too: every ten minutes, and every hour. Unavailable if there is no
+  // answer.
+  rpc AskGateway(AskGatewayRequest) returns (AskGatewayResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+  }
   // SetTrialCustomer says who sees the ways to pay while the key is one for trying out.
   rpc SetTrialCustomer(SetTrialCustomerRequest) returns (SetTrialCustomerResponse) {
     option (innkeeper.options.v1.permission) = "sales.manage";
+  }
+  // ReadGatewayMoney returns what the payment service has of the host's, what it paid out, and
+  // which payments people took back through their banks.
+  rpc ReadGatewayMoney(ReadGatewayMoneyRequest) returns (ReadGatewayMoneyResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "sales.read";
   }
   // DisconnectGateway forgets the key. What was paid stays in the books, and nobody can pay
   // with it any more.
@@ -62,6 +74,9 @@ message Gateway {
   // Who can try it. Empty for nobody.
   string trial_customer_id = 12;
   string trial_customer_name = 13;
+  // Ways to pay that the service does not show on the page for paying, each with why, such as
+  // "Apple Pay: ...".
+  repeated string not_shown = 14;
 }
 
 message ReadGatewayResponse {
@@ -115,12 +130,88 @@ message CheckGatewayResponse {
   Gateway gateway = 1;
 }
 
+message AskGatewayRequest {}
+
+message AskGatewayResponse {}
+
 message SetTrialCustomerRequest {
   // Empty for nobody.
   string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
 }
 
 message SetTrialCustomerResponse {}
+
+message ReadGatewayMoneyRequest {}
+
+// GatewayBalance is what the service has in a currency.
+message GatewayBalance {
+  // What it says itself, when Innkeeper asked the last time.
+  innkeeper.sales.v1.Money has = 1;
+  // What the books say. If nothing waits, both are the same.
+  innkeeper.sales.v1.Money books = 2;
+}
+
+// GatewayPayout is what the service sent to the host's bank, or took from there, below zero.
+message GatewayPayout {
+  string payout_id = 1;
+  innkeeper.sales.v1.Money amount = 2;
+  // The day on which it should be there, at midnight in UTC.
+  google.protobuf.Timestamp arrives_on = 3;
+  // The bank did not take it, and the service has the money again.
+  bool failed = 4;
+  // It is known what it is made of, as below, and that is the sum of it.
+  bool parts_known = 5;
+  bool fits = 6;
+  innkeeper.sales.v1.Money payments = 7;
+  innkeeper.sales.v1.Money refunds = 8;
+  innkeeper.sales.v1.Money disputes = 9;
+  innkeeper.sales.v1.Money fees = 10;
+  // What has nothing to do with Innkeeper.
+  innkeeper.sales.v1.Money elsewhere = 11;
+  // Somebody said which entry of the bank's file it is.
+  bool in_bank = 12;
+}
+
+// DisputeState is how far it is that somebody takes a payment back through their bank.
+enum DisputeState {
+  DISPUTE_STATE_UNSPECIFIED = 0;
+  // The bank only asks, and has taken nothing.
+  DISPUTE_STATE_ASKED = 1;
+  // The bank took the money, and the host can answer.
+  DISPUTE_STATE_OPEN = 2;
+  // The host has answered.
+  DISPUTE_STATE_WAITING = 3;
+  DISPUTE_STATE_WON = 4;
+  DISPUTE_STATE_LOST = 5;
+}
+
+// GatewayDispute is a payment that somebody takes back through their bank.
+message GatewayDispute {
+  string dispute_id = 1;
+  string payment_id = 2;
+  string customer_id = 3;
+  string customer_name = 4;
+  string invoice_id = 5;
+  string invoice_number = 6;
+  innkeeper.sales.v1.Money amount = 7;
+  // The service's word, such as "fraudulent".
+  string reason = 8;
+  DisputeState state = 9;
+  // The last moment to answer. Unset for none.
+  google.protobuf.Timestamp answer_by = 10;
+  google.protobuf.Timestamp opened_at = 11;
+}
+
+message ReadGatewayMoneyResponse {
+  repeated GatewayBalance balances = 1;
+  // When the service said what it has. Unset if it did not yet.
+  google.protobuf.Timestamp asked_at = 2;
+  // How many entries of its statement wait for what they are about.
+  uint32 waiting = 3;
+  // The last 50.
+  repeated GatewayPayout payouts = 4;
+  repeated GatewayDispute disputes = 5;
+}
 
 message DisconnectGatewayRequest {}
 

@@ -47,6 +47,8 @@ export function matchText(e: BankEntry): string {
         : "They paid from this account before. No open bill has this amount.";
     case BankMatch.AMOUNT:
       return "Only the amount is right.";
+    case BankMatch.PAYOUT:
+      return "The amount and the day are those of a payout. It is in your books already.";
     default:
       return "No bill fits.";
   }

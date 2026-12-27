@@ -802,6 +802,296 @@ func (*RecordRefundResponse) Descriptor() ([]byte, []int) {
 	return file_innkeeper_billing_v1_payments_proto_rawDescGZIP(), []int{9}
 }
 
+type ListGiveBacksRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	CustomerId    string                 `protobuf:"bytes,1,opt,name=customer_id,json=customerId,proto3" json:"customer_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListGiveBacksRequest) Reset() {
+	*x = ListGiveBacksRequest{}
+	mi := &file_innkeeper_billing_v1_payments_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListGiveBacksRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListGiveBacksRequest) ProtoMessage() {}
+
+func (x *ListGiveBacksRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_billing_v1_payments_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListGiveBacksRequest.ProtoReflect.Descriptor instead.
+func (*ListGiveBacksRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_billing_v1_payments_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *ListGiveBacksRequest) GetCustomerId() string {
+	if x != nil {
+		return x.CustomerId
+	}
+	return ""
+}
+
+// OnlinePayment is one that came through the payment service.
+type OnlinePayment struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	PaidAt        *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=paid_at,json=paidAt,proto3" json:"paid_at,omitempty"`
+	InvoiceNumber string                 `protobuf:"bytes,3,opt,name=invoice_number,json=invoiceNumber,proto3" json:"invoice_number,omitempty"`
+	Amount        *v1.Money              `protobuf:"bytes,4,opt,name=amount,proto3" json:"amount,omitempty"`
+	// What was not given back yet.
+	Left *v1.Money `protobuf:"bytes,5,opt,name=left,proto3" json:"left,omitempty"`
+	// With what, such as "card", "visa" and "4242".
+	Way           *Way `protobuf:"bytes,6,opt,name=way,proto3" json:"way,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *OnlinePayment) Reset() {
+	*x = OnlinePayment{}
+	mi := &file_innkeeper_billing_v1_payments_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OnlinePayment) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OnlinePayment) ProtoMessage() {}
+
+func (x *OnlinePayment) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_billing_v1_payments_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OnlinePayment.ProtoReflect.Descriptor instead.
+func (*OnlinePayment) Descriptor() ([]byte, []int) {
+	return file_innkeeper_billing_v1_payments_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *OnlinePayment) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *OnlinePayment) GetPaidAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.PaidAt
+	}
+	return nil
+}
+
+func (x *OnlinePayment) GetInvoiceNumber() string {
+	if x != nil {
+		return x.InvoiceNumber
+	}
+	return ""
+}
+
+func (x *OnlinePayment) GetAmount() *v1.Money {
+	if x != nil {
+		return x.Amount
+	}
+	return nil
+}
+
+func (x *OnlinePayment) GetLeft() *v1.Money {
+	if x != nil {
+		return x.Left
+	}
+	return nil
+}
+
+func (x *OnlinePayment) GetWay() *Way {
+	if x != nil {
+		return x.Way
+	}
+	return nil
+}
+
+type ListGiveBacksResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Payments      []*OnlinePayment       `protobuf:"bytes,1,rep,name=payments,proto3" json:"payments,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListGiveBacksResponse) Reset() {
+	*x = ListGiveBacksResponse{}
+	mi := &file_innkeeper_billing_v1_payments_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListGiveBacksResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListGiveBacksResponse) ProtoMessage() {}
+
+func (x *ListGiveBacksResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_billing_v1_payments_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListGiveBacksResponse.ProtoReflect.Descriptor instead.
+func (*ListGiveBacksResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_billing_v1_payments_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *ListGiveBacksResponse) GetPayments() []*OnlinePayment {
+	if x != nil {
+		return x.Payments
+	}
+	return nil
+}
+
+type GiveBackRequest struct {
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	CustomerId string                 `protobuf:"bytes,1,opt,name=customer_id,json=customerId,proto3" json:"customer_id,omitempty"`
+	PaymentId  string                 `protobuf:"bytes,2,opt,name=payment_id,json=paymentId,proto3" json:"payment_id,omitempty"`
+	// Not more than their credit, nor than what is left of the payment.
+	Amount *v1.Money `protobuf:"bytes,3,opt,name=amount,proto3" json:"amount,omitempty"`
+	// A UUID. The same one gives nothing back twice.
+	Key           string `protobuf:"bytes,4,opt,name=key,proto3" json:"key,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GiveBackRequest) Reset() {
+	*x = GiveBackRequest{}
+	mi := &file_innkeeper_billing_v1_payments_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GiveBackRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GiveBackRequest) ProtoMessage() {}
+
+func (x *GiveBackRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_billing_v1_payments_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GiveBackRequest.ProtoReflect.Descriptor instead.
+func (*GiveBackRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_billing_v1_payments_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *GiveBackRequest) GetCustomerId() string {
+	if x != nil {
+		return x.CustomerId
+	}
+	return ""
+}
+
+func (x *GiveBackRequest) GetPaymentId() string {
+	if x != nil {
+		return x.PaymentId
+	}
+	return ""
+}
+
+func (x *GiveBackRequest) GetAmount() *v1.Money {
+	if x != nil {
+		return x.Amount
+	}
+	return nil
+}
+
+func (x *GiveBackRequest) GetKey() string {
+	if x != nil {
+		return x.Key
+	}
+	return ""
+}
+
+type GiveBackResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The service did not answer. Innkeeper asks again by itself.
+	Later         bool `protobuf:"varint,1,opt,name=later,proto3" json:"later,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GiveBackResponse) Reset() {
+	*x = GiveBackResponse{}
+	mi := &file_innkeeper_billing_v1_payments_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GiveBackResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GiveBackResponse) ProtoMessage() {}
+
+func (x *GiveBackResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_billing_v1_payments_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GiveBackResponse.ProtoReflect.Descriptor instead.
+func (*GiveBackResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_billing_v1_payments_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *GiveBackResponse) GetLater() bool {
+	if x != nil {
+		return x.Later
+	}
+	return false
+}
+
 type WriteOffRequest struct {
 	state      protoimpl.MessageState `protogen:"open.v1"`
 	CustomerId string                 `protobuf:"bytes,1,opt,name=customer_id,json=customerId,proto3" json:"customer_id,omitempty"`
@@ -814,7 +1104,7 @@ type WriteOffRequest struct {
 
 func (x *WriteOffRequest) Reset() {
 	*x = WriteOffRequest{}
-	mi := &file_innkeeper_billing_v1_payments_proto_msgTypes[10]
+	mi := &file_innkeeper_billing_v1_payments_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -826,7 +1116,7 @@ func (x *WriteOffRequest) String() string {
 func (*WriteOffRequest) ProtoMessage() {}
 
 func (x *WriteOffRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_billing_v1_payments_proto_msgTypes[10]
+	mi := &file_innkeeper_billing_v1_payments_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -839,7 +1129,7 @@ func (x *WriteOffRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WriteOffRequest.ProtoReflect.Descriptor instead.
 func (*WriteOffRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_billing_v1_payments_proto_rawDescGZIP(), []int{10}
+	return file_innkeeper_billing_v1_payments_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *WriteOffRequest) GetCustomerId() string {
@@ -871,7 +1161,7 @@ type WriteOffResponse struct {
 
 func (x *WriteOffResponse) Reset() {
 	*x = WriteOffResponse{}
-	mi := &file_innkeeper_billing_v1_payments_proto_msgTypes[11]
+	mi := &file_innkeeper_billing_v1_payments_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -883,7 +1173,7 @@ func (x *WriteOffResponse) String() string {
 func (*WriteOffResponse) ProtoMessage() {}
 
 func (x *WriteOffResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_billing_v1_payments_proto_msgTypes[11]
+	mi := &file_innkeeper_billing_v1_payments_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -896,14 +1186,14 @@ func (x *WriteOffResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WriteOffResponse.ProtoReflect.Descriptor instead.
 func (*WriteOffResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_billing_v1_payments_proto_rawDescGZIP(), []int{11}
+	return file_innkeeper_billing_v1_payments_proto_rawDescGZIP(), []int{16}
 }
 
 var File_innkeeper_billing_v1_payments_proto protoreflect.FileDescriptor
 
 const file_innkeeper_billing_v1_payments_proto_rawDesc = "" +
 	"\n" +
-	"#innkeeper/billing/v1/payments.proto\x12\x14innkeeper.billing.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"innkeeper/options/v1/options.proto\x1a\x1einnkeeper/sales/v1/money.proto\"\xa6\x03\n" +
+	"#innkeeper/billing/v1/payments.proto\x12\x14innkeeper.billing.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1finnkeeper/billing/v1/ways.proto\x1a\"innkeeper/options/v1/options.proto\x1a\x1einnkeeper/sales/v1/money.proto\"\xa6\x03\n" +
 	"\bMovement\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x126\n" +
 	"\x04kind\x18\x02 \x01(\x0e2\".innkeeper.billing.v1.MovementKindR\x04kind\x12*\n" +
@@ -959,7 +1249,29 @@ const file_innkeeper_billing_v1_payments_proto_rawDesc = "" +
 	"\apaid_on\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\x06paidOn\x12\x12\n" +
 	"\x04note\x18\x05 \x01(\tR\x04note\x12\x10\n" +
 	"\x03key\x18\x06 \x01(\tR\x03key\"\x16\n" +
-	"\x14RecordRefundResponse\"o\n" +
+	"\x14RecordRefundResponse\"=\n" +
+	"\x14ListGiveBacksRequest\x12%\n" +
+	"\vcustomer_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\rR\n" +
+	"customerId\"\x8a\x02\n" +
+	"\rOnlinePayment\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x123\n" +
+	"\apaid_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x06paidAt\x12%\n" +
+	"\x0einvoice_number\x18\x03 \x01(\tR\rinvoiceNumber\x121\n" +
+	"\x06amount\x18\x04 \x01(\v2\x19.innkeeper.sales.v1.MoneyR\x06amount\x12-\n" +
+	"\x04left\x18\x05 \x01(\v2\x19.innkeeper.sales.v1.MoneyR\x04left\x12+\n" +
+	"\x03way\x18\x06 \x01(\v2\x19.innkeeper.billing.v1.WayR\x03way\"X\n" +
+	"\x15ListGiveBacksResponse\x12?\n" +
+	"\bpayments\x18\x01 \x03(\v2#.innkeeper.billing.v1.OnlinePaymentR\bpayments\"\xa2\x01\n" +
+	"\x0fGiveBackRequest\x12%\n" +
+	"\vcustomer_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\rR\n" +
+	"customerId\x12#\n" +
+	"\n" +
+	"payment_id\x18\x02 \x01(\tB\x04\x98\xf4\x18\n" +
+	"R\tpaymentId\x121\n" +
+	"\x06amount\x18\x03 \x01(\v2\x19.innkeeper.sales.v1.MoneyR\x06amount\x12\x10\n" +
+	"\x03key\x18\x04 \x01(\tR\x03key\"(\n" +
+	"\x10GiveBackResponse\x12\x14\n" +
+	"\x05later\x18\x01 \x01(\bR\x05later\"o\n" +
 	"\x0fWriteOffRequest\x12%\n" +
 	"\vcustomer_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\rR\n" +
 	"customerId\x12#\n" +
@@ -981,12 +1293,15 @@ const file_innkeeper_billing_v1_payments_proto_rawDesc = "" +
 	"\x15MOVEMENT_KIND_APPLIED\x10\x04\x12\x1a\n" +
 	"\x16MOVEMENT_KIND_REFUNDED\x10\x05\x12\x1d\n" +
 	"\x19MOVEMENT_KIND_WRITTEN_OFF\x10\x06\x12\x1c\n" +
-	"\x18MOVEMENT_KIND_TAKEN_BACK\x10\a2\xee\x04\n" +
+	"\x18MOVEMENT_KIND_TAKEN_BACK\x10\a2\xd8\x06\n" +
 	"\x0ePaymentService\x12w\n" +
 	"\vReadAccount\x12(.innkeeper.billing.v1.ReadAccountRequest\x1a).innkeeper.billing.v1.ReadAccountResponse\"\x13\xd2\xf3\x18\fbilling.read\x90\x02\x01\x12z\n" +
 	"\rRecordPayment\x12*.innkeeper.billing.v1.RecordPaymentRequest\x1a+.innkeeper.billing.v1.RecordPaymentResponse\"\x10\xd2\xf3\x18\fsales.manage\x12\x80\x01\n" +
 	"\x0fTakeBackPayment\x12,.innkeeper.billing.v1.TakeBackPaymentRequest\x1a-.innkeeper.billing.v1.TakeBackPaymentResponse\"\x10\xd2\xf3\x18\fsales.manage\x12w\n" +
-	"\fRecordRefund\x12).innkeeper.billing.v1.RecordRefundRequest\x1a*.innkeeper.billing.v1.RecordRefundResponse\"\x10\xd2\xf3\x18\fsales.manage\x12k\n" +
+	"\fRecordRefund\x12).innkeeper.billing.v1.RecordRefundRequest\x1a*.innkeeper.billing.v1.RecordRefundResponse\"\x10\xd2\xf3\x18\fsales.manage\x12{\n" +
+	"\rListGiveBacks\x12*.innkeeper.billing.v1.ListGiveBacksRequest\x1a+.innkeeper.billing.v1.ListGiveBacksResponse\"\x11\xd2\xf3\x18\n" +
+	"sales.read\x90\x02\x01\x12k\n" +
+	"\bGiveBack\x12%.innkeeper.billing.v1.GiveBackRequest\x1a&.innkeeper.billing.v1.GiveBackResponse\"\x10\xd2\xf3\x18\fsales.manage\x12k\n" +
 	"\bWriteOff\x12%.innkeeper.billing.v1.WriteOffRequest\x1a&.innkeeper.billing.v1.WriteOffResponse\"\x10\xd2\xf3\x18\fsales.manageB\xe4\x01\n" +
 	"\x18com.innkeeper.billing.v1B\rPaymentsProtoP\x01ZGgithub.com/yacineoualid/innkeeper/gen/go/innkeeper/billing/v1;billingv1\xa2\x02\x03IBX\xaa\x02\x14Innkeeper.Billing.V1\xca\x02\x14Innkeeper\\Billing\\V1\xe2\x02 Innkeeper\\Billing\\V1\\GPBMetadata\xea\x02\x16Innkeeper::Billing::V1b\x06proto3"
 
@@ -1003,7 +1318,7 @@ func file_innkeeper_billing_v1_payments_proto_rawDescGZIP() []byte {
 }
 
 var file_innkeeper_billing_v1_payments_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_innkeeper_billing_v1_payments_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
+var file_innkeeper_billing_v1_payments_proto_msgTypes = make([]protoimpl.MessageInfo, 17)
 var file_innkeeper_billing_v1_payments_proto_goTypes = []any{
 	(PaymentMethod)(0),              // 0: innkeeper.billing.v1.PaymentMethod
 	(MovementKind)(0),               // 1: innkeeper.billing.v1.MovementKind
@@ -1017,42 +1332,58 @@ var file_innkeeper_billing_v1_payments_proto_goTypes = []any{
 	(*TakeBackPaymentResponse)(nil), // 9: innkeeper.billing.v1.TakeBackPaymentResponse
 	(*RecordRefundRequest)(nil),     // 10: innkeeper.billing.v1.RecordRefundRequest
 	(*RecordRefundResponse)(nil),    // 11: innkeeper.billing.v1.RecordRefundResponse
-	(*WriteOffRequest)(nil),         // 12: innkeeper.billing.v1.WriteOffRequest
-	(*WriteOffResponse)(nil),        // 13: innkeeper.billing.v1.WriteOffResponse
-	(*timestamppb.Timestamp)(nil),   // 14: google.protobuf.Timestamp
-	(*v1.Money)(nil),                // 15: innkeeper.sales.v1.Money
+	(*ListGiveBacksRequest)(nil),    // 12: innkeeper.billing.v1.ListGiveBacksRequest
+	(*OnlinePayment)(nil),           // 13: innkeeper.billing.v1.OnlinePayment
+	(*ListGiveBacksResponse)(nil),   // 14: innkeeper.billing.v1.ListGiveBacksResponse
+	(*GiveBackRequest)(nil),         // 15: innkeeper.billing.v1.GiveBackRequest
+	(*GiveBackResponse)(nil),        // 16: innkeeper.billing.v1.GiveBackResponse
+	(*WriteOffRequest)(nil),         // 17: innkeeper.billing.v1.WriteOffRequest
+	(*WriteOffResponse)(nil),        // 18: innkeeper.billing.v1.WriteOffResponse
+	(*timestamppb.Timestamp)(nil),   // 19: google.protobuf.Timestamp
+	(*v1.Money)(nil),                // 20: innkeeper.sales.v1.Money
+	(*Way)(nil),                     // 21: innkeeper.billing.v1.Way
 }
 var file_innkeeper_billing_v1_payments_proto_depIdxs = []int32{
 	1,  // 0: innkeeper.billing.v1.Movement.kind:type_name -> innkeeper.billing.v1.MovementKind
-	14, // 1: innkeeper.billing.v1.Movement.at:type_name -> google.protobuf.Timestamp
-	15, // 2: innkeeper.billing.v1.Movement.amount:type_name -> innkeeper.sales.v1.Money
+	19, // 1: innkeeper.billing.v1.Movement.at:type_name -> google.protobuf.Timestamp
+	20, // 2: innkeeper.billing.v1.Movement.amount:type_name -> innkeeper.sales.v1.Money
 	0,  // 3: innkeeper.billing.v1.Movement.method:type_name -> innkeeper.billing.v1.PaymentMethod
-	15, // 4: innkeeper.billing.v1.Balance.owed:type_name -> innkeeper.sales.v1.Money
-	15, // 5: innkeeper.billing.v1.Balance.overdue:type_name -> innkeeper.sales.v1.Money
-	15, // 6: innkeeper.billing.v1.Balance.credit:type_name -> innkeeper.sales.v1.Money
+	20, // 4: innkeeper.billing.v1.Balance.owed:type_name -> innkeeper.sales.v1.Money
+	20, // 5: innkeeper.billing.v1.Balance.overdue:type_name -> innkeeper.sales.v1.Money
+	20, // 6: innkeeper.billing.v1.Balance.credit:type_name -> innkeeper.sales.v1.Money
 	4,  // 7: innkeeper.billing.v1.ReadAccountResponse.balances:type_name -> innkeeper.billing.v1.Balance
 	2,  // 8: innkeeper.billing.v1.ReadAccountResponse.movements:type_name -> innkeeper.billing.v1.Movement
-	15, // 9: innkeeper.billing.v1.RecordPaymentRequest.amount:type_name -> innkeeper.sales.v1.Money
+	20, // 9: innkeeper.billing.v1.RecordPaymentRequest.amount:type_name -> innkeeper.sales.v1.Money
 	0,  // 10: innkeeper.billing.v1.RecordPaymentRequest.method:type_name -> innkeeper.billing.v1.PaymentMethod
-	14, // 11: innkeeper.billing.v1.RecordPaymentRequest.received_on:type_name -> google.protobuf.Timestamp
-	15, // 12: innkeeper.billing.v1.RecordRefundRequest.amount:type_name -> innkeeper.sales.v1.Money
+	19, // 11: innkeeper.billing.v1.RecordPaymentRequest.received_on:type_name -> google.protobuf.Timestamp
+	20, // 12: innkeeper.billing.v1.RecordRefundRequest.amount:type_name -> innkeeper.sales.v1.Money
 	0,  // 13: innkeeper.billing.v1.RecordRefundRequest.method:type_name -> innkeeper.billing.v1.PaymentMethod
-	14, // 14: innkeeper.billing.v1.RecordRefundRequest.paid_on:type_name -> google.protobuf.Timestamp
-	3,  // 15: innkeeper.billing.v1.PaymentService.ReadAccount:input_type -> innkeeper.billing.v1.ReadAccountRequest
-	6,  // 16: innkeeper.billing.v1.PaymentService.RecordPayment:input_type -> innkeeper.billing.v1.RecordPaymentRequest
-	8,  // 17: innkeeper.billing.v1.PaymentService.TakeBackPayment:input_type -> innkeeper.billing.v1.TakeBackPaymentRequest
-	10, // 18: innkeeper.billing.v1.PaymentService.RecordRefund:input_type -> innkeeper.billing.v1.RecordRefundRequest
-	12, // 19: innkeeper.billing.v1.PaymentService.WriteOff:input_type -> innkeeper.billing.v1.WriteOffRequest
-	5,  // 20: innkeeper.billing.v1.PaymentService.ReadAccount:output_type -> innkeeper.billing.v1.ReadAccountResponse
-	7,  // 21: innkeeper.billing.v1.PaymentService.RecordPayment:output_type -> innkeeper.billing.v1.RecordPaymentResponse
-	9,  // 22: innkeeper.billing.v1.PaymentService.TakeBackPayment:output_type -> innkeeper.billing.v1.TakeBackPaymentResponse
-	11, // 23: innkeeper.billing.v1.PaymentService.RecordRefund:output_type -> innkeeper.billing.v1.RecordRefundResponse
-	13, // 24: innkeeper.billing.v1.PaymentService.WriteOff:output_type -> innkeeper.billing.v1.WriteOffResponse
-	20, // [20:25] is the sub-list for method output_type
-	15, // [15:20] is the sub-list for method input_type
-	15, // [15:15] is the sub-list for extension type_name
-	15, // [15:15] is the sub-list for extension extendee
-	0,  // [0:15] is the sub-list for field type_name
+	19, // 14: innkeeper.billing.v1.RecordRefundRequest.paid_on:type_name -> google.protobuf.Timestamp
+	19, // 15: innkeeper.billing.v1.OnlinePayment.paid_at:type_name -> google.protobuf.Timestamp
+	20, // 16: innkeeper.billing.v1.OnlinePayment.amount:type_name -> innkeeper.sales.v1.Money
+	20, // 17: innkeeper.billing.v1.OnlinePayment.left:type_name -> innkeeper.sales.v1.Money
+	21, // 18: innkeeper.billing.v1.OnlinePayment.way:type_name -> innkeeper.billing.v1.Way
+	13, // 19: innkeeper.billing.v1.ListGiveBacksResponse.payments:type_name -> innkeeper.billing.v1.OnlinePayment
+	20, // 20: innkeeper.billing.v1.GiveBackRequest.amount:type_name -> innkeeper.sales.v1.Money
+	3,  // 21: innkeeper.billing.v1.PaymentService.ReadAccount:input_type -> innkeeper.billing.v1.ReadAccountRequest
+	6,  // 22: innkeeper.billing.v1.PaymentService.RecordPayment:input_type -> innkeeper.billing.v1.RecordPaymentRequest
+	8,  // 23: innkeeper.billing.v1.PaymentService.TakeBackPayment:input_type -> innkeeper.billing.v1.TakeBackPaymentRequest
+	10, // 24: innkeeper.billing.v1.PaymentService.RecordRefund:input_type -> innkeeper.billing.v1.RecordRefundRequest
+	12, // 25: innkeeper.billing.v1.PaymentService.ListGiveBacks:input_type -> innkeeper.billing.v1.ListGiveBacksRequest
+	15, // 26: innkeeper.billing.v1.PaymentService.GiveBack:input_type -> innkeeper.billing.v1.GiveBackRequest
+	17, // 27: innkeeper.billing.v1.PaymentService.WriteOff:input_type -> innkeeper.billing.v1.WriteOffRequest
+	5,  // 28: innkeeper.billing.v1.PaymentService.ReadAccount:output_type -> innkeeper.billing.v1.ReadAccountResponse
+	7,  // 29: innkeeper.billing.v1.PaymentService.RecordPayment:output_type -> innkeeper.billing.v1.RecordPaymentResponse
+	9,  // 30: innkeeper.billing.v1.PaymentService.TakeBackPayment:output_type -> innkeeper.billing.v1.TakeBackPaymentResponse
+	11, // 31: innkeeper.billing.v1.PaymentService.RecordRefund:output_type -> innkeeper.billing.v1.RecordRefundResponse
+	14, // 32: innkeeper.billing.v1.PaymentService.ListGiveBacks:output_type -> innkeeper.billing.v1.ListGiveBacksResponse
+	16, // 33: innkeeper.billing.v1.PaymentService.GiveBack:output_type -> innkeeper.billing.v1.GiveBackResponse
+	18, // 34: innkeeper.billing.v1.PaymentService.WriteOff:output_type -> innkeeper.billing.v1.WriteOffResponse
+	28, // [28:35] is the sub-list for method output_type
+	21, // [21:28] is the sub-list for method input_type
+	21, // [21:21] is the sub-list for extension type_name
+	21, // [21:21] is the sub-list for extension extendee
+	0,  // [0:21] is the sub-list for field type_name
 }
 
 func init() { file_innkeeper_billing_v1_payments_proto_init() }
@@ -1060,13 +1391,14 @@ func file_innkeeper_billing_v1_payments_proto_init() {
 	if File_innkeeper_billing_v1_payments_proto != nil {
 		return
 	}
+	file_innkeeper_billing_v1_ways_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_innkeeper_billing_v1_payments_proto_rawDesc), len(file_innkeeper_billing_v1_payments_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   12,
+			NumMessages:   17,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -5,6 +5,8 @@ package billing
 import (
 	"context"
 	"errors"
+	"net"
+	"net/url"
 	"regexp"
 	"slices"
 	"strings"
@@ -70,7 +72,7 @@ func gatewayMessage(r db.GetPaymentServiceRow) *billingv1.Gateway {
 	p := r.PaymentService
 	out := &billingv1.Gateway{
 		Service: p.Service, AccountId: p.AccountID, AccountName: p.AccountName, Real: p.Real, PublicKey: p.PublicKey, KeyHint: p.KeyHint,
-		ConnectedAt: timestamppb.New(p.ConnectedAt), CheckedAt: timestamppb.New(p.CheckedAt), Missing: p.Missing, Problem: p.Problem, TrialCustomerName: r.TrialCustomerName,
+		ConnectedAt: timestamppb.New(p.ConnectedAt), CheckedAt: timestamppb.New(p.CheckedAt), Missing: p.Missing, Problem: p.Problem, TrialCustomerName: r.TrialCustomerName, NotShown: p.NotShown,
 	}
 	if p.ProblemSince != nil {
 		out.ProblemSince = timestamppb.New(*p.ProblemSince)
@@ -217,6 +219,10 @@ func (s *Service) ConnectGateway(ctx context.Context, req *billingv1.ConnectGate
 	if err != nil {
 		return nil, s.fail(ctx, "connect the payment service", err)
 	}
+	// From now on, nothing new is missed. If it does not work, the next look does it.
+	if err := s.ask(ctx, false); err != nil {
+		s.log.InfoContext(ctx, "the payment service is connected, and does not say yet what is new", "error", err)
+	}
 	p, err := gateway(ctx, s.store.Queries())
 	if err != nil {
 		return nil, s.fail(ctx, "read the payment service", err)
@@ -264,6 +270,18 @@ func (s *Service) CheckGateway(ctx context.Context, _ *billingv1.CheckGatewayReq
 	return &billingv1.CheckGatewayResponse{Gateway: gatewayMessage(p)}, nil
 }
 
+// AskGateway implements the GatewayService.
+func (s *Service) AskGateway(ctx context.Context, _ *billingv1.AskGatewayRequest) (*billingv1.AskGatewayResponse, error) {
+	if _, err := gateway(ctx, s.store.Queries()); err != nil {
+		return nil, s.fail(ctx, "read the payment service", err)
+	}
+	// What is wrong with the key is on the page.
+	if err := s.ask(ctx, true); err != nil && !errors.Is(err, pay.ErrKey) && !errors.Is(err, pay.ErrRight) {
+		return nil, s.fail(ctx, "ask the payment service what is new", keyProblem(err))
+	}
+	return &billingv1.AskGatewayResponse{}, nil
+}
+
 // check asks the service whether the key is still good, and notes the answer.
 func (s *Service) check(ctx context.Context, p db.PaymentService) error {
 	service, err := s.service(p)
@@ -273,9 +291,41 @@ func (s *Service) check(ctx context.Context, p db.PaymentService) error {
 	account, err := service.Account(ctx)
 	now := s.now()
 	if err == nil {
-		return s.store.Queries().NotePaymentServiceCheck(ctx, db.NotePaymentServiceCheckParams{ID: p.ID, AccountName: account.Name, Country: account.Country, Missing: nonNil(account.Missing), Now: now})
+		if err := s.store.Queries().NotePaymentServiceCheck(ctx, db.NotePaymentServiceCheckParams{ID: p.ID, AccountName: account.Name, Country: account.Country, Missing: nonNil(account.Missing), Now: now}); err != nil {
+			return err
+		}
+		if err := s.announce(ctx, service, p); err != nil {
+			// People can pay in the other ways, and the next look tries it again.
+			s.log.WarnContext(ctx, "the payment service does not know the page for paying", "error", err)
+		}
+		return nil
 	}
 	return errors.Join(err, s.noteProblem(ctx, p, err, now))
+}
+
+// announce has the service know the page for paying, without which it shows no Apple Pay there.
+func (s *Service) announce(ctx context.Context, service pay.Service, p db.PaymentService) error {
+	host := s.payHost()
+	if host == "" {
+		return nil
+	}
+	notShown, err := service.Announce(ctx, host)
+	if errors.Is(err, pay.ErrRight) {
+		notShown, err = []string{"Apple Pay and Google Pay: the key lacks the right for it"}, nil
+	}
+	if err != nil {
+		return err
+	}
+	return s.store.Queries().SetAnnounced(ctx, db.SetAnnouncedParams{ID: p.ID, Host: host, NotShown: nonNil(notShown)})
+}
+
+// payHost is the host of the page for paying, or nothing if the panel has no name.
+func (s *Service) payHost() string {
+	u, err := url.Parse(s.cfg.PublicURL)
+	if err != nil || u.Scheme != "https" || !strings.Contains(u.Hostname(), ".") || net.ParseIP(u.Hostname()) != nil {
+		return ""
+	}
+	return u.Hostname()
 }
 
 // noteProblem keeps why a service cannot be used, for the page, and has the staff told once.

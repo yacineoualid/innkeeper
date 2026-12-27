@@ -376,6 +376,10 @@ func (s *Service) asked(ctx context.Context, p db.PaymentService, err error) err
 	if err == nil {
 		return nil
 	}
+	if errors.Is(err, pay.ErrRight) && s.now().Sub(p.CheckedAt) > readEvery {
+		// Somebody took a right away from the key. Then the page says which.
+		return errors.Join(err, s.check(ctx, p))
+	}
 	return errors.Join(err, s.noteProblem(ctx, p, err, s.now()))
 }
 
@@ -441,6 +445,9 @@ func (s *Service) settle(ctx context.Context, seen db.PaymentAttempt, payment pa
 		set := db.SetAttemptParams{ID: a.ID, State: string(payment.State), Now: now, WayKind: a.WayKind, WayBrand: a.WayBrand, WayLast4: a.WayLast4}
 		if a.PaymentID == nil && payment.State != pay.Cancelled {
 			set.State = tryNew
+		}
+		if payment.Money != "" {
+			set.ChargeID = &payment.Money
 		}
 		if w := payment.Way; w != nil {
 			set.WayKind, set.WayBrand, set.WayLast4 = cut(w.Kind, 40), cut(w.Brand, 40), cut(w.Last4, 10)
@@ -641,7 +648,10 @@ func (s *Service) Watch(ctx context.Context) {
 	}
 }
 
-func (s *Service) watch(ctx context.Context) error {
+func (s *Service) watch(ctx context.Context) error { return s.ask(ctx, false) }
+
+// ask asks the payment service what is new. The statement is read once an hour, or at once.
+func (s *Service) ask(ctx context.Context, atOnce bool) error {
 	q := s.store.Queries()
 	if err := form.Open(ctx, q); errors.Is(err, form.ErrClosed) {
 		return nil // nothing is sold here
@@ -672,12 +682,16 @@ func (s *Service) watch(ctx context.Context) error {
 	}
 	// One that fails does not keep the others from being booked, and comes again tomorrow.
 	var failed []error
+	others := map[pay.Topic]func(context.Context, pay.Service, db.PaymentService, string) error{pay.AboutWay: s.lookAtWay, pay.AboutRefund: s.lookAtRefund, pay.AboutDispute: s.lookAtDispute}
 	for _, n := range news {
-		if n.About == pay.AboutWay {
-			if err := s.lookAtWay(ctx, service, p, n.ID); err != nil {
+		if look := others[n.About]; look != nil {
+			if err := look(ctx, service, p, n.ID); err != nil && !errors.Is(err, errElsewhere) {
 				failed = append(failed, err)
 			}
 			continue
+		}
+		if n.About != pay.AboutPayment {
+			continue // a payout is on the statement
 		}
 		a, err := q.AttemptOfPayment(ctx, db.AttemptOfPaymentParams{ServiceID: p.ID, PaymentID: n.ID})
 		if store.IsNotFound(err) {
@@ -713,7 +727,20 @@ func (s *Service) watch(ctx context.Context) error {
 			failed = append(failed, err)
 		}
 	}
-	return errors.Join(append(failed, s.forget(ctx))...)
+	refunds, err := q.RefundsToMake(ctx, p.ID)
+	if err != nil {
+		return err
+	}
+	for _, r := range refunds {
+		var known *connect.Error
+		if err := s.carryBack(ctx, r); err != nil && !errors.As(err, &known) {
+			failed = append(failed, err)
+		}
+	}
+	if host := s.payHost(); host != "" && p.Announced != host {
+		failed = append(failed, s.announce(ctx, service, p))
+	}
+	return errors.Join(append(failed, s.forget(ctx), s.readStatement(ctx, service, p, atOnce))...)
 }
 
 // lookOrFinish looks at a payment, and ends it if its bill was paid in another way, or if

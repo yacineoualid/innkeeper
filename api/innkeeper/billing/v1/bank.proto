@@ -99,6 +99,8 @@ enum BankMatch {
   BANK_MATCH_ACCOUNT = 4;
   // Only the amount is that of a bill.
   BANK_MATCH_AMOUNT = 5;
+  // It is what the payment service paid out: it is in the books already.
+  BANK_MATCH_PAYOUT = 6;
 }
 
 // BankEntry is money that came.
@@ -122,6 +124,8 @@ message BankEntry {
   bool certain = 13;
   // What is owed for the bill now. Zero if it is paid: then the money becomes credit.
   innkeeper.sales.v1.Money owed = 14;
+  // The payout that it is. Empty for none.
+  string payout_id = 15;
 }
 
 message ListBankEntriesRequest {}
@@ -139,6 +143,8 @@ message BankBooking {
   string customer_id = 2 [(innkeeper.options.v1.names) = NAMES_STAFF];
   // Empty for the bills that are due first.
   string invoice_id = 3 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  // It is this payout of the payment service, and no customer's.
+  string payout_id = 4 [(innkeeper.options.v1.names) = NAMES_STAFF];
 }
 
 message BookBankEntriesRequest {

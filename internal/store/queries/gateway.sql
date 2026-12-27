@@ -19,7 +19,7 @@ ORDER BY disconnected_at DESC LIMIT 1;
 -- name: ReplacePaymentServiceKey :exec
 -- Another key for an account, also for one that was disconnected.
 UPDATE payment_services SET public_key = @public_key, key_sealed = @key_sealed, key_hint = @key_hint, account_name = @account_name, country = @country,
-    missing = @missing, checked_at = @now, problem = '', problem_since = NULL, disconnected_at = NULL WHERE id = @id;
+    missing = @missing, checked_at = @now, problem = '', problem_since = NULL, disconnected_at = NULL, announced = '' WHERE id = @id;
 
 -- name: NotePaymentServiceCheck :exec
 -- What the last look at the service showed. A problem keeps the time at which it began.
@@ -28,6 +28,9 @@ WHERE id = @id AND disconnected_at IS NULL;
 
 -- name: NotePaymentServiceProblem :execrows
 UPDATE payment_services SET problem = @problem::text, problem_since = coalesce(problem_since, @now) WHERE id = @id AND disconnected_at IS NULL AND problem <> @problem::text;
+
+-- name: SetAnnounced :exec
+UPDATE payment_services SET announced = @host, not_shown = @not_shown::text[] WHERE id = @id;
 
 -- name: SetTrialCustomer :exec
 UPDATE payment_services SET trial_customer_id = sqlc.narg('customer_id') WHERE id = @id;
@@ -78,7 +81,7 @@ UPDATE payment_attempts SET state = @state, moving_since = CASE WHEN @state = 'm
     way_kind = @way_kind, way_brand = @way_brand, way_last4 = @way_last4,
     refusal_code = @refusal_code, refusal_text = @refusal_text, refusal_next = @refusal_next,
     refused_at = CASE WHEN @refusal_code = '' THEN NULL WHEN refusal_code = @refusal_code THEN refused_at ELSE @now END,
-    movement_id = sqlc.narg('movement_id'), problem = @problem, looked_at = @now,
+    movement_id = sqlc.narg('movement_id'), problem = @problem, looked_at = @now, charge_id = coalesce(sqlc.narg('charge_id'), charge_id),
     -- What Innkeeper does by itself is done once there is an answer.
     taken_at = CASE WHEN by_itself AND taken_at IS NULL AND (@state NOT IN ('new', 'open') OR @refusal_code <> '') THEN @now ELSE taken_at END,
     finished_at = CASE WHEN @state IN ('paid', 'cancelled', 'odd') THEN @now END
@@ -186,6 +189,8 @@ SELECT i.id, w.customer_id::uuid AS customer_id FROM invoices i JOIN ways_to_pay
 WHERE i.kind = 'invoice' AND i.number IS NOT NULL AND i.due_on BETWEEN w.agreed_on AND @today::date
     AND coalesce((SELECT sum(e.amount) FROM ledger_entries e WHERE e.invoice_id = i.id), 0) > 0
     AND NOT EXISTS (SELECT 1 FROM payment_attempts a WHERE a.invoice_id = i.id AND (a.way_id = w.id OR a.state = 'moving'))
+    -- Whoever took the money for it back through their bank is not charged for it by itself.
+    AND NOT EXISTS (SELECT 1 FROM gateway_disputes d JOIN payment_attempts a ON a.id = d.attempt_id WHERE a.invoice_id = i.id)
 ORDER BY i.due_on, i.issued_at, i.id LIMIT 1000;
 
 -- name: AttemptsToTake :many
@@ -194,3 +199,111 @@ SELECT * FROM payment_attempts WHERE service_id = @service_id AND by_itself AND 
 -- name: TriedWith :one
 -- Whether Innkeeper tried by itself to pay a bill with a way.
 SELECT EXISTS (SELECT 1 FROM payment_attempts WHERE invoice_id = @invoice_id AND way_id = @way_id::uuid)::boolean;
+
+-- name: AttemptOfCharge :one
+SELECT * FROM payment_attempts WHERE service_id = @service_id AND charge_id = @charge_id::text ORDER BY created_at DESC LIMIT 1;
+
+-- name: PaymentsToGiveBack :many
+-- What a customer paid through a service that is connected, with what is left of it, the last
+-- first.
+SELECT * FROM (
+    SELECT p.id, p.currency, p.amount, p.way_kind, p.way_brand, p.way_last4, p.finished_at::timestamptz AS paid_at, i.number::text AS number,
+        (p.amount - coalesce((SELECT sum(r.amount) FROM gateway_refunds r WHERE r.attempt_id = p.id AND r.state <> 'failed'), 0)
+            - coalesce((SELECT sum(d.amount) FROM gateway_disputes d WHERE d.attempt_id = p.id AND d.taken_id IS NOT NULL AND d.returned_id IS NULL), 0))::bigint AS left_of_it
+    FROM payment_attempts p JOIN payment_services s ON s.id = p.service_id AND s.disconnected_at IS NULL JOIN invoices i ON i.id = p.invoice_id
+    WHERE p.customer_id = @customer_id::uuid AND p.state = 'paid' AND p.real) x
+WHERE x.left_of_it > 0 ORDER BY x.paid_at DESC LIMIT 100;
+
+-- name: InsertRefund :one
+INSERT INTO gateway_refunds (id, service_id, attempt_id, currency, amount, refund_id, state, movement_id, created_at, created_by)
+VALUES (@id, @service_id, @attempt_id, @currency, @amount, sqlc.narg('refund_id'), @state, @movement_id, @now, sqlc.narg('by')) RETURNING *;
+
+-- name: LockRefund :one
+SELECT * FROM gateway_refunds WHERE id = @id FOR UPDATE;
+
+-- name: GetRefund :one
+SELECT * FROM gateway_refunds WHERE id = @id;
+
+-- name: RefundOfService :one
+SELECT * FROM gateway_refunds WHERE service_id = @service_id AND refund_id = @refund_id::text;
+
+-- name: SetRefund :exec
+UPDATE gateway_refunds SET refund_id = coalesce(sqlc.narg('refund_id'), refund_id), state = @state, problem = @problem WHERE id = @id;
+
+-- name: RefundsToMake :many
+SELECT * FROM gateway_refunds WHERE service_id = @service_id AND state = 'new' ORDER BY created_at LIMIT 100;
+
+-- name: GetDispute :one
+SELECT * FROM gateway_disputes WHERE service_id = @service_id AND dispute_id = @dispute_id;
+
+-- name: SaveDispute :exec
+INSERT INTO gateway_disputes (service_id, dispute_id, attempt_id, currency, amount, reason, state, answer_by, taken_id, returned_id, opened_at, updated_at)
+VALUES (@service_id, @dispute_id, @attempt_id, @currency, @amount, @reason, @state, sqlc.narg('answer_by'), sqlc.narg('taken_id'), sqlc.narg('returned_id'), @opened_at, @now)
+ON CONFLICT (service_id, dispute_id) DO UPDATE SET amount = @amount, reason = @reason, state = @state, answer_by = sqlc.narg('answer_by'), taken_id = sqlc.narg('taken_id'),
+    returned_id = sqlc.narg('returned_id'), updated_at = @now;
+
+-- name: ListDisputes :many
+-- Those that go on first, by the day until which one can answer, and then the last ones.
+SELECT sqlc.embed(d), p.payment_id::text AS payment_id, p.customer_id, coalesce(o.name, '')::text AS customer_name, p.invoice_id, i.number::text AS number
+FROM gateway_disputes d JOIN payment_attempts p ON p.id = d.attempt_id JOIN invoices i ON i.id = p.invoice_id LEFT JOIN organizations o ON o.id = p.customer_id
+ORDER BY d.state IN ('won', 'lost'), d.answer_by, d.opened_at DESC LIMIT 50;
+
+-- name: InsertGatewayEntry :execrows
+INSERT INTO gateway_entries (service_id, entry_id, kind, currency, amount, fee, source, happened_at)
+VALUES (@service_id, @entry_id, @kind, @currency, @amount, @fee, @source, @happened_at) ON CONFLICT DO NOTHING;
+
+-- name: WaitingEntries :many
+SELECT * FROM gateway_entries WHERE service_id = @service_id AND booked_at IS NULL ORDER BY happened_at, entry_id LIMIT 5000;
+
+-- name: LockGatewayEntry :one
+SELECT * FROM gateway_entries WHERE service_id = @service_id AND entry_id = @entry_id FOR UPDATE;
+
+-- name: BookedGatewayEntry :exec
+UPDATE gateway_entries SET booked_at = @now::timestamptz, movement_id = sqlc.narg('movement_id'), elsewhere = @elsewhere WHERE service_id = @service_id AND entry_id = @entry_id;
+
+-- name: SetStatement :exec
+UPDATE payment_services SET statement_after = @statement_after, statement_begun = true WHERE id = @id;
+
+-- name: SetGatewayBalance :exec
+UPDATE payment_services SET balance = @balance, balance_at = @now::timestamptz WHERE id = @id;
+
+-- name: GatewayInBooks :many
+-- What the books say that the service has, by currency.
+SELECT currency, sum(amount)::bigint AS amount FROM ledger_entries WHERE account = 'gateway' GROUP BY currency ORDER BY currency;
+
+-- name: CountWaitingEntries :one
+SELECT count(*) FROM gateway_entries WHERE service_id = @service_id AND booked_at IS NULL;
+
+-- name: InsertPayout :exec
+INSERT INTO gateway_payouts (service_id, payout_id, currency, amount, arrives_on, failed, created_at) VALUES (@service_id, @payout_id, @currency, @amount, @arrives_on::date, @failed, @now)
+ON CONFLICT (service_id, payout_id) DO UPDATE SET arrives_on = @arrives_on::date, failed = @failed;
+
+-- name: PayoutsToRead :many
+-- Those of which nobody knows yet what they are made of. After some weeks, nobody will.
+SELECT * FROM gateway_payouts WHERE service_id = @service_id AND NOT parts_read AND NOT failed AND created_at > @since::timestamptz ORDER BY created_at LIMIT 100;
+
+-- name: ReadPayoutParts :exec
+UPDATE gateway_payouts SET parts_read = true, fits = @fits WHERE service_id = @service_id AND payout_id = @payout_id;
+
+-- name: SetEntriesPayout :exec
+UPDATE gateway_entries SET payout_id = @payout_id::text WHERE service_id = @service_id AND entry_id = ANY (@entry_ids::text[]);
+
+-- name: ListPayouts :many
+SELECT sqlc.embed(p), EXISTS (SELECT 1 FROM bank_entries b WHERE b.payout_service = p.service_id AND b.payout_id = p.payout_id)::boolean AS in_bank,
+    coalesce(sum(e.amount) FILTER (WHERE e.kind IN ('payment', 'payment_failed') AND NOT e.elsewhere), 0)::bigint AS payments,
+    coalesce(sum(e.amount) FILTER (WHERE e.kind IN ('refund', 'refund_failed') AND NOT e.elsewhere), 0)::bigint AS refunds,
+    coalesce(sum(e.amount) FILTER (WHERE e.kind IN ('dispute', 'dispute_won') AND NOT e.elsewhere), 0)::bigint AS disputes,
+    coalesce(sum(CASE WHEN e.kind = 'fee' THEN e.amount ELSE -e.fee END), 0)::bigint AS fees,
+    coalesce(sum(e.amount) FILTER (WHERE e.elsewhere AND e.kind <> 'fee'), 0)::bigint AS elsewhere
+FROM gateway_payouts p LEFT JOIN gateway_entries e ON e.service_id = p.service_id AND e.payout_id = p.payout_id
+GROUP BY p.service_id, p.payout_id ORDER BY p.arrives_on DESC, p.payout_id LIMIT 50;
+
+-- name: PayoutsForBank :many
+-- Those that no bank's entry is said to be yet, and that arrived or should have by a day.
+SELECT * FROM gateway_payouts p WHERE NOT p.failed AND p.amount > 0 AND p.arrives_on > @since::date
+    AND NOT EXISTS (SELECT 1 FROM bank_entries b WHERE b.payout_service = p.service_id AND b.payout_id = p.payout_id)
+ORDER BY p.arrives_on;
+
+-- name: BankEntryIsPayout :execrows
+-- Who sent it is forgotten, as with all that is no customer's.
+UPDATE bank_entries SET state = 'other', payer = '', payer_account = '', reference = '', text = '', payout_service = @service_id::uuid, payout_id = @payout_id::text WHERE id = @id AND state = 'open';
