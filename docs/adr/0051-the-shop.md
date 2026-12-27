@@ -135,6 +135,8 @@ Measured again once it was built, on the same day and in the same lab, from the 
 
 33. **They order in the panel**, from the same list. One page says what it costs, with the same words above the button, and one click orders it. As with a bigger plan, they have it at once, and the bill is paid by itself or with the link.
 
+    Refined while building it: the page speaks the language of their bills, as the words above the button are a part of the contract. They tick only what they have not agreed to yet. Nobody orders more while a bill is so late that a project is suspended. Extras for a project are not in the list yet, as they end and renew with it.
+
 ## Questions for the owner (decided as recommended, 2026-12-27)
 
 | | Question | Options | Recommended |

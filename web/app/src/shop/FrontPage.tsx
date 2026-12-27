@@ -4,7 +4,7 @@ import type { Goods, Offer, ReadShopfrontResponse } from "@innkeeper/api";
 import { buttonClasses } from "@innkeeper/ui";
 import { useEffect } from "react";
 import { moneyText } from "../lib/money.ts";
-import { at } from "./ShopApp.tsx";
+import { at } from "./parts.tsx";
 import { type Language, perPeriod, shopWords, whatIsIn } from "./words.ts";
 
 /** What is on sale, with all that it costs (ADR-0051, decision 2). */

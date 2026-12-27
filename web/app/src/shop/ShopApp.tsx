@@ -10,6 +10,7 @@ import { bestLanguage, ownName } from "../lib/languages.ts";
 import { DonePage } from "./DonePage.tsx";
 import { FrontPage } from "./FrontPage.tsx";
 import { OrderPage } from "./OrderPage.tsx";
+import { at } from "./parts.tsx";
 import { TextPage } from "./TextPage.tsx";
 import { type Language, shopWords } from "./words.ts";
 
@@ -17,9 +18,6 @@ export type ShopClient = Client<typeof ShopService>;
 
 const languages = ["de", "en"] as const;
 const isLanguage = (s: string | null): s is Language => s === "de" || s === "en";
-
-/** Addresses keep the language in which somebody reads. */
-export const at = (path: string, language: Language) => `${path}?language=${language}`;
 
 /** The shop (ADR-0051): what is on sale, an order, how it goes on, and the host's texts. */
 export function ShopApp({

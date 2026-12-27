@@ -416,7 +416,7 @@ func (s *Service) ListOrders(ctx context.Context, _ *shopv1.ListOrdersRequest) (
 	for _, r := range rows {
 		o := &shopv1.Order{
 			Id: r.ID.String(), Number: r.Number, State: states[r.State], ProductName: r.ProductName, Name: cmp.Or(r.CustomerName, r.BuyerName), Gross: form.Message(r.Gross, r.Currency),
-			Voucher: r.Voucher, Transfer: r.Transfer, Trial: !r.Real, Refusal: r.Refusal, Problem: r.Problem, CreatedAt: timestamppb.New(r.CreatedAt),
+			Voucher: r.Voucher, Transfer: r.Transfer, Again: r.Again, Trial: !r.Real, Refusal: r.Refusal, Problem: r.Problem, CreatedAt: timestamppb.New(r.CreatedAt),
 		}
 		if r.CustomerName != "" {
 			o.CustomerId = r.CustomerID.String()

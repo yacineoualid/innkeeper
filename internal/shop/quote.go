@@ -39,6 +39,8 @@ type quote struct {
 	texts   []sales.Text
 	// service is through which it can be paid; nil for none.
 	service *db.PaymentService
+	// own is set for somebody who is a customer already.
+	own *own
 }
 
 // Quote implements the ShopService.
@@ -48,7 +50,7 @@ func (s *Service) Quote(ctx context.Context, req *shopv1.QuoteRequest) (*shopv1.
 	if err != nil {
 		return nil, s.shut(ctx, req.GetLanguage(), err)
 	}
-	out, err := s.quote(ctx, q, at, req, s.cfg.Sales.LooseBuyer(ctx, req.GetBuyer(), at.seller))
+	out, err := s.quote(ctx, q, at, req, s.cfg.Sales.LooseBuyer(ctx, req.GetBuyer(), at.seller), nil)
 	if err != nil {
 		return nil, s.fail(ctx, "work out what an order costs", err)
 	}
@@ -56,9 +58,9 @@ func (s *Service) Quote(ctx context.Context, req *shopv1.QuoteRequest) (*shopv1.
 }
 
 // quote works out what something costs for somebody, and all that has to stand next to the
-// button.
-func (s *Service) quote(ctx context.Context, q *db.Queries, at place, req *shopv1.QuoteRequest, buyer db.Buyer) (quote, error) {
-	out := quote{at: at}
+// button. c is set for a customer who orders something more.
+func (s *Service) quote(ctx context.Context, q *db.Queries, at place, req *shopv1.QuoteRequest, buyer db.Buyer, c *own) (quote, error) {
+	out := quote{at: at, own: c}
 	language, err := reads(ctx, q, req.GetLanguage())
 	if err != nil {
 		return out, err
@@ -85,7 +87,7 @@ func (s *Service) quote(ctx context.Context, q *db.Queries, at place, req *shopv
 	out.prospect = billing.Prospect{Buyer: buyer, Product: known, Price: row.ProductPrice, Language: language}
 	out.out = &shopv1.QuoteResponse{ProductName: known.Name, Button: wordsIn(language).button, NumberState: sales.BuyerMessage(buyer).GetNumberState()}
 	if strings.TrimSpace(req.GetVoucher()) != "" {
-		v, problem, err := s.voucher(ctx, q, language, req.GetVoucher(), row.ProductPrice, req.GetBuyer().GetEmail(), false)
+		v, problem, err := s.voucher(ctx, q, language, req.GetVoucher(), row.ProductPrice, req.GetBuyer().GetEmail(), c != nil, false)
 		if err != nil {
 			return out, err
 		}
@@ -103,7 +105,7 @@ func (s *Service) quote(ctx context.Context, q *db.Queries, at place, req *shopv
 		return out, freeFirst.in(language)
 	}
 	s.sums(&out)
-	if err := s.consents(ctx, q, &out); err != nil {
+	if err := s.consents(ctx, q, &out); err != nil || c != nil {
 		return out, err
 	}
 	return out, s.ways(ctx, q, &out)
@@ -111,13 +113,12 @@ func (s *Service) quote(ctx context.Context, q *db.Queries, at place, req *shopv
 
 // voucher finds one by its code, or says why it cannot be used. Whoever tries many that do not
 // exist waits.
-func (s *Service) voucher(ctx context.Context, q *db.Queries, language, code string, price db.ProductPrice, email string, lock bool) (db.Voucher, string, error) {
+func (s *Service) voucher(ctx context.Context, q *db.Queries, language, code string, price db.ProductPrice, email string, known, lock bool) (db.Voucher, string, error) {
 	from := auth.PeerAddr(ctx)
 	if !s.codes.Left(from) {
 		return db.Voucher{}, wordsIn(language).manyCodes, nil
 	}
-	known := false
-	if email != "" {
+	if !known && email != "" {
 		var err error
 		if known, err = q.KnownEmail(ctx, strings.TrimSpace(email)); err != nil {
 			return db.Voucher{}, "", err
@@ -166,10 +167,19 @@ func (s *Service) consents(ctx context.Context, db *db.Queries, q *quote) error 
 	if err != nil {
 		return err
 	}
+	var asks map[uuid.UUID]bool
+	if q.own != nil {
+		if asks, err = notYet(ctx, db, q.own.org.ID, all); err != nil {
+			return err
+		}
+	}
 	var names []string
 	for i, t := range all {
+		// What they agreed to before holds for this, too: it is shown and sent, and not asked for.
+		holds := t.Asks
+		t.Asks = holds && (q.own == nil || asks[t.Version])
 		// Only consumers can withdraw.
-		if t.Asks || slices.Contains([]string{"privacy", "data"}, t.Role) || t.Role == "withdrawal" && !p.Buyer.Firm {
+		if holds || slices.Contains([]string{"privacy", "data"}, t.Role) || t.Role == "withdrawal" && !p.Buyer.Firm {
 			q.texts, q.out.Texts = append(q.texts, t), append(q.out.Texts, shown[i])
 		}
 		if t.Asks {

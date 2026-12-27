@@ -279,6 +279,8 @@ message PlacedOrder {
   // What is made for them. Unset if nothing is.
   OrderedSite site = 15;
   OrderAccount account = 16;
+  // They were a customer already, and pay the bill like any other.
+  bool again = 17;
 }
 
 // OrderAccount is how it is with the account of whoever ordered.

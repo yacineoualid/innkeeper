@@ -74,6 +74,7 @@ type Service struct {
 
 var (
 	_ shopv1connect.OrderServiceHandler = (*Service)(nil)
+	_ shopv1connect.AgainServiceHandler = (*Service)(nil)
 	_ shopv1connect.ShopServiceHandler  = (*Service)(nil)
 )
 
@@ -92,6 +93,7 @@ func New(st *store.Store, cfg Config, log *slog.Logger) *Service {
 // Register adds the service to the API's server.
 func (s *Service) Register(server *connect.Server) {
 	shopv1connect.RegisterOrderServiceHandler(server, s)
+	shopv1connect.RegisterAgainServiceHandler(server, s)
 	shopv1connect.RegisterShopServiceHandler(server, s)
 }
 

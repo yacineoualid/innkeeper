@@ -88,7 +88,7 @@ func (s *Service) PlaceOrder(ctx context.Context, req *shopv1.PlaceOrderRequest)
 	if buyer.Email == "" {
 		return nil, noEmail.in(language)
 	}
-	now, err := s.quote(ctx, q, at, req.GetWhat(), buyer)
+	now, err := s.quote(ctx, q, at, req.GetWhat(), buyer, nil)
 	if err != nil {
 		return nil, s.fail(ctx, "work out what an order costs", err)
 	}
@@ -153,6 +153,9 @@ func (n quote) fits(req *shopv1.PlaceOrderRequest) error {
 			return otherSum.in(language)
 		}
 	}
+	if n.own != nil {
+		return nil // they pay the bill
+	}
 	if req.GetTransfer() {
 		if !n.out.GetTransfer() {
 			return noWay.in(language)
@@ -190,13 +193,16 @@ func (s *Service) write(ctx context.Context, req *shopv1.PlaceOrderRequest, n qu
 	if ip := auth.PeerAddr(ctx); ip.IsValid() {
 		p.Ip = &ip
 	}
+	if c := n.own; c != nil {
+		p.ID, p.CustomerID, p.ByUser = &c.key, &c.org.ID, &c.user
+	}
 	if !req.GetTransfer() {
 		p.ServiceID, p.Real, p.KeepText = &n.service.ID, n.service.Real, n.out.GetKeepText()
 	}
 	var out db.Order
 	err = s.store.TxPgx(ctx, func(_ pgx.Tx, q *db.Queries) error {
 		if n.prospect.Voucher != nil {
-			v, problem, err := s.voucher(ctx, q, p.Language, n.prospect.Voucher.Code, n.prospect.Price, n.prospect.Buyer.Email, true)
+			v, problem, err := s.voucher(ctx, q, p.Language, n.prospect.Voucher.Code, n.prospect.Price, n.prospect.Buyer.Email, n.own != nil, true)
 			if err != nil {
 				return err
 			}
@@ -404,7 +410,7 @@ func (s *Service) placed(ctx context.Context, q *db.Queries, o db.Order) (*shopv
 	}
 	out := &shopv1.PlacedOrder{
 		Number: o.Number, State: states[o.State], Host: cmp.Or(seller.TradeName, seller.LegalName), Language: o.Language, ProductName: in.Name(o.ProductID, row.Product.Name),
-		Gross: form.Message(o.Gross, o.Currency), CreatedAt: timestamppb.New(o.CreatedAt), Refusal: o.Refusal, Trial: !o.Real,
+		Gross: form.Message(o.Gross, o.Currency), CreatedAt: timestamppb.New(o.CreatedAt), Refusal: o.Refusal, Trial: !o.Real, Again: o.Again,
 	}
 	if out.Site, err = s.orderedSite(ctx, q, o); err != nil {
 		return nil, err

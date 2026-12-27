@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { useQuery } from "@connectrpc/connect-query";
-import { SubscriptionService } from "@innkeeper/api";
-import { Card, Notice } from "@innkeeper/ui";
+import { AgainService, SubscriptionService } from "@innkeeper/api";
+import { buttonClasses, Card, Notice } from "@innkeeper/ui";
+import { Link } from "@tanstack/react-router";
 import { errorMessage } from "../../lib/errors.ts";
 import { ChangeIt } from "./ChangeIt.tsx";
 import { EndIt } from "./EndIt.tsx";
@@ -25,6 +26,8 @@ export function OwnProducts({
     customerId,
   });
   const rights = useRights(customerId, canManage);
+  const goods = useQuery(AgainService.method.listGoods, { customerId }, { enabled: canManage });
+  const more = goods.data?.shop?.open && goods.data.shop.goods.length > 0;
   const now = data?.subscriptions.filter((s) => !s.endedAt) ?? [];
   const ended = data?.subscriptions.filter((s) => s.endedAt) ?? [];
   return (
@@ -56,6 +59,17 @@ export function OwnProducts({
             </SubscriptionItem>
           ))}
         </ul>
+      )}
+      {canManage && more && (
+        <p className="mt-3">
+          <Link
+            to="/panel/order"
+            search={{ customer: customerId }}
+            className={buttonClasses({ variant: "secondary" })}
+          >
+            Order something more…
+          </Link>
+        </p>
       )}
       {ended.length > 0 && (
         <details className="mt-3">

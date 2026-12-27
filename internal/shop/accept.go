@@ -133,6 +133,9 @@ func (s *Service) accept(ctx context.Context, id uuid.UUID, payment *pay.Payment
 		if err := form.KeepOpen(ctx, q); err != nil {
 			return err
 		}
+		if err := holdCustomer(ctx, tx, q, id); err != nil {
+			return err
+		}
 		o, err := q.LockOrder(ctx, id)
 		if err != nil {
 			return err
@@ -142,7 +145,7 @@ func (s *Service) accept(ctx context.Context, id uuid.UUID, payment *pay.Payment
 		}
 		if held, err := q.HeldAfterRestore(ctx); err != nil {
 			return err
-		} else if held {
+		} else if held && !o.Again {
 			// It takes a bill, and nobody knows its number. As soon as somebody has looked at them,
 			// this is looked at again.
 			return q.LookedAtOrder(ctx, db.LookedAtOrderParams{ID: id, State: orderMoving, Now: s.now().Add(-lookEvery)})
@@ -169,14 +172,8 @@ func (s *Service) become(ctx context.Context, tx pgx.Tx, q *db.Queries, o db.Ord
 	if err != nil {
 		return err
 	}
-	org, err := s.cfg.Customers.Ordered(ctx, tx, q, o.CustomerID, in.GetName(), in.GetAddress().GetCity(), in.GetEmail(), o.Number, now)
+	org, err := s.whose(ctx, tx, q, o, in, now)
 	if err != nil {
-		return err
-	}
-	if err := s.cfg.Sales.SaveOrderedBuyer(ctx, tx, q, org.ID, sales.BuyerFrom(in), now); err != nil {
-		return err
-	}
-	if err := agree(ctx, q, o, org, in); err != nil {
 		return err
 	}
 	row, err := q.GetPriceOfProduct(ctx, o.PriceID)
@@ -197,6 +194,9 @@ func (s *Service) become(ctx context.Context, tx pgx.Tx, q *db.Queries, o db.Ord
 	}
 	var paid *billing.OrderPayment
 	state := orderWaiting
+	if o.Again {
+		state = orderAccepted
+	}
 	if payment != nil {
 		state = orderAccepted
 		sum, err := money.New(o.Gross, o.Currency)
@@ -211,20 +211,53 @@ func (s *Service) become(ctx context.Context, tx pgx.Tx, q *db.Queries, o db.Ord
 			paid.Payer = *o.PayerID
 		}
 	}
+	way := "transfer"
+	switch {
+	case o.Again:
+		way = "panel"
+	case payment != nil:
+		way = "online"
+	}
 	number, err := s.cfg.Billing.BillOrder(ctx, tx, q, org, o.InvoiceID, sub, paid)
 	if err != nil {
 		return err
+	}
+	if o.Again {
+		// They ordered it, so it is paid at once if they keep a way to pay.
+		if err := s.cfg.Billing.TakeOrder(ctx, q, org.ID, o.InvoiceID); err != nil {
+			return err
+		}
 	}
 	if err := q.AcceptOrder(ctx, db.AcceptOrderParams{ID: o.ID, State: state, SubscriptionID: sub, Now: now}); err != nil {
 		return err
 	}
 	if _, err := audit.Append(ctx, q, now, audit.Event{
-		Action: audit.ActionOrderAccepted, ActorIP: o.Ip, TargetType: "order", TargetID: o.ID.String(),
-		Details: map[string]string{"order": o.Number, "customer": org.Name, "product": row.Product.Name, "bill": number, "gross": fmt.Sprint(form.Message(o.Gross, o.Currency).GetUnits()) + " " + o.Currency, "way": map[bool]string{true: "transfer", false: "online"}[payment == nil]},
+		Action: audit.ActionOrderAccepted, ActorUserID: o.ByUser, ActorIP: o.Ip, TargetType: "order", TargetID: o.ID.String(),
+		Details: map[string]string{"order": o.Number, "customer": org.Name, "product": row.Product.Name, "bill": number, "gross": fmt.Sprint(form.Message(o.Gross, o.Currency).GetUnits()) + " " + o.Currency, "way": way},
 	}); err != nil {
 		return err
 	}
 	return s.cfg.Publish(ctx, tx, jobs.Event{Type: eventAccepted, Subject: o.ID.String()})
+}
+
+// whose is the customer that an order makes, with what their bills say and to what they agreed. If
+// they ordered in the panel, it is the one that they are.
+func (s *Service) whose(ctx context.Context, tx pgx.Tx, q *db.Queries, o db.Order, in *salesv1.Buyer, now time.Time) (db.Organization, error) {
+	if o.Again {
+		org, err := s.customerOf(ctx, q, o)
+		if err != nil {
+			return org, err
+		}
+		return org, agreeAgain(ctx, q, o, org)
+	}
+	org, err := s.cfg.Customers.Ordered(ctx, tx, q, o.CustomerID, in.GetName(), in.GetAddress().GetCity(), in.GetEmail(), o.Number, now)
+	if err != nil {
+		return org, err
+	}
+	if err := s.cfg.Sales.SaveOrderedBuyer(ctx, tx, q, org.ID, sales.BuyerFrom(in), now); err != nil {
+		return org, err
+	}
+	return org, agree(ctx, q, o, org, in)
 }
 
 // agree writes down to which texts they agreed, when they did, and from where.

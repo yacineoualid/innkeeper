@@ -89,6 +89,8 @@ message Order {
   // Its site is not there yet, and why it does not go on.
   bool site_waits = 17;
   string site_problem = 18;
+  // Somebody ordered it in the panel who was a customer already.
+  bool again = 19;
 }
 
 // NeedKind is something that a shop needs.

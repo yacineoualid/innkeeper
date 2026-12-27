@@ -15,7 +15,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { PayCodePicture } from "../components/billing/PayCodePicture.tsx";
 import { errorMessage } from "../lib/errors.ts";
 import { moneyText } from "../lib/money.ts";
-import { at, isNotFound, NotHere, type ShopClient } from "./ShopApp.tsx";
+import { at } from "./parts.tsx";
+import { isNotFound, NotHere, type ShopClient } from "./ShopApp.tsx";
 import { type Language, type Step, shopWords } from "./words.ts";
 
 /** How long to wait before asking again whether it was paid, and how often. */
@@ -107,7 +108,9 @@ export function DonePage({
       <div className="flex flex-col gap-2">
         <p className="text-fg-muted">{w.number(order.number)}</p>
         <h1 className="text-3xl font-semibold tracking-tight">{title}</h1>
-        <p role="status">{text(order.host)}</p>
+        <p role="status">
+          {order.again && order.state === OrderState.ACCEPTED ? w.more.accepted : text(order.host)}
+        </p>
         {order.state === OrderState.OPEN && order.refusal && (
           <p className="text-fg-muted">{order.refusal}</p>
         )}

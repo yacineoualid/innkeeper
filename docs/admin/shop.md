@@ -124,6 +124,18 @@ The last day is the 14th after the order. If that is a Saturday or Sunday, it is
 
 For contracts with consumers in the UK since 1 January 2027, the 14 days [begin again](https://www.legislation.gov.uk/ukpga/2024/13/section/265) with each renewal of a year or more, and with the first full price after a [voucher](products-and-prices.md) that lowered the price at the beginning. Innkeeper writes to them on that day, in an email of its own, as [the law wants](https://www.legislation.gov.uk/ukpga/2024/13/section/266). For that, you need a [mail relay](setup-and-settings.md). If the email could not go out, they can withdraw for a year longer, and pay nothing for the days until then.
 
+## Ordering more
+
+Whoever is a customer already orders in the panel, under **What you have**, with **Order something more…**. That is there for a customer's owners as long as the shop is open. The list and the prices are those of the shop, with the taxes that this customer pays, and in the language of their bills. The page asks for nothing that you know already: neither who they are, nor how they pay, nor for a tick for a text to which they have agreed.
+
+- **They have it at once**, with one click. The site is made as after an order in the shop.
+- **The bill is paid by itself** with the card or account that they keep. If they keep none, they pay it like any other. If it is not paid, it is a [late bill](late-bills.md).
+- **A confirmation comes by email**, and consumers can [withdraw](#withdrawing) from this order, too.
+
+They cannot order anything while a project of theirs is suspended because of a bill, while their first order waits for its transfer, or [after a restore](renewals.md#after-a-restore) until bills are on again. The page says so.
+
+Whoever orders in the shop itself, without signing in, becomes a second customer. Both can belong to one account.
+
 ## Orders
 
 **Sales → Shop** lists them, once there are any.
@@ -140,6 +152,6 @@ For contracts with consumers in the UK since 1 January 2027, the 14 days [begin 
 
 ## What it does not do yet
 
-- Customers cannot order a second thing in the panel.
+- Extras for a project, such as more room, cannot be ordered yet. You [give them](products-and-prices.md) to a customer.
 - A product whose first period costs nothing cannot be ordered.
-- Domains and extras are not in it.
+- Domains are not in it.

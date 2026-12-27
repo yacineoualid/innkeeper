@@ -491,8 +491,10 @@ type Order struct {
 	CreatedAt  *timestamppb.Timestamp `protobuf:"bytes,15,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	AcceptedAt *timestamppb.Timestamp `protobuf:"bytes,16,opt,name=accepted_at,json=acceptedAt,proto3" json:"accepted_at,omitempty"`
 	// Its site is not there yet, and why it does not go on.
-	SiteWaits     bool   `protobuf:"varint,17,opt,name=site_waits,json=siteWaits,proto3" json:"site_waits,omitempty"`
-	SiteProblem   string `protobuf:"bytes,18,opt,name=site_problem,json=siteProblem,proto3" json:"site_problem,omitempty"`
+	SiteWaits   bool   `protobuf:"varint,17,opt,name=site_waits,json=siteWaits,proto3" json:"site_waits,omitempty"`
+	SiteProblem string `protobuf:"bytes,18,opt,name=site_problem,json=siteProblem,proto3" json:"site_problem,omitempty"`
+	// Somebody ordered it in the panel who was a customer already.
+	Again         bool `protobuf:"varint,19,opt,name=again,proto3" json:"again,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -653,6 +655,13 @@ func (x *Order) GetSiteProblem() string {
 	return ""
 }
 
+func (x *Order) GetAgain() bool {
+	if x != nil {
+		return x.Again
+	}
+	return false
+}
+
 type Need struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Kind  NeedKind               `protobuf:"varint,1,opt,name=kind,proto3,enum=innkeeper.shop.v1.NeedKind" json:"kind,omitempty"`
@@ -743,7 +752,7 @@ const file_innkeeper_shop_v1_orders_proto_rawDesc = "" +
 	"\bsettings\x18\x01 \x01(\v2\x1f.innkeeper.shop.v1.ShopSettingsR\bsettings\"\x13\n" +
 	"\x11ListOrdersRequest\"F\n" +
 	"\x12ListOrdersResponse\x120\n" +
-	"\x06orders\x18\x01 \x03(\v2\x18.innkeeper.shop.v1.OrderR\x06orders\"\xed\x04\n" +
+	"\x06orders\x18\x01 \x03(\v2\x18.innkeeper.shop.v1.OrderR\x06orders\"\x83\x05\n" +
 	"\x05Order\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
 	"\x06number\x18\x02 \x01(\tR\x06number\x123\n" +
@@ -768,7 +777,8 @@ const file_innkeeper_shop_v1_orders_proto_rawDesc = "" +
 	"acceptedAt\x12\x1d\n" +
 	"\n" +
 	"site_waits\x18\x11 \x01(\bR\tsiteWaits\x12!\n" +
-	"\fsite_problem\x18\x12 \x01(\tR\vsiteProblem\"{\n" +
+	"\fsite_problem\x18\x12 \x01(\tR\vsiteProblem\x12\x14\n" +
+	"\x05again\x18\x13 \x01(\bR\x05again\"{\n" +
 	"\x04Need\x12/\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\x1b.innkeeper.shop.v1.NeedKindR\x04kind\x12\x10\n" +
 	"\x03met\x18\x02 \x01(\bR\x03met\x12\x16\n" +

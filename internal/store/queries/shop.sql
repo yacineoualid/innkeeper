@@ -9,9 +9,12 @@ INSERT INTO shop_settings (seller_id, open, wait_for_debits, updated_at) VALUES 
 ON CONFLICT (seller_id) DO UPDATE SET open = @open, wait_for_debits = @wait_for_debits, updated_at = @now;
 
 -- name: InsertOrder :one
-INSERT INTO orders (number, product_id, price_id, voucher_id, buyer, language, currency, gross, facts, agreed, ip, service_id, real, keep_text, begins, domain, created_at, looked_at)
-VALUES (@number, @product_id, @price_id, sqlc.narg('voucher_id'), @buyer, @language, @currency, @gross, @facts::text[], @agreed, sqlc.narg('ip'), sqlc.narg('service_id'), @real, @keep_text, @begins, @domain, @now, @now)
-RETURNING *;
+-- A customer who is one already has an ID, and the order one that their page made up. No row if it
+-- is there.
+INSERT INTO orders (id, customer_id, again, by_user, number, product_id, price_id, voucher_id, buyer, language, currency, gross, facts, agreed, ip, service_id, real, keep_text, begins, domain, created_at, looked_at)
+VALUES (coalesce(sqlc.narg('id')::uuid, gen_random_uuid()), coalesce(sqlc.narg('customer_id')::uuid, gen_random_uuid()), sqlc.narg('customer_id')::uuid IS NOT NULL, sqlc.narg('by_user'),
+    @number, @product_id, @price_id, sqlc.narg('voucher_id'), @buyer, @language, @currency, @gross, @facts::text[], @agreed, sqlc.narg('ip'), sqlc.narg('service_id'), @real, @keep_text, @begins, @domain, @now, @now)
+ON CONFLICT (id) DO NOTHING RETURNING *;
 
 -- name: SetOrderedSite :exec
 -- How the site begins says nothing about the price: it can change until somebody pays.
@@ -112,7 +115,7 @@ DELETE FROM orders WHERE id = @id AND state = 'dropped';
 
 -- name: ListOrders :many
 -- The newest first, for the staff.
-SELECT o.id, o.number, o.state, o.problem, o.refusal, o.customer_id, o.invoice_id, o.currency, o.gross, o.language, o.real, (o.service_id IS NULL)::boolean AS transfer, o.created_at, o.accepted_at, o.begins, o.site_id, o.site_ready_at, o.site_problem,
+SELECT o.id, o.number, o.state, o.problem, o.refusal, o.customer_id, o.invoice_id, o.currency, o.gross, o.language, o.real, (o.service_id IS NULL AND NOT o.again)::boolean AS transfer, o.again, o.created_at, o.accepted_at, o.begins, o.site_id, o.site_ready_at, o.site_problem,
     p.name AS product_name, coalesce(c.name, '')::text AS customer_name, coalesce(o.buyer->>'name', '')::text AS buyer_name, coalesce(i.number, '')::text AS invoice_number, coalesce(v.code, '')::text AS voucher
 FROM orders o JOIN products p ON p.id = o.product_id
 LEFT JOIN organizations c ON c.id = o.customer_id
@@ -152,7 +155,7 @@ RETURNING *;
 
 -- name: BillOfOrder :one
 -- Whether a bill is the first one of somebody who ordered in the shop.
-SELECT EXISTS (SELECT 1 FROM orders WHERE invoice_id = @invoice_id AND state = 'accepted');
+SELECT EXISTS (SELECT 1 FROM orders WHERE invoice_id = @invoice_id AND state = 'accepted' AND NOT again);
 
 -- name: CorrectAddress :many
 -- Has the bills of those who ordered with a mistyped address go to the right one, and returns
