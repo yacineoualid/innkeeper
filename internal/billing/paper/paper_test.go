@@ -211,6 +211,33 @@ func TestEmail(t *testing.T) {
 	}
 }
 
+func TestPayCode(t *testing.T) {
+	all := papers()
+	if c := paper.PayCode(all["home"].Details); c == nil || c.Size != 41 {
+		t.Errorf("the code for a bill in euros is %v", c)
+	}
+	m := paper.PayCodeMessage(all["home"].Details)
+	// The large squares are at three corners, and not at the fourth.
+	dark := func(x, y uint32) bool { i := y*m.GetSize() + x; return m.GetDark()[i/8]>>(7-i%8)&1 == 1 }
+	if last := m.GetSize() - 1; !dark(0, 0) || !dark(last, 0) || !dark(0, last) || dark(1, 1) || !dark(3, 3) {
+		t.Error("the message has another code")
+	}
+	for name, change := range map[string]func(d *billingv1.InvoiceDetails){
+		"dollars":         func(d *billingv1.InvoiceDetails) { d.Invoice.Owed.Currency = "USD" },
+		"nothing owed":    func(d *billingv1.InvoiceDetails) { d.Invoice.Owed.Units = 0 },
+		"another account": func(d *billingv1.InvoiceDetails) { d.Parties.Seller.Bank.Number = "12345678" },
+		"outside of it":   func(d *billingv1.InvoiceDetails) { d.Parties.Seller.Bank.Number = "AE070331234567890123456" },
+		"no account":      func(d *billingv1.InvoiceDetails) { d.Parties.Seller.Bank = nil },
+		"a draft":         func(d *billingv1.InvoiceDetails) { d.Invoice.Number = "" },
+	} {
+		d := papers()["home"].Details
+		change(d)
+		if paper.PayCode(d) != nil {
+			t.Errorf("%s: there is a code", name)
+		}
+	}
+}
+
 func TestFileName(t *testing.T) {
 	for in, want := range map[string]string{"INV-2027-0001": "INV-2027-0001", "2027/00001": "2027-00001"} {
 		if got := paper.FileName(in); got != want {

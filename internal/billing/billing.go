@@ -58,6 +58,7 @@ type Service struct {
 var (
 	_ billingv1connect.InvoiceServiceHandler         = (*Service)(nil)
 	_ billingv1connect.PaymentServiceHandler         = (*Service)(nil)
+	_ billingv1connect.BankServiceHandler            = (*Service)(nil)
 	_ billingv1connect.BillingSettingsServiceHandler = (*Service)(nil)
 )
 
@@ -79,6 +80,7 @@ func New(st *store.Store, cfg Config, log *slog.Logger) *Service {
 func (s *Service) Register(server *connect.Server) {
 	billingv1connect.RegisterInvoiceServiceHandler(server, s)
 	billingv1connect.RegisterPaymentServiceHandler(server, s)
+	billingv1connect.RegisterBankServiceHandler(server, s)
 	billingv1connect.RegisterBillingSettingsServiceHandler(server, s)
 }
 

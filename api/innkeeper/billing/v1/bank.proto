@@ -1,0 +1,167 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.billing.v1;
+
+import "google/protobuf/timestamp.proto";
+import "innkeeper/options/v1/options.proto";
+import "innkeeper/sales/v1/money.proto";
+
+// BankService takes the files that a bank gives, and finds out which bills were paid
+// (ADR-0047, decision 13). Nothing is booked before somebody says so.
+service BankService {
+  // LoadBankFile puts the money that came in on the list. What was there already, also from
+  // another file, is not there twice. A table (CSV) is asked about first: without columns,
+  // nothing is saved, and the answer has what the table looks like.
+  rpc LoadBankFile(LoadBankFileRequest) returns (LoadBankFileResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+  }
+  // ListBankEntries returns what nobody booked yet, the oldest first, with the bill that
+  // each is probably for.
+  rpc ListBankEntries(ListBankEntriesRequest) returns (ListBankEntriesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "sales.read";
+  }
+  // BookBankEntries makes payments of some of them. Each is booked by itself: what goes
+  // wrong with one is said, and the others are booked all the same.
+  rpc BookBankEntries(BookBankEntriesRequest) returns (BookBankEntriesResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+  }
+  // SetAsideBankEntries takes money that is no customer's off the list. Who sent it is
+  // forgotten.
+  rpc SetAsideBankEntries(SetAsideBankEntriesRequest) returns (SetAsideBankEntriesResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+  }
+}
+
+// BankColumns say what the columns of a table are, counted from 1. 0 is none.
+message BankColumns {
+  uint32 date = 1;
+  uint32 amount = 2;
+  uint32 payer = 3;
+  // The payer's account.
+  uint32 account = 4;
+  // What the payer wrote, which some banks have in two columns.
+  uint32 text = 5;
+  uint32 text2 = 6;
+  // Whether money came or went, where the amounts do not say it.
+  uint32 kind = 7;
+  uint32 currency = 8;
+  // 02/03/2027 is the third of February.
+  bool month_first = 9;
+}
+
+// BankTable is what a table looks like.
+message BankTable {
+  repeated string header = 1;
+  // Some rows, to see what is in them.
+  repeated BankRow rows = 2;
+  // What the columns probably are, or what somebody said the last time.
+  BankColumns columns = 3;
+}
+
+message BankRow {
+  repeated string cells = 1;
+}
+
+message LoadBankFileRequest {
+  // A file of up to 3,000,000 bytes: CAMT.052, 053 or 054, an archive (ZIP) of such files
+  // with up to 16 MB in it, or a table.
+  bytes content = 1;
+  // Of a table.
+  BankColumns columns = 2;
+}
+
+message LoadBankFileResponse {
+  // Set if it is a table, and nobody said yet what its columns are. The rest is empty then.
+  BankTable table = 1;
+  // How many payments are new, how many were there already, and how many entries of the file
+  // are not money that came.
+  uint32 added = 2;
+  uint32 known = 3;
+  uint32 out = 4;
+  // The file is about another account than the one on the bills. Empty if not.
+  string other_account = 5;
+}
+
+// BankMatch is how sure a guess is, and why.
+enum BankMatch {
+  // Nobody knows whose it is.
+  BANK_MATCH_UNSPECIFIED = 0;
+  // The transfer has the bill's reference.
+  BANK_MATCH_REFERENCE = 1;
+  // It has the bill's number.
+  BANK_MATCH_NUMBER = 2;
+  // The amount is that of one bill, and the name is the customer's.
+  BANK_MATCH_NAME = 3;
+  // This account paid for the customer before.
+  BANK_MATCH_ACCOUNT = 4;
+  // Only the amount is that of a bill.
+  BANK_MATCH_AMOUNT = 5;
+}
+
+// BankEntry is money that came.
+message BankEntry {
+  string id = 1;
+  // At midnight in UTC.
+  google.protobuf.Timestamp booked_on = 2;
+  innkeeper.sales.v1.Money amount = 3;
+  string payer = 4;
+  string payer_account = 5;
+  string reference = 6;
+  string text = 7;
+
+  // Whose it probably is, and for which bill. Empty for unknown.
+  string customer_id = 8;
+  string customer_name = 9;
+  string invoice_id = 10;
+  string invoice_number = 11;
+  BankMatch match = 12;
+  // It can be booked without a second look.
+  bool certain = 13;
+  // What is owed for the bill now. Zero if it is paid: then the money becomes credit.
+  innkeeper.sales.v1.Money owed = 14;
+}
+
+message ListBankEntriesRequest {}
+
+message ListBankEntriesResponse {
+  // Up to 200.
+  repeated BankEntry entries = 1;
+  // How many there are in all.
+  uint32 all = 2;
+}
+
+// BankBooking says what an entry is.
+message BankBooking {
+  string entry_id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  string customer_id = 2 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  // Empty for the bills that are due first.
+  string invoice_id = 3 [(innkeeper.options.v1.names) = NAMES_STAFF];
+}
+
+message BookBankEntriesRequest {
+  // Up to 200.
+  repeated BankBooking bookings = 1;
+}
+
+message BookBankEntriesResponse {
+  uint32 booked = 1;
+  repeated BankProblem problems = 2;
+}
+
+// BankProblem is why an entry was not booked.
+message BankProblem {
+  string entry_id = 1;
+  string problem = 2;
+}
+
+message SetAsideBankEntriesRequest {
+  // Up to 200.
+  repeated string entry_ids = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+}
+
+message SetAsideBankEntriesResponse {
+  uint32 set_aside = 1;
+}

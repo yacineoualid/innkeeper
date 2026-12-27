@@ -176,9 +176,24 @@ func (p *Page) Line(x1, y1, x2, y2, width float64, color Color) {
 	fmt.Fprintf(&p.out, "%s%s w\n%s %s m\n%s %s l\nS\n", color.set("RG"), num(width), num(x1), num(Height-y1), num(x2), num(Height-y2))
 }
 
-// Box fills a rectangle, whose top left corner is at x and y.
+// Rect is a rectangle, whose top left corner is at X and Y.
+type Rect struct{ X, Y, Width, Height float64 }
+
+// Box fills a rectangle.
 func (p *Page) Box(x, y, width, height float64, color Color) {
-	fmt.Fprintf(&p.out, "%s%s %s %s %s re\nf\n", color.set("rg"), num(x), num(Height-y-height), num(width), num(height))
+	p.Boxes(color, []Rect{{x, y, width, height}})
+}
+
+// Boxes fills rectangles at once, so that no line shows between two that touch.
+func (p *Page) Boxes(color Color, all []Rect) {
+	if len(all) == 0 {
+		return
+	}
+	p.out.WriteString(color.set("rg"))
+	for _, r := range all {
+		fmt.Fprintf(&p.out, "%s %s %s %s re\n", num(r.X), num(Height-r.Y-r.Height), num(r.Width), num(r.Height))
+	}
+	p.out.WriteString("f\n")
 }
 
 // writer puts the objects of a file together.

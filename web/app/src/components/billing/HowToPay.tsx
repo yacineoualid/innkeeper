@@ -5,6 +5,7 @@ import { Card } from "@innkeeper/ui";
 import { formatDate } from "../../lib/format.ts";
 import { moneyText } from "../../lib/money.ts";
 import { CopyField } from "../panel/CopyField.tsx";
+import { PayCodePicture } from "./PayCodePicture.tsx";
 
 /** What a customer enters at their bank to pay a bill. */
 export function HowToPay({ details: d }: { details: InvoiceDetails }) {
@@ -28,6 +29,12 @@ export function HowToPay({ details: d }: { details: InvoiceDetails }) {
           )}
           <CopyField label="Reference" caption="Reference" value={i.reference} />
         </div>
+        {d.payCode && (
+          <div className="flex flex-col gap-2">
+            <p className="text-sm">Or scan this with your banking app:</p>
+            <PayCodePicture code={d.payCode} />
+          </div>
+        )}
       </div>
     </Card>
   );

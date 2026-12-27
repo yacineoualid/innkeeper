@@ -36,7 +36,7 @@ type words struct {
 	homeTax                                 string // the tax, the rate, its day
 	pay, covered                            string // the amount and the day; nothing
 	holder, account, iban, bankCode, bic    string
-	bank                                    string
+	bank, scan                              string
 	taxNumber, vatNumber, page              string
 	period                                  string // two days
 	mailInvoice, mailCredit, mailCreditRest string
@@ -63,6 +63,7 @@ var languages = map[string]*words{
 		outside:   "Not subject to VAT here: the place of supply is where the customer is.",
 		sameDay:   "Where no days are named, the day of supply is the day of this paper.",
 		homeTax:   "The tax is %s, at the rate %s of the European Central Bank of %s.",
+		scan:      "Or scan this with your banking app",
 		pay:       "Please transfer %s by %s:", covered: "Nothing is to be paid any more.",
 		holder: "To", account: "Account", iban: "IBAN", bankCode: "Bank code", bic: "BIC", bank: "Bank",
 		taxNumber: "Tax number", vatNumber: "VAT number", page: "Page %d of %d", period: "%s to %s",
@@ -88,6 +89,7 @@ var languages = map[string]*words{
 		outside:   "Hier nicht steuerbar: Der Ort der Leistung liegt im Land des Kunden.",
 		sameDay:   "Wo kein Zeitraum genannt ist, entspricht das Leistungsdatum dem Datum dieses Belegs.",
 		homeTax:   "Die Steuer beträgt %s, zum Kurs %s der Europäischen Zentralbank vom %s.",
+		scan:      "Oder mit der Banking-App scannen",
 		pay:       "Bitte überweisen Sie %s bis zum %s:", covered: "Es ist nichts mehr zu zahlen.",
 		holder: "Empfänger", account: "Konto", iban: "IBAN", bankCode: "Bankleitzahl", bic: "BIC", bank: "Bank",
 		taxNumber: "Steuernummer", vatNumber: "USt-IdNr.", page: "Seite %d von %d", period: "%s bis %s",

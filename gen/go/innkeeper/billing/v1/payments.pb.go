@@ -162,7 +162,9 @@ type Movement struct {
 	Note string `protobuf:"bytes,8,opt,name=note,proto3" json:"note,omitempty"`
 	By   string `protobuf:"bytes,9,opt,name=by,proto3" json:"by,omitempty"`
 	// It was a payment, and was taken back.
-	TakenBack     bool `protobuf:"varint,10,opt,name=taken_back,json=takenBack,proto3" json:"taken_back,omitempty"`
+	TakenBack bool `protobuf:"varint,10,opt,name=taken_back,json=takenBack,proto3" json:"taken_back,omitempty"`
+	// It came from a bank's file.
+	FromBank      bool `protobuf:"varint,11,opt,name=from_bank,json=fromBank,proto3" json:"from_bank,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -263,6 +265,13 @@ func (x *Movement) GetBy() string {
 func (x *Movement) GetTakenBack() bool {
 	if x != nil {
 		return x.TakenBack
+	}
+	return false
+}
+
+func (x *Movement) GetFromBank() bool {
+	if x != nil {
+		return x.FromBank
 	}
 	return false
 }
@@ -566,7 +575,10 @@ type TakeBackPaymentRequest struct {
 	// The movement with which it came.
 	MovementId string `protobuf:"bytes,2,opt,name=movement_id,json=movementId,proto3" json:"movement_id,omitempty"`
 	// 1 to 300 characters.
-	Why           string `protobuf:"bytes,3,opt,name=why,proto3" json:"why,omitempty"`
+	Why string `protobuf:"bytes,3,opt,name=why,proto3" json:"why,omitempty"`
+	// It was somebody else's: what the bank's file says of it goes back on the list, to be
+	// booked again. Only for one that came from there.
+	PutBack       bool `protobuf:"varint,4,opt,name=put_back,json=putBack,proto3" json:"put_back,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -620,6 +632,13 @@ func (x *TakeBackPaymentRequest) GetWhy() string {
 		return x.Why
 	}
 	return ""
+}
+
+func (x *TakeBackPaymentRequest) GetPutBack() bool {
+	if x != nil {
+		return x.PutBack
+	}
+	return false
 }
 
 type TakeBackPaymentResponse struct {
@@ -880,7 +899,7 @@ var File_innkeeper_billing_v1_payments_proto protoreflect.FileDescriptor
 
 const file_innkeeper_billing_v1_payments_proto_rawDesc = "" +
 	"\n" +
-	"#innkeeper/billing/v1/payments.proto\x12\x14innkeeper.billing.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"innkeeper/options/v1/options.proto\x1a\x1einnkeeper/sales/v1/money.proto\"\x83\x03\n" +
+	"#innkeeper/billing/v1/payments.proto\x12\x14innkeeper.billing.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"innkeeper/options/v1/options.proto\x1a\x1einnkeeper/sales/v1/money.proto\"\xa6\x03\n" +
 	"\bMovement\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x126\n" +
 	"\x04kind\x18\x02 \x01(\x0e2\".innkeeper.billing.v1.MovementKindR\x04kind\x12*\n" +
@@ -894,7 +913,8 @@ const file_innkeeper_billing_v1_payments_proto_rawDesc = "" +
 	"\x02by\x18\t \x01(\tB\x04\xa0\xf4\x18\x01R\x02by\x12\x1d\n" +
 	"\n" +
 	"taken_back\x18\n" +
-	" \x01(\bR\ttakenBack\";\n" +
+	" \x01(\bR\ttakenBack\x12!\n" +
+	"\tfrom_bank\x18\v \x01(\bB\x04\xa0\xf4\x18\x01R\bfromBank\";\n" +
 	"\x12ReadAccountRequest\x12%\n" +
 	"\vcustomer_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\rR\n" +
 	"customerId\"\xa0\x01\n" +
@@ -917,14 +937,15 @@ const file_innkeeper_billing_v1_payments_proto_rawDesc = "" +
 	"R\tinvoiceId\x12\x12\n" +
 	"\x04note\x18\x06 \x01(\tR\x04note\x12\x10\n" +
 	"\x03key\x18\a \x01(\tR\x03key\"\x17\n" +
-	"\x15RecordPaymentResponse\"x\n" +
+	"\x15RecordPaymentResponse\"\x93\x01\n" +
 	"\x16TakeBackPaymentRequest\x12%\n" +
 	"\vcustomer_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\rR\n" +
 	"customerId\x12%\n" +
 	"\vmovement_id\x18\x02 \x01(\tB\x04\x98\xf4\x18\n" +
 	"R\n" +
 	"movementId\x12\x10\n" +
-	"\x03why\x18\x03 \x01(\tR\x03why\"\x19\n" +
+	"\x03why\x18\x03 \x01(\tR\x03why\x12\x19\n" +
+	"\bput_back\x18\x04 \x01(\bR\aputBack\"\x19\n" +
 	"\x17TakeBackPaymentResponse\"\x87\x02\n" +
 	"\x13RecordRefundRequest\x12%\n" +
 	"\vcustomer_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\rR\n" +

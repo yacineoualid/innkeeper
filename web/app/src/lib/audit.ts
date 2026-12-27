@@ -45,6 +45,8 @@ const actions: Record<string, string> = {
   "billing.payment_recorded": "Payment written down",
   "billing.payment_taken_back": "Payment taken back",
   "billing.refund_recorded": "Credit paid out",
+  "billing.bank_file_loaded": "Bank's file loaded",
+  "billing.bank_entries_set_aside": "Payments set aside as no customer's",
   "customer.look_began": "Looked at the panel as a customer",
   "customer.look_ended": "Stopped looking as a customer",
   "customer.email_recovery_set": "Way back in by email turned on or off",
