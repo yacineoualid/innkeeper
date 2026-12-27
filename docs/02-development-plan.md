@@ -116,7 +116,7 @@ flowchart TD
 7. **First admin**: name, email, **passkey** (TOTP as fallback), recovery codes, and a downloadable **recovery kit** that holds the master key backup.
 8. **Email health**: outbound port 25, reverse DNS, blocklist status, with fix instructions.
 9. **Backups**: local disk, an S3-compatible bucket or a remote server (can be skipped, with a warning).
-10. **Commercial only**: legal entity and address, logo and colours, base currency, tax regime (for example EU VAT with OSS), invoice numbering series, payment gateway (Stripe connects through OAuth in about a minute), starter plans to edit, storefront domain.
+10. **Commercial only**: legal entity and address, logo and colours, base currency, tax regime (for example EU VAT with OSS), invoice numbering series, payment gateway (Stripe connects with a restricted key that the host makes there, see [ADR-0049](adr/0049-cards-and-other-ways-to-pay.md)), starter plans to edit, storefront domain.
 11. **AI** (optional): paste a provider key. AI features stay hidden until a key is added.
 12. **Apply**: a live progress view of each step, then the dashboard with an onboarding checklist.
 
