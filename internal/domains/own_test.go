@@ -178,7 +178,7 @@ func TestLeadElsewhere(t *testing.T) {
 	if d.GetToBy() != nil || d.GetTo().GetProjectName() != "tulips" {
 		t.Errorf("it is to lead to %v", d)
 	}
-	a.says("tulips.de is to lead to tulips.", "some minutes")
+	a.says("tulips.de is to lead to the project tulips.", "some minutes")
 	h.tend()
 	if got, _ := world.Copy(a.name); got.NameServers[0] != "ns1.other.example" {
 		t.Error("it leads here before its DNS is here")
@@ -205,8 +205,10 @@ func TestLeadsBack(t *testing.T) {
 	_, err = a.leads("", "NS2.other.example.", "ns1.other.example")
 	a.refused("the same again", err, connect.CodeFailedPrecondition, "already")
 	h.pass(time.Minute)
+	h.letters = nil
 	_, err = a.leads(b.project.String())
 	h.ok(err)
+	a.says("tulips.de stays where it is", "goes on leading to the project tulips.", "taken back")
 	h.tend()
 	got, _ := h.at(a.name).Copy(a.name)
 	if len(got.Keys) != 1 || got.NameServers[0] != "ns1.ada.example" || h.host.leaving {

@@ -463,20 +463,24 @@ func (p Paper) Email(all string) (subject, text string) {
 		fmt.Fprintf(&b, w.mailCredit+"\n\n"+w.mailCreditRest+"\n", i.GetNumber(), w.on(i.GetIssuedOn().AsTime()), w.money(i.GetGross()), i.GetCorrectsNumber())
 	} else {
 		fmt.Fprintf(&b, w.mailInvoice+"\n\n", i.GetNumber(), w.on(i.GetIssuedOn().AsTime()), w.money(i.GetGross()))
-		if rows := w.transfer(d); i.GetOwed().GetUnits() == 0 {
+		rows := w.transfer(d)
+		switch {
+		case i.GetOwed().GetUnits() == 0:
 			b.WriteString(w.covered + "\n")
-		} else if i.GetMovingSince() != nil {
+		case i.GetMovingSince() != nil:
 			b.WriteString(w.moving + "\n")
-		} else if d.GetTakenOn() != nil {
+		case d.GetTakenOn() != nil:
 			b.WriteString(willTake(i.GetLanguage(), i.GetOwed(), d.GetWay(), d.GetTakenOn().AsTime(), all) + "\n")
-		} else if len(rows) > 0 {
+		case len(rows) > 0:
 			fmt.Fprintf(&b, w.pay+"\n\n", w.money(i.GetOwed()), w.on(i.GetDueOn().AsTime()))
 			for _, r := range rows {
 				fmt.Fprintf(&b, "  %s: %s\n", r[0], r[1])
 			}
-		}
-		if d.GetPayUrl() != "" && d.GetTakenOn() == nil {
-			fmt.Fprintf(&b, "\n"+w.mailPay+"\n", d.GetPayUrl())
+			if d.GetPayUrl() != "" {
+				fmt.Fprintf(&b, "\n"+w.mailPay+"\n", d.GetPayUrl())
+			}
+		case d.GetPayUrl() != "":
+			fmt.Fprintf(&b, w.mailPayOnly+"\n", d.GetPayUrl())
 		}
 	}
 	if all != "" {

@@ -2,7 +2,7 @@
 
 Your customers can have a domain with their hosting, without going to somebody else for it. You sell it as a reseller of a **registrar**: that is who may register domains with the registries ([ADR-0053](../adr/0053-domains.md)). It is for a [commercial hosting service](products-and-prices.md).
 
-> **Being built.** Now people can find a domain and order it: in the shop together with hosting, and in their panel. Still to come: the page on which they change the holder and the name servers; renewing a domain after its first year; and moving one here. So **do not sell domains to real customers yet**.
+> **Being built.** Now people can find a domain and order it: in the shop together with hosting, and in their panel. They can also change where it leads and whose it is, and move it away. Still to come: renewing a domain after its first year, and moving one here. So **do not sell domains to real customers yet**.
 
 What you do with domains that you or your customers have already is in [Domains and DNS](domains.md).
 
@@ -130,3 +130,25 @@ Innkeeper tries again by itself, every ten minutes to every hour. **Go on now** 
 **Give up** ends the order. The money goes back, and the customer gets an email. Innkeeper asks the registrar first: a domain that is there already cannot be given up.
 
 **After a [backup](backups.md) was put back**, no domain is registered before you have said that the books are right, as with bills. Then Innkeeper looks at the registrar first, so nothing is registered twice.
+
+## What your customers do with their domains
+
+As soon as they have one, their panel has a page **Domains**: with each domain, where it leads, until when it is registered, and what there is to do. Only a customer's owners can change something. For what could take a domain from somebody, they need a passkey that was used in the last ten minutes, and **all owners get an email** that says who did what, and when.
+
+You reach the same page from your own list, with **Holder and more**. What you change there stands in the [audit log](staff-and-roles.md) with your name, and the customer gets the same emails.
+
+| | |
+|---|---|
+| **Where it leads** | To one of their projects, or to name servers elsewhere. For a project, its DNS is made there first. If its DNS is signed and is to be elsewhere, that takes about two days: everybody has to forget the signature first, or nobody finds the domain. Until then, all stays as it is, and they can change their mind. If the registry does not take the new name servers, the domain stays where it was, and they read why |
+| **Whose it is** | The holder, with address, email and telephone number. The new one agrees to the registrar's contract like the first one. If the email address is another one, the registrar writes there and wants an answer. Some registries make an order of its own of it, which can cost money: there, Innkeeper says that they have to ask you |
+| **The holder's address** | Until it is confirmed, the page says so, with the last day, and can have the registrar's email sent again |
+| **Its lock** | It is locked to begin with, so nobody can move it away. Registries of countries often have no lock |
+| **The code to move it away** | One click takes the lock off and shows the code. Innkeeper keeps it nowhere |
+
+**When a domain moves away**, nobody is asked why, and it costs nothing. In the first 60 days, the registrar can refuse, and the page says until when. Innkeeper looks each hour whether the domain has left. Then its contract ends, a bill for the next year is taken back, and its owners get an email. The rest of the year that they paid moves along with it. Its DNS stays here until they remove it.
+
+**A domain that is gone from your account**, although nobody had its code, has *Needs you* next to it. Ask your registrar.
+
+**If the registry does not like the holder**, before a domain is registered, your customer can put that right on the same page. It goes on by itself.
+
+**DNSSEC follows by itself**: if somebody turns the signatures of the DNS off, or removes the DNS, Innkeeper takes the key from the registry. If they turn it on again, it brings the new one.

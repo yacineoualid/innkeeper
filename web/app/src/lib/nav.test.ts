@@ -104,10 +104,12 @@ describe("panelNav", () => {
   const items = (
     features: string[],
     me: MessageInitShape<typeof GetCurrentUserResponseSchema> = { role: "owner" },
+    domains = false,
   ) =>
     panelNav(
       create(GetCurrentUserResponseSchema, me),
       create(GetInstallationResponseSchema, { setupFinished: true, features }),
+      domains,
     ).map((item) => (item.to ? item.label : `${item.label} (${item.milestone})`));
 
   it("shows projects, the planned sections, and the way to the console", () => {
@@ -124,6 +126,17 @@ describe("panelNav", () => {
     ]);
     expect(items(all, customer("hosting.read"))).toEqual(["Projects", "Your account"]);
     expect(items(all, { guest: true })).toEqual(["Projects", "Your account"]);
+    // Their domains, as soon as they have one, and only for those who see what is paid for.
+    const paying = customer("billing.read");
+    expect(items(all, paying)).toEqual(["Projects", "What you have", "Bills", "Your account"]);
+    expect(items(all, paying, true)).toEqual([
+      "Projects",
+      "What you have",
+      "Domains",
+      "Bills",
+      "Your account",
+    ]);
+    expect(items(all, customer("hosting.read"), true)).toEqual(["Projects", "Your account"]);
     // Somebody of the staff who looks as a customer.
     expect(items(all, { ...customer("hosting.read"), look: { id: "l1" } })).toEqual(["Projects"]);
   });

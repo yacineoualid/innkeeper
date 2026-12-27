@@ -264,7 +264,7 @@ const sentenceOf = (text?: string) =>
   text ? `${text.charAt(0).toUpperCase()}${text.slice(1)}.` : undefined;
 
 /** The addresses in what somebody ticks. A click on the words themselves ticks them. */
-const addressesIn = (text: string) =>
+export const addressesIn = (text: string) =>
   (text.match(/https:\/\/[^\s]+/g) ?? []).map((url) => url.replace(/[.,:;)]+$/, ""));
 
 /** What has to be ticked, and the texts that it is about. */

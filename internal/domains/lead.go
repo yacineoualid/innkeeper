@@ -148,7 +148,7 @@ func (s *Service) leadsThere(ctx context.Context, was db.Domain) (step, error) {
 		if now.Sub(*d.LeadSince) < saysLater {
 			return nil // they are still looking at the page
 		}
-		return s.tellOwners(ctx, tx, q, d, func(w words) (string, []string) { return w.leads(d.Name, name) })
+		return s.tellOwners(ctx, tx, q, d, func(w words) (string, []string) { return w.leads(d.Name, w.place(to, name)) })
 	})
 	s.Wake()
 	return step{done: true}, err

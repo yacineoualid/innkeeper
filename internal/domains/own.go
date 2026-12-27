@@ -272,8 +272,11 @@ func (s *Service) LeadOwnDomain(ctx context.Context, req *domainv1.LeadOwnDomain
 		if err := by.Record(ctx, q, audit.ActionDomainToLead, "domain", is.ID, now, map[string]string{"domain": is.Name, "to": name}); err != nil {
 			return err
 		}
+		if to.is(presentTarget(is)) && !d.Nowhere {
+			return s.tellChange(ctx, tx, q, is, by, func(w words) (string, []string) { return w.back(is.Name, w.place(to, name)) })
+		}
 		signed := to.project == nil && is.ProjectID != nil && is.KeyState != keyNone && is.KeyState != keyRefused
-		return s.tellChange(ctx, tx, q, is, by, func(w words) (string, []string) { return w.toLead(is.Name, name, signed) })
+		return s.tellChange(ctx, tx, q, is, by, func(w words) (string, []string) { return w.toLead(is.Name, w.place(to, name), signed) })
 	})
 	if err != nil {
 		return nil, s.fail(ctx, "have a domain lead elsewhere", err)

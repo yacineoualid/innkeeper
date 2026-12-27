@@ -150,6 +150,16 @@ function Item({
         >
           {d.customerName}
         </Link>
+        {!over(d) && (
+          <Link
+            to="/panel/domains/$customerId/$domainId"
+            params={{ customerId: d.customerId, domainId: d.id }}
+            aria-label={`Holder and more: ${d.name}`}
+            className="underline underline-offset-4"
+          >
+            Holder and more
+          </Link>
+        )}
       </div>
       <p className="break-words text-fg-muted">{sentence(facts.join(", "))}</p>
       {d.problem && !over(d) && (

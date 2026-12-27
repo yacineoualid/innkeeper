@@ -1,0 +1,116 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+import { useQuery } from "@connectrpc/connect-query";
+import {
+  AgainService,
+  HolderProof,
+  type OwnDomain,
+  OwnDomainService,
+  OwnDomainState,
+} from "@innkeeper/api";
+import { Badge, buttonClasses, Card, Notice, type Tone } from "@innkeeper/ui";
+import { Link } from "@tanstack/react-router";
+import { errorMessage } from "../../lib/errors.ts";
+import { formatDate, sentence } from "../../lib/format.ts";
+import { isMoving, targetText } from "./target.ts";
+
+/** How often a list is read again while something is on its way. */
+export const AGAIN = 5000;
+
+/** The domains of a customer (ADR-0053, decision 20). */
+export function OwnDomains({
+  customerId,
+  title,
+  canManage,
+}: {
+  customerId: string;
+  title: string;
+  /** Whether they may order something. */
+  canManage: boolean;
+}) {
+  const { data, error, isPending } = useQuery(
+    OwnDomainService.method.listOwnDomains,
+    { customerId },
+    { refetchInterval: (q) => (q.state.data?.domains.some(isMoving) ? AGAIN : false) },
+  );
+  const goods = useQuery(AgainService.method.listGoods, { customerId }, { enabled: canManage });
+  return (
+    <Card title={title}>
+      <div className="flex flex-col gap-4">
+        {error && <Notice tone="danger">{errorMessage(error)}</Notice>}
+        {isPending && <p className="text-fg-muted">Loading…</p>}
+        {data && data.domains.length === 0 && (
+          <p className="text-fg-muted">
+            None yet. The DNS of domains that you have elsewhere is in your projects, under Domains.
+          </p>
+        )}
+        {data && data.domains.length > 0 && (
+          <ul aria-label={title} className="divide-y divide-line">
+            {data.domains.map((d) => (
+              <Item key={d.id} customerId={customerId} domain={d} />
+            ))}
+          </ul>
+        )}
+        {goods.data?.domains && (
+          <p>
+            <Link
+              to="/panel/order"
+              search={{ customer: customerId, what: "domain" }}
+              className={buttonClasses({ variant: "secondary" })}
+            >
+              Order a domain…
+            </Link>
+          </p>
+        )}
+      </div>
+    </Card>
+  );
+}
+
+/** What to do about a domain, or how it is, in one word or two. */
+export function badgeOf(d: OwnDomain): { text: string; tone: Tone } {
+  switch (true) {
+    case d.state === OwnDomainState.LEFT:
+      return { text: "Moved away", tone: "neutral" };
+    case d.state === OwnDomainState.COMING:
+      return { text: "On its way", tone: "info" };
+    case d.proof === HolderProof.LATE:
+      return { text: "Does not work", tone: "danger" };
+    case d.proof === HolderProof.OPEN:
+      return { text: "Confirm the address", tone: "warning" };
+    case d.nowhere:
+      return { text: "Leads nowhere", tone: "warning" };
+    case !!d.to:
+      return { text: "Being changed", tone: "info" };
+    case !!d.codeReadAt:
+      return { text: "Can move away", tone: "info" };
+  }
+  return { text: "Registered", tone: "success" };
+}
+
+function Item({ customerId, domain: d }: { customerId: string; domain: OwnDomain }) {
+  const badge = badgeOf(d);
+  const facts = [
+    d.state === OwnDomainState.LEFT
+      ? d.leftAt && `since ${formatDate(d.leftAt)}`
+      : d.endsAt && `until ${formatDate(d.endsAt)}`,
+    d.state !== OwnDomainState.LEFT && !d.nowhere && d.leads && `leads to ${targetText(d.leads)}`,
+  ].filter(Boolean);
+  return (
+    <li className="flex flex-col gap-1 py-3">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <Link
+          to="/panel/domains/$customerId/$domainId"
+          params={{ customerId, domainId: d.id }}
+          className="font-medium break-all underline underline-offset-4"
+        >
+          {d.name}
+        </Link>
+        <Badge tone={badge.tone}>{badge.text}</Badge>
+      </div>
+      {facts.length > 0 && (
+        <p className="text-sm break-words text-fg-muted">{sentence(facts.join(", "))}</p>
+      )}
+    </li>
+  );
+}

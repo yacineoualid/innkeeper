@@ -66,6 +66,8 @@ export function consoleNav(
 export function panelNav(
   me: GetCurrentUserResponse | undefined,
   installation: GetInstallationResponse | undefined,
+  /** Whether they have a domain here. */
+  domains = false,
 ): NavItem[] {
   const has = (feature: string) => installation?.features.includes(feature) ?? false;
   const projects = { label: "Projects", to: "/panel" };
@@ -75,6 +77,7 @@ export function panelNav(
       ...(has(Feature.Commerce) && customersWith(me, Permission.BillingRead).length > 0
         ? [
             { label: "What you have", to: "/panel/products" },
+            ...(domains ? [{ label: "Domains", to: "/panel/domains" }] : []),
             { label: "Bills", to: "/panel/bills" },
           ]
         : []),
