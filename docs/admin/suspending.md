@@ -5,7 +5,7 @@ When something is wrong with a project, you can stop all of it without removing 
 Good reasons are:
 
 - a site was broken into, and gives its visitors harmful files or attacks others;
-- somebody has told you that a site breaks the law, and you have to act;
+- somebody has [reported](reports.md) that a site breaks the law, and you have to act;
 - a customer has not paid, and does not answer. Innkeeper can do that [by itself](late-bills.md#suspending-what-is-not-paid-for), after letters that say the day.
 
 You need the role owner or system administrator on the [staff](staff-and-roles.md).
@@ -13,8 +13,10 @@ You need the role owner or system administrator on the [staff](staff-and-roles.m
 ## Suspend it
 
 1. In the console, open **Hosting accounts**, and choose **Suspend** beside the project. Or open the project in the panel; the button is at the end of its **Overview**.
-2. Say **why**. Its people read this on the project's page, so say what they should do.
-3. Leave **Write to the customer's owners** on, and they get an email with it. They get it whichever emails they chose. This needs an [email relay](setup-and-settings.md#email-relay).
+2. Choose **what is wrong**, and say **why**. Its people read this on the project's page, so say what they should do. If it is against the law or your terms, the form [asks for more](reports.md#say-why), as the law in the EU wants, and the owners always get a letter with it.
+3. Otherwise, leave **Write to the customer's owners** on, and they get an email with it. They get it whichever emails they chose. This needs an [email relay](setup-and-settings.md#email-relay).
+
+If somebody reported it, suspend it [from the report](reports.md#when-one-comes-in), so that they hear of it.
 
 It takes some seconds. The project's page and the list then say **Suspended**.
 

@@ -58,6 +58,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/pay"
 	"github.com/yacineoualid/innkeeper/internal/pay/stripe"
 	"github.com/yacineoualid/innkeeper/internal/quota"
+	"github.com/yacineoualid/innkeeper/internal/reports"
 	"github.com/yacineoualid/innkeeper/internal/sales"
 	"github.com/yacineoualid/innkeeper/internal/secrets"
 	"github.com/yacineoualid/innkeeper/internal/setup"
@@ -435,6 +436,7 @@ type services struct {
 	advice  *advice.Service
 	sales   *sales.Service
 	billing *billing.Service
+	reports *reports.Service
 	shop    *shop.Service
 	jobs    *jobs.Runner
 	nodes   *nodes.Service
@@ -470,6 +472,7 @@ func (s *services) register(server *connect.Server, st *store.Store, log *slog.L
 	s.advice.Register(server)
 	s.sales.Register(server)
 	s.billing.Register(server)
+	s.reports.Register(server)
 	s.shop.Register(server)
 	s.ai.Register(server)
 }
@@ -503,7 +506,7 @@ func newServices(ctx context.Context, o options, st *store.Store, keyring *secre
 		BackUpStopped: func(ctx context.Context, q *db.Queries, project uuid.UUID) error {
 			return backupSvc.BackUpStopped(ctx, q, project)
 		},
-		PanelHost: panelHost(o.publicURL), Tell: noticeSvc.Tell,
+		PanelHost: panelHost(o.publicURL), Tell: noticeSvc.Tell, Host: reports.HostFor,
 	}, log)
 	edgeSvc := edges.New(st, nodeSvc, log)
 	edgeSvc.Register(nodeSvc)
@@ -551,7 +554,13 @@ func newServices(ctx context.Context, o options, st *store.Store, keyring *secre
 		PublicURL: o.publicURL, Emails: noticeSvc.Emails, HasPlace: backups.HasPlace, Sales: salesSvc, Billing: billingSvc, Customers: customerSvc, Publish: runner.Publish, Send: noticeSvc.Deliver,
 		Hosting: hostingSvc,
 	}, log)
-	if err := runner.Subscribe(slices.Concat(shopSvc.Subscribers(), hostingSvc.Subscribers(), edgeSvc.Subscribers(), noticeSvc.Subscribers(), customerSvc.Subscribers(), backInSvc.Subscribers(), salesSvc.Subscribers(), billingSvc.Subscribers())...); err != nil {
+	reportSvc := reports.New(st, reports.Config{
+		Hosting: hostingSvc, PublicURL: o.publicURL, Emails: noticeSvc.Emails, Send: noticeSvc.Deliver, Publish: runner.Publish,
+		Tell: func(ctx context.Context, tx pgx.Tx, q *db.Queries, subject, text string) (bool, error) {
+			return noticeSvc.Send(ctx, tx, q, nil, notices.Reports, subject, text)
+		},
+	}, log)
+	if err := runner.Subscribe(slices.Concat(reportSvc.Subscribers(), shopSvc.Subscribers(), hostingSvc.Subscribers(), edgeSvc.Subscribers(), noticeSvc.Subscribers(), customerSvc.Subscribers(), backInSvc.Subscribers(), salesSvc.Subscribers(), billingSvc.Subscribers())...); err != nil {
 		return nil, err
 	}
 	monitorSvc := monitor.New(st, monitor.Config{
@@ -611,7 +620,7 @@ func newServices(ctx context.Context, o options, st *store.Store, keyring *secre
 	return &services{
 		ai:     aiSvc,
 		inside: inside,
-		advice: adviceSvc, sales: salesSvc, billing: billingSvc,
+		advice: adviceSvc, sales: salesSvc, billing: billingSvc, reports: reportSvc,
 		shop: shopSvc,
 		jobs: runner, nodes: nodeSvc, hosting: hostingSvc, backups: backupSvc, setup: setupSvc, monitor: monitorSvc, firewall: firewallSvc, guard: guardSvc, quota: quotaSvc, updates: updateSvc,
 		access: accessSvc, customers: customerSvc, backIn: backInSvc, notices: noticeSvc,
@@ -725,6 +734,7 @@ func serve(ctx context.Context, o options, log *slog.Logger) int {
 	background.Go(func() { all.customers.Run(serveCtx) })
 	background.Go(func() { all.billing.Run(serveCtx) })
 	background.Go(func() { all.billing.RunCancellations(serveCtx) })
+	background.Go(func() { all.reports.Run(serveCtx) })
 	background.Go(func() { all.billing.Watch(serveCtx) })
 	background.Go(func() { all.shop.Run(serveCtx) })
 	background.Go(func() { all.backIn.Run(serveCtx) })

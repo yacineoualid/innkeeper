@@ -230,7 +230,7 @@ func TestChoices(t *testing.T) {
 	}
 	const sites, backups, servers = noticev1.NoticeKind_NOTICE_KIND_SITES, noticev1.NoticeKind_NOTICE_KIND_BACKUPS, noticev1.NoticeKind_NOTICE_KIND_SERVERS
 	for name, want := range map[string]string{
-		"olive":  "host +sites +space +limits +mail +backups +servers +updates +billing; Customer -sites -space -limits -mail -backups",
+		"olive":  "host +sites +space +limits +mail +backups +servers +updates +reports +billing; Customer -sites -space -limits -mail -backups",
 		"billie": "host +billing", // the staff's other roles get no emails
 		"cleo":   "Customer +sites +space +limits +mail +backups",
 		"mia":    "Customer -sites -space -limits -mail -backups",
@@ -247,12 +247,12 @@ func TestChoices(t *testing.T) {
 			t.Error(err)
 		}
 	}
-	if got := offered("mia") + offered("cleo") + offered("sam"); got != "Customer +sites -space -limits -mail -backupsCustomer +sites +space +limits +mail -backupshost +sites +space +limits +mail +backups -servers +updates" {
+	if got := offered("mia") + offered("cleo") + offered("sam"); got != "Customer +sites -space -limits -mail -backupsCustomer +sites +space +limits +mail -backupshost +sites +space +limits +mail +backups -servers +updates +reports" {
 		t.Errorf("then %q", got)
 	}
 	for what, err := range map[string]error{
 		"another customer": set("cleo", uuid.NewString(), sites, true), "no ID": set("cleo", "x", sites, true),
-		"as staff": set("cleo", "", sites, true), "without emails": set("billie", "", sites, true),
+		"as staff": set("cleo", "", sites, true), "without emails": set("billie", "", sites, true), "without reports": set("billie", "", noticev1.NoticeKind_NOTICE_KIND_REPORTS, true),
 	} {
 		if connect.CodeOf(err) != connect.CodeNotFound {
 			t.Errorf("%s: %v", what, err)
@@ -292,7 +292,7 @@ func TestChoices(t *testing.T) {
 		at   *uuid.UUID
 		kind Kind
 		want string
-	}{{nil, Servers, "olive"}, {nil, Backups, "olive sam"}, {&customer, Sites, "cleo mia"}, {&customer, Space, "cleo"}, {&customer, Backups, ""}} {
+	}{{nil, Servers, "olive"}, {nil, Backups, "olive sam"}, {nil, Reports, "olive sam"}, {&customer, Sites, "cleo mia"}, {&customer, Space, "cleo"}, {&customer, Backups, ""}, {&customer, Reports, ""}} {
 		if got := send(c.at, c.kind); got != c.want {
 			t.Errorf("about %s: %q, want %q", c.kind, got, c.want)
 		}

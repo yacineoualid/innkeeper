@@ -857,6 +857,9 @@ SELECT oid::regclass::text FROM t ORDER BY 1`)
 		if table == "subscriptions" || table == "cancellations" || table == "price_offers" || table == "orders" || table == "order_texts" || strings.HasPrefix(table, "invoice") || table == "late_projects" || table == "ended_projects" || table == "withdrawals" || table == "renewal_notices" {
 			continue // the customer's: whoever may read the project's backup may not know prices
 		}
+		if table == "reported_projects" {
+			continue // the staff's: the customer does not read what was reported, and when
+		}
 		n++
 		if !regexp.MustCompile(`SELECT '` + table + `'(::text AS table_name)?, to_jsonb\(t\)( AS content)? FROM ` + table + ` t\b`).MatchString(query) {
 			t.Errorf("the table %s is not in the query ProjectConfiguration", table)

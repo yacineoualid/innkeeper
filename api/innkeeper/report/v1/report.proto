@@ -1,0 +1,252 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.report.v1;
+
+import "google/protobuf/timestamp.proto";
+import "innkeeper/hosting/v1/hosting.proto";
+import "innkeeper/options/v1/options.proto";
+
+// ReportPageService is the page on which anybody reports what is wrong with something that is
+// hosted here, without signing in (ADR-0052, decisions 21 and 25). The EU wants it of every host.
+service ReportPageService {
+  // ReadReportPage says who hosts here, and where authorities and customers reach them.
+  rpc ReadReportPage(ReadReportPageRequest) returns (ReadReportPageResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.access) = ACCESS_PUBLIC;
+  }
+  // SendReport takes a report.
+  rpc SendReport(SendReportRequest) returns (SendReportResponse) {
+    option (innkeeper.options.v1.access) = ACCESS_PUBLIC;
+  }
+}
+
+// ReportService is for the staff, who decide about each report (decisions 22 and 23).
+service ReportService {
+  // ListReports returns those that wait for a decision, the most pressing ones first, or those
+  // of the last 90 days that have one.
+  rpc ListReports(ListReportsRequest) returns (ListReportsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "projects.manage";
+  }
+  // DecideReport ends a report, and tells whoever sent it. With reasons, it suspends projects in
+  // the same step.
+  rpc DecideReport(DecideReportRequest) returns (DecideReportResponse) {
+    option (innkeeper.options.v1.permission) = "projects.manage";
+    option (innkeeper.options.v1.step_up) = true;
+  }
+  // ReadReportContacts returns what the page says about where the host is reached.
+  rpc ReadReportContacts(ReadReportContactsRequest) returns (ReadReportContactsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "projects.manage";
+  }
+  // SaveReportContacts changes it.
+  rpc SaveReportContacts(SaveReportContactsRequest) returns (SaveReportContactsResponse) {
+    option (innkeeper.options.v1.permission) = "settings.manage";
+  }
+}
+
+// ReportKind is what a report is about.
+enum ReportKind {
+  REPORT_KIND_UNSPECIFIED = 0;
+  // A page that passes itself off as somebody else's, to get passwords or money.
+  REPORT_KIND_FALSE_PAGE = 1;
+  // Files that do harm to whoever opens them.
+  REPORT_KIND_HARMFUL_FILES = 2;
+  // Unwanted emails, or attacks on others, from here.
+  REPORT_KIND_ATTACK = 3;
+  // Somebody else's work, without their leave.
+  REPORT_KIND_COPYRIGHT = 4;
+  // Pictures or offers of sexual abuse of children. Nobody has to say who they are.
+  REPORT_KIND_CHILD_ABUSE = 5;
+  // Something else that is against the law.
+  REPORT_KIND_LAW = 6;
+  REPORT_KIND_OTHER = 7;
+}
+
+message ReadReportPageRequest {}
+
+message ReadReportPageResponse {
+  // Whether anybody is hosted here for whom one could report something.
+  bool offered = 1;
+  // The host's name.
+  string host = 2;
+  // "de" or "en".
+  string language = 3;
+  ReportContacts contacts = 4;
+  // The law of the USA counts for copyright: the report needs more then.
+  bool usa = 5;
+}
+
+// ReportContacts are where the host is reached (articles 11 and 12 of the Digital Services Act,
+// and title 17, section 512 (c)(2) of the United States Code).
+message ReportContacts {
+  // For the authorities of the EU and its countries, and the languages that can be used, such as
+  // "de" and "en".
+  string authorities_email = 1;
+  repeated string authorities_languages = 2;
+  // For customers: a person reads it.
+  string customers_email = 3;
+  // To whom one writes about copyright in the USA, as registered with the Copyright Office. Unset
+  // for nobody.
+  CopyrightAgent copyright_agent = 4;
+}
+
+message CopyrightAgent {
+  string name = 1;
+  // One line for each.
+  repeated string address = 2;
+  string phone = 3;
+  string email = 4;
+}
+
+message SendReportRequest {
+  ReportKind kind = 1;
+  // Where it is: 1 to 20 addresses, such as https://example.com/page.html, or an IP address from
+  // which an attack came.
+  repeated string addresses = 2;
+  // What is wrong with it: 10 to 5000 characters.
+  string why = 3;
+  // Both can be empty. Nobody hears back then.
+  string name = 4;
+  string email = 5;
+  // Whoever reports believes that all of it is right and complete. It has to be set.
+  bool believes = 6;
+  // "de" or "en", for the emails.
+  string language = 7;
+  // For copyright in the USA.
+  CopyrightClaim copyright = 8;
+}
+
+// CopyrightClaim is what the law of the USA wants besides in a notification.
+message CopyrightClaim {
+  // Which work it is.
+  string work = 1;
+  // Where whoever reports is reached by mail and telephone.
+  string address = 2;
+  string phone = 3;
+  // They believe that nobody allowed this use: not the owner, nor their agent, nor the law.
+  bool not_allowed = 4;
+  // Under penalty of perjury: they may act for the owner.
+  bool may_act = 5;
+  // Their full name, as their signature.
+  string signature = 6;
+}
+
+message SendReportResponse {
+  // Such as R-7KQM-X2PD.
+  string number = 1;
+  google.protobuf.Timestamp received_at = 2;
+  // What they sent, to keep.
+  string text = 3;
+  // They get an email that it came in.
+  bool emailed = 4;
+}
+
+// ReportOutcome is what the staff decided.
+enum ReportOutcome {
+  REPORT_OUTCOME_UNSPECIFIED = 0;
+  // What was reported stands still.
+  REPORT_OUTCOME_SUSPENDED = 1;
+  // It is gone or put right in another way.
+  REPORT_OUTCOME_DEALT_WITH = 2;
+  // There is nothing to do about it.
+  REPORT_OUTCOME_NOTHING = 3;
+}
+
+message Report {
+  string id = 1;
+  string number = 2;
+  google.protobuf.Timestamp received_at = 3;
+  ReportKind kind = 4;
+  repeated string addresses = 5;
+  string why = 6;
+  // Who sent it; empty if they did not say, and a year after the decision.
+  string name = 7;
+  string email = 8;
+  string language = 9;
+  CopyrightClaim copyright = 10;
+  // Whose the addresses are.
+  repeated ReportedProject projects = 11;
+  // Addresses that are nobody's here.
+  repeated string not_here = 12;
+
+  ReportOutcome outcome = 13;
+  google.protobuf.Timestamp decided_at = 14;
+  // Who decided; empty once they are gone.
+  string decided_by = 15;
+  // What whoever sent it was told.
+  string note = 16;
+}
+
+// ReportedProject is a project that has a reported address.
+message ReportedProject {
+  // Empty once it is gone.
+  string id = 1;
+  string name = 2;
+  string customer_id = 3;
+  string customer_name = 4;
+  // Until when the customer is new.
+  google.protobuf.Timestamp customer_new_until = 5;
+  bool suspended = 6;
+  // Other reports about it, and how many of them ended with a suspension.
+  uint32 other_reports = 7;
+  uint32 led_to_suspension = 8;
+  // Other reports about it that wait for a decision.
+  uint32 waiting = 9;
+}
+
+message ListReportsRequest {
+  // Those with a decision.
+  bool decided = 1;
+}
+
+message ListReportsResponse {
+  repeated Report reports = 1;
+  // How many wait for a decision.
+  uint32 waiting = 2;
+  // Whether there is an email relay.
+  bool emails = 3;
+}
+
+message DecideReportRequest {
+  string id = 1;
+  ReportOutcome outcome = 2;
+  // For whoever sent it, in their language: at most 2000 characters. It can be empty.
+  string note = 3;
+  // For REPORT_OUTCOME_SUSPENDED: which of the reported projects are suspended, and why. Without
+  // it, they have to be suspended already.
+  repeated string suspend_project_ids = 4;
+  // For the projects' people to read.
+  string reason = 5;
+  innkeeper.hosting.v1.SuspensionGrounds grounds = 6;
+  // The same goes for all other reports about these projects that wait.
+  bool others_too = 7;
+}
+
+message DecideReportResponse {
+  // Whoever sent the report gets an email.
+  bool told = 1;
+  // How many reports were decided.
+  uint32 decided = 2;
+  // The owners of each suspended project get an email.
+  bool owners_told = 3;
+}
+
+message ReadReportContactsRequest {}
+
+message ReadReportContactsResponse {
+  // What somebody entered.
+  ReportContacts contacts = 1;
+  // What the page shows where nothing was entered, such as the address of who sells.
+  ReportContacts shown = 2;
+  // Where the page is.
+  string url = 3;
+}
+
+message SaveReportContactsRequest {
+  ReportContacts contacts = 1;
+}
+
+message SaveReportContactsResponse {}

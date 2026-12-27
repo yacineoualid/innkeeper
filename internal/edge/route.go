@@ -105,7 +105,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request, next caddyht
 			return serveMail(w, r, s.mail)
 		}
 		if s.suspended {
-			serveSuspended(w, r)
+			serveSuspended(w, r, h.app.Panel)
 			return nil
 		}
 		if s.redirect == "" {

@@ -342,7 +342,7 @@ func (q *Queries) ListHostingAccounts(ctx context.Context, arg ListHostingAccoun
 }
 
 const listSuspensions = `-- name: ListSuspensions :many
-SELECT s.account_id, s.kind, s.at, s.by, s.reason, COALESCE(u.name, '')::text AS by_name FROM suspensions s LEFT JOIN users u ON u.id = s.by
+SELECT s.account_id, s.kind, s.at, s.by, s.reason, s.ground, s.basis, s.because, s.found, s.for_good, COALESCE(u.name, '')::text AS by_name FROM suspensions s LEFT JOIN users u ON u.id = s.by
 WHERE s.account_id = ANY ($1::uuid[]) ORDER BY s.account_id, array_position(ARRAY['staff', 'fraud', 'unpaid', 'ended'], s.kind)
 `
 
@@ -367,6 +367,11 @@ func (q *Queries) ListSuspensions(ctx context.Context, accountIds []uuid.UUID) (
 			&i.Suspension.At,
 			&i.Suspension.By,
 			&i.Suspension.Reason,
+			&i.Suspension.Ground,
+			&i.Suspension.Basis,
+			&i.Suspension.Because,
+			&i.Suspension.Found,
+			&i.Suspension.ForGood,
 			&i.ByName,
 		); err != nil {
 			return nil, err
@@ -505,8 +510,9 @@ func (q *Queries) ResumeHostingAccount(ctx context.Context, arg ResumeHostingAcc
 }
 
 const saveSuspension = `-- name: SaveSuspension :exec
-INSERT INTO suspensions (account_id, kind, at, by, reason) VALUES ($1, $2, $3, $4, $5)
-ON CONFLICT (account_id, kind) DO UPDATE SET by = $4, reason = $5
+INSERT INTO suspensions (account_id, kind, at, by, reason, ground, basis, because, found, for_good)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+ON CONFLICT (account_id, kind) DO UPDATE SET by = $4, reason = $5, ground = $6, basis = $7, because = $8, found = $9, for_good = $10
 `
 
 type SaveSuspensionParams struct {
@@ -515,6 +521,11 @@ type SaveSuspensionParams struct {
 	Now       time.Time
 	By        *uuid.UUID
 	Reason    string
+	Ground    string
+	Basis     string
+	Because   string
+	Found     string
+	ForGood   bool
 }
 
 // One that there is already gets another text, and keeps its time.
@@ -525,6 +536,11 @@ func (q *Queries) SaveSuspension(ctx context.Context, arg SaveSuspensionParams) 
 		arg.Now,
 		arg.By,
 		arg.Reason,
+		arg.Ground,
+		arg.Basis,
+		arg.Because,
+		arg.Found,
+		arg.ForGood,
 	)
 	return err
 }

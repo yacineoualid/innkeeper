@@ -41,6 +41,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/hosting/installation"
 	"github.com/yacineoualid/innkeeper/internal/hosting/post"
 	"github.com/yacineoualid/innkeeper/internal/hosting/process"
+	"github.com/yacineoualid/innkeeper/internal/hosting/suspend"
 	"github.com/yacineoualid/innkeeper/internal/hosting/zone"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
 	"github.com/yacineoualid/innkeeper/internal/nodes"
@@ -86,6 +87,9 @@ type Config struct {
 	// BackUpStopped has a project backed up that was just suspended by Innkeeper itself, so that
 	// its people can take their data along (ADR-0050); nil for never.
 	BackUpStopped func(ctx context.Context, q *db.Queries, project uuid.UUID) error
+	// Host is who hosts a customer, for the letters about suspended projects; nil for nobody who
+	// said so.
+	Host func(ctx context.Context, q *db.Queries, customer uuid.UUID) (suspend.Host, error)
 	// Tell has an email sent to a customer's owners, whatever they chose to get, as
 	// notices.Service.Tell does, and reports whether there is anybody; nil for
 	// never.

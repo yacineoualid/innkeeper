@@ -317,3 +317,44 @@ func TestSuspendedForAWarning(t *testing.T) {
 		t.Errorf("still suspended for %v", a.GetSuspension())
 	}
 }
+
+// TestSuspendForTheLaw: whoever is suspended for the law or for the terms hears why (ADR-0052,
+// decision 24), and reads it in the panel.
+func TestSuspendForTheLaw(t *testing.T) {
+	h := newHarness(t)
+	h.addNode("main", time.Second, "web")
+	var told []string
+	h.svc.cfg.Tell = func(_ context.Context, _ pgx.Tx, _ *db.Queries, _ uuid.UUID, subject, text string) (bool, error) {
+		told = append(told, subject+"\n"+text)
+		return true, nil
+	}
+	h.svc.cfg.Host = func(context.Context, *db.Queries, uuid.UUID) (suspend.Host, error) {
+		return suspend.Host{Name: "Ada Hosting", Email: "help@ada.example", Language: "de"}, nil
+	}
+	shop := must[*hostingv1.CreateAccountResponse](h)(h.h.CreateAccount(h.owner, &hostingv1.CreateAccountRequest{Name: "shop", CustomerId: h.customer("Anna")})).GetAccount().GetId()
+	h.sync()
+	req := &hostingv1.SuspendAccountRequest{Id: shop, Reason: "Eine Seite fragt nach Passwörtern.", Silent: true, Grounds: &hostingv1.SuspensionGrounds{
+		Ground: hostingv1.SuspensionGround_SUSPENSION_GROUND_LAW, Basis: "§ 202c StGB", Because: "Sie sammelt Passwörter.", Found: hostingv1.SuspensionFound_SUSPENSION_FOUND_PROGRAM,
+	}}
+	if _, err := h.h.SuspendAccount(h.owner, req); connect.CodeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), "has to hear of it") {
+		t.Errorf("silently: %v", err)
+	}
+	req.Silent = false
+	if res, err := h.h.SuspendAccount(h.owner, req); err != nil || !res.GetTold() || len(told) != 1 || !strings.Contains(told[0], "Ada Hosting hat Ihr Projekt shop gesperrt.") || !strings.Contains(told[0], "Das verstößt gegen das Gesetz: § 202c StGB") || !strings.Contains(told[0], "help@ada.example") {
+		t.Errorf("told %q, %v", told, err)
+	}
+	if g := h.account(shop).GetSuspension().GetReasons()[0].GetGrounds(); g.GetBasis() != "§ 202c StGB" || g.GetFound() != hostingv1.SuspensionFound_SUSPENSION_FOUND_PROGRAM {
+		t.Errorf("the panel has %v", g)
+	}
+	if d := h.auditEvent(audit.ActionAccountSuspended); d["ground"] != "law" || d["basis"] != "§ 202c StGB" {
+		t.Errorf("audit %v", d)
+	}
+	// Another law is news, with the same words about what happened.
+	req.Grounds.Basis = "§ 263 StGB"
+	if _, err := h.h.SuspendAccount(h.owner, req); err != nil || len(told) != 2 || !strings.Contains(told[1], "Neues dazu") {
+		t.Errorf("another law: %q, %v", told, err)
+	}
+	if _, err := h.h.ResumeAccount(h.owner, &hostingv1.ResumeAccountRequest{Id: shop}); err != nil || len(told) != 3 || !strings.HasPrefix(told[2], "Ihr Projekt shop läuft weiter") {
+		t.Errorf("it goes on: %q, %v", told, err)
+	}
+}

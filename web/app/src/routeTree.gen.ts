@@ -16,6 +16,7 @@ import { Route as ConsoleRouteRouteImport } from './routes/console/route'
 import { Route as InviteRouteImport } from './routes/invite'
 import { Route as PanelRouteRouteImport } from './routes/panel/route'
 import { Route as RecoverRouteImport } from './routes/recover'
+import { Route as ReportRouteImport } from './routes/report'
 import { Route as SetupRouteImport } from './routes/setup'
 import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as WithdrawRouteImport } from './routes/withdraw'
@@ -29,6 +30,7 @@ import { Route as ConsoleCustomersRouteImport } from './routes/console/customers
 import { Route as ConsoleGuardRouteImport } from './routes/console/guard'
 import { Route as ConsoleJobsRouteImport } from './routes/console/jobs'
 import { Route as ConsolePlansRouteImport } from './routes/console/plans'
+import { Route as ConsoleReportsRouteImport } from './routes/console/reports'
 import { Route as ConsoleServersRouteImport } from './routes/console/servers'
 import { Route as ConsoleSettingsRouteImport } from './routes/console/settings'
 import { Route as ConsoleSetupRouteImport } from './routes/console/setup'
@@ -81,6 +83,11 @@ const PanelRouteRoute = PanelRouteRouteImport.update({
 const RecoverRoute = RecoverRouteImport.update({
   id: '/recover',
   path: '/recover',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ReportRoute = ReportRouteImport.update({
+  id: '/report',
+  path: '/report',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SetupRoute = SetupRouteImport.update({
@@ -146,6 +153,11 @@ const ConsoleJobsRoute = ConsoleJobsRouteImport.update({
 const ConsolePlansRoute = ConsolePlansRouteImport.update({
   id: '/plans',
   path: '/plans',
+  getParentRoute: () => ConsoleRouteRoute,
+} as any)
+const ConsoleReportsRoute = ConsoleReportsRouteImport.update({
+  id: '/reports',
+  path: '/reports',
   getParentRoute: () => ConsoleRouteRoute,
 } as any)
 const ConsoleServersRoute = ConsoleServersRouteImport.update({
@@ -252,6 +264,7 @@ export interface FileRoutesByFullPath {
   '/confirm': typeof ConfirmRoute
   '/invite': typeof InviteRoute
   '/recover': typeof RecoverRoute
+  '/report': typeof ReportRoute
   '/setup': typeof SetupRoute
   '/sign-in': typeof SignInRoute
   '/withdraw': typeof WithdrawRoute
@@ -264,6 +277,7 @@ export interface FileRoutesByFullPath {
   '/console/guard': typeof ConsoleGuardRoute
   '/console/jobs': typeof ConsoleJobsRoute
   '/console/plans': typeof ConsolePlansRoute
+  '/console/reports': typeof ConsoleReportsRoute
   '/console/servers': typeof ConsoleServersRoute
   '/console/settings': typeof ConsoleSettingsRoute
   '/console/setup': typeof ConsoleSetupRoute
@@ -290,6 +304,7 @@ export interface FileRoutesByTo {
   '/confirm': typeof ConfirmRoute
   '/invite': typeof InviteRoute
   '/recover': typeof RecoverRoute
+  '/report': typeof ReportRoute
   '/setup': typeof SetupRoute
   '/sign-in': typeof SignInRoute
   '/withdraw': typeof WithdrawRoute
@@ -302,6 +317,7 @@ export interface FileRoutesByTo {
   '/console/guard': typeof ConsoleGuardRoute
   '/console/jobs': typeof ConsoleJobsRoute
   '/console/plans': typeof ConsolePlansRoute
+  '/console/reports': typeof ConsoleReportsRoute
   '/console/servers': typeof ConsoleServersRoute
   '/console/settings': typeof ConsoleSettingsRoute
   '/console/setup': typeof ConsoleSetupRoute
@@ -331,6 +347,7 @@ export interface FileRoutesById {
   '/confirm': typeof ConfirmRoute
   '/invite': typeof InviteRoute
   '/recover': typeof RecoverRoute
+  '/report': typeof ReportRoute
   '/setup': typeof SetupRoute
   '/sign-in': typeof SignInRoute
   '/withdraw': typeof WithdrawRoute
@@ -343,6 +360,7 @@ export interface FileRoutesById {
   '/console/guard': typeof ConsoleGuardRoute
   '/console/jobs': typeof ConsoleJobsRoute
   '/console/plans': typeof ConsolePlansRoute
+  '/console/reports': typeof ConsoleReportsRoute
   '/console/servers': typeof ConsoleServersRoute
   '/console/settings': typeof ConsoleSettingsRoute
   '/console/setup': typeof ConsoleSetupRoute
@@ -373,6 +391,7 @@ export interface FileRouteTypes {
     | '/confirm'
     | '/invite'
     | '/recover'
+    | '/report'
     | '/setup'
     | '/sign-in'
     | '/withdraw'
@@ -385,6 +404,7 @@ export interface FileRouteTypes {
     | '/console/guard'
     | '/console/jobs'
     | '/console/plans'
+    | '/console/reports'
     | '/console/servers'
     | '/console/settings'
     | '/console/setup'
@@ -411,6 +431,7 @@ export interface FileRouteTypes {
     | '/confirm'
     | '/invite'
     | '/recover'
+    | '/report'
     | '/setup'
     | '/sign-in'
     | '/withdraw'
@@ -423,6 +444,7 @@ export interface FileRouteTypes {
     | '/console/guard'
     | '/console/jobs'
     | '/console/plans'
+    | '/console/reports'
     | '/console/servers'
     | '/console/settings'
     | '/console/setup'
@@ -451,6 +473,7 @@ export interface FileRouteTypes {
     | '/confirm'
     | '/invite'
     | '/recover'
+    | '/report'
     | '/setup'
     | '/sign-in'
     | '/withdraw'
@@ -463,6 +486,7 @@ export interface FileRouteTypes {
     | '/console/guard'
     | '/console/jobs'
     | '/console/plans'
+    | '/console/reports'
     | '/console/servers'
     | '/console/settings'
     | '/console/setup'
@@ -492,6 +516,7 @@ export interface RootRouteChildren {
   ConfirmRoute: typeof ConfirmRoute
   InviteRoute: typeof InviteRoute
   RecoverRoute: typeof RecoverRoute
+  ReportRoute: typeof ReportRoute
   SetupRoute: typeof SetupRoute
   SignInRoute: typeof SignInRoute
   WithdrawRoute: typeof WithdrawRoute
@@ -547,6 +572,13 @@ declare module '@tanstack/react-router' {
       path: '/recover'
       fullPath: '/recover'
       preLoaderRoute: typeof RecoverRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/report': {
+      id: '/report'
+      path: '/report'
+      fullPath: '/report'
+      preLoaderRoute: typeof ReportRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/setup': {
@@ -638,6 +670,13 @@ declare module '@tanstack/react-router' {
       path: '/plans'
       fullPath: '/console/plans'
       preLoaderRoute: typeof ConsolePlansRouteImport
+      parentRoute: typeof ConsoleRouteRoute
+    }
+    '/console/reports': {
+      id: '/console/reports'
+      path: '/reports'
+      fullPath: '/console/reports'
+      preLoaderRoute: typeof ConsoleReportsRouteImport
       parentRoute: typeof ConsoleRouteRoute
     }
     '/console/servers': {
@@ -779,6 +818,7 @@ interface ConsoleRouteRouteChildren {
   ConsoleGuardRoute: typeof ConsoleGuardRoute
   ConsoleJobsRoute: typeof ConsoleJobsRoute
   ConsolePlansRoute: typeof ConsolePlansRoute
+  ConsoleReportsRoute: typeof ConsoleReportsRoute
   ConsoleServersRoute: typeof ConsoleServersRoute
   ConsoleSettingsRoute: typeof ConsoleSettingsRoute
   ConsoleSetupRoute: typeof ConsoleSetupRoute
@@ -801,6 +841,7 @@ const ConsoleRouteRouteChildren: ConsoleRouteRouteChildren = {
   ConsoleGuardRoute: ConsoleGuardRoute,
   ConsoleJobsRoute: ConsoleJobsRoute,
   ConsolePlansRoute: ConsolePlansRoute,
+  ConsoleReportsRoute: ConsoleReportsRoute,
   ConsoleServersRoute: ConsoleServersRoute,
   ConsoleSettingsRoute: ConsoleSettingsRoute,
   ConsoleSetupRoute: ConsoleSetupRoute,
@@ -853,6 +894,7 @@ const rootRouteChildren: RootRouteChildren = {
   ConfirmRoute: ConfirmRoute,
   InviteRoute: InviteRoute,
   RecoverRoute: RecoverRoute,
+  ReportRoute: ReportRoute,
   SetupRoute: SetupRoute,
   SignInRoute: SignInRoute,
   WithdrawRoute: WithdrawRoute,

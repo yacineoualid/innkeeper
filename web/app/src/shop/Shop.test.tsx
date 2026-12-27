@@ -269,6 +269,7 @@ describe("the shop", () => {
       "Terms of service",
       "Cancel a contract",
       "Withdraw from contract here",
+      "Report something",
     ]);
     expect(document.title).toBe("What we offer – Ada Hosting");
     await expectAccessible(container);

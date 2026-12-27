@@ -132,6 +132,7 @@ With an [email relay](setup-and-settings.md#email-relay), people hear when somet
 | A backup failed, or there was none for a day | of your own projects and of Innkeeper; of customers' projects if these are many (three, or a quarter of them) | of theirs |
 | Backups are gone or damaged | of all projects | – |
 | A server or a service is down, a disk is full, an update failed | yes | – |
+| Somebody [reported](reports.md) something that is hosted here | yes | no: you decide first, and then they hear why |
 
 A customer's owners get these emails unless they turn them off. Members can turn them on. Guests get none. Everybody chooses under **Your account**.
 

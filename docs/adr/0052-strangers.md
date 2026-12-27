@@ -113,7 +113,7 @@ The program is some hundred instructions, needs no other software, and stays whe
 22. **Innkeeper finds whose it is** from the address. The staff get an email and a list, with the project, the customer, whether they are new, and earlier reports. False pages come first.
 23. **Each report ends with a decision**: suspended, dealt with otherwise, or nothing to do. Whoever reported gets it by email, with what they can do about it.
 24. **Suspending asks why**, in four kinds: broken into, against the law, against the terms, or something else. For the two in the middle, it asks for all that the law wants, and writes the customer a letter with it. That is there for the staff's own finds, too. Whoever reported is not named in it.
-25. **Two addresses**, for the authorities and for customers, with the languages, are entered with who sells, and stand on `/report`. For hosts in the USA, there is the name from the Copyright Office, and the words that the law there wants in such a report.
+25. **Two addresses**, for the authorities and for customers, with the languages, are entered on the page *Reports*, and stand on `/report`. (While building it: not with who sells, as hosts who have customers and sell nothing here need them, too. Without them, the page has the address of who sells.) For hosts in the USA, there is the name from the Copyright Office, and the words that the law there wants in such a report.
 
 ### Leaving
 

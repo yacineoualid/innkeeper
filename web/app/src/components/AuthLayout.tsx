@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { CancelLink } from "./CancelLink.tsx";
 import { ControlPlaneStatus } from "./ControlPlaneStatus.tsx";
 import { Logo } from "./Logo.tsx";
+import { ReportLink } from "./ReportLink.tsx";
 import { ThemeToggle } from "./ThemeToggle.tsx";
 import { WithdrawLink } from "./WithdrawLink.tsx";
 
@@ -39,6 +40,7 @@ export function AuthLayout({
           <span className="flex flex-wrap items-center gap-x-6 gap-y-2">
             <CancelLink />
             <WithdrawLink />
+            <ReportLink />
           </span>
         </footer>
       )}
