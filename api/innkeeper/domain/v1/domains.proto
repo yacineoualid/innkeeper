@@ -20,6 +20,20 @@ service SoldDomainService {
   rpc RetrySoldDomain(RetrySoldDomainRequest) returns (RetrySoldDomainResponse) {
     option (innkeeper.options.v1.permission) = "sales.manage";
   }
+  // RenewSoldDomain has a domain renewed for a year at once, whether that is paid or not. That costs the
+  // host money, and nobody can take it back. FailedPrecondition if its contract ends, or if it is
+  // renewed already.
+  rpc RenewSoldDomain(RenewSoldDomainRequest) returns (RenewSoldDomainResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+  }
+  // SeenSoldDomain takes away what Innkeeper noticed of a domain: somebody has looked at it.
+  rpc SeenSoldDomain(SeenSoldDomainRequest) returns (SeenSoldDomainResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+  }
+  // SaveDomainRenewal says what happens to domains that nobody has paid when they have to be renewed.
+  rpc SaveDomainRenewal(SaveDomainRenewalRequest) returns (SaveDomainRenewalResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+  }
   // GiveUpSoldDomain ends the order of a domain that is not registered. The money for it goes back, and
   // the customer hears of it. FailedPrecondition if it is registered, or could be.
   rpc GiveUpSoldDomain(GiveUpSoldDomainRequest) returns (GiveUpSoldDomainResponse) {
@@ -53,6 +67,32 @@ enum DomainKey {
   DOMAIN_KEY_LEAVING = 4;
 }
 
+// DomainRenewal is whether a domain is renewed for the next year.
+enum DomainRenewal {
+  // It is not registered, or the registrar does not say until when.
+  DOMAIN_RENEWAL_UNSPECIFIED = 0;
+  // Its contract goes on. It is renewed once the next year is paid.
+  DOMAIN_RENEWAL_RENEWS = 1;
+  // The bill for the next year is there, and not paid. It is renewed all the same at the end.
+  DOMAIN_RENEWAL_TRUSTED = 2;
+  // The next year is not paid, and so it is not renewed: the customer owes something else, too, or the
+  // host does not want that.
+  DOMAIN_RENEWAL_UNPAID = 3;
+  // Its contract has ended, or ends before the next year.
+  DOMAIN_RENEWAL_ENDS = 4;
+}
+
+// DomainNotice is something that Innkeeper noticed at the registrar, and did not do itself.
+enum DomainNotice {
+  DOMAIN_NOTICE_UNSPECIFIED = 0;
+  // It lasts longer than before: somebody renewed it there.
+  DOMAIN_NOTICE_RENEWED = 1;
+  // It lasts shorter than before.
+  DOMAIN_NOTICE_SHORTER = 2;
+  // The registrar renews it by itself, whoever pays.
+  DOMAIN_NOTICE_RENEWS_ITSELF = 3;
+}
+
 // SoldDomain is one that a customer has, or ordered.
 message SoldDomain {
   string id = 1;
@@ -80,6 +120,11 @@ message SoldDomain {
   // they did, or need not.
   google.protobuf.Timestamp proof_by = 17;
   string holder_email = 18;
+  DomainRenewal renewal = 19;
+  // The bill for it that is not paid. Empty for none.
+  string bill_id = 20;
+  string bill_number = 21;
+  DomainNotice notice = 22;
 }
 
 message ListSoldDomainsRequest {}
@@ -87,6 +132,8 @@ message ListSoldDomainsRequest {}
 message ListSoldDomainsResponse {
   // Up to 1,000.
   repeated SoldDomain domains = 1;
+  // Domains that nobody has paid are renewed all the same, for customers who owe nothing else.
+  bool renew_unpaid = 2;
 }
 
 message RetrySoldDomainRequest {
@@ -94,6 +141,24 @@ message RetrySoldDomainRequest {
 }
 
 message RetrySoldDomainResponse {}
+
+message RenewSoldDomainRequest {
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+}
+
+message RenewSoldDomainResponse {}
+
+message SeenSoldDomainRequest {
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+}
+
+message SeenSoldDomainResponse {}
+
+message SaveDomainRenewalRequest {
+  bool renew_unpaid = 1;
+}
+
+message SaveDomainRenewalResponse {}
 
 message GiveUpSoldDomainRequest {
   string id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];

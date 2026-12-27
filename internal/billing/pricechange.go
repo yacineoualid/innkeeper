@@ -333,6 +333,15 @@ func (s *Service) SaveReminders(ctx context.Context, req *billingv1.SaveReminder
 	return &billingv1.SaveRemindersResponse{}, nil
 }
 
+// remindsOf is how many days before a period begins its customer is reminded of that: as many as the
+// host has chosen, and before the bill comes. The law of some places wants no more than 45.
+func (h having) remindsOf(r db.LivingSubscriptionsRow, first time.Time) int {
+	if earlier := earlierBy(r, first, h.set.lead); earlier > 0 {
+		return max(h.set.remindDays, h.set.lead+earlier+domainRemind)
+	}
+	return h.set.remindDays
+}
+
 // remind writes to a customer about what renews soon after a long time, and to consumers
 // twice a year about the rest.
 func (s *Service) remind(ctx context.Context, customer uuid.UUID) error {
@@ -367,7 +376,7 @@ func (s *Service) remind(ctx context.Context, customer uuid.UUID) error {
 				short, late = append(short, r), late || h.now.Sub(last) > remindAgain
 				continue
 			}
-			if h.set.remindDays == 0 || next.After(h.today.AddDate(0, 0, h.set.remindDays)) || sub.RemindedFor != nil && !sub.RemindedFor.Before(next) {
+			if h.set.remindDays == 0 || next.After(h.today.AddDate(0, 0, h.remindsOf(r, next))) || sub.RemindedFor != nil && !sub.RemindedFor.Before(next) {
 				continue
 			}
 			one := about

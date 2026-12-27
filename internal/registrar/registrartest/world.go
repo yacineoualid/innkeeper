@@ -158,10 +158,11 @@ func (w *World) Calls(what string) int { w.mu.Lock(); defer w.mu.Unlock(); retur
 var calledFor = map[string][]string{
 	"check": {"POST /v1/domains/check", "LOOKUP"}, "register": {"POST /v1/domains", "SW_REGISTER"}, "look": {"GET /v1/domains", "GET"},
 	"remind": {"POST /v1/customers/verifications/emails/restart", "SEND_REGISTRANT_VERIFICATION_EMAIL"},
+	"renew":  {"POST /v1/domains/{id}/renew", "RENEW"},
 }
 
-// Asked is how often either registrar was asked for something: "check", "register", "look" or
-// "remind". Some take more than one call for it.
+// Asked is how often either registrar was asked for something: "check", "register", "look",
+// "remind" or "renew". Some take more than one call for it.
 func (w *World) Asked(what string) (n int) {
 	all := calledFor[what]
 	if len(all) == 0 {

@@ -27,9 +27,12 @@ ON CONFLICT (seller_id) DO UPDATE SET copied_at = @copied_at::timestamptz;
 
 -- name: CustomersToBill :many
 -- Those who have something whose next period begins on a day or before it, or that was never
--- billed, the longest waiting first.
-SELECT s.customer_id FROM subscriptions s
-WHERE s.ended_at IS NULL AND s.billed_to IS NOT NULL AND (s.fresh OR s.billed_to < @before::date) AND (s.ends_on IS NULL OR s.billed_to < s.ends_on)
+-- billed, the longest waiting first. A domain is billed by the day of its registrar, as long as
+-- that is about the one on which its next period begins (see aheadOf).
+SELECT s.customer_id FROM subscriptions s LEFT JOIN domains d ON d.subscription_id = s.id
+WHERE s.ended_at IS NULL AND s.billed_to IS NOT NULL AND (s.ends_on IS NULL OR s.billed_to < s.ends_on)
+    AND (s.fresh OR s.billed_to < @before::date
+        OR (d.ends_at AT TIME ZONE 'UTC')::date <= @domains_before::date AND s.billed_to < (d.ends_at AT TIME ZONE 'UTC')::date + 60)
     AND EXISTS (SELECT 1 FROM product_prices c WHERE c.id = s.price_id AND (c.period <> 'once' OR s.fresh))
 GROUP BY s.customer_id ORDER BY min(s.billed_to), s.customer_id;
 
@@ -39,6 +42,8 @@ SELECT sqlc.embed(s), (CASE WHEN d.name IS NULL THEN p.name ELSE 'Domain ' || d.
     coalesce(a.name, '')::text AS project_name, a.id AS project_id, a.subscription_id AS hosting_id,
     -- Another price that they agreed to, or were told of, for periods from a day on.
     r.starts_on AS rise_on, n.amount AS rise_amount, n.tax_included AS rise_tax_included,
+    -- By when the registrar of a domain has to know that it goes on.
+    d.ends_at AS domain_ends,
     -- Its project is suspended because a bill is not paid, or for a warning of a bank.
     EXISTS (SELECT 1 FROM suspensions u WHERE u.account_id = a.id AND u.kind IN ('unpaid', 'fraud'))::boolean AS unpaid,
     -- What they pay less.

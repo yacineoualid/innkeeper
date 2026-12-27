@@ -5,6 +5,7 @@ package billing
 import (
 	"context"
 	"errors"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -93,8 +94,9 @@ func (s *Service) SendUnmade(ctx context.Context, id uuid.UUID) error {
 
 // EndMoved ends the contract of a domain that has moved to another registrar (ADR-0053, decision 29).
 // The rest of its year moves along with it, so nothing of that comes back. What was billed for a year
-// that has not begun does. reason is what a credit note says, in the language of the bill.
-func (s *Service) EndMoved(ctx context.Context, tx pgx.Tx, q *db.Queries, customer, subscription uuid.UUID, reason func(language string) string) error {
+// that has not begun does, unless the domain was renewed for it already: that year moves along, too.
+// ends is until when it was registered, or nil if nobody knows. reason is what a credit note says, in the language of the bill.
+func (s *Service) EndMoved(ctx context.Context, tx pgx.Tx, q *db.Queries, customer, subscription uuid.UUID, ends *time.Time, reason func(language string) string) error {
 	org, err := lock(ctx, q, customer)
 	if err != nil {
 		return err
@@ -110,7 +112,14 @@ func (s *Service) EndMoved(ctx context.Context, tx pgx.Tx, q *db.Queries, custom
 	if err != nil {
 		return err
 	}
-	all, err := beyond(ctx, q, org.ID, []uuid.UUID{subscription}, h.today, true)
+	last := h.today
+	if ends != nil {
+		// In the last year for which it is registered, whether that began or not.
+		if in := day(*ends).AddDate(0, 0, -domainNear); in.After(last) {
+			last = in
+		}
+	}
+	all, err := beyond(ctx, q, org.ID, []uuid.UUID{subscription}, last, true)
 	if err != nil {
 		return err
 	}

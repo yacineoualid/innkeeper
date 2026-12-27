@@ -51,7 +51,7 @@ type Config struct {
 	// *billing.Service does all of it.
 	TakeBack   func(ctx context.Context, tx pgx.Tx, q *db.Queries, customer, subscription uuid.UUID, reason func(language string) string) (*billing.Unmade, error)
 	SendBack   func(ctx context.Context, id uuid.UUID) error
-	EndMoved   func(ctx context.Context, tx pgx.Tx, q *db.Queries, customer, subscription uuid.UUID, reason func(language string) string) error
+	EndMoved   func(ctx context.Context, tx pgx.Tx, q *db.Queries, customer, subscription uuid.UUID, ends *time.Time, reason func(language string) string) error
 	ToCustomer func(ctx context.Context, tx pgx.Tx, q *db.Queries, customer uuid.UUID, subject, text string) (bool, error)
 	LanguageOf func(ctx context.Context, q *db.Queries, customer uuid.UUID) (string, error)
 	// Tell has an email sent to those of the staff who do the billing.
@@ -86,6 +86,8 @@ type Service struct {
 	found answers
 	// woken has the domains looked at that were ordered.
 	woken chan struct{}
+	// compared is when Innkeeper looked last which domains have to be renewed.
+	compared time.Time
 }
 
 // client is a registrar's, with what it was made of: another secret makes another one.
@@ -145,6 +147,9 @@ func (s *Service) Run(ctx context.Context) {
 		}
 		if err := s.LookAtOldEndings(ctx); err != nil && ctx.Err() == nil {
 			s.log.WarnContext(ctx, "could not ask all registrars what they charge", "error", err)
+		}
+		if err := s.LookAtAll(ctx); err != nil && ctx.Err() == nil {
+			s.log.WarnContext(ctx, "could not look at all domains", "error", err)
 		}
 	}
 }

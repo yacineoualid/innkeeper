@@ -5,6 +5,8 @@ import { timestampFromMs } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError, createRouterTransport } from "@connectrpc/connect";
 import {
   DomainKey,
+  DomainNotice,
+  DomainRenewal,
   RegistrarKind,
   SoldDomainSchema,
   SoldDomainService,
@@ -34,10 +36,35 @@ const domain = (name: string, more: Fields = {}): Fields => ({
 
 function server(domains: Fields[], refuse?: ConnectError) {
   let all = domains;
-  const calls = { retried: [] as string[], given: [] as string[] };
+  let renewUnpaid = true;
+  const calls = {
+    retried: [] as string[],
+    given: [] as string[],
+    renewed: [] as string[],
+    seen: [] as string[],
+  };
   const transport = createRouterTransport(({ service }) => {
     service(SoldDomainService, {
-      listSoldDomains: () => ({ domains: all.map((d) => create(SoldDomainSchema, d)) }),
+      listSoldDomains: () => ({
+        domains: all.map((d) => create(SoldDomainSchema, d)),
+        renewUnpaid,
+      }),
+      saveDomainRenewal: (req) => {
+        if (refuse) throw refuse;
+        renewUnpaid = req.renewUnpaid;
+        return {};
+      },
+      renewSoldDomain: (req) => {
+        if (refuse) throw refuse;
+        calls.renewed.push(req.id);
+        all = all.map((d) => (d.id === req.id ? { ...d, renewal: DomainRenewal.RENEWS } : d));
+        return {};
+      },
+      seenSoldDomain: (req) => {
+        calls.seen.push(req.id);
+        all = all.map((d) => (d.id === req.id ? { ...d, notice: DomainNotice.UNSPECIFIED } : d));
+        return {};
+      },
       retrySoldDomain: (req) => {
         calls.retried.push(req.id);
         all = all.map((d) => (d.id === req.id ? { ...d, stuck: false, problem: "" } : d));
@@ -120,6 +147,91 @@ describe("the domains of customers", () => {
     renderWithApi(<SoldDomains canManage={false} />, server([waits]).transport);
     expect(await screen.findByText("tulips.de")).toBeVisible();
     expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("says what is not renewed, and has it renewed all the same", async () => {
+    const soon = timestampFromMs(Date.now() + 9 * 24 * 60 * 60 * 1000);
+    const bill = { billId: "i7", billNumber: "INV-7", endsAt: soon };
+    const s = server([
+      domain("trusted.com", { renewal: DomainRenewal.TRUSTED, ...bill }),
+      domain("unpaid.com", { renewal: DomainRenewal.UNPAID, ...bill }),
+      domain("unbilled.com", { renewal: DomainRenewal.UNPAID, endsAt: soon }),
+      domain("far.com", {
+        renewal: DomainRenewal.UNPAID,
+        ...bill,
+        endsAt: timestampFromMs(Date.now() + 90 * 24 * 60 * 60 * 1000),
+      }),
+      domain("over.com", { renewal: DomainRenewal.ENDS, endsAt: soon }),
+      domain("fine.com", { renewal: DomainRenewal.RENEWS, endsAt: soon }),
+    ]);
+    const { container } = renderWithApi(<SoldDomains canManage />, s.transport);
+    const item = async (name: string) =>
+      within((await screen.findByText(name)).closest("li") as HTMLElement);
+    const trusted = await item("trusted.com");
+    expect(
+      trusted.getByText(/It is renewed all the same, two days before it ends\./),
+    ).toBeVisible();
+    expect(trusted.getByRole("link", { name: "INV-7" })).toHaveAttribute(
+      "href",
+      "/console/bills/c1/i7",
+    );
+    expect((await item("unbilled.com")).getByText(/Nobody has billed its next year/)).toBeVisible();
+    expect((await item("over.com")).getByText(/^Its contract ends/)).toBeVisible();
+    expect(
+      screen.getAllByRole("button", { name: /^Renew it now…/ }).map((b) => b.ariaLabel),
+    ).toEqual([
+      "Renew it now…: trusted.com",
+      "Renew it now…: unpaid.com",
+      "Renew it now…: unbilled.com",
+    ]);
+    const unpaid = await item("unpaid.com");
+    expect(unpaid.getByText(/unless they pay, or you have it renewed/)).toBeVisible();
+    await expectAccessible(container);
+    fireEvent.click(unpaid.getByRole("button", { name: /^Renew it now…/ }));
+    expect(
+      unpaid.getByText(/You pay Openprovider for that, and nobody can take it back/),
+    ).toBeVisible();
+    expect(s.calls.renewed).toHaveLength(0);
+    fireEvent.click(unpaid.getByRole("button", { name: "Renew unpaid.com" }));
+    await waitFor(() => expect(unpaid.queryByRole("button")).toBeNull());
+    expect(s.calls.renewed).toEqual(["unpaid.com"]);
+  });
+
+  it("shows what was noticed at the registrar until somebody has seen it", async () => {
+    const s = server([
+      domain("a.com", { notice: DomainNotice.RENEWED }),
+      domain("b.com", { notice: DomainNotice.RENEWS_ITSELF }),
+      domain("c.com", { stuck: true, problem: "there is not enough money" }),
+    ]);
+    renderWithApi(<SoldDomains canManage />, s.transport);
+    expect(await screen.findByText(/Somebody renewed it at your registrar/)).toBeVisible();
+    expect(screen.getByText(/Turn that off there/)).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: /^I have seen it/ }));
+    await waitFor(() => expect(screen.queryByText(/Somebody renewed it/)).toBeNull());
+    expect(s.calls.seen).toEqual(["a.com"]);
+    // One that is registered can go on, and is not given up.
+    expect(screen.queryByRole("button", { name: /^Give up/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Go on now: c.com" }));
+    await waitFor(() => expect(s.calls.retried).toEqual(["c.com"]));
+  });
+
+  it("asks what happens to those that nobody paid", async () => {
+    const one = renderWithApi(<SoldDomains canManage />, server([domain("a.com")]).transport);
+    const box = await screen.findByRole("checkbox", { name: /^Renew a domain also if/ });
+    expect(box).toBeChecked();
+    fireEvent.click(box);
+    await waitFor(() => expect(box).not.toBeChecked());
+    one.unmount();
+    const two = renderWithApi(
+      <SoldDomains canManage />,
+      server([domain("a.com")], new ConnectError("nothing is sold here", Code.NotFound)).transport,
+    );
+    fireEvent.click(await screen.findByRole("checkbox"));
+    expect(await screen.findByText("Nothing is sold here.")).toBeVisible();
+    expect(screen.getByRole("checkbox")).toBeChecked();
+    two.unmount();
+    renderWithApi(<SoldDomains canManage={false} />, server([domain("a.com")]).transport);
+    expect(await screen.findByRole("checkbox")).toBeDisabled();
   });
 
   it("finds one among many, and shows some at first", async () => {

@@ -86,13 +86,17 @@ func (s *Service) registrarOf(r db.Registrar) (registrar.Registrar, error) {
 	return c, nil
 }
 
-func registrarMessage(r db.Registrar) *domainv1.Registrar {
+func registrarMessage(r db.Registrar, soon need) *domainv1.Registrar {
 	m := &domainv1.Registrar{
 		Id: r.ID.String(), Kind: kindMessage(r.Kind), AccountId: r.AccountID, AccountName: r.AccountName, Trial: r.Trial, Username: r.Username, Balance: form.Message(r.Balance, r.Currency),
 		ConnectedAt: timestamppb.New(r.ConnectedAt), CheckedAt: timestamppb.New(r.CheckedAt), Problem: r.Problem,
 	}
 	if r.ProblemSince != nil {
 		m.ProblemSince = timestamppb.New(*r.ProblemSince)
+	}
+	m.Renews = uint32(soon.domains) //nolint:gosec // counted
+	if soon.sum != nil {
+		m.RenewsFor = form.Message(soon.sum.Units(), soon.sum.Currency())
 	}
 	return m
 }
@@ -103,9 +107,13 @@ func (s *Service) ListRegistrars(ctx context.Context, _ *domainv1.ListRegistrars
 	if err != nil {
 		return nil, s.fail(ctx, "list the registrars", err)
 	}
+	soon, err := s.renewsSoon(ctx, s.store.Queries())
+	if err != nil {
+		return nil, s.fail(ctx, "add up what has to be renewed", err)
+	}
 	out := &domainv1.ListRegistrarsResponse{}
 	for _, r := range all {
-		out.Registrars = append(out.Registrars, registrarMessage(r))
+		out.Registrars = append(out.Registrars, registrarMessage(r, soon[r.ID]))
 	}
 	return out, nil
 }
@@ -231,7 +239,11 @@ func (s *Service) ConnectRegistrar(ctx context.Context, req *domainv1.ConnectReg
 	if err != nil {
 		return nil, s.fail(ctx, "read the registrar", err)
 	}
-	return &domainv1.ConnectRegistrarResponse{Registrar: registrarMessage(r)}, nil
+	soon, err := s.renewsSoon(ctx, s.store.Queries())
+	if err != nil {
+		return nil, s.fail(ctx, "add up what has to be renewed", err)
+	}
+	return &domainv1.ConnectRegistrarResponse{Registrar: registrarMessage(r, soon[r.ID])}, nil
 }
 
 func (s *Service) registrarByID(ctx context.Context, q *db.Queries, id string) (db.Registrar, error) {
@@ -259,7 +271,11 @@ func (s *Service) CheckRegistrar(ctx context.Context, req *domainv1.CheckRegistr
 	if r, err = s.registrarByID(ctx, s.store.Queries(), req.GetId()); err != nil {
 		return nil, s.fail(ctx, "read the registrar", err)
 	}
-	return &domainv1.CheckRegistrarResponse{Registrar: registrarMessage(r)}, nil
+	soon, err := s.renewsSoon(ctx, s.store.Queries())
+	if err != nil {
+		return nil, s.fail(ctx, "add up what has to be renewed", err)
+	}
+	return &domainv1.CheckRegistrarResponse{Registrar: registrarMessage(r, soon[r.ID])}, nil
 }
 
 // CheckRegistrars looks at all accounts, and notes what it sees.

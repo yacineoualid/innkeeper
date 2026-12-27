@@ -321,7 +321,7 @@ func (s *Service) creditNote(ctx context.Context, tx pgx.Tx, q *db.Queries, cust
 			home.tax = round(new(big.Rat).SetFrac(new(big.Int).Mul(big.NewInt(i.HomeTax), big.NewInt(t.ours().Units())), big.NewInt(all)))
 		}
 	}
-	n, err := issue(ctx, q, made.ID, kindCreditNote, deal, parties, home, nil, now)
+	n, err := issue(ctx, q, made.ID, kindCreditNote, deal, parties, home, paidBy{}, now)
 	if err != nil {
 		return n, "", err
 	}

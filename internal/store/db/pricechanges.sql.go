@@ -48,23 +48,32 @@ func (q *Queries) ApplyPriceOffer(ctx context.Context, subscriptionID uuid.UUID)
 }
 
 const customersToRemind = `-- name: CustomersToRemind :many
-SELECT DISTINCT s.customer_id FROM subscriptions s JOIN product_prices c ON c.id = s.price_id
+SELECT DISTINCT s.customer_id FROM subscriptions s JOIN product_prices c ON c.id = s.price_id LEFT JOIN domains d ON d.subscription_id = s.id
 WHERE s.ended_at IS NULL AND s.ends_on IS NULL AND s.billed_to IS NOT NULL AND NOT s.fresh AND (
-    c.period NOT IN ('once', 'month', 'quarter') AND s.billed_to < $1::date AND (s.reminded_for IS NULL OR s.reminded_for <= s.billed_to)
-    OR c.period IN ('month', 'quarter') AND $2::boolean AND coalesce(s.reminded_at, s.contract_since, s.started_at) < $3::timestamptz)
+    c.period NOT IN ('once', 'month', 'quarter') AND (s.billed_to < $1::date
+            OR (d.ends_at AT TIME ZONE 'UTC')::date <= $2::date AND s.billed_to < (d.ends_at AT TIME ZONE 'UTC')::date + 60)
+        AND (s.reminded_for IS NULL OR s.reminded_for <= s.billed_to)
+    OR c.period IN ('month', 'quarter') AND $3::boolean AND coalesce(s.reminded_at, s.contract_since, s.started_at) < $4::timestamptz)
 ORDER BY s.customer_id
 `
 
 type CustomersToRemindParams struct {
-	Soon    time.Time
-	Short   bool
-	LongAgo time.Time
+	Soon        time.Time
+	DomainsSoon time.Time
+	Short       bool
+	LongAgo     time.Time
 }
 
 // Those with something long that renews soon, and those of whose shorter things nobody
-// reminded them for half a year.
+// reminded them for half a year. A domain is billed by the day of its registrar,
+// and its customer hears of it before that.
 func (q *Queries) CustomersToRemind(ctx context.Context, arg CustomersToRemindParams) ([]uuid.UUID, error) {
-	rows, err := q.db.Query(ctx, customersToRemind, arg.Soon, arg.Short, arg.LongAgo)
+	rows, err := q.db.Query(ctx, customersToRemind,
+		arg.Soon,
+		arg.DomainsSoon,
+		arg.Short,
+		arg.LongAgo,
+	)
 	if err != nil {
 		return nil, err
 	}

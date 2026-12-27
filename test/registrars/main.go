@@ -10,6 +10,7 @@
 //
 //	curl -d name=taken.com -d code=secret http://127.0.0.1:12121/made-up/elsewhere  # somebody has it
 //	curl -d days=400 http://127.0.0.1:12121/made-up/pass                             # time goes by
+//	curl -d name=example.com -d days=9 http://127.0.0.1:12121/made-up/ends           # it ends then
 //	curl -d cents=100 http://127.0.0.1:12121/made-up/balance                         # so much money is left
 //	curl -d name=example.com http://127.0.0.1:12121/made-up/leave                    # it moved to another registrar
 //	curl -d name=example.com http://127.0.0.1:12121/made-up/proven                   # its holder confirmed the address
@@ -58,6 +59,15 @@ func main() {
 	one.HandleFunc("POST /made-up/pass", func(w http.ResponseWriter, r *http.Request) {
 		if days, ok := number(w, r, "days"); ok {
 			world.Pass(time.Duration(days) * 24 * time.Hour)
+		}
+	})
+	one.HandleFunc("POST /made-up/ends", func(w http.ResponseWriter, r *http.Request) {
+		if days, ok := number(w, r, "days"); ok {
+			world.Set(func(w *registrartest.World) {
+				if d := w.Have(r.FormValue("name")); d != nil {
+					d.Ends = time.Now().UTC().Truncate(time.Second).AddDate(0, 0, int(days))
+				}
+			})
 		}
 	})
 	one.HandleFunc("POST /made-up/balance", func(w http.ResponseWriter, r *http.Request) {

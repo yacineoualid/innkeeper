@@ -119,6 +119,13 @@ message OwnDomain {
   google.protobuf.Timestamp stays_until = 19;
   // When it moved away.
   google.protobuf.Timestamp left_at = 20;
+  // Whether it is renewed for the next year.
+  DomainRenewal renewal = 21;
+  // The last day of its contract, if that ends. The domain stays registered until ends_at.
+  google.protobuf.Timestamp contract_ends_on = 22;
+  // The bill for the next year that is not paid, and by when it has to be. Empty for none.
+  string bill_id = 23;
+  google.protobuf.Timestamp pay_by = 24;
 }
 
 message ListOwnDomainsRequest {

@@ -35,9 +35,18 @@ const (
 	// again.
 	calm = 5 * time.Minute
 	// showDays is how far the staff see ahead.
-	showDays   = 30
-	showBills  = 100
-	mostLead   = 60
+	showDays  = 30
+	showBills = 100
+	mostLead  = 60
+	// A domain is billed domainAhead days before the day by which its registrar has to know that it
+	// goes on, and is to be paid domainPaid days before it (ADR-0053, decision 24): a transfer needs
+	// some days, and so does whoever forgot it. domainNear is how far that day and the one on which
+	// a period begins can be from each other at most; with more, it is that of another year.
+	domainAhead, domainPaid, domainNear = 30, 10, 60
+	// domainRemind is how many days before such a bill at least its customer is reminded.
+	domainRemind = 7
+	// leastDue is how many days somebody has at least to pay a bill that comes late.
+	leastDue   = 7
 	mostBehind = 40 // periods of one subscription on one bill
 )
 
@@ -54,6 +63,8 @@ type item struct {
 	line Line
 	// begins is the first day of what it is for, and billOn that on which it is billed.
 	begins, billOn time.Time
+	// payBy is by when it has to be paid, if that is not as with other bills.
+	payBy *time.Time
 }
 
 // after is until when something is billed once the items of it are.
@@ -123,6 +134,31 @@ func priceOn(r db.LivingSubscriptionsRow, first time.Time) db.ProductPrice {
 	return p
 }
 
+// renewBy is the day by which the registrar of a domain has to know whether it goes on for a period
+// that begins on a day, or nil for what is no domain.
+func renewBy(r db.LivingSubscriptionsRow, first time.Time) *time.Time {
+	if r.DomainEnds == nil {
+		return nil
+	}
+	by := day(*r.DomainEnds)
+	for by.AddDate(0, 0, domainNear).Before(first) {
+		by = by.AddDate(1, 0, 0) // that year is billed already
+	}
+	if by.After(first) {
+		by = first // it was registered some days after it was ordered
+	}
+	return &by
+}
+
+// earlierBy is how many days sooner than other things something is billed.
+func earlierBy(r db.LivingSubscriptionsRow, first time.Time, lead int) int {
+	by := renewBy(r, first)
+	if by == nil {
+		return 0
+	}
+	return max(int(period.Days(*by, first))+domainAhead-lead, 0)
+}
+
 // comes works out what of all that one customer has begins on a day or before it, so many
 // days ahead of which it is billed.
 func comes(subs []db.LivingSubscriptionsRow, today, before time.Time, lead int, language string) ([]item, []after, error) {
@@ -144,11 +180,15 @@ func comes(subs []db.LivingSubscriptionsRow, today, before time.Time, lead int, 
 		}
 		first, anchor, began := sub.BilledTo.AddDate(0, 0, 1), int(sub.Anchor.Int16), len(items)
 		add := func(l Line) {
-			on := first.AddDate(0, 0, -lead)
-			if on.Before(today) || sub.Fresh {
-				on = today
+			i := item{sub: r, line: l, begins: first, billOn: first.AddDate(0, 0, -lead-earlierBy(r, first, lead))}
+			if i.billOn.Before(today) || sub.Fresh {
+				i.billOn = today
 			}
-			items = append(items, item{sub: r, line: l, begins: first, billOn: on})
+			if by := renewBy(r, first); by != nil && !sub.Fresh {
+				until := by.AddDate(0, 0, -domainPaid)
+				i.payBy = &until
+			}
+			items = append(items, i)
 		}
 		less, err := lessOf(r)
 		if err != nil {
@@ -186,7 +226,7 @@ func comes(subs []db.LivingSubscriptionsRow, today, before time.Time, lead int, 
 		if fresh && r.ProductPrice.Setup > 0 && sub.FollowsID == nil && (less.Kind != voucher.NoFee || less.Periods == 0) {
 			add(line(paper.Fee(language, describe(r)), amount(r.ProductPrice.Setup, r.ProductPrice.Currency)))
 		}
-		for n := 0; (fresh || !first.After(before)) && n < mostBehind; n++ {
+		for n := 0; (fresh || !first.AddDate(0, 0, -earlierBy(r, first, lead)).After(before)) && n < mostBehind; n++ {
 			if sub.EndsOn != nil && first.After(*sub.EndsOn) {
 				break
 			}
@@ -294,13 +334,16 @@ func (s *Service) bill(ctx context.Context, tx pgx.Tx, q *db.Queries, h having, 
 	}
 	// What costs nothing is on no bill.
 	var lines []Line
-	begins := items[0].begins
+	when := paidBy{notBefore: &items[0].begins}
 	for _, i := range items {
 		if !i.line.Price.IsZero() {
 			lines = append(lines, i.line)
 		}
-		if i.begins.Before(begins) {
-			begins = i.begins
+		if i.begins.Before(*when.notBefore) {
+			when.notBefore = &i.begins
+		}
+		if i.payBy != nil && (when.by == nil || i.payBy.Before(*when.by)) {
+			when.by = i.payBy
 		}
 	}
 	for _, e := range ends {
@@ -342,7 +385,7 @@ func (s *Service) bill(ctx context.Context, tx pgx.Tx, q *db.Queries, h having, 
 	if err := put(ctx, q, made.ID, t, nil); err != nil {
 		return id, "", err
 	}
-	i, hash, err := s.issueDraft(ctx, tx, q, h.org.ID, made.ID, &begins, by)
+	i, hash, err := s.issueDraft(ctx, tx, q, h.org.ID, made.ID, when, by)
 	if err != nil {
 		return id, "", err
 	}
@@ -403,13 +446,13 @@ func (s *Service) renewAll(ctx context.Context) error {
 		return err
 	}
 	if set.automatic {
-		bill, err := q.CustomersToBill(ctx, today.AddDate(0, 0, set.lead))
+		bill, err := q.CustomersToBill(ctx, db.CustomersToBillParams{Before: today.AddDate(0, 0, set.lead), DomainsBefore: today.AddDate(0, 0, domainAhead)})
 		if err != nil {
 			return err
 		}
 		customers = append(customers, bill...)
 	}
-	remind, err := q.CustomersToRemind(ctx, db.CustomersToRemindParams{Soon: today.AddDate(0, 0, set.remindDays), Short: set.remindShort, LongAgo: now.Add(-remindAgain)})
+	remind, err := q.CustomersToRemind(ctx, db.CustomersToRemindParams{Soon: today.AddDate(0, 0, set.remindDays), DomainsSoon: today.AddDate(0, 0, domainAhead+domainRemind), Short: set.remindShort, LongAgo: now.Add(-remindAgain)})
 	if err != nil {
 		return err
 	}

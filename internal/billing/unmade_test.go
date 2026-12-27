@@ -117,7 +117,7 @@ func TestEndMoved(t *testing.T) {
 	}
 	for range 2 { // the second time, nothing happens
 		h.ok("end it", h.st.TxPgx(h.ctx, func(tx pgx.Tx, q *db.Queries) error {
-			return h.s.EndMoved(h.ctx, tx, q, h.anna, uuid.MustParse(sub), func(language string) string { return "It moved (" + language + ")." })
+			return h.s.EndMoved(h.ctx, tx, q, h.anna, uuid.MustParse(sub), at(2028, 1, 4), func(language string) string { return "It moved (" + language + ")." })
 		}))
 	}
 	notes := h.credits(h.anna)
@@ -128,5 +128,26 @@ func TestEndMoved(t *testing.T) {
 	h.run()
 	if n := h.number(`SELECT count(*) FROM subscriptions WHERE ended_at IS NULL`); n != 0 || h.owes(h.anna) != 1690 {
 		t.Errorf("%d contracts go on, and they owe %d", n, h.owes(h.anna))
+	}
+}
+
+// TestEndMovedOnceRenewed: a year for which a domain was renewed moves along with it, although that has
+// not begun.
+func TestEndMovedOnceRenewed(t *testing.T) {
+	h := newHarness(t)
+	_, year := h.product("domain", ".com", "year", 1690, 0)
+	h.automatic(14)
+	sub := h.domain(h.anna, year, "tulips.com", ymd(2028, 1, 4))
+	h.run()
+	h.now = h.now.AddDate(0, 11, 5)
+	h.run()
+	if n := h.owes(h.anna); n != 2*1690 {
+		t.Fatalf("they owe %d", n)
+	}
+	h.ok("end it", h.st.TxPgx(h.ctx, func(tx pgx.Tx, q *db.Queries) error {
+		return h.s.EndMoved(h.ctx, tx, q, h.anna, uuid.MustParse(sub), at(2029, 1, 4), func(string) string { return "It moved." })
+	}))
+	if n := len(h.credits(h.anna)); n != 0 || h.owes(h.anna) != 2*1690 {
+		t.Errorf("there are %d credit notes, and they owe %d", n, h.owes(h.anna))
 	}
 }

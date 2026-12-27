@@ -3,6 +3,7 @@
 import { useQuery } from "@connectrpc/connect-query";
 import {
   AgainService,
+  DomainRenewal,
   HolderProof,
   type OwnDomain,
   OwnDomainService,
@@ -80,10 +81,14 @@ export function badgeOf(d: OwnDomain): { text: string; tone: Tone } {
       return { text: "Confirm the address", tone: "warning" };
     case d.nowhere:
       return { text: "Leads nowhere", tone: "warning" };
+    case d.renewal === DomainRenewal.UNPAID:
+      return { text: "Not paid", tone: "warning" };
     case !!d.to:
       return { text: "Being changed", tone: "info" };
     case !!d.codeReadAt:
       return { text: "Can move away", tone: "info" };
+    case d.renewal === DomainRenewal.ENDS:
+      return { text: "Ends", tone: "neutral" };
   }
   return { text: "Registered", tone: "success" };
 }

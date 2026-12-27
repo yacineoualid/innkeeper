@@ -17,6 +17,7 @@ From then on, what you give a customer is billed at once, with the fee at the be
 
 - **Periods are those of the calendar.** Who began on 5 March has a period until 4 April. Who began on 31 January has the next ones on 28 February and on 31 March. Days are those of [your time zone](bills.md#before-the-first-bill).
 - **A bill comes 14 days before a period begins**, or as many days as you choose, up to 60. It is to be paid by the first day of the period, or later if you give more time to pay.
+- **A [domain](selling-domains.md#each-year) is billed by a day of its own**: 30 days before its registrar has to know that it goes on, and it is to be paid 10 days before that.
 - **All that a customer has and that renews on the same day is on one bill.**
 - **An extra goes with its project.** It renews on the same day as the hosting. If somebody takes it later, its first period is shorter, and costs as much less.
 - **The bill goes out by email**, if there is a [mail relay](setup-and-settings.md), like one that you issue yourself.

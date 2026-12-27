@@ -48,7 +48,14 @@ var (
 // owned is a domain of a customer, for one of them.
 type owned struct {
 	db.DomainsOfCustomerRow
-	sold Sold
+	sold     Sold
+	contract contract
+}
+
+// contract is how it is with that of a domain, and what the host wants for those that nobody paid.
+type contract struct {
+	db.ContractsOfDomainsRow
+	unpaid bool
 }
 
 // own finds a domain of a customer.
@@ -73,6 +80,15 @@ func (s *Service) own(ctx context.Context, customer, id string) (owned, error) {
 	r, err := q.RegistrarOfDomain(ctx, out.Domain.RegistrarID)
 	_, ending := registrar.Cut(out.Domain.Name)
 	out.sold = Sold{Registrar: r, Ending: db.DomainEnding{Name: ending, Asks: out.Asks}}
+	if err != nil {
+		return out, err
+	}
+	contracts, _, err := s.contracts(ctx, q, which)
+	if err != nil {
+		return out, err
+	}
+	out.contract.ContractsOfDomainsRow = contracts[which]
+	out.contract.unpaid, err = q.RenewUnpaidDomains(ctx)
 	return out, err
 }
 
@@ -113,7 +129,7 @@ func (s *Service) refusedBy(ctx context.Context, doing string, err error) error 
 	return s.fail(ctx, doing, err)
 }
 
-func (s *Service) ownMessage(r db.DomainsOfCustomerRow) *domainv1.OwnDomain {
+func (s *Service) ownMessage(r db.DomainsOfCustomerRow, c contract) *domainv1.OwnDomain {
 	d, now := r.Domain, s.now()
 	m := &domainv1.OwnDomain{
 		Id: d.ID.String(), Name: d.Name, State: domainv1.OwnDomainState_OWN_DOMAIN_STATE_COMING, Leads: targetMessage(presentTarget(d), r.ProjectName),
@@ -128,6 +144,17 @@ func (s *Service) ownMessage(r db.DomainsOfCustomerRow) *domainv1.OwnDomain {
 	default:
 		m.Late = d.NextAt != nil && now.Sub(d.BeganAt) >= lateAfter
 		return m
+	}
+	if c.ID == d.ID {
+		m.Renewal, _ = decide(c.ContractsOfDomainsRow, c.unpaid, now)
+		switch {
+		case m.GetRenewal() == domainv1.DomainRenewal_DOMAIN_RENEWAL_ENDS:
+			if m.ContractEndsOn = moment(c.ContractEndsOn); c.ContractEndedAt != nil {
+				m.ContractEndsOn = moment(c.ContractEndedAt)
+			}
+		case c.BillID != uuid.Nil:
+			m.BillId, m.PayBy = c.BillID.String(), moment(c.DueOn)
+		}
 	}
 	m.Nowhere = r.Nowhere && d.ReadyAt != nil && d.LeadSince == nil
 	switch registrar.Proof(d.Proof) {
@@ -167,7 +194,7 @@ func (s *Service) again(ctx context.Context, d owned) (*domainv1.OwnDomain, erro
 	if err != nil {
 		return nil, s.fail(ctx, "read a domain", err)
 	}
-	return s.ownMessage(now.DomainsOfCustomerRow), nil
+	return s.ownMessage(now.DomainsOfCustomerRow, now.contract), nil
 }
 
 // ListOwnDomains implements the OwnDomainService.
@@ -176,13 +203,26 @@ func (s *Service) ListOwnDomains(ctx context.Context, req *domainv1.ListOwnDomai
 	if err != nil {
 		return nil, errNoDomain
 	}
-	rows, err := s.store.Queries().DomainsOfCustomer(ctx, db.DomainsOfCustomerParams{CustomerID: customer, Since: s.now().Add(-leftFor)})
+	q := s.store.Queries()
+	rows, err := q.DomainsOfCustomer(ctx, db.DomainsOfCustomerParams{CustomerID: customer, Since: s.now().Add(-leftFor)})
 	if err != nil {
 		return nil, s.fail(ctx, "list a customer's domains", err)
 	}
+	ids := make([]uuid.UUID, len(rows))
+	for i, r := range rows {
+		ids[i] = r.Domain.ID
+	}
+	contracts, _, err := s.contracts(ctx, q, ids...)
+	if err != nil {
+		return nil, s.fail(ctx, "read the contracts of domains", err)
+	}
+	unpaid, err := q.RenewUnpaidDomains(ctx)
+	if err != nil {
+		return nil, s.fail(ctx, "read what happens to domains that nobody paid", err)
+	}
 	out := &domainv1.ListOwnDomainsResponse{}
 	for _, r := range rows {
-		out.Domains = append(out.Domains, s.ownMessage(r))
+		out.Domains = append(out.Domains, s.ownMessage(r, contract{contracts[r.Domain.ID], unpaid}))
 	}
 	return out, nil
 }
@@ -213,7 +253,7 @@ func (s *Service) ReadOwnDomain(ctx context.Context, req *domainv1.ReadOwnDomain
 		return nil, s.fail(ctx, "read a holder", err)
 	}
 	return &domainv1.ReadOwnDomainResponse{
-		Domain: s.ownMessage(d.DomainsOfCustomerRow), Holder: holder, Asks: d.sold.Asks(), Agreement: AgreementText(language, d.Domain.Name, d.sold),
+		Domain: s.ownMessage(d.DomainsOfCustomerRow, d.contract), Holder: holder, Asks: d.sold.Asks(), Agreement: AgreementText(language, d.Domain.Name, d.sold),
 		Registrar: AgreementFor(d.sold.Registrar.Kind, d.sold.Ending.Name, language).Registrar, LeadsHere: here,
 	}, nil
 }

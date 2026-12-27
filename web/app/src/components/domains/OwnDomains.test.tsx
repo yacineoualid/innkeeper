@@ -8,6 +8,7 @@ import {
   type ChangeOwnHolderRequest,
   DomainKey,
   DomainQuestion,
+  DomainRenewal,
   HolderProof,
   HostingService,
   type LeadOwnDomainRequest,
@@ -155,6 +156,8 @@ describe("the list of domains", () => {
         leads: { nameServers: ["ns1.x.example", "ns2.x.example"] },
         codeReadAt: on(2027, 3, 1),
       },
+      { ...tulips, id: "d8", name: "g.com", renewal: DomainRenewal.UNPAID },
+      { ...tulips, id: "d9", name: "h.com", renewal: DomainRenewal.ENDS },
       {
         id: "d7",
         name: "f.com",
@@ -173,6 +176,8 @@ describe("the list of domains", () => {
       "c.comLeads nowhereUntil January 4, 2028.",
       "d.comBeing changedUntil January 4, 2028, leads to the project bakery.",
       "e.comCan move awayUntil January 4, 2028, leads to ns1.x.example, ns2.x.example.",
+      "g.comNot paidUntil January 4, 2028, leads to the project bakery.",
+      "h.comEndsUntil January 4, 2028, leads to the project bakery.",
       "f.comMoved awaySince February 3, 2027.",
     ]);
     expect(screen.getByRole("link", { name: "tulips.com" })).toHaveAttribute(
@@ -215,6 +220,33 @@ describe("a domain", () => {
     expect(screen.getByText("Germany")).toBeVisible();
     expect(screen.queryByRole("button")).toBeNull();
     await expectAccessible(container);
+  });
+
+  it("says whether it is renewed, and until when to pay", async () => {
+    const of = async (more: Fields, title: string | RegExp) => {
+      const view = show(server({ ...tulips, ...more } as Fields));
+      const at = await screen.findByText(title);
+      const text = at.parentElement?.textContent ?? "";
+      const links = screen.getAllByRole("link").map((l) => l.getAttribute("href"));
+      view.unmount();
+      return { text, links };
+    };
+    const fine = await of({ renewal: DomainRenewal.RENEWS }, /^It renews by itself each year/);
+    expect(fine.links).toContain("/panel/products");
+    const bill = { billId: "i7", payBy: on(2027, 12, 25) };
+    const title = "Its next year is not paid yet: please do that by December 25, 2027";
+    const trusted = await of({ renewal: DomainRenewal.TRUSTED, ...bill }, title);
+    expect(trusted.links).toContain("/panel/bills/c1/i7");
+    expect(trusted.text).not.toContain("runs out");
+    const unpaid = await of({ renewal: DomainRenewal.UNPAID, ...bill }, title);
+    expect(unpaid.text).toContain("Otherwise it runs out on January 4, 2028.");
+    const out = "It is not renewed, and runs out on January 4, 2028";
+    const later = timestampFromMs(Date.now() + 864e5);
+    const ends = await of({ renewal: DomainRenewal.ENDS, contractEndsOn: later }, out);
+    expect(ends.text).toMatch(/Its contract ends on .* let it go on under What you have/);
+    const over = await of({ renewal: DomainRenewal.ENDS, contractEndsOn: on(2026, 1, 3) }, out);
+    expect(over.text).toContain("Its contract has ended on January 3, 2026.");
+    expect(over.text).toContain("ask us, or move it to another provider before.");
   });
 
   it("leads to name servers elsewhere, and back", async () => {
