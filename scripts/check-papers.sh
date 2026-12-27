@@ -16,7 +16,11 @@ mkdir -p "$folder/papers"
 jar=$folder/mustang-$version.jar
 
 if [ ! -f "$jar" ]; then
-  curl -fsSL --retry 3 -o "$jar.part" "https://repo1.maven.org/maven2/org/mustangproject/Mustang-CLI/$version/Mustang-CLI-$version.jar"
+  # Maven Central refuses machines that share an address with too many others, such as those of
+  # GitHub. Its mirror has the same files, and the checksum says so.
+  for from in https://repo1.maven.org/maven2 https://maven-central.storage-download.googleapis.com/maven2; do
+    curl -fsSL --retry 2 -o "$jar.part" "$from/org/mustangproject/Mustang-CLI/$version/Mustang-CLI-$version.jar" && break
+  done
   echo "$sum  $jar.part" | sha256sum --check --quiet
   mv "$jar.part" "$jar"
 fi
