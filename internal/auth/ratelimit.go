@@ -17,6 +17,13 @@ const (
 	DefaultPublicBurst  = 30
 	DefaultPublicRefill = 2 * time.Second
 
+	// Defaults for anonymous calls to the shop, which counts on its own (ADR-0051): 120 at once,
+	// and 2 every second after that. An order takes about 20, most of them to see how it goes on,
+	// and several people may order behind one address. Whoever has just ordered then makes an
+	// account, and must not find that they have called too often.
+	DefaultShopBurst  = 120
+	DefaultShopRefill = 500 * time.Millisecond
+
 	// Defaults for each person who is not on the staff: 200 calls at once, and
 	// 20 every second after that. A page of the panel makes about ten calls
 	// when it opens, and one every few seconds while it is open.

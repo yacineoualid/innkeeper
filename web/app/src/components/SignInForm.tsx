@@ -11,7 +11,16 @@ import { errorMessage } from "../lib/errors.ts";
 import { getPasskey, passkeysSupported } from "../lib/webauthn.ts";
 
 /** Signs in with a passkey, then calls onSignedIn. */
-export function SignInForm({ onSignedIn }: { onSignedIn: () => void }) {
+export function SignInForm({
+  onSignedIn,
+  label = "Sign in with a passkey",
+  lost = "Lost your passkeys?",
+}: {
+  onSignedIn: () => void;
+  /** For a page in another language. */
+  label?: string;
+  lost?: string;
+}) {
   const transport = useTransport();
   const setup = useQuery(SetupService.method.getSetupState);
   const [busy, setBusy] = useState(false);
@@ -56,13 +65,13 @@ export function SignInForm({ onSignedIn }: { onSignedIn: () => void }) {
       {error && <Notice tone="danger">{error}</Notice>}
       <PrimaryButton busy={busy} disabled={!supported}>
         {!busy && <KeyRound aria-hidden size={16} />}
-        Sign in with a passkey
+        {label}
       </PrimaryButton>
       <Link
         to="/recover"
         className="self-center text-sm text-fg-muted underline underline-offset-4 hover:text-fg"
       >
-        Lost your passkeys?
+        {lost}
       </Link>
     </form>
   );

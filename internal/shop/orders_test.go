@@ -27,6 +27,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/billing"
 	"github.com/yacineoualid/innkeeper/internal/customers"
 	"github.com/yacineoualid/innkeeper/internal/hosting/suspend"
+	"github.com/yacineoualid/innkeeper/internal/identity"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
 	"github.com/yacineoualid/innkeeper/internal/mailer"
 	"github.com/yacineoualid/innkeeper/internal/pay"
@@ -110,7 +111,7 @@ func newShop(t *testing.T) *openShop {
 		},
 		Ordered: func(ctx context.Context, p pay.Payment) (bool, error) { return h.s.Ordered(ctx, p) },
 	}, log)
-	people := customers.New(h.st, customers.Config{Now: clock, Events: publisher(publish), Access: access.New(h.st, nil), InvitationURL: func(string) string { return "" }, Emails: emails}, log)
+	people := customers.New(h.st, customers.Config{Now: clock, Events: publisher(publish), Access: access.New(h.st, nil), InvitationURL: identity.InvitationURL("https://panel.example.com"), Emails: emails}, log)
 	h.relay, h.place = true, true
 	h.s = New(h.st, Config{
 		Now: clock, PublicURL: "https://panel.example.com", Emails: h.s.cfg.Emails, HasPlace: h.s.cfg.HasPlace, Sales: h.sales, Billing: h.billing, Customers: people, Publish: publish, Send: send,

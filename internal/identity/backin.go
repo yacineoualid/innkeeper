@@ -92,7 +92,7 @@ func (s *Service) LetBackIn(b *BackIn) { s.backIn = b }
 
 // Subscribers returns the job that sends the emails.
 func (b *BackIn) Subscribers() []jobs.Subscriber {
-	return []jobs.Subscriber{{Name: "recovery", Types: []string{eventRecovery, eventRecovered}, Handle: b.deliver}}
+	return []jobs.Subscriber{{Name: "recovery", Types: []string{eventRecovery, eventRecovered, eventAddress, EventAddressChanged}, Handle: b.deliver}}
 }
 
 // Run looks up the addresses that people enter, until ctx ends.
@@ -112,14 +112,12 @@ func (b *BackIn) Run(ctx context.Context) {
 // lookUp has an email sent if an address is somebody's who can sign in.
 func (b *BackIn) lookUp(ctx context.Context, a asked) error {
 	err := b.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
-		u, err := q.GetUserByEmail(ctx, a.email)
-		if store.IsNotFound(err) || err == nil && u.DisabledAt != nil {
-			return nil
-		}
-		if err != nil {
+		// Whoever only said that the address is theirs comes last, and reads why it does not help.
+		all, err := q.PeopleWithEmail(ctx, a.email)
+		if err != nil || len(all) == 0 || all[0].DisabledAt != nil {
 			return err
 		}
-		return b.Ask(ctx, tx, q, u.ID, nil, a.from)
+		return b.Ask(ctx, tx, q, all[0].ID, nil, a.from)
 	})
 	if errors.Is(err, errTooManyRecoveries) {
 		return nil
@@ -136,6 +134,13 @@ func (b *BackIn) Ask(ctx context.Context, tx pgx.Tx, q *db.Queries, user uuid.UU
 	}
 	if err := q.LockUser(ctx, user); err != nil {
 		return err
+	}
+	if by != nil {
+		if u, err := q.GetUser(ctx, user); err != nil {
+			return err
+		} else if u.EmailConfirmedAt == nil {
+			return errNotTheirs
+		}
 	}
 	now := b.now()
 	n, err := q.CountRecoveryRequests(ctx, db.CountRecoveryRequestsParams{UserID: user, Since: now.Add(-time.Hour)})
@@ -181,6 +186,9 @@ func (b *BackIn) deliver(ctx context.Context, e jobs.Event) error {
 	if err != nil {
 		return jobs.GiveUp(err)
 	}
+	if e.Type == eventAddress || e.Type == EventAddressChanged {
+		return b.addressEmail(ctx, e, id)
+	}
 	if e.Type == eventRecovered {
 		u, err := b.store.Queries().GetUser(ctx, id)
 		if store.IsNotFound(err) {
@@ -213,6 +221,9 @@ func (b *BackIn) wayBack(ctx context.Context, q *db.Queries, r db.GetRecoveryReq
 		"If this was not you, ignore this email: nothing happens.\n"
 	if r.AskedByName != nil {
 		who = PlainName(r.AskedByName) + " sends you a way back into your account at " + b.url + ", because your passkeys are lost."
+	}
+	if r.EmailConfirmedAt == nil {
+		return who + "\n\nNobody has shown yet that this address belongs to the account, so it does not open it. Write to your host, who can let you back in.\n\n" + ignore, nil
 	}
 	staff, err := q.IsStaff(ctx, r.UserID)
 	if err != nil {

@@ -984,9 +984,11 @@ type Person struct {
 	LastActiveAt *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=last_active_at,json=lastActiveAt,proto3" json:"last_active_at,omitempty"`
 	// The SSH keys that they added to the projects in question, which work on
 	// after they go. Only for those who manage people.
-	SshKeys       []*AddedKey `protobuf:"bytes,5,rep,name=ssh_keys,json=sshKeys,proto3" json:"ssh_keys,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	SshKeys []*AddedKey `protobuf:"bytes,5,rep,name=ssh_keys,json=sshKeys,proto3" json:"ssh_keys,omitempty"`
+	// Whether they have shown that the email address is theirs. Until then, no link goes there.
+	EmailConfirmed bool `protobuf:"varint,6,opt,name=email_confirmed,json=emailConfirmed,proto3" json:"email_confirmed,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *Person) Reset() {
@@ -1052,6 +1054,13 @@ func (x *Person) GetSshKeys() []*AddedKey {
 		return x.SshKeys
 	}
 	return nil
+}
+
+func (x *Person) GetEmailConfirmed() bool {
+	if x != nil {
+		return x.EmailConfirmed
+	}
+	return false
 }
 
 // AddedKey is an SSH key that somebody added to a project.
@@ -2124,13 +2133,14 @@ const file_innkeeper_customer_v1_customer_proto_rawDesc = "" +
 	"PersonRole\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12 \n" +
-	"\vdescription\x18\x03 \x01(\tR\vdescription\"\x84\x02\n" +
+	"\vdescription\x18\x03 \x01(\tR\vdescription\"\xad\x02\n" +
 	"\x06Person\x12/\n" +
 	"\x04user\x18\x01 \x01(\v2\x1b.innkeeper.identity.v1.UserR\x04user\x12\x12\n" +
 	"\x04role\x18\x02 \x01(\tR\x04role\x127\n" +
 	"\tjoined_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\bjoinedAt\x12@\n" +
 	"\x0elast_active_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\flastActiveAt\x12:\n" +
-	"\bssh_keys\x18\x05 \x03(\v2\x1f.innkeeper.customer.v1.AddedKeyR\asshKeys\"g\n" +
+	"\bssh_keys\x18\x05 \x03(\v2\x1f.innkeeper.customer.v1.AddedKeyR\asshKeys\x12'\n" +
+	"\x0femail_confirmed\x18\x06 \x01(\bR\x0eemailConfirmed\"g\n" +
 	"\bAddedKey\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1d\n" +

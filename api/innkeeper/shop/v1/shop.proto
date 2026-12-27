@@ -44,6 +44,11 @@ service ShopService {
   rpc FinishOrder(FinishOrderRequest) returns (FinishOrderResponse) {
     option (innkeeper.options.v1.access) = ACCESS_PUBLIC;
   }
+  // OpenAccount returns a link with which whoever ordered makes their account, without waiting for
+  // the email. It is there for a day after an order was accepted, until somebody uses it.
+  rpc OpenAccount(OpenAccountRequest) returns (OpenAccountResponse) {
+    option (innkeeper.options.v1.access) = ACCESS_PUBLIC;
+  }
   // ReadOrder returns how an order goes on. NotFound if there is none at this address.
   rpc ReadOrder(ReadOrderRequest) returns (ReadOrderResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
@@ -271,6 +276,25 @@ message PlacedOrder {
   innkeeper.billing.v1.PayCode code = 14;
   // What is made for them. Unset if nothing is.
   OrderedSite site = 15;
+  OrderAccount account = 16;
+}
+
+// OrderAccount is how it is with the account of whoever ordered.
+enum OrderAccount {
+  // There is nothing to do on the page: the link is in the email.
+  ORDER_ACCOUNT_UNSPECIFIED = 0;
+  // OpenAccount leads to it.
+  ORDER_ACCOUNT_OFFERED = 1;
+  ORDER_ACCOUNT_THERE = 2;
+}
+
+message OpenAccountRequest {
+  // Of the order.
+  string token = 1;
+}
+
+message OpenAccountResponse {
+  string url = 1;
 }
 
 // SiteStep is how far a site is.

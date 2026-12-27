@@ -48,6 +48,42 @@ service AccountService {
   rpc RevokeOtherSessions(RevokeOtherSessionsRequest) returns (RevokeOtherSessionsResponse) {
     option (innkeeper.options.v1.access) = ACCESS_SIGNED_IN;
   }
+  // SendAddressLink sends an email to the caller's address, with a link that shows that it is
+  // theirs.
+  rpc SendAddressLink(SendAddressLinkRequest) returns (SendAddressLinkResponse) {
+    option (innkeeper.options.v1.access) = ACCESS_SIGNED_IN;
+  }
+  // ChangeAddress sends such an email to another address. It is the caller's once they open the
+  // link.
+  rpc ChangeAddress(ChangeAddressRequest) returns (ChangeAddressResponse) {
+    option (innkeeper.options.v1.access) = ACCESS_SIGNED_IN;
+    option (innkeeper.options.v1.step_up) = true;
+  }
+  // ConfirmAddress shows with the link of an email that the address is the caller's.
+  rpc ConfirmAddress(ConfirmAddressRequest) returns (ConfirmAddressResponse) {
+    option (innkeeper.options.v1.access) = ACCESS_SIGNED_IN;
+  }
+}
+
+// SendAddressLinkRequest has no fields.
+message SendAddressLinkRequest {}
+
+message SendAddressLinkResponse {}
+
+message ChangeAddressRequest {
+  string email = 1;
+}
+
+message ChangeAddressResponse {}
+
+message ConfirmAddressRequest {
+  // The token of the link, or of an invitation that was accepted on the page of an order.
+  string token = 1;
+}
+
+message ConfirmAddressResponse {
+  // The address that is the caller's now.
+  string email = 1;
 }
 
 // Passkey is a passkey registered for the caller.

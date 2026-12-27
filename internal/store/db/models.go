@@ -20,6 +20,15 @@ type AcceptedFile struct {
 	UserID    *uuid.UUID
 }
 
+type AddressRequest struct {
+	ID        uuid.UUID
+	UserID    uuid.UUID
+	Email     string
+	TokenHash []byte
+	CreatedAt time.Time
+	UsedAt    *time.Time
+}
+
 type AdvicePutAway struct {
 	ID        string
 	AccountID *uuid.UUID
@@ -572,6 +581,8 @@ type Invitation struct {
 	AccountID      *uuid.UUID
 	EmailedAt      *time.Time
 	EmailProblem   string
+	Proves         bool
+	PageTokenHash  []byte
 }
 
 type Invoice struct {
@@ -1598,12 +1609,13 @@ type UsTaxReport struct {
 }
 
 type User struct {
-	ID             uuid.UUID
-	Email          string
-	Name           string
-	WebauthnHandle []byte
-	CreatedAt      time.Time
-	DisabledAt     *time.Time
+	ID               uuid.UUID
+	Email            string
+	Name             string
+	WebauthnHandle   []byte
+	CreatedAt        time.Time
+	DisabledAt       *time.Time
+	EmailConfirmedAt *time.Time
 }
 
 type Voucher struct {

@@ -218,6 +218,8 @@ message Person {
   // The SSH keys that they added to the projects in question, which work on
   // after they go. Only for those who manage people.
   repeated AddedKey ssh_keys = 5;
+  // Whether they have shown that the email address is theirs. Until then, no link goes there.
+  bool email_confirmed = 6;
 }
 
 // AddedKey is an SSH key that somebody added to a project.

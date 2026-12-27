@@ -47,14 +47,14 @@ SELECT EXISTS (SELECT 1 FROM project_members p JOIN hosting_accounts a ON a.id =
     WHERE p.user_id = @user_id AND a.removed_at IS NULL);
 
 -- name: ListGuests :many
-SELECT u.id, u.email, u.name, p.role, p.created_at AS joined_at
+SELECT u.id, u.email, u.email_confirmed_at, u.name, p.role, p.created_at AS joined_at
 FROM project_members p
 JOIN users u ON u.id = p.user_id
 WHERE p.account_id = @account_id
 ORDER BY lower(u.name), u.id;
 
 -- name: GetGuest :one
-SELECT u.id, u.email, u.name, p.role, p.created_at AS joined_at
+SELECT u.id, u.email, u.email_confirmed_at, u.name, p.role, p.created_at AS joined_at
 FROM project_members p
 JOIN users u ON u.id = p.user_id
 WHERE p.account_id = @account_id AND p.user_id = @user_id;
@@ -107,8 +107,8 @@ UPDATE invitations SET revoked_at = @now::timestamptz
 WHERE account_id = @account_id AND accepted_at IS NULL AND revoked_at IS NULL;
 
 -- name: InsertPersonInvitation :one
-INSERT INTO invitations (organization_id, account_id, email, role, token_hash, invited_by, created_at, expires_at)
-VALUES (@organization_id, sqlc.narg('account_id'), @email, @role, @token_hash, @invited_by, @now, @expires_at)
+INSERT INTO invitations (organization_id, account_id, email, role, token_hash, proves, invited_by, created_at, expires_at)
+VALUES (@organization_id, sqlc.narg('account_id'), @email, @role, @token_hash, @proves, @invited_by, @now, @expires_at)
 RETURNING *;
 
 -- name: InvitationScope :one
@@ -122,6 +122,8 @@ RETURNING *;
 
 -- name: InvitationToEmail :one
 -- With the order of which it comes, if nobody invited them: in the shop, people do so themselves.
+-- Somebody who was faster, on the page of their order, gets it all the same: the link shows then
+-- that the address is theirs.
 SELECT i.id, i.email, i.role, i.expires_at, i.account_id, o.name AS organization_name, o.kind, u.name AS inviter_name, a.name AS account_name,
     coalesce(d.number, '')::text AS order_number, coalesce(d.language, '')::text AS order_language,
     coalesce((SELECT CASE WHEN s.trade_name <> '' THEN s.trade_name ELSE s.legal_name END FROM sellers s ORDER BY s.created_at, s.id LIMIT 1), '')::text AS host
@@ -130,7 +132,9 @@ LEFT JOIN orders d ON d.customer_id = i.organization_id AND i.role = 'owner' AND
 JOIN organizations o ON o.id = i.organization_id
 LEFT JOIN users u ON u.id = i.invited_by
 LEFT JOIN hosting_accounts a ON a.id = i.account_id
-WHERE i.id = @id AND i.accepted_at IS NULL AND i.revoked_at IS NULL AND i.expires_at > @now;
+LEFT JOIN users p ON p.id = i.accepted_by
+WHERE i.id = @id AND i.revoked_at IS NULL AND i.expires_at > @now
+    AND (i.accepted_at IS NULL OR p.email_confirmed_at IS NULL AND lower(p.email) = lower(i.email));
 
 -- name: RenewInvitationToken :exec
 UPDATE invitations SET token_hash = @token_hash WHERE id = @id;

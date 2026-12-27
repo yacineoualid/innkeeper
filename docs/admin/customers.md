@@ -106,6 +106,8 @@ With an [email relay](setup-and-settings.md#email-relay), your customers' people
 
 The page says the same for every address, so nobody learns from it who has an account.
 
+This works only for an address that somebody has shown to be theirs. Those who came in with a link from an email have done so. Whoever made their account [on the page of an order](shop.md#their-account) opens the link in the email for it. Until then, the page **People** says *Address not confirmed yet*, and no link can be sent there. If somebody without a confirmed address has lost their passkeys, make a link on the server, as below, and be sure that it is them.
+
 Whoever can read somebody's emails can get in this way. A customer who does not want that turns it off, on the page **People**: *Whoever loses their passkeys gets back in by a link to their mailbox*. Then:
 
 - the customer's owners have the link sent to their people and guests, with **Lost passkeys?** beside the name;

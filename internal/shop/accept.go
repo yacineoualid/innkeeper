@@ -362,6 +362,9 @@ func (s *Service) arrived(ctx context.Context, id uuid.UUID) error {
 		if err := q.OrderPaid(ctx, db.OrderPaidParams{ID: id, Now: s.now()}); err != nil {
 			return err
 		}
+		if err := s.cfg.Customers.Paid(ctx, tx, q, o.CustomerID); err != nil {
+			return err
+		}
 		return s.cfg.Publish(ctx, tx, jobs.Event{Type: eventPaid, Subject: id.String()})
 	})
 }

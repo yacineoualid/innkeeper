@@ -18,11 +18,13 @@ const roles = [
 
 function server(over: {
   emails?: boolean;
+  /** Whether Mia has shown that her address is hers. */
+  confirmed?: boolean;
   invitations?: object[];
   calls?: unknown[];
   url?: string;
 }) {
-  const { emails = false, invitations = [], calls = [], url = "" } = over;
+  const { emails = false, confirmed = true, invitations = [], calls = [], url = "" } = over;
   return createRouterTransport(({ service }) => {
     service(PeopleService, {
       listPeople: () =>
@@ -32,9 +34,14 @@ function server(over: {
           emailRecovery: true,
           customerName: "Annas Bakery",
           people: [
-            { user: { id: "u1", name: "Anna", email: "anna@example.com" }, role: "owner" },
+            {
+              user: { id: "u1", name: "Anna", email: "anna@example.com" },
+              role: "owner",
+              emailConfirmed: true,
+            },
             {
               user: { id: "u2", name: "Mia", email: "mia@example.com" },
+              emailConfirmed: confirmed,
               role: "member",
               sshKeys: [
                 { id: "k1", name: "laptop", project: "shop" },
@@ -161,6 +168,12 @@ describe("People", () => {
     await waitFor(() =>
       expect(calls).toEqual([{ link: "u2" }, { emailRecovery: false, at: "c1" }]),
     );
+  });
+
+  it("sends no link to an address that is nobody's yet", async () => {
+    show({ emails: true, confirmed: false });
+    expect(await screen.findByText(/mia@example.com .* Address not confirmed yet/)).toBeVisible();
+    expect(screen.queryByRole("button", { name: /Send Mia a link/ })).toBeNull();
   });
 
   it("offers no links where no emails can be sent", async () => {

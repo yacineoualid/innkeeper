@@ -148,6 +148,7 @@ function PersonItem({
           <p className="text-xs break-all text-fg-muted">
             {user.email} · Last here{" "}
             {person.lastActiveAt ? formatTime(person.lastActiveAt) : "never"}
+            {!person.emailConfirmed && " · Address not confirmed yet"}
           </p>
         </div>
         {editable ? (
@@ -170,7 +171,7 @@ function PersonItem({
                 </option>
               ))}
             </select>
-            {emails && !removing && (
+            {emails && person.emailConfirmed && !removing && (
               <Button
                 disabled={busy}
                 aria-label={`Lost passkeys? Send ${user.name} a link`}

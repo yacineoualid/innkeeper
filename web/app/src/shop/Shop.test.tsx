@@ -8,6 +8,8 @@ import {
   FinishOrderResponseSchema,
   LimitKind,
   NumberState,
+  OpenAccountResponseSchema,
+  OrderAccount,
   OrderState,
   Period,
   PlacedOrderSchema,
@@ -750,6 +752,51 @@ describe("after an order", () => {
     );
     expect(await screen.findByText(/Then it answers there, too/)).toBeVisible();
     expect(screen.getByText(/^It has a page that says that it is new/)).toBeVisible();
+  });
+
+  it("leads to the account, which is made on another page", async () => {
+    const s = server(undefined, [
+      { state: OrderState.ACCEPTED, language: "de", account: OrderAccount.OFFERED },
+    ]);
+    let refuse = true;
+    s.client.openAccount = async (r) => {
+      if (refuse)
+        throw new ConnectError("der Link steht in unserer E-Mail", Code.FailedPrecondition);
+      return create(OpenAccountResponseSchema, { url: `/invite#token=of-${r.token}` });
+    };
+    const left: string[] = [];
+    const { container } = render(
+      <DonePage
+        client={s.client}
+        token="t1"
+        language="de"
+        back={false}
+        leave={(url) => left.push(url)}
+      />,
+    );
+    const open = await screen.findByRole("button", { name: "Zugang einrichten" });
+    expect(screen.getByText(/^Sie melden sich mit einem Passkey an/)).toBeVisible();
+    await expectAccessible(container);
+    fireEvent.click(open);
+    expect(await screen.findByText(/^Der Link steht in unserer E-Mail/)).toBeVisible();
+    expect(left).toEqual([]);
+    refuse = false;
+    fireEvent.click(open);
+    await waitFor(() => expect(left).toEqual(["/invite#token=of-t1"]));
+  });
+
+  it("leads to the panel once somebody has made the account, and says nothing if there is none", async () => {
+    const page = done(
+      server(undefined, [{ state: OrderState.ACCEPTED, account: OrderAccount.THERE }]),
+    );
+    expect(await screen.findByRole("link", { name: "Go to your panel" })).toHaveAttribute(
+      "href",
+      "/panel",
+    );
+    page.unmount();
+    done(server(undefined, [{ state: OrderState.ACCEPTED }]));
+    expect(await screen.findByRole("heading", { name: "Thank you for your order" })).toBeVisible();
+    expect(screen.queryByRole("region", { name: "Your panel" })).toBeNull();
   });
 
   it("says where a transfer goes", async () => {

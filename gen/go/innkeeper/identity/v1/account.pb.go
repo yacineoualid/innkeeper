@@ -25,6 +25,249 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// SendAddressLinkRequest has no fields.
+type SendAddressLinkRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SendAddressLinkRequest) Reset() {
+	*x = SendAddressLinkRequest{}
+	mi := &file_innkeeper_identity_v1_account_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SendAddressLinkRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SendAddressLinkRequest) ProtoMessage() {}
+
+func (x *SendAddressLinkRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_identity_v1_account_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SendAddressLinkRequest.ProtoReflect.Descriptor instead.
+func (*SendAddressLinkRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_identity_v1_account_proto_rawDescGZIP(), []int{0}
+}
+
+type SendAddressLinkResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SendAddressLinkResponse) Reset() {
+	*x = SendAddressLinkResponse{}
+	mi := &file_innkeeper_identity_v1_account_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SendAddressLinkResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SendAddressLinkResponse) ProtoMessage() {}
+
+func (x *SendAddressLinkResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_identity_v1_account_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SendAddressLinkResponse.ProtoReflect.Descriptor instead.
+func (*SendAddressLinkResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_identity_v1_account_proto_rawDescGZIP(), []int{1}
+}
+
+type ChangeAddressRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Email         string                 `protobuf:"bytes,1,opt,name=email,proto3" json:"email,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ChangeAddressRequest) Reset() {
+	*x = ChangeAddressRequest{}
+	mi := &file_innkeeper_identity_v1_account_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChangeAddressRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChangeAddressRequest) ProtoMessage() {}
+
+func (x *ChangeAddressRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_identity_v1_account_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChangeAddressRequest.ProtoReflect.Descriptor instead.
+func (*ChangeAddressRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_identity_v1_account_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *ChangeAddressRequest) GetEmail() string {
+	if x != nil {
+		return x.Email
+	}
+	return ""
+}
+
+type ChangeAddressResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ChangeAddressResponse) Reset() {
+	*x = ChangeAddressResponse{}
+	mi := &file_innkeeper_identity_v1_account_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ChangeAddressResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ChangeAddressResponse) ProtoMessage() {}
+
+func (x *ChangeAddressResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_identity_v1_account_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ChangeAddressResponse.ProtoReflect.Descriptor instead.
+func (*ChangeAddressResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_identity_v1_account_proto_rawDescGZIP(), []int{3}
+}
+
+type ConfirmAddressRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The token of the link, or of an invitation that was accepted on the page of an order.
+	Token         string `protobuf:"bytes,1,opt,name=token,proto3" json:"token,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ConfirmAddressRequest) Reset() {
+	*x = ConfirmAddressRequest{}
+	mi := &file_innkeeper_identity_v1_account_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ConfirmAddressRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ConfirmAddressRequest) ProtoMessage() {}
+
+func (x *ConfirmAddressRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_identity_v1_account_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ConfirmAddressRequest.ProtoReflect.Descriptor instead.
+func (*ConfirmAddressRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_identity_v1_account_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *ConfirmAddressRequest) GetToken() string {
+	if x != nil {
+		return x.Token
+	}
+	return ""
+}
+
+type ConfirmAddressResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The address that is the caller's now.
+	Email         string `protobuf:"bytes,1,opt,name=email,proto3" json:"email,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ConfirmAddressResponse) Reset() {
+	*x = ConfirmAddressResponse{}
+	mi := &file_innkeeper_identity_v1_account_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ConfirmAddressResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ConfirmAddressResponse) ProtoMessage() {}
+
+func (x *ConfirmAddressResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_identity_v1_account_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ConfirmAddressResponse.ProtoReflect.Descriptor instead.
+func (*ConfirmAddressResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_identity_v1_account_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *ConfirmAddressResponse) GetEmail() string {
+	if x != nil {
+		return x.Email
+	}
+	return ""
+}
+
 // Passkey is a passkey registered for the caller.
 type Passkey struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -41,7 +284,7 @@ type Passkey struct {
 
 func (x *Passkey) Reset() {
 	*x = Passkey{}
-	mi := &file_innkeeper_identity_v1_account_proto_msgTypes[0]
+	mi := &file_innkeeper_identity_v1_account_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -53,7 +296,7 @@ func (x *Passkey) String() string {
 func (*Passkey) ProtoMessage() {}
 
 func (x *Passkey) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_identity_v1_account_proto_msgTypes[0]
+	mi := &file_innkeeper_identity_v1_account_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -66,7 +309,7 @@ func (x *Passkey) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Passkey.ProtoReflect.Descriptor instead.
 func (*Passkey) Descriptor() ([]byte, []int) {
-	return file_innkeeper_identity_v1_account_proto_rawDescGZIP(), []int{0}
+	return file_innkeeper_identity_v1_account_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *Passkey) GetId() string {
@@ -106,7 +349,7 @@ type ListPasskeysRequest struct {
 
 func (x *ListPasskeysRequest) Reset() {
 	*x = ListPasskeysRequest{}
-	mi := &file_innkeeper_identity_v1_account_proto_msgTypes[1]
+	mi := &file_innkeeper_identity_v1_account_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -118,7 +361,7 @@ func (x *ListPasskeysRequest) String() string {
 func (*ListPasskeysRequest) ProtoMessage() {}
 
 func (x *ListPasskeysRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_identity_v1_account_proto_msgTypes[1]
+	mi := &file_innkeeper_identity_v1_account_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -131,7 +374,7 @@ func (x *ListPasskeysRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListPasskeysRequest.ProtoReflect.Descriptor instead.
 func (*ListPasskeysRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_identity_v1_account_proto_rawDescGZIP(), []int{1}
+	return file_innkeeper_identity_v1_account_proto_rawDescGZIP(), []int{7}
 }
 
 // ListPasskeysResponse lists the caller's passkeys.
@@ -144,7 +387,7 @@ type ListPasskeysResponse struct {
 
 func (x *ListPasskeysResponse) Reset() {
 	*x = ListPasskeysResponse{}
-	mi := &file_innkeeper_identity_v1_account_proto_msgTypes[2]
+	mi := &file_innkeeper_identity_v1_account_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -156,7 +399,7 @@ func (x *ListPasskeysResponse) String() string {
 func (*ListPasskeysResponse) ProtoMessage() {}
 
 func (x *ListPasskeysResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_identity_v1_account_proto_msgTypes[2]
+	mi := &file_innkeeper_identity_v1_account_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -169,7 +412,7 @@ func (x *ListPasskeysResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListPasskeysResponse.ProtoReflect.Descriptor instead.
 func (*ListPasskeysResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_identity_v1_account_proto_rawDescGZIP(), []int{2}
+	return file_innkeeper_identity_v1_account_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *ListPasskeysResponse) GetPasskeys() []*Passkey {
@@ -188,7 +431,7 @@ type BeginAddPasskeyRequest struct {
 
 func (x *BeginAddPasskeyRequest) Reset() {
 	*x = BeginAddPasskeyRequest{}
-	mi := &file_innkeeper_identity_v1_account_proto_msgTypes[3]
+	mi := &file_innkeeper_identity_v1_account_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -200,7 +443,7 @@ func (x *BeginAddPasskeyRequest) String() string {
 func (*BeginAddPasskeyRequest) ProtoMessage() {}
 
 func (x *BeginAddPasskeyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_identity_v1_account_proto_msgTypes[3]
+	mi := &file_innkeeper_identity_v1_account_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -213,7 +456,7 @@ func (x *BeginAddPasskeyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BeginAddPasskeyRequest.ProtoReflect.Descriptor instead.
 func (*BeginAddPasskeyRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_identity_v1_account_proto_rawDescGZIP(), []int{3}
+	return file_innkeeper_identity_v1_account_proto_rawDescGZIP(), []int{9}
 }
 
 // BeginAddPasskeyResponse holds what the browser needs to create a passkey.
@@ -230,7 +473,7 @@ type BeginAddPasskeyResponse struct {
 
 func (x *BeginAddPasskeyResponse) Reset() {
 	*x = BeginAddPasskeyResponse{}
-	mi := &file_innkeeper_identity_v1_account_proto_msgTypes[4]
+	mi := &file_innkeeper_identity_v1_account_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -242,7 +485,7 @@ func (x *BeginAddPasskeyResponse) String() string {
 func (*BeginAddPasskeyResponse) ProtoMessage() {}
 
 func (x *BeginAddPasskeyResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_identity_v1_account_proto_msgTypes[4]
+	mi := &file_innkeeper_identity_v1_account_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -255,7 +498,7 @@ func (x *BeginAddPasskeyResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BeginAddPasskeyResponse.ProtoReflect.Descriptor instead.
 func (*BeginAddPasskeyResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_identity_v1_account_proto_rawDescGZIP(), []int{4}
+	return file_innkeeper_identity_v1_account_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *BeginAddPasskeyResponse) GetCeremonyId() string {
@@ -288,7 +531,7 @@ type FinishAddPasskeyRequest struct {
 
 func (x *FinishAddPasskeyRequest) Reset() {
 	*x = FinishAddPasskeyRequest{}
-	mi := &file_innkeeper_identity_v1_account_proto_msgTypes[5]
+	mi := &file_innkeeper_identity_v1_account_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -300,7 +543,7 @@ func (x *FinishAddPasskeyRequest) String() string {
 func (*FinishAddPasskeyRequest) ProtoMessage() {}
 
 func (x *FinishAddPasskeyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_identity_v1_account_proto_msgTypes[5]
+	mi := &file_innkeeper_identity_v1_account_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -313,7 +556,7 @@ func (x *FinishAddPasskeyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FinishAddPasskeyRequest.ProtoReflect.Descriptor instead.
 func (*FinishAddPasskeyRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_identity_v1_account_proto_rawDescGZIP(), []int{5}
+	return file_innkeeper_identity_v1_account_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *FinishAddPasskeyRequest) GetCeremonyId() string {
@@ -347,7 +590,7 @@ type FinishAddPasskeyResponse struct {
 
 func (x *FinishAddPasskeyResponse) Reset() {
 	*x = FinishAddPasskeyResponse{}
-	mi := &file_innkeeper_identity_v1_account_proto_msgTypes[6]
+	mi := &file_innkeeper_identity_v1_account_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -359,7 +602,7 @@ func (x *FinishAddPasskeyResponse) String() string {
 func (*FinishAddPasskeyResponse) ProtoMessage() {}
 
 func (x *FinishAddPasskeyResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_identity_v1_account_proto_msgTypes[6]
+	mi := &file_innkeeper_identity_v1_account_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -372,7 +615,7 @@ func (x *FinishAddPasskeyResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FinishAddPasskeyResponse.ProtoReflect.Descriptor instead.
 func (*FinishAddPasskeyResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_identity_v1_account_proto_rawDescGZIP(), []int{6}
+	return file_innkeeper_identity_v1_account_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *FinishAddPasskeyResponse) GetPasskey() *Passkey {
@@ -395,7 +638,7 @@ type RenamePasskeyRequest struct {
 
 func (x *RenamePasskeyRequest) Reset() {
 	*x = RenamePasskeyRequest{}
-	mi := &file_innkeeper_identity_v1_account_proto_msgTypes[7]
+	mi := &file_innkeeper_identity_v1_account_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -407,7 +650,7 @@ func (x *RenamePasskeyRequest) String() string {
 func (*RenamePasskeyRequest) ProtoMessage() {}
 
 func (x *RenamePasskeyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_identity_v1_account_proto_msgTypes[7]
+	mi := &file_innkeeper_identity_v1_account_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -420,7 +663,7 @@ func (x *RenamePasskeyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenamePasskeyRequest.ProtoReflect.Descriptor instead.
 func (*RenamePasskeyRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_identity_v1_account_proto_rawDescGZIP(), []int{7}
+	return file_innkeeper_identity_v1_account_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *RenamePasskeyRequest) GetId() string {
@@ -446,7 +689,7 @@ type RenamePasskeyResponse struct {
 
 func (x *RenamePasskeyResponse) Reset() {
 	*x = RenamePasskeyResponse{}
-	mi := &file_innkeeper_identity_v1_account_proto_msgTypes[8]
+	mi := &file_innkeeper_identity_v1_account_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -458,7 +701,7 @@ func (x *RenamePasskeyResponse) String() string {
 func (*RenamePasskeyResponse) ProtoMessage() {}
 
 func (x *RenamePasskeyResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_identity_v1_account_proto_msgTypes[8]
+	mi := &file_innkeeper_identity_v1_account_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -471,7 +714,7 @@ func (x *RenamePasskeyResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenamePasskeyResponse.ProtoReflect.Descriptor instead.
 func (*RenamePasskeyResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_identity_v1_account_proto_rawDescGZIP(), []int{8}
+	return file_innkeeper_identity_v1_account_proto_rawDescGZIP(), []int{14}
 }
 
 // DeletePasskeyRequest names the passkey to remove.
@@ -485,7 +728,7 @@ type DeletePasskeyRequest struct {
 
 func (x *DeletePasskeyRequest) Reset() {
 	*x = DeletePasskeyRequest{}
-	mi := &file_innkeeper_identity_v1_account_proto_msgTypes[9]
+	mi := &file_innkeeper_identity_v1_account_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -497,7 +740,7 @@ func (x *DeletePasskeyRequest) String() string {
 func (*DeletePasskeyRequest) ProtoMessage() {}
 
 func (x *DeletePasskeyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_identity_v1_account_proto_msgTypes[9]
+	mi := &file_innkeeper_identity_v1_account_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -510,7 +753,7 @@ func (x *DeletePasskeyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeletePasskeyRequest.ProtoReflect.Descriptor instead.
 func (*DeletePasskeyRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_identity_v1_account_proto_rawDescGZIP(), []int{9}
+	return file_innkeeper_identity_v1_account_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *DeletePasskeyRequest) GetId() string {
@@ -529,7 +772,7 @@ type DeletePasskeyResponse struct {
 
 func (x *DeletePasskeyResponse) Reset() {
 	*x = DeletePasskeyResponse{}
-	mi := &file_innkeeper_identity_v1_account_proto_msgTypes[10]
+	mi := &file_innkeeper_identity_v1_account_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -541,7 +784,7 @@ func (x *DeletePasskeyResponse) String() string {
 func (*DeletePasskeyResponse) ProtoMessage() {}
 
 func (x *DeletePasskeyResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_identity_v1_account_proto_msgTypes[10]
+	mi := &file_innkeeper_identity_v1_account_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -554,7 +797,7 @@ func (x *DeletePasskeyResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeletePasskeyResponse.ProtoReflect.Descriptor instead.
 func (*DeletePasskeyResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_identity_v1_account_proto_rawDescGZIP(), []int{10}
+	return file_innkeeper_identity_v1_account_proto_rawDescGZIP(), []int{16}
 }
 
 // Session is a signed-in browser or device.
@@ -580,7 +823,7 @@ type Session struct {
 
 func (x *Session) Reset() {
 	*x = Session{}
-	mi := &file_innkeeper_identity_v1_account_proto_msgTypes[11]
+	mi := &file_innkeeper_identity_v1_account_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -592,7 +835,7 @@ func (x *Session) String() string {
 func (*Session) ProtoMessage() {}
 
 func (x *Session) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_identity_v1_account_proto_msgTypes[11]
+	mi := &file_innkeeper_identity_v1_account_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -605,7 +848,7 @@ func (x *Session) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Session.ProtoReflect.Descriptor instead.
 func (*Session) Descriptor() ([]byte, []int) {
-	return file_innkeeper_identity_v1_account_proto_rawDescGZIP(), []int{11}
+	return file_innkeeper_identity_v1_account_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *Session) GetId() string {
@@ -666,7 +909,7 @@ type ListSessionsRequest struct {
 
 func (x *ListSessionsRequest) Reset() {
 	*x = ListSessionsRequest{}
-	mi := &file_innkeeper_identity_v1_account_proto_msgTypes[12]
+	mi := &file_innkeeper_identity_v1_account_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -678,7 +921,7 @@ func (x *ListSessionsRequest) String() string {
 func (*ListSessionsRequest) ProtoMessage() {}
 
 func (x *ListSessionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_identity_v1_account_proto_msgTypes[12]
+	mi := &file_innkeeper_identity_v1_account_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -691,7 +934,7 @@ func (x *ListSessionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSessionsRequest.ProtoReflect.Descriptor instead.
 func (*ListSessionsRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_identity_v1_account_proto_rawDescGZIP(), []int{12}
+	return file_innkeeper_identity_v1_account_proto_rawDescGZIP(), []int{18}
 }
 
 // ListSessionsResponse lists the caller's active sessions.
@@ -704,7 +947,7 @@ type ListSessionsResponse struct {
 
 func (x *ListSessionsResponse) Reset() {
 	*x = ListSessionsResponse{}
-	mi := &file_innkeeper_identity_v1_account_proto_msgTypes[13]
+	mi := &file_innkeeper_identity_v1_account_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -716,7 +959,7 @@ func (x *ListSessionsResponse) String() string {
 func (*ListSessionsResponse) ProtoMessage() {}
 
 func (x *ListSessionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_identity_v1_account_proto_msgTypes[13]
+	mi := &file_innkeeper_identity_v1_account_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -729,7 +972,7 @@ func (x *ListSessionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSessionsResponse.ProtoReflect.Descriptor instead.
 func (*ListSessionsResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_identity_v1_account_proto_rawDescGZIP(), []int{13}
+	return file_innkeeper_identity_v1_account_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *ListSessionsResponse) GetSessions() []*Session {
@@ -750,7 +993,7 @@ type RevokeSessionRequest struct {
 
 func (x *RevokeSessionRequest) Reset() {
 	*x = RevokeSessionRequest{}
-	mi := &file_innkeeper_identity_v1_account_proto_msgTypes[14]
+	mi := &file_innkeeper_identity_v1_account_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -762,7 +1005,7 @@ func (x *RevokeSessionRequest) String() string {
 func (*RevokeSessionRequest) ProtoMessage() {}
 
 func (x *RevokeSessionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_identity_v1_account_proto_msgTypes[14]
+	mi := &file_innkeeper_identity_v1_account_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -775,7 +1018,7 @@ func (x *RevokeSessionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeSessionRequest.ProtoReflect.Descriptor instead.
 func (*RevokeSessionRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_identity_v1_account_proto_rawDescGZIP(), []int{14}
+	return file_innkeeper_identity_v1_account_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *RevokeSessionRequest) GetId() string {
@@ -794,7 +1037,7 @@ type RevokeSessionResponse struct {
 
 func (x *RevokeSessionResponse) Reset() {
 	*x = RevokeSessionResponse{}
-	mi := &file_innkeeper_identity_v1_account_proto_msgTypes[15]
+	mi := &file_innkeeper_identity_v1_account_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -806,7 +1049,7 @@ func (x *RevokeSessionResponse) String() string {
 func (*RevokeSessionResponse) ProtoMessage() {}
 
 func (x *RevokeSessionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_identity_v1_account_proto_msgTypes[15]
+	mi := &file_innkeeper_identity_v1_account_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -819,7 +1062,7 @@ func (x *RevokeSessionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeSessionResponse.ProtoReflect.Descriptor instead.
 func (*RevokeSessionResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_identity_v1_account_proto_rawDescGZIP(), []int{15}
+	return file_innkeeper_identity_v1_account_proto_rawDescGZIP(), []int{21}
 }
 
 // RevokeOtherSessionsRequest has no fields.
@@ -831,7 +1074,7 @@ type RevokeOtherSessionsRequest struct {
 
 func (x *RevokeOtherSessionsRequest) Reset() {
 	*x = RevokeOtherSessionsRequest{}
-	mi := &file_innkeeper_identity_v1_account_proto_msgTypes[16]
+	mi := &file_innkeeper_identity_v1_account_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -843,7 +1086,7 @@ func (x *RevokeOtherSessionsRequest) String() string {
 func (*RevokeOtherSessionsRequest) ProtoMessage() {}
 
 func (x *RevokeOtherSessionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_identity_v1_account_proto_msgTypes[16]
+	mi := &file_innkeeper_identity_v1_account_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -856,7 +1099,7 @@ func (x *RevokeOtherSessionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeOtherSessionsRequest.ProtoReflect.Descriptor instead.
 func (*RevokeOtherSessionsRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_identity_v1_account_proto_rawDescGZIP(), []int{16}
+	return file_innkeeper_identity_v1_account_proto_rawDescGZIP(), []int{22}
 }
 
 // RevokeOtherSessionsResponse says how many sessions ended.
@@ -869,7 +1112,7 @@ type RevokeOtherSessionsResponse struct {
 
 func (x *RevokeOtherSessionsResponse) Reset() {
 	*x = RevokeOtherSessionsResponse{}
-	mi := &file_innkeeper_identity_v1_account_proto_msgTypes[17]
+	mi := &file_innkeeper_identity_v1_account_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -881,7 +1124,7 @@ func (x *RevokeOtherSessionsResponse) String() string {
 func (*RevokeOtherSessionsResponse) ProtoMessage() {}
 
 func (x *RevokeOtherSessionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_identity_v1_account_proto_msgTypes[17]
+	mi := &file_innkeeper_identity_v1_account_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -894,7 +1137,7 @@ func (x *RevokeOtherSessionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeOtherSessionsResponse.ProtoReflect.Descriptor instead.
 func (*RevokeOtherSessionsResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_identity_v1_account_proto_rawDescGZIP(), []int{17}
+	return file_innkeeper_identity_v1_account_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *RevokeOtherSessionsResponse) GetRevoked() int64 {
@@ -908,7 +1151,16 @@ var File_innkeeper_identity_v1_account_proto protoreflect.FileDescriptor
 
 const file_innkeeper_identity_v1_account_proto_rawDesc = "" +
 	"\n" +
-	"#innkeeper/identity/v1/account.proto\x12\x15innkeeper.identity.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"innkeeper/options/v1/options.proto\"\xa6\x01\n" +
+	"#innkeeper/identity/v1/account.proto\x12\x15innkeeper.identity.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"innkeeper/options/v1/options.proto\"\x18\n" +
+	"\x16SendAddressLinkRequest\"\x19\n" +
+	"\x17SendAddressLinkResponse\",\n" +
+	"\x14ChangeAddressRequest\x12\x14\n" +
+	"\x05email\x18\x01 \x01(\tR\x05email\"\x17\n" +
+	"\x15ChangeAddressResponse\"-\n" +
+	"\x15ConfirmAddressRequest\x12\x14\n" +
+	"\x05token\x18\x01 \x01(\tR\x05token\".\n" +
+	"\x16ConfirmAddressResponse\x12\x14\n" +
+	"\x05email\x18\x01 \x01(\tR\x05email\"\xa6\x01\n" +
 	"\aPasskey\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x129\n" +
@@ -959,7 +1211,8 @@ const file_innkeeper_identity_v1_account_proto_rawDesc = "" +
 	"\x15RevokeSessionResponse\"\x1c\n" +
 	"\x1aRevokeOtherSessionsRequest\"7\n" +
 	"\x1bRevokeOtherSessionsResponse\x12\x18\n" +
-	"\arevoked\x18\x01 \x01(\x03R\arevoked2\xca\a\n" +
+	"\arevoked\x18\x01 \x01(\x03R\arevoked2\xad\n" +
+	"\n" +
 	"\x0eAccountService\x12p\n" +
 	"\fListPasskeys\x12*.innkeeper.identity.v1.ListPasskeysRequest\x1a+.innkeeper.identity.v1.ListPasskeysResponse\"\a\xc8\xf3\x18\x01\x90\x02\x01\x12z\n" +
 	"\x0fBeginAddPasskey\x12-.innkeeper.identity.v1.BeginAddPasskeyRequest\x1a..innkeeper.identity.v1.BeginAddPasskeyResponse\"\b\xc8\xf3\x18\x01\xd8\xf3\x18\x01\x12y\n" +
@@ -968,7 +1221,10 @@ const file_innkeeper_identity_v1_account_proto_rawDesc = "" +
 	"\rDeletePasskey\x12+.innkeeper.identity.v1.DeletePasskeyRequest\x1a,.innkeeper.identity.v1.DeletePasskeyResponse\"\b\xc8\xf3\x18\x01\xd8\xf3\x18\x01\x12p\n" +
 	"\fListSessions\x12*.innkeeper.identity.v1.ListSessionsRequest\x1a+.innkeeper.identity.v1.ListSessionsResponse\"\a\xc8\xf3\x18\x01\x90\x02\x01\x12p\n" +
 	"\rRevokeSession\x12+.innkeeper.identity.v1.RevokeSessionRequest\x1a,.innkeeper.identity.v1.RevokeSessionResponse\"\x04\xc8\xf3\x18\x01\x12\x82\x01\n" +
-	"\x13RevokeOtherSessions\x121.innkeeper.identity.v1.RevokeOtherSessionsRequest\x1a2.innkeeper.identity.v1.RevokeOtherSessionsResponse\"\x04\xc8\xf3\x18\x01B\xea\x01\n" +
+	"\x13RevokeOtherSessions\x121.innkeeper.identity.v1.RevokeOtherSessionsRequest\x1a2.innkeeper.identity.v1.RevokeOtherSessionsResponse\"\x04\xc8\xf3\x18\x01\x12v\n" +
+	"\x0fSendAddressLink\x12-.innkeeper.identity.v1.SendAddressLinkRequest\x1a..innkeeper.identity.v1.SendAddressLinkResponse\"\x04\xc8\xf3\x18\x01\x12t\n" +
+	"\rChangeAddress\x12+.innkeeper.identity.v1.ChangeAddressRequest\x1a,.innkeeper.identity.v1.ChangeAddressResponse\"\b\xc8\xf3\x18\x01\xd8\xf3\x18\x01\x12s\n" +
+	"\x0eConfirmAddress\x12,.innkeeper.identity.v1.ConfirmAddressRequest\x1a-.innkeeper.identity.v1.ConfirmAddressResponse\"\x04\xc8\xf3\x18\x01B\xea\x01\n" +
 	"\x19com.innkeeper.identity.v1B\fAccountProtoP\x01ZIgithub.com/yacineoualid/innkeeper/gen/go/innkeeper/identity/v1;identityv1\xa2\x02\x03IIX\xaa\x02\x15Innkeeper.Identity.V1\xca\x02\x15Innkeeper\\Identity\\V1\xe2\x02!Innkeeper\\Identity\\V1\\GPBMetadata\xea\x02\x17Innkeeper::Identity::V1b\x06proto3"
 
 var (
@@ -983,55 +1239,67 @@ func file_innkeeper_identity_v1_account_proto_rawDescGZIP() []byte {
 	return file_innkeeper_identity_v1_account_proto_rawDescData
 }
 
-var file_innkeeper_identity_v1_account_proto_msgTypes = make([]protoimpl.MessageInfo, 18)
+var file_innkeeper_identity_v1_account_proto_msgTypes = make([]protoimpl.MessageInfo, 24)
 var file_innkeeper_identity_v1_account_proto_goTypes = []any{
-	(*Passkey)(nil),                     // 0: innkeeper.identity.v1.Passkey
-	(*ListPasskeysRequest)(nil),         // 1: innkeeper.identity.v1.ListPasskeysRequest
-	(*ListPasskeysResponse)(nil),        // 2: innkeeper.identity.v1.ListPasskeysResponse
-	(*BeginAddPasskeyRequest)(nil),      // 3: innkeeper.identity.v1.BeginAddPasskeyRequest
-	(*BeginAddPasskeyResponse)(nil),     // 4: innkeeper.identity.v1.BeginAddPasskeyResponse
-	(*FinishAddPasskeyRequest)(nil),     // 5: innkeeper.identity.v1.FinishAddPasskeyRequest
-	(*FinishAddPasskeyResponse)(nil),    // 6: innkeeper.identity.v1.FinishAddPasskeyResponse
-	(*RenamePasskeyRequest)(nil),        // 7: innkeeper.identity.v1.RenamePasskeyRequest
-	(*RenamePasskeyResponse)(nil),       // 8: innkeeper.identity.v1.RenamePasskeyResponse
-	(*DeletePasskeyRequest)(nil),        // 9: innkeeper.identity.v1.DeletePasskeyRequest
-	(*DeletePasskeyResponse)(nil),       // 10: innkeeper.identity.v1.DeletePasskeyResponse
-	(*Session)(nil),                     // 11: innkeeper.identity.v1.Session
-	(*ListSessionsRequest)(nil),         // 12: innkeeper.identity.v1.ListSessionsRequest
-	(*ListSessionsResponse)(nil),        // 13: innkeeper.identity.v1.ListSessionsResponse
-	(*RevokeSessionRequest)(nil),        // 14: innkeeper.identity.v1.RevokeSessionRequest
-	(*RevokeSessionResponse)(nil),       // 15: innkeeper.identity.v1.RevokeSessionResponse
-	(*RevokeOtherSessionsRequest)(nil),  // 16: innkeeper.identity.v1.RevokeOtherSessionsRequest
-	(*RevokeOtherSessionsResponse)(nil), // 17: innkeeper.identity.v1.RevokeOtherSessionsResponse
-	(*timestamppb.Timestamp)(nil),       // 18: google.protobuf.Timestamp
+	(*SendAddressLinkRequest)(nil),      // 0: innkeeper.identity.v1.SendAddressLinkRequest
+	(*SendAddressLinkResponse)(nil),     // 1: innkeeper.identity.v1.SendAddressLinkResponse
+	(*ChangeAddressRequest)(nil),        // 2: innkeeper.identity.v1.ChangeAddressRequest
+	(*ChangeAddressResponse)(nil),       // 3: innkeeper.identity.v1.ChangeAddressResponse
+	(*ConfirmAddressRequest)(nil),       // 4: innkeeper.identity.v1.ConfirmAddressRequest
+	(*ConfirmAddressResponse)(nil),      // 5: innkeeper.identity.v1.ConfirmAddressResponse
+	(*Passkey)(nil),                     // 6: innkeeper.identity.v1.Passkey
+	(*ListPasskeysRequest)(nil),         // 7: innkeeper.identity.v1.ListPasskeysRequest
+	(*ListPasskeysResponse)(nil),        // 8: innkeeper.identity.v1.ListPasskeysResponse
+	(*BeginAddPasskeyRequest)(nil),      // 9: innkeeper.identity.v1.BeginAddPasskeyRequest
+	(*BeginAddPasskeyResponse)(nil),     // 10: innkeeper.identity.v1.BeginAddPasskeyResponse
+	(*FinishAddPasskeyRequest)(nil),     // 11: innkeeper.identity.v1.FinishAddPasskeyRequest
+	(*FinishAddPasskeyResponse)(nil),    // 12: innkeeper.identity.v1.FinishAddPasskeyResponse
+	(*RenamePasskeyRequest)(nil),        // 13: innkeeper.identity.v1.RenamePasskeyRequest
+	(*RenamePasskeyResponse)(nil),       // 14: innkeeper.identity.v1.RenamePasskeyResponse
+	(*DeletePasskeyRequest)(nil),        // 15: innkeeper.identity.v1.DeletePasskeyRequest
+	(*DeletePasskeyResponse)(nil),       // 16: innkeeper.identity.v1.DeletePasskeyResponse
+	(*Session)(nil),                     // 17: innkeeper.identity.v1.Session
+	(*ListSessionsRequest)(nil),         // 18: innkeeper.identity.v1.ListSessionsRequest
+	(*ListSessionsResponse)(nil),        // 19: innkeeper.identity.v1.ListSessionsResponse
+	(*RevokeSessionRequest)(nil),        // 20: innkeeper.identity.v1.RevokeSessionRequest
+	(*RevokeSessionResponse)(nil),       // 21: innkeeper.identity.v1.RevokeSessionResponse
+	(*RevokeOtherSessionsRequest)(nil),  // 22: innkeeper.identity.v1.RevokeOtherSessionsRequest
+	(*RevokeOtherSessionsResponse)(nil), // 23: innkeeper.identity.v1.RevokeOtherSessionsResponse
+	(*timestamppb.Timestamp)(nil),       // 24: google.protobuf.Timestamp
 }
 var file_innkeeper_identity_v1_account_proto_depIdxs = []int32{
-	18, // 0: innkeeper.identity.v1.Passkey.created_at:type_name -> google.protobuf.Timestamp
-	18, // 1: innkeeper.identity.v1.Passkey.last_used_at:type_name -> google.protobuf.Timestamp
-	0,  // 2: innkeeper.identity.v1.ListPasskeysResponse.passkeys:type_name -> innkeeper.identity.v1.Passkey
-	0,  // 3: innkeeper.identity.v1.FinishAddPasskeyResponse.passkey:type_name -> innkeeper.identity.v1.Passkey
-	18, // 4: innkeeper.identity.v1.Session.created_at:type_name -> google.protobuf.Timestamp
-	18, // 5: innkeeper.identity.v1.Session.last_seen_at:type_name -> google.protobuf.Timestamp
-	18, // 6: innkeeper.identity.v1.Session.expires_at:type_name -> google.protobuf.Timestamp
-	11, // 7: innkeeper.identity.v1.ListSessionsResponse.sessions:type_name -> innkeeper.identity.v1.Session
-	1,  // 8: innkeeper.identity.v1.AccountService.ListPasskeys:input_type -> innkeeper.identity.v1.ListPasskeysRequest
-	3,  // 9: innkeeper.identity.v1.AccountService.BeginAddPasskey:input_type -> innkeeper.identity.v1.BeginAddPasskeyRequest
-	5,  // 10: innkeeper.identity.v1.AccountService.FinishAddPasskey:input_type -> innkeeper.identity.v1.FinishAddPasskeyRequest
-	7,  // 11: innkeeper.identity.v1.AccountService.RenamePasskey:input_type -> innkeeper.identity.v1.RenamePasskeyRequest
-	9,  // 12: innkeeper.identity.v1.AccountService.DeletePasskey:input_type -> innkeeper.identity.v1.DeletePasskeyRequest
-	12, // 13: innkeeper.identity.v1.AccountService.ListSessions:input_type -> innkeeper.identity.v1.ListSessionsRequest
-	14, // 14: innkeeper.identity.v1.AccountService.RevokeSession:input_type -> innkeeper.identity.v1.RevokeSessionRequest
-	16, // 15: innkeeper.identity.v1.AccountService.RevokeOtherSessions:input_type -> innkeeper.identity.v1.RevokeOtherSessionsRequest
-	2,  // 16: innkeeper.identity.v1.AccountService.ListPasskeys:output_type -> innkeeper.identity.v1.ListPasskeysResponse
-	4,  // 17: innkeeper.identity.v1.AccountService.BeginAddPasskey:output_type -> innkeeper.identity.v1.BeginAddPasskeyResponse
-	6,  // 18: innkeeper.identity.v1.AccountService.FinishAddPasskey:output_type -> innkeeper.identity.v1.FinishAddPasskeyResponse
-	8,  // 19: innkeeper.identity.v1.AccountService.RenamePasskey:output_type -> innkeeper.identity.v1.RenamePasskeyResponse
-	10, // 20: innkeeper.identity.v1.AccountService.DeletePasskey:output_type -> innkeeper.identity.v1.DeletePasskeyResponse
-	13, // 21: innkeeper.identity.v1.AccountService.ListSessions:output_type -> innkeeper.identity.v1.ListSessionsResponse
-	15, // 22: innkeeper.identity.v1.AccountService.RevokeSession:output_type -> innkeeper.identity.v1.RevokeSessionResponse
-	17, // 23: innkeeper.identity.v1.AccountService.RevokeOtherSessions:output_type -> innkeeper.identity.v1.RevokeOtherSessionsResponse
-	16, // [16:24] is the sub-list for method output_type
-	8,  // [8:16] is the sub-list for method input_type
+	24, // 0: innkeeper.identity.v1.Passkey.created_at:type_name -> google.protobuf.Timestamp
+	24, // 1: innkeeper.identity.v1.Passkey.last_used_at:type_name -> google.protobuf.Timestamp
+	6,  // 2: innkeeper.identity.v1.ListPasskeysResponse.passkeys:type_name -> innkeeper.identity.v1.Passkey
+	6,  // 3: innkeeper.identity.v1.FinishAddPasskeyResponse.passkey:type_name -> innkeeper.identity.v1.Passkey
+	24, // 4: innkeeper.identity.v1.Session.created_at:type_name -> google.protobuf.Timestamp
+	24, // 5: innkeeper.identity.v1.Session.last_seen_at:type_name -> google.protobuf.Timestamp
+	24, // 6: innkeeper.identity.v1.Session.expires_at:type_name -> google.protobuf.Timestamp
+	17, // 7: innkeeper.identity.v1.ListSessionsResponse.sessions:type_name -> innkeeper.identity.v1.Session
+	7,  // 8: innkeeper.identity.v1.AccountService.ListPasskeys:input_type -> innkeeper.identity.v1.ListPasskeysRequest
+	9,  // 9: innkeeper.identity.v1.AccountService.BeginAddPasskey:input_type -> innkeeper.identity.v1.BeginAddPasskeyRequest
+	11, // 10: innkeeper.identity.v1.AccountService.FinishAddPasskey:input_type -> innkeeper.identity.v1.FinishAddPasskeyRequest
+	13, // 11: innkeeper.identity.v1.AccountService.RenamePasskey:input_type -> innkeeper.identity.v1.RenamePasskeyRequest
+	15, // 12: innkeeper.identity.v1.AccountService.DeletePasskey:input_type -> innkeeper.identity.v1.DeletePasskeyRequest
+	18, // 13: innkeeper.identity.v1.AccountService.ListSessions:input_type -> innkeeper.identity.v1.ListSessionsRequest
+	20, // 14: innkeeper.identity.v1.AccountService.RevokeSession:input_type -> innkeeper.identity.v1.RevokeSessionRequest
+	22, // 15: innkeeper.identity.v1.AccountService.RevokeOtherSessions:input_type -> innkeeper.identity.v1.RevokeOtherSessionsRequest
+	0,  // 16: innkeeper.identity.v1.AccountService.SendAddressLink:input_type -> innkeeper.identity.v1.SendAddressLinkRequest
+	2,  // 17: innkeeper.identity.v1.AccountService.ChangeAddress:input_type -> innkeeper.identity.v1.ChangeAddressRequest
+	4,  // 18: innkeeper.identity.v1.AccountService.ConfirmAddress:input_type -> innkeeper.identity.v1.ConfirmAddressRequest
+	8,  // 19: innkeeper.identity.v1.AccountService.ListPasskeys:output_type -> innkeeper.identity.v1.ListPasskeysResponse
+	10, // 20: innkeeper.identity.v1.AccountService.BeginAddPasskey:output_type -> innkeeper.identity.v1.BeginAddPasskeyResponse
+	12, // 21: innkeeper.identity.v1.AccountService.FinishAddPasskey:output_type -> innkeeper.identity.v1.FinishAddPasskeyResponse
+	14, // 22: innkeeper.identity.v1.AccountService.RenamePasskey:output_type -> innkeeper.identity.v1.RenamePasskeyResponse
+	16, // 23: innkeeper.identity.v1.AccountService.DeletePasskey:output_type -> innkeeper.identity.v1.DeletePasskeyResponse
+	19, // 24: innkeeper.identity.v1.AccountService.ListSessions:output_type -> innkeeper.identity.v1.ListSessionsResponse
+	21, // 25: innkeeper.identity.v1.AccountService.RevokeSession:output_type -> innkeeper.identity.v1.RevokeSessionResponse
+	23, // 26: innkeeper.identity.v1.AccountService.RevokeOtherSessions:output_type -> innkeeper.identity.v1.RevokeOtherSessionsResponse
+	1,  // 27: innkeeper.identity.v1.AccountService.SendAddressLink:output_type -> innkeeper.identity.v1.SendAddressLinkResponse
+	3,  // 28: innkeeper.identity.v1.AccountService.ChangeAddress:output_type -> innkeeper.identity.v1.ChangeAddressResponse
+	5,  // 29: innkeeper.identity.v1.AccountService.ConfirmAddress:output_type -> innkeeper.identity.v1.ConfirmAddressResponse
+	19, // [19:30] is the sub-list for method output_type
+	8,  // [8:19] is the sub-list for method input_type
 	8,  // [8:8] is the sub-list for extension type_name
 	8,  // [8:8] is the sub-list for extension extendee
 	0,  // [0:8] is the sub-list for field type_name
@@ -1048,7 +1316,7 @@ func file_innkeeper_identity_v1_account_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_innkeeper_identity_v1_account_proto_rawDesc), len(file_innkeeper_identity_v1_account_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   18,
+			NumMessages:   24,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

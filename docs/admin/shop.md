@@ -58,7 +58,7 @@ It is in German and English. People get the one of their browser, and can switch
 - **Nobody is a customer before that.** Somebody who fills in the page and does not pay is in no list of customers, and leaves no number missing in your books. After a day, what they entered is deleted, and after a week the order itself.
 - **They pay what the page showed.** If you change a price or a tax meanwhile, nothing is ordered, and the page shows the new one.
 - **One order is one bill**, however often somebody clicks, and also if the line is cut in the middle.
-- **Whoever orders twice is two customers.** The second invitation leads to the same account, so they see both in one panel.
+- **Whoever orders twice is two customers.** Both can belong to [one account](#their-account).
 - **What they paid with is kept** for the bills that come, as the page says. They can remove it in the panel.
 
 ## The site is there
@@ -75,6 +75,20 @@ After the order, the page shows what is being made, step by step: their place on
 A domain that another project has already is left out, and you hear of it: the site is there without it.
 
 **If something goes wrong**, it is tried again, in the first hour every half minute, and then every ten minutes. After ten minutes, the page tells them that it takes longer and that their order is safe, and an email goes to your staff. The order in the list says what is wrong. You need not do anything else once the cause is gone: the site is made then.
+
+## Their account
+
+While the site is being made, the same page offers whoever ordered to set up their access to the panel. It says what a [passkey](staff-and-roles.md#your-passkeys-and-sessions) is, as there is no password. That is offered for a day after the payment. The invitation in the email leads to the same, also later and on another device, for 7 days. If they pay by transfer, it holds for 7 days from the day on which the money came.
+
+**Nobody has shown yet that the address is theirs.** Somebody may have mistyped it. So until they open the link in the email, in the browser in which they are signed in:
+
+- the panel asks them to, on every page, and lets them enter another address;
+- the address does not let anybody [back in](customers.md#when-somebody-has-lost-their-passkeys) who has lost their passkeys;
+- it keeps nobody else from it: whoever really has the address makes an account of their own with it.
+
+If they enter another address, it is theirs once they have opened a link that goes there. Their bills go there from then on, and the confirmation of their order and its bill are sent once more.
+
+Whoever orders again with the same address signs in, and has both in one panel.
 
 ## Orders
 

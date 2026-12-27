@@ -189,14 +189,16 @@ func (h teamHandler) CreateInvitation(ctx context.Context, req *teamv1.CreateInv
 		if err != nil {
 			return err
 		}
-		if existing, err := q.GetUserByEmail(ctx, email); err == nil {
-			if _, err := q.GetMember(ctx, db.GetMemberParams{OrganizationID: org.ID, UserID: existing.ID}); err == nil {
+		same, err := q.PeopleWithEmail(ctx, email)
+		if err != nil {
+			return err
+		}
+		for _, u := range same {
+			if _, err := q.GetMember(ctx, db.GetMemberParams{OrganizationID: org.ID, UserID: u.ID}); err == nil {
 				return connect.NewError(connect.CodeAlreadyExists, email+" is already on the staff")
 			} else if !store.IsNotFound(err) {
 				return err
 			}
-		} else if !store.IsNotFound(err) {
-			return err
 		}
 		if err := q.RevokeOpenInvitationsForEmail(ctx, db.RevokeOpenInvitationsForEmailParams{
 			Now: now, OrganizationID: org.ID, Email: email,

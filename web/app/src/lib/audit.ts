@@ -20,6 +20,7 @@ const actions: Record<string, string> = {
   "team.member_removed": "Staff member removed",
   "recovery.link_issued": "Recovery link created",
   "recovery.completed": "Account recovered",
+  "account.address_confirmed": "Email address confirmed",
   "recovery.requested": "Way back in asked for by email",
   "sales.seller_saved": "Details of the seller saved",
   "sales.product_created": "Product added",

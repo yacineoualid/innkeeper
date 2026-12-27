@@ -163,10 +163,16 @@ func (h authHandler) GetCurrentUser(ctx context.Context, _ *identityv1.GetCurren
 		out.Look = &identityv1.CurrentLook{
 			Id: p.Look.ID.String(), CustomerId: p.Look.Customer.String(), CustomerName: p.Look.CustomerName, EndsAt: timestamppb.New(p.Look.EndsAt),
 		}
+		out.EmailConfirmed = true // it is about whoever looks, and not of the panel that they see
 		out.Customers = []*identityv1.CustomerRole{customerRole(p.Look.Customer, p.Look.CustomerName, auth.CustomerReadOnly)}
 		return out, nil
 	}
 	q := h.s.store.Queries()
+	u, err := q.GetUser(ctx, p.UserID)
+	if err != nil {
+		return nil, h.s.internal(ctx, "read an account", err)
+	}
+	out.EmailConfirmed = u.EmailConfirmedAt != nil
 	in, err := q.CustomersOf(ctx, p.UserID)
 	if err != nil {
 		return nil, h.s.internal(ctx, "read somebody's customers", err)

@@ -107,6 +107,8 @@ export interface ShopWords {
   domainNext: (domain: string) => string;
   domainThen: (wordPress: boolean) => string;
   domainNot: (domain: string) => string;
+  /** The account of whoever ordered. */
+  access: Record<"title" | "text" | "passkey" | "open" | "later" | "enter", string>;
 }
 
 /** What is made for somebody, step by step. */
@@ -263,6 +265,15 @@ export const shopWords: Record<Language, ShopWords> = {
         ? "That takes up to some hours. Then open the site in your panel, and move WordPress to the domain."
         : "That takes up to some hours. Then it answers there, too.",
     domainNot: (domain) => `${domain} could not be added to it. We look into that.`,
+    access: {
+      title: "Your panel",
+      text: "There you find your site, your bills, and how to end what you have.",
+      passkey:
+        "You sign in with a passkey: the fingerprint, the face or the PIN with which you unlock this device. There is no password that you could forget.",
+      open: "Set up my access",
+      later: "You can also do it later, or on another device: the link is in our email.",
+      enter: "Go to your panel",
+    },
   },
   de: {
     title: "Unser Angebot",
@@ -420,6 +431,15 @@ export const shopWords: Record<Language, ShopWords> = {
         ? "Das dauert bis zu einigen Stunden. Öffnen Sie dann die Website in Ihrem Kundenbereich, und ziehen Sie WordPress auf die Domain um."
         : "Das dauert bis zu einigen Stunden. Danach ist sie auch dort zu sehen.",
     domainNot: (domain) => `${domain} konnte nicht eingetragen werden. Wir kümmern uns darum.`,
+    access: {
+      title: "Ihr Kundenbereich",
+      text: "Dort finden Sie Ihre Website, Ihre Rechnungen und die Kündigung.",
+      passkey:
+        "Sie melden sich mit einem Passkey an: mit dem Finger, dem Gesicht oder der PIN, mit der Sie dieses Gerät entsperren. Ein Passwort, das man vergessen könnte, gibt es nicht.",
+      open: "Zugang einrichten",
+      later: "Das geht auch später oder auf einem anderen Gerät: Der Link steht in unserer E-Mail.",
+      enter: "Zum Kundenbereich",
+    },
   },
 };
 

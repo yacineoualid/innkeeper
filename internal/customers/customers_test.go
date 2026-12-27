@@ -102,7 +102,7 @@ func (h *harness) as(name string) context.Context {
 	h.t.Helper()
 	p, ok := h.people[name]
 	if !ok {
-		id := h.one(`INSERT INTO users (email, name, webauthn_handle) VALUES ($1, $2, $3) RETURNING id`, strings.ToLower(name)+"@example.com", name, []byte(name))
+		id := h.one(`INSERT INTO users (email, email_confirmed_at, name, webauthn_handle) VALUES ($1, now(), $2, $3) RETURNING id`, strings.ToLower(name)+"@example.com", name, []byte(name))
 		p = &auth.Principal{UserID: id, SessionID: uuid.New(), Name: name, Email: strings.ToLower(name) + "@example.com"}
 		h.people[name] = p
 	}
@@ -553,6 +553,52 @@ func TestEmails(t *testing.T) {
 	if len(h.sent) != 2 {
 		t.Error("a cancelled invitation went out")
 	}
+}
+
+// TestWhoseAddress: a link that a customer sees shows nothing about the address, and whoever
+// made their account on the page of an order still gets the email.
+func TestWhoseAddress(t *testing.T) {
+	h := newHarness(t)
+	org := h.customer("Annas Bakery")
+	h.member(org, "Anna", auth.CustomerOwner)
+	proves := func(ctx context.Context) bool {
+		t.Helper()
+		res, err := h.s.InvitePerson(ctx, &customerv1.InvitePersonRequest{CustomerId: org.String(), Email: "gus@example.com", Role: "member"})
+		h.ok("invite", err)
+		var out bool
+		h.ok("read it", h.st.Pool().QueryRow(ctx, `SELECT proves FROM invitations WHERE id = $1`, res.GetInvitation().GetId()).Scan(&out))
+		return out
+	}
+	if proves(h.as("Anna")) || !proves(h.staff) {
+		t.Error("without a relay, Anna sees the link, and it counts as if it had gone to the address; or that of the staff does not")
+	}
+	h.relay = true
+	if !proves(h.as("Anna")) {
+		t.Error("the link in an email does not count")
+	}
+
+	mia := h.one(`INSERT INTO users (email, name, webauthn_handle) VALUES ('mia@example.com', 'Mia', 'mia') RETURNING id`)
+	order := h.one(`INSERT INTO invitations (organization_id, email, role, token_hash, created_at, expires_at, accepted_at, accepted_by) VALUES ($1, 'mia@example.com', 'owner', 'x', $2, $2::timestamptz + interval '7 days', $2, $3) RETURNING id`, org, h.now, mia)
+	h.one(`INSERT INTO memberships (organization_id, user_id, role) VALUES ($1, $2, 'owner') RETURNING user_id`, org, mia)
+	if res := h.list(h.as("Anna"), org.String(), ""); !res.GetPeople()[0].GetEmailConfirmed() || res.GetPeople()[1].GetEmailConfirmed() {
+		t.Errorf("the people are %v", res.GetPeople())
+	}
+	deliver := func() int {
+		h.sent = nil
+		h.ok("deliver", h.s.Subscribers()[0].Handle(t.Context(), jobs.Event{Type: eventInvitation, Subject: order.String()}))
+		return len(h.sent)
+	}
+	if deliver() != 1 {
+		t.Error("Mia gets no email with which she could show that the address is hers")
+	}
+	h.one(`UPDATE users SET email_confirmed_at = now() WHERE id = $1 RETURNING id`, mia)
+	if deliver() != 0 {
+		t.Error("she gets it although all is done")
+	}
+	// Somebody in the customer is there already, whether or not the address is theirs.
+	h.one(`UPDATE users SET email_confirmed_at = NULL WHERE id = $1 RETURNING id`, mia)
+	_, err := h.s.InvitePerson(h.as("Anna"), &customerv1.InvitePersonRequest{CustomerId: org.String(), Email: "Mia@example.com", Role: "member"})
+	h.code("invite her once more", err, connect.CodeAlreadyExists, "is here already")
 }
 
 // TestLetter: nobody can have the host send a link of their own choosing.

@@ -8,14 +8,14 @@ SELECT * FROM organizations WHERE kind = 'host';
 SELECT id FROM organizations WHERE id = @id FOR UPDATE;
 
 -- name: ListMembers :many
-SELECT u.id, u.email, u.name, m.role, m.created_at AS joined_at
+SELECT u.id, u.email, u.email_confirmed_at, u.name, m.role, m.created_at AS joined_at
 FROM memberships m
 JOIN users u ON u.id = m.user_id
 WHERE m.organization_id = @organization_id
 ORDER BY lower(u.name), u.id;
 
 -- name: GetMember :one
-SELECT u.id, u.email, u.name, m.role, m.created_at AS joined_at
+SELECT u.id, u.email, u.email_confirmed_at, u.name, m.role, m.created_at AS joined_at
 FROM memberships m
 JOIN users u ON u.id = m.user_id
 WHERE m.organization_id = @organization_id AND m.user_id = @user_id;
@@ -77,17 +77,23 @@ WHERE id = @id AND organization_id = @organization_id AND account_id IS NULL
 SELECT
     i.id, i.organization_id, i.email, i.role, i.expires_at, i.account_id,
     o.name AS organization_name, o.kind AS organization_kind,
-    u.name AS inviter_name, a.name AS account_name
+    u.name AS inviter_name, a.name AS account_name,
+    -- Not so if the link is the one on the page of an order.
+    (i.token_hash = @token_hash AND i.proves)::boolean AS proves,
+    coalesce(d.number, '')::text AS order_number, coalesce(d.language, '')::text AS order_language,
+    coalesce(CASE WHEN NOT coalesce((d.buyer->>'firm')::boolean, false) THEN d.buyer->>'name' END, '')::text AS order_name,
+    coalesce((SELECT CASE WHEN s.trade_name <> '' THEN s.trade_name ELSE s.legal_name END FROM sellers s ORDER BY s.created_at, s.id LIMIT 1), '')::text AS host
 FROM invitations i
 JOIN organizations o ON o.id = i.organization_id
+LEFT JOIN orders d ON d.customer_id = i.organization_id AND i.role = 'owner' AND i.invited_by IS NULL
 LEFT JOIN hosting_accounts a ON a.id = i.account_id
 LEFT JOIN users u ON u.id = i.invited_by
-WHERE i.token_hash = @token_hash
+WHERE (i.token_hash = @token_hash OR i.page_token_hash = @token_hash)
     AND i.accepted_at IS NULL AND i.revoked_at IS NULL AND i.expires_at > @now;
 
 -- name: UseInvitation :one
 -- Marks the invitation accepted, if it is still open, and returns it.
 UPDATE invitations SET accepted_at = @now::timestamptz, accepted_by = @user_id
-WHERE token_hash = @token_hash
+WHERE (token_hash = @token_hash OR page_token_hash = @token_hash)
     AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at > @now
 RETURNING *;

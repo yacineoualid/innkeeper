@@ -72,7 +72,7 @@ func (q *Queries) DeleteUnusedSetupTokens(ctx context.Context) error {
 }
 
 const getUser = `-- name: GetUser :one
-SELECT id, email, name, webauthn_handle, created_at, disabled_at FROM users WHERE id = $1
+SELECT id, email, name, webauthn_handle, created_at, disabled_at, email_confirmed_at FROM users WHERE id = $1
 `
 
 func (q *Queries) GetUser(ctx context.Context, id uuid.UUID) (User, error) {
@@ -85,14 +85,16 @@ func (q *Queries) GetUser(ctx context.Context, id uuid.UUID) (User, error) {
 		&i.WebauthnHandle,
 		&i.CreatedAt,
 		&i.DisabledAt,
+		&i.EmailConfirmedAt,
 	)
 	return i, err
 }
 
 const getUserByEmail = `-- name: GetUserByEmail :one
-SELECT id, email, name, webauthn_handle, created_at, disabled_at FROM users WHERE lower(email) = lower($1)
+SELECT id, email, name, webauthn_handle, created_at, disabled_at, email_confirmed_at FROM users WHERE lower(email) = lower($1) AND email_confirmed_at IS NOT NULL
 `
 
+// Whoever has shown that the address is theirs.
 func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error) {
 	row := q.db.QueryRow(ctx, getUserByEmail, email)
 	var i User
@@ -103,12 +105,13 @@ func (q *Queries) GetUserByEmail(ctx context.Context, email string) (User, error
 		&i.WebauthnHandle,
 		&i.CreatedAt,
 		&i.DisabledAt,
+		&i.EmailConfirmedAt,
 	)
 	return i, err
 }
 
 const getUserByWebAuthnHandle = `-- name: GetUserByWebAuthnHandle :one
-SELECT id, email, name, webauthn_handle, created_at, disabled_at FROM users WHERE webauthn_handle = $1
+SELECT id, email, name, webauthn_handle, created_at, disabled_at, email_confirmed_at FROM users WHERE webauthn_handle = $1
 `
 
 func (q *Queries) GetUserByWebAuthnHandle(ctx context.Context, webauthnHandle []byte) (User, error) {
@@ -121,6 +124,7 @@ func (q *Queries) GetUserByWebAuthnHandle(ctx context.Context, webauthnHandle []
 		&i.WebauthnHandle,
 		&i.CreatedAt,
 		&i.DisabledAt,
+		&i.EmailConfirmedAt,
 	)
 	return i, err
 }
@@ -261,13 +265,14 @@ func (q *Queries) InsertSetupToken(ctx context.Context, arg InsertSetupTokenPara
 }
 
 const insertUser = `-- name: InsertUser :one
-INSERT INTO users (email, name, webauthn_handle, created_at)
-VALUES ($1, $2, $3, $4)
-RETURNING id, email, name, webauthn_handle, created_at, disabled_at
+INSERT INTO users (email, email_confirmed_at, name, webauthn_handle, created_at)
+VALUES ($1, $2, $3, $4, $5)
+RETURNING id, email, name, webauthn_handle, created_at, disabled_at, email_confirmed_at
 `
 
 type InsertUserParams struct {
 	Email          string
+	ConfirmedAt    *time.Time
 	Name           string
 	WebauthnHandle []byte
 	Now            time.Time
@@ -276,6 +281,7 @@ type InsertUserParams struct {
 func (q *Queries) InsertUser(ctx context.Context, arg InsertUserParams) (User, error) {
 	row := q.db.QueryRow(ctx, insertUser,
 		arg.Email,
+		arg.ConfirmedAt,
 		arg.Name,
 		arg.WebauthnHandle,
 		arg.Now,
@@ -288,6 +294,7 @@ func (q *Queries) InsertUser(ctx context.Context, arg InsertUserParams) (User, e
 		&i.WebauthnHandle,
 		&i.CreatedAt,
 		&i.DisabledAt,
+		&i.EmailConfirmedAt,
 	)
 	return i, err
 }

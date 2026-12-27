@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"regexp"
 	"slices"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -19,6 +20,7 @@ import (
 	salesv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/sales/v1"
 	shopv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/shop/v1"
 	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/customers"
 	"github.com/yacineoualid/innkeeper/internal/pay"
 	"github.com/yacineoualid/innkeeper/internal/sales"
 	"github.com/yacineoualid/innkeeper/internal/sales/form"
@@ -326,6 +328,51 @@ func (s *Service) FinishOrder(ctx context.Context, req *shopv1.FinishOrderReques
 	return &shopv1.FinishOrderResponse{Order: m}, nil
 }
 
+// accountIn is how long an account can be made on the page of an order. After that, there is the
+// link in the email: the address of the page may lie around for longer.
+const accountIn = 24 * time.Hour
+
+// accountOf says how it is with the account of whoever ordered. One is offered only for what is
+// paid: otherwise anybody could make some with other people's addresses.
+func (s *Service) accountOf(ctx context.Context, q *db.Queries, o db.Order) (shopv1.OrderAccount, error) {
+	if o.State != orderAccepted || s.cfg.Customers == nil {
+		return 0, nil
+	}
+	how, err := s.cfg.Customers.AccountOf(ctx, q, o.CustomerID)
+	switch {
+	case err != nil:
+		return 0, err
+	case how == customers.AccountThere:
+		return shopv1.OrderAccount_ORDER_ACCOUNT_THERE, nil
+	case how == customers.AccountOffered && o.PaidAt != nil && s.now().Sub(*o.PaidAt) < accountIn:
+		return shopv1.OrderAccount_ORDER_ACCOUNT_OFFERED, nil
+	}
+	return 0, nil
+}
+
+// OpenAccount implements the ShopService.
+func (s *Service) OpenAccount(ctx context.Context, req *shopv1.OpenAccountRequest) (*shopv1.OpenAccountResponse, error) {
+	q := s.store.Queries()
+	o, err := s.byToken(ctx, q, req.GetToken())
+	if err != nil {
+		return nil, s.fail(ctx, "find an order", err)
+	}
+	how, err := s.accountOf(ctx, q, o)
+	if err != nil {
+		return nil, s.fail(ctx, "read the account of an order", err)
+	}
+	url := ""
+	if how == shopv1.OrderAccount_ORDER_ACCOUNT_OFFERED {
+		if url, err = s.cfg.Customers.PageLink(ctx, q, o.CustomerID); err != nil {
+			return nil, s.fail(ctx, "make a link to an account", err)
+		}
+	}
+	if url == "" {
+		return nil, noAccount.in(o.Language)
+	}
+	return &shopv1.OpenAccountResponse{Url: url}, nil
+}
+
 // ReadOrder implements the ShopService.
 func (s *Service) ReadOrder(ctx context.Context, req *shopv1.ReadOrderRequest) (*shopv1.ReadOrderResponse, error) {
 	q := s.store.Queries()
@@ -360,6 +407,9 @@ func (s *Service) placed(ctx context.Context, q *db.Queries, o db.Order) (*shopv
 		Gross: form.Message(o.Gross, o.Currency), CreatedAt: timestamppb.New(o.CreatedAt), Refusal: o.Refusal, Trial: !o.Real,
 	}
 	if out.Site, err = s.orderedSite(ctx, q, o); err != nil {
+		return nil, err
+	}
+	if out.Account, err = s.accountOf(ctx, q, o); err != nil {
 		return nil, err
 	}
 	if o.State != orderWaiting {

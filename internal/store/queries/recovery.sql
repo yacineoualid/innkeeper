@@ -33,7 +33,7 @@ SELECT count(*) FROM recovery_requests WHERE user_id = @user_id AND created_at >
 INSERT INTO recovery_requests (user_id, asked_by, created_at) VALUES (@user_id, sqlc.narg('asked_by'), @now) RETURNING id;
 
 -- name: GetRecoveryRequest :one
-SELECT r.user_id, r.created_at, u.email, a.name AS asked_by_name
+SELECT r.user_id, r.created_at, u.email, u.email_confirmed_at, a.name AS asked_by_name
 FROM recovery_requests r
 JOIN users u ON u.id = r.user_id AND u.disabled_at IS NULL
 LEFT JOIN users a ON a.id = r.asked_by
