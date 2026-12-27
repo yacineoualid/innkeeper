@@ -1,0 +1,217 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.domain.v1;
+
+import "google/protobuf/timestamp.proto";
+import "innkeeper/options/v1/options.proto";
+import "innkeeper/sales/v1/money.proto";
+import "innkeeper/sales/v1/products.proto";
+
+// TldService is about the endings of domains that are sold, such as .com, and what they cost
+// (ADR-0053, decisions 5 to 9). Each is a product, with a price for a year, and one that is paid
+// once to get a domain back that ran out.
+service TldService {
+  // ListTlds returns them in the order in which customers see them.
+  rpc ListTlds(ListTldsRequest) returns (ListTldsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "sales.read";
+  }
+  // AddTlds asks the registrars about endings, and adds those that can be sold. They are not
+  // on sale yet, as they have no price. Unavailable if a registrar does not answer.
+  rpc AddTlds(AddTldsRequest) returns (AddTldsResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+  }
+  // ProposePrices works out a price for each ending from what the registrar charges, and keeps
+  // the rule for the next time. It changes no price.
+  rpc ProposePrices(ProposePricesRequest) returns (ProposePricesResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+  }
+  // SetTldPrices says what endings cost from now on in one currency. Whoever has a domain
+  // keeps the price at which they took it.
+  rpc SetTldPrices(SetTldPricesRequest) returns (SetTldPricesResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+  }
+  // SellTlds puts endings on sale, or takes them off. FailedPrecondition for one without a
+  // price, or that cannot be sold.
+  rpc SellTlds(SellTldsRequest) returns (SellTldsResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+  }
+  // SortTlds says in which order customers see them.
+  rpc SortTlds(SortTldsRequest) returns (SortTldsResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+  }
+  // SetTldRegistrar says with whom new domains of an ending are registered from now on.
+  rpc SetTldRegistrar(SetTldRegistrarRequest) returns (SetTldRegistrarResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+  }
+  // LookAtTlds asks the registrars at once what they charge. Innkeeper does so by itself each
+  // day, too.
+  rpc LookAtTlds(LookAtTldsRequest) returns (LookAtTldsResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+  }
+  // RemoveTld removes one of which nobody has or had a domain. FailedPrecondition for any
+  // other: take it off sale.
+  rpc RemoveTld(RemoveTldRequest) returns (RemoveTldResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+  }
+}
+
+// TldCosts is what the registrar charges the host for a year, or once.
+message TldCosts {
+  // Unset for what the registrar does not say.
+  innkeeper.sales.v1.Money register = 1;
+  innkeeper.sales.v1.Money renew = 2;
+  innkeeper.sales.v1.Money move = 3;
+  innkeeper.sales.v1.Money restore = 4;
+  // In the first days after a domain ran out.
+  innkeeper.sales.v1.Money restore_early = 5;
+  // The most that a year costs, in the seller's currency. Unset if there is no rate of exchange.
+  innkeeper.sales.v1.Money year_here = 6;
+  // What it costs to get a domain back, with the year that has to be paid then.
+  innkeeper.sales.v1.Money restore_here = 7;
+  google.protobuf.Timestamp looked_at = 8;
+}
+
+// Tld is what comes after the name.
+message Tld {
+  // That of the product.
+  string id = 1;
+  // Without the dot, such as "com".
+  string name = 2;
+  bool on_sale = 3;
+  // With whom new ones are registered. Empty if that account was disconnected.
+  string registrar_id = 4;
+  // Why it cannot be sold now, in English. Empty if it can.
+  string cannot = 5;
+  // Those that are offered now: by currency. For a year, and once for getting a domain back.
+  repeated innkeeper.sales.v1.Price prices = 6;
+  TldCosts costs = 7;
+  // What stays with the host of the price for a year in the seller's currency, before all other
+  // costs: without tax, and less what the registrar charges. It can be less than nothing. Unset
+  // without a price or a rate of exchange.
+  innkeeper.sales.v1.Money left = 8;
+  // For how many days after it ran out a domain can be had back early, and then for how many
+  // more. Both are 0 if the registrar does not say.
+  uint32 early_days = 9;
+  uint32 restore_days = 10;
+  // The registry takes the keys with which Innkeeper signs a domain's records.
+  bool signs = 11;
+  // How many have a domain with it now.
+  uint32 domains = 12;
+}
+
+// Rounding is how a price that was worked out is made to look like one.
+enum Rounding {
+  ROUNDING_UNSPECIFIED = 0;
+  // It stays as it is.
+  ROUNDING_NONE = 1;
+  // Up to the next one that ends in .99, .90 or .50, or to a whole one.
+  ROUNDING_99 = 2;
+  ROUNDING_90 = 3;
+  ROUNDING_50 = 4;
+  ROUNDING_WHOLE = 5;
+}
+
+// PriceRule makes a price from what the registrar charges.
+message PriceRule {
+  // How much comes on top, from 0 to 1,000.
+  uint32 percent = 1;
+  // And a fixed sum besides, in the currency of the prices. Unset for nothing.
+  innkeeper.sales.v1.Money plus = 2;
+  Rounding rounding = 3;
+  // Tax is in the price.
+  bool tax_included = 4;
+}
+
+message ListTldsRequest {}
+
+message ListTldsResponse {
+  repeated Tld tlds = 1;
+  // The seller's.
+  string currency = 2;
+  // As it was used last, or a usual one.
+  PriceRule rule = 3;
+}
+
+message AddTldsRequest {
+  // Such as "com". A dot in front does no harm.
+  repeated string names = 1;
+  // With whom. Empty for whoever has an ending for less.
+  string registrar_id = 2 [(innkeeper.options.v1.names) = NAMES_STAFF];
+}
+
+message AddTldsResponse {
+  // Those that were added.
+  repeated string added = 1;
+  message Refused {
+    string name = 1;
+    // In English.
+    string why = 2;
+  }
+  repeated Refused refused = 2;
+}
+
+message ProposePricesRequest {
+  // Of the prices, such as "EUR".
+  string currency = 1;
+  PriceRule rule = 2;
+}
+
+message ProposePricesResponse {
+  message Proposal {
+    string tld_id = 1;
+    innkeeper.sales.v1.Money year = 2;
+    // Unset if the registrar does not say what it charges for that.
+    innkeeper.sales.v1.Money back = 3;
+  }
+  // None for endings of which the costs are not known, or cannot be said in this currency.
+  repeated Proposal proposals = 1;
+}
+
+message SetTldPricesRequest {
+  string currency = 1;
+  bool tax_included = 2;
+  message New {
+    string tld_id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+    // For a year. Unset for no price in this currency.
+    innkeeper.sales.v1.Money year = 2;
+    // To get a domain back, once. Unset for none: then nobody can.
+    innkeeper.sales.v1.Money back = 3;
+  }
+  repeated New prices = 3;
+}
+
+message SetTldPricesResponse {}
+
+message SellTldsRequest {
+  repeated string ids = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  bool on_sale = 2;
+}
+
+message SellTldsResponse {}
+
+message SortTldsRequest {
+  // All of them.
+  repeated string ids = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+}
+
+message SortTldsResponse {}
+
+message SetTldRegistrarRequest {
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  string registrar_id = 2 [(innkeeper.options.v1.names) = NAMES_STAFF];
+}
+
+message SetTldRegistrarResponse {}
+
+message LookAtTldsRequest {}
+
+message LookAtTldsResponse {}
+
+message RemoveTldRequest {
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+}
+
+message RemoveTldResponse {}

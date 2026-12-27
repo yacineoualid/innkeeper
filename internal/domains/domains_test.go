@@ -9,11 +9,13 @@ import (
 	"testing"
 	"time"
 
+	"connectrpc.com/connect/v2"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
 	domainv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/domain/v1"
 	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/money"
 	"github.com/yacineoualid/innkeeper/internal/registrar/openprovider/openprovidertest"
 	"github.com/yacineoualid/innkeeper/internal/registrar/opensrs/opensrstest"
 	"github.com/yacineoualid/innkeeper/internal/registrar/registrartest"
@@ -34,6 +36,7 @@ type harness struct {
 	openprovider *openprovidertest.Server
 	opensrs      *opensrstest.Server
 	staff        []string
+	noRates      bool
 }
 
 func newHarness(t *testing.T) *harness {
@@ -49,6 +52,20 @@ func newHarness(t *testing.T) *harness {
 	}
 	h.s = New(h.st, Config{
 		Keyring: keyring, OpenproviderURL: one.URL, OpenSRSURL: two.URL, PublicURL: "https://panel.example.com", Now: func() time.Time { return h.now },
+		// A dollar is 80 cents of a euro.
+		InCurrency: func(_ context.Context, a money.Amount, currency string) (money.Amount, error) {
+			switch {
+			case a.Currency() == currency:
+				return a, nil
+			case h.noRates:
+				return money.Amount{}, connect.NewError(connect.CodeFailedPrecondition, "no rate")
+			case a.Currency() == "USD" && currency == "EUR":
+				return money.New(a.Units()*4/5, currency)
+			case a.Currency() == "EUR" && currency == "USD":
+				return money.New(a.Units()*5/4, currency)
+			}
+			return money.Amount{}, connect.NewError(connect.CodeFailedPrecondition, "no rate")
+		},
 		Tell: func(_ context.Context, _ pgx.Tx, _ *db.Queries, subject, text string) (bool, error) {
 			h.staff = append(h.staff, subject+"\n"+text)
 			return true, nil
@@ -98,4 +115,13 @@ func (h *harness) registrars() []*domainv1.Registrar {
 	r, err := h.s.ListRegistrars(h.ctx, &domainv1.ListRegistrarsRequest{})
 	h.ok(err)
 	return r.GetRegistrars()
+}
+
+func (h *harness) both() (openprovider, opensrs string) {
+	h.t.Helper()
+	a, err := h.connect(domainv1.RegistrarKind_REGISTRAR_KIND_OPENPROVIDER, openprovidertest.Username, openprovidertest.Password, false)
+	h.ok(err)
+	b, err := h.connect(domainv1.RegistrarKind_REGISTRAR_KIND_OPENSRS, opensrstest.Username, opensrstest.Key, false)
+	h.ok(err)
+	return a.GetId(), b.GetId()
 }

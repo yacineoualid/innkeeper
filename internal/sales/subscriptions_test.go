@@ -284,6 +284,17 @@ func TestStartSubscriptionRefused(t *testing.T) {
 	large := h.one(`INSERT INTO plans (name, created_at, updated_at) VALUES ('Large', now(), now()) RETURNING id`)
 	_, err = h.s.UpdateProduct(h.ctx, &salesv1.UpdateProductRequest{Id: h.hosting.GetId(), Details: &salesv1.ProductDetails{Name: "Small hosting", Shelf: salesv1.Shelf_SHELF_ON_SALE, PlanId: large.String()}})
 	h.code("another plan", err, connect.CodeFailedPrecondition, "make another product")
+	// A domain has a name, and is ordered with it.
+	q, year := h.st.Queries(), int64(1690)
+	com, err := NewEnding(h.ctx, q, "com", h.now)
+	h.ok("make an ending", err)
+	_, err = PriceEnding(h.ctx, q, com.ID, "EUR", EndingPrice{Year: &year}, h.now)
+	h.ok("price it", err)
+	h.ok("put it on sale", q.SetShelf(h.ctx, db.SetShelfParams{ID: com.ID, Shelf: ShelfOnSale, Now: h.now}))
+	p, err := h.s.product(h.ctx, com.ID)
+	h.ok("read it", err)
+	_, err = h.s.StartSubscription(h.ctx, h.start(p, ""))
+	h.code("a domain without a name", err, connect.CodeFailedPrecondition, "under Sales, Domains")
 }
 
 // Prices are for those who pay, and for whoever does the billing. All others who may see

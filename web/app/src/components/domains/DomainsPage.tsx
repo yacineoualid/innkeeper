@@ -12,8 +12,9 @@ import { moneyText } from "../../lib/money.ts";
 import { type RegistrarInfo, registrarInfo, registrars } from "../../lib/registrars.ts";
 import { StepUpCancelled } from "../../lib/stepup.ts";
 import { useStepUp } from "../StepUp.tsx";
+import { Endings } from "./Endings.tsx";
 
-/** Selling domains (ADR-0053): the accounts with registrars. */
+/** Selling domains (ADR-0053): the endings with their prices, and the accounts with registrars. */
 export function DomainsPage({ canManage }: { canManage: boolean }) {
   const { data, error, isPending } = useQuery(RegistrarService.method.listRegistrars, {});
   if (error) return <Notice tone="danger">{errorMessage(error)}</Notice>;
@@ -21,6 +22,7 @@ export function DomainsPage({ canManage }: { canManage: boolean }) {
   const others = registrars.filter((r) => !data.registrars.some((x) => x.kind === r.kind));
   return (
     <>
+      {data.registrars.length > 0 && <Endings registrars={data.registrars} canManage={canManage} />}
       {data.registrars.map((r) => (
         <Connected key={r.id} registrar={r} canManage={canManage} />
       ))}
@@ -63,8 +65,8 @@ function Others({
       <div className="flex flex-col gap-4 text-sm">
         {none && (
           <p className="text-fg-muted">
-            Being built: endings and their prices, and ordering a domain with the hosting. Now you
-            can connect the account, and see whether it works.
+            Being built: ordering a domain with the hosting. Now you can connect the account, and
+            set the prices.
           </p>
         )}
         {!canManage && none && <p>No registrar is connected.</p>}

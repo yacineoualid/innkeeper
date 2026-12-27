@@ -16,6 +16,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/domain/v1/domainv1connect"
+	"github.com/yacineoualid/innkeeper/internal/money"
 	"github.com/yacineoualid/innkeeper/internal/registrar"
 	"github.com/yacineoualid/innkeeper/internal/sales/form"
 	"github.com/yacineoualid/innkeeper/internal/secrets"
@@ -27,6 +28,8 @@ const (
 	// checkEvery is how often Innkeeper looks at the accounts with registrars, and checkFirst
 	// how long after a start.
 	checkEvery, checkFirst = time.Hour, time.Minute
+	// lookAfter is how old what a registrar said of its prices gets, before it is asked again.
+	lookAfter = 20 * time.Hour
 )
 
 // Config configures the service.
@@ -37,6 +40,8 @@ type Config struct {
 	OpenproviderURL, OpenSRSURL string
 	// PublicURL is the panel's address, for links.
 	PublicURL string
+	// InCurrency says what an amount is in another currency today; *billing.Service does.
+	InCurrency func(ctx context.Context, a money.Amount, currency string) (money.Amount, error)
 	// Tell has an email sent to those of the staff who do the billing.
 	Tell func(ctx context.Context, tx pgx.Tx, q *db.Queries, subject, text string) (bool, error)
 	Now  func() time.Time
@@ -59,7 +64,10 @@ type client struct {
 	of string
 }
 
-var _ domainv1connect.RegistrarServiceHandler = (*Service)(nil)
+var (
+	_ domainv1connect.RegistrarServiceHandler = (*Service)(nil)
+	_ domainv1connect.TldServiceHandler       = (*Service)(nil)
+)
 
 // New returns the service. Run it.
 func New(st *store.Store, cfg Config, log *slog.Logger) *Service {
@@ -72,6 +80,7 @@ func New(st *store.Store, cfg Config, log *slog.Logger) *Service {
 // Register adds the services to the web API's server.
 func (s *Service) Register(server *connect.Server) {
 	domainv1connect.RegisterRegistrarServiceHandler(server, s)
+	domainv1connect.RegisterTldServiceHandler(server, s)
 }
 
 func (s *Service) now() time.Time { return s.cfg.Now().UTC().Truncate(time.Microsecond) }
@@ -96,6 +105,9 @@ func (s *Service) Run(ctx context.Context) {
 		wait = checkEvery
 		if err := s.CheckRegistrars(ctx); err != nil && ctx.Err() == nil {
 			s.log.WarnContext(ctx, "could not look at all accounts with registrars", "error", err)
+		}
+		if err := s.LookAtOldEndings(ctx); err != nil && ctx.Err() == nil {
+			s.log.WarnContext(ctx, "could not ask all registrars what they charge", "error", err)
 		}
 	}
 }

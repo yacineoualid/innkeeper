@@ -35,6 +35,7 @@ const (
 var (
 	kinds = map[salesv1.ProductKind]string{
 		salesv1.ProductKind_PRODUCT_KIND_HOSTING: "hosting", salesv1.ProductKind_PRODUCT_KIND_EXTRA: "extra", salesv1.ProductKind_PRODUCT_KIND_OTHER: "other",
+		salesv1.ProductKind_PRODUCT_KIND_DOMAIN: kindDomain,
 	}
 	shelves = map[salesv1.Shelf]string{
 		salesv1.Shelf_SHELF_PREPARING: "preparing", salesv1.Shelf_SHELF_ON_SALE: "on_sale", salesv1.Shelf_SHELF_ON_REQUEST: "on_request", salesv1.Shelf_SHELF_RETIRED: "retired",
@@ -374,6 +375,9 @@ func (s *Service) CreateProduct(ctx context.Context, req *salesv1.CreateProductR
 	if kind == "" {
 		return nil, invalid("say what kind of product it is")
 	}
+	if kind == kindDomain {
+		return nil, errEnding
+	}
 	d, err := parseDetails(kind, req.GetDetails())
 	if err != nil {
 		return nil, err
@@ -440,6 +444,9 @@ func lockProduct(ctx context.Context, q *db.Queries, id uuid.UUID) (db.Product, 
 	p, err := q.LockProduct(ctx, id)
 	if store.IsNotFound(err) {
 		return p, errNoProduct
+	}
+	if err == nil && p.Kind == kindDomain {
+		return p, errEnding
 	}
 	return p, err
 }
