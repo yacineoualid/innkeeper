@@ -50,6 +50,7 @@ The business side: a shop, invoices, taxes and a support desk. Then moving accou
 | [Plans](docs/admin/plans.md) | What a project may have and use: three plans to begin with, exceptions, and what happens when a limit is reached |
 | [Products and prices](docs/admin/products-and-prices.md) | What you sell and as whom: products, prices in each currency, what a customer has, and your terms with who agreed to them |
 | [The shop](docs/admin/shop.md) | Pages on which people order hosting for themselves: what it needs, opening it, links from your own site, and the orders |
+| [Selling domains](docs/admin/selling-domains.md) | Your account with a registrar, through which customers will get domains (being built) |
 | [Taxes](docs/admin/taxes.md) | How you stand with the tax office, who pays which tax, what a price with tax means abroad, and your own rates |
 | [Bills and payments](docs/admin/bills.md) | Whether your country allows these bills, numbers, writing and taking back bills, the paper, payments and the bank's file, and what the tax office wants |
 | [Renewals and endings](docs/admin/renewals.md) | Bills that come by themselves before each new period, what happens when somebody ends something, and what to do after a restore |

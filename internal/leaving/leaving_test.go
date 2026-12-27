@@ -288,7 +288,7 @@ func TestMyDataHasEveryTable(t *testing.T) {
 			"mail_addresses", "mail_domains", "mail_passwords", "mailboxes", "processes", "registry_logins", "restores", "sites", "suspensions", "zone_keys", "zone_versions", "zones", "ended_projects",
 		},
 		"the host's own, which only says who of the staff did it": {
-			"advice_put_away", "join_tokens", "mail_let_go", "name_server_copies", "payment_services", "price_changes", "recovery_key", "term_versions", "unwelcome", "update_runs", "vouchers", "left_out", "customer_places",
+			"advice_put_away", "join_tokens", "mail_let_go", "name_server_copies", "payment_services", "price_changes", "recovery_key", "registrars", "term_versions", "unwelcome", "update_runs", "vouchers", "left_out", "customer_places",
 		},
 		"over within hours": {"database_tool_sessions", "mailbox_openings", "webauthn_ceremonies", "recovery_tokens", "keep_links"},
 		"about a bill or a payment that is there already": {

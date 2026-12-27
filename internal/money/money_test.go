@@ -218,3 +218,42 @@ func TestNoFractions(t *testing.T) {
 		}
 	}
 }
+
+func TestParse(t *testing.T) {
+	for _, c := range []struct {
+		text, currency string
+		units          int64
+	}{
+		{"9.77", "USD", 977},
+		{"9.7", "USD", 970},
+		{"9", "EUR", 900},
+		{"0", "EUR", 0},
+		{"9.770", "USD", 977},
+		// A cost is never too low.
+		{"9.7701", "USD", 978},
+		{"9.771", "USD", 978},
+		{"0.0001", "EUR", 1},
+		{"-9.771", "EUR", -978},
+		{"1200", "JPY", 1200},
+		{"1200.1", "JPY", 1201},
+		{"1.2345", "TND", 1235},
+		{"92233720368547758.07", "EUR", math.MaxInt64},
+	} {
+		if a, err := Parse(c.text, c.currency); err != nil || a.Units() != c.units || a.Currency() != c.currency {
+			t.Errorf("%s %s: %v, %v", c.text, c.currency, a, err)
+		}
+	}
+	for _, text := range []string{"", ".", "-", "1.", ".5", "1,5", "1.2.3", "1e3", "1E999999999", " 1", "+1", "--1", "0x10", "NaN", "١", strings.Repeat("1", 41)} {
+		if a, err := Parse(text, "EUR"); err == nil {
+			t.Errorf("%q is %v", text, a)
+		}
+	}
+	for _, text := range []string{"92233720368547758.08", "92233720368547758.071"} {
+		if _, err := Parse(text, "EUR"); !errors.Is(err, ErrTooLarge) {
+			t.Errorf("%s: %v", text, err)
+		}
+	}
+	if _, err := Parse("1", "euro"); !errors.Is(err, ErrCurrency) {
+		t.Errorf("a currency that is none: %v", err)
+	}
+}

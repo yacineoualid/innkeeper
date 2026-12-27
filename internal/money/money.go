@@ -8,6 +8,7 @@ package money
 import (
 	"errors"
 	"fmt"
+	"math"
 	"math/big"
 	"math/bits"
 	"slices"
@@ -55,6 +56,35 @@ type Amount struct {
 func New(units int64, currency string) (Amount, error) {
 	if _, ok := CurrencyOf(currency); !ok {
 		return Amount{}, fmt.Errorf("%w: %.10q", ErrCurrency, currency)
+	}
+	return Amount{units, currency}, nil
+}
+
+// Parse reads a decimal number, as others write their prices: "9.77". What is less than the
+// currency's smallest unit is rounded away from zero, so that a cost is never too low.
+func Parse(text, currency string) (Amount, error) {
+	c, ok := CurrencyOf(currency)
+	if !ok {
+		return Amount{}, fmt.Errorf("%w: %.10q", ErrCurrency, currency)
+	}
+	digits, minus := strings.CutPrefix(text, "-")
+	whole, part, dot := strings.Cut(digits, ".")
+	if whole == "" || dot && part == "" || len(digits) > 40 || strings.Trim(whole+part, "0123456789") != "" {
+		return Amount{}, fmt.Errorf("%.20q is no amount", text)
+	}
+	more := false
+	if len(part) > c.Decimals {
+		part, more = part[:c.Decimals], strings.Trim(part[c.Decimals:], "0") != ""
+	}
+	units, err := strconv.ParseInt(whole+part+strings.Repeat("0", c.Decimals-len(part)), 10, 64)
+	if err != nil || more && units == math.MaxInt64 {
+		return Amount{}, ErrTooLarge
+	}
+	if more {
+		units++
+	}
+	if minus {
+		units = -units
 	}
 	return Amount{units, currency}, nil
 }

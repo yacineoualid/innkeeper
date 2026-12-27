@@ -1281,6 +1281,25 @@ type RecoveryToken struct {
 	Emailed   bool
 }
 
+type Registrar struct {
+	ID             uuid.UUID
+	SellerID       uuid.UUID
+	Kind           string
+	AccountID      string
+	AccountName    string
+	Trial          bool
+	Username       string
+	SecretSealed   []byte
+	Currency       string
+	Balance        int64
+	CheckedAt      time.Time
+	Problem        string
+	ProblemSince   *time.Time
+	ConnectedAt    time.Time
+	ConnectedBy    *uuid.UUID
+	DisconnectedAt *time.Time
+}
+
 type RegistryLogin struct {
 	AccountID      uuid.UUID
 	Server         string
