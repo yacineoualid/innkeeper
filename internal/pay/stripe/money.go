@@ -134,7 +134,7 @@ func (c *Client) LookDispute(ctx context.Context, id string) (pay.Dispute, error
 	if !ok {
 		return pay.Dispute{}, fmt.Errorf("Stripe says of a dispute that it is %.40q", d.Status) //nolint:staticcheck // Stripe is a name
 	}
-	out := pay.Dispute{ID: d.ID, Payment: d.Payment, Amount: amountOf(d.Amount, d.Currency), State: state, Reason: d.Reason, At: time.Unix(d.Created, 0).UTC()}
+	out := pay.Dispute{ID: d.ID, Payment: d.Payment, Amount: amountOf(d.Amount, d.Currency), State: state, Reason: d.Reason, Fraud: d.Reason == "fraudulent", At: time.Unix(d.Created, 0).UTC()}
 	for _, m := range d.Moved {
 		out.Taken = out.Taken || m.Amount < 0
 		out.Returned = out.Returned || m.Amount > 0
@@ -143,6 +143,18 @@ func (c *Client) LookDispute(ctx context.Context, id string) (pay.Dispute, error
 		out.AnswerBy = time.Unix(by, 0).UTC()
 	}
 	return out, nil
+}
+
+// LookWarning implements pay.Service. The right to charges is enough for it.
+func (c *Client) LookWarning(ctx context.Context, id string) (pay.Warning, error) {
+	var w struct {
+		ID      string `json:"id"`
+		Payment string `json:"payment_intent"`
+		Type    string `json:"fraud_type"`
+		Created int64  `json:"created"`
+	}
+	err := c.call(ctx, http.MethodGet, path("radar/early_fraud_warnings", id), nil, "", &w)
+	return pay.Warning{ID: w.ID, Payment: w.Payment, Reason: w.Type, At: time.Unix(w.Created, 0).UTC()}, err
 }
 
 // entry is something that moved on the account (a balance transaction).

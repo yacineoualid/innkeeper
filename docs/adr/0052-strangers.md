@@ -92,7 +92,7 @@ The program is some hundred instructions, needs no other software, and stays whe
 10. **What is less meanwhile**: all mailboxes and programs of a project together can write to 100 recipients an hour, and mail to other servers goes only through ours. The panel says so, and until when. The shop says it before somebody buys.
 11. **An eye on them**: if something keeps their share of the processor busy for three hours, the staff hear of it, as that is what digging for coins looks like. The nightly look for harmful files runs every hour for them.
 12. **False pages**: that look knows a new sign, for all projects. A page that asks for a password, a PIN or a card, and has the name of a bank or of a firm that is often imitated in its title. The staff hear of it. The look does not know the domain: if the site really is that firm's, somebody says once that the page belongs there.
-13. **If a bank warns that the card was stolen**, or takes the money back for fraud, a new customer's projects are suspended at once, by Innkeeper (Q3). The staff get one button that gives the money back and ends all of it, and one that lets it go on. With a customer whom one knows, the staff only hear of it.
+13. **If a bank warns that the card was stolen**, or takes the money back for fraud, a new customer's projects are suspended at once, by Innkeeper (Q3). The staff get one button that gives the money back and ends all of it, and one that lets it go on. With a customer whom one knows, the staff only hear of it. Stripe's key needs no other right for this than it has. After a restore, nobody is suspended by itself for this, as old warnings come again.
 
 ### Whose domain it is
 

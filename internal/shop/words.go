@@ -85,6 +85,7 @@ var (
 	numbersWait     = problem{connect.CodeFailedPrecondition, "bills wait at the moment, as this was put back from a backup. Try again tomorrow, or write to us", "Rechnungen warten gerade, weil hier eine Sicherung zurückgespielt wurde. Versuchen Sie es morgen noch einmal, oder schreiben Sie uns"}
 	firstOrderWaits = problem{connect.CodeFailedPrecondition, "your first order waits for its transfer. You can order more once the money is here", "Ihre erste Bestellung wartet noch auf die Überweisung. Sobald das Geld da ist, können Sie mehr bestellen"}
 	payFirst        = problem{connect.CodeFailedPrecondition, "a project of yours is suspended because a bill is not paid. Pay it first", "eines Ihrer Projekte ist gesperrt, weil eine Rechnung nicht bezahlt ist. Bitte bezahlen Sie sie zuerst"}
+	askFirst        = problem{connect.CodeFailedPrecondition, "a project of yours is suspended because of what your bank says of a payment. Write to us first", "eines Ihrer Projekte ist gesperrt, weil Ihre Bank etwas zu einer Zahlung gemeldet hat. Bitte schreiben Sie uns zuerst"}
 
 	notTaken   = problem{connect.CodeFailedPrecondition, "we cannot take an order from you here. If you think that this is a mistake, write to %s", "wir können hier keine Bestellung von Ihnen annehmen. Falls das ein Irrtum ist, schreiben Sie an %s"}
 	noCancel   = problem{connect.CodeFailedPrecondition, "this order is not waiting any more, so it cannot be cancelled here", "diese Bestellung wartet nicht mehr und kann hier nicht mehr storniert werden"}

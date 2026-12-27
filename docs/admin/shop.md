@@ -147,7 +147,7 @@ Some people pay with the card of somebody else, and want to send spam or keep a 
 | The email address is one that people use for a day | The bank has another postcode for the card |
 | It is the third order within a day from the same internet connection or with the same card, under another name | Three tries to pay were refused before |
 | The domain has the name of a bank or a firm in it that false pages like to use | |
-| Somebody with this card took a payment back through their bank, or the card is on [your list](#from-whom-you-take-nothing) | |
+| Somebody with this card took a payment back through their bank, or a [bank warned](cards.md#if-a-bank-warns-you) of it, or the card is on [your list](#from-whom-you-take-nothing) | |
 
 None of these proves anything. A present for somebody abroad is paid with a foreign card, too. So look at the whole: does the name fit the email address, and the domain what they want to do? If you are not sure, write to them.
 

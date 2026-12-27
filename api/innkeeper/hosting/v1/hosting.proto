@@ -133,6 +133,9 @@ enum SuspensionKind {
   SUSPENSION_KIND_UNPAID = 2;
   // Its product has ended.
   SUSPENSION_KIND_ENDED = 3;
+  // A bank says that the owner of the card did not pay (ADR-0052). It goes on once the staff say
+  // so under Sales.
+  SUSPENSION_KIND_FRAUD = 4;
 }
 
 // SuspensionReason is one of the reasons for which an account is suspended.

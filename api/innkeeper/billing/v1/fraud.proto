@@ -1,0 +1,86 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.billing.v1;
+
+import "google/protobuf/timestamp.proto";
+import "innkeeper/options/v1/options.proto";
+import "innkeeper/sales/v1/money.proto";
+
+// FraudService has what banks say of cards with which somebody else may have paid (ADR-0052).
+service FraudService {
+  // ListFraudWarnings returns those about which nobody has decided, the newest first, and then
+  // the others of the last 90 days.
+  rpc ListFraudWarnings(ListFraudWarningsRequest) returns (ListFraudWarningsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "sales.read";
+  }
+  // LetWarnedGoOn says that all is well with a customer: what was suspended for the warnings goes
+  // on, and they get an email if it was.
+  rpc LetWarnedGoOn(LetWarnedGoOnRequest) returns (LetWarnedGoOnResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+  }
+  // EndWarned gives a customer all the money back that they paid online, takes their bills back,
+  // and ends all that they have. Their projects stay suspended. FailedPrecondition if nothing of
+  // theirs is suspended for a warning.
+  rpc EndWarned(EndWarnedRequest) returns (EndWarnedResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+  }
+}
+
+message FraudWarning {
+  string customer_id = 1;
+  string customer_name = 2;
+  // The payment, as the payment service calls it, and the bill that it was for.
+  string payment_id = 3;
+  string invoice_id = 4;
+  string invoice_number = 5;
+  innkeeper.sales.v1.Money amount = 6;
+  // The service's word, such as "made_with_stolen_card".
+  string reason = 7;
+  // The bank has taken the money back already.
+  bool taken = 8;
+  // Innkeeper suspended the customer's projects.
+  bool stopped = 9;
+  google.protobuf.Timestamp heard_at = 10;
+  FraudDecision decision = 11;
+  google.protobuf.Timestamp decided_at = 12;
+  // Who decided; empty if they are gone.
+  string decided_by = 13;
+}
+
+enum FraudDecision {
+  // Nobody has decided yet.
+  FRAUD_DECISION_UNSPECIFIED = 0;
+  // All is well.
+  FRAUD_DECISION_LET_GO = 1;
+  // The money went back, and all of theirs ended.
+  FRAUD_DECISION_GAVE_BACK = 2;
+}
+
+message ListFraudWarningsRequest {
+  // Only those about this customer. Empty for all.
+  string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
+}
+
+message ListFraudWarningsResponse {
+  repeated FraudWarning warnings = 1;
+}
+
+message LetWarnedGoOnRequest {
+  string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
+}
+
+message LetWarnedGoOnResponse {}
+
+message EndWarnedRequest {
+  string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
+}
+
+message EndWarnedResponse {
+  // What goes back to the cards.
+  innkeeper.sales.v1.Money gives_back = 1;
+  // The payment service does not answer now: Innkeeper tries it again until it does.
+  bool later = 2;
+}

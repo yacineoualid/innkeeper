@@ -129,6 +129,9 @@ const (
 	SuspensionKind_SUSPENSION_KIND_UNPAID SuspensionKind = 2
 	// Its product has ended.
 	SuspensionKind_SUSPENSION_KIND_ENDED SuspensionKind = 3
+	// A bank says that the owner of the card did not pay (ADR-0052). It goes on once the staff say
+	// so under Sales.
+	SuspensionKind_SUSPENSION_KIND_FRAUD SuspensionKind = 4
 )
 
 // Enum value maps for SuspensionKind.
@@ -138,12 +141,14 @@ var (
 		1: "SUSPENSION_KIND_STAFF",
 		2: "SUSPENSION_KIND_UNPAID",
 		3: "SUSPENSION_KIND_ENDED",
+		4: "SUSPENSION_KIND_FRAUD",
 	}
 	SuspensionKind_value = map[string]int32{
 		"SUSPENSION_KIND_UNSPECIFIED": 0,
 		"SUSPENSION_KIND_STAFF":       1,
 		"SUSPENSION_KIND_UNPAID":      2,
 		"SUSPENSION_KIND_ENDED":       3,
+		"SUSPENSION_KIND_FRAUD":       4,
 	}
 )
 
@@ -1640,12 +1645,13 @@ const file_innkeeper_hosting_v1_hosting_proto_rawDesc = "" +
 	"\x17ACCOUNT_STATE_RESTORING\x10\t\x12\x1e\n" +
 	"\x1aACCOUNT_STATE_DATA_MISSING\x10\n" +
 	"\x12\x1b\n" +
-	"\x17ACCOUNT_STATE_SUSPENDED\x10\v*\x83\x01\n" +
+	"\x17ACCOUNT_STATE_SUSPENDED\x10\v*\x9e\x01\n" +
 	"\x0eSuspensionKind\x12\x1f\n" +
 	"\x1bSUSPENSION_KIND_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15SUSPENSION_KIND_STAFF\x10\x01\x12\x1a\n" +
 	"\x16SUSPENSION_KIND_UNPAID\x10\x02\x12\x19\n" +
-	"\x15SUSPENSION_KIND_ENDED\x10\x032\x96\a\n" +
+	"\x15SUSPENSION_KIND_ENDED\x10\x03\x12\x19\n" +
+	"\x15SUSPENSION_KIND_FRAUD\x10\x042\x96\a\n" +
 	"\x0eHostingService\x12~\n" +
 	"\fListAccounts\x12).innkeeper.hosting.v1.ListAccountsRequest\x1a*.innkeeper.hosting.v1.ListAccountsResponse\"\x17\xd2\xf3\x18\fhosting.read\xe0\xf3\x18\x01\x90\x02\x01\x12}\n" +
 	"\rCreateAccount\x12*.innkeeper.hosting.v1.CreateAccountRequest\x1a+.innkeeper.hosting.v1.CreateAccountResponse\"\x13\xd2\xf3\x18\x0fprojects.manage\x12}\n" +

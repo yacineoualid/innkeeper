@@ -13,6 +13,7 @@ import { formatDate } from "../../lib/format.ts";
 import { checkName, describeLimits, describeState } from "../../lib/hosting.ts";
 import { StepUpCancelled } from "../../lib/stepup.ts";
 import { CustomerAccount } from "../billing/CustomerAccount.tsx";
+import { CustomerWarnings } from "../billing/FraudWarnings.tsx";
 import { Looks } from "../people/Looks.tsx";
 import { People } from "../people/People.tsx";
 import { PlanChoice, usePlanChoice } from "../plans/PlanChoice.tsx";
@@ -63,6 +64,7 @@ export function CustomerPage({
         {back}
         <h1 className="text-2xl font-semibold break-words">{customer.name}</h1>
       </div>
+      <CustomerWarnings customerId={id} />
       {customer.newUntil && (
         <Newcomer
           customer={customer}

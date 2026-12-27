@@ -25,6 +25,7 @@ type state struct {
 	taxOff   bool
 	refunds  map[string]*refund
 	disputes map[string]*dispute
+	warnings map[string]*warning
 	payouts  map[string]*payout
 }
 

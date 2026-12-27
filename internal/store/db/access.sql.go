@@ -150,12 +150,12 @@ func (q *Queries) RoleInCustomer(ctx context.Context, arg RoleInCustomerParams) 
 
 const rolesInProject = `-- name: RolesInProject :many
 SELECT m.role, true AS in_customer, (a.suspended_at IS NOT NULL)::boolean AS suspended,
-    EXISTS (SELECT 1 FROM suspensions s WHERE s.account_id = a.id AND s.kind = 'staff')::boolean AS by_staff FROM hosting_accounts a
+    EXISTS (SELECT 1 FROM suspensions s WHERE s.account_id = a.id AND s.kind IN ('staff', 'fraud'))::boolean AS by_staff FROM hosting_accounts a
 JOIN memberships m ON m.organization_id = a.customer_id AND m.user_id = $1
 WHERE a.id = $2
 UNION ALL
 SELECT p.role, false AS in_customer, (a.suspended_at IS NOT NULL)::boolean AS suspended,
-    EXISTS (SELECT 1 FROM suspensions s WHERE s.account_id = a.id AND s.kind = 'staff')::boolean AS by_staff FROM project_members p
+    EXISTS (SELECT 1 FROM suspensions s WHERE s.account_id = a.id AND s.kind IN ('staff', 'fraud'))::boolean AS by_staff FROM project_members p
 JOIN hosting_accounts a ON a.id = p.account_id
 WHERE p.account_id = $2 AND p.user_id = $1
 `
@@ -200,10 +200,11 @@ func (q *Queries) RolesInProject(ctx context.Context, arg RolesInProjectParams) 
 }
 
 const suspendedByStaff = `-- name: SuspendedByStaff :one
-SELECT EXISTS (SELECT 1 FROM suspensions WHERE account_id = $1 AND kind = 'staff')::boolean
+SELECT EXISTS (SELECT 1 FROM suspensions WHERE account_id = $1 AND kind IN ('staff', 'fraud'))::boolean
 `
 
-// Whether the staff have a reason of their own to keep a project suspended.
+// Whether the staff have a reason of their own to keep a project suspended, or a bank warned
+// them of its customer.
 func (q *Queries) SuspendedByStaff(ctx context.Context, accountID uuid.UUID) (bool, error) {
 	row := q.db.QueryRow(ctx, suspendedByStaff, accountID)
 	var column_1 bool

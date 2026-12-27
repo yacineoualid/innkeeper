@@ -75,7 +75,7 @@ func (s *Server) moves(category, source string, amount, fee int64, currency stri
 func feeOf(n int64) int64 { return (n*15+500)/1000 + 25 }
 
 func (s *Server) moneys() {
-	s.refunds, s.disputes, s.payouts = map[string]*refund{}, map[string]*dispute{}, map[string]*payout{}
+	s.refunds, s.disputes, s.payouts, s.warnings = map[string]*refund{}, map[string]*dispute{}, map[string]*payout{}, map[string]*warning{}
 	s.handle("GET /v1/balance", "balance_read", false, func(r *request) (any, error) {
 		var available int64
 		for _, e := range s.entries {
@@ -105,6 +105,7 @@ func (s *Server) moneys() {
 	one(s, "refunds", "refund", "charge_read", s.refunds)
 	one(s, "disputes", "dispute", "dispute_read", s.disputes)
 	one(s, "payouts", "payout", "payout_read", s.payouts)
+	one(s, "radar/early_fraud_warnings", "radar.early_fraud_warning", "charge_read", s.warnings)
 }
 
 func one[T any](s *Server, plural, kind, right string, all map[string]*T) {
@@ -250,6 +251,29 @@ func (s *Server) Dispute(payment string, n int64, reason string, ask bool) strin
 	}
 	s.tell("charge.dispute.created", d.ID)
 	return d.ID
+}
+
+// warning is one of a bank that somebody else paid.
+type warning struct {
+	ID         string `json:"id"`
+	Object     string `json:"object"`
+	Actionable bool   `json:"actionable"`
+	Charge     string `json:"charge"`
+	Payment    string `json:"payment_intent"`
+	Type       string `json:"fraud_type"`
+	Created    int64  `json:"created"`
+	Real       bool   `json:"livemode"`
+}
+
+// Warn has the bank say that somebody else made a payment, and returns the name of the warning.
+func (s *Server) Warn(payment, why string) string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	i := s.intents[payment]
+	w := &warning{ID: s.id("issfr"), Object: "radar.early_fraud_warning", Actionable: true, Charge: i.Charge.ID, Payment: payment, Type: why, Created: s.now().Unix(), Real: i.Real}
+	s.warnings[w.ID] = w
+	s.tell("radar.early_fraud_warning.created", w.ID)
+	return w.ID
 }
 
 func (s *Server) takes(d *dispute) {

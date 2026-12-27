@@ -276,3 +276,44 @@ func TestSuspendedStaysNew(t *testing.T) {
 		}
 	}
 }
+
+// TestSuspendedForAWarning: whoever decides about a warning of a bank does so in one place, and
+// a project does not get stuck once that is done (ADR-0052, decision 13).
+func TestSuspendedForAWarning(t *testing.T) {
+	h := newHarness(t)
+	h.addNode("main", time.Second, "web")
+	mallory := h.customer("Mallory")
+	res, err := h.h.CreateAccount(h.owner, &hostingv1.CreateAccountRequest{Name: "loans", CustomerId: mallory})
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := uuid.MustParse(res.GetAccount().GetId())
+	if err := h.st.TxPgx(bg, func(tx pgx.Tx, q *db.Queries) error {
+		_, err := h.svc.Suspend(bg, tx, q, id, suspend.Fraud, "The bank says so.", nil, time.Now())
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	h.exec(`WITH s AS (INSERT INTO sellers (legal_name, address_lines, city, country, currency, created_at, updated_at) VALUES ('Ada', '{A street}', 'Berlin', 'DE', 'EUR', now(), now()) RETURNING id),
+		i AS (INSERT INTO invoices (seller_id, customer_id, kind, currency, net, tax, gross, language, created_at, updated_at) SELECT id, $1, 'invoice', 'EUR', 1, 0, 1, 'en', now(), now() FROM s RETURNING id),
+		p AS (INSERT INTO payment_services (id, seller_id, service, account_id, account_name, country, real, public_key, key_sealed, key_hint, missing, checked_at, connected_at) SELECT gen_random_uuid(), id, 'stripe', 'a', 'Ada', 'DE', true, 'p', 'k', 'h', '{}', now(), now() FROM s RETURNING id),
+		a AS (INSERT INTO payment_attempts (service_id, invoice_id, customer_id, currency, amount, real, created_at, looked_at) SELECT p.id, i.id, $1, 'EUR', 1, true, now(), now() FROM p, i RETURNING id)
+		INSERT INTO fraud_warnings (attempt_id, reason, taken, stopped, heard_at) SELECT id, 'misc', false, true, now() FROM a`, mallory)
+	resume := func() error {
+		_, err := h.h.ResumeAccount(h.owner, &hostingv1.ResumeAccountRequest{Id: id.String()})
+		return err
+	}
+	if err := resume(); connect.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "Decide about that first") {
+		t.Errorf("before anybody decided: %v", err)
+	}
+	if a := h.account(id.String()); len(a.GetSuspension().GetReasons()) != 1 || a.GetSuspension().GetReasons()[0].GetKind() != hostingv1.SuspensionKind_SUSPENSION_KIND_FRAUD {
+		t.Errorf("suspended for %v", a.GetSuspension())
+	}
+	h.exec(`UPDATE fraud_warnings SET state = 'gave_back', decided_at = now()`)
+	if err := resume(); err != nil {
+		t.Errorf("once it is decided: %v", err)
+	}
+	if a := h.account(id.String()); a.GetSuspension() != nil {
+		t.Errorf("still suspended for %v", a.GetSuspension())
+	}
+}

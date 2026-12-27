@@ -8,6 +8,7 @@
 // What a bank or the host does at the real one, a check does with a call:
 //
 //	curl -d amount=1190 http://127.0.0.1:12111/made-up/dispute    # the last payment is taken back
+//	curl -X POST http://127.0.0.1:12111/made-up/warn                # a bank says that its card was stolen
 //	curl -d id=du_… -d won=yes http://127.0.0.1:12111/made-up/decide
 //	curl -d x= http://127.0.0.1:12111/made-up/payout               # all goes to the bank
 package main
@@ -38,6 +39,14 @@ func main() {
 			return
 		}
 		_, _ = fmt.Fprintln(w, stripe.Dispute(payments[len(payments)-1], n, "product_not_received", false))
+	})
+	all.HandleFunc("POST /made-up/warn", func(w http.ResponseWriter, _ *http.Request) {
+		payments := stripe.Payments()
+		if len(payments) == 0 {
+			http.Error(w, "there is no payment", http.StatusBadRequest)
+			return
+		}
+		_, _ = fmt.Fprintln(w, stripe.Warn(payments[len(payments)-1], "made_with_stolen_card"))
 	})
 	all.HandleFunc("POST /made-up/decide", func(_ http.ResponseWriter, r *http.Request) {
 		stripe.CloseDispute(r.FormValue("id"), r.FormValue("won") == "yes")

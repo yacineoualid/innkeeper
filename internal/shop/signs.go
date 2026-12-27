@@ -62,7 +62,7 @@ func (k known) signs() []string {
 		strong = append(strong, "The bank says that the number on the back of the card is wrong.")
 	}
 	if k.tookBack {
-		strong = append(strong, "Somebody with this card took a payment back through their bank before.")
+		strong = append(strong, "Somebody with this card took a payment back through their bank before, or a bank warned of it.")
 	}
 	if oneday.Is(k.email) {
 		strong = append(strong, "The email address is one that people use for a day.")

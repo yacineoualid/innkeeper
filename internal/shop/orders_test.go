@@ -114,6 +114,7 @@ func newShop(t *testing.T) *openShop {
 		// Whoever ordered has no account yet.
 		TellCustomer: func(context.Context, pgx.Tx, *db.Queries, uuid.UUID, string, string) (bool, error) { return false, nil },
 		Ordered:      func(ctx context.Context, p pay.Payment) (bool, error) { return h.s.Ordered(ctx, p) },
+		OrderWarned:  func(ctx context.Context, p pay.Payment) (bool, error) { return h.s.Warned(ctx, p) },
 		RefundFailed: func(ctx context.Context, ref uuid.UUID, problem string) error {
 			return h.s.RefundFailed(ctx, ref, problem)
 		},

@@ -224,7 +224,8 @@ FROM orders WHERE id <> @id AND NOT again AND created_at > @since::timestamptz A
 
 -- name: CardTookBack :one
 -- Whether somebody who ordered with this card took a payment back through their bank.
-SELECT EXISTS (SELECT 1 FROM orders o JOIN gateway_disputes d ON d.attempt_id = o.attempt_id WHERE o.card_id = @card_id AND d.state <> 'won')::boolean;
+SELECT (EXISTS (SELECT 1 FROM orders o JOIN gateway_disputes d ON d.attempt_id = o.attempt_id WHERE o.card_id = @card_id AND d.state <> 'won')
+    OR EXISTS (SELECT 1 FROM orders o JOIN fraud_warnings w ON w.attempt_id = o.attempt_id WHERE o.card_id = @card_id AND w.state <> 'let_go'))::boolean;
 
 -- name: TriedCardsFrom :one
 -- Whether somebody tried out so many cards since a time from the same network.
@@ -255,3 +256,6 @@ DELETE FROM unwelcome WHERE id = @id RETURNING *;
 
 -- name: EndedUnwelcome :exec
 DELETE FROM unwelcome WHERE ends_at < @now::timestamptz;
+
+-- name: SignOrder :exec
+UPDATE orders SET signs = @signs::text[] WHERE id = @id AND state = 'review';

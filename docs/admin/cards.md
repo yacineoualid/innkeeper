@@ -87,6 +87,21 @@ On the customer's page, choose *Pay credit out…*, and where the money goes: ba
 
 Refunds by card are possible for a long time, and those of other ways for 180 days or less. If Stripe does not do it any more, it says so, and nothing has moved. Then send the money by transfer.
 
+## If a bank warns you
+
+Visa, Mastercard and JCB tell Stripe early when somebody says that they did not pay with their card. Often that is weeks before the bank takes the money back. **If the money went back in full by then, the bank does not take it**, and Stripe takes no fee for that. Visa counts the warnings themselves, and looks closer at shops with many of them ([how](https://docs.stripe.com/disputes/measuring)). So look at a warning on the day on which it comes. You get an email, and it stands on top of *Sales → Ways to pay*, and on the customer's page.
+
+| Who | What happens by itself | What you can do |
+|---|---|---|
+| **A [new customer](customers.md#new-customers)** | All of their projects are suspended at once, and their card is not kept any more. They get an email that says so, that Innkeeper did it by itself, and how to reach you | **Give the money back, and end it…**, or **Let them go on** |
+| **A customer whom you know** | Nothing | Ask them: often, somebody of the family paid, or did not know your name on the statement. If they did not pay, take the bill back, and [give the money back](#give-money-back). Then choose **All is well** |
+
+**Give the money back, and end it…** does all of it in one step. What they paid online goes back to where it came from. Their bills are taken back with credit notes, and all that they have ends today. Their projects stay suspended until you remove them, in case that somebody asks you about them. The shop looks twice at whoever comes with the same card.
+
+**Let them go on** is for a warning that was wrong. All runs again within a minute, and they get an email.
+
+If the bank takes the money back from a new customer because of fraud, without a warning before, the same happens.
+
 ## If somebody takes a payment back
 
 Everybody can tell their bank to take a payment back: for some months with a card, and for eight weeks with a SEPA debit, there without a reason. If they never agreed to the debit, it is 13 months. You get an email at once.
@@ -99,7 +114,7 @@ Everybody can tell their bank to take a payment back: for some months with a car
 | **You have it again** | You won |
 | **Lost** | You lost, did not answer, or it was a debit, to which nobody can answer |
 
-**In Innkeeper, the bill is open again**, and the customer's way to pay is not kept any more. A bill that was taken back is never taken by itself again, also not from another card that they keep later. Their projects go on. **Speak with them first:** often they did not know your name on the statement of their card. If you win, the bill is paid again.
+**In Innkeeper, the bill is open again**, and the customer's way to pay is not kept any more. A bill that was taken back is never taken by itself again, also not from another card that they keep later. Their projects go on, unless they are [new and it is fraud](#if-a-bank-warns-you). **Speak with them first:** often they did not know your name on the statement of their card. If you win, the bill is paid again.
 
 ## Your money at Stripe
 
@@ -122,6 +137,7 @@ Everybody can tell their bank to take a payment back: for some months with a car
 - **Payments for bills that you wrote after the backup** are in a list on the same page, and you get an email. Write each of these bills again, with the number that it had ([how](renewals.md#after-a-restore)). Then say whose payment it is.
 - **Payments for orders in the shop after the backup** are in that list, too, with the number of the order. Those customers are gone, and so are their sites, if you lost the server as well. Their name and address are with the payment at Stripe. Make them customers again, with the product and the bill, or give the money back at Stripe, and write to them.
 - **What you gave back since** is booked, too. If the credit note for it is gone, the customer owes the sum, and you get an email: write the credit note again.
+- **Warnings of banks** since then come again. You hear of them, and nobody is suspended by itself, as you may have decided already.
 - **Whoever had a card kept since** has to do so again. If somebody stopped it since, Stripe has forgotten the card, so nothing is taken.
 
 ## What the card companies want from you

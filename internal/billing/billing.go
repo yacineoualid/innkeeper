@@ -64,6 +64,9 @@ type Config struct {
 	// Ordered sees to a payment for an order of the shop, and reports whether it is for one that
 	// is no bill yet. Nil for no shop.
 	Ordered func(ctx context.Context, payment pay.Payment) (bool, error)
+	// OrderWarned hears that a bank says that somebody else paid for an order, and reports whether
+	// it is one that waits for the staff. Nil for no shop.
+	OrderWarned func(ctx context.Context, payment pay.Payment) (bool, error)
 	// RefundFailed hears of money that goes back and that a bank did not take, if it is not in the
 	// books. ref is what GiveBackOrder got as its key.
 	RefundFailed func(ctx context.Context, ref uuid.UUID, problem string) error
@@ -100,6 +103,7 @@ var (
 	_ billingv1connect.RenewalServiceHandler         = (*Service)(nil)
 	_ billingv1connect.WayServiceHandler             = (*Service)(nil)
 	_ billingv1connect.LateServiceHandler            = (*Service)(nil)
+	_ billingv1connect.FraudServiceHandler           = (*Service)(nil)
 	_ billingv1connect.EndingServiceHandler          = (*Service)(nil)
 	_ billingv1connect.ChangeServiceHandler          = (*Service)(nil)
 	_ billingv1connect.PriceChangeServiceHandler     = (*Service)(nil)
@@ -139,6 +143,7 @@ func (s *Service) Register(server *connect.Server) {
 	billingv1connect.RegisterRenewalServiceHandler(server, s)
 	billingv1connect.RegisterWayServiceHandler(server, s)
 	billingv1connect.RegisterLateServiceHandler(server, s)
+	billingv1connect.RegisterFraudServiceHandler(server, s)
 	billingv1connect.RegisterEndingServiceHandler(server, s)
 	billingv1connect.RegisterChangeServiceHandler(server, s)
 	billingv1connect.RegisterPriceChangeServiceHandler(server, s)

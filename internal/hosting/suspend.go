@@ -67,6 +67,9 @@ func (h handler) ResumeAccount(ctx context.Context, req *hostingv1.ResumeAccount
 var errStillUnpaid = connect.NewError(connect.CodeFailedPrecondition,
 	"this project is suspended because a bill is not paid, and goes on by itself with the payment. To let it go on without that, give the customer more time under Sales, Not paid")
 
+var errStillWarned = connect.NewError(connect.CodeFailedPrecondition,
+	"this project is suspended because a bank warned that the card was stolen. Decide about that first, under Sales, Ways to pay")
+
 // stopOrGoOn suspends a project for a reason that the staff give, or without one takes their
 // reason and that of an ended product away. It reports whether its owners hear of it, and
 // whether it stays suspended because a bill is not paid.
@@ -102,11 +105,18 @@ func (s *Service) stopOrGoOn(ctx context.Context, project, reason string, silent
 		}
 		again := stop && reasons[suspend.Staff] != "" // for another reason
 		if !stop {
+			if reasons[suspend.Fraud] != "" && a.CustomerID != nil {
+				if waits, err := q.WarningWaits(ctx, *a.CustomerID); err != nil {
+					return err
+				} else if waits {
+					return errStillWarned
+				}
+			}
 			unpaid = reasons[suspend.Unpaid] != ""
 			if unpaid && len(reasons) == 1 {
 				return errStillUnpaid
 			}
-			for _, k := range []suspend.Kind{suspend.Staff, suspend.Ended} {
+			for _, k := range []suspend.Kind{suspend.Staff, suspend.Fraud, suspend.Ended} {
 				if reasons[k] == "" {
 					continue
 				}
@@ -206,6 +216,7 @@ func suspensionOf(rows []db.ListSuspensionsRow) *hostingv1.Suspension {
 
 var suspensionKinds = map[suspend.Kind]hostingv1.SuspensionKind{
 	suspend.Staff: hostingv1.SuspensionKind_SUSPENSION_KIND_STAFF, suspend.Unpaid: hostingv1.SuspensionKind_SUSPENSION_KIND_UNPAID, suspend.Ended: hostingv1.SuspensionKind_SUSPENSION_KIND_ENDED,
+	suspend.Fraud: hostingv1.SuspensionKind_SUSPENSION_KIND_FRAUD,
 }
 
 // suspensionNotice is what a project's owners are written.
