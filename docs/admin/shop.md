@@ -63,7 +63,7 @@ It is in German and English. People get the one of their browser, and can switch
 
 ## The site is there
 
-After the order, the page shows what is being made, step by step: their place on the server, the site, WordPress, the certificate. Then it has the address, and a button that opens the site. An email says the same, for those who closed the page. In our lab, a WordPress was there 11 to 13 seconds after the click, and an empty site after 3. A real authority for certificates takes a few seconds more.
+After the order, the page shows what is being made, step by step: their place on the server, the site, WordPress, the certificate. Then it has the address, and a button that opens the site. An email says the same, for those who closed the page. In our lab, a WordPress was there 8 to 13 seconds after the click, and an empty site after 3. A real authority for certificates takes a few seconds more.
 
 | | |
 |---|---|
@@ -155,3 +155,5 @@ Whoever orders in the shop itself, without signing in, becomes a second customer
 - Extras for a project, such as more room, cannot be ordered yet. You [give them](products-and-prices.md) to a customer.
 - A product whose first period costs nothing cannot be ordered.
 - Domains are not in it.
+
+The threats and what is done about them are in the [threat note](../security/threat-note-shop.md).

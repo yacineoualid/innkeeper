@@ -218,6 +218,8 @@ func (f *fakeWeb) LabelPrepared(dir int, name string) error {
 	return err
 }
 
+func (f *fakeWeb) CloseSockets(context.Context, string) error { return nil }
+
 func (f *fakeWeb) StopIdle(context.Context, time.Time, func(string) (bool, string, error)) error {
 	return nil
 }

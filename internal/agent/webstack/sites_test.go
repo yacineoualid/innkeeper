@@ -531,3 +531,19 @@ func TestErrorPages(t *testing.T) {
 		t.Errorf("with pages:\n%s", c)
 	}
 }
+
+// TestCloseSockets: an account's own, of each PHP version, and nobody else's.
+func TestCloseSockets(t *testing.T) {
+	s, run, root := newStack(t, noble)
+	if err := s.CloseSockets(t.Context(), "alice"); err != nil || len(run.cmds) != 0 {
+		t.Errorf("without any: %v, %q", err, run.cmds)
+	}
+	const wants = "etc/systemd/system/sockets.target.wants/"
+	touch(t, root, wants+"innkeeper-php-alice-84.socket", wants+"innkeeper-php-alice-83.socket", wants+"innkeeper-php-alicex-84.socket", wants+"innkeeper-php-innkeeper-webmail-alice.socket", wants+"ssh.socket")
+	if err := s.CloseSockets(t.Context(), "alice"); err != nil {
+		t.Fatal(err)
+	}
+	if want := "systemctl disable --now innkeeper-php-alice-83.socket innkeeper-php-alice-84.socket"; len(run.cmds) != 1 || run.cmds[0] != want {
+		t.Errorf("ran %q, want %q", run.cmds, want)
+	}
+}

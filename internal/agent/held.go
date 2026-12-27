@@ -132,8 +132,15 @@ func (a *accounts) setResting(acct string, now bool) (changed bool) {
 
 // endAll ends everything that runs as an account, which is removed or was suspended:
 // through systemd for its slice, so that its services stop instead of starting again,
-// then any left outside it. The reason is a code for what went wrong.
-func (a *accounts) endAll(ctx context.Context, uid uint32) (reason string, err error) {
+// then any left outside it. Before that, its sockets are closed: a visitor who comes meanwhile
+// would start its PHP, and systemd then gives up stopping the slice. The reason is a code for what
+// went wrong.
+func (a *accounts) endAll(ctx context.Context, name string, uid uint32) (reason string, err error) {
+	if a.closePHP != nil {
+		if err := a.closePHP(ctx, name); err != nil {
+			return "SystemdStop", err
+		}
+	}
 	if a.systemd.Running() {
 		if err := a.systemd.Stop(ctx, sliceName(uid)); err != nil {
 			return "SystemdStop", err

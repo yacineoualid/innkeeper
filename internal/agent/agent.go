@@ -136,7 +136,7 @@ func New(cfg Config, log *slog.Logger) *Agent {
 		fw, disks := newFirewall(), newQuotas()
 		mailer := newMail(cfg.StateDir)
 		mailer.publish = web.serveMail
-		accts.changed, accts.forgetMail = disks.changed, mailer.server.Forget
+		accts.changed, accts.forgetMail, accts.closePHP = disks.changed, mailer.server.Forget, web.web.CloseSockets
 		if accts.restores != nil {
 			if s, ok := mailer.server.(*mailserver.Server); ok {
 				accts.restores.mailbox = s.Return

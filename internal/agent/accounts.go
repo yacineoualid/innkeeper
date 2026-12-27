@@ -107,6 +107,8 @@ type accounts struct {
 	// removeContainers removes what is left of an account's containers,
 	// once nothing of it runs (ADR-0026); nil for nothing.
 	removeContainers func(ctx context.Context, name string, uid uint32) error
+	// closePHP keeps visitors from starting an account's PHP; nil for nothing.
+	closePHP func(ctx context.Context, name string) error
 	// forgetMail deletes what is left of an account's mail, which is not in its
 	// home either; nil for none.
 	forgetMail func(name string) error
@@ -365,7 +367,7 @@ func (a *accounts) apply(ctx context.Context, obj *agentv1.DesiredObject) Result
 		return failed("SshKeys", err.Error())
 	}
 	if stops {
-		if reason, err := a.endAll(ctx, id); err != nil {
+		if reason, err := a.endAll(ctx, name, id); err != nil {
 			a.setResting(name, false) // it is tried again
 			return failed(reason, "the project is suspended, and something of it still runs: "+err.Error())
 		}
@@ -507,7 +509,7 @@ func (a *accounts) Delete(ctx context.Context, obj *agentv1.DesiredObject) Resul
 	// instead of restarting, then any left outside it. Only the account's
 	// own user: the UID may belong to someone else.
 	if own {
-		if reason, err := a.endAll(ctx, id); err != nil {
+		if reason, err := a.endAll(ctx, name, id); err != nil {
 			return failed(reason, err.Error())
 		}
 	}
