@@ -515,6 +515,7 @@ For the owner besides, whenever it suits:
   - Sales → Terms lists which texts hosts in the EU, the UK and the USA usually need. Each point was looked up in the law or at an authority's page on 2026-12-26, and the guide links to them. It should be read by a lawyer before `v0.3.0`.
   - *Settings → Profile → Sell from this server* turns an installation with customers into a commercial one, and back while nobody has a product.
   - The [threat note for sales](security/threat-note-sales.md). The long browser test sells a product, from *Sell from this server* to the end.
+- P3 slice 2, design: [ADR-0046](adr/0046-taxes.md), **taxes**. The owner said on 2026-12-26 to build all slices of P3 with their recommendations taken as decided. The rules were read in the EU's directive and regulation and at the tax offices' own pages, and the rates in the Commission's database.
 
 ## Next
 
@@ -532,8 +533,6 @@ For the owner besides, whenever it suits:
 - The installer runs in the server checks on Ubuntu 24.04 and AlmaLinux 9.9, the `postgresql:16` module stream and `postgresql-setup` included. The server checks turn on ufw (Ubuntu) and firewalld (AlmaLinux) before installing, so the installer's firewall step runs there too, and `server.sh` checks that the agent's port is open, and 80 and 443 for the edge. Not run yet: its download path (no release exists yet).
 - The release workflow has not run yet. Its first tag checks the call of `ci.yml` and `gh run download`; signing waits until the repository is public. There is no SLSA provenance yet, and reproducibility has been checked on one machine only (ADR-0015).
 - Setup answers:
-  - Business details are stored and shown, but wait for the shop.
-  - After setup, the profile changes only from a personal server to a shared one and back; the way to a commercial one comes with the shop.
   - The setup pages are in English only.
 - Rate limits on the public methods are in memory and per process. Behind a proxy of one's own in front of the edge, all callers share its address (threat note, known gaps).
 - Staff invitations are copied and sent by hand. Staff who have lost their passkeys get back in only through the `recovery-url` command on the server.
