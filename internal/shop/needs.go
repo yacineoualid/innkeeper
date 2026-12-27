@@ -181,8 +181,15 @@ func (n *needing) money(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	held, err := n.q.HeldAfterRestore(ctx)
+	if err != nil {
+		return err
+	}
 	words = ""
-	if !automatic {
+	switch {
+	case held:
+		words = "Innkeeper was put back from a backup. Look at the numbers of your bills first."
+	case !automatic:
 		words = "You write each bill yourself, also for what renews."
 	}
 	n.must(shopv1.NeedKind_NEED_KIND_RENEWALS, words)

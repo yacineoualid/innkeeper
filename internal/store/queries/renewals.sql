@@ -10,6 +10,13 @@ ON CONFLICT (seller_id) DO UPDATE SET automatic = @automatic, lead_days = @lead_
 -- Bills no longer come by themselves, as those since a backup are not known any more.
 UPDATE billing_settings SET automatic = false, restored_from = @restored_from::timestamptz WHERE automatic;
 
+-- name: CloseShopAfterRestore :execrows
+UPDATE shop_settings SET open = false, updated_at = now() WHERE open;
+
+-- name: HoldNumbers :exec
+-- For a shop without bills that come by themselves.
+UPDATE billing_settings SET restored_from = @restored_from::timestamptz WHERE restored_from IS NULL;
+
 -- name: MissedPayments :exec
 -- Nobody knows what was paid through payment services since a backup.
 UPDATE payment_services SET missed_since = @copied_at::timestamptz;

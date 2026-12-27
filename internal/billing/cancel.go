@@ -265,7 +265,12 @@ func (s *Service) enter(ctx context.Context, id uuid.UUID) error {
 		if len(all) == 1 {
 			set.CustomerID = &all[0].org.ID
 		}
-		if !c.Extraordinary {
+		held, err := q.HeldAfterRestore(ctx)
+		if err != nil {
+			return err
+		}
+		// Ending something can take a credit note, whose number nobody knows after a restore.
+		if !c.Extraordinary && !held {
 			h, r, err := meant(ctx, q, all, c.Contract)
 			if err != nil {
 				return err
@@ -292,7 +297,7 @@ func (s *Service) enter(ctx context.Context, id uuid.UUID) error {
 		}
 		c.Language = paper.Usual
 		return s.tell(ctx, tx, q, "Innkeeper: a cancellation needs you",
-			"Somebody cancelled a contract without signing in, and Innkeeper cannot tell which one, or it is for a good cause. They got a confirmation, and wait for the day on which it ends. The page says what to do:\n\n"+
+			"Somebody cancelled a contract without signing in, and Innkeeper cannot tell which one, it is for a good cause, or bills wait after a restore. They got a confirmation, and wait for the day on which it ends. The page says what to do:\n\n"+
 				s.cfg.PublicURL+"/console/sales/renewals\n\n"+receipt(c, db.Seller{}, settings{}).Lines())
 	})
 }

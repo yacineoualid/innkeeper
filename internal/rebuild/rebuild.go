@@ -723,8 +723,9 @@ func (c *Command) report(p *plan, done Done) {
 	}
 	if done.BillingHeld {
 		c.say("")
-		c.say("Bills no longer come by themselves: Innkeeper does not know those since the backup, and would")
-		c.say("send them again. The console says under Sales, Renewals, what to look at before you turn it on.")
+		c.say("Bills no longer come by themselves, and the shop is closed: Innkeeper does not know the bills")
+		c.say("since the backup, and would use their numbers again. The console says under Sales, Renewals,")
+		c.say("what to look at before you turn it on.")
 	}
 	if at, err := c.panelExpires(); err == nil && time.Now().After(at) {
 		c.say("")

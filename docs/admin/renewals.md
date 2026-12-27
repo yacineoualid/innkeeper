@@ -42,12 +42,15 @@ If the server was off for some time, all that was due since then comes with the 
 
 ## After a restore
 
-[A backup](recovery.md) does not know the bills that you sent after it was made. Innkeeper would send them again, under the same numbers. So a restore turns automatic billing off, and with it the [letters about late bills](late-bills.md), [removing projects](#removing-projects-whose-product-has-ended) and carrying out [withdrawals](shop.md#withdrawing). The page says from when the backup is.
+[A backup](recovery.md) does not know the bills that you sent after it was made. Innkeeper would send them again, under the same numbers. So a restore turns automatic billing off, and with it the [letters about late bills](late-bills.md), [removing projects](#removing-projects-whose-product-has-ended) and carrying out [withdrawals](shop.md#withdrawing). It also closes [the shop](shop.md), and customers can do nothing in the panel that takes a bill or a credit note. You can still write some by hand. The page says from when the backup is.
 
 1. Look up the last bill and the last credit note that you sent, such as in the outgoing mail or at a customer's.
 2. Enter the numbers after them in [the settings of bills](bills.md#numbers).
 3. Say until when those customers are billed, with **Billed until…**.
 4. Turn it on again. If Stripe is connected, Innkeeper has [asked it what was paid since](cards.md#after-a-restore) before it takes any money.
+5. Open the shop again, under **Sales → Shop**.
+
+Whoever was paying an order at the time of the backup is seen to once bills are on again. Transfers for orders do not lapse until then.
 
 Keep the PDFs of the lost bills: they are valid, and your bookkeeper needs them.
 

@@ -302,6 +302,9 @@ func issue(ctx context.Context, q *db.Queries, id uuid.UUID, kind string, deal s
 	if err != nil {
 		return db.Invoice{}, err
 	}
+	if p, ok := auth.PrincipalFrom(ctx); set.restored != nil && (!ok || !p.Can(auth.PermSalesManage)) {
+		return db.Invoice{}, errHeld
+	}
 	zone := period.Zone(set.zone, deal.Seller.Country)
 	today := period.DayIn(zone, now)
 	number, err := takeNumber(ctx, q, deal.Seller, kind, today, now)

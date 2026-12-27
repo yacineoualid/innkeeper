@@ -83,6 +83,18 @@ func (q *Queries) BillsAutomatically(ctx context.Context) (bool, error) {
 	return column_1, err
 }
 
+const closeShopAfterRestore = `-- name: CloseShopAfterRestore :execrows
+UPDATE shop_settings SET open = false, updated_at = now() WHERE open
+`
+
+func (q *Queries) CloseShopAfterRestore(ctx context.Context) (int64, error) {
+	result, err := q.db.Exec(ctx, closeShopAfterRestore)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const customersToBill = `-- name: CustomersToBill :many
 SELECT s.customer_id FROM subscriptions s
 WHERE s.ended_at IS NULL AND s.billed_to IS NOT NULL AND (s.fresh OR s.billed_to < $1::date) AND (s.ends_on IS NULL OR s.billed_to < s.ends_on)
@@ -144,6 +156,16 @@ func (q *Queries) HoldAutomaticBilling(ctx context.Context, restoredFrom time.Ti
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const holdNumbers = `-- name: HoldNumbers :exec
+UPDATE billing_settings SET restored_from = $1::timestamptz WHERE restored_from IS NULL
+`
+
+// For a shop without bills that come by themselves.
+func (q *Queries) HoldNumbers(ctx context.Context, restoredFrom time.Time) error {
+	_, err := q.db.Exec(ctx, holdNumbers, restoredFrom)
+	return err
 }
 
 const listBillingProblems = `-- name: ListBillingProblems :many
