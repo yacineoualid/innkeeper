@@ -375,3 +375,64 @@ func TestMoveToRegistered(t *testing.T) {
 		t.Errorf("a site that is gone: %v, %v", over, err)
 	}
 }
+
+// TestLeavesSigning: once the key of a domain is taken from the registry, its DNS stays signed until
+// everybody has forgotten that, and can be signed again with the same key meanwhile.
+func TestLeavesSigning(t *testing.T) {
+	h, r := registering(t)
+	id, _, err := h.zoned("tina", "tulips.example")
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := func() ZoneNow {
+		t.Helper()
+		z, err := h.svc.ZoneNow(bg, h.st.Queries(), *id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return z
+	}
+	leave := func() {
+		t.Helper()
+		if err := h.tx(func(tx pgx.Tx, q *db.Queries) error { return h.svc.LeaveSigning(bg, tx, q, *id, h.now) }); err != nil {
+			t.Fatal(err)
+		}
+	}
+	look := func() {
+		t.Helper()
+		if err := h.svc.lookAtZone(bg, *id, "tulips.example", leadsHere); err != nil {
+			t.Fatal(err)
+		}
+		h.sync()
+	}
+	key := now().Key
+	if key == "" || !now().Signed {
+		t.Fatalf("at first, it is %+v", now())
+	}
+	leave()
+	if z := now(); z.Key != "" || !z.Signed {
+		t.Errorf("once the key is taken away, it is %+v", z)
+	}
+	if _, body := h.zoneOn(h.node, id.String()); body == "" {
+		t.Error("the server has it no more")
+	}
+	if _, _, err := h.zoned("tina", "tulips.example"); err != nil || now().Key != key {
+		t.Errorf("signed again, it is %+v, %v", now(), err)
+	}
+	leave()
+	r["tulips.example"] = []string{"ns1.host.example", "ns2.host.example"}
+	h.now = h.now.Add(47 * time.Hour)
+	look()
+	if !now().Signed {
+		t.Error("some still have its key, and it is not signed any more")
+	}
+	h.now = h.now.Add(time.Hour)
+	look()
+	if z := now(); z.Signed || z.Gone {
+		t.Errorf("two days later, it is %+v", z)
+	}
+	leave() // nothing happens
+	if n := h.countOf(`SELECT count(*) FROM audit_events WHERE action = '` + audit.ActionZoneLeaving + `'`); n != 2 {
+		t.Errorf("%d times it is in the audit log", n)
+	}
+}

@@ -300,3 +300,7 @@ UPDATE installation SET name_servers_told = @told WHERE name_servers_told <> @to
 
 -- name: NameServersTold :one
 SELECT name_servers_told FROM installation;
+
+-- name: ZoneLeavesSigning :exec
+-- Its key is taken from the registry at this moment, and some may still have it.
+UPDATE zones SET signing = 'leaving', signers_seen_at = @now::timestamptz, generation = generation + 1, updated_at = @now WHERE id = @id AND signing = 'on' AND removed_at IS NULL;

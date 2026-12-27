@@ -86,6 +86,10 @@ func newHarness(t *testing.T) *harness {
 			return &billing.Unmade{ID: subscription, Money: true}, q.EndSubscription(ctx, db.EndSubscriptionParams{ID: subscription, Now: h.now})
 		},
 		SendBack: func(_ context.Context, id uuid.UUID) error { h.sent = append(h.sent, id); return nil },
+		EndMoved: func(ctx context.Context, _ pgx.Tx, q *db.Queries, _, subscription uuid.UUID, reason func(string) string) error {
+			h.undone[subscription] = reason("en")
+			return q.EndSubscription(ctx, db.EndSubscriptionParams{ID: subscription, Now: h.now})
+		},
 		ToCustomer: func(_ context.Context, _ pgx.Tx, _ *db.Queries, _ uuid.UUID, subject, text string) (bool, error) {
 			h.letters = append(h.letters, subject+"\n"+text)
 			return true, nil

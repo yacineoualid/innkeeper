@@ -44,6 +44,8 @@ type Domain struct {
 	Deleted time.Time
 	// Reminded is how often the holder was written to again.
 	Reminded int
+	// NoLock says that its registry has none.
+	NoLock bool
 }
 
 // Elsewhere is a domain that is with another registrar.
@@ -71,6 +73,8 @@ type World struct {
 	down bool
 	// slow says that registering takes a while.
 	slow bool
+	// refuses are names of holders and of name servers that no registry takes.
+	refuses []string
 	// calls counts what was asked for, by what the registrar calls it.
 	calls map[string]int
 }
@@ -127,6 +131,9 @@ func (w *World) Slow(slow bool) { w.slow = slow }
 // Premium says that a name costs more than others.
 func (w *World) Premium(name string) { w.premium[name] = true }
 
+// Refuses says which last names of holders, and which name servers, no registry takes.
+func (w *World) Refuses(names ...string) { w.refuses = names }
+
 // Put puts a domain with another registrar.
 func (w *World) Put(name string, e Elsewhere) { w.others[name] = &e }
 
@@ -146,6 +153,25 @@ func (w *World) Balance() int64 { w.mu.Lock(); defer w.mu.Unlock(); return w.bal
 
 // Calls is how often something was asked for.
 func (w *World) Calls(what string) int { w.mu.Lock(); defer w.mu.Unlock(); return w.calls[what] }
+
+// calledFor are the names that the registrars have for what is asked of them.
+var calledFor = map[string][]string{
+	"check": {"POST /v1/domains/check", "LOOKUP"}, "register": {"POST /v1/domains", "SW_REGISTER"}, "look": {"GET /v1/domains", "GET"},
+	"remind": {"POST /v1/customers/verifications/emails/restart", "SEND_REGISTRANT_VERIFICATION_EMAIL"},
+}
+
+// Asked is how often either registrar was asked for something: "check", "register", "look" or
+// "remind". Some take more than one call for it.
+func (w *World) Asked(what string) (n int) {
+	all := calledFor[what]
+	if len(all) == 0 {
+		panic("nobody can be asked for " + what)
+	}
+	for _, c := range all {
+		n += w.Calls(c)
+	}
+	return n
+}
 
 // Copy returns a domain of the account as it is now.
 func (w *World) Copy(name string) (Domain, bool) {
@@ -277,6 +303,14 @@ func (c Call) make(name string, h registrar.Holder, servers []string) *Domain {
 	return d
 }
 
+// Refused returns the first of some names that no registry takes, or nothing.
+func (c Call) Refused(names ...string) string {
+	if i := slices.IndexFunc(names, func(n string) bool { return slices.Contains(c.w.refuses, n) }); i >= 0 {
+		return names[i]
+	}
+	return ""
+}
+
 // Register registers a domain.
 func (c Call) Register(name string, h registrar.Holder, servers []string) (*Domain, error) {
 	switch c.Free(name) {
@@ -286,6 +320,9 @@ func (c Call) Register(name string, h registrar.Holder, servers []string) (*Doma
 		return nil, registrar.ErrPremium
 	case registrar.IsUnknown:
 		return nil, registrar.ErrCannot
+	}
+	if c.Refused(h.LastName) != "" {
+		return nil, registrar.ErrRefused
 	}
 	_, ending := registrar.Cut(name)
 	if err := c.pay(c.w.prices[ending].Register); err != nil {

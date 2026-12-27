@@ -45,6 +45,8 @@ const (
 	keyDue     = "due"
 	keyThere   = "there"
 	keyRefused = "refused"
+	// keyLeaving is one that was taken from the registry, and that some may still have.
+	keyLeaving = "leaving"
 )
 
 const (
@@ -128,6 +130,11 @@ func (s *Service) Tend(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	others, err := q.DomainsWithOtherKeys(ctx)
+	if err != nil {
+		return err
+	}
+	ids = append(ids, others...)
 	moves, err := q.DomainsToMoveTo(ctx, s.now())
 	if err != nil {
 		return err
@@ -204,6 +211,12 @@ func (s *Service) waits(ctx context.Context, id uuid.UUID, got step) error {
 		d, err := q.LockDomain(ctx, id)
 		if err != nil || d.State == stateLost || d.State == stateEnded {
 			return err
+		}
+		if got.next == 0 {
+			// What somebody asked for meanwhile has its turn, too.
+			if got.next = s.leaves(d).next; d.LeadSince != nil {
+				got.next = zoneLook
+			}
 		}
 		now := s.now()
 		p := db.DomainWaitsParams{ID: id, State: d.State, Problem: cut(got.problem), Stuck: got.stuck && got.problem != ""}
@@ -439,6 +452,10 @@ func (s *Service) finish(ctx context.Context, d db.Domain) (step, error) {
 		return wait, err
 	}
 	at, err := c.Look(ctx, d.Name)
+	// Some registrars go on listing those that have left, as ended before their time.
+	if gone := errors.Is(err, registrar.ErrGone) || err == nil && at.State == registrar.StateEnded && at.Ends.After(s.now()); gone && d.CodeReadAt != nil {
+		return s.left(ctx, d.ID)
+	}
 	if errors.Is(err, registrar.ErrGone) {
 		return step{next: askRarely, stuck: true, problem: "it is not in your account at " + names[r.Kind] + " any more"}, nil
 	}
@@ -453,12 +470,18 @@ func (s *Service) finish(ctx context.Context, d db.Domain) (step, error) {
 			return step{}, err
 		}
 	}
+	if d.LeadSince != nil {
+		return s.lead(ctx, d, c, r)
+	}
+	if wait, err := s.keyFits(ctx, &d, c, r); err != nil || wait.next > 0 {
+		return wait, err
+	}
 	if d.KeyState == keyDue {
 		if wait, err := s.bringKey(ctx, d, c, r); err != nil || wait.next > 0 {
 			return wait, err
 		}
 	}
-	if !at.Locked && at.Lockable {
+	if !at.Locked && at.Lockable && d.UnlockedAt == nil {
 		switch err := c.SetLock(ctx, d.Name, true); {
 		case errors.Is(err, registrar.ErrLater):
 			return said(r, err)
@@ -476,7 +499,7 @@ func (s *Service) finish(ctx context.Context, d db.Domain) (step, error) {
 
 // looked keeps what the registrar says of a domain.
 func (s *Service) looked(ctx context.Context, id uuid.UUID, at registrar.Domain) error {
-	p := db.DomainLookedParams{ID: id, Locked: at.Locked, Proof: string(at.Proof), HolderEmail: at.HolderEmail, Now: s.now()}
+	p := db.DomainLookedParams{ID: id, Locked: at.Locked, Lockable: at.Lockable, Proof: string(at.Proof), HolderEmail: at.HolderEmail, Now: s.now()}
 	if !at.Ends.IsZero() {
 		p.EndsAt = &at.Ends
 	}

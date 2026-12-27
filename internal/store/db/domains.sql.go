@@ -27,6 +27,36 @@ func (q *Queries) DomainAsked(ctx context.Context, arg DomainAskedParams) error 
 	return err
 }
 
+const domainCodeRead = `-- name: DomainCodeRead :exec
+UPDATE domains SET code_read_at = $1::timestamptz, unlocked_at = coalesce(unlocked_at, $1), next_at = least(next_at, $2::timestamptz) WHERE id = $3
+`
+
+type DomainCodeReadParams struct {
+	Now    time.Time
+	NextAt time.Time
+	ID     uuid.UUID
+}
+
+func (q *Queries) DomainCodeRead(ctx context.Context, arg DomainCodeReadParams) error {
+	_, err := q.db.Exec(ctx, domainCodeRead, arg.Now, arg.NextAt, arg.ID)
+	return err
+}
+
+const domainGoesOn = `-- name: DomainGoesOn :exec
+UPDATE domains SET next_at = $1::timestamptz, problem = '', stuck = false WHERE id = $2
+`
+
+type DomainGoesOnParams struct {
+	Now time.Time
+	ID  uuid.UUID
+}
+
+// Something that kept it was changed.
+func (q *Queries) DomainGoesOn(ctx context.Context, arg DomainGoesOnParams) error {
+	_, err := q.db.Exec(ctx, domainGoesOn, arg.Now, arg.ID)
+	return err
+}
+
 const domainHasZone = `-- name: DomainHasZone :exec
 UPDATE domains SET zone_id = $1, made_zone = $2, key_state = $3 WHERE id = $4
 `
@@ -48,13 +78,53 @@ func (q *Queries) DomainHasZone(ctx context.Context, arg DomainHasZoneParams) er
 	return err
 }
 
+const domainLeads = `-- name: DomainLeads :exec
+UPDATE domains SET project_id = $1, site_id = CASE WHEN project_id = $1 THEN site_id END, name_servers = $2::text[],
+    zone_id = CASE WHEN $1::uuid IS NOT NULL THEN zone_id END, key_state = CASE WHEN $1::uuid IS NOT NULL THEN key_state ELSE '' END,
+    lead_since = NULL, lead_project_id = NULL, lead_servers = '{}', next_at = $3::timestamptz WHERE id = $4
+`
+
+type DomainLeadsParams struct {
+	ProjectID *uuid.UUID
+	Servers   []string
+	Now       time.Time
+	ID        uuid.UUID
+}
+
+// It leads there now, or stays where it is.
+func (q *Queries) DomainLeads(ctx context.Context, arg DomainLeadsParams) error {
+	_, err := q.db.Exec(ctx, domainLeads,
+		arg.ProjectID,
+		arg.Servers,
+		arg.Now,
+		arg.ID,
+	)
+	return err
+}
+
+const domainLeft = `-- name: DomainLeft :exec
+UPDATE domains SET state = 'ended', ended_why = 'left', ended_at = $1::timestamptz, problem = '', stuck = false, next_at = NULL, move_at = NULL,
+    lead_since = NULL, lead_project_id = NULL, lead_servers = '{}' WHERE id = $2
+`
+
+type DomainLeftParams struct {
+	Now time.Time
+	ID  uuid.UUID
+}
+
+func (q *Queries) DomainLeft(ctx context.Context, arg DomainLeftParams) error {
+	_, err := q.db.Exec(ctx, domainLeft, arg.Now, arg.ID)
+	return err
+}
+
 const domainLooked = `-- name: DomainLooked :exec
-UPDATE domains SET ends_at = $1, locked = $2, proof = $3, proof_by = $4, holder_email = $5, looked_at = $6::timestamptz WHERE id = $7
+UPDATE domains SET ends_at = $1, locked = $2, lockable = $3, proof = $4, proof_by = $5, holder_email = $6, looked_at = $7::timestamptz WHERE id = $8
 `
 
 type DomainLookedParams struct {
 	EndsAt      *time.Time
 	Locked      bool
+	Lockable    bool
 	Proof       string
 	ProofBy     *time.Time
 	HolderEmail string
@@ -67,6 +137,7 @@ func (q *Queries) DomainLooked(ctx context.Context, arg DomainLookedParams) erro
 	_, err := q.db.Exec(ctx, domainLooked,
 		arg.EndsAt,
 		arg.Locked,
+		arg.Lockable,
 		arg.Proof,
 		arg.ProofBy,
 		arg.HolderEmail,
@@ -77,7 +148,7 @@ func (q *Queries) DomainLooked(ctx context.Context, arg DomainLookedParams) erro
 }
 
 const domainOfOrder = `-- name: DomainOfOrder :one
-SELECT id, name, customer_id, subscription_id, order_id, registrar_id, holder, project_id, site_id, name_servers, state, zone_id, made_zone, asked_at, registered_at, ready_at, ended_at, ends_at, locked, proof, proof_by, holder_email, looked_at, key_state, left_out, problem, stuck, told_at, next_at, created_at, began_at, move_at FROM domains WHERE order_id = $1::uuid
+SELECT id, name, customer_id, subscription_id, order_id, registrar_id, holder, project_id, site_id, name_servers, state, zone_id, made_zone, asked_at, registered_at, ready_at, ended_at, ends_at, locked, proof, proof_by, holder_email, looked_at, key_state, left_out, problem, stuck, told_at, next_at, created_at, began_at, move_at, lockable, unlocked_at, code_read_at, lead_since, lead_project_id, lead_servers, agreed_text, agreed_at, ended_why FROM domains WHERE order_id = $1::uuid
 `
 
 func (q *Queries) DomainOfOrder(ctx context.Context, orderID uuid.UUID) (Domain, error) {
@@ -116,6 +187,15 @@ func (q *Queries) DomainOfOrder(ctx context.Context, orderID uuid.UUID) (Domain,
 		&i.CreatedAt,
 		&i.BeganAt,
 		&i.MoveAt,
+		&i.Lockable,
+		&i.UnlockedAt,
+		&i.CodeReadAt,
+		&i.LeadSince,
+		&i.LeadProjectID,
+		&i.LeadServers,
+		&i.AgreedText,
+		&i.AgreedAt,
+		&i.EndedWhy,
 	)
 	return i, err
 }
@@ -221,8 +301,104 @@ func (q *Queries) DomainWithoutPlace(ctx context.Context, arg DomainWithoutPlace
 	return result.RowsAffected(), nil
 }
 
+const domainsOfCustomer = `-- name: DomainsOfCustomer :many
+SELECT d.id, d.name, d.customer_id, d.subscription_id, d.order_id, d.registrar_id, d.holder, d.project_id, d.site_id, d.name_servers, d.state, d.zone_id, d.made_zone, d.asked_at, d.registered_at, d.ready_at, d.ended_at, d.ends_at, d.locked, d.proof, d.proof_by, d.holder_email, d.looked_at, d.key_state, d.left_out, d.problem, d.stuck, d.told_at, d.next_at, d.created_at, d.began_at, d.move_at, d.lockable, d.unlocked_at, d.code_read_at, d.lead_since, d.lead_project_id, d.lead_servers, d.agreed_text, d.agreed_at, d.ended_why, coalesce(a.name, '')::text AS project_name, coalesce(l.name, '')::text AS lead_project_name,
+    (d.project_id IS NOT NULL AND (a.removed_at IS NOT NULL OR z.id IS NULL OR z.removed_at IS NOT NULL))::boolean AS nowhere, z.signers_seen_at, r.kind AS registrar_kind, e.asks
+FROM domains d JOIN registrars r ON r.id = d.registrar_id LEFT JOIN hosting_accounts a ON a.id = d.project_id LEFT JOIN hosting_accounts l ON l.id = d.lead_project_id
+LEFT JOIN zones z ON z.id = d.zone_id LEFT JOIN domain_endings e ON e.name = substr(d.name, strpos(d.name, '.') + 1)
+WHERE d.customer_id = $1 AND ($2::uuid IS NULL OR d.id = $2)
+    AND (d.state IN ('ordered', 'asked', 'active') OR d.ended_why = 'left' AND d.ended_at > $3::timestamptz)
+ORDER BY d.name, d.created_at
+`
+
+type DomainsOfCustomerParams struct {
+	CustomerID uuid.UUID
+	ID         *uuid.UUID
+	Since      time.Time
+}
+
+type DomainsOfCustomerRow struct {
+	Domain          Domain
+	ProjectName     string
+	LeadProjectName string
+	Nowhere         bool
+	SignersSeenAt   *time.Time
+	RegistrarKind   string
+	Asks            []string
+}
+
+// Those that a customer has or has ordered, and those that left a short while ago. nowhere is for one
+// that leads to a project here which has no DNS for it.
+func (q *Queries) DomainsOfCustomer(ctx context.Context, arg DomainsOfCustomerParams) ([]DomainsOfCustomerRow, error) {
+	rows, err := q.db.Query(ctx, domainsOfCustomer, arg.CustomerID, arg.ID, arg.Since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []DomainsOfCustomerRow{}
+	for rows.Next() {
+		var i DomainsOfCustomerRow
+		if err := rows.Scan(
+			&i.Domain.ID,
+			&i.Domain.Name,
+			&i.Domain.CustomerID,
+			&i.Domain.SubscriptionID,
+			&i.Domain.OrderID,
+			&i.Domain.RegistrarID,
+			&i.Domain.Holder,
+			&i.Domain.ProjectID,
+			&i.Domain.SiteID,
+			&i.Domain.NameServers,
+			&i.Domain.State,
+			&i.Domain.ZoneID,
+			&i.Domain.MadeZone,
+			&i.Domain.AskedAt,
+			&i.Domain.RegisteredAt,
+			&i.Domain.ReadyAt,
+			&i.Domain.EndedAt,
+			&i.Domain.EndsAt,
+			&i.Domain.Locked,
+			&i.Domain.Proof,
+			&i.Domain.ProofBy,
+			&i.Domain.HolderEmail,
+			&i.Domain.LookedAt,
+			&i.Domain.KeyState,
+			&i.Domain.LeftOut,
+			&i.Domain.Problem,
+			&i.Domain.Stuck,
+			&i.Domain.ToldAt,
+			&i.Domain.NextAt,
+			&i.Domain.CreatedAt,
+			&i.Domain.BeganAt,
+			&i.Domain.MoveAt,
+			&i.Domain.Lockable,
+			&i.Domain.UnlockedAt,
+			&i.Domain.CodeReadAt,
+			&i.Domain.LeadSince,
+			&i.Domain.LeadProjectID,
+			&i.Domain.LeadServers,
+			&i.Domain.AgreedText,
+			&i.Domain.AgreedAt,
+			&i.Domain.EndedWhy,
+			&i.ProjectName,
+			&i.LeadProjectName,
+			&i.Nowhere,
+			&i.SignersSeenAt,
+			&i.RegistrarKind,
+			&i.Asks,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const domainsToMoveTo = `-- name: DomainsToMoveTo :many
-SELECT id, name, customer_id, subscription_id, order_id, registrar_id, holder, project_id, site_id, name_servers, state, zone_id, made_zone, asked_at, registered_at, ready_at, ended_at, ends_at, locked, proof, proof_by, holder_email, looked_at, key_state, left_out, problem, stuck, told_at, next_at, created_at, began_at, move_at FROM domains WHERE move_at <= $1::timestamptz AND state = 'active' AND ready_at IS NOT NULL ORDER BY move_at, id LIMIT 100
+SELECT id, name, customer_id, subscription_id, order_id, registrar_id, holder, project_id, site_id, name_servers, state, zone_id, made_zone, asked_at, registered_at, ready_at, ended_at, ends_at, locked, proof, proof_by, holder_email, looked_at, key_state, left_out, problem, stuck, told_at, next_at, created_at, began_at, move_at, lockable, unlocked_at, code_read_at, lead_since, lead_project_id, lead_servers, agreed_text, agreed_at, ended_why FROM domains WHERE move_at <= $1::timestamptz AND state = 'active' AND ready_at IS NOT NULL ORDER BY move_at, id LIMIT 100
 `
 
 // Those to which a new WordPress is to move.
@@ -268,6 +444,15 @@ func (q *Queries) DomainsToMoveTo(ctx context.Context, now time.Time) ([]Domain,
 			&i.CreatedAt,
 			&i.BeganAt,
 			&i.MoveAt,
+			&i.Lockable,
+			&i.UnlockedAt,
+			&i.CodeReadAt,
+			&i.LeadSince,
+			&i.LeadProjectID,
+			&i.LeadServers,
+			&i.AgreedText,
+			&i.AgreedAt,
+			&i.EndedWhy,
 		); err != nil {
 			return nil, err
 		}
@@ -285,6 +470,34 @@ SELECT id FROM domains WHERE next_at <= $1::timestamptz ORDER BY next_at, id LIM
 
 func (q *Queries) DomainsToTend(ctx context.Context, now time.Time) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, domainsToTend, now)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const domainsWithOtherKeys = `-- name: DomainsWithOtherKeys :many
+SELECT d.id FROM domains d LEFT JOIN zones z ON z.id = d.zone_id
+WHERE d.state = 'active' AND d.next_at IS NULL AND d.lead_since IS NULL
+    AND (d.key_state = 'there' AND (z.id IS NULL OR z.removed_at IS NOT NULL OR z.signing <> 'on')
+        OR d.key_state = '' AND d.project_id IS NOT NULL AND z.removed_at IS NULL AND z.signing = 'on')
+`
+
+// Those whose DNS was signed, or is not to be any more, or is gone, without their registry knowing.
+func (q *Queries) DomainsWithOtherKeys(ctx context.Context) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, domainsWithOtherKeys)
 	if err != nil {
 		return nil, err
 	}
@@ -386,7 +599,7 @@ func (q *Queries) EndingsOnSale(ctx context.Context, staff bool) ([]EndingsOnSal
 }
 
 const getDomain = `-- name: GetDomain :one
-SELECT id, name, customer_id, subscription_id, order_id, registrar_id, holder, project_id, site_id, name_servers, state, zone_id, made_zone, asked_at, registered_at, ready_at, ended_at, ends_at, locked, proof, proof_by, holder_email, looked_at, key_state, left_out, problem, stuck, told_at, next_at, created_at, began_at, move_at FROM domains WHERE id = $1
+SELECT id, name, customer_id, subscription_id, order_id, registrar_id, holder, project_id, site_id, name_servers, state, zone_id, made_zone, asked_at, registered_at, ready_at, ended_at, ends_at, locked, proof, proof_by, holder_email, looked_at, key_state, left_out, problem, stuck, told_at, next_at, created_at, began_at, move_at, lockable, unlocked_at, code_read_at, lead_since, lead_project_id, lead_servers, agreed_text, agreed_at, ended_why FROM domains WHERE id = $1
 `
 
 func (q *Queries) GetDomain(ctx context.Context, id uuid.UUID) (Domain, error) {
@@ -425,6 +638,15 @@ func (q *Queries) GetDomain(ctx context.Context, id uuid.UUID) (Domain, error) {
 		&i.CreatedAt,
 		&i.BeganAt,
 		&i.MoveAt,
+		&i.Lockable,
+		&i.UnlockedAt,
+		&i.CodeReadAt,
+		&i.LeadSince,
+		&i.LeadProjectID,
+		&i.LeadServers,
+		&i.AgreedText,
+		&i.AgreedAt,
+		&i.EndedWhy,
 	)
 	return i, err
 }
@@ -455,7 +677,7 @@ INSERT INTO domains (name, customer_id, subscription_id, order_id, registrar_id,
 SELECT o.name, $1, $2, o.order_id, o.registrar_id, o.holder, o.project_id, o.site_id, o.name_servers, $3::timestamptz, $3::timestamptz,
     CASE WHEN o.project_id IS NOT NULL OR o.name_servers <> '{}' THEN $3::timestamptz END
 FROM order_domains o WHERE o.order_id = $4
-ON CONFLICT (name) WHERE state NOT IN ('back', 'lost', 'ended') DO NOTHING RETURNING id, name, customer_id, subscription_id, order_id, registrar_id, holder, project_id, site_id, name_servers, state, zone_id, made_zone, asked_at, registered_at, ready_at, ended_at, ends_at, locked, proof, proof_by, holder_email, looked_at, key_state, left_out, problem, stuck, told_at, next_at, created_at, began_at, move_at
+ON CONFLICT (name) WHERE state NOT IN ('back', 'lost', 'ended') DO NOTHING RETURNING id, name, customer_id, subscription_id, order_id, registrar_id, holder, project_id, site_id, name_servers, state, zone_id, made_zone, asked_at, registered_at, ready_at, ended_at, ends_at, locked, proof, proof_by, holder_email, looked_at, key_state, left_out, problem, stuck, told_at, next_at, created_at, began_at, move_at, lockable, unlocked_at, code_read_at, lead_since, lead_project_id, lead_servers, agreed_text, agreed_at, ended_why
 `
 
 type InsertDomainParams struct {
@@ -508,6 +730,15 @@ func (q *Queries) InsertDomain(ctx context.Context, arg InsertDomainParams) (Dom
 		&i.CreatedAt,
 		&i.BeganAt,
 		&i.MoveAt,
+		&i.Lockable,
+		&i.UnlockedAt,
+		&i.CodeReadAt,
+		&i.LeadSince,
+		&i.LeadProjectID,
+		&i.LeadServers,
+		&i.AgreedText,
+		&i.AgreedAt,
+		&i.EndedWhy,
 	)
 	return i, err
 }
@@ -515,7 +746,7 @@ func (q *Queries) InsertDomain(ctx context.Context, arg InsertDomainParams) (Dom
 const insertDomainBack = `-- name: InsertDomainBack :one
 INSERT INTO domains (name, customer_id, subscription_id, order_id, registrar_id, holder, project_id, site_id, name_servers, state, created_at, began_at, next_at)
 SELECT o.name, $1, $2, o.order_id, o.registrar_id, o.holder, o.project_id, o.site_id, o.name_servers, 'back', $3::timestamptz, $3::timestamptz, $4::timestamptz
-FROM order_domains o WHERE o.order_id = $5 RETURNING id, name, customer_id, subscription_id, order_id, registrar_id, holder, project_id, site_id, name_servers, state, zone_id, made_zone, asked_at, registered_at, ready_at, ended_at, ends_at, locked, proof, proof_by, holder_email, looked_at, key_state, left_out, problem, stuck, told_at, next_at, created_at, began_at, move_at
+FROM order_domains o WHERE o.order_id = $5 RETURNING id, name, customer_id, subscription_id, order_id, registrar_id, holder, project_id, site_id, name_servers, state, zone_id, made_zone, asked_at, registered_at, ready_at, ended_at, ends_at, locked, proof, proof_by, holder_email, looked_at, key_state, left_out, problem, stuck, told_at, next_at, created_at, began_at, move_at, lockable, unlocked_at, code_read_at, lead_since, lead_project_id, lead_servers, agreed_text, agreed_at, ended_why
 `
 
 type InsertDomainBackParams struct {
@@ -569,6 +800,15 @@ func (q *Queries) InsertDomainBack(ctx context.Context, arg InsertDomainBackPara
 		&i.CreatedAt,
 		&i.BeganAt,
 		&i.MoveAt,
+		&i.Lockable,
+		&i.UnlockedAt,
+		&i.CodeReadAt,
+		&i.LeadSince,
+		&i.LeadProjectID,
+		&i.LeadServers,
+		&i.AgreedText,
+		&i.AgreedAt,
+		&i.EndedWhy,
 	)
 	return i, err
 }
@@ -636,8 +876,30 @@ func (q *Queries) LastHolder(ctx context.Context, customerID uuid.UUID) ([]byte,
 	return holder, err
 }
 
+const leadDomain = `-- name: LeadDomain :exec
+UPDATE domains SET lead_since = $1::timestamptz, lead_project_id = $2, lead_servers = $3::text[], next_at = $1::timestamptz, told_at = NULL, problem = '', stuck = false WHERE id = $4
+`
+
+type LeadDomainParams struct {
+	Now       time.Time
+	ProjectID *uuid.UUID
+	Servers   []string
+	ID        uuid.UUID
+}
+
+// Where it is to lead soon. Its turn comes at once.
+func (q *Queries) LeadDomain(ctx context.Context, arg LeadDomainParams) error {
+	_, err := q.db.Exec(ctx, leadDomain,
+		arg.Now,
+		arg.ProjectID,
+		arg.Servers,
+		arg.ID,
+	)
+	return err
+}
+
 const listDomains = `-- name: ListDomains :many
-SELECT d.id, d.name, d.customer_id, d.subscription_id, d.order_id, d.registrar_id, d.holder, d.project_id, d.site_id, d.name_servers, d.state, d.zone_id, d.made_zone, d.asked_at, d.registered_at, d.ready_at, d.ended_at, d.ends_at, d.locked, d.proof, d.proof_by, d.holder_email, d.looked_at, d.key_state, d.left_out, d.problem, d.stuck, d.told_at, d.next_at, d.created_at, d.began_at, d.move_at, o.name AS customer_name, coalesce(a.name, '')::text AS project_name, r.kind AS registrar_kind, r.trial
+SELECT d.id, d.name, d.customer_id, d.subscription_id, d.order_id, d.registrar_id, d.holder, d.project_id, d.site_id, d.name_servers, d.state, d.zone_id, d.made_zone, d.asked_at, d.registered_at, d.ready_at, d.ended_at, d.ends_at, d.locked, d.proof, d.proof_by, d.holder_email, d.looked_at, d.key_state, d.left_out, d.problem, d.stuck, d.told_at, d.next_at, d.created_at, d.began_at, d.move_at, d.lockable, d.unlocked_at, d.code_read_at, d.lead_since, d.lead_project_id, d.lead_servers, d.agreed_text, d.agreed_at, d.ended_why, o.name AS customer_name, coalesce(a.name, '')::text AS project_name, r.kind AS registrar_kind, r.trial
 FROM domains d JOIN organizations o ON o.id = d.customer_id JOIN registrars r ON r.id = d.registrar_id LEFT JOIN hosting_accounts a ON a.id = d.project_id
 WHERE d.state NOT IN ('lost', 'ended') OR d.ended_at > $1::timestamptz
 ORDER BY NOT d.stuck, d.state NOT IN ('ordered', 'asked', 'back'), d.state IN ('lost', 'ended'), d.name, d.created_at LIMIT 1000
@@ -693,6 +955,15 @@ func (q *Queries) ListDomains(ctx context.Context, since time.Time) ([]ListDomai
 			&i.Domain.CreatedAt,
 			&i.Domain.BeganAt,
 			&i.Domain.MoveAt,
+			&i.Domain.Lockable,
+			&i.Domain.UnlockedAt,
+			&i.Domain.CodeReadAt,
+			&i.Domain.LeadSince,
+			&i.Domain.LeadProjectID,
+			&i.Domain.LeadServers,
+			&i.Domain.AgreedText,
+			&i.Domain.AgreedAt,
+			&i.Domain.EndedWhy,
 			&i.CustomerName,
 			&i.ProjectName,
 			&i.RegistrarKind,
@@ -709,7 +980,7 @@ func (q *Queries) ListDomains(ctx context.Context, since time.Time) ([]ListDomai
 }
 
 const livingDomain = `-- name: LivingDomain :one
-SELECT id, name, customer_id, subscription_id, order_id, registrar_id, holder, project_id, site_id, name_servers, state, zone_id, made_zone, asked_at, registered_at, ready_at, ended_at, ends_at, locked, proof, proof_by, holder_email, looked_at, key_state, left_out, problem, stuck, told_at, next_at, created_at, began_at, move_at FROM domains WHERE name = $1 AND state NOT IN ('back', 'lost', 'ended')
+SELECT id, name, customer_id, subscription_id, order_id, registrar_id, holder, project_id, site_id, name_servers, state, zone_id, made_zone, asked_at, registered_at, ready_at, ended_at, ends_at, locked, proof, proof_by, holder_email, looked_at, key_state, left_out, problem, stuck, told_at, next_at, created_at, began_at, move_at, lockable, unlocked_at, code_read_at, lead_since, lead_project_id, lead_servers, agreed_text, agreed_at, ended_why FROM domains WHERE name = $1 AND state NOT IN ('back', 'lost', 'ended')
 `
 
 // Whether somebody has it here.
@@ -749,12 +1020,21 @@ func (q *Queries) LivingDomain(ctx context.Context, name string) (Domain, error)
 		&i.CreatedAt,
 		&i.BeganAt,
 		&i.MoveAt,
+		&i.Lockable,
+		&i.UnlockedAt,
+		&i.CodeReadAt,
+		&i.LeadSince,
+		&i.LeadProjectID,
+		&i.LeadServers,
+		&i.AgreedText,
+		&i.AgreedAt,
+		&i.EndedWhy,
 	)
 	return i, err
 }
 
 const lockDomain = `-- name: LockDomain :one
-SELECT id, name, customer_id, subscription_id, order_id, registrar_id, holder, project_id, site_id, name_servers, state, zone_id, made_zone, asked_at, registered_at, ready_at, ended_at, ends_at, locked, proof, proof_by, holder_email, looked_at, key_state, left_out, problem, stuck, told_at, next_at, created_at, began_at, move_at FROM domains WHERE id = $1 FOR UPDATE
+SELECT id, name, customer_id, subscription_id, order_id, registrar_id, holder, project_id, site_id, name_servers, state, zone_id, made_zone, asked_at, registered_at, ready_at, ended_at, ends_at, locked, proof, proof_by, holder_email, looked_at, key_state, left_out, problem, stuck, told_at, next_at, created_at, began_at, move_at, lockable, unlocked_at, code_read_at, lead_since, lead_project_id, lead_servers, agreed_text, agreed_at, ended_why FROM domains WHERE id = $1 FOR UPDATE
 `
 
 func (q *Queries) LockDomain(ctx context.Context, id uuid.UUID) (Domain, error) {
@@ -793,6 +1073,15 @@ func (q *Queries) LockDomain(ctx context.Context, id uuid.UUID) (Domain, error) 
 		&i.CreatedAt,
 		&i.BeganAt,
 		&i.MoveAt,
+		&i.Lockable,
+		&i.UnlockedAt,
+		&i.CodeReadAt,
+		&i.LeadSince,
+		&i.LeadProjectID,
+		&i.LeadServers,
+		&i.AgreedText,
+		&i.AgreedAt,
+		&i.EndedWhy,
 	)
 	return i, err
 }
@@ -884,6 +1173,27 @@ func (q *Queries) RetryDomain(ctx context.Context, arg RetryDomainParams) (int64
 	return result.RowsAffected(), nil
 }
 
+const setDomainHolder = `-- name: SetDomainHolder :exec
+UPDATE domains SET holder = $1, agreed_text = $2, agreed_at = $3::timestamptz WHERE id = $4
+`
+
+type SetDomainHolderParams struct {
+	Holder []byte
+	Agreed string
+	Now    time.Time
+	ID     uuid.UUID
+}
+
+func (q *Queries) SetDomainHolder(ctx context.Context, arg SetDomainHolderParams) error {
+	_, err := q.db.Exec(ctx, setDomainHolder,
+		arg.Holder,
+		arg.Agreed,
+		arg.Now,
+		arg.ID,
+	)
+	return err
+}
+
 const setDomainKey = `-- name: SetDomainKey :exec
 UPDATE domains SET key_state = $1 WHERE id = $2
 `
@@ -895,6 +1205,21 @@ type SetDomainKeyParams struct {
 
 func (q *Queries) SetDomainKey(ctx context.Context, arg SetDomainKeyParams) error {
 	_, err := q.db.Exec(ctx, setDomainKey, arg.KeyState, arg.ID)
+	return err
+}
+
+const setDomainLock = `-- name: SetDomainLock :exec
+UPDATE domains SET unlocked_at = $1, code_read_at = CASE WHEN $1::timestamptz IS NULL THEN NULL ELSE code_read_at END WHERE id = $2
+`
+
+type SetDomainLockParams struct {
+	UnlockedAt *time.Time
+	ID         uuid.UUID
+}
+
+// unlocked_at is what its owners want. With a lock, a code that somebody has is of no use.
+func (q *Queries) SetDomainLock(ctx context.Context, arg SetDomainLockParams) error {
+	_, err := q.db.Exec(ctx, setDomainLock, arg.UnlockedAt, arg.ID)
 	return err
 }
 

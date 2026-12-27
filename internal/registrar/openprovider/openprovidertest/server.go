@@ -498,7 +498,7 @@ func (s *Server) show(call registrartest.Call, d *registrartest.Domain) any {
 	}
 	out := map[string]any{
 		"id": d.ID, "domain": domainName{label, ending}, "status": state(d), "renewal_date": when(d.Ends.Add(-Offset)), "expiration_date": when(d.Ends), "restorable_until": when(time.Time{}),
-		"autorenew": map[bool]string{true: "on", false: "off"}[d.Itself], "is_locked": d.Locked, "is_lockable": d.State == registrar.StateActive, "is_deleted": d.State == registrar.StateEnded,
+		"autorenew": map[bool]string{true: "on", false: "off"}[d.Itself], "is_locked": d.Locked, "is_lockable": d.State == registrar.StateActive && !d.NoLock, "is_deleted": d.State == registrar.StateEnded,
 		"name_servers": servers, "modify_owner_allowed": ending != "eu", "trade_allowed": ending == "eu", "verification_email_name": d.Holder.Email,
 	}
 	if d.State == registrar.StateEnded {
@@ -611,9 +611,14 @@ func (s *Server) update(call registrartest.Call, r *http.Request) (any, error) {
 		d.Holder = h
 	}
 	if in.NameServers != nil {
-		if d.NameServers, err = hosts(*in.NameServers); err != nil {
+		all, err := hosts(*in.NameServers)
+		if err != nil {
 			return nil, err
 		}
+		if n := call.Refused(all...); n != "" {
+			return nil, refusal{364, "The name server " + n + " does not answer for this domain."}
+		}
+		d.NameServers = all
 	}
 	if in.Keys != nil {
 		d.Keys = nil

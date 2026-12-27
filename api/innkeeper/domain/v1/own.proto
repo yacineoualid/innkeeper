@@ -1,0 +1,200 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.domain.v1;
+
+import "google/protobuf/timestamp.proto";
+import "innkeeper/domain/v1/domains.proto";
+import "innkeeper/domain/v1/holder.proto";
+import "innkeeper/options/v1/options.proto";
+
+// OwnDomainService is for the domains that a customer has: where each leads, whose it is, and how
+// it moves away (ADR-0053, decisions 20 to 22, and 29). Whatever could take a domain from somebody
+// needs a passkey that was used just before, and all owners get an email.
+service OwnDomainService {
+  // ListOwnDomains returns those that a customer has and those on their way, by name, and for a
+  // month those that have moved away.
+  rpc ListOwnDomains(ListOwnDomainsRequest) returns (ListOwnDomainsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "billing.read";
+  }
+  // ReadOwnDomain returns one with its holder. If the registrar did not say within some minutes
+  // how it is, it is asked.
+  rpc ReadOwnDomain(ReadOwnDomainRequest) returns (ReadOwnDomainResponse) {
+    option (innkeeper.options.v1.permission) = "billing.read";
+  }
+  // LeadOwnDomain has a domain lead to a project here, or to name servers elsewhere. That takes a
+  // while, and about two days if its DNS is signed and is to be elsewhere. To where it leads
+  // already takes back what was asked for before.
+  rpc LeadOwnDomain(LeadOwnDomainRequest) returns (LeadOwnDomainResponse) {
+    option (innkeeper.options.v1.permission) = "billing.manage";
+    option (innkeeper.options.v1.step_up) = true;
+  }
+  // ChangeOwnHolder says whose a domain is. If the email address is another one, the registrar
+  // writes there. InvalidArgument if something about the holder is wrong or missing.
+  rpc ChangeOwnHolder(ChangeOwnHolderRequest) returns (ChangeOwnHolderResponse) {
+    option (innkeeper.options.v1.permission) = "billing.manage";
+    option (innkeeper.options.v1.step_up) = true;
+  }
+  // RemindOwnHolder has the registrar write once more to a holder who has to confirm who they are.
+  rpc RemindOwnHolder(RemindOwnHolderRequest) returns (RemindOwnHolderResponse) {
+    option (innkeeper.options.v1.permission) = "billing.manage";
+  }
+  // LockOwnDomain says whether a domain can be moved to another registrar.
+  rpc LockOwnDomain(LockOwnDomainRequest) returns (LockOwnDomainResponse) {
+    option (innkeeper.options.v1.permission) = "billing.manage";
+    option (innkeeper.options.v1.step_up) = true;
+  }
+  // ReadMovingCode unlocks a domain, and returns the secret with which it can be moved to another
+  // registrar. Nobody writes it down here. It is no call with GET, as that would have it in caches.
+  rpc ReadMovingCode(ReadMovingCodeRequest) returns (ReadMovingCodeResponse) {
+    option (innkeeper.options.v1.permission) = "billing.manage";
+    option (innkeeper.options.v1.step_up) = true;
+  }
+}
+
+// OwnDomainState is how it is with a domain.
+enum OwnDomainState {
+  OWN_DOMAIN_STATE_UNSPECIFIED = 0;
+  // It is ordered, and not registered yet.
+  OWN_DOMAIN_STATE_COMING = 1;
+  OWN_DOMAIN_STATE_THERE = 2;
+  // It has moved to another registrar.
+  OWN_DOMAIN_STATE_LEFT = 3;
+}
+
+// HolderProof is whether the holder has confirmed their email address.
+enum HolderProof {
+  // They did, or need not, or the registrar does not say.
+  HOLDER_PROOF_UNSPECIFIED = 0;
+  // They have to, or the domain stops working.
+  HOLDER_PROOF_OPEN = 1;
+  // They did not in time, and it does not work because of that.
+  HOLDER_PROOF_LATE = 2;
+}
+
+// DomainTarget is where a domain leads: to a project here, or to name servers.
+message DomainTarget {
+  string project_id = 1;
+  string project_name = 2;
+  // Empty with a project.
+  repeated string name_servers = 3;
+}
+
+// OwnDomain is one that a customer has.
+message OwnDomain {
+  string id = 1;
+  string name = 2;
+  OwnDomainState state = 3;
+  DomainTarget leads = 4;
+  // It leads to a project here that has no DNS for it any more: nobody finds it.
+  bool nowhere = 5;
+  // Where it is to lead soon. Unset for no change.
+  DomainTarget to = 6;
+  google.protobuf.Timestamp to_since = 7;
+  // About when that is done, if its DNS is signed: until everybody has forgotten that. Unset if it
+  // takes minutes.
+  google.protobuf.Timestamp to_by = 8;
+  // Until when it is registered, as the registrar says.
+  google.protobuf.Timestamp ends_at = 9;
+  google.protobuf.Timestamp registered_at = 10;
+  // Nobody can move it to another registrar.
+  bool locked = 11;
+  // Its registry has a lock.
+  bool lockable = 12;
+  HolderProof proof = 13;
+  // The last day to confirm it. Unset if nobody says.
+  google.protobuf.Timestamp proof_by = 14;
+  // Where the registrar wrote for that.
+  string holder_email = 15;
+  // How it is with the key of its DNS at the registry.
+  DomainKey key = 16;
+  // It takes longer than usual, and the staff know.
+  bool late = 17;
+  // When somebody got the code with which it can be moved. Unset if nobody did since it was locked.
+  google.protobuf.Timestamp code_read_at = 18;
+  // Until then, a move can be refused, as the domain is new. Unset if that is over, or if its
+  // registry has no such rule.
+  google.protobuf.Timestamp stays_until = 19;
+  // When it moved away.
+  google.protobuf.Timestamp left_at = 20;
+}
+
+message ListOwnDomainsRequest {
+  string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
+}
+
+message ListOwnDomainsResponse {
+  repeated OwnDomain domains = 1;
+}
+
+message ReadOwnDomainRequest {
+  string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
+  string id = 2 [(innkeeper.options.v1.names) = NAMES_PART];
+}
+
+message ReadOwnDomainResponse {
+  OwnDomain domain = 1;
+  Holder holder = 2;
+  // What its ending asks of a holder besides who and where they are.
+  repeated DomainQuestion asks = 3;
+  // What another holder agrees to, in the customer's language.
+  string agreement = 4;
+  // Who the registrar is.
+  string registrar = 5;
+  // Domains can lead to projects here: the host has name servers.
+  bool leads_here = 6;
+}
+
+message LeadOwnDomainRequest {
+  string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
+  string id = 2 [(innkeeper.options.v1.names) = NAMES_PART];
+  // One of the customer's. Its DNS is made there. Empty for elsewhere.
+  string project_id = 3 [(innkeeper.options.v1.names) = NAMES_PART];
+  // Two to six, if it is to lead elsewhere.
+  repeated string name_servers = 4;
+}
+
+message LeadOwnDomainResponse {
+  OwnDomain domain = 1;
+}
+
+message ChangeOwnHolderRequest {
+  string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
+  string id = 2 [(innkeeper.options.v1.names) = NAMES_PART];
+  Holder holder = 3;
+  // The words of the agreement, as the page showed them.
+  string agreed = 4;
+}
+
+message ChangeOwnHolderResponse {
+  OwnDomain domain = 1;
+}
+
+message RemindOwnHolderRequest {
+  string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
+  string id = 2 [(innkeeper.options.v1.names) = NAMES_PART];
+}
+
+message RemindOwnHolderResponse {}
+
+message LockOwnDomainRequest {
+  string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
+  string id = 2 [(innkeeper.options.v1.names) = NAMES_PART];
+  bool locked = 3;
+}
+
+message LockOwnDomainResponse {
+  OwnDomain domain = 1;
+}
+
+message ReadMovingCodeRequest {
+  string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
+  string id = 2 [(innkeeper.options.v1.names) = NAMES_PART];
+}
+
+message ReadMovingCodeResponse {
+  string code = 1;
+  OwnDomain domain = 2;
+}

@@ -37,7 +37,7 @@ var (
 		stateLost: domainv1.SoldDomainState_SOLD_DOMAIN_STATE_LOST, stateEnded: domainv1.SoldDomainState_SOLD_DOMAIN_STATE_ENDED,
 	}
 	domainKeys = map[string]domainv1.DomainKey{
-		keyDue: domainv1.DomainKey_DOMAIN_KEY_DUE, keyThere: domainv1.DomainKey_DOMAIN_KEY_THERE, keyRefused: domainv1.DomainKey_DOMAIN_KEY_REFUSED,
+		keyDue: domainv1.DomainKey_DOMAIN_KEY_DUE, keyThere: domainv1.DomainKey_DOMAIN_KEY_THERE, keyRefused: domainv1.DomainKey_DOMAIN_KEY_REFUSED, keyLeaving: domainv1.DomainKey_DOMAIN_KEY_LEAVING,
 	}
 )
 

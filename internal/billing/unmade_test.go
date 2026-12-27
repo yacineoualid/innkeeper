@@ -100,3 +100,33 @@ func TestTakeBack(t *testing.T) {
 		t.Errorf("%d went back by themselves", n)
 	}
 }
+
+// TestEndMoved: a domain that has moved away takes the rest of its year along. What was billed for the
+// next one comes back, and nothing is billed any more.
+func TestEndMoved(t *testing.T) {
+	h := newHarness(t)
+	h.address(h.anna, "en")
+	h.automatic(14)
+	product, price := h.product("other", ".com", "year", 1690, 0)
+	sub := h.give(h.anna, product, price, "")
+	h.run()
+	h.now = h.now.AddDate(0, 11, 25) // the bill for the second year is there
+	h.run()
+	if n := h.owes(h.anna); n != 2*1690 {
+		t.Fatalf("they owe %d", n)
+	}
+	for range 2 { // the second time, nothing happens
+		h.ok("end it", h.st.TxPgx(h.ctx, func(tx pgx.Tx, q *db.Queries) error {
+			return h.s.EndMoved(h.ctx, tx, q, h.anna, uuid.MustParse(sub), func(language string) string { return "It moved (" + language + ")." })
+		}))
+	}
+	notes := h.credits(h.anna)
+	if h.owes(h.anna) != 1690 || len(notes) != 1 || notes[0].GetInvoice().GetGross().GetUnits() != 1690 || notes[0].GetNote() != "It moved (en)." {
+		t.Errorf("they owe %d, and the credit notes are %v", h.owes(h.anna), notes)
+	}
+	h.now = h.now.AddDate(1, 0, 0)
+	h.run()
+	if n := h.number(`SELECT count(*) FROM subscriptions WHERE ended_at IS NULL`); n != 0 || h.owes(h.anna) != 1690 {
+		t.Errorf("%d contracts go on, and they owe %d", n, h.owes(h.anna))
+	}
+}
