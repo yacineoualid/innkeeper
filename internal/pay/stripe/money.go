@@ -5,7 +5,6 @@ package stripe
 import (
 	"cmp"
 	"context"
-	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -73,10 +72,7 @@ func (r refund) refund() pay.Refund {
 // GiveBack implements pay.Service.
 func (c *Client) GiveBack(ctx context.Context, id uuid.UUID, payment string, a money.Amount) (pay.Refund, error) {
 	// The least that Stripe takes is for payments: it gives any part of one back.
-	n, _, err := count(a)
-	if errors.Is(err, pay.ErrAmount) && a.Units() > 0 && least[a.Currency()] > a.Units() {
-		n, err = a.Units(), nil
-	}
+	n, _, err := scaled(a)
 	if err != nil {
 		return pay.Refund{}, err
 	}

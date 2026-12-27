@@ -157,7 +157,7 @@ func (s *Service) passLimit(ctx context.Context, tx pgx.Tx, q *db.Queries, deal 
 				"Register for the One-Stop-Shop of your tax office now, if you have not: until the tenth day of the next month. There you pay the VAT of all these countries at once, each quarter. Innkeeper has the figures for it:\n\n"+s.cfg.PublicURL+"/console/sales/books\n"); err != nil {
 			return t, err
 		}
-		return Sum(currency, lines, deal.Tax)
+		return Sum(currency, lines, taxesOf(ctx, *deal))
 	case this+sale >= nearLimit:
 		if n, err := q.SetLimitTold(ctx, db.SetLimitToldParams{SellerID: deal.Seller.ID, Year: int32(today.Year()), Now: now}); err != nil || n == 0 { //nolint:gosec // a year
 			return t, err

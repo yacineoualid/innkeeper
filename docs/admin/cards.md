@@ -128,4 +128,6 @@ If Stripe does not take the key any more, the page says so, and since when.
 
 ## Disconnect
 
+If Stripe says [the taxes for buyers in the USA](taxes.md#buyers-in-the-usa), turn that off first.
+
 *Disconnect…* ends the payments that somebody began and did not finish, and makes Innkeeper forget the key. What is on its way goes on as soon as you connect the same account again. Customers can pay by bank transfer alone. What was paid stays in the books. Remove the key at Stripe, too.

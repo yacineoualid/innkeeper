@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { create } from "@bufbuild/protobuf";
-import { SaleKind, type TaxCaution, TaxSchema } from "@innkeeper/api";
+import { InvoiceTaxSchema, SaleKind, type TaxCaution, TaxSchema } from "@innkeeper/api";
 import { describe, expect, it } from "vitest";
-import { cautionText, parseRate, rateText, taxText } from "./taxes.ts";
+import { cautionText, lineRate, parseRate, rateText, taxText } from "./taxes.ts";
 
 describe("rates", () => {
   it("are read and written with up to two digits after the point", () => {
@@ -29,10 +29,10 @@ describe("rates", () => {
 describe("taxText", () => {
   it("has a sentence for each kind of sale", () => {
     const seen = new Set<string>();
-    for (const kind of [1, 2, 3, 4, 5, 6, 7] as SaleKind[]) {
+    for (const kind of [1, 2, 3, 4, 5, 6, 7, 8] as SaleKind[]) {
       seen.add(taxText(create(TaxSchema, { kind, country: "FI", name: "VAT", rate: 2550 })));
     }
-    expect(seen.size).toBe(7);
+    expect(seen.size).toBe(8);
     expect(seen).toContain("25.5% VAT of Finland, where they are.");
   });
 
@@ -43,5 +43,21 @@ describe("taxText", () => {
     expect(new Set(texts).size).toBe(5);
     expect(texts).not.toContain(undefined);
     expect(cautionText(create(TaxSchema, { kind: SaleKind.HOME }))).toBeUndefined();
+  });
+});
+
+describe("lineRate", () => {
+  const places = (...rates: string[]) =>
+    create(InvoiceTaxSchema, {
+      tax: { kind: SaleKind.ASKED, name: "Sales tax" },
+      places: rates.map((rate) => ({ place: "Somewhere", rate })),
+    });
+
+  it("is that of all places together in the USA", () => {
+    expect(lineRate(places("4", "4.5", "0.375"))).toBe("8.875%");
+    expect(lineRate(places("6.25", "1", "0.75"))).toBe("8%");
+    expect(lineRate(places())).toBe("0%");
+    expect(lineRate(create(InvoiceTaxSchema, { tax: { rate: 1900 } }))).toBe("19%");
+    expect(lineRate(undefined)).toBe("0%");
   });
 });

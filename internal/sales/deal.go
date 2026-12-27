@@ -27,6 +27,9 @@ type Deal struct {
 	OneStop bool
 	// Elsewhere are countries where the seller is registered besides.
 	Elsewhere []string
+	// USA is the payment service that says the taxes for this buyer in the USA, or nil. Tax says
+	// tax.Asked then.
+	USA *uuid.UUID
 }
 
 // ReadDeal returns the deal with a customer on a day. The error says so if nobody entered
@@ -47,7 +50,10 @@ func ReadDeal(ctx context.Context, q *db.Queries, customer uuid.UUID, on time.Ti
 	if row != nil {
 		out.Buyer = &row.Buyer
 	}
-	seller, buys := t.on(on), buyerOf(out.Buyer)
+	seller, buys := t.on(on, customer), buyerOf(out.Buyer)
+	if seller.USA {
+		out.USA = &t.usa.ID
+	}
 	out.Tax = func(byHand bool) tax.Decision { return tax.Decide(seller, buys, byHand, on) }
 	over := seller
 	over.OneStop = true

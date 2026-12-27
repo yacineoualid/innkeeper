@@ -636,6 +636,7 @@ type InvoiceTax struct {
 	Rate      int32
 	Net       int64
 	Tax       int64
+	Parts     []byte
 }
 
 type JoinToken struct {
@@ -930,6 +931,8 @@ type PaymentService struct {
 	StatementBegun  bool
 	Balance         []byte
 	BalanceAt       *time.Time
+	SaysUsTaxes     bool
+	UsStates        []string
 }
 
 type Plan struct {
@@ -1413,6 +1416,17 @@ type UpdateRunNode struct {
 	Step      string
 	Result    string
 	Problem   string
+}
+
+type UsTaxReport struct {
+	InvoiceID     uuid.UUID
+	ServiceID     uuid.UUID
+	CalculationID *string
+	TransactionID *string
+	Lines         []byte
+	Problem       string
+	CreatedAt     time.Time
+	ToldAt        *time.Time
 }
 
 type User struct {

@@ -21,6 +21,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/sales/period"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
+	"github.com/yacineoualid/innkeeper/internal/tax"
 )
 
 const (
@@ -61,11 +62,16 @@ func begins(r db.LivingSubscriptionsRow, on time.Time) time.Time {
 
 // costs is what somebody pays for a period at a price, in words.
 func (h having) costs(language string, p db.ProductPrice, byHand bool) (gross int64, text string, err error) {
-	t, err := h.deal.Tax(byHand).Price(amount(p.Amount, p.Currency), p.TaxIncluded)
+	d := h.deal.Tax(byHand)
+	t, err := d.Price(amount(p.Amount, p.Currency), p.TaxIncluded)
 	if err != nil {
 		return 0, "", err
 	}
-	return t.Gross.Units(), paper.Every(language, units(t.Gross.Units(), p.Currency), p.Period), nil
+	text = paper.Every(language, units(t.Gross.Units(), p.Currency), p.Period)
+	if d.Kind == tax.Asked {
+		text += paper.PlusTax(language)
+	}
+	return t.Gross.Units(), text, nil
 }
 
 // StartPriceChange implements the PriceChangeService.
@@ -272,7 +278,7 @@ func (s *Service) AnswerPriceChange(ctx context.Context, req *billingv1.AnswerPr
 	if staff(ctx) {
 		return nil, errOwnersOnly
 	}
-	err = s.change(ctx, req.GetCustomerId(), req.GetSubscriptionId(), func(_ pgx.Tx, q *db.Queries, h having, r db.LivingSubscriptionsRow) error {
+	err = s.change(ctx, req.GetCustomerId(), req.GetSubscriptionId(), func(ctx context.Context, _ pgx.Tx, q *db.Queries, h having, r db.LivingSubscriptionsRow) error {
 		o, err := q.OpenPriceOffer(ctx, r.Subscription.ID)
 		if store.IsNotFound(err) || err == nil && o.PriceOffer.State == offerTold {
 			return errNoOffer

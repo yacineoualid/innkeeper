@@ -27,10 +27,18 @@ var least = map[string]int64{
 // count returns an amount as Stripe has it: a number, and the currency in small letters.
 // ErrAmount for what Stripe does not take.
 func count(a money.Amount) (int64, string, error) {
+	if a.Units() < least[a.Currency()] {
+		return 0, "", fmt.Errorf("%w: %s", pay.ErrAmount, a)
+	}
+	return scaled(a)
+}
+
+// scaled is count without the least that a payment has to be.
+func scaled(a money.Amount) (int64, string, error) {
 	c, ok := money.CurrencyOf(a.Currency())
 	n := a.Units()
 	switch {
-	case !ok || n <= 0 || n < least[c.Code]:
+	case !ok || n <= 0:
 		return 0, "", fmt.Errorf("%w: %s", pay.ErrAmount, a)
 	case hundredths[c.Code]:
 		if n > 1<<50 {

@@ -8,6 +8,7 @@ import (
 	"encoding/xml"
 	"fmt"
 	"math/big"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -165,8 +166,14 @@ func price(l *billingv1.InvoiceLine) (amount, of string) {
 }
 
 // usesData reports whether a paper has the data of the standard: it is for sellers in
-// Europe, and for currencies with cents.
+// Europe, for currencies with cents, and for taxes of Europe.
 func usesData(d *billingv1.InvoiceDetails) bool {
+	// Taxes of the USA are none that the standard knows.
+	if slices.ContainsFunc(d.GetTaxes(), func(t *billingv1.InvoiceTax) bool {
+		return t.GetTax().GetKind() == salesv1.SaleKind_SALE_KIND_ASKED
+	}) {
+		return false
+	}
 	c, _ := money.CurrencyOf(d.GetInvoice().GetGross().GetCurrency())
 	return c.Decimals <= 2 && tax.CurrencyOf(d.GetParties().GetSeller().GetAddress().GetCountry()) != ""
 }

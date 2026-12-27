@@ -22,6 +22,7 @@ import { dayOf, dayText } from "../../lib/billing.ts";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatDate, formatTime, sentence } from "../../lib/format.ts";
 import { moneyText } from "../../lib/money.ts";
+import { plusTax } from "../../lib/taxes.ts";
 import { PriceChanges, Reminders } from "./PriceChanges.tsx";
 
 /** Bills that come by themselves, and what stands in their way (ADR-0048). */
@@ -340,6 +341,7 @@ function Coming({ renewals: r }: { renewals: ReadRenewalsResponse }) {
                   </td>
                   <td className="py-2 text-end whitespace-nowrap">
                     {b.gross && moneyText(b.gross)}
+                    {b.plusTax && <span className="block text-fg-muted">{plusTax(true)}</span>}
                   </td>
                 </tr>
               ))}

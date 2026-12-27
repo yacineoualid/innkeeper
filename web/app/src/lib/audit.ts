@@ -45,6 +45,7 @@ const actions: Record<string, string> = {
   "billing.payment_recorded": "Payment written down",
   "billing.payment_taken_back": "Payment taken back",
   "billing.refund_recorded": "Credit paid out",
+  "billing.us_taxes_set": "Said who knows the taxes of the USA",
   "billing.given_back": "Money given back through the payment service",
   "billing.dispute_opened": "A payment was taken back through a bank",
   "billing.dispute_closed": "A payment that was taken back is decided",

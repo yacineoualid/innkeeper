@@ -172,3 +172,62 @@ func TestAnnounce(t *testing.T) {
 		t.Errorf("turned off: %q, %v", got, err)
 	}
 }
+
+func TestTaxes(t *testing.T) {
+	s, c := there(t)
+	if got, err := c.TaxStates(t.Context()); err != nil || !slices.Equal(got, []string{"NY", "TX"}) {
+		t.Errorf("registered in %v, %v", got, err)
+	}
+	sale := pay.Sale{Currency: "USD", Lines: []string{"1100 Congress Ave"}, City: "Austin", Region: "texas", Postcode: "78701", Parts: []pay.SalePart{{Name: "1", Net: sum(t, 2000, "USD")}, {Name: "2", Net: sum(t, 5000, "USD"), ByHand: true}}}
+	a, err := c.Tax(t.Context(), sale)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Texas lets a fifth of it off, and does not tax work by hand.
+	want := []pay.PlaceTax{{Place: "Texas", Rate: "6.25", On: sum(t, 1600, "USD"), Tax: sum(t, 100, "USD")}, {Place: "Austin", Rate: "1", On: sum(t, 1600, "USD"), Tax: sum(t, 16, "USD")}, {Place: "Austin MTA", Rate: "1", On: sum(t, 1600, "USD"), Tax: sum(t, 16, "USD")}}
+	if one, two := a.Parts["1"], a.Parts["2"]; one.Tax != sum(t, 132, "USD") || !slices.Equal(one.Places, want) || two.Tax != sum(t, 0, "USD") || len(two.Places) != 0 {
+		t.Errorf("the tax: %+v", a)
+	}
+	id, parts, err := c.TellSale(t.Context(), a.Calculation, "INV-1 aaaa", time.Now())
+	if err != nil || id == "" || len(parts) != 2 {
+		t.Fatalf("told: %q, %v, %v", id, parts, err)
+	}
+	if again, _, err := c.TellSale(t.Context(), a.Calculation, "INV-1 aaaa", time.Now()); err != nil || again != id {
+		t.Errorf("told twice at once: %q, %v", again, err)
+	}
+	if _, err := c.TellCredit(t.Context(), id, "INV-1 aaaa", []pay.TaxBack{{Part: parts["1"], Name: "1", Net: sum(t, 1, "USD"), Tax: sum(t, 0, "USD")}}); !errors.Is(err, pay.ErrTold) {
+		t.Errorf("a reference that was used: %v", err)
+	}
+	back := []pay.TaxBack{{Part: parts["1"], Name: "1", Net: sum(t, 1000, "USD"), Tax: sum(t, 66, "USD")}, {Part: parts["2"], Name: "2", Net: sum(t, 5000, "USD"), Tax: sum(t, 0, "USD")}}
+	if _, err := c.TellCredit(t.Context(), id, "CN-1 bbbb", back); err != nil {
+		t.Error(err)
+	}
+	if net, tax, n := s.TaxTold(); net != 1000 || tax != 66 || n != 2 {
+		t.Errorf("Stripe has %d and %d, of %d", net, tax, n)
+	}
+
+	sale.Exempt = true
+	if a, err := c.Tax(t.Context(), sale); err != nil || !a.Parts["1"].Tax.IsZero() {
+		t.Errorf("exempt: %+v, %v", a, err)
+	}
+	sale.Region, sale.Exempt = "Ohio", false
+	if a, err := c.Tax(t.Context(), sale); err != nil || !a.Parts["1"].Tax.IsZero() || len(a.Parts["1"].Places) != 0 {
+		t.Errorf("where the host is not registered: %+v, %v", a, err)
+	}
+	sale.Postcode = "00000"
+	if _, err := c.Tax(t.Context(), sale); !errors.Is(err, pay.ErrAddress) {
+		t.Errorf("a wrong place: %v", err)
+	}
+	s.TaxOff(true)
+	if _, err := c.Tax(t.Context(), sale); !errors.Is(err, pay.ErrNotReady) {
+		t.Errorf("not set up: %v", err)
+	}
+	if _, err := c.TaxStates(t.Context()); !errors.Is(err, pay.ErrNotReady) || err.Error() != "the payment service is not set up for this yet: head office" {
+		t.Errorf("not set up: %v", err)
+	}
+	for text, want := range map[string]string{" new york ": "NY", "ny": "NY", "TX": "TX", "Bavaria": "", "": ""} {
+		if got := stateOf(text); got != want {
+			t.Errorf("%q is %q, not %q", text, got, want)
+		}
+	}
+}

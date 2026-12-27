@@ -68,6 +68,8 @@ What we found out about Stripe since:
 
 23. **For buyers in the USA, Stripe Tax says what the tax is**, if the host turns it on: only for states where the host is registered, which is entered at Stripe. The bill has a line for each tax. It is asked before the bill is written, and told of the bill and of each credit note after that, so that the host's reports there are complete. **If it does not answer, no bill is written**, and it is tried again: a bill with a wrong tax cannot be changed. It costs [half a dollar for each bill](https://stripe.com/tax/pricing) in such a state, whichever way the customer pays.
 
+    Refined while building it: the tax comes on top of every price, as is usual there. Nobody waits for Stripe while a customer's row is held: if a tax is missing, what was begun is undone, Stripe is asked, and it begins anew. Lists of what will be billed do not ask, and say *plus sales tax*. A firm whose tax number the staff accepted by hand is exempt. Work that people in the EU or the UK do for a consumer stays taxed at home. Such bills carry no data in the European format, which does not know these taxes.
+
 ### Other payment services
 
 24. **What a payment service has to do is written down** as an interface, with Stripe as the first one behind it: connect and check, begin and finish a payment, keep and forget a way to pay, take money, give it back, and say what happened since. The guide for it is for whoever wants to write another.

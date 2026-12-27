@@ -72,7 +72,7 @@ func gatewayMessage(r db.GetPaymentServiceRow) *billingv1.Gateway {
 	p := r.PaymentService
 	out := &billingv1.Gateway{
 		Service: p.Service, AccountId: p.AccountID, AccountName: p.AccountName, Real: p.Real, PublicKey: p.PublicKey, KeyHint: p.KeyHint,
-		ConnectedAt: timestamppb.New(p.ConnectedAt), CheckedAt: timestamppb.New(p.CheckedAt), Missing: p.Missing, Problem: p.Problem, TrialCustomerName: r.TrialCustomerName, NotShown: p.NotShown,
+		ConnectedAt: timestamppb.New(p.ConnectedAt), CheckedAt: timestamppb.New(p.CheckedAt), Missing: p.Missing, Problem: p.Problem, TrialCustomerName: r.TrialCustomerName, NotShown: p.NotShown, SaysUsTaxes: p.SaysUsTaxes, UsStates: p.UsStates,
 	}
 	if p.ProblemSince != nil {
 		out.ProblemSince = timestamppb.New(*p.ProblemSince)
@@ -88,6 +88,17 @@ func (s *Service) ReadGateway(ctx context.Context, _ *billingv1.ReadGatewayReque
 	out := &billingv1.ReadGatewayResponse{}
 	for _, r := range stripe.Rights() {
 		out.Rights = append(out.Rights, &billingv1.GatewayRight{Name: r.Name, Write: r.Write, Why: r.Why, Optional: r.Optional})
+	}
+	missing, err := s.store.Queries().ListTaxReportProblems(ctx)
+	if err != nil {
+		return nil, s.fail(ctx, "list what is missing in the tax reports", err)
+	}
+	for _, r := range missing {
+		m := &billingv1.MissingReport{InvoiceId: r.InvoiceID.String(), InvoiceNumber: r.Number, Problem: r.Problem}
+		if r.CustomerID != nil {
+			m.CustomerId = r.CustomerID.String()
+		}
+		out.MissingReports = append(out.MissingReports, m)
 	}
 	odd, err := s.store.Queries().OddAttempts(ctx)
 	if err != nil {
@@ -294,6 +305,9 @@ func (s *Service) check(ctx context.Context, p db.PaymentService) error {
 		if err := s.store.Queries().NotePaymentServiceCheck(ctx, db.NotePaymentServiceCheckParams{ID: p.ID, AccountName: account.Name, Country: account.Country, Missing: nonNil(account.Missing), Now: now}); err != nil {
 			return err
 		}
+		if err := s.readStates(ctx, service, p); err != nil {
+			s.log.WarnContext(ctx, "the payment service does not say where the host is registered for taxes", "error", err)
+		}
 		if err := s.announce(ctx, service, p); err != nil {
 			// People can pay in the other ways, and the next look tries it again.
 			s.log.WarnContext(ctx, "the payment service does not know the page for paying", "error", err)
@@ -301,6 +315,19 @@ func (s *Service) check(ctx context.Context, p db.PaymentService) error {
 		return nil
 	}
 	return errors.Join(err, s.noteProblem(ctx, p, err, now))
+}
+
+// readStates keeps in which states the host is registered, for the page.
+func (s *Service) readStates(ctx context.Context, service pay.Service, p db.PaymentService) error {
+	t, ok := service.(pay.Taxes)
+	if !ok || !p.SaysUsTaxes {
+		return nil
+	}
+	states, err := t.TaxStates(ctx)
+	if err != nil {
+		return err
+	}
+	return s.store.Queries().SetUsTaxes(ctx, db.SetUsTaxesParams{ID: p.ID, Says: true, States: states})
 }
 
 // announce has the service know the page for paying, without which it shows no Apple Pay there.
@@ -391,6 +418,9 @@ func (s *Service) DisconnectGateway(ctx context.Context, _ *billingv1.Disconnect
 	if err != nil {
 		return nil, err
 	}
+	if p, err := gateway(ctx, s.store.Queries()); err == nil && p.PaymentService.SaysUsTaxes {
+		return nil, errSaysTaxes
+	}
 	if err := s.endAll(ctx); err != nil && !errors.Is(err, pay.ErrKey) && !errors.Is(err, pay.ErrLater) {
 		return nil, s.fail(ctx, "end the open payments", err)
 	}
@@ -402,6 +432,9 @@ func (s *Service) DisconnectGateway(ctx context.Context, _ *billingv1.Disconnect
 		p, err := gateway(ctx, q)
 		if err != nil {
 			return err
+		}
+		if p.PaymentService.SaysUsTaxes {
+			return errSaysTaxes
 		}
 		if err := q.DisconnectPaymentService(ctx, db.DisconnectPaymentServiceParams{ID: p.PaymentService.ID, Now: now}); err != nil {
 			return err

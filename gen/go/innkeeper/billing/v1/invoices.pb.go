@@ -379,10 +379,12 @@ func (x *InvoiceLine) GetTax() uint32 {
 
 // InvoiceTax is how much of a bill is taxed in one way.
 type InvoiceTax struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Tax           *v1.Tax                `protobuf:"bytes,1,opt,name=tax,proto3" json:"tax,omitempty"`
-	Net           *v1.Money              `protobuf:"bytes,2,opt,name=net,proto3" json:"net,omitempty"`
-	Amount        *v1.Money              `protobuf:"bytes,3,opt,name=amount,proto3" json:"amount,omitempty"`
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Tax    *v1.Tax                `protobuf:"bytes,1,opt,name=tax,proto3" json:"tax,omitempty"`
+	Net    *v1.Money              `protobuf:"bytes,2,opt,name=net,proto3" json:"net,omitempty"`
+	Amount *v1.Money              `protobuf:"bytes,3,opt,name=amount,proto3" json:"amount,omitempty"`
+	// What it is made of, for SALE_KIND_ASKED. The tax has no rate of its own then.
+	Places        []*PlaceTax `protobuf:"bytes,4,rep,name=places,proto3" json:"places,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -438,6 +440,85 @@ func (x *InvoiceTax) GetAmount() *v1.Money {
 	return nil
 }
 
+func (x *InvoiceTax) GetPlaces() []*PlaceTax {
+	if x != nil {
+		return x.Places
+	}
+	return nil
+}
+
+// PlaceTax is the tax of a state, a county or a city in the USA.
+type PlaceTax struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Such as "Texas".
+	Place string `protobuf:"bytes,1,opt,name=place,proto3" json:"place,omitempty"`
+	// In percent, with as many digits as it needs, such as "6.875".
+	Rate string `protobuf:"bytes,2,opt,name=rate,proto3" json:"rate,omitempty"`
+	// How much of the net is taxed: some states let a part of it off.
+	On            *v1.Money `protobuf:"bytes,3,opt,name=on,proto3" json:"on,omitempty"`
+	Amount        *v1.Money `protobuf:"bytes,4,opt,name=amount,proto3" json:"amount,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PlaceTax) Reset() {
+	*x = PlaceTax{}
+	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PlaceTax) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PlaceTax) ProtoMessage() {}
+
+func (x *PlaceTax) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PlaceTax.ProtoReflect.Descriptor instead.
+func (*PlaceTax) Descriptor() ([]byte, []int) {
+	return file_innkeeper_billing_v1_invoices_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *PlaceTax) GetPlace() string {
+	if x != nil {
+		return x.Place
+	}
+	return ""
+}
+
+func (x *PlaceTax) GetRate() string {
+	if x != nil {
+		return x.Rate
+	}
+	return ""
+}
+
+func (x *PlaceTax) GetOn() *v1.Money {
+	if x != nil {
+		return x.On
+	}
+	return nil
+}
+
+func (x *PlaceTax) GetAmount() *v1.Money {
+	if x != nil {
+		return x.Amount
+	}
+	return nil
+}
+
 // Party is who sells or who buys, as a bill has it. It stays as it was then.
 type Party struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -458,7 +539,7 @@ type Party struct {
 
 func (x *Party) Reset() {
 	*x = Party{}
-	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[2]
+	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -470,7 +551,7 @@ func (x *Party) String() string {
 func (*Party) ProtoMessage() {}
 
 func (x *Party) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[2]
+	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -483,7 +564,7 @@ func (x *Party) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Party.ProtoReflect.Descriptor instead.
 func (*Party) Descriptor() ([]byte, []int) {
-	return file_innkeeper_billing_v1_invoices_proto_rawDescGZIP(), []int{2}
+	return file_innkeeper_billing_v1_invoices_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *Party) GetName() string {
@@ -562,7 +643,7 @@ type Parties struct {
 
 func (x *Parties) Reset() {
 	*x = Parties{}
-	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[3]
+	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -574,7 +655,7 @@ func (x *Parties) String() string {
 func (*Parties) ProtoMessage() {}
 
 func (x *Parties) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[3]
+	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -587,7 +668,7 @@ func (x *Parties) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Parties.ProtoReflect.Descriptor instead.
 func (*Parties) Descriptor() ([]byte, []int) {
-	return file_innkeeper_billing_v1_invoices_proto_rawDescGZIP(), []int{3}
+	return file_innkeeper_billing_v1_invoices_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *Parties) GetSeller() *Party {
@@ -648,7 +729,7 @@ type Invoice struct {
 
 func (x *Invoice) Reset() {
 	*x = Invoice{}
-	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[4]
+	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -660,7 +741,7 @@ func (x *Invoice) String() string {
 func (*Invoice) ProtoMessage() {}
 
 func (x *Invoice) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[4]
+	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -673,7 +754,7 @@ func (x *Invoice) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Invoice.ProtoReflect.Descriptor instead.
 func (*Invoice) Descriptor() ([]byte, []int) {
-	return file_innkeeper_billing_v1_invoices_proto_rawDescGZIP(), []int{4}
+	return file_innkeeper_billing_v1_invoices_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *Invoice) GetId() string {
@@ -842,7 +923,7 @@ type InvoiceDetails struct {
 
 func (x *InvoiceDetails) Reset() {
 	*x = InvoiceDetails{}
-	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[5]
+	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -854,7 +935,7 @@ func (x *InvoiceDetails) String() string {
 func (*InvoiceDetails) ProtoMessage() {}
 
 func (x *InvoiceDetails) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[5]
+	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -867,7 +948,7 @@ func (x *InvoiceDetails) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InvoiceDetails.ProtoReflect.Descriptor instead.
 func (*InvoiceDetails) Descriptor() ([]byte, []int) {
-	return file_innkeeper_billing_v1_invoices_proto_rawDescGZIP(), []int{5}
+	return file_innkeeper_billing_v1_invoices_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *InvoiceDetails) GetInvoice() *Invoice {
@@ -1016,7 +1097,7 @@ type PayTry struct {
 
 func (x *PayTry) Reset() {
 	*x = PayTry{}
-	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[6]
+	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1028,7 +1109,7 @@ func (x *PayTry) String() string {
 func (*PayTry) ProtoMessage() {}
 
 func (x *PayTry) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[6]
+	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1041,7 +1122,7 @@ func (x *PayTry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PayTry.ProtoReflect.Descriptor instead.
 func (*PayTry) Descriptor() ([]byte, []int) {
-	return file_innkeeper_billing_v1_invoices_proto_rawDescGZIP(), []int{6}
+	return file_innkeeper_billing_v1_invoices_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *PayTry) GetAt() *timestamppb.Timestamp {
@@ -1141,7 +1222,7 @@ type PayCode struct {
 
 func (x *PayCode) Reset() {
 	*x = PayCode{}
-	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[7]
+	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1153,7 +1234,7 @@ func (x *PayCode) String() string {
 func (*PayCode) ProtoMessage() {}
 
 func (x *PayCode) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[7]
+	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1166,7 +1247,7 @@ func (x *PayCode) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PayCode.ProtoReflect.Descriptor instead.
 func (*PayCode) Descriptor() ([]byte, []int) {
-	return file_innkeeper_billing_v1_invoices_proto_rawDescGZIP(), []int{7}
+	return file_innkeeper_billing_v1_invoices_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *PayCode) GetSize() uint32 {
@@ -1198,7 +1279,7 @@ type InvoiceEmail struct {
 
 func (x *InvoiceEmail) Reset() {
 	*x = InvoiceEmail{}
-	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[8]
+	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1210,7 +1291,7 @@ func (x *InvoiceEmail) String() string {
 func (*InvoiceEmail) ProtoMessage() {}
 
 func (x *InvoiceEmail) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[8]
+	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1223,7 +1304,7 @@ func (x *InvoiceEmail) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InvoiceEmail.ProtoReflect.Descriptor instead.
 func (*InvoiceEmail) Descriptor() ([]byte, []int) {
-	return file_innkeeper_billing_v1_invoices_proto_rawDescGZIP(), []int{8}
+	return file_innkeeper_billing_v1_invoices_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *InvoiceEmail) GetAddress() string {
@@ -1267,7 +1348,7 @@ type Paper struct {
 
 func (x *Paper) Reset() {
 	*x = Paper{}
-	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[9]
+	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1279,7 +1360,7 @@ func (x *Paper) String() string {
 func (*Paper) ProtoMessage() {}
 
 func (x *Paper) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[9]
+	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1292,7 +1373,7 @@ func (x *Paper) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Paper.ProtoReflect.Descriptor instead.
 func (*Paper) Descriptor() ([]byte, []int) {
-	return file_innkeeper_billing_v1_invoices_proto_rawDescGZIP(), []int{9}
+	return file_innkeeper_billing_v1_invoices_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *Paper) GetName() string {
@@ -1327,7 +1408,7 @@ type ReadPaperRequest struct {
 
 func (x *ReadPaperRequest) Reset() {
 	*x = ReadPaperRequest{}
-	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[10]
+	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1339,7 +1420,7 @@ func (x *ReadPaperRequest) String() string {
 func (*ReadPaperRequest) ProtoMessage() {}
 
 func (x *ReadPaperRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[10]
+	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1352,7 +1433,7 @@ func (x *ReadPaperRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadPaperRequest.ProtoReflect.Descriptor instead.
 func (*ReadPaperRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_billing_v1_invoices_proto_rawDescGZIP(), []int{10}
+	return file_innkeeper_billing_v1_invoices_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *ReadPaperRequest) GetCustomerId() string {
@@ -1385,7 +1466,7 @@ type ReadPaperResponse struct {
 
 func (x *ReadPaperResponse) Reset() {
 	*x = ReadPaperResponse{}
-	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[11]
+	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1397,7 +1478,7 @@ func (x *ReadPaperResponse) String() string {
 func (*ReadPaperResponse) ProtoMessage() {}
 
 func (x *ReadPaperResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[11]
+	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1410,7 +1491,7 @@ func (x *ReadPaperResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadPaperResponse.ProtoReflect.Descriptor instead.
 func (*ReadPaperResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_billing_v1_invoices_proto_rawDescGZIP(), []int{11}
+	return file_innkeeper_billing_v1_invoices_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *ReadPaperResponse) GetPaper() *Paper {
@@ -1430,7 +1511,7 @@ type ReadAnyPaperRequest struct {
 
 func (x *ReadAnyPaperRequest) Reset() {
 	*x = ReadAnyPaperRequest{}
-	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[12]
+	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1442,7 +1523,7 @@ func (x *ReadAnyPaperRequest) String() string {
 func (*ReadAnyPaperRequest) ProtoMessage() {}
 
 func (x *ReadAnyPaperRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[12]
+	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1455,7 +1536,7 @@ func (x *ReadAnyPaperRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadAnyPaperRequest.ProtoReflect.Descriptor instead.
 func (*ReadAnyPaperRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_billing_v1_invoices_proto_rawDescGZIP(), []int{12}
+	return file_innkeeper_billing_v1_invoices_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *ReadAnyPaperRequest) GetInvoiceId() string {
@@ -1481,7 +1562,7 @@ type ReadAnyPaperResponse struct {
 
 func (x *ReadAnyPaperResponse) Reset() {
 	*x = ReadAnyPaperResponse{}
-	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[13]
+	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1493,7 +1574,7 @@ func (x *ReadAnyPaperResponse) String() string {
 func (*ReadAnyPaperResponse) ProtoMessage() {}
 
 func (x *ReadAnyPaperResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[13]
+	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1506,7 +1587,7 @@ func (x *ReadAnyPaperResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadAnyPaperResponse.ProtoReflect.Descriptor instead.
 func (*ReadAnyPaperResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_billing_v1_invoices_proto_rawDescGZIP(), []int{13}
+	return file_innkeeper_billing_v1_invoices_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *ReadAnyPaperResponse) GetPaper() *Paper {
@@ -1526,7 +1607,7 @@ type SendInvoiceRequest struct {
 
 func (x *SendInvoiceRequest) Reset() {
 	*x = SendInvoiceRequest{}
-	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[14]
+	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1538,7 +1619,7 @@ func (x *SendInvoiceRequest) String() string {
 func (*SendInvoiceRequest) ProtoMessage() {}
 
 func (x *SendInvoiceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[14]
+	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1551,7 +1632,7 @@ func (x *SendInvoiceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SendInvoiceRequest.ProtoReflect.Descriptor instead.
 func (*SendInvoiceRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_billing_v1_invoices_proto_rawDescGZIP(), []int{14}
+	return file_innkeeper_billing_v1_invoices_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *SendInvoiceRequest) GetCustomerId() string {
@@ -1576,7 +1657,7 @@ type SendInvoiceResponse struct {
 
 func (x *SendInvoiceResponse) Reset() {
 	*x = SendInvoiceResponse{}
-	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[15]
+	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1588,7 +1669,7 @@ func (x *SendInvoiceResponse) String() string {
 func (*SendInvoiceResponse) ProtoMessage() {}
 
 func (x *SendInvoiceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[15]
+	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1601,7 +1682,7 @@ func (x *SendInvoiceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SendInvoiceResponse.ProtoReflect.Descriptor instead.
 func (*SendInvoiceResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_billing_v1_invoices_proto_rawDescGZIP(), []int{15}
+	return file_innkeeper_billing_v1_invoices_proto_rawDescGZIP(), []int{16}
 }
 
 type ListInvoicesRequest struct {
@@ -1613,7 +1694,7 @@ type ListInvoicesRequest struct {
 
 func (x *ListInvoicesRequest) Reset() {
 	*x = ListInvoicesRequest{}
-	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[16]
+	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1625,7 +1706,7 @@ func (x *ListInvoicesRequest) String() string {
 func (*ListInvoicesRequest) ProtoMessage() {}
 
 func (x *ListInvoicesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[16]
+	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1638,7 +1719,7 @@ func (x *ListInvoicesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListInvoicesRequest.ProtoReflect.Descriptor instead.
 func (*ListInvoicesRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_billing_v1_invoices_proto_rawDescGZIP(), []int{16}
+	return file_innkeeper_billing_v1_invoices_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *ListInvoicesRequest) GetCustomerId() string {
@@ -1657,7 +1738,7 @@ type ListInvoicesResponse struct {
 
 func (x *ListInvoicesResponse) Reset() {
 	*x = ListInvoicesResponse{}
-	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[17]
+	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1669,7 +1750,7 @@ func (x *ListInvoicesResponse) String() string {
 func (*ListInvoicesResponse) ProtoMessage() {}
 
 func (x *ListInvoicesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[17]
+	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1682,7 +1763,7 @@ func (x *ListInvoicesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListInvoicesResponse.ProtoReflect.Descriptor instead.
 func (*ListInvoicesResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_billing_v1_invoices_proto_rawDescGZIP(), []int{17}
+	return file_innkeeper_billing_v1_invoices_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *ListInvoicesResponse) GetInvoices() []*Invoice {
@@ -1706,7 +1787,7 @@ type ListAllInvoicesRequest struct {
 
 func (x *ListAllInvoicesRequest) Reset() {
 	*x = ListAllInvoicesRequest{}
-	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[18]
+	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1718,7 +1799,7 @@ func (x *ListAllInvoicesRequest) String() string {
 func (*ListAllInvoicesRequest) ProtoMessage() {}
 
 func (x *ListAllInvoicesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[18]
+	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1731,7 +1812,7 @@ func (x *ListAllInvoicesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAllInvoicesRequest.ProtoReflect.Descriptor instead.
 func (*ListAllInvoicesRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_billing_v1_invoices_proto_rawDescGZIP(), []int{18}
+	return file_innkeeper_billing_v1_invoices_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *ListAllInvoicesRequest) GetState() InvoiceState {
@@ -1766,7 +1847,7 @@ type ListAllInvoicesResponse struct {
 
 func (x *ListAllInvoicesResponse) Reset() {
 	*x = ListAllInvoicesResponse{}
-	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[19]
+	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1778,7 +1859,7 @@ func (x *ListAllInvoicesResponse) String() string {
 func (*ListAllInvoicesResponse) ProtoMessage() {}
 
 func (x *ListAllInvoicesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[19]
+	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1791,7 +1872,7 @@ func (x *ListAllInvoicesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAllInvoicesResponse.ProtoReflect.Descriptor instead.
 func (*ListAllInvoicesResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_billing_v1_invoices_proto_rawDescGZIP(), []int{19}
+	return file_innkeeper_billing_v1_invoices_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *ListAllInvoicesResponse) GetInvoices() []*Invoice {
@@ -1818,7 +1899,7 @@ type ReadInvoiceRequest struct {
 
 func (x *ReadInvoiceRequest) Reset() {
 	*x = ReadInvoiceRequest{}
-	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[20]
+	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1830,7 +1911,7 @@ func (x *ReadInvoiceRequest) String() string {
 func (*ReadInvoiceRequest) ProtoMessage() {}
 
 func (x *ReadInvoiceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[20]
+	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1843,7 +1924,7 @@ func (x *ReadInvoiceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadInvoiceRequest.ProtoReflect.Descriptor instead.
 func (*ReadInvoiceRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_billing_v1_invoices_proto_rawDescGZIP(), []int{20}
+	return file_innkeeper_billing_v1_invoices_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *ReadInvoiceRequest) GetCustomerId() string {
@@ -1869,7 +1950,7 @@ type ReadInvoiceResponse struct {
 
 func (x *ReadInvoiceResponse) Reset() {
 	*x = ReadInvoiceResponse{}
-	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[21]
+	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1881,7 +1962,7 @@ func (x *ReadInvoiceResponse) String() string {
 func (*ReadInvoiceResponse) ProtoMessage() {}
 
 func (x *ReadInvoiceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[21]
+	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1894,7 +1975,7 @@ func (x *ReadInvoiceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadInvoiceResponse.ProtoReflect.Descriptor instead.
 func (*ReadInvoiceResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_billing_v1_invoices_proto_rawDescGZIP(), []int{21}
+	return file_innkeeper_billing_v1_invoices_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *ReadInvoiceResponse) GetDetails() *InvoiceDetails {
@@ -1913,7 +1994,7 @@ type ReadAnyInvoiceRequest struct {
 
 func (x *ReadAnyInvoiceRequest) Reset() {
 	*x = ReadAnyInvoiceRequest{}
-	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[22]
+	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1925,7 +2006,7 @@ func (x *ReadAnyInvoiceRequest) String() string {
 func (*ReadAnyInvoiceRequest) ProtoMessage() {}
 
 func (x *ReadAnyInvoiceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[22]
+	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1938,7 +2019,7 @@ func (x *ReadAnyInvoiceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadAnyInvoiceRequest.ProtoReflect.Descriptor instead.
 func (*ReadAnyInvoiceRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_billing_v1_invoices_proto_rawDescGZIP(), []int{22}
+	return file_innkeeper_billing_v1_invoices_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *ReadAnyInvoiceRequest) GetInvoiceId() string {
@@ -1957,7 +2038,7 @@ type ReadAnyInvoiceResponse struct {
 
 func (x *ReadAnyInvoiceResponse) Reset() {
 	*x = ReadAnyInvoiceResponse{}
-	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[23]
+	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1969,7 +2050,7 @@ func (x *ReadAnyInvoiceResponse) String() string {
 func (*ReadAnyInvoiceResponse) ProtoMessage() {}
 
 func (x *ReadAnyInvoiceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[23]
+	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1982,7 +2063,7 @@ func (x *ReadAnyInvoiceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadAnyInvoiceResponse.ProtoReflect.Descriptor instead.
 func (*ReadAnyInvoiceResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_billing_v1_invoices_proto_rawDescGZIP(), []int{23}
+	return file_innkeeper_billing_v1_invoices_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *ReadAnyInvoiceResponse) GetDetails() *InvoiceDetails {
@@ -2006,7 +2087,7 @@ type SaveDraftRequest struct {
 
 func (x *SaveDraftRequest) Reset() {
 	*x = SaveDraftRequest{}
-	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[24]
+	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2018,7 +2099,7 @@ func (x *SaveDraftRequest) String() string {
 func (*SaveDraftRequest) ProtoMessage() {}
 
 func (x *SaveDraftRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[24]
+	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2031,7 +2112,7 @@ func (x *SaveDraftRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SaveDraftRequest.ProtoReflect.Descriptor instead.
 func (*SaveDraftRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_billing_v1_invoices_proto_rawDescGZIP(), []int{24}
+	return file_innkeeper_billing_v1_invoices_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *SaveDraftRequest) GetCustomerId() string {
@@ -2071,7 +2152,7 @@ type SaveDraftResponse struct {
 
 func (x *SaveDraftResponse) Reset() {
 	*x = SaveDraftResponse{}
-	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[25]
+	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2083,7 +2164,7 @@ func (x *SaveDraftResponse) String() string {
 func (*SaveDraftResponse) ProtoMessage() {}
 
 func (x *SaveDraftResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[25]
+	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2096,7 +2177,7 @@ func (x *SaveDraftResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SaveDraftResponse.ProtoReflect.Descriptor instead.
 func (*SaveDraftResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_billing_v1_invoices_proto_rawDescGZIP(), []int{25}
+	return file_innkeeper_billing_v1_invoices_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *SaveDraftResponse) GetDetails() *InvoiceDetails {
@@ -2116,7 +2197,7 @@ type RemoveDraftRequest struct {
 
 func (x *RemoveDraftRequest) Reset() {
 	*x = RemoveDraftRequest{}
-	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[26]
+	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2128,7 +2209,7 @@ func (x *RemoveDraftRequest) String() string {
 func (*RemoveDraftRequest) ProtoMessage() {}
 
 func (x *RemoveDraftRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[26]
+	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2141,7 +2222,7 @@ func (x *RemoveDraftRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveDraftRequest.ProtoReflect.Descriptor instead.
 func (*RemoveDraftRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_billing_v1_invoices_proto_rawDescGZIP(), []int{26}
+	return file_innkeeper_billing_v1_invoices_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *RemoveDraftRequest) GetCustomerId() string {
@@ -2166,7 +2247,7 @@ type RemoveDraftResponse struct {
 
 func (x *RemoveDraftResponse) Reset() {
 	*x = RemoveDraftResponse{}
-	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[27]
+	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2178,7 +2259,7 @@ func (x *RemoveDraftResponse) String() string {
 func (*RemoveDraftResponse) ProtoMessage() {}
 
 func (x *RemoveDraftResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[27]
+	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2191,7 +2272,7 @@ func (x *RemoveDraftResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveDraftResponse.ProtoReflect.Descriptor instead.
 func (*RemoveDraftResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_billing_v1_invoices_proto_rawDescGZIP(), []int{27}
+	return file_innkeeper_billing_v1_invoices_proto_rawDescGZIP(), []int{28}
 }
 
 type IssueInvoiceRequest struct {
@@ -2204,7 +2285,7 @@ type IssueInvoiceRequest struct {
 
 func (x *IssueInvoiceRequest) Reset() {
 	*x = IssueInvoiceRequest{}
-	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[28]
+	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2216,7 +2297,7 @@ func (x *IssueInvoiceRequest) String() string {
 func (*IssueInvoiceRequest) ProtoMessage() {}
 
 func (x *IssueInvoiceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[28]
+	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2229,7 +2310,7 @@ func (x *IssueInvoiceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use IssueInvoiceRequest.ProtoReflect.Descriptor instead.
 func (*IssueInvoiceRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_billing_v1_invoices_proto_rawDescGZIP(), []int{28}
+	return file_innkeeper_billing_v1_invoices_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *IssueInvoiceRequest) GetCustomerId() string {
@@ -2255,7 +2336,7 @@ type IssueInvoiceResponse struct {
 
 func (x *IssueInvoiceResponse) Reset() {
 	*x = IssueInvoiceResponse{}
-	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[29]
+	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2267,7 +2348,7 @@ func (x *IssueInvoiceResponse) String() string {
 func (*IssueInvoiceResponse) ProtoMessage() {}
 
 func (x *IssueInvoiceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[29]
+	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2280,7 +2361,7 @@ func (x *IssueInvoiceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use IssueInvoiceResponse.ProtoReflect.Descriptor instead.
 func (*IssueInvoiceResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_billing_v1_invoices_proto_rawDescGZIP(), []int{29}
+	return file_innkeeper_billing_v1_invoices_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *IssueInvoiceResponse) GetDetails() *InvoiceDetails {
@@ -2303,7 +2384,7 @@ type CreditLine struct {
 
 func (x *CreditLine) Reset() {
 	*x = CreditLine{}
-	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[30]
+	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2315,7 +2396,7 @@ func (x *CreditLine) String() string {
 func (*CreditLine) ProtoMessage() {}
 
 func (x *CreditLine) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[30]
+	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2328,7 +2409,7 @@ func (x *CreditLine) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreditLine.ProtoReflect.Descriptor instead.
 func (*CreditLine) Descriptor() ([]byte, []int) {
-	return file_innkeeper_billing_v1_invoices_proto_rawDescGZIP(), []int{30}
+	return file_innkeeper_billing_v1_invoices_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *CreditLine) GetLine() uint32 {
@@ -2359,7 +2440,7 @@ type CreditInvoiceRequest struct {
 
 func (x *CreditInvoiceRequest) Reset() {
 	*x = CreditInvoiceRequest{}
-	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[31]
+	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2371,7 +2452,7 @@ func (x *CreditInvoiceRequest) String() string {
 func (*CreditInvoiceRequest) ProtoMessage() {}
 
 func (x *CreditInvoiceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[31]
+	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2384,7 +2465,7 @@ func (x *CreditInvoiceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreditInvoiceRequest.ProtoReflect.Descriptor instead.
 func (*CreditInvoiceRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_billing_v1_invoices_proto_rawDescGZIP(), []int{31}
+	return file_innkeeper_billing_v1_invoices_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *CreditInvoiceRequest) GetCustomerId() string {
@@ -2424,7 +2505,7 @@ type CreditInvoiceResponse struct {
 
 func (x *CreditInvoiceResponse) Reset() {
 	*x = CreditInvoiceResponse{}
-	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[32]
+	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2436,7 +2517,7 @@ func (x *CreditInvoiceResponse) String() string {
 func (*CreditInvoiceResponse) ProtoMessage() {}
 
 func (x *CreditInvoiceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[32]
+	mi := &file_innkeeper_billing_v1_invoices_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2449,7 +2530,7 @@ func (x *CreditInvoiceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreditInvoiceResponse.ProtoReflect.Descriptor instead.
 func (*CreditInvoiceResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_billing_v1_invoices_proto_rawDescGZIP(), []int{32}
+	return file_innkeeper_billing_v1_invoices_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *CreditInvoiceResponse) GetDetails() *InvoiceDetails {
@@ -2476,12 +2557,18 @@ const file_innkeeper_billing_v1_invoices_proto_rawDesc = "" +
 	"R\x0esubscriptionId\x12+\n" +
 	"\x03net\x18\t \x01(\v2\x19.innkeeper.sales.v1.MoneyR\x03net\x12\x10\n" +
 	"\x03tax\x18\n" +
-	" \x01(\rR\x03tax\"\x97\x01\n" +
+	" \x01(\rR\x03tax\"\xcf\x01\n" +
 	"\n" +
 	"InvoiceTax\x12)\n" +
 	"\x03tax\x18\x01 \x01(\v2\x17.innkeeper.sales.v1.TaxR\x03tax\x12+\n" +
 	"\x03net\x18\x02 \x01(\v2\x19.innkeeper.sales.v1.MoneyR\x03net\x121\n" +
-	"\x06amount\x18\x03 \x01(\v2\x19.innkeeper.sales.v1.MoneyR\x06amount\"\xaf\x02\n" +
+	"\x06amount\x18\x03 \x01(\v2\x19.innkeeper.sales.v1.MoneyR\x06amount\x126\n" +
+	"\x06places\x18\x04 \x03(\v2\x1e.innkeeper.billing.v1.PlaceTaxR\x06places\"\x92\x01\n" +
+	"\bPlaceTax\x12\x14\n" +
+	"\x05place\x18\x01 \x01(\tR\x05place\x12\x12\n" +
+	"\x04rate\x18\x02 \x01(\tR\x04rate\x12)\n" +
+	"\x02on\x18\x03 \x01(\v2\x19.innkeeper.sales.v1.MoneyR\x02on\x121\n" +
+	"\x06amount\x18\x04 \x01(\v2\x19.innkeeper.sales.v1.MoneyR\x06amount\"\xaf\x02\n" +
 	"\x05Party\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1d\n" +
 	"\n" +
@@ -2709,7 +2796,7 @@ func file_innkeeper_billing_v1_invoices_proto_rawDescGZIP() []byte {
 }
 
 var file_innkeeper_billing_v1_invoices_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
-var file_innkeeper_billing_v1_invoices_proto_msgTypes = make([]protoimpl.MessageInfo, 33)
+var file_innkeeper_billing_v1_invoices_proto_msgTypes = make([]protoimpl.MessageInfo, 34)
 var file_innkeeper_billing_v1_invoices_proto_goTypes = []any{
 	(InvoiceKind)(0),                // 0: innkeeper.billing.v1.InvoiceKind
 	(InvoiceState)(0),               // 1: innkeeper.billing.v1.InvoiceState
@@ -2717,126 +2804,130 @@ var file_innkeeper_billing_v1_invoices_proto_goTypes = []any{
 	(PaperFormat)(0),                // 3: innkeeper.billing.v1.PaperFormat
 	(*InvoiceLine)(nil),             // 4: innkeeper.billing.v1.InvoiceLine
 	(*InvoiceTax)(nil),              // 5: innkeeper.billing.v1.InvoiceTax
-	(*Party)(nil),                   // 6: innkeeper.billing.v1.Party
-	(*Parties)(nil),                 // 7: innkeeper.billing.v1.Parties
-	(*Invoice)(nil),                 // 8: innkeeper.billing.v1.Invoice
-	(*InvoiceDetails)(nil),          // 9: innkeeper.billing.v1.InvoiceDetails
-	(*PayTry)(nil),                  // 10: innkeeper.billing.v1.PayTry
-	(*PayCode)(nil),                 // 11: innkeeper.billing.v1.PayCode
-	(*InvoiceEmail)(nil),            // 12: innkeeper.billing.v1.InvoiceEmail
-	(*Paper)(nil),                   // 13: innkeeper.billing.v1.Paper
-	(*ReadPaperRequest)(nil),        // 14: innkeeper.billing.v1.ReadPaperRequest
-	(*ReadPaperResponse)(nil),       // 15: innkeeper.billing.v1.ReadPaperResponse
-	(*ReadAnyPaperRequest)(nil),     // 16: innkeeper.billing.v1.ReadAnyPaperRequest
-	(*ReadAnyPaperResponse)(nil),    // 17: innkeeper.billing.v1.ReadAnyPaperResponse
-	(*SendInvoiceRequest)(nil),      // 18: innkeeper.billing.v1.SendInvoiceRequest
-	(*SendInvoiceResponse)(nil),     // 19: innkeeper.billing.v1.SendInvoiceResponse
-	(*ListInvoicesRequest)(nil),     // 20: innkeeper.billing.v1.ListInvoicesRequest
-	(*ListInvoicesResponse)(nil),    // 21: innkeeper.billing.v1.ListInvoicesResponse
-	(*ListAllInvoicesRequest)(nil),  // 22: innkeeper.billing.v1.ListAllInvoicesRequest
-	(*ListAllInvoicesResponse)(nil), // 23: innkeeper.billing.v1.ListAllInvoicesResponse
-	(*ReadInvoiceRequest)(nil),      // 24: innkeeper.billing.v1.ReadInvoiceRequest
-	(*ReadInvoiceResponse)(nil),     // 25: innkeeper.billing.v1.ReadInvoiceResponse
-	(*ReadAnyInvoiceRequest)(nil),   // 26: innkeeper.billing.v1.ReadAnyInvoiceRequest
-	(*ReadAnyInvoiceResponse)(nil),  // 27: innkeeper.billing.v1.ReadAnyInvoiceResponse
-	(*SaveDraftRequest)(nil),        // 28: innkeeper.billing.v1.SaveDraftRequest
-	(*SaveDraftResponse)(nil),       // 29: innkeeper.billing.v1.SaveDraftResponse
-	(*RemoveDraftRequest)(nil),      // 30: innkeeper.billing.v1.RemoveDraftRequest
-	(*RemoveDraftResponse)(nil),     // 31: innkeeper.billing.v1.RemoveDraftResponse
-	(*IssueInvoiceRequest)(nil),     // 32: innkeeper.billing.v1.IssueInvoiceRequest
-	(*IssueInvoiceResponse)(nil),    // 33: innkeeper.billing.v1.IssueInvoiceResponse
-	(*CreditLine)(nil),              // 34: innkeeper.billing.v1.CreditLine
-	(*CreditInvoiceRequest)(nil),    // 35: innkeeper.billing.v1.CreditInvoiceRequest
-	(*CreditInvoiceResponse)(nil),   // 36: innkeeper.billing.v1.CreditInvoiceResponse
-	(*v1.Money)(nil),                // 37: innkeeper.sales.v1.Money
-	(*timestamppb.Timestamp)(nil),   // 38: google.protobuf.Timestamp
-	(*v1.Tax)(nil),                  // 39: innkeeper.sales.v1.Tax
-	(*v1.PostalAddress)(nil),        // 40: innkeeper.sales.v1.PostalAddress
-	(*v1.BankAccount)(nil),          // 41: innkeeper.sales.v1.BankAccount
-	(*Way)(nil),                     // 42: innkeeper.billing.v1.Way
+	(*PlaceTax)(nil),                // 6: innkeeper.billing.v1.PlaceTax
+	(*Party)(nil),                   // 7: innkeeper.billing.v1.Party
+	(*Parties)(nil),                 // 8: innkeeper.billing.v1.Parties
+	(*Invoice)(nil),                 // 9: innkeeper.billing.v1.Invoice
+	(*InvoiceDetails)(nil),          // 10: innkeeper.billing.v1.InvoiceDetails
+	(*PayTry)(nil),                  // 11: innkeeper.billing.v1.PayTry
+	(*PayCode)(nil),                 // 12: innkeeper.billing.v1.PayCode
+	(*InvoiceEmail)(nil),            // 13: innkeeper.billing.v1.InvoiceEmail
+	(*Paper)(nil),                   // 14: innkeeper.billing.v1.Paper
+	(*ReadPaperRequest)(nil),        // 15: innkeeper.billing.v1.ReadPaperRequest
+	(*ReadPaperResponse)(nil),       // 16: innkeeper.billing.v1.ReadPaperResponse
+	(*ReadAnyPaperRequest)(nil),     // 17: innkeeper.billing.v1.ReadAnyPaperRequest
+	(*ReadAnyPaperResponse)(nil),    // 18: innkeeper.billing.v1.ReadAnyPaperResponse
+	(*SendInvoiceRequest)(nil),      // 19: innkeeper.billing.v1.SendInvoiceRequest
+	(*SendInvoiceResponse)(nil),     // 20: innkeeper.billing.v1.SendInvoiceResponse
+	(*ListInvoicesRequest)(nil),     // 21: innkeeper.billing.v1.ListInvoicesRequest
+	(*ListInvoicesResponse)(nil),    // 22: innkeeper.billing.v1.ListInvoicesResponse
+	(*ListAllInvoicesRequest)(nil),  // 23: innkeeper.billing.v1.ListAllInvoicesRequest
+	(*ListAllInvoicesResponse)(nil), // 24: innkeeper.billing.v1.ListAllInvoicesResponse
+	(*ReadInvoiceRequest)(nil),      // 25: innkeeper.billing.v1.ReadInvoiceRequest
+	(*ReadInvoiceResponse)(nil),     // 26: innkeeper.billing.v1.ReadInvoiceResponse
+	(*ReadAnyInvoiceRequest)(nil),   // 27: innkeeper.billing.v1.ReadAnyInvoiceRequest
+	(*ReadAnyInvoiceResponse)(nil),  // 28: innkeeper.billing.v1.ReadAnyInvoiceResponse
+	(*SaveDraftRequest)(nil),        // 29: innkeeper.billing.v1.SaveDraftRequest
+	(*SaveDraftResponse)(nil),       // 30: innkeeper.billing.v1.SaveDraftResponse
+	(*RemoveDraftRequest)(nil),      // 31: innkeeper.billing.v1.RemoveDraftRequest
+	(*RemoveDraftResponse)(nil),     // 32: innkeeper.billing.v1.RemoveDraftResponse
+	(*IssueInvoiceRequest)(nil),     // 33: innkeeper.billing.v1.IssueInvoiceRequest
+	(*IssueInvoiceResponse)(nil),    // 34: innkeeper.billing.v1.IssueInvoiceResponse
+	(*CreditLine)(nil),              // 35: innkeeper.billing.v1.CreditLine
+	(*CreditInvoiceRequest)(nil),    // 36: innkeeper.billing.v1.CreditInvoiceRequest
+	(*CreditInvoiceResponse)(nil),   // 37: innkeeper.billing.v1.CreditInvoiceResponse
+	(*v1.Money)(nil),                // 38: innkeeper.sales.v1.Money
+	(*timestamppb.Timestamp)(nil),   // 39: google.protobuf.Timestamp
+	(*v1.Tax)(nil),                  // 40: innkeeper.sales.v1.Tax
+	(*v1.PostalAddress)(nil),        // 41: innkeeper.sales.v1.PostalAddress
+	(*v1.BankAccount)(nil),          // 42: innkeeper.sales.v1.BankAccount
+	(*Way)(nil),                     // 43: innkeeper.billing.v1.Way
 }
 var file_innkeeper_billing_v1_invoices_proto_depIdxs = []int32{
-	37, // 0: innkeeper.billing.v1.InvoiceLine.price:type_name -> innkeeper.sales.v1.Money
-	38, // 1: innkeeper.billing.v1.InvoiceLine.from:type_name -> google.protobuf.Timestamp
-	38, // 2: innkeeper.billing.v1.InvoiceLine.to:type_name -> google.protobuf.Timestamp
-	37, // 3: innkeeper.billing.v1.InvoiceLine.net:type_name -> innkeeper.sales.v1.Money
-	39, // 4: innkeeper.billing.v1.InvoiceTax.tax:type_name -> innkeeper.sales.v1.Tax
-	37, // 5: innkeeper.billing.v1.InvoiceTax.net:type_name -> innkeeper.sales.v1.Money
-	37, // 6: innkeeper.billing.v1.InvoiceTax.amount:type_name -> innkeeper.sales.v1.Money
-	40, // 7: innkeeper.billing.v1.Party.address:type_name -> innkeeper.sales.v1.PostalAddress
-	41, // 8: innkeeper.billing.v1.Party.bank:type_name -> innkeeper.sales.v1.BankAccount
-	6,  // 9: innkeeper.billing.v1.Parties.seller:type_name -> innkeeper.billing.v1.Party
-	6,  // 10: innkeeper.billing.v1.Parties.buyer:type_name -> innkeeper.billing.v1.Party
-	0,  // 11: innkeeper.billing.v1.Invoice.kind:type_name -> innkeeper.billing.v1.InvoiceKind
-	1,  // 12: innkeeper.billing.v1.Invoice.state:type_name -> innkeeper.billing.v1.InvoiceState
-	38, // 13: innkeeper.billing.v1.Invoice.issued_on:type_name -> google.protobuf.Timestamp
-	38, // 14: innkeeper.billing.v1.Invoice.due_on:type_name -> google.protobuf.Timestamp
-	37, // 15: innkeeper.billing.v1.Invoice.net:type_name -> innkeeper.sales.v1.Money
-	37, // 16: innkeeper.billing.v1.Invoice.tax:type_name -> innkeeper.sales.v1.Money
-	37, // 17: innkeeper.billing.v1.Invoice.gross:type_name -> innkeeper.sales.v1.Money
-	37, // 18: innkeeper.billing.v1.Invoice.owed:type_name -> innkeeper.sales.v1.Money
-	38, // 19: innkeeper.billing.v1.Invoice.moving_since:type_name -> google.protobuf.Timestamp
-	8,  // 20: innkeeper.billing.v1.InvoiceDetails.invoice:type_name -> innkeeper.billing.v1.Invoice
-	4,  // 21: innkeeper.billing.v1.InvoiceDetails.lines:type_name -> innkeeper.billing.v1.InvoiceLine
-	5,  // 22: innkeeper.billing.v1.InvoiceDetails.taxes:type_name -> innkeeper.billing.v1.InvoiceTax
-	7,  // 23: innkeeper.billing.v1.InvoiceDetails.parties:type_name -> innkeeper.billing.v1.Parties
-	8,  // 24: innkeeper.billing.v1.InvoiceDetails.credit_notes:type_name -> innkeeper.billing.v1.Invoice
-	37, // 25: innkeeper.billing.v1.InvoiceDetails.home_tax:type_name -> innkeeper.sales.v1.Money
-	38, // 26: innkeeper.billing.v1.InvoiceDetails.home_rate_on:type_name -> google.protobuf.Timestamp
-	38, // 27: innkeeper.billing.v1.InvoiceDetails.corrects_on:type_name -> google.protobuf.Timestamp
-	12, // 28: innkeeper.billing.v1.InvoiceDetails.emails:type_name -> innkeeper.billing.v1.InvoiceEmail
-	10, // 29: innkeeper.billing.v1.InvoiceDetails.tries:type_name -> innkeeper.billing.v1.PayTry
-	38, // 30: innkeeper.billing.v1.InvoiceDetails.taken_on:type_name -> google.protobuf.Timestamp
-	42, // 31: innkeeper.billing.v1.InvoiceDetails.way:type_name -> innkeeper.billing.v1.Way
-	11, // 32: innkeeper.billing.v1.InvoiceDetails.pay_code:type_name -> innkeeper.billing.v1.PayCode
-	38, // 33: innkeeper.billing.v1.PayTry.at:type_name -> google.protobuf.Timestamp
-	37, // 34: innkeeper.billing.v1.PayTry.amount:type_name -> innkeeper.sales.v1.Money
-	2,  // 35: innkeeper.billing.v1.PayTry.state:type_name -> innkeeper.billing.v1.PayTryState
-	38, // 36: innkeeper.billing.v1.PayTry.refused_at:type_name -> google.protobuf.Timestamp
-	38, // 37: innkeeper.billing.v1.InvoiceEmail.asked_at:type_name -> google.protobuf.Timestamp
-	38, // 38: innkeeper.billing.v1.InvoiceEmail.sent_at:type_name -> google.protobuf.Timestamp
-	3,  // 39: innkeeper.billing.v1.ReadPaperRequest.format:type_name -> innkeeper.billing.v1.PaperFormat
-	13, // 40: innkeeper.billing.v1.ReadPaperResponse.paper:type_name -> innkeeper.billing.v1.Paper
-	3,  // 41: innkeeper.billing.v1.ReadAnyPaperRequest.format:type_name -> innkeeper.billing.v1.PaperFormat
-	13, // 42: innkeeper.billing.v1.ReadAnyPaperResponse.paper:type_name -> innkeeper.billing.v1.Paper
-	8,  // 43: innkeeper.billing.v1.ListInvoicesResponse.invoices:type_name -> innkeeper.billing.v1.Invoice
-	1,  // 44: innkeeper.billing.v1.ListAllInvoicesRequest.state:type_name -> innkeeper.billing.v1.InvoiceState
-	8,  // 45: innkeeper.billing.v1.ListAllInvoicesResponse.invoices:type_name -> innkeeper.billing.v1.Invoice
-	9,  // 46: innkeeper.billing.v1.ReadInvoiceResponse.details:type_name -> innkeeper.billing.v1.InvoiceDetails
-	9,  // 47: innkeeper.billing.v1.ReadAnyInvoiceResponse.details:type_name -> innkeeper.billing.v1.InvoiceDetails
-	4,  // 48: innkeeper.billing.v1.SaveDraftRequest.lines:type_name -> innkeeper.billing.v1.InvoiceLine
-	9,  // 49: innkeeper.billing.v1.SaveDraftResponse.details:type_name -> innkeeper.billing.v1.InvoiceDetails
-	9,  // 50: innkeeper.billing.v1.IssueInvoiceResponse.details:type_name -> innkeeper.billing.v1.InvoiceDetails
-	37, // 51: innkeeper.billing.v1.CreditLine.amount:type_name -> innkeeper.sales.v1.Money
-	34, // 52: innkeeper.billing.v1.CreditInvoiceRequest.lines:type_name -> innkeeper.billing.v1.CreditLine
-	9,  // 53: innkeeper.billing.v1.CreditInvoiceResponse.details:type_name -> innkeeper.billing.v1.InvoiceDetails
-	20, // 54: innkeeper.billing.v1.InvoiceService.ListInvoices:input_type -> innkeeper.billing.v1.ListInvoicesRequest
-	22, // 55: innkeeper.billing.v1.InvoiceService.ListAllInvoices:input_type -> innkeeper.billing.v1.ListAllInvoicesRequest
-	24, // 56: innkeeper.billing.v1.InvoiceService.ReadInvoice:input_type -> innkeeper.billing.v1.ReadInvoiceRequest
-	26, // 57: innkeeper.billing.v1.InvoiceService.ReadAnyInvoice:input_type -> innkeeper.billing.v1.ReadAnyInvoiceRequest
-	14, // 58: innkeeper.billing.v1.InvoiceService.ReadPaper:input_type -> innkeeper.billing.v1.ReadPaperRequest
-	16, // 59: innkeeper.billing.v1.InvoiceService.ReadAnyPaper:input_type -> innkeeper.billing.v1.ReadAnyPaperRequest
-	18, // 60: innkeeper.billing.v1.InvoiceService.SendInvoice:input_type -> innkeeper.billing.v1.SendInvoiceRequest
-	28, // 61: innkeeper.billing.v1.InvoiceService.SaveDraft:input_type -> innkeeper.billing.v1.SaveDraftRequest
-	30, // 62: innkeeper.billing.v1.InvoiceService.RemoveDraft:input_type -> innkeeper.billing.v1.RemoveDraftRequest
-	32, // 63: innkeeper.billing.v1.InvoiceService.IssueInvoice:input_type -> innkeeper.billing.v1.IssueInvoiceRequest
-	35, // 64: innkeeper.billing.v1.InvoiceService.CreditInvoice:input_type -> innkeeper.billing.v1.CreditInvoiceRequest
-	21, // 65: innkeeper.billing.v1.InvoiceService.ListInvoices:output_type -> innkeeper.billing.v1.ListInvoicesResponse
-	23, // 66: innkeeper.billing.v1.InvoiceService.ListAllInvoices:output_type -> innkeeper.billing.v1.ListAllInvoicesResponse
-	25, // 67: innkeeper.billing.v1.InvoiceService.ReadInvoice:output_type -> innkeeper.billing.v1.ReadInvoiceResponse
-	27, // 68: innkeeper.billing.v1.InvoiceService.ReadAnyInvoice:output_type -> innkeeper.billing.v1.ReadAnyInvoiceResponse
-	15, // 69: innkeeper.billing.v1.InvoiceService.ReadPaper:output_type -> innkeeper.billing.v1.ReadPaperResponse
-	17, // 70: innkeeper.billing.v1.InvoiceService.ReadAnyPaper:output_type -> innkeeper.billing.v1.ReadAnyPaperResponse
-	19, // 71: innkeeper.billing.v1.InvoiceService.SendInvoice:output_type -> innkeeper.billing.v1.SendInvoiceResponse
-	29, // 72: innkeeper.billing.v1.InvoiceService.SaveDraft:output_type -> innkeeper.billing.v1.SaveDraftResponse
-	31, // 73: innkeeper.billing.v1.InvoiceService.RemoveDraft:output_type -> innkeeper.billing.v1.RemoveDraftResponse
-	33, // 74: innkeeper.billing.v1.InvoiceService.IssueInvoice:output_type -> innkeeper.billing.v1.IssueInvoiceResponse
-	36, // 75: innkeeper.billing.v1.InvoiceService.CreditInvoice:output_type -> innkeeper.billing.v1.CreditInvoiceResponse
-	65, // [65:76] is the sub-list for method output_type
-	54, // [54:65] is the sub-list for method input_type
-	54, // [54:54] is the sub-list for extension type_name
-	54, // [54:54] is the sub-list for extension extendee
-	0,  // [0:54] is the sub-list for field type_name
+	38, // 0: innkeeper.billing.v1.InvoiceLine.price:type_name -> innkeeper.sales.v1.Money
+	39, // 1: innkeeper.billing.v1.InvoiceLine.from:type_name -> google.protobuf.Timestamp
+	39, // 2: innkeeper.billing.v1.InvoiceLine.to:type_name -> google.protobuf.Timestamp
+	38, // 3: innkeeper.billing.v1.InvoiceLine.net:type_name -> innkeeper.sales.v1.Money
+	40, // 4: innkeeper.billing.v1.InvoiceTax.tax:type_name -> innkeeper.sales.v1.Tax
+	38, // 5: innkeeper.billing.v1.InvoiceTax.net:type_name -> innkeeper.sales.v1.Money
+	38, // 6: innkeeper.billing.v1.InvoiceTax.amount:type_name -> innkeeper.sales.v1.Money
+	6,  // 7: innkeeper.billing.v1.InvoiceTax.places:type_name -> innkeeper.billing.v1.PlaceTax
+	38, // 8: innkeeper.billing.v1.PlaceTax.on:type_name -> innkeeper.sales.v1.Money
+	38, // 9: innkeeper.billing.v1.PlaceTax.amount:type_name -> innkeeper.sales.v1.Money
+	41, // 10: innkeeper.billing.v1.Party.address:type_name -> innkeeper.sales.v1.PostalAddress
+	42, // 11: innkeeper.billing.v1.Party.bank:type_name -> innkeeper.sales.v1.BankAccount
+	7,  // 12: innkeeper.billing.v1.Parties.seller:type_name -> innkeeper.billing.v1.Party
+	7,  // 13: innkeeper.billing.v1.Parties.buyer:type_name -> innkeeper.billing.v1.Party
+	0,  // 14: innkeeper.billing.v1.Invoice.kind:type_name -> innkeeper.billing.v1.InvoiceKind
+	1,  // 15: innkeeper.billing.v1.Invoice.state:type_name -> innkeeper.billing.v1.InvoiceState
+	39, // 16: innkeeper.billing.v1.Invoice.issued_on:type_name -> google.protobuf.Timestamp
+	39, // 17: innkeeper.billing.v1.Invoice.due_on:type_name -> google.protobuf.Timestamp
+	38, // 18: innkeeper.billing.v1.Invoice.net:type_name -> innkeeper.sales.v1.Money
+	38, // 19: innkeeper.billing.v1.Invoice.tax:type_name -> innkeeper.sales.v1.Money
+	38, // 20: innkeeper.billing.v1.Invoice.gross:type_name -> innkeeper.sales.v1.Money
+	38, // 21: innkeeper.billing.v1.Invoice.owed:type_name -> innkeeper.sales.v1.Money
+	39, // 22: innkeeper.billing.v1.Invoice.moving_since:type_name -> google.protobuf.Timestamp
+	9,  // 23: innkeeper.billing.v1.InvoiceDetails.invoice:type_name -> innkeeper.billing.v1.Invoice
+	4,  // 24: innkeeper.billing.v1.InvoiceDetails.lines:type_name -> innkeeper.billing.v1.InvoiceLine
+	5,  // 25: innkeeper.billing.v1.InvoiceDetails.taxes:type_name -> innkeeper.billing.v1.InvoiceTax
+	8,  // 26: innkeeper.billing.v1.InvoiceDetails.parties:type_name -> innkeeper.billing.v1.Parties
+	9,  // 27: innkeeper.billing.v1.InvoiceDetails.credit_notes:type_name -> innkeeper.billing.v1.Invoice
+	38, // 28: innkeeper.billing.v1.InvoiceDetails.home_tax:type_name -> innkeeper.sales.v1.Money
+	39, // 29: innkeeper.billing.v1.InvoiceDetails.home_rate_on:type_name -> google.protobuf.Timestamp
+	39, // 30: innkeeper.billing.v1.InvoiceDetails.corrects_on:type_name -> google.protobuf.Timestamp
+	13, // 31: innkeeper.billing.v1.InvoiceDetails.emails:type_name -> innkeeper.billing.v1.InvoiceEmail
+	11, // 32: innkeeper.billing.v1.InvoiceDetails.tries:type_name -> innkeeper.billing.v1.PayTry
+	39, // 33: innkeeper.billing.v1.InvoiceDetails.taken_on:type_name -> google.protobuf.Timestamp
+	43, // 34: innkeeper.billing.v1.InvoiceDetails.way:type_name -> innkeeper.billing.v1.Way
+	12, // 35: innkeeper.billing.v1.InvoiceDetails.pay_code:type_name -> innkeeper.billing.v1.PayCode
+	39, // 36: innkeeper.billing.v1.PayTry.at:type_name -> google.protobuf.Timestamp
+	38, // 37: innkeeper.billing.v1.PayTry.amount:type_name -> innkeeper.sales.v1.Money
+	2,  // 38: innkeeper.billing.v1.PayTry.state:type_name -> innkeeper.billing.v1.PayTryState
+	39, // 39: innkeeper.billing.v1.PayTry.refused_at:type_name -> google.protobuf.Timestamp
+	39, // 40: innkeeper.billing.v1.InvoiceEmail.asked_at:type_name -> google.protobuf.Timestamp
+	39, // 41: innkeeper.billing.v1.InvoiceEmail.sent_at:type_name -> google.protobuf.Timestamp
+	3,  // 42: innkeeper.billing.v1.ReadPaperRequest.format:type_name -> innkeeper.billing.v1.PaperFormat
+	14, // 43: innkeeper.billing.v1.ReadPaperResponse.paper:type_name -> innkeeper.billing.v1.Paper
+	3,  // 44: innkeeper.billing.v1.ReadAnyPaperRequest.format:type_name -> innkeeper.billing.v1.PaperFormat
+	14, // 45: innkeeper.billing.v1.ReadAnyPaperResponse.paper:type_name -> innkeeper.billing.v1.Paper
+	9,  // 46: innkeeper.billing.v1.ListInvoicesResponse.invoices:type_name -> innkeeper.billing.v1.Invoice
+	1,  // 47: innkeeper.billing.v1.ListAllInvoicesRequest.state:type_name -> innkeeper.billing.v1.InvoiceState
+	9,  // 48: innkeeper.billing.v1.ListAllInvoicesResponse.invoices:type_name -> innkeeper.billing.v1.Invoice
+	10, // 49: innkeeper.billing.v1.ReadInvoiceResponse.details:type_name -> innkeeper.billing.v1.InvoiceDetails
+	10, // 50: innkeeper.billing.v1.ReadAnyInvoiceResponse.details:type_name -> innkeeper.billing.v1.InvoiceDetails
+	4,  // 51: innkeeper.billing.v1.SaveDraftRequest.lines:type_name -> innkeeper.billing.v1.InvoiceLine
+	10, // 52: innkeeper.billing.v1.SaveDraftResponse.details:type_name -> innkeeper.billing.v1.InvoiceDetails
+	10, // 53: innkeeper.billing.v1.IssueInvoiceResponse.details:type_name -> innkeeper.billing.v1.InvoiceDetails
+	38, // 54: innkeeper.billing.v1.CreditLine.amount:type_name -> innkeeper.sales.v1.Money
+	35, // 55: innkeeper.billing.v1.CreditInvoiceRequest.lines:type_name -> innkeeper.billing.v1.CreditLine
+	10, // 56: innkeeper.billing.v1.CreditInvoiceResponse.details:type_name -> innkeeper.billing.v1.InvoiceDetails
+	21, // 57: innkeeper.billing.v1.InvoiceService.ListInvoices:input_type -> innkeeper.billing.v1.ListInvoicesRequest
+	23, // 58: innkeeper.billing.v1.InvoiceService.ListAllInvoices:input_type -> innkeeper.billing.v1.ListAllInvoicesRequest
+	25, // 59: innkeeper.billing.v1.InvoiceService.ReadInvoice:input_type -> innkeeper.billing.v1.ReadInvoiceRequest
+	27, // 60: innkeeper.billing.v1.InvoiceService.ReadAnyInvoice:input_type -> innkeeper.billing.v1.ReadAnyInvoiceRequest
+	15, // 61: innkeeper.billing.v1.InvoiceService.ReadPaper:input_type -> innkeeper.billing.v1.ReadPaperRequest
+	17, // 62: innkeeper.billing.v1.InvoiceService.ReadAnyPaper:input_type -> innkeeper.billing.v1.ReadAnyPaperRequest
+	19, // 63: innkeeper.billing.v1.InvoiceService.SendInvoice:input_type -> innkeeper.billing.v1.SendInvoiceRequest
+	29, // 64: innkeeper.billing.v1.InvoiceService.SaveDraft:input_type -> innkeeper.billing.v1.SaveDraftRequest
+	31, // 65: innkeeper.billing.v1.InvoiceService.RemoveDraft:input_type -> innkeeper.billing.v1.RemoveDraftRequest
+	33, // 66: innkeeper.billing.v1.InvoiceService.IssueInvoice:input_type -> innkeeper.billing.v1.IssueInvoiceRequest
+	36, // 67: innkeeper.billing.v1.InvoiceService.CreditInvoice:input_type -> innkeeper.billing.v1.CreditInvoiceRequest
+	22, // 68: innkeeper.billing.v1.InvoiceService.ListInvoices:output_type -> innkeeper.billing.v1.ListInvoicesResponse
+	24, // 69: innkeeper.billing.v1.InvoiceService.ListAllInvoices:output_type -> innkeeper.billing.v1.ListAllInvoicesResponse
+	26, // 70: innkeeper.billing.v1.InvoiceService.ReadInvoice:output_type -> innkeeper.billing.v1.ReadInvoiceResponse
+	28, // 71: innkeeper.billing.v1.InvoiceService.ReadAnyInvoice:output_type -> innkeeper.billing.v1.ReadAnyInvoiceResponse
+	16, // 72: innkeeper.billing.v1.InvoiceService.ReadPaper:output_type -> innkeeper.billing.v1.ReadPaperResponse
+	18, // 73: innkeeper.billing.v1.InvoiceService.ReadAnyPaper:output_type -> innkeeper.billing.v1.ReadAnyPaperResponse
+	20, // 74: innkeeper.billing.v1.InvoiceService.SendInvoice:output_type -> innkeeper.billing.v1.SendInvoiceResponse
+	30, // 75: innkeeper.billing.v1.InvoiceService.SaveDraft:output_type -> innkeeper.billing.v1.SaveDraftResponse
+	32, // 76: innkeeper.billing.v1.InvoiceService.RemoveDraft:output_type -> innkeeper.billing.v1.RemoveDraftResponse
+	34, // 77: innkeeper.billing.v1.InvoiceService.IssueInvoice:output_type -> innkeeper.billing.v1.IssueInvoiceResponse
+	37, // 78: innkeeper.billing.v1.InvoiceService.CreditInvoice:output_type -> innkeeper.billing.v1.CreditInvoiceResponse
+	68, // [68:79] is the sub-list for method output_type
+	57, // [57:68] is the sub-list for method input_type
+	57, // [57:57] is the sub-list for extension type_name
+	57, // [57:57] is the sub-list for extension extendee
+	0,  // [0:57] is the sub-list for field type_name
 }
 
 func init() { file_innkeeper_billing_v1_invoices_proto_init() }
@@ -2851,7 +2942,7 @@ func file_innkeeper_billing_v1_invoices_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_innkeeper_billing_v1_invoices_proto_rawDesc), len(file_innkeeper_billing_v1_invoices_proto_rawDesc)),
 			NumEnums:      4,
-			NumMessages:   33,
+			NumMessages:   34,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { create } from "@bufbuild/protobuf";
+import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { timestampDate, timestampFromMs } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError, createRouterTransport } from "@connectrpc/connect";
 import {
@@ -14,6 +14,7 @@ import {
   InvoiceSchema,
   InvoiceService,
   InvoiceState,
+  type InvoiceTaxSchema,
   ListAllInvoicesResponseSchema,
   ListCurrenciesResponseSchema,
   ListInvoicesResponseSchema,
@@ -27,6 +28,7 @@ import {
   ReadInvoiceResponseSchema,
   ReadSellerResponseSchema,
   type RecordPaymentRequest,
+  SaleKind,
   type SaveBillingSettingsRequest,
   type SaveDraftRequest,
   SellerService,
@@ -93,7 +95,16 @@ const none = (): Calls => ({
   sent: 0,
 });
 
-function server(calls: Calls, state = InvoiceState.OPEN, enough = true) {
+type Taxes = MessageInitShape<typeof InvoiceTaxSchema>[];
+
+function server(
+  calls: Calls,
+  state = InvoiceState.OPEN,
+  enough = true,
+  taxes: Taxes = [
+    { tax: { country: "DE", name: "VAT", rate: 1900 }, net: euro(1261n), amount: euro(239n) },
+  ],
+) {
   const invoice = create(InvoiceSchema, {
     ...open,
     state,
@@ -102,9 +113,7 @@ function server(calls: Calls, state = InvoiceState.OPEN, enough = true) {
   const details = create(InvoiceDetailsSchema, {
     invoice,
     lines: [{ description: "Hosting", quantity: 3, price: euro(500n), net: euro(1261n), tax: 1 }],
-    taxes: [
-      { tax: { country: "DE", name: "VAT", rate: 1900 }, net: euro(1261n), amount: euro(239n) },
-    ],
+    taxes,
     parties: {
       seller: { name: "Ada Hosting GmbH", bank: { number: "DE89370400440532013000" } },
       buyer: { name: "Anna", address: { lines: ["Backstraße 2"], city: "München", country: "DE" } },
@@ -321,6 +330,24 @@ describe("papers", () => {
     expect(calls.papers).toEqual(["PDF", "XML"]);
     expect(click).toHaveBeenCalledTimes(1);
     click.mockRestore();
+  });
+
+  it("names each place with a tax in the USA, and offers no data for programs", async () => {
+    const places = [
+      { place: "Texas", rate: "6.25", on: euro(1000n), amount: euro(63n) },
+      { place: "Austin", rate: "2", on: euro(1000n), amount: euro(20n) },
+    ];
+    renderWithApi(
+      page(),
+      server(none(), InvoiceState.OPEN, true, [
+        { tax: { kind: SaleKind.ASKED }, net: euro(1261n), amount: euro(83n), places },
+      ]),
+    );
+    expect(await screen.findByText("Texas 6.25% on €10.00")).toBeVisible();
+    expect(screen.getByText("Austin 2% on €10.00")).toBeVisible();
+    expect(screen.getByRole("cell", { name: "8.25%" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Download the PDF" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Data for programs (XML)" })).toBeNull();
   });
 
   it("says to whom it went, and sends it again", async () => {

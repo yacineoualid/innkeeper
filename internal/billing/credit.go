@@ -16,6 +16,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/ledger"
 	"github.com/yacineoualid/innkeeper/internal/money"
+	"github.com/yacineoualid/innkeeper/internal/pay"
 	"github.com/yacineoualid/innkeeper/internal/sales/form"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
@@ -62,7 +63,13 @@ func readLeft(ctx context.Context, q *db.Queries, i db.Invoice) (left, error) {
 		l.Net = amount(max(0, l.Net.Units()-g.Net), i.Currency)
 	}
 	for _, t := range taxes {
-		out.taxes = append(out.taxes, Taxed{Kind: tax.Kind(t.Kind), Country: t.Country, Name: t.Name, Rate: tax.Rate(t.Rate), Net: amount(t.Net, i.Currency), Tax: amount(t.Tax, i.Currency)})
+		places, err := placesOf(t.Parts, i.Currency)
+		if err != nil {
+			return left{}, err
+		}
+		out.taxes = append(out.taxes, Taxed{
+			Kind: tax.Kind(t.Kind), Country: t.Country, Name: t.Name, Rate: tax.Rate(t.Rate), Net: amount(t.Net, i.Currency), Tax: amount(t.Tax, i.Currency), Places: places, first: amount(t.Net, i.Currency),
+		})
 	}
 	for _, g := range goneTaxes {
 		t := &out.taxes[g.Position-1]
@@ -97,7 +104,7 @@ func (l left) credit(want map[int]int64) (Total, []int, error) {
 		all := want == nil || asked == whole
 		back := t
 		if !all {
-			inside, err := t.Rate.In(amount(asked, l.currency))
+			inside, err := t.in(amount(asked, l.currency))
 			if err != nil {
 				return Total{}, nil, err
 			}
@@ -106,6 +113,9 @@ func (l left) credit(want map[int]int64) (Total, []int, error) {
 			n := min(inside.Units(), t.Tax.Units())
 			n = max(n, asked-t.Net.Units())
 			back.Tax, back.Net = amount(n, l.currency), amount(asked-n, l.currency)
+		}
+		if err := back.sharePlaces(t); err != nil {
+			return Total{}, nil, err
 		}
 		weights := make([]int64, len(lines))
 		for j, i := range lines {
@@ -123,6 +133,31 @@ func (l left) credit(want map[int]int64) (Total, []int, error) {
 	var err error
 	out.Gross, err = out.Net.Add(out.Tax)
 	return out, from, err
+}
+
+// sharePlaces says what the tax that comes back is made of, as much of each place as it had of
+// the whole.
+func (t *Taxed) sharePlaces(of Taxed) error {
+	t.Places = nil
+	if len(of.Places) == 0 || t.Tax.IsZero() {
+		return nil
+	}
+	weights := make([]int64, len(of.Places))
+	for i, p := range of.Places {
+		weights[i] = p.Tax.Units()
+	}
+	parts, err := t.Tax.Share(weights...)
+	if err != nil {
+		return err
+	}
+	for i, p := range of.Places {
+		on, err := portion(p.On, t.Net.Units(), of.first.Units())
+		if err != nil {
+			return err
+		}
+		t.Places = append(t.Places, pay.PlaceTax{Place: p.Place, Rate: p.Rate, On: on, Tax: parts[i]})
+	}
+	return nil
 }
 
 // add puts what comes back of one tax on the note, shared by its lines.
@@ -272,12 +307,25 @@ func (s *Service) creditNote(ctx context.Context, tx pgx.Tx, q *db.Queries, cust
 	home := homeTax{}
 	if i.HomeRateOn != nil {
 		home = homeTax{currency: i.HomeCurrency, rate: i.HomeRate, on: i.HomeRateOn}
-		if i.Tax > 0 {
-			home.tax = round(new(big.Rat).SetFrac(new(big.Int).Mul(big.NewInt(i.HomeTax), big.NewInt(t.Tax.Units())), big.NewInt(i.Tax)))
+		taxes, err := q.ListInvoiceTaxes(ctx, i.ID)
+		if err != nil {
+			return db.Invoice{}, "", err
+		}
+		all := int64(0)
+		for _, x := range taxes {
+			if x.Kind != string(tax.Asked) {
+				all += x.Tax
+			}
+		}
+		if all > 0 {
+			home.tax = round(new(big.Rat).SetFrac(new(big.Int).Mul(big.NewInt(i.HomeTax), big.NewInt(t.ours().Units())), big.NewInt(all)))
 		}
 	}
 	n, err := issue(ctx, q, made.ID, kindCreditNote, deal, parties, home, nil, now)
 	if err != nil {
+		return n, "", err
+	}
+	if err := q.ReportTaxBack(ctx, db.ReportTaxBackParams{InvoiceID: made.ID, CorrectsID: i.ID, Now: now}); err != nil {
 		return n, "", err
 	}
 	if !t.Gross.IsZero() {

@@ -223,7 +223,7 @@ func (p Paper) lines(s *sheet) {
 		s.room(min(float64(len(text)+1)*line, pdf.Height/2))
 		s.TextRight(atQuantity, s.y, pdf.Regular, size, black, w.figure(fmt.Sprint(l.GetQuantity())))
 		s.TextRight(atEach, s.y, pdf.Regular, size, black, w.each(l))
-		s.TextRight(atTax, s.y, pdf.Regular, size, black, w.rate(p.Details.GetTaxes()[l.GetTax()-1].GetTax().GetRate()))
+		s.TextRight(atTax, s.y, pdf.Regular, size, black, w.rateOf(p.Details.GetTaxes()[l.GetTax()-1]))
 		s.TextRight(right, s.y, pdf.Regular, size, black, w.figure(plain(l.GetNet())))
 		for _, t := range text {
 			s.room(line)
@@ -244,7 +244,11 @@ func (p Paper) lines(s *sheet) {
 // sums writes what comes out of it.
 func (p Paper) sums(s *sheet) {
 	d, i, w := p.Details, p.Details.GetInvoice(), s.w
-	s.room(float64(5+len(d.GetTaxes())) * 1.2 * line)
+	rows := 5
+	for _, t := range d.GetTaxes() {
+		rows += max(1, len(t.GetPlaces()))
+	}
+	s.room(float64(rows) * 1.2 * line)
 	s.y += 0.3 * line
 	sum := func(f pdf.Font, name string, m *salesv1.Money) {
 		color := gray
@@ -258,7 +262,10 @@ func (p Paper) sums(s *sheet) {
 	sum(pdf.Regular, w.net, i.GetNet())
 	home := d.GetParties().GetSeller().GetAddress().GetCountry()
 	for _, t := range d.GetTaxes() {
-		if t.GetAmount().GetUnits() == 0 && t.GetTax().GetRate() == 0 {
+		for _, x := range t.GetPlaces() {
+			sum(pdf.Regular, fmt.Sprintf(w.onNet, x.GetPlace()+" "+w.exact(x.GetRate()), w.money(x.GetOn())), x.GetAmount())
+		}
+		if t.GetAmount().GetUnits() == 0 && t.GetTax().GetRate() == 0 || len(t.GetPlaces()) > 0 {
 			continue
 		}
 		name := w.taxName(t.GetTax())

@@ -199,6 +199,12 @@ function TaxNumber({
           {b.acceptedWhy && `: ${b.acceptedWhy}`}
         </p>
       )}
+      {canAccept && !good && b.address?.country === "US" && (
+        <p className="text-fg-muted">
+          A firm in the USA that sells your hosting on, or is let off, pays no sales tax if it sends
+          you a certificate. Then accept its number by hand.
+        </p>
+      )}
       {b.numberState === NumberState.ASKING && (
         <p className="text-fg-muted">
           The tax office of that country has not answered yet. It is asked again by itself. Until

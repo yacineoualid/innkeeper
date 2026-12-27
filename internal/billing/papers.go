@@ -34,7 +34,7 @@ const sendAgainAfter = time.Minute
 
 var (
 	errNoPaper  = connect.NewError(connect.CodeFailedPrecondition, "this is a draft: its paper is made when it is issued")
-	errNoData   = connect.NewError(connect.CodeFailedPrecondition, "this bill has no data in the European format: the country of the seller, or the currency, has no use for it")
+	errNoData   = connect.NewError(connect.CodeFailedPrecondition, "this bill has no data in the European format: the country of the seller, the currency or the tax has no use for it")
 	errNoRelay  = connect.NewError(connect.CodeFailedPrecondition, "there is no email relay in the settings yet: add one, or send the paper yourself")
 	errNobody   = connect.NewError(connect.CodeFailedPrecondition, "nobody can be written to: the billing details have no email address, and the customer has no owner")
 	errJustSent = connect.NewError(connect.CodeFailedPrecondition, "it was sent a moment ago: try again in a minute")

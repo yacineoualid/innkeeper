@@ -50,7 +50,7 @@ var (
 	saleKinds = map[string]salesv1.SaleKind{
 		string(tax.Home): salesv1.SaleKind_SALE_KIND_HOME, string(tax.Abroad): salesv1.SaleKind_SALE_KIND_ABROAD, string(tax.Reverse): salesv1.SaleKind_SALE_KIND_REVERSE,
 		string(tax.Outside): salesv1.SaleKind_SALE_KIND_OUTSIDE, string(tax.Exempt): salesv1.SaleKind_SALE_KIND_EXEMPT, string(tax.None): salesv1.SaleKind_SALE_KIND_NONE,
-		string(tax.Own): salesv1.SaleKind_SALE_KIND_OWN,
+		string(tax.Own): salesv1.SaleKind_SALE_KIND_OWN, string(tax.Asked): salesv1.SaleKind_SALE_KIND_ASKED,
 	}
 	states = map[billingv1.InvoiceState]string{
 		billingv1.InvoiceState_INVOICE_STATE_UNSPECIFIED: "", billingv1.InvoiceState_INVOICE_STATE_DRAFT: "draft", billingv1.InvoiceState_INVOICE_STATE_OPEN: "open",
@@ -133,8 +133,12 @@ func put(ctx context.Context, q *db.Queries, invoice uuid.UUID, t Total, credits
 		return err
 	}
 	for i, x := range t.Taxes {
+		parts, err := partsOf(x.Places)
+		if err != nil {
+			return err
+		}
 		if err := q.InsertInvoiceTax(ctx, db.InsertInvoiceTaxParams{
-			InvoiceID: invoice, Position: int32(i + 1), Kind: string(x.Kind), Country: x.Country, Name: x.Name, Rate: int32(x.Rate), Net: x.Net.Units(), Tax: x.Tax.Units(), //nolint:gosec // few
+			InvoiceID: invoice, Position: int32(i + 1), Kind: string(x.Kind), Country: x.Country, Name: x.Name, Rate: int32(x.Rate), Net: x.Net.Units(), Tax: x.Tax.Units(), Parts: parts, //nolint:gosec // few
 		}); err != nil {
 			return err
 		}
@@ -174,7 +178,7 @@ func (s *Service) SaveDraft(ctx context.Context, req *billingv1.SaveDraftRequest
 	}
 	var id uuid.UUID
 	now := s.now()
-	err = s.store.Tx(ctx, func(q *db.Queries) error {
+	err = s.asking(ctx, func(ctx context.Context, _ pgx.Tx, q *db.Queries) error {
 		if _, err := lock(ctx, q, customer); err != nil {
 			return err
 		}
@@ -186,7 +190,11 @@ func (s *Service) SaveDraft(ctx context.Context, req *billingv1.SaveDraftRequest
 			return err
 		}
 		language := languageOf(deal, set)
-		t, err := Sum(currency, lines, deal.Tax)
+		t, err := Sum(currency, lines, taxesOf(ctx, deal))
+		var ask *unknownTaxError
+		if errors.As(err, &ask) {
+			return err
+		}
 		if err != nil {
 			return errTooMuch
 		}
@@ -362,7 +370,7 @@ func (s *Service) IssueInvoice(ctx context.Context, req *billingv1.IssueInvoiceR
 			return nil, s.fail(ctx, "read the rates of exchange", err)
 		}
 	}
-	err = s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
+	err = s.asking(ctx, func(ctx context.Context, tx pgx.Tx, q *db.Queries) error {
 		org, err := lock(ctx, q, customer)
 		if err != nil {
 			return err
@@ -407,14 +415,14 @@ func (s *Service) issueDraft(ctx context.Context, tx pgx.Tx, q *db.Queries, cust
 	if err != nil {
 		return db.Invoice{}, "", err
 	}
-	t, err := Sum(was.Currency, linesOf(rows, was.Currency), deal.Tax)
+	t, err := Sum(was.Currency, linesOf(rows, was.Currency), taxesOf(ctx, deal))
 	if err != nil {
 		return db.Invoice{}, "", err
 	}
 	if t, err = s.passLimit(ctx, tx, q, &deal, was.Currency, linesOf(rows, was.Currency), t, by, today, now); err != nil {
 		return db.Invoice{}, "", err
 	}
-	home, err := atHome(ctx, q, deal.Seller.Country, t.Tax, today)
+	home, err := atHome(ctx, q, deal.Seller.Country, t.ours(), today)
 	if err != nil {
 		return db.Invoice{}, "", err
 	}
@@ -429,6 +437,11 @@ func (s *Service) issueDraft(ctx context.Context, tx pgx.Tx, q *db.Queries, cust
 	i, err := issue(ctx, q, id, kindInvoice, deal, partiesOf(deal), home, notBefore, now)
 	if err != nil {
 		return db.Invoice{}, "", err
+	}
+	if t.Calculation != "" {
+		if err := q.ReportTax(ctx, db.ReportTaxParams{InvoiceID: id, ServiceID: *deal.USA, CalculationID: t.Calculation, Now: now}); err != nil {
+			return db.Invoice{}, "", err
+		}
 	}
 	if !t.Gross.IsZero() {
 		m := ledger.Movement{Key: "issue:" + id.String(), Kind: ledger.Issued, Customer: customer, At: now, By: by, Entries: []ledger.Entry{{Account: ledger.Receivable, Invoice: &id, Amount: t.Gross}}}
@@ -669,11 +682,19 @@ func (s *Service) readDetails(ctx context.Context, q *db.Queries, customer *uuid
 		return nil, err
 	}
 	for _, x := range taxes {
-		out.Taxes = append(out.Taxes, &billingv1.InvoiceTax{
+		m := &billingv1.InvoiceTax{
 			Tax: &salesv1.Tax{Kind: saleKinds[x.Kind], Country: x.Country, Name: x.Name, Rate: uint32(x.Rate)}, Net: units(x.Net, i.Currency), Amount: units(x.Tax, i.Currency), //nolint:gosec // 0 to 10,000
-		})
+		}
+		places, err := placesOf(x.Parts, i.Currency)
+		if err != nil {
+			return nil, err
+		}
+		for _, p := range places {
+			m.Places = append(m.Places, &billingv1.PlaceTax{Place: p.Place, Rate: p.Rate, On: units(p.On.Units(), i.Currency), Amount: units(p.Tax.Units(), i.Currency)})
+		}
+		out.Taxes = append(out.Taxes, m)
 	}
-	if i.HomeRateOn != nil && i.Tax > 0 {
+	if i.HomeRateOn != nil && i.HomeTax > 0 {
 		out.HomeTax, out.HomeRate, out.HomeRateOn = units(i.HomeTax, i.HomeCurrency), rateText(i.HomeRate), timestamppb.New(*i.HomeRateOn)
 	}
 	if i.CorrectsID != nil {

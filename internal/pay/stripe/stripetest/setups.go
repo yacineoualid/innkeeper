@@ -16,7 +16,12 @@ type state struct {
 	entries   []*entry
 	hosts     map[string]*host
 	// apple is why Apple Pay is not shown.
-	apple    string
+	apple        string
+	calculations map[string]*taxed
+	transactions map[string]*taxed
+	// states are those in which the host is registered.
+	states   []string
+	taxOff   bool
 	refunds  map[string]*refund
 	disputes map[string]*dispute
 	payouts  map[string]*payout
@@ -52,6 +57,7 @@ func (s *Server) routes() {
 	s.ways()
 	s.moneys()
 	s.hostCalls()
+	s.taxes()
 	s.pages()
 	s.handle("GET /v1/account", "connected_account_read", false, func(*request) (any, error) {
 		return map[string]any{
@@ -64,9 +70,6 @@ func (s *Server) routes() {
 	s.handle("POST /v1/setup_intents/{id}/cancel", "setup_intent_write", false, s.cancelSetup)
 
 	// What there is none of yet.
-	s.handle("POST /v1/tax/transactions/create_from_calculation", "tax_calculations_and_transactions_write", false, func(r *request) (any, error) {
-		return nil, missing("tax", r.str("calculation"))
-	})
 	for call, right := range map[string]string{
 		"GET /v1/disputes": "dispute_read", "GET /v1/payouts": "payout_read",
 	} {
@@ -75,9 +78,6 @@ func (s *Server) routes() {
 			return map[string]any{"object": "list", "data": []any{}, "has_more": false}, nil
 		})
 	}
-	s.handle("GET /v1/tax/settings", "tax_settings_read", false, func(*request) (any, error) {
-		return map[string]any{"object": "tax.settings", "status": "pending"}, nil
-	})
 }
 
 func (s *Server) makeSetup(r *request) (any, error) {

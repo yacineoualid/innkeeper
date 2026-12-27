@@ -138,6 +138,9 @@ enum SaleKind {
   SALE_KIND_NONE = 6;
   // With a rate that the seller entered.
   SALE_KIND_OWN = 7;
+  // In the USA, by the state, the county and the city. The payment service says the tax when
+  // the bill is written, and it comes on top of the price.
+  SALE_KIND_ASKED = 8;
 }
 
 // TaxCaution is something that the seller should know about a sale.

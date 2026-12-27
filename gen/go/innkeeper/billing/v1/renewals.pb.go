@@ -152,7 +152,9 @@ type ComingBill struct {
 	// With the tax as it is today.
 	Gross *v1.Money `protobuf:"bytes,5,opt,name=gross,proto3" json:"gross,omitempty"`
 	// It comes at once, or would if it were on.
-	Due           bool `protobuf:"varint,6,opt,name=due,proto3" json:"due,omitempty"`
+	Due bool `protobuf:"varint,6,opt,name=due,proto3" json:"due,omitempty"`
+	// A tax of the USA comes on top, which is known when it is written.
+	PlusTax       bool `protobuf:"varint,7,opt,name=plus_tax,json=plusTax,proto3" json:"plus_tax,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -225,6 +227,13 @@ func (x *ComingBill) GetGross() *v1.Money {
 func (x *ComingBill) GetDue() bool {
 	if x != nil {
 		return x.Due
+	}
+	return false
+}
+
+func (x *ComingBill) GetPlusTax() bool {
+	if x != nil {
+		return x.PlusTax
 	}
 	return false
 }
@@ -785,7 +794,7 @@ const file_innkeeper_billing_v1_renewals_proto_rawDesc = "" +
 	"\x0fsubscription_id\x18\x01 \x01(\tR\x0esubscriptionId\x12 \n" +
 	"\vdescription\x18\x02 \x01(\tR\vdescription\x12.\n" +
 	"\x04from\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\x04from\x12*\n" +
-	"\x02to\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\x02to\"\x83\x02\n" +
+	"\x02to\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\x02to\"\x9e\x02\n" +
 	"\n" +
 	"ComingBill\x12\x1f\n" +
 	"\vcustomer_id\x18\x01 \x01(\tR\n" +
@@ -794,7 +803,8 @@ const file_innkeeper_billing_v1_renewals_proto_rawDesc = "" +
 	"\abill_on\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\x06billOn\x127\n" +
 	"\x05lines\x18\x04 \x03(\v2!.innkeeper.billing.v1.RenewalLineR\x05lines\x12/\n" +
 	"\x05gross\x18\x05 \x01(\v2\x19.innkeeper.sales.v1.MoneyR\x05gross\x12\x10\n" +
-	"\x03due\x18\x06 \x01(\bR\x03due\"\x87\x02\n" +
+	"\x03due\x18\x06 \x01(\bR\x03due\x12\x19\n" +
+	"\bplus_tax\x18\a \x01(\bR\aplusTax\"\x87\x02\n" +
 	"\aUndated\x12'\n" +
 	"\x0fsubscription_id\x18\x01 \x01(\tR\x0esubscriptionId\x12\x1f\n" +
 	"\vcustomer_id\x18\x02 \x01(\tR\n" +

@@ -101,6 +101,9 @@ const (
 	SaleKind_SALE_KIND_NONE SaleKind = 6
 	// With a rate that the seller entered.
 	SaleKind_SALE_KIND_OWN SaleKind = 7
+	// In the USA, by the state, the county and the city. The payment service says the tax when
+	// the bill is written, and it comes on top of the price.
+	SaleKind_SALE_KIND_ASKED SaleKind = 8
 )
 
 // Enum value maps for SaleKind.
@@ -114,6 +117,7 @@ var (
 		5: "SALE_KIND_EXEMPT",
 		6: "SALE_KIND_NONE",
 		7: "SALE_KIND_OWN",
+		8: "SALE_KIND_ASKED",
 	}
 	SaleKind_value = map[string]int32{
 		"SALE_KIND_UNSPECIFIED": 0,
@@ -124,6 +128,7 @@ var (
 		"SALE_KIND_EXEMPT":      5,
 		"SALE_KIND_NONE":        6,
 		"SALE_KIND_OWN":         7,
+		"SALE_KIND_ASKED":       8,
 	}
 )
 
@@ -1146,7 +1151,7 @@ const file_innkeeper_sales_v1_taxes_proto_rawDesc = "" +
 	"\x16TAX_STATUS_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15TAX_STATUS_REGISTERED\x10\x01\x12\x14\n" +
 	"\x10TAX_STATUS_SMALL\x10\x02\x12\x16\n" +
-	"\x12TAX_STATUS_UNTAXED\x10\x03*\xba\x01\n" +
+	"\x12TAX_STATUS_UNTAXED\x10\x03*\xcf\x01\n" +
 	"\bSaleKind\x12\x19\n" +
 	"\x15SALE_KIND_UNSPECIFIED\x10\x00\x12\x12\n" +
 	"\x0eSALE_KIND_HOME\x10\x01\x12\x14\n" +
@@ -1155,7 +1160,8 @@ const file_innkeeper_sales_v1_taxes_proto_rawDesc = "" +
 	"\x11SALE_KIND_OUTSIDE\x10\x04\x12\x14\n" +
 	"\x10SALE_KIND_EXEMPT\x10\x05\x12\x12\n" +
 	"\x0eSALE_KIND_NONE\x10\x06\x12\x11\n" +
-	"\rSALE_KIND_OWN\x10\a*\xbd\x01\n" +
+	"\rSALE_KIND_OWN\x10\a\x12\x13\n" +
+	"\x0fSALE_KIND_ASKED\x10\b*\xbd\x01\n" +
 	"\n" +
 	"TaxCaution\x12\x1b\n" +
 	"\x17TAX_CAUTION_UNSPECIFIED\x10\x00\x12\x1e\n" +

@@ -198,7 +198,7 @@ func (l left) beyond(subs []uuid.UUID, last time.Time, whole bool) (map[int]int6
 				}
 				all = all && net == line.Net
 			}
-			more, err := t.Rate.On(net)
+			more, err := t.on(net)
 			if err != nil {
 				return nil, err
 			}
@@ -450,12 +450,12 @@ func (h having) unbill(ctx context.Context, q *db.Queries, planned []db.LivingSu
 }
 
 // change has something of a customer's changed in a transaction that has all locks.
-func (s *Service) change(ctx context.Context, customerID, id string, do func(tx pgx.Tx, q *db.Queries, h having, r db.LivingSubscriptionsRow) error) error {
+func (s *Service) change(ctx context.Context, customerID, id string, do func(ctx context.Context, tx pgx.Tx, q *db.Queries, h having, r db.LivingSubscriptionsRow) error) error {
 	customer, sub, err := ids(customerID, id, errNoSubscription)
 	if err != nil {
 		return err
 	}
-	return s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
+	return s.asking(ctx, func(ctx context.Context, tx pgx.Tx, q *db.Queries) error {
 		org, err := lock(ctx, q, customer)
 		if err != nil {
 			return err
@@ -468,7 +468,7 @@ func (s *Service) change(ctx context.Context, customerID, id string, do func(tx 
 		if err != nil {
 			return err
 		}
-		return do(tx, q, h, r)
+		return do(ctx, tx, q, h, r)
 	})
 }
 
@@ -479,7 +479,7 @@ func (s *Service) PlanEnding(ctx context.Context, req *billingv1.PlanEndingReque
 		return nil, err
 	}
 	out := &billingv1.PlanEndingResponse{}
-	err = s.change(ctx, req.GetCustomerId(), req.GetSubscriptionId(), func(tx pgx.Tx, q *db.Queries, h having, r db.LivingSubscriptionsRow) error {
+	err = s.change(ctx, req.GetCustomerId(), req.GetSubscriptionId(), func(ctx context.Context, tx pgx.Tx, q *db.Queries, h having, r db.LivingSubscriptionsRow) error {
 		if r.Subscription.EndsOn != nil {
 			return connect.NewError(connect.CodeFailedPrecondition, "this ends on "+r.Subscription.EndsOn.Format(time.DateOnly)+" already")
 		}
@@ -509,7 +509,7 @@ func (s *Service) TakeBackEnding(ctx context.Context, req *billingv1.TakeBackEnd
 	if err != nil {
 		return nil, err
 	}
-	err = s.change(ctx, req.GetCustomerId(), req.GetSubscriptionId(), func(tx pgx.Tx, q *db.Queries, h having, r db.LivingSubscriptionsRow) error {
+	err = s.change(ctx, req.GetCustomerId(), req.GetSubscriptionId(), func(ctx context.Context, tx pgx.Tx, q *db.Queries, h having, r db.LivingSubscriptionsRow) error {
 		switch {
 		case r.Subscription.EndsOn == nil:
 			return errDoesNotEnd
@@ -543,7 +543,7 @@ func (s *Service) EndSubscription(ctx context.Context, req *billingv1.EndSubscri
 	if err != nil {
 		return nil, err
 	}
-	err = s.change(ctx, req.GetCustomerId(), req.GetSubscriptionId(), func(tx pgx.Tx, q *db.Queries, h having, r db.LivingSubscriptionsRow) error {
+	err = s.change(ctx, req.GetCustomerId(), req.GetSubscriptionId(), func(ctx context.Context, tx pgx.Tx, q *db.Queries, h having, r db.LivingSubscriptionsRow) error {
 		x := end{how: howStaff, by: &by, keepProject: req.GetKeepProject(), keepMoney: req.GetKeepMoney()}
 		if req.GetEndsOn() != nil {
 			on := day(req.GetEndsOn().AsTime())

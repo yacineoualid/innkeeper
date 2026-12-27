@@ -148,7 +148,11 @@ type Gateway struct {
 	TrialCustomerName string `protobuf:"bytes,13,opt,name=trial_customer_name,json=trialCustomerName,proto3" json:"trial_customer_name,omitempty"`
 	// Ways to pay that the service does not show on the page for paying, each with why, such as
 	// "Apple Pay: ...".
-	NotShown      []string `protobuf:"bytes,14,rep,name=not_shown,json=notShown,proto3" json:"not_shown,omitempty"`
+	NotShown []string `protobuf:"bytes,14,rep,name=not_shown,json=notShown,proto3" json:"not_shown,omitempty"`
+	// It says what the tax is for buyers in the USA, and the host is registered there in these
+	// states, such as "TX".
+	SaysUsTaxes   bool     `protobuf:"varint,15,opt,name=says_us_taxes,json=saysUsTaxes,proto3" json:"says_us_taxes,omitempty"`
+	UsStates      []string `protobuf:"bytes,16,rep,name=us_states,json=usStates,proto3" json:"us_states,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -281,6 +285,20 @@ func (x *Gateway) GetNotShown() []string {
 	return nil
 }
 
+func (x *Gateway) GetSaysUsTaxes() bool {
+	if x != nil {
+		return x.SaysUsTaxes
+	}
+	return false
+}
+
+func (x *Gateway) GetUsStates() []string {
+	if x != nil {
+		return x.UsStates
+	}
+	return nil
+}
+
 type ReadGatewayResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Unset for none.
@@ -288,9 +306,11 @@ type ReadGatewayResponse struct {
 	// The rights that a key needs, as the service calls them.
 	Rights []*GatewayRight `protobuf:"bytes,2,rep,name=rights,proto3" json:"rights,omitempty"`
 	// Payments that Innkeeper did not book, as they are not what was asked for: the last 50.
-	Odd           []*OddPayment `protobuf:"bytes,3,rep,name=odd,proto3" json:"odd,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Odd []*OddPayment `protobuf:"bytes,3,rep,name=odd,proto3" json:"odd,omitempty"`
+	// Bills and credit notes that are missing in the service's tax reports.
+	MissingReports []*MissingReport `protobuf:"bytes,4,rep,name=missing_reports,json=missingReports,proto3" json:"missing_reports,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *ReadGatewayResponse) Reset() {
@@ -344,6 +364,83 @@ func (x *ReadGatewayResponse) GetOdd() []*OddPayment {
 	return nil
 }
 
+func (x *ReadGatewayResponse) GetMissingReports() []*MissingReport {
+	if x != nil {
+		return x.MissingReports
+	}
+	return nil
+}
+
+// MissingReport is a bill or a credit note that the service does not take for its tax reports.
+type MissingReport struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	InvoiceId     string                 `protobuf:"bytes,1,opt,name=invoice_id,json=invoiceId,proto3" json:"invoice_id,omitempty"`
+	InvoiceNumber string                 `protobuf:"bytes,2,opt,name=invoice_number,json=invoiceNumber,proto3" json:"invoice_number,omitempty"`
+	// Empty if the customer is gone.
+	CustomerId    string `protobuf:"bytes,3,opt,name=customer_id,json=customerId,proto3" json:"customer_id,omitempty"`
+	Problem       string `protobuf:"bytes,4,opt,name=problem,proto3" json:"problem,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MissingReport) Reset() {
+	*x = MissingReport{}
+	mi := &file_innkeeper_billing_v1_gateway_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MissingReport) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MissingReport) ProtoMessage() {}
+
+func (x *MissingReport) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_billing_v1_gateway_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MissingReport.ProtoReflect.Descriptor instead.
+func (*MissingReport) Descriptor() ([]byte, []int) {
+	return file_innkeeper_billing_v1_gateway_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *MissingReport) GetInvoiceId() string {
+	if x != nil {
+		return x.InvoiceId
+	}
+	return ""
+}
+
+func (x *MissingReport) GetInvoiceNumber() string {
+	if x != nil {
+		return x.InvoiceNumber
+	}
+	return ""
+}
+
+func (x *MissingReport) GetCustomerId() string {
+	if x != nil {
+		return x.CustomerId
+	}
+	return ""
+}
+
+func (x *MissingReport) GetProblem() string {
+	if x != nil {
+		return x.Problem
+	}
+	return ""
+}
+
 // GatewayRight is one that the key needs.
 type GatewayRight struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -360,7 +457,7 @@ type GatewayRight struct {
 
 func (x *GatewayRight) Reset() {
 	*x = GatewayRight{}
-	mi := &file_innkeeper_billing_v1_gateway_proto_msgTypes[3]
+	mi := &file_innkeeper_billing_v1_gateway_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -372,7 +469,7 @@ func (x *GatewayRight) String() string {
 func (*GatewayRight) ProtoMessage() {}
 
 func (x *GatewayRight) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_billing_v1_gateway_proto_msgTypes[3]
+	mi := &file_innkeeper_billing_v1_gateway_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -385,7 +482,7 @@ func (x *GatewayRight) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GatewayRight.ProtoReflect.Descriptor instead.
 func (*GatewayRight) Descriptor() ([]byte, []int) {
-	return file_innkeeper_billing_v1_gateway_proto_rawDescGZIP(), []int{3}
+	return file_innkeeper_billing_v1_gateway_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *GatewayRight) GetName() string {
@@ -433,7 +530,7 @@ type OddPayment struct {
 
 func (x *OddPayment) Reset() {
 	*x = OddPayment{}
-	mi := &file_innkeeper_billing_v1_gateway_proto_msgTypes[4]
+	mi := &file_innkeeper_billing_v1_gateway_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -445,7 +542,7 @@ func (x *OddPayment) String() string {
 func (*OddPayment) ProtoMessage() {}
 
 func (x *OddPayment) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_billing_v1_gateway_proto_msgTypes[4]
+	mi := &file_innkeeper_billing_v1_gateway_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -458,7 +555,7 @@ func (x *OddPayment) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OddPayment.ProtoReflect.Descriptor instead.
 func (*OddPayment) Descriptor() ([]byte, []int) {
-	return file_innkeeper_billing_v1_gateway_proto_rawDescGZIP(), []int{4}
+	return file_innkeeper_billing_v1_gateway_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *OddPayment) GetPaymentId() string {
@@ -531,7 +628,7 @@ type ConnectGatewayRequest struct {
 
 func (x *ConnectGatewayRequest) Reset() {
 	*x = ConnectGatewayRequest{}
-	mi := &file_innkeeper_billing_v1_gateway_proto_msgTypes[5]
+	mi := &file_innkeeper_billing_v1_gateway_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -543,7 +640,7 @@ func (x *ConnectGatewayRequest) String() string {
 func (*ConnectGatewayRequest) ProtoMessage() {}
 
 func (x *ConnectGatewayRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_billing_v1_gateway_proto_msgTypes[5]
+	mi := &file_innkeeper_billing_v1_gateway_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -556,7 +653,7 @@ func (x *ConnectGatewayRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConnectGatewayRequest.ProtoReflect.Descriptor instead.
 func (*ConnectGatewayRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_billing_v1_gateway_proto_rawDescGZIP(), []int{5}
+	return file_innkeeper_billing_v1_gateway_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *ConnectGatewayRequest) GetService() string {
@@ -589,7 +686,7 @@ type ConnectGatewayResponse struct {
 
 func (x *ConnectGatewayResponse) Reset() {
 	*x = ConnectGatewayResponse{}
-	mi := &file_innkeeper_billing_v1_gateway_proto_msgTypes[6]
+	mi := &file_innkeeper_billing_v1_gateway_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -601,7 +698,7 @@ func (x *ConnectGatewayResponse) String() string {
 func (*ConnectGatewayResponse) ProtoMessage() {}
 
 func (x *ConnectGatewayResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_billing_v1_gateway_proto_msgTypes[6]
+	mi := &file_innkeeper_billing_v1_gateway_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -614,7 +711,7 @@ func (x *ConnectGatewayResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConnectGatewayResponse.ProtoReflect.Descriptor instead.
 func (*ConnectGatewayResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_billing_v1_gateway_proto_rawDescGZIP(), []int{6}
+	return file_innkeeper_billing_v1_gateway_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *ConnectGatewayResponse) GetGateway() *Gateway {
@@ -632,7 +729,7 @@ type CheckGatewayRequest struct {
 
 func (x *CheckGatewayRequest) Reset() {
 	*x = CheckGatewayRequest{}
-	mi := &file_innkeeper_billing_v1_gateway_proto_msgTypes[7]
+	mi := &file_innkeeper_billing_v1_gateway_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -644,7 +741,7 @@ func (x *CheckGatewayRequest) String() string {
 func (*CheckGatewayRequest) ProtoMessage() {}
 
 func (x *CheckGatewayRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_billing_v1_gateway_proto_msgTypes[7]
+	mi := &file_innkeeper_billing_v1_gateway_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -657,7 +754,7 @@ func (x *CheckGatewayRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckGatewayRequest.ProtoReflect.Descriptor instead.
 func (*CheckGatewayRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_billing_v1_gateway_proto_rawDescGZIP(), []int{7}
+	return file_innkeeper_billing_v1_gateway_proto_rawDescGZIP(), []int{8}
 }
 
 type CheckGatewayResponse struct {
@@ -669,7 +766,7 @@ type CheckGatewayResponse struct {
 
 func (x *CheckGatewayResponse) Reset() {
 	*x = CheckGatewayResponse{}
-	mi := &file_innkeeper_billing_v1_gateway_proto_msgTypes[8]
+	mi := &file_innkeeper_billing_v1_gateway_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -681,7 +778,7 @@ func (x *CheckGatewayResponse) String() string {
 func (*CheckGatewayResponse) ProtoMessage() {}
 
 func (x *CheckGatewayResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_billing_v1_gateway_proto_msgTypes[8]
+	mi := &file_innkeeper_billing_v1_gateway_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -694,7 +791,7 @@ func (x *CheckGatewayResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckGatewayResponse.ProtoReflect.Descriptor instead.
 func (*CheckGatewayResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_billing_v1_gateway_proto_rawDescGZIP(), []int{8}
+	return file_innkeeper_billing_v1_gateway_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *CheckGatewayResponse) GetGateway() *Gateway {
@@ -712,7 +809,7 @@ type AskGatewayRequest struct {
 
 func (x *AskGatewayRequest) Reset() {
 	*x = AskGatewayRequest{}
-	mi := &file_innkeeper_billing_v1_gateway_proto_msgTypes[9]
+	mi := &file_innkeeper_billing_v1_gateway_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -724,7 +821,7 @@ func (x *AskGatewayRequest) String() string {
 func (*AskGatewayRequest) ProtoMessage() {}
 
 func (x *AskGatewayRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_billing_v1_gateway_proto_msgTypes[9]
+	mi := &file_innkeeper_billing_v1_gateway_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -737,7 +834,7 @@ func (x *AskGatewayRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AskGatewayRequest.ProtoReflect.Descriptor instead.
 func (*AskGatewayRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_billing_v1_gateway_proto_rawDescGZIP(), []int{9}
+	return file_innkeeper_billing_v1_gateway_proto_rawDescGZIP(), []int{10}
 }
 
 type AskGatewayResponse struct {
@@ -748,7 +845,7 @@ type AskGatewayResponse struct {
 
 func (x *AskGatewayResponse) Reset() {
 	*x = AskGatewayResponse{}
-	mi := &file_innkeeper_billing_v1_gateway_proto_msgTypes[10]
+	mi := &file_innkeeper_billing_v1_gateway_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -760,7 +857,7 @@ func (x *AskGatewayResponse) String() string {
 func (*AskGatewayResponse) ProtoMessage() {}
 
 func (x *AskGatewayResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_billing_v1_gateway_proto_msgTypes[10]
+	mi := &file_innkeeper_billing_v1_gateway_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -773,7 +870,7 @@ func (x *AskGatewayResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AskGatewayResponse.ProtoReflect.Descriptor instead.
 func (*AskGatewayResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_billing_v1_gateway_proto_rawDescGZIP(), []int{10}
+	return file_innkeeper_billing_v1_gateway_proto_rawDescGZIP(), []int{11}
 }
 
 type SetTrialCustomerRequest struct {
@@ -786,7 +883,7 @@ type SetTrialCustomerRequest struct {
 
 func (x *SetTrialCustomerRequest) Reset() {
 	*x = SetTrialCustomerRequest{}
-	mi := &file_innkeeper_billing_v1_gateway_proto_msgTypes[11]
+	mi := &file_innkeeper_billing_v1_gateway_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -798,7 +895,7 @@ func (x *SetTrialCustomerRequest) String() string {
 func (*SetTrialCustomerRequest) ProtoMessage() {}
 
 func (x *SetTrialCustomerRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_billing_v1_gateway_proto_msgTypes[11]
+	mi := &file_innkeeper_billing_v1_gateway_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -811,7 +908,7 @@ func (x *SetTrialCustomerRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetTrialCustomerRequest.ProtoReflect.Descriptor instead.
 func (*SetTrialCustomerRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_billing_v1_gateway_proto_rawDescGZIP(), []int{11}
+	return file_innkeeper_billing_v1_gateway_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *SetTrialCustomerRequest) GetCustomerId() string {
@@ -829,7 +926,7 @@ type SetTrialCustomerResponse struct {
 
 func (x *SetTrialCustomerResponse) Reset() {
 	*x = SetTrialCustomerResponse{}
-	mi := &file_innkeeper_billing_v1_gateway_proto_msgTypes[12]
+	mi := &file_innkeeper_billing_v1_gateway_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -841,7 +938,7 @@ func (x *SetTrialCustomerResponse) String() string {
 func (*SetTrialCustomerResponse) ProtoMessage() {}
 
 func (x *SetTrialCustomerResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_billing_v1_gateway_proto_msgTypes[12]
+	mi := &file_innkeeper_billing_v1_gateway_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -854,7 +951,7 @@ func (x *SetTrialCustomerResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetTrialCustomerResponse.ProtoReflect.Descriptor instead.
 func (*SetTrialCustomerResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_billing_v1_gateway_proto_rawDescGZIP(), []int{12}
+	return file_innkeeper_billing_v1_gateway_proto_rawDescGZIP(), []int{13}
 }
 
 type ReadGatewayMoneyRequest struct {
@@ -865,7 +962,7 @@ type ReadGatewayMoneyRequest struct {
 
 func (x *ReadGatewayMoneyRequest) Reset() {
 	*x = ReadGatewayMoneyRequest{}
-	mi := &file_innkeeper_billing_v1_gateway_proto_msgTypes[13]
+	mi := &file_innkeeper_billing_v1_gateway_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -877,7 +974,7 @@ func (x *ReadGatewayMoneyRequest) String() string {
 func (*ReadGatewayMoneyRequest) ProtoMessage() {}
 
 func (x *ReadGatewayMoneyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_billing_v1_gateway_proto_msgTypes[13]
+	mi := &file_innkeeper_billing_v1_gateway_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -890,7 +987,7 @@ func (x *ReadGatewayMoneyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadGatewayMoneyRequest.ProtoReflect.Descriptor instead.
 func (*ReadGatewayMoneyRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_billing_v1_gateway_proto_rawDescGZIP(), []int{13}
+	return file_innkeeper_billing_v1_gateway_proto_rawDescGZIP(), []int{14}
 }
 
 // GatewayBalance is what the service has in a currency.
@@ -906,7 +1003,7 @@ type GatewayBalance struct {
 
 func (x *GatewayBalance) Reset() {
 	*x = GatewayBalance{}
-	mi := &file_innkeeper_billing_v1_gateway_proto_msgTypes[14]
+	mi := &file_innkeeper_billing_v1_gateway_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -918,7 +1015,7 @@ func (x *GatewayBalance) String() string {
 func (*GatewayBalance) ProtoMessage() {}
 
 func (x *GatewayBalance) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_billing_v1_gateway_proto_msgTypes[14]
+	mi := &file_innkeeper_billing_v1_gateway_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -931,7 +1028,7 @@ func (x *GatewayBalance) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GatewayBalance.ProtoReflect.Descriptor instead.
 func (*GatewayBalance) Descriptor() ([]byte, []int) {
-	return file_innkeeper_billing_v1_gateway_proto_rawDescGZIP(), []int{14}
+	return file_innkeeper_billing_v1_gateway_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *GatewayBalance) GetHas() *v1.Money {
@@ -974,7 +1071,7 @@ type GatewayPayout struct {
 
 func (x *GatewayPayout) Reset() {
 	*x = GatewayPayout{}
-	mi := &file_innkeeper_billing_v1_gateway_proto_msgTypes[15]
+	mi := &file_innkeeper_billing_v1_gateway_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -986,7 +1083,7 @@ func (x *GatewayPayout) String() string {
 func (*GatewayPayout) ProtoMessage() {}
 
 func (x *GatewayPayout) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_billing_v1_gateway_proto_msgTypes[15]
+	mi := &file_innkeeper_billing_v1_gateway_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -999,7 +1096,7 @@ func (x *GatewayPayout) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GatewayPayout.ProtoReflect.Descriptor instead.
 func (*GatewayPayout) Descriptor() ([]byte, []int) {
-	return file_innkeeper_billing_v1_gateway_proto_rawDescGZIP(), []int{15}
+	return file_innkeeper_billing_v1_gateway_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *GatewayPayout) GetPayoutId() string {
@@ -1108,7 +1205,7 @@ type GatewayDispute struct {
 
 func (x *GatewayDispute) Reset() {
 	*x = GatewayDispute{}
-	mi := &file_innkeeper_billing_v1_gateway_proto_msgTypes[16]
+	mi := &file_innkeeper_billing_v1_gateway_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1120,7 +1217,7 @@ func (x *GatewayDispute) String() string {
 func (*GatewayDispute) ProtoMessage() {}
 
 func (x *GatewayDispute) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_billing_v1_gateway_proto_msgTypes[16]
+	mi := &file_innkeeper_billing_v1_gateway_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1133,7 +1230,7 @@ func (x *GatewayDispute) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GatewayDispute.ProtoReflect.Descriptor instead.
 func (*GatewayDispute) Descriptor() ([]byte, []int) {
-	return file_innkeeper_billing_v1_gateway_proto_rawDescGZIP(), []int{16}
+	return file_innkeeper_billing_v1_gateway_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *GatewayDispute) GetDisputeId() string {
@@ -1229,7 +1326,7 @@ type ReadGatewayMoneyResponse struct {
 
 func (x *ReadGatewayMoneyResponse) Reset() {
 	*x = ReadGatewayMoneyResponse{}
-	mi := &file_innkeeper_billing_v1_gateway_proto_msgTypes[17]
+	mi := &file_innkeeper_billing_v1_gateway_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1241,7 +1338,7 @@ func (x *ReadGatewayMoneyResponse) String() string {
 func (*ReadGatewayMoneyResponse) ProtoMessage() {}
 
 func (x *ReadGatewayMoneyResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_billing_v1_gateway_proto_msgTypes[17]
+	mi := &file_innkeeper_billing_v1_gateway_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1254,7 +1351,7 @@ func (x *ReadGatewayMoneyResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadGatewayMoneyResponse.ProtoReflect.Descriptor instead.
 func (*ReadGatewayMoneyResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_billing_v1_gateway_proto_rawDescGZIP(), []int{17}
+	return file_innkeeper_billing_v1_gateway_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *ReadGatewayMoneyResponse) GetBalances() []*GatewayBalance {
@@ -1292,6 +1389,86 @@ func (x *ReadGatewayMoneyResponse) GetDisputes() []*GatewayDispute {
 	return nil
 }
 
+type SetUsTaxesRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	On            bool                   `protobuf:"varint,1,opt,name=on,proto3" json:"on,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetUsTaxesRequest) Reset() {
+	*x = SetUsTaxesRequest{}
+	mi := &file_innkeeper_billing_v1_gateway_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetUsTaxesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetUsTaxesRequest) ProtoMessage() {}
+
+func (x *SetUsTaxesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_billing_v1_gateway_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetUsTaxesRequest.ProtoReflect.Descriptor instead.
+func (*SetUsTaxesRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_billing_v1_gateway_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *SetUsTaxesRequest) GetOn() bool {
+	if x != nil {
+		return x.On
+	}
+	return false
+}
+
+type SetUsTaxesResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetUsTaxesResponse) Reset() {
+	*x = SetUsTaxesResponse{}
+	mi := &file_innkeeper_billing_v1_gateway_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetUsTaxesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetUsTaxesResponse) ProtoMessage() {}
+
+func (x *SetUsTaxesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_billing_v1_gateway_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetUsTaxesResponse.ProtoReflect.Descriptor instead.
+func (*SetUsTaxesResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_billing_v1_gateway_proto_rawDescGZIP(), []int{20}
+}
+
 type DisconnectGatewayRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -1300,7 +1477,7 @@ type DisconnectGatewayRequest struct {
 
 func (x *DisconnectGatewayRequest) Reset() {
 	*x = DisconnectGatewayRequest{}
-	mi := &file_innkeeper_billing_v1_gateway_proto_msgTypes[18]
+	mi := &file_innkeeper_billing_v1_gateway_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1312,7 +1489,7 @@ func (x *DisconnectGatewayRequest) String() string {
 func (*DisconnectGatewayRequest) ProtoMessage() {}
 
 func (x *DisconnectGatewayRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_billing_v1_gateway_proto_msgTypes[18]
+	mi := &file_innkeeper_billing_v1_gateway_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1325,7 +1502,7 @@ func (x *DisconnectGatewayRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DisconnectGatewayRequest.ProtoReflect.Descriptor instead.
 func (*DisconnectGatewayRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_billing_v1_gateway_proto_rawDescGZIP(), []int{18}
+	return file_innkeeper_billing_v1_gateway_proto_rawDescGZIP(), []int{21}
 }
 
 type DisconnectGatewayResponse struct {
@@ -1336,7 +1513,7 @@ type DisconnectGatewayResponse struct {
 
 func (x *DisconnectGatewayResponse) Reset() {
 	*x = DisconnectGatewayResponse{}
-	mi := &file_innkeeper_billing_v1_gateway_proto_msgTypes[19]
+	mi := &file_innkeeper_billing_v1_gateway_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1348,7 +1525,7 @@ func (x *DisconnectGatewayResponse) String() string {
 func (*DisconnectGatewayResponse) ProtoMessage() {}
 
 func (x *DisconnectGatewayResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_billing_v1_gateway_proto_msgTypes[19]
+	mi := &file_innkeeper_billing_v1_gateway_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1361,7 +1538,7 @@ func (x *DisconnectGatewayResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DisconnectGatewayResponse.ProtoReflect.Descriptor instead.
 func (*DisconnectGatewayResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_billing_v1_gateway_proto_rawDescGZIP(), []int{19}
+	return file_innkeeper_billing_v1_gateway_proto_rawDescGZIP(), []int{22}
 }
 
 var File_innkeeper_billing_v1_gateway_proto protoreflect.FileDescriptor
@@ -1369,7 +1546,7 @@ var File_innkeeper_billing_v1_gateway_proto protoreflect.FileDescriptor
 const file_innkeeper_billing_v1_gateway_proto_rawDesc = "" +
 	"\n" +
 	"\"innkeeper/billing/v1/gateway.proto\x12\x14innkeeper.billing.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"innkeeper/options/v1/options.proto\x1a\x1einnkeeper/sales/v1/money.proto\"\x14\n" +
-	"\x12ReadGatewayRequest\"\x9b\x04\n" +
+	"\x12ReadGatewayRequest\"\xdc\x04\n" +
 	"\aGateway\x12\x18\n" +
 	"\aservice\x18\x01 \x01(\tR\aservice\x12\x1d\n" +
 	"\n" +
@@ -1388,11 +1565,21 @@ const file_innkeeper_billing_v1_gateway_proto_rawDesc = "" +
 	"\rproblem_since\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\fproblemSince\x12*\n" +
 	"\x11trial_customer_id\x18\f \x01(\tR\x0ftrialCustomerId\x12.\n" +
 	"\x13trial_customer_name\x18\r \x01(\tR\x11trialCustomerName\x12\x1b\n" +
-	"\tnot_shown\x18\x0e \x03(\tR\bnotShown\"\xbe\x01\n" +
+	"\tnot_shown\x18\x0e \x03(\tR\bnotShown\x12\"\n" +
+	"\rsays_us_taxes\x18\x0f \x01(\bR\vsaysUsTaxes\x12\x1b\n" +
+	"\tus_states\x18\x10 \x03(\tR\busStates\"\x8c\x02\n" +
 	"\x13ReadGatewayResponse\x127\n" +
 	"\agateway\x18\x01 \x01(\v2\x1d.innkeeper.billing.v1.GatewayR\agateway\x12:\n" +
 	"\x06rights\x18\x02 \x03(\v2\".innkeeper.billing.v1.GatewayRightR\x06rights\x122\n" +
-	"\x03odd\x18\x03 \x03(\v2 .innkeeper.billing.v1.OddPaymentR\x03odd\"f\n" +
+	"\x03odd\x18\x03 \x03(\v2 .innkeeper.billing.v1.OddPaymentR\x03odd\x12L\n" +
+	"\x0fmissing_reports\x18\x04 \x03(\v2#.innkeeper.billing.v1.MissingReportR\x0emissingReports\"\x90\x01\n" +
+	"\rMissingReport\x12\x1d\n" +
+	"\n" +
+	"invoice_id\x18\x01 \x01(\tR\tinvoiceId\x12%\n" +
+	"\x0einvoice_number\x18\x02 \x01(\tR\rinvoiceNumber\x12\x1f\n" +
+	"\vcustomer_id\x18\x03 \x01(\tR\n" +
+	"customerId\x12\x18\n" +
+	"\aproblem\x18\x04 \x01(\tR\aproblem\"f\n" +
 	"\fGatewayRight\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
 	"\x05write\x18\x02 \x01(\bR\x05write\x12\x10\n" +
@@ -1470,7 +1657,10 @@ const file_innkeeper_billing_v1_gateway_proto_rawDesc = "" +
 	"\basked_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\aaskedAt\x12\x18\n" +
 	"\awaiting\x18\x03 \x01(\rR\awaiting\x12=\n" +
 	"\apayouts\x18\x04 \x03(\v2#.innkeeper.billing.v1.GatewayPayoutR\apayouts\x12@\n" +
-	"\bdisputes\x18\x05 \x03(\v2$.innkeeper.billing.v1.GatewayDisputeR\bdisputes\"\x1a\n" +
+	"\bdisputes\x18\x05 \x03(\v2$.innkeeper.billing.v1.GatewayDisputeR\bdisputes\"#\n" +
+	"\x11SetUsTaxesRequest\x12\x0e\n" +
+	"\x02on\x18\x01 \x01(\bR\x02on\"\x14\n" +
+	"\x12SetUsTaxesResponse\"\x1a\n" +
 	"\x18DisconnectGatewayRequest\"\x1b\n" +
 	"\x19DisconnectGatewayResponse*\xa8\x01\n" +
 	"\fDisputeState\x12\x1d\n" +
@@ -1479,7 +1669,7 @@ const file_innkeeper_billing_v1_gateway_proto_rawDesc = "" +
 	"\x12DISPUTE_STATE_OPEN\x10\x02\x12\x19\n" +
 	"\x15DISPUTE_STATE_WAITING\x10\x03\x12\x15\n" +
 	"\x11DISPUTE_STATE_WON\x10\x04\x12\x16\n" +
-	"\x12DISPUTE_STATE_LOST\x10\x052\x91\a\n" +
+	"\x12DISPUTE_STATE_LOST\x10\x052\x84\b\n" +
 	"\x0eGatewayService\x12u\n" +
 	"\vReadGateway\x12(.innkeeper.billing.v1.ReadGatewayRequest\x1a).innkeeper.billing.v1.ReadGatewayResponse\"\x11\xd2\xf3\x18\n" +
 	"sales.read\x90\x02\x01\x12\x81\x01\n" +
@@ -1489,7 +1679,9 @@ const file_innkeeper_billing_v1_gateway_proto_rawDesc = "" +
 	"AskGateway\x12'.innkeeper.billing.v1.AskGatewayRequest\x1a(.innkeeper.billing.v1.AskGatewayResponse\"\x10\xd2\xf3\x18\fsales.manage\x12\x83\x01\n" +
 	"\x10SetTrialCustomer\x12-.innkeeper.billing.v1.SetTrialCustomerRequest\x1a..innkeeper.billing.v1.SetTrialCustomerResponse\"\x10\xd2\xf3\x18\fsales.manage\x12\x84\x01\n" +
 	"\x10ReadGatewayMoney\x12-.innkeeper.billing.v1.ReadGatewayMoneyRequest\x1a..innkeeper.billing.v1.ReadGatewayMoneyResponse\"\x11\xd2\xf3\x18\n" +
-	"sales.read\x90\x02\x01\x12\x8a\x01\n" +
+	"sales.read\x90\x02\x01\x12q\n" +
+	"\n" +
+	"SetUsTaxes\x12'.innkeeper.billing.v1.SetUsTaxesRequest\x1a(.innkeeper.billing.v1.SetUsTaxesResponse\"\x10\xd2\xf3\x18\fsales.manage\x12\x8a\x01\n" +
 	"\x11DisconnectGateway\x12..innkeeper.billing.v1.DisconnectGatewayRequest\x1a/.innkeeper.billing.v1.DisconnectGatewayResponse\"\x14\xd2\xf3\x18\fsales.manage\xd8\xf3\x18\x01B\xe3\x01\n" +
 	"\x18com.innkeeper.billing.v1B\fGatewayProtoP\x01ZGgithub.com/yacineoualid/innkeeper/gen/go/innkeeper/billing/v1;billingv1\xa2\x02\x03IBX\xaa\x02\x14Innkeeper.Billing.V1\xca\x02\x14Innkeeper\\Billing\\V1\xe2\x02 Innkeeper\\Billing\\V1\\GPBMetadata\xea\x02\x16Innkeeper::Billing::V1b\x06proto3"
 
@@ -1506,79 +1698,85 @@ func file_innkeeper_billing_v1_gateway_proto_rawDescGZIP() []byte {
 }
 
 var file_innkeeper_billing_v1_gateway_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_innkeeper_billing_v1_gateway_proto_msgTypes = make([]protoimpl.MessageInfo, 20)
+var file_innkeeper_billing_v1_gateway_proto_msgTypes = make([]protoimpl.MessageInfo, 23)
 var file_innkeeper_billing_v1_gateway_proto_goTypes = []any{
 	(DisputeState)(0),                 // 0: innkeeper.billing.v1.DisputeState
 	(*ReadGatewayRequest)(nil),        // 1: innkeeper.billing.v1.ReadGatewayRequest
 	(*Gateway)(nil),                   // 2: innkeeper.billing.v1.Gateway
 	(*ReadGatewayResponse)(nil),       // 3: innkeeper.billing.v1.ReadGatewayResponse
-	(*GatewayRight)(nil),              // 4: innkeeper.billing.v1.GatewayRight
-	(*OddPayment)(nil),                // 5: innkeeper.billing.v1.OddPayment
-	(*ConnectGatewayRequest)(nil),     // 6: innkeeper.billing.v1.ConnectGatewayRequest
-	(*ConnectGatewayResponse)(nil),    // 7: innkeeper.billing.v1.ConnectGatewayResponse
-	(*CheckGatewayRequest)(nil),       // 8: innkeeper.billing.v1.CheckGatewayRequest
-	(*CheckGatewayResponse)(nil),      // 9: innkeeper.billing.v1.CheckGatewayResponse
-	(*AskGatewayRequest)(nil),         // 10: innkeeper.billing.v1.AskGatewayRequest
-	(*AskGatewayResponse)(nil),        // 11: innkeeper.billing.v1.AskGatewayResponse
-	(*SetTrialCustomerRequest)(nil),   // 12: innkeeper.billing.v1.SetTrialCustomerRequest
-	(*SetTrialCustomerResponse)(nil),  // 13: innkeeper.billing.v1.SetTrialCustomerResponse
-	(*ReadGatewayMoneyRequest)(nil),   // 14: innkeeper.billing.v1.ReadGatewayMoneyRequest
-	(*GatewayBalance)(nil),            // 15: innkeeper.billing.v1.GatewayBalance
-	(*GatewayPayout)(nil),             // 16: innkeeper.billing.v1.GatewayPayout
-	(*GatewayDispute)(nil),            // 17: innkeeper.billing.v1.GatewayDispute
-	(*ReadGatewayMoneyResponse)(nil),  // 18: innkeeper.billing.v1.ReadGatewayMoneyResponse
-	(*DisconnectGatewayRequest)(nil),  // 19: innkeeper.billing.v1.DisconnectGatewayRequest
-	(*DisconnectGatewayResponse)(nil), // 20: innkeeper.billing.v1.DisconnectGatewayResponse
-	(*timestamppb.Timestamp)(nil),     // 21: google.protobuf.Timestamp
-	(*v1.Money)(nil),                  // 22: innkeeper.sales.v1.Money
+	(*MissingReport)(nil),             // 4: innkeeper.billing.v1.MissingReport
+	(*GatewayRight)(nil),              // 5: innkeeper.billing.v1.GatewayRight
+	(*OddPayment)(nil),                // 6: innkeeper.billing.v1.OddPayment
+	(*ConnectGatewayRequest)(nil),     // 7: innkeeper.billing.v1.ConnectGatewayRequest
+	(*ConnectGatewayResponse)(nil),    // 8: innkeeper.billing.v1.ConnectGatewayResponse
+	(*CheckGatewayRequest)(nil),       // 9: innkeeper.billing.v1.CheckGatewayRequest
+	(*CheckGatewayResponse)(nil),      // 10: innkeeper.billing.v1.CheckGatewayResponse
+	(*AskGatewayRequest)(nil),         // 11: innkeeper.billing.v1.AskGatewayRequest
+	(*AskGatewayResponse)(nil),        // 12: innkeeper.billing.v1.AskGatewayResponse
+	(*SetTrialCustomerRequest)(nil),   // 13: innkeeper.billing.v1.SetTrialCustomerRequest
+	(*SetTrialCustomerResponse)(nil),  // 14: innkeeper.billing.v1.SetTrialCustomerResponse
+	(*ReadGatewayMoneyRequest)(nil),   // 15: innkeeper.billing.v1.ReadGatewayMoneyRequest
+	(*GatewayBalance)(nil),            // 16: innkeeper.billing.v1.GatewayBalance
+	(*GatewayPayout)(nil),             // 17: innkeeper.billing.v1.GatewayPayout
+	(*GatewayDispute)(nil),            // 18: innkeeper.billing.v1.GatewayDispute
+	(*ReadGatewayMoneyResponse)(nil),  // 19: innkeeper.billing.v1.ReadGatewayMoneyResponse
+	(*SetUsTaxesRequest)(nil),         // 20: innkeeper.billing.v1.SetUsTaxesRequest
+	(*SetUsTaxesResponse)(nil),        // 21: innkeeper.billing.v1.SetUsTaxesResponse
+	(*DisconnectGatewayRequest)(nil),  // 22: innkeeper.billing.v1.DisconnectGatewayRequest
+	(*DisconnectGatewayResponse)(nil), // 23: innkeeper.billing.v1.DisconnectGatewayResponse
+	(*timestamppb.Timestamp)(nil),     // 24: google.protobuf.Timestamp
+	(*v1.Money)(nil),                  // 25: innkeeper.sales.v1.Money
 }
 var file_innkeeper_billing_v1_gateway_proto_depIdxs = []int32{
-	21, // 0: innkeeper.billing.v1.Gateway.connected_at:type_name -> google.protobuf.Timestamp
-	21, // 1: innkeeper.billing.v1.Gateway.checked_at:type_name -> google.protobuf.Timestamp
-	21, // 2: innkeeper.billing.v1.Gateway.problem_since:type_name -> google.protobuf.Timestamp
+	24, // 0: innkeeper.billing.v1.Gateway.connected_at:type_name -> google.protobuf.Timestamp
+	24, // 1: innkeeper.billing.v1.Gateway.checked_at:type_name -> google.protobuf.Timestamp
+	24, // 2: innkeeper.billing.v1.Gateway.problem_since:type_name -> google.protobuf.Timestamp
 	2,  // 3: innkeeper.billing.v1.ReadGatewayResponse.gateway:type_name -> innkeeper.billing.v1.Gateway
-	4,  // 4: innkeeper.billing.v1.ReadGatewayResponse.rights:type_name -> innkeeper.billing.v1.GatewayRight
-	5,  // 5: innkeeper.billing.v1.ReadGatewayResponse.odd:type_name -> innkeeper.billing.v1.OddPayment
-	22, // 6: innkeeper.billing.v1.OddPayment.amount:type_name -> innkeeper.sales.v1.Money
-	21, // 7: innkeeper.billing.v1.OddPayment.at:type_name -> google.protobuf.Timestamp
-	2,  // 8: innkeeper.billing.v1.ConnectGatewayResponse.gateway:type_name -> innkeeper.billing.v1.Gateway
-	2,  // 9: innkeeper.billing.v1.CheckGatewayResponse.gateway:type_name -> innkeeper.billing.v1.Gateway
-	22, // 10: innkeeper.billing.v1.GatewayBalance.has:type_name -> innkeeper.sales.v1.Money
-	22, // 11: innkeeper.billing.v1.GatewayBalance.books:type_name -> innkeeper.sales.v1.Money
-	22, // 12: innkeeper.billing.v1.GatewayPayout.amount:type_name -> innkeeper.sales.v1.Money
-	21, // 13: innkeeper.billing.v1.GatewayPayout.arrives_on:type_name -> google.protobuf.Timestamp
-	22, // 14: innkeeper.billing.v1.GatewayPayout.payments:type_name -> innkeeper.sales.v1.Money
-	22, // 15: innkeeper.billing.v1.GatewayPayout.refunds:type_name -> innkeeper.sales.v1.Money
-	22, // 16: innkeeper.billing.v1.GatewayPayout.disputes:type_name -> innkeeper.sales.v1.Money
-	22, // 17: innkeeper.billing.v1.GatewayPayout.fees:type_name -> innkeeper.sales.v1.Money
-	22, // 18: innkeeper.billing.v1.GatewayPayout.elsewhere:type_name -> innkeeper.sales.v1.Money
-	22, // 19: innkeeper.billing.v1.GatewayDispute.amount:type_name -> innkeeper.sales.v1.Money
-	0,  // 20: innkeeper.billing.v1.GatewayDispute.state:type_name -> innkeeper.billing.v1.DisputeState
-	21, // 21: innkeeper.billing.v1.GatewayDispute.answer_by:type_name -> google.protobuf.Timestamp
-	21, // 22: innkeeper.billing.v1.GatewayDispute.opened_at:type_name -> google.protobuf.Timestamp
-	15, // 23: innkeeper.billing.v1.ReadGatewayMoneyResponse.balances:type_name -> innkeeper.billing.v1.GatewayBalance
-	21, // 24: innkeeper.billing.v1.ReadGatewayMoneyResponse.asked_at:type_name -> google.protobuf.Timestamp
-	16, // 25: innkeeper.billing.v1.ReadGatewayMoneyResponse.payouts:type_name -> innkeeper.billing.v1.GatewayPayout
-	17, // 26: innkeeper.billing.v1.ReadGatewayMoneyResponse.disputes:type_name -> innkeeper.billing.v1.GatewayDispute
-	1,  // 27: innkeeper.billing.v1.GatewayService.ReadGateway:input_type -> innkeeper.billing.v1.ReadGatewayRequest
-	6,  // 28: innkeeper.billing.v1.GatewayService.ConnectGateway:input_type -> innkeeper.billing.v1.ConnectGatewayRequest
-	8,  // 29: innkeeper.billing.v1.GatewayService.CheckGateway:input_type -> innkeeper.billing.v1.CheckGatewayRequest
-	10, // 30: innkeeper.billing.v1.GatewayService.AskGateway:input_type -> innkeeper.billing.v1.AskGatewayRequest
-	12, // 31: innkeeper.billing.v1.GatewayService.SetTrialCustomer:input_type -> innkeeper.billing.v1.SetTrialCustomerRequest
-	14, // 32: innkeeper.billing.v1.GatewayService.ReadGatewayMoney:input_type -> innkeeper.billing.v1.ReadGatewayMoneyRequest
-	19, // 33: innkeeper.billing.v1.GatewayService.DisconnectGateway:input_type -> innkeeper.billing.v1.DisconnectGatewayRequest
-	3,  // 34: innkeeper.billing.v1.GatewayService.ReadGateway:output_type -> innkeeper.billing.v1.ReadGatewayResponse
-	7,  // 35: innkeeper.billing.v1.GatewayService.ConnectGateway:output_type -> innkeeper.billing.v1.ConnectGatewayResponse
-	9,  // 36: innkeeper.billing.v1.GatewayService.CheckGateway:output_type -> innkeeper.billing.v1.CheckGatewayResponse
-	11, // 37: innkeeper.billing.v1.GatewayService.AskGateway:output_type -> innkeeper.billing.v1.AskGatewayResponse
-	13, // 38: innkeeper.billing.v1.GatewayService.SetTrialCustomer:output_type -> innkeeper.billing.v1.SetTrialCustomerResponse
-	18, // 39: innkeeper.billing.v1.GatewayService.ReadGatewayMoney:output_type -> innkeeper.billing.v1.ReadGatewayMoneyResponse
-	20, // 40: innkeeper.billing.v1.GatewayService.DisconnectGateway:output_type -> innkeeper.billing.v1.DisconnectGatewayResponse
-	34, // [34:41] is the sub-list for method output_type
-	27, // [27:34] is the sub-list for method input_type
-	27, // [27:27] is the sub-list for extension type_name
-	27, // [27:27] is the sub-list for extension extendee
-	0,  // [0:27] is the sub-list for field type_name
+	5,  // 4: innkeeper.billing.v1.ReadGatewayResponse.rights:type_name -> innkeeper.billing.v1.GatewayRight
+	6,  // 5: innkeeper.billing.v1.ReadGatewayResponse.odd:type_name -> innkeeper.billing.v1.OddPayment
+	4,  // 6: innkeeper.billing.v1.ReadGatewayResponse.missing_reports:type_name -> innkeeper.billing.v1.MissingReport
+	25, // 7: innkeeper.billing.v1.OddPayment.amount:type_name -> innkeeper.sales.v1.Money
+	24, // 8: innkeeper.billing.v1.OddPayment.at:type_name -> google.protobuf.Timestamp
+	2,  // 9: innkeeper.billing.v1.ConnectGatewayResponse.gateway:type_name -> innkeeper.billing.v1.Gateway
+	2,  // 10: innkeeper.billing.v1.CheckGatewayResponse.gateway:type_name -> innkeeper.billing.v1.Gateway
+	25, // 11: innkeeper.billing.v1.GatewayBalance.has:type_name -> innkeeper.sales.v1.Money
+	25, // 12: innkeeper.billing.v1.GatewayBalance.books:type_name -> innkeeper.sales.v1.Money
+	25, // 13: innkeeper.billing.v1.GatewayPayout.amount:type_name -> innkeeper.sales.v1.Money
+	24, // 14: innkeeper.billing.v1.GatewayPayout.arrives_on:type_name -> google.protobuf.Timestamp
+	25, // 15: innkeeper.billing.v1.GatewayPayout.payments:type_name -> innkeeper.sales.v1.Money
+	25, // 16: innkeeper.billing.v1.GatewayPayout.refunds:type_name -> innkeeper.sales.v1.Money
+	25, // 17: innkeeper.billing.v1.GatewayPayout.disputes:type_name -> innkeeper.sales.v1.Money
+	25, // 18: innkeeper.billing.v1.GatewayPayout.fees:type_name -> innkeeper.sales.v1.Money
+	25, // 19: innkeeper.billing.v1.GatewayPayout.elsewhere:type_name -> innkeeper.sales.v1.Money
+	25, // 20: innkeeper.billing.v1.GatewayDispute.amount:type_name -> innkeeper.sales.v1.Money
+	0,  // 21: innkeeper.billing.v1.GatewayDispute.state:type_name -> innkeeper.billing.v1.DisputeState
+	24, // 22: innkeeper.billing.v1.GatewayDispute.answer_by:type_name -> google.protobuf.Timestamp
+	24, // 23: innkeeper.billing.v1.GatewayDispute.opened_at:type_name -> google.protobuf.Timestamp
+	16, // 24: innkeeper.billing.v1.ReadGatewayMoneyResponse.balances:type_name -> innkeeper.billing.v1.GatewayBalance
+	24, // 25: innkeeper.billing.v1.ReadGatewayMoneyResponse.asked_at:type_name -> google.protobuf.Timestamp
+	17, // 26: innkeeper.billing.v1.ReadGatewayMoneyResponse.payouts:type_name -> innkeeper.billing.v1.GatewayPayout
+	18, // 27: innkeeper.billing.v1.ReadGatewayMoneyResponse.disputes:type_name -> innkeeper.billing.v1.GatewayDispute
+	1,  // 28: innkeeper.billing.v1.GatewayService.ReadGateway:input_type -> innkeeper.billing.v1.ReadGatewayRequest
+	7,  // 29: innkeeper.billing.v1.GatewayService.ConnectGateway:input_type -> innkeeper.billing.v1.ConnectGatewayRequest
+	9,  // 30: innkeeper.billing.v1.GatewayService.CheckGateway:input_type -> innkeeper.billing.v1.CheckGatewayRequest
+	11, // 31: innkeeper.billing.v1.GatewayService.AskGateway:input_type -> innkeeper.billing.v1.AskGatewayRequest
+	13, // 32: innkeeper.billing.v1.GatewayService.SetTrialCustomer:input_type -> innkeeper.billing.v1.SetTrialCustomerRequest
+	15, // 33: innkeeper.billing.v1.GatewayService.ReadGatewayMoney:input_type -> innkeeper.billing.v1.ReadGatewayMoneyRequest
+	20, // 34: innkeeper.billing.v1.GatewayService.SetUsTaxes:input_type -> innkeeper.billing.v1.SetUsTaxesRequest
+	22, // 35: innkeeper.billing.v1.GatewayService.DisconnectGateway:input_type -> innkeeper.billing.v1.DisconnectGatewayRequest
+	3,  // 36: innkeeper.billing.v1.GatewayService.ReadGateway:output_type -> innkeeper.billing.v1.ReadGatewayResponse
+	8,  // 37: innkeeper.billing.v1.GatewayService.ConnectGateway:output_type -> innkeeper.billing.v1.ConnectGatewayResponse
+	10, // 38: innkeeper.billing.v1.GatewayService.CheckGateway:output_type -> innkeeper.billing.v1.CheckGatewayResponse
+	12, // 39: innkeeper.billing.v1.GatewayService.AskGateway:output_type -> innkeeper.billing.v1.AskGatewayResponse
+	14, // 40: innkeeper.billing.v1.GatewayService.SetTrialCustomer:output_type -> innkeeper.billing.v1.SetTrialCustomerResponse
+	19, // 41: innkeeper.billing.v1.GatewayService.ReadGatewayMoney:output_type -> innkeeper.billing.v1.ReadGatewayMoneyResponse
+	21, // 42: innkeeper.billing.v1.GatewayService.SetUsTaxes:output_type -> innkeeper.billing.v1.SetUsTaxesResponse
+	23, // 43: innkeeper.billing.v1.GatewayService.DisconnectGateway:output_type -> innkeeper.billing.v1.DisconnectGatewayResponse
+	36, // [36:44] is the sub-list for method output_type
+	28, // [28:36] is the sub-list for method input_type
+	28, // [28:28] is the sub-list for extension type_name
+	28, // [28:28] is the sub-list for extension extendee
+	0,  // [0:28] is the sub-list for field type_name
 }
 
 func init() { file_innkeeper_billing_v1_gateway_proto_init() }
@@ -1592,7 +1790,7 @@ func file_innkeeper_billing_v1_gateway_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_innkeeper_billing_v1_gateway_proto_rawDesc), len(file_innkeeper_billing_v1_gateway_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   20,
+			NumMessages:   23,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

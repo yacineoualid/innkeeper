@@ -23,6 +23,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/sales/period"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
+	"github.com/yacineoualid/innkeeper/internal/tax"
 )
 
 var (
@@ -79,7 +80,7 @@ func (s *Service) choice(ctx context.Context, q *db.Queries, h having, r db.Livi
 	if err != nil {
 		return nil, err
 	}
-	out := &billingv1.Choice{Price: sales.PriceMessage(to.price), ProductName: to.product.Name, ProductDescription: to.product.Description, Pays: units(pays.Gross.Units(), pays.Gross.Currency()), AtOnce: atOnce}
+	out := &billingv1.Choice{Price: sales.PriceMessage(to.price), ProductName: to.product.Name, ProductDescription: to.product.Description, Pays: units(pays.Gross.Units(), pays.Gross.Currency()), AtOnce: atOnce, PlusTax: h.deal.Tax(to.product.ByHand).Kind == tax.Asked}
 	from := h.today
 	if !atOnce {
 		last, _, err := h.last(r)
@@ -111,7 +112,7 @@ func (s *Service) choice(ctx context.Context, q *db.Queries, h having, r db.Livi
 		lines = append(lines, i.line)
 	}
 	if len(lines) > 0 {
-		t, err := Sum(to.price.Currency, lines, h.deal.Tax)
+		t, err := Sum(to.price.Currency, lines, taxes{decide: h.deal.Tax})
 		if err != nil {
 			return nil, err
 		}
@@ -166,7 +167,7 @@ func canChange(r db.LivingSubscriptionsRow) error {
 // ListChoices implements the ChangeService.
 func (s *Service) ListChoices(ctx context.Context, req *billingv1.ListChoicesRequest) (*billingv1.ListChoicesResponse, error) {
 	out := &billingv1.ListChoicesResponse{}
-	err := s.change(ctx, req.GetCustomerId(), req.GetSubscriptionId(), func(_ pgx.Tx, q *db.Queries, h having, r db.LivingSubscriptionsRow) error {
+	err := s.change(ctx, req.GetCustomerId(), req.GetSubscriptionId(), func(ctx context.Context, _ pgx.Tx, q *db.Queries, h having, r db.LivingSubscriptionsRow) error {
 		out.Choices = nil
 		if err := canChange(r); err != nil {
 			return err
@@ -208,7 +209,7 @@ func (s *Service) ChangeSubscription(ctx context.Context, req *billingv1.ChangeS
 		return nil, form.Invalid("only the staff can have it begin at once")
 	}
 	out := &billingv1.ChangeSubscriptionResponse{}
-	err = s.change(ctx, req.GetCustomerId(), req.GetSubscriptionId(), func(tx pgx.Tx, q *db.Queries, h having, r db.LivingSubscriptionsRow) error {
+	err = s.change(ctx, req.GetCustomerId(), req.GetSubscriptionId(), func(ctx context.Context, tx pgx.Tx, q *db.Queries, h having, r db.LivingSubscriptionsRow) error {
 		out.InvoiceId, out.InvoiceNumber = "", ""
 		if err := canChange(r); err != nil {
 			return err

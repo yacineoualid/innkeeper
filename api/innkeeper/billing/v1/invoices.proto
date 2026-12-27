@@ -119,6 +119,19 @@ message InvoiceTax {
   innkeeper.sales.v1.Tax tax = 1;
   innkeeper.sales.v1.Money net = 2;
   innkeeper.sales.v1.Money amount = 3;
+  // What it is made of, for SALE_KIND_ASKED. The tax has no rate of its own then.
+  repeated PlaceTax places = 4;
+}
+
+// PlaceTax is the tax of a state, a county or a city in the USA.
+message PlaceTax {
+  // Such as "Texas".
+  string place = 1;
+  // In percent, with as many digits as it needs, such as "6.875".
+  string rate = 2;
+  // How much of the net is taxed: some states let a part of it off.
+  innkeeper.sales.v1.Money on = 3;
+  innkeeper.sales.v1.Money amount = 4;
 }
 
 // Party is who sells or who buys, as a bill has it. It stays as it was then.

@@ -43,6 +43,11 @@ service GatewayService {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "sales.read";
   }
+  // SetUsTaxes says whether the service says what the tax is for buyers in the USA. It costs
+  // money there. FailedPrecondition if it is not set up for that.
+  rpc SetUsTaxes(SetUsTaxesRequest) returns (SetUsTaxesResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+  }
   // DisconnectGateway forgets the key. What was paid stays in the books, and nobody can pay
   // with it any more.
   rpc DisconnectGateway(DisconnectGatewayRequest) returns (DisconnectGatewayResponse) {
@@ -77,6 +82,10 @@ message Gateway {
   // Ways to pay that the service does not show on the page for paying, each with why, such as
   // "Apple Pay: ...".
   repeated string not_shown = 14;
+  // It says what the tax is for buyers in the USA, and the host is registered there in these
+  // states, such as "TX".
+  bool says_us_taxes = 15;
+  repeated string us_states = 16;
 }
 
 message ReadGatewayResponse {
@@ -86,6 +95,17 @@ message ReadGatewayResponse {
   repeated GatewayRight rights = 2;
   // Payments that Innkeeper did not book, as they are not what was asked for: the last 50.
   repeated OddPayment odd = 3;
+  // Bills and credit notes that are missing in the service's tax reports.
+  repeated MissingReport missing_reports = 4;
+}
+
+// MissingReport is a bill or a credit note that the service does not take for its tax reports.
+message MissingReport {
+  string invoice_id = 1;
+  string invoice_number = 2;
+  // Empty if the customer is gone.
+  string customer_id = 3;
+  string problem = 4;
 }
 
 // GatewayRight is one that the key needs.
@@ -212,6 +232,12 @@ message ReadGatewayMoneyResponse {
   repeated GatewayPayout payouts = 4;
   repeated GatewayDispute disputes = 5;
 }
+
+message SetUsTaxesRequest {
+  bool on = 1;
+}
+
+message SetUsTaxesResponse {}
 
 message DisconnectGatewayRequest {}
 

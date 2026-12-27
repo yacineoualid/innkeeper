@@ -30,7 +30,7 @@ For a host in the EU:
 | A consumer in another EU country | The tax of your country; with the One-Stop-Shop, that of theirs |
 | A firm in another EU country with a good VAT number | No tax: it pays it itself, and the invoice says *Reverse charge* |
 | The same firm without one | As a consumer |
-| A firm outside the EU | No tax |
+| A firm outside the EU | No tax. For the USA, see [below](#buyers-in-the-usa) |
 | A consumer outside the EU | No tax, but where you are registered. In the UK, you should be from the first sale on; Switzerland and Norway have limits |
 
 Hosting and all that a program does is an *electronic service*, which is taxed where consumers live. **Work by people**, such as moving a site by hand, is taxed where you are. For a product of the kind *something else*, the box **People do this, and not a program** says which it is.
@@ -62,6 +62,28 @@ What a customer has shows what they pay with their own tax: *€4.20 a month, wi
 
 Consumers in the EU and in the UK have to be shown prices with the tax in them.
 
+## Buyers in the USA
+
+There, each state decides whether hosting is taxed, and counties and cities add their part. Whether you have to charge it depends on where you are registered, which you have to be once you sell enough in a state. **Whether that is so for you is a question for a tax adviser.**
+
+If your account at Stripe is [connected](cards.md), Stripe can say what the tax is:
+
+1. **At Stripe**, under [Tax](https://dashboard.stripe.com/tax/registrations), enter the address of your firm, and the states in which you are registered. Stripe tells you when your sales in a state come near its limit.
+2. **Give the key the two rights** for it: *Tax Calculations, Transactions* (Write), and *Tax Settings, Registrations* (Read).
+3. **In Innkeeper**, under *Sales → Taxes → Buyers in the USA*, choose *Have Stripe say the taxes*.
+
+From then on, Innkeeper asks Stripe for each bill to a buyer in the USA, and tells it of the bill and of each credit note afterwards. So the reports there are complete, whichever way your customers pay. Stripe [takes about half a dollar](https://stripe.com/tax/pricing) for each bill in a state where you are registered.
+
+- **The tax comes on top** of the price, as is usual there. Wherever a price is shown, it says *plus sales tax*. The bill names each place with its rate. Some states let a part of hosting off, so the bill also says on how much of it the tax is.
+- **If Stripe does not answer, there is no bill yet.** A bill does not change once it is written, so a wrong tax could not be mended. Innkeeper tries again by itself each hour with those that come by themselves, and you get an email if it does not work.
+- **Stripe finds the place by the ZIP code.** If it does not know the address, the bill waits until the billing details are right.
+- **A firm that sells your hosting on**, or a charity, pays no sales tax if it sends you a certificate. Enter its number in the billing details, and **accept it by hand** with where the certificate is.
+- **Such bills have no data for programs**: the European format knows none of these taxes.
+- **Work by people** is taxed at your place if you are in the EU or the UK and the buyer is a consumer. Otherwise Stripe says what it is, which is mostly nothing.
+- **A paper that Stripe does not take** for its reports is in a list on the same page. That happens rarely, such as after 90 days without your server. The bill itself is right.
+
+Without Stripe, enter the rate of your state under [Rates](#rates), for the buyers there.
+
 ## Try a sale
 
 Enter who buys and an amount, and Innkeeper says what they pay, how much of it is tax, whose tax it is, and what you should look into. Nothing is sold by it.
@@ -73,7 +95,7 @@ Enter who buys and an amount, and Innkeeper says what they pay, how much of it i
 **Your own rates** go before those. You need them
 
 - if a rate changes, and no release has it yet. Enter it with the day from which it holds;
-- for countries that Innkeeper does not know, such as Australia, or for the states of the USA where you have to collect. Whether hosting is taxed there differs from state to state, and changes;
+- for countries that Innkeeper does not know, such as Australia, or for the states of the USA where you have to collect, if [Stripe does not say it](#buyers-in-the-usa). Whether hosting is taxed there differs from state to state, and changes;
 - if you use the EU's scheme for small enterprises in another country, with a number that ends in EX: enter 0% for that country.
 
 To correct a rate, remove it and enter another. The [audit log](staff-and-roles.md) has both.

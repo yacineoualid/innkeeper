@@ -26,6 +26,7 @@ import { amountExample, decimalText, moneyText, parseAmount } from "../../lib/mo
 import { priceText } from "../../lib/sales.ts";
 import { can, Permission, useCurrentUser } from "../../lib/session.ts";
 import { Feature, useInstallation } from "../../lib/setup.ts";
+import { plusTax } from "../../lib/taxes.ts";
 import { ChangeForm } from "./ChangeIt.tsx";
 import { EndIt, goesOn, nameOf } from "./EndIt.tsx";
 import { StaffEndIt } from "./StaffEndIt.tsx";
@@ -69,7 +70,8 @@ export function CustomerProducts({ customer }: { customer: Customer }) {
         {renewals?.automatic && renewals.coming[0]?.billOn && renewals.coming[0].gross && (
           <p className="text-sm">
             The next bill comes on {formatDate(renewals.coming[0].billOn)}:{" "}
-            <strong>{moneyText(renewals.coming[0].gross)}</strong> with tax.
+            <strong>{moneyText(renewals.coming[0].gross)}</strong>
+            {plusTax(renewals.coming[0].plusTax) || " with tax"}.
           </p>
         )}
         {now.length > 0 && (

@@ -192,7 +192,7 @@ func (s *Service) renew(ctx context.Context, customer uuid.UUID) (id uuid.UUID, 
 	if err != nil {
 		return id, "", err
 	}
-	err = s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
+	err = s.asking(ctx, func(ctx context.Context, tx pgx.Tx, q *db.Queries) error {
 		id, number = uuid.Nil, ""
 		org, err := lock(ctx, q, customer)
 		if err != nil {
@@ -251,7 +251,7 @@ func (s *Service) bill(ctx context.Context, tx pgx.Tx, q *db.Queries, h having, 
 	if h.deal.Buyer == nil {
 		return id, "", errNoBuyer
 	}
-	t, err := Sum(lines[0].Price.Currency(), lines, h.deal.Tax)
+	t, err := Sum(lines[0].Price.Currency(), lines, taxesOf(ctx, h.deal))
 	if err != nil {
 		return id, "", err
 	}
@@ -653,11 +653,11 @@ func (s *Service) coming(ctx context.Context, q *db.Queries, subs []db.LivingSub
 			}
 			m.Lines = append(m.Lines, l)
 		}
-		t, err := Sum(lines[0].Price.Currency(), lines, deal.Tax)
+		t, err := Sum(lines[0].Price.Currency(), lines, taxes{decide: deal.Tax})
 		if err != nil {
 			return err
 		}
-		m.Gross = units(t.Gross.Units(), t.Gross.Currency())
+		m.Gross, m.PlusTax = units(t.Gross.Units(), t.Gross.Currency()), t.PlusTax
 		out.Coming = append(out.Coming, m)
 	}
 	return nil

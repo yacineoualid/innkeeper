@@ -307,3 +307,34 @@ ORDER BY p.arrives_on;
 -- name: BankEntryIsPayout :execrows
 -- Who sent it is forgotten, as with all that is no customer's.
 UPDATE bank_entries SET state = 'other', payer = '', payer_account = '', reference = '', text = '', payout_service = @service_id::uuid, payout_id = @payout_id::text WHERE id = @id AND state = 'open';
+
+-- name: UsTaxService :one
+-- Who says the taxes for buyers in the USA.
+SELECT id, real, trial_customer_id FROM payment_services WHERE seller_id = @seller_id AND disconnected_at IS NULL AND says_us_taxes;
+
+-- name: SetUsTaxes :exec
+UPDATE payment_services SET says_us_taxes = @says, us_states = @states::text[] WHERE id = @id;
+
+-- name: ReportTax :exec
+INSERT INTO us_tax_reports (invoice_id, service_id, calculation_id, created_at) VALUES (@invoice_id, @service_id, @calculation_id::text, @now);
+
+-- name: ReportTaxBack :exec
+-- Of a credit note, if the service hears of its bill.
+INSERT INTO us_tax_reports (invoice_id, service_id, created_at)
+SELECT @invoice_id::uuid, r.service_id, @now::timestamptz FROM us_tax_reports r WHERE r.invoice_id = @corrects_id::uuid;
+
+-- name: OpenTaxReports :many
+SELECT sqlc.embed(r), i.number::text AS number, i.issued_at::timestamptz AS issued_at, i.currency, i.corrects_id FROM us_tax_reports r JOIN invoices i ON i.id = r.invoice_id
+WHERE r.service_id = @service_id AND r.told_at IS NULL AND r.problem = '' ORDER BY r.created_at, i.number LIMIT 200;
+
+-- name: GetTaxReport :one
+SELECT * FROM us_tax_reports WHERE invoice_id = @invoice_id;
+
+-- name: TaxReported :exec
+UPDATE us_tax_reports SET transaction_id = @transaction_id::text, lines = @lines, told_at = @now::timestamptz WHERE invoice_id = @invoice_id;
+
+-- name: TaxNotReported :exec
+UPDATE us_tax_reports SET problem = @problem WHERE invoice_id = @invoice_id;
+
+-- name: ListTaxReportProblems :many
+SELECT r.invoice_id, r.problem, i.number::text AS number, i.customer_id FROM us_tax_reports r JOIN invoices i ON i.id = r.invoice_id WHERE r.problem <> '' ORDER BY r.created_at DESC LIMIT 50;

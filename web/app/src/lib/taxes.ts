@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { SaleKind, type Tax, TaxCaution, TaxStatus } from "@innkeeper/api";
+import { type InvoiceTax, SaleKind, type Tax, TaxCaution, TaxStatus } from "@innkeeper/api";
 import { countries } from "./countries.ts";
 
 /** A rate in hundredths of a percent for people, such as "25.5%" (ADR-0046). */
@@ -54,9 +54,26 @@ export function taxText(tax: Tax): string {
       return "No tax: they are outside the area of your country's tax.";
     case SaleKind.EXEMPT:
       return "No tax, as you are a small enterprise.";
+    case SaleKind.ASKED:
+      return "The sales tax of their state and city in the USA comes on top. Stripe says it for each bill.";
     default:
       return "No tax.";
   }
+}
+
+/** What stands behind a price on which a tax of the USA comes. Nobody knows it before the bill is
+ * written. */
+export const plusTax = (plus: boolean | undefined) => (plus ? " plus sales tax" : "");
+
+/** Whether a tax of the USA comes on top of what is taxed so. */
+export const onTop = (tax: Tax | undefined) => tax?.kind === SaleKind.ASKED;
+
+/** The rate of a line on a bill: where several places tax it, all of them together. */
+export function lineRate(t: InvoiceTax | undefined): string {
+  if (!onTop(t?.tax)) return rateText(t?.tax?.rate ?? 0);
+  const digits = Math.max(0, ...(t?.places ?? []).map((p) => (p.rate.split(".")[1] ?? "").length));
+  const sum = (t?.places ?? []).reduce((all, p) => all + Number(p.rate), 0);
+  return `${Number(sum.toFixed(digits))}%`;
 }
 
 /** What the seller should know about a sale, or nothing. */

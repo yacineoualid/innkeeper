@@ -60,8 +60,8 @@ INSERT INTO invoice_lines (invoice_id, position, description, quantity, price, t
 VALUES (@invoice_id, @position, @description, @quantity, @price, @tax_included, @by_hand, @net, @tax_position, @period_from, @period_to, @subscription_id, @credits_line);
 
 -- name: InsertInvoiceTax :exec
-INSERT INTO invoice_taxes (invoice_id, position, kind, country, name, rate, net, tax)
-VALUES (@invoice_id, @position, @kind, @country, @name, @rate, @net, @tax);
+INSERT INTO invoice_taxes (invoice_id, position, kind, country, name, rate, net, tax, parts)
+VALUES (@invoice_id, @position, @kind, @country, @name, @rate, @net, @tax, @parts);
 
 -- name: GetInvoice :one
 SELECT * FROM invoices WHERE id = @id;
