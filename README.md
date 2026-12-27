@@ -9,7 +9,7 @@
 
 Innkeeper turns a server into a place for websites and apps, with one panel for all of it. It is meant to replace WHM, cPanel and WHMCS together: hosting first, then customers, invoices and support.
 
-> **Status: alpha.** Innkeeper runs websites, apps, DNS and mail on one server, for you and for people whom you let in. It is young, and not ready for strangers who sign up. [What that means](docs/alpha.md), and what is missing.
+> **Status: alpha.** Innkeeper runs websites, apps, DNS and mail on one server, for you and for people whom you let in. It is young, and nobody from outside has tested yet how well it keeps strangers apart. [What that means](docs/alpha.md), and what is missing.
 
 ## What it does today
 

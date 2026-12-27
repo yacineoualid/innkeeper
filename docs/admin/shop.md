@@ -2,7 +2,15 @@
 
 People order hosting for themselves, and pay for it, on pages of your panel at `/store` ([ADR-0051](../adr/0051-the-shop.md)). It is for a [commercial hosting service](products-and-prices.md), and closed until you open it.
 
-> **Not for strangers yet.** Orders with something strange about them [wait for you](#orders-that-wait-for-you), and new customers [begin small](customers.md#new-customers). But what else a shop for strangers needs is [still being built](../adr/0052-strangers.md). Until it is there, open the shop only to people whom you know.
+## Before you open it to everybody
+
+Everybody on the Internet can order then, and some of them want nothing good. Innkeeper has what it takes against that: orders with something strange about them [wait for you](#orders-that-wait-for-you), new customers [begin small](customers.md#new-customers), a bank's warning [stops a project](cards.md#if-a-bank-warns-you) at once, domains [have to be shown](customers.md#whose-domain-it-is), projects [do not reach each other](customers.md#what-projects-reach-of-each-other), and anybody can [report](reports.md) what is wrong. What it cannot do for you:
+
+- **Look every day** at the orders that wait, and at the reports. The law in the EU wants you to act on a report without delay.
+- **Enter where others reach you**, for [authorities and customers](reports.md#where-others-reach-you).
+- **Have a lawyer read** your terms, and the texts that Innkeeper brings along.
+- **Keep [backups](backups.md) elsewhere**, as always.
+- **Know that this is an [alpha](../alpha.md).** Nobody from outside has tried yet to break out of a project. Until somebody has, which is to be before `v0.3.0`, have nothing else on this server that others must not see.
 
 ## What it needs
 

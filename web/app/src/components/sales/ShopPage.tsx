@@ -157,8 +157,8 @@ function OpenOrClosed({
           <div className="flex flex-col items-start gap-2">
             {!open && (
               <p className="text-sm text-fg-muted">
-                What a shop for strangers needs is still being built. Until it is there, open it
-                only to people whom you know.
+                Everybody on the Internet can order then. Look every day at the orders that wait for
+                you, and at what people report.
               </p>
             )}
             <Button
