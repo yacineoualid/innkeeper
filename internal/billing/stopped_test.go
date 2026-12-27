@@ -338,6 +338,64 @@ func TestDebitThatFails(t *testing.T) {
 	if h.why(project) != "unpaid" || len(h.late(h.anna)[0].GetLetters()) != letters {
 		t.Errorf("the bank did not pay, and it is suspended for %q", h.why(project))
 	}
+	// Once more, and then only the money itself counts.
+	debit := func(account, meanwhile string) string {
+		t.Helper()
+		_, err := h.start(token, 1190)
+		h.ok("begin to pay again", err)
+		id := h.payment()
+		h.ok("pay with a debit again", h.stripe.Pay(id, account, true))
+		h.finish(token)
+		if h.why(project) != meanwhile {
+			t.Errorf("while the money is on its way, it is suspended for %q", h.why(project))
+		}
+		h.watch()
+		h.whole(4)
+		return id
+	}
+	h.stripe.Arrive(debit(badDebit, ""))
+	h.watch()
+	h.whole(4)
+	if h.why(project) != "unpaid" {
+		t.Fatal("after the second one it is not suspended")
+	}
+	id = debit(goodDebit, "unpaid")
+	if got := h.late(h.anna)[0]; got.GetWait() != billingv1.LateWait_LATE_WAIT_MOVING || got.GetSuspendedOn() == nil {
+		t.Errorf("while the third one is on its way: %v", got)
+	}
+	h.stripe.Arrive(id)
+	h.watch()
+	if h.why(project) != "" {
+		t.Error("the money is there, and it is still suspended")
+	}
+}
+
+// TestDebitsThatBounce has somebody pay again and again with a debit that the bank does not
+// pay: twice that lets the project go on, and never after that.
+func TestDebitsThatBounce(t *testing.T) {
+	h, project, bill := shop(t)
+	_, err := h.connect(stripetest.RealPublic, stripetest.RealKey)
+	h.ok("connect Stripe", err)
+	token := h.token(h.anna, h.read(h.anna, bill.GetId()))
+	ran := 0
+	for week := range 20 {
+		_, err := h.start(token, 1190)
+		h.ok("begin to pay", err)
+		h.ok("pay with a debit", h.stripe.Pay(h.payment(), badDebit, true))
+		h.finish(token)
+		for range 7 {
+			h.watch()
+			h.whole(1)
+			if week >= 12 && h.why(project) != "unpaid" {
+				ran++
+			}
+		}
+		h.stripe.Arrive(h.payment())
+		h.watch()
+	}
+	if ran > 0 {
+		t.Errorf("debits that bounce kept it running on %d of the last 56 days", ran)
+	}
 }
 
 func TestStaffLetItGoOn(t *testing.T) {

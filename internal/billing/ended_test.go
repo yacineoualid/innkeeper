@@ -194,6 +194,36 @@ func TestOnlyAnExtraIsNotPaid(t *testing.T) {
 	}
 }
 
+// TestNothingIsRemovedAfterARestore has Innkeeper put back from a copy, which does not know
+// what somebody has bought since.
+func TestNothingIsRemovedAfterARestore(t *testing.T) {
+	h, project, _ := shop(t)
+	h.place = true
+	h.ownedBy(h.anna, "anna@bakery.example")
+	h.removal(true, 30)
+	h.until("2027-04-15")
+	if e := h.ended()[0]; e.GetSaidOn() == nil {
+		t.Fatalf("they did not hear of it: %v", e)
+	}
+	h.ok("put it back from a copy", h.st.Tx(t.Context(), func(q *db.Queries) error { return Missed(t.Context(), q, h.now) }))
+	wrote := len(h.wrote)
+	h.until("2027-05-10") // Monday
+	if len(h.leave) != 0 || len(h.wrote) != wrote || h.ended()[0].GetRemoveOn() != nil {
+		t.Fatalf("after a restore: %v, %v, %q", h.leave, h.ended(), h.wrote[wrote:])
+	}
+	// The days begin again, and so does the letter.
+	h.removal(true, 14)
+	if e := h.ended()[0]; e.GetSaidOn() != nil || dayAt(e.GetRemoveOn()) != "2027-05-24" {
+		t.Errorf("turned on again: %v", e)
+	}
+	h.until("2027-05-18")
+	h.lastLetter("will be removed on 24 May 2027")
+	h.until("2027-05-24")
+	if !slices.Equal(h.leave, []uuid.UUID{project}) {
+		t.Errorf("to be removed: %v", h.leave)
+	}
+}
+
 func TestRemovalWaits(t *testing.T) {
 	h, project, _ := shop(t)
 	for _, n := range []uint32{6, 366} {

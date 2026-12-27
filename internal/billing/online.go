@@ -493,6 +493,12 @@ func (s *Service) after(ctx context.Context, tx pgx.Tx, q *db.Queries, org db.Or
 			return err
 		}
 	}
+	bounced := a.State == string(pay.Moving) && set.State != string(pay.Moving) && set.State != string(pay.Paid)
+	if bounced && a.Real {
+		if err := q.DebitBounced(ctx, a.InvoiceID); err != nil {
+			return err
+		}
+	}
 	if a.WayID != nil && (a.TakenAt == nil || a.State == string(pay.Moving) && set.State == string(pay.Open)) {
 		return s.took(ctx, tx, q, a, set, now)
 	}

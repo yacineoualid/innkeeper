@@ -56,7 +56,7 @@ You get an email about it, once a week at most. If customers cannot pay you by t
 ### It goes on with the payment
 
 - **In the same moment** in which the payment is in the books: by card, that is within a second, at night too. The customer gets an email.
-- **While a direct debit is on its way**, it runs. If the bank does not pay in the end, it is suspended again on the next day on which that can be, without new letters.
+- **While a direct debit is on its way**, it runs. If the bank does not pay in the end, it is suspended again on the next day on which that can be, without new letters. After the second debit for a bill that the bank did not pay, it goes on only once the money is there.
 - **To let it go on without money**, choose **Give more time…** for the bill. If you leave the customer out, all of theirs goes on.
 - **If you suspended the project for something else, too**, such as spam, it stays suspended for that.
 
@@ -95,4 +95,6 @@ If a card ends before the day on which a bill is due, the email with the bill sa
 
 ## After a restore
 
-A [backup](recovery.md) does not know who has paid since. So a restore turns the letters off, and nothing more is suspended. Enter what was paid, and turn them on again.
+A [backup](recovery.md) does not know who has paid since. So a restore turns the letters off, and nothing more is suspended, ended or [removed](renewals.md#removing-projects-whose-product-has-ended). Enter what was paid, and turn them on again.
+
+The threats and what is done about them are in the [threat note](../security/threat-note-late-bills.md).

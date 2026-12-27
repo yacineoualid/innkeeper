@@ -33,16 +33,16 @@ UPDATE billing_settings SET old_books_told_on = @today::date WHERE seller_id = @
 UPDATE billing_settings SET week_told_on = @today::date WHERE seller_id = @seller_id;
 
 -- name: HoldLetters :exec
--- Nobody is written to about late bills any more: after a backup, nobody knows which of them
--- were paid since.
-UPDATE billing_settings SET late_from = NULL WHERE late_from IS NOT NULL;
+-- Nobody is written to about late bills any more, and no project is removed: after a backup,
+-- nobody knows which bills were paid since, and which projects have a product again.
+UPDATE billing_settings SET late_from = NULL, remove_from = NULL WHERE late_from IS NOT NULL OR remove_from IS NOT NULL;
 
 -- name: LateBills :many
 -- Bills that should have been paid before a day, of all customers or of one. What
 -- a bank took back for good counts from the time at which that was known, and is from 1970 if
 -- there is no such thing.
 SELECT i.id, i.customer_id::uuid AS customer_id, o.name AS customer_name, i.number::text AS number, i.currency, i.due_on::date AS due_on, i.gross, x.owed,
-    l.first_on, l.second_on, l.last_on, l.told_on, l.suspend_on, l.said_on, l.suspended_on, l.end_said_on, l.ended_on, l.more_until, coalesce(l.more_why, '')::text AS more_why, l.gave_up_at,
+    l.first_on, l.second_on, l.last_on, l.told_on, l.suspend_on, l.said_on, l.suspended_on, l.end_said_on, l.ended_on, l.more_until, coalesce(l.more_why, '')::text AS more_why, l.gave_up_at, coalesce(l.bounced, 0)::integer AS bounced,
     (f.customer_id IS NOT NULL)::boolean AS left_out,
     EXISTS (SELECT 1 FROM payment_attempts a WHERE a.invoice_id = i.id AND a.state = 'moving' AND a.real)::boolean AS moving,
     EXISTS (SELECT 1 FROM gateway_disputes d JOIN payment_attempts a ON a.id = d.attempt_id
@@ -158,12 +158,17 @@ UPDATE late_bills SET suspended_on = NULL, end_said_on = NULL WHERE invoice_id I
     SELECT l.invoice_id FROM late_bills l JOIN invoices i ON i.id = l.invoice_id
     WHERE l.suspended_on IS NOT NULL AND (
         coalesce((SELECT sum(e.amount) FROM ledger_entries e WHERE e.invoice_id = i.id), 0) <= 0
-        OR EXISTS (SELECT 1 FROM payment_attempts a WHERE a.invoice_id = i.id AND a.state = 'moving' AND a.real)
+        OR EXISTS (SELECT 1 FROM payment_attempts a WHERE a.invoice_id = i.id AND a.state = 'moving' AND a.real AND l.bounced < @most_bounced::integer)
         OR l.more_until >= @today::date
         OR i.customer_id IS NULL
         OR EXISTS (SELECT 1 FROM left_out f WHERE f.customer_id = i.customer_id))
     ORDER BY l.invoice_id FOR UPDATE OF l SKIP LOCKED
 ) RETURNING invoice_id;
+
+-- name: DebitBounced :exec
+-- A debit for a bill was on its way, and the bank did not pay it.
+INSERT INTO late_bills (invoice_id, bounced) VALUES (@invoice_id, 1)
+ON CONFLICT (invoice_id) DO UPDATE SET bounced = late_bills.bounced + 1;
 
 -- name: PaidProjects :many
 -- Projects that are suspended for a bill, though no bill keeps them so any more: those of

@@ -57,6 +57,9 @@ const (
 	mostMoreTime    = 366
 	mostLate        = 500
 	maxLateNote     = 300
+	// mostBounced is after how many debits that the bank did not pay a bill waits for the money:
+	// what is on its way then lets nothing go on any more.
+	mostBounced = 2
 )
 
 var (
@@ -141,7 +144,8 @@ func (s *Service) lateBills(ctx context.Context, q *db.Queries, seller db.Seller
 		switch {
 		case r.LeftOut:
 			l.wait = billingv1.LateWait_LATE_WAIT_LEFT_OUT
-		case r.Moving:
+		// Whoever is suspended is not written to meanwhile, whichever debit it is.
+		case r.Moving && (r.Bounced < mostBounced || r.SuspendedOn != nil):
 			l.wait = billingv1.LateWait_LATE_WAIT_MOVING
 		case r.Disputed:
 			l.wait = billingv1.LateWait_LATE_WAIT_DISPUTED
@@ -323,6 +327,9 @@ func (s *Service) writeLate(ctx context.Context, customer, invoice uuid.UUID, by
 		}
 		today := dayOf(set, seller, now)
 		if why := waits[l.wait]; why != nil {
+			if by == nil {
+				return errNotLate // since the list was read, such as by the bill before it
+			}
 			return why
 		}
 		if l.ToldOn != nil && !l.ToldOn.Before(today) && l.Problem == "" {

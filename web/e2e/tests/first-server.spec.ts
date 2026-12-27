@@ -208,6 +208,13 @@ const customers = [
 const first = { project: "annasfirst", site: "first", domain: "first.innkeeper.test" };
 // The project that the first customer makes with the hosting that they bought (ADR-0045).
 const bought = "annasbought";
+// A customer who does not pay for the hosting that they bought (ADR-0050).
+const debtor = {
+  name: "Dannys Debts",
+  owner: { name: "Danny", email: "danny@debts.example" },
+  bills: "bills@debts.example",
+  project: "dannysdebts",
+};
 const guest = { name: "Gus", email: "gus@example.com" };
 const lookReason = "You asked why your site is slow";
 
@@ -3874,6 +3881,14 @@ test("downloads parts of the backup", async () => {
     expect(volume.body.includes("base/1/PG_VERSION")).toBe(true);
   }
 
+  if (mail.password) {
+    // The messages come as they are, each in a file of its own.
+    const messages = await download(`the mailbox ${mail.box}@${moved.domain}`);
+    expect(messages.name).toBe(`${mail.box}@${moved.domain}.zip`);
+    expect(messages.body.subarray(0, 4).toString("latin1")).toBe("PK\x03\x04");
+    expect(messages.body.includes("cur/")).toBe(true);
+  }
+
   // Without the session, a link gives nothing.
   const projectId = /\/projects\/([0-9a-f-]{36})/.exec(page.url())?.[1] ?? "";
   const call = async (method: string, data: Record<string, unknown>) => {
@@ -4012,6 +4027,225 @@ test("sends the projects' mail through the relay", async () => {
   await projects.uncheck();
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByText("Straight to others")).toBeVisible();
+});
+
+test("suspends what is not paid for, lets it go on with the payment, and ends it", async ({
+  browser,
+}) => {
+  test.skip(!backedUp || !billing || siteState !== "Ready", "there are no bills, or no backups");
+  test.setTimeout(15 * 60_000);
+  const { name, project } = debtor;
+  const small = "Small hosting";
+  const openCustomer = async () => {
+    await page.goto("/console/customers");
+    await page.getByRole("link", { name, exact: true }).click();
+  };
+  await page.goto("/console/customers");
+  await page.getByLabel("Name", { exact: true }).fill(name);
+  await page.getByLabel("Owner's email address").fill(debtor.owner.email);
+  await confirmed(
+    page,
+    () => page.getByRole("button", { name: "Add customer" }).click(),
+    page.getByRole("link", { name, exact: true }),
+  );
+  // The invitation goes by email, as there is a relay now.
+  const invited = systemCheck("mail-line", account, uid, debtor.owner.email, "://", "/invite#");
+  const invitation = /\/invite#token=[\w-]+/.exec(invited)?.[0] ?? "none";
+  await openCustomer();
+  await page.getByRole("button", { name: "Enter billing details…" }).click();
+  const details = page.getByRole("form", { name: "Billing details" });
+  await details.getByLabel("Name").fill("Danny Example");
+  await details.getByLabel("Street and number").fill("Schuldenweg 5");
+  await details.getByLabel("Postcode").fill("60311");
+  await details.getByLabel("City").fill("Frankfurt");
+  await details.getByLabel("Country").selectOption("DE");
+  await details.getByLabel("Email address for bills").fill(debtor.bills);
+  await details.getByLabel("Language of bills").selectOption("en");
+  await details.getByRole("button", { name: "Save billing details" }).click();
+  await expect(page.getByText("Schuldenweg 5")).toBeVisible();
+
+  // They get hosting, and with it a bill. They make a project with a site, and back it up.
+  const give = page.getByRole("form", { name: "Give them a product" });
+  const has = page.getByRole("list", { name: "What they have" });
+  await give.getByLabel("Product").selectOption({ label: small });
+  await give.getByRole("button", { name: `Give it to ${name}` }).click();
+  await expect(async () => {
+    await page.reload();
+    await expect(page.getByText("They owe €6.50.")).toBeVisible({ timeout: 2_000 });
+  }).toPass();
+  await page.getByRole("link", { name: /^Bill INV-/ }).click();
+  const heading = page.getByRole("heading", { level: 1, name: /^Bill INV-/ });
+  await expect(heading).toBeVisible();
+  const bill = page.url();
+  const number = /INV-[\d-]*\d/.exec((await heading.textContent()) ?? "")?.[0] ?? "none";
+  const link = page.getByLabel("Link for paying", { exact: true });
+  const toPay = payments.connected ? await link.inputValue() : "";
+
+  const danny = await accept(browser, invitation, debtor.owner);
+  await danny.goto("/panel");
+  await danny.getByLabel("Name", { exact: true }).fill(project);
+  await danny.getByRole("button", { name: "Create project" }).click();
+  await expect(danny.getByText("Ready", { exact: true }).first()).toBeVisible({ timeout: 90_000 });
+  const about = (await danny.getByText(/\(UID \d+\)/).textContent()) ?? "";
+  const theirs = /UID (\d+)/.exec(about)?.[1] ?? "none";
+  await showSection(danny, "Sites");
+  const form = danny.getByRole("form", { name: "New site" });
+  await form.getByLabel("Site name").fill(first.site);
+  await form.getByLabel("Domain", { exact: true }).fill(first.domain);
+  await form.getByLabel("Also www., redirecting to the domain").uncheck();
+  await form.getByRole("button", { name: "Create site" }).click();
+  await expect(
+    danny.getByRole("list", { name: "Sites" }).getByText("Ready", { exact: true }),
+  ).toBeVisible({ timeout: 2 * 60_000 });
+  systemCheck("late-runs", project, theirs, first.domain, "60");
+  await showSection(danny, "Backups");
+  const backups = danny.getByRole("list", { name: "Backups" }).getByRole("listitem");
+  await danny.getByRole("button", { name: "Back up now" }).click();
+  await expect(backups.first().getByText("Done", { exact: true })).toBeVisible({
+    timeout: 5 * 60_000,
+  });
+
+  // Weeks pass, and the letter goes out.
+  systemCheck("late-bill", project, theirs, number);
+  await page.goto("/console/sales/not-paid");
+  const late = page
+    .getByRole("list", { name: "Not paid", exact: true })
+    .getByRole("listitem")
+    .filter({ has: page.getByRole("link", { name: number, exact: true }) });
+  await expect(late).toContainText("26 days ago");
+  await page.getByRole("button", { name: "Turn them on" }).click();
+  await expect(
+    page.getByText(/^They are on\. .* within 45 days, the contract ends\.$/),
+  ).toBeVisible();
+  await late.getByRole("button", { name: `Write about ${number} now` }).click();
+  await expect(late.getByText("The letter is on its way.")).toBeVisible();
+  systemCheck(
+    "mail",
+    project,
+    theirs,
+    debtor.bills,
+    `Reminder: invoice ${number} is not paid yet`,
+    `From: Ada Hosting GmbH <${relay.sender}>`,
+    project,
+    `Attachment: ${number}.pdf`,
+  );
+  await page.reload();
+  await expect(late).toContainText(`${project} is suspended on `);
+
+  // It is suspended. That is not done on every day of the week, so somebody does it by hand,
+  // and late.sh says that it is for the bill.
+  await page.goto("/console/accounts");
+  const item = accountItem(project);
+  await item.getByRole("button", { name: `Suspend ${project}` }).click();
+  const why = item.getByRole("form", { name: `Suspend ${project}` });
+  await why.getByLabel("Why").fill("They do not pay");
+  await why.getByLabel("Write to the customer’s owners").uncheck();
+  await why.getByRole("button", { name: `Suspend ${project}` }).click();
+  await stepUpIfAsked();
+  await expect(item.getByText("Suspended", { exact: true })).toBeVisible({ timeout: 2 * 60_000 });
+  systemCheck("late-stopped", project, theirs, number);
+  systemCheck("suspended", project, theirs, first.domain, number);
+
+  // They read why, can change nothing, and take their data along, though they owe something.
+  const takeAlong = async () => {
+    await backups
+      .first()
+      .getByRole("button", { name: /^Look inside/ })
+      .click();
+    await danny.getByRole("button", { name: "sites, folder" }).click({ timeout: 60_000 });
+    const [d] = await Promise.all([
+      danny.waitForEvent("download"),
+      danny.getByRole("button", { name: `Download ${first.site}`, exact: true }).click(),
+    ]);
+    expect(await d.failure()).toBeNull();
+    expect(d.suggestedFilename()).toBe(`${first.site}.zip`);
+    expect(readFileSync(await d.path()).includes("public/index.html")).toBe(true);
+    await expect(danny.getByRole("checkbox")).toHaveCount(0);
+  };
+  await danny.reload();
+  await expect(danny.getByText(`Invoice ${number} is not paid.`)).toBeVisible();
+  await expect(danny.getByRole("button", { name: "Back up now" })).toHaveCount(0);
+  await takeAlong();
+
+  // It goes on with the payment, by itself.
+  if (toPay) {
+    await payByCard(toPay);
+  } else {
+    await page.goto(bill);
+    await page.getByRole("button", { name: "Write a payment down…" }).click();
+    await page.getByRole("button", { name: "Write it down" }).click();
+    await expect(heading).toContainText("Settled");
+  }
+  systemCheck("late-runs", project, theirs, first.domain, "20");
+  systemCheck(
+    "mail",
+    project,
+    theirs,
+    debtor.bills,
+    `It goes on: ${project}`,
+    `From: Ada Hosting GmbH <${relay.sender}>`,
+  );
+
+  // The contract ends. The project stands still, and Innkeeper backs it up for them.
+  const end = async () => {
+    await openCustomer();
+    await has.getByRole("button", { name: `End… ${small} (${project})` }).click();
+    const now = has.getByRole("form", { name: `End ${small} (${project})` });
+    await now.getByRole("radio", { name: "Now" }).check();
+    const keep = now.getByLabel("Do not pay back what was billed for the time after it");
+    if (await keep.isVisible()) await keep.check();
+    await now.getByRole("button", { name: `End ${small} now` }).click();
+    await expect(page.getByText(/^What they had/)).toBeVisible();
+  };
+  await end();
+  await page.goto("/console/accounts");
+  await expect(item.getByText("Suspended", { exact: true })).toBeVisible({ timeout: 2 * 60_000 });
+  await danny.goto("/panel");
+  await danny.getByRole("link", { name: project, exact: true }).click();
+  await expect(danny.getByText(/change nothing any more/)).toBeVisible();
+  await danny.getByRole("link", { name: "download it from its backups" }).click();
+  await expect(backups.first()).toContainText("When the project was suspended");
+  await expect(backups.first().getByText("Done", { exact: true })).toBeVisible({
+    timeout: 5 * 60_000,
+  });
+  await takeAlong();
+
+  // It would be removed, if the host wants that.
+  await page.goto("/console/sales/renewals");
+  const ended = page
+    .getByRole("list", { name: "Projects whose product has ended" })
+    .getByRole("listitem");
+  await expect(ended).toContainText("It stays until you remove it.");
+  const removal = page.getByRole("form", { name: "Removing projects whose product has ended" });
+  await removal.getByLabel("Remove them after some time").check();
+  await removal.getByRole("button", { name: "Save" }).click();
+  await expect(ended).toContainText(/It is removed on .* Its owners get an email a week before\./);
+  await removal.getByLabel("Remove them after some time").uncheck();
+  await removal.getByRole("button", { name: "Save" }).click();
+  await expect(ended).toContainText("It stays until you remove it.");
+
+  // With another product, it goes on as it was.
+  await openCustomer();
+  await give.getByLabel("Product").selectOption({ label: small });
+  await give.getByLabel("Project").selectOption({ label: project });
+  await give.getByLabel("Bill it now, and before each new period").uncheck();
+  await give.getByRole("button", { name: `Give it to ${name}` }).click();
+  await expect(has).toContainText(`Project: ${project}`);
+  systemCheck("late-runs", project, theirs, first.domain, "60");
+
+  await end();
+  await page.goto("/console/accounts");
+  await item.getByRole("button", { name: `Remove ${project}` }).click();
+  await item.getByRole("radio", { name: /with its backups/ }).check();
+  await item.getByRole("button", { name: `Remove ${project}` }).click();
+  await confirmIfAsked(() => expect(item).toHaveCount(0, { timeout: 2_000 }), 120_000);
+  await openCustomer();
+  await page.getByRole("button", { name: "Remove customer" }).click();
+  await confirmed(
+    page,
+    () => page.getByRole("button", { name: `Remove ${name}` }).click(),
+    page.getByRole("heading", { name: "Customers", level: 1 }),
+  );
 });
 
 test("backs up to a bucket, and tells when a thief deleted the backups", async () => {
@@ -4445,6 +4679,9 @@ test("rebuilds the lost server from its backups, with the recovery kit", async (
     await page.goto("/console/sales/renewals");
     await expect(page.getByText(/does not know the bills since/)).toBeVisible();
     await expect(page.getByRole("button", { name: "Turn them on" })).toBeVisible();
+    // Nor who has paid: it writes no letters, and suspends nobody.
+    await page.goto("/console/sales/not-paid");
+    await expect(page.getByText(/^They are off\./)).toBeVisible();
   }
   if (late) {
     // It asked Stripe what was paid since, before anybody could pay a second time.
