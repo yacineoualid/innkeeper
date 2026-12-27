@@ -16,7 +16,9 @@ import {
 import { Button, Checkbox, ChoiceGroup, Field, Notice, SelectField, TextArea } from "@innkeeper/ui";
 import { Link } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
+import { languageName } from "../../lib/billing.ts";
 import { errorMessage } from "../../lib/errors.ts";
+import { otherLanguages } from "../../lib/languages.ts";
 import { describePlan, type PlanDraft, planDraft } from "../../lib/plans.ts";
 import {
   extraKinds,
@@ -31,11 +33,14 @@ import { PriceFields } from "./PriceFields.tsx";
 /** A form that makes a product with its prices, or changes all of one but its prices. */
 export function ProductForm({
   product,
+  language,
   onDone,
   onCancel,
 }: {
   /** The product to change; undefined for a new one. */
   product?: Product;
+  /** The language in which it is described first. */
+  language: string;
   onDone: () => Promise<unknown>;
   onCancel?: () => void;
 }) {
@@ -50,6 +55,9 @@ export function ProductForm({
   const [planId, setPlanId] = useState(product?.planId ?? "");
   const [extras, setExtras] = useState<PlanDraft>(() => planDraft(product?.extras ?? []));
   const [byHand, setByHand] = useState(product?.byHand ?? true);
+  const [words, setWords] = useState<WordsDraft>(() =>
+    Object.fromEntries((product?.words ?? []).map((w) => [w.language, w])),
+  );
   const [prices, setPrices] = useState<PriceDraft[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -59,6 +67,10 @@ export function ProductForm({
     event.preventDefault();
     const more = kind === ProductKind.EXTRA ? extrasOf(extras) : { extras: [] };
     if ("error" in more) return setError(more.error);
+    const inOthers = otherLanguages(language).flatMap(({ code }) => {
+      const w = words[code];
+      return w?.name.trim() || w?.description.trim() ? [{ language: code, ...w }] : [];
+    });
     const offered = pricesOf(prices, currencies);
     if ("error" in offered) return setError(offered.error);
     const details = create(ProductDetailsSchema, {
@@ -68,6 +80,7 @@ export function ProductForm({
       planId: kind === ProductKind.HOSTING ? planId : "",
       extras: more.extras,
       byHand: kind === ProductKind.OTHER && byHand,
+      words: inOthers.map(({ language, name, description }) => ({ language, name, description })),
     });
     setBusy(true);
     setError(undefined);
@@ -153,6 +166,15 @@ export function ProductForm({
         value={description}
         onChange={(e) => setDescription(e.target.value)}
       />
+      {otherLanguages(language).map(({ code }) => (
+        <WordsFields
+          key={code}
+          language={code}
+          usual={language}
+          words={words[code]}
+          onChange={(w) => setWords({ ...words, [code]: w })}
+        />
+      ))}
       {!product && (
         <PriceFields currencies={currencies} usual={usual} drafts={prices} onChange={setPrices} />
       )}
@@ -176,6 +198,53 @@ export function ProductForm({
         )}
       </div>
     </form>
+  );
+}
+
+type Words = { name: string; description: string };
+type WordsDraft = Record<string, Words | undefined>;
+
+/** What a product is called and says in another language. */
+function WordsFields({
+  language,
+  usual,
+  words = { name: "", description: "" },
+  onChange,
+}: {
+  language: string;
+  usual: string;
+  words?: Words;
+  onChange: (words: Words) => void;
+}) {
+  const into = languageName(language);
+  // It stays as it was at first: it does not close under somebody's hands.
+  const [open] = useState(words.name !== "");
+  return (
+    <details open={open}>
+      <summary className="cursor-pointer text-sm font-medium">In {into}, too</summary>
+      <div className="mt-3 flex flex-col gap-3">
+        <p className="text-sm text-fg-muted">
+          For customers who read {into}: on their bills, in emails, and in the shop. Without it,
+          they read the {languageName(usual)} one.
+        </p>
+        <Field
+          label={`Name in ${into}`}
+          maxLength={80}
+          lang={language}
+          autoComplete="off"
+          value={words.name}
+          onChange={(e) => onChange({ ...words, name: e.target.value })}
+        />
+        <TextArea
+          label={`Description in ${into}`}
+          rows={3}
+          maxLength={2000}
+          lang={language}
+          value={words.description}
+          onChange={(e) => onChange({ ...words, description: e.target.value })}
+        />
+      </div>
+    </details>
   );
 }
 

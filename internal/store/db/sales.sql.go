@@ -30,6 +30,15 @@ func (q *Queries) DeleteProductExtras(ctx context.Context, productID uuid.UUID) 
 	return err
 }
 
+const deleteProductWords = `-- name: DeleteProductWords :exec
+DELETE FROM product_words WHERE product_id = $1
+`
+
+func (q *Queries) DeleteProductWords(ctx context.Context, productID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteProductWords, productID)
+	return err
+}
+
 const endPrice = `-- name: EndPrice :exec
 UPDATE product_prices SET ended_at = $1::timestamptz WHERE id = $2 AND ended_at IS NULL
 `
@@ -108,15 +117,16 @@ func (q *Queries) InsertPrice(ctx context.Context, arg InsertPriceParams) error 
 }
 
 const insertProduct = `-- name: InsertProduct :one
-INSERT INTO products (kind, name, description, shelf, plan_id, by_hand, created_at, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $7)
-RETURNING id, kind, name, description, shelf, plan_id, created_at, updated_at, by_hand
+INSERT INTO products (kind, name, description, language, shelf, plan_id, by_hand, created_at, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $8)
+RETURNING id, kind, name, description, shelf, plan_id, created_at, updated_at, by_hand, language
 `
 
 type InsertProductParams struct {
 	Kind        string
 	Name        string
 	Description string
+	Language    string
 	Shelf       string
 	PlanID      *uuid.UUID
 	ByHand      bool
@@ -128,6 +138,7 @@ func (q *Queries) InsertProduct(ctx context.Context, arg InsertProductParams) (P
 		arg.Kind,
 		arg.Name,
 		arg.Description,
+		arg.Language,
 		arg.Shelf,
 		arg.PlanID,
 		arg.ByHand,
@@ -144,6 +155,7 @@ func (q *Queries) InsertProduct(ctx context.Context, arg InsertProductParams) (P
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.ByHand,
+		&i.Language,
 	)
 	return i, err
 }
@@ -160,6 +172,27 @@ type InsertProductExtraParams struct {
 
 func (q *Queries) InsertProductExtra(ctx context.Context, arg InsertProductExtraParams) error {
 	_, err := q.db.Exec(ctx, insertProductExtra, arg.ProductID, arg.Kind, arg.More)
+	return err
+}
+
+const insertProductWords = `-- name: InsertProductWords :exec
+INSERT INTO product_words (product_id, language, name, description) VALUES ($1, $2, $3, $4)
+`
+
+type InsertProductWordsParams struct {
+	ProductID   uuid.UUID
+	Language    string
+	Name        string
+	Description string
+}
+
+func (q *Queries) InsertProductWords(ctx context.Context, arg InsertProductWordsParams) error {
+	_, err := q.db.Exec(ctx, insertProductWords,
+		arg.ProductID,
+		arg.Language,
+		arg.Name,
+		arg.Description,
+	)
 	return err
 }
 
@@ -330,8 +363,37 @@ func (q *Queries) ListProductExtras(ctx context.Context, productIds []uuid.UUID)
 	return items, nil
 }
 
+const listProductWords = `-- name: ListProductWords :many
+SELECT product_id, language, name, description FROM product_words WHERE product_id = ANY ($1::uuid[]) ORDER BY product_id, language
+`
+
+func (q *Queries) ListProductWords(ctx context.Context, productIds []uuid.UUID) ([]ProductWord, error) {
+	rows, err := q.db.Query(ctx, listProductWords, productIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ProductWord{}
+	for rows.Next() {
+		var i ProductWord
+		if err := rows.Scan(
+			&i.ProductID,
+			&i.Language,
+			&i.Name,
+			&i.Description,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listProducts = `-- name: ListProducts :many
-SELECT p.id, p.kind, p.name, p.description, p.shelf, p.plan_id, p.created_at, p.updated_at, p.by_hand, coalesce(l.name, '')::text AS plan_name
+SELECT p.id, p.kind, p.name, p.description, p.shelf, p.plan_id, p.created_at, p.updated_at, p.by_hand, p.language, coalesce(l.name, '')::text AS plan_name
 FROM products p LEFT JOIN plans l ON l.id = p.plan_id
 WHERE $1::uuid = '00000000-0000-0000-0000-000000000000' OR p.id = $1
 ORDER BY array_position(ARRAY['on_sale', 'on_request', 'preparing', 'retired'], p.shelf), lower(p.name)
@@ -362,6 +424,7 @@ func (q *Queries) ListProducts(ctx context.Context, id uuid.UUID) ([]ListProduct
 			&i.Product.CreatedAt,
 			&i.Product.UpdatedAt,
 			&i.Product.ByHand,
+			&i.Product.Language,
 			&i.PlanName,
 		); err != nil {
 			return nil, err
@@ -375,7 +438,7 @@ func (q *Queries) ListProducts(ctx context.Context, id uuid.UUID) ([]ListProduct
 }
 
 const lockProduct = `-- name: LockProduct :one
-SELECT id, kind, name, description, shelf, plan_id, created_at, updated_at, by_hand FROM products WHERE id = $1 FOR UPDATE
+SELECT id, kind, name, description, shelf, plan_id, created_at, updated_at, by_hand, language FROM products WHERE id = $1 FOR UPDATE
 `
 
 func (q *Queries) LockProduct(ctx context.Context, id uuid.UUID) (Product, error) {
@@ -391,6 +454,7 @@ func (q *Queries) LockProduct(ctx context.Context, id uuid.UUID) (Product, error
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.ByHand,
+		&i.Language,
 	)
 	return i, err
 }
@@ -443,6 +507,36 @@ func (q *Queries) NamesOfProductsWithPlan(ctx context.Context, planID *uuid.UUID
 			return nil, err
 		}
 		items = append(items, name)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const productWordsIn = `-- name: ProductWordsIn :many
+SELECT product_id, language, name, description FROM product_words WHERE language = $1
+`
+
+// What products are called and say in a language, if they were not described in it first.
+func (q *Queries) ProductWordsIn(ctx context.Context, language string) ([]ProductWord, error) {
+	rows, err := q.db.Query(ctx, productWordsIn, language)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ProductWord{}
+	for rows.Next() {
+		var i ProductWord
+		if err := rows.Scan(
+			&i.ProductID,
+			&i.Language,
+			&i.Name,
+			&i.Description,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

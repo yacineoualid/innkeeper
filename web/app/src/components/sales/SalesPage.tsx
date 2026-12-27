@@ -12,6 +12,7 @@ import { RenewalsPage } from "../billing/RenewalsPage.tsx";
 import { SectionRow, sectionClasses } from "../SectionRow.tsx";
 import { ProductList } from "./ProductList.tsx";
 import { SellerForm } from "./SellerForm.tsx";
+import { ShopPage } from "./ShopPage.tsx";
 import { TaxesPage } from "./TaxesPage.tsx";
 import { TermsList } from "./TermsList.tsx";
 import { VouchersPage } from "./VouchersPage.tsx";
@@ -49,6 +50,7 @@ export function SalesPage({
         ))}
       </SectionRow>
       {current === "products" && <ProductList canManage={canManage} />}
+      {current === "shop" && <ShopPage />}
       {current === "vouchers" && <VouchersPage canManage={canManage} />}
       {current === "renewals" && <RenewalsPage canManage={canManage} />}
       {current === "bills" && <BillsPage canManage={canManage} />}

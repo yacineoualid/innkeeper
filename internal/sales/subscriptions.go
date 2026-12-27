@@ -79,10 +79,18 @@ func (s *Service) subscriptions(ctx context.Context, q *db.Queries, customer, id
 	if err != nil {
 		return nil, err
 	}
+	language, err := LanguageOf(ctx, q, customer)
+	if err != nil {
+		return nil, err
+	}
+	in, err := WordsIn(ctx, q, language)
+	if err != nil {
+		return nil, err
+	}
 	out := make([]*salesv1.Subscription, len(rows))
 	for i, r := range rows {
 		m := &salesv1.Subscription{
-			Id: r.Subscription.ID.String(), ProductName: r.Product.Name, ProductDescription: r.Product.Description, Kind: valueOf(kinds, r.Product.Kind),
+			Id: r.Subscription.ID.String(), ProductName: in.Name(r.Product.ID, r.Product.Name), ProductDescription: in.Description(r.Product.ID, r.Product.Description), Kind: valueOf(kinds, r.Product.Kind),
 			PlanName: r.PlanName, Extras: more[r.Product.ID].Messages(), StartedAt: timestamppb.New(r.Subscription.StartedAt),
 		}
 		if prices {

@@ -15,6 +15,7 @@ import { Badge, Button, Card, EmptyState, Notice } from "@innkeeper/ui";
 import { Link } from "@tanstack/react-router";
 import { Tag } from "lucide-react";
 import { type FormEvent, useState } from "react";
+import { languageName } from "../../lib/billing.ts";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatTime } from "../../lib/format.ts";
 import {
@@ -72,6 +73,7 @@ export function ProductList({ canManage }: { canManage: boolean }) {
         <Card title="New product">
           <ProductForm
             key={made}
+            language={data.language || "en"}
             onDone={async () => {
               await refetch();
               setMade((n) => n + 1);
@@ -128,6 +130,11 @@ function ProductItem({
             <span className="font-medium break-words">{name}</span>
             <Badge tone={tones[product.shelf]}>{shelfLabel(product.shelf)}</Badge>
           </p>
+          {product.words.map((w) => (
+            <p key={w.language} className="text-sm break-words">
+              In {languageName(w.language)}: <span lang={w.language}>{w.name}</span>
+            </p>
+          ))}
           <p className="text-sm">{whatItIs(product)}</p>
           {product.description && (
             <p className="text-sm break-words whitespace-pre-line text-fg-muted">
@@ -172,7 +179,12 @@ function ProductItem({
       </div>
       {mode === "edit" && (
         <div className="rounded-md border border-line p-3">
-          <ProductForm product={product} onDone={done} onCancel={view} />
+          <ProductForm
+            product={product}
+            language={product.language || "en"}
+            onDone={done}
+            onCancel={view}
+          />
         </div>
       )}
       {mode === "prices" && <PriceForm product={product} onDone={done} onCancel={view} />}

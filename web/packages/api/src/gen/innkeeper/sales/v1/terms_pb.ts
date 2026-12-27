@@ -4,8 +4,8 @@
 // @generated from file innkeeper/sales/v1/terms.proto (package innkeeper.sales.v1, syntax proto3)
 /* eslint-disable */
 
-import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
-import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
+import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
 import { file_innkeeper_options_v1_options } from "../../options/v1/options_pb";
@@ -15,7 +15,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file innkeeper/sales/v1/terms.proto.
  */
 export const file_innkeeper_sales_v1_terms: GenFile = /*@__PURE__*/
-  fileDesc("Ch5pbm5rZWVwZXIvc2FsZXMvdjEvdGVybXMucHJvdG8SEmlubmtlZXBlci5zYWxlcy52MSK8AQoMVGVybXNWZXJzaW9uEgoKAmlkGAEgASgJEg4KBm51bWJlchgCIAEoDRIuCgpob2xkc19mcm9tGAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIMCgRhc2tzGAQgASgIEi4KCmNyZWF0ZWRfYXQYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhIKCmNyZWF0ZWRfYnkYBiABKAkSDgoGYWdyZWVkGAcgASgNIoUBCgVUZXJtcxIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEjIKCHZlcnNpb25zGAMgAygLMiAuaW5ua2VlcGVyLnNhbGVzLnYxLlRlcm1zVmVyc2lvbhIuCgpyZXRpcmVkX2F0GAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCISChBMaXN0VGVybXNSZXF1ZXN0IlAKEUxpc3RUZXJtc1Jlc3BvbnNlEigKBXRlcm1zGAEgAygLMhkuaW5ua2VlcGVyLnNhbGVzLnYxLlRlcm1zEhEKCWN1c3RvbWVycxgCIAEoDSJYCgpOZXdWZXJzaW9uEgwKBGJvZHkYASABKAkSLgoKaG9sZHNfZnJvbRgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDAoEYXNrcxgDIAEoCCJTChJDcmVhdGVUZXJtc1JlcXVlc3QSDAoEbmFtZRgBIAEoCRIvCgd2ZXJzaW9uGAIgASgLMh4uaW5ua2VlcGVyLnNhbGVzLnYxLk5ld1ZlcnNpb24iPwoTQ3JlYXRlVGVybXNSZXNwb25zZRIoCgV0ZXJtcxgBIAEoCzIZLmlubmtlZXBlci5zYWxlcy52MS5UZXJtcyJhChZBZGRUZXJtc1ZlcnNpb25SZXF1ZXN0EhYKCHRlcm1zX2lkGAEgASgJQgSY9BgMEi8KB3ZlcnNpb24YAiABKAsyHi5pbm5rZWVwZXIuc2FsZXMudjEuTmV3VmVyc2lvbiJDChdBZGRUZXJtc1ZlcnNpb25SZXNwb25zZRIoCgV0ZXJtcxgBIAEoCzIZLmlubmtlZXBlci5zYWxlcy52MS5UZXJtcyIsChJSZXRpcmVUZXJtc1JlcXVlc3QSFgoIdGVybXNfaWQYASABKAlCBJj0GAwiFQoTUmV0aXJlVGVybXNSZXNwb25zZSIzChdSZWFkVGVybXNWZXJzaW9uUmVxdWVzdBIYCgp2ZXJzaW9uX2lkGAEgASgJQgSY9BgLInYKGFJlYWRUZXJtc1ZlcnNpb25SZXNwb25zZRIMCgRuYW1lGAEgASgJEg4KBm51bWJlchgCIAEoDRIuCgpob2xkc19mcm9tGAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIMCgRib2R5GAQgASgJIjIKFUxpc3RBZ3JlZW1lbnRzUmVxdWVzdBIZCgtjdXN0b21lcl9pZBgBIAEoCUIEmPQYDSL8AQoQVGVybXNGb3JDdXN0b21lchIWCgh0ZXJtc19pZBgBIAEoCUIEmPQYCxIMCgRuYW1lGAIgASgJEi8KBWhvbGRzGAMgASgLMiAuaW5ua2VlcGVyLnNhbGVzLnYxLlRlcm1zVmVyc2lvbhIuCgRuZXh0GAQgASgLMiAuaW5ua2VlcGVyLnNhbGVzLnYxLlRlcm1zVmVyc2lvbhIvCgVhc2tlZBgFIAEoCzIgLmlubmtlZXBlci5zYWxlcy52MS5UZXJtc1ZlcnNpb24SMAoJYWdyZWVtZW50GAYgASgLMh0uaW5ua2VlcGVyLnNhbGVzLnYxLkFncmVlbWVudCJwCglBZ3JlZW1lbnQSDgoGbnVtYmVyGAEgASgNEgoKAmJ5GAIgASgJEg0KBWVtYWlsGAMgASgJEiYKAmF0GAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIQCgJpcBgFIAEoCUIEoPQYASJNChZMaXN0QWdyZWVtZW50c1Jlc3BvbnNlEjMKBXRlcm1zGAEgAygLMiQuaW5ua2VlcGVyLnNhbGVzLnYxLlRlcm1zRm9yQ3VzdG9tZXIiRAoMQWdyZWVSZXF1ZXN0EhkKC2N1c3RvbWVyX2lkGAEgASgJQgSY9BgNEhkKC3ZlcnNpb25faWRzGAIgAygJQgSY9BgLIg8KDUFncmVlUmVzcG9uc2UysgYKDFRlcm1zU2VydmljZRJrCglMaXN0VGVybXMSJC5pbm5rZWVwZXIuc2FsZXMudjEuTGlzdFRlcm1zUmVxdWVzdBolLmlubmtlZXBlci5zYWxlcy52MS5MaXN0VGVybXNSZXNwb25zZSIRkAIB0vMYCnNhbGVzLnJlYWQScAoLQ3JlYXRlVGVybXMSJi5pbm5rZWVwZXIuc2FsZXMudjEuQ3JlYXRlVGVybXNSZXF1ZXN0GicuaW5ua2VlcGVyLnNhbGVzLnYxLkNyZWF0ZVRlcm1zUmVzcG9uc2UiENLzGAxzYWxlcy5tYW5hZ2USfAoPQWRkVGVybXNWZXJzaW9uEiouaW5ua2VlcGVyLnNhbGVzLnYxLkFkZFRlcm1zVmVyc2lvblJlcXVlc3QaKy5pbm5rZWVwZXIuc2FsZXMudjEuQWRkVGVybXNWZXJzaW9uUmVzcG9uc2UiENLzGAxzYWxlcy5tYW5hZ2UScAoLUmV0aXJlVGVybXMSJi5pbm5rZWVwZXIuc2FsZXMudjEuUmV0aXJlVGVybXNSZXF1ZXN0GicuaW5ua2VlcGVyLnNhbGVzLnYxLlJldGlyZVRlcm1zUmVzcG9uc2UiENLzGAxzYWxlcy5tYW5hZ2USdgoQUmVhZFRlcm1zVmVyc2lvbhIrLmlubmtlZXBlci5zYWxlcy52MS5SZWFkVGVybXNWZXJzaW9uUmVxdWVzdBosLmlubmtlZXBlci5zYWxlcy52MS5SZWFkVGVybXNWZXJzaW9uUmVzcG9uc2UiB5ACAcjzGAESfAoOTGlzdEFncmVlbWVudHMSKS5pbm5rZWVwZXIuc2FsZXMudjEuTGlzdEFncmVlbWVudHNSZXF1ZXN0GiouaW5ua2VlcGVyLnNhbGVzLnYxLkxpc3RBZ3JlZW1lbnRzUmVzcG9uc2UiE5ACAdLzGAxiaWxsaW5nLnJlYWQSXQoFQWdyZWUSIC5pbm5rZWVwZXIuc2FsZXMudjEuQWdyZWVSZXF1ZXN0GiEuaW5ua2VlcGVyLnNhbGVzLnYxLkFncmVlUmVzcG9uc2UiD9LzGAt0ZXJtcy5hZ3JlZULTAQoWY29tLmlubmtlZXBlci5zYWxlcy52MUIKVGVybXNQcm90b1ABWkNnaXRodWIuY29tL3lhY2luZW91YWxpZC9pbm5rZWVwZXIvZ2VuL2dvL2lubmtlZXBlci9zYWxlcy92MTtzYWxlc3YxogIDSVNYqgISSW5ua2VlcGVyLlNhbGVzLlYxygISSW5ua2VlcGVyXFNhbGVzXFYx4gIeSW5ua2VlcGVyXFNhbGVzXFYxXEdQQk1ldGFkYXRh6gIUSW5ua2VlcGVyOjpTYWxlczo6VjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_innkeeper_options_v1_options]);
+  fileDesc("Ch5pbm5rZWVwZXIvc2FsZXMvdjEvdGVybXMucHJvdG8SEmlubmtlZXBlci5zYWxlcy52MSLhAQoMVGVybXNWZXJzaW9uEgoKAmlkGAEgASgJEg4KBm51bWJlchgCIAEoDRIuCgpob2xkc19mcm9tGAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIMCgRhc2tzGAQgASgIEi4KCmNyZWF0ZWRfYXQYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhIKCmNyZWF0ZWRfYnkYBiABKAkSDgoGYWdyZWVkGAcgASgNEhAKCGxhbmd1YWdlGAggASgJEhEKCWxhbmd1YWdlcxgJIAMoCSI6CgpUZXJtc1dvcmRzEhAKCGxhbmd1YWdlGAEgASgJEgwKBG5hbWUYAiABKAkSDAoEYm9keRgDIAEoCSKyAQoFVGVybXMSCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIyCgh2ZXJzaW9ucxgDIAMoCzIgLmlubmtlZXBlci5zYWxlcy52MS5UZXJtc1ZlcnNpb24SLgoKcmV0aXJlZF9hdBgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASKwoEcm9sZRgFIAEoDjIdLmlubmtlZXBlci5zYWxlcy52MS5UZXJtc1JvbGUiEgoQTGlzdFRlcm1zUmVxdWVzdCJiChFMaXN0VGVybXNSZXNwb25zZRIoCgV0ZXJtcxgBIAMoCzIZLmlubmtlZXBlci5zYWxlcy52MS5UZXJtcxIRCgljdXN0b21lcnMYAiABKA0SEAoIbGFuZ3VhZ2UYAyABKAkihwEKCk5ld1ZlcnNpb24SDAoEYm9keRgBIAEoCRIuCgpob2xkc19mcm9tGAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIMCgRhc2tzGAMgASgIEi0KBXdvcmRzGAQgAygLMh4uaW5ua2VlcGVyLnNhbGVzLnYxLlRlcm1zV29yZHMigAEKEkNyZWF0ZVRlcm1zUmVxdWVzdBIMCgRuYW1lGAEgASgJEi8KB3ZlcnNpb24YAiABKAsyHi5pbm5rZWVwZXIuc2FsZXMudjEuTmV3VmVyc2lvbhIrCgRyb2xlGAMgASgOMh0uaW5ua2VlcGVyLnNhbGVzLnYxLlRlcm1zUm9sZSI/ChNDcmVhdGVUZXJtc1Jlc3BvbnNlEigKBXRlcm1zGAEgASgLMhkuaW5ua2VlcGVyLnNhbGVzLnYxLlRlcm1zImEKFkFkZFRlcm1zVmVyc2lvblJlcXVlc3QSFgoIdGVybXNfaWQYASABKAlCBJj0GAwSLwoHdmVyc2lvbhgCIAEoCzIeLmlubmtlZXBlci5zYWxlcy52MS5OZXdWZXJzaW9uIkMKF0FkZFRlcm1zVmVyc2lvblJlc3BvbnNlEigKBXRlcm1zGAEgASgLMhkuaW5ua2VlcGVyLnNhbGVzLnYxLlRlcm1zIiwKElJldGlyZVRlcm1zUmVxdWVzdBIWCgh0ZXJtc19pZBgBIAEoCUIEmPQYDCIVChNSZXRpcmVUZXJtc1Jlc3BvbnNlIjMKF1JlYWRUZXJtc1ZlcnNpb25SZXF1ZXN0EhgKCnZlcnNpb25faWQYASABKAlCBJj0GAsitwEKGFJlYWRUZXJtc1ZlcnNpb25SZXNwb25zZRIMCgRuYW1lGAEgASgJEg4KBm51bWJlchgCIAEoDRIuCgpob2xkc19mcm9tGAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIMCgRib2R5GAQgASgJEi0KBXdvcmRzGAUgAygLMh4uaW5ua2VlcGVyLnNhbGVzLnYxLlRlcm1zV29yZHMSEAoIbGFuZ3VhZ2UYBiABKAkiWgoTU2V0VGVybXNSb2xlUmVxdWVzdBIWCgh0ZXJtc19pZBgBIAEoCUIEmPQYDBIrCgRyb2xlGAIgASgOMh0uaW5ua2VlcGVyLnNhbGVzLnYxLlRlcm1zUm9sZSJAChRTZXRUZXJtc1JvbGVSZXNwb25zZRIoCgV0ZXJtcxgBIAEoCzIZLmlubmtlZXBlci5zYWxlcy52MS5UZXJtcyJAChFEcmFmdFRlcm1zUmVxdWVzdBIrCgRyb2xlGAEgASgOMh0uaW5ua2VlcGVyLnNhbGVzLnYxLlRlcm1zUm9sZSJDChJEcmFmdFRlcm1zUmVzcG9uc2USLQoFd29yZHMYASADKAsyHi5pbm5rZWVwZXIuc2FsZXMudjEuVGVybXNXb3JkcyIyChVMaXN0QWdyZWVtZW50c1JlcXVlc3QSGQoLY3VzdG9tZXJfaWQYASABKAlCBJj0GA0i/AEKEFRlcm1zRm9yQ3VzdG9tZXISFgoIdGVybXNfaWQYASABKAlCBJj0GAsSDAoEbmFtZRgCIAEoCRIvCgVob2xkcxgDIAEoCzIgLmlubmtlZXBlci5zYWxlcy52MS5UZXJtc1ZlcnNpb24SLgoEbmV4dBgEIAEoCzIgLmlubmtlZXBlci5zYWxlcy52MS5UZXJtc1ZlcnNpb24SLwoFYXNrZWQYBSABKAsyIC5pbm5rZWVwZXIuc2FsZXMudjEuVGVybXNWZXJzaW9uEjAKCWFncmVlbWVudBgGIAEoCzIdLmlubmtlZXBlci5zYWxlcy52MS5BZ3JlZW1lbnQicAoJQWdyZWVtZW50Eg4KBm51bWJlchgBIAEoDRIKCgJieRgCIAEoCRINCgVlbWFpbBgDIAEoCRImCgJhdBgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEAoCaXAYBSABKAlCBKD0GAEiTQoWTGlzdEFncmVlbWVudHNSZXNwb25zZRIzCgV0ZXJtcxgBIAMoCzIkLmlubmtlZXBlci5zYWxlcy52MS5UZXJtc0ZvckN1c3RvbWVyIkQKDEFncmVlUmVxdWVzdBIZCgtjdXN0b21lcl9pZBgBIAEoCUIEmPQYDRIZCgt2ZXJzaW9uX2lkcxgCIAMoCUIEmPQYCyIPCg1BZ3JlZVJlc3BvbnNlKtIBCglUZXJtc1JvbGUSGgoWVEVSTVNfUk9MRV9VTlNQRUNJRklFRBAAEhQKEFRFUk1TX1JPTEVfVEVSTVMQARIWChJURVJNU19ST0xFX1BSSVZBQ1kQAhIZChVURVJNU19ST0xFX1dJVEhEUkFXQUwQAxIXChNURVJNU19ST0xFX1BST1ZJREVSEAQSHAoYVEVSTVNfUk9MRV9BQ0NFU1NJQklMSVRZEAUSEwoPVEVSTVNfUk9MRV9EQVRBEAYSFAoQVEVSTVNfUk9MRV9PVEhFUhAHMpkICgxUZXJtc1NlcnZpY2USawoJTGlzdFRlcm1zEiQuaW5ua2VlcGVyLnNhbGVzLnYxLkxpc3RUZXJtc1JlcXVlc3QaJS5pbm5rZWVwZXIuc2FsZXMudjEuTGlzdFRlcm1zUmVzcG9uc2UiEZACAdLzGApzYWxlcy5yZWFkEnAKC0NyZWF0ZVRlcm1zEiYuaW5ua2VlcGVyLnNhbGVzLnYxLkNyZWF0ZVRlcm1zUmVxdWVzdBonLmlubmtlZXBlci5zYWxlcy52MS5DcmVhdGVUZXJtc1Jlc3BvbnNlIhDS8xgMc2FsZXMubWFuYWdlEnwKD0FkZFRlcm1zVmVyc2lvbhIqLmlubmtlZXBlci5zYWxlcy52MS5BZGRUZXJtc1ZlcnNpb25SZXF1ZXN0GisuaW5ua2VlcGVyLnNhbGVzLnYxLkFkZFRlcm1zVmVyc2lvblJlc3BvbnNlIhDS8xgMc2FsZXMubWFuYWdlEnAKC1JldGlyZVRlcm1zEiYuaW5ua2VlcGVyLnNhbGVzLnYxLlJldGlyZVRlcm1zUmVxdWVzdBonLmlubmtlZXBlci5zYWxlcy52MS5SZXRpcmVUZXJtc1Jlc3BvbnNlIhDS8xgMc2FsZXMubWFuYWdlEnMKDFNldFRlcm1zUm9sZRInLmlubmtlZXBlci5zYWxlcy52MS5TZXRUZXJtc1JvbGVSZXF1ZXN0GiguaW5ua2VlcGVyLnNhbGVzLnYxLlNldFRlcm1zUm9sZVJlc3BvbnNlIhDS8xgMc2FsZXMubWFuYWdlEnAKCkRyYWZ0VGVybXMSJS5pbm5rZWVwZXIuc2FsZXMudjEuRHJhZnRUZXJtc1JlcXVlc3QaJi5pbm5rZWVwZXIuc2FsZXMudjEuRHJhZnRUZXJtc1Jlc3BvbnNlIhOQAgHS8xgMc2FsZXMubWFuYWdlEnYKEFJlYWRUZXJtc1ZlcnNpb24SKy5pbm5rZWVwZXIuc2FsZXMudjEuUmVhZFRlcm1zVmVyc2lvblJlcXVlc3QaLC5pbm5rZWVwZXIuc2FsZXMudjEuUmVhZFRlcm1zVmVyc2lvblJlc3BvbnNlIgeQAgHI8xgBEnwKDkxpc3RBZ3JlZW1lbnRzEikuaW5ua2VlcGVyLnNhbGVzLnYxLkxpc3RBZ3JlZW1lbnRzUmVxdWVzdBoqLmlubmtlZXBlci5zYWxlcy52MS5MaXN0QWdyZWVtZW50c1Jlc3BvbnNlIhOQAgHS8xgMYmlsbGluZy5yZWFkEl0KBUFncmVlEiAuaW5ua2VlcGVyLnNhbGVzLnYxLkFncmVlUmVxdWVzdBohLmlubmtlZXBlci5zYWxlcy52MS5BZ3JlZVJlc3BvbnNlIg/S8xgLdGVybXMuYWdyZWVC0wEKFmNvbS5pbm5rZWVwZXIuc2FsZXMudjFCClRlcm1zUHJvdG9QAVpDZ2l0aHViLmNvbS95YWNpbmVvdWFsaWQvaW5ua2VlcGVyL2dlbi9nby9pbm5rZWVwZXIvc2FsZXMvdjE7c2FsZXN2MaICA0lTWKoCEklubmtlZXBlci5TYWxlcy5WMcoCEklubmtlZXBlclxTYWxlc1xWMeICHklubmtlZXBlclxTYWxlc1xWMVxHUEJNZXRhZGF0YeoCFElubmtlZXBlcjo6U2FsZXM6OlYxYgZwcm90bzM", [file_google_protobuf_timestamp, file_innkeeper_options_v1_options]);
 
 /**
  * TermsVersion is what a text said from some day on.
@@ -63,6 +63,18 @@ export type TermsVersion = Message<"innkeeper.sales.v1.TermsVersion"> & {
    * @generated from field: uint32 agreed = 7;
    */
   agreed: number;
+
+  /**
+   * The language in which it was written, and those in which it is there, too.
+   *
+   * @generated from field: string language = 8;
+   */
+  language: string;
+
+  /**
+   * @generated from field: repeated string languages = 9;
+   */
+  languages: string[];
 };
 
 /**
@@ -73,8 +85,37 @@ export const TermsVersionSchema: GenMessage<TermsVersion> = /*@__PURE__*/
   messageDesc(file_innkeeper_sales_v1_terms, 0);
 
 /**
- * Terms is one of the host's texts.
+ * TermsWords is a text in a language.
  *
+ * @generated from message innkeeper.sales.v1.TermsWords
+ */
+export type TermsWords = Message<"innkeeper.sales.v1.TermsWords"> & {
+  /**
+   * "en" or "de".
+   *
+   * @generated from field: string language = 1;
+   */
+  language: string;
+
+  /**
+   * @generated from field: string name = 2;
+   */
+  name: string;
+
+  /**
+   * @generated from field: string body = 3;
+   */
+  body: string;
+};
+
+/**
+ * Describes the message innkeeper.sales.v1.TermsWords.
+ * Use `create(TermsWordsSchema)` to create a new message.
+ */
+export const TermsWordsSchema: GenMessage<TermsWords> = /*@__PURE__*/
+  messageDesc(file_innkeeper_sales_v1_terms, 1);
+
+/**
  * @generated from message innkeeper.sales.v1.Terms
  */
 export type Terms = Message<"innkeeper.sales.v1.Terms"> & {
@@ -103,6 +144,11 @@ export type Terms = Message<"innkeeper.sales.v1.Terms"> & {
    * @generated from field: google.protobuf.Timestamp retired_at = 4;
    */
   retiredAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: innkeeper.sales.v1.TermsRole role = 5;
+   */
+  role: TermsRole;
 };
 
 /**
@@ -110,7 +156,7 @@ export type Terms = Message<"innkeeper.sales.v1.Terms"> & {
  * Use `create(TermsSchema)` to create a new message.
  */
 export const TermsSchema: GenMessage<Terms> = /*@__PURE__*/
-  messageDesc(file_innkeeper_sales_v1_terms, 1);
+  messageDesc(file_innkeeper_sales_v1_terms, 2);
 
 /**
  * @generated from message innkeeper.sales.v1.ListTermsRequest
@@ -123,7 +169,7 @@ export type ListTermsRequest = Message<"innkeeper.sales.v1.ListTermsRequest"> & 
  * Use `create(ListTermsRequestSchema)` to create a new message.
  */
 export const ListTermsRequestSchema: GenMessage<ListTermsRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_sales_v1_terms, 2);
+  messageDesc(file_innkeeper_sales_v1_terms, 3);
 
 /**
  * @generated from message innkeeper.sales.v1.ListTermsResponse
@@ -140,6 +186,13 @@ export type ListTermsResponse = Message<"innkeeper.sales.v1.ListTermsResponse"> 
    * @generated from field: uint32 customers = 2;
    */
   customers: number;
+
+  /**
+   * The host's usual language, in which new ones are written.
+   *
+   * @generated from field: string language = 3;
+   */
+  language: string;
 };
 
 /**
@@ -147,7 +200,7 @@ export type ListTermsResponse = Message<"innkeeper.sales.v1.ListTermsResponse"> 
  * Use `create(ListTermsResponseSchema)` to create a new message.
  */
 export const ListTermsResponseSchema: GenMessage<ListTermsResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_sales_v1_terms, 3);
+  messageDesc(file_innkeeper_sales_v1_terms, 4);
 
 /**
  * NewVersion is a version that is to be published.
@@ -176,6 +229,13 @@ export type NewVersion = Message<"innkeeper.sales.v1.NewVersion"> & {
    * @generated from field: bool asks = 3;
    */
   asks: boolean;
+
+  /**
+   * The same in other languages than the host's usual one. It holds in each of them.
+   *
+   * @generated from field: repeated innkeeper.sales.v1.TermsWords words = 4;
+   */
+  words: TermsWords[];
 };
 
 /**
@@ -183,7 +243,7 @@ export type NewVersion = Message<"innkeeper.sales.v1.NewVersion"> & {
  * Use `create(NewVersionSchema)` to create a new message.
  */
 export const NewVersionSchema: GenMessage<NewVersion> = /*@__PURE__*/
-  messageDesc(file_innkeeper_sales_v1_terms, 4);
+  messageDesc(file_innkeeper_sales_v1_terms, 5);
 
 /**
  * @generated from message innkeeper.sales.v1.CreateTermsRequest
@@ -200,6 +260,13 @@ export type CreateTermsRequest = Message<"innkeeper.sales.v1.CreateTermsRequest"
    * @generated from field: innkeeper.sales.v1.NewVersion version = 2;
    */
   version?: NewVersion | undefined;
+
+  /**
+   * Unset for something else.
+   *
+   * @generated from field: innkeeper.sales.v1.TermsRole role = 3;
+   */
+  role: TermsRole;
 };
 
 /**
@@ -207,7 +274,7 @@ export type CreateTermsRequest = Message<"innkeeper.sales.v1.CreateTermsRequest"
  * Use `create(CreateTermsRequestSchema)` to create a new message.
  */
 export const CreateTermsRequestSchema: GenMessage<CreateTermsRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_sales_v1_terms, 5);
+  messageDesc(file_innkeeper_sales_v1_terms, 6);
 
 /**
  * @generated from message innkeeper.sales.v1.CreateTermsResponse
@@ -224,7 +291,7 @@ export type CreateTermsResponse = Message<"innkeeper.sales.v1.CreateTermsRespons
  * Use `create(CreateTermsResponseSchema)` to create a new message.
  */
 export const CreateTermsResponseSchema: GenMessage<CreateTermsResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_sales_v1_terms, 6);
+  messageDesc(file_innkeeper_sales_v1_terms, 7);
 
 /**
  * @generated from message innkeeper.sales.v1.AddTermsVersionRequest
@@ -246,7 +313,7 @@ export type AddTermsVersionRequest = Message<"innkeeper.sales.v1.AddTermsVersion
  * Use `create(AddTermsVersionRequestSchema)` to create a new message.
  */
 export const AddTermsVersionRequestSchema: GenMessage<AddTermsVersionRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_sales_v1_terms, 7);
+  messageDesc(file_innkeeper_sales_v1_terms, 8);
 
 /**
  * @generated from message innkeeper.sales.v1.AddTermsVersionResponse
@@ -263,7 +330,7 @@ export type AddTermsVersionResponse = Message<"innkeeper.sales.v1.AddTermsVersio
  * Use `create(AddTermsVersionResponseSchema)` to create a new message.
  */
 export const AddTermsVersionResponseSchema: GenMessage<AddTermsVersionResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_sales_v1_terms, 8);
+  messageDesc(file_innkeeper_sales_v1_terms, 9);
 
 /**
  * @generated from message innkeeper.sales.v1.RetireTermsRequest
@@ -280,7 +347,7 @@ export type RetireTermsRequest = Message<"innkeeper.sales.v1.RetireTermsRequest"
  * Use `create(RetireTermsRequestSchema)` to create a new message.
  */
 export const RetireTermsRequestSchema: GenMessage<RetireTermsRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_sales_v1_terms, 9);
+  messageDesc(file_innkeeper_sales_v1_terms, 10);
 
 /**
  * @generated from message innkeeper.sales.v1.RetireTermsResponse
@@ -293,7 +360,7 @@ export type RetireTermsResponse = Message<"innkeeper.sales.v1.RetireTermsRespons
  * Use `create(RetireTermsResponseSchema)` to create a new message.
  */
 export const RetireTermsResponseSchema: GenMessage<RetireTermsResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_sales_v1_terms, 10);
+  messageDesc(file_innkeeper_sales_v1_terms, 11);
 
 /**
  * @generated from message innkeeper.sales.v1.ReadTermsVersionRequest
@@ -310,7 +377,7 @@ export type ReadTermsVersionRequest = Message<"innkeeper.sales.v1.ReadTermsVersi
  * Use `create(ReadTermsVersionRequestSchema)` to create a new message.
  */
 export const ReadTermsVersionRequestSchema: GenMessage<ReadTermsVersionRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_sales_v1_terms, 11);
+  messageDesc(file_innkeeper_sales_v1_terms, 12);
 
 /**
  * @generated from message innkeeper.sales.v1.ReadTermsVersionResponse
@@ -335,6 +402,20 @@ export type ReadTermsVersionResponse = Message<"innkeeper.sales.v1.ReadTermsVers
    * @generated from field: string body = 4;
    */
   body: string;
+
+  /**
+   * The same in other languages.
+   *
+   * @generated from field: repeated innkeeper.sales.v1.TermsWords words = 5;
+   */
+  words: TermsWords[];
+
+  /**
+   * The language of the name and the body.
+   *
+   * @generated from field: string language = 6;
+   */
+  language: string;
 };
 
 /**
@@ -342,7 +423,82 @@ export type ReadTermsVersionResponse = Message<"innkeeper.sales.v1.ReadTermsVers
  * Use `create(ReadTermsVersionResponseSchema)` to create a new message.
  */
 export const ReadTermsVersionResponseSchema: GenMessage<ReadTermsVersionResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_sales_v1_terms, 12);
+  messageDesc(file_innkeeper_sales_v1_terms, 13);
+
+/**
+ * @generated from message innkeeper.sales.v1.SetTermsRoleRequest
+ */
+export type SetTermsRoleRequest = Message<"innkeeper.sales.v1.SetTermsRoleRequest"> & {
+  /**
+   * @generated from field: string terms_id = 1;
+   */
+  termsId: string;
+
+  /**
+   * @generated from field: innkeeper.sales.v1.TermsRole role = 2;
+   */
+  role: TermsRole;
+};
+
+/**
+ * Describes the message innkeeper.sales.v1.SetTermsRoleRequest.
+ * Use `create(SetTermsRoleRequestSchema)` to create a new message.
+ */
+export const SetTermsRoleRequestSchema: GenMessage<SetTermsRoleRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_sales_v1_terms, 14);
+
+/**
+ * @generated from message innkeeper.sales.v1.SetTermsRoleResponse
+ */
+export type SetTermsRoleResponse = Message<"innkeeper.sales.v1.SetTermsRoleResponse"> & {
+  /**
+   * @generated from field: innkeeper.sales.v1.Terms terms = 1;
+   */
+  terms?: Terms | undefined;
+};
+
+/**
+ * Describes the message innkeeper.sales.v1.SetTermsRoleResponse.
+ * Use `create(SetTermsRoleResponseSchema)` to create a new message.
+ */
+export const SetTermsRoleResponseSchema: GenMessage<SetTermsRoleResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_sales_v1_terms, 15);
+
+/**
+ * @generated from message innkeeper.sales.v1.DraftTermsRequest
+ */
+export type DraftTermsRequest = Message<"innkeeper.sales.v1.DraftTermsRequest"> & {
+  /**
+   * @generated from field: innkeeper.sales.v1.TermsRole role = 1;
+   */
+  role: TermsRole;
+};
+
+/**
+ * Describes the message innkeeper.sales.v1.DraftTermsRequest.
+ * Use `create(DraftTermsRequestSchema)` to create a new message.
+ */
+export const DraftTermsRequestSchema: GenMessage<DraftTermsRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_sales_v1_terms, 16);
+
+/**
+ * @generated from message innkeeper.sales.v1.DraftTermsResponse
+ */
+export type DraftTermsResponse = Message<"innkeeper.sales.v1.DraftTermsResponse"> & {
+  /**
+   * In the host's usual language first.
+   *
+   * @generated from field: repeated innkeeper.sales.v1.TermsWords words = 1;
+   */
+  words: TermsWords[];
+};
+
+/**
+ * Describes the message innkeeper.sales.v1.DraftTermsResponse.
+ * Use `create(DraftTermsResponseSchema)` to create a new message.
+ */
+export const DraftTermsResponseSchema: GenMessage<DraftTermsResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_sales_v1_terms, 17);
 
 /**
  * @generated from message innkeeper.sales.v1.ListAgreementsRequest
@@ -359,7 +515,7 @@ export type ListAgreementsRequest = Message<"innkeeper.sales.v1.ListAgreementsRe
  * Use `create(ListAgreementsRequestSchema)` to create a new message.
  */
 export const ListAgreementsRequestSchema: GenMessage<ListAgreementsRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_sales_v1_terms, 13);
+  messageDesc(file_innkeeper_sales_v1_terms, 18);
 
 /**
  * TermsForCustomer is a text as it is with one customer.
@@ -412,7 +568,7 @@ export type TermsForCustomer = Message<"innkeeper.sales.v1.TermsForCustomer"> & 
  * Use `create(TermsForCustomerSchema)` to create a new message.
  */
 export const TermsForCustomerSchema: GenMessage<TermsForCustomer> = /*@__PURE__*/
-  messageDesc(file_innkeeper_sales_v1_terms, 14);
+  messageDesc(file_innkeeper_sales_v1_terms, 19);
 
 /**
  * Agreement is that somebody agreed to a version.
@@ -455,7 +611,7 @@ export type Agreement = Message<"innkeeper.sales.v1.Agreement"> & {
  * Use `create(AgreementSchema)` to create a new message.
  */
 export const AgreementSchema: GenMessage<Agreement> = /*@__PURE__*/
-  messageDesc(file_innkeeper_sales_v1_terms, 15);
+  messageDesc(file_innkeeper_sales_v1_terms, 20);
 
 /**
  * @generated from message innkeeper.sales.v1.ListAgreementsResponse
@@ -472,7 +628,7 @@ export type ListAgreementsResponse = Message<"innkeeper.sales.v1.ListAgreementsR
  * Use `create(ListAgreementsResponseSchema)` to create a new message.
  */
 export const ListAgreementsResponseSchema: GenMessage<ListAgreementsResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_sales_v1_terms, 16);
+  messageDesc(file_innkeeper_sales_v1_terms, 21);
 
 /**
  * @generated from message innkeeper.sales.v1.AgreeRequest
@@ -496,7 +652,7 @@ export type AgreeRequest = Message<"innkeeper.sales.v1.AgreeRequest"> & {
  * Use `create(AgreeRequestSchema)` to create a new message.
  */
 export const AgreeRequestSchema: GenMessage<AgreeRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_sales_v1_terms, 17);
+  messageDesc(file_innkeeper_sales_v1_terms, 22);
 
 /**
  * @generated from message innkeeper.sales.v1.AgreeResponse
@@ -509,7 +665,73 @@ export type AgreeResponse = Message<"innkeeper.sales.v1.AgreeResponse"> & {
  * Use `create(AgreeResponseSchema)` to create a new message.
  */
 export const AgreeResponseSchema: GenMessage<AgreeResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_sales_v1_terms, 18);
+  messageDesc(file_innkeeper_sales_v1_terms, 23);
+
+/**
+ * Terms is one of the host's texts.
+ * TermsRole is what a text is, so that the shop knows where it belongs (ADR-0051, decision 5).
+ *
+ * @generated from enum innkeeper.sales.v1.TermsRole
+ */
+export enum TermsRole {
+  /**
+   * @generated from enum value: TERMS_ROLE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * The terms of service.
+   *
+   * @generated from enum value: TERMS_ROLE_TERMS = 1;
+   */
+  TERMS = 1,
+
+  /**
+   * @generated from enum value: TERMS_ROLE_PRIVACY = 2;
+   */
+  PRIVACY = 2,
+
+  /**
+   * How consumers withdraw within 14 days.
+   *
+   * @generated from enum value: TERMS_ROLE_WITHDRAWAL = 3;
+   */
+  WITHDRAWAL = 3,
+
+  /**
+   * Who the host is.
+   *
+   * @generated from enum value: TERMS_ROLE_PROVIDER = 4;
+   */
+  PROVIDER = 4,
+
+  /**
+   * How people with disabilities can use the shop.
+   *
+   * @generated from enum value: TERMS_ROLE_ACCESSIBILITY = 5;
+   */
+  ACCESSIBILITY = 5,
+
+  /**
+   * The agreement on processing data for the customer.
+   *
+   * @generated from enum value: TERMS_ROLE_DATA = 6;
+   */
+  DATA = 6,
+
+  /**
+   * Anything else. There can be many of these, and one of each of the others.
+   *
+   * @generated from enum value: TERMS_ROLE_OTHER = 7;
+   */
+  OTHER = 7,
+}
+
+/**
+ * Describes the enum innkeeper.sales.v1.TermsRole.
+ */
+export const TermsRoleSchema: GenEnum<TermsRole> = /*@__PURE__*/
+  enumDesc(file_innkeeper_sales_v1_terms, 0);
 
 /**
  * TermsService is about the host's own legal texts, such as the terms or the privacy
@@ -560,6 +782,27 @@ export const TermsService: GenService<{
     methodKind: "unary";
     input: typeof RetireTermsRequestSchema;
     output: typeof RetireTermsResponseSchema;
+  },
+  /**
+   * SetTermsRole says what a text is. AlreadyExists if another one that holds is that.
+   *
+   * @generated from rpc innkeeper.sales.v1.TermsService.SetTermsRole
+   */
+  setTermsRole: {
+    methodKind: "unary";
+    input: typeof SetTermsRoleRequestSchema;
+    output: typeof SetTermsRoleResponseSchema;
+  },
+  /**
+   * DraftTerms returns a text to begin with, in all languages, with who sells filled in.
+   * There is one for withdrawing alone: that of the law. NotFound for the others.
+   *
+   * @generated from rpc innkeeper.sales.v1.TermsService.DraftTerms
+   */
+  draftTerms: {
+    methodKind: "unary";
+    input: typeof DraftTermsRequestSchema;
+    output: typeof DraftTermsResponseSchema;
   },
   /**
    * ReadTermsVersion returns what a version says. Such texts are for everybody who is

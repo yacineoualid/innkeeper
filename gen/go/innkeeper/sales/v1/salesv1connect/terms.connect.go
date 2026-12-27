@@ -35,6 +35,10 @@ const (
 	TermsServiceAddTermsVersionProcedure = "/innkeeper.sales.v1.TermsService/AddTermsVersion"
 	// TermsServiceRetireTermsProcedure is the procedure name of the TermsService's RetireTerms RPC.
 	TermsServiceRetireTermsProcedure = "/innkeeper.sales.v1.TermsService/RetireTerms"
+	// TermsServiceSetTermsRoleProcedure is the procedure name of the TermsService's SetTermsRole RPC.
+	TermsServiceSetTermsRoleProcedure = "/innkeeper.sales.v1.TermsService/SetTermsRole"
+	// TermsServiceDraftTermsProcedure is the procedure name of the TermsService's DraftTerms RPC.
+	TermsServiceDraftTermsProcedure = "/innkeeper.sales.v1.TermsService/DraftTerms"
 	// TermsServiceReadTermsVersionProcedure is the procedure name of the TermsService's
 	// ReadTermsVersion RPC.
 	TermsServiceReadTermsVersionProcedure = "/innkeeper.sales.v1.TermsService/ReadTermsVersion"
@@ -75,6 +79,21 @@ var (
 			Procedure:  TermsServiceRetireTermsProcedure,
 		}
 	})
+	termsServiceSetTermsRoleSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_sales_v1_terms_proto.Services().ByName("TermsService").Methods().ByName("SetTermsRole"),
+			Procedure:  TermsServiceSetTermsRoleProcedure,
+		}
+	})
+	termsServiceDraftTermsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType:       connect.StreamTypeUnary,
+			Schema:           v1.File_innkeeper_sales_v1_terms_proto.Services().ByName("TermsService").Methods().ByName("DraftTerms"),
+			Procedure:        TermsServiceDraftTermsProcedure,
+			IdempotencyLevel: connect.IdempotencyNoSideEffects,
+		}
+	})
 	termsServiceReadTermsVersionSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType:       connect.StreamTypeUnary,
@@ -112,6 +131,11 @@ type TermsServiceClient interface {
 	AddTermsVersion(context.Context, *v1.AddTermsVersionRequest) (*v1.AddTermsVersionResponse, error)
 	// RetireTerms has a text hold no longer. One to which nobody agreed is removed.
 	RetireTerms(context.Context, *v1.RetireTermsRequest) (*v1.RetireTermsResponse, error)
+	// SetTermsRole says what a text is. AlreadyExists if another one that holds is that.
+	SetTermsRole(context.Context, *v1.SetTermsRoleRequest) (*v1.SetTermsRoleResponse, error)
+	// DraftTerms returns a text to begin with, in all languages, with who sells filled in.
+	// There is one for withdrawing alone: that of the law. NotFound for the others.
+	DraftTerms(context.Context, *v1.DraftTermsRequest) (*v1.DraftTermsResponse, error)
 	// ReadTermsVersion returns what a version says. Such texts are for everybody who is
 	// signed in.
 	ReadTermsVersion(context.Context, *v1.ReadTermsVersionRequest) (*v1.ReadTermsVersionResponse, error)
@@ -141,6 +165,11 @@ type TermsServiceHandler interface {
 	AddTermsVersion(context.Context, *v1.AddTermsVersionRequest) (*v1.AddTermsVersionResponse, error)
 	// RetireTerms has a text hold no longer. One to which nobody agreed is removed.
 	RetireTerms(context.Context, *v1.RetireTermsRequest) (*v1.RetireTermsResponse, error)
+	// SetTermsRole says what a text is. AlreadyExists if another one that holds is that.
+	SetTermsRole(context.Context, *v1.SetTermsRoleRequest) (*v1.SetTermsRoleResponse, error)
+	// DraftTerms returns a text to begin with, in all languages, with who sells filled in.
+	// There is one for withdrawing alone: that of the law. NotFound for the others.
+	DraftTerms(context.Context, *v1.DraftTermsRequest) (*v1.DraftTermsResponse, error)
 	// ReadTermsVersion returns what a version says. Such texts are for everybody who is
 	// signed in.
 	ReadTermsVersion(context.Context, *v1.ReadTermsVersionRequest) (*v1.ReadTermsVersionResponse, error)
@@ -161,6 +190,8 @@ func RegisterTermsServiceHandler(server *connect.Server, svc TermsServiceHandler
 		connect.Method{Spec: termsServiceCreateTermsSpec(), Handler: adapter.createTerms},
 		connect.Method{Spec: termsServiceAddTermsVersionSpec(), Handler: adapter.addTermsVersion},
 		connect.Method{Spec: termsServiceRetireTermsSpec(), Handler: adapter.retireTerms},
+		connect.Method{Spec: termsServiceSetTermsRoleSpec(), Handler: adapter.setTermsRole},
+		connect.Method{Spec: termsServiceDraftTermsSpec(), Handler: adapter.draftTerms},
 		connect.Method{Spec: termsServiceReadTermsVersionSpec(), Handler: adapter.readTermsVersion},
 		connect.Method{Spec: termsServiceListAgreementsSpec(), Handler: adapter.listAgreements},
 		connect.Method{Spec: termsServiceAgreeSpec(), Handler: adapter.agree},
@@ -184,6 +215,14 @@ func (UnimplementedTermsServiceHandler) AddTermsVersion(context.Context, *v1.Add
 
 func (UnimplementedTermsServiceHandler) RetireTerms(context.Context, *v1.RetireTermsRequest) (*v1.RetireTermsResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.sales.v1.TermsService.RetireTerms is not implemented")
+}
+
+func (UnimplementedTermsServiceHandler) SetTermsRole(context.Context, *v1.SetTermsRoleRequest) (*v1.SetTermsRoleResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.sales.v1.TermsService.SetTermsRole is not implemented")
+}
+
+func (UnimplementedTermsServiceHandler) DraftTerms(context.Context, *v1.DraftTermsRequest) (*v1.DraftTermsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.sales.v1.TermsService.DraftTerms is not implemented")
 }
 
 func (UnimplementedTermsServiceHandler) ReadTermsVersion(context.Context, *v1.ReadTermsVersionRequest) (*v1.ReadTermsVersionResponse, error) {
@@ -229,6 +268,22 @@ func (c *termsServiceClient) AddTermsVersion(ctx context.Context, req *v1.AddTer
 func (c *termsServiceClient) RetireTerms(ctx context.Context, req *v1.RetireTermsRequest) (*v1.RetireTermsResponse, error) {
 	var res v1.RetireTermsResponse
 	if err := c.client.CallUnary(ctx, termsServiceRetireTermsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *termsServiceClient) SetTermsRole(ctx context.Context, req *v1.SetTermsRoleRequest) (*v1.SetTermsRoleResponse, error) {
+	var res v1.SetTermsRoleResponse
+	if err := c.client.CallUnary(ctx, termsServiceSetTermsRoleSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *termsServiceClient) DraftTerms(ctx context.Context, req *v1.DraftTermsRequest) (*v1.DraftTermsResponse, error) {
+	var res v1.DraftTermsResponse
+	if err := c.client.CallUnary(ctx, termsServiceDraftTermsSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -302,6 +357,30 @@ func (h termsServiceHandler) retireTerms(ctx context.Context, _ connect.Spec, st
 		return err
 	}
 	res, err := h.svc.RetireTerms(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h termsServiceHandler) setTermsRole(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SetTermsRoleRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SetTermsRole(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h termsServiceHandler) draftTerms(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.DraftTermsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.DraftTerms(ctx, &req)
 	if err != nil {
 		return err
 	}

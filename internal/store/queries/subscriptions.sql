@@ -92,7 +92,10 @@ ORDER BY id FOR UPDATE;
 
 -- name: ListProductPlaces :many
 -- A customer's places that come with products, and the project in each.
-SELECT s.id, s.started_at, p.name AS product_name, sqlc.embed(l), a.id AS project_id, a.name AS project_name
+SELECT s.id, s.started_at,
+    -- As they know it.
+    coalesce((SELECT w.name FROM product_words w JOIN buyers b ON b.language = w.language WHERE w.product_id = p.id AND b.customer_id = s.customer_id), p.name)::text AS product_name,
+    sqlc.embed(l), a.id AS project_id, a.name AS project_name
 FROM subscriptions s
 JOIN products p ON p.id = s.product_id
 JOIN plans l ON l.id = p.plan_id

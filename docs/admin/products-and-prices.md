@@ -2,7 +2,7 @@
 
 What you sell, at which prices, on which terms, and as whom. It is under **Sales** in the console, for a commercial hosting service. If you have customers already and want to begin, press [**Sell from this server**](setup-and-settings.md#sell-from-this-server) in the settings.
 
-**Bills do not come by themselves yet.** You [write them](bills.md) for now. Renewals, cards and the shop come one after the other, as [the plan](../p3-plan.md) has it. What you enter here is what they will use.
+[Bills](bills.md) are written from what you enter here, and [come by themselves](renewals.md) if you want. For now, you give customers what they have. A shop where people order for themselves is being built, as [the plan](../p3-plan.md) has it. **Sales → Shop** says [what it will need](#what-a-shop-needs).
 
 Owners and staff with the role *Billing* can change all of it. Auditors can read it. System administrators and support do not see prices ([staff and roles](staff-and-roles.md)).
 
@@ -41,6 +41,12 @@ The kind stays for ever; all else can change. The name will be on the invoice, a
 - **Retired**: nobody any more. Who has it keeps it.
 
 A plan with which something is sold cannot be removed.
+
+### In German and English
+
+A product can have a name and a description in the other language, too: **In German, too** in its form. Customers read theirs in the panel, on bills, in emails and in the shop. Which one that is stands in their [billing details](taxes.md#who-a-customer-is). Whoever chose nothing reads your usual one, which you set under **Sales → Bills**.
+
+What is there in one language only is shown in that one. Bills that are written already stay as they are.
 
 ## Prices
 
@@ -96,7 +102,7 @@ Codes with which somebody pays less. They are under **Sales → Vouchers** ([ADR
 
 ## Your terms
 
-**Sales → Terms** has your own texts, such as the terms of service or the privacy notice. Innkeeper brings none: they have to fit your business, and a text that is wrong for your country is worse than none.
+**Sales → Terms** has your own texts, such as the terms of service or the privacy notice. Innkeeper brings none but [one of the law](#withdrawal-within-14-days): they have to fit your business, and a text that is wrong for your country is worse than none.
 
 **Add a text** takes plain text. A line that begins with `#` is a heading, one with `-` an item of a list, and words between `**` are bold. Links stay text, with their address.
 
@@ -109,6 +115,16 @@ With an [email relay](setup-and-settings.md#email-relay), the owners of all cust
 The customer's page in the console has who agreed to which version, when, and from which address. That stays known as it was, also once the person or the customer is gone. Nobody on your staff can agree for a customer. Innkeeper turns nothing off for those who do not agree.
 
 **Retire** has a text hold no longer. One that nobody agreed to is removed.
+
+**What it is** says what a text is for, so that the shop knows where it belongs: at the foot of its pages, next to the order, or in the email that confirms one. There is one text of each kind, and any number of others.
+
+**In German, too** has the same text in the other language. It is published with the version, and does not change afterwards either. Customers read the one of their browser, and can switch. If the two do not say the same, that is your risk: many contracts say which one counts.
+
+### Withdrawal within 14 days
+
+The EU has a [model text](https://publications.europa.eu/resource/celex/02011L0083-20220528) with which consumers are told how to withdraw, and a form for it. Whoever uses it as it is, and fills it in right, has told them what the law wants. So here, Innkeeper has a text for you: choose *Withdrawal within 14 days*, and **Begin with the EU's model text**. Your name, address, telephone number and email address are filled in, in both languages. If one of them changes, publish a new version.
+
+It is the text for services, with the button to withdraw that shops need since June 2026. The page to which it leads comes with the shop. For the UK, the law has [a model of its own](https://www.legislation.gov.uk/uksi/2013/3134/schedule/3), which speaks of cancelling.
 
 ### Which texts hosts usually need
 
@@ -126,6 +142,18 @@ This list is a beginning and no legal advice. Have somebody look at it who knows
 | USA | Privacy policy | California wants one from every commercial site that [collects data of people there](https://oag.ca.gov/privacy/facts/online-privacy/privacy-policy) |
 | USA | Copyright policy | Whom to write to about stolen works, and that you end the accounts of those who do it again and again. Both, and an [agent named at the Copyright Office](https://www.copyright.gov/dmca-directory/), are among the conditions for [not being liable](https://www.law.cornell.edu/uscode/text/17/512) for what customers upload |
 | USA | Renewal by itself | What it costs, how often, and how to stop it, clear before they buy. [California](https://codes.findlaw.com/ca/business-and-professions-code/bpc-sect-17602/) wants consent to that apart from the rest, and other states have rules, too |
+
+## What a shop needs
+
+**Sales → Shop** lists what has to be there before people can order for themselves, and what of it is missing, with a link to where you see to it. It cannot be opened yet.
+
+| | What |
+|---|---|
+| **Nobody can do without** | Who sells, with an email address, and in the EU and the UK a telephone number. How you stand with the tax office. Hosting on sale, with a price in your currency. A bank account or Stripe, with which real money moves. An email relay, as the law wants each order confirmed. A name for the panel, so that browsers warn nobody. A server for sites that answers. Terms of service, and a privacy notice |
+| **In the EU and the UK, too** | How consumers withdraw, and who you are |
+| **Better with it** | An agreement on processing data, a word on accessibility, all of it in German and English, bills that come by themselves, and a place for backups |
+
+The list looks at whether a text is there, and not at what it says.
 
 ## What customers see
 

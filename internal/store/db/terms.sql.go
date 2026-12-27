@@ -34,7 +34,7 @@ func (q *Queries) DeleteTerms(ctx context.Context, id uuid.UUID) error {
 }
 
 const getTermVersion = `-- name: GetTermVersion :one
-SELECT v.id, v.terms_id, v.number, v.body, v.holds_from, v.asks, v.created_at, v.created_by, t.name FROM term_versions v JOIN terms t ON t.id = v.terms_id WHERE v.id = $1
+SELECT v.id, v.terms_id, v.number, v.body, v.holds_from, v.asks, v.created_at, v.created_by, v.language, t.name FROM term_versions v JOIN terms t ON t.id = v.terms_id WHERE v.id = $1
 `
 
 type GetTermVersionRow struct {
@@ -54,6 +54,7 @@ func (q *Queries) GetTermVersion(ctx context.Context, id uuid.UUID) (GetTermVers
 		&i.TermVersion.Asks,
 		&i.TermVersion.CreatedAt,
 		&i.TermVersion.CreatedBy,
+		&i.TermVersion.Language,
 		&i.Name,
 	)
 	return i, err
@@ -94,14 +95,15 @@ func (q *Queries) InsertAgreement(ctx context.Context, arg InsertAgreementParams
 }
 
 const insertTermVersion = `-- name: InsertTermVersion :one
-INSERT INTO term_versions (terms_id, number, body, holds_from, asks, created_at, created_by)
-VALUES ($1, (SELECT coalesce(max(number), 0) + 1 FROM term_versions WHERE terms_id = $1), $2, $3, $4, $5, $6)
-RETURNING id, terms_id, number, body, holds_from, asks, created_at, created_by
+INSERT INTO term_versions (terms_id, number, body, language, holds_from, asks, created_at, created_by)
+VALUES ($1, (SELECT coalesce(max(number), 0) + 1 FROM term_versions WHERE terms_id = $1), $2, $3, $4, $5, $6, $7)
+RETURNING id, terms_id, number, body, holds_from, asks, created_at, created_by, language
 `
 
 type InsertTermVersionParams struct {
 	TermsID   uuid.UUID
 	Body      string
+	Language  string
 	HoldsFrom time.Time
 	Asks      bool
 	Now       time.Time
@@ -112,6 +114,7 @@ func (q *Queries) InsertTermVersion(ctx context.Context, arg InsertTermVersionPa
 	row := q.db.QueryRow(ctx, insertTermVersion,
 		arg.TermsID,
 		arg.Body,
+		arg.Language,
 		arg.HoldsFrom,
 		arg.Asks,
 		arg.Now,
@@ -127,27 +130,51 @@ func (q *Queries) InsertTermVersion(ctx context.Context, arg InsertTermVersionPa
 		&i.Asks,
 		&i.CreatedAt,
 		&i.CreatedBy,
+		&i.Language,
 	)
 	return i, err
 }
 
+const insertTermWords = `-- name: InsertTermWords :exec
+INSERT INTO term_words (version_id, language, name, body) VALUES ($1, $2, $3, $4)
+`
+
+type InsertTermWordsParams struct {
+	VersionID uuid.UUID
+	Language  string
+	Name      string
+	Body      string
+}
+
+func (q *Queries) InsertTermWords(ctx context.Context, arg InsertTermWordsParams) error {
+	_, err := q.db.Exec(ctx, insertTermWords,
+		arg.VersionID,
+		arg.Language,
+		arg.Name,
+		arg.Body,
+	)
+	return err
+}
+
 const insertTerms = `-- name: InsertTerms :one
-INSERT INTO terms (name, created_at) VALUES ($1, $2) RETURNING id, name, created_at, retired_at
+INSERT INTO terms (name, role, created_at) VALUES ($1, $2, $3) RETURNING id, name, created_at, retired_at, role
 `
 
 type InsertTermsParams struct {
 	Name string
+	Role string
 	Now  time.Time
 }
 
 func (q *Queries) InsertTerms(ctx context.Context, arg InsertTermsParams) (Term, error) {
-	row := q.db.QueryRow(ctx, insertTerms, arg.Name, arg.Now)
+	row := q.db.QueryRow(ctx, insertTerms, arg.Name, arg.Role, arg.Now)
 	var i Term
 	err := row.Scan(
 		&i.ID,
 		&i.Name,
 		&i.CreatedAt,
 		&i.RetiredAt,
+		&i.Role,
 	)
 	return i, err
 }
@@ -228,9 +255,10 @@ func (q *Queries) ListCustomerIDs(ctx context.Context) ([]uuid.UUID, error) {
 }
 
 const listTermVersions = `-- name: ListTermVersions :many
-SELECT v.id, v.terms_id, v.number, v.holds_from, v.asks, v.created_at, coalesce(u.name, '')::text AS created_by_name,
+SELECT v.id, v.terms_id, v.number, v.language, v.holds_from, v.asks, v.created_at, coalesce(u.name, '')::text AS created_by_name,
     (SELECT count(*) FROM agreements a WHERE a.version_id = v.id AND a.customer_id IS NOT NULL)::integer AS agreed,
-    (SELECT count(*) FROM agreements a WHERE a.version_id = v.id)::integer AS ever
+    (SELECT count(*) FROM agreements a WHERE a.version_id = v.id)::integer AS ever,
+    ARRAY(SELECT w.language FROM term_words w WHERE w.version_id = v.id ORDER BY w.language)::text[] AS languages
 FROM term_versions v LEFT JOIN users u ON u.id = v.created_by
 ORDER BY v.terms_id, v.number DESC
 `
@@ -239,12 +267,14 @@ type ListTermVersionsRow struct {
 	ID            uuid.UUID
 	TermsID       uuid.UUID
 	Number        int32
+	Language      string
 	HoldsFrom     time.Time
 	Asks          bool
 	CreatedAt     time.Time
 	CreatedByName string
 	Agreed        int32
 	Ever          int32
+	Languages     []string
 }
 
 // Of all texts, without what they say: the newest first. With how many customers that
@@ -262,12 +292,43 @@ func (q *Queries) ListTermVersions(ctx context.Context) ([]ListTermVersionsRow, 
 			&i.ID,
 			&i.TermsID,
 			&i.Number,
+			&i.Language,
 			&i.HoldsFrom,
 			&i.Asks,
 			&i.CreatedAt,
 			&i.CreatedByName,
 			&i.Agreed,
 			&i.Ever,
+			&i.Languages,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listTermWords = `-- name: ListTermWords :many
+SELECT version_id, language, name, body FROM term_words WHERE version_id = $1 ORDER BY language
+`
+
+func (q *Queries) ListTermWords(ctx context.Context, versionID uuid.UUID) ([]TermWord, error) {
+	rows, err := q.db.Query(ctx, listTermWords, versionID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []TermWord{}
+	for rows.Next() {
+		var i TermWord
+		if err := rows.Scan(
+			&i.VersionID,
+			&i.Language,
+			&i.Name,
+			&i.Body,
 		); err != nil {
 			return nil, err
 		}
@@ -281,7 +342,7 @@ func (q *Queries) ListTermVersions(ctx context.Context) ([]ListTermVersionsRow, 
 
 const listTerms = `-- name: ListTerms :many
 
-SELECT id, name, created_at, retired_at FROM terms ORDER BY retired_at IS NOT NULL, lower(name), id
+SELECT id, name, created_at, retired_at, role FROM terms ORDER BY retired_at IS NOT NULL, lower(name), id
 `
 
 // SPDX-License-Identifier: AGPL-3.0-only
@@ -301,6 +362,7 @@ func (q *Queries) ListTerms(ctx context.Context) ([]Term, error) {
 			&i.Name,
 			&i.CreatedAt,
 			&i.RetiredAt,
+			&i.Role,
 		); err != nil {
 			return nil, err
 		}
@@ -313,7 +375,7 @@ func (q *Queries) ListTerms(ctx context.Context) ([]Term, error) {
 }
 
 const lockTerms = `-- name: LockTerms :one
-SELECT id, name, created_at, retired_at FROM terms WHERE id = $1 FOR UPDATE
+SELECT id, name, created_at, retired_at, role FROM terms WHERE id = $1 FOR UPDATE
 `
 
 func (q *Queries) LockTerms(ctx context.Context, id uuid.UUID) (Term, error) {
@@ -324,6 +386,7 @@ func (q *Queries) LockTerms(ctx context.Context, id uuid.UUID) (Term, error) {
 		&i.Name,
 		&i.CreatedAt,
 		&i.RetiredAt,
+		&i.Role,
 	)
 	return i, err
 }
@@ -339,5 +402,19 @@ type RetireTermsParams struct {
 
 func (q *Queries) RetireTerms(ctx context.Context, arg RetireTermsParams) error {
 	_, err := q.db.Exec(ctx, retireTerms, arg.Now, arg.ID)
+	return err
+}
+
+const setTermsRole = `-- name: SetTermsRole :exec
+UPDATE terms SET role = $1 WHERE id = $2
+`
+
+type SetTermsRoleParams struct {
+	Role string
+	ID   uuid.UUID
+}
+
+func (q *Queries) SetTermsRole(ctx context.Context, arg SetTermsRoleParams) error {
+	_, err := q.db.Exec(ctx, setTermsRole, arg.Role, arg.ID)
 	return err
 }

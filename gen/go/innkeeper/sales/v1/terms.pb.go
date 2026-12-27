@@ -25,6 +25,78 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// Terms is one of the host's texts.
+// TermsRole is what a text is, so that the shop knows where it belongs (ADR-0051, decision 5).
+type TermsRole int32
+
+const (
+	TermsRole_TERMS_ROLE_UNSPECIFIED TermsRole = 0
+	// The terms of service.
+	TermsRole_TERMS_ROLE_TERMS   TermsRole = 1
+	TermsRole_TERMS_ROLE_PRIVACY TermsRole = 2
+	// How consumers withdraw within 14 days.
+	TermsRole_TERMS_ROLE_WITHDRAWAL TermsRole = 3
+	// Who the host is.
+	TermsRole_TERMS_ROLE_PROVIDER TermsRole = 4
+	// How people with disabilities can use the shop.
+	TermsRole_TERMS_ROLE_ACCESSIBILITY TermsRole = 5
+	// The agreement on processing data for the customer.
+	TermsRole_TERMS_ROLE_DATA TermsRole = 6
+	// Anything else. There can be many of these, and one of each of the others.
+	TermsRole_TERMS_ROLE_OTHER TermsRole = 7
+)
+
+// Enum value maps for TermsRole.
+var (
+	TermsRole_name = map[int32]string{
+		0: "TERMS_ROLE_UNSPECIFIED",
+		1: "TERMS_ROLE_TERMS",
+		2: "TERMS_ROLE_PRIVACY",
+		3: "TERMS_ROLE_WITHDRAWAL",
+		4: "TERMS_ROLE_PROVIDER",
+		5: "TERMS_ROLE_ACCESSIBILITY",
+		6: "TERMS_ROLE_DATA",
+		7: "TERMS_ROLE_OTHER",
+	}
+	TermsRole_value = map[string]int32{
+		"TERMS_ROLE_UNSPECIFIED":   0,
+		"TERMS_ROLE_TERMS":         1,
+		"TERMS_ROLE_PRIVACY":       2,
+		"TERMS_ROLE_WITHDRAWAL":    3,
+		"TERMS_ROLE_PROVIDER":      4,
+		"TERMS_ROLE_ACCESSIBILITY": 5,
+		"TERMS_ROLE_DATA":          6,
+		"TERMS_ROLE_OTHER":         7,
+	}
+)
+
+func (x TermsRole) Enum() *TermsRole {
+	p := new(TermsRole)
+	*p = x
+	return p
+}
+
+func (x TermsRole) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (TermsRole) Descriptor() protoreflect.EnumDescriptor {
+	return file_innkeeper_sales_v1_terms_proto_enumTypes[0].Descriptor()
+}
+
+func (TermsRole) Type() protoreflect.EnumType {
+	return &file_innkeeper_sales_v1_terms_proto_enumTypes[0]
+}
+
+func (x TermsRole) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use TermsRole.Descriptor instead.
+func (TermsRole) EnumDescriptor() ([]byte, []int) {
+	return file_innkeeper_sales_v1_terms_proto_rawDescGZIP(), []int{0}
+}
+
 // TermsVersion is what a text said from some day on.
 type TermsVersion struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -37,7 +109,10 @@ type TermsVersion struct {
 	CreatedAt *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	CreatedBy string                 `protobuf:"bytes,6,opt,name=created_by,json=createdBy,proto3" json:"created_by,omitempty"`
 	// How many of the customers that are there agreed to it.
-	Agreed        uint32 `protobuf:"varint,7,opt,name=agreed,proto3" json:"agreed,omitempty"`
+	Agreed uint32 `protobuf:"varint,7,opt,name=agreed,proto3" json:"agreed,omitempty"`
+	// The language in which it was written, and those in which it is there, too.
+	Language      string   `protobuf:"bytes,8,opt,name=language,proto3" json:"language,omitempty"`
+	Languages     []string `protobuf:"bytes,9,rep,name=languages,proto3" json:"languages,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -121,7 +196,82 @@ func (x *TermsVersion) GetAgreed() uint32 {
 	return 0
 }
 
-// Terms is one of the host's texts.
+func (x *TermsVersion) GetLanguage() string {
+	if x != nil {
+		return x.Language
+	}
+	return ""
+}
+
+func (x *TermsVersion) GetLanguages() []string {
+	if x != nil {
+		return x.Languages
+	}
+	return nil
+}
+
+// TermsWords is a text in a language.
+type TermsWords struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// "en" or "de".
+	Language      string `protobuf:"bytes,1,opt,name=language,proto3" json:"language,omitempty"`
+	Name          string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Body          string `protobuf:"bytes,3,opt,name=body,proto3" json:"body,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TermsWords) Reset() {
+	*x = TermsWords{}
+	mi := &file_innkeeper_sales_v1_terms_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TermsWords) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TermsWords) ProtoMessage() {}
+
+func (x *TermsWords) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_sales_v1_terms_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TermsWords.ProtoReflect.Descriptor instead.
+func (*TermsWords) Descriptor() ([]byte, []int) {
+	return file_innkeeper_sales_v1_terms_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *TermsWords) GetLanguage() string {
+	if x != nil {
+		return x.Language
+	}
+	return ""
+}
+
+func (x *TermsWords) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *TermsWords) GetBody() string {
+	if x != nil {
+		return x.Body
+	}
+	return ""
+}
+
 type Terms struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -131,13 +281,14 @@ type Terms struct {
 	Versions []*TermsVersion `protobuf:"bytes,3,rep,name=versions,proto3" json:"versions,omitempty"`
 	// Unset for one that holds.
 	RetiredAt     *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=retired_at,json=retiredAt,proto3" json:"retired_at,omitempty"`
+	Role          TermsRole              `protobuf:"varint,5,opt,name=role,proto3,enum=innkeeper.sales.v1.TermsRole" json:"role,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Terms) Reset() {
 	*x = Terms{}
-	mi := &file_innkeeper_sales_v1_terms_proto_msgTypes[1]
+	mi := &file_innkeeper_sales_v1_terms_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -149,7 +300,7 @@ func (x *Terms) String() string {
 func (*Terms) ProtoMessage() {}
 
 func (x *Terms) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_sales_v1_terms_proto_msgTypes[1]
+	mi := &file_innkeeper_sales_v1_terms_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -162,7 +313,7 @@ func (x *Terms) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Terms.ProtoReflect.Descriptor instead.
 func (*Terms) Descriptor() ([]byte, []int) {
-	return file_innkeeper_sales_v1_terms_proto_rawDescGZIP(), []int{1}
+	return file_innkeeper_sales_v1_terms_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *Terms) GetId() string {
@@ -193,6 +344,13 @@ func (x *Terms) GetRetiredAt() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *Terms) GetRole() TermsRole {
+	if x != nil {
+		return x.Role
+	}
+	return TermsRole_TERMS_ROLE_UNSPECIFIED
+}
+
 type ListTermsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -201,7 +359,7 @@ type ListTermsRequest struct {
 
 func (x *ListTermsRequest) Reset() {
 	*x = ListTermsRequest{}
-	mi := &file_innkeeper_sales_v1_terms_proto_msgTypes[2]
+	mi := &file_innkeeper_sales_v1_terms_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -213,7 +371,7 @@ func (x *ListTermsRequest) String() string {
 func (*ListTermsRequest) ProtoMessage() {}
 
 func (x *ListTermsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_sales_v1_terms_proto_msgTypes[2]
+	mi := &file_innkeeper_sales_v1_terms_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -226,21 +384,23 @@ func (x *ListTermsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTermsRequest.ProtoReflect.Descriptor instead.
 func (*ListTermsRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_sales_v1_terms_proto_rawDescGZIP(), []int{2}
+	return file_innkeeper_sales_v1_terms_proto_rawDescGZIP(), []int{3}
 }
 
 type ListTermsResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Terms []*Terms               `protobuf:"bytes,1,rep,name=terms,proto3" json:"terms,omitempty"`
 	// How many customers there are.
-	Customers     uint32 `protobuf:"varint,2,opt,name=customers,proto3" json:"customers,omitempty"`
+	Customers uint32 `protobuf:"varint,2,opt,name=customers,proto3" json:"customers,omitempty"`
+	// The host's usual language, in which new ones are written.
+	Language      string `protobuf:"bytes,3,opt,name=language,proto3" json:"language,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ListTermsResponse) Reset() {
 	*x = ListTermsResponse{}
-	mi := &file_innkeeper_sales_v1_terms_proto_msgTypes[3]
+	mi := &file_innkeeper_sales_v1_terms_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -252,7 +412,7 @@ func (x *ListTermsResponse) String() string {
 func (*ListTermsResponse) ProtoMessage() {}
 
 func (x *ListTermsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_sales_v1_terms_proto_msgTypes[3]
+	mi := &file_innkeeper_sales_v1_terms_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -265,7 +425,7 @@ func (x *ListTermsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTermsResponse.ProtoReflect.Descriptor instead.
 func (*ListTermsResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_sales_v1_terms_proto_rawDescGZIP(), []int{3}
+	return file_innkeeper_sales_v1_terms_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *ListTermsResponse) GetTerms() []*Terms {
@@ -282,6 +442,13 @@ func (x *ListTermsResponse) GetCustomers() uint32 {
 	return 0
 }
 
+func (x *ListTermsResponse) GetLanguage() string {
+	if x != nil {
+		return x.Language
+	}
+	return ""
+}
+
 // NewVersion is a version that is to be published.
 type NewVersion struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -291,14 +458,16 @@ type NewVersion struct {
 	// From when on it holds. Unset for at once. Not in the past.
 	HoldsFrom *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=holds_from,json=holdsFrom,proto3" json:"holds_from,omitempty"`
 	// Ask the customers to agree. Otherwise they are only told.
-	Asks          bool `protobuf:"varint,3,opt,name=asks,proto3" json:"asks,omitempty"`
+	Asks bool `protobuf:"varint,3,opt,name=asks,proto3" json:"asks,omitempty"`
+	// The same in other languages than the host's usual one. It holds in each of them.
+	Words         []*TermsWords `protobuf:"bytes,4,rep,name=words,proto3" json:"words,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *NewVersion) Reset() {
 	*x = NewVersion{}
-	mi := &file_innkeeper_sales_v1_terms_proto_msgTypes[4]
+	mi := &file_innkeeper_sales_v1_terms_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -310,7 +479,7 @@ func (x *NewVersion) String() string {
 func (*NewVersion) ProtoMessage() {}
 
 func (x *NewVersion) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_sales_v1_terms_proto_msgTypes[4]
+	mi := &file_innkeeper_sales_v1_terms_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -323,7 +492,7 @@ func (x *NewVersion) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NewVersion.ProtoReflect.Descriptor instead.
 func (*NewVersion) Descriptor() ([]byte, []int) {
-	return file_innkeeper_sales_v1_terms_proto_rawDescGZIP(), []int{4}
+	return file_innkeeper_sales_v1_terms_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *NewVersion) GetBody() string {
@@ -347,18 +516,27 @@ func (x *NewVersion) GetAsks() bool {
 	return false
 }
 
+func (x *NewVersion) GetWords() []*TermsWords {
+	if x != nil {
+		return x.Words
+	}
+	return nil
+}
+
 type CreateTermsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 1 to 80 characters.
-	Name          string      `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	Version       *NewVersion `protobuf:"bytes,2,opt,name=version,proto3" json:"version,omitempty"`
+	Name    string      `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Version *NewVersion `protobuf:"bytes,2,opt,name=version,proto3" json:"version,omitempty"`
+	// Unset for something else.
+	Role          TermsRole `protobuf:"varint,3,opt,name=role,proto3,enum=innkeeper.sales.v1.TermsRole" json:"role,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *CreateTermsRequest) Reset() {
 	*x = CreateTermsRequest{}
-	mi := &file_innkeeper_sales_v1_terms_proto_msgTypes[5]
+	mi := &file_innkeeper_sales_v1_terms_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -370,7 +548,7 @@ func (x *CreateTermsRequest) String() string {
 func (*CreateTermsRequest) ProtoMessage() {}
 
 func (x *CreateTermsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_sales_v1_terms_proto_msgTypes[5]
+	mi := &file_innkeeper_sales_v1_terms_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -383,7 +561,7 @@ func (x *CreateTermsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateTermsRequest.ProtoReflect.Descriptor instead.
 func (*CreateTermsRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_sales_v1_terms_proto_rawDescGZIP(), []int{5}
+	return file_innkeeper_sales_v1_terms_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *CreateTermsRequest) GetName() string {
@@ -400,6 +578,13 @@ func (x *CreateTermsRequest) GetVersion() *NewVersion {
 	return nil
 }
 
+func (x *CreateTermsRequest) GetRole() TermsRole {
+	if x != nil {
+		return x.Role
+	}
+	return TermsRole_TERMS_ROLE_UNSPECIFIED
+}
+
 type CreateTermsResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Terms         *Terms                 `protobuf:"bytes,1,opt,name=terms,proto3" json:"terms,omitempty"`
@@ -409,7 +594,7 @@ type CreateTermsResponse struct {
 
 func (x *CreateTermsResponse) Reset() {
 	*x = CreateTermsResponse{}
-	mi := &file_innkeeper_sales_v1_terms_proto_msgTypes[6]
+	mi := &file_innkeeper_sales_v1_terms_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -421,7 +606,7 @@ func (x *CreateTermsResponse) String() string {
 func (*CreateTermsResponse) ProtoMessage() {}
 
 func (x *CreateTermsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_sales_v1_terms_proto_msgTypes[6]
+	mi := &file_innkeeper_sales_v1_terms_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -434,7 +619,7 @@ func (x *CreateTermsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateTermsResponse.ProtoReflect.Descriptor instead.
 func (*CreateTermsResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_sales_v1_terms_proto_rawDescGZIP(), []int{6}
+	return file_innkeeper_sales_v1_terms_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *CreateTermsResponse) GetTerms() *Terms {
@@ -454,7 +639,7 @@ type AddTermsVersionRequest struct {
 
 func (x *AddTermsVersionRequest) Reset() {
 	*x = AddTermsVersionRequest{}
-	mi := &file_innkeeper_sales_v1_terms_proto_msgTypes[7]
+	mi := &file_innkeeper_sales_v1_terms_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -466,7 +651,7 @@ func (x *AddTermsVersionRequest) String() string {
 func (*AddTermsVersionRequest) ProtoMessage() {}
 
 func (x *AddTermsVersionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_sales_v1_terms_proto_msgTypes[7]
+	mi := &file_innkeeper_sales_v1_terms_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -479,7 +664,7 @@ func (x *AddTermsVersionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddTermsVersionRequest.ProtoReflect.Descriptor instead.
 func (*AddTermsVersionRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_sales_v1_terms_proto_rawDescGZIP(), []int{7}
+	return file_innkeeper_sales_v1_terms_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *AddTermsVersionRequest) GetTermsId() string {
@@ -505,7 +690,7 @@ type AddTermsVersionResponse struct {
 
 func (x *AddTermsVersionResponse) Reset() {
 	*x = AddTermsVersionResponse{}
-	mi := &file_innkeeper_sales_v1_terms_proto_msgTypes[8]
+	mi := &file_innkeeper_sales_v1_terms_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -517,7 +702,7 @@ func (x *AddTermsVersionResponse) String() string {
 func (*AddTermsVersionResponse) ProtoMessage() {}
 
 func (x *AddTermsVersionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_sales_v1_terms_proto_msgTypes[8]
+	mi := &file_innkeeper_sales_v1_terms_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -530,7 +715,7 @@ func (x *AddTermsVersionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddTermsVersionResponse.ProtoReflect.Descriptor instead.
 func (*AddTermsVersionResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_sales_v1_terms_proto_rawDescGZIP(), []int{8}
+	return file_innkeeper_sales_v1_terms_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *AddTermsVersionResponse) GetTerms() *Terms {
@@ -549,7 +734,7 @@ type RetireTermsRequest struct {
 
 func (x *RetireTermsRequest) Reset() {
 	*x = RetireTermsRequest{}
-	mi := &file_innkeeper_sales_v1_terms_proto_msgTypes[9]
+	mi := &file_innkeeper_sales_v1_terms_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -561,7 +746,7 @@ func (x *RetireTermsRequest) String() string {
 func (*RetireTermsRequest) ProtoMessage() {}
 
 func (x *RetireTermsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_sales_v1_terms_proto_msgTypes[9]
+	mi := &file_innkeeper_sales_v1_terms_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -574,7 +759,7 @@ func (x *RetireTermsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RetireTermsRequest.ProtoReflect.Descriptor instead.
 func (*RetireTermsRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_sales_v1_terms_proto_rawDescGZIP(), []int{9}
+	return file_innkeeper_sales_v1_terms_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *RetireTermsRequest) GetTermsId() string {
@@ -592,7 +777,7 @@ type RetireTermsResponse struct {
 
 func (x *RetireTermsResponse) Reset() {
 	*x = RetireTermsResponse{}
-	mi := &file_innkeeper_sales_v1_terms_proto_msgTypes[10]
+	mi := &file_innkeeper_sales_v1_terms_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -604,7 +789,7 @@ func (x *RetireTermsResponse) String() string {
 func (*RetireTermsResponse) ProtoMessage() {}
 
 func (x *RetireTermsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_sales_v1_terms_proto_msgTypes[10]
+	mi := &file_innkeeper_sales_v1_terms_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -617,7 +802,7 @@ func (x *RetireTermsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RetireTermsResponse.ProtoReflect.Descriptor instead.
 func (*RetireTermsResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_sales_v1_terms_proto_rawDescGZIP(), []int{10}
+	return file_innkeeper_sales_v1_terms_proto_rawDescGZIP(), []int{11}
 }
 
 type ReadTermsVersionRequest struct {
@@ -629,7 +814,7 @@ type ReadTermsVersionRequest struct {
 
 func (x *ReadTermsVersionRequest) Reset() {
 	*x = ReadTermsVersionRequest{}
-	mi := &file_innkeeper_sales_v1_terms_proto_msgTypes[11]
+	mi := &file_innkeeper_sales_v1_terms_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -641,7 +826,7 @@ func (x *ReadTermsVersionRequest) String() string {
 func (*ReadTermsVersionRequest) ProtoMessage() {}
 
 func (x *ReadTermsVersionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_sales_v1_terms_proto_msgTypes[11]
+	mi := &file_innkeeper_sales_v1_terms_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -654,7 +839,7 @@ func (x *ReadTermsVersionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadTermsVersionRequest.ProtoReflect.Descriptor instead.
 func (*ReadTermsVersionRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_sales_v1_terms_proto_rawDescGZIP(), []int{11}
+	return file_innkeeper_sales_v1_terms_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *ReadTermsVersionRequest) GetVersionId() string {
@@ -665,18 +850,22 @@ func (x *ReadTermsVersionRequest) GetVersionId() string {
 }
 
 type ReadTermsVersionResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	Number        uint32                 `protobuf:"varint,2,opt,name=number,proto3" json:"number,omitempty"`
-	HoldsFrom     *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=holds_from,json=holdsFrom,proto3" json:"holds_from,omitempty"`
-	Body          string                 `protobuf:"bytes,4,opt,name=body,proto3" json:"body,omitempty"`
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	Name      string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Number    uint32                 `protobuf:"varint,2,opt,name=number,proto3" json:"number,omitempty"`
+	HoldsFrom *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=holds_from,json=holdsFrom,proto3" json:"holds_from,omitempty"`
+	Body      string                 `protobuf:"bytes,4,opt,name=body,proto3" json:"body,omitempty"`
+	// The same in other languages.
+	Words []*TermsWords `protobuf:"bytes,5,rep,name=words,proto3" json:"words,omitempty"`
+	// The language of the name and the body.
+	Language      string `protobuf:"bytes,6,opt,name=language,proto3" json:"language,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ReadTermsVersionResponse) Reset() {
 	*x = ReadTermsVersionResponse{}
-	mi := &file_innkeeper_sales_v1_terms_proto_msgTypes[12]
+	mi := &file_innkeeper_sales_v1_terms_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -688,7 +877,7 @@ func (x *ReadTermsVersionResponse) String() string {
 func (*ReadTermsVersionResponse) ProtoMessage() {}
 
 func (x *ReadTermsVersionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_sales_v1_terms_proto_msgTypes[12]
+	mi := &file_innkeeper_sales_v1_terms_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -701,7 +890,7 @@ func (x *ReadTermsVersionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadTermsVersionResponse.ProtoReflect.Descriptor instead.
 func (*ReadTermsVersionResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_sales_v1_terms_proto_rawDescGZIP(), []int{12}
+	return file_innkeeper_sales_v1_terms_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *ReadTermsVersionResponse) GetName() string {
@@ -732,6 +921,205 @@ func (x *ReadTermsVersionResponse) GetBody() string {
 	return ""
 }
 
+func (x *ReadTermsVersionResponse) GetWords() []*TermsWords {
+	if x != nil {
+		return x.Words
+	}
+	return nil
+}
+
+func (x *ReadTermsVersionResponse) GetLanguage() string {
+	if x != nil {
+		return x.Language
+	}
+	return ""
+}
+
+type SetTermsRoleRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	TermsId       string                 `protobuf:"bytes,1,opt,name=terms_id,json=termsId,proto3" json:"terms_id,omitempty"`
+	Role          TermsRole              `protobuf:"varint,2,opt,name=role,proto3,enum=innkeeper.sales.v1.TermsRole" json:"role,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetTermsRoleRequest) Reset() {
+	*x = SetTermsRoleRequest{}
+	mi := &file_innkeeper_sales_v1_terms_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetTermsRoleRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetTermsRoleRequest) ProtoMessage() {}
+
+func (x *SetTermsRoleRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_sales_v1_terms_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetTermsRoleRequest.ProtoReflect.Descriptor instead.
+func (*SetTermsRoleRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_sales_v1_terms_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *SetTermsRoleRequest) GetTermsId() string {
+	if x != nil {
+		return x.TermsId
+	}
+	return ""
+}
+
+func (x *SetTermsRoleRequest) GetRole() TermsRole {
+	if x != nil {
+		return x.Role
+	}
+	return TermsRole_TERMS_ROLE_UNSPECIFIED
+}
+
+type SetTermsRoleResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Terms         *Terms                 `protobuf:"bytes,1,opt,name=terms,proto3" json:"terms,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetTermsRoleResponse) Reset() {
+	*x = SetTermsRoleResponse{}
+	mi := &file_innkeeper_sales_v1_terms_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetTermsRoleResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetTermsRoleResponse) ProtoMessage() {}
+
+func (x *SetTermsRoleResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_sales_v1_terms_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetTermsRoleResponse.ProtoReflect.Descriptor instead.
+func (*SetTermsRoleResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_sales_v1_terms_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *SetTermsRoleResponse) GetTerms() *Terms {
+	if x != nil {
+		return x.Terms
+	}
+	return nil
+}
+
+type DraftTermsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Role          TermsRole              `protobuf:"varint,1,opt,name=role,proto3,enum=innkeeper.sales.v1.TermsRole" json:"role,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DraftTermsRequest) Reset() {
+	*x = DraftTermsRequest{}
+	mi := &file_innkeeper_sales_v1_terms_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DraftTermsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DraftTermsRequest) ProtoMessage() {}
+
+func (x *DraftTermsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_sales_v1_terms_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DraftTermsRequest.ProtoReflect.Descriptor instead.
+func (*DraftTermsRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_sales_v1_terms_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *DraftTermsRequest) GetRole() TermsRole {
+	if x != nil {
+		return x.Role
+	}
+	return TermsRole_TERMS_ROLE_UNSPECIFIED
+}
+
+type DraftTermsResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// In the host's usual language first.
+	Words         []*TermsWords `protobuf:"bytes,1,rep,name=words,proto3" json:"words,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DraftTermsResponse) Reset() {
+	*x = DraftTermsResponse{}
+	mi := &file_innkeeper_sales_v1_terms_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DraftTermsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DraftTermsResponse) ProtoMessage() {}
+
+func (x *DraftTermsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_sales_v1_terms_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DraftTermsResponse.ProtoReflect.Descriptor instead.
+func (*DraftTermsResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_sales_v1_terms_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *DraftTermsResponse) GetWords() []*TermsWords {
+	if x != nil {
+		return x.Words
+	}
+	return nil
+}
+
 type ListAgreementsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	CustomerId    string                 `protobuf:"bytes,1,opt,name=customer_id,json=customerId,proto3" json:"customer_id,omitempty"`
@@ -741,7 +1129,7 @@ type ListAgreementsRequest struct {
 
 func (x *ListAgreementsRequest) Reset() {
 	*x = ListAgreementsRequest{}
-	mi := &file_innkeeper_sales_v1_terms_proto_msgTypes[13]
+	mi := &file_innkeeper_sales_v1_terms_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -753,7 +1141,7 @@ func (x *ListAgreementsRequest) String() string {
 func (*ListAgreementsRequest) ProtoMessage() {}
 
 func (x *ListAgreementsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_sales_v1_terms_proto_msgTypes[13]
+	mi := &file_innkeeper_sales_v1_terms_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -766,7 +1154,7 @@ func (x *ListAgreementsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAgreementsRequest.ProtoReflect.Descriptor instead.
 func (*ListAgreementsRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_sales_v1_terms_proto_rawDescGZIP(), []int{13}
+	return file_innkeeper_sales_v1_terms_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *ListAgreementsRequest) GetCustomerId() string {
@@ -796,7 +1184,7 @@ type TermsForCustomer struct {
 
 func (x *TermsForCustomer) Reset() {
 	*x = TermsForCustomer{}
-	mi := &file_innkeeper_sales_v1_terms_proto_msgTypes[14]
+	mi := &file_innkeeper_sales_v1_terms_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -808,7 +1196,7 @@ func (x *TermsForCustomer) String() string {
 func (*TermsForCustomer) ProtoMessage() {}
 
 func (x *TermsForCustomer) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_sales_v1_terms_proto_msgTypes[14]
+	mi := &file_innkeeper_sales_v1_terms_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -821,7 +1209,7 @@ func (x *TermsForCustomer) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TermsForCustomer.ProtoReflect.Descriptor instead.
 func (*TermsForCustomer) Descriptor() ([]byte, []int) {
-	return file_innkeeper_sales_v1_terms_proto_rawDescGZIP(), []int{14}
+	return file_innkeeper_sales_v1_terms_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *TermsForCustomer) GetTermsId() string {
@@ -882,7 +1270,7 @@ type Agreement struct {
 
 func (x *Agreement) Reset() {
 	*x = Agreement{}
-	mi := &file_innkeeper_sales_v1_terms_proto_msgTypes[15]
+	mi := &file_innkeeper_sales_v1_terms_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -894,7 +1282,7 @@ func (x *Agreement) String() string {
 func (*Agreement) ProtoMessage() {}
 
 func (x *Agreement) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_sales_v1_terms_proto_msgTypes[15]
+	mi := &file_innkeeper_sales_v1_terms_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -907,7 +1295,7 @@ func (x *Agreement) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Agreement.ProtoReflect.Descriptor instead.
 func (*Agreement) Descriptor() ([]byte, []int) {
-	return file_innkeeper_sales_v1_terms_proto_rawDescGZIP(), []int{15}
+	return file_innkeeper_sales_v1_terms_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *Agreement) GetNumber() uint32 {
@@ -954,7 +1342,7 @@ type ListAgreementsResponse struct {
 
 func (x *ListAgreementsResponse) Reset() {
 	*x = ListAgreementsResponse{}
-	mi := &file_innkeeper_sales_v1_terms_proto_msgTypes[16]
+	mi := &file_innkeeper_sales_v1_terms_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -966,7 +1354,7 @@ func (x *ListAgreementsResponse) String() string {
 func (*ListAgreementsResponse) ProtoMessage() {}
 
 func (x *ListAgreementsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_sales_v1_terms_proto_msgTypes[16]
+	mi := &file_innkeeper_sales_v1_terms_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -979,7 +1367,7 @@ func (x *ListAgreementsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAgreementsResponse.ProtoReflect.Descriptor instead.
 func (*ListAgreementsResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_sales_v1_terms_proto_rawDescGZIP(), []int{16}
+	return file_innkeeper_sales_v1_terms_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *ListAgreementsResponse) GetTerms() []*TermsForCustomer {
@@ -1000,7 +1388,7 @@ type AgreeRequest struct {
 
 func (x *AgreeRequest) Reset() {
 	*x = AgreeRequest{}
-	mi := &file_innkeeper_sales_v1_terms_proto_msgTypes[17]
+	mi := &file_innkeeper_sales_v1_terms_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1012,7 +1400,7 @@ func (x *AgreeRequest) String() string {
 func (*AgreeRequest) ProtoMessage() {}
 
 func (x *AgreeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_sales_v1_terms_proto_msgTypes[17]
+	mi := &file_innkeeper_sales_v1_terms_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1025,7 +1413,7 @@ func (x *AgreeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AgreeRequest.ProtoReflect.Descriptor instead.
 func (*AgreeRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_sales_v1_terms_proto_rawDescGZIP(), []int{17}
+	return file_innkeeper_sales_v1_terms_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *AgreeRequest) GetCustomerId() string {
@@ -1050,7 +1438,7 @@ type AgreeResponse struct {
 
 func (x *AgreeResponse) Reset() {
 	*x = AgreeResponse{}
-	mi := &file_innkeeper_sales_v1_terms_proto_msgTypes[18]
+	mi := &file_innkeeper_sales_v1_terms_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1062,7 +1450,7 @@ func (x *AgreeResponse) String() string {
 func (*AgreeResponse) ProtoMessage() {}
 
 func (x *AgreeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_sales_v1_terms_proto_msgTypes[18]
+	mi := &file_innkeeper_sales_v1_terms_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1075,14 +1463,14 @@ func (x *AgreeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AgreeResponse.ProtoReflect.Descriptor instead.
 func (*AgreeResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_sales_v1_terms_proto_rawDescGZIP(), []int{18}
+	return file_innkeeper_sales_v1_terms_proto_rawDescGZIP(), []int{23}
 }
 
 var File_innkeeper_sales_v1_terms_proto protoreflect.FileDescriptor
 
 const file_innkeeper_sales_v1_terms_proto_rawDesc = "" +
 	"\n" +
-	"\x1einnkeeper/sales/v1/terms.proto\x12\x12innkeeper.sales.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"innkeeper/options/v1/options.proto\"\xf7\x01\n" +
+	"\x1einnkeeper/sales/v1/terms.proto\x12\x12innkeeper.sales.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"innkeeper/options/v1/options.proto\"\xb1\x02\n" +
 	"\fTermsVersion\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
 	"\x06number\x18\x02 \x01(\rR\x06number\x129\n" +
@@ -1093,26 +1481,37 @@ const file_innkeeper_sales_v1_terms_proto_rawDesc = "" +
 	"created_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12\x1d\n" +
 	"\n" +
 	"created_by\x18\x06 \x01(\tR\tcreatedBy\x12\x16\n" +
-	"\x06agreed\x18\a \x01(\rR\x06agreed\"\xa4\x01\n" +
+	"\x06agreed\x18\a \x01(\rR\x06agreed\x12\x1a\n" +
+	"\blanguage\x18\b \x01(\tR\blanguage\x12\x1c\n" +
+	"\tlanguages\x18\t \x03(\tR\tlanguages\"P\n" +
+	"\n" +
+	"TermsWords\x12\x1a\n" +
+	"\blanguage\x18\x01 \x01(\tR\blanguage\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12\x12\n" +
+	"\x04body\x18\x03 \x01(\tR\x04body\"\xd7\x01\n" +
 	"\x05Terms\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12<\n" +
 	"\bversions\x18\x03 \x03(\v2 .innkeeper.sales.v1.TermsVersionR\bversions\x129\n" +
 	"\n" +
-	"retired_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\tretiredAt\"\x12\n" +
-	"\x10ListTermsRequest\"b\n" +
+	"retired_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\tretiredAt\x121\n" +
+	"\x04role\x18\x05 \x01(\x0e2\x1d.innkeeper.sales.v1.TermsRoleR\x04role\"\x12\n" +
+	"\x10ListTermsRequest\"~\n" +
 	"\x11ListTermsResponse\x12/\n" +
 	"\x05terms\x18\x01 \x03(\v2\x19.innkeeper.sales.v1.TermsR\x05terms\x12\x1c\n" +
-	"\tcustomers\x18\x02 \x01(\rR\tcustomers\"o\n" +
+	"\tcustomers\x18\x02 \x01(\rR\tcustomers\x12\x1a\n" +
+	"\blanguage\x18\x03 \x01(\tR\blanguage\"\xa5\x01\n" +
 	"\n" +
 	"NewVersion\x12\x12\n" +
 	"\x04body\x18\x01 \x01(\tR\x04body\x129\n" +
 	"\n" +
 	"holds_from\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\tholdsFrom\x12\x12\n" +
-	"\x04asks\x18\x03 \x01(\bR\x04asks\"b\n" +
+	"\x04asks\x18\x03 \x01(\bR\x04asks\x124\n" +
+	"\x05words\x18\x04 \x03(\v2\x1e.innkeeper.sales.v1.TermsWordsR\x05words\"\x95\x01\n" +
 	"\x12CreateTermsRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x128\n" +
-	"\aversion\x18\x02 \x01(\v2\x1e.innkeeper.sales.v1.NewVersionR\aversion\"F\n" +
+	"\aversion\x18\x02 \x01(\v2\x1e.innkeeper.sales.v1.NewVersionR\aversion\x121\n" +
+	"\x04role\x18\x03 \x01(\x0e2\x1d.innkeeper.sales.v1.TermsRoleR\x04role\"F\n" +
 	"\x13CreateTermsResponse\x12/\n" +
 	"\x05terms\x18\x01 \x01(\v2\x19.innkeeper.sales.v1.TermsR\x05terms\"s\n" +
 	"\x16AddTermsVersionRequest\x12\x1f\n" +
@@ -1125,13 +1524,24 @@ const file_innkeeper_sales_v1_terms_proto_rawDesc = "" +
 	"\x13RetireTermsResponse\">\n" +
 	"\x17ReadTermsVersionRequest\x12#\n" +
 	"\n" +
-	"version_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\vR\tversionId\"\x95\x01\n" +
+	"version_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\vR\tversionId\"\xe7\x01\n" +
 	"\x18ReadTermsVersionResponse\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x16\n" +
 	"\x06number\x18\x02 \x01(\rR\x06number\x129\n" +
 	"\n" +
 	"holds_from\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\tholdsFrom\x12\x12\n" +
-	"\x04body\x18\x04 \x01(\tR\x04body\">\n" +
+	"\x04body\x18\x04 \x01(\tR\x04body\x124\n" +
+	"\x05words\x18\x05 \x03(\v2\x1e.innkeeper.sales.v1.TermsWordsR\x05words\x12\x1a\n" +
+	"\blanguage\x18\x06 \x01(\tR\blanguage\"i\n" +
+	"\x13SetTermsRoleRequest\x12\x1f\n" +
+	"\bterms_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\fR\atermsId\x121\n" +
+	"\x04role\x18\x02 \x01(\x0e2\x1d.innkeeper.sales.v1.TermsRoleR\x04role\"G\n" +
+	"\x14SetTermsRoleResponse\x12/\n" +
+	"\x05terms\x18\x01 \x01(\v2\x19.innkeeper.sales.v1.TermsR\x05terms\"F\n" +
+	"\x11DraftTermsRequest\x121\n" +
+	"\x04role\x18\x01 \x01(\x0e2\x1d.innkeeper.sales.v1.TermsRoleR\x04role\"J\n" +
+	"\x12DraftTermsResponse\x124\n" +
+	"\x05words\x18\x01 \x03(\v2\x1e.innkeeper.sales.v1.TermsWordsR\x05words\">\n" +
 	"\x15ListAgreementsRequest\x12%\n" +
 	"\vcustomer_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\rR\n" +
 	"customerId\"\xaa\x02\n" +
@@ -1155,13 +1565,25 @@ const file_innkeeper_sales_v1_terms_proto_rawDesc = "" +
 	"customerId\x12%\n" +
 	"\vversion_ids\x18\x02 \x03(\tB\x04\x98\xf4\x18\vR\n" +
 	"versionIds\"\x0f\n" +
-	"\rAgreeResponse2\xb2\x06\n" +
+	"\rAgreeResponse*\xd2\x01\n" +
+	"\tTermsRole\x12\x1a\n" +
+	"\x16TERMS_ROLE_UNSPECIFIED\x10\x00\x12\x14\n" +
+	"\x10TERMS_ROLE_TERMS\x10\x01\x12\x16\n" +
+	"\x12TERMS_ROLE_PRIVACY\x10\x02\x12\x19\n" +
+	"\x15TERMS_ROLE_WITHDRAWAL\x10\x03\x12\x17\n" +
+	"\x13TERMS_ROLE_PROVIDER\x10\x04\x12\x1c\n" +
+	"\x18TERMS_ROLE_ACCESSIBILITY\x10\x05\x12\x13\n" +
+	"\x0fTERMS_ROLE_DATA\x10\x06\x12\x14\n" +
+	"\x10TERMS_ROLE_OTHER\x10\a2\x99\b\n" +
 	"\fTermsService\x12k\n" +
 	"\tListTerms\x12$.innkeeper.sales.v1.ListTermsRequest\x1a%.innkeeper.sales.v1.ListTermsResponse\"\x11\xd2\xf3\x18\n" +
 	"sales.read\x90\x02\x01\x12p\n" +
 	"\vCreateTerms\x12&.innkeeper.sales.v1.CreateTermsRequest\x1a'.innkeeper.sales.v1.CreateTermsResponse\"\x10\xd2\xf3\x18\fsales.manage\x12|\n" +
 	"\x0fAddTermsVersion\x12*.innkeeper.sales.v1.AddTermsVersionRequest\x1a+.innkeeper.sales.v1.AddTermsVersionResponse\"\x10\xd2\xf3\x18\fsales.manage\x12p\n" +
-	"\vRetireTerms\x12&.innkeeper.sales.v1.RetireTermsRequest\x1a'.innkeeper.sales.v1.RetireTermsResponse\"\x10\xd2\xf3\x18\fsales.manage\x12v\n" +
+	"\vRetireTerms\x12&.innkeeper.sales.v1.RetireTermsRequest\x1a'.innkeeper.sales.v1.RetireTermsResponse\"\x10\xd2\xf3\x18\fsales.manage\x12s\n" +
+	"\fSetTermsRole\x12'.innkeeper.sales.v1.SetTermsRoleRequest\x1a(.innkeeper.sales.v1.SetTermsRoleResponse\"\x10\xd2\xf3\x18\fsales.manage\x12p\n" +
+	"\n" +
+	"DraftTerms\x12%.innkeeper.sales.v1.DraftTermsRequest\x1a&.innkeeper.sales.v1.DraftTermsResponse\"\x13\xd2\xf3\x18\fsales.manage\x90\x02\x01\x12v\n" +
 	"\x10ReadTermsVersion\x12+.innkeeper.sales.v1.ReadTermsVersionRequest\x1a,.innkeeper.sales.v1.ReadTermsVersionResponse\"\a\xc8\xf3\x18\x01\x90\x02\x01\x12|\n" +
 	"\x0eListAgreements\x12).innkeeper.sales.v1.ListAgreementsRequest\x1a*.innkeeper.sales.v1.ListAgreementsResponse\"\x13\xd2\xf3\x18\fbilling.read\x90\x02\x01\x12]\n" +
 	"\x05Agree\x12 .innkeeper.sales.v1.AgreeRequest\x1a!.innkeeper.sales.v1.AgreeResponse\"\x0f\xd2\xf3\x18\vterms.agreeB\xd3\x01\n" +
@@ -1180,66 +1602,85 @@ func file_innkeeper_sales_v1_terms_proto_rawDescGZIP() []byte {
 	return file_innkeeper_sales_v1_terms_proto_rawDescData
 }
 
-var file_innkeeper_sales_v1_terms_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
+var file_innkeeper_sales_v1_terms_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
+var file_innkeeper_sales_v1_terms_proto_msgTypes = make([]protoimpl.MessageInfo, 24)
 var file_innkeeper_sales_v1_terms_proto_goTypes = []any{
-	(*TermsVersion)(nil),             // 0: innkeeper.sales.v1.TermsVersion
-	(*Terms)(nil),                    // 1: innkeeper.sales.v1.Terms
-	(*ListTermsRequest)(nil),         // 2: innkeeper.sales.v1.ListTermsRequest
-	(*ListTermsResponse)(nil),        // 3: innkeeper.sales.v1.ListTermsResponse
-	(*NewVersion)(nil),               // 4: innkeeper.sales.v1.NewVersion
-	(*CreateTermsRequest)(nil),       // 5: innkeeper.sales.v1.CreateTermsRequest
-	(*CreateTermsResponse)(nil),      // 6: innkeeper.sales.v1.CreateTermsResponse
-	(*AddTermsVersionRequest)(nil),   // 7: innkeeper.sales.v1.AddTermsVersionRequest
-	(*AddTermsVersionResponse)(nil),  // 8: innkeeper.sales.v1.AddTermsVersionResponse
-	(*RetireTermsRequest)(nil),       // 9: innkeeper.sales.v1.RetireTermsRequest
-	(*RetireTermsResponse)(nil),      // 10: innkeeper.sales.v1.RetireTermsResponse
-	(*ReadTermsVersionRequest)(nil),  // 11: innkeeper.sales.v1.ReadTermsVersionRequest
-	(*ReadTermsVersionResponse)(nil), // 12: innkeeper.sales.v1.ReadTermsVersionResponse
-	(*ListAgreementsRequest)(nil),    // 13: innkeeper.sales.v1.ListAgreementsRequest
-	(*TermsForCustomer)(nil),         // 14: innkeeper.sales.v1.TermsForCustomer
-	(*Agreement)(nil),                // 15: innkeeper.sales.v1.Agreement
-	(*ListAgreementsResponse)(nil),   // 16: innkeeper.sales.v1.ListAgreementsResponse
-	(*AgreeRequest)(nil),             // 17: innkeeper.sales.v1.AgreeRequest
-	(*AgreeResponse)(nil),            // 18: innkeeper.sales.v1.AgreeResponse
-	(*timestamppb.Timestamp)(nil),    // 19: google.protobuf.Timestamp
+	(TermsRole)(0),                   // 0: innkeeper.sales.v1.TermsRole
+	(*TermsVersion)(nil),             // 1: innkeeper.sales.v1.TermsVersion
+	(*TermsWords)(nil),               // 2: innkeeper.sales.v1.TermsWords
+	(*Terms)(nil),                    // 3: innkeeper.sales.v1.Terms
+	(*ListTermsRequest)(nil),         // 4: innkeeper.sales.v1.ListTermsRequest
+	(*ListTermsResponse)(nil),        // 5: innkeeper.sales.v1.ListTermsResponse
+	(*NewVersion)(nil),               // 6: innkeeper.sales.v1.NewVersion
+	(*CreateTermsRequest)(nil),       // 7: innkeeper.sales.v1.CreateTermsRequest
+	(*CreateTermsResponse)(nil),      // 8: innkeeper.sales.v1.CreateTermsResponse
+	(*AddTermsVersionRequest)(nil),   // 9: innkeeper.sales.v1.AddTermsVersionRequest
+	(*AddTermsVersionResponse)(nil),  // 10: innkeeper.sales.v1.AddTermsVersionResponse
+	(*RetireTermsRequest)(nil),       // 11: innkeeper.sales.v1.RetireTermsRequest
+	(*RetireTermsResponse)(nil),      // 12: innkeeper.sales.v1.RetireTermsResponse
+	(*ReadTermsVersionRequest)(nil),  // 13: innkeeper.sales.v1.ReadTermsVersionRequest
+	(*ReadTermsVersionResponse)(nil), // 14: innkeeper.sales.v1.ReadTermsVersionResponse
+	(*SetTermsRoleRequest)(nil),      // 15: innkeeper.sales.v1.SetTermsRoleRequest
+	(*SetTermsRoleResponse)(nil),     // 16: innkeeper.sales.v1.SetTermsRoleResponse
+	(*DraftTermsRequest)(nil),        // 17: innkeeper.sales.v1.DraftTermsRequest
+	(*DraftTermsResponse)(nil),       // 18: innkeeper.sales.v1.DraftTermsResponse
+	(*ListAgreementsRequest)(nil),    // 19: innkeeper.sales.v1.ListAgreementsRequest
+	(*TermsForCustomer)(nil),         // 20: innkeeper.sales.v1.TermsForCustomer
+	(*Agreement)(nil),                // 21: innkeeper.sales.v1.Agreement
+	(*ListAgreementsResponse)(nil),   // 22: innkeeper.sales.v1.ListAgreementsResponse
+	(*AgreeRequest)(nil),             // 23: innkeeper.sales.v1.AgreeRequest
+	(*AgreeResponse)(nil),            // 24: innkeeper.sales.v1.AgreeResponse
+	(*timestamppb.Timestamp)(nil),    // 25: google.protobuf.Timestamp
 }
 var file_innkeeper_sales_v1_terms_proto_depIdxs = []int32{
-	19, // 0: innkeeper.sales.v1.TermsVersion.holds_from:type_name -> google.protobuf.Timestamp
-	19, // 1: innkeeper.sales.v1.TermsVersion.created_at:type_name -> google.protobuf.Timestamp
-	0,  // 2: innkeeper.sales.v1.Terms.versions:type_name -> innkeeper.sales.v1.TermsVersion
-	19, // 3: innkeeper.sales.v1.Terms.retired_at:type_name -> google.protobuf.Timestamp
-	1,  // 4: innkeeper.sales.v1.ListTermsResponse.terms:type_name -> innkeeper.sales.v1.Terms
-	19, // 5: innkeeper.sales.v1.NewVersion.holds_from:type_name -> google.protobuf.Timestamp
-	4,  // 6: innkeeper.sales.v1.CreateTermsRequest.version:type_name -> innkeeper.sales.v1.NewVersion
-	1,  // 7: innkeeper.sales.v1.CreateTermsResponse.terms:type_name -> innkeeper.sales.v1.Terms
-	4,  // 8: innkeeper.sales.v1.AddTermsVersionRequest.version:type_name -> innkeeper.sales.v1.NewVersion
-	1,  // 9: innkeeper.sales.v1.AddTermsVersionResponse.terms:type_name -> innkeeper.sales.v1.Terms
-	19, // 10: innkeeper.sales.v1.ReadTermsVersionResponse.holds_from:type_name -> google.protobuf.Timestamp
-	0,  // 11: innkeeper.sales.v1.TermsForCustomer.holds:type_name -> innkeeper.sales.v1.TermsVersion
-	0,  // 12: innkeeper.sales.v1.TermsForCustomer.next:type_name -> innkeeper.sales.v1.TermsVersion
-	0,  // 13: innkeeper.sales.v1.TermsForCustomer.asked:type_name -> innkeeper.sales.v1.TermsVersion
-	15, // 14: innkeeper.sales.v1.TermsForCustomer.agreement:type_name -> innkeeper.sales.v1.Agreement
-	19, // 15: innkeeper.sales.v1.Agreement.at:type_name -> google.protobuf.Timestamp
-	14, // 16: innkeeper.sales.v1.ListAgreementsResponse.terms:type_name -> innkeeper.sales.v1.TermsForCustomer
-	2,  // 17: innkeeper.sales.v1.TermsService.ListTerms:input_type -> innkeeper.sales.v1.ListTermsRequest
-	5,  // 18: innkeeper.sales.v1.TermsService.CreateTerms:input_type -> innkeeper.sales.v1.CreateTermsRequest
-	7,  // 19: innkeeper.sales.v1.TermsService.AddTermsVersion:input_type -> innkeeper.sales.v1.AddTermsVersionRequest
-	9,  // 20: innkeeper.sales.v1.TermsService.RetireTerms:input_type -> innkeeper.sales.v1.RetireTermsRequest
-	11, // 21: innkeeper.sales.v1.TermsService.ReadTermsVersion:input_type -> innkeeper.sales.v1.ReadTermsVersionRequest
-	13, // 22: innkeeper.sales.v1.TermsService.ListAgreements:input_type -> innkeeper.sales.v1.ListAgreementsRequest
-	17, // 23: innkeeper.sales.v1.TermsService.Agree:input_type -> innkeeper.sales.v1.AgreeRequest
-	3,  // 24: innkeeper.sales.v1.TermsService.ListTerms:output_type -> innkeeper.sales.v1.ListTermsResponse
-	6,  // 25: innkeeper.sales.v1.TermsService.CreateTerms:output_type -> innkeeper.sales.v1.CreateTermsResponse
-	8,  // 26: innkeeper.sales.v1.TermsService.AddTermsVersion:output_type -> innkeeper.sales.v1.AddTermsVersionResponse
-	10, // 27: innkeeper.sales.v1.TermsService.RetireTerms:output_type -> innkeeper.sales.v1.RetireTermsResponse
-	12, // 28: innkeeper.sales.v1.TermsService.ReadTermsVersion:output_type -> innkeeper.sales.v1.ReadTermsVersionResponse
-	16, // 29: innkeeper.sales.v1.TermsService.ListAgreements:output_type -> innkeeper.sales.v1.ListAgreementsResponse
-	18, // 30: innkeeper.sales.v1.TermsService.Agree:output_type -> innkeeper.sales.v1.AgreeResponse
-	24, // [24:31] is the sub-list for method output_type
-	17, // [17:24] is the sub-list for method input_type
-	17, // [17:17] is the sub-list for extension type_name
-	17, // [17:17] is the sub-list for extension extendee
-	0,  // [0:17] is the sub-list for field type_name
+	25, // 0: innkeeper.sales.v1.TermsVersion.holds_from:type_name -> google.protobuf.Timestamp
+	25, // 1: innkeeper.sales.v1.TermsVersion.created_at:type_name -> google.protobuf.Timestamp
+	1,  // 2: innkeeper.sales.v1.Terms.versions:type_name -> innkeeper.sales.v1.TermsVersion
+	25, // 3: innkeeper.sales.v1.Terms.retired_at:type_name -> google.protobuf.Timestamp
+	0,  // 4: innkeeper.sales.v1.Terms.role:type_name -> innkeeper.sales.v1.TermsRole
+	3,  // 5: innkeeper.sales.v1.ListTermsResponse.terms:type_name -> innkeeper.sales.v1.Terms
+	25, // 6: innkeeper.sales.v1.NewVersion.holds_from:type_name -> google.protobuf.Timestamp
+	2,  // 7: innkeeper.sales.v1.NewVersion.words:type_name -> innkeeper.sales.v1.TermsWords
+	6,  // 8: innkeeper.sales.v1.CreateTermsRequest.version:type_name -> innkeeper.sales.v1.NewVersion
+	0,  // 9: innkeeper.sales.v1.CreateTermsRequest.role:type_name -> innkeeper.sales.v1.TermsRole
+	3,  // 10: innkeeper.sales.v1.CreateTermsResponse.terms:type_name -> innkeeper.sales.v1.Terms
+	6,  // 11: innkeeper.sales.v1.AddTermsVersionRequest.version:type_name -> innkeeper.sales.v1.NewVersion
+	3,  // 12: innkeeper.sales.v1.AddTermsVersionResponse.terms:type_name -> innkeeper.sales.v1.Terms
+	25, // 13: innkeeper.sales.v1.ReadTermsVersionResponse.holds_from:type_name -> google.protobuf.Timestamp
+	2,  // 14: innkeeper.sales.v1.ReadTermsVersionResponse.words:type_name -> innkeeper.sales.v1.TermsWords
+	0,  // 15: innkeeper.sales.v1.SetTermsRoleRequest.role:type_name -> innkeeper.sales.v1.TermsRole
+	3,  // 16: innkeeper.sales.v1.SetTermsRoleResponse.terms:type_name -> innkeeper.sales.v1.Terms
+	0,  // 17: innkeeper.sales.v1.DraftTermsRequest.role:type_name -> innkeeper.sales.v1.TermsRole
+	2,  // 18: innkeeper.sales.v1.DraftTermsResponse.words:type_name -> innkeeper.sales.v1.TermsWords
+	1,  // 19: innkeeper.sales.v1.TermsForCustomer.holds:type_name -> innkeeper.sales.v1.TermsVersion
+	1,  // 20: innkeeper.sales.v1.TermsForCustomer.next:type_name -> innkeeper.sales.v1.TermsVersion
+	1,  // 21: innkeeper.sales.v1.TermsForCustomer.asked:type_name -> innkeeper.sales.v1.TermsVersion
+	21, // 22: innkeeper.sales.v1.TermsForCustomer.agreement:type_name -> innkeeper.sales.v1.Agreement
+	25, // 23: innkeeper.sales.v1.Agreement.at:type_name -> google.protobuf.Timestamp
+	20, // 24: innkeeper.sales.v1.ListAgreementsResponse.terms:type_name -> innkeeper.sales.v1.TermsForCustomer
+	4,  // 25: innkeeper.sales.v1.TermsService.ListTerms:input_type -> innkeeper.sales.v1.ListTermsRequest
+	7,  // 26: innkeeper.sales.v1.TermsService.CreateTerms:input_type -> innkeeper.sales.v1.CreateTermsRequest
+	9,  // 27: innkeeper.sales.v1.TermsService.AddTermsVersion:input_type -> innkeeper.sales.v1.AddTermsVersionRequest
+	11, // 28: innkeeper.sales.v1.TermsService.RetireTerms:input_type -> innkeeper.sales.v1.RetireTermsRequest
+	15, // 29: innkeeper.sales.v1.TermsService.SetTermsRole:input_type -> innkeeper.sales.v1.SetTermsRoleRequest
+	17, // 30: innkeeper.sales.v1.TermsService.DraftTerms:input_type -> innkeeper.sales.v1.DraftTermsRequest
+	13, // 31: innkeeper.sales.v1.TermsService.ReadTermsVersion:input_type -> innkeeper.sales.v1.ReadTermsVersionRequest
+	19, // 32: innkeeper.sales.v1.TermsService.ListAgreements:input_type -> innkeeper.sales.v1.ListAgreementsRequest
+	23, // 33: innkeeper.sales.v1.TermsService.Agree:input_type -> innkeeper.sales.v1.AgreeRequest
+	5,  // 34: innkeeper.sales.v1.TermsService.ListTerms:output_type -> innkeeper.sales.v1.ListTermsResponse
+	8,  // 35: innkeeper.sales.v1.TermsService.CreateTerms:output_type -> innkeeper.sales.v1.CreateTermsResponse
+	10, // 36: innkeeper.sales.v1.TermsService.AddTermsVersion:output_type -> innkeeper.sales.v1.AddTermsVersionResponse
+	12, // 37: innkeeper.sales.v1.TermsService.RetireTerms:output_type -> innkeeper.sales.v1.RetireTermsResponse
+	16, // 38: innkeeper.sales.v1.TermsService.SetTermsRole:output_type -> innkeeper.sales.v1.SetTermsRoleResponse
+	18, // 39: innkeeper.sales.v1.TermsService.DraftTerms:output_type -> innkeeper.sales.v1.DraftTermsResponse
+	14, // 40: innkeeper.sales.v1.TermsService.ReadTermsVersion:output_type -> innkeeper.sales.v1.ReadTermsVersionResponse
+	22, // 41: innkeeper.sales.v1.TermsService.ListAgreements:output_type -> innkeeper.sales.v1.ListAgreementsResponse
+	24, // 42: innkeeper.sales.v1.TermsService.Agree:output_type -> innkeeper.sales.v1.AgreeResponse
+	34, // [34:43] is the sub-list for method output_type
+	25, // [25:34] is the sub-list for method input_type
+	25, // [25:25] is the sub-list for extension type_name
+	25, // [25:25] is the sub-list for extension extendee
+	0,  // [0:25] is the sub-list for field type_name
 }
 
 func init() { file_innkeeper_sales_v1_terms_proto_init() }
@@ -1252,13 +1693,14 @@ func file_innkeeper_sales_v1_terms_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_innkeeper_sales_v1_terms_proto_rawDesc), len(file_innkeeper_sales_v1_terms_proto_rawDesc)),
-			NumEnums:      0,
-			NumMessages:   19,
+			NumEnums:      1,
+			NumMessages:   24,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
 		GoTypes:           file_innkeeper_sales_v1_terms_proto_goTypes,
 		DependencyIndexes: file_innkeeper_sales_v1_terms_proto_depIdxs,
+		EnumInfos:         file_innkeeper_sales_v1_terms_proto_enumTypes,
 		MessageInfos:      file_innkeeper_sales_v1_terms_proto_msgTypes,
 	}.Build()
 	File_innkeeper_sales_v1_terms_proto = out.File

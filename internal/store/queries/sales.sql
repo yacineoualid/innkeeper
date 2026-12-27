@@ -34,8 +34,8 @@ ORDER BY array_position(ARRAY['on_sale', 'on_request', 'preparing', 'retired'], 
 SELECT * FROM products WHERE id = @id FOR UPDATE;
 
 -- name: InsertProduct :one
-INSERT INTO products (kind, name, description, shelf, plan_id, by_hand, created_at, updated_at)
-VALUES (@kind, @name, @description, @shelf, @plan_id, @by_hand, @now, @now)
+INSERT INTO products (kind, name, description, language, shelf, plan_id, by_hand, created_at, updated_at)
+VALUES (@kind, @name, @description, @language, @shelf, @plan_id, @by_hand, @now, @now)
 RETURNING *;
 
 -- name: UpdateProduct :exec
@@ -70,3 +70,16 @@ VALUES (@product_id, @currency, @period, @amount, @setup, @tax_included, @now);
 
 -- name: EndPrice :exec
 UPDATE product_prices SET ended_at = @now::timestamptz WHERE id = @id AND ended_at IS NULL;
+
+-- name: ListProductWords :many
+SELECT * FROM product_words WHERE product_id = ANY (@product_ids::uuid[]) ORDER BY product_id, language;
+
+-- name: ProductWordsIn :many
+-- What products are called and say in a language, if they were not described in it first.
+SELECT * FROM product_words WHERE language = @language;
+
+-- name: DeleteProductWords :exec
+DELETE FROM product_words WHERE product_id = @product_id;
+
+-- name: InsertProductWords :exec
+INSERT INTO product_words (product_id, language, name, description) VALUES (@product_id, @language, @name, @description);

@@ -30,6 +30,16 @@ service TermsService {
   rpc RetireTerms(RetireTermsRequest) returns (RetireTermsResponse) {
     option (innkeeper.options.v1.permission) = "sales.manage";
   }
+  // SetTermsRole says what a text is. AlreadyExists if another one that holds is that.
+  rpc SetTermsRole(SetTermsRoleRequest) returns (SetTermsRoleResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+  }
+  // DraftTerms returns a text to begin with, in all languages, with who sells filled in.
+  // There is one for withdrawing alone: that of the law. NotFound for the others.
+  rpc DraftTerms(DraftTermsRequest) returns (DraftTermsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "sales.manage";
+  }
   // ReadTermsVersion returns what a version says. Such texts are for everybody who is
   // signed in.
   rpc ReadTermsVersion(ReadTermsVersionRequest) returns (ReadTermsVersionResponse) {
@@ -61,9 +71,38 @@ message TermsVersion {
   string created_by = 6;
   // How many of the customers that are there agreed to it.
   uint32 agreed = 7;
+  // The language in which it was written, and those in which it is there, too.
+  string language = 8;
+  repeated string languages = 9;
 }
 
 // Terms is one of the host's texts.
+// TermsRole is what a text is, so that the shop knows where it belongs (ADR-0051, decision 5).
+enum TermsRole {
+  TERMS_ROLE_UNSPECIFIED = 0;
+  // The terms of service.
+  TERMS_ROLE_TERMS = 1;
+  TERMS_ROLE_PRIVACY = 2;
+  // How consumers withdraw within 14 days.
+  TERMS_ROLE_WITHDRAWAL = 3;
+  // Who the host is.
+  TERMS_ROLE_PROVIDER = 4;
+  // How people with disabilities can use the shop.
+  TERMS_ROLE_ACCESSIBILITY = 5;
+  // The agreement on processing data for the customer.
+  TERMS_ROLE_DATA = 6;
+  // Anything else. There can be many of these, and one of each of the others.
+  TERMS_ROLE_OTHER = 7;
+}
+
+// TermsWords is a text in a language.
+message TermsWords {
+  // "en" or "de".
+  string language = 1;
+  string name = 2;
+  string body = 3;
+}
+
 message Terms {
   string id = 1;
   // Such as "Terms of service".
@@ -72,6 +111,7 @@ message Terms {
   repeated TermsVersion versions = 3;
   // Unset for one that holds.
   google.protobuf.Timestamp retired_at = 4;
+  TermsRole role = 5;
 }
 
 message ListTermsRequest {}
@@ -80,6 +120,8 @@ message ListTermsResponse {
   repeated Terms terms = 1;
   // How many customers there are.
   uint32 customers = 2;
+  // The host's usual language, in which new ones are written.
+  string language = 3;
 }
 
 // NewVersion is a version that is to be published.
@@ -91,12 +133,16 @@ message NewVersion {
   google.protobuf.Timestamp holds_from = 2;
   // Ask the customers to agree. Otherwise they are only told.
   bool asks = 3;
+  // The same in other languages than the host's usual one. It holds in each of them.
+  repeated TermsWords words = 4;
 }
 
 message CreateTermsRequest {
   // 1 to 80 characters.
   string name = 1;
   NewVersion version = 2;
+  // Unset for something else.
+  TermsRole role = 3;
 }
 
 message CreateTermsResponse {
@@ -127,6 +173,28 @@ message ReadTermsVersionResponse {
   uint32 number = 2;
   google.protobuf.Timestamp holds_from = 3;
   string body = 4;
+  // The same in other languages.
+  repeated TermsWords words = 5;
+  // The language of the name and the body.
+  string language = 6;
+}
+
+message SetTermsRoleRequest {
+  string terms_id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  TermsRole role = 2;
+}
+
+message SetTermsRoleResponse {
+  Terms terms = 1;
+}
+
+message DraftTermsRequest {
+  TermsRole role = 1;
+}
+
+message DraftTermsResponse {
+  // In the host's usual language first.
+  repeated TermsWords words = 1;
 }
 
 message ListAgreementsRequest {

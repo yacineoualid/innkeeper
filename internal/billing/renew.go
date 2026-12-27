@@ -640,6 +640,20 @@ func (s *Service) ReadRenewals(ctx context.Context, req *billingv1.ReadRenewalsR
 	if err != nil {
 		return nil, s.fail(ctx, "read what customers have", err)
 	}
+	if only != nil {
+		// As they know it. The staff's list of all has the host's names.
+		language, err := sales.LanguageOf(ctx, q, *only)
+		if err != nil {
+			return nil, s.fail(ctx, "read what language they read", err)
+		}
+		in, err := sales.WordsIn(ctx, q, language)
+		if err != nil {
+			return nil, s.fail(ctx, "read what products are called", err)
+		}
+		for i, r := range subs {
+			subs[i].ProductName = in.Name(r.Subscription.ProductID, r.ProductName)
+		}
+	}
 	today := dayOf(set, seller, now)
 	for _, r := range subs {
 		p := period.Period(r.ProductPrice.Period)

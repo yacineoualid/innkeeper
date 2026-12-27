@@ -78,6 +78,7 @@ const (
 	ActionProductRemoved        = "sales.product_removed"
 	ActionPricesChanged         = "sales.prices_changed"
 	ActionSubscriptionStarted   = "sales.subscription_started"
+	ActionTermsRole             = "sales.terms_role_set"
 	ActionVoucherCreated        = "sales.voucher_created"
 	ActionVoucherStopped        = "sales.voucher_stopped"
 	ActionPriceAgreed           = "sales.price_agreed"

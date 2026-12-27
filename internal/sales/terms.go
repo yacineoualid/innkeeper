@@ -6,6 +6,7 @@ import (
 	"context"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"connectrpc.com/connect/v2"
@@ -16,6 +17,8 @@ import (
 	salesv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/sales/v1"
 	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/billing/paper"
+	"github.com/yacineoualid/innkeeper/internal/sales/withdrawal"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
@@ -32,9 +35,27 @@ var (
 	errAnother    = connect.NewError(connect.CodeFailedPrecondition, "this is not what you are asked to agree to any more: load the page again, and read the newest version")
 )
 
+// termsRoles are what texts can be.
+var termsRoles = map[salesv1.TermsRole]string{
+	salesv1.TermsRole_TERMS_ROLE_TERMS: "terms", salesv1.TermsRole_TERMS_ROLE_PRIVACY: "privacy", salesv1.TermsRole_TERMS_ROLE_WITHDRAWAL: "withdrawal", salesv1.TermsRole_TERMS_ROLE_PROVIDER: "provider",
+	salesv1.TermsRole_TERMS_ROLE_ACCESSIBILITY: "accessibility", salesv1.TermsRole_TERMS_ROLE_DATA: "data", salesv1.TermsRole_TERMS_ROLE_OTHER: "other",
+}
+
+func parseRole(r salesv1.TermsRole) (string, error) {
+	if r == salesv1.TermsRole_TERMS_ROLE_UNSPECIFIED {
+		return "other", nil
+	}
+	name := termsRoles[r]
+	if name == "" {
+		return "", invalid("say what the text is")
+	}
+	return name, nil
+}
+
 // version is a version of a text that is to be published.
 type version struct {
 	body  string
+	words []words
 	from  time.Time
 	asks  bool
 	later bool
@@ -49,6 +70,19 @@ func parseVersion(in *salesv1.NewVersion, now time.Time) (version, error) {
 		return version{}, invalid("enter the text")
 	}
 	out := version{body: body, from: now, asks: in.GetAsks()}
+	for _, w := range in.GetWords() {
+		one, err := parseWords("the text", w.GetLanguage(), w.GetName(), w.GetBody(), maxTermsName, maxTermsBody)
+		if err != nil {
+			return version{}, err
+		}
+		if one.text == "" {
+			return version{}, invalid("enter the text in the other language, too")
+		}
+		if slices.ContainsFunc(out.words, func(o words) bool { return o.language == one.language }) {
+			return version{}, errTwice
+		}
+		out.words = append(out.words, one)
+	}
 	if in.GetHoldsFrom() != nil {
 		from := in.GetHoldsFrom().AsTime()
 		// The day of today began some hours ago.
@@ -65,7 +99,7 @@ func parseVersion(in *salesv1.NewVersion, now time.Time) (version, error) {
 func versionMessage(v db.ListTermVersionsRow) *salesv1.TermsVersion {
 	return &salesv1.TermsVersion{
 		Id: v.ID.String(), Number: uint32(v.Number), HoldsFrom: timestamppb.New(v.HoldsFrom), Asks: v.Asks, //nolint:gosec // counts from 1
-		CreatedAt: timestamppb.New(v.CreatedAt), CreatedBy: v.CreatedByName, Agreed: uint32(v.Agreed), //nolint:gosec // a count
+		CreatedAt: timestamppb.New(v.CreatedAt), CreatedBy: v.CreatedByName, Agreed: uint32(v.Agreed), Language: v.Language, Languages: v.Languages, //nolint:gosec // a count
 	}
 }
 
@@ -89,7 +123,7 @@ func readTexts(ctx context.Context, q *db.Queries) (texts, error) {
 }
 
 func (t texts) message(one db.Term) *salesv1.Terms {
-	m := &salesv1.Terms{Id: one.ID.String(), Name: one.Name}
+	m := &salesv1.Terms{Id: one.ID.String(), Name: one.Name, Role: valueOf(termsRoles, one.Role)}
 	for _, v := range t.versions[one.ID] {
 		m.Versions = append(m.Versions, versionMessage(v))
 	}
@@ -126,7 +160,11 @@ func (s *Service) ListTerms(ctx context.Context, _ *salesv1.ListTermsRequest) (*
 	if err != nil {
 		return nil, s.fail(ctx, "count the customers", err)
 	}
-	out := &salesv1.ListTermsResponse{Customers: uint32(len(customers))} //nolint:gosec // a count
+	usual, err := UsualLanguage(ctx, q)
+	if err != nil {
+		return nil, s.fail(ctx, "read the usual language", err)
+	}
+	out := &salesv1.ListTermsResponse{Customers: uint32(len(customers)), Language: usual} //nolint:gosec // a count
 	for _, t := range all.all {
 		out.Terms = append(out.Terms, all.message(t))
 	}
@@ -135,9 +173,21 @@ func (s *Service) ListTerms(ctx context.Context, _ *salesv1.ListTermsRequest) (*
 
 // publish adds a version to a text, and has the customers' owners know.
 func (s *Service) publish(ctx context.Context, tx pgx.Tx, q *db.Queries, by caller, t db.Term, v version, now time.Time) error {
-	made, err := q.InsertTermVersion(ctx, db.InsertTermVersionParams{TermsID: t.ID, Body: v.body, HoldsFrom: v.from, Asks: v.asks, Now: now, By: &by.User})
+	usual, err := UsualLanguage(ctx, q)
 	if err != nil {
 		return err
+	}
+	made, err := q.InsertTermVersion(ctx, db.InsertTermVersionParams{TermsID: t.ID, Body: v.body, Language: usual, HoldsFrom: v.from, Asks: v.asks, Now: now, By: &by.User})
+	if err != nil {
+		return err
+	}
+	for _, w := range v.words {
+		if w.language == usual {
+			return invalid("the text itself is in %s, your usual language: enter the other one beside it", languageNames[usual])
+		}
+		if err := q.InsertTermWords(ctx, db.InsertTermWordsParams{VersionID: made.ID, Language: w.language, Name: w.name, Body: w.text}); err != nil {
+			return err
+		}
 	}
 	all := map[string]string{"name": t.Name, "number": strconv.Itoa(int(made.Number)), "holds_from": v.from.UTC().Format(time.DateOnly), "asks": strconv.FormatBool(v.asks)}
 	if err := s.record(ctx, q, by, audit.ActionTermsPublished, "terms", t.ID, now, all); err != nil || s.cfg.Tell == nil {
@@ -174,6 +224,10 @@ func (s *Service) CreateTerms(ctx context.Context, req *salesv1.CreateTermsReque
 	if err != nil {
 		return nil, err
 	}
+	role, err := parseRole(req.GetRole())
+	if err != nil {
+		return nil, err
+	}
 	now := s.cfg.Now()
 	v, err := parseVersion(req.GetVersion(), now)
 	if err != nil {
@@ -184,7 +238,10 @@ func (s *Service) CreateTerms(ctx context.Context, req *salesv1.CreateTermsReque
 		if err := keepOpen(ctx, q); err != nil {
 			return err
 		}
-		t, err := q.InsertTerms(ctx, db.InsertTermsParams{Name: name, Now: now})
+		if err := roleFree(ctx, q, role, uuid.Nil); err != nil {
+			return err
+		}
+		t, err := q.InsertTerms(ctx, db.InsertTermsParams{Name: name, Role: role, Now: now})
 		if store.IsUniqueViolation(err) {
 			return errTermsTaken
 		}
@@ -290,6 +347,93 @@ func (s *Service) RetireTerms(ctx context.Context, req *salesv1.RetireTermsReque
 	return &salesv1.RetireTermsResponse{}, nil
 }
 
+// roleFree returns an error if another text that holds is that already.
+func roleFree(ctx context.Context, q *db.Queries, role string, but uuid.UUID) error {
+	if role == "other" {
+		return nil
+	}
+	all, err := q.ListTerms(ctx)
+	if err != nil {
+		return err
+	}
+	for _, t := range all {
+		if t.RetiredAt == nil && t.Role == role && t.ID != but {
+			return connect.NewError(connect.CodeAlreadyExists, "you have a text for that, “"+t.Name+"”: add a version to it, or say that it is something else")
+		}
+	}
+	return nil
+}
+
+// SetTermsRole implements the TermsService.
+func (s *Service) SetTermsRole(ctx context.Context, req *salesv1.SetTermsRoleRequest) (*salesv1.SetTermsRoleResponse, error) {
+	by, err := callerOf(ctx)
+	if err != nil {
+		return nil, err
+	}
+	role, err := parseRole(req.GetRole())
+	if err != nil {
+		return nil, err
+	}
+	now := s.cfg.Now()
+	var id uuid.UUID
+	err = s.store.Tx(ctx, func(q *db.Queries) error {
+		t, err := lockTerms(ctx, q, req.GetTermsId())
+		if err != nil {
+			return err
+		}
+		if id = t.ID; t.Role == role {
+			return nil
+		}
+		if err := roleFree(ctx, q, role, id); err != nil {
+			return err
+		}
+		if err := q.SetTermsRole(ctx, db.SetTermsRoleParams{ID: id, Role: role}); err != nil {
+			return err
+		}
+		return s.record(ctx, q, by, audit.ActionTermsRole, "terms", id, now, map[string]string{"name": t.Name, "role": role})
+	})
+	if err != nil {
+		return nil, s.fail(ctx, "say what a text is", err)
+	}
+	t, err := s.text(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	return &salesv1.SetTermsRoleResponse{Terms: t}, nil
+}
+
+// DraftTerms implements the TermsService.
+func (s *Service) DraftTerms(ctx context.Context, req *salesv1.DraftTermsRequest) (*salesv1.DraftTermsResponse, error) {
+	if req.GetRole() != salesv1.TermsRole_TERMS_ROLE_WITHDRAWAL {
+		return nil, connect.NewError(connect.CodeNotFound, "there is no text to begin with for this: it has to fit your business")
+	}
+	q := s.store.Queries()
+	if err := open(ctx, q); err != nil {
+		return nil, s.fail(ctx, "draft a text", err)
+	}
+	seller, err := q.GetSeller(ctx)
+	if store.IsNotFound(err) {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, "say first who sells: the text has your name and address in it")
+	}
+	if err != nil {
+		return nil, s.fail(ctx, "draft a text", err)
+	}
+	usual, err := UsualLanguage(ctx, q)
+	if err != nil {
+		return nil, s.fail(ctx, "draft a text", err)
+	}
+	about := withdrawal.About{Name: seller.LegalName, Phone: seller.Phone, Email: seller.Email, URL: s.cfg.PublicURL + "/withdraw"}
+	place := strings.TrimSpace(seller.Postcode + " " + seller.City)
+	out := &salesv1.DraftTermsResponse{}
+	for _, l := range languages(usual) {
+		about.Address = strings.Join(append(slices.Clone(seller.AddressLines), place, paper.Country(l, seller.Country)), ", ")
+		if t, ok := withdrawal.For(l, about); ok {
+			out.Words = append(out.Words, &salesv1.TermsWords{Language: l, Name: t.Name, Body: t.Body})
+		}
+	}
+	return out, nil
+}
+
 // ReadTermsVersion implements the TermsService.
 func (s *Service) ReadTermsVersion(ctx context.Context, req *salesv1.ReadTermsVersionRequest) (*salesv1.ReadTermsVersionResponse, error) {
 	id, err := uuid.Parse(req.GetVersionId())
@@ -308,7 +452,15 @@ func (s *Service) ReadTermsVersion(ctx context.Context, req *salesv1.ReadTermsVe
 		return nil, s.fail(ctx, "read a version", err)
 	}
 	v := row.TermVersion
-	return &salesv1.ReadTermsVersionResponse{Name: row.Name, Number: uint32(v.Number), HoldsFrom: timestamppb.New(v.HoldsFrom), Body: v.Body}, nil //nolint:gosec // counts from 1
+	out := &salesv1.ReadTermsVersionResponse{Name: row.Name, Number: uint32(v.Number), HoldsFrom: timestamppb.New(v.HoldsFrom), Body: v.Body, Language: v.Language} //nolint:gosec // counts from 1
+	others, err := q.ListTermWords(ctx, id)
+	if err != nil {
+		return nil, s.fail(ctx, "read a version", err)
+	}
+	for _, w := range others {
+		out.Words = append(out.Words, &salesv1.TermsWords{Language: w.Language, Name: w.Name, Body: w.Body})
+	}
+	return out, nil
 }
 
 // standing is how a text is with a customer.

@@ -23,7 +23,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
 
-// Vouchers, with which somebody pays less (ADR-0051, decisions 20 to 22).
+// Vouchers, with which somebody pays less (ADR-0051, decisions 24 to 27).
 
 const (
 	maxVoucherPeriods = 120

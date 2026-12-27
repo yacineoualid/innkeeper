@@ -402,3 +402,44 @@ it("says so when there is no such section", async () => {
   show("coupons");
   expect(await screen.findByText("There is no such section.")).toBeInTheDocument();
 });
+
+describe("products in two languages", () => {
+  const words = [{ language: "de", name: "Kleines Hosting", description: "Für eine Website." }];
+
+  it("shows the German name, and keeps or takes it away", async () => {
+    const updates: UpdateProductRequest[] = [];
+    const both = clone(ProductSchema, small);
+    both.language = "en";
+    both.words = create(ProductSchema, { words }).words;
+    show(undefined, { products: [both], on: { update: (r) => updates.push(r) } });
+    expect(await screen.findByText("Kleines Hosting")).toHaveAttribute("lang", "de");
+    fireEvent.click(screen.getByRole("button", { name: "Change Small hosting" }));
+    const form = within(screen.getByRole("form", { name: "Change Small hosting" }));
+    expect(form.getByLabelText("Name in German")).toHaveValue("Kleines Hosting");
+    fireEvent.change(form.getByLabelText("Name in German"), { target: { value: "Klein" } });
+    fireEvent.click(form.getByRole("button", { name: "Save product" }));
+    await waitFor(() => expect(updates).toHaveLength(1));
+    expect(updates[0]?.details?.words).toMatchObject([
+      { language: "de", name: "Klein", description: "Für eine Website." },
+    ]);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Change Small hosting" }));
+    const again = within(screen.getByRole("form", { name: "Change Small hosting" }));
+    for (const label of ["Name in German", "Description in German"]) {
+      fireEvent.change(again.getByLabelText(label), { target: { value: " " } });
+    }
+    fireEvent.click(again.getByRole("button", { name: "Save product" }));
+    await waitFor(() => expect(updates).toHaveLength(2));
+    expect(updates[1]?.details?.words).toEqual([]);
+  });
+
+  it("asks for English beside a product that is described in German", async () => {
+    const german = clone(ProductSchema, small);
+    german.language = "de";
+    show(undefined, { products: [german] });
+    fireEvent.click(await screen.findByRole("button", { name: "Change Small hosting" }));
+    const form = within(screen.getByRole("form", { name: "Change Small hosting" }));
+    expect(form.getByLabelText("Name in English")).toHaveValue("");
+    expect(form.queryByLabelText("Name in German")).toBeNull();
+  });
+});

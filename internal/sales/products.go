@@ -67,6 +67,7 @@ type details struct {
 	name, description, shelf string
 	plan                     *uuid.UUID
 	extras                   plans.Extras
+	words                    []words
 	// byHand says that people do it, and not a program.
 	byHand bool
 }
@@ -80,6 +81,9 @@ func parseDetails(kind string, in *salesv1.ProductDetails) (details, error) {
 		return out, err
 	}
 	if out.description, err = paragraphs("the description", in.GetDescription(), maxDescription); err != nil {
+		return out, err
+	}
+	if out.words, err = parseProductWords(in.GetWords()); err != nil {
 		return out, err
 	}
 	if out.shelf = shelves[in.GetShelf()]; out.shelf == "" {
@@ -229,6 +233,14 @@ func (s *Service) products(ctx context.Context, q *db.Queries, id uuid.UUID) ([]
 	if err != nil {
 		return nil, err
 	}
+	others, err := q.ListProductWords(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	in := map[uuid.UUID][]db.ProductWord{}
+	for _, w := range others {
+		in[w.ProductID] = append(in[w.ProductID], w)
+	}
 	have, err := counted(ctx, q, ids...)
 	if err != nil {
 		return nil, err
@@ -245,7 +257,7 @@ func (s *Service) products(ctx context.Context, q *db.Queries, id uuid.UUID) ([]
 		out[i] = &salesv1.Product{
 			Id: p.ID.String(), Kind: valueOf(kinds, p.Kind), Name: p.Name, Description: p.Description, Shelf: valueOf(shelves, p.Shelf), PlanName: r.PlanName,
 			Extras: more[p.ID].Messages(), Prices: offered[p.ID], CreatedAt: timestamppb.New(p.CreatedAt), UpdatedAt: timestamppb.New(p.UpdatedAt),
-			Subscriptions: have.living[p.ID], ByHand: p.ByHand,
+			Subscriptions: have.living[p.ID], ByHand: p.ByHand, Language: p.Language, Words: productWords(in[p.ID]),
 		}
 		if p.PlanID != nil {
 			out[i].PlanId = p.PlanID.String()
@@ -270,14 +282,17 @@ func (s *Service) product(ctx context.Context, id uuid.UUID) (*salesv1.Product, 
 func (s *Service) ListProducts(ctx context.Context, _ *salesv1.ListProductsRequest) (*salesv1.ListProductsResponse, error) {
 	q := s.store.Queries()
 	err := open(ctx, q)
-	var out []*salesv1.Product
+	out := &salesv1.ListProductsResponse{}
 	if err == nil {
-		out, err = s.products(ctx, q, uuid.Nil)
+		out.Products, err = s.products(ctx, q, uuid.Nil)
+	}
+	if err == nil {
+		out.Language, err = UsualLanguage(ctx, q)
 	}
 	if err != nil {
 		return nil, s.fail(ctx, "list the products", err)
 	}
-	return &salesv1.ListProductsResponse{Products: out}, nil
+	return out, nil
 }
 
 // checkPlan sees that a product's plan is there, and keeps it so.
@@ -308,6 +323,9 @@ func (d details) log(plan string) map[string]string {
 	}
 	if d.byHand {
 		out["by_hand"] = "yes"
+	}
+	for _, w := range d.words {
+		out["name_"+w.language] = w.name
 	}
 	for k, n := range d.extras {
 		out["more_"+string(k)] = strconv.FormatUint(n, 10)
@@ -377,7 +395,11 @@ func (s *Service) CreateProduct(ctx context.Context, req *salesv1.CreateProductR
 		if err != nil {
 			return err
 		}
-		p, err := q.InsertProduct(ctx, db.InsertProductParams{Kind: kind, Name: d.name, Description: d.description, Shelf: d.shelf, PlanID: d.plan, ByHand: d.byHand, Now: now})
+		usual, err := UsualLanguage(ctx, q)
+		if err != nil {
+			return err
+		}
+		p, err := q.InsertProduct(ctx, db.InsertProductParams{Kind: kind, Name: d.name, Description: d.description, Language: usual, Shelf: d.shelf, PlanID: d.plan, ByHand: d.byHand, Now: now})
 		if store.IsUniqueViolation(err) {
 			return errNameTaken
 		}
@@ -386,6 +408,9 @@ func (s *Service) CreateProduct(ctx context.Context, req *salesv1.CreateProductR
 		}
 		id = p.ID
 		if err := saveExtras(ctx, q, id, d.extras); err != nil {
+			return err
+		}
+		if err := saveProductWords(ctx, q, id, usual, d.words); err != nil {
 			return err
 		}
 		all := d.log(plan)
@@ -465,6 +490,9 @@ func (s *Service) UpdateProduct(ctx context.Context, req *salesv1.UpdateProductR
 			return err
 		}
 		if err := saveExtras(ctx, q, id, d.extras); err != nil {
+			return err
+		}
+		if err := saveProductWords(ctx, q, id, was.Language, d.words); err != nil {
 			return err
 		}
 		if was.Kind == "extra" {

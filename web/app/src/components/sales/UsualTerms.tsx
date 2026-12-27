@@ -73,7 +73,7 @@ export function UsualTerms() {
   return (
     <Card
       title="Which texts hosts usually need"
-      description="Innkeeper brings no legal texts: they have to fit your business. This list is a beginning and no legal advice. Have somebody look at it who knows the law where you and your customers are."
+      description="Innkeeper brings no legal texts but the EU's own model for withdrawing: they have to fit your business. This list is a beginning and no legal advice. Have somebody look at it who knows the law where you and your customers are."
     >
       <div className="flex flex-col gap-3">
         {places.map((p) => (

@@ -8,13 +8,16 @@ import {
   type AgreeRequest,
   type CreateTermsRequest,
   CustomerSchema,
+  DraftTermsResponseSchema,
   GetInstallationResponseSchema,
   ListAgreementsResponseSchema,
   ListTermsResponseSchema,
   ReadTermsVersionResponseSchema,
+  type SetTermsRoleRequest,
   SetupService,
   type TermsForCustomer,
   TermsForCustomerSchema,
+  TermsRole,
   TermsService,
 } from "@innkeeper/api";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
@@ -23,6 +26,7 @@ import { expectAccessible, renderWithApi, signedIn } from "../test-utils.tsx";
 import { CustomerTerms } from "./CustomerTerms.tsx";
 import { OwnTerms, TermsAsked } from "./OwnTerms.tsx";
 import { TermsList } from "./TermsList.tsx";
+import { TermsText } from "./TermsText.tsx";
 
 vi.mock("@tanstack/react-router", async (original) => ({
   ...(await original<typeof import("@tanstack/react-router")>()),
@@ -36,7 +40,12 @@ const later = timestampFromMs(Date.UTC(2090, 1, 1));
 const v1 = { id: "v1", number: 1, holdsFrom: past, asks: true, agreed: 2, createdBy: "Ada" };
 const v2 = { id: "v2", number: 2, holdsFrom: later, asks: true };
 
-type Calls = { create: CreateTermsRequest[]; add: AddTermsVersionRequest[]; retire: string[] };
+type Calls = {
+  create: CreateTermsRequest[];
+  add: AddTermsVersionRequest[];
+  retire: string[];
+  role: SetTermsRoleRequest[];
+};
 
 function console_(calls: Calls) {
   return createRouterTransport(({ service }) => {
@@ -44,12 +53,19 @@ function console_(calls: Calls) {
       listTerms: () =>
         create(ListTermsResponseSchema, {
           customers: 3,
+          language: "en",
           terms: [
-            { id: "t1", name: "Terms of service", versions: [v2, v1] },
+            {
+              id: "t1",
+              name: "Terms of service",
+              role: TermsRole.TERMS,
+              versions: [v2, { ...v1, language: "en", languages: ["de"] }],
+            },
             {
               id: "t2",
               name: "Old rules",
               versions: [{ ...v1, id: "o1", asks: false }],
+              role: TermsRole.OTHER,
               retiredAt: past,
             },
           ],
@@ -65,6 +81,20 @@ function console_(calls: Calls) {
         calls.add.push(req);
         return {};
       },
+      setTermsRole: (req) => {
+        calls.role.push(req);
+        if (req.role === TermsRole.PRIVACY) {
+          throw new ConnectError("you have a text for that, “Data”", Code.AlreadyExists);
+        }
+        return {};
+      },
+      draftTerms: () =>
+        create(DraftTermsResponseSchema, {
+          words: [
+            { language: "en", name: "Withdrawal", body: "You have the right." },
+            { language: "de", name: "Widerruf", body: "Sie haben das Recht." },
+          ],
+        }),
       retireTerms: (req) => {
         calls.retire.push(req.termsId);
         return {};
@@ -80,7 +110,7 @@ function console_(calls: Calls) {
   });
 }
 
-const none = (): Calls => ({ create: [], add: [], retire: [] });
+const none = (): Calls => ({ create: [], add: [], retire: [], role: [] });
 
 describe("TermsList", () => {
   it("shows the texts with their versions, and what each says", async () => {
@@ -132,6 +162,98 @@ describe("TermsList", () => {
     expect(form.getByLabelText("Text")).toHaveValue("Be kind.");
     expect(calls.create[0]?.version?.asks).toBe(true);
     expect(calls.create[0]?.version?.holdsFrom).toBeUndefined();
+  });
+});
+
+describe("what a text is, and in which languages", () => {
+  it("shows both, and changes what a text is", async () => {
+    const calls = none();
+    renderWithApi(<TermsList canManage />, console_(calls));
+    const versions = await screen.findByRole("list", { name: "Versions of Terms of service" });
+    expect(versions).toHaveTextContent("by Ada · in English and German");
+    fireEvent.click(screen.getByRole("button", { name: "What Terms of service is" }));
+    const form = within(screen.getByRole("form", { name: "What Terms of service is" }));
+    expect(form.getByLabelText("What it is")).toHaveValue(String(TermsRole.TERMS));
+    fireEvent.change(form.getByLabelText("What it is"), {
+      target: { value: String(TermsRole.PRIVACY) },
+    });
+    fireEvent.click(form.getByRole("button", { name: "Save" }));
+    expect(await form.findByText("You have a text for that, “Data”.")).toBeVisible();
+    fireEvent.change(form.getByLabelText("What it is"), {
+      target: { value: String(TermsRole.DATA) },
+    });
+    fireEvent.click(form.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(screen.queryByRole("form", { name: /What Terms/ })).toBeNull());
+    expect(calls.role.map((r) => r.role)).toEqual([TermsRole.PRIVACY, TermsRole.DATA]);
+    expect(calls.role[1]?.termsId).toBe("t1");
+  });
+
+  it("begins with the model text of the EU, in both languages", async () => {
+    const calls = none();
+    const { container } = renderWithApi(<TermsList canManage />, console_(calls));
+    await screen.findByRole("list", { name: "Your terms" });
+    const form = within(screen.getByRole("form", { name: "New text" }));
+    // There are terms already: it offers what is missing.
+    expect(form.getByLabelText("What it is")).toHaveValue(String(TermsRole.PRIVACY));
+    expect(form.queryByRole("button", { name: /model text/ })).toBeNull();
+    fireEvent.change(form.getByLabelText("What it is"), {
+      target: { value: String(TermsRole.WITHDRAWAL) },
+    });
+    fireEvent.click(form.getByRole("button", { name: "Begin with the EU's model text" }));
+    await waitFor(() => expect(form.getByLabelText("Name")).toHaveValue("Withdrawal"));
+    expect(form.getByLabelText("Text")).toHaveValue("You have the right.");
+    expect(form.getByLabelText("Name in German")).toBeVisible();
+    expect(form.getByLabelText("Text in German")).toHaveValue("Sie haben das Recht.");
+    await expectAccessible(container);
+    fireEvent.click(form.getByRole("button", { name: "Publish" }));
+    await waitFor(() => expect(calls.create).toHaveLength(1));
+    expect(calls.create[0]).toMatchObject({
+      name: "Withdrawal",
+      role: TermsRole.WITHDRAWAL,
+      version: { words: [{ language: "de", name: "Widerruf", body: "Sie haben das Recht." }] },
+    });
+  });
+
+  it("sends nothing in German if nobody wrote any", async () => {
+    const calls = none();
+    renderWithApi(<TermsList canManage />, console_(calls));
+    fireEvent.click(await screen.findByRole("button", { name: "New version of Terms of service" }));
+    const form = within(screen.getByRole("form", { name: "New version of Terms of service" }));
+    fireEvent.change(form.getByLabelText("Text"), { target: { value: "Be kinder." } });
+    fireEvent.click(form.getByRole("button", { name: "Publish" }));
+    await waitFor(() => expect(calls.add).toHaveLength(1));
+    expect(calls.add[0]?.version?.words).toEqual([]);
+  });
+});
+
+describe("TermsText", () => {
+  it("is in the reader's language, and in the other one with a click", async () => {
+    const transport = createRouterTransport(({ service }) => {
+      service(TermsService, {
+        readTermsVersion: () =>
+          create(ReadTermsVersionResponseSchema, {
+            name: "Terms of service",
+            number: 1,
+            language: "en",
+            body: "Be kind.",
+            words: [{ language: "de", name: "AGB", body: "Sei freundlich." }],
+          }),
+      });
+    });
+    const languages = vi.spyOn(navigator, "languages", "get").mockReturnValue(["de-AT", "en"]);
+    const { container } = renderWithApi(<TermsText versionId="v1" />, transport);
+    const german = await screen.findByRole("group", { name: "AGB, version 1" });
+    expect(german).toHaveTextContent("Sei freundlich.");
+    expect(within(german).getByText("Sei freundlich.").closest("[lang]")).toHaveAttribute(
+      "lang",
+      "de",
+    );
+    await expectAccessible(container);
+    fireEvent.click(screen.getByLabelText("English"));
+    expect(screen.getByRole("group", { name: "Terms of service, version 1" })).toHaveTextContent(
+      "Be kind.",
+    );
+    languages.mockRestore();
   });
 });
 
