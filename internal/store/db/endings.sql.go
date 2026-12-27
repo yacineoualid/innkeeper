@@ -108,7 +108,7 @@ func (q *Queries) ForgetEnded(ctx context.Context, id uuid.UUID) error {
 }
 
 const listEndings = `-- name: ListEndings :many
-SELECT s.id, s.customer_id, s.product_id, s.price_id, s.agreed_amount, s.agreed_by, s.agreed_at, s.account_id, s.started_at, s.started_by, s.ended_at, s.ended_by, s.billed_to, s.anchor, s.fresh, s.ends_on, s.ending_at, s.ending_by, s.ending_how, s.ends_with, s.keep_project, s.keep_money, s.follows_id, s.contract_since, s.coterm_to, s.becomes_price_id, s.taken_back, s.reminded_for, s.reminded_at, p.name AS product_name, o.name AS customer_name, coalesce(a.name, '')::text AS project_name, coalesce(u.name, '')::text AS by_name,
+SELECT s.id, s.customer_id, s.product_id, s.price_id, s.agreed_amount, s.agreed_by, s.agreed_at, s.account_id, s.started_at, s.started_by, s.ended_at, s.ended_by, s.billed_to, s.anchor, s.fresh, s.ends_on, s.ending_at, s.ending_by, s.ending_how, s.ends_with, s.keep_project, s.keep_money, s.follows_id, s.contract_since, s.coterm_to, s.becomes_price_id, s.taken_back, s.reminded_for, s.reminded_at, s.voucher_id, s.voucher_left, p.name AS product_name, o.name AS customer_name, coalesce(a.name, '')::text AS project_name, coalesce(u.name, '')::text AS by_name,
     coalesce((SELECT n.name FROM product_prices c JOIN products n ON n.id = c.product_id WHERE c.id = s.becomes_price_id), '')::text AS becomes
 FROM subscriptions s
 JOIN products p ON p.id = s.product_id
@@ -168,6 +168,8 @@ func (q *Queries) ListEndings(ctx context.Context) ([]ListEndingsRow, error) {
 			&i.Subscription.TakenBack,
 			&i.Subscription.RemindedFor,
 			&i.Subscription.RemindedAt,
+			&i.Subscription.VoucherID,
+			&i.Subscription.VoucherLeft,
 			&i.ProductName,
 			&i.CustomerName,
 			&i.ProjectName,

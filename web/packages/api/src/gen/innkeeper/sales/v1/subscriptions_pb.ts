@@ -17,13 +17,15 @@ import type { Price, ProductKind } from "./products_pb";
 import { file_innkeeper_sales_v1_products } from "./products_pb";
 import type { Tax, TaxedAmount } from "./taxes_pb";
 import { file_innkeeper_sales_v1_taxes } from "./taxes_pb";
+import type { VoucherKind } from "./vouchers_pb";
+import { file_innkeeper_sales_v1_vouchers } from "./vouchers_pb";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file innkeeper/sales/v1/subscriptions.proto.
  */
 export const file_innkeeper_sales_v1_subscriptions: GenFile = /*@__PURE__*/
-  fileDesc("CiZpbm5rZWVwZXIvc2FsZXMvdjEvc3Vic2NyaXB0aW9ucy5wcm90bxISaW5ua2VlcGVyLnNhbGVzLnYxIpEGCgxTdWJzY3JpcHRpb24SCgoCaWQYASABKAkSFAoMcHJvZHVjdF9uYW1lGAIgASgJEhsKE3Byb2R1Y3RfZGVzY3JpcHRpb24YAyABKAkSLQoEa2luZBgEIAEoDjIfLmlubmtlZXBlci5zYWxlcy52MS5Qcm9kdWN0S2luZBIRCglwbGFuX25hbWUYBSABKAkSKAoGZXh0cmFzGAYgAygLMhguaW5ua2VlcGVyLnBsYW4udjEuTGltaXQSKAoFcHJpY2UYByABKAsyGS5pbm5rZWVwZXIuc2FsZXMudjEuUHJpY2USKQoGYWdyZWVkGAggASgLMhkuaW5ua2VlcGVyLnNhbGVzLnYxLk1vbmV5EhcKCWFncmVlZF9ieRgJIAEoCUIEoPQYARIzCglhZ3JlZWRfYXQYCiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgSg9BgBEhIKCnByb2plY3RfaWQYCyABKAkSFAoMcHJvamVjdF9uYW1lGAwgASgJEhcKD3Byb2plY3RfcmVtb3ZlZBgNIAEoCBIuCgpzdGFydGVkX2F0GA4gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIsCghlbmRlZF9hdBgPIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASJAoDdGF4GBAgASgLMhcuaW5ua2VlcGVyLnNhbGVzLnYxLlRheBItCgRwYXlzGBEgASgLMh8uaW5ua2VlcGVyLnNhbGVzLnYxLlRheGVkQW1vdW50Ei0KCWJpbGxlZF90bxgSIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDgoGcmVuZXdzGBMgASgIEisKB2VuZHNfb24YFCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhEKCWVuZHNfd2l0aBgVIAEoCRIPCgdiZWNvbWVzGBYgASgJEi0KBW9mZmVyGBcgASgLMh4uaW5ua2VlcGVyLnNhbGVzLnYxLlByaWNlT2ZmZXIi1QEKClByaWNlT2ZmZXISLQoFc3RhdGUYASABKA4yHi5pbm5rZWVwZXIuc2FsZXMudjEuT2ZmZXJTdGF0ZRIpCgZhbW91bnQYAiABKAsyGS5pbm5rZWVwZXIuc2FsZXMudjEuTW9uZXkSFAoMdGF4X2luY2x1ZGVkGAMgASgIEi0KBHBheXMYBCABKAsyHy5pbm5rZWVwZXIuc2FsZXMudjEuVGF4ZWRBbW91bnQSKAoEZnJvbRgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiNQoYTGlzdFN1YnNjcmlwdGlvbnNSZXF1ZXN0EhkKC2N1c3RvbWVyX2lkGAEgASgJQgSY9BgNIlQKGUxpc3RTdWJzY3JpcHRpb25zUmVzcG9uc2USNwoNc3Vic2NyaXB0aW9ucxgBIAMoCzIgLmlubmtlZXBlci5zYWxlcy52MS5TdWJzY3JpcHRpb24iwgEKGFN0YXJ0U3Vic2NyaXB0aW9uUmVxdWVzdBIZCgtjdXN0b21lcl9pZBgBIAEoCUIEmPQYDRIYCgpwcm9kdWN0X2lkGAIgASgJQgSY9BgMEhYKCHByaWNlX2lkGAMgASgJQgSY9BgMEikKBmFncmVlZBgEIAEoCzIZLmlubmtlZXBlci5zYWxlcy52MS5Nb25leRIYCgpwcm9qZWN0X2lkGAUgASgJQgSY9BgBEhQKDHdpdGhvdXRfYmlsbBgGIAEoCCJTChlTdGFydFN1YnNjcmlwdGlvblJlc3BvbnNlEjYKDHN1YnNjcmlwdGlvbhgBIAEoCzIgLmlubmtlZXBlci5zYWxlcy52MS5TdWJzY3JpcHRpb24iXQoRQWdyZWVQcmljZVJlcXVlc3QSHQoPc3Vic2NyaXB0aW9uX2lkGAEgASgJQgSY9BgMEikKBmFncmVlZBgCIAEoCzIZLmlubmtlZXBlci5zYWxlcy52MS5Nb25leSJMChJBZ3JlZVByaWNlUmVzcG9uc2USNgoMc3Vic2NyaXB0aW9uGAEgASgLMiAuaW5ua2VlcGVyLnNhbGVzLnYxLlN1YnNjcmlwdGlvbipuCgpPZmZlclN0YXRlEhsKF09GRkVSX1NUQVRFX1VOU1BFQ0lGSUVEEAASFQoRT0ZGRVJfU1RBVEVfQVNLRUQQARIWChJPRkZFUl9TVEFURV9BR1JFRUQQAhIUChBPRkZFUl9TVEFURV9UT0xEEAMykQMKE1N1YnNjcmlwdGlvblNlcnZpY2UShQEKEUxpc3RTdWJzY3JpcHRpb25zEiwuaW5ua2VlcGVyLnNhbGVzLnYxLkxpc3RTdWJzY3JpcHRpb25zUmVxdWVzdBotLmlubmtlZXBlci5zYWxlcy52MS5MaXN0U3Vic2NyaXB0aW9uc1Jlc3BvbnNlIhOQAgHS8xgMaG9zdGluZy5yZWFkEoIBChFTdGFydFN1YnNjcmlwdGlvbhIsLmlubmtlZXBlci5zYWxlcy52MS5TdGFydFN1YnNjcmlwdGlvblJlcXVlc3QaLS5pbm5rZWVwZXIuc2FsZXMudjEuU3RhcnRTdWJzY3JpcHRpb25SZXNwb25zZSIQ0vMYDHNhbGVzLm1hbmFnZRJtCgpBZ3JlZVByaWNlEiUuaW5ua2VlcGVyLnNhbGVzLnYxLkFncmVlUHJpY2VSZXF1ZXN0GiYuaW5ua2VlcGVyLnNhbGVzLnYxLkFncmVlUHJpY2VSZXNwb25zZSIQ0vMYDHNhbGVzLm1hbmFnZULbAQoWY29tLmlubmtlZXBlci5zYWxlcy52MUISU3Vic2NyaXB0aW9uc1Byb3RvUAFaQ2dpdGh1Yi5jb20veWFjaW5lb3VhbGlkL2lubmtlZXBlci9nZW4vZ28vaW5ua2VlcGVyL3NhbGVzL3YxO3NhbGVzdjGiAgNJU1iqAhJJbm5rZWVwZXIuU2FsZXMuVjHKAhJJbm5rZWVwZXJcU2FsZXNcVjHiAh5Jbm5rZWVwZXJcU2FsZXNcVjFcR1BCTWV0YWRhdGHqAhRJbm5rZWVwZXI6OlNhbGVzOjpWMWIGcHJvdG8z", [file_google_protobuf_timestamp, file_innkeeper_options_v1_options, file_innkeeper_plan_v1_plan, file_innkeeper_sales_v1_money, file_innkeeper_sales_v1_products, file_innkeeper_sales_v1_taxes]);
+  fileDesc("CiZpbm5rZWVwZXIvc2FsZXMvdjEvc3Vic2NyaXB0aW9ucy5wcm90bxISaW5ua2VlcGVyLnNhbGVzLnYxIsEGCgxTdWJzY3JpcHRpb24SCgoCaWQYASABKAkSFAoMcHJvZHVjdF9uYW1lGAIgASgJEhsKE3Byb2R1Y3RfZGVzY3JpcHRpb24YAyABKAkSLQoEa2luZBgEIAEoDjIfLmlubmtlZXBlci5zYWxlcy52MS5Qcm9kdWN0S2luZBIRCglwbGFuX25hbWUYBSABKAkSKAoGZXh0cmFzGAYgAygLMhguaW5ua2VlcGVyLnBsYW4udjEuTGltaXQSKAoFcHJpY2UYByABKAsyGS5pbm5rZWVwZXIuc2FsZXMudjEuUHJpY2USKQoGYWdyZWVkGAggASgLMhkuaW5ua2VlcGVyLnNhbGVzLnYxLk1vbmV5EhcKCWFncmVlZF9ieRgJIAEoCUIEoPQYARIzCglhZ3JlZWRfYXQYCiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgSg9BgBEhIKCnByb2plY3RfaWQYCyABKAkSFAoMcHJvamVjdF9uYW1lGAwgASgJEhcKD3Byb2plY3RfcmVtb3ZlZBgNIAEoCBIuCgpzdGFydGVkX2F0GA4gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIsCghlbmRlZF9hdBgPIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASJAoDdGF4GBAgASgLMhcuaW5ua2VlcGVyLnNhbGVzLnYxLlRheBItCgRwYXlzGBEgASgLMh8uaW5ua2VlcGVyLnNhbGVzLnYxLlRheGVkQW1vdW50Ei0KCWJpbGxlZF90bxgSIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDgoGcmVuZXdzGBMgASgIEisKB2VuZHNfb24YFCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhEKCWVuZHNfd2l0aBgVIAEoCRIPCgdiZWNvbWVzGBYgASgJEi0KBW9mZmVyGBcgASgLMh4uaW5ua2VlcGVyLnNhbGVzLnYxLlByaWNlT2ZmZXISLgoIZGlzY291bnQYGCABKAsyHC5pbm5rZWVwZXIuc2FsZXMudjEuRGlzY291bnQiyAEKCERpc2NvdW50EgwKBGNvZGUYASABKAkSLQoEa2luZBgCIAEoDjIfLmlubmtlZXBlci5zYWxlcy52MS5Wb3VjaGVyS2luZBIPCgdwZXJjZW50GAMgASgNEikKBmFtb3VudBgEIAEoCzIZLmlubmtlZXBlci5zYWxlcy52MS5Nb25leRIUCgxwZXJpb2RzX2xlZnQYBSABKA0SLQoEcGF5cxgGIAEoCzIfLmlubmtlZXBlci5zYWxlcy52MS5UYXhlZEFtb3VudCLVAQoKUHJpY2VPZmZlchItCgVzdGF0ZRgBIAEoDjIeLmlubmtlZXBlci5zYWxlcy52MS5PZmZlclN0YXRlEikKBmFtb3VudBgCIAEoCzIZLmlubmtlZXBlci5zYWxlcy52MS5Nb25leRIUCgx0YXhfaW5jbHVkZWQYAyABKAgSLQoEcGF5cxgEIAEoCzIfLmlubmtlZXBlci5zYWxlcy52MS5UYXhlZEFtb3VudBIoCgRmcm9tGAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCI1ChhMaXN0U3Vic2NyaXB0aW9uc1JlcXVlc3QSGQoLY3VzdG9tZXJfaWQYASABKAlCBJj0GA0iVAoZTGlzdFN1YnNjcmlwdGlvbnNSZXNwb25zZRI3Cg1zdWJzY3JpcHRpb25zGAEgAygLMiAuaW5ua2VlcGVyLnNhbGVzLnYxLlN1YnNjcmlwdGlvbiLTAQoYU3RhcnRTdWJzY3JpcHRpb25SZXF1ZXN0EhkKC2N1c3RvbWVyX2lkGAEgASgJQgSY9BgNEhgKCnByb2R1Y3RfaWQYAiABKAlCBJj0GAwSFgoIcHJpY2VfaWQYAyABKAlCBJj0GAwSKQoGYWdyZWVkGAQgASgLMhkuaW5ua2VlcGVyLnNhbGVzLnYxLk1vbmV5EhgKCnByb2plY3RfaWQYBSABKAlCBJj0GAESFAoMd2l0aG91dF9iaWxsGAYgASgIEg8KB3ZvdWNoZXIYByABKAkiUwoZU3RhcnRTdWJzY3JpcHRpb25SZXNwb25zZRI2CgxzdWJzY3JpcHRpb24YASABKAsyIC5pbm5rZWVwZXIuc2FsZXMudjEuU3Vic2NyaXB0aW9uIl0KEUFncmVlUHJpY2VSZXF1ZXN0Eh0KD3N1YnNjcmlwdGlvbl9pZBgBIAEoCUIEmPQYDBIpCgZhZ3JlZWQYAiABKAsyGS5pbm5rZWVwZXIuc2FsZXMudjEuTW9uZXkiTAoSQWdyZWVQcmljZVJlc3BvbnNlEjYKDHN1YnNjcmlwdGlvbhgBIAEoCzIgLmlubmtlZXBlci5zYWxlcy52MS5TdWJzY3JpcHRpb24qbgoKT2ZmZXJTdGF0ZRIbChdPRkZFUl9TVEFURV9VTlNQRUNJRklFRBAAEhUKEU9GRkVSX1NUQVRFX0FTS0VEEAESFgoST0ZGRVJfU1RBVEVfQUdSRUVEEAISFAoQT0ZGRVJfU1RBVEVfVE9MRBADMpEDChNTdWJzY3JpcHRpb25TZXJ2aWNlEoUBChFMaXN0U3Vic2NyaXB0aW9ucxIsLmlubmtlZXBlci5zYWxlcy52MS5MaXN0U3Vic2NyaXB0aW9uc1JlcXVlc3QaLS5pbm5rZWVwZXIuc2FsZXMudjEuTGlzdFN1YnNjcmlwdGlvbnNSZXNwb25zZSITkAIB0vMYDGhvc3RpbmcucmVhZBKCAQoRU3RhcnRTdWJzY3JpcHRpb24SLC5pbm5rZWVwZXIuc2FsZXMudjEuU3RhcnRTdWJzY3JpcHRpb25SZXF1ZXN0Gi0uaW5ua2VlcGVyLnNhbGVzLnYxLlN0YXJ0U3Vic2NyaXB0aW9uUmVzcG9uc2UiENLzGAxzYWxlcy5tYW5hZ2USbQoKQWdyZWVQcmljZRIlLmlubmtlZXBlci5zYWxlcy52MS5BZ3JlZVByaWNlUmVxdWVzdBomLmlubmtlZXBlci5zYWxlcy52MS5BZ3JlZVByaWNlUmVzcG9uc2UiENLzGAxzYWxlcy5tYW5hZ2VC2wEKFmNvbS5pbm5rZWVwZXIuc2FsZXMudjFCElN1YnNjcmlwdGlvbnNQcm90b1ABWkNnaXRodWIuY29tL3lhY2luZW91YWxpZC9pbm5rZWVwZXIvZ2VuL2dvL2lubmtlZXBlci9zYWxlcy92MTtzYWxlc3YxogIDSVNYqgISSW5ua2VlcGVyLlNhbGVzLlYxygISSW5ua2VlcGVyXFNhbGVzXFYx4gIeSW5ua2VlcGVyXFNhbGVzXFYxXEdQQk1ldGFkYXRh6gIUSW5ua2VlcGVyOjpTYWxlczo6VjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_innkeeper_options_v1_options, file_innkeeper_plan_v1_plan, file_innkeeper_sales_v1_money, file_innkeeper_sales_v1_products, file_innkeeper_sales_v1_taxes, file_innkeeper_sales_v1_vouchers]);
 
 /**
  * Subscription is a product that a customer has.
@@ -178,6 +180,14 @@ export type Subscription = Message<"innkeeper.sales.v1.Subscription"> & {
    * @generated from field: innkeeper.sales.v1.PriceOffer offer = 23;
    */
   offer?: PriceOffer | undefined;
+
+  /**
+   * What they pay less with a voucher. Unset for nothing, once it is over, and for those who
+   * may not see prices.
+   *
+   * @generated from field: innkeeper.sales.v1.Discount discount = 24;
+   */
+  discount?: Discount | undefined;
 };
 
 /**
@@ -186,6 +196,56 @@ export type Subscription = Message<"innkeeper.sales.v1.Subscription"> & {
  */
 export const SubscriptionSchema: GenMessage<Subscription> = /*@__PURE__*/
   messageDesc(file_innkeeper_sales_v1_subscriptions, 0);
+
+/**
+ * Discount is what somebody pays less, with a voucher (ADR-0051).
+ *
+ * @generated from message innkeeper.sales.v1.Discount
+ */
+export type Discount = Message<"innkeeper.sales.v1.Discount"> & {
+  /**
+   * @generated from field: string code = 1;
+   */
+  code: string;
+
+  /**
+   * @generated from field: innkeeper.sales.v1.VoucherKind kind = 2;
+   */
+  kind: VoucherKind;
+
+  /**
+   * In hundredths of a percent.
+   *
+   * @generated from field: uint32 percent = 3;
+   */
+  percent: number;
+
+  /**
+   * @generated from field: innkeeper.sales.v1.Money amount = 4;
+   */
+  amount?: Money | undefined;
+
+  /**
+   * For how many more periods. 0 for as long as they have it.
+   *
+   * @generated from field: uint32 periods_left = 5;
+   */
+  periodsLeft: number;
+
+  /**
+   * What they pay with it for a period.
+   *
+   * @generated from field: innkeeper.sales.v1.TaxedAmount pays = 6;
+   */
+  pays?: TaxedAmount | undefined;
+};
+
+/**
+ * Describes the message innkeeper.sales.v1.Discount.
+ * Use `create(DiscountSchema)` to create a new message.
+ */
+export const DiscountSchema: GenMessage<Discount> = /*@__PURE__*/
+  messageDesc(file_innkeeper_sales_v1_subscriptions, 1);
 
 /**
  * PriceOffer is another price for what a customer has.
@@ -228,7 +288,7 @@ export type PriceOffer = Message<"innkeeper.sales.v1.PriceOffer"> & {
  * Use `create(PriceOfferSchema)` to create a new message.
  */
 export const PriceOfferSchema: GenMessage<PriceOffer> = /*@__PURE__*/
-  messageDesc(file_innkeeper_sales_v1_subscriptions, 1);
+  messageDesc(file_innkeeper_sales_v1_subscriptions, 2);
 
 /**
  * @generated from message innkeeper.sales.v1.ListSubscriptionsRequest
@@ -245,7 +305,7 @@ export type ListSubscriptionsRequest = Message<"innkeeper.sales.v1.ListSubscript
  * Use `create(ListSubscriptionsRequestSchema)` to create a new message.
  */
 export const ListSubscriptionsRequestSchema: GenMessage<ListSubscriptionsRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_sales_v1_subscriptions, 2);
+  messageDesc(file_innkeeper_sales_v1_subscriptions, 3);
 
 /**
  * @generated from message innkeeper.sales.v1.ListSubscriptionsResponse
@@ -264,7 +324,7 @@ export type ListSubscriptionsResponse = Message<"innkeeper.sales.v1.ListSubscrip
  * Use `create(ListSubscriptionsResponseSchema)` to create a new message.
  */
 export const ListSubscriptionsResponseSchema: GenMessage<ListSubscriptionsResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_sales_v1_subscriptions, 3);
+  messageDesc(file_innkeeper_sales_v1_subscriptions, 4);
 
 /**
  * @generated from message innkeeper.sales.v1.StartSubscriptionRequest
@@ -310,6 +370,13 @@ export type StartSubscriptionRequest = Message<"innkeeper.sales.v1.StartSubscrip
    * @generated from field: bool without_bill = 6;
    */
   withoutBill: boolean;
+
+  /**
+   * The code of a voucher. Empty for none.
+   *
+   * @generated from field: string voucher = 7;
+   */
+  voucher: string;
 };
 
 /**
@@ -317,7 +384,7 @@ export type StartSubscriptionRequest = Message<"innkeeper.sales.v1.StartSubscrip
  * Use `create(StartSubscriptionRequestSchema)` to create a new message.
  */
 export const StartSubscriptionRequestSchema: GenMessage<StartSubscriptionRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_sales_v1_subscriptions, 4);
+  messageDesc(file_innkeeper_sales_v1_subscriptions, 5);
 
 /**
  * @generated from message innkeeper.sales.v1.StartSubscriptionResponse
@@ -334,7 +401,7 @@ export type StartSubscriptionResponse = Message<"innkeeper.sales.v1.StartSubscri
  * Use `create(StartSubscriptionResponseSchema)` to create a new message.
  */
 export const StartSubscriptionResponseSchema: GenMessage<StartSubscriptionResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_sales_v1_subscriptions, 5);
+  messageDesc(file_innkeeper_sales_v1_subscriptions, 6);
 
 /**
  * @generated from message innkeeper.sales.v1.AgreePriceRequest
@@ -358,7 +425,7 @@ export type AgreePriceRequest = Message<"innkeeper.sales.v1.AgreePriceRequest"> 
  * Use `create(AgreePriceRequestSchema)` to create a new message.
  */
 export const AgreePriceRequestSchema: GenMessage<AgreePriceRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_sales_v1_subscriptions, 6);
+  messageDesc(file_innkeeper_sales_v1_subscriptions, 7);
 
 /**
  * @generated from message innkeeper.sales.v1.AgreePriceResponse
@@ -375,7 +442,7 @@ export type AgreePriceResponse = Message<"innkeeper.sales.v1.AgreePriceResponse"
  * Use `create(AgreePriceResponseSchema)` to create a new message.
  */
 export const AgreePriceResponseSchema: GenMessage<AgreePriceResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_sales_v1_subscriptions, 7);
+  messageDesc(file_innkeeper_sales_v1_subscriptions, 8);
 
 /**
  * OfferState is what became of another price.

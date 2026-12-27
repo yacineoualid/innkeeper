@@ -10,6 +10,7 @@ import "innkeeper/plan/v1/plan.proto";
 import "innkeeper/sales/v1/money.proto";
 import "innkeeper/sales/v1/products.proto";
 import "innkeeper/sales/v1/taxes.proto";
+import "innkeeper/sales/v1/vouchers.proto";
 
 // SubscriptionService is about what customers have: which products, since when and at
 // which price (ADR-0045, decisions 14 to 17).
@@ -76,6 +77,22 @@ message Subscription {
   string becomes = 22;
   // Another price for it. Unset for none, and for those who may not see prices.
   PriceOffer offer = 23;
+  // What they pay less with a voucher. Unset for nothing, once it is over, and for those who
+  // may not see prices.
+  Discount discount = 24;
+}
+
+// Discount is what somebody pays less, with a voucher (ADR-0051).
+message Discount {
+  string code = 1;
+  VoucherKind kind = 2;
+  // In hundredths of a percent.
+  uint32 percent = 3;
+  Money amount = 4;
+  // For how many more periods. 0 for as long as they have it.
+  uint32 periods_left = 5;
+  // What they pay with it for a period.
+  TaxedAmount pays = 6;
 }
 
 // OfferState is what became of another price.
@@ -122,6 +139,8 @@ message StartSubscriptionRequest {
   // Where bills come by themselves, the first one comes at once. With this, it does not:
   // somebody says until when it is paid, or writes the bill.
   bool without_bill = 6;
+  // The code of a voucher. Empty for none.
+  string voucher = 7;
 }
 
 message StartSubscriptionResponse {

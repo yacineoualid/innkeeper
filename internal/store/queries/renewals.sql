@@ -33,7 +33,9 @@ SELECT sqlc.embed(s), p.name AS product_name, p.kind, p.by_hand, sqlc.embed(c), 
     -- Another price that they agreed to, or were told of, for periods from a day on.
     r.starts_on AS rise_on, n.amount AS rise_amount, n.tax_included AS rise_tax_included,
     -- Its project is suspended because a bill is not paid.
-    EXISTS (SELECT 1 FROM suspensions u WHERE u.account_id = a.id AND u.kind = 'unpaid')::boolean AS unpaid
+    EXISTS (SELECT 1 FROM suspensions u WHERE u.account_id = a.id AND u.kind = 'unpaid')::boolean AS unpaid,
+    -- What they pay less.
+    coalesce(v.code, '')::text AS voucher, coalesce(v.kind, '')::text AS voucher_kind, coalesce(v.percent, 0)::integer AS voucher_percent, coalesce(v.amount, 0)::bigint AS voucher_amount
 FROM subscriptions s
 JOIN products p ON p.id = s.product_id
 JOIN product_prices c ON c.id = s.price_id
@@ -42,6 +44,7 @@ LEFT JOIN hosting_accounts a ON (a.id = s.account_id OR a.subscription_id = s.id
 LEFT JOIN price_offers f ON f.subscription_id = s.id AND f.state IN ('agreed', 'told')
 LEFT JOIN price_changes r ON r.id = f.change_id
 LEFT JOIN product_prices n ON n.id = r.to_price_id
+LEFT JOIN vouchers v ON v.id = s.voucher_id
 WHERE s.ended_at IS NULL AND (sqlc.narg('customer_id')::uuid IS NULL OR s.customer_id = sqlc.narg('customer_id'))
 ORDER BY o.name, s.customer_id, p.kind <> 'hosting', p.kind = 'other', s.started_at, s.id;
 

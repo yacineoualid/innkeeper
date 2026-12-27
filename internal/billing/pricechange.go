@@ -372,7 +372,11 @@ func (s *Service) remind(ctx context.Context, customer uuid.UUID) error {
 			}
 			one := about
 			one.What, one.From, one.To = describe(r), next, p.Next(next, int(sub.Anchor.Int16)).AddDate(0, 0, -1)
-			if _, one.Costs, err = h.costs(language, priceOn(r, next), r.ByHand); err != nil {
+			pays, err := paysOn(r, next)
+			if err != nil {
+				return err
+			}
+			if _, one.Costs, err = h.costs(language, pays, r.ByHand); err != nil {
 				return err
 			}
 			subject, text := one.Renews()
@@ -387,7 +391,11 @@ func (s *Service) remind(ctx context.Context, customer uuid.UUID) error {
 			return nil
 		}
 		for _, r := range short {
-			_, costs, err := h.costs(language, priceOn(r, h.today), r.ByHand)
+			pays, err := paysOn(r, h.today)
+			if err != nil {
+				return err
+			}
+			_, costs, err := h.costs(language, pays, r.ByHand)
 			if err != nil {
 				return err
 			}

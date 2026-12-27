@@ -76,6 +76,24 @@ What somebody had stays in the list, and a product that anybody has or had canno
 
 **Places for projects** on the same page are for projects without a product, such as gifts, or where you sell nothing.
 
+## Vouchers
+
+Codes with which somebody pays less. They are under **Sales → Vouchers** ([ADR-0051](../adr/0051-the-shop.md)). Until there is a shop, you enter one when you give a customer a product.
+
+| It takes off | For how long |
+|---|---|
+| **A part of the price**, such as 25 % | The first period, some periods, or as long as they have it |
+| **An amount**, such as 4 euros of each price | The same |
+| **The fee at the beginning** | Once |
+
+- **Limits**, if you want some: only for some products, only if it is paid by the year, only for new customers, a number of uses, a first and a last day.
+- **What a voucher promises cannot be changed.** Stop it, and make another one. Who has used it keeps what it promised, also after its last day.
+- **The bill says it**: "Small hosting (bakery), less 50 % (WELCOME)", with the lower price. If they end it early, they get back a part of what they paid.
+- **It ends if they change** to another product, or if you agree on a price with them.
+- **Nothing to pay, no bill.** If the first month is free, the first bill comes for the second.
+
+*New* is who never had anything here. Somebody with a second email address looks new.
+
 ## Your terms
 
 **Sales → Terms** has your own texts, such as the terms of service or the privacy notice. Innkeeper brings none: they have to fit your business, and a text that is wrong for your country is worse than none.

@@ -19,8 +19,10 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/billing/paper"
 	"github.com/yacineoualid/innkeeper/internal/money"
+	"github.com/yacineoualid/innkeeper/internal/sales"
 	"github.com/yacineoualid/innkeeper/internal/sales/form"
 	"github.com/yacineoualid/innkeeper/internal/sales/period"
+	"github.com/yacineoualid/innkeeper/internal/sales/voucher"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
@@ -61,6 +63,8 @@ type after struct {
 	anchor   int
 	// risen says that it has another price from now on.
 	risen bool
+	// left is for how many periods more a voucher holds; nil if that does not change.
+	left *int32
 }
 
 // describe is what a bill says of something that a customer has.
@@ -76,6 +80,24 @@ func priceOf(r db.LivingSubscriptionsRow) money.Amount {
 		return amount(r.Subscription.AgreedAmount.Int64, r.ProductPrice.Currency)
 	}
 	return amount(r.ProductPrice.Amount, r.ProductPrice.Currency)
+}
+
+// lessOf is what somebody pays less for the next period.
+func lessOf(r db.LivingSubscriptionsRow) (voucher.Less, error) {
+	return sales.LessOf(r.VoucherKind, r.VoucherPercent, r.VoucherAmount, r.ProductPrice.Currency, r.Subscription.VoucherLeft)
+}
+
+// paysOn is what somebody pays for the next period, which begins on a day: the price, less
+// what a voucher takes off.
+func paysOn(r db.LivingSubscriptionsRow, first time.Time) (db.ProductPrice, error) {
+	p := priceOn(r, first)
+	l, err := lessOf(r)
+	if err != nil {
+		return p, err
+	}
+	a, err := l.Off(amount(p.Amount, p.Currency))
+	p.Amount = a.Units()
+	return p, err
 }
 
 // priceOn is the price of something for a period that begins on a day: what was agreed, or
@@ -118,15 +140,39 @@ func comes(subs []db.LivingSubscriptionsRow, today, before time.Time, lead int, 
 			}
 			items = append(items, item{sub: r, line: l, begins: first, billOn: on})
 		}
+		less, err := lessOf(r)
+		if err != nil {
+			return nil, nil, err
+		}
+		// off is a price and what the bill says of it, with the voucher as long as it holds.
+		off := func(price money.Amount) (money.Amount, string, error) {
+			a, err := less.Off(price)
+			if err != nil || a == price {
+				return price, describe(r), err
+			}
+			return a, paper.Less(language, describe(r), less, r.Voucher), nil
+		}
+		left := func() *int32 {
+			if !sub.VoucherLeft.Valid || less.Periods == int(sub.VoucherLeft.Int32) {
+				return nil
+			}
+			n := int32(less.Periods) //nolint:gosec // less than the database had
+			return &n
+		}
 		if p.Months() == 0 {
 			if sub.Fresh {
-				add(line(describe(r), priceOf(r)))
-				ends = append(ends, after{id: sub.ID, billedTo: *sub.BilledTo, anchor: anchor})
+				price, text, err := off(priceOf(r))
+				if err != nil {
+					return nil, nil, err
+				}
+				add(line(text, price))
+				less = less.Next()
+				ends = append(ends, after{id: sub.ID, billedTo: *sub.BilledTo, anchor: anchor, left: left()})
 			}
 			continue
 		}
 		fresh, risen := sub.Fresh, false
-		if fresh && r.ProductPrice.Setup > 0 && sub.FollowsID == nil {
+		if fresh && r.ProductPrice.Setup > 0 && sub.FollowsID == nil && (less.Kind != voucher.NoFee || less.Periods == 0) {
 			add(line(paper.Fee(language, describe(r)), amount(r.ProductPrice.Setup, r.ProductPrice.Currency)))
 		}
 		for n := 0; (fresh || !first.After(before)) && n < mostBehind; n++ {
@@ -134,7 +180,11 @@ func comes(subs []db.LivingSubscriptionsRow, today, before time.Time, lead int, 
 				break
 			}
 			at, end := priceOn(r, first), p.Next(first, anchor)
-			price := amount(at.Amount, at.Currency)
+			price, text, err := off(amount(at.Amount, at.Currency))
+			if err != nil {
+				return nil, nil, err
+			}
+			less = less.Next()
 			risen = risen || r.RiseOn != nil && !first.Before(*r.RiseOn)
 			full := period.Days(first, end)
 			if h, ok := renews[hostingOf(r)]; ok && fresh {
@@ -154,7 +204,7 @@ func comes(subs []db.LivingSubscriptionsRow, today, before time.Time, lead int, 
 				}
 				price = parts[0]
 			}
-			l := line(describe(r), price)
+			l := line(text, price)
 			l.TaxIncluded = at.TaxIncluded
 			from, to := first, end.AddDate(0, 0, -1)
 			l.From, l.To = &from, &to
@@ -162,7 +212,7 @@ func comes(subs []db.LivingSubscriptionsRow, today, before time.Time, lead int, 
 			first, fresh = end, false
 		}
 		if len(items) > began {
-			ends = append(ends, after{id: sub.ID, billedTo: first.AddDate(0, 0, -1), anchor: anchor, risen: risen})
+			ends = append(ends, after{id: sub.ID, billedTo: first.AddDate(0, 0, -1), anchor: anchor, risen: risen, left: left()})
 		}
 		if r.Kind == "hosting" {
 			renews[sub.ID] = start{first, anchor}
@@ -238,6 +288,11 @@ func (s *Service) bill(ctx context.Context, tx pgx.Tx, q *db.Queries, h having, 
 	for _, e := range ends {
 		if err := q.SetBilledTo(ctx, db.SetBilledToParams{ID: e.id, BilledTo: e.billedTo, Anchor: int16(e.anchor)}); err != nil { //nolint:gosec // a day of the month
 			return id, "", err
+		}
+		if e.left != nil {
+			if err := q.SetVoucherLeft(ctx, db.SetVoucherLeftParams{ID: e.id, VoucherLeft: *e.left}); err != nil {
+				return id, "", err
+			}
 		}
 		if e.risen {
 			if err := q.ApplyPriceOffer(ctx, e.id); err != nil {

@@ -20,6 +20,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/money"
 	"github.com/yacineoualid/innkeeper/internal/plans"
 	"github.com/yacineoualid/innkeeper/internal/sales/period"
+	"github.com/yacineoualid/innkeeper/internal/sales/voucher"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 	"github.com/yacineoualid/innkeeper/internal/tax"
@@ -95,6 +96,11 @@ func (s *Service) subscriptions(ctx context.Context, q *db.Queries, customer, id
 			if err := withTax(r, m); err != nil {
 				return nil, err
 			}
+			if r.Voucher != "" && r.Subscription.EndedAt == nil {
+				if m.Discount, err = discount(r, withTax); err != nil {
+					return nil, err
+				}
+			}
 			if period.Period(r.ProductPrice.Period).Months() > 0 && r.Subscription.BilledTo != nil && !r.Subscription.Fresh {
 				m.BilledTo, m.Renews = timestamppb.New(*r.Subscription.BilledTo), automatic && r.Subscription.EndedAt == nil
 			}
@@ -129,6 +135,31 @@ func (s *Service) subscriptions(ctx context.Context, q *db.Queries, customer, id
 		out[i] = m
 	}
 	return out, nil
+}
+
+// discount is what somebody pays less with a voucher, or nil once it is over.
+func discount(r db.ListSubscriptionsRow, withTax func(db.ListSubscriptionsRow, *salesv1.Subscription) error) (*salesv1.Discount, error) {
+	l, err := LessOf(r.VoucherKind, r.VoucherPercent, r.VoucherAmount, r.ProductPrice.Currency, r.Subscription.VoucherLeft)
+	if err != nil || l.Periods == 0 {
+		return nil, err
+	}
+	out := &salesv1.Discount{Code: r.Voucher, Kind: valueOf(voucherKinds, r.VoucherKind), Percent: uint32(r.VoucherPercent), PeriodsLeft: uint32(max(l.Periods, 0))} //nolint:gosec // the database has no others
+	if l.Kind == voucher.Amount {
+		out.Amount = message(r.VoucherAmount, r.ProductPrice.Currency)
+	}
+	full, err := money.New(r.ProductPrice.Amount, r.ProductPrice.Currency)
+	if err != nil {
+		return nil, err
+	}
+	less, err := l.Off(full)
+	if err != nil {
+		return nil, err
+	}
+	then, with := r, &salesv1.Subscription{}
+	then.ProductPrice.Amount = less.Units()
+	err = withTax(then, with)
+	out.Pays = with.GetPays()
+	return out, err
 }
 
 // taxer returns what writes to a subscription how it is taxed for a customer, and what they
@@ -310,6 +341,24 @@ func (s *Service) StartSubscription(ctx context.Context, req *salesv1.StartSubsc
 			row.AgreedBy, row.AgreedAt = &by.User, &now
 			all["agreed"] = text(agreed, price.Currency)
 		}
+		var v db.Voucher
+		if req.GetVoucher() != "" {
+			if agreed.Valid {
+				return invalid("agree on another amount, or enter a voucher")
+			}
+			known, err := q.HadSomething(ctx, customer)
+			if err != nil {
+				return err
+			}
+			day, err := today(ctx, q, now)
+			if err != nil {
+				return err
+			}
+			if v, err = CheckVoucher(ctx, q, req.GetVoucher(), price, known, day, true); err != nil {
+				return err
+			}
+			all["voucher"] = v.Code
+		}
 		var a db.HostingAccount
 		if project != nil {
 			a, err = q.LockHostingAccount(ctx, *project)
@@ -338,6 +387,11 @@ func (s *Service) StartSubscription(ctx context.Context, req *salesv1.StartSubsc
 			return err
 		}
 		id = made.ID
+		if req.GetVoucher() != "" {
+			if err := useVoucher(ctx, q, v, id); err != nil {
+				return err
+			}
+		}
 		if !req.GetWithoutBill() {
 			if err := billFromToday(ctx, q, id, now); err != nil {
 				return err

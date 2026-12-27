@@ -27,6 +27,8 @@ const actions: Record<string, string> = {
   "sales.product_removed": "Product removed",
   "sales.prices_changed": "Prices changed",
   "sales.subscription_started": "Product given to a customer",
+  "sales.voucher_created": "Voucher made",
+  "sales.voucher_stopped": "Voucher stopped",
   "sales.price_agreed": "Price agreed with a customer",
   "sales.subscription_ended": "Product of a customer ended",
   "sales.terms_published": "Version of your terms published",
