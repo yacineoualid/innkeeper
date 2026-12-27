@@ -51,9 +51,9 @@ export function TermsList({ canManage }: { canManage: boolean }) {
           </details>
         )}
       </Card>
-      {canManage && (
+      {canManage && data && (
         <Card title="Add a text">
-          <VersionForm label="New text" key={data?.terms.length} onDone={refetch} />
+          <VersionForm label="New text" key={data.terms.length} onDone={refetch} />
         </Card>
       )}
       <UsualTerms />
