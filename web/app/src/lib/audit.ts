@@ -93,6 +93,7 @@ const actions: Record<string, string> = {
   "domain.stays": "Domain not led elsewhere, as the registry refused",
   "domain.to_lead": "Domain asked to lead elsewhere",
   "domain.tried_again": "Domain tried again",
+  "domain.unlocked": "Domain unlocked",
   "billing.gateway_key_replaced": "Key of the payment service replaced",
   "billing.gateway_disconnected": "Payment service disconnected",
   "billing.gateway_trial_set": "Said who tries the ways to pay",
