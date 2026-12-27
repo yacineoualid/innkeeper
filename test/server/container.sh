@@ -68,6 +68,14 @@ web=innkeeper-ctr-$name-$app.web.service
 db=innkeeper-ctr-$name-$app.db.service
 loopback_port=18099 # nothing else listens there
 
+# in_slice UID CMD...: run a command as an account where its programs run, as only there
+# another program of its own answers it (ADR-0052, decision 18).
+in_slice() {
+	local id=$1
+	shift
+	systemd-run --quiet --collect --pipe --wait --slice="user-$id.slice" --uid="$id" --gid="$id" "$@"
+}
+
 # as_uid UID CMD...: run a command as an account, outside its cage, as a
 # program that got out of it would.
 as_uid() {
@@ -368,9 +376,9 @@ check_other() {
 	local port=$1 domain=$2 secret=$3 word=$4 other=$5 ouid=$6 addr addrs p out before readable=0
 	addrs=(127.0.0.1)
 	mapfile -t -O 1 addrs < <(ip -4 -o addr show scope global | awk '{ split($4, a, "/"); print a[1] }')
-	expect "control: $name on its own port" "$(as_uid "$uid" curl -s --noproxy '*' --max-time 5 -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port/" || true)" 200
+	expect "control: $name on its own port" "$(in_slice "$uid" curl -s --noproxy '*' --max-time 5 -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port/" || true)" 200
 	for addr in "${addrs[@]}"; do
-		expect "$other connects to $addr:$port" "$(as_uid "$ouid" curl -s --noproxy '*' --max-time 5 -o /dev/null -w '%{http_code}' "http://$addr:$port/" || true)" 000
+		expect "$other connects to $addr:$port" "$(in_slice "$ouid" curl -s --noproxy '*' --max-time 5 -o /dev/null -w '%{http_code}' "http://$addr:$port/" || true)" 000
 	done
 	for p in "$storage" "$run" "/run/innkeeper/mounts/$name/$app/web/folder0" "$config/$name/$app/web.words" "$config/$name/$app/web.env"; do
 		if [[ ! -e $p ]]; then

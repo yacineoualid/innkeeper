@@ -103,7 +103,7 @@ Your own projects need none of this. For domains whose [DNS is here](domains.md#
 **Nothing, but for what goes through the front door.** All projects share the server's own network. Without more, a Redis or a test server that somebody starts in their project would answer all others. Once a project on a server is a customer's, the server keeps the programs of all its projects apart: only the project itself reaches what it opens there, and so do Innkeeper and you.
 
 - **Sites reach each other** as from everywhere else, by their domains.
-- **Databases, mail and all else that is the server's own** answer as before.
+- **Databases, mail and all else that is the server's own** answer as before. That is what runs as a service. What you or others on the staff start by hand over SSH, such as a tunnel, is closed to projects, too.
 - **If two projects belong together**, such as a shop and its search, make them one project, or let the one talk to the other's domain.
 - For the program that asks, it looks as if nobody were there: a connection ends after its time is up.
 
