@@ -35,6 +35,9 @@ SELECT * FROM domains WHERE order_id = @order_id::uuid;
 -- Whether somebody has it here.
 SELECT * FROM domains WHERE name = @name AND state NOT IN ('lost', 'ended');
 
+-- name: LastHolder :one
+SELECT holder FROM domains WHERE customer_id = $1 ORDER BY created_at DESC LIMIT 1;
+
 -- name: DomainsToTend :many
 SELECT id FROM domains WHERE next_at <= @now::timestamptz ORDER BY next_at, id LIMIT 100;
 

@@ -457,6 +457,17 @@ func (q *Queries) InsertOrderDomain(ctx context.Context, arg InsertOrderDomainPa
 	return err
 }
 
+const lastHolder = `-- name: LastHolder :one
+SELECT holder FROM domains WHERE customer_id = $1 ORDER BY created_at DESC LIMIT 1
+`
+
+func (q *Queries) LastHolder(ctx context.Context, customerID uuid.UUID) ([]byte, error) {
+	row := q.db.QueryRow(ctx, lastHolder, customerID)
+	var holder []byte
+	err := row.Scan(&holder)
+	return holder, err
+}
+
 const listDomains = `-- name: ListDomains :many
 SELECT d.id, d.name, d.customer_id, d.subscription_id, d.order_id, d.registrar_id, d.holder, d.project_id, d.site_id, d.name_servers, d.state, d.zone_id, d.made_zone, d.asked_at, d.registered_at, d.ready_at, d.ended_at, d.ends_at, d.locked, d.proof, d.proof_by, d.holder_email, d.looked_at, d.key_state, d.left_out, d.problem, d.stuck, d.told_at, d.next_at, d.created_at, o.name AS customer_name, coalesce(a.name, '')::text AS project_name, r.kind AS registrar_kind, r.trial
 FROM domains d JOIN organizations o ON o.id = d.customer_id JOIN registrars r ON r.id = d.registrar_id LEFT JOIN hosting_accounts a ON a.id = d.project_id

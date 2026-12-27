@@ -13,6 +13,7 @@ import { type RegistrarInfo, registrarInfo, registrars } from "../../lib/registr
 import { StepUpCancelled } from "../../lib/stepup.ts";
 import { useStepUp } from "../StepUp.tsx";
 import { Endings } from "./Endings.tsx";
+import { SoldDomains } from "./SoldDomains.tsx";
 
 /** Selling domains (ADR-0053): the endings with their prices, and the accounts with registrars. */
 export function DomainsPage({ canManage }: { canManage: boolean }) {
@@ -22,6 +23,7 @@ export function DomainsPage({ canManage }: { canManage: boolean }) {
   const others = registrars.filter((r) => !data.registrars.some((x) => x.kind === r.kind));
   return (
     <>
+      <SoldDomains canManage={canManage} />
       {data.registrars.length > 0 && <Endings registrars={data.registrars} canManage={canManage} />}
       {data.registrars.map((r) => (
         <Connected key={r.id} registrar={r} canManage={canManage} />
@@ -65,8 +67,8 @@ function Others({
       <div className="flex flex-col gap-4 text-sm">
         {none && (
           <p className="text-fg-muted">
-            Being built: ordering a domain with the hosting. Now you can connect the account, and
-            set the prices.
+            Your customers find and order domains in their panel. Being built: the same in the shop,
+            together with the hosting.
           </p>
         )}
         {!canManage && none && <p>No registrar is connected.</p>}

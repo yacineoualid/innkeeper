@@ -278,6 +278,9 @@ func (s *Service) ListTlds(ctx context.Context, _ *domainv1.ListTldsRequest) (*d
 		}
 		out.Tlds = append(out.Tlds, m)
 	}
+	if out.NameServers, err = s.LeadsHere(ctx, q); err != nil {
+		return nil, s.fail(ctx, "read the name servers", err)
+	}
 	set, err := q.GetDomainSettings(ctx, r.seller.ID)
 	switch {
 	case store.IsNotFound(err):

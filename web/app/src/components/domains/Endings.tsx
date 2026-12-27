@@ -12,6 +12,7 @@ import {
   TldService,
 } from "@innkeeper/api";
 import { Badge, Button, Card, EmptyState, Field, Notice, SelectField, Switch } from "@innkeeper/ui";
+import { Link } from "@tanstack/react-router";
 import { ArrowDown, ArrowUp, Globe } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import {
@@ -55,6 +56,14 @@ export function Endings({
             Add those that your customers will want. Innkeeper asks your registrar what each costs
             you.
           </EmptyState>
+        )}
+        {data && data.tlds.length > 0 && !data.nameServers && (
+          <Notice tone="warning" title="This installation has no name servers">
+            So your customers can only order domains that lead to another place.{" "}
+            <Link to="/console/settings" className="underline underline-offset-4">
+              Enter their names in Settings, under Server identity
+            </Link>
+          </Notice>
         )}
         {data && data.tlds.length > 0 && currency && (
           <Prices

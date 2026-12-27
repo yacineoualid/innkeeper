@@ -2,18 +2,21 @@
 
 import { Notice } from "@innkeeper/ui";
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { OrderDomain } from "../../components/domains/OrderDomain.tsx";
 import { OrderMore } from "../../components/sales/OrderMore.tsx";
 import { customersWith, Permission, useCurrentUser } from "../../lib/session.ts";
 
 export const Route = createFileRoute("/panel/order")({
-  validateSearch: (search: Record<string, unknown>): { customer?: string } =>
-    typeof search.customer === "string" ? { customer: search.customer } : {},
+  validateSearch: (search: Record<string, unknown>): { customer?: string; what?: "domain" } => ({
+    ...(typeof search.customer === "string" && { customer: search.customer }),
+    ...(search.what === "domain" && { what: "domain" }),
+  }),
   component: OrderPage,
 });
 
-/** Where a customer orders something more. */
+/** Where a customer orders something more, or a domain. */
 function OrderPage() {
-  const { customer } = Route.useSearch();
+  const { customer, what } = Route.useSearch();
   const me = useCurrentUser().data;
   const all = customersWith(me, Permission.BillingManage);
   if (!me) return null;
@@ -29,7 +32,7 @@ function OrderPage() {
             <Link
               key={c.customerId}
               to="/panel/order"
-              search={{ customer: c.customerId }}
+              search={{ customer: c.customerId, what }}
               aria-current={c === chosen ? "page" : undefined}
               className={c === chosen ? "font-medium" : "underline underline-offset-4"}
             >
@@ -38,7 +41,11 @@ function OrderPage() {
           ))}
         </nav>
       )}
-      <OrderMore key={chosen.customerId} customerId={chosen.customerId} />
+      {what === "domain" ? (
+        <OrderDomain key={chosen.customerId} customerId={chosen.customerId} />
+      ) : (
+        <OrderMore key={chosen.customerId} customerId={chosen.customerId} />
+      )}
     </div>
   );
 }

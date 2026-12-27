@@ -30,6 +30,8 @@ type madeUpHost struct {
 	gone   bool
 	// elsewhere says that somebody else has the DNS of the domain here, without having the domain.
 	elsewhere bool
+	// nameless says that the host has no name servers.
+	nameless bool
 
 	zones    []string
 	dropped  int
@@ -41,6 +43,9 @@ type madeUpHost struct {
 const madeUpKey = "257 3 13 mdsswUyr3DPW132mOi8V9xESWE8jTo0dxCjjnopKl+GqJxpVXckHAeF+KkxLbxILfDLUT0rAK9iUzy1L53eKGQ=="
 
 func (m *madeUpHost) NameServers(context.Context, *db.Queries) ([]string, error) {
+	if m.nameless {
+		return nil, nil
+	}
 	return []string{"ns1.ada.example", "ns2.ada.example"}, nil
 }
 
@@ -308,6 +313,22 @@ func TestLostAnswer(t *testing.T) {
 				t.Errorf("it is %+v, and cost %d", d, paid)
 			}
 		})
+	}
+}
+
+// TestLeadsHere: without name servers, no domain can lead to a project here. The staff see that where
+// they sell the endings.
+func TestLeadsHere(t *testing.T) {
+	h, _ := begin(t)
+	for _, nameless := range []bool{false, true} {
+		h.host.nameless = nameless
+		r, err := h.s.ListTlds(h.ctx, &domainv1.ListTldsRequest{})
+		h.ok(err)
+		here, err := h.s.LeadsHere(h.ctx, h.st.Queries())
+		h.ok(err)
+		if r.GetNameServers() == nameless || here == nameless {
+			t.Errorf("without name servers: %v, and it says %v and %v", nameless, r.GetNameServers(), here)
+		}
 	}
 }
 

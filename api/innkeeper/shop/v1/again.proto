@@ -5,6 +5,7 @@ syntax = "proto3";
 package innkeeper.shop.v1;
 
 import "innkeeper/billing/v1/ways.proto";
+import "innkeeper/domain/v1/holder.proto";
 import "innkeeper/options/v1/options.proto";
 import "innkeeper/sales/v1/money.proto";
 import "innkeeper/shop/v1/domains.proto";
@@ -45,6 +46,13 @@ message ListGoodsResponse {
   ReadShopfrontResponse shop = 1;
   // Why this customer cannot order now, for people. Empty if they can.
   string problem = 2;
+  // They can look for a domain, and order it.
+  bool domains = 3;
+  // What is known of the holder of a domain that they order: that of their last one, or what their
+  // bills say. Only if there are domains.
+  innkeeper.domain.v1.Holder holder = 4;
+  // A domain can lead to a project here: the host has name servers.
+  bool leads_here = 5;
 }
 
 message FindDomainsRequest {

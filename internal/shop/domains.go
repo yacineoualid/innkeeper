@@ -8,10 +8,12 @@ import (
 	"fmt"
 	"net/netip"
 	"slices"
+	"strings"
 
 	"connectrpc.com/connect/v2"
 	"github.com/google/uuid"
 
+	domainv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/domain/v1"
 	shopv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/shop/v1"
 	"github.com/yacineoualid/innkeeper/internal/auth"
 	"github.com/yacineoualid/innkeeper/internal/domains"
@@ -127,6 +129,33 @@ func (s *Service) domainOffers(ctx context.Context, q *db.Queries, at place, buy
 		}
 	}
 	return out, nil
+}
+
+// known is what is known of the holder of a domain that a customer orders: that of their last one, or
+// what their bills say. Nil if no domains are sold.
+func (s *Service) known(ctx context.Context, q *db.Queries, at place, c own) (*domainv1.Holder, error) {
+	if s.cfg.Domains == nil {
+		return nil, nil
+	}
+	all, err := s.cfg.Domains.Sold(ctx, q, at.staff)
+	if err != nil || len(all) == 0 {
+		return nil, err
+	}
+	h, err := s.cfg.Domains.HolderBefore(ctx, q, c.org.ID)
+	if err != nil || h != nil {
+		return h, err
+	}
+	b := c.buyer
+	h = &domainv1.Holder{Street: strings.Join(b.AddressLines, ", "), Postcode: b.Postcode, City: b.City, Region: b.Region, Country: b.Country, Email: b.Email}
+	if b.Firm {
+		h.Firm = b.Name
+		return h, nil
+	}
+	h.LastName = b.Name
+	if i := strings.LastIndex(b.Name, " "); i > 0 {
+		h.FirstName, h.LastName = b.Name[:i], b.Name[i+1:]
+	}
+	return h, nil
 }
 
 // wants finds the domain that somebody asks a price for. The price has to be that of its ending

@@ -451,7 +451,9 @@ type ListTldsResponse struct {
 	// The seller's.
 	Currency string `protobuf:"bytes,2,opt,name=currency,proto3" json:"currency,omitempty"`
 	// As it was used last, or a usual one.
-	Rule          *PriceRule `protobuf:"bytes,3,opt,name=rule,proto3" json:"rule,omitempty"`
+	Rule *PriceRule `protobuf:"bytes,3,opt,name=rule,proto3" json:"rule,omitempty"`
+	// This installation has name servers, so that a domain can lead to a customer's project.
+	NameServers   bool `protobuf:"varint,4,opt,name=name_servers,json=nameServers,proto3" json:"name_servers,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -505,6 +507,13 @@ func (x *ListTldsResponse) GetRule() *PriceRule {
 		return x.Rule
 	}
 	return nil
+}
+
+func (x *ListTldsResponse) GetNameServers() bool {
+	if x != nil {
+		return x.NameServers
+	}
+	return false
 }
 
 type AddTldsRequest struct {
@@ -1427,11 +1436,12 @@ const file_innkeeper_domain_v1_tlds_proto_rawDesc = "" +
 	"\x04plus\x18\x02 \x01(\v2\x19.innkeeper.sales.v1.MoneyR\x04plus\x129\n" +
 	"\brounding\x18\x03 \x01(\x0e2\x1d.innkeeper.domain.v1.RoundingR\brounding\x12!\n" +
 	"\ftax_included\x18\x04 \x01(\bR\vtaxIncluded\"\x11\n" +
-	"\x0fListTldsRequest\"\x90\x01\n" +
+	"\x0fListTldsRequest\"\xb3\x01\n" +
 	"\x10ListTldsResponse\x12,\n" +
 	"\x04tlds\x18\x01 \x03(\v2\x18.innkeeper.domain.v1.TldR\x04tlds\x12\x1a\n" +
 	"\bcurrency\x18\x02 \x01(\tR\bcurrency\x122\n" +
-	"\x04rule\x18\x03 \x01(\v2\x1e.innkeeper.domain.v1.PriceRuleR\x04rule\"O\n" +
+	"\x04rule\x18\x03 \x01(\v2\x1e.innkeeper.domain.v1.PriceRuleR\x04rule\x12!\n" +
+	"\fname_servers\x18\x04 \x01(\bR\vnameServers\"O\n" +
 	"\x0eAddTldsRequest\x12\x14\n" +
 	"\x05names\x18\x01 \x03(\tR\x05names\x12'\n" +
 	"\fregistrar_id\x18\x02 \x01(\tB\x04\x98\xf4\x18\fR\vregistrarId\"\xa0\x01\n" +

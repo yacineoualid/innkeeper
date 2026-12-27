@@ -100,6 +100,14 @@ func (s *Service) ListGoods(ctx context.Context, req *shopv1.ListGoodsRequest) (
 	if out.Shop, err = s.front(ctx, q, at, c.language, buyer); err != nil {
 		return nil, s.fail(ctx, "read what is on sale", err)
 	}
+	if out.Holder, err = s.known(ctx, q, at, c); err != nil {
+		return nil, s.fail(ctx, "read who has their domains", err)
+	}
+	if out.Domains = out.Holder != nil; out.Domains {
+		if out.LeadsHere, err = s.cfg.Domains.LeadsHere(ctx, q); err != nil {
+			return nil, s.fail(ctx, "read the name servers", err)
+		}
+	}
 	if why != nil {
 		out.Problem = why.words(c.language)
 	}
