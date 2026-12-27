@@ -257,7 +257,7 @@ func (s *Service) wants(ctx context.Context, q *db.Queries, at place, language s
 	}
 	w, err := s.cfg.Domains.Want(ctx, q, at.staff, wish.GetName(), func() error { return s.mayLook(ctx, language) })
 	if err != nil {
-		return nil, faultIn(language, wish.GetName(), err)
+		return nil, domains.Say(language, wish.GetName(), err)
 	}
 	if w.Sold.Product.ID != row.Product.ID {
 		return nil, notSold.in(language)
@@ -290,7 +290,7 @@ func (s *Service) goAlong(ctx context.Context, q *db.Queries, out *quote, wish *
 	}
 	w, err := s.cfg.Domains.Want(ctx, q, out.at.staff, wish.GetName(), func() error { return s.mayLook(ctx, language) })
 	if err != nil {
-		return no(faultIn(language, wish.GetName(), err))
+		return no(domains.Say(language, wish.GetName(), err))
 	}
 	prices, err := q.ListOfferedPrices(ctx, []uuid.UUID{w.Sold.Product.ID})
 	if err != nil {
@@ -300,7 +300,7 @@ func (s *Service) goAlong(ctx context.Context, q *db.Queries, out *quote, wish *
 		return p.Currency == out.prospect.Price.Currency && period.Period(p.Period) == period.Year
 	})
 	if i < 0 {
-		return no(faultIn(language, w.Name, &domains.OrderError{Kind: domains.NotSold}))
+		return no(domains.Say(language, w.Name, &domains.OrderError{Kind: domains.NotSold}))
 	}
 	shown := w.Sold.Product
 	shown.Name, shown.Description = sales.DomainName(w.Name), ""
@@ -316,7 +316,7 @@ func (s *Service) checkAlong(n *quote, wish *shopv1.DomainWish) error {
 	}
 	got, err := s.cfg.Domains.CheckHolder(*n.along, wish.GetHolder(), n.prospect.Language)
 	if err != nil {
-		return faultIn(n.prospect.Language, wish.GetName(), err)
+		return domains.Say(n.prospect.Language, wish.GetName(), err)
 	}
 	n.along = &got
 	return nil
@@ -369,37 +369,10 @@ func (s *Service) checkWish(ctx context.Context, q *db.Queries, c own, n *quote,
 		Name: wish.GetName(), Holder: wish.GetHolder(), Project: wish.GetProjectId(), Site: wish.GetSiteId(), NameServers: wish.GetNameServers(),
 	}, *n.domain, c.language)
 	if err != nil {
-		return faultIn(c.language, wish.GetName(), err)
+		return domains.Say(c.language, wish.GetName(), err)
 	}
 	n.domain = &got
 	return nil
-}
-
-// faultIn is why a domain cannot be ordered, in the language of whoever orders it. Any other error
-// stays what it is.
-func faultIn(language, name string, err error) error {
-	var f *domains.OrderError
-	if !errors.As(err, &f) {
-		return err
-	}
-	w := wordsIn(language).domain
-	code := connect.CodeFailedPrecondition
-	text := w.faults[f.Kind]
-	switch f.Kind {
-	case domains.Taken, domains.Premium:
-		text = fmt.Sprintf(text, name)
-	case domains.Missing, domains.Wrong:
-		code, text = connect.CodeInvalidArgument, fmt.Sprintf(text, w.fields[f.Field])
-	case domains.WrongServer:
-		code, text = connect.CodeInvalidArgument, fmt.Sprintf(text, f.Field)
-	case domains.Refused, domains.NoPlace:
-		text = fmt.Sprintf(text, f.Text)
-	case domains.NotAName, domains.WrongPhone, domains.NoTarget:
-		code = connect.CodeInvalidArgument
-	case domains.NobodyKnows:
-		code = connect.CodeUnavailable
-	}
-	return connect.NewError(code, text)
 }
 
 // domainFacts are what stands above the button besides the price: who the registrar is, and what
@@ -416,15 +389,6 @@ func domainFacts(language string, w *domains.Wanted, afterwards bool) []string {
 
 func agreementOf(language string, w *domains.Wanted) domains.Agreement {
 	return domains.AgreementFor(w.Sold.Registrar.Kind, w.Sold.Ending.Name, language)
-}
-
-// agreementText is what the holder ticks: the agreement with the registrar, and what comes with it.
-func agreementText(language string, w *domains.Wanted) string {
-	words, a := wordsIn(language).domain, agreementOf(language, w)
-	if a.Rights {
-		return fmt.Sprintf(words.agree, w.Name, a.Registrar, a.URL, domains.RightsURL)
-	}
-	return fmt.Sprintf(words.agreeCountry, w.Name, a.Registrar, a.URL, w.Sold.Ending.Name, a.Registry)
 }
 
 // registers is how far the domain of an order is, for whoever ordered it. Nil for none.
@@ -460,13 +424,9 @@ type domainWords struct {
 	// first is the first period of one of two things, and both what is to pay now for both. renews is
 	// at what a domain renews.
 	first, both, renews string
-	// agree is for endings whose rules are ICANN's, and agreeCountry for those of countries.
-	agree, agreeCountry string
 	// being is what the email says that confirms the order, and beingPaid what it says if the money is
 	// to come by transfer.
 	being, beingPaid string
-	faults           map[domains.Fault]string
-	fields           map[string]string
 }
 
 var domainIn = map[string]domainWords{
@@ -475,45 +435,15 @@ var domainIn = map[string]domainWords{
 		holder:     "It is registered as soon as you have ordered it, for whoever you enter as its holder. The registry does not take it back.",
 		holderPaid: "It is registered as soon as your payment is here, for whoever you enter as its holder. Until then, somebody else can take it, and you get the money for it back. The registry does not take it back.",
 		first:      "The first period is from %s to %s.", both: "To pay now for both: %s.", renews: "%s at %s",
-		agree:        "As the holder of %s, or in their name, I agree to the registration agreement with %s: %s. I have rights and duties as a holder: %s",
-		agreeCountry: "As the holder of %s, or in their name, I agree to the registration agreement with %s: %s, and to the terms of the registry of .%s: %s",
-		being:        "The domain is being registered now. That usually takes some minutes, and you get another email then. If somebody else was faster, the money goes back to you.",
-		beingPaid:    "The domain is registered as soon as your money is here. If somebody else is faster until then, you get back what you paid for it.",
-		faults: map[domains.Fault]string{
-			domains.NotAName: "a name has letters from a to z, digits, and hyphens between them", domains.NotSold: "domains with this ending are not on sale here",
-			domains.Taken: "somebody has %s already. Choose another name", domains.Premium: "%s costs more than others of its ending, and is not sold here. Choose another name",
-			domains.NobodyKnows: "the registry does not say now whether this name is free. Try again in a minute",
-			domains.Missing:     "enter the holder's %s", domains.Wrong: "the holder's %s cannot be right", domains.WrongPhone: "enter the holder's telephone number with the code of the country, such as +49 30 1234567",
-			domains.Refused: "the registrar does not take this: %s", domains.NoTarget: "choose the project that gets the domain, or enter two name servers or more",
-			domains.WrongServer: "%s cannot be a name server for this domain", domains.NoPlace: "the project cannot have it: %s",
-			domains.PayFirst: "the bills for your last domains are not paid yet. Pay them first",
-		},
-		fields: map[string]string{
-			domains.FieldFirstName: "first name", domains.FieldLastName: "last name", domains.FieldFirm: "firm", domains.FieldStreet: "street, with the number of the house", domains.FieldPostcode: "postcode",
-			domains.FieldCity: "city", domains.FieldRegion: "region", domains.FieldCountry: "country", domains.FieldEmail: "email address", domains.FieldPhone: "telephone number",
-		},
+		being:     "The domain is being registered now. That usually takes some minutes, and you get another email then. If somebody else was faster, the money goes back to you.",
+		beingPaid: "The domain is registered as soon as your money is here. If somebody else is faster until then, you get back what you paid for it.",
 	},
 	"de": {
 		registrar:  "Registriert wird bei %s.",
 		holder:     "Die Domain wird registriert, sobald Sie bestellt haben, für die Person oder Firma, die Sie als Inhaber eintragen. Die Vergabestelle nimmt sie nicht zurück.",
 		holderPaid: "Die Domain wird registriert, sobald Ihre Zahlung da ist, für die Person oder Firma, die Sie als Inhaber eintragen. Bis dahin kann sie jemand anderes bekommen, dann erhalten Sie das Geld dafür zurück. Die Vergabestelle nimmt sie nicht zurück.",
 		first:      "Der erste Zeitraum geht vom %s bis zum %s.", both: "Jetzt für beides zu bezahlen: %s.", renews: "für %s von %s",
-		agree:        "Als Inhaber von %s oder in dessen Namen stimme ich dem Registrierungsvertrag mit %s zu: %s. Als Inhaber habe ich Rechte und Pflichten: %s",
-		agreeCountry: "Als Inhaber von %s oder in dessen Namen stimme ich dem Registrierungsvertrag mit %s zu: %s, und den Bedingungen der Vergabestelle für .%s: %s",
-		being:        "Die Domain wird jetzt registriert. Das dauert meist einige Minuten, danach bekommen Sie noch eine E-Mail. Falls jemand anderes schneller war, bekommen Sie das Geld zurück.",
-		beingPaid:    "Die Domain wird registriert, sobald Ihr Geld da ist. Falls bis dahin jemand anderes schneller ist, bekommen Sie zurück, was Sie dafür bezahlt haben.",
-		faults: map[domains.Fault]string{
-			domains.NotAName: "ein Name besteht aus Buchstaben von a bis z, Ziffern und Bindestrichen dazwischen", domains.NotSold: "Domains mit dieser Endung gibt es hier nicht",
-			domains.Taken: "%s hat schon jemand. Bitte wählen Sie einen anderen Namen", domains.Premium: "%s kostet mehr als andere mit dieser Endung und wird hier nicht verkauft. Bitte wählen Sie einen anderen Namen",
-			domains.NobodyKnows: "die Vergabestelle sagt gerade nicht, ob dieser Name frei ist. Versuchen Sie es in einer Minute noch einmal",
-			domains.Missing:     "geben Sie zum Inhaber noch an: %s", domains.Wrong: "das kann zum Inhaber nicht stimmen: %s", domains.WrongPhone: "geben Sie die Telefonnummer des Inhabers mit der Vorwahl des Landes ein, zum Beispiel +49 30 1234567",
-			domains.Refused: "der Registrar nimmt das nicht an: %s", domains.NoTarget: "wählen Sie das Projekt, das die Domain bekommt, oder geben Sie mindestens zwei Nameserver ein",
-			domains.WrongServer: "%s kann kein Nameserver für diese Domain sein", domains.NoPlace: "das Projekt kann sie nicht bekommen: %s",
-			domains.PayFirst: "die Rechnungen für Ihre letzten Domains sind noch nicht bezahlt. Bitte bezahlen Sie sie zuerst",
-		},
-		fields: map[string]string{
-			domains.FieldFirstName: "Vorname", domains.FieldLastName: "Nachname", domains.FieldFirm: "Firma", domains.FieldStreet: "Straße mit Hausnummer", domains.FieldPostcode: "Postleitzahl",
-			domains.FieldCity: "Ort", domains.FieldRegion: "Region", domains.FieldCountry: "Land", domains.FieldEmail: "E-Mail-Adresse", domains.FieldPhone: "Telefonnummer",
-		},
+		being:     "Die Domain wird jetzt registriert. Das dauert meist einige Minuten, danach bekommen Sie noch eine E-Mail. Falls jemand anderes schneller war, bekommen Sie das Geld zurück.",
+		beingPaid: "Die Domain wird registriert, sobald Ihr Geld da ist. Falls bis dahin jemand anderes schneller ist, bekommen Sie zurück, was Sie dafür bezahlt haben.",
 	},
 }

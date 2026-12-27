@@ -47,10 +47,11 @@ type Config struct {
 	// Hosting makes the DNS of a domain and gives it to a site; nil for none.
 	Hosting Hosting
 	// TakeBack ends a contract that cannot be kept, SendBack sends its money back once that is
-	// written down, ToCustomer writes to a customer, and LanguageOf says in which language.
+	// written down, EndMoved ends that of a domain that has moved away, ToCustomer writes to a customer, and LanguageOf says in which language.
 	// *billing.Service does all of it.
 	TakeBack   func(ctx context.Context, tx pgx.Tx, q *db.Queries, customer, subscription uuid.UUID, reason func(language string) string) (*billing.Unmade, error)
 	SendBack   func(ctx context.Context, id uuid.UUID) error
+	EndMoved   func(ctx context.Context, tx pgx.Tx, q *db.Queries, customer, subscription uuid.UUID, reason func(language string) string) error
 	ToCustomer func(ctx context.Context, tx pgx.Tx, q *db.Queries, customer uuid.UUID, subject, text string) (bool, error)
 	LanguageOf func(ctx context.Context, q *db.Queries, customer uuid.UUID) (string, error)
 	// Tell has an email sent to those of the staff who do the billing.
@@ -64,6 +65,7 @@ type Hosting interface {
 	MayRegister(ctx context.Context, customer, project, site uuid.UUID, name string) error
 	RegisteredZone(ctx context.Context, tx pgx.Tx, q *db.Queries, project uuid.UUID, name string, now time.Time) (id *uuid.UUID, made bool, err error)
 	ZoneNow(ctx context.Context, q *db.Queries, id uuid.UUID) (hosting.ZoneNow, error)
+	LeaveSigning(ctx context.Context, tx pgx.Tx, q *db.Queries, id uuid.UUID, now time.Time) error
 	UnsignRegistered(ctx context.Context, tx pgx.Tx, q *db.Queries, id uuid.UUID, now time.Time) error
 	DropRegisteredZone(ctx context.Context, tx pgx.Tx, q *db.Queries, id uuid.UUID, now time.Time) error
 	DomainRegistered(ctx context.Context, tx pgx.Tx, q *db.Queries, customer uuid.UUID, name string, now time.Time) error
@@ -96,6 +98,7 @@ var (
 	_ domainv1connect.RegistrarServiceHandler  = (*Service)(nil)
 	_ domainv1connect.TldServiceHandler        = (*Service)(nil)
 	_ domainv1connect.SoldDomainServiceHandler = (*Service)(nil)
+	_ domainv1connect.OwnDomainServiceHandler  = (*Service)(nil)
 )
 
 // New returns the service. Run it.
@@ -111,6 +114,7 @@ func (s *Service) Register(server *connect.Server) {
 	domainv1connect.RegisterRegistrarServiceHandler(server, s)
 	domainv1connect.RegisterTldServiceHandler(server, s)
 	domainv1connect.RegisterSoldDomainServiceHandler(server, s)
+	domainv1connect.RegisterOwnDomainServiceHandler(server, s)
 }
 
 func (s *Service) now() time.Time { return s.cfg.Now().UTC().Truncate(time.Microsecond) }

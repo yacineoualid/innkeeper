@@ -203,8 +203,8 @@ func TestSameNameTwice(t *testing.T) {
 	if n := h.count(`SELECT count(*) FROM withdrawals WHERE how = 'host' AND back = 890 AND sent = 890 AND customer_id = $1`, h.row(a).CustomerID); n != 1 {
 		t.Errorf("%d times the money went back", n)
 	}
-	if world.Calls("Register") > 1 {
-		t.Errorf("it was registered %d times", world.Calls("Register"))
+	if world.Asked("register") > 1 {
+		t.Errorf("it was registered %d times", world.Asked("register"))
 	}
 	if mails := h.letters(); !slices.ContainsFunc(mails, func(m mailer.Email) bool {
 		return m.Subject == "tulips.de could not be registered" && strings.Contains(m.Text, "Somebody else was faster.")

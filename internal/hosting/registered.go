@@ -250,8 +250,10 @@ type ZoneNow struct {
 	// Ready says that every name server answers for it. Problem is what one of them says.
 	Ready   bool
 	Problem string
-	// Key is the data of its DNSKEY record. Empty if it is not signed.
+	// Key is the data of its DNSKEY record. Empty if it is not signed, or not to be any more.
 	Key string
+	// Signed says that it is signed, also while somebody may still have its key.
+	Signed bool
 }
 
 // ZoneNow says how the DNS of a registered domain is.
@@ -262,10 +264,30 @@ func (s *Service) ZoneNow(ctx context.Context, q *db.Queries, id uuid.UUID) (Zon
 	}
 	r := rows[0]
 	out := ZoneNow{Ready: r.Problem == "" && r.Servers > 0 && r.Ready >= r.Servers, Problem: r.Problem}
+	out.Signed = r.Zone.Signing != ""
 	if r.Zone.Signing == signingOn {
 		out.Key = r.Dnskey
 	}
 	return out, nil
+}
+
+// LeaveSigning is about the DNS of a domain whose key is being taken from the registry. It stays
+// signed until everybody has forgotten that: ZoneNow says so.
+func (s *Service) LeaveSigning(ctx context.Context, tx pgx.Tx, q *db.Queries, id uuid.UUID, now time.Time) error {
+	z, err := q.LockZone(ctx, id)
+	if store.IsNotFound(err) || err == nil && (z.RemovedAt != nil || z.Signing != signingOn) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if err := q.ZoneLeavesSigning(ctx, db.ZoneLeavesSigningParams{ID: id, Now: now}); err != nil {
+		return err
+	}
+	if _, err := audit.Append(ctx, q, now, audit.Event{Action: audit.ActionZoneLeaving, TargetType: "zone", TargetID: id.String(), Details: map[string]string{"name": z.Name}}); err != nil {
+		return err
+	}
+	return s.events.Publish(ctx, tx, jobs.Event{Type: EventZoneChanged, Subject: id.String()})
 }
 
 // UnsignRegistered takes the signatures away from the DNS of a domain whose key the registry did

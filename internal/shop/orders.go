@@ -21,6 +21,7 @@ import (
 	shopv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/shop/v1"
 	"github.com/yacineoualid/innkeeper/internal/auth"
 	"github.com/yacineoualid/innkeeper/internal/customers"
+	"github.com/yacineoualid/innkeeper/internal/domains"
 	"github.com/yacineoualid/innkeeper/internal/pay"
 	"github.com/yacineoualid/innkeeper/internal/sales"
 	"github.com/yacineoualid/innkeeper/internal/sales/form"
@@ -122,7 +123,7 @@ func (s *Service) PlaceOrder(ctx context.Context, req *shopv1.PlaceOrderRequest)
 	}
 	if req.GetTransfer() {
 		if err := s.accept(ctx, o.ID, nil, nil); err != nil {
-			return nil, s.fail(ctx, "accept an order", faultIn(language, req.GetWhat().GetWish().GetName(), err))
+			return nil, s.fail(ctx, "accept an order", domains.Say(language, req.GetWhat().GetWish().GetName(), err))
 		}
 		return &shopv1.PlaceOrderResponse{Token: o.Token}, nil
 	}

@@ -110,7 +110,7 @@ UPDATE domains SET state = 'active', registered_at = @now::timestamptz, problem 
 
 -- name: DomainLooked :exec
 -- What the registrar says of it.
-UPDATE domains SET ends_at = sqlc.narg('ends_at'), locked = @locked, proof = @proof, proof_by = sqlc.narg('proof_by'), holder_email = @holder_email, looked_at = @now::timestamptz WHERE id = @id;
+UPDATE domains SET ends_at = sqlc.narg('ends_at'), locked = @locked, lockable = @lockable, proof = @proof, proof_by = sqlc.narg('proof_by'), holder_email = @holder_email, looked_at = @now::timestamptz WHERE id = @id;
 
 -- name: DomainReady :exec
 UPDATE domains SET ready_at = @now::timestamptz, left_out = @left_out WHERE id = @id;
@@ -130,3 +130,49 @@ SELECT sqlc.embed(d), o.name AS customer_name, coalesce(a.name, '')::text AS pro
 FROM domains d JOIN organizations o ON o.id = d.customer_id JOIN registrars r ON r.id = d.registrar_id LEFT JOIN hosting_accounts a ON a.id = d.project_id
 WHERE d.state NOT IN ('lost', 'ended') OR d.ended_at > @since::timestamptz
 ORDER BY NOT d.stuck, d.state NOT IN ('ordered', 'asked', 'back'), d.state IN ('lost', 'ended'), d.name, d.created_at LIMIT 1000;
+
+-- name: DomainsOfCustomer :many
+-- Those that a customer has or has ordered, and those that left a short while ago. nowhere is for one
+-- that leads to a project here which has no DNS for it.
+SELECT sqlc.embed(d), coalesce(a.name, '')::text AS project_name, coalesce(l.name, '')::text AS lead_project_name,
+    (d.project_id IS NOT NULL AND (a.removed_at IS NOT NULL OR z.id IS NULL OR z.removed_at IS NOT NULL))::boolean AS nowhere, z.signers_seen_at, r.kind AS registrar_kind, e.asks
+FROM domains d JOIN registrars r ON r.id = d.registrar_id LEFT JOIN hosting_accounts a ON a.id = d.project_id LEFT JOIN hosting_accounts l ON l.id = d.lead_project_id
+LEFT JOIN zones z ON z.id = d.zone_id LEFT JOIN domain_endings e ON e.name = substr(d.name, strpos(d.name, '.') + 1)
+WHERE d.customer_id = @customer_id AND (sqlc.narg('id')::uuid IS NULL OR d.id = sqlc.narg('id'))
+    AND (d.state IN ('ordered', 'asked', 'active') OR d.ended_why = 'left' AND d.ended_at > @since::timestamptz)
+ORDER BY d.name, d.created_at;
+
+-- name: LeadDomain :exec
+-- Where it is to lead soon. Its turn comes at once.
+UPDATE domains SET lead_since = @now::timestamptz, lead_project_id = sqlc.narg('project_id'), lead_servers = @servers::text[], next_at = @now::timestamptz, told_at = NULL, problem = '', stuck = false WHERE id = @id;
+
+-- name: DomainLeads :exec
+-- It leads there now, or stays where it is.
+UPDATE domains SET project_id = sqlc.narg('project_id'), site_id = CASE WHEN project_id = sqlc.narg('project_id') THEN site_id END, name_servers = @servers::text[],
+    zone_id = CASE WHEN sqlc.narg('project_id')::uuid IS NOT NULL THEN zone_id END, key_state = CASE WHEN sqlc.narg('project_id')::uuid IS NOT NULL THEN key_state ELSE '' END,
+    lead_since = NULL, lead_project_id = NULL, lead_servers = '{}', next_at = @now::timestamptz WHERE id = @id;
+
+-- name: SetDomainHolder :exec
+UPDATE domains SET holder = @holder, agreed_text = @agreed, agreed_at = @now::timestamptz WHERE id = @id;
+
+-- name: DomainGoesOn :exec
+-- Something that kept it was changed.
+UPDATE domains SET next_at = @now::timestamptz, problem = '', stuck = false WHERE id = @id;
+
+-- name: SetDomainLock :exec
+-- unlocked_at is what its owners want. With a lock, a code that somebody has is of no use.
+UPDATE domains SET unlocked_at = sqlc.narg('unlocked_at'), code_read_at = CASE WHEN sqlc.narg('unlocked_at')::timestamptz IS NULL THEN NULL ELSE code_read_at END WHERE id = @id;
+
+-- name: DomainCodeRead :exec
+UPDATE domains SET code_read_at = @now::timestamptz, unlocked_at = coalesce(unlocked_at, @now), next_at = least(next_at, @next_at::timestamptz) WHERE id = @id;
+
+-- name: DomainLeft :exec
+UPDATE domains SET state = 'ended', ended_why = 'left', ended_at = @now::timestamptz, problem = '', stuck = false, next_at = NULL, move_at = NULL,
+    lead_since = NULL, lead_project_id = NULL, lead_servers = '{}' WHERE id = @id;
+
+-- name: DomainsWithOtherKeys :many
+-- Those whose DNS was signed, or is not to be any more, or is gone, without their registry knowing.
+SELECT d.id FROM domains d LEFT JOIN zones z ON z.id = d.zone_id
+WHERE d.state = 'active' AND d.next_at IS NULL AND d.lead_since IS NULL
+    AND (d.key_state = 'there' AND (z.id IS NULL OR z.removed_at IS NOT NULL OR z.signing <> 'on')
+        OR d.key_state = '' AND d.project_id IS NOT NULL AND z.removed_at IS NULL AND z.signing = 'on');

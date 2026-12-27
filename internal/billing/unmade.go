@@ -91,6 +91,40 @@ func (s *Service) SendUnmade(ctx context.Context, id uuid.UUID) error {
 	return nil
 }
 
+// EndMoved ends the contract of a domain that has moved to another registrar (ADR-0053, decision 29).
+// The rest of its year moves along with it, so nothing of that comes back. What was billed for a year
+// that has not begun does. reason is what a credit note says, in the language of the bill.
+func (s *Service) EndMoved(ctx context.Context, tx pgx.Tx, q *db.Queries, customer, subscription uuid.UUID, reason func(language string) string) error {
+	org, err := lock(ctx, q, customer)
+	if err != nil {
+		return err
+	}
+	h, err := s.having(ctx, q, org)
+	if err != nil {
+		return err
+	}
+	r, err := h.one(subscription)
+	if errors.Is(err, errNoSubscription) {
+		return nil // it ended in another way
+	}
+	if err != nil {
+		return err
+	}
+	all, err := beyond(ctx, q, org.ID, []uuid.UUID{subscription}, h.today, true)
+	if err != nil {
+		return err
+	}
+	if _, err := s.giveBack(ctx, tx, q, org, all, reason, nil); err != nil {
+		return err
+	}
+	details, err := s.cfg.Sales.End(ctx, tx, q, r.Subscription, org, sales.End{Now: h.now, Reason: reason(languageOf(h.deal, h.set))})
+	if err != nil {
+		return err
+	}
+	_, err = audit.Append(ctx, q, h.now, audit.Event{Action: audit.ActionSubscriptionEnded, TargetType: "customer", TargetID: org.ID.String(), Details: details})
+	return err
+}
+
 // ToCustomer writes to a customer's owners, or to the address for their bills as long as there is no
 // owner.
 func (s *Service) ToCustomer(ctx context.Context, tx pgx.Tx, q *db.Queries, customer uuid.UUID, subject, text string) (bool, error) {

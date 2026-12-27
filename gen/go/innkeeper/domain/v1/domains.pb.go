@@ -98,6 +98,8 @@ const (
 	DomainKey_DOMAIN_KEY_THERE DomainKey = 2
 	// The registrar does not take it.
 	DomainKey_DOMAIN_KEY_REFUSED DomainKey = 3
+	// It was taken from the registry, and some may still have it.
+	DomainKey_DOMAIN_KEY_LEAVING DomainKey = 4
 )
 
 // Enum value maps for DomainKey.
@@ -107,12 +109,14 @@ var (
 		1: "DOMAIN_KEY_DUE",
 		2: "DOMAIN_KEY_THERE",
 		3: "DOMAIN_KEY_REFUSED",
+		4: "DOMAIN_KEY_LEAVING",
 	}
 	DomainKey_value = map[string]int32{
 		"DOMAIN_KEY_UNSPECIFIED": 0,
 		"DOMAIN_KEY_DUE":         1,
 		"DOMAIN_KEY_THERE":       2,
 		"DOMAIN_KEY_REFUSED":     3,
+		"DOMAIN_KEY_LEAVING":     4,
 	}
 )
 
@@ -616,12 +620,13 @@ const file_innkeeper_domain_v1_domains_proto_rawDesc = "" +
 	"\x17SOLD_DOMAIN_STATE_ASKED\x10\x02\x12\x1c\n" +
 	"\x18SOLD_DOMAIN_STATE_ACTIVE\x10\x03\x12\x1a\n" +
 	"\x16SOLD_DOMAIN_STATE_LOST\x10\x04\x12\x1b\n" +
-	"\x17SOLD_DOMAIN_STATE_ENDED\x10\x05*i\n" +
+	"\x17SOLD_DOMAIN_STATE_ENDED\x10\x05*\x81\x01\n" +
 	"\tDomainKey\x12\x1a\n" +
 	"\x16DOMAIN_KEY_UNSPECIFIED\x10\x00\x12\x12\n" +
 	"\x0eDOMAIN_KEY_DUE\x10\x01\x12\x14\n" +
 	"\x10DOMAIN_KEY_THERE\x10\x02\x12\x16\n" +
-	"\x12DOMAIN_KEY_REFUSED\x10\x032\x98\x03\n" +
+	"\x12DOMAIN_KEY_REFUSED\x10\x03\x12\x16\n" +
+	"\x12DOMAIN_KEY_LEAVING\x10\x042\x98\x03\n" +
 	"\x11SoldDomainService\x12\x7f\n" +
 	"\x0fListSoldDomains\x12+.innkeeper.domain.v1.ListSoldDomainsRequest\x1a,.innkeeper.domain.v1.ListSoldDomainsResponse\"\x11\xd2\xf3\x18\n" +
 	"sales.read\x90\x02\x01\x12~\n" +

@@ -76,7 +76,7 @@ func TestFree(t *testing.T) {
 			t.Errorf("%s: %v, and not %v", when, got, all)
 		}
 	}
-	calls := func() int { return h.openprovider.World.Calls("check") + h.opensrs.World.Calls("check") }
+	calls := func() int { return h.openprovider.World.Asked("check") + h.opensrs.World.Asked("check") }
 	want("at first", registrar.IsTaken, registrar.IsFree, registrar.IsPremium)
 	before := calls()
 	h.openprovider.World.Set(func(w *registrartest.World) { w.Put("tulips.de", registrartest.Elsewhere{}) })

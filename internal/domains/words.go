@@ -5,6 +5,7 @@ package domains
 import (
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/yacineoualid/innkeeper/internal/billing/paper"
 	"github.com/yacineoualid/innkeeper/internal/registrar"
@@ -22,6 +23,19 @@ type words struct {
 	noMoney                              string
 	why                                  map[lostWhy]string
 	reason                               string
+
+	// What is written to all owners once somebody changed something. by says who and when, and lookAt
+	// where they see it.
+	by, lookAt                       string
+	toLeadSubject, toLeadText        string
+	leadSigned, leadSoon             string
+	leadsSubject, leadsText          string
+	staysSubject, staysText          string
+	holderSubject, holderText        string
+	unlockedSubject, unlockedText    string
+	codeSubject, codeText, codeAfter string
+	goneSubject, goneText, goneDNS   string
+	goneReason                       string
 }
 
 var in = map[string]words{
@@ -42,6 +56,20 @@ var in = map[string]words{
 			lostNoPlace: "The hosting to which it was to lead is not there.",
 		},
 		reason: "The domain %s could not be registered.",
+
+		by: "%s did that in your panel, on %s. If it should not be so, look there who has access, and put it right.", lookAt: "Your domains:\n%s",
+		toLeadSubject: "%s is to lead elsewhere", toLeadText: "%s is to lead to %s.",
+		leadSigned:   "Its DNS is signed, and everybody has to forget that first. So it takes about two days, and until then all stays as it is. You get an email once it is done.",
+		leadSoon:     "That takes some minutes, and up to two days until everybody in the world has it.",
+		leadsSubject: "%s leads there now", leadsText: "%s leads to %s now. It can take up to two days until everybody in the world has it.",
+		staysSubject: "%s leads where it did", staysText: "%s could not be led elsewhere: %s. It goes on where it led before.",
+		holderSubject: "%s has another holder", holderText: "The holder of %s was changed. It is %s now. If the registrar has to know the email address, it writes there: without an answer, the domain stops working.",
+		unlockedSubject: "%s is not locked any more", unlockedText: "The lock of %s is off. Whoever has its code can move it to another provider.",
+		codeSubject: "The code of %s", codeText: "Somebody got the code with which %s can be moved to another provider. It is not locked any more.",
+		codeAfter:   "As soon as it is there, its contract with us ends, and you get no more bills for it.",
+		goneSubject: "%s has moved away", goneText: "%s is with another provider now. Its contract with us has ended, and you get no more bills for it.",
+		goneDNS:    "Its DNS is still here, and so your site and your mail go on, as long as the new provider leaves its name servers as they are.",
+		goneReason: "The domain %s moved to another provider.",
 	},
 	"de": {
 		ready: "%s gehört Ihnen", until: "%s ist für Sie registriert, vorerst bis zum %s.", theirs: "%s ist für Sie registriert.",
@@ -60,6 +88,20 @@ var in = map[string]words{
 			lostNoPlace: "Das Hosting, zu dem sie führen sollte, gibt es nicht.",
 		},
 		reason: "Die Domain %s konnte nicht registriert werden.",
+
+		by: "Das hat %s in Ihrem Kundenbereich veranlasst, am %s. Wenn das nicht sein soll, sehen Sie dort nach, wer Zugang hat, und machen Sie es rückgängig.", lookAt: "Ihre Domains:\n%s",
+		toLeadSubject: "%s soll woandershin führen", toLeadText: "%s soll hierhin führen: %s.",
+		leadSigned:   "Ihre DNS-Einträge sind signiert, und das müssen vorher alle vergessen. Deshalb dauert es etwa zwei Tage, und bis dahin bleibt alles, wie es ist. Sie bekommen eine E-Mail, sobald es so weit ist.",
+		leadSoon:     "Das dauert einige Minuten, und bis zu zwei Tage, bis es alle auf der Welt wissen.",
+		leadsSubject: "%s führt jetzt dorthin", leadsText: "%s führt jetzt hierhin: %s. Es kann bis zu zwei Tage dauern, bis es alle auf der Welt wissen.",
+		staysSubject: "%s führt dorthin, wohin sie führte", staysText: "%s konnte nicht woandershin geführt werden: %s. Sie bleibt, wo sie war.",
+		holderSubject: "%s hat einen anderen Inhaber", holderText: "Der Inhaber von %s wurde geändert. Das ist jetzt %s. Wenn der Registrar die E-Mail-Adresse prüfen muss, schreibt er dorthin: Ohne Antwort funktioniert die Domain nicht mehr.",
+		unlockedSubject: "%s ist nicht mehr gesperrt", unlockedText: "Die Sperre von %s ist aufgehoben. Wer den Code der Domain hat, kann sie zu einem anderen Anbieter umziehen.",
+		codeSubject: "Der Code von %s", codeText: "Jemand hat den Code abgerufen, mit dem %s zu einem anderen Anbieter umziehen kann. Die Domain ist nicht mehr gesperrt.",
+		codeAfter:   "Sobald sie dort ist, endet ihr Vertrag mit uns, und Sie bekommen dafür keine Rechnungen mehr.",
+		goneSubject: "%s ist umgezogen", goneText: "%s ist jetzt bei einem anderen Anbieter. Der Vertrag mit uns ist beendet, und Sie bekommen dafür keine Rechnungen mehr.",
+		goneDNS:    "Ihre DNS-Einträge sind weiter hier. Ihre Website und Ihre E-Mail laufen also weiter, solange der neue Anbieter die Nameserver so lässt, wie sie sind.",
+		goneReason: "Die Domain %s ist zu einem anderen Anbieter umgezogen.",
 	},
 }
 
@@ -119,3 +161,48 @@ func lostLetter(language, name string, why lostWhy, money bool, panel string) (s
 	}
 	return fmt.Sprintf(w.lost, name), paragraphs(fmt.Sprintf(w.sorry, name, w.why[why]), w.ended, back, fmt.Sprintf(w.other, panel+"/panel/products"))
 }
+
+// asked says who did something, and when.
+func (w words) asked(name string, at time.Time) string {
+	return fmt.Sprintf(w.by, name, at.UTC().Format("2006-01-02, 15:04 UTC"))
+}
+
+func (w words) look(panel string) string { return fmt.Sprintf(w.lookAt, panel+"/panel/domains") }
+
+func (w words) toLead(name, to string, signed bool) (string, []string) {
+	then := w.leadSoon
+	if signed {
+		then = w.leadSigned
+	}
+	return fmt.Sprintf(w.toLeadSubject, name), []string{fmt.Sprintf(w.toLeadText, name, to), then}
+}
+
+func (w words) leads(name, to string) (string, []string) {
+	return fmt.Sprintf(w.leadsSubject, name), []string{fmt.Sprintf(w.leadsText, name, to)}
+}
+
+func (w words) stays(name, why string) (string, []string) {
+	return fmt.Sprintf(w.staysSubject, name), []string{fmt.Sprintf(w.staysText, name, why)}
+}
+
+func (w words) holder(name, holder string) (string, []string) {
+	return fmt.Sprintf(w.holderSubject, name), []string{fmt.Sprintf(w.holderText, name, holder)}
+}
+
+func (w words) unlocked(name string) (string, []string) {
+	return fmt.Sprintf(w.unlockedSubject, name), []string{fmt.Sprintf(w.unlockedText, name)}
+}
+
+func (w words) code(name string) (string, []string) {
+	return fmt.Sprintf(w.codeSubject, name), []string{fmt.Sprintf(w.codeText, name), w.codeAfter}
+}
+
+func (w words) gone(name string, here bool) (string, []string) {
+	all := []string{fmt.Sprintf(w.goneText, name)}
+	if here {
+		all = append(all, w.goneDNS)
+	}
+	return fmt.Sprintf(w.goneSubject, name), all
+}
+
+func (w words) movedAway(name string) string { return fmt.Sprintf(w.goneReason, name) }

@@ -447,6 +447,15 @@ type Domain struct {
 	CreatedAt      time.Time
 	BeganAt        time.Time
 	MoveAt         *time.Time
+	Lockable       bool
+	UnlockedAt     *time.Time
+	CodeReadAt     *time.Time
+	LeadSince      *time.Time
+	LeadProjectID  *uuid.UUID
+	LeadServers    []string
+	AgreedText     string
+	AgreedAt       *time.Time
+	EndedWhy       string
 }
 
 type DomainClaim struct {

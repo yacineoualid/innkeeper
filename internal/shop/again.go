@@ -13,6 +13,7 @@ import (
 
 	shopv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/shop/v1"
 	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/domains"
 	"github.com/yacineoualid/innkeeper/internal/sales"
 	"github.com/yacineoualid/innkeeper/internal/sales/form"
 	"github.com/yacineoualid/innkeeper/internal/store"
@@ -179,7 +180,7 @@ func (s *Service) OrderAgain(ctx context.Context, req *shopv1.OrderAgainRequest)
 		return nil, s.fail(ctx, "write an order down", err)
 	}
 	if err := s.accept(ctx, o.ID, nil, nil); err != nil {
-		return nil, s.fail(ctx, "accept an order", faultIn(c.language, req.GetWish().GetName(), err))
+		return nil, s.fail(ctx, "accept an order", domains.Say(c.language, req.GetWish().GetName(), err))
 	}
 	if o, err = q.GetOrder(ctx, key); err != nil {
 		return nil, s.fail(ctx, "read an order", err)

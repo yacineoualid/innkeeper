@@ -43,7 +43,9 @@ func (e echoSites) answer(ctx context.Context, req *agentv1.AgentRequest) (*agen
 // TestAgentAnswersRequests runs a request over a real stream, from the
 // control plane to the agent and back (ADR-0022).
 func TestAgentAnswersRequests(t *testing.T) {
-	cp := newControlPlane(t, nodes.Config{HeartbeatInterval: 100 * time.Millisecond})
+	// Without a sign of life for three times as long, the server counts as not connected. A busy machine
+	// can stand still for some hundred milliseconds.
+	cp := newControlPlane(t, nodes.Config{HeartbeatInterval: 5 * time.Second})
 	dir := t.TempDir()
 	a := New(Config{
 		StateDir: dir, Facts: func() Facts { return testFacts }, PollInterval: 20 * time.Millisecond,

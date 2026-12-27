@@ -60,6 +60,10 @@ func (*noServer) ZoneNow(context.Context, *db.Queries, uuid.UUID) (hosting.ZoneN
 	return hosting.ZoneNow{Ready: true}, nil
 }
 
+func (*noServer) LeaveSigning(context.Context, pgx.Tx, *db.Queries, uuid.UUID, time.Time) error {
+	return nil
+}
+
 func (*noServer) UnsignRegistered(context.Context, pgx.Tx, *db.Queries, uuid.UUID, time.Time) error {
 	return nil
 }

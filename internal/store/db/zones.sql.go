@@ -1322,6 +1322,21 @@ func (q *Queries) ZoneIDs(ctx context.Context) ([]uuid.UUID, error) {
 	return items, nil
 }
 
+const zoneLeavesSigning = `-- name: ZoneLeavesSigning :exec
+UPDATE zones SET signing = 'leaving', signers_seen_at = $1::timestamptz, generation = generation + 1, updated_at = $1 WHERE id = $2 AND signing = 'on' AND removed_at IS NULL
+`
+
+type ZoneLeavesSigningParams struct {
+	Now time.Time
+	ID  uuid.UUID
+}
+
+// Its key is taken from the registry at this moment, and some may still have it.
+func (q *Queries) ZoneLeavesSigning(ctx context.Context, arg ZoneLeavesSigningParams) error {
+	_, err := q.db.Exec(ctx, zoneLeavesSigning, arg.Now, arg.ID)
+	return err
+}
+
 const zoneLookFailed = `-- name: ZoneLookFailed :exec
 UPDATE zones SET looked_at = $1::timestamptz WHERE id = $2
 `

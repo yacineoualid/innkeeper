@@ -257,9 +257,10 @@ func hasIPv6() bool {
 // runs here.
 func TestNeighbours(t *testing.T) {
 	s := newSlices(t)
+	// Below what the system hands out to any program (32768 and more), so that they are free.
 	const (
-		redis, dns, maria, lite, all = "127.0.0.1:46379", "127.0.0.1:46381", "127.0.0.1:46306", "127.0.0.1:46382", "0.0.0.0:46383"
-		redis6, dns6, maria6         = "[::1]:46379", "[::1]:46381", "[::1]:46306"
+		redis, dns, maria, lite, all = "127.0.0.1:26379", "127.0.0.1:26381", "127.0.0.1:26306", "127.0.0.1:26382", "0.0.0.0:26383"
+		redis6, dns6, maria6         = "[::1]:26379", "[::1]:26381", "[::1]:26306"
 	)
 	app, system := s.of(anna)+"/app.service", "system.slice/mariadb.service"
 	s.listens(anna, app, "tcp", redis)
@@ -292,7 +293,7 @@ func TestNeighbours(t *testing.T) {
 		{"the project itself", "udp", dns, anna, s.of(anna), false},
 		{"another project", "tcp", redis, bert, s.of(bert), true},
 		{"another project", "udp", dns, bert, s.of(bert), true},
-		{"another project, at another address", "tcp", "127.8.8.8:46383", bert, s.of(bert), true},
+		{"another project, at another address", "tcp", "127.8.8.8:26383", bert, s.of(bert), true},
 		{"another project, with options", "udp-options", dns, bert, s.of(bert), true},
 		// What runs as another project's user outside of its slice, and what has one of the IDs
 		// that a project gives out, as in its containers.

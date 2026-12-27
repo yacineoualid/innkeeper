@@ -30,6 +30,8 @@ type madeUpHost struct {
 	gone   bool
 	// elsewhere says that somebody else has the DNS of the domain here, without having the domain.
 	elsewhere bool
+	// leaving says that the DNS is not to be signed any more, and forgot that everybody knows.
+	leaving, forgot bool
 	// nameless says that the host has no name servers.
 	nameless bool
 
@@ -68,19 +70,34 @@ func (m *madeUpHost) RegisteredZone(ctx context.Context, tx pgx.Tx, _ *db.Querie
 	if m.elsewhere && m.claimed[name] == uuid.Nil {
 		return nil, false, nil
 	}
-	m.zones = append(m.zones, name)
+	m.leaving = false
 	var id uuid.UUID
-	err := tx.QueryRow(ctx, `INSERT INTO zones (account_id, name, serial, created_at, updated_at) VALUES ($1, $2, 1, $3, $3) RETURNING id`, project, name, now).Scan(&id)
+	if err := tx.QueryRow(ctx, `UPDATE zones SET signing = 'on' WHERE account_id = $1 AND name = $2 AND removed_at IS NULL RETURNING id`, project, name).Scan(&id); err == nil {
+		return &id, false, nil
+	}
+	m.zones = append(m.zones, name)
+	err := tx.QueryRow(ctx, `INSERT INTO zones (account_id, name, serial, created_at, updated_at, signing) VALUES ($1, $2, 1, $3, $3, 'on') RETURNING id`, project, name, now).Scan(&id)
 	return &id, true, err
 }
 
 func (m *madeUpHost) ZoneNow(context.Context, *db.Queries, uuid.UUID) (hosting.ZoneNow, error) {
-	return hosting.ZoneNow{Ready: m.ready, Gone: m.gone, Key: madeUpKey}, nil
+	out := hosting.ZoneNow{Ready: m.ready, Gone: m.gone, Key: madeUpKey, Signed: true}
+	if m.leaving {
+		out.Key, out.Signed = "", !m.forgot
+	}
+	return out, nil
 }
 
-func (m *madeUpHost) UnsignRegistered(context.Context, pgx.Tx, *db.Queries, uuid.UUID, time.Time) error {
+func (m *madeUpHost) UnsignRegistered(ctx context.Context, tx pgx.Tx, _ *db.Queries, id uuid.UUID, _ time.Time) error {
 	m.unsigned++
-	return nil
+	_, err := tx.Exec(ctx, `UPDATE zones SET signing = '' WHERE id = $1`, id)
+	return err
+}
+
+func (m *madeUpHost) LeaveSigning(ctx context.Context, tx pgx.Tx, _ *db.Queries, id uuid.UUID, now time.Time) error {
+	m.leaving = true
+	_, err := tx.Exec(ctx, `UPDATE zones SET signing = 'leaving', signers_seen_at = $2 WHERE id = $1`, id, now)
+	return err
 }
 
 func (m *madeUpHost) DropRegisteredZone(context.Context, pgx.Tx, *db.Queries, uuid.UUID, time.Time) error {
@@ -224,7 +241,7 @@ func TestRegisters(t *testing.T) {
 				t.Errorf("at first: %+v", o)
 			}
 			h.tend()
-			if len(h.host.zones) != 1 || h.at(name).Calls("Register") != 0 {
+			if len(h.host.zones) != 1 || h.at(name).Asked("register") != 0 {
 				t.Errorf("the zones are %v", h.host.zones)
 			}
 			if _, there := h.at(name).Copy(name); there {
@@ -716,7 +733,7 @@ func TestWordPressMoves(t *testing.T) {
 	h.pass(moveSoon)
 	h.tend()
 	next(moveLater)
-	calls := h.at("tulips.de").Calls("Look")
+	calls := h.at("tulips.de").Asked("look")
 	h.host.noMove = nil
 	h.pass(moveLater)
 	h.tend()
@@ -727,7 +744,7 @@ func TestWordPressMoves(t *testing.T) {
 	if d := h.domain(id); d.MoveAt != nil || len(h.host.moves) != 4 {
 		t.Errorf("it is there, and is looked at again at %v, after %v", d.MoveAt, h.host.moves)
 	}
-	if n := h.at("tulips.de").Calls("Look"); n != calls || len(h.staff) != 0 {
+	if n := h.at("tulips.de").Asked("look"); n != calls || len(h.staff) != 0 {
 		t.Errorf("the registrar was asked %d times for it, and the staff heard %q", n-calls, h.staff)
 	}
 	h.host.moved = false

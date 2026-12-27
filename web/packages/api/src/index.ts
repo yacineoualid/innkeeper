@@ -26,6 +26,7 @@ export * from "./gen/innkeeper/billing/v1/withdrawals_pb.ts";
 export * from "./gen/innkeeper/customer/v1/customer_pb.ts";
 export * from "./gen/innkeeper/domain/v1/domains_pb.ts";
 export * from "./gen/innkeeper/domain/v1/holder_pb.ts";
+export * from "./gen/innkeeper/domain/v1/own_pb.ts";
 export * from "./gen/innkeeper/domain/v1/registrars_pb.ts";
 export * from "./gen/innkeeper/domain/v1/tlds_pb.ts";
 export * from "./gen/innkeeper/firewall/v1/firewall_pb.ts";

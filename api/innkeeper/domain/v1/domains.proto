@@ -49,6 +49,8 @@ enum DomainKey {
   DOMAIN_KEY_THERE = 2;
   // The registrar does not take it.
   DOMAIN_KEY_REFUSED = 3;
+  // It was taken from the registry, and some may still have it.
+  DOMAIN_KEY_LEAVING = 4;
 }
 
 // SoldDomain is one that a customer has, or ordered.

@@ -262,7 +262,7 @@ func (s *Service) consents(ctx context.Context, db *db.Queries, q *quote) error 
 		add(shopv1.ConsentKind_CONSENT_KIND_TERMS, fmt.Sprintf(w.terms, strings.Join(names, ", ")))
 	}
 	if d := q.registers(); d != nil {
-		add(shopv1.ConsentKind_CONSENT_KIND_DOMAIN, agreementText(p.Language, d))
+		add(shopv1.ConsentKind_CONSENT_KIND_DOMAIN, domains.AgreementText(p.Language, d.Name, d.Sold))
 	}
 	if p.Buyer.Firm {
 		return nil
