@@ -134,6 +134,7 @@ type options struct {
 	releasesURL  string
 	viesURL      string
 	ecbURL       string
+	stripeURL    string
 	showVersion  bool
 	edgeSocket   string
 	email        string // recovery-url only
@@ -212,6 +213,8 @@ func Run(args []string, stdout, stderr io.Writer) int {
 		"where to ask whether a VAT number is good, instead of the European Commission's VIES (INNKEEPER_VIES_URL)")
 	fs.StringVar(&o.ecbURL, "ecb-url", env.get("INNKEEPER_ECB_URL", ""),
 		"where the rates of exchange of the last 90 days are, instead of the European Central Bank (INNKEEPER_ECB_URL)")
+	fs.StringVar(&o.stripeURL, "stripe-url", env.get("INNKEEPER_STRIPE_URL", ""),
+		"where to ask instead of Stripe, for tests; the page for paying loads its script from there, too (INNKEEPER_STRIPE_URL)")
 	fs.StringVar(&o.logLevel, "log-level", env.get("INNKEEPER_LOG_LEVEL", "info"), "log level: debug, info, warn or error")
 	fs.StringVar(&o.logFormat, "log-format", env.get("INNKEEPER_LOG_FORMAT", "text"), "log format: text or json")
 	fs.BoolVar(&o.showVersion, "version", false, "print the version and exit")
@@ -525,7 +528,7 @@ func newServices(ctx context.Context, o options, st *store.Store, keyring *secre
 	}, log)
 	billingSvc = billing.New(st, billing.Config{
 		Sales: salesSvc, TellCustomer: noticeSvc.Tell,
-		Rates: &ecb.Client{URL: o.ecbURL}, Emails: noticeSvc.Emails, Send: noticeSvc.Deliver, Publish: runner.Publish, PublicURL: o.publicURL,
+		Keyring: keyring, StripeURL: o.stripeURL, Rates: &ecb.Client{URL: o.ecbURL}, Emails: noticeSvc.Emails, Send: noticeSvc.Deliver, Publish: runner.Publish, PublicURL: o.publicURL,
 		Tell: func(ctx context.Context, tx pgx.Tx, q *db.Queries, subject, text string) (bool, error) {
 			return noticeSvc.Send(ctx, tx, q, nil, notices.Billing, subject, text)
 		},

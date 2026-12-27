@@ -25,7 +25,9 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/auth"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
 	"github.com/yacineoualid/innkeeper/internal/mailer"
+	"github.com/yacineoualid/innkeeper/internal/pay/stripe/stripetest"
 	"github.com/yacineoualid/innkeeper/internal/sales"
+	"github.com/yacineoualid/innkeeper/internal/secrets"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 	"github.com/yacineoualid/innkeeper/internal/store/storetest"
@@ -52,6 +54,8 @@ type harness struct {
 	wrote []string
 	// bank is what the European Central Bank answers; empty for nothing.
 	bank string
+	// stripe is the made-up payment service.
+	stripe *stripetest.Server
 }
 
 func newHarness(t *testing.T) *harness {
@@ -73,7 +77,13 @@ func newHarness(t *testing.T) *harness {
 		_, _ = w.Write([]byte(h.bank))
 	}))
 	t.Cleanup(bank.Close)
+	h.stripe = stripetest.New(clock)
+	service := httptest.NewServer(h.stripe)
+	t.Cleanup(service.Close)
+	keyring, err := secrets.NewKeyring(make([]byte, 32))
+	h.ok("make a keyring", err)
 	h.s = New(h.st, Config{
+		Keyring: keyring, StripeURL: service.URL,
 		Now: clock, Rates: &ecb.Client{URL: bank.URL}, PublicURL: "https://panel.example.com",
 		Emails: func(context.Context, *db.Queries) (bool, error) { return h.relay, nil },
 		Send: func(_ context.Context, m mailer.Email) error {
@@ -96,7 +106,7 @@ func newHarness(t *testing.T) *harness {
 	h.exec(`UPDATE installation SET profile = 'commercial_shared', setup_finished_at = now()`)
 	id := h.one(`INSERT INTO users (email, name, webauthn_handle) VALUES ('ada@example.com', 'Ada', 'a') RETURNING id`)
 	h.ctx = auth.WithPrincipal(t.Context(), &auth.Principal{UserID: id, SessionID: uuid.New(), Name: "Ada", Role: auth.RoleBilling})
-	_, err := h.sales.SaveSeller(h.ctx, &salesv1.SaveSellerRequest{Seller: &salesv1.Seller{
+	_, err = h.sales.SaveSeller(h.ctx, &salesv1.SaveSellerRequest{Seller: &salesv1.Seller{
 		LegalName: "Ada Hosting GmbH", Address: &salesv1.PostalAddress{Lines: []string{"Musterstraße 1"}, Postcode: "10115", City: "Berlin", Country: "DE"},
 		TaxNumber: "DE123456789", Currency: "EUR", Bank: &salesv1.BankAccount{Number: "DE89370400440532013000"},
 	}})
