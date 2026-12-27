@@ -6,6 +6,7 @@ import { salesSection, salesSections } from "../../lib/sales.ts";
 import { BankPage } from "../billing/BankPage.tsx";
 import { BillsPage } from "../billing/BillsPage.tsx";
 import { BooksPage } from "../billing/BooksPage.tsx";
+import { GatewayPage } from "../billing/GatewayPage.tsx";
 import { RenewalsPage } from "../billing/RenewalsPage.tsx";
 import { SectionRow, sectionClasses } from "../SectionRow.tsx";
 import { ProductList } from "./ProductList.tsx";
@@ -49,6 +50,7 @@ export function SalesPage({
       {current === "renewals" && <RenewalsPage canManage={canManage} />}
       {current === "bills" && <BillsPage canManage={canManage} />}
       {current === "payments" && <BankPage canManage={canManage} />}
+      {current === "ways-to-pay" && <GatewayPage canManage={canManage} />}
       {current === "books" && <BooksPage />}
       {current === "taxes" && <TaxesPage canManage={canManage} />}
       {current === "terms" && <TermsList canManage={canManage} />}

@@ -24,6 +24,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/money"
 	"github.com/yacineoualid/innkeeper/internal/sales"
 	"github.com/yacineoualid/innkeeper/internal/sales/form"
+	"github.com/yacineoualid/innkeeper/internal/secrets"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 	"github.com/yacineoualid/innkeeper/internal/tax/ecb"
@@ -37,6 +38,10 @@ type Config struct {
 	Sales *sales.Service
 	// Rates asks for the rates of exchange; nil means the European Central Bank itself.
 	Rates *ecb.Client
+	// Keyring seals the keys of payment services, and StripeURL is where Stripe is asked, for
+	// tests; empty is Stripe itself.
+	Keyring   *secrets.Keyring
+	StripeURL string
 	// Emails reports whether there is a relay, and Send sends an email, for a job: its error
 	// ends the job if trying again cannot help. Nil for no emails at all.
 	Emails func(ctx context.Context, q *db.Queries) (bool, error)
@@ -75,6 +80,7 @@ var (
 	_ billingv1connect.PaymentServiceHandler         = (*Service)(nil)
 	_ billingv1connect.BankServiceHandler            = (*Service)(nil)
 	_ billingv1connect.BooksServiceHandler           = (*Service)(nil)
+	_ billingv1connect.GatewayServiceHandler         = (*Service)(nil)
 	_ billingv1connect.RenewalServiceHandler         = (*Service)(nil)
 	_ billingv1connect.EndingServiceHandler          = (*Service)(nil)
 	_ billingv1connect.ChangeServiceHandler          = (*Service)(nil)
@@ -109,6 +115,7 @@ func (s *Service) Register(server *connect.Server) {
 	billingv1connect.RegisterPaymentServiceHandler(server, s)
 	billingv1connect.RegisterBankServiceHandler(server, s)
 	billingv1connect.RegisterBooksServiceHandler(server, s)
+	billingv1connect.RegisterGatewayServiceHandler(server, s)
 	billingv1connect.RegisterRenewalServiceHandler(server, s)
 	billingv1connect.RegisterEndingServiceHandler(server, s)
 	billingv1connect.RegisterChangeServiceHandler(server, s)

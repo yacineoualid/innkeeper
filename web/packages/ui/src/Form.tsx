@@ -92,6 +92,7 @@ export function SelectField({
   label,
   hint,
   error,
+  className,
   children,
   ...select
 }: {
@@ -111,7 +112,7 @@ export function SelectField({
         id={id}
         aria-describedby={describedBy(id, hint, error)}
         aria-invalid={error ? true : undefined}
-        className={control}
+        className={cx(control, className)}
         {...select}
       >
         {children}

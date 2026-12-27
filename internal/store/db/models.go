@@ -787,6 +787,27 @@ type Passkey struct {
 	LastUsedAt *time.Time
 }
 
+type PaymentService struct {
+	ID              uuid.UUID
+	SellerID        uuid.UUID
+	Service         string
+	AccountID       string
+	AccountName     string
+	Country         string
+	Real            bool
+	PublicKey       string
+	KeySealed       []byte
+	KeyHint         string
+	Missing         []string
+	CheckedAt       time.Time
+	Problem         string
+	ProblemSince    *time.Time
+	TrialCustomerID *uuid.UUID
+	ConnectedAt     time.Time
+	ConnectedBy     *uuid.UUID
+	DisconnectedAt  *time.Time
+}
+
 type Plan struct {
 	ID          uuid.UUID
 	Name        string

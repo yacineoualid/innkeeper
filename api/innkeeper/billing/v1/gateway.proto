@@ -1,0 +1,112 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.billing.v1;
+
+import "google/protobuf/timestamp.proto";
+import "innkeeper/options/v1/options.proto";
+
+// GatewayService has the host's account with a payment service, through which customers pay
+// by card and in other ways (ADR-0049). There is one at most.
+service GatewayService {
+  rpc ReadGateway(ReadGatewayRequest) returns (ReadGatewayResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "sales.read";
+  }
+  // ConnectGateway checks the keys with the payment service, and keeps them. With another
+  // key of the same account it takes the place of the one before. InvalidArgument if the
+  // service does not take a key, if the two are not of one account, or for a key that may do
+  // everything. FailedPrecondition while another account is connected.
+  rpc ConnectGateway(ConnectGatewayRequest) returns (ConnectGatewayResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+    option (innkeeper.options.v1.step_up) = true;
+  }
+  // CheckGateway checks the key again, such as after a right was added.
+  rpc CheckGateway(CheckGatewayRequest) returns (CheckGatewayResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+  }
+  // SetTrialCustomer says who sees the ways to pay while the key is one for trying out.
+  rpc SetTrialCustomer(SetTrialCustomerRequest) returns (SetTrialCustomerResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+  }
+  // DisconnectGateway forgets the key. What was paid stays in the books, and nobody can pay
+  // with it any more.
+  rpc DisconnectGateway(DisconnectGatewayRequest) returns (DisconnectGatewayResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+    option (innkeeper.options.v1.step_up) = true;
+  }
+}
+
+message ReadGatewayRequest {}
+
+// Gateway is an account with a payment service. Nobody can read the secret key again.
+message Gateway {
+  // Such as "stripe".
+  string service = 1;
+  string account_id = 2;
+  string account_name = 3;
+  // Real money moves. If not, the key is one for trying out.
+  bool real = 4;
+  string public_key = 5;
+  // The last letters of the secret key.
+  string key_hint = 6;
+  google.protobuf.Timestamp connected_at = 7;
+  google.protobuf.Timestamp checked_at = 8;
+  // Rights that the key lacks, as the service calls them.
+  repeated string missing = 9;
+  // Why it cannot be used, and since when. Empty for nothing.
+  string problem = 10;
+  google.protobuf.Timestamp problem_since = 11;
+  // Who can try it. Empty for nobody.
+  string trial_customer_id = 12;
+  string trial_customer_name = 13;
+}
+
+message ReadGatewayResponse {
+  // Unset for none.
+  Gateway gateway = 1;
+  // The rights that a key needs, as the service calls them.
+  repeated GatewayRight rights = 2;
+}
+
+// GatewayRight is one that the key needs.
+message GatewayRight {
+  string name = 1;
+  // It may change things, and not read them alone.
+  bool write = 2;
+  // What Innkeeper does with it.
+  string why = 3;
+  // It is for something that not every host uses.
+  bool optional = 4;
+}
+
+message ConnectGatewayRequest {
+  // "stripe".
+  string service = 1;
+  // The one that browsers get, such as "pk_live_…".
+  string public_key = 2;
+  // A restricted one, such as "rk_live_…".
+  string secret_key = 3;
+}
+
+message ConnectGatewayResponse {
+  Gateway gateway = 1;
+}
+
+message CheckGatewayRequest {}
+
+message CheckGatewayResponse {
+  Gateway gateway = 1;
+}
+
+message SetTrialCustomerRequest {
+  // Empty for nobody.
+  string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+}
+
+message SetTrialCustomerResponse {}
+
+message DisconnectGatewayRequest {}
+
+message DisconnectGatewayResponse {}
