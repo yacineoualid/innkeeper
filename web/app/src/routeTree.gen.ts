@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as CancelRouteImport } from './routes/cancel'
 import { Route as ConsoleRouteRouteImport } from './routes/console/route'
 import { Route as InviteRouteImport } from './routes/invite'
 import { Route as PanelRouteRouteImport } from './routes/panel/route'
@@ -48,6 +49,11 @@ import { Route as PanelProjectsProjectIdChar123SectionChar125RouteImport } from 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CancelRoute = CancelRouteImport.update({
+  id: '/cancel',
+  path: '/cancel',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ConsoleRouteRoute = ConsoleRouteRouteImport.update({
@@ -230,6 +236,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/console': typeof ConsoleRouteRouteWithChildren
   '/panel': typeof PanelRouteRouteWithChildren
+  '/cancel': typeof CancelRoute
   '/invite': typeof InviteRoute
   '/recover': typeof RecoverRoute
   '/setup': typeof SetupRoute
@@ -265,6 +272,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/cancel': typeof CancelRoute
   '/invite': typeof InviteRoute
   '/recover': typeof RecoverRoute
   '/setup': typeof SetupRoute
@@ -303,6 +311,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/console': typeof ConsoleRouteRouteWithChildren
   '/panel': typeof PanelRouteRouteWithChildren
+  '/cancel': typeof CancelRoute
   '/invite': typeof InviteRoute
   '/recover': typeof RecoverRoute
   '/setup': typeof SetupRoute
@@ -342,6 +351,7 @@ export interface FileRouteTypes {
     | '/'
     | '/console'
     | '/panel'
+    | '/cancel'
     | '/invite'
     | '/recover'
     | '/setup'
@@ -377,6 +387,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/cancel'
     | '/invite'
     | '/recover'
     | '/setup'
@@ -414,6 +425,7 @@ export interface FileRouteTypes {
     | '/'
     | '/console'
     | '/panel'
+    | '/cancel'
     | '/invite'
     | '/recover'
     | '/setup'
@@ -452,6 +464,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   ConsoleRouteRoute: typeof ConsoleRouteRouteWithChildren
   PanelRouteRoute: typeof PanelRouteRouteWithChildren
+  CancelRoute: typeof CancelRoute
   InviteRoute: typeof InviteRoute
   RecoverRoute: typeof RecoverRoute
   SetupRoute: typeof SetupRoute
@@ -467,6 +480,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/cancel': {
+      id: '/cancel'
+      path: '/cancel'
+      fullPath: '/cancel'
+      preLoaderRoute: typeof CancelRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/console': {
@@ -788,6 +808,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ConsoleRouteRoute: ConsoleRouteRouteWithChildren,
   PanelRouteRoute: PanelRouteRouteWithChildren,
+  CancelRoute: CancelRoute,
   InviteRoute: InviteRoute,
   RecoverRoute: RecoverRoute,
   SetupRoute: SetupRoute,

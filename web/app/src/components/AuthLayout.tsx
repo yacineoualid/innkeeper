@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import type { ReactNode } from "react";
+import { CancelLink } from "./CancelLink.tsx";
 import { ControlPlaneStatus } from "./ControlPlaneStatus.tsx";
 import { Logo } from "./Logo.tsx";
 import { ThemeToggle } from "./ThemeToggle.tsx";
@@ -10,10 +11,13 @@ export function AuthLayout({
   title,
   intro,
   children,
+  plain = false,
 }: {
   title: string;
   intro?: ReactNode;
   children: ReactNode;
+  /** For strangers: without what the footer says of the server. */
+  plain?: boolean;
 }) {
   return (
     <div className="flex min-h-dvh flex-col px-4 py-6">
@@ -28,9 +32,12 @@ export function AuthLayout({
           <div className="mt-6">{children}</div>
         </div>
       </main>
-      <footer className="mx-auto w-full max-w-md">
-        <ControlPlaneStatus />
-      </footer>
+      {!plain && (
+        <footer className="mx-auto flex w-full max-w-md flex-wrap items-center justify-between gap-x-6 gap-y-2">
+          <ControlPlaneStatus />
+          <CancelLink />
+        </footer>
+      )}
     </div>
   );
 }

@@ -2,6 +2,7 @@
 
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
+import { CancelLink } from "./CancelLink.tsx";
 import { ControlPlaneStatus } from "./ControlPlaneStatus.tsx";
 import { Logo } from "./Logo.tsx";
 import { NewVersionNotice } from "./NewVersionNotice.tsx";
@@ -88,8 +89,9 @@ export function AreaShell({
       </div>
 
       <footer className="border-t border-line">
-        <div className="mx-auto max-w-7xl px-4 py-3 sm:px-6">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 py-3 sm:px-6">
           <ControlPlaneStatus brief={brief} />
+          {brief && <CancelLink />}
         </div>
       </footer>
     </div>

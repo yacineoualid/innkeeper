@@ -5,6 +5,8 @@ import { createClient } from "@connectrpc/connect";
 import { useQuery, useTransport } from "@connectrpc/connect-query";
 import {
   type BillingProblem,
+  type Cancellation,
+  CancellationService,
   type ComingBill,
   EndingService,
   type ListEndingsResponse,
@@ -18,7 +20,7 @@ import { Link } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
 import { dayOf, dayText } from "../../lib/billing.ts";
 import { errorMessage } from "../../lib/errors.ts";
-import { formatDate, sentence } from "../../lib/format.ts";
+import { formatDate, formatTime, sentence } from "../../lib/format.ts";
 import { moneyText } from "../../lib/money.ts";
 
 /** Bills that come by themselves, and what stands in their way (ADR-0048). */
@@ -39,6 +41,7 @@ export function RenewalsPage({ canManage }: { canManage: boolean }) {
           those customers are billed.
         </Notice>
       )}
+      <Cancellations canManage={canManage} onChange={changed} />
       <Automatic renewals={data} canManage={canManage} onChange={changed} />
       {data.problems.length > 0 && (
         <Problems problems={data.problems} canManage={canManage} onChange={changed} />
@@ -440,5 +443,83 @@ function Rules({ endings, canManage, onChange }: PartProps & { endings: ListEndi
       />
       {error && <Notice tone="danger">{error}</Notice>}
     </>
+  );
+}
+
+/** What came in on the page that needs no sign-in, and that Innkeeper could not enter. */
+function Cancellations({ canManage, onChange }: PartProps) {
+  const { data, error } = useQuery(CancellationService.method.listCancellations);
+  if (error) return <Notice tone="danger">{errorMessage(error)}</Notice>;
+  if (!data || data.cancellations.length === 0) return null;
+  return (
+    <Card
+      title="Cancellations that need you"
+      description="These came in on the page that needs no sign-in, and it is not clear which contract is meant, there is a cause that somebody has to judge, or no confirmation could be sent. End the contract on the customer's page: they get the day by email. If there is none, answer them. The day on which a cancellation came in counts, not the day on which you read it."
+    >
+      <ul aria-label="Cancellations that need you" className="divide-y divide-line text-sm">
+        {data.cancellations.map((c) => (
+          <CancellationItem key={c.id} cancellation={c} canManage={canManage} onChange={onChange} />
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
+function CancellationItem({
+  cancellation: c,
+  canManage,
+  onChange,
+}: PartProps & { cancellation: Cancellation }) {
+  const client = createClient(CancellationService, useTransport());
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  async function close() {
+    setBusy(true);
+    setError(undefined);
+    try {
+      await client.closeCancellation({ id: c.id });
+      await onChange();
+    } catch (e) {
+      setError(errorMessage(e));
+      setBusy(false);
+    }
+  }
+  return (
+    <li className="flex flex-wrap items-start gap-x-4 gap-y-2 py-3">
+      <div className="flex min-w-0 flex-1 basis-64 flex-col gap-1 break-words">
+        <p className="font-medium">{c.contract}</p>
+        <p>
+          {c.name}
+          {c.identity && `, ${c.identity}`} ·{" "}
+          <a
+            href={`mailto:${encodeURIComponent(c.email).replace("%40", "@")}`}
+            className="underline underline-offset-4"
+          >
+            {c.email}
+          </a>
+        </p>
+        <p>
+          {c.extraordinary ? "Without notice" : "Ordinary"},{" "}
+          {c.endsOn ? `on ${formatDate(c.endsOn)}` : "as soon as possible"}
+        </p>
+        {c.reason && <p className="whitespace-pre-wrap">“{c.reason}”</p>}
+        {c.customerId && (
+          <p>The address belongs to {customerLink(c.customerId, c.customerName)}.</p>
+        )}
+        {c.entered && c.enteredOn && (
+          <p>
+            Innkeeper entered it: {c.entered} ends on {formatDate(c.enteredOn)}.
+          </p>
+        )}
+        {c.problem && <p>No confirmation could be sent: {c.problem}. Write to them yourself.</p>}
+        <p className="text-xs text-fg-muted">Came in {c.receivedAt && formatTime(c.receivedAt)}</p>
+        {error && <Notice tone="danger">{error}</Notice>}
+      </div>
+      {canManage && (
+        <Button busy={busy} aria-label={`Done: ${c.contract}`} onClick={() => void close()}>
+          Done
+        </Button>
+      )}
+    </li>
   );
 }

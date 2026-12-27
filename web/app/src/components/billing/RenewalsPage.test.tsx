@@ -4,6 +4,7 @@ import { create } from "@bufbuild/protobuf";
 import { type Timestamp, timestampDate, timestampFromMs } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError, createRouterTransport } from "@connectrpc/connect";
 import {
+  CancellationService,
   EndingService,
   ReadRenewalsResponseSchema,
   RenewalService,
@@ -24,8 +25,30 @@ function server(automatic = false, restored = false) {
     days: [] as SetBilledToRequest[],
     billed: [] as string[],
     early: [] as boolean[],
+    closed: [] as string[],
   };
   const transport = createRouterTransport(({ service }) => {
+    service(CancellationService, {
+      listCancellations: () => ({
+        cancellations: [
+          {
+            id: "k1",
+            receivedAt: on(2027, 1, 3),
+            extraordinary: true,
+            reason: "It was down.",
+            name: "Emil",
+            contract: "my site",
+            email: "emil@example.com",
+            customerId: "c5",
+            customerName: "Emils Shop",
+          },
+        ],
+      }),
+      closeCancellation: (req) => {
+        calls.closed.push(req.id);
+        return {};
+      },
+    });
     service(EndingService, {
       listEndings: () => ({
         leaveEarly: true,
@@ -163,6 +186,20 @@ describe("RenewalsPage", () => {
     );
     fireEvent.click(screen.getByLabelText(/^After their first period/));
     await waitFor(() => expect(calls.early).toEqual([false]));
+  });
+
+  it("shows cancellations that somebody has to look at", async () => {
+    const { calls, transport } = server(true);
+    renderWithApi(<RenewalsPage canManage />, transport);
+    const list = await screen.findByRole("list", { name: "Cancellations that need you" });
+    expect(list).toHaveTextContent("Without notice, as soon as possible");
+    expect(within(list).getByRole("link", { name: "emil@example.com" })).toHaveAttribute(
+      "href",
+      "mailto:emil@example.com",
+    );
+    expect(within(list).getByRole("link", { name: "Emils Shop" })).toBeVisible();
+    fireEvent.click(within(list).getByRole("button", { name: "Done: my site" }));
+    await waitFor(() => expect(calls.closed).toEqual(["k1"]));
   });
 
   it("tries a customer again who could not be billed", async () => {

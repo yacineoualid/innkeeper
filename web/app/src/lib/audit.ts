@@ -49,6 +49,8 @@ const actions: Record<string, string> = {
   "billing.billed_to_set": "Said until when something is billed",
   "billing.ending_planned": "Said that something ends",
   "billing.ending_taken_back": "Let something go on after all",
+  "billing.cancellation_received": "Contract cancelled without a sign-in",
+  "billing.cancellation_closed": "Cancellation dealt with",
   "billing.ending_rules": "Changed when consumers can leave",
   "billing.limit_passed": "Limit of the EU for sales to consumers passed",
   "billing.bank_file_loaded": "Bank's file loaded",

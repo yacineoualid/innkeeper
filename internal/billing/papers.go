@@ -149,9 +149,9 @@ func (s *Service) SendInvoice(ctx context.Context, req *billingv1.SendInvoiceReq
 	return &billingv1.SendInvoiceResponse{}, nil
 }
 
-// Subscribers returns the job that sends papers.
+// Subscribers returns the job that sends papers, and confirmations of cancellations.
 func (s *Service) Subscribers() []jobs.Subscriber {
-	return []jobs.Subscriber{{Name: "bills", Types: []string{eventEmail}, Handle: s.deliver}}
+	return []jobs.Subscriber{{Name: "bills", Types: []string{eventEmail, eventReceipt}, Handle: s.deliver}}
 }
 
 // deliver sends a paper to one address, and writes down what came of it.
@@ -159,6 +159,9 @@ func (s *Service) deliver(ctx context.Context, e jobs.Event) error {
 	id, err := uuid.Parse(e.Subject)
 	if err != nil {
 		return jobs.GiveUp(err)
+	}
+	if e.Type == eventReceipt {
+		return s.confirm(ctx, id)
 	}
 	q := s.store.Queries()
 	row, err := q.GetInvoiceEmail(ctx, id)

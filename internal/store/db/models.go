@@ -257,6 +257,28 @@ type Buyer struct {
 	Language      string
 }
 
+type Cancellation struct {
+	ID             uuid.UUID
+	ReceivedAt     time.Time
+	Extraordinary  bool
+	Reason         string
+	Name           string
+	Identity       string
+	Contract       string
+	Email          string
+	WantedOn       *time.Time
+	Language       string
+	State          string
+	CustomerID     *uuid.UUID
+	SubscriptionID *uuid.UUID
+	What           string
+	EndsOn         *time.Time
+	ConfirmedAt    *time.Time
+	Problem        string
+	ClosedAt       *time.Time
+	ClosedBy       *uuid.UUID
+}
+
 type CertificateAuthority struct {
 	ID          int16
 	Certificate []byte
