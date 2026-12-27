@@ -108,7 +108,7 @@ func (s *Store) pending(ctx context.Context) (version, target int64, pending boo
 	if version != target {
 		return version, target, version < target, nil
 	}
-	river, err := s.riverMigrations()
+	river, err := riverMigrations(s.pool)
 	if err != nil {
 		return 0, 0, false, err
 	}
