@@ -4700,7 +4700,10 @@ async function confirmIfAsked(done: () => Promise<void>, timeout: number) {
   const stepUp = page.getByRole("dialog", { name: "Confirm it is you" });
   await expect(async () => {
     if (await stepUp.isVisible()) await stepUp.getByRole("button", { name: "Use passkey" }).click();
+    await expect(stepUp).toBeHidden({ timeout: 2_000 });
     await done();
+    // The question may come only now. All behind it is out of reach then, as if it were gone.
+    expect(await stepUp.isVisible()).toBe(false);
   }).toPass({ timeout });
 }
 
