@@ -64,6 +64,8 @@ What we found out about Stripe since:
 
 22. **An older copy does not know what was paid since.** Before it takes money again, Innkeeper asks Stripe for all payments since the day of the copy, and writes down those for bills that it has. The rest is a list for the staff. Every payment carries the names of the attempt, the bill and the customer for that, and nothing personal.
 
+    Refined while building it: it asks right after the restore, and not only before it takes money. Until it knows, nobody can pay through Stripe either, as a customer could pay a second time by hand.
+
 ### Taxes in the USA
 
 23. **For buyers in the USA, Stripe Tax says what the tax is**, if the host turns it on: only for states where the host is registered, which is entered at Stripe. The bill has a line for each tax. It is asked before the bill is written, and told of the bill and of each credit note after that, so that the host's reports there are complete. **If it does not answer, no bill is written**, and it is tried again: a bill with a wrong tax cannot be changed. It costs [half a dollar for each bill](https://stripe.com/tax/pricing) in such a state, whichever way the customer pays.

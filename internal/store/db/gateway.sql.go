@@ -13,6 +13,44 @@ import (
 	"github.com/google/uuid"
 )
 
+const adoptAttempt = `-- name: AdoptAttempt :execrows
+INSERT INTO payment_attempts (id, service_id, customer_id, invoice_id, currency, amount, real, payment_id, state, created_at, looked_at)
+VALUES ($1, $2, $3::uuid, $4, $5, $6, $7, $8::text, 'open', $9, $10) ON CONFLICT DO NOTHING
+`
+
+type AdoptAttemptParams struct {
+	ID         uuid.UUID
+	ServiceID  uuid.UUID
+	CustomerID uuid.UUID
+	InvoiceID  uuid.UUID
+	Currency   string
+	Amount     int64
+	Real       bool
+	PaymentID  string
+	CreatedAt  time.Time
+	Now        time.Time
+}
+
+// A payment for a bill that is here, which this database never heard of.
+func (q *Queries) AdoptAttempt(ctx context.Context, arg AdoptAttemptParams) (int64, error) {
+	result, err := q.db.Exec(ctx, adoptAttempt,
+		arg.ID,
+		arg.ServiceID,
+		arg.CustomerID,
+		arg.InvoiceID,
+		arg.Currency,
+		arg.Amount,
+		arg.Real,
+		arg.PaymentID,
+		arg.CreatedAt,
+		arg.Now,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const attemptOfCharge = `-- name: AttemptOfCharge :one
 SELECT id, service_id, customer_id, invoice_id, currency, amount, real, payment_id, state, moving_since, way_kind, way_brand, way_last4, refusal_code, refusal_text, refusal_next, refused_at, movement_id, problem, created_at, looked_at, finished_at, keep, agreed_text, agreed_at, agreed_ip, by_itself, way_id, taken_at, charge_id FROM payment_attempts WHERE service_id = $1 AND charge_id = $2::text ORDER BY created_at DESC LIMIT 1
 `
@@ -360,6 +398,15 @@ func (q *Queries) BookedGatewayEntry(ctx context.Context, arg BookedGatewayEntry
 	return err
 }
 
+const caughtUp = `-- name: CaughtUp :exec
+UPDATE payment_services SET missed_since = NULL WHERE id = $1
+`
+
+func (q *Queries) CaughtUp(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, caughtUp, id)
+	return err
+}
+
 const countWaitingEntries = `-- name: CountWaitingEntries :one
 SELECT count(*) FROM gateway_entries WHERE service_id = $1 AND booked_at IS NULL
 `
@@ -399,6 +446,27 @@ func (q *Queries) DisconnectPaymentService(ctx context.Context, arg DisconnectPa
 	return err
 }
 
+const doneLostPayment = `-- name: DoneLostPayment :exec
+UPDATE lost_payments SET done_at = $1::timestamptz, movement_id = $2 WHERE service_id = $3 AND payment_id = $4
+`
+
+type DoneLostPaymentParams struct {
+	Now        time.Time
+	MovementID *uuid.UUID
+	ServiceID  uuid.UUID
+	PaymentID  string
+}
+
+func (q *Queries) DoneLostPayment(ctx context.Context, arg DoneLostPaymentParams) error {
+	_, err := q.db.Exec(ctx, doneLostPayment,
+		arg.Now,
+		arg.MovementID,
+		arg.ServiceID,
+		arg.PaymentID,
+	)
+	return err
+}
+
 const dropOldKeepLinks = `-- name: DropOldKeepLinks :execrows
 DELETE FROM keep_links WHERE expires_at < $1::timestamptz
 `
@@ -422,6 +490,49 @@ func (q *Queries) DropOldWays(ctx context.Context, before time.Time) (int64, err
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const entryIsOurs = `-- name: EntryIsOurs :exec
+UPDATE gateway_entries SET elsewhere = false WHERE service_id = $1 AND entry_id = $2
+`
+
+type EntryIsOursParams struct {
+	ServiceID uuid.UUID
+	EntryID   string
+}
+
+func (q *Queries) EntryIsOurs(ctx context.Context, arg EntryIsOursParams) error {
+	_, err := q.db.Exec(ctx, entryIsOurs, arg.ServiceID, arg.EntryID)
+	return err
+}
+
+const entryOfCharge = `-- name: EntryOfCharge :one
+SELECT service_id, entry_id, kind, currency, amount, fee, source, happened_at, payout_id, elsewhere, booked_at, movement_id FROM gateway_entries WHERE service_id = $1 AND source = $2 AND kind = 'payment'
+`
+
+type EntryOfChargeParams struct {
+	ServiceID uuid.UUID
+	ChargeID  string
+}
+
+func (q *Queries) EntryOfCharge(ctx context.Context, arg EntryOfChargeParams) (GatewayEntry, error) {
+	row := q.db.QueryRow(ctx, entryOfCharge, arg.ServiceID, arg.ChargeID)
+	var i GatewayEntry
+	err := row.Scan(
+		&i.ServiceID,
+		&i.EntryID,
+		&i.Kind,
+		&i.Currency,
+		&i.Amount,
+		&i.Fee,
+		&i.Source,
+		&i.HappenedAt,
+		&i.PayoutID,
+		&i.Elsewhere,
+		&i.BookedAt,
+		&i.MovementID,
+	)
+	return i, err
 }
 
 const finishKeepLink = `-- name: FinishKeepLink :exec
@@ -453,7 +564,7 @@ func (q *Queries) ForgotWay(ctx context.Context, arg ForgotWayParams) error {
 }
 
 const formerPaymentService = `-- name: FormerPaymentService :one
-SELECT id, seller_id, service, account_id, account_name, country, real, public_key, key_sealed, key_hint, missing, checked_at, problem, problem_since, trial_customer_id, connected_at, connected_by, disconnected_at, news_after, news_at, announced, not_shown, statement_after, statement_begun, balance, balance_at, says_us_taxes, us_states FROM payment_services WHERE seller_id = $1 AND service = $2 AND account_id = $3 AND real = $4 AND disconnected_at IS NOT NULL
+SELECT id, seller_id, service, account_id, account_name, country, real, public_key, key_sealed, key_hint, missing, checked_at, problem, problem_since, trial_customer_id, connected_at, connected_by, disconnected_at, news_after, news_at, announced, not_shown, statement_after, statement_begun, balance, balance_at, says_us_taxes, us_states, missed_since FROM payment_services WHERE seller_id = $1 AND service = $2 AND account_id = $3 AND real = $4 AND disconnected_at IS NOT NULL
 ORDER BY disconnected_at DESC LIMIT 1
 `
 
@@ -502,6 +613,7 @@ func (q *Queries) FormerPaymentService(ctx context.Context, arg FormerPaymentSer
 		&i.BalanceAt,
 		&i.SaysUsTaxes,
 		&i.UsStates,
+		&i.MissedSince,
 	)
 	return i, err
 }
@@ -659,7 +771,7 @@ func (q *Queries) GetPayer(ctx context.Context, arg GetPayerParams) (string, err
 
 const getPaymentService = `-- name: GetPaymentService :one
 
-SELECT p.id, p.seller_id, p.service, p.account_id, p.account_name, p.country, p.real, p.public_key, p.key_sealed, p.key_hint, p.missing, p.checked_at, p.problem, p.problem_since, p.trial_customer_id, p.connected_at, p.connected_by, p.disconnected_at, p.news_after, p.news_at, p.announced, p.not_shown, p.statement_after, p.statement_begun, p.balance, p.balance_at, p.says_us_taxes, p.us_states, coalesce(o.name, '')::text AS trial_customer_name FROM payment_services p
+SELECT p.id, p.seller_id, p.service, p.account_id, p.account_name, p.country, p.real, p.public_key, p.key_sealed, p.key_hint, p.missing, p.checked_at, p.problem, p.problem_since, p.trial_customer_id, p.connected_at, p.connected_by, p.disconnected_at, p.news_after, p.news_at, p.announced, p.not_shown, p.statement_after, p.statement_begun, p.balance, p.balance_at, p.says_us_taxes, p.us_states, p.missed_since, coalesce(o.name, '')::text AS trial_customer_name FROM payment_services p
 LEFT JOIN organizations o ON o.id = p.trial_customer_id
 WHERE p.seller_id = $1 AND p.disconnected_at IS NULL
 `
@@ -704,6 +816,7 @@ func (q *Queries) GetPaymentService(ctx context.Context, sellerID uuid.UUID) (Ge
 		&i.PaymentService.BalanceAt,
 		&i.PaymentService.SaysUsTaxes,
 		&i.PaymentService.UsStates,
+		&i.PaymentService.MissedSince,
 		&i.TrialCustomerName,
 	)
 	return i, err
@@ -907,6 +1020,41 @@ func (q *Queries) InsertKeepLink(ctx context.Context, arg InsertKeepLinkParams) 
 	return token, err
 }
 
+const insertLostPayment = `-- name: InsertLostPayment :execrows
+INSERT INTO lost_payments (service_id, payment_id, charge_id, currency, amount, number, customer_id, paid_at, found_at)
+VALUES ($1, $2, $3, $4, $5, $6, (SELECT o.id FROM organizations o WHERE o.id = $7::uuid), $8, $9) ON CONFLICT DO NOTHING
+`
+
+type InsertLostPaymentParams struct {
+	ServiceID  uuid.UUID
+	PaymentID  string
+	ChargeID   string
+	Currency   string
+	Amount     int64
+	Number     string
+	CustomerID uuid.UUID
+	PaidAt     time.Time
+	Now        time.Time
+}
+
+func (q *Queries) InsertLostPayment(ctx context.Context, arg InsertLostPaymentParams) (int64, error) {
+	result, err := q.db.Exec(ctx, insertLostPayment,
+		arg.ServiceID,
+		arg.PaymentID,
+		arg.ChargeID,
+		arg.Currency,
+		arg.Amount,
+		arg.Number,
+		arg.CustomerID,
+		arg.PaidAt,
+		arg.Now,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const insertPayLink = `-- name: InsertPayLink :exec
 INSERT INTO pay_links (invoice_id) VALUES ($1) ON CONFLICT DO NOTHING
 `
@@ -932,8 +1080,10 @@ func (q *Queries) InsertPayer(ctx context.Context, arg InsertPayerParams) error 
 }
 
 const insertPaymentService = `-- name: InsertPaymentService :exec
-INSERT INTO payment_services (id, seller_id, service, account_id, account_name, country, real, public_key, key_sealed, key_hint, missing, checked_at, connected_at, connected_by)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $12, $13)
+INSERT INTO payment_services (id, seller_id, service, account_id, account_name, country, real, public_key, key_sealed, key_hint, missing, checked_at, connected_at, connected_by, missed_since)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $12, $13,
+    -- It may have been connected after the copy from which Innkeeper was put back.
+    (SELECT b.copied_at FROM billing_settings b WHERE b.seller_id = $2))
 `
 
 type InsertPaymentServiceParams struct {
@@ -1305,6 +1455,48 @@ func (q *Queries) ListDisputes(ctx context.Context) ([]ListDisputesRow, error) {
 	return items, nil
 }
 
+const listLostPayments = `-- name: ListLostPayments :many
+SELECT l.service_id, l.payment_id, l.charge_id, l.currency, l.amount, l.number, l.customer_id, l.paid_at, l.found_at, l.movement_id, l.done_at, coalesce(o.name, '')::text AS customer_name FROM lost_payments l LEFT JOIN organizations o ON o.id = l.customer_id WHERE l.done_at IS NULL ORDER BY l.paid_at LIMIT 200
+`
+
+type ListLostPaymentsRow struct {
+	LostPayment  LostPayment
+	CustomerName string
+}
+
+func (q *Queries) ListLostPayments(ctx context.Context) ([]ListLostPaymentsRow, error) {
+	rows, err := q.db.Query(ctx, listLostPayments)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListLostPaymentsRow{}
+	for rows.Next() {
+		var i ListLostPaymentsRow
+		if err := rows.Scan(
+			&i.LostPayment.ServiceID,
+			&i.LostPayment.PaymentID,
+			&i.LostPayment.ChargeID,
+			&i.LostPayment.Currency,
+			&i.LostPayment.Amount,
+			&i.LostPayment.Number,
+			&i.LostPayment.CustomerID,
+			&i.LostPayment.PaidAt,
+			&i.LostPayment.FoundAt,
+			&i.LostPayment.MovementID,
+			&i.LostPayment.DoneAt,
+			&i.CustomerName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listPayouts = `-- name: ListPayouts :many
 SELECT p.service_id, p.payout_id, p.currency, p.amount, p.arrives_on, p.failed, p.parts_read, p.fits, p.created_at, EXISTS (SELECT 1 FROM bank_entries b WHERE b.payout_service = p.service_id AND b.payout_id = p.payout_id)::boolean AS in_bank,
     coalesce(sum(e.amount) FILTER (WHERE e.kind IN ('payment', 'payment_failed') AND NOT e.elsewhere), 0)::bigint AS payments,
@@ -1492,6 +1684,34 @@ func (q *Queries) LockKeepLink(ctx context.Context, token string) (KeepLink, err
 	return i, err
 }
 
+const lockLostPayment = `-- name: LockLostPayment :one
+SELECT service_id, payment_id, charge_id, currency, amount, number, customer_id, paid_at, found_at, movement_id, done_at FROM lost_payments WHERE service_id = $1 AND payment_id = $2 FOR UPDATE
+`
+
+type LockLostPaymentParams struct {
+	ServiceID uuid.UUID
+	PaymentID string
+}
+
+func (q *Queries) LockLostPayment(ctx context.Context, arg LockLostPaymentParams) (LostPayment, error) {
+	row := q.db.QueryRow(ctx, lockLostPayment, arg.ServiceID, arg.PaymentID)
+	var i LostPayment
+	err := row.Scan(
+		&i.ServiceID,
+		&i.PaymentID,
+		&i.ChargeID,
+		&i.Currency,
+		&i.Amount,
+		&i.Number,
+		&i.CustomerID,
+		&i.PaidAt,
+		&i.FoundAt,
+		&i.MovementID,
+		&i.DoneAt,
+	)
+	return i, err
+}
+
 const lockRefund = `-- name: LockRefund :one
 SELECT id, service_id, attempt_id, currency, amount, refund_id, state, problem, movement_id, created_at, created_by FROM gateway_refunds WHERE id = $1 FOR UPDATE
 `
@@ -1511,6 +1731,34 @@ func (q *Queries) LockRefund(ctx context.Context, id uuid.UUID) (GatewayRefund, 
 		&i.MovementID,
 		&i.CreatedAt,
 		&i.CreatedBy,
+	)
+	return i, err
+}
+
+const lostPaymentOfCharge = `-- name: LostPaymentOfCharge :one
+SELECT service_id, payment_id, charge_id, currency, amount, number, customer_id, paid_at, found_at, movement_id, done_at FROM lost_payments WHERE service_id = $1 AND charge_id = $2
+`
+
+type LostPaymentOfChargeParams struct {
+	ServiceID uuid.UUID
+	ChargeID  string
+}
+
+func (q *Queries) LostPaymentOfCharge(ctx context.Context, arg LostPaymentOfChargeParams) (LostPayment, error) {
+	row := q.db.QueryRow(ctx, lostPaymentOfCharge, arg.ServiceID, arg.ChargeID)
+	var i LostPayment
+	err := row.Scan(
+		&i.ServiceID,
+		&i.PaymentID,
+		&i.ChargeID,
+		&i.Currency,
+		&i.Amount,
+		&i.Number,
+		&i.CustomerID,
+		&i.PaidAt,
+		&i.FoundAt,
+		&i.MovementID,
+		&i.DoneAt,
 	)
 	return i, err
 }
@@ -1752,7 +2000,7 @@ func (q *Queries) PayersToForget(ctx context.Context, serviceID uuid.UUID) ([]st
 }
 
 const paymentServiceOf = `-- name: PaymentServiceOf :one
-SELECT id, seller_id, service, account_id, account_name, country, real, public_key, key_sealed, key_hint, missing, checked_at, problem, problem_since, trial_customer_id, connected_at, connected_by, disconnected_at, news_after, news_at, announced, not_shown, statement_after, statement_begun, balance, balance_at, says_us_taxes, us_states FROM payment_services WHERE id = $1
+SELECT id, seller_id, service, account_id, account_name, country, real, public_key, key_sealed, key_hint, missing, checked_at, problem, problem_since, trial_customer_id, connected_at, connected_by, disconnected_at, news_after, news_at, announced, not_shown, statement_after, statement_begun, balance, balance_at, says_us_taxes, us_states, missed_since FROM payment_services WHERE id = $1
 `
 
 // One of a payment, also if it is not connected any more.
@@ -1788,6 +2036,7 @@ func (q *Queries) PaymentServiceOf(ctx context.Context, id uuid.UUID) (PaymentSe
 		&i.BalanceAt,
 		&i.SaysUsTaxes,
 		&i.UsStates,
+		&i.MissedSince,
 	)
 	return i, err
 }

@@ -72,7 +72,7 @@ func gatewayMessage(r db.GetPaymentServiceRow) *billingv1.Gateway {
 	p := r.PaymentService
 	out := &billingv1.Gateway{
 		Service: p.Service, AccountId: p.AccountID, AccountName: p.AccountName, Real: p.Real, PublicKey: p.PublicKey, KeyHint: p.KeyHint,
-		ConnectedAt: timestamppb.New(p.ConnectedAt), CheckedAt: timestamppb.New(p.CheckedAt), Missing: p.Missing, Problem: p.Problem, TrialCustomerName: r.TrialCustomerName, NotShown: p.NotShown, SaysUsTaxes: p.SaysUsTaxes, UsStates: p.UsStates,
+		ConnectedAt: timestamppb.New(p.ConnectedAt), CheckedAt: timestamppb.New(p.CheckedAt), Missing: p.Missing, Problem: p.Problem, TrialCustomerName: r.TrialCustomerName, NotShown: p.NotShown, CatchingUp: p.MissedSince != nil, SaysUsTaxes: p.SaysUsTaxes, UsStates: p.UsStates,
 	}
 	if p.ProblemSince != nil {
 		out.ProblemSince = timestamppb.New(*p.ProblemSince)
@@ -89,6 +89,11 @@ func (s *Service) ReadGateway(ctx context.Context, _ *billingv1.ReadGatewayReque
 	for _, r := range stripe.Rights() {
 		out.Rights = append(out.Rights, &billingv1.GatewayRight{Name: r.Name, Write: r.Write, Why: r.Why, Optional: r.Optional})
 	}
+	lost, err := s.store.Queries().ListLostPayments(ctx)
+	if err != nil {
+		return nil, s.fail(ctx, "list the payments for bills that are gone", err)
+	}
+	out.Lost = lostMessages(lost)
 	missing, err := s.store.Queries().ListTaxReportProblems(ctx)
 	if err != nil {
 		return nil, s.fail(ctx, "list what is missing in the tax reports", err)
@@ -468,7 +473,7 @@ func (s *Service) endAll(ctx context.Context) error {
 }
 
 // usable says whether customers can pay with a service: its key is good, and has all rights
-// that paying needs.
+// that paying needs, and Innkeeper knows what was paid already.
 func usable(p db.PaymentService) bool {
-	return p.KeySealed != nil && p.Problem == "" && !slices.ContainsFunc(stripe.Rights(), func(r pay.Right) bool { return !r.Optional && slices.Contains(p.Missing, r.Name) })
+	return p.KeySealed != nil && p.Problem == "" && p.MissedSince == nil && !slices.ContainsFunc(stripe.Rights(), func(r pay.Right) bool { return !r.Optional && slices.Contains(p.Missing, r.Name) })
 }

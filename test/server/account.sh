@@ -233,6 +233,9 @@ page-cache | page-cache-off)
 files-break | files-mended | files-back | files-clean)
 	exec bash "$(dirname "$0")/harmful-files.sh" "$@"
 	;;
+pay-kept)
+	exec bash "$(dirname "$0")/pay.sh" "$@"
+	;;
 assistant-plant | assistant-kept)
 	exec bash "$(dirname "$0")/assistant.sh" "$@"
 	;;

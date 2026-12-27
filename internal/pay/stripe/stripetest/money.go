@@ -285,6 +285,19 @@ func (s *Server) Elsewhere(n int64) {
 	s.moves("charge", s.id("ch"), n, feeOf(n), "eur", true)
 }
 
+// Foreign is a payment that the host's other shop made with the same account. It returns its name.
+func (s *Server) Foreign(n int64) string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	now := s.now().Unix()
+	i := &intent{ID: s.id("pi"), Object: "payment_intent", Amount: n, Received: n, Currency: "eur", Real: true, Status: "succeeded", Meta: map[string]string{"order": "17"}, Created: now}
+	i.Charge = &charge{ID: s.id("ch"), Object: "charge", Amount: n, Created: now, Paid: true, Status: "succeeded", Intent: i.ID}
+	s.intents[i.ID] = i
+	s.moves("charge", i.Charge.ID, n, feeOf(n), "eur", true)
+	s.happened("payment_intent.succeeded", i)
+	return i.ID
+}
+
 // Charge is a fee of Stripe's own, such as for a month.
 func (s *Server) Charge(n int64) {
 	s.mu.Lock()

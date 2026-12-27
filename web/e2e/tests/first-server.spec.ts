@@ -41,6 +41,14 @@ const backupDirectory = "/var/backups/innkeeper";
 let backedUp = false;
 /** Whether bills come by themselves here. */
 let billing = false;
+/** The made-up payment service that server.sh starts (test/stripe). */
+const payments = {
+  at: "http://127.0.0.1:12111",
+  publicKey: "pk_live_madeupmadeupmadeup1",
+  key: "rk_live_madeupmadeupmadeup1",
+  card: "4242 4242 4242 4242",
+  connected: false,
+};
 /** What hostile things the project planted before its backup: thief.sh's arguments. */
 let planted: string[] = [];
 // The recovery kit, as the owner downloaded it.
@@ -1736,6 +1744,104 @@ test("sells a customer hosting, at a price that stays theirs, on the host's term
   await page.getByRole("button", { name: "Stop selling…" }).click();
   await page.getByRole("button", { name: "Stop selling", exact: true }).click();
   await expect(page.getByText(/^There are bills, which the law wants to be kept/)).toBeVisible();
+});
+
+/** Makes a customer with a bill, and returns where they are and the link for paying it. */
+async function billFor(name: string, price: string) {
+  await page.goto("/console/customers");
+  await page.getByLabel("Name", { exact: true }).fill(name);
+  await page.getByLabel("Owner's email address").fill("carla@cards.example");
+  const made = page.getByRole("link", { name, exact: true });
+  await confirmed(page, () => page.getByRole("button", { name: "Add customer" }).click(), made);
+  await made.click();
+  await page.getByRole("button", { name: "Enter billing details…" }).click();
+  const details = page.getByRole("form", { name: "Billing details" });
+  await details.getByLabel("Name").fill("Carla Example");
+  await details.getByLabel("Street and number").fill("Kartenweg 4");
+  await details.getByLabel("Postcode").fill("50667");
+  await details.getByLabel("City").fill("Köln");
+  await details.getByLabel("Country").selectOption("DE");
+  await details.getByRole("button", { name: "Save billing details" }).click();
+  await expect(page.getByText("Kartenweg 4")).toBeVisible();
+  const customer = page.url();
+  await page.getByRole("button", { name: "New bill…" }).click();
+  const draft = page.getByRole("form", { name: "New bill" });
+  await draft.getByLabel("What it is for").fill("A small thing");
+  await draft.getByLabel("Price of one in EUR").fill(price);
+  await draft.getByRole("button", { name: "Save the draft" }).click();
+  await page.getByRole("button", { name: "Issue it…" }).click();
+  await page.getByRole("button", { name: "Issue it", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1, name: /^Bill INV-/ })).toBeVisible();
+  const link = await page.getByLabel("Link for paying", { exact: true }).inputValue();
+  return { customer, bill: page.url(), link };
+}
+
+/** Pays a bill as somebody does who has the link, and no account here. */
+async function payByCard(link: string) {
+  const context = await page.context().browser()?.newContext();
+  const stranger = await context?.newPage();
+  if (!context || !stranger) throw new Error("there is no browser for a stranger");
+  await stranger.goto(link);
+  const field = stranger.frameLocator('iframe[title="Secure payment input frame"]');
+  await field.getByRole("textbox").fill(payments.card);
+  await stranger.getByRole("button", { name: /^Pay / }).click();
+  await expect(stranger.getByRole("heading", { name: "Thank you" })).toBeVisible();
+  await context.close();
+}
+
+test("has a customer pay by card, and gives the money back", async () => {
+  const there = await page.request.get(`${payments.at}/v1/account`).catch(() => undefined);
+  test.skip(there?.status() !== 401, "there is no made-up payment service");
+  test.setTimeout(4 * 60_000);
+  await page.goto("/console/sales/ways-to-pay");
+  await page.getByRole("button", { name: "Connect Stripe…" }).click();
+  const keys = page.getByRole("form", { name: "Connect Stripe" });
+  await keys.getByLabel("Publishable key").fill(payments.publicKey);
+  await keys.getByLabel("Restricted key").fill(payments.key);
+  await confirmed(
+    page,
+    () => keys.getByRole("button", { name: "Connect", exact: true }).click(),
+    page.getByText("Ada Hosting (acct_1MadeUpHost0001)"),
+  );
+  payments.connected = true;
+
+  const name = "Carlas Cards";
+  const { customer, bill, link } = await billFor(name, "50");
+  await payByCard(link);
+  systemCheck("pay-kept", account, uid, payments.key, payments.card.slice(-4));
+  await page.goto(bill);
+  const heading = page.getByRole("heading", { level: 1, name: /^Bill INV-/ });
+  await expect(heading).toContainText("Settled");
+  await expect(page.getByText(/Visa 4242/)).toBeVisible();
+
+  // It is taken back, and the money goes to the card again.
+  await page.getByRole("button", { name: "Take it back…" }).click();
+  await page.getByLabel("Why").fill("It never came");
+  await page.getByRole("button", { name: "Write the credit note" }).click();
+  await expect(page.getByText(/all of it was taken back/)).toBeVisible();
+  await page.goto(customer);
+  await expect(page.getByText("They have €50.00 of credit.")).toBeVisible();
+  await page.getByRole("button", { name: "Pay credit out…" }).click();
+  await expect(page.getByLabel("Where the money goes")).toContainText(
+    "Back to their Visa card ending in 4242",
+  );
+  await page.getByRole("button", { name: "Give it back" }).click();
+  await expect(page.getByText("They owe nothing.")).toBeVisible();
+  await expect(page.getByText(/of credit/)).toHaveCount(0);
+
+  // What Stripe has and what the books say is the same, to the cent.
+  await page.goto("/console/sales/ways-to-pay");
+  await page.getByRole("button", { name: "Ask Stripe now" }).click();
+  await expect(page.getByText("-€1.00", { exact: true })).toBeVisible(); // its fee
+  await expect(page.getByText("Your books have another sum")).toHaveCount(0);
+
+  await page.goto(customer);
+  await page.getByRole("button", { name: "Remove customer" }).click();
+  await confirmed(
+    page,
+    () => page.getByRole("button", { name: `Remove ${name}` }).click(),
+    page.getByRole("heading", { name: "Customers", level: 1 }),
+  );
 });
 
 test("closes what a guest has open once they are removed", async ({ browser }) => {
@@ -4311,6 +4417,7 @@ test("rebuilds the lost server from its backups, with the recovery kit", async (
   // Innkeeper's own backup must have. The first gets one more afterwards,
   // which Innkeeper does not know of when it comes back.
   await backUp(victim.account);
+  const late = payments.connected ? await billFor("Late Payers", "20") : undefined;
   await page.goto("/console/settings");
   const start = card("Innkeeper itself").getByRole("button", { name: "Back Innkeeper up now" });
   await expect(start).toBeEnabled({ timeout: 2 * 60_000 }); // it may do so by itself just now
@@ -4319,6 +4426,8 @@ test("rebuilds the lost server from its backups, with the recovery kit", async (
   await expect(start).toBeEnabled({ timeout: 2 * 60_000 });
   systemCheck("whole-before", account, uid, box.name, ...domains);
   await backUp(account);
+  // The backup does not know that this bill was paid.
+  if (late) await payByCard(late.link);
 
   systemCheckFor(10, "server-lost", account, uid);
   systemCheckFor(25, "server-back", account, uid, appPort);
@@ -4336,6 +4445,14 @@ test("rebuilds the lost server from its backups, with the recovery kit", async (
     await page.goto("/console/sales/renewals");
     await expect(page.getByText(/does not know the bills since/)).toBeVisible();
     await expect(page.getByRole("button", { name: "Turn them on" })).toBeVisible();
+  }
+  if (late) {
+    // It asked Stripe what was paid since, before anybody could pay a second time.
+    await expect(async () => {
+      await page.goto(late.bill);
+      const heading = page.getByRole("heading", { level: 1, name: /^Bill INV-/ });
+      await expect(heading).toContainText("Settled", { timeout: 2_000 });
+    }).toPass({ timeout: 3 * 60_000 });
   }
   systemCheck("whole-after", account, uid, box.name, ...domains);
   if (mail.password) systemCheck("post-whole", ...mailbox());

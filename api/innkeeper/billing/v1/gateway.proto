@@ -48,6 +48,10 @@ service GatewayService {
   rpc SetUsTaxes(SetUsTaxesRequest) returns (SetUsTaxesResponse) {
     option (innkeeper.options.v1.permission) = "sales.manage";
   }
+  // PlaceLostPayment says whose a payment is, whose bill is gone, or that it is nobody's here.
+  rpc PlaceLostPayment(PlaceLostPaymentRequest) returns (PlaceLostPaymentResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+  }
   // DisconnectGateway forgets the key. What was paid stays in the books, and nobody can pay
   // with it any more.
   rpc DisconnectGateway(DisconnectGatewayRequest) returns (DisconnectGatewayResponse) {
@@ -86,6 +90,9 @@ message Gateway {
   // states, such as "TX".
   bool says_us_taxes = 15;
   repeated string us_states = 16;
+  // Innkeeper was put back from a backup, and asks what was paid since. Until it knows, nobody
+  // can pay through the service.
+  bool catching_up = 17;
 }
 
 message ReadGatewayResponse {
@@ -97,6 +104,20 @@ message ReadGatewayResponse {
   repeated OddPayment odd = 3;
   // Bills and credit notes that are missing in the service's tax reports.
   repeated MissingReport missing_reports = 4;
+  // Payments for bills that are gone, as they were written after the backup from which
+  // Innkeeper was put back.
+  repeated LostPayment lost = 5;
+}
+
+// LostPayment is one for a bill that is gone.
+message LostPayment {
+  string payment_id = 1;
+  string invoice_number = 2;
+  innkeeper.sales.v1.Money amount = 3;
+  google.protobuf.Timestamp paid_at = 4;
+  // Whose it was. Empty if that customer is gone, too.
+  string customer_id = 5;
+  string customer_name = 6;
 }
 
 // MissingReport is a bill or a credit note that the service does not take for its tax reports.
@@ -238,6 +259,17 @@ message SetUsTaxesRequest {
 }
 
 message SetUsTaxesResponse {}
+
+message PlaceLostPaymentRequest {
+  // The service's name for it.
+  string payment_id = 1;
+  // Empty for nobody: then it is off the list, and in no account.
+  string customer_id = 2 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  // Empty for the bills that are due first.
+  string invoice_id = 3 [(innkeeper.options.v1.names) = NAMES_STAFF];
+}
+
+message PlaceLostPaymentResponse {}
 
 message DisconnectGatewayRequest {}
 

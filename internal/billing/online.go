@@ -632,7 +632,11 @@ const (
 
 // Watch asks the payment service what happened, until ctx ends.
 func (s *Service) Watch(ctx context.Context) {
-	for wait := calm; ; wait = askEvery {
+	first := calm
+	if r, err := gateway(ctx, s.store.Queries()); err == nil && r.PaymentService.MissedSince != nil {
+		first = time.Second // until it has asked, nobody can pay
+	}
+	for wait := first; ; wait = askEvery {
 		select {
 		case <-ctx.Done():
 			return
@@ -670,6 +674,9 @@ func (s *Service) ask(ctx context.Context, atOnce bool) error {
 	if err != nil {
 		return err
 	}
+	if err := s.catchUp(ctx, service, p); err != nil {
+		return err
+	}
 	before := s.now().Add(-unasked)
 	news, next, err := service.News(ctx, p.NewsAfter)
 	if errors.Is(err, pay.ErrGone) {
@@ -694,11 +701,17 @@ func (s *Service) ask(ctx context.Context, atOnce bool) error {
 			continue // a payout is on the statement
 		}
 		a, err := q.AttemptOfPayment(ctx, db.AttemptOfPaymentParams{ServiceID: p.ID, PaymentID: n.ID})
-		if store.IsNotFound(err) {
-			continue // the host uses the account for something else, too
-		}
-		if err == nil {
+		switch {
+		case err == nil:
 			err = s.look(ctx, a)
+		case store.IsNotFound(err) && n.Ours:
+			// This database was put back from an older copy, or there is another one.
+			var payment pay.Payment
+			if payment, err = service.Look(ctx, n.ID); err == nil {
+				err = s.adopt(ctx, p, payment)
+			}
+		case store.IsNotFound(err):
+			continue // the host uses the account for something else, too
 		}
 		if err != nil {
 			failed = append(failed, err)

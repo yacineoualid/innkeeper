@@ -29,6 +29,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/agent/backup"
 	"github.com/yacineoualid/innkeeper/internal/agent/runtimes"
 	"github.com/yacineoualid/innkeeper/internal/backups"
+	"github.com/yacineoualid/innkeeper/internal/billing"
 	"github.com/yacineoualid/innkeeper/internal/ownbackup"
 	"github.com/yacineoualid/innkeeper/internal/rebuild"
 	"github.com/yacineoualid/innkeeper/internal/secrets"
@@ -506,7 +507,13 @@ func holdBilling(ctx context.Context, o options) (bool, error) {
 	if store.IsUnknownToSchema(err) {
 		return false, nil // it is from before there were bills
 	}
-	return n > 0, err
+	if err != nil {
+		return false, err
+	}
+	if err := billing.Missed(ctx, st.Queries(), info.ModTime()); err != nil && !store.IsUnknownToSchema(err) {
+		return false, err
+	}
+	return n > 0, nil
 }
 
 // noneConnected returns an error while a control plane uses the database. One

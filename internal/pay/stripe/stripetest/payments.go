@@ -28,6 +28,7 @@ type intent struct {
 	NextAction map[string]any    `json:"next_action"`
 	Customer   string            `json:"customer,omitempty"`
 	Future     string            `json:"setup_future_usage,omitempty"`
+	Created    int64             `json:"created"`
 }
 
 // method is a way to pay.
@@ -98,6 +99,7 @@ func (s *Server) payments() {
 	s.intents, s.methods = map[string]*intent{}, map[string]*method{}
 	s.handle("POST /v1/payment_intents", "payment_intent_write", false, s.makeIntent)
 	s.handle("POST /v1/payment_intents/{id}", "payment_intent_write", false, s.changeIntent)
+	s.handle("GET /v1/payment_intents", "payment_intent_read", false, s.listIntents)
 	s.handle("GET /v1/payment_intents/{id}", "payment_intent_read", true, func(r *request) (any, error) {
 		r.list("expand[]")
 		i, err := s.intentOf(r)
@@ -127,7 +129,7 @@ func (s *Server) makeIntent(r *request) (any, error) {
 	}
 	i := &intent{
 		ID: s.id("pi"), Object: "payment_intent", Amount: n, Currency: currency, Real: r.real, Status: "requires_payment_method", Meta: r.metadata(),
-		Text: r.str("description"), Suffix: r.str("statement_descriptor_suffix"),
+		Text: r.str("description"), Suffix: r.str("statement_descriptor_suffix"), Created: s.now().Unix(),
 	}
 	if err := s.whose(r, i); err != nil {
 		return nil, err
@@ -206,6 +208,40 @@ func (s *Server) show(i *intent, r *request) any {
 		}
 	}
 	return out
+}
+
+// listIntents lists them, the newest first. It counts by their names, which go up.
+func (s *Server) listIntents(r *request) (any, error) {
+	limit, err := r.number("limit")
+	if err != nil {
+		return nil, err
+	}
+	from, err := r.number("created[gte]")
+	if err != nil {
+		return nil, err
+	}
+	after, expand := r.str("starting_after"), r.list("expand[]")
+	var all []*intent
+	for _, i := range s.intents {
+		if i.Created >= from && i.Real == r.real && (after == "" || i.ID < after) {
+			all = append(all, i)
+		}
+	}
+	slices.SortFunc(all, func(a, b *intent) int { return strings.Compare(b.ID, a.ID) })
+	more := int64(len(all)) > limit
+	if more {
+		all = all[:limit]
+	}
+	// The parts of each are asked for as those of a list.
+	r.params["expand[]"] = nil
+	for _, e := range expand {
+		r.params["expand[]"] = append(r.params["expand[]"], strings.TrimPrefix(e, "data."))
+	}
+	data := make([]any, len(all))
+	for n, i := range all {
+		data[n] = s.show(i, r)
+	}
+	return map[string]any{"object": "list", "data": data, "has_more": more}, nil
 }
 
 func (s *Server) cancelIntent(r *request) (any, error) {
@@ -339,7 +375,10 @@ func (s *Server) declined(i *intent, m *method, code, advice string) error {
 	return p
 }
 
-func (s *Server) happened(kind string, i *intent) { s.tell(kind, i.ID) }
+func (s *Server) happened(kind string, i *intent) {
+	s.tell(kind, i.ID)
+	s.events[len(s.events)-1].Data["object"] = map[string]any{"id": i.ID, "object": "payment_intent", "metadata": i.Meta}
+}
 
 // tell adds something to what Stripe says happened.
 func (s *Server) tell(kind, id string) {

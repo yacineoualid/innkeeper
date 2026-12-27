@@ -40,7 +40,8 @@ export function RenewalsPage({ canManage }: { canManage: boolean }) {
           It is as it was on {formatDate(data.restoredFrom)}, and does not know the bills since. So
           it turned automatic billing off. Before you turn it on: look up the last bill that you
           sent, and enter the number after it in the settings of bills. Then say below until when
-          those customers are billed.
+          those customers are billed. What was paid through Stripe since, Innkeeper asks for by
+          itself.
         </Notice>
       )}
       <Cancellations canManage={canManage} onChange={changed} />

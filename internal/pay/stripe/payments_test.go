@@ -4,6 +4,7 @@ package stripe
 
 import (
 	"errors"
+	"fmt"
 	"slices"
 	"testing"
 	"time"
@@ -120,7 +121,7 @@ func TestNews(t *testing.T) {
 	}
 	paid := func(ids []string) (out []pay.News) {
 		for _, id := range ids {
-			out = append(out, pay.News{About: pay.AboutPayment, ID: id})
+			out = append(out, pay.News{About: pay.AboutPayment, ID: id, Ours: true})
 		}
 		return out
 	}
@@ -139,6 +140,29 @@ func TestNews(t *testing.T) {
 	}
 	if again, same, err := c.News(t.Context(), next); err != nil || len(again) != 0 || same != next {
 		t.Errorf("told twice: %v, %v", again, err)
+	}
+	// The host's other shop has the same account.
+	foreign := s.Foreign(1000)
+	if news, next, err = c.News(t.Context(), next); err != nil || !slices.Equal(news, []pay.News{{About: pay.AboutPayment, ID: foreign}}) {
+		t.Errorf("a payment that is not ours: %v, %v", news, err)
+	}
+	// All that was paid since a day, in three pages, and nothing of the other shop.
+	var since []string
+	if err := c.Since(t.Context(), now, func(p pay.Payment) error {
+		since = append(since, p.ID)
+		if p.State != pay.Paid || p.Ref.Attempt == uuid.Nil || p.Money == "" || p.Way == nil || p.Number == "" || p.At.IsZero() {
+			t.Errorf("what is known of it: %+v", p)
+		}
+		return nil
+	}); err != nil {
+		t.Error(err)
+	}
+	slices.Reverse(since)
+	if !slices.Equal(since, made) {
+		t.Errorf("%d payments since then, and %d were made", len(since), len(made))
+	}
+	if err := c.Since(t.Context(), now.Add(time.Hour), func(p pay.Payment) error { return fmt.Errorf("%s is older", p.ID) }); err != nil {
+		t.Error(err)
 	}
 	// The second page did not come. What was read is told, and the rest the next time.
 	s.Fail(stripetest.Fault{Call: "GET /v1/events", Status: 400})

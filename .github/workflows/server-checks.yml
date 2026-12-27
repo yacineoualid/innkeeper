@@ -115,7 +115,7 @@ jobs:
           CGO_ENABLED: "0"
         run: |
           mkdir -p dist/tools
-          go build -trimpath -o dist/tools/ ./spikes/static-files/goserve ./spikes/isolation/iktest
+          go build -trimpath -o dist/tools/ ./spikes/static-files/goserve ./spikes/isolation/iktest ./test/stripe
           go test -c -trimpath -o dist/tools/agent.test ./internal/agent
           go test -c -trimpath -o dist/tools/quota.test ./internal/agent/quota
           # Pebble, Let's Encrypt's test CA, for the edge's ACME check, with
@@ -210,6 +210,8 @@ jobs:
           echo "IK_SETUP_URL=$link" >> "$GITHUB_ENV"
           test/server/vm.sh tunnel 8443
           test/server/vm.sh tunnel 9443 443
+          # The fields for a card come from the made-up payment service.
+          test/server/vm.sh tunnel 12111
       - name: Point the browser test's site here and the edge at Pebble
         if: steps.kvm.outputs.available == 'true'
         run: test/server/vm.sh ssh /root/ik/test/server/server.sh pebble /root/ik/dist/tools

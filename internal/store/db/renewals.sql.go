@@ -271,6 +271,31 @@ func (q *Queries) LivingSubscriptions(ctx context.Context, customerID *uuid.UUID
 	return items, nil
 }
 
+const missedPayments = `-- name: MissedPayments :exec
+UPDATE payment_services SET missed_since = $1::timestamptz
+`
+
+// Nobody knows what was paid through payment services since a backup.
+func (q *Queries) MissedPayments(ctx context.Context, copiedAt time.Time) error {
+	_, err := q.db.Exec(ctx, missedPayments, copiedAt)
+	return err
+}
+
+const noteCopy = `-- name: NoteCopy :exec
+INSERT INTO billing_settings (seller_id, due_days, footer, updated_at, copied_at) SELECT id, $1::integer, '', $2::timestamptz, $2::timestamptz FROM sellers
+ON CONFLICT (seller_id) DO UPDATE SET copied_at = $2::timestamptz
+`
+
+type NoteCopyParams struct {
+	DueDays  int32
+	CopiedAt time.Time
+}
+
+func (q *Queries) NoteCopy(ctx context.Context, arg NoteCopyParams) error {
+	_, err := q.db.Exec(ctx, noteCopy, arg.DueDays, arg.CopiedAt)
+	return err
+}
+
 const saveAutomaticBilling = `-- name: SaveAutomaticBilling :exec
 
 INSERT INTO billing_settings (seller_id, due_days, footer, automatic, lead_days, updated_at) VALUES ($1, $2, '', $3, $4, $5)
