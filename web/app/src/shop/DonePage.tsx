@@ -338,6 +338,7 @@ function Site({ site: s, language }: { site: OrderedSite; language: Language }) 
             ))}
           </ul>
           <p>{w.domainThen(wordPress)}</p>
+          {s.records[0]?.type === "TXT" && <p>{w.domainProof}</p>}
         </div>
       )}
     </section>

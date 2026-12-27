@@ -7,7 +7,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net/netip"
 	"slices"
 	"strconv"
 	"strings"
@@ -81,17 +80,31 @@ func (s *Service) CheckDomain(name string) (string, error) {
 	return d, nil
 }
 
-// LeadsHere reports whether a domain leads to this installation now.
-func (s *Service) LeadsHere(ctx context.Context, domain string) (bool, error) {
-	addresses, err := publicAddresses(ctx, s.store.Queries())
+// LeadsHere reports whether a site can be at a domain now: it leads to this installation, and
+// nobody has to show that it is the customer's (ADR-0052, decision 17).
+func (s *Service) LeadsHere(ctx context.Context, customer uuid.UUID, domain string) (bool, error) {
+	domains, err := newDomains(domain, true, true)
 	if err != nil {
+		return false, nil //nolint:nilerr // the site comes without it, and says why
+	}
+	if err := s.claimFor(ctx, customer, uuid.Nil, domainForSite, namesOf(domains)...); err != nil {
 		return false, err
 	}
-	want := make(map[netip.Addr]bool, len(addresses))
-	for _, a := range addresses {
-		want[a] = true
+	if proof, err := s.DomainProof(ctx, s.store.Queries(), customer, domain); err != nil || proof != nil {
+		return false, err
 	}
-	return siteHandler{s}.checkDomain(ctx, domain, want).GetPointsHere(), nil
+	lead, err := s.sitesLead(ctx, []string{domain})
+	return err == nil && lead.any && lead.all, nil //nolint:nilerr // who cannot say it says no
+}
+
+// DomainProof is what a customer has to put into the DNS of a domain before something is served
+// under it. Nil for nothing.
+func (s *Service) DomainProof(ctx context.Context, q *db.Queries, customer uuid.UUID, domain string) (*hostingv1.DomainProof, error) {
+	waits, err := waiting(ctx, q, &customer)
+	if err != nil {
+		return nil, err
+	}
+	return waits.proof(domain), nil
 }
 
 // MakeOrdered makes the project and the site for an order. It is in the caller's transaction, so
@@ -156,7 +169,7 @@ func (s *Service) orderedDomains(ctx context.Context, q *db.Queries, a db.Hostin
 	names := make([]string, len(domains))
 	for i, d := range domains {
 		names[i] = d.name
-		if err := (siteHandler{s}).freeDomain(ctx, q, a, d.name, false); isRefusal(err) {
+		if _, err := (siteHandler{s}).freeDomain(ctx, q, a, d.name, false); isRefusal(err) {
 			return nil, refusalText(err), nil
 		} else if err != nil {
 			return nil, "", err
@@ -191,7 +204,7 @@ func (s *Service) AddOrderedDomain(ctx context.Context, tx pgx.Tx, q *db.Queries
 	if err != nil || leftOut != "" {
 		return leftOut, err
 	}
-	if err := (siteHandler{s}).insertDomains(ctx, q, a, id, domains, false, now); isRefusal(err) {
+	if err := (siteHandler{s}).insertDomains(ctx, tx, q, a, id, domains, false, now); isRefusal(err) {
 		return refusalText(err), nil
 	} else if err != nil {
 		return "", err

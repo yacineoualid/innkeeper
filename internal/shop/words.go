@@ -49,7 +49,7 @@ type letters struct {
 	reviewSubject, review, reviewThen                                           string
 	refusedSubject, refused, refusedAsk, moneyBack, cancelledSubject, cancelled string
 	// The site is there: at which address, and what a domain still needs.
-	readySubject, ready, readyWordPress, domain, domainWait, domainMove, domainNot, panel string
+	readySubject, ready, readyWordPress, domain, domainWait, domainMove, domainProof, domainNot, panel string
 }
 
 // problem is an error for whoever orders, in the language in which they do.
@@ -141,6 +141,7 @@ var in = map[string]words{
 			domain:         "To have it at %s, enter this where the DNS of the domain is:\n%s\n\n%s",
 			domainWait:     "That takes up to some hours. Then it answers there, too.",
 			domainMove:     "That takes up to some hours. Then open the site in your panel, and move WordPress to the domain.",
+			domainProof:    "The first one shows us that the domain is yours: it led to our server already, before you ordered.",
 			domainNot:      "%s could not be added to it. We look into that.",
 			panel:          "Your panel:\n%s",
 		},
@@ -197,6 +198,7 @@ var in = map[string]words{
 			domain:         "Damit sie unter %s erreichbar ist, tragen Sie das dort ein, wo die DNS-Einträge der Domain sind:\n%s\n\n%s",
 			domainWait:     "Das dauert bis zu einigen Stunden. Danach ist sie auch dort zu sehen.",
 			domainMove:     "Das dauert bis zu einigen Stunden. Öffnen Sie dann die Website in Ihrem Kundenbereich, und ziehen Sie WordPress auf die Domain um.",
+			domainProof:    "Der erste zeigt uns, dass die Domain Ihnen gehört: Sie führte schon vor Ihrer Bestellung zu unserem Server.",
 			domainNot:      "%s konnte nicht eingetragen werden. Wir kümmern uns darum.",
 			panel:          "Ihr Kundenbereich:\n%s",
 		},

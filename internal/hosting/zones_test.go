@@ -43,6 +43,11 @@ func (r registry) Delegation(_ context.Context, domain string) (zone.Delegation,
 	return d, nil
 }
 
+// Texts are at "name TXT".
+func (r registry) Texts(_ context.Context, name string) ([]string, error) {
+	return r[name+" TXT"], nil
+}
+
 func (r registry) Find(ctx context.Context, domain string, names []string) (zone.Found, error) {
 	d, err := r.Delegation(ctx, domain)
 	if err != nil || len(d.Servers) == 0 {
@@ -340,6 +345,8 @@ func TestWhoseZone(t *testing.T) {
 	check("Anna's", create(person, anna, "example.com"), 0, "")
 	check("a site of hers in it", site(anna2, "main", "www.example.com"), 0, "")
 	check("a site of hers with its name", site(anna2, "top", "example.com"), 0, "")
+	check("Bert's site in it, before it leads here", site(bert, "login", "login.example.com"), beside, "never showed that it is theirs")
+	h.exec(`UPDATE zones SET leads = 'used' WHERE name = 'example.com'`)
 	check("Bert's site in it", site(bert, "login", "login.example.com"), beside, "is below example.com")
 	check("Bert's zone in it", create(person, bert, "dev.example.com"), beside, "is below example.com")
 	check("Bert's zone of the same name", create(person, bert, "example.com"), connect.CodeAlreadyExists, "is here already")

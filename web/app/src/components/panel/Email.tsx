@@ -175,7 +175,8 @@ function DomainItem({
         <div className="flex flex-wrap items-center gap-2">
           <h3 className="font-medium break-all">{d.name}</h3>
           <Badge tone={use.tone}>{use.label}</Badge>
-          {state.tone !== "success" && <Badge tone={state.tone}>{state.label}</Badge>}
+          {d.proof && <Badge tone="warning">Show that it is yours</Badge>}
+          {state.tone !== "success" && !d.proof && <Badge tone={state.tone}>{state.label}</Badge>}
         </div>
         <Button aria-label={`Open ${d.name}`} onClick={onOpen}>
           Open

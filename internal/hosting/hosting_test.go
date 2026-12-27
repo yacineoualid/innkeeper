@@ -83,7 +83,8 @@ func newHarness(t *testing.T) *harness {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h.svc = New(st, nodeSvc, h.events, Config{Now: h.clock, Keyring: keyring}, log)
+	// Nobody asks the real DNS: nothing is in this one until a test says so.
+	h.svc = New(st, nodeSvc, h.events, Config{Now: h.clock, Keyring: keyring, Resolver: mailRecords{}, MX: mailRecords{}, Domains: registry{}}, log)
 	h.h = handler{h.svc}
 	h.owner, h.ownerID = addOwner(t, st)
 	return h

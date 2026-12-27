@@ -4,6 +4,8 @@ import { ConnectError } from "@connectrpc/connect";
 import {
   type DomainBesideOthers,
   DomainBesideOthersSchema,
+  type DomainProof,
+  DomainProofSchema,
   InstallationState,
   type PhpSettings,
   type PhpVersion,
@@ -32,6 +34,11 @@ export function checkSiteName(name: string): string | undefined {
  */
 export function besideOthers(error: unknown): DomainBesideOthers | undefined {
   return error instanceof ConnectError ? error.findDetails(DomainBesideOthersSchema)[0] : undefined;
+}
+
+/** What shows that a domain is one's own, if somebody else has entered it and never showed that. */
+export function domainProof(error: unknown): DomainProof | undefined {
+  return error instanceof ConnectError ? error.findDetails(DomainProofSchema)[0] : undefined;
 }
 
 const states: Record<SiteState, { label: string; tone: Tone; detail: string }> = {

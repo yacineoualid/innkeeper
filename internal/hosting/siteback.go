@@ -166,7 +166,7 @@ func (h siteHandler) PutSiteBack(ctx context.Context, req *hostingv1.PutSiteBack
 		if err != nil {
 			return err
 		}
-		if err := h.insertDomains(ctx, q, a, id, back, false, now); err != nil {
+		if err := h.insertDomains(ctx, tx, q, a, id, back, false, now); err != nil {
 			return err
 		}
 		leftOut = without
@@ -243,7 +243,7 @@ func (h siteHandler) domainsStillFree(ctx context.Context, q *db.Queries, a db.H
 		why := ""
 		if slices.Contains(used, d.Name) {
 			why = "another site has it now"
-		} else if err := h.freeDomain(ctx, q, a, d.Name, false); isRefusal(err) {
+		} else if _, err := h.freeDomain(ctx, q, a, d.Name, false); isRefusal(err) {
 			why = refusalText(err)
 		} else if err != nil {
 			return nil, nil, err

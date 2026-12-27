@@ -143,7 +143,7 @@ zone:
 ## Who may have which domain
 
 - Whoever has a domain here has all names below it. A customer cannot add `shop.example.com` if `example.com` is somebody else's, and cannot add the domain of somebody else's site.
-- A customer cannot add a domain that leads here already, unless it was theirs here in the last 30 days. Otherwise anybody could take a domain whose owner told the registrar first, and get its mail. An administrator can add it, and should ask who it belongs to.
+- A customer cannot add a domain that leads here already, unless it was theirs here in the last 30 days. Otherwise anybody could take a domain whose owner told the registrar first, and get its mail. An administrator can add it, and should ask who it belongs to. For a site or for mail alone, a [record](customers.md#whose-domain-it-is) shows it.
 - Domains count towards the [plan's](plans.md) number of domains.
 
 ## Remove a domain

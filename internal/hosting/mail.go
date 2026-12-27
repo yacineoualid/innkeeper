@@ -113,7 +113,17 @@ func (h mailHandler) ListMail(ctx context.Context, req *hostingv1.ListMailReques
 	if err != nil {
 		return nil, h.s.fail(ctx, "list domains with mail", err)
 	}
-	return out, h.fill(ctx, q, rows, out)
+	if err := h.fill(ctx, q, rows, out); err != nil {
+		return nil, err
+	}
+	waits, err := waiting(ctx, q, a.CustomerID)
+	if err != nil {
+		return nil, h.s.fail(ctx, "read what somebody has to show", err)
+	}
+	for _, d := range out.GetDomains() {
+		d.Proof = waits.proof(d.GetName())
+	}
+	return out, nil
 }
 
 // fill adds domains with all that they have to an answer.
@@ -308,6 +318,9 @@ func (h mailHandler) AddMailDomain(ctx context.Context, req *hostingv1.AddMailDo
 	if err != nil {
 		return nil, s.fail(ctx, "make a domain's key", err)
 	}
+	if err := s.claim(ctx, project, domainForMail, name); err != nil {
+		return nil, s.fail(ctx, "see whose a domain is", err)
+	}
 	id := uuid.New()
 	sealed, err := containerHandler(h).seal(key.Private, domainKeyAAD(id, key.Selector))
 	if err != nil {
@@ -330,7 +343,10 @@ func (h mailHandler) AddMailDomain(ctx context.Context, req *hostingv1.AddMailDo
 		if err := plans.Take(ctx, q, a.ID, map[plans.Kind]int{plans.MailDomains: 1}); err != nil {
 			return err
 		}
-		if err := s.mayHaveDomain(ctx, q, a, name, req.GetBesideOthers(), domainForMail); err != nil {
+		if _, err := s.mayHaveDomain(ctx, q, a, name, req.GetBesideOthers(), domainForMail); err != nil {
+			return err
+		}
+		if err := s.claimed(ctx, q, a, name, domainForMail, now); err != nil {
 			return err
 		}
 		d, err := q.InsertMailDomain(ctx, db.InsertMailDomainParams{

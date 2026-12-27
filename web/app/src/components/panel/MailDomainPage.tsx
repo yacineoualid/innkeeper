@@ -14,6 +14,7 @@ import { MailAddresses } from "./MailAddresses.tsx";
 import { Mailboxes, type NewPassword, PasswordNotice, ProgramSettings } from "./Mailboxes.tsx";
 import { MailRecords } from "./MailRecords.tsx";
 import { MailReports } from "./MailReports.tsx";
+import { ShowDomain } from "./ShowDomain.tsx";
 
 /** A domain with its mailboxes, addresses and records (ADR-0037). */
 export function MailDomainPage({
@@ -48,10 +49,19 @@ export function MailDomainPage({
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="text-xl font-semibold break-all">{d.name}</h2>
           <Badge tone={use.tone}>{use.label}</Badge>
-          <Badge tone={state.tone}>{state.label}</Badge>
+          {!d.proof && <Badge tone={state.tone}>{state.label}</Badge>}
         </div>
         {staff && d.message && <Notice tone="danger">{d.message}</Notice>}
       </div>
+      {d.proof && (
+        <ShowDomain
+          proof={d.proof}
+          projectId={d.projectId}
+          what="It has no mail here until you show that it is yours"
+          canManage={canManage}
+          onChange={onChange}
+        />
+      )}
       {made && (
         <PasswordNotice made={made} server={mail.server} onDone={() => setMade(undefined)} />
       )}

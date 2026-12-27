@@ -128,6 +128,7 @@ func (h siteHandler) list(ctx context.Context, q *db.Queries, account *uuid.UUID
 		return nil, err
 	}
 	out := make([]*hostingv1.Site, len(rows))
+	claims := map[uuid.UUID]waits{}
 	for i, r := range rows {
 		out[i] = siteMessage(r, bySite[r.ID], ipv4, ipv6)
 		out[i].DnsRecords = slices.DeleteFunc(out[i].GetDnsRecords(), func(r *hostingv1.DnsRecord) bool { _, here := zones[r.GetName()]; return here })
@@ -137,7 +138,13 @@ func (h siteHandler) list(ctx context.Context, q *db.Queries, account *uuid.UUID
 		if o, ok := objects[r.ID]; ok {
 			out[i].State, out[i].Reason, out[i].Message = siteState(r.Generation, o)
 		}
+		if _, ok := claims[r.AccountID]; !ok {
+			if claims[r.AccountID], err = waiting(ctx, q, r.CustomerID); err != nil {
+				return nil, err
+			}
+		}
 		for _, d := range out[i].GetDomains() {
+			d.Proof = claims[r.AccountID].proof(d.GetName())
 			if z, ok := zones[d.GetName()]; ok {
 				d.Zone, d.ZoneUsed, d.ZoneRecords = z.Zone, z.Leads == leadsHere, z.ByItself
 			}
@@ -240,6 +247,9 @@ func (h siteHandler) CreateSite(ctx context.Context, req *hostingv1.CreateSiteRe
 	if kind == site.KindApp && req.GetAppProcessId() == "" && req.GetAppContainer() == nil {
 		return nil, errNoBackend
 	}
+	if err := s.claim(ctx, accountID, domainForSite, namesOf(domains)...); err != nil {
+		return nil, s.fail(ctx, "see whose a domain is", err)
+	}
 	ip := auth.PeerAddr(ctx)
 	now := s.cfg.Now()
 	var created db.Site
@@ -313,7 +323,7 @@ func (h siteHandler) insert(ctx context.Context, tx pgx.Tx, q *db.Queries, a db.
 	if err != nil {
 		return created, err
 	}
-	if err := h.insertDomains(ctx, q, a, created.ID, n.domains, n.besideOthers, n.now); err != nil {
+	if err := h.insertDomains(ctx, tx, q, a, created.ID, n.domains, n.besideOthers, n.now); err != nil {
 		return created, err
 	}
 	details := map[string]string{
@@ -346,6 +356,15 @@ func (h siteHandler) AddDomain(ctx context.Context, req *hostingv1.AddDomainRequ
 	id, err := uuid.Parse(req.GetSiteId())
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, "the site ID is not valid")
+	}
+	if entered, err := newDomains(req.GetDomain(), req.GetAddWww(), false); err != nil {
+		return nil, err
+	} else if st, err := s.store.Queries().GetSiteForSync(ctx, id); store.IsNotFound(err) {
+		return nil, errNoSite
+	} else if err != nil {
+		return nil, s.fail(ctx, "read the site", err)
+	} else if err := s.claim(ctx, st.AccountID, domainForSite, namesOf(entered)...); err != nil {
+		return nil, s.fail(ctx, "see whose a domain is", err)
 	}
 	ip := auth.PeerAddr(ctx)
 	now := s.cfg.Now()
@@ -381,7 +400,7 @@ func (h siteHandler) AddDomain(ctx context.Context, req *hostingv1.AddDomainRequ
 				}
 			}
 		}
-		if err := h.insertDomains(ctx, q, project, id, domains, req.GetBesideOthers(), now); err != nil {
+		if err := h.insertDomains(ctx, tx, q, project, id, domains, req.GetBesideOthers(), now); err != nil {
 			return err
 		}
 		if err := q.TouchSite(ctx, db.TouchSiteParams{ID: id, Now: now}); err != nil {
@@ -718,7 +737,7 @@ func newDomains(name string, addWWW, primary bool) ([]newDomain, error) {
 	return out, nil
 }
 
-func (h siteHandler) insertDomains(ctx context.Context, q *db.Queries, a db.HostingAccount, siteID uuid.UUID, domains []newDomain, besideOthers bool, now time.Time) error {
+func (h siteHandler) insertDomains(ctx context.Context, tx pgx.Tx, q *db.Queries, a db.HostingAccount, siteID uuid.UUID, domains []newDomain, besideOthers bool, now time.Time) error {
 	more := 0
 	for _, d := range domains {
 		if d.redirectTo == "" {
@@ -730,7 +749,14 @@ func (h siteHandler) insertDomains(ctx context.Context, q *db.Queries, a db.Host
 		return err
 	}
 	for _, d := range domains {
-		if err := h.freeDomain(ctx, q, a, d.name, besideOthers); err != nil {
+		if take, err := h.freeDomain(ctx, q, a, d.name, besideOthers); err != nil {
+			return err
+		} else if take {
+			if err := h.s.takeDomain(ctx, tx, q, d.name, now); err != nil {
+				return err
+			}
+		}
+		if err := h.s.claimed(ctx, q, a, d.name, domainForSite, now); err != nil {
 			return err
 		}
 		var to *string
@@ -751,23 +777,23 @@ func (h siteHandler) insertDomains(ctx context.Context, q *db.Queries, a db.Host
 }
 
 // freeDomain refuses a domain that a site of the project may not have, but for one that
-// another site has: adding it says so.
-func (h siteHandler) freeDomain(ctx context.Context, q *db.Queries, a db.HostingAccount, name string, besideOthers bool) error {
+// another site has: adding it says so. take says that it has to be taken from there.
+func (h siteHandler) freeDomain(ctx context.Context, q *db.Queries, a db.HostingAccount, name string, besideOthers bool) (take bool, err error) {
 	if h.s.cfg.panels(name) {
-		return connect.NewError(connect.CodeInvalidArgument, name+" belongs to Innkeeper's own address, "+h.s.cfg.PanelHost+": choose another domain")
+		return false, connect.NewError(connect.CodeInvalidArgument, name+" belongs to Innkeeper's own address, "+h.s.cfg.PanelHost+": choose another domain")
 	}
-	if err := h.s.mayHaveDomain(ctx, q, a, name, besideOthers, domainForSite); err != nil {
-		return err
+	if take, err = h.s.mayHaveDomain(ctx, q, a, name, besideOthers, domainForSite); err != nil {
+		return false, err
 	}
 	if below, ok := site.AllBelow(name); ok {
 		// Its certificate takes a record in the domain's DNS.
 		_, err := q.ZoneForNames(ctx, db.ZoneForNamesParams{Name: name, CustomerID: a.CustomerID})
 		if store.IsNotFound(err) {
-			return connect.NewError(connect.CodeFailedPrecondition, name+" needs the DNS of "+below+", or of the domain above it, to be here: add that domain in the section Domains first")
+			return false, connect.NewError(connect.CodeFailedPrecondition, name+" needs the DNS of "+below+", or of the domain above it, to be here: add that domain in the section Domains first")
 		}
-		return err
+		return take, err
 	}
-	return nil
+	return take, nil
 }
 
 // countPlain counts the domains that are not redirecting aliases.
@@ -781,12 +807,14 @@ func countPlain(ds []db.SiteDomain) int {
 	return n
 }
 
-func domainNames(ds []newDomain) string {
+func domainNames(ds []newDomain) string { return strings.Join(namesOf(ds), ",") }
+
+func namesOf(ds []newDomain) []string {
 	names := make([]string, len(ds))
 	for i, d := range ds {
 		names[i] = d.name
 	}
-	return strings.Join(names, ",")
+	return names
 }
 
 // siteState works out a placed site's state from what its server reported.
@@ -882,7 +910,18 @@ func (s *Service) syncSite(ctx context.Context, e jobs.Event) error {
 					DisplayErrors:       st.PhpDisplayErrors,
 				}
 			}
+			a, err := q.GetHostingAccount(ctx, st.AccountID)
+			if err != nil {
+				return err
+			}
+			waits, err := waiting(ctx, q, a.CustomerID)
+			if err != nil {
+				return err
+			}
 			for _, d := range domains {
+				if waits.of(d.Name) != nil {
+					continue // nobody has shown that it is theirs
+				}
 				sd := &agentv1.SiteDomain{Name: d.Name}
 				if d.RedirectTo != nil {
 					sd.RedirectTo = *d.RedirectTo

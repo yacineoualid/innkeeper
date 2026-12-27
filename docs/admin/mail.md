@@ -33,6 +33,8 @@ Innkeeper looks every five minutes where the mail goes, and later every hour. **
 | **Mail comes here** | The `MX` record leads to this server |
 | **Mail goes elsewhere** | It came here, and does not any more. What is in the mailboxes stays |
 
+If the mail of a customer's domain came to this server already before they added it, they have to [show that it is theirs](customers.md#whose-domain-it-is) first.
+
 ### The records
 
 | Record | For |

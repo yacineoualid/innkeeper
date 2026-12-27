@@ -67,6 +67,10 @@ func TestDomainsBeside(t *testing.T) {
 	person := auth.WithPrincipal(bg, &auth.Principal{UserID: h.ownerID, Name: "Somebody"})
 	add := func(ctx context.Context, site, domain string, beside bool) error {
 		_, err := sites.AddDomain(ctx, &hostingv1.AddDomainRequest{SiteId: site, Domain: domain, BesideOthers: beside})
+		// Everybody here has shown that their domains are theirs.
+		if _, serr := h.st.Pool().Exec(ctx, `UPDATE domain_claims SET state = 'proven', proof = 'record', proven_at = now() WHERE state <> 'proven' AND EXISTS (SELECT 1 FROM site_domains d WHERE d.name LIKE '%' || domain_claims.name)`); serr != nil {
+			t.Fatal(serr)
+		}
 		return err
 	}
 

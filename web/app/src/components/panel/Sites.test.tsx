@@ -14,6 +14,7 @@ import {
   DnsRecordSchema,
   DomainBesideOthersSchema,
   DomainCheckSchema,
+  DomainProofSchema,
   DomainSchema,
   InstallationState,
   ListPhpVersionsResponseSchema,
@@ -290,6 +291,37 @@ describe("Sites", () => {
     fireEvent.click(screen.getByRole("button", { name: "Add login.example.com all the same" }));
     await waitFor(() => expect(add).toHaveBeenCalledTimes(2));
     expect(add.mock.calls[1]?.[0]).toMatchObject({ siteId: "s1", besideOthers: true });
+  });
+
+  it("says how to get a domain that somebody else has entered", async () => {
+    const add = vi.fn(() => {
+      throw new ConnectError(
+        "somebody else has entered tulips.example here",
+        Code.FailedPrecondition,
+        undefined,
+        [
+          {
+            desc: DomainProofSchema,
+            value: {
+              domain: "tulips.example",
+              recordName: "_innkeeper.tulips.example",
+              recordValue: "aword",
+            },
+          },
+        ],
+      );
+    });
+    renderWithApi(<Sites projectId="a1" canManage />, api({ add: add as never }));
+    fireEvent.change(await screen.findByLabelText("Add a domain to blog"), {
+      target: { value: "tulips.example" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Add domain" }));
+    expect(await screen.findByText("Somebody else has entered tulips.example here")).toBeVisible();
+    expect(screen.getByLabelText("Name of the TXT record")).toHaveValue(
+      "_innkeeper.tulips.example",
+    );
+    expect(screen.getByLabelText("Value of the TXT record")).toHaveValue("aword");
+    await expectAccessible();
   });
 
   it("shows a project's sites, their domains and the DNS records to add", async () => {
@@ -727,7 +759,7 @@ describe("Sites", () => {
       const lock = vi.fn();
       renderWithApi(<Sites projectId="a1" canManage />, api({ lock }));
       expect(screen.queryByText("Closed to visitors")).toBeNull();
-      fireEvent.click(await screen.findByRole("button", { name: "Close blog to visitors" }));
+      fireEvent.click(await screen.findByRole("button", { name: "Close to visitors: blog" }));
       await waitFor(() =>
         expect(lock).toHaveBeenCalledWith(expect.objectContaining({ siteId: "s1", locked: true })),
       );

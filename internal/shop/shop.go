@@ -13,6 +13,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	hostingv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/hosting/v1"
 	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/shop/v1/shopv1connect"
 	"github.com/yacineoualid/innkeeper/internal/auth"
 	"github.com/yacineoualid/innkeeper/internal/billing"
@@ -49,7 +50,8 @@ type Config struct {
 // Hosting makes what was ordered; *hosting.Service does.
 type Hosting interface {
 	CheckDomain(name string) (string, error)
-	LeadsHere(ctx context.Context, domain string) (bool, error)
+	LeadsHere(ctx context.Context, customer uuid.UUID, domain string) (bool, error)
+	DomainProof(ctx context.Context, q *db.Queries, customer uuid.UUID, domain string) (*hostingv1.DomainProof, error)
 	MakeOrdered(ctx context.Context, tx pgx.Tx, q *db.Queries, o hosting.Ordered, now time.Time) (hosting.MadeSite, error)
 	OrderedState(ctx context.Context, q *db.Queries, site uuid.UUID) (hosting.OrderedState, error)
 	RetryOrdered(ctx context.Context, o hosting.OrderedState, now time.Time) error

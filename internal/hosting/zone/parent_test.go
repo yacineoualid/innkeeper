@@ -20,6 +20,7 @@ func (w world) exchange(_ context.Context, m *dns.Msg, server string) (*dns.Msg,
 	q := m.Question[0]
 	r := new(dns.Msg)
 	r.SetReply(m)
+	r.Authoritative = server != "resolver"
 	text, ok := w[server+" "+q.Name+" "+dns.TypeToString[q.Qtype]]
 	switch {
 	case !ok:
@@ -35,7 +36,7 @@ func (w world) exchange(_ context.Context, m *dns.Msg, server string) (*dns.Msg,
 		line = strings.TrimSpace(line)
 		into := &r.Answer
 		if rest, ok := strings.CutPrefix(line, "refers: "); ok {
-			line, into = rest, &r.Ns
+			line, into, r.Authoritative = rest, &r.Ns, false
 		}
 		if line == "" {
 			continue

@@ -110,6 +110,7 @@ export interface ShopWords {
   readyText: (wordPress: boolean) => string;
   domainNext: (domain: string) => string;
   domainThen: (wordPress: boolean) => string;
+  domainProof: string;
   domainNot: (domain: string) => string;
   /** For customers who order something more, in the panel. */
   more: {
@@ -303,6 +304,8 @@ export const shopWords: Record<Language, ShopWords> = {
       wordPress
         ? "That takes up to some hours. Then open the site in your panel, and move WordPress to the domain."
         : "That takes up to some hours. Then it answers there, too.",
+    domainProof:
+      "The first one shows us that the domain is yours: it led to our server already, before you ordered.",
     domainNot: (domain) => `${domain} could not be added to it. We look into that.`,
     more: {
       title: "Order something more",
@@ -503,6 +506,8 @@ export const shopWords: Record<Language, ShopWords> = {
       wordPress
         ? "Das dauert bis zu einigen Stunden. Öffnen Sie dann die Website in Ihrem Kundenbereich, und ziehen Sie WordPress auf die Domain um."
         : "Das dauert bis zu einigen Stunden. Danach ist sie auch dort zu sehen.",
+    domainProof:
+      "Der erste zeigt uns, dass die Domain Ihnen gehört: Sie führte schon vor Ihrer Bestellung zu unserem Server.",
     domainNot: (domain) => `${domain} konnte nicht eingetragen werden. Wir kümmern uns darum.`,
     more: {
       title: "Mehr bestellen",

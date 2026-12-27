@@ -70,7 +70,7 @@ After the order, the page shows what is being made, step by step: their place on
 | **The project** | It has the plan of what they ordered. Its name comes from their domain, or is made up. If the plan has room for more projects, they make the others in the panel |
 | **WordPress** | In the language of the order, with the newest version. They sign in to it from their panel, and get no password for it |
 | **The address** | One [below your domain](setup-and-settings.md#addresses-for-new-sites), until theirs leads here |
-| **Their domain** | If it leads to the server already, the site is there from the start. If not, the page and the email say what they have to enter in the DNS of their domain. An empty site answers there as soon as that is done. WordPress has its address in its content, so they move it with one click [in the panel](wordpress.md) |
+| **Their domain** | If it leads to the server already, they have to [show that it is theirs](customers.md#whose-domain-it-is): the page and the email have the record for it. If not, the page and the email say what they have to enter in the DNS of their domain. An empty site answers there as soon as that is done. WordPress has its address in its content, so they move it with one click [in the panel](wordpress.md) |
 
 A domain that another project has already is left out, and you hear of it: the site is there without it.
 

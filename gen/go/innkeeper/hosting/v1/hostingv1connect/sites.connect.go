@@ -36,6 +36,10 @@ const (
 	SiteServiceRemoveDomainProcedure = "/innkeeper.hosting.v1.SiteService/RemoveDomain"
 	// SiteServiceCheckDomainsProcedure is the procedure name of the SiteService's CheckDomains RPC.
 	SiteServiceCheckDomainsProcedure = "/innkeeper.hosting.v1.SiteService/CheckDomains"
+	// SiteServiceLookAtDomainProcedure is the procedure name of the SiteService's LookAtDomain RPC.
+	SiteServiceLookAtDomainProcedure = "/innkeeper.hosting.v1.SiteService/LookAtDomain"
+	// SiteServiceConfirmDomainProcedure is the procedure name of the SiteService's ConfirmDomain RPC.
+	SiteServiceConfirmDomainProcedure = "/innkeeper.hosting.v1.SiteService/ConfirmDomain"
 	// SiteServiceUpdateSiteProcedure is the procedure name of the SiteService's UpdateSite RPC.
 	SiteServiceUpdateSiteProcedure = "/innkeeper.hosting.v1.SiteService/UpdateSite"
 	// SiteServiceAddPathRouteProcedure is the procedure name of the SiteService's AddPathRoute RPC.
@@ -105,6 +109,20 @@ var (
 			Schema:           v1.File_innkeeper_hosting_v1_sites_proto.Services().ByName("SiteService").Methods().ByName("CheckDomains"),
 			Procedure:        SiteServiceCheckDomainsProcedure,
 			IdempotencyLevel: connect.IdempotencyNoSideEffects,
+		}
+	})
+	siteServiceLookAtDomainSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_hosting_v1_sites_proto.Services().ByName("SiteService").Methods().ByName("LookAtDomain"),
+			Procedure:  SiteServiceLookAtDomainProcedure,
+		}
+	})
+	siteServiceConfirmDomainSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_hosting_v1_sites_proto.Services().ByName("SiteService").Methods().ByName("ConfirmDomain"),
+			Procedure:  SiteServiceConfirmDomainProcedure,
 		}
 	})
 	siteServiceUpdateSiteSpec = sync.OnceValue(func() connect.Spec {
@@ -224,6 +242,10 @@ type SiteServiceClient interface {
 	// CheckDomains looks up where a site's domains point: whether their A
 	// and AAAA records lead to the server's public addresses.
 	CheckDomains(context.Context, *v1.CheckDomainsRequest) (*v1.CheckDomainsResponse, error)
+	// LookAtDomain looks now whether the record is there that shows whose a domain is (ADR-0052).
+	LookAtDomain(context.Context, *v1.LookAtDomainRequest) (*v1.LookAtDomainResponse, error)
+	// ConfirmDomain says that a domain is the customer's of a project, without a record.
+	ConfirmDomain(context.Context, *v1.ConfirmDomainRequest) (*v1.ConfirmDomainResponse, error)
 	// UpdateSite changes what a site runs: its kind, for a PHP site its PHP
 	// version and settings, and for an App site its web app. Its files and
 	// domains stay as they are.
@@ -296,6 +318,10 @@ type SiteServiceHandler interface {
 	// CheckDomains looks up where a site's domains point: whether their A
 	// and AAAA records lead to the server's public addresses.
 	CheckDomains(context.Context, *v1.CheckDomainsRequest) (*v1.CheckDomainsResponse, error)
+	// LookAtDomain looks now whether the record is there that shows whose a domain is (ADR-0052).
+	LookAtDomain(context.Context, *v1.LookAtDomainRequest) (*v1.LookAtDomainResponse, error)
+	// ConfirmDomain says that a domain is the customer's of a project, without a record.
+	ConfirmDomain(context.Context, *v1.ConfirmDomainRequest) (*v1.ConfirmDomainResponse, error)
 	// UpdateSite changes what a site runs: its kind, for a PHP site its PHP
 	// version and settings, and for an App site its web app. Its files and
 	// domains stay as they are.
@@ -357,6 +383,8 @@ func RegisterSiteServiceHandler(server *connect.Server, svc SiteServiceHandler) 
 		connect.Method{Spec: siteServiceAddDomainSpec(), Handler: adapter.addDomain},
 		connect.Method{Spec: siteServiceRemoveDomainSpec(), Handler: adapter.removeDomain},
 		connect.Method{Spec: siteServiceCheckDomainsSpec(), Handler: adapter.checkDomains},
+		connect.Method{Spec: siteServiceLookAtDomainSpec(), Handler: adapter.lookAtDomain},
+		connect.Method{Spec: siteServiceConfirmDomainSpec(), Handler: adapter.confirmDomain},
 		connect.Method{Spec: siteServiceUpdateSiteSpec(), Handler: adapter.updateSite},
 		connect.Method{Spec: siteServiceAddPathRouteSpec(), Handler: adapter.addPathRoute},
 		connect.Method{Spec: siteServiceRemovePathRouteSpec(), Handler: adapter.removePathRoute},
@@ -395,6 +423,14 @@ func (UnimplementedSiteServiceHandler) RemoveDomain(context.Context, *v1.RemoveD
 
 func (UnimplementedSiteServiceHandler) CheckDomains(context.Context, *v1.CheckDomainsRequest) (*v1.CheckDomainsResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.SiteService.CheckDomains is not implemented")
+}
+
+func (UnimplementedSiteServiceHandler) LookAtDomain(context.Context, *v1.LookAtDomainRequest) (*v1.LookAtDomainResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.SiteService.LookAtDomain is not implemented")
+}
+
+func (UnimplementedSiteServiceHandler) ConfirmDomain(context.Context, *v1.ConfirmDomainRequest) (*v1.ConfirmDomainResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.SiteService.ConfirmDomain is not implemented")
 }
 
 func (UnimplementedSiteServiceHandler) UpdateSite(context.Context, *v1.UpdateSiteRequest) (*v1.UpdateSiteResponse, error) {
@@ -492,6 +528,22 @@ func (c *siteServiceClient) RemoveDomain(ctx context.Context, req *v1.RemoveDoma
 func (c *siteServiceClient) CheckDomains(ctx context.Context, req *v1.CheckDomainsRequest) (*v1.CheckDomainsResponse, error) {
 	var res v1.CheckDomainsResponse
 	if err := c.client.CallUnary(ctx, siteServiceCheckDomainsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *siteServiceClient) LookAtDomain(ctx context.Context, req *v1.LookAtDomainRequest) (*v1.LookAtDomainResponse, error) {
+	var res v1.LookAtDomainResponse
+	if err := c.client.CallUnary(ctx, siteServiceLookAtDomainSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *siteServiceClient) ConfirmDomain(ctx context.Context, req *v1.ConfirmDomainRequest) (*v1.ConfirmDomainResponse, error) {
+	var res v1.ConfirmDomainResponse
+	if err := c.client.CallUnary(ctx, siteServiceConfirmDomainSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -665,6 +717,30 @@ func (h siteServiceHandler) checkDomains(ctx context.Context, _ connect.Spec, st
 		return err
 	}
 	res, err := h.svc.CheckDomains(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h siteServiceHandler) lookAtDomain(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.LookAtDomainRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.LookAtDomain(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h siteServiceHandler) confirmDomain(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ConfirmDomainRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ConfirmDomain(ctx, &req)
 	if err != nil {
 		return err
 	}

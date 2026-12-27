@@ -198,7 +198,7 @@ func (s *Service) makeSite(ctx context.Context, o db.Order) error {
 	}
 	here := false
 	if o.Domain != "" {
-		if here, err = s.cfg.Hosting.LeadsHere(ctx, o.Domain); err != nil {
+		if here, err = s.cfg.Hosting.LeadsHere(ctx, o.CustomerID, o.Domain); err != nil {
 			return err
 		}
 	}
@@ -328,9 +328,15 @@ func (s *Service) readyText(ctx context.Context, q *db.Queries, o db.Order, w le
 			then = w.domainMove // its content has the address in it
 		}
 		all = append(all, fmt.Sprintf(w.domain, o.Domain, strings.Join(lines, "\n"), then))
+		if records[0].GetType() == recordOfProof {
+			all = append(all, w.domainProof)
+		}
 	}
 	return paragraphs(append(all, fmt.Sprintf(w.panel, s.cfg.PublicURL+"/panel"))...), nil
 }
+
+// recordOfProof is the type of the record that shows that a domain is theirs.
+const recordOfProof = "TXT"
 
 // records are what has to be in the DNS of the domain that they have. None if the site is at it
 // already, or did not get it.
@@ -343,6 +349,13 @@ func (s *Service) records(ctx context.Context, q *db.Queries, o db.Order) ([]*sh
 		return nil, err
 	}
 	var out []*shopv1.DomainRecord
+	proof, err := s.cfg.Hosting.DomainProof(ctx, q, o.CustomerID, o.Domain)
+	if err != nil {
+		return nil, err
+	}
+	if proof != nil {
+		out = append(out, &shopv1.DomainRecord{Name: proof.GetRecordName(), Type: recordOfProof, Value: proof.GetRecordValue()})
+	}
 	for _, name := range []string{o.Domain, "www." + o.Domain} {
 		if ipv4 != "" {
 			out = append(out, &shopv1.DomainRecord{Name: name, Type: "A", Value: ipv4})
