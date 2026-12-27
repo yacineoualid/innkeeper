@@ -68,6 +68,34 @@ Keep the PDFs of the lost bills: they are valid, and your bookkeeper needs them.
 
 A customer has the bigger plan before they paid the bill. That is so on purpose: they need the room now.
 
+## Another price for those who have it
+
+A [new price](products-and-prices.md) of a product is for those who take it from then on. To change it for those who have it already:
+
+1. Save the new price at the product.
+2. Open **Earlier prices** there. At each one that somebody still has is **Change it for them…**.
+3. Choose the day. The price is for periods that begin on it or later, and nobody pays it in the middle of one. A higher price needs 30 days.
+4. **Ask them**, or **tell them**:
+
+| | What happens | Where it can be used |
+|---|---|---|
+| **Ask** | They pay the old price until an owner of the customer agrees, in the panel | Everywhere |
+| **Tell** | They pay the new price, unless they leave before | With firms, and in countries where fair notice is enough, such as the UK. Ask your lawyer |
+
+In Germany, silence is no consent: courts have thrown out the clauses of Netflix, Spotify and Amazon Prime, and hosts had to pay money back. So Innkeeper **asks consumers of a seller in Germany or Austria in any case**. A lower price needs nobody's consent.
+
+5. **See whom it is about** says how many are asked and told. Whoever has a price of their own, or no day until which it is paid, is left out. Then **Write to them** sends the emails.
+
+What becomes of it is under **Sales → Renewals**: who agreed, who said no, and who has not answered. **Stop it** leaves everybody at the old price who was not billed at the new one yet. If somebody does not agree, you can go on with the old price, or [end their contract](#by-you) for the end of a period.
+
+Who agreed, and when, is in the audit log. If somebody agreed on the telephone, use **Agree on a price…** on their page.
+
+## Reminders
+
+Customers hear by email before something renews that they pay for half a year or longer: what it is, when it renews and until when, what it costs, and the last day on which they can end it. It comes **45 days before**, or as many as you choose, up to 90. That is right for France, which wants it one to three months before, and for California and New York, which want it 15 to 45 days before.
+
+Consumers also hear twice a year of what they pay by the month or quarter, as the UK asks for from 2027 on. Both need a [mail relay](setup-and-settings.md), and come only once [bills come by themselves](#turn-it-on).
+
 ## Ending
 
 ### By the customer

@@ -21,9 +21,12 @@ import {
   ListPlacesResponseSchema,
   ListProductsResponseSchema,
   ListSubscriptionsResponseSchema,
+  OfferState,
   Period,
   PlaceService,
   type PlanEndingRequest,
+  PriceChangeService,
+  PriceOfferSchema,
   PriceSchema,
   ProductKind,
   ProductSchema,
@@ -93,6 +96,7 @@ type On = {
   plan?: (r: PlanEndingRequest) => void;
   keep?: (id: string) => void;
   change?: (r: ChangeSubscriptionRequest) => void;
+  answer?: (agree: boolean) => void;
   project?: (r: CreateProjectRequest) => void;
   until?: (r: SetBilledToRequest) => void;
 };
@@ -166,6 +170,12 @@ function server({
       agreePrice: (r) => {
         on.agree?.(r);
         return create(AgreePriceResponseSchema);
+      },
+    });
+    service(PriceChangeService, {
+      answerPriceChange: (r) => {
+        on.answer?.(r.agree);
+        return {};
       },
     });
     service(ChangeService, {
@@ -428,6 +438,31 @@ describe("what a customer has, for its owners", () => {
     await waitFor(() => expect(keep).toHaveBeenCalledWith("s4"));
     // What was paid once does not go on.
     expect(screen.queryByRole("button", { name: /End… An hour/ })).toBeNull();
+  });
+
+  it("asks them about a higher price, and tells the staff that it did", async () => {
+    const answer = vi.fn();
+    const offer = create(PriceOfferSchema, {
+      state: OfferState.ASKED,
+      amount: euro(1200n),
+      from: timestampFromMs(Date.UTC(2027, 2, 4)),
+    });
+    const asked = create(SubscriptionSchema, { ...hosting, offer });
+    const { container, unmount } = renderWithApi(
+      <OwnProducts customerId="c1" title="Products" canManage />,
+      server({ customer: true, subscriptions: [asked], on: { answer } }),
+    );
+    const box = await screen.findByRole("region", {
+      name: "Another price for Small hosting (bakery)",
+    });
+    expect(box).toHaveTextContent("€12.00 a month for it from March 4, 2027 on");
+    await expectAccessible(container);
+    fireEvent.click(within(box).getByRole("button", { name: "I agree to €12.00" }));
+    await waitFor(() => expect(answer).toHaveBeenCalledWith(true));
+    unmount();
+    show({ subscriptions: [asked] });
+    expect(await screen.findByText(/^Asked for another price: €12.00/)).toBeVisible();
+    expect(screen.queryByRole("button", { name: /I agree/ })).toBeNull();
   });
 
   it("lets them change to something that fits", async () => {

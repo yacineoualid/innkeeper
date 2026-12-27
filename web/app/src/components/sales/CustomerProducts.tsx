@@ -75,7 +75,7 @@ export function CustomerProducts({ customer }: { customer: Customer }) {
         {now.length > 0 && (
           <ul aria-label="What they have" className="divide-y divide-line">
             {now.map((s) => (
-              <SubscriptionItem key={s.id} subscription={s}>
+              <SubscriptionItem key={s.id} subscription={s} staff>
                 {canManage && (
                   <Changes customerId={customer.id} subscription={s} onChange={changed} />
                 )}

@@ -31,6 +31,7 @@ const (
 	maxDueDays    = 180
 	usualDueDays  = 14
 	usualLead     = 14
+	usualRemind   = 45
 	usualDigits   = 4
 	usualInvoices = "INV-{year}-"
 	usualCredits  = "CN-{year}-" //nolint:gosec // credit notes, and no credentials
@@ -57,19 +58,23 @@ type settings struct {
 	restored *time.Time
 	// leaveEarly lets consumers leave after their first period with a month's notice.
 	leaveEarly bool
-	updated    *time.Time
-	series     map[string]db.InvoiceSeries
+	// remindDays is how many days before a long period begins its customer is reminded, 0 for
+	// never, and remindShort whether consumers hear twice a year of the rest.
+	remindDays  int
+	remindShort bool
+	updated     *time.Time
+	series      map[string]db.InvoiceSeries
 }
 
 // readSettings returns what somebody saved, or what is usual. The prefix and the next number
 // that the setup asked for are the beginning.
 func readSettings(ctx context.Context, q *db.Queries, seller db.Seller, now time.Time) (settings, error) {
-	out := settings{dueDays: usualDueDays, language: paper.Usual, lead: usualLead, leaveEarly: true, series: map[string]db.InvoiceSeries{}}
+	out := settings{dueDays: usualDueDays, language: paper.Usual, lead: usualLead, leaveEarly: true, remindDays: usualRemind, remindShort: true, series: map[string]db.InvoiceSeries{}}
 	row, err := q.GetBillingSettings(ctx, seller.ID)
 	if err == nil {
 		out.dueDays, out.footer, out.language, out.zone, out.updated = row.DueDays, row.Footer, row.Language, row.TimeZone, &row.UpdatedAt
 		out.automatic, out.lead, out.restored = row.Automatic, int(row.LeadDays), row.RestoredFrom
-		out.leaveEarly = row.LeaveEarly
+		out.leaveEarly, out.remindDays, out.remindShort = row.LeaveEarly, int(row.RemindDays), row.RemindShort
 	} else if !store.IsNotFound(err) {
 		return out, err
 	}

@@ -6,6 +6,8 @@
 -- subscription is all.
 SELECT sqlc.embed(s), sqlc.embed(p), sqlc.embed(c), coalesce(l.name, '')::text AS plan_name, u.name AS agreed_by_name,
     coalesce((SELECT n.name FROM product_prices x JOIN products n ON n.id = x.product_id WHERE x.id = s.becomes_price_id), '')::text AS becomes,
+    -- Another price that somebody asks for, or told them of.
+    f.state AS offer_state, r.starts_on AS offer_on, n.amount AS offer_amount, n.tax_included AS offer_tax_included,
     a.id AS project_id, a.name AS project_name, a.removed_at AS project_removed_at
 FROM subscriptions s
 JOIN products p ON p.id = s.product_id
@@ -13,6 +15,9 @@ JOIN product_prices c ON c.id = s.price_id
 LEFT JOIN plans l ON l.id = p.plan_id
 LEFT JOIN users u ON u.id = s.agreed_by
 LEFT JOIN hosting_accounts a ON a.id = s.account_id OR (a.subscription_id = s.id OR a.ended_with = s.id) AND a.removed_at IS NULL
+LEFT JOIN price_offers f ON f.subscription_id = s.id AND f.state IN ('asked', 'agreed', 'told')
+LEFT JOIN price_changes r ON r.id = f.change_id
+LEFT JOIN product_prices n ON n.id = r.to_price_id
 WHERE s.customer_id = @customer_id
     AND (@id::uuid = '00000000-0000-0000-0000-000000000000' OR s.id = @id)
 ORDER BY s.ended_at IS NOT NULL, s.ended_at DESC, s.started_at DESC, s.id;

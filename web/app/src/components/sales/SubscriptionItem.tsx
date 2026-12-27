@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { ProductKind, type Subscription } from "@innkeeper/api";
+import { OfferState, ProductKind, type Subscription } from "@innkeeper/api";
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { formatDate, formatTime } from "../../lib/format.ts";
 import { extrasText, paysText, priceText } from "../../lib/sales.ts";
+import { OfferLine } from "./Offer.tsx";
 
 /** What a subscription is, in a line. */
 function whatItIs(s: Subscription): string {
@@ -17,8 +18,11 @@ function whatItIs(s: Subscription): string {
 export function SubscriptionItem({
   subscription: s,
   children,
+  staff = false,
 }: {
   subscription: Subscription;
+  /** The customer has a question of their own about another price. */
+  staff?: boolean;
   /** What can be done with it. */
   children?: ReactNode;
 }) {
@@ -71,6 +75,9 @@ export function SubscriptionItem({
             Billed until {formatDate(s.billedTo)}
             {s.renews && <span className="text-fg-muted"> · it renews by itself</span>}
           </p>
+        )}
+        {!s.endedAt && !s.endsOn && (staff || s.offer?.state !== OfferState.ASKED) && (
+          <OfferLine subscription={s} />
         )}
         <p className="text-xs text-fg-muted">
           Since {formatTime(s.startedAt)}

@@ -90,6 +90,10 @@ message ReadRenewalsResponse {
   // Innkeeper was put back from a backup of that time, and turned automatic billing off: it
   // does not know the bills since. Unset once it was turned on again.
   google.protobuf.Timestamp restored_from = 7;
+  // How many days before a period of half a year or more begins customers are reminded; 0 for
+  // not at all. And whether consumers hear of their shorter things twice a year.
+  uint32 remind_days = 8;
+  bool remind_short = 9;
 }
 
 message SetAutomaticBillingRequest {

@@ -242,3 +242,111 @@ func since(language string, t time.Time) string {
 	}
 	return wordsIn(language).on(t)
 }
+
+// everyIn is how often a price is paid.
+var everyIn = map[string]map[string]string{
+	"en": {"month": "a month", "quarter": "a quarter", "half_year": "for half a year", "year": "a year", "two_years": "for two years", "three_years": "for three years"},
+	"de": {"month": "im Monat", "quarter": "im Quartal", "half_year": "im halben Jahr", "year": "im Jahr", "two_years": "für zwei Jahre", "three_years": "für drei Jahre"},
+}
+
+// Every is an amount with how often it is paid, such as "€5.00 a month".
+func Every(language string, m *salesv1.Money, period string) string {
+	all, ok := everyIn[language]
+	if !ok {
+		all = everyIn[Usual]
+	}
+	return Money(language, m) + " " + all[period]
+}
+
+// PriceLetter is what customers are written about another price for what they have.
+type PriceLetter struct {
+	Language       string
+	What, Old, New string
+	// From is the first day of the first period that costs that.
+	From time.Time
+	// Ask says that they pay the old price until they agree. Lower is a lower price.
+	Ask, Lower bool
+	Link, Host string
+}
+
+type priceWords struct{ subject, asks, tells, lower, yes, no, leave string }
+
+var pricesIn = map[string]priceWords{
+	"en": {
+		subject: "Another price for %s", asks: "From %s on, we would like to have %s for %s, in place of %s. That is only so if you agree.",
+		tells: "From %s on, the price is %s for %s, in place of %s.", lower: "From %s on, you pay %s for %s, in place of %s. You need not do anything.",
+		yes: "Say yes or no here: %s", no: "Without your yes, the price stays as it is.",
+		leave: "If you do not want that, end your contract before that day, and it costs you nothing more: %s",
+	},
+	"de": {
+		subject: "Ein anderer Preis für %s", asks: "Ab %s möchten wir %s für %s, statt %s. Das gilt nur, wenn Sie zustimmen.",
+		tells: "Ab %s beträgt der Preis %s für %s, statt %s.", lower: "Ab %s zahlen Sie %s für %s, statt %s. Sie müssen nichts tun.",
+		yes: "Sagen Sie hier Ja oder Nein: %s", no: "Ohne Ihr Ja bleibt der Preis, wie er ist.",
+		leave: "Wenn Sie das nicht möchten, kündigen Sie vor diesem Tag, und es kostet Sie nichts weiter: %s",
+	},
+}
+
+// Letter is the subject and the text.
+func (p PriceLetter) Letter() (subject, text string) {
+	l, ok := pricesIn[p.Language]
+	if !ok {
+		l = pricesIn[Usual]
+	}
+	w, from := wordsIn(p.Language), since(p.Language, p.From)
+	subject = fmt.Sprintf(l.subject, p.What)
+	switch {
+	case p.Ask:
+		return subject, write(w, p.Host, fmt.Sprintf(l.asks, from, p.New, p.What, p.Old), fmt.Sprintf(l.yes, p.Link), l.no)
+	case p.Lower:
+		return subject, write(w, p.Host, fmt.Sprintf(l.lower, from, p.New, p.What, p.Old))
+	}
+	return subject, write(w, p.Host, fmt.Sprintf(l.tells, from, p.New, p.What, p.Old), fmt.Sprintf(l.leave, p.Link))
+}
+
+// Reminder is what customers are written before something renews, or now and then about all
+// that they have.
+type Reminder struct {
+	Language string
+	// What renews From one day To another one, and Costs that.
+	What, Costs string
+	From, To    time.Time
+	// All are the things that they have, each with its price.
+	All        []string
+	Link, Host string
+}
+
+type reminderWords struct{ subject, renews, costs, end, haveSubject, have, endAll string }
+
+var remindersIn = map[string]reminderWords{
+	"en": {
+		subject: "%s renews on %s", renews: "%s renews on %s, until %s.", costs: "It costs %s.",
+		end:         "If you do not want that, end it by %s: %s",
+		haveSubject: "What you have at %s", have: "This is what you have with us, and what it costs:", endAll: "It renews by itself. You can end each of it here: %s",
+	},
+	"de": {
+		subject: "%s verlängert sich am %s", renews: "%s verlängert sich am %s, bis zum %s.", costs: "Das kostet %s.",
+		end:         "Wenn Sie das nicht möchten, kündigen Sie bis zum %s: %s",
+		haveSubject: "Was Sie bei %s haben", have: "Das haben Sie bei uns, und das kostet es:", endAll: "Es verlängert sich von selbst. Hier können Sie jedes davon kündigen: %s",
+	},
+}
+
+func (r Reminder) words() (reminderWords, *words) {
+	l, ok := remindersIn[r.Language]
+	if !ok {
+		l = remindersIn[Usual]
+	}
+	return l, wordsIn(r.Language)
+}
+
+// Renews says that something renews soon. The last day on which it can be ended stands out.
+func (r Reminder) Renews() (subject, text string) {
+	l, w := r.words()
+	last := fmt.Sprintf(l.end, w.on(r.From.AddDate(0, 0, -1)), r.Link)
+	return fmt.Sprintf(l.subject, r.What, w.on(r.From)), write(w, r.Host, fmt.Sprintf(l.renews, r.What, w.on(r.From), w.on(r.To)), fmt.Sprintf(l.costs, r.Costs), "----\n"+last+"\n----")
+}
+
+// Have says what somebody has.
+func (r Reminder) Have() (subject, text string) {
+	l, w := r.words()
+	return fmt.Sprintf(l.haveSubject, r.Host), write(w, r.Host, l.have, "- "+strings.Join(r.All, "\n- "), fmt.Sprintf(l.endAll, r.Link))
+}
