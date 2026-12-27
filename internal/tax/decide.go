@@ -270,3 +270,7 @@ func (d Decision) Price(price money.Amount, taxIn bool) (Taxed, error) {
 
 // lessTax is a sale without tax at a price that was made with it.
 func (d Decision) lessTax() bool { return d.Kind == Reverse || d.Kind == Outside }
+
+// Inside reports whether a price that has tax in it keeps it for this sale. Otherwise the
+// buyer pays the price without the tax, as Price has it.
+func (d Decision) Inside(taxIn bool) bool { return taxIn && !d.lessTax() }

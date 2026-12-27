@@ -226,6 +226,15 @@ func (s *Service) RemoveCustomer(ctx context.Context, req *customerv1.RemoveCust
 		} else if n > 0 {
 			return connect.NewError(connect.CodeFailedPrecondition, org.Name+" still has products: end what they have first")
 		}
+		// Their bills stay, as the law wants it (ADR-0047). Nobody could settle them any more.
+		if open, err := q.AccountIsOpen(ctx, org.ID); err != nil {
+			return err
+		} else if open {
+			return connect.NewError(connect.CodeFailedPrecondition, org.Name+" still has open bills, or credit: settle that first")
+		}
+		if err := q.DeleteDraftsOfCustomer(ctx, org.ID); err != nil {
+			return err
+		}
 		if err := q.LetGoOfRemovedProjects(ctx, &org.ID); err != nil {
 			return err
 		}

@@ -1,0 +1,147 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.billing.v1;
+
+import "google/protobuf/timestamp.proto";
+import "innkeeper/options/v1/options.proto";
+import "innkeeper/sales/v1/money.proto";
+
+// PaymentService is about the money that comes and goes, and a customer's account
+// (ADR-0047). Each movement is in the ledger, which only grows.
+service PaymentService {
+  // ReadAccount returns what a customer owes, the credit that they have, and all that
+  // moved, the newest first.
+  rpc ReadAccount(ReadAccountRequest) returns (ReadAccountResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "billing.read";
+  }
+  // RecordPayment writes down that money came, such as by transfer. It pays the bill that is
+  // named, and then the oldest ones. What is left is the customer's credit.
+  rpc RecordPayment(RecordPaymentRequest) returns (RecordPaymentResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+  }
+  // TakeBackPayment undoes one that was written down by mistake, or that the bank took back.
+  // The bills that it paid are open again.
+  rpc TakeBackPayment(TakeBackPaymentRequest) returns (TakeBackPaymentResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+  }
+  // RecordRefund writes down that some of the customer's credit was paid out to them.
+  rpc RecordRefund(RecordRefundRequest) returns (RecordRefundResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+  }
+  // WriteOff gives up what is still owed for a bill. The bill stays as it is.
+  rpc WriteOff(WriteOffRequest) returns (WriteOffResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+  }
+}
+
+// PaymentMethod is how money came or went.
+enum PaymentMethod {
+  PAYMENT_METHOD_UNSPECIFIED = 0;
+  PAYMENT_METHOD_TRANSFER = 1;
+  PAYMENT_METHOD_CASH = 2;
+}
+
+// MovementKind is what happened.
+enum MovementKind {
+  MOVEMENT_KIND_UNSPECIFIED = 0;
+  // A bill was issued.
+  MOVEMENT_KIND_ISSUED = 1;
+  // A credit note took one back.
+  MOVEMENT_KIND_CREDITED = 2;
+  MOVEMENT_KIND_RECEIVED = 3;
+  // Credit was used for a bill.
+  MOVEMENT_KIND_APPLIED = 4;
+  MOVEMENT_KIND_REFUNDED = 5;
+  MOVEMENT_KIND_WRITTEN_OFF = 6;
+  // A payment was taken back.
+  MOVEMENT_KIND_TAKEN_BACK = 7;
+}
+
+// Movement is something that happened on a customer's account.
+message Movement {
+  string id = 1;
+  MovementKind kind = 2;
+  google.protobuf.Timestamp at = 3;
+  // How the account changed: above zero if the customer owes more, below it if less. Zero
+  // for what only moved from their credit to a bill.
+  innkeeper.sales.v1.Money amount = 4;
+  // The bill or credit note that it is about; empty for none.
+  string invoice_id = 5;
+  string invoice_number = 6;
+  PaymentMethod method = 7;
+  // What the staff wrote to it, such as the text of the transfer.
+  string note = 8 [(innkeeper.options.v1.staff_only) = true];
+  string by = 9 [(innkeeper.options.v1.staff_only) = true];
+  // It was a payment, and was taken back.
+  bool taken_back = 10;
+}
+
+message ReadAccountRequest {
+  string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
+}
+
+// Balance is how a customer stands in a currency.
+message Balance {
+  // What is owed for all bills, and what of it should have been paid by now.
+  innkeeper.sales.v1.Money owed = 1;
+  innkeeper.sales.v1.Money overdue = 2;
+  // Money of theirs that belongs to no bill.
+  innkeeper.sales.v1.Money credit = 3;
+}
+
+message ReadAccountResponse {
+  // One for each currency that they had something in.
+  repeated Balance balances = 1;
+  repeated Movement movements = 2;
+}
+
+message RecordPaymentRequest {
+  string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
+  innkeeper.sales.v1.Money amount = 2;
+  PaymentMethod method = 3;
+  // The day on which the money was there, at midnight in UTC. Unset for today.
+  google.protobuf.Timestamp received_on = 4;
+  // The bill that it is for. Empty for the oldest ones.
+  string invoice_id = 5 [(innkeeper.options.v1.names) = NAMES_PART];
+  // Up to 300 characters.
+  string note = 6;
+  // Of the caller's choice, 8 to 64 characters: asking again with the same key does
+  // nothing. So a payment that was sent twice is there once.
+  string key = 7;
+}
+
+message RecordPaymentResponse {}
+
+message TakeBackPaymentRequest {
+  string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
+  // The movement with which it came.
+  string movement_id = 2 [(innkeeper.options.v1.names) = NAMES_PART];
+  // 1 to 300 characters.
+  string why = 3;
+}
+
+message TakeBackPaymentResponse {}
+
+message RecordRefundRequest {
+  string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
+  // Not more than their credit.
+  innkeeper.sales.v1.Money amount = 2;
+  PaymentMethod method = 3;
+  google.protobuf.Timestamp paid_on = 4;
+  string note = 5;
+  string key = 6;
+}
+
+message RecordRefundResponse {}
+
+message WriteOffRequest {
+  string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
+  string invoice_id = 2 [(innkeeper.options.v1.names) = NAMES_PART];
+  // 1 to 300 characters.
+  string why = 3;
+}
+
+message WriteOffResponse {}

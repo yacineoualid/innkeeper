@@ -345,7 +345,7 @@ func (s *Service) AcceptTaxNumber(ctx context.Context, req *salesv1.AcceptTaxNum
 		if err != nil {
 			return err
 		}
-		if err := q.AcceptNumber(ctx, db.AcceptNumberParams{CustomerID: id, By: &by.user, Why: why, Now: now}); err != nil {
+		if err := q.AcceptNumber(ctx, db.AcceptNumberParams{CustomerID: id, By: &by.User, Why: why, Now: now}); err != nil {
 			return err
 		}
 		return s.record(ctx, q, by, audit.ActionTaxNumberAccepted, "customer", id, now, map[string]string{"name": b.Name, "tax_number": b.TaxNumber, "why": why, "was": b.NumberState})

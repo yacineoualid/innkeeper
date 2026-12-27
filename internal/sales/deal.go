@@ -1,0 +1,47 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package sales
+
+import (
+	"context"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/yacineoualid/innkeeper/internal/store/db"
+	"github.com/yacineoualid/innkeeper/internal/tax"
+)
+
+// Deal is who sells and who buys on a day, and how it is taxed: what a bill needs.
+type Deal struct {
+	Seller db.Seller
+	// Buyer is nil as long as nobody entered the customer's billing details.
+	Buyer *db.Buyer
+	// ExemptNote is what a small enterprise writes in place of a tax.
+	ExemptNote string
+	// Tax says how something is taxed that people did by hand, or a program.
+	Tax func(byHand bool) tax.Decision
+}
+
+// ReadDeal returns the deal with a customer on a day. The error says so if nobody entered
+// who sells.
+func ReadDeal(ctx context.Context, q *db.Queries, customer uuid.UUID, on time.Time) (Deal, error) {
+	t, err := readTaxes(ctx, q)
+	if err != nil {
+		return Deal{}, err
+	}
+	out := Deal{Seller: t.seller}
+	if t.saved != nil {
+		out.ExemptNote = t.saved.Note
+	}
+	row, err := buyer(ctx, q, customer)
+	if err != nil {
+		return Deal{}, err
+	}
+	if row != nil {
+		out.Buyer = &row.Buyer
+	}
+	seller, buys := t.on(on), buyerOf(out.Buyer)
+	out.Tax = func(byHand bool) tax.Decision { return tax.Decide(seller, buys, byHand, on) }
+	return out, nil
+}

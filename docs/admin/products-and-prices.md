@@ -2,7 +2,7 @@
 
 What you sell, at which prices, on which terms, and as whom. It is under **Sales** in the console, for a commercial hosting service. If you have customers already and want to begin, press [**Sell from this server**](setup-and-settings.md#sell-from-this-server) in the settings.
 
-**Nobody is billed yet.** [Taxes](taxes.md) are there; invoices, payments and the shop come one after the other, as [the plan](../p3-plan.md) has it. What you enter here is what they will use.
+**Bills do not come by themselves yet.** You [write them](bills.md) for now. Renewals, cards and the shop come one after the other, as [the plan](../p3-plan.md) has it. What you enter here is what they will use.
 
 Owners and staff with the role *Billing* can change all of it. Auditors can read it. System administrators and support do not see prices ([staff and roles](staff-and-roles.md)).
 

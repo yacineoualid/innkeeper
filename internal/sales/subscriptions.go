@@ -271,9 +271,9 @@ func (s *Service) StartSubscription(ctx context.Context, req *salesv1.StartSubsc
 			return err
 		}
 		all := map[string]string{"customer": org.Name, "product": p.Name, "price": offerOf(price).text(), "period": price.Period}
-		row := db.InsertSubscriptionParams{CustomerID: customer, ProductID: product, PriceID: price.ID, AgreedAmount: agreed, Now: now, By: &by.user}
+		row := db.InsertSubscriptionParams{CustomerID: customer, ProductID: product, PriceID: price.ID, AgreedAmount: agreed, Now: now, By: &by.User}
 		if agreed.Valid {
-			row.AgreedBy, row.AgreedAt = &by.user, &now
+			row.AgreedBy, row.AgreedAt = &by.User, &now
 			all["agreed"] = text(agreed, price.Currency)
 		}
 		var a db.HostingAccount
@@ -348,7 +348,7 @@ func (s *Service) toPlan(ctx context.Context, tx pgx.Tx, q *db.Queries, by calle
 	if a.PlanID != nil && *a.PlanID == plan {
 		return nil
 	}
-	return s.plans.Set(ctx, tx, q, by.user, by.ip, a.ID, &plan, nil, now)
+	return s.plans.Set(ctx, tx, q, by.User, by.IP, a.ID, &plan, nil, now)
 }
 
 // lockSubscription returns what a customer has, for whoever changes it. The customer is
@@ -398,7 +398,7 @@ func (s *Service) AgreePrice(ctx context.Context, req *salesv1.AgreePriceRequest
 		}
 		to := db.AgreePriceParams{ID: sub.ID, AgreedAmount: agreed}
 		if agreed.Valid {
-			to.AgreedBy, to.AgreedAt = &by.user, &now
+			to.AgreedBy, to.AgreedAt = &by.User, &now
 		}
 		if err := q.AgreePrice(ctx, to); err != nil {
 			return err
@@ -451,7 +451,7 @@ func (s *Service) EndSubscription(ctx context.Context, req *salesv1.EndSubscript
 				return err
 			}
 		}
-		if err := q.EndSubscription(ctx, db.EndSubscriptionParams{ID: sub.ID, Now: now, By: &by.user}); err != nil {
+		if err := q.EndSubscription(ctx, db.EndSubscriptionParams{ID: sub.ID, Now: now, By: &by.User}); err != nil {
 			return err
 		}
 		if sub.AccountID != nil {

@@ -3,6 +3,7 @@
 import { Notice } from "@innkeeper/ui";
 import { Link } from "@tanstack/react-router";
 import { salesSection, salesSections } from "../../lib/sales.ts";
+import { BillsPage } from "../billing/BillsPage.tsx";
 import { SectionRow, sectionClasses } from "../SectionRow.tsx";
 import { ProductList } from "./ProductList.tsx";
 import { SellerForm } from "./SellerForm.tsx";
@@ -24,8 +25,8 @@ export function SalesPage({
       <div className="flex flex-col gap-1">
         <h1 className="text-2xl font-semibold">Sales</h1>
         <p className="text-fg-muted">
-          What you sell, at which prices, on which terms, and as whom. Nobody is billed yet:
-          invoices and payments come next.
+          What you sell, at which prices, on which terms, and as whom. You write the bills yourself
+          for now; next, they come by themselves.
         </p>
       </div>
       <SectionRow label="Sections of sales" current={current}>
@@ -43,6 +44,7 @@ export function SalesPage({
         ))}
       </SectionRow>
       {current === "products" && <ProductList canManage={canManage} />}
+      {current === "bills" && <BillsPage canManage={canManage} />}
       {current === "taxes" && <TaxesPage canManage={canManage} />}
       {current === "terms" && <TermsList canManage={canManage} />}
       {current === "seller" && <SellerForm canManage={canManage} />}

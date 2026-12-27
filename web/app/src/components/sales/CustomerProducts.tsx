@@ -43,7 +43,7 @@ export function CustomerProducts({ customer }: { customer: Customer }) {
   return (
     <Card
       title="What they have"
-      description={`The products of ${customer.name}. Nobody is billed for them yet.`}
+      description={`The products of ${customer.name}. Bills for them do not come by themselves yet.`}
     >
       <div className="flex flex-col gap-5">
         {error && <Notice tone="danger">{errorMessage(error)}</Notice>}

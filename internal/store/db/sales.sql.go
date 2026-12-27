@@ -395,6 +395,37 @@ func (q *Queries) LockProduct(ctx context.Context, id uuid.UUID) (Product, error
 	return i, err
 }
 
+const lockSeller = `-- name: LockSeller :one
+SELECT id, legal_name, trade_name, address_lines, postcode, city, region, country, email, phone, tax_number, registration, bank_holder, bank_number, bank_code, bank_name, currency, created_at, updated_at FROM sellers WHERE id = $1 FOR UPDATE
+`
+
+func (q *Queries) LockSeller(ctx context.Context, id uuid.UUID) (Seller, error) {
+	row := q.db.QueryRow(ctx, lockSeller, id)
+	var i Seller
+	err := row.Scan(
+		&i.ID,
+		&i.LegalName,
+		&i.TradeName,
+		&i.AddressLines,
+		&i.Postcode,
+		&i.City,
+		&i.Region,
+		&i.Country,
+		&i.Email,
+		&i.Phone,
+		&i.TaxNumber,
+		&i.Registration,
+		&i.BankHolder,
+		&i.BankNumber,
+		&i.BankCode,
+		&i.BankName,
+		&i.Currency,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const namesOfProductsWithPlan = `-- name: NamesOfProductsWithPlan :many
 SELECT name FROM products WHERE plan_id = $1 ORDER BY lower(name)
 `

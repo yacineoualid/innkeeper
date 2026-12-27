@@ -1,0 +1,262 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.billing.v1;
+
+import "google/protobuf/timestamp.proto";
+import "innkeeper/options/v1/options.proto";
+import "innkeeper/sales/v1/money.proto";
+import "innkeeper/sales/v1/seller.proto";
+import "innkeeper/sales/v1/taxes.proto";
+
+// InvoiceService is about bills and credit notes (ADR-0047). A bill is a draft until it is
+// issued. Then it has its number, and never changes: a credit note takes it back.
+// FailedPrecondition where nothing is sold.
+service InvoiceService {
+  // ListInvoices returns a customer's bills and credit notes, the newest first. Drafts are
+  // for the staff.
+  rpc ListInvoices(ListInvoicesRequest) returns (ListInvoicesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "billing.read";
+  }
+  // ListAllInvoices returns those of all customers, the newest first, up to 100 at once.
+  rpc ListAllInvoices(ListAllInvoicesRequest) returns (ListAllInvoicesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "sales.read";
+  }
+  // ReadInvoice returns one with its lines.
+  rpc ReadInvoice(ReadInvoiceRequest) returns (ReadInvoiceResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "billing.read";
+  }
+  // ReadAnyInvoice returns any, also of a customer who is gone.
+  rpc ReadAnyInvoice(ReadAnyInvoiceRequest) returns (ReadAnyInvoiceResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "sales.read";
+  }
+  // SaveDraft makes a draft, or replaces all that is on one.
+  rpc SaveDraft(SaveDraftRequest) returns (SaveDraftResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+  }
+  // RemoveDraft throws one away. It never had a number, so nothing is missing.
+  rpc RemoveDraft(RemoveDraftRequest) returns (RemoveDraftResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+  }
+  // IssueInvoice gives a draft its number and its day. Credit that the customer has is used
+  // for it at once. FailedPrecondition as long as the seller's or the customer's billing
+  // details are missing.
+  rpc IssueInvoice(IssueInvoiceRequest) returns (IssueInvoiceResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+  }
+  // CreditInvoice takes a bill back, or a part of it, with a credit note. What was paid for
+  // it already is the customer's credit.
+  rpc CreditInvoice(CreditInvoiceRequest) returns (CreditInvoiceResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+  }
+}
+
+// InvoiceKind is what a paper is.
+enum InvoiceKind {
+  INVOICE_KIND_UNSPECIFIED = 0;
+  INVOICE_KIND_INVOICE = 1;
+  INVOICE_KIND_CREDIT_NOTE = 2;
+}
+
+// InvoiceState is what became of one.
+enum InvoiceState {
+  INVOICE_STATE_UNSPECIFIED = 0;
+  INVOICE_STATE_DRAFT = 1;
+  // It is to be paid.
+  INVOICE_STATE_OPEN = 2;
+  // It should have been paid by now.
+  INVOICE_STATE_OVERDUE = 3;
+  // Nothing is owed any more. That is so for credit notes from the beginning.
+  INVOICE_STATE_SETTLED = 4;
+}
+
+// InvoiceLine is something that is billed.
+message InvoiceLine {
+  // 1 to 500 characters.
+  string description = 1;
+  uint32 quantity = 2;
+  // What one costs, with the tax in it or not.
+  innkeeper.sales.v1.Money price = 3;
+  bool tax_included = 4;
+  // People did it, and not a program: the tax office tells the two apart (ADR-0046).
+  bool by_hand = 5;
+  // The first and the last day that it is for, at midnight in UTC. Both or none.
+  google.protobuf.Timestamp from = 6;
+  google.protobuf.Timestamp to = 7;
+  // What of the customer's it is about. Empty for none.
+  string subscription_id = 8 [(innkeeper.options.v1.names) = NAMES_PART];
+
+  // The rest is ignored in requests.
+  // The line without its tax.
+  innkeeper.sales.v1.Money net = 9;
+  // Which of the bill's taxes it has, counted from 1.
+  uint32 tax = 10;
+}
+
+// InvoiceTax is how much of a bill is taxed in one way.
+message InvoiceTax {
+  innkeeper.sales.v1.Tax tax = 1;
+  innkeeper.sales.v1.Money net = 2;
+  innkeeper.sales.v1.Money amount = 3;
+}
+
+// Party is who sells or who buys, as a bill has it. It stays as it was then.
+message Party {
+  string name = 1;
+  // Of the seller: what people know it by, if that is another name.
+  string trade_name = 2;
+  innkeeper.sales.v1.PostalAddress address = 3;
+  string tax_number = 4;
+  string registration = 5;
+  string email = 6;
+  string phone = 7;
+  innkeeper.sales.v1.BankAccount bank = 8;
+  // Of the buyer: a business that buys for itself.
+  bool firm = 9;
+}
+
+// Parties are both sides of a bill.
+message Parties {
+  Party seller = 1;
+  Party buyer = 2;
+  // What a small enterprise writes in place of a tax.
+  string exempt_note = 3;
+}
+
+// Invoice is a bill, or a credit note.
+message Invoice {
+  string id = 1;
+  InvoiceKind kind = 2;
+  InvoiceState state = 3;
+  // Empty for a draft.
+  string number = 4;
+  google.protobuf.Timestamp issued_at = 5;
+  google.protobuf.Timestamp due_at = 6;
+  innkeeper.sales.v1.Money net = 7;
+  innkeeper.sales.v1.Money tax = 8;
+  innkeeper.sales.v1.Money gross = 9;
+  // What is still to be paid. Zero for a credit note.
+  innkeeper.sales.v1.Money owed = 10;
+  // Whose it is. Empty once the customer is gone.
+  string customer_id = 11;
+  string customer_name = 12;
+  // Of a credit note: the bill that it takes back.
+  string corrects_id = 13;
+  string corrects_number = 14;
+  // For the transfer.
+  string reference = 15;
+  // Whether some of it was taken back by credit notes.
+  bool credited = 16;
+  // ISO 639-1, such as "en".
+  string language = 17;
+}
+
+// InvoiceDetails is an invoice with all that is on it.
+message InvoiceDetails {
+  Invoice invoice = 1;
+  repeated InvoiceLine lines = 2;
+  repeated InvoiceTax taxes = 3;
+  // Of a draft: as they are now. Unset as long as they are missing.
+  Parties parties = 4;
+  // What stands at the end, up to 1,000 characters.
+  string note = 5;
+  // Why it cannot be issued yet, for a draft. Empty if it can.
+  string missing = 6 [(innkeeper.options.v1.staff_only) = true];
+  // The credit notes for it.
+  repeated Invoice credit_notes = 7;
+}
+
+message ListInvoicesRequest {
+  string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
+}
+
+message ListInvoicesResponse {
+  repeated Invoice invoices = 1;
+}
+
+message ListAllInvoicesRequest {
+  // Unspecified for all.
+  InvoiceState state = 1;
+  // A part of a number, or of a customer's name.
+  string search = 2;
+  // The last ID of the page before; empty for the first.
+  string after = 3 [(innkeeper.options.v1.names) = NAMES_STAFF];
+}
+
+message ListAllInvoicesResponse {
+  repeated Invoice invoices = 1;
+  // There are more.
+  bool more = 2;
+}
+
+message ReadInvoiceRequest {
+  string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
+  string invoice_id = 2 [(innkeeper.options.v1.names) = NAMES_PART];
+}
+
+message ReadInvoiceResponse {
+  InvoiceDetails details = 1;
+}
+
+message ReadAnyInvoiceRequest {
+  string invoice_id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+}
+
+message ReadAnyInvoiceResponse {
+  InvoiceDetails details = 1;
+}
+
+message SaveDraftRequest {
+  string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
+  // Empty for a new one.
+  string invoice_id = 2 [(innkeeper.options.v1.names) = NAMES_PART];
+  // One at least, up to 100, all in one currency.
+  repeated InvoiceLine lines = 3;
+  string note = 4;
+}
+
+message SaveDraftResponse {
+  InvoiceDetails details = 1;
+}
+
+message RemoveDraftRequest {
+  string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
+  string invoice_id = 2 [(innkeeper.options.v1.names) = NAMES_PART];
+}
+
+message RemoveDraftResponse {}
+
+message IssueInvoiceRequest {
+  string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
+  string invoice_id = 2 [(innkeeper.options.v1.names) = NAMES_PART];
+}
+
+message IssueInvoiceResponse {
+  InvoiceDetails details = 1;
+}
+
+// CreditLine is how much of a line is taken back.
+message CreditLine {
+  // Which of the bill's lines, counted from 1.
+  uint32 line = 1;
+  // With its tax, if there was some: what the customer gets back.
+  innkeeper.sales.v1.Money amount = 2;
+}
+
+message CreditInvoiceRequest {
+  string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
+  string invoice_id = 2 [(innkeeper.options.v1.names) = NAMES_PART];
+  // None for all that is left.
+  repeated CreditLine lines = 3;
+  // Why, for the customer to read: 1 to 500 characters.
+  string reason = 4;
+}
+
+message CreditInvoiceResponse {
+  InvoiceDetails details = 1;
+}

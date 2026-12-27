@@ -4,7 +4,7 @@ How much tax there is on a sale, whose it is, and what a customer pays. It is un
 
 **Innkeeper is no tax adviser.** It knows the usual rules for hosts in Europe and does the arithmetic. Whether a rule holds for you, somebody has to say who knows your business. The page has a form to [try a sale](#try-a-sale), so that you can go through your cases with them.
 
-Nobody is billed yet. What you say here is what invoices will use.
+What you say here is what [bills](bills.md) use.
 
 ## You and the tax office
 

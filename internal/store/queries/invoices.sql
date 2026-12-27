@@ -1,0 +1,120 @@
+-- SPDX-License-Identifier: AGPL-3.0-only
+-- Invoices and credit notes (ADR-0047).
+
+-- name: GetBillingSettings :one
+SELECT * FROM billing_settings WHERE seller_id = @seller_id;
+
+-- name: SaveBillingSettings :exec
+INSERT INTO billing_settings (seller_id, due_days, footer, updated_at) VALUES (@seller_id, @due_days, @footer, @now)
+ON CONFLICT (seller_id) DO UPDATE SET due_days = @due_days, footer = @footer, updated_at = @now;
+
+-- name: ListInvoiceSeries :many
+SELECT * FROM invoice_series WHERE seller_id = @seller_id;
+
+-- name: SaveInvoiceSeries :exec
+INSERT INTO invoice_series (seller_id, kind, prefix, digits, next, year, updated_at)
+VALUES (@seller_id, @kind, @prefix, @digits, @next, @year, @now)
+ON CONFLICT (seller_id, kind) DO UPDATE SET prefix = @prefix, digits = @digits, next = @next, year = @year, updated_at = @now;
+
+-- name: TakeInvoiceNumber :one
+-- The number that comes next, which nobody else gets: the row is locked until the
+-- transaction ends, and if that fails, the number is still free.
+UPDATE invoice_series SET next = CASE WHEN year <> 0 AND year <> @year::integer THEN 2 ELSE next + 1 END,
+    year = CASE WHEN year <> 0 THEN @year ELSE 0 END, updated_at = @now
+WHERE seller_id = @seller_id AND kind = @kind
+RETURNING prefix, digits, (next - 1)::bigint AS number;
+
+-- name: HighestInvoiceNumber :one
+-- The highest number that was given with some words before it.
+SELECT coalesce(max(substr(number, length(@prefix::text) + 1)::bigint), 0)::bigint AS highest
+FROM invoices WHERE seller_id = @seller_id AND number LIKE @pattern::text AND substr(number, length(@prefix) + 1) ~ '^[0-9]{1,18}$';
+
+-- name: InsertInvoice :one
+INSERT INTO invoices (seller_id, customer_id, kind, corrects_id, currency, net, tax, gross, language, note, created_at, created_by, updated_at)
+VALUES (@seller_id, @customer_id, @kind, @corrects_id, @currency, @net, @tax, @gross, @language, @note, @now, @by, @now)
+RETURNING *;
+
+-- name: UpdateDraftInvoice :one
+UPDATE invoices SET currency = @currency, net = @net, tax = @tax, gross = @gross, language = @language, note = @note, updated_at = @now
+WHERE id = @id AND number IS NULL
+RETURNING *;
+
+-- name: IssueInvoice :one
+UPDATE invoices SET number = @number::text, issued_at = @now::timestamptz, due_at = @due_at, reference = @reference, parties = @parties,
+    buyer_country = @buyer_country, buyer_firm = @buyer_firm, updated_at = @now
+WHERE id = @id AND number IS NULL
+RETURNING *;
+
+-- name: DeleteDraftInvoice :execrows
+DELETE FROM invoices WHERE id = @id AND customer_id = @customer_id::uuid AND number IS NULL;
+
+-- name: DeleteInvoiceLines :exec
+DELETE FROM invoice_lines WHERE invoice_id = @invoice_id;
+
+-- name: DeleteInvoiceTaxes :exec
+DELETE FROM invoice_taxes WHERE invoice_id = @invoice_id;
+
+-- name: InsertInvoiceLine :exec
+INSERT INTO invoice_lines (invoice_id, position, description, quantity, price, tax_included, by_hand, net, tax_position, period_from, period_to, subscription_id, credits_line)
+VALUES (@invoice_id, @position, @description, @quantity, @price, @tax_included, @by_hand, @net, @tax_position, @period_from, @period_to, @subscription_id, @credits_line);
+
+-- name: InsertInvoiceTax :exec
+INSERT INTO invoice_taxes (invoice_id, position, kind, country, name, rate, net, tax)
+VALUES (@invoice_id, @position, @kind, @country, @name, @rate, @net, @tax);
+
+-- name: LockInvoice :one
+SELECT * FROM invoices WHERE id = @id AND customer_id = @customer_id::uuid FOR UPDATE;
+
+-- name: ListInvoices :many
+-- With what is still owed for each. An empty filter is all.
+SELECT sqlc.embed(i), coalesce(o.name, i.parties->'buyer'->>'name', '')::text AS customer_name, coalesce(c.number, '')::text AS corrects_number,
+    coalesce((SELECT sum(e.amount) FROM ledger_entries e WHERE e.invoice_id = i.id), 0)::bigint AS owed,
+    EXISTS (SELECT 1 FROM invoices n WHERE n.corrects_id = i.id)::boolean AS credited
+FROM invoices i LEFT JOIN organizations o ON o.id = i.customer_id LEFT JOIN invoices c ON c.id = i.corrects_id
+WHERE (sqlc.narg('customer_id')::uuid IS NULL OR i.customer_id = sqlc.narg('customer_id'))
+    AND (sqlc.narg('id')::uuid IS NULL OR i.id = sqlc.narg('id'))
+    AND (sqlc.narg('corrects_id')::uuid IS NULL OR i.corrects_id = sqlc.narg('corrects_id'))
+    AND (@drafts::boolean OR i.number IS NOT NULL)
+    AND (@search::text = '' OR i.number ILIKE '%' || @search || '%' OR o.name ILIKE '%' || @search || '%')
+    AND (@state::text = ''
+        OR @state = 'draft' AND i.number IS NULL
+        OR i.number IS NOT NULL AND (@state = 'settled') = (coalesce((SELECT sum(e.amount) FROM ledger_entries e WHERE e.invoice_id = i.id), 0) = 0) AND @state <> 'draft'
+            AND (@state = 'settled' OR (@state = 'overdue') = (i.due_at < @now::timestamptz)))
+    AND (sqlc.narg('before')::timestamptz IS NULL OR (coalesce(i.issued_at, i.created_at), i.id) < (sqlc.narg('before'), sqlc.narg('before_id')::uuid))
+ORDER BY coalesce(i.issued_at, i.created_at) DESC, i.id DESC
+LIMIT @most::integer;
+
+-- name: ListInvoiceLines :many
+SELECT * FROM invoice_lines WHERE invoice_id = @invoice_id ORDER BY position;
+
+-- name: ListInvoiceTaxes :many
+SELECT * FROM invoice_taxes WHERE invoice_id = @invoice_id ORDER BY position;
+
+-- name: CreditedOfInvoice :many
+-- What credit notes took back of each line of an invoice so far, without tax.
+SELECT l.credits_line::integer AS line, sum(l.net)::bigint AS net
+FROM invoice_lines l JOIN invoices n ON n.id = l.invoice_id
+WHERE n.corrects_id = @invoice_id::uuid GROUP BY l.credits_line;
+
+-- name: CreditedTaxOfInvoice :many
+-- And of each of its taxes: credit notes have the taxes of the invoice in the same places.
+SELECT t.position, sum(t.net)::bigint AS net, sum(t.tax)::bigint AS tax
+FROM invoice_taxes t JOIN invoices n ON n.id = t.invoice_id
+WHERE n.corrects_id = @invoice_id::uuid GROUP BY t.position;
+
+-- name: OpenInvoices :many
+-- A customer's invoices in a currency that are not paid yet, those that are due first.
+SELECT i.id, sum(e.amount)::bigint AS owed
+FROM invoices i JOIN ledger_entries e ON e.invoice_id = i.id
+WHERE i.customer_id = @customer_id::uuid AND i.currency = @currency
+GROUP BY i.id HAVING sum(e.amount) > 0
+ORDER BY i.due_at, i.issued_at, i.id;
+
+-- name: OwedByCustomer :many
+SELECT i.currency, sum(e.amount)::bigint AS owed, coalesce(sum(e.amount) FILTER (WHERE i.due_at < @now::timestamptz), 0)::bigint AS overdue
+FROM invoices i JOIN ledger_entries e ON e.invoice_id = i.id
+WHERE i.customer_id = @customer_id::uuid
+GROUP BY i.currency ORDER BY i.currency;
+
+-- name: DeleteDraftsOfCustomer :exec
+DELETE FROM invoices WHERE customer_id = @customer_id::uuid AND number IS NULL;

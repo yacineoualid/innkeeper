@@ -24,7 +24,9 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/auth"
 	"github.com/yacineoualid/innkeeper/internal/identity"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
+	"github.com/yacineoualid/innkeeper/internal/ledger"
 	"github.com/yacineoualid/innkeeper/internal/mailer"
+	"github.com/yacineoualid/innkeeper/internal/money"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 	"github.com/yacineoualid/innkeeper/internal/store/storetest"
@@ -583,6 +585,41 @@ func TestCustomerWithProducts(t *testing.T) {
 	_, err = h.s.RemoveCustomer(h.staff, remove)
 	h.code("remove a customer who has something", err, connect.CodeFailedPrecondition, "still has products")
 	h.one(`UPDATE subscriptions SET ended_at = now() WHERE id = $1 RETURNING id`, sub)
+
+	// They were billed for it, and paid only a part (ADR-0047).
+	seller := h.one(`INSERT INTO sellers (legal_name, address_lines, city, country, currency, created_at, updated_at) VALUES ('Ada', '{Street 1}', 'Berlin', 'DE', 'EUR', now(), now()) RETURNING id`)
+	bill := h.one(`INSERT INTO invoices (seller_id, customer_id, kind, currency, net, tax, gross, language, created_at, updated_at) VALUES ($1, $2, 'invoice', 'EUR', 100, 0, 100, 'en', now(), now()) RETURNING id`, seller, bakery)
+	draft := h.one(`INSERT INTO invoices (seller_id, customer_id, kind, currency, net, tax, gross, language, created_at, updated_at) VALUES ($1, $2, 'invoice', 'EUR', 100, 0, 100, 'en', now(), now()) RETURNING id`, seller, bakery)
+	h.one(`WITH l AS (INSERT INTO invoice_lines (invoice_id, position, description, quantity, price, tax_included, by_hand, net, tax_position, subscription_id) VALUES ($1, 1, 'More room', 1, 100, true, false, 100, 1, $2))
+		UPDATE invoices SET id = id WHERE id = $1 RETURNING id`, bill, sub)
+	h.one(`UPDATE invoices SET number = '1', issued_at = now() WHERE id = $1 RETURNING id`, bill)
+	moveMoney := func(key string, kind ledger.Kind, bank, owed int64) {
+		t.Helper()
+		euros := func(n int64) money.Amount {
+			a, err := money.New(n, "EUR")
+			h.ok("make an amount", err)
+			return a
+		}
+		h.ok("move money", h.st.Tx(t.Context(), func(q *db.Queries) error {
+			return ledger.Post(t.Context(), q, ledger.Movement{Key: key, Kind: kind, Customer: bakery, At: time.Now(), Entries: []ledger.Entry{
+				{Account: ledger.Bank, Amount: euros(bank)}, {Account: ledger.Receivable, Invoice: &bill, Amount: euros(owed)},
+			}}, time.Now())
+		}))
+	}
+	moveMoney("a", ledger.Issued, -100, 100)
+	moveMoney("b", ledger.Received, 60, -60)
+	_, err = h.s.RemoveCustomer(h.staff, remove)
+	h.code("remove a customer who owes something", err, connect.CodeFailedPrecondition, "still has open bills")
+	moveMoney("c", ledger.Received, 40, -40)
 	_, err = h.s.RemoveCustomer(h.staff, remove)
 	h.ok("remove a customer who has nothing any more", err)
+	// The bill stays, and the draft goes.
+	var number, line string
+	h.ok("read the bill", h.st.Pool().QueryRow(t.Context(), `SELECT i.number, l.description FROM invoices i JOIN invoice_lines l ON l.invoice_id = i.id WHERE i.customer_id IS NULL AND l.subscription_id IS NULL`).Scan(&number, &line))
+	if number != "1" || line != "More room" {
+		t.Errorf("the bill is %q for %q", number, line)
+	}
+	if err := h.st.Pool().QueryRow(t.Context(), `SELECT number FROM invoices WHERE id = $1`, draft).Scan(&number); err == nil {
+		t.Error("the draft is still there")
+	}
 }

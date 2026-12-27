@@ -526,6 +526,12 @@ For the owner besides, whenever it suits:
   - What a customer has shows what they pay with their own tax, and the staff read how hosting is taxed for them and what to look into.
   - The server checks have a tax office of their own (`tradeworld.py`), which cannot say at first. In the long browser test, a customer becomes a firm in France and pays less.
 - P3 slice 3, design: [ADR-0047](adr/0047-invoices-and-the-ledger.md), **invoices, payments and the ledger**. Its three questions are decided as recommended; German is the second language. The law was read for the EU, the UK, Switzerland and ten countries. In some, a host may not simply write bills with a new program, and Innkeeper will say so before the first one.
+- P3 slice 3, second pull request: **the ledger, bills, credit notes and payments** ([guide](admin/bills.md)), with migration 00074 and the contract `innkeeper.billing.v1`.
+  - `internal/ledger`: each movement has sides that are zero together, and nothing happens twice for its key. The database refuses the rest, tried in ten ways.
+  - `internal/billing`: a bill gets its number in the transaction that issues it. 24 bills at once, some of which fail, leave no gap. A test makes up 250 things that happen to two customers' money, mistakes included, and looks at nine sums after each.
+  - The tax is counted once for each rate. 20,000 made-up bills agree to the cent.
+  - Sales → **Bills**, a page for each bill, and *Bills and payments* on the customer's page. The page says where a host cannot simply use these bills (`internal/billing/countries.go`).
+  - A customer who owes something, or has credit, cannot be removed. Bills of those who are gone stay.
 
 ## Next
 
