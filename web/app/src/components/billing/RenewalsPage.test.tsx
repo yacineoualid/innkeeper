@@ -6,6 +6,7 @@ import { Code, ConnectError, createRouterTransport } from "@connectrpc/connect";
 import {
   CancellationService,
   EndingService,
+  PriceChangeService,
   ReadRenewalsResponseSchema,
   RenewalService,
   type SetAutomaticBillingRequest,
@@ -26,8 +27,40 @@ function server(automatic = false, restored = false) {
     billed: [] as string[],
     early: [] as boolean[],
     closed: [] as string[],
+    stopped: [] as string[],
+    reminders: [] as { days: number; short: boolean }[],
   };
   const transport = createRouterTransport(({ service }) => {
+    service(PriceChangeService, {
+      listPriceChanges: () => ({
+        changes: [
+          {
+            id: "h1",
+            productName: "Small hosting",
+            startsOn: on(2027, 2, 10),
+            applied: 2,
+            asked: 1,
+            declined: 1,
+            without: [
+              {
+                subscriptionId: "s7",
+                customerId: "c7",
+                customerName: "Cleos Cafe",
+                declined: true,
+              },
+            ],
+          },
+        ],
+      }),
+      stopPriceChange: (req) => {
+        calls.stopped.push(req.id);
+        return {};
+      },
+      saveReminders: (req) => {
+        calls.reminders.push({ days: req.days, short: req.short });
+        return {};
+      },
+    });
     service(CancellationService, {
       listCancellations: () => ({
         cancellations: [
@@ -82,6 +115,8 @@ function server(automatic = false, restored = false) {
         create(ReadRenewalsResponseSchema, {
           automatic,
           leadDays: 14,
+          remindDays: 45,
+          remindShort: true,
           restoredFrom: restored ? on(2027, 1, 3) : undefined,
           coming: [
             {
@@ -186,6 +221,31 @@ describe("RenewalsPage", () => {
     );
     fireEvent.click(screen.getByLabelText(/^After their first period/));
     await waitFor(() => expect(calls.early).toEqual([false]));
+  });
+
+  it("shows other prices, and stops one", async () => {
+    const { calls, transport } = server(true);
+    renderWithApi(<RenewalsPage canManage />, transport);
+    const list = await screen.findByRole("list", { name: "Other prices for those who have it" });
+    expect(list).toHaveTextContent("2 pay it, 1 have not answered, 1 said no.");
+    expect(within(list).getByText("Cleos Cafe")).toBeInTheDocument();
+    fireEvent.click(within(list).getByRole("button", { name: "Stop it: Small hosting" }));
+    await waitFor(() => expect(calls.stopped).toEqual(["h1"]));
+  });
+
+  it("saves when customers are reminded", async () => {
+    const { calls, transport } = server(true);
+    renderWithApi(<RenewalsPage canManage />, transport);
+    const form = within(await screen.findByRole("form", { name: "Reminders" }));
+    const days = form.getByLabelText(/^Days before a period of half a year/);
+    expect(days).toHaveValue("45");
+    fireEvent.change(days, { target: { value: "x" } });
+    fireEvent.click(form.getByRole("button", { name: "Save the reminders" }));
+    expect(await form.findByText("Enter a number of days from 0 to 90.")).toBeVisible();
+    fireEvent.change(days, { target: { value: "30" } });
+    fireEvent.click(form.getByLabelText(/^Remind consumers twice a year/));
+    fireEvent.click(form.getByRole("button", { name: "Save the reminders" }));
+    await waitFor(() => expect(calls.reminders).toEqual([{ days: 30, short: false }]));
   });
 
   it("shows cancellations that somebody has to look at", async () => {

@@ -30,6 +30,10 @@ var (
 	errNotTheirs      = connect.NewError(connect.CodeFailedPrecondition, "this project is not one of the customer's, or it was removed")
 )
 
+var offerStates = map[salesv1.OfferState]string{
+	salesv1.OfferState_OFFER_STATE_ASKED: "asked", salesv1.OfferState_OFFER_STATE_AGREED: "agreed", salesv1.OfferState_OFFER_STATE_TOLD: "told",
+}
+
 // applyTo has a project get what its limits come to now. One that is removed gets it if
 // it comes back. The caller holds its lock.
 func (s *Service) applyTo(ctx context.Context, tx pgx.Tx, q *db.Queries, a db.HostingAccount, now time.Time) error {
@@ -93,6 +97,20 @@ func (s *Service) subscriptions(ctx context.Context, q *db.Queries, customer, id
 			if period.Period(r.ProductPrice.Period).Months() > 0 && r.Subscription.BilledTo != nil && !r.Subscription.Fresh {
 				m.BilledTo, m.Renews = timestamppb.New(*r.Subscription.BilledTo), automatic && r.Subscription.EndedAt == nil
 			}
+		}
+		if o := r.OfferState; prices && o != nil && r.Subscription.EndedAt == nil && r.Subscription.BilledTo != nil {
+			m.Offer = &salesv1.PriceOffer{State: valueOf(offerStates, *o), Amount: message(r.OfferAmount.Int64, r.ProductPrice.Currency), TaxIncluded: r.OfferTaxIncluded.Bool}
+			from, p := r.Subscription.BilledTo.AddDate(0, 0, 1), period.Period(r.ProductPrice.Period)
+			for from.Before(*r.OfferOn) {
+				from = p.Next(from, int(r.Subscription.Anchor.Int16))
+			}
+			m.Offer.From = timestamppb.New(from)
+			then, with := r, &salesv1.Subscription{}
+			then.ProductPrice.Amount, then.ProductPrice.TaxIncluded, then.Subscription.AgreedAmount.Valid = r.OfferAmount.Int64, r.OfferTaxIncluded.Bool, false
+			if err := withTax(then, with); err != nil {
+				return nil, err
+			}
+			m.Offer.Pays = with.GetPays()
 		}
 		if r.ProjectID != nil {
 			m.ProjectId, m.ProjectName, m.ProjectRemoved = r.ProjectID.String(), *r.ProjectName, r.ProjectRemovedAt != nil
@@ -450,6 +468,10 @@ func (s *Service) AgreePrice(ctx context.Context, req *salesv1.AgreePriceRequest
 			to.AgreedBy, to.AgreedAt = &by.User, &now
 		}
 		if err := q.AgreePrice(ctx, to); err != nil {
+			return err
+		}
+		// Another price that somebody asked about or told them of is no matter any more.
+		if err := q.DropPriceOffer(ctx, sub.ID); err != nil {
 			return err
 		}
 		names, err := s.products(ctx, q, sub.ProductID)

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const billedBeyond = `-- name: BilledBeyond :one
@@ -169,27 +170,35 @@ func (q *Queries) ListBillingProblems(ctx context.Context) ([]ListBillingProblem
 }
 
 const livingSubscriptions = `-- name: LivingSubscriptions :many
-SELECT s.id, s.customer_id, s.product_id, s.price_id, s.agreed_amount, s.agreed_by, s.agreed_at, s.account_id, s.started_at, s.started_by, s.ended_at, s.ended_by, s.billed_to, s.anchor, s.fresh, s.ends_on, s.ending_at, s.ending_by, s.ending_how, s.ends_with, s.keep_project, s.keep_money, s.follows_id, s.contract_since, s.coterm_to, s.becomes_price_id, s.taken_back, p.name AS product_name, p.kind, p.by_hand, c.id, c.product_id, c.currency, c.period, c.amount, c.setup, c.tax_included, c.created_at, c.ended_at, o.name AS customer_name,
-    coalesce(a.name, '')::text AS project_name, a.id AS project_id, a.subscription_id AS hosting_id
+SELECT s.id, s.customer_id, s.product_id, s.price_id, s.agreed_amount, s.agreed_by, s.agreed_at, s.account_id, s.started_at, s.started_by, s.ended_at, s.ended_by, s.billed_to, s.anchor, s.fresh, s.ends_on, s.ending_at, s.ending_by, s.ending_how, s.ends_with, s.keep_project, s.keep_money, s.follows_id, s.contract_since, s.coterm_to, s.becomes_price_id, s.taken_back, s.reminded_for, s.reminded_at, p.name AS product_name, p.kind, p.by_hand, c.id, c.product_id, c.currency, c.period, c.amount, c.setup, c.tax_included, c.created_at, c.ended_at, o.name AS customer_name,
+    coalesce(a.name, '')::text AS project_name, a.id AS project_id, a.subscription_id AS hosting_id,
+    -- Another price that they agreed to, or were told of, for periods from a day on.
+    r.starts_on AS rise_on, n.amount AS rise_amount, n.tax_included AS rise_tax_included
 FROM subscriptions s
 JOIN products p ON p.id = s.product_id
 JOIN product_prices c ON c.id = s.price_id
 JOIN organizations o ON o.id = s.customer_id
 LEFT JOIN hosting_accounts a ON (a.id = s.account_id OR a.subscription_id = s.id) AND a.removed_at IS NULL
+LEFT JOIN price_offers f ON f.subscription_id = s.id AND f.state IN ('agreed', 'told')
+LEFT JOIN price_changes r ON r.id = f.change_id
+LEFT JOIN product_prices n ON n.id = r.to_price_id
 WHERE s.ended_at IS NULL AND ($1::uuid IS NULL OR s.customer_id = $1)
 ORDER BY o.name, s.customer_id, p.kind <> 'hosting', p.kind = 'other', s.started_at, s.id
 `
 
 type LivingSubscriptionsRow struct {
-	Subscription Subscription
-	ProductName  string
-	Kind         string
-	ByHand       bool
-	ProductPrice ProductPrice
-	CustomerName string
-	ProjectName  string
-	ProjectID    *uuid.UUID
-	HostingID    *uuid.UUID
+	Subscription    Subscription
+	ProductName     string
+	Kind            string
+	ByHand          bool
+	ProductPrice    ProductPrice
+	CustomerName    string
+	ProjectName     string
+	ProjectID       *uuid.UUID
+	HostingID       *uuid.UUID
+	RiseOn          *time.Time
+	RiseAmount      pgtype.Int8
+	RiseTaxIncluded pgtype.Bool
 }
 
 // What a customer has, or all of them: hosting, then the extras for projects, then the rest.
@@ -230,6 +239,8 @@ func (q *Queries) LivingSubscriptions(ctx context.Context, customerID *uuid.UUID
 			&i.Subscription.CotermTo,
 			&i.Subscription.BecomesPriceID,
 			&i.Subscription.TakenBack,
+			&i.Subscription.RemindedFor,
+			&i.Subscription.RemindedAt,
 			&i.ProductName,
 			&i.Kind,
 			&i.ByHand,
@@ -246,6 +257,9 @@ func (q *Queries) LivingSubscriptions(ctx context.Context, customerID *uuid.UUID
 			&i.ProjectName,
 			&i.ProjectID,
 			&i.HostingID,
+			&i.RiseOn,
+			&i.RiseAmount,
+			&i.RiseTaxIncluded,
 		); err != nil {
 			return nil, err
 		}

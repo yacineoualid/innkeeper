@@ -74,6 +74,29 @@ message Subscription {
   string ends_with = 21;
   // The product that comes in its place after its last day. Empty for none.
   string becomes = 22;
+  // Another price for it. Unset for none, and for those who may not see prices.
+  PriceOffer offer = 23;
+}
+
+// OfferState is what became of another price.
+enum OfferState {
+  OFFER_STATE_UNSPECIFIED = 0;
+  // They have to agree, and have not said anything.
+  OFFER_STATE_ASKED = 1;
+  OFFER_STATE_AGREED = 2;
+  // It comes unless they leave.
+  OFFER_STATE_TOLD = 3;
+}
+
+// PriceOffer is another price for what a customer has.
+message PriceOffer {
+  OfferState state = 1;
+  Money amount = 2;
+  bool tax_included = 3;
+  // What they pay with tax then. Unset as long as the seller is not known.
+  TaxedAmount pays = 4;
+  // The first day of the first period for which it is.
+  google.protobuf.Timestamp from = 5;
 }
 
 message ListSubscriptionsRequest {

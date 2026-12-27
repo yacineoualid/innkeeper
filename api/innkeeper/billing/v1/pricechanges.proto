@@ -1,0 +1,117 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.billing.v1;
+
+import "google/protobuf/timestamp.proto";
+import "innkeeper/options/v1/options.proto";
+import "innkeeper/sales/v1/products.proto";
+
+// PriceChangeService has another price for those who have a product already, and reminders
+// before something renews (ADR-0048, decisions 21 to 26). Days are at midnight in UTC,
+// whatever the time zone of the seller is.
+service PriceChangeService {
+  // StartPriceChange asks or tells all who have a product at one price that it is another one.
+  // It is for periods that begin on a day or later, and that is 30 days ahead at least for a
+  // higher price. Whoever has a price of their own is left out, and so is whoever nobody said
+  // the time of until which it is paid. FailedPrecondition for prices of two products, in two
+  // currencies or for two kinds of periods.
+  rpc StartPriceChange(StartPriceChangeRequest) returns (StartPriceChangeResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+  }
+  rpc ListPriceChanges(ListPriceChangesRequest) returns (ListPriceChangesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "sales.read";
+  }
+  // StopPriceChange leaves everybody at the old price who was not billed at the new one yet.
+  rpc StopPriceChange(StopPriceChangeRequest) returns (StopPriceChangeResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+  }
+  // AnswerPriceChange is for a customer's owner alone. They can change their answer until
+  // something was billed at the new price.
+  rpc AnswerPriceChange(AnswerPriceChangeRequest) returns (AnswerPriceChangeResponse) {
+    option (innkeeper.options.v1.permission) = "billing.manage";
+  }
+  // SaveReminders says when customers are reminded of what renews.
+  rpc SaveReminders(SaveRemindersRequest) returns (SaveRemindersResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+  }
+}
+
+message StartPriceChangeRequest {
+  // At which they have it.
+  string from_price_id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  // One of the same product that is offered now.
+  string to_price_id = 2 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  google.protobuf.Timestamp starts_on = 3;
+  // They pay the old price until they agree. Without it, they are told, and can leave.
+  // Consumers of a seller in Germany or Austria are asked in any case, as there is no other
+  // way. For a lower price, nobody is asked.
+  bool ask = 4;
+  // Only says how many it would be.
+  bool preview = 5;
+}
+
+message StartPriceChangeResponse {
+  uint32 asked = 1;
+  uint32 told = 2;
+  // Those with a price of their own, or without a day until which it is paid.
+  uint32 left_out = 3;
+}
+
+message ListPriceChangesRequest {}
+
+// NoAgreement is somebody who said no, or nothing yet.
+message NoAgreement {
+  string subscription_id = 1;
+  string customer_id = 2;
+  string customer_name = 3;
+  bool declined = 4;
+}
+
+message PriceChange {
+  string id = 1;
+  string product_name = 2;
+  innkeeper.sales.v1.Price from = 3;
+  innkeeper.sales.v1.Price to = 4;
+  google.protobuf.Timestamp starts_on = 5;
+  google.protobuf.Timestamp created_at = 6;
+  bool stopped = 7;
+  // How many of those who still have it: were asked, agreed and wait for it, said no, were
+  // told and wait for it, and pay it.
+  uint32 asked = 8;
+  uint32 agreed = 9;
+  uint32 declined = 10;
+  uint32 told = 11;
+  uint32 applied = 12;
+  repeated NoAgreement without = 13;
+}
+
+message ListPriceChangesResponse {
+  // The last 50, the newest first.
+  repeated PriceChange changes = 1;
+}
+
+message StopPriceChangeRequest {
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+}
+
+message StopPriceChangeResponse {}
+
+message AnswerPriceChangeRequest {
+  string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
+  string subscription_id = 2 [(innkeeper.options.v1.names) = NAMES_PART];
+  bool agree = 3;
+}
+
+message AnswerPriceChangeResponse {}
+
+message SaveRemindersRequest {
+  // Before a period of half a year or more begins: 0 for never, up to 90.
+  uint32 days = 1;
+  // Consumers hear of their shorter things twice a year.
+  bool short = 2;
+}
+
+message SaveRemindersResponse {}

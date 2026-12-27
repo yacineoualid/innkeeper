@@ -21,12 +21,17 @@ GROUP BY s.customer_id ORDER BY min(s.billed_to), s.customer_id;
 -- name: LivingSubscriptions :many
 -- What a customer has, or all of them: hosting, then the extras for projects, then the rest.
 SELECT sqlc.embed(s), p.name AS product_name, p.kind, p.by_hand, sqlc.embed(c), o.name AS customer_name,
-    coalesce(a.name, '')::text AS project_name, a.id AS project_id, a.subscription_id AS hosting_id
+    coalesce(a.name, '')::text AS project_name, a.id AS project_id, a.subscription_id AS hosting_id,
+    -- Another price that they agreed to, or were told of, for periods from a day on.
+    r.starts_on AS rise_on, n.amount AS rise_amount, n.tax_included AS rise_tax_included
 FROM subscriptions s
 JOIN products p ON p.id = s.product_id
 JOIN product_prices c ON c.id = s.price_id
 JOIN organizations o ON o.id = s.customer_id
 LEFT JOIN hosting_accounts a ON (a.id = s.account_id OR a.subscription_id = s.id) AND a.removed_at IS NULL
+LEFT JOIN price_offers f ON f.subscription_id = s.id AND f.state IN ('agreed', 'told')
+LEFT JOIN price_changes r ON r.id = f.change_id
+LEFT JOIN product_prices n ON n.id = r.to_price_id
 WHERE s.ended_at IS NULL AND (sqlc.narg('customer_id')::uuid IS NULL OR s.customer_id = sqlc.narg('customer_id'))
 ORDER BY o.name, s.customer_id, p.kind <> 'hosting', p.kind = 'other', s.started_at, s.id;
 

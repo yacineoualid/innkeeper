@@ -107,7 +107,7 @@ export function ChangeForm({
       onSubmit={change}
       noValidate
       aria-label={`Change ${nameOf(s)}`}
-      className="flex flex-col gap-4 rounded-md border border-line p-3 text-sm"
+      className="flex w-full flex-col gap-4 rounded-md border border-line p-3 text-sm"
     >
       {isPending && <p className="text-fg-muted">Loading…</p>}
       {data && choices.length === 0 && <p>There is nothing else to choose.</p>}

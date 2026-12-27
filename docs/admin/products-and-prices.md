@@ -51,7 +51,7 @@ A product can have a price for each currency and each period: once, each month, 
 - **Tax** is in the amount, or comes on top of it. Consumers in Europe have to read prices with tax. Firms usually compare prices without.
 - Enter amounts without anything between thousands: `1190.00`, or `1190,00`. What could mean two things, such as `1,190`, is refused. Currencies have as many digits after the point as they really have: none for the yen, three for the Tunisian dinar.
 
-**A new price is for those who take the product from then on.** Whoever has it keeps the price at which they took it, until you raise it for them on purpose. That will come with the billing. **Earlier prices** shows all that a product had, when, and how many still have it at each.
+**A new price is for those who take the product from then on.** Whoever has it keeps the price at which they took it, until you [change it for them](renewals.md#another-price-for-those-who-have-it) on purpose. **Earlier prices** shows all that a product had, when, and how many still have it at each.
 
 A changed *plan* is another matter: it holds for [all projects that have it](plans.md), at once. So does a change to what an extra gives.
 

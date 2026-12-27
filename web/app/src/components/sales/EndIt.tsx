@@ -124,7 +124,7 @@ export function EndIt({
   return (
     <section
       aria-label={`End ${name}`}
-      className="flex flex-col gap-3 rounded-md border border-line p-3 text-sm"
+      className="flex w-full flex-col gap-3 rounded-md border border-line p-3 text-sm"
     >
       {ending.isPending && <p className="text-fg-muted">Loading…</p>}
       {ending.data && <EndingSentences ending={ending.data} whose="yours" />}

@@ -15,6 +15,7 @@ import {
   Period,
   PlanService,
   type Price,
+  PriceChangeService,
   PriceSchema,
   type Product,
   ProductKind,
@@ -29,6 +30,7 @@ import {
   type SetPricesRequest,
   SetPricesResponseSchema,
   Shelf,
+  type StartPriceChangeRequest,
   type UpdateProductRequest,
   UpdateProductResponseSchema,
 } from "@innkeeper/api";
@@ -43,7 +45,11 @@ const price = (
   units: bigint,
   currency: string,
   decimals: number,
-  more: Partial<Pick<Price, "period" | "taxIncluded">> & { setup?: bigint; ended?: boolean } = {},
+  more: Partial<Pick<Price, "period" | "taxIncluded">> & {
+    setup?: bigint;
+    ended?: boolean;
+    subscriptions?: number;
+  } = {},
 ) =>
   create(PriceSchema, {
     id,
@@ -53,6 +59,7 @@ const price = (
     taxIncluded: more.taxIncluded ?? true,
     createdAt: { seconds: 1_800_000_000n },
     endedAt: more.ended ? { seconds: 1_800_086_400n } : undefined,
+    subscriptions: more.subscriptions,
   });
 
 const small = create(ProductSchema, {
@@ -83,6 +90,7 @@ type On = {
   create?: (r: CreateProductRequest) => void;
   update?: (r: UpdateProductRequest) => void;
   prices?: (r: SetPricesRequest) => void;
+  raise?: (r: StartPriceChangeRequest) => void;
   remove?: (id: string) => void;
   seller?: (r: SaveSellerRequest) => void;
 };
@@ -119,7 +127,7 @@ function show(
       },
       listPrices: () =>
         create(ListPricesResponseSchema, {
-          prices: [...small.prices, price("e0", 450n, "EUR", 2, { ended: true })],
+          prices: [...small.prices, price("e0", 450n, "EUR", 2, { ended: true, subscriptions: 4 })],
         }),
       removeProduct: (r) => {
         on.remove?.(r.id);
@@ -145,6 +153,12 @@ function show(
             { code: "JPY", name: "Yen", decimals: 0 },
           ],
         }),
+    });
+    service(PriceChangeService, {
+      startPriceChange: (r) => {
+        on.raise?.(r);
+        return { asked: 2, told: 1, leftOut: 1 };
+      },
     });
     service(PlanService, {
       listPlans: () =>
@@ -257,8 +271,9 @@ describe("products", () => {
   });
 
   it("sets prices, and shows the earlier ones", async () => {
+    const raise = vi.fn();
     const prices = vi.fn();
-    show(undefined, { on: { prices } });
+    show(undefined, { on: { raise, prices } });
     fireEvent.click(await screen.findByRole("button", { name: "Set the prices of Small hosting" }));
     const form = screen.getByRole("form", { name: "Prices of Small hosting" });
     await within(form).findAllByRole("option", { name: "EUR – Euro" });
@@ -276,6 +291,24 @@ describe("products", () => {
     const old = await screen.findByRole("list", { name: "Earlier prices of Small hosting" });
     expect(within(old).getAllByRole("listitem")).toHaveLength(1);
     expect(old).toHaveTextContent("€4.50 a month, with tax");
+
+    // For those who have it: first whom it is about, and then for good.
+    fireEvent.click(within(old).getByRole("button", { name: /^Change it for them…/ }));
+    const raising = within(within(old).getByRole("form"));
+    fireEvent.change(raising.getByLabelText(/^For periods that begin/), {
+      target: { value: "2027-03-01" },
+    });
+    fireEvent.click(raising.getByRole("radio", { name: /Tell them/ }));
+    fireEvent.click(raising.getByRole("button", { name: "See whom it is about" }));
+    expect(await raising.findByText(/2 are asked, 1 is told, 1 is left out/)).toBeVisible();
+    expect(raise.mock.calls[0]?.[0]).toMatchObject({
+      fromPriceId: "e0",
+      preview: true,
+      ask: false,
+    });
+    fireEvent.click(raising.getByRole("button", { name: "Write to them" }));
+    expect(await screen.findByText(/They get an email\. What becomes of it/)).toBeVisible();
+    expect(raise.mock.calls[1]?.[0]).toMatchObject({ preview: false });
   });
 
   it("changes and removes a product", async () => {

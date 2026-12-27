@@ -232,6 +232,8 @@ type BillingSetting struct {
 	LeadDays     int32
 	RestoredFrom *time.Time
 	LeaveEarly   bool
+	RemindDays   int32
+	RemindShort  bool
 }
 
 type Buyer struct {
@@ -799,6 +801,24 @@ type PlanLimit struct {
 	Most   pgtype.Int8
 }
 
+type PriceChange struct {
+	ID          uuid.UUID
+	FromPriceID uuid.UUID
+	ToPriceID   uuid.UUID
+	StartsOn    time.Time
+	CreatedAt   time.Time
+	CreatedBy   *uuid.UUID
+	StoppedAt   *time.Time
+}
+
+type PriceOffer struct {
+	ChangeID       uuid.UUID
+	SubscriptionID uuid.UUID
+	State          string
+	AnsweredAt     *time.Time
+	AnsweredBy     *uuid.UUID
+}
+
 type Process struct {
 	ID               uuid.UUID
 	AccountID        uuid.UUID
@@ -1183,6 +1203,8 @@ type Subscription struct {
 	CotermTo       *time.Time
 	BecomesPriceID *uuid.UUID
 	TakenBack      int32
+	RemindedFor    *time.Time
+	RemindedAt     *time.Time
 }
 
 type TaxRate struct {

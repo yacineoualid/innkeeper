@@ -396,7 +396,11 @@ type ReadRenewalsResponse struct {
 	Problems []*BillingProblem `protobuf:"bytes,6,rep,name=problems,proto3" json:"problems,omitempty"`
 	// Innkeeper was put back from a backup of that time, and turned automatic billing off: it
 	// does not know the bills since. Unset once it was turned on again.
-	RestoredFrom  *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=restored_from,json=restoredFrom,proto3" json:"restored_from,omitempty"`
+	RestoredFrom *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=restored_from,json=restoredFrom,proto3" json:"restored_from,omitempty"`
+	// How many days before a period of half a year or more begins customers are reminded; 0 for
+	// not at all. And whether consumers hear of their shorter things twice a year.
+	RemindDays    uint32 `protobuf:"varint,8,opt,name=remind_days,json=remindDays,proto3" json:"remind_days,omitempty"`
+	RemindShort   bool   `protobuf:"varint,9,opt,name=remind_short,json=remindShort,proto3" json:"remind_short,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -478,6 +482,20 @@ func (x *ReadRenewalsResponse) GetRestoredFrom() *timestamppb.Timestamp {
 		return x.RestoredFrom
 	}
 	return nil
+}
+
+func (x *ReadRenewalsResponse) GetRemindDays() uint32 {
+	if x != nil {
+		return x.RemindDays
+	}
+	return 0
+}
+
+func (x *ReadRenewalsResponse) GetRemindShort() bool {
+	if x != nil {
+		return x.RemindShort
+	}
+	return false
 }
 
 type SetAutomaticBillingRequest struct {
@@ -791,7 +809,7 @@ const file_innkeeper_billing_v1_renewals_proto_rawDesc = "" +
 	"customerId\x12#\n" +
 	"\rcustomer_name\x18\x02 \x01(\tR\fcustomerName\x12\x18\n" +
 	"\aproblem\x18\x03 \x01(\tR\aproblem\x120\n" +
-	"\x05since\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\x05since\"\xdb\x02\n" +
+	"\x05since\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\x05since\"\x9f\x03\n" +
 	"\x14ReadRenewalsResponse\x12\x1c\n" +
 	"\tautomatic\x18\x01 \x01(\bR\tautomatic\x12\x1b\n" +
 	"\tlead_days\x18\x02 \x01(\rR\bleadDays\x128\n" +
@@ -799,7 +817,10 @@ const file_innkeeper_billing_v1_renewals_proto_rawDesc = "" +
 	"\x04more\x18\x04 \x01(\bR\x04more\x127\n" +
 	"\aundated\x18\x05 \x03(\v2\x1d.innkeeper.billing.v1.UndatedR\aundated\x12@\n" +
 	"\bproblems\x18\x06 \x03(\v2$.innkeeper.billing.v1.BillingProblemR\bproblems\x12?\n" +
-	"\rrestored_from\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\frestoredFrom\"W\n" +
+	"\rrestored_from\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\frestoredFrom\x12\x1f\n" +
+	"\vremind_days\x18\b \x01(\rR\n" +
+	"remindDays\x12!\n" +
+	"\fremind_short\x18\t \x01(\bR\vremindShort\"W\n" +
 	"\x1aSetAutomaticBillingRequest\x12\x1c\n" +
 	"\tautomatic\x18\x01 \x01(\bR\tautomatic\x12\x1b\n" +
 	"\tlead_days\x18\x02 \x01(\rR\bleadDays\"\x1d\n" +

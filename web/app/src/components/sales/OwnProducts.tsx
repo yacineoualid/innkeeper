@@ -6,6 +6,7 @@ import { Card, Notice } from "@innkeeper/ui";
 import { errorMessage } from "../../lib/errors.ts";
 import { ChangeIt } from "./ChangeIt.tsx";
 import { EndIt } from "./EndIt.tsx";
+import { Offer } from "./Offer.tsx";
 import { SubscriptionItem } from "./SubscriptionItem.tsx";
 
 /** What a customer has, for its owners in the panel (ADR-0045, decision 23). */
@@ -35,8 +36,11 @@ export function OwnProducts({
             <SubscriptionItem key={s.id} subscription={s}>
               {canManage && (
                 <>
-                  <ChangeIt customerId={customerId} subscription={s} />
-                  <EndIt customerId={customerId} subscription={s} />
+                  <Offer customerId={customerId} subscription={s} />
+                  <div className="flex flex-wrap gap-2">
+                    <ChangeIt customerId={customerId} subscription={s} />
+                    <EndIt customerId={customerId} subscription={s} />
+                  </div>
                 </>
               )}
             </SubscriptionItem>

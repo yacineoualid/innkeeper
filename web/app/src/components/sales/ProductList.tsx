@@ -3,6 +3,7 @@
 import { createClient } from "@connectrpc/connect";
 import { useQuery, useTransport } from "@connectrpc/connect-query";
 import {
+  Period,
   type Price,
   type Product,
   ProductKind,
@@ -24,6 +25,7 @@ import {
   priceText,
   shelfLabel,
 } from "../../lib/sales.ts";
+import { PriceChangeForm } from "./PriceChangeForm.tsx";
 import { PriceFields } from "./PriceFields.tsx";
 import { ProductForm } from "./ProductForm.tsx";
 
@@ -174,7 +176,7 @@ function ProductItem({
         </div>
       )}
       {mode === "prices" && <PriceForm product={product} onDone={done} onCancel={view} />}
-      {mode === "old" && <EarlierPrices product={product} onClose={view} />}
+      {mode === "old" && <EarlierPrices product={product} canManage={canManage} onClose={view} />}
       {mode === "remove" && <RemoveProduct product={product} onDone={onChange} onCancel={view} />}
     </li>
   );
@@ -219,7 +221,8 @@ function PriceForm({
       <PriceFields currencies={currencies} usual={usual} drafts={drafts} onChange={setDrafts} />
       <Notice tone="info">
         A new price is for those who take the product from now on. Whoever has it keeps the price
-        that they took it at.
+        that they took it at. To change it for them, too, save it first, and then look at the
+        earlier prices.
       </Notice>
       {error && <Notice tone="danger">{error}</Notice>}
       <div className="flex flex-wrap gap-2">
@@ -234,11 +237,26 @@ function PriceForm({
   );
 }
 
-function EarlierPrices({ product, onClose }: { product: Product; onClose: () => void }) {
+function EarlierPrices({
+  product,
+  canManage,
+  onClose,
+}: {
+  product: Product;
+  canManage: boolean;
+  onClose: () => void;
+}) {
+  const [changes, setChanges] = useState("");
+  const [started, setStarted] = useState(false);
   const { data, error, isPending } = useQuery(ProductService.method.listPrices, {
     productId: product.id,
   });
   const ended = (data?.prices ?? []).filter((p: Price) => p.endedAt);
+  // What is offered now in its place.
+  const now = (old: Price) =>
+    product.prices.find(
+      (p) => p.period === old.period && p.amount?.currency === old.amount?.currency,
+    );
   return (
     <div className="flex flex-col gap-3 rounded-md border border-line p-3">
       {error && <Notice tone="danger">{errorMessage(error)}</Notice>}
@@ -256,9 +274,47 @@ function EarlierPrices({ product, onClose }: { product: Product; onClose: () => 
                 · from {formatTime(p.createdAt)} to {formatTime(p.endedAt)}
               </span>
               <Have count={p.subscriptions} />
+              {canManage && p.subscriptions > 0 && p.period !== Period.ONCE && now(p) && (
+                <div className="py-2">
+                  {changes === p.id ? (
+                    <PriceChangeForm
+                      from={p}
+                      to={now(p) as Price}
+                      onDone={() => {
+                        setChanges("");
+                        setStarted(true);
+                      }}
+                      onCancel={() => setChanges("")}
+                    />
+                  ) : (
+                    <Button
+                      aria-label={`Change it for them… ${priceText(p)}`}
+                      onClick={() => {
+                        setChanges(p.id);
+                        setStarted(false);
+                      }}
+                    >
+                      Change it for them…
+                    </Button>
+                  )}
+                </div>
+              )}
             </li>
           ))}
         </ul>
+      )}
+      {started && (
+        <Notice tone="success">
+          They get an email. What becomes of it is under{" "}
+          <Link
+            to="/console/sales/{-$section}"
+            params={{ section: "renewals" }}
+            className="font-medium underline"
+          >
+            Renewals
+          </Link>
+          .
+        </Notice>
       )}
       <div>
         <Button onClick={onClose}>Close</Button>

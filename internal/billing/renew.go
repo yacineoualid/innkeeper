@@ -59,6 +59,8 @@ type after struct {
 	id       uuid.UUID
 	billedTo time.Time
 	anchor   int
+	// risen says that it has another price from now on.
+	risen bool
 }
 
 // describe is what a bill says of something that a customer has.
@@ -74,6 +76,19 @@ func priceOf(r db.LivingSubscriptionsRow) money.Amount {
 		return amount(r.Subscription.AgreedAmount.Int64, r.ProductPrice.Currency)
 	}
 	return amount(r.ProductPrice.Amount, r.ProductPrice.Currency)
+}
+
+// priceOn is the price of something for a period that begins on a day: what was agreed, or
+// the list's, or another one that they know of by then.
+func priceOn(r db.LivingSubscriptionsRow, first time.Time) db.ProductPrice {
+	p := r.ProductPrice
+	switch {
+	case r.Subscription.AgreedAmount.Valid:
+		p.Amount = r.Subscription.AgreedAmount.Int64
+	case r.RiseOn != nil && !first.Before(*r.RiseOn):
+		p.Amount, p.TaxIncluded = r.RiseAmount.Int64, r.RiseTaxIncluded.Bool
+	}
+	return p
 }
 
 // comes works out what of all that one customer has begins on a day or before it, so many
@@ -106,11 +121,11 @@ func comes(subs []db.LivingSubscriptionsRow, today, before time.Time, lead int, 
 		if p.Months() == 0 {
 			if sub.Fresh {
 				add(line(describe(r), priceOf(r)))
-				ends = append(ends, after{sub.ID, *sub.BilledTo, anchor})
+				ends = append(ends, after{id: sub.ID, billedTo: *sub.BilledTo, anchor: anchor})
 			}
 			continue
 		}
-		fresh := sub.Fresh
+		fresh, risen := sub.Fresh, false
 		if fresh && r.ProductPrice.Setup > 0 && sub.FollowsID == nil {
 			add(line(paper.Fee(language, describe(r)), amount(r.ProductPrice.Setup, r.ProductPrice.Currency)))
 		}
@@ -118,7 +133,9 @@ func comes(subs []db.LivingSubscriptionsRow, today, before time.Time, lead int, 
 			if sub.EndsOn != nil && first.After(*sub.EndsOn) {
 				break
 			}
-			price, end := priceOf(r), p.Next(first, anchor)
+			at, end := priceOn(r, first), p.Next(first, anchor)
+			price := amount(at.Amount, at.Currency)
+			risen = risen || r.RiseOn != nil && !first.Before(*r.RiseOn)
 			full := period.Days(first, end)
 			if h, ok := renews[hostingOf(r)]; ok && fresh {
 				// The first period of an extra ends when its project's hosting renews.
@@ -138,13 +155,14 @@ func comes(subs []db.LivingSubscriptionsRow, today, before time.Time, lead int, 
 				price = parts[0]
 			}
 			l := line(describe(r), price)
+			l.TaxIncluded = at.TaxIncluded
 			from, to := first, end.AddDate(0, 0, -1)
 			l.From, l.To = &from, &to
 			add(l)
 			first, fresh = end, false
 		}
 		if len(items) > began {
-			ends = append(ends, after{sub.ID, first.AddDate(0, 0, -1), anchor})
+			ends = append(ends, after{id: sub.ID, billedTo: first.AddDate(0, 0, -1), anchor: anchor, risen: risen})
 		}
 		if r.Kind == "hosting" {
 			renews[sub.ID] = start{first, anchor}
@@ -220,6 +238,11 @@ func (s *Service) bill(ctx context.Context, tx pgx.Tx, q *db.Queries, h having, 
 	for _, e := range ends {
 		if err := q.SetBilledTo(ctx, db.SetBilledToParams{ID: e.id, BilledTo: e.billedTo, Anchor: int16(e.anchor)}); err != nil { //nolint:gosec // a day of the month
 			return id, "", err
+		}
+		if e.risen {
+			if err := q.ApplyPriceOffer(ctx, e.id); err != nil {
+				return id, "", err
+			}
 		}
 	}
 	if len(lines) == 0 {
@@ -299,6 +322,13 @@ func (s *Service) renewAll(ctx context.Context) error {
 		}
 		customers = append(customers, bill...)
 	}
+	remind, err := q.CustomersToRemind(ctx, db.CustomersToRemindParams{Soon: today.AddDate(0, 0, set.remindDays), Short: set.remindShort, LongAgo: now.Add(-remindAgain)})
+	if err != nil {
+		return err
+	}
+	if set.automatic {
+		customers = append(customers, remind...)
+	}
 	done := map[uuid.UUID]bool{}
 	for _, c := range customers {
 		if done[c] {
@@ -318,7 +348,10 @@ func (s *Service) renewOrSay(ctx context.Context, customer uuid.UUID, automatic 
 	q := s.store.Queries()
 	err := s.endDue(ctx, customer)
 	if err == nil && automatic {
-		_, _, err = s.renew(ctx, customer)
+		// Whoever is to hear that something renews hears it before the bill.
+		if err = s.remind(ctx, customer); err == nil {
+			_, _, err = s.renew(ctx, customer)
+		}
 	}
 	if err == nil {
 		return q.DeleteBillingProblem(ctx, customer)
@@ -524,6 +557,7 @@ func (s *Service) ReadRenewals(ctx context.Context, req *billingv1.ReadRenewalsR
 		return nil, s.fail(ctx, "read what will be billed", err)
 	}
 	out := &billingv1.ReadRenewalsResponse{Automatic: set.automatic, LeadDays: uint32(set.lead)} //nolint:gosec // up to 60
+	out.RemindDays, out.RemindShort = uint32(set.remindDays), set.remindShort                    //nolint:gosec // up to 90
 	if set.restored != nil {
 		out.RestoredFrom = timestamppb.New(*set.restored)
 	}
