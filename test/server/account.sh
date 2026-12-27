@@ -35,6 +35,7 @@
 #   account.sh dns-world|dns-lead|dns-answers|dns-certificate|dns-signed|dns-unsigned|dns-copy|dns-copied|dns-attacks|dns-flood|dns-lost|dns-end NAME UID ...  the name server for the projects' domains: see dns.sh
 #   account.sh post-world|post-early|post-in|post-full|post-programs|post-signed|post-first|post-forward|post-projects|post-spam|post-spammer|post-freed|post-reports|post-listed|post-webmail|post-arrived|post-settings|post-away|post-suspended|post-resumed|post-end NAME UID ...  the mail server for the projects' domains: see post.sh
 #   account.sh suspended|resumed NAME UID ...  a project that somebody suspended: see suspend.sh
+#   account.sh late-bill|late-stopped|late-runs NAME UID ...  a bill that nobody pays, and its project: see late.sh
 #   account.sh share-visitors|share-memory|share-limits|share-databases|share-neighbours|share-mail NAME UID ...  one project cannot take the server from the others: see share.sh
 #   account.sh server-kit|server-lost|server-back|server-refuses NAME UID ...  the server lost, and rebuilt from its backups: see rebuild.sh
 #
@@ -235,6 +236,9 @@ files-break | files-mended | files-back | files-clean)
 	;;
 pay-kept)
 	exec bash "$(dirname "$0")/pay.sh" "$@"
+	;;
+late-bill | late-stopped | late-runs)
+	exec bash "$(dirname "$0")/late.sh" "$@"
 	;;
 assistant-plant | assistant-kept)
 	exec bash "$(dirname "$0")/assistant.sh" "$@"

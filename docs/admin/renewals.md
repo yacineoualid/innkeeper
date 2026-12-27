@@ -42,7 +42,7 @@ If the server was off for some time, all that was due since then comes with the 
 
 ## After a restore
 
-[A backup](recovery.md) does not know the bills that you sent after it was made. Innkeeper would send them again, under the same numbers. So a restore turns automatic billing off, and with it the [letters about late bills](late-bills.md). The page says from when the backup is.
+[A backup](recovery.md) does not know the bills that you sent after it was made. Innkeeper would send them again, under the same numbers. So a restore turns automatic billing off, and with it the [letters about late bills](late-bills.md) and [removing projects](#removing-projects-whose-product-has-ended). The page says from when the backup is.
 
 1. Look up the last bill and the last credit note that you sent, such as in the outgoing mail or at a customer's.
 2. Enter the numbers after them in [the settings of bills](bills.md#numbers).

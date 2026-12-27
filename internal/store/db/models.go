@@ -702,6 +702,7 @@ type LateBill struct {
 	SuspendedOn *time.Time
 	EndSaidOn   *time.Time
 	EndedOn     *time.Time
+	Bounced     int32
 }
 
 type LateProject struct {

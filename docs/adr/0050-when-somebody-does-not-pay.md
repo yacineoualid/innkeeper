@@ -113,6 +113,11 @@ A lawyer should read the usual days and words before `v0.3.0`, with the others o
 - **Mailboxes can be downloaded from a backup.** They could only be put back. Without it, a customer who moves would lose their mail.
 - **Downloading is a permission of its own**, `backups.take`. The people of a project keep it while the project is suspended for a bill or an ended product, and lose it if the staff suspended it.
 
+## Refined while writing the threat note
+
+- **A restore turns removing off, too.** The older copy may not know that a customer has taken a product for the project since. If it is turned on again, the days and the letter begin anew.
+- **A debit on its way lets a project go on twice for a bill.** After two that the bank did not pay, only the money itself counts. Otherwise somebody could go on for ever with an account that is empty.
+
 ## Questions for the owner (decided as recommended, 2026-12-27)
 
 | | Question | Options | Recommended |

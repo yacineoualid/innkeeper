@@ -155,6 +155,10 @@ func (s *Service) endedProjects(ctx context.Context, q *db.Queries, set settings
 		e := ended{EndedProjectsRow: r, removal: unpaid.Removal{Ended: period.DayIn(set.place, r.EndedAt), After: set.removeAfter, Keep: r.KeepUntil, Said: r.SaidOn}}
 		if set.removeFrom != nil {
 			e.removal.From = *set.removeFrom
+			// Written before it was turned off for a while: they hear of the new day.
+			if r.SaidOn != nil && r.SaidOn.Before(*set.removeFrom) {
+				e.SaidOn, e.removal.Said = nil, nil
+			}
 		}
 		e.remove, e.on = e.removal.Next()
 		switch {

@@ -39,10 +39,10 @@ export function RenewalsPage({ canManage }: { canManage: boolean }) {
       {data.restoredFrom && (
         <Notice tone="warning" title="Innkeeper was put back from a backup">
           It is as it was on {formatDate(data.restoredFrom)}, and does not know the bills since. So
-          it turned automatic billing off. Before you turn it on: look up the last bill that you
-          sent, and enter the number after it in the settings of bills. Then say below until when
-          those customers are billed. What was paid through Stripe since, Innkeeper asks for by
-          itself.
+          it turned automatic billing off, and with it letters about late bills and removing
+          projects. Before you turn it on: look up the last bill that you sent, and enter the number
+          after it in the settings of bills. Then say below until when those customers are billed.
+          What was paid through Stripe since, Innkeeper asks for by itself.
         </Notice>
       )}
       <Cancellations canManage={canManage} onChange={changed} />

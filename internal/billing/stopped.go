@@ -66,7 +66,7 @@ func (s *Service) free(ctx context.Context, tx pgx.Tx, q *db.Queries) (bool, err
 	if err != nil {
 		return false, err
 	}
-	bills, err := q.PaidBills(ctx, dayOf(set, seller, now))
+	bills, err := q.PaidBills(ctx, db.PaidBillsParams{Today: dayOf(set, seller, now), MostBounced: mostBounced})
 	if err != nil {
 		return false, err
 	}
