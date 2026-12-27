@@ -1,0 +1,169 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+import { type Browser, expect, type Page } from "@playwright/test";
+import { confirmed } from "./newcomer.ts";
+import { addVirtualAuthenticator } from "./passkey.ts";
+import { settings } from "./settings.ts";
+
+/**
+ * Says and publishes what a shop cannot do without, and opens it (ADR-0051). Without an address of
+ * its own, the panel does not let anybody do so: then force opens it on the server.
+ */
+export async function openShop(
+  page: Page,
+  host: { email: string; phone: string },
+  force?: () => void,
+) {
+  await page.goto("/console/sales/seller");
+  const seller = page.getByRole("form", { name: "Who sells" });
+  await seller.getByLabel("Email").fill(host.email);
+  await seller.getByLabel("Phone").fill(host.phone);
+  await confirmed(
+    page,
+    () => seller.getByRole("button", { name: "Save who sells" }).click(),
+    page.getByText("Saved.", { exact: true }),
+  );
+  await page.goto("/console/sales/taxes");
+  const office = page.getByRole("form", { name: "You and the tax office" });
+  await confirmed(
+    page,
+    () => office.getByRole("button", { name: "Save", exact: true }).click(),
+    page.getByText("Saved.", { exact: true }),
+  );
+
+  await page.goto("/console/sales/terms");
+  const text = page.getByRole("form", { name: "New text" });
+  const published = (name: string) =>
+    page.getByRole("button", { name: `Read version 1 of ${name}` });
+  await expect(text).toBeVisible();
+  if ((await published("Terms of service").count()) > 0) {
+    // It was written before texts said what they are.
+    await page.getByRole("button", { name: "What Terms of service is" }).click();
+    const what = page.getByRole("form", { name: "What Terms of service is" });
+    await what.getByLabel("What it is").selectOption({ label: "Terms of service" });
+    await what.getByRole("button", { name: "Save" }).click();
+    await expect(what).toHaveCount(0);
+  }
+  for (const [what, name] of [
+    ["Terms of service", "Terms of service"],
+    ["Privacy notice", "Privacy notice"],
+    ["Who you are", "Imprint"],
+  ] as const) {
+    if ((await published(name).count()) > 0) continue;
+    await text.getByLabel("What it is").selectOption({ label: what });
+    await text.getByLabel("Name", { exact: true }).fill(name);
+    await text.getByLabel("Text", { exact: true }).fill(`# ${name}\n\nBe **kind**.`);
+    const asks = text.getByLabel("Ask customers to agree");
+    await asks.setChecked(what === "Terms of service");
+    await text.getByRole("button", { name: "Publish" }).click();
+    await expect(published(name)).toBeVisible();
+  }
+  const withdrawal = "Withdrawal within 14 days";
+  await text.getByLabel("What it is").selectOption({ label: withdrawal });
+  await text.getByRole("button", { name: "Begin with the EU's model text" }).click();
+  await expect(text.getByLabel("Text in German")).toHaveValue(/Widerruf/);
+  await text.getByLabel("Ask customers to agree").uncheck();
+  await text.getByRole("button", { name: "Publish" }).click();
+  await expect(published(withdrawal)).toBeVisible();
+
+  // The server gets ready for sites that nobody made yet, if it is not.
+  const open = page.getByRole("button", { name: "Open the shop" });
+  await expect(async () => {
+    await page.goto("/console/sales/shop");
+    await expect(
+      page.getByText(
+        force
+          ? "It is closed. One thing is missing before it can open."
+          : "It is closed. All is there that it needs.",
+      ),
+    ).toBeVisible({ timeout: 5_000 });
+    await expect(page.getByText(/are on their way/)).toHaveCount(0);
+  }).toPass({ timeout: 5 * 60_000, intervals: [2_000] });
+  if (!force) {
+    await open.click();
+    await expect(page.getByText("It is open: everybody can order.")).toBeVisible();
+    return;
+  }
+  await expect(page.getByText("The panel has no address with https yet.")).toBeVisible();
+  await expect(open).toBeDisabled();
+  force();
+  await page.reload();
+  await expect(page.getByText(/^It is open, and something is missing by now/)).toBeVisible();
+}
+
+export async function closeShop(page: Page) {
+  await page.goto("/console/sales/shop");
+  await page.getByRole("button", { name: "Close the shop" }).click();
+  await expect(page.getByText(/^It is closed\./)).toBeVisible();
+}
+
+/** A browser of somebody who has never been here. */
+export async function stranger(browser: Browser): Promise<Page> {
+  const context = await browser.newContext({ baseURL: settings.baseURL });
+  const page = await context.newPage();
+  await addVirtualAuthenticator(page);
+  return page;
+}
+
+export interface Order {
+  product: string;
+  name: string;
+  email: string;
+  begins: "With WordPress" | "Empty";
+  domain: string;
+  card: string;
+}
+
+/**
+ * Orders something in the shop and pays it by card. Returns the number of the order and how many
+ * seconds after the click on the button its site was there.
+ */
+export async function order(
+  page: Page,
+  o: Order,
+  look?: (page: Page, name: string) => Promise<void>,
+) {
+  await page.goto("/store?language=en");
+  await look?.(page, "what is on sale");
+  await page.getByRole("link", { name: `Order ${o.product}`, exact: true }).click();
+  const fields = page.frameLocator('iframe[title="Secure payment input frame"]');
+  await page.getByRole("radio", { name: o.begins }).check();
+  await page.getByLabel("Your domain, if you have one").fill(o.domain);
+  await page.getByLabel("Email address").fill(o.email);
+  await page.getByLabel("First and last name").fill(o.name);
+  await page.getByLabel("Street and number").fill("Blumenweg 3");
+  await page.getByLabel("Postcode").fill("80331");
+  await page.getByLabel("City", { exact: true }).fill("München");
+  await fields.getByRole("textbox").fill(o.card);
+  await look?.(page, "the page for an order");
+  for (const box of await page.getByRole("checkbox", { name: /^I (agree|ask)/ }).all()) {
+    await box.check();
+  }
+  const began = Date.now();
+  await page.getByRole("button", { name: "Order with obligation to pay" }).click();
+  await expect(page.getByRole("heading", { name: "Thank you for your order" })).toBeVisible();
+  const number = /[2-9A-Z]{4}-[2-9A-Z]{4}/.exec(await page.title())?.[0] ?? "none";
+  await look?.(page, "an accepted order");
+  await expect(page.getByRole("link", { name: "Open your site" })).toBeVisible({
+    timeout: 3 * 60_000,
+  });
+  const seconds = Math.round((Date.now() - began) / 100) / 10;
+  await look?.(page, "a site that is there");
+  return { number, seconds };
+}
+
+/** Withdraws from an order without signing in. */
+export async function withdraw(
+  page: Page,
+  o: { number: string; name: string; email: string },
+  look?: (page: Page, name: string) => Promise<void>,
+) {
+  await page.goto("/store?language=en");
+  await page.getByRole("link", { name: "Withdraw from contract here" }).click();
+  await page.getByLabel("Your name").fill(o.name);
+  await page.getByLabel("The contract").fill(`Order ${o.number}`);
+  await page.getByLabel("Email address for the receipt").fill(o.email);
+  await look?.(page, "the page to withdraw");
+  await page.getByRole("button", { name: "Confirm withdrawal" }).click();
+  await expect(page.getByText("Your withdrawal has arrived")).toBeVisible();
+}

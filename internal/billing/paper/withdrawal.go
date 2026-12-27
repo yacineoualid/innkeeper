@@ -59,7 +59,7 @@ var withdrawalsIn = map[string]withdrawalWords{
 		subject: "Your withdrawal at %s", got: "Your withdrawal came in at %s on %s.", wrote: "This is what it says:",
 		declares: "I withdraw from this contract", name: "Name", contract: "Contract", mail: "Receipt to",
 		follows: "We see to it now. What follows from it comes with another email, to the address that we have for the contract.",
-		notYou:  "If you did not send this, answer us.", at: "15:04", clock: "15:04",
+		notYou:  "If you did not send this, answer us.", at: "15:04:05", clock: "15:04",
 
 		stopsSubject: "A withdrawal from your contract came in: %s",
 		stops:        "On %s, somebody withdrew from your contract %s, on our page that needs no sign-in. The name that they gave is %s.",

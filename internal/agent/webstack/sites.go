@@ -297,6 +297,27 @@ func (s *Stack) Sync(ctx context.Context, sites []Site, tools *Tools, webmail ..
 	return nil
 }
 
+// CloseSockets keeps visitors from starting an account's PHP, until Sync finds that it is needed.
+func (s *Stack) CloseSockets(ctx context.Context, account string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	open, err := os.ReadDir(s.path(unitDir + "/sockets.target.wants"))
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+	var units []string
+	for _, e := range open {
+		if version, ok := strings.CutPrefix(e.Name(), unitPrefix+account+"-"); ok && !strings.Contains(version, "-") && strings.HasSuffix(version, ".socket") {
+			units = append(units, e.Name())
+		}
+	}
+	if len(units) == 0 {
+		return nil
+	}
+	// Sync starts those that are not enabled.
+	return s.Run.Run(ctx, nil, "systemctl", append([]string{"disable", "--now"}, units...)...)
+}
+
 // removeExtra removes the virtual hosts and pools that no site needs.
 func (s *Stack) removeExtra(ctx context.Context, lay layout, pools map[string]pool, vhosts map[string]string) error {
 	todo := s.todo()

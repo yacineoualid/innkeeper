@@ -14,11 +14,13 @@ import {
   request,
   test,
 } from "@playwright/test";
+import { expectAccessible } from "../lib/accessible.ts";
 import { accept as acceptInvitation, confirmed } from "../lib/newcomer.ts";
 import { entry as entryOf, type Section, openSection as showSection } from "../lib/panel.ts";
 import { addVirtualAuthenticator } from "../lib/passkey.ts";
 import { MadeUpProvider, shown } from "../lib/provider.ts";
 import { settings } from "../lib/settings.ts";
+import { closeShop, openShop, order, stranger, withdraw } from "../lib/shop.ts";
 import { canCheckSystem, secondServer, systemCheck, systemCheckFor } from "../lib/system.ts";
 
 /**
@@ -214,6 +216,14 @@ const debtor = {
   owner: { name: "Danny", email: "danny@debts.example" },
   bills: "bills@debts.example",
   project: "dannysdebts",
+};
+// Somebody who orders in the shop (ADR-0051), on domains that server.sh pebble points at the
+// server.
+const buyer = {
+  name: "Tilda Tulip",
+  email: "tilda@tulips.example",
+  domain: "tulips.innkeeper.test",
+  second: "roses.innkeeper.test",
 };
 const guest = { name: "Gus", email: "gus@example.com" };
 const lookReason = "You asked why your site is slow";
@@ -4195,6 +4205,11 @@ test("suspends what is not paid for, lets it go on with the payment, and ends it
     const keep = now.getByLabel("Do not pay back what was billed for the time after it");
     if (await keep.isVisible()) await keep.check();
     await now.getByRole("button", { name: `End ${small} now` }).click();
+    // Something may have ended before, so what they had says nothing.
+    await expect(now).toHaveCount(0);
+    await expect(
+      has.getByRole("button", { name: `End… ${small} (${project})`, exact: true }),
+    ).toHaveCount(0);
     await expect(page.getByText(/^What they had/)).toBeVisible();
   };
   await end();
@@ -4246,6 +4261,114 @@ test("suspends what is not paid for, lets it go on with the payment, and ends it
     () => page.getByRole("button", { name: `Remove ${name}` }).click(),
     page.getByRole("heading", { name: "Customers", level: 1 }),
   );
+});
+
+test("sells hosting to a stranger, who has a site at once, orders more, and withdraws", async ({
+  browser,
+}) => {
+  test.skip(
+    !backedUp || !billing || !payments.connected || siteState !== "Ready",
+    "nobody can pay by card, or there are no backups",
+  );
+  test.setTimeout(20 * 60_000);
+  const small = "Small hosting";
+  await openShop(page, { email: "hello@ada.example", phone: "+49 30 123456" }, () =>
+    systemCheck("shop-open", account, uid),
+  );
+  systemCheck("shop-pages", account, uid);
+
+  // One page, a card, and a WordPress.
+  const tilda = await stranger(browser);
+  const card = payments.card;
+  const placed = await order(
+    tilda,
+    { ...buyer, product: small, begins: "With WordPress", card },
+    expectAccessible,
+  );
+  console.log(`a WordPress was there ${placed.seconds} seconds after the click`);
+  expect(placed.seconds).toBeLessThan(90);
+  systemCheck("shop-site", account, uid, buyer.domain, "20");
+  systemCheck(
+    "mail",
+    account,
+    uid,
+    buyer.email,
+    `Your order ${placed.number} at Ada Hosting GmbH`,
+    `From: Ada Hosting GmbH <${relay.sender}>`,
+    "Price: €6.50 a month, with 19% VAT.",
+    "Attachment: Withdrawal-within-14-days.pdf",
+  );
+
+  // The account comes after it, on the same page. The address is hers once she has opened the link.
+  await tilda.getByRole("button", { name: "Set up my access" }).click();
+  await tilda.getByRole("button", { name: /passkey/ }).click();
+  await expect(tilda).toHaveURL(/\/panel/);
+  await expect(tilda.getByText(`Is ${buyer.email} your address?`)).toBeVisible();
+  const invited = systemCheck("mail-line", account, uid, buyer.email, "://", "/invite#");
+  await tilda.goto(/\/invite#token=[\w-]+/.exec(invited)?.[0] ?? "none");
+  await tilda.getByRole("button", { name: "Yes, it is mine" }).click();
+  await expect(tilda.getByText(/is your address now/)).toBeVisible();
+
+  // She orders a second one with one click, and what she keeps pays it.
+  await tilda.goto("/panel/products");
+  await tilda.getByRole("link", { name: "Order something more…" }).click();
+  await tilda.getByRole("radio", { name: "Empty" }).check();
+  await tilda.getByLabel("Your domain, if you have one").fill(buyer.second);
+  await expectAccessible(tilda, "ordering more");
+  await tilda.getByRole("checkbox", { name: /^I ask you to begin at once/ }).check();
+  await tilda.getByRole("button", { name: "Order with obligation to pay" }).click();
+  await expect(tilda.getByText("The bill is being paid with what you keep")).toBeVisible();
+  systemCheck("shop-site", account, uid, buyer.second, "60");
+
+  systemCheckFor(6, "shop-attacks", account, uid, placed.number);
+
+  // She withdraws from the first one, without signing in. That stops a day later.
+  const outside = await stranger(browser);
+  await withdraw(outside, { ...buyer, number: placed.number }, expectAccessible);
+  systemCheck(
+    "mail",
+    account,
+    uid,
+    buyer.email,
+    "Your withdrawal at Ada Hosting GmbH",
+    `From: Ada Hosting GmbH <${relay.sender}>`,
+    placed.number,
+  );
+  systemCheck("shop-day", account, uid, placed.number);
+  systemCheck("shop-back", account, uid, placed.number, buyer.domain, "150");
+  await tilda.goto("/panel/products");
+  const has = tilda.getByRole("list", { name: "Products", exact: true });
+  await expect(has.getByText(small, { exact: true })).toHaveCount(1);
+  // From the second one, in the panel, and at once.
+  await has.getByRole("button", { name: /^Withdraw…/ }).click();
+  await expectAccessible(tilda, "what somebody has");
+  await has.getByRole("button", { name: "Confirm withdrawal" }).click();
+  await expect(tilda.getByText("Nothing now.")).toBeVisible();
+
+  // The staff see both, and clear up.
+  await page.goto("/console/sales/shop");
+  const orders = page
+    .getByRole("list", { name: "Orders", exact: true })
+    .getByRole("listitem")
+    .filter({ hasText: buyer.name });
+  await expect(orders).toHaveCount(2);
+  await expect(orders.first()).toContainText("in the panel, by a customer");
+  await closeShop(page);
+  await tilda.goto("/store?language=en");
+  await expect(tilda.getByText("This shop is closed")).toBeVisible();
+  await page.goto("/console/customers");
+  await page.getByRole("link", { name: buyer.name, exact: true }).click();
+  const projects = page.getByRole("list", { name: "Projects", exact: true }).getByRole("link");
+  await expect(projects).toHaveCount(2);
+  for (const name of await projects.allTextContents()) {
+    await page.goto("/console/accounts");
+    const item = accountItem(name);
+    await expect(item.getByText("Suspended", { exact: true })).toBeVisible({ timeout: 60_000 });
+    await item.getByRole("button", { name: `Remove ${name}` }).click();
+    await item.getByRole("radio", { name: /with its backups/ }).check();
+    await item.getByRole("button", { name: `Remove ${name}` }).click();
+    await confirmIfAsked(() => expect(item).toHaveCount(0, { timeout: 2_000 }), 120_000);
+  }
 });
 
 test("backs up to a bucket, and tells when a thief deleted the backups", async () => {

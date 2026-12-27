@@ -5,6 +5,7 @@ package agent
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -38,6 +39,11 @@ func TestSuspendedAccount(t *testing.T) {
 		post.DomainKind: {mailDomainObj("d1", "example.com", "alice"), mailDomainObj("d2", "example.org", "bob")},
 	}
 	a.useDesired(func(kind string) []*agentv1.DesiredObject { return objects[kind] })
+	var closed []string
+	a.closePHP = func(_ context.Context, name string) error {
+		closed = append(closed, fmt.Sprintf("%s, and %d were stopped", name, len(sd.stopped)))
+		return nil
+	}
 	var again []string
 	a.useRequeue(func(kind, id string) { again = append(again, kind+" "+id) })
 	looked := func() string {
@@ -79,6 +85,11 @@ func TestSuspendedAccount(t *testing.T) {
 	apply(fine)
 	if got := looked(); got != all || len(kills.killed) != 1 || kills.killed[0] != 100000 || sd.stopped[len(sd.stopped)-1] != "user-100000.slice" {
 		t.Errorf("suspended: looked at %q, stopped %v, killed %v", got, sd.stopped, kills.killed)
+	}
+	// The sockets close first: whoever visits a site would start its PHP again.
+	// The first try stopped nothing, and the second the slice.
+	if want := []string{"alice, and 0 were stopped", "alice, and 0 were stopped", "alice, and 1 were stopped"}; !slices.Equal(closed, want) {
+		t.Errorf("sockets closed: %q", closed)
 	}
 	// The staff's own terminal in it stays, whatever else changes.
 	apply(fine)

@@ -169,7 +169,7 @@ Measured again once it was built, on the same day and in the same lab, from the 
 9. **Withdrawing**.
 10. **After a restore**: who may give numbers to bills.
 11. **Ordering as a customer**, in the panel.
-12. Threat note, guide, accessibility, browser test, server checks, and the seconds from paying to a live site.
+12. Threat note, guide, accessibility, browser test, server checks, and the seconds from paying to a live site: 8 to 10 in the lab with WordPress.
 
 ## Not in this slice
 

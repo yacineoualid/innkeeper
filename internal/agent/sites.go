@@ -124,6 +124,8 @@ type WebStack interface {
 	LabelPrepared(dir int, name string) error
 	// StopIdle stops the PHP-FPM masters that have been idle long enough.
 	StopIdle(ctx context.Context, now time.Time, work func(unit string) (bool, string, error)) error
+	// CloseSockets keeps visitors from starting an account's PHP, until it is needed again.
+	CloseSockets(ctx context.Context, account string) error
 	// LogFile is where a PHP site's access or error log is.
 	LogFile(account, site string, errorLog bool) (string, error)
 }
