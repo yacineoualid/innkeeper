@@ -3927,8 +3927,19 @@ test("downloads parts of the backup", async () => {
     expect(messages.body.includes("cur/")).toBe(true);
   }
 
-  // All of it at once, for whoever goes elsewhere (ADR-0052).
+  // All of it at once, for whoever goes elsewhere (ADR-0052). It comes from the newest backup, and
+  // those of the test before were made while the site's folder was swapped for a link.
   await openProject("Backups");
+  const byHand = backups
+    .getByRole("list", { name: "Backups" })
+    .getByRole("listitem")
+    .filter({ hasText: "By hand" });
+  const before = await byHand.count();
+  await backups.getByRole("button", { name: "Back up now" }).click();
+  await expect(byHand).toHaveCount(before + 1, { timeout: 60_000 });
+  await expect(byHand.first().getByText("Done", { exact: true })).toBeVisible({
+    timeout: 3 * 60_000,
+  });
   const [along] = await Promise.all([
     page.waitForEvent("download", { timeout: 60_000 }),
     card("Take everything along").getByRole("button", { name: "Download everything" }).click(),
@@ -3942,12 +3953,12 @@ test("downloads parts of the backup", async () => {
     `files/sites/${site.name}/public/index.html`,
     `databases/postgresql/${pgDb.name}.sql`,
     ...(boxPort !== "" ? [`volumes/${box.name}_data/_data/base/1/PG_VERSION`] : []),
-    ...(mail.password
-      ? [`mail/${mail.box}@${moved.domain}/INBOX/`, `dns/${moved.domain}.zone`]
-      : []),
+    ...(mail.password ? [`mail/${mail.box}@${moved.domain}/INBOX/`] : []),
   ]) {
     expect(everything.includes(name), name).toBe(true);
   }
+  // The project has no domain any more, so there are no records to take along.
+  expect(everything.includes(`dns/${moved.domain}`), "records of a removed domain").toBe(false);
 
   // Without the session, a link gives nothing.
   const projectId = /\/projects\/([0-9a-f-]{36})/.exec(page.url())?.[1] ?? "";
