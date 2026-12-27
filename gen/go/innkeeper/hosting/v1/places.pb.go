@@ -35,8 +35,14 @@ type Place struct {
 	Limits []*v1.Limit `protobuf:"bytes,4,rep,name=limits,proto3" json:"limits,omitempty"`
 	// How many places there are, and how many projects of the plan the customer
 	// has. These can be more.
-	Places        uint32 `protobuf:"varint,5,opt,name=places,proto3" json:"places,omitempty"`
-	Taken         uint32 `protobuf:"varint,6,opt,name=taken,proto3" json:"taken,omitempty"`
+	Places uint32 `protobuf:"varint,5,opt,name=places,proto3" json:"places,omitempty"`
+	Taken  uint32 `protobuf:"varint,6,opt,name=taken,proto3" json:"taken,omitempty"`
+	// Of a place that comes with a product that the customer has (ADR-0045): there is one
+	// for each. Empty for places that the staff gave them besides.
+	SubscriptionId string `protobuf:"bytes,7,opt,name=subscription_id,json=subscriptionId,proto3" json:"subscription_id,omitempty"`
+	ProductName    string `protobuf:"bytes,8,opt,name=product_name,json=productName,proto3" json:"product_name,omitempty"`
+	// The project in the place of a product, if there is one.
+	ProjectName   string `protobuf:"bytes,9,opt,name=project_name,json=projectName,proto3" json:"project_name,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -111,6 +117,27 @@ func (x *Place) GetTaken() uint32 {
 		return x.Taken
 	}
 	return 0
+}
+
+func (x *Place) GetSubscriptionId() string {
+	if x != nil {
+		return x.SubscriptionId
+	}
+	return ""
+}
+
+func (x *Place) GetProductName() string {
+	if x != nil {
+		return x.ProductName
+	}
+	return ""
+}
+
+func (x *Place) GetProjectName() string {
+	if x != nil {
+		return x.ProjectName
+	}
+	return ""
 }
 
 type ListPlacesRequest struct {
@@ -355,11 +382,14 @@ func (*SetPlacesResponse) Descriptor() ([]byte, []int) {
 type CreateProjectRequest struct {
 	state      protoimpl.MessageState `protogen:"open.v1"`
 	CustomerId string                 `protobuf:"bytes,1,opt,name=customer_id,json=customerId,proto3" json:"customer_id,omitempty"`
-	// One of the customer's places.
-	PlanId        string `protobuf:"bytes,2,opt,name=plan_id,json=planId,proto3" json:"plan_id,omitempty"`
-	Name          string `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// One of the customer's places. Not needed with subscription_id, whose product has a
+	// plan.
+	PlanId string `protobuf:"bytes,2,opt,name=plan_id,json=planId,proto3" json:"plan_id,omitempty"`
+	Name   string `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
+	// The place that comes with a product. Empty for one that the staff gave them.
+	SubscriptionId string `protobuf:"bytes,4,opt,name=subscription_id,json=subscriptionId,proto3" json:"subscription_id,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *CreateProjectRequest) Reset() {
@@ -409,6 +439,13 @@ func (x *CreateProjectRequest) GetPlanId() string {
 func (x *CreateProjectRequest) GetName() string {
 	if x != nil {
 		return x.Name
+	}
+	return ""
+}
+
+func (x *CreateProjectRequest) GetSubscriptionId() string {
+	if x != nil {
+		return x.SubscriptionId
 	}
 	return ""
 }
@@ -630,14 +667,17 @@ var File_innkeeper_hosting_v1_places_proto protoreflect.FileDescriptor
 
 const file_innkeeper_hosting_v1_places_proto_rawDesc = "" +
 	"\n" +
-	"!innkeeper/hosting/v1/places.proto\x12\x14innkeeper.hosting.v1\x1a\"innkeeper/hosting/v1/hosting.proto\x1a\"innkeeper/options/v1/options.proto\x1a\x1cinnkeeper/plan/v1/plan.proto\"\xce\x01\n" +
+	"!innkeeper/hosting/v1/places.proto\x12\x14innkeeper.hosting.v1\x1a\"innkeeper/hosting/v1/hosting.proto\x1a\"innkeeper/options/v1/options.proto\x1a\x1cinnkeeper/plan/v1/plan.proto\"\xbd\x02\n" +
 	"\x05Place\x12\x1d\n" +
 	"\aplan_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\vR\x06planId\x12\x1b\n" +
 	"\tplan_name\x18\x02 \x01(\tR\bplanName\x12)\n" +
 	"\x10plan_description\x18\x03 \x01(\tR\x0fplanDescription\x120\n" +
 	"\x06limits\x18\x04 \x03(\v2\x18.innkeeper.plan.v1.LimitR\x06limits\x12\x16\n" +
 	"\x06places\x18\x05 \x01(\rR\x06places\x12\x14\n" +
-	"\x05taken\x18\x06 \x01(\rR\x05taken\":\n" +
+	"\x05taken\x18\x06 \x01(\rR\x05taken\x12'\n" +
+	"\x0fsubscription_id\x18\a \x01(\tR\x0esubscriptionId\x12!\n" +
+	"\fproduct_name\x18\b \x01(\tR\vproductName\x12!\n" +
+	"\fproject_name\x18\t \x01(\tR\vprojectName\":\n" +
 	"\x11ListPlacesRequest\x12%\n" +
 	"\vcustomer_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\rR\n" +
 	"customerId\"f\n" +
@@ -652,12 +692,14 @@ const file_innkeeper_hosting_v1_places_proto_rawDesc = "" +
 	"PlaceCount\x12\x1d\n" +
 	"\aplan_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\fR\x06planId\x12\x16\n" +
 	"\x06places\x18\x02 \x01(\rR\x06places\"\x13\n" +
-	"\x11SetPlacesResponse\"p\n" +
+	"\x11SetPlacesResponse\"\x9f\x01\n" +
 	"\x14CreateProjectRequest\x12%\n" +
 	"\vcustomer_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\rR\n" +
 	"customerId\x12\x1d\n" +
 	"\aplan_id\x18\x02 \x01(\tB\x04\x98\xf4\x18\vR\x06planId\x12\x12\n" +
-	"\x04name\x18\x03 \x01(\tR\x04name\"P\n" +
+	"\x04name\x18\x03 \x01(\tR\x04name\x12-\n" +
+	"\x0fsubscription_id\x18\x04 \x01(\tB\x04\x98\xf4\x18\n" +
+	"R\x0esubscriptionId\"P\n" +
 	"\x15CreateProjectResponse\x127\n" +
 	"\aproject\x18\x01 \x01(\v2\x1d.innkeeper.hosting.v1.AccountR\aproject\";\n" +
 	"\x14RemoveProjectRequest\x12#\n" +

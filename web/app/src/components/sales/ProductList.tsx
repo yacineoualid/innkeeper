@@ -89,6 +89,12 @@ const tones = {
   [Shelf.RETIRED]: "neutral",
 } as const;
 
+/** How many have a product at a price. */
+function Have({ count }: { count: number }) {
+  if (count === 0) return null;
+  return <span className="text-fg-muted"> · {count === 1 ? "1 has it" : `${count} have it`}</span>;
+}
+
 /** What a product does, in a line. */
 function whatItIs(p: Product): string {
   if (p.kind === ProductKind.HOSTING) return `Hosting with the plan ${p.planName}`;
@@ -129,7 +135,10 @@ function ProductItem({
           {product.prices.length > 0 ? (
             <ul aria-label={`Prices of ${name}`} className="text-sm">
               {product.prices.map((p) => (
-                <li key={p.id}>{priceText(p)}</li>
+                <li key={p.id}>
+                  {priceText(p)}
+                  <Have count={p.subscriptions} />
+                </li>
               ))}
             </ul>
           ) : (
@@ -246,6 +255,7 @@ function EarlierPrices({ product, onClose }: { product: Product; onClose: () => 
                 {" "}
                 · from {formatTime(p.createdAt)} to {formatTime(p.endedAt)}
               </span>
+              <Have count={p.subscriptions} />
             </li>
           ))}
         </ul>

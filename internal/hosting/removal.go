@@ -258,6 +258,9 @@ func (s *Service) ReviveProject(ctx context.Context, tx pgx.Tx, q *db.Queries, g
 	if err := otherPorts(ctx, q, gone); err != nil {
 		return gone, nil, err
 	}
+	if err := q.LeaveLostSubscription(ctx, gone.ID); err != nil {
+		return gone, nil, err
+	}
 	a, err = q.ReviveHostingAccount(ctx, db.ReviveHostingAccountParams{ID: gone.ID, Now: now})
 	if store.IsUniqueViolation(err) {
 		return gone, nil, connect.NewError(connect.CodeFailedPrecondition, "another project is named "+gone.Name+" now")

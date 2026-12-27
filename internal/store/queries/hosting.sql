@@ -2,8 +2,8 @@
 -- Hosting accounts (ADR-0013).
 
 -- name: InsertHostingAccount :one
-INSERT INTO hosting_accounts (name, node_id, cpu_percent, memory_bytes, processes, disk_bytes, customer_id, created_by, created_at, updated_at)
-VALUES (@name, @node_id, @cpu_percent, @memory_bytes, @processes, @disk_bytes, sqlc.narg('customer_id'), @created_by, @now, @now)
+INSERT INTO hosting_accounts (name, node_id, cpu_percent, memory_bytes, processes, disk_bytes, customer_id, subscription_id, created_by, created_at, updated_at)
+VALUES (@name, @node_id, @cpu_percent, @memory_bytes, @processes, @disk_bytes, sqlc.narg('customer_id'), sqlc.narg('subscription_id'), @created_by, @now, @now)
 RETURNING *;
 
 -- name: GetHostingAccount :one

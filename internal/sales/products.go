@@ -11,6 +11,7 @@ import (
 
 	"connectrpc.com/connect/v2"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	salesv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/sales/v1"
@@ -184,6 +185,20 @@ func priceMessage(p db.ProductPrice) *salesv1.Price {
 	return out
 }
 
+// haves are how many have something: products now and ever, and each price now.
+type haves struct{ living, ever, prices map[uuid.UUID]uint32 }
+
+func counted(ctx context.Context, q *db.Queries, products ...uuid.UUID) (haves, error) {
+	out := haves{map[uuid.UUID]uint32{}, map[uuid.UUID]uint32{}, map[uuid.UUID]uint32{}}
+	rows, err := q.CountSubscriptions(ctx, products)
+	for _, r := range rows {
+		out.prices[r.PriceID] = uint32(r.Living)    //nolint:gosec // a count
+		out.living[r.ProductID] += uint32(r.Living) //nolint:gosec // a count
+		out.ever[r.ProductID] += uint32(r.Ever)     //nolint:gosec // a count
+	}
+	return out, err
+}
+
 func (s *Service) products(ctx context.Context, q *db.Queries, id uuid.UUID) ([]*salesv1.Product, error) {
 	rows, err := q.ListProducts(ctx, id)
 	if err != nil {
@@ -208,9 +223,15 @@ func (s *Service) products(ctx context.Context, q *db.Queries, id uuid.UUID) ([]
 	if err != nil {
 		return nil, err
 	}
+	have, err := counted(ctx, q, ids...)
+	if err != nil {
+		return nil, err
+	}
 	offered := map[uuid.UUID][]*salesv1.Price{}
 	for _, p := range prices {
-		offered[p.ProductID] = append(offered[p.ProductID], priceMessage(p))
+		m := priceMessage(p)
+		m.Subscriptions = have.prices[p.ID]
+		offered[p.ProductID] = append(offered[p.ProductID], m)
 	}
 	out := make([]*salesv1.Product, len(rows))
 	for i, r := range rows {
@@ -218,6 +239,7 @@ func (s *Service) products(ctx context.Context, q *db.Queries, id uuid.UUID) ([]
 		out[i] = &salesv1.Product{
 			Id: p.ID.String(), Kind: valueOf(kinds, p.Kind), Name: p.Name, Description: p.Description, Shelf: valueOf(shelves, p.Shelf), PlanName: r.PlanName,
 			Extras: more[p.ID].Messages(), Prices: offered[p.ID], CreatedAt: timestamppb.New(p.CreatedAt), UpdatedAt: timestamppb.New(p.UpdatedAt),
+			Subscriptions: have.living[p.ID],
 		}
 		if p.PlanID != nil {
 			out[i].PlanId = p.PlanID.String()
@@ -399,7 +421,7 @@ func (s *Service) UpdateProduct(ctx context.Context, req *salesv1.UpdateProductR
 		return nil, errNoProduct
 	}
 	now := s.cfg.Now()
-	err = s.store.Tx(ctx, func(q *db.Queries) error {
+	err = s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
 		was, err := lockProduct(ctx, q, id)
 		if err != nil {
 			return err
@@ -411,6 +433,13 @@ func (s *Service) UpdateProduct(ctx context.Context, req *salesv1.UpdateProductR
 		plan, err := checkPlan(ctx, q, d.plan)
 		if err != nil {
 			return err
+		}
+		if was.PlanID != nil && d.plan != nil && *was.PlanID != *d.plan {
+			if have, err := counted(ctx, q, id); err != nil {
+				return err
+			} else if have.living[id] > 0 {
+				return connect.NewError(connect.CodeFailedPrecondition, "customers have this product, and with it the plan: make another product, and retire this one")
+			}
 		}
 		if d.shelf == "on_sale" {
 			if offered, err := q.ListOfferedPrices(ctx, []uuid.UUID{id}); err != nil {
@@ -428,6 +457,17 @@ func (s *Service) UpdateProduct(ctx context.Context, req *salesv1.UpdateProductR
 		}
 		if err := saveExtras(ctx, q, id, d.extras); err != nil {
 			return err
+		}
+		if was.Kind == "extra" {
+			projects, err := q.LockProjectsWithProduct(ctx, id)
+			if err != nil {
+				return err
+			}
+			for _, a := range projects {
+				if err := s.applyTo(ctx, tx, q, a, now); err != nil {
+					return err
+				}
+			}
 		}
 		all := d.log(plan)
 		all["old_name"], all["old_shelf"] = was.Name, was.Shelf
@@ -500,9 +540,15 @@ func (s *Service) ListPrices(ctx context.Context, req *salesv1.ListPricesRequest
 	if err != nil {
 		return nil, s.fail(ctx, "list a product's prices", err)
 	}
+	have, err := counted(ctx, q, id)
+	if err != nil {
+		return nil, s.fail(ctx, "count who has a product", err)
+	}
 	out := &salesv1.ListPricesResponse{}
 	for _, p := range rows {
-		out.Prices = append(out.Prices, priceMessage(p))
+		m := priceMessage(p)
+		m.Subscriptions = have.prices[p.ID]
+		out.Prices = append(out.Prices, m)
 	}
 	return out, nil
 }
@@ -522,6 +568,11 @@ func (s *Service) RemoveProduct(ctx context.Context, req *salesv1.RemoveProductR
 		p, err := lockProduct(ctx, q, id)
 		if err != nil {
 			return err
+		}
+		if have, err := counted(ctx, q, id); err != nil {
+			return err
+		} else if have.ever[id] > 0 {
+			return connect.NewError(connect.CodeFailedPrecondition, "customers have this product, or had it: retire it, and nobody gets it any more")
 		}
 		if err := q.DeleteProduct(ctx, id); err != nil {
 			return err

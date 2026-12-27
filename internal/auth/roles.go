@@ -38,6 +38,9 @@ const (
 	// servers need not know what a customer pays.
 	PermSalesRead   = "sales.read"
 	PermSalesManage = "sales.manage"
+	// PermBillingRead is about what a customer has to pay. Its owners have it for their
+	// own; its other people see what there is, and no prices.
+	PermBillingRead = "billing.read"
 	// PermPeopleRead and PermPeopleManage are about who is in a customer, and
 	// who is a guest in one of its projects. A customer's owners have them for
 	// their own; staff for all.
@@ -58,7 +61,7 @@ const (
 var permissions = []string{
 	PermStaffRead, PermStaffManage, PermAuditRead, PermJobsRead, PermJobsManage, PermNodesRead, PermNodesManage,
 	PermHostingRead, PermHostingManage, PermProjectsRead, PermProjectsManage, PermProjectsMake,
-	PermCustomersRead, PermCustomersManage, PermPlansRead, PermPlansManage, PermSalesRead, PermSalesManage,
+	PermCustomersRead, PermCustomersManage, PermPlansRead, PermPlansManage, PermSalesRead, PermSalesManage, PermBillingRead,
 	PermPeopleRead, PermPeopleManage, PermSettingsRead, PermSettingsManage, PermRecoveryKit, PermAiUse,
 }
 
@@ -91,7 +94,7 @@ var roles = []Role{
 		Permissions: []string{
 			PermStaffRead, PermStaffManage, PermAuditRead, PermJobsRead, PermJobsManage, PermNodesRead, PermNodesManage,
 			PermHostingRead, PermHostingManage, PermProjectsRead, PermProjectsManage, PermProjectsMake,
-			PermCustomersRead, PermCustomersManage, PermPlansRead, PermPlansManage, PermSalesRead, PermSalesManage,
+			PermCustomersRead, PermCustomersManage, PermPlansRead, PermPlansManage, PermSalesRead, PermSalesManage, PermBillingRead,
 			PermPeopleRead, PermPeopleManage, PermSettingsRead, PermSettingsManage, PermRecoveryKit, PermAiUse,
 		},
 	},
@@ -112,7 +115,7 @@ var roles = []Role{
 		Description: "Looks after products, prices, invoices and payments.",
 		Permissions: []string{
 			PermStaffRead, PermHostingRead, PermProjectsRead, PermCustomersRead, PermPlansRead, PermPeopleRead,
-			PermSalesRead, PermSalesManage,
+			PermSalesRead, PermSalesManage, PermBillingRead,
 		},
 	},
 	{
@@ -127,7 +130,7 @@ var roles = []Role{
 		Description: "Reads the audit log, and changes nothing.",
 		Permissions: []string{
 			PermStaffRead, PermAuditRead, PermJobsRead, PermNodesRead, PermHostingRead, PermProjectsRead,
-			PermCustomersRead, PermPlansRead, PermSalesRead, PermPeopleRead, PermSettingsRead,
+			PermCustomersRead, PermPlansRead, PermSalesRead, PermBillingRead, PermPeopleRead, PermSettingsRead,
 		},
 	},
 }
@@ -169,8 +172,8 @@ const (
 var customerRoles = []Role{
 	{
 		ID: CustomerOwner, Name: "Owner",
-		Description: "Sees and changes all of the customer's projects, makes new ones in its places, and says who else may.",
-		Permissions: []string{PermHostingRead, PermHostingManage, PermProjectsMake, PermPeopleRead, PermPeopleManage},
+		Description: "Sees and changes all of the customer's projects, makes new ones in its places, sees what it pays for, and says who else may.",
+		Permissions: []string{PermHostingRead, PermHostingManage, PermProjectsMake, PermPeopleRead, PermPeopleManage, PermBillingRead},
 	},
 	{
 		ID: CustomerMember, Name: "Member",

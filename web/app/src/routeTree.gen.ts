@@ -34,6 +34,7 @@ import { Route as ConsoleUpdatesRouteImport } from './routes/console/updates'
 import { Route as PanelIndexRouteImport } from './routes/panel/index'
 import { Route as PanelAccountRouteImport } from './routes/panel/account'
 import { Route as PanelPeopleRouteImport } from './routes/panel/people'
+import { Route as PanelProductsRouteImport } from './routes/panel/products'
 import { Route as PrototypesPanelRouteImport } from './routes/prototypes/panel'
 import { Route as StoreIndexRouteImport } from './routes/store/index'
 import { Route as ConsoleCustomersCustomerIdRouteImport } from './routes/console/customers_.$customerId'
@@ -166,6 +167,11 @@ const PanelPeopleRoute = PanelPeopleRouteImport.update({
   path: '/people',
   getParentRoute: () => PanelRouteRoute,
 } as any)
+const PanelProductsRoute = PanelProductsRouteImport.update({
+  id: '/products',
+  path: '/products',
+  getParentRoute: () => PanelRouteRoute,
+} as any)
 const PrototypesPanelRoute = PrototypesPanelRouteImport.update({
   id: '/prototypes/panel',
   path: '/prototypes/panel',
@@ -224,6 +230,7 @@ export interface FileRoutesByFullPath {
   '/console/updates': typeof ConsoleUpdatesRoute
   '/panel/account': typeof PanelAccountRoute
   '/panel/people': typeof PanelPeopleRoute
+  '/panel/products': typeof PanelProductsRoute
   '/prototypes/panel': typeof PrototypesPanelRoute
   '/console/': typeof ConsoleIndexRoute
   '/panel/': typeof PanelIndexRoute
@@ -255,6 +262,7 @@ export interface FileRoutesByTo {
   '/console/updates': typeof ConsoleUpdatesRoute
   '/panel/account': typeof PanelAccountRoute
   '/panel/people': typeof PanelPeopleRoute
+  '/panel/products': typeof PanelProductsRoute
   '/prototypes/panel': typeof PrototypesPanelRoute
   '/console': typeof ConsoleIndexRoute
   '/panel': typeof PanelIndexRoute
@@ -289,6 +297,7 @@ export interface FileRoutesById {
   '/console/updates': typeof ConsoleUpdatesRoute
   '/panel/account': typeof PanelAccountRoute
   '/panel/people': typeof PanelPeopleRoute
+  '/panel/products': typeof PanelProductsRoute
   '/prototypes/panel': typeof PrototypesPanelRoute
   '/console/': typeof ConsoleIndexRoute
   '/panel/': typeof PanelIndexRoute
@@ -324,6 +333,7 @@ export interface FileRouteTypes {
     | '/console/updates'
     | '/panel/account'
     | '/panel/people'
+    | '/panel/products'
     | '/prototypes/panel'
     | '/console/'
     | '/panel/'
@@ -355,6 +365,7 @@ export interface FileRouteTypes {
     | '/console/updates'
     | '/panel/account'
     | '/panel/people'
+    | '/panel/products'
     | '/prototypes/panel'
     | '/console'
     | '/panel'
@@ -388,6 +399,7 @@ export interface FileRouteTypes {
     | '/console/updates'
     | '/panel/account'
     | '/panel/people'
+    | '/panel/products'
     | '/prototypes/panel'
     | '/console/'
     | '/panel/'
@@ -587,6 +599,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PanelPeopleRouteImport
       parentRoute: typeof PanelRouteRoute
     }
+    '/panel/products': {
+      id: '/panel/products'
+      path: '/products'
+      fullPath: '/panel/products'
+      preLoaderRoute: typeof PanelProductsRouteImport
+      parentRoute: typeof PanelRouteRoute
+    }
     '/prototypes/panel': {
       id: '/prototypes/panel'
       path: '/prototypes/panel'
@@ -682,6 +701,7 @@ const ConsoleRouteRouteWithChildren = ConsoleRouteRoute._addFileChildren(
 interface PanelRouteRouteChildren {
   PanelAccountRoute: typeof PanelAccountRoute
   PanelPeopleRoute: typeof PanelPeopleRoute
+  PanelProductsRoute: typeof PanelProductsRoute
   PanelIndexRoute: typeof PanelIndexRoute
   PanelProjectsProjectIdChar123SectionChar125Route: typeof PanelProjectsProjectIdChar123SectionChar125Route
 }
@@ -689,6 +709,7 @@ interface PanelRouteRouteChildren {
 const PanelRouteRouteChildren: PanelRouteRouteChildren = {
   PanelAccountRoute: PanelAccountRoute,
   PanelPeopleRoute: PanelPeopleRoute,
+  PanelProductsRoute: PanelProductsRoute,
   PanelIndexRoute: PanelIndexRoute,
   PanelProjectsProjectIdChar123SectionChar125Route:
     PanelProjectsProjectIdChar123SectionChar125Route,

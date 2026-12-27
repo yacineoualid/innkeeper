@@ -157,6 +157,8 @@ type newProject struct {
 	plan     *uuid.UUID
 	limits   *hostingv1.Limits
 	customer *uuid.UUID
+	// subscription is what it belongs to, if its place comes with a product.
+	subscription *uuid.UUID
 	// may is asked in the transaction, with the customer locked; nil for yes.
 	may func(ctx context.Context, q *db.Queries, now time.Time) error
 }
@@ -227,8 +229,8 @@ func (h handler) make(ctx context.Context, n newProject) (*hostingv1.Account, er
 			}
 		}
 		created, err = q.InsertHostingAccount(ctx, db.InsertHostingAccountParams{
-			Name:        n.name,
-			CustomerID:  n.customer,
+			Name:       n.name,
+			CustomerID: n.customer, SubscriptionID: n.subscription,
 			NodeID:      node,
 			CpuPercent:  l.cpuPercent,
 			MemoryBytes: l.memoryBytes,

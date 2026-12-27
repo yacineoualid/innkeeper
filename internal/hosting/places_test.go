@@ -192,6 +192,125 @@ func TestPlacesAtOnce(t *testing.T) {
 	}
 }
 
+// TestPlaceOfAProduct: hosting that a customer has comes with a place for one project,
+// which belongs to it (ADR-0045, decision 15).
+func TestPlaceOfAProduct(t *testing.T) {
+	h := newHarness(t)
+	h.addNode("main", time.Second, "web")
+	places := placeHandler{h.svc}
+	anna := auth.WithPrincipal(bg, &auth.Principal{UserID: h.ownerID, Name: "Anna"})
+	bakery, bikes := h.customer("Annas Bakery"), h.customer("Berts Bikes")
+	small, big := h.plan("Small", most(kindSites, 1)).GetId(), h.plan("Big").GetId()
+	one := func(sql string, args ...any) string {
+		t.Helper()
+		var id uuid.UUID
+		if err := h.st.Pool().QueryRow(bg, sql, args...).Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		return id.String()
+	}
+	product := one(`INSERT INTO products (kind, name, shelf, plan_id, created_at, updated_at) VALUES ('hosting', 'Small hosting', 'on_sale', $1, now(), now()) RETURNING id`, small)
+	price := one(`INSERT INTO product_prices (product_id, currency, period, amount, tax_included, created_at) VALUES ($1, 'EUR', 'month', 500, true, now()) RETURNING id`, product)
+	sub := one(`INSERT INTO subscriptions (customer_id, product_id, price_id, started_at) VALUES ($1, $2, $3, now()) RETURNING id`, bakery, product, price)
+	list := func() string {
+		t.Helper()
+		res, err := places.ListPlaces(anna, &hostingv1.ListPlacesRequest{CustomerId: bakery})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out []string
+		for _, p := range res.GetPlaces() {
+			out = append(out, fmt.Sprintf("%s/%s %d of %d %s", p.GetProductName(), p.GetPlanName(), p.GetTaken(), p.GetPlaces(), p.GetProjectName()))
+		}
+		return strings.Join(out, ", ")
+	}
+	create := func(customer, name, plan string) (*hostingv1.Account, error) {
+		res, err := places.CreateProject(anna, &hostingv1.CreateProjectRequest{CustomerId: customer, PlanId: plan, SubscriptionId: sub, Name: name})
+		return res.GetProject(), err
+	}
+	code := func(what string, err error, want connect.Code) {
+		t.Helper()
+		if connect.CodeOf(err) != want {
+			t.Errorf("%s: %v, want %v", what, err, want)
+		}
+	}
+
+	if got := list(); got != "Small hosting/Small 0 of 1 " {
+		t.Errorf("places: %s", got)
+	}
+	_, err := create(bikes, "stolen", "")
+	code("the place of another customer", err, connect.CodeNotFound)
+	// The plan is the product's, whatever somebody asks for.
+	first, err := create(bakery, "bakery", big)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first.GetPlanName() != "Small" {
+		t.Errorf("the plan is %s", first.GetPlanName())
+	}
+	if got := list(); got != "Small hosting/Small 1 of 1 bakery" {
+		t.Errorf("places: %s", got)
+	}
+	_, err = create(bakery, "second", "")
+	code("a second one", err, connect.CodeResourceExhausted)
+
+	// A place that the staff gave them besides is another one.
+	if _, err := places.SetPlaces(h.owner, &hostingv1.SetPlacesRequest{CustomerId: bakery, Places: []*hostingv1.PlaceCount{{PlanId: small, Places: 1}}}); err != nil {
+		t.Fatal(err)
+	}
+	if got := list(); got != "/Small 0 of 1 , Small hosting/Small 1 of 1 bakery" {
+		t.Errorf("places: %s", got)
+	}
+
+	// Its plan stays the product's. The host says otherwise by ending the product.
+	_, err = h.svc.plans.SetProjectLimits(h.owner, &planv1.SetProjectLimitsRequest{ProjectId: first.GetId(), PlanId: big})
+	if connect.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "(Small hosting)") {
+		t.Errorf("another plan: %v", err)
+	}
+	if _, err := h.svc.plans.SetProjectLimits(h.owner, &planv1.SetProjectLimitsRequest{ProjectId: first.GetId(), PlanId: small, Limits: []*planv1.Limit{most(kindSites, 3)}}); err != nil {
+		t.Errorf("an exception: %v", err)
+	}
+
+	// The customer removes it, as any in a place of theirs, and makes another one. The
+	// first finds its place taken if it comes back.
+	if _, err := places.RemoveProject(anna, &hostingv1.RemoveProjectRequest{ProjectId: first.GetId()}); err != nil {
+		t.Fatal(err)
+	}
+	if got := list(); got != "/Small 0 of 1 , Small hosting/Small 0 of 1 " {
+		t.Errorf("places: %s", got)
+	}
+	second, err := create(bakery, "second", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	gone := uuid.MustParse(first.GetId())
+	belongs := func(id uuid.UUID) string {
+		t.Helper()
+		a, err := h.st.Queries().GetHostingAccount(bg, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if a.SubscriptionID == nil {
+			return ""
+		}
+		return a.SubscriptionID.String()
+	}
+	if belongs(gone) != sub || belongs(uuid.MustParse(second.GetId())) != sub {
+		t.Error("one of the two does not belong to the product")
+	}
+	if err := h.st.Queries().LeaveLostSubscription(bg, gone); err != nil || belongs(gone) != "" {
+		t.Errorf("the first one belongs to %q, %v", belongs(gone), err)
+	}
+	if err := h.st.Queries().LeaveLostSubscription(bg, uuid.MustParse(second.GetId())); err != nil || belongs(uuid.MustParse(second.GetId())) != sub {
+		t.Errorf("the second one lost its place: %v", err)
+	}
+	if _, err := h.st.Pool().Exec(bg, `UPDATE subscriptions SET ended_at = now()`); err != nil {
+		t.Fatal(err)
+	}
+	_, err = create(bakery, "third", "")
+	code("the place of what ended", err, connect.CodeNotFound)
+}
+
 // TestProjectsADay: whoever makes and removes projects all day uses up user IDs.
 func TestProjectsADay(t *testing.T) {
 	h := newHarness(t)

@@ -147,8 +147,10 @@ function server({
               create(ProjectLimitSchema, {
                 kind,
                 own: own.includes(kind),
+                // Two of them by an extra, which is no part of the exception.
+                extra: own.includes(kind) ? 2n : 0n,
                 most: own.includes(kind)
-                  ? 3n
+                  ? 5n
                   : starterPlans[0]?.limits.find((l) => l.kind === kind)?.most,
               }),
             ),

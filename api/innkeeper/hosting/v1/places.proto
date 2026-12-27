@@ -53,6 +53,12 @@ message Place {
   // has. These can be more.
   uint32 places = 5;
   uint32 taken = 6;
+  // Of a place that comes with a product that the customer has (ADR-0045): there is one
+  // for each. Empty for places that the staff gave them besides.
+  string subscription_id = 7;
+  string product_name = 8;
+  // The project in the place of a product, if there is one.
+  string project_name = 9;
 }
 
 message ListPlacesRequest {
@@ -81,9 +87,12 @@ message SetPlacesResponse {}
 
 message CreateProjectRequest {
   string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
-  // One of the customer's places.
+  // One of the customer's places. Not needed with subscription_id, whose product has a
+  // plan.
   string plan_id = 2 [(innkeeper.options.v1.names) = NAMES_PUBLIC];
   string name = 3;
+  // The place that comes with a product. Empty for one that the staff gave them.
+  string subscription_id = 4 [(innkeeper.options.v1.names) = NAMES_PART];
 }
 
 message CreateProjectResponse {

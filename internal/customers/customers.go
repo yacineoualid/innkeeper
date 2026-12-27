@@ -10,6 +10,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/netip"
+	"strings"
 	"time"
 
 	"connectrpc.com/connect/v2"
@@ -220,6 +221,11 @@ func (s *Service) RemoveCustomer(ctx context.Context, req *customerv1.RemoveCust
 		} else if n > 0 {
 			return connect.NewError(connect.CodeFailedPrecondition, org.Name+" still has projects: remove them, or give them to somebody else, first")
 		}
+		if n, err := q.CountSubscriptionsOfCustomer(ctx, org.ID); err != nil {
+			return err
+		} else if n > 0 {
+			return connect.NewError(connect.CodeFailedPrecondition, org.Name+" still has products: end what they have first")
+		}
 		if err := q.LetGoOfRemovedProjects(ctx, &org.ID); err != nil {
 			return err
 		}
@@ -264,6 +270,13 @@ func (s *Service) MoveProject(ctx context.Context, req *customerv1.MoveProjectRe
 		}
 		if (to == nil) == (a.CustomerID == nil) && (to == nil || *to == *a.CustomerID) {
 			return nil
+		}
+		// What a customer has for it would be left behind.
+		if has, err := q.ProductsOfProject(ctx, a.ID); err != nil {
+			return err
+		} else if len(has) > 0 {
+			return connect.NewError(connect.CodeFailedPrecondition,
+				a.Name+" belongs to what its customer has ("+strings.Join(has, ", ")+"): end that first, and keep the project")
 		}
 		details["name"] = a.Name
 		if a.CustomerID != nil {

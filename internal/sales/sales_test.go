@@ -19,6 +19,7 @@ import (
 
 	planv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/plan/v1"
 	salesv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/sales/v1"
+	"github.com/yacineoualid/innkeeper/internal/access"
 	"github.com/yacineoualid/innkeeper/internal/auth"
 	"github.com/yacineoualid/innkeeper/internal/plans"
 	"github.com/yacineoualid/innkeeper/internal/store"
@@ -32,12 +33,20 @@ type harness struct {
 	now  time.Time
 	ctx  context.Context
 	plan uuid.UUID
+	// changed are the projects whose servers were told.
+	changed []uuid.UUID
 }
 
 func newHarness(t *testing.T) *harness {
 	t.Helper()
 	h := &harness{t: t, st: storetest.New(t), now: time.Date(2027, 1, 4, 10, 0, 0, 0, time.UTC)}
-	h.s = New(h.st, Config{Now: func() time.Time { return h.now }}, slog.New(slog.DiscardHandler))
+	h.s = New(h.st, Config{
+		Now: func() time.Time { return h.now }, Access: access.New(h.st, nil),
+		ProjectChanged: func(_ context.Context, _ pgx.Tx, project uuid.UUID) error {
+			h.changed = append(h.changed, project)
+			return nil
+		},
+	}, slog.New(slog.DiscardHandler))
 	h.exec(`UPDATE installation SET profile = 'commercial_shared', setup_finished_at = now(), answers = $1`,
 		`{"purpose":"PURPOSE_COMMERCIAL","business":{"legal_name":"Ada Hosting GmbH","address":"Musterstraße 1\n10115 Berlin\n","country":"DE","tax_id":"DE123456789","currency":"EUR"}}`)
 	id := h.one(`INSERT INTO users (email, name, webauthn_handle) VALUES ('ada@example.com', 'Ada', 'a') RETURNING id`)

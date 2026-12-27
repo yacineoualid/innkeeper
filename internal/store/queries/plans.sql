@@ -119,9 +119,11 @@ WHERE m.minutes = 1 AND m.at >= @since AND (m.programs_ended > 0 OR m.visitors_r
 GROUP BY a.id;
 
 -- name: ListPlaces :many
--- A customer's places, with how many projects of the plan it has.
+-- A customer's places, with how many projects of the plan it has. Those that belong to a
+-- product have a place of their own.
 SELECT sqlc.embed(p), c.places, (
-        SELECT count(*) FROM hosting_accounts a WHERE a.plan_id = p.id AND a.customer_id = c.customer_id AND a.removed_at IS NULL
+        SELECT count(*) FROM hosting_accounts a
+        WHERE a.plan_id = p.id AND a.customer_id = c.customer_id AND a.removed_at IS NULL AND a.subscription_id IS NULL
     )::integer AS taken
 FROM customer_places c JOIN plans p ON p.id = c.plan_id
 WHERE c.customer_id = @customer_id

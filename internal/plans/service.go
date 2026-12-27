@@ -387,9 +387,9 @@ func (s *Service) PreviewPlan(ctx context.Context, req *planv1.PreviewPlanReques
 			return err
 		}
 		for _, r := range has {
-			own := maps.Clone(now[r.AccountID].Limits)
+			own := maps.Clone(now[r.AccountID].base)
 			maps.DeleteFunc(own, func(k Kind, _ *uint64) bool { return !now[r.AccountID].own[k] })
-			may, uses := limits.with(own), used(r)
+			may, uses := limits.with(own).and(now[r.AccountID].extras), used(r)
 			for _, rl := range rules {
 				if most, limited := may.Most(rl.kind); limited && uses[rl.kind] > most {
 					out.Excesses = append(out.Excesses, &planv1.Excess{
@@ -454,11 +454,11 @@ func (s *Service) RemovePlan(ctx context.Context, req *planv1.RemovePlanRequest)
 		}
 		// Removed projects that come back keep what it said.
 		for _, a := range projects {
-			l, err := OfProject(ctx, q, a.ID)
+			l, err := limitsOf(ctx, q, []uuid.UUID{a.ID})
 			if err != nil {
 				return err
 			}
-			if err := Save(ctx, q, a.ID, nil, l); err != nil {
+			if err := Save(ctx, q, a.ID, nil, l[a.ID].base); err != nil {
 				return err
 			}
 		}
@@ -522,6 +522,9 @@ func (s *Service) project(ctx context.Context, id uuid.UUID) (*planv1.ProjectLim
 	}
 	for _, r := range rules {
 		m := &planv1.ProjectLimit{Kind: r.message, Most: limits[id].Limits[r.kind], Own: limits[id].own[r.kind]}
+		if base, limited := limits[id].base.Most(r.kind); limited {
+			m.Extra = *m.Most - base
+		}
 		if n, ok := uses[r.kind]; ok {
 			m.Used = &n
 		}
@@ -593,6 +596,14 @@ func (s *Service) Set(ctx context.Context, tx pgx.Tx, q *db.Queries, user uuid.U
 		return connect.NewError(connect.CodeFailedPrecondition,
 			"the server of this project was removed, so the project cannot change; remove it instead")
 	}
+	if a.SubscriptionID != nil && !same(a.PlanID, plan) {
+		names, err := q.ProductsOfProject(ctx, a.ID)
+		if err != nil {
+			return err
+		}
+		return connect.NewError(connect.CodeFailedPrecondition,
+			"its plan comes with what the customer has ("+strings.Join(names[:min(1, len(names))], "")+"): end that first, and keep the project")
+	}
 	before, err := OfProject(ctx, q, project)
 	if err != nil {
 		return err
@@ -640,7 +651,7 @@ func Exceptions(ctx context.Context, q *db.Queries, project uuid.UUID) (Limits, 
 	}
 	out := Limits{}
 	for _, k := range slices.Collect(maps.Keys(l[project].own)) {
-		out[k] = l[project].Limits[k]
+		out[k] = l[project].base[k]
 	}
 	return out, nil
 }

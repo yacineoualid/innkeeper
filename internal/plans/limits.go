@@ -326,10 +326,26 @@ func loaded(most pgtype.Int8) *uint64 {
 	return number(uint64(most.Int64)) //nolint:gosec // never negative, says the database
 }
 
-// projectLimits are what a project may have, and which of it is its own.
+// projectLimits are what a project may have. base is that without the extras which its
+// customer has besides (ADR-0045, decision 13): what its plan and its own limits say.
 type projectLimits struct {
 	Limits
-	own map[Kind]bool
+	base Limits
+	// own says which of base is the project's own.
+	own    map[Kind]bool
+	extras Extras
+}
+
+// and returns the limits with extras on top. No limit stays none, and nothing gets more
+// than a plan could give it.
+func (l Limits) and(e Extras) Limits {
+	out := maps.Clone(l)
+	for k, more := range e {
+		if most, limited := l.Most(k); limited {
+			out[k] = number(max(most, min(most+more, ruleOf(k).most)))
+		}
+	}
+	return out
 }
 
 func limitsOf(ctx context.Context, q *db.Queries, projects []uuid.UUID) (map[uuid.UUID]projectLimits, error) {
@@ -339,21 +355,30 @@ func limitsOf(ctx context.Context, q *db.Queries, projects []uuid.UUID) (map[uui
 	}
 	out := make(map[uuid.UUID]projectLimits, len(projects))
 	for _, id := range projects {
-		out[id] = projectLimits{Limits{}, map[Kind]bool{}}
+		out[id] = projectLimits{base: Limits{}, own: map[Kind]bool{}, extras: Extras{}}
 	}
 	for _, r := range rows {
-		out[r.AccountID].Limits[Kind(r.Kind)] = loaded(r.Most)
+		out[r.AccountID].base[Kind(r.Kind)] = loaded(r.Most)
 		if r.Own {
 			out[r.AccountID].own[Kind(r.Kind)] = true
 		}
 	}
-	for _, l := range out {
-		l.full()
+	extras, err := q.ExtrasOfProjects(ctx, projects)
+	if err != nil {
+		return nil, fmt.Errorf("read the extras of projects: %w", err)
+	}
+	for _, e := range extras {
+		out[e.AccountID].extras[Kind(e.Kind)] = uint64(e.More) //nolint:gosec // more than zero, says the database
+	}
+	for id, l := range out {
+		l.Limits = l.base.full().and(l.extras)
+		out[id] = l
 	}
 	return out, nil
 }
 
-// OfProject returns what a project may have, from its plan and its own limits.
+// OfProject returns what a project may have, from its plan, its own limits and the
+// extras that its customer has for it.
 func OfProject(ctx context.Context, q *db.Queries, project uuid.UUID) (Limits, error) {
 	l, err := limitsOf(ctx, q, []uuid.UUID{project})
 	return l[project].Limits, err

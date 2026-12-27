@@ -69,6 +69,9 @@ export function panelNav(
   if (me && !isStaff(me)) {
     return [
       projects,
+      ...(has(Feature.Commerce) && customersWith(me, Permission.BillingRead).length > 0
+        ? [{ label: "What you have", to: "/panel/products" }]
+        : []),
       ...(customersWith(me, Permission.PeopleRead).length > 0
         ? [{ label: "People", to: "/panel/people" }]
         : []),

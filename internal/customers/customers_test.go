@@ -565,3 +565,24 @@ func TestLetter(t *testing.T) {
 		}
 	}
 }
+
+// What a customer has holds them, and the projects that belong to it.
+func TestCustomerWithProducts(t *testing.T) {
+	h := newHarness(t)
+	bakery, bikes := h.customer("Annas Bakery"), h.customer("Berts Bikes")
+	shop := h.project("shop", &bakery)
+	product := h.one(`INSERT INTO products (kind, name, shelf, created_at, updated_at) VALUES ('extra', 'More room', 'on_sale', now(), now()) RETURNING id`)
+	price := h.one(`INSERT INTO product_prices (product_id, currency, period, amount, tax_included, created_at) VALUES ($1, 'EUR', 'month', 100, true, now()) RETURNING id`, product)
+	sub := h.one(`INSERT INTO subscriptions (customer_id, product_id, price_id, account_id, started_at) VALUES ($1, $2, $3, $4, now()) RETURNING id`, bakery, product, price, shop)
+
+	move := &customerv1.MoveProjectRequest{ProjectId: shop.String(), CustomerId: bikes.String()}
+	_, err := h.s.MoveProject(h.staff, move)
+	h.code("move a project with an extra", err, connect.CodeFailedPrecondition, "shop belongs to what its customer has (More room)")
+	h.one(`UPDATE hosting_accounts SET removed_at = now() WHERE id = $1 RETURNING id`, shop)
+	remove := &customerv1.RemoveCustomerRequest{Id: bakery.String()}
+	_, err = h.s.RemoveCustomer(h.staff, remove)
+	h.code("remove a customer who has something", err, connect.CodeFailedPrecondition, "still has products")
+	h.one(`UPDATE subscriptions SET ended_at = now() WHERE id = $1 RETURNING id`, sub)
+	_, err = h.s.RemoveCustomer(h.staff, remove)
+	h.ok("remove a customer who has nothing any more", err)
+}

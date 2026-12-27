@@ -23,6 +23,7 @@ import {
   planDraft,
   planLimits,
   shareKinds,
+  withoutExtras,
 } from "../../lib/plans.ts";
 import { LimitField, PlanFields } from "../plans/PlanFields.tsx";
 
@@ -82,10 +83,13 @@ function Editor({
   const transport = useTransport();
   const [planId, setPlanId] = useState(now.planId);
   // Without a plan, all that the project may have; with one, its exceptions.
-  const [before] = useState<{ all: PlanDraft; exceptions: PlanDraft }>(() => ({
-    all: planDraft(now.limits),
-    exceptions: now.planId ? planDraft(now.limits.filter((l) => l.own)) : {},
-  }));
+  const [before] = useState<{ all: PlanDraft; exceptions: PlanDraft }>(() => {
+    const limits = withoutExtras(now.limits);
+    return {
+      all: planDraft(limits),
+      exceptions: now.planId ? planDraft(limits.filter((l) => l.own)) : {},
+    };
+  });
   const [all, setAll] = useState(before.all);
   const [exceptions, setExceptions] = useState(before.exceptions);
   const [busy, setBusy] = useState(false);

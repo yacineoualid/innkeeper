@@ -2,7 +2,7 @@
 
 import { createClient } from "@connectrpc/connect";
 import { useQuery, useTransport } from "@connectrpc/connect-query";
-import { type Account, AccountState, PlaceService } from "@innkeeper/api";
+import { type Account, AccountState, type Place, PlaceService } from "@innkeeper/api";
 import { Button, Card, Field, Notice, SelectField } from "@innkeeper/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
@@ -15,7 +15,13 @@ import { customersWith, isStaff, Permission, useCurrentUser } from "../../lib/se
 import { StepUpCancelled } from "../../lib/stepup.ts";
 import { useStepUp } from "../StepUp.tsx";
 
-/** New projects in the places that the host gave a customer (ADR-0035). */
+/** Tells places apart: each product has one, and the host gave some of a plan besides. */
+const placeKey = (p: Place) => p.subscriptionId || p.planId;
+
+/**
+ * New projects in the places that a customer has: with their products (ADR-0045), and
+ * those that the host gave them besides (ADR-0035).
+ */
 export function NewInPlaces() {
   const me = useCurrentUser().data;
   if (!me || isStaff(me) || me.look) return null;
@@ -36,7 +42,7 @@ function NewInPlace({ customerId, customerName }: { customerId: string; customer
   // Whoever has no places has their projects made by the host.
   if (!data || data.places.length === 0) return null;
   const free = data.places.filter((p) => p.taken < p.places);
-  const place = free.find((p) => p.planId === chosen) ?? free[0];
+  const place = free.find((p) => placeKey(p) === chosen) ?? free[0];
 
   async function create(event: FormEvent) {
     event.preventDefault();
@@ -52,6 +58,7 @@ function NewInPlace({ customerId, customerName }: { customerId: string; customer
       const { project } = await createClient(PlaceService, transport).createProject({
         customerId,
         planId: place.planId,
+        subscriptionId: place.subscriptionId,
         name: wanted,
       });
       await queries.invalidateQueries();
@@ -73,8 +80,10 @@ function NewInPlace({ customerId, customerName }: { customerId: string; customer
       {!place ? (
         <p className="text-sm text-fg-muted">
           All your places are taken:{" "}
-          {data.places.map((p) => `${p.places} ${p.planName}`).join(", ")}. Remove a project that
-          you no longer need, or ask your host for more.
+          {data.places
+            .map((p) => (p.subscriptionId ? p.productName : `${p.places} ${p.planName}`))
+            .join(", ")}
+          . Remove a project that you no longer need, or ask your host for more.
         </p>
       ) : (
         <form onSubmit={create} noValidate className="flex flex-col gap-4">
@@ -90,14 +99,16 @@ function NewInPlace({ customerId, customerName }: { customerId: string; customer
               maxLength={16}
             />
             <SelectField
-              label="Plan"
+              label="Place"
               hint={describePlan(place)}
-              value={place.planId}
+              value={placeKey(place)}
               onChange={(e) => setChosen(e.target.value)}
             >
               {free.map((p) => (
-                <option key={p.planId} value={p.planId}>
-                  {p.planName} ({p.places - p.taken} of {p.places} free)
+                <option key={placeKey(p)} value={placeKey(p)}>
+                  {p.subscriptionId
+                    ? p.productName
+                    : `${p.planName} (${p.places - p.taken} of ${p.places} free)`}
                 </option>
               ))}
             </SelectField>
@@ -126,7 +137,10 @@ export function RemoveOwnProject({ project }: { project: Account }) {
     { enabled: may },
   );
   // What the host gave besides is the host's to take away.
-  if (!may || !data?.places.some((p) => p.planId === project.planId)) return null;
+  const inPlace = data?.places.some((p) =>
+    p.subscriptionId ? p.projectName === project.name : p.planId === project.planId,
+  );
+  if (!may || !data || !inPlace) return null;
   return <RemoveCard project={project} backedUp={data.backedUp} />;
 }
 

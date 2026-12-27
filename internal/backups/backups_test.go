@@ -854,6 +854,9 @@ SELECT oid::regclass::text FROM t ORDER BY 1`)
 		if table == "invitations" || table == "database_tool_sessions" || table == "mail_let_go" || table == "mailbox_openings" {
 			continue // over within days, or an hour
 		}
+		if table == "subscriptions" {
+			continue // the customer's: whoever may read the project's backup may not know prices
+		}
 		n++
 		if !regexp.MustCompile(`SELECT '` + table + `'(::text AS table_name)?, to_jsonb\(t\)( AS content)? FROM ` + table + ` t\b`).MatchString(query) {
 			t.Errorf("the table %s is not in the query ProjectConfiguration", table)

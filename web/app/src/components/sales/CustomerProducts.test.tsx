@@ -1,0 +1,326 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+import { create } from "@bufbuild/protobuf";
+import { timestampFromMs } from "@bufbuild/protobuf/wkt";
+import { createRouterTransport } from "@connectrpc/connect";
+import {
+  type AgreePriceRequest,
+  AgreePriceResponseSchema,
+  type CreateProjectRequest,
+  CreateProjectResponseSchema,
+  CustomerSchema,
+  type EndSubscriptionRequest,
+  EndSubscriptionResponseSchema,
+  GetInstallationResponseSchema,
+  HostingService,
+  LimitKind,
+  ListAccountsResponseSchema,
+  ListPlacesResponseSchema,
+  ListProductsResponseSchema,
+  ListSubscriptionsResponseSchema,
+  Period,
+  PlaceService,
+  PriceSchema,
+  ProductKind,
+  ProductSchema,
+  ProductService,
+  SetupService,
+  Shelf,
+  type StartSubscriptionRequest,
+  StartSubscriptionResponseSchema,
+  type Subscription,
+  SubscriptionSchema,
+  SubscriptionService,
+} from "@innkeeper/api";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { NewInPlaces } from "../panel/OwnProjects.tsx";
+import { expectAccessible, renderWithApi, signedIn } from "../test-utils.tsx";
+import { CustomerProducts } from "./CustomerProducts.tsx";
+import { OwnProducts } from "./OwnProducts.tsx";
+
+const euro = (units: bigint) => ({ units, currency: "EUR", decimals: 2 });
+const monthly = create(PriceSchema, {
+  id: "m1",
+  period: Period.MONTH,
+  amount: euro(500n),
+  taxIncluded: true,
+});
+const hosting = create(SubscriptionSchema, {
+  id: "s1",
+  productName: "Small hosting",
+  kind: ProductKind.HOSTING,
+  planName: "Small",
+  price: monthly,
+  agreed: euro(400n),
+  agreedBy: "Ada",
+  projectId: "a1",
+  projectName: "bakery",
+  startedAt: { seconds: 1_800_000_000n },
+});
+const room = create(SubscriptionSchema, {
+  id: "s2",
+  productName: "More room",
+  kind: ProductKind.EXTRA,
+  extras: [{ kind: LimitKind.DISK_SPACE, most: 5n << 30n }],
+  price: monthly,
+  projectId: "a1",
+  projectName: "bakery",
+  startedAt: { seconds: 1_800_000_000n },
+});
+const over = create(SubscriptionSchema, {
+  ...room,
+  id: "s3",
+  productName: "An hour of work",
+  kind: ProductKind.OTHER,
+  extras: [],
+  projectId: "",
+  projectName: "",
+  endedAt: timestampFromMs(1_800_086_400_000),
+});
+
+type On = {
+  start?: (r: StartSubscriptionRequest) => void;
+  agree?: (r: AgreePriceRequest) => void;
+  end?: (r: EndSubscriptionRequest) => void;
+  project?: (r: CreateProjectRequest) => void;
+};
+
+function server({
+  subscriptions = [hosting, room, over],
+  permissions = ["sales.manage", "customers.read"],
+  features = ["commerce", "customers"],
+  customer = false,
+  on = {},
+}: {
+  subscriptions?: Subscription[];
+  permissions?: string[];
+  features?: string[];
+  customer?: boolean;
+  on?: On;
+} = {}) {
+  return createRouterTransport(({ service }) => {
+    signedIn(
+      service,
+      customer
+        ? { customers: [{ customerId: "c1", name: "Annas Bakery", permissions }] }
+        : { role: "billing", permissions },
+    );
+    service(SetupService, {
+      getInstallation: () => create(GetInstallationResponseSchema, { features }),
+    });
+    service(HostingService, {
+      listAccounts: () =>
+        create(ListAccountsResponseSchema, {
+          accounts: [
+            { id: "a1", name: "bakery", customerId: "c1" },
+            { id: "a2", name: "other", customerId: "c2" },
+          ],
+        }),
+    });
+    service(ProductService, {
+      listProducts: () =>
+        create(ListProductsResponseSchema, {
+          products: [
+            create(ProductSchema, {
+              id: "p1",
+              kind: ProductKind.HOSTING,
+              name: "Small hosting",
+              planName: "Small",
+              shelf: Shelf.ON_SALE,
+              prices: [monthly, { ...monthly, id: "y1", period: Period.YEAR }],
+            }),
+            create(ProductSchema, {
+              id: "p2",
+              kind: ProductKind.EXTRA,
+              name: "More room",
+              shelf: Shelf.ON_REQUEST,
+              prices: [monthly],
+            }),
+            create(ProductSchema, {
+              id: "p3",
+              name: "Retired hosting",
+              shelf: Shelf.RETIRED,
+              prices: [monthly],
+            }),
+          ],
+        }),
+    });
+    service(SubscriptionService, {
+      listSubscriptions: () => create(ListSubscriptionsResponseSchema, { subscriptions }),
+      startSubscription: (r) => {
+        on.start?.(r);
+        return create(StartSubscriptionResponseSchema);
+      },
+      agreePrice: (r) => {
+        on.agree?.(r);
+        return create(AgreePriceResponseSchema);
+      },
+      endSubscription: (r) => {
+        on.end?.(r);
+        return create(EndSubscriptionResponseSchema);
+      },
+    });
+    service(PlaceService, {
+      listPlaces: () =>
+        create(ListPlacesResponseSchema, {
+          places: [
+            { planId: "plan1", planName: "Small", places: 1, taken: 1 },
+            {
+              planId: "plan1",
+              planName: "Small",
+              places: 1,
+              taken: 0,
+              subscriptionId: "s1",
+              productName: "Small hosting",
+            },
+          ],
+        }),
+      createProject: (r) => {
+        on.project?.(r);
+        return create(CreateProjectResponseSchema);
+      },
+    });
+  });
+}
+
+const bakery = create(CustomerSchema, { id: "c1", name: "Annas Bakery" });
+const show = (options?: Parameters<typeof server>[0]) =>
+  renderWithApi(<CustomerProducts customer={bakery} />, server(options));
+
+describe("what a customer has, for the staff", () => {
+  it("shows products with their projects and prices", async () => {
+    const { container } = show();
+    const list = await screen.findByRole("list", { name: "What they have" });
+    const [first, second] = within(list).getAllByRole("listitem");
+    expect(first).toHaveTextContent("The place for a project with the plan Small");
+    expect(first).toHaveTextContent(
+      "€4.00 a month, with tax · agreed by Ada, instead of €5.00 a month, with tax",
+    );
+    expect(first).toHaveTextContent("Project: bakery");
+    expect(second).toHaveTextContent("5 GiB more disk space");
+    expect(second).toHaveTextContent("For the project bakery");
+    expect(screen.getByText("What they had (1)")).toBeInTheDocument();
+    await expectAccessible(container);
+  });
+
+  it("gives them an extra for a project, at an agreed price", async () => {
+    const start = vi.fn();
+    show({ subscriptions: [], on: { start } });
+    const form = await screen.findByRole("form", { name: "Give them a product" });
+    await within(form).findByRole("option", { name: "More room" });
+    // What nobody can get is not offered.
+    expect(within(form).queryByRole("option", { name: "Retired hosting" })).toBeNull();
+    fireEvent.change(within(form).getByLabelText("Product"), { target: { value: "p2" } });
+    const project = within(form).getByLabelText("For the project");
+    // Only their own projects.
+    expect(within(project).queryByRole("option", { name: "other" })).toBeNull();
+    fireEvent.change(project, { target: { value: "a1" } });
+    fireEvent.click(within(form).getByLabelText("We agreed on another amount"));
+    const give = within(form).getByRole("button", { name: "Give it to Annas Bakery" });
+    fireEvent.click(give);
+    expect(await within(form).findByText("Enter an amount such as 5.90 EUR.")).toBeVisible();
+    fireEvent.change(within(form).getByLabelText("Amount in EUR"), { target: { value: "0,50" } });
+    fireEvent.click(give);
+    await waitFor(() => expect(start).toHaveBeenCalledTimes(1));
+    expect(start.mock.calls[0]?.[0]).toMatchObject({
+      customerId: "c1",
+      productId: "p2",
+      priceId: "m1",
+      projectId: "a1",
+      agreed: euro(50n),
+    });
+  });
+
+  it("gives them hosting, with a place in which they make a project", async () => {
+    const start = vi.fn();
+    show({ subscriptions: [], on: { start } });
+    const form = await screen.findByRole("form", { name: "Give them a product" });
+    await within(form).findByRole("option", { name: "Small hosting" });
+    fireEvent.change(within(form).getByLabelText("Product"), { target: { value: "p1" } });
+    fireEvent.change(within(form).getByLabelText("Price"), { target: { value: "y1" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Give it to Annas Bakery" }));
+    await waitFor(() => expect(start).toHaveBeenCalledTimes(1));
+    const r = start.mock.calls[0]?.[0] as StartSubscriptionRequest;
+    expect([r.priceId, r.projectId, r.agreed]).toEqual(["y1", "", undefined]);
+  });
+
+  it("agrees on a price, and goes back to the product's", async () => {
+    const agree = vi.fn();
+    show({ on: { agree } });
+    const name = "Small hosting (bakery)";
+    fireEvent.click(await screen.findByRole("button", { name: `Agree on a price for ${name}` }));
+    const form = screen.getByRole("form", { name: `Price of ${name}` });
+    const amount = within(form).getByLabelText("Amount in EUR");
+    expect(amount).toHaveValue("4.00");
+    fireEvent.change(amount, { target: { value: "" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Save the price" }));
+    await waitFor(() => expect(agree).toHaveBeenCalledTimes(1));
+    expect(agree.mock.calls[0]?.[0].agreed).toBeUndefined();
+  });
+
+  it("ends hosting only with a word about its project", async () => {
+    const end = vi.fn();
+    show({ on: { end } });
+    fireEvent.click(await screen.findByRole("button", { name: "End Small hosting (bakery)…" }));
+    expect(screen.getByText(/^The project bakery stays as it is/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "End it, and keep bakery" }));
+    await waitFor(() => expect(end).toHaveBeenCalledTimes(1));
+    expect(end.mock.calls[0]?.[0]).toMatchObject({ subscriptionId: "s1", keepProject: true });
+  });
+
+  it("shows support what there is, without prices and buttons", async () => {
+    const without = [hosting, room].map((s) =>
+      create(SubscriptionSchema, { ...s, price: undefined, agreed: undefined, agreedBy: "" }),
+    );
+    show({ subscriptions: without, permissions: ["customers.read"] });
+    const list = await screen.findByRole("list", { name: "What they have" });
+    expect(list).toHaveTextContent("Small hosting");
+    expect(list).not.toHaveTextContent("€");
+    expect(screen.queryByRole("form", { name: "Give them a product" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^End/ })).toBeNull();
+  });
+
+  it("is not there where nothing is sold", async () => {
+    const listed = vi.fn();
+    show({ features: ["customers"], on: { start: listed } });
+    await waitFor(() => expect(screen.queryByText("What they have")).toBeNull());
+  });
+});
+
+describe("what a customer has, for its owners", () => {
+  it("shows products, prices and what they had", async () => {
+    const { container } = renderWithApi(
+      <OwnProducts customerId="c1" title="Products" />,
+      server({ customer: true, permissions: ["billing.read"] }),
+    );
+    const list = await screen.findByRole("list", { name: "Products" });
+    expect(within(list).getAllByRole("listitem")).toHaveLength(2);
+    expect(list).toHaveTextContent("€4.00 a month");
+    expect(screen.getByRole("list", { name: "What you had" })).toHaveTextContent("An hour of work");
+    await expectAccessible(container);
+  });
+
+  it("lets them make a project in the place of a product", async () => {
+    const project = vi.fn();
+    renderWithApi(
+      <NewInPlaces />,
+      server({ customer: true, permissions: ["projects.make"], on: { project } }),
+    );
+    const place = await screen.findByLabelText("Place");
+    // The place of the plan besides is taken.
+    expect(
+      within(place)
+        .getAllByRole("option")
+        .map((o) => o.textContent),
+    ).toEqual(["Small hosting"]);
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "bakery2" } });
+    fireEvent.click(screen.getByRole("button", { name: "Create project" }));
+    await waitFor(() => expect(project).toHaveBeenCalledTimes(1));
+    expect(project.mock.calls[0]?.[0]).toMatchObject({
+      customerId: "c1",
+      subscriptionId: "s1",
+      name: "bakery2",
+    });
+  });
+});

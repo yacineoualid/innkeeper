@@ -505,6 +505,11 @@ For the owner besides, whenever it suits:
   - `internal/sales`, the contract `innkeeper.sales.v1` and migration 00069: the seller, products of three kinds, and prices, which a trigger keeps from being changed.
   - Console → **Sales**, for owners and *Billing* (`sales.read`, `sales.manage`). Settings lead there for the business's details.
   - The setup's last page says what is true since P2 of name servers and AI.
+- P3 slice 1, third pull request: **what a customer has** ([guide](admin/products-and-prices.md#give-a-customer-a-product)), with migration 00070 and the `SubscriptionService`.
+  - Staff give a customer a product and end it by hand. Nobody is billed yet. An agreed price stands beside the product's.
+  - Hosting comes with a place for one project, which belongs to it. `PlaceService` has these places beside those that staff give.
+  - Extras are added in `internal/plans`, the one place that counts: on top of the plan or of an exception.
+  - `billing.read` says who sees prices: a customer's owners, and on the staff owners, *Billing* and auditors. A test goes through all roles.
 
 ## Next
 

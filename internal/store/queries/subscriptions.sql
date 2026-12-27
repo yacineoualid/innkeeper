@@ -1,0 +1,92 @@
+-- SPDX-License-Identifier: AGPL-3.0-only
+-- What customers have, and at which price (ADR-0045).
+
+-- name: ListSubscriptions :many
+-- Those that a customer has, the newest first, and then those that ended. A zero ID of a
+-- subscription is all.
+SELECT sqlc.embed(s), sqlc.embed(p), sqlc.embed(c), coalesce(l.name, '')::text AS plan_name, u.name AS agreed_by_name,
+    a.id AS project_id, a.name AS project_name, a.removed_at AS project_removed_at
+FROM subscriptions s
+JOIN products p ON p.id = s.product_id
+JOIN product_prices c ON c.id = s.price_id
+LEFT JOIN plans l ON l.id = p.plan_id
+LEFT JOIN users u ON u.id = s.agreed_by
+LEFT JOIN hosting_accounts a ON a.id = s.account_id OR a.subscription_id = s.id AND a.removed_at IS NULL
+WHERE s.customer_id = @customer_id
+    AND (@id::uuid = '00000000-0000-0000-0000-000000000000' OR s.id = @id)
+ORDER BY s.ended_at IS NOT NULL, s.ended_at DESC, s.started_at DESC, s.id;
+
+-- name: GetSubscription :one
+SELECT * FROM subscriptions WHERE id = @id;
+
+-- name: LockSubscription :one
+SELECT * FROM subscriptions WHERE id = @id FOR UPDATE;
+
+-- name: InsertSubscription :one
+INSERT INTO subscriptions (customer_id, product_id, price_id, agreed_amount, agreed_by, agreed_at, account_id, started_at, started_by)
+VALUES (@customer_id, @product_id, @price_id, @agreed_amount, @agreed_by, @agreed_at, @account_id, @now, @by)
+RETURNING *;
+
+-- name: AgreePrice :exec
+UPDATE subscriptions SET agreed_amount = @agreed_amount, agreed_by = @agreed_by, agreed_at = @agreed_at WHERE id = @id;
+
+-- name: EndSubscription :exec
+UPDATE subscriptions SET ended_at = @now::timestamptz, ended_by = @by WHERE id = @id AND ended_at IS NULL;
+
+-- name: GetPrice :one
+SELECT * FROM product_prices WHERE id = @id;
+
+-- name: CurrencyOfCustomer :one
+-- In which a customer pays for what they have. No row if they have nothing.
+SELECT c.currency FROM subscriptions s JOIN product_prices c ON c.id = s.price_id
+WHERE s.customer_id = @customer_id AND s.ended_at IS NULL LIMIT 1;
+
+-- name: CountSubscriptions :many
+-- How many customers have a product at each price, and how many had it.
+SELECT product_id, price_id, count(*) FILTER (WHERE ended_at IS NULL)::integer AS living, count(*)::integer AS ever
+FROM subscriptions WHERE product_id = ANY (@product_ids::uuid[]) GROUP BY product_id, price_id;
+
+-- name: CountSubscriptionsOfCustomer :one
+SELECT count(*) FROM subscriptions WHERE customer_id = @customer_id AND ended_at IS NULL;
+
+-- name: ProjectOfSubscription :one
+SELECT * FROM hosting_accounts WHERE subscription_id = @subscription_id::uuid AND removed_at IS NULL;
+
+-- name: SetSubscriptionOfProject :exec
+UPDATE hosting_accounts SET subscription_id = sqlc.narg('subscription_id'), updated_at = @now WHERE id = @id;
+
+-- name: LeaveLostSubscription :exec
+-- A project that comes back finds its place taken, or ended.
+UPDATE hosting_accounts a SET subscription_id = NULL
+WHERE a.id = @id AND (
+    EXISTS (SELECT 1 FROM subscriptions s WHERE s.id = a.subscription_id AND s.ended_at IS NOT NULL)
+    OR EXISTS (SELECT 1 FROM hosting_accounts o WHERE o.subscription_id = a.subscription_id AND o.id <> a.id AND o.removed_at IS NULL));
+
+-- name: ProductsOfProject :many
+-- What a customer has that is about one project: its hosting first, then its extras.
+SELECT p.name FROM subscriptions s JOIN products p ON p.id = s.product_id
+LEFT JOIN hosting_accounts a ON a.id = @account_id
+WHERE s.ended_at IS NULL AND (s.account_id = @account_id OR s.id = a.subscription_id)
+ORDER BY s.account_id IS NOT NULL, lower(p.name);
+
+-- name: ExtrasOfProjects :many
+-- How much more projects have than their plans say, and by which products.
+SELECT s.account_id::uuid AS account_id, e.kind, sum(e.more)::bigint AS more
+FROM subscriptions s JOIN product_extras e ON e.product_id = s.product_id
+WHERE s.ended_at IS NULL AND s.account_id = ANY (@account_ids::uuid[])
+GROUP BY s.account_id, e.kind;
+
+-- name: LockProjectsWithProduct :many
+-- Those that have more by an extra, in one order for everybody.
+SELECT * FROM hosting_accounts WHERE id IN (SELECT s.account_id FROM subscriptions s WHERE s.product_id = @product_id AND s.ended_at IS NULL)
+ORDER BY id FOR UPDATE;
+
+-- name: ListProductPlaces :many
+-- A customer's places that come with products, and the project in each.
+SELECT s.id, s.started_at, p.name AS product_name, sqlc.embed(l), a.id AS project_id, a.name AS project_name
+FROM subscriptions s
+JOIN products p ON p.id = s.product_id
+JOIN plans l ON l.id = p.plan_id
+LEFT JOIN hosting_accounts a ON a.subscription_id = s.id AND a.removed_at IS NULL
+WHERE s.customer_id = @customer_id AND s.ended_at IS NULL
+ORDER BY s.started_at, s.id;

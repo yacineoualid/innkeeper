@@ -220,7 +220,9 @@ type Price struct {
 	TaxIncluded bool                   `protobuf:"varint,5,opt,name=tax_included,json=taxIncluded,proto3" json:"tax_included,omitempty"`
 	CreatedAt   *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
 	// Since when it is no longer offered. Unset for one that is.
-	EndedAt       *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=ended_at,json=endedAt,proto3" json:"ended_at,omitempty"`
+	EndedAt *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=ended_at,json=endedAt,proto3" json:"ended_at,omitempty"`
+	// How many have the product at this price now.
+	Subscriptions uint32 `protobuf:"varint,8,opt,name=subscriptions,proto3" json:"subscriptions,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -304,6 +306,13 @@ func (x *Price) GetEndedAt() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *Price) GetSubscriptions() uint32 {
+	if x != nil {
+		return x.Subscriptions
+	}
+	return 0
+}
+
 // Product is something that is sold.
 type Product struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -319,9 +328,11 @@ type Product struct {
 	// Of an extra: how much more there is of what. Each kind once, and always a number.
 	Extras []*v1.Limit `protobuf:"bytes,8,rep,name=extras,proto3" json:"extras,omitempty"`
 	// Those that are offered now: by currency, then by period.
-	Prices        []*Price               `protobuf:"bytes,9,rep,name=prices,proto3" json:"prices,omitempty"`
-	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	UpdatedAt     *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	Prices    []*Price               `protobuf:"bytes,9,rep,name=prices,proto3" json:"prices,omitempty"`
+	CreatedAt *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	UpdatedAt *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	// How many have it now, at whatever price.
+	Subscriptions uint32 `protobuf:"varint,12,opt,name=subscriptions,proto3" json:"subscriptions,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -433,6 +444,13 @@ func (x *Product) GetUpdatedAt() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *Product) GetSubscriptions() uint32 {
+	if x != nil {
+		return x.Subscriptions
+	}
+	return 0
+}
+
 type ListProductsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -521,10 +539,10 @@ type ProductDetails struct {
 	// At most 2,000 characters, on several lines.
 	Description string `protobuf:"bytes,2,opt,name=description,proto3" json:"description,omitempty"`
 	Shelf       Shelf  `protobuf:"varint,3,opt,name=shelf,proto3,enum=innkeeper.sales.v1.Shelf" json:"shelf,omitempty"`
-	// For hosting, and only for that.
+	// For hosting, and only for that. It stays as long as somebody has the product.
 	PlanId string `protobuf:"bytes,4,opt,name=plan_id,json=planId,proto3" json:"plan_id,omitempty"`
 	// For an extra, and only for that: at least one. Not every kind can be more: SSH is
-	// there or not.
+	// there or not. A change holds for all who have it, at once, as that of a plan does.
 	Extras        []*v1.Limit `protobuf:"bytes,5,rep,name=extras,proto3" json:"extras,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1136,7 +1154,7 @@ var File_innkeeper_sales_v1_products_proto protoreflect.FileDescriptor
 
 const file_innkeeper_sales_v1_products_proto_rawDesc = "" +
 	"\n" +
-	"!innkeeper/sales/v1/products.proto\x12\x12innkeeper.sales.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"innkeeper/options/v1/options.proto\x1a\x1cinnkeeper/plan/v1/plan.proto\x1a\x1einnkeeper/sales/v1/money.proto\"\xc4\x02\n" +
+	"!innkeeper/sales/v1/products.proto\x12\x12innkeeper.sales.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"innkeeper/options/v1/options.proto\x1a\x1cinnkeeper/plan/v1/plan.proto\x1a\x1einnkeeper/sales/v1/money.proto\"\xf0\x02\n" +
 	"\x05Price\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x122\n" +
 	"\x06period\x18\x02 \x01(\x0e2\x1a.innkeeper.sales.v1.PeriodR\x06period\x121\n" +
@@ -1145,7 +1163,8 @@ const file_innkeeper_sales_v1_products_proto_rawDesc = "" +
 	"\ftax_included\x18\x05 \x01(\bR\vtaxIncluded\x129\n" +
 	"\n" +
 	"created_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x125\n" +
-	"\bended_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\aendedAt\"\xc6\x03\n" +
+	"\bended_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\aendedAt\x12*\n" +
+	"\rsubscriptions\x18\b \x01(\rB\x04\xa0\xf4\x18\x01R\rsubscriptions\"\xec\x03\n" +
 	"\aProduct\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x123\n" +
 	"\x04kind\x18\x02 \x01(\x0e2\x1f.innkeeper.sales.v1.ProductKindR\x04kind\x12\x12\n" +
@@ -1160,7 +1179,8 @@ const file_innkeeper_sales_v1_products_proto_rawDesc = "" +
 	"created_at\x18\n" +
 	" \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
 	"\n" +
-	"updated_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"\x15\n" +
+	"updated_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12$\n" +
+	"\rsubscriptions\x18\f \x01(\rR\rsubscriptions\"\x15\n" +
 	"\x13ListProductsRequest\"O\n" +
 	"\x14ListProductsResponse\x127\n" +
 	"\bproducts\x18\x01 \x03(\v2\x1b.innkeeper.sales.v1.ProductR\bproducts\"\xc8\x01\n" +

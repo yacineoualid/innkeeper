@@ -20,11 +20,13 @@ export function Places({ customer, canManage }: { customer: Customer; canManage:
     { enabled: hasPlans },
   );
   if (!hasPlans) return null;
+  // Those that come with a product are under what they have.
+  const given = places.data?.places.filter((p) => !p.subscriptionId) ?? [];
   const error = plans.error ?? places.error;
   return (
     <Card
       title="Places for projects"
-      description={`How many projects of each plan the owners of ${customer.name} can make themselves. A project that goes leaves its place free.`}
+      description={`How many projects of each plan the owners of ${customer.name} can make themselves, besides those that come with a product. A project that goes leaves its place free.`}
     >
       {error && <Notice tone="danger">{errorMessage(error)}</Notice>}
       {(plans.isPending || places.isPending) && !error && <p className="text-fg-muted">Loading…</p>}
@@ -40,10 +42,10 @@ export function Places({ customer, canManage }: { customer: Customer; canManage:
       {plans.data && places.data && plans.data.plans.length > 0 && (
         <PlacesForm
           // As they are now, also after somebody else changed them.
-          key={places.data.places.map((p) => `${p.planId} ${p.places}`).join()}
+          key={given.map((p) => `${p.planId} ${p.places}`).join()}
           customer={customer}
           plans={plans.data.plans}
-          places={places.data.places}
+          places={given}
           canManage={canManage}
           onSaved={places.refetch}
         />
