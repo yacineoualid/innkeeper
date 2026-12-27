@@ -36,6 +36,12 @@ const (
 	Cash Account = "cash"
 	// Gateway is money of the host's that a payment service has, and has not paid out.
 	Gateway Account = "gateway"
+	// Fees are what payment services keep, and Exchange is the difference between the
+	// currency in which somebody paid and that in which the service counts.
+	Fees     Account = "fees"
+	Exchange Account = "exchange"
+	// Elsewhere is money at a payment service that has nothing to do with Innkeeper.
+	Elsewhere Account = "elsewhere"
 	// WrittenOff is what nobody will pay any more.
 	WrittenOff Account = "written_off"
 )
@@ -51,6 +57,9 @@ const (
 	Refunded  Kind = "refunded"
 	Off       Kind = "written_off"
 	TakenBack Kind = "taken_back"
+	// Settled is what a payment service did with the host's money: a fee, an exchange, or
+	// a payout.
+	Settled Kind = "settled"
 )
 
 // Entry is one side of a movement.
@@ -69,8 +78,9 @@ func Debit(a Account, m money.Amount) Entry { return Entry{Account: a, Amount: m
 type Movement struct {
 	// Key says what it is about, such as "issue:" and an invoice's ID. Nothing moves twice
 	// for a key.
-	Key      string
-	Kind     Kind
+	Key  string
+	Kind Kind
+	// Customer is whose account it is on. Empty for none.
 	Customer uuid.UUID
 	// At is when it happened, and not when it is written down.
 	At   time.Time
@@ -128,7 +138,11 @@ func Post(ctx context.Context, q *db.Queries, m Movement, now time.Time) error {
 	if err := m.check(); err != nil {
 		return err
 	}
-	id, err := q.InsertMovement(ctx, db.InsertMovementParams{Key: m.Key, Kind: string(m.Kind), CustomerID: &m.Customer, HappenedAt: m.At, Now: now, By: m.By, Note: m.Note, UndoesID: m.Undoes})
+	var customer *uuid.UUID
+	if m.Customer != uuid.Nil {
+		customer = &m.Customer
+	}
+	id, err := q.InsertMovement(ctx, db.InsertMovementParams{Key: m.Key, Kind: string(m.Kind), CustomerID: customer, HappenedAt: m.At, Now: now, By: m.By, Note: m.Note, UndoesID: m.Undoes})
 	if store.IsNotFound(err) {
 		return ErrDone
 	}
@@ -137,7 +151,7 @@ func Post(ctx context.Context, q *db.Queries, m Movement, now time.Time) error {
 	}
 	for _, e := range m.Entries {
 		if err := q.InsertEntry(ctx, db.InsertEntryParams{
-			MovementID: id, Account: string(e.Account), CustomerID: &m.Customer, InvoiceID: e.Invoice, Currency: e.Amount.Currency(), Amount: e.Amount.Units(),
+			MovementID: id, Account: string(e.Account), CustomerID: customer, InvoiceID: e.Invoice, Currency: e.Amount.Currency(), Amount: e.Amount.Units(),
 		}); err != nil {
 			return err
 		}

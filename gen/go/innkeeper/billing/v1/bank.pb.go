@@ -42,6 +42,8 @@ const (
 	BankMatch_BANK_MATCH_ACCOUNT BankMatch = 4
 	// Only the amount is that of a bill.
 	BankMatch_BANK_MATCH_AMOUNT BankMatch = 5
+	// It is what the payment service paid out: it is in the books already.
+	BankMatch_BANK_MATCH_PAYOUT BankMatch = 6
 )
 
 // Enum value maps for BankMatch.
@@ -53,6 +55,7 @@ var (
 		3: "BANK_MATCH_NAME",
 		4: "BANK_MATCH_ACCOUNT",
 		5: "BANK_MATCH_AMOUNT",
+		6: "BANK_MATCH_PAYOUT",
 	}
 	BankMatch_value = map[string]int32{
 		"BANK_MATCH_UNSPECIFIED": 0,
@@ -61,6 +64,7 @@ var (
 		"BANK_MATCH_NAME":        3,
 		"BANK_MATCH_ACCOUNT":     4,
 		"BANK_MATCH_AMOUNT":      5,
+		"BANK_MATCH_PAYOUT":      6,
 	}
 )
 
@@ -466,7 +470,9 @@ type BankEntry struct {
 	// It can be booked without a second look.
 	Certain bool `protobuf:"varint,13,opt,name=certain,proto3" json:"certain,omitempty"`
 	// What is owed for the bill now. Zero if it is paid: then the money becomes credit.
-	Owed          *v1.Money `protobuf:"bytes,14,opt,name=owed,proto3" json:"owed,omitempty"`
+	Owed *v1.Money `protobuf:"bytes,14,opt,name=owed,proto3" json:"owed,omitempty"`
+	// The payout that it is. Empty for none.
+	PayoutId      string `protobuf:"bytes,15,opt,name=payout_id,json=payoutId,proto3" json:"payout_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -599,6 +605,13 @@ func (x *BankEntry) GetOwed() *v1.Money {
 	return nil
 }
 
+func (x *BankEntry) GetPayoutId() string {
+	if x != nil {
+		return x.PayoutId
+	}
+	return ""
+}
+
 type ListBankEntriesRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -695,7 +708,9 @@ type BankBooking struct {
 	EntryId    string                 `protobuf:"bytes,1,opt,name=entry_id,json=entryId,proto3" json:"entry_id,omitempty"`
 	CustomerId string                 `protobuf:"bytes,2,opt,name=customer_id,json=customerId,proto3" json:"customer_id,omitempty"`
 	// Empty for the bills that are due first.
-	InvoiceId     string `protobuf:"bytes,3,opt,name=invoice_id,json=invoiceId,proto3" json:"invoice_id,omitempty"`
+	InvoiceId string `protobuf:"bytes,3,opt,name=invoice_id,json=invoiceId,proto3" json:"invoice_id,omitempty"`
+	// It is this payout of the payment service, and no customer's.
+	PayoutId      string `protobuf:"bytes,4,opt,name=payout_id,json=payoutId,proto3" json:"payout_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -747,6 +762,13 @@ func (x *BankBooking) GetCustomerId() string {
 func (x *BankBooking) GetInvoiceId() string {
 	if x != nil {
 		return x.InvoiceId
+	}
+	return ""
+}
+
+func (x *BankBooking) GetPayoutId() string {
+	if x != nil {
+		return x.PayoutId
 	}
 	return ""
 }
@@ -1020,7 +1042,7 @@ const file_innkeeper_billing_v1_bank_proto_rawDesc = "" +
 	"\x05added\x18\x02 \x01(\rR\x05added\x12\x14\n" +
 	"\x05known\x18\x03 \x01(\rR\x05known\x12\x10\n" +
 	"\x03out\x18\x04 \x01(\rR\x03out\x12#\n" +
-	"\rother_account\x18\x05 \x01(\tR\fotherAccount\"\x80\x04\n" +
+	"\rother_account\x18\x05 \x01(\tR\fotherAccount\"\x9d\x04\n" +
 	"\tBankEntry\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x127\n" +
 	"\tbooked_on\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\bbookedOn\x121\n" +
@@ -1038,17 +1060,19 @@ const file_innkeeper_billing_v1_bank_proto_rawDesc = "" +
 	"\x0einvoice_number\x18\v \x01(\tR\rinvoiceNumber\x125\n" +
 	"\x05match\x18\f \x01(\x0e2\x1f.innkeeper.billing.v1.BankMatchR\x05match\x12\x18\n" +
 	"\acertain\x18\r \x01(\bR\acertain\x12-\n" +
-	"\x04owed\x18\x0e \x01(\v2\x19.innkeeper.sales.v1.MoneyR\x04owed\"\x18\n" +
+	"\x04owed\x18\x0e \x01(\v2\x19.innkeeper.sales.v1.MoneyR\x04owed\x12\x1b\n" +
+	"\tpayout_id\x18\x0f \x01(\tR\bpayoutId\"\x18\n" +
 	"\x16ListBankEntriesRequest\"f\n" +
 	"\x17ListBankEntriesResponse\x129\n" +
 	"\aentries\x18\x01 \x03(\v2\x1f.innkeeper.billing.v1.BankEntryR\aentries\x12\x10\n" +
-	"\x03all\x18\x02 \x01(\rR\x03all\"z\n" +
+	"\x03all\x18\x02 \x01(\rR\x03all\"\x9d\x01\n" +
 	"\vBankBooking\x12\x1f\n" +
 	"\bentry_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\fR\aentryId\x12%\n" +
 	"\vcustomer_id\x18\x02 \x01(\tB\x04\x98\xf4\x18\fR\n" +
 	"customerId\x12#\n" +
 	"\n" +
-	"invoice_id\x18\x03 \x01(\tB\x04\x98\xf4\x18\fR\tinvoiceId\"W\n" +
+	"invoice_id\x18\x03 \x01(\tB\x04\x98\xf4\x18\fR\tinvoiceId\x12!\n" +
+	"\tpayout_id\x18\x04 \x01(\tB\x04\x98\xf4\x18\fR\bpayoutId\"W\n" +
 	"\x16BookBankEntriesRequest\x12=\n" +
 	"\bbookings\x18\x01 \x03(\v2!.innkeeper.billing.v1.BankBookingR\bbookings\"p\n" +
 	"\x17BookBankEntriesResponse\x12\x16\n" +
@@ -1060,14 +1084,15 @@ const file_innkeeper_billing_v1_bank_proto_rawDesc = "" +
 	"\x1aSetAsideBankEntriesRequest\x12!\n" +
 	"\tentry_ids\x18\x01 \x03(\tB\x04\x98\xf4\x18\fR\bentryIds\":\n" +
 	"\x1bSetAsideBankEntriesResponse\x12\x1b\n" +
-	"\tset_aside\x18\x01 \x01(\rR\bsetAside*\x9c\x01\n" +
+	"\tset_aside\x18\x01 \x01(\rR\bsetAside*\xb3\x01\n" +
 	"\tBankMatch\x12\x1a\n" +
 	"\x16BANK_MATCH_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14BANK_MATCH_REFERENCE\x10\x01\x12\x15\n" +
 	"\x11BANK_MATCH_NUMBER\x10\x02\x12\x13\n" +
 	"\x0fBANK_MATCH_NAME\x10\x03\x12\x16\n" +
 	"\x12BANK_MATCH_ACCOUNT\x10\x04\x12\x15\n" +
-	"\x11BANK_MATCH_AMOUNT\x10\x052\x9c\x04\n" +
+	"\x11BANK_MATCH_AMOUNT\x10\x05\x12\x15\n" +
+	"\x11BANK_MATCH_PAYOUT\x10\x062\x9c\x04\n" +
 	"\vBankService\x12w\n" +
 	"\fLoadBankFile\x12).innkeeper.billing.v1.LoadBankFileRequest\x1a*.innkeeper.billing.v1.LoadBankFileResponse\"\x10\xd2\xf3\x18\fsales.manage\x12\x81\x01\n" +
 	"\x0fListBankEntries\x12,.innkeeper.billing.v1.ListBankEntriesRequest\x1a-.innkeeper.billing.v1.ListBankEntriesResponse\"\x11\xd2\xf3\x18\n" +

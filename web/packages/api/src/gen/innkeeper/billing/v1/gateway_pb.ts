@@ -4,8 +4,8 @@
 // @generated from file innkeeper/billing/v1/gateway.proto (package innkeeper.billing.v1, syntax proto3)
 /* eslint-disable */
 
-import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
-import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
+import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
 import { file_innkeeper_options_v1_options } from "../../options/v1/options_pb";
@@ -17,7 +17,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file innkeeper/billing/v1/gateway.proto.
  */
 export const file_innkeeper_billing_v1_gateway: GenFile = /*@__PURE__*/
-  fileDesc("CiJpbm5rZWVwZXIvYmlsbGluZy92MS9nYXRld2F5LnByb3RvEhRpbm5rZWVwZXIuYmlsbGluZy52MSIUChJSZWFkR2F0ZXdheVJlcXVlc3Qi5wIKB0dhdGV3YXkSDwoHc2VydmljZRgBIAEoCRISCgphY2NvdW50X2lkGAIgASgJEhQKDGFjY291bnRfbmFtZRgDIAEoCRIMCgRyZWFsGAQgASgIEhIKCnB1YmxpY19rZXkYBSABKAkSEAoIa2V5X2hpbnQYBiABKAkSMAoMY29ubmVjdGVkX2F0GAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgpjaGVja2VkX2F0GAggASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIPCgdtaXNzaW5nGAkgAygJEg8KB3Byb2JsZW0YCiABKAkSMQoNcHJvYmxlbV9zaW5jZRgLIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASGQoRdHJpYWxfY3VzdG9tZXJfaWQYDCABKAkSGwoTdHJpYWxfY3VzdG9tZXJfbmFtZRgNIAEoCSKoAQoTUmVhZEdhdGV3YXlSZXNwb25zZRIuCgdnYXRld2F5GAEgASgLMh0uaW5ua2VlcGVyLmJpbGxpbmcudjEuR2F0ZXdheRIyCgZyaWdodHMYAiADKAsyIi5pbm5rZWVwZXIuYmlsbGluZy52MS5HYXRld2F5UmlnaHQSLQoDb2RkGAMgAygLMiAuaW5ua2VlcGVyLmJpbGxpbmcudjEuT2RkUGF5bWVudCJKCgxHYXRld2F5UmlnaHQSDAoEbmFtZRgBIAEoCRINCgV3cml0ZRgCIAEoCBILCgN3aHkYAyABKAkSEAoIb3B0aW9uYWwYBCABKAgi3AEKCk9kZFBheW1lbnQSEgoKcGF5bWVudF9pZBgBIAEoCRITCgtjdXN0b21lcl9pZBgCIAEoCRIVCg1jdXN0b21lcl9uYW1lGAMgASgJEhIKCmludm9pY2VfaWQYBCABKAkSFgoOaW52b2ljZV9udW1iZXIYBSABKAkSKQoGYW1vdW50GAYgASgLMhkuaW5ua2VlcGVyLnNhbGVzLnYxLk1vbmV5Eg8KB3Byb2JsZW0YByABKAkSJgoCYXQYCCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIlAKFUNvbm5lY3RHYXRld2F5UmVxdWVzdBIPCgdzZXJ2aWNlGAEgASgJEhIKCnB1YmxpY19rZXkYAiABKAkSEgoKc2VjcmV0X2tleRgDIAEoCSJIChZDb25uZWN0R2F0ZXdheVJlc3BvbnNlEi4KB2dhdGV3YXkYASABKAsyHS5pbm5rZWVwZXIuYmlsbGluZy52MS5HYXRld2F5IhUKE0NoZWNrR2F0ZXdheVJlcXVlc3QiRgoUQ2hlY2tHYXRld2F5UmVzcG9uc2USLgoHZ2F0ZXdheRgBIAEoCzIdLmlubmtlZXBlci5iaWxsaW5nLnYxLkdhdGV3YXkiNAoXU2V0VHJpYWxDdXN0b21lclJlcXVlc3QSGQoLY3VzdG9tZXJfaWQYASABKAlCBJj0GAwiGgoYU2V0VHJpYWxDdXN0b21lclJlc3BvbnNlIhoKGERpc2Nvbm5lY3RHYXRld2F5UmVxdWVzdCIbChlEaXNjb25uZWN0R2F0ZXdheVJlc3BvbnNlMpcFCg5HYXRld2F5U2VydmljZRJ1CgtSZWFkR2F0ZXdheRIoLmlubmtlZXBlci5iaWxsaW5nLnYxLlJlYWRHYXRld2F5UmVxdWVzdBopLmlubmtlZXBlci5iaWxsaW5nLnYxLlJlYWRHYXRld2F5UmVzcG9uc2UiEZACAdLzGApzYWxlcy5yZWFkEoEBCg5Db25uZWN0R2F0ZXdheRIrLmlubmtlZXBlci5iaWxsaW5nLnYxLkNvbm5lY3RHYXRld2F5UmVxdWVzdBosLmlubmtlZXBlci5iaWxsaW5nLnYxLkNvbm5lY3RHYXRld2F5UmVzcG9uc2UiFNLzGAxzYWxlcy5tYW5hZ2XY8xgBEncKDENoZWNrR2F0ZXdheRIpLmlubmtlZXBlci5iaWxsaW5nLnYxLkNoZWNrR2F0ZXdheVJlcXVlc3QaKi5pbm5rZWVwZXIuYmlsbGluZy52MS5DaGVja0dhdGV3YXlSZXNwb25zZSIQ0vMYDHNhbGVzLm1hbmFnZRKDAQoQU2V0VHJpYWxDdXN0b21lchItLmlubmtlZXBlci5iaWxsaW5nLnYxLlNldFRyaWFsQ3VzdG9tZXJSZXF1ZXN0Gi4uaW5ua2VlcGVyLmJpbGxpbmcudjEuU2V0VHJpYWxDdXN0b21lclJlc3BvbnNlIhDS8xgMc2FsZXMubWFuYWdlEooBChFEaXNjb25uZWN0R2F0ZXdheRIuLmlubmtlZXBlci5iaWxsaW5nLnYxLkRpc2Nvbm5lY3RHYXRld2F5UmVxdWVzdBovLmlubmtlZXBlci5iaWxsaW5nLnYxLkRpc2Nvbm5lY3RHYXRld2F5UmVzcG9uc2UiFNLzGAxzYWxlcy5tYW5hZ2XY8xgBQuMBChhjb20uaW5ua2VlcGVyLmJpbGxpbmcudjFCDEdhdGV3YXlQcm90b1ABWkdnaXRodWIuY29tL3lhY2luZW91YWxpZC9pbm5rZWVwZXIvZ2VuL2dvL2lubmtlZXBlci9iaWxsaW5nL3YxO2JpbGxpbmd2MaICA0lCWKoCFElubmtlZXBlci5CaWxsaW5nLlYxygIUSW5ua2VlcGVyXEJpbGxpbmdcVjHiAiBJbm5rZWVwZXJcQmlsbGluZ1xWMVxHUEJNZXRhZGF0YeoCFklubmtlZXBlcjo6QmlsbGluZzo6VjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_innkeeper_options_v1_options, file_innkeeper_sales_v1_money]);
+  fileDesc("CiJpbm5rZWVwZXIvYmlsbGluZy92MS9nYXRld2F5LnByb3RvEhRpbm5rZWVwZXIuYmlsbGluZy52MSIUChJSZWFkR2F0ZXdheVJlcXVlc3Qi+gIKB0dhdGV3YXkSDwoHc2VydmljZRgBIAEoCRISCgphY2NvdW50X2lkGAIgASgJEhQKDGFjY291bnRfbmFtZRgDIAEoCRIMCgRyZWFsGAQgASgIEhIKCnB1YmxpY19rZXkYBSABKAkSEAoIa2V5X2hpbnQYBiABKAkSMAoMY29ubmVjdGVkX2F0GAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgpjaGVja2VkX2F0GAggASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIPCgdtaXNzaW5nGAkgAygJEg8KB3Byb2JsZW0YCiABKAkSMQoNcHJvYmxlbV9zaW5jZRgLIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASGQoRdHJpYWxfY3VzdG9tZXJfaWQYDCABKAkSGwoTdHJpYWxfY3VzdG9tZXJfbmFtZRgNIAEoCRIRCglub3Rfc2hvd24YDiADKAkiqAEKE1JlYWRHYXRld2F5UmVzcG9uc2USLgoHZ2F0ZXdheRgBIAEoCzIdLmlubmtlZXBlci5iaWxsaW5nLnYxLkdhdGV3YXkSMgoGcmlnaHRzGAIgAygLMiIuaW5ua2VlcGVyLmJpbGxpbmcudjEuR2F0ZXdheVJpZ2h0Ei0KA29kZBgDIAMoCzIgLmlubmtlZXBlci5iaWxsaW5nLnYxLk9kZFBheW1lbnQiSgoMR2F0ZXdheVJpZ2h0EgwKBG5hbWUYASABKAkSDQoFd3JpdGUYAiABKAgSCwoDd2h5GAMgASgJEhAKCG9wdGlvbmFsGAQgASgIItwBCgpPZGRQYXltZW50EhIKCnBheW1lbnRfaWQYASABKAkSEwoLY3VzdG9tZXJfaWQYAiABKAkSFQoNY3VzdG9tZXJfbmFtZRgDIAEoCRISCgppbnZvaWNlX2lkGAQgASgJEhYKDmludm9pY2VfbnVtYmVyGAUgASgJEikKBmFtb3VudBgGIAEoCzIZLmlubmtlZXBlci5zYWxlcy52MS5Nb25leRIPCgdwcm9ibGVtGAcgASgJEiYKAmF0GAggASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJQChVDb25uZWN0R2F0ZXdheVJlcXVlc3QSDwoHc2VydmljZRgBIAEoCRISCgpwdWJsaWNfa2V5GAIgASgJEhIKCnNlY3JldF9rZXkYAyABKAkiSAoWQ29ubmVjdEdhdGV3YXlSZXNwb25zZRIuCgdnYXRld2F5GAEgASgLMh0uaW5ua2VlcGVyLmJpbGxpbmcudjEuR2F0ZXdheSIVChNDaGVja0dhdGV3YXlSZXF1ZXN0IkYKFENoZWNrR2F0ZXdheVJlc3BvbnNlEi4KB2dhdGV3YXkYASABKAsyHS5pbm5rZWVwZXIuYmlsbGluZy52MS5HYXRld2F5IhMKEUFza0dhdGV3YXlSZXF1ZXN0IhQKEkFza0dhdGV3YXlSZXNwb25zZSI0ChdTZXRUcmlhbEN1c3RvbWVyUmVxdWVzdBIZCgtjdXN0b21lcl9pZBgBIAEoCUIEmPQYDCIaChhTZXRUcmlhbEN1c3RvbWVyUmVzcG9uc2UiGQoXUmVhZEdhdGV3YXlNb25leVJlcXVlc3QiYgoOR2F0ZXdheUJhbGFuY2USJgoDaGFzGAEgASgLMhkuaW5ua2VlcGVyLnNhbGVzLnYxLk1vbmV5EigKBWJvb2tzGAIgASgLMhkuaW5ua2VlcGVyLnNhbGVzLnYxLk1vbmV5Ip4DCg1HYXRld2F5UGF5b3V0EhEKCXBheW91dF9pZBgBIAEoCRIpCgZhbW91bnQYAiABKAsyGS5pbm5rZWVwZXIuc2FsZXMudjEuTW9uZXkSLgoKYXJyaXZlc19vbhgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDgoGZmFpbGVkGAQgASgIEhMKC3BhcnRzX2tub3duGAUgASgIEgwKBGZpdHMYBiABKAgSKwoIcGF5bWVudHMYByABKAsyGS5pbm5rZWVwZXIuc2FsZXMudjEuTW9uZXkSKgoHcmVmdW5kcxgIIAEoCzIZLmlubmtlZXBlci5zYWxlcy52MS5Nb25leRIrCghkaXNwdXRlcxgJIAEoCzIZLmlubmtlZXBlci5zYWxlcy52MS5Nb25leRInCgRmZWVzGAogASgLMhkuaW5ua2VlcGVyLnNhbGVzLnYxLk1vbmV5EiwKCWVsc2V3aGVyZRgLIAEoCzIZLmlubmtlZXBlci5zYWxlcy52MS5Nb25leRIPCgdpbl9iYW5rGAwgASgIItwCCg5HYXRld2F5RGlzcHV0ZRISCgpkaXNwdXRlX2lkGAEgASgJEhIKCnBheW1lbnRfaWQYAiABKAkSEwoLY3VzdG9tZXJfaWQYAyABKAkSFQoNY3VzdG9tZXJfbmFtZRgEIAEoCRISCgppbnZvaWNlX2lkGAUgASgJEhYKDmludm9pY2VfbnVtYmVyGAYgASgJEikKBmFtb3VudBgHIAEoCzIZLmlubmtlZXBlci5zYWxlcy52MS5Nb25leRIOCgZyZWFzb24YCCABKAkSMQoFc3RhdGUYCSABKA4yIi5pbm5rZWVwZXIuYmlsbGluZy52MS5EaXNwdXRlU3RhdGUSLQoJYW5zd2VyX2J5GAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBItCglvcGVuZWRfYXQYCyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIv8BChhSZWFkR2F0ZXdheU1vbmV5UmVzcG9uc2USNgoIYmFsYW5jZXMYASADKAsyJC5pbm5rZWVwZXIuYmlsbGluZy52MS5HYXRld2F5QmFsYW5jZRIsCghhc2tlZF9hdBgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDwoHd2FpdGluZxgDIAEoDRI0CgdwYXlvdXRzGAQgAygLMiMuaW5ua2VlcGVyLmJpbGxpbmcudjEuR2F0ZXdheVBheW91dBI2CghkaXNwdXRlcxgFIAMoCzIkLmlubmtlZXBlci5iaWxsaW5nLnYxLkdhdGV3YXlEaXNwdXRlIhoKGERpc2Nvbm5lY3RHYXRld2F5UmVxdWVzdCIbChlEaXNjb25uZWN0R2F0ZXdheVJlc3BvbnNlKqgBCgxEaXNwdXRlU3RhdGUSHQoZRElTUFVURV9TVEFURV9VTlNQRUNJRklFRBAAEhcKE0RJU1BVVEVfU1RBVEVfQVNLRUQQARIWChJESVNQVVRFX1NUQVRFX09QRU4QAhIZChVESVNQVVRFX1NUQVRFX1dBSVRJTkcQAxIVChFESVNQVVRFX1NUQVRFX1dPThAEEhYKEkRJU1BVVEVfU1RBVEVfTE9TVBAFMpEHCg5HYXRld2F5U2VydmljZRJ1CgtSZWFkR2F0ZXdheRIoLmlubmtlZXBlci5iaWxsaW5nLnYxLlJlYWRHYXRld2F5UmVxdWVzdBopLmlubmtlZXBlci5iaWxsaW5nLnYxLlJlYWRHYXRld2F5UmVzcG9uc2UiEZACAdLzGApzYWxlcy5yZWFkEoEBCg5Db25uZWN0R2F0ZXdheRIrLmlubmtlZXBlci5iaWxsaW5nLnYxLkNvbm5lY3RHYXRld2F5UmVxdWVzdBosLmlubmtlZXBlci5iaWxsaW5nLnYxLkNvbm5lY3RHYXRld2F5UmVzcG9uc2UiFNLzGAxzYWxlcy5tYW5hZ2XY8xgBEncKDENoZWNrR2F0ZXdheRIpLmlubmtlZXBlci5iaWxsaW5nLnYxLkNoZWNrR2F0ZXdheVJlcXVlc3QaKi5pbm5rZWVwZXIuYmlsbGluZy52MS5DaGVja0dhdGV3YXlSZXNwb25zZSIQ0vMYDHNhbGVzLm1hbmFnZRJxCgpBc2tHYXRld2F5EicuaW5ua2VlcGVyLmJpbGxpbmcudjEuQXNrR2F0ZXdheVJlcXVlc3QaKC5pbm5rZWVwZXIuYmlsbGluZy52MS5Bc2tHYXRld2F5UmVzcG9uc2UiENLzGAxzYWxlcy5tYW5hZ2USgwEKEFNldFRyaWFsQ3VzdG9tZXISLS5pbm5rZWVwZXIuYmlsbGluZy52MS5TZXRUcmlhbEN1c3RvbWVyUmVxdWVzdBouLmlubmtlZXBlci5iaWxsaW5nLnYxLlNldFRyaWFsQ3VzdG9tZXJSZXNwb25zZSIQ0vMYDHNhbGVzLm1hbmFnZRKEAQoQUmVhZEdhdGV3YXlNb25leRItLmlubmtlZXBlci5iaWxsaW5nLnYxLlJlYWRHYXRld2F5TW9uZXlSZXF1ZXN0Gi4uaW5ua2VlcGVyLmJpbGxpbmcudjEuUmVhZEdhdGV3YXlNb25leVJlc3BvbnNlIhGQAgHS8xgKc2FsZXMucmVhZBKKAQoRRGlzY29ubmVjdEdhdGV3YXkSLi5pbm5rZWVwZXIuYmlsbGluZy52MS5EaXNjb25uZWN0R2F0ZXdheVJlcXVlc3QaLy5pbm5rZWVwZXIuYmlsbGluZy52MS5EaXNjb25uZWN0R2F0ZXdheVJlc3BvbnNlIhTS8xgMc2FsZXMubWFuYWdl2PMYAULjAQoYY29tLmlubmtlZXBlci5iaWxsaW5nLnYxQgxHYXRld2F5UHJvdG9QAVpHZ2l0aHViLmNvbS95YWNpbmVvdWFsaWQvaW5ua2VlcGVyL2dlbi9nby9pbm5rZWVwZXIvYmlsbGluZy92MTtiaWxsaW5ndjGiAgNJQliqAhRJbm5rZWVwZXIuQmlsbGluZy5WMcoCFElubmtlZXBlclxCaWxsaW5nXFYx4gIgSW5ua2VlcGVyXEJpbGxpbmdcVjFcR1BCTWV0YWRhdGHqAhZJbm5rZWVwZXI6OkJpbGxpbmc6OlYxYgZwcm90bzM", [file_google_protobuf_timestamp, file_innkeeper_options_v1_options, file_innkeeper_sales_v1_money]);
 
 /**
  * @generated from message innkeeper.billing.v1.ReadGatewayRequest
@@ -114,6 +114,14 @@ export type Gateway = Message<"innkeeper.billing.v1.Gateway"> & {
    * @generated from field: string trial_customer_name = 13;
    */
   trialCustomerName: string;
+
+  /**
+   * Ways to pay that the service does not show on the page for paying, each with why, such as
+   * "Apple Pay: ...".
+   *
+   * @generated from field: repeated string not_shown = 14;
+   */
+  notShown: string[];
 };
 
 /**
@@ -331,6 +339,32 @@ export const CheckGatewayResponseSchema: GenMessage<CheckGatewayResponse> = /*@_
   messageDesc(file_innkeeper_billing_v1_gateway, 8);
 
 /**
+ * @generated from message innkeeper.billing.v1.AskGatewayRequest
+ */
+export type AskGatewayRequest = Message<"innkeeper.billing.v1.AskGatewayRequest"> & {
+};
+
+/**
+ * Describes the message innkeeper.billing.v1.AskGatewayRequest.
+ * Use `create(AskGatewayRequestSchema)` to create a new message.
+ */
+export const AskGatewayRequestSchema: GenMessage<AskGatewayRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_billing_v1_gateway, 9);
+
+/**
+ * @generated from message innkeeper.billing.v1.AskGatewayResponse
+ */
+export type AskGatewayResponse = Message<"innkeeper.billing.v1.AskGatewayResponse"> & {
+};
+
+/**
+ * Describes the message innkeeper.billing.v1.AskGatewayResponse.
+ * Use `create(AskGatewayResponseSchema)` to create a new message.
+ */
+export const AskGatewayResponseSchema: GenMessage<AskGatewayResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_billing_v1_gateway, 10);
+
+/**
  * @generated from message innkeeper.billing.v1.SetTrialCustomerRequest
  */
 export type SetTrialCustomerRequest = Message<"innkeeper.billing.v1.SetTrialCustomerRequest"> & {
@@ -347,7 +381,7 @@ export type SetTrialCustomerRequest = Message<"innkeeper.billing.v1.SetTrialCust
  * Use `create(SetTrialCustomerRequestSchema)` to create a new message.
  */
 export const SetTrialCustomerRequestSchema: GenMessage<SetTrialCustomerRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_billing_v1_gateway, 9);
+  messageDesc(file_innkeeper_billing_v1_gateway, 11);
 
 /**
  * @generated from message innkeeper.billing.v1.SetTrialCustomerResponse
@@ -360,7 +394,248 @@ export type SetTrialCustomerResponse = Message<"innkeeper.billing.v1.SetTrialCus
  * Use `create(SetTrialCustomerResponseSchema)` to create a new message.
  */
 export const SetTrialCustomerResponseSchema: GenMessage<SetTrialCustomerResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_billing_v1_gateway, 10);
+  messageDesc(file_innkeeper_billing_v1_gateway, 12);
+
+/**
+ * @generated from message innkeeper.billing.v1.ReadGatewayMoneyRequest
+ */
+export type ReadGatewayMoneyRequest = Message<"innkeeper.billing.v1.ReadGatewayMoneyRequest"> & {
+};
+
+/**
+ * Describes the message innkeeper.billing.v1.ReadGatewayMoneyRequest.
+ * Use `create(ReadGatewayMoneyRequestSchema)` to create a new message.
+ */
+export const ReadGatewayMoneyRequestSchema: GenMessage<ReadGatewayMoneyRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_billing_v1_gateway, 13);
+
+/**
+ * GatewayBalance is what the service has in a currency.
+ *
+ * @generated from message innkeeper.billing.v1.GatewayBalance
+ */
+export type GatewayBalance = Message<"innkeeper.billing.v1.GatewayBalance"> & {
+  /**
+   * What it says itself, when Innkeeper asked the last time.
+   *
+   * @generated from field: innkeeper.sales.v1.Money has = 1;
+   */
+  has?: Money | undefined;
+
+  /**
+   * What the books say. If nothing waits, both are the same.
+   *
+   * @generated from field: innkeeper.sales.v1.Money books = 2;
+   */
+  books?: Money | undefined;
+};
+
+/**
+ * Describes the message innkeeper.billing.v1.GatewayBalance.
+ * Use `create(GatewayBalanceSchema)` to create a new message.
+ */
+export const GatewayBalanceSchema: GenMessage<GatewayBalance> = /*@__PURE__*/
+  messageDesc(file_innkeeper_billing_v1_gateway, 14);
+
+/**
+ * GatewayPayout is what the service sent to the host's bank, or took from there, below zero.
+ *
+ * @generated from message innkeeper.billing.v1.GatewayPayout
+ */
+export type GatewayPayout = Message<"innkeeper.billing.v1.GatewayPayout"> & {
+  /**
+   * @generated from field: string payout_id = 1;
+   */
+  payoutId: string;
+
+  /**
+   * @generated from field: innkeeper.sales.v1.Money amount = 2;
+   */
+  amount?: Money | undefined;
+
+  /**
+   * The day on which it should be there, at midnight in UTC.
+   *
+   * @generated from field: google.protobuf.Timestamp arrives_on = 3;
+   */
+  arrivesOn?: Timestamp | undefined;
+
+  /**
+   * The bank did not take it, and the service has the money again.
+   *
+   * @generated from field: bool failed = 4;
+   */
+  failed: boolean;
+
+  /**
+   * It is known what it is made of, as below, and that is the sum of it.
+   *
+   * @generated from field: bool parts_known = 5;
+   */
+  partsKnown: boolean;
+
+  /**
+   * @generated from field: bool fits = 6;
+   */
+  fits: boolean;
+
+  /**
+   * @generated from field: innkeeper.sales.v1.Money payments = 7;
+   */
+  payments?: Money | undefined;
+
+  /**
+   * @generated from field: innkeeper.sales.v1.Money refunds = 8;
+   */
+  refunds?: Money | undefined;
+
+  /**
+   * @generated from field: innkeeper.sales.v1.Money disputes = 9;
+   */
+  disputes?: Money | undefined;
+
+  /**
+   * @generated from field: innkeeper.sales.v1.Money fees = 10;
+   */
+  fees?: Money | undefined;
+
+  /**
+   * What has nothing to do with Innkeeper.
+   *
+   * @generated from field: innkeeper.sales.v1.Money elsewhere = 11;
+   */
+  elsewhere?: Money | undefined;
+
+  /**
+   * Somebody said which entry of the bank's file it is.
+   *
+   * @generated from field: bool in_bank = 12;
+   */
+  inBank: boolean;
+};
+
+/**
+ * Describes the message innkeeper.billing.v1.GatewayPayout.
+ * Use `create(GatewayPayoutSchema)` to create a new message.
+ */
+export const GatewayPayoutSchema: GenMessage<GatewayPayout> = /*@__PURE__*/
+  messageDesc(file_innkeeper_billing_v1_gateway, 15);
+
+/**
+ * GatewayDispute is a payment that somebody takes back through their bank.
+ *
+ * @generated from message innkeeper.billing.v1.GatewayDispute
+ */
+export type GatewayDispute = Message<"innkeeper.billing.v1.GatewayDispute"> & {
+  /**
+   * @generated from field: string dispute_id = 1;
+   */
+  disputeId: string;
+
+  /**
+   * @generated from field: string payment_id = 2;
+   */
+  paymentId: string;
+
+  /**
+   * @generated from field: string customer_id = 3;
+   */
+  customerId: string;
+
+  /**
+   * @generated from field: string customer_name = 4;
+   */
+  customerName: string;
+
+  /**
+   * @generated from field: string invoice_id = 5;
+   */
+  invoiceId: string;
+
+  /**
+   * @generated from field: string invoice_number = 6;
+   */
+  invoiceNumber: string;
+
+  /**
+   * @generated from field: innkeeper.sales.v1.Money amount = 7;
+   */
+  amount?: Money | undefined;
+
+  /**
+   * The service's word, such as "fraudulent".
+   *
+   * @generated from field: string reason = 8;
+   */
+  reason: string;
+
+  /**
+   * @generated from field: innkeeper.billing.v1.DisputeState state = 9;
+   */
+  state: DisputeState;
+
+  /**
+   * The last moment to answer. Unset for none.
+   *
+   * @generated from field: google.protobuf.Timestamp answer_by = 10;
+   */
+  answerBy?: Timestamp | undefined;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp opened_at = 11;
+   */
+  openedAt?: Timestamp | undefined;
+};
+
+/**
+ * Describes the message innkeeper.billing.v1.GatewayDispute.
+ * Use `create(GatewayDisputeSchema)` to create a new message.
+ */
+export const GatewayDisputeSchema: GenMessage<GatewayDispute> = /*@__PURE__*/
+  messageDesc(file_innkeeper_billing_v1_gateway, 16);
+
+/**
+ * @generated from message innkeeper.billing.v1.ReadGatewayMoneyResponse
+ */
+export type ReadGatewayMoneyResponse = Message<"innkeeper.billing.v1.ReadGatewayMoneyResponse"> & {
+  /**
+   * @generated from field: repeated innkeeper.billing.v1.GatewayBalance balances = 1;
+   */
+  balances: GatewayBalance[];
+
+  /**
+   * When the service said what it has. Unset if it did not yet.
+   *
+   * @generated from field: google.protobuf.Timestamp asked_at = 2;
+   */
+  askedAt?: Timestamp | undefined;
+
+  /**
+   * How many entries of its statement wait for what they are about.
+   *
+   * @generated from field: uint32 waiting = 3;
+   */
+  waiting: number;
+
+  /**
+   * The last 50.
+   *
+   * @generated from field: repeated innkeeper.billing.v1.GatewayPayout payouts = 4;
+   */
+  payouts: GatewayPayout[];
+
+  /**
+   * @generated from field: repeated innkeeper.billing.v1.GatewayDispute disputes = 5;
+   */
+  disputes: GatewayDispute[];
+};
+
+/**
+ * Describes the message innkeeper.billing.v1.ReadGatewayMoneyResponse.
+ * Use `create(ReadGatewayMoneyResponseSchema)` to create a new message.
+ */
+export const ReadGatewayMoneyResponseSchema: GenMessage<ReadGatewayMoneyResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_billing_v1_gateway, 17);
 
 /**
  * @generated from message innkeeper.billing.v1.DisconnectGatewayRequest
@@ -373,7 +648,7 @@ export type DisconnectGatewayRequest = Message<"innkeeper.billing.v1.DisconnectG
  * Use `create(DisconnectGatewayRequestSchema)` to create a new message.
  */
 export const DisconnectGatewayRequestSchema: GenMessage<DisconnectGatewayRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_billing_v1_gateway, 11);
+  messageDesc(file_innkeeper_billing_v1_gateway, 18);
 
 /**
  * @generated from message innkeeper.billing.v1.DisconnectGatewayResponse
@@ -386,7 +661,56 @@ export type DisconnectGatewayResponse = Message<"innkeeper.billing.v1.Disconnect
  * Use `create(DisconnectGatewayResponseSchema)` to create a new message.
  */
 export const DisconnectGatewayResponseSchema: GenMessage<DisconnectGatewayResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_billing_v1_gateway, 12);
+  messageDesc(file_innkeeper_billing_v1_gateway, 19);
+
+/**
+ * DisputeState is how far it is that somebody takes a payment back through their bank.
+ *
+ * @generated from enum innkeeper.billing.v1.DisputeState
+ */
+export enum DisputeState {
+  /**
+   * @generated from enum value: DISPUTE_STATE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * The bank only asks, and has taken nothing.
+   *
+   * @generated from enum value: DISPUTE_STATE_ASKED = 1;
+   */
+  ASKED = 1,
+
+  /**
+   * The bank took the money, and the host can answer.
+   *
+   * @generated from enum value: DISPUTE_STATE_OPEN = 2;
+   */
+  OPEN = 2,
+
+  /**
+   * The host has answered.
+   *
+   * @generated from enum value: DISPUTE_STATE_WAITING = 3;
+   */
+  WAITING = 3,
+
+  /**
+   * @generated from enum value: DISPUTE_STATE_WON = 4;
+   */
+  WON = 4,
+
+  /**
+   * @generated from enum value: DISPUTE_STATE_LOST = 5;
+   */
+  LOST = 5,
+}
+
+/**
+ * Describes the enum innkeeper.billing.v1.DisputeState.
+ */
+export const DisputeStateSchema: GenEnum<DisputeState> = /*@__PURE__*/
+  enumDesc(file_innkeeper_billing_v1_gateway, 0);
 
 /**
  * GatewayService has the host's account with a payment service, through which customers pay
@@ -427,6 +751,18 @@ export const GatewayService: GenService<{
     output: typeof CheckGatewayResponseSchema;
   },
   /**
+   * AskGateway asks the service at once what is new, and what it has of the host's. Innkeeper
+   * does so by itself, too: every ten minutes, and every hour. Unavailable if there is no
+   * answer.
+   *
+   * @generated from rpc innkeeper.billing.v1.GatewayService.AskGateway
+   */
+  askGateway: {
+    methodKind: "unary";
+    input: typeof AskGatewayRequestSchema;
+    output: typeof AskGatewayResponseSchema;
+  },
+  /**
    * SetTrialCustomer says who sees the ways to pay while the key is one for trying out.
    *
    * @generated from rpc innkeeper.billing.v1.GatewayService.SetTrialCustomer
@@ -435,6 +771,17 @@ export const GatewayService: GenService<{
     methodKind: "unary";
     input: typeof SetTrialCustomerRequestSchema;
     output: typeof SetTrialCustomerResponseSchema;
+  },
+  /**
+   * ReadGatewayMoney returns what the payment service has of the host's, what it paid out, and
+   * which payments people took back through their banks.
+   *
+   * @generated from rpc innkeeper.billing.v1.GatewayService.ReadGatewayMoney
+   */
+  readGatewayMoney: {
+    methodKind: "unary";
+    input: typeof ReadGatewayMoneyRequestSchema;
+    output: typeof ReadGatewayMoneyResponseSchema;
   },
   /**
    * DisconnectGateway forgets the key. What was paid stays in the books, and nobody can pay

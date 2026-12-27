@@ -6,6 +6,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -222,9 +223,21 @@ func (s *Service) ListBankEntries(ctx context.Context, _ *billingv1.ListBankEntr
 	if err != nil {
 		return nil, s.fail(ctx, "find the bills that were paid", err)
 	}
+	payouts, err := q.PayoutsForBank(ctx, s.now().AddDate(-1, 0, 0))
+	if err != nil {
+		return nil, s.fail(ctx, "list the payouts", err)
+	}
 	out := &billingv1.ListBankEntriesResponse{All: uint32(all)} //nolint:gosec // a count
 	for _, r := range rows {
 		m := k.match(r)
+		if p, sure := payoutFor(payouts, r); p != nil && (sure || m.why == billingv1.BankMatch_BANK_MATCH_UNSPECIFIED) {
+			// It is in the books already, and no customer's.
+			out.Entries = append(out.Entries, &billingv1.BankEntry{
+				Id: r.ID.String(), BookedOn: timestamppb.New(r.BookedOn), Amount: units(r.Amount, r.Currency), Payer: r.Payer, PayerAccount: r.PayerAccount, Reference: r.Reference, Text: r.Text,
+				Match: billingv1.BankMatch_BANK_MATCH_PAYOUT, Certain: sure, PayoutId: p.PayoutID,
+			})
+			continue
+		}
 		e := &billingv1.BankEntry{
 			Id: r.ID.String(), BookedOn: timestamppb.New(r.BookedOn), Amount: units(r.Amount, r.Currency), Payer: r.Payer, PayerAccount: r.PayerAccount, Reference: r.Reference, Text: r.Text,
 			Match: m.why, Certain: m.certain,
@@ -265,8 +278,44 @@ func (s *Service) BookBankEntries(ctx context.Context, req *billingv1.BookBankEn
 	return out, nil
 }
 
+// bookPayout says that an entry is what the payment service paid out.
+func (s *Service) bookPayout(ctx context.Context, b *billingv1.BankBooking, by form.Caller) error {
+	id, err := uuid.Parse(b.GetEntryId())
+	if err != nil {
+		return errNoEntry
+	}
+	now := s.now()
+	return s.store.Tx(ctx, func(q *db.Queries) error {
+		if err := form.KeepOpen(ctx, q); err != nil {
+			return err
+		}
+		e, err := q.LockBankEntry(ctx, id)
+		if store.IsNotFound(err) || err == nil && e.State != "open" {
+			return errNoEntry
+		}
+		if err != nil {
+			return err
+		}
+		all, err := q.PayoutsForBank(ctx, now.AddDate(-1, 0, 0))
+		if err != nil {
+			return err
+		}
+		i := slices.IndexFunc(all, func(p db.GatewayPayout) bool { return p.PayoutID == b.GetPayoutId() })
+		if i < 0 || all[i].Amount != e.Amount || all[i].Currency != e.Currency {
+			return connect.NewError(connect.CodeFailedPrecondition, "this is not that payout: it is over another sum, or it is said to be another entry")
+		}
+		if _, err := q.BankEntryIsPayout(ctx, db.BankEntryIsPayoutParams{ID: id, ServiceID: all[i].ServiceID, PayoutID: all[i].PayoutID}); err != nil {
+			return err
+		}
+		return by.Record(ctx, q, audit.ActionBankEntriesSetAside, "seller", e.SellerID, now, map[string]string{"count": "1", "payout": all[i].PayoutID, "amount": amount(e.Amount, e.Currency).String()})
+	})
+}
+
 // bookEntry makes a payment of an entry.
 func (s *Service) bookEntry(ctx context.Context, b *billingv1.BankBooking, by form.Caller) error {
+	if b.GetPayoutId() != "" {
+		return s.bookPayout(ctx, b, by)
+	}
 	customer, id, err := ids(b.GetCustomerId(), b.GetEntryId(), errNoEntry)
 	if err != nil {
 		return err

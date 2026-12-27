@@ -61,6 +61,31 @@ type Service interface {
 	// ago: then begin anew, and look at all that is not finished.
 	News(ctx context.Context, last string) (news []News, next string, err error)
 
+	// Announce tells the service on which host the page for paying is, as some ways to pay are
+	// only shown on hosts that it knows. It returns those that it does not show there, each
+	// with why.
+	Announce(ctx context.Context, host string) ([]string, error)
+
+	// GiveBack gives money back to where a payment came from, or a part of it. For the same ID
+	// it happens once, for a day at least; after that, FindRefund says whether it did. An error
+	// that is none of ErrLater, ErrKey and ErrRight says that the service does not do it.
+	GiveBack(ctx context.Context, id uuid.UUID, payment string, a money.Amount) (Refund, error)
+	// FindRefund returns what GiveBack did for an ID, or ErrGone.
+	FindRefund(ctx context.Context, id uuid.UUID, payment string) (Refund, error)
+	LookRefund(ctx context.Context, id string) (Refund, error)
+	LookDispute(ctx context.Context, id string) (Dispute, error)
+	LookPayout(ctx context.Context, id string) (Payout, error)
+
+	// Statement returns what moved on the host's account there, the oldest first, and what to
+	// ask with the next time. With an empty last, it begins at a time.
+	Statement(ctx context.Context, last string, since time.Time) (entries []Entry, next string, err error)
+	// PartsOf returns the names of the entries that a payout is made of. ErrLater if the
+	// service does not know yet, or never will.
+	PartsOf(ctx context.Context, payout string) ([]Entry, error)
+	// Balance is all that the service has of the host's, by currency, also what it does not
+	// pay out yet.
+	Balance(ctx context.Context) ([]money.Amount, error)
+
 	// Payer makes an entry for a customer, for whom a way to pay can be kept, and returns its
 	// name. For the same customer it is the same one, for a day at least.
 	Payer(ctx context.Context, c Customer) (string, error)
@@ -151,6 +176,10 @@ const (
 	// AboutPayment is a payment, and AboutWay a way to pay that is kept.
 	AboutPayment Topic = "payment"
 	AboutWay     Topic = "way"
+	// AboutRefund, AboutDispute and AboutPayout are about those.
+	AboutRefund  Topic = "refund"
+	AboutDispute Topic = "dispute"
+	AboutPayout  Topic = "payout"
 )
 
 // News says that something is new about a thing, by the service's name for it. What is new
@@ -209,6 +238,87 @@ type Payment struct {
 	Refusal *Refusal
 	// At is when it was paid.
 	At time.Time
+	// Money is the name of its money on the statement. Empty as long as there is none.
+	Money string
+}
+
+// Refund is money that is given back.
+type Refund struct {
+	ID string
+	// Ref is what GiveBack said, or nothing if somebody did it at the service.
+	Ref     uuid.UUID
+	Payment string
+	Amount  money.Amount
+	// Failed says that the money came back to the host, and Problem why.
+	Failed  bool
+	Problem string
+	At      time.Time
+}
+
+// DisputeState is how far it is that somebody takes a payment back through their bank.
+type DisputeState string
+
+const (
+	// DisputeAsked: the bank only asks, and has taken nothing.
+	DisputeAsked DisputeState = "asked"
+	// DisputeOpen: the bank took the money, and the host can answer.
+	DisputeOpen DisputeState = "open"
+	// DisputeWaiting: the host has answered.
+	DisputeWaiting DisputeState = "waiting"
+	// DisputeWon and DisputeLost: it is over.
+	DisputeWon  DisputeState = "won"
+	DisputeLost DisputeState = "lost"
+)
+
+// Dispute is a payment that somebody takes back through their bank.
+type Dispute struct {
+	ID, Payment string
+	Amount      money.Amount
+	State       DisputeState
+	// Taken says that the bank took the money, and Returned that it gave it back.
+	Taken, Returned bool
+	// Reason is the service's word.
+	Reason string
+	// AnswerBy is the last moment to answer. Zero for none.
+	AnswerBy time.Time
+	At       time.Time
+}
+
+// Payout is what the service sends to the host's bank, or takes from there, below zero.
+type Payout struct {
+	ID     string
+	Amount money.Amount
+	// Arrives is the day on which it should be there.
+	Arrives time.Time
+	Failed  bool
+}
+
+// EntryKind is what an entry of the statement is.
+type EntryKind string
+
+const (
+	EntryPayment       EntryKind = "payment"
+	EntryPaymentFailed EntryKind = "payment_failed"
+	EntryRefund        EntryKind = "refund"
+	EntryRefundFailed  EntryKind = "refund_failed"
+	EntryDispute       EntryKind = "dispute"
+	EntryDisputeWon    EntryKind = "dispute_won"
+	EntryPayout        EntryKind = "payout"
+	EntryPayoutFailed  EntryKind = "payout_failed"
+	EntryFee           EntryKind = "fee"
+	EntryOther         EntryKind = "other"
+)
+
+// Entry is something that moved on the host's account at the service.
+type Entry struct {
+	ID   string
+	Kind EntryKind
+	// Amount is above zero for what came, and Fee what the service kept of it. Both are in
+	// the currency of the account, which may be another one than that of the payment.
+	Amount, Fee money.Amount
+	// Source is what it is about, by the service's name.
+	Source string
+	At     time.Time
 }
 
 // Way is a way to pay, such as a card. Only the service has its number.

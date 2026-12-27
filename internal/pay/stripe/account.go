@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strings"
 
 	"github.com/yacineoualid/innkeeper/internal/pay"
 )
@@ -138,4 +139,59 @@ func (c *Client) pair(ctx context.Context) (real bool, err error) {
 		return false, err
 	}
 	return false, ErrOther
+}
+
+// shown is whether a way to pay is shown on a host.
+type shown struct {
+	Status  string `json:"status"`
+	Details struct {
+		Why string `json:"error_message"`
+	} `json:"status_details"`
+}
+
+type host struct {
+	ID     string `json:"id"`
+	Name   string `json:"domain_name"`
+	On     bool   `json:"enabled"`
+	Apple  shown  `json:"apple_pay"`
+	Google shown  `json:"google_pay"`
+}
+
+func (h host) ready() bool {
+	return h.On && h.Apple.Status == "active" && h.Google.Status == "active"
+}
+
+// Announce implements pay.Service.
+func (c *Client) Announce(ctx context.Context, name string) ([]string, error) {
+	const hosts = "/v1/payment_method_domains"
+	var known struct {
+		Data []host `json:"data"`
+	}
+	if err := c.call(ctx, http.MethodGet, hosts, url.Values{"domain_name": {name}, "limit": {"1"}}, "", &known); err != nil {
+		return nil, err
+	}
+	var h host
+	if len(known.Data) > 0 {
+		h = known.Data[0]
+	} else if err := c.call(ctx, http.MethodPost, hosts, url.Values{"domain_name": {name}}, "", &h); err != nil {
+		return nil, err
+	}
+	if h.On && !h.ready() {
+		if err := c.call(ctx, http.MethodPost, path("payment_method_domains", h.ID)+"/validate", nil, "", &h); err != nil {
+			return nil, err
+		}
+	}
+	if !h.On {
+		return []string{"Apple Pay and Google Pay: somebody turned " + name + " off at Stripe"}, nil
+	}
+	var out []string
+	for _, w := range []struct {
+		name string
+		is   shown
+	}{{"Apple Pay", h.Apple}, {"Google Pay", h.Google}} {
+		if w.is.Status != "active" {
+			out = append(out, strings.TrimSuffix(w.name+": "+w.is.Details.Why, ": "))
+		}
+	}
+	return out, nil
 }

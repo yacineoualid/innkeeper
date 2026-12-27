@@ -34,9 +34,14 @@ const (
 	// GatewayServiceCheckGatewayProcedure is the procedure name of the GatewayService's CheckGateway
 	// RPC.
 	GatewayServiceCheckGatewayProcedure = "/innkeeper.billing.v1.GatewayService/CheckGateway"
+	// GatewayServiceAskGatewayProcedure is the procedure name of the GatewayService's AskGateway RPC.
+	GatewayServiceAskGatewayProcedure = "/innkeeper.billing.v1.GatewayService/AskGateway"
 	// GatewayServiceSetTrialCustomerProcedure is the procedure name of the GatewayService's
 	// SetTrialCustomer RPC.
 	GatewayServiceSetTrialCustomerProcedure = "/innkeeper.billing.v1.GatewayService/SetTrialCustomer"
+	// GatewayServiceReadGatewayMoneyProcedure is the procedure name of the GatewayService's
+	// ReadGatewayMoney RPC.
+	GatewayServiceReadGatewayMoneyProcedure = "/innkeeper.billing.v1.GatewayService/ReadGatewayMoney"
 	// GatewayServiceDisconnectGatewayProcedure is the procedure name of the GatewayService's
 	// DisconnectGateway RPC.
 	GatewayServiceDisconnectGatewayProcedure = "/innkeeper.billing.v1.GatewayService/DisconnectGateway"
@@ -65,11 +70,26 @@ var (
 			Procedure:  GatewayServiceCheckGatewayProcedure,
 		}
 	})
+	gatewayServiceAskGatewaySpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_billing_v1_gateway_proto.Services().ByName("GatewayService").Methods().ByName("AskGateway"),
+			Procedure:  GatewayServiceAskGatewayProcedure,
+		}
+	})
 	gatewayServiceSetTrialCustomerSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
 			Schema:     v1.File_innkeeper_billing_v1_gateway_proto.Services().ByName("GatewayService").Methods().ByName("SetTrialCustomer"),
 			Procedure:  GatewayServiceSetTrialCustomerProcedure,
+		}
+	})
+	gatewayServiceReadGatewayMoneySpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType:       connect.StreamTypeUnary,
+			Schema:           v1.File_innkeeper_billing_v1_gateway_proto.Services().ByName("GatewayService").Methods().ByName("ReadGatewayMoney"),
+			Procedure:        GatewayServiceReadGatewayMoneyProcedure,
+			IdempotencyLevel: connect.IdempotencyNoSideEffects,
 		}
 	})
 	gatewayServiceDisconnectGatewaySpec = sync.OnceValue(func() connect.Spec {
@@ -91,8 +111,15 @@ type GatewayServiceClient interface {
 	ConnectGateway(context.Context, *v1.ConnectGatewayRequest) (*v1.ConnectGatewayResponse, error)
 	// CheckGateway checks the key again, such as after a right was added.
 	CheckGateway(context.Context, *v1.CheckGatewayRequest) (*v1.CheckGatewayResponse, error)
+	// AskGateway asks the service at once what is new, and what it has of the host's. Innkeeper
+	// does so by itself, too: every ten minutes, and every hour. Unavailable if there is no
+	// answer.
+	AskGateway(context.Context, *v1.AskGatewayRequest) (*v1.AskGatewayResponse, error)
 	// SetTrialCustomer says who sees the ways to pay while the key is one for trying out.
 	SetTrialCustomer(context.Context, *v1.SetTrialCustomerRequest) (*v1.SetTrialCustomerResponse, error)
+	// ReadGatewayMoney returns what the payment service has of the host's, what it paid out, and
+	// which payments people took back through their banks.
+	ReadGatewayMoney(context.Context, *v1.ReadGatewayMoneyRequest) (*v1.ReadGatewayMoneyResponse, error)
 	// DisconnectGateway forgets the key. What was paid stays in the books, and nobody can pay
 	// with it any more.
 	DisconnectGateway(context.Context, *v1.DisconnectGatewayRequest) (*v1.DisconnectGatewayResponse, error)
@@ -114,8 +141,15 @@ type GatewayServiceHandler interface {
 	ConnectGateway(context.Context, *v1.ConnectGatewayRequest) (*v1.ConnectGatewayResponse, error)
 	// CheckGateway checks the key again, such as after a right was added.
 	CheckGateway(context.Context, *v1.CheckGatewayRequest) (*v1.CheckGatewayResponse, error)
+	// AskGateway asks the service at once what is new, and what it has of the host's. Innkeeper
+	// does so by itself, too: every ten minutes, and every hour. Unavailable if there is no
+	// answer.
+	AskGateway(context.Context, *v1.AskGatewayRequest) (*v1.AskGatewayResponse, error)
 	// SetTrialCustomer says who sees the ways to pay while the key is one for trying out.
 	SetTrialCustomer(context.Context, *v1.SetTrialCustomerRequest) (*v1.SetTrialCustomerResponse, error)
+	// ReadGatewayMoney returns what the payment service has of the host's, what it paid out, and
+	// which payments people took back through their banks.
+	ReadGatewayMoney(context.Context, *v1.ReadGatewayMoneyRequest) (*v1.ReadGatewayMoneyResponse, error)
 	// DisconnectGateway forgets the key. What was paid stays in the books, and nobody can pay
 	// with it any more.
 	DisconnectGateway(context.Context, *v1.DisconnectGatewayRequest) (*v1.DisconnectGatewayResponse, error)
@@ -129,7 +163,9 @@ func RegisterGatewayServiceHandler(server *connect.Server, svc GatewayServiceHan
 		connect.Method{Spec: gatewayServiceReadGatewaySpec(), Handler: adapter.readGateway},
 		connect.Method{Spec: gatewayServiceConnectGatewaySpec(), Handler: adapter.connectGateway},
 		connect.Method{Spec: gatewayServiceCheckGatewaySpec(), Handler: adapter.checkGateway},
+		connect.Method{Spec: gatewayServiceAskGatewaySpec(), Handler: adapter.askGateway},
 		connect.Method{Spec: gatewayServiceSetTrialCustomerSpec(), Handler: adapter.setTrialCustomer},
+		connect.Method{Spec: gatewayServiceReadGatewayMoneySpec(), Handler: adapter.readGatewayMoney},
 		connect.Method{Spec: gatewayServiceDisconnectGatewaySpec(), Handler: adapter.disconnectGateway},
 	)
 }
@@ -149,8 +185,16 @@ func (UnimplementedGatewayServiceHandler) CheckGateway(context.Context, *v1.Chec
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.billing.v1.GatewayService.CheckGateway is not implemented")
 }
 
+func (UnimplementedGatewayServiceHandler) AskGateway(context.Context, *v1.AskGatewayRequest) (*v1.AskGatewayResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.billing.v1.GatewayService.AskGateway is not implemented")
+}
+
 func (UnimplementedGatewayServiceHandler) SetTrialCustomer(context.Context, *v1.SetTrialCustomerRequest) (*v1.SetTrialCustomerResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.billing.v1.GatewayService.SetTrialCustomer is not implemented")
+}
+
+func (UnimplementedGatewayServiceHandler) ReadGatewayMoney(context.Context, *v1.ReadGatewayMoneyRequest) (*v1.ReadGatewayMoneyResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.billing.v1.GatewayService.ReadGatewayMoney is not implemented")
 }
 
 func (UnimplementedGatewayServiceHandler) DisconnectGateway(context.Context, *v1.DisconnectGatewayRequest) (*v1.DisconnectGatewayResponse, error) {
@@ -185,9 +229,25 @@ func (c *gatewayServiceClient) CheckGateway(ctx context.Context, req *v1.CheckGa
 	return &res, nil
 }
 
+func (c *gatewayServiceClient) AskGateway(ctx context.Context, req *v1.AskGatewayRequest) (*v1.AskGatewayResponse, error) {
+	var res v1.AskGatewayResponse
+	if err := c.client.CallUnary(ctx, gatewayServiceAskGatewaySpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
 func (c *gatewayServiceClient) SetTrialCustomer(ctx context.Context, req *v1.SetTrialCustomerRequest) (*v1.SetTrialCustomerResponse, error) {
 	var res v1.SetTrialCustomerResponse
 	if err := c.client.CallUnary(ctx, gatewayServiceSetTrialCustomerSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *gatewayServiceClient) ReadGatewayMoney(ctx context.Context, req *v1.ReadGatewayMoneyRequest) (*v1.ReadGatewayMoneyResponse, error) {
+	var res v1.ReadGatewayMoneyResponse
+	if err := c.client.CallUnary(ctx, gatewayServiceReadGatewayMoneySpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -239,12 +299,36 @@ func (h gatewayServiceHandler) checkGateway(ctx context.Context, _ connect.Spec,
 	return stream.Send(res)
 }
 
+func (h gatewayServiceHandler) askGateway(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.AskGatewayRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.AskGateway(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
 func (h gatewayServiceHandler) setTrialCustomer(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
 	var req v1.SetTrialCustomerRequest
 	if err := stream.Receive(&req); err != nil {
 		return err
 	}
 	res, err := h.svc.SetTrialCustomer(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h gatewayServiceHandler) readGatewayMoney(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ReadGatewayMoneyRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ReadGatewayMoney(ctx, &req)
 	if err != nil {
 		return err
 	}

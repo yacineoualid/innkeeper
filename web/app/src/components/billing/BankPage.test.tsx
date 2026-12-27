@@ -47,6 +47,15 @@ const maybe = {
   match: BankMatch.AMOUNT,
   certain: false,
 };
+const payout = {
+  id: "e4",
+  bookedOn: day,
+  amount: euro(4490n),
+  payer: "STRIPE",
+  match: BankMatch.PAYOUT,
+  certain: true,
+  payoutId: "po_1",
+};
 const unknown = { id: "e3", bookedOn: day, amount: euro(900n), payer: "The tax office" };
 
 interface Calls {
@@ -55,8 +64,8 @@ interface Calls {
   aside: string[][];
 }
 
-function server(calls: Calls) {
-  let entries = [clear, maybe, unknown];
+function server(calls: Calls, all: { id: string }[] = [clear, maybe, unknown]) {
+  let entries = all;
   return createRouterTransport(({ service }) => {
     service(BankService, {
       listBankEntries: () => create(ListBankEntriesResponseSchema, { entries, all: 5 }),
@@ -137,6 +146,24 @@ describe("BankPage", () => {
       { entryId: "e3", customerId: "c2", invoiceId: "i2" },
     ]);
     expect(screen.getByText("this customer has no such bill")).toBeVisible();
+  });
+
+  it("knows what Stripe paid out, unless somebody says that it is a customer's", async () => {
+    const calls = none();
+    renderWithApi(<BankPage canManage />, server(calls, [payout, { ...payout, id: "e5" }]));
+    expect(await screen.findAllByText("What Stripe paid out to you")).toHaveLength(2);
+    expect(screen.getAllByText(/It is in your books already/)).toHaveLength(2);
+    fireEvent.click(screen.getAllByRole("button", { name: /^Choose for/ })[1] as HTMLElement);
+    const form = within(screen.getByRole("form", { name: "Whose is it" }));
+    await form.findByRole("option", { name: "Berts Bikes" });
+    fireEvent.change(form.getByLabelText("Customer"), { target: { value: "c2" } });
+    fireEvent.click(form.getByRole("button", { name: "It is theirs" }));
+    fireEvent.click(screen.getByRole("button", { name: "Book 2 payments" }));
+    await waitFor(() => expect(calls.books).toHaveLength(1));
+    expect(calls.books[0]?.bookings).toMatchObject([
+      { entryId: "e4", customerId: "", payoutId: "po_1" },
+      { entryId: "e5", customerId: "c2", payoutId: "" },
+    ]);
   });
 
   it("asks before it forgets a payment", async () => {

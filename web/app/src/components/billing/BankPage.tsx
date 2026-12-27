@@ -253,8 +253,11 @@ function CameInCard({ canManage }: { canManage: boolean }) {
   const entries = data?.entries ?? [];
   const choiceOf = (e: BankEntry): Choice | undefined =>
     choices[e.id] ?? (e.customerId ? e : undefined);
+  // What the payment service paid out is in the books already, and no customer's.
+  const isPayout = (e: BankEntry) => e.payoutId !== "" && !choices[e.id];
   const isTicked = (e: BankEntry) =>
-    choiceOf(e) !== undefined && (left[e.id] === undefined ? isSure(e) : !left[e.id]);
+    (choiceOf(e) !== undefined || isPayout(e)) &&
+    (left[e.id] === undefined ? isSure(e) : !left[e.id]);
   const isSure = (e: BankEntry) => e.certain || choices[e.id] !== undefined;
   const ticked = entries.filter(isTicked);
 
@@ -264,11 +267,15 @@ function CameInCard({ canManage }: { canManage: boolean }) {
     setBooked(undefined);
     try {
       const res = await createClient(BankService, transport).bookBankEntries({
-        bookings: ticked.map((e) => ({
-          entryId: e.id,
-          customerId: choiceOf(e)?.customerId ?? "",
-          invoiceId: choiceOf(e)?.invoiceId ?? "",
-        })),
+        bookings: ticked.map((e) =>
+          isPayout(e)
+            ? { entryId: e.id, payoutId: e.payoutId }
+            : {
+                entryId: e.id,
+                customerId: choiceOf(e)?.customerId ?? "",
+                invoiceId: choiceOf(e)?.invoiceId ?? "",
+              },
+        ),
       });
       setBooked(res.booked);
       setProblems(Object.fromEntries(res.problems.map((p) => [p.entryId, p.problem])));
@@ -358,6 +365,7 @@ function EntryItem({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const whose = choice ?? (e.customerId ? e : undefined);
+  const payout = !choice && e.payoutId !== "";
   const name = e.payer || "Nobody said who paid";
   const what = `${e.amount ? moneyText(e.amount) : ""} from ${e.payer || "somebody"}`;
 
@@ -380,7 +388,7 @@ function EntryItem({
           <Checkbox
             label={name}
             checked={ticked}
-            disabled={!whose}
+            disabled={!whose && !payout}
             onChange={(event) => onTick(event.target.checked)}
           />
         ) : (
@@ -403,6 +411,11 @@ function EntryItem({
                 </span>
                 {!choice && !e.certain && <Badge tone="warning">Look at it</Badge>}
               </>
+            ) : payout ? (
+              <>
+                <span>What Stripe paid out to you</span>
+                {!e.certain && <Badge tone="warning">Look at it</Badge>}
+              </>
             ) : (
               <Badge tone="warning">Whose is it?</Badge>
             )}
@@ -414,7 +427,7 @@ function EntryItem({
       {canManage && !doing && (
         <div className="flex flex-wrap gap-2 ps-7">
           <Button aria-label={`Choose for ${what}`} onClick={() => setDoing("choose")}>
-            {whose ? "Something else…" : "Choose…"}
+            {whose || payout ? "Something else…" : "Choose…"}
           </Button>
           <Button aria-label={`${what} is no customer's`} onClick={() => setDoing("aside")}>
             No customer's…

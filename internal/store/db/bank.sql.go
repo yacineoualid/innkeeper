@@ -228,7 +228,7 @@ func (q *Queries) InvoicesOwed(ctx context.Context) ([]InvoicesOwedRow, error) {
 }
 
 const listOpenBankEntries = `-- name: ListOpenBankEntries :many
-SELECT id, seller_id, key, booked_on, currency, amount, payer, payer_account, reference, text, state, movement_id, customer_id, loaded_at, loaded_by FROM bank_entries WHERE state = 'open' ORDER BY booked_on, id LIMIT $1
+SELECT id, seller_id, key, booked_on, currency, amount, payer, payer_account, reference, text, state, movement_id, customer_id, loaded_at, loaded_by, payout_service, payout_id FROM bank_entries WHERE state = 'open' ORDER BY booked_on, id LIMIT $1
 `
 
 func (q *Queries) ListOpenBankEntries(ctx context.Context, most int32) ([]BankEntry, error) {
@@ -256,6 +256,8 @@ func (q *Queries) ListOpenBankEntries(ctx context.Context, most int32) ([]BankEn
 			&i.CustomerID,
 			&i.LoadedAt,
 			&i.LoadedBy,
+			&i.PayoutService,
+			&i.PayoutID,
 		); err != nil {
 			return nil, err
 		}
@@ -268,7 +270,7 @@ func (q *Queries) ListOpenBankEntries(ctx context.Context, most int32) ([]BankEn
 }
 
 const lockBankEntry = `-- name: LockBankEntry :one
-SELECT id, seller_id, key, booked_on, currency, amount, payer, payer_account, reference, text, state, movement_id, customer_id, loaded_at, loaded_by FROM bank_entries WHERE id = $1 FOR UPDATE
+SELECT id, seller_id, key, booked_on, currency, amount, payer, payer_account, reference, text, state, movement_id, customer_id, loaded_at, loaded_by, payout_service, payout_id FROM bank_entries WHERE id = $1 FOR UPDATE
 `
 
 func (q *Queries) LockBankEntry(ctx context.Context, id uuid.UUID) (BankEntry, error) {
@@ -290,6 +292,8 @@ func (q *Queries) LockBankEntry(ctx context.Context, id uuid.UUID) (BankEntry, e
 		&i.CustomerID,
 		&i.LoadedAt,
 		&i.LoadedBy,
+		&i.PayoutService,
+		&i.PayoutID,
 	)
 	return i, err
 }

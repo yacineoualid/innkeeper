@@ -89,6 +89,12 @@ func (h *harness) has(account string) int64 {
 	return h.number(`SELECT coalesce(sum(amount), 0) FROM ledger_entries WHERE account = $1`, account)
 }
 
+// booked is what customers paid online, before the service keeps its fee.
+func (h *harness) booked() int64 {
+	h.t.Helper()
+	return h.number(`SELECT coalesce(sum(e.amount), 0) FROM ledger_entries e JOIN ledger_movements m ON m.id = e.movement_id WHERE e.account = 'gateway' AND m.kind = 'received'`)
+}
+
 func TestPayOnline(t *testing.T) {
 	h, bill, token := online(t)
 	p := h.page(token)
@@ -143,8 +149,8 @@ func TestPayOnline(t *testing.T) {
 	h.finish(token)
 	h.watch()
 	h.watch()
-	if h.has("gateway") != 1190 {
-		t.Errorf("booked again: %d", h.has("gateway"))
+	if h.booked() != 1190 {
+		t.Errorf("booked again: %d", h.booked())
 	}
 	if url := h.read(h.anna, bill.GetInvoice().GetId()).GetPayUrl(); url != "" {
 		t.Errorf("it can still be paid at %s", url)
@@ -413,8 +419,8 @@ func TestManyAtOnce(t *testing.T) {
 		})
 	}
 	all.Wait()
-	if h.has("gateway") != 1190 || h.owes(h.anna) != 0 {
-		t.Errorf("booked %d", h.has("gateway"))
+	if h.booked() != 1190 || h.owes(h.anna) != 0 {
+		t.Errorf("booked %d", h.booked())
 	}
 }
 
@@ -430,7 +436,7 @@ func TestNewsFromLongAgo(t *testing.T) {
 	h.ok("pay", h.stripe.Pay(h.payment(), goodCard, true))
 	h.now = h.now.AddDate(0, 0, 40) // the server was off
 	h.watch()
-	if h.has("gateway") != 1190 {
+	if h.booked() != 1190 {
 		t.Error("what happened 40 days ago is not booked")
 	}
 }
@@ -464,7 +470,7 @@ func TestKeyThatIsGone(t *testing.T) {
 	h.ok("connect it again", err)
 	h.now = h.now.AddDate(0, 0, 2)
 	h.watch()
-	if h.has("gateway") != 1190 || h.number(`SELECT count(*) FROM payment_services`) != 1 {
-		t.Errorf("booked %d", h.has("gateway"))
+	if h.booked() != 1190 || h.number(`SELECT count(*) FROM payment_services`) != 1 {
+		t.Errorf("booked %d", h.booked())
 	}
 }

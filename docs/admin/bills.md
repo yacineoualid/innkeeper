@@ -68,7 +68,7 @@ A bill is not deleted. **Take it back…** writes a credit note, for all of it o
 **Write a payment down…** when the money is there. It pays the bill at which you did that, and then those that are due first. Too little leaves the rest open. Too much is credit, which the next bill uses by itself.
 
 - **A payment was a mistake, or the bank took it back:** open **All that moved** on the customer's page, and **Take back…**. The bills that were paid last are open again.
-- **You send credit back:** transfer the money yourself, and write it down with **Pay credit out…**.
+- **You send credit back:** choose **Pay credit out…** on the customer's page. What came by card goes [back to the card](cards.md#give-money-back). Otherwise transfer the money yourself, and write it down there.
 - **Nobody will pay any more:** **Give it up…** on the bill. The bill stays as it is.
 
 ### Load the bank's file
@@ -129,4 +129,16 @@ Choose a quarter or a month:
 
 ### For the bookkeeper
 
-**Download** gives an archive with `bills.csv`, `ledger.csv` and, if you want, all papers. The first one has a row for each bill and rate of tax, and credit notes are below zero, so that the columns add up. The second one has every movement of money with both of its sides. With German as the language of bills, the tables have semicolons and commas, as spreadsheets there want them.
+**Download** gives an archive with `bills.csv`, `ledger.csv` and, if you want, all papers. The first one has a row for each bill and rate of tax, and credit notes are below zero, so that the columns add up. The second one has every movement of money with all of its sides, which are zero together. With German as the language of bills, the tables have semicolons and commas, as spreadsheets there want them.
+
+| Account in `ledger.csv` | What it is |
+|---|---|
+| `receivable` | What customers owe you |
+| `credit` | What you owe them: paid too much, or taken back |
+| `income`, `tax` | Your sales without tax, and the tax on them |
+| `bank`, `cash` | What came to you, and what you paid out |
+| `gateway` | Your money at Stripe |
+| `fees` | What Stripe keeps |
+| `exchange` | The difference between the currency in which a customer paid and that of your account at Stripe |
+| `elsewhere` | Money at Stripe that has nothing to do with Innkeeper |
+| `written_off` | What you gave up |

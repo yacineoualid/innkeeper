@@ -190,21 +190,23 @@ type Ban struct {
 }
 
 type BankEntry struct {
-	ID           uuid.UUID
-	SellerID     uuid.UUID
-	Key          string
-	BookedOn     time.Time
-	Currency     string
-	Amount       int64
-	Payer        string
-	PayerAccount string
-	Reference    string
-	Text         string
-	State        string
-	MovementID   *uuid.UUID
-	CustomerID   *uuid.UUID
-	LoadedAt     time.Time
-	LoadedBy     *uuid.UUID
+	ID            uuid.UUID
+	SellerID      uuid.UUID
+	Key           string
+	BookedOn      time.Time
+	Currency      string
+	Amount        int64
+	Payer         string
+	PayerAccount  string
+	Reference     string
+	Text          string
+	State         string
+	MovementID    *uuid.UUID
+	CustomerID    *uuid.UUID
+	LoadedAt      time.Time
+	LoadedBy      *uuid.UUID
+	PayoutService *uuid.UUID
+	PayoutID      *string
 }
 
 type BankTable struct {
@@ -423,6 +425,62 @@ type Firewall struct {
 	Trial    []byte
 	TrialAt  *time.Time
 	ChosenAt time.Time
+}
+
+type GatewayDispute struct {
+	ServiceID  uuid.UUID
+	DisputeID  string
+	AttemptID  uuid.UUID
+	Currency   string
+	Amount     int64
+	Reason     string
+	State      string
+	AnswerBy   *time.Time
+	TakenID    *uuid.UUID
+	ReturnedID *uuid.UUID
+	OpenedAt   time.Time
+	UpdatedAt  time.Time
+}
+
+type GatewayEntry struct {
+	ServiceID  uuid.UUID
+	EntryID    string
+	Kind       string
+	Currency   string
+	Amount     int64
+	Fee        int64
+	Source     string
+	HappenedAt time.Time
+	PayoutID   *string
+	Elsewhere  bool
+	BookedAt   *time.Time
+	MovementID *uuid.UUID
+}
+
+type GatewayPayout struct {
+	ServiceID uuid.UUID
+	PayoutID  string
+	Currency  string
+	Amount    int64
+	ArrivesOn time.Time
+	Failed    bool
+	PartsRead bool
+	Fits      bool
+	CreatedAt time.Time
+}
+
+type GatewayRefund struct {
+	ID         uuid.UUID
+	ServiceID  uuid.UUID
+	AttemptID  uuid.UUID
+	Currency   string
+	Amount     int64
+	RefundID   *string
+	State      string
+	Problem    string
+	MovementID uuid.UUID
+	CreatedAt  time.Time
+	CreatedBy  *uuid.UUID
 }
 
 type GuardNever struct {
@@ -842,6 +900,7 @@ type PaymentAttempt struct {
 	ByItself    bool
 	WayID       *uuid.UUID
 	TakenAt     *time.Time
+	ChargeID    *string
 }
 
 type PaymentService struct {
@@ -865,6 +924,12 @@ type PaymentService struct {
 	DisconnectedAt  *time.Time
 	NewsAfter       string
 	NewsAt          *time.Time
+	Announced       string
+	NotShown        []string
+	StatementAfter  string
+	StatementBegun  bool
+	Balance         []byte
+	BalanceAt       *time.Time
 }
 
 type Plan struct {
