@@ -477,6 +477,10 @@ message CreateBackupDownloadRequest {
     BackupVolumeName volume = 4;
     // The address of a mailbox: its messages, as a ZIP archive.
     string mailbox = 5;
+    // All of the project, as one ZIP archive to take elsewhere: files, databases as SQL,
+    // volumes, messages as files, the domains' DNS records as zone files, and the project's
+    // settings as JSON, with a page that explains it. The last two are as they are now.
+    bool all = 6;
   }
 }
 

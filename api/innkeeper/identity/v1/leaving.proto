@@ -1,0 +1,93 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.identity.v1;
+
+import "innkeeper/options/v1/options.proto";
+
+// LeavingService gives people what is kept about them, and lets them delete their account
+// (ADR-0052, decisions 27 and 28).
+service LeavingService {
+  // ReadMyData returns all that is kept about the caller, and about the customers that they own,
+  // as JSON.
+  rpc ReadMyData(ReadMyDataRequest) returns (ReadMyDataResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.access) = ACCESS_SIGNED_IN;
+    option (innkeeper.options.v1.step_up) = true;
+  }
+  // ReadLeaving returns what stands in the way of deleting the caller's account, and what would
+  // end with it.
+  rpc ReadLeaving(ReadLeavingRequest) returns (ReadLeavingResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.access) = ACCESS_SIGNED_IN;
+  }
+  // DeleteAccount deletes the caller's account, and closes the customers of whom they are the
+  // last owner. It fails with FailedPrecondition while something stands in the way. Bills stay
+  // for as long as the law wants, and the audit log keeps who did what under a number.
+  rpc DeleteAccount(DeleteAccountRequest) returns (DeleteAccountResponse) {
+    option (innkeeper.options.v1.access) = ACCESS_SIGNED_IN;
+    option (innkeeper.options.v1.step_up) = true;
+  }
+}
+
+// ReadMyDataRequest has no fields.
+message ReadMyDataRequest {}
+
+message ReadMyDataResponse {
+  // A file, as JSON.
+  string file = 1;
+}
+
+// ReadLeavingRequest has no fields.
+message ReadLeavingRequest {}
+
+enum InTheWayKind {
+  IN_THE_WAY_KIND_UNSPECIFIED = 0;
+  // The caller is the last owner of the host itself.
+  IN_THE_WAY_KIND_HOST = 1;
+  // A customer still has projects.
+  IN_THE_WAY_KIND_PROJECTS = 2;
+  // Or products that have not ended.
+  IN_THE_WAY_KIND_PRODUCTS = 3;
+  // Or bills that are not paid, or money that is theirs.
+  IN_THE_WAY_KIND_BILLS = 4;
+  // Or an order that is not done.
+  IN_THE_WAY_KIND_ORDERS = 5;
+}
+
+message InTheWay {
+  InTheWayKind kind = 1;
+  // Whose it is; empty for the host.
+  string customer_id = 2;
+  string customer_name = 3;
+  // The projects, products or orders, by name.
+  repeated string names = 4;
+}
+
+// ClosingCustomer is a customer of whom the caller is the last owner.
+message ClosingCustomer {
+  string id = 1;
+  string name = 2;
+  // How many others are in it, who lose what they have there.
+  uint32 others = 3;
+}
+
+message ReadLeavingResponse {
+  repeated InTheWay in_the_way = 1;
+  repeated ClosingCustomer closes = 2;
+  // The caller is on the host's staff, too.
+  bool staff = 3;
+  // The SSH keys that the caller added to projects, such as "laptop in shop".
+  repeated string ssh_keys = 4;
+}
+
+message DeleteAccountRequest {
+  // The caller's email address, as they typed it to confirm.
+  string email = 1;
+  // Leave the SSH keys that the caller added in their projects. Whoever has them still gets in.
+  bool keep_ssh_keys = 2;
+}
+
+// DeleteAccountResponse has no fields. The caller is signed out.
+message DeleteAccountResponse {}

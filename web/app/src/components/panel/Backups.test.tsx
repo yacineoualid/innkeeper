@@ -50,6 +50,10 @@ function api(
         now = create(ListBackupsResponseSchema, { ...now, backups: [b, ...now.backups] });
         return { backup: b };
       },
+      createBackupDownload: (req) => {
+        calls.download?.(req);
+        return { url: "/backups/download/x" };
+      },
       setNightlyBackups: (req) => {
         calls.nightly?.(req);
         now = create(ListBackupsResponseSchema, { ...now, nightly: req.nightly });
@@ -207,6 +211,44 @@ describe("Backups", () => {
     // Readers only see.
     expect(screen.queryByRole("switch")).toBeNull();
     expect(screen.queryByRole("button", { name: "Back up now" })).toBeNull();
+  });
+
+  it("gives all of the project as one file, from the newest backup that is there", async () => {
+    const asked: unknown[] = [];
+    const clicked = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    renderWithApi(
+      <Backups projectId="a1" canManage />,
+      api(
+        create(ListBackupsResponseSchema, {
+          place: here,
+          nightly: true,
+          backups: [
+            backup("b4", BackupState.FAILED),
+            backup("b3", BackupState.SUCCEEDED, { goneAt: at("2026-12-22T03:00:00Z") }),
+            backup("b2", BackupState.INCOMPLETE, { problem: "One database could not be read." }),
+          ],
+        }),
+        { download: (req) => asked.push(req) },
+      ),
+    );
+    const button = await screen.findByRole("button", { name: "Download everything" });
+    await waitFor(() => expect(button).toBeEnabled());
+    expect(screen.getByText(/It is missing in the file, too/)).toBeVisible();
+    await expectAccessible();
+    fireEvent.click(button);
+    await waitFor(() => expect(asked).toHaveLength(1));
+    expect(asked[0]).toMatchObject({ backupId: "b2", part: { case: "all", value: true } });
+    await waitFor(() => expect(clicked).toHaveBeenCalledOnce());
+    clicked.mockRestore();
+  });
+
+  it("offers no file with everything before there is a backup", async () => {
+    renderWithApi(
+      <Backups projectId="a1" canManage />,
+      api(create(ListBackupsResponseSchema, { place: here, nightly: true })),
+    );
+    expect(await screen.findByRole("button", { name: "Download everything" })).toBeDisabled();
+    expect(screen.getByText(/there is none yet\. Choose Back up now above first/)).toBeVisible();
   });
 
   it("tells a customer what matters to them, and nothing of the host's bucket", async () => {

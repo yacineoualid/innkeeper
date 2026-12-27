@@ -12,6 +12,7 @@ import (
 	"path"
 	"strings"
 	"sync"
+	"syscall"
 
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
 	"github.com/yacineoualid/innkeeper/internal/agent/backup"
@@ -49,6 +50,8 @@ func (r *restores) download(ctx context.Context, req *agentv1.AgentRequest) *age
 		write, resp = r.scriptOf(ctx, reader, q.GetSource().GetAccount(), p.Database)
 	case *agentv1.DownloadBackupRequest_Mailbox:
 		write, resp = messagesOf(ctx, reader, p.Mailbox)
+	case *agentv1.DownloadBackupRequest_All:
+		write, resp = r.allOf(ctx, reader, q.GetSource().GetAccount(), p.All.GetTexts())
 	default:
 		resp = refusal(agentv1.AgentError_CODE_UNSUPPORTED, "this agent does not know what to send; update it")
 	}
@@ -176,21 +179,29 @@ func (r *restores) scriptOf(ctx context.Context, reader *backup.Reader, acct str
 			return err
 		}
 		z.Name = d.GetName() + ".sql"
-		if err := e.Script(ctx, dump.ScriptRequest{Database: d.GetName(), As: as, Copy: func(ctx context.Context, suffix string, w io.Writer) error {
-			return reader.Copy(ctx, path.Join(backup.InDatabases, d.GetEngine(), d.GetName()+suffix), w)
-		}}, z); err != nil {
-			return fmt.Errorf("the database %s: %w", d.GetName(), err)
+		if err := writeScript(ctx, reader, e, d.GetEngine(), d.GetName(), as, z); err != nil {
+			return err
 		}
 		return z.Close()
 	}, downloadAnswer(agentv1.BackupFileType_BACKUP_FILE_TYPE_FILE, nil)
 }
 
+// writeScript writes a database of a backup as SQL.
+func writeScript(ctx context.Context, reader *backup.Reader, e Engine, engine, name string, as *syscall.Credential, w io.Writer) error {
+	if err := e.Script(ctx, dump.ScriptRequest{Database: name, As: as, Copy: func(ctx context.Context, suffix string, w io.Writer) error {
+		return reader.Copy(ctx, path.Join(backup.InDatabases, engine, name+suffix), w)
+	}}, w); err != nil {
+		return fmt.Errorf("the database %s: %w", name, err)
+	}
+	return nil
+}
+
 // databaseFiles returns the names of the files that a backup has of a
-// database.
+// database, or of all of an engine's without a name.
 func databaseFiles(ctx context.Context, reader *backup.Reader, engine, name string) ([]string, error) {
 	var names []string
 	err := reader.List(ctx, path.Join(backup.InDatabases, engine), false, func(f backup.Node) error {
-		if n := path.Base(f.Path); f.Type == backup.TypeFile && strings.HasPrefix(n, name+".") {
+		if n := path.Base(f.Path); f.Type == backup.TypeFile && (name == "" || strings.HasPrefix(n, name+".")) {
 			names = append(names, n)
 		}
 		return nil

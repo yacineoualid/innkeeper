@@ -117,7 +117,7 @@ The program is some hundred instructions, needs no other software, and stays whe
 
 ### Leaving
 
-26. **"Take everything along"**: one archive for each project with its files, databases as SQL, mailboxes, DNS records as a zone file, and its settings as JSON, with a page that explains what is what. It is there for the owners at any time, for as long as the project is, and costs nothing.
+26. **"Take everything along"**: one archive for each project with its files, databases as SQL, mailboxes, DNS records as a zone file, and its settings as JSON, with a page that explains what is what. It is there for the owners at any time, for as long as the project is, and costs nothing. (While building it: it is made from the newest backup, so the host needs a place for backups. Whoever may download from backups can take it.)
 27. **"My data"**: what Innkeeper has about a person, as a file.
 28. **An account can be deleted** by whoever has it. If they are the last owner of a customer, that is closed first: its contracts have ended, its projects are gone, and nothing is owed. The page says what stands in the way, with a link to each. Bills stay for as long as the tax office wants, and the audit log keeps who did what under a number instead of a name.
 

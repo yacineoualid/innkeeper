@@ -61,6 +61,9 @@ type Config struct {
 	// Notify writes to those who run the installation once tx commits, and
 	// reports false if it has no way to; nil never does.
 	Notify func(ctx context.Context, tx pgx.Tx, q *db.Queries, customer *uuid.UUID, subject, text string) (bool, error)
+	// Along is what somebody gets besides the backup who takes all of a project elsewhere: its
+	// settings, its domains' records, and a page that explains it all.
+	Along func(ctx context.Context, project uuid.UUID) ([]*agentv1.TextFile, error)
 	// PublicURL is the panel's address, for links in what it writes.
 	PublicURL string
 	// DumpDatabase writes Innkeeper's own database to a new file, for the

@@ -2,6 +2,7 @@
 
 import { AddressCard } from "./Address.tsx";
 import { EmailChoices } from "./EmailChoices.tsx";
+import { DeleteAccount, MyData } from "./Leaving.tsx";
 import { PasskeyList } from "./PasskeyList.tsx";
 import { Places } from "./Places.tsx";
 import { SessionList } from "./SessionList.tsx";
@@ -16,6 +17,8 @@ export function AccountPage() {
       <SessionList />
       <Places />
       <EmailChoices />
+      <MyData />
+      <DeleteAccount />
     </div>
   );
 }
