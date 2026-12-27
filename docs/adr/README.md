@@ -48,6 +48,7 @@ Each significant technical choice is recorded here as a short ADR, so the reason
 | [0042](0042-ai-for-the-one-who-runs-the-server.md) | AI for the one who runs the server | Proposed (decided by the owner, accepted with its merge) |
 | [0043](0043-the-exit-check-of-p2-and-v0.2.md) | The exit check of P2, and v0.2 | Proposed (decided by the owner, accepted with its merge) |
 | [0044](0044-suspending-a-project.md) | Suspending a project | Proposed (accepted with its merge) |
+| [0045](0045-products-prices-and-the-seller.md) | Products, prices, and who sells them | Proposed (accepted with its merge) |
 
 ## Process
 
