@@ -377,6 +377,40 @@ func TestTriedAgain(t *testing.T) {
 	h.lastLetter("Paid: invoice", "Visa card ending in 4242")
 }
 
+// TestOnlyWhatTheyAgreedTo has a debit fail while somebody keeps another card: the words named
+// one late bill, and that one is taken.
+func TestOnlyWhatTheyAgreedTo(t *testing.T) {
+	h, slow, token := online(t)
+	h.automatic(14)
+	named := h.due(h.anna, 700)
+	_, err := h.start(token, 1190)
+	h.ok("begin to pay", err)
+	debit := h.payment()
+	h.ok("pay with a debit", h.stripe.Pay(debit, badDebit, true))
+	h.finish(token)
+	h.now = h.now.AddDate(0, 0, 20)
+
+	link := h.keepLink(h.anna)
+	text := h.page(link).GetKeepText()
+	if !strings.Contains(text, named.GetInvoice().GetNumber()) || strings.Contains(text, slow.GetInvoice().GetNumber()) {
+		t.Fatalf("they agree to %q", text)
+	}
+	_, err = h.s.StartPaying(h.stranger(), &billingv1.StartPayingRequest{Token: link, Keep: true, KeepText: text})
+	h.ok("begin to keep it", err)
+	h.stripe.Arrive(debit) // the bank does not pay it
+	h.watch()
+	setups := h.stripe.Setups()
+	h.ok("keep it", h.stripe.SetUp(setups[len(setups)-1], goodCard, true))
+	h.finish(link)
+	h.days(3)
+	if owed := h.read(h.anna, named.GetInvoice().GetId()).GetInvoice().GetOwed().GetUnits(); owed != 0 {
+		t.Errorf("of the bill that was named, %d are owed", owed)
+	}
+	if owed := h.read(h.anna, slow.GetInvoice().GetId()).GetInvoice().GetOwed().GetUnits(); owed != 1190 {
+		t.Errorf("the other one was taken, too: %d are owed", owed)
+	}
+}
+
 func TestTriedAgainWithoutLetters(t *testing.T) {
 	h := newHarness(t)
 	_, err := h.connect(stripetest.RealPublic, stripetest.RealKey)

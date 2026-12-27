@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -305,14 +306,18 @@ func (s *Service) takeable(ctx context.Context, q *db.Queries, customer uuid.UUI
 	return out, nil
 }
 
-// takeLate has what is late paid with a way that a customer has just had kept, as they agreed.
-func (s *Service) takeLate(ctx context.Context, customer uuid.UUID) error {
+// takeLate has bills that are late paid with a way that a customer has just had kept. named are
+// those that they agreed to.
+func (s *Service) takeLate(ctx context.Context, customer uuid.UUID, named []uuid.UUID) error {
 	bills, err := s.takeable(ctx, s.store.Queries(), customer)
 	if err != nil {
 		return err
 	}
 	var failed []error
 	for _, b := range bills {
+		if !slices.Contains(named, b.ID) {
+			continue
+		}
 		a, err := s.take(ctx, customer, b.ID, true)
 		if err == nil {
 			err = s.carryOut(ctx, a)

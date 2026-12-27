@@ -315,7 +315,7 @@ func (q *Queries) BankEntryIsPayout(ctx context.Context, arg BankEntryIsPayoutPa
 }
 
 const beginKeepLink = `-- name: BeginKeepLink :exec
-UPDATE keep_links SET setup_id = $1::text, agreed_text = $2, agreed_at = $3::timestamptz, agreed_ip = $4::inet, late_too = $5 WHERE token = $6 AND done_at IS NULL
+UPDATE keep_links SET setup_id = $1::text, agreed_text = $2, agreed_at = $3::timestamptz, agreed_ip = $4::inet, late_bills = $5::uuid[] WHERE token = $6 AND done_at IS NULL
 `
 
 type BeginKeepLinkParams struct {
@@ -323,7 +323,7 @@ type BeginKeepLinkParams struct {
 	AgreedText string
 	Now        time.Time
 	Ip         *netip.Addr
-	LateToo    bool
+	LateBills  []uuid.UUID
 	Token      string
 }
 
@@ -333,7 +333,7 @@ func (q *Queries) BeginKeepLink(ctx context.Context, arg BeginKeepLinkParams) er
 		arg.AgreedText,
 		arg.Now,
 		arg.Ip,
-		arg.LateToo,
+		arg.LateBills,
 		arg.Token,
 	)
 	return err
@@ -741,7 +741,7 @@ func (q *Queries) GetDispute(ctx context.Context, arg GetDisputeParams) (Gateway
 }
 
 const getKeepLink = `-- name: GetKeepLink :one
-SELECT token, service_id, customer_id, created_at, expires_at, created_by, setup_id, agreed_text, agreed_at, agreed_ip, done_at, late_too FROM keep_links WHERE token = $1
+SELECT token, service_id, customer_id, created_at, expires_at, created_by, setup_id, agreed_text, agreed_at, agreed_ip, done_at, late_bills FROM keep_links WHERE token = $1
 `
 
 func (q *Queries) GetKeepLink(ctx context.Context, token string) (KeepLink, error) {
@@ -759,7 +759,7 @@ func (q *Queries) GetKeepLink(ctx context.Context, token string) (KeepLink, erro
 		&i.AgreedAt,
 		&i.AgreedIp,
 		&i.DoneAt,
-		&i.LateToo,
+		&i.LateBills,
 	)
 	return i, err
 }
@@ -1301,7 +1301,7 @@ func (q *Queries) InvoiceOfPayLink(ctx context.Context, token string) (Invoice, 
 }
 
 const keepLinksToLookAt = `-- name: KeepLinksToLookAt :many
-SELECT token, service_id, customer_id, created_at, expires_at, created_by, setup_id, agreed_text, agreed_at, agreed_ip, done_at, late_too FROM keep_links WHERE service_id = $1 AND setup_id IS NOT NULL AND done_at IS NULL AND expires_at > $2::timestamptz AND agreed_at < $3::timestamptz ORDER BY created_at LIMIT 100
+SELECT token, service_id, customer_id, created_at, expires_at, created_by, setup_id, agreed_text, agreed_at, agreed_ip, done_at, late_bills FROM keep_links WHERE service_id = $1 AND setup_id IS NOT NULL AND done_at IS NULL AND expires_at > $2::timestamptz AND agreed_at < $3::timestamptz ORDER BY created_at LIMIT 100
 `
 
 type KeepLinksToLookAtParams struct {
@@ -1332,7 +1332,7 @@ func (q *Queries) KeepLinksToLookAt(ctx context.Context, arg KeepLinksToLookAtPa
 			&i.AgreedAt,
 			&i.AgreedIp,
 			&i.DoneAt,
-			&i.LateToo,
+			&i.LateBills,
 		); err != nil {
 			return nil, err
 		}
@@ -1689,7 +1689,7 @@ func (q *Queries) LockGatewayEntry(ctx context.Context, arg LockGatewayEntryPara
 }
 
 const lockKeepLink = `-- name: LockKeepLink :one
-SELECT token, service_id, customer_id, created_at, expires_at, created_by, setup_id, agreed_text, agreed_at, agreed_ip, done_at, late_too FROM keep_links WHERE token = $1 FOR UPDATE
+SELECT token, service_id, customer_id, created_at, expires_at, created_by, setup_id, agreed_text, agreed_at, agreed_ip, done_at, late_bills FROM keep_links WHERE token = $1 FOR UPDATE
 `
 
 func (q *Queries) LockKeepLink(ctx context.Context, token string) (KeepLink, error) {
@@ -1707,7 +1707,7 @@ func (q *Queries) LockKeepLink(ctx context.Context, token string) (KeepLink, err
 		&i.AgreedAt,
 		&i.AgreedIp,
 		&i.DoneAt,
-		&i.LateToo,
+		&i.LateBills,
 	)
 	return i, err
 }

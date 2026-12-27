@@ -174,7 +174,7 @@ SELECT * FROM keep_links WHERE token = @token;
 SELECT * FROM keep_links WHERE token = @token FOR UPDATE;
 
 -- name: BeginKeepLink :exec
-UPDATE keep_links SET setup_id = @setup_id::text, agreed_text = @agreed_text, agreed_at = @now::timestamptz, agreed_ip = sqlc.narg('ip')::inet, late_too = @late_too WHERE token = @token AND done_at IS NULL;
+UPDATE keep_links SET setup_id = @setup_id::text, agreed_text = @agreed_text, agreed_at = @now::timestamptz, agreed_ip = sqlc.narg('ip')::inet, late_bills = @late_bills::uuid[] WHERE token = @token AND done_at IS NULL;
 
 -- name: FinishKeepLink :exec
 UPDATE keep_links SET done_at = @now::timestamptz WHERE token = @token;

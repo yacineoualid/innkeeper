@@ -668,7 +668,7 @@ type KeepLink struct {
 	AgreedAt   *time.Time
 	AgreedIp   *netip.Addr
 	DoneAt     *time.Time
-	LateToo    bool
+	LateBills  []uuid.UUID
 }
 
 type LateBill struct {

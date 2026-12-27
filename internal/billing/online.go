@@ -126,7 +126,7 @@ func (s *Service) ReadPayPage(ctx context.Context, req *billingv1.ReadPayPageReq
 		return nil, s.fail(ctx, "read what a link is for", err)
 	}
 	if l.keep != nil {
-		out, err := s.keeping(ctx, q, *l.keep)
+		out, _, err := s.keeping(ctx, q, *l.keep)
 		if err != nil {
 			return nil, s.fail(ctx, "read whether a way to pay can be kept", err)
 		}
@@ -570,7 +570,7 @@ func (s *Service) FinishPaying(ctx context.Context, req *billingv1.FinishPayingR
 		if err != nil {
 			return nil, s.fail(ctx, "read whether a way to pay is kept", err)
 		}
-		page, err := s.keeping(ctx, q, k)
+		page, _, err := s.keeping(ctx, q, k)
 		if err != nil {
 			return nil, s.fail(ctx, "read whether a way to pay is kept", err)
 		}

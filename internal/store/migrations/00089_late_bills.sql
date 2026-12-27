@@ -57,11 +57,12 @@ ALTER TABLE gateway_disputes
 UPDATE gateway_disputes SET closed_at = updated_at WHERE state IN ('won', 'lost');
 
 ALTER TABLE keep_links
-    -- They agreed that bills which are late already are taken at once, too.
-    ADD COLUMN late_too boolean NOT NULL DEFAULT false;
+    -- The bills that were late already, and that the words named which they agreed to. These are
+    -- taken at once, too, and no others.
+    ADD COLUMN late_bills uuid[] NOT NULL DEFAULT '{}';
 
 -- +goose Down
-ALTER TABLE keep_links DROP COLUMN late_too;
+ALTER TABLE keep_links DROP COLUMN late_bills;
 ALTER TABLE gateway_disputes DROP COLUMN closed_at;
 DROP INDEX payment_attempts_way;
 ALTER TABLE payment_attempts DROP COLUMN taken_result;
