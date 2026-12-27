@@ -202,7 +202,8 @@ export function BuyerHolder({
   );
 }
 
-function HolderFields({
+/** The fields for a holder, without a heading. */
+export function HolderFields({
   draft: d,
   onChange,
   asks,

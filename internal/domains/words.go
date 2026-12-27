@@ -31,6 +31,8 @@ type words struct {
 	leadSigned, leadSoon             string
 	leadsSubject, leadsText          string
 	staysSubject, staysText          string
+	backSubject, backText            string
+	inProject                        string
 	holderSubject, holderText        string
 	unlockedSubject, unlockedText    string
 	codeSubject, codeText, codeAfter string
@@ -62,6 +64,8 @@ var in = map[string]words{
 		leadSigned:   "Its DNS is signed, and everybody has to forget that first. So it takes about two days, and until then all stays as it is. You get an email once it is done.",
 		leadSoon:     "That takes some minutes, and up to two days until everybody in the world has it.",
 		leadsSubject: "%s leads there now", leadsText: "%s leads to %s now. It can take up to two days until everybody in the world has it.",
+		inProject:   "the project %s",
+		backSubject: "%s stays where it is", backText: "%s goes on leading to %s. What was to change is taken back.",
 		staysSubject: "%s leads where it did", staysText: "%s could not be led elsewhere: %s. It goes on where it led before.",
 		holderSubject: "%s has another holder", holderText: "The holder of %s was changed. It is %s now. If the registrar has to know the email address, it writes there: without an answer, the domain stops working.",
 		unlockedSubject: "%s is not locked any more", unlockedText: "The lock of %s is off. Whoever has its code can move it to another provider.",
@@ -94,6 +98,8 @@ var in = map[string]words{
 		leadSigned:   "Ihre DNS-Einträge sind signiert, und das müssen vorher alle vergessen. Deshalb dauert es etwa zwei Tage, und bis dahin bleibt alles, wie es ist. Sie bekommen eine E-Mail, sobald es so weit ist.",
 		leadSoon:     "Das dauert einige Minuten, und bis zu zwei Tage, bis es alle auf der Welt wissen.",
 		leadsSubject: "%s führt jetzt dorthin", leadsText: "%s führt jetzt hierhin: %s. Es kann bis zu zwei Tage dauern, bis es alle auf der Welt wissen.",
+		inProject:   "zum Projekt %s",
+		backSubject: "%s bleibt, wo sie ist", backText: "%s führt weiter hierhin: %s. Die geplante Änderung ist zurückgenommen.",
 		staysSubject: "%s führt dorthin, wohin sie führte", staysText: "%s konnte nicht woandershin geführt werden: %s. Sie bleibt, wo sie war.",
 		holderSubject: "%s hat einen anderen Inhaber", holderText: "Der Inhaber von %s wurde geändert. Das ist jetzt %s. Wenn der Registrar die E-Mail-Adresse prüfen muss, schreibt er dorthin: Ohne Antwort funktioniert die Domain nicht mehr.",
 		unlockedSubject: "%s ist nicht mehr gesperrt", unlockedText: "Die Sperre von %s ist aufgehoben. Wer den Code der Domain hat, kann sie zu einem anderen Anbieter umziehen.",
@@ -124,7 +130,7 @@ func readyLetter(language string, d db.Domain, panel string) (subject, text stri
 	link := panel + "/panel/products"
 	switch {
 	case d.ProjectID == nil:
-		all = append(all, fmt.Sprintf(w.servers, strings.Join(d.NameServers, ", ")))
+		all, link = append(all, fmt.Sprintf(w.servers, strings.Join(d.NameServers, ", "))), panel+"/panel/domains"
 	case d.LeftOut != "":
 		all = append(all, fmt.Sprintf(w.leftOut, d.LeftOut), w.project)
 	case d.SiteID != nil && d.MoveAt != nil:
@@ -168,6 +174,18 @@ func (w words) asked(name string, at time.Time) string {
 }
 
 func (w words) look(panel string) string { return fmt.Sprintf(w.lookAt, panel+"/panel/domains") }
+
+// place is where a domain leads, in words. name is that of the project, or of the name servers.
+func (w words) place(t target, name string) string {
+	if t.project == nil {
+		return name
+	}
+	return fmt.Sprintf(w.inProject, name)
+}
+
+func (w words) back(name, to string) (string, []string) {
+	return fmt.Sprintf(w.backSubject, name), []string{fmt.Sprintf(w.backText, name, to)}
+}
 
 func (w words) toLead(name, to string, signed bool) (string, []string) {
 	then := w.leadSoon

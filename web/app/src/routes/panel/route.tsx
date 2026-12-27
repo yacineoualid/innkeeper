@@ -7,6 +7,7 @@ import { LookBar } from "../../components/customers/LookBar.tsx";
 import { SignedIn } from "../../components/SignedIn.tsx";
 import { StepUpProvider } from "../../components/StepUp.tsx";
 import { UserMenu } from "../../components/UserMenu.tsx";
+import { useHasDomains } from "../../lib/domains.ts";
 import { panelNav } from "../../lib/nav.ts";
 import { isStaff } from "../../lib/session.ts";
 import { useInstallation } from "../../lib/setup.ts";
@@ -20,6 +21,7 @@ export const Route = createFileRoute("/panel")({ component: PanelLayout });
  */
 function PanelLayout() {
   const installation = useInstallation();
+  const domains = useHasDomains();
   return (
     <SignedIn area="/panel">
       {(me) => (
@@ -27,7 +29,7 @@ function PanelLayout() {
           {me.look && <LookBar look={me.look} />}
           <AreaShell
             area="Customer panel"
-            nav={panelNav(me, installation.data)}
+            nav={panelNav(me, installation.data, domains)}
             account={
               !me.look && (
                 <UserMenu

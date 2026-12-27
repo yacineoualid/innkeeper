@@ -11,6 +11,8 @@
 //	curl -d name=taken.com -d code=secret http://127.0.0.1:12121/made-up/elsewhere  # somebody has it
 //	curl -d days=400 http://127.0.0.1:12121/made-up/pass                             # time goes by
 //	curl -d cents=100 http://127.0.0.1:12121/made-up/balance                         # so much money is left
+//	curl -d name=example.com http://127.0.0.1:12121/made-up/leave                    # it moved to another registrar
+//	curl -d name=example.com http://127.0.0.1:12121/made-up/proven                   # its holder confirmed the address
 //	curl http://127.0.0.1:12121/made-up/domain?name=example.com                      # what is known of it
 package main
 
@@ -62,6 +64,16 @@ func main() {
 		if cents, ok := number(w, r, "cents"); ok {
 			world.Set(func(w *registrartest.World) { w.SetBalance(cents) })
 		}
+	})
+	one.HandleFunc("POST /made-up/leave", func(_ http.ResponseWriter, r *http.Request) {
+		world.Set(func(w *registrartest.World) { w.Leave(r.FormValue("name")) })
+	})
+	one.HandleFunc("POST /made-up/proven", func(_ http.ResponseWriter, r *http.Request) {
+		world.Set(func(w *registrartest.World) {
+			if d := w.Have(r.FormValue("name")); d != nil {
+				d.Proven = time.Now().UTC()
+			}
+		})
 	})
 	one.HandleFunc("GET /made-up/domain", func(w http.ResponseWriter, r *http.Request) {
 		d, ok := world.Copy(r.FormValue("name"))
