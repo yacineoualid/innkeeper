@@ -21,6 +21,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/jobs"
 	"github.com/yacineoualid/innkeeper/internal/mailer"
 	"github.com/yacineoualid/innkeeper/internal/money"
+	"github.com/yacineoualid/innkeeper/internal/sales"
 	"github.com/yacineoualid/innkeeper/internal/sales/form"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
@@ -31,6 +32,8 @@ import (
 type Config struct {
 	// Now is the clock; nil means time.Now.
 	Now func() time.Time
+	// Sales takes from a customer what ended.
+	Sales *sales.Service
 	// Rates asks for the rates of exchange; nil means the European Central Bank itself.
 	Rates *ecb.Client
 	// Emails reports whether there is a relay, and Send sends an email, for a job: its error
@@ -39,6 +42,8 @@ type Config struct {
 	Send   func(ctx context.Context, m mailer.Email) error
 	// Tell has an email sent to those of the staff who do the billing. Nil for none.
 	Tell func(ctx context.Context, tx pgx.Tx, q *db.Queries, subject, text string) (bool, error)
+	// TellCustomer has an email sent to a customer's owners. Nil for none.
+	TellCustomer func(ctx context.Context, tx pgx.Tx, q *db.Queries, customer uuid.UUID, subject, text string) (bool, error)
 	// Publish adds a job to a transaction.
 	Publish func(ctx context.Context, tx pgx.Tx, e jobs.Event) error
 	// PublicURL is the panel's address, for the links in emails.
@@ -65,6 +70,7 @@ var (
 	_ billingv1connect.BankServiceHandler            = (*Service)(nil)
 	_ billingv1connect.BooksServiceHandler           = (*Service)(nil)
 	_ billingv1connect.RenewalServiceHandler         = (*Service)(nil)
+	_ billingv1connect.EndingServiceHandler          = (*Service)(nil)
 	_ billingv1connect.BillingSettingsServiceHandler = (*Service)(nil)
 )
 
@@ -92,6 +98,7 @@ func (s *Service) Register(server *connect.Server) {
 	billingv1connect.RegisterBankServiceHandler(server, s)
 	billingv1connect.RegisterBooksServiceHandler(server, s)
 	billingv1connect.RegisterRenewalServiceHandler(server, s)
+	billingv1connect.RegisterEndingServiceHandler(server, s)
 	billingv1connect.RegisterBillingSettingsServiceHandler(server, s)
 }
 

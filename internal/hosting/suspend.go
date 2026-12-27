@@ -5,7 +5,9 @@ package hosting
 import (
 	"context"
 	"fmt"
+	"net/netip"
 	"strings"
+	"time"
 	"unicode"
 	"unicode/utf8"
 
@@ -85,22 +87,7 @@ func (s *Service) stopOrGoOn(ctx context.Context, project, reason string, silent
 			return nil // it is so already
 		}
 		again := stop && a.SuspendedAt != nil // for another reason
-		action, details := audit.ActionAccountResumed, map[string]string{"name": a.Name}
-		if stop {
-			action, details["reason"] = audit.ActionAccountSuspended, reason
-			a, err = q.SuspendHostingAccount(ctx, db.SuspendHostingAccountParams{ID: id, Now: now, By: &p.UserID, Reason: reason})
-		} else {
-			a, err = q.ResumeHostingAccount(ctx, db.ResumeHostingAccountParams{ID: id, Now: now})
-		}
-		if err != nil {
-			return err
-		}
-		if _, err := audit.Append(ctx, q, now, audit.Event{
-			Action: action, ActorUserID: &p.UserID, ActorIP: &ip, TargetType: "hosting_account", TargetID: id.String(), Details: details,
-		}); err != nil {
-			return err
-		}
-		if err := s.events.Publish(ctx, tx, jobs.Event{Type: EventAccountChanged, Subject: id.String()}); err != nil {
+		if a, err = s.change(ctx, tx, q, id, reason, &p.UserID, &ip, now); err != nil {
 			return err
 		}
 		if silent || a.CustomerID == nil || s.cfg.Tell == nil {
@@ -115,6 +102,39 @@ func (s *Service) stopOrGoOn(ctx context.Context, project, reason string, silent
 	}
 	s.log.InfoContext(ctx, "a project was suspended, or goes on", "account", id, "suspended", stop)
 	return told, nil
+}
+
+// change suspends a project for a reason, or without one lets it go on. The caller holds
+// its lock.
+func (s *Service) change(ctx context.Context, tx pgx.Tx, q *db.Queries, id uuid.UUID, reason string, by *uuid.UUID, ip *netip.Addr, now time.Time) (a db.HostingAccount, err error) {
+	action := audit.ActionAccountResumed
+	details := map[string]string{}
+	if reason != "" {
+		action, details["reason"] = audit.ActionAccountSuspended, reason
+		a, err = q.SuspendHostingAccount(ctx, db.SuspendHostingAccountParams{ID: id, Now: now, By: by, Reason: reason})
+	} else {
+		a, err = q.ResumeHostingAccount(ctx, db.ResumeHostingAccountParams{ID: id, Now: now})
+	}
+	if err != nil {
+		return a, err
+	}
+	details["name"] = a.Name
+	if _, err := audit.Append(ctx, q, now, audit.Event{
+		Action: action, ActorUserID: by, ActorIP: ip, TargetType: "hosting_account", TargetID: id.String(), Details: details,
+	}); err != nil {
+		return a, err
+	}
+	return a, s.events.Publish(ctx, tx, jobs.Event{Type: EventAccountChanged, Subject: id.String()})
+}
+
+// Suspend stops a project in a transaction that has its lock, or without a reason lets it go
+// on. Nobody hears of it from here. By is nil for Innkeeper itself.
+func (s *Service) Suspend(ctx context.Context, tx pgx.Tx, q *db.Queries, a db.HostingAccount, reason string, by *uuid.UUID, now time.Time) error {
+	if (reason != "") == (a.SuspendedAt != nil) {
+		return nil // whoever suspended it before had a reason
+	}
+	_, err := s.change(ctx, tx, q, a.ID, reason, by, nil, now)
+	return err
 }
 
 // suspensionNotice is what a project's owners are written.

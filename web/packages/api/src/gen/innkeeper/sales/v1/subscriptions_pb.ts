@@ -23,7 +23,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file innkeeper/sales/v1/subscriptions.proto.
  */
 export const file_innkeeper_sales_v1_subscriptions: GenFile = /*@__PURE__*/
-  fileDesc("CiZpbm5rZWVwZXIvc2FsZXMvdjEvc3Vic2NyaXB0aW9ucy5wcm90bxISaW5ua2VlcGVyLnNhbGVzLnYxIpEFCgxTdWJzY3JpcHRpb24SCgoCaWQYASABKAkSFAoMcHJvZHVjdF9uYW1lGAIgASgJEhsKE3Byb2R1Y3RfZGVzY3JpcHRpb24YAyABKAkSLQoEa2luZBgEIAEoDjIfLmlubmtlZXBlci5zYWxlcy52MS5Qcm9kdWN0S2luZBIRCglwbGFuX25hbWUYBSABKAkSKAoGZXh0cmFzGAYgAygLMhguaW5ua2VlcGVyLnBsYW4udjEuTGltaXQSKAoFcHJpY2UYByABKAsyGS5pbm5rZWVwZXIuc2FsZXMudjEuUHJpY2USKQoGYWdyZWVkGAggASgLMhkuaW5ua2VlcGVyLnNhbGVzLnYxLk1vbmV5EhcKCWFncmVlZF9ieRgJIAEoCUIEoPQYARIzCglhZ3JlZWRfYXQYCiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgSg9BgBEhIKCnByb2plY3RfaWQYCyABKAkSFAoMcHJvamVjdF9uYW1lGAwgASgJEhcKD3Byb2plY3RfcmVtb3ZlZBgNIAEoCBIuCgpzdGFydGVkX2F0GA4gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIsCghlbmRlZF9hdBgPIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASJAoDdGF4GBAgASgLMhcuaW5ua2VlcGVyLnNhbGVzLnYxLlRheBItCgRwYXlzGBEgASgLMh8uaW5ua2VlcGVyLnNhbGVzLnYxLlRheGVkQW1vdW50Ei0KCWJpbGxlZF90bxgSIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDgoGcmVuZXdzGBMgASgIIjUKGExpc3RTdWJzY3JpcHRpb25zUmVxdWVzdBIZCgtjdXN0b21lcl9pZBgBIAEoCUIEmPQYDSJUChlMaXN0U3Vic2NyaXB0aW9uc1Jlc3BvbnNlEjcKDXN1YnNjcmlwdGlvbnMYASADKAsyIC5pbm5rZWVwZXIuc2FsZXMudjEuU3Vic2NyaXB0aW9uIsIBChhTdGFydFN1YnNjcmlwdGlvblJlcXVlc3QSGQoLY3VzdG9tZXJfaWQYASABKAlCBJj0GA0SGAoKcHJvZHVjdF9pZBgCIAEoCUIEmPQYDBIWCghwcmljZV9pZBgDIAEoCUIEmPQYDBIpCgZhZ3JlZWQYBCABKAsyGS5pbm5rZWVwZXIuc2FsZXMudjEuTW9uZXkSGAoKcHJvamVjdF9pZBgFIAEoCUIEmPQYARIUCgx3aXRob3V0X2JpbGwYBiABKAgiUwoZU3RhcnRTdWJzY3JpcHRpb25SZXNwb25zZRI2CgxzdWJzY3JpcHRpb24YASABKAsyIC5pbm5rZWVwZXIuc2FsZXMudjEuU3Vic2NyaXB0aW9uIl0KEUFncmVlUHJpY2VSZXF1ZXN0Eh0KD3N1YnNjcmlwdGlvbl9pZBgBIAEoCUIEmPQYDBIpCgZhZ3JlZWQYAiABKAsyGS5pbm5rZWVwZXIuc2FsZXMudjEuTW9uZXkiTAoSQWdyZWVQcmljZVJlc3BvbnNlEjYKDHN1YnNjcmlwdGlvbhgBIAEoCzIgLmlubmtlZXBlci5zYWxlcy52MS5TdWJzY3JpcHRpb24iTQoWRW5kU3Vic2NyaXB0aW9uUmVxdWVzdBIdCg9zdWJzY3JpcHRpb25faWQYASABKAlCBJj0GAwSFAoMa2VlcF9wcm9qZWN0GAIgASgIIhkKF0VuZFN1YnNjcmlwdGlvblJlc3BvbnNlMo8EChNTdWJzY3JpcHRpb25TZXJ2aWNlEoUBChFMaXN0U3Vic2NyaXB0aW9ucxIsLmlubmtlZXBlci5zYWxlcy52MS5MaXN0U3Vic2NyaXB0aW9uc1JlcXVlc3QaLS5pbm5rZWVwZXIuc2FsZXMudjEuTGlzdFN1YnNjcmlwdGlvbnNSZXNwb25zZSITkAIB0vMYDGhvc3RpbmcucmVhZBKCAQoRU3RhcnRTdWJzY3JpcHRpb24SLC5pbm5rZWVwZXIuc2FsZXMudjEuU3RhcnRTdWJzY3JpcHRpb25SZXF1ZXN0Gi0uaW5ua2VlcGVyLnNhbGVzLnYxLlN0YXJ0U3Vic2NyaXB0aW9uUmVzcG9uc2UiENLzGAxzYWxlcy5tYW5hZ2USbQoKQWdyZWVQcmljZRIlLmlubmtlZXBlci5zYWxlcy52MS5BZ3JlZVByaWNlUmVxdWVzdBomLmlubmtlZXBlci5zYWxlcy52MS5BZ3JlZVByaWNlUmVzcG9uc2UiENLzGAxzYWxlcy5tYW5hZ2USfAoPRW5kU3Vic2NyaXB0aW9uEiouaW5ua2VlcGVyLnNhbGVzLnYxLkVuZFN1YnNjcmlwdGlvblJlcXVlc3QaKy5pbm5rZWVwZXIuc2FsZXMudjEuRW5kU3Vic2NyaXB0aW9uUmVzcG9uc2UiENLzGAxzYWxlcy5tYW5hZ2VC2wEKFmNvbS5pbm5rZWVwZXIuc2FsZXMudjFCElN1YnNjcmlwdGlvbnNQcm90b1ABWkNnaXRodWIuY29tL3lhY2luZW91YWxpZC9pbm5rZWVwZXIvZ2VuL2dvL2lubmtlZXBlci9zYWxlcy92MTtzYWxlc3YxogIDSVNYqgISSW5ua2VlcGVyLlNhbGVzLlYxygISSW5ua2VlcGVyXFNhbGVzXFYx4gIeSW5ua2VlcGVyXFNhbGVzXFYxXEdQQk1ldGFkYXRh6gIUSW5ua2VlcGVyOjpTYWxlczo6VjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_innkeeper_options_v1_options, file_innkeeper_plan_v1_plan, file_innkeeper_sales_v1_money, file_innkeeper_sales_v1_products, file_innkeeper_sales_v1_taxes]);
+  fileDesc("CiZpbm5rZWVwZXIvc2FsZXMvdjEvc3Vic2NyaXB0aW9ucy5wcm90bxISaW5ua2VlcGVyLnNhbGVzLnYxItEFCgxTdWJzY3JpcHRpb24SCgoCaWQYASABKAkSFAoMcHJvZHVjdF9uYW1lGAIgASgJEhsKE3Byb2R1Y3RfZGVzY3JpcHRpb24YAyABKAkSLQoEa2luZBgEIAEoDjIfLmlubmtlZXBlci5zYWxlcy52MS5Qcm9kdWN0S2luZBIRCglwbGFuX25hbWUYBSABKAkSKAoGZXh0cmFzGAYgAygLMhguaW5ua2VlcGVyLnBsYW4udjEuTGltaXQSKAoFcHJpY2UYByABKAsyGS5pbm5rZWVwZXIuc2FsZXMudjEuUHJpY2USKQoGYWdyZWVkGAggASgLMhkuaW5ua2VlcGVyLnNhbGVzLnYxLk1vbmV5EhcKCWFncmVlZF9ieRgJIAEoCUIEoPQYARIzCglhZ3JlZWRfYXQYCiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQgSg9BgBEhIKCnByb2plY3RfaWQYCyABKAkSFAoMcHJvamVjdF9uYW1lGAwgASgJEhcKD3Byb2plY3RfcmVtb3ZlZBgNIAEoCBIuCgpzdGFydGVkX2F0GA4gASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIsCghlbmRlZF9hdBgPIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASJAoDdGF4GBAgASgLMhcuaW5ua2VlcGVyLnNhbGVzLnYxLlRheBItCgRwYXlzGBEgASgLMh8uaW5ua2VlcGVyLnNhbGVzLnYxLlRheGVkQW1vdW50Ei0KCWJpbGxlZF90bxgSIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDgoGcmVuZXdzGBMgASgIEisKB2VuZHNfb24YFCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhEKCWVuZHNfd2l0aBgVIAEoCSI1ChhMaXN0U3Vic2NyaXB0aW9uc1JlcXVlc3QSGQoLY3VzdG9tZXJfaWQYASABKAlCBJj0GA0iVAoZTGlzdFN1YnNjcmlwdGlvbnNSZXNwb25zZRI3Cg1zdWJzY3JpcHRpb25zGAEgAygLMiAuaW5ua2VlcGVyLnNhbGVzLnYxLlN1YnNjcmlwdGlvbiLCAQoYU3RhcnRTdWJzY3JpcHRpb25SZXF1ZXN0EhkKC2N1c3RvbWVyX2lkGAEgASgJQgSY9BgNEhgKCnByb2R1Y3RfaWQYAiABKAlCBJj0GAwSFgoIcHJpY2VfaWQYAyABKAlCBJj0GAwSKQoGYWdyZWVkGAQgASgLMhkuaW5ua2VlcGVyLnNhbGVzLnYxLk1vbmV5EhgKCnByb2plY3RfaWQYBSABKAlCBJj0GAESFAoMd2l0aG91dF9iaWxsGAYgASgIIlMKGVN0YXJ0U3Vic2NyaXB0aW9uUmVzcG9uc2USNgoMc3Vic2NyaXB0aW9uGAEgASgLMiAuaW5ua2VlcGVyLnNhbGVzLnYxLlN1YnNjcmlwdGlvbiJdChFBZ3JlZVByaWNlUmVxdWVzdBIdCg9zdWJzY3JpcHRpb25faWQYASABKAlCBJj0GAwSKQoGYWdyZWVkGAIgASgLMhkuaW5ua2VlcGVyLnNhbGVzLnYxLk1vbmV5IkwKEkFncmVlUHJpY2VSZXNwb25zZRI2CgxzdWJzY3JpcHRpb24YASABKAsyIC5pbm5rZWVwZXIuc2FsZXMudjEuU3Vic2NyaXB0aW9uMpEDChNTdWJzY3JpcHRpb25TZXJ2aWNlEoUBChFMaXN0U3Vic2NyaXB0aW9ucxIsLmlubmtlZXBlci5zYWxlcy52MS5MaXN0U3Vic2NyaXB0aW9uc1JlcXVlc3QaLS5pbm5rZWVwZXIuc2FsZXMudjEuTGlzdFN1YnNjcmlwdGlvbnNSZXNwb25zZSITkAIB0vMYDGhvc3RpbmcucmVhZBKCAQoRU3RhcnRTdWJzY3JpcHRpb24SLC5pbm5rZWVwZXIuc2FsZXMudjEuU3RhcnRTdWJzY3JpcHRpb25SZXF1ZXN0Gi0uaW5ua2VlcGVyLnNhbGVzLnYxLlN0YXJ0U3Vic2NyaXB0aW9uUmVzcG9uc2UiENLzGAxzYWxlcy5tYW5hZ2USbQoKQWdyZWVQcmljZRIlLmlubmtlZXBlci5zYWxlcy52MS5BZ3JlZVByaWNlUmVxdWVzdBomLmlubmtlZXBlci5zYWxlcy52MS5BZ3JlZVByaWNlUmVzcG9uc2UiENLzGAxzYWxlcy5tYW5hZ2VC2wEKFmNvbS5pbm5rZWVwZXIuc2FsZXMudjFCElN1YnNjcmlwdGlvbnNQcm90b1ABWkNnaXRodWIuY29tL3lhY2luZW91YWxpZC9pbm5rZWVwZXIvZ2VuL2dvL2lubmtlZXBlci9zYWxlcy92MTtzYWxlc3YxogIDSVNYqgISSW5ua2VlcGVyLlNhbGVzLlYxygISSW5ua2VlcGVyXFNhbGVzXFYx4gIeSW5ua2VlcGVyXFNhbGVzXFYxXEdQQk1ldGFkYXRh6gIUSW5ua2VlcGVyOjpTYWxlczo6VjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_innkeeper_options_v1_options, file_innkeeper_plan_v1_plan, file_innkeeper_sales_v1_money, file_innkeeper_sales_v1_products, file_innkeeper_sales_v1_taxes]);
 
 /**
  * Subscription is a product that a customer has.
@@ -150,6 +150,20 @@ export type Subscription = Message<"innkeeper.sales.v1.Subscription"> & {
    * @generated from field: bool renews = 19;
    */
   renews: boolean;
+
+  /**
+   * The last day on which they have it. Unset for one that goes on.
+   *
+   * @generated from field: google.protobuf.Timestamp ends_on = 20;
+   */
+  endsOn?: Timestamp | undefined;
+
+  /**
+   * The hosting with which an extra ends. Empty for one that ends for itself.
+   *
+   * @generated from field: string ends_with = 21;
+   */
+  endsWith: string;
 };
 
 /**
@@ -307,46 +321,8 @@ export const AgreePriceResponseSchema: GenMessage<AgreePriceResponse> = /*@__PUR
   messageDesc(file_innkeeper_sales_v1_subscriptions, 6);
 
 /**
- * @generated from message innkeeper.sales.v1.EndSubscriptionRequest
- */
-export type EndSubscriptionRequest = Message<"innkeeper.sales.v1.EndSubscriptionRequest"> & {
-  /**
-   * @generated from field: string subscription_id = 1;
-   */
-  subscriptionId: string;
-
-  /**
-   * The project in its place stays as it is, with its plan, and belongs to no product
-   * any more. Without this, hosting with a project does not end.
-   *
-   * @generated from field: bool keep_project = 2;
-   */
-  keepProject: boolean;
-};
-
-/**
- * Describes the message innkeeper.sales.v1.EndSubscriptionRequest.
- * Use `create(EndSubscriptionRequestSchema)` to create a new message.
- */
-export const EndSubscriptionRequestSchema: GenMessage<EndSubscriptionRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_sales_v1_subscriptions, 7);
-
-/**
- * @generated from message innkeeper.sales.v1.EndSubscriptionResponse
- */
-export type EndSubscriptionResponse = Message<"innkeeper.sales.v1.EndSubscriptionResponse"> & {
-};
-
-/**
- * Describes the message innkeeper.sales.v1.EndSubscriptionResponse.
- * Use `create(EndSubscriptionResponseSchema)` to create a new message.
- */
-export const EndSubscriptionResponseSchema: GenMessage<EndSubscriptionResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_sales_v1_subscriptions, 8);
-
-/**
  * SubscriptionService is about what customers have: which products, since when and at
- * which price (ADR-0045, decisions 14 to 17). Nobody is billed for them yet.
+ * which price (ADR-0045, decisions 14 to 17).
  *
  * @generated from service innkeeper.sales.v1.SubscriptionService
  */
@@ -384,18 +360,6 @@ export const SubscriptionService: GenService<{
     methodKind: "unary";
     input: typeof AgreePriceRequestSchema;
     output: typeof AgreePriceResponseSchema;
-  },
-  /**
-   * EndSubscription takes a product back. What an extra gave is gone at once, but
-   * nothing that is there is taken away. Hosting with a project in it does not end just
-   * so: say what becomes of the project.
-   *
-   * @generated from rpc innkeeper.sales.v1.SubscriptionService.EndSubscription
-   */
-  endSubscription: {
-    methodKind: "unary";
-    input: typeof EndSubscriptionRequestSchema;
-    output: typeof EndSubscriptionResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_innkeeper_sales_v1_subscriptions, 0);

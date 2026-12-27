@@ -9,6 +9,7 @@ export * from "./gen/innkeeper/audit/v1/audit_pb.ts";
 export * from "./gen/innkeeper/backup/v1/backup_pb.ts";
 export * from "./gen/innkeeper/billing/v1/bank_pb.ts";
 export * from "./gen/innkeeper/billing/v1/books_pb.ts";
+export * from "./gen/innkeeper/billing/v1/endings_pb.ts";
 export * from "./gen/innkeeper/billing/v1/invoices_pb.ts";
 export * from "./gen/innkeeper/billing/v1/payments_pb.ts";
 export * from "./gen/innkeeper/billing/v1/renewals_pb.ts";

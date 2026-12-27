@@ -47,7 +47,7 @@ func Days(from, to time.Time) int64 { return int64(to.Sub(from) / (24 * time.Hou
 func (p Period) First(from, renews time.Time, anchor int) (end time.Time, full int64) {
 	end = renews
 	for {
-		before := p.before(end, anchor)
+		before := p.Before(end, anchor)
 		if !before.After(from) {
 			return end, Days(before, end)
 		}
@@ -55,8 +55,8 @@ func (p Period) First(from, renews time.Time, anchor int) (end time.Time, full i
 	}
 }
 
-// before is the first day of the period that ends where another one begins.
-func (p Period) before(first time.Time, anchor int) time.Time {
+// Before is the first day of the period that ends where another one begins.
+func (p Period) Before(first time.Time, anchor int) time.Time {
 	y, m, _ := first.Date()
 	month := date(y, m-time.Month(p.Months()), 1)
 	last := month.AddDate(0, 1, -1).Day()

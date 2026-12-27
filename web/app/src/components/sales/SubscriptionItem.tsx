@@ -58,7 +58,13 @@ export function SubscriptionItem({
         ) : (
           hosting && !s.endedAt && <p className="text-fg-muted">No project is in it yet.</p>
         )}
-        {s.billedTo && !s.endedAt && (
+        {s.endsOn && !s.endedAt && (
+          <p className="font-medium">
+            Ends on {formatDate(s.endsOn)}
+            {s.endsWith && ", with the hosting of its project"}
+          </p>
+        )}
+        {s.billedTo && !s.endedAt && !s.endsOn && (
           <p>
             Billed until {formatDate(s.billedTo)}
             {s.renews && <span className="text-fg-muted"> · it renews by itself</span>}

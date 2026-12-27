@@ -521,9 +521,10 @@ func newServices(ctx context.Context, o options, st *store.Store, keyring *secre
 	var billingSvc *billing.Service
 	salesSvc := sales.New(st, sales.Config{
 		Access: accessSvc, ProjectChanged: hostingSvc.ProjectChanged, Tell: noticeSvc.Tell, PublicURL: o.publicURL, Publish: runner.Publish, VIES: &vies.Client{URL: o.viesURL},
-		Renew: func() { billingSvc.Wake() },
+		Renew: func() { billingSvc.Wake() }, Suspend: hostingSvc.Suspend,
 	}, log)
 	billingSvc = billing.New(st, billing.Config{
+		Sales: salesSvc, TellCustomer: noticeSvc.Tell,
 		Rates: &ecb.Client{URL: o.ecbURL}, Emails: noticeSvc.Emails, Send: noticeSvc.Deliver, Publish: runner.Publish, PublicURL: o.publicURL,
 		Tell: func(ctx context.Context, tx pgx.Tx, q *db.Queries, subject, text string) (bool, error) {
 			return noticeSvc.Send(ctx, tx, q, nil, notices.Billing, subject, text)

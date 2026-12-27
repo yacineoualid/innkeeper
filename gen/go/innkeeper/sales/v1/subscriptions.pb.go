@@ -61,7 +61,11 @@ type Subscription struct {
 	// paid once, and for those who may not see the price.
 	BilledTo *timestamppb.Timestamp `protobuf:"bytes,18,opt,name=billed_to,json=billedTo,proto3" json:"billed_to,omitempty"`
 	// The next bill for it comes by itself, for a period that begins on the day after.
-	Renews        bool `protobuf:"varint,19,opt,name=renews,proto3" json:"renews,omitempty"`
+	Renews bool `protobuf:"varint,19,opt,name=renews,proto3" json:"renews,omitempty"`
+	// The last day on which they have it. Unset for one that goes on.
+	EndsOn *timestamppb.Timestamp `protobuf:"bytes,20,opt,name=ends_on,json=endsOn,proto3" json:"ends_on,omitempty"`
+	// The hosting with which an extra ends. Empty for one that ends for itself.
+	EndsWith      string `protobuf:"bytes,21,opt,name=ends_with,json=endsWith,proto3" json:"ends_with,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -227,6 +231,20 @@ func (x *Subscription) GetRenews() bool {
 		return x.Renews
 	}
 	return false
+}
+
+func (x *Subscription) GetEndsOn() *timestamppb.Timestamp {
+	if x != nil {
+		return x.EndsOn
+	}
+	return nil
+}
+
+func (x *Subscription) GetEndsWith() string {
+	if x != nil {
+		return x.EndsWith
+	}
+	return ""
 }
 
 type ListSubscriptionsRequest struct {
@@ -550,101 +568,11 @@ func (x *AgreePriceResponse) GetSubscription() *Subscription {
 	return nil
 }
 
-type EndSubscriptionRequest struct {
-	state          protoimpl.MessageState `protogen:"open.v1"`
-	SubscriptionId string                 `protobuf:"bytes,1,opt,name=subscription_id,json=subscriptionId,proto3" json:"subscription_id,omitempty"`
-	// The project in its place stays as it is, with its plan, and belongs to no product
-	// any more. Without this, hosting with a project does not end.
-	KeepProject   bool `protobuf:"varint,2,opt,name=keep_project,json=keepProject,proto3" json:"keep_project,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *EndSubscriptionRequest) Reset() {
-	*x = EndSubscriptionRequest{}
-	mi := &file_innkeeper_sales_v1_subscriptions_proto_msgTypes[7]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *EndSubscriptionRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*EndSubscriptionRequest) ProtoMessage() {}
-
-func (x *EndSubscriptionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_sales_v1_subscriptions_proto_msgTypes[7]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use EndSubscriptionRequest.ProtoReflect.Descriptor instead.
-func (*EndSubscriptionRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_sales_v1_subscriptions_proto_rawDescGZIP(), []int{7}
-}
-
-func (x *EndSubscriptionRequest) GetSubscriptionId() string {
-	if x != nil {
-		return x.SubscriptionId
-	}
-	return ""
-}
-
-func (x *EndSubscriptionRequest) GetKeepProject() bool {
-	if x != nil {
-		return x.KeepProject
-	}
-	return false
-}
-
-type EndSubscriptionResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *EndSubscriptionResponse) Reset() {
-	*x = EndSubscriptionResponse{}
-	mi := &file_innkeeper_sales_v1_subscriptions_proto_msgTypes[8]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *EndSubscriptionResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*EndSubscriptionResponse) ProtoMessage() {}
-
-func (x *EndSubscriptionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_sales_v1_subscriptions_proto_msgTypes[8]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use EndSubscriptionResponse.ProtoReflect.Descriptor instead.
-func (*EndSubscriptionResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_sales_v1_subscriptions_proto_rawDescGZIP(), []int{8}
-}
-
 var File_innkeeper_sales_v1_subscriptions_proto protoreflect.FileDescriptor
 
 const file_innkeeper_sales_v1_subscriptions_proto_rawDesc = "" +
 	"\n" +
-	"&innkeeper/sales/v1/subscriptions.proto\x12\x12innkeeper.sales.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"innkeeper/options/v1/options.proto\x1a\x1cinnkeeper/plan/v1/plan.proto\x1a\x1einnkeeper/sales/v1/money.proto\x1a!innkeeper/sales/v1/products.proto\x1a\x1einnkeeper/sales/v1/taxes.proto\"\xca\x06\n" +
+	"&innkeeper/sales/v1/subscriptions.proto\x12\x12innkeeper.sales.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"innkeeper/options/v1/options.proto\x1a\x1cinnkeeper/plan/v1/plan.proto\x1a\x1einnkeeper/sales/v1/money.proto\x1a!innkeeper/sales/v1/products.proto\x1a\x1einnkeeper/sales/v1/taxes.proto\"\x9c\a\n" +
 	"\fSubscription\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12!\n" +
 	"\fproduct_name\x18\x02 \x01(\tR\vproductName\x12/\n" +
@@ -667,7 +595,9 @@ const file_innkeeper_sales_v1_subscriptions_proto_rawDesc = "" +
 	"\x03tax\x18\x10 \x01(\v2\x17.innkeeper.sales.v1.TaxR\x03tax\x123\n" +
 	"\x04pays\x18\x11 \x01(\v2\x1f.innkeeper.sales.v1.TaxedAmountR\x04pays\x127\n" +
 	"\tbilled_to\x18\x12 \x01(\v2\x1a.google.protobuf.TimestampR\bbilledTo\x12\x16\n" +
-	"\x06renews\x18\x13 \x01(\bR\x06renews\"A\n" +
+	"\x06renews\x18\x13 \x01(\bR\x06renews\x123\n" +
+	"\aends_on\x18\x14 \x01(\v2\x1a.google.protobuf.TimestampR\x06endsOn\x12\x1b\n" +
+	"\tends_with\x18\x15 \x01(\tR\bendsWith\"A\n" +
 	"\x18ListSubscriptionsRequest\x12%\n" +
 	"\vcustomer_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\rR\n" +
 	"customerId\"c\n" +
@@ -689,17 +619,12 @@ const file_innkeeper_sales_v1_subscriptions_proto_rawDesc = "" +
 	"\x0fsubscription_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\fR\x0esubscriptionId\x121\n" +
 	"\x06agreed\x18\x02 \x01(\v2\x19.innkeeper.sales.v1.MoneyR\x06agreed\"Z\n" +
 	"\x12AgreePriceResponse\x12D\n" +
-	"\fsubscription\x18\x01 \x01(\v2 .innkeeper.sales.v1.SubscriptionR\fsubscription\"j\n" +
-	"\x16EndSubscriptionRequest\x12-\n" +
-	"\x0fsubscription_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\fR\x0esubscriptionId\x12!\n" +
-	"\fkeep_project\x18\x02 \x01(\bR\vkeepProject\"\x19\n" +
-	"\x17EndSubscriptionResponse2\x8f\x04\n" +
+	"\fsubscription\x18\x01 \x01(\v2 .innkeeper.sales.v1.SubscriptionR\fsubscription2\x91\x03\n" +
 	"\x13SubscriptionService\x12\x85\x01\n" +
 	"\x11ListSubscriptions\x12,.innkeeper.sales.v1.ListSubscriptionsRequest\x1a-.innkeeper.sales.v1.ListSubscriptionsResponse\"\x13\xd2\xf3\x18\fhosting.read\x90\x02\x01\x12\x82\x01\n" +
 	"\x11StartSubscription\x12,.innkeeper.sales.v1.StartSubscriptionRequest\x1a-.innkeeper.sales.v1.StartSubscriptionResponse\"\x10\xd2\xf3\x18\fsales.manage\x12m\n" +
 	"\n" +
-	"AgreePrice\x12%.innkeeper.sales.v1.AgreePriceRequest\x1a&.innkeeper.sales.v1.AgreePriceResponse\"\x10\xd2\xf3\x18\fsales.manage\x12|\n" +
-	"\x0fEndSubscription\x12*.innkeeper.sales.v1.EndSubscriptionRequest\x1a+.innkeeper.sales.v1.EndSubscriptionResponse\"\x10\xd2\xf3\x18\fsales.manageB\xdb\x01\n" +
+	"AgreePrice\x12%.innkeeper.sales.v1.AgreePriceRequest\x1a&.innkeeper.sales.v1.AgreePriceResponse\"\x10\xd2\xf3\x18\fsales.manageB\xdb\x01\n" +
 	"\x16com.innkeeper.sales.v1B\x12SubscriptionsProtoP\x01ZCgithub.com/yacineoualid/innkeeper/gen/go/innkeeper/sales/v1;salesv1\xa2\x02\x03ISX\xaa\x02\x12Innkeeper.Sales.V1\xca\x02\x12Innkeeper\\Sales\\V1\xe2\x02\x1eInnkeeper\\Sales\\V1\\GPBMetadata\xea\x02\x14Innkeeper::Sales::V1b\x06proto3"
 
 var (
@@ -714,7 +639,7 @@ func file_innkeeper_sales_v1_subscriptions_proto_rawDescGZIP() []byte {
 	return file_innkeeper_sales_v1_subscriptions_proto_rawDescData
 }
 
-var file_innkeeper_sales_v1_subscriptions_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
+var file_innkeeper_sales_v1_subscriptions_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
 var file_innkeeper_sales_v1_subscriptions_proto_goTypes = []any{
 	(*Subscription)(nil),              // 0: innkeeper.sales.v1.Subscription
 	(*ListSubscriptionsRequest)(nil),  // 1: innkeeper.sales.v1.ListSubscriptionsRequest
@@ -723,45 +648,42 @@ var file_innkeeper_sales_v1_subscriptions_proto_goTypes = []any{
 	(*StartSubscriptionResponse)(nil), // 4: innkeeper.sales.v1.StartSubscriptionResponse
 	(*AgreePriceRequest)(nil),         // 5: innkeeper.sales.v1.AgreePriceRequest
 	(*AgreePriceResponse)(nil),        // 6: innkeeper.sales.v1.AgreePriceResponse
-	(*EndSubscriptionRequest)(nil),    // 7: innkeeper.sales.v1.EndSubscriptionRequest
-	(*EndSubscriptionResponse)(nil),   // 8: innkeeper.sales.v1.EndSubscriptionResponse
-	(ProductKind)(0),                  // 9: innkeeper.sales.v1.ProductKind
-	(*v1.Limit)(nil),                  // 10: innkeeper.plan.v1.Limit
-	(*Price)(nil),                     // 11: innkeeper.sales.v1.Price
-	(*Money)(nil),                     // 12: innkeeper.sales.v1.Money
-	(*timestamppb.Timestamp)(nil),     // 13: google.protobuf.Timestamp
-	(*Tax)(nil),                       // 14: innkeeper.sales.v1.Tax
-	(*TaxedAmount)(nil),               // 15: innkeeper.sales.v1.TaxedAmount
+	(ProductKind)(0),                  // 7: innkeeper.sales.v1.ProductKind
+	(*v1.Limit)(nil),                  // 8: innkeeper.plan.v1.Limit
+	(*Price)(nil),                     // 9: innkeeper.sales.v1.Price
+	(*Money)(nil),                     // 10: innkeeper.sales.v1.Money
+	(*timestamppb.Timestamp)(nil),     // 11: google.protobuf.Timestamp
+	(*Tax)(nil),                       // 12: innkeeper.sales.v1.Tax
+	(*TaxedAmount)(nil),               // 13: innkeeper.sales.v1.TaxedAmount
 }
 var file_innkeeper_sales_v1_subscriptions_proto_depIdxs = []int32{
-	9,  // 0: innkeeper.sales.v1.Subscription.kind:type_name -> innkeeper.sales.v1.ProductKind
-	10, // 1: innkeeper.sales.v1.Subscription.extras:type_name -> innkeeper.plan.v1.Limit
-	11, // 2: innkeeper.sales.v1.Subscription.price:type_name -> innkeeper.sales.v1.Price
-	12, // 3: innkeeper.sales.v1.Subscription.agreed:type_name -> innkeeper.sales.v1.Money
-	13, // 4: innkeeper.sales.v1.Subscription.agreed_at:type_name -> google.protobuf.Timestamp
-	13, // 5: innkeeper.sales.v1.Subscription.started_at:type_name -> google.protobuf.Timestamp
-	13, // 6: innkeeper.sales.v1.Subscription.ended_at:type_name -> google.protobuf.Timestamp
-	14, // 7: innkeeper.sales.v1.Subscription.tax:type_name -> innkeeper.sales.v1.Tax
-	15, // 8: innkeeper.sales.v1.Subscription.pays:type_name -> innkeeper.sales.v1.TaxedAmount
-	13, // 9: innkeeper.sales.v1.Subscription.billed_to:type_name -> google.protobuf.Timestamp
-	0,  // 10: innkeeper.sales.v1.ListSubscriptionsResponse.subscriptions:type_name -> innkeeper.sales.v1.Subscription
-	12, // 11: innkeeper.sales.v1.StartSubscriptionRequest.agreed:type_name -> innkeeper.sales.v1.Money
-	0,  // 12: innkeeper.sales.v1.StartSubscriptionResponse.subscription:type_name -> innkeeper.sales.v1.Subscription
-	12, // 13: innkeeper.sales.v1.AgreePriceRequest.agreed:type_name -> innkeeper.sales.v1.Money
-	0,  // 14: innkeeper.sales.v1.AgreePriceResponse.subscription:type_name -> innkeeper.sales.v1.Subscription
-	1,  // 15: innkeeper.sales.v1.SubscriptionService.ListSubscriptions:input_type -> innkeeper.sales.v1.ListSubscriptionsRequest
-	3,  // 16: innkeeper.sales.v1.SubscriptionService.StartSubscription:input_type -> innkeeper.sales.v1.StartSubscriptionRequest
-	5,  // 17: innkeeper.sales.v1.SubscriptionService.AgreePrice:input_type -> innkeeper.sales.v1.AgreePriceRequest
-	7,  // 18: innkeeper.sales.v1.SubscriptionService.EndSubscription:input_type -> innkeeper.sales.v1.EndSubscriptionRequest
+	7,  // 0: innkeeper.sales.v1.Subscription.kind:type_name -> innkeeper.sales.v1.ProductKind
+	8,  // 1: innkeeper.sales.v1.Subscription.extras:type_name -> innkeeper.plan.v1.Limit
+	9,  // 2: innkeeper.sales.v1.Subscription.price:type_name -> innkeeper.sales.v1.Price
+	10, // 3: innkeeper.sales.v1.Subscription.agreed:type_name -> innkeeper.sales.v1.Money
+	11, // 4: innkeeper.sales.v1.Subscription.agreed_at:type_name -> google.protobuf.Timestamp
+	11, // 5: innkeeper.sales.v1.Subscription.started_at:type_name -> google.protobuf.Timestamp
+	11, // 6: innkeeper.sales.v1.Subscription.ended_at:type_name -> google.protobuf.Timestamp
+	12, // 7: innkeeper.sales.v1.Subscription.tax:type_name -> innkeeper.sales.v1.Tax
+	13, // 8: innkeeper.sales.v1.Subscription.pays:type_name -> innkeeper.sales.v1.TaxedAmount
+	11, // 9: innkeeper.sales.v1.Subscription.billed_to:type_name -> google.protobuf.Timestamp
+	11, // 10: innkeeper.sales.v1.Subscription.ends_on:type_name -> google.protobuf.Timestamp
+	0,  // 11: innkeeper.sales.v1.ListSubscriptionsResponse.subscriptions:type_name -> innkeeper.sales.v1.Subscription
+	10, // 12: innkeeper.sales.v1.StartSubscriptionRequest.agreed:type_name -> innkeeper.sales.v1.Money
+	0,  // 13: innkeeper.sales.v1.StartSubscriptionResponse.subscription:type_name -> innkeeper.sales.v1.Subscription
+	10, // 14: innkeeper.sales.v1.AgreePriceRequest.agreed:type_name -> innkeeper.sales.v1.Money
+	0,  // 15: innkeeper.sales.v1.AgreePriceResponse.subscription:type_name -> innkeeper.sales.v1.Subscription
+	1,  // 16: innkeeper.sales.v1.SubscriptionService.ListSubscriptions:input_type -> innkeeper.sales.v1.ListSubscriptionsRequest
+	3,  // 17: innkeeper.sales.v1.SubscriptionService.StartSubscription:input_type -> innkeeper.sales.v1.StartSubscriptionRequest
+	5,  // 18: innkeeper.sales.v1.SubscriptionService.AgreePrice:input_type -> innkeeper.sales.v1.AgreePriceRequest
 	2,  // 19: innkeeper.sales.v1.SubscriptionService.ListSubscriptions:output_type -> innkeeper.sales.v1.ListSubscriptionsResponse
 	4,  // 20: innkeeper.sales.v1.SubscriptionService.StartSubscription:output_type -> innkeeper.sales.v1.StartSubscriptionResponse
 	6,  // 21: innkeeper.sales.v1.SubscriptionService.AgreePrice:output_type -> innkeeper.sales.v1.AgreePriceResponse
-	8,  // 22: innkeeper.sales.v1.SubscriptionService.EndSubscription:output_type -> innkeeper.sales.v1.EndSubscriptionResponse
-	19, // [19:23] is the sub-list for method output_type
-	15, // [15:19] is the sub-list for method input_type
-	15, // [15:15] is the sub-list for extension type_name
-	15, // [15:15] is the sub-list for extension extendee
-	0,  // [0:15] is the sub-list for field type_name
+	19, // [19:22] is the sub-list for method output_type
+	16, // [16:19] is the sub-list for method input_type
+	16, // [16:16] is the sub-list for extension type_name
+	16, // [16:16] is the sub-list for extension extendee
+	0,  // [0:16] is the sub-list for field type_name
 }
 
 func init() { file_innkeeper_sales_v1_subscriptions_proto_init() }
@@ -778,7 +700,7 @@ func file_innkeeper_sales_v1_subscriptions_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_innkeeper_sales_v1_subscriptions_proto_rawDesc), len(file_innkeeper_sales_v1_subscriptions_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   9,
+			NumMessages:   7,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

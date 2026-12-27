@@ -11,12 +11,14 @@ import (
 
 	"connectrpc.com/connect/v2"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"google.golang.org/protobuf/proto"
 
 	planv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/plan/v1"
 	salesv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/sales/v1"
 	"github.com/yacineoualid/innkeeper/internal/auth"
 	"github.com/yacineoualid/innkeeper/internal/plans"
+	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
 
 // shop has a customer with a project, and products to give them.
@@ -30,6 +32,56 @@ const (
 	gib  = 1 << 30
 	disk = planv1.LimitKind_LIMIT_KIND_DISK_SPACE
 )
+
+// end takes something from the customer, as internal/billing does.
+func (h *shop) end(id string, keepProject bool) (details map[string]string) {
+	h.t.Helper()
+	err := h.st.TxPgx(h.ctx, func(tx pgx.Tx, q *db.Queries) error {
+		sub, err := q.LockSubscription(h.ctx, uuid.MustParse(id))
+		if err != nil {
+			return err
+		}
+		org, err := q.LockCustomer(h.ctx, sub.CustomerID)
+		if err != nil {
+			return err
+		}
+		details, err = h.s.End(h.ctx, tx, q, sub, org, End{KeepProject: keepProject, Reason: "It ended.", Now: h.now})
+		return err
+	})
+	h.ok("end something", err)
+	return details
+}
+
+// TestEndedHostingStopsItsProject: the project is suspended, belongs to no product, and goes
+// on with the next one.
+func TestEndedHostingStopsItsProject(t *testing.T) {
+	h := newShop(t)
+	give := func() *salesv1.Subscription {
+		t.Helper()
+		res, err := h.s.StartSubscription(h.ctx, &salesv1.StartSubscriptionRequest{CustomerId: h.customer.String(), ProductId: h.hosting.GetId(), PriceId: h.hosting.GetPrices()[0].GetId(), ProjectId: h.project.String()})
+		h.ok("give hosting", err)
+		return res.GetSubscription()
+	}
+	sub := give()
+	if d := h.end(sub.GetId(), false); d["suspended_project"] != "bakery" {
+		t.Errorf("the audit log is to have %v", d)
+	}
+	a, err := h.st.Queries().GetHostingAccount(h.ctx, h.project)
+	h.ok("read the project", err)
+	if a.SubscriptionID != nil || a.EndedWith == nil || a.EndedWith.String() != sub.GetId() || len(h.stopped) != 1 || h.stopped[0] != "bakery: It ended." {
+		t.Errorf("the project is %+v, and %q were stopped", a, h.stopped)
+	}
+	if have := h.list(h.ctx); have[0].GetProjectName() != "bakery" || have[0].GetEndedAt() == nil {
+		t.Errorf("they had %v", have[0])
+	}
+	h.exec(`UPDATE hosting_accounts SET suspended_at = now(), suspended_for = 'It ended.' WHERE id = $1`, h.project)
+	give()
+	a, err = h.st.Queries().GetHostingAccount(h.ctx, h.project)
+	h.ok("read the project", err)
+	if a.EndedWith != nil || a.SubscriptionID == nil || len(h.stopped) != 2 || h.stopped[1] != "bakery: " {
+		t.Errorf("with a new product it is %+v, and %q", a, h.stopped)
+	}
+}
 
 func newShop(t *testing.T) *shop {
 	t.Helper()
@@ -164,27 +216,19 @@ func TestWhatACustomerHas(t *testing.T) {
 	}
 
 	// One extra ends, and gives nothing any more.
-	_, err = h.s.EndSubscription(h.ctx, &salesv1.EndSubscriptionRequest{SubscriptionId: first.GetId()})
-	h.ok("end an extra", err)
+	h.end(first.GetId(), false)
 	if got := h.room(); got != "20 GiB, told 20" {
 		t.Errorf("with one extra: %s", got)
 	}
-	_, err = h.s.EndSubscription(h.ctx, &salesv1.EndSubscriptionRequest{SubscriptionId: first.GetId()})
-	h.code("end it twice", err, connect.CodeNotFound, "or it ended")
 
-	// Hosting does not end just so while its project is there.
-	end := &salesv1.EndSubscriptionRequest{SubscriptionId: sub.GetId()}
-	_, err = h.s.EndSubscription(h.ctx, end)
-	h.code("end hosting with a project", err, connect.CodeFailedPrecondition, "bakery is in its place")
-	end.KeepProject = true
-	_, err = h.s.EndSubscription(h.ctx, end)
-	h.ok("end it, and keep the project", err)
+	// Hosting ends, and its project stays as it is.
+	d := h.end(sub.GetId(), true)
 	a, err := h.st.Queries().GetHostingAccount(h.ctx, h.project)
 	h.ok("read the project", err)
-	if a.SubscriptionID != nil || a.PlanID == nil || *a.PlanID != h.plan || a.RemovedAt != nil {
+	if a.SubscriptionID != nil || a.EndedWith != nil || a.PlanID == nil || *a.PlanID != h.plan || a.RemovedAt != nil || len(h.stopped) != 0 {
 		t.Errorf("the project is %+v", a)
 	}
-	if d := h.audited("sales.subscription_ended"); d["kept_project"] != "bakery" || d["product"] != "Small hosting" {
+	if d["kept_project"] != "bakery" || d["product"] != "Small hosting" {
 		t.Errorf("the audit log has %v", d)
 	}
 	var have []string

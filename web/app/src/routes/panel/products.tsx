@@ -19,7 +19,7 @@ function ProductsPage() {
       <div className="flex flex-col gap-1">
         <h1 className="text-2xl font-semibold">What you have</h1>
         <p className="text-fg-muted">
-          Your products, and what they cost. To change or end one, ask your host.
+          Your products, and what they cost. To change one, ask your host.
         </p>
       </div>
       {me && customers.length === 0 && (
@@ -30,6 +30,7 @@ function ProductsPage() {
           <OwnProducts
             customerId={c.customerId}
             title={customers.length === 1 ? "Products" : c.name}
+            canManage={c.permissions.includes(Permission.BillingManage)}
           />
           <BuyerCard
             customerId={c.customerId}

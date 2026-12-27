@@ -38,6 +38,8 @@ type harness struct {
 	changed []uuid.UUID
 	// told are the emails to customers' owners, as "customer: subject: text".
 	told []string
+	// stopped are projects that were suspended, or go on, with the reason.
+	stopped []string
 }
 
 func newHarness(t *testing.T) *harness {
@@ -47,6 +49,10 @@ func newHarness(t *testing.T) *harness {
 		Now: func() time.Time { return h.now }, Access: access.New(h.st, nil),
 		ProjectChanged: func(_ context.Context, _ pgx.Tx, project uuid.UUID) error {
 			h.changed = append(h.changed, project)
+			return nil
+		},
+		Suspend: func(_ context.Context, _ pgx.Tx, _ *db.Queries, a db.HostingAccount, reason string, _ *uuid.UUID, _ time.Time) error {
+			h.stopped = append(h.stopped, a.Name+": "+reason)
 			return nil
 		},
 		PublicURL: "https://panel.example.com",

@@ -1,0 +1,45 @@
+-- SPDX-License-Identifier: AGPL-3.0-only
+-- What customers have ends (ADR-0048).
+
+-- name: SaveLeaveEarly :exec
+INSERT INTO billing_settings (seller_id, due_days, footer, leave_early, updated_at) VALUES (@seller_id, @due_days, '', @leave_early, @now)
+ON CONFLICT (seller_id) DO UPDATE SET leave_early = @leave_early, updated_at = @now;
+
+-- name: PlanEnding :exec
+UPDATE subscriptions SET ends_on = @ends_on::date, ending_at = @now::timestamptz, ending_by = @by, ending_how = @how::text, ends_with = @ends_with, keep_project = @keep_project, keep_money = @keep_money
+WHERE id = @id AND ended_at IS NULL;
+
+-- name: TakeBackEnding :exec
+-- Also of the extras that were to end with it.
+UPDATE subscriptions SET ends_on = NULL, ending_at = NULL, ending_by = NULL, ending_how = NULL, ends_with = NULL, keep_project = false, keep_money = false
+WHERE (id = @id OR ends_with = @id) AND ended_at IS NULL;
+
+-- name: CustomersToEnd :many
+SELECT customer_id FROM subscriptions WHERE ended_at IS NULL AND ends_on < @today::date GROUP BY customer_id ORDER BY min(ends_on), customer_id;
+
+-- name: ListEndings :many
+-- What ends, the next one first.
+SELECT sqlc.embed(s), p.name AS product_name, o.name AS customer_name, coalesce(a.name, '')::text AS project_name, coalesce(u.name, '')::text AS by_name
+FROM subscriptions s
+JOIN products p ON p.id = s.product_id
+JOIN organizations o ON o.id = s.customer_id
+LEFT JOIN hosting_accounts a ON (a.id = s.account_id OR a.subscription_id = s.id) AND a.removed_at IS NULL
+LEFT JOIN users u ON u.id = s.ending_by
+WHERE s.ended_at IS NULL AND s.ends_on IS NOT NULL
+ORDER BY s.ends_on, o.name, s.id LIMIT 200;
+
+-- name: BillsBeyond :many
+-- The bills for a time after a day, for one of these subscriptions.
+SELECT * FROM invoices i WHERE i.customer_id = @customer_id::uuid AND i.kind = 'invoice' AND i.number IS NOT NULL
+    AND EXISTS (SELECT 1 FROM invoice_lines l WHERE l.invoice_id = i.id AND l.subscription_id = ANY (@subscription_ids::uuid[]) AND l.period_to > @day::date)
+ORDER BY i.issued_at, i.id;
+
+-- name: SetEndedWith :exec
+UPDATE hosting_accounts SET subscription_id = NULL, ended_with = sqlc.narg('ended_with'), updated_at = @now WHERE id = @id;
+
+-- name: MoneyToSendBack :many
+-- Customers who have nothing any more, and money with the host.
+SELECT o.id, o.name, e.currency, (-sum(e.amount))::bigint AS credit
+FROM ledger_entries e JOIN organizations o ON o.id = e.customer_id
+WHERE e.account = 'credit' AND NOT EXISTS (SELECT 1 FROM subscriptions s WHERE s.customer_id = o.id AND s.ended_at IS NULL)
+GROUP BY o.id, o.name, e.currency HAVING sum(e.amount) < 0 ORDER BY o.name, o.id, e.currency;

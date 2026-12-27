@@ -84,7 +84,7 @@ func (q *Queries) BillsAutomatically(ctx context.Context) (bool, error) {
 
 const customersToBill = `-- name: CustomersToBill :many
 SELECT s.customer_id FROM subscriptions s
-WHERE s.ended_at IS NULL AND s.billed_to IS NOT NULL AND (s.fresh OR s.billed_to < $1::date)
+WHERE s.ended_at IS NULL AND s.billed_to IS NOT NULL AND (s.fresh OR s.billed_to < $1::date) AND (s.ends_on IS NULL OR s.billed_to < s.ends_on)
     AND EXISTS (SELECT 1 FROM product_prices c WHERE c.id = s.price_id AND (c.period <> 'once' OR s.fresh))
 GROUP BY s.customer_id ORDER BY min(s.billed_to), s.customer_id
 `
@@ -169,7 +169,7 @@ func (q *Queries) ListBillingProblems(ctx context.Context) ([]ListBillingProblem
 }
 
 const livingSubscriptions = `-- name: LivingSubscriptions :many
-SELECT s.id, s.customer_id, s.product_id, s.price_id, s.agreed_amount, s.agreed_by, s.agreed_at, s.account_id, s.started_at, s.started_by, s.ended_at, s.ended_by, s.billed_to, s.anchor, s.fresh, p.name AS product_name, p.kind, p.by_hand, c.id, c.product_id, c.currency, c.period, c.amount, c.setup, c.tax_included, c.created_at, c.ended_at, o.name AS customer_name,
+SELECT s.id, s.customer_id, s.product_id, s.price_id, s.agreed_amount, s.agreed_by, s.agreed_at, s.account_id, s.started_at, s.started_by, s.ended_at, s.ended_by, s.billed_to, s.anchor, s.fresh, s.ends_on, s.ending_at, s.ending_by, s.ending_how, s.ends_with, s.keep_project, s.keep_money, p.name AS product_name, p.kind, p.by_hand, c.id, c.product_id, c.currency, c.period, c.amount, c.setup, c.tax_included, c.created_at, c.ended_at, o.name AS customer_name,
     coalesce(a.name, '')::text AS project_name, a.subscription_id AS hosting_id
 FROM subscriptions s
 JOIN products p ON p.id = s.product_id
@@ -217,6 +217,13 @@ func (q *Queries) LivingSubscriptions(ctx context.Context, customerID *uuid.UUID
 			&i.Subscription.BilledTo,
 			&i.Subscription.Anchor,
 			&i.Subscription.Fresh,
+			&i.Subscription.EndsOn,
+			&i.Subscription.EndingAt,
+			&i.Subscription.EndingBy,
+			&i.Subscription.EndingHow,
+			&i.Subscription.EndsWith,
+			&i.Subscription.KeepProject,
+			&i.Subscription.KeepMoney,
 			&i.ProductName,
 			&i.Kind,
 			&i.ByHand,

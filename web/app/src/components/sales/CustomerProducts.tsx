@@ -26,6 +26,8 @@ import { amountExample, decimalText, moneyText, parseAmount } from "../../lib/mo
 import { priceText } from "../../lib/sales.ts";
 import { can, Permission, useCurrentUser } from "../../lib/session.ts";
 import { Feature, useInstallation } from "../../lib/setup.ts";
+import { EndIt, nameOf } from "./EndIt.tsx";
+import { StaffEndIt } from "./StaffEndIt.tsx";
 import { SubscriptionItem } from "./SubscriptionItem.tsx";
 
 /** What a customer has, and for those who do the billing forms to give and end it. */
@@ -73,7 +75,9 @@ export function CustomerProducts({ customer }: { customer: Customer }) {
           <ul aria-label="What they have" className="divide-y divide-line">
             {now.map((s) => (
               <SubscriptionItem key={s.id} subscription={s}>
-                {canManage && <Changes subscription={s} onChange={changed} />}
+                {canManage && (
+                  <Changes customerId={customer.id} subscription={s} onChange={changed} />
+                )}
               </SubscriptionItem>
             ))}
           </ul>
@@ -271,9 +275,11 @@ function Give({
 
 /** Another price for something that a customer has, and its end. */
 function Changes({
+  customerId,
   subscription: s,
   onChange,
 }: {
+  customerId: string;
   subscription: Subscription;
   onChange: () => Promise<unknown>;
 }) {
@@ -286,9 +292,7 @@ function Changes({
   );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
-  const inPlace = s.kind === ProductKind.HOSTING && s.projectName !== "";
-  // Several of one product are told apart by their projects.
-  const name = s.projectName ? `${s.productName} (${s.projectName})` : s.productName;
+  const name = nameOf(s);
 
   async function run(what: () => Promise<unknown>) {
     setBusy(true);
@@ -334,9 +338,12 @@ function Changes({
             Billed until…
           </Button>
         )}
-        <Button onClick={() => setMode("end")} aria-label={`End ${name}…`}>
-          End…
-        </Button>
+        {!s.endsOn && (
+          <Button onClick={() => setMode("end")} aria-label={`End… ${name}`}>
+            End…
+          </Button>
+        )}
+        {s.endsOn && <EndIt customerId={customerId} subscription={s} />}
       </div>
     );
   }
@@ -393,27 +400,14 @@ function Changes({
     );
   }
   return (
-    <div className="flex flex-col gap-3 rounded-md border border-line p-3 text-sm">
-      <p>
-        {inPlace
-          ? `The project ${s.projectName} stays as it is, with its plan, and belongs to no product any more. To have it gone, remove it first.`
-          : s.kind === ProductKind.EXTRA && s.projectName && !s.projectRemoved
-            ? `What it gave ${s.projectName} is gone at once. Nothing that is there is taken away, but nothing can be added over the plan's limits.`
-            : "They no longer have it. What they had stays in the list."}
-      </p>
-      {error && <Notice tone="danger">{error}</Notice>}
-      <div className="flex flex-wrap gap-2">
-        <Button
-          variant="danger"
-          busy={busy}
-          onClick={() =>
-            void run(() => client.endSubscription({ subscriptionId: s.id, keepProject: inPlace }))
-          }
-        >
-          {inPlace ? `End it, and keep ${s.projectName}` : `End ${s.productName}`}
-        </Button>
-        {cancel}
-      </div>
-    </div>
+    <StaffEndIt
+      customerId={customerId}
+      subscription={s}
+      onDone={async () => {
+        await onChange();
+        setMode("view");
+      }}
+      onCancel={() => setMode("view")}
+    />
   );
 }

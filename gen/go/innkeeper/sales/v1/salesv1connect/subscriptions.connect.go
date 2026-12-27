@@ -35,9 +35,6 @@ const (
 	// SubscriptionServiceAgreePriceProcedure is the procedure name of the SubscriptionService's
 	// AgreePrice RPC.
 	SubscriptionServiceAgreePriceProcedure = "/innkeeper.sales.v1.SubscriptionService/AgreePrice"
-	// SubscriptionServiceEndSubscriptionProcedure is the procedure name of the SubscriptionService's
-	// EndSubscription RPC.
-	SubscriptionServiceEndSubscriptionProcedure = "/innkeeper.sales.v1.SubscriptionService/EndSubscription"
 )
 
 var (
@@ -63,13 +60,6 @@ var (
 			Procedure:  SubscriptionServiceAgreePriceProcedure,
 		}
 	})
-	subscriptionServiceEndSubscriptionSpec = sync.OnceValue(func() connect.Spec {
-		return connect.Spec{
-			StreamType: connect.StreamTypeUnary,
-			Schema:     v1.File_innkeeper_sales_v1_subscriptions_proto.Services().ByName("SubscriptionService").Methods().ByName("EndSubscription"),
-			Procedure:  SubscriptionServiceEndSubscriptionProcedure,
-		}
-	})
 )
 
 // SubscriptionServiceClient is a client for the innkeeper.sales.v1.SubscriptionService service.
@@ -84,10 +74,6 @@ type SubscriptionServiceClient interface {
 	// AgreePrice has a customer pay another amount than the product's price, or the
 	// product's again.
 	AgreePrice(context.Context, *v1.AgreePriceRequest) (*v1.AgreePriceResponse, error)
-	// EndSubscription takes a product back. What an extra gave is gone at once, but
-	// nothing that is there is taken away. Hosting with a project in it does not end just
-	// so: say what becomes of the project.
-	EndSubscription(context.Context, *v1.EndSubscriptionRequest) (*v1.EndSubscriptionResponse, error)
 }
 
 // NewSubscriptionServiceClient constructs a client for the innkeeper.sales.v1.SubscriptionService
@@ -109,10 +95,6 @@ type SubscriptionServiceHandler interface {
 	// AgreePrice has a customer pay another amount than the product's price, or the
 	// product's again.
 	AgreePrice(context.Context, *v1.AgreePriceRequest) (*v1.AgreePriceResponse, error)
-	// EndSubscription takes a product back. What an extra gave is gone at once, but
-	// nothing that is there is taken away. Hosting with a project in it does not end just
-	// so: say what becomes of the project.
-	EndSubscription(context.Context, *v1.EndSubscriptionRequest) (*v1.EndSubscriptionResponse, error)
 }
 
 // RegisterSubscriptionServiceHandler registers svc as the innkeeper.sales.v1.SubscriptionService
@@ -123,7 +105,6 @@ func RegisterSubscriptionServiceHandler(server *connect.Server, svc Subscription
 		connect.Method{Spec: subscriptionServiceListSubscriptionsSpec(), Handler: adapter.listSubscriptions},
 		connect.Method{Spec: subscriptionServiceStartSubscriptionSpec(), Handler: adapter.startSubscription},
 		connect.Method{Spec: subscriptionServiceAgreePriceSpec(), Handler: adapter.agreePrice},
-		connect.Method{Spec: subscriptionServiceEndSubscriptionSpec(), Handler: adapter.endSubscription},
 	)
 }
 
@@ -140,10 +121,6 @@ func (UnimplementedSubscriptionServiceHandler) StartSubscription(context.Context
 
 func (UnimplementedSubscriptionServiceHandler) AgreePrice(context.Context, *v1.AgreePriceRequest) (*v1.AgreePriceResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.sales.v1.SubscriptionService.AgreePrice is not implemented")
-}
-
-func (UnimplementedSubscriptionServiceHandler) EndSubscription(context.Context, *v1.EndSubscriptionRequest) (*v1.EndSubscriptionResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.sales.v1.SubscriptionService.EndSubscription is not implemented")
 }
 
 type subscriptionServiceClient struct {
@@ -169,14 +146,6 @@ func (c *subscriptionServiceClient) StartSubscription(ctx context.Context, req *
 func (c *subscriptionServiceClient) AgreePrice(ctx context.Context, req *v1.AgreePriceRequest) (*v1.AgreePriceResponse, error) {
 	var res v1.AgreePriceResponse
 	if err := c.client.CallUnary(ctx, subscriptionServiceAgreePriceSpec(), req, &res); err != nil {
-		return nil, err
-	}
-	return &res, nil
-}
-
-func (c *subscriptionServiceClient) EndSubscription(ctx context.Context, req *v1.EndSubscriptionRequest) (*v1.EndSubscriptionResponse, error) {
-	var res v1.EndSubscriptionResponse
-	if err := c.client.CallUnary(ctx, subscriptionServiceEndSubscriptionSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -214,18 +183,6 @@ func (h subscriptionServiceHandler) agreePrice(ctx context.Context, _ connect.Sp
 		return err
 	}
 	res, err := h.svc.AgreePrice(ctx, &req)
-	if err != nil {
-		return err
-	}
-	return stream.Send(res)
-}
-
-func (h subscriptionServiceHandler) endSubscription(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req v1.EndSubscriptionRequest
-	if err := stream.Receive(&req); err != nil {
-		return err
-	}
-	res, err := h.svc.EndSubscription(ctx, &req)
 	if err != nil {
 		return err
 	}

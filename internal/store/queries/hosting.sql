@@ -66,7 +66,7 @@ RETURNING *;
 
 -- name: ResumeHostingAccount :one
 UPDATE hosting_accounts
-SET suspended_at = NULL, suspended_by = NULL, suspended_for = '', generation = generation + 1, updated_at = @now
+SET suspended_at = NULL, suspended_by = NULL, suspended_for = '', ended_with = NULL, generation = generation + 1, updated_at = @now
 WHERE id = @id
 RETURNING *;
 

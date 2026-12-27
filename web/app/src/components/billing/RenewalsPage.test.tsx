@@ -4,6 +4,7 @@ import { create } from "@bufbuild/protobuf";
 import { type Timestamp, timestampDate, timestampFromMs } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError, createRouterTransport } from "@connectrpc/connect";
 import {
+  EndingService,
   ReadRenewalsResponseSchema,
   RenewalService,
   type SetAutomaticBillingRequest,
@@ -22,8 +23,37 @@ function server(automatic = false, restored = false) {
     automatic: [] as SetAutomaticBillingRequest[],
     days: [] as SetBilledToRequest[],
     billed: [] as string[],
+    early: [] as boolean[],
   };
   const transport = createRouterTransport(({ service }) => {
+    service(EndingService, {
+      listEndings: () => ({
+        leaveEarly: true,
+        endings: [
+          {
+            subscriptionId: "s9",
+            customerId: "c1",
+            customerName: "Annas Bakery",
+            description: "Large (shop)",
+            endsOn: on(2027, 2, 28),
+            saidAt: on(2027, 1, 2),
+            saidBy: "Anna",
+            byCustomer: true,
+          },
+        ],
+        moneyBack: [
+          {
+            customerId: "c4",
+            customerName: "Dora",
+            amount: { units: 2100n, currency: "EUR", decimals: 2 },
+          },
+        ],
+      }),
+      saveEndingRules: (req) => {
+        calls.early.push(req.leaveEarly);
+        return {};
+      },
+    });
     service(RenewalService, {
       readRenewals: () =>
         create(ReadRenewalsResponseSchema, {
@@ -121,6 +151,18 @@ describe("RenewalsPage", () => {
       ["s2", "2027-01-31"],
       ["s3", "2027-01-19"],
     ]);
+  });
+
+  it("shows what ends, and whom the host owes money", async () => {
+    const { calls, transport } = server(true);
+    renderWithApi(<RenewalsPage canManage />, transport);
+    const list = await screen.findByRole("list", { name: "What ends" });
+    expect(list).toHaveTextContent(/Large \(shop\) · Annas Bakery.*by the customer \(Anna\)/);
+    expect(screen.getByRole("list", { name: "Money to send back" })).toHaveTextContent(
+      "Dora€21.00",
+    );
+    fireEvent.click(screen.getByLabelText(/^After their first period/));
+    await waitFor(() => expect(calls.early).toEqual([false]));
   });
 
   it("tries a customer again who could not be billed", async () => {

@@ -12,7 +12,7 @@ import "innkeeper/sales/v1/products.proto";
 import "innkeeper/sales/v1/taxes.proto";
 
 // SubscriptionService is about what customers have: which products, since when and at
-// which price (ADR-0045, decisions 14 to 17). Nobody is billed for them yet.
+// which price (ADR-0045, decisions 14 to 17).
 service SubscriptionService {
   // ListSubscriptions returns what a customer has, and what they had. Prices are only
   // there for those who may see them: the customer's owners, and whoever on the staff
@@ -29,12 +29,6 @@ service SubscriptionService {
   // AgreePrice has a customer pay another amount than the product's price, or the
   // product's again.
   rpc AgreePrice(AgreePriceRequest) returns (AgreePriceResponse) {
-    option (innkeeper.options.v1.permission) = "sales.manage";
-  }
-  // EndSubscription takes a product back. What an extra gave is gone at once, but
-  // nothing that is there is taken away. Hosting with a project in it does not end just
-  // so: say what becomes of the project.
-  rpc EndSubscription(EndSubscriptionRequest) returns (EndSubscriptionResponse) {
     option (innkeeper.options.v1.permission) = "sales.manage";
   }
 }
@@ -74,6 +68,10 @@ message Subscription {
   google.protobuf.Timestamp billed_to = 18;
   // The next bill for it comes by itself, for a period that begins on the day after.
   bool renews = 19;
+  // The last day on which they have it. Unset for one that goes on.
+  google.protobuf.Timestamp ends_on = 20;
+  // The hosting with which an extra ends. Empty for one that ends for itself.
+  string ends_with = 21;
 }
 
 message ListSubscriptionsRequest {
@@ -114,12 +112,3 @@ message AgreePriceRequest {
 message AgreePriceResponse {
   Subscription subscription = 1;
 }
-
-message EndSubscriptionRequest {
-  string subscription_id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
-  // The project in its place stays as it is, with its plan, and belongs to no product
-  // any more. Without this, hosting with a project does not end.
-  bool keep_project = 2;
-}
-
-message EndSubscriptionResponse {}

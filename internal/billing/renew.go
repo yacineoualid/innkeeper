@@ -115,19 +115,25 @@ func comes(subs []db.LivingSubscriptionsRow, today, before time.Time, lead int, 
 			add(line(paper.Fee(language, describe(r)), amount(r.ProductPrice.Setup, r.ProductPrice.Currency)))
 		}
 		for n := 0; (fresh || !first.After(before)) && n < mostBehind; n++ {
+			if sub.EndsOn != nil && first.After(*sub.EndsOn) {
+				break
+			}
 			price, end := priceOf(r), p.Next(first, anchor)
+			full := period.Days(first, end)
 			if h, ok := renews[hostingOf(r)]; ok && fresh {
 				// The first period of an extra ends when its project's hosting renews.
-				var full int64
 				anchor = h.anchor
 				end, full = p.First(first, h.on, anchor)
-				if days := period.Days(first, end); days < full {
-					parts, err := price.Share(days, full-days)
-					if err != nil {
-						return nil, nil, err
-					}
-					price = parts[0]
+			}
+			if sub.EndsOn != nil && end.After(sub.EndsOn.AddDate(0, 0, 1)) {
+				end = sub.EndsOn.AddDate(0, 0, 1)
+			}
+			if days := period.Days(first, end); days < full {
+				parts, err := price.Share(days, full-days)
+				if err != nil {
+					return nil, nil, err
 				}
+				price = parts[0]
 			}
 			l := line(describe(r), price)
 			from, to := first, end.AddDate(0, 0, -1)
@@ -260,51 +266,64 @@ func (s *Service) Wake() {
 	}
 }
 
-// renewAll bills all customers for whom something is due. One who cannot be billed does not
-// keep the others from it.
+// renewAll ends what was to end before today, and bills all customers for whom something is
+// due. One with whom that fails does not keep the others from it.
 func (s *Service) renewAll(ctx context.Context) error {
 	q, now := s.store.Queries(), s.now()
 	seller, set, err := s.sellerNow(ctx, q, now)
 	if connect.CodeOf(err) == connect.CodeFailedPrecondition || connect.CodeOf(err) == connect.CodeNotFound {
 		return nil // nothing is sold here
 	}
-	if err != nil || !set.automatic {
-		return err
-	}
-	customers, err := q.CustomersToBill(ctx, dayOf(set, seller, now).AddDate(0, 0, set.lead))
 	if err != nil {
 		return err
 	}
-	for _, c := range customers {
-		if ctx.Err() != nil {
-			return ctx.Err()
+	today := dayOf(set, seller, now)
+	customers, err := q.CustomersToEnd(ctx, today)
+	if err != nil {
+		return err
+	}
+	if set.automatic {
+		bill, err := q.CustomersToBill(ctx, today.AddDate(0, 0, set.lead))
+		if err != nil {
+			return err
 		}
-		if _, _, err := s.renewOrSay(ctx, c); err != nil {
+		customers = append(customers, bill...)
+	}
+	done := map[uuid.UUID]bool{}
+	for _, c := range customers {
+		if done[c] {
+			continue
+		}
+		done[c] = true
+		if err := s.renewOrSay(ctx, c, set.automatic); err != nil {
 			return err
 		}
 	}
 	return s.tellProblems(ctx)
 }
 
-// renewOrSay is renew, and writes down why a customer could not be billed. Its error is one
-// about the database.
-func (s *Service) renewOrSay(ctx context.Context, customer uuid.UUID) (uuid.UUID, string, error) {
+// renewOrSay ends what is due to end, and is renew where bills come by themselves. It writes
+// down why something could not be done. Its error is one about the database.
+func (s *Service) renewOrSay(ctx context.Context, customer uuid.UUID, automatic bool) error {
 	q := s.store.Queries()
-	id, number, err := s.renew(ctx, customer)
+	err := s.endDue(ctx, customer)
+	if err == nil && automatic {
+		_, _, err = s.renew(ctx, customer)
+	}
 	if err == nil {
-		return id, number, q.DeleteBillingProblem(ctx, customer)
+		return q.DeleteBillingProblem(ctx, customer)
 	}
 	if ctx.Err() != nil {
-		return id, "", ctx.Err()
+		return ctx.Err()
 	}
 	problem := errBroken
 	var known *connect.Error
 	if errors.As(err, &known) && known.Code() != connect.CodeInternal {
 		problem = known.Message()
 	} else {
-		s.log.ErrorContext(ctx, "bill a customer", "customer", customer, "error", err)
+		s.log.ErrorContext(ctx, "bill a customer, or end what they have", "customer", customer, "error", err)
 	}
-	return id, "", q.SetBillingProblem(ctx, db.SetBillingProblemParams{CustomerID: customer, Problem: problem, Now: s.now()})
+	return q.SetBillingProblem(ctx, db.SetBillingProblemParams{CustomerID: customer, Problem: problem, Now: s.now()})
 }
 
 // tellProblems writes to the staff about customers who could not be billed, once for each

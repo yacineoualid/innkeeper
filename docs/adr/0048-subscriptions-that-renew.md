@@ -42,14 +42,14 @@ The French code itself could not be read (its site refuses programs), so the Fre
 
 ### Ending
 
-11. **It ends at the end of a period that was billed**, as a rule. Until that day everything goes on. The customer can take it back until then.
-12. **Consumers can leave earlier once their first period is over**: at any time, with a month's notice (Q2). What they paid beyond that day comes back by days, as a credit note. For firms, the host's rule holds: the end of the period.
+11. **It ends at the end of the period that goes on**, as a rule, also if that is tomorrow. Until that day everything goes on, and the customer can take it back. If the bill for the next period is there already, it is taken back at once.
+12. **Consumers can leave earlier once their first period is over**: at any time, with a month's notice (Q2). What they paid beyond that day comes back by days, as a credit note, on the day after the last one. For firms, it is the end of the period. A first period of more than two years binds for two.
 13. **Three ways to end it:**
     - **In the panel**: *End…* on the page *What you have*. It says the day, and what happens to the project. One more click, and it is done. No questions, and no offers to stay.
     - **Without signing in**: the page `/cancel` ("Verträge hier kündigen"). It has the five things that the law names, and nothing else. A link to it is at the foot of every page of the panel and of the sign-in page.
     - **By the staff**, now or on a day, with or without money back.
 14. **A page that everybody can open is not proof of who somebody is.** What comes in there is confirmed at once, to the address that was entered, word for word and with the time. If that address is one of a customer's owner, or that for bills, and the contract is clear, it is entered by itself, and all owners hear of it and can take it back. Otherwise it is in a list for the staff, who are told. Nobody learns from the page whether there is such a customer.
-15. **At the end, the project is suspended** ([ADR-0044](0044-suspending-a-project.md)): its data is still there, and mail comes in. When it is removed is a matter of slice 6, which has the same question for those who do not pay.
+15. **At the end, the project is suspended** and belongs to no product. If it gets another one, it goes on. Extras for it end with the hosting. The staff can also let it run on without a product. Of a suspended project ([ADR-0044](0044-suspending-a-project.md)), the data is still there, and mail comes in. When it is removed is a matter of slice 6, which has the same question for those who do not pay.
 16. **A confirmation** goes out each time, with the day of the end.
 
 ### Something else instead

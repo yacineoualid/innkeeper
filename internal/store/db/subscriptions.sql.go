@@ -167,7 +167,7 @@ func (q *Queries) GetPrice(ctx context.Context, id uuid.UUID) (ProductPrice, err
 }
 
 const getSubscription = `-- name: GetSubscription :one
-SELECT id, customer_id, product_id, price_id, agreed_amount, agreed_by, agreed_at, account_id, started_at, started_by, ended_at, ended_by, billed_to, anchor, fresh FROM subscriptions WHERE id = $1
+SELECT id, customer_id, product_id, price_id, agreed_amount, agreed_by, agreed_at, account_id, started_at, started_by, ended_at, ended_by, billed_to, anchor, fresh, ends_on, ending_at, ending_by, ending_how, ends_with, keep_project, keep_money FROM subscriptions WHERE id = $1
 `
 
 func (q *Queries) GetSubscription(ctx context.Context, id uuid.UUID) (Subscription, error) {
@@ -189,6 +189,13 @@ func (q *Queries) GetSubscription(ctx context.Context, id uuid.UUID) (Subscripti
 		&i.BilledTo,
 		&i.Anchor,
 		&i.Fresh,
+		&i.EndsOn,
+		&i.EndingAt,
+		&i.EndingBy,
+		&i.EndingHow,
+		&i.EndsWith,
+		&i.KeepProject,
+		&i.KeepMoney,
 	)
 	return i, err
 }
@@ -196,7 +203,7 @@ func (q *Queries) GetSubscription(ctx context.Context, id uuid.UUID) (Subscripti
 const insertSubscription = `-- name: InsertSubscription :one
 INSERT INTO subscriptions (customer_id, product_id, price_id, agreed_amount, agreed_by, agreed_at, account_id, started_at, started_by)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-RETURNING id, customer_id, product_id, price_id, agreed_amount, agreed_by, agreed_at, account_id, started_at, started_by, ended_at, ended_by, billed_to, anchor, fresh
+RETURNING id, customer_id, product_id, price_id, agreed_amount, agreed_by, agreed_at, account_id, started_at, started_by, ended_at, ended_by, billed_to, anchor, fresh, ends_on, ending_at, ending_by, ending_how, ends_with, keep_project, keep_money
 `
 
 type InsertSubscriptionParams struct {
@@ -240,6 +247,13 @@ func (q *Queries) InsertSubscription(ctx context.Context, arg InsertSubscription
 		&i.BilledTo,
 		&i.Anchor,
 		&i.Fresh,
+		&i.EndsOn,
+		&i.EndingAt,
+		&i.EndingBy,
+		&i.EndingHow,
+		&i.EndsWith,
+		&i.KeepProject,
+		&i.KeepMoney,
 	)
 	return i, err
 }
@@ -310,14 +324,14 @@ func (q *Queries) ListProductPlaces(ctx context.Context, customerID uuid.UUID) (
 
 const listSubscriptions = `-- name: ListSubscriptions :many
 
-SELECT s.id, s.customer_id, s.product_id, s.price_id, s.agreed_amount, s.agreed_by, s.agreed_at, s.account_id, s.started_at, s.started_by, s.ended_at, s.ended_by, s.billed_to, s.anchor, s.fresh, p.id, p.kind, p.name, p.description, p.shelf, p.plan_id, p.created_at, p.updated_at, p.by_hand, c.id, c.product_id, c.currency, c.period, c.amount, c.setup, c.tax_included, c.created_at, c.ended_at, coalesce(l.name, '')::text AS plan_name, u.name AS agreed_by_name,
+SELECT s.id, s.customer_id, s.product_id, s.price_id, s.agreed_amount, s.agreed_by, s.agreed_at, s.account_id, s.started_at, s.started_by, s.ended_at, s.ended_by, s.billed_to, s.anchor, s.fresh, s.ends_on, s.ending_at, s.ending_by, s.ending_how, s.ends_with, s.keep_project, s.keep_money, p.id, p.kind, p.name, p.description, p.shelf, p.plan_id, p.created_at, p.updated_at, p.by_hand, c.id, c.product_id, c.currency, c.period, c.amount, c.setup, c.tax_included, c.created_at, c.ended_at, coalesce(l.name, '')::text AS plan_name, u.name AS agreed_by_name,
     a.id AS project_id, a.name AS project_name, a.removed_at AS project_removed_at
 FROM subscriptions s
 JOIN products p ON p.id = s.product_id
 JOIN product_prices c ON c.id = s.price_id
 LEFT JOIN plans l ON l.id = p.plan_id
 LEFT JOIN users u ON u.id = s.agreed_by
-LEFT JOIN hosting_accounts a ON a.id = s.account_id OR a.subscription_id = s.id AND a.removed_at IS NULL
+LEFT JOIN hosting_accounts a ON a.id = s.account_id OR (a.subscription_id = s.id OR a.ended_with = s.id) AND a.removed_at IS NULL
 WHERE s.customer_id = $1
     AND ($2::uuid = '00000000-0000-0000-0000-000000000000' OR s.id = $2)
 ORDER BY s.ended_at IS NOT NULL, s.ended_at DESC, s.started_at DESC, s.id
@@ -368,6 +382,13 @@ func (q *Queries) ListSubscriptions(ctx context.Context, arg ListSubscriptionsPa
 			&i.Subscription.BilledTo,
 			&i.Subscription.Anchor,
 			&i.Subscription.Fresh,
+			&i.Subscription.EndsOn,
+			&i.Subscription.EndingAt,
+			&i.Subscription.EndingBy,
+			&i.Subscription.EndingHow,
+			&i.Subscription.EndsWith,
+			&i.Subscription.KeepProject,
+			&i.Subscription.KeepMoney,
 			&i.Product.ID,
 			&i.Product.Kind,
 			&i.Product.Name,
@@ -403,7 +424,7 @@ func (q *Queries) ListSubscriptions(ctx context.Context, arg ListSubscriptionsPa
 }
 
 const lockProjectsWithProduct = `-- name: LockProjectsWithProduct :many
-SELECT id, name, uid, node_id, generation, cpu_percent, memory_bytes, processes, created_by, created_at, updated_at, removed_at, deleted_at, container_ids, nightly_backups, leaving_since, leaving_by, removal_problem, kept_until, delete_tried_at, delete_problem, held, disk_bytes, customer_id, plan_id, domains_added, domains_since, suspended_at, suspended_by, suspended_for, subscription_id FROM hosting_accounts WHERE id IN (SELECT s.account_id FROM subscriptions s WHERE s.product_id = $1 AND s.ended_at IS NULL)
+SELECT id, name, uid, node_id, generation, cpu_percent, memory_bytes, processes, created_by, created_at, updated_at, removed_at, deleted_at, container_ids, nightly_backups, leaving_since, leaving_by, removal_problem, kept_until, delete_tried_at, delete_problem, held, disk_bytes, customer_id, plan_id, domains_added, domains_since, suspended_at, suspended_by, suspended_for, subscription_id, ended_with FROM hosting_accounts WHERE id IN (SELECT s.account_id FROM subscriptions s WHERE s.product_id = $1 AND s.ended_at IS NULL)
 ORDER BY id FOR UPDATE
 `
 
@@ -449,6 +470,7 @@ func (q *Queries) LockProjectsWithProduct(ctx context.Context, productID uuid.UU
 			&i.SuspendedBy,
 			&i.SuspendedFor,
 			&i.SubscriptionID,
+			&i.EndedWith,
 		); err != nil {
 			return nil, err
 		}
@@ -461,7 +483,7 @@ func (q *Queries) LockProjectsWithProduct(ctx context.Context, productID uuid.UU
 }
 
 const lockSubscription = `-- name: LockSubscription :one
-SELECT id, customer_id, product_id, price_id, agreed_amount, agreed_by, agreed_at, account_id, started_at, started_by, ended_at, ended_by, billed_to, anchor, fresh FROM subscriptions WHERE id = $1 FOR UPDATE
+SELECT id, customer_id, product_id, price_id, agreed_amount, agreed_by, agreed_at, account_id, started_at, started_by, ended_at, ended_by, billed_to, anchor, fresh, ends_on, ending_at, ending_by, ending_how, ends_with, keep_project, keep_money FROM subscriptions WHERE id = $1 FOR UPDATE
 `
 
 func (q *Queries) LockSubscription(ctx context.Context, id uuid.UUID) (Subscription, error) {
@@ -483,6 +505,13 @@ func (q *Queries) LockSubscription(ctx context.Context, id uuid.UUID) (Subscript
 		&i.BilledTo,
 		&i.Anchor,
 		&i.Fresh,
+		&i.EndsOn,
+		&i.EndingAt,
+		&i.EndingBy,
+		&i.EndingHow,
+		&i.EndsWith,
+		&i.KeepProject,
+		&i.KeepMoney,
 	)
 	return i, err
 }
@@ -516,7 +545,7 @@ func (q *Queries) ProductsOfProject(ctx context.Context, accountID uuid.UUID) ([
 }
 
 const projectOfSubscription = `-- name: ProjectOfSubscription :one
-SELECT id, name, uid, node_id, generation, cpu_percent, memory_bytes, processes, created_by, created_at, updated_at, removed_at, deleted_at, container_ids, nightly_backups, leaving_since, leaving_by, removal_problem, kept_until, delete_tried_at, delete_problem, held, disk_bytes, customer_id, plan_id, domains_added, domains_since, suspended_at, suspended_by, suspended_for, subscription_id FROM hosting_accounts WHERE subscription_id = $1::uuid AND removed_at IS NULL
+SELECT id, name, uid, node_id, generation, cpu_percent, memory_bytes, processes, created_by, created_at, updated_at, removed_at, deleted_at, container_ids, nightly_backups, leaving_since, leaving_by, removal_problem, kept_until, delete_tried_at, delete_problem, held, disk_bytes, customer_id, plan_id, domains_added, domains_since, suspended_at, suspended_by, suspended_for, subscription_id, ended_with FROM hosting_accounts WHERE subscription_id = $1::uuid AND removed_at IS NULL
 `
 
 func (q *Queries) ProjectOfSubscription(ctx context.Context, subscriptionID uuid.UUID) (HostingAccount, error) {
@@ -554,12 +583,13 @@ func (q *Queries) ProjectOfSubscription(ctx context.Context, subscriptionID uuid
 		&i.SuspendedBy,
 		&i.SuspendedFor,
 		&i.SubscriptionID,
+		&i.EndedWith,
 	)
 	return i, err
 }
 
 const setSubscriptionOfProject = `-- name: SetSubscriptionOfProject :exec
-UPDATE hosting_accounts SET subscription_id = $1, updated_at = $2 WHERE id = $3
+UPDATE hosting_accounts SET subscription_id = $1, ended_with = NULL, updated_at = $2 WHERE id = $3
 `
 
 type SetSubscriptionOfProjectParams struct {

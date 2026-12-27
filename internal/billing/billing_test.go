@@ -48,6 +48,8 @@ type harness struct {
 	asked  []jobs.Event
 	// told is what the staff hear.
 	told []string
+	// wrote is what customers get.
+	wrote []string
 	// bank is what the European Central Bank answers; empty for nothing.
 	bank string
 }
@@ -59,6 +61,10 @@ func newHarness(t *testing.T) *harness {
 	log := slog.New(slog.DiscardHandler)
 	h.sales = sales.New(h.st, sales.Config{
 		Now: clock, Access: access.New(h.st, nil), ProjectChanged: func(context.Context, pgx.Tx, uuid.UUID) error { return nil },
+		Suspend: func(ctx context.Context, _ pgx.Tx, q *db.Queries, a db.HostingAccount, reason string, by *uuid.UUID, now time.Time) error {
+			_, err := q.SuspendHostingAccount(ctx, db.SuspendHostingAccountParams{ID: a.ID, Now: now, By: by, Reason: reason})
+			return err
+		},
 	}, log)
 	bank := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		if h.bank == "" {
@@ -78,6 +84,11 @@ func newHarness(t *testing.T) *harness {
 		},
 		Tell: func(_ context.Context, _ pgx.Tx, _ *db.Queries, subject, _ string) (bool, error) {
 			h.told = append(h.told, subject)
+			return true, nil
+		},
+		Sales: h.sales,
+		TellCustomer: func(_ context.Context, _ pgx.Tx, _ *db.Queries, _ uuid.UUID, subject, text string) (bool, error) {
+			h.wrote = append(h.wrote, subject+"\n"+text)
 			return true, nil
 		},
 		Publish: func(_ context.Context, _ pgx.Tx, e jobs.Event) error { h.asked = append(h.asked, e); return nil },
