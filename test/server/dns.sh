@@ -152,8 +152,11 @@ dns_world() {
 	upstream=$(awk '$1 == "nameserver" {print $2; exit}' "$upstream")
 	setsid ip netns exec ikdns python3 -I "$here/dnsworld.py" others "$state/world" "$resolver" "$registry" "$provider" "$upstream" >"$state/others.log" 2>&1 </dev/null &
 	echo $! >"$state/others.pid"
-	setsid python3 -I "$here/dnsworld.py" resolver "$state/world" "$resolver" "$registry" "$provider" "$upstream" >"$state/resolver.log" 2>&1 </dev/null &
-	echo $! >"$state/resolver.pid"
+	# A service, like any that resolves names. What somebody starts over SSH stays in their
+	# session, and customers' projects do not reach it there (ADR-0052, decision 18).
+	# shellcheck disable=SC2016 # for that bash
+	systemd-run --quiet --collect --unit=ik-resolver bash -c 'exec python3 -I "$1/dnsworld.py" resolver "${@:3}" >"$2" 2>&1' \
+		resolver "$here" "$state/resolver.log" "$state/world" "$resolver" "$registry" "$provider" "$upstream"
 	wait_ready "$state/others.log"
 	wait_ready "$state/resolver.log"
 	port_53 open
@@ -424,7 +427,8 @@ dns_end() {
 	elif [[ -e $state/resolv.conf ]]; then
 		cat "$state/resolv.conf" >/etc/resolv.conf
 	fi
-	for p in others resolver nsd; do
+	systemctl stop ik-resolver.service 2>/dev/null || true
+	for p in others nsd; do
 		if [[ -e $state/$p.pid ]]; then kill "$(cat "$state/$p.pid")" 2>/dev/null || true; fi
 	done
 	ip link del ikdns0 2>/dev/null || true

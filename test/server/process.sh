@@ -54,6 +54,14 @@ action=$1 name=$2 uid=$3
 [[ $name =~ ^[a-z][a-z0-9]*$ && $uid =~ ^[0-9]+$ ]] || usage
 app=/home/$name/apps/check
 
+# in_slice UID CMD...: run a command as an account where its programs run, as only there
+# another program of its own answers it (ADR-0052, decision 18).
+in_slice() {
+	local id=$1
+	shift
+	systemd-run --quiet --collect --pipe --wait --slice="user-$id.slice" --uid="$id" --gid="$id" "$@"
+}
+
 # as_uid UID CMD...: run a command as an account, outside its cage, as a
 # program that got out of it would.
 as_uid() {
@@ -236,12 +244,12 @@ check_attacks() {
 		[[ $addr == '[::1]' ]] && continue # the open app listens on IPv4
 		code=$(curl -s --noproxy '*' --max-time 5 -o /dev/null -w '%{http_code}' "http://$addr:$open/" || true)
 		expect "control: root on $addr:$open" "$code" 200
-		code=$(as_uid "$uid" curl -s --noproxy '*' --max-time 5 -o /dev/null -w '%{http_code}' "http://$addr:$open/" || true)
+		code=$(in_slice "$uid" curl -s --noproxy '*' --max-time 5 -o /dev/null -w '%{http_code}' "http://$addr:$open/" || true)
 		expect "control: $name on its own $addr:$open" "$code" 200
 	done
 	for addr in "${addrs[@]}"; do
 		for p in "$port" "$open"; do
-			code=$(as_uid "$ouid" curl -s --noproxy '*' --max-time 5 -o /dev/null -w '%{http_code}' "http://$addr:$p/" || true)
+			code=$(in_slice "$ouid" curl -s --noproxy '*' --max-time 5 -o /dev/null -w '%{http_code}' "http://$addr:$p/" || true)
 			expect "$other connects to $addr:$p" "$code" 000
 		done
 	done

@@ -551,7 +551,7 @@ share-apart)
 		    s.connect((address, port))
 		    if kind == "udp": s.send(b"x")
 		    print("connected" if kind == "reach" else s.recv(20).decode())
-		except TimeoutError: print("no answer")
+		except (TimeoutError, socket.timeout): print("no answer") # one and the same since Python 3.10
 		except OSError as e: print(e.strerror)
 	P
 	cat >"$programs/many.py" <<-'P'
