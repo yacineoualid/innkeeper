@@ -114,6 +114,30 @@ Everybody can tell their bank to take a payment back: for some months with a car
 
 **In the bank's file**, Innkeeper knows a payout by its sum and its day, and says so. It is in the books already. Book it like the others, and the page shows it as arrived.
 
+## After a restore
+
+[A backup](recovery.md) does not know who paid since it was made. So Innkeeper asks Stripe first, right after it was put back. **Until it has the answer, nobody can pay through Stripe, and nothing is taken**: somebody may have paid already. That takes some seconds, or longer if Stripe does not answer. The page says so.
+
+- **Payments for bills that the backup has** are booked by themselves. The bills are settled then.
+- **Payments for bills that you wrote after the backup** are in a list on the same page, and you get an email. Write each of these bills again, with the number that it had ([how](renewals.md#after-a-restore)). Then say whose payment it is.
+- **What you gave back since** is booked, too. If the credit note for it is gone, the customer owes the sum, and you get an email: write the credit note again.
+- **Whoever had a card kept since** has to do so again. If somebody stopped it since, Stripe has forgotten the card, so nothing is taken.
+
+## What the card companies want from you
+
+No number of a card reaches your server: the fields for it are Stripe's. All the same, whoever takes cards has two duties under their rules ([PCI DSS](https://www.pcisecuritystandards.org)), as the fields are on a page of yours:
+
+- **A form each year**, the shortest one (SAQ A). Stripe [helps with it](https://docs.stripe.com/security/guide) in your account.
+- **A scan of your server from outside [every three months](https://www.pcisecuritystandards.org/faqs/1604/)**, by a firm that the card companies have approved. It costs money. Ask Stripe what they want to see from you.
+
+Keep the panel [up to date](updates.md), and let only people into the [staff](staff-and-roles.md) who need it. The page for paying is kept apart from everything else on the server ([how](../security/threat-note-payments.md)).
+
+## What to say to your customers
+
+Your [privacy policy](products-and-prices.md) has to say that Stripe is there. A text to begin with, which somebody should read who knows the law where you are:
+
+> You can pay by card and in other ways through our payment service Stripe. What you enter for that goes to Stripe directly, and we do not see the number of your card. Stripe hears the sum and the number of the bill from us, sees the address and the kind of your device, and uses that to recognise fraud, also for its own purposes. If you have a way to pay kept, Stripe also gets your email address, and we keep the last digits, the date until which it is good, and your consent. Details are in Stripe's privacy policy: https://stripe.com/privacy
+
 ## Try it without real money
 
 Take the [keys for tests](https://dashboard.stripe.com/test/apikeys), which begin with `pk_test_` and `rk_test_`, or those of a [sandbox](https://docs.stripe.com/sandboxes.md). Then choose *Who tries it*: only this customer sees the new ways to pay. Make one for it, with your own address.

@@ -8,6 +8,8 @@ import {
   CustomerService,
   GatewaySchema,
   GatewayService,
+  InvoiceService,
+  type PlaceLostPaymentRequest,
 } from "@innkeeper/api";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
@@ -78,6 +80,53 @@ const show = (transport: Transport, canManage = true) =>
     </StepUpProvider>,
     transport,
   );
+
+describe("after a backup", () => {
+  it("says that nobody can pay yet, and asks whose a payment is whose bill is gone", async () => {
+    const placed: PlaceLostPaymentRequest[] = [];
+    const transport = createRouterTransport(({ service }) => {
+      service(GatewayService, {
+        readGateway: () => ({
+          gateway: { ...connected, catchingUp: true },
+          lost: placed.length
+            ? []
+            : [
+                {
+                  paymentId: "pi_1",
+                  invoiceNumber: "INV-7",
+                  amount: { units: 5000n, currency: "EUR", decimals: 2 },
+                  paidAt: connected.connectedAt,
+                  customerName: "Annas Bakery",
+                },
+              ],
+        }),
+        placeLostPayment: (req) => {
+          placed.push(req);
+          return {};
+        },
+      });
+      service(CustomerService, {
+        listCustomers: () => ({ customers: [{ id: "c1", name: "Annas Bakery" }] }),
+      });
+      service(InvoiceService, { listInvoices: () => ({ invoices: [] }) });
+    });
+    const { container } = show(transport);
+    expect(await screen.findByText(/so that nobody pays twice/)).toBeInTheDocument();
+    expect(screen.queryByText(/Your customers can pay their bills by card/)).toBeNull();
+    await expectAccessible(container);
+    fireEvent.click(screen.getByRole("button", { name: "Take the €50.00 off the list" }));
+    expect(screen.getByText(/if you gave the money back at Stripe/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    fireEvent.click(screen.getByRole("button", { name: "Say whose the €50.00 are" }));
+    const form = within(screen.getByRole("form", { name: "Whose is it" }));
+    await form.findByRole("option", { name: "Annas Bakery" });
+    fireEvent.change(form.getByLabelText("Customer"), { target: { value: "c1" } });
+    fireEvent.click(form.getByRole("button", { name: "It is theirs" }));
+    await waitFor(() => expect(placed).toHaveLength(1));
+    expect(placed[0]).toMatchObject({ paymentId: "pi_1", customerId: "c1", invoiceId: "" });
+    await waitFor(() => expect(screen.queryByText("INV-7")).toBeNull());
+  });
+});
 
 describe("GatewayPage", () => {
   it("connects Stripe with two keys, and says which rights they need", async () => {

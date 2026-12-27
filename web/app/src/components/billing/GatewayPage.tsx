@@ -20,6 +20,7 @@ import { moneyText } from "../../lib/money.ts";
 import { StepUpCancelled } from "../../lib/stepup.ts";
 import { useStepUp } from "../StepUp.tsx";
 import { GatewayMoney } from "./GatewayMoney.tsx";
+import { LostPayments } from "./LostPayments.tsx";
 
 /** Where Stripe has the keys of an account. */
 const KEYS = {
@@ -35,6 +36,7 @@ export function GatewayPage({ canManage }: { canManage: boolean }) {
   return (
     <>
       {data.odd.length > 0 && <Odd payments={data.odd} />}
+      {data.lost.length > 0 && <LostPayments payments={data.lost} canManage={canManage} />}
       {data.gateway ? (
         <Connected gateway={data.gateway} rights={data.rights} canManage={canManage} />
       ) : (
@@ -242,7 +244,7 @@ function Connected({
     }
   }
   const lacks = rights.filter((r) => !r.optional && g.missing.includes(r.name));
-  const works = !g.problem && lacks.length === 0;
+  const works = !g.problem && lacks.length === 0 && !g.catchingUp;
   return (
     <>
       {!g.real && (
@@ -266,6 +268,12 @@ function Connected({
               title={g.problemSince && `Since ${formatTime(g.problemSince)}, nobody can pay`}
             >
               {g.problem}
+            </Notice>
+          )}
+          {!g.problem && g.catchingUp && (
+            <Notice tone="info" title="Innkeeper was put back from a backup">
+              It asks Stripe which bills were paid since. Until it knows, nobody can pay through
+              Stripe, so that nobody pays twice. That takes some minutes.
             </Notice>
           )}
           {!g.problem && lacks.length > 0 && (

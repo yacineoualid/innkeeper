@@ -61,6 +61,10 @@ type Service interface {
 	// ago: then begin anew, and look at all that is not finished.
 	News(ctx context.Context, last string) (news []News, next string, err error)
 
+	// Since goes through all payments that Innkeeper made from a time on, the newest first, as
+	// far as they are paid or on their way.
+	Since(ctx context.Context, from time.Time, do func(Payment) error) error
+
 	// Announce tells the service on which host the page for paying is, as some ways to pay are
 	// only shown on hosts that it knows. It returns those that it does not show there, each
 	// with why.
@@ -187,6 +191,8 @@ const (
 type News struct {
 	About Topic
 	ID    string
+	// Ours says that Innkeeper made the payment, this one or another one with the same account.
+	Ours bool
 }
 
 // Kept is a way to pay that somebody is about to have kept.
@@ -240,6 +246,9 @@ type Payment struct {
 	At time.Time
 	// Money is the name of its money on the statement. Empty as long as there is none.
 	Money string
+	// Number is that of the bill, as Begin said it, and Began when the service heard of it.
+	Number string
+	Began  time.Time
 }
 
 // Refund is money that is given back.

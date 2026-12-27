@@ -10,6 +10,14 @@ ON CONFLICT (seller_id) DO UPDATE SET automatic = @automatic, lead_days = @lead_
 -- Bills no longer come by themselves, as those since a backup are not known any more.
 UPDATE billing_settings SET automatic = false, restored_from = @restored_from::timestamptz WHERE automatic;
 
+-- name: MissedPayments :exec
+-- Nobody knows what was paid through payment services since a backup.
+UPDATE payment_services SET missed_since = @copied_at::timestamptz;
+
+-- name: NoteCopy :exec
+INSERT INTO billing_settings (seller_id, due_days, footer, updated_at, copied_at) SELECT id, @due_days::integer, '', @copied_at::timestamptz, @copied_at::timestamptz FROM sellers
+ON CONFLICT (seller_id) DO UPDATE SET copied_at = @copied_at::timestamptz;
+
 -- name: CustomersToBill :many
 -- Those who have something whose next period begins on a day or before it, or that was never
 -- billed, the longest waiting first.

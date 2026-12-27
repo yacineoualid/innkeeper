@@ -224,12 +224,7 @@ func (s *Service) settleEntry(ctx context.Context, service pay.Service, p db.Pay
 				m.Entries = append(m.Entries, moves(ledger.Elsewhere, came)...)
 				break
 			}
-			// The books have it in the currency in which the customer paid. The service has it
-			// in that of the account.
-			if ours.Currency() != came.Currency() || ours.Units() != came.Units() {
-				m.Entries = append(m.Entries, moves(ledger.Exchange, came)...)
-				m.Entries = append(m.Entries, moves(ledger.Exchange, neg(ours))...)
-			}
+			m.Entries = append(m.Entries, exchanged(came, ours)...)
 		}
 		done := db.BookedGatewayEntryParams{ServiceID: p.ID, EntryID: e.EntryID, Now: now, Elsewhere: elsewhere}
 		if len(m.Entries) > 0 {
@@ -254,6 +249,15 @@ func moves(from ledger.Account, a money.Amount) []ledger.Entry {
 	return []ledger.Entry{ledger.Debit(ledger.Gateway, a), {Account: from, Amount: neg(a)}}
 }
 
+// exchanged is what is between what the service has of something, in the currency of the
+// account, and what the books have, in that in which the customer paid.
+func exchanged(came, ours money.Amount) []ledger.Entry {
+	if ours == came {
+		return nil
+	}
+	return append(moves(ledger.Exchange, came), moves(ledger.Exchange, neg(ours))...)
+}
+
 // sourceOf returns what the books have for what an entry is about, in the customer's currency.
 func (s *Service) sourceOf(ctx context.Context, q *db.Queries, p db.PaymentService, kind pay.EntryKind, source string) (money.Amount, error) {
 	var none money.Amount
@@ -262,6 +266,14 @@ func (s *Service) sourceOf(ctx context.Context, q *db.Queries, p db.PaymentServi
 		a, err := q.AttemptOfCharge(ctx, db.AttemptOfChargeParams{ServiceID: p.ID, ChargeID: source})
 		switch {
 		case store.IsNotFound(err):
+			// Or somebody said whose it is, as its bill is gone.
+			l, err := q.LostPaymentOfCharge(ctx, db.LostPaymentOfChargeParams{ServiceID: p.ID, ChargeID: source})
+			if err == nil && l.MovementID != nil {
+				return amount(l.Amount, l.Currency), nil
+			}
+			if err != nil && !store.IsNotFound(err) {
+				return none, err
+			}
 			return none, errWaits
 		case err != nil:
 			return none, err

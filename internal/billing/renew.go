@@ -440,6 +440,17 @@ func (s *Service) SetAutomaticBilling(ctx context.Context, req *billingv1.SetAut
 	if req.GetLeadDays() > mostLead {
 		return nil, form.Invalid("bills can come %d days before at most", mostLead)
 	}
+	if req.GetAutomatic() {
+		// Then money is taken by itself, too. After a backup, some of it was paid already.
+		if r, err := gateway(ctx, s.store.Queries()); err == nil && r.PaymentService.MissedSince != nil {
+			if err := s.ask(ctx, false); err != nil {
+				s.log.WarnContext(ctx, "ask the payment service what was paid since the backup", "error", err)
+			}
+			if r, err = gateway(ctx, s.store.Queries()); err == nil && r.PaymentService.MissedSince != nil {
+				return nil, errMissed
+			}
+		}
+	}
 	now := s.now()
 	err = s.store.Tx(ctx, func(q *db.Queries) error {
 		if err := form.KeepOpen(ctx, q); err != nil {

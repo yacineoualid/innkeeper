@@ -116,6 +116,7 @@ const (
 	ActionGatewayKeyReplaced    = "billing.gateway_key_replaced"
 	ActionGatewayDisconnected   = "billing.gateway_disconnected"
 	ActionGatewayTrial          = "billing.gateway_trial_set"
+	ActionLostPaymentPlaced     = "billing.lost_payment_placed"
 	ActionUsTaxesSet            = "billing.us_taxes_set"
 	ActionGivenBack             = "billing.given_back"
 	ActionDisputeOpened         = "billing.dispute_opened"

@@ -236,6 +236,7 @@ type BillingSetting struct {
 	LeaveEarly   bool
 	RemindDays   int32
 	RemindShort  bool
+	CopiedAt     *time.Time
 }
 
 type Buyer struct {
@@ -687,6 +688,20 @@ type LedgerMovement struct {
 	UndoesID   *uuid.UUID
 }
 
+type LostPayment struct {
+	ServiceID  uuid.UUID
+	PaymentID  string
+	ChargeID   string
+	Currency   string
+	Amount     int64
+	Number     string
+	CustomerID *uuid.UUID
+	PaidAt     time.Time
+	FoundAt    time.Time
+	MovementID *uuid.UUID
+	DoneAt     *time.Time
+}
+
 type MailAddress struct {
 	ID        uuid.UUID
 	DomainID  uuid.UUID
@@ -933,6 +948,7 @@ type PaymentService struct {
 	BalanceAt       *time.Time
 	SaysUsTaxes     bool
 	UsStates        []string
+	MissedSince     *time.Time
 }
 
 type Plan struct {

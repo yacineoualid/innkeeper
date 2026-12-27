@@ -6,9 +6,6 @@ import {
   type BankEntry,
   BankService,
   type BankTable,
-  CustomerService,
-  InvoiceService,
-  InvoiceState,
   type LoadBankFileResponse,
 } from "@innkeeper/api";
 import { Badge, Button, Card, Checkbox, Notice, SelectField } from "@innkeeper/ui";
@@ -18,6 +15,7 @@ import { type BankColumn, bankColumns, matchText } from "../../lib/bank.ts";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatDate } from "../../lib/format.ts";
 import { moneyText } from "../../lib/money.ts";
+import { type Choice, ChooseForm } from "./ChooseForm.tsx";
 
 /** What came in on the bank account, and which bills it paid (ADR-0047, decision 13). */
 export function BankPage({ canManage }: { canManage: boolean }) {
@@ -230,13 +228,6 @@ function TableForm({
       </div>
     </form>
   );
-}
-
-interface Choice {
-  customerId: string;
-  customerName: string;
-  invoiceId: string;
-  invoiceNumber: string;
 }
 
 function CameInCard({ canManage }: { canManage: boolean }) {
@@ -463,85 +454,5 @@ function EntryItem({
         </Notice>
       )}
     </li>
-  );
-}
-
-/** Chooses whose a payment is, and for which bill. */
-function ChooseForm({
-  onDone,
-  onCancel,
-}: {
-  onDone: (choice: Choice) => void;
-  onCancel: () => void;
-}) {
-  const customers = useQuery(CustomerService.method.listCustomers).data?.customers ?? [];
-  const [customerId, setCustomerId] = useState("");
-  const [invoiceId, setInvoiceId] = useState("");
-  const bills = useQuery(
-    InvoiceService.method.listInvoices,
-    { customerId },
-    { enabled: customerId !== "" },
-  );
-  const open =
-    bills.data?.invoices.filter(
-      (i) => i.state === InvoiceState.OPEN || i.state === InvoiceState.OVERDUE,
-    ) ?? [];
-  return (
-    <form
-      aria-label="Whose is it"
-      noValidate
-      className="flex flex-col gap-3 rounded-md border border-line p-3"
-      onSubmit={(e) => {
-        e.preventDefault();
-        const customer = customers.find((c) => c.id === customerId);
-        if (!customer) return;
-        onDone({
-          customerId,
-          customerName: customer.name,
-          invoiceId,
-          invoiceNumber: open.find((i) => i.id === invoiceId)?.number ?? "",
-        });
-      }}
-    >
-      <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2">
-        <SelectField
-          label="Customer"
-          value={customerId}
-          onChange={(e) => {
-            setCustomerId(e.target.value);
-            setInvoiceId("");
-          }}
-        >
-          <option value="" disabled>
-            Choose…
-          </option>
-          {customers.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </SelectField>
-        <SelectField
-          label="Bill"
-          disabled={!customerId}
-          value={invoiceId}
-          onChange={(e) => setInvoiceId(e.target.value)}
-        >
-          <option value="">Those that are due first</option>
-          {open.map((i) => (
-            <option key={i.id} value={i.id}>
-              {i.number}
-              {i.owed && `, ${moneyText(i.owed)}`}
-            </option>
-          ))}
-        </SelectField>
-      </div>
-      <div className="flex flex-wrap gap-2">
-        <Button type="submit" variant="primary" disabled={!customerId}>
-          It is theirs
-        </Button>
-        <Button onClick={onCancel}>Cancel</Button>
-      </div>
-    </form>
   );
 }

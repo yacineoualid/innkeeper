@@ -47,7 +47,7 @@ If the server was off for some time, all that was due since then comes with the 
 1. Look up the last bill and the last credit note that you sent, such as in the outgoing mail or at a customer's.
 2. Enter the numbers after them in [the settings of bills](bills.md#numbers).
 3. Say until when those customers are billed, with **Billed until…**.
-4. Turn it on again.
+4. Turn it on again. If Stripe is connected, Innkeeper has [asked it what was paid since](cards.md#after-a-restore) before it takes any money.
 
 Keep the PDFs of the lost bills: they are valid, and your bookkeeper needs them.
 

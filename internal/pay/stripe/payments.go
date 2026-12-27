@@ -40,6 +40,8 @@ type intent struct {
 	Meta     map[string]string `json:"metadata"`
 	Error    *Error            `json:"last_payment_error"`
 	Future   string            `json:"setup_future_usage"`
+	Text     string            `json:"description"`
+	Created  int64             `json:"created"`
 	// These two are whole only if one asks for them, and names otherwise.
 	Method whole[method] `json:"payment_method"`
 	Charge whole[charge] `json:"latest_charge"`
@@ -127,6 +129,7 @@ func (i *intent) payment() (pay.Payment, error) {
 	out := pay.Payment{
 		ID: i.ID, State: state, Amount: amountOf(i.Amount, i.Currency), Received: amountOf(i.Received, i.Currency), Real: i.Real, ForBrowser: i.Secret,
 		Ref: pay.Ref{Attempt: idOf(i.Meta[metaAttempt]), Invoice: idOf(i.Meta[metaInvoice]), Customer: idOf(i.Meta[metaCustomer])}, Way: i.Method.v.way(),
+		Number: i.Text, Began: time.Unix(i.Created, 0).UTC(),
 	}
 	if i.Error != nil && state != pay.Paid {
 		out.Refusal = i.Error.refusal()
@@ -301,16 +304,58 @@ func topic(kind string) pay.Topic {
 }
 
 type events struct {
-	Data []struct {
-		ID   string `json:"id"`
-		Type string `json:"type"`
-		Data struct {
-			Object struct {
-				ID string `json:"id"`
-			} `json:"object"`
-		} `json:"data"`
+	Data []event `json:"data"`
+	More bool    `json:"has_more"`
+}
+
+type event struct {
+	ID   string `json:"id"`
+	Type string `json:"type"`
+	Data struct {
+		Object struct {
+			ID   string            `json:"id"`
+			Meta map[string]string `json:"metadata"`
+		} `json:"object"`
 	} `json:"data"`
-	More bool `json:"has_more"`
+}
+
+func (e event) news() pay.News {
+	n := pay.News{About: topic(e.Type), ID: e.Data.Object.ID}
+	n.Ours = n.About == pay.AboutPayment && e.Data.Object.Meta[metaAttempt] != ""
+	return n
+}
+
+// Since implements pay.Service.
+func (c *Client) Since(ctx context.Context, from time.Time, do func(pay.Payment) error) error {
+	params := url.Values{"created[gte]": {strconv.FormatInt(from.Unix(), 10)}, "limit": {strconv.Itoa(page)}, "expand[]": {"data.latest_charge", "data.payment_method"}}
+	for {
+		var got struct {
+			Data []intent `json:"data"`
+			More bool     `json:"has_more"`
+		}
+		if err := c.call(ctx, http.MethodGet, "/v1/payment_intents", params, "", &got); err != nil {
+			return err
+		}
+		for _, i := range got.Data {
+			if i.Meta[metaAttempt] == "" {
+				continue // of something else
+			}
+			p, err := i.payment()
+			if err != nil {
+				return err
+			}
+			if p.State != pay.Paid && p.State != pay.Moving {
+				continue
+			}
+			if err := do(p); err != nil {
+				return err
+			}
+		}
+		if !got.More || len(got.Data) == 0 {
+			return nil
+		}
+		params.Set("starting_after", got.Data[len(got.Data)-1].ID)
+	}
 }
 
 // News implements pay.Service. What an event says of a payment is of the time of the event,
@@ -321,7 +366,7 @@ func (c *Client) News(ctx context.Context, last string) (news []pay.News, next s
 		if err := c.call(ctx, http.MethodGet, "/v1/events", url.Values{"limit": {"1"}, "types[]": about}, "", &e); err != nil || len(e.Data) == 0 {
 			return nil, "", err
 		}
-		return []pay.News{{About: topic(e.Data[0].Type), ID: e.Data[0].Data.Object.ID}}, e.Data[0].ID, nil
+		return []pay.News{e.Data[0].news()}, e.Data[0].ID, nil
 	}
 	seen := map[string]bool{}
 	next = last
@@ -335,7 +380,7 @@ func (c *Client) News(ctx context.Context, last string) (news []pay.News, next s
 			next = e.Data[i].ID
 			if id := e.Data[i].Data.Object.ID; !seen[id] {
 				seen[id] = true
-				news = append(news, pay.News{About: topic(e.Data[i].Type), ID: id})
+				news = append(news, e.Data[i].news())
 			}
 		}
 		if !e.More || len(e.Data) == 0 {

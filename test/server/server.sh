@@ -9,7 +9,8 @@
 #   server.sh install DIST   preflight checks, install with test/server/setup.yaml,
 #                            check the services and the firewall; prints the setup link.
 #                            A small relay takes the control plane's emails (mail.sh),
-#                            and tradeworld.py answers for the tax offices
+#                            tradeworld.py answers for the tax offices, and DIST/tools/stripe
+#                            (test/stripe) for the payment service, if it is there
 #   server.sh install-named DIST
 #                            install a server whose panel has an address of its own, with
 #                            a certificate from Pebble, for the exit check; prints the
@@ -44,7 +45,7 @@ die() {
 	exit 1
 }
 usage() {
-	sed -n '9,29p' "$0" >&2
+	sed -n '9,30p' "$0" >&2
 	exit 2
 }
 
@@ -120,14 +121,24 @@ cmd_firewall() {
 # trade_start: whom a shop depends on, made up (tradeworld.py), from before the
 # installation. The control plane asks there in place of the real ones.
 trade_port=14200
+stripe_port=12111 # the browser loads the fields for the card from there, too
 trade_start() {
-	local dir=/etc/systemd/system/innkeeper-core.service.d
+	local stripe=$1/tools/stripe dir=/etc/systemd/system/innkeeper-core.service.d
 	mkdir -p "$state/trade" "$dir"
 	if [[ ! -f $state/trade.pid ]] || ! kill -0 "$(cat "$state/trade.pid")" 2>/dev/null; then
 		setsid python3 -I "$repo/test/server/tradeworld.py" "$trade_port" "$state/trade" >"$state/trade.log" 2>&1 </dev/null &
 		echo $! >"$state/trade.pid"
 	fi
 	printf '[Service]\nEnvironment=INNKEEPER_VIES_URL=http://127.0.0.1:%s/vies\nEnvironment=INNKEEPER_ECB_URL=http://127.0.0.1:%s/ecb\n' "$trade_port" "$trade_port" >"$dir/ik-checks.conf"
+	if [[ -x $stripe ]]; then
+		if [[ ! -f $state/stripe.pid ]] || ! kill -0 "$(cat "$state/stripe.pid")" 2>/dev/null; then
+			setsid "$stripe" "127.0.0.1:$stripe_port" >"$state/stripe.log" 2>&1 </dev/null &
+			echo $! >"$state/stripe.pid"
+		fi
+		printf 'Environment=INNKEEPER_STRIPE_URL=http://127.0.0.1:%s\n' "$stripe_port" >>"$dir/ik-checks.conf"
+		[[ $(curl -sS --noproxy '*' --retry 20 --retry-delay 1 --retry-all-errors -o /dev/null -w '%{http_code}' "http://127.0.0.1:$stripe_port/v1/account") == 401 ]] ||
+			die "the made-up payment service does not answer: $(tail -5 "$state/stripe.log")"
+	fi
 	curl -fsS --noproxy '*' --retry 20 --retry-delay 1 --retry-all-errors -o /dev/null -d '{"countryCode":"DE","vatNumber":"100"}' \
 		"http://127.0.0.1:$trade_port/vies" || die "the made-up tax office does not answer: $(tail -5 "$state/trade.log")"
 }
@@ -136,7 +147,7 @@ cmd_install() {
 	local dist=$1 link
 	[[ -f $dist/SHA256SUMS ]] || die "$dist has no SHA256SUMS"
 	mkdir -p "$state"
-	trade_start
+	trade_start "$dist"
 	# First: a restart before there is an administrator makes a new setup link.
 	bash "$repo/test/server/mail.sh" relay
 	say "Preflight checks"

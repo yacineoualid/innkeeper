@@ -20,6 +20,7 @@ import (
 
 	setupv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/setup/v1"
 	"github.com/yacineoualid/innkeeper/internal/audit"
+	"github.com/yacineoualid/innkeeper/internal/billing"
 	"github.com/yacineoualid/innkeeper/internal/nodes"
 	"github.com/yacineoualid/innkeeper/internal/ownbackup"
 	"github.com/yacineoualid/innkeeper/internal/setup"
@@ -166,6 +167,10 @@ func (s *Service) Rebuild(ctx context.Context, nodeSvc *nodes.Service, setupSvc 
 			return err
 		}
 		out.BillingHeld = held > 0
+		// Nor does it know what they paid since.
+		if err := billing.Missed(ctx, q, r.madeAt()); err != nil {
+			return err
+		}
 		_, err = audit.Append(ctx, q, now, audit.Event{
 			Action: audit.ActionInnkeeperRestored, TargetType: "installation", TargetID: r.Server.String(),
 			Details: map[string]string{

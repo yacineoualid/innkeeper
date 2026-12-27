@@ -8,8 +8,10 @@ LEFT JOIN organizations o ON o.id = p.trial_customer_id
 WHERE p.seller_id = @seller_id AND p.disconnected_at IS NULL;
 
 -- name: InsertPaymentService :exec
-INSERT INTO payment_services (id, seller_id, service, account_id, account_name, country, real, public_key, key_sealed, key_hint, missing, checked_at, connected_at, connected_by)
-VALUES (@id, @seller_id, @service, @account_id, @account_name, @country, @real, @public_key, @key_sealed, @key_hint, @missing, @now, @now, sqlc.narg('by'));
+INSERT INTO payment_services (id, seller_id, service, account_id, account_name, country, real, public_key, key_sealed, key_hint, missing, checked_at, connected_at, connected_by, missed_since)
+VALUES (@id, @seller_id, @service, @account_id, @account_name, @country, @real, @public_key, @key_sealed, @key_hint, @missing, @now, @now, sqlc.narg('by'),
+    -- It may have been connected after the copy from which Innkeeper was put back.
+    (SELECT b.copied_at FROM billing_settings b WHERE b.seller_id = @seller_id));
 
 -- name: FormerPaymentService :one
 -- The same account, if it was connected before.
@@ -338,3 +340,33 @@ UPDATE us_tax_reports SET problem = @problem WHERE invoice_id = @invoice_id;
 
 -- name: ListTaxReportProblems :many
 SELECT r.invoice_id, r.problem, i.number::text AS number, i.customer_id FROM us_tax_reports r JOIN invoices i ON i.id = r.invoice_id WHERE r.problem <> '' ORDER BY r.created_at DESC LIMIT 50;
+
+-- name: AdoptAttempt :execrows
+-- A payment for a bill that is here, which this database never heard of.
+INSERT INTO payment_attempts (id, service_id, customer_id, invoice_id, currency, amount, real, payment_id, state, created_at, looked_at)
+VALUES (@id, @service_id, @customer_id::uuid, @invoice_id, @currency, @amount, @real, @payment_id::text, 'open', @created_at, @now) ON CONFLICT DO NOTHING;
+
+-- name: CaughtUp :exec
+UPDATE payment_services SET missed_since = NULL WHERE id = @id;
+
+-- name: InsertLostPayment :execrows
+INSERT INTO lost_payments (service_id, payment_id, charge_id, currency, amount, number, customer_id, paid_at, found_at)
+VALUES (@service_id, @payment_id, @charge_id, @currency, @amount, @number, (SELECT o.id FROM organizations o WHERE o.id = @customer_id::uuid), @paid_at, @now) ON CONFLICT DO NOTHING;
+
+-- name: ListLostPayments :many
+SELECT sqlc.embed(l), coalesce(o.name, '')::text AS customer_name FROM lost_payments l LEFT JOIN organizations o ON o.id = l.customer_id WHERE l.done_at IS NULL ORDER BY l.paid_at LIMIT 200;
+
+-- name: LockLostPayment :one
+SELECT * FROM lost_payments WHERE service_id = @service_id AND payment_id = @payment_id FOR UPDATE;
+
+-- name: LostPaymentOfCharge :one
+SELECT * FROM lost_payments WHERE service_id = @service_id AND charge_id = @charge_id;
+
+-- name: DoneLostPayment :exec
+UPDATE lost_payments SET done_at = @now::timestamptz, movement_id = sqlc.narg('movement_id') WHERE service_id = @service_id AND payment_id = @payment_id;
+
+-- name: EntryOfCharge :one
+SELECT * FROM gateway_entries WHERE service_id = @service_id AND source = @charge_id AND kind = 'payment';
+
+-- name: EntryIsOurs :exec
+UPDATE gateway_entries SET elsewhere = false WHERE service_id = @service_id AND entry_id = @entry_id;
