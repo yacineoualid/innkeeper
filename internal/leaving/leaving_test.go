@@ -1,0 +1,321 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package leaving
+
+import (
+	"context"
+	"encoding/json"
+	"log/slog"
+	"net/netip"
+	"os"
+	"regexp"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"connectrpc.com/connect/v2"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+
+	identityv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/identity/v1"
+	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/jobs"
+	"github.com/yacineoualid/innkeeper/internal/mailer"
+	"github.com/yacineoualid/innkeeper/internal/store"
+	"github.com/yacineoualid/innkeeper/internal/store/db"
+	"github.com/yacineoualid/innkeeper/internal/store/storetest"
+)
+
+type harness struct {
+	t      *testing.T
+	st     *store.Store
+	s      *Service
+	now    time.Time
+	events []jobs.Event
+	sent   []mailer.Email
+	gone   []uuid.UUID
+	host   uuid.UUID
+	node   uuid.UUID
+}
+
+func newHarness(t *testing.T) *harness {
+	t.Helper()
+	h := &harness{t: t, st: storetest.New(t), now: time.Date(2027, 1, 4, 10, 0, 0, 0, time.UTC)}
+	h.s = New(h.st, Config{
+		PublicURL: "https://panel.example.com", Now: func() time.Time { return h.now },
+		Emails:  func(context.Context, *db.Queries) (bool, error) { return true, nil },
+		Send:    func(_ context.Context, m mailer.Email) error { h.sent = append(h.sent, m); return nil },
+		Publish: func(_ context.Context, _ pgx.Tx, e jobs.Event) error { h.events = append(h.events, e); return nil },
+		RemoveKeys: func(_ context.Context, _ pgx.Tx, _ *db.Queries, keys []uuid.UUID, _ uuid.UUID, _ *netip.Addr) error {
+			h.gone = append(h.gone, keys...)
+			return nil
+		},
+	}, slog.New(slog.DiscardHandler))
+	h.host = h.one(`SELECT id FROM organizations WHERE kind = 'host' UNION ALL SELECT gen_random_uuid() LIMIT 1`)
+	h.exec(`INSERT INTO organizations (id, name, kind, created_at) VALUES ($1, 'Host', 'host', now()) ON CONFLICT DO NOTHING`, h.host)
+	h.node = uuid.New()
+	h.exec(`INSERT INTO nodes (id, name, roles, enrolled_at, cert_serial, cert_expires_at, facts) VALUES ($1, 'main', '{web}', now(), 's', now(), '{}')`, h.node)
+	return h
+}
+
+func (h *harness) exec(sql string, args ...any) {
+	h.t.Helper()
+	if _, err := h.st.Pool().Exec(h.t.Context(), sql, args...); err != nil {
+		h.t.Fatal(err)
+	}
+}
+
+func (h *harness) one(sql string, args ...any) (id uuid.UUID) {
+	h.t.Helper()
+	if err := h.st.Pool().QueryRow(h.t.Context(), sql, args...).Scan(&id); err != nil {
+		h.t.Fatal(err)
+	}
+	return id
+}
+
+func (h *harness) count(sql string, args ...any) (n int) {
+	h.t.Helper()
+	if err := h.st.Pool().QueryRow(h.t.Context(), sql, args...).Scan(&n); err != nil {
+		h.t.Fatal(err)
+	}
+	return n
+}
+
+// person makes one, who has shown that their address is theirs.
+func (h *harness) person(name string) (uuid.UUID, context.Context) {
+	h.t.Helper()
+	email := strings.ToLower(name) + "@example.org"
+	id := h.one(`INSERT INTO users (email, name, webauthn_handle, email_confirmed_at) VALUES ($1, $2, $3, now()) RETURNING id`, email, name, []byte(name))
+	h.exec(`INSERT INTO sessions (token_hash, user_id, created_at, last_seen_at, expires_at, user_agent, ip_address, verified_at) VALUES ($1, $2, now(), now(), now(), 'Firefox', '192.0.2.7', now())`, []byte("secret of "+name), id)
+	return id, auth.WithPrincipal(h.t.Context(), &auth.Principal{UserID: id, Email: email, Name: name})
+}
+
+func (h *harness) customer(name string, owners ...uuid.UUID) uuid.UUID {
+	h.t.Helper()
+	id := h.one(`INSERT INTO organizations (name, kind, created_at) VALUES ($1, 'customer', now()) RETURNING id`, name)
+	for _, o := range owners {
+		h.member(id, o, "owner")
+	}
+	return id
+}
+
+func (h *harness) member(org, user uuid.UUID, role string) {
+	h.t.Helper()
+	h.exec(`INSERT INTO memberships (user_id, organization_id, role, created_at) VALUES ($1, $2, $3, now())`, user, org, role)
+}
+
+func (h *harness) project(name string, customer uuid.UUID) uuid.UUID {
+	h.t.Helper()
+	return h.one(`INSERT INTO hosting_accounts (id, customer_id, node_id, name, cpu_percent, memory_bytes, processes, disk_bytes, created_at, updated_at) VALUES (gen_random_uuid(), $1, $2, $3, 100, 1073741824, 100, 0, now(), now()) RETURNING id`, customer, h.node, name)
+}
+
+func (h *harness) leaving(ctx context.Context) *identityv1.ReadLeavingResponse {
+	h.t.Helper()
+	res, err := h.s.ReadLeaving(ctx, nil)
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	return res
+}
+
+func (h *harness) delete(ctx context.Context, email string) error {
+	_, err := h.s.DeleteAccount(ctx, &identityv1.DeleteAccountRequest{Email: email})
+	return err
+}
+
+// TestDeleteAccount: somebody deletes their account once nothing stands in the way. What is only
+// theirs goes, and what others need stays.
+func TestDeleteAccount(t *testing.T) {
+	h := newHarness(t)
+	anna, as := h.person("Anna")
+	bert, _ := h.person("Bert")
+	shop, team := h.customer("Tulips", anna), h.customer("Team", anna, bert)
+	h.member(shop, bert, "member")
+	project, others := h.project("tulips", shop), h.project("team", team)
+	key := h.one(`INSERT INTO ssh_keys (id, account_id, name, type, public_key, fingerprint, created_by, created_at) VALUES (gen_random_uuid(), $1, 'laptop', 'ssh-ed25519', 'x', 'SHA256:x', $2, now()) RETURNING id`, others, anna)
+	h.exec(`INSERT INTO invitations (organization_id, email, role, token_hash, created_at, expires_at) VALUES ($1, 'anna@example.org', 'member', 'x', now(), now())`, team)
+
+	is := h.leaving(as)
+	if len(is.GetCloses()) != 1 || is.GetCloses()[0].GetName() != "Tulips" || is.GetCloses()[0].GetOthers() != 1 || is.GetStaff() || !slices.Equal(is.GetSshKeys(), []string{"laptop in team"}) {
+		t.Errorf("what ends: %v", is)
+	}
+	if w := is.GetInTheWay(); len(w) != 1 || w[0].GetKind() != identityv1.InTheWayKind_IN_THE_WAY_KIND_PROJECTS || !slices.Equal(w[0].GetNames(), []string{"tulips"}) || w[0].GetCustomerId() != shop.String() {
+		t.Errorf("in the way: %v", w)
+	}
+	if err := h.delete(as, "anna@example.org"); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+		t.Errorf("with a project: %v", err)
+	}
+	h.exec(`UPDATE hosting_accounts SET removed_at = now(), kept_until = now() + interval '7 days' WHERE id = $1`, project)
+	for _, wrong := range []string{"", "anna", "bert@example.org"} {
+		if err := h.delete(as, wrong); connect.CodeOf(err) != connect.CodeInvalidArgument {
+			t.Errorf("typed %q: %v", wrong, err)
+		}
+	}
+	if len(h.events) != 0 || h.count(`SELECT count(*) FROM users`) != 2 {
+		t.Fatal("something is gone")
+	}
+	if err := h.delete(as, " Anna@Example.org "); err != nil {
+		t.Fatal(err)
+	}
+	for what, n := range map[string][2]int{
+		"their row":                    {h.count(`SELECT count(*) FROM users WHERE id = $1 OR email LIKE 'anna%'`, anna), 0},
+		"their sessions":               {h.count(`SELECT count(*) FROM sessions WHERE user_id = $1`, anna), 0},
+		"invitations to them":          {h.count(`SELECT count(*) FROM invitations`), 0},
+		"the customer that was theirs": {h.count(`SELECT count(*) FROM organizations WHERE id = $1`, shop), 0},
+		"the other one":                {h.count(`SELECT count(*) FROM memberships WHERE organization_id = $1`, team), 1},
+		"its project":                  {h.count(`SELECT count(*) FROM hosting_accounts WHERE customer_id = $1`, team), 1},
+		"the removed project":          {h.count(`SELECT count(*) FROM hosting_accounts WHERE id = $1 AND customer_id IS NULL`, project), 1},
+		"in the log by their number":   {h.count(`SELECT count(*) FROM audit_events WHERE action = 'account.deleted' AND actor_user_id = $1`, anna), 1},
+		"in the log by their name":     {h.count(`SELECT count(*) FROM audit_events WHERE details::text ILIKE '%anna%' OR details::text ILIKE '%tulips%'`), 0},
+	} {
+		if n[0] != n[1] {
+			t.Errorf("%s: %d, want %d", what, n[0], n[1])
+		}
+	}
+	if !slices.Equal(h.gone, []uuid.UUID{key}) {
+		t.Errorf("keys that went: %v", h.gone)
+	}
+	if len(h.events) != 1 {
+		t.Fatalf("events %v", h.events)
+	}
+	if err := h.s.Subscribers()[0].Handle(t.Context(), h.events[0]); err != nil || len(h.sent) != 1 || h.sent[0].To != "anna@example.org" || !strings.Contains(h.sent[0].Text, "Your account at https://panel.example.com is deleted") {
+		t.Errorf("written %+v, %v", h.sent, err)
+	}
+}
+
+// TestInTheWay has each thing that keeps somebody from deleting their account.
+func TestInTheWay(t *testing.T) {
+	h := newHarness(t)
+	olive, as := h.person("Olive")
+	h.member(h.host, olive, "owner")
+	if is := h.leaving(as); !is.GetStaff() || len(is.GetInTheWay()) != 1 || is.GetInTheWay()[0].GetKind() != identityv1.InTheWayKind_IN_THE_WAY_KIND_HOST {
+		t.Errorf("the last owner of the host: %v", is)
+	}
+	if err := h.delete(as, "olive@example.org"); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+		t.Errorf("the last owner of the host: %v", err)
+	}
+	sam, _ := h.person("Sam")
+	h.member(h.host, sam, "owner")
+	if is := h.leaving(as); !is.GetStaff() || len(is.GetInTheWay()) != 0 {
+		t.Errorf("one of two owners of the host: %v", is)
+	}
+
+	shop := h.customer("Tulips", olive)
+	kinds := func() (out []string) {
+		for _, w := range h.leaving(as).GetInTheWay() {
+			out = append(out, strings.TrimPrefix(w.GetKind().String(), "IN_THE_WAY_KIND_")+" "+strings.Join(w.GetNames(), ","))
+		}
+		return out
+	}
+	h.one(`INSERT INTO sellers (legal_name, trade_name, address_lines, city, country, email, currency, created_at, updated_at) VALUES ('Ada', 'Ada', '{x}', 'Berlin', 'DE', 'hello@ada.example', 'EUR', now(), now()) RETURNING id`)
+	product := h.one(`INSERT INTO products (kind, name, shelf, created_at, updated_at) VALUES ('other', 'Help', 'on_sale', now(), now()) RETURNING id`)
+	price := h.one(`INSERT INTO product_prices (product_id, currency, period, amount, setup, tax_included, created_at) VALUES ($1, 'EUR', 'month', 500, 0, true, now()) RETURNING id`, product)
+	h.exec(`INSERT INTO subscriptions (customer_id, product_id, price_id, started_at) VALUES ($1, $2, $3, now())`, shop, product, price)
+	h.exec(`INSERT INTO orders (number, state, customer_id, product_id, price_id, buyer, language, currency, gross, facts, agreed, real, again, created_at, looked_at) VALUES ('A-1', 'open', $1, $2, $3, '{}', 'en', 'EUR', 500, '{}', '[]', true, true, now(), now())`, shop, product, price)
+	if got := kinds(); !slices.Equal(got, []string{"PRODUCTS Help", "ORDERS A-1"}) {
+		t.Errorf("in the way: %v", got)
+	}
+	h.exec(`UPDATE subscriptions SET ended_at = now()`)
+	h.exec(`DELETE FROM orders`)
+	h.exec(`WITH m AS (INSERT INTO ledger_movements (key, kind, customer_id, happened_at, created_at) VALUES ('x', 'received', $1, now(), now()) RETURNING id)
+		INSERT INTO ledger_entries (movement_id, account, customer_id, currency, amount) SELECT m.id, v.account, v.customer, 'EUR', v.amount FROM m, (VALUES ('credit', $1::uuid, -100), ('bank', NULL, 100)) v (account, customer, amount)`, shop)
+	if got := kinds(); !slices.Equal(got, []string{"BILLS "}) {
+		t.Errorf("in the way: %v", got)
+	}
+	if err := h.delete(as, "olive@example.org"); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+		t.Errorf("with money that is theirs: %v", err)
+	}
+}
+
+// TestMyData: everybody gets what is kept about them, and nothing of others.
+func TestMyData(t *testing.T) {
+	h := newHarness(t)
+	anna, as := h.person("Anna")
+	bert, asBert := h.person("Bert")
+	h.customer("Tulips", anna)
+	h.customer("Bikes", bert)
+	report := func(email string) {
+		h.exec(`INSERT INTO reports (number, received_at, kind, addresses, not_here, why, name, email, language) VALUES ($1, now(), 'other', '{}', '{}', $2, '', $1, 'en')`, email, "a report of "+email)
+	}
+	report("anna@example.org")
+	report("bert@example.org")
+	read := func(ctx context.Context) (string, map[string][]map[string]any) {
+		t.Helper()
+		res, err := h.s.ReadMyData(ctx, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got struct {
+			Kept map[string][]map[string]any `json:"kept_about_you"`
+		}
+		if err := json.Unmarshal([]byte(res.GetFile()), &got); err != nil {
+			t.Fatal(err)
+		}
+		return res.GetFile(), got.Kept
+	}
+	file, kept := read(as)
+	if kept["account"][0]["email"] != "anna@example.org" || kept["sessions"][0]["ip_address"] != "192.0.2.7" || kept["roles"][0]["in"] != "Tulips" || kept["customers"][0]["name"] != "Tulips" || len(kept["reports"]) != 1 {
+		t.Errorf("Anna gets\n%s", file)
+	}
+	if strings.Contains(strings.ToLower(file), "bert") || strings.Contains(file, "Bikes") || strings.Contains(file, "token") {
+		t.Errorf("Anna gets\n%s", file)
+	}
+	// Anybody can enter anybody's address: it says nothing until they have shown that it is theirs.
+	h.exec(`UPDATE users SET email_confirmed_at = NULL WHERE id = $1`, bert)
+	if file, kept := read(asBert); len(kept["reports"]) != 0 || len(kept["account"]) != 1 {
+		t.Errorf("Bert, whose address may be somebody else's, gets\n%s", file)
+	}
+}
+
+// TestMyDataHasEveryTable follows the foreign keys from people and customers: what is kept about
+// them must be in what they get, or have a reason here why it is not.
+func TestMyDataHasEveryTable(t *testing.T) {
+	st := storetest.New(t)
+	rows, err := st.Pool().Query(t.Context(), `SELECT DISTINCT c.conrelid::regclass::text FROM pg_constraint c WHERE c.contype = 'f' AND c.confrelid IN ('users'::regclass, 'organizations'::regclass, 'memberships'::regclass) ORDER BY 1`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	sql, err := os.ReadFile("../store/queries/leaving.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	query, _, _ := strings.Cut(string(sql), "-- name: OwnedAlone")
+	why := map[string][]string{
+		"what the project has, which comes along with it, and only says who made it": {
+			"accepted_files", "app_installations", "backups", "container_app_variables", "container_apps", "database_users", "databases", "environment_variables", "hosting_accounts",
+			"mail_addresses", "mail_domains", "mail_passwords", "mailboxes", "processes", "registry_logins", "restores", "sites", "suspensions", "zone_keys", "zone_versions", "zones", "ended_projects",
+		},
+		"the host's own, which only says who of the staff did it": {
+			"advice_put_away", "join_tokens", "mail_let_go", "name_server_copies", "payment_services", "price_changes", "recovery_key", "term_versions", "unwelcome", "update_runs", "vouchers", "left_out", "customer_places",
+		},
+		"over within hours": {"database_tool_sessions", "mailbox_openings", "webauthn_ceremonies", "recovery_tokens", "keep_links"},
+		"about a bill or a payment that is there already": {
+			"bank_entries", "billing_problems", "fraud_warnings", "gateway_refunds", "late_bills", "ledger_entries", "ledger_movements", "lost_payments", "notices", "payers", "price_offers",
+		},
+	}
+	n := 0
+	for rows.Next() {
+		var table string
+		if err := rows.Scan(&table); err != nil {
+			t.Fatal(err)
+		}
+		n++
+		there := regexp.MustCompile(`FROM (\(SELECT \* FROM )?` + table + `( t| e)?\b`).MatchString(query)
+		for reason, tables := range why {
+			if slices.Contains(tables, table) {
+				if there {
+					t.Errorf("%s is in it, and also left out as %s", table, reason)
+				}
+				there = true
+			}
+		}
+		if !there {
+			t.Errorf("nobody gets what %s has about them", table)
+		}
+	}
+	if n < 50 {
+		t.Errorf("only %d tables", n)
+	}
+}

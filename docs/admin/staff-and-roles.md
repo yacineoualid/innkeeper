@@ -67,6 +67,10 @@ Open **Your account** from the console menu, or from the menu under your name at
 
 **Your account** shows it. Emails about your account go there, and customers and guests [get back in](customers.md#when-somebody-has-lost-their-passkeys) with it. With an [email relay](setup-and-settings.md#email-relay), you can use another one: enter it, confirm with your passkey, and open the link that goes there, in the browser in which you are signed in. The link holds for a day. The old address gets an email about it. Nobody can use an address that is somebody else's.
 
+## Your data, and deleting your account
+
+**Your account** also gives you a file with all that Innkeeper has about you, and deletes your account. [What that means](customers.md#when-somebody-wants-to-leave-altogether) is the same for staff and customers.
+
 ## Recover an account
 
 If someone on the staff has lost every passkey, a person with root access to the server makes a **recovery link** for them. Staff get no link by email, as a mailbox must not open a whole server. [Customers and guests](customers.md#when-somebody-has-lost-their-passkeys) do.

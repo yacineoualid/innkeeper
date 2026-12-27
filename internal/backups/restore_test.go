@@ -488,6 +488,9 @@ func TestBackupDownload(t *testing.T) {
 		return &sending{left: []*agentv1.TunnelRequest{{Data: []byte("hello")}, {End: &agentv1.TunnelEnd{}}}},
 			&agentv1.AgentResponse{Result: &agentv1.AgentResponse_DownloadBackup{DownloadBackup: answer}}, nil
 	}
+	h.svc.cfg.Along = func(_ context.Context, project uuid.UUID) ([]*agentv1.TextFile, error) {
+		return []*agentv1.TextFile{{Name: "README.html", Text: "all of " + project.String()}}, nil
+	}
 	get := func(url string) *httptest.ResponseRecorder {
 		mux := http.NewServeMux()
 		for pattern, handler := range h.svc.Routes() {
@@ -521,6 +524,10 @@ func TestBackupDownload(t *testing.T) {
 			&backupv1.CreateBackupDownloadRequest{BackupId: b, Part: &backupv1.CreateBackupDownloadRequest_Mailbox{Mailbox: "anna@example.com"}},
 			folder, `mailbox:"anna@example.com"`, "anna@example.com.zip", "mailbox anna@example.com",
 		},
+		{
+			&backupv1.CreateBackupDownloadRequest{BackupId: b, Part: &backupv1.CreateBackupDownloadRequest_All{All: true}},
+			folder, `all:{texts:{name:"README.html" text:"all of ` + p + `"}}`, "alice.zip", "everything",
+		},
 	} {
 		answer = tc.answer
 		d, err := h.svc.CreateBackupDownload(h.owner, tc.req)
@@ -544,6 +551,7 @@ func TestBackupDownload(t *testing.T) {
 		code connect.Code
 	}{
 		"nothing":            {&backupv1.CreateBackupDownloadRequest{BackupId: b}, connect.CodeInvalidArgument},
+		"not everything":     {&backupv1.CreateBackupDownloadRequest{BackupId: b, Part: &backupv1.CreateBackupDownloadRequest_All{}}, connect.CodeInvalidArgument},
 		"out of the home":    {fileOf("../bob"), connect.CodeInvalidArgument},
 		"no backup":          {&backupv1.CreateBackupDownloadRequest{BackupId: p, Part: fileOf("a").GetPart()}, connect.CodeNotFound},
 		"another's database": {&backupv1.CreateBackupDownloadRequest{BackupId: b, Part: &backupv1.CreateBackupDownloadRequest_Database{Database: &backupv1.BackupDatabaseName{Engine: "mariadb", Name: "bob_shop"}}}, connect.CodeInvalidArgument},

@@ -73,7 +73,9 @@ export function AuditLog() {
 
 function EventRow({ event }: { event: AuditEvent }) {
   const who =
-    event.actorName || event.actorEmail || (event.actorUserId ? "Deleted user" : "System");
+    event.actorName ||
+    event.actorEmail ||
+    (event.actorUserId ? `Deleted user ${event.actorUserId.slice(0, 8)}` : "System");
   const details = Object.entries(event.details).sort(([a], [b]) => a.localeCompare(b));
   return (
     <tr className="align-top">

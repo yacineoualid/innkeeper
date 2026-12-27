@@ -173,9 +173,29 @@ Their account stays, as it may be used elsewhere.
 
 You can [suspend it](suspending.md): nothing of it runs, and nothing of it is lost. Its people read why, and change nothing until you let it go on.
 
+## When somebody wants to leave altogether
+
+Under **Your account**, everybody finds:
+
+- **What is kept about you**: a file with all that Innkeeper has about them. The EU's data protection law gives everybody a right to that (articles 15 and 20 of the [GDPR](https://eur-lex.europa.eu/eli/reg/2016/679/oj)). If somebody asks you by letter instead, tell them where it is. What you have elsewhere, such as in your emails, you have to add yourself.
+- **Delete your account**. If they are the last owner of a customer, that is closed with it. So these things have to be done first, and the page says which, with a link to each: its projects are removed, its products have ended, no order is open, every bill is paid, and no money is left that is theirs.
+
+What goes: their name, email address, passkeys, sessions and choices, and with the customer its address, its ways to pay (also at the payment service) and who is in it. They get an email that it is done.
+
+What stays, and why:
+
+| | |
+|---|---|
+| Bills, with the address on them | The tax office wants them, in Germany for eight years. The GDPR allows it (article 17 (3) (b)) |
+| Who agreed to which terms | It shows what was agreed, for as long as somebody can go to court about it |
+| Backups of removed projects | Until they are [too old](backups.md#removing-a-project) |
+| The audit log | It has a number instead of the name: **Deleted user 1a2b3c4d**. What was done to customers or people before that has their names as they were then |
+
+The last owner of the host itself cannot delete their account. Make somebody else an owner first.
+
 ## Remove a customer
 
-A customer without projects can be removed, at the bottom of its page. Its people lose their access. If one of its removed projects comes [back from its backups](backups.md) later, it is yours.
+A customer without projects can be removed, at the bottom of its page, once its products have ended, no order is open and its bills are settled. Its people lose their access. If one of its removed projects comes [back from its backups](backups.md) later, it is yours.
 
 ## The audit log
 

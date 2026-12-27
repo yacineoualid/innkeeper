@@ -40,6 +40,8 @@ type part struct {
 	path, engine, base string
 	// mailbox is the address of one, instead of a path.
 	mailbox string
+	// all is everything, instead of a path.
+	all bool
 }
 
 // partOf checks what is to be downloaded, and says it for the audit log.
@@ -80,6 +82,11 @@ func partOf(account string, req *backupv1.CreateBackupDownloadRequest) (p part, 
 		}
 		p.mailbox, p.base = address, address
 		return p, "mailbox " + address, nil
+	case *backupv1.CreateBackupDownloadRequest_All:
+		if i.All {
+			p.all, p.base = true, account
+			return p, "everything", nil
+		}
 	}
 	return bad("say what to download")
 }
@@ -142,6 +149,14 @@ func (s *Service) openDownload(ctx context.Context, p part) (download.Content, e
 		req.Part = &agentv1.DownloadBackupRequest_Database{Database: &agentv1.BackupDatabase{Engine: p.engine, Name: p.base}}
 	case p.mailbox != "":
 		req.Part = &agentv1.DownloadBackupRequest_Mailbox{Mailbox: p.mailbox}
+	case p.all:
+		all := &agentv1.AllOfBackup{}
+		if s.cfg.Along != nil {
+			if all.Texts, err = s.cfg.Along(ctx, p.project); err != nil {
+				return download.Content{}, s.fail(ctx, "write down a project's settings for a download", err)
+			}
+		}
+		req.Part = &agentv1.DownloadBackupRequest_All{All: all}
 	}
 	tun, resp, err := s.cfg.OpenTunnel(ctx, b.NodeID, &agentv1.AgentRequest{Body: &agentv1.AgentRequest_DownloadBackup{DownloadBackup: req}}, nodes.MaxRequestTimeout)
 	if err := readError(resp, err); err != nil {

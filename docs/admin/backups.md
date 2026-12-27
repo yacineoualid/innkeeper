@@ -210,9 +210,29 @@ Under **Look inside**, the button next to a file, a folder, a database, a volume
 - The older `mysql` client of MySQL stops at the first line of a MariaDB database, `/*M!999999\- enable the sandbox mode */`. Remove that line for it.
 - **Load such files into an empty database, as a user of that database only, never as an administrator**: what is in them comes from the project.
 
+### Everything at once
+
+**Take everything along**, below the list of backups, gives all of a project as one ZIP archive. Customers can do that themselves, at any time and at no cost, whoever may download from backups. You can send it to them, too. It is made from the newest backup, so back up first if something has changed.
+
+| In it | |
+|---|---|
+| `README.html` | What is where, and how another host takes it over. In German for customers who read German |
+| `files/` | The files of the project, with its sites |
+| `databases/` | Each database as SQL |
+| `mail/` | A folder for each address, and in it the messages in their folders. Each is a file (`.eml`) that mail programs open. Its rules for sorting are there, too |
+| `volumes/` | The data of container apps |
+| `dns/` | The records of each domain as a zone file, as they are now |
+| `settings.json` | Sites, databases, apps, jobs, mail addresses and SSH keys as they are now, for people and programs |
+
+There are no passwords and no secrets in it, as nobody can read them here. Contacts in webmail are not in it either; whoever has the mailbox exports them there.
+
+It is packed while it is sent, so nothing of it takes space on the server. A download that breaks off is no archive that opens, so nobody takes half of it for all.
+
+If you host for others in the EU, the [Data Act](https://eur-lex.europa.eu/eli/reg/2023/2854/oj) may want this of you: whoever changes to another provider has to get their data in a common form, and from 12 January 2027 at no cost. Whether hosting of websites is covered by it is not settled. Ask your lawyer.
+
 ### Taking data along
 
-When a project is suspended because [a bill is not paid](late-bills.md) or because its [product has ended](renewals.md#ending), its people can change nothing in it, and still download from its backups: files, databases, volumes and mailboxes. It is their data, also while they owe you something. In the moment in which it is suspended, Innkeeper makes a backup for that. The emails about it have the link.
+When a project is suspended because [a bill is not paid](late-bills.md) or because its [product has ended](renewals.md#ending), its people can change nothing in it, and still download from its backups: files, databases, volumes and mailboxes, or [everything at once](#everything-at-once). It is their data, also while they owe you something. In the moment in which it is suspended, Innkeeper makes a backup for that. The emails about it have the link.
 
 If you suspended the project yourself, they cannot. There may be something in it that nobody should pass on, so look first, and download for them what they need.
 

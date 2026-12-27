@@ -2751,6 +2751,7 @@ type CreateBackupDownloadRequest struct {
 	//	*CreateBackupDownloadRequest_Database
 	//	*CreateBackupDownloadRequest_Volume
 	//	*CreateBackupDownloadRequest_Mailbox
+	//	*CreateBackupDownloadRequest_All
 	Part          isCreateBackupDownloadRequest_Part `protobuf_oneof:"part"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2836,6 +2837,15 @@ func (x *CreateBackupDownloadRequest) GetMailbox() string {
 	return ""
 }
 
+func (x *CreateBackupDownloadRequest) GetAll() bool {
+	if x != nil {
+		if x, ok := x.Part.(*CreateBackupDownloadRequest_All); ok {
+			return x.All
+		}
+	}
+	return false
+}
+
 type isCreateBackupDownloadRequest_Part interface {
 	isCreateBackupDownloadRequest_Part()
 }
@@ -2858,6 +2868,13 @@ type CreateBackupDownloadRequest_Mailbox struct {
 	Mailbox string `protobuf:"bytes,5,opt,name=mailbox,proto3,oneof"`
 }
 
+type CreateBackupDownloadRequest_All struct {
+	// All of the project, as one ZIP archive to take elsewhere: files, databases as SQL,
+	// volumes, messages as files, the domains' DNS records as zone files, and the project's
+	// settings as JSON, with a page that explains it. The last two are as they are now.
+	All bool `protobuf:"varint,6,opt,name=all,proto3,oneof"`
+}
+
 func (*CreateBackupDownloadRequest_File) isCreateBackupDownloadRequest_Part() {}
 
 func (*CreateBackupDownloadRequest_Database) isCreateBackupDownloadRequest_Part() {}
@@ -2865,6 +2882,8 @@ func (*CreateBackupDownloadRequest_Database) isCreateBackupDownloadRequest_Part(
 func (*CreateBackupDownloadRequest_Volume) isCreateBackupDownloadRequest_Part() {}
 
 func (*CreateBackupDownloadRequest_Mailbox) isCreateBackupDownloadRequest_Part() {}
+
+func (*CreateBackupDownloadRequest_All) isCreateBackupDownloadRequest_Part() {}
 
 type BackupDatabaseName struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -3659,13 +3678,14 @@ const file_innkeeper_backup_v1_backup_proto_rawDesc = "" +
 	"\x10BackupMailFolder\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1a\n" +
 	"\bmessages\x18\x02 \x01(\x04R\bmessages\x12\x14\n" +
-	"\x05bytes\x18\x03 \x01(\x04R\x05bytes\"\x82\x02\n" +
+	"\x05bytes\x18\x03 \x01(\x04R\x05bytes\"\x96\x02\n" +
 	"\x1bCreateBackupDownloadRequest\x12!\n" +
 	"\tbackup_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\bR\bbackupId\x12\x14\n" +
 	"\x04file\x18\x02 \x01(\tH\x00R\x04file\x12E\n" +
 	"\bdatabase\x18\x03 \x01(\v2'.innkeeper.backup.v1.BackupDatabaseNameH\x00R\bdatabase\x12?\n" +
 	"\x06volume\x18\x04 \x01(\v2%.innkeeper.backup.v1.BackupVolumeNameH\x00R\x06volume\x12\x1a\n" +
-	"\amailbox\x18\x05 \x01(\tH\x00R\amailboxB\x06\n" +
+	"\amailbox\x18\x05 \x01(\tH\x00R\amailbox\x12\x12\n" +
+	"\x03all\x18\x06 \x01(\bH\x00R\x03allB\x06\n" +
 	"\x04part\"@\n" +
 	"\x12BackupDatabaseName\x12\x16\n" +
 	"\x06engine\x18\x01 \x01(\tR\x06engine\x12\x12\n" +
@@ -3947,6 +3967,7 @@ func file_innkeeper_backup_v1_backup_proto_init() {
 		(*CreateBackupDownloadRequest_Database)(nil),
 		(*CreateBackupDownloadRequest_Volume)(nil),
 		(*CreateBackupDownloadRequest_Mailbox)(nil),
+		(*CreateBackupDownloadRequest_All)(nil),
 	}
 	file_innkeeper_backup_v1_backup_proto_msgTypes[48].OneofWrappers = []any{
 		(*RestoreItem_File)(nil),

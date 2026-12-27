@@ -173,6 +173,7 @@ const (
 	ActionNodeRemoved           = "nodes.node_removed"
 	ActionFirewallChanged       = "nodes.firewall_changed"
 	ActionInsideChanged         = "nodes.inside_changed"
+	ActionAccountDeleted        = "account.deleted"
 	ActionReportReceived        = "reports.received"
 	ActionReportDecided         = "reports.decided"
 	ActionReportContactsSaved   = "reports.contacts_saved"

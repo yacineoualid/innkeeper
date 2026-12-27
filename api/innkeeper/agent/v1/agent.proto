@@ -2504,7 +2504,22 @@ message DownloadBackupRequest {
     // The address of a mailbox. Its messages come as a ZIP archive, in folders as Maildir
     // has them.
     string mailbox = 4;
+    // All of the project, as one ZIP archive for whoever takes it elsewhere.
+    AllOfBackup all = 5;
   }
+}
+
+// AllOfBackup is everything that a project has: its files, its databases as SQL, its container
+// apps' volumes, and each message of its mailboxes as a file.
+message AllOfBackup {
+  // What the control plane adds, such as the project's settings.
+  repeated TextFile texts = 1;
+}
+
+message TextFile {
+  // Its path in the archive.
+  string name = 1;
+  string text = 2;
 }
 
 // BackupDatabase is a database in a backup.

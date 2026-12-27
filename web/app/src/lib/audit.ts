@@ -107,6 +107,7 @@ const actions: Record<string, string> = {
   "nodes.node_enrolled": "Server joined",
   "nodes.node_removed": "Server removed",
   "nodes.firewall_changed": "Firewall changed",
+  "account.deleted": "Account deleted",
   "reports.received": "Report received",
   "reports.decided": "Report decided",
   "reports.contacts_saved": "Addresses for reports changed",

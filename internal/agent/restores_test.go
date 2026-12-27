@@ -4,6 +4,8 @@ package agent
 
 import (
 	"archive/tar"
+	"archive/zip"
+	"bytes"
 	"compress/gzip"
 	"context"
 	"encoding/json"
@@ -56,6 +58,8 @@ type restoreBed struct {
 	// tick is called before each thing that takes time; an error from it is
 	// what that comes to.
 	tick func() error
+	// end is how an archive ends, once all of it was written; nil for well.
+	end error
 	// requeued are the container apps that were asked for again.
 	requeued []string
 	// seen are the rights that the project's user was given, one after another.
@@ -290,7 +294,7 @@ func (b *restoreBed) restic(ctx context.Context, dir, _ string, _ backup.Source,
 		return err
 	})
 	if err == nil && q.Archive != "" {
-		err = archive.Close()
+		err = errors.Join(archive.Close(), b.end)
 	}
 	return err
 }
@@ -1148,6 +1152,106 @@ func TestDownloadBackup(t *testing.T) {
 	}
 	if _, resp, _ := get(file("/files/big")); resp.GetError().GetCode() != agentv1.AgentError_CODE_BUSY {
 		t.Errorf("too many: %v", resp)
+	}
+}
+
+// TestDownloadAll: all of a project, as one archive that people open on any computer.
+func TestDownloadAll(t *testing.T) {
+	b := newRestoreBed(t)
+	b.withApp()
+	b.withMail()
+	b.file(mailBefore+"then-1/Maildir/cur/5.e.h,S=4:2,RS", "five", 0o600)
+	b.file("snap/files/sites/press/a:b?.txt", "odd", 0o600)
+	b.file("snap/databases/mariadb/bob_shop.sql", "another's", 0o600)
+	leadsTo, err := os.Readlink(b.root + "/snap/files/sites/press/public/link")
+	if err != nil {
+		t.Fatal(err)
+	}
+	texts := []*agentv1.TextFile{{Name: "README.html", Text: "<h1>Hello"}, {Name: "dns/example.com.zone", Text: "$ORIGIN"}}
+	get := func(texts []*agentv1.TextFile) (*zip.Reader, *agentv1.AgentResponse, *agentv1.TunnelEnd) {
+		tun := newFakeTunnel()
+		ctx := withTunnels(t.Context(), tunnelOpener{base: t.Context(), open: func(context.Context, string) (tunnel, error) { return tun, nil }})
+		resp, _ := b.r.answer(ctx, &agentv1.AgentRequest{Id: "1", Body: &agentv1.AgentRequest_DownloadBackup{DownloadBackup: &agentv1.DownloadBackupRequest{
+			Source: restoreRequest("").GetSource(), Part: &agentv1.DownloadBackupRequest_All{All: &agentv1.AllOfBackup{Texts: texts}},
+		}}})
+		if resp.GetError() != nil {
+			return nil, resp, nil
+		}
+		var got bytes.Buffer
+		for m := range tun.out {
+			if m.GetEnd() != nil {
+				z, _ := zip.NewReader(bytes.NewReader(got.Bytes()), int64(got.Len()))
+				return z, resp, m.GetEnd()
+			}
+			got.Write(m.GetData())
+		}
+		return nil, resp, nil
+	}
+	z, resp, end := get(texts)
+	if z == nil || end.GetExitCode() != 0 || resp.GetDownloadBackup().GetType() != agentv1.BackupFileType_BACKUP_FILE_TYPE_FOLDER {
+		t.Fatalf("no archive: %v, %v", resp, end)
+	}
+	got := map[string]string{}
+	for _, f := range z.File {
+		r, err := f.Open()
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, err := io.ReadAll(r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if f.Mode()&fs.ModeSymlink != 0 {
+			body = append([]byte("-> "), body...)
+		}
+		if _, twice := got[f.Name]; twice {
+			t.Errorf("%s is there twice", f.Name)
+		}
+		got[f.Name] = string(body)
+	}
+	if z.File[0].Name != "README.html" {
+		t.Errorf("first comes %s", z.File[0].Name)
+	}
+	for name, want := range map[string]string{
+		"README.html": "<h1>Hello", "dns/example.com.zone": "$ORIGIN",
+		"databases/mariadb/alice_press.sql": "-- as SQL: the database before", "databases/mariadb/alice_press2.sql": "-- as SQL: another",
+		"volumes/shop_data/_data/rows": "before", "volumes/shop_data/_data/sub/": "", "files/sites/press/settings": b.read("snap/files/sites/press/settings"),
+		"files/sites/press/a:b?.txt": "odd", "files/sites/press/public/link": "-> " + leadsTo,
+		"mail/anna@example.com/INBOX/1.a.h.eml": "one", "mail/anna@example.com/INBOX/2.b.h.eml": "two", "mail/anna@example.com/INBOX/5.e.h-RS.eml": "five",
+		"mail/anna@example.com/Old/Entwürfe/3.c.h-Da.eml": "three", "mail/anna@example.com/rules.sieve": "keep;", "mail/gone@example.com/INBOX/4.d.h.eml": "four",
+	} {
+		if body, ok := got[name]; !ok || body != want {
+			t.Errorf("%s: %q, %t, want %q", name, body, ok, want)
+		}
+	}
+	for name := range got {
+		for _, no := range []string{"bob", "fifo", "webmail.sqlite", "subscriptions", "tmp", "config"} {
+			if strings.Contains(name, no) {
+				t.Errorf("%s is in it", name)
+			}
+		}
+	}
+	for _, name := range []string{"../x", "/x", "a//b", ""} {
+		if _, resp, _ := get([]*agentv1.TextFile{{Name: name}}); resp.GetError().GetCode() != agentv1.AgentError_CODE_INVALID {
+			t.Errorf("a text at %q: %v", name, resp)
+		}
+	}
+	// One that breaks off is no archive, so nobody takes it for all that they had. Neither is one
+	// of which it only shows at the very end.
+	b.end = errors.New("a pack was damaged")
+	if z, _, end := get(texts); z != nil || end.GetExitCode() != 1 || !strings.Contains(end.GetReason(), "a pack was damaged") {
+		t.Errorf("one that fails at the end: %v, %v", z, end)
+	}
+	b.end = nil
+	b.tick = func() error {
+		if len(b.r.downloads) == 1 && b.read("half") == "none" {
+			b.file("half", "x", 0o600)
+			return nil
+		}
+		return errors.New("the network went away")
+	}
+	if z, _, end := get(texts); z != nil || end.GetExitCode() != 1 {
+		t.Errorf("one that breaks off: %v, %v", z, end)
 	}
 }
 

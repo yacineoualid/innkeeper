@@ -32,6 +32,7 @@ import { formatTime } from "../../lib/format.ts";
 import { formatBytes } from "../../lib/nodes.ts";
 import { isStaff, useCurrentUser } from "../../lib/session.ts";
 import { BackupContents } from "./BackupContents.tsx";
+import { TakeAlong } from "./TakeAlong.tsx";
 
 /** How many backups, and what was put back, are shown until more are asked for. */
 const few = 10;
@@ -98,95 +99,102 @@ export function Backups({
     );
   }
   return (
-    <Card title="Backups">
-      <div className="flex flex-col gap-4">
-        {error && <Notice tone="danger">{errorMessage(error)}</Notice>}
-        {isPending && <p className="text-fg-muted">Loading…</p>}
-        {data && !place && (
-          <Notice tone="warning">
-            This project is not backed up: there is no place for backups yet.{" "}
-            {staff ? (
-              <>
-                Choose one in{" "}
-                <Link to="/console/settings" className="underline underline-offset-4">
-                  Settings
-                </Link>
-                .
-              </>
-            ) : (
-              "Your host chooses one."
-            )}
-          </Notice>
-        )}
-        {place && <PlaceNotes place={place} stored={data?.storedBytes ?? 0n} staff={staff} />}
-        {data?.problems
-          .filter((p) => p.kind === BackupProblemKind.MISSING || p.kind === BackupProblemKind.GONE)
-          .map((p) => (
-            <Notice key={p.kind} tone="danger">
-              {describeProblem(p).text}
+    <div className="flex flex-col gap-6">
+      <Card title="Backups">
+        <div className="flex flex-col gap-4">
+          {error && <Notice tone="danger">{errorMessage(error)}</Notice>}
+          {isPending && <p className="text-fg-muted">Loading…</p>}
+          {data && !place && (
+            <Notice tone="warning">
+              This project is not backed up: there is no place for backups yet.{" "}
+              {staff ? (
+                <>
+                  Choose one in{" "}
+                  <Link to="/console/settings" className="underline underline-offset-4">
+                    Settings
+                  </Link>
+                  .
+                </>
+              ) : (
+                "Your host chooses one."
+              )}
             </Notice>
-          ))}
-        {data?.damage && (
-          <Notice tone="danger">
-            The backups may be damaged. {data.damage} A new backup stores again what is missing.
-          </Notice>
-        )}
-        {place && canManage && (
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <Switch
-              label="Back up every night"
-              checked={data?.nightly ?? false}
-              disabled={busy !== undefined}
-              onChange={(nightly) =>
-                void act("nightly", () =>
-                  client.setNightlyBackups({ accountId: projectId, nightly }),
-                )
-              }
-            />
-            <Button
-              busy={busy === "start"}
-              disabled={busy !== undefined || backups.some(goesOn)}
-              onClick={() => void act("start", () => client.startBackup({ accountId: projectId }))}
-            >
-              Back up now
-            </Button>
-          </div>
-        )}
-        {place && data?.nextAt && (
-          <p className="text-sm text-fg-muted">The next one is due {formatTime(data.nextAt)}.</p>
-        )}
-        {place && data && !data.nightly && (
-          <Notice tone="warning">Nightly backups are off for this project.</Notice>
-        )}
-        {canTake && !canManage && backups.some(usable) && (
-          <Notice tone="info" title="You can take your data along">
-            Look inside a backup to download files, databases and mailboxes from it.
-          </Notice>
-        )}
-        {failure && <Notice tone="danger">{failure}</Notice>}
-        {restores.length > 0 && <Restores restores={restores} />}
-        {place && backups.length === 0 && (
-          <p className="text-sm text-fg-muted">There are no backups yet.</p>
-        )}
-        {backups.length > 0 && (
-          <ul aria-label="Backups" className="divide-y divide-line">
-            {(all ? backups : backups.slice(0, few)).map((b) => (
-              <BackupItem
-                key={b.id}
-                backup={b}
-                here={place?.name}
-                onOpen={canTake && usable(b) ? () => setOpened(b) : undefined}
-              />
+          )}
+          {place && <PlaceNotes place={place} stored={data?.storedBytes ?? 0n} staff={staff} />}
+          {data?.problems
+            .filter(
+              (p) => p.kind === BackupProblemKind.MISSING || p.kind === BackupProblemKind.GONE,
+            )
+            .map((p) => (
+              <Notice key={p.kind} tone="danger">
+                {describeProblem(p).text}
+              </Notice>
             ))}
-          </ul>
-        )}
-        {!all && backups.length > few && (
-          <div>
-            <Button onClick={() => setAll(true)}>Show all {backups.length}</Button>
-          </div>
-        )}
-      </div>
-    </Card>
+          {data?.damage && (
+            <Notice tone="danger">
+              The backups may be damaged. {data.damage} A new backup stores again what is missing.
+            </Notice>
+          )}
+          {place && canManage && (
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <Switch
+                label="Back up every night"
+                checked={data?.nightly ?? false}
+                disabled={busy !== undefined}
+                onChange={(nightly) =>
+                  void act("nightly", () =>
+                    client.setNightlyBackups({ accountId: projectId, nightly }),
+                  )
+                }
+              />
+              <Button
+                busy={busy === "start"}
+                disabled={busy !== undefined || backups.some(goesOn)}
+                onClick={() =>
+                  void act("start", () => client.startBackup({ accountId: projectId }))
+                }
+              >
+                Back up now
+              </Button>
+            </div>
+          )}
+          {place && data?.nextAt && (
+            <p className="text-sm text-fg-muted">The next one is due {formatTime(data.nextAt)}.</p>
+          )}
+          {place && data && !data.nightly && (
+            <Notice tone="warning">Nightly backups are off for this project.</Notice>
+          )}
+          {canTake && !canManage && backups.some(usable) && (
+            <Notice tone="info" title="You can take your data along">
+              Look inside a backup to download files, databases and mailboxes from it.
+            </Notice>
+          )}
+          {failure && <Notice tone="danger">{failure}</Notice>}
+          {restores.length > 0 && <Restores restores={restores} />}
+          {place && backups.length === 0 && (
+            <p className="text-sm text-fg-muted">There are no backups yet.</p>
+          )}
+          {backups.length > 0 && (
+            <ul aria-label="Backups" className="divide-y divide-line">
+              {(all ? backups : backups.slice(0, few)).map((b) => (
+                <BackupItem
+                  key={b.id}
+                  backup={b}
+                  here={place?.name}
+                  onOpen={canTake && usable(b) ? () => setOpened(b) : undefined}
+                />
+              ))}
+            </ul>
+          )}
+          {!all && backups.length > few && (
+            <div>
+              <Button onClick={() => setAll(true)}>Show all {backups.length}</Button>
+            </div>
+          )}
+        </div>
+      </Card>
+      {canTake && place && <TakeAlong backups={backups} canManage={canManage} />}
+    </div>
   );
 }
 

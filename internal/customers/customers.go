@@ -222,29 +222,25 @@ func (s *Service) RemoveCustomer(ctx context.Context, req *customerv1.RemoveCust
 		if err != nil {
 			return err
 		}
-		if n, err := q.ProjectsOfCustomer(ctx, &org.ID); err != nil {
-			return err
-		} else if n > 0 {
-			return connect.NewError(connect.CodeFailedPrecondition, org.Name+" still has projects: remove them, or give them to somebody else, first")
-		}
-		if n, err := q.CountSubscriptionsOfCustomer(ctx, org.ID); err != nil {
-			return err
-		} else if n > 0 {
-			return connect.NewError(connect.CodeFailedPrecondition, org.Name+" still has products: end what they have first")
-		}
-		// Their bills stay, as the law wants it (ADR-0047). Nobody could settle them any more.
-		if open, err := q.AccountIsOpen(ctx, org.ID); err != nil {
-			return err
-		} else if open {
-			return connect.NewError(connect.CodeFailedPrecondition, org.Name+" still has open bills, or credit: settle that first")
-		}
-		if err := q.DeleteDraftsOfCustomer(ctx, org.ID); err != nil {
+		left, err := WhatIsLeft(ctx, q, org.ID)
+		if err != nil {
 			return err
 		}
-		if err := q.LetGoOfRemovedProjects(ctx, &org.ID); err != nil {
-			return err
+		first := ""
+		switch {
+		case len(left.Projects) > 0:
+			first = " still has projects: remove them, or give them to somebody else, first"
+		case len(left.Products) > 0:
+			first = " still has products: end what they have first"
+		case len(left.Orders) > 0:
+			first = " still has an order that is not done: see to it under Sales first"
+		case left.Bills:
+			first = " still has open bills, or credit: settle that first"
 		}
-		if _, err := q.DeleteCustomer(ctx, org.ID); err != nil {
+		if first != "" {
+			return connect.NewError(connect.CodeFailedPrecondition, org.Name+first)
+		}
+		if err := Close(ctx, q, org.ID); err != nil {
 			return err
 		}
 		return s.record(ctx, q, by, audit.ActionCustomerRemoved, "customer", org.ID, map[string]string{"name": org.Name})
@@ -253,6 +249,51 @@ func (s *Service) RemoveCustomer(ctx context.Context, req *customerv1.RemoveCust
 		return nil, s.fail(ctx, "remove a customer", err)
 	}
 	return &customerv1.RemoveCustomerResponse{}, nil
+}
+
+// Left is what stands in the way of closing a customer.
+type Left struct {
+	// Projects, Products and Orders are named.
+	Projects, Products, Orders []string
+	// Bills says that there are bills that are not paid, or money that is theirs. Nobody could
+	// settle that any more.
+	Bills bool
+}
+
+// Nothing reports whether a customer can be closed.
+func (l Left) Nothing() bool {
+	return len(l.Projects)+len(l.Products)+len(l.Orders) == 0 && !l.Bills
+}
+
+// WhatIsLeft returns what stands in the way of closing a customer.
+func WhatIsLeft(ctx context.Context, q *db.Queries, customer uuid.UUID) (Left, error) {
+	var l Left
+	rows, err := q.LeftOfCustomer(ctx, customer)
+	if err != nil {
+		return l, err
+	}
+	for _, r := range rows {
+		switch r.Kind {
+		case "project":
+			l.Projects = append(l.Projects, r.Name)
+		case "product":
+			l.Products = append(l.Products, r.Name)
+		default:
+			l.Orders = append(l.Orders, r.Name)
+		}
+	}
+	l.Bills, err = q.AccountIsOpen(ctx, customer)
+	return l, err
+}
+
+// Close closes a customer of whom nothing is left. Whoever calls it has locked it. Its bills stay,
+// as the law wants it (ADR-0047).
+func Close(ctx context.Context, q *db.Queries, customer uuid.UUID) error {
+	if err := errors.Join(q.DeleteDraftsOfCustomer(ctx, customer), q.LetGoOfRemovedProjects(ctx, &customer), q.ForgetWhoOrdered(ctx, customer)); err != nil {
+		return err
+	}
+	_, err := q.DeleteCustomer(ctx, customer)
+	return err
 }
 
 // MoveProject implements the CustomerService.

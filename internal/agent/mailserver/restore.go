@@ -101,6 +101,16 @@ func (m Message) unique() string {
 	return m.Name
 }
 
+// FileName is what a message is called outside of a mail server: when it came, as a number, and
+// at the end S if it was read, R if it was answered, and so on, as Maildir has it.
+func (m Message) FileName() string {
+	name := m.unique()
+	if _, flags, ok := strings.Cut(m.Name, ":2,"); ok && flags != "" {
+		name += "-" + flags
+	}
+	return name + ".eml"
+}
+
 func (m Message) path() string { return path.Join(m.Folder, m.Part, m.Name) }
 
 // Mailbox is one that gets messages.

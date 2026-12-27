@@ -46,6 +46,7 @@ export * from "./gen/innkeeper/hosting/v1/zones_pb.ts";
 export * from "./gen/innkeeper/identity/v1/account_pb.ts";
 export * from "./gen/innkeeper/identity/v1/identity_pb.ts";
 export * from "./gen/innkeeper/identity/v1/invitation_pb.ts";
+export * from "./gen/innkeeper/identity/v1/leaving_pb.ts";
 export * from "./gen/innkeeper/identity/v1/recovery_pb.ts";
 export * from "./gen/innkeeper/jobs/v1/jobs_pb.ts";
 export * from "./gen/innkeeper/monitor/v1/monitor_pb.ts";
