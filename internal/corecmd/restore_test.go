@@ -203,6 +203,10 @@ func TestLoadCopy(t *testing.T) {
 	if err := st.Migrate(ctx, log); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := st.Pool().Exec(ctx, `WITH s AS (INSERT INTO sellers (legal_name, address_lines, city, country, currency, created_at, updated_at) VALUES ('Ada', '{A street}', 'Berlin', 'DE', 'EUR', now(), now()) RETURNING id)
+		INSERT INTO billing_settings (seller_id, due_days, footer, automatic, updated_at) SELECT id, 14, '', true, now() FROM s`); err != nil {
+		t.Fatal(err)
+	}
 	name := filepath.Join(t.TempDir(), "before-update-20261225T100000-v39.dump")
 	if err := store.Dump(ctx, dbURL, name); err != nil {
 		t.Fatal(err)
@@ -230,5 +234,43 @@ func TestLoadCopy(t *testing.T) {
 	var left bool
 	if err := st.Pool().QueryRow(ctx, "SELECT to_regclass('of_a_newer_version') IS NOT NULL OR to_regclass('installation') IS NULL").Scan(&left); err != nil || left {
 		t.Errorf("the database is not as it was: %v, %v", left, err)
+	}
+	// Bills go on by themselves after an update that did not go well, and not after a copy
+	// from yesterday.
+	automatic := func(want bool) {
+		t.Helper()
+		var got bool
+		if err := st.Pool().QueryRow(ctx, "SELECT automatic FROM billing_settings").Scan(&got); err != nil || got != want {
+			t.Errorf("bills come by themselves: %v, %v; want %v", got, err, want)
+		}
+	}
+	automatic(true)
+	yesterday := time.Now().Add(-24 * time.Hour)
+	if err := os.Chtimes(name, yesterday, yesterday); err != nil {
+		t.Fatal(err)
+	}
+	st.Close()
+	if code, out, stderr := run(t, append(args, name)...); code != 0 || !strings.Contains(out, "no longer come by themselves") {
+		t.Errorf("an older copy = %d %q %s", code, out, stderr)
+	}
+	if st, err = store.Open(ctx, dbURL); err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	automatic(false)
+	// One from before there were bills.
+	if _, err := st.Pool().Exec(ctx, "ALTER TABLE billing_settings DROP COLUMN restored_from"); err != nil {
+		t.Fatal(err)
+	}
+	name = filepath.Join(t.TempDir(), "before-restore-20261225T100000-v39.dump")
+	if err := store.Dump(ctx, dbURL, name); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chtimes(name, yesterday, yesterday); err != nil {
+		t.Fatal(err)
+	}
+	st.Close()
+	if code, out, stderr := run(t, append(args, name)...); code != 0 || strings.Contains(out, "by themselves") {
+		t.Errorf("a copy of an earlier version = %d %q %s", code, out, stderr)
 	}
 }

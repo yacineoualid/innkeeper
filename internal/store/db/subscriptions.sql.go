@@ -167,7 +167,7 @@ func (q *Queries) GetPrice(ctx context.Context, id uuid.UUID) (ProductPrice, err
 }
 
 const getSubscription = `-- name: GetSubscription :one
-SELECT id, customer_id, product_id, price_id, agreed_amount, agreed_by, agreed_at, account_id, started_at, started_by, ended_at, ended_by FROM subscriptions WHERE id = $1
+SELECT id, customer_id, product_id, price_id, agreed_amount, agreed_by, agreed_at, account_id, started_at, started_by, ended_at, ended_by, billed_to, anchor, fresh FROM subscriptions WHERE id = $1
 `
 
 func (q *Queries) GetSubscription(ctx context.Context, id uuid.UUID) (Subscription, error) {
@@ -186,6 +186,9 @@ func (q *Queries) GetSubscription(ctx context.Context, id uuid.UUID) (Subscripti
 		&i.StartedBy,
 		&i.EndedAt,
 		&i.EndedBy,
+		&i.BilledTo,
+		&i.Anchor,
+		&i.Fresh,
 	)
 	return i, err
 }
@@ -193,7 +196,7 @@ func (q *Queries) GetSubscription(ctx context.Context, id uuid.UUID) (Subscripti
 const insertSubscription = `-- name: InsertSubscription :one
 INSERT INTO subscriptions (customer_id, product_id, price_id, agreed_amount, agreed_by, agreed_at, account_id, started_at, started_by)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-RETURNING id, customer_id, product_id, price_id, agreed_amount, agreed_by, agreed_at, account_id, started_at, started_by, ended_at, ended_by
+RETURNING id, customer_id, product_id, price_id, agreed_amount, agreed_by, agreed_at, account_id, started_at, started_by, ended_at, ended_by, billed_to, anchor, fresh
 `
 
 type InsertSubscriptionParams struct {
@@ -234,6 +237,9 @@ func (q *Queries) InsertSubscription(ctx context.Context, arg InsertSubscription
 		&i.StartedBy,
 		&i.EndedAt,
 		&i.EndedBy,
+		&i.BilledTo,
+		&i.Anchor,
+		&i.Fresh,
 	)
 	return i, err
 }
@@ -304,7 +310,7 @@ func (q *Queries) ListProductPlaces(ctx context.Context, customerID uuid.UUID) (
 
 const listSubscriptions = `-- name: ListSubscriptions :many
 
-SELECT s.id, s.customer_id, s.product_id, s.price_id, s.agreed_amount, s.agreed_by, s.agreed_at, s.account_id, s.started_at, s.started_by, s.ended_at, s.ended_by, p.id, p.kind, p.name, p.description, p.shelf, p.plan_id, p.created_at, p.updated_at, p.by_hand, c.id, c.product_id, c.currency, c.period, c.amount, c.setup, c.tax_included, c.created_at, c.ended_at, coalesce(l.name, '')::text AS plan_name, u.name AS agreed_by_name,
+SELECT s.id, s.customer_id, s.product_id, s.price_id, s.agreed_amount, s.agreed_by, s.agreed_at, s.account_id, s.started_at, s.started_by, s.ended_at, s.ended_by, s.billed_to, s.anchor, s.fresh, p.id, p.kind, p.name, p.description, p.shelf, p.plan_id, p.created_at, p.updated_at, p.by_hand, c.id, c.product_id, c.currency, c.period, c.amount, c.setup, c.tax_included, c.created_at, c.ended_at, coalesce(l.name, '')::text AS plan_name, u.name AS agreed_by_name,
     a.id AS project_id, a.name AS project_name, a.removed_at AS project_removed_at
 FROM subscriptions s
 JOIN products p ON p.id = s.product_id
@@ -359,6 +365,9 @@ func (q *Queries) ListSubscriptions(ctx context.Context, arg ListSubscriptionsPa
 			&i.Subscription.StartedBy,
 			&i.Subscription.EndedAt,
 			&i.Subscription.EndedBy,
+			&i.Subscription.BilledTo,
+			&i.Subscription.Anchor,
+			&i.Subscription.Fresh,
 			&i.Product.ID,
 			&i.Product.Kind,
 			&i.Product.Name,
@@ -452,7 +461,7 @@ func (q *Queries) LockProjectsWithProduct(ctx context.Context, productID uuid.UU
 }
 
 const lockSubscription = `-- name: LockSubscription :one
-SELECT id, customer_id, product_id, price_id, agreed_amount, agreed_by, agreed_at, account_id, started_at, started_by, ended_at, ended_by FROM subscriptions WHERE id = $1 FOR UPDATE
+SELECT id, customer_id, product_id, price_id, agreed_amount, agreed_by, agreed_at, account_id, started_at, started_by, ended_at, ended_by, billed_to, anchor, fresh FROM subscriptions WHERE id = $1 FOR UPDATE
 `
 
 func (q *Queries) LockSubscription(ctx context.Context, id uuid.UUID) (Subscription, error) {
@@ -471,6 +480,9 @@ func (q *Queries) LockSubscription(ctx context.Context, id uuid.UUID) (Subscript
 		&i.StartedBy,
 		&i.EndedAt,
 		&i.EndedBy,
+		&i.BilledTo,
+		&i.Anchor,
+		&i.Fresh,
 	)
 	return i, err
 }

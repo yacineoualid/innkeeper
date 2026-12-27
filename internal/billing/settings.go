@@ -17,6 +17,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/billing/paper"
 	"github.com/yacineoualid/innkeeper/internal/sales/form"
+	"github.com/yacineoualid/innkeeper/internal/sales/period"
 	"github.com/yacineoualid/innkeeper/internal/setup"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
@@ -29,6 +30,7 @@ const (
 	maxFooter     = 1000
 	maxDueDays    = 180
 	usualDueDays  = 14
+	usualLead     = 14
 	usualDigits   = 4
 	usualInvoices = "INV-{year}-"
 	usualCredits  = "CN-{year}-" //nolint:gosec // credit notes, and no credentials
@@ -47,6 +49,12 @@ type settings struct {
 	// language is that of papers, and zone where a day begins; empty for that of the country.
 	language string
 	zone     string
+	// automatic says that what customers have is billed by itself, so many days before a
+	// period begins.
+	automatic bool
+	lead      int
+	// restored is the time of the backup from which Innkeeper was put back since.
+	restored *time.Time
 	updated  *time.Time
 	series   map[string]db.InvoiceSeries
 }
@@ -54,10 +62,11 @@ type settings struct {
 // readSettings returns what somebody saved, or what is usual. The prefix and the next number
 // that the setup asked for are the beginning.
 func readSettings(ctx context.Context, q *db.Queries, seller db.Seller, now time.Time) (settings, error) {
-	out := settings{dueDays: usualDueDays, language: paper.Usual, series: map[string]db.InvoiceSeries{}}
+	out := settings{dueDays: usualDueDays, language: paper.Usual, lead: usualLead, series: map[string]db.InvoiceSeries{}}
 	row, err := q.GetBillingSettings(ctx, seller.ID)
 	if err == nil {
 		out.dueDays, out.footer, out.language, out.zone, out.updated = row.DueDays, row.Footer, row.Language, row.TimeZone, &row.UpdatedAt
+		out.automatic, out.lead, out.restored = row.Automatic, int(row.LeadDays), row.RestoredFrom
 	} else if !store.IsNotFound(err) {
 		return out, err
 	}
@@ -203,7 +212,7 @@ func (s *Service) SaveBillingSettings(ctx context.Context, req *billingv1.SaveBi
 		if err != nil {
 			return err
 		}
-		today = dayIn(zoneOf(zone, seller.Country), now)
+		today = period.DayIn(period.Zone(zone, seller.Country), now)
 		for _, series := range []db.SaveInvoiceSeriesParams{invoices, credits} {
 			series.SellerID = seller.ID
 			if strings.Contains(series.Prefix, yearWord) {
@@ -264,4 +273,9 @@ func takeNumber(ctx context.Context, q *db.Queries, seller db.Seller, kind strin
 		return "", err
 	}
 	return numberOf(row.Prefix, row.Digits, row.Number, today.Year()), nil
+}
+
+// dayOf is the day of a seller's papers now.
+func dayOf(s settings, seller db.Seller, now time.Time) time.Time {
+	return period.DayIn(period.Zone(s.zone, seller.Country), now)
 }

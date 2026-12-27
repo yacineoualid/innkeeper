@@ -80,6 +80,8 @@ type Done struct {
 	Projects  []backups.ReturningProject `json:"projects"`
 	Addresses [][2]string                `json:"addresses"`
 	Servers   []string                   `json:"servers"`
+	// BillingHeld says that bills came by themselves, and no longer do.
+	BillingHeld bool `json:"billing_held,omitempty"`
 }
 
 // Reader reads backups; *backup.Host is one.
@@ -718,6 +720,11 @@ func (c *Command) report(p *plan, done Done) {
 		c.say("")
 		c.say("The other servers (%s) connect by themselves if they reach the panel's address as before.", strings.Join(done.Servers, ", "))
 		c.say("If they do not, see https://github.com/yacineoualid/innkeeper/blob/main/docs/admin/recovery.md")
+	}
+	if done.BillingHeld {
+		c.say("")
+		c.say("Bills no longer come by themselves: Innkeeper does not know those since the backup, and would")
+		c.say("send them again. The console says under Sales, Renewals, what to look at before you turn it on.")
 	}
 	if at, err := c.panelExpires(); err == nil && time.Now().After(at) {
 		c.say("")

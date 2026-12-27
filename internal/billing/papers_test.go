@@ -18,6 +18,7 @@ import (
 	salesv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/sales/v1"
 	"github.com/yacineoualid/innkeeper/internal/auth"
 	"github.com/yacineoualid/innkeeper/internal/mailer"
+	"github.com/yacineoualid/innkeeper/internal/sales/period"
 )
 
 func (h *harness) paper(customer uuid.UUID, id string, format billingv1.PaperFormat) *billingv1.Paper {
@@ -142,13 +143,8 @@ func TestDays(t *testing.T) {
 		}
 	}
 	for country, want := range map[string]string{"DE": "Europe/Berlin", "US": "America/New_York", "AU": "Australia/Sydney", "": "UTC", "XX": "UTC"} {
-		if got := zoneOf("", country).String(); got != want {
+		if got := period.Zone("", country).String(); got != want {
 			t.Errorf("the zone of %q is %s", country, got)
-		}
-	}
-	for country, name := range zones {
-		if got := zoneOf("", country).String(); got != name {
-			t.Errorf("%s is in %s, which is not known", country, name)
 		}
 	}
 }

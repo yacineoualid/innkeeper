@@ -1,0 +1,598 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package billing
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"connectrpc.com/connect/v2"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"google.golang.org/protobuf/types/known/timestamppb"
+
+	billingv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/billing/v1"
+	"github.com/yacineoualid/innkeeper/internal/audit"
+	"github.com/yacineoualid/innkeeper/internal/billing/paper"
+	"github.com/yacineoualid/innkeeper/internal/money"
+	"github.com/yacineoualid/innkeeper/internal/sales/form"
+	"github.com/yacineoualid/innkeeper/internal/sales/period"
+	"github.com/yacineoualid/innkeeper/internal/store"
+	"github.com/yacineoualid/innkeeper/internal/store/db"
+)
+
+const (
+	// renewEvery is how often Innkeeper looks for what is due.
+	renewEvery = time.Hour
+	// calm is how long it waits after a start. An update that does not go well puts an
+	// earlier copy of the database back before that. Bills sent in between would be sent
+	// again.
+	calm = 5 * time.Minute
+	// showDays is how far the staff see ahead.
+	showDays   = 30
+	showBills  = 100
+	mostLead   = 60
+	mostBehind = 40 // periods of one subscription on one bill
+)
+
+var (
+	errNoSubscription = connect.NewError(connect.CodeNotFound, "no customer has this, or it ended")
+	errNoPeriod       = connect.NewError(connect.CodeFailedPrecondition, "this is paid once: it has no period that ends")
+	errNotAutomatic   = connect.NewError(connect.CodeFailedPrecondition, "bills do not come by themselves yet: turn it on first")
+	errBroken         = "something went wrong in Innkeeper; the control plane's log says what"
+)
+
+// item is a period of something that a customer has, or the fee with which it begins.
+type item struct {
+	sub  db.LivingSubscriptionsRow
+	line Line
+	// begins is the first day of what it is for, and billOn that on which it is billed.
+	begins, billOn time.Time
+}
+
+// after is until when something is billed once the items of it are.
+type after struct {
+	id       uuid.UUID
+	billedTo time.Time
+	anchor   int
+}
+
+// describe is what a bill says of something that a customer has.
+func describe(r db.LivingSubscriptionsRow) string {
+	if r.ProjectName != "" {
+		return r.ProductName + " (" + r.ProjectName + ")"
+	}
+	return r.ProductName
+}
+
+func priceOf(r db.LivingSubscriptionsRow) money.Amount {
+	if r.Subscription.AgreedAmount.Valid {
+		return amount(r.Subscription.AgreedAmount.Int64, r.ProductPrice.Currency)
+	}
+	return amount(r.ProductPrice.Amount, r.ProductPrice.Currency)
+}
+
+// comes works out what of all that one customer has begins on a day or before it, so many
+// days ahead of which it is billed.
+func comes(subs []db.LivingSubscriptionsRow, today, before time.Time, lead int, language string) ([]item, []after, error) {
+	type start struct {
+		on     time.Time
+		anchor int
+	}
+	// When each hosting renews, for the extras that go with it. Hosting comes first.
+	renews := map[uuid.UUID]start{}
+	var items []item
+	var ends []after
+	for _, r := range subs {
+		sub, p := r.Subscription, period.Period(r.ProductPrice.Period)
+		if sub.BilledTo == nil {
+			continue
+		}
+		line := func(text string, a money.Amount) Line {
+			return Line{Description: text, Quantity: 1, Price: a, TaxIncluded: r.ProductPrice.TaxIncluded, ByHand: r.ByHand, Subscription: &sub.ID}
+		}
+		first, anchor, began := sub.BilledTo.AddDate(0, 0, 1), int(sub.Anchor.Int16), len(items)
+		add := func(l Line) {
+			on := first.AddDate(0, 0, -lead)
+			if on.Before(today) || sub.Fresh {
+				on = today
+			}
+			items = append(items, item{sub: r, line: l, begins: first, billOn: on})
+		}
+		if p.Months() == 0 {
+			if sub.Fresh {
+				add(line(describe(r), priceOf(r)))
+				ends = append(ends, after{sub.ID, *sub.BilledTo, anchor})
+			}
+			continue
+		}
+		fresh := sub.Fresh
+		if fresh && r.ProductPrice.Setup > 0 {
+			add(line(paper.Fee(language, describe(r)), amount(r.ProductPrice.Setup, r.ProductPrice.Currency)))
+		}
+		for n := 0; (fresh || !first.After(before)) && n < mostBehind; n++ {
+			price, end := priceOf(r), p.Next(first, anchor)
+			if h, ok := renews[hostingOf(r)]; ok && fresh {
+				// The first period of an extra ends when its project's hosting renews.
+				var full int64
+				anchor = h.anchor
+				end, full = p.First(first, h.on, anchor)
+				if days := period.Days(first, end); days < full {
+					parts, err := price.Share(days, full-days)
+					if err != nil {
+						return nil, nil, err
+					}
+					price = parts[0]
+				}
+			}
+			l := line(describe(r), price)
+			from, to := first, end.AddDate(0, 0, -1)
+			l.From, l.To = &from, &to
+			add(l)
+			first, fresh = end, false
+		}
+		if len(items) > began {
+			ends = append(ends, after{sub.ID, first.AddDate(0, 0, -1), anchor})
+		}
+		if r.Kind == "hosting" {
+			renews[sub.ID] = start{first, anchor}
+		}
+	}
+	return items, ends, nil
+}
+
+// hostingOf is the hosting of the project for which something is an extra.
+func hostingOf(r db.LivingSubscriptionsRow) uuid.UUID {
+	if r.Kind != "extra" || r.HostingID == nil {
+		return uuid.Nil
+	}
+	return *r.HostingID
+}
+
+// renew bills one customer for all that is due, in one bill. It returns its number, or
+// nothing if nothing was due.
+func (s *Service) renew(ctx context.Context, customer uuid.UUID) (id uuid.UUID, number string, err error) {
+	currency, err := s.store.Queries().CurrencyOfCustomer(ctx, customer)
+	if store.IsNotFound(err) {
+		return id, "", nil
+	}
+	if err == nil {
+		err = s.freshRates(ctx, currency)
+	}
+	if err != nil {
+		return id, "", err
+	}
+	err = s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
+		id, number = uuid.Nil, ""
+		org, err := lock(ctx, q, customer)
+		if err != nil {
+			return err
+		}
+		now := s.now()
+		deal, set, today, err := readDeal(ctx, q, customer, now)
+		if err != nil {
+			return err
+		}
+		if !set.automatic {
+			return errNotAutomatic
+		}
+		subs, err := q.LivingSubscriptions(ctx, &customer)
+		if err != nil {
+			return err
+		}
+		language := languageOf(deal, set)
+		items, ends, err := comes(subs, today, today.AddDate(0, 0, set.lead), set.lead, language)
+		if err != nil || len(ends) == 0 {
+			return err
+		}
+		// What costs nothing is on no bill.
+		var lines []Line
+		begins := items[0].begins
+		for _, i := range items {
+			if !i.line.Price.IsZero() {
+				lines = append(lines, i.line)
+			}
+			if i.begins.Before(begins) {
+				begins = i.begins
+			}
+		}
+		for _, e := range ends {
+			if err := q.SetBilledTo(ctx, db.SetBilledToParams{ID: e.id, BilledTo: e.billedTo, Anchor: int16(e.anchor)}); err != nil { //nolint:gosec // a day of the month
+				return err
+			}
+		}
+		if len(lines) == 0 {
+			return nil
+		}
+		if deal.Buyer == nil {
+			return errNoBuyer
+		}
+		t, err := Sum(lines[0].Price.Currency(), lines, deal.Tax)
+		if err != nil {
+			return err
+		}
+		made, err := q.InsertInvoice(ctx, db.InsertInvoiceParams{
+			SellerID: deal.Seller.ID, CustomerID: &customer, Kind: kindInvoice, Currency: t.Gross.Currency(), Net: t.Net.Units(), Tax: t.Tax.Units(), Gross: t.Gross.Units(), Language: language, Now: now,
+		})
+		if err != nil {
+			return err
+		}
+		if err := put(ctx, q, made.ID, t, nil); err != nil {
+			return err
+		}
+		i, hash, err := s.issueDraft(ctx, tx, q, customer, made.ID, &begins, nil)
+		if err != nil {
+			return err
+		}
+		id, number = i.ID, *i.Number
+		_, err = audit.Append(ctx, q, now, audit.Event{Action: audit.ActionInvoiceIssued, TargetType: "invoice", TargetID: i.ID.String(), Details: map[string]string{
+			"customer": org.Name, "number": number, "gross": amount(i.Gross, i.Currency).String(), "sha256": hash, "by": "itself",
+		}})
+		return err
+	})
+	return id, number, err
+}
+
+// Run bills customers for what is due, until ctx ends.
+func (s *Service) Run(ctx context.Context) {
+	for wait := calm; ; wait = renewEvery {
+		select {
+		case <-ctx.Done():
+			return
+		case <-s.wake:
+		case <-time.After(wait):
+		}
+		if err := s.renewAll(ctx); err != nil && ctx.Err() == nil {
+			s.log.ErrorContext(ctx, "bill what is due", "error", err)
+		}
+	}
+}
+
+// Wake has what is due billed now, and not within the hour.
+func (s *Service) Wake() {
+	select {
+	case s.wake <- struct{}{}:
+	default:
+	}
+}
+
+// renewAll bills all customers for whom something is due. One who cannot be billed does not
+// keep the others from it.
+func (s *Service) renewAll(ctx context.Context) error {
+	q, now := s.store.Queries(), s.now()
+	seller, set, err := s.sellerNow(ctx, q, now)
+	if connect.CodeOf(err) == connect.CodeFailedPrecondition || connect.CodeOf(err) == connect.CodeNotFound {
+		return nil // nothing is sold here
+	}
+	if err != nil || !set.automatic {
+		return err
+	}
+	customers, err := q.CustomersToBill(ctx, dayOf(set, seller, now).AddDate(0, 0, set.lead))
+	if err != nil {
+		return err
+	}
+	for _, c := range customers {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		if _, _, err := s.renewOrSay(ctx, c); err != nil {
+			return err
+		}
+	}
+	return s.tellProblems(ctx)
+}
+
+// renewOrSay is renew, and writes down why a customer could not be billed. Its error is one
+// about the database.
+func (s *Service) renewOrSay(ctx context.Context, customer uuid.UUID) (uuid.UUID, string, error) {
+	q := s.store.Queries()
+	id, number, err := s.renew(ctx, customer)
+	if err == nil {
+		return id, number, q.DeleteBillingProblem(ctx, customer)
+	}
+	if ctx.Err() != nil {
+		return id, "", ctx.Err()
+	}
+	problem := errBroken
+	var known *connect.Error
+	if errors.As(err, &known) && known.Code() != connect.CodeInternal {
+		problem = known.Message()
+	} else {
+		s.log.ErrorContext(ctx, "bill a customer", "customer", customer, "error", err)
+	}
+	return id, "", q.SetBillingProblem(ctx, db.SetBillingProblemParams{CustomerID: customer, Problem: problem, Now: s.now()})
+}
+
+// tellProblems writes to the staff about customers who could not be billed, once for each
+// reason.
+func (s *Service) tellProblems(ctx context.Context) error {
+	return s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
+		all, err := q.ListBillingProblems(ctx)
+		if err != nil {
+			return err
+		}
+		all = slices.DeleteFunc(all, func(p db.ListBillingProblemsRow) bool { return p.BillingProblem.ToldAt != nil })
+		if len(all) == 0 {
+			return nil
+		}
+		var b strings.Builder
+		b.WriteString("Innkeeper wanted to bill these customers, and could not:\n\n")
+		for i, p := range all {
+			if i == 20 {
+				b.WriteString("- and " + strconv.Itoa(len(all)-i) + " more\n")
+				break
+			}
+			b.WriteString("- " + p.CustomerName + ": " + p.BillingProblem.Problem + "\n")
+		}
+		b.WriteString("\nIt tries again each hour. Nothing else happens to them by it.\n\n" + s.cfg.PublicURL + "/console/sales/renewals\n")
+		subject := "Innkeeper: a customer could not be billed"
+		if len(all) > 1 {
+			subject = "Innkeeper: " + strconv.Itoa(len(all)) + " customers could not be billed"
+		}
+		if err := s.tell(ctx, tx, q, subject, b.String()); err != nil {
+			return err
+		}
+		return q.ToldBillingProblems(ctx, s.now())
+	})
+}
+
+// billedByHand takes a bill that somebody wrote for a time as said for what the customer has:
+// it is not billed for that time once more.
+func billedByHand(ctx context.Context, q *db.Queries, invoice uuid.UUID) error {
+	rows, err := q.BilledByHand(ctx, invoice)
+	if err != nil {
+		return err
+	}
+	for _, r := range rows {
+		sub, err := q.LockSubscription(ctx, r.ID)
+		if err != nil {
+			return err
+		}
+		if sub.BilledTo != nil && !sub.BilledTo.Before(r.PeriodTo) {
+			continue
+		}
+		anchor := int16(r.PeriodTo.AddDate(0, 0, 1).Day()) //nolint:gosec // a day of the month
+		if sub.Anchor.Valid && !sub.Fresh {
+			anchor = sub.Anchor.Int16
+		}
+		if err := q.SetBilledTo(ctx, db.SetBilledToParams{ID: r.ID, BilledTo: r.PeriodTo, Anchor: anchor}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// SetAutomaticBilling implements the RenewalService.
+func (s *Service) SetAutomaticBilling(ctx context.Context, req *billingv1.SetAutomaticBillingRequest) (*billingv1.SetAutomaticBillingResponse, error) {
+	by, err := form.CallerOf(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if req.GetLeadDays() > mostLead {
+		return nil, form.Invalid("bills can come %d days before at most", mostLead)
+	}
+	now := s.now()
+	err = s.store.Tx(ctx, func(q *db.Queries) error {
+		if err := form.KeepOpen(ctx, q); err != nil {
+			return err
+		}
+		seller, err := q.GetSeller(ctx)
+		if store.IsNotFound(err) {
+			return errNoSeller
+		}
+		if err != nil {
+			return err
+		}
+		if err := q.SaveAutomaticBilling(ctx, db.SaveAutomaticBillingParams{SellerID: seller.ID, DueDays: usualDueDays, Automatic: req.GetAutomatic(), LeadDays: int32(req.GetLeadDays()), Now: now}); err != nil { //nolint:gosec // up to 60
+			return err
+		}
+		return by.Record(ctx, q, audit.ActionAutomaticBilling, "seller", seller.ID, now, map[string]string{"automatic": strconv.FormatBool(req.GetAutomatic()), "lead_days": strconv.Itoa(int(req.GetLeadDays()))})
+	})
+	if err != nil {
+		return nil, s.fail(ctx, "set whether bills come by themselves", err)
+	}
+	s.Wake()
+	return &billingv1.SetAutomaticBillingResponse{}, nil
+}
+
+// SetBilledTo implements the RenewalService.
+func (s *Service) SetBilledTo(ctx context.Context, req *billingv1.SetBilledToRequest) (*billingv1.SetBilledToResponse, error) {
+	by, err := form.CallerOf(ctx)
+	if err != nil {
+		return nil, err
+	}
+	id, err := uuid.Parse(req.GetSubscriptionId())
+	if err != nil {
+		return nil, errNoSubscription
+	}
+	now := s.now()
+	to := day(req.GetBilledTo().AsTime())
+	if req.GetBilledTo() == nil || to.Before(now.AddDate(-1, 0, 0)) || to.After(now.AddDate(5, 0, 0)) {
+		return nil, form.Invalid("enter the last day that is paid: not more than a year ago, and not more than five years ahead")
+	}
+	err = s.store.Tx(ctx, func(q *db.Queries) error {
+		sub, err := q.GetSubscription(ctx, id)
+		if store.IsNotFound(err) {
+			return errNoSubscription
+		}
+		if err != nil {
+			return err
+		}
+		org, err := lock(ctx, q, sub.CustomerID)
+		if err != nil {
+			return err
+		}
+		if sub, err = q.LockSubscription(ctx, id); err != nil {
+			return err
+		}
+		if sub.EndedAt != nil {
+			return errNoSubscription
+		}
+		price, err := q.GetPrice(ctx, sub.PriceID)
+		if err != nil {
+			return err
+		}
+		if period.Period(price.Period).Months() == 0 {
+			return errNoPeriod
+		}
+		if b, err := q.BilledBeyond(ctx, db.BilledBeyondParams{SubscriptionID: id, Day: to}); err == nil {
+			return connect.NewError(connect.CodeFailedPrecondition, b.Number+" is for a time until "+b.PeriodTo.Format(time.DateOnly)+": take it back first, or enter a later day")
+		} else if !store.IsNotFound(err) {
+			return err
+		}
+		was := ""
+		if sub.BilledTo != nil {
+			was = sub.BilledTo.Format(time.DateOnly)
+		}
+		if err := q.SetBilledTo(ctx, db.SetBilledToParams{ID: id, BilledTo: to, Anchor: int16(to.AddDate(0, 0, 1).Day())}); err != nil { //nolint:gosec // a day of the month
+			return err
+		}
+		return by.Record(ctx, q, audit.ActionBilledToSet, "customer", org.ID, now, map[string]string{"customer": org.Name, "subscription": id.String(), "billed_to": to.Format(time.DateOnly), "was": was})
+	})
+	if err != nil {
+		return nil, s.fail(ctx, "say until when something is paid", err)
+	}
+	s.Wake()
+	return &billingv1.SetBilledToResponse{}, nil
+}
+
+// BillNow implements the RenewalService.
+func (s *Service) BillNow(ctx context.Context, req *billingv1.BillNowRequest) (*billingv1.BillNowResponse, error) {
+	customer, err := uuid.Parse(req.GetCustomerId())
+	if err != nil {
+		return nil, errNoCustomer
+	}
+	id, number, err := s.renew(ctx, customer)
+	if err != nil {
+		return nil, s.fail(ctx, "bill a customer", err)
+	}
+	if err := s.store.Queries().DeleteBillingProblem(ctx, customer); err != nil {
+		return nil, s.fail(ctx, "bill a customer", err)
+	}
+	if number == "" {
+		return &billingv1.BillNowResponse{}, nil
+	}
+	return &billingv1.BillNowResponse{InvoiceId: id.String(), InvoiceNumber: number}, nil
+}
+
+// ReadRenewals implements the RenewalService.
+func (s *Service) ReadRenewals(ctx context.Context, req *billingv1.ReadRenewalsRequest) (*billingv1.ReadRenewalsResponse, error) {
+	var only *uuid.UUID
+	if req.GetCustomerId() != "" {
+		id, err := uuid.Parse(req.GetCustomerId())
+		if err != nil {
+			return nil, errNoCustomer
+		}
+		only = &id
+	}
+	q, now := s.store.Queries(), s.now()
+	seller, set, err := s.sellerNow(ctx, q, now)
+	if err != nil {
+		return nil, s.fail(ctx, "read what will be billed", err)
+	}
+	out := &billingv1.ReadRenewalsResponse{Automatic: set.automatic, LeadDays: uint32(set.lead)} //nolint:gosec // up to 60
+	if set.restored != nil {
+		out.RestoredFrom = timestamppb.New(*set.restored)
+	}
+	subs, err := q.LivingSubscriptions(ctx, only)
+	if err != nil {
+		return nil, s.fail(ctx, "read what customers have", err)
+	}
+	today := dayOf(set, seller, now)
+	for _, r := range subs {
+		p := period.Period(r.ProductPrice.Period)
+		if r.Subscription.BilledTo != nil || p.Months() == 0 {
+			continue
+		}
+		began := period.DayIn(period.Zone(set.zone, seller.Country), r.Subscription.StartedAt)
+		end := p.Next(began, began.Day())
+		for !end.After(today) {
+			end = p.Next(end, began.Day())
+		}
+		out.Undated = append(out.Undated, &billingv1.Undated{
+			SubscriptionId: r.Subscription.ID.String(), CustomerId: r.Subscription.CustomerID.String(), CustomerName: r.CustomerName, Description: describe(r),
+			StartedAt: timestamppb.New(r.Subscription.StartedAt), Guess: timestamppb.New(end.AddDate(0, 0, -1)),
+		})
+	}
+	if err := s.coming(ctx, q, subs, set, today, now, out); err != nil {
+		return nil, s.fail(ctx, "work out what will be billed", err)
+	}
+	problems, err := q.ListBillingProblems(ctx)
+	if err != nil {
+		return nil, s.fail(ctx, "read who could not be billed", err)
+	}
+	for _, p := range problems {
+		if only != nil && p.BillingProblem.CustomerID != *only {
+			continue
+		}
+		out.Problems = append(out.Problems, &billingv1.BillingProblem{CustomerId: p.BillingProblem.CustomerID.String(), CustomerName: p.CustomerName, Problem: p.BillingProblem.Problem, Since: timestamppb.New(p.BillingProblem.Since)})
+	}
+	return out, nil
+}
+
+// coming works out the bills of the next days.
+func (s *Service) coming(ctx context.Context, q *db.Queries, subs []db.LivingSubscriptionsRow, set settings, today, now time.Time, out *billingv1.ReadRenewalsResponse) error {
+	type bill struct {
+		customer uuid.UUID
+		on       time.Time
+		items    []item
+	}
+	var bills []*bill
+	last := today.AddDate(0, 0, showDays)
+	for len(subs) > 0 {
+		n := slices.IndexFunc(subs, func(r db.LivingSubscriptionsRow) bool {
+			return r.Subscription.CustomerID != subs[0].Subscription.CustomerID
+		})
+		if n < 0 {
+			n = len(subs)
+		}
+		items, _, err := comes(subs[:n], today, last.AddDate(0, 0, set.lead), set.lead, set.language)
+		if err != nil {
+			return err
+		}
+		byDay := map[time.Time]*bill{}
+		for _, i := range items {
+			if i.billOn.After(last) || i.line.Price.IsZero() {
+				continue
+			}
+			b := byDay[i.billOn]
+			if b == nil {
+				b = &bill{customer: subs[0].Subscription.CustomerID, on: i.billOn}
+				byDay[i.billOn], bills = b, append(bills, b)
+			}
+			b.items = append(b.items, i)
+		}
+		subs = subs[n:]
+	}
+	slices.SortStableFunc(bills, func(a, b *bill) int { return a.on.Compare(b.on) })
+	if len(bills) > showBills {
+		bills, out.More = bills[:showBills], true
+	}
+	for _, b := range bills {
+		deal, _, _, err := readDeal(ctx, q, b.customer, now)
+		if err != nil {
+			return err
+		}
+		m := &billingv1.ComingBill{CustomerId: b.customer.String(), CustomerName: b.items[0].sub.CustomerName, BillOn: timestamppb.New(b.on), Due: !b.on.After(today)}
+		lines := make([]Line, len(b.items))
+		for n, i := range b.items {
+			lines[n] = i.line
+			l := &billingv1.RenewalLine{SubscriptionId: i.sub.Subscription.ID.String(), Description: i.line.Description}
+			if i.line.From != nil {
+				l.From, l.To = timestamppb.New(*i.line.From), timestamppb.New(*i.line.To)
+			}
+			m.Lines = append(m.Lines, l)
+		}
+		t, err := Sum(lines[0].Price.Currency(), lines, deal.Tax)
+		if err != nil {
+			return err
+		}
+		m.Gross = units(t.Gross.Units(), t.Gross.Currency())
+		out.Coming = append(out.Coming, m)
+	}
+	return nil
+}

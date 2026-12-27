@@ -382,7 +382,7 @@ func putDatabaseBack(ctx context.Context, o options, log *slog.Logger, order reb
 		}
 		done.Identity = ownbackup.Identity{NodeID: order.Rebuild.Server.String(), CA: all.nodes.CA().Raw, Certificate: made.Certificate.Raw, Key: key}
 	}
-	done.Projects, done.Addresses, done.Servers = made.Projects, made.Addresses, made.Servers
+	done.Projects, done.Addresses, done.Servers, done.BillingHeld = made.Projects, made.Addresses, made.Servers, made.BillingHeld
 	return nil
 }
 
@@ -475,7 +475,38 @@ func loadCopy(ctx context.Context, o options, stdout, stderr io.Writer) int {
 		return 1
 	}
 	fmt.Fprintf(stdout, "The database is as it was in %s.\n", filepath.Base(o.copyFile))
+	held, err := holdBilling(ctx, o)
+	if err != nil {
+		fmt.Fprintln(stderr, "innkeeper-core: turn automatic billing off:", err)
+		return 1
+	}
+	if held {
+		fmt.Fprintln(stdout, "It does not know the bills since. So they no longer come by themselves: see Sales, Renewals.")
+	}
 	return 0
+}
+
+// freshCopy is how old a copy may be so that no bill was sent since: an update that did not
+// go well puts it back after a few minutes, and billing waits longer than that.
+const freshCopy = 15 * time.Minute
+
+// holdBilling turns automatic billing off in a database that was put back from an older
+// copy. It would send the bills since then again.
+func holdBilling(ctx context.Context, o options) (bool, error) {
+	info, err := os.Stat(o.copyFile)
+	if err != nil || time.Since(info.ModTime()) < freshCopy {
+		return false, err
+	}
+	st, err := store.Open(ctx, o.databaseURL)
+	if err != nil {
+		return false, err
+	}
+	defer st.Close()
+	n, err := st.Queries().HoldAutomaticBilling(ctx, info.ModTime())
+	if store.IsUnknownToSchema(err) {
+		return false, nil // it is from before there were bills
+	}
+	return n > 0, err
 }
 
 // noneConnected returns an error while a control plane uses the database. One

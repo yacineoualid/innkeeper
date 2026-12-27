@@ -1,12 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-package billing
+package period
 
 import (
 	"time"
 	_ "time/tzdata" // a server may have none
-
-	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
 
 // zones are the time zones of the countries (the table zone.tab of the IANA's time zone
@@ -52,9 +50,9 @@ var zones = map[string]string{
 	"WF": "Pacific/Wallis", "WS": "Pacific/Apia", "YE": "Asia/Aden", "YT": "Indian/Mayotte", "ZA": "Africa/Johannesburg", "ZM": "Africa/Lusaka", "ZW": "Africa/Harare",
 }
 
-// zoneOf is where a day begins and ends for a seller: as somebody said, or as it is in
+// Zone is where a day begins and ends for a seller: as somebody said, or as it is in
 // their country.
-func zoneOf(chosen, country string) *time.Location {
+func Zone(chosen, country string) *time.Location {
 	for _, name := range []string{chosen, zones[country]} {
 		if name == "" {
 			continue
@@ -66,13 +64,8 @@ func zoneOf(chosen, country string) *time.Location {
 	return time.UTC
 }
 
-// dayIn is the day that it is somewhere, at midnight in UTC, where days are kept.
-func dayIn(z *time.Location, t time.Time) time.Time {
+// DayIn is the day that it is somewhere, at midnight in UTC, where days are kept.
+func DayIn(z *time.Location, t time.Time) time.Time {
 	y, m, d := t.In(z).Date()
 	return time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
-}
-
-// dayOf is the day of a seller's papers now.
-func dayOf(s settings, seller db.Seller, now time.Time) time.Time {
-	return dayIn(zoneOf(s.zone, seller.Country), now)
 }

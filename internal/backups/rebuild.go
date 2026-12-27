@@ -86,6 +86,8 @@ type Rebuilt struct {
 	Addresses [][2]string
 	// Servers are the other servers of the installation.
 	Servers []string
+	// BillingHeld says that bills came by themselves, and no longer do.
+	BillingHeld bool
 }
 
 // ReturningProject is one that comes back from a backup.
@@ -157,6 +159,13 @@ func (s *Service) Rebuild(ctx context.Context, nodeSvc *nodes.Service, setupSvc 
 		if _, err := q.EndAllSessions(ctx); err != nil {
 			return err
 		}
+		// Customers have bills that this database does not know. The same time would be
+		// billed again, under the same numbers.
+		held, err := q.HoldAutomaticBilling(ctx, r.madeAt())
+		if err != nil {
+			return err
+		}
+		out.BillingHeld = held > 0
 		_, err = audit.Append(ctx, q, now, audit.Event{
 			Action: audit.ActionInnkeeperRestored, TargetType: "installation", TargetID: r.Server.String(),
 			Details: map[string]string{

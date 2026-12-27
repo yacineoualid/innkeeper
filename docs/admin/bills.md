@@ -2,7 +2,7 @@
 
 What your customers owe you, what they paid, and the papers for both. Bills are under **Sales → Bills**, and those of one customer on the customer's page.
 
-You write bills yourself for now. That they come by themselves, each month, is the next step of [the plan](../p3-plan.md).
+You write a bill yourself, as below, or have them come by themselves before each new period: see [Renewals](renewals.md).
 
 ## Before the first bill
 

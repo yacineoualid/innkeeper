@@ -518,10 +518,12 @@ func newServices(ctx context.Context, o options, st *store.Store, keyring *secre
 		Emails: noticeSvc.Emails, Send: noticeSvc.SendTo, SendBackIn: backInSvc.Ask, RemoveKeys: hostingSvc.RemoveKeys,
 	}, log)
 	setupSvc := setup.New(st, keyring, setup.Config{PublicURL: o.publicURL, Events: runner, TryBackups: backupSvc.TryPlace, SendTestEmail: noticeSvc.SendTest, TryWatchdog: monitor.CallWatchdog}, log)
+	var billingSvc *billing.Service
 	salesSvc := sales.New(st, sales.Config{
 		Access: accessSvc, ProjectChanged: hostingSvc.ProjectChanged, Tell: noticeSvc.Tell, PublicURL: o.publicURL, Publish: runner.Publish, VIES: &vies.Client{URL: o.viesURL},
+		Renew: func() { billingSvc.Wake() },
 	}, log)
-	billingSvc := billing.New(st, billing.Config{
+	billingSvc = billing.New(st, billing.Config{
 		Rates: &ecb.Client{URL: o.ecbURL}, Emails: noticeSvc.Emails, Send: noticeSvc.Deliver, Publish: runner.Publish, PublicURL: o.publicURL,
 		Tell: func(ctx context.Context, tx pgx.Tx, q *db.Queries, subject, text string) (bool, error) {
 			return noticeSvc.Send(ctx, tx, q, nil, notices.Billing, subject, text)
@@ -696,6 +698,7 @@ func serve(ctx context.Context, o options, log *slog.Logger) int {
 	defer stopServing()
 	var background sync.WaitGroup
 	background.Go(func() { backupSvc.Run(serveCtx) })
+	background.Go(func() { all.billing.Run(serveCtx) })
 	background.Go(func() { all.backIn.Run(serveCtx) })
 	background.Go(func() { all.hosting.Run(serveCtx) })
 	background.Go(func() { all.monitor.Run(serveCtx) })

@@ -214,6 +214,13 @@ func rollback(ctx context.Context, tx pgx.Tx) error {
 // IsNotFound reports whether err means that a query returned no row.
 func IsNotFound(err error) bool { return errors.Is(err, pgx.ErrNoRows) }
 
+// IsUnknownToSchema reports whether err means that the database has no such table or column,
+// as one that an earlier version left.
+func IsUnknownToSchema(err error) bool {
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && (pgErr.Code == "42P01" || pgErr.Code == "42703")
+}
+
 // IsUniqueViolation reports whether err is a unique constraint violation.
 func IsUniqueViolation(err error) bool {
 	var pgErr *pgconn.PgError

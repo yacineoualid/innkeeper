@@ -18,6 +18,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/auth"
 	"github.com/yacineoualid/innkeeper/internal/money"
 	"github.com/yacineoualid/innkeeper/internal/plans"
+	"github.com/yacineoualid/innkeeper/internal/sales/period"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 	"github.com/yacineoualid/innkeeper/internal/tax"
@@ -68,6 +69,10 @@ func (s *Service) subscriptions(ctx context.Context, q *db.Queries, customer, id
 			return nil, err
 		}
 	}
+	automatic, err := q.BillsAutomatically(ctx)
+	if err != nil {
+		return nil, err
+	}
 	out := make([]*salesv1.Subscription, len(rows))
 	for i, r := range rows {
 		m := &salesv1.Subscription{
@@ -84,6 +89,9 @@ func (s *Service) subscriptions(ctx context.Context, q *db.Queries, customer, id
 			}
 			if err := withTax(r, m); err != nil {
 				return nil, err
+			}
+			if period.Period(r.ProductPrice.Period).Months() > 0 && r.Subscription.BilledTo != nil && !r.Subscription.Fresh {
+				m.BilledTo, m.Renews = timestamppb.New(*r.Subscription.BilledTo), automatic && r.Subscription.EndedAt == nil
 			}
 		}
 		if r.ProjectID != nil {
@@ -304,6 +312,11 @@ func (s *Service) StartSubscription(ctx context.Context, req *salesv1.StartSubsc
 			return err
 		}
 		id = made.ID
+		if !req.GetWithoutBill() {
+			if err := billFromToday(ctx, q, id, now); err != nil {
+				return err
+			}
+		}
 		switch {
 		case p.Kind == "extra":
 			err = s.applyTo(ctx, tx, q, a, now)
@@ -318,11 +331,33 @@ func (s *Service) StartSubscription(ctx context.Context, req *salesv1.StartSubsc
 	if err != nil {
 		return nil, s.fail(ctx, "give a customer a product", err)
 	}
+	s.cfg.Renew()
 	out, err := s.one(ctx, customer, id)
 	if err != nil {
 		return nil, err
 	}
 	return &salesv1.StartSubscriptionResponse{Subscription: out}, nil
+}
+
+// billFromToday has something billed from today on, if bills come by themselves here
+// (ADR-0048).
+func billFromToday(ctx context.Context, q *db.Queries, id uuid.UUID, now time.Time) error {
+	seller, err := q.GetSeller(ctx)
+	if store.IsNotFound(err) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	set, err := q.GetBillingSettings(ctx, seller.ID)
+	if store.IsNotFound(err) || err == nil && !set.Automatic {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	today := period.DayIn(period.Zone(set.TimeZone, seller.Country), now)
+	return q.SetBilledTo(ctx, db.SetBilledToParams{ID: id, BilledTo: today.AddDate(0, 0, -1), Anchor: int16(today.Day()), Fresh: true}) //nolint:gosec // a day of the month
 }
 
 // offeredPrice finds one of the product's prices that somebody can take now.

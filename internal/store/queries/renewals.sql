@@ -1,0 +1,64 @@
+-- SPDX-License-Identifier: AGPL-3.0-only
+-- Bills that come by themselves (ADR-0048).
+
+-- name: SaveAutomaticBilling :exec
+INSERT INTO billing_settings (seller_id, due_days, footer, automatic, lead_days, updated_at) VALUES (@seller_id, @due_days, '', @automatic, @lead_days, @now)
+ON CONFLICT (seller_id) DO UPDATE SET automatic = @automatic, lead_days = @lead_days, updated_at = @now,
+    restored_from = CASE WHEN @automatic THEN NULL ELSE billing_settings.restored_from END;
+
+-- name: HoldAutomaticBilling :execrows
+-- Bills no longer come by themselves, as those since a backup are not known any more.
+UPDATE billing_settings SET automatic = false, restored_from = @restored_from::timestamptz WHERE automatic;
+
+-- name: CustomersToBill :many
+-- Those who have something whose next period begins on a day or before it, or that was never
+-- billed, the longest waiting first.
+SELECT s.customer_id FROM subscriptions s
+WHERE s.ended_at IS NULL AND s.billed_to IS NOT NULL AND (s.fresh OR s.billed_to < @before::date)
+    AND EXISTS (SELECT 1 FROM product_prices c WHERE c.id = s.price_id AND (c.period <> 'once' OR s.fresh))
+GROUP BY s.customer_id ORDER BY min(s.billed_to), s.customer_id;
+
+-- name: LivingSubscriptions :many
+-- What a customer has, or all of them: hosting, then the extras for projects, then the rest.
+SELECT sqlc.embed(s), p.name AS product_name, p.kind, p.by_hand, sqlc.embed(c), o.name AS customer_name,
+    coalesce(a.name, '')::text AS project_name, a.subscription_id AS hosting_id
+FROM subscriptions s
+JOIN products p ON p.id = s.product_id
+JOIN product_prices c ON c.id = s.price_id
+JOIN organizations o ON o.id = s.customer_id
+LEFT JOIN hosting_accounts a ON (a.id = s.account_id OR a.subscription_id = s.id) AND a.removed_at IS NULL
+WHERE s.ended_at IS NULL AND (sqlc.narg('customer_id')::uuid IS NULL OR s.customer_id = sqlc.narg('customer_id'))
+ORDER BY o.name, s.customer_id, p.kind <> 'hosting', p.kind = 'other', s.started_at, s.id;
+
+-- name: SetBilledTo :exec
+UPDATE subscriptions SET billed_to = @billed_to::date, anchor = @anchor::smallint, fresh = @fresh WHERE id = @id;
+
+-- name: BilledByHand :many
+-- What a bill that somebody wrote says of what the customer has: until when it is billed now.
+SELECT l.subscription_id::uuid AS id, min(l.period_from)::date AS period_from, max(l.period_to)::date AS period_to
+FROM invoice_lines l WHERE l.invoice_id = @invoice_id AND l.subscription_id IS NOT NULL AND l.period_to IS NOT NULL
+GROUP BY l.subscription_id;
+
+-- name: BilledBeyond :one
+-- A bill for a time after a day that was not taken back in full. No row for none.
+SELECT i.number::text AS number, l.period_to::date AS period_to
+FROM invoice_lines l JOIN invoices i ON i.id = l.invoice_id
+WHERE l.subscription_id = @subscription_id::uuid AND i.kind = 'invoice' AND i.number IS NOT NULL AND l.period_to > @day::date
+    AND l.net > coalesce((SELECT sum(b.net) FROM invoice_lines b JOIN invoices c ON c.id = b.invoice_id WHERE c.corrects_id = i.id AND b.credits_line = l.position), 0)
+ORDER BY l.period_to DESC LIMIT 1;
+
+-- name: SetBillingProblem :exec
+INSERT INTO billing_problems (customer_id, problem, since) VALUES (@customer_id, @problem, @now)
+ON CONFLICT (customer_id) DO UPDATE SET problem = @problem, told_at = CASE WHEN billing_problems.problem = @problem THEN billing_problems.told_at END;
+
+-- name: DeleteBillingProblem :exec
+DELETE FROM billing_problems WHERE customer_id = @customer_id;
+
+-- name: ListBillingProblems :many
+SELECT sqlc.embed(b), o.name AS customer_name FROM billing_problems b JOIN organizations o ON o.id = b.customer_id ORDER BY b.since, o.name;
+
+-- name: ToldBillingProblems :exec
+UPDATE billing_problems SET told_at = @now::timestamptz WHERE told_at IS NULL;
+
+-- name: BillsAutomatically :one
+SELECT EXISTS (SELECT 1 FROM billing_settings WHERE automatic)::boolean;

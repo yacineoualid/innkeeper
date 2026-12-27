@@ -214,13 +214,23 @@ type BankTable struct {
 	UpdatedAt time.Time
 }
 
+type BillingProblem struct {
+	CustomerID uuid.UUID
+	Problem    string
+	Since      time.Time
+	ToldAt     *time.Time
+}
+
 type BillingSetting struct {
-	SellerID  uuid.UUID
-	DueDays   int32
-	Footer    string
-	UpdatedAt time.Time
-	Language  string
-	TimeZone  string
+	SellerID     uuid.UUID
+	DueDays      int32
+	Footer       string
+	UpdatedAt    time.Time
+	Language     string
+	TimeZone     string
+	Automatic    bool
+	LeadDays     int32
+	RestoredFrom *time.Time
 }
 
 type Buyer struct {
@@ -1134,6 +1144,9 @@ type Subscription struct {
 	StartedBy    *uuid.UUID
 	EndedAt      *time.Time
 	EndedBy      *uuid.UUID
+	BilledTo     *time.Time
+	Anchor       pgtype.Int2
+	Fresh        bool
 }
 
 type TaxRate struct {
