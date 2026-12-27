@@ -1,6 +1,6 @@
 # Products and prices
 
-What you sell, at which prices, and as whom. It is under **Sales** in the console, for a commercial hosting service. A personal server has no such page.
+What you sell, at which prices, on which terms, and as whom. It is under **Sales** in the console, for a commercial hosting service. If you have customers already and want to begin, press [**Sell from this server**](setup-and-settings.md#sell-from-this-server) in the settings.
 
 **Nobody is billed yet.** Taxes, invoices, payments and the shop come one after the other, as [the plan](../p3-plan.md) has it. What you enter here is what they will use.
 
@@ -76,6 +76,39 @@ What somebody had stays in the list, and a product that anybody has or had canno
 
 **Places for projects** on the same page are for projects without a product, such as gifts, or where you sell nothing.
 
+## Your terms
+
+**Sales → Terms** has your own texts, such as the terms of service or the privacy notice. Innkeeper brings none: they have to fit your business, and a text that is wrong for your country is worse than none.
+
+**Add a text** takes plain text. A line that begins with `#` is a heading, one with `-` an item of a list, and words between `**` are bold. Links stay text, with their address.
+
+- **A version never changes** once it is published. To change a text, publish a **New version**. All earlier ones can still be read.
+- **Holds from** is the day from which it holds, for example a month from now. Until then, the version before it holds. Days are those of UTC.
+- **Ask customers to agree** has their owners asked in the panel, on their first page. Without it, they are only told. Which one you need is a question for your lawyer: it depends on the text, on what you change, and on the country.
+
+With an [email relay](setup-and-settings.md#email-relay), the owners of all customers get an email about each new version.
+
+The customer's page in the console has who agreed to which version, when, and from which address. That stays known as it was, also once the person or the customer is gone. Nobody on your staff can agree for a customer. Innkeeper turns nothing off for those who do not agree.
+
+**Retire** has a text hold no longer. One that nobody agreed to is removed.
+
+### Which texts hosts usually need
+
+This list is a beginning and no legal advice. Have somebody look at it who knows the law where you and your customers are.
+
+| Where | Text | What for |
+|---|---|---|
+| EU | Terms of service | What you owe each other. They have to say what may not be hosted, and what you do about it ([Digital Services Act, article 14](https://streamlex.eu/articles/dsa-en-art-14/)) |
+| EU, UK | Privacy notice | Which data of your customers you keep, what for, and for how long ([GDPR, article 13](https://gdpr-info.eu/art-13-gdpr/); [UK GDPR](https://www.legislation.gov.uk/eur/2016/679/article/13)) |
+| EU, UK | Agreement on processing data | For the data of other people in your customers' sites and mailboxes ([GDPR, article 28](https://gdpr-info.eu/art-28-gdpr/); [UK GDPR](https://www.legislation.gov.uk/eur/2016/679/article/28)) |
+| EU, UK | Withdrawal within 14 days | For consumers who buy at a distance ([Directive 2011/83/EU, article 9](https://www.legislation.gov.uk/eudr/2011/83/article/9); [UK, regulation 30](https://www.legislation.gov.uk/uksi/2013/3134/regulation/30)) |
+| EU, UK | Who you are | Name, address, email, register and VAT number, easy to find ([Directive 2000/31/EC, article 5](https://lawplayer.com/eu/act/32000L0031); [UK, regulation 6](https://www.legislation.gov.uk/uksi/2002/2013/regulation/6)) |
+| EU | Leaving for another host | The Data Act wants [terms for changing the provider](https://www.bundesnetzagentur.de/EN/Areas/Digitalisation/DataAct/background/3-provider/artikel.html) in contracts for cloud services, of small providers too. Whether your hosting is one is a question for your lawyer |
+| USA | Terms of service | What you owe each other, and what may not be hosted |
+| USA | Privacy policy | California wants one from every commercial site that [collects data of people there](https://oag.ca.gov/privacy/facts/online-privacy/privacy-policy) |
+| USA | Copyright policy | Whom to write to about stolen works, and that you end the accounts of those who do it again and again. Both, and an [agent named at the Copyright Office](https://www.copyright.gov/dmca-directory/), are among the conditions for [not being liable](https://www.law.cornell.edu/uscode/text/17/512) for what customers upload |
+| USA | Renewal by itself | What it costs, how often, and how to stop it, clear before they buy. [California](https://codes.findlaw.com/ca/business-and-professions-code/bpc-sect-17602/) wants consent to that apart from the rest, and other states have rules, too |
+
 ## What customers see
 
-A customer's owners have a page **What you have** in the panel: their products, prices, projects, and what they had. Members and those who only read see the projects, as before, and no prices. Nor do [your support and system administrators](staff-and-roles.md): they see on the customer's page what there is, without what it costs.
+A customer's owners have a page **What you have** in the panel: their products, prices, projects, your terms, and what they had. Members and those who only read see the projects, as before, and no prices. Nor do [your support and system administrators](staff-and-roles.md): they see on the customer's page what there is, without what it costs.

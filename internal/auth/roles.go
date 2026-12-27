@@ -41,6 +41,9 @@ const (
 	// PermBillingRead is about what a customer has to pay. Its owners have it for their
 	// own; its other people see what there is, and no prices.
 	PermBillingRead = "billing.read"
+	// PermTermsAgree is agreeing to the host's terms for a customer. Only its owners have
+	// it: nobody on the staff can agree in their name.
+	PermTermsAgree = "terms.agree"
 	// PermPeopleRead and PermPeopleManage are about who is in a customer, and
 	// who is a guest in one of its projects. A customer's owners have them for
 	// their own; staff for all.
@@ -61,7 +64,7 @@ const (
 var permissions = []string{
 	PermStaffRead, PermStaffManage, PermAuditRead, PermJobsRead, PermJobsManage, PermNodesRead, PermNodesManage,
 	PermHostingRead, PermHostingManage, PermProjectsRead, PermProjectsManage, PermProjectsMake,
-	PermCustomersRead, PermCustomersManage, PermPlansRead, PermPlansManage, PermSalesRead, PermSalesManage, PermBillingRead,
+	PermCustomersRead, PermCustomersManage, PermPlansRead, PermPlansManage, PermSalesRead, PermSalesManage, PermBillingRead, PermTermsAgree,
 	PermPeopleRead, PermPeopleManage, PermSettingsRead, PermSettingsManage, PermRecoveryKit, PermAiUse,
 }
 
@@ -173,7 +176,7 @@ var customerRoles = []Role{
 	{
 		ID: CustomerOwner, Name: "Owner",
 		Description: "Sees and changes all of the customer's projects, makes new ones in its places, sees what it pays for, and says who else may.",
-		Permissions: []string{PermHostingRead, PermHostingManage, PermProjectsMake, PermPeopleRead, PermPeopleManage, PermBillingRead},
+		Permissions: []string{PermHostingRead, PermHostingManage, PermProjectsMake, PermPeopleRead, PermPeopleManage, PermBillingRead, PermTermsAgree},
 	},
 	{
 		ID: CustomerMember, Name: "Member",

@@ -32,6 +32,7 @@ import { AiSettingsCard } from "../ai/AiSettingsCard.tsx";
 import { OwnBackup } from "../backups/OwnBackup.tsx";
 import { LetCustomersIn } from "./LetCustomersIn.tsx";
 import { NameServers } from "./NameServers.tsx";
+import { SellFromHere } from "./SellFromHere.tsx";
 import {
   EmailChecks,
   EmailRelayStatus,
@@ -96,6 +97,7 @@ export function SettingsView({
             ))}
           </dl>
           <LetCustomersIn profile={setup.profile} canManage={canManage} />
+          {canManage && <SellFromHere profile={setup.profile} />}
         </div>
       </Card>
       {answers.purpose === Purpose.COMMERCIAL && (

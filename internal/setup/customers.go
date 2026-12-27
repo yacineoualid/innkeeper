@@ -95,3 +95,66 @@ func (s *Service) LetCustomersIn(ctx context.Context, req *setupv1.LetCustomersI
 	}
 	return &setupv1.LetCustomersInResponse{Setup: st}, nil
 }
+
+// SellFromHere turns an installation with customers into a commercial one, or back
+// (ADR-0045, decision 21).
+func (s *Service) SellFromHere(ctx context.Context, req *setupv1.SellFromHereRequest) (*setupv1.SellFromHereResponse, error) {
+	who, err := actorOf(ctx)
+	if err != nil {
+		return nil, err
+	}
+	now := s.cfg.Now()
+	err = s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
+		row, err := q.LockInstallationSetup(ctx)
+		if err != nil {
+			return err
+		}
+		if row.SetupFinishedAt == nil {
+			return connect.NewError(connect.CodeFailedPrecondition, "finish setup first: it asks for this")
+		}
+		if Has(row.Profile, FeatureCommerce) == req.GetSell() {
+			return nil
+		}
+		if row.Profile == ProfilePersonalServer {
+			return connect.NewError(connect.CodeFailedPrecondition, "let customers in first: whoever sells has some")
+		}
+		a, err := readAnswers(row.Answers)
+		if err != nil {
+			return err
+		}
+		a.Purpose, a.HostingModel = setupv1.Purpose_PURPOSE_COMMERCIAL, setupv1.HostingModel_HOSTING_MODEL_SHARED
+		if !req.GetSell() {
+			n, err := q.CountLivingSubscriptions(ctx)
+			if err != nil {
+				return err
+			}
+			if n > 0 {
+				return connect.NewError(connect.CodeFailedPrecondition, fmt.Sprintf("customers have products (%d): end them first", n))
+			}
+			a.Purpose = setupv1.Purpose_PURPOSE_OWN
+		}
+		want := profileID(ProfileOf(a.GetPurpose(), a.GetHostingModel()))
+		b, err := answersJSON.Marshal(a)
+		if err != nil {
+			return err
+		}
+		if err := q.SaveSetupAnswers(ctx, db.SaveSetupAnswersParams{Answers: b, Profile: want, Now: now}); err != nil {
+			return err
+		}
+		if _, err := audit.Append(ctx, q, now, audit.Event{
+			Action: audit.ActionSetupProfileChanged, ActorUserID: who.UserID, ActorIP: who.IP,
+			TargetType: "installation", TargetID: "setup", Details: map[string]string{"from": row.Profile, "to": want, "source": who.Source},
+		}); err != nil {
+			return err
+		}
+		return s.publish(ctx, tx, []string{"purpose"})
+	})
+	if err != nil {
+		return nil, s.fail(ctx, "change the profile", err)
+	}
+	st, err := s.state(ctx, s.store.Queries())
+	if err != nil {
+		return nil, s.fail(ctx, "read setup", err)
+	}
+	return &setupv1.SellFromHereResponse{Setup: st}, nil
+}

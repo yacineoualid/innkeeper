@@ -6,6 +6,7 @@ import { salesSection, salesSections } from "../../lib/sales.ts";
 import { SectionRow, sectionClasses } from "../SectionRow.tsx";
 import { ProductList } from "./ProductList.tsx";
 import { SellerForm } from "./SellerForm.tsx";
+import { TermsList } from "./TermsList.tsx";
 
 /** What the host sells, at which prices and as whom (ADR-0045). */
 export function SalesPage({
@@ -22,8 +23,8 @@ export function SalesPage({
       <div className="flex flex-col gap-1">
         <h1 className="text-2xl font-semibold">Sales</h1>
         <p className="text-fg-muted">
-          What you sell, at which prices, and as whom. Nobody is billed yet: invoices and payments
-          come next.
+          What you sell, at which prices, on which terms, and as whom. Nobody is billed yet:
+          invoices and payments come next.
         </p>
       </div>
       <SectionRow label="Sections of sales" current={current}>
@@ -41,6 +42,7 @@ export function SalesPage({
         ))}
       </SectionRow>
       {current === "products" && <ProductList canManage={canManage} />}
+      {current === "terms" && <TermsList canManage={canManage} />}
       {current === "seller" && <SellerForm canManage={canManage} />}
       {!current && <Notice tone="warning">There is no such section.</Notice>}
     </div>

@@ -64,12 +64,14 @@ What exists:
 ### Terms
 
 18. **The host's own texts**, such as the terms, the privacy notice, or the agreement on processing data for others. Each has versions, with the day from which it holds. An old version stays readable for those who agreed to it.
-19. **Who agreed to what** is written down: the person, for which customer, which version, when, and from which address. A new version either asks its owners to agree when they come next, or only tells them. The host chooses which.
+19. **Who agreed to what** is written down: the person, for which customer, which version, when, and from which address. A new version either asks its owners to agree when they come next, or only tells them. The host chooses which. Only the customer's owners can agree (`terms.agree`), and nobody on the staff for them. What they agreed to, and their names then, stay when they are gone.
+   - Whoever is asked agrees to the version that holds, not to an older one. Once that is settled, they are asked about one that is still to come.
+   - Nothing is turned off for those who do not agree. What follows from that is for the host to decide.
 20. **Innkeeper brings no legal text** (Q4). The page lists which texts a host in the EU, in the UK or in the USA usually needs, and what each is for.
 
 ### Where it is, and who may
 
-21. **Console → Sales**, only where commerce is on. *Settings → Profile* gets **Sell from this server**, for hosts who have customers and want to begin.
+21. **Console → Sales**, only where commerce is on. *Settings → Profile* gets **Sell from this server**, for hosts who have customers and want to begin. The way back is there while no customer has a product.
 22. **Two permissions** for what is sold, `sales.read` and `sales.manage`, and a third for what a customer pays, `billing.read`, which the customer's owners have for their own. Owners and *Billing* have both, and *Auditor* has the first. System administrators and support see what a customer has, but no prices (Q5).
 23. **The panel** has *What you have* for a customer's owners: the products, their prices, the terms. Members see the projects, as today, and no prices.
 

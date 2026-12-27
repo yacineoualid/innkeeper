@@ -2,7 +2,9 @@
 
 import { Notice } from "@innkeeper/ui";
 import { createFileRoute } from "@tanstack/react-router";
+import { Fragment } from "react";
 import { OwnProducts } from "../../components/sales/OwnProducts.tsx";
+import { OwnTerms } from "../../components/sales/OwnTerms.tsx";
 import { customersWith, Permission, useCurrentUser } from "../../lib/session.ts";
 
 export const Route = createFileRoute("/panel/products")({ component: ProductsPage });
@@ -23,11 +25,13 @@ function ProductsPage() {
         <Notice tone="warning">Your role does not include what is paid for.</Notice>
       )}
       {customers.map((c) => (
-        <OwnProducts
-          key={c.customerId}
-          customerId={c.customerId}
-          title={customers.length === 1 ? "Products" : c.name}
-        />
+        <Fragment key={c.customerId}>
+          <OwnProducts
+            customerId={c.customerId}
+            title={customers.length === 1 ? "Products" : c.name}
+          />
+          <OwnTerms customerId={c.customerId} name={customers.length === 1 ? undefined : c.name} />
+        </Fragment>
       ))}
     </div>
   );

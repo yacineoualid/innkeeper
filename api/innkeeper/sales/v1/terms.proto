@@ -1,0 +1,172 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.sales.v1;
+
+import "google/protobuf/timestamp.proto";
+import "innkeeper/options/v1/options.proto";
+
+// TermsService is about the host's own legal texts, such as the terms or the privacy
+// notice, and who agreed to which version (ADR-0045, decisions 18 to 20). Innkeeper
+// brings no such text.
+service TermsService {
+  // ListTerms returns the texts with their versions, without what these say.
+  rpc ListTerms(ListTermsRequest) returns (ListTermsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "sales.read";
+  }
+  // CreateTerms adds a text with its first version. AlreadyExists if one that holds has
+  // its name.
+  rpc CreateTerms(CreateTermsRequest) returns (CreateTermsResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+  }
+  // AddTermsVersion publishes a new version of a text. The customers' owners get an email
+  // about it, if there is a relay. A version never changes.
+  rpc AddTermsVersion(AddTermsVersionRequest) returns (AddTermsVersionResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+  }
+  // RetireTerms has a text hold no longer. One to which nobody agreed is removed.
+  rpc RetireTerms(RetireTermsRequest) returns (RetireTermsResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+  }
+  // ReadTermsVersion returns what a version says. Such texts are for everybody who is
+  // signed in.
+  rpc ReadTermsVersion(ReadTermsVersionRequest) returns (ReadTermsVersionResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.access) = ACCESS_SIGNED_IN;
+  }
+  // ListAgreements returns the texts that hold for a customer, and to which of them
+  // somebody of theirs agreed.
+  rpc ListAgreements(ListAgreementsRequest) returns (ListAgreementsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "billing.read";
+  }
+  // Agree notes that the caller, an owner of the customer, agrees to versions in its
+  // name. Nobody on the staff can do that for them.
+  rpc Agree(AgreeRequest) returns (AgreeResponse) {
+    option (innkeeper.options.v1.permission) = "terms.agree";
+  }
+}
+
+// TermsVersion is what a text said from some day on.
+message TermsVersion {
+  string id = 1;
+  // 1 for the first.
+  uint32 number = 2;
+  google.protobuf.Timestamp holds_from = 3;
+  // Customers are asked to agree. Otherwise they are only told.
+  bool asks = 4;
+  google.protobuf.Timestamp created_at = 5;
+  string created_by = 6;
+  // How many of the customers that are there agreed to it.
+  uint32 agreed = 7;
+}
+
+// Terms is one of the host's texts.
+message Terms {
+  string id = 1;
+  // Such as "Terms of service".
+  string name = 2;
+  // The newest first.
+  repeated TermsVersion versions = 3;
+  // Unset for one that holds.
+  google.protobuf.Timestamp retired_at = 4;
+}
+
+message ListTermsRequest {}
+
+message ListTermsResponse {
+  repeated Terms terms = 1;
+  // How many customers there are.
+  uint32 customers = 2;
+}
+
+// NewVersion is a version that is to be published.
+message NewVersion {
+  // Up to 200,000 characters, as plain text. Headings, lists and words in bold can be
+  // written as in Markdown.
+  string body = 1;
+  // From when on it holds. Unset for at once. Not in the past.
+  google.protobuf.Timestamp holds_from = 2;
+  // Ask the customers to agree. Otherwise they are only told.
+  bool asks = 3;
+}
+
+message CreateTermsRequest {
+  // 1 to 80 characters.
+  string name = 1;
+  NewVersion version = 2;
+}
+
+message CreateTermsResponse {
+  Terms terms = 1;
+}
+
+message AddTermsVersionRequest {
+  string terms_id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  NewVersion version = 2;
+}
+
+message AddTermsVersionResponse {
+  Terms terms = 1;
+}
+
+message RetireTermsRequest {
+  string terms_id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+}
+
+message RetireTermsResponse {}
+
+message ReadTermsVersionRequest {
+  string version_id = 1 [(innkeeper.options.v1.names) = NAMES_PUBLIC];
+}
+
+message ReadTermsVersionResponse {
+  string name = 1;
+  uint32 number = 2;
+  google.protobuf.Timestamp holds_from = 3;
+  string body = 4;
+}
+
+message ListAgreementsRequest {
+  string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
+}
+
+// TermsForCustomer is a text as it is with one customer.
+message TermsForCustomer {
+  string terms_id = 1 [(innkeeper.options.v1.names) = NAMES_PUBLIC];
+  string name = 2;
+  // The one that holds today. Unset if the first one is still to come.
+  TermsVersion holds = 3;
+  // One that is still to come. Unset for none.
+  TermsVersion next = 4;
+  // The version to which they are asked to agree. Unset if there is nothing to agree to:
+  // they did, or nobody asks.
+  TermsVersion asked = 5;
+  // To which they agreed last. Unset for none.
+  Agreement agreement = 6;
+}
+
+// Agreement is that somebody agreed to a version.
+message Agreement {
+  uint32 number = 1;
+  // Who it was, and their address then.
+  string by = 2;
+  string email = 3;
+  google.protobuf.Timestamp at = 4;
+  // From where.
+  string ip = 5 [(innkeeper.options.v1.staff_only) = true];
+}
+
+message ListAgreementsResponse {
+  repeated TermsForCustomer terms = 1;
+}
+
+message AgreeRequest {
+  string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
+  // Those that ListAgreements asks for.
+  repeated string version_ids = 2 [(innkeeper.options.v1.names) = NAMES_PUBLIC];
+}
+
+message AgreeResponse {}

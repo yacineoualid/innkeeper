@@ -38,6 +38,10 @@ type Config struct {
 	// ProjectChanged has a project's server learn of its new limits, once the
 	// transaction is done.
 	ProjectChanged func(ctx context.Context, tx pgx.Tx, project uuid.UUID) error
+	// Tell has a customer's owners get an email; nil for none.
+	Tell func(ctx context.Context, tx pgx.Tx, q *db.Queries, customer uuid.UUID, subject, text string) (bool, error)
+	// PublicURL is the panel's address, for emails.
+	PublicURL string
 }
 
 // Service answers the methods of the contract innkeeper.sales.v1.
@@ -53,6 +57,7 @@ var (
 	_ salesv1connect.ProductServiceHandler = (*Service)(nil)
 
 	_ salesv1connect.SubscriptionServiceHandler = (*Service)(nil)
+	_ salesv1connect.TermsServiceHandler        = (*Service)(nil)
 )
 
 // New returns the service.
@@ -71,6 +76,7 @@ func (s *Service) Register(server *connect.Server) {
 	salesv1connect.RegisterSellerServiceHandler(server, s)
 	salesv1connect.RegisterProductServiceHandler(server, s)
 	salesv1connect.RegisterSubscriptionServiceHandler(server, s)
+	salesv1connect.RegisterTermsServiceHandler(server, s)
 }
 
 var errClosed = connect.NewError(connect.CodeFailedPrecondition, "nothing is sold here: this installation is not a commercial hosting service")
