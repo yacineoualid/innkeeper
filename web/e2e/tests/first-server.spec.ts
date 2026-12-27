@@ -1818,7 +1818,7 @@ test("has a customer pay by card, and gives the money back", async () => {
   await page.getByRole("button", { name: "Take it back…" }).click();
   await page.getByLabel("Why").fill("It never came");
   await page.getByRole("button", { name: "Write the credit note" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: /^Credit note CN-/ })).toBeVisible();
+  await expect(page.getByText(/all of it was taken back/)).toBeVisible();
   await page.goto(customer);
   await expect(page.getByText("They have €50.00 of credit.")).toBeVisible();
   await page.getByRole("button", { name: "Pay credit out…" }).click();
