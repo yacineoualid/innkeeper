@@ -42,9 +42,9 @@ type words struct {
 
 // letters are the emails about an order.
 type letters struct {
-	subject, thanks, ticked, transfer, site, look, account, withdraw, files string
-	paidSubject, paid, lapsedSubject, lapsed                                string
-	bouncedSubject, bounced                                                 string
+	subject, thanks, ticked, transfer, site, look, account, again, withdraw, files string
+	paidSubject, paid, lapsedSubject, lapsed                                       string
+	bouncedSubject, bounced                                                        string
 	// The site is there: at which address, and what a domain still needs.
 	readySubject, ready, readyWordPress, domain, domainWait, domainMove, domainNot, panel string
 }
@@ -55,12 +55,13 @@ type problem struct {
 	en, de string
 }
 
-func (p problem) in(language string) error {
-	text := p.en
+func (p problem) in(language string) error { return connect.NewError(p.code, p.words(language)) }
+
+func (p problem) words(language string) string {
 	if language == "de" {
-		text = p.de
+		return p.de
 	}
-	return connect.NewError(p.code, text)
+	return p.en
 }
 
 var (
@@ -76,7 +77,13 @@ var (
 	manyOrders = problem{connect.CodeResourceExhausted, "there were many orders from your address. Try again in some minutes", "es kamen viele Bestellungen von Ihrer Adresse. Versuchen Sie es in ein paar Minuten noch einmal"}
 	noDomain   = problem{connect.CodeInvalidArgument, "enter a domain that you have, such as example.com, or leave it empty", "geben Sie eine Domain ein, die Ihnen gehört, zum Beispiel example.com, oder lassen Sie das Feld leer"}
 	noAccount  = problem{connect.CodeFailedPrecondition, "the link to your panel is in our email", "der Link zu Ihrem Kundenbereich steht in unserer E-Mail"}
-	noOrder    = problem{connect.CodeNotFound, "there is no order at this address", "unter dieser Adresse gibt es keine Bestellung"}
+	// These are for customers who order something more.
+	noDetails       = problem{connect.CodeFailedPrecondition, "enter your billing details first, with an email address: they are under What you have", "geben Sie zuerst Ihre Rechnungsdaten ein, mit einer E-Mail-Adresse: Sie finden sie unter What you have"}
+	numbersWait     = problem{connect.CodeFailedPrecondition, "bills wait at the moment, as this was put back from a backup. Try again tomorrow, or write to us", "Rechnungen warten gerade, weil hier eine Sicherung zurückgespielt wurde. Versuchen Sie es morgen noch einmal, oder schreiben Sie uns"}
+	firstOrderWaits = problem{connect.CodeFailedPrecondition, "your first order waits for its transfer. You can order more once the money is here", "Ihre erste Bestellung wartet noch auf die Überweisung. Sobald das Geld da ist, können Sie mehr bestellen"}
+	payFirst        = problem{connect.CodeFailedPrecondition, "a project of yours is suspended because a bill is not paid. Pay it first", "eines Ihrer Projekte ist gesperrt, weil eine Rechnung nicht bezahlt ist. Bitte bezahlen Sie sie zuerst"}
+
+	noOrder = problem{connect.CodeNotFound, "there is no order at this address", "unter dieser Adresse gibt es keine Bestellung"}
 )
 
 var in = map[string]words{
@@ -109,6 +116,7 @@ var in = map[string]words{
 			transfer: "Your site is made as soon as your transfer is here. The bill, which comes in another email, says where it goes. Please send it by %s. If it does not come, the order is over, and you owe nothing.",
 			site:     "Your site is being made now.", look: "Here you see how it goes on:\n%s",
 			account:     "You also get an email with a link to your panel. There you find your site, your bills, and how to end what you have.",
+			again:       "You find it in your panel, too, together with its bill.",
 			withdraw:    "If you change your mind: until %s, you can withdraw from the order, without a reason:\n%s",
 			files:       "The texts that hold for it are attached.",
 			paidSubject: "Your transfer for the order %s is here", paid: "Thank you: your transfer is here. Your site is being made now.",
@@ -158,6 +166,7 @@ var in = map[string]words{
 			transfer: "Ihre Website wird eingerichtet, sobald Ihre Überweisung da ist. Die Rechnung kommt in einer eigenen E-Mail, darin steht, wohin das Geld geht. Bitte überweisen Sie bis zum %s. Kommt nichts an, erlischt die Bestellung, und Sie schulden nichts.",
 			site:     "Ihre Website wird jetzt eingerichtet.", look: "Hier sehen Sie, wie es weitergeht:\n%s",
 			account:     "Sie bekommen außerdem eine E-Mail mit einem Link zu Ihrem Kundenbereich. Dort finden Sie Ihre Website, Ihre Rechnungen und die Kündigung.",
+			again:       "Das finden Sie auch in Ihrem Kundenbereich, zusammen mit der Rechnung.",
 			withdraw:    "Falls Sie es sich anders überlegen: Bis zum %s können Sie die Bestellung widerrufen, ohne Angabe von Gründen:\n%s",
 			files:       "Die Texte, die dafür gelten, sind angehängt.",
 			paidSubject: "Ihre Überweisung zur Bestellung %s ist da", paid: "Vielen Dank, Ihre Überweisung ist da. Ihre Website wird jetzt eingerichtet.",

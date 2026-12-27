@@ -1,0 +1,78 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.shop.v1;
+
+import "innkeeper/billing/v1/ways.proto";
+import "innkeeper/options/v1/options.proto";
+import "innkeeper/sales/v1/money.proto";
+import "innkeeper/shop/v1/shop.proto";
+
+// AgainService is where customers order something more, in the panel (ADR-0051, decision 33). It
+// has the same list, prices and words as the shop. As they are known already, they have it at
+// once, and get a bill for it.
+service AgainService {
+  // ListGoods returns what is on sale, with the taxes that this customer pays.
+  rpc ListGoods(ListGoodsRequest) returns (ListGoodsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "billing.manage";
+  }
+  // QuoteAgain says what it would cost, and what has to stand next to the button.
+  rpc QuoteAgain(QuoteAgainRequest) returns (QuoteAgainResponse) {
+    option (innkeeper.options.v1.permission) = "billing.manage";
+  }
+  // OrderAgain orders it. FailedPrecondition if the page shows something else than what holds now,
+  // or if a bill has to be paid first.
+  rpc OrderAgain(OrderAgainRequest) returns (OrderAgainResponse) {
+    option (innkeeper.options.v1.permission) = "billing.manage";
+  }
+}
+
+message ListGoodsRequest {
+  string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
+}
+
+message ListGoodsResponse {
+  // In the customer's language. It is not open if nobody can order now.
+  ReadShopfrontResponse shop = 1;
+  // Why this customer cannot order now, for people. Empty if they can.
+  string problem = 2;
+}
+
+message QuoteAgainRequest {
+  string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
+  string price_id = 2 [(innkeeper.options.v1.names) = NAMES_PUBLIC];
+  string voucher = 3;
+}
+
+message QuoteAgainResponse {
+  QuoteResponse quote = 1;
+  // With what the bill is paid by itself. Unset if they pay it themselves.
+  innkeeper.billing.v1.Way way = 2;
+}
+
+message OrderAgainRequest {
+  string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
+  // A UUID that the page made up for this order, so that two clicks are one.
+  string key = 2;
+  string price_id = 3 [(innkeeper.options.v1.names) = NAMES_PUBLIC];
+  string voucher = 4;
+  // What the page shows.
+  innkeeper.sales.v1.Money gross = 5;
+  repeated string facts = 6;
+  // All that QuoteAgain asked for.
+  repeated Consent consents = 7;
+  // How the site begins, for goods with one, and the domain that they have.
+  SiteBegins begins = 8;
+  string domain = 9;
+}
+
+message OrderAgainResponse {
+  // The last part of the address at which they see how it goes on.
+  string token = 1;
+  string number = 2;
+  string invoice_id = 3;
+  // The bill is being paid with what they keep.
+  bool paying = 4;
+}

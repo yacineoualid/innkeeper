@@ -62,6 +62,7 @@ export * from "./gen/innkeeper/sales/v1/taxes_pb.ts";
 export * from "./gen/innkeeper/sales/v1/terms_pb.ts";
 export * from "./gen/innkeeper/sales/v1/vouchers_pb.ts";
 export * from "./gen/innkeeper/setup/v1/setup_pb.ts";
+export * from "./gen/innkeeper/shop/v1/again_pb.ts";
 export * from "./gen/innkeeper/shop/v1/orders_pb.ts";
 export * from "./gen/innkeeper/shop/v1/shop_pb.ts";
 export * from "./gen/innkeeper/system/v1/system_pb.ts";

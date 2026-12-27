@@ -978,6 +978,8 @@ type Order struct {
 	SiteProblem    string
 	SiteToldAt     *time.Time
 	SiteNextAt     *time.Time
+	Again          bool
+	ByUser         *uuid.UUID
 }
 
 type OrderText struct {

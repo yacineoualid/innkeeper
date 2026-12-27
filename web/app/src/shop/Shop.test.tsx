@@ -796,6 +796,14 @@ describe("after an order", () => {
       "/panel",
     );
     page.unmount();
+    // Whoever ordered in the panel gets no way in by email.
+    const known = done(
+      server(undefined, [{ state: OrderState.ACCEPTED, account: OrderAccount.THERE, again: true }]),
+    );
+    expect(
+      await screen.findByText("It is accepted. The confirmation and your bill come by email."),
+    ).toBeVisible();
+    known.unmount();
     done(server(undefined, [{ state: OrderState.ACCEPTED }]));
     expect(await screen.findByRole("heading", { name: "Thank you for your order" })).toBeVisible();
     expect(screen.queryByRole("region", { name: "Your panel" })).toBeNull();

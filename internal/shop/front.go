@@ -103,14 +103,15 @@ func (s *Service) ReadShopfront(ctx context.Context, req *shopv1.ReadShopfrontRe
 	if err != nil {
 		return nil, s.fail(ctx, "open the shop", err)
 	}
-	out, err := s.front(ctx, q, at, req.GetLanguage())
+	out, err := s.front(ctx, q, at, req.GetLanguage(), nil)
 	if err != nil {
 		return nil, s.fail(ctx, "read what is on sale", err)
 	}
 	return out, nil
 }
 
-func (s *Service) front(ctx context.Context, q *db.Queries, at place, wanted string) (*shopv1.ReadShopfrontResponse, error) {
+// front is what is on sale. The prices are those for a buyer, or for a consumer at home.
+func (s *Service) front(ctx context.Context, q *db.Queries, at place, wanted string, buyer *db.Buyer) (*shopv1.ReadShopfrontResponse, error) {
 	language, err := reads(ctx, q, wanted)
 	if err != nil {
 		return nil, err
@@ -149,9 +150,10 @@ func (s *Service) front(ctx context.Context, q *db.Queries, at place, wanted str
 	if err != nil {
 		return nil, err
 	}
-	// As a consumer at home pays it.
-	home := &db.Buyer{Country: at.seller.Country, Region: at.seller.Region, Postcode: at.seller.Postcode}
-	deal, err := sales.DealWith(ctx, q, uuid.Nil, home, now)
+	if buyer == nil {
+		buyer = &db.Buyer{Country: at.seller.Country, Region: at.seller.Region, Postcode: at.seller.Postcode}
+	}
+	deal, err := sales.DealWith(ctx, q, buyer.CustomerID, buyer, now)
 	if err != nil {
 		return nil, err
 	}

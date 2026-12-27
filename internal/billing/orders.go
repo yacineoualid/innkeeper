@@ -8,6 +8,7 @@ import (
 	"net/netip"
 	"time"
 
+	"connectrpc.com/connect/v2"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
@@ -21,6 +22,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/pay"
 	"github.com/yacineoualid/innkeeper/internal/sales"
 	"github.com/yacineoualid/innkeeper/internal/sales/period"
+	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 	"github.com/yacineoualid/innkeeper/internal/tax"
 )
@@ -303,6 +305,38 @@ func (s *Service) BillOrder(ctx context.Context, tx pgx.Tx, q *db.Queries, org d
 	}
 	_, err = q.InsertOrderedAttempt(ctx, a)
 	return number, err
+}
+
+// TakeOrder has the bill for what a customer ordered in the panel paid with what they keep, if they
+// keep anything. The caller holds them.
+func (s *Service) TakeOrder(ctx context.Context, q *db.Queries, customer, invoice uuid.UUID) error {
+	_, err := s.takeWith(ctx, q, customer, invoice, true, s.now())
+	var known *connect.Error
+	if errors.As(err, &known) {
+		return nil // they pay it themselves
+	}
+	return err
+}
+
+// KeptWay is with what a customer's bills are paid by themselves, or nil.
+func (s *Service) KeptWay(ctx context.Context, q *db.Queries, customer uuid.UUID) (*billingv1.Way, error) {
+	_, w, err := wayOf(ctx, q, customer)
+	if errors.Is(err, errNoWay) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return wayMessage(w), nil
+}
+
+// BeingPaid reports whether a payment for a bill is under way, or it is paid.
+func (s *Service) BeingPaid(ctx context.Context, q *db.Queries, invoice uuid.UUID) (bool, error) {
+	if _, err := q.OpenAttempt(ctx, invoice); err == nil || !store.IsNotFound(err) {
+		return err == nil, err
+	}
+	owed, err := owedFor(ctx, q, invoice)
+	return owed <= 0, err
 }
 
 // Settle books the payment of an order that has become a bill. payment is what the service

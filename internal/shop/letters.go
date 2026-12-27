@@ -129,12 +129,17 @@ func (s *Service) confirmation(ctx context.Context, q *db.Queries, o db.Order, w
 	if len(words) > 0 {
 		all = append(all, w.ticked, list(words))
 	}
-	if o.ServiceID == nil {
+	if o.ServiceID == nil && !o.Again {
 		all = append(all, fmt.Sprintf(w.transfer, paper.Day(o.Language, o.AcceptedAt.Add(transferIn))))
 	} else {
 		all = append(all, w.site)
 	}
-	all = append(all, fmt.Sprintf(w.look, s.pageOf(o)), w.account)
+	all = append(all, fmt.Sprintf(w.look, s.pageOf(o)))
+	if o.Again {
+		all = append(all, w.again)
+	} else {
+		all = append(all, w.account)
+	}
 	buyer, err := buyerOf(o)
 	if err != nil {
 		return "", jobs.GiveUp(err)

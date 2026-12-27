@@ -108,6 +108,21 @@ export interface ShopWords {
   domainNext: (domain: string) => string;
   domainThen: (wordPress: boolean) => string;
   domainNot: (domain: string) => string;
+  /** For customers who order something more, in the panel. */
+  more: {
+    title: string;
+    intro: (host: string) => string;
+    what: string;
+    paidWith: (way: string) => string;
+    payIt: string;
+    accepted: string;
+    thanks: string;
+    paying: string;
+    bill: string;
+    toBill: string;
+    goesOn: string;
+    another: string;
+  };
   /** The account of whoever ordered. */
   access: Record<"title" | "text" | "passkey" | "open" | "later" | "enter", string>;
 }
@@ -267,6 +282,20 @@ export const shopWords: Record<Language, ShopWords> = {
         ? "That takes up to some hours. Then open the site in your panel, and move WordPress to the domain."
         : "That takes up to some hours. Then it answers there, too.",
     domainNot: (domain) => `${domain} could not be added to it. We look into that.`,
+    more: {
+      title: "Order something more",
+      intro: (host) => `What ${host} offers. You have it at once.`,
+      what: "What you want",
+      paidWith: (way) => `The bill is paid by itself with your ${way}, like the others.`,
+      payIt: "You get a bill for it, and pay that as before.",
+      accepted: "It is accepted. The confirmation and your bill come by email.",
+      thanks: "Thank you for your order",
+      paying: "The bill is being paid with what you keep for that.",
+      bill: "The bill for it is there, too.",
+      toBill: "Look at the bill, and pay it",
+      goesOn: "See how it goes on",
+      another: "Order something else",
+    },
     access: {
       title: "Your panel",
       text: "There you find your site, your bills, and how to end what you have.",
@@ -434,6 +463,20 @@ export const shopWords: Record<Language, ShopWords> = {
         ? "Das dauert bis zu einigen Stunden. Öffnen Sie dann die Website in Ihrem Kundenbereich, und ziehen Sie WordPress auf die Domain um."
         : "Das dauert bis zu einigen Stunden. Danach ist sie auch dort zu sehen.",
     domainNot: (domain) => `${domain} konnte nicht eingetragen werden. Wir kümmern uns darum.`,
+    more: {
+      title: "Mehr bestellen",
+      intro: (host) => `Das Angebot von ${host}. Sie haben es sofort.`,
+      what: "Was Sie möchten",
+      paidWith: (way) => `Die Rechnung wird wie die anderen von selbst bezahlt, über: ${way}.`,
+      payIt: "Sie bekommen dafür eine Rechnung und bezahlen sie wie bisher.",
+      accepted: "Sie ist angenommen. Die Bestätigung und Ihre Rechnung kommen per E-Mail.",
+      thanks: "Vielen Dank für Ihre Bestellung",
+      paying: "Die Rechnung wird mit dem bezahlt, was Sie dafür hinterlegt haben.",
+      bill: "Die Rechnung dafür ist auch schon da.",
+      toBill: "Rechnung ansehen und bezahlen",
+      goesOn: "Sehen, wie es weitergeht",
+      another: "Noch etwas bestellen",
+    },
     access: {
       title: "Ihr Kundenbereich",
       text: "Dort finden Sie Ihre Website, Ihre Rechnungen und die Kündigung.",

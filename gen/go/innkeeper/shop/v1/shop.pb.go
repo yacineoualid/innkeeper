@@ -1533,8 +1533,10 @@ type PlacedOrder struct {
 	PayBy         *timestamppb.Timestamp `protobuf:"bytes,13,opt,name=pay_by,json=payBy,proto3" json:"pay_by,omitempty"`
 	Code          *v12.PayCode           `protobuf:"bytes,14,opt,name=code,proto3" json:"code,omitempty"`
 	// What is made for them. Unset if nothing is.
-	Site          *OrderedSite `protobuf:"bytes,15,opt,name=site,proto3" json:"site,omitempty"`
-	Account       OrderAccount `protobuf:"varint,16,opt,name=account,proto3,enum=innkeeper.shop.v1.OrderAccount" json:"account,omitempty"`
+	Site    *OrderedSite `protobuf:"bytes,15,opt,name=site,proto3" json:"site,omitempty"`
+	Account OrderAccount `protobuf:"varint,16,opt,name=account,proto3,enum=innkeeper.shop.v1.OrderAccount" json:"account,omitempty"`
+	// They were a customer already, and pay the bill like any other.
+	Again         bool `protobuf:"varint,17,opt,name=again,proto3" json:"again,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1679,6 +1681,13 @@ func (x *PlacedOrder) GetAccount() OrderAccount {
 		return x.Account
 	}
 	return OrderAccount_ORDER_ACCOUNT_UNSPECIFIED
+}
+
+func (x *PlacedOrder) GetAgain() bool {
+	if x != nil {
+		return x.Again
+	}
+	return false
 }
 
 type OpenAccountRequest struct {
@@ -2028,7 +2037,7 @@ const file_innkeeper_shop_v1_shop_proto_rawDesc = "" +
 	"\x10ReadOrderRequest\x12\x14\n" +
 	"\x05token\x18\x01 \x01(\tR\x05token\"I\n" +
 	"\x11ReadOrderResponse\x124\n" +
-	"\x05order\x18\x01 \x01(\v2\x1e.innkeeper.shop.v1.PlacedOrderR\x05order\"\x98\x05\n" +
+	"\x05order\x18\x01 \x01(\v2\x1e.innkeeper.shop.v1.PlacedOrderR\x05order\"\xae\x05\n" +
 	"\vPlacedOrder\x12\x16\n" +
 	"\x06number\x18\x01 \x01(\tR\x06number\x123\n" +
 	"\x05state\x18\x02 \x01(\x0e2\x1d.innkeeper.shop.v1.OrderStateR\x05state\x12\x12\n" +
@@ -2047,7 +2056,8 @@ const file_innkeeper_shop_v1_shop_proto_rawDesc = "" +
 	"\x06pay_by\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\x05payBy\x121\n" +
 	"\x04code\x18\x0e \x01(\v2\x1d.innkeeper.billing.v1.PayCodeR\x04code\x122\n" +
 	"\x04site\x18\x0f \x01(\v2\x1e.innkeeper.shop.v1.OrderedSiteR\x04site\x129\n" +
-	"\aaccount\x18\x10 \x01(\x0e2\x1f.innkeeper.shop.v1.OrderAccountR\aaccount\"*\n" +
+	"\aaccount\x18\x10 \x01(\x0e2\x1f.innkeeper.shop.v1.OrderAccountR\aaccount\x12\x14\n" +
+	"\x05again\x18\x11 \x01(\bR\x05again\"*\n" +
 	"\x12OpenAccountRequest\x12\x14\n" +
 	"\x05token\x18\x01 \x01(\tR\x05token\"'\n" +
 	"\x13OpenAccountResponse\x12\x10\n" +

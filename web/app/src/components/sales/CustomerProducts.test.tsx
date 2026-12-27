@@ -4,6 +4,7 @@ import { create } from "@bufbuild/protobuf";
 import { timestampFromMs } from "@bufbuild/protobuf/wkt";
 import { createRouterTransport } from "@connectrpc/connect";
 import {
+  AgainService,
   type AgreePriceRequest,
   AgreePriceResponseSchema,
   ChangeService,
@@ -113,6 +114,7 @@ function server({
   features = ["commerce", "customers"],
   customer = false,
   withdraws = false,
+  sellsMore = false,
   on = {},
 }: {
   subscriptions?: Subscription[];
@@ -120,6 +122,7 @@ function server({
   features?: string[];
   customer?: boolean;
   withdraws?: boolean;
+  sellsMore?: boolean;
   on?: On;
 } = {}) {
   return createRouterTransport(({ service }) => {
@@ -212,6 +215,11 @@ function server({
         on.change?.(r);
         return {};
       },
+    });
+    service(AgainService, {
+      listGoods: () => ({
+        shop: { open: sellsMore, goods: sellsMore ? [{ productId: "p1", name: "Small" }] : [] },
+      }),
     });
     service(WithdrawalService, {
       listRights: () => ({
@@ -524,6 +532,24 @@ describe("what a customer has, for its owners", () => {
     await waitFor(() => expect(withdraw).toHaveBeenCalledOnce());
     const sent = withdraw.mock.calls[0]?.[0] as WithdrawFromRequest;
     expect(sent).toMatchObject({ customerId: "c1", subscriptionId: "s1", withdrawalId: "" });
+  });
+
+  it("leads to what they can order, where something is on sale", async () => {
+    const { unmount } = renderWithApi(
+      <OwnProducts customerId="c1" title="Products" canManage />,
+      server({ customer: true, sellsMore: true }),
+    );
+    expect(await screen.findByRole("link", { name: "Order something more…" })).toHaveAttribute(
+      "href",
+      "/panel/order?customer=c1",
+    );
+    unmount();
+    renderWithApi(
+      <OwnProducts customerId="c1" title="Products" />,
+      server({ customer: true, sellsMore: true }),
+    );
+    await screen.findByRole("list", { name: "Products" });
+    expect(screen.queryByRole("link", { name: "Order something more…" })).toBeNull();
   });
 
   it("lets the staff do it for them, and asks nobody who may not", async () => {
