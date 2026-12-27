@@ -127,6 +127,10 @@ What Innkeeper cannot take back is what they know. Change the passwords of [data
 
 Their account stays, as it may be used elsewhere.
 
+## When something is wrong with a project
+
+You can [suspend it](suspending.md): nothing of it runs, and nothing of it is lost. Its people read why, and change nothing until you let it go on.
+
 ## Remove a customer
 
 A customer without projects can be removed, at the bottom of its page. Its people lose their access. If one of its removed projects comes [back from its backups](backups.md) later, it is yours.

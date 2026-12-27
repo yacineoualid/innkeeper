@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -356,6 +357,34 @@ func TestAgent(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitFor(t, "the agent to reconnect", func() bool { return cp.node(again.NodeID).LastSeenAt != nil })
+}
+
+// busyOnItsOwn counts how often its own work began.
+type busyOnItsOwn struct {
+	echoSites
+	began atomic.Int32
+}
+
+func (b *busyOnItsOwn) background(ctx context.Context) {
+	b.began.Add(1)
+	<-ctx.Done()
+}
+
+// What works on its own does so once, however many kinds of objects it is there for:
+// otherwise the mail server's spam filter was looked after twice.
+func TestBackgroundWorkIsDoneOnce(t *testing.T) {
+	both, other := &busyOnItsOwn{}, &busyOnItsOwn{}
+	a := New(Config{
+		StateDir: t.TempDir(), Facts: func() Facts { return testFacts },
+		Reconcilers: map[string]Reconciler{"server": both, "domain": both, "zone": other},
+	}, slog.New(slog.DiscardHandler))
+	w := a.startWorker(t.Context(), uuid.New())
+	waitFor(t, "both to work", func() bool { return both.began.Load() > 0 && other.began.Load() > 0 })
+	time.Sleep(50 * time.Millisecond)
+	w.stop()
+	if n, m := both.began.Load(), other.began.Load(); n != 1 || m != 1 {
+		t.Errorf("began %d and %d times", n, m)
+	}
 }
 
 // TestAgentNoticesANewIdentity checks that joining again while connected

@@ -70,6 +70,22 @@ Its slices each have their checks. What nobody had tried is all of it together: 
 | All 20 at once | 41.0 ms | 798 ms | 20.8 ms | 96 ms |
 | Afterwards | 18.9 ms | 21.3 ms | 17.2 ms | 18.5 ms |
 
+With the plan *Small* for each project, as the check has it since:
+
+| | Ubuntu 24.04: half within | 95 of 100 within | AlmaLinux 9: half within | 95 of 100 within |
+|---|---|---|---|---|
+| All behave | 19.5 ms | 20.3 ms | 18.0 ms | 18.9 ms |
+| 4 use the processor | 23.4 ms | 32.4 ms | 19.1 ms | 31.3 ms |
+| 4 use the memory | 19.5 ms | 20.5 ms | 17.8 ms | 18.8 ms |
+| 4 use the disk | 19.5 ms | 36.5 ms | 17.9 ms | 19.5 ms |
+| 4 start processes | 24.5 ms | 33.2 ms | 20.1 ms | 32.7 ms |
+| 4 have too many visitors | 26.3 ms | 38.2 ms | 22.5 ms | 46.1 ms |
+| All 20 at once | 34.6 ms | 72.4 ms | 20.8 ms | 56.5 ms |
+| All 20, after a while | 40.0 ms | 72.2 ms | 22.2 ms | 55.6 ms |
+| Afterwards | 18.9 ms | 19.8 ms | 17.8 ms | 18.7 ms |
+
+No page failed in either. The plan makes the difference where the disk is concerned: 95 of 100 pages came within 37 ms, and not 775. With all 20 at once, it was 72 ms, and not 798.
+
 - **All 200 projects were ready** within one and a half minutes, and their sites within five. The panel's and the console's pages took 0.1 to 0.2 seconds with them.
 - **At rest, 200 projects cost next to nothing**: 90 MB of memory in all, in a lab with 16 GB, and no processor time to speak of. PHP starts with a site's first visitor.
 - **Certificates take their time.** The edge asks for about one a second, as authorities want it, and each site needs two: for its domain and for its preview. A visitor who comes to a site before its certificate is there waits for it. So whoever moves 200 sites here at once has the last one ready after some minutes.

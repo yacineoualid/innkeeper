@@ -30,6 +30,8 @@ ClamAV is made for mail and for files that Windows runs. For sites it costs the 
 
 Together, lists and signs found both back doors in a WordPress with four large plugins, and nothing else, in 1.2 seconds for 17,632 files. With nothing changed, it is 0.3.
 
+**How often the signs are wrong** (added on 2026-12-27): of 29,545 files in 605 packages of PHP programs and libraries of Ubuntu 24.04, among them MediaWiki, phpMyAdmin, Roundcube and Symfony, three had a sign, and none of them rightly. One is in a library that every Laravel project has. A check with `assert()` was taken for running a text, and a variable of one function for another's of the same name. Both are mended, and none of the files has a sign now.
+
 ## Decision
 
 ### Finding them

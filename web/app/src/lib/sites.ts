@@ -99,6 +99,8 @@ export function describeSiteState(site: Pick<Site, "state" | "reason" | "message
   detail: string;
 } {
   const s = states[site.state] ?? states[SiteState.UNSPECIFIED];
+  // The page says it of the whole project already.
+  if (site.reason === "Suspended") return { label: "Suspended", tone: "neutral", detail: "" };
   if (site.state === SiteState.DEGRADED || site.state === SiteState.FAILED) {
     const msg = site.message ? sentence(site.message) : "The server gave no details.";
     return { ...s, detail: site.reason ? `${msg} (${site.reason})` : msg };

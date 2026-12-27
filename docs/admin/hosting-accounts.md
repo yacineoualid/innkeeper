@@ -62,6 +62,8 @@ The agent never takes over a user or group that already exists with another ID, 
 
 ## The Hosting accounts page
 
+With several accounts, the list has a search and shows only some if you want, and you can [do something to several at once](suspending.md#several-at-once).
+
 Each account shows its user ID, its server, its home directory, its limits and its state. The page refreshes every 3 seconds while a change is on its way to a server, and every 15 seconds otherwise.
 
 | State | Meaning |
@@ -75,6 +77,7 @@ Each account shows its user ID, its server, its home directory, its limits and i
 | **Removing** | The server is deleting the account. |
 | **Being put back** | The account was removed and comes back from a backup. Until its data is there, its sites are closed and nothing of it runs. |
 | **Data missing** | Its data could not all be put back. Open the project in the Customer panel to try again, or to let it run as it is. |
+| **Suspended** | Somebody on the staff stopped it, and the list says why. See [Suspend a project](suspending.md). |
 | **Server removed** | The account's server was removed from the installation. The account can no longer change. |
 
 ## Change the limits

@@ -10,6 +10,7 @@ import { describeState, diskLeft, refreshInterval, stateDetail } from "../../lib
 import { type ProjectSection, projectSection, projectSections } from "../../lib/projects.ts";
 import { can, Permission, useCurrentUser } from "../../lib/session.ts";
 import { ProjectAdviceCard } from "../advice/AdviceList.tsx";
+import { ProjectSuspended } from "../hosting/Suspend.tsx";
 import { AlertNotices } from "../monitor/Alerts.tsx";
 import { SiteRequests } from "../monitor/SiteRequests.tsx";
 import { Backups } from "./Backups.tsx";
@@ -68,7 +69,10 @@ export function ProjectPage({ id, section }: { id: string; section?: string }) {
           <h1 className="text-2xl font-semibold break-all">{project.name}</h1>
           <Badge tone={tone}>{label}</Badge>
         </div>
-        {detail && !returning && <p className="text-sm text-fg-muted">{detail}</p>}
+        <ProjectSuspended project={project} />
+        {detail && !returning && project.state !== AccountState.SUSPENDED && (
+          <p className="text-sm text-fg-muted">{detail}</p>
+        )}
         <AlertNotices accountId={project.id} />
         {returning && (
           <ReturningProject projectId={project.id} canManage={can(me, Permission.ProjectsManage)} />

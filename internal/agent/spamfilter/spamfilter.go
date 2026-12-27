@@ -315,6 +315,7 @@ const (
 	restartStore   = "restart-spam-store"
 	restartNames   = "restart-spam-dns"
 	defaultTimeout = 60 * time.Second
+	namesTimeout   = 10 * time.Second
 )
 
 // Server installs the three programs and gives them their settings.
@@ -330,8 +331,8 @@ type Server struct {
 	// of the DNS's root.
 	Names func(ctx context.Context, resolver netip.Addr) error
 	// Wait is how long Ensure waits for Rspamd to answer after it started; zero
-	// means a minute.
-	Wait time.Duration
+	// means a minute. NamesWait is that for its resolver; zero means ten seconds.
+	Wait, NamesWait time.Duration
 
 	mu    sync.Mutex
 	ready bool
@@ -514,12 +515,34 @@ func (s *Server) whoKnows(ctx context.Context) string {
 	if ask == nil {
 		ask = askRoot
 	}
-	own := netip.MustParseAddr(resolver)
 	system := s.systemResolver()
-	if err := ask(ctx, own); err == nil || !system.IsValid() || ask(ctx, system) != nil {
+	if s.ownKnows(ctx, ask) || !system.IsValid() || ask(ctx, system) != nil {
 		return resolver
 	}
 	return system.String()
+}
+
+// ownKnows reports whether Rspamd's own resolver gets an answer. It takes a moment to
+// listen after it started, and refuses who asks before: so it is asked for some time. With
+// the system's resolver instead, Rspamd would have to start again at the next look, and
+// learn nothing from the messages that somebody moves just then.
+func (s *Server) ownKnows(ctx context.Context, ask func(ctx context.Context, resolver netip.Addr) error) bool {
+	wait := s.NamesWait
+	if wait == 0 {
+		wait = namesTimeout
+	}
+	ctx, cancel := context.WithTimeout(ctx, wait)
+	defer cancel()
+	for {
+		if ask(ctx, netip.MustParseAddr(resolver)) == nil {
+			return true
+		}
+		select {
+		case <-ctx.Done():
+			return false
+		case <-time.After(wait / 50):
+		}
+	}
 }
 
 // Resolver asks the resolver that Rspamd asks: many lists do not answer the big public
@@ -540,7 +563,7 @@ func resolverAt(a netip.Addr) *net.Resolver {
 
 func askRoot(ctx context.Context, resolver netip.Addr) error {
 	r := resolverAt(resolver)
-	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, namesTimeout)
 	defer cancel()
 	_, err := r.LookupNS(ctx, ".")
 	return err
