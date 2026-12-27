@@ -20,7 +20,7 @@ import { entry as entryOf, type Section, openSection as showSection } from "../l
 import { addVirtualAuthenticator } from "../lib/passkey.ts";
 import { MadeUpProvider, shown } from "../lib/provider.ts";
 import { settings } from "../lib/settings.ts";
-import { closeShop, openShop, order, stranger, withdraw } from "../lib/shop.ts";
+import { closeShop, numberOf, openShop, order, place, stranger, withdraw } from "../lib/shop.ts";
 import { canCheckSystem, secondServer, systemCheck, systemCheckFor } from "../lib/system.ts";
 
 /**
@@ -225,6 +225,11 @@ const buyer = {
   domain: "tulips.iktest",
   second: "roses.iktest",
 };
+// Whether that shop is open, for whoever comes after them.
+let shopOpen = false;
+// Somebody with an email address for a day, and whoever finds what they put up (ADR-0052).
+const mona = { name: "Mona Mist", email: "mona@mailinator.com", domain: "" };
+const rita = { name: "Rita", email: "rita@example.org" };
 const guest = { name: "Gus", email: "gus@example.com" };
 const lookReason = "You asked why your site is slow";
 
@@ -3922,6 +3927,28 @@ test("downloads parts of the backup", async () => {
     expect(messages.body.includes("cur/")).toBe(true);
   }
 
+  // All of it at once, for whoever goes elsewhere (ADR-0052).
+  await openProject("Backups");
+  const [along] = await Promise.all([
+    page.waitForEvent("download", { timeout: 60_000 }),
+    card("Take everything along").getByRole("button", { name: "Download everything" }).click(),
+  ]);
+  expect(await along.failure()).toBeNull();
+  expect(along.suggestedFilename()).toBe(`${account}.zip`);
+  const everything = readFileSync(await along.path());
+  for (const name of [
+    "README.html",
+    "settings.json",
+    `files/sites/${site.name}/public/index.html`,
+    `databases/postgresql/${pgDb.name}.sql`,
+    ...(boxPort !== "" ? [`volumes/${box.name}_data/_data/base/1/PG_VERSION`] : []),
+    ...(mail.password
+      ? [`mail/${mail.box}@${moved.domain}/INBOX/`, `dns/${moved.domain}.zone`]
+      : []),
+  ]) {
+    expect(everything.includes(name), name).toBe(true);
+  }
+
   // Without the session, a link gives nothing.
   const projectId = /\/projects\/([0-9a-f-]{36})/.exec(page.url())?.[1] ?? "";
   const call = async (method: string, data: Record<string, unknown>) => {
@@ -4402,10 +4429,7 @@ test("sells hosting to a stranger, who has a site at once, orders more, and with
     .filter({ hasText: buyer.name });
   await expect(orders).toHaveCount(2);
   await expect(orders.first()).toContainText("in the panel, by a customer");
-  await closeShop(page);
-  await tilda.goto("/store?language=en");
-  await expect(tilda.getByText("This shop is closed")).toBeVisible();
-  systemCheck("dns-end", account, uid);
+  shopOpen = true;
   await page.goto("/console/customers");
   await page.getByRole("link", { name: buyer.name, exact: true }).click();
   const projects = page.getByRole("list", { name: "Projects", exact: true }).getByRole("link");
@@ -4488,6 +4512,176 @@ test("backs up to a bucket, and tells when a thief deleted the backups", async (
   await page.getByLabel("Directory", { exact: true }).fill(backupDirectory);
   await save.click();
   await expect(page.getByText("Saved.")).toBeVisible({ timeout: 30_000 });
+});
+
+test("looks twice at a stranger, hears what is wrong with their site, and lets them go", async ({
+  browser,
+}) => {
+  test.skip(!shopOpen, "there is no shop");
+  test.setTimeout(15 * 60_000);
+  // An address for a day is a sign: it waits until somebody says yes.
+  const buys = await stranger(browser);
+  await place(buys, {
+    ...mona,
+    product: "Small hosting",
+    begins: "Empty",
+    card: payments.card,
+  });
+  await expect(buys.getByRole("heading", { name: "Your order has arrived" })).toBeVisible();
+  await expectAccessible(buys, "an order that waits");
+  const number = await numberOf(buys);
+  await page.goto("/console/sales/shop");
+  const waiting = page.getByRole("list", { name: "Orders that wait for you" });
+  await expect(waiting).toContainText(mona.name);
+  await expectAccessible(page, "orders that wait");
+  await page.getByRole("button", { name: `Accept the order ${number}` }).click();
+  await confirmIfAsked(
+    () =>
+      expect(page.getByText(/is accepted, and goes on as any other/)).toBeVisible({
+        timeout: 2_000,
+      }),
+    30_000,
+  );
+  await buys.reload();
+  const open = buys.getByRole("link", { name: "Open your site" });
+  await expect(open).toBeVisible({ timeout: 3 * 60_000 });
+  const host = new URL((await open.getAttribute("href")) ?? "").host;
+  systemCheck("shop-site", account, uid, host, "60");
+  await buys.getByRole("button", { name: "Set up my access" }).click();
+  await buys.getByRole("button", { name: /passkey/ }).click();
+  await expect(buys).toHaveURL(/\/panel/);
+
+  // Somebody else finds a false page there, and says so without an account.
+  const finds = await stranger(browser);
+  await finds.goto("/store?language=en");
+  await finds.getByRole("link", { name: "Report something" }).click();
+  await expect(finds.getByRole("heading", { name: "Report something" })).toBeVisible();
+  await expectAccessible(finds, "the page for reports");
+  await finds.getByRole("radio", { name: "A false page" }).check();
+  await finds.getByLabel("Where is it?").fill(`https://${host}/bank`);
+  await finds.getByLabel("What is wrong with it?").fill("It looks like my bank.");
+  await finds.getByLabel("Your name").fill(rita.name);
+  await finds.getByLabel("Your email address").fill(rita.email);
+  await finds.getByRole("checkbox", { name: /right and complete/ }).check();
+  await finds.getByRole("button", { name: "Send the report" }).click();
+  await expect(finds.getByText(/^Your report has arrived/)).toBeVisible();
+  const report = /R-[2-9A-Z]{4}-[2-9A-Z]{4}/.exec(
+    (await finds.locator("main").textContent()) ?? "",
+  )?.[0];
+  const fromHost = `From: Ada Hosting GmbH <${relay.sender}>`;
+  systemCheck(
+    "mail",
+    account,
+    uid,
+    rita.email,
+    `Your report ${report}`,
+    fromHost,
+    "One of us looks at it",
+  );
+  systemCheck(
+    "mail",
+    account,
+    uid,
+    admin.email,
+    "Innkeeper: a report came in: a false page",
+    `- ${report}: A false page. The project `,
+    "/console/reports",
+  );
+  systemCheck("shop-reports", account, uid);
+
+  // The staff see whose it is, and stop it. Everybody hears of it.
+  await page.goto("/console");
+  await page.getByRole("link", { name: "Reports", exact: true }).click();
+  const reports = page.getByRole("list", { name: "Reports that wait" });
+  await expect(reports).toContainText("New customer");
+  await expectAccessible(page, "reports");
+  const project = (await reports.getByRole("link").first().textContent()) ?? "";
+  await page.getByRole("button", { name: `Suspend… (${report})` }).click();
+  const decide = page.getByRole("form", { name: `Decide about ${report}` });
+  await decide.getByRole("radio", { name: "It is against your terms" }).check();
+  await decide.getByLabel("What happened").fill("There was a false page at /bank.");
+  await decide.getByLabel("Which clause of your terms").fill("5.2, nothing false");
+  await decide.getByLabel("Why it applies").fill("It looks like the page of a bank.");
+  await expectAccessible(page, "deciding about a report");
+  await decide.getByRole("button", { name: "Suspend, and answer" }).click();
+  await confirmIfAsked(
+    () => expect(page.getByText("Nothing waits for you")).toBeVisible({ timeout: 2_000 }),
+    30_000,
+  );
+  systemCheck("shop-shut", account, uid, host);
+  systemCheck(
+    "mail",
+    account,
+    uid,
+    mona.email,
+    `Your project ${project} is suspended`,
+    "This is against our terms: 5.2, nothing false",
+    "Somebody reported it to us. A person decided about it, and not a program.",
+    "write to us at hello@ada.example and say why",
+  );
+  systemCheck(
+    "mail",
+    account,
+    uid,
+    rita.email,
+    `Your report ${report}: our decision`,
+    fromHost,
+    "We have suspended what you reported",
+  );
+  await buys.goto("/panel");
+  await buys.getByRole("link", { name: project, exact: true }).click();
+  await expect(buys.getByText(/against the host’s terms: 5\.2, nothing false/)).toBeVisible();
+
+  // They want to go. What they have has to end first, and the page says so.
+  await buys.goto("/panel/account");
+  await expect(buys.getByRole("list", { name: "What to do first" })).toContainText(
+    "still has products: Small hosting",
+  );
+  const [data] = await Promise.all([
+    buys.waitForEvent("download"),
+    buys.getByRole("button", { name: "Download my data" }).click(),
+  ]);
+  const kept = readFileSync(await data.path(), "utf8");
+  expect(kept).toContain(mona.email);
+  expect(kept).toContain("Blumenweg 3");
+  expect(kept).not.toContain(rita.email);
+  await buys.goto("/panel/products");
+  const has = buys.getByRole("list", { name: "Products", exact: true });
+  await has.getByRole("button", { name: /^Withdraw…/ }).click();
+  await has.getByRole("button", { name: "Confirm withdrawal" }).click();
+  await expect(buys.getByText("Nothing now.")).toBeVisible();
+  await page.goto("/console/accounts");
+  const item = accountItem(project);
+  await item.getByRole("button", { name: `Remove ${project}` }).click();
+  await item.getByRole("radio", { name: /with its backups/ }).check();
+  await item.getByRole("button", { name: `Remove ${project}` }).click();
+  await confirmIfAsked(() => expect(item).toHaveCount(0, { timeout: 2_000 }), 120_000);
+  // The money is back within a minute or two.
+  const go = buys.getByRole("button", { name: "Delete my account…" });
+  await expect(async () => {
+    await buys.goto("/panel/account");
+    await expect(go).toBeVisible({ timeout: 5_000 });
+  }).toPass({ timeout: 3 * 60_000 });
+  await go.click();
+  await expectAccessible(buys, "deleting one's account");
+  await buys.getByLabel("Your email address, to confirm").fill(mona.email);
+  await buys.getByRole("button", { name: "Delete my account", exact: true }).click();
+  await expect(async () => {
+    const ask = buys.getByRole("dialog", { name: "Confirm it is you" });
+    if (await ask.isVisible()) await ask.getByRole("button", { name: "Use passkey" }).click();
+    await expect(buys.getByText("Your account is deleted")).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
+  systemCheck("mail", account, uid, mona.email, "Your account is deleted", "as you asked for");
+  await page.goto("/console/customers");
+  await expect(page.getByRole("heading", { name: "Customers", level: 1 })).toBeVisible();
+  await expect(page.getByRole("link", { name: mona.name, exact: true })).toHaveCount(0);
+
+  await closeShop(page);
+  await finds.goto("/store?language=en");
+  await expect(finds.getByText("This shop is closed")).toBeVisible();
+  systemCheck("dns-end", account, uid);
+  await buys.context().close();
+  await finds.context().close();
 });
 
 /** Uses the passkey if the console asks for it again: after 10 minutes, removals need it (ADR-0010). */

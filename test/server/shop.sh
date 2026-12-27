@@ -15,6 +15,10 @@
 #   shop.sh shop-attacks NAME UID NUMBER        orders at another price, or without what the law
 #                                               wants; guessed orders and vouchers; a page that says
 #                                               who is a customer; a flood of orders
+#   shop.sh shop-reports NAME UID               a flood of reports from one place, one that is wrong,
+#                                               and that no email to a stranger has words that
+#                                               somebody chose (ADR-0052)
+#   shop.sh shop-shut NAME UID DOMAIN           the site of a suspended project says so, to everybody
 #   shop.sh shop-day NAME UID NUMBER            a day passes for the withdrawal from the order NUMBER
 #   shop.sh shop-back NAME UID NUMBER DOMAIN SECONDS
 #                                               within so many seconds, the money is back, the books
@@ -37,7 +41,7 @@ expect() {
 	if [[ $2 == "$3" ]]; then ok "$1: $2"; else fail "$1: got '${2:0:300}', want '$3'"; fi
 }
 usage() {
-	sed -n '7,23p' "$0" >&2
+	sed -n '7,27p' "$0" >&2
 	exit 2
 }
 [[ $EUID -eq 0 ]] || {
@@ -182,6 +186,42 @@ shop-attacks)
 	if grep -q resource_exhausted /run/ik-shop-flood; then ok "a flood of orders is held back: $(tr -s ' \n' ' ' </run/ik-shop-flood)"; else fail "60 orders from one address: $(cat /run/ik-shop-flood)"; fi
 	unlink /run/ik-shop-flood
 	expect "none of them is a bill" "$(bills)" "$before"
+	;;
+shop-reports)
+	# Not where the other attacks come from, which have used up what one address may do.
+	from=127.0.0.3
+	to=nobody@strangers.example words='words-that-somebody-chose'
+	report() { status innkeeper.report.v1.ReportPageService/SendReport "{\"kind\":\"REPORT_KIND_OTHER\",\"addresses\":[\"${2:-https://x.example/}\"],\"why\":\"$words, and more\",\"name\":\"$words\",\"email\":\"$to\",\"believes\":$1,\"language\":\"en\"}"; }
+	expect "a report that nobody stands by" "$(report false)" 400
+	expect "one of no address" "$(report true words)" 400
+	taken=0
+	for _ in {1..30}; do
+		got=$(report true)
+		[[ $got == 200 ]] || break
+		taken=$((taken + 1))
+	done
+	expect "of 30 reports from one place" "$taken taken, then $got" "20 taken, then 429"
+	expect "who is not signed in reads them" "$(status innkeeper.report.v1.ReportService/ListReports '{}')" 401
+	emails=/var/lib/ik-server-checks/mail/emails
+	for _ in {1..60}; do
+		n=$(grep -rlF "$to" "$emails" | wc -l)
+		((n >= 20)) && break
+		sleep 1
+	done
+	expect "emails to whoever sent them" "$n" 20
+	expect "of which have words of theirs" "$(grep -rlF "$words" "$emails" | wc -l)" 0
+	sql <<<"DELETE FROM reports WHERE email = '$to'"
+	;;
+shop-shut)
+	(($# == 4)) || usage
+	for _ in {1..60}; do
+		got=$(answers "$4")
+		[[ $got == 503 ]] && break
+		sleep 1
+	done
+	expect "$4" "$got" 503
+	got=$(curl -s --noproxy '*' --cacert "$pebble_root" --max-time 5 --resolve "$4:443:127.0.0.1" "https://$4/any/page" || true)
+	expect "what it says" "$(grep -o 'This site is not available' <<<"$got" | head -1)" "This site is not available"
 	;;
 shop-day)
 	(($# == 4)) || usage

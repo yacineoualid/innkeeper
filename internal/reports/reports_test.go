@@ -5,6 +5,7 @@ package reports
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/netip"
 	"slices"
@@ -483,7 +484,7 @@ func TestFloods(t *testing.T) {
 		t.Errorf("in a flood, the staff get %d emails", len(h.staff))
 	}
 	h.now = h.now.Add(staffRefill)
-	if err := h.s.tellStaff(t.Context()); err != nil || len(h.staff) != staffBurst+1 || !strings.Contains(h.staff[staffBurst], "Innkeeper: 21 reports") {
+	if err := h.s.tellStaff(t.Context()); err != nil || len(h.staff) != staffBurst+1 || !strings.Contains(h.staff[staffBurst], fmt.Sprintf("Innkeeper: %d reports", 30-(staffBurst-1))) {
 		t.Errorf("then one about the others: %d, %v", len(h.staff), err)
 	}
 	// All emails to addresses that somebody entered.

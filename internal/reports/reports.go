@@ -52,8 +52,8 @@ const (
 	strangersBurst  = 60
 	strangersRefill = time.Minute
 	// staffBurst and staffRefill bound the emails to the staff. One can be about many reports.
-	staffBurst  = 10
-	staffRefill = 10 * time.Minute
+	staffBurst  = 3
+	staffRefill = 5 * time.Minute
 
 	// lookEvery is how often the staff are told of what they were not told yet, and forgetEvery
 	// how often old reports go.
