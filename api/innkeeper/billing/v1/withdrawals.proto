@@ -1,0 +1,166 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.billing.v1;
+
+import "google/protobuf/timestamp.proto";
+import "innkeeper/options/v1/options.proto";
+import "innkeeper/sales/v1/money.proto";
+
+// WithdrawalService lets consumers withdraw from what they ordered within 14 days (ADR-0051,
+// decisions 28 to 32): on a page that needs no sign-in, with the three fields of § 356a BGB, and
+// in the panel. Days are at midnight in UTC, whatever the time zone of the seller is.
+service WithdrawalService {
+  // ReadWithdrawalPage says whether there is such a page here.
+  rpc ReadWithdrawalPage(ReadWithdrawalPageRequest) returns (ReadWithdrawalPageResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.access) = ACCESS_PUBLIC;
+  }
+  // Withdraw takes a declaration. A receipt goes to its address by email. The answer says
+  // nothing about whether somebody with that address is a customer.
+  rpc Withdraw(WithdrawRequest) returns (WithdrawResponse) {
+    option (innkeeper.options.v1.access) = ACCESS_PUBLIC;
+  }
+  // ListRights returns from what a customer can withdraw now, and what came in for them on the
+  // page and has not been carried out yet.
+  rpc ListRights(ListRightsRequest) returns (ListRightsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "billing.read";
+  }
+  // WithdrawFrom withdraws from one of these. It takes effect at once.
+  rpc WithdrawFrom(WithdrawFromRequest) returns (WithdrawFromResponse) {
+    option (innkeeper.options.v1.permission) = "billing.manage";
+  }
+  // RefuseWithdrawal says that one which came in on the page was not theirs. The contract goes on.
+  rpc RefuseWithdrawal(RefuseWithdrawalRequest) returns (RefuseWithdrawalResponse) {
+    option (innkeeper.options.v1.permission) = "billing.manage";
+  }
+  // ListWithdrawals returns those that Innkeeper could not carry out by itself, or whose receipt
+  // it could not send.
+  rpc ListWithdrawals(ListWithdrawalsRequest) returns (ListWithdrawalsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "sales.read";
+  }
+  // CloseWithdrawal takes one off that list, once somebody dealt with it.
+  rpc CloseWithdrawal(CloseWithdrawalRequest) returns (CloseWithdrawalResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+  }
+}
+
+message ReadWithdrawalPageRequest {}
+
+message ReadWithdrawalPageResponse {
+  bool offered = 1;
+  string host = 2;
+  // "en" or "de".
+  string language = 3;
+}
+
+message WithdrawRequest {
+  string name = 1;
+  // What the contract is, in their own words: the number of the order, a domain, the product.
+  string contract = 2;
+  // Where the receipt goes.
+  string email = 3;
+  string language = 4;
+}
+
+message WithdrawResponse {
+  google.protobuf.Timestamp received_at = 1;
+  // The declaration with its time, to keep.
+  string text = 2;
+  // Whether the receipt goes out by email.
+  bool emailed = 3;
+}
+
+message ListRightsRequest {
+  string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
+  // One of ListWithdrawals that is this customer's: then the answer is as it was on the day on
+  // which it came in. Empty for today.
+  string withdrawal_id = 2 [(innkeeper.options.v1.names) = NAMES_PART];
+}
+
+message ListRightsResponse {
+  repeated Right rights = 1;
+  repeated WaitingWithdrawal waiting = 2;
+}
+
+// Right is something from which a customer can withdraw.
+message Right {
+  string subscription_id = 1;
+  // The last day.
+  google.protobuf.Timestamp until = 2;
+  // What comes back if they withdraw today, with tax.
+  innkeeper.sales.v1.Money back = 3;
+  // What they pay for the days until then, with tax. Unset for nothing.
+  innkeeper.sales.v1.Money kept = 4;
+  // The project that is suspended. Empty for none.
+  string project_name = 5;
+  // It is a renewal, and not the order: in the United Kingdom, consumers can withdraw from one of a
+  // year or more, and from the first at the full price.
+  bool renewal = 6;
+}
+
+// WaitingWithdrawal came in on the page, and is carried out later, as whoever sent it did not
+// sign in.
+message WaitingWithdrawal {
+  string id = 1;
+  google.protobuf.Timestamp received_at = 2;
+  google.protobuf.Timestamp stops_at = 3;
+  // What it is about, and the name that was given.
+  string what = 4;
+  string name = 5;
+}
+
+message WithdrawFromRequest {
+  string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
+  string subscription_id = 2 [(innkeeper.options.v1.names) = NAMES_PART];
+  // What came in on the page, and is about this. Its day counts. Empty for one of today.
+  string withdrawal_id = 3 [(innkeeper.options.v1.names) = NAMES_PART];
+}
+
+message WithdrawFromResponse {
+  // What comes back. Unset for nothing.
+  innkeeper.sales.v1.Money back = 1;
+}
+
+message RefuseWithdrawalRequest {
+  string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
+  string id = 2 [(innkeeper.options.v1.names) = NAMES_PART];
+}
+
+message RefuseWithdrawalResponse {}
+
+message ListWithdrawalsRequest {}
+
+// Withdrawal is one that the staff have to look at.
+message Withdrawal {
+  string id = 1;
+  google.protobuf.Timestamp received_at = 2;
+  string name = 3;
+  string contract = 4;
+  string email = 5;
+  // Whose address it is, if it is one customer's.
+  string customer_id = 6;
+  string customer_name = 7;
+  // The money has to be with them again on this day at the latest.
+  google.protobuf.Timestamp money_by = 8;
+  // Why no receipt could be sent. Empty if it was.
+  string problem = 9;
+  // An owner says that it was not them.
+  bool refused = 10;
+  // Innkeeper carried it out. The rest that is to go back takes a transfer. Unset if there is none.
+  bool carried_out = 11;
+  innkeeper.sales.v1.Money to_send = 12;
+}
+
+message ListWithdrawalsResponse {
+  repeated Withdrawal withdrawals = 1;
+}
+
+message CloseWithdrawalRequest {
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+}
+
+message CloseWithdrawalResponse {}

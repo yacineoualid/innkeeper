@@ -18,6 +18,7 @@ import { Route as PanelRouteRouteImport } from './routes/panel/route'
 import { Route as RecoverRouteImport } from './routes/recover'
 import { Route as SetupRouteImport } from './routes/setup'
 import { Route as SignInRouteImport } from './routes/sign-in'
+import { Route as WithdrawRouteImport } from './routes/withdraw'
 import { Route as ConsoleIndexRouteImport } from './routes/console/index'
 import { Route as ConsoleAccountRouteImport } from './routes/console/account'
 import { Route as ConsoleAccountsRouteImport } from './routes/console/accounts'
@@ -89,6 +90,11 @@ const SetupRoute = SetupRouteImport.update({
 const SignInRoute = SignInRouteImport.update({
   id: '/sign-in',
   path: '/sign-in',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const WithdrawRoute = WithdrawRouteImport.update({
+  id: '/withdraw',
+  path: '/withdraw',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ConsoleIndexRoute = ConsoleIndexRouteImport.update({
@@ -242,6 +248,7 @@ export interface FileRoutesByFullPath {
   '/recover': typeof RecoverRoute
   '/setup': typeof SetupRoute
   '/sign-in': typeof SignInRoute
+  '/withdraw': typeof WithdrawRoute
   '/console/account': typeof ConsoleAccountRoute
   '/console/accounts': typeof ConsoleAccountsRoute
   '/console/advice': typeof ConsoleAdviceRoute
@@ -278,6 +285,7 @@ export interface FileRoutesByTo {
   '/recover': typeof RecoverRoute
   '/setup': typeof SetupRoute
   '/sign-in': typeof SignInRoute
+  '/withdraw': typeof WithdrawRoute
   '/console/account': typeof ConsoleAccountRoute
   '/console/accounts': typeof ConsoleAccountsRoute
   '/console/advice': typeof ConsoleAdviceRoute
@@ -317,6 +325,7 @@ export interface FileRoutesById {
   '/recover': typeof RecoverRoute
   '/setup': typeof SetupRoute
   '/sign-in': typeof SignInRoute
+  '/withdraw': typeof WithdrawRoute
   '/console/account': typeof ConsoleAccountRoute
   '/console/accounts': typeof ConsoleAccountsRoute
   '/console/advice': typeof ConsoleAdviceRoute
@@ -357,6 +366,7 @@ export interface FileRouteTypes {
     | '/recover'
     | '/setup'
     | '/sign-in'
+    | '/withdraw'
     | '/console/account'
     | '/console/accounts'
     | '/console/advice'
@@ -393,6 +403,7 @@ export interface FileRouteTypes {
     | '/recover'
     | '/setup'
     | '/sign-in'
+    | '/withdraw'
     | '/console/account'
     | '/console/accounts'
     | '/console/advice'
@@ -431,6 +442,7 @@ export interface FileRouteTypes {
     | '/recover'
     | '/setup'
     | '/sign-in'
+    | '/withdraw'
     | '/console/account'
     | '/console/accounts'
     | '/console/advice'
@@ -470,6 +482,7 @@ export interface RootRouteChildren {
   RecoverRoute: typeof RecoverRoute
   SetupRoute: typeof SetupRoute
   SignInRoute: typeof SignInRoute
+  WithdrawRoute: typeof WithdrawRoute
   PrototypesPanelRoute: typeof PrototypesPanelRoute
 }
 
@@ -536,6 +549,13 @@ declare module '@tanstack/react-router' {
       path: '/sign-in'
       fullPath: '/sign-in'
       preLoaderRoute: typeof SignInRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/withdraw': {
+      id: '/withdraw'
+      path: '/withdraw'
+      fullPath: '/withdraw'
+      preLoaderRoute: typeof WithdrawRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/console/': {
@@ -814,6 +834,7 @@ const rootRouteChildren: RootRouteChildren = {
   RecoverRoute: RecoverRoute,
   SetupRoute: SetupRoute,
   SignInRoute: SignInRoute,
+  WithdrawRoute: WithdrawRoute,
   PrototypesPanelRoute: PrototypesPanelRoute,
 }
 export const routeTree = rootRouteImport

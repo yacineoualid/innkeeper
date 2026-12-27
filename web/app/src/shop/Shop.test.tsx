@@ -41,6 +41,7 @@ const front = create(ReadShopfrontResponseSchema, {
   open: true,
   country: "DE",
   language: "en",
+  withdraw: true,
   goods: [
     {
       productId: "p1",
@@ -255,6 +256,7 @@ describe("the shop", () => {
       "Imprint",
       "Terms of service",
       "Cancel a contract",
+      "Withdraw from contract here",
     ]);
     expect(document.title).toBe("What we offer – Ada Hosting");
     await expectAccessible(container);

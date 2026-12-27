@@ -75,6 +75,8 @@ message ReadShopfrontResponse {
   // The country with which the form begins.
   string country = 6;
   string language = 7;
+  // Consumers can withdraw here: the page for it is linked at the foot of each page.
+  bool withdraw = 8;
 }
 
 // Goods is something on sale.

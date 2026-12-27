@@ -43,7 +43,7 @@ For example: `https://panel.example.com/store/order/PRODUCT?language=en&period=y
 - **One page to order**: how often it is paid, how their site begins, who they are, how they pay, and the sum. No account and no password. Somebody who orders for a firm enters its name and VAT number, and the sum follows [the taxes](taxes.md) of who they are and where.
 - **How their site begins**: with WordPress, or empty. WordPress is offered if the [plan](plans.md) has room for it. If they have a domain, they enter it here. They need none.
 - **Right above the button**, all that they agree to: what it is, what it costs now and later, that it renews by itself, and how it ends. The law of the EU wants it there, with a button that says *Order with obligation to pay*.
-- **Your texts** at the foot of each page, and a way to [cancel](renewals.md).
+- **Your texts** at the foot of each page, and a way to [cancel](renewals.md) and to [withdraw](#withdrawing).
 
 It is in German and English. People get the one of their browser, and can switch. Bills and emails come in the same one. A product or a text that you have in one language only is shown in that one.
 
@@ -90,6 +90,40 @@ If they enter another address, it is theirs once they have opened a link that go
 
 Whoever orders again with the same address signs in, and has both in one panel.
 
+## Withdrawing
+
+Consumers in the EU, its neighbours and the UK can withdraw from an order within 14 days, without a reason. The law of the EU wants a button for it on every page, that works without signing in. Innkeeper has it if you are in one of these countries, or if one of your [texts](products-and-prices.md#withdrawal-within-14-days) says how to withdraw.
+
+| Where | What happens |
+|---|---|
+| **In the panel**, under **What you have**, with **Withdraw…** | They see what comes back. With *Confirm withdrawal*, it is over at once |
+| **On the page `/withdraw`**, linked at the foot of the shop, the panel and the sign-in page. The email that confirms an order leads there, too | It asks for a name, the contract and an email address, and nothing else. A receipt goes out at once, with their words, the day and the time. The contract ends **a day later** |
+
+**Put a link to the page on your own website, too**: `https://panel.example.com/withdraw`, with the words *Vertrag widerrufen* or *Withdraw from contract here*. It has to stand out.
+
+**What follows:**
+
+1. The product ends, with the extras for its project. The [project is suspended](suspending.md), and its people read why. Its data stays for a while and [can be taken along](backups.md#taking-data-along), as after [any other end](renewals.md#removing-projects-whose-product-has-ended).
+2. A credit note takes back the bill: all of the fee at the beginning, and the price for the days from the withdrawal on. The day on which they withdraw is free, too.
+3. The money goes back to the card or account from which it came. If a direct debit is still on its way, it goes back once it is here.
+4. They get an email with all of that.
+
+**The days until they withdraw** are paid only if they asked you to begin at once. The shop has them tick that. If you want to give all of it back, turn on **Whoever withdraws within 14 days gets all of it back**, under **Sales → Renewals**.
+
+**Why a day later?** Whoever knows an address and a name must not be able to take a site down. So the owners get an email at once, and can say **That was not us** in the panel. Then it goes on, and you hear of it. The day on which it came in is the one that counts, so nobody pays more because of it.
+
+**What needs you** is under **Sales → Renewals**, as **Withdrawals that need you**, and in an email:
+
+- **It is not clear what they mean**, or Innkeeper finds nothing from which they could withdraw. If it is a customer's, choose **Carry it out…** and what they mean. It is worked out as of the day on which it came in, however late you read it. If nothing fits, answer them. A firm or somebody who is too late can still [end it](renewals.md#ending).
+- **They paid by transfer.** Innkeeper cannot send one. Send the sum by the day that it says, which is 14 days after the withdrawal, and write it down with [**Pay credit out…**](bills.md#payments).
+- **They wrote or called instead.** That counts, too. On the customer's page, choose **Withdraw…** for them, on the same day if you can.
+
+The last day is the 14th after the order. If that is a Saturday or Sunday, it is the Monday. Innkeeper does not know public holidays: if one is the last day, the next working day still counts.
+
+### Renewals in the UK
+
+For contracts with consumers in the UK since 1 January 2027, the 14 days [begin again](https://www.legislation.gov.uk/ukpga/2024/13/section/265) with each renewal of a year or more, and with the first full price after a [voucher](products-and-prices.md) that lowered the price at the beginning. Innkeeper writes to them on that day, in an email of its own, as [the law wants](https://www.legislation.gov.uk/ukpga/2024/13/section/266). For that, you need a [mail relay](setup-and-settings.md). If the email could not go out, they can withdraw for a year longer, and pay nothing for the days until then.
+
 ## Orders
 
 **Sales → Shop** lists them, once there are any.
@@ -106,6 +140,6 @@ Whoever orders again with the same address signs in, and has both in one panel.
 
 ## What it does not do yet
 
-- Customers cannot order a second thing in the panel, and there is no page for [withdrawing](products-and-prices.md#withdrawal-within-14-days) yet. Those who write to you, you give the money back [by hand](cards.md).
+- Customers cannot order a second thing in the panel.
 - A product whose first period costs nothing cannot be ordered.
 - Domains and extras are not in it.

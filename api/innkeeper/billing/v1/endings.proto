@@ -201,10 +201,13 @@ message ListEndingsResponse {
   repeated MoneyBack money_back = 2;
   // Consumers can leave after their first period at any time, with a month's notice.
   bool leave_early = 3;
+  // Whoever withdraws within 14 days gets all back, also for the days on which they had it.
+  bool all_back = 4;
 }
 
 message SaveEndingRulesRequest {
   bool leave_early = 1;
+  bool all_back = 2;
 }
 
 message SaveEndingRulesResponse {}

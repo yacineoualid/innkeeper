@@ -173,7 +173,7 @@ func (s *Service) SendInvoice(ctx context.Context, req *billingv1.SendInvoiceReq
 
 // Subscribers returns the job that sends papers, and confirmations of cancellations.
 func (s *Service) Subscribers() []jobs.Subscriber {
-	return []jobs.Subscriber{{Name: "bills", Types: []string{eventEmail, eventReceipt}, Handle: s.deliver}}
+	return []jobs.Subscriber{{Name: "bills", Types: []string{eventEmail, eventReceipt, eventWithdrawal, eventLetter}, Handle: s.deliver}}
 }
 
 // deliver sends a paper to one address, and writes down what came of it.
@@ -182,8 +182,13 @@ func (s *Service) deliver(ctx context.Context, e jobs.Event) error {
 	if err != nil {
 		return jobs.GiveUp(err)
 	}
-	if e.Type == eventReceipt {
+	switch e.Type {
+	case eventReceipt:
 		return s.confirm(ctx, id)
+	case eventWithdrawal:
+		return s.receiptOf(ctx, id)
+	case eventLetter:
+		return s.toBuyer(ctx, id, e.Data["subject"], e.Data["text"])
 	}
 	q := s.store.Queries()
 	row, err := q.GetInvoiceEmail(ctx, id)

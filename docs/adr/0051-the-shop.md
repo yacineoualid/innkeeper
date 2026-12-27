@@ -118,10 +118,18 @@ Measured again once it was built, on the same day and in the same lab, from the 
 ### Withdrawing
 
 28. **A page `/withdraw`**, "Vertrag widerrufen", like the one for cancelling. The link stands out at the foot of every page of the shop, the panel and the sign-in page. It has the three fields of the law, and *Confirm withdrawal*. The receipt goes out at once, with the words, the day and the time.
+
+    Refined while building it: the page is there if the seller's country has this law, or if one of the host's texts says how to withdraw. In English, the link has the words of the directive, *Withdraw from contract here*. The receipt says nothing about whether there is such a contract. The email that confirms an order says until when they can withdraw, and leads to the page with the number of the order filled in.
 29. **In the panel**, *What you have* has the same for 14 days, without any fields.
 30. **What follows**: the contract ends, the project is suspended, and the money goes back to where it came from, less the days that they had it, if they asked for it to begin at once (Q3). The fee at the beginning comes back in full. The data can be taken along, as in ADR-0050.
+
+    Refined while building it: the day on which they withdraw is free, as it is not over then. What had not been paid is only taken back. A direct debit that is still on its way goes back once it is here. If they paid by transfer, or if the service refuses, the staff hear by when to send the money. If the last of the 14 days is a Saturday or a Sunday, it is the Monday.
 31. **Somebody who only knows the address cannot take a site down.** A withdrawal from the page without a sign-in counts from the moment it comes in. But the project stops a day later, and the owners can say that it was not them. If it is not clear which contract is meant, the staff get it.
-32. **For consumers in the UK**, the 14 days begin again with each renewal of a year or more. The email about it says so.
+
+    Refined while building it: the number of an order is enough to know which one is meant, also from another address, as only whoever ordered has it. The letters about it go to the address that the contract has. The staff can carry one out later, as of the day on which it came in.
+32. **For consumers in the UK**, the 14 days begin again with each renewal of a year or more, and with the first full price after a lower one at the beginning. An email of its own says so on that day.
+
+    Refined while building it: that is how [the law](https://www.legislation.gov.uk/ukpga/2024/13/section/266) wants it: on the first day, and with nothing else in it. Without the email, they can withdraw for a year longer, and owe nothing for the days until then. It holds for contracts since 1 January 2027.
 
 ### Whoever is a customer already
 
@@ -156,8 +164,9 @@ Measured again once it was built, on the same day and in the same lab, from the 
 6. **Addresses for new sites**, below a domain of the host's.
 7. **The site is there**: how it begins, what is made, the page that shows it, a server that is ready.
 8. **The account**: a passkey after the payment, and confirmed addresses.
-9. **Withdrawing**, and ordering as a customer.
-10. Threat note, guide, accessibility, browser test, server checks, and the seconds from paying to a live site.
+9. **Withdrawing**.
+10. **Ordering as a customer**, in the panel.
+11. Threat note, guide, accessibility, browser test, server checks, and the seconds from paying to a live site.
 
 ## Not in this slice
 

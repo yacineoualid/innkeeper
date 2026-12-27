@@ -7,6 +7,7 @@ import { ControlPlaneStatus } from "./ControlPlaneStatus.tsx";
 import { Logo } from "./Logo.tsx";
 import { NewVersionNotice } from "./NewVersionNotice.tsx";
 import { ThemeToggle } from "./ThemeToggle.tsx";
+import { WithdrawLink } from "./WithdrawLink.tsx";
 
 export interface NavItem {
   label: string;
@@ -91,7 +92,12 @@ export function AreaShell({
       <footer className="border-t border-line">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 py-3 sm:px-6">
           <ControlPlaneStatus brief={brief} />
-          {brief && <CancelLink />}
+          {brief && (
+            <span className="flex flex-wrap items-center gap-x-6 gap-y-2">
+              <CancelLink />
+              <WithdrawLink />
+            </span>
+          )}
         </div>
       </footer>
     </div>

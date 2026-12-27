@@ -255,6 +255,7 @@ type BillingSetting struct {
 	EndAfter       int32
 	RemoveAfter    int32
 	RemoveFrom     *time.Time
+	AllBack        bool
 }
 
 type Buyer struct {
@@ -1259,6 +1260,13 @@ type RemovedSiteDomain struct {
 	CreatedAt  time.Time
 }
 
+type RenewalNotice struct {
+	SubscriptionID uuid.UUID
+	Since          time.Time
+	AfterLess      bool
+	ToldOn         *time.Time
+}
+
 type Restore struct {
 	ID        uuid.UUID
 	AccountID uuid.UUID
@@ -1674,6 +1682,30 @@ type WebauthnCeremony struct {
 	CreatedAt   time.Time
 	ExpiresAt   time.Time
 	UserID      *uuid.UUID
+}
+
+type Withdrawal struct {
+	ID             uuid.UUID
+	ReceivedAt     time.Time
+	How            string
+	ByUser         *uuid.UUID
+	Name           string
+	Contract       string
+	Email          string
+	Language       string
+	State          string
+	CustomerID     *uuid.UUID
+	SubscriptionID *uuid.UUID
+	What           string
+	StopsAt        *time.Time
+	Currency       string
+	Back           int64
+	Sent           int64
+	ToSend         bool
+	ConfirmedAt    *time.Time
+	Problem        string
+	ClosedAt       *time.Time
+	ClosedBy       *uuid.UUID
 }
 
 type Zone struct {

@@ -80,3 +80,7 @@ UPDATE billing_problems SET told_at = @now::timestamptz WHERE told_at IS NULL;
 
 -- name: BillsAutomatically :one
 SELECT EXISTS (SELECT 1 FROM billing_settings WHERE automatic)::boolean;
+
+-- name: HeldAfterRestore :one
+-- Whether a backup was put back, and nobody has said yet that bills can come by themselves again.
+SELECT EXISTS (SELECT 1 FROM billing_settings WHERE restored_from IS NOT NULL)::boolean;

@@ -19,6 +19,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/sales/form"
 	"github.com/yacineoualid/innkeeper/internal/sales/period"
 	"github.com/yacineoualid/innkeeper/internal/sales/voucher"
+	"github.com/yacineoualid/innkeeper/internal/sales/withdrawal"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 	"github.com/yacineoualid/innkeeper/internal/tax"
@@ -185,7 +186,7 @@ func (s *Service) consents(ctx context.Context, db *db.Queries, q *quote) error 
 		return nil
 	}
 	switch {
-	case lawOfConsumers(p.Buyer.Country):
+	case withdrawal.Applies(p.Buyer.Country):
 		add(shopv1.ConsentKind_CONSENT_KIND_BEGIN, w.begin)
 	case p.Buyer.Country == "US" && period.Period(p.Price.Period).Months() > 0:
 		later := paper.Every(p.Language, form.Message(q.offer.Later.Units(), p.Price.Currency), p.Price.Period)

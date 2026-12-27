@@ -5,6 +5,7 @@ import { CancelLink } from "./CancelLink.tsx";
 import { ControlPlaneStatus } from "./ControlPlaneStatus.tsx";
 import { Logo } from "./Logo.tsx";
 import { ThemeToggle } from "./ThemeToggle.tsx";
+import { WithdrawLink } from "./WithdrawLink.tsx";
 
 /** Frame for the setup and sign-in pages: one centred card. */
 export function AuthLayout({
@@ -35,7 +36,10 @@ export function AuthLayout({
       {!plain && (
         <footer className="mx-auto flex w-full max-w-md flex-wrap items-center justify-between gap-x-6 gap-y-2">
           <ControlPlaneStatus />
-          <CancelLink />
+          <span className="flex flex-wrap items-center gap-x-6 gap-y-2">
+            <CancelLink />
+            <WithdrawLink />
+          </span>
         </footer>
       )}
     </div>

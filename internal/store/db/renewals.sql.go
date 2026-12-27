@@ -121,6 +121,18 @@ func (q *Queries) DeleteBillingProblem(ctx context.Context, customerID uuid.UUID
 	return err
 }
 
+const heldAfterRestore = `-- name: HeldAfterRestore :one
+SELECT EXISTS (SELECT 1 FROM billing_settings WHERE restored_from IS NOT NULL)::boolean
+`
+
+// Whether a backup was put back, and nobody has said yet that bills can come by themselves again.
+func (q *Queries) HeldAfterRestore(ctx context.Context) (bool, error) {
+	row := q.db.QueryRow(ctx, heldAfterRestore)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const holdAutomaticBilling = `-- name: HoldAutomaticBilling :execrows
 UPDATE billing_settings SET automatic = false, restored_from = $1::timestamptz WHERE automatic
 `

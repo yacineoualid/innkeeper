@@ -188,12 +188,15 @@ func (s *Service) wakeCancels() {
 	}
 }
 
-// RunCancellations looks at what came in on the public page, until ctx ends. It is done apart
+// RunCancellations looks at what came in on the public pages, until ctx ends. It is done apart
 // from the answer, which then takes as long for somebody who is no customer.
 func (s *Service) RunCancellations(ctx context.Context) {
 	for {
 		if err := s.lookAtCancellations(ctx); err != nil && ctx.Err() == nil {
 			s.log.ErrorContext(ctx, "look at cancellations", "error", err)
+		}
+		if err := s.LookAtWithdrawals(ctx); err != nil && ctx.Err() == nil {
+			s.log.ErrorContext(ctx, "look at withdrawals", "error", err)
 		}
 		select {
 		case <-ctx.Done():

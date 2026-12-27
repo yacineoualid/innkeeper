@@ -94,7 +94,11 @@ func (s *Service) ReadShopfront(ctx context.Context, req *shopv1.ReadShopfrontRe
 	q := s.store.Queries()
 	at, err := s.at(ctx, q)
 	if errors.Is(err, errShut) {
-		return &shopv1.ReadShopfrontResponse{Host: at.host(), Language: req.GetLanguage()}, nil
+		withdraw, err := s.cfg.Billing.Withdraws(ctx, q)
+		if err != nil {
+			return nil, s.fail(ctx, "see whether people withdraw here", err)
+		}
+		return &shopv1.ReadShopfrontResponse{Host: at.host(), Language: req.GetLanguage(), Withdraw: withdraw}, nil
 	}
 	if err != nil {
 		return nil, s.fail(ctx, "open the shop", err)
@@ -114,6 +118,9 @@ func (s *Service) front(ctx context.Context, q *db.Queries, at place, wanted str
 	out := &shopv1.ReadShopfrontResponse{Host: at.host(), Open: at.set.Open || at.staff, StaffOnly: !at.set.Open, Country: at.seller.Country, Language: language}
 	now := s.cfg.Now()
 	if out.Texts, _, err = s.texts(ctx, q, language); err != nil {
+		return nil, err
+	}
+	if out.Withdraw, err = s.cfg.Billing.Withdraws(ctx, q); err != nil {
 		return nil, err
 	}
 	rows, err := q.ListProducts(ctx, uuid.Nil)

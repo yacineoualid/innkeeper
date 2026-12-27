@@ -109,7 +109,9 @@ func newShop(t *testing.T) *openShop {
 			h.told = append(h.told, subject)
 			return true, nil
 		},
-		Ordered: func(ctx context.Context, p pay.Payment) (bool, error) { return h.s.Ordered(ctx, p) },
+		// Whoever ordered has no account yet.
+		TellCustomer: func(context.Context, pgx.Tx, *db.Queries, uuid.UUID, string, string) (bool, error) { return false, nil },
+		Ordered:      func(ctx context.Context, p pay.Payment) (bool, error) { return h.s.Ordered(ctx, p) },
 	}, log)
 	people := customers.New(h.st, customers.Config{Now: clock, Events: publisher(publish), Access: access.New(h.st, nil), InvitationURL: identity.InvitationURL("https://panel.example.com"), Emails: emails}, log)
 	h.relay, h.place = true, true
@@ -468,7 +470,7 @@ func TestOrder(t *testing.T) {
 	if len(sent) != 1 || sent[0].To != "anna@example.com" || sent[0].From != "Ada Hosting" || sent[0].ReplyTo != "hello@example.com" || sent[0].Subject != "Ihre Bestellung "+o.Number+" bei Ada Hosting" {
 		t.Fatalf("sent %v", sent)
 	}
-	for _, words := range append(slices.Clone(o.Facts), wordsIn("de").begin, "Ich stimme zu: AGB.", o.KeepText, "https://panel.example.com/store/done/"+res.GetToken(), "Ihre Website wird jetzt eingerichtet.") {
+	for _, words := range append(slices.Clone(o.Facts), wordsIn("de").begin, "Ich stimme zu: AGB.", o.KeepText, "https://panel.example.com/store/done/"+res.GetToken(), "Ihre Website wird jetzt eingerichtet.", "Bis zum 18. Januar 2027 können Sie die Bestellung widerrufen", "https://panel.example.com/withdraw?language=de&order="+o.Number) {
 		if !strings.Contains(sent[0].Text, words) {
 			t.Errorf("the email does not say %q:\n%s", words, sent[0].Text)
 		}

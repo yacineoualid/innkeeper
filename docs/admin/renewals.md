@@ -42,7 +42,7 @@ If the server was off for some time, all that was due since then comes with the 
 
 ## After a restore
 
-[A backup](recovery.md) does not know the bills that you sent after it was made. Innkeeper would send them again, under the same numbers. So a restore turns automatic billing off, and with it the [letters about late bills](late-bills.md) and [removing projects](#removing-projects-whose-product-has-ended). The page says from when the backup is.
+[A backup](recovery.md) does not know the bills that you sent after it was made. Innkeeper would send them again, under the same numbers. So a restore turns automatic billing off, and with it the [letters about late bills](late-bills.md), [removing projects](#removing-projects-whose-product-has-ended) and carrying out [withdrawals](shop.md#withdrawing). The page says from when the backup is.
 
 1. Look up the last bill and the last credit note that you sent, such as in the outgoing mail or at a customer's.
 2. Enter the numbers after them in [the settings of bills](bills.md#numbers).
@@ -125,6 +125,8 @@ What comes in there:
 - **If not, you hear of it**, by email and on the page under **Cancellations that need you**. That is also so for one *without notice*, as somebody has to judge the cause. End the contract on the customer's page. They get the day by email. Then choose **Done**.
 
 Do not let these wait. In doubt, a contract ends on the first day that is possible, counted from the time at which the cancellation came in.
+
+Somebody who ordered in the last 14 days can do more than cancel: [withdraw](shop.md#withdrawing), and get their money back. The link for that is beside this one.
 
 The page does not say whether there is such a customer. From one network, ten can come in an hour, and for one address five a day.
 

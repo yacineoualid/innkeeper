@@ -101,6 +101,7 @@ var (
 	_ billingv1connect.ChangeServiceHandler          = (*Service)(nil)
 	_ billingv1connect.PriceChangeServiceHandler     = (*Service)(nil)
 	_ billingv1connect.CancellationServiceHandler    = (*Service)(nil)
+	_ billingv1connect.WithdrawalServiceHandler      = (*Service)(nil)
 	_ billingv1connect.BillingSettingsServiceHandler = (*Service)(nil)
 )
 
@@ -139,6 +140,7 @@ func (s *Service) Register(server *connect.Server) {
 	billingv1connect.RegisterChangeServiceHandler(server, s)
 	billingv1connect.RegisterPriceChangeServiceHandler(server, s)
 	billingv1connect.RegisterCancellationServiceHandler(server, s)
+	billingv1connect.RegisterWithdrawalServiceHandler(server, s)
 	billingv1connect.RegisterBillingSettingsServiceHandler(server, s)
 }
 

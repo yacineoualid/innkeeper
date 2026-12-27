@@ -8,6 +8,7 @@ import { ChangeIt } from "./ChangeIt.tsx";
 import { EndIt } from "./EndIt.tsx";
 import { Offer } from "./Offer.tsx";
 import { SubscriptionItem } from "./SubscriptionItem.tsx";
+import { useRights, Waiting, WithdrawIt } from "./WithdrawIt.tsx";
 
 /** What a customer has, for its owners in the panel (ADR-0045, decision 23). */
 export function OwnProducts({
@@ -23,13 +24,21 @@ export function OwnProducts({
   const { data, error, isPending } = useQuery(SubscriptionService.method.listSubscriptions, {
     customerId,
   });
+  const rights = useRights(customerId, canManage);
   const now = data?.subscriptions.filter((s) => !s.endedAt) ?? [];
   const ended = data?.subscriptions.filter((s) => s.endedAt) ?? [];
   return (
     <Card title={title}>
       {error && <Notice tone="danger">{errorMessage(error)}</Notice>}
       {isPending && <p className="text-fg-muted">Loading…</p>}
-      {data && now.length === 0 && <p className="text-fg-muted">Nothing yet.</p>}
+      {rights && rights.waiting.length > 0 && (
+        <div className="mb-3 flex flex-col gap-3">
+          <Waiting customerId={customerId} rights={rights} />
+        </div>
+      )}
+      {data && now.length === 0 && (
+        <p className="text-fg-muted">{ended.length > 0 ? "Nothing now." : "Nothing yet."}</p>
+      )}
       {now.length > 0 && (
         <ul aria-label={title} className="divide-y divide-line">
           {now.map((s) => (
@@ -40,6 +49,7 @@ export function OwnProducts({
                   <div className="flex flex-wrap gap-2">
                     <ChangeIt customerId={customerId} subscription={s} />
                     <EndIt customerId={customerId} subscription={s} />
+                    <WithdrawIt customerId={customerId} subscription={s} rights={rights} />
                   </div>
                 </>
               )}

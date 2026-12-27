@@ -63,6 +63,8 @@ type settings struct {
 	restored *time.Time
 	// leaveEarly lets consumers leave after their first period with a month's notice.
 	leaveEarly bool
+	// allBack gives whoever withdraws all back, also for the days on which they had it.
+	allBack bool
 	// remindDays is how many days before a long period begins its customer is reminded, 0 for
 	// never, and remindShort whether consumers hear twice a year of the rest.
 	remindDays  int
@@ -96,6 +98,7 @@ func readSettings(ctx context.Context, q *db.Queries, seller db.Seller, now time
 	if err == nil {
 		out.dueDays, out.footer, out.language, out.zone, out.updated = row.DueDays, row.Footer, row.Language, row.TimeZone, &row.UpdatedAt
 		out.automatic, out.lead, out.restored = row.Automatic, int(row.LeadDays), row.RestoredFrom
+		out.allBack = row.AllBack
 		out.leaveEarly, out.remindDays, out.remindShort = row.LeaveEarly, int(row.RemindDays), row.RemindShort
 		out.lateFrom, out.firstLetter, out.suspendAfter = row.LateFrom, int(row.FirstLetter), int(row.SuspendAfter)
 		out.endAfter, out.removeFrom, out.removeAfter = int(row.EndAfter), row.RemoveFrom, int(row.RemoveAfter)
