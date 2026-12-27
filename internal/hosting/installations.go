@@ -102,7 +102,11 @@ func (h catalogHandler) installIntoSite(ctx context.Context, req *hostingv1.Inst
 		if err != nil {
 			return err
 		}
-		address, err := siteAddress(ctx, q, a.Name, name, primaryOf(domains))
+		preview, err := newPreview(ctx, q)
+		if err != nil {
+			return err
+		}
+		address, err := siteAddress(ctx, q, a.Name, name, preview, primaryOf(domains))
 		if err != nil {
 			return err
 		}
@@ -132,7 +136,7 @@ func (h catalogHandler) installIntoSite(ctx context.Context, req *hostingv1.Inst
 		}
 		// Closed until the app is there.
 		created, err = sites.insert(ctx, tx, q, a, newSite{
-			name: name, kind: site.KindPHP, phpVersion: site.DefaultPHPVersion, domains: domains, locked: true,
+			name: name, kind: site.KindPHP, phpVersion: site.DefaultPHPVersion, domains: domains, preview: &preview, locked: true,
 			catalog: catalogDetail(app), by: p.UserID, ip: ip, now: now,
 		})
 		if err != nil {

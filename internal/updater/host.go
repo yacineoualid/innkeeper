@@ -220,13 +220,10 @@ func (h *Host) Hosts(ctx context.Context) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	has := map[string]bool{}
-	for _, c := range certs {
-		has[c.Host] = true
-	}
+	has := edgeapi.HaveCertificate(certs)
 	var out []string
 	for _, r := range routes {
-		if r.Redirect == "" && r.Lock == "" && has[r.Host] {
+		if r.Redirect == "" && r.Lock == "" && has(r.Host) {
 			out = append(out, r.Host)
 		}
 	}

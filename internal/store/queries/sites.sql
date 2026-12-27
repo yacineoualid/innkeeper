@@ -3,9 +3,9 @@
 
 -- name: InsertSite :one
 INSERT INTO sites (account_id, name, kind, php_version, app_process_id, container_app_id, container_service, container_port,
-    created_by, created_at, updated_at)
+    preview, created_by, created_at, updated_at)
 VALUES (@account_id, @name, @kind, @php_version, sqlc.narg(app_process_id), sqlc.narg(container_app_id), sqlc.narg(container_service),
-    sqlc.narg(container_port), @created_by, @now, @now)
+    sqlc.narg(container_port), @preview, @created_by, @now, @now)
 RETURNING *;
 
 -- name: UpdateSiteStack :one

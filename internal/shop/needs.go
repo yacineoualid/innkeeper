@@ -282,6 +282,19 @@ func (n *needing) advice(ctx context.Context) error {
 		words = "In one language only: " + strings.Join(names, ", ") + more + "."
 	}
 	n.advise(shopv1.NeedKind_NEED_KIND_LANGUAGES, words)
+	below, err := n.q.GetNewSites(ctx)
+	if err != nil && !store.IsNotFound(err) {
+		return err
+	}
+	switch {
+	case err != nil:
+		words = "Until they have a domain, new sites are at sslip.io, which somebody else runs."
+	case !below.LeadsHere:
+		words = "*." + below.Domain + " does not lead here yet."
+	default:
+		words = ""
+	}
+	n.advise(shopv1.NeedKind_NEED_KIND_SITE_ADDRESSES, words)
 	place, err := n.cfg.HasPlace(ctx, n.q)
 	if err != nil {
 		return err

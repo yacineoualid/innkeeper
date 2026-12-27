@@ -289,8 +289,9 @@ func TestPreviewsCertificatesAndDNS(t *testing.T) {
 	// The edge reported a certificate for example.com.
 	notAfter := time.Date(2027, 3, 1, 0, 0, 0, 0, time.UTC)
 	report, _ := proto.Marshal(&agentv1.EdgeReport{Certificates: []*nodev1.EdgeCertificate{
-		{Host: "example.com", Issuer: "R11", NotAfter: timestamppb.New(notAfter)},
+		{Host: "example.com", Issuer: "R11", NotAfter: timestamppb.New(notAfter)}, {Host: "*.example.net", Issuer: "R12", NotAfter: timestamppb.New(notAfter)},
 	}})
+	h.exec(`INSERT INTO site_domains (name, site_id, is_primary, created_at) VALUES ('shop.example.net', $1, false, now())`, blog.GetId())
 	h.svcPutEdge(t, node, report)
 	list, err := sites.ListSites(h.owner, &hostingv1.ListSitesRequest{ProjectId: alice.GetId()})
 	if err != nil {
@@ -301,6 +302,10 @@ func TestPreviewsCertificatesAndDNS(t *testing.T) {
 		case "example.com":
 			if !d.GetCertificateNotAfter().AsTime().Equal(notAfter) || d.GetCertificateIssuer() != "R11" {
 				t.Errorf("example.com's certificate = %v %q", d.GetCertificateNotAfter(), d.GetCertificateIssuer())
+			}
+		case "shop.example.net": // the one for all names beside it
+			if d.GetCertificateIssuer() != "R12" {
+				t.Errorf("shop.example.net's certificate = %v %q", d.GetCertificateNotAfter(), d.GetCertificateIssuer())
 			}
 		default:
 			if d.GetCertificateNotAfter() != nil {

@@ -201,19 +201,32 @@ WHERE d.site_id = ANY (@sites::uuid[]);
 
 -- name: WildcardsOnNode :many
 -- The names for all below a domain that a server's sites have, whose DNS is here
--- and leads here: the edge gets certificates for them.
-SELECT d.name, z.id AS zone_id
-FROM site_domains d
-JOIN sites s ON s.id = d.site_id AND s.removed_at IS NULL
-JOIN hosting_accounts sa ON sa.id = s.account_id AND sa.removed_at IS NULL
-JOIN LATERAL (
-    SELECT o.id, o.leads FROM zones o JOIN hosting_accounts oa ON oa.id = o.account_id
-    WHERE o.removed_at IS NULL AND right(d.name, length(o.name) + 1) = '.' || o.name
-        AND (oa.customer_id IS NULL OR oa.customer_id = sa.customer_id)
-    ORDER BY length(o.name) DESC LIMIT 1
-) z ON z.leads = 'used'
-WHERE sa.node_id = @node_id AND left(d.name, 2) = '*.'
-ORDER BY d.name COLLATE "C";
+-- and leads here: the edge gets certificates for them. The domain for new sites is one
+-- of them, if its DNS is the host's.
+SELECT DISTINCT ON (w.name COLLATE "C") w.name::text AS name, w.zone_id::uuid AS zone_id FROM (
+    SELECT d.name, z.id AS zone_id
+    FROM site_domains d
+    JOIN sites s ON s.id = d.site_id AND s.removed_at IS NULL
+    JOIN hosting_accounts sa ON sa.id = s.account_id AND sa.removed_at IS NULL
+    JOIN LATERAL (
+        SELECT o.id, o.leads FROM zones o JOIN hosting_accounts oa ON oa.id = o.account_id
+        WHERE o.removed_at IS NULL AND right(d.name, length(o.name) + 1) = '.' || o.name
+            AND (oa.customer_id IS NULL OR oa.customer_id = sa.customer_id)
+        ORDER BY length(o.name) DESC LIMIT 1
+    ) z ON z.leads = 'used'
+    WHERE sa.node_id = @node_id AND left(d.name, 2) = '*.'
+    UNION ALL
+    SELECT '*.' || n.domain, z.id
+    FROM new_sites n
+    JOIN nodes o ON o.id = @node_id AND 'web' = ANY (o.roles)
+    JOIN LATERAL (
+        SELECT o.id, o.leads, oa.customer_id FROM zones o JOIN hosting_accounts oa ON oa.id = o.account_id
+        WHERE o.removed_at IS NULL AND right('.' || n.domain, length(o.name) + 1) = '.' || o.name
+        ORDER BY length(o.name) DESC LIMIT 1
+    ) z ON z.leads = 'used' AND z.customer_id IS NULL
+    WHERE n.leads_here
+) w
+ORDER BY w.name COLLATE "C", w.zone_id;
 
 -- name: NodeChallenges :many
 SELECT zone_id, name, value FROM zone_challenges WHERE node_id = @node_id ORDER BY zone_id, name, value;

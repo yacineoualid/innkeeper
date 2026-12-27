@@ -62,7 +62,7 @@ func (s *Service) Register(nodeSvc *nodes.Service) { nodeSvc.OnConnect(s.Sync) }
 // or when a site may have another name for all below a domain.
 func (s *Service) Subscribers() []jobs.Subscriber {
 	return []jobs.Subscriber{{
-		Name: "edges-sync", Types: []string{setup.EventChanged, hosting.EventSiteChanged, hosting.EventZoneLeads, hosting.EventMailChanged}, Handle: s.syncAll,
+		Name: "edges-sync", Types: []string{setup.EventChanged, hosting.EventSiteChanged, hosting.EventZoneLeads, hosting.EventMailChanged, hosting.EventNewSitesChanged}, Handle: s.syncAll,
 	}}
 }
 

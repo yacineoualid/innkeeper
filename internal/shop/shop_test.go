@@ -153,6 +153,7 @@ func TestReadShop(t *testing.T) {
 		"email": "Innkeeper cannot send emails yet.", "server": "There is no server for sites.",
 		"terms": none, "privacy": none, "withdrawal": none, "provider": none, "data": "(" + none + ")", "accessibility": "(" + none + ")",
 		"renewals": "You write each bill yourself, also for what renews.", "backups": "(Nothing is backed up: there is no place for it.)",
+		"site_addresses": "(Until they have a domain, new sites are at sslip.io, which somebody else runs.)",
 	}
 	h.want("at first", want, false)
 
@@ -186,7 +187,11 @@ func TestReadShop(t *testing.T) {
 	delete(want, "server")
 	delete(want, "email")
 	delete(want, "backups")
+	h.exec(`INSERT INTO new_sites (domain, updated_at) VALUES ('sites.example.com', now())`)
+	want["site_addresses"] = "(*.sites.example.com does not lead here yet.)"
 	h.want("with a server, emails and backups", want, false)
+	h.exec(`UPDATE new_sites SET leads_here = true`)
+	delete(want, "site_addresses")
 
 	h.text("Terms of service", salesv1.TermsRole_TERMS_ROLE_TERMS)
 	h.text("Privacy", salesv1.TermsRole_TERMS_ROLE_PRIVACY, &salesv1.TermsWords{Language: "de", Name: "Datenschutz", Body: "Wir merken uns wenig."})

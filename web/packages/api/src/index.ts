@@ -35,6 +35,7 @@ export * from "./gen/innkeeper/hosting/v1/mailserver_pb.ts";
 export * from "./gen/innkeeper/hosting/v1/name_servers_pb.ts";
 export * from "./gen/innkeeper/hosting/v1/places_pb.ts";
 export * from "./gen/innkeeper/hosting/v1/processes_pb.ts";
+export * from "./gen/innkeeper/hosting/v1/site_addresses_pb.ts";
 export * from "./gen/innkeeper/hosting/v1/sites_pb.ts";
 export * from "./gen/innkeeper/hosting/v1/ssh_pb.ts";
 export * from "./gen/innkeeper/hosting/v1/terminal_pb.ts";

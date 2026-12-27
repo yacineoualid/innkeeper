@@ -91,6 +91,8 @@ So a minute is enough, if the server has what it needs before the first customer
 20. **An address that nobody has confirmed is no proof.** Somebody may have mistyped it. So getting back in by email works only for an address whose owner has clicked on a link in an email. Until then, the panel asks for it, and lets them correct it.
 21. **The server gets ready before the shop opens**: PHP, MariaDB and WordPress are there when the first order comes.
 22. **An address for new sites** (Q4): until a customer's own domain leads here, the site has one like `quiet-otter.sites.example.com`. The host sets the domain, best one that is used for nothing else, as what strangers put there falls back on it. The names are made up, so that nobody gets `paypal.`. Search engines are told not to list them. Without a domain, it stays the address at sslip.io.
+
+    Refined while building it: this is for every new site, and not only for those from the shop. It holds once Innkeeper has seen that all names below the domain lead to the server; until then, and if that ends, new sites are at sslip.io. If the domain's DNS is here, one certificate is for all of them, so names do not appear in the public lists of certificates either. No name is given twice.
 23. **If something goes wrong**, it is tried again, the staff hear of it, and the page says that the money is safe.
 
 ### Vouchers
@@ -139,9 +141,11 @@ So a minute is enough, if the server has what it needs before the first customer
 3. **Texts and products in two languages**, what each text is, and the page *Shop* with what is missing.
 4. **Ordering**: what it costs, the order, paying, and the customer that comes of it, in the control plane.
 5. **The shop's pages**: what is on sale, the order page, and the orders in the console.
-6. **The site is there**: what is made, the page that shows it, the account, confirmed addresses, addresses for new sites, a server that is ready.
-7. **Withdrawing**, and ordering as a customer.
-8. Threat note, guide, accessibility, browser test, server checks, and the seconds from paying to a live site.
+6. **Addresses for new sites**, below a domain of the host's.
+7. **The site is there**: how it begins, what is made, the page that shows it, a server that is ready.
+8. **The account**: a passkey after the payment, and confirmed addresses.
+9. **Withdrawing**, and ordering as a customer.
+10. Threat note, guide, accessibility, browser test, server checks, and the seconds from paying to a live site.
 
 ## Not in this slice
 

@@ -852,6 +852,16 @@ type NameServerCopy struct {
 	CreatedAt time.Time
 }
 
+type NewSite struct {
+	ID        bool
+	Domain    string
+	LeadsHere bool
+	Found     []string
+	Problem   string
+	LookedAt  *time.Time
+	UpdatedAt time.Time
+}
+
 type Node struct {
 	ID                uuid.UUID
 	Name              string
@@ -1376,6 +1386,7 @@ type Site struct {
 	Rules                  []byte
 	RulesVersion           int64
 	Had                    []byte
+	Preview                string
 }
 
 type SiteCheck struct {

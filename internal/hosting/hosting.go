@@ -200,6 +200,7 @@ func (s *Service) Register(server *connect.Server) {
 	hostingv1connect.RegisterPlaceServiceHandler(server, placeHandler{s})
 	hostingv1connect.RegisterZoneServiceHandler(server, zoneHandler{s})
 	hostingv1connect.RegisterNameServerServiceHandler(server, nameServerHandler{s})
+	hostingv1connect.RegisterSiteAddressServiceHandler(server, siteAddressHandler{s})
 	hostingv1connect.RegisterMailServiceHandler(server, mailHandler{s})
 	hostingv1connect.RegisterMailServerServiceHandler(server, mailServerHandler{s})
 	s.plans.Register(server)

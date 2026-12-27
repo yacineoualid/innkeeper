@@ -31,7 +31,7 @@ func TestSiteChecks(t *testing.T) {
 	gone := siteObject("gone", nil)
 	gone.Deleted = true
 	sites := []*agentv1.DesiredObject{
-		siteObject("shop", nil), siteObject("new", nil), siteObject("none", nil), gone,
+		siteObject("shop", nil), siteObject("new", nil), siteObject("none", func(s *agentv1.SiteSpec) { s.Domains = s.Domains[:2] }), gone,
 		siteObject("closed", func(s *agentv1.SiteSpec) { s.LockSha256 = []byte{1} }),
 		siteObject("unwatched", func(s *agentv1.SiteSpec) { s.Unwatched = true }),
 		siteObject("held", func(s *agentv1.SiteSpec) { s.Account = "bob" }),
@@ -49,8 +49,9 @@ func TestSiteChecks(t *testing.T) {
 	for _, id := range []string{"shop", "gone", "closed", "unwatched", "held"} {
 		certs = append(certs, edgeapi.Certificate{Host: id + ".test"}, edgeapi.Certificate{Host: "www." + id + ".test"}, edgeapi.Certificate{Host: id + ".preview.test"})
 	}
-	// Its domain does not point here yet.
-	certs = append(certs, edgeapi.Certificate{Host: "new.preview.test"})
+	// Its domain does not point here yet, and its first address has a certificate together with
+	// others.
+	certs = append(certs, edgeapi.Certificate{Host: "*.preview.test"}, edgeapi.Certificate{Host: "*.none.test"})
 	c.certificates = func(context.Context) ([]edgeapi.Certificate, error) { return certs, nil }
 	var mu sync.Mutex
 	asked, problems, noEdge := map[string]int{}, map[string]string{}, false

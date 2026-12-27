@@ -13096,7 +13096,10 @@ type SiteDomain struct {
 	Name  string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
 	// For an alias that redirects, the domain it redirects to; empty for a
 	// domain that serves the site.
-	RedirectTo    string `protobuf:"bytes,2,opt,name=redirect_to,json=redirectTo,proto3" json:"redirect_to,omitempty"`
+	RedirectTo string `protobuf:"bytes,2,opt,name=redirect_to,json=redirectTo,proto3" json:"redirect_to,omitempty"`
+	// Search engines are told not to list the site at this name: it is there until the site has a
+	// domain of its own (ADR-0051).
+	Unlisted      bool `protobuf:"varint,3,opt,name=unlisted,proto3" json:"unlisted,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -13143,6 +13146,13 @@ func (x *SiteDomain) GetRedirectTo() string {
 		return x.RedirectTo
 	}
 	return ""
+}
+
+func (x *SiteDomain) GetUnlisted() bool {
+	if x != nil {
+		return x.Unlisted
+	}
+	return false
 }
 
 // DatabaseSpec is a database of a hosting account (ADR-0023). The agent
@@ -20136,12 +20146,13 @@ const file_innkeeper_agent_v1_agent_proto_rawDesc = "" +
 	"\x10memory_limit_mib\x18\x02 \x01(\rR\x0ememoryLimitMib\x12$\n" +
 	"\x0eupload_max_mib\x18\x03 \x01(\rR\fuploadMaxMib\x122\n" +
 	"\x15max_execution_seconds\x18\x04 \x01(\rR\x13maxExecutionSeconds\x12%\n" +
-	"\x0edisplay_errors\x18\x05 \x01(\bR\rdisplayErrors\"A\n" +
+	"\x0edisplay_errors\x18\x05 \x01(\bR\rdisplayErrors\"]\n" +
 	"\n" +
 	"SiteDomain\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1f\n" +
 	"\vredirect_to\x18\x02 \x01(\tR\n" +
-	"redirectTo\"T\n" +
+	"redirectTo\x12\x1a\n" +
+	"\bunlisted\x18\x03 \x01(\bR\bunlisted\"T\n" +
 	"\fDatabaseSpec\x12\x18\n" +
 	"\aaccount\x18\x01 \x01(\tR\aaccount\x12\x16\n" +
 	"\x06engine\x18\x02 \x01(\tR\x06engine\x12\x12\n" +

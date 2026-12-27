@@ -552,7 +552,7 @@ func (s *sites) routes() []edgeapi.Route {
 		}
 		rules := s.edgeRules(o.GetId(), spec, home, root)
 		for _, d := range spec.GetDomains() {
-			r := edgeapi.Route{Host: d.GetName()}
+			r := edgeapi.Route{Host: d.GetName(), Unlisted: d.GetUnlisted()}
 			switch {
 			case d.GetRedirectTo() != "":
 				r.Redirect = d.GetRedirectTo()

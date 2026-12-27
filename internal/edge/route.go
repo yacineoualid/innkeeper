@@ -117,6 +117,10 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request, next caddyht
 				return nil
 			}
 		}
+		if s.unlisted {
+			// What the site says itself about search engines stays beside it.
+			w.Header().Set("X-Robots-Tag", "noindex")
+		}
 		if answer == nil && visitor(r) {
 			answer = newTally(w)
 			w = answer

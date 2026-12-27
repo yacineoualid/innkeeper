@@ -12,7 +12,7 @@ People order hosting for themselves, and pay for it, on pages of your panel at `
 |---|---|
 | **Nobody can do without** | Who sells, with an email address, and in the EU and the UK a telephone number. How you stand with the tax office. Hosting on sale, with a price in your currency. A bank account or Stripe, with which real money moves. An email relay, as the law wants each order confirmed. A name for the panel, so that browsers warn nobody. A server for sites that answers. [Bills that come by themselves](renewals.md), as an order says that it renews. Terms of service, and a privacy notice |
 | **In the EU and the UK, too** | How consumers withdraw, and who you are |
-| **Better with it** | An agreement on processing data, a word on accessibility, all of it in German and English, and a place for backups |
+| **Better with it** | An agreement on processing data, a word on accessibility, all of it in German and English, [a domain for the addresses of new sites](setup-and-settings.md#addresses-for-new-sites), and a place for backups |
 
 The list looks at whether a text is there, and not at what it says.
 

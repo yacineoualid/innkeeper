@@ -32,6 +32,7 @@ import { AiSettingsCard } from "../ai/AiSettingsCard.tsx";
 import { OwnBackup } from "../backups/OwnBackup.tsx";
 import { LetCustomersIn } from "./LetCustomersIn.tsx";
 import { NameServers } from "./NameServers.tsx";
+import { NewSites } from "./NewSites.tsx";
 import { SellFromHere } from "./SellFromHere.tsx";
 import {
   EmailChecks,
@@ -118,7 +119,12 @@ export function SettingsView({
       {editable.map((step) => (
         <Fragment key={step}>
           <Section step={step} setup={setup} answers={answers} canManage={canManage} />
-          {step === SetupStep.IDENTITY && <NameServers canManage={canManage} />}
+          {step === SetupStep.IDENTITY && (
+            <>
+              <NameServers canManage={canManage} />
+              <NewSites canManage={canManage} />
+            </>
+          )}
           {step === SetupStep.BACKUPS && (
             <OwnBackup canManage={canManage} canTakeKit={canTakeKit} />
           )}

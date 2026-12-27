@@ -68,6 +68,7 @@ const (
 	ActionNameServerCopyAdded   = "name_servers.copy_added"
 	ActionNameServerCopyKey     = "name_servers.copy_key_shown"
 	ActionNameServerCopyRemoved = "name_servers.copy_removed"
+	ActionNewSiteDomain         = "sites.new_domain_changed"
 	ActionProjectMoved          = "customers.project_moved"
 	ActionPlanCreated           = "plans.created"
 	ActionPlanUpdated           = "plans.updated"

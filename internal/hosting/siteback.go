@@ -188,7 +188,7 @@ func (h siteHandler) PutSiteBack(ctx context.Context, req *hostingv1.PutSiteBack
 				primary = d.Name
 			}
 		}
-		before, err := siteAddress(ctx, q, a.Name, st.Name, primary)
+		before, err := siteAddress(ctx, q, a.Name, st.Name, st.Preview, primary)
 		if err != nil {
 			return err
 		}

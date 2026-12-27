@@ -85,6 +85,20 @@ Each section that stays editable (server identity, email, backups and AI) has a 
 
 While setup is not finished, Settings links to the setup page instead. Until then, the console's Overview takes owners and system administrators to setup, and other pages show a banner. After setup, the Overview shows a **Get started** checklist: a domain of its own for the panel, a web server, your [plans](plans.md) if the profile has customers, the first project, and your team.
 
+## Addresses for new sites
+
+Each site has an address from the start, so that it can be seen before a domain leads to it. Without further ado, that is a name at [sslip.io](https://nip.io/), a free service that somebody else runs. If you host for others, use a domain of yours: under **Settings → Addresses for new sites**, choose **Use a domain of yours**. A new site is at a made-up name below it then, such as `quiet-otter.sites.example.com`. This holds for the sites that customers make as well, and for those from [the shop](shop.md).
+
+1. **Choose the domain.** Best is one that is used for nothing else, such as `example-sites.com`. Strangers put their pages there. If one of them is bad, lists of dangerous sites may name the whole domain, and with it your own site or your mail. It cannot be the panel's domain, nor one above or below that.
+2. **Have all names below it lead here.** The page shows the record to enter where the domain's DNS is, such as `*.sites.example.com A 203.0.113.10`.
+3. **Wait until it says "Leads here".** **Look again** asks at once; Innkeeper looks every ten minutes besides. Until then, and if it stops leading here, new sites are at sslip.io.
+
+- **Nobody chooses these names**, so nobody gets `your-bank.sites.example.com`. No name is given twice, also after a site is gone.
+- **Search engines are told not to list them** (`X-Robots-Tag: noindex`). Once a site has a domain, it is found by that.
+- **A site keeps its address**, also when it gets a domain, or when you choose another domain for new sites. Leave the old record in the DNS as long as sites are there.
+- **Certificates**: if the domain's DNS is [here](domains.md), and belongs to you and not to a customer, one certificate is for all of them, and the first visitor waits for nothing. Otherwise each site gets its own. Let's Encrypt gives [50 a week for one domain](https://letsencrypt.org/docs/rate-limits/).
+- **Customers** cannot add a name below the domain to their sites, nor the domain itself.
+
 ## Innkeeper itself
 
 Below the place for backups, Settings shows how Innkeeper itself is backed up. An owner can download the **recovery kit** there, which opens the backups when the server is lost. See [Innkeeper's own backup, and the recovery kit](recovery.md).
