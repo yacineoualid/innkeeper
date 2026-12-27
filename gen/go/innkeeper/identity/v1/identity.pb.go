@@ -410,9 +410,12 @@ type GetCurrentUserResponse struct {
 	Guest bool `protobuf:"varint,5,opt,name=guest,proto3" json:"guest,omitempty"`
 	// Set while a member of the staff looks at the panel as a customer sees it.
 	// Then the rest is as for somebody of that customer who only reads.
-	Look          *CurrentLook `protobuf:"bytes,6,opt,name=look,proto3" json:"look,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Look *CurrentLook `protobuf:"bytes,6,opt,name=look,proto3" json:"look,omitempty"`
+	// Whether the user has shown that the email address is theirs. Until then, nobody gets back in
+	// with it.
+	EmailConfirmed bool `protobuf:"varint,7,opt,name=email_confirmed,json=emailConfirmed,proto3" json:"email_confirmed,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *GetCurrentUserResponse) Reset() {
@@ -485,6 +488,13 @@ func (x *GetCurrentUserResponse) GetLook() *CurrentLook {
 		return x.Look
 	}
 	return nil
+}
+
+func (x *GetCurrentUserResponse) GetEmailConfirmed() bool {
+	if x != nil {
+		return x.EmailConfirmed
+	}
+	return false
 }
 
 // CurrentLook is a look at a customer's panel that the call belongs to.
@@ -834,14 +844,15 @@ const file_innkeeper_identity_v1_identity_proto_rawDesc = "" +
 	"\x04user\x18\x01 \x01(\v2\x1b.innkeeper.identity.v1.UserR\x04user\"\x10\n" +
 	"\x0eSignOutRequest\"\x11\n" +
 	"\x0fSignOutResponse\"\x17\n" +
-	"\x15GetCurrentUserRequest\"\x90\x02\n" +
+	"\x15GetCurrentUserRequest\"\xb9\x02\n" +
 	"\x16GetCurrentUserResponse\x12/\n" +
 	"\x04user\x18\x01 \x01(\v2\x1b.innkeeper.identity.v1.UserR\x04user\x12\x12\n" +
 	"\x04role\x18\x02 \x01(\tR\x04role\x12 \n" +
 	"\vpermissions\x18\x03 \x03(\tR\vpermissions\x12A\n" +
 	"\tcustomers\x18\x04 \x03(\v2#.innkeeper.identity.v1.CustomerRoleR\tcustomers\x12\x14\n" +
 	"\x05guest\x18\x05 \x01(\bR\x05guest\x126\n" +
-	"\x04look\x18\x06 \x01(\v2\".innkeeper.identity.v1.CurrentLookR\x04look\"\x98\x01\n" +
+	"\x04look\x18\x06 \x01(\v2\".innkeeper.identity.v1.CurrentLookR\x04look\x12'\n" +
+	"\x0femail_confirmed\x18\a \x01(\bR\x0eemailConfirmed\"\x98\x01\n" +
 	"\vCurrentLook\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1f\n" +
 	"\vcustomer_id\x18\x02 \x01(\tR\n" +

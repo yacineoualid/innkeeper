@@ -208,6 +208,58 @@ func (OrderState) EnumDescriptor() ([]byte, []int) {
 	return file_innkeeper_shop_v1_shop_proto_rawDescGZIP(), []int{2}
 }
 
+// OrderAccount is how it is with the account of whoever ordered.
+type OrderAccount int32
+
+const (
+	// There is nothing to do on the page: the link is in the email.
+	OrderAccount_ORDER_ACCOUNT_UNSPECIFIED OrderAccount = 0
+	// OpenAccount leads to it.
+	OrderAccount_ORDER_ACCOUNT_OFFERED OrderAccount = 1
+	OrderAccount_ORDER_ACCOUNT_THERE   OrderAccount = 2
+)
+
+// Enum value maps for OrderAccount.
+var (
+	OrderAccount_name = map[int32]string{
+		0: "ORDER_ACCOUNT_UNSPECIFIED",
+		1: "ORDER_ACCOUNT_OFFERED",
+		2: "ORDER_ACCOUNT_THERE",
+	}
+	OrderAccount_value = map[string]int32{
+		"ORDER_ACCOUNT_UNSPECIFIED": 0,
+		"ORDER_ACCOUNT_OFFERED":     1,
+		"ORDER_ACCOUNT_THERE":       2,
+	}
+)
+
+func (x OrderAccount) Enum() *OrderAccount {
+	p := new(OrderAccount)
+	*p = x
+	return p
+}
+
+func (x OrderAccount) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (OrderAccount) Descriptor() protoreflect.EnumDescriptor {
+	return file_innkeeper_shop_v1_shop_proto_enumTypes[3].Descriptor()
+}
+
+func (OrderAccount) Type() protoreflect.EnumType {
+	return &file_innkeeper_shop_v1_shop_proto_enumTypes[3]
+}
+
+func (x OrderAccount) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use OrderAccount.Descriptor instead.
+func (OrderAccount) EnumDescriptor() ([]byte, []int) {
+	return file_innkeeper_shop_v1_shop_proto_rawDescGZIP(), []int{3}
+}
+
 // SiteStep is how far a site is.
 type SiteStep int32
 
@@ -257,11 +309,11 @@ func (x SiteStep) String() string {
 }
 
 func (SiteStep) Descriptor() protoreflect.EnumDescriptor {
-	return file_innkeeper_shop_v1_shop_proto_enumTypes[3].Descriptor()
+	return file_innkeeper_shop_v1_shop_proto_enumTypes[4].Descriptor()
 }
 
 func (SiteStep) Type() protoreflect.EnumType {
-	return &file_innkeeper_shop_v1_shop_proto_enumTypes[3]
+	return &file_innkeeper_shop_v1_shop_proto_enumTypes[4]
 }
 
 func (x SiteStep) Number() protoreflect.EnumNumber {
@@ -270,7 +322,7 @@ func (x SiteStep) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use SiteStep.Descriptor instead.
 func (SiteStep) EnumDescriptor() ([]byte, []int) {
-	return file_innkeeper_shop_v1_shop_proto_rawDescGZIP(), []int{3}
+	return file_innkeeper_shop_v1_shop_proto_rawDescGZIP(), []int{4}
 }
 
 type ReadShopfrontRequest struct {
@@ -1473,6 +1525,7 @@ type PlacedOrder struct {
 	Code          *v12.PayCode           `protobuf:"bytes,14,opt,name=code,proto3" json:"code,omitempty"`
 	// What is made for them. Unset if nothing is.
 	Site          *OrderedSite `protobuf:"bytes,15,opt,name=site,proto3" json:"site,omitempty"`
+	Account       OrderAccount `protobuf:"varint,16,opt,name=account,proto3,enum=innkeeper.shop.v1.OrderAccount" json:"account,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1612,6 +1665,102 @@ func (x *PlacedOrder) GetSite() *OrderedSite {
 	return nil
 }
 
+func (x *PlacedOrder) GetAccount() OrderAccount {
+	if x != nil {
+		return x.Account
+	}
+	return OrderAccount_ORDER_ACCOUNT_UNSPECIFIED
+}
+
+type OpenAccountRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Of the order.
+	Token         string `protobuf:"bytes,1,opt,name=token,proto3" json:"token,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *OpenAccountRequest) Reset() {
+	*x = OpenAccountRequest{}
+	mi := &file_innkeeper_shop_v1_shop_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OpenAccountRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OpenAccountRequest) ProtoMessage() {}
+
+func (x *OpenAccountRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_shop_v1_shop_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OpenAccountRequest.ProtoReflect.Descriptor instead.
+func (*OpenAccountRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_shop_v1_shop_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *OpenAccountRequest) GetToken() string {
+	if x != nil {
+		return x.Token
+	}
+	return ""
+}
+
+type OpenAccountResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Url           string                 `protobuf:"bytes,1,opt,name=url,proto3" json:"url,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *OpenAccountResponse) Reset() {
+	*x = OpenAccountResponse{}
+	mi := &file_innkeeper_shop_v1_shop_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OpenAccountResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OpenAccountResponse) ProtoMessage() {}
+
+func (x *OpenAccountResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_shop_v1_shop_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OpenAccountResponse.ProtoReflect.Descriptor instead.
+func (*OpenAccountResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_shop_v1_shop_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *OpenAccountResponse) GetUrl() string {
+	if x != nil {
+		return x.Url
+	}
+	return ""
+}
+
 // OrderedSite is the site that an order makes.
 type OrderedSite struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
@@ -1633,7 +1782,7 @@ type OrderedSite struct {
 
 func (x *OrderedSite) Reset() {
 	*x = OrderedSite{}
-	mi := &file_innkeeper_shop_v1_shop_proto_msgTypes[17]
+	mi := &file_innkeeper_shop_v1_shop_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1645,7 +1794,7 @@ func (x *OrderedSite) String() string {
 func (*OrderedSite) ProtoMessage() {}
 
 func (x *OrderedSite) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_shop_v1_shop_proto_msgTypes[17]
+	mi := &file_innkeeper_shop_v1_shop_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1658,7 +1807,7 @@ func (x *OrderedSite) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OrderedSite.ProtoReflect.Descriptor instead.
 func (*OrderedSite) Descriptor() ([]byte, []int) {
-	return file_innkeeper_shop_v1_shop_proto_rawDescGZIP(), []int{17}
+	return file_innkeeper_shop_v1_shop_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *OrderedSite) GetBegins() SiteBegins {
@@ -1721,7 +1870,7 @@ type DomainRecord struct {
 
 func (x *DomainRecord) Reset() {
 	*x = DomainRecord{}
-	mi := &file_innkeeper_shop_v1_shop_proto_msgTypes[18]
+	mi := &file_innkeeper_shop_v1_shop_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1733,7 +1882,7 @@ func (x *DomainRecord) String() string {
 func (*DomainRecord) ProtoMessage() {}
 
 func (x *DomainRecord) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_shop_v1_shop_proto_msgTypes[18]
+	mi := &file_innkeeper_shop_v1_shop_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1746,7 +1895,7 @@ func (x *DomainRecord) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DomainRecord.ProtoReflect.Descriptor instead.
 func (*DomainRecord) Descriptor() ([]byte, []int) {
-	return file_innkeeper_shop_v1_shop_proto_rawDescGZIP(), []int{18}
+	return file_innkeeper_shop_v1_shop_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *DomainRecord) GetName() string {
@@ -1869,7 +2018,7 @@ const file_innkeeper_shop_v1_shop_proto_rawDesc = "" +
 	"\x10ReadOrderRequest\x12\x14\n" +
 	"\x05token\x18\x01 \x01(\tR\x05token\"I\n" +
 	"\x11ReadOrderResponse\x124\n" +
-	"\x05order\x18\x01 \x01(\v2\x1e.innkeeper.shop.v1.PlacedOrderR\x05order\"\xdd\x04\n" +
+	"\x05order\x18\x01 \x01(\v2\x1e.innkeeper.shop.v1.PlacedOrderR\x05order\"\x98\x05\n" +
 	"\vPlacedOrder\x12\x16\n" +
 	"\x06number\x18\x01 \x01(\tR\x06number\x123\n" +
 	"\x05state\x18\x02 \x01(\x0e2\x1d.innkeeper.shop.v1.OrderStateR\x05state\x12\x12\n" +
@@ -1887,7 +2036,12 @@ const file_innkeeper_shop_v1_shop_proto_rawDesc = "" +
 	"\x0einvoice_number\x18\f \x01(\tR\rinvoiceNumber\x121\n" +
 	"\x06pay_by\x18\r \x01(\v2\x1a.google.protobuf.TimestampR\x05payBy\x121\n" +
 	"\x04code\x18\x0e \x01(\v2\x1d.innkeeper.billing.v1.PayCodeR\x04code\x122\n" +
-	"\x04site\x18\x0f \x01(\v2\x1e.innkeeper.shop.v1.OrderedSiteR\x04site\"\x9e\x02\n" +
+	"\x04site\x18\x0f \x01(\v2\x1e.innkeeper.shop.v1.OrderedSiteR\x04site\x129\n" +
+	"\aaccount\x18\x10 \x01(\x0e2\x1f.innkeeper.shop.v1.OrderAccountR\aaccount\"*\n" +
+	"\x12OpenAccountRequest\x12\x14\n" +
+	"\x05token\x18\x01 \x01(\tR\x05token\"'\n" +
+	"\x13OpenAccountResponse\x12\x10\n" +
+	"\x03url\x18\x01 \x01(\tR\x03url\"\x9e\x02\n" +
 	"\vOrderedSite\x125\n" +
 	"\x06begins\x18\x01 \x01(\x0e2\x1d.innkeeper.shop.v1.SiteBeginsR\x06begins\x12/\n" +
 	"\x04step\x18\x02 \x01(\x0e2\x1b.innkeeper.shop.v1.SiteStepR\x04step\x12\x18\n" +
@@ -1919,7 +2073,11 @@ const file_innkeeper_shop_v1_shop_proto_rawDesc = "" +
 	"\x14ORDER_STATE_ACCEPTED\x10\x04\x12\x16\n" +
 	"\x12ORDER_STATE_LAPSED\x10\x05\x12\x17\n" +
 	"\x13ORDER_STATE_DROPPED\x10\x06\x12\x13\n" +
-	"\x0fORDER_STATE_ODD\x10\a*\xa3\x01\n" +
+	"\x0fORDER_STATE_ODD\x10\a*a\n" +
+	"\fOrderAccount\x12\x1d\n" +
+	"\x19ORDER_ACCOUNT_UNSPECIFIED\x10\x00\x12\x19\n" +
+	"\x15ORDER_ACCOUNT_OFFERED\x10\x01\x12\x17\n" +
+	"\x13ORDER_ACCOUNT_THERE\x10\x02*\xa3\x01\n" +
 	"\bSiteStep\x12\x19\n" +
 	"\x15SITE_STEP_UNSPECIFIED\x10\x00\x12\x13\n" +
 	"\x0fSITE_STEP_MONEY\x10\x01\x12\x15\n" +
@@ -1927,14 +2085,15 @@ const file_innkeeper_shop_v1_shop_proto_rawDesc = "" +
 	"\x0eSITE_STEP_SITE\x10\x03\x12\x11\n" +
 	"\rSITE_STEP_APP\x10\x04\x12\x14\n" +
 	"\x10SITE_STEP_ANSWER\x10\x05\x12\x13\n" +
-	"\x0fSITE_STEP_READY\x10\x062\xdc\x04\n" +
+	"\x0fSITE_STEP_READY\x10\x062\xc0\x05\n" +
 	"\vShopService\x12k\n" +
 	"\rReadShopfront\x12'.innkeeper.shop.v1.ReadShopfrontRequest\x1a(.innkeeper.shop.v1.ReadShopfrontResponse\"\a\xc8\xf3\x18\x02\x90\x02\x01\x12h\n" +
 	"\fReadShopText\x12&.innkeeper.shop.v1.ReadShopTextRequest\x1a'.innkeeper.shop.v1.ReadShopTextResponse\"\a\xc8\xf3\x18\x02\x90\x02\x01\x12P\n" +
 	"\x05Quote\x12\x1f.innkeeper.shop.v1.QuoteRequest\x1a .innkeeper.shop.v1.QuoteResponse\"\x04\xc8\xf3\x18\x02\x12_\n" +
 	"\n" +
 	"PlaceOrder\x12$.innkeeper.shop.v1.PlaceOrderRequest\x1a%.innkeeper.shop.v1.PlaceOrderResponse\"\x04\xc8\xf3\x18\x02\x12b\n" +
-	"\vFinishOrder\x12%.innkeeper.shop.v1.FinishOrderRequest\x1a&.innkeeper.shop.v1.FinishOrderResponse\"\x04\xc8\xf3\x18\x02\x12_\n" +
+	"\vFinishOrder\x12%.innkeeper.shop.v1.FinishOrderRequest\x1a&.innkeeper.shop.v1.FinishOrderResponse\"\x04\xc8\xf3\x18\x02\x12b\n" +
+	"\vOpenAccount\x12%.innkeeper.shop.v1.OpenAccountRequest\x1a&.innkeeper.shop.v1.OpenAccountResponse\"\x04\xc8\xf3\x18\x02\x12_\n" +
 	"\tReadOrder\x12#.innkeeper.shop.v1.ReadOrderRequest\x1a$.innkeeper.shop.v1.ReadOrderResponse\"\a\xc8\xf3\x18\x02\x90\x02\x01B\xcb\x01\n" +
 	"\x15com.innkeeper.shop.v1B\tShopProtoP\x01ZAgithub.com/yacineoualid/innkeeper/gen/go/innkeeper/shop/v1;shopv1\xa2\x02\x03ISX\xaa\x02\x11Innkeeper.Shop.V1\xca\x02\x11Innkeeper\\Shop\\V1\xe2\x02\x1dInnkeeper\\Shop\\V1\\GPBMetadata\xea\x02\x13Innkeeper::Shop::V1b\x06proto3"
 
@@ -1950,102 +2109,108 @@ func file_innkeeper_shop_v1_shop_proto_rawDescGZIP() []byte {
 	return file_innkeeper_shop_v1_shop_proto_rawDescData
 }
 
-var file_innkeeper_shop_v1_shop_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
-var file_innkeeper_shop_v1_shop_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
+var file_innkeeper_shop_v1_shop_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
+var file_innkeeper_shop_v1_shop_proto_msgTypes = make([]protoimpl.MessageInfo, 21)
 var file_innkeeper_shop_v1_shop_proto_goTypes = []any{
 	(SiteBegins)(0),               // 0: innkeeper.shop.v1.SiteBegins
 	(ConsentKind)(0),              // 1: innkeeper.shop.v1.ConsentKind
 	(OrderState)(0),               // 2: innkeeper.shop.v1.OrderState
-	(SiteStep)(0),                 // 3: innkeeper.shop.v1.SiteStep
-	(*ReadShopfrontRequest)(nil),  // 4: innkeeper.shop.v1.ReadShopfrontRequest
-	(*ReadShopfrontResponse)(nil), // 5: innkeeper.shop.v1.ReadShopfrontResponse
-	(*Goods)(nil),                 // 6: innkeeper.shop.v1.Goods
-	(*Offer)(nil),                 // 7: innkeeper.shop.v1.Offer
-	(*ShopText)(nil),              // 8: innkeeper.shop.v1.ShopText
-	(*ReadShopTextRequest)(nil),   // 9: innkeeper.shop.v1.ReadShopTextRequest
-	(*ReadShopTextResponse)(nil),  // 10: innkeeper.shop.v1.ReadShopTextResponse
-	(*QuoteRequest)(nil),          // 11: innkeeper.shop.v1.QuoteRequest
-	(*Consent)(nil),               // 12: innkeeper.shop.v1.Consent
-	(*QuoteResponse)(nil),         // 13: innkeeper.shop.v1.QuoteResponse
-	(*PlaceOrderRequest)(nil),     // 14: innkeeper.shop.v1.PlaceOrderRequest
-	(*PlaceOrderResponse)(nil),    // 15: innkeeper.shop.v1.PlaceOrderResponse
-	(*FinishOrderRequest)(nil),    // 16: innkeeper.shop.v1.FinishOrderRequest
-	(*FinishOrderResponse)(nil),   // 17: innkeeper.shop.v1.FinishOrderResponse
-	(*ReadOrderRequest)(nil),      // 18: innkeeper.shop.v1.ReadOrderRequest
-	(*ReadOrderResponse)(nil),     // 19: innkeeper.shop.v1.ReadOrderResponse
-	(*PlacedOrder)(nil),           // 20: innkeeper.shop.v1.PlacedOrder
-	(*OrderedSite)(nil),           // 21: innkeeper.shop.v1.OrderedSite
-	(*DomainRecord)(nil),          // 22: innkeeper.shop.v1.DomainRecord
-	(v1.ProductKind)(0),           // 23: innkeeper.sales.v1.ProductKind
-	(*v11.Limit)(nil),             // 24: innkeeper.plan.v1.Limit
-	(v1.Period)(0),                // 25: innkeeper.sales.v1.Period
-	(*v1.Money)(nil),              // 26: innkeeper.sales.v1.Money
-	(v1.TermsRole)(0),             // 27: innkeeper.sales.v1.TermsRole
-	(*timestamppb.Timestamp)(nil), // 28: google.protobuf.Timestamp
-	(*v1.Buyer)(nil),              // 29: innkeeper.sales.v1.Buyer
-	(*v12.InvoiceLine)(nil),       // 30: innkeeper.billing.v1.InvoiceLine
-	(*v12.InvoiceTax)(nil),        // 31: innkeeper.billing.v1.InvoiceTax
-	(v1.NumberState)(0),           // 32: innkeeper.sales.v1.NumberState
-	(*v12.Checkout)(nil),          // 33: innkeeper.billing.v1.Checkout
-	(*v1.BankAccount)(nil),        // 34: innkeeper.sales.v1.BankAccount
-	(*v12.PayCode)(nil),           // 35: innkeeper.billing.v1.PayCode
+	(OrderAccount)(0),             // 3: innkeeper.shop.v1.OrderAccount
+	(SiteStep)(0),                 // 4: innkeeper.shop.v1.SiteStep
+	(*ReadShopfrontRequest)(nil),  // 5: innkeeper.shop.v1.ReadShopfrontRequest
+	(*ReadShopfrontResponse)(nil), // 6: innkeeper.shop.v1.ReadShopfrontResponse
+	(*Goods)(nil),                 // 7: innkeeper.shop.v1.Goods
+	(*Offer)(nil),                 // 8: innkeeper.shop.v1.Offer
+	(*ShopText)(nil),              // 9: innkeeper.shop.v1.ShopText
+	(*ReadShopTextRequest)(nil),   // 10: innkeeper.shop.v1.ReadShopTextRequest
+	(*ReadShopTextResponse)(nil),  // 11: innkeeper.shop.v1.ReadShopTextResponse
+	(*QuoteRequest)(nil),          // 12: innkeeper.shop.v1.QuoteRequest
+	(*Consent)(nil),               // 13: innkeeper.shop.v1.Consent
+	(*QuoteResponse)(nil),         // 14: innkeeper.shop.v1.QuoteResponse
+	(*PlaceOrderRequest)(nil),     // 15: innkeeper.shop.v1.PlaceOrderRequest
+	(*PlaceOrderResponse)(nil),    // 16: innkeeper.shop.v1.PlaceOrderResponse
+	(*FinishOrderRequest)(nil),    // 17: innkeeper.shop.v1.FinishOrderRequest
+	(*FinishOrderResponse)(nil),   // 18: innkeeper.shop.v1.FinishOrderResponse
+	(*ReadOrderRequest)(nil),      // 19: innkeeper.shop.v1.ReadOrderRequest
+	(*ReadOrderResponse)(nil),     // 20: innkeeper.shop.v1.ReadOrderResponse
+	(*PlacedOrder)(nil),           // 21: innkeeper.shop.v1.PlacedOrder
+	(*OpenAccountRequest)(nil),    // 22: innkeeper.shop.v1.OpenAccountRequest
+	(*OpenAccountResponse)(nil),   // 23: innkeeper.shop.v1.OpenAccountResponse
+	(*OrderedSite)(nil),           // 24: innkeeper.shop.v1.OrderedSite
+	(*DomainRecord)(nil),          // 25: innkeeper.shop.v1.DomainRecord
+	(v1.ProductKind)(0),           // 26: innkeeper.sales.v1.ProductKind
+	(*v11.Limit)(nil),             // 27: innkeeper.plan.v1.Limit
+	(v1.Period)(0),                // 28: innkeeper.sales.v1.Period
+	(*v1.Money)(nil),              // 29: innkeeper.sales.v1.Money
+	(v1.TermsRole)(0),             // 30: innkeeper.sales.v1.TermsRole
+	(*timestamppb.Timestamp)(nil), // 31: google.protobuf.Timestamp
+	(*v1.Buyer)(nil),              // 32: innkeeper.sales.v1.Buyer
+	(*v12.InvoiceLine)(nil),       // 33: innkeeper.billing.v1.InvoiceLine
+	(*v12.InvoiceTax)(nil),        // 34: innkeeper.billing.v1.InvoiceTax
+	(v1.NumberState)(0),           // 35: innkeeper.sales.v1.NumberState
+	(*v12.Checkout)(nil),          // 36: innkeeper.billing.v1.Checkout
+	(*v1.BankAccount)(nil),        // 37: innkeeper.sales.v1.BankAccount
+	(*v12.PayCode)(nil),           // 38: innkeeper.billing.v1.PayCode
 }
 var file_innkeeper_shop_v1_shop_proto_depIdxs = []int32{
-	6,  // 0: innkeeper.shop.v1.ReadShopfrontResponse.goods:type_name -> innkeeper.shop.v1.Goods
-	8,  // 1: innkeeper.shop.v1.ReadShopfrontResponse.texts:type_name -> innkeeper.shop.v1.ShopText
-	23, // 2: innkeeper.shop.v1.Goods.kind:type_name -> innkeeper.sales.v1.ProductKind
-	24, // 3: innkeeper.shop.v1.Goods.limits:type_name -> innkeeper.plan.v1.Limit
-	7,  // 4: innkeeper.shop.v1.Goods.offers:type_name -> innkeeper.shop.v1.Offer
-	25, // 5: innkeeper.shop.v1.Offer.period:type_name -> innkeeper.sales.v1.Period
-	26, // 6: innkeeper.shop.v1.Offer.each:type_name -> innkeeper.sales.v1.Money
-	26, // 7: innkeeper.shop.v1.Offer.by_the_month:type_name -> innkeeper.sales.v1.Money
-	26, // 8: innkeeper.shop.v1.Offer.fee:type_name -> innkeeper.sales.v1.Money
-	27, // 9: innkeeper.shop.v1.ShopText.role:type_name -> innkeeper.sales.v1.TermsRole
-	28, // 10: innkeeper.shop.v1.ReadShopTextResponse.holds_from:type_name -> google.protobuf.Timestamp
-	29, // 11: innkeeper.shop.v1.QuoteRequest.buyer:type_name -> innkeeper.sales.v1.Buyer
+	7,  // 0: innkeeper.shop.v1.ReadShopfrontResponse.goods:type_name -> innkeeper.shop.v1.Goods
+	9,  // 1: innkeeper.shop.v1.ReadShopfrontResponse.texts:type_name -> innkeeper.shop.v1.ShopText
+	26, // 2: innkeeper.shop.v1.Goods.kind:type_name -> innkeeper.sales.v1.ProductKind
+	27, // 3: innkeeper.shop.v1.Goods.limits:type_name -> innkeeper.plan.v1.Limit
+	8,  // 4: innkeeper.shop.v1.Goods.offers:type_name -> innkeeper.shop.v1.Offer
+	28, // 5: innkeeper.shop.v1.Offer.period:type_name -> innkeeper.sales.v1.Period
+	29, // 6: innkeeper.shop.v1.Offer.each:type_name -> innkeeper.sales.v1.Money
+	29, // 7: innkeeper.shop.v1.Offer.by_the_month:type_name -> innkeeper.sales.v1.Money
+	29, // 8: innkeeper.shop.v1.Offer.fee:type_name -> innkeeper.sales.v1.Money
+	30, // 9: innkeeper.shop.v1.ShopText.role:type_name -> innkeeper.sales.v1.TermsRole
+	31, // 10: innkeeper.shop.v1.ReadShopTextResponse.holds_from:type_name -> google.protobuf.Timestamp
+	32, // 11: innkeeper.shop.v1.QuoteRequest.buyer:type_name -> innkeeper.sales.v1.Buyer
 	1,  // 12: innkeeper.shop.v1.Consent.kind:type_name -> innkeeper.shop.v1.ConsentKind
-	12, // 13: innkeeper.shop.v1.QuoteResponse.consents:type_name -> innkeeper.shop.v1.Consent
-	30, // 14: innkeeper.shop.v1.QuoteResponse.lines:type_name -> innkeeper.billing.v1.InvoiceLine
-	31, // 15: innkeeper.shop.v1.QuoteResponse.taxes:type_name -> innkeeper.billing.v1.InvoiceTax
-	26, // 16: innkeeper.shop.v1.QuoteResponse.net:type_name -> innkeeper.sales.v1.Money
-	26, // 17: innkeeper.shop.v1.QuoteResponse.tax:type_name -> innkeeper.sales.v1.Money
-	26, // 18: innkeeper.shop.v1.QuoteResponse.gross:type_name -> innkeeper.sales.v1.Money
-	32, // 19: innkeeper.shop.v1.QuoteResponse.number_state:type_name -> innkeeper.sales.v1.NumberState
-	33, // 20: innkeeper.shop.v1.QuoteResponse.checkout:type_name -> innkeeper.billing.v1.Checkout
-	8,  // 21: innkeeper.shop.v1.QuoteResponse.texts:type_name -> innkeeper.shop.v1.ShopText
-	11, // 22: innkeeper.shop.v1.PlaceOrderRequest.what:type_name -> innkeeper.shop.v1.QuoteRequest
-	26, // 23: innkeeper.shop.v1.PlaceOrderRequest.gross:type_name -> innkeeper.sales.v1.Money
-	12, // 24: innkeeper.shop.v1.PlaceOrderRequest.consents:type_name -> innkeeper.shop.v1.Consent
+	13, // 13: innkeeper.shop.v1.QuoteResponse.consents:type_name -> innkeeper.shop.v1.Consent
+	33, // 14: innkeeper.shop.v1.QuoteResponse.lines:type_name -> innkeeper.billing.v1.InvoiceLine
+	34, // 15: innkeeper.shop.v1.QuoteResponse.taxes:type_name -> innkeeper.billing.v1.InvoiceTax
+	29, // 16: innkeeper.shop.v1.QuoteResponse.net:type_name -> innkeeper.sales.v1.Money
+	29, // 17: innkeeper.shop.v1.QuoteResponse.tax:type_name -> innkeeper.sales.v1.Money
+	29, // 18: innkeeper.shop.v1.QuoteResponse.gross:type_name -> innkeeper.sales.v1.Money
+	35, // 19: innkeeper.shop.v1.QuoteResponse.number_state:type_name -> innkeeper.sales.v1.NumberState
+	36, // 20: innkeeper.shop.v1.QuoteResponse.checkout:type_name -> innkeeper.billing.v1.Checkout
+	9,  // 21: innkeeper.shop.v1.QuoteResponse.texts:type_name -> innkeeper.shop.v1.ShopText
+	12, // 22: innkeeper.shop.v1.PlaceOrderRequest.what:type_name -> innkeeper.shop.v1.QuoteRequest
+	29, // 23: innkeeper.shop.v1.PlaceOrderRequest.gross:type_name -> innkeeper.sales.v1.Money
+	13, // 24: innkeeper.shop.v1.PlaceOrderRequest.consents:type_name -> innkeeper.shop.v1.Consent
 	0,  // 25: innkeeper.shop.v1.PlaceOrderRequest.begins:type_name -> innkeeper.shop.v1.SiteBegins
-	20, // 26: innkeeper.shop.v1.FinishOrderResponse.order:type_name -> innkeeper.shop.v1.PlacedOrder
-	20, // 27: innkeeper.shop.v1.ReadOrderResponse.order:type_name -> innkeeper.shop.v1.PlacedOrder
+	21, // 26: innkeeper.shop.v1.FinishOrderResponse.order:type_name -> innkeeper.shop.v1.PlacedOrder
+	21, // 27: innkeeper.shop.v1.ReadOrderResponse.order:type_name -> innkeeper.shop.v1.PlacedOrder
 	2,  // 28: innkeeper.shop.v1.PlacedOrder.state:type_name -> innkeeper.shop.v1.OrderState
-	26, // 29: innkeeper.shop.v1.PlacedOrder.gross:type_name -> innkeeper.sales.v1.Money
-	28, // 30: innkeeper.shop.v1.PlacedOrder.created_at:type_name -> google.protobuf.Timestamp
-	34, // 31: innkeeper.shop.v1.PlacedOrder.bank:type_name -> innkeeper.sales.v1.BankAccount
-	28, // 32: innkeeper.shop.v1.PlacedOrder.pay_by:type_name -> google.protobuf.Timestamp
-	35, // 33: innkeeper.shop.v1.PlacedOrder.code:type_name -> innkeeper.billing.v1.PayCode
-	21, // 34: innkeeper.shop.v1.PlacedOrder.site:type_name -> innkeeper.shop.v1.OrderedSite
-	0,  // 35: innkeeper.shop.v1.OrderedSite.begins:type_name -> innkeeper.shop.v1.SiteBegins
-	3,  // 36: innkeeper.shop.v1.OrderedSite.step:type_name -> innkeeper.shop.v1.SiteStep
-	22, // 37: innkeeper.shop.v1.OrderedSite.records:type_name -> innkeeper.shop.v1.DomainRecord
-	4,  // 38: innkeeper.shop.v1.ShopService.ReadShopfront:input_type -> innkeeper.shop.v1.ReadShopfrontRequest
-	9,  // 39: innkeeper.shop.v1.ShopService.ReadShopText:input_type -> innkeeper.shop.v1.ReadShopTextRequest
-	11, // 40: innkeeper.shop.v1.ShopService.Quote:input_type -> innkeeper.shop.v1.QuoteRequest
-	14, // 41: innkeeper.shop.v1.ShopService.PlaceOrder:input_type -> innkeeper.shop.v1.PlaceOrderRequest
-	16, // 42: innkeeper.shop.v1.ShopService.FinishOrder:input_type -> innkeeper.shop.v1.FinishOrderRequest
-	18, // 43: innkeeper.shop.v1.ShopService.ReadOrder:input_type -> innkeeper.shop.v1.ReadOrderRequest
-	5,  // 44: innkeeper.shop.v1.ShopService.ReadShopfront:output_type -> innkeeper.shop.v1.ReadShopfrontResponse
-	10, // 45: innkeeper.shop.v1.ShopService.ReadShopText:output_type -> innkeeper.shop.v1.ReadShopTextResponse
-	13, // 46: innkeeper.shop.v1.ShopService.Quote:output_type -> innkeeper.shop.v1.QuoteResponse
-	15, // 47: innkeeper.shop.v1.ShopService.PlaceOrder:output_type -> innkeeper.shop.v1.PlaceOrderResponse
-	17, // 48: innkeeper.shop.v1.ShopService.FinishOrder:output_type -> innkeeper.shop.v1.FinishOrderResponse
-	19, // 49: innkeeper.shop.v1.ShopService.ReadOrder:output_type -> innkeeper.shop.v1.ReadOrderResponse
-	44, // [44:50] is the sub-list for method output_type
-	38, // [38:44] is the sub-list for method input_type
-	38, // [38:38] is the sub-list for extension type_name
-	38, // [38:38] is the sub-list for extension extendee
-	0,  // [0:38] is the sub-list for field type_name
+	29, // 29: innkeeper.shop.v1.PlacedOrder.gross:type_name -> innkeeper.sales.v1.Money
+	31, // 30: innkeeper.shop.v1.PlacedOrder.created_at:type_name -> google.protobuf.Timestamp
+	37, // 31: innkeeper.shop.v1.PlacedOrder.bank:type_name -> innkeeper.sales.v1.BankAccount
+	31, // 32: innkeeper.shop.v1.PlacedOrder.pay_by:type_name -> google.protobuf.Timestamp
+	38, // 33: innkeeper.shop.v1.PlacedOrder.code:type_name -> innkeeper.billing.v1.PayCode
+	24, // 34: innkeeper.shop.v1.PlacedOrder.site:type_name -> innkeeper.shop.v1.OrderedSite
+	3,  // 35: innkeeper.shop.v1.PlacedOrder.account:type_name -> innkeeper.shop.v1.OrderAccount
+	0,  // 36: innkeeper.shop.v1.OrderedSite.begins:type_name -> innkeeper.shop.v1.SiteBegins
+	4,  // 37: innkeeper.shop.v1.OrderedSite.step:type_name -> innkeeper.shop.v1.SiteStep
+	25, // 38: innkeeper.shop.v1.OrderedSite.records:type_name -> innkeeper.shop.v1.DomainRecord
+	5,  // 39: innkeeper.shop.v1.ShopService.ReadShopfront:input_type -> innkeeper.shop.v1.ReadShopfrontRequest
+	10, // 40: innkeeper.shop.v1.ShopService.ReadShopText:input_type -> innkeeper.shop.v1.ReadShopTextRequest
+	12, // 41: innkeeper.shop.v1.ShopService.Quote:input_type -> innkeeper.shop.v1.QuoteRequest
+	15, // 42: innkeeper.shop.v1.ShopService.PlaceOrder:input_type -> innkeeper.shop.v1.PlaceOrderRequest
+	17, // 43: innkeeper.shop.v1.ShopService.FinishOrder:input_type -> innkeeper.shop.v1.FinishOrderRequest
+	22, // 44: innkeeper.shop.v1.ShopService.OpenAccount:input_type -> innkeeper.shop.v1.OpenAccountRequest
+	19, // 45: innkeeper.shop.v1.ShopService.ReadOrder:input_type -> innkeeper.shop.v1.ReadOrderRequest
+	6,  // 46: innkeeper.shop.v1.ShopService.ReadShopfront:output_type -> innkeeper.shop.v1.ReadShopfrontResponse
+	11, // 47: innkeeper.shop.v1.ShopService.ReadShopText:output_type -> innkeeper.shop.v1.ReadShopTextResponse
+	14, // 48: innkeeper.shop.v1.ShopService.Quote:output_type -> innkeeper.shop.v1.QuoteResponse
+	16, // 49: innkeeper.shop.v1.ShopService.PlaceOrder:output_type -> innkeeper.shop.v1.PlaceOrderResponse
+	18, // 50: innkeeper.shop.v1.ShopService.FinishOrder:output_type -> innkeeper.shop.v1.FinishOrderResponse
+	23, // 51: innkeeper.shop.v1.ShopService.OpenAccount:output_type -> innkeeper.shop.v1.OpenAccountResponse
+	20, // 52: innkeeper.shop.v1.ShopService.ReadOrder:output_type -> innkeeper.shop.v1.ReadOrderResponse
+	46, // [46:53] is the sub-list for method output_type
+	39, // [39:46] is the sub-list for method input_type
+	39, // [39:39] is the sub-list for extension type_name
+	39, // [39:39] is the sub-list for extension extendee
+	0,  // [0:39] is the sub-list for field type_name
 }
 
 func init() { file_innkeeper_shop_v1_shop_proto_init() }
@@ -2058,8 +2223,8 @@ func file_innkeeper_shop_v1_shop_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_innkeeper_shop_v1_shop_proto_rawDesc), len(file_innkeeper_shop_v1_shop_proto_rawDesc)),
-			NumEnums:      4,
-			NumMessages:   19,
+			NumEnums:      5,
+			NumMessages:   21,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

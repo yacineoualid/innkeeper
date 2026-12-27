@@ -38,7 +38,7 @@ func (s *Service) Ordered(ctx context.Context, tx pgx.Tx, q *db.Queries, id uuid
 	}
 	_, hash := identity.NewToken() // the link is made when the email is sent
 	row, err := q.InsertPersonInvitation(ctx, db.InsertPersonInvitationParams{
-		OrganizationID: id, Email: email, Role: auth.CustomerOwner, TokenHash: hash, Now: now, ExpiresAt: now.Add(identity.InvitationTTL),
+		OrganizationID: id, Email: email, Role: auth.CustomerOwner, TokenHash: hash, Proves: true, Now: now, ExpiresAt: now.Add(identity.InvitationTTL),
 	})
 	if err != nil {
 		return org, err
@@ -49,6 +49,66 @@ func (s *Service) Ordered(ctx context.Context, tx pgx.Tx, q *db.Queries, id uuid
 		return org, err
 	}
 	return org, s.cfg.Events.Publish(ctx, tx, jobs.Event{Type: eventInvitation, Subject: row.ID.String()})
+}
+
+// OrderedAccount is how it is with the account of whoever ordered.
+type OrderedAccount int
+
+// NoAccount says that there is none, and that the page of the order can make none. AccountOffered
+// says that it can, and AccountThere that somebody has made it.
+const (
+	NoAccount OrderedAccount = iota
+	AccountOffered
+	AccountThere
+)
+
+// AccountOf says how it is with the account of whoever ordered.
+func (s *Service) AccountOf(ctx context.Context, q *db.Queries, customer uuid.UUID) (OrderedAccount, error) {
+	inv, err := q.OwnerOfOrder(ctx, db.OwnerOfOrderParams{CustomerID: customer, Now: s.cfg.Now()})
+	switch {
+	case store.IsNotFound(err):
+		return NoAccount, nil
+	case err != nil:
+		return NoAccount, err
+	case inv.AcceptedAt != nil:
+		return AccountThere, nil
+	case inv.Holds:
+		return AccountOffered, nil
+	}
+	return NoAccount, nil
+}
+
+// Paid has whoever ordered with a transfer come in with the link that they got with the order,
+// now that the money is here. If it was too old already, they get another one.
+func (s *Service) Paid(ctx context.Context, tx pgx.Tx, q *db.Queries, customer uuid.UUID) error {
+	now := s.cfg.Now()
+	inv, err := q.RenewOwnerInvitation(ctx, db.RenewOwnerInvitationParams{CustomerID: customer, Now: now, ExpiresAt: now.Add(identity.InvitationTTL)})
+	if store.IsNotFound(err) {
+		return nil // they are in, or the staff took it back
+	}
+	if err != nil || !inv.WasOver {
+		return err
+	}
+	return s.cfg.Events.Publish(ctx, tx, jobs.Event{Type: eventInvitation, Subject: inv.ID.String()})
+}
+
+// PageLink returns a link with which whoever ordered makes their account now, on the page of the
+// order (ADR-0051, decision 19). It says nothing about whose the address is. The link in the
+// email stays as it is. Empty if there is nothing to accept.
+func (s *Service) PageLink(ctx context.Context, q *db.Queries, customer uuid.UUID) (string, error) {
+	now := s.cfg.Now()
+	inv, err := q.OwnerOfOrder(ctx, db.OwnerOfOrderParams{CustomerID: customer, Now: now})
+	if store.IsNotFound(err) {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	token, hash := identity.NewToken()
+	if n, err := q.SetPageToken(ctx, db.SetPageTokenParams{ID: inv.ID, TokenHash: hash, Now: now}); err != nil || n == 0 {
+		return "", err
+	}
+	return s.cfg.InvitationURL(token), nil
 }
 
 // insertOrdered finds a name that no other customer has: there is more than one Anna Müller.

@@ -9,7 +9,7 @@ Plan §7.1 makes passkeys the main way to sign in, for admins, staff and custome
 
 ## Decision
 
-1. **One user table** for every person. Email addresses are unique, ignoring case. Each user has a random 32-byte WebAuthn user handle, never the database ID, so passkeys reveal nothing about the database.
+1. **One user table** for every person. Email addresses are unique, ignoring case (since [ADR-0051](0051-the-shop.md), decision 20: among those that somebody has shown to be theirs). Each user has a random 32-byte WebAuthn user handle, never the database ID, so passkeys reveal nothing about the database.
 2. **Passkeys with [go-webauthn](https://github.com/go-webauthn/webauthn)**:
    - the relying party ID is the host name of the panel's public URL (`--public-url`); the allowed origins are that URL plus any configured extra origins (used for local development);
    - discoverable credentials and user verification are required, so sign-in needs no user name and works with passkey autofill;

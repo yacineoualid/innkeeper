@@ -88,7 +88,7 @@ func (q *Queries) DeleteUnusedRecoveryTokens(ctx context.Context, userID uuid.UU
 }
 
 const getRecoveryRequest = `-- name: GetRecoveryRequest :one
-SELECT r.user_id, r.created_at, u.email, a.name AS asked_by_name
+SELECT r.user_id, r.created_at, u.email, u.email_confirmed_at, a.name AS asked_by_name
 FROM recovery_requests r
 JOIN users u ON u.id = r.user_id AND u.disabled_at IS NULL
 LEFT JOIN users a ON a.id = r.asked_by
@@ -96,10 +96,11 @@ WHERE r.id = $1
 `
 
 type GetRecoveryRequestRow struct {
-	UserID      uuid.UUID
-	CreatedAt   time.Time
-	Email       string
-	AskedByName *string
+	UserID           uuid.UUID
+	CreatedAt        time.Time
+	Email            string
+	EmailConfirmedAt *time.Time
+	AskedByName      *string
 }
 
 func (q *Queries) GetRecoveryRequest(ctx context.Context, id uuid.UUID) (GetRecoveryRequestRow, error) {
@@ -109,6 +110,7 @@ func (q *Queries) GetRecoveryRequest(ctx context.Context, id uuid.UUID) (GetReco
 		&i.UserID,
 		&i.CreatedAt,
 		&i.Email,
+		&i.EmailConfirmedAt,
 		&i.AskedByName,
 	)
 	return i, err

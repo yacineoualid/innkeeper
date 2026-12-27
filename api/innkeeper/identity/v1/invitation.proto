@@ -57,6 +57,22 @@ message GetInvitationResponse {
   InvitationKind kind = 7;
   // The project, if it is to one only.
   string project_name = 8;
+  // Set if the person invited themselves, with an order in the host's shop.
+  InvitedByOrder order = 9;
+  // Whoever has the link accepted already, on the page of their order. All that is left is to
+  // show that the address is theirs, with AccountService.ConfirmAddress.
+  bool confirms = 10;
+}
+
+// InvitedByOrder is an order in the host's shop.
+message InvitedByOrder {
+  string number = 1;
+  // "en" or "de".
+  string language = 2;
+  // Who sells.
+  string host = 3;
+  // As they wrote it; empty for a firm.
+  string name = 4;
 }
 
 // InvitationKind is what an invitation is to.

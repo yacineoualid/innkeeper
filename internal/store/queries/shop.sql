@@ -153,3 +153,24 @@ RETURNING *;
 -- name: BillOfOrder :one
 -- Whether a bill is the first one of somebody who ordered in the shop.
 SELECT EXISTS (SELECT 1 FROM orders WHERE invoice_id = @invoice_id AND state = 'accepted');
+
+-- name: CorrectAddress :many
+-- Has the bills of those who ordered with a mistyped address go to the right one, and returns
+-- their orders.
+WITH wrong AS (
+    UPDATE buyers b SET email = @email, updated_at = @now::timestamptz
+    WHERE lower(b.email) = lower(@before)
+        AND EXISTS (SELECT 1 FROM memberships m WHERE m.organization_id = b.customer_id AND m.user_id = @user_id AND m.role = 'owner')
+        AND EXISTS (SELECT 1 FROM orders o WHERE o.customer_id = b.customer_id)
+    RETURNING b.customer_id
+)
+SELECT o.id, o.number, o.customer_id, o.invoice_id, c.name AS customer FROM wrong w
+JOIN orders o ON o.customer_id = w.customer_id AND o.state IN ('waiting', 'accepted')
+JOIN organizations c ON c.id = w.customer_id ORDER BY o.created_at, o.id;
+
+-- name: ConfirmOrderAgain :exec
+UPDATE orders SET confirmed_at = NULL WHERE id = @id;
+
+-- name: EmailOfOrder :one
+-- Where to write about an order: what the customer has now, or what whoever ordered entered.
+SELECT coalesce(nullif(b.email, ''), o.buyer->>'email', '')::text FROM orders o LEFT JOIN buyers b ON b.customer_id = o.customer_id WHERE o.id = @id;

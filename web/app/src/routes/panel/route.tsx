@@ -2,6 +2,7 @@
 
 import { createFileRoute, Outlet } from "@tanstack/react-router";
 import { AreaShell } from "../../components/AreaShell.tsx";
+import { AddressNotice } from "../../components/account/Address.tsx";
 import { LookBar } from "../../components/customers/LookBar.tsx";
 import { SignedIn } from "../../components/SignedIn.tsx";
 import { StepUpProvider } from "../../components/StepUp.tsx";
@@ -37,6 +38,11 @@ function PanelLayout() {
             }
             brief={!isStaff(me)}
           >
+            {!me.emailConfirmed && !me.look && (
+              <div className="mb-6">
+                <AddressNotice email={me.user.email} />
+              </div>
+            )}
             <Outlet />
           </AreaShell>
         </StepUpProvider>

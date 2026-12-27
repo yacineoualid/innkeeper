@@ -4,11 +4,12 @@ import { createClient } from "@connectrpc/connect";
 import { useQuery, useTransport } from "@connectrpc/connect-query";
 import { type GetInvitationResponse, InvitationKind, InvitationService } from "@innkeeper/api";
 import { Field, Notice, PrimaryButton } from "@innkeeper/ui";
-import { useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
+import { type AccountWords, accountLanguage, accountWords } from "../lib/accountWords.ts";
 import { errorMessage } from "../lib/errors.ts";
 import { useCurrentUser } from "../lib/session.ts";
 import { createPasskey, passkeysSupported } from "../lib/webauthn.ts";
+import { ConfirmAddress } from "./ConfirmAddress.tsx";
 import { SignInForm } from "./SignInForm.tsx";
 
 /**
@@ -29,23 +30,64 @@ export function InviteAccept({ token, onJoined }: { token: string; onJoined: () 
   if (invitation.error) {
     return (
       <Notice tone="danger">
-        {errorMessage(invitation.error)} Ask the person who invited you for a new invitation.
+        {errorMessage(invitation.error)} Ask whoever invited you for a new one. If you ordered
+        something, write to your host.
       </Notice>
     );
   }
   const inv = invitation.data;
+  const language = accountLanguage(inv.order?.language);
+  if (inv.confirms) return <ConfirmAddress token={token} email={inv.email} language={language} />;
   return (
     <div className="flex flex-col gap-5">
-      <p>
-        {inv.inviterName || "Someone"} invited <strong>{inv.email}</strong> to{" "}
-        <InvitedTo invitation={inv} /> as <strong>{inv.roleName}</strong>.
-      </p>
-      {inv.accountExists ? (
-        <ExistingAccount token={token} invitation={inv} onJoined={onJoined} />
+      {inv.order ? (
+        <p>{accountWords[language].forOrder(inv.email, inv.order.number)}</p>
       ) : (
-        <NewAccount token={token} onJoined={onJoined} />
+        <p>
+          {inv.inviterName || "Someone"} invited <strong>{inv.email}</strong> to{" "}
+          <InvitedTo invitation={inv} /> as <strong>{inv.roleName}</strong>.
+        </p>
       )}
+      <WithAccount token={token} invitation={inv} onJoined={onJoined} />
     </div>
+  );
+}
+
+interface Invited {
+  token: string;
+  invitation: GetInvitationResponse;
+  onJoined: () => void;
+}
+
+/**
+ * Asks who is signed in, and goes on with the account that they have or a new one. What is below
+ * must not ask again: as long as nobody is signed in, that would begin all of this anew.
+ */
+function WithAccount({ token, invitation: inv, onJoined }: Invited) {
+  const me = useCurrentUser();
+  if (me.isPending) return <p className="text-fg-muted">Checking your session…</p>;
+  const signedInAs = me.data?.user?.email;
+  // Whoever is signed in with the address goes on with that account, even if nobody has shown yet
+  // that the address is theirs.
+  const matches = signedInAs?.toLowerCase() === inv.email.toLowerCase();
+  if (inv.accountExists || matches) {
+    return (
+      <ExistingAccount
+        token={token}
+        invitation={inv}
+        signedInAs={signedInAs}
+        matches={matches}
+        onJoined={onJoined}
+      />
+    );
+  }
+  return (
+    <NewAccount
+      token={token}
+      ordered={inv.order && accountWords[accountLanguage(inv.order.language)]}
+      called={inv.order?.name}
+      onJoined={onJoined}
+    />
   );
 }
 
@@ -69,9 +111,21 @@ function InvitedTo({ invitation: inv }: { invitation: GetInvitationResponse }) {
   }
 }
 
-function NewAccount({ token, onJoined }: { token: string; onJoined: () => void }) {
+function NewAccount({
+  token,
+  ordered: w,
+  called = "",
+  onJoined,
+}: {
+  token: string;
+  /** The words for whoever ordered in the shop. */
+  ordered?: AccountWords;
+  /** The name that they entered there. */
+  called?: string;
+  onJoined: () => void;
+}) {
   const transport = useTransport();
-  const [name, setName] = useState("");
+  const [name, setName] = useState(called);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const supported = passkeysSupported();
@@ -97,12 +151,12 @@ function NewAccount({ token, onJoined }: { token: string; onJoined: () => void }
     <form onSubmit={join} className="flex flex-col gap-4">
       {!supported && (
         <Notice tone="warning">
-          This browser cannot create passkeys here. Use a current browser, and open the link at the
-          panel's own address over HTTPS.
+          {w?.unsupported ??
+            "This browser cannot create passkeys here. Use a current browser, and open the link at the panel's own address over HTTPS."}
         </Notice>
       )}
       <Field
-        label="Your name"
+        label={w?.name ?? "Your name"}
         autoComplete="name"
         required
         maxLength={100}
@@ -111,11 +165,11 @@ function NewAccount({ token, onJoined }: { token: string; onJoined: () => void }
       />
       {error && <Notice tone="danger">{error}</Notice>}
       <PrimaryButton busy={busy} disabled={!supported}>
-        Create passkey and join
+        {w?.create ?? "Create passkey and join"}
       </PrimaryButton>
-      <p className="text-xs text-fg-muted">
-        Your browser or phone will ask you to create a passkey. You will use it to sign in; there is
-        no password.
+      <p className={w ? "text-sm text-fg-muted" : "text-xs text-fg-muted"}>
+        {w?.passkey ??
+          "Your browser or phone will ask you to create a passkey. You will use it to sign in; there is no password."}
       </p>
     </form>
   );
@@ -124,19 +178,14 @@ function NewAccount({ token, onJoined }: { token: string; onJoined: () => void }
 function ExistingAccount({
   token,
   invitation,
+  signedInAs,
+  matches,
   onJoined,
-}: {
-  token: string;
-  invitation: GetInvitationResponse;
-  onJoined: () => void;
-}) {
+}: Invited & { signedInAs?: string; matches: boolean }) {
   const transport = useTransport();
-  const queryClient = useQueryClient();
-  const me = useCurrentUser();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
-  const signedInAs = me.data?.user?.email;
-  const matches = signedInAs?.toLowerCase() === invitation.email.toLowerCase();
+  const w = invitation.order && accountWords[accountLanguage(invitation.order.language)];
 
   async function accept() {
     setBusy(true);
@@ -151,13 +200,12 @@ function ExistingAccount({
     }
   }
 
-  if (me.isPending) return <p className="text-fg-muted">Checking your session…</p>;
   if (matches) {
     return (
       <div className="flex flex-col gap-4">
         {error && <Notice tone="danger">{error}</Notice>}
         <PrimaryButton type="button" busy={busy} onClick={() => void accept()}>
-          Accept the invitation
+          {w?.accept ?? "Accept the invitation"}
         </PrimaryButton>
       </div>
     );
@@ -166,17 +214,13 @@ function ExistingAccount({
     <div className="flex flex-col gap-4">
       <p className="text-sm">
         {signedInAs
-          ? `You are signed in as ${signedInAs}. Sign in with the passkey of ${invitation.email} to accept.`
-          : `You already have an account. Sign in with its passkey to accept.`}
+          ? (w?.otherAccount(signedInAs, invitation.email) ??
+            `You are signed in as ${signedInAs}. Sign in with the passkey of ${invitation.email} to accept.`)
+          : (w?.exists(invitation.email) ??
+            `You already have an account. Sign in with its passkey to accept.`)}
       </p>
       {error && <Notice tone="danger">{error}</Notice>}
-      <SignInForm
-        onSignedIn={() => {
-          // The session changed: read the new user, then accept.
-          void queryClient.invalidateQueries();
-          void accept();
-        }}
-      />
+      <SignInForm label={w?.signIn} lost={w?.lost} onSignedIn={() => void accept()} />
     </div>
   );
 }

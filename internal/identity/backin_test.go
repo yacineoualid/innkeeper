@@ -103,12 +103,13 @@ func (p *post) deliver(n int) []mail {
 // in has ended: the job runner starts a job only then.
 func (p *post) committed(e jobs.Event) {
 	p.t.Helper()
-	if e.Type != "identity.recovery" {
+	table := map[string]string{"identity.recovery": "recovery_requests", "identity.address": "address_requests"}[e.Type]
+	if table == "" {
 		return // about somebody who is there already
 	}
 	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(2 * time.Millisecond) {
 		var there bool
-		if err := p.store.Pool().QueryRow(bg, `SELECT EXISTS (SELECT 1 FROM recovery_requests WHERE id = $1)`, e.Subject).Scan(&there); err != nil {
+		if err := p.store.Pool().QueryRow(bg, `SELECT EXISTS (SELECT 1 FROM `+table+` WHERE id = $1)`, e.Subject).Scan(&there); err != nil {
 			p.t.Fatal(err)
 		}
 		if there {
@@ -143,7 +144,7 @@ func (h *harness) sql(query string, args ...any) uuid.UUID {
 func (h *harness) customer(name, email, role string) (customer, user uuid.UUID) {
 	h.t.Helper()
 	customer = h.sql(`INSERT INTO organizations (name, kind) VALUES ($1, 'customer') RETURNING id`, name)
-	user = h.sql(`INSERT INTO users (email, name, webauthn_handle) VALUES ($1, $1, $2) RETURNING id`, email, []byte(email+strings.Repeat("-", 64-len(email))))
+	user = h.sql(`INSERT INTO users (email, email_confirmed_at, name, webauthn_handle) VALUES ($1, now(), $1, $2) RETURNING id`, email, []byte(email+strings.Repeat("-", 64-len(email))))
 	h.sql(`INSERT INTO memberships (organization_id, user_id, role) VALUES ($1, $2, $3) RETURNING user_id`, customer, user, role)
 	return customer, user
 }

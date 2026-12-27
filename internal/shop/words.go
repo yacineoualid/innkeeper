@@ -75,6 +75,7 @@ var (
 	noWay      = problem{connect.CodeFailedPrecondition, "this way to pay is not there now. Choose another one", "diese Zahlungsart gibt es gerade nicht. Bitte wählen Sie eine andere"}
 	manyOrders = problem{connect.CodeResourceExhausted, "there were many orders from your address. Try again in some minutes", "es kamen viele Bestellungen von Ihrer Adresse. Versuchen Sie es in ein paar Minuten noch einmal"}
 	noDomain   = problem{connect.CodeInvalidArgument, "enter a domain that you have, such as example.com, or leave it empty", "geben Sie eine Domain ein, die Ihnen gehört, zum Beispiel example.com, oder lassen Sie das Feld leer"}
+	noAccount  = problem{connect.CodeFailedPrecondition, "the link to your panel is in our email", "der Link zu Ihrem Kundenbereich steht in unserer E-Mail"}
 	noOrder    = problem{connect.CodeNotFound, "there is no order at this address", "unter dieser Adresse gibt es keine Bestellung"}
 )
 

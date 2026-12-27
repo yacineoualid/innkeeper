@@ -84,7 +84,7 @@ func (q *Queries) GetHostOrganization(ctx context.Context) (Organization, error)
 }
 
 const getMember = `-- name: GetMember :one
-SELECT u.id, u.email, u.name, m.role, m.created_at AS joined_at
+SELECT u.id, u.email, u.email_confirmed_at, u.name, m.role, m.created_at AS joined_at
 FROM memberships m
 JOIN users u ON u.id = m.user_id
 WHERE m.organization_id = $1 AND m.user_id = $2
@@ -96,11 +96,12 @@ type GetMemberParams struct {
 }
 
 type GetMemberRow struct {
-	ID       uuid.UUID
-	Email    string
-	Name     string
-	Role     string
-	JoinedAt time.Time
+	ID               uuid.UUID
+	Email            string
+	EmailConfirmedAt *time.Time
+	Name             string
+	Role             string
+	JoinedAt         time.Time
 }
 
 func (q *Queries) GetMember(ctx context.Context, arg GetMemberParams) (GetMemberRow, error) {
@@ -109,6 +110,7 @@ func (q *Queries) GetMember(ctx context.Context, arg GetMemberParams) (GetMember
 	err := row.Scan(
 		&i.ID,
 		&i.Email,
+		&i.EmailConfirmedAt,
 		&i.Name,
 		&i.Role,
 		&i.JoinedAt,
@@ -120,12 +122,18 @@ const getOpenInvitationByToken = `-- name: GetOpenInvitationByToken :one
 SELECT
     i.id, i.organization_id, i.email, i.role, i.expires_at, i.account_id,
     o.name AS organization_name, o.kind AS organization_kind,
-    u.name AS inviter_name, a.name AS account_name
+    u.name AS inviter_name, a.name AS account_name,
+    -- Not so if the link is the one on the page of an order.
+    (i.token_hash = $1 AND i.proves)::boolean AS proves,
+    coalesce(d.number, '')::text AS order_number, coalesce(d.language, '')::text AS order_language,
+    coalesce(CASE WHEN NOT coalesce((d.buyer->>'firm')::boolean, false) THEN d.buyer->>'name' END, '')::text AS order_name,
+    coalesce((SELECT CASE WHEN s.trade_name <> '' THEN s.trade_name ELSE s.legal_name END FROM sellers s ORDER BY s.created_at, s.id LIMIT 1), '')::text AS host
 FROM invitations i
 JOIN organizations o ON o.id = i.organization_id
+LEFT JOIN orders d ON d.customer_id = i.organization_id AND i.role = 'owner' AND i.invited_by IS NULL
 LEFT JOIN hosting_accounts a ON a.id = i.account_id
 LEFT JOIN users u ON u.id = i.invited_by
-WHERE i.token_hash = $1
+WHERE (i.token_hash = $1 OR i.page_token_hash = $1)
     AND i.accepted_at IS NULL AND i.revoked_at IS NULL AND i.expires_at > $2
 `
 
@@ -145,6 +153,11 @@ type GetOpenInvitationByTokenRow struct {
 	OrganizationKind string
 	InviterName      *string
 	AccountName      *string
+	Proves           bool
+	OrderNumber      string
+	OrderLanguage    string
+	OrderName        string
+	Host             string
 }
 
 func (q *Queries) GetOpenInvitationByToken(ctx context.Context, arg GetOpenInvitationByTokenParams) (GetOpenInvitationByTokenRow, error) {
@@ -161,6 +174,11 @@ func (q *Queries) GetOpenInvitationByToken(ctx context.Context, arg GetOpenInvit
 		&i.OrganizationKind,
 		&i.InviterName,
 		&i.AccountName,
+		&i.Proves,
+		&i.OrderNumber,
+		&i.OrderLanguage,
+		&i.OrderName,
+		&i.Host,
 	)
 	return i, err
 }
@@ -168,7 +186,7 @@ func (q *Queries) GetOpenInvitationByToken(ctx context.Context, arg GetOpenInvit
 const insertInvitation = `-- name: InsertInvitation :one
 INSERT INTO invitations (organization_id, email, role, token_hash, invited_by, created_at, expires_at)
 VALUES ($1, $2, $3, $4, $5, $6, $7)
-RETURNING id, organization_id, email, role, token_hash, invited_by, created_at, expires_at, accepted_at, accepted_by, revoked_at, account_id, emailed_at, email_problem
+RETURNING id, organization_id, email, role, token_hash, invited_by, created_at, expires_at, accepted_at, accepted_by, revoked_at, account_id, emailed_at, email_problem, proves, page_token_hash
 `
 
 type InsertInvitationParams struct {
@@ -207,6 +225,8 @@ func (q *Queries) InsertInvitation(ctx context.Context, arg InsertInvitationPara
 		&i.AccountID,
 		&i.EmailedAt,
 		&i.EmailProblem,
+		&i.Proves,
+		&i.PageTokenHash,
 	)
 	return i, err
 }
@@ -246,7 +266,7 @@ func (q *Queries) LastActivity(ctx context.Context, userIds []uuid.UUID) ([]Last
 }
 
 const listMembers = `-- name: ListMembers :many
-SELECT u.id, u.email, u.name, m.role, m.created_at AS joined_at
+SELECT u.id, u.email, u.email_confirmed_at, u.name, m.role, m.created_at AS joined_at
 FROM memberships m
 JOIN users u ON u.id = m.user_id
 WHERE m.organization_id = $1
@@ -254,11 +274,12 @@ ORDER BY lower(u.name), u.id
 `
 
 type ListMembersRow struct {
-	ID       uuid.UUID
-	Email    string
-	Name     string
-	Role     string
-	JoinedAt time.Time
+	ID               uuid.UUID
+	Email            string
+	EmailConfirmedAt *time.Time
+	Name             string
+	Role             string
+	JoinedAt         time.Time
 }
 
 func (q *Queries) ListMembers(ctx context.Context, organizationID uuid.UUID) ([]ListMembersRow, error) {
@@ -273,6 +294,7 @@ func (q *Queries) ListMembers(ctx context.Context, organizationID uuid.UUID) ([]
 		if err := rows.Scan(
 			&i.ID,
 			&i.Email,
+			&i.EmailConfirmedAt,
 			&i.Name,
 			&i.Role,
 			&i.JoinedAt,
@@ -410,9 +432,9 @@ func (q *Queries) UpdateMembershipRole(ctx context.Context, arg UpdateMembership
 
 const useInvitation = `-- name: UseInvitation :one
 UPDATE invitations SET accepted_at = $1::timestamptz, accepted_by = $2
-WHERE token_hash = $3
+WHERE (token_hash = $3 OR page_token_hash = $3)
     AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at > $1
-RETURNING id, organization_id, email, role, token_hash, invited_by, created_at, expires_at, accepted_at, accepted_by, revoked_at, account_id, emailed_at, email_problem
+RETURNING id, organization_id, email, role, token_hash, invited_by, created_at, expires_at, accepted_at, accepted_by, revoked_at, account_id, emailed_at, email_problem, proves, page_token_hash
 `
 
 type UseInvitationParams struct {
@@ -440,6 +462,8 @@ func (q *Queries) UseInvitation(ctx context.Context, arg UseInvitationParams) (I
 		&i.AccountID,
 		&i.EmailedAt,
 		&i.EmailProblem,
+		&i.Proves,
+		&i.PageTokenHash,
 	)
 	return i, err
 }

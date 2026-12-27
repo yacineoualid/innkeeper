@@ -144,7 +144,12 @@ type GetInvitationResponse struct {
 	// What the person is invited to.
 	Kind InvitationKind `protobuf:"varint,7,opt,name=kind,proto3,enum=innkeeper.identity.v1.InvitationKind" json:"kind,omitempty"`
 	// The project, if it is to one only.
-	ProjectName   string `protobuf:"bytes,8,opt,name=project_name,json=projectName,proto3" json:"project_name,omitempty"`
+	ProjectName string `protobuf:"bytes,8,opt,name=project_name,json=projectName,proto3" json:"project_name,omitempty"`
+	// Set if the person invited themselves, with an order in the host's shop.
+	Order *InvitedByOrder `protobuf:"bytes,9,opt,name=order,proto3" json:"order,omitempty"`
+	// Whoever has the link accepted already, on the page of their order. All that is left is to
+	// show that the address is theirs, with AccountService.ConfirmAddress.
+	Confirms      bool `protobuf:"varint,10,opt,name=confirms,proto3" json:"confirms,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -235,6 +240,92 @@ func (x *GetInvitationResponse) GetProjectName() string {
 	return ""
 }
 
+func (x *GetInvitationResponse) GetOrder() *InvitedByOrder {
+	if x != nil {
+		return x.Order
+	}
+	return nil
+}
+
+func (x *GetInvitationResponse) GetConfirms() bool {
+	if x != nil {
+		return x.Confirms
+	}
+	return false
+}
+
+// InvitedByOrder is an order in the host's shop.
+type InvitedByOrder struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Number string                 `protobuf:"bytes,1,opt,name=number,proto3" json:"number,omitempty"`
+	// "en" or "de".
+	Language string `protobuf:"bytes,2,opt,name=language,proto3" json:"language,omitempty"`
+	// Who sells.
+	Host string `protobuf:"bytes,3,opt,name=host,proto3" json:"host,omitempty"`
+	// As they wrote it; empty for a firm.
+	Name          string `protobuf:"bytes,4,opt,name=name,proto3" json:"name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *InvitedByOrder) Reset() {
+	*x = InvitedByOrder{}
+	mi := &file_innkeeper_identity_v1_invitation_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *InvitedByOrder) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*InvitedByOrder) ProtoMessage() {}
+
+func (x *InvitedByOrder) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_identity_v1_invitation_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use InvitedByOrder.ProtoReflect.Descriptor instead.
+func (*InvitedByOrder) Descriptor() ([]byte, []int) {
+	return file_innkeeper_identity_v1_invitation_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *InvitedByOrder) GetNumber() string {
+	if x != nil {
+		return x.Number
+	}
+	return ""
+}
+
+func (x *InvitedByOrder) GetLanguage() string {
+	if x != nil {
+		return x.Language
+	}
+	return ""
+}
+
+func (x *InvitedByOrder) GetHost() string {
+	if x != nil {
+		return x.Host
+	}
+	return ""
+}
+
+func (x *InvitedByOrder) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
 // BeginAcceptInvitationRequest starts creating an account.
 type BeginAcceptInvitationRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -248,7 +339,7 @@ type BeginAcceptInvitationRequest struct {
 
 func (x *BeginAcceptInvitationRequest) Reset() {
 	*x = BeginAcceptInvitationRequest{}
-	mi := &file_innkeeper_identity_v1_invitation_proto_msgTypes[2]
+	mi := &file_innkeeper_identity_v1_invitation_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -260,7 +351,7 @@ func (x *BeginAcceptInvitationRequest) String() string {
 func (*BeginAcceptInvitationRequest) ProtoMessage() {}
 
 func (x *BeginAcceptInvitationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_identity_v1_invitation_proto_msgTypes[2]
+	mi := &file_innkeeper_identity_v1_invitation_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -273,7 +364,7 @@ func (x *BeginAcceptInvitationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BeginAcceptInvitationRequest.ProtoReflect.Descriptor instead.
 func (*BeginAcceptInvitationRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_identity_v1_invitation_proto_rawDescGZIP(), []int{2}
+	return file_innkeeper_identity_v1_invitation_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *BeginAcceptInvitationRequest) GetToken() string {
@@ -304,7 +395,7 @@ type BeginAcceptInvitationResponse struct {
 
 func (x *BeginAcceptInvitationResponse) Reset() {
 	*x = BeginAcceptInvitationResponse{}
-	mi := &file_innkeeper_identity_v1_invitation_proto_msgTypes[3]
+	mi := &file_innkeeper_identity_v1_invitation_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -316,7 +407,7 @@ func (x *BeginAcceptInvitationResponse) String() string {
 func (*BeginAcceptInvitationResponse) ProtoMessage() {}
 
 func (x *BeginAcceptInvitationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_identity_v1_invitation_proto_msgTypes[3]
+	mi := &file_innkeeper_identity_v1_invitation_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -329,7 +420,7 @@ func (x *BeginAcceptInvitationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BeginAcceptInvitationResponse.ProtoReflect.Descriptor instead.
 func (*BeginAcceptInvitationResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_identity_v1_invitation_proto_rawDescGZIP(), []int{3}
+	return file_innkeeper_identity_v1_invitation_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *BeginAcceptInvitationResponse) GetCeremonyId() string {
@@ -360,7 +451,7 @@ type FinishAcceptInvitationRequest struct {
 
 func (x *FinishAcceptInvitationRequest) Reset() {
 	*x = FinishAcceptInvitationRequest{}
-	mi := &file_innkeeper_identity_v1_invitation_proto_msgTypes[4]
+	mi := &file_innkeeper_identity_v1_invitation_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -372,7 +463,7 @@ func (x *FinishAcceptInvitationRequest) String() string {
 func (*FinishAcceptInvitationRequest) ProtoMessage() {}
 
 func (x *FinishAcceptInvitationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_identity_v1_invitation_proto_msgTypes[4]
+	mi := &file_innkeeper_identity_v1_invitation_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -385,7 +476,7 @@ func (x *FinishAcceptInvitationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FinishAcceptInvitationRequest.ProtoReflect.Descriptor instead.
 func (*FinishAcceptInvitationRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_identity_v1_invitation_proto_rawDescGZIP(), []int{4}
+	return file_innkeeper_identity_v1_invitation_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *FinishAcceptInvitationRequest) GetCeremonyId() string {
@@ -412,7 +503,7 @@ type FinishAcceptInvitationResponse struct {
 
 func (x *FinishAcceptInvitationResponse) Reset() {
 	*x = FinishAcceptInvitationResponse{}
-	mi := &file_innkeeper_identity_v1_invitation_proto_msgTypes[5]
+	mi := &file_innkeeper_identity_v1_invitation_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -424,7 +515,7 @@ func (x *FinishAcceptInvitationResponse) String() string {
 func (*FinishAcceptInvitationResponse) ProtoMessage() {}
 
 func (x *FinishAcceptInvitationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_identity_v1_invitation_proto_msgTypes[5]
+	mi := &file_innkeeper_identity_v1_invitation_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -437,7 +528,7 @@ func (x *FinishAcceptInvitationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FinishAcceptInvitationResponse.ProtoReflect.Descriptor instead.
 func (*FinishAcceptInvitationResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_identity_v1_invitation_proto_rawDescGZIP(), []int{5}
+	return file_innkeeper_identity_v1_invitation_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *FinishAcceptInvitationResponse) GetUser() *User {
@@ -457,7 +548,7 @@ type AcceptInvitationRequest struct {
 
 func (x *AcceptInvitationRequest) Reset() {
 	*x = AcceptInvitationRequest{}
-	mi := &file_innkeeper_identity_v1_invitation_proto_msgTypes[6]
+	mi := &file_innkeeper_identity_v1_invitation_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -469,7 +560,7 @@ func (x *AcceptInvitationRequest) String() string {
 func (*AcceptInvitationRequest) ProtoMessage() {}
 
 func (x *AcceptInvitationRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_identity_v1_invitation_proto_msgTypes[6]
+	mi := &file_innkeeper_identity_v1_invitation_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -482,7 +573,7 @@ func (x *AcceptInvitationRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AcceptInvitationRequest.ProtoReflect.Descriptor instead.
 func (*AcceptInvitationRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_identity_v1_invitation_proto_rawDescGZIP(), []int{6}
+	return file_innkeeper_identity_v1_invitation_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *AcceptInvitationRequest) GetToken() string {
@@ -501,7 +592,7 @@ type AcceptInvitationResponse struct {
 
 func (x *AcceptInvitationResponse) Reset() {
 	*x = AcceptInvitationResponse{}
-	mi := &file_innkeeper_identity_v1_invitation_proto_msgTypes[7]
+	mi := &file_innkeeper_identity_v1_invitation_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -513,7 +604,7 @@ func (x *AcceptInvitationResponse) String() string {
 func (*AcceptInvitationResponse) ProtoMessage() {}
 
 func (x *AcceptInvitationResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_identity_v1_invitation_proto_msgTypes[7]
+	mi := &file_innkeeper_identity_v1_invitation_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -526,7 +617,7 @@ func (x *AcceptInvitationResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AcceptInvitationResponse.ProtoReflect.Descriptor instead.
 func (*AcceptInvitationResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_identity_v1_invitation_proto_rawDescGZIP(), []int{7}
+	return file_innkeeper_identity_v1_invitation_proto_rawDescGZIP(), []int{8}
 }
 
 var File_innkeeper_identity_v1_invitation_proto protoreflect.FileDescriptor
@@ -535,7 +626,7 @@ const file_innkeeper_identity_v1_invitation_proto_rawDesc = "" +
 	"\n" +
 	"&innkeeper/identity/v1/invitation.proto\x12\x15innkeeper.identity.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a$innkeeper/identity/v1/identity.proto\x1a\"innkeeper/options/v1/options.proto\",\n" +
 	"\x14GetInvitationRequest\x12\x14\n" +
-	"\x05token\x18\x01 \x01(\tR\x05token\"\xda\x02\n" +
+	"\x05token\x18\x01 \x01(\tR\x05token\"\xb3\x03\n" +
 	"\x15GetInvitationResponse\x12+\n" +
 	"\x11organization_name\x18\x01 \x01(\tR\x10organizationName\x12\x14\n" +
 	"\x05email\x18\x02 \x01(\tR\x05email\x12\x1b\n" +
@@ -545,7 +636,15 @@ const file_innkeeper_identity_v1_invitation_proto_rawDesc = "" +
 	"expires_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\x12%\n" +
 	"\x0eaccount_exists\x18\x06 \x01(\bR\raccountExists\x129\n" +
 	"\x04kind\x18\a \x01(\x0e2%.innkeeper.identity.v1.InvitationKindR\x04kind\x12!\n" +
-	"\fproject_name\x18\b \x01(\tR\vprojectName\"H\n" +
+	"\fproject_name\x18\b \x01(\tR\vprojectName\x12;\n" +
+	"\x05order\x18\t \x01(\v2%.innkeeper.identity.v1.InvitedByOrderR\x05order\x12\x1a\n" +
+	"\bconfirms\x18\n" +
+	" \x01(\bR\bconfirms\"l\n" +
+	"\x0eInvitedByOrder\x12\x16\n" +
+	"\x06number\x18\x01 \x01(\tR\x06number\x12\x1a\n" +
+	"\blanguage\x18\x02 \x01(\tR\blanguage\x12\x12\n" +
+	"\x04host\x18\x03 \x01(\tR\x04host\x12\x12\n" +
+	"\x04name\x18\x04 \x01(\tR\x04name\"H\n" +
 	"\x1cBeginAcceptInvitationRequest\x12\x14\n" +
 	"\x05token\x18\x01 \x01(\tR\x05token\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\"t\n" +
@@ -587,37 +686,39 @@ func file_innkeeper_identity_v1_invitation_proto_rawDescGZIP() []byte {
 }
 
 var file_innkeeper_identity_v1_invitation_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_innkeeper_identity_v1_invitation_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
+var file_innkeeper_identity_v1_invitation_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
 var file_innkeeper_identity_v1_invitation_proto_goTypes = []any{
 	(InvitationKind)(0),                    // 0: innkeeper.identity.v1.InvitationKind
 	(*GetInvitationRequest)(nil),           // 1: innkeeper.identity.v1.GetInvitationRequest
 	(*GetInvitationResponse)(nil),          // 2: innkeeper.identity.v1.GetInvitationResponse
-	(*BeginAcceptInvitationRequest)(nil),   // 3: innkeeper.identity.v1.BeginAcceptInvitationRequest
-	(*BeginAcceptInvitationResponse)(nil),  // 4: innkeeper.identity.v1.BeginAcceptInvitationResponse
-	(*FinishAcceptInvitationRequest)(nil),  // 5: innkeeper.identity.v1.FinishAcceptInvitationRequest
-	(*FinishAcceptInvitationResponse)(nil), // 6: innkeeper.identity.v1.FinishAcceptInvitationResponse
-	(*AcceptInvitationRequest)(nil),        // 7: innkeeper.identity.v1.AcceptInvitationRequest
-	(*AcceptInvitationResponse)(nil),       // 8: innkeeper.identity.v1.AcceptInvitationResponse
-	(*timestamppb.Timestamp)(nil),          // 9: google.protobuf.Timestamp
-	(*User)(nil),                           // 10: innkeeper.identity.v1.User
+	(*InvitedByOrder)(nil),                 // 3: innkeeper.identity.v1.InvitedByOrder
+	(*BeginAcceptInvitationRequest)(nil),   // 4: innkeeper.identity.v1.BeginAcceptInvitationRequest
+	(*BeginAcceptInvitationResponse)(nil),  // 5: innkeeper.identity.v1.BeginAcceptInvitationResponse
+	(*FinishAcceptInvitationRequest)(nil),  // 6: innkeeper.identity.v1.FinishAcceptInvitationRequest
+	(*FinishAcceptInvitationResponse)(nil), // 7: innkeeper.identity.v1.FinishAcceptInvitationResponse
+	(*AcceptInvitationRequest)(nil),        // 8: innkeeper.identity.v1.AcceptInvitationRequest
+	(*AcceptInvitationResponse)(nil),       // 9: innkeeper.identity.v1.AcceptInvitationResponse
+	(*timestamppb.Timestamp)(nil),          // 10: google.protobuf.Timestamp
+	(*User)(nil),                           // 11: innkeeper.identity.v1.User
 }
 var file_innkeeper_identity_v1_invitation_proto_depIdxs = []int32{
-	9,  // 0: innkeeper.identity.v1.GetInvitationResponse.expires_at:type_name -> google.protobuf.Timestamp
+	10, // 0: innkeeper.identity.v1.GetInvitationResponse.expires_at:type_name -> google.protobuf.Timestamp
 	0,  // 1: innkeeper.identity.v1.GetInvitationResponse.kind:type_name -> innkeeper.identity.v1.InvitationKind
-	10, // 2: innkeeper.identity.v1.FinishAcceptInvitationResponse.user:type_name -> innkeeper.identity.v1.User
-	1,  // 3: innkeeper.identity.v1.InvitationService.GetInvitation:input_type -> innkeeper.identity.v1.GetInvitationRequest
-	3,  // 4: innkeeper.identity.v1.InvitationService.BeginAcceptInvitation:input_type -> innkeeper.identity.v1.BeginAcceptInvitationRequest
-	5,  // 5: innkeeper.identity.v1.InvitationService.FinishAcceptInvitation:input_type -> innkeeper.identity.v1.FinishAcceptInvitationRequest
-	7,  // 6: innkeeper.identity.v1.InvitationService.AcceptInvitation:input_type -> innkeeper.identity.v1.AcceptInvitationRequest
-	2,  // 7: innkeeper.identity.v1.InvitationService.GetInvitation:output_type -> innkeeper.identity.v1.GetInvitationResponse
-	4,  // 8: innkeeper.identity.v1.InvitationService.BeginAcceptInvitation:output_type -> innkeeper.identity.v1.BeginAcceptInvitationResponse
-	6,  // 9: innkeeper.identity.v1.InvitationService.FinishAcceptInvitation:output_type -> innkeeper.identity.v1.FinishAcceptInvitationResponse
-	8,  // 10: innkeeper.identity.v1.InvitationService.AcceptInvitation:output_type -> innkeeper.identity.v1.AcceptInvitationResponse
-	7,  // [7:11] is the sub-list for method output_type
-	3,  // [3:7] is the sub-list for method input_type
-	3,  // [3:3] is the sub-list for extension type_name
-	3,  // [3:3] is the sub-list for extension extendee
-	0,  // [0:3] is the sub-list for field type_name
+	3,  // 2: innkeeper.identity.v1.GetInvitationResponse.order:type_name -> innkeeper.identity.v1.InvitedByOrder
+	11, // 3: innkeeper.identity.v1.FinishAcceptInvitationResponse.user:type_name -> innkeeper.identity.v1.User
+	1,  // 4: innkeeper.identity.v1.InvitationService.GetInvitation:input_type -> innkeeper.identity.v1.GetInvitationRequest
+	4,  // 5: innkeeper.identity.v1.InvitationService.BeginAcceptInvitation:input_type -> innkeeper.identity.v1.BeginAcceptInvitationRequest
+	6,  // 6: innkeeper.identity.v1.InvitationService.FinishAcceptInvitation:input_type -> innkeeper.identity.v1.FinishAcceptInvitationRequest
+	8,  // 7: innkeeper.identity.v1.InvitationService.AcceptInvitation:input_type -> innkeeper.identity.v1.AcceptInvitationRequest
+	2,  // 8: innkeeper.identity.v1.InvitationService.GetInvitation:output_type -> innkeeper.identity.v1.GetInvitationResponse
+	5,  // 9: innkeeper.identity.v1.InvitationService.BeginAcceptInvitation:output_type -> innkeeper.identity.v1.BeginAcceptInvitationResponse
+	7,  // 10: innkeeper.identity.v1.InvitationService.FinishAcceptInvitation:output_type -> innkeeper.identity.v1.FinishAcceptInvitationResponse
+	9,  // 11: innkeeper.identity.v1.InvitationService.AcceptInvitation:output_type -> innkeeper.identity.v1.AcceptInvitationResponse
+	8,  // [8:12] is the sub-list for method output_type
+	4,  // [4:8] is the sub-list for method input_type
+	4,  // [4:4] is the sub-list for extension type_name
+	4,  // [4:4] is the sub-list for extension extendee
+	0,  // [0:4] is the sub-list for field type_name
 }
 
 func init() { file_innkeeper_identity_v1_invitation_proto_init() }
@@ -632,7 +733,7 @@ func file_innkeeper_identity_v1_invitation_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_innkeeper_identity_v1_invitation_proto_rawDesc), len(file_innkeeper_identity_v1_invitation_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   8,
+			NumMessages:   9,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

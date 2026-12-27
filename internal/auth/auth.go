@@ -197,6 +197,8 @@ type Checks struct {
 	// Public, when not nil, caps anonymous calls to public methods per client
 	// address.
 	Public *Limiter
+	// Own are services whose anonymous calls have a limit of their own, by the service's name.
+	Own map[string]*Limiter
 	// People, when not nil, caps the calls of each person who is not on the
 	// staff. Those about something that they have open, such as a terminal or
 	// an upload, have limits of their own and are not counted.
@@ -204,10 +206,16 @@ type Checks struct {
 	Log    *slog.Logger
 }
 
+// serviceOf is the service of a procedure, such as "/innkeeper.shop.v1.ShopService/Quote".
+func serviceOf(procedure string) string {
+	service, _, _ := strings.Cut(strings.TrimPrefix(procedure, "/"), "/")
+	return service
+}
+
 // NewInterceptor returns a server interceptor that authenticates every call
 // and enforces the method's access rule.
 func NewInterceptor(c Checks) connect.ServerInterceptor {
-	a, limit, log := c.Authenticator, c.Public, c.Log
+	a, log := c.Authenticator, c.Log
 	projects := &projectChecks{access: c.Access, log: log}
 	if projects.access == nil {
 		projects.access = StaffOnly{}
@@ -247,6 +255,10 @@ func NewInterceptor(c Checks) connect.ServerInterceptor {
 				case p != nil:
 					ctx = WithPrincipal(ctx, p)
 				}
+			}
+			limit := c.Public
+			if own, ok := c.Own[serviceOf(spec.Procedure)]; ok {
+				limit = own
 			}
 			if _, signedIn := PrincipalFrom(ctx); public && !signedIn && limit != nil {
 				if ok, wait := limit.Allow(PeerAddr(ctx)); !ok {

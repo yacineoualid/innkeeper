@@ -7,11 +7,13 @@ import (
 	"crypto/rand"
 	"errors"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
 	"connectrpc.com/connect/v2"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	identityv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/identity/v1"
@@ -46,7 +48,8 @@ func (s *Service) openInvitation(ctx context.Context, q *db.Queries, token strin
 	return inv, hash, err
 }
 
-// accountExists reports whether a user has the email address.
+// accountExists reports whether the email address is somebody's who has shown it. Whoever only
+// said so may be anybody.
 func accountExists(ctx context.Context, q *db.Queries, email string) (bool, error) {
 	_, err := q.GetUserByEmail(ctx, email)
 	if store.IsNotFound(err) {
@@ -79,6 +82,16 @@ func (h invitationHandler) GetInvitation(ctx context.Context, req *identityv1.Ge
 	s := h.s
 	q := s.store.Queries()
 	inv, _, err := s.openInvitation(ctx, q, req.GetToken())
+	if errors.Is(err, errBadInvitation) {
+		// Whoever ordered may have been faster, on the page of the order.
+		res, err := s.toConfirm(ctx, q, req.GetToken())
+		if err != nil {
+			return nil, s.internal(ctx, "read an invitation that somebody accepted", err)
+		}
+		if res != nil {
+			return res, nil
+		}
+	}
 	if err != nil {
 		return nil, s.internal(ctx, "read invitation", err)
 	}
@@ -93,6 +106,9 @@ func (h invitationHandler) GetInvitation(ctx context.Context, req *identityv1.Ge
 		Kind:             identityv1.InvitationKind_INVITATION_KIND_STAFF,
 		ExpiresAt:        timestamppb.New(inv.ExpiresAt),
 		AccountExists:    exists,
+	}
+	if inv.OrderNumber != "" {
+		res.Order = &identityv1.InvitedByOrder{Number: inv.OrderNumber, Language: inv.OrderLanguage, Host: inv.Host, Name: inv.OrderName}
 	}
 	roles := auth.Roles()
 	switch {
@@ -113,6 +129,26 @@ func (h invitationHandler) GetInvitation(ctx context.Context, req *identityv1.Ge
 		res.InviterName = *inv.InviterName
 	}
 	return res, nil
+}
+
+// toConfirm is an invitation that somebody accepted on the page of their order, whose link now
+// shows that the address is theirs; nil if there is none.
+func (s *Service) toConfirm(ctx context.Context, q *db.Queries, token string) (*identityv1.GetInvitationResponse, error) {
+	hash, ok := hashToken(token)
+	if !ok {
+		return nil, nil
+	}
+	inv, err := q.InvitationToConfirm(ctx, db.InvitationToConfirmParams{TokenHash: hash, Now: s.now()})
+	if store.IsNotFound(err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &identityv1.GetInvitationResponse{
+		Email: inv.Email, Kind: identityv1.InvitationKind_INVITATION_KIND_CUSTOMER, ExpiresAt: timestamppb.New(inv.ExpiresAt), Confirms: true,
+		Order: &identityv1.InvitedByOrder{Number: inv.OrderNumber, Language: inv.OrderLanguage, Host: inv.Host},
+	}, nil
 }
 
 func (h invitationHandler) BeginAcceptInvitation(ctx context.Context, req *identityv1.BeginAcceptInvitationRequest) (*identityv1.BeginAcceptInvitationResponse, error) {
@@ -174,9 +210,19 @@ func (h invitationHandler) FinishAcceptInvitation(ctx context.Context, req *iden
 		cookie  *http.Cookie
 	)
 	err = s.store.Tx(ctx, func(q *db.Queries) error {
-		var err error
+		open, err := q.GetOpenInvitationByToken(ctx, db.GetOpenInvitationByTokenParams{TokenHash: c.TokenHash, Now: now})
+		if store.IsNotFound(err) {
+			return errBadInvitation
+		}
+		if err != nil {
+			return err
+		}
+		var confirmed *time.Time
+		if open.Proves {
+			confirmed = &now
+		}
 		created, err = q.InsertUser(ctx, db.InsertUserParams{
-			Email: c.UserEmail, Name: c.UserName, WebauthnHandle: c.UserHandle, Now: now,
+			Email: c.UserEmail, ConfirmedAt: confirmed, Name: c.UserName, WebauthnHandle: c.UserHandle, Now: now,
 		})
 		if store.IsUniqueViolation(err) {
 			return errAccountExists
@@ -208,7 +254,7 @@ func (h invitationHandler) FinishAcceptInvitation(ctx context.Context, req *iden
 			ActorIP:     from.ip,
 			TargetType:  "invitation",
 			TargetID:    inv.ID.String(),
-			Details:     map[string]string{"email": created.Email, "role": inv.Role, "new_account": "true"},
+			Details:     map[string]string{"email": created.Email, "role": inv.Role, "new_account": "true", "address_confirmed": strconv.FormatBool(open.Proves)},
 		}); err != nil {
 			return err
 		}
@@ -240,13 +286,21 @@ func (h invitationHandler) AcceptInvitation(ctx context.Context, req *identityv1
 	}
 	now := s.now()
 	from := callerOf(ctx)
-	err = s.store.Tx(ctx, func(q *db.Queries) error {
+	err = s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
 		open, hash, err := s.openInvitation(ctx, q, req.GetToken())
 		if err != nil {
 			return err
 		}
 		if !strings.EqualFold(open.Email, p.Email) {
 			return errInvitationForOther
+		}
+		// Whoever is signed in and has the email shows two things at once.
+		if u, err := q.GetUser(ctx, p.UserID); err != nil {
+			return err
+		} else if open.Proves && u.EmailConfirmedAt == nil {
+			if err := s.confirmAddress(ctx, tx, q, p.UserID, u.Email); err != nil {
+				return err
+			}
 		}
 		inv, err := q.UseInvitation(ctx, db.UseInvitationParams{Now: now, UserID: &p.UserID, TokenHash: hash})
 		if store.IsNotFound(err) {

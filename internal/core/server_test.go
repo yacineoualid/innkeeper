@@ -20,6 +20,8 @@ import (
 	"connectrpc.com/connect/v2"
 	"connectrpc.com/connect/v2/connecthttp"
 
+	shopv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/shop/v1"
+	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/shop/v1/shopv1connect"
 	systemv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/system/v1"
 	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/system/v1/systemv1connect"
 	"github.com/yacineoualid/innkeeper/internal/auth"
@@ -300,6 +302,34 @@ func TestPublicCallsAreRateLimited(t *testing.T) {
 	_, err := c.GetVersion(context.Background(), &systemv1.GetVersionRequest{})
 	if code := connect.CodeOf(err); code != connect.CodeResourceExhausted {
 		t.Errorf("call over the default limit: %v, want ResourceExhausted", err)
+	}
+}
+
+// TestShopCountsOnItsOwn: whoever orders calls often, and signs in right after that.
+func TestShopCountsOnItsOwn(t *testing.T) {
+	s, err := New(Config{Register: func(server *connect.Server) {
+		shopv1connect.RegisterShopServiceHandler(server, shopv1connect.UnimplementedShopServiceHandler{})
+	}}, discardLogger())
+	if err != nil {
+		t.Fatal(err)
+	}
+	ts := httptest.NewTLSServer(s.Handler())
+	t.Cleanup(ts.Close)
+	c := connect.NewClient(connecthttp.NewTransport(ts.Client(), ts.URL+RPCPrefix))
+	look := func() connect.Code {
+		_, err := shopv1connect.NewShopServiceClient(c).FinishOrder(context.Background(), &shopv1.FinishOrderRequest{})
+		return connect.CodeOf(err)
+	}
+	for i := range auth.DefaultShopBurst {
+		if code := look(); code != connect.CodeUnimplemented {
+			t.Fatalf("call %d: %v", i+1, code)
+		}
+	}
+	if code := look(); code != connect.CodeResourceExhausted {
+		t.Errorf("call over the shop's limit: %v, want ResourceExhausted", code)
+	}
+	if _, err := systemv1connect.NewSystemServiceClient(c).GetVersion(context.Background(), &systemv1.GetVersionRequest{}); err != nil {
+		t.Errorf("another service, after that: %v", err)
 	}
 }
 

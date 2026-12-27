@@ -47,6 +47,15 @@ func (q *Queries) BillOfOrder(ctx context.Context, invoiceID uuid.UUID) (bool, e
 	return exists, err
 }
 
+const confirmOrderAgain = `-- name: ConfirmOrderAgain :exec
+UPDATE orders SET confirmed_at = NULL WHERE id = $1
+`
+
+func (q *Queries) ConfirmOrderAgain(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, confirmOrderAgain, id)
+	return err
+}
+
 const confirmedOrder = `-- name: ConfirmedOrder :exec
 UPDATE orders SET confirmed_at = $1::timestamptz WHERE id = $2
 `
@@ -59,6 +68,67 @@ type ConfirmedOrderParams struct {
 func (q *Queries) ConfirmedOrder(ctx context.Context, arg ConfirmedOrderParams) error {
 	_, err := q.db.Exec(ctx, confirmedOrder, arg.Now, arg.ID)
 	return err
+}
+
+const correctAddress = `-- name: CorrectAddress :many
+WITH wrong AS (
+    UPDATE buyers b SET email = $1, updated_at = $2::timestamptz
+    WHERE lower(b.email) = lower($3)
+        AND EXISTS (SELECT 1 FROM memberships m WHERE m.organization_id = b.customer_id AND m.user_id = $4 AND m.role = 'owner')
+        AND EXISTS (SELECT 1 FROM orders o WHERE o.customer_id = b.customer_id)
+    RETURNING b.customer_id
+)
+SELECT o.id, o.number, o.customer_id, o.invoice_id, c.name AS customer FROM wrong w
+JOIN orders o ON o.customer_id = w.customer_id AND o.state IN ('waiting', 'accepted')
+JOIN organizations c ON c.id = w.customer_id ORDER BY o.created_at, o.id
+`
+
+type CorrectAddressParams struct {
+	Email  string
+	Now    time.Time
+	Before string
+	UserID uuid.UUID
+}
+
+type CorrectAddressRow struct {
+	ID         uuid.UUID
+	Number     string
+	CustomerID uuid.UUID
+	InvoiceID  uuid.UUID
+	Customer   string
+}
+
+// Has the bills of those who ordered with a mistyped address go to the right one, and returns
+// their orders.
+func (q *Queries) CorrectAddress(ctx context.Context, arg CorrectAddressParams) ([]CorrectAddressRow, error) {
+	rows, err := q.db.Query(ctx, correctAddress,
+		arg.Email,
+		arg.Now,
+		arg.Before,
+		arg.UserID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CorrectAddressRow{}
+	for rows.Next() {
+		var i CorrectAddressRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Number,
+			&i.CustomerID,
+			&i.InvoiceID,
+			&i.Customer,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const countHeldVouchers = `-- name: CountHeldVouchers :one
@@ -85,6 +155,18 @@ DELETE FROM orders WHERE id = $1 AND state = 'dropped'
 func (q *Queries) DeleteOrder(ctx context.Context, id uuid.UUID) error {
 	_, err := q.db.Exec(ctx, deleteOrder, id)
 	return err
+}
+
+const emailOfOrder = `-- name: EmailOfOrder :one
+SELECT coalesce(nullif(b.email, ''), o.buyer->>'email', '')::text FROM orders o LEFT JOIN buyers b ON b.customer_id = o.customer_id WHERE o.id = $1
+`
+
+// Where to write about an order: what the customer has now, or what whoever ordered entered.
+func (q *Queries) EmailOfOrder(ctx context.Context, id uuid.UUID) (string, error) {
+	row := q.db.QueryRow(ctx, emailOfOrder, id)
+	var column_1 string
+	err := row.Scan(&column_1)
+	return column_1, err
 }
 
 const endOrder = `-- name: EndOrder :exec

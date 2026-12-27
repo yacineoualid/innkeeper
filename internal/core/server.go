@@ -19,6 +19,7 @@ import (
 	"connectrpc.com/connect/v2/connecthttp"
 	"google.golang.org/protobuf/reflect/protoregistry"
 
+	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/shop/v1/shopv1connect"
 	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/system/v1/systemv1connect"
 	"github.com/yacineoualid/innkeeper/internal/auth"
 	"github.com/yacineoualid/innkeeper/internal/pay"
@@ -59,6 +60,9 @@ type Config struct {
 	// address. With nil, New uses auth.DefaultPublicBurst and
 	// auth.DefaultPublicRefill.
 	PublicLimiter *auth.Limiter
+	// ShopLimiter caps those to the shop, which are not counted with the others. With nil, New uses
+	// auth.DefaultShopBurst and auth.DefaultShopRefill.
+	ShopLimiter *auth.Limiter
 	// PeopleLimiter caps the calls of each person who is not on the staff.
 	// With nil, New uses auth.DefaultPeopleBurst and auth.DefaultPeopleRefill.
 	PeopleLimiter *auth.Limiter
@@ -96,6 +100,9 @@ func New(cfg Config, log *slog.Logger) (*Server, error) {
 	}
 	if cfg.PublicLimiter == nil {
 		cfg.PublicLimiter = auth.NewLimiter(auth.DefaultPublicBurst, auth.DefaultPublicRefill, nil)
+	}
+	if cfg.ShopLimiter == nil {
+		cfg.ShopLimiter = auth.NewLimiter(auth.DefaultShopBurst, auth.DefaultShopRefill, nil)
 	}
 	if cfg.PeopleLimiter == nil {
 		cfg.PeopleLimiter = auth.NewLimiter(auth.DefaultPeopleBurst, auth.DefaultPeopleRefill, nil)
@@ -200,6 +207,7 @@ func (s *Server) serveUntil(ctx context.Context, srv *http.Server, serve func() 
 func newHandler(cfg Config, log *slog.Logger) http.Handler {
 	rpc := connect.NewServer(append([]connect.ServerInterceptor{auth.NewInterceptor(auth.Checks{
 		Authenticator: cfg.Authenticator, Access: cfg.Access, Looks: cfg.Looks, Public: cfg.PublicLimiter, People: cfg.PeopleLimiter, Log: log,
+		Own: map[string]*auth.Limiter{shopv1connect.ShopServiceName: cfg.ShopLimiter},
 	})}, cfg.Interceptors...)...)
 	systemv1connect.RegisterSystemServiceHandler(rpc, systemService{})
 	if cfg.Register != nil {

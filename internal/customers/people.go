@@ -137,6 +137,8 @@ type person struct {
 	email, name string
 	role        string
 	joined      time.Time
+	// theirs says that they have shown that the address is theirs.
+	theirs bool
 }
 
 func (p place) people(ctx context.Context, q *db.Queries) ([]person, error) {
@@ -144,13 +146,13 @@ func (p place) people(ctx context.Context, q *db.Queries) ([]person, error) {
 	if p.project != nil {
 		rows, err := q.ListGuests(ctx, p.project.ID)
 		for _, r := range rows {
-			out = append(out, person{r.ID, r.Email, r.Name, r.Role, r.JoinedAt})
+			out = append(out, person{r.ID, r.Email, r.Name, r.Role, r.JoinedAt, r.EmailConfirmedAt != nil})
 		}
 		return out, err
 	}
 	rows, err := q.ListMembers(ctx, p.org.ID)
 	for _, r := range rows {
-		out = append(out, person{r.ID, r.Email, r.Name, r.Role, r.JoinedAt})
+		out = append(out, person{r.ID, r.Email, r.Name, r.Role, r.JoinedAt, r.EmailConfirmedAt != nil})
 	}
 	return out, err
 }
@@ -163,11 +165,11 @@ func (p place) person(ctx context.Context, q *db.Queries, user uuid.UUID) (perso
 	if p.project != nil {
 		var r db.GetGuestRow
 		r, err = q.GetGuest(ctx, db.GetGuestParams{AccountID: p.project.ID, UserID: user})
-		out = person{r.ID, r.Email, r.Name, r.Role, r.JoinedAt}
+		out = person{r.ID, r.Email, r.Name, r.Role, r.JoinedAt, r.EmailConfirmedAt != nil}
 	} else {
 		var r db.GetMemberRow
 		r, err = q.GetMember(ctx, db.GetMemberParams{OrganizationID: p.org.ID, UserID: user})
-		out = person{r.ID, r.Email, r.Name, r.Role, r.JoinedAt}
+		out = person{r.ID, r.Email, r.Name, r.Role, r.JoinedAt, r.EmailConfirmedAt != nil}
 	}
 	if store.IsNotFound(err) {
 		return person{}, errNotThere
@@ -273,7 +275,7 @@ func (s *Service) list(ctx context.Context, by caller, req *customerv1.ListPeopl
 	}
 	for _, p := range people {
 		m := &customerv1.Person{
-			User: &identityv1.User{Id: p.id.String(), Email: p.email, Name: p.name}, Role: p.role, JoinedAt: timestamppb.New(p.joined), SshKeys: keys[p.id],
+			User: &identityv1.User{Id: p.id.String(), Email: p.email, Name: p.name}, Role: p.role, JoinedAt: timestamppb.New(p.joined), SshKeys: keys[p.id], EmailConfirmed: p.theirs,
 		}
 		if t, ok := active[p.id]; ok {
 			m.LastActiveAt = timestamppb.New(t)
@@ -328,15 +330,15 @@ func (s *Service) invite(ctx context.Context, tx pgx.Tx, q *db.Queries, by calle
 	if !slices.ContainsFunc(at.roles(), func(r auth.Role) bool { return r.ID == role }) {
 		return nil, "", errNoRole
 	}
-	switch u, err := q.GetUserByEmail(ctx, email); {
-	case store.IsNotFound(err):
-	case err != nil:
+	same, err := q.PeopleWithEmail(ctx, email)
+	if err != nil {
 		return nil, "", err
-	default:
-		here := []place{at}
-		if at.project != nil && at.org.Kind == "customer" {
-			here = append(here, place{org: at.org}) // who may touch all of its projects
-		}
+	}
+	here := []place{at}
+	if at.project != nil && at.org.Kind == "customer" {
+		here = append(here, place{org: at.org}) // who may touch all of its projects
+	}
+	for _, u := range same {
 		for _, p := range here {
 			if _, err := p.person(ctx, q, u.ID); err == nil {
 				return nil, "", connect.NewError(connect.CodeAlreadyExists, email+" is here already")
@@ -362,20 +364,22 @@ func (s *Service) invite(ctx context.Context, tx pgx.Tx, q *db.Queries, by calle
 			return nil, "", connect.NewError(connect.CodeResourceExhausted, "there were "+strconv.Itoa(maxSent)+" invitations within a day: try again tomorrow")
 		}
 	}
+	emails, err := s.cfg.Emails(ctx, q)
+	if err != nil {
+		return nil, "", err
+	}
 	token, hash := identity.NewToken()
 	row, err := q.InsertPersonInvitation(ctx, db.InsertPersonInvitationParams{
 		OrganizationID: at.org.ID, AccountID: at.projectID(), Email: email, Role: role, TokenHash: hash, InvitedBy: &by.UserID,
-		Now: now, ExpiresAt: now.Add(identity.InvitationTTL),
+		// A customer who sees the link could use it themselves, with anybody's address.
+		Proves: emails || by.Role != "",
+		Now:    now, ExpiresAt: now.Add(identity.InvitationTTL),
 	})
 	if err != nil {
 		return nil, "", err
 	}
 	kind, _ := at.target()
 	if err := s.record(ctx, q, by, audit.ActionPersonInvited, "invitation", row.ID, map[string]string{"email": email, "role": role, "to": at.name(), "kind": kind}); err != nil {
-		return nil, "", err
-	}
-	emails, err := s.cfg.Emails(ctx, q)
-	if err != nil {
 		return nil, "", err
 	}
 	if emails {

@@ -25,8 +25,8 @@ UPDATE setup_tokens SET used_at = @now::timestamptz
 WHERE token_hash = @token_hash AND used_at IS NULL AND expires_at > @now;
 
 -- name: InsertUser :one
-INSERT INTO users (email, name, webauthn_handle, created_at)
-VALUES (@email, @name, @webauthn_handle, @now)
+INSERT INTO users (email, email_confirmed_at, name, webauthn_handle, created_at)
+VALUES (@email, sqlc.narg('confirmed_at'), @name, @webauthn_handle, @now)
 RETURNING *;
 
 -- name: GetUser :one
@@ -36,7 +36,8 @@ SELECT * FROM users WHERE id = @id;
 SELECT * FROM users WHERE webauthn_handle = @webauthn_handle;
 
 -- name: GetUserByEmail :one
-SELECT * FROM users WHERE lower(email) = lower(@email);
+-- Whoever has shown that the address is theirs.
+SELECT * FROM users WHERE lower(email) = lower(@email) AND email_confirmed_at IS NOT NULL;
 
 -- name: LockUser :exec
 -- Serialises changes to a user's passkeys.

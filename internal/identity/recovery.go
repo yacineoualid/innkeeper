@@ -23,6 +23,8 @@ var (
 	ErrUnknownAccount = errors.New("no account has this email address")
 	// ErrAccountDisabled means that the account cannot sign in.
 	ErrAccountDisabled = errors.New("this account is disabled")
+	// ErrSeveralAccounts means that nobody knows which account is meant.
+	ErrSeveralAccounts = errors.New("several accounts say that this is their address, and none has shown it")
 
 	// ErrNoOwner means that nobody has set the installation up yet.
 	ErrNoOwner = errors.New("there is no owner yet")
@@ -49,13 +51,16 @@ func (s *Service) IssueOwnerRecoveryURL(ctx context.Context) (string, error) {
 // administrator can call it, through `innkeeper-core recovery-url`.
 func (s *Service) IssueRecoveryURL(ctx context.Context, email string) (string, error) {
 	q := s.store.Queries()
-	u, err := q.GetUserByEmail(ctx, email)
-	if store.IsNotFound(err) {
-		return "", ErrUnknownAccount
-	}
-	if err != nil {
+	all, err := q.PeopleWithEmail(ctx, email)
+	switch {
+	case err != nil:
 		return "", err
+	case len(all) == 0:
+		return "", ErrUnknownAccount
+	case len(all) > 1 && all[0].EmailConfirmedAt == nil:
+		return "", ErrSeveralAccounts
 	}
+	u := all[0]
 	if u.DisabledAt != nil {
 		return "", ErrAccountDisabled
 	}

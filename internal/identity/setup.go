@@ -197,7 +197,7 @@ func (h setupHandler) FinishCreateFirstAdmin(ctx context.Context, req *setupv1.F
 			return errBadSetupToken
 		}
 		created, err = q.InsertUser(ctx, db.InsertUserParams{
-			Email: c.UserEmail, Name: c.UserName, WebauthnHandle: c.UserHandle, Now: now,
+			Email: c.UserEmail, ConfirmedAt: &now, Name: c.UserName, WebauthnHandle: c.UserHandle, Now: now,
 		})
 		if err != nil {
 			return err

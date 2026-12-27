@@ -119,6 +119,22 @@ func (s *Service) send(ctx context.Context, tx pgx.Tx, q *db.Queries, i db.Invoi
 	return nil
 }
 
+// SendOrderBill has the bill of an order sent to the customer once more. Without a relay, or if
+// it is not issued, nothing is.
+func (s *Service) SendOrderBill(ctx context.Context, tx pgx.Tx, q *db.Queries, invoice uuid.UUID) error {
+	i, err := q.GetInvoice(ctx, invoice)
+	if store.IsNotFound(err) || err == nil && i.Number == nil {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if err := s.send(ctx, tx, q, i, "", s.now()); err != nil && !errors.Is(err, errNobody) && !errors.Is(err, errNoRelay) {
+		return err
+	}
+	return nil
+}
+
 // SendInvoice implements the InvoiceService.
 func (s *Service) SendInvoice(ctx context.Context, req *billingv1.SendInvoiceRequest) (*billingv1.SendInvoiceResponse, error) {
 	customer, id, err := ids(req.GetCustomerId(), req.GetInvoiceId(), errNoInvoice)

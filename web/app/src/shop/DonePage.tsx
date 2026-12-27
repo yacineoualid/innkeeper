@@ -2,13 +2,14 @@
 
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import {
+  OrderAccount,
   type OrderedSite,
   OrderState,
   type PlacedOrder,
   SiteBegins,
   SiteStep,
 } from "@innkeeper/api";
-import { buttonClasses, Notice } from "@innkeeper/ui";
+import { Button, buttonClasses, Notice } from "@innkeeper/ui";
 import { Circle, CircleCheck, LoaderCircle } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { PayCodePicture } from "../components/billing/PayCodePicture.tsx";
@@ -33,6 +34,7 @@ export function DonePage({
   language,
   back,
   again = AGAIN,
+  leave = (url) => location.assign(url),
 }: {
   client: ShopClient;
   token: string;
@@ -40,6 +42,8 @@ export function DonePage({
   /** The payment service sent them back, after their bank or its own page. */
   back: boolean;
   again?: number;
+  /** Goes to another page. */
+  leave?: (url: string) => void;
 }) {
   const w = shopWords[language];
   const [order, setOrder] = useState<PlacedOrder>();
@@ -115,6 +119,7 @@ export function DonePage({
       {order.state === OrderState.ACCEPTED && order.site && (
         <Site site={order.site} language={language} />
       )}
+      <Account order={order} client={client} token={token} language={language} leave={leave} />
       {order.trial && <Notice tone="warning">{w.trial}</Notice>}
       {order.state === OrderState.WAITING && <Transfer order={order} language={language} />}
       {over && (
@@ -125,6 +130,64 @@ export function DonePage({
         </p>
       )}
     </div>
+  );
+}
+
+/**
+ * Leads to the account of whoever ordered, while their site is being made (ADR-0051,
+ * decision 19). It is made on a page of its own: this one has Stripe's program beside it.
+ */
+function Account({
+  order,
+  client,
+  token,
+  language,
+  leave,
+}: {
+  order: PlacedOrder;
+  client: ShopClient;
+  token: string;
+  language: Language;
+  leave: (url: string) => void;
+}) {
+  const w = shopWords[language].access;
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>();
+  if (order.account === OrderAccount.UNSPECIFIED) return null;
+
+  async function open() {
+    setBusy(true);
+    setError(undefined);
+    try {
+      leave((await client.openAccount({ token })).url);
+    } catch (e) {
+      setError(e);
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section
+      aria-label={w.title}
+      className="flex flex-col items-start gap-4 rounded-xl border border-line bg-surface p-6"
+    >
+      <h2 className="text-lg font-semibold">{w.title}</h2>
+      {order.account === OrderAccount.THERE ? (
+        <a href="/panel" className={buttonClasses({ variant: "secondary" })}>
+          {w.enter}
+        </a>
+      ) : (
+        <>
+          <p>{w.text}</p>
+          <p className="text-sm text-fg-muted">{w.passkey}</p>
+          <Button variant="primary" busy={busy} onClick={() => void open()}>
+            {w.open}
+          </Button>
+          {error !== undefined && <Notice tone="danger">{errorMessage(error)}</Notice>}
+          <p className="text-sm text-fg-muted">{w.later}</p>
+        </>
+      )}
+    </section>
   );
 }
 

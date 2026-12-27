@@ -14,6 +14,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/yacineoualid/innkeeper/internal/billing/paper"
+	"github.com/yacineoualid/innkeeper/internal/identity"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
 	"github.com/yacineoualid/innkeeper/internal/mailer"
 	"github.com/yacineoualid/innkeeper/internal/sales"
@@ -32,7 +33,10 @@ const (
 
 // Subscribers returns the job that writes to those who ordered.
 func (s *Service) Subscribers() []jobs.Subscriber {
-	return []jobs.Subscriber{{Name: "orders", Types: []string{eventAccepted, eventPaid, eventLapsed, eventBounced, eventReady}, Handle: s.letter}}
+	return []jobs.Subscriber{
+		{Name: "orders", Types: []string{eventAccepted, eventPaid, eventLapsed, eventBounced, eventReady}, Handle: s.letter},
+		{Name: "corrected addresses", Types: []string{identity.EventAddressChanged}, Handle: s.corrected},
+	}
 }
 
 // letter writes to whoever ordered about what happened.
@@ -49,11 +53,11 @@ func (s *Service) letter(ctx context.Context, e jobs.Event) error {
 	if err != nil {
 		return err
 	}
-	b, err := buyerOf(o)
+	to, err := q.EmailOfOrder(ctx, id)
 	if err != nil {
-		return jobs.GiveUp(err)
+		return err
 	}
-	if b.GetEmail() == "" || e.Type == eventAccepted && o.ConfirmedAt != nil {
+	if to == "" || e.Type == eventAccepted && o.ConfirmedAt != nil {
 		return nil // somebody was here
 	}
 	seller, err := q.GetSeller(ctx)
@@ -61,7 +65,7 @@ func (s *Service) letter(ctx context.Context, e jobs.Event) error {
 		return err
 	}
 	host, w := cmp.Or(seller.TradeName, seller.LegalName), wordsIn(o.Language).mail
-	m := mailer.Email{To: b.GetEmail(), From: host, ReplyTo: seller.Email}
+	m := mailer.Email{To: to, From: host, ReplyTo: seller.Email}
 	switch e.Type {
 	case eventAccepted:
 		m.Subject = fmt.Sprintf(w.subject, o.Number, host)

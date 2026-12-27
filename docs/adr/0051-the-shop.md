@@ -92,7 +92,11 @@ Measured again once it was built, on the same day and in the same lab, from the 
 
     Refined while building it: a domain that does not lead here yet goes to the site once that is there, so that nothing waits for it. The page and the email say what to enter in its DNS. An empty site is at the domain as soon as that leads here. WordPress stays at the first address until its owner moves it with a click in the panel, as the address is in its content.
 19. **The account comes after the payment** (Q1). While the site is being made, the page says what a passkey is, and offers to make one. The link in the email leads to the same. So nobody has to think of a password in the middle of buying something, and nobody is lost whose device cannot make one.
+
+    Refined while building it: the page of the order leads to the page of the invitation, which speaks the language of the order. The page of the order itself makes no passkeys, as Stripe's program is beside it. It offers this for a day, and only for what is paid.
 20. **An address that nobody has confirmed is no proof.** Somebody may have mistyped it. So getting back in by email works only for an address whose owner has clicked on a link in an email. Until then, the panel asks for it, and lets them correct it.
+
+    Refined while building it: they click on the link while they are signed in, so that nobody can have a stranger confirm an address for them. An address that nobody has confirmed belongs to nobody: whoever really has it can make an account with it. This changes [ADR-0009](0009-identity-passkeys-and-sessions.md), decision 1: addresses are unique among those that are confirmed. All accounts from before count as confirmed. Everybody can now change their address in the same way. If a mistyped one is corrected, the bills go to the right one, and the confirmation and the bill are sent again.
 21. **The server gets ready before the shop opens**: PHP, MariaDB and WordPress are there when the first order comes.
 
     Refined while building it: every server for sites gets ready when somebody looks at the page *Shop*, and Innkeeper looks after it every hour as long as the shop is open. The list of what a shop needs has it among the advice, as an order on a server that is not ready only takes longer.

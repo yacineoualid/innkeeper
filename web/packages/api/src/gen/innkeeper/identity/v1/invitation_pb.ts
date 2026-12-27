@@ -17,7 +17,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file innkeeper/identity/v1/invitation.proto.
  */
 export const file_innkeeper_identity_v1_invitation: GenFile = /*@__PURE__*/
-  fileDesc("CiZpbm5rZWVwZXIvaWRlbnRpdHkvdjEvaW52aXRhdGlvbi5wcm90bxIVaW5ua2VlcGVyLmlkZW50aXR5LnYxIiUKFEdldEludml0YXRpb25SZXF1ZXN0Eg0KBXRva2VuGAEgASgJIv0BChVHZXRJbnZpdGF0aW9uUmVzcG9uc2USGQoRb3JnYW5pemF0aW9uX25hbWUYASABKAkSDQoFZW1haWwYAiABKAkSEQoJcm9sZV9uYW1lGAMgASgJEhQKDGludml0ZXJfbmFtZRgEIAEoCRIuCgpleHBpcmVzX2F0GAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIWCg5hY2NvdW50X2V4aXN0cxgGIAEoCBIzCgRraW5kGAcgASgOMiUuaW5ua2VlcGVyLmlkZW50aXR5LnYxLkludml0YXRpb25LaW5kEhQKDHByb2plY3RfbmFtZRgIIAEoCSI7ChxCZWdpbkFjY2VwdEludml0YXRpb25SZXF1ZXN0Eg0KBXRva2VuGAEgASgJEgwKBG5hbWUYAiABKAkiUwodQmVnaW5BY2NlcHRJbnZpdGF0aW9uUmVzcG9uc2USEwoLY2VyZW1vbnlfaWQYASABKAkSHQoVY3JlYXRpb25fb3B0aW9uc19qc29uGAIgASgJIk0KHUZpbmlzaEFjY2VwdEludml0YXRpb25SZXF1ZXN0EhMKC2NlcmVtb255X2lkGAEgASgJEhcKD2NyZWRlbnRpYWxfanNvbhgCIAEoCSJLCh5GaW5pc2hBY2NlcHRJbnZpdGF0aW9uUmVzcG9uc2USKQoEdXNlchgBIAEoCzIbLmlubmtlZXBlci5pZGVudGl0eS52MS5Vc2VyIigKF0FjY2VwdEludml0YXRpb25SZXF1ZXN0Eg0KBXRva2VuGAEgASgJIhoKGEFjY2VwdEludml0YXRpb25SZXNwb25zZSqHAQoOSW52aXRhdGlvbktpbmQSHwobSU5WSVRBVElPTl9LSU5EX1VOU1BFQ0lGSUVEEAASGQoVSU5WSVRBVElPTl9LSU5EX1NUQUZGEAESHAoYSU5WSVRBVElPTl9LSU5EX0NVU1RPTUVSEAISGwoXSU5WSVRBVElPTl9LSU5EX1BST0pFQ1QQAzKcBAoRSW52aXRhdGlvblNlcnZpY2UScwoNR2V0SW52aXRhdGlvbhIrLmlubmtlZXBlci5pZGVudGl0eS52MS5HZXRJbnZpdGF0aW9uUmVxdWVzdBosLmlubmtlZXBlci5pZGVudGl0eS52MS5HZXRJbnZpdGF0aW9uUmVzcG9uc2UiB5ACAcjzGAISiAEKFUJlZ2luQWNjZXB0SW52aXRhdGlvbhIzLmlubmtlZXBlci5pZGVudGl0eS52MS5CZWdpbkFjY2VwdEludml0YXRpb25SZXF1ZXN0GjQuaW5ua2VlcGVyLmlkZW50aXR5LnYxLkJlZ2luQWNjZXB0SW52aXRhdGlvblJlc3BvbnNlIgTI8xgCEosBChZGaW5pc2hBY2NlcHRJbnZpdGF0aW9uEjQuaW5ua2VlcGVyLmlkZW50aXR5LnYxLkZpbmlzaEFjY2VwdEludml0YXRpb25SZXF1ZXN0GjUuaW5ua2VlcGVyLmlkZW50aXR5LnYxLkZpbmlzaEFjY2VwdEludml0YXRpb25SZXNwb25zZSIEyPMYAhJ5ChBBY2NlcHRJbnZpdGF0aW9uEi4uaW5ua2VlcGVyLmlkZW50aXR5LnYxLkFjY2VwdEludml0YXRpb25SZXF1ZXN0Gi8uaW5ua2VlcGVyLmlkZW50aXR5LnYxLkFjY2VwdEludml0YXRpb25SZXNwb25zZSIEyPMYAULtAQoZY29tLmlubmtlZXBlci5pZGVudGl0eS52MUIPSW52aXRhdGlvblByb3RvUAFaSWdpdGh1Yi5jb20veWFjaW5lb3VhbGlkL2lubmtlZXBlci9nZW4vZ28vaW5ua2VlcGVyL2lkZW50aXR5L3YxO2lkZW50aXR5djGiAgNJSViqAhVJbm5rZWVwZXIuSWRlbnRpdHkuVjHKAhVJbm5rZWVwZXJcSWRlbnRpdHlcVjHiAiFJbm5rZWVwZXJcSWRlbnRpdHlcVjFcR1BCTWV0YWRhdGHqAhdJbm5rZWVwZXI6OklkZW50aXR5OjpWMWIGcHJvdG8z", [file_google_protobuf_timestamp, file_innkeeper_identity_v1_identity, file_innkeeper_options_v1_options]);
+  fileDesc("CiZpbm5rZWVwZXIvaWRlbnRpdHkvdjEvaW52aXRhdGlvbi5wcm90bxIVaW5ua2VlcGVyLmlkZW50aXR5LnYxIiUKFEdldEludml0YXRpb25SZXF1ZXN0Eg0KBXRva2VuGAEgASgJIsUCChVHZXRJbnZpdGF0aW9uUmVzcG9uc2USGQoRb3JnYW5pemF0aW9uX25hbWUYASABKAkSDQoFZW1haWwYAiABKAkSEQoJcm9sZV9uYW1lGAMgASgJEhQKDGludml0ZXJfbmFtZRgEIAEoCRIuCgpleHBpcmVzX2F0GAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIWCg5hY2NvdW50X2V4aXN0cxgGIAEoCBIzCgRraW5kGAcgASgOMiUuaW5ua2VlcGVyLmlkZW50aXR5LnYxLkludml0YXRpb25LaW5kEhQKDHByb2plY3RfbmFtZRgIIAEoCRI0CgVvcmRlchgJIAEoCzIlLmlubmtlZXBlci5pZGVudGl0eS52MS5JbnZpdGVkQnlPcmRlchIQCghjb25maXJtcxgKIAEoCCJOCg5JbnZpdGVkQnlPcmRlchIOCgZudW1iZXIYASABKAkSEAoIbGFuZ3VhZ2UYAiABKAkSDAoEaG9zdBgDIAEoCRIMCgRuYW1lGAQgASgJIjsKHEJlZ2luQWNjZXB0SW52aXRhdGlvblJlcXVlc3QSDQoFdG9rZW4YASABKAkSDAoEbmFtZRgCIAEoCSJTCh1CZWdpbkFjY2VwdEludml0YXRpb25SZXNwb25zZRITCgtjZXJlbW9ueV9pZBgBIAEoCRIdChVjcmVhdGlvbl9vcHRpb25zX2pzb24YAiABKAkiTQodRmluaXNoQWNjZXB0SW52aXRhdGlvblJlcXVlc3QSEwoLY2VyZW1vbnlfaWQYASABKAkSFwoPY3JlZGVudGlhbF9qc29uGAIgASgJIksKHkZpbmlzaEFjY2VwdEludml0YXRpb25SZXNwb25zZRIpCgR1c2VyGAEgASgLMhsuaW5ua2VlcGVyLmlkZW50aXR5LnYxLlVzZXIiKAoXQWNjZXB0SW52aXRhdGlvblJlcXVlc3QSDQoFdG9rZW4YASABKAkiGgoYQWNjZXB0SW52aXRhdGlvblJlc3BvbnNlKocBCg5JbnZpdGF0aW9uS2luZBIfChtJTlZJVEFUSU9OX0tJTkRfVU5TUEVDSUZJRUQQABIZChVJTlZJVEFUSU9OX0tJTkRfU1RBRkYQARIcChhJTlZJVEFUSU9OX0tJTkRfQ1VTVE9NRVIQAhIbChdJTlZJVEFUSU9OX0tJTkRfUFJPSkVDVBADMpwEChFJbnZpdGF0aW9uU2VydmljZRJzCg1HZXRJbnZpdGF0aW9uEisuaW5ua2VlcGVyLmlkZW50aXR5LnYxLkdldEludml0YXRpb25SZXF1ZXN0GiwuaW5ua2VlcGVyLmlkZW50aXR5LnYxLkdldEludml0YXRpb25SZXNwb25zZSIHkAIByPMYAhKIAQoVQmVnaW5BY2NlcHRJbnZpdGF0aW9uEjMuaW5ua2VlcGVyLmlkZW50aXR5LnYxLkJlZ2luQWNjZXB0SW52aXRhdGlvblJlcXVlc3QaNC5pbm5rZWVwZXIuaWRlbnRpdHkudjEuQmVnaW5BY2NlcHRJbnZpdGF0aW9uUmVzcG9uc2UiBMjzGAISiwEKFkZpbmlzaEFjY2VwdEludml0YXRpb24SNC5pbm5rZWVwZXIuaWRlbnRpdHkudjEuRmluaXNoQWNjZXB0SW52aXRhdGlvblJlcXVlc3QaNS5pbm5rZWVwZXIuaWRlbnRpdHkudjEuRmluaXNoQWNjZXB0SW52aXRhdGlvblJlc3BvbnNlIgTI8xgCEnkKEEFjY2VwdEludml0YXRpb24SLi5pbm5rZWVwZXIuaWRlbnRpdHkudjEuQWNjZXB0SW52aXRhdGlvblJlcXVlc3QaLy5pbm5rZWVwZXIuaWRlbnRpdHkudjEuQWNjZXB0SW52aXRhdGlvblJlc3BvbnNlIgTI8xgBQu0BChljb20uaW5ua2VlcGVyLmlkZW50aXR5LnYxQg9JbnZpdGF0aW9uUHJvdG9QAVpJZ2l0aHViLmNvbS95YWNpbmVvdWFsaWQvaW5ua2VlcGVyL2dlbi9nby9pbm5rZWVwZXIvaWRlbnRpdHkvdjE7aWRlbnRpdHl2MaICA0lJWKoCFUlubmtlZXBlci5JZGVudGl0eS5WMcoCFUlubmtlZXBlclxJZGVudGl0eVxWMeICIUlubmtlZXBlclxJZGVudGl0eVxWMVxHUEJNZXRhZGF0YeoCF0lubmtlZXBlcjo6SWRlbnRpdHk6OlYxYgZwcm90bzM", [file_google_protobuf_timestamp, file_innkeeper_identity_v1_identity, file_innkeeper_options_v1_options]);
 
 /**
  * GetInvitationRequest carries the token from the invitation link.
@@ -98,6 +98,21 @@ export type GetInvitationResponse = Message<"innkeeper.identity.v1.GetInvitation
    * @generated from field: string project_name = 8;
    */
   projectName: string;
+
+  /**
+   * Set if the person invited themselves, with an order in the host's shop.
+   *
+   * @generated from field: innkeeper.identity.v1.InvitedByOrder order = 9;
+   */
+  order?: InvitedByOrder | undefined;
+
+  /**
+   * Whoever has the link accepted already, on the page of their order. All that is left is to
+   * show that the address is theirs, with AccountService.ConfirmAddress.
+   *
+   * @generated from field: bool confirms = 10;
+   */
+  confirms: boolean;
 };
 
 /**
@@ -106,6 +121,46 @@ export type GetInvitationResponse = Message<"innkeeper.identity.v1.GetInvitation
  */
 export const GetInvitationResponseSchema: GenMessage<GetInvitationResponse> = /*@__PURE__*/
   messageDesc(file_innkeeper_identity_v1_invitation, 1);
+
+/**
+ * InvitedByOrder is an order in the host's shop.
+ *
+ * @generated from message innkeeper.identity.v1.InvitedByOrder
+ */
+export type InvitedByOrder = Message<"innkeeper.identity.v1.InvitedByOrder"> & {
+  /**
+   * @generated from field: string number = 1;
+   */
+  number: string;
+
+  /**
+   * "en" or "de".
+   *
+   * @generated from field: string language = 2;
+   */
+  language: string;
+
+  /**
+   * Who sells.
+   *
+   * @generated from field: string host = 3;
+   */
+  host: string;
+
+  /**
+   * As they wrote it; empty for a firm.
+   *
+   * @generated from field: string name = 4;
+   */
+  name: string;
+};
+
+/**
+ * Describes the message innkeeper.identity.v1.InvitedByOrder.
+ * Use `create(InvitedByOrderSchema)` to create a new message.
+ */
+export const InvitedByOrderSchema: GenMessage<InvitedByOrder> = /*@__PURE__*/
+  messageDesc(file_innkeeper_identity_v1_invitation, 2);
 
 /**
  * BeginAcceptInvitationRequest starts creating an account.
@@ -133,7 +188,7 @@ export type BeginAcceptInvitationRequest = Message<"innkeeper.identity.v1.BeginA
  * Use `create(BeginAcceptInvitationRequestSchema)` to create a new message.
  */
 export const BeginAcceptInvitationRequestSchema: GenMessage<BeginAcceptInvitationRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_identity_v1_invitation, 2);
+  messageDesc(file_innkeeper_identity_v1_invitation, 3);
 
 /**
  * BeginAcceptInvitationResponse holds what the browser needs to create a
@@ -162,7 +217,7 @@ export type BeginAcceptInvitationResponse = Message<"innkeeper.identity.v1.Begin
  * Use `create(BeginAcceptInvitationResponseSchema)` to create a new message.
  */
 export const BeginAcceptInvitationResponseSchema: GenMessage<BeginAcceptInvitationResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_identity_v1_invitation, 3);
+  messageDesc(file_innkeeper_identity_v1_invitation, 4);
 
 /**
  * FinishAcceptInvitationRequest carries the new passkey.
@@ -191,7 +246,7 @@ export type FinishAcceptInvitationRequest = Message<"innkeeper.identity.v1.Finis
  * Use `create(FinishAcceptInvitationRequestSchema)` to create a new message.
  */
 export const FinishAcceptInvitationRequestSchema: GenMessage<FinishAcceptInvitationRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_identity_v1_invitation, 4);
+  messageDesc(file_innkeeper_identity_v1_invitation, 5);
 
 /**
  * FinishAcceptInvitationResponse describes the new account.
@@ -210,7 +265,7 @@ export type FinishAcceptInvitationResponse = Message<"innkeeper.identity.v1.Fini
  * Use `create(FinishAcceptInvitationResponseSchema)` to create a new message.
  */
 export const FinishAcceptInvitationResponseSchema: GenMessage<FinishAcceptInvitationResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_identity_v1_invitation, 5);
+  messageDesc(file_innkeeper_identity_v1_invitation, 6);
 
 /**
  * AcceptInvitationRequest carries the token from the invitation link.
@@ -229,7 +284,7 @@ export type AcceptInvitationRequest = Message<"innkeeper.identity.v1.AcceptInvit
  * Use `create(AcceptInvitationRequestSchema)` to create a new message.
  */
 export const AcceptInvitationRequestSchema: GenMessage<AcceptInvitationRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_identity_v1_invitation, 6);
+  messageDesc(file_innkeeper_identity_v1_invitation, 7);
 
 /**
  * AcceptInvitationResponse has no fields.
@@ -244,7 +299,7 @@ export type AcceptInvitationResponse = Message<"innkeeper.identity.v1.AcceptInvi
  * Use `create(AcceptInvitationResponseSchema)` to create a new message.
  */
 export const AcceptInvitationResponseSchema: GenMessage<AcceptInvitationResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_identity_v1_invitation, 7);
+  messageDesc(file_innkeeper_identity_v1_invitation, 8);
 
 /**
  * InvitationKind is what an invitation is to.

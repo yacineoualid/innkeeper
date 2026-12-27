@@ -211,7 +211,7 @@ func (q *Queries) GetCustomer(ctx context.Context, id uuid.UUID) (Organization, 
 }
 
 const getGuest = `-- name: GetGuest :one
-SELECT u.id, u.email, u.name, p.role, p.created_at AS joined_at
+SELECT u.id, u.email, u.email_confirmed_at, u.name, p.role, p.created_at AS joined_at
 FROM project_members p
 JOIN users u ON u.id = p.user_id
 WHERE p.account_id = $1 AND p.user_id = $2
@@ -223,11 +223,12 @@ type GetGuestParams struct {
 }
 
 type GetGuestRow struct {
-	ID       uuid.UUID
-	Email    string
-	Name     string
-	Role     string
-	JoinedAt time.Time
+	ID               uuid.UUID
+	Email            string
+	EmailConfirmedAt *time.Time
+	Name             string
+	Role             string
+	JoinedAt         time.Time
 }
 
 func (q *Queries) GetGuest(ctx context.Context, arg GetGuestParams) (GetGuestRow, error) {
@@ -236,6 +237,7 @@ func (q *Queries) GetGuest(ctx context.Context, arg GetGuestParams) (GetGuestRow
 	err := row.Scan(
 		&i.ID,
 		&i.Email,
+		&i.EmailConfirmedAt,
 		&i.Name,
 		&i.Role,
 		&i.JoinedAt,
@@ -291,9 +293,9 @@ func (q *Queries) InsertGuest(ctx context.Context, arg InsertGuestParams) error 
 }
 
 const insertPersonInvitation = `-- name: InsertPersonInvitation :one
-INSERT INTO invitations (organization_id, account_id, email, role, token_hash, invited_by, created_at, expires_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-RETURNING id, organization_id, email, role, token_hash, invited_by, created_at, expires_at, accepted_at, accepted_by, revoked_at, account_id, emailed_at, email_problem
+INSERT INTO invitations (organization_id, account_id, email, role, token_hash, proves, invited_by, created_at, expires_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+RETURNING id, organization_id, email, role, token_hash, invited_by, created_at, expires_at, accepted_at, accepted_by, revoked_at, account_id, emailed_at, email_problem, proves, page_token_hash
 `
 
 type InsertPersonInvitationParams struct {
@@ -302,6 +304,7 @@ type InsertPersonInvitationParams struct {
 	Email          string
 	Role           string
 	TokenHash      []byte
+	Proves         bool
 	InvitedBy      *uuid.UUID
 	Now            time.Time
 	ExpiresAt      time.Time
@@ -314,6 +317,7 @@ func (q *Queries) InsertPersonInvitation(ctx context.Context, arg InsertPersonIn
 		arg.Email,
 		arg.Role,
 		arg.TokenHash,
+		arg.Proves,
 		arg.InvitedBy,
 		arg.Now,
 		arg.ExpiresAt,
@@ -334,6 +338,8 @@ func (q *Queries) InsertPersonInvitation(ctx context.Context, arg InsertPersonIn
 		&i.AccountID,
 		&i.EmailedAt,
 		&i.EmailProblem,
+		&i.Proves,
+		&i.PageTokenHash,
 	)
 	return i, err
 }
@@ -365,7 +371,9 @@ LEFT JOIN orders d ON d.customer_id = i.organization_id AND i.role = 'owner' AND
 JOIN organizations o ON o.id = i.organization_id
 LEFT JOIN users u ON u.id = i.invited_by
 LEFT JOIN hosting_accounts a ON a.id = i.account_id
-WHERE i.id = $1 AND i.accepted_at IS NULL AND i.revoked_at IS NULL AND i.expires_at > $2
+LEFT JOIN users p ON p.id = i.accepted_by
+WHERE i.id = $1 AND i.revoked_at IS NULL AND i.expires_at > $2
+    AND (i.accepted_at IS NULL OR p.email_confirmed_at IS NULL AND lower(p.email) = lower(i.email))
 `
 
 type InvitationToEmailParams struct {
@@ -389,6 +397,8 @@ type InvitationToEmailRow struct {
 }
 
 // With the order of which it comes, if nobody invited them: in the shop, people do so themselves.
+// Somebody who was faster, on the page of their order, gets it all the same: the link shows then
+// that the address is theirs.
 func (q *Queries) InvitationToEmail(ctx context.Context, arg InvitationToEmailParams) (InvitationToEmailRow, error) {
 	row := q.db.QueryRow(ctx, invitationToEmail, arg.ID, arg.Now)
 	var i InvitationToEmailRow
@@ -579,7 +589,7 @@ func (q *Queries) ListDatabaseToolSessions(ctx context.Context) ([]ListDatabaseT
 }
 
 const listGuests = `-- name: ListGuests :many
-SELECT u.id, u.email, u.name, p.role, p.created_at AS joined_at
+SELECT u.id, u.email, u.email_confirmed_at, u.name, p.role, p.created_at AS joined_at
 FROM project_members p
 JOIN users u ON u.id = p.user_id
 WHERE p.account_id = $1
@@ -587,11 +597,12 @@ ORDER BY lower(u.name), u.id
 `
 
 type ListGuestsRow struct {
-	ID       uuid.UUID
-	Email    string
-	Name     string
-	Role     string
-	JoinedAt time.Time
+	ID               uuid.UUID
+	Email            string
+	EmailConfirmedAt *time.Time
+	Name             string
+	Role             string
+	JoinedAt         time.Time
 }
 
 func (q *Queries) ListGuests(ctx context.Context, accountID uuid.UUID) ([]ListGuestsRow, error) {
@@ -606,6 +617,7 @@ func (q *Queries) ListGuests(ctx context.Context, accountID uuid.UUID) ([]ListGu
 		if err := rows.Scan(
 			&i.ID,
 			&i.Email,
+			&i.EmailConfirmedAt,
 			&i.Name,
 			&i.Role,
 			&i.JoinedAt,
@@ -784,7 +796,7 @@ func (q *Queries) RenewInvitationToken(ctx context.Context, arg RenewInvitationT
 const revokeInvitationByID = `-- name: RevokeInvitationByID :one
 UPDATE invitations SET revoked_at = $1::timestamptz
 WHERE id = $2 AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at > $1
-RETURNING id, organization_id, email, role, token_hash, invited_by, created_at, expires_at, accepted_at, accepted_by, revoked_at, account_id, emailed_at, email_problem
+RETURNING id, organization_id, email, role, token_hash, invited_by, created_at, expires_at, accepted_at, accepted_by, revoked_at, account_id, emailed_at, email_problem, proves, page_token_hash
 `
 
 type RevokeInvitationByIDParams struct {
@@ -810,6 +822,8 @@ func (q *Queries) RevokeInvitationByID(ctx context.Context, arg RevokeInvitation
 		&i.AccountID,
 		&i.EmailedAt,
 		&i.EmailProblem,
+		&i.Proves,
+		&i.PageTokenHash,
 	)
 	return i, err
 }

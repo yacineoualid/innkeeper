@@ -147,6 +147,7 @@ const (
 	ActionRecoveryLinkIssued    = "recovery.link_issued"
 	ActionRecoveryCompleted     = "recovery.completed"
 	ActionRecoveryRequested     = "recovery.requested"
+	ActionAddressConfirmed      = "account.address_confirmed"
 	ActionEmailRecoverySet      = "customer.email_recovery_set"
 	ActionLookBegan             = "customer.look_began"
 	ActionLookEnded             = "customer.look_ended"

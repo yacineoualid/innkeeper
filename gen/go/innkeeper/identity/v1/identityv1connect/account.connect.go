@@ -50,6 +50,15 @@ const (
 	// AccountServiceRevokeOtherSessionsProcedure is the procedure name of the AccountService's
 	// RevokeOtherSessions RPC.
 	AccountServiceRevokeOtherSessionsProcedure = "/innkeeper.identity.v1.AccountService/RevokeOtherSessions"
+	// AccountServiceSendAddressLinkProcedure is the procedure name of the AccountService's
+	// SendAddressLink RPC.
+	AccountServiceSendAddressLinkProcedure = "/innkeeper.identity.v1.AccountService/SendAddressLink"
+	// AccountServiceChangeAddressProcedure is the procedure name of the AccountService's ChangeAddress
+	// RPC.
+	AccountServiceChangeAddressProcedure = "/innkeeper.identity.v1.AccountService/ChangeAddress"
+	// AccountServiceConfirmAddressProcedure is the procedure name of the AccountService's
+	// ConfirmAddress RPC.
+	AccountServiceConfirmAddressProcedure = "/innkeeper.identity.v1.AccountService/ConfirmAddress"
 )
 
 var (
@@ -111,6 +120,27 @@ var (
 			Procedure:  AccountServiceRevokeOtherSessionsProcedure,
 		}
 	})
+	accountServiceSendAddressLinkSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_identity_v1_account_proto.Services().ByName("AccountService").Methods().ByName("SendAddressLink"),
+			Procedure:  AccountServiceSendAddressLinkProcedure,
+		}
+	})
+	accountServiceChangeAddressSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_identity_v1_account_proto.Services().ByName("AccountService").Methods().ByName("ChangeAddress"),
+			Procedure:  AccountServiceChangeAddressProcedure,
+		}
+	})
+	accountServiceConfirmAddressSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_identity_v1_account_proto.Services().ByName("AccountService").Methods().ByName("ConfirmAddress"),
+			Procedure:  AccountServiceConfirmAddressProcedure,
+		}
+	})
 )
 
 // AccountServiceClient is a client for the innkeeper.identity.v1.AccountService service.
@@ -134,6 +164,14 @@ type AccountServiceClient interface {
 	// RevokeOtherSessions ends every session of the caller except the current
 	// one.
 	RevokeOtherSessions(context.Context, *v1.RevokeOtherSessionsRequest) (*v1.RevokeOtherSessionsResponse, error)
+	// SendAddressLink sends an email to the caller's address, with a link that shows that it is
+	// theirs.
+	SendAddressLink(context.Context, *v1.SendAddressLinkRequest) (*v1.SendAddressLinkResponse, error)
+	// ChangeAddress sends such an email to another address. It is the caller's once they open the
+	// link.
+	ChangeAddress(context.Context, *v1.ChangeAddressRequest) (*v1.ChangeAddressResponse, error)
+	// ConfirmAddress shows with the link of an email that the address is the caller's.
+	ConfirmAddress(context.Context, *v1.ConfirmAddressRequest) (*v1.ConfirmAddressResponse, error)
 }
 
 // NewAccountServiceClient constructs a client for the innkeeper.identity.v1.AccountService service.
@@ -163,6 +201,14 @@ type AccountServiceHandler interface {
 	// RevokeOtherSessions ends every session of the caller except the current
 	// one.
 	RevokeOtherSessions(context.Context, *v1.RevokeOtherSessionsRequest) (*v1.RevokeOtherSessionsResponse, error)
+	// SendAddressLink sends an email to the caller's address, with a link that shows that it is
+	// theirs.
+	SendAddressLink(context.Context, *v1.SendAddressLinkRequest) (*v1.SendAddressLinkResponse, error)
+	// ChangeAddress sends such an email to another address. It is the caller's once they open the
+	// link.
+	ChangeAddress(context.Context, *v1.ChangeAddressRequest) (*v1.ChangeAddressResponse, error)
+	// ConfirmAddress shows with the link of an email that the address is the caller's.
+	ConfirmAddress(context.Context, *v1.ConfirmAddressRequest) (*v1.ConfirmAddressResponse, error)
 }
 
 // RegisterAccountServiceHandler registers svc as the innkeeper.identity.v1.AccountService
@@ -178,6 +224,9 @@ func RegisterAccountServiceHandler(server *connect.Server, svc AccountServiceHan
 		connect.Method{Spec: accountServiceListSessionsSpec(), Handler: adapter.listSessions},
 		connect.Method{Spec: accountServiceRevokeSessionSpec(), Handler: adapter.revokeSession},
 		connect.Method{Spec: accountServiceRevokeOtherSessionsSpec(), Handler: adapter.revokeOtherSessions},
+		connect.Method{Spec: accountServiceSendAddressLinkSpec(), Handler: adapter.sendAddressLink},
+		connect.Method{Spec: accountServiceChangeAddressSpec(), Handler: adapter.changeAddress},
+		connect.Method{Spec: accountServiceConfirmAddressSpec(), Handler: adapter.confirmAddress},
 	)
 }
 
@@ -214,6 +263,18 @@ func (UnimplementedAccountServiceHandler) RevokeSession(context.Context, *v1.Rev
 
 func (UnimplementedAccountServiceHandler) RevokeOtherSessions(context.Context, *v1.RevokeOtherSessionsRequest) (*v1.RevokeOtherSessionsResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.identity.v1.AccountService.RevokeOtherSessions is not implemented")
+}
+
+func (UnimplementedAccountServiceHandler) SendAddressLink(context.Context, *v1.SendAddressLinkRequest) (*v1.SendAddressLinkResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.identity.v1.AccountService.SendAddressLink is not implemented")
+}
+
+func (UnimplementedAccountServiceHandler) ChangeAddress(context.Context, *v1.ChangeAddressRequest) (*v1.ChangeAddressResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.identity.v1.AccountService.ChangeAddress is not implemented")
+}
+
+func (UnimplementedAccountServiceHandler) ConfirmAddress(context.Context, *v1.ConfirmAddressRequest) (*v1.ConfirmAddressResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.identity.v1.AccountService.ConfirmAddress is not implemented")
 }
 
 type accountServiceClient struct {
@@ -279,6 +340,30 @@ func (c *accountServiceClient) RevokeSession(ctx context.Context, req *v1.Revoke
 func (c *accountServiceClient) RevokeOtherSessions(ctx context.Context, req *v1.RevokeOtherSessionsRequest) (*v1.RevokeOtherSessionsResponse, error) {
 	var res v1.RevokeOtherSessionsResponse
 	if err := c.client.CallUnary(ctx, accountServiceRevokeOtherSessionsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *accountServiceClient) SendAddressLink(ctx context.Context, req *v1.SendAddressLinkRequest) (*v1.SendAddressLinkResponse, error) {
+	var res v1.SendAddressLinkResponse
+	if err := c.client.CallUnary(ctx, accountServiceSendAddressLinkSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *accountServiceClient) ChangeAddress(ctx context.Context, req *v1.ChangeAddressRequest) (*v1.ChangeAddressResponse, error) {
+	var res v1.ChangeAddressResponse
+	if err := c.client.CallUnary(ctx, accountServiceChangeAddressSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *accountServiceClient) ConfirmAddress(ctx context.Context, req *v1.ConfirmAddressRequest) (*v1.ConfirmAddressResponse, error) {
+	var res v1.ConfirmAddressResponse
+	if err := c.client.CallUnary(ctx, accountServiceConfirmAddressSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -376,6 +461,42 @@ func (h accountServiceHandler) revokeOtherSessions(ctx context.Context, _ connec
 		return err
 	}
 	res, err := h.svc.RevokeOtherSessions(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h accountServiceHandler) sendAddressLink(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SendAddressLinkRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SendAddressLink(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h accountServiceHandler) changeAddress(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ChangeAddressRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ChangeAddress(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h accountServiceHandler) confirmAddress(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ConfirmAddressRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ConfirmAddress(ctx, &req)
 	if err != nil {
 		return err
 	}

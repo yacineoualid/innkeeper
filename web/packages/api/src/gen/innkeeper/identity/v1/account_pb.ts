@@ -15,7 +15,103 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file innkeeper/identity/v1/account.proto.
  */
 export const file_innkeeper_identity_v1_account: GenFile = /*@__PURE__*/
-  fileDesc("CiNpbm5rZWVwZXIvaWRlbnRpdHkvdjEvYWNjb3VudC5wcm90bxIVaW5ua2VlcGVyLmlkZW50aXR5LnYxIoUBCgdQYXNza2V5EgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSLgoKY3JlYXRlZF9hdBgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASMAoMbGFzdF91c2VkX2F0GAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCIVChNMaXN0UGFzc2tleXNSZXF1ZXN0IkgKFExpc3RQYXNza2V5c1Jlc3BvbnNlEjAKCHBhc3NrZXlzGAEgAygLMh4uaW5ua2VlcGVyLmlkZW50aXR5LnYxLlBhc3NrZXkiGAoWQmVnaW5BZGRQYXNza2V5UmVxdWVzdCJNChdCZWdpbkFkZFBhc3NrZXlSZXNwb25zZRITCgtjZXJlbW9ueV9pZBgBIAEoCRIdChVjcmVhdGlvbl9vcHRpb25zX2pzb24YAiABKAkiVQoXRmluaXNoQWRkUGFzc2tleVJlcXVlc3QSEwoLY2VyZW1vbnlfaWQYASABKAkSFwoPY3JlZGVudGlhbF9qc29uGAIgASgJEgwKBG5hbWUYAyABKAkiSwoYRmluaXNoQWRkUGFzc2tleVJlc3BvbnNlEi8KB3Bhc3NrZXkYASABKAsyHi5pbm5rZWVwZXIuaWRlbnRpdHkudjEuUGFzc2tleSIwChRSZW5hbWVQYXNza2V5UmVxdWVzdBIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJIhcKFVJlbmFtZVBhc3NrZXlSZXNwb25zZSIiChREZWxldGVQYXNza2V5UmVxdWVzdBIKCgJpZBgBIAEoCSIXChVEZWxldGVQYXNza2V5UmVzcG9uc2Ui4AEKB1Nlc3Npb24SCgoCaWQYASABKAkSLgoKY3JlYXRlZF9hdBgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASMAoMbGFzdF9zZWVuX2F0GAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgpleHBpcmVzX2F0GAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBISCgp1c2VyX2FnZW50GAUgASgJEhIKCmlwX2FkZHJlc3MYBiABKAkSDwoHY3VycmVudBgHIAEoCCIVChNMaXN0U2Vzc2lvbnNSZXF1ZXN0IkgKFExpc3RTZXNzaW9uc1Jlc3BvbnNlEjAKCHNlc3Npb25zGAEgAygLMh4uaW5ua2VlcGVyLmlkZW50aXR5LnYxLlNlc3Npb24iIgoUUmV2b2tlU2Vzc2lvblJlcXVlc3QSCgoCaWQYASABKAkiFwoVUmV2b2tlU2Vzc2lvblJlc3BvbnNlIhwKGlJldm9rZU90aGVyU2Vzc2lvbnNSZXF1ZXN0Ii4KG1Jldm9rZU90aGVyU2Vzc2lvbnNSZXNwb25zZRIPCgdyZXZva2VkGAEgASgDMsoHCg5BY2NvdW50U2VydmljZRJwCgxMaXN0UGFzc2tleXMSKi5pbm5rZWVwZXIuaWRlbnRpdHkudjEuTGlzdFBhc3NrZXlzUmVxdWVzdBorLmlubmtlZXBlci5pZGVudGl0eS52MS5MaXN0UGFzc2tleXNSZXNwb25zZSIHkAIByPMYARJ6Cg9CZWdpbkFkZFBhc3NrZXkSLS5pbm5rZWVwZXIuaWRlbnRpdHkudjEuQmVnaW5BZGRQYXNza2V5UmVxdWVzdBouLmlubmtlZXBlci5pZGVudGl0eS52MS5CZWdpbkFkZFBhc3NrZXlSZXNwb25zZSIIyPMYAdjzGAESeQoQRmluaXNoQWRkUGFzc2tleRIuLmlubmtlZXBlci5pZGVudGl0eS52MS5GaW5pc2hBZGRQYXNza2V5UmVxdWVzdBovLmlubmtlZXBlci5pZGVudGl0eS52MS5GaW5pc2hBZGRQYXNza2V5UmVzcG9uc2UiBMjzGAEScAoNUmVuYW1lUGFzc2tleRIrLmlubmtlZXBlci5pZGVudGl0eS52MS5SZW5hbWVQYXNza2V5UmVxdWVzdBosLmlubmtlZXBlci5pZGVudGl0eS52MS5SZW5hbWVQYXNza2V5UmVzcG9uc2UiBMjzGAESdAoNRGVsZXRlUGFzc2tleRIrLmlubmtlZXBlci5pZGVudGl0eS52MS5EZWxldGVQYXNza2V5UmVxdWVzdBosLmlubmtlZXBlci5pZGVudGl0eS52MS5EZWxldGVQYXNza2V5UmVzcG9uc2UiCMjzGAHY8xgBEnAKDExpc3RTZXNzaW9ucxIqLmlubmtlZXBlci5pZGVudGl0eS52MS5MaXN0U2Vzc2lvbnNSZXF1ZXN0GisuaW5ua2VlcGVyLmlkZW50aXR5LnYxLkxpc3RTZXNzaW9uc1Jlc3BvbnNlIgeQAgHI8xgBEnAKDVJldm9rZVNlc3Npb24SKy5pbm5rZWVwZXIuaWRlbnRpdHkudjEuUmV2b2tlU2Vzc2lvblJlcXVlc3QaLC5pbm5rZWVwZXIuaWRlbnRpdHkudjEuUmV2b2tlU2Vzc2lvblJlc3BvbnNlIgTI8xgBEoIBChNSZXZva2VPdGhlclNlc3Npb25zEjEuaW5ua2VlcGVyLmlkZW50aXR5LnYxLlJldm9rZU90aGVyU2Vzc2lvbnNSZXF1ZXN0GjIuaW5ua2VlcGVyLmlkZW50aXR5LnYxLlJldm9rZU90aGVyU2Vzc2lvbnNSZXNwb25zZSIEyPMYAULqAQoZY29tLmlubmtlZXBlci5pZGVudGl0eS52MUIMQWNjb3VudFByb3RvUAFaSWdpdGh1Yi5jb20veWFjaW5lb3VhbGlkL2lubmtlZXBlci9nZW4vZ28vaW5ua2VlcGVyL2lkZW50aXR5L3YxO2lkZW50aXR5djGiAgNJSViqAhVJbm5rZWVwZXIuSWRlbnRpdHkuVjHKAhVJbm5rZWVwZXJcSWRlbnRpdHlcVjHiAiFJbm5rZWVwZXJcSWRlbnRpdHlcVjFcR1BCTWV0YWRhdGHqAhdJbm5rZWVwZXI6OklkZW50aXR5OjpWMWIGcHJvdG8z", [file_google_protobuf_timestamp, file_innkeeper_options_v1_options]);
+  fileDesc("CiNpbm5rZWVwZXIvaWRlbnRpdHkvdjEvYWNjb3VudC5wcm90bxIVaW5ua2VlcGVyLmlkZW50aXR5LnYxIhgKFlNlbmRBZGRyZXNzTGlua1JlcXVlc3QiGQoXU2VuZEFkZHJlc3NMaW5rUmVzcG9uc2UiJQoUQ2hhbmdlQWRkcmVzc1JlcXVlc3QSDQoFZW1haWwYASABKAkiFwoVQ2hhbmdlQWRkcmVzc1Jlc3BvbnNlIiYKFUNvbmZpcm1BZGRyZXNzUmVxdWVzdBINCgV0b2tlbhgBIAEoCSInChZDb25maXJtQWRkcmVzc1Jlc3BvbnNlEg0KBWVtYWlsGAEgASgJIoUBCgdQYXNza2V5EgoKAmlkGAEgASgJEgwKBG5hbWUYAiABKAkSLgoKY3JlYXRlZF9hdBgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASMAoMbGFzdF91c2VkX2F0GAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCIVChNMaXN0UGFzc2tleXNSZXF1ZXN0IkgKFExpc3RQYXNza2V5c1Jlc3BvbnNlEjAKCHBhc3NrZXlzGAEgAygLMh4uaW5ua2VlcGVyLmlkZW50aXR5LnYxLlBhc3NrZXkiGAoWQmVnaW5BZGRQYXNza2V5UmVxdWVzdCJNChdCZWdpbkFkZFBhc3NrZXlSZXNwb25zZRITCgtjZXJlbW9ueV9pZBgBIAEoCRIdChVjcmVhdGlvbl9vcHRpb25zX2pzb24YAiABKAkiVQoXRmluaXNoQWRkUGFzc2tleVJlcXVlc3QSEwoLY2VyZW1vbnlfaWQYASABKAkSFwoPY3JlZGVudGlhbF9qc29uGAIgASgJEgwKBG5hbWUYAyABKAkiSwoYRmluaXNoQWRkUGFzc2tleVJlc3BvbnNlEi8KB3Bhc3NrZXkYASABKAsyHi5pbm5rZWVwZXIuaWRlbnRpdHkudjEuUGFzc2tleSIwChRSZW5hbWVQYXNza2V5UmVxdWVzdBIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJIhcKFVJlbmFtZVBhc3NrZXlSZXNwb25zZSIiChREZWxldGVQYXNza2V5UmVxdWVzdBIKCgJpZBgBIAEoCSIXChVEZWxldGVQYXNza2V5UmVzcG9uc2Ui4AEKB1Nlc3Npb24SCgoCaWQYASABKAkSLgoKY3JlYXRlZF9hdBgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASMAoMbGFzdF9zZWVuX2F0GAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgpleHBpcmVzX2F0GAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBISCgp1c2VyX2FnZW50GAUgASgJEhIKCmlwX2FkZHJlc3MYBiABKAkSDwoHY3VycmVudBgHIAEoCCIVChNMaXN0U2Vzc2lvbnNSZXF1ZXN0IkgKFExpc3RTZXNzaW9uc1Jlc3BvbnNlEjAKCHNlc3Npb25zGAEgAygLMh4uaW5ua2VlcGVyLmlkZW50aXR5LnYxLlNlc3Npb24iIgoUUmV2b2tlU2Vzc2lvblJlcXVlc3QSCgoCaWQYASABKAkiFwoVUmV2b2tlU2Vzc2lvblJlc3BvbnNlIhwKGlJldm9rZU90aGVyU2Vzc2lvbnNSZXF1ZXN0Ii4KG1Jldm9rZU90aGVyU2Vzc2lvbnNSZXNwb25zZRIPCgdyZXZva2VkGAEgASgDMq0KCg5BY2NvdW50U2VydmljZRJwCgxMaXN0UGFzc2tleXMSKi5pbm5rZWVwZXIuaWRlbnRpdHkudjEuTGlzdFBhc3NrZXlzUmVxdWVzdBorLmlubmtlZXBlci5pZGVudGl0eS52MS5MaXN0UGFzc2tleXNSZXNwb25zZSIHkAIByPMYARJ6Cg9CZWdpbkFkZFBhc3NrZXkSLS5pbm5rZWVwZXIuaWRlbnRpdHkudjEuQmVnaW5BZGRQYXNza2V5UmVxdWVzdBouLmlubmtlZXBlci5pZGVudGl0eS52MS5CZWdpbkFkZFBhc3NrZXlSZXNwb25zZSIIyPMYAdjzGAESeQoQRmluaXNoQWRkUGFzc2tleRIuLmlubmtlZXBlci5pZGVudGl0eS52MS5GaW5pc2hBZGRQYXNza2V5UmVxdWVzdBovLmlubmtlZXBlci5pZGVudGl0eS52MS5GaW5pc2hBZGRQYXNza2V5UmVzcG9uc2UiBMjzGAEScAoNUmVuYW1lUGFzc2tleRIrLmlubmtlZXBlci5pZGVudGl0eS52MS5SZW5hbWVQYXNza2V5UmVxdWVzdBosLmlubmtlZXBlci5pZGVudGl0eS52MS5SZW5hbWVQYXNza2V5UmVzcG9uc2UiBMjzGAESdAoNRGVsZXRlUGFzc2tleRIrLmlubmtlZXBlci5pZGVudGl0eS52MS5EZWxldGVQYXNza2V5UmVxdWVzdBosLmlubmtlZXBlci5pZGVudGl0eS52MS5EZWxldGVQYXNza2V5UmVzcG9uc2UiCMjzGAHY8xgBEnAKDExpc3RTZXNzaW9ucxIqLmlubmtlZXBlci5pZGVudGl0eS52MS5MaXN0U2Vzc2lvbnNSZXF1ZXN0GisuaW5ua2VlcGVyLmlkZW50aXR5LnYxLkxpc3RTZXNzaW9uc1Jlc3BvbnNlIgeQAgHI8xgBEnAKDVJldm9rZVNlc3Npb24SKy5pbm5rZWVwZXIuaWRlbnRpdHkudjEuUmV2b2tlU2Vzc2lvblJlcXVlc3QaLC5pbm5rZWVwZXIuaWRlbnRpdHkudjEuUmV2b2tlU2Vzc2lvblJlc3BvbnNlIgTI8xgBEoIBChNSZXZva2VPdGhlclNlc3Npb25zEjEuaW5ua2VlcGVyLmlkZW50aXR5LnYxLlJldm9rZU90aGVyU2Vzc2lvbnNSZXF1ZXN0GjIuaW5ua2VlcGVyLmlkZW50aXR5LnYxLlJldm9rZU90aGVyU2Vzc2lvbnNSZXNwb25zZSIEyPMYARJ2Cg9TZW5kQWRkcmVzc0xpbmsSLS5pbm5rZWVwZXIuaWRlbnRpdHkudjEuU2VuZEFkZHJlc3NMaW5rUmVxdWVzdBouLmlubmtlZXBlci5pZGVudGl0eS52MS5TZW5kQWRkcmVzc0xpbmtSZXNwb25zZSIEyPMYARJ0Cg1DaGFuZ2VBZGRyZXNzEisuaW5ua2VlcGVyLmlkZW50aXR5LnYxLkNoYW5nZUFkZHJlc3NSZXF1ZXN0GiwuaW5ua2VlcGVyLmlkZW50aXR5LnYxLkNoYW5nZUFkZHJlc3NSZXNwb25zZSIIyPMYAdjzGAEScwoOQ29uZmlybUFkZHJlc3MSLC5pbm5rZWVwZXIuaWRlbnRpdHkudjEuQ29uZmlybUFkZHJlc3NSZXF1ZXN0Gi0uaW5ua2VlcGVyLmlkZW50aXR5LnYxLkNvbmZpcm1BZGRyZXNzUmVzcG9uc2UiBMjzGAFC6gEKGWNvbS5pbm5rZWVwZXIuaWRlbnRpdHkudjFCDEFjY291bnRQcm90b1ABWklnaXRodWIuY29tL3lhY2luZW91YWxpZC9pbm5rZWVwZXIvZ2VuL2dvL2lubmtlZXBlci9pZGVudGl0eS92MTtpZGVudGl0eXYxogIDSUlYqgIVSW5ua2VlcGVyLklkZW50aXR5LlYxygIVSW5ua2VlcGVyXElkZW50aXR5XFYx4gIhSW5ua2VlcGVyXElkZW50aXR5XFYxXEdQQk1ldGFkYXRh6gIXSW5ua2VlcGVyOjpJZGVudGl0eTo6VjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_innkeeper_options_v1_options]);
+
+/**
+ * SendAddressLinkRequest has no fields.
+ *
+ * @generated from message innkeeper.identity.v1.SendAddressLinkRequest
+ */
+export type SendAddressLinkRequest = Message<"innkeeper.identity.v1.SendAddressLinkRequest"> & {
+};
+
+/**
+ * Describes the message innkeeper.identity.v1.SendAddressLinkRequest.
+ * Use `create(SendAddressLinkRequestSchema)` to create a new message.
+ */
+export const SendAddressLinkRequestSchema: GenMessage<SendAddressLinkRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_identity_v1_account, 0);
+
+/**
+ * @generated from message innkeeper.identity.v1.SendAddressLinkResponse
+ */
+export type SendAddressLinkResponse = Message<"innkeeper.identity.v1.SendAddressLinkResponse"> & {
+};
+
+/**
+ * Describes the message innkeeper.identity.v1.SendAddressLinkResponse.
+ * Use `create(SendAddressLinkResponseSchema)` to create a new message.
+ */
+export const SendAddressLinkResponseSchema: GenMessage<SendAddressLinkResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_identity_v1_account, 1);
+
+/**
+ * @generated from message innkeeper.identity.v1.ChangeAddressRequest
+ */
+export type ChangeAddressRequest = Message<"innkeeper.identity.v1.ChangeAddressRequest"> & {
+  /**
+   * @generated from field: string email = 1;
+   */
+  email: string;
+};
+
+/**
+ * Describes the message innkeeper.identity.v1.ChangeAddressRequest.
+ * Use `create(ChangeAddressRequestSchema)` to create a new message.
+ */
+export const ChangeAddressRequestSchema: GenMessage<ChangeAddressRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_identity_v1_account, 2);
+
+/**
+ * @generated from message innkeeper.identity.v1.ChangeAddressResponse
+ */
+export type ChangeAddressResponse = Message<"innkeeper.identity.v1.ChangeAddressResponse"> & {
+};
+
+/**
+ * Describes the message innkeeper.identity.v1.ChangeAddressResponse.
+ * Use `create(ChangeAddressResponseSchema)` to create a new message.
+ */
+export const ChangeAddressResponseSchema: GenMessage<ChangeAddressResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_identity_v1_account, 3);
+
+/**
+ * @generated from message innkeeper.identity.v1.ConfirmAddressRequest
+ */
+export type ConfirmAddressRequest = Message<"innkeeper.identity.v1.ConfirmAddressRequest"> & {
+  /**
+   * The token of the link, or of an invitation that was accepted on the page of an order.
+   *
+   * @generated from field: string token = 1;
+   */
+  token: string;
+};
+
+/**
+ * Describes the message innkeeper.identity.v1.ConfirmAddressRequest.
+ * Use `create(ConfirmAddressRequestSchema)` to create a new message.
+ */
+export const ConfirmAddressRequestSchema: GenMessage<ConfirmAddressRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_identity_v1_account, 4);
+
+/**
+ * @generated from message innkeeper.identity.v1.ConfirmAddressResponse
+ */
+export type ConfirmAddressResponse = Message<"innkeeper.identity.v1.ConfirmAddressResponse"> & {
+  /**
+   * The address that is the caller's now.
+   *
+   * @generated from field: string email = 1;
+   */
+  email: string;
+};
+
+/**
+ * Describes the message innkeeper.identity.v1.ConfirmAddressResponse.
+ * Use `create(ConfirmAddressResponseSchema)` to create a new message.
+ */
+export const ConfirmAddressResponseSchema: GenMessage<ConfirmAddressResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_identity_v1_account, 5);
 
 /**
  * Passkey is a passkey registered for the caller.
@@ -55,7 +151,7 @@ export type Passkey = Message<"innkeeper.identity.v1.Passkey"> & {
  * Use `create(PasskeySchema)` to create a new message.
  */
 export const PasskeySchema: GenMessage<Passkey> = /*@__PURE__*/
-  messageDesc(file_innkeeper_identity_v1_account, 0);
+  messageDesc(file_innkeeper_identity_v1_account, 6);
 
 /**
  * ListPasskeysRequest has no fields.
@@ -70,7 +166,7 @@ export type ListPasskeysRequest = Message<"innkeeper.identity.v1.ListPasskeysReq
  * Use `create(ListPasskeysRequestSchema)` to create a new message.
  */
 export const ListPasskeysRequestSchema: GenMessage<ListPasskeysRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_identity_v1_account, 1);
+  messageDesc(file_innkeeper_identity_v1_account, 7);
 
 /**
  * ListPasskeysResponse lists the caller's passkeys.
@@ -89,7 +185,7 @@ export type ListPasskeysResponse = Message<"innkeeper.identity.v1.ListPasskeysRe
  * Use `create(ListPasskeysResponseSchema)` to create a new message.
  */
 export const ListPasskeysResponseSchema: GenMessage<ListPasskeysResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_identity_v1_account, 2);
+  messageDesc(file_innkeeper_identity_v1_account, 8);
 
 /**
  * BeginAddPasskeyRequest has no fields.
@@ -104,7 +200,7 @@ export type BeginAddPasskeyRequest = Message<"innkeeper.identity.v1.BeginAddPass
  * Use `create(BeginAddPasskeyRequestSchema)` to create a new message.
  */
 export const BeginAddPasskeyRequestSchema: GenMessage<BeginAddPasskeyRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_identity_v1_account, 3);
+  messageDesc(file_innkeeper_identity_v1_account, 9);
 
 /**
  * BeginAddPasskeyResponse holds what the browser needs to create a passkey.
@@ -133,7 +229,7 @@ export type BeginAddPasskeyResponse = Message<"innkeeper.identity.v1.BeginAddPas
  * Use `create(BeginAddPasskeyResponseSchema)` to create a new message.
  */
 export const BeginAddPasskeyResponseSchema: GenMessage<BeginAddPasskeyResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_identity_v1_account, 4);
+  messageDesc(file_innkeeper_identity_v1_account, 10);
 
 /**
  * FinishAddPasskeyRequest carries the new passkey.
@@ -169,7 +265,7 @@ export type FinishAddPasskeyRequest = Message<"innkeeper.identity.v1.FinishAddPa
  * Use `create(FinishAddPasskeyRequestSchema)` to create a new message.
  */
 export const FinishAddPasskeyRequestSchema: GenMessage<FinishAddPasskeyRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_identity_v1_account, 5);
+  messageDesc(file_innkeeper_identity_v1_account, 11);
 
 /**
  * FinishAddPasskeyResponse describes the new passkey.
@@ -188,7 +284,7 @@ export type FinishAddPasskeyResponse = Message<"innkeeper.identity.v1.FinishAddP
  * Use `create(FinishAddPasskeyResponseSchema)` to create a new message.
  */
 export const FinishAddPasskeyResponseSchema: GenMessage<FinishAddPasskeyResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_identity_v1_account, 6);
+  messageDesc(file_innkeeper_identity_v1_account, 12);
 
 /**
  * RenamePasskeyRequest names a passkey.
@@ -216,7 +312,7 @@ export type RenamePasskeyRequest = Message<"innkeeper.identity.v1.RenamePasskeyR
  * Use `create(RenamePasskeyRequestSchema)` to create a new message.
  */
 export const RenamePasskeyRequestSchema: GenMessage<RenamePasskeyRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_identity_v1_account, 7);
+  messageDesc(file_innkeeper_identity_v1_account, 13);
 
 /**
  * RenamePasskeyResponse has no fields.
@@ -231,7 +327,7 @@ export type RenamePasskeyResponse = Message<"innkeeper.identity.v1.RenamePasskey
  * Use `create(RenamePasskeyResponseSchema)` to create a new message.
  */
 export const RenamePasskeyResponseSchema: GenMessage<RenamePasskeyResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_identity_v1_account, 8);
+  messageDesc(file_innkeeper_identity_v1_account, 14);
 
 /**
  * DeletePasskeyRequest names the passkey to remove.
@@ -252,7 +348,7 @@ export type DeletePasskeyRequest = Message<"innkeeper.identity.v1.DeletePasskeyR
  * Use `create(DeletePasskeyRequestSchema)` to create a new message.
  */
 export const DeletePasskeyRequestSchema: GenMessage<DeletePasskeyRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_identity_v1_account, 9);
+  messageDesc(file_innkeeper_identity_v1_account, 15);
 
 /**
  * DeletePasskeyResponse has no fields.
@@ -267,7 +363,7 @@ export type DeletePasskeyResponse = Message<"innkeeper.identity.v1.DeletePasskey
  * Use `create(DeletePasskeyResponseSchema)` to create a new message.
  */
 export const DeletePasskeyResponseSchema: GenMessage<DeletePasskeyResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_identity_v1_account, 10);
+  messageDesc(file_innkeeper_identity_v1_account, 16);
 
 /**
  * Session is a signed-in browser or device.
@@ -330,7 +426,7 @@ export type Session = Message<"innkeeper.identity.v1.Session"> & {
  * Use `create(SessionSchema)` to create a new message.
  */
 export const SessionSchema: GenMessage<Session> = /*@__PURE__*/
-  messageDesc(file_innkeeper_identity_v1_account, 11);
+  messageDesc(file_innkeeper_identity_v1_account, 17);
 
 /**
  * ListSessionsRequest has no fields.
@@ -345,7 +441,7 @@ export type ListSessionsRequest = Message<"innkeeper.identity.v1.ListSessionsReq
  * Use `create(ListSessionsRequestSchema)` to create a new message.
  */
 export const ListSessionsRequestSchema: GenMessage<ListSessionsRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_identity_v1_account, 12);
+  messageDesc(file_innkeeper_identity_v1_account, 18);
 
 /**
  * ListSessionsResponse lists the caller's active sessions.
@@ -364,7 +460,7 @@ export type ListSessionsResponse = Message<"innkeeper.identity.v1.ListSessionsRe
  * Use `create(ListSessionsResponseSchema)` to create a new message.
  */
 export const ListSessionsResponseSchema: GenMessage<ListSessionsResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_identity_v1_account, 13);
+  messageDesc(file_innkeeper_identity_v1_account, 19);
 
 /**
  * RevokeSessionRequest names the session to end.
@@ -385,7 +481,7 @@ export type RevokeSessionRequest = Message<"innkeeper.identity.v1.RevokeSessionR
  * Use `create(RevokeSessionRequestSchema)` to create a new message.
  */
 export const RevokeSessionRequestSchema: GenMessage<RevokeSessionRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_identity_v1_account, 14);
+  messageDesc(file_innkeeper_identity_v1_account, 20);
 
 /**
  * RevokeSessionResponse has no fields.
@@ -400,7 +496,7 @@ export type RevokeSessionResponse = Message<"innkeeper.identity.v1.RevokeSession
  * Use `create(RevokeSessionResponseSchema)` to create a new message.
  */
 export const RevokeSessionResponseSchema: GenMessage<RevokeSessionResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_identity_v1_account, 15);
+  messageDesc(file_innkeeper_identity_v1_account, 21);
 
 /**
  * RevokeOtherSessionsRequest has no fields.
@@ -415,7 +511,7 @@ export type RevokeOtherSessionsRequest = Message<"innkeeper.identity.v1.RevokeOt
  * Use `create(RevokeOtherSessionsRequestSchema)` to create a new message.
  */
 export const RevokeOtherSessionsRequestSchema: GenMessage<RevokeOtherSessionsRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_identity_v1_account, 16);
+  messageDesc(file_innkeeper_identity_v1_account, 22);
 
 /**
  * RevokeOtherSessionsResponse says how many sessions ended.
@@ -434,7 +530,7 @@ export type RevokeOtherSessionsResponse = Message<"innkeeper.identity.v1.RevokeO
  * Use `create(RevokeOtherSessionsResponseSchema)` to create a new message.
  */
 export const RevokeOtherSessionsResponseSchema: GenMessage<RevokeOtherSessionsResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_identity_v1_account, 17);
+  messageDesc(file_innkeeper_identity_v1_account, 23);
 
 /**
  * AccountService manages the signed-in user's own passkeys and sessions.
@@ -524,6 +620,38 @@ export const AccountService: GenService<{
     methodKind: "unary";
     input: typeof RevokeOtherSessionsRequestSchema;
     output: typeof RevokeOtherSessionsResponseSchema;
+  },
+  /**
+   * SendAddressLink sends an email to the caller's address, with a link that shows that it is
+   * theirs.
+   *
+   * @generated from rpc innkeeper.identity.v1.AccountService.SendAddressLink
+   */
+  sendAddressLink: {
+    methodKind: "unary";
+    input: typeof SendAddressLinkRequestSchema;
+    output: typeof SendAddressLinkResponseSchema;
+  },
+  /**
+   * ChangeAddress sends such an email to another address. It is the caller's once they open the
+   * link.
+   *
+   * @generated from rpc innkeeper.identity.v1.AccountService.ChangeAddress
+   */
+  changeAddress: {
+    methodKind: "unary";
+    input: typeof ChangeAddressRequestSchema;
+    output: typeof ChangeAddressResponseSchema;
+  },
+  /**
+   * ConfirmAddress shows with the link of an email that the address is the caller's.
+   *
+   * @generated from rpc innkeeper.identity.v1.AccountService.ConfirmAddress
+   */
+  confirmAddress: {
+    methodKind: "unary";
+    input: typeof ConfirmAddressRequestSchema;
+    output: typeof ConfirmAddressResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_innkeeper_identity_v1_account, 0);
