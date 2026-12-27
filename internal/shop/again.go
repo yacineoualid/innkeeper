@@ -72,6 +72,9 @@ func (s *Service) waits(ctx context.Context, q *db.Queries, customer uuid.UUID) 
 	if owes, err := q.CustomerOwes(ctx, customer); err != nil || owes {
 		return &payFirst, err
 	}
+	if warned, err := q.CustomerWarned(ctx, customer); err != nil || warned {
+		return &askFirst, err
+	}
 	return nil, nil
 }
 

@@ -316,11 +316,13 @@ var about = []string{
 	"refund.created", "refund.updated", "refund.failed",
 	"charge.dispute.created", "charge.dispute.updated", "charge.dispute.closed", "charge.dispute.funds_withdrawn", "charge.dispute.funds_reinstated",
 	"payout.created", "payout.failed", "payout.reconciliation_completed",
+	"radar.early_fraud_warning.created",
 }
 
 func topic(kind string) pay.Topic {
 	for prefix, t := range map[string]pay.Topic{
 		"payment_method.": pay.AboutWay, "refund.": pay.AboutRefund, "charge.dispute.": pay.AboutDispute, "payout.": pay.AboutPayout,
+		"radar.early_fraud_warning.": pay.AboutWarning,
 	} {
 		if strings.HasPrefix(kind, prefix) {
 			return t

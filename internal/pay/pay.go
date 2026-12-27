@@ -80,6 +80,7 @@ type Service interface {
 	FindRefund(ctx context.Context, id uuid.UUID, payment string) (Refund, error)
 	LookRefund(ctx context.Context, id string) (Refund, error)
 	LookDispute(ctx context.Context, id string) (Dispute, error)
+	LookWarning(ctx context.Context, id string) (Warning, error)
 	LookPayout(ctx context.Context, id string) (Payout, error)
 
 	// Statement returns what moved on the host's account there, the oldest first, and what to
@@ -186,6 +187,8 @@ const (
 	AboutRefund  Topic = "refund"
 	AboutDispute Topic = "dispute"
 	AboutPayout  Topic = "payout"
+	// AboutWarning is about a bank that says that somebody else paid with a card.
+	AboutWarning Topic = "warning"
 )
 
 // News says that something is new about a thing, by the service's name for it. What is new
@@ -304,11 +307,21 @@ type Dispute struct {
 	State       DisputeState
 	// Taken says that the bank took the money, and Returned that it gave it back.
 	Taken, Returned bool
-	// Reason is the service's word.
+	// Reason is the service's word, and Fraud says that the bank means that somebody else paid.
 	Reason string
+	Fraud  bool
 	// AnswerBy is the last moment to answer. Zero for none.
 	AnswerBy time.Time
 	At       time.Time
+}
+
+// Warning is that a bank says of a payment that the owner of the card did not make it. Often it
+// comes before a dispute, and a payment that went back in full by then gets none.
+type Warning struct {
+	ID, Payment string
+	// Reason is the service's word.
+	Reason string
+	At     time.Time
 }
 
 // Payout is what the service sends to the host's bank, or takes from there, below zero.

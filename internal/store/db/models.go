@@ -456,6 +456,17 @@ type Firewall struct {
 	ChosenAt time.Time
 }
 
+type FraudWarning struct {
+	AttemptID uuid.UUID
+	Reason    string
+	Taken     bool
+	Stopped   bool
+	HeardAt   time.Time
+	State     string
+	DecidedAt *time.Time
+	DecidedBy *uuid.UUID
+}
+
 type GatewayDispute struct {
 	ServiceID  uuid.UUID
 	DisputeID  string

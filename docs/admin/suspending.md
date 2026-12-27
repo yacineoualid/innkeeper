@@ -47,9 +47,9 @@ To let nobody else in while you do the last step, [close the site to visitors](e
 
 ## Let it go on
 
-**A project can be suspended for several reasons side by side**: what you wrote, a bill that is not paid, and a product that has ended. It goes on once none is left.
+**A project can be suspended for several reasons side by side**: what you wrote, a [warning of a bank](cards.md#if-a-bank-warns-you), a bill that is not paid, and a product that has ended. It goes on once none is left.
 
-Choose **Let it go on**, in the same places. That takes away what you wrote, and that the product has ended. A bill that is not paid stays: [the payment](late-bills.md#it-goes-on-with-the-payment) ends that by itself, or more time that you give. All that ran before runs again within a minute, and the mail that came meanwhile is there. The owners get an email about this too.
+Choose **Let it go on**, in the same places. That takes away what you wrote, and that the product has ended. A bill that is not paid stays: [the payment](late-bills.md#it-goes-on-with-the-payment) ends that by itself, or more time that you give. A warning of a bank you decide under *Sales → Ways to pay*. All that ran before runs again within a minute, and the mail that came meanwhile is there. The owners get an email about this too.
 
 ## Several at once
 

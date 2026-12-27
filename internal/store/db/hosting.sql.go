@@ -44,6 +44,19 @@ func (q *Queries) CustomerOwes(ctx context.Context, customerID uuid.UUID) (bool,
 	return column_1, err
 }
 
+const customerWarned = `-- name: CustomerWarned :one
+SELECT EXISTS (SELECT 1 FROM suspensions s JOIN hosting_accounts a ON a.id = s.account_id
+    WHERE s.kind = 'fraud' AND a.customer_id = $1::uuid AND a.removed_at IS NULL)::boolean
+`
+
+// Whether projects of a customer are suspended because a bank warned of their card.
+func (q *Queries) CustomerWarned(ctx context.Context, customerID uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, customerWarned, customerID)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const deleteSuspension = `-- name: DeleteSuspension :execrows
 DELETE FROM suspensions WHERE account_id = $1 AND kind = $2
 `
@@ -181,7 +194,7 @@ func (q *Queries) InsertHostingAccount(ctx context.Context, arg InsertHostingAcc
 const listHostingAccounts = `-- name: ListHostingAccounts :many
 SELECT a.id, a.name, a.uid, a.node_id, a.generation, a.cpu_percent, a.memory_bytes, a.processes, a.disk_bytes,
     a.created_at, a.updated_at, a.removed_at, a.leaving_since, a.removal_problem, a.held, a.customer_id, c.name AS customer_name,
-    a.suspended_at, EXISTS (SELECT 1 FROM suspensions s WHERE s.account_id = a.id AND s.kind = 'staff')::boolean AS suspended_by_staff,
+    a.suspended_at, EXISTS (SELECT 1 FROM suspensions s WHERE s.account_id = a.id AND s.kind IN ('staff', 'fraud'))::boolean AS suspended_by_staff,
     a.plan_id, p.name AS plan_name,
     -- What lets that person in: roles in the customer, and in the project.
     COALESCE((SELECT m.role FROM memberships m WHERE m.organization_id = a.customer_id AND m.user_id = $1::uuid), '')::text AS customer_role,
@@ -330,7 +343,7 @@ func (q *Queries) ListHostingAccounts(ctx context.Context, arg ListHostingAccoun
 
 const listSuspensions = `-- name: ListSuspensions :many
 SELECT s.account_id, s.kind, s.at, s.by, s.reason, COALESCE(u.name, '')::text AS by_name FROM suspensions s LEFT JOIN users u ON u.id = s.by
-WHERE s.account_id = ANY ($1::uuid[]) ORDER BY s.account_id, array_position(ARRAY['staff', 'unpaid', 'ended'], s.kind)
+WHERE s.account_id = ANY ($1::uuid[]) ORDER BY s.account_id, array_position(ARRAY['staff', 'fraud', 'unpaid', 'ended'], s.kind)
 `
 
 type ListSuspensionsRow struct {

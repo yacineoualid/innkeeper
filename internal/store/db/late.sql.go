@@ -149,7 +149,7 @@ func (q *Queries) EndedForBill(ctx context.Context, arg EndedForBillParams) erro
 
 const endedProjects = `-- name: EndedProjects :many
 SELECT a.id, a.name, a.customer_id, coalesce(o.name, '')::text AS customer_name, s.at AS ended_at, e.keep_until, e.said_on, e.asked_on, a.removal_problem,
-    EXISTS (SELECT 1 FROM suspensions f WHERE f.account_id = a.id AND f.kind = 'staff')::boolean AS by_staff,
+    EXISTS (SELECT 1 FROM suspensions f WHERE f.account_id = a.id AND f.kind IN ('staff', 'fraud'))::boolean AS by_staff,
     EXISTS (SELECT 1 FROM memberships m WHERE m.organization_id = a.customer_id AND m.role = 'owner')::boolean AS has_owner
 FROM suspensions s JOIN hosting_accounts a ON a.id = s.account_id
 LEFT JOIN organizations o ON o.id = a.customer_id LEFT JOIN ended_projects e ON e.account_id = a.id

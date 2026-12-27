@@ -536,7 +536,8 @@ func newServices(ctx context.Context, o options, st *store.Store, keyring *secre
 	}, log)
 	var shopSvc *shop.Service
 	billingSvc = billing.New(st, billing.Config{
-		Ordered: func(ctx context.Context, payment pay.Payment) (bool, error) { return shopSvc.Ordered(ctx, payment) },
+		Ordered:     func(ctx context.Context, payment pay.Payment) (bool, error) { return shopSvc.Ordered(ctx, payment) },
+		OrderWarned: func(ctx context.Context, payment pay.Payment) (bool, error) { return shopSvc.Warned(ctx, payment) },
 		RefundFailed: func(ctx context.Context, ref uuid.UUID, problem string) error {
 			return shopSvc.RefundFailed(ctx, ref, problem)
 		},

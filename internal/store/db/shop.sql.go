@@ -48,7 +48,8 @@ func (q *Queries) BillOfOrder(ctx context.Context, invoiceID uuid.UUID) (bool, e
 }
 
 const cardTookBack = `-- name: CardTookBack :one
-SELECT EXISTS (SELECT 1 FROM orders o JOIN gateway_disputes d ON d.attempt_id = o.attempt_id WHERE o.card_id = $1 AND d.state <> 'won')::boolean
+SELECT (EXISTS (SELECT 1 FROM orders o JOIN gateway_disputes d ON d.attempt_id = o.attempt_id WHERE o.card_id = $1 AND d.state <> 'won')
+    OR EXISTS (SELECT 1 FROM orders o JOIN fraud_warnings w ON w.attempt_id = o.attempt_id WHERE o.card_id = $1 AND w.state <> 'let_go'))::boolean
 `
 
 // Whether somebody who ordered with this card took a payment back through their bank.
@@ -1792,6 +1793,20 @@ type SetOrderedSiteParams struct {
 // How the site begins says nothing about the price: it can change until somebody pays.
 func (q *Queries) SetOrderedSite(ctx context.Context, arg SetOrderedSiteParams) error {
 	_, err := q.db.Exec(ctx, setOrderedSite, arg.Begins, arg.Domain, arg.ID)
+	return err
+}
+
+const signOrder = `-- name: SignOrder :exec
+UPDATE orders SET signs = $1::text[] WHERE id = $2 AND state = 'review'
+`
+
+type SignOrderParams struct {
+	Signs []string
+	ID    uuid.UUID
+}
+
+func (q *Queries) SignOrder(ctx context.Context, arg SignOrderParams) error {
+	_, err := q.db.Exec(ctx, signOrder, arg.Signs, arg.ID)
 	return err
 }
 

@@ -46,6 +46,8 @@ Whoever comes through the [shop](shop.md) is new for 30 days, from their first p
 
 The customer's page says until when they are new. If you know somebody, choose **We know them**, and all of this ends at once. If you suspend a project of theirs, they stay new for 30 days more.
 
+**If a bank warns that their card was stolen**, Innkeeper suspends their projects at once, and asks you what to do ([more](cards.md#if-a-bank-warns-you)).
+
 Customers whom you added yourself are never new. If you have doubts about one, choose **Treat as new** at the foot of their page.
 
 ## Who may do what

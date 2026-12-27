@@ -13,6 +13,7 @@ import (
 	"connectrpc.com/connect/v2"
 	"github.com/google/uuid"
 
+	billingv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/billing/v1"
 	salesv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/sales/v1"
 	shopv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/shop/v1"
 	"github.com/yacineoualid/innkeeper/internal/billing"
@@ -495,6 +496,39 @@ func TestTookBack(t *testing.T) {
 	if s := h.row(second).Signs; len(s) != 1 || !strings.Contains(s[0], "took a payment back") {
 		t.Errorf("the signs are %q", s)
 	}
+}
+
+// TestWarnedOrder: a bank warns of a card while an order waits, and of one that was accepted.
+func TestWarnedOrder(t *testing.T) {
+	h := newShop(t)
+	withHost(h)
+	waits := h.somebody("Mallory", riskyCard, nil)
+	h.told = nil
+	h.stripe.Warn(*h.row(waits).PaymentID, "made_with_stolen_card")
+	h.news()
+	h.stripe.Warn(*h.row(waits).PaymentID, "misc")
+	h.news()
+	h.state(waits, orderReview)
+	if s := h.row(waits).Signs; len(s) != 2 || s[0] != warnedSign || len(h.told) != 1 || !strings.HasPrefix(h.told[0], "Refuse the order") {
+		t.Errorf("the signs are %q, and the staff hear %q", s, h.told)
+	}
+
+	first := h.somebody("Tilda", goodCard, nil)
+	h.state(first, orderAccepted)
+	h.told = nil
+	h.stripe.Warn(*h.row(first).PaymentID, "made_with_stolen_card")
+	h.news()
+	if len(h.told) != 1 || !strings.HasPrefix(h.told[0], "A stolen card?") {
+		t.Errorf("of one that was accepted, the staff hear %q", h.told)
+	}
+	h.now = h.now.Add(25 * time.Hour)
+	second := h.somebody("Innocent", goodCard, nil)
+	h.state(second, orderReview)
+	_, err := h.billing.LetWarnedGoOn(h.ctx, &billingv1.LetWarnedGoOnRequest{CustomerId: h.row(first).CustomerID.String()})
+	h.ok("all is well with the first", err)
+	h.now = h.now.Add(25 * time.Hour)
+	third := h.somebody("Third", goodCard, nil)
+	h.state(third, orderAccepted)
 }
 
 // TestReviewAfterARestore: one of them may have been decided since the backup. So nothing goes

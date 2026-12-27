@@ -698,7 +698,7 @@ func (s *Service) ask(ctx context.Context, atOnce bool) error {
 	}
 	// One that fails does not keep the others from being booked, and comes again tomorrow.
 	var failed []error
-	others := map[pay.Topic]func(context.Context, pay.Service, db.PaymentService, string) error{pay.AboutWay: s.lookAtWay, pay.AboutRefund: s.lookAtRefund, pay.AboutDispute: s.lookAtDispute}
+	others := map[pay.Topic]func(context.Context, pay.Service, db.PaymentService, string) error{pay.AboutWay: s.lookAtWay, pay.AboutRefund: s.lookAtRefund, pay.AboutDispute: s.lookAtDispute, pay.AboutWarning: s.lookAtWarning}
 	for _, n := range news {
 		if look := others[n.About]; look != nil {
 			if err := look(ctx, service, p, n.ID); err != nil && !errors.Is(err, errElsewhere) {

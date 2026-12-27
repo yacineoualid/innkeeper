@@ -222,6 +222,11 @@ func (s *Service) ChangeSubscription(ctx context.Context, req *billingv1.ChangeS
 		} else if owes && !ours {
 			return errPayFirst
 		}
+		if warned, err := q.CustomerWarned(ctx, h.org.ID); err != nil {
+			return err
+		} else if warned {
+			return errWarned
+		}
 		// If no transfer comes, the order ends what it became, and not what that became.
 		if waits, err := q.WaitsForTransfer(ctx, h.org.ID); err != nil {
 			return err

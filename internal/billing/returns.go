@@ -338,6 +338,7 @@ func (s *Service) lookAtDispute(ctx context.Context, service pay.Service, p db.P
 		if !d.AnswerBy.IsZero() {
 			set.AnswerBy = &d.AnswerBy
 		}
+		stopped := false
 		details := map[string]string{"customer": org.Name, "amount": d.Amount.String(), "number": *i.Number, "payment": d.Payment, "reason": d.Reason, "state": string(d.State)}
 		if d.Taken && set.TakenID == nil {
 			if set.TakenID, err = s.bankTakes(ctx, q, a, d, now); err != nil {
@@ -350,6 +351,11 @@ func (s *Service) lookAtDispute(ctx context.Context, service pay.Service, p db.P
 			}
 			for _, w := range gone {
 				details["way"] = wayName(w)
+			}
+			if d.Fraud {
+				if stopped, _, err = s.warned(ctx, tx, q, org, a, d.Reason, true); err != nil {
+					return err
+				}
 			}
 		}
 		if d.Returned && set.ReturnedID == nil && set.TakenID != nil {
@@ -395,7 +401,7 @@ func (s *Service) lookAtDispute(ctx context.Context, service pay.Service, p db.P
 		if _, err := audit.Append(ctx, q, now, audit.Event{Action: action, TargetType: "customer", TargetID: org.ID.String(), Details: details}); err != nil {
 			return err
 		}
-		subject, text := disputeLetter(org, *i.Number, d, s.cfg.PublicURL)
+		subject, text := disputeLetter(org, *i.Number, d, stopped, s.cfg.PublicURL)
 		return s.tell(ctx, tx, q, subject, text)
 	})
 }
@@ -422,7 +428,7 @@ func (s *Service) bankTakes(ctx context.Context, q *db.Queries, a db.PaymentAtte
 }
 
 // disputeLetter says to the staff what happened, and what they can do.
-func disputeLetter(org db.Organization, number string, d pay.Dispute, url string) (subject, text string) {
+func disputeLetter(org db.Organization, number string, d pay.Dispute, stopped bool, url string) (subject, text string) {
 	reason := strings.ReplaceAll(d.Reason, "_", " ")
 	link := url + "/console/sales/ways-to-pay"
 	answer := ""
@@ -438,6 +444,10 @@ func disputeLetter(org db.Organization, number string, d pay.Dispute, url string
 		return "A bank asks about a payment", fmt.Sprintf("The bank of %s asks about %s for bill %s (%s). It has taken nothing yet.%s\n\nIf you give the money back now, it asks no more.\n\n%s\n", org.Name, d.Amount, number, reason, answer, link)
 	case d.State == pay.DisputeLost && answer == "":
 		return "A payment was taken back", fmt.Sprintf("%s took %s for bill %s back through their bank (%s). Nobody can answer to that any more. The bill is open again, and nothing is taken from them by itself. Their projects go on.\n\n%s\n", org.Name, d.Amount, number, reason, link)
+	}
+	if stopped {
+		return "A payment was taken back, and " + org.Name + " is suspended", fmt.Sprintf("A bank took %s for bill %s back, as the owner of the card says that they did not pay it. %s is new, so Innkeeper has suspended all of their projects, and has written to them.%s\n\n"+
+			"End all that they have, or let them go on if you know that all is well. Both are one click:\n\n%s\n", d.Amount, number, org.Name, answer, link)
 	}
 	return "A payment was taken back", fmt.Sprintf("%s took %s for bill %s back through their bank (%s). The bill is open again, and nothing is taken from them by itself. Their projects go on.%s\n\nSpeak with them first: often it is a mistake.\n\n%s\n", org.Name, d.Amount, number, reason, answer, link)
 }

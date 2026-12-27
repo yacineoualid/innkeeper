@@ -22,6 +22,7 @@ It is `pay.Service` in [`internal/pay/pay.go`](../internal/pay/pay.go), and each
 | `Take` | A payment with a way to pay that is kept, while the customer is not there |
 | `Payer`, `Keep`, `LookKept`, `LookWay`, `Forget`, `ForgetPayer` | Ways to pay that are kept |
 | `GiveBack`, `FindRefund`, `LookRefund`, `LookDispute` | Money that goes back |
+| `LookWarning` | What a bank says before it takes money back. If your service has none of this, never return such news |
 | `Statement`, `PartsOf`, `LookPayout`, `Balance` | What the service has of the host's, and what it pays out |
 | `News`, `Since` | What is new, and what was paid since a day |
 | `Announce` | The address of the page for paying, if the service has to know it |

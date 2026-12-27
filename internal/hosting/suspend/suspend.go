@@ -22,6 +22,9 @@ type Kind string
 const (
 	// Staff is for what the staff wrote.
 	Staff Kind = "staff"
+	// Fraud is for a bank that says that the owner of the card did not pay (ADR-0052). It ends
+	// once the staff say that all is well.
+	Fraud Kind = "fraud"
 	// Unpaid is for a bill that was not paid. It ends with the payment.
 	Unpaid Kind = "unpaid"
 	// Ended is for a product that has ended.
@@ -41,7 +44,7 @@ func Set(ctx context.Context, q *db.Queries, id uuid.UUID, kind Kind, reason str
 	if reason != "" {
 		action, details["reason"] = audit.ActionAccountSuspended, reason
 		err = q.SaveSuspension(ctx, db.SaveSuspensionParams{AccountID: id, Kind: string(kind), Now: now, By: by, Reason: reason})
-		if err == nil && kind == Staff {
+		if err == nil && (kind == Staff || kind == Fraud) {
 			// Whoever is new stays so for longer.
 			err = q.StaysNew(ctx, db.StaysNewParams{AccountID: id, Until: now.Add(NewFor)})
 		}

@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -86,6 +87,31 @@ func (s *Service) goOn(ctx context.Context, o db.Order, payment pay.Payment) err
 			return err
 		}
 		return s.cfg.Billing.Tell(ctx, tx, q, "The order "+o.Number+" waits for you", s.aboutReview(o, signs, "Somebody ordered and paid, and something about it is strange. Nothing was made yet."))
+	})
+}
+
+// warnedSign is what is strange about an order once a bank warned of its card.
+const warnedSign = "A bank says that the owner of the card did not pay. Refuse it."
+
+// Warned hears that a bank says that somebody else paid, and reports whether that is for an order
+// that waits. For one that was accepted, it is about a bill.
+func (s *Service) Warned(ctx context.Context, payment pay.Payment) (bool, error) {
+	o, err := s.store.Queries().OrderOfAttempt(ctx, payment.Ref.Attempt)
+	if store.IsNotFound(err) || err == nil && o.State != orderReview {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return true, s.locked(ctx, o.ID, func(tx pgx.Tx, q *db.Queries, o db.Order) error {
+		if o.State != orderReview || slices.Contains(o.Signs, warnedSign) {
+			return nil
+		}
+		signs := append([]string{warnedSign}, o.Signs...)
+		if err := q.SignOrder(ctx, db.SignOrderParams{ID: o.ID, Signs: signs}); err != nil {
+			return err
+		}
+		return s.cfg.Billing.Tell(ctx, tx, q, "Refuse the order "+o.Number, s.aboutReview(o, signs, "A bank warns of the card with which an order was paid that waits for you."))
 	})
 }
 

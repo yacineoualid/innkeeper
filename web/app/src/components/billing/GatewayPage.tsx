@@ -19,6 +19,7 @@ import { formatDate, formatTime, sentence } from "../../lib/format.ts";
 import { moneyText } from "../../lib/money.ts";
 import { StepUpCancelled } from "../../lib/stepup.ts";
 import { useStepUp } from "../StepUp.tsx";
+import { FraudWarnings } from "./FraudWarnings.tsx";
 import { GatewayMoney } from "./GatewayMoney.tsx";
 import { LostPayments } from "./LostPayments.tsx";
 
@@ -35,6 +36,7 @@ export function GatewayPage({ canManage }: { canManage: boolean }) {
   if (isPending || !data) return <p className="text-fg-muted">Loading…</p>;
   return (
     <>
+      <FraudWarnings canManage={canManage} />
       {data.odd.length > 0 && <Odd payments={data.odd} />}
       {data.lost.length > 0 && <LostPayments payments={data.lost} canManage={canManage} />}
       {data.gateway ? (

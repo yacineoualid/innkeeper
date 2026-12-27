@@ -208,8 +208,8 @@ SELECT s.id, s.customer_id, s.product_id, s.price_id, s.agreed_amount, s.agreed_
     coalesce(a.name, '')::text AS project_name, a.id AS project_id, a.subscription_id AS hosting_id,
     -- Another price that they agreed to, or were told of, for periods from a day on.
     r.starts_on AS rise_on, n.amount AS rise_amount, n.tax_included AS rise_tax_included,
-    -- Its project is suspended because a bill is not paid.
-    EXISTS (SELECT 1 FROM suspensions u WHERE u.account_id = a.id AND u.kind = 'unpaid')::boolean AS unpaid,
+    -- Its project is suspended because a bill is not paid, or for a warning of a bank.
+    EXISTS (SELECT 1 FROM suspensions u WHERE u.account_id = a.id AND u.kind IN ('unpaid', 'fraud'))::boolean AS unpaid,
     -- What they pay less.
     coalesce(v.code, '')::text AS voucher, coalesce(v.kind, '')::text AS voucher_kind, coalesce(v.percent, 0)::integer AS voucher_percent, coalesce(v.amount, 0)::bigint AS voucher_amount
 FROM subscriptions s

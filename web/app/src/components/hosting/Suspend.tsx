@@ -270,6 +270,7 @@ const unpaid = (a: Account) =>
   !!a.suspension?.reasons.some((r) => r.kind === SuspensionKind.UNPAID);
 const ended = (a: Account) => !!a.suspension?.reasons.some((r) => r.kind === SuspensionKind.ENDED);
 const onlyUnpaid = (a: Account) => unpaid(a) && a.suspension?.reasons.length === 1;
+const warned = (a: Account) => !!a.suspension?.reasons.some((r) => r.kind === SuspensionKind.FRAUD);
 
 /** At the top of a suspended project's page: why, and what that means for who reads it. */
 export function ProjectSuspended({ project }: { project: Account }) {
@@ -326,11 +327,13 @@ export function SuspendCard({ project }: { project: Account }) {
         <p className="text-sm text-fg-muted">
           {onlyUnpaid(project)
             ? "It goes on by itself with the payment. To let it go on without that, give the customer more time under Sales, Not paid."
-            : ended(project)
-              ? "Its product has ended. If you let it go on, it runs again as before, and nobody is billed for it: give the customer a product for it, too."
-              : project.suspension
-                ? "It runs again as before, with all that it had."
-                : "When something is wrong with it, such as a site that was broken into, you can stop all of it without removing anything."}
+            : warned(project)
+              ? "A bank warned that the card was stolen with which it was paid. If nobody has decided about that yet, do so first, under Sales, Ways to pay."
+              : ended(project)
+                ? "Its product has ended. If you let it go on, it runs again as before, and nobody is billed for it: give the customer a product for it, too."
+                : project.suspension
+                  ? "It runs again as before, with all that it had."
+                  : "When something is wrong with it, such as a site that was broken into, you can stop all of it without removing anything."}
         </p>
         {asked === "suspend" && <SuspendAccounts accounts={[project]} onDone={done} />}
         {asked === "resume" && <ResumeAccounts accounts={[project]} onDone={done} />}
