@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { create } from "@bufbuild/protobuf";
+import { timestampFromMs } from "@bufbuild/protobuf/wkt";
 import {
   AiProvider,
   BackupTarget,
@@ -147,6 +148,11 @@ describe("withDefaults", () => {
     expect(a.identity?.acmeEmail).toBe("");
     expect(a.roles).toEqual([NodeRole.DNS]);
     expect(answers.backups).toBeUndefined(); // the input is not changed
+  });
+
+  it("invents no roles once setup is finished, as nobody can change them", () => {
+    const done = create(SetupSchema, { ...setup, finishedAt: timestampFromMs(0) });
+    expect(withDefaults(create(SetupAnswersSchema), done).roles).toEqual([]);
   });
 
   it("offers every role without a local server", () => {

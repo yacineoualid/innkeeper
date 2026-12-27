@@ -249,7 +249,9 @@ export function withDefaults(answers: SetupAnswers, setup: Setup): SetupAnswers 
   a.business ??= create(BusinessSchema);
   a.ai ??= create(AISettingsSchema);
 
-  if (a.roles.length === 0) {
+  // Once setup is finished, the roles are fixed: a server set up from a file of answers that says
+  // none keeps those it has.
+  if (a.roles.length === 0 && !setup.finishedAt) {
     a.roles = setup.localServer?.roles.length
       ? [...setup.localServer.roles]
       : nodeRoles.map((r) => r.role);
