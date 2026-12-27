@@ -56,8 +56,10 @@ boot() {
 	local base=$dir/base.qcow2
 	if [[ ! -f $base ]]; then
 		say "Downloading $image_url"
-		curl -fsSL --proto '=https' --retry 3 -o "$base.part" "$image_url"
-		curl -fsSL --proto '=https' --retry 3 -o "$dir/$sums" "${image_url%/*}/$sums"
+		# --retry alone gives up at once where nobody answers.
+		local again=(--retry 6 --retry-all-errors --retry-max-time 300)
+		curl -fsSL --proto '=https' "${again[@]}" -o "$base.part" "$image_url"
+		curl -fsSL --proto '=https' "${again[@]}" -o "$dir/$sums" "${image_url%/*}/$sums"
 		local sum
 		sum=$(sha256sum "$base.part" | cut -d' ' -f1)
 		grep -q "$sum" "$dir/$sums" || die "the image's SHA-256 $sum is not in ${image_url%/*}/$sums"
