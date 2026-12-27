@@ -59,6 +59,8 @@ const (
 	NeedKind_NEED_KIND_BACKUPS NeedKind = 16
 	// A domain below which new sites have their first address.
 	NeedKind_NEED_KIND_SITE_ADDRESSES NeedKind = 17
+	// What new sites need is installed on the server: PHP, MariaDB, WordPress's tool.
+	NeedKind_NEED_KIND_PREPARED NeedKind = 18
 )
 
 // Enum value maps for NeedKind.
@@ -82,6 +84,7 @@ var (
 		15: "NEED_KIND_RENEWALS",
 		16: "NEED_KIND_BACKUPS",
 		17: "NEED_KIND_SITE_ADDRESSES",
+		18: "NEED_KIND_PREPARED",
 	}
 	NeedKind_value = map[string]int32{
 		"NEED_KIND_UNSPECIFIED":    0,
@@ -102,6 +105,7 @@ var (
 		"NEED_KIND_RENEWALS":       15,
 		"NEED_KIND_BACKUPS":        16,
 		"NEED_KIND_SITE_ADDRESSES": 17,
+		"NEED_KIND_PREPARED":       18,
 	}
 )
 
@@ -482,10 +486,13 @@ type Order struct {
 	// Without real money, by the staff.
 	Trial bool `protobuf:"varint,12,opt,name=trial,proto3" json:"trial,omitempty"`
 	// Why the last try to pay failed, in the service's words, and what does not fit.
-	Refusal       string                 `protobuf:"bytes,13,opt,name=refusal,proto3" json:"refusal,omitempty"`
-	Problem       string                 `protobuf:"bytes,14,opt,name=problem,proto3" json:"problem,omitempty"`
-	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,15,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	AcceptedAt    *timestamppb.Timestamp `protobuf:"bytes,16,opt,name=accepted_at,json=acceptedAt,proto3" json:"accepted_at,omitempty"`
+	Refusal    string                 `protobuf:"bytes,13,opt,name=refusal,proto3" json:"refusal,omitempty"`
+	Problem    string                 `protobuf:"bytes,14,opt,name=problem,proto3" json:"problem,omitempty"`
+	CreatedAt  *timestamppb.Timestamp `protobuf:"bytes,15,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	AcceptedAt *timestamppb.Timestamp `protobuf:"bytes,16,opt,name=accepted_at,json=acceptedAt,proto3" json:"accepted_at,omitempty"`
+	// Its site is not there yet, and why it does not go on.
+	SiteWaits     bool   `protobuf:"varint,17,opt,name=site_waits,json=siteWaits,proto3" json:"site_waits,omitempty"`
+	SiteProblem   string `protobuf:"bytes,18,opt,name=site_problem,json=siteProblem,proto3" json:"site_problem,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -632,6 +639,20 @@ func (x *Order) GetAcceptedAt() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *Order) GetSiteWaits() bool {
+	if x != nil {
+		return x.SiteWaits
+	}
+	return false
+}
+
+func (x *Order) GetSiteProblem() string {
+	if x != nil {
+		return x.SiteProblem
+	}
+	return ""
+}
+
 type Need struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Kind  NeedKind               `protobuf:"varint,1,opt,name=kind,proto3,enum=innkeeper.shop.v1.NeedKind" json:"kind,omitempty"`
@@ -722,7 +743,7 @@ const file_innkeeper_shop_v1_orders_proto_rawDesc = "" +
 	"\bsettings\x18\x01 \x01(\v2\x1f.innkeeper.shop.v1.ShopSettingsR\bsettings\"\x13\n" +
 	"\x11ListOrdersRequest\"F\n" +
 	"\x12ListOrdersResponse\x120\n" +
-	"\x06orders\x18\x01 \x03(\v2\x18.innkeeper.shop.v1.OrderR\x06orders\"\xab\x04\n" +
+	"\x06orders\x18\x01 \x03(\v2\x18.innkeeper.shop.v1.OrderR\x06orders\"\xed\x04\n" +
 	"\x05Order\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
 	"\x06number\x18\x02 \x01(\tR\x06number\x123\n" +
@@ -744,12 +765,15 @@ const file_innkeeper_shop_v1_orders_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\x0f \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12;\n" +
 	"\vaccepted_at\x18\x10 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
-	"acceptedAt\"{\n" +
+	"acceptedAt\x12\x1d\n" +
+	"\n" +
+	"site_waits\x18\x11 \x01(\bR\tsiteWaits\x12!\n" +
+	"\fsite_problem\x18\x12 \x01(\tR\vsiteProblem\"{\n" +
 	"\x04Need\x12/\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\x1b.innkeeper.shop.v1.NeedKindR\x04kind\x12\x10\n" +
 	"\x03met\x18\x02 \x01(\bR\x03met\x12\x16\n" +
 	"\x06advice\x18\x03 \x01(\bR\x06advice\x12\x18\n" +
-	"\amissing\x18\x04 \x01(\tR\amissing*\xb5\x03\n" +
+	"\amissing\x18\x04 \x01(\tR\amissing*\xcd\x03\n" +
 	"\bNeedKind\x12\x19\n" +
 	"\x15NEED_KIND_UNSPECIFIED\x10\x00\x12\x14\n" +
 	"\x10NEED_KIND_SELLER\x10\x01\x12\x13\n" +
@@ -769,7 +793,8 @@ const file_innkeeper_shop_v1_orders_proto_rawDesc = "" +
 	"\x13NEED_KIND_LANGUAGES\x10\x0e\x12\x16\n" +
 	"\x12NEED_KIND_RENEWALS\x10\x0f\x12\x15\n" +
 	"\x11NEED_KIND_BACKUPS\x10\x10\x12\x1c\n" +
-	"\x18NEED_KIND_SITE_ADDRESSES\x10\x112\xc8\x02\n" +
+	"\x18NEED_KIND_SITE_ADDRESSES\x10\x11\x12\x16\n" +
+	"\x12NEED_KIND_PREPARED\x10\x122\xc8\x02\n" +
 	"\fOrderService\x12f\n" +
 	"\bReadShop\x12\".innkeeper.shop.v1.ReadShopRequest\x1a#.innkeeper.shop.v1.ReadShopResponse\"\x11\xd2\xf3\x18\n" +
 	"sales.read\x90\x02\x01\x12b\n" +

@@ -7,6 +7,7 @@ import {
   NumberState,
   type QuoteResponse,
   type ReadShopfrontResponse,
+  SiteBegins,
 } from "@innkeeper/api";
 import {
   Button,
@@ -151,6 +152,8 @@ function Order({
   const [code, setCode] = useState(linked);
   const [voucher, setVoucher] = useState(linked);
   const [wanted, setWanted] = useState<Way>("online");
+  const [begins, setBegins] = useState(goods.wordPress ? SiteBegins.WORD_PRESS : SiteBegins.EMPTY);
+  const [domain, setDomain] = useState("");
   const [ticked, setTicked] = useState<Partial<Record<ConsentKind, string>>>({});
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -179,6 +182,7 @@ function Order({
 
   const set = (change: Partial<BuyerDraft>) => setDraft((d) => ({ ...d, ...change }));
   const problem = (f: BuyerField) => (tried ? missing[f] : undefined);
+  const badDomain = domain.trim() !== "" && !/^[^\s./]+(\.[^\s./]+)+$/.test(domain.trim());
   // A tick is for the words that stood there. If they change, it is gone.
   const agreed = (c: { kind: ConsentKind; text: string }) => ticked[c.kind] === c.text;
 
@@ -187,7 +191,7 @@ function Order({
     if (busy || !quote) return;
     setTried(true);
     setMessage(undefined);
-    if (Object.keys(missing).length > 0 || !quote.consents.every(agreed)) {
+    if (Object.keys(missing).length > 0 || badDomain || !quote.consents.every(agreed)) {
       setMessage(w.missing);
       // Once the fields are marked.
       requestAnimationFrame(() =>
@@ -211,6 +215,8 @@ function Order({
         transfer: way === "transfer",
         keepText: way === "online" ? quote.keepText : "",
         token: token.current,
+        begins: goods.site ? begins : SiteBegins.UNSPECIFIED,
+        domain: goods.site ? domain.trim() : "",
       });
       token.current = placed.token;
       const done = `/store/done/${placed.token}`;
@@ -266,6 +272,35 @@ function Order({
                 .join(", "),
             }))}
           />
+        )}
+        {goods.site && (
+          <Part title={goods.wordPress ? undefined : w.begins}>
+            {goods.wordPress && (
+              <ChoiceGroup
+                legend={w.begins}
+                name="begins"
+                layout="grid"
+                value={begins}
+                onChange={setBegins}
+                choices={[
+                  { value: SiteBegins.WORD_PRESS, label: w.wordPress, hint: w.wordPressHint },
+                  { value: SiteBegins.EMPTY, label: w.empty, hint: w.emptyHint },
+                ]}
+              />
+            )}
+            <Field
+              label={w.domain}
+              hint={w.domainHint}
+              error={tried && badDomain ? w.badDomain : undefined}
+              autoCapitalize="none"
+              autoComplete="off"
+              spellCheck={false}
+              inputMode="url"
+              maxLength={253}
+              value={domain}
+              onChange={(e) => setDomain(e.target.value)}
+            />
+          </Part>
         )}
         <Part title={w.you}>
           <Field

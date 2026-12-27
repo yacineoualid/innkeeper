@@ -45,6 +45,8 @@ type letters struct {
 	subject, thanks, ticked, transfer, site, look, account, files string
 	paidSubject, paid, lapsedSubject, lapsed                      string
 	bouncedSubject, bounced                                       string
+	// The site is there: at which address, and what a domain still needs.
+	readySubject, ready, readyWordPress, domain, domainWait, domainMove, domainNot, panel string
 }
 
 // problem is an error for whoever orders, in the language in which they do.
@@ -72,6 +74,7 @@ var (
 	noEmail    = problem{connect.CodeInvalidArgument, "enter your email address", "geben Sie Ihre E-Mail-Adresse ein"}
 	noWay      = problem{connect.CodeFailedPrecondition, "this way to pay is not there now. Choose another one", "diese Zahlungsart gibt es gerade nicht. Bitte wählen Sie eine andere"}
 	manyOrders = problem{connect.CodeResourceExhausted, "there were many orders from your address. Try again in some minutes", "es kamen viele Bestellungen von Ihrer Adresse. Versuchen Sie es in ein paar Minuten noch einmal"}
+	noDomain   = problem{connect.CodeInvalidArgument, "enter a domain that you have, such as example.com, or leave it empty", "geben Sie eine Domain ein, die Ihnen gehört, zum Beispiel example.com, oder lassen Sie das Feld leer"}
 	noOrder    = problem{connect.CodeNotFound, "there is no order at this address", "unter dieser Adresse gibt es keine Bestellung"}
 )
 
@@ -109,6 +112,13 @@ var in = map[string]words{
 			paidSubject: "Your transfer for the order %s is here", paid: "Thank you: your transfer is here. Your site is being made now.",
 			lapsedSubject: "Your order %s is over", lapsed: "No transfer came for your order %s of %s, so it is over. You owe nothing, and a credit note takes the bill back. If you sent the money in the last days, write to us, please.",
 			bouncedSubject: "Your order %s was not paid", bounced: "Your bank did not pay the direct debit for your order %s. So nothing was ordered, and you owe nothing. If you still want it, please order again, and choose another way to pay.",
+			readySubject: "Your site is there", ready: "Your site is online:\n%s",
+			readyWordPress: "WordPress is in it already. You sign in to it from your panel, without a password.",
+			domain:         "To have it at %s, enter this where the DNS of the domain is:\n%s\n\n%s",
+			domainWait:     "That takes up to some hours. Then it answers there, too.",
+			domainMove:     "That takes up to some hours. Then open the site in your panel, and move WordPress to the domain.",
+			domainNot:      "%s could not be added to it. We look into that.",
+			panel:          "Your panel:\n%s",
 		},
 		manyCodes: "too many vouchers were tried from your address: try again in an hour",
 		vouchers: map[voucher.Why]string{
@@ -150,6 +160,13 @@ var in = map[string]words{
 			paidSubject: "Ihre Überweisung zur Bestellung %s ist da", paid: "Vielen Dank, Ihre Überweisung ist da. Ihre Website wird jetzt eingerichtet.",
 			lapsedSubject: "Ihre Bestellung %s ist erloschen", lapsed: "Für Ihre Bestellung %s vom %s kam keine Überweisung, deshalb ist sie erloschen. Sie schulden nichts, und eine Gutschrift nimmt die Rechnung zurück. Falls Sie das Geld in den letzten Tagen überwiesen haben, schreiben Sie uns bitte.",
 			bouncedSubject: "Ihre Bestellung %s wurde nicht bezahlt", bounced: "Ihre Bank hat die Lastschrift für Ihre Bestellung %s nicht bezahlt. Deshalb wurde nichts bestellt, und Sie schulden nichts. Wenn Sie es noch möchten, bestellen Sie bitte noch einmal, und wählen Sie eine andere Zahlungsart.",
+			readySubject: "Ihre Website ist da", ready: "Ihre Website ist online:\n%s",
+			readyWordPress: "WordPress ist schon darin. Sie melden sich dort von Ihrem Kundenbereich aus an, ohne Passwort.",
+			domain:         "Damit sie unter %s erreichbar ist, tragen Sie das dort ein, wo die DNS-Einträge der Domain sind:\n%s\n\n%s",
+			domainWait:     "Das dauert bis zu einigen Stunden. Danach ist sie auch dort zu sehen.",
+			domainMove:     "Das dauert bis zu einigen Stunden. Öffnen Sie dann die Website in Ihrem Kundenbereich, und ziehen Sie WordPress auf die Domain um.",
+			domainNot:      "%s konnte nicht eingetragen werden. Wir kümmern uns darum.",
+			panel:          "Ihr Kundenbereich:\n%s",
 		},
 		manyCodes: "von Ihrer Adresse wurden zu viele Gutscheine probiert: Versuchen Sie es in einer Stunde noch einmal",
 		vouchers: map[voucher.Why]string{

@@ -12,10 +12,11 @@ People order hosting for themselves, and pay for it, on pages of your panel at `
 |---|---|
 | **Nobody can do without** | Who sells, with an email address, and in the EU and the UK a telephone number. How you stand with the tax office. Hosting on sale, with a price in your currency. A bank account or Stripe, with which real money moves. An email relay, as the law wants each order confirmed. A name for the panel, so that browsers warn nobody. A server for sites that answers. [Bills that come by themselves](renewals.md), as an order says that it renews. Terms of service, and a privacy notice |
 | **In the EU and the UK, too** | How consumers withdraw, and who you are |
-| **Better with it** | An agreement on processing data, a word on accessibility, all of it in German and English, [a domain for the addresses of new sites](setup-and-settings.md#addresses-for-new-sites), and a place for backups |
+| **Better with it** | An agreement on processing data, a word on accessibility, all of it in German and English, [a domain for the addresses of new sites](setup-and-settings.md#addresses-for-new-sites), a place for backups, and a server that is ready: with PHP, MariaDB and the tool that installs WordPress |
 
 The list looks at whether a text is there, and not at what it says.
 
+Your servers get ready as soon as you look at this page for the first time, and stay so as long as the shop is open. That takes a minute or two on a new server, and the first order does not wait for it.
 
 ## Opening and closing it
 
@@ -39,7 +40,8 @@ For example: `https://panel.example.com/store/order/PRODUCT?language=en&period=y
 ## What people see
 
 - **The products that are on sale**, with what is in them, the price, the fee at the beginning, and what a longer period costs by the month. Prices have the tax that a consumer in your country pays, except in countries where shops show prices without it.
-- **One page to order**: how often it is paid, who they are, how they pay, and the sum. No account and no password. Somebody who orders for a firm enters its name and VAT number, and the sum follows [the taxes](taxes.md) of who they are and where.
+- **One page to order**: how often it is paid, how their site begins, who they are, how they pay, and the sum. No account and no password. Somebody who orders for a firm enters its name and VAT number, and the sum follows [the taxes](taxes.md) of who they are and where.
+- **How their site begins**: with WordPress, or empty. WordPress is offered if the [plan](plans.md) has room for it. If they have a domain, they enter it here. They need none.
 - **Right above the button**, all that they agree to: what it is, what it costs now and later, that it renews by itself, and how it ends. The law of the EU wants it there, with a button that says *Order with obligation to pay*.
 - **Your texts** at the foot of each page, and a way to [cancel](renewals.md).
 
@@ -49,9 +51,9 @@ It is in German and English. People get the one of their browser, and can switch
 
 | How they pay | What happens |
 |---|---|
-| **Card**, or another way that is done at once | The order is accepted. They are a [customer](customers.md) with that product, have a bill that is paid, and get three emails: the confirmation with your texts as files, the bill, and the invitation to their panel. There they make their project |
-| **Direct debit** | The same. The money comes about a week later. If you do not want to go ahead without it, turn on **Wait for the money of direct debits** |
-| **Transfer** | They are a customer with a bill to pay. They can make their project once you have [entered the money](bills.md), and change to another product, too. If none comes in 14 days, the order lapses: a credit note takes back the bill, and they get an email |
+| **Card**, or another way that is done at once | The order is accepted. They are a [customer](customers.md) with that product, have a bill that is paid, and get three emails: the confirmation with your texts as files, the bill, and the invitation to their panel. Their site is [made at once](#the-site-is-there) |
+| **Direct debit** | The same. The money comes about a week later. If their bank does not pay it, the project of somebody who is new is [suspended](late-bills.md) at once, until they pay in another way. If you do not want to go ahead without the money, turn on **Wait for the money of direct debits** |
+| **Transfer** | They are a customer with a bill to pay. Their site is made once you have [entered the money](bills.md). Until then, they cannot make a project, or change to another product. If none comes in 14 days, the order lapses: a credit note takes back the bill, and they get an email |
 
 - **Nobody is a customer before that.** Somebody who fills in the page and does not pay is in no list of customers, and leaves no number missing in your books. After a day, what they entered is deleted, and after a week the order itself.
 - **They pay what the page showed.** If you change a price or a tax meanwhile, nothing is ordered, and the page shows the new one.
@@ -59,13 +61,28 @@ It is in German and English. People get the one of their browser, and can switch
 - **Whoever orders twice is two customers.** The second invitation leads to the same account, so they see both in one panel.
 - **What they paid with is kept** for the bills that come, as the page says. They can remove it in the panel.
 
+## The site is there
+
+After the order, the page shows what is being made, step by step: their place on the server, the site, WordPress, the certificate. Then it has the address, and a button that opens the site. An email says the same, for those who closed the page. In our lab, a WordPress was there 11 to 13 seconds after the click, and an empty site after 3. A real authority for certificates takes a few seconds more.
+
+| | |
+|---|---|
+| **The project** | It has the plan of what they ordered. Its name comes from their domain, or is made up. If the plan has room for more projects, they make the others in the panel |
+| **WordPress** | In the language of the order, with the newest version. They sign in to it from their panel, and get no password for it |
+| **The address** | One [below your domain](setup-and-settings.md#addresses-for-new-sites), until theirs leads here |
+| **Their domain** | If it leads to the server already, the site is there from the start. If not, the page and the email say what they have to enter in the DNS of their domain. An empty site answers there as soon as that is done. WordPress has its address in its content, so they move it with one click [in the panel](wordpress.md) |
+
+A domain that another project has already is left out, and you hear of it: the site is there without it.
+
+**If something goes wrong**, it is tried again, in the first hour every half minute, and then every ten minutes. After ten minutes, the page tells them that it takes longer and that their order is safe, and an email goes to your staff. The order in the list says what is wrong. You need not do anything else once the cause is gone: the site is made then.
+
 ## Orders
 
 **Sales → Shop** lists them, once there are any.
 
 | It says | What it means |
 |---|---|
-| **Accepted** | All is done. The customer and the bill are linked |
+| **Accepted** | They are a customer. The customer and the bill are linked. As long as their site is not there, it says so, and what it waits for |
 | **Debit on its way** | You chose to wait for the money, and it is not there yet |
 | **Waits for a transfer** | The bill is with them. It is among your [bills](bills.md) |
 | **Not paid** | Somebody is at it, or left. If a card was refused, it says why |
@@ -75,7 +92,6 @@ It is in German and English. People get the one of their browser, and can switch
 
 ## What it does not do yet
 
-- The project is not made with the order. The customer makes it in the panel.
 - Customers cannot order a second thing in the panel, and there is no page for [withdrawing](products-and-prices.md#withdrawal-within-14-days) yet. Those who write to you, you give the money back [by hand](cards.md).
 - A product whose first period costs nothing cannot be ordered.
 - Domains and extras are not in it.

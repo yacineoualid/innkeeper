@@ -93,8 +93,12 @@ func (s *Service) PlaceOrder(ctx context.Context, req *shopv1.PlaceOrderRequest)
 	if err := now.fits(req); err != nil {
 		return nil, err
 	}
+	begins, domain, err := s.wish(ctx, q, req, now)
+	if err != nil {
+		return nil, s.fail(ctx, "read how a site is to begin", err)
+	}
 	if req.GetToken() != "" {
-		out, err := s.again(ctx, q, req, now)
+		out, err := s.again(ctx, q, req, now, begins, domain)
 		if err != nil {
 			return nil, s.fail(ctx, "go on with an order", err)
 		}
@@ -102,7 +106,7 @@ func (s *Service) PlaceOrder(ctx context.Context, req *shopv1.PlaceOrderRequest)
 			return out, nil
 		}
 	}
-	o, err := s.write(ctx, req, now)
+	o, err := s.write(ctx, req, now, begins, domain)
 	if err != nil {
 		return nil, s.fail(ctx, "write an order down", err)
 	}
@@ -164,7 +168,7 @@ func (n quote) fits(req *shopv1.PlaceOrderRequest) error {
 
 // write writes an order down. If it has a voucher, that is looked at once more, while nobody
 // else can use it.
-func (s *Service) write(ctx context.Context, req *shopv1.PlaceOrderRequest, n quote) (db.Order, error) {
+func (s *Service) write(ctx context.Context, req *shopv1.PlaceOrderRequest, n quote, begins, domain string) (db.Order, error) {
 	buyer, err := protojson.Marshal(sales.BuyerMessage(n.prospect.Buyer))
 	if err != nil {
 		return db.Order{}, err
@@ -179,7 +183,7 @@ func (s *Service) write(ctx context.Context, req *shopv1.PlaceOrderRequest, n qu
 	}
 	p := db.InsertOrderParams{
 		Number: newNumber(), ProductID: n.product.ID, PriceID: n.prospect.Price.ID, Buyer: buyer, Language: n.prospect.Language, Currency: n.offer.First.Gross.Currency(), Gross: n.offer.First.Gross.Units(),
-		Facts: n.out.GetFacts(), Agreed: all, Now: s.now(), Real: true,
+		Facts: n.out.GetFacts(), Agreed: all, Begins: begins, Domain: domain, Now: s.now(), Real: true,
 	}
 	if ip := auth.PeerAddr(ctx); ip.IsValid() {
 		p.Ip = &ip
@@ -215,7 +219,7 @@ func (s *Service) write(ctx context.Context, req *shopv1.PlaceOrderRequest, n qu
 // again goes on with an order that the same page placed before. If all is as it was, that is
 // the one. If not, its payment is ended, and nil says to write another one. If somebody paid it
 // meanwhile, it is accepted.
-func (s *Service) again(ctx context.Context, q *db.Queries, req *shopv1.PlaceOrderRequest, n quote) (*shopv1.PlaceOrderResponse, error) {
+func (s *Service) again(ctx context.Context, q *db.Queries, req *shopv1.PlaceOrderRequest, n quote, begins, domain string) (*shopv1.PlaceOrderResponse, error) {
 	o, err := s.byToken(ctx, q, req.GetToken())
 	if err != nil {
 		return nil, noOrder.in(n.prospect.Language)
@@ -250,7 +254,7 @@ func (s *Service) again(ctx context.Context, q *db.Queries, req *shopv1.PlaceOrd
 		}
 		if payment.State == pay.Open || payment.State == pay.Asked {
 			here.ForBrowser = payment.ForBrowser
-			return here, nil
+			return here, q.SetOrderedSite(ctx, db.SetOrderedSiteParams{ID: o.ID, Begins: begins, Domain: domain})
 		}
 		return here, s.follow(ctx, o, payment)
 	}
@@ -354,6 +358,9 @@ func (s *Service) placed(ctx context.Context, q *db.Queries, o db.Order) (*shopv
 	out := &shopv1.PlacedOrder{
 		Number: o.Number, State: states[o.State], Host: cmp.Or(seller.TradeName, seller.LegalName), Language: o.Language, ProductName: in.Name(o.ProductID, row.Product.Name),
 		Gross: form.Message(o.Gross, o.Currency), CreatedAt: timestamppb.New(o.CreatedAt), Refusal: o.Refusal, Trial: !o.Real,
+	}
+	if out.Site, err = s.orderedSite(ctx, q, o); err != nil {
+		return nil, err
 	}
 	if o.State != orderWaiting {
 		return out, nil

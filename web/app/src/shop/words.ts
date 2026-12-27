@@ -29,6 +29,14 @@ export interface ShopWords {
 
   orderTitle: (what: string) => string;
   period: string;
+  begins: string;
+  wordPress: string;
+  wordPressHint: string;
+  empty: string;
+  emptyHint: string;
+  domain: string;
+  domainHint: string;
+  badDomain: string;
   you: string;
   email: string;
   emailHint: string;
@@ -86,7 +94,23 @@ export interface ShopWords {
   by: string;
   scan: string;
   again: string;
+
+  making: string;
+  steps: Record<Step, string>;
+  stepDone: string;
+  stepNow: string;
+  closeIt: string;
+  late: string;
+  ready: string;
+  open: string;
+  readyText: (wordPress: boolean) => string;
+  domainNext: (domain: string) => string;
+  domainThen: (wordPress: boolean) => string;
+  domainNot: (domain: string) => string;
 }
+
+/** What is made for somebody, step by step. */
+export type Step = "paid" | "project" | "site" | "wordPress" | "answer";
 
 const none = { title: "", text: () => "" };
 
@@ -112,6 +136,15 @@ export const shopWords: Record<Language, ShopWords> = {
 
     orderTitle: (what) => `Order ${what}`,
     period: "How often you pay",
+    begins: "How your site begins",
+    wordPress: "With WordPress",
+    wordPressHint: "Installed and ready to write in.",
+    empty: "Empty",
+    emptyHint: "For your own files, or another program.",
+    domain: "Your domain, if you have one",
+    domainHint:
+      "Such as example.com. Without one, we give your site an address. You can add yours later.",
+    badDomain: "Enter a domain such as example.com, or leave it empty",
     you: "Who you are",
     email: "Email address",
     emailHint: "The confirmation goes there, and the way into your panel.",
@@ -177,7 +210,7 @@ export const shopWords: Record<Language, ShopWords> = {
       [OrderState.ACCEPTED]: {
         title: "Thank you for your order",
         text: () =>
-          "It is accepted. You get two emails: one that confirms your order, and one with the way into your panel.",
+          "It is accepted. The confirmation, your bill and the way into your panel come by email.",
       },
       [OrderState.LAPSED]: {
         title: "This order is over",
@@ -204,6 +237,32 @@ export const shopWords: Record<Language, ShopWords> = {
     by: "By",
     scan: "Or scan this with your bank's app:",
     again: "Back to the shop",
+
+    making: "Your site is being made",
+    steps: {
+      paid: "Your order is accepted",
+      project: "Your place on the server",
+      site: "Your site",
+      wordPress: "WordPress",
+      answer: "The certificate, and a first visit",
+    },
+    stepDone: "done",
+    stepNow: "being done now",
+    closeIt:
+      "This takes about a minute. You can close this page: we write to you when it is there.",
+    late: "This takes longer than usual. We know about it and look into it. Your order is safe, and we write to you when your site is there.",
+    ready: "Your site is there",
+    open: "Open your site",
+    readyText: (wordPress) =>
+      wordPress
+        ? "WordPress is in it already. You sign in to it from your panel: the way there is in our email."
+        : "It has a page that says that it is new. How to put your own files there is in your panel: the way there is in our email.",
+    domainNext: (domain) => `To have it at ${domain}, enter this where the DNS of the domain is:`,
+    domainThen: (wordPress) =>
+      wordPress
+        ? "That takes up to some hours. Then open the site in your panel, and move WordPress to the domain."
+        : "That takes up to some hours. Then it answers there, too.",
+    domainNot: (domain) => `${domain} could not be added to it. We look into that.`,
   },
   de: {
     title: "Unser Angebot",
@@ -226,6 +285,15 @@ export const shopWords: Record<Language, ShopWords> = {
 
     orderTitle: (what) => `${what} bestellen`,
     period: "Wie oft Sie bezahlen",
+    begins: "Womit Ihre Website beginnt",
+    wordPress: "Mit WordPress",
+    wordPressHint: "Fertig eingerichtet, Sie können gleich schreiben.",
+    empty: "Leer",
+    emptyHint: "Für eigene Dateien oder ein anderes Programm.",
+    domain: "Ihre Domain, falls Sie eine haben",
+    domainHint:
+      "Zum Beispiel example.com. Ohne Domain bekommt Ihre Website eine Adresse von uns. Sie können Ihre auch später eintragen.",
+    badDomain: "Geben Sie eine Domain wie example.com ein, oder lassen Sie das Feld leer",
     you: "Wer Sie sind",
     email: "E-Mail-Adresse",
     emailHint: "Dorthin gehen die Bestätigung und der Zugang zu Ihrem Kundenbereich.",
@@ -296,7 +364,7 @@ export const shopWords: Record<Language, ShopWords> = {
       [OrderState.ACCEPTED]: {
         title: "Vielen Dank für Ihre Bestellung",
         text: () =>
-          "Sie ist angenommen. Sie bekommen zwei E-Mails: die Bestätigung und den Zugang zu Ihrem Kundenbereich.",
+          "Sie ist angenommen. Die Bestätigung, Ihre Rechnung und der Zugang zu Ihrem Kundenbereich kommen per E-Mail.",
       },
       [OrderState.LAPSED]: {
         title: "Diese Bestellung ist erloschen",
@@ -325,6 +393,33 @@ export const shopWords: Record<Language, ShopWords> = {
     by: "Bis zum",
     scan: "Oder scannen Sie das mit der App Ihrer Bank:",
     again: "Zurück zum Shop",
+
+    making: "Ihre Website wird eingerichtet",
+    steps: {
+      paid: "Ihre Bestellung ist angenommen",
+      project: "Ihr Platz auf dem Server",
+      site: "Ihre Website",
+      wordPress: "WordPress",
+      answer: "Das Zertifikat und ein erster Besuch",
+    },
+    stepDone: "fertig",
+    stepNow: "läuft gerade",
+    closeIt:
+      "Das dauert ungefähr eine Minute. Sie können diese Seite schließen: Wir schreiben Ihnen, wenn sie da ist.",
+    late: "Das dauert länger als sonst. Wir wissen davon und kümmern uns darum. Ihre Bestellung ist sicher, und wir schreiben Ihnen, wenn Ihre Website da ist.",
+    ready: "Ihre Website ist da",
+    open: "Website öffnen",
+    readyText: (wordPress) =>
+      wordPress
+        ? "WordPress ist schon darin. Sie melden sich dort von Ihrem Kundenbereich aus an: Der Weg dorthin steht in unserer E-Mail."
+        : "Sie zeigt eine Seite, auf der steht, dass sie neu ist. Wie Sie eigene Dateien hinbringen, steht in Ihrem Kundenbereich: Der Weg dorthin steht in unserer E-Mail.",
+    domainNext: (domain) =>
+      `Damit sie unter ${domain} erreichbar ist, tragen Sie das dort ein, wo die DNS-Einträge der Domain sind:`,
+    domainThen: (wordPress) =>
+      wordPress
+        ? "Das dauert bis zu einigen Stunden. Öffnen Sie dann die Website in Ihrem Kundenbereich, und ziehen Sie WordPress auf die Domain um."
+        : "Das dauert bis zu einigen Stunden. Danach ist sie auch dort zu sehen.",
+    domainNot: (domain) => `${domain} konnte nicht eingetragen werden. Wir kümmern uns darum.`,
   },
 };
 

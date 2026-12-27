@@ -17,6 +17,8 @@ import {
   QuoteResponseSchema,
   ReadShopfrontResponseSchema,
   ShopService,
+  SiteBegins,
+  SiteStep,
   TermsRole,
 } from "@innkeeper/api";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
@@ -40,6 +42,8 @@ const front = create(ReadShopfrontResponseSchema, {
   goods: [
     {
       productId: "p1",
+      site: true,
+      wordPress: true,
       name: "Small hosting",
       description: "For one site.",
       limits: [
@@ -336,6 +340,8 @@ describe("an order", () => {
       transfer: false,
       keepText: "I allow it.",
       token: "",
+      begins: SiteBegins.WORD_PRESS,
+      domain: "",
     });
     expect(s.calls.placed[0]?.consents).toHaveLength(2);
     expect(seen.elements.at(-1)).toMatchObject({
@@ -347,6 +353,57 @@ describe("an order", () => {
       clientSecret: "pi_1_secret_2",
       confirmParams: { return_url: "http://localhost:3000/store/done/t1?language=en" },
     });
+  });
+
+  it("begins the site as they want", async () => {
+    stripe();
+    const s = server();
+    const { left } = order(s);
+    await button();
+    whoAnnaIs();
+    for (const box of [/^I agree to/, /^Please begin/]) fireEvent.click(screen.getByLabelText(box));
+    fireEvent.click(screen.getByRole("radio", { name: "Empty" }));
+    type("Your domain, if you have one", "my bakery");
+    fireEvent.click(await button());
+    expect(await screen.findByText(/^Enter a domain such as example.com/)).toBeVisible();
+    expect(s.calls.placed).toHaveLength(0);
+    type("Your domain, if you have one", " annas-bakery.example ");
+    fireEvent.click(await button());
+    await waitFor(() => expect(left).toHaveLength(1));
+    expect(s.calls.placed[0]).toMatchObject({
+      begins: SiteBegins.EMPTY,
+      domain: "annas-bakery.example",
+    });
+  });
+
+  it("asks nothing about a site where there is none, or no WordPress", async () => {
+    stripe();
+    const goods = front.goods[0];
+    if (!goods) throw new Error("nothing is on sale");
+    const s = server();
+    const page = (change: object) =>
+      render(
+        <OrderPage
+          client={s.client}
+          front={create(ReadShopfrontResponseSchema, {
+            ...front,
+            goods: [{ ...goods, ...change }],
+          })}
+          productId="p1"
+          period=""
+          voucher=""
+          language="en"
+          pause={1}
+          leave={() => {}}
+        />,
+      );
+    const without = page({ wordPress: false });
+    expect(await screen.findByLabelText("Your domain, if you have one")).toBeVisible();
+    expect(screen.queryByRole("radio", { name: "With WordPress" })).toBeNull();
+    without.unmount();
+    page({ site: false, wordPress: false });
+    await button();
+    expect(screen.queryByLabelText("Your domain, if you have one")).toBeNull();
   });
 
   it("asks for what is missing before anything is ordered", async () => {
@@ -566,6 +623,133 @@ describe("after an order", () => {
       "href",
       "/store?language=en",
     );
+  });
+
+  it("shows how the site is made, until it is there", async () => {
+    const at = (step: SiteStep, more: object = {}) => ({
+      state: OrderState.ACCEPTED,
+      site: { begins: SiteBegins.WORD_PRESS, step, domain: "annas.example", ...more },
+    });
+    const s = server(undefined, [
+      at(SiteStep.PROJECT),
+      at(SiteStep.APP),
+      at(SiteStep.APP, { late: true }),
+      at(SiteStep.READY, {
+        address: "https://calm-otter.sites.example.com",
+        records: [{ name: "annas.example", type: "A", value: "192.0.2.10" }],
+      }),
+    ]);
+    const steps = () =>
+      within(screen.getByRole("region", { name: "Your site is being made" }))
+        .getAllByRole("listitem")
+        .map((l) => l.textContent);
+    const { container } = render(
+      <DonePage client={s.client} token="t1" language="en" back={false} again={60} />,
+    );
+    expect(await screen.findByText("Your site is being made")).toBeVisible();
+    expect(steps()).toEqual([
+      "Your order is accepted(done)",
+      "Your place on the server(being done now)",
+      "Your site",
+      "WordPress",
+      "The certificate, and a first visit",
+    ]);
+    await waitFor(() => expect(steps()[3]).toBe("WordPress(being done now)"));
+    expect(steps()[2]).toBe("Your site(done)");
+    expect(await screen.findByText(/^This takes longer than usual/)).toBeVisible();
+    const open = await screen.findByRole("link", { name: "Open your site" });
+    expect(open).toHaveAttribute("href", "https://calm-otter.sites.example.com");
+    expect(screen.getByText(/^WordPress is in it already/)).toBeVisible();
+    expect(screen.getByText(/^To have it at annas.example/)).toBeVisible();
+    expect(screen.getByText("annas.example A 192.0.2.10")).toBeVisible();
+    expect(screen.getByText(/move WordPress to the domain/)).toBeVisible();
+    await expectAccessible(container);
+    // Nothing more to ask.
+    const asked = s.calls.finished;
+    await new Promise((r) => setTimeout(r, 150));
+    expect(s.calls.finished).toBe(asked);
+  });
+
+  it("keeps what it knows while the server does not answer, and asks less often after a minute", async () => {
+    let refuse = false;
+    const s = server(undefined, [
+      { state: OrderState.ACCEPTED, site: { begins: SiteBegins.EMPTY, step: SiteStep.SITE } },
+    ]);
+    const finish = s.client.finishOrder;
+    s.client.finishOrder = async (...a) => {
+      const answer = await finish(...a);
+      if (refuse) throw new ConnectError("too many requests", Code.ResourceExhausted);
+      return answer;
+    };
+    vi.useFakeTimers();
+    try {
+      const page = render(
+        <DonePage client={s.client} token="t1" language="en" back={false} again={100} />,
+      );
+      await vi.advanceTimersByTimeAsync(4000);
+      expect(s.calls.finished).toBe(41);
+      await vi.advanceTimersByTimeAsync(3000);
+      expect(s.calls.finished).toBe(51);
+      refuse = true;
+      await vi.advanceTimersByTimeAsync(300);
+      expect(s.calls.finished).toBe(52);
+      expect(screen.getByText("Your site is being made")).toBeVisible();
+      await vi.advanceTimersByTimeAsync(900);
+      expect(s.calls.finished).toBe(52);
+      refuse = false;
+      await vi.advanceTimersByTimeAsync(100);
+      expect(s.calls.finished).toBe(53);
+      expect(screen.getByText("Your site is being made")).toBeVisible();
+      expect(screen.queryByText(/too many/)).toBeNull();
+      page.unmount();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("stops asking when the page is left, and says if the domain is not there", async () => {
+    const s = server(undefined, [
+      { state: OrderState.ACCEPTED, site: { begins: SiteBegins.EMPTY, step: SiteStep.SITE } },
+    ]);
+    const page = done(s);
+    expect(await screen.findByText("Your site is being made")).toBeVisible();
+    expect(screen.queryByText("WordPress")).toBeNull();
+    page.unmount();
+    const asked = s.calls.finished;
+    await new Promise((r) => setTimeout(r, 50));
+    expect(s.calls.finished).toBeLessThanOrEqual(asked + 1);
+    const leftOut = done(
+      server(undefined, [
+        {
+          state: OrderState.ACCEPTED,
+          site: {
+            begins: SiteBegins.EMPTY,
+            step: SiteStep.READY,
+            address: "https://calm-otter.sites.example.com",
+            domain: "annas.example",
+            domainLeftOut: true,
+          },
+        },
+      ]),
+    );
+    expect(await screen.findByText(/^annas.example could not be added/)).toBeVisible();
+    leftOut.unmount();
+    done(
+      server(undefined, [
+        {
+          state: OrderState.ACCEPTED,
+          site: {
+            begins: SiteBegins.EMPTY,
+            step: SiteStep.READY,
+            address: "https://calm-otter.sites.example.com",
+            domain: "berts.example",
+            records: [{ name: "berts.example", type: "A", value: "192.0.2.10" }],
+          },
+        },
+      ]),
+    );
+    expect(await screen.findByText(/Then it answers there, too/)).toBeVisible();
+    expect(screen.getByText(/^It has a page that says that it is new/)).toBeVisible();
   });
 
   it("says where a transfer goes", async () => {

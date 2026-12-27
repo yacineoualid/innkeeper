@@ -545,6 +545,7 @@ func newServices(ctx context.Context, o options, st *store.Store, keyring *secre
 	}, log)
 	shopSvc = shop.New(st, shop.Config{
 		PublicURL: o.publicURL, Emails: noticeSvc.Emails, HasPlace: backups.HasPlace, Sales: salesSvc, Billing: billingSvc, Customers: customerSvc, Publish: runner.Publish, Send: noticeSvc.Deliver,
+		Hosting: hostingSvc,
 	}, log)
 	if err := runner.Subscribe(slices.Concat(shopSvc.Subscribers(), hostingSvc.Subscribers(), edgeSvc.Subscribers(), noticeSvc.Subscribers(), customerSvc.Subscribers(), backInSvc.Subscribers(), salesSvc.Subscribers(), billingSvc.Subscribers())...); err != nil {
 		return nil, err

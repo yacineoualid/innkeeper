@@ -156,7 +156,7 @@ func (h catalogHandler) InstallCatalogApp(ctx context.Context, req *hostingv1.In
 		// Closed until its owner opens it: the first visitor to a new app
 		// becomes its administrator, or its first password is public.
 		created, err = sites.insert(ctx, tx, q, a, newSite{
-			name: name, kind: site.KindApp, app: to, domains: domains, preview: &preview, locked: true, by: p.UserID, ip: ip, now: now,
+			name: name, kind: site.KindApp, app: to, domains: domains, preview: &preview, locked: true, by: &p.UserID, ip: &ip, now: now,
 		})
 		return err
 	})

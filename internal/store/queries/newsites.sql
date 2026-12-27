@@ -33,3 +33,19 @@ SELECT coalesce((SELECT o.leads = 'used' AND oa.customer_id IS NULL FROM new_sit
     JOIN zones o ON o.removed_at IS NULL AND right('.' || n.domain, length(o.name) + 1) = '.' || o.name
     JOIN hosting_accounts oa ON oa.id = o.account_id
     ORDER BY length(o.name) DESC LIMIT 1), false)::boolean;
+
+-- name: ProjectNameTaken :one
+SELECT EXISTS (SELECT 1 FROM hosting_accounts WHERE name = @name AND deleted_at IS NULL);
+
+-- name: OrderedSite :one
+-- How far a site is that an order made, as its server says.
+SELECT s.id, s.name, s.preview, s.account_id, a.name AS project, a.node_id, a.customer_id, (s.removed_at IS NOT NULL OR a.removed_at IS NOT NULL)::boolean AS gone,
+    coalesce(ao.observed_generation >= a.generation, false)::boolean AS project_seen, coalesce(ao.state, '')::text AS project_state, coalesce(ao.message, '')::text AS project_message,
+    coalesce(so.observed_generation >= s.generation, false)::boolean AS site_seen, coalesce(so.state, '')::text AS site_state, coalesce(so.message, '')::text AS site_message,
+    i.id AS installation_id, coalesce(io.observed_generation >= i.generation, false)::boolean AS installation_seen, coalesce(io.state, '')::text AS installation_state, coalesce(io.message, '')::text AS installation_message
+FROM sites s JOIN hosting_accounts a ON a.id = s.account_id
+LEFT JOIN node_objects ao ON ao.node_id = a.node_id AND ao.kind = 'account' AND ao.object_id = a.id AND NOT ao.deleted
+LEFT JOIN node_objects so ON so.node_id = a.node_id AND so.kind = 'site' AND so.object_id = s.id AND NOT so.deleted
+LEFT JOIN app_installations i ON i.site_id = s.id AND i.finished_at IS NULL AND i.removed_at IS NULL
+LEFT JOIN node_objects io ON io.node_id = a.node_id AND io.kind = 'app_installation' AND io.object_id = i.id AND NOT io.deleted
+WHERE s.id = @id;

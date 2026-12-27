@@ -341,11 +341,29 @@ func (w *worker) reconcile(ctx context.Context, k key) {
 	case res.Containers != nil:
 		st.Report = &agentv1.ObjectStatus_ContainerApp{ContainerApp: res.Containers}
 	}
-	w.setStatus(st, log)
+	was := w.setStatus(st, log)
+	if k.Kind == account.Kind && res.State == agentv1.ObjectState_OBJECT_STATE_READY && was != res.State {
+		// A new account and what it has are sent in any order. What came first failed without
+		// a home, and somebody who has just ordered a site waits for it.
+		w.enqueue(w.failed()...)
+	}
 }
 
-// setStatus records a status; it is sent when it changed.
-func (w *worker) setStatus(st *agentv1.ObjectStatus, log *slog.Logger) {
+// failed are the objects that could not be applied when they were last tried.
+func (w *worker) failed() []key {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	var out []key
+	for k, st := range w.statuses {
+		if st.GetState() == agentv1.ObjectState_OBJECT_STATE_FAILED {
+			out = append(out, k)
+		}
+	}
+	return out
+}
+
+// setStatus records a status, which is sent when it changed, and returns the state from before.
+func (w *worker) setStatus(st *agentv1.ObjectStatus, log *slog.Logger) (was agentv1.ObjectState) {
 	k := key{Kind: st.GetKind(), ID: st.GetId()}
 	w.mu.Lock()
 	old := w.statuses[k]
@@ -356,13 +374,14 @@ func (w *worker) setStatus(st *agentv1.ObjectStatus, log *slog.Logger) {
 	}
 	w.mu.Unlock()
 	if same {
-		return
+		return old.GetState()
 	}
 	log.Info("object reconciled", "state", st.GetState().String(), "reason", st.GetReason())
 	select {
 	case w.report <- struct{}{}:
 	default:
 	}
+	return old.GetState()
 }
 
 // takeUnsent returns the statuses not sent yet. Statuses of deleted objects

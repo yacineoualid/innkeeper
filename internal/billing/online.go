@@ -498,6 +498,9 @@ func (s *Service) after(ctx context.Context, tx pgx.Tx, q *db.Queries, org db.Or
 		if err := q.DebitBounced(ctx, a.InvoiceID); err != nil {
 			return err
 		}
+		if err := s.stopOrdered(ctx, tx, q, a.InvoiceID, now); err != nil {
+			return err
+		}
 	}
 	if a.WayID != nil && (a.TakenAt == nil || a.State == string(pay.Moving) && set.State == string(pay.Open)) {
 		return s.took(ctx, tx, q, a, set, now)

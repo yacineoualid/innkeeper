@@ -116,29 +116,63 @@ func (s *Service) stopLate(ctx context.Context, customer, invoice uuid.UUID) err
 		if err != nil {
 			return err
 		}
-		for _, p := range l.projects {
-			a, err := q.LockHostingAccount(ctx, p.AccountID)
-			if err != nil {
-				return err
-			}
-			if a.RemovedAt != nil {
-				continue
-			}
-			if _, err := s.cfg.Suspend(ctx, tx, q, a.ID, suspend.Unpaid, paper.UnpaidReason(i.Language, l.Number), nil, now); err != nil {
-				return fmt.Errorf("suspend the project %s: %w", p.Name, err)
-			}
-			if err := q.AddLateProject(ctx, db.AddLateProjectParams{InvoiceID: invoice, AccountID: a.ID}); err != nil {
-				return err
-			}
-		}
-		if err := q.SuspendedForBill(ctx, db.SuspendedForBillParams{InvoiceID: invoice, Today: today}); err != nil {
-			return err
-		}
-		if err := s.send(ctx, tx, q, i, letterSuspended, now); err != nil && !errors.Is(err, errNobody) {
-			return err
-		}
-		return q.ToldAbout(ctx, db.ToldAboutParams{InvoiceID: invoice, Today: today})
+		return s.stop(ctx, tx, q, i, l.projects, today, now)
 	})
+}
+
+// stop suspends the projects for which a bill is, and writes to the customer about it.
+func (s *Service) stop(ctx context.Context, tx pgx.Tx, q *db.Queries, i db.Invoice, projects []db.ProjectsOfBillsRow, today, now time.Time) error {
+	number := ""
+	if i.Number != nil {
+		number = *i.Number
+	}
+	for _, p := range projects {
+		a, err := q.LockHostingAccount(ctx, p.AccountID)
+		if err != nil {
+			return err
+		}
+		if a.RemovedAt != nil {
+			continue
+		}
+		if _, err := s.cfg.Suspend(ctx, tx, q, a.ID, suspend.Unpaid, paper.UnpaidReason(i.Language, number), nil, now); err != nil {
+			return fmt.Errorf("suspend the project %s: %w", p.Name, err)
+		}
+		if err := q.AddLateProject(ctx, db.AddLateProjectParams{InvoiceID: i.ID, AccountID: a.ID}); err != nil {
+			return err
+		}
+	}
+	if err := q.SuspendedForBill(ctx, db.SuspendedForBillParams{InvoiceID: i.ID, Today: today}); err != nil {
+		return err
+	}
+	if err := s.send(ctx, tx, q, i, letterSuspended, now); err != nil && !errors.Is(err, errNobody) && !errors.Is(err, errNoRelay) {
+		return err
+	}
+	return q.ToldAbout(ctx, db.ToldAboutParams{InvoiceID: i.ID, Today: today})
+}
+
+// stopOrdered suspends the project of a new customer at once, if the bank did not pay the debit
+// with which they ordered it (ADR-0051, decision 16). Nobody knows them, and a week of hosting
+// is what they had for nothing.
+func (s *Service) stopOrdered(ctx context.Context, tx pgx.Tx, q *db.Queries, invoice uuid.UUID, now time.Time) error {
+	if s.cfg.Suspend == nil {
+		return nil
+	}
+	if ordered, err := q.BillOfOrder(ctx, invoice); err != nil || !ordered {
+		return err
+	}
+	i, err := q.GetInvoice(ctx, invoice)
+	if err != nil {
+		return err
+	}
+	seller, set, err := s.sellerNow(ctx, q, now)
+	if err != nil {
+		return err
+	}
+	projects, err := q.ProjectsOfBills(ctx, []uuid.UUID{invoice})
+	if err != nil || len(projects) == 0 {
+		return err
+	}
+	return s.stop(ctx, tx, q, i, projects, dayOf(set, seller, now), now)
 }
 
 // tellBlocked writes to the staff that projects are not suspended, though it is time for it,

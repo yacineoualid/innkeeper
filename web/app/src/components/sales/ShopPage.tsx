@@ -213,6 +213,13 @@ function OrderItem({ order: o }: { order: Order }) {
           )}
         </p>
         {(o.problem || o.refusal) && <p className="break-words">{o.problem || o.refusal}</p>}
+        {o.siteWaits && (
+          <p className="break-words">
+            {o.siteProblem
+              ? `Its site is not there yet: ${o.siteProblem}`
+              : "Its site is being made."}
+          </p>
+        )}
       </div>
       <span className="shrink-0">
         <Badge tone={state.tone}>{state.label}</Badge>
