@@ -7,7 +7,9 @@ package store
 
 import (
 	"context"
+	"crypto/sha256"
 	"embed"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -114,8 +116,33 @@ func (s *Store) ownMigrations() (provider *goose.Provider, done func(), err erro
 	return provider, func() { _ = sqlDB.Close() }, nil
 }
 
-func (s *Store) riverMigrations() (*rivermigrate.Migrator[pgx.Tx], error) {
-	migrator, err := rivermigrate.New(riverpgxv5.New(s.pool), &rivermigrate.Config{
+// MigrationsSum is a checksum of all that Migrate applies to an empty database. Two programs with
+// the same one make the same tables.
+func MigrationsSum() (string, error) {
+	sum := sha256.New()
+	files, err := fs.Glob(migrations, "migrations/*.sql")
+	if err != nil {
+		return "", err
+	}
+	for _, name := range files {
+		body, err := fs.ReadFile(migrations, name)
+		if err != nil {
+			return "", err
+		}
+		fmt.Fprintf(sum, "%s %d\n%s", name, len(body), body)
+	}
+	river, err := riverMigrations(nil)
+	if err != nil {
+		return "", err
+	}
+	for _, m := range river.AllVersions() {
+		fmt.Fprintf(sum, "river %d %d\n%s", m.Version, len(m.SQLUp), m.SQLUp)
+	}
+	return hex.EncodeToString(sum.Sum(nil)), nil
+}
+
+func riverMigrations(pool *pgxpool.Pool) (*rivermigrate.Migrator[pgx.Tx], error) {
+	migrator, err := rivermigrate.New(riverpgxv5.New(pool), &rivermigrate.Config{
 		Logger: slog.New(slog.DiscardHandler),
 	})
 	if err != nil {
@@ -150,7 +177,7 @@ func (s *Store) migrateOwn(ctx context.Context, log *slog.Logger) error {
 // migrateRiver creates and updates the job queue's tables with River's own
 // migrator, which always matches the River version in go.mod.
 func (s *Store) migrateRiver(ctx context.Context, log *slog.Logger) error {
-	migrator, err := s.riverMigrations()
+	migrator, err := riverMigrations(s.pool)
 	if err != nil {
 		return err
 	}
