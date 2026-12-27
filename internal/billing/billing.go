@@ -38,6 +38,10 @@ type Config struct {
 	Sales *sales.Service
 	// Suspend stops projects for which nobody pays, and lets them go on. Nil for never.
 	Suspend sales.Suspend
+	// HasPlace reports whether there is a place for backups, and Remove has a project backed up a
+	// last time, and then removed. The caller holds its lock. Nil for never.
+	HasPlace func(ctx context.Context, q *db.Queries) (bool, error)
+	Remove   func(ctx context.Context, tx pgx.Tx, q *db.Queries, project uuid.UUID, now time.Time) error
 	// Rates asks for the rates of exchange; nil means the European Central Bank itself.
 	Rates *ecb.Client
 	// Keyring seals the keys of payment services, and StripeURL is where Stripe is asked, for

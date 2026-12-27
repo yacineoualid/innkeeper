@@ -53,6 +53,7 @@ const (
 
 	letterSuspended = "suspended"
 	letterGoesOn    = "goes_on"
+	letterEnds      = "ends"
 	mostMoreTime    = 366
 	mostLate        = 500
 	maxLateNote     = 300
@@ -66,7 +67,7 @@ var (
 	// letterSteps are the letters, by their names in the database.
 	letterSteps = map[string]billingv1.LateStep{
 		"first": billingv1.LateStep_LATE_STEP_FIRST_LETTER, "second": billingv1.LateStep_LATE_STEP_SECOND_LETTER, "last": billingv1.LateStep_LATE_STEP_LAST_LETTER,
-		letterSuspended: billingv1.LateStep_LATE_STEP_SUSPENDED, letterGoesOn: billingv1.LateStep_LATE_STEP_GOES_ON,
+		letterSuspended: billingv1.LateStep_LATE_STEP_SUSPENDED, letterGoesOn: billingv1.LateStep_LATE_STEP_GOES_ON, letterEnds: billingv1.LateStep_LATE_STEP_ENDS_LETTER,
 	}
 	letterNames = map[unpaid.Step]string{unpaid.First: "first", unpaid.Second: "second", unpaid.Last: "last"}
 	// waits are why nothing at all happens. The other ones only keep projects from being
@@ -124,7 +125,7 @@ func (s *Service) lateBills(ctx context.Context, q *db.Queries, seller db.Seller
 	for _, p := range all {
 		projects[p.InvoiceID] = append(projects[p.InvoiceID], p)
 	}
-	rules := unpaid.Rules{From: today, First: set.firstLetter, Suspend: set.suspendAfter}
+	rules := unpaid.Rules{From: today, First: set.firstLetter, Suspend: set.suspendAfter, End: set.endAfter}
 	if set.lateFrom != nil {
 		rules.From = *set.lateFrom
 	}
@@ -173,7 +174,17 @@ func (s *Service) lateBills(ctx context.Context, q *db.Queries, seller db.Seller
 		if runs := func(p db.ProjectsOfBillsRow) bool { return !p.Stands }; l.wait == billingv1.LateWait_LATE_WAIT_UNSPECIFIED && l.SuspendedOn == nil && len(l.projects) > 0 && !slices.ContainsFunc(l.projects, runs) {
 			l.wait = billingv1.LateWait_LATE_WAIT_OTHER_BILL
 		}
-		if l.step != unpaid.Suspend || l.on.After(today) || l.wait != billingv1.LateWait_LATE_WAIT_UNSPECIFIED {
+		switch {
+		case l.EndedOn != nil:
+			l.step = unpaid.None
+		case l.SuspendedOn != nil:
+			if step, on, ok := rules.Ending(*l.SuspendedOn, l.EndSaidOn, l.ToldOn); ok {
+				l.step, l.on = step, on
+			} else {
+				l.step = unpaid.None
+			}
+		}
+		if l.step != unpaid.Suspend && l.step != unpaid.End || l.on.After(today) || l.wait != billingv1.LateWait_LATE_WAIT_UNSPECIFIED {
 			continue
 		}
 		l.on = unpaid.Open(today)
@@ -239,21 +250,25 @@ func (s *Service) remindLate(ctx context.Context) error {
 	var over, nobody []late
 	blocked := map[billingv1.LateWait]int{}
 	for _, l := range all {
-		if l.quiet() || l.on.After(today) || l.SuspendedOn != nil {
+		if l.quiet() || l.EndedOn != nil || l.step != unpaid.None && l.on.After(today) {
 			continue
 		}
 		var err error
 		switch {
 		case l.step == unpaid.None:
-			if l.GaveUpAt == nil {
+			if l.GaveUpAt == nil && l.SuspendedOn == nil && !l.on.After(today) {
 				over = append(over, l)
 			}
 			continue
-		case l.step == unpaid.Suspend && l.wait != billingv1.LateWait_LATE_WAIT_UNSPECIFIED:
+		case l.wait != billingv1.LateWait_LATE_WAIT_UNSPECIFIED: // only for what somebody would notice
 			blocked[l.wait]++
 			continue
-		case l.step == unpaid.Suspend && hour >= stopsUntil:
+		case (l.step == unpaid.Suspend || l.step == unpaid.End) && hour >= stopsUntil:
 			continue
+		case l.step == unpaid.EndsLetter:
+			err = s.sayEnd(ctx, l.CustomerID, l.ID)
+		case l.step == unpaid.End:
+			err = s.endLate(ctx, l.CustomerID, l.ID)
 		case l.step == unpaid.Suspend:
 			err = s.stopLate(ctx, l.CustomerID, l.ID)
 		default:
@@ -317,7 +332,11 @@ func (s *Service) writeLate(ctx context.Context, customer, invoice uuid.UUID, by
 		if by == nil && (set.lateFrom == nil || letter == "" || l.on.After(today)) {
 			return errNotLate
 		}
-		if letter == "" {
+		switch {
+		case letter != "":
+		case l.SuspendedOn != nil:
+			letter = letterSuspended
+		default:
 			letter = letterNames[unpaid.Last] // the staff want it said once more
 		}
 		i, err := q.LockInvoice(ctx, db.LockInvoiceParams{ID: invoice, CustomerID: customer})
@@ -374,9 +393,9 @@ func (s *Service) letterFor(ctx context.Context, q *db.Queries, row db.InvoiceEm
 		return about, false, err
 	}
 	switch row.Letter {
-	case letterSuspended, letterGoesOn:
+	case letterSuspended, letterGoesOn, letterEnds:
 		stands := late && l.SuspendedOn != nil
-		if stands != (row.Letter == letterSuspended) {
+		if stands != (row.Letter != letterGoesOn) || late && l.quiet() && row.Letter == letterEnds {
 			return drop(over)
 		}
 		names, err := q.ProjectsSuspendedFor(ctx, row.InvoiceID)
@@ -392,9 +411,24 @@ func (s *Service) letterFor(ctx context.Context, q *db.Queries, row db.InvoiceEm
 		if len(about.Projects) == 0 {
 			return drop(over)
 		}
+		if row.Letter != letterGoesOn {
+			if about.Take, err = s.takeAlong(ctx, q, names[0].ID); err != nil {
+				return about, false, err
+			}
+			if about.Take != "" && len(about.Projects) > 1 {
+				about.Take = s.cfg.PublicURL + "/panel"
+			}
+		}
+		if row.Letter == letterEnds {
+			day := l.rules.EndsOn(*l.SuspendedOn, dayOf(set, seller, now))
+			about.On = &day
+			if set.removeFrom != nil {
+				about.RemoveDays = set.removeAfter
+			}
+		}
 		return about, true, nil
 	}
-	if !late || l.quiet() || l.SuspendedOn != nil {
+	if !late || l.quiet() || l.SuspendedOn != nil || l.EndedOn != nil {
 		return drop(over)
 	}
 	if day, says := l.rules.Says(l.bill, dayOf(set, seller, now)); says {
@@ -414,7 +448,11 @@ func (s *Service) letterSent(ctx context.Context, row db.InvoiceEmail, about pap
 	if err != nil {
 		return err
 	}
-	return q.LetterSent(ctx, db.LetterSentParams{InvoiceID: row.InvoiceID, Letter: row.Letter, Today: dayOf(set, seller, now), Says: about.On})
+	sent := db.LetterSentParams{InvoiceID: row.InvoiceID, Letter: row.Letter, Today: dayOf(set, seller, now)}
+	if row.Letter != letterEnds {
+		sent.Says = about.On
+	}
+	return q.LetterSent(ctx, sent)
 }
 
 // tellLate writes to the staff about bills for which all letters went out, and about customers
@@ -523,15 +561,20 @@ func (l late) message(set settings, tried map[uuid.UUID]db.TriesOfRow, today tim
 	for _, p := range l.projects {
 		out.Projects = append(out.Projects, p.Name)
 	}
-	out.Small, out.SuspendedOn = l.small, dayMessage(l.SuspendedOn)
+	out.Small, out.SuspendedOn, out.EndedOn = l.small, dayMessage(l.SuspendedOn), dayMessage(l.EndedOn)
 	next := letterSteps[letterNames[l.step]]
-	if l.step == unpaid.Suspend {
+	switch l.step {
+	case unpaid.Suspend:
 		next = billingv1.LateStep_LATE_STEP_SUSPENDED
+	case unpaid.EndsLetter:
+		next = billingv1.LateStep_LATE_STEP_ENDS_LETTER
+	case unpaid.End:
+		next = billingv1.LateStep_LATE_STEP_ENDED
 	}
 	if day, ok := l.stops(today); ok {
 		out.SuspendOn = timestamppb.New(day)
 	}
-	if next != billingv1.LateStep_LATE_STEP_UNSPECIFIED && !l.quiet() && l.SuspendedOn == nil {
+	if next != billingv1.LateStep_LATE_STEP_UNSPECIFIED && !l.quiet() {
 		on := l.on
 		if on.Before(today) {
 			on = today
@@ -622,7 +665,7 @@ func (s *Service) ListLate(ctx context.Context, req *billingv1.ListLateRequest) 
 
 // lateRules are the days, and from which sum on projects are suspended in each currency.
 func lateRules(ctx context.Context, q *db.Queries, seller db.Seller, set settings) (*billingv1.LateRules, error) {
-	out := &billingv1.LateRules{On: set.lateFrom != nil, FirstLetterDays: uint32(set.firstLetter), Since: dayMessage(set.lateFrom), SuspendDays: uint32(set.suspendAfter)} //nolint:gosec // up to 90
+	out := &billingv1.LateRules{On: set.lateFrom != nil, FirstLetterDays: uint32(set.firstLetter), Since: dayMessage(set.lateFrom), SuspendDays: uint32(set.suspendAfter), EndDays: uint32(set.endAfter)} //nolint:gosec // up to 365
 	sums, err := q.LateSums(ctx, seller.ID)
 	if err != nil {
 		return nil, err
@@ -661,7 +704,10 @@ func (s *Service) SaveLateRules(ctx context.Context, req *billingv1.SaveLateRule
 	if n := rules.GetSuspendDays(); n != 0 && n < unpaid.Warning || n > mostSuspend {
 		return nil, form.Invalid("projects are suspended %d to %d days after the first letter, or never", unpaid.Warning, mostSuspend)
 	}
-	details := map[string]string{"on": strconv.FormatBool(rules.GetOn()), "first_letter_days": strconv.Itoa(int(rules.GetFirstLetterDays())), "suspend_days": strconv.Itoa(int(rules.GetSuspendDays()))}
+	if n := rules.GetEndDays(); n != 0 && n < leastEnd || n > mostEnd {
+		return nil, form.Invalid("products end %d to %d days after their projects were suspended, or never", leastEnd, mostEnd)
+	}
+	details := map[string]string{"end_days": strconv.Itoa(int(rules.GetEndDays())), "on": strconv.FormatBool(rules.GetOn()), "first_letter_days": strconv.Itoa(int(rules.GetFirstLetterDays())), "suspend_days": strconv.Itoa(int(rules.GetSuspendDays()))}
 	var least []money.Amount
 	for _, m := range rules.GetLeast() {
 		a, err := form.Amount(m)
@@ -683,7 +729,7 @@ func (s *Service) SaveLateRules(ctx context.Context, req *billingv1.SaveLateRule
 		if err != nil {
 			return err
 		}
-		save := db.SaveLateRulesParams{SellerID: seller.ID, DueDays: usualDueDays, FirstLetter: int32(rules.GetFirstLetterDays()), SuspendAfter: int32(rules.GetSuspendDays()), Now: now} //nolint:gosec // looked at above
+		save := db.SaveLateRulesParams{SellerID: seller.ID, DueDays: usualDueDays, FirstLetter: int32(rules.GetFirstLetterDays()), SuspendAfter: int32(rules.GetSuspendDays()), EndAfter: int32(rules.GetEndDays()), Now: now} //nolint:gosec // looked at above
 		if rules.GetOn() {
 			if ok, err := s.cfg.Emails(ctx, q); err != nil {
 				return err

@@ -19,6 +19,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/auth"
 	"github.com/yacineoualid/innkeeper/internal/download"
 	"github.com/yacineoualid/innkeeper/internal/hosting/database"
+	"github.com/yacineoualid/innkeeper/internal/hosting/post"
 	"github.com/yacineoualid/innkeeper/internal/hosting/process"
 	"github.com/yacineoualid/innkeeper/internal/nodes"
 	"github.com/yacineoualid/innkeeper/internal/store"
@@ -37,6 +38,8 @@ type part struct {
 	// path is a file or a folder in the backup, and base its name; or engine
 	// and base are a database's.
 	path, engine, base string
+	// mailbox is the address of one, instead of a path.
+	mailbox string
 }
 
 // partOf checks what is to be downloaded, and says it for the audit log.
@@ -70,6 +73,13 @@ func partOf(account string, req *backupv1.CreateBackupDownloadRequest) (p part, 
 		p.base = app + "_" + volume
 		p.path = path.Join(volumesIn, p.base, "_data")
 		return p, "volume " + volume + " of the container app " + app, nil
+	case *backupv1.CreateBackupDownloadRequest_Mailbox:
+		address, err := post.CheckAddress(i.Mailbox)
+		if err != nil {
+			return bad(err.Error())
+		}
+		p.mailbox, p.base = address, address
+		return p, "mailbox " + address, nil
 	}
 	return bad("say what to download")
 }
@@ -127,8 +137,11 @@ func (s *Service) openDownload(ctx context.Context, p part) (download.Content, e
 		return download.Content{}, s.fail(ctx, "open a backup for a download", err)
 	}
 	req := &agentv1.DownloadBackupRequest{Source: src, Part: &agentv1.DownloadBackupRequest_Path{Path: p.path}}
-	if p.engine != "" {
+	switch {
+	case p.engine != "":
 		req.Part = &agentv1.DownloadBackupRequest_Database{Database: &agentv1.BackupDatabase{Engine: p.engine, Name: p.base}}
+	case p.mailbox != "":
+		req.Part = &agentv1.DownloadBackupRequest_Mailbox{Mailbox: p.mailbox}
 	}
 	tun, resp, err := s.cfg.OpenTunnel(ctx, b.NodeID, &agentv1.AgentRequest{Body: &agentv1.AgentRequest_DownloadBackup{DownloadBackup: req}}, nodes.MaxRequestTimeout)
 	if err := readError(resp, err); err != nil {

@@ -18,6 +18,10 @@ const (
 	// Customers have them in their own projects (ADR-0034); staff in all.
 	PermHostingRead   = "hosting.read"
 	PermHostingManage = "hosting.manage"
+	// PermBackupsTake is looking into a project's backups and downloading what is in them.
+	// Whoever changes a project has it, and keeps it while the project is suspended because
+	// nobody paid, or because its product has ended (ADR-0050).
+	PermBackupsTake = "backups.take"
 	// PermProjectsRead and PermProjectsManage are about the projects
 	// themselves, such as making and removing them, and are for staff.
 	PermProjectsRead   = "projects.read"
@@ -65,7 +69,7 @@ const (
 // is refused, and the control plane does not start.
 var permissions = []string{
 	PermStaffRead, PermStaffManage, PermAuditRead, PermJobsRead, PermJobsManage, PermNodesRead, PermNodesManage,
-	PermHostingRead, PermHostingManage, PermProjectsRead, PermProjectsManage, PermProjectsMake,
+	PermHostingRead, PermHostingManage, PermBackupsTake, PermProjectsRead, PermProjectsManage, PermProjectsMake,
 	PermCustomersRead, PermCustomersManage, PermPlansRead, PermPlansManage, PermSalesRead, PermSalesManage, PermBillingRead, PermBillingManage, PermTermsAgree,
 	PermPeopleRead, PermPeopleManage, PermSettingsRead, PermSettingsManage, PermRecoveryKit, PermAiUse,
 }
@@ -98,7 +102,7 @@ var roles = []Role{
 		Description: "Full control of the installation, including staff and roles.",
 		Permissions: []string{
 			PermStaffRead, PermStaffManage, PermAuditRead, PermJobsRead, PermJobsManage, PermNodesRead, PermNodesManage,
-			PermHostingRead, PermHostingManage, PermProjectsRead, PermProjectsManage, PermProjectsMake,
+			PermHostingRead, PermHostingManage, PermBackupsTake, PermProjectsRead, PermProjectsManage, PermProjectsMake,
 			PermCustomersRead, PermCustomersManage, PermPlansRead, PermPlansManage, PermSalesRead, PermSalesManage, PermBillingRead, PermBillingManage,
 			PermPeopleRead, PermPeopleManage, PermSettingsRead, PermSettingsManage, PermRecoveryKit, PermAiUse,
 		},
@@ -109,7 +113,7 @@ var roles = []Role{
 		Description: "Runs servers, hosting and settings, and reads the audit log.",
 		Permissions: []string{
 			PermStaffRead, PermAuditRead, PermJobsRead, PermJobsManage, PermNodesRead, PermNodesManage,
-			PermHostingRead, PermHostingManage, PermProjectsRead, PermProjectsManage, PermProjectsMake,
+			PermHostingRead, PermHostingManage, PermBackupsTake, PermProjectsRead, PermProjectsManage, PermProjectsMake,
 			PermCustomersRead, PermCustomersManage, PermPlansRead, PermPlansManage, PermPeopleRead, PermPeopleManage,
 			PermSettingsRead, PermSettingsManage, PermAiUse,
 		},
@@ -178,12 +182,12 @@ var customerRoles = []Role{
 	{
 		ID: CustomerOwner, Name: "Owner",
 		Description: "Sees and changes all of the customer's projects, makes new ones in its places, sees what it pays for, and says who else may.",
-		Permissions: []string{PermHostingRead, PermHostingManage, PermProjectsMake, PermPeopleRead, PermPeopleManage, PermBillingRead, PermBillingManage, PermTermsAgree},
+		Permissions: []string{PermHostingRead, PermHostingManage, PermBackupsTake, PermProjectsMake, PermPeopleRead, PermPeopleManage, PermBillingRead, PermBillingManage, PermTermsAgree},
 	},
 	{
 		ID: CustomerMember, Name: "Member",
 		Description: "Sees and changes all of the customer's projects.",
-		Permissions: []string{PermHostingRead, PermHostingManage, PermPeopleRead},
+		Permissions: []string{PermHostingRead, PermHostingManage, PermBackupsTake, PermPeopleRead},
 	},
 	{
 		ID: CustomerReadOnly, Name: "Read-only",
@@ -197,7 +201,7 @@ var guestRoles = []Role{
 	{
 		ID: CustomerMember, Name: "Member",
 		Description: "Sees and changes this project, and no other.",
-		Permissions: []string{PermHostingRead, PermHostingManage},
+		Permissions: []string{PermHostingRead, PermHostingManage, PermBackupsTake},
 	},
 	{
 		ID: CustomerReadOnly, Name: "Read-only",
@@ -230,8 +234,12 @@ func CustomerCan(role, p string) bool { return has(customerRoles, role, p) }
 func GuestCan(role, p string) bool { return has(guestRoles, role, p) }
 
 // WhileSuspended reports whether a customer's people keep permission p in a
-// project that is suspended (ADR-0044): they see it, and change nothing.
-func WhileSuspended(p string) bool { return p == PermHostingRead || p == PermPeopleRead }
+// project that is suspended (ADR-0044): they see it, and change nothing. Unless
+// the staff did it, who may have to look at what is in it first, people can take
+// their data along.
+func WhileSuspended(p string, byStaff bool) bool {
+	return p == PermHostingRead || p == PermPeopleRead || p == PermBackupsTake && !byStaff
+}
 
 func has(roles []Role, id, p string) bool {
 	return slices.ContainsFunc(roles, func(r Role) bool { return r.ID == id && slices.Contains(r.Permissions, p) })

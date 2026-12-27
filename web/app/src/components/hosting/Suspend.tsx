@@ -268,6 +268,7 @@ export function Suspended({ account }: { account: Account }) {
 /** Whether a bill that is not paid is one of the reasons, or the only one. */
 const unpaid = (a: Account) =>
   !!a.suspension?.reasons.some((r) => r.kind === SuspensionKind.UNPAID);
+const ended = (a: Account) => !!a.suspension?.reasons.some((r) => r.kind === SuspensionKind.ENDED);
 const onlyUnpaid = (a: Account) => unpaid(a) && a.suspension?.reasons.length === 1;
 
 /** At the top of a suspended project's page: why, and what that means for who reads it. */
@@ -275,9 +276,12 @@ export function ProjectSuspended({ project }: { project: Account }) {
   const staff = isStaff(useCurrentUser().data);
   if (!project.suspension) return null;
   const pays = !staff && project.permissions.includes(Permission.BillingRead);
-  const until = onlyUnpaid(project)
-    ? "You can look at it here, and change nothing until the bill is paid. "
-    : "You can look at it here, and change nothing until your host lets it go on. Ask them about it. ";
+  const takes = !staff && project.permissions.includes(Permission.BackupsTake);
+  const until = ended(project)
+    ? "You can look at it here, and change nothing any more. If you want to go on with it, ask your host. "
+    : onlyUnpaid(project)
+      ? "You can look at it here, and change nothing until the bill is paid. "
+      : "You can look at it here, and change nothing until your host lets it go on. Ask them about it. ";
   return (
     <div className="flex flex-col gap-2">
       <Suspended account={project} />
@@ -291,6 +295,19 @@ export function ProjectSuspended({ project }: { project: Account }) {
           <Link to="/panel/bills" className="underline underline-offset-4">
             Pay it under Bills
           </Link>
+        )}
+        {takes && (
+          <>
+            {unpaid(project) && pays && ". "}What is in it stays yours:{" "}
+            <Link
+              to="/panel/projects/$projectId/{-$section}"
+              params={{ projectId: project.id, section: "backups" }}
+              className="underline underline-offset-4"
+            >
+              download it from its backups
+            </Link>
+            .
+          </>
         )}
       </p>
     </div>
@@ -309,9 +326,11 @@ export function SuspendCard({ project }: { project: Account }) {
         <p className="text-sm text-fg-muted">
           {onlyUnpaid(project)
             ? "It goes on by itself with the payment. To let it go on without that, give the customer more time under Sales, Not paid."
-            : project.suspension
-              ? "It runs again as before, with all that it had."
-              : "When something is wrong with it, such as a site that was broken into, you can stop all of it without removing anything."}
+            : ended(project)
+              ? "Its product has ended. If you let it go on, it runs again as before, and nobody is billed for it: give the customer a product for it, too."
+              : project.suspension
+                ? "It runs again as before, with all that it had."
+                : "When something is wrong with it, such as a site that was broken into, you can stop all of it without removing anything."}
         </p>
         {asked === "suspend" && <SuspendAccounts accounts={[project]} onDone={done} />}
         {asked === "resume" && <ResumeAccounts accounts={[project]} onDone={done} />}

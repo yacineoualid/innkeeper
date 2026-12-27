@@ -27,7 +27,7 @@ It takes some seconds. The project's page and the list then say **Suspended**.
 | Signing in over SSH and SFTP, to mailboxes and to webmail | Its place in the customer's [plan](plans.md) |
 | Sending mail | Its backups stay. Nightly ones rest |
 
-**Its people** see the project, with the reason, and can change nothing in it. Files, terminals, databases and downloads are closed to them. If somebody needs their data, download it for them from a [backup](backups.md).
+**Its people** see the project, with the reason, and can change nothing in it. Files, terminals, databases and downloads are closed to them. If somebody needs their data, download it for them from a [backup](backups.md). It is otherwise if you did not suspend it: for a bill that is not paid, or a product that has ended, its people can [download from its backups](backups.md#taking-data-along) themselves.
 
 **Mail that was already on its way out still goes.** If the project sent spam, look at the server's [queue](mail.md#what-became-of-a-message) too.
 
@@ -61,5 +61,5 @@ Choose some, or all that are shown, and suspend them, let them go on, or give th
 
 - **A customer can still make new projects** in the [places](customers.md#places-customers-make-projects-themselves) that they have. Take the places away if you do not want that.
 - **Alerts** do not tell of a suspended site that is down.
-- **A removed project that was suspended comes back suspended.**
+- **A removed project that was suspended comes back suspended.** If that was because its product had ended, the days until it is [removed](renewals.md#removing-projects-whose-product-has-ended) begin again.
 - Who suspended which project, when and why is in the [audit log](staff-and-roles.md#the-audit-log).

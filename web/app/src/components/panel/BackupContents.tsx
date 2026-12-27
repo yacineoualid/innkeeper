@@ -62,6 +62,8 @@ const mailItem = (address: string, folder = "") =>
 
 type Part = NonNullable<MessageInitShape<typeof CreateBackupDownloadRequestSchema>["part"]>;
 type Download = (part: Part) => void;
+/** Nothing for somebody who can only download. */
+type Toggle = ((item: RestoreItem) => void) | undefined;
 
 /**
  * What is in a backup, and a choice of it to put back (ADR-0028, decision 7).
@@ -69,10 +71,13 @@ type Download = (part: Part) => void;
  */
 export function BackupContents({
   backup,
+  canManage,
   onClose,
   onStarted,
 }: {
   backup: Backup;
+  /** Whether they may put something back, and not only download it. */
+  canManage: boolean;
   onClose: () => void;
   onStarted: () => void;
 }) {
@@ -84,7 +89,7 @@ export function BackupContents({
   const [failure, setFailure] = useState<string>();
 
   const keys = new Set(chosen.map(itemKey));
-  const toggle = (item: RestoreItem) => {
+  const change = (item: RestoreItem) => {
     const key = itemKey(item);
     setFailure(undefined);
     setChosen(
@@ -93,6 +98,7 @@ export function BackupContents({
         : [...chosen.filter((i) => !partOf(i, item)), item],
     );
   };
+  const toggle = canManage ? change : undefined;
   const whole = keys.has(itemKey(fileItem("")));
   const apps = chosen.some((i) => i.item.case === "containerApp");
   const mail = chosen.some((i) => i.item.case === "mailbox");
@@ -140,83 +146,86 @@ export function BackupContents({
           Backup from {formatTime(backup.startedAt ?? backup.createdAt)}
         </h3>
         <p className="text-sm text-fg-muted">
-          Choose what to put back. Nothing changes until you start it below. You can also download
-          files, a folder as a ZIP archive, and a database as SQL.
+          {canManage
+            ? "Choose what to put back. Nothing changes until you start it below. You can also download files, a folder or a mailbox as a ZIP archive, and a database as SQL."
+            : "Download what you need: files as they are, a folder or a mailbox as a ZIP archive, and a database as SQL."}
         </p>
       </div>
 
       {downloadError && <Notice tone="danger">{downloadError}</Notice>}
       <Databases backup={backup} chosen={keys} onToggle={toggle} onDownload={download} />
       <Apps backup={backup} chosen={keys} onToggle={toggle} onDownload={download} />
-      <Mail backup={backup} chosen={keys} onToggle={toggle} />
+      <Mail backup={backup} chosen={keys} onToggle={toggle} onDownload={download} />
       <Files backup={backup} chosen={chosen} onToggle={toggle} onDownload={download} />
 
-      <div className="flex flex-col gap-4 border-t border-line pt-4">
-        {chosen.length === 0 ? (
-          <p className="text-sm text-fg-muted">Nothing is chosen yet.</p>
-        ) : (
-          <ul aria-label="Chosen" className="flex flex-wrap gap-2 text-sm">
-            {chosen.map((i) => (
-              <li
-                key={itemKey(i)}
-                className="flex items-center gap-1 rounded-md border border-line px-2 py-1"
-              >
-                <span className="break-all">{describeItem(i)}</span>
-                <button
-                  type="button"
-                  aria-label={`Leave out ${describeItem(i)}`}
-                  onClick={() => toggle(i)}
-                  className="rounded p-0.5 text-fg-muted hover:text-fg focus-visible:outline-2 focus-visible:outline-focus"
+      {canManage && (
+        <div className="flex flex-col gap-4 border-t border-line pt-4">
+          {chosen.length === 0 ? (
+            <p className="text-sm text-fg-muted">Nothing is chosen yet.</p>
+          ) : (
+            <ul aria-label="Chosen" className="flex flex-wrap gap-2 text-sm">
+              {chosen.map((i) => (
+                <li
+                  key={itemKey(i)}
+                  className="flex items-center gap-1 rounded-md border border-line px-2 py-1"
                 >
-                  <X aria-hidden size={14} />
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-        {mail && (
-          <p className="text-sm text-fg-muted">
-            Of mail, the messages that a mailbox does not have any more are added to it. Nothing
-            that is in it changes.
-          </p>
-        )}
-        {!onlyMail(chosen) && (
-          <ChoiceGroup<Mode>
-            legend="Where to"
-            name="restore-mode"
-            value={mode}
-            onChange={setMode}
-            choices={[
-              {
-                value: "beside",
-                label: "Beside what is there",
-                hint: "Files and the data of container apps go into a new folder in the project's home, and each database into a new one. Nothing that is there changes.",
-              },
-              {
-                value: "in-place",
-                label: "In place of what is there",
-                hint: "Files and folders take the place of those that are there, with nothing newer left in them. Databases are emptied and filled again. The present state is backed up first and kept for 7 days, so you can undo it.",
-              },
-            ]}
-          />
-        )}
-        {inPlace && whole && (
-          <Notice tone="warning">
-            All of the home cannot go in place. Choose single sites or folders.
-          </Notice>
-        )}
-        {failure && <Notice tone="danger">{failure}</Notice>}
-        <div>
-          <PrimaryButton
-            type="button"
-            busy={busy}
-            disabled={busy || chosen.length === 0 || (inPlace && whole)}
-            onClick={() => (inPlace ? setConfirming(true) : void start())}
-          >
-            Put back
-          </PrimaryButton>
+                  <span className="break-all">{describeItem(i)}</span>
+                  <button
+                    type="button"
+                    aria-label={`Leave out ${describeItem(i)}`}
+                    onClick={() => change(i)}
+                    className="rounded p-0.5 text-fg-muted hover:text-fg focus-visible:outline-2 focus-visible:outline-focus"
+                  >
+                    <X aria-hidden size={14} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {mail && (
+            <p className="text-sm text-fg-muted">
+              Of mail, the messages that a mailbox does not have any more are added to it. Nothing
+              that is in it changes.
+            </p>
+          )}
+          {!onlyMail(chosen) && (
+            <ChoiceGroup<Mode>
+              legend="Where to"
+              name="restore-mode"
+              value={mode}
+              onChange={setMode}
+              choices={[
+                {
+                  value: "beside",
+                  label: "Beside what is there",
+                  hint: "Files and the data of container apps go into a new folder in the project's home, and each database into a new one. Nothing that is there changes.",
+                },
+                {
+                  value: "in-place",
+                  label: "In place of what is there",
+                  hint: "Files and folders take the place of those that are there, with nothing newer left in them. Databases are emptied and filled again. The present state is backed up first and kept for 7 days, so you can undo it.",
+                },
+              ]}
+            />
+          )}
+          {inPlace && whole && (
+            <Notice tone="warning">
+              All of the home cannot go in place. Choose single sites or folders.
+            </Notice>
+          )}
+          {failure && <Notice tone="danger">{failure}</Notice>}
+          <div>
+            <PrimaryButton
+              type="button"
+              busy={busy}
+              disabled={busy || chosen.length === 0 || (inPlace && whole)}
+              onClick={() => (inPlace ? setConfirming(true) : void start())}
+            >
+              Put back
+            </PrimaryButton>
+          </div>
         </div>
-      </div>
+      )}
 
       <Dialog
         title="Put it in place of what is there?"
@@ -243,6 +252,39 @@ export function BackupContents({
         </ul>
       </Dialog>
     </section>
+  );
+}
+
+/** A part of the backup, to choose if it can be put back here. */
+function Part({
+  label,
+  hint,
+  checked,
+  disabled,
+  onToggle,
+}: {
+  label: string;
+  hint: string;
+  checked: boolean;
+  disabled?: boolean;
+  onToggle?: () => void;
+}) {
+  if (onToggle) {
+    return (
+      <Checkbox
+        label={label}
+        hint={hint}
+        checked={checked}
+        disabled={disabled}
+        onChange={onToggle}
+      />
+    );
+  }
+  return (
+    <div className="min-w-0 text-sm">
+      <p className="font-medium break-all">{label}</p>
+      <p className="text-fg-muted">{hint}</p>
+    </div>
   );
 }
 
@@ -278,7 +320,7 @@ function Databases({
 }: {
   backup: Backup;
   chosen: Set<string>;
-  onToggle: (item: RestoreItem) => void;
+  onToggle: Toggle;
   onDownload: Download;
 }) {
   const { data, error, isPending } = useQuery(
@@ -298,11 +340,11 @@ function Databases({
         const item = databaseItem(d);
         return (
           <div key={itemKey(item)} className="flex items-start justify-between gap-3">
-            <Checkbox
+            <Part
               label={d.name}
-              hint={`${engineNames[d.engine] ?? d.engine}, ${formatBytes(d.bytes)}${d.exists ? "" : "; the project no longer has it, so it can only go beside"}`}
+              hint={`${engineNames[d.engine] ?? d.engine}, ${formatBytes(d.bytes)}${d.exists || !onToggle ? "" : "; the project no longer has it, so it can only go beside"}`}
               checked={chosen.has(itemKey(item))}
-              onChange={() => onToggle(item)}
+              onToggle={onToggle && (() => onToggle(item))}
             />
             <DownloadButton
               what={`the database ${d.name}`}
@@ -326,7 +368,7 @@ function Apps({
 }: {
   backup: Backup;
   chosen: Set<string>;
-  onToggle: (item: RestoreItem) => void;
+  onToggle: Toggle;
   onDownload: Download;
 }) {
   const { data, error } = useQuery(
@@ -343,15 +385,15 @@ function Apps({
         const item = appItem(a.name);
         return (
           <div key={a.name} className="flex flex-wrap items-start justify-between gap-3">
-            <Checkbox
+            <Part
               label={a.name}
               hint={
-                a.exists
+                a.exists || !onToggle
                   ? "All of its volumes, which fit together"
                   : "The project no longer has it, so its data can only go beside"
               }
               checked={chosen.has(itemKey(item))}
-              onChange={() => onToggle(item)}
+              onToggle={onToggle && (() => onToggle(item))}
             />
             <ul aria-label={`Volumes of ${a.name}`} className="flex flex-col gap-1 text-sm">
               {a.volumes.map((v) => (
@@ -389,10 +431,12 @@ function Mail({
   backup,
   chosen,
   onToggle,
+  onDownload,
 }: {
   backup: Backup;
   chosen: Set<string>;
-  onToggle: (item: RestoreItem) => void;
+  onToggle: Toggle;
+  onDownload: Download;
 }) {
   const { data, error } = useQuery(
     BackupService.method.listBackupMailboxes,
@@ -405,7 +449,13 @@ function Mail({
       <legend className="mb-2 text-sm font-medium">Mail</legend>
       {error && <Notice tone="danger">{errorMessage(error)}</Notice>}
       {data?.mailboxes.map((m) => (
-        <MailboxChoice key={m.address} mailbox={m} chosen={chosen} onToggle={onToggle} />
+        <MailboxChoice
+          key={m.address}
+          mailbox={m}
+          chosen={chosen}
+          onToggle={onToggle}
+          onDownload={onDownload}
+        />
       ))}
     </fieldset>
   );
@@ -415,10 +465,12 @@ function MailboxChoice({
   mailbox: m,
   chosen,
   onToggle,
+  onDownload,
 }: {
   mailbox: BackupMailbox;
   chosen: Set<string>;
-  onToggle: (item: RestoreItem) => void;
+  onToggle: Toggle;
+  onDownload: Download;
 }) {
   const [open, setOpen] = useState(false);
   const all = mailItem(m.address);
@@ -427,23 +479,33 @@ function MailboxChoice({
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-start justify-between gap-3">
-        <Checkbox
+        <Part
           label={m.address}
-          hint={m.exists ? size : `${size}; to put it back, add this mailbox under Email first`}
+          hint={
+            m.exists || !onToggle
+              ? size
+              : `${size}; to put it back, add this mailbox under Email first`
+          }
           checked={whole}
           disabled={!m.exists}
-          onChange={() => onToggle(all)}
+          onToggle={onToggle && (() => onToggle(all))}
         />
-        {m.folders.length > 1 && (
-          <Button
-            size="sm"
-            aria-expanded={open}
-            aria-label={`Folders of ${m.address}`}
-            onClick={() => setOpen(!open)}
-          >
-            Folders
-          </Button>
-        )}
+        <div className="flex items-center gap-2">
+          {m.folders.length > 1 && (
+            <Button
+              size="sm"
+              aria-expanded={open}
+              aria-label={`Folders of ${m.address}`}
+              onClick={() => setOpen(!open)}
+            >
+              Folders
+            </Button>
+          )}
+          <DownloadButton
+            what={`the mailbox ${m.address}`}
+            onClick={() => onDownload({ case: "mailbox", value: m.address })}
+          />
+        </div>
       </div>
       {open && (
         <ul aria-label={`Folders of ${m.address}`} className="flex flex-col gap-2 pl-7">
@@ -451,13 +513,13 @@ function MailboxChoice({
             const item = mailItem(m.address, f.name);
             return (
               <li key={f.name}>
-                <Checkbox
+                <Part
                   label={f.name}
                   hint={`${messagesText(f.messages)}, ${formatBytes(f.bytes)}`}
                   checked={whole || chosen.has(itemKey(item))}
                   // The whole mailbox brings all of its folders.
                   disabled={!m.exists || whole}
-                  onChange={() => onToggle(item)}
+                  onToggle={onToggle && (() => onToggle(item))}
                 />
               </li>
             );
@@ -492,7 +554,7 @@ function Files({
 }: {
   backup: Backup;
   chosen: RestoreItem[];
-  onToggle: (item: RestoreItem) => void;
+  onToggle: Toggle;
   onDownload: Download;
 }) {
   const [path, setPath] = useState("");
@@ -502,6 +564,7 @@ function Files({
     { staleTime: 60_000 },
   );
   const box = (file: string, label: string) => {
+    if (!onToggle) return null;
     const item = fileItem(file);
     const checked = chosen.some((i) => itemKey(i) === itemKey(item));
     return (
@@ -550,8 +613,8 @@ function Files({
       {isPending && <p className="text-sm text-fg-muted">Reading the backup…</p>}
       {data?.truncated && (
         <Notice tone="info">
-          This folder has more entries than the panel lists. Choose the folder itself to put all of
-          it back.
+          This folder has more entries than the panel lists. Choose the folder itself to
+          {onToggle ? " put all of it back" : " download all of it"}.
         </Notice>
       )}
       {data && data.files.length === 0 && (
@@ -601,6 +664,7 @@ function Row({
   onDownload,
 }: {
   file: BackupFile;
+  /** Null if nothing can be chosen here. */
   choose: ReactNode;
   onOpen: () => void;
   onDownload: () => void;
@@ -608,7 +672,7 @@ function Row({
   const goes = f.type === BackupFileType.FILE || f.type === BackupFileType.FOLDER;
   return (
     <li className="flex items-center gap-3 px-3 py-2 text-sm">
-      {goes ? choose : <span className="size-4 shrink-0" />}
+      {goes || !choose ? choose : <span className="size-4 shrink-0" />}
       <span className="shrink-0 text-fg-muted">{icons[f.type]}</span>
       <span className="min-w-0 flex-1">
         {f.type === BackupFileType.FOLDER ? (

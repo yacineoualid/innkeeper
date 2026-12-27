@@ -1074,6 +1074,11 @@ func TestDownloadBackup(t *testing.T) {
 			q.Part = &agentv1.DownloadBackupRequest_Database{Database: &agentv1.BackupDatabase{Engine: database.MariaDB, Name: name}}
 		}
 	}
+	mailbox := func(address string) func(*agentv1.DownloadBackupRequest) {
+		return func(q *agentv1.DownloadBackupRequest) {
+			q.Part = &agentv1.DownloadBackupRequest_Mailbox{Mailbox: address}
+		}
+	}
 	big := strings.Repeat("0123456789", 20_000)
 	b.file("snap/files/big", big, 0o600)
 	body, resp, end := get(file("/files/big"))
@@ -1105,12 +1110,22 @@ func TestDownloadBackup(t *testing.T) {
 		"the settings":        {file("/config/server.json"), agentv1.AgentError_CODE_INVALID},
 		"a dump":              {file("/databases/mariadb"), agentv1.AgentError_CODE_INVALID},
 		"out of the files":    {file("/files/../config"), agentv1.AgentError_CODE_FAILED},
+		"mail as a path":      {file("/mail"), agentv1.AgentError_CODE_INVALID},
+		"no such mailbox":     {mailbox("bert@example.com"), agentv1.AgentError_CODE_NOT_FOUND},
 		"another's database":  {db("bob_shop"), agentv1.AgentError_CODE_INVALID},
 		"no such database":    {db("alice_none"), agentv1.AgentError_CODE_NOT_FOUND},
 		"another's backup":    {func(q *agentv1.DownloadBackupRequest) { q.Source.Account = "bob"; file("/files")(q) }, agentv1.AgentError_CODE_NOT_FOUND},
 	} {
 		if _, resp, _ := get(tc.change); resp.GetError().GetCode() != tc.want {
 			t.Errorf("%s: %v", name, resp)
+		}
+	}
+	b.withMail()
+	// One that is in the backup, and not in the project any more.
+	for address, want := range map[string]string{"anna@example.com": "two", "gone@example.com": "four"} {
+		body, resp, end = get(mailbox(address))
+		if !strings.Contains(body, want) || strings.Contains(body, "contacts") || end.GetExitCode() != 0 || resp.GetDownloadBackup().GetType() != agentv1.BackupFileType_BACKUP_FILE_TYPE_FOLDER {
+			t.Errorf("%s: %q, %v, %v", address, body, resp, end)
 		}
 	}
 	if n := len(b.r.downloads); n != 0 {

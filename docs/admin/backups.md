@@ -194,12 +194,13 @@ Beside what is there, the files of a volume belong to the project itself, so tha
 
 ## Downloading from a backup
 
-Under **Look inside**, the button next to a file, a folder, a database or a volume downloads it (Owner, System administrator). It is recorded in the audit log.
+Under **Look inside**, the button next to a file, a folder, a database, a volume or a mailbox downloads it (Owner, System administrator, and the project's own people). It is recorded in the audit log.
 
 | What | Comes as |
 |---|---|
 | A file | It is |
 | A folder, all of the home, or a volume | A ZIP archive |
+| A mailbox | A ZIP archive with a file for each message, in folders as the server has them (Maildir). Each file is an ordinary message, as in an `.eml` file |
 | A MariaDB database | `<name>.sql.gz`. phpMyAdmin imports it as it is, and `gunzip -c alice_shop.sql.gz \| mariadb alice_copy` loads it. Views, routines, triggers and events are at its end, and belong to whoever loads it |
 | A PostgreSQL database | `<name>.sql.gz`, for `psql`: `gunzip -c alice_shop.sql.gz \| psql -v ON_ERROR_STOP=1 alice_copy` |
 
@@ -208,6 +209,12 @@ Under **Look inside**, the button next to a file, a folder, a database or a volu
 - The links work once, for a minute, in the browser that asked.
 - The older `mysql` client of MySQL stops at the first line of a MariaDB database, `/*M!999999\- enable the sandbox mode */`. Remove that line for it.
 - **Load such files into an empty database, as a user of that database only, never as an administrator**: what is in them comes from the project.
+
+### Taking data along
+
+When a project is suspended because [a bill is not paid](late-bills.md) or because its [product has ended](renewals.md#ending), its people can change nothing in it, and still download from its backups: files, databases, volumes and mailboxes. It is their data, also while they owe you something. In the moment in which it is suspended, Innkeeper makes a backup for that. The emails about it have the link.
+
+If you suspended the project yourself, they cannot. There may be something in it that nobody should pass on, so look first, and download for them what they need.
 
 ## Removing a project
 

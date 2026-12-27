@@ -139,7 +139,23 @@ The page does not say whether there is such a customer. From one network, ten ca
 1. **At once**, all owners of the customer get a confirmation by email, with the day. If a bill for the next period is there already, a credit note takes it back.
 2. **Until the end of the last day**, nothing changes. A bill comes only for days until then.
 3. **After it**, the [project is suspended](suspending.md), and its people read why. Extras for the project end with the hosting. What was billed for later days comes back by days.
-4. **The project stays where it is**, with its data and backups, until you remove it. The customer can still look at it, but not change or remove it. If you give it another product, it goes on.
+4. **The project stays where it is**, with its data and backups, until it is [removed](#removing-projects-whose-product-has-ended). The customer can still look at it and [download what is in its backups](backups.md#taking-data-along), but not change or remove it. If you give it another product, it goes on.
+
+### Removing projects whose product has ended
+
+They are listed under **Sales → Renewals**, whether the customer ended the product, you did, or [nobody paid](late-bills.md#the-end). They stay until you remove them, or turn on **Remove them after some time**. It begins with 30 days after the end. For projects whose product has ended before, the days count from today.
+
+1. **A week before**, the owners get an email with the day, and where they can download their data.
+2. **On the day**, Innkeeper makes a last backup, and removes the project once that worked. You can [bring it back](backups.md#removing-a-project) for 30 days.
+
+**Keep it longer…** gives one more time, such as for a customer who asks for it. Before it is removed after all, the owners get another email.
+
+It is not removed, and the page says why, if:
+
+- there is no [place for backups](backups.md), as nothing of it could come back then;
+- its customer has no owner who could be written to;
+- you [suspended it](suspending.md) for something else, too. You may still need what is in it;
+- the last backup did not work. You get an email. Innkeeper does not try again by itself.
 
 ### Money back
 

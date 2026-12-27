@@ -57,6 +57,9 @@ type harness struct {
 	bank string
 	// stripe is the made-up payment service.
 	stripe *stripetest.Server
+	// place says that there is one for backups, and leave are the projects to be removed.
+	place bool
+	leave []uuid.UUID
 }
 
 func newHarness(t *testing.T) *harness {
@@ -99,6 +102,12 @@ func newHarness(t *testing.T) *harness {
 			return true, nil
 		},
 		Sales: h.sales, Suspend: stop,
+		HasPlace: func(context.Context, *db.Queries) (bool, error) { return h.place, nil },
+		Remove: func(ctx context.Context, _ pgx.Tx, q *db.Queries, id uuid.UUID, now time.Time) error {
+			h.leave = append(h.leave, id)
+			_, err := q.LeaveHostingAccount(ctx, db.LeaveHostingAccountParams{ID: id, Now: now})
+			return err
+		},
 		TellCustomer: func(_ context.Context, _ pgx.Tx, _ *db.Queries, _ uuid.UUID, subject, text string) (bool, error) {
 			h.wrote = append(h.wrote, subject+"\n"+text)
 			return true, nil

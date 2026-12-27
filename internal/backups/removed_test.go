@@ -3,16 +3,20 @@
 package backups
 
 import (
+	"log/slog"
 	"strings"
 	"testing"
 	"time"
 
 	"connectrpc.com/connect/v2"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"google.golang.org/protobuf/proto"
 
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
 	backupv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/backup/v1"
+	"github.com/yacineoualid/innkeeper/internal/hosting"
+	"github.com/yacineoualid/innkeeper/internal/hosting/suspend"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
 	"github.com/yacineoualid/innkeeper/internal/nodes"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
@@ -471,5 +475,80 @@ func TestDeleteRemovedProject(t *testing.T) {
 	h.step()
 	if len(sv.deleting.asked) != 1 || sv.deleting.asked[0].GetPlace().GetS3().GetSecretAccessKey() != "secret" || len(h.servers[second].deleting.asked) != 0 {
 		t.Errorf("asked %v", sv.deleting.asked)
+	}
+}
+
+// TestEndedProject has a project suspended as its product has ended, backed up for its people,
+// removed later by Innkeeper itself, and brought back by the staff (ADR-0050).
+func TestEndedProject(t *testing.T) {
+	h, sv, p, _ := withBackup(t)
+	id := uuid.MustParse(p)
+	h.hosting = hosting.New(h.st, h.nodes, h, hosting.Config{
+		Keyring: h.keyring, Now: func() time.Time { return h.now }, BackedUp: HasPlace, WakeBackups: h.svc.Wake, BackUpStopped: h.svc.BackUpStopped,
+	}, slog.New(slog.DiscardHandler))
+	h.svc.cfg.Projects = h.hosting
+	tx := func(fn func(tx pgx.Tx, q *db.Queries) error) {
+		t.Helper()
+		if err := h.st.TxPgx(bg, fn); err != nil {
+			t.Fatal(err)
+		}
+	}
+	set := func(kind suspend.Kind, reason string) {
+		t.Helper()
+		h.now = h.now.Add(time.Second)
+		tx(func(tx pgx.Tx, q *db.Queries) error {
+			_, err := h.hosting.Suspend(bg, tx, q, id, kind, reason, nil, h.now)
+			return err
+		})
+	}
+	set(suspend.Staff, "It sends spam")
+	h.wantShown(p, "manual succeeded")
+	set(suspend.Staff, "")
+	set(suspend.Unpaid, "INV-1 is not paid")
+	h.wantShown(p, "suspended waiting; manual succeeded")
+	set(suspend.Ended, "It ended") // while it stands still already
+	set(suspend.Unpaid, "")
+	h.wantShown(p, "suspended waiting; manual succeeded")
+	h.step()
+	sv.end(&agentv1.BackupResult{Snapshot: snapshotID})
+	h.step()
+	h.wantShown(p, "suspended succeeded; manual succeeded")
+
+	// Another one goes on: it is as good, and nothing is lost by it.
+	if err := h.manual(p); err != nil {
+		t.Fatal(err)
+	}
+	tx(func(_ pgx.Tx, q *db.Queries) error { return h.svc.BackUpStopped(bg, q, id) })
+	h.wantShown(p, "manual waiting; suspended succeeded; manual succeeded")
+	h.step()
+	sv.end(&agentv1.BackupResult{Snapshot: snapshotID})
+	h.step()
+
+	h.now = h.now.Add(time.Second)
+	h.exec("INSERT INTO ended_projects (account_id, said_on, asked_on) VALUES ($1, now(), now())", p)
+	leave := func() { tx(func(tx pgx.Tx, q *db.Queries) error { return h.hosting.Leave(bg, tx, q, id, h.now) }) }
+	leave()
+	leave() // it waits already
+	h.step()
+	h.step()
+	sv.end(&agentv1.BackupResult{Snapshot: snapshotID})
+	h.step()
+	if r := h.removed(); len(r) != 1 || r[0].GetName() != h.account(p).Name {
+		t.Fatalf("removed %v", r)
+	}
+	h.deliver()
+	h.now = h.now.Add(5 * 24 * time.Hour)
+	if _, err := h.bringBack(p); err != nil {
+		t.Fatal(err)
+	}
+	if h.account(p).SuspendedAt == nil || h.count("suspensions WHERE kind = 'ended' AND at = $1", h.now) != 1 || h.count("ended_projects") != 0 {
+		t.Error("it is about to be removed again at once")
+	}
+
+	// Without a place for backups, nothing is removed by itself.
+	h.exec("UPDATE installation SET answers = answers - 'backups'")
+	err := h.st.TxPgx(bg, func(tx pgx.Tx, q *db.Queries) error { return h.hosting.Leave(bg, tx, q, id, h.now) })
+	if err == nil || !strings.Contains(err.Error(), "no place for a last backup") {
+		t.Errorf("without a place: %v", err)
 	}
 }

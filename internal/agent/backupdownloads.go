@@ -47,6 +47,8 @@ func (r *restores) download(ctx context.Context, req *agentv1.AgentRequest) *age
 		write, resp = r.pathOf(ctx, reader, p.Path)
 	case *agentv1.DownloadBackupRequest_Database:
 		write, resp = r.scriptOf(ctx, reader, q.GetSource().GetAccount(), p.Database)
+	case *agentv1.DownloadBackupRequest_Mailbox:
+		write, resp = messagesOf(ctx, reader, p.Mailbox)
 	default:
 		resp = refusal(agentv1.AgentError_CODE_UNSUPPORTED, "this agent does not know what to send; update it")
 	}
@@ -130,6 +132,22 @@ func (r *restores) pathOf(ctx context.Context, reader *backup.Reader, name strin
 			downloadAnswer(agentv1.BackupFileType_BACKUP_FILE_TYPE_FILE, &node.Size)
 	}
 	return nil, refusal(agentv1.AgentError_CODE_INVALID, "this is a link or a special file: download the folder that it is in")
+}
+
+// messagesOf returns what writes the messages of a mailbox as a ZIP archive. The backup says
+// itself which mailbox had the address.
+func messagesOf(ctx context.Context, reader *backup.Reader, address string) (func(context.Context, io.Writer) error, *agentv1.AgentResponse) {
+	facts, err := reader.Server(ctx)
+	if err != nil {
+		return nil, refusal(agentv1.AgentError_CODE_FAILED, oneLine(err))
+	}
+	for id, a := range facts.Mailboxes {
+		if a == address {
+			return func(ctx context.Context, w io.Writer) error { return reader.CopyFolder(ctx, mailIn(id), backup.Zip, w) },
+				downloadAnswer(agentv1.BackupFileType_BACKUP_FILE_TYPE_FOLDER, nil)
+		}
+	}
+	return nil, refusal(agentv1.AgentError_CODE_NOT_FOUND, "the backup has no such mailbox")
 }
 
 // scriptOf returns what writes a database as SQL, compressed.

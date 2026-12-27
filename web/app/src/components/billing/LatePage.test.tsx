@@ -43,6 +43,7 @@ function server({
             firstLetterDays: 3,
             since: letters ? on(2027, 1, 1) : undefined,
             suspendDays: 14,
+            endDays: 45,
             least: [euro(500n)],
           },
           emails,
@@ -93,6 +94,28 @@ function server({
                   dueOn: on(2027, 1, 2),
                   projects: ["blog", "wiki"],
                   suspendedOn: on(2027, 1, 20),
+                  next: LateStep.ENDS_LETTER,
+                  nextOn: on(2027, 2, 25),
+                },
+                {
+                  ...customer("c8", "Hanna"),
+                  invoiceId: "i8",
+                  number: "INV-8",
+                  owed: euro(1500n),
+                  dueOn: on(2026, 11, 2),
+                  projects: ["bikes"],
+                  suspendedOn: on(2026, 12, 1),
+                  next: LateStep.ENDED,
+                  nextOn: on(2027, 1, 26),
+                  wait: blocked,
+                },
+                {
+                  ...customer("c9", "Ines"),
+                  invoiceId: "i9",
+                  number: "INV-9",
+                  owed: euro(1500n),
+                  dueOn: on(2026, 10, 2),
+                  endedOn: on(2027, 1, 11),
                 },
                 {
                   ...customer("c7", "Gerd"),
@@ -177,8 +200,17 @@ describe("LatePage", () => {
     ).toBeVisible();
     const stopped = await bill("INV-6");
     expect(
-      stopped.getByText(/^blog, wiki: suspended since January 20, 2027\. With the payment/),
+      stopped.getByText(
+        "blog, wiki: suspended since January 20, 2027. With the payment, it goes on by itself. Next: the letter that the contract ends on February 25, 2027. It ends a week later at the earliest.",
+      ),
     ).toBeVisible();
+    expect(stopped.getByRole("button", { name: /^Give more time/ })).toBeVisible();
+    expect(
+      (await bill("INV-8")).getByText(/by itself\. The contract ends on January 26, 2027\.$/),
+    ).toBeVisible();
+    const over = await bill("INV-9");
+    expect(over.getByText(/^What it was for ended on January 11, 2027\./)).toBeVisible();
+    expect(over.queryByRole("button", { name: /^Write about|^Give more time/ })).toBeNull();
     expect(stopped.queryByRole("button", { name: /^Write about/ })).toBeNull();
     expect(
       (await bill("INV-7")).getByText("Next: old is suspended on January 25, 2027."),
@@ -251,7 +283,12 @@ describe("LatePage", () => {
     fireEvent.change(days, { target: { value: "5" } });
     fireEvent.click(screen.getByRole("button", { name: "Turn them on" }));
     await waitFor(() => expect(calls.rules).toHaveLength(1));
-    expect(calls.rules[0]?.rules).toMatchObject({ on: true, firstLetterDays: 5, suspendDays: 14 });
+    expect(calls.rules[0]?.rules).toMatchObject({
+      on: true,
+      firstLetterDays: 5,
+      suspendDays: 14,
+      endDays: 45,
+    });
   });
 
   it("says when and for how much something is suspended, or that nothing is", async () => {
@@ -269,21 +306,38 @@ describe("LatePage", () => {
     save();
     expect(await screen.findByText(/^Enter a sum in EUR/)).toBeVisible();
     fireEvent.change(sum, { target: { value: "20" } });
+    const end = screen.getByLabelText("Days after it was suspended");
+    fireEvent.change(end, { target: { value: "13" } });
+    save();
+    expect(await screen.findByText(/^Enter a number of days from 14 to 365/)).toBeVisible();
+    fireEvent.change(end, { target: { value: "60" } });
     save();
     await waitFor(() => expect(calls.rules).toHaveLength(1));
-    expect(calls.rules[0]?.rules).toMatchObject({ suspendDays: 21, least: [euro(2000n)] });
+    expect(calls.rules[0]?.rules).toMatchObject({
+      suspendDays: 21,
+      endDays: 60,
+      least: [euro(2000n)],
+    });
+    fireEvent.click(screen.getByLabelText("End what stays unpaid"));
+    expect(screen.queryByLabelText("Days after it was suspended")).toBeNull();
+    save();
+    await waitFor(() => expect(calls.rules).toHaveLength(2));
+    expect(calls.rules[1]?.rules).toMatchObject({ suspendDays: 21, endDays: 0 });
     fireEvent.click(screen.getByLabelText("Suspend what is not paid for"));
     expect(screen.queryByLabelText("Days after the first letter")).toBeNull();
     save();
-    await waitFor(() => expect(calls.rules).toHaveLength(2));
-    expect(calls.rules[1]?.rules?.suspendDays).toBe(0);
+    await waitFor(() => expect(calls.rules).toHaveLength(3));
+    expect(calls.rules[2]?.rules).toMatchObject({ suspendDays: 0, endDays: 0 });
   });
 
   it("asks for the transfers before somebody is suspended who has paid", async () => {
     const { calls, transport } = server({ blocked: LateWait.OLD_BOOKS });
     const { container } = renderWithApi(<LatePage canManage />, transport);
-    expect(await screen.findByText("Nobody is suspended now")).toBeVisible();
-    expect((await bill("INV-7")).getByText(/^It is time to suspend, but your books/)).toBeVisible();
+    expect(await screen.findByText("Nothing is suspended or ends now")).toBeVisible();
+    expect(
+      (await bill("INV-7")).getByText(/^It is time for the next step, but your books/),
+    ).toBeVisible();
+    expect((await bill("INV-8")).getByText(/It is time for the next step/)).toBeVisible();
     await expectAccessible(container);
     fireEvent.click(screen.getByRole("button", { name: "All transfers until today are booked" }));
     await waitFor(() => expect(calls.booked).toBe(1));

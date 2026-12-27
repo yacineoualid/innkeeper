@@ -50,6 +50,24 @@ func HasPlace(ctx context.Context, q *db.Queries) (bool, error) {
 	return p != nil, err
 }
 
+// BackUpStopped adds a backup of a project that was just suspended, because nobody paid for it
+// or because its product has ended: its people can take their data along from it (ADR-0050).
+// Nothing happens without a place for backups, or while another backup goes on.
+func (s *Service) BackUpStopped(ctx context.Context, q *db.Queries, project uuid.UUID) error {
+	if ok, err := HasPlace(ctx, q); err != nil || !ok {
+		return err
+	}
+	// Without the check, the index that allows one at a time would end the transaction.
+	if busy, err := q.IsBackedUpNow(ctx, project); err != nil || busy {
+		return err
+	}
+	_, err := q.InsertBackup(ctx, db.InsertBackupParams{AccountID: &project, Kind: kindStopped, Now: s.cfg.Now()})
+	if err == nil {
+		s.Wake()
+	}
+	return err
+}
+
 // Where says where backups go: whether there is a place, whether that is a folder of the
 // server, and whether it is on the disk with the projects.
 func Where(ctx context.Context, q *db.Queries) (there, folder, sameDisk bool, err error) {

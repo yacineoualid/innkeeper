@@ -107,7 +107,7 @@ func New(st *store.Store, cfg Config, log *slog.Logger) *Service {
 		cfg.HandoverDir = ownbackup.HandoverDir
 	}
 	s := &Service{store: st, cfg: cfg, log: log, wake: make(chan struct{}, 1)}
-	s.links = download.New(DownloadPath, cfg.Now, cfg.Access, func(p part) uuid.UUID { return p.project }, s.openDownload)
+	s.links = download.New(DownloadPath, cfg.Now, cfg.Access, auth.PermBackupsTake, func(p part) uuid.UUID { return p.project }, s.openDownload)
 	return s
 }
 
@@ -122,6 +122,7 @@ const (
 	kindManual  = "manual"
 	kindBefore  = "before_restore"
 	kindLast    = "last"
+	kindStopped = "suspended"
 
 	stateWaiting    = "waiting"
 	stateRunning    = "running"
@@ -134,6 +135,7 @@ var (
 	kinds = map[string]backupv1.BackupKind{
 		kindNightly: backupv1.BackupKind_BACKUP_KIND_NIGHTLY, kindManual: backupv1.BackupKind_BACKUP_KIND_MANUAL,
 		kindBefore: backupv1.BackupKind_BACKUP_KIND_BEFORE_RESTORE, kindLast: backupv1.BackupKind_BACKUP_KIND_LAST,
+		kindStopped: backupv1.BackupKind_BACKUP_KIND_SUSPENDED,
 	}
 	states = map[string]backupv1.BackupState{
 		stateWaiting: backupv1.BackupState_BACKUP_STATE_WAITING, stateRunning: backupv1.BackupState_BACKUP_STATE_RUNNING,

@@ -203,3 +203,44 @@ func TestAgain(t *testing.T) {
 		}
 	}
 }
+
+func TestEnding(t *testing.T) {
+	r := Rules{End: 45}
+	suspended := on("2027-03-18")
+	is := func(what string, said, told *time.Time, step Step, day string) {
+		t.Helper()
+		s, d, ok := r.Ending(suspended, said, told)
+		if s != step || !d.Equal(on(day)) || !ok {
+			t.Errorf("%s: %v on %s, want %v on %s", what, s, d.Format(time.DateOnly), step, day)
+		}
+	}
+	is("a week before", nil, nil, EndsLetter, "2027-04-25")
+	is("the letter did not go out", nil, at("2027-04-28"), EndsLetter, "2027-04-29")
+	is("after it", at("2027-04-25"), nil, End, "2027-05-03") // 2 May is a Sunday
+	is("it went out late", at("2027-05-04"), nil, End, "2027-05-11")
+	r.End = 0
+	if _, _, ok := r.Ending(suspended, nil, nil); ok {
+		t.Error("it ends, though it never should")
+	}
+}
+
+func TestRemoval(t *testing.T) {
+	r := Removal{Ended: on("2027-03-01"), From: on("2027-01-01"), After: 30}
+	is := func(what string, remove bool, day string) {
+		t.Helper()
+		if x, d := r.Next(); x != remove || !d.Equal(on(day)) {
+			t.Errorf("%s: %v on %s, want %v on %s", what, x, d.Format(time.DateOnly), remove, day)
+		}
+	}
+	is("a week before", false, "2027-03-24")
+	r.Said = at("2027-03-24")
+	is("after the letter", true, "2027-03-31")
+	r.Said = at("2027-03-29")
+	is("the letter went out late", true, "2027-04-05")
+	r.Keep = at("2027-06-30")
+	is("it is kept", true, "2027-07-01")
+	r.Said = nil
+	is("it is kept, and nobody has written", false, "2027-06-24")
+	r.Keep, r.From = nil, on("2027-05-01")
+	is("it ended before this was turned on", false, "2027-05-24")
+}

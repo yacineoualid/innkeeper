@@ -2453,6 +2453,9 @@ message DownloadBackupRequest {
     string path = 2;
     // A database comes as SQL, compressed with gzip.
     BackupDatabase database = 3;
+    // The address of a mailbox. Its messages come as a ZIP archive, in folders as Maildir
+    // has them.
+    string mailbox = 4;
   }
 }
 

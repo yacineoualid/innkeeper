@@ -344,6 +344,9 @@ type end struct {
 	keepProject, keepMoney bool
 	// becomes is what comes in its place. Nil for nothing.
 	becomes *target
+	// unpaid is the number of the bill that nobody paid, for which it ends. Innkeeper does that
+	// itself, and said so before.
+	unpaid string
 }
 
 // endReason is why something comes back that was billed for the time after the end.
@@ -565,7 +568,7 @@ func (s *Service) EndSubscription(ctx context.Context, req *billingv1.EndSubscri
 
 // endNow takes things from a customer whose last day is today or was before, with the extras
 // for the projects of hosting. It gives back what was billed for the time after, and writes
-// to the customer. By says who ends it now; nil for what was planned.
+// to the customer. x says who ends it now, or for which bill; nil for what was planned.
 func (s *Service) endNow(ctx context.Context, tx pgx.Tx, q *db.Queries, h having, rows []db.LivingSubscriptionsRow, x *end) error {
 	done := map[uuid.UUID]bool{}
 	for _, r := range rows {
@@ -574,13 +577,28 @@ func (s *Service) endNow(ctx context.Context, tx pgx.Tx, q *db.Queries, h having
 		}
 		var by *uuid.UUID
 		if x != nil {
-			by = &x.by.User
+			if x.by != nil {
+				by = &x.by.User
+			}
 			r.Subscription.EndsOn, r.Subscription.KeepProject, r.Subscription.KeepMoney = x.on, x.keepProject, x.keepMoney
 		}
 		last := *r.Subscription.EndsOn
 		how := sales.End{Now: h.now, KeepProject: r.Subscription.KeepProject, By: by}
 		letter := s.letter(h, r, last)
-		how.Reason, letter.AtOnce = letter.Reason(), x != nil
+		how.Reason, letter.AtOnce = letter.Reason(), by != nil
+		if x != nil {
+			letter.Unpaid = x.unpaid
+		}
+		if r.ProjectID != nil && !how.KeepProject {
+			var err error
+			if letter.Take, err = s.takeAlong(ctx, q, *r.ProjectID); err != nil {
+				return err
+			}
+			if h.set.removeFrom != nil && letter.Take != "" {
+				day := h.today.AddDate(0, 0, h.set.removeAfter)
+				letter.Until = &day
+			}
+		}
 		// The extras first: what they gave goes with the plan.
 		all := []db.LivingSubscriptionsRow{r}
 		if r.Kind == "hosting" {
@@ -606,7 +624,7 @@ func (s *Service) endNow(ctx context.Context, tx pgx.Tx, q *db.Queries, h having
 				return err
 			}
 			event := audit.Event{Action: audit.ActionSubscriptionEnded, ActorUserID: by, TargetType: "customer", TargetID: h.org.ID.String(), Details: details}
-			if x != nil {
+			if by != nil {
 				event.ActorIP = &x.by.IP
 			}
 			if _, err := audit.Append(ctx, q, h.now, event); err != nil {

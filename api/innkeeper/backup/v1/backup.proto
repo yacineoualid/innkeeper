@@ -31,29 +31,29 @@ service BackupService {
   // server reads it, which takes a second or more.
   rpc ListBackupFiles(ListBackupFilesRequest) returns (ListBackupFilesResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
-    option (innkeeper.options.v1.permission) = "hosting.manage";
+    option (innkeeper.options.v1.permission) = "backups.take";
   }
   // ListBackupDatabases returns the databases that are in a backup.
   rpc ListBackupDatabases(ListBackupDatabasesRequest) returns (ListBackupDatabasesResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
-    option (innkeeper.options.v1.permission) = "hosting.manage";
+    option (innkeeper.options.v1.permission) = "backups.take";
   }
   // ListBackupContainerApps returns the container apps whose data is in a
   // backup.
   rpc ListBackupContainerApps(ListBackupContainerAppsRequest) returns (ListBackupContainerAppsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
-    option (innkeeper.options.v1.permission) = "hosting.manage";
+    option (innkeeper.options.v1.permission) = "backups.take";
   }
   // ListBackupMailboxes returns the mailboxes that are in a backup.
   rpc ListBackupMailboxes(ListBackupMailboxesRequest) returns (ListBackupMailboxesResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
-    option (innkeeper.options.v1.permission) = "hosting.manage";
+    option (innkeeper.options.v1.permission) = "backups.take";
   }
   // CreateBackupDownload returns a link to download a part of a backup: a file
   // as it is, a folder or a volume as a ZIP archive, and a database as SQL,
   // compressed with gzip. It works once, for a minute, in the caller's session.
   rpc CreateBackupDownload(CreateBackupDownloadRequest) returns (CreateBackupDownloadResponse) {
-    option (innkeeper.options.v1.permission) = "hosting.manage";
+    option (innkeeper.options.v1.permission) = "backups.take";
   }
   // RestoreBackup puts parts of a backup back: beside what is there, or in its
   // place. In place, the present state is backed up first, and kept for seven
@@ -332,6 +332,9 @@ enum BackupKind {
   BACKUP_KIND_BEFORE_RESTORE = 3;
   // It was made before the project was to be removed.
   BACKUP_KIND_LAST = 4;
+  // It was made when the project was suspended because a bill was not paid, or because its
+  // product had ended, so that its people can take their data along.
+  BACKUP_KIND_SUSPENDED = 5;
 }
 
 enum BackupState {
@@ -472,6 +475,8 @@ message CreateBackupDownloadRequest {
     string file = 2;
     BackupDatabaseName database = 3;
     BackupVolumeName volume = 4;
+    // The address of a mailbox: its messages, as a ZIP archive.
+    string mailbox = 5;
   }
 }
 

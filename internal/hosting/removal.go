@@ -4,6 +4,7 @@ package hosting
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/netip"
 	"slices"
@@ -83,6 +84,36 @@ func (h handler) RemoveAccount(ctx context.Context, req *hostingv1.RemoveAccount
 	s.log.InfoContext(ctx, "account removal requested", "account", id, "last_backup", waits)
 	s.wakeBackups()
 	return &hostingv1.RemoveAccountResponse{Waits: waits}, nil
+}
+
+// errNoBackups says that nothing is removed by itself without a last backup.
+var errNoBackups = errors.New("there is no place for a last backup")
+
+// Leave has a project removed once its last backup is made, in the name of Innkeeper itself. The
+// caller holds its lock. Without a place for backups, it stays: nothing could bring it back.
+func (s *Service) Leave(ctx context.Context, _ pgx.Tx, q *db.Queries, id uuid.UUID, now time.Time) error {
+	a, err := q.GetHostingAccount(ctx, id)
+	if err != nil {
+		return err
+	}
+	if ok, err := s.backsUpLast(ctx, q, a, &hostingv1.RemoveAccountRequest{}); err != nil {
+		return err
+	} else if !ok {
+		return errNoBackups
+	}
+	if a.LeavingSince != nil || a.RemovedAt != nil {
+		return nil // it waits already
+	}
+	if _, err := q.LeaveHostingAccount(ctx, db.LeaveHostingAccountParams{ID: id, Now: now}); err != nil {
+		return err
+	}
+	if _, err := audit.Append(ctx, q, now, audit.Event{
+		Action: audit.ActionAccountLeaving, TargetType: "hosting_account", TargetID: id.String(), Details: map[string]string{"name": a.Name, "why": "its product has ended"},
+	}); err != nil {
+		return err
+	}
+	s.wakeBackups()
+	return nil
 }
 
 // backsUpLast reports whether a project is to be backed up before it is
@@ -266,6 +297,9 @@ func (s *Service) ReviveProject(ctx context.Context, tx pgx.Tx, q *db.Queries, g
 		return gone, nil, connect.NewError(connect.CodeFailedPrecondition, "another project is named "+gone.Name+" now")
 	}
 	if err != nil {
+		return gone, nil, err
+	}
+	if err := q.EndedAnew(ctx, db.EndedAnewParams{AccountID: a.ID, Now: now}); err != nil {
 		return gone, nil, err
 	}
 	// Its plan may have changed meanwhile.

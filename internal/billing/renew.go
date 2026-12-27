@@ -294,6 +294,9 @@ func (s *Service) Run(ctx context.Context) {
 		if err := s.remindLate(ctx); err != nil && ctx.Err() == nil {
 			s.log.ErrorContext(ctx, "write about what is late", "error", err)
 		}
+		if err := s.removeEnded(ctx); err != nil && ctx.Err() == nil {
+			s.log.ErrorContext(ctx, "remove projects whose product has ended", "error", err)
+		}
 	}
 }
 

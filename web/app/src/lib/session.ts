@@ -15,6 +15,8 @@ export const Permission = {
   /** What is in projects: customers have it in their own (ADR-0034). */
   HostingRead: "hosting.read",
   HostingManage: "hosting.manage",
+  /** Downloading what is in a project's backups, also while it stands still (ADR-0050). */
+  BackupsTake: "backups.take",
   /** The projects themselves, such as making and removing them. */
   ProjectsRead: "projects.read",
   ProjectsManage: "projects.manage",

@@ -91,7 +91,7 @@ func (s *Service) May(ctx context.Context, p *auth.Principal, in auth.Scope, per
 	q := s.store.Queries()
 	if p.Look != nil {
 		// Whatever roles of their own they have do not count.
-		of, stopped := in.Customer, false
+		of, stopped, byStaff := in.Customer, false, false
 		if in.Project != uuid.Nil {
 			a, err := q.GetHostingAccount(ctx, in.Project)
 			if store.IsNotFound(err) || err == nil && a.CustomerID == nil {
@@ -101,8 +101,13 @@ func (s *Service) May(ctx context.Context, p *auth.Principal, in auth.Scope, per
 				return false, err
 			}
 			of, stopped = *a.CustomerID, a.SuspendedAt != nil
+			if stopped {
+				if byStaff, err = q.SuspendedByStaff(ctx, in.Project); err != nil {
+					return false, err
+				}
+			}
 		}
-		return of == p.Look.Customer && p.Look.Can(permission) && (!stopped || auth.WhileSuspended(permission)), nil
+		return of == p.Look.Customer && p.Look.Can(permission) && (!stopped || auth.WhileSuspended(permission, byStaff)), nil
 	}
 	if in.Customer != uuid.Nil {
 		role, err := q.RoleInCustomer(ctx, db.RoleInCustomerParams{CustomerID: in.Customer, UserID: p.UserID})
@@ -116,7 +121,7 @@ func (s *Service) May(ctx context.Context, p *auth.Principal, in auth.Scope, per
 		return false, err
 	}
 	for _, r := range rows {
-		if r.Suspended && !auth.WhileSuspended(permission) {
+		if r.Suspended && !auth.WhileSuspended(permission, r.ByStaff) {
 			continue
 		}
 		if r.InCustomer && auth.CustomerCan(r.Role, permission) || !r.InCustomer && auth.GuestCan(r.Role, permission) {

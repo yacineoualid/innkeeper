@@ -53,6 +53,10 @@ enum LateStep {
   LATE_STEP_SUSPENDED = 4;
   // Only as a letter: they go on.
   LATE_STEP_GOES_ON = 5;
+  // The letter that says when the products on the bill end, a week ahead.
+  LATE_STEP_ENDS_LETTER = 6;
+  // They end.
+  LATE_STEP_ENDED = 7;
 }
 
 // LateWait is why nothing happens for now.
@@ -91,6 +95,9 @@ message LateRules {
   // From which sum on, in each currency in which something is sold. All that is late counts
   // together.
   repeated innkeeper.sales.v1.Money least = 5;
+  // How many days after that the products on the bill end: 14 to 365, or 0 for never. It is
+  // always a week at least after a letter that says so.
+  uint32 end_days = 6;
 }
 
 // LateLetter is one that went out.
@@ -129,6 +136,8 @@ message LateBill {
   google.protobuf.Timestamp suspended_on = 19;
   // It is about so small a sum that nothing is suspended for it.
   bool small = 20;
+  // Since when the products on it have ended, as nobody paid it. The bill is still owed.
+  google.protobuf.Timestamp ended_on = 21;
 }
 
 // LeftOut is a customer to whom nothing happens.

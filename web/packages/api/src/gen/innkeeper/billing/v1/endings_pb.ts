@@ -17,7 +17,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file innkeeper/billing/v1/endings.proto.
  */
 export const file_innkeeper_billing_v1_endings: GenFile = /*@__PURE__*/
-  fileDesc("CiJpbm5rZWVwZXIvYmlsbGluZy92MS9lbmRpbmdzLnByb3RvEhRpbm5rZWVwZXIuYmlsbGluZy52MSJNChFSZWFkRW5kaW5nUmVxdWVzdBIZCgtjdXN0b21lcl9pZBgBIAEoCUIEmPQYDRIdCg9zdWJzY3JpcHRpb25faWQYAiABKAlCBJj0GAoixgEKElJlYWRFbmRpbmdSZXNwb25zZRIrCgdlbmRzX29uGAEgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgRydWxlGAIgASgOMiAuaW5ua2VlcGVyLmJpbGxpbmcudjEuRW5kaW5nUnVsZRIUCgxwcm9qZWN0X25hbWUYAyABKAkSDgoGZXh0cmFzGAQgAygJEi0KCmNvbWVzX2JhY2sYBSABKAsyGS5pbm5rZWVwZXIuc2FsZXMudjEuTW9uZXkiTQoRUGxhbkVuZGluZ1JlcXVlc3QSGQoLY3VzdG9tZXJfaWQYASABKAlCBJj0GA0SHQoPc3Vic2NyaXB0aW9uX2lkGAIgASgJQgSY9BgKIlQKElBsYW5FbmRpbmdSZXNwb25zZRIrCgdlbmRzX29uGAEgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIRCgljb25maXJtZWQYAiABKAgiUQoVVGFrZUJhY2tFbmRpbmdSZXF1ZXN0EhkKC2N1c3RvbWVyX2lkGAEgASgJQgSY9BgNEh0KD3N1YnNjcmlwdGlvbl9pZBgCIAEoCUIEmPQYCiIYChZUYWtlQmFja0VuZGluZ1Jlc3BvbnNlIqkBChZFbmRTdWJzY3JpcHRpb25SZXF1ZXN0EhkKC2N1c3RvbWVyX2lkGAEgASgJQgSY9BgNEh0KD3N1YnNjcmlwdGlvbl9pZBgCIAEoCUIEmPQYChIrCgdlbmRzX29uGAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIUCgxrZWVwX3Byb2plY3QYBCABKAgSEgoKa2VlcF9tb25leRgFIAEoCCIZChdFbmRTdWJzY3JpcHRpb25SZXNwb25zZSIUChJMaXN0RW5kaW5nc1JlcXVlc3Qi8wEKBkVuZGluZxIXCg9zdWJzY3JpcHRpb25faWQYASABKAkSEwoLY3VzdG9tZXJfaWQYAiABKAkSFQoNY3VzdG9tZXJfbmFtZRgDIAEoCRITCgtkZXNjcmlwdGlvbhgEIAEoCRIrCgdlbmRzX29uGAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIrCgdzYWlkX2F0GAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIPCgdzYWlkX2J5GAcgASgJEhMKC2J5X2N1c3RvbWVyGAggASgIEg8KB2JlY29tZXMYCSABKAkiYgoJTW9uZXlCYWNrEhMKC2N1c3RvbWVyX2lkGAEgASgJEhUKDWN1c3RvbWVyX25hbWUYAiABKAkSKQoGYW1vdW50GAMgASgLMhkuaW5ua2VlcGVyLnNhbGVzLnYxLk1vbmV5Io4BChNMaXN0RW5kaW5nc1Jlc3BvbnNlEi0KB2VuZGluZ3MYASADKAsyHC5pbm5rZWVwZXIuYmlsbGluZy52MS5FbmRpbmcSMwoKbW9uZXlfYmFjaxgCIAMoCzIfLmlubmtlZXBlci5iaWxsaW5nLnYxLk1vbmV5QmFjaxITCgtsZWF2ZV9lYXJseRgDIAEoCCItChZTYXZlRW5kaW5nUnVsZXNSZXF1ZXN0EhMKC2xlYXZlX2Vhcmx5GAEgASgIIhkKF1NhdmVFbmRpbmdSdWxlc1Jlc3BvbnNlKlkKCkVuZGluZ1J1bGUSGwoXRU5ESU5HX1JVTEVfVU5TUEVDSUZJRUQQABIWChJFTkRJTkdfUlVMRV9QRVJJT0QQARIWChJFTkRJTkdfUlVMRV9OT1RJQ0UQAjL4BQoNRW5kaW5nU2VydmljZRJ0CgpSZWFkRW5kaW5nEicuaW5ua2VlcGVyLmJpbGxpbmcudjEuUmVhZEVuZGluZ1JlcXVlc3QaKC5pbm5rZWVwZXIuYmlsbGluZy52MS5SZWFkRW5kaW5nUmVzcG9uc2UiE5ACAdLzGAxiaWxsaW5nLnJlYWQScwoKUGxhbkVuZGluZxInLmlubmtlZXBlci5iaWxsaW5nLnYxLlBsYW5FbmRpbmdSZXF1ZXN0GiguaW5ua2VlcGVyLmJpbGxpbmcudjEuUGxhbkVuZGluZ1Jlc3BvbnNlIhLS8xgOYmlsbGluZy5tYW5hZ2USfwoOVGFrZUJhY2tFbmRpbmcSKy5pbm5rZWVwZXIuYmlsbGluZy52MS5UYWtlQmFja0VuZGluZ1JlcXVlc3QaLC5pbm5rZWVwZXIuYmlsbGluZy52MS5UYWtlQmFja0VuZGluZ1Jlc3BvbnNlIhLS8xgOYmlsbGluZy5tYW5hZ2USgAEKD0VuZFN1YnNjcmlwdGlvbhIsLmlubmtlZXBlci5iaWxsaW5nLnYxLkVuZFN1YnNjcmlwdGlvblJlcXVlc3QaLS5pbm5rZWVwZXIuYmlsbGluZy52MS5FbmRTdWJzY3JpcHRpb25SZXNwb25zZSIQ0vMYDHNhbGVzLm1hbmFnZRJ1CgtMaXN0RW5kaW5ncxIoLmlubmtlZXBlci5iaWxsaW5nLnYxLkxpc3RFbmRpbmdzUmVxdWVzdBopLmlubmtlZXBlci5iaWxsaW5nLnYxLkxpc3RFbmRpbmdzUmVzcG9uc2UiEZACAdLzGApzYWxlcy5yZWFkEoABCg9TYXZlRW5kaW5nUnVsZXMSLC5pbm5rZWVwZXIuYmlsbGluZy52MS5TYXZlRW5kaW5nUnVsZXNSZXF1ZXN0Gi0uaW5ua2VlcGVyLmJpbGxpbmcudjEuU2F2ZUVuZGluZ1J1bGVzUmVzcG9uc2UiENLzGAxzYWxlcy5tYW5hZ2VC4wEKGGNvbS5pbm5rZWVwZXIuYmlsbGluZy52MUIMRW5kaW5nc1Byb3RvUAFaR2dpdGh1Yi5jb20veWFjaW5lb3VhbGlkL2lubmtlZXBlci9nZW4vZ28vaW5ua2VlcGVyL2JpbGxpbmcvdjE7YmlsbGluZ3YxogIDSUJYqgIUSW5ua2VlcGVyLkJpbGxpbmcuVjHKAhRJbm5rZWVwZXJcQmlsbGluZ1xWMeICIElubmtlZXBlclxCaWxsaW5nXFYxXEdQQk1ldGFkYXRh6gIWSW5ua2VlcGVyOjpCaWxsaW5nOjpWMWIGcHJvdG8z", [file_google_protobuf_timestamp, file_innkeeper_options_v1_options, file_innkeeper_sales_v1_money]);
+  fileDesc("CiJpbm5rZWVwZXIvYmlsbGluZy92MS9lbmRpbmdzLnByb3RvEhRpbm5rZWVwZXIuYmlsbGluZy52MSJNChFSZWFkRW5kaW5nUmVxdWVzdBIZCgtjdXN0b21lcl9pZBgBIAEoCUIEmPQYDRIdCg9zdWJzY3JpcHRpb25faWQYAiABKAlCBJj0GAoixgEKElJlYWRFbmRpbmdSZXNwb25zZRIrCgdlbmRzX29uGAEgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgRydWxlGAIgASgOMiAuaW5ua2VlcGVyLmJpbGxpbmcudjEuRW5kaW5nUnVsZRIUCgxwcm9qZWN0X25hbWUYAyABKAkSDgoGZXh0cmFzGAQgAygJEi0KCmNvbWVzX2JhY2sYBSABKAsyGS5pbm5rZWVwZXIuc2FsZXMudjEuTW9uZXkiTQoRUGxhbkVuZGluZ1JlcXVlc3QSGQoLY3VzdG9tZXJfaWQYASABKAlCBJj0GA0SHQoPc3Vic2NyaXB0aW9uX2lkGAIgASgJQgSY9BgKIlQKElBsYW5FbmRpbmdSZXNwb25zZRIrCgdlbmRzX29uGAEgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIRCgljb25maXJtZWQYAiABKAgiUQoVVGFrZUJhY2tFbmRpbmdSZXF1ZXN0EhkKC2N1c3RvbWVyX2lkGAEgASgJQgSY9BgNEh0KD3N1YnNjcmlwdGlvbl9pZBgCIAEoCUIEmPQYCiIYChZUYWtlQmFja0VuZGluZ1Jlc3BvbnNlIqkBChZFbmRTdWJzY3JpcHRpb25SZXF1ZXN0EhkKC2N1c3RvbWVyX2lkGAEgASgJQgSY9BgNEh0KD3N1YnNjcmlwdGlvbl9pZBgCIAEoCUIEmPQYChIrCgdlbmRzX29uGAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIUCgxrZWVwX3Byb2plY3QYBCABKAgSEgoKa2VlcF9tb25leRgFIAEoCCIZChdFbmRTdWJzY3JpcHRpb25SZXNwb25zZSISChBMaXN0RW5kZWRSZXF1ZXN0ItYCCgxFbmRlZFByb2plY3QSEgoKcHJvamVjdF9pZBgBIAEoCRIMCgRuYW1lGAIgASgJEhMKC2N1c3RvbWVyX2lkGAMgASgJEhUKDWN1c3RvbWVyX25hbWUYBCABKAkSLAoIZW5kZWRfb24YBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi0KCXJlbW92ZV9vbhgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASKwoHc2FpZF9vbhgHIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKa2VlcF91bnRpbBgIIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLQoEd2FpdBgJIAEoDjIfLmlubmtlZXBlci5iaWxsaW5nLnYxLkVuZGVkV2FpdBIPCgdwcm9ibGVtGAogASgJIm4KEUxpc3RFbmRlZFJlc3BvbnNlEjQKCHByb2plY3RzGAEgAygLMiIuaW5ua2VlcGVyLmJpbGxpbmcudjEuRW5kZWRQcm9qZWN0Eg4KBnJlbW92ZRgCIAEoCBITCgtyZW1vdmVfZGF5cxgDIAEoDSI5ChJTYXZlUmVtb3ZhbFJlcXVlc3QSDgoGcmVtb3ZlGAEgASgIEhMKC3JlbW92ZV9kYXlzGAIgASgNIhUKE1NhdmVSZW1vdmFsUmVzcG9uc2UiVwoQS2VlcEVuZGVkUmVxdWVzdBIYCgpwcm9qZWN0X2lkGAEgASgJQgSY9BgMEikKBXVudGlsGAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCITChFLZWVwRW5kZWRSZXNwb25zZSIUChJMaXN0RW5kaW5nc1JlcXVlc3Qi8wEKBkVuZGluZxIXCg9zdWJzY3JpcHRpb25faWQYASABKAkSEwoLY3VzdG9tZXJfaWQYAiABKAkSFQoNY3VzdG9tZXJfbmFtZRgDIAEoCRITCgtkZXNjcmlwdGlvbhgEIAEoCRIrCgdlbmRzX29uGAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIrCgdzYWlkX2F0GAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIPCgdzYWlkX2J5GAcgASgJEhMKC2J5X2N1c3RvbWVyGAggASgIEg8KB2JlY29tZXMYCSABKAkiYgoJTW9uZXlCYWNrEhMKC2N1c3RvbWVyX2lkGAEgASgJEhUKDWN1c3RvbWVyX25hbWUYAiABKAkSKQoGYW1vdW50GAMgASgLMhkuaW5ua2VlcGVyLnNhbGVzLnYxLk1vbmV5Io4BChNMaXN0RW5kaW5nc1Jlc3BvbnNlEi0KB2VuZGluZ3MYASADKAsyHC5pbm5rZWVwZXIuYmlsbGluZy52MS5FbmRpbmcSMwoKbW9uZXlfYmFjaxgCIAMoCzIfLmlubmtlZXBlci5iaWxsaW5nLnYxLk1vbmV5QmFjaxITCgtsZWF2ZV9lYXJseRgDIAEoCCItChZTYXZlRW5kaW5nUnVsZXNSZXF1ZXN0EhMKC2xlYXZlX2Vhcmx5GAEgASgIIhkKF1NhdmVFbmRpbmdSdWxlc1Jlc3BvbnNlKlkKCkVuZGluZ1J1bGUSGwoXRU5ESU5HX1JVTEVfVU5TUEVDSUZJRUQQABIWChJFTkRJTkdfUlVMRV9QRVJJT0QQARIWChJFTkRJTkdfUlVMRV9OT1RJQ0UQAiqNAQoJRW5kZWRXYWl0EhoKFkVOREVEX1dBSVRfVU5TUEVDSUZJRUQQABIZChVFTkRFRF9XQUlUX05PX0JBQ0tVUFMQARIUChBFTkRFRF9XQUlUX1NUQUZGEAISFQoRRU5ERURfV0FJVF9OT0JPRFkQAxIcChhFTkRFRF9XQUlUX0JBQ0tVUF9GQUlMRUQQBDLPCAoNRW5kaW5nU2VydmljZRJ0CgpSZWFkRW5kaW5nEicuaW5ua2VlcGVyLmJpbGxpbmcudjEuUmVhZEVuZGluZ1JlcXVlc3QaKC5pbm5rZWVwZXIuYmlsbGluZy52MS5SZWFkRW5kaW5nUmVzcG9uc2UiE5ACAdLzGAxiaWxsaW5nLnJlYWQScwoKUGxhbkVuZGluZxInLmlubmtlZXBlci5iaWxsaW5nLnYxLlBsYW5FbmRpbmdSZXF1ZXN0GiguaW5ua2VlcGVyLmJpbGxpbmcudjEuUGxhbkVuZGluZ1Jlc3BvbnNlIhLS8xgOYmlsbGluZy5tYW5hZ2USfwoOVGFrZUJhY2tFbmRpbmcSKy5pbm5rZWVwZXIuYmlsbGluZy52MS5UYWtlQmFja0VuZGluZ1JlcXVlc3QaLC5pbm5rZWVwZXIuYmlsbGluZy52MS5UYWtlQmFja0VuZGluZ1Jlc3BvbnNlIhLS8xgOYmlsbGluZy5tYW5hZ2USgAEKD0VuZFN1YnNjcmlwdGlvbhIsLmlubmtlZXBlci5iaWxsaW5nLnYxLkVuZFN1YnNjcmlwdGlvblJlcXVlc3QaLS5pbm5rZWVwZXIuYmlsbGluZy52MS5FbmRTdWJzY3JpcHRpb25SZXNwb25zZSIQ0vMYDHNhbGVzLm1hbmFnZRJ1CgtMaXN0RW5kaW5ncxIoLmlubmtlZXBlci5iaWxsaW5nLnYxLkxpc3RFbmRpbmdzUmVxdWVzdBopLmlubmtlZXBlci5iaWxsaW5nLnYxLkxpc3RFbmRpbmdzUmVzcG9uc2UiEZACAdLzGApzYWxlcy5yZWFkEoABCg9TYXZlRW5kaW5nUnVsZXMSLC5pbm5rZWVwZXIuYmlsbGluZy52MS5TYXZlRW5kaW5nUnVsZXNSZXF1ZXN0Gi0uaW5ua2VlcGVyLmJpbGxpbmcudjEuU2F2ZUVuZGluZ1J1bGVzUmVzcG9uc2UiENLzGAxzYWxlcy5tYW5hZ2USbwoJTGlzdEVuZGVkEiYuaW5ua2VlcGVyLmJpbGxpbmcudjEuTGlzdEVuZGVkUmVxdWVzdBonLmlubmtlZXBlci5iaWxsaW5nLnYxLkxpc3RFbmRlZFJlc3BvbnNlIhGQAgHS8xgKc2FsZXMucmVhZBJ0CgtTYXZlUmVtb3ZhbBIoLmlubmtlZXBlci5iaWxsaW5nLnYxLlNhdmVSZW1vdmFsUmVxdWVzdBopLmlubmtlZXBlci5iaWxsaW5nLnYxLlNhdmVSZW1vdmFsUmVzcG9uc2UiENLzGAxzYWxlcy5tYW5hZ2USbgoJS2VlcEVuZGVkEiYuaW5ua2VlcGVyLmJpbGxpbmcudjEuS2VlcEVuZGVkUmVxdWVzdBonLmlubmtlZXBlci5iaWxsaW5nLnYxLktlZXBFbmRlZFJlc3BvbnNlIhDS8xgMc2FsZXMubWFuYWdlQuMBChhjb20uaW5ua2VlcGVyLmJpbGxpbmcudjFCDEVuZGluZ3NQcm90b1ABWkdnaXRodWIuY29tL3lhY2luZW91YWxpZC9pbm5rZWVwZXIvZ2VuL2dvL2lubmtlZXBlci9iaWxsaW5nL3YxO2JpbGxpbmd2MaICA0lCWKoCFElubmtlZXBlci5CaWxsaW5nLlYxygIUSW5ua2VlcGVyXEJpbGxpbmdcVjHiAiBJbm5rZWVwZXJcQmlsbGluZ1xWMVxHUEJNZXRhZGF0YeoCFklubmtlZXBlcjo6QmlsbGluZzo6VjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_innkeeper_options_v1_options, file_innkeeper_sales_v1_money]);
 
 /**
  * @generated from message innkeeper.billing.v1.ReadEndingRequest
@@ -224,6 +224,196 @@ export const EndSubscriptionResponseSchema: GenMessage<EndSubscriptionResponse> 
   messageDesc(file_innkeeper_billing_v1_endings, 7);
 
 /**
+ * @generated from message innkeeper.billing.v1.ListEndedRequest
+ */
+export type ListEndedRequest = Message<"innkeeper.billing.v1.ListEndedRequest"> & {
+};
+
+/**
+ * Describes the message innkeeper.billing.v1.ListEndedRequest.
+ * Use `create(ListEndedRequestSchema)` to create a new message.
+ */
+export const ListEndedRequestSchema: GenMessage<ListEndedRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_billing_v1_endings, 8);
+
+/**
+ * EndedProject is one whose product has ended. It is suspended.
+ *
+ * @generated from message innkeeper.billing.v1.EndedProject
+ */
+export type EndedProject = Message<"innkeeper.billing.v1.EndedProject"> & {
+  /**
+   * @generated from field: string project_id = 1;
+   */
+  projectId: string;
+
+  /**
+   * @generated from field: string name = 2;
+   */
+  name: string;
+
+  /**
+   * @generated from field: string customer_id = 3;
+   */
+  customerId: string;
+
+  /**
+   * @generated from field: string customer_name = 4;
+   */
+  customerName: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp ended_on = 5;
+   */
+  endedOn?: Timestamp | undefined;
+
+  /**
+   * The day on which it is removed. Unset for not at all.
+   *
+   * @generated from field: google.protobuf.Timestamp remove_on = 6;
+   */
+  removeOn?: Timestamp | undefined;
+
+  /**
+   * When its owners were written to about that.
+   *
+   * @generated from field: google.protobuf.Timestamp said_on = 7;
+   */
+  saidOn?: Timestamp | undefined;
+
+  /**
+   * The staff keep it until then at least.
+   *
+   * @generated from field: google.protobuf.Timestamp keep_until = 8;
+   */
+  keepUntil?: Timestamp | undefined;
+
+  /**
+   * @generated from field: innkeeper.billing.v1.EndedWait wait = 9;
+   */
+  wait: EndedWait;
+
+  /**
+   * Why its last backup did not work, for people.
+   *
+   * @generated from field: string problem = 10;
+   */
+  problem: string;
+};
+
+/**
+ * Describes the message innkeeper.billing.v1.EndedProject.
+ * Use `create(EndedProjectSchema)` to create a new message.
+ */
+export const EndedProjectSchema: GenMessage<EndedProject> = /*@__PURE__*/
+  messageDesc(file_innkeeper_billing_v1_endings, 9);
+
+/**
+ * @generated from message innkeeper.billing.v1.ListEndedResponse
+ */
+export type ListEndedResponse = Message<"innkeeper.billing.v1.ListEndedResponse"> & {
+  /**
+   * Up to 200, those that ended first first.
+   *
+   * @generated from field: repeated innkeeper.billing.v1.EndedProject projects = 1;
+   */
+  projects: EndedProject[];
+
+  /**
+   * They are removed so many days after the end. If remove is not set, it says what is usual.
+   *
+   * @generated from field: bool remove = 2;
+   */
+  remove: boolean;
+
+  /**
+   * @generated from field: uint32 remove_days = 3;
+   */
+  removeDays: number;
+};
+
+/**
+ * Describes the message innkeeper.billing.v1.ListEndedResponse.
+ * Use `create(ListEndedResponseSchema)` to create a new message.
+ */
+export const ListEndedResponseSchema: GenMessage<ListEndedResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_billing_v1_endings, 10);
+
+/**
+ * @generated from message innkeeper.billing.v1.SaveRemovalRequest
+ */
+export type SaveRemovalRequest = Message<"innkeeper.billing.v1.SaveRemovalRequest"> & {
+  /**
+   * @generated from field: bool remove = 1;
+   */
+  remove: boolean;
+
+  /**
+   * 7 to 365.
+   *
+   * @generated from field: uint32 remove_days = 2;
+   */
+  removeDays: number;
+};
+
+/**
+ * Describes the message innkeeper.billing.v1.SaveRemovalRequest.
+ * Use `create(SaveRemovalRequestSchema)` to create a new message.
+ */
+export const SaveRemovalRequestSchema: GenMessage<SaveRemovalRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_billing_v1_endings, 11);
+
+/**
+ * @generated from message innkeeper.billing.v1.SaveRemovalResponse
+ */
+export type SaveRemovalResponse = Message<"innkeeper.billing.v1.SaveRemovalResponse"> & {
+};
+
+/**
+ * Describes the message innkeeper.billing.v1.SaveRemovalResponse.
+ * Use `create(SaveRemovalResponseSchema)` to create a new message.
+ */
+export const SaveRemovalResponseSchema: GenMessage<SaveRemovalResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_billing_v1_endings, 12);
+
+/**
+ * @generated from message innkeeper.billing.v1.KeepEndedRequest
+ */
+export type KeepEndedRequest = Message<"innkeeper.billing.v1.KeepEndedRequest"> & {
+  /**
+   * @generated from field: string project_id = 1;
+   */
+  projectId: string;
+
+  /**
+   * The last day on which it is kept at least. Unset to take that back.
+   *
+   * @generated from field: google.protobuf.Timestamp until = 2;
+   */
+  until?: Timestamp | undefined;
+};
+
+/**
+ * Describes the message innkeeper.billing.v1.KeepEndedRequest.
+ * Use `create(KeepEndedRequestSchema)` to create a new message.
+ */
+export const KeepEndedRequestSchema: GenMessage<KeepEndedRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_billing_v1_endings, 13);
+
+/**
+ * @generated from message innkeeper.billing.v1.KeepEndedResponse
+ */
+export type KeepEndedResponse = Message<"innkeeper.billing.v1.KeepEndedResponse"> & {
+};
+
+/**
+ * Describes the message innkeeper.billing.v1.KeepEndedResponse.
+ * Use `create(KeepEndedResponseSchema)` to create a new message.
+ */
+export const KeepEndedResponseSchema: GenMessage<KeepEndedResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_billing_v1_endings, 14);
+
+/**
  * @generated from message innkeeper.billing.v1.ListEndingsRequest
  */
 export type ListEndingsRequest = Message<"innkeeper.billing.v1.ListEndingsRequest"> & {
@@ -234,7 +424,7 @@ export type ListEndingsRequest = Message<"innkeeper.billing.v1.ListEndingsReques
  * Use `create(ListEndingsRequestSchema)` to create a new message.
  */
 export const ListEndingsRequestSchema: GenMessage<ListEndingsRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_billing_v1_endings, 8);
+  messageDesc(file_innkeeper_billing_v1_endings, 15);
 
 /**
  * Ending is something that ends.
@@ -297,7 +487,7 @@ export type Ending = Message<"innkeeper.billing.v1.Ending"> & {
  * Use `create(EndingSchema)` to create a new message.
  */
 export const EndingSchema: GenMessage<Ending> = /*@__PURE__*/
-  messageDesc(file_innkeeper_billing_v1_endings, 9);
+  messageDesc(file_innkeeper_billing_v1_endings, 16);
 
 /**
  * MoneyBack is a customer's who has nothing any more.
@@ -326,7 +516,7 @@ export type MoneyBack = Message<"innkeeper.billing.v1.MoneyBack"> & {
  * Use `create(MoneyBackSchema)` to create a new message.
  */
 export const MoneyBackSchema: GenMessage<MoneyBack> = /*@__PURE__*/
-  messageDesc(file_innkeeper_billing_v1_endings, 10);
+  messageDesc(file_innkeeper_billing_v1_endings, 17);
 
 /**
  * @generated from message innkeeper.billing.v1.ListEndingsResponse
@@ -357,7 +547,7 @@ export type ListEndingsResponse = Message<"innkeeper.billing.v1.ListEndingsRespo
  * Use `create(ListEndingsResponseSchema)` to create a new message.
  */
 export const ListEndingsResponseSchema: GenMessage<ListEndingsResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_billing_v1_endings, 11);
+  messageDesc(file_innkeeper_billing_v1_endings, 18);
 
 /**
  * @generated from message innkeeper.billing.v1.SaveEndingRulesRequest
@@ -374,7 +564,7 @@ export type SaveEndingRulesRequest = Message<"innkeeper.billing.v1.SaveEndingRul
  * Use `create(SaveEndingRulesRequestSchema)` to create a new message.
  */
 export const SaveEndingRulesRequestSchema: GenMessage<SaveEndingRulesRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_billing_v1_endings, 12);
+  messageDesc(file_innkeeper_billing_v1_endings, 19);
 
 /**
  * @generated from message innkeeper.billing.v1.SaveEndingRulesResponse
@@ -387,7 +577,7 @@ export type SaveEndingRulesResponse = Message<"innkeeper.billing.v1.SaveEndingRu
  * Use `create(SaveEndingRulesResponseSchema)` to create a new message.
  */
 export const SaveEndingRulesResponseSchema: GenMessage<SaveEndingRulesResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_billing_v1_endings, 13);
+  messageDesc(file_innkeeper_billing_v1_endings, 20);
 
 /**
  * EndingRule is why something ends on a day.
@@ -420,6 +610,52 @@ export enum EndingRule {
  */
 export const EndingRuleSchema: GenEnum<EndingRule> = /*@__PURE__*/
   enumDesc(file_innkeeper_billing_v1_endings, 0);
+
+/**
+ * EndedWait is why a project whose product has ended is not removed by itself.
+ *
+ * @generated from enum innkeeper.billing.v1.EndedWait
+ */
+export enum EndedWait {
+  /**
+   * @generated from enum value: ENDED_WAIT_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * There is no place for backups, so nothing of it could come back.
+   *
+   * @generated from enum value: ENDED_WAIT_NO_BACKUPS = 1;
+   */
+  NO_BACKUPS = 1,
+
+  /**
+   * The staff suspended it for something else, too, and may need what is in it.
+   *
+   * @generated from enum value: ENDED_WAIT_STAFF = 2;
+   */
+  STAFF = 2,
+
+  /**
+   * Its customer has no owner who could be written to.
+   *
+   * @generated from enum value: ENDED_WAIT_NOBODY = 3;
+   */
+  NOBODY = 3,
+
+  /**
+   * It was to be removed, and its last backup did not work.
+   *
+   * @generated from enum value: ENDED_WAIT_BACKUP_FAILED = 4;
+   */
+  BACKUP_FAILED = 4,
+}
+
+/**
+ * Describes the enum innkeeper.billing.v1.EndedWait.
+ */
+export const EndedWaitSchema: GenEnum<EndedWait> = /*@__PURE__*/
+  enumDesc(file_innkeeper_billing_v1_endings, 1);
 
 /**
  * EndingService ends what customers have (ADR-0048, decisions 11 to 16). Days are at midnight
@@ -490,6 +726,38 @@ export const EndingService: GenService<{
     methodKind: "unary";
     input: typeof SaveEndingRulesRequestSchema;
     output: typeof SaveEndingRulesResponseSchema;
+  },
+  /**
+   * ListEnded returns the projects whose product has ended, and when each is removed.
+   *
+   * @generated from rpc innkeeper.billing.v1.EndingService.ListEnded
+   */
+  listEnded: {
+    methodKind: "unary";
+    input: typeof ListEndedRequestSchema;
+    output: typeof ListEndedResponseSchema;
+  },
+  /**
+   * SaveRemoval says whether projects whose product has ended are removed by themselves, and
+   * after how many days. Their owners are written to a week before, and a last backup is kept
+   * for 30 days.
+   *
+   * @generated from rpc innkeeper.billing.v1.EndingService.SaveRemoval
+   */
+  saveRemoval: {
+    methodKind: "unary";
+    input: typeof SaveRemovalRequestSchema;
+    output: typeof SaveRemovalResponseSchema;
+  },
+  /**
+   * KeepEnded keeps a project whose product has ended until a day at least.
+   *
+   * @generated from rpc innkeeper.billing.v1.EndingService.KeepEnded
+   */
+  keepEnded: {
+    methodKind: "unary";
+    input: typeof KeepEndedRequestSchema;
+    output: typeof KeepEndedResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_innkeeper_billing_v1_endings, 0);

@@ -105,6 +105,7 @@ function server(automatic = false, restored = false) {
           },
         ],
       }),
+      listEnded: () => ({ projects: [], remove: false, removeDays: 30 }),
       saveEndingRules: (req) => {
         calls.early.push(req.leaveEarly);
         return {};

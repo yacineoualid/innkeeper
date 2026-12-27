@@ -23,6 +23,7 @@ import { errorMessage } from "../../lib/errors.ts";
 import { formatDate, formatTime, sentence } from "../../lib/format.ts";
 import { moneyText } from "../../lib/money.ts";
 import { plusTax } from "../../lib/taxes.ts";
+import { EndedProjects } from "./EndedProjects.tsx";
 import { PriceChanges, Reminders } from "./PriceChanges.tsx";
 
 /** Bills that come by themselves, and what stands in their way (ADR-0048). */
@@ -55,6 +56,7 @@ export function RenewalsPage({ canManage }: { canManage: boolean }) {
       <Coming renewals={data} />
       <PriceChanges canManage={canManage} onChange={changed} />
       <Endings canManage={canManage} onChange={changed} />
+      <EndedProjects canManage={canManage} onChange={changed} />
       <Reminders renewals={data} canManage={canManage} onChange={changed} />
     </>
   );

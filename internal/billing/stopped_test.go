@@ -32,6 +32,7 @@ func (h *harness) whole(n int) {
 		h.ok("say that all is booked", err)
 		h.run()
 		h.day()
+		h.ok("remove what has ended", h.s.removeEnded(h.ctx))
 	}
 }
 
@@ -68,7 +69,7 @@ func shop(t *testing.T) (h *harness, project uuid.UUID, bill *billingv1.Invoice)
 	h.relay = true
 	h.address(h.anna, "en")
 	h.automatic(14)
-	_, err := h.s.SaveLateRules(h.ctx, &billingv1.SaveLateRulesRequest{Rules: &billingv1.LateRules{On: true, FirstLetterDays: 3, SuspendDays: 14}})
+	_, err := h.s.SaveLateRules(h.ctx, &billingv1.SaveLateRulesRequest{Rules: &billingv1.LateRules{On: true, FirstLetterDays: 3, SuspendDays: 14, EndDays: 45}})
 	h.ok("turn letters on", err)
 	product, price := h.product("hosting", "Small", "month", 1190, 0)
 	project = h.project("shop", h.anna, h.give(h.anna, product, price, ""))
@@ -98,7 +99,7 @@ func TestSuspendedAndPaid(t *testing.T) {
 	if r := h.text(`SELECT suspended_for FROM hosting_accounts WHERE id = $1`, project); r != "Invoice "+bill.GetNumber()+" is not paid. The project goes on by itself as soon as it is." {
 		t.Errorf("its people read %q", r)
 	}
-	if got := h.late(h.anna)[0]; dayAt(got.GetSuspendedOn()) != "2027-02-04" || got.GetNext() != 0 {
+	if got := h.late(h.anna)[0]; dayAt(got.GetSuspendedOn()) != "2027-02-04" || got.GetSuspendOn() != nil || got.GetNext() != billingv1.LateStep_LATE_STEP_ENDS_LETTER {
 		t.Errorf("while it is suspended: %v", got)
 	}
 	// No bill comes for the time after, and they cannot order more.
@@ -381,13 +382,13 @@ func TestStaffLetItGoOn(t *testing.T) {
 func TestWeekAhead(t *testing.T) {
 	h, _, _ := shop(t)
 	h.until("2027-01-31") // Sunday
-	if slices.Contains(h.told, "Innkeeper: what will be suspended this week") {
+	if slices.Contains(h.told, "Innkeeper: what will be suspended, ended or removed this week") {
 		t.Fatalf("too early: %q", h.told)
 	}
 	h.whole(3)
 	n := 0
 	for _, w := range h.told {
-		if w == "Innkeeper: what will be suspended this week" {
+		if w == "Innkeeper: what will be suspended, ended or removed this week" {
 			n++
 		}
 	}

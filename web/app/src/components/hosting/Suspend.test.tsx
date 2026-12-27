@@ -23,7 +23,7 @@ import {
   SuspendAccountResponseSchema,
   SuspensionKind,
 } from "@innkeeper/api";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { ProjectPage } from "../panel/ProjectPage.tsx";
 import { StepUpProvider } from "../StepUp.tsx";
@@ -233,7 +233,7 @@ describe("the project's page", () => {
     const kept = project("a4", "bad", {
       state: AccountState.SUSPENDED,
       customerId: "c1",
-      permissions: ["hosting.read", "billing.read"],
+      permissions: ["hosting.read", "billing.read", "backups.take"],
       suspension: {
         at: suspension.at,
         reason,
@@ -247,6 +247,35 @@ describe("the project's page", () => {
       "href",
       "/panel/bills",
     );
+    // Also while they owe something.
+    expect(screen.getByRole("link", { name: "download it from its backups" })).toHaveAttribute(
+      "href",
+      "/panel/projects/a4/backups",
+    );
+  });
+
+  it("says that a product has ended, and what the staff do to let the project go on", async () => {
+    const reason = "The product of this project ended on 22 March 2027.";
+    const over = {
+      state: AccountState.SUSPENDED,
+      customerId: "c1",
+      permissions: ["hosting.read", "backups.take"],
+      suspension: {
+        at: suspension.at,
+        reason,
+        reasons: [{ kind: SuspensionKind.ENDED, at: suspension.at, reason }],
+      },
+    };
+    render([project("a4", "bad", over)], <ProjectPage id="a4" />, {
+      customers: [{ name: "Annas Bakery" }],
+    });
+    expect(await screen.findByText(/change nothing any more/)).toBeVisible();
+    expect(screen.getByRole("link", { name: "download it from its backups" })).toBeVisible();
+    cleanup();
+    render([project("a4", "bad", over)], <ProjectPage id="a4" />);
+    expect(await screen.findByText(/nobody is billed for it/)).toBeVisible();
+    expect(screen.getByRole("button", { name: "Let it go on…" })).toBeVisible();
+    expect(screen.queryByRole("link", { name: "download it from its backups" })).toBeNull();
   });
 
   it("does not offer the staff to let it go on while a bill is not paid", async () => {

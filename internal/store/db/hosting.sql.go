@@ -29,11 +29,14 @@ func (q *Queries) BumpHostingAccount(ctx context.Context, arg BumpHostingAccount
 }
 
 const customerOwes = `-- name: CustomerOwes :one
-SELECT EXISTS (SELECT 1 FROM suspensions s JOIN hosting_accounts a ON a.id = s.account_id
-    WHERE s.kind = 'unpaid' AND a.customer_id = $1::uuid AND a.removed_at IS NULL)::boolean
+SELECT (EXISTS (SELECT 1 FROM suspensions s JOIN hosting_accounts a ON a.id = s.account_id
+        WHERE s.kind = 'unpaid' AND a.customer_id = $1::uuid AND a.removed_at IS NULL)
+    OR EXISTS (SELECT 1 FROM late_bills l JOIN invoices i ON i.id = l.invoice_id
+        WHERE l.ended_on IS NOT NULL AND i.customer_id = $1::uuid AND (SELECT sum(e.amount) FROM ledger_entries e WHERE e.invoice_id = i.id) > 0))::boolean
 `
 
-// Whether one of a customer's projects is suspended because a bill is not paid.
+// Whether one of a customer's projects is suspended because a bill is not paid, or a product
+// ended for that, and the bill is still open.
 func (q *Queries) CustomerOwes(ctx context.Context, customerID uuid.UUID) (bool, error) {
 	row := q.db.QueryRow(ctx, customerOwes, customerID)
 	var column_1 bool
@@ -178,7 +181,7 @@ func (q *Queries) InsertHostingAccount(ctx context.Context, arg InsertHostingAcc
 const listHostingAccounts = `-- name: ListHostingAccounts :many
 SELECT a.id, a.name, a.uid, a.node_id, a.generation, a.cpu_percent, a.memory_bytes, a.processes, a.disk_bytes,
     a.created_at, a.updated_at, a.removed_at, a.leaving_since, a.removal_problem, a.held, a.customer_id, c.name AS customer_name,
-    a.suspended_at,
+    a.suspended_at, EXISTS (SELECT 1 FROM suspensions s WHERE s.account_id = a.id AND s.kind = 'staff')::boolean AS suspended_by_staff,
     a.plan_id, p.name AS plan_name,
     -- What lets that person in: roles in the customer, and in the project.
     COALESCE((SELECT m.role FROM memberships m WHERE m.organization_id = a.customer_id AND m.user_id = $1::uuid), '')::text AS customer_role,
@@ -241,6 +244,7 @@ type ListHostingAccountsRow struct {
 	CustomerID         *uuid.UUID
 	CustomerName       *string
 	SuspendedAt        *time.Time
+	SuspendedByStaff   bool
 	PlanID             *uuid.UUID
 	PlanName           *string
 	CustomerRole       string
@@ -294,6 +298,7 @@ func (q *Queries) ListHostingAccounts(ctx context.Context, arg ListHostingAccoun
 			&i.CustomerID,
 			&i.CustomerName,
 			&i.SuspendedAt,
+			&i.SuspendedByStaff,
 			&i.PlanID,
 			&i.PlanName,
 			&i.CustomerRole,

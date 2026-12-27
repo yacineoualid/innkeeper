@@ -41,6 +41,12 @@ const (
 	// EndingServiceSaveEndingRulesProcedure is the procedure name of the EndingService's
 	// SaveEndingRules RPC.
 	EndingServiceSaveEndingRulesProcedure = "/innkeeper.billing.v1.EndingService/SaveEndingRules"
+	// EndingServiceListEndedProcedure is the procedure name of the EndingService's ListEnded RPC.
+	EndingServiceListEndedProcedure = "/innkeeper.billing.v1.EndingService/ListEnded"
+	// EndingServiceSaveRemovalProcedure is the procedure name of the EndingService's SaveRemoval RPC.
+	EndingServiceSaveRemovalProcedure = "/innkeeper.billing.v1.EndingService/SaveRemoval"
+	// EndingServiceKeepEndedProcedure is the procedure name of the EndingService's KeepEnded RPC.
+	EndingServiceKeepEndedProcedure = "/innkeeper.billing.v1.EndingService/KeepEnded"
 )
 
 var (
@@ -88,6 +94,28 @@ var (
 			Procedure:  EndingServiceSaveEndingRulesProcedure,
 		}
 	})
+	endingServiceListEndedSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType:       connect.StreamTypeUnary,
+			Schema:           v1.File_innkeeper_billing_v1_endings_proto.Services().ByName("EndingService").Methods().ByName("ListEnded"),
+			Procedure:        EndingServiceListEndedProcedure,
+			IdempotencyLevel: connect.IdempotencyNoSideEffects,
+		}
+	})
+	endingServiceSaveRemovalSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_billing_v1_endings_proto.Services().ByName("EndingService").Methods().ByName("SaveRemoval"),
+			Procedure:  EndingServiceSaveRemovalProcedure,
+		}
+	})
+	endingServiceKeepEndedSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_billing_v1_endings_proto.Services().ByName("EndingService").Methods().ByName("KeepEnded"),
+			Procedure:  EndingServiceKeepEndedProcedure,
+		}
+	})
 )
 
 // EndingServiceClient is a client for the innkeeper.billing.v1.EndingService service.
@@ -107,6 +135,14 @@ type EndingServiceClient interface {
 	ListEndings(context.Context, *v1.ListEndingsRequest) (*v1.ListEndingsResponse, error)
 	// SaveEndingRules says when consumers can leave.
 	SaveEndingRules(context.Context, *v1.SaveEndingRulesRequest) (*v1.SaveEndingRulesResponse, error)
+	// ListEnded returns the projects whose product has ended, and when each is removed.
+	ListEnded(context.Context, *v1.ListEndedRequest) (*v1.ListEndedResponse, error)
+	// SaveRemoval says whether projects whose product has ended are removed by themselves, and
+	// after how many days. Their owners are written to a week before, and a last backup is kept
+	// for 30 days.
+	SaveRemoval(context.Context, *v1.SaveRemovalRequest) (*v1.SaveRemovalResponse, error)
+	// KeepEnded keeps a project whose product has ended until a day at least.
+	KeepEnded(context.Context, *v1.KeepEndedRequest) (*v1.KeepEndedResponse, error)
 }
 
 // NewEndingServiceClient constructs a client for the innkeeper.billing.v1.EndingService service.
@@ -132,6 +168,14 @@ type EndingServiceHandler interface {
 	ListEndings(context.Context, *v1.ListEndingsRequest) (*v1.ListEndingsResponse, error)
 	// SaveEndingRules says when consumers can leave.
 	SaveEndingRules(context.Context, *v1.SaveEndingRulesRequest) (*v1.SaveEndingRulesResponse, error)
+	// ListEnded returns the projects whose product has ended, and when each is removed.
+	ListEnded(context.Context, *v1.ListEndedRequest) (*v1.ListEndedResponse, error)
+	// SaveRemoval says whether projects whose product has ended are removed by themselves, and
+	// after how many days. Their owners are written to a week before, and a last backup is kept
+	// for 30 days.
+	SaveRemoval(context.Context, *v1.SaveRemovalRequest) (*v1.SaveRemovalResponse, error)
+	// KeepEnded keeps a project whose product has ended until a day at least.
+	KeepEnded(context.Context, *v1.KeepEndedRequest) (*v1.KeepEndedResponse, error)
 }
 
 // RegisterEndingServiceHandler registers svc as the innkeeper.billing.v1.EndingService
@@ -145,6 +189,9 @@ func RegisterEndingServiceHandler(server *connect.Server, svc EndingServiceHandl
 		connect.Method{Spec: endingServiceEndSubscriptionSpec(), Handler: adapter.endSubscription},
 		connect.Method{Spec: endingServiceListEndingsSpec(), Handler: adapter.listEndings},
 		connect.Method{Spec: endingServiceSaveEndingRulesSpec(), Handler: adapter.saveEndingRules},
+		connect.Method{Spec: endingServiceListEndedSpec(), Handler: adapter.listEnded},
+		connect.Method{Spec: endingServiceSaveRemovalSpec(), Handler: adapter.saveRemoval},
+		connect.Method{Spec: endingServiceKeepEndedSpec(), Handler: adapter.keepEnded},
 	)
 }
 
@@ -173,6 +220,18 @@ func (UnimplementedEndingServiceHandler) ListEndings(context.Context, *v1.ListEn
 
 func (UnimplementedEndingServiceHandler) SaveEndingRules(context.Context, *v1.SaveEndingRulesRequest) (*v1.SaveEndingRulesResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.billing.v1.EndingService.SaveEndingRules is not implemented")
+}
+
+func (UnimplementedEndingServiceHandler) ListEnded(context.Context, *v1.ListEndedRequest) (*v1.ListEndedResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.billing.v1.EndingService.ListEnded is not implemented")
+}
+
+func (UnimplementedEndingServiceHandler) SaveRemoval(context.Context, *v1.SaveRemovalRequest) (*v1.SaveRemovalResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.billing.v1.EndingService.SaveRemoval is not implemented")
+}
+
+func (UnimplementedEndingServiceHandler) KeepEnded(context.Context, *v1.KeepEndedRequest) (*v1.KeepEndedResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.billing.v1.EndingService.KeepEnded is not implemented")
 }
 
 type endingServiceClient struct {
@@ -222,6 +281,30 @@ func (c *endingServiceClient) ListEndings(ctx context.Context, req *v1.ListEndin
 func (c *endingServiceClient) SaveEndingRules(ctx context.Context, req *v1.SaveEndingRulesRequest) (*v1.SaveEndingRulesResponse, error) {
 	var res v1.SaveEndingRulesResponse
 	if err := c.client.CallUnary(ctx, endingServiceSaveEndingRulesSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *endingServiceClient) ListEnded(ctx context.Context, req *v1.ListEndedRequest) (*v1.ListEndedResponse, error) {
+	var res v1.ListEndedResponse
+	if err := c.client.CallUnary(ctx, endingServiceListEndedSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *endingServiceClient) SaveRemoval(ctx context.Context, req *v1.SaveRemovalRequest) (*v1.SaveRemovalResponse, error) {
+	var res v1.SaveRemovalResponse
+	if err := c.client.CallUnary(ctx, endingServiceSaveRemovalSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *endingServiceClient) KeepEnded(ctx context.Context, req *v1.KeepEndedRequest) (*v1.KeepEndedResponse, error) {
+	var res v1.KeepEndedResponse
+	if err := c.client.CallUnary(ctx, endingServiceKeepEndedSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -295,6 +378,42 @@ func (h endingServiceHandler) saveEndingRules(ctx context.Context, _ connect.Spe
 		return err
 	}
 	res, err := h.svc.SaveEndingRules(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h endingServiceHandler) listEnded(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListEndedRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListEnded(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h endingServiceHandler) saveRemoval(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SaveRemovalRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SaveRemoval(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h endingServiceHandler) keepEnded(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.KeepEndedRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.KeepEnded(ctx, &req)
 	if err != nil {
 		return err
 	}

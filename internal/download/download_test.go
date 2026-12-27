@@ -52,7 +52,7 @@ func messages(all ...*agentv1.TunnelRequest) func() *agentv1.TunnelRequest {
 func serve(t *testing.T, size *uint64, next func() *agentv1.TunnelRequest) (url string, tun *tunnel) {
 	t.Helper()
 	tun = &tunnel{next: next, closed: make(chan struct{})}
-	l := New("/x/", time.Now, nil, func(string) uuid.UUID { return uuid.Nil }, func(context.Context, string) (Content, error) {
+	l := New("/x/", time.Now, nil, auth.PermHostingManage, func(string) uuid.UUID { return uuid.Nil }, func(context.Context, string) (Content, error) {
 		return Content{Name: "é \"a\"\n.zip", Size: size, Tunnel: tun}, nil
 	})
 	p := &auth.Principal{UserID: uuid.New(), SessionID: uuid.New(), Role: auth.RoleOwner}
@@ -131,7 +131,7 @@ func TestDownloadStalls(t *testing.T) {
 
 func TestLinks(t *testing.T) {
 	now := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
-	l := New("/x/", func() time.Time { return now }, nil, func(int) uuid.UUID { return uuid.Nil }, func(context.Context, int) (Content, error) {
+	l := New("/x/", func() time.Time { return now }, nil, auth.PermHostingManage, func(int) uuid.UUID { return uuid.Nil }, func(context.Context, int) (Content, error) {
 		return Content{}, connect.NewError(connect.CodeUnavailable, "the server is off")
 	})
 	me := &auth.Principal{UserID: uuid.New(), SessionID: uuid.New(), Role: auth.RoleOwner}
@@ -212,7 +212,7 @@ func TestAccessEnds(t *testing.T) {
 		}
 	}
 	opened := 0
-	l := New("/x/", time.Now, access, func(int) uuid.UUID { return project }, func(context.Context, int) (Content, error) {
+	l := New("/x/", time.Now, access, auth.PermBackupsTake, func(int) uuid.UUID { return project }, func(context.Context, int) (Content, error) {
 		opened++
 		return Content{Name: "a", Tunnel: tun}, nil
 	})
@@ -236,7 +236,7 @@ func TestAccessEnds(t *testing.T) {
 	}
 	res := get()
 	_ = res.Body.Close()
-	if res.StatusCode != http.StatusNotFound || opened != 0 || access.asked.Load() != project.String()+" "+auth.PermHostingManage {
+	if res.StatusCode != http.StatusNotFound || opened != 0 || access.asked.Load() != project.String()+" "+auth.PermBackupsTake {
 		t.Errorf("without access: %d, opened %d times, asked for %v", res.StatusCode, opened, access.asked.Load())
 	}
 	access.may.Store(true)

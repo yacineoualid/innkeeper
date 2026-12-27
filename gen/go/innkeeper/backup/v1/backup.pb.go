@@ -101,6 +101,9 @@ const (
 	BackupKind_BACKUP_KIND_BEFORE_RESTORE BackupKind = 3
 	// It was made before the project was to be removed.
 	BackupKind_BACKUP_KIND_LAST BackupKind = 4
+	// It was made when the project was suspended because a bill was not paid, or because its
+	// product had ended, so that its people can take their data along.
+	BackupKind_BACKUP_KIND_SUSPENDED BackupKind = 5
 )
 
 // Enum value maps for BackupKind.
@@ -111,6 +114,7 @@ var (
 		2: "BACKUP_KIND_MANUAL",
 		3: "BACKUP_KIND_BEFORE_RESTORE",
 		4: "BACKUP_KIND_LAST",
+		5: "BACKUP_KIND_SUSPENDED",
 	}
 	BackupKind_value = map[string]int32{
 		"BACKUP_KIND_UNSPECIFIED":    0,
@@ -118,6 +122,7 @@ var (
 		"BACKUP_KIND_MANUAL":         2,
 		"BACKUP_KIND_BEFORE_RESTORE": 3,
 		"BACKUP_KIND_LAST":           4,
+		"BACKUP_KIND_SUSPENDED":      5,
 	}
 )
 
@@ -2745,6 +2750,7 @@ type CreateBackupDownloadRequest struct {
 	//	*CreateBackupDownloadRequest_File
 	//	*CreateBackupDownloadRequest_Database
 	//	*CreateBackupDownloadRequest_Volume
+	//	*CreateBackupDownloadRequest_Mailbox
 	Part          isCreateBackupDownloadRequest_Part `protobuf_oneof:"part"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2821,6 +2827,15 @@ func (x *CreateBackupDownloadRequest) GetVolume() *BackupVolumeName {
 	return nil
 }
 
+func (x *CreateBackupDownloadRequest) GetMailbox() string {
+	if x != nil {
+		if x, ok := x.Part.(*CreateBackupDownloadRequest_Mailbox); ok {
+			return x.Mailbox
+		}
+	}
+	return ""
+}
+
 type isCreateBackupDownloadRequest_Part interface {
 	isCreateBackupDownloadRequest_Part()
 }
@@ -2838,11 +2853,18 @@ type CreateBackupDownloadRequest_Volume struct {
 	Volume *BackupVolumeName `protobuf:"bytes,4,opt,name=volume,proto3,oneof"`
 }
 
+type CreateBackupDownloadRequest_Mailbox struct {
+	// The address of a mailbox: its messages, as a ZIP archive.
+	Mailbox string `protobuf:"bytes,5,opt,name=mailbox,proto3,oneof"`
+}
+
 func (*CreateBackupDownloadRequest_File) isCreateBackupDownloadRequest_Part() {}
 
 func (*CreateBackupDownloadRequest_Database) isCreateBackupDownloadRequest_Part() {}
 
 func (*CreateBackupDownloadRequest_Volume) isCreateBackupDownloadRequest_Part() {}
+
+func (*CreateBackupDownloadRequest_Mailbox) isCreateBackupDownloadRequest_Part() {}
 
 type BackupDatabaseName struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -3637,12 +3659,13 @@ const file_innkeeper_backup_v1_backup_proto_rawDesc = "" +
 	"\x10BackupMailFolder\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1a\n" +
 	"\bmessages\x18\x02 \x01(\x04R\bmessages\x12\x14\n" +
-	"\x05bytes\x18\x03 \x01(\x04R\x05bytes\"\xe6\x01\n" +
+	"\x05bytes\x18\x03 \x01(\x04R\x05bytes\"\x82\x02\n" +
 	"\x1bCreateBackupDownloadRequest\x12!\n" +
 	"\tbackup_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\bR\bbackupId\x12\x14\n" +
 	"\x04file\x18\x02 \x01(\tH\x00R\x04file\x12E\n" +
 	"\bdatabase\x18\x03 \x01(\v2'.innkeeper.backup.v1.BackupDatabaseNameH\x00R\bdatabase\x12?\n" +
-	"\x06volume\x18\x04 \x01(\v2%.innkeeper.backup.v1.BackupVolumeNameH\x00R\x06volumeB\x06\n" +
+	"\x06volume\x18\x04 \x01(\v2%.innkeeper.backup.v1.BackupVolumeNameH\x00R\x06volume\x12\x1a\n" +
+	"\amailbox\x18\x05 \x01(\tH\x00R\amailboxB\x06\n" +
 	"\x04part\"@\n" +
 	"\x12BackupDatabaseName\x12\x16\n" +
 	"\x06engine\x18\x01 \x01(\tR\x06engine\x12\x12\n" +
@@ -3693,14 +3716,15 @@ const file_innkeeper_backup_v1_backup_proto_rawDesc = "" +
 	"\x1eBACKUP_PROBLEM_KIND_INCOMPLETE\x10\x02\x12\x1f\n" +
 	"\x1bBACKUP_PROBLEM_KIND_DAMAGED\x10\x03\x12\x1f\n" +
 	"\x1bBACKUP_PROBLEM_KIND_MISSING\x10\x04\x12\x1c\n" +
-	"\x18BACKUP_PROBLEM_KIND_GONE\x10\x05*\x90\x01\n" +
+	"\x18BACKUP_PROBLEM_KIND_GONE\x10\x05*\xab\x01\n" +
 	"\n" +
 	"BackupKind\x12\x1b\n" +
 	"\x17BACKUP_KIND_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13BACKUP_KIND_NIGHTLY\x10\x01\x12\x16\n" +
 	"\x12BACKUP_KIND_MANUAL\x10\x02\x12\x1e\n" +
 	"\x1aBACKUP_KIND_BEFORE_RESTORE\x10\x03\x12\x14\n" +
-	"\x10BACKUP_KIND_LAST\x10\x04*\xb1\x01\n" +
+	"\x10BACKUP_KIND_LAST\x10\x04\x12\x19\n" +
+	"\x15BACKUP_KIND_SUSPENDED\x10\x05*\xb1\x01\n" +
 	"\vBackupState\x12\x1c\n" +
 	"\x18BACKUP_STATE_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14BACKUP_STATE_WAITING\x10\x01\x12\x18\n" +
@@ -3725,16 +3749,16 @@ const file_innkeeper_backup_v1_backup_proto_rawDesc = "" +
 	"\x15RESTORE_STATE_RUNNING\x10\x03\x12\x1b\n" +
 	"\x17RESTORE_STATE_SUCCEEDED\x10\x04\x12\x1c\n" +
 	"\x18RESTORE_STATE_INCOMPLETE\x10\x05\x12\x18\n" +
-	"\x14RESTORE_STATE_FAILED\x10\x062\x8e\x13\n" +
+	"\x14RESTORE_STATE_FAILED\x10\x062\x84\x13\n" +
 	"\rBackupService\x12u\n" +
 	"\vListBackups\x12'.innkeeper.backup.v1.ListBackupsRequest\x1a(.innkeeper.backup.v1.ListBackupsResponse\"\x13\xd2\xf3\x18\fhosting.read\x90\x02\x01\x12t\n" +
 	"\vStartBackup\x12'.innkeeper.backup.v1.StartBackupRequest\x1a(.innkeeper.backup.v1.StartBackupResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\x86\x01\n" +
-	"\x11SetNightlyBackups\x12-.innkeeper.backup.v1.SetNightlyBackupsRequest\x1a..innkeeper.backup.v1.SetNightlyBackupsResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\x83\x01\n" +
-	"\x0fListBackupFiles\x12+.innkeeper.backup.v1.ListBackupFilesRequest\x1a,.innkeeper.backup.v1.ListBackupFilesResponse\"\x15\xd2\xf3\x18\x0ehosting.manage\x90\x02\x01\x12\x8f\x01\n" +
-	"\x13ListBackupDatabases\x12/.innkeeper.backup.v1.ListBackupDatabasesRequest\x1a0.innkeeper.backup.v1.ListBackupDatabasesResponse\"\x15\xd2\xf3\x18\x0ehosting.manage\x90\x02\x01\x12\x9b\x01\n" +
-	"\x17ListBackupContainerApps\x123.innkeeper.backup.v1.ListBackupContainerAppsRequest\x1a4.innkeeper.backup.v1.ListBackupContainerAppsResponse\"\x15\xd2\xf3\x18\x0ehosting.manage\x90\x02\x01\x12\x8f\x01\n" +
-	"\x13ListBackupMailboxes\x12/.innkeeper.backup.v1.ListBackupMailboxesRequest\x1a0.innkeeper.backup.v1.ListBackupMailboxesResponse\"\x15\xd2\xf3\x18\x0ehosting.manage\x90\x02\x01\x12\x8f\x01\n" +
-	"\x14CreateBackupDownload\x120.innkeeper.backup.v1.CreateBackupDownloadRequest\x1a1.innkeeper.backup.v1.CreateBackupDownloadResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12z\n" +
+	"\x11SetNightlyBackups\x12-.innkeeper.backup.v1.SetNightlyBackupsRequest\x1a..innkeeper.backup.v1.SetNightlyBackupsResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\x81\x01\n" +
+	"\x0fListBackupFiles\x12+.innkeeper.backup.v1.ListBackupFilesRequest\x1a,.innkeeper.backup.v1.ListBackupFilesResponse\"\x13\xd2\xf3\x18\fbackups.take\x90\x02\x01\x12\x8d\x01\n" +
+	"\x13ListBackupDatabases\x12/.innkeeper.backup.v1.ListBackupDatabasesRequest\x1a0.innkeeper.backup.v1.ListBackupDatabasesResponse\"\x13\xd2\xf3\x18\fbackups.take\x90\x02\x01\x12\x99\x01\n" +
+	"\x17ListBackupContainerApps\x123.innkeeper.backup.v1.ListBackupContainerAppsRequest\x1a4.innkeeper.backup.v1.ListBackupContainerAppsResponse\"\x13\xd2\xf3\x18\fbackups.take\x90\x02\x01\x12\x8d\x01\n" +
+	"\x13ListBackupMailboxes\x12/.innkeeper.backup.v1.ListBackupMailboxesRequest\x1a0.innkeeper.backup.v1.ListBackupMailboxesResponse\"\x13\xd2\xf3\x18\fbackups.take\x90\x02\x01\x12\x8d\x01\n" +
+	"\x14CreateBackupDownload\x120.innkeeper.backup.v1.CreateBackupDownloadRequest\x1a1.innkeeper.backup.v1.CreateBackupDownloadResponse\"\x10\xd2\xf3\x18\fbackups.take\x12z\n" +
 	"\rRestoreBackup\x12).innkeeper.backup.v1.RestoreBackupRequest\x1a*.innkeeper.backup.v1.RestoreBackupResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\x8e\x01\n" +
 	"\x13ListRemovedProjects\x12/.innkeeper.backup.v1.ListRemovedProjectsRequest\x1a0.innkeeper.backup.v1.ListRemovedProjectsResponse\"\x14\xd2\xf3\x18\rprojects.read\x90\x02\x01\x12~\n" +
 	"\x0eRestoreProject\x12*.innkeeper.backup.v1.RestoreProjectRequest\x1a+.innkeeper.backup.v1.RestoreProjectResponse\"\x13\xd2\xf3\x18\x0fprojects.manage\x12~\n" +
@@ -3922,6 +3946,7 @@ func file_innkeeper_backup_v1_backup_proto_init() {
 		(*CreateBackupDownloadRequest_File)(nil),
 		(*CreateBackupDownloadRequest_Database)(nil),
 		(*CreateBackupDownloadRequest_Volume)(nil),
+		(*CreateBackupDownloadRequest_Mailbox)(nil),
 	}
 	file_innkeeper_backup_v1_backup_proto_msgTypes[48].OneofWrappers = []any{
 		(*RestoreItem_File)(nil),

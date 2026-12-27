@@ -30,7 +30,7 @@ export function LatePage({ canManage }: { canManage: boolean }) {
   return (
     <>
       <Letters
-        key={`${data.rules?.on} ${data.rules?.firstLetterDays} ${data.rules?.suspendDays}`}
+        key={`${data.rules?.on} ${data.rules?.firstLetterDays} ${data.rules?.suspendDays} ${data.rules?.endDays}`}
         late={data}
         canManage={canManage}
         onChange={changed}
@@ -79,7 +79,7 @@ interface PartProps {
 
 /** Who hears of it first once letters are on, in words. */
 function firstOnes(late: ListLateResponse): string {
-  const n = late.bills.filter((b) => b.next !== LateStep.UNSPECIFIED).length;
+  const n = late.bills.filter((b) => b.next !== LateStep.UNSPECIFIED && !b.suspendedOn).length;
   if (n === 0) return "No bill is late today.";
   const days = late.rules?.firstLetterDays ?? 3;
   const when = days === 1 ? "tomorrow" : `in ${days} days`;
@@ -89,6 +89,7 @@ function firstOnes(late: ListLateResponse): string {
 }
 
 const least = 7;
+const leastEnd = 14;
 
 function Letters({ late, canManage, onChange }: PartProps & { late: ListLateResponse }) {
   const client = createClient(LateService, useTransport());
@@ -97,6 +98,8 @@ function Letters({ late, canManage, onChange }: PartProps & { late: ListLateResp
   const [days, setDays] = useState(String(rules?.firstLetterDays ?? 3));
   const [suspends, setSuspends] = useState((rules?.suspendDays ?? 14) > 0);
   const [after, setAfter] = useState(String(rules?.suspendDays || 14));
+  const [ends, setEnds] = useState((rules?.endDays ?? 45) > 0);
+  const [endAfter, setEndAfter] = useState(String(rules?.endDays || 45));
   const [sums, setSums] = useState(() =>
     (rules?.least ?? []).map((m) => ({
       currency: m.currency,
@@ -115,6 +118,10 @@ function Letters({ late, canManage, onChange }: PartProps & { late: ListLateResp
     if (suspends && (!/^\d{1,2}$/.test(after.trim()) || stop < least || stop > 90)) {
       return setError(`Enter a number of days from ${least} to 90 until something is suspended.`);
     }
+    const end = Number(endAfter);
+    if (suspends && ends && (!/^\d{1,3}$/.test(endAfter.trim()) || end < leastEnd || end > 365)) {
+      return setError(`Enter a number of days from ${leastEnd} to 365 until something ends.`);
+    }
     const amounts = [];
     for (const m of sums) {
       const units = parseAmount(m.text, m.decimals);
@@ -129,6 +136,7 @@ function Letters({ late, canManage, onChange }: PartProps & { late: ListLateResp
           on: turnOn,
           firstLetterDays: n,
           suspendDays: suspends ? stop : 0,
+          endDays: suspends && ends ? end : 0,
           least: amounts,
         },
       });
@@ -139,9 +147,13 @@ function Letters({ late, canManage, onChange }: PartProps & { late: ListLateResp
       setBusy(false);
     }
   }
+  const end =
+    rules && rules.endDays > 0
+      ? ` If they do not within ${rules.endDays} days, the contract ends.`
+      : "";
   const then =
     rules && rules.suspendDays > 0
-      ? " Then what they did not pay for is suspended, until they do."
+      ? ` Then what they did not pay for is suspended, until they do.${end}`
       : "";
   return (
     <Card
@@ -207,6 +219,22 @@ function Letters({ late, canManage, onChange }: PartProps & { late: ListLateResp
                     }
                   />
                 ))}
+                <Checkbox
+                  label="End what stays unpaid"
+                  hint="They read of it a week before. What you billed for the time after it comes back, and the rest stays owed. They can still download what is in the project’s backups."
+                  checked={ends}
+                  onChange={(e) => setEnds(e.target.checked)}
+                />
+                {ends && (
+                  <Field
+                    label="Days after it was suspended"
+                    inputMode="numeric"
+                    autoComplete="off"
+                    className="sm:max-w-80"
+                    value={endAfter}
+                    onChange={(e) => setEndAfter(e.target.value)}
+                  />
+                )}
               </div>
             )}
           </>
@@ -268,7 +296,7 @@ function Transfers({ late, canManage, onChange }: PartProps & { late: ListLateRe
     >
       <div className="flex flex-col gap-3 text-sm">
         {late.blocked === LateWait.OLD_BOOKS ? (
-          <Notice tone="warning" title="Nobody is suspended now">
+          <Notice tone="warning" title="Nothing is suspended or ends now">
             {known} Load{" "}
             <Link
               to="/console/sales/{-$section}"
@@ -303,11 +331,11 @@ const waiting: Partial<Record<LateWait, string>> = {
   [LateWait.OTHER_BILL]:
     "What it is for is suspended for another bill already. Letters about this one begin once that is paid.",
   [LateWait.OLD_BOOKS]:
-    "It is time to suspend, but your books may be behind the bank. Say above that all transfers are booked.",
+    "It is time for the next step, but your books may be behind the bank. Say above that all transfers are booked.",
   [LateWait.NO_ANSWER]:
-    "It is time to suspend, but Stripe has not answered for a day. Somebody may have paid.",
+    "It is time for the next step, but Stripe has not answered for a day. Somebody may have paid.",
   [LateWait.TRANSFER]:
-    "It is time to suspend, but a transfer of just this sum waits under Payments. Say first whose it is.",
+    "It is time for the next step, but a transfer of just this sum waits under Payments. Say first whose it is.",
 };
 
 /** Why nothing at all happens for now, not even a letter. */
@@ -320,10 +348,23 @@ const quiet = (b: LateBill) =>
     LateWait.MORE_TIME,
   ].includes(b.wait);
 
+/** When the contract ends of what is suspended for a bill, in words. */
+function theEnd(b: LateBill): string {
+  if (!b.nextOn) return "";
+  if (b.next === LateStep.ENDED) return `The contract ends on ${formatDate(b.nextOn)}.`;
+  return b.next === LateStep.ENDS_LETTER
+    ? `Next: the ${letterName(b.next)} on ${formatDate(b.nextOn)}. It ends a week later at the earliest.`
+    : "";
+}
+
 /** What comes next for a bill, in words. */
 function comesNext(b: LateBill, on: boolean): string {
+  if (b.endedOn) {
+    return `What it was for ended on ${formatDate(b.endedOn)}. If you do not expect the money any more, give the bill up on its page.`;
+  }
   if (b.suspendedOn) {
-    return `${b.projects.join(", ")}: suspended since ${formatDate(b.suspendedOn)}. With the payment, it goes on by itself.`;
+    const since = `${b.projects.join(", ")}: suspended since ${formatDate(b.suspendedOn)}. With the payment, it goes on by itself.`;
+    return [since, waiting[b.wait] ?? (on ? theEnd(b) : "")].filter(Boolean).join(" ");
   }
   if (b.wait === LateWait.MORE_TIME && b.moreUntil) {
     const why = b.moreWhy ? ` ${sentence(b.moreWhy)}` : "";
@@ -378,7 +419,7 @@ function Late({ bill: b, on, canManage, onChange }: PartProps & { bill: LateBill
   }
   const days = b.dueOn ? daysSince(timestampDate(b.dueOn)) : 0;
   const next = comesNext(b, on);
-  const waits = quiet(b) || !!b.suspendedOn;
+  const waits = quiet(b) || !!b.suspendedOn || !!b.endedOn;
   return (
     <li className="flex flex-col gap-2 py-3">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4">
@@ -446,7 +487,7 @@ function Late({ bill: b, on, canManage, onChange }: PartProps & { bill: LateBill
             >
               Take the time back
             </Button>
-          ) : b.wait === LateWait.LEFT_OUT ? null : (
+          ) : b.wait === LateWait.LEFT_OUT || b.endedOn ? null : (
             <Button
               aria-label={`Give more time for ${b.number}`}
               disabled={busy}
