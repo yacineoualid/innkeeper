@@ -76,7 +76,7 @@ func New(st *store.Store, cfg Config, log *slog.Logger) *Service {
 // they want.
 type Kind string
 
-// The kinds of notices. The last two are for the staff only.
+// The kinds of notices. Those about servers, updates, reports and billing are for the staff only.
 const (
 	Sites   Kind = "sites"
 	Space   Kind = "space"
@@ -85,6 +85,9 @@ const (
 	Servers Kind = "servers"
 	Updates Kind = "updates"
 	Mail    Kind = "mail"
+	// Reports are those of what is wrong with something that is hosted here (ADR-0052): for
+	// those who can suspend a project.
+	Reports Kind = "reports"
 	// Billing is about sales and taxes: for owners, and those who do the billing.
 	Billing Kind = "billing"
 )
@@ -119,7 +122,7 @@ func (p Person) Wants(k Kind) bool {
 func (p Person) hears(k Kind) bool {
 	switch {
 	case p.Customer != nil:
-		return k != Billing
+		return k != Billing && k != Reports
 	case p.Role == auth.RoleBilling:
 		return k == Billing
 	}

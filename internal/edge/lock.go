@@ -9,8 +9,10 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"errors"
+	"html"
 	"io"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -137,11 +139,25 @@ func serveClosed(w http.ResponseWriter, r *http.Request) {
 }
 
 // serveSuspended answers for a site of a suspended project, with the same status. Why
-// it is so is between its host and its owner, and not for visitors.
-func serveSuspended(w http.ResponseWriter, r *http.Request) {
+// it is so is between its host and its owner, and not for visitors. Whoever came to report
+// something finds the way to the panel's page for that (ADR-0052).
+func serveSuspended(w http.ResponseWriter, r *http.Request, panel string) {
 	w.Header().Set("Retry-After", "3600")
-	suspendedPage.serve(w, r, http.StatusServiceUnavailable)
+	link := ""
+	if panel != "" {
+		at := "https://" + r.Host + r.URL.RequestURI()
+		if len(at) > maxReported {
+			at = "https://" + r.Host + "/"
+		}
+		link = `<p><a href="https://` + html.EscapeString(panel) + "/report?address=" + url.QueryEscape(at) + `" rel="nofollow">Report something</a></p>` + "\n"
+	}
+	p := suspendedPage
+	p.body = strings.Replace(p.body, "{{report}}", link, 1)
+	p.serve(w, r, http.StatusServiceUnavailable)
 }
+
+// maxReported bounds the address that the link to the page for reports has.
+const maxReported = 1500
 
 //go:embed pages
 var pageFiles embed.FS

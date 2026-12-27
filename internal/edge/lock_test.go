@@ -275,3 +275,22 @@ func TestClosedSite(t *testing.T) {
 		t.Errorf("a table with an unknown field: %d", refused.StatusCode)
 	}
 }
+
+// TestSuspendedPage: whoever came to report something finds the way, and nothing of the address
+// that they asked for gets out of the link.
+func TestSuspendedPage(t *testing.T) {
+	serve := func(panel, target string) string {
+		w := httptest.NewRecorder()
+		serveSuspended(w, httptest.NewRequest(http.MethodGet, target, nil), panel)
+		return w.Body.String()
+	}
+	if body := serve("panel.example.com", "https://bad.example/bank?a=1&b=%22%3E%3Cscript%3E"); !strings.Contains(body, `<a href="https://panel.example.com/report?address=https%3A%2F%2Fbad.example%2Fbank%3Fa%3D1%26b%3D%2522%253E%253Cscript%253E" rel="nofollow">Report something</a>`) {
+		t.Errorf("the way there:\n%s", body)
+	}
+	if body := serve("panel.example.com", "https://bad.example/"+strings.Repeat("x", 3000)); !strings.Contains(body, `address=https%3A%2F%2Fbad.example%2F" `) {
+		t.Errorf("a long address:\n%.1500s", body)
+	}
+	if body := serve("", "https://bad.example/"); strings.Contains(body, "report") || strings.Contains(body, "{{") {
+		t.Errorf("without a panel here:\n%s", body)
+	}
+}

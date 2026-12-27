@@ -30,6 +30,7 @@ var choices = []struct {
 	{Backups, noticev1.NoticeKind_NOTICE_KIND_BACKUPS},
 	{Servers, noticev1.NoticeKind_NOTICE_KIND_SERVERS},
 	{Updates, noticev1.NoticeKind_NOTICE_KIND_UPDATES},
+	{Reports, noticev1.NoticeKind_NOTICE_KIND_REPORTS},
 	{Billing, noticev1.NoticeKind_NOTICE_KIND_BILLING},
 }
 

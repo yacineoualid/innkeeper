@@ -209,6 +209,9 @@ function Foot({ front, language }: { front?: ReadShopfrontResponse; language: La
             {w.withdraw}
           </a>
         )}
+        <a href={at("/report", language)} className="underline underline-offset-4">
+          {w.report}
+        </a>
       </nav>
     </footer>
   );

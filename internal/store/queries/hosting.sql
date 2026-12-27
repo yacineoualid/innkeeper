@@ -61,8 +61,9 @@ UPDATE hosting_accounts SET generation = generation + 1, updated_at = @now WHERE
 
 -- name: SaveSuspension :exec
 -- One that there is already gets another text, and keeps its time.
-INSERT INTO suspensions (account_id, kind, at, by, reason) VALUES (@account_id, @kind, @now, sqlc.narg('by'), @reason)
-ON CONFLICT (account_id, kind) DO UPDATE SET by = sqlc.narg('by'), reason = @reason;
+INSERT INTO suspensions (account_id, kind, at, by, reason, ground, basis, because, found, for_good)
+VALUES (@account_id, @kind, @now, sqlc.narg('by'), @reason, @ground, @basis, @because, @found, @for_good)
+ON CONFLICT (account_id, kind) DO UPDATE SET by = sqlc.narg('by'), reason = @reason, ground = @ground, basis = @basis, because = @because, found = @found, for_good = @for_good;
 
 -- name: DeleteSuspension :execrows
 DELETE FROM suspensions WHERE account_id = @account_id AND kind = @kind;

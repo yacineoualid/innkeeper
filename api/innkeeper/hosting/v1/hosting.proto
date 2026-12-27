@@ -145,6 +145,44 @@ message SuspensionReason {
   string reason = 3;
   // Who did it; empty for Innkeeper itself.
   string by = 4 [(innkeeper.options.v1.staff_only) = true];
+  // Set for what the staff wrote.
+  SuspensionGrounds grounds = 5;
+}
+
+// SuspensionGround is why the staff suspend an account (ADR-0052, decision 24).
+enum SuspensionGround {
+  SUSPENSION_GROUND_UNSPECIFIED = 0;
+  // Somebody broke into it.
+  SUSPENSION_GROUND_BROKEN_INTO = 1;
+  // What is in it is against the law.
+  SUSPENSION_GROUND_LAW = 2;
+  // It is against the host's terms.
+  SUSPENSION_GROUND_TERMS = 3;
+  SUSPENSION_GROUND_OTHER = 4;
+}
+
+// SuspensionFound is how the host came to know of it.
+enum SuspensionFound {
+  SUSPENSION_FOUND_UNSPECIFIED = 0;
+  // Somebody reported it.
+  SUSPENSION_FOUND_REPORTED = 1;
+  // The staff saw it themselves.
+  SUSPENSION_FOUND_LOOKED = 2;
+  // A program found it, such as the look for false pages, and somebody on the staff decided.
+  SUSPENSION_FOUND_PROGRAM = 3;
+}
+
+// SuspensionGrounds is what the EU wants somebody to be told who is suspended for the law or for
+// the terms (article 17 of the Digital Services Act), besides what happened.
+message SuspensionGrounds {
+  SuspensionGround ground = 1;
+  // For the law and the terms: which law or which clause, in one line of at most 300 characters.
+  string basis = 2;
+  // And why it applies: 1 to 2000 characters.
+  string because = 3;
+  SuspensionFound found = 4;
+  // It is not meant to end. Otherwise it does once all is put right.
+  bool for_good = 5;
 }
 
 // Account is a hosting account.
@@ -267,8 +305,11 @@ message SuspendAccountRequest {
   string id = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];
   // Why, for its people to read: 1 to 1000 characters.
   string reason = 2;
-  // Its owners get no email.
+  // Its owners get no email. Not for a suspension for the law or for the terms: the EU wants them
+  // to hear of it, with the reasons.
   bool silent = 3;
+  // What kind of reason it is, with what the law wants to be told about it.
+  SuspensionGrounds grounds = 4;
 }
 
 message SuspendAccountResponse {

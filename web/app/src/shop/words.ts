@@ -23,6 +23,8 @@ export interface ShopWords {
   signIn: string;
   cancel: string;
   withdraw: string;
+  /** Leads to where anybody reports something that is hosted here. */
+  report: string;
   back: string;
   wrong: string;
   tryAgain: string;
@@ -153,6 +155,7 @@ export const shopWords: Record<Language, ShopWords> = {
     signIn: "Sign in",
     cancel: "Cancel a contract",
     withdraw: "Withdraw from contract here",
+    report: "Report something",
     back: "All that we offer",
     wrong: "Something went wrong",
     tryAgain: "Try again",
@@ -347,6 +350,7 @@ export const shopWords: Record<Language, ShopWords> = {
     signIn: "Anmelden",
     cancel: "Verträge hier kündigen",
     withdraw: "Vertrag widerrufen",
+    report: "Etwas melden",
     back: "Zum ganzen Angebot",
     wrong: "Etwas ist schiefgegangen",
     tryAgain: "Noch einmal versuchen",

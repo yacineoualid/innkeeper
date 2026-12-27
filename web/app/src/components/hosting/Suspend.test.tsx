@@ -21,6 +21,8 @@ import {
   SetupService,
   type SuspendAccountRequest,
   SuspendAccountResponseSchema,
+  SuspensionFound,
+  SuspensionGround,
   SuspensionKind,
 } from "@innkeeper/api";
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
@@ -74,6 +76,7 @@ function render(
     role: "owner",
     permissions: ["projects.manage", "plans.read"],
   },
+  onSuspend?: (req: SuspendAccountRequest) => void,
 ) {
   const asked: string[] = [];
   const transport = createRouterTransport(({ service }) => {
@@ -84,6 +87,7 @@ function render(
     service(HostingService, {
       listAccounts: () => create(ListAccountsResponseSchema, { accounts }),
       suspendAccount: (req: SuspendAccountRequest) => {
+        onSuspend?.(req);
         asked.push(`suspend ${req.id}${req.silent ? " silently" : ""}: ${req.reason}`);
         if (req.id === "a2") throw new ConnectError("the server is gone", Code.Unavailable);
         return create(SuspendAccountResponseSchema, { told: true });
@@ -147,6 +151,72 @@ describe("suspending one account", () => {
     click("Let bad go on");
     click("Let bad go on"); // now in the form
     await waitFor(() => expect(asked).toEqual(["resume a4"]));
+  });
+});
+
+describe("suspending for the law or the terms", () => {
+  it("asks for all that the owners have to hear, and always writes to them", async () => {
+    const sent: SuspendAccountRequest[] = [];
+    render([shop], undefined, undefined, (r) => sent.push(r));
+    fireEvent.click(await screen.findByRole("button", { name: "Suspend shop" }));
+    const form = within(screen.getByRole("form", { name: "Suspend shop" }));
+    fireEvent.click(form.getByLabelText("Write to the customer’s owners"));
+    fireEvent.click(form.getByRole("radio", { name: "It is against the law" }));
+    expect(form.queryByLabelText("Write to the customer’s owners")).toBeNull();
+    expect(form.getByText(/owners get a letter with all of this/)).toBeVisible();
+    await expectAccessible();
+    fireEvent.change(form.getByLabelText("What happened"), { target: { value: "A false page." } });
+    fireEvent.click(form.getByRole("button", { name: "Suspend shop" }));
+    expect(form.getByLabelText("Which law")).toBeInvalid();
+    expect(form.getByLabelText("Why it applies")).toBeInvalid();
+    expect(sent).toHaveLength(0);
+    fireEvent.change(form.getByLabelText("Which law"), { target: { value: "§ 263a StGB" } });
+    fireEvent.change(form.getByLabelText("Why it applies"), { target: { value: "It cheats." } });
+    fireEvent.click(form.getByRole("radio", { name: "Somebody reported it" }));
+    fireEvent.click(form.getByRole("radio", { name: "For good" }));
+    fireEvent.click(form.getByRole("button", { name: "Suspend shop" }));
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]).toMatchObject({
+      silent: false,
+      reason: "A false page.",
+      grounds: {
+        ground: SuspensionGround.LAW,
+        basis: "§ 263a StGB",
+        because: "It cheats.",
+        found: SuspensionFound.REPORTED,
+        forGood: true,
+      },
+    });
+  });
+
+  it("shows the customer which clause it is, and how it was found", async () => {
+    const theirs = project("a4", "bad", {
+      state: AccountState.SUSPENDED,
+      customerId: "c1",
+      permissions: ["hosting.read"],
+      suspension: {
+        ...suspension,
+        reasons: [
+          {
+            kind: SuspensionKind.STAFF,
+            at: suspension.at,
+            reason: "It sent 40,000 emails.",
+            grounds: {
+              ground: SuspensionGround.TERMS,
+              basis: "5.2, no spam",
+              because: "Nobody asked for them.",
+              found: SuspensionFound.PROGRAM,
+            },
+          },
+        ],
+      },
+    });
+    render([theirs], <ProjectPage id="a4" />, { customers: [{ name: "Annas Bakery" }] });
+    expect(await screen.findByText(/against the host’s terms: 5\.2, no spam/)).toBeVisible();
+    expect(screen.getByText("Nobody asked for them.")).toBeVisible();
+    expect(screen.getByText(/A program found it, and a person decided/)).toHaveTextContent(
+      "It ends once all is put right.",
+    );
   });
 });
 

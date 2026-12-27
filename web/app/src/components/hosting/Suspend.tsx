@@ -20,6 +20,14 @@ import { describePlan } from "../../lib/plans.ts";
 import { can, isStaff, Permission, useCurrentUser } from "../../lib/session.ts";
 import { StepUpCancelled } from "../../lib/stepup.ts";
 import { useStepUp } from "../StepUp.tsx";
+import {
+  checkGrounds,
+  GroundsFields,
+  type GroundsProblems,
+  GroundsText,
+  groundsFrom,
+  owed,
+} from "./Grounds.tsx";
 
 /** Does something to one project after the other, and keeps what did not work. */
 function useOneByOne(onDone: () => void) {
@@ -110,11 +118,14 @@ export function SuspendAccounts({ accounts, onDone }: { accounts: Account[]; onD
   const transport = useTransport();
   const stepUp = useStepUp();
   const [only] = accounts;
-  const before =
+  const was =
     accounts.length === 1
-      ? (only?.suspension?.reasons.find((r) => r.kind === SuspensionKind.STAFF)?.reason ?? "")
-      : "";
+      ? only?.suspension?.reasons.find((r) => r.kind === SuspensionKind.STAFF)
+      : undefined;
+  const before = was?.reason ?? "";
   const [reason, setReason] = useState(before);
+  const [grounds, setGrounds] = useState(() => groundsFrom(was?.grounds));
+  const [problems, setProblems] = useState<GroundsProblems>({});
   const [tell, setTell] = useState(true);
   const [missing, setMissing] = useState(false);
   const { busy, run, errors } = useOneByOne(onDone);
@@ -122,11 +133,15 @@ export function SuspendAccounts({ accounts, onDone }: { accounts: Account[]; onD
 
   function submit(event: FormEvent) {
     event.preventDefault();
+    const wrong = checkGrounds(grounds);
     setMissing(reason.trim() === "");
-    if (reason.trim() === "") return;
+    setProblems(wrong);
+    if (reason.trim() === "" || Object.keys(wrong).length > 0) return;
     const hosting = createClient(HostingService, transport);
     void run(accounts, (a) =>
-      stepUp(() => hosting.suspendAccount({ id: a.id, reason, silent: !tell })),
+      stepUp(() =>
+        hosting.suspendAccount({ id: a.id, reason, silent: !tell && !owed(grounds), grounds }),
+      ),
     );
   }
 
@@ -137,16 +152,30 @@ export function SuspendAccounts({ accounts, onDone }: { accounts: Account[]; onD
           ? `${names} stays suspended, for another reason.`
           : `The sites of ${names} say that they are not available, all that runs in it ends, and nobody can sign in to it or to its mailboxes. Nothing is removed, and mail that comes in is kept.`}
       </p>
-      <TextArea
-        label="Why"
-        hint="Its people read this. Say what they should do about it."
-        error={missing ? "Say why, for its people to read." : undefined}
-        rows={3}
-        maxLength={1000}
-        value={reason}
-        onChange={(e) => setReason(e.target.value)}
-      />
-      <Tell accounts={accounts} tell={tell} onChange={setTell} />
+      <GroundsFields name="suspend" value={grounds} problems={problems} onChange={setGrounds}>
+        <TextArea
+          label={owed(grounds) ? "What happened" : "Why"}
+          hint={
+            owed(grounds)
+              ? "Its people read this. Say what is there, and where."
+              : "Its people read this. Say what they should do about it."
+          }
+          error={missing ? "Say why, for its people to read." : undefined}
+          rows={3}
+          maxLength={1000}
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+        />
+      </GroundsFields>
+      {owed(grounds) ? (
+        hasOwners(accounts) && (
+          <p className="text-sm text-fg-muted">
+            The customer’s owners get a letter with all of this, and with what they can do about it.
+          </p>
+        )
+      ) : (
+        <Tell accounts={accounts} tell={tell} onChange={setTell} />
+      )}
       {errors}
       <div className="flex flex-wrap gap-2">
         <Button type="submit" variant={before ? "primary" : "danger"} busy={busy}>
@@ -257,6 +286,7 @@ export function Suspended({ account }: { account: Account }) {
         {s.reasons.map((r) => (
           <div key={r.kind}>
             <p className="whitespace-pre-line break-words">{r.reason}</p>
+            <GroundsText grounds={r.grounds} />
             {r.by && <p className="mt-1 text-xs">By {r.by}.</p>}
           </div>
         ))}

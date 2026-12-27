@@ -1305,6 +1305,45 @@ type RenewalNotice struct {
 	ToldOn         *time.Time
 }
 
+type Report struct {
+	ID         uuid.UUID
+	Number     string
+	ReceivedAt time.Time
+	Kind       string
+	Addresses  []string
+	NotHere    []string
+	Why        string
+	Name       string
+	Email      string
+	Language   string
+	Work       string
+	Postal     string
+	Phone      string
+	Signature  string
+	ToldAt     *time.Time
+	Outcome    string
+	Note       string
+	DecidedAt  *time.Time
+	DecidedBy  *uuid.UUID
+}
+
+type ReportContact struct {
+	OnlyOne              bool
+	AuthoritiesEmail     string
+	AuthoritiesLanguages []string
+	CustomersEmail       string
+	AgentName            string
+	AgentAddress         []string
+	AgentPhone           string
+	AgentEmail           string
+	UpdatedAt            time.Time
+}
+
+type ReportedProject struct {
+	ReportID  uuid.UUID
+	AccountID uuid.UUID
+}
+
 type Restore struct {
 	ID        uuid.UUID
 	AccountID uuid.UUID
@@ -1570,6 +1609,11 @@ type Suspension struct {
 	At        time.Time
 	By        *uuid.UUID
 	Reason    string
+	Ground    string
+	Basis     string
+	Because   string
+	Found     string
+	ForGood   bool
 }
 
 type TaxRate struct {

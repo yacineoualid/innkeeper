@@ -78,6 +78,8 @@ describe("consoleNav", () => {
     expect(links(["customers.read"])).toEqual(["Overview", "Your account"]);
     expect(links(["plans.read"], shared)).toEqual(["Overview", "Plans", "Your account"]);
     expect(links(["plans.read"])).toEqual(["Overview", "Your account"]);
+    expect(links(["projects.manage"], shared)).toContain("Reports");
+    expect(links(["projects.manage"])).not.toContain("Reports");
     expect(links([], shared)).toEqual(["Overview", "Your account"]);
   });
 
