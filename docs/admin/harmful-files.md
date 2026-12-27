@@ -12,12 +12,17 @@ A project's page **Security** has what it found, and **Look now** has it look at
 | **A program is among a maker's files** | They did not put it there |
 | **A program is among the uploads** | Only pictures and documents belong there |
 | **It looks harmful** | It runs what a visitor sends, or code that is hidden in it. Or it hides which functions it calls, or is a picture with a program in it. This works for each PHP site, not for WordPress alone |
+| **It is a false page** | It asks for a password, a PIN or a card, and has the name of a bank or a well-known firm in its title |
 
-Plugins that are sold elsewhere, and themes that somebody made for you, are in no list. There, only the last row helps. The page names them.
+Plugins that are sold elsewhere, and themes that somebody made for you, are in no list. There, only the last two rows help. The page names them.
+
+The files of [new customers](customers.md#new-customers) are looked through every hour.
 
 ## What to do
 
 **If something looks harmful, somebody most likely broke in.** A file that is gone closes no hole, so do all of this. If the site already harms its visitors, [suspend the project](suspending.md#repair-a-site-that-was-broken-into) first.
+
+**With a false page, do that at once.** Each hour that it is there, people give their passwords to somebody. Either somebody broke in, or your customer put it there on purpose. The latter is likely if there is nothing else on the site, and they are new. If the site really is that firm's, say so with **This belongs here**.
 
 1. **Set the file aside.** The server keeps it for 90 days where nobody can run it. If it was a mistake, put it back.
 2. **Put the original back**, for a file of WordPress, a plugin or a theme that somebody changed. It comes from WordPress.org, and the changed one is set aside.

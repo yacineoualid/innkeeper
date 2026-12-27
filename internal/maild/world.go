@@ -49,6 +49,8 @@ type Project struct {
 	// Hourly is to how many recipients an hour its programs can write, and as many
 	// each of its mailboxes; 0 is no limit.
 	Hourly int `json:"hourly,omitempty"`
+	// Together is to how many all of them can write together; 0 is no limit.
+	Together int `json:"together,omitempty"`
 }
 
 // Domain is a domain with mail here.
@@ -82,6 +84,7 @@ type view struct {
 	World
 	projects map[uint32]string
 	hourly   map[string]int // by the project's name
+	together map[string]int // as well
 	stopped  map[string]bool
 	domains  map[string]*domain
 }
@@ -94,12 +97,12 @@ type domain struct {
 }
 
 func newView(w World) (*view, error) {
-	v := &view{World: w, projects: map[uint32]string{}, hourly: map[string]int{}, stopped: map[string]bool{}, domains: map[string]*domain{}}
+	v := &view{World: w, projects: map[uint32]string{}, hourly: map[string]int{}, together: map[string]int{}, stopped: map[string]bool{}, domains: map[string]*domain{}}
 	if w.Host == "" || len(w.Seal) < 16 {
 		return nil, errors.New("maild: the file names no host, or has no seal")
 	}
 	for _, p := range w.Projects {
-		v.projects[p.UID], v.hourly[p.Name] = p.Name, p.Hourly
+		v.projects[p.UID], v.hourly[p.Name], v.together[p.Name] = p.Name, p.Hourly, p.Together
 		// Dovecot sends as this user, when somebody who is away has an answer sent.
 		if id, err := post.UserID(p.UID); err == nil {
 			v.projects[id] = p.Name

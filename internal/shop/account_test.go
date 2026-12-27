@@ -14,6 +14,7 @@ import (
 
 	billingv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/billing/v1"
 	shopv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/shop/v1"
+	"github.com/yacineoualid/innkeeper/internal/hosting/suspend"
 	"github.com/yacineoualid/innkeeper/internal/identity"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
 )
@@ -55,6 +56,7 @@ func TestAccountAfterThePayment(t *testing.T) {
 	h.code("before the payment", err, connect.CodeFailedPrecondition, "steht in unserer E-Mail")
 	h.pays(token, goodCard)
 	h.account(token, offered)
+	h.newFor30Days(token)
 
 	url, err := h.opens(token)
 	h.ok("open the account", err)
@@ -89,6 +91,14 @@ func TestAccountAfterThePayment(t *testing.T) {
 	h.code("no order", err, connect.CodeNotFound, "")
 }
 
+// newFor30Days checks that whoever paid just now is new from now on (ADR-0052, decision 9).
+func (h *openShop) newFor30Days(token string) {
+	h.t.Helper()
+	if n := h.count(`SELECT count(*) FROM organizations WHERE id = $1 AND new_until = $2`, h.row(token).CustomerID, h.now.Add(suspend.NewFor)); n != 1 {
+		h.t.Error("the customer is not new for 30 days")
+	}
+}
+
 // TestAccountAfterATransfer: it is offered with the money, and the link holds from then on.
 func TestAccountAfterATransfer(t *testing.T) {
 	h := newShop(t)
@@ -113,6 +123,7 @@ func (h *openShop) invited(t *testing.T, days int) {
 	h.ok("look after the orders", h.s.Tend(t.Context()))
 	h.state(placed.GetToken(), orderAccepted)
 	h.account(placed.GetToken(), offered)
+	h.newFor30Days(placed.GetToken())
 	if n := h.count(`SELECT count(*) FROM invitations WHERE organization_id = $1 AND expires_at = $2`, o.CustomerID, h.now.Add(identity.InvitationTTL)); n != 1 {
 		t.Errorf("after %d days, the link does not hold as if it were new", days)
 	}

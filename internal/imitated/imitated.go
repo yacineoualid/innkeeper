@@ -6,7 +6,9 @@
 package imitated
 
 import (
+	"regexp"
 	"strings"
+	"unicode"
 
 	"golang.org/x/net/idna"
 	"golang.org/x/net/publicsuffix"
@@ -121,4 +123,33 @@ func (n Name) owns(domain string) bool {
 		}
 	}
 	return false
+}
+
+// inWords are the names that a text can have as a word of its own, although they are too short to
+// be looked for in the middle of others.
+var inWords = regexp.MustCompile(`(?i)(?:^|[^\p{L}\p{N}])(dhl|dkb|n26|ing-diba|elster|irs|apple[ -]?id|chase bank|usps|hmrc|hsbc)(?:$|[^\p{L}\p{N}])`)
+
+// InText returns the name that a short text has in it, such as the title of a page. Empty if there
+// is none.
+func InText(text string) string {
+	if m := inWords.FindStringSubmatch(text); m != nil {
+		return strings.ToUpper(m[1])
+	}
+	plain := strings.Map(func(r rune) rune {
+		if unicode.IsLetter(r) || unicode.IsDigit(r) {
+			return unicode.ToLower(r)
+		}
+		return -1
+	}, text)
+	for _, t := range []string{plain, likeLetters.Replace(plain)} {
+		for _, n := range names {
+			for _, w := range n.words {
+				// Short ones are above.
+				if len(w) >= 6 && !strings.Contains(w, "-") && strings.Contains(t, w) {
+					return n.Name
+				}
+			}
+		}
+	}
+	return ""
 }

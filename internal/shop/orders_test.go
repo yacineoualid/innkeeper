@@ -118,7 +118,7 @@ func newShop(t *testing.T) *openShop {
 			return h.s.RefundFailed(ctx, ref, problem)
 		},
 	}, log)
-	people := customers.New(h.st, customers.Config{Now: clock, Events: publisher(publish), Access: access.New(h.st, nil), InvitationURL: identity.InvitationURL("https://panel.example.com"), Emails: emails}, log)
+	people := customers.New(h.st, customers.Config{Now: clock, Events: publisher(publish), Access: access.New(h.st, nil), InvitationURL: identity.InvitationURL("https://panel.example.com"), Emails: emails, ProjectChanged: func(context.Context, pgx.Tx, uuid.UUID) error { return nil }}, log)
 	h.relay, h.place = true, true
 	h.s = New(h.st, Config{
 		Now: clock, PublicURL: "https://panel.example.com", Emails: h.s.cfg.Emails, HasPlace: h.s.cfg.HasPlace, Sales: h.sales, Billing: h.billing, Customers: people, Publish: publish, Send: send,

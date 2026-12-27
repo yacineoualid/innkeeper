@@ -43,15 +43,17 @@ type author struct {
 
 func (a author) name() string { return cmp.Or(a.box, a.project, "the server") }
 
-// hourly is to how many recipients an hour somebody can write: as the project's plan
-// has it, each mailbox for itself.
-func (v *view) most(a author) int {
-	project := a.project
+// projectOf is the project of whoever sends.
+func (v *view) projectOf(a author) string {
 	if _, domain, ok := split(a.box); ok && v.domains[domain] != nil {
-		project = v.domains[domain].Project
+		return v.domains[domain].Project
 	}
-	return v.hourly[project]
+	return a.project
 }
+
+// most is to how many recipients an hour somebody can write: as the project's plan has it,
+// each mailbox for itself.
+func (v *view) most(a author) int { return v.hourly[v.projectOf(a)] }
 
 // outgoing is a message that somebody here sends.
 type outgoing struct {
@@ -184,6 +186,10 @@ func (o *outgoing) recipient(address string) verdict {
 	}
 	if most := o.view.most(o.author); !o.f.limits.take(o.author.name(), most) {
 		return o.not("a sender has to wait", address, refuse("450 4.7.1 %s has written to %d in an hour, which is the most: please try again later", o.author.name(), most))
+	}
+	project := o.view.projectOf(o.author)
+	if most := o.view.together[project]; !o.f.limits.take("all of "+project, most) {
+		return o.not("a sender has to wait", address, refuse("450 4.7.1 %s has written to %d in an hour with all of its mailboxes, which is the most for now: please try again later", project, most))
 	}
 	o.to++
 	if _, domain, ok := split(address); ok && !o.view.receives(domain) {

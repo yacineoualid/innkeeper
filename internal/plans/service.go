@@ -515,6 +515,9 @@ func (s *Service) project(ctx context.Context, id uuid.UUID) (*planv1.ProjectLim
 			out.PlanId, out.PlanName, out.PlanDescription = p.Plan.ID.String(), p.Plan.Name, p.Plan.Description
 		}
 	}
+	if at := limits[id].newUntil; at != nil {
+		out.NewUntil = timestamppb.New(*at)
+	}
 	uses := map[Kind]uint64{}
 	for _, r := range has {
 		uses = used(r)
@@ -524,8 +527,12 @@ func (s *Service) project(ctx context.Context, id uuid.UUID) (*planv1.ProjectLim
 	}
 	for _, r := range rules {
 		m := &planv1.ProjectLimit{Kind: r.message, Most: limits[id].Limits[r.kind], Own: limits[id].own[r.kind]}
+		later := limits[id].later[r.kind]
 		if base, limited := limits[id].base.Most(r.kind); limited {
-			m.Extra = *m.Most - base
+			m.Extra = *later - base
+		}
+		if m.Most != nil && (later == nil || *later != *m.Most) {
+			m.Less, m.Later = true, later
 		}
 		if n, ok := uses[r.kind]; ok {
 			m.Used = &n

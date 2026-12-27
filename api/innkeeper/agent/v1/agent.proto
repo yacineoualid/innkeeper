@@ -356,6 +356,8 @@ enum FileSign {
   FILE_SIGN_CODE_IN_PICTURE = 5;
   // It has the web server run pictures or other files as programs.
   FILE_SIGN_RUNS_PICTURES = 6;
+  // A page asks for a password or a card under the name of a bank or a well-known firm.
+  FILE_SIGN_FALSE_PAGE = 7;
 }
 
 // FileFinding is a file that somebody should look at.
@@ -1419,6 +1421,9 @@ message MailProject {
   // To how many recipients an hour its programs can write, and as many each of its
   // mailboxes; 0 is no limit.
   uint32 recipients_an_hour = 3;
+  // To how many all of them together can; 0 is no limit. For projects of new customers
+  // (ADR-0052).
+  uint32 together_an_hour = 4;
 }
 
 // MailDomainSpec is a domain with mail on the node.
@@ -1528,6 +1533,9 @@ message AccountSpec {
   // runs, and nobody can sign in as it or to its mailboxes. Its data is there:
   // it can be looked into and backed up, and its mail comes in.
   bool suspended = 6;
+  // Its customer is new (ADR-0052): its files are looked through every hour, and not every
+  // night.
+  bool closely = 7;
 }
 
 // SshKey is a public key of an account. Nothing in it is secret.

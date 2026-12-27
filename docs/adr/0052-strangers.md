@@ -89,9 +89,9 @@ The program is some hundred instructions, needs no other software, and stays whe
 ### Small at first
 
 9. **Who comes through the shop is new**, until their first payment is 30 days old, and nobody took it back, and the staff never suspended them (Q2). The staff can say earlier that they know somebody, or later. Customers whom the staff made, and all from before, are known.
-10. **What is less meanwhile**: all mailboxes and programs of a project together can write to 100 recipients an hour, and mail to other servers goes only through ours. The panel says so, and until when.
+10. **What is less meanwhile**: all mailboxes and programs of a project together can write to 100 recipients an hour, and mail to other servers goes only through ours. The panel says so, and until when. The shop says it before somebody buys.
 11. **An eye on them**: if something keeps their share of the processor busy for three hours, the staff hear of it, as that is what digging for coins looks like. The nightly look for harmful files runs every hour for them.
-12. **False pages**: that look knows a new sign, for all projects. A page that asks for a password, a PIN or a card, and names a bank or a firm that is often imitated, on a domain that is not theirs. The staff hear of it.
+12. **False pages**: that look knows a new sign, for all projects. A page that asks for a password, a PIN or a card, and has the name of a bank or of a firm that is often imitated in its title. The staff hear of it. The look does not know the domain: if the site really is that firm's, somebody says once that the page belongs there.
 13. **If a bank warns that the card was stolen**, or takes the money back for fraud, a new customer's projects are suspended at once, by Innkeeper (Q3). The staff get one button that gives the money back and ends all of it, and one that lets it go on. With a customer whom one knows, the staff only hear of it.
 
 ### Whose domain it is
@@ -146,12 +146,13 @@ The program is some hundred instructions, needs no other software, and stays whe
 
 1. This design.
 2. **Orders that wait**: the signs, the staff's list, refusing with the money back, those from whom nothing is taken, card testers.
-3. **Small at first**: who is new, less mail, an eye on the processor, false pages, warnings of banks.
-4. **Whose domain it is.**
-5. **Neighbours**: the program in the kernel, private networks, ports for signing in.
-6. **Reports and reasons.**
-7. **Leaving**: everything along, my data, deleting an account.
-8. Threat note, guide, browser test, server checks.
+3. **Small at first**: who is new, less mail, an eye on the processor, false pages.
+4. **Warnings of banks.**
+5. **Whose domain it is.**
+6. **Neighbours**: the program in the kernel, private networks, ports for signing in.
+7. **Reports and reasons.**
+8. **Leaving**: everything along, my data, deleting an account.
+9. Threat note, guide, browser test, server checks.
 
 ## Not in this slice
 

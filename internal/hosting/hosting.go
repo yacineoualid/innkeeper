@@ -320,11 +320,15 @@ func accountSpec(ctx context.Context, q *db.Queries, a db.HostingAccount) (*agen
 	if !may.Allows(plans.SSH) {
 		keys = nil // they stay in the panel, for when it may again
 	}
+	isNew, err := plans.Newcomer(ctx, q, a.ID)
+	if err != nil {
+		return nil, err
+	}
 	// Kinds without a column of their own, 0 for no limit.
 	n := func(k plans.Kind) uint64 { most, _ := may.Most(k); return most }
 	return &agentv1.DesiredObject{Spec: &agentv1.DesiredObject_Account{Account: &agentv1.AccountSpec{
 		SshKeys: accountSSHKeys(keys),
-		Held:    a.Held, Suspended: a.SuspendedAt != nil,
+		Held:    a.Held, Suspended: a.SuspendedAt != nil, Closely: isNew,
 		Name: a.Name,
 		Uid:  uint32(a.Uid), //nolint:gosec // from the reserved range, checked by the database sequence
 		Limits: &agentv1.AccountLimits{

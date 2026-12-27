@@ -14,6 +14,7 @@ import (
 	"connectrpc.com/connect/v2"
 	"connectrpc.com/connect/v2/connectproto"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"google.golang.org/protobuf/reflect/protoreflect"
 	"google.golang.org/protobuf/reflect/protoregistry"
 
@@ -22,6 +23,8 @@ import (
 	planv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/plan/v1"
 	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/plans"
+	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
 
 const (
@@ -42,6 +45,7 @@ const (
 	kindNetwork    = planv1.LimitKind_LIMIT_KIND_NETWORK_SPEED
 	kindPHP        = planv1.LimitKind_LIMIT_KIND_PHP_REQUESTS
 	kindMail       = planv1.LimitKind_LIMIT_KIND_DIRECT_MAIL
+	kindRecipients = planv1.LimitKind_LIMIT_KIND_MAIL_RECIPIENTS
 )
 
 func most(k planv1.LimitKind, n uint64) *planv1.Limit { return &planv1.Limit{Kind: k, Most: &n} }
@@ -522,6 +526,84 @@ func TestFairShare(t *testing.T) {
 	}
 	if l := limits(project); l.GetNoDirectMail() || l.GetFewNewConnections() || l.GetDiskBytesPerSecond() != 9e6 || l.GetNetworkBitsPerSecond() != 0 {
 		t.Errorf("without a plan: %v", l)
+	}
+}
+
+// TestNewCustomersSendLess: whatever the plan says, and until they are not new any more
+// (ADR-0052, decision 10).
+func TestNewCustomersSendLess(t *testing.T) {
+	h := newHarness(t)
+	node := h.addNode("main", time.Second, "control", "web", "mail-mx", "mail-store", "mail-out").String()
+	mailer := h.withMail()
+	open := h.plan("Open", &planv1.Limit{Kind: kindMail}, most(kindRecipients, 500))
+	project := h.withPlan("shop", open.GetId())
+	anna := h.customer("Anna")
+	if _, err := h.st.Pool().Exec(bg, "UPDATE hosting_accounts SET customer_id = $1 WHERE id = $2", anna, project); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := mailer.AddMailDomain(h.owner, &hostingv1.AddMailDomainRequest{ProjectId: project, Name: "example.com"}); err != nil {
+		t.Fatal(err)
+	}
+	until := time.Now().Add(24 * time.Hour).UTC().Truncate(time.Second)
+	set := func(until *time.Time) {
+		t.Helper()
+		if err := h.st.TxPgx(bg, func(tx pgx.Tx, q *db.Queries) error {
+			if err := q.SetCustomerNew(bg, db.SetCustomerNewParams{ID: uuid.MustParse(anna), Until: until}); err != nil {
+				return err
+			}
+			if err := plans.Apply(bg, q, uuid.MustParse(project), time.Now()); err != nil {
+				return err
+			}
+			return h.svc.ProjectChanged(bg, tx, uuid.MustParse(project))
+		}); err != nil {
+			t.Fatal(err)
+		}
+		h.sync()
+	}
+	mail := func() *agentv1.MailProject {
+		t.Helper()
+		spec, err := h.svc.mailServerSpec(bg, h.st.Queries(), uuid.MustParse(node))
+		if err != nil || len(spec.GetMailServer().GetProjects()) != 1 {
+			t.Fatalf("%v, %v", spec, err)
+		}
+		return spec.GetMailServer().GetProjects()[0]
+	}
+	check := func(what string, closely bool, hourly, together uint32, page string) {
+		t.Helper()
+		_, spec := h.object(node, project)
+		if spec.GetClosely() != closely || spec.GetLimits().GetNoDirectMail() != closely {
+			t.Errorf("%s: %v", what, spec)
+		}
+		if m := mail(); m.GetRecipientsAnHour() != hourly || m.GetTogetherAnHour() != together {
+			t.Errorf("%s: %v", what, m)
+		}
+		l, texts := h.limits(project)
+		if texts[kindRecipients] != page || (l.GetNewUntil() != nil) != closely || closely && !l.GetNewUntil().AsTime().Equal(until) {
+			t.Errorf("%s: the page says %q, new until %v", what, texts[kindRecipients], l.GetNewUntil())
+		}
+	}
+	h.sync()
+	check("one whom the host knows", false, 500, 0, "500")
+	set(&until)
+	check("a new one", true, 100, 100, "100")
+	l, _ := h.limits(project)
+	for _, l := range l.GetLimits() {
+		want := l.GetKind() == kindRecipients || l.GetKind() == kindMail
+		if l.GetLess() != want || l.GetKind() == kindRecipients && l.GetLater() != 500 || l.GetKind() == kindMail && l.Later != nil {
+			t.Errorf("what is less: %v", l)
+		}
+	}
+	set(nil)
+	check("known again", false, 500, 0, "500")
+
+	// A plan with less stays as it is.
+	less := h.plan("Less", most(kindRecipients, 20))
+	if _, err := h.svc.plans.SetProjectLimits(h.owner, &planv1.SetProjectLimitsRequest{ProjectId: project, PlanId: less.GetId()}); err != nil {
+		t.Fatal(err)
+	}
+	set(&until)
+	if m := mail(); m.GetRecipientsAnHour() != 20 || m.GetTogetherAnHour() != 20 {
+		t.Errorf("a small plan: %v", m)
 	}
 }
 

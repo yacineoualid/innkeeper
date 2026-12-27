@@ -40,7 +40,9 @@ const (
 	// server is off at night, gets it at any time.
 	nightFrom, nightTo = 1, 6
 	lookEvery          = 20 * time.Hour
-	lookLate           = 48 * time.Hour
+	// lookClosely is how often those of new customers are, at any time of the day (ADR-0052).
+	lookClosely = time.Hour
+	lookLate    = 48 * time.Hour
 	// lookPoll is how often the agent looks whether it is time for one.
 	lookPoll = 5 * time.Minute
 	// allViruses is how often ClamAV looks at all files: its signatures are new ones then.
@@ -223,7 +225,11 @@ func (c *fileChecks) next() (acct, id string) {
 		if at.After(now) { // the clock was set back
 			waited = lookLate
 		}
-		if waited < lookEvery || !night && (at.IsZero() || waited < lookLate) {
+		if o.GetAccount().GetClosely() {
+			if waited < lookClosely {
+				continue
+			}
+		} else if waited < lookEvery || !night && (at.IsZero() || waited < lookLate) {
 			continue
 		}
 		if acct == "" || at.Before(oldest) || at.Equal(oldest) && name < acct {
@@ -343,7 +349,7 @@ var findingKinds = map[scan.Kind]agentv1.FileFindingKind{
 var fileSigns = map[scan.Sign]agentv1.FileSign{
 	scan.RunsRequest: agentv1.FileSign_FILE_SIGN_RUNS_REQUEST, scan.RunsHidden: agentv1.FileSign_FILE_SIGN_RUNS_HIDDEN,
 	scan.HidesNames: agentv1.FileSign_FILE_SIGN_HIDES_NAMES, scan.KnownShell: agentv1.FileSign_FILE_SIGN_KNOWN_SHELL,
-	scan.CodeInPicture: agentv1.FileSign_FILE_SIGN_CODE_IN_PICTURE, scan.RunsPictures: agentv1.FileSign_FILE_SIGN_RUNS_PICTURES,
+	scan.CodeInPicture: agentv1.FileSign_FILE_SIGN_CODE_IN_PICTURE, scan.RunsPictures: agentv1.FileSign_FILE_SIGN_RUNS_PICTURES, scan.FalsePage: agentv1.FileSign_FILE_SIGN_FALSE_PAGE,
 }
 
 var publishedKinds = map[scan.ItemKind]agentv1.PublishedKind{

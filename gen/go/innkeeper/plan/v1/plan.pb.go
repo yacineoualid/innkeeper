@@ -913,8 +913,12 @@ type ProjectLimit struct {
 	// It is the project's own, and not the plan's.
 	Own bool `protobuf:"varint,4,opt,name=own,proto3" json:"own,omitempty"`
 	// How much of it is there by extras that the customer has besides (ADR-0045). It is
-	// in most.
-	Extra         uint64 `protobuf:"varint,5,opt,name=extra,proto3" json:"extra,omitempty"`
+	// in most, or in later.
+	Extra uint64 `protobuf:"varint,5,opt,name=extra,proto3" json:"extra,omitempty"`
+	// Most is less than it will be, as the project's customer is new (ADR-0052).
+	Less bool `protobuf:"varint,6,opt,name=less,proto3" json:"less,omitempty"`
+	// What most will be then; unset is no limit. Only with less.
+	Later         *uint64 `protobuf:"varint,7,opt,name=later,proto3,oneof" json:"later,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -984,6 +988,20 @@ func (x *ProjectLimit) GetExtra() uint64 {
 	return 0
 }
 
+func (x *ProjectLimit) GetLess() bool {
+	if x != nil {
+		return x.Less
+	}
+	return false
+}
+
+func (x *ProjectLimit) GetLater() uint64 {
+	if x != nil && x.Later != nil {
+		return *x.Later
+	}
+	return 0
+}
+
 // ProjectLimits is what a project may have and use.
 type ProjectLimits struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -996,7 +1014,10 @@ type ProjectLimits struct {
 	// What the project reached of them in the last seven days.
 	Reached *LimitsReached `protobuf:"bytes,5,opt,name=reached,proto3" json:"reached,omitempty"`
 	// What was sent since the month began.
-	Month         *SentTraffic `protobuf:"bytes,6,opt,name=month,proto3" json:"month,omitempty"`
+	Month *SentTraffic `protobuf:"bytes,6,opt,name=month,proto3" json:"month,omitempty"`
+	// Until when its customer is new (ADR-0052): the limits have what that takes away. Unset for
+	// one whom the host knows.
+	NewUntil      *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=new_until,json=newUntil,proto3" json:"new_until,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1069,6 +1090,13 @@ func (x *ProjectLimits) GetReached() *LimitsReached {
 func (x *ProjectLimits) GetMonth() *SentTraffic {
 	if x != nil {
 		return x.Month
+	}
+	return nil
+}
+
+func (x *ProjectLimits) GetNewUntil() *timestamppb.Timestamp {
+	if x != nil {
+		return x.NewUntil
 	}
 	return nil
 }
@@ -1493,22 +1521,26 @@ const file_innkeeper_plan_v1_plan_proto_rawDesc = "" +
 	"\x12RemovePlanResponse\"?\n" +
 	"\x18ReadProjectLimitsRequest\x12#\n" +
 	"\n" +
-	"project_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x01R\tprojectId\"\xac\x01\n" +
+	"project_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x01R\tprojectId\"\xe5\x01\n" +
 	"\fProjectLimit\x120\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\x1c.innkeeper.plan.v1.LimitKindR\x04kind\x12\x17\n" +
 	"\x04most\x18\x02 \x01(\x04H\x00R\x04most\x88\x01\x01\x12\x17\n" +
 	"\x04used\x18\x03 \x01(\x04H\x01R\x04used\x88\x01\x01\x12\x10\n" +
 	"\x03own\x18\x04 \x01(\bR\x03own\x12\x14\n" +
-	"\x05extra\x18\x05 \x01(\x04R\x05extraB\a\n" +
+	"\x05extra\x18\x05 \x01(\x04R\x05extra\x12\x12\n" +
+	"\x04less\x18\x06 \x01(\bR\x04less\x12\x19\n" +
+	"\x05later\x18\a \x01(\x04H\x02R\x05later\x88\x01\x01B\a\n" +
 	"\x05_mostB\a\n" +
-	"\x05_used\"\xa1\x02\n" +
+	"\x05_usedB\b\n" +
+	"\x06_later\"\xda\x02\n" +
 	"\rProjectLimits\x12\x1d\n" +
 	"\aplan_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\vR\x06planId\x12\x1b\n" +
 	"\tplan_name\x18\x02 \x01(\tR\bplanName\x12)\n" +
 	"\x10plan_description\x18\x03 \x01(\tR\x0fplanDescription\x127\n" +
 	"\x06limits\x18\x04 \x03(\v2\x1f.innkeeper.plan.v1.ProjectLimitR\x06limits\x12:\n" +
 	"\areached\x18\x05 \x01(\v2 .innkeeper.plan.v1.LimitsReachedR\areached\x124\n" +
-	"\x05month\x18\x06 \x01(\v2\x1e.innkeeper.plan.v1.SentTrafficR\x05month\"\xe5\x02\n" +
+	"\x05month\x18\x06 \x01(\v2\x1e.innkeeper.plan.v1.SentTrafficR\x05month\x127\n" +
+	"\tnew_until\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\bnewUntil\"\xe5\x02\n" +
 	"\rLimitsReached\x121\n" +
 	"\x06slowed\x18\x01 \x01(\v2\x19.google.protobuf.DurationR\x06slowed\x12%\n" +
 	"\x0eprograms_ended\x18\x02 \x01(\x04R\rprogramsEnded\x12)\n" +
@@ -1629,32 +1661,33 @@ var file_innkeeper_plan_v1_plan_proto_depIdxs = []int32{
 	15, // 13: innkeeper.plan.v1.ProjectLimits.limits:type_name -> innkeeper.plan.v1.ProjectLimit
 	17, // 14: innkeeper.plan.v1.ProjectLimits.reached:type_name -> innkeeper.plan.v1.LimitsReached
 	18, // 15: innkeeper.plan.v1.ProjectLimits.month:type_name -> innkeeper.plan.v1.SentTraffic
-	24, // 16: innkeeper.plan.v1.LimitsReached.slowed:type_name -> google.protobuf.Duration
-	24, // 17: innkeeper.plan.v1.LimitsReached.connections_full:type_name -> google.protobuf.Duration
-	23, // 18: innkeeper.plan.v1.SentTraffic.since:type_name -> google.protobuf.Timestamp
-	16, // 19: innkeeper.plan.v1.ReadProjectLimitsResponse.limits:type_name -> innkeeper.plan.v1.ProjectLimits
-	1,  // 20: innkeeper.plan.v1.SetProjectLimitsRequest.limits:type_name -> innkeeper.plan.v1.Limit
-	16, // 21: innkeeper.plan.v1.SetProjectLimitsResponse.limits:type_name -> innkeeper.plan.v1.ProjectLimits
-	0,  // 22: innkeeper.plan.v1.LimitReached.kind:type_name -> innkeeper.plan.v1.LimitKind
-	3,  // 23: innkeeper.plan.v1.PlanService.ListPlans:input_type -> innkeeper.plan.v1.ListPlansRequest
-	5,  // 24: innkeeper.plan.v1.PlanService.CreatePlan:input_type -> innkeeper.plan.v1.CreatePlanRequest
-	7,  // 25: innkeeper.plan.v1.PlanService.UpdatePlan:input_type -> innkeeper.plan.v1.UpdatePlanRequest
-	9,  // 26: innkeeper.plan.v1.PlanService.PreviewPlan:input_type -> innkeeper.plan.v1.PreviewPlanRequest
-	12, // 27: innkeeper.plan.v1.PlanService.RemovePlan:input_type -> innkeeper.plan.v1.RemovePlanRequest
-	14, // 28: innkeeper.plan.v1.PlanService.ReadProjectLimits:input_type -> innkeeper.plan.v1.ReadProjectLimitsRequest
-	20, // 29: innkeeper.plan.v1.PlanService.SetProjectLimits:input_type -> innkeeper.plan.v1.SetProjectLimitsRequest
-	4,  // 30: innkeeper.plan.v1.PlanService.ListPlans:output_type -> innkeeper.plan.v1.ListPlansResponse
-	6,  // 31: innkeeper.plan.v1.PlanService.CreatePlan:output_type -> innkeeper.plan.v1.CreatePlanResponse
-	8,  // 32: innkeeper.plan.v1.PlanService.UpdatePlan:output_type -> innkeeper.plan.v1.UpdatePlanResponse
-	11, // 33: innkeeper.plan.v1.PlanService.PreviewPlan:output_type -> innkeeper.plan.v1.PreviewPlanResponse
-	13, // 34: innkeeper.plan.v1.PlanService.RemovePlan:output_type -> innkeeper.plan.v1.RemovePlanResponse
-	19, // 35: innkeeper.plan.v1.PlanService.ReadProjectLimits:output_type -> innkeeper.plan.v1.ReadProjectLimitsResponse
-	21, // 36: innkeeper.plan.v1.PlanService.SetProjectLimits:output_type -> innkeeper.plan.v1.SetProjectLimitsResponse
-	30, // [30:37] is the sub-list for method output_type
-	23, // [23:30] is the sub-list for method input_type
-	23, // [23:23] is the sub-list for extension type_name
-	23, // [23:23] is the sub-list for extension extendee
-	0,  // [0:23] is the sub-list for field type_name
+	23, // 16: innkeeper.plan.v1.ProjectLimits.new_until:type_name -> google.protobuf.Timestamp
+	24, // 17: innkeeper.plan.v1.LimitsReached.slowed:type_name -> google.protobuf.Duration
+	24, // 18: innkeeper.plan.v1.LimitsReached.connections_full:type_name -> google.protobuf.Duration
+	23, // 19: innkeeper.plan.v1.SentTraffic.since:type_name -> google.protobuf.Timestamp
+	16, // 20: innkeeper.plan.v1.ReadProjectLimitsResponse.limits:type_name -> innkeeper.plan.v1.ProjectLimits
+	1,  // 21: innkeeper.plan.v1.SetProjectLimitsRequest.limits:type_name -> innkeeper.plan.v1.Limit
+	16, // 22: innkeeper.plan.v1.SetProjectLimitsResponse.limits:type_name -> innkeeper.plan.v1.ProjectLimits
+	0,  // 23: innkeeper.plan.v1.LimitReached.kind:type_name -> innkeeper.plan.v1.LimitKind
+	3,  // 24: innkeeper.plan.v1.PlanService.ListPlans:input_type -> innkeeper.plan.v1.ListPlansRequest
+	5,  // 25: innkeeper.plan.v1.PlanService.CreatePlan:input_type -> innkeeper.plan.v1.CreatePlanRequest
+	7,  // 26: innkeeper.plan.v1.PlanService.UpdatePlan:input_type -> innkeeper.plan.v1.UpdatePlanRequest
+	9,  // 27: innkeeper.plan.v1.PlanService.PreviewPlan:input_type -> innkeeper.plan.v1.PreviewPlanRequest
+	12, // 28: innkeeper.plan.v1.PlanService.RemovePlan:input_type -> innkeeper.plan.v1.RemovePlanRequest
+	14, // 29: innkeeper.plan.v1.PlanService.ReadProjectLimits:input_type -> innkeeper.plan.v1.ReadProjectLimitsRequest
+	20, // 30: innkeeper.plan.v1.PlanService.SetProjectLimits:input_type -> innkeeper.plan.v1.SetProjectLimitsRequest
+	4,  // 31: innkeeper.plan.v1.PlanService.ListPlans:output_type -> innkeeper.plan.v1.ListPlansResponse
+	6,  // 32: innkeeper.plan.v1.PlanService.CreatePlan:output_type -> innkeeper.plan.v1.CreatePlanResponse
+	8,  // 33: innkeeper.plan.v1.PlanService.UpdatePlan:output_type -> innkeeper.plan.v1.UpdatePlanResponse
+	11, // 34: innkeeper.plan.v1.PlanService.PreviewPlan:output_type -> innkeeper.plan.v1.PreviewPlanResponse
+	13, // 35: innkeeper.plan.v1.PlanService.RemovePlan:output_type -> innkeeper.plan.v1.RemovePlanResponse
+	19, // 36: innkeeper.plan.v1.PlanService.ReadProjectLimits:output_type -> innkeeper.plan.v1.ReadProjectLimitsResponse
+	21, // 37: innkeeper.plan.v1.PlanService.SetProjectLimits:output_type -> innkeeper.plan.v1.SetProjectLimitsResponse
+	31, // [31:38] is the sub-list for method output_type
+	24, // [24:31] is the sub-list for method input_type
+	24, // [24:24] is the sub-list for extension type_name
+	24, // [24:24] is the sub-list for extension extendee
+	0,  // [0:24] is the sub-list for field type_name
 }
 
 func init() { file_innkeeper_plan_v1_plan_proto_init() }

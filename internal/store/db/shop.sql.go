@@ -652,18 +652,24 @@ func (q *Queries) InsertOrderedAttempt(ctx context.Context, arg InsertOrderedAtt
 }
 
 const insertOrderedCustomer = `-- name: InsertOrderedCustomer :one
-INSERT INTO organizations (id, name, kind, created_at) VALUES ($1, $2, 'customer', $3) ON CONFLICT DO NOTHING RETURNING id, name, kind, created_at, email_recovery
+INSERT INTO organizations (id, name, kind, created_at, new_until) VALUES ($1, $2, 'customer', $3, $4::timestamptz) ON CONFLICT DO NOTHING RETURNING id, name, kind, created_at, email_recovery, new_until
 `
 
 type InsertOrderedCustomerParams struct {
-	ID   uuid.UUID
-	Name string
-	Now  time.Time
+	ID       uuid.UUID
+	Name     string
+	Now      time.Time
+	NewUntil time.Time
 }
 
 // A customer whose ID was made up when they ordered. No row if another one has the name.
 func (q *Queries) InsertOrderedCustomer(ctx context.Context, arg InsertOrderedCustomerParams) (Organization, error) {
-	row := q.db.QueryRow(ctx, insertOrderedCustomer, arg.ID, arg.Name, arg.Now)
+	row := q.db.QueryRow(ctx, insertOrderedCustomer,
+		arg.ID,
+		arg.Name,
+		arg.Now,
+		arg.NewUntil,
+	)
 	var i Organization
 	err := row.Scan(
 		&i.ID,
@@ -671,6 +677,7 @@ func (q *Queries) InsertOrderedCustomer(ctx context.Context, arg InsertOrderedCu
 		&i.Kind,
 		&i.CreatedAt,
 		&i.EmailRecovery,
+		&i.NewUntil,
 	)
 	return i, err
 }

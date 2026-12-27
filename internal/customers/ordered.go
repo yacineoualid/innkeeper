@@ -14,6 +14,7 @@ import (
 
 	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/hosting/suspend"
 	"github.com/yacineoualid/innkeeper/internal/identity"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
 	"github.com/yacineoualid/innkeeper/internal/store"
@@ -29,7 +30,7 @@ const (
 // Ordered adds the customer that comes of an order (ADR-0051), with the ID that was made up for
 // it, and invites whoever ordered as its owner.
 func (s *Service) Ordered(ctx context.Context, tx pgx.Tx, q *db.Queries, id uuid.UUID, name, city, email, number string, now time.Time) (db.Organization, error) {
-	org, err := insertOrdered(ctx, q, id, name, city, now)
+	org, err := insertOrdered(ctx, q, id, name, city, now.Add(suspend.NewFor), now)
 	if err != nil {
 		return org, err
 	}
@@ -82,6 +83,10 @@ func (s *Service) AccountOf(ctx context.Context, q *db.Queries, customer uuid.UU
 // now that the money is here. If it was too old already, they get another one.
 func (s *Service) Paid(ctx context.Context, tx pgx.Tx, q *db.Queries, customer uuid.UUID) error {
 	now := s.cfg.Now()
+	until := now.Add(suspend.NewFor)
+	if err := q.SetCustomerNew(ctx, db.SetCustomerNewParams{ID: customer, Until: &until}); err != nil {
+		return err
+	}
 	inv, err := q.RenewOwnerInvitation(ctx, db.RenewOwnerInvitationParams{CustomerID: customer, Now: now, ExpiresAt: now.Add(identity.InvitationTTL)})
 	if store.IsNotFound(err) {
 		return nil // they are in, or the staff took it back
@@ -112,7 +117,7 @@ func (s *Service) PageLink(ctx context.Context, q *db.Queries, customer uuid.UUI
 }
 
 // insertOrdered finds a name that no other customer has: there is more than one Anna Müller.
-func insertOrdered(ctx context.Context, q *db.Queries, id uuid.UUID, name, city string, now time.Time) (db.Organization, error) {
+func insertOrdered(ctx context.Context, q *db.Queries, id uuid.UUID, name, city string, newUntil, now time.Time) (db.Organization, error) {
 	for n := range sameNames {
 		add := ""
 		switch {
@@ -121,7 +126,7 @@ func insertOrdered(ctx context.Context, q *db.Queries, id uuid.UUID, name, city 
 		case n > 1:
 			add = fmt.Sprintf(", %s (%d)", city, n)
 		}
-		org, err := q.InsertOrderedCustomer(ctx, db.InsertOrderedCustomerParams{ID: id, Name: short(name, maxCustomerName-utf8.RuneCountInString(add)) + add, Now: now})
+		org, err := q.InsertOrderedCustomer(ctx, db.InsertOrderedCustomerParams{ID: id, Name: short(name, maxCustomerName-utf8.RuneCountInString(add)) + add, Now: now, NewUntil: newUntil})
 		if !store.IsNotFound(err) {
 			return org, err
 		}

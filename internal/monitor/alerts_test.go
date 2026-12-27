@@ -949,3 +949,139 @@ func TestFilesAlert(t *testing.T) {
 		t.Errorf("still open: %q", open)
 	}
 }
+
+// newCustomer gives the project to a customer that is new, who hears of alerts.
+func (w *watched) newCustomer() uuid.UUID {
+	w.Helper()
+	var id uuid.UUID
+	if err := w.st.Pool().QueryRow(bg, "INSERT INTO organizations (name, kind, new_until) VALUES ('Mallorys', 'customer', $1) RETURNING id", w.now.Add(30*24*time.Hour)).Scan(&id); err != nil {
+		w.Fatal(err)
+	}
+	for _, q := range []string{
+		"UPDATE hosting_accounts SET customer_id = $1 WHERE id = '" + w.account.String() + "'",
+		`WITH u AS (INSERT INTO users (email, name, webauthn_handle) VALUES ('mallory', 'Mallory', 'm') RETURNING id)
+			INSERT INTO memberships (user_id, organization_id, role) SELECT id, $1, 'owner' FROM u`,
+	} {
+		if _, err := w.st.Pool().Exec(bg, q, id); err != nil {
+			w.Fatal(err)
+		}
+	}
+	w.people[id] = []notices.Person{{Email: "mallory", Customer: &id, Role: auth.CustomerOwner}}
+	return id
+}
+
+// told are those who got emails since the last time, in order.
+func (w *watched) told() []string {
+	to := []string{}
+	for _, e := range w.emails {
+		to = append(to, e.to)
+	}
+	w.emails = nil
+	slices.Sort(to)
+	return to
+}
+
+// TestBusyNewcomers: a new customer's project that keeps the processor busy for hours is told to
+// the staff, and to nobody else (ADR-0052, decision 11).
+func TestBusyNewcomers(t *testing.T) {
+	w := newWatched(t)
+	customer := w.newCustomer()
+	// It may use one processor.
+	hours := func(n int, share float64) {
+		t.Helper()
+		for range n * 60 {
+			w.harm = &agentv1.ProjectSample{Cpu: durationpb.New(time.Duration(share * float64(time.Minute)))}
+			w.minutes(1)
+		}
+		w.harm = nil
+	}
+	hours(2, 1)
+	w.want("for two hours")
+	hours(1, 1)
+	const says = "The project shop, whose customer is new, has used 98% of its share of the processor for 3 hours."
+	open, _ := w.alerts()
+	if len(open) != 1 || !strings.HasPrefix(open[0], "The project shop, whose customer is new, has used ") {
+		t.Fatalf("for three hours: %q, want one like %q", open, says)
+	}
+	if len(w.emails) != 1 || !strings.Contains(w.emails[0].text, "https://panel.test/panel/projects/"+w.account.String()) || !strings.Contains(w.emails[0].text, "digs for coins") {
+		t.Errorf("told %+v", w.emails)
+	}
+	if to := w.told(); !slices.Equal(to, []string{"olive"}) {
+		t.Errorf("told %q", to)
+	}
+	// Whoever reads the alerts of a project, but none of servers, is the customer.
+	seen := func(ctx context.Context) int {
+		t.Helper()
+		res, err := w.svc.ListAlerts(ctx, &monitorv1.ListAlertsRequest{AccountId: w.account.String()})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(res.GetAlerts())
+	}
+	theirs := auth.WithPrincipal(bg, &auth.Principal{UserID: uuid.New()})
+	if n := seen(owner()); n != 1 {
+		t.Errorf("the staff see %d", n)
+	}
+	if n := seen(theirs); n != 0 {
+		t.Errorf("the customer sees %d", n)
+	}
+	hours(1, 0.6)
+	if open, _ := w.alerts(); len(open) != 1 {
+		t.Errorf("a little less: %q", open)
+	}
+	hours(3, 0.2)
+	w.want("quiet again")
+	w.emails = nil
+
+	// Nobody minds what those do whom the host knows.
+	if err := w.st.Queries().SetCustomerNew(bg, db.SetCustomerNewParams{ID: customer}); err != nil {
+		t.Fatal(err)
+	}
+	hours(4, 1)
+	w.want("known")
+	w.noEmail("known")
+}
+
+// TestFalsePageAlert: the staff hear of a page that pretends to be somebody else's, and of
+// anything harmful at a new customer's (ADR-0052, decision 12).
+func TestFalsePageAlert(t *testing.T) {
+	w := newWatched(t)
+	customer := w.newCustomer()
+	report := func(findings ...*agentv1.FileFinding) {
+		t.Helper()
+		b, err := proto.Marshal(&agentv1.FileCheckReport{Findings: findings})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := w.st.Pool().Exec(bg, `INSERT INTO node_objects (node_id, kind, object_id, revision, generation, spec, state, report)
+			VALUES ($1, 'account', $2, 1, 1, '', 'ready', $3) ON CONFLICT (node_id, kind, object_id) DO UPDATE SET report = excluded.report`, w.node, w.account, b); err != nil {
+			t.Fatal(err)
+		}
+		w.minutes(7) // two emails are five minutes apart
+	}
+	of := func(sign agentv1.FileSign, path string) *agentv1.FileFinding {
+		return &agentv1.FileFinding{Path: path, Kind: agentv1.FileFindingKind_FILE_FINDING_KIND_HARMFUL, Signs: []agentv1.FileSign{sign}, Sha256: strings.Repeat("1", 64)}
+	}
+	shell, page := of(agentv1.FileSign_FILE_SIGN_RUNS_REQUEST, "a/x.php"), of(agentv1.FileSign_FILE_SIGN_FALSE_PAGE, "b/login.html")
+	report(shell)
+	w.want("a new customer's", "The project shop has a file that looks harmful: a/x.php.")
+	if to := w.told(); !slices.Equal(to, []string{"mallory", "olive"}) {
+		t.Errorf("told %q", to)
+	}
+	report()
+	w.told()
+	if err := w.st.Queries().SetCustomerNew(bg, db.SetCustomerNewParams{ID: customer}); err != nil {
+		t.Fatal(err)
+	}
+	report(shell)
+	if to := w.told(); !slices.Equal(to, []string{"mallory"}) {
+		t.Errorf("of one whom the host knows, told %q", to)
+	}
+	report()
+	w.told()
+	report(shell, page)
+	w.want("a false page", "The project shop has a page that asks for a password or a card under the name of somebody else: b/login.html, and 1 more.")
+	if to := w.told(); !slices.Equal(to, []string{"mallory", "olive"}) {
+		t.Errorf("of a false page, told %q", to)
+	}
+}

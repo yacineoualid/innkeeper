@@ -334,6 +334,31 @@ type projectLimits struct {
 	// own says which of base is the project's own.
 	own    map[Kind]bool
 	extras Extras
+	// newUntil is until when its customer is new; nil for one whom the host knows. later is what
+	// the project may have then.
+	newUntil *time.Time
+	later    Limits
+}
+
+// NewMailRecipients is to how many recipients an hour all mailboxes and programs of a new
+// customer's project can write together (ADR-0052, decision 10). It is enough for the mail of a
+// small firm, and of no use for spam.
+const NewMailRecipients = 100
+
+// ofNew returns what is left of the limits for a new customer.
+func (l Limits) ofNew() Limits {
+	out := maps.Clone(l)
+	if most, limited := l.Most(MailRecipients); !limited || most > NewMailRecipients {
+		out[MailRecipients] = number(NewMailRecipients)
+	}
+	out[DirectMail] = number(0)
+	return out
+}
+
+// Newcomer reports whether a project's customer is new, and what that means for it.
+func Newcomer(ctx context.Context, q *db.Queries, project uuid.UUID) (bool, error) {
+	l, err := limitsOf(ctx, q, []uuid.UUID{project})
+	return l[project].newUntil != nil, err
 }
 
 // and returns the limits with extras on top. No limit stays none, and nothing gets more
@@ -370,8 +395,20 @@ func limitsOf(ctx context.Context, q *db.Queries, projects []uuid.UUID) (map[uui
 	for _, e := range extras {
 		out[e.AccountID].extras[Kind(e.Kind)] = uint64(e.More) //nolint:gosec // more than zero, says the database
 	}
+	news, err := q.NewUntilOfProjects(ctx, projects)
+	if err != nil {
+		return nil, fmt.Errorf("read whose customers are new: %w", err)
+	}
+	until := map[uuid.UUID]time.Time{}
+	for _, n := range news {
+		until[n.ID] = n.NewUntil
+	}
 	for id, l := range out {
-		l.Limits = l.base.full().and(l.extras)
+		l.later = l.base.full().and(l.extras)
+		l.Limits = l.later
+		if at, ok := until[id]; ok {
+			l.Limits, l.newUntil = l.later.ofNew(), &at
+		}
 		out[id] = l
 	}
 	return out, nil

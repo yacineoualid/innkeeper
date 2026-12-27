@@ -2,7 +2,7 @@
 -- Customers, their people, and guests in one project (ADR-0034).
 
 -- name: ListCustomers :many
-SELECT o.id, o.name, o.created_at,
+SELECT o.id, o.name, o.created_at, o.new_until,
     (SELECT count(*) FROM hosting_accounts a WHERE a.customer_id = o.id AND a.removed_at IS NULL)::integer AS projects,
     (SELECT count(*) FROM memberships m WHERE m.organization_id = o.id)::integer AS people,
     COALESCE((SELECT array_agg(u.name ORDER BY lower(u.name)) FROM memberships m JOIN users u ON u.id = m.user_id
@@ -173,3 +173,24 @@ DELETE FROM customer_looks WHERE began_at < @before::timestamptz;
 
 -- name: CountCustomers :one
 SELECT count(*) FROM organizations WHERE kind = 'customer';
+
+-- name: SetCustomerNew :exec
+-- Until when a customer is new; NULL for one that the host knows.
+UPDATE organizations SET new_until = sqlc.narg('until')::timestamptz WHERE id = @id AND kind = 'customer';
+
+-- name: StaysNew :exec
+-- The customer of a project with which something was wrong is new for longer, if they still are.
+UPDATE organizations o SET new_until = GREATEST(o.new_until, @until::timestamptz)
+FROM hosting_accounts a WHERE a.id = @account_id AND o.id = a.customer_id AND o.new_until IS NOT NULL;
+
+-- name: LockGrownUp :many
+-- Those who have been here long enough.
+SELECT * FROM organizations WHERE new_until <= @now::timestamptz ORDER BY new_until, id LIMIT 100 FOR UPDATE SKIP LOCKED;
+
+-- name: LiveProjectsOfCustomer :many
+SELECT id FROM hosting_accounts WHERE customer_id = @customer_id AND removed_at IS NULL ORDER BY id;
+
+-- name: NewUntilOfProjects :many
+-- Until when the customers of projects are new, for those who are.
+SELECT a.id, o.new_until::timestamptz AS new_until FROM hosting_accounts a JOIN organizations o ON o.id = a.customer_id
+WHERE a.id = ANY (@account_ids::uuid[]) AND o.new_until IS NOT NULL;

@@ -8,6 +8,7 @@ import { Link } from "@tanstack/react-router";
 import { Plus, Users } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
+import { formatDate } from "../../lib/format.ts";
 import { StepUpCancelled } from "../../lib/stepup.ts";
 import { Invited } from "../people/People.tsx";
 import { useStepUp } from "../StepUp.tsx";
@@ -57,6 +58,7 @@ export function describe(c: Customer): string {
     c.owners.length > 0
       ? `${c.owners.length === 1 ? "Owner" : "Owners"}: ${c.owners.join(", ")}`
       : "No owner yet",
+    ...(c.newUntil ? [`New until ${formatDate(c.newUntil)}`] : []),
   ].join(" · ");
 }
 

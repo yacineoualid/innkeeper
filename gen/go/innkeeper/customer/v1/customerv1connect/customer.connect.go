@@ -37,6 +37,9 @@ const (
 	// CustomerServiceRenameCustomerProcedure is the procedure name of the CustomerService's
 	// RenameCustomer RPC.
 	CustomerServiceRenameCustomerProcedure = "/innkeeper.customer.v1.CustomerService/RenameCustomer"
+	// CustomerServiceSetCustomerKnownProcedure is the procedure name of the CustomerService's
+	// SetCustomerKnown RPC.
+	CustomerServiceSetCustomerKnownProcedure = "/innkeeper.customer.v1.CustomerService/SetCustomerKnown"
 	// CustomerServiceRemoveCustomerProcedure is the procedure name of the CustomerService's
 	// RemoveCustomer RPC.
 	CustomerServiceRemoveCustomerProcedure = "/innkeeper.customer.v1.CustomerService/RemoveCustomer"
@@ -92,6 +95,13 @@ var (
 			Procedure:  CustomerServiceRenameCustomerProcedure,
 		}
 	})
+	customerServiceSetCustomerKnownSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_customer_v1_customer_proto.Services().ByName("CustomerService").Methods().ByName("SetCustomerKnown"),
+			Procedure:  CustomerServiceSetCustomerKnownProcedure,
+		}
+	})
 	customerServiceRemoveCustomerSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -130,6 +140,9 @@ type CustomerServiceClient interface {
 	CreateCustomer(context.Context, *v1.CreateCustomerRequest) (*v1.CreateCustomerResponse, error)
 	// RenameCustomer changes a customer's name.
 	RenameCustomer(context.Context, *v1.RenameCustomerRequest) (*v1.RenameCustomerResponse, error)
+	// SetCustomerKnown says that the host knows a customer, or that they are new for 30 days from
+	// now on: then they send less mail, and Innkeeper looks closer (ADR-0052).
+	SetCustomerKnown(context.Context, *v1.SetCustomerKnownRequest) (*v1.SetCustomerKnownResponse, error)
 	// RemoveCustomer removes a customer that has no projects. Its people lose
 	// their role in it; their accounts stay. FailedPrecondition if it has any.
 	RemoveCustomer(context.Context, *v1.RemoveCustomerRequest) (*v1.RemoveCustomerResponse, error)
@@ -159,6 +172,9 @@ type CustomerServiceHandler interface {
 	CreateCustomer(context.Context, *v1.CreateCustomerRequest) (*v1.CreateCustomerResponse, error)
 	// RenameCustomer changes a customer's name.
 	RenameCustomer(context.Context, *v1.RenameCustomerRequest) (*v1.RenameCustomerResponse, error)
+	// SetCustomerKnown says that the host knows a customer, or that they are new for 30 days from
+	// now on: then they send less mail, and Innkeeper looks closer (ADR-0052).
+	SetCustomerKnown(context.Context, *v1.SetCustomerKnownRequest) (*v1.SetCustomerKnownResponse, error)
 	// RemoveCustomer removes a customer that has no projects. Its people lose
 	// their role in it; their accounts stay. FailedPrecondition if it has any.
 	RemoveCustomer(context.Context, *v1.RemoveCustomerRequest) (*v1.RemoveCustomerResponse, error)
@@ -182,6 +198,7 @@ func RegisterCustomerServiceHandler(server *connect.Server, svc CustomerServiceH
 		connect.Method{Spec: customerServiceListCustomersSpec(), Handler: adapter.listCustomers},
 		connect.Method{Spec: customerServiceCreateCustomerSpec(), Handler: adapter.createCustomer},
 		connect.Method{Spec: customerServiceRenameCustomerSpec(), Handler: adapter.renameCustomer},
+		connect.Method{Spec: customerServiceSetCustomerKnownSpec(), Handler: adapter.setCustomerKnown},
 		connect.Method{Spec: customerServiceRemoveCustomerSpec(), Handler: adapter.removeCustomer},
 		connect.Method{Spec: customerServiceBeginLookSpec(), Handler: adapter.beginLook},
 		connect.Method{Spec: customerServiceEndLookSpec(), Handler: adapter.endLook},
@@ -202,6 +219,10 @@ func (UnimplementedCustomerServiceHandler) CreateCustomer(context.Context, *v1.C
 
 func (UnimplementedCustomerServiceHandler) RenameCustomer(context.Context, *v1.RenameCustomerRequest) (*v1.RenameCustomerResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.customer.v1.CustomerService.RenameCustomer is not implemented")
+}
+
+func (UnimplementedCustomerServiceHandler) SetCustomerKnown(context.Context, *v1.SetCustomerKnownRequest) (*v1.SetCustomerKnownResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.customer.v1.CustomerService.SetCustomerKnown is not implemented")
 }
 
 func (UnimplementedCustomerServiceHandler) RemoveCustomer(context.Context, *v1.RemoveCustomerRequest) (*v1.RemoveCustomerResponse, error) {
@@ -243,6 +264,14 @@ func (c *customerServiceClient) CreateCustomer(ctx context.Context, req *v1.Crea
 func (c *customerServiceClient) RenameCustomer(ctx context.Context, req *v1.RenameCustomerRequest) (*v1.RenameCustomerResponse, error) {
 	var res v1.RenameCustomerResponse
 	if err := c.client.CallUnary(ctx, customerServiceRenameCustomerSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *customerServiceClient) SetCustomerKnown(ctx context.Context, req *v1.SetCustomerKnownRequest) (*v1.SetCustomerKnownResponse, error) {
+	var res v1.SetCustomerKnownResponse
+	if err := c.client.CallUnary(ctx, customerServiceSetCustomerKnownSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -312,6 +341,18 @@ func (h customerServiceHandler) renameCustomer(ctx context.Context, _ connect.Sp
 		return err
 	}
 	res, err := h.svc.RenameCustomer(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h customerServiceHandler) setCustomerKnown(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SetCustomerKnownRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SetCustomerKnown(ctx, &req)
 	if err != nil {
 		return err
 	}

@@ -88,6 +88,8 @@ enum FoundFileSign {
   FOUND_FILE_SIGN_CODE_IN_PICTURE = 5;
   // It has the web server run pictures or other files as programs.
   FOUND_FILE_SIGN_RUNS_PICTURES = 6;
+  // A page asks for a password or a card under the name of a bank or a well-known firm.
+  FOUND_FILE_SIGN_FALSE_PAGE = 7;
 }
 
 // FoundFile is a file that somebody should look at.

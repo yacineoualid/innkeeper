@@ -184,8 +184,16 @@ export const shareKinds: LimitInfo[] = limitKinds.filter((k) =>
 export const limitInfo = (kind: LimitKind) => limitKinds.find((k) => k.kind === kind);
 
 /** What a plan and the project's own limits say, without the extras on top (ADR-0045). */
-export const withoutExtras = <T extends { most?: bigint; extra: bigint }>(limits: T[]): T[] =>
-  limits.map((l) => (l.most === undefined ? l : { ...l, most: l.most - l.extra, extra: 0n }));
+export const withoutExtras = <
+  T extends { most?: bigint; extra: bigint; less: boolean; later?: bigint },
+>(
+  limits: T[],
+): T[] =>
+  limits.map((l) => {
+    const most = l.less ? l.later : l.most;
+    const own = most === undefined ? undefined : most - l.extra;
+    return { ...l, most: own, extra: 0n, less: false, later: undefined };
+  });
 
 /** A kind's name without its unit, such as "Memory". */
 export const limitName = (info: LimitInfo) => info.label.replace(/ \([^)]*\)$/, "");

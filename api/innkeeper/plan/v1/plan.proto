@@ -191,8 +191,12 @@ message ProjectLimit {
   // It is the project's own, and not the plan's.
   bool own = 4;
   // How much of it is there by extras that the customer has besides (ADR-0045). It is
-  // in most.
+  // in most, or in later.
   uint64 extra = 5;
+  // Most is less than it will be, as the project's customer is new (ADR-0052).
+  bool less = 6;
+  // What most will be then; unset is no limit. Only with less.
+  optional uint64 later = 7;
 }
 
 // ProjectLimits is what a project may have and use.
@@ -207,6 +211,9 @@ message ProjectLimits {
   LimitsReached reached = 5;
   // What was sent since the month began.
   SentTraffic month = 6;
+  // Until when its customer is new (ADR-0052): the limits have what that takes away. Unset for
+  // one whom the host knows.
+  google.protobuf.Timestamp new_until = 7;
 }
 
 // LimitsReached is what came of a project's limits in some time.

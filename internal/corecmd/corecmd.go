@@ -526,7 +526,7 @@ func newServices(ctx context.Context, o options, st *store.Store, keyring *secre
 	backInSvc := identity.NewBackIn(st, o.publicURL, identity.Mail{Events: runner, Emails: noticeSvc.Emails, Send: noticeSvc.SendTo}, nil, log)
 	customerSvc := customers.New(st, customers.Config{
 		Events: runner, Access: accessSvc, InvitationURL: identity.InvitationURL(o.publicURL),
-		Emails: noticeSvc.Emails, Send: noticeSvc.SendTo, SendBackIn: backInSvc.Ask, RemoveKeys: hostingSvc.RemoveKeys,
+		Emails: noticeSvc.Emails, Send: noticeSvc.SendTo, SendBackIn: backInSvc.Ask, RemoveKeys: hostingSvc.RemoveKeys, ProjectChanged: hostingSvc.ProjectChanged,
 	}, log)
 	setupSvc := setup.New(st, keyring, setup.Config{PublicURL: o.publicURL, Events: runner, TryBackups: backupSvc.TryPlace, SendTestEmail: noticeSvc.SendTest, TryWatchdog: monitor.CallWatchdog}, log)
 	var billingSvc *billing.Service
@@ -721,6 +721,7 @@ func serve(ctx context.Context, o options, log *slog.Logger) int {
 	defer stopServing()
 	var background sync.WaitGroup
 	background.Go(func() { backupSvc.Run(serveCtx) })
+	background.Go(func() { all.customers.Run(serveCtx) })
 	background.Go(func() { all.billing.Run(serveCtx) })
 	background.Go(func() { all.billing.RunCancellations(serveCtx) })
 	background.Go(func() { all.billing.Watch(serveCtx) })

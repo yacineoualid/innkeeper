@@ -39,7 +39,7 @@ const (
 )
 
 // kinds are what people choose to hear about; all else is about servers.
-var kinds = map[string]notices.Kind{kindSite: notices.Sites, kindCertificate: notices.Sites, kindProject: notices.Space, kindLimit: notices.Limits, kindDNSSEC: notices.Sites, kindMail: notices.Mail, kindFiles: notices.Sites}
+var kinds = map[string]notices.Kind{kindSite: notices.Sites, kindCertificate: notices.Sites, kindProject: notices.Space, kindLimit: notices.Limits, kindDNSSEC: notices.Sites, kindMail: notices.Mail, kindFiles: notices.Sites, kindBusy: notices.Limits}
 
 func kindOf(a db.AlertsToTellRow) notices.Kind {
 	if k, ok := kinds[a.Kind]; ok {
@@ -139,7 +139,7 @@ func (s *Service) tellThem(ctx context.Context, customer *uuid.UUID) error {
 			return nil
 		}
 		people, err := s.cfg.Post.People(ctx, q, customer)
-		if err != nil || len(people) == 0 && !slices.ContainsFunc(all.begun, isMail) {
+		if err != nil || len(people) == 0 && !slices.ContainsFunc(all.begun, forStaff) {
 			return err // without a relay, it is told once there is one
 		}
 		told := map[uuid.UUID]bool{}
@@ -182,33 +182,34 @@ func (s *Service) tellThem(ctx context.Context, customer *uuid.UUID) error {
 	})
 }
 
-func isMail(a db.AlertsToTellRow) bool { return a.Kind == kindMail }
+func forStaff(a db.AlertsToTellRow) bool { return a.Staff == staffToo }
 
-// tellStaff writes to the staff about senders of a customer's that were stopped: the
-// server's good name is theirs (ADR-0038, decision 11).
+// tellStaff writes to the staff about what a customer's project does to others: the server's
+// good name is theirs (ADR-0038, decision 11; ADR-0052, decision 12).
 func (s *Service) tellStaff(ctx context.Context, tx pgx.Tx, q *db.Queries, begun []db.AlertsToTellRow, told map[uuid.UUID]bool) error {
-	mail := news{}
+	all := news{}
 	for _, a := range begun {
-		if isMail(a) {
-			mail.begun = append(mail.begun, a)
+		if forStaff(a) {
+			all.begun = append(all.begun, a)
 		}
 	}
-	if len(mail.begun) == 0 {
+	if len(all.begun) == 0 {
 		return nil
 	}
 	staff, err := s.cfg.Post.People(ctx, q, nil)
 	if err != nil {
 		return err
 	}
-	subject, text := s.write(mail, false)
 	for _, p := range staff {
-		if !p.Wants(notices.Mail) {
+		theirs, about := all.of(p)
+		if len(theirs.begun) == 0 {
 			continue
 		}
-		if err := s.cfg.Post.Write(ctx, tx, p, notices.Notice{Subject: subject, Text: text, Kinds: []notices.Kind{notices.Mail}}); err != nil {
+		subject, text := s.write(theirs, false)
+		if err := s.cfg.Post.Write(ctx, tx, p, notices.Notice{Subject: subject, Text: text, Kinds: about}); err != nil {
 			return err
 		}
-		for _, a := range mail.begun {
+		for _, a := range theirs.begun {
 			told[a.ID] = true
 		}
 	}
@@ -276,6 +277,10 @@ func (s *Service) write(n news, customer bool) (subject, text string) {
 		b.WriteString("What helps with files that look harmful: the project's page Security has them, with a button that sets each aside. A file that is gone closes " +
 			"no hole, though. Update WordPress and all plugins, change the passwords, and look for administrators that nobody knows.\n\n")
 	}
+	if slices.ContainsFunc(slices.Concat(n.begun, n.still), func(a db.AlertsToTellRow) bool { return a.Kind == kindBusy }) {
+		b.WriteString("What to look for when a new customer's project is so busy: open its page, and see what runs, and what is in its files. A site with many visitors " +
+			"has them in its numbers. If somebody digs for coins, suspend the project. The customer does not hear of this alert.\n\n")
+	}
 	if slices.ContainsFunc(slices.Concat(n.begun, n.still), func(a db.AlertsToTellRow) bool { return a.Kind == kindMailList }) {
 		b.WriteString("What helps when an address is on a list: first find out what sent the spam, or it is back on it soon. Then have the address taken off:")
 		for _, l := range post.SenderLists {
@@ -304,7 +309,7 @@ func short(list []db.AlertsToTellRow) string {
 		name = "the disk " + a.Subject + " of " + a.Server
 	case kindService, kindServer:
 		name = a.Server
-	case kindProject, kindLimit, kindFiles:
+	case kindProject, kindLimit, kindFiles, kindBusy:
 		name = "the project " + a.Subject
 	case kindMailList:
 		name = "the address " + a.Subject + " of " + a.Server

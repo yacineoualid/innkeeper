@@ -9,6 +9,8 @@ const signs: Record<FoundFileSign, string> = {
   [FoundFileSign.HIDES_NAMES]: "it hides which functions it calls",
   [FoundFileSign.KNOWN_SHELL]: "it has the name of a well-known back door in it",
   [FoundFileSign.CODE_IN_PICTURE]: "it calls itself a picture, and has a program in it",
+  [FoundFileSign.FALSE_PAGE]:
+    "it asks for a password or a card under the name of a bank or a well-known firm",
   [FoundFileSign.RUNS_PICTURES]: "it has the web server run pictures or other files as programs",
 };
 

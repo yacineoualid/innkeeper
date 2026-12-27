@@ -27,6 +27,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/hosting/zone"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
 	"github.com/yacineoualid/innkeeper/internal/nodes"
+	"github.com/yacineoualid/innkeeper/internal/plans"
 	"github.com/yacineoualid/innkeeper/internal/setup"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
@@ -410,7 +411,13 @@ func (s *Service) mailServerSpec(ctx context.Context, q *db.Queries, node uuid.U
 		if err != nil {
 			return nil, err
 		}
-		spec.Projects = append(spec.Projects, &agentv1.MailProject{Account: p.Name, Uid: uint32(p.Uid), RecipientsAnHour: most}) //nolint:gosec // in the range of projects
+		m := &agentv1.MailProject{Account: p.Name, Uid: uint32(p.Uid), RecipientsAnHour: most} //nolint:gosec // in the range of projects
+		if isNew, err := plans.Newcomer(ctx, q, p.ID); err != nil {
+			return nil, err
+		} else if isNew {
+			m.TogetherAnHour = most
+		}
+		spec.Projects = append(spec.Projects, m)
 	}
 	if spec.LetGo, err = s.letGo(ctx, q, node); err != nil {
 		return nil, err

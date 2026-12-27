@@ -42,8 +42,9 @@ type harness struct {
 	// sent are the emails, as "to|subject|text"; fail is what comes of them.
 	sent []string
 	fail error
-	// removed are the keys that went.
+	// removed are the keys that went, and changed the projects whose servers were told.
 	removed []uuid.UUID
+	changed []uuid.UUID
 	host    uuid.UUID
 	node    uuid.UUID
 	staff   context.Context
@@ -77,6 +78,10 @@ func newHarness(t *testing.T) *harness {
 					return err
 				}
 			}
+			return nil
+		},
+		ProjectChanged: func(_ context.Context, _ pgx.Tx, project uuid.UUID) error {
+			h.changed = append(h.changed, project)
 			return nil
 		},
 	}, slog.New(slog.DiscardHandler))

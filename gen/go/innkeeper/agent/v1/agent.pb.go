@@ -173,6 +173,8 @@ const (
 	FileSign_FILE_SIGN_CODE_IN_PICTURE FileSign = 5
 	// It has the web server run pictures or other files as programs.
 	FileSign_FILE_SIGN_RUNS_PICTURES FileSign = 6
+	// A page asks for a password or a card under the name of a bank or a well-known firm.
+	FileSign_FILE_SIGN_FALSE_PAGE FileSign = 7
 )
 
 // Enum value maps for FileSign.
@@ -185,6 +187,7 @@ var (
 		4: "FILE_SIGN_KNOWN_SHELL",
 		5: "FILE_SIGN_CODE_IN_PICTURE",
 		6: "FILE_SIGN_RUNS_PICTURES",
+		7: "FILE_SIGN_FALSE_PAGE",
 	}
 	FileSign_value = map[string]int32{
 		"FILE_SIGN_UNSPECIFIED":     0,
@@ -194,6 +197,7 @@ var (
 		"FILE_SIGN_KNOWN_SHELL":     4,
 		"FILE_SIGN_CODE_IN_PICTURE": 5,
 		"FILE_SIGN_RUNS_PICTURES":   6,
+		"FILE_SIGN_FALSE_PAGE":      7,
 	}
 )
 
@@ -10690,8 +10694,11 @@ type MailProject struct {
 	// To how many recipients an hour its programs can write, and as many each of its
 	// mailboxes; 0 is no limit.
 	RecipientsAnHour uint32 `protobuf:"varint,3,opt,name=recipients_an_hour,json=recipientsAnHour,proto3" json:"recipients_an_hour,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// To how many all of them together can; 0 is no limit. For projects of new customers
+	// (ADR-0052).
+	TogetherAnHour uint32 `protobuf:"varint,4,opt,name=together_an_hour,json=togetherAnHour,proto3" json:"together_an_hour,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *MailProject) Reset() {
@@ -10741,6 +10748,13 @@ func (x *MailProject) GetUid() uint32 {
 func (x *MailProject) GetRecipientsAnHour() uint32 {
 	if x != nil {
 		return x.RecipientsAnHour
+	}
+	return 0
+}
+
+func (x *MailProject) GetTogetherAnHour() uint32 {
+	if x != nil {
+		return x.TogetherAnHour
 	}
 	return 0
 }
@@ -11307,7 +11321,10 @@ type AccountSpec struct {
 	// Somebody on the staff stopped it (ADR-0044). Its sites say so, nothing of it
 	// runs, and nobody can sign in as it or to its mailboxes. Its data is there:
 	// it can be looked into and backed up, and its mail comes in.
-	Suspended     bool `protobuf:"varint,6,opt,name=suspended,proto3" json:"suspended,omitempty"`
+	Suspended bool `protobuf:"varint,6,opt,name=suspended,proto3" json:"suspended,omitempty"`
+	// Its customer is new (ADR-0052): its files are looked through every hour, and not every
+	// night.
+	Closely       bool `protobuf:"varint,7,opt,name=closely,proto3" json:"closely,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -11380,6 +11397,13 @@ func (x *AccountSpec) GetHeld() bool {
 func (x *AccountSpec) GetSuspended() bool {
 	if x != nil {
 		return x.Suspended
+	}
+	return false
+}
+
+func (x *AccountSpec) GetClosely() bool {
+	if x != nil {
+		return x.Closely
 	}
 	return false
 }
@@ -20242,11 +20266,12 @@ const file_innkeeper_agent_v1_agent_proto_rawDesc = "" +
 	"\x04host\x18\x01 \x01(\tR\x04host\x12\x12\n" +
 	"\x04port\x18\x02 \x01(\rR\x04port\x12\x12\n" +
 	"\x04user\x18\x03 \x01(\tR\x04user\x12;\n" +
-	"\bpassword\x18\x04 \x01(\v2\x1f.innkeeper.agent.v1.SealedValueR\bpassword\"g\n" +
+	"\bpassword\x18\x04 \x01(\v2\x1f.innkeeper.agent.v1.SealedValueR\bpassword\"\x91\x01\n" +
 	"\vMailProject\x12\x18\n" +
 	"\aaccount\x18\x01 \x01(\tR\aaccount\x12\x10\n" +
 	"\x03uid\x18\x02 \x01(\rR\x03uid\x12,\n" +
-	"\x12recipients_an_hour\x18\x03 \x01(\rR\x10recipientsAnHour\"\xd1\x02\n" +
+	"\x12recipients_an_hour\x18\x03 \x01(\rR\x10recipientsAnHour\x12(\n" +
+	"\x10together_an_hour\x18\x04 \x01(\rR\x0etogetherAnHour\"\xd1\x02\n" +
 	"\x0eMailDomainSpec\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x18\n" +
 	"\aaccount\x18\x02 \x01(\tR\aaccount\x12\x10\n" +
@@ -20286,14 +20311,15 @@ const file_innkeeper_agent_v1_agent_proto_rawDesc = "" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
 	"\x04type\x18\x02 \x01(\tR\x04type\x12\x10\n" +
 	"\x03ttl\x18\x03 \x01(\rR\x03ttl\x12\x1a\n" +
-	"\bcontents\x18\x04 \x03(\tR\bcontents\"\xd7\x01\n" +
+	"\bcontents\x18\x04 \x03(\tR\bcontents\"\xf1\x01\n" +
 	"\vAccountSpec\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x10\n" +
 	"\x03uid\x18\x02 \x01(\rR\x03uid\x129\n" +
 	"\x06limits\x18\x03 \x01(\v2!.innkeeper.agent.v1.AccountLimitsR\x06limits\x125\n" +
 	"\bssh_keys\x18\x04 \x03(\v2\x1a.innkeeper.agent.v1.SshKeyR\asshKeys\x12\x12\n" +
 	"\x04held\x18\x05 \x01(\bR\x04held\x12\x1c\n" +
-	"\tsuspended\x18\x06 \x01(\bR\tsuspended\"O\n" +
+	"\tsuspended\x18\x06 \x01(\bR\tsuspended\x12\x18\n" +
+	"\aclosely\x18\a \x01(\bR\aclosely\"O\n" +
 	"\x06SshKey\x12\x12\n" +
 	"\x04type\x18\x01 \x01(\tR\x04type\x12\x1d\n" +
 	"\n" +
@@ -20876,7 +20902,7 @@ const file_innkeeper_agent_v1_agent_proto_rawDesc = "" +
 	"\x17FILE_FINDING_KIND_ADDED\x10\x02\x12\"\n" +
 	"\x1eFILE_FINDING_KIND_OUT_OF_PLACE\x10\x03\x12\x1d\n" +
 	"\x19FILE_FINDING_KIND_HARMFUL\x10\x04\x12\x1b\n" +
-	"\x17FILE_FINDING_KIND_VIRUS\x10\x05*\xce\x01\n" +
+	"\x17FILE_FINDING_KIND_VIRUS\x10\x05*\xe8\x01\n" +
 	"\bFileSign\x12\x19\n" +
 	"\x15FILE_SIGN_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16FILE_SIGN_RUNS_REQUEST\x10\x01\x12\x19\n" +
@@ -20884,7 +20910,8 @@ const file_innkeeper_agent_v1_agent_proto_rawDesc = "" +
 	"\x15FILE_SIGN_HIDES_NAMES\x10\x03\x12\x19\n" +
 	"\x15FILE_SIGN_KNOWN_SHELL\x10\x04\x12\x1d\n" +
 	"\x19FILE_SIGN_CODE_IN_PICTURE\x10\x05\x12\x1b\n" +
-	"\x17FILE_SIGN_RUNS_PICTURES\x10\x06*\x82\x01\n" +
+	"\x17FILE_SIGN_RUNS_PICTURES\x10\x06\x12\x18\n" +
+	"\x14FILE_SIGN_FALSE_PAGE\x10\a*\x82\x01\n" +
 	"\rPublishedKind\x12\x1e\n" +
 	"\x1aPUBLISHED_KIND_UNSPECIFIED\x10\x00\x12\x1c\n" +
 	"\x18PUBLISHED_KIND_WORDPRESS\x10\x01\x12\x19\n" +

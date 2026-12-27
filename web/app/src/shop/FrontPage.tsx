@@ -5,7 +5,7 @@ import { buttonClasses } from "@innkeeper/ui";
 import { useEffect } from "react";
 import { moneyText } from "../lib/money.ts";
 import { at } from "./parts.tsx";
-import { type Language, perPeriod, shopWords, whatIsIn } from "./words.ts";
+import { type Language, lessMailAtFirst, perPeriod, shopWords, whatIsIn } from "./words.ts";
 
 /** What is on sale, with all that it costs (ADR-0051, decision 2). */
 export function FrontPage({
@@ -46,6 +46,7 @@ function Item({ goods: g, language }: { goods: Goods; language: Language }) {
           ))}
         </ul>
       )}
+      {lessMailAtFirst(g.limits) && <p className="text-xs text-fg-muted">{w.mailAtFirst}</p>}
       <ul className="mt-auto flex flex-col gap-2">
         {g.offers.map((o) => (
           <li key={o.priceId}>

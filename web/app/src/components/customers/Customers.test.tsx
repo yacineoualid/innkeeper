@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { create } from "@bufbuild/protobuf";
+import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError, createRouterTransport } from "@connectrpc/connect";
 import {
   AccountState,
@@ -23,14 +24,22 @@ import { LookBar } from "./LookBar.tsx";
 
 const limits = { cpuPercent: 100, memoryBytes: 1n << 30n, processes: 100 };
 
-function server(calls: unknown[], projects = 1) {
+function server(calls: unknown[], projects = 1, isNew = false) {
   let removed = "";
+  let newUntil = isNew ? timestampFromDate(new Date("2027-01-25T10:00:00Z")) : undefined;
   return createRouterTransport(({ service }) => {
     service(CustomerService, {
       listCustomers: () =>
         create(ListCustomersResponseSchema, {
           customers: [
-            { id: "c1", name: "Annas Bakery", projects, people: 2, owners: ["Anna", "Mia"] },
+            {
+              id: "c1",
+              name: "Annas Bakery",
+              projects,
+              people: 2,
+              owners: ["Anna", "Mia"],
+              newUntil,
+            },
             { id: "c2", name: "Berts Bikes", projects: 2, people: 0 },
           ].filter((c) => c.id !== removed),
         }),
@@ -42,6 +51,11 @@ function server(calls: unknown[], projects = 1) {
       },
       renameCustomer: (req) => {
         calls.push({ rename: req.id, name: req.name });
+        return {};
+      },
+      setCustomerKnown: (req) => {
+        calls.push({ known: req.known, id: req.id });
+        newUntil = req.known ? undefined : timestampFromDate(new Date("2027-02-10T10:00:00Z"));
         return {};
       },
       beginLook: (req) => {
@@ -80,12 +94,12 @@ function server(calls: unknown[], projects = 1) {
   });
 }
 
-function page(calls: unknown[], projects?: number) {
+function page(calls: unknown[], projects?: number, isNew?: boolean, canManage = true) {
   renderWithApi(
     <StepUpProvider>
-      <CustomerPage id="c1" canManage canManagePeople canManageProjects myId="me" />
+      <CustomerPage id="c1" canManage={canManage} canManagePeople canManageProjects myId="me" />
     </StepUpProvider>,
-    server(calls, projects),
+    server(calls, projects, isNew),
   );
 }
 
@@ -116,6 +130,29 @@ describe("CustomerList", () => {
 });
 
 describe("CustomerPage", () => {
+  it("says who is new and until when, and lets the staff say that they know them", async () => {
+    const calls: unknown[] = [];
+    page(calls, 1, true);
+    expect(await screen.findByText(/^Until January 25, 2027, or until you say/)).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Treat as new" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "30 days from today" }));
+    expect(await screen.findByText(/^Until February 10, 2027, or until you say/)).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "We know them" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Treat as new" }));
+    expect(await screen.findByText(/^Until February 10, 2027/)).toBeVisible();
+    expect(calls).toEqual([
+      { known: false, id: "c1" },
+      { known: true, id: "c1" },
+      { known: false, id: "c1" },
+    ]);
+  });
+
+  it("shows those who may change nothing who is new, without buttons", async () => {
+    page([], 1, true, false);
+    expect(await screen.findByText(/^Until January 25, 2027/)).toBeVisible();
+    expect(screen.queryByRole("button", { name: /We know|30 days/ })).toBeNull();
+  });
+
   it("shows the customer's own projects, makes one and moves some", async () => {
     const calls: unknown[] = [];
     page(calls);

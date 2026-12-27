@@ -20,3 +20,15 @@ func TestInDomain(t *testing.T) {
 		}
 	}
 }
+
+func TestInText(t *testing.T) {
+	for text, want := range map[string]string{
+		"Log in to your PayPal account": "PayPal", "Pay Pal – Anmelden": "PayPal", "PаyPal": "PayPal", // with a Cyrillic а
+		"Sparkasse: Online-Banking": "Sparkasse", "Deutsche Bank | Login": "Deutsche Bank", "DHL Paketverfolgung": "DHL", "Ihr DKB-Banking": "DKB", "Sign in with your Apple ID": "APPLE ID", "Microsoft 365": "Microsoft",
+		"Tulips and roses": "", "Log In ‹ Tulips — WordPress": "", "Anna's bakery: sign in": "", "The chase": "", "Apple pie": "", "First aid": "", "Building with bricks": "", "Schadhlos": "", "": "",
+	} {
+		if got := InText(text); got != want {
+			t.Errorf("InText(%q) = %q, want %q", text, got, want)
+		}
+	}
+}
