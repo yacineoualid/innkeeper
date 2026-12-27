@@ -52,6 +52,9 @@ enum ProductKind {
   PRODUCT_KIND_EXTRA = 2;
   // Nothing on a server: it is only on the bill, such as an hour of work.
   PRODUCT_KIND_OTHER = 3;
+  // A domain with an ending, for a year at a time. innkeeper.domain.v1.TldService makes and
+  // changes these, and nothing here does. A price that is paid once is for getting one back.
+  PRODUCT_KIND_DOMAIN = 4;
 }
 
 // Shelf is who can get a product.

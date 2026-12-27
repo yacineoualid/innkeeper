@@ -572,7 +572,7 @@ func newServices(ctx context.Context, o options, st *store.Store, keyring *secre
 		},
 	}, log)
 	domainSvc := domains.New(st, domains.Config{
-		Keyring: keyring, OpenproviderURL: o.openproviderURL, OpenSRSURL: o.opensrsURL, PublicURL: o.publicURL,
+		Keyring: keyring, OpenproviderURL: o.openproviderURL, OpenSRSURL: o.opensrsURL, PublicURL: o.publicURL, InCurrency: billingSvc.InCurrency,
 		Tell: func(ctx context.Context, tx pgx.Tx, q *db.Queries, subject, text string) (bool, error) {
 			return noticeSvc.Send(ctx, tx, q, nil, notices.Billing, subject, text)
 		},

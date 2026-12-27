@@ -155,7 +155,10 @@ function Give({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const offered = (products.data?.products ?? []).filter(
-    (p) => [Shelf.ON_SALE, Shelf.ON_REQUEST].includes(p.shelf) && p.prices.length > 0,
+    (p) =>
+      p.kind !== ProductKind.DOMAIN &&
+      [Shelf.ON_SALE, Shelf.ON_REQUEST].includes(p.shelf) &&
+      p.prices.length > 0,
   );
   const product = offered.find((p) => p.id === productId);
   const price = product?.prices.find((p) => p.id === priceId) ?? product?.prices[0];

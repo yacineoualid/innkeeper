@@ -37,6 +37,9 @@ const (
 	ProductKind_PRODUCT_KIND_EXTRA ProductKind = 2
 	// Nothing on a server: it is only on the bill, such as an hour of work.
 	ProductKind_PRODUCT_KIND_OTHER ProductKind = 3
+	// A domain with an ending, for a year at a time. innkeeper.domain.v1.TldService makes and
+	// changes these, and nothing here does. A price that is paid once is for getting one back.
+	ProductKind_PRODUCT_KIND_DOMAIN ProductKind = 4
 )
 
 // Enum value maps for ProductKind.
@@ -46,12 +49,14 @@ var (
 		1: "PRODUCT_KIND_HOSTING",
 		2: "PRODUCT_KIND_EXTRA",
 		3: "PRODUCT_KIND_OTHER",
+		4: "PRODUCT_KIND_DOMAIN",
 	}
 	ProductKind_value = map[string]int32{
 		"PRODUCT_KIND_UNSPECIFIED": 0,
 		"PRODUCT_KIND_HOSTING":     1,
 		"PRODUCT_KIND_EXTRA":       2,
 		"PRODUCT_KIND_OTHER":       3,
+		"PRODUCT_KIND_DOMAIN":      4,
 	}
 )
 
@@ -1348,12 +1353,13 @@ const file_innkeeper_sales_v1_products_proto_rawDesc = "" +
 	"\x06prices\x18\x01 \x03(\v2\x19.innkeeper.sales.v1.PriceR\x06prices\",\n" +
 	"\x14RemoveProductRequest\x12\x14\n" +
 	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\fR\x02id\"\x17\n" +
-	"\x15RemoveProductResponse*u\n" +
+	"\x15RemoveProductResponse*\x8e\x01\n" +
 	"\vProductKind\x12\x1c\n" +
 	"\x18PRODUCT_KIND_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14PRODUCT_KIND_HOSTING\x10\x01\x12\x16\n" +
 	"\x12PRODUCT_KIND_EXTRA\x10\x02\x12\x16\n" +
-	"\x12PRODUCT_KIND_OTHER\x10\x03*o\n" +
+	"\x12PRODUCT_KIND_OTHER\x10\x03\x12\x17\n" +
+	"\x13PRODUCT_KIND_DOMAIN\x10\x04*o\n" +
 	"\x05Shelf\x12\x15\n" +
 	"\x11SHELF_UNSPECIFIED\x10\x00\x12\x13\n" +
 	"\x0fSHELF_PREPARING\x10\x01\x12\x11\n" +

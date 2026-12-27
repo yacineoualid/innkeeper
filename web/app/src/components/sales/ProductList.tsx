@@ -2,22 +2,13 @@
 
 import { createClient } from "@connectrpc/connect";
 import { useQuery, useTransport } from "@connectrpc/connect-query";
-import {
-  Period,
-  type Price,
-  type Product,
-  ProductKind,
-  ProductService,
-  SellerService,
-  Shelf,
-} from "@innkeeper/api";
+import { type Product, ProductKind, ProductService, SellerService, Shelf } from "@innkeeper/api";
 import { Badge, Button, Card, EmptyState, Notice } from "@innkeeper/ui";
 import { Link } from "@tanstack/react-router";
 import { Tag } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { languageName } from "../../lib/billing.ts";
 import { errorMessage } from "../../lib/errors.ts";
-import { formatTime } from "../../lib/format.ts";
 import {
   extrasText,
   type PriceDraft,
@@ -26,7 +17,7 @@ import {
   priceText,
   shelfLabel,
 } from "../../lib/sales.ts";
-import { PriceChangeForm } from "./PriceChangeForm.tsx";
+import { EarlierPrices, Have } from "./EarlierPrices.tsx";
 import { PriceFields } from "./PriceFields.tsx";
 import { ProductForm } from "./ProductForm.tsx";
 
@@ -34,7 +25,8 @@ import { ProductForm } from "./ProductForm.tsx";
 export function ProductList({ canManage }: { canManage: boolean }) {
   const { data, error, isPending, refetch } = useQuery(ProductService.method.listProducts);
   const seller = useQuery(SellerService.method.readSeller).data?.seller;
-  const products = data?.products ?? [];
+  // Endings of domains are products, too, and have a page of their own.
+  const products = (data?.products ?? []).filter((p) => p.kind !== ProductKind.DOMAIN);
   // A new form after each product that was made.
   const [made, setMade] = useState(0);
   return (
@@ -92,12 +84,6 @@ const tones = {
   [Shelf.ON_REQUEST]: "neutral",
   [Shelf.RETIRED]: "neutral",
 } as const;
-
-/** How many have a product at a price. */
-function Have({ count }: { count: number }) {
-  if (count === 0) return null;
-  return <span className="text-fg-muted"> · {count === 1 ? "1 has it" : `${count} have it`}</span>;
-}
 
 /** What a product does, in a line. */
 function whatItIs(p: Product): string {
@@ -246,92 +232,6 @@ function PriceForm({
         </Button>
       </div>
     </form>
-  );
-}
-
-function EarlierPrices({
-  product,
-  canManage,
-  onClose,
-}: {
-  product: Product;
-  canManage: boolean;
-  onClose: () => void;
-}) {
-  const [changes, setChanges] = useState("");
-  const [started, setStarted] = useState(false);
-  const { data, error, isPending } = useQuery(ProductService.method.listPrices, {
-    productId: product.id,
-  });
-  const ended = (data?.prices ?? []).filter((p: Price) => p.endedAt);
-  // What is offered now in its place.
-  const now = (old: Price) =>
-    product.prices.find(
-      (p) => p.period === old.period && p.amount?.currency === old.amount?.currency,
-    );
-  return (
-    <div className="flex flex-col gap-3 rounded-md border border-line p-3">
-      {error && <Notice tone="danger">{errorMessage(error)}</Notice>}
-      {isPending && <p className="text-fg-muted">Loading…</p>}
-      {data && ended.length === 0 && (
-        <p className="text-sm">{product.name} has had no other prices.</p>
-      )}
-      {ended.length > 0 && (
-        <ul aria-label={`Earlier prices of ${product.name}`} className="text-sm">
-          {ended.map((p) => (
-            <li key={p.id}>
-              {priceText(p)}
-              <span className="text-fg-muted">
-                {" "}
-                · from {formatTime(p.createdAt)} to {formatTime(p.endedAt)}
-              </span>
-              <Have count={p.subscriptions} />
-              {canManage && p.subscriptions > 0 && p.period !== Period.ONCE && now(p) && (
-                <div className="py-2">
-                  {changes === p.id ? (
-                    <PriceChangeForm
-                      from={p}
-                      to={now(p) as Price}
-                      onDone={() => {
-                        setChanges("");
-                        setStarted(true);
-                      }}
-                      onCancel={() => setChanges("")}
-                    />
-                  ) : (
-                    <Button
-                      aria-label={`Change it for them… ${priceText(p)}`}
-                      onClick={() => {
-                        setChanges(p.id);
-                        setStarted(false);
-                      }}
-                    >
-                      Change it for them…
-                    </Button>
-                  )}
-                </div>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-      {started && (
-        <Notice tone="success">
-          They get an email. What becomes of it is under{" "}
-          <Link
-            to="/console/sales/{-$section}"
-            params={{ section: "renewals" }}
-            className="font-medium underline"
-          >
-            Renewals
-          </Link>
-          .
-        </Notice>
-      )}
-      <div>
-        <Button onClick={onClose}>Close</Button>
-      </div>
-    </div>
   );
 }
 

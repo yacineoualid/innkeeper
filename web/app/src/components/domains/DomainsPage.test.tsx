@@ -9,6 +9,8 @@ import {
   RegistrarKind,
   RegistrarSchema,
   RegistrarService,
+  SellerService,
+  TldService,
 } from "@innkeeper/api";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
@@ -34,6 +36,8 @@ function page(before: Fields[], canManage = true) {
   let all: Registrar[] = before.map((r) => create(RegistrarSchema, r));
   const calls = { connected: [] as ConnectRegistrarRequest[], checked: [] as string[] };
   const transport = createRouterTransport(({ service }) => {
+    service(TldService, { listTlds: () => ({ currency: "EUR" }) });
+    service(SellerService, { listCurrencies: () => ({}) });
     service(RegistrarService, {
       listRegistrars: () => ({ registrars: all }),
       connectRegistrar: (req) => {

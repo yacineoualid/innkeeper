@@ -58,7 +58,7 @@ func registrarAAD(id uuid.UUID) []byte { return []byte("registrar " + id.String(
 func (s *Service) dial(kind, username, secret string, trial bool) (registrar.Registrar, error) {
 	switch kind {
 	case kindOpenprovider:
-		return &openprovider.Client{Username: username, Password: secret, Trial: trial, URL: s.cfg.OpenproviderURL}, nil
+		return &openprovider.Client{Username: username, Password: secret, Trial: trial, URL: s.cfg.OpenproviderURL, Now: s.cfg.Now}, nil
 	case kindOpenSRS:
 		return &opensrs.Client{Username: username, Key: secret, Trial: trial, URL: s.cfg.OpenSRSURL}, nil
 	}

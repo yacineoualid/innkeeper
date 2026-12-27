@@ -427,6 +427,36 @@ type DomainClaim struct {
 	LeftAt     *time.Time
 }
 
+type DomainEnding struct {
+	ProductID        uuid.UUID
+	Name             string
+	RegistrarID      uuid.UUID
+	Place            int32
+	Cannot           string
+	CostCurrency     *string
+	CostRegister     pgtype.Int8
+	CostRenew        pgtype.Int8
+	CostMove         pgtype.Int8
+	CostRestore      pgtype.Int8
+	CostRestoreEarly pgtype.Int8
+	EarlyDays        int32
+	RestoreDays      int32
+	Asks             []string
+	Signs            bool
+	MovesByCode      bool
+	LookedAt         time.Time
+	LowToldAt        *time.Time
+}
+
+type DomainSetting struct {
+	SellerID        uuid.UUID
+	RulePercent     int32
+	RulePlus        int64
+	RuleCurrency    string
+	RuleRounding    string
+	RuleTaxIncluded bool
+}
+
 type EmailStatus struct {
 	ID             bool
 	SentAt         *time.Time

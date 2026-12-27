@@ -118,6 +118,28 @@ func atHome(ctx context.Context, q *db.Queries, country string, t money.Amount, 
 	return homeTax{currency: home, tax: exchange(t.Units(), rate, t.Currency(), home), rate: rate, on: &day}, nil
 }
 
+// InCurrency says what an amount is in another currency today, for people to compare: nothing is
+// booked with it. The error is FailedPrecondition if there is no rate.
+func (s *Service) InCurrency(ctx context.Context, a money.Amount, currency string) (money.Amount, error) {
+	if a.Currency() == currency {
+		return a, nil
+	}
+	if err := s.lookAtRates(ctx); err != nil {
+		return money.Amount{}, err
+	}
+	q, on := s.store.Queries(), s.now()
+	theirs, _, err := perEuro(ctx, q, a.Currency(), on)
+	if err != nil {
+		return money.Amount{}, err
+	}
+	ours, _, err := perEuro(ctx, q, currency, on)
+	if err != nil {
+		return money.Amount{}, err
+	}
+	rate := round(new(big.Rat).SetFrac(new(big.Int).Mul(big.NewInt(ours), big.NewInt(1_000_000)), big.NewInt(theirs)))
+	return money.New(exchange(a.Units(), rate, a.Currency(), currency), currency)
+}
+
 // exchange is an amount of one currency in another one, at a rate in millionths.
 func exchange(units, rate int64, from, to string) int64 {
 	up := new(big.Int).Mul(new(big.Int).Mul(big.NewInt(units), big.NewInt(rate)), tenTo(to))
