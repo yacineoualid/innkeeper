@@ -27,11 +27,12 @@ const (
 	eventPaid     = "shop.transfer_came"
 	eventLapsed   = "shop.lapsed"
 	eventBounced  = "shop.debit_bounced"
+	eventReady    = "shop.site_ready"
 )
 
 // Subscribers returns the job that writes to those who ordered.
 func (s *Service) Subscribers() []jobs.Subscriber {
-	return []jobs.Subscriber{{Name: "orders", Types: []string{eventAccepted, eventPaid, eventLapsed, eventBounced}, Handle: s.letter}}
+	return []jobs.Subscriber{{Name: "orders", Types: []string{eventAccepted, eventPaid, eventLapsed, eventBounced, eventReady}, Handle: s.letter}}
 }
 
 // letter writes to whoever ordered about what happened.
@@ -72,6 +73,11 @@ func (s *Service) letter(ctx context.Context, e jobs.Event) error {
 		}
 	case eventPaid:
 		m.Subject, m.Text = fmt.Sprintf(w.paidSubject, o.Number), paragraphs(w.paid, fmt.Sprintf(w.look, s.pageOf(o)))
+	case eventReady:
+		m.Subject = w.readySubject
+		if m.Text, err = s.readyText(ctx, q, o, w); err != nil || m.Text == "" {
+			return err
+		}
 	case eventLapsed:
 		m.Subject, m.Text = fmt.Sprintf(w.lapsedSubject, o.Number), paragraphs(fmt.Sprintf(w.lapsed, o.Number, paper.Day(o.Language, o.CreatedAt)))
 	case eventBounced:

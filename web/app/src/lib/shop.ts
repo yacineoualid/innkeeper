@@ -111,6 +111,12 @@ const about: Record<number, About> = {
     to: { page: "/console/settings" },
     fix: "Settings",
   },
+  [NeedKind.PREPARED]: {
+    label: "A server that is ready",
+    why: "PHP, MariaDB and WordPress’s tool are there before the first order comes.",
+    to: { page: "/console/servers" },
+    fix: "Servers",
+  },
   [NeedKind.BACKUPS]: {
     label: "A place for backups",
     why: "Customers expect that somebody has a copy of their site.",

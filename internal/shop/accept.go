@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -150,6 +151,7 @@ func (s *Service) accept(ctx context.Context, id uuid.UUID, payment *pay.Payment
 	if err != nil || attempt == uuid.Nil {
 		return err
 	}
+	s.wake()
 	// If this is not reached, or fails, the books look at the payment themselves.
 	return s.cfg.Billing.Settle(ctx, attempt, *payment)
 }
@@ -262,6 +264,9 @@ func (s *Service) Ordered(ctx context.Context, payment pay.Payment) (bool, error
 
 // Run looks after the orders until ctx ends.
 func (s *Service) Run(ctx context.Context) {
+	var wg sync.WaitGroup
+	defer wg.Wait()
+	wg.Go(func() { s.makeSites(ctx) })
 	for {
 		select {
 		case <-ctx.Done():
@@ -312,6 +317,7 @@ func (s *Service) Tend(ctx context.Context) error {
 			failed = append(failed, err)
 		}
 	}
+	failed = append(failed, s.getReady(ctx, q))
 	old, err := q.OrdersToForget(ctx, now.Add(-forgetAfter))
 	if err != nil {
 		return err
@@ -347,6 +353,7 @@ func (s *Service) look(ctx context.Context, id uuid.UUID) error {
 
 // arrived is about an order whose transfer came.
 func (s *Service) arrived(ctx context.Context, id uuid.UUID) error {
+	defer s.wake()
 	return s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
 		o, err := q.LockOrder(ctx, id)
 		if err != nil || o.State != orderWaiting {

@@ -81,6 +81,18 @@ message Goods {
   // What the project may have, for hosting.
   repeated innkeeper.plan.v1.Limit limits = 5;
   repeated Offer offers = 6;
+  // Its order makes a site, and that can begin with WordPress.
+  bool site = 7;
+  bool word_press = 8;
+}
+
+// SiteBegins is how a new site begins.
+enum SiteBegins {
+  // Nothing is made.
+  SITE_BEGINS_UNSPECIFIED = 0;
+  SITE_BEGINS_WORD_PRESS = 1;
+  // With a page that says that it is there.
+  SITE_BEGINS_EMPTY = 2;
 }
 
 // Offer is what something costs for a period.
@@ -189,6 +201,10 @@ message PlaceOrderRequest {
   string keep_text = 6;
   // The order that this one takes the place of, if they changed something. Empty for none.
   string token = 7;
+  // How the site begins, for goods with one.
+  SiteBegins begins = 8;
+  // The domain that they have, such as example.com. Empty for none.
+  string domain = 9;
 }
 
 message PlaceOrderResponse {
@@ -253,4 +269,42 @@ message PlacedOrder {
   string invoice_number = 12;
   google.protobuf.Timestamp pay_by = 13;
   innkeeper.billing.v1.PayCode code = 14;
+  // What is made for them. Unset if nothing is.
+  OrderedSite site = 15;
+}
+
+// SiteStep is how far a site is.
+enum SiteStep {
+  SITE_STEP_UNSPECIFIED = 0;
+  // It begins once the transfer is here.
+  SITE_STEP_MONEY = 1;
+  SITE_STEP_PROJECT = 2;
+  SITE_STEP_SITE = 3;
+  // WordPress is being installed.
+  SITE_STEP_APP = 4;
+  // All is there, and it answers its first visitor soon.
+  SITE_STEP_ANSWER = 5;
+  SITE_STEP_READY = 6;
+}
+
+// OrderedSite is the site that an order makes.
+message OrderedSite {
+  SiteBegins begins = 1;
+  SiteStep step = 2;
+  // Where it is, once it answers: https://quiet-otter.sites.example.com.
+  string address = 3;
+  // The domain that they entered, and what has to be in its DNS. No records if it leads here
+  // already.
+  string domain = 4;
+  repeated DomainRecord records = 5;
+  // The site did not get the domain. The staff know why.
+  bool domain_left_out = 6;
+  // It takes longer than usual. The staff know of it.
+  bool late = 7;
+}
+
+message DomainRecord {
+  string name = 1;
+  string type = 2;
+  string value = 3;
 }

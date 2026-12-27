@@ -148,6 +148,8 @@ it("lists the orders, with the customer and the bill of each", async () => {
           gross,
           voucher: "HALF",
           trial: true,
+          siteWaits: true,
+          siteProblem: "the disk is full",
         },
         {
           id: "o2",
@@ -172,7 +174,7 @@ it("lists the orders, with the customer and the bill of each", async () => {
   const list = within(await screen.findByRole("list", { name: "Orders" }));
   const [paid, open, odd] = list.getAllByRole("listitem");
   expect(paid).toHaveTextContent(
-    "Small hosting · Anna MüllerB7K2-9QXM · €15.50, with HALF, without real money · INV-0001Accepted",
+    "Small hosting · Anna MüllerB7K2-9QXM · €15.50, with HALF, without real money · INV-0001Its site is not there yet: the disk is fullAccepted",
   );
   expect(list.getByRole("link", { name: "Anna Müller" })).toHaveAttribute(
     "href",

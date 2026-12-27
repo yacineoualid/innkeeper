@@ -5,6 +5,7 @@ package hosting
 import (
 	"context"
 	"errors"
+	"net/netip"
 	"strconv"
 	"time"
 
@@ -188,96 +189,101 @@ func (h handler) make(ctx context.Context, n newProject) (*hostingv1.Account, er
 	}
 
 	ip := auth.PeerAddr(ctx)
-	now := s.cfg.Now()
-	var (
-		created db.HostingAccount
-		l       limits
-	)
-	err := s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
-		servers, err := s.webServers(ctx, q)
-		if err != nil {
-			return err
-		}
-		node, err := chooseServer(servers, n.node)
-		if err != nil {
-			return err
-		}
-		base, err := defaultsFor(ctx, q, servers, node)
-		if err != nil {
-			return err
-		}
-		if l, err = limitsFrom(n.limits, base); err != nil {
-			return err
-		}
-		own, planName := plans.Of(l.cpuPercent, l.memoryBytes, l.processes, l.diskBytes), ""
-		if n.plan != nil {
-			pl, may, err := plans.OfPlan(ctx, q, *n.plan)
-			if err != nil {
-				return err
-			}
-			l, own, planName = limitsOfPlan(may), nil, pl.Name
-		}
-		details := l.details()
-		if planName != "" {
-			details["plan"] = planName
-		}
-		if n.customer != nil {
-			org, err := q.LockCustomer(ctx, *n.customer)
-			if store.IsNotFound(err) {
-				return errNoCustomer
-			}
-			if err != nil {
-				return err
-			}
-			details["customer"] = org.Name
-		}
-		if n.may != nil {
-			if err := n.may(ctx, q, now); err != nil {
-				return err
-			}
-		}
-		created, err = q.InsertHostingAccount(ctx, db.InsertHostingAccountParams{
-			Name:       n.name,
-			CustomerID: n.customer, SubscriptionID: n.subscription,
-			NodeID:      node,
-			CpuPercent:  l.cpuPercent,
-			MemoryBytes: l.memoryBytes,
-			Processes:   l.processes,
-			DiskBytes:   l.diskBytes,
-			CreatedBy:   &p.UserID,
-			Now:         now,
-		})
-		switch {
-		case store.IsUniqueViolation(err):
-			return connect.NewError(connect.CodeAlreadyExists, "an account named "+n.name+" already exists")
-		case isSequenceExhausted(err):
-			return connect.NewError(connect.CodeResourceExhausted, "no UIDs are left in the range for accounts")
-		case err != nil:
-			return err
-		}
-		if err := plans.Save(ctx, q, created.ID, n.plan, own); err != nil {
-			return err
-		}
-		details["name"] = n.name
-		details["uid"] = strconv.Itoa(int(created.Uid))
-		details["node"] = node.String()
-		if _, err := audit.Append(ctx, q, now, audit.Event{
-			Action:      audit.ActionAccountCreated,
-			ActorUserID: &p.UserID,
-			ActorIP:     &ip,
-			TargetType:  "hosting_account",
-			TargetID:    created.ID.String(),
-			Details:     details,
-		}); err != nil {
-			return err
-		}
-		return s.events.Publish(ctx, tx, jobs.Event{Type: EventAccountChanged, Subject: created.ID.String()})
+	var created db.HostingAccount
+	err := s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) (err error) {
+		created, err = s.insertProject(ctx, tx, q, n, &p.UserID, &ip, s.cfg.Now())
+		return err
 	})
 	if err != nil {
 		return nil, s.fail(ctx, "create account", err)
 	}
 	s.log.InfoContext(ctx, "account created", "account", created.ID, "name", n.name, "uid", created.Uid, "node", created.NodeID)
 	return h.get(ctx, created.ID)
+}
+
+// insertProject makes a project whose name and limits were checked. by is who makes it, and ip
+// from where; nil if an order does.
+func (s *Service) insertProject(ctx context.Context, tx pgx.Tx, q *db.Queries, n newProject, by *uuid.UUID, ip *netip.Addr, now time.Time) (db.HostingAccount, error) {
+	var none db.HostingAccount
+	servers, err := s.webServers(ctx, q)
+	if err != nil {
+		return none, err
+	}
+	node, err := chooseServer(servers, n.node)
+	if err != nil {
+		return none, err
+	}
+	base, err := defaultsFor(ctx, q, servers, node)
+	if err != nil {
+		return none, err
+	}
+	l, err := limitsFrom(n.limits, base)
+	if err != nil {
+		return none, err
+	}
+	own, planName := plans.Of(l.cpuPercent, l.memoryBytes, l.processes, l.diskBytes), ""
+	if n.plan != nil {
+		pl, may, err := plans.OfPlan(ctx, q, *n.plan)
+		if err != nil {
+			return none, err
+		}
+		l, own, planName = limitsOfPlan(may), nil, pl.Name
+	}
+	details := l.details()
+	if planName != "" {
+		details["plan"] = planName
+	}
+	if n.customer != nil {
+		org, err := q.LockCustomer(ctx, *n.customer)
+		if store.IsNotFound(err) {
+			return none, errNoCustomer
+		}
+		if err != nil {
+			return none, err
+		}
+		details["customer"] = org.Name
+	}
+	if n.may != nil {
+		if err := n.may(ctx, q, now); err != nil {
+			return none, err
+		}
+	}
+	created, err := q.InsertHostingAccount(ctx, db.InsertHostingAccountParams{
+		Name:       n.name,
+		CustomerID: n.customer, SubscriptionID: n.subscription,
+		NodeID:      node,
+		CpuPercent:  l.cpuPercent,
+		MemoryBytes: l.memoryBytes,
+		Processes:   l.processes,
+		DiskBytes:   l.diskBytes,
+		CreatedBy:   by,
+		Now:         now,
+	})
+	switch {
+	case store.IsUniqueViolation(err):
+		return none, connect.NewError(connect.CodeAlreadyExists, "an account named "+n.name+" already exists")
+	case isSequenceExhausted(err):
+		return none, connect.NewError(connect.CodeResourceExhausted, "no UIDs are left in the range for accounts")
+	case err != nil:
+		return none, err
+	}
+	if err := plans.Save(ctx, q, created.ID, n.plan, own); err != nil {
+		return none, err
+	}
+	details["name"] = n.name
+	details["uid"] = strconv.Itoa(int(created.Uid))
+	details["node"] = node.String()
+	if _, err := audit.Append(ctx, q, now, audit.Event{
+		Action:      audit.ActionAccountCreated,
+		ActorUserID: by,
+		ActorIP:     ip,
+		TargetType:  "hosting_account",
+		TargetID:    created.ID.String(),
+		Details:     details,
+	}); err != nil {
+		return none, err
+	}
+	return created, s.events.Publish(ctx, tx, jobs.Event{Type: EventAccountChanged, Subject: created.ID.String()})
 }
 
 // chooseServer returns the wanted server if it can take accounts, or the

@@ -1,6 +1,6 @@
 # Status
 
-Last updated: 2026-12-26.
+Last updated: 2026-12-27.
 
 **Current milestone: P1 · Personal server** ([plan](02-development-plan.md) §11.3, [P1 plan](p1-plan.md)), before its first release, `v0.1.0`, an [alpha](alpha.md).
 
@@ -19,7 +19,7 @@ What `v0.1.0` waits for, in order ([ADR-0030](adr/0030-the-exit-check-and-the-fi
 
 **P2 is built, and waits.** What is left of P1, slices 12 (disk quotas) and 13 (fast sites), and all slices of [P2](p2-plan.md) are pull requests, each on top of the one before. They are merged in that order once `v0.1.0` is out.
 
-**P3 has a plan**, [commerce and support](p3-plan.md), in fourteen slices. The owner took its nine decisions as recommended on 2026-12-26. On the same day, the owner said to build all of them, with the questions of each design decided as recommended. Slices 1 to 6 are built: what is sold, taxes, bills, subscriptions that renew, cards and other ways to pay, and what happens when somebody does not pay. Slice 7, the shop, is being built. They are pull requests, each on top of the one before, like P2.
+**P3 has a plan**, [commerce and support](p3-plan.md), in fourteen slices. The owner took its nine decisions as recommended on 2026-12-26. On the same day, the owner said to build all of them, with the questions of each design decided as recommended. Slices 1 to 6 are built: what is sold, taxes, bills, subscriptions that renew, cards and other ways to pay, and what happens when somebody does not pay. Slice 7, the shop, is being built: people order for themselves, pay, and have a WordPress some 12 seconds later. What is missing is an account right after the payment, withdrawing, and ordering in the panel. They are pull requests, each on top of the one before, like P2.
 
 **No visitor of a quiet site waits for the next one.** The trial of 200 projects for the end of P2 showed a fault in how PHP ran: on a site with a visitor every ten seconds or so, one page in some hundreds hung until somebody else came. Each pool now has one worker that always waits.
 

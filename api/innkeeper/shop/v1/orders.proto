@@ -86,6 +86,9 @@ message Order {
   string problem = 14;
   google.protobuf.Timestamp created_at = 15;
   google.protobuf.Timestamp accepted_at = 16;
+  // Its site is not there yet, and why it does not go on.
+  bool site_waits = 17;
+  string site_problem = 18;
 }
 
 // NeedKind is something that a shop needs.
@@ -119,6 +122,8 @@ enum NeedKind {
   NEED_KIND_BACKUPS = 16;
   // A domain below which new sites have their first address.
   NEED_KIND_SITE_ADDRESSES = 17;
+  // What new sites need is installed on the server: PHP, MariaDB, WordPress's tool.
+  NEED_KIND_PREPARED = 18;
 }
 
 message Need {

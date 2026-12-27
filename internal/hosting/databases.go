@@ -232,7 +232,7 @@ func checkPostgresName(ctx context.Context, q *db.Queries, engine, name string) 
 }
 
 // newUser makes a user with a new password, in q's transaction.
-func newUser(ctx context.Context, q *db.Queries, a db.HostingAccount, engine, part string, createdBy uuid.UUID, now time.Time) (db.DatabaseUser, string, error) {
+func newUser(ctx context.Context, q *db.Queries, a db.HostingAccount, engine, part string, createdBy *uuid.UUID, now time.Time) (db.DatabaseUser, string, error) {
 	name := database.FullName(a.Name, part)
 	if err := database.CheckFullName(a.Name, name); err != nil {
 		return db.DatabaseUser{}, "", connect.NewError(connect.CodeInvalidArgument, "user name: "+err.Error())
@@ -247,7 +247,7 @@ func newUser(ctx context.Context, q *db.Queries, a db.HostingAccount, engine, pa
 	}
 	u, err := q.InsertDatabaseUser(ctx, db.InsertDatabaseUserParams{
 		AccountID: a.ID, Engine: engine, Name: name, Verifier: verifier,
-		ConnectionLimit: database.DefaultConnectionLimit, CreatedBy: &createdBy, Now: now,
+		ConnectionLimit: database.DefaultConnectionLimit, CreatedBy: createdBy, Now: now,
 	})
 	if store.IsUniqueViolation(err) {
 		return u, "", connect.NewError(connect.CodeAlreadyExists,
@@ -316,7 +316,7 @@ func (h databaseHandler) CreateDatabase(ctx context.Context, req *hostingv1.Crea
 		details := map[string]string{"name": name, "engine": engine, "project": a.Name}
 		events := []jobs.Event{{Type: EventDatabaseChanged, Subject: created.ID.String()}}
 		if withUser {
-			if user, password, err = newUser(ctx, q, a, engine, req.GetUserName(), p.UserID, now); err != nil {
+			if user, password, err = newUser(ctx, q, a, engine, req.GetUserName(), &p.UserID, now); err != nil {
 				return err
 			}
 			err = q.InsertDatabaseGrant(ctx, db.InsertDatabaseGrantParams{UserID: user.ID, DatabaseID: created.ID, Preset: database.PresetAll})
@@ -579,7 +579,7 @@ func (h databaseHandler) CreateDatabaseUser(ctx context.Context, req *hostingv1.
 		if err != nil {
 			return err
 		}
-		if user, password, err = newUser(ctx, q, a, engine, req.GetName(), p.UserID, now); err != nil {
+		if user, password, err = newUser(ctx, q, a, engine, req.GetName(), &p.UserID, now); err != nil {
 			return err
 		}
 		if err := insertGrants(ctx, q, user.ID, grants); err != nil {

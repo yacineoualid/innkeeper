@@ -93,81 +93,103 @@ func (h catalogHandler) installIntoSite(ctx context.Context, req *hostingv1.Inst
 			return nil, err
 		}
 	}
-	sites := siteHandler{s}
-	ip, now := auth.PeerAddr(ctx), s.cfg.Now()
-	id := uuid.New()
+	ip := auth.PeerAddr(ctx)
 	var created db.Site
 	err = s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
 		a, err := lockProject(ctx, q, accountID)
 		if err != nil {
 			return err
 		}
-		preview, err := newPreview(ctx, q)
-		if err != nil {
-			return err
-		}
-		address, err := siteAddress(ctx, q, a.Name, name, preview, primaryOf(domains))
-		if err != nil {
-			return err
-		}
-		if address == "" {
-			return connect.NewError(connect.CodeInvalidArgument, app.Name+" must know its address: enter a domain")
-		}
-		if err := roomForLaravel(ctx, q, a.ID, req.GetLaravel()); err != nil {
-			return err
-		}
-		// The site and its domains take their places themselves.
-		more := map[plans.Kind]int{plans.Databases: 1}
-		if req.GetLaravel().GetQueueWorker() {
-			more[plans.Apps]++
-		}
-		if req.GetLaravel().GetScheduler() {
-			more[plans.Jobs]++
-		}
-		if err := plans.Take(ctx, q, a.ID, more); err != nil {
-			return err
-		}
-		// The folder of an installation that was given up must be gone first.
-		if busy, err := q.AppInstallationOnServer(ctx, db.AppInstallationOnServerParams{AccountID: a.ID, SiteName: name}); err != nil {
-			return err
-		} else if busy {
-			return connect.NewError(connect.CodeAlreadyExists,
-				"an installation in a site named "+name+" is still being removed from the server: wait a moment, or choose another name")
-		}
-		// Closed until the app is there.
-		created, err = sites.insert(ctx, tx, q, a, newSite{
-			name: name, kind: site.KindPHP, phpVersion: site.DefaultPHPVersion, domains: domains, preview: &preview, locked: true,
-			catalog: catalogDetail(app), by: p.UserID, ip: ip, now: now,
+		created, err = h.install(ctx, tx, q, a, newInstallation{
+			name: name, app: app, domains: domains, wordPress: w, laravel: req.GetLaravel(), by: &p.UserID, ip: &ip, now: s.cfg.Now(),
 		})
-		if err != nil {
-			return err
-		}
-		database, user, password, err := s.appDatabase(ctx, tx, q, a, name, p.UserID, ip, now)
-		if err != nil {
-			return err
-		}
-		sealed, err := containerHandler(h).seal(password, installationAAD(id))
-		if err != nil {
-			return err
-		}
-		if err := q.InsertAppInstallation(ctx, db.InsertAppInstallationParams{
-			ID: id, AccountID: a.ID, SiteID: created.ID, DatabaseID: database, DatabaseUserID: user, CatalogApp: app.ID,
-			Title: w.GetTitle(), Language: w.GetLanguage(), AdminUser: w.GetAdminUser(), AdminEmail: w.GetAdminEmail(),
-			QueueWorker: req.GetLaravel().GetQueueWorker(), Scheduler: req.GetLaravel().GetScheduler(),
-			PasswordSealed: sealed, CreatedBy: &p.UserID, Now: now,
-		}); err != nil {
-			return err
-		}
-		return s.events.Publish(ctx, tx, jobs.Event{Type: EventInstallationChanged, Subject: id.String()})
+		return err
 	})
 	if err != nil {
 		return nil, s.fail(ctx, "install an app into a site", err)
 	}
-	m, err := sites.one(ctx, accountID, created.ID)
+	m, err := siteHandler{s}.one(ctx, accountID, created.ID)
 	if err != nil {
 		return nil, err
 	}
 	return &hostingv1.InstallCatalogAppResponse{Site: m}, nil
+}
+
+// newInstallation is an app to install into a new site, with checked values.
+type newInstallation struct {
+	name      string
+	app       catalog.App
+	domains   []newDomain
+	wordPress *agentv1.WordPressInstallation
+	laravel   *hostingv1.LaravelSettings
+	// by is who asked for it, and ip from where; nil if an order did.
+	by  *uuid.UUID
+	ip  *netip.Addr
+	now time.Time
+}
+
+// install makes the site and the database, and writes down what the project's server is to do.
+// The caller holds the project's lock.
+func (h catalogHandler) install(ctx context.Context, tx pgx.Tx, q *db.Queries, a db.HostingAccount, n newInstallation) (db.Site, error) {
+	s, id := h.s, uuid.New()
+	var none db.Site
+	preview, err := newPreview(ctx, q)
+	if err != nil {
+		return none, err
+	}
+	address, err := siteAddress(ctx, q, a.Name, n.name, preview, primaryOf(n.domains))
+	if err != nil {
+		return none, err
+	}
+	if address == "" {
+		return none, connect.NewError(connect.CodeInvalidArgument, n.app.Name+" must know its address: enter a domain")
+	}
+	if err := roomForLaravel(ctx, q, a.ID, n.laravel); err != nil {
+		return none, err
+	}
+	// The site and its domains take their places themselves.
+	more := map[plans.Kind]int{plans.Databases: 1}
+	if n.laravel.GetQueueWorker() {
+		more[plans.Apps]++
+	}
+	if n.laravel.GetScheduler() {
+		more[plans.Jobs]++
+	}
+	if err := plans.Take(ctx, q, a.ID, more); err != nil {
+		return none, err
+	}
+	// The folder of an installation that was given up must be gone first.
+	if busy, err := q.AppInstallationOnServer(ctx, db.AppInstallationOnServerParams{AccountID: a.ID, SiteName: n.name}); err != nil {
+		return none, err
+	} else if busy {
+		return none, connect.NewError(connect.CodeAlreadyExists,
+			"an installation in a site named "+n.name+" is still being removed from the server: wait a moment, or choose another name")
+	}
+	// Closed until the app is there.
+	created, err := siteHandler{s}.insert(ctx, tx, q, a, newSite{
+		name: n.name, kind: site.KindPHP, phpVersion: site.DefaultPHPVersion, domains: n.domains, preview: &preview, locked: true,
+		catalog: catalogDetail(n.app), by: n.by, ip: n.ip, now: n.now,
+	})
+	if err != nil {
+		return none, err
+	}
+	database, user, password, err := s.appDatabase(ctx, tx, q, a, n.name, n.by, n.ip, n.now)
+	if err != nil {
+		return none, err
+	}
+	sealed, err := containerHandler(h).seal(password, installationAAD(id))
+	if err != nil {
+		return none, err
+	}
+	if err := q.InsertAppInstallation(ctx, db.InsertAppInstallationParams{
+		ID: id, AccountID: a.ID, SiteID: created.ID, DatabaseID: database, DatabaseUserID: user, CatalogApp: n.app.ID,
+		Title: n.wordPress.GetTitle(), Language: n.wordPress.GetLanguage(), AdminUser: n.wordPress.GetAdminUser(), AdminEmail: n.wordPress.GetAdminEmail(),
+		QueueWorker: n.laravel.GetQueueWorker(), Scheduler: n.laravel.GetScheduler(),
+		PasswordSealed: sealed, CreatedBy: n.by, Now: n.now,
+	}); err != nil {
+		return none, err
+	}
+	return created, s.events.Publish(ctx, tx, jobs.Event{Type: EventInstallationChanged, Subject: id.String()})
 }
 
 // databaseParts are the names to try for a site's database, after the
@@ -192,7 +214,7 @@ func databaseParts(siteName string) []string {
 // appDatabase makes a MariaDB database with a user of the same name, and
 // returns their IDs and the user's password. The caller holds the project's
 // lock.
-func (s *Service) appDatabase(ctx context.Context, tx pgx.Tx, q *db.Queries, a db.HostingAccount, siteName string, by uuid.UUID, ip netip.Addr, now time.Time) (databaseID, userID uuid.UUID, password string, err error) {
+func (s *Service) appDatabase(ctx context.Context, tx pgx.Tx, q *db.Queries, a db.HostingAccount, siteName string, by *uuid.UUID, ip *netip.Addr, now time.Time) (databaseID, userID uuid.UUID, password string, err error) {
 	part := ""
 	for _, p := range databaseParts(siteName) {
 		name := database.FullName(a.Name, p)
@@ -213,7 +235,7 @@ func (s *Service) appDatabase(ctx context.Context, tx pgx.Tx, q *db.Queries, a d
 			"the project has too many databases named like the site "+siteName+": choose another name")
 	}
 	created, err := q.InsertDatabase(ctx, db.InsertDatabaseParams{
-		AccountID: a.ID, Engine: database.MariaDB, Name: database.FullName(a.Name, part), CreatedBy: &by, Now: now,
+		AccountID: a.ID, Engine: database.MariaDB, Name: database.FullName(a.Name, part), CreatedBy: by, Now: now,
 	})
 	if err != nil {
 		return uuid.Nil, uuid.Nil, "", err
@@ -227,7 +249,7 @@ func (s *Service) appDatabase(ctx context.Context, tx pgx.Tx, q *db.Queries, a d
 		return uuid.Nil, uuid.Nil, "", err
 	}
 	if _, err := audit.Append(ctx, q, now, audit.Event{
-		Action: audit.ActionDatabaseCreated, ActorUserID: &by, ActorIP: &ip, TargetType: "database", TargetID: created.ID.String(),
+		Action: audit.ActionDatabaseCreated, ActorUserID: by, ActorIP: ip, TargetType: "database", TargetID: created.ID.String(),
 		Details: map[string]string{"name": created.Name, "engine": database.MariaDB, "project": a.Name, "user": user.Name, "site": siteName},
 	}); err != nil {
 		return uuid.Nil, uuid.Nil, "", err

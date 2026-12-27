@@ -9,9 +9,13 @@ INSERT INTO shop_settings (seller_id, open, wait_for_debits, updated_at) VALUES 
 ON CONFLICT (seller_id) DO UPDATE SET open = @open, wait_for_debits = @wait_for_debits, updated_at = @now;
 
 -- name: InsertOrder :one
-INSERT INTO orders (number, product_id, price_id, voucher_id, buyer, language, currency, gross, facts, agreed, ip, service_id, real, keep_text, created_at, looked_at)
-VALUES (@number, @product_id, @price_id, sqlc.narg('voucher_id'), @buyer, @language, @currency, @gross, @facts::text[], @agreed, sqlc.narg('ip'), sqlc.narg('service_id'), @real, @keep_text, @now, @now)
+INSERT INTO orders (number, product_id, price_id, voucher_id, buyer, language, currency, gross, facts, agreed, ip, service_id, real, keep_text, begins, domain, created_at, looked_at)
+VALUES (@number, @product_id, @price_id, sqlc.narg('voucher_id'), @buyer, @language, @currency, @gross, @facts::text[], @agreed, sqlc.narg('ip'), sqlc.narg('service_id'), @real, @keep_text, @begins, @domain, @now, @now)
 RETURNING *;
+
+-- name: SetOrderedSite :exec
+-- How the site begins says nothing about the price: it can change until somebody pays.
+UPDATE orders SET begins = @begins, domain = @domain WHERE id = @id AND state = 'open';
 
 -- name: InsertOrderText :exec
 INSERT INTO order_texts (order_id, version_id, agreed) VALUES (@order_id, @version_id, @agreed);
@@ -47,11 +51,32 @@ UPDATE orders SET state = @state, problem = @problem, looked_at = @now, ended_at
     buyer = CASE WHEN @keep::boolean THEN buyer ELSE '{}' END WHERE id = @id;
 
 -- name: AcceptOrder :exec
-UPDATE orders SET state = @state, subscription_id = @subscription_id::uuid, refusal = '', looked_at = @now, accepted_at = coalesce(accepted_at, @now::timestamptz) WHERE id = @id;
+UPDATE orders SET state = @state, subscription_id = @subscription_id::uuid, refusal = '', looked_at = @now, accepted_at = coalesce(accepted_at, @now::timestamptz),
+    paid_at = CASE WHEN @state = 'accepted' THEN @now::timestamptz END, site_next_at = @now::timestamptz WHERE id = @id;
 
 -- name: OrderPaid :exec
 -- The transfer came.
-UPDATE orders SET state = 'accepted', looked_at = @now WHERE id = @id AND state = 'waiting';
+UPDATE orders SET state = 'accepted', looked_at = @now, paid_at = @now::timestamptz, site_next_at = @now::timestamptz WHERE id = @id AND state = 'waiting';
+
+-- name: SitesToMake :many
+-- The orders whose site is not there yet, and whose turn it is.
+SELECT id FROM orders WHERE state = 'accepted' AND begins <> '' AND site_ready_at IS NULL AND site_next_at <= @now::timestamptz ORDER BY paid_at, id LIMIT 200;
+
+-- name: NextSiteToMake :one
+-- When it is the next one's turn.
+SELECT site_next_at::timestamptz AS at FROM orders WHERE state = 'accepted' AND begins <> '' AND site_ready_at IS NULL AND site_next_at IS NOT NULL ORDER BY site_next_at LIMIT 1;
+
+-- name: OrderedSiteMade :exec
+UPDATE orders SET site_id = @site_id::uuid, domain_left_out = @domain_left_out, at_domain = @at_domain, site_next_at = @now::timestamptz WHERE id = @id;
+
+-- name: OrderedSiteWaits :exec
+UPDATE orders SET site_problem = @problem, site_next_at = @next::timestamptz WHERE id = @id;
+
+-- name: OrderedSiteTold :exec
+UPDATE orders SET site_told_at = @now::timestamptz WHERE id = @id;
+
+-- name: OrderedSiteReady :exec
+UPDATE orders SET site_ready_at = @now::timestamptz, site_problem = '', domain_left_out = @domain_left_out WHERE id = @id;
 
 -- name: LapseOrder :exec
 UPDATE orders SET state = 'lapsed', looked_at = @now, ended_at = @now::timestamptz WHERE id = @id AND state = 'waiting';
@@ -87,7 +112,7 @@ DELETE FROM orders WHERE id = @id AND state = 'dropped';
 
 -- name: ListOrders :many
 -- The newest first, for the staff.
-SELECT o.id, o.number, o.state, o.problem, o.refusal, o.customer_id, o.invoice_id, o.currency, o.gross, o.language, o.real, (o.service_id IS NULL)::boolean AS transfer, o.created_at, o.accepted_at,
+SELECT o.id, o.number, o.state, o.problem, o.refusal, o.customer_id, o.invoice_id, o.currency, o.gross, o.language, o.real, (o.service_id IS NULL)::boolean AS transfer, o.created_at, o.accepted_at, o.begins, o.site_id, o.site_ready_at, o.site_problem,
     p.name AS product_name, coalesce(c.name, '')::text AS customer_name, coalesce(o.buyer->>'name', '')::text AS buyer_name, coalesce(i.number, '')::text AS invoice_number, coalesce(v.code, '')::text AS voucher
 FROM orders o JOIN products p ON p.id = o.product_id
 LEFT JOIN organizations c ON c.id = o.customer_id
@@ -124,3 +149,7 @@ VALUES (@version_id, @customer_id::uuid, @customer_name, @user_name, @user_email
 INSERT INTO payment_attempts (id, service_id, customer_id, invoice_id, currency, amount, real, payment_id, state, keep, agreed_text, agreed_at, agreed_ip, created_at, looked_at)
 VALUES (@id, @service_id, @customer_id::uuid, @invoice_id, @currency, @amount, @real, @payment_id::text, 'open', @keep, @agreed_text, sqlc.narg('agreed_at'), sqlc.narg('agreed_ip'), @created_at, @now)
 RETURNING *;
+
+-- name: BillOfOrder :one
+-- Whether a bill is the first one of somebody who ordered in the shop.
+SELECT EXISTS (SELECT 1 FROM orders WHERE invoice_id = @invoice_id AND state = 'accepted');

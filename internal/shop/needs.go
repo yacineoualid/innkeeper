@@ -326,6 +326,16 @@ func (s *Service) ReadShop(ctx context.Context, _ *shopv1.ReadShopRequest) (*sho
 	if err != nil {
 		return nil, s.fail(ctx, "read the settings of the shop", err)
 	}
+	if s.cfg.Hosting != nil && slices.ContainsFunc(all, func(n *shopv1.Need) bool {
+		return n.GetKind() == shopv1.NeedKind_NEED_KIND_PRODUCT && n.GetMet()
+	}) {
+		words, err := s.cfg.Hosting.PrepareForSites(ctx)
+		if err != nil {
+			s.log.WarnContext(ctx, "could not ask a server whether it is ready for new sites", "error", err)
+			words = "The server did not say whether it is ready."
+		}
+		all = append(all, &shopv1.Need{Kind: shopv1.NeedKind_NEED_KIND_PREPARED, Advice: true, Met: words == "", Missing: words})
+	}
 	return &shopv1.ReadShopResponse{Needs: all, Ready: ready(all), Settings: set, Url: s.cfg.PublicURL + "/store"}, nil
 }
 
@@ -409,6 +419,9 @@ func (s *Service) ListOrders(ctx context.Context, _ *shopv1.ListOrdersRequest) (
 		}
 		if r.CustomerName != "" {
 			o.CustomerId = r.CustomerID.String()
+		}
+		if r.State == orderAccepted && r.Begins != "" && r.SiteReadyAt == nil {
+			o.SiteWaits, o.SiteProblem = true, r.SiteProblem
 		}
 		if r.InvoiceNumber != "" {
 			o.InvoiceId, o.InvoiceNumber = r.InvoiceID.String(), r.InvoiceNumber

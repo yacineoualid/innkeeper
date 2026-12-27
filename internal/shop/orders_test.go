@@ -88,7 +88,12 @@ func newShop(t *testing.T) *openShop {
 		return nil
 	}
 	emails := func(context.Context, *db.Queries) (bool, error) { return true, nil }
-	send := func(_ context.Context, m mailer.Email) error { h.sent = append(h.sent, m); return nil }
+	send := func(_ context.Context, m mailer.Email) error {
+		h.mu.Lock()
+		defer h.mu.Unlock()
+		h.sent = append(h.sent, m)
+		return nil
+	}
 	stop := func(ctx context.Context, _ pgx.Tx, q *db.Queries, id uuid.UUID, kind suspend.Kind, reason string, by *uuid.UUID, now time.Time) (bool, error) {
 		_, err := suspend.Set(ctx, q, id, kind, reason, by, nil, now)
 		return true, err
@@ -98,6 +103,8 @@ func newShop(t *testing.T) *openShop {
 		Now: clock, Keyring: keyring, StripeURL: service.URL, Rates: &ecb.Client{URL: bank.URL}, PublicURL: "https://panel.example.com", Sales: h.sales, Suspend: stop, Publish: publish, Emails: emails, Send: send,
 		HasPlace: func(context.Context, *db.Queries) (bool, error) { return true, nil },
 		Tell: func(_ context.Context, _ pgx.Tx, _ *db.Queries, subject, _ string) (bool, error) {
+			h.mu.Lock()
+			defer h.mu.Unlock()
 			h.told = append(h.told, subject)
 			return true, nil
 		},

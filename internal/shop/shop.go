@@ -6,15 +6,18 @@ package shop
 import (
 	"context"
 	"log/slog"
+	"sync/atomic"
 	"time"
 
 	"connectrpc.com/connect/v2"
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
 	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/shop/v1/shopv1connect"
 	"github.com/yacineoualid/innkeeper/internal/auth"
 	"github.com/yacineoualid/innkeeper/internal/billing"
 	"github.com/yacineoualid/innkeeper/internal/customers"
+	"github.com/yacineoualid/innkeeper/internal/hosting"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
 	"github.com/yacineoualid/innkeeper/internal/mailer"
 	"github.com/yacineoualid/innkeeper/internal/sales"
@@ -39,6 +42,20 @@ type Config struct {
 	// for backups.
 	Emails   func(ctx context.Context, q *db.Queries) (bool, error)
 	HasPlace func(ctx context.Context, q *db.Queries) (bool, error)
+	// Hosting makes the projects and sites; nil to make none.
+	Hosting Hosting
+}
+
+// Hosting makes what was ordered; *hosting.Service does.
+type Hosting interface {
+	CheckDomain(name string) (string, error)
+	LeadsHere(ctx context.Context, domain string) (bool, error)
+	MakeOrdered(ctx context.Context, tx pgx.Tx, q *db.Queries, o hosting.Ordered, now time.Time) (hosting.MadeSite, error)
+	OrderedState(ctx context.Context, q *db.Queries, site uuid.UUID) (hosting.OrderedState, error)
+	RetryOrdered(ctx context.Context, o hosting.OrderedState, now time.Time) error
+	SiteAnswers(ctx context.Context, o hosting.OrderedState, address string) (problem string, err error)
+	AddOrderedDomain(ctx context.Context, tx pgx.Tx, q *db.Queries, site uuid.UUID, domain string, now time.Time) (leftOut string, err error)
+	PrepareForSites(ctx context.Context) (waits string, err error)
 }
 
 // Service answers the methods of the contract innkeeper.shop.v1.
@@ -49,6 +66,10 @@ type Service struct {
 	// orders bounds how many come from one address, and codes how many vouchers are tried that
 	// do not exist.
 	orders, codes *auth.Limiter
+	// paid wakes who makes the sites.
+	paid chan struct{}
+	// prepared is when the servers were last asked to get ready for new sites.
+	prepared atomic.Int64
 }
 
 var (
@@ -64,6 +85,7 @@ func New(st *store.Store, cfg Config, log *slog.Logger) *Service {
 	return &Service{
 		store: st, cfg: cfg, log: log,
 		orders: auth.NewLimiter(10, 3*time.Minute, cfg.Now), codes: auth.NewLimiter(10, 6*time.Minute, cfg.Now),
+		paid: make(chan struct{}, 1),
 	}
 }
 

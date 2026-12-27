@@ -956,6 +956,16 @@ type Order struct {
 	AcceptedAt     *time.Time
 	EndedAt        *time.Time
 	ConfirmedAt    *time.Time
+	Begins         string
+	Domain         string
+	DomainLeftOut  string
+	AtDomain       bool
+	SiteID         *uuid.UUID
+	PaidAt         *time.Time
+	SiteReadyAt    *time.Time
+	SiteProblem    string
+	SiteToldAt     *time.Time
+	SiteNextAt     *time.Time
 }
 
 type OrderText struct {

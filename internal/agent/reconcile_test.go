@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -305,6 +306,51 @@ func (s *slowLanes) Apply(ctx context.Context, obj *agentv1.DesiredObject) Resul
 
 // TestWorkerLanes: what one account makes slow holds up its own objects
 // only.
+// What a new account has may come before the account itself: it is there as soon as the account
+// is, not at the next try.
+func TestWorkerAccountLater(t *testing.T) {
+	d, _ := loadDesired(t.TempDir(), uuid.New())
+	accounts := &fakeReconciler{results: map[string]Result{"a": failed("UID", "taken")}}
+	sites := &fakeReconciler{results: map[string]Result{"s": failed("DocumentRoot", "no home"), "t": failed("DocumentRoot", "a file")}}
+	w := newWorker(d, map[string]Reconciler{account.Kind: accounts, "site": sites}, time.Hour, time.Hour, slog.New(slog.DiscardHandler))
+	apply := func(o ...*agentv1.DesiredObject) []key {
+		keys, _ := d.apply(&agentv1.DesiredState{Synced: true, Objects: o})
+		return keys
+	}
+	// These are there before the worker begins, which takes all that is there: so each is tried once.
+	apply(&agentv1.DesiredObject{Kind: "site", Id: "s", Generation: 1}, &agentv1.DesiredObject{Kind: "site", Id: "t", Generation: 1})
+	ctx, cancel := context.WithCancel(bg)
+	done := make(chan struct{})
+	go func() { defer close(done); w.run(ctx) }()
+	defer func() { cancel(); <-done }()
+	collect(t, w, 2)
+	w.enqueue(apply(accountObj("a", "alpha", 100000, 1, false))...)
+	collect(t, w, 1)
+	if got := sites.seen(); len(got) != 2 {
+		t.Errorf("after an account that failed: %v", got)
+	}
+
+	accounts.set("a", ready())
+	sites.set("s", ready())
+	w.enqueue(apply(accountObj("a", "alpha", 100000, 2, false))...)
+	got := map[string]*agentv1.ObjectStatus{}
+	for len(got) < 2 {
+		maps.Copy(got, collect(t, w, 1))
+	}
+	if st := got["s"]; st.GetState() != agentv1.ObjectState_OBJECT_STATE_READY {
+		t.Errorf("s, once its account is there: %v", st)
+	}
+	waitFor(t, "all that failed to be tried again", func() bool { return len(sites.seen()) == 4 })
+
+	// One that stays ready has nothing tried again.
+	w.enqueue(key{account.Kind, "a"})
+	waitFor(t, "a to be reconciled again", func() bool { return len(accounts.seen()) == 3 })
+	time.Sleep(50 * time.Millisecond)
+	if got := sites.seen(); len(got) != 4 {
+		t.Errorf("after an account that was ready already: %v", got)
+	}
+}
+
 func TestWorkerLanes(t *testing.T) {
 	d, _ := loadDesired(t.TempDir(), uuid.New())
 	slow := &slowLanes{beside: true, let: make(chan struct{}), begun: make(chan string, 10)}

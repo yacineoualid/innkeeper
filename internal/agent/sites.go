@@ -29,6 +29,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/agent/webmail"
 	"github.com/yacineoualid/innkeeper/internal/agent/webstack"
 	"github.com/yacineoualid/innkeeper/internal/edge/edgeapi"
+	"github.com/yacineoualid/innkeeper/internal/edge/visit"
 	"github.com/yacineoualid/innkeeper/internal/hosting/account"
 	"github.com/yacineoualid/innkeeper/internal/hosting/database"
 	"github.com/yacineoualid/innkeeper/internal/hosting/process"
@@ -794,6 +795,9 @@ func (s *sites) answer(ctx context.Context, req *agentv1.AgentRequest) (*agentv1
 	}
 	if e := req.GetEmptyPageCache(); e != nil {
 		return s.emptyCache(ctx, e), true
+	}
+	if v := req.GetVisitSite(); v != nil {
+		return visitSite(ctx, visit.Address, req, v), true
 	}
 	rl := req.GetReadSiteLog()
 	if rl == nil {

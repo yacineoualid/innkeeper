@@ -370,6 +370,25 @@ func TestDebitThatFails(t *testing.T) {
 	}
 }
 
+// TestDebitOfACustomer: whoever has been a customer for a while gets letters and two weeks if the
+// bank does not pay a debit. Only what somebody new ordered with one stands still at once.
+func TestDebitOfACustomer(t *testing.T) {
+	h, project, bill := shop(t)
+	_, err := h.connect(stripetest.RealPublic, stripetest.RealKey)
+	h.ok("connect Stripe", err)
+	_, err = h.start(h.token(h.anna, h.read(h.anna, bill.GetId())), 1190)
+	h.ok("begin to pay", err)
+	id := h.payment()
+	h.ok("pay with a debit", h.stripe.Pay(id, badDebit, true))
+	h.watch()
+	h.whole(4)
+	h.stripe.Arrive(id)
+	h.watch()
+	if i := h.read(h.anna, bill.GetId()).GetInvoice(); i.GetOwed().GetUnits() != 1190 || i.GetMovingSince() != nil || h.why(project) != "" {
+		t.Errorf("the bank did not pay the bill, and the project is suspended for %q", h.why(project))
+	}
+}
+
 // TestDebitsThatBounce has somebody pay again and again with a debit that the bank does not
 // pay: twice that lets the project go on, and never after that.
 func TestDebitsThatBounce(t *testing.T) {

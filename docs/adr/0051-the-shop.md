@@ -48,6 +48,8 @@ Measured on 27 December 2026 on a full installation in our lab (Ubuntu 24.04, 4 
 
 So a minute is enough, if the server has what it needs before the first customer comes. A real authority for certificates takes a few seconds more.
 
+Measured again once it was built, on the same day and in the same lab, from the click on *Order with obligation to pay* until the site answered: 12.5 and 11 seconds with WordPress, 3.3 without.
+
 ## Decision
 
 ### The shop
@@ -87,13 +89,19 @@ So a minute is enough, if the server has what it needs before the first customer
 ### Then the site is there
 
 18. **The page shows what happens**: paid, project, site, certificate, WordPress, each as it is done, and then the address. It has a secret address of its own, which works in any browser, as banking apps come back to another one than they left. It signs nobody in. An email says when the site is ready.
+
+    Refined while building it: a domain that does not lead here yet goes to the site once that is there, so that nothing waits for it. The page and the email say what to enter in its DNS. An empty site is at the domain as soon as that leads here. WordPress stays at the first address until its owner moves it with a click in the panel, as the address is in its content.
 19. **The account comes after the payment** (Q1). While the site is being made, the page says what a passkey is, and offers to make one. The link in the email leads to the same. So nobody has to think of a password in the middle of buying something, and nobody is lost whose device cannot make one.
 20. **An address that nobody has confirmed is no proof.** Somebody may have mistyped it. So getting back in by email works only for an address whose owner has clicked on a link in an email. Until then, the panel asks for it, and lets them correct it.
 21. **The server gets ready before the shop opens**: PHP, MariaDB and WordPress are there when the first order comes.
+
+    Refined while building it: every server for sites gets ready when somebody looks at the page *Shop*, and Innkeeper looks after it every hour as long as the shop is open. The list of what a shop needs has it among the advice, as an order on a server that is not ready only takes longer.
 22. **An address for new sites** (Q4): until a customer's own domain leads here, the site has one like `quiet-otter.sites.example.com`. The host sets the domain, best one that is used for nothing else, as what strangers put there falls back on it. The names are made up, so that nobody gets `paypal.`. Search engines are told not to list them. Without a domain, it stays the address at sslip.io.
 
     Refined while building it: this is for every new site, and not only for those from the shop. It holds once Innkeeper has seen that all names below the domain lead to the server; until then, and if that ends, new sites are at sslip.io. If the domain's DNS is here, one certificate is for all of them, so names do not appear in the public lists of certificates either. No name is given twice.
 23. **If something goes wrong**, it is tried again, the staff hear of it, and the page says that the money is safe.
+
+    Refined while building it: the staff hear after ten minutes, once, by email, and the order says what it waits for.
 
 ### Vouchers
 

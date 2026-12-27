@@ -73,6 +73,8 @@ type installations struct {
 	mu sync.Mutex
 	// seen is each installation's state at the last look.
 	seen map[string]string
+
+	prepared preparation
 }
 
 func newInstallations(procs *processes, web *sites, dbs *databases) *installations {
@@ -89,6 +91,9 @@ func (i *installations) useDesired(objects func(kind string) []*agentv1.DesiredO
 }
 
 func (i *installations) answer(ctx context.Context, req *agentv1.AgentRequest) (*agentv1.AgentResponse, bool) {
+	if p := req.GetPrepareForSites(); p != nil {
+		return i.prepare(ctx, req, p), true
+	}
 	return i.wordpress.answer(ctx, req)
 }
 

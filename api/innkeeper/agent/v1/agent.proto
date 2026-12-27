@@ -674,6 +674,8 @@ message AgentRequest {
     PutOriginalBackRequest put_original_back = 58;
     ListFilesAsideRequest list_files_aside = 59;
     PutFileBackRequest put_file_back = 60;
+    VisitSiteRequest visit_site = 61;
+    PrepareForSitesRequest prepare_for_sites = 62;
   }
 }
 
@@ -732,6 +734,8 @@ message AgentResponse {
     PutOriginalBackResponse put_original_back = 58;
     ListFilesAsideResponse list_files_aside = 59;
     PutFileBackResponse put_file_back = 60;
+    VisitSiteResponse visit_site = 61;
+    PrepareForSitesResponse prepare_for_sites = 62;
   }
 }
 
@@ -1547,6 +1551,31 @@ message QuotasSpec {
 message RestartNodeRequest {}
 
 message RestartNodeResponse {}
+
+// VisitSiteRequest asks the node's own edge for the first page at a host name, as a visitor
+// would. If the edge has no certificate for the name yet, this has it get one (ADR-0051).
+message VisitSiteRequest {
+  string host = 1;
+}
+
+message VisitSiteResponse {
+  // What is wrong, for people. Empty if it answers.
+  string problem = 1;
+}
+
+// PrepareForSitesRequest has the node install what a new site needs, before there is one: Apache,
+// PHP, MariaDB, and the tool that installs WordPress (ADR-0051, decision 21). It is answered at
+// once. Ask again to hear whether all of it is there.
+message PrepareForSitesRequest {
+  // Such as "8.4".
+  string php_version = 1;
+}
+
+message PrepareForSitesResponse {
+  bool ready = 1;
+  // Why it did not work the last time, for people. The node is at it again.
+  string problem = 2;
+}
 
 // ReadSiteAttacksRequest asks what looked like an attack on a site (ADR-0040, decision 15).
 message ReadSiteAttacksRequest {

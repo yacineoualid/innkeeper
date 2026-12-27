@@ -256,7 +256,7 @@ func (h siteHandler) CreateSite(ctx context.Context, req *hostingv1.CreateSiteRe
 		}
 		created, err = h.insert(ctx, tx, q, a, newSite{
 			name: name, kind: kind, phpVersion: phpVersion, app: app, domains: domains, besideOthers: req.GetBesideOthers(),
-			by: p.UserID, ip: ip, now: now,
+			by: &p.UserID, ip: &ip, now: now,
 		})
 		return err
 	})
@@ -284,9 +284,10 @@ type newSite struct {
 	locked bool
 	// catalog is the app of the catalogue that it is for, for the audit log.
 	catalog string
-	by      uuid.UUID
-	ip      netip.Addr
-	now     time.Time
+	// by is who makes it, and ip from where; nil if an order does.
+	by  *uuid.UUID
+	ip  *netip.Addr
+	now time.Time
 }
 
 // insert makes a site. The caller holds the project's lock.
@@ -304,7 +305,7 @@ func (h siteHandler) insert(ctx context.Context, tx pgx.Tx, q *db.Queries, a db.
 	created, err := q.InsertSite(ctx, db.InsertSiteParams{
 		AccountID: a.ID, Name: n.name, Kind: n.kind, PhpVersion: n.phpVersion, AppProcessID: n.app.process,
 		ContainerAppID: n.app.container, ContainerService: n.app.service, ContainerPort: n.app.port,
-		Preview: *n.preview, CreatedBy: &n.by, Now: n.now,
+		Preview: *n.preview, CreatedBy: n.by, Now: n.now,
 	})
 	if store.IsUniqueViolation(err) {
 		return created, connect.NewError(connect.CodeAlreadyExists, "the project already has a site named "+n.name)
@@ -328,7 +329,7 @@ func (h siteHandler) insert(ctx context.Context, tx pgx.Tx, q *db.Queries, a db.
 		details["catalog"] = n.catalog
 	}
 	if _, err := audit.Append(ctx, q, n.now, audit.Event{
-		Action: audit.ActionSiteCreated, ActorUserID: &n.by, ActorIP: &n.ip,
+		Action: audit.ActionSiteCreated, ActorUserID: n.by, ActorIP: n.ip,
 		TargetType: "site", TargetID: created.ID.String(), Details: details,
 	}); err != nil {
 		return created, err

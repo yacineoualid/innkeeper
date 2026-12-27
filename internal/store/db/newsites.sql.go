@@ -8,6 +8,8 @@ package db
 import (
 	"context"
 	"time"
+
+	"github.com/google/uuid"
 )
 
 const countPreviews = `-- name: CountPreviews :one
@@ -111,12 +113,84 @@ func (q *Queries) NewSitesLookedAt(ctx context.Context, arg NewSitesLookedAtPara
 	return result.RowsAffected(), nil
 }
 
+const orderedSite = `-- name: OrderedSite :one
+SELECT s.id, s.name, s.preview, s.account_id, a.name AS project, a.node_id, a.customer_id, (s.removed_at IS NOT NULL OR a.removed_at IS NOT NULL)::boolean AS gone,
+    coalesce(ao.observed_generation >= a.generation, false)::boolean AS project_seen, coalesce(ao.state, '')::text AS project_state, coalesce(ao.message, '')::text AS project_message,
+    coalesce(so.observed_generation >= s.generation, false)::boolean AS site_seen, coalesce(so.state, '')::text AS site_state, coalesce(so.message, '')::text AS site_message,
+    i.id AS installation_id, coalesce(io.observed_generation >= i.generation, false)::boolean AS installation_seen, coalesce(io.state, '')::text AS installation_state, coalesce(io.message, '')::text AS installation_message
+FROM sites s JOIN hosting_accounts a ON a.id = s.account_id
+LEFT JOIN node_objects ao ON ao.node_id = a.node_id AND ao.kind = 'account' AND ao.object_id = a.id AND NOT ao.deleted
+LEFT JOIN node_objects so ON so.node_id = a.node_id AND so.kind = 'site' AND so.object_id = s.id AND NOT so.deleted
+LEFT JOIN app_installations i ON i.site_id = s.id AND i.finished_at IS NULL AND i.removed_at IS NULL
+LEFT JOIN node_objects io ON io.node_id = a.node_id AND io.kind = 'app_installation' AND io.object_id = i.id AND NOT io.deleted
+WHERE s.id = $1
+`
+
+type OrderedSiteRow struct {
+	ID                  uuid.UUID
+	Name                string
+	Preview             string
+	AccountID           uuid.UUID
+	Project             string
+	NodeID              uuid.UUID
+	CustomerID          *uuid.UUID
+	Gone                bool
+	ProjectSeen         bool
+	ProjectState        string
+	ProjectMessage      string
+	SiteSeen            bool
+	SiteState           string
+	SiteMessage         string
+	InstallationID      *uuid.UUID
+	InstallationSeen    bool
+	InstallationState   string
+	InstallationMessage string
+}
+
+// How far a site is that an order made, as its server says.
+func (q *Queries) OrderedSite(ctx context.Context, id uuid.UUID) (OrderedSiteRow, error) {
+	row := q.db.QueryRow(ctx, orderedSite, id)
+	var i OrderedSiteRow
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Preview,
+		&i.AccountID,
+		&i.Project,
+		&i.NodeID,
+		&i.CustomerID,
+		&i.Gone,
+		&i.ProjectSeen,
+		&i.ProjectState,
+		&i.ProjectMessage,
+		&i.SiteSeen,
+		&i.SiteState,
+		&i.SiteMessage,
+		&i.InstallationID,
+		&i.InstallationSeen,
+		&i.InstallationState,
+		&i.InstallationMessage,
+	)
+	return i, err
+}
+
 const previewTaken = `-- name: PreviewTaken :one
 SELECT EXISTS (SELECT 1 FROM sites WHERE preview = $1)
 `
 
 func (q *Queries) PreviewTaken(ctx context.Context, name string) (bool, error) {
 	row := q.db.QueryRow(ctx, previewTaken, name)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
+const projectNameTaken = `-- name: ProjectNameTaken :one
+SELECT EXISTS (SELECT 1 FROM hosting_accounts WHERE name = $1 AND deleted_at IS NULL)
+`
+
+func (q *Queries) ProjectNameTaken(ctx context.Context, name string) (bool, error) {
+	row := q.db.QueryRow(ctx, projectNameTaken, name)
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err
