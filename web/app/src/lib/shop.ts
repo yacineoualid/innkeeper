@@ -105,6 +105,12 @@ const about: Record<number, About> = {
     to: { section: "renewals" },
     fix: "Renewals",
   },
+  [NeedKind.SITE_ADDRESSES]: {
+    label: "Addresses for new sites",
+    why: "Below a domain of yours, until customers have their own.",
+    to: { page: "/console/settings" },
+    fix: "Settings",
+  },
   [NeedKind.BACKUPS]: {
     label: "A place for backups",
     why: "Customers expect that somebody has a copy of their site.",

@@ -33,6 +33,9 @@ import (
 // one with mail (ADR-0037, decision 5). All count alike, and one who has it for
 // the one may have it for the other.
 func (s *Service) mayHaveDomain(ctx context.Context, q *db.Queries, a db.HostingAccount, domain string, besideOthers bool, use string) error {
+	if err := keptForNewSites(ctx, q, a, domain); err != nil {
+		return err
+	}
 	p, _ := auth.PrincipalFrom(ctx)
 	staff := p != nil && p.Can(auth.PermProjectsManage)
 	if besideOthers && staff {

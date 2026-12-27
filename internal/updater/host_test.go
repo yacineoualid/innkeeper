@@ -155,12 +155,12 @@ func TestReady(t *testing.T) {
 
 func TestHosts(t *testing.T) {
 	h := newHost(t, true)
-	h.routes = []edgeapi.Route{{Host: "shop.test"}, {Host: "www.shop.test", Redirect: "https://shop.test"}, {Host: "closed.test", Lock: "x"}, {Host: "new.test"}, {Host: "alice.test"}}
-	for _, name := range []string{"shop.test", "www.shop.test", "closed.test", "alice.test"} {
+	h.routes = []edgeapi.Route{{Host: "shop.test"}, {Host: "www.shop.test", Redirect: "https://shop.test"}, {Host: "closed.test", Lock: "x"}, {Host: "new.test"}, {Host: "alice.test"}, {Host: "calm-otter.sites.test"}}
+	for _, name := range []string{"shop.test", "www.shop.test", "closed.test", "alice.test", "*.sites.test"} {
 		h.certs = append(h.certs, edgeapi.Certificate{Host: name})
 	}
 	h.write(edgeEnv, "INNKEEPER_EDGE_PANEL=panel.test\n")
-	if got, err := h.Hosts(t.Context()); err != nil || !slices.Equal(got, []string{"alice.test", "shop.test", "panel.test"}) {
+	if got, err := h.Hosts(t.Context()); err != nil || !slices.Equal(got, []string{"alice.test", "calm-otter.sites.test", "shop.test", "panel.test"}) {
 		t.Errorf("%q, %v", got, err)
 	}
 	h.noEdge = true

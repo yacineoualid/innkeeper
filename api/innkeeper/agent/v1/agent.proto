@@ -1773,6 +1773,9 @@ message SiteDomain {
   // For an alias that redirects, the domain it redirects to; empty for a
   // domain that serves the site.
   string redirect_to = 2;
+  // Search engines are told not to list the site at this name: it is there until the site has a
+  // domain of its own (ADR-0051).
+  bool unlisted = 3;
 }
 
 // DatabaseSpec is a database of a hosting account (ADR-0023). The agent

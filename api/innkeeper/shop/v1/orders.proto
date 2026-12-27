@@ -117,6 +117,8 @@ enum NeedKind {
   NEED_KIND_RENEWALS = 15;
   // A place for backups.
   NEED_KIND_BACKUPS = 16;
+  // A domain below which new sites have their first address.
+  NEED_KIND_SITE_ADDRESSES = 17;
 }
 
 message Need {

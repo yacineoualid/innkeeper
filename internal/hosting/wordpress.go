@@ -83,7 +83,7 @@ func hostsOf(ctx context.Context, q *db.Queries, st db.GetSiteForSyncRow) (siteH
 			out.domains = append(out.domains, d.Name)
 		}
 	}
-	out.preview = site.PreviewDomain(st.Name, st.AccountName, ipv4)
+	out.preview = previewOf(st.Preview, st.Name, st.AccountName, ipv4)
 	return out, nil
 }
 

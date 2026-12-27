@@ -57,6 +57,8 @@ const (
 	NeedKind_NEED_KIND_RENEWALS NeedKind = 15
 	// A place for backups.
 	NeedKind_NEED_KIND_BACKUPS NeedKind = 16
+	// A domain below which new sites have their first address.
+	NeedKind_NEED_KIND_SITE_ADDRESSES NeedKind = 17
 )
 
 // Enum value maps for NeedKind.
@@ -79,25 +81,27 @@ var (
 		14: "NEED_KIND_LANGUAGES",
 		15: "NEED_KIND_RENEWALS",
 		16: "NEED_KIND_BACKUPS",
+		17: "NEED_KIND_SITE_ADDRESSES",
 	}
 	NeedKind_value = map[string]int32{
-		"NEED_KIND_UNSPECIFIED":   0,
-		"NEED_KIND_SELLER":        1,
-		"NEED_KIND_TAXES":         2,
-		"NEED_KIND_PRODUCT":       3,
-		"NEED_KIND_PAYMENT":       4,
-		"NEED_KIND_EMAIL":         5,
-		"NEED_KIND_ADDRESS":       6,
-		"NEED_KIND_SERVER":        7,
-		"NEED_KIND_TERMS":         8,
-		"NEED_KIND_PRIVACY":       9,
-		"NEED_KIND_WITHDRAWAL":    10,
-		"NEED_KIND_PROVIDER":      11,
-		"NEED_KIND_ACCESSIBILITY": 12,
-		"NEED_KIND_DATA":          13,
-		"NEED_KIND_LANGUAGES":     14,
-		"NEED_KIND_RENEWALS":      15,
-		"NEED_KIND_BACKUPS":       16,
+		"NEED_KIND_UNSPECIFIED":    0,
+		"NEED_KIND_SELLER":         1,
+		"NEED_KIND_TAXES":          2,
+		"NEED_KIND_PRODUCT":        3,
+		"NEED_KIND_PAYMENT":        4,
+		"NEED_KIND_EMAIL":          5,
+		"NEED_KIND_ADDRESS":        6,
+		"NEED_KIND_SERVER":         7,
+		"NEED_KIND_TERMS":          8,
+		"NEED_KIND_PRIVACY":        9,
+		"NEED_KIND_WITHDRAWAL":     10,
+		"NEED_KIND_PROVIDER":       11,
+		"NEED_KIND_ACCESSIBILITY":  12,
+		"NEED_KIND_DATA":           13,
+		"NEED_KIND_LANGUAGES":      14,
+		"NEED_KIND_RENEWALS":       15,
+		"NEED_KIND_BACKUPS":        16,
+		"NEED_KIND_SITE_ADDRESSES": 17,
 	}
 )
 
@@ -745,7 +749,7 @@ const file_innkeeper_shop_v1_orders_proto_rawDesc = "" +
 	"\x04kind\x18\x01 \x01(\x0e2\x1b.innkeeper.shop.v1.NeedKindR\x04kind\x12\x10\n" +
 	"\x03met\x18\x02 \x01(\bR\x03met\x12\x16\n" +
 	"\x06advice\x18\x03 \x01(\bR\x06advice\x12\x18\n" +
-	"\amissing\x18\x04 \x01(\tR\amissing*\x97\x03\n" +
+	"\amissing\x18\x04 \x01(\tR\amissing*\xb5\x03\n" +
 	"\bNeedKind\x12\x19\n" +
 	"\x15NEED_KIND_UNSPECIFIED\x10\x00\x12\x14\n" +
 	"\x10NEED_KIND_SELLER\x10\x01\x12\x13\n" +
@@ -764,7 +768,8 @@ const file_innkeeper_shop_v1_orders_proto_rawDesc = "" +
 	"\x0eNEED_KIND_DATA\x10\r\x12\x17\n" +
 	"\x13NEED_KIND_LANGUAGES\x10\x0e\x12\x16\n" +
 	"\x12NEED_KIND_RENEWALS\x10\x0f\x12\x15\n" +
-	"\x11NEED_KIND_BACKUPS\x10\x102\xc8\x02\n" +
+	"\x11NEED_KIND_BACKUPS\x10\x10\x12\x1c\n" +
+	"\x18NEED_KIND_SITE_ADDRESSES\x10\x112\xc8\x02\n" +
 	"\fOrderService\x12f\n" +
 	"\bReadShop\x12\".innkeeper.shop.v1.ReadShopRequest\x1a#.innkeeper.shop.v1.ReadShopResponse\"\x11\xd2\xf3\x18\n" +
 	"sales.read\x90\x02\x01\x12b\n" +

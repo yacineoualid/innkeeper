@@ -36,6 +36,7 @@ const actions: Record<string, string> = {
   "shop.order_accepted": "Order accepted",
   "shop.order_lapsed": "Order lapsed without a transfer",
   "shop.set": "Shop opened, closed or changed",
+  "sites.new_domain_changed": "Domain for the addresses of new sites changed",
   "sales.terms_role_set": "Said what one of your terms is",
   "sales.terms_agreed": "Customer agreed to your terms",
   "sales.taxes_saved": "How you stand with the tax office saved",

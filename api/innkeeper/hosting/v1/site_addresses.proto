@@ -1,0 +1,67 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.hosting.v1;
+
+import "google/protobuf/timestamp.proto";
+import "innkeeper/hosting/v1/sites.proto";
+import "innkeeper/options/v1/options.proto";
+
+// SiteAddressService is about the address that new sites get until they have a domain of their
+// own: a made-up name below a domain of the host's, such as
+// quiet-otter.sites.example.com (ADR-0051, decision 22).
+service SiteAddressService {
+  rpc GetNewSiteDomain(GetNewSiteDomainRequest) returns (GetNewSiteDomainResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "settings.read";
+  }
+  // SetNewSiteDomain changes the domain for the sites that are made from now on, and looks where
+  // it leads. Those that are there keep their address.
+  rpc SetNewSiteDomain(SetNewSiteDomainRequest) returns (SetNewSiteDomainResponse) {
+    option (innkeeper.options.v1.permission) = "settings.manage";
+  }
+  // LookAtNewSiteDomain looks again where it leads.
+  rpc LookAtNewSiteDomain(LookAtNewSiteDomainRequest) returns (LookAtNewSiteDomainResponse) {
+    option (innkeeper.options.v1.permission) = "settings.manage";
+  }
+}
+
+message NewSiteDomain {
+  // Such as sites.example.com. Empty for none: then new sites are at sslip.io.
+  string domain = 1;
+  // Whether all names below it lead here. Until then, new sites are at sslip.io.
+  bool leads_here = 2;
+  // Where they lead now, and what kept Innkeeper from finding that.
+  repeated string found = 3;
+  string problem = 4;
+  // What has to be in the domain's DNS.
+  repeated DnsRecord records = 5;
+  google.protobuf.Timestamp looked_at = 6;
+  // One certificate is for all of them, as the domain's DNS is here. Otherwise each site gets
+  // its own.
+  bool one_certificate = 7;
+  // How many sites have an address below it.
+  uint32 sites = 8;
+}
+
+message GetNewSiteDomainRequest {}
+
+message GetNewSiteDomainResponse {
+  NewSiteDomain domain = 1;
+}
+
+message SetNewSiteDomainRequest {
+  // Empty for none.
+  string domain = 1;
+}
+
+message SetNewSiteDomainResponse {
+  NewSiteDomain domain = 1;
+}
+
+message LookAtNewSiteDomainRequest {}
+
+message LookAtNewSiteDomainResponse {
+  NewSiteDomain domain = 1;
+}

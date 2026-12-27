@@ -20,7 +20,6 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/auth"
 	"github.com/yacineoualid/innkeeper/internal/edge/edgeapi"
-	"github.com/yacineoualid/innkeeper/internal/hosting/site"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
 	"github.com/yacineoualid/innkeeper/internal/setup"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
@@ -162,7 +161,7 @@ func lockedHost(ctx context.Context, q *db.Queries, id uuid.UUID, asked string) 
 			hosts = append(hosts, d.Name)
 		}
 	}
-	if preview := site.PreviewDomain(st.Name, st.AccountName, ipv4); preview != "" {
+	if preview := previewOf(st.Preview, st.Name, st.AccountName, ipv4); preview != "" {
 		hosts = append(hosts, preview)
 	}
 	switch {

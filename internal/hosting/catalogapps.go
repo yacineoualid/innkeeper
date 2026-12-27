@@ -131,7 +131,11 @@ func (h catalogHandler) InstallCatalogApp(ctx context.Context, req *hostingv1.In
 			return connect.NewError(connect.CodeFailedPrecondition,
 				"an app named "+name+" was removed from this project and its data was kept, which a new installation cannot open: choose another name")
 		}
-		address, err := siteAddress(ctx, q, a.Name, name, primaryOf(domains))
+		preview, err := newPreview(ctx, q)
+		if err != nil {
+			return err
+		}
+		address, err := siteAddress(ctx, q, a.Name, name, preview, primaryOf(domains))
 		if err != nil {
 			return err
 		}
@@ -152,7 +156,7 @@ func (h catalogHandler) InstallCatalogApp(ctx context.Context, req *hostingv1.In
 		// Closed until its owner opens it: the first visitor to a new app
 		// becomes its administrator, or its first password is public.
 		created, err = sites.insert(ctx, tx, q, a, newSite{
-			name: name, kind: site.KindApp, app: to, domains: domains, locked: true, by: p.UserID, ip: ip, now: now,
+			name: name, kind: site.KindApp, app: to, domains: domains, preview: &preview, locked: true, by: p.UserID, ip: ip, now: now,
 		})
 		return err
 	})
@@ -171,7 +175,7 @@ func (h catalogHandler) InstallCatalogApp(ctx context.Context, req *hostingv1.In
 
 // siteAddress is where a site is: its primary domain, or else its preview;
 // "" if it has neither, as the server's public address is not known.
-func siteAddress(ctx context.Context, q *db.Queries, account, name, primary string) (string, error) {
+func siteAddress(ctx context.Context, q *db.Queries, account, name, madeUp, primary string) (string, error) {
 	if primary != "" {
 		return "https://" + primary, nil
 	}
@@ -179,7 +183,7 @@ func siteAddress(ctx context.Context, q *db.Queries, account, name, primary stri
 	if err != nil {
 		return "", err
 	}
-	if preview := site.PreviewDomain(name, account, ipv4); preview != "" {
+	if preview := previewOf(madeUp, name, account, ipv4); preview != "" {
 		return "https://" + preview, nil
 	}
 	return "", nil
@@ -211,7 +215,7 @@ func addressNow(ctx context.Context, q *db.Queries, id uuid.UUID) (string, error
 			primary = d.Name
 		}
 	}
-	return siteAddress(ctx, q, st.AccountName, st.Name, primary)
+	return siteAddress(ctx, q, st.AccountName, st.Name, st.Preview, primary)
 }
 
 // followAddress tells an app from the catalogue that its site moved from the

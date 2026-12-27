@@ -133,7 +133,7 @@ func (h siteHandler) list(ctx context.Context, q *db.Queries, account *uuid.UUID
 		out[i].DnsRecords = slices.DeleteFunc(out[i].GetDnsRecords(), func(r *hostingv1.DnsRecord) bool { _, here := zones[r.GetName()]; return here })
 		out[i].Installation = installations[r.ID]
 		out[i].PathRoutes = routesBySite[r.ID]
-		out[i].PreviewDomain = site.PreviewDomain(r.Name, r.AccountName, ipv4)
+		out[i].PreviewDomain = previewOf(r.Preview, r.Name, r.AccountName, ipv4)
 		if o, ok := objects[r.ID]; ok {
 			out[i].State, out[i].Reason, out[i].Message = siteState(r.Generation, o)
 		}
@@ -141,7 +141,11 @@ func (h siteHandler) list(ctx context.Context, q *db.Queries, account *uuid.UUID
 			if z, ok := zones[d.GetName()]; ok {
 				d.Zone, d.ZoneUsed, d.ZoneRecords = z.Zone, z.Leads == leadsHere, z.ByItself
 			}
-			if c := certs[r.NodeID][d.GetName()]; c != nil {
+			c := certs[r.NodeID][d.GetName()]
+			if c == nil {
+				c = certs[r.NodeID][edgeapi.Above(d.GetName())]
+			}
+			if c != nil {
 				d.CertificateNotAfter, d.CertificateIssuer = c.GetNotAfter(), c.GetIssuer()
 			}
 		}
@@ -272,6 +276,8 @@ type newSite struct {
 	// app is what serves an App site.
 	app     backend
 	domains []newDomain
+	// preview is the address that was made up for it; nil to have one made up.
+	preview *string
 	// besideOthers takes them although others have some beside them.
 	besideOthers bool
 	// locked closes the site to visitors from the start.
@@ -288,10 +294,17 @@ func (h siteHandler) insert(ctx context.Context, tx pgx.Tx, q *db.Queries, a db.
 	if err := plans.Take(ctx, q, a.ID, map[plans.Kind]int{plans.Sites: 1}); err != nil {
 		return db.Site{}, err
 	}
+	if n.preview == nil {
+		made, err := newPreview(ctx, q)
+		if err != nil {
+			return db.Site{}, err
+		}
+		n.preview = &made
+	}
 	created, err := q.InsertSite(ctx, db.InsertSiteParams{
 		AccountID: a.ID, Name: n.name, Kind: n.kind, PhpVersion: n.phpVersion, AppProcessID: n.app.process,
 		ContainerAppID: n.app.container, ContainerService: n.app.service, ContainerPort: n.app.port,
-		CreatedBy: &n.by, Now: n.now,
+		Preview: *n.preview, CreatedBy: &n.by, Now: n.now,
 	})
 	if store.IsUniqueViolation(err) {
 		return created, connect.NewError(connect.CodeAlreadyExists, "the project already has a site named "+n.name)
@@ -879,8 +892,8 @@ func (s *Service) syncSite(ctx context.Context, e jobs.Event) error {
 			if err != nil {
 				return err
 			}
-			if p := site.PreviewDomain(st.Name, st.AccountName, ipv4); p != "" {
-				spec.Domains = append(spec.Domains, &agentv1.SiteDomain{Name: p})
+			if p := previewOf(st.Preview, st.Name, st.AccountName, ipv4); p != "" {
+				spec.Domains = append(spec.Domains, &agentv1.SiteDomain{Name: p, Unlisted: st.Preview != ""})
 			}
 			obj.Spec = &agentv1.DesiredObject{Spec: &agentv1.DesiredObject_Site{Site: spec}}
 		}

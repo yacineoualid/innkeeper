@@ -5,6 +5,7 @@ package edges
 import (
 	"context"
 	"log/slog"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -15,6 +16,8 @@ import (
 
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
 	setupv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/setup/v1"
+	"github.com/yacineoualid/innkeeper/internal/hosting"
+	"github.com/yacineoualid/innkeeper/internal/jobs"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 	"github.com/yacineoualid/innkeeper/internal/store/storetest"
@@ -168,5 +171,49 @@ func TestMailHost(t *testing.T) {
 	}
 	if got := names(); got != "host1.example.net" {
 		t.Errorf("with mail: %s", got)
+	}
+}
+
+// TestNewSites: the edge gets the domain for new sites once its DNS is here, and hears of each
+// change (ADR-0051, decision 22).
+func TestNewSites(t *testing.T) {
+	st := storetest.New(t)
+	q := st.Queries()
+	edge := addNode(t, q, "main", "control", "edge", "web")
+	exec := func(sql string, args ...any) {
+		t.Helper()
+		if _, err := st.Pool().Exec(bg, sql, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	exec(`INSERT INTO new_sites (domain, leads_here, updated_at) VALUES ('sites.example.com', true, now())`)
+	account := uuid.New()
+	exec(`INSERT INTO hosting_accounts (id, name, node_id, cpu_percent, memory_bytes, processes, disk_bytes, created_at, updated_at) VALUES ($1, 'host', $2, 100, 1073741824, 100, 1073741824, now(), now())`, account, edge)
+	exec(`INSERT INTO zones (account_id, name, leads, serial, version, created_at, updated_at) VALUES ($1, 'example.com', 'used', 1, 1, now(), now())`, account)
+	sub := New(st, nil, slog.New(slog.DiscardHandler)).Subscribers()[0]
+	if !slices.Contains(sub.Types, hosting.EventNewSitesChanged) {
+		t.Errorf("it hears of %v", sub.Types)
+	}
+	wildcards := func() []string {
+		t.Helper()
+		if err := sub.Handle(bg, jobs.Event{Type: hosting.EventNewSitesChanged}); err != nil {
+			t.Fatal(err)
+		}
+		row, err := q.GetNodeObject(bg, db.GetNodeObjectParams{NodeID: edge, Kind: Kind, ObjectID: edge})
+		if err != nil {
+			t.Fatal(err)
+		}
+		o := &agentv1.DesiredObject{}
+		if err := proto.Unmarshal(row.Spec, o); err != nil {
+			t.Fatal(err)
+		}
+		return o.GetEdge().GetWildcards()
+	}
+	if got := wildcards(); !slices.Equal(got, []string{"*.sites.example.com"}) {
+		t.Errorf("the edge gets %v", got)
+	}
+	exec(`UPDATE new_sites SET leads_here = false`)
+	if got := wildcards(); len(got) != 0 {
+		t.Errorf("once it leads elsewhere, the edge gets %v", got)
 	}
 }

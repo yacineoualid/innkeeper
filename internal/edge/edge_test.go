@@ -15,6 +15,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -583,6 +584,77 @@ func TestControlAPIWaitsUntilReady(t *testing.T) {
 	h.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/status", nil))
 	if rec.Body.String() != "ok" {
 		t.Errorf("after ready: %q", rec.Body.String())
+	}
+}
+
+// TestEdgeUnlisted: search engines are told not to list a site at the address that it has until
+// it gets a domain, whatever answers there (ADR-0051).
+func TestEdgeUnlisted(t *testing.T) {
+	if testing.Short() {
+		t.Skip("runs Caddy")
+	}
+	backend := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/says" {
+			w.Header().Set("X-Robots-Tag", "noarchive")
+		}
+		_, _ = io.WriteString(w, "hello")
+	}))
+	defer backend.Close()
+	home := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(home, "public"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(home, "public", "index.html"), []byte("hello"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	c, done := startEdge(ctx, t, t.TempDir())
+	addr := strings.TrimPrefix(backend.URL, "http://")
+	routes := []Route{
+		{Host: "calm-otter.sites.test", Backend: addr, Unlisted: true},
+		{Host: "example.test", Backend: addr},
+		{Host: "keen-fox.sites.test", Home: home, Root: "public", Unlisted: true},
+	}
+	client := edgeapi.NewClient(c.Control)
+	if err := client.PutRoutes(t.Context(), routes); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := client.Routes(t.Context()); err != nil || !slices.EqualFunc(got, routes, Route.Equal) || got[0].Equal(Route{Host: routes[0].Host, Backend: addr}) {
+		t.Errorf("the edge has %+v, %v", got, err)
+	}
+	for _, tc := range []struct{ host, path, want string }{
+		{"calm-otter.sites.test", "/", "noindex"},
+		{"calm-otter.sites.test", "/says", "noindex noarchive"},
+		{"keen-fox.sites.test", "/", "noindex"},
+		{"keen-fox.sites.test", "/nothing", "noindex"},
+		{"example.test", "/", ""},
+		{"example.test", "/says", "noarchive"},
+	} {
+		tr := &http.Transport{
+			TLSClientConfig: &tls.Config{ServerName: tc.host, InsecureSkipVerify: true}, //nolint:gosec // the test CA is not trusted
+			DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+				var d net.Dialer
+				return d.DialContext(ctx, "tcp", net.JoinHostPort(c.Bind, strconv.Itoa(c.HTTPSPort)))
+			},
+		}
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "https://"+tc.host+tc.path, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp, err := (&http.Client{Transport: tr, Timeout: 10 * time.Second}).Do(req)
+		if err != nil {
+			t.Fatalf("%s%s: %v", tc.host, tc.path, err)
+		}
+		_ = resp.Body.Close()
+		tr.CloseIdleConnections()
+		if got := strings.Join(resp.Header.Values("X-Robots-Tag"), " "); got != tc.want {
+			t.Errorf("%s%s: %q, want %q", tc.host, tc.path, got, tc.want)
+		}
+	}
+	cancel()
+	if err := <-done; err != nil {
+		t.Errorf("Run: %v", err)
 	}
 }
 

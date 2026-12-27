@@ -85,10 +85,7 @@ func (c *siteChecks) check(ctx context.Context, now time.Time, failing map[strin
 	if err != nil {
 		return nil
 	}
-	has := make(map[string]bool, len(certs))
-	for _, cert := range certs {
-		has[cert.Host] = true
-	}
+	has := edgeapi.HaveCertificate(certs)
 
 	var (
 		wg   sync.WaitGroup
@@ -100,7 +97,7 @@ func (c *siteChecks) check(ctx context.Context, now time.Time, failing map[strin
 		// The main domain, or the preview while that has no certificate yet.
 		host := ""
 		for _, h := range hosts {
-			if has[h] {
+			if has(h) {
 				host = h
 				break
 			}

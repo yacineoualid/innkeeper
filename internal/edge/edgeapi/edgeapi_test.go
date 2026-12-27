@@ -105,3 +105,15 @@ func TestClientNotRunning(t *testing.T) {
 		t.Errorf("no socket: %v, want ErrNotRunning", err)
 	}
 }
+
+func TestHaveCertificate(t *testing.T) {
+	has := HaveCertificate([]Certificate{{Host: "example.com"}, {Host: "*.sites.example.com"}})
+	for host, want := range map[string]bool{
+		"example.com": true, "quiet-otter.sites.example.com": true, "*.sites.example.com": true,
+		"www.example.com": false, "sites.example.com": false, "a.b.sites.example.com": false, "com": false, "": false,
+	} {
+		if has(host) != want {
+			t.Errorf("%q: %v", host, !want)
+		}
+	}
+}

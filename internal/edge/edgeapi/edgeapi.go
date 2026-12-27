@@ -153,6 +153,8 @@ type Route struct {
 	// Suspended has the host, its paths included, say that the site is not available, as
 	// its project is suspended (ADR-0044). It has a Lock besides, which no key opens.
 	Suspended bool `json:"suspended,omitempty"`
+	// Unlisted has search engines told not to list what they find at this host (ADR-0051).
+	Unlisted bool `json:"unlisted,omitempty"`
 	// FreeSignIns leaves out the limit on failed sign-ins to a WordPress
 	// (ADR-0029, decision 17).
 	FreeSignIns bool `json:"free_sign_ins,omitempty"`
@@ -229,7 +231,7 @@ type PathRoute struct {
 // Equal reports whether two routes say the same, owners by their value.
 func (r Route) Equal(o Route) bool {
 	return r.Host == o.Host && r.Backend == o.Backend && sameOwner(r.Owner, o.Owner) && r.Home == o.Home &&
-		r.Root == o.Root && r.Redirect == o.Redirect && r.Lock == o.Lock && r.Suspended == o.Suspended && r.FreeSignIns == o.FreeSignIns && r.Webmail == o.Webmail && sameCache(r.Cache, o.Cache) && samePlaces(r.Places, o.Places) && sameMail(r.Mail, o.Mail) && sameRules(r.Rules, o.Rules) && slices.EqualFunc(r.Paths, o.Paths, func(a, b PathRoute) bool {
+		r.Root == o.Root && r.Redirect == o.Redirect && r.Lock == o.Lock && r.Suspended == o.Suspended && r.Unlisted == o.Unlisted && r.FreeSignIns == o.FreeSignIns && r.Webmail == o.Webmail && sameCache(r.Cache, o.Cache) && samePlaces(r.Places, o.Places) && sameMail(r.Mail, o.Mail) && sameRules(r.Rules, o.Rules) && slices.EqualFunc(r.Paths, o.Paths, func(a, b PathRoute) bool {
 		return a.Prefix == b.Prefix && a.Backend == b.Backend && sameOwner(a.Owner, b.Owner)
 	})
 }
@@ -250,6 +252,23 @@ type Certificate struct {
 	// Issuer is the common name of the CA that issued it.
 	Issuer   string    `json:"issuer"`
 	NotAfter time.Time `json:"not_after"`
+}
+
+// Above is the name for all names beside a host that a certificate may have instead of the
+// host's own: *.example.com for shop.example.com.
+func Above(host string) string {
+	_, parent, _ := strings.Cut(host, ".")
+	return "*." + parent
+}
+
+// HaveCertificate tells of hosts whether the edge has a certificate for them, their own or one
+// for all names beside them.
+func HaveCertificate(certs []Certificate) func(host string) bool {
+	has := make(map[string]bool, len(certs))
+	for _, c := range certs {
+		has[c.Host] = true
+	}
+	return func(host string) bool { return has[host] || has[Above(host)] }
 }
 
 // ErrNotRunning means nothing answers on the control socket.
