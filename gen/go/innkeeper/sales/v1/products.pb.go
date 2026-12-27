@@ -335,7 +335,11 @@ type Product struct {
 	Subscriptions uint32 `protobuf:"varint,12,opt,name=subscriptions,proto3" json:"subscriptions,omitempty"`
 	// Of something else: people do it, such as moving a site, and not a program. The tax
 	// office tells the two apart (ADR-0046).
-	ByHand        bool `protobuf:"varint,13,opt,name=by_hand,json=byHand,proto3" json:"by_hand,omitempty"`
+	ByHand bool `protobuf:"varint,13,opt,name=by_hand,json=byHand,proto3" json:"by_hand,omitempty"`
+	// The language of the name and the description: the host's usual one when it was made.
+	Language string `protobuf:"bytes,14,opt,name=language,proto3" json:"language,omitempty"`
+	// The same in others.
+	Words         []*ProductWords `protobuf:"bytes,15,rep,name=words,proto3" json:"words,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -461,6 +465,20 @@ func (x *Product) GetByHand() bool {
 	return false
 }
 
+func (x *Product) GetLanguage() string {
+	if x != nil {
+		return x.Language
+	}
+	return ""
+}
+
+func (x *Product) GetWords() []*ProductWords {
+	if x != nil {
+		return x.Words
+	}
+	return nil
+}
+
 type ListProductsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -498,8 +516,10 @@ func (*ListProductsRequest) Descriptor() ([]byte, []int) {
 }
 
 type ListProductsResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Products      []*Product             `protobuf:"bytes,1,rep,name=products,proto3" json:"products,omitempty"`
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Products []*Product             `protobuf:"bytes,1,rep,name=products,proto3" json:"products,omitempty"`
+	// The host's usual language, in which new ones are described.
+	Language      string `protobuf:"bytes,2,opt,name=language,proto3" json:"language,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -541,6 +561,77 @@ func (x *ListProductsResponse) GetProducts() []*Product {
 	return nil
 }
 
+func (x *ListProductsResponse) GetLanguage() string {
+	if x != nil {
+		return x.Language
+	}
+	return ""
+}
+
+// ProductWords is what a product is called and says in another language.
+type ProductWords struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// "en" or "de".
+	Language string `protobuf:"bytes,1,opt,name=language,proto3" json:"language,omitempty"`
+	// 1 to 80 characters.
+	Name string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	// At most 2,000 characters.
+	Description   string `protobuf:"bytes,3,opt,name=description,proto3" json:"description,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ProductWords) Reset() {
+	*x = ProductWords{}
+	mi := &file_innkeeper_sales_v1_products_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ProductWords) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ProductWords) ProtoMessage() {}
+
+func (x *ProductWords) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_sales_v1_products_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ProductWords.ProtoReflect.Descriptor instead.
+func (*ProductWords) Descriptor() ([]byte, []int) {
+	return file_innkeeper_sales_v1_products_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *ProductWords) GetLanguage() string {
+	if x != nil {
+		return x.Language
+	}
+	return ""
+}
+
+func (x *ProductWords) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *ProductWords) GetDescription() string {
+	if x != nil {
+		return x.Description
+	}
+	return ""
+}
+
 // ProductDetails is what can change of a product.
 type ProductDetails struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -555,14 +646,16 @@ type ProductDetails struct {
 	// there or not. A change holds for all who have it, at once, as that of a plan does.
 	Extras []*v1.Limit `protobuf:"bytes,5,rep,name=extras,proto3" json:"extras,omitempty"`
 	// For something else, and only for that: people do it, and not a program.
-	ByHand        bool `protobuf:"varint,6,opt,name=by_hand,json=byHand,proto3" json:"by_hand,omitempty"`
+	ByHand bool `protobuf:"varint,6,opt,name=by_hand,json=byHand,proto3" json:"by_hand,omitempty"`
+	// At most one for each other language. What is missing is shown as above.
+	Words         []*ProductWords `protobuf:"bytes,7,rep,name=words,proto3" json:"words,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ProductDetails) Reset() {
 	*x = ProductDetails{}
-	mi := &file_innkeeper_sales_v1_products_proto_msgTypes[4]
+	mi := &file_innkeeper_sales_v1_products_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -574,7 +667,7 @@ func (x *ProductDetails) String() string {
 func (*ProductDetails) ProtoMessage() {}
 
 func (x *ProductDetails) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_sales_v1_products_proto_msgTypes[4]
+	mi := &file_innkeeper_sales_v1_products_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -587,7 +680,7 @@ func (x *ProductDetails) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProductDetails.ProtoReflect.Descriptor instead.
 func (*ProductDetails) Descriptor() ([]byte, []int) {
-	return file_innkeeper_sales_v1_products_proto_rawDescGZIP(), []int{4}
+	return file_innkeeper_sales_v1_products_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *ProductDetails) GetName() string {
@@ -632,6 +725,13 @@ func (x *ProductDetails) GetByHand() bool {
 	return false
 }
 
+func (x *ProductDetails) GetWords() []*ProductWords {
+	if x != nil {
+		return x.Words
+	}
+	return nil
+}
+
 // NewPrice is a price that is to be offered.
 type NewPrice struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
@@ -647,7 +747,7 @@ type NewPrice struct {
 
 func (x *NewPrice) Reset() {
 	*x = NewPrice{}
-	mi := &file_innkeeper_sales_v1_products_proto_msgTypes[5]
+	mi := &file_innkeeper_sales_v1_products_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -659,7 +759,7 @@ func (x *NewPrice) String() string {
 func (*NewPrice) ProtoMessage() {}
 
 func (x *NewPrice) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_sales_v1_products_proto_msgTypes[5]
+	mi := &file_innkeeper_sales_v1_products_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -672,7 +772,7 @@ func (x *NewPrice) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NewPrice.ProtoReflect.Descriptor instead.
 func (*NewPrice) Descriptor() ([]byte, []int) {
-	return file_innkeeper_sales_v1_products_proto_rawDescGZIP(), []int{5}
+	return file_innkeeper_sales_v1_products_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *NewPrice) GetPeriod() Period {
@@ -715,7 +815,7 @@ type CreateProductRequest struct {
 
 func (x *CreateProductRequest) Reset() {
 	*x = CreateProductRequest{}
-	mi := &file_innkeeper_sales_v1_products_proto_msgTypes[6]
+	mi := &file_innkeeper_sales_v1_products_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -727,7 +827,7 @@ func (x *CreateProductRequest) String() string {
 func (*CreateProductRequest) ProtoMessage() {}
 
 func (x *CreateProductRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_sales_v1_products_proto_msgTypes[6]
+	mi := &file_innkeeper_sales_v1_products_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -740,7 +840,7 @@ func (x *CreateProductRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateProductRequest.ProtoReflect.Descriptor instead.
 func (*CreateProductRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_sales_v1_products_proto_rawDescGZIP(), []int{6}
+	return file_innkeeper_sales_v1_products_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *CreateProductRequest) GetKind() ProductKind {
@@ -773,7 +873,7 @@ type CreateProductResponse struct {
 
 func (x *CreateProductResponse) Reset() {
 	*x = CreateProductResponse{}
-	mi := &file_innkeeper_sales_v1_products_proto_msgTypes[7]
+	mi := &file_innkeeper_sales_v1_products_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -785,7 +885,7 @@ func (x *CreateProductResponse) String() string {
 func (*CreateProductResponse) ProtoMessage() {}
 
 func (x *CreateProductResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_sales_v1_products_proto_msgTypes[7]
+	mi := &file_innkeeper_sales_v1_products_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -798,7 +898,7 @@ func (x *CreateProductResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateProductResponse.ProtoReflect.Descriptor instead.
 func (*CreateProductResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_sales_v1_products_proto_rawDescGZIP(), []int{7}
+	return file_innkeeper_sales_v1_products_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *CreateProductResponse) GetProduct() *Product {
@@ -818,7 +918,7 @@ type UpdateProductRequest struct {
 
 func (x *UpdateProductRequest) Reset() {
 	*x = UpdateProductRequest{}
-	mi := &file_innkeeper_sales_v1_products_proto_msgTypes[8]
+	mi := &file_innkeeper_sales_v1_products_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -830,7 +930,7 @@ func (x *UpdateProductRequest) String() string {
 func (*UpdateProductRequest) ProtoMessage() {}
 
 func (x *UpdateProductRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_sales_v1_products_proto_msgTypes[8]
+	mi := &file_innkeeper_sales_v1_products_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -843,7 +943,7 @@ func (x *UpdateProductRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateProductRequest.ProtoReflect.Descriptor instead.
 func (*UpdateProductRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_sales_v1_products_proto_rawDescGZIP(), []int{8}
+	return file_innkeeper_sales_v1_products_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *UpdateProductRequest) GetId() string {
@@ -869,7 +969,7 @@ type UpdateProductResponse struct {
 
 func (x *UpdateProductResponse) Reset() {
 	*x = UpdateProductResponse{}
-	mi := &file_innkeeper_sales_v1_products_proto_msgTypes[9]
+	mi := &file_innkeeper_sales_v1_products_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -881,7 +981,7 @@ func (x *UpdateProductResponse) String() string {
 func (*UpdateProductResponse) ProtoMessage() {}
 
 func (x *UpdateProductResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_sales_v1_products_proto_msgTypes[9]
+	mi := &file_innkeeper_sales_v1_products_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -894,7 +994,7 @@ func (x *UpdateProductResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateProductResponse.ProtoReflect.Descriptor instead.
 func (*UpdateProductResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_sales_v1_products_proto_rawDescGZIP(), []int{9}
+	return file_innkeeper_sales_v1_products_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *UpdateProductResponse) GetProduct() *Product {
@@ -915,7 +1015,7 @@ type SetPricesRequest struct {
 
 func (x *SetPricesRequest) Reset() {
 	*x = SetPricesRequest{}
-	mi := &file_innkeeper_sales_v1_products_proto_msgTypes[10]
+	mi := &file_innkeeper_sales_v1_products_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -927,7 +1027,7 @@ func (x *SetPricesRequest) String() string {
 func (*SetPricesRequest) ProtoMessage() {}
 
 func (x *SetPricesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_sales_v1_products_proto_msgTypes[10]
+	mi := &file_innkeeper_sales_v1_products_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -940,7 +1040,7 @@ func (x *SetPricesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetPricesRequest.ProtoReflect.Descriptor instead.
 func (*SetPricesRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_sales_v1_products_proto_rawDescGZIP(), []int{10}
+	return file_innkeeper_sales_v1_products_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *SetPricesRequest) GetProductId() string {
@@ -966,7 +1066,7 @@ type SetPricesResponse struct {
 
 func (x *SetPricesResponse) Reset() {
 	*x = SetPricesResponse{}
-	mi := &file_innkeeper_sales_v1_products_proto_msgTypes[11]
+	mi := &file_innkeeper_sales_v1_products_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -978,7 +1078,7 @@ func (x *SetPricesResponse) String() string {
 func (*SetPricesResponse) ProtoMessage() {}
 
 func (x *SetPricesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_sales_v1_products_proto_msgTypes[11]
+	mi := &file_innkeeper_sales_v1_products_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -991,7 +1091,7 @@ func (x *SetPricesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetPricesResponse.ProtoReflect.Descriptor instead.
 func (*SetPricesResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_sales_v1_products_proto_rawDescGZIP(), []int{11}
+	return file_innkeeper_sales_v1_products_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *SetPricesResponse) GetProduct() *Product {
@@ -1010,7 +1110,7 @@ type ListPricesRequest struct {
 
 func (x *ListPricesRequest) Reset() {
 	*x = ListPricesRequest{}
-	mi := &file_innkeeper_sales_v1_products_proto_msgTypes[12]
+	mi := &file_innkeeper_sales_v1_products_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1022,7 +1122,7 @@ func (x *ListPricesRequest) String() string {
 func (*ListPricesRequest) ProtoMessage() {}
 
 func (x *ListPricesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_sales_v1_products_proto_msgTypes[12]
+	mi := &file_innkeeper_sales_v1_products_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1035,7 +1135,7 @@ func (x *ListPricesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListPricesRequest.ProtoReflect.Descriptor instead.
 func (*ListPricesRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_sales_v1_products_proto_rawDescGZIP(), []int{12}
+	return file_innkeeper_sales_v1_products_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *ListPricesRequest) GetProductId() string {
@@ -1054,7 +1154,7 @@ type ListPricesResponse struct {
 
 func (x *ListPricesResponse) Reset() {
 	*x = ListPricesResponse{}
-	mi := &file_innkeeper_sales_v1_products_proto_msgTypes[13]
+	mi := &file_innkeeper_sales_v1_products_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1066,7 +1166,7 @@ func (x *ListPricesResponse) String() string {
 func (*ListPricesResponse) ProtoMessage() {}
 
 func (x *ListPricesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_sales_v1_products_proto_msgTypes[13]
+	mi := &file_innkeeper_sales_v1_products_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1079,7 +1179,7 @@ func (x *ListPricesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListPricesResponse.ProtoReflect.Descriptor instead.
 func (*ListPricesResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_sales_v1_products_proto_rawDescGZIP(), []int{13}
+	return file_innkeeper_sales_v1_products_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *ListPricesResponse) GetPrices() []*Price {
@@ -1098,7 +1198,7 @@ type RemoveProductRequest struct {
 
 func (x *RemoveProductRequest) Reset() {
 	*x = RemoveProductRequest{}
-	mi := &file_innkeeper_sales_v1_products_proto_msgTypes[14]
+	mi := &file_innkeeper_sales_v1_products_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1110,7 +1210,7 @@ func (x *RemoveProductRequest) String() string {
 func (*RemoveProductRequest) ProtoMessage() {}
 
 func (x *RemoveProductRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_sales_v1_products_proto_msgTypes[14]
+	mi := &file_innkeeper_sales_v1_products_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1123,7 +1223,7 @@ func (x *RemoveProductRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveProductRequest.ProtoReflect.Descriptor instead.
 func (*RemoveProductRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_sales_v1_products_proto_rawDescGZIP(), []int{14}
+	return file_innkeeper_sales_v1_products_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *RemoveProductRequest) GetId() string {
@@ -1141,7 +1241,7 @@ type RemoveProductResponse struct {
 
 func (x *RemoveProductResponse) Reset() {
 	*x = RemoveProductResponse{}
-	mi := &file_innkeeper_sales_v1_products_proto_msgTypes[15]
+	mi := &file_innkeeper_sales_v1_products_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1153,7 +1253,7 @@ func (x *RemoveProductResponse) String() string {
 func (*RemoveProductResponse) ProtoMessage() {}
 
 func (x *RemoveProductResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_sales_v1_products_proto_msgTypes[15]
+	mi := &file_innkeeper_sales_v1_products_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1166,7 +1266,7 @@ func (x *RemoveProductResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveProductResponse.ProtoReflect.Descriptor instead.
 func (*RemoveProductResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_sales_v1_products_proto_rawDescGZIP(), []int{15}
+	return file_innkeeper_sales_v1_products_proto_rawDescGZIP(), []int{16}
 }
 
 var File_innkeeper_sales_v1_products_proto protoreflect.FileDescriptor
@@ -1183,7 +1283,7 @@ const file_innkeeper_sales_v1_products_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x125\n" +
 	"\bended_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\aendedAt\x12*\n" +
-	"\rsubscriptions\x18\b \x01(\rB\x04\xa0\xf4\x18\x01R\rsubscriptions\"\x85\x04\n" +
+	"\rsubscriptions\x18\b \x01(\rB\x04\xa0\xf4\x18\x01R\rsubscriptions\"\xd9\x04\n" +
 	"\aProduct\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x123\n" +
 	"\x04kind\x18\x02 \x01(\x0e2\x1f.innkeeper.sales.v1.ProductKindR\x04kind\x12\x12\n" +
@@ -1200,17 +1300,25 @@ const file_innkeeper_sales_v1_products_proto_rawDesc = "" +
 	"\n" +
 	"updated_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12$\n" +
 	"\rsubscriptions\x18\f \x01(\rR\rsubscriptions\x12\x17\n" +
-	"\aby_hand\x18\r \x01(\bR\x06byHand\"\x15\n" +
-	"\x13ListProductsRequest\"O\n" +
+	"\aby_hand\x18\r \x01(\bR\x06byHand\x12\x1a\n" +
+	"\blanguage\x18\x0e \x01(\tR\blanguage\x126\n" +
+	"\x05words\x18\x0f \x03(\v2 .innkeeper.sales.v1.ProductWordsR\x05words\"\x15\n" +
+	"\x13ListProductsRequest\"k\n" +
 	"\x14ListProductsResponse\x127\n" +
-	"\bproducts\x18\x01 \x03(\v2\x1b.innkeeper.sales.v1.ProductR\bproducts\"\xe1\x01\n" +
+	"\bproducts\x18\x01 \x03(\v2\x1b.innkeeper.sales.v1.ProductR\bproducts\x12\x1a\n" +
+	"\blanguage\x18\x02 \x01(\tR\blanguage\"`\n" +
+	"\fProductWords\x12\x1a\n" +
+	"\blanguage\x18\x01 \x01(\tR\blanguage\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12 \n" +
+	"\vdescription\x18\x03 \x01(\tR\vdescription\"\x99\x02\n" +
 	"\x0eProductDetails\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12 \n" +
 	"\vdescription\x18\x02 \x01(\tR\vdescription\x12/\n" +
 	"\x05shelf\x18\x03 \x01(\x0e2\x19.innkeeper.sales.v1.ShelfR\x05shelf\x12\x1d\n" +
 	"\aplan_id\x18\x04 \x01(\tB\x04\x98\xf4\x18\fR\x06planId\x120\n" +
 	"\x06extras\x18\x05 \x03(\v2\x18.innkeeper.plan.v1.LimitR\x06extras\x12\x17\n" +
-	"\aby_hand\x18\x06 \x01(\bR\x06byHand\"\xc5\x01\n" +
+	"\aby_hand\x18\x06 \x01(\bR\x06byHand\x126\n" +
+	"\x05words\x18\a \x03(\v2 .innkeeper.sales.v1.ProductWordsR\x05words\"\xc5\x01\n" +
 	"\bNewPrice\x122\n" +
 	"\x06period\x18\x01 \x01(\x0e2\x1a.innkeeper.sales.v1.PeriodR\x06period\x121\n" +
 	"\x06amount\x18\x02 \x01(\v2\x19.innkeeper.sales.v1.MoneyR\x06amount\x12/\n" +
@@ -1286,7 +1394,7 @@ func file_innkeeper_sales_v1_products_proto_rawDescGZIP() []byte {
 }
 
 var file_innkeeper_sales_v1_products_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_innkeeper_sales_v1_products_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
+var file_innkeeper_sales_v1_products_proto_msgTypes = make([]protoimpl.MessageInfo, 17)
 var file_innkeeper_sales_v1_products_proto_goTypes = []any{
 	(ProductKind)(0),              // 0: innkeeper.sales.v1.ProductKind
 	(Shelf)(0),                    // 1: innkeeper.sales.v1.Shelf
@@ -1295,66 +1403,69 @@ var file_innkeeper_sales_v1_products_proto_goTypes = []any{
 	(*Product)(nil),               // 4: innkeeper.sales.v1.Product
 	(*ListProductsRequest)(nil),   // 5: innkeeper.sales.v1.ListProductsRequest
 	(*ListProductsResponse)(nil),  // 6: innkeeper.sales.v1.ListProductsResponse
-	(*ProductDetails)(nil),        // 7: innkeeper.sales.v1.ProductDetails
-	(*NewPrice)(nil),              // 8: innkeeper.sales.v1.NewPrice
-	(*CreateProductRequest)(nil),  // 9: innkeeper.sales.v1.CreateProductRequest
-	(*CreateProductResponse)(nil), // 10: innkeeper.sales.v1.CreateProductResponse
-	(*UpdateProductRequest)(nil),  // 11: innkeeper.sales.v1.UpdateProductRequest
-	(*UpdateProductResponse)(nil), // 12: innkeeper.sales.v1.UpdateProductResponse
-	(*SetPricesRequest)(nil),      // 13: innkeeper.sales.v1.SetPricesRequest
-	(*SetPricesResponse)(nil),     // 14: innkeeper.sales.v1.SetPricesResponse
-	(*ListPricesRequest)(nil),     // 15: innkeeper.sales.v1.ListPricesRequest
-	(*ListPricesResponse)(nil),    // 16: innkeeper.sales.v1.ListPricesResponse
-	(*RemoveProductRequest)(nil),  // 17: innkeeper.sales.v1.RemoveProductRequest
-	(*RemoveProductResponse)(nil), // 18: innkeeper.sales.v1.RemoveProductResponse
-	(*Money)(nil),                 // 19: innkeeper.sales.v1.Money
-	(*timestamppb.Timestamp)(nil), // 20: google.protobuf.Timestamp
-	(*v1.Limit)(nil),              // 21: innkeeper.plan.v1.Limit
+	(*ProductWords)(nil),          // 7: innkeeper.sales.v1.ProductWords
+	(*ProductDetails)(nil),        // 8: innkeeper.sales.v1.ProductDetails
+	(*NewPrice)(nil),              // 9: innkeeper.sales.v1.NewPrice
+	(*CreateProductRequest)(nil),  // 10: innkeeper.sales.v1.CreateProductRequest
+	(*CreateProductResponse)(nil), // 11: innkeeper.sales.v1.CreateProductResponse
+	(*UpdateProductRequest)(nil),  // 12: innkeeper.sales.v1.UpdateProductRequest
+	(*UpdateProductResponse)(nil), // 13: innkeeper.sales.v1.UpdateProductResponse
+	(*SetPricesRequest)(nil),      // 14: innkeeper.sales.v1.SetPricesRequest
+	(*SetPricesResponse)(nil),     // 15: innkeeper.sales.v1.SetPricesResponse
+	(*ListPricesRequest)(nil),     // 16: innkeeper.sales.v1.ListPricesRequest
+	(*ListPricesResponse)(nil),    // 17: innkeeper.sales.v1.ListPricesResponse
+	(*RemoveProductRequest)(nil),  // 18: innkeeper.sales.v1.RemoveProductRequest
+	(*RemoveProductResponse)(nil), // 19: innkeeper.sales.v1.RemoveProductResponse
+	(*Money)(nil),                 // 20: innkeeper.sales.v1.Money
+	(*timestamppb.Timestamp)(nil), // 21: google.protobuf.Timestamp
+	(*v1.Limit)(nil),              // 22: innkeeper.plan.v1.Limit
 }
 var file_innkeeper_sales_v1_products_proto_depIdxs = []int32{
 	2,  // 0: innkeeper.sales.v1.Price.period:type_name -> innkeeper.sales.v1.Period
-	19, // 1: innkeeper.sales.v1.Price.amount:type_name -> innkeeper.sales.v1.Money
-	19, // 2: innkeeper.sales.v1.Price.setup:type_name -> innkeeper.sales.v1.Money
-	20, // 3: innkeeper.sales.v1.Price.created_at:type_name -> google.protobuf.Timestamp
-	20, // 4: innkeeper.sales.v1.Price.ended_at:type_name -> google.protobuf.Timestamp
+	20, // 1: innkeeper.sales.v1.Price.amount:type_name -> innkeeper.sales.v1.Money
+	20, // 2: innkeeper.sales.v1.Price.setup:type_name -> innkeeper.sales.v1.Money
+	21, // 3: innkeeper.sales.v1.Price.created_at:type_name -> google.protobuf.Timestamp
+	21, // 4: innkeeper.sales.v1.Price.ended_at:type_name -> google.protobuf.Timestamp
 	0,  // 5: innkeeper.sales.v1.Product.kind:type_name -> innkeeper.sales.v1.ProductKind
 	1,  // 6: innkeeper.sales.v1.Product.shelf:type_name -> innkeeper.sales.v1.Shelf
-	21, // 7: innkeeper.sales.v1.Product.extras:type_name -> innkeeper.plan.v1.Limit
+	22, // 7: innkeeper.sales.v1.Product.extras:type_name -> innkeeper.plan.v1.Limit
 	3,  // 8: innkeeper.sales.v1.Product.prices:type_name -> innkeeper.sales.v1.Price
-	20, // 9: innkeeper.sales.v1.Product.created_at:type_name -> google.protobuf.Timestamp
-	20, // 10: innkeeper.sales.v1.Product.updated_at:type_name -> google.protobuf.Timestamp
-	4,  // 11: innkeeper.sales.v1.ListProductsResponse.products:type_name -> innkeeper.sales.v1.Product
-	1,  // 12: innkeeper.sales.v1.ProductDetails.shelf:type_name -> innkeeper.sales.v1.Shelf
-	21, // 13: innkeeper.sales.v1.ProductDetails.extras:type_name -> innkeeper.plan.v1.Limit
-	2,  // 14: innkeeper.sales.v1.NewPrice.period:type_name -> innkeeper.sales.v1.Period
-	19, // 15: innkeeper.sales.v1.NewPrice.amount:type_name -> innkeeper.sales.v1.Money
-	19, // 16: innkeeper.sales.v1.NewPrice.setup:type_name -> innkeeper.sales.v1.Money
-	0,  // 17: innkeeper.sales.v1.CreateProductRequest.kind:type_name -> innkeeper.sales.v1.ProductKind
-	7,  // 18: innkeeper.sales.v1.CreateProductRequest.details:type_name -> innkeeper.sales.v1.ProductDetails
-	8,  // 19: innkeeper.sales.v1.CreateProductRequest.prices:type_name -> innkeeper.sales.v1.NewPrice
-	4,  // 20: innkeeper.sales.v1.CreateProductResponse.product:type_name -> innkeeper.sales.v1.Product
-	7,  // 21: innkeeper.sales.v1.UpdateProductRequest.details:type_name -> innkeeper.sales.v1.ProductDetails
-	4,  // 22: innkeeper.sales.v1.UpdateProductResponse.product:type_name -> innkeeper.sales.v1.Product
-	8,  // 23: innkeeper.sales.v1.SetPricesRequest.prices:type_name -> innkeeper.sales.v1.NewPrice
-	4,  // 24: innkeeper.sales.v1.SetPricesResponse.product:type_name -> innkeeper.sales.v1.Product
-	3,  // 25: innkeeper.sales.v1.ListPricesResponse.prices:type_name -> innkeeper.sales.v1.Price
-	5,  // 26: innkeeper.sales.v1.ProductService.ListProducts:input_type -> innkeeper.sales.v1.ListProductsRequest
-	9,  // 27: innkeeper.sales.v1.ProductService.CreateProduct:input_type -> innkeeper.sales.v1.CreateProductRequest
-	11, // 28: innkeeper.sales.v1.ProductService.UpdateProduct:input_type -> innkeeper.sales.v1.UpdateProductRequest
-	13, // 29: innkeeper.sales.v1.ProductService.SetPrices:input_type -> innkeeper.sales.v1.SetPricesRequest
-	15, // 30: innkeeper.sales.v1.ProductService.ListPrices:input_type -> innkeeper.sales.v1.ListPricesRequest
-	17, // 31: innkeeper.sales.v1.ProductService.RemoveProduct:input_type -> innkeeper.sales.v1.RemoveProductRequest
-	6,  // 32: innkeeper.sales.v1.ProductService.ListProducts:output_type -> innkeeper.sales.v1.ListProductsResponse
-	10, // 33: innkeeper.sales.v1.ProductService.CreateProduct:output_type -> innkeeper.sales.v1.CreateProductResponse
-	12, // 34: innkeeper.sales.v1.ProductService.UpdateProduct:output_type -> innkeeper.sales.v1.UpdateProductResponse
-	14, // 35: innkeeper.sales.v1.ProductService.SetPrices:output_type -> innkeeper.sales.v1.SetPricesResponse
-	16, // 36: innkeeper.sales.v1.ProductService.ListPrices:output_type -> innkeeper.sales.v1.ListPricesResponse
-	18, // 37: innkeeper.sales.v1.ProductService.RemoveProduct:output_type -> innkeeper.sales.v1.RemoveProductResponse
-	32, // [32:38] is the sub-list for method output_type
-	26, // [26:32] is the sub-list for method input_type
-	26, // [26:26] is the sub-list for extension type_name
-	26, // [26:26] is the sub-list for extension extendee
-	0,  // [0:26] is the sub-list for field type_name
+	21, // 9: innkeeper.sales.v1.Product.created_at:type_name -> google.protobuf.Timestamp
+	21, // 10: innkeeper.sales.v1.Product.updated_at:type_name -> google.protobuf.Timestamp
+	7,  // 11: innkeeper.sales.v1.Product.words:type_name -> innkeeper.sales.v1.ProductWords
+	4,  // 12: innkeeper.sales.v1.ListProductsResponse.products:type_name -> innkeeper.sales.v1.Product
+	1,  // 13: innkeeper.sales.v1.ProductDetails.shelf:type_name -> innkeeper.sales.v1.Shelf
+	22, // 14: innkeeper.sales.v1.ProductDetails.extras:type_name -> innkeeper.plan.v1.Limit
+	7,  // 15: innkeeper.sales.v1.ProductDetails.words:type_name -> innkeeper.sales.v1.ProductWords
+	2,  // 16: innkeeper.sales.v1.NewPrice.period:type_name -> innkeeper.sales.v1.Period
+	20, // 17: innkeeper.sales.v1.NewPrice.amount:type_name -> innkeeper.sales.v1.Money
+	20, // 18: innkeeper.sales.v1.NewPrice.setup:type_name -> innkeeper.sales.v1.Money
+	0,  // 19: innkeeper.sales.v1.CreateProductRequest.kind:type_name -> innkeeper.sales.v1.ProductKind
+	8,  // 20: innkeeper.sales.v1.CreateProductRequest.details:type_name -> innkeeper.sales.v1.ProductDetails
+	9,  // 21: innkeeper.sales.v1.CreateProductRequest.prices:type_name -> innkeeper.sales.v1.NewPrice
+	4,  // 22: innkeeper.sales.v1.CreateProductResponse.product:type_name -> innkeeper.sales.v1.Product
+	8,  // 23: innkeeper.sales.v1.UpdateProductRequest.details:type_name -> innkeeper.sales.v1.ProductDetails
+	4,  // 24: innkeeper.sales.v1.UpdateProductResponse.product:type_name -> innkeeper.sales.v1.Product
+	9,  // 25: innkeeper.sales.v1.SetPricesRequest.prices:type_name -> innkeeper.sales.v1.NewPrice
+	4,  // 26: innkeeper.sales.v1.SetPricesResponse.product:type_name -> innkeeper.sales.v1.Product
+	3,  // 27: innkeeper.sales.v1.ListPricesResponse.prices:type_name -> innkeeper.sales.v1.Price
+	5,  // 28: innkeeper.sales.v1.ProductService.ListProducts:input_type -> innkeeper.sales.v1.ListProductsRequest
+	10, // 29: innkeeper.sales.v1.ProductService.CreateProduct:input_type -> innkeeper.sales.v1.CreateProductRequest
+	12, // 30: innkeeper.sales.v1.ProductService.UpdateProduct:input_type -> innkeeper.sales.v1.UpdateProductRequest
+	14, // 31: innkeeper.sales.v1.ProductService.SetPrices:input_type -> innkeeper.sales.v1.SetPricesRequest
+	16, // 32: innkeeper.sales.v1.ProductService.ListPrices:input_type -> innkeeper.sales.v1.ListPricesRequest
+	18, // 33: innkeeper.sales.v1.ProductService.RemoveProduct:input_type -> innkeeper.sales.v1.RemoveProductRequest
+	6,  // 34: innkeeper.sales.v1.ProductService.ListProducts:output_type -> innkeeper.sales.v1.ListProductsResponse
+	11, // 35: innkeeper.sales.v1.ProductService.CreateProduct:output_type -> innkeeper.sales.v1.CreateProductResponse
+	13, // 36: innkeeper.sales.v1.ProductService.UpdateProduct:output_type -> innkeeper.sales.v1.UpdateProductResponse
+	15, // 37: innkeeper.sales.v1.ProductService.SetPrices:output_type -> innkeeper.sales.v1.SetPricesResponse
+	17, // 38: innkeeper.sales.v1.ProductService.ListPrices:output_type -> innkeeper.sales.v1.ListPricesResponse
+	19, // 39: innkeeper.sales.v1.ProductService.RemoveProduct:output_type -> innkeeper.sales.v1.RemoveProductResponse
+	34, // [34:40] is the sub-list for method output_type
+	28, // [28:34] is the sub-list for method input_type
+	28, // [28:28] is the sub-list for extension type_name
+	28, // [28:28] is the sub-list for extension extendee
+	0,  // [0:28] is the sub-list for field type_name
 }
 
 func init() { file_innkeeper_sales_v1_products_proto_init() }
@@ -1369,7 +1480,7 @@ func file_innkeeper_sales_v1_products_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_innkeeper_sales_v1_products_proto_rawDesc), len(file_innkeeper_sales_v1_products_proto_rawDesc)),
 			NumEnums:      3,
-			NumMessages:   16,
+			NumMessages:   17,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

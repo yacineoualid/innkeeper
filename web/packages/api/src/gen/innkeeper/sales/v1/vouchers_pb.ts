@@ -265,8 +265,8 @@ export const VoucherKindSchema: GenEnum<VoucherKind> = /*@__PURE__*/
   enumDesc(file_innkeeper_sales_v1_vouchers, 0);
 
 /**
- * VoucherService is about vouchers, with which somebody pays less (ADR-0051, decisions 20 to
- * 22).
+ * VoucherService is about vouchers, with which somebody pays less (ADR-0051, decisions 24 to
+ * 27).
  *
  * @generated from service innkeeper.sales.v1.VoucherService
  */

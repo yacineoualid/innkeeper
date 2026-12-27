@@ -9,7 +9,16 @@ SELECT * FROM terms ORDER BY retired_at IS NOT NULL, lower(name), id;
 SELECT * FROM terms WHERE id = @id FOR UPDATE;
 
 -- name: InsertTerms :one
-INSERT INTO terms (name, created_at) VALUES (@name, @now) RETURNING *;
+INSERT INTO terms (name, role, created_at) VALUES (@name, @role, @now) RETURNING *;
+
+-- name: SetTermsRole :exec
+UPDATE terms SET role = @role WHERE id = @id;
+
+-- name: InsertTermWords :exec
+INSERT INTO term_words (version_id, language, name, body) VALUES (@version_id, @language, @name, @body);
+
+-- name: ListTermWords :many
+SELECT * FROM term_words WHERE version_id = @version_id ORDER BY language;
 
 -- name: RetireTerms :exec
 UPDATE terms SET retired_at = @now::timestamptz WHERE id = @id;
@@ -20,9 +29,10 @@ DELETE FROM terms WHERE id = @id;
 -- name: ListTermVersions :many
 -- Of all texts, without what they say: the newest first. With how many customers that
 -- are there agreed to each.
-SELECT v.id, v.terms_id, v.number, v.holds_from, v.asks, v.created_at, coalesce(u.name, '')::text AS created_by_name,
+SELECT v.id, v.terms_id, v.number, v.language, v.holds_from, v.asks, v.created_at, coalesce(u.name, '')::text AS created_by_name,
     (SELECT count(*) FROM agreements a WHERE a.version_id = v.id AND a.customer_id IS NOT NULL)::integer AS agreed,
-    (SELECT count(*) FROM agreements a WHERE a.version_id = v.id)::integer AS ever
+    (SELECT count(*) FROM agreements a WHERE a.version_id = v.id)::integer AS ever,
+    ARRAY(SELECT w.language FROM term_words w WHERE w.version_id = v.id ORDER BY w.language)::text[] AS languages
 FROM term_versions v LEFT JOIN users u ON u.id = v.created_by
 ORDER BY v.terms_id, v.number DESC;
 
@@ -30,8 +40,8 @@ ORDER BY v.terms_id, v.number DESC;
 SELECT sqlc.embed(v), t.name FROM term_versions v JOIN terms t ON t.id = v.terms_id WHERE v.id = @id;
 
 -- name: InsertTermVersion :one
-INSERT INTO term_versions (terms_id, number, body, holds_from, asks, created_at, created_by)
-VALUES (@terms_id, (SELECT coalesce(max(number), 0) + 1 FROM term_versions WHERE terms_id = @terms_id), @body, @holds_from, @asks, @now, @by)
+INSERT INTO term_versions (terms_id, number, body, language, holds_from, asks, created_at, created_by)
+VALUES (@terms_id, (SELECT coalesce(max(number), 0) + 1 FROM term_versions WHERE terms_id = @terms_id), @body, @language, @holds_from, @asks, @now, @by)
 RETURNING *;
 
 -- name: ListAgreements :many

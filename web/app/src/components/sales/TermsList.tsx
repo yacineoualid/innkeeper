@@ -3,11 +3,14 @@
 import { timestampFromDate, timestampMs } from "@bufbuild/protobuf/wkt";
 import { createClient } from "@connectrpc/connect";
 import { useQuery, useTransport } from "@connectrpc/connect-query";
-import { type Terms, TermsService, type TermsVersion } from "@innkeeper/api";
-import { Badge, Button, Card, Checkbox, Field, Notice, TextArea } from "@innkeeper/ui";
+import { type Terms, TermsRole, TermsService, type TermsVersion } from "@innkeeper/api";
+import { Badge, Button, Card, Checkbox, Field, Notice, SelectField, TextArea } from "@innkeeper/ui";
 import { type FormEvent, useState } from "react";
+import { languageName } from "../../lib/billing.ts";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatDate, formatTime } from "../../lib/format.ts";
+import { otherLanguages } from "../../lib/languages.ts";
+import { termsRoleLabel, termsRoles } from "../../lib/shop.ts";
 import { TermsText } from "./TermsText.tsx";
 import { UsualTerms } from "./UsualTerms.tsx";
 
@@ -32,6 +35,7 @@ export function TermsList({ canManage }: { canManage: boolean }) {
                 key={t.id}
                 terms={t}
                 customers={data?.customers ?? 0}
+                language={data?.language}
                 canManage={canManage}
                 onChange={refetch}
               />
@@ -53,7 +57,13 @@ export function TermsList({ canManage }: { canManage: boolean }) {
       </Card>
       {canManage && data && (
         <Card title="Add a text">
-          <VersionForm label="New text" key={data.terms.length} onDone={refetch} />
+          <VersionForm
+            label="New text"
+            key={data.terms.length}
+            language={data.language}
+            taken={hold.map((t) => t.role)}
+            onDone={refetch}
+          />
         </Card>
       )}
       <UsualTerms />
@@ -64,17 +74,20 @@ export function TermsList({ canManage }: { canManage: boolean }) {
 function Item({
   terms,
   customers,
+  language,
   canManage = false,
   onChange,
 }: {
   terms: Terms;
   /** How many there are. */
   customers: number;
+  /** The one in which new versions are written. */
+  language?: string;
   canManage?: boolean;
   onChange?: () => Promise<unknown>;
 }) {
   const transport = useTransport();
-  const [doing, setDoing] = useState<"version" | "retire">();
+  const [doing, setDoing] = useState<"version" | "retire" | "role">();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
 
@@ -94,11 +107,21 @@ function Item({
   return (
     <li className="flex flex-col gap-3 py-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="min-w-0 font-medium break-words">{terms.name}</p>
+        <p className="flex min-w-0 flex-wrap items-center gap-2">
+          <span className="min-w-0 font-medium break-words">{terms.name}</span>
+          {!terms.retiredAt &&
+            terms.role !== TermsRole.OTHER &&
+            termsRoleLabel(terms.role) !== terms.name && (
+              <Badge tone="neutral">{termsRoleLabel(terms.role)}</Badge>
+            )}
+        </p>
         {canManage && !doing && (
           <div className="flex flex-wrap gap-2">
             <Button aria-label={`New version of ${terms.name}`} onClick={() => setDoing("version")}>
               New version…
+            </Button>
+            <Button aria-label={`What ${terms.name} is`} onClick={() => setDoing("role")}>
+              What it is…
             </Button>
             <Button aria-label={`Retire ${terms.name}`} onClick={() => setDoing("retire")}>
               Retire…
@@ -117,6 +140,17 @@ function Item({
       {doing === "version" && (
         <VersionForm
           label={`New version of ${terms.name}`}
+          terms={terms}
+          language={language}
+          onDone={async () => {
+            await onChange?.();
+            setDoing(undefined);
+          }}
+          onCancel={() => setDoing(undefined)}
+        />
+      )}
+      {doing === "role" && (
+        <RoleForm
           terms={terms}
           onDone={async () => {
             await onChange?.();
@@ -169,6 +203,8 @@ function Version({
           {" · "}
           {v.asks ? `${v.agreed} of ${customers} customers agreed` : "nobody is asked to agree"}
           {v.createdBy && ` · by ${v.createdBy}`}
+          {v.languages.length > 0 &&
+            ` · in ${[v.language, ...v.languages].map(languageName).join(" and ")}`}
         </span>
         <button
           type="button"
@@ -185,22 +221,107 @@ function Version({
   );
 }
 
+const roleHint =
+  "So the shop knows where it belongs: at the foot of its pages, next to the order, or in the email that confirms one.";
+
+/** Says what a text is (ADR-0051, decision 5). */
+function RoleForm({
+  terms,
+  onDone,
+  onCancel,
+}: {
+  terms: Terms;
+  onDone: () => Promise<unknown>;
+  onCancel: () => void;
+}) {
+  const transport = useTransport();
+  const [role, setRole] = useState(terms.role);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+
+  async function save(event: FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    setError(undefined);
+    try {
+      await createClient(TermsService, transport).setTermsRole({ termsId: terms.id, role });
+      await onDone();
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form
+      onSubmit={save}
+      noValidate
+      aria-label={`What ${terms.name} is`}
+      className="flex flex-col gap-4 rounded-md border border-line p-3"
+    >
+      <RoleField value={role} onChange={setRole} />
+      {error && <Notice tone="danger">{error}</Notice>}
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" variant="primary" busy={busy}>
+          Save
+        </Button>
+        <Button onClick={onCancel} disabled={busy}>
+          Cancel
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+function RoleField({ value, onChange }: { value: TermsRole; onChange: (r: TermsRole) => void }) {
+  return (
+    <SelectField
+      label="What it is"
+      hint={roleHint}
+      value={value}
+      onChange={(e) => onChange(Number(e.target.value))}
+    >
+      {termsRoles.map((r) => (
+        <option key={r.value} value={r.value}>
+          {r.label}
+        </option>
+      ))}
+    </SelectField>
+  );
+}
+
+type Words = { name: string; body: string };
+
 /** Adds a text with its first version, or a version to one that is there. */
 function VersionForm({
   label,
   terms,
+  language: said,
+  taken = [],
   onDone,
   onCancel,
 }: {
   label: string;
   /** The text that gets a version. Without one, a new text is added. */
   terms?: Terms;
+  /** The host's usual language, in which the text itself is written. */
+  language?: string;
+  /** What there is a text for already. */
+  taken?: TermsRole[];
   onDone: () => Promise<unknown>;
   onCancel?: () => void;
 }) {
   const transport = useTransport();
+  const language = said || "en";
+  const [role, setRole] = useState(
+    () => terms?.role ?? termsRoles.find((r) => !taken.includes(r.value))?.value ?? TermsRole.OTHER,
+  );
   const [name, setName] = useState("");
   const [body, setBody] = useState("");
+  const [words, setWords] = useState<Record<string, Words | undefined>>({});
+  // The fields of the other languages begin anew, and open, with a text that comes from us.
+  const [drafted, setDrafted] = useState(0);
   const [from, setFrom] = useState("");
   const [asks, setAsks] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -217,10 +338,31 @@ function VersionForm({
         // A day of the calendar is kept in UTC.
         holdsFrom: from ? timestampFromDate(new Date(`${from}T00:00:00Z`)) : undefined,
         asks,
+        words: otherLanguages(language).flatMap(({ code }) => {
+          const w = words[code];
+          return w?.name.trim() || w?.body.trim() ? [{ language: code, ...w }] : [];
+        }),
       };
       if (terms) await client.addTermsVersion({ termsId: terms.id, version });
-      else await client.createTerms({ name, version });
+      else await client.createTerms({ name, role, version });
       await onDone();
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function draft() {
+    setBusy(true);
+    setError(undefined);
+    try {
+      const all = (await createClient(TermsService, transport).draftTerms({ role })).words;
+      const first = all.find((w) => w.language === language) ?? all[0];
+      setName(first?.name ?? "");
+      setBody(first?.body ?? "");
+      setWords(Object.fromEntries(all.filter((w) => w !== first).map((w) => [w.language, w])));
+      setDrafted((n) => n + 1);
     } catch (e) {
       setError(errorMessage(e));
     } finally {
@@ -240,14 +382,28 @@ function VersionForm({
       {terms ? (
         <p className="text-sm font-medium">New version</p>
       ) : (
-        <Field
-          label="Name"
-          hint="Such as Terms of service. It cannot be changed later."
-          required
-          maxLength={80}
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-        />
+        <>
+          <RoleField value={role} onChange={setRole} />
+          <Field
+            label="Name"
+            hint="Such as Terms of service. It cannot be changed later."
+            required
+            maxLength={80}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
+        </>
+      )}
+      {role === TermsRole.WITHDRAWAL && (
+        <div className="flex flex-col items-start gap-2">
+          <p className="text-sm text-fg-muted">
+            The EU has a model text for this, for whoever sells there. Used word for word, it tells
+            consumers what the law wants.
+          </p>
+          <Button onClick={() => void draft()} disabled={busy}>
+            Begin with the EU's model text
+          </Button>
+        </div>
       )}
       <TextArea
         label="Text"
@@ -257,6 +413,14 @@ function VersionForm({
         value={body}
         onChange={(e) => setBody(e.target.value)}
       />
+      {otherLanguages(language).map(({ code }) => (
+        <OtherLanguage
+          key={`${code} ${drafted}`}
+          language={code}
+          words={words[code]}
+          onChange={(w) => setWords({ ...words, [code]: w })}
+        />
+      ))}
       <div className="sm:max-w-64">
         <Field
           label="Holds from"
@@ -288,5 +452,40 @@ function VersionForm({
         )}
       </div>
     </form>
+  );
+}
+
+/** The same text in another language. It is published with the version, and holds as it does. */
+function OtherLanguage({
+  language,
+  words = { name: "", body: "" },
+  onChange,
+}: {
+  language: string;
+  words?: Words;
+  onChange: (words: Words) => void;
+}) {
+  const into = languageName(language);
+  const [open] = useState(words.body !== "");
+  return (
+    <details open={open}>
+      <summary className="cursor-pointer text-sm font-medium">In {into}, too</summary>
+      <div className="mt-3 flex flex-col gap-3">
+        <Field
+          label={`Name in ${into}`}
+          maxLength={80}
+          lang={language}
+          value={words.name}
+          onChange={(e) => onChange({ ...words, name: e.target.value })}
+        />
+        <TextArea
+          label={`Text in ${into}`}
+          rows={12}
+          lang={language}
+          value={words.body}
+          onChange={(e) => onChange({ ...words, body: e.target.value })}
+        />
+      </div>
+    </details>
   );
 }

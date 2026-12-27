@@ -1077,6 +1077,7 @@ type Product struct {
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
 	ByHand      bool
+	Language    string
 }
 
 type ProductExtra struct {
@@ -1095,6 +1096,13 @@ type ProductPrice struct {
 	TaxIncluded bool
 	CreatedAt   time.Time
 	EndedAt     *time.Time
+}
+
+type ProductWord struct {
+	ProductID   uuid.UUID
+	Language    string
+	Name        string
+	Description string
 }
 
 type ProjectAudience struct {
@@ -1457,6 +1465,7 @@ type Term struct {
 	Name      string
 	CreatedAt time.Time
 	RetiredAt *time.Time
+	Role      string
 }
 
 type TermVersion struct {
@@ -1468,6 +1477,14 @@ type TermVersion struct {
 	Asks      bool
 	CreatedAt time.Time
 	CreatedBy *uuid.UUID
+	Language  string
+}
+
+type TermWord struct {
+	VersionID uuid.UUID
+	Language  string
+	Name      string
+	Body      string
 }
 
 type Update struct {

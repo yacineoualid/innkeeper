@@ -125,6 +125,15 @@ func Languages() []string {
 // Known reports whether papers come in a language.
 func Known(code string) bool { return languages[code] != nil }
 
+// Country is the name of a country in a language.
+func Country(language, code string) string {
+	w := languages[language]
+	if w == nil {
+		w = languages[Usual]
+	}
+	return w.country(code)
+}
+
 // Fee is what a bill says of the fee with which something begins.
 func Fee(language, what string) string { return fmt.Sprintf(wordsIn(language).fee, what) }
 

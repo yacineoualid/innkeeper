@@ -33,6 +33,7 @@ const actions: Record<string, string> = {
   "sales.subscription_ended": "Product of a customer ended",
   "sales.terms_published": "Version of your terms published",
   "sales.terms_retired": "Terms retired",
+  "sales.terms_role_set": "Said what one of your terms is",
   "sales.terms_agreed": "Customer agreed to your terms",
   "sales.taxes_saved": "How you stand with the tax office saved",
   "sales.tax_rate_added": "Tax rate added",

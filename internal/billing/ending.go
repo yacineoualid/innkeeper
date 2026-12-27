@@ -53,6 +53,15 @@ type having struct {
 	zone  *time.Location
 	now   time.Time
 	all   []db.LivingSubscriptionsRow
+	words sales.InWords
+	// usual are the products' names as the host calls them.
+	usual map[uuid.UUID]string
+}
+
+// known is a product as the customer knows it.
+func (h having) known(p db.Product) db.Product {
+	p.Name, p.Description = h.words.Name(p.ID, p.Name), h.words.Description(p.ID, p.Description)
+	return p
 }
 
 func (s *Service) having(ctx context.Context, q *db.Queries, org db.Organization) (having, error) {
@@ -62,7 +71,16 @@ func (s *Service) having(ctx context.Context, q *db.Queries, org db.Organization
 		return h, err
 	}
 	h.zone = period.Zone(h.set.zone, h.deal.Seller.Country)
-	h.all, err = q.LivingSubscriptions(ctx, &org.ID)
+	if h.all, err = q.LivingSubscriptions(ctx, &org.ID); err != nil {
+		return h, err
+	}
+	// What they get to read has the names that they know.
+	h.words, err = sales.WordsIn(ctx, q, languageOf(h.deal, h.set))
+	h.usual = map[uuid.UUID]string{}
+	for i, r := range h.all {
+		h.usual[r.Subscription.ProductID] = r.ProductName
+		h.all[i].ProductName = h.words.Name(r.Subscription.ProductID, r.ProductName)
+	}
 	return h, err
 }
 

@@ -291,7 +291,10 @@ func (q *Queries) LeaveLostSubscription(ctx context.Context, id uuid.UUID) error
 }
 
 const listProductPlaces = `-- name: ListProductPlaces :many
-SELECT s.id, s.started_at, p.name AS product_name, l.id, l.name, l.description, l.created_at, l.updated_at, a.id AS project_id, a.name AS project_name
+SELECT s.id, s.started_at,
+    -- As they know it.
+    coalesce((SELECT w.name FROM product_words w JOIN buyers b ON b.language = w.language WHERE w.product_id = p.id AND b.customer_id = s.customer_id), p.name)::text AS product_name,
+    l.id, l.name, l.description, l.created_at, l.updated_at, a.id AS project_id, a.name AS project_name
 FROM subscriptions s
 JOIN products p ON p.id = s.product_id
 JOIN plans l ON l.id = p.plan_id
@@ -343,7 +346,7 @@ func (q *Queries) ListProductPlaces(ctx context.Context, customerID uuid.UUID) (
 
 const listSubscriptions = `-- name: ListSubscriptions :many
 
-SELECT s.id, s.customer_id, s.product_id, s.price_id, s.agreed_amount, s.agreed_by, s.agreed_at, s.account_id, s.started_at, s.started_by, s.ended_at, s.ended_by, s.billed_to, s.anchor, s.fresh, s.ends_on, s.ending_at, s.ending_by, s.ending_how, s.ends_with, s.keep_project, s.keep_money, s.follows_id, s.contract_since, s.coterm_to, s.becomes_price_id, s.taken_back, s.reminded_for, s.reminded_at, s.voucher_id, s.voucher_left, p.id, p.kind, p.name, p.description, p.shelf, p.plan_id, p.created_at, p.updated_at, p.by_hand, c.id, c.product_id, c.currency, c.period, c.amount, c.setup, c.tax_included, c.created_at, c.ended_at, coalesce(l.name, '')::text AS plan_name, u.name AS agreed_by_name,
+SELECT s.id, s.customer_id, s.product_id, s.price_id, s.agreed_amount, s.agreed_by, s.agreed_at, s.account_id, s.started_at, s.started_by, s.ended_at, s.ended_by, s.billed_to, s.anchor, s.fresh, s.ends_on, s.ending_at, s.ending_by, s.ending_how, s.ends_with, s.keep_project, s.keep_money, s.follows_id, s.contract_since, s.coterm_to, s.becomes_price_id, s.taken_back, s.reminded_for, s.reminded_at, s.voucher_id, s.voucher_left, p.id, p.kind, p.name, p.description, p.shelf, p.plan_id, p.created_at, p.updated_at, p.by_hand, p.language, c.id, c.product_id, c.currency, c.period, c.amount, c.setup, c.tax_included, c.created_at, c.ended_at, coalesce(l.name, '')::text AS plan_name, u.name AS agreed_by_name,
     coalesce((SELECT n.name FROM product_prices x JOIN products n ON n.id = x.product_id WHERE x.id = s.becomes_price_id), '')::text AS becomes,
     -- Another price that somebody asks for, or told them of.
     f.state AS offer_state, r.starts_on AS offer_on, n.amount AS offer_amount, n.tax_included AS offer_tax_included,
@@ -443,6 +446,7 @@ func (q *Queries) ListSubscriptions(ctx context.Context, arg ListSubscriptionsPa
 			&i.Product.CreatedAt,
 			&i.Product.UpdatedAt,
 			&i.Product.ByHand,
+			&i.Product.Language,
 			&i.ProductPrice.ID,
 			&i.ProductPrice.ProductID,
 			&i.ProductPrice.Currency,

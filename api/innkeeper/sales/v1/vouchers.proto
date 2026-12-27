@@ -9,8 +9,8 @@ import "innkeeper/options/v1/options.proto";
 import "innkeeper/sales/v1/money.proto";
 import "innkeeper/sales/v1/products.proto";
 
-// VoucherService is about vouchers, with which somebody pays less (ADR-0051, decisions 20 to
-// 22).
+// VoucherService is about vouchers, with which somebody pays less (ADR-0051, decisions 24 to
+// 27).
 service VoucherService {
   // ListVouchers returns all of them, the newest first, and those that are over last.
   rpc ListVouchers(ListVouchersRequest) returns (ListVouchersResponse) {

@@ -118,12 +118,28 @@ message Product {
   // Of something else: people do it, such as moving a site, and not a program. The tax
   // office tells the two apart (ADR-0046).
   bool by_hand = 13;
+  // The language of the name and the description: the host's usual one when it was made.
+  string language = 14;
+  // The same in others.
+  repeated ProductWords words = 15;
 }
 
 message ListProductsRequest {}
 
 message ListProductsResponse {
   repeated Product products = 1;
+  // The host's usual language, in which new ones are described.
+  string language = 2;
+}
+
+// ProductWords is what a product is called and says in another language.
+message ProductWords {
+  // "en" or "de".
+  string language = 1;
+  // 1 to 80 characters.
+  string name = 2;
+  // At most 2,000 characters.
+  string description = 3;
 }
 
 // ProductDetails is what can change of a product.
@@ -140,6 +156,8 @@ message ProductDetails {
   repeated innkeeper.plan.v1.Limit extras = 5;
   // For something else, and only for that: people do it, and not a program.
   bool by_hand = 6;
+  // At most one for each other language. What is missing is shown as above.
+  repeated ProductWords words = 7;
 }
 
 // NewPrice is a price that is to be offered.

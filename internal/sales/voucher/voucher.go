@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-// Package voucher works out what somebody pays less with a voucher (ADR-0051, decisions 20 to
-// 22). It knows no database and no clock.
+// Package voucher works out what somebody pays less with a voucher (ADR-0051, decisions 24 to
+// 27). It knows no database and no clock.
 package voucher
 
 import (

@@ -333,7 +333,7 @@ func meant(ctx context.Context, q *db.Queries, all []having, words string) (havi
 				continue
 			}
 			any = append(any, one{h, r})
-			if strings.Contains(text, strings.ToLower(r.ProductName)) {
+			if strings.Contains(text, strings.ToLower(r.ProductName)) || strings.Contains(text, strings.ToLower(h.usual[r.Subscription.ProductID])) {
 				product = append(product, one{h, r})
 			}
 			names := []string{strings.ToLower(r.ProjectName)}

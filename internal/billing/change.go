@@ -132,7 +132,7 @@ func (s *Service) choice(ctx context.Context, q *db.Queries, h having, r db.Livi
 
 // targets are what something can become: other hosting for hosting, and for the rest another
 // period of the same.
-func targets(ctx context.Context, q *db.Queries, r db.LivingSubscriptionsRow, staff bool) ([]target, error) {
+func targets(ctx context.Context, q *db.Queries, h having, r db.LivingSubscriptionsRow, staff bool) ([]target, error) {
 	ask := db.PricesToChangeToParams{Currency: r.ProductPrice.Currency, Kind: r.Kind, Shelves: []string{"on_sale"}}
 	if staff {
 		ask.Shelves = append(ask.Shelves, "on_request")
@@ -147,7 +147,7 @@ func targets(ctx context.Context, q *db.Queries, r db.LivingSubscriptionsRow, st
 	var out []target
 	for _, p := range rows {
 		if p.ProductPrice.ID != r.Subscription.PriceID {
-			out = append(out, target{price: p.ProductPrice, product: p.Product, plan: p.PlanName})
+			out = append(out, target{price: p.ProductPrice, product: h.known(p.Product), plan: p.PlanName})
 		}
 	}
 	return out, nil
@@ -174,7 +174,7 @@ func (s *Service) ListChoices(ctx context.Context, req *billingv1.ListChoicesReq
 		if err := canChange(r); err != nil {
 			return err
 		}
-		all, err := targets(ctx, q, r, staff(ctx))
+		all, err := targets(ctx, q, h, r, staff(ctx))
 		if err != nil {
 			return err
 		}
@@ -224,7 +224,7 @@ func (s *Service) ChangeSubscription(ctx context.Context, req *billingv1.ChangeS
 		if req.GetPriceId() == r.Subscription.PriceID.String() {
 			return errSame
 		}
-		all, err := targets(ctx, q, r, ours)
+		all, err := targets(ctx, q, h, r, ours)
 		if err != nil {
 			return err
 		}
@@ -334,6 +334,6 @@ func (s *Service) changeDue(ctx context.Context, tx pgx.Tx, q *db.Queries, h hav
 	if err != nil {
 		return err
 	}
-	_, _, err = s.replace(ctx, tx, q, h, r, target{price: p.ProductPrice, product: p.Product}, r.Subscription.EndsOn.AddDate(0, 0, 1), nil)
+	_, _, err = s.replace(ctx, tx, q, h, r, target{price: p.ProductPrice, product: h.known(p.Product)}, r.Subscription.EndsOn.AddDate(0, 0, 1), nil)
 	return err
 }

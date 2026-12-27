@@ -1,0 +1,65 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.shop.v1;
+
+import "innkeeper/options/v1/options.proto";
+
+// OrderService is the staff's part of the shop (ADR-0051).
+service OrderService {
+  // ReadShop returns what the shop needs, and what of it is there.
+  rpc ReadShop(ReadShopRequest) returns (ReadShopResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "sales.read";
+  }
+}
+
+message ReadShopRequest {}
+
+message ReadShopResponse {
+  // In the order in which somebody would see to them.
+  repeated Need needs = 1;
+  // All is there that nobody can do without.
+  bool ready = 2;
+}
+
+// NeedKind is something that a shop needs.
+enum NeedKind {
+  NEED_KIND_UNSPECIFIED = 0;
+  // Who sells, with an address and an email address.
+  NEED_KIND_SELLER = 1;
+  // How the seller stands with the tax office.
+  NEED_KIND_TAXES = 2;
+  // Hosting on sale, with a price in the seller's currency.
+  NEED_KIND_PRODUCT = 3;
+  // A bank account, or a payment service with which real money moves.
+  NEED_KIND_PAYMENT = 4;
+  // A relay for emails: the law wants each order confirmed by one.
+  NEED_KIND_EMAIL = 5;
+  // The panel's own name, with a certificate that browsers know.
+  NEED_KIND_ADDRESS = 6;
+  // A server for sites that answers.
+  NEED_KIND_SERVER = 7;
+  NEED_KIND_TERMS = 8;
+  NEED_KIND_PRIVACY = 9;
+  NEED_KIND_WITHDRAWAL = 10;
+  NEED_KIND_PROVIDER = 11;
+  NEED_KIND_ACCESSIBILITY = 12;
+  NEED_KIND_DATA = 13;
+  // Products on sale and texts in every language of the shop.
+  NEED_KIND_LANGUAGES = 14;
+  // Bills that come by themselves.
+  NEED_KIND_RENEWALS = 15;
+  // A place for backups.
+  NEED_KIND_BACKUPS = 16;
+}
+
+message Need {
+  NeedKind kind = 1;
+  bool met = 2;
+  // The shop can open without it.
+  bool advice = 3;
+  // What is wrong with it, or what of it is missing, for people. Empty if nothing is.
+  string missing = 4;
+}

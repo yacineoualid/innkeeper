@@ -1,0 +1,307 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package shop
+
+import (
+	"context"
+	"fmt"
+	"net/netip"
+	"net/url"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+
+	shopv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/shop/v1"
+	"github.com/yacineoualid/innkeeper/internal/billing/paper"
+	"github.com/yacineoualid/innkeeper/internal/nodes"
+	"github.com/yacineoualid/innkeeper/internal/sales/form"
+	"github.com/yacineoualid/innkeeper/internal/store"
+	"github.com/yacineoualid/innkeeper/internal/store/db"
+	"github.com/yacineoualid/innkeeper/internal/tax"
+)
+
+// What a shop needs before it opens (ADR-0051, decision 1). What nobody can do without has to
+// be there. The rest is advice.
+
+// texts are the kinds of the host's texts, as the database has them, in the order in which
+// they are asked for.
+var texts = []struct {
+	role string
+	kind shopv1.NeedKind
+}{
+	{"terms", shopv1.NeedKind_NEED_KIND_TERMS},
+	{"privacy", shopv1.NeedKind_NEED_KIND_PRIVACY},
+	{"withdrawal", shopv1.NeedKind_NEED_KIND_WITHDRAWAL},
+	{"provider", shopv1.NeedKind_NEED_KIND_PROVIDER},
+	{"data", shopv1.NeedKind_NEED_KIND_DATA},
+	{"accessibility", shopv1.NeedKind_NEED_KIND_ACCESSIBILITY},
+}
+
+// lawOfConsumers reports whether the law of a seller's country has consumers told who sells,
+// and how to withdraw: that of the EU and its neighbours, and of the United Kingdom.
+func lawOfConsumers(country string) bool {
+	return tax.InEU(country) || slices.Contains([]string{"GB", "IS", "LI", "NO"}, country)
+}
+
+// needs works all of them out.
+func (s *Service) needs(ctx context.Context, q *db.Queries) ([]*shopv1.Need, error) {
+	n := needing{Service: s, q: q, now: s.cfg.Now()}
+	for _, one := range []func(context.Context) error{n.seller, n.products, n.money, n.running, n.texts, n.advice} {
+		if err := one(ctx); err != nil {
+			return nil, err
+		}
+	}
+	return n.all, nil
+}
+
+type needing struct {
+	*Service
+	q   *db.Queries
+	now time.Time
+	all []*shopv1.Need
+
+	// who sells, if anybody does yet.
+	who *db.Seller
+	// alone are products and texts that are there in one language only.
+	alone []string
+}
+
+// must adds something that nobody can do without. It is there if nothing of it is missing.
+func (n *needing) must(kind shopv1.NeedKind, missing string) {
+	n.all = append(n.all, &shopv1.Need{Kind: kind, Met: missing == "", Missing: missing})
+}
+
+func (n *needing) advise(kind shopv1.NeedKind, missing string) {
+	n.must(kind, missing)
+	n.all[len(n.all)-1].Advice = true
+}
+
+func (n *needing) seller(ctx context.Context) error {
+	who, err := n.q.GetSeller(ctx)
+	if store.IsNotFound(err) {
+		n.must(shopv1.NeedKind_NEED_KIND_SELLER, "Nobody sells yet.")
+		n.must(shopv1.NeedKind_NEED_KIND_TAXES, "Say first who sells.")
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	n.who = &who
+	var missing []string
+	if who.Email == "" {
+		missing = append(missing, "email address")
+	}
+	// The law has people who buy at a distance know both.
+	if who.Phone == "" && lawOfConsumers(who.Country) {
+		missing = append(missing, "telephone number")
+	}
+	words := ""
+	if len(missing) > 0 {
+		words = "Customers must know your " + strings.Join(missing, " and ") + "."
+	}
+	n.must(shopv1.NeedKind_NEED_KIND_SELLER, words)
+	words = ""
+	if _, err := n.q.GetSellerTaxes(ctx, who.ID); store.IsNotFound(err) {
+		words = "Nobody said yet how you stand with the tax office."
+	} else if err != nil {
+		return err
+	}
+	n.must(shopv1.NeedKind_NEED_KIND_TAXES, words)
+	return nil
+}
+
+func (n *needing) products(ctx context.Context) error {
+	rows, err := n.q.ListProducts(ctx, uuid.Nil)
+	if err != nil {
+		return err
+	}
+	var ids []uuid.UUID
+	for _, r := range rows {
+		if r.Product.Shelf == "on_sale" {
+			ids = append(ids, r.Product.ID)
+		}
+	}
+	prices, err := n.q.ListOfferedPrices(ctx, ids)
+	if err != nil {
+		return err
+	}
+	others, err := n.q.ListProductWords(ctx, ids)
+	if err != nil {
+		return err
+	}
+	words := "No hosting is on sale."
+	for _, r := range rows {
+		p := r.Product
+		if p.Shelf != "on_sale" {
+			continue
+		}
+		if len(paper.Languages()) > 1+countOf(others, func(w db.ProductWord) bool { return w.ProductID == p.ID }) {
+			n.alone = append(n.alone, p.Name)
+		}
+		if p.Kind != "hosting" || words == "" {
+			continue
+		}
+		words = "Hosting is on sale, but nothing of it has a price in your currency."
+		if n.who == nil || slices.ContainsFunc(prices, func(o db.ProductPrice) bool { return o.ProductID == p.ID && o.Currency == n.who.Currency }) {
+			words = ""
+		}
+	}
+	n.must(shopv1.NeedKind_NEED_KIND_PRODUCT, words)
+	return nil
+}
+
+func countOf[T any](all []T, is func(T) bool) (n int) {
+	for _, one := range all {
+		if is(one) {
+			n++
+		}
+	}
+	return n
+}
+
+func (n *needing) money(ctx context.Context) error {
+	words := "There is no bank account on your bills, and no payment service."
+	if n.who != nil {
+		row, err := n.q.GetPaymentService(ctx, n.who.ID)
+		switch {
+		case err != nil && !store.IsNotFound(err):
+			return err
+		case n.who.BankNumber != "", err == nil && row.PaymentService.Real && row.PaymentService.Problem == "":
+			words = ""
+		case err == nil && row.PaymentService.Real:
+			words = "Your payment service does not answer as it should."
+		case err == nil:
+			words = "Only an account for trying out is connected: no money moves with it."
+		}
+	}
+	n.must(shopv1.NeedKind_NEED_KIND_PAYMENT, words)
+	return nil
+}
+
+func (n *needing) running(ctx context.Context) error {
+	emails, err := n.cfg.Emails(ctx, n.q)
+	if err != nil {
+		return err
+	}
+	words := ""
+	if !emails {
+		words = "Innkeeper cannot send emails yet."
+	}
+	n.must(shopv1.NeedKind_NEED_KIND_EMAIL, words)
+	n.must(shopv1.NeedKind_NEED_KIND_ADDRESS, addressMissing(n.cfg.PublicURL))
+	servers, err := n.q.WebServers(ctx)
+	if err != nil {
+		return err
+	}
+	words = "There is no server for sites."
+	for _, sv := range servers {
+		if sv.LastSeenAt != nil && n.now.Sub(*sv.LastSeenAt) < nodes.OnlineWindow {
+			words = ""
+			break
+		}
+		words = "No server for sites answers now."
+	}
+	n.must(shopv1.NeedKind_NEED_KIND_SERVER, words)
+	return nil
+}
+
+// addressMissing says what is wrong with the panel's address for people who have never been
+// here: only a name can have a certificate that their browser knows.
+func addressMissing(public string) string {
+	u, err := url.Parse(public)
+	if err != nil || u.Scheme != "https" || u.Hostname() == "" {
+		return "The panel has no address with https yet."
+	}
+	if _, err := netip.ParseAddr(u.Hostname()); err == nil || !strings.Contains(u.Hostname(), ".") {
+		return "The panel has no name of its own yet: browsers would warn people of " + u.Host + "."
+	}
+	return ""
+}
+
+func (n *needing) texts(ctx context.Context) error {
+	all, err := n.q.ListTerms(ctx)
+	if err != nil {
+		return err
+	}
+	versions, err := n.q.ListTermVersions(ctx)
+	if err != nil {
+		return err
+	}
+	for _, t := range texts {
+		words := "You have no text for this yet."
+		if i := slices.IndexFunc(all, func(o db.Term) bool { return o.Role == t.role && o.RetiredAt == nil }); i >= 0 {
+			words = ""
+			// The newest first: what holds is the first one that does.
+			holds := slices.IndexFunc(versions, func(v db.ListTermVersionsRow) bool {
+				return v.TermsID == all[i].ID && !v.HoldsFrom.After(n.now)
+			})
+			if holds < 0 {
+				words = "“" + all[i].Name + "” does not hold yet."
+			} else if len(paper.Languages()) > 1+len(versions[holds].Languages) {
+				n.alone = append(n.alone, all[i].Name)
+			}
+		}
+		must := t.role == "terms" || t.role == "privacy"
+		if t.role == "withdrawal" || t.role == "provider" {
+			must = n.who == nil || lawOfConsumers(n.who.Country)
+		}
+		if must {
+			n.must(t.kind, words)
+		} else {
+			n.advise(t.kind, words)
+		}
+	}
+	return nil
+}
+
+func (n *needing) advice(ctx context.Context) error {
+	words := ""
+	if len(n.alone) > 0 {
+		const most = 3
+		names, more := n.alone, ""
+		if len(names) > most {
+			names, more = names[:most], fmt.Sprintf(", and %d more", len(n.alone)-most)
+		}
+		words = "In one language only: " + strings.Join(names, ", ") + more + "."
+	}
+	n.advise(shopv1.NeedKind_NEED_KIND_LANGUAGES, words)
+	automatic, err := n.q.BillsAutomatically(ctx)
+	if err != nil {
+		return err
+	}
+	words = ""
+	if !automatic {
+		words = "You write each bill yourself, also for what renews."
+	}
+	n.advise(shopv1.NeedKind_NEED_KIND_RENEWALS, words)
+	place, err := n.cfg.HasPlace(ctx, n.q)
+	if err != nil {
+		return err
+	}
+	words = ""
+	if !place {
+		words = "Nothing is backed up: there is no place for it."
+	}
+	n.advise(shopv1.NeedKind_NEED_KIND_BACKUPS, words)
+	return nil
+}
+
+// ready reports whether all is there that nobody can do without.
+func ready(all []*shopv1.Need) bool {
+	return !slices.ContainsFunc(all, func(n *shopv1.Need) bool { return !n.GetMet() && !n.GetAdvice() })
+}
+
+// ReadShop implements the OrderService.
+func (s *Service) ReadShop(ctx context.Context, _ *shopv1.ReadShopRequest) (*shopv1.ReadShopResponse, error) {
+	q := s.store.Queries()
+	if err := form.Open(ctx, q); err != nil {
+		return nil, s.fail(ctx, "read the shop", err)
+	}
+	all, err := s.needs(ctx, q)
+	if err != nil {
+		return nil, s.fail(ctx, "work out what the shop needs", err)
+	}
+	return &shopv1.ReadShopResponse{Needs: all, Ready: ready(all)}, nil
+}
