@@ -1,0 +1,393 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+import { type Limit, LimitKind, OrderState, Period } from "@innkeeper/api";
+import { describeLimit } from "../lib/plans.ts";
+
+export type Language = "en" | "de";
+
+/**
+ * What the shop says. The words that the law wants next to the button of an order come from the
+ * control plane, which keeps them with the order (internal/shop/words.go).
+ */
+export interface ShopWords {
+  title: string;
+  closed: string;
+  closedText: string;
+  staffOnly: string;
+  nothing: string;
+  order: string;
+  loading: string;
+  once: (fee: string) => string;
+  byMonth: (sum: string) => string;
+  signIn: string;
+  cancel: string;
+  back: string;
+  wrong: string;
+  tryAgain: string;
+  notFound: string;
+  gone: string;
+
+  orderTitle: (what: string) => string;
+  period: string;
+  you: string;
+  email: string;
+  emailHint: string;
+  name: string;
+  forFirm: string;
+  firm: string;
+  taxNumber: string;
+  taxNumberHint: string;
+  numberBad: string;
+  numberAsking: string;
+  street: string;
+  postcode: string;
+  city: string;
+  region: string;
+  regionHint: string;
+  country: string;
+  voucherAsk: string;
+  voucher: string;
+  voucherUse: string;
+  voucherHolds: (code: string) => string;
+  voucherAway: string;
+  pay: string;
+  online: string;
+  onlineHint: string;
+  transfer: string;
+  transferHint: string;
+  noFields: string;
+  service: (host: string) => string;
+  privacy: string;
+  trial: string;
+  yourOrder: string;
+  sum: string;
+  toPay: string;
+  tax: string;
+  plusTax: string;
+  waitForTax: string;
+  otherPrice: string;
+  readTexts: string;
+  missing: string;
+  notPaid: string;
+
+  required: (what: string) => string;
+  badEmail: string;
+  tick: string;
+
+  done: Record<OrderState, { title: string; text: (host: string) => string }>;
+  checking: string;
+  number: (n: string) => string;
+  to: string;
+  account: string;
+  code: string;
+  bank: string;
+  reference: string;
+  amount: string;
+  by: string;
+  scan: string;
+  again: string;
+}
+
+const none = { title: "", text: () => "" };
+
+export const shopWords: Record<Language, ShopWords> = {
+  en: {
+    title: "What we offer",
+    closed: "This shop is closed",
+    closedText: "Please come back later.",
+    staffOnly:
+      "The shop is closed, and only you see it, because you are signed in and may change sales. What you order here makes a real customer and a real bill.",
+    nothing: "There is nothing on sale now.",
+    order: "Order",
+    loading: "Loading…",
+    once: (fee) => `and ${fee} once at the beginning`,
+    byMonth: (sum) => `that is ${sum} a month`,
+    signIn: "Sign in",
+    cancel: "Cancel a contract",
+    back: "All that we offer",
+    wrong: "Something went wrong",
+    tryAgain: "Try again",
+    notFound: "There is nothing at this address",
+    gone: "This is not on sale any more. Look at what we offer now.",
+
+    orderTitle: (what) => `Order ${what}`,
+    period: "How often you pay",
+    you: "Who you are",
+    email: "Email address",
+    emailHint: "The confirmation goes there, and the way into your panel.",
+    name: "First and last name",
+    forFirm: "I order for a firm",
+    firm: "Legal name of the firm",
+    taxNumber: "VAT number",
+    taxNumberHint: "Such as FR12345678901. May be empty.",
+    numberBad: "The tax office does not know this number. So the price has our tax in it.",
+    numberAsking: "The tax office does not answer now. So the price has our tax in it for now.",
+    street: "Street and number",
+    postcode: "Postcode",
+    city: "City",
+    region: "State or province",
+    regionHint: "Two letters in the USA, such as TX.",
+    country: "Country",
+    voucherAsk: "I have a voucher",
+    voucher: "Voucher",
+    voucherUse: "Use it",
+    voucherHolds: (code) => `The voucher ${code} holds.`,
+    voucherAway: "Take it away",
+    pay: "How you pay",
+    online: "Card, direct debit and more",
+    onlineHint: "It begins at once.",
+    transfer: "Bank transfer",
+    transferHint: "It begins once the money is here.",
+    noFields:
+      "The fields for paying did not load from Stripe. If you block some sites in your browser, allow js.stripe.com, and open the page again.",
+    service: (host) => `Stripe takes the payment for ${host}, and gets what you enter here.`,
+    privacy: "How Stripe handles your data",
+    trial: "This is for trying out: no real money moves. Pay with a card for tests.",
+    yourOrder: "Your order",
+    sum: "Sum",
+    toPay: "To pay now",
+    tax: "of which tax",
+    plusTax: "plus sales tax",
+    waitForTax: "Enter your whole address first: it decides about the tax.",
+    otherPrice: "The price was being worked out again. Look at it, and then order.",
+    readTexts: "To read:",
+    missing: "Something is missing. Look at the fields that are marked.",
+    notPaid: "It was not paid. Try it again, or choose another way to pay.",
+
+    required: (what) => `Enter this: ${what}`,
+    badEmail: "This is no email address",
+    tick: "Tick this to order",
+
+    done: {
+      [OrderState.UNSPECIFIED]: none,
+      [OrderState.OPEN]: {
+        title: "It is not paid yet",
+        text: () => "Nothing was ordered so far, and you owe nothing.",
+      },
+      [OrderState.MOVING]: {
+        title: "Your payment is on its way",
+        text: (host) =>
+          `It can take a week until the money is there. Then ${host} begins, and you get an email. You need not do anything.`,
+      },
+      [OrderState.WAITING]: {
+        title: "Thank you. Now send the money, please",
+        text: (host) =>
+          `${host} begins once your transfer is here. An email with all of this is on its way to you.`,
+      },
+      [OrderState.ACCEPTED]: {
+        title: "Thank you for your order",
+        text: () =>
+          "It is accepted. You get two emails: one that confirms your order, and one with the way into your panel.",
+      },
+      [OrderState.LAPSED]: {
+        title: "This order is over",
+        text: () => "No transfer came. You owe nothing. You can order again at any time.",
+      },
+      [OrderState.DROPPED]: {
+        title: "This order is over",
+        text: () => "It was not paid, so nothing was ordered. You can order again at any time.",
+      },
+      [OrderState.ODD]: {
+        title: "We are looking at your payment",
+        text: (host) =>
+          `Your money is there, but something about it does not fit your order. ${host} looks at it, and writes to you.`,
+      },
+    },
+    checking: "Asking whether it was paid…",
+    number: (n) => `Order ${n}`,
+    to: "To",
+    account: "Account",
+    code: "BIC or bank code",
+    bank: "Bank",
+    reference: "Reference",
+    amount: "Amount",
+    by: "By",
+    scan: "Or scan this with your bank's app:",
+    again: "Back to the shop",
+  },
+  de: {
+    title: "Unser Angebot",
+    closed: "Dieser Shop ist geschlossen",
+    closedText: "Bitte schauen Sie später wieder vorbei.",
+    staffOnly:
+      "Der Shop ist geschlossen. Nur Sie sehen ihn, weil Sie angemeldet sind und den Verkauf ändern dürfen. Was Sie hier bestellen, ergibt einen echten Kunden und eine echte Rechnung.",
+    nothing: "Gerade gibt es hier nichts zu kaufen.",
+    order: "Bestellen",
+    loading: "Wird geladen…",
+    once: (fee) => `und ${fee} einmalig zu Beginn`,
+    byMonth: (sum) => `das sind ${sum} im Monat`,
+    signIn: "Anmelden",
+    cancel: "Verträge hier kündigen",
+    back: "Zum ganzen Angebot",
+    wrong: "Etwas ist schiefgegangen",
+    tryAgain: "Noch einmal versuchen",
+    notFound: "Unter dieser Adresse gibt es nichts",
+    gone: "Das wird nicht mehr verkauft. Sehen Sie sich an, was es jetzt gibt.",
+
+    orderTitle: (what) => `${what} bestellen`,
+    period: "Wie oft Sie bezahlen",
+    you: "Wer Sie sind",
+    email: "E-Mail-Adresse",
+    emailHint: "Dorthin gehen die Bestätigung und der Zugang zu Ihrem Kundenbereich.",
+    name: "Vor- und Nachname",
+    forFirm: "Ich bestelle für eine Firma",
+    firm: "Name der Firma",
+    taxNumber: "USt-IdNr.",
+    taxNumberHint: "Zum Beispiel DE123456789. Kann leer bleiben.",
+    numberBad: "Das Finanzamt kennt diese Nummer nicht. Deshalb ist unsere Steuer im Preis.",
+    numberAsking:
+      "Das Finanzamt antwortet gerade nicht. Deshalb ist unsere Steuer erst einmal im Preis.",
+    street: "Straße und Hausnummer",
+    postcode: "Postleitzahl",
+    city: "Ort",
+    region: "Bundesstaat oder Provinz",
+    regionHint: "In den USA zwei Buchstaben, zum Beispiel TX.",
+    country: "Land",
+    voucherAsk: "Ich habe einen Gutschein",
+    voucher: "Gutschein",
+    voucherUse: "Einlösen",
+    voucherHolds: (code) => `Der Gutschein ${code} gilt.`,
+    voucherAway: "Entfernen",
+    pay: "Wie Sie bezahlen",
+    online: "Karte, Lastschrift und mehr",
+    onlineHint: "Es geht sofort los.",
+    transfer: "Überweisung",
+    transferHint: "Es geht los, sobald das Geld da ist.",
+    noFields:
+      "Die Felder zum Bezahlen konnten nicht von Stripe geladen werden. Falls Ihr Browser manche Seiten sperrt, erlauben Sie js.stripe.com und öffnen Sie die Seite noch einmal.",
+    service: (host) =>
+      `Stripe wickelt die Zahlung für ${host} ab und erhält, was Sie hier eingeben.`,
+    privacy: "Wie Stripe mit Ihren Daten umgeht",
+    trial:
+      "Das ist zum Ausprobieren: Es fließt kein echtes Geld. Bezahlen Sie mit einer Testkarte.",
+    yourOrder: "Ihre Bestellung",
+    sum: "Summe",
+    toPay: "Jetzt zu bezahlen",
+    tax: "darin Steuer",
+    plusTax: "zuzüglich Sales Tax",
+    waitForTax: "Geben Sie zuerst Ihre ganze Adresse ein: Davon hängt die Steuer ab.",
+    otherPrice:
+      "Der Preis wurde gerade neu berechnet. Sehen Sie ihn sich an, und bestellen Sie dann.",
+    readTexts: "Zum Lesen:",
+    missing: "Es fehlt noch etwas. Sehen Sie sich die markierten Felder an.",
+    notPaid:
+      "Es wurde nicht bezahlt. Versuchen Sie es noch einmal, oder wählen Sie eine andere Zahlungsart.",
+
+    required: (what) => `Bitte ausfüllen: ${what}`,
+    badEmail: "Das ist keine E-Mail-Adresse",
+    tick: "Dieses Häkchen ist für die Bestellung nötig",
+
+    done: {
+      [OrderState.UNSPECIFIED]: none,
+      [OrderState.OPEN]: {
+        title: "Es ist noch nicht bezahlt",
+        text: () => "Bisher wurde nichts bestellt, und Sie schulden nichts.",
+      },
+      [OrderState.MOVING]: {
+        title: "Ihre Zahlung ist unterwegs",
+        text: (host) =>
+          `Es kann eine Woche dauern, bis das Geld da ist. Dann legt ${host} los, und Sie bekommen eine E-Mail. Sie müssen nichts tun.`,
+      },
+      [OrderState.WAITING]: {
+        title: "Vielen Dank. Bitte überweisen Sie jetzt",
+        text: (host) =>
+          `${host} legt los, sobald Ihre Überweisung da ist. Eine E-Mail mit allen Angaben ist unterwegs zu Ihnen.`,
+      },
+      [OrderState.ACCEPTED]: {
+        title: "Vielen Dank für Ihre Bestellung",
+        text: () =>
+          "Sie ist angenommen. Sie bekommen zwei E-Mails: die Bestätigung und den Zugang zu Ihrem Kundenbereich.",
+      },
+      [OrderState.LAPSED]: {
+        title: "Diese Bestellung ist erloschen",
+        text: () =>
+          "Es kam keine Überweisung. Sie schulden nichts und können jederzeit neu bestellen.",
+      },
+      [OrderState.DROPPED]: {
+        title: "Diese Bestellung ist erloschen",
+        text: () =>
+          "Sie wurde nicht bezahlt, deshalb wurde nichts bestellt. Sie können jederzeit neu bestellen.",
+      },
+      [OrderState.ODD]: {
+        title: "Wir sehen uns Ihre Zahlung an",
+        text: (host) =>
+          `Ihr Geld ist da, aber etwas daran passt nicht zu Ihrer Bestellung. ${host} kümmert sich darum und schreibt Ihnen.`,
+      },
+    },
+    checking: "Wir fragen nach, ob bezahlt wurde…",
+    number: (n) => `Bestellung ${n}`,
+    to: "An",
+    account: "Konto",
+    code: "BIC oder Bankleitzahl",
+    bank: "Bank",
+    reference: "Verwendungszweck",
+    amount: "Betrag",
+    by: "Bis zum",
+    scan: "Oder scannen Sie das mit der App Ihrer Bank:",
+    again: "Zurück zum Shop",
+  },
+};
+
+const every: Record<Language, Partial<Record<Period, string>>> = {
+  en: {
+    [Period.ONCE]: "once",
+    [Period.MONTH]: "a month",
+    [Period.QUARTER]: "every 3 months",
+    [Period.HALF_YEAR]: "every 6 months",
+    [Period.YEAR]: "a year",
+    [Period.TWO_YEARS]: "every 2 years",
+    [Period.THREE_YEARS]: "every 3 years",
+  },
+  de: {
+    [Period.ONCE]: "einmalig",
+    [Period.MONTH]: "im Monat",
+    [Period.QUARTER]: "alle 3 Monate",
+    [Period.HALF_YEAR]: "alle 6 Monate",
+    [Period.YEAR]: "im Jahr",
+    [Period.TWO_YEARS]: "alle 2 Jahre",
+    [Period.THREE_YEARS]: "alle 3 Jahre",
+  },
+};
+
+/** After an amount: how often it is paid. */
+export const perPeriod = (language: Language, period: Period) => every[language][period] ?? "";
+
+/** The period that an address names, such as "year". */
+export const periodNames: Record<string, Period> = {
+  once: Period.ONCE,
+  month: Period.MONTH,
+  quarter: Period.QUARTER,
+  half_year: Period.HALF_YEAR,
+  year: Period.YEAR,
+  two_years: Period.TWO_YEARS,
+  three_years: Period.THREE_YEARS,
+};
+
+// One, several, and any number of something.
+const things: Record<Language, [LimitKind, string, string, string][]> = {
+  en: [
+    [LimitKind.DISK_SPACE, "of space", "of space", "Space without a limit"],
+    [LimitKind.SITES, "site", "sites", "Any number of sites"],
+    [LimitKind.DATABASES, "database", "databases", "Any number of databases"],
+    [LimitKind.MAILBOXES, "mailbox", "mailboxes", "Any number of mailboxes"],
+    [LimitKind.MEMORY, "of memory", "of memory", ""],
+  ],
+  de: [
+    [LimitKind.DISK_SPACE, "Speicherplatz", "Speicherplatz", "Speicherplatz ohne Grenze"],
+    [LimitKind.SITES, "Website", "Websites", "Beliebig viele Websites"],
+    [LimitKind.DATABASES, "Datenbank", "Datenbanken", "Beliebig viele Datenbanken"],
+    [LimitKind.MAILBOXES, "Postfach", "Postfächer", "Beliebig viele Postfächer"],
+    [LimitKind.MEMORY, "Arbeitsspeicher", "Arbeitsspeicher", ""],
+  ],
+};
+
+/** What hosting has, as a buyer wants to know it. What it has none of is left out. */
+export function whatIsIn(language: Language, limits: Limit[]): string[] {
+  if (limits.length === 0) return [];
+  return things[language].flatMap(([kind, one, many, any]) => {
+    const most = limits.find((l) => l.kind === kind)?.most;
+    if (most === undefined) return any ? [any] : [];
+    if (most === 0n) return [];
+    return [`${describeLimit({ kind, most })} ${most === 1n ? one : many}`];
+  });
+}

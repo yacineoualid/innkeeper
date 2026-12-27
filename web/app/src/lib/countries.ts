@@ -12,9 +12,13 @@ const codes = (
   "VG VI VN VU WF WS YE YT ZA ZM ZW"
 ).split(" ");
 
-const names = new Intl.DisplayNames(["en"], { type: "region" });
+/** Every country with its name in a language, by name. */
+export function countriesIn(language: string) {
+  const names = new Intl.DisplayNames([language], { type: "region" });
+  return codes
+    .map((code) => ({ code, name: names.of(code) ?? code }))
+    .sort((a, b) => a.name.localeCompare(b.name, language));
+}
 
 /** Every country with its name, by name. */
-export const countries = codes
-  .map((code) => ({ code, name: names.of(code) ?? code }))
-  .sort((a, b) => a.name.localeCompare(b.name, "en"));
+export const countries = countriesIn("en");

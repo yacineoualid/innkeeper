@@ -9,7 +9,7 @@ Innkeeper's screens are built from one set of components, so they look and behav
 | Design tokens | `web/packages/tokens` | Colours, type, spacing, radius and shadows from the brand kit, as CSS custom properties and Tailwind theme values. Edit `src/*.ts`, then run `make generate`. |
 | Components | `web/packages/ui` (`@innkeeper/ui`) | Buttons, form fields, notices, badges, cards, meters, dialogs and menus. |
 | Catalogue | Storybook, in `web/packages/ui` | Every component in every state, page templates, light and dark themes, and an accessibility check. |
-| Prototypes | `/prototypes/panel` and `/store`, with `make dev-web` | The Customer panel home and the one-page checkout, on sample data. |
+| Prototype | `/prototypes/panel`, with `make dev-web` | The Customer panel home, on sample data. |
 
 ## Storybook
 
@@ -66,20 +66,13 @@ A new screen or component is done when:
 3. Add behaviour tests to `src/components.test.tsx` for anything axe cannot see, such as keyboard use or focus.
 4. Run `make lint test`, then look at it with `make storybook` in both themes.
 
-## The prototypes
+## The prototype
 
-`/prototypes/panel` and `/store` show how the Customer panel home and the checkout will work. They are there with `make dev-web` only: an installation answers that there is no such page. Both use made-up data and say so at the top. Nothing is saved and nothing is sent to the API.
+`/prototypes/panel` shows how the Customer panel home could work. It is there with `make dev-web` only: an installation answers that there is no such page. It uses made-up data and says so at the top. Nothing is saved and nothing is sent to the API. It has:
 
-- **Customer panel home:**
-  - a service switcher;
-  - what needs attention, each item with its fix;
-  - site health, usage meters, invoices with a payment dialog, tickets and next steps;
-  - a "Show the page for" control that switches to a new customer, the loading state and the error state.
-- **Checkout:**
-  - plan and billing period;
-  - domain search with sample availability;
-  - add-ons, the account with a passkey, billing details and payment;
-  - a summary that updates as you choose, with VAT for the buyer's country and the reverse charge for businesses;
-  - then the "Your site is being prepared" screen. Try the coupon `WELCOME10`.
+- a service switcher;
+- what needs attention, each item with its fix;
+- site health, usage meters, invoices with a payment dialog, tickets and next steps;
+- a "Show the page for" control that switches to a new customer, the loading state and the error state.
 
-The prices, tax rates and VAT rules in `web/app/src/lib/checkout.ts` are sample values, not the tax engine. The real screens replace the prototypes in milestones P2 and P3.
+The checkout that was next to it has become [the shop](admin/shop.md).

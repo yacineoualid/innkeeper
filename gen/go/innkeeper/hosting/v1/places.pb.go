@@ -42,9 +42,12 @@ type Place struct {
 	SubscriptionId string `protobuf:"bytes,7,opt,name=subscription_id,json=subscriptionId,proto3" json:"subscription_id,omitempty"`
 	ProductName    string `protobuf:"bytes,8,opt,name=product_name,json=productName,proto3" json:"product_name,omitempty"`
 	// The project in the place of a product, if there is one.
-	ProjectName   string `protobuf:"bytes,9,opt,name=project_name,json=projectName,proto3" json:"project_name,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	ProjectName string `protobuf:"bytes,9,opt,name=project_name,json=projectName,proto3" json:"project_name,omitempty"`
+	// They ordered it in the shop, and their transfer has not come yet: there can be no project
+	// in it until then (ADR-0051).
+	WaitsForTransfer bool `protobuf:"varint,10,opt,name=waits_for_transfer,json=waitsForTransfer,proto3" json:"waits_for_transfer,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *Place) Reset() {
@@ -138,6 +141,13 @@ func (x *Place) GetProjectName() string {
 		return x.ProjectName
 	}
 	return ""
+}
+
+func (x *Place) GetWaitsForTransfer() bool {
+	if x != nil {
+		return x.WaitsForTransfer
+	}
+	return false
 }
 
 type ListPlacesRequest struct {
@@ -667,7 +677,7 @@ var File_innkeeper_hosting_v1_places_proto protoreflect.FileDescriptor
 
 const file_innkeeper_hosting_v1_places_proto_rawDesc = "" +
 	"\n" +
-	"!innkeeper/hosting/v1/places.proto\x12\x14innkeeper.hosting.v1\x1a\"innkeeper/hosting/v1/hosting.proto\x1a\"innkeeper/options/v1/options.proto\x1a\x1cinnkeeper/plan/v1/plan.proto\"\xbd\x02\n" +
+	"!innkeeper/hosting/v1/places.proto\x12\x14innkeeper.hosting.v1\x1a\"innkeeper/hosting/v1/hosting.proto\x1a\"innkeeper/options/v1/options.proto\x1a\x1cinnkeeper/plan/v1/plan.proto\"\xeb\x02\n" +
 	"\x05Place\x12\x1d\n" +
 	"\aplan_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\vR\x06planId\x12\x1b\n" +
 	"\tplan_name\x18\x02 \x01(\tR\bplanName\x12)\n" +
@@ -677,7 +687,9 @@ const file_innkeeper_hosting_v1_places_proto_rawDesc = "" +
 	"\x05taken\x18\x06 \x01(\rR\x05taken\x12'\n" +
 	"\x0fsubscription_id\x18\a \x01(\tR\x0esubscriptionId\x12!\n" +
 	"\fproduct_name\x18\b \x01(\tR\vproductName\x12!\n" +
-	"\fproject_name\x18\t \x01(\tR\vprojectName\":\n" +
+	"\fproject_name\x18\t \x01(\tR\vprojectName\x12,\n" +
+	"\x12waits_for_transfer\x18\n" +
+	" \x01(\bR\x10waitsForTransfer\":\n" +
 	"\x11ListPlacesRequest\x12%\n" +
 	"\vcustomer_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\rR\n" +
 	"customerId\"f\n" +

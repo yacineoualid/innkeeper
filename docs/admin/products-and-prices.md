@@ -2,7 +2,7 @@
 
 What you sell, at which prices, on which terms, and as whom. It is under **Sales** in the console, for a commercial hosting service. If you have customers already and want to begin, press [**Sell from this server**](setup-and-settings.md#sell-from-this-server) in the settings.
 
-[Bills](bills.md) are written from what you enter here, and [come by themselves](renewals.md) if you want. For now, you give customers what they have. A shop where people order for themselves is being built, as [the plan](../p3-plan.md) has it. **Sales → Shop** says [what it will need](#what-a-shop-needs).
+[Bills](bills.md) are written from what you enter here, and [come by themselves](renewals.md) if you want. You give customers what they have, or they order for themselves in [the shop](shop.md).
 
 Owners and staff with the role *Billing* can change all of it. Auditors can read it. System administrators and support do not see prices ([staff and roles](staff-and-roles.md)).
 
@@ -36,7 +36,7 @@ The kind stays for ever; all else can change. The name will be on the invoice, a
 **Who can get it** is one of four:
 
 - **Being prepared**: nobody yet.
-- **On sale**: everybody, once there is a shop. It needs a price.
+- **On sale**: everybody, in [the shop](shop.md). It needs a price.
 - **On request**: customers to whom you give it.
 - **Retired**: nobody any more. Who has it keeps it.
 
@@ -84,7 +84,7 @@ What somebody had stays in the list, and a product that anybody has or had canno
 
 ## Vouchers
 
-Codes with which somebody pays less. They are under **Sales → Vouchers** ([ADR-0051](../adr/0051-the-shop.md)). Until there is a shop, you enter one when you give a customer a product.
+Codes with which somebody pays less. They are under **Sales → Vouchers** ([ADR-0051](../adr/0051-the-shop.md)). People enter one in [the shop](shop.md), and you do when you give a customer a product.
 
 | It takes off | For how long |
 |---|---|
@@ -142,18 +142,6 @@ This list is a beginning and no legal advice. Have somebody look at it who knows
 | USA | Privacy policy | California wants one from every commercial site that [collects data of people there](https://oag.ca.gov/privacy/facts/online-privacy/privacy-policy) |
 | USA | Copyright policy | Whom to write to about stolen works, and that you end the accounts of those who do it again and again. Both, and an [agent named at the Copyright Office](https://www.copyright.gov/dmca-directory/), are among the conditions for [not being liable](https://www.law.cornell.edu/uscode/text/17/512) for what customers upload |
 | USA | Renewal by itself | What it costs, how often, and how to stop it, clear before they buy. [California](https://codes.findlaw.com/ca/business-and-professions-code/bpc-sect-17602/) wants consent to that apart from the rest, and other states have rules, too |
-
-## What a shop needs
-
-**Sales → Shop** lists what has to be there before people can order for themselves, and what of it is missing, with a link to where you see to it. It cannot be opened yet.
-
-| | What |
-|---|---|
-| **Nobody can do without** | Who sells, with an email address, and in the EU and the UK a telephone number. How you stand with the tax office. Hosting on sale, with a price in your currency. A bank account or Stripe, with which real money moves. An email relay, as the law wants each order confirmed. A name for the panel, so that browsers warn nobody. A server for sites that answers. [Bills that come by themselves](renewals.md), as an order says that it renews. Terms of service, and a privacy notice |
-| **In the EU and the UK, too** | How consumers withdraw, and who you are |
-| **Better with it** | An agreement on processing data, a word on accessibility, all of it in German and English, and a place for backups |
-
-The list looks at whether a text is there, and not at what it says.
 
 ## What customers see
 

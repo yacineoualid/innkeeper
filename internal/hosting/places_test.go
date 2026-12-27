@@ -240,6 +240,27 @@ func TestPlaceOfAProduct(t *testing.T) {
 	}
 	_, err := create(bikes, "stolen", "")
 	code("the place of another customer", err, connect.CodeNotFound)
+	// They ordered it in the shop, and pay by transfer: there is nothing before the money
+	// (ADR-0051, decision 15).
+	order := one(`INSERT INTO orders (number, state, customer_id, subscription_id, product_id, price_id, buyer, language, currency, gross, facts, agreed, real, created_at, looked_at, accepted_at)
+		VALUES ('AAAA-AAAA', 'waiting', $1, $2, $3, $4, '{}', 'en', 'EUR', 500, '{}', '[]', true, now(), now(), now()) RETURNING id`, bakery, sub, product, price)
+	waits := func() bool {
+		t.Helper()
+		res, err := places.ListPlaces(anna, &hostingv1.ListPlacesRequest{CustomerId: bakery})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res.GetPlaces()[0].GetWaitsForTransfer()
+	}
+	_, err = create(bakery, "tooearly", "")
+	code("a project before the transfer", err, connect.CodeFailedPrecondition)
+	if !waits() {
+		t.Error("the place does not say that it waits")
+	}
+	one(`UPDATE orders SET state = 'accepted' WHERE id = $1 RETURNING id`, order)
+	if waits() {
+		t.Error("the place waits after the transfer")
+	}
 	// The plan is the product's, whatever somebody asks for.
 	first, err := create(bakery, "bakery", big)
 	if err != nil {

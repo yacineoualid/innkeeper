@@ -41,7 +41,8 @@ function NewInPlace({ customerId, customerName }: { customerId: string; customer
   const [error, setError] = useState<string>();
   // Whoever has no places has their projects made by the host.
   if (!data || data.places.length === 0) return null;
-  const free = data.places.filter((p) => p.taken < p.places);
+  const waits = data.places.some((p) => p.waitsForTransfer);
+  const free = data.places.filter((p) => p.taken < p.places && !p.waitsForTransfer);
   const place = free.find((p) => placeKey(p) === chosen) ?? free[0];
 
   async function create(event: FormEvent) {
@@ -77,7 +78,11 @@ function NewInPlace({ customerId, customerName }: { customerId: string; customer
 
   return (
     <Card title="New project" description={`For ${customerName}.`}>
-      {!place ? (
+      {!place && waits ? (
+        <p className="text-sm text-fg-muted">
+          Your order waits for your transfer. You can make your project once the money is here.
+        </p>
+      ) : !place ? (
         <p className="text-sm text-fg-muted">
           All your places are taken:{" "}
           {data.places

@@ -18,12 +18,18 @@ export function codePath({ size, dark }: Pick<PayCode, "size" | "dark">): string
 
 /** The code with which a banking app fills in a transfer: dark on light in both themes, as
  * cameras want it, with a border of four modules. */
-export function PayCodePicture({ code }: { code: PayCode }) {
+export function PayCodePicture({
+  code,
+  label = "Code for your banking app",
+}: {
+  code: PayCode;
+  label?: string;
+}) {
   const all = code.size + 8;
   return (
     <svg
       role="img"
-      aria-label="Code for your banking app"
+      aria-label={label}
       viewBox={`-4 -4 ${all} ${all}`}
       shapeRendering="crispEdges"
       className="w-48 max-w-full rounded-md"
