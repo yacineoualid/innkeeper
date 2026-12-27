@@ -314,7 +314,7 @@ func (s *Service) CreateVoucher(ctx context.Context, req *salesv1.CreateVoucherR
 		}
 		names := make([]string, len(in.OnlyProducts))
 		for i, id := range in.OnlyProducts {
-			p, err := lockProduct(ctx, q, id)
+			p, err := lockSold(ctx, q, id)
 			if err != nil {
 				return err
 			}

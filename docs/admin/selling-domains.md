@@ -2,7 +2,7 @@
 
 Your customers can have a domain with their hosting, without going to somebody else for it. You sell it as a reseller of a **registrar**: that is who may register domains with the registries ([ADR-0053](../adr/0053-domains.md)). It is for a [commercial hosting service](products-and-prices.md).
 
-> **Being built.** Now your customers can find a domain in their panel, and order it. Still to come: ordering one in the shop, together with the hosting; the page on which they change the holder and the name servers; renewing a domain after its first year; and moving one here. So **do not sell domains to real customers yet**.
+> **Being built.** Now people can find a domain and order it: in the shop together with hosting, and in their panel. Still to come: the page on which they change the holder and the name servers; renewing a domain after its first year; and moving one here. So **do not sell domains to real customers yet**.
 
 What you do with domains that you or your customers have already is in [Domains and DNS](domains.md).
 
@@ -40,7 +40,7 @@ An **ending** is what comes after the name, such as `.com`. Under **Sales → Do
 
 ### Your prices
 
-**Each year costs the same**, the first one too, and so does moving a domain here. If you want the first year to be cheaper, make a [voucher](products-and-prices.md#vouchers). Then the shop says what it costs later in the same sentence.
+**Each year costs the same**, the first one too, and so does moving a domain here. If you want the first year to be cheaper, make a [voucher](products-and-prices.md#vouchers) for the ending. Then the shop says what it costs later in the same sentence. A voucher for all that you sell takes something off the hosting in an order with both, and not off the domain.
 
 **To get a domain back** is a price of its own. If a domain [ran out](#what-the-registrar-charges), its owner can still have it back for some weeks. Registrars charge a lot for that, often 50 euros and more. If you leave the price empty, nobody can.
 
@@ -67,9 +67,30 @@ Innkeeper asks each day. If an ending on sale costs you more than what is left o
 
 OpenSRS does not say what it charges for getting a domain back, nor for how long that is possible. Look it up there before you set a price.
 
+## In the shop, together with hosting
+
+As soon as the [shop](shop.md) is open, an ending is on sale and you have [name servers of your own](domains.md), the shop has domains, too:
+
+- **A page of its own**, `/store/domains`: a field to find a name, and below it all your prices, with the name of your registrar, its contract with holders, and the rights of holders as [ICANN](https://www.icann.org/resources/pages/benefits-2013-09-16-en) puts them. The list of your products links to it.
+- **A part of the order page**, for each product with a site: *Register a new one*, *Use one that I have*, or *Decide that later*. The domain is in the same order, with one payment and one bill.
+
+**Whoever orders is the holder**, with the address of the bill. The page asks only for what is missing, such as a telephone number. If the domain is for somebody else, they tick that, and enter who it is.
+
+**It is registered once the order is [accepted](shop.md#what-an-order-becomes)** and there is a project for it. Whoever pays by transfer has it after the money is here, and until then somebody else can take the name. The page says so.
+
+**The site is there first**, at [its address below your domain](setup-and-settings.md#addresses-for-new-sites), some seconds after the payment. The domain comes a minute or two later. As soon as a visitor would see the site there, with a certificate, **a new WordPress moves to it by itself**. If that does not work within a day, it stays where it is, and the panel [offers the same](wordpress.md).
+
+**If somebody else was faster**, the money for the domain goes back, and the hosting stays.
+
+**Hosting for which you make the project yourself**, such as one that no server has room for: the domain waits, and then leads to your project. If there is none, it is not registered, and the money for it goes back.
+
+**A link with a name in it**: `https://panel.example.com/store/order/PRODUCT#domain=tulips.com`. The part behind the `#` stays in the browser, so no log has it.
+
+Strangers cannot order a domain without hosting. An order with a name that false pages like to use [waits for you](shop.md#orders-that-wait-for-you).
+
 ## How a customer orders one
 
-As long as the [shop](shop.md) is open, customers find **Order a domain** in their panel, under **What you have**. Strangers cannot order a domain alone.
+As long as the shop is open, customers find **Order a domain** in their panel, under **What you have**.
 
 1. **They look for a name.** The page says which names are free, with each ending on sale, and what a year costs. Names have letters from a to z, digits, and hyphens between them. Others are written in another way, such as *ue* for *ü*, and the page says so. A name that costs more than others of its ending is not sold.
 2. **They say where it leads**: to a project of theirs and one of its sites, or to name servers with somebody else. The first needs [name servers of your own](domains.md). Without them, **Sales → Domains** says so, and your customers can only choose the second.

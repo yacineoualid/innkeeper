@@ -1144,3 +1144,32 @@ func TestPaidOnce(t *testing.T) {
 		t.Errorf("%d are owed, and Stripe knows %d customers", h.owed(res.GetToken()), h.stripe.Customers())
 	}
 }
+
+// TestBillWhileItIsBooked: a bill goes out as soon as an order is accepted, and that can be a moment
+// before its payment is in the books. Nobody is asked for the money a second time.
+func TestBillWhileItIsBooked(t *testing.T) {
+	h := newShop(t)
+	token := h.places(h.small, "", "en", anna()).GetToken()
+	h.exec(`CREATE FUNCTION not_yet() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE 'not yet'; END $$`)
+	h.exec(`CREATE TRIGGER not_yet BEFORE UPDATE ON payment_attempts FOR EACH ROW EXECUTE FUNCTION not_yet()`)
+	h.pays(token, goodCard)
+	_, _ = h.s.FinishOrder(h.stranger(), &shopv1.FinishOrderRequest{Token: token}) // it is accepted, and not booked
+	h.state(token, orderAccepted)
+	bill := func() *billingv1.InvoiceDetails {
+		t.Helper()
+		o := h.row(token)
+		res, err := h.billing.ReadInvoice(h.ctx, &billingv1.ReadInvoiceRequest{CustomerId: o.CustomerID.String(), InvoiceId: o.InvoiceID.String()})
+		h.ok("read the bill", err)
+		return res.GetDetails()
+	}
+	if d := bill(); h.owed(token) != 1550 || d.GetInvoice().GetMovingSince() == nil || d.GetPayUrl() != "" || d.GetTakenOn() != nil {
+		t.Errorf("while it is booked, the bill has %v", d)
+	}
+	h.exec(`DROP TRIGGER not_yet ON payment_attempts`)
+	h.now = h.now.Add(25 * time.Hour)
+	_, err := h.billing.AskGateway(h.ctx, &billingv1.AskGatewayRequest{})
+	h.ok("look at the payments", err)
+	if d := bill(); h.owed(token) != 0 || d.GetInvoice().GetMovingSince() != nil {
+		t.Errorf("afterwards, the bill has %v", d)
+	}
+}

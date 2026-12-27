@@ -246,7 +246,7 @@ func TestMyData(t *testing.T) {
 	registrar := h.one(`INSERT INTO registrars (seller_id, kind, account_id, trial, username, secret_sealed, currency, balance, checked_at, connected_at) SELECT id, 'openprovider', '1', false, 'x', 'x', 'EUR', 0, now(), now() FROM sellers RETURNING id`)
 	has := func(customer uuid.UUID, name, holder string) {
 		sub := h.one(`INSERT INTO subscriptions (customer_id, product_id, price_id, started_at) VALUES ($1, $2, $3, now()) RETURNING id`, customer, product, price)
-		h.exec(`INSERT INTO domains (name, customer_id, subscription_id, registrar_id, holder, name_servers, created_at) VALUES ($1, $2, $3, $4, jsonb_build_object('email', $5::text, 'phone', '+49 30 1234567'), '{ns1.x.example,ns2.x.example}', now())`, name, customer, sub, registrar, holder)
+		h.exec(`INSERT INTO domains (name, customer_id, subscription_id, registrar_id, holder, name_servers, created_at, began_at) VALUES ($1, $2, $3, $4, jsonb_build_object('email', $5::text, 'phone', '+49 30 1234567'), '{ns1.x.example,ns2.x.example}', now(), now())`, name, customer, sub, registrar, holder)
 	}
 	has(tulips, "tulips.example", "Anna@example.org")
 	has(bikes, "bikes.example", "bert@example.org")

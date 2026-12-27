@@ -229,6 +229,28 @@ func TestEmail(t *testing.T) {
 	}
 }
 
+// TestOnItsWay: whoever has paid already is not asked for the money again.
+func TestOnItsWay(t *testing.T) {
+	for name, want := range map[string]string{
+		"home": "Your payment is on its way. You need not do anything.", "german": "Ihre Zahlung ist unterwegs. Sie müssen nichts tun.",
+		// It has no code to scan either way.
+		"dollars": "Your payment is on its way. You need not do anything.",
+	} {
+		p := papers()[name]
+		p.Details.PayUrl = "https://panel.example.com/pay/x"
+		asks, _ := p.Make()
+		p.Details.Invoice.MovingSince, p.Details.PayUrl = on(2027, 1, 4), ""
+		_, text := p.Email("https://panel.example.com/panel/bills")
+		if !strings.Contains(text, want) || strings.Contains(text, "IBAN") || strings.Contains(text, "18") {
+			t.Errorf("the email of %s says\n%s", name, text)
+		}
+		file, _ := p.Make()
+		if paper.PayCodeMessage(p.Details) != nil || len(file) >= len(asks) {
+			t.Errorf("the paper of %s still asks for a transfer: it has %d bytes, and had %d", name, len(file), len(asks))
+		}
+	}
+}
+
 func TestPayCode(t *testing.T) {
 	all := papers()
 	if c := paper.PayCode(all["home"].Details); c == nil || c.Size != 41 {

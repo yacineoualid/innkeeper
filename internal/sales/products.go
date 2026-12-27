@@ -438,15 +438,21 @@ func (s *Service) CreateProduct(ctx context.Context, req *salesv1.CreateProductR
 
 // lockProduct returns a product that nobody else changes until the transaction ends.
 func lockProduct(ctx context.Context, q *db.Queries, id uuid.UUID) (db.Product, error) {
+	p, err := lockSold(ctx, q, id)
+	if err == nil && p.Kind == kindDomain {
+		return p, errEnding
+	}
+	return p, err
+}
+
+// lockSold is lockProduct for whatever is sold, domains too.
+func lockSold(ctx context.Context, q *db.Queries, id uuid.UUID) (db.Product, error) {
 	if err := keepOpen(ctx, q); err != nil {
 		return db.Product{}, err
 	}
 	p, err := q.LockProduct(ctx, id)
 	if store.IsNotFound(err) {
 		return p, errNoProduct
-	}
-	if err == nil && p.Kind == kindDomain {
-		return p, errEnding
 	}
 	return p, err
 }

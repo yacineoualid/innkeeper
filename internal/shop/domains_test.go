@@ -31,9 +31,15 @@ import (
 type noServer struct {
 	sites []string
 	no    string
+	// nameless says that there are no name servers.
+	nameless bool
+	moved    []string
 }
 
-func (*noServer) NameServers(context.Context, *db.Queries) ([]string, error) {
+func (n *noServer) NameServers(context.Context, *db.Queries) ([]string, error) {
+	if n.nameless {
+		return nil, nil
+	}
 	return []string{"ns1.ada.example", "ns2.ada.example"}, nil
 }
 
@@ -69,6 +75,11 @@ func (*noServer) DomainRegistered(context.Context, pgx.Tx, *db.Queries, uuid.UUI
 func (n *noServer) AddRegisteredDomain(_ context.Context, _ pgx.Tx, _ *db.Queries, _ uuid.UUID, name string, _ time.Time) (string, error) {
 	n.sites = append(n.sites, name)
 	return "", nil
+}
+
+func (n *noServer) MoveToRegistered(_ context.Context, _ uuid.UUID, name string) (bool, error) {
+	n.moved = append(n.moved, name)
+	return true, nil
 }
 
 // withDomains has the shop sell .de, .eu and .com, registered with a made-up Openprovider.

@@ -45,6 +45,18 @@ type quote struct {
 	own *own
 	// domain is what is ordered, if that is a domain.
 	domain *domains.Wanted
+	// along is a domain that is ordered together with it. noDomain is why there is none, if somebody
+	// wanted one.
+	along    *domains.Wanted
+	noDomain error
+}
+
+// registers is the domain that an order would register. Nil for none.
+func (n quote) registers() *domains.Wanted {
+	if n.domain != nil {
+		return n.domain
+	}
+	return n.along
 }
 
 // Quote implements the ShopService.
@@ -99,15 +111,15 @@ func (s *Service) quote(ctx context.Context, q *db.Queries, at place, req *shopv
 	}
 	out.prospect = billing.Prospect{Buyer: buyer, Product: shown, Price: row.ProductPrice, Language: language}
 	out.out = &shopv1.QuoteResponse{ProductName: shown.Name, Button: wordsIn(language).button, NumberState: sales.BuyerMessage(buyer).GetNumberState()}
-	if strings.TrimSpace(req.GetVoucher()) != "" {
-		v, problem, err := s.voucher(ctx, q, language, req.GetVoucher(), row.ProductPrice, req.GetBuyer().GetEmail(), c != nil, false)
-		if err != nil {
+	if req.GetWish().GetName() != "" && c == nil {
+		if err := s.goAlong(ctx, q, &out, req.GetWish()); err != nil {
 			return out, err
 		}
-		if problem == "" {
-			out.prospect.Voucher, out.out.Voucher = &v, v.Code
+	}
+	if strings.TrimSpace(req.GetVoucher()) != "" {
+		if err := s.takeVoucher(ctx, q, &out, req.GetVoucher(), req.GetBuyer().GetEmail()); err != nil {
+			return out, err
 		}
-		out.out.VoucherProblem = problem
 	}
 	// Stripe is asked for a tax of the USA only once there is an address.
 	whole := len(buyer.AddressLines) > 0 && buyer.City != "" && buyer.Region != "" && buyer.Postcode != ""
@@ -131,6 +143,29 @@ func (s *Service) quote(ctx context.Context, q *db.Queries, at place, req *shopv
 		return out, err
 	}
 	return out, s.ways(ctx, q, &out)
+}
+
+// takeVoucher takes a voucher off what it is for: the hosting, or else the domain that goes with it.
+func (s *Service) takeVoucher(ctx context.Context, q *db.Queries, out *quote, code, email string) error {
+	p := &out.prospect
+	v, problem, err := s.voucher(ctx, q, p.Language, code, p.Price, email, out.own != nil, false)
+	if err != nil {
+		return err
+	}
+	if problem == "" {
+		p.Voucher, out.out.Voucher = &v, v.Code
+		return nil
+	}
+	out.out.VoucherProblem = problem
+	if p.Along == nil {
+		return nil
+	}
+	if v, problem, err = s.voucher(ctx, q, p.Language, code, p.Along.Price, email, out.own != nil, false); err != nil || problem != "" {
+		return err
+	}
+	p.Along.Voucher, out.along.Voucher = &v, true
+	out.out.Voucher, out.out.VoucherProblem = v.Code, ""
+	return nil
 }
 
 // voucher finds one by its code, or says why it cannot be used. Whoever tries many that do not
@@ -159,32 +194,39 @@ func (s *Service) sums(q *quote) {
 	money := func(units int64) *salesv1.Money { return form.Message(units, p.Price.Currency) }
 	out.Lines, out.Taxes = o.Messages()
 	out.Net, out.Tax, out.Gross, out.PlusTax = money(o.First.Net.Units()), money(o.First.Tax.Units()), money(o.First.Gross.Units()), o.First.PlusTax
-	months := period.Period(p.Price.Period).Months()
-	d := deal{
-		language: p.Language, product: p.Product.Name, description: oneLine(p.Product.Description, maxFact), period: p.Price.Period, months: months, early: o.Early,
-		each: money(o.Each.Units()), later: money(o.Later.Units()), gross: out.GetGross(), times: o.Times, plusTax: o.Tax.Kind == tax.Asked, nowPlus: o.First.PlusTax, voucher: out.GetVoucher(),
-	}
-	if o.Fee.Units() > 0 {
-		d.fee = money(o.Fee.Units())
-	}
-	if q.domain == nil { // nobody rents a name by the month
-		d.byMonth = perMonth(d.each, months)
-	}
+	d := deal{language: p.Language, gross: out.GetGross(), nowPlus: o.First.PlusTax, plusTax: o.Tax.Kind == tax.Asked}
 	d.tax, d.untaxed = paper.TaxText(p.Language, o.TaxMessage(), o.Note)
-	for _, l := range o.First.Lines {
-		if l.From != nil && l.To != nil {
-			d.from, d.to = *l.From, *l.To
+	// of is the deal about one of the things that are ordered.
+	of := func(product db.Product, price db.ProductPrice, c billing.Costs, v *db.Voucher) deal {
+		d := d
+		d.product, d.description, d.period, d.months = product.Name, oneLine(product.Description, maxFact), price.Period, period.Period(price.Period).Months()
+		d.each, d.later, d.times, d.from, d.to = money(c.Each.Units()), money(c.Later.Units()), c.Times, c.From, c.To
+		if c.Fee.Units() > 0 {
+			d.fee = money(c.Fee.Units())
 		}
+		if v != nil {
+			d.voucher = v.Code
+		}
+		return d
 	}
-	if d.from.IsZero() && months > 0 {
-		// The first period costs nothing, and the fee something.
-		d.from = o.Day
-		d.to = period.Period(p.Price.Period).Next(d.from, d.from.Day()).AddDate(0, 0, -1)
+	main := of(p.Product, p.Price, o.Costs, p.Voucher)
+	main.early = o.Early
+	if q.domain == nil { // nobody rents a name by the month
+		main.byMonth = perMonth(main.each, main.months)
 	}
-	out.Facts = d.facts()
-	if q.domain != nil {
-		out.Facts = append(out.Facts, domainFacts(p.Language, q.domain)...)
+	if p.Along == nil {
+		out.Facts = main.facts()
+		if q.domain != nil {
+			out.Facts = append(out.Facts, domainFacts(p.Language, q.domain, false)...)
+		}
+		return
 	}
+	along := of(p.Along.Product, p.Along.Price, *o.Along, p.Along.Voucher)
+	along.early = !p.Buyer.Firm && o.Early
+	main.together, along.together = true, true
+	out.DomainName = along.product
+	out.Facts = append(append(main.facts(), along.facts()...), domainFacts(p.Language, q.along, true)...)
+	out.Facts = append(out.Facts, main.sum())
 }
 
 // consents fills in what has to be ticked, and the texts that it is about.
@@ -219,8 +261,8 @@ func (s *Service) consents(ctx context.Context, db *db.Queries, q *quote) error 
 	if len(names) > 0 {
 		add(shopv1.ConsentKind_CONSENT_KIND_TERMS, fmt.Sprintf(w.terms, strings.Join(names, ", ")))
 	}
-	if q.domain != nil {
-		add(shopv1.ConsentKind_CONSENT_KIND_DOMAIN, agreementText(p.Language, q.domain))
+	if d := q.registers(); d != nil {
+		add(shopv1.ConsentKind_CONSENT_KIND_DOMAIN, agreementText(p.Language, d))
 	}
 	if p.Buyer.Firm {
 		return nil
@@ -228,14 +270,30 @@ func (s *Service) consents(ctx context.Context, db *db.Queries, q *quote) error 
 	switch {
 	case withdrawal.Applies(p.Buyer.Country):
 		add(shopv1.ConsentKind_CONSENT_KIND_BEGIN, w.begin)
-	case p.Buyer.Country == "US" && period.Period(p.Price.Period).Months() > 0:
-		later := paper.Every(p.Language, form.Message(q.offer.Later.Units(), p.Price.Currency), p.Price.Period)
-		if q.offer.Tax.Kind == tax.Asked {
-			later += paper.PlusTax(p.Language)
-		}
-		add(shopv1.ConsentKind_CONSENT_KIND_RENEWAL, fmt.Sprintf(w.renewal, later))
+	case p.Buyer.Country == "US" && (period.Period(p.Price.Period).Months() > 0 || p.Along != nil):
+		add(shopv1.ConsentKind_CONSENT_KIND_RENEWAL, fmt.Sprintf(w.renewal, q.laters()))
 	}
 	return nil
+}
+
+// laters are the prices at which it renews, such as "€6.50 a month, and tulips.com at €9 a year".
+func (n quote) laters() string {
+	p := n.prospect
+	later := func(c billing.Costs, price db.ProductPrice) string {
+		out := paper.Every(p.Language, form.Message(c.Later.Units(), price.Currency), price.Period)
+		if n.offer.Tax.Kind == tax.Asked {
+			out += paper.PlusTax(p.Language)
+		}
+		return out
+	}
+	var all []string
+	if period.Period(p.Price.Period).Months() > 0 {
+		all = append(all, later(n.offer.Costs, p.Price))
+	}
+	if p.Along != nil {
+		all = append(all, fmt.Sprintf(wordsIn(p.Language).domain.renews, n.along.Name, later(*n.offer.Along, p.Along.Price)))
+	}
+	return strings.Join(all, ", ")
 }
 
 // ways fills in how it can be paid.

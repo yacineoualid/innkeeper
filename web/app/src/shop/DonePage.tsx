@@ -121,14 +121,24 @@ export function DonePage({
         )}
       </div>
       <p>
-        {order.productName}
+        {[
+          order.productName,
+          // In the panel, the domain is all that was ordered.
+          !order.again && order.registers?.name,
+        ]
+          .filter(Boolean)
+          .join(", ")}
         {order.gross && `, ${moneyText(order.gross, language)}`}
       </p>
       {order.state === OrderState.ACCEPTED && order.site && (
         <Site site={order.site} language={language} />
       )}
       {order.state === OrderState.ACCEPTED && order.registers && (
-        <Registers domain={order.registers} language={language} />
+        <Registers
+          domain={order.registers}
+          wordPress={order.site?.begins === SiteBegins.WORD_PRESS}
+          language={language}
+        />
       )}
       {order.state === OrderState.REVIEW && (
         <Cancel client={client} token={token} language={language} onDone={setOrder} />
@@ -315,11 +325,20 @@ const domainSteps: [DomainPart, DomainStep][] = [
 ];
 
 /** A domain that is registered for them, step by step (ADR-0053). */
-function Registers({ domain: d, language }: { domain: OrderedDomain; language: Language }) {
+function Registers({
+  domain: d,
+  wordPress,
+  language,
+}: {
+  domain: OrderedDomain;
+  /** One was made with it. */
+  wordPress: boolean;
+  language: Language;
+}) {
   const w = domainWords[language];
   const [title, text] =
     d.step === DomainStep.READY
-      ? [w.ready(d.name), w.readyText]
+      ? [w.ready(d.name), wordPress && !d.leftOut ? `${w.moves} ${w.readyText}` : w.readyText]
       : d.step === DomainStep.LOST
         ? [w.lost(d.name), w.lostText]
         : [w.making, d.late ? w.late : w.closeIt];

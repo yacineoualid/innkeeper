@@ -34,10 +34,12 @@ import (
 // How a domain is, as the database has it (migration 00109).
 const (
 	stateOrdered = "ordered"
-	stateAsked   = "asked"
-	stateActive  = "active"
-	stateLost    = "lost"
-	stateEnded   = "ended"
+	// stateBack is one that cannot be had, and whose money goes back at its turn.
+	stateBack   = "back"
+	stateAsked  = "asked"
+	stateActive = "active"
+	stateLost   = "lost"
+	stateEnded  = "ended"
 
 	keyNone    = ""
 	keyDue     = "due"
@@ -59,6 +61,10 @@ const (
 	unsureFor = 15 * time.Minute
 	// lateAfter is when the staff hear of a domain that somebody waits for.
 	lateAfter = 10 * time.Minute
+	// A new WordPress moves to its domain once a visitor would see it there: when the name servers
+	// know it, and the edge has a certificate. moveLook is how soon Innkeeper looks again, moveLater
+	// once that has taken moveSoon, and after moveFor it stays where it is.
+	moveLook, moveSoon, moveLater, moveFor = 10 * time.Second, 10 * time.Minute, 5 * time.Minute, 24 * time.Hour
 	// maxProblem is how much of a registrar's words is kept.
 	maxProblem = 300
 )
@@ -72,10 +78,12 @@ const (
 	lostCannot
 	// lostGivenUp is for one that the staff gave up.
 	lostGivenUp
+	// lostNoPlace is for one whose site is not made any more.
+	lostNoPlace
 )
 
 func (w lostWhy) String() string {
-	return map[lostWhy]string{lostTaken: "taken", lostPremium: "premium", lostCannot: "not_given_out", lostGivenUp: "given_up"}[w]
+	return map[lostWhy]string{lostTaken: "taken", lostPremium: "premium", lostCannot: "not_given_out", lostGivenUp: "given_up", lostNoPlace: "no_place"}[w]
 }
 
 // Wake has the domains looked at at once for which somebody just ordered.
@@ -120,22 +128,32 @@ func (s *Service) Tend(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	moves, err := q.DomainsToMoveTo(ctx, s.now())
+	if err != nil {
+		return err
+	}
 	var (
 		wg     sync.WaitGroup
 		mu     sync.Mutex
 		failed []error
 		slots  = make(chan struct{}, tendAtOnce)
 	)
-	for _, id := range ids {
+	do := func(id uuid.UUID, what func() error) {
 		slots <- struct{}{}
 		wg.Go(func() {
 			defer func() { <-slots }()
-			if err := s.one(ctx, id); err != nil {
+			if err := what(); err != nil {
 				mu.Lock()
 				defer mu.Unlock()
 				failed = append(failed, fmt.Errorf("the domain %s: %w", id, err))
 			}
 		})
+	}
+	for _, id := range ids {
+		do(id, func() error { return s.one(ctx, id) })
+	}
+	for _, d := range moves {
+		do(d.ID, func() error { return s.moveSite(ctx, d) })
 	}
 	wg.Wait()
 	return errors.Join(failed...)
@@ -160,9 +178,12 @@ func (s *Service) one(ctx context.Context, id uuid.UUID) error {
 		return err
 	}
 	var got step
-	if d.State == stateActive {
+	switch d.State {
+	case stateActive:
 		got, err = s.finish(ctx, d)
-	} else {
+	case stateBack:
+		got, err = s.goesBack(ctx, d)
+	default:
 		got, err = s.register(ctx, d)
 	}
 	if ctx.Err() != nil {
@@ -196,7 +217,7 @@ func (s *Service) waits(ctx context.Context, id uuid.UUID, got step) error {
 		if err := q.DomainWaits(ctx, p); err != nil {
 			return err
 		}
-		late := d.ReadyAt == nil && now.Sub(d.CreatedAt) >= lateAfter
+		late := d.ReadyAt == nil && now.Sub(d.BeganAt) >= lateAfter
 		if p.NextAt == nil || d.ToldAt != nil || !p.Stuck && !late || s.cfg.Tell == nil {
 			return nil
 		}
@@ -280,7 +301,7 @@ func (s *Service) itsZone(ctx context.Context, d *db.Domain) (ready bool, wait s
 		}
 	}
 	at, err := s.cfg.Hosting.ZoneNow(ctx, s.store.Queries(), *d.ZoneID)
-	if err != nil || at.Ready || at.Gone || s.now().Sub(d.CreatedAt) >= zoneFor {
+	if err != nil || at.Ready || at.Gone || s.now().Sub(d.BeganAt) >= zoneFor {
 		return err == nil, step{}, err
 	}
 	return false, step{next: zoneLook, problem: at.Problem}, nil
@@ -359,7 +380,7 @@ func (s *Service) goesOn(d db.Domain, at registrar.Domain) step {
 	if at.Waits == registrar.WaitsHolder {
 		out.problem = "the holder has to say yes to an email of the registrar"
 	}
-	switch waited := s.now().Sub(d.CreatedAt); {
+	switch waited := s.now().Sub(d.BeganAt); {
 	case waited > 24*time.Hour:
 		out.next = askRarely
 	case waited > lateAfter:
@@ -503,6 +524,31 @@ func (s *Service) isReady(ctx context.Context, id uuid.UUID) (d db.Domain, err e
 	return d, err
 }
 
+// moveSite has a new WordPress move to the domain that was registered for it. Until then it is at
+// the address that Innkeeper gave it, and nobody has to do anything if this does not work: the
+// panel offers the same.
+func (s *Service) moveSite(ctx context.Context, d db.Domain) error {
+	over, waited := d.SiteID == nil || d.LeftOut != "" || s.cfg.Hosting == nil, s.now().Sub(*d.ReadyAt)
+	if !over {
+		var err error
+		if over, err = s.cfg.Hosting.MoveToRegistered(ctx, *d.SiteID, d.Name); err != nil {
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
+			s.log.InfoContext(ctx, "a WordPress does not move to its new domain yet", "domain", d.ID, "problem", err)
+		}
+	}
+	p := db.MoveToDomainAtParams{ID: d.ID}
+	if !over && waited < moveFor {
+		next := s.now().Add(moveLook)
+		if waited >= moveSoon {
+			next = s.now().Add(moveLater)
+		}
+		p.MoveAt = &next
+	}
+	return s.store.Queries().MoveToDomainAt(ctx, p)
+}
+
 // bringKey has the registry learn with which key the domain's DNS is signed. If the registrar does
 // not take it, the DNS is not signed: nobody would look at the signatures. If it has to wait, the
 // step says for how long.
@@ -576,6 +622,17 @@ func (s *Service) over(ctx context.Context, d db.Domain) (step, error) {
 	return step{done: true}, err
 }
 
+// goesBack is about a domain that somebody ordered with their hosting, and that they cannot have.
+func (s *Service) goesBack(ctx context.Context, d db.Domain) (step, error) {
+	why := lostTaken
+	if _, err := s.store.Queries().LivingDomain(ctx, d.Name); store.IsNotFound(err) {
+		why = lostNoPlace
+	} else if err != nil {
+		return step{}, err
+	}
+	return s.lose(ctx, d.ID, why, nil)
+}
+
 // forgotten writes down that a domain is lost, and takes its DNS away.
 func (s *Service) forgotten(ctx context.Context, tx pgx.Tx, q *db.Queries, d db.Domain) error {
 	now := s.now()
@@ -603,7 +660,7 @@ func (s *Service) lose(ctx context.Context, id uuid.UUID, why lostWhy, by *form.
 			return err
 		}
 		d, err := q.LockDomain(ctx, id)
-		if err != nil || d.State != stateOrdered && d.State != stateAsked {
+		if err != nil || d.State != stateOrdered && d.State != stateAsked && d.State != stateBack {
 			return err
 		}
 		if err := s.forgotten(ctx, tx, q, d); err != nil {

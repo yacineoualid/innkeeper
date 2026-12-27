@@ -100,6 +100,9 @@ func (s *Service) PlaceOrder(ctx context.Context, req *shopv1.PlaceOrderRequest)
 	if err := now.fits(req); err != nil {
 		return nil, err
 	}
+	if err := s.checkAlong(&now, req.GetWhat().GetWish()); err != nil {
+		return nil, s.fail(ctx, "look at whose a domain is to be", err)
+	}
 	begins, domain, err := s.wish(ctx, q, req, now)
 	if err != nil {
 		return nil, s.fail(ctx, "read how a site is to begin", err)
@@ -119,7 +122,7 @@ func (s *Service) PlaceOrder(ctx context.Context, req *shopv1.PlaceOrderRequest)
 	}
 	if req.GetTransfer() {
 		if err := s.accept(ctx, o.ID, nil, nil); err != nil {
-			return nil, s.fail(ctx, "accept an order", err)
+			return nil, s.fail(ctx, "accept an order", faultIn(language, req.GetWhat().GetWish().GetName(), err))
 		}
 		return &shopv1.PlaceOrderResponse{Token: o.Token}, nil
 	}
@@ -146,6 +149,9 @@ func some(text string) *string {
 // fits compares what the page showed with what holds now.
 func (n quote) fits(req *shopv1.PlaceOrderRequest) error {
 	language := n.prospect.Language
+	if n.noDomain != nil {
+		return n.noDomain
+	}
 	if n.out.GetVoucherProblem() != "" || !same(req.GetGross(), n.out.GetGross()) || !slices.Equal(req.GetFacts(), n.out.GetFacts()) || n.out.GetPlusTax() {
 		return otherSum.in(language)
 	}
@@ -206,8 +212,12 @@ func (s *Service) write(ctx context.Context, req *shopv1.PlaceOrderRequest, n qu
 	}
 	var out db.Order
 	err = s.store.TxPgx(ctx, func(_ pgx.Tx, q *db.Queries) error {
-		if n.prospect.Voucher != nil {
-			v, problem, err := s.voucher(ctx, q, p.Language, n.prospect.Voucher.Code, n.prospect.Price, n.prospect.Buyer.Email, n.own != nil, true)
+		given, on := n.prospect.Voucher, n.prospect.Price
+		if a := n.prospect.Along; a != nil && a.Voucher != nil {
+			given, on = a.Voucher, a.Price
+		}
+		if given != nil {
+			v, problem, err := s.voucher(ctx, q, p.Language, given.Code, on, n.prospect.Buyer.Email, n.own != nil, true)
 			if err != nil {
 				return err
 			}
@@ -219,10 +229,8 @@ func (s *Service) write(ctx context.Context, req *shopv1.PlaceOrderRequest, n qu
 		if out, err = q.InsertOrder(ctx, p); err != nil {
 			return err
 		}
-		if n.domain != nil {
-			if err := s.cfg.Domains.Keep(ctx, q, out.ID, n.prospect.Price.ID, *n.domain); err != nil {
-				return err
-			}
+		if err := s.keepDomain(ctx, q, out.ID, n); err != nil {
+			return err
 		}
 		for _, t := range n.texts {
 			if err := q.InsertOrderText(ctx, db.InsertOrderTextParams{OrderID: out.ID, VersionID: t.Version, Agreed: t.Asks}); err != nil {
@@ -232,6 +240,19 @@ func (s *Service) write(ctx context.Context, req *shopv1.PlaceOrderRequest, n qu
 		return nil
 	})
 	return out, err
+}
+
+// keepDomain writes down which domain an order registers, and for whom.
+func (s *Service) keepDomain(ctx context.Context, q *db.Queries, order uuid.UUID, n quote) error {
+	d := n.registers()
+	if d == nil {
+		return nil
+	}
+	price := n.prospect.Price.ID
+	if n.prospect.Along != nil {
+		price = n.prospect.Along.Price.ID
+	}
+	return s.cfg.Domains.Keep(ctx, q, order, price, *d)
 }
 
 // again goes on with an order that the same page placed before. If all is as it was, that is
@@ -259,6 +280,8 @@ func (s *Service) again(ctx context.Context, q *db.Queries, req *shopv1.PlaceOrd
 	var voucher uuid.UUID
 	if n.prospect.Voucher != nil {
 		voucher = n.prospect.Voucher.ID
+	} else if a := n.prospect.Along; a != nil && a.Voucher != nil {
+		voucher = a.Voucher.ID
 	}
 	had := uuid.Nil
 	if o.VoucherID != nil {
@@ -272,6 +295,10 @@ func (s *Service) again(ctx context.Context, q *db.Queries, req *shopv1.PlaceOrd
 		}
 		if payment.State == pay.Open || payment.State == pay.Asked {
 			here.ForBrowser = payment.ForBrowser
+			// Whose the domain is may be another one by now. The name is among the facts.
+			if err := s.keepDomain(ctx, q, o.ID, n); err != nil {
+				return nil, err
+			}
 			return here, q.SetOrderedSite(ctx, db.SetOrderedSiteParams{ID: o.ID, Begins: begins, Domain: domain})
 		}
 		return here, s.follow(ctx, o, payment)
@@ -428,7 +455,7 @@ func (s *Service) placed(ctx context.Context, q *db.Queries, o db.Order) (*shopv
 	if out.Registers, err = s.registers(ctx, q, o); err != nil {
 		return nil, err
 	}
-	if d := out.GetRegisters(); d != nil {
+	if d := out.GetRegisters(); d != nil && row.Product.Kind == kindDomain {
 		out.ProductName = sales.DomainName(d.GetName())
 	}
 	if out.Account, err = s.accountOf(ctx, q, o); err != nil {

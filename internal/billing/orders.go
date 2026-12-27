@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"net/netip"
+	"slices"
 	"time"
 
 	"connectrpc.com/connect/v2"
@@ -42,6 +43,15 @@ type Prospect struct {
 	Voucher *db.Voucher
 	// Language is what they read.
 	Language string
+	// Along is what they order together with it, such as a domain. Nil for nothing.
+	Along *Along
+}
+
+// Along is something that somebody orders together with something else, in the same currency.
+type Along struct {
+	Product db.Product
+	Price   db.ProductPrice
+	Voucher *db.Voucher
 }
 
 // Offer is what a prospect pays.
@@ -49,12 +59,9 @@ type Offer struct {
 	// First is the first bill. PlusTax says that a tax of the USA comes on top, about which
 	// nobody was asked.
 	First Total
-	// Each is what each of the first Times periods costs, with the tax. Without a voucher, or
-	// with one that holds for good, Times is zero, and it is all of them. Then comes Later.
-	Each, Later money.Amount
-	Times       int
-	// Fee is what the beginning costs, with the tax; no money for nothing.
-	Fee money.Amount
+	Costs
+	// Along is what comes together with it costs. Nil for nothing.
+	Along *Costs
 	// Tax is how it is taxed.
 	Tax tax.Decision
 	// Early says that they can leave with a month's notice once the first period is over, or
@@ -65,6 +72,18 @@ type Offer struct {
 	Note   string
 	// Day is today, where the seller is.
 	Day time.Time
+}
+
+// Costs are what something costs, period after period.
+type Costs struct {
+	// Each is what each of the first Times periods costs, with the tax. Without a voucher, or
+	// with one that holds for good, Times is zero, and it is all of them. Then comes Later.
+	Each, Later money.Amount
+	Times       int
+	// Fee is what the beginning costs, with the tax; no money for nothing.
+	Fee money.Amount
+	// From and To are the first period. Zero for what is paid once.
+	From, To time.Time
 }
 
 // Messages are the lines of the first bill and its taxes, as the contract has them.
@@ -127,8 +146,11 @@ func (s *Service) offer(ctx context.Context, q *db.Queries, p Prospect, ask bool
 	if ask {
 		how = taxesOf(ctx, deal)
 	}
-	row := sales.Fresh(p.Buyer.CustomerID, p.Product, p.Price, p.Voucher, today)
-	items, _, err := comes([]db.LivingSubscriptionsRow{row}, today, today, 0, p.Language)
+	rows := []db.LivingSubscriptionsRow{sales.Fresh(p.Buyer.CustomerID, p.Product, p.Price, p.Voucher, today)}
+	if a := p.Along; a != nil {
+		rows = append(rows, sales.Fresh(p.Buyer.CustomerID, a.Product, a.Price, a.Voucher, today))
+	}
+	items, _, err := comes(rows, today, today, 0, p.Language)
 	if err != nil {
 		return Offer{}, err
 	}
@@ -144,37 +166,46 @@ func (s *Service) offer(ctx context.Context, q *db.Queries, p Prospect, ask bool
 			return Offer{}, err
 		}
 	}
-	return out, out.prices(row)
+	if out.Costs, err = costsOf(rows[0], out.Tax, today); err != nil || p.Along == nil {
+		return out, err
+	}
+	along, err := costsOf(rows[1], deal.Tax(p.Along.Product.ByHand), today)
+	out.Along = &along
+	return out, err
 }
 
-// prices works out what the periods cost, one after the other.
-func (o *Offer) prices(row db.LivingSubscriptionsRow) error {
+// costsOf works out what the periods of something cost, one after the other.
+func costsOf(row db.LivingSubscriptionsRow, how tax.Decision, today time.Time) (o Costs, err error) {
 	taxed := func(a money.Amount) (money.Amount, error) {
-		t, err := o.Tax.Price(a, row.ProductPrice.TaxIncluded)
+		t, err := how.Price(a, row.ProductPrice.TaxIncluded)
 		return t.Gross, err
+	}
+	every := period.Period(row.ProductPrice.Period)
+	if every.Months() > 0 {
+		o.From, o.To = today, every.Next(today, today.Day()).AddDate(0, 0, -1)
 	}
 	normal := amount(row.ProductPrice.Amount, row.ProductPrice.Currency)
 	less, err := lessOf(row)
 	if err != nil {
-		return err
+		return o, err
 	}
 	first, err := less.Off(normal)
 	if err != nil {
-		return err
+		return o, err
 	}
 	if o.Each, err = taxed(first); err != nil {
-		return err
+		return o, err
 	}
 	if o.Later, err = taxed(normal); err != nil {
-		return err
+		return o, err
 	}
-	if o.Each != o.Later && less.Periods > 0 && period.Period(row.ProductPrice.Period).Months() > 0 {
+	if o.Each != o.Later && less.Periods > 0 && every.Months() > 0 {
 		o.Times = less.Periods
 	}
 	if row.ProductPrice.Setup > 0 && row.VoucherKind != "no_fee" {
 		o.Fee, err = taxed(amount(row.ProductPrice.Setup, row.ProductPrice.Currency))
 	}
-	return err
+	return o, err
 }
 
 // ShopService is the payment service through which strangers can pay, or errNoGateway. With a
@@ -309,16 +340,16 @@ func (s *Service) Asking(ctx context.Context, do func(ctx context.Context, tx pg
 	return s.asking(ctx, do)
 }
 
-// BillOrder writes the bill for what a customer has just ordered, under the ID that was made up
+// BillOrder writes one bill for all that a customer has just ordered, under the ID that was made up
 // for it. With a payment, it writes that down, too: Settle books it once the transaction is
 // done.
-func (s *Service) BillOrder(ctx context.Context, tx pgx.Tx, q *db.Queries, org db.Organization, invoice, subscription uuid.UUID, paid *OrderPayment) (number string, err error) {
+func (s *Service) BillOrder(ctx context.Context, tx pgx.Tx, q *db.Queries, org db.Organization, invoice uuid.UUID, subscriptions []uuid.UUID, paid *OrderPayment) (number string, err error) {
 	h, err := s.having(ctx, q, org)
 	if err != nil {
 		return "", err
 	}
 	h.billID = &invoice
-	only := func(r db.LivingSubscriptionsRow) bool { return r.Subscription.ID == subscription }
+	only := func(r db.LivingSubscriptionsRow) bool { return slices.Contains(subscriptions, r.Subscription.ID) }
 	id, number, err := s.bill(ctx, tx, q, h, only, h.today, nil)
 	if err != nil {
 		return "", err
@@ -409,7 +440,8 @@ func (s *Service) OrderBill(ctx context.Context, q *db.Queries, id uuid.UUID) (*
 }
 
 // LapseOrder takes back the bill of an order that nobody paid by transfer, all of it, and ends
-// what it was for: nothing was made yet. reason says why in the language of the bill.
+// what it was for: nothing was made yet, and no domain was asked for. reason says why in the language
+// of the bill.
 func (s *Service) LapseOrder(ctx context.Context, tx pgx.Tx, q *db.Queries, o db.Order, reason string) error {
 	org, err := lock(ctx, q, o.CustomerID)
 	if err != nil {
@@ -433,10 +465,18 @@ func (s *Service) LapseOrder(ctx context.Context, tx pgx.Tx, q *db.Queries, o db
 			return err
 		}
 	}
-	if o.SubscriptionID == nil {
-		return nil
+	domain, err := q.LapseDomainOfOrder(ctx, db.LapseDomainOfOrderParams{OrderID: o.ID, Now: s.now()})
+	if err == nil {
+		err = s.lapse(ctx, tx, q, org, domain, o.Number, reason)
 	}
-	sub, err := q.LockSubscription(ctx, *o.SubscriptionID)
+	if err != nil && !store.IsNotFound(err) || o.SubscriptionID == nil {
+		return err
+	}
+	return s.lapse(ctx, tx, q, org, *o.SubscriptionID, o.Number, reason)
+}
+
+func (s *Service) lapse(ctx context.Context, tx pgx.Tx, q *db.Queries, org db.Organization, id uuid.UUID, number, reason string) error {
+	sub, err := q.LockSubscription(ctx, id)
 	if err != nil || sub.EndedAt != nil {
 		return err
 	}
@@ -445,7 +485,7 @@ func (s *Service) LapseOrder(ctx context.Context, tx pgx.Tx, q *db.Queries, o db
 	if err != nil {
 		return err
 	}
-	details["order"] = o.Number
+	details["order"] = number
 	_, err = audit.Append(ctx, q, now, audit.Event{Action: audit.ActionSubscriptionEnded, TargetType: "customer", TargetID: org.ID.String(), Details: details})
 	return err
 }

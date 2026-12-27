@@ -6,12 +6,15 @@ import (
 	"context"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
 	hostingv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/hosting/v1"
 	"github.com/yacineoualid/innkeeper/internal/audit"
+	"github.com/yacineoualid/innkeeper/internal/nodes"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
 
@@ -286,5 +289,89 @@ func TestRegisteredDNSGoes(t *testing.T) {
 	must[*hostingv1.SaveRecordsResponse](h.harness)(zoneHandler{h.svc}.SaveRecords(h.owner, &hostingv1.SaveRecordsRequest{ZoneId: id.String(), Version: 1, Records: []*hostingv1.Record{record("@", "TXT", `"hello"`)}}))
 	if z := drop(*id); z.Gone {
 		t.Error("the records that somebody entered are gone")
+	}
+}
+
+// TestMoveToRegistered: a new WordPress goes to its domain once a visitor would see it there, and
+// not if somebody has done something else with it since.
+func TestMoveToRegistered(t *testing.T) {
+	h := newOrdering(t)
+	o := h.ordered("Anna")
+	o.WordPress = true
+	made := h.must(o)
+	home, problem, refused := h.state(made).Address, "no certificate yet", error(nil)
+	preparing, absent := false, false
+	registry := h.withNameServers("ns1.host.example", "ns2.host.example")
+	visits := 0
+	var moved []string
+	h.svc.ask = func(_ context.Context, node uuid.UUID, req *agentv1.AgentRequest, _ time.Duration) (*agentv1.AgentResponse, error) {
+		if node != h.node {
+			t.Errorf("asked %s", node)
+		}
+		switch {
+		case refused != nil:
+			return nil, refused
+		case req.GetVisitSite() != nil:
+			if req.GetVisitSite().GetHost() != "tulips.example" {
+				t.Errorf("visits %v", req)
+			}
+			visits++
+			return &agentv1.AgentResponse{Result: &agentv1.AgentResponse_VisitSite{VisitSite: &agentv1.VisitSiteResponse{Problem: problem}}}, nil
+		case req.GetReadWordpress() != nil:
+			return &agentv1.AgentResponse{Result: &agentv1.AgentResponse_ReadWordpress{ReadWordpress: &agentv1.ReadWordPressResponse{Home: home, Preparing: preparing, Absent: absent}}}, nil
+		}
+		moved = append(moved, req.GetStartWordpressJob().GetMove().GetUrl())
+		return &agentv1.AgentResponse{Result: &agentv1.AgentResponse_StartWordpressJob{StartWordpressJob: &agentv1.StartWordPressJobResponse{}}}, nil
+	}
+	look := func(what string, over bool, wrong string, moves int) {
+		t.Helper()
+		got, err := h.svc.MoveToRegistered(bg, made.Site, "tulips.example")
+		if got != over || (err == nil) != (wrong == "") || err != nil && !strings.Contains(err.Error(), wrong) || len(moved) != moves {
+			t.Errorf("%s: over %v, %v, moved %v", what, got, err, moved)
+		}
+	}
+	look("the site does not have the domain", true, "", 0)
+	if err := h.st.TxPgx(bg, func(tx pgx.Tx, q *db.Queries) error {
+		leftOut, err := h.svc.AddRegisteredDomain(bg, tx, q, made.Site, "tulips.example", h.now)
+		if leftOut != "" {
+			t.Error(leftOut)
+		}
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	// A visit has the edge ask for a certificate, and authorities count those who ask too early.
+	look("nobody finds the domain", false, "does not say yet", 0)
+	registry["tulips.example"] = []string{"?"}
+	look("the registry does not answer", false, "timeout", 0)
+	registry["tulips.example"] = []string{"ns.elsewhere.example"}
+	look("it leads elsewhere", false, "does not say yet", 0)
+	if visits != 0 {
+		t.Errorf("it was visited %d times", visits)
+	}
+	registry["tulips.example"] = []string{"ns1.host.example", "ns2.host.example"}
+	look("no visitor sees it there", false, "no certificate yet", 0)
+	refused = nodes.ErrOffline
+	look("its server is away", false, "not connected", 0)
+	refused, problem, preparing = nil, "", true
+	look("it cannot be read yet", false, "cannot be read", 0)
+	preparing = false
+	look("a visitor sees it there", false, "", 1)
+	if moved[0] != "https://tulips.example" {
+		t.Errorf("it moved to %v", moved)
+	}
+	var n int
+	if err := h.st.Pool().QueryRow(bg, `SELECT count(*) FROM audit_events WHERE action = $1 AND actor_user_id IS NULL AND details->>'domain' = 'tulips.example'`, audit.ActionWordPressMoved).Scan(&n); err != nil || n != 1 {
+		t.Errorf("%d entries, %v", n, err)
+	}
+	was := home
+	home = "https://tulips.example"
+	look("it is there", true, "", 1)
+	home = "https://elsewhere.example"
+	look("they moved it somewhere else", true, "", 1)
+	home, absent = was, true
+	look("they removed it", true, "", 1)
+	if over, err := h.svc.MoveToRegistered(bg, uuid.New(), "tulips.example"); !over || err != nil {
+		t.Errorf("a site that is gone: %v, %v", over, err)
 	}
 }

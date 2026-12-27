@@ -51,14 +51,14 @@ const (
 
 // wish is how the site is to begin that an order makes, and the domain that they have.
 func (s *Service) wish(ctx context.Context, q *db.Queries, req *shopv1.PlaceOrderRequest, n quote) (begins, domain string, err error) {
-	if s.cfg.Hosting == nil || n.product.PlanID == nil || req.GetBegins() == shopv1.SiteBegins_SITE_BEGINS_UNSPECIFIED {
+	// A domain that is registered with it leads to the site, so there is one.
+	if s.cfg.Hosting == nil || req.GetBegins() == shopv1.SiteBegins_SITE_BEGINS_UNSPECIFIED && n.along == nil {
 		return "", "", nil
 	}
-	limits, err := plans.LimitsOfPlans(ctx, q, *n.product.PlanID)
+	sites, wordPress, err := planAllows(ctx, q, n.product)
 	if err != nil {
 		return "", "", err
 	}
-	sites, wordPress := hosting.PlanAllows(limits[*n.product.PlanID])
 	switch {
 	case !sites:
 		return "", "", nil
@@ -67,13 +67,26 @@ func (s *Service) wish(ctx context.Context, q *db.Queries, req *shopv1.PlaceOrde
 	default:
 		begins = beginsEmpty
 	}
-	if strings.TrimSpace(req.GetDomain()) == "" {
+	if strings.TrimSpace(req.GetDomain()) == "" || n.along != nil {
 		return begins, "", nil
 	}
 	if domain, err = s.cfg.Hosting.CheckDomain(req.GetDomain()); err != nil {
 		return "", "", noDomain.in(n.prospect.Language)
 	}
 	return begins, domain, nil
+}
+
+// planAllows says whether a product comes with a site, and whether that can have WordPress.
+func planAllows(ctx context.Context, q *db.Queries, p db.Product) (sites, wordPress bool, err error) {
+	if p.PlanID == nil {
+		return false, false, nil
+	}
+	limits, err := plans.LimitsOfPlans(ctx, q, *p.PlanID)
+	if err != nil {
+		return false, false, err
+	}
+	sites, wordPress = hosting.PlanAllows(limits[*p.PlanID])
+	return sites, wordPress, nil
 }
 
 // wake has the sites made at once for which somebody has just paid.
@@ -213,28 +226,55 @@ func (s *Service) makeSite(ctx context.Context, o db.Order) error {
 		if o.SubscriptionID == nil {
 			return q.OrderedSiteReady(ctx, db.OrderedSiteReadyParams{ID: o.ID, Now: s.now()})
 		}
-		want := hosting.Ordered{Customer: o.CustomerID, Subscription: *o.SubscriptionID, WordPress: o.Begins == beginsWordPress, Title: titleOf(o, b), Email: b.GetEmail(), Language: o.Language, Country: b.GetAddress().GetCountry()}
+		name, err := nameOf(ctx, q, o.ID)
+		if err != nil {
+			return err
+		}
+		want := hosting.Ordered{Customer: o.CustomerID, Subscription: *o.SubscriptionID, WordPress: o.Begins == beginsWordPress, Title: titleOf(o, name, b), Email: b.GetEmail(), Language: o.Language, Country: b.GetAddress().GetCountry()}
 		if here {
 			want.Domain = o.Domain
 		}
 		made, err := s.cfg.Hosting.MakeOrdered(ctx, tx, q, want, s.now())
 		if errors.Is(err, hosting.ErrNoPlace) {
-			// There is a project already, or what they ordered has ended. Nobody waits.
+			// There is a project already, or what they ordered has ended. Nobody waits for a site.
+			if err := s.placeDomain(ctx, q, o, name, made.Project, nil); err != nil {
+				return err
+			}
 			return q.OrderedSiteReady(ctx, db.OrderedSiteReadyParams{ID: o.ID, Now: s.now()})
 		}
 		if err != nil {
 			return err
 		}
+		if err := s.placeDomain(ctx, q, o, name, made.Project, &made.Site); err != nil {
+			return err
+		}
 		return q.OrderedSiteMade(ctx, db.OrderedSiteMadeParams{ID: o.ID, SiteID: made.Site, DomainLeftOut: made.LeftOut, AtDomain: here && made.LeftOut == "", Now: s.now()})
 	})
+	if err == nil && s.cfg.Domains != nil {
+		s.cfg.Domains.Wake()
+	}
 	return err
 }
 
-// titleOf is what a new WordPress is called.
-func titleOf(o db.Order, b *salesv1.Buyer) string {
+// placeDomain has the domain of an order lead to what was made for it. Without a project, nobody can
+// have it, and the money for it goes back.
+func (s *Service) placeDomain(ctx context.Context, q *db.Queries, o db.Order, name string, project uuid.UUID, site *uuid.UUID) error {
+	switch {
+	case name == "" || s.cfg.Domains == nil:
+		return nil
+	case project == uuid.Nil:
+		return s.cfg.Domains.NoPlace(ctx, q, o.ID, s.now())
+	}
+	return s.cfg.Domains.Place(ctx, q, o.ID, project, site, o.Begins == beginsWordPress, s.now())
+}
+
+// titleOf is what a new WordPress is called. name is the domain that is registered for it.
+func titleOf(o db.Order, name string, b *salesv1.Buyer) string {
 	switch {
 	case o.Domain != "":
 		return o.Domain
+	case name != "":
+		return name
 	case b.GetFirm():
 		return b.GetName()
 	case o.Language == "de":

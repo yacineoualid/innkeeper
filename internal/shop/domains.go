@@ -9,6 +9,7 @@ import (
 	"net/netip"
 	"slices"
 	"strings"
+	"time"
 
 	"connectrpc.com/connect/v2"
 	"github.com/google/uuid"
@@ -16,10 +17,12 @@ import (
 	domainv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/domain/v1"
 	shopv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/shop/v1"
 	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/billing"
 	"github.com/yacineoualid/innkeeper/internal/domains"
 	"github.com/yacineoualid/innkeeper/internal/registrar"
 	"github.com/yacineoualid/innkeeper/internal/sales"
 	"github.com/yacineoualid/innkeeper/internal/sales/period"
+	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
 
@@ -62,12 +65,8 @@ func (s *Service) find(ctx context.Context, q *db.Queries, at place, language st
 	if entered.Label == "" || s.cfg.Domains == nil {
 		return out, nil
 	}
-	if ok, _ := s.finds.Allow(auth.PeerAddr(ctx)); !ok {
-		return nil, manyNames.in(language)
-	}
-	if ok, _ := s.allFinds.Allow(netip.IPv4Unspecified()); !ok {
-		s.log.WarnContext(ctx, "so many names were looked for that the shop holds them back")
-		return nil, manyNames.in(language)
+	if err := s.mayLook(ctx, language); err != nil {
+		return nil, err
 	}
 	all, err := s.cfg.Domains.Sold(ctx, q, at.staff)
 	if err != nil {
@@ -100,9 +99,101 @@ func (s *Service) find(ctx context.Context, q *db.Queries, at place, language st
 	return out, nil
 }
 
+// mayLook holds back whoever looks for very many names: each costs a question at a registrar.
+func (s *Service) mayLook(ctx context.Context, language string) error {
+	if ok, _ := s.finds.Allow(auth.PeerAddr(ctx)); !ok {
+		return manyNames.in(language)
+	}
+	if ok, _ := s.allFinds.Allow(netip.IPv4Unspecified()); !ok {
+		s.log.WarnContext(ctx, "so many names were looked for that the shop holds them back")
+		return manyNames.in(language)
+	}
+	return nil
+}
+
+// FindNames implements the ShopService.
+func (s *Service) FindNames(ctx context.Context, req *shopv1.FindNamesRequest) (*shopv1.FindNamesResponse, error) {
+	q := s.store.Queries()
+	at, err := s.at(ctx, q)
+	if err != nil {
+		return nil, s.shut(ctx, req.GetLanguage(), err)
+	}
+	language, err := reads(ctx, q, req.GetLanguage())
+	if err != nil {
+		return nil, s.fail(ctx, "read the usual language", err)
+	}
+	sold, err := s.sellsDomains(ctx, q, at)
+	if err != nil {
+		return nil, s.fail(ctx, "see whether domains are sold", err)
+	}
+	if !sold {
+		return nil, notSold.in(language)
+	}
+	found, err := s.find(ctx, q, at, language, nil, req.GetText(), int(req.GetPage()))
+	if err != nil {
+		return nil, s.fail(ctx, "look for a name", err)
+	}
+	return &shopv1.FindNamesResponse{Found: found}, nil
+}
+
+// sellsDomains reports whether a domain can be ordered with hosting. It leads to that, for which the
+// host needs name servers.
+func (s *Service) sellsDomains(ctx context.Context, q *db.Queries, at place) (bool, error) {
+	if s.cfg.Domains == nil {
+		return false, nil
+	}
+	all, err := s.cfg.Domains.Sold(ctx, q, at.staff)
+	if err != nil || len(all) == 0 {
+		return false, err
+	}
+	return s.cfg.Domains.LeadsHere(ctx, q)
+}
+
+// ListDomainPrices implements the ShopService.
+func (s *Service) ListDomainPrices(ctx context.Context, req *shopv1.ListDomainPricesRequest) (*shopv1.ListDomainPricesResponse, error) {
+	q := s.store.Queries()
+	at, err := s.at(ctx, q)
+	if err != nil {
+		return nil, s.shut(ctx, req.GetLanguage(), err)
+	}
+	language, err := reads(ctx, q, req.GetLanguage())
+	if err != nil {
+		return nil, s.fail(ctx, "read the usual language", err)
+	}
+	out := &shopv1.ListDomainPricesResponse{RightsUrl: domains.RightsURL}
+	if sold, err := s.sellsDomains(ctx, q, at); err != nil {
+		return nil, s.fail(ctx, "see whether domains are sold", err)
+	} else if !sold {
+		return out, nil
+	}
+	all, err := s.cfg.Domains.Sold(ctx, q, at.staff)
+	if err != nil {
+		return nil, s.fail(ctx, "read the endings", err)
+	}
+	year, err := s.domainPrices(ctx, q, at, nil, all, period.Year)
+	if err != nil {
+		return nil, s.fail(ctx, "read what a year costs", err)
+	}
+	back, err := s.domainPrices(ctx, q, at, nil, all, period.Once)
+	if err != nil {
+		return nil, s.fail(ctx, "read what getting a domain back costs", err)
+	}
+	for _, e := range all {
+		if o := year[e.Product.ID]; o != nil {
+			a := domains.AgreementFor(e.Registrar.Kind, e.Ending.Name, language)
+			out.Prices = append(out.Prices, &shopv1.DomainPrice{Ending: e.Ending.Name, Each: o.GetEach(), Back: back[e.Product.ID].GetEach(), Registrar: a.Registrar, AgreementUrl: a.URL})
+		}
+	}
+	return out, nil
+}
+
 // domainOffers are what a year of each ending costs, by its product. One without a price in the
 // seller's currency has none.
 func (s *Service) domainOffers(ctx context.Context, q *db.Queries, at place, buyer *db.Buyer, all []domains.Sold) (map[uuid.UUID]*shopv1.Offer, error) {
+	return s.domainPrices(ctx, q, at, buyer, all, period.Year)
+}
+
+func (s *Service) domainPrices(ctx context.Context, q *db.Queries, at place, buyer *db.Buyer, all []domains.Sold, what period.Period) (map[uuid.UUID]*shopv1.Offer, error) {
 	ids := make([]uuid.UUID, len(all))
 	byID := map[uuid.UUID]db.Product{}
 	for i, e := range all {
@@ -121,7 +212,7 @@ func (s *Service) domainOffers(ctx context.Context, q *db.Queries, at place, buy
 	}
 	out := map[uuid.UUID]*shopv1.Offer{}
 	for _, p := range prices {
-		if p.Currency != at.seller.Currency || period.Period(p.Period) != period.Year {
+		if p.Currency != at.seller.Currency || period.Period(p.Period) != what {
 			continue
 		}
 		if out[p.ProductID], err = offerOf(deal, byID[p.ProductID], p); err != nil {
@@ -164,7 +255,7 @@ func (s *Service) wants(ctx context.Context, q *db.Queries, at place, language s
 	if s.cfg.Domains == nil || wish.GetName() == "" || period.Period(row.ProductPrice.Period) != period.Year {
 		return nil, notSold.in(language)
 	}
-	w, err := s.cfg.Domains.Want(ctx, q, at.staff, wish.GetName())
+	w, err := s.cfg.Domains.Want(ctx, q, at.staff, wish.GetName(), func() error { return s.mayLook(ctx, language) })
 	if err != nil {
 		return nil, faultIn(language, wish.GetName(), err)
 	}
@@ -172,6 +263,101 @@ func (s *Service) wants(ctx context.Context, q *db.Queries, at place, language s
 		return nil, notSold.in(language)
 	}
 	return &w, nil
+}
+
+// goAlong adds the domain that somebody wants with their hosting, or says why they cannot have it. The
+// rest is worked out without it then.
+func (s *Service) goAlong(ctx context.Context, q *db.Queries, out *quote, wish *shopv1.DomainWish) error {
+	language := out.prospect.Language
+	no := func(err error) error {
+		var known *connect.Error
+		if !errors.As(err, &known) {
+			return err
+		}
+		out.noDomain, out.out.DomainProblem = err, known.Message()
+		return nil
+	}
+	sold, err := s.sellsDomains(ctx, q, out.at)
+	if err != nil {
+		return err
+	}
+	site, _, err := planAllows(ctx, q, out.product)
+	if err != nil {
+		return err
+	}
+	if !sold || !site {
+		return no(noneWith.in(language))
+	}
+	w, err := s.cfg.Domains.Want(ctx, q, out.at.staff, wish.GetName(), func() error { return s.mayLook(ctx, language) })
+	if err != nil {
+		return no(faultIn(language, wish.GetName(), err))
+	}
+	prices, err := q.ListOfferedPrices(ctx, []uuid.UUID{w.Sold.Product.ID})
+	if err != nil {
+		return err
+	}
+	i := slices.IndexFunc(prices, func(p db.ProductPrice) bool {
+		return p.Currency == out.prospect.Price.Currency && period.Period(p.Period) == period.Year
+	})
+	if i < 0 {
+		return no(faultIn(language, w.Name, &domains.OrderError{Kind: domains.NotSold}))
+	}
+	shown := w.Sold.Product
+	shown.Name, shown.Description = sales.DomainName(w.Name), ""
+	out.along, out.prospect.Along = &w, &billing.Along{Product: shown, Price: prices[i]}
+	out.out.DomainAsks = w.Sold.Asks()
+	return nil
+}
+
+// checkAlong looks at whose the domain is to be that somebody orders with their hosting.
+func (s *Service) checkAlong(n *quote, wish *shopv1.DomainWish) error {
+	if n.along == nil {
+		return nil
+	}
+	got, err := s.cfg.Domains.CheckHolder(*n.along, wish.GetHolder(), n.prospect.Language)
+	if err != nil {
+		return faultIn(n.prospect.Language, wish.GetName(), err)
+	}
+	n.along = &got
+	return nil
+}
+
+// startAlong gives a customer the domain that they ordered with their hosting. It is registered once
+// their site is there. It returns the contract, or nil if there is no domain, and its name.
+func (s *Service) startAlong(ctx context.Context, q *db.Queries, o db.Order, main sales.Ordered, paid bool, now time.Time) (*uuid.UUID, string, error) {
+	d, err := q.GetOrderDomain(ctx, o.ID)
+	if store.IsNotFound(err) || err == nil && main.Product.Kind == kindDomain {
+		return nil, d.Name, nil
+	}
+	if err != nil {
+		return nil, "", err
+	}
+	row, err := q.GetPriceOfProduct(ctx, d.PriceID)
+	if err != nil {
+		return nil, "", err
+	}
+	along := sales.Ordered{Customer: main.Customer, Product: row.Product, Price: row.ProductPrice, Number: o.Number}
+	if d.Voucher {
+		v, err := q.LockVoucher(ctx, *o.VoucherID)
+		if err != nil {
+			return nil, "", err
+		}
+		along.Voucher = &v
+	}
+	sub, err := s.cfg.Sales.StartOrdered(ctx, q, along, now)
+	if err != nil {
+		return nil, "", err
+	}
+	return &sub, d.Name, s.cfg.Domains.Start(ctx, q, o.ID, main.Customer.ID, sub, paid, now)
+}
+
+// nameOf is the domain that an order registers. Empty for none.
+func nameOf(ctx context.Context, q *db.Queries, order uuid.UUID) (string, error) {
+	d, err := q.GetOrderDomain(ctx, order)
+	if store.IsNotFound(err) {
+		return "", nil
+	}
+	return d.Name, err
 }
 
 // checkWish looks at all else that somebody entered for a domain, before the order is written down.
@@ -218,9 +404,14 @@ func faultIn(language, name string, err error) error {
 
 // domainFacts are what stands above the button besides the price: who the registrar is, and what
 // cannot be changed afterwards.
-func domainFacts(language string, w *domains.Wanted) []string {
+// afterwards says that it is registered with the payment, and not with the order.
+func domainFacts(language string, w *domains.Wanted, afterwards bool) []string {
 	words := wordsIn(language).domain
-	return []string{fmt.Sprintf(words.registrar, agreementOf(language, w).Registrar), words.holder}
+	holder := words.holder
+	if afterwards {
+		holder = words.holderPaid
+	}
+	return []string{fmt.Sprintf(words.registrar, agreementOf(language, w).Registrar), holder}
 }
 
 func agreementOf(language string, w *domains.Wanted) domains.Agreement {
@@ -242,8 +433,16 @@ func (s *Service) registers(ctx context.Context, q *db.Queries, o db.Order) (*sh
 		return nil, nil
 	}
 	d, err := s.cfg.Domains.Ordered(ctx, q, o.ID)
-	if err != nil || d == nil {
+	if err != nil {
 		return nil, err
+	}
+	if d == nil {
+		// Until the order is accepted, it is only known which one it is about.
+		name, err := nameOf(ctx, q, o.ID)
+		if err != nil || name == "" {
+			return nil, err
+		}
+		return &shopv1.OrderedDomain{Name: name}, nil
 	}
 	return &shopv1.OrderedDomain{
 		Name: d.Name, Late: d.Late, ProofOpen: d.ProofOpen, LeftOut: d.LeftOut,
@@ -257,22 +456,29 @@ func (s *Service) registers(ctx context.Context, q *db.Queries, o db.Order) (*sh
 // domainWords are the words about domains, in one language.
 type domainWords struct {
 	// registrar and holder are facts above the button.
-	registrar, holder string
+	registrar, holder, holderPaid string
+	// first is the first period of one of two things, and both what is to pay now for both. renews is
+	// at what a domain renews.
+	first, both, renews string
 	// agree is for endings whose rules are ICANN's, and agreeCountry for those of countries.
 	agree, agreeCountry string
-	// being is what the email says that confirms the order.
-	being  string
-	faults map[domains.Fault]string
-	fields map[string]string
+	// being is what the email says that confirms the order, and beingPaid what it says if the money is
+	// to come by transfer.
+	being, beingPaid string
+	faults           map[domains.Fault]string
+	fields           map[string]string
 }
 
 var domainIn = map[string]domainWords{
 	"en": {
-		registrar:    "It is registered with %s.",
-		holder:       "It is registered as soon as you have ordered it, for whoever you enter as its holder. The registry does not take it back.",
+		registrar:  "It is registered with %s.",
+		holder:     "It is registered as soon as you have ordered it, for whoever you enter as its holder. The registry does not take it back.",
+		holderPaid: "It is registered as soon as your payment is here, for whoever you enter as its holder. Until then, somebody else can take it, and you get the money for it back. The registry does not take it back.",
+		first:      "The first period is from %s to %s.", both: "To pay now for both: %s.", renews: "%s at %s",
 		agree:        "As the holder of %s, or in their name, I agree to the registration agreement with %s: %s. I have rights and duties as a holder: %s",
 		agreeCountry: "As the holder of %s, or in their name, I agree to the registration agreement with %s: %s, and to the terms of the registry of .%s: %s",
 		being:        "The domain is being registered now. That usually takes some minutes, and you get another email then. If somebody else was faster, the money goes back to you.",
+		beingPaid:    "The domain is registered as soon as your money is here. If somebody else is faster until then, you get back what you paid for it.",
 		faults: map[domains.Fault]string{
 			domains.NotAName: "a name has letters from a to z, digits, and hyphens between them", domains.NotSold: "domains with this ending are not on sale here",
 			domains.Taken: "somebody has %s already. Choose another name", domains.Premium: "%s costs more than others of its ending, and is not sold here. Choose another name",
@@ -288,11 +494,14 @@ var domainIn = map[string]domainWords{
 		},
 	},
 	"de": {
-		registrar:    "Registriert wird bei %s.",
-		holder:       "Die Domain wird registriert, sobald Sie bestellt haben, für die Person oder Firma, die Sie als Inhaber eintragen. Die Vergabestelle nimmt sie nicht zurück.",
+		registrar:  "Registriert wird bei %s.",
+		holder:     "Die Domain wird registriert, sobald Sie bestellt haben, für die Person oder Firma, die Sie als Inhaber eintragen. Die Vergabestelle nimmt sie nicht zurück.",
+		holderPaid: "Die Domain wird registriert, sobald Ihre Zahlung da ist, für die Person oder Firma, die Sie als Inhaber eintragen. Bis dahin kann sie jemand anderes bekommen, dann erhalten Sie das Geld dafür zurück. Die Vergabestelle nimmt sie nicht zurück.",
+		first:      "Der erste Zeitraum geht vom %s bis zum %s.", both: "Jetzt für beides zu bezahlen: %s.", renews: "für %s von %s",
 		agree:        "Als Inhaber von %s oder in dessen Namen stimme ich dem Registrierungsvertrag mit %s zu: %s. Als Inhaber habe ich Rechte und Pflichten: %s",
 		agreeCountry: "Als Inhaber von %s oder in dessen Namen stimme ich dem Registrierungsvertrag mit %s zu: %s, und den Bedingungen der Vergabestelle für .%s: %s",
 		being:        "Die Domain wird jetzt registriert. Das dauert meist einige Minuten, danach bekommen Sie noch eine E-Mail. Falls jemand anderes schneller war, bekommen Sie das Geld zurück.",
+		beingPaid:    "Die Domain wird registriert, sobald Ihr Geld da ist. Falls bis dahin jemand anderes schneller ist, bekommen Sie zurück, was Sie dafür bezahlt haben.",
 		faults: map[domains.Fault]string{
 			domains.NotAName: "ein Name besteht aus Buchstaben von a bis z, Ziffern und Bindestrichen dazwischen", domains.NotSold: "Domains mit dieser Endung gibt es hier nicht",
 			domains.Taken: "%s hat schon jemand. Bitte wählen Sie einen anderen Namen", domains.Premium: "%s kostet mehr als andere mit dieser Endung und wird hier nicht verkauft. Bitte wählen Sie einen anderen Namen",

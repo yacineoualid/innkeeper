@@ -91,6 +91,7 @@ var (
 	notTaken   = problem{connect.CodeFailedPrecondition, "we cannot take an order from you here. If you think that this is a mistake, write to %s", "wir können hier keine Bestellung von Ihnen annehmen. Falls das ein Irrtum ist, schreiben Sie an %s"}
 	noCancel   = problem{connect.CodeFailedPrecondition, "this order is not waiting any more, so it cannot be cancelled here", "diese Bestellung wartet nicht mehr und kann hier nicht mehr storniert werden"}
 	manyNames  = problem{connect.CodeResourceExhausted, "you looked for many names in a short time. Try again in a minute", "Sie haben in kurzer Zeit nach vielen Namen gesucht. Versuchen Sie es in einer Minute noch einmal"}
+	noneWith   = problem{connect.CodeFailedPrecondition, "no domain can be ordered with this", "dazu kann keine Domain bestellt werden"}
 	manyPrices = problem{connect.CodeResourceExhausted, "too many prices were asked for. Try again in some minutes", "es wurden zu viele Preise abgefragt. Versuchen Sie es in ein paar Minuten noch einmal"}
 
 	noOrder = problem{connect.CodeNotFound, "there is no order at this address", "unter dieser Adresse gibt es keine Bestellung"}
@@ -240,6 +241,17 @@ type deal struct {
 	from, to         time.Time
 	early            bool
 	months           int
+	// together says that it is one of two things, so that what is to pay now stands once, below both.
+	together bool
+}
+
+// sum is what is to pay now for all that is ordered together.
+func (d deal) sum() string {
+	sum := paper.Money(d.language, d.gross)
+	if d.nowPlus {
+		sum += paper.PlusTax(d.language)
+	}
+	return fmt.Sprintf(wordsIn(d.language).domain.both, sum)
 }
 
 // facts are the lines right above the button.
@@ -289,10 +301,17 @@ func (d deal) facts() []string {
 	if d.nowPlus {
 		sum += paper.PlusTax(d.language)
 	}
-	if d.months == 0 {
+	switch {
+	case d.together && d.months == 0:
+		return out
+	case d.together:
+		out = append(out, fmt.Sprintf(w.domain.first, paper.Day(d.language, d.from), paper.Day(d.language, d.to)))
+	case d.months == 0:
 		return append(out, fmt.Sprintf(w.now, sum))
+	default:
+		out = append(out, fmt.Sprintf(w.nowFor, sum, paper.Day(d.language, d.from), paper.Day(d.language, d.to)))
 	}
-	out = append(out, fmt.Sprintf(w.nowFor, sum, paper.Day(d.language, d.from), paper.Day(d.language, d.to)), fmt.Sprintf(w.renews, w.each[d.period]))
+	out = append(out, fmt.Sprintf(w.renews, w.each[d.period]))
 	switch {
 	case d.months == 1:
 		out = append(out, w.monthly)

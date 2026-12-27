@@ -20,6 +20,17 @@ import {
   missingIn,
   priceKey,
 } from "./buyer.ts";
+import { type Chosen, DomainChoice, isNoDomain, type Which } from "./DomainChoice.tsx";
+import { BuyerHolder } from "./DomainParts.tsx";
+import { domainWords } from "./domainWords.ts";
+import {
+  asked,
+  buyerAsHolder,
+  type HolderDraft,
+  holderDraft,
+  holderOf,
+  missingInHolder,
+} from "./holder.ts";
 import { type Fields, type FieldsState, PayFields } from "./PayFields.tsx";
 import {
   at,
@@ -48,6 +59,7 @@ export function OrderPage({
   productId,
   period,
   voucher,
+  domain = "",
   language,
   pause = PAUSE,
   leave = (url) => location.assign(url),
@@ -58,6 +70,8 @@ export function OrderPage({
   /** What the link asks for, such as "year". */
   period: string;
   voucher: string;
+  /** A name that they found before they came here. */
+  domain?: string;
   language: Language;
   pause?: number;
   leave?: (url: string) => void;
@@ -71,6 +85,7 @@ export function OrderPage({
       goods={goods}
       first={goods.offers.find((o) => o.period === periodNames[period])?.priceId}
       linked={voucher}
+      found={front.domains && goods.site ? domain : ""}
       language={language}
       pause={pause}
       leave={leave}
@@ -86,6 +101,7 @@ function Order({
   goods,
   first,
   linked,
+  found,
   language,
   pause,
   leave,
@@ -95,6 +111,7 @@ function Order({
   goods: Goods;
   first?: string;
   linked: string;
+  found: string;
   language: Language;
   pause: number;
   leave: (url: string) => void;
@@ -107,6 +124,10 @@ function Order({
   const [wanted, setWanted] = useState<Way>("online");
   const [begins, setBegins] = useState(beginsWith(goods));
   const [domain, setDomain] = useState("");
+  const [which, setWhich] = useState<Which>(found ? "new" : "later");
+  const [chosen, setChosen] = useState<Chosen | undefined>(found ? { name: found } : undefined);
+  const [other, setOther] = useState<HolderDraft>();
+  const [own, setOwn] = useState(() => holderDraft(undefined, front.country));
   const [ticked, setTicked] = useState<Partial<Record<ConsentKind, string>>>({});
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -116,11 +137,29 @@ function Order({
   const form = useRef<HTMLFormElement>(null);
   // The order that this page placed last. The next one takes its place.
   const token = useRef("");
+  const both = front.domains && goods.site;
+  const registers = both && which === "new" ? chosen : undefined;
   const { quote, error, asking, askAgain } = useQuote(
-    `${priceId} ${voucher} ${language} ${priceKey(draft, voucher)}`,
-    () => client.quote({ priceId, voucher, language, buyer: buyerOf(draft, language) }),
+    `${priceId} ${voucher} ${language} ${priceKey(draft, voucher)} ${registers?.name ?? ""}`,
+    () =>
+      client.quote({
+        priceId,
+        voucher,
+        language,
+        buyer: buyerOf(draft, language),
+        wish: registers && { name: registers.name },
+      }),
     pause,
   );
+  // Whose the domain is to be: whoever orders, or somebody else.
+  const holder = other ?? buyerAsHolder(draft, own);
+  const asks = quote?.domainAsks ?? [];
+  const noHolder = registers ? missingInHolder(holder, domainWords[language], w.required) : {};
+  const badDomain = !both
+    ? isBadDomain(domain)
+    : which === "mine"
+      ? isNoDomain(domain)
+      : which === "new" && (!chosen || !!quote?.domainProblem);
   const missing = useMemo(() => missingIn(draft, w), [draft, w]);
   const countries = useMemo(() => countriesIn(language), [language]);
   const way: Way = quote && !quote.checkout ? "transfer" : quote?.transfer ? wanted : "online";
@@ -131,7 +170,9 @@ function Order({
   }, [title, front.host]);
 
   const set = (change: Partial<BuyerDraft>) => setDraft((d) => ({ ...d, ...change }));
-  const problem = (f: BuyerField) => (tried ? missing[f] : undefined);
+  // Registries want some of it that a bill does without.
+  const problem = (f: BuyerField) =>
+    tried ? (missing[f] ?? (other || f === "taxNumber" || f === "name" ? "" : noHolder[f])) : "";
   // A tick is for the words that stood there. If they change, it is gone.
   const agreed = (c: Tick) => ticked[c.kind] === c.text;
 
@@ -140,7 +181,13 @@ function Order({
     if (busy || !quote) return;
     setTried(true);
     setMessage(undefined);
-    if (Object.keys(missing).length > 0 || isBadDomain(domain) || !quote.consents.every(agreed)) {
+    if (
+      Object.keys(missing).length > 0 ||
+      Object.keys(noHolder).length > 0 ||
+      asked(holder, asks).some((q) => !holder.answers[q]) ||
+      badDomain ||
+      !quote.consents.every(agreed)
+    ) {
       setMessage(w.missing);
       // Once the fields are marked.
       requestAnimationFrame(() =>
@@ -157,7 +204,13 @@ function Order({
       // It says at the fields what is missing.
       if (pay && (await pay.elements.submit()).error) return;
       const placed = await client.placeOrder({
-        what: { priceId, voucher, language, buyer: buyerOf(draft, language) },
+        what: {
+          priceId,
+          voucher,
+          language,
+          buyer: buyerOf(draft, language),
+          wish: registers && { name: registers.name, holder: holderOf(holder, asks) },
+        },
         gross: quote.gross,
         facts: quote.facts,
         consents: quote.consents,
@@ -165,7 +218,7 @@ function Order({
         keepText: way === "online" ? quote.keepText : "",
         token: token.current,
         begins: goods.site ? begins : SiteBegins.UNSPECIFIED,
-        domain: goods.site ? domain.trim() : "",
+        domain: goods.site && (which === "mine" || !both) ? domain.trim() : "",
       });
       token.current = placed.token;
       const done = `/store/done/${placed.token}`;
@@ -210,8 +263,23 @@ function Order({
           domain={domain}
           onDomain={setDomain}
           bad={tried && isBadDomain(domain)}
+          asksDomain={!both}
           language={language}
         />
+        {both && (
+          <DomainChoice
+            find={async (text, page) => (await client.findNames({ text, page, language })).found}
+            which={which}
+            onWhich={setWhich}
+            chosen={chosen}
+            onChosen={setChosen}
+            problem={asking ? "" : quote?.domainProblem}
+            domain={domain}
+            onDomain={setDomain}
+            tried={tried}
+            language={language}
+          />
+        )}
         <Part title={w.you}>
           <Field
             label={w.email}
@@ -303,6 +371,18 @@ function Order({
             ))}
           </SelectField>
         </Part>
+        {registers && (
+          <BuyerHolder
+            draft={holder}
+            onChange={other ? setOther : setOwn}
+            other={!!other}
+            onOther={(on) => setOther(on ? holderDraft(undefined, draft.country) : undefined)}
+            asks={asks}
+            missing={noHolder}
+            tried={tried}
+            language={language}
+          />
+        )}
         <VoucherPart
           code={code}
           onCode={setCode}

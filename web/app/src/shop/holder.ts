@@ -2,7 +2,7 @@
 
 import { create } from "@bufbuild/protobuf";
 import { DomainQuestion, type Holder, HolderSchema } from "@innkeeper/api";
-import { hasRegion } from "./buyer.ts";
+import { type BuyerDraft, hasRegion } from "./buyer.ts";
 import type { DomainWords } from "./domainWords.ts";
 import type { ShopWords } from "./words.ts";
 
@@ -87,4 +87,28 @@ export function missingInHolder(
   if (!out.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email.trim())) out.email = w.badEmail;
   if (!out.phone && !/^(\+|00)[\d\s()./-]{6,}$/.test(d.phone.trim())) out.phone = w.badPhone;
   return out;
+}
+
+/** A name as it stands on a bill, as first and last name. */
+export function splitName(name: string): { firstName: string; lastName: string } {
+  const all = name.trim().split(/\s+/);
+  return { firstName: all.slice(0, -1).join(" "), lastName: all.at(-1) ?? "" };
+}
+
+/** Whoever orders, as the holder. What they entered for the domain alone goes before. */
+export function buyerAsHolder(b: BuyerDraft, own: HolderDraft): HolderDraft {
+  const name = b.firm ? { firstName: "", lastName: "" } : splitName(b.name);
+  return {
+    ...own,
+    forFirm: b.firm,
+    firm: b.firm ? b.name : "",
+    firstName: own.firstName || name.firstName,
+    lastName: own.lastName || name.lastName,
+    street: b.street,
+    postcode: b.postcode,
+    city: b.city,
+    region: b.region,
+    country: b.country,
+    email: b.email,
+  };
 }

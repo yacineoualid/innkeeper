@@ -751,6 +751,22 @@ describe("after an order", () => {
     expect(s.calls.finished).toBe(asked);
   });
 
+  it("says that a new WordPress goes to the domain by itself", async () => {
+    const both = (more: object): MessageInitShape<typeof PlacedOrderSchema> => ({
+      state: OrderState.ACCEPTED,
+      site: { begins: SiteBegins.WORD_PRESS, step: SiteStep.READY, address: "https://a.example" },
+      registers: { name: "tulips.de", step: DomainStep.READY, ...more },
+    });
+    const { unmount } = done(server(undefined, [both({})]), false);
+    expect(await screen.findByText(/^WordPress moves there by itself/)).toBeVisible();
+    // Both of what they ordered are named.
+    expect(screen.getByText(/^Small hosting, tulips.de, €15.50$/)).toBeVisible();
+    unmount();
+    done(server(undefined, [both({ leftOut: "no room" })]), false);
+    expect(await screen.findByText("The site did not get it: no room.")).toBeVisible();
+    expect(screen.queryByText(/^WordPress moves there by itself/)).toBeNull();
+  });
+
   it("says that somebody else was faster", async () => {
     done(
       server(undefined, [

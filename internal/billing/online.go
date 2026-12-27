@@ -65,7 +65,7 @@ func offered(ctx context.Context, q *db.Queries, customer uuid.UUID) (db.Payment
 // payURL is where a bill of a customer's can be paid, or empty.
 func (s *Service) payURL(ctx context.Context, q *db.Queries, r db.ListInvoicesRow) (string, error) {
 	i, owed := r.Invoice, r.Owed
-	if s.cfg.PublicURL == "" || r.MovingSince != nil || i.CustomerID == nil || i.Number == nil || i.Kind != kindInvoice || owed <= 0 {
+	if s.cfg.PublicURL == "" || r.PayingSince != nil || i.CustomerID == nil || i.Number == nil || i.Kind != kindInvoice || owed <= 0 {
 		return "", nil
 	}
 	p, err := offered(ctx, q, *i.CustomerID)

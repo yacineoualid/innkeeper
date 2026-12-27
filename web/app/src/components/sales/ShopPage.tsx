@@ -225,6 +225,7 @@ function OrderItem({ order: o }: { order: Order }) {
     o.gross && moneyText(o.gross),
     o.voucher && `with ${o.voucher}`,
     o.transfer && "by transfer",
+    o.registers && `with the domain ${o.registers}`,
     o.again && "in the panel, by a customer",
     o.trial && "without real money",
   ].filter(Boolean);

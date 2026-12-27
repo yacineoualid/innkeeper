@@ -212,6 +212,8 @@ message Order {
   // For one that was refused: what became of the money, and what went wrong.
   OrderMoney money_back = 27;
   string money_problem = 28;
+  // The domain that it registers. Empty for none.
+  string registers = 29;
 }
 
 // OrderMoney is what became of the money of an order that was refused.

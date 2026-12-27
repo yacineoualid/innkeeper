@@ -136,7 +136,8 @@ func (n *needing) products(ctx context.Context) error {
 		if p.Shelf != "on_sale" {
 			continue
 		}
-		if len(paper.Languages()) > 1+countOf(others, func(w db.ProductWord) bool { return w.ProductID == p.ID }) {
+		// An ending is the same in all languages.
+		if p.Kind != kindDomain && len(paper.Languages()) > 1+countOf(others, func(w db.ProductWord) bool { return w.ProductID == p.ID }) {
 			n.alone = append(n.alone, p.Name)
 		}
 		if p.Kind != "hosting" || words == "" {
@@ -437,7 +438,7 @@ func (s *Service) ListOrders(ctx context.Context, _ *shopv1.ListOrdersRequest) (
 	for _, r := range rows {
 		o := &shopv1.Order{
 			Id: r.ID.String(), Number: r.Number, State: states[r.State], ProductName: r.ProductName, Name: cmp.Or(r.CustomerName, r.BuyerName), Gross: form.Message(r.Gross, r.Currency),
-			Voucher: r.Voucher, Transfer: r.Transfer, Again: r.Again, Trial: !r.Real, Refusal: r.Refusal, Problem: r.Problem, CreatedAt: timestamppb.New(r.CreatedAt),
+			Voucher: r.Voucher, Transfer: r.Transfer, Again: r.Again, Trial: !r.Real, Refusal: r.Refusal, Problem: r.Problem, CreatedAt: timestamppb.New(r.CreatedAt), Registers: r.Registers,
 		}
 		if r.CustomerName != "" {
 			o.CustomerId = r.CustomerID.String()

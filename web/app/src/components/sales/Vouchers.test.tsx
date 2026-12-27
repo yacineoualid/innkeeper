@@ -10,6 +10,7 @@ import {
   ProductKind,
   ProductService,
   SellerService,
+  TldService,
   VoucherKind,
   VoucherService,
 } from "@innkeeper/api";
@@ -45,6 +46,14 @@ function show({ canManage = true, some = true } = {}) {
     service(SellerService, {
       readSeller: () => ({ seller: { currency: "EUR" } }),
       listCurrencies: () => ({ currencies: [{ code: "EUR", name: "Euro", decimals: 2 }] }),
+    });
+    service(TldService, {
+      listTlds: () => ({
+        tlds: [
+          { id: "t1", name: "de", prices: [{ period: Period.YEAR, amount: euro(890n) }] },
+          { id: "t2", name: "eu" },
+        ],
+      }),
     });
     service(VoucherService, {
       listVouchers: () => ({
@@ -172,6 +181,18 @@ describe("VouchersPage", () => {
     make();
     await waitFor(() => expect(calls.made).toHaveLength(2));
     expect(calls.made[1]?.voucher).toMatchObject({ kind: VoucherKind.NO_FEE, periods: 1 });
+  });
+
+  it("makes one for the first year of a domain", async () => {
+    const { calls } = show({ some: false });
+    const form = within(await screen.findByRole("form", { name: "New voucher" }));
+    fireEvent.change(form.getByLabelText("Code"), { target: { value: "freename" } });
+    fireEvent.change(form.getByLabelText("Percent"), { target: { value: "100" } });
+    fireEvent.click(await form.findByLabelText("Domains with .de"));
+    // It has no price yet.
+    expect(form.queryByLabelText("Domains with .eu")).toBeNull();
+    fireEvent.click(form.getByRole("button", { name: "Make the voucher" }));
+    await waitFor(() => expect(calls.made[0]?.voucher?.productIds).toEqual(["t1"]));
   });
 
   it("only shows them to those who may not change them", async () => {

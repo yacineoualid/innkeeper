@@ -234,6 +234,7 @@ func (q *Queries) EmailOfOrder(ctx context.Context, id uuid.UUID) (string, error
 }
 
 const endOrder = `-- name: EndOrder :exec
+WITH holder AS (DELETE FROM order_domains d WHERE d.order_id = $5 AND NOT $4::boolean)
 UPDATE orders SET state = $1, problem = $2, looked_at = $3, ended_at = $3::timestamptz,
     buyer = CASE WHEN $4::boolean THEN buyer ELSE '{}' END WHERE id = $5
 `
@@ -318,7 +319,8 @@ func (q *Queries) FindUnwelcome(ctx context.Context, arg FindUnwelcomeParams) ([
 }
 
 const forgetOrderer = `-- name: ForgetOrderer :exec
-UPDATE orders SET buyer = '{}' WHERE id = $1 AND state = 'dropped'
+WITH holder AS (DELETE FROM order_domains d WHERE d.order_id = $1)
+UPDATE orders SET buyer = '{}' WHERE orders.id = $1 AND state = 'dropped'
 `
 
 // Whoever ordered heard that it is over.
@@ -328,7 +330,8 @@ func (q *Queries) ForgetOrderer(ctx context.Context, id uuid.UUID) error {
 }
 
 const forgetRefused = `-- name: ForgetRefused :exec
-UPDATE orders SET buyer = '{}', ip = NULL, payer_id = NULL, card_id = '', domain = '' WHERE id = $1 AND state = 'refused'
+WITH holder AS (DELETE FROM order_domains d WHERE d.order_id = $1)
+UPDATE orders SET buyer = '{}', ip = NULL, payer_id = NULL, card_id = '', domain = '' WHERE orders.id = $1 AND state = 'refused'
 `
 
 func (q *Queries) ForgetRefused(ctx context.Context, id uuid.UUID) error {
@@ -716,8 +719,9 @@ func (q *Queries) LapseOrder(ctx context.Context, arg LapseOrderParams) error {
 const listOrders = `-- name: ListOrders :many
 SELECT o.id, o.number, o.state, o.problem, o.refusal, o.customer_id, o.invoice_id, o.currency, o.gross, o.language, o.real, (o.service_id IS NULL AND NOT o.again)::boolean AS transfer, o.again, o.created_at, o.accepted_at, o.begins, o.site_id, o.site_ready_at, o.site_problem,
     o.signs, o.review_since, o.buyer, o.domain, o.ip, o.card_id, o.money_back, o.money_problem,
-    p.name AS product_name, coalesce(c.name, '')::text AS customer_name, coalesce(o.buyer->>'name', '')::text AS buyer_name, coalesce(i.number, '')::text AS invoice_number, coalesce(v.code, '')::text AS voucher
+    p.name AS product_name, coalesce(c.name, '')::text AS customer_name, coalesce(o.buyer->>'name', '')::text AS buyer_name, coalesce(i.number, '')::text AS invoice_number, coalesce(v.code, '')::text AS voucher, coalesce(d.name, '')::text AS registers
 FROM orders o JOIN products p ON p.id = o.product_id
+LEFT JOIN order_domains d ON d.order_id = o.id
 LEFT JOIN organizations c ON c.id = o.customer_id
 LEFT JOIN invoices i ON i.id = o.invoice_id
 LEFT JOIN vouchers v ON v.id = o.voucher_id
@@ -757,6 +761,7 @@ type ListOrdersRow struct {
 	BuyerName     string
 	InvoiceNumber string
 	Voucher       string
+	Registers     string
 }
 
 // Those that wait for the staff, and then the newest.
@@ -802,6 +807,7 @@ func (q *Queries) ListOrders(ctx context.Context, most int32) ([]ListOrdersRow, 
 			&i.BuyerName,
 			&i.InvoiceNumber,
 			&i.Voucher,
+			&i.Registers,
 		); err != nil {
 			return nil, err
 		}

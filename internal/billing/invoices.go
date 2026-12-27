@@ -3,6 +3,7 @@
 package billing
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -510,8 +511,8 @@ func invoiceMessage(r db.ListInvoicesRow, now time.Time) *billingv1.Invoice {
 	if i.CorrectsID != nil {
 		out.CorrectsId = i.CorrectsID.String()
 	}
-	if r.MovingSince != nil {
-		out.MovingSince = timestamppb.New(*r.MovingSince)
+	if since := cmp.Or(r.MovingSince, r.PayingSince); since != nil {
+		out.MovingSince = timestamppb.New(*since)
 	}
 	if i.Number == nil {
 		out.State, out.Owed = billingv1.InvoiceState_INVOICE_STATE_DRAFT, units(i.Gross, i.Currency)

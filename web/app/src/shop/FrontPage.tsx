@@ -4,6 +4,7 @@ import type { Goods, Offer, ReadShopfrontResponse } from "@innkeeper/api";
 import { buttonClasses } from "@innkeeper/ui";
 import { useEffect } from "react";
 import { moneyText } from "../lib/money.ts";
+import { domainWords } from "./domainWords.ts";
 import { at } from "./parts.tsx";
 import { type Language, lessMailAtFirst, perPeriod, shopWords, whatIsIn } from "./words.ts";
 
@@ -16,6 +17,7 @@ export function FrontPage({
   language: Language;
 }) {
   const w = shopWords[language];
+  const d = domainWords[language];
   useEffect(() => {
     document.title = `${w.title} – ${front.host}`;
   }, [w, front.host]);
@@ -23,6 +25,25 @@ export function FrontPage({
     <>
       <h1 className="text-3xl font-semibold tracking-tight">{w.title}</h1>
       {front.goods.length === 0 && <p className="text-fg-muted">{w.nothing}</p>}
+      {front.domains && front.goods.some((g) => g.site) && (
+        <section
+          aria-labelledby="own"
+          className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4 rounded-xl border border-line bg-surface p-6"
+        >
+          <div className="flex min-w-0 flex-1 basis-64 flex-col gap-1">
+            <h2 id="own" className="text-xl font-semibold">
+              {d.own}
+            </h2>
+            <p className="text-fg-muted">{d.ownText}</p>
+          </div>
+          <a
+            href={at("/store/domains", language)}
+            className={buttonClasses({ variant: "secondary" })}
+          >
+            {d.toFind}
+          </a>
+        </section>
+      )}
       <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
         {front.goods.map((g) => (
           <Item key={g.productId} goods={g} language={language} />

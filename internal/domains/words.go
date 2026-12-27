@@ -14,7 +14,8 @@ import (
 // words are what customers read of their domains by email and on credit notes.
 type words struct {
 	ready, until, theirs                 string
-	site, leftOut, project, servers      string
+	site, moves, leftOut, project        string
+	servers                              string
 	proof, proofBy                       string
 	panel                                string
 	lost, sorry, ended, moneyBack, other string
@@ -27,6 +28,7 @@ var in = map[string]words{
 	"en": {
 		ready: "%s is yours", until: "%s is registered for you, until %s for now.", theirs: "%s is registered for you.",
 		site:    "Your site answers there as soon as the DNS has it and the certificate is there. That takes some minutes, and up to some hours for those who looked for it before.",
+		moves:   "WordPress moves there by itself then. Until that, it is at the address that we gave it.",
 		leftOut: "Your site could not be added to it: %s. You can do that in your panel, under Sites.",
 		project: "Its DNS is in your panel, under Domains.", servers: "It leads to these name servers: %s.",
 		proof: "Please look for an email of the registrar to %s, and confirm your address there. Otherwise the domain stops working.", proofBy: "Please look for an email of the registrar to %s, and confirm your address there by %s. Otherwise the domain stops working.",
@@ -37,12 +39,14 @@ var in = map[string]words{
 		other: "If you want another name, you find it in your panel:\n%s",
 		why: map[lostWhy]string{
 			lostTaken: "Somebody else was faster.", lostPremium: "The registry wants a price of its own for it.", lostCannot: "The registry does not give it out.", lostGivenUp: "The registry did not take the order.",
+			lostNoPlace: "The hosting to which it was to lead is not there.",
 		},
 		reason: "The domain %s could not be registered.",
 	},
 	"de": {
 		ready: "%s gehört Ihnen", until: "%s ist für Sie registriert, vorerst bis zum %s.", theirs: "%s ist für Sie registriert.",
 		site:    "Ihre Website ist dort zu sehen, sobald die DNS-Einträge verteilt sind und das Zertifikat da ist. Das dauert einige Minuten, und bis zu einigen Stunden für alle, die vorher schon danach gesucht haben.",
+		moves:   "WordPress zieht dann von selbst dorthin um. Bis dahin finden Sie es unter der Adresse, die wir ihm gegeben haben.",
 		leftOut: "Ihre Website konnte dort nicht eingetragen werden: %s. Das können Sie in Ihrem Kundenbereich nachholen, unter „Sites“.",
 		project: "Ihre DNS-Einträge finden Sie im Kundenbereich, unter „Domains“.", servers: "Sie führt zu diesen Nameservern: %s.",
 		proof: "Bitte sehen Sie nach einer E-Mail des Registrars an %s, und bestätigen Sie dort Ihre Adresse. Sonst funktioniert die Domain nicht mehr.", proofBy: "Bitte sehen Sie nach einer E-Mail des Registrars an %s, und bestätigen Sie dort bis zum %s Ihre Adresse. Sonst funktioniert die Domain nicht mehr.",
@@ -53,6 +57,7 @@ var in = map[string]words{
 		other: "Wenn Sie einen anderen Namen möchten, finden Sie ihn in Ihrem Kundenbereich:\n%s",
 		why: map[lostWhy]string{
 			lostTaken: "Jemand anderes war schneller.", lostPremium: "Die Vergabestelle verlangt dafür einen eigenen Preis.", lostCannot: "Die Vergabestelle vergibt sie nicht.", lostGivenUp: "Die Vergabestelle hat den Auftrag nicht angenommen.",
+			lostNoPlace: "Das Hosting, zu dem sie führen sollte, gibt es nicht.",
 		},
 		reason: "Die Domain %s konnte nicht registriert werden.",
 	},
@@ -80,6 +85,8 @@ func readyLetter(language string, d db.Domain, panel string) (subject, text stri
 		all = append(all, fmt.Sprintf(w.servers, strings.Join(d.NameServers, ", ")))
 	case d.LeftOut != "":
 		all = append(all, fmt.Sprintf(w.leftOut, d.LeftOut), w.project)
+	case d.SiteID != nil && d.MoveAt != nil:
+		all = append(all, w.site+" "+w.moves, w.project)
 	case d.SiteID != nil:
 		all = append(all, w.site, w.project)
 	default:

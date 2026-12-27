@@ -152,7 +152,11 @@ func (s *Service) confirmation(ctx context.Context, q *db.Queries, o db.Order, w
 	if err != nil {
 		return "", err
 	}
-	if d != nil {
+	switch {
+	case d == nil:
+	case o.ServiceID == nil && !o.Again:
+		all = append(all, wordsIn(o.Language).domain.beingPaid)
+	default:
 		all = append(all, wordsIn(o.Language).domain.being)
 	}
 	all = append(all, fmt.Sprintf(w.look, s.pageOf(o)))

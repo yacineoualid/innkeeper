@@ -426,7 +426,7 @@ describe("ordering it", () => {
     await looks("tulips", "Der Name, den Sie möchten", "Suchen");
     expect(await screen.findByText("2 von 3 sind frei.")).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Auswählen: tulips.de" }));
-    expect(await screen.findByText("Wem sie gehört")).toBeVisible();
+    expect(await screen.findByText("Wem die Domain gehört")).toBeVisible();
     fireEvent.click(await screen.findByRole("button", { name: "Zahlungspflichtig bestellen" }));
     expect(await screen.findByText("Bitte ausfüllen: Telefonnummer")).toBeVisible();
     await expectAccessible(container);

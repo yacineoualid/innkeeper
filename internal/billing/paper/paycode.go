@@ -23,7 +23,7 @@ func payText(d *billingv1.InvoiceDetails) string {
 	bank := seller.GetBank()
 	iban := strings.ReplaceAll(bank.GetNumber(), " ", "")
 	owed := i.GetOwed()
-	if i.GetKind() != billingv1.InvoiceKind_INVOICE_KIND_INVOICE || i.GetNumber() == "" || owed.GetCurrency() != "EUR" || owed.GetUnits() < 1 || owed.GetUnits() > 999_999_999_99 ||
+	if i.GetKind() != billingv1.InvoiceKind_INVOICE_KIND_INVOICE || i.GetNumber() == "" || i.GetMovingSince() != nil || owed.GetCurrency() != "EUR" || owed.GetUnits() < 1 || owed.GetUnits() > 999_999_999_99 ||
 		!isIBAN(iban) || !slices.Contains(sepa, iban[:2]) {
 		return ""
 	}

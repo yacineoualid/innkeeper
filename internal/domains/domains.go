@@ -68,6 +68,7 @@ type Hosting interface {
 	DropRegisteredZone(ctx context.Context, tx pgx.Tx, q *db.Queries, id uuid.UUID, now time.Time) error
 	DomainRegistered(ctx context.Context, tx pgx.Tx, q *db.Queries, customer uuid.UUID, name string, now time.Time) error
 	AddRegisteredDomain(ctx context.Context, tx pgx.Tx, q *db.Queries, site uuid.UUID, name string, now time.Time) (leftOut string, err error)
+	MoveToRegistered(ctx context.Context, site uuid.UUID, name string) (over bool, err error)
 }
 
 // Service sells domains.

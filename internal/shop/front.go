@@ -124,6 +124,9 @@ func (s *Service) front(ctx context.Context, q *db.Queries, at place, wanted str
 	if out.Withdraw, err = s.cfg.Billing.Withdraws(ctx, q); err != nil {
 		return nil, err
 	}
+	if out.Domains, err = s.sellsDomains(ctx, q, at); err != nil {
+		return nil, err
+	}
 	rows, err := q.ListProducts(ctx, uuid.Nil)
 	if err != nil {
 		return nil, err

@@ -8,6 +8,7 @@ import {
   type Product,
   ProductService,
   SellerService,
+  TldService,
   type Voucher,
   VoucherKind,
   VoucherService,
@@ -31,10 +32,20 @@ import { amountExample, parseAmount } from "../../lib/money.ts";
 import { periods } from "../../lib/sales.ts";
 import { isOver, offText, parsePercent } from "../../lib/vouchers.ts";
 
+type Sold = Pick<Product, "id" | "name" | "prices">;
+
 /** Codes with which somebody pays less (ADR-0051). */
 export function VouchersPage({ canManage }: { canManage: boolean }) {
   const { data, error, isPending, refetch } = useQuery(VoucherService.method.listVouchers);
-  const products = useQuery(ProductService.method.listProducts).data?.products ?? [];
+  // Domains are not among the products, and a voucher can make their first year cheaper.
+  const products: Sold[] = [
+    ...(useQuery(ProductService.method.listProducts).data?.products ?? []),
+    ...(useQuery(TldService.method.listTlds, {}).data?.tlds.map((t) => ({
+      id: t.id,
+      name: `Domains with .${t.name}`,
+      prices: t.prices,
+    })) ?? []),
+  ];
   const all = data?.vouchers ?? [];
   const live = all.filter((v) => !isOver(v));
   const over = all.filter((v) => isOver(v));
@@ -87,7 +98,7 @@ export function VouchersPage({ canManage }: { canManage: boolean }) {
 }
 
 /** What it can be used for, in short sentences. */
-function limits(v: Voucher, products: Product[]): string[] {
+function limits(v: Voucher, products: Sold[]): string[] {
   const out = [
     v.kind === VoucherKind.NO_FEE
       ? ""
@@ -120,7 +131,7 @@ function Item({
   onChange,
 }: {
   voucher: Voucher;
-  products: Product[];
+  products: Sold[];
   canManage: boolean;
   onChange: () => Promise<unknown>;
 }) {
@@ -183,7 +194,7 @@ function Item({
 
 type Long = "first" | "some" | "always";
 
-function NewVoucher({ products, onDone }: { products: Product[]; onDone: () => Promise<unknown> }) {
+function NewVoucher({ products, onDone }: { products: Sold[]; onDone: () => Promise<unknown> }) {
   const client = createClient(VoucherService, useTransport());
   const seller = useQuery(SellerService.method.readSeller).data?.seller;
   const known = useQuery(SellerService.method.listCurrencies).data?.currencies ?? [];

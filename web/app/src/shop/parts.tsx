@@ -14,6 +14,17 @@ import { type Language, perPeriod, shopWords } from "./words.ts";
 /** Addresses keep the language in which somebody reads. */
 export const at = (path: string, language: Language) => `${path}?language=${language}`;
 
+/**
+ * The page on which something is ordered, together with a domain. The name is behind a #, which no
+ * browser sends, so that no log has it.
+ */
+export const orderOf = (productId: string, language: Language, domain: string) =>
+  `${at(`/store/order/${productId}`, language)}#domain=${encodeURIComponent(domain)}`;
+
+/** The domain for which such a page is, or nothing. */
+export const domainOf = (hash: string) =>
+  new URLSearchParams(hash.replace(/^#/, "")).get("domain") ?? "";
+
 /** What somebody ticks, with the words that stand there. */
 export type Tick = { kind: ConsentKind; text: string };
 
@@ -117,6 +128,7 @@ export function SiteWish({
   domain,
   onDomain,
   bad,
+  asksDomain = true,
   language,
 }: {
   goods: Goods;
@@ -125,10 +137,12 @@ export function SiteWish({
   domain: string;
   onDomain: (domain: string) => void;
   bad: boolean;
+  /** The domain that they have is asked for here, and not in a part of its own. */
+  asksDomain?: boolean;
   language: Language;
 }) {
   const w = shopWords[language];
-  if (!goods.site) return null;
+  if (!goods.site || (!asksDomain && !goods.wordPress)) return null;
   return (
     <Part title={goods.wordPress ? undefined : w.begins}>
       {goods.wordPress && (
@@ -144,19 +158,42 @@ export function SiteWish({
           ]}
         />
       )}
-      <Field
-        label={w.domain}
-        hint={w.domainHint}
-        error={bad ? w.badDomain : undefined}
-        autoCapitalize="none"
-        autoComplete="off"
-        spellCheck={false}
-        inputMode="url"
-        maxLength={253}
-        value={domain}
-        onChange={(e) => onDomain(e.target.value)}
-      />
+      {asksDomain && <OwnDomain value={domain} onChange={onDomain} bad={bad} language={language} />}
     </Part>
+  );
+}
+
+/** The domain that they have already, somewhere else. */
+export function OwnDomain({
+  value,
+  onChange,
+  bad,
+  label,
+  wrong,
+  language,
+}: {
+  value: string;
+  onChange: (domain: string) => void;
+  bad: boolean;
+  /** Other words, where it cannot be left empty. */
+  label?: string;
+  wrong?: string;
+  language: Language;
+}) {
+  const w = shopWords[language];
+  return (
+    <Field
+      label={label ?? w.domain}
+      hint={label ? undefined : w.domainHint}
+      error={bad ? (wrong ?? w.badDomain) : undefined}
+      autoCapitalize="none"
+      autoComplete="off"
+      spellCheck={false}
+      inputMode="url"
+      maxLength={253}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+    />
   );
 }
 
@@ -308,11 +345,19 @@ export function OrderButton({
         aria-label={shopWords[language].yourOrder}
         className="flex flex-col gap-1.5 rounded-xl border border-line-strong bg-surface p-5"
       >
-        {quote.facts.map((f, i) => (
-          <li key={f} className={i === 0 ? "font-semibold break-words" : "break-words"}>
-            {f}
-          </li>
-        ))}
+        {quote.facts.map((f, i) => {
+          // Each thing that is ordered begins with its name.
+          const second = i > 0 && f === quote.domainName;
+          return (
+            <li
+              // biome-ignore lint/suspicious/noArrayIndexKey: two things can have the same words
+              key={i}
+              className={`break-words ${i === 0 || second ? "font-semibold" : ""} ${second ? "mt-2" : ""}`}
+            >
+              {f}
+            </li>
+          );
+        })}
       </ul>
       <PrimaryButton type="submit" busy={busy}>
         {quote.button}

@@ -32,6 +32,11 @@ const (
 	ShopServiceReadShopTextProcedure = "/innkeeper.shop.v1.ShopService/ReadShopText"
 	// ShopServiceQuoteProcedure is the procedure name of the ShopService's Quote RPC.
 	ShopServiceQuoteProcedure = "/innkeeper.shop.v1.ShopService/Quote"
+	// ShopServiceFindNamesProcedure is the procedure name of the ShopService's FindNames RPC.
+	ShopServiceFindNamesProcedure = "/innkeeper.shop.v1.ShopService/FindNames"
+	// ShopServiceListDomainPricesProcedure is the procedure name of the ShopService's ListDomainPrices
+	// RPC.
+	ShopServiceListDomainPricesProcedure = "/innkeeper.shop.v1.ShopService/ListDomainPrices"
 	// ShopServicePlaceOrderProcedure is the procedure name of the ShopService's PlaceOrder RPC.
 	ShopServicePlaceOrderProcedure = "/innkeeper.shop.v1.ShopService/PlaceOrder"
 	// ShopServiceFinishOrderProcedure is the procedure name of the ShopService's FinishOrder RPC.
@@ -66,6 +71,21 @@ var (
 			StreamType: connect.StreamTypeUnary,
 			Schema:     v1.File_innkeeper_shop_v1_shop_proto.Services().ByName("ShopService").Methods().ByName("Quote"),
 			Procedure:  ShopServiceQuoteProcedure,
+		}
+	})
+	shopServiceFindNamesSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_shop_v1_shop_proto.Services().ByName("ShopService").Methods().ByName("FindNames"),
+			Procedure:  ShopServiceFindNamesProcedure,
+		}
+	})
+	shopServiceListDomainPricesSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType:       connect.StreamTypeUnary,
+			Schema:           v1.File_innkeeper_shop_v1_shop_proto.Services().ByName("ShopService").Methods().ByName("ListDomainPrices"),
+			Procedure:        ShopServiceListDomainPricesProcedure,
+			IdempotencyLevel: connect.IdempotencyNoSideEffects,
 		}
 	})
 	shopServicePlaceOrderSpec = sync.OnceValue(func() connect.Spec {
@@ -114,6 +134,13 @@ type ShopServiceClient interface {
 	ReadShopText(context.Context, *v1.ReadShopTextRequest) (*v1.ReadShopTextResponse, error)
 	// Quote says what an order would cost, and what has to stand next to its button.
 	Quote(context.Context, *v1.QuoteRequest) (*v1.QuoteResponse, error)
+	// FindNames says whether a name is free, with the endings that are on sale. Nobody writes down
+	// what was looked for, and as a call with GET would have it in the logs, there is none.
+	// ResourceExhausted if somebody looks for very many.
+	FindNames(context.Context, *v1.FindNamesRequest) (*v1.FindNamesResponse, error)
+	// ListDomainPrices returns what a year costs with each ending, and what it takes to get a domain
+	// back that ran out.
+	ListDomainPrices(context.Context, *v1.ListDomainPricesRequest) (*v1.ListDomainPricesResponse, error)
 	// PlaceOrder writes an order down, and gets its payment ready, which does nothing until the
 	// browser carries it out. FailedPrecondition if the page shows something else than what holds
 	// now: another sum, or other words.
@@ -145,6 +172,13 @@ type ShopServiceHandler interface {
 	ReadShopText(context.Context, *v1.ReadShopTextRequest) (*v1.ReadShopTextResponse, error)
 	// Quote says what an order would cost, and what has to stand next to its button.
 	Quote(context.Context, *v1.QuoteRequest) (*v1.QuoteResponse, error)
+	// FindNames says whether a name is free, with the endings that are on sale. Nobody writes down
+	// what was looked for, and as a call with GET would have it in the logs, there is none.
+	// ResourceExhausted if somebody looks for very many.
+	FindNames(context.Context, *v1.FindNamesRequest) (*v1.FindNamesResponse, error)
+	// ListDomainPrices returns what a year costs with each ending, and what it takes to get a domain
+	// back that ran out.
+	ListDomainPrices(context.Context, *v1.ListDomainPricesRequest) (*v1.ListDomainPricesResponse, error)
 	// PlaceOrder writes an order down, and gets its payment ready, which does nothing until the
 	// browser carries it out. FailedPrecondition if the page shows something else than what holds
 	// now: another sum, or other words.
@@ -170,6 +204,8 @@ func RegisterShopServiceHandler(server *connect.Server, svc ShopServiceHandler) 
 		connect.Method{Spec: shopServiceReadShopfrontSpec(), Handler: adapter.readShopfront},
 		connect.Method{Spec: shopServiceReadShopTextSpec(), Handler: adapter.readShopText},
 		connect.Method{Spec: shopServiceQuoteSpec(), Handler: adapter.quote},
+		connect.Method{Spec: shopServiceFindNamesSpec(), Handler: adapter.findNames},
+		connect.Method{Spec: shopServiceListDomainPricesSpec(), Handler: adapter.listDomainPrices},
 		connect.Method{Spec: shopServicePlaceOrderSpec(), Handler: adapter.placeOrder},
 		connect.Method{Spec: shopServiceFinishOrderSpec(), Handler: adapter.finishOrder},
 		connect.Method{Spec: shopServiceOpenAccountSpec(), Handler: adapter.openAccount},
@@ -191,6 +227,14 @@ func (UnimplementedShopServiceHandler) ReadShopText(context.Context, *v1.ReadSho
 
 func (UnimplementedShopServiceHandler) Quote(context.Context, *v1.QuoteRequest) (*v1.QuoteResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.shop.v1.ShopService.Quote is not implemented")
+}
+
+func (UnimplementedShopServiceHandler) FindNames(context.Context, *v1.FindNamesRequest) (*v1.FindNamesResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.shop.v1.ShopService.FindNames is not implemented")
+}
+
+func (UnimplementedShopServiceHandler) ListDomainPrices(context.Context, *v1.ListDomainPricesRequest) (*v1.ListDomainPricesResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.shop.v1.ShopService.ListDomainPrices is not implemented")
 }
 
 func (UnimplementedShopServiceHandler) PlaceOrder(context.Context, *v1.PlaceOrderRequest) (*v1.PlaceOrderResponse, error) {
@@ -236,6 +280,22 @@ func (c *shopServiceClient) ReadShopText(ctx context.Context, req *v1.ReadShopTe
 func (c *shopServiceClient) Quote(ctx context.Context, req *v1.QuoteRequest) (*v1.QuoteResponse, error) {
 	var res v1.QuoteResponse
 	if err := c.client.CallUnary(ctx, shopServiceQuoteSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *shopServiceClient) FindNames(ctx context.Context, req *v1.FindNamesRequest) (*v1.FindNamesResponse, error) {
+	var res v1.FindNamesResponse
+	if err := c.client.CallUnary(ctx, shopServiceFindNamesSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *shopServiceClient) ListDomainPrices(ctx context.Context, req *v1.ListDomainPricesRequest) (*v1.ListDomainPricesResponse, error) {
+	var res v1.ListDomainPricesResponse
+	if err := c.client.CallUnary(ctx, shopServiceListDomainPricesSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -313,6 +373,30 @@ func (h shopServiceHandler) quote(ctx context.Context, _ connect.Spec, stream co
 		return err
 	}
 	res, err := h.svc.Quote(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h shopServiceHandler) findNames(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.FindNamesRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.FindNames(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h shopServiceHandler) listDomainPrices(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListDomainPricesRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListDomainPrices(ctx, &req)
 	if err != nil {
 		return err
 	}

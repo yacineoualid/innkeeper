@@ -445,6 +445,8 @@ type Domain struct {
 	ToldAt         *time.Time
 	NextAt         *time.Time
 	CreatedAt      time.Time
+	BeganAt        time.Time
+	MoveAt         *time.Time
 }
 
 type DomainClaim struct {
@@ -1089,6 +1091,7 @@ type OrderDomain struct {
 	ProjectID   *uuid.UUID
 	SiteID      *uuid.UUID
 	NameServers []string
+	Voucher     bool
 }
 
 type OrderText struct {

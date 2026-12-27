@@ -28,6 +28,36 @@ export interface DomainWords {
   otherName: string;
   another: string;
 
+  /** On the page of an order for hosting. */
+  yours: string;
+  register: string;
+  registerHint: string;
+  mine: string;
+  mineHint: string;
+  mineName: string;
+  mineMissing: string;
+  later: string;
+  laterHint: string;
+  chooseOne: string;
+  goesWith: string;
+
+  /** On the page of the shop that is about domains. */
+  own: string;
+  ownText: string;
+  toFind: string;
+  withWhich: (name: string) => string;
+  take: (goods: string) => string;
+  prices: string;
+  pricesText: string;
+  ending: string;
+  year: string;
+  back: string;
+  backText: string;
+  noBack: string;
+  registrar: (names: string) => string;
+  agreement: string;
+  rights: string;
+
   leads: string;
   here: (project: string) => string;
   hereHint: string;
@@ -46,6 +76,9 @@ export interface DomainWords {
 
   holder: string;
   holderText: string;
+  /** The same for somebody who has just said who they are. */
+  holderYou: string;
+  somebodyElse: string;
   forFirm: string;
   fields: Record<HolderField, string>;
   streetHint: string;
@@ -63,6 +96,7 @@ export interface DomainWords {
   closeIt: string;
   ready: (name: string) => string;
   readyText: string;
+  moves: string;
   lost: (name: string) => string;
   lostText: string;
   proof: (name: string) => string;
@@ -96,6 +130,35 @@ export const domainWords: Record<Language, DomainWords> = {
     otherName: "Choose another name",
     another: "Order another domain",
 
+    yours: "Your domain",
+    register: "Register a new one",
+    registerHint: "You find a name here. A year of it comes on the same bill.",
+    mine: "Use one that I have",
+    mineHint: "It stays where it is. You see which records it needs.",
+    mineName: "The domain that you have",
+    mineMissing: "Enter a domain such as example.com, or choose something else above.",
+    later: "Decide that later",
+    laterHint: "Your site gets an address of ours for now.",
+    chooseOne: "Choose a name, or another of these.",
+    goesWith: "It is registered as soon as your payment is here, and leads to your new site.",
+
+    own: "A domain of your own",
+    ownText: "Look which names are free. You order one together with your hosting.",
+    toFind: "Find a name",
+    withWhich: (name) => `${name} is free. With which hosting do you want it?`,
+    take: (goods) => `Take it with ${goods}`,
+    prices: "What domains cost",
+    pricesText: "Each year costs the same, the first one too. It is with the tax.",
+    ending: "Ending",
+    year: "A year",
+    back: "Getting it back",
+    backText:
+      "If a domain ran out, you can have it back for some weeks. That costs this once, besides the next year.",
+    noBack: "Not possible here",
+    registrar: (names) => `We register domains with ${names}.`,
+    agreement: "Their agreement with holders",
+    rights: "Your rights and duties as a holder",
+
     leads: "Where it leads",
     here: (project) => (project ? `To the project ${project}` : "To a project of mine here"),
     hereHint: "Its DNS is here, and a site of yours gets it, with its certificate.",
@@ -113,9 +176,12 @@ export const domainWords: Record<Language, DomainWords> = {
     serversHint: "At least two, each on a line of its own, such as ns1.example.net",
     twoServers: "Enter at least two name servers.",
 
-    holder: "Whose it is",
+    holder: "Whose the domain is",
     holderText:
       "The holder has the rights to the domain. The registry gets all of this, and so does the registrar.",
+    holderYou:
+      "It is yours, with the address and the email address above. The registry and the registrar get them, and what you enter here.",
+    somebodyElse: "It is for somebody else",
     forFirm: "It is for a firm, or an organization",
     fields: {
       firm: "Firm or organization",
@@ -163,6 +229,8 @@ export const domainWords: Record<Language, DomainWords> = {
     closeIt: "You can close this page. You get an email once it is there.",
     ready: (name) => `${name} is yours`,
     readyText: "It can take some hours until everybody in the world finds it.",
+    moves:
+      "WordPress moves there by itself, usually within minutes. Until then, it is at the address above.",
     lost: (name) => `${name} could not be registered`,
     lostText:
       "Somebody else was faster, or the registry does not give it out. What you paid for it goes back to you. We wrote you an email.",
@@ -199,6 +267,36 @@ export const domainWords: Record<Language, DomainWords> = {
     otherName: "Anderen Namen wählen",
     another: "Noch eine Domain bestellen",
 
+    yours: "Ihre Domain",
+    register: "Eine neue registrieren",
+    registerHint: "Den Namen finden Sie hier. Ein Jahr davon kommt auf dieselbe Rechnung.",
+    mine: "Eine verwenden, die ich habe",
+    mineHint: "Sie bleibt, wo sie ist. Sie sehen, welche Einträge sie braucht.",
+    mineName: "Die Domain, die Sie haben",
+    mineMissing: "Geben Sie eine Domain wie example.com ein, oder wählen Sie oben etwas anderes.",
+    later: "Das später entscheiden",
+    laterHint: "Ihre Website bekommt vorerst eine Adresse von uns.",
+    chooseOne: "Wählen Sie einen Namen, oder etwas anderes davon.",
+    goesWith: "Sie wird registriert, sobald Ihre Zahlung da ist, und führt zu Ihrer neuen Website.",
+
+    own: "Ihre eigene Domain",
+    ownText:
+      "Sehen Sie nach, welche Namen frei sind. Sie bestellen einen zusammen mit Ihrem Hosting.",
+    toFind: "Einen Namen finden",
+    withWhich: (name) => `${name} ist frei. Mit welchem Hosting möchten Sie die Domain?`,
+    take: (goods) => `Mit ${goods} nehmen`,
+    prices: "Was Domains kosten",
+    pricesText: "Jedes Jahr kostet gleich viel, auch das erste. Die Steuer ist enthalten.",
+    ending: "Endung",
+    year: "Ein Jahr",
+    back: "Zurückholen",
+    backText:
+      "Eine abgelaufene Domain können Sie noch einige Wochen lang zurückholen. Das kostet einmal so viel, zusätzlich zum nächsten Jahr.",
+    noBack: "Hier nicht möglich",
+    registrar: (names) => `Wir registrieren Domains bei ${names}.`,
+    agreement: "Deren Vertrag mit Inhabern",
+    rights: "Ihre Rechte und Pflichten als Inhaber",
+
     leads: "Wohin sie führt",
     here: (project) => (project ? `Zum Projekt ${project}` : "Zu einem Projekt von mir hier"),
     hereHint: "Ihr DNS ist hier, und eine Ihrer Websites bekommt sie, mit Zertifikat.",
@@ -216,9 +314,12 @@ export const domainWords: Record<Language, DomainWords> = {
     serversHint: "Mindestens zwei, jeder in einer eigenen Zeile, zum Beispiel ns1.example.net",
     twoServers: "Geben Sie mindestens zwei Nameserver ein.",
 
-    holder: "Wem sie gehört",
+    holder: "Wem die Domain gehört",
     holderText:
       "Der Inhaber hat die Rechte an der Domain. Die Vergabestelle und der Registrar bekommen alle diese Angaben.",
+    holderYou:
+      "Sie gehört Ihnen, mit der Anschrift und der E-Mail-Adresse von oben. Die Vergabestelle und der Registrar bekommen diese Angaben, und was Sie hier eingeben.",
+    somebodyElse: "Sie ist für jemand anderen",
     forFirm: "Sie ist für eine Firma oder Organisation",
     fields: {
       firm: "Firma oder Organisation",
@@ -266,6 +367,8 @@ export const domainWords: Record<Language, DomainWords> = {
     closeIt: "Sie können diese Seite schließen. Sie bekommen eine E-Mail, sobald sie da ist.",
     ready: (name) => `${name} gehört Ihnen`,
     readyText: "Es kann einige Stunden dauern, bis alle auf der Welt sie finden.",
+    moves:
+      "WordPress zieht von selbst dorthin um, meistens in wenigen Minuten. Bis dahin ist es unter der Adresse von oben.",
     lost: (name) => `${name} konnte nicht registriert werden`,
     lostText:
       "Jemand anderes war schneller, oder die Vergabestelle gibt sie nicht heraus. Was Sie dafür bezahlt haben, bekommen Sie zurück. Wir haben Ihnen eine E-Mail geschrieben.",

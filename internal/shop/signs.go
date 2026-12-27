@@ -3,6 +3,7 @@
 package shop
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"net/netip"
@@ -116,7 +117,11 @@ func (s *Service) strange(ctx context.Context, q *db.Queries, o db.Order, paymen
 	if err != nil {
 		return nil, err
 	}
-	k := known{country: buyer.GetAddress().GetCountry(), email: buyer.GetEmail(), domain: o.Domain, seen: payment.Seen, refusals: int(o.Refusals)}
+	name, err := nameOf(ctx, q, o.ID)
+	if err != nil {
+		return nil, err
+	}
+	k := known{country: buyer.GetAddress().GetCountry(), email: buyer.GetEmail(), domain: cmp.Or(name, o.Domain), seen: payment.Seen, refusals: int(o.Refusals)}
 	if card := payment.Seen.Card; card != "" {
 		listed, err := s.unwelcome(ctx, q, "", nil, card)
 		if err != nil {

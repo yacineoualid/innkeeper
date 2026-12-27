@@ -307,6 +307,89 @@ func (x *FoundDomains) GetChanged() bool {
 	return false
 }
 
+// DomainPrice is what domains with an ending cost.
+type DomainPrice struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Such as "com".
+	Ending string `protobuf:"bytes,1,opt,name=ending,proto3" json:"ending,omitempty"`
+	// For a year, with the tax for a consumer in the host's country. Each other year costs the same,
+	// and so does moving one here.
+	Each *v1.Money `protobuf:"bytes,2,opt,name=each,proto3" json:"each,omitempty"`
+	// What it takes to get one back that ran out, besides the next year. Unset if nobody can.
+	Back *v1.Money `protobuf:"bytes,3,opt,name=back,proto3" json:"back,omitempty"`
+	// With whom they are registered, such as "Openprovider (Hosting Concepts B.V.)", and the
+	// agreement that each holder has with them.
+	Registrar     string `protobuf:"bytes,4,opt,name=registrar,proto3" json:"registrar,omitempty"`
+	AgreementUrl  string `protobuf:"bytes,5,opt,name=agreement_url,json=agreementUrl,proto3" json:"agreement_url,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DomainPrice) Reset() {
+	*x = DomainPrice{}
+	mi := &file_innkeeper_shop_v1_domains_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DomainPrice) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DomainPrice) ProtoMessage() {}
+
+func (x *DomainPrice) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_shop_v1_domains_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DomainPrice.ProtoReflect.Descriptor instead.
+func (*DomainPrice) Descriptor() ([]byte, []int) {
+	return file_innkeeper_shop_v1_domains_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *DomainPrice) GetEnding() string {
+	if x != nil {
+		return x.Ending
+	}
+	return ""
+}
+
+func (x *DomainPrice) GetEach() *v1.Money {
+	if x != nil {
+		return x.Each
+	}
+	return nil
+}
+
+func (x *DomainPrice) GetBack() *v1.Money {
+	if x != nil {
+		return x.Back
+	}
+	return nil
+}
+
+func (x *DomainPrice) GetRegistrar() string {
+	if x != nil {
+		return x.Registrar
+	}
+	return ""
+}
+
+func (x *DomainPrice) GetAgreementUrl() string {
+	if x != nil {
+		return x.AgreementUrl
+	}
+	return ""
+}
+
 // DomainWish is a domain that somebody orders.
 type DomainWish struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -325,7 +408,7 @@ type DomainWish struct {
 
 func (x *DomainWish) Reset() {
 	*x = DomainWish{}
-	mi := &file_innkeeper_shop_v1_domains_proto_msgTypes[2]
+	mi := &file_innkeeper_shop_v1_domains_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -337,7 +420,7 @@ func (x *DomainWish) String() string {
 func (*DomainWish) ProtoMessage() {}
 
 func (x *DomainWish) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_shop_v1_domains_proto_msgTypes[2]
+	mi := &file_innkeeper_shop_v1_domains_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -350,7 +433,7 @@ func (x *DomainWish) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DomainWish.ProtoReflect.Descriptor instead.
 func (*DomainWish) Descriptor() ([]byte, []int) {
-	return file_innkeeper_shop_v1_domains_proto_rawDescGZIP(), []int{2}
+	return file_innkeeper_shop_v1_domains_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *DomainWish) GetName() string {
@@ -405,7 +488,7 @@ type OrderedDomain struct {
 
 func (x *OrderedDomain) Reset() {
 	*x = OrderedDomain{}
-	mi := &file_innkeeper_shop_v1_domains_proto_msgTypes[3]
+	mi := &file_innkeeper_shop_v1_domains_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -417,7 +500,7 @@ func (x *OrderedDomain) String() string {
 func (*OrderedDomain) ProtoMessage() {}
 
 func (x *OrderedDomain) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_shop_v1_domains_proto_msgTypes[3]
+	mi := &file_innkeeper_shop_v1_domains_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -430,7 +513,7 @@ func (x *OrderedDomain) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OrderedDomain.ProtoReflect.Descriptor instead.
 func (*OrderedDomain) Descriptor() ([]byte, []int) {
-	return file_innkeeper_shop_v1_domains_proto_rawDescGZIP(), []int{3}
+	return file_innkeeper_shop_v1_domains_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *OrderedDomain) GetName() string {
@@ -484,7 +567,13 @@ const file_innkeeper_shop_v1_domains_proto_rawDesc = "" +
 	"\adomains\x18\x02 \x03(\v2\x1e.innkeeper.shop.v1.FoundDomainR\adomains\x12\x12\n" +
 	"\x04more\x18\x03 \x01(\bR\x04more\x12!\n" +
 	"\fother_ending\x18\x04 \x01(\tR\votherEnding\x12\x18\n" +
-	"\achanged\x18\x05 \x01(\bR\achanged\"\xbc\x01\n" +
+	"\achanged\x18\x05 \x01(\bR\achanged\"\xc6\x01\n" +
+	"\vDomainPrice\x12\x16\n" +
+	"\x06ending\x18\x01 \x01(\tR\x06ending\x12-\n" +
+	"\x04each\x18\x02 \x01(\v2\x19.innkeeper.sales.v1.MoneyR\x04each\x12-\n" +
+	"\x04back\x18\x03 \x01(\v2\x19.innkeeper.sales.v1.MoneyR\x04back\x12\x1c\n" +
+	"\tregistrar\x18\x04 \x01(\tR\tregistrar\x12#\n" +
+	"\ragreement_url\x18\x05 \x01(\tR\fagreementUrl\"\xbc\x01\n" +
 	"\n" +
 	"DomainWish\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x123\n" +
@@ -531,30 +620,33 @@ func file_innkeeper_shop_v1_domains_proto_rawDescGZIP() []byte {
 }
 
 var file_innkeeper_shop_v1_domains_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_innkeeper_shop_v1_domains_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
+var file_innkeeper_shop_v1_domains_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
 var file_innkeeper_shop_v1_domains_proto_goTypes = []any{
 	(DomainFree)(0),         // 0: innkeeper.shop.v1.DomainFree
 	(DomainStep)(0),         // 1: innkeeper.shop.v1.DomainStep
 	(*FoundDomain)(nil),     // 2: innkeeper.shop.v1.FoundDomain
 	(*FoundDomains)(nil),    // 3: innkeeper.shop.v1.FoundDomains
-	(*DomainWish)(nil),      // 4: innkeeper.shop.v1.DomainWish
-	(*OrderedDomain)(nil),   // 5: innkeeper.shop.v1.OrderedDomain
-	(*v1.Money)(nil),        // 6: innkeeper.sales.v1.Money
-	(v11.DomainQuestion)(0), // 7: innkeeper.domain.v1.DomainQuestion
-	(*v11.Holder)(nil),      // 8: innkeeper.domain.v1.Holder
+	(*DomainPrice)(nil),     // 4: innkeeper.shop.v1.DomainPrice
+	(*DomainWish)(nil),      // 5: innkeeper.shop.v1.DomainWish
+	(*OrderedDomain)(nil),   // 6: innkeeper.shop.v1.OrderedDomain
+	(*v1.Money)(nil),        // 7: innkeeper.sales.v1.Money
+	(v11.DomainQuestion)(0), // 8: innkeeper.domain.v1.DomainQuestion
+	(*v11.Holder)(nil),      // 9: innkeeper.domain.v1.Holder
 }
 var file_innkeeper_shop_v1_domains_proto_depIdxs = []int32{
 	0, // 0: innkeeper.shop.v1.FoundDomain.free:type_name -> innkeeper.shop.v1.DomainFree
-	6, // 1: innkeeper.shop.v1.FoundDomain.each:type_name -> innkeeper.sales.v1.Money
-	7, // 2: innkeeper.shop.v1.FoundDomain.asks:type_name -> innkeeper.domain.v1.DomainQuestion
+	7, // 1: innkeeper.shop.v1.FoundDomain.each:type_name -> innkeeper.sales.v1.Money
+	8, // 2: innkeeper.shop.v1.FoundDomain.asks:type_name -> innkeeper.domain.v1.DomainQuestion
 	2, // 3: innkeeper.shop.v1.FoundDomains.domains:type_name -> innkeeper.shop.v1.FoundDomain
-	8, // 4: innkeeper.shop.v1.DomainWish.holder:type_name -> innkeeper.domain.v1.Holder
-	1, // 5: innkeeper.shop.v1.OrderedDomain.step:type_name -> innkeeper.shop.v1.DomainStep
-	6, // [6:6] is the sub-list for method output_type
-	6, // [6:6] is the sub-list for method input_type
-	6, // [6:6] is the sub-list for extension type_name
-	6, // [6:6] is the sub-list for extension extendee
-	0, // [0:6] is the sub-list for field type_name
+	7, // 4: innkeeper.shop.v1.DomainPrice.each:type_name -> innkeeper.sales.v1.Money
+	7, // 5: innkeeper.shop.v1.DomainPrice.back:type_name -> innkeeper.sales.v1.Money
+	9, // 6: innkeeper.shop.v1.DomainWish.holder:type_name -> innkeeper.domain.v1.Holder
+	1, // 7: innkeeper.shop.v1.OrderedDomain.step:type_name -> innkeeper.shop.v1.DomainStep
+	8, // [8:8] is the sub-list for method output_type
+	8, // [8:8] is the sub-list for method input_type
+	8, // [8:8] is the sub-list for extension type_name
+	8, // [8:8] is the sub-list for extension extendee
+	0, // [0:8] is the sub-list for field type_name
 }
 
 func init() { file_innkeeper_shop_v1_domains_proto_init() }
@@ -568,7 +660,7 @@ func file_innkeeper_shop_v1_domains_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_innkeeper_shop_v1_domains_proto_rawDesc), len(file_innkeeper_shop_v1_domains_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   4,
+			NumMessages:   5,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

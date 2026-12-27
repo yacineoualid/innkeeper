@@ -33,6 +33,7 @@ var (
 
 	domainStates = map[string]domainv1.SoldDomainState{
 		stateOrdered: domainv1.SoldDomainState_SOLD_DOMAIN_STATE_ORDERED, stateAsked: domainv1.SoldDomainState_SOLD_DOMAIN_STATE_ASKED, stateActive: domainv1.SoldDomainState_SOLD_DOMAIN_STATE_ACTIVE,
+		stateBack: domainv1.SoldDomainState_SOLD_DOMAIN_STATE_ORDERED,
 		stateLost: domainv1.SoldDomainState_SOLD_DOMAIN_STATE_LOST, stateEnded: domainv1.SoldDomainState_SOLD_DOMAIN_STATE_ENDED,
 	}
 	domainKeys = map[string]domainv1.DomainKey{
@@ -132,7 +133,7 @@ func (s *Service) GiveUpSoldDomain(ctx context.Context, req *domainv1.GiveUpSold
 	if err != nil {
 		return nil, s.fail(ctx, "find a domain", err)
 	}
-	if d.State != stateOrdered && d.State != stateAsked {
+	if d.State != stateOrdered && d.State != stateAsked && d.State != stateBack {
 		return nil, errIsThere
 	}
 	if d.AskedAt != nil {
@@ -204,9 +205,11 @@ func (s *Service) Ordered(ctx context.Context, q *db.Queries, order uuid.UUID) (
 		out.Step = StepReady
 	case d.State == stateActive:
 		out.Step = StepSite
+	case d.ProjectID == nil && len(d.NameServers) == 0: // its site is not there yet
+		out.Step = StepDNS
 	case d.ProjectID != nil && d.ZoneID == nil, d.State == stateOrdered && d.ProjectID != nil && d.AskedAt == nil:
 		out.Step = StepDNS
 	}
-	out.Late = out.Step < StepReady && s.now().Sub(d.CreatedAt) >= lateAfter
+	out.Late = out.Step < StepReady && d.NextAt != nil && s.now().Sub(d.BeganAt) >= lateAfter
 	return out, nil
 }

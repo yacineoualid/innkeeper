@@ -45,6 +45,21 @@ message FoundDomains {
   bool changed = 5;
 }
 
+// DomainPrice is what domains with an ending cost.
+message DomainPrice {
+  // Such as "com".
+  string ending = 1;
+  // For a year, with the tax for a consumer in the host's country. Each other year costs the same,
+  // and so does moving one here.
+  innkeeper.sales.v1.Money each = 2;
+  // What it takes to get one back that ran out, besides the next year. Unset if nobody can.
+  innkeeper.sales.v1.Money back = 3;
+  // With whom they are registered, such as "Openprovider (Hosting Concepts B.V.)", and the
+  // agreement that each holder has with them.
+  string registrar = 4;
+  string agreement_url = 5;
+}
+
 // DomainWish is a domain that somebody orders.
 message DomainWish {
   // As it was found.

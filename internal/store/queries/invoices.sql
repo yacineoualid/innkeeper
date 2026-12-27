@@ -70,12 +70,14 @@ SELECT * FROM invoices WHERE id = @id;
 SELECT * FROM invoices WHERE id = @id AND customer_id = @customer_id::uuid FOR UPDATE;
 
 -- name: ListInvoices :many
--- With what is still owed for each. An empty filter is all.
+-- With what is still owed for each. An empty filter is all. paying_since is for those whose money
+-- is on its way, and for orders whose payment is there and is being booked.
 SELECT sqlc.embed(i), coalesce(o.name, i.parties->'buyer'->>'name', '')::text AS customer_name, coalesce(c.number, '')::text AS corrects_number,
     coalesce((SELECT sum(e.amount) FROM ledger_entries e WHERE e.invoice_id = i.id), 0)::bigint AS owed,
-    EXISTS (SELECT 1 FROM invoices n WHERE n.corrects_id = i.id)::boolean AS credited, p.moving_since
+    EXISTS (SELECT 1 FROM invoices n WHERE n.corrects_id = i.id)::boolean AS credited, p.moving_since, p.created_at AS paying_since
 FROM invoices i LEFT JOIN organizations o ON o.id = i.customer_id LEFT JOIN invoices c ON c.id = i.corrects_id
-LEFT JOIN payment_attempts p ON p.invoice_id = i.id AND p.state = 'moving' AND p.real
+LEFT JOIN payment_attempts p ON p.invoice_id = i.id AND p.real
+    AND (p.state = 'moving' OR p.state = 'open' AND EXISTS (SELECT 1 FROM orders r WHERE r.attempt_id = p.id))
 WHERE (sqlc.narg('customer_id')::uuid IS NULL OR i.customer_id = sqlc.narg('customer_id'))
     AND (sqlc.narg('id')::uuid IS NULL OR i.id = sqlc.narg('id'))
     AND (sqlc.narg('corrects_id')::uuid IS NULL OR i.corrects_id = sqlc.narg('corrects_id'))

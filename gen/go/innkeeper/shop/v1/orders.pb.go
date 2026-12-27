@@ -1266,8 +1266,10 @@ type Order struct {
 	// By what one can refuse them for good.
 	KnownBy []UnwelcomeKind `protobuf:"varint,26,rep,packed,name=known_by,json=knownBy,proto3,enum=innkeeper.shop.v1.UnwelcomeKind" json:"known_by,omitempty"`
 	// For one that was refused: what became of the money, and what went wrong.
-	MoneyBack     OrderMoney `protobuf:"varint,27,opt,name=money_back,json=moneyBack,proto3,enum=innkeeper.shop.v1.OrderMoney" json:"money_back,omitempty"`
-	MoneyProblem  string     `protobuf:"bytes,28,opt,name=money_problem,json=moneyProblem,proto3" json:"money_problem,omitempty"`
+	MoneyBack    OrderMoney `protobuf:"varint,27,opt,name=money_back,json=moneyBack,proto3,enum=innkeeper.shop.v1.OrderMoney" json:"money_back,omitempty"`
+	MoneyProblem string     `protobuf:"bytes,28,opt,name=money_problem,json=moneyProblem,proto3" json:"money_problem,omitempty"`
+	// The domain that it registers. Empty for none.
+	Registers     string `protobuf:"bytes,29,opt,name=registers,proto3" json:"registers,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1498,6 +1500,13 @@ func (x *Order) GetMoneyProblem() string {
 	return ""
 }
 
+func (x *Order) GetRegisters() string {
+	if x != nil {
+		return x.Registers
+	}
+	return ""
+}
+
 type Need struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Kind  NeedKind               `protobuf:"varint,1,opt,name=kind,proto3,enum=innkeeper.shop.v1.NeedKind" json:"kind,omitempty"`
@@ -1624,7 +1633,7 @@ const file_innkeeper_shop_v1_orders_proto_rawDesc = "" +
 	"\bsettings\x18\x01 \x01(\v2\x1f.innkeeper.shop.v1.ShopSettingsR\bsettings\"\x13\n" +
 	"\x11ListOrdersRequest\"F\n" +
 	"\x12ListOrdersResponse\x120\n" +
-	"\x06orders\x18\x01 \x03(\v2\x18.innkeeper.shop.v1.OrderR\x06orders\"\xff\a\n" +
+	"\x06orders\x18\x01 \x03(\v2\x18.innkeeper.shop.v1.OrderR\x06orders\"\x9d\b\n" +
 	"\x05Order\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
 	"\x06number\x18\x02 \x01(\tR\x06number\x123\n" +
@@ -1660,7 +1669,8 @@ const file_innkeeper_shop_v1_orders_proto_rawDesc = "" +
 	"\bknown_by\x18\x1a \x03(\x0e2 .innkeeper.shop.v1.UnwelcomeKindR\aknownBy\x12<\n" +
 	"\n" +
 	"money_back\x18\x1b \x01(\x0e2\x1d.innkeeper.shop.v1.OrderMoneyR\tmoneyBack\x12#\n" +
-	"\rmoney_problem\x18\x1c \x01(\tR\fmoneyProblem\"{\n" +
+	"\rmoney_problem\x18\x1c \x01(\tR\fmoneyProblem\x12\x1c\n" +
+	"\tregisters\x18\x1d \x01(\tR\tregisters\"{\n" +
 	"\x04Need\x12/\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\x1b.innkeeper.shop.v1.NeedKindR\x04kind\x12\x10\n" +
 	"\x03met\x18\x02 \x01(\bR\x03met\x12\x16\n" +
