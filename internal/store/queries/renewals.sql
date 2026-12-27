@@ -35,7 +35,7 @@ GROUP BY s.customer_id ORDER BY min(s.billed_to), s.customer_id;
 
 -- name: LivingSubscriptions :many
 -- What a customer has, or all of them: hosting, then the extras for projects, then the rest.
-SELECT sqlc.embed(s), p.name AS product_name, p.kind, p.by_hand, sqlc.embed(c), o.name AS customer_name,
+SELECT sqlc.embed(s), (CASE WHEN d.name IS NULL THEN p.name ELSE 'Domain ' || d.name END)::text AS product_name, p.kind, p.by_hand, sqlc.embed(c), o.name AS customer_name,
     coalesce(a.name, '')::text AS project_name, a.id AS project_id, a.subscription_id AS hosting_id,
     -- Another price that they agreed to, or were told of, for periods from a day on.
     r.starts_on AS rise_on, n.amount AS rise_amount, n.tax_included AS rise_tax_included,
@@ -52,6 +52,8 @@ LEFT JOIN price_offers f ON f.subscription_id = s.id AND f.state IN ('agreed', '
 LEFT JOIN price_changes r ON r.id = f.change_id
 LEFT JOIN product_prices n ON n.id = r.to_price_id
 LEFT JOIN vouchers v ON v.id = s.voucher_id
+-- A domain is known by its name, and not by its ending.
+LEFT JOIN domains d ON d.subscription_id = s.id
 WHERE s.ended_at IS NULL AND (sqlc.narg('customer_id')::uuid IS NULL OR s.customer_id = sqlc.narg('customer_id'))
 ORDER BY o.name, s.customer_id, p.kind <> 'hosting', p.kind = 'other', s.started_at, s.id;
 

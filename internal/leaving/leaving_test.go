@@ -233,13 +233,24 @@ func TestMyData(t *testing.T) {
 	h := newHarness(t)
 	anna, as := h.person("Anna")
 	bert, asBert := h.person("Bert")
-	h.customer("Tulips", anna)
-	h.customer("Bikes", bert)
+	tulips, bikes := h.customer("Tulips", anna), h.customer("Bikes", bert)
 	report := func(email string) {
 		h.exec(`INSERT INTO reports (number, received_at, kind, addresses, not_here, why, name, email, language) VALUES ($1, now(), 'other', '{}', '{}', $2, '', $1, 'en')`, email, "a report of "+email)
 	}
 	report("anna@example.org")
 	report("bert@example.org")
+	// Each has a domain, and Anna is the holder of one that a friend has.
+	h.one(`INSERT INTO sellers (legal_name, trade_name, address_lines, city, country, email, currency, created_at, updated_at) VALUES ('Ada', 'Ada', '{x}', 'Berlin', 'DE', 'hello@ada.example', 'EUR', now(), now()) RETURNING id`)
+	product := h.one(`INSERT INTO products (kind, name, shelf, created_at, updated_at) VALUES ('domain', '.example', 'on_sale', now(), now()) RETURNING id`)
+	price := h.one(`INSERT INTO product_prices (product_id, currency, period, amount, setup, tax_included, created_at) VALUES ($1, 'EUR', 'year', 900, 0, true, now()) RETURNING id`, product)
+	registrar := h.one(`INSERT INTO registrars (seller_id, kind, account_id, trial, username, secret_sealed, currency, balance, checked_at, connected_at) SELECT id, 'openprovider', '1', false, 'x', 'x', 'EUR', 0, now(), now() FROM sellers RETURNING id`)
+	has := func(customer uuid.UUID, name, holder string) {
+		sub := h.one(`INSERT INTO subscriptions (customer_id, product_id, price_id, started_at) VALUES ($1, $2, $3, now()) RETURNING id`, customer, product, price)
+		h.exec(`INSERT INTO domains (name, customer_id, subscription_id, registrar_id, holder, name_servers, created_at) VALUES ($1, $2, $3, $4, jsonb_build_object('email', $5::text, 'phone', '+49 30 1234567'), '{ns1.x.example,ns2.x.example}', now())`, name, customer, sub, registrar, holder)
+	}
+	has(tulips, "tulips.example", "Anna@example.org")
+	has(bikes, "bikes.example", "bert@example.org")
+	has(bikes, "roses.example", "anna@example.org")
 	read := func(ctx context.Context) (string, map[string][]map[string]any) {
 		t.Helper()
 		res, err := h.s.ReadMyData(ctx, nil)
@@ -255,7 +266,8 @@ func TestMyData(t *testing.T) {
 		return res.GetFile(), got.Kept
 	}
 	file, kept := read(as)
-	if kept["account"][0]["email"] != "anna@example.org" || kept["sessions"][0]["ip_address"] != "192.0.2.7" || kept["roles"][0]["in"] != "Tulips" || kept["customers"][0]["name"] != "Tulips" || len(kept["reports"]) != 1 {
+	if kept["account"][0]["email"] != "anna@example.org" || kept["sessions"][0]["ip_address"] != "192.0.2.7" || kept["roles"][0]["in"] != "Tulips" || kept["customers"][0]["name"] != "Tulips" || len(kept["reports"]) != 1 ||
+		len(kept["domains"]) != 2 || kept["domains"][0]["name"] != "roses.example" || kept["domains"][1]["name"] != "tulips.example" {
 		t.Errorf("Anna gets\n%s", file)
 	}
 	if strings.Contains(strings.ToLower(file), "bert") || strings.Contains(file, "Bikes") || strings.Contains(file, "token") {

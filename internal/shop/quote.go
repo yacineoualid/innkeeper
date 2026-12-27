@@ -16,6 +16,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/auth"
 	"github.com/yacineoualid/innkeeper/internal/billing"
 	"github.com/yacineoualid/innkeeper/internal/billing/paper"
+	"github.com/yacineoualid/innkeeper/internal/domains"
 	"github.com/yacineoualid/innkeeper/internal/sales"
 	"github.com/yacineoualid/innkeeper/internal/sales/form"
 	"github.com/yacineoualid/innkeeper/internal/sales/period"
@@ -42,6 +43,8 @@ type quote struct {
 	service *db.PaymentService
 	// own is set for somebody who is a customer already.
 	own *own
+	// domain is what is ordered, if that is a domain.
+	domain *domains.Wanted
 }
 
 // Quote implements the ShopService.
@@ -51,7 +54,7 @@ func (s *Service) Quote(ctx context.Context, req *shopv1.QuoteRequest) (*shopv1.
 	if err != nil {
 		return nil, s.shut(ctx, req.GetLanguage(), err)
 	}
-	out, err := s.quote(ctx, q, at, req, s.cfg.Sales.LooseBuyer(ctx, req.GetBuyer(), at.seller), nil)
+	out, err := s.quote(ctx, q, at, req, s.cfg.Sales.LooseBuyer(ctx, req.GetBuyer(), at.seller), nil, nil)
 	if err != nil {
 		return nil, s.fail(ctx, "work out what an order costs", err)
 	}
@@ -59,8 +62,8 @@ func (s *Service) Quote(ctx context.Context, req *shopv1.QuoteRequest) (*shopv1.
 }
 
 // quote works out what something costs for somebody, and all that has to stand next to the
-// button. c is set for a customer who orders something more.
-func (s *Service) quote(ctx context.Context, q *db.Queries, at place, req *shopv1.QuoteRequest, buyer db.Buyer, c *own) (quote, error) {
+// button. c is set for a customer who orders something more, and wish for one who orders a domain.
+func (s *Service) quote(ctx context.Context, q *db.Queries, at place, req *shopv1.QuoteRequest, buyer db.Buyer, c *own, wish *shopv1.DomainWish) (quote, error) {
 	out := quote{at: at, own: c}
 	language, err := reads(ctx, q, req.GetLanguage())
 	if err != nil {
@@ -71,11 +74,17 @@ func (s *Service) quote(ctx context.Context, q *db.Queries, at place, req *shopv
 		return out, notSold.in(language)
 	}
 	row, err := q.GetPriceOfProduct(ctx, id)
-	if store.IsNotFound(err) || err == nil && (row.ProductPrice.EndedAt != nil || row.Product.Shelf != "on_sale" || goods[row.Product.Kind] == salesv1.ProductKind_PRODUCT_KIND_UNSPECIFIED) {
+	known := goods[row.Product.Kind] != salesv1.ProductKind_PRODUCT_KIND_UNSPECIFIED || row.Product.Kind == kindDomain && c != nil
+	if store.IsNotFound(err) || err == nil && (row.ProductPrice.EndedAt != nil || row.Product.Shelf != "on_sale" || !known) {
 		return out, notSold.in(language)
 	}
 	if err != nil {
 		return out, err
+	}
+	if row.Product.Kind == kindDomain {
+		if out.domain, err = s.wants(ctx, q, at, language, wish, row); err != nil {
+			return out, err
+		}
 	}
 	in, err := sales.WordsIn(ctx, q, language)
 	if err != nil {
@@ -83,10 +92,13 @@ func (s *Service) quote(ctx context.Context, q *db.Queries, at place, req *shopv
 	}
 	buyer.Language = language
 	out.product = row.Product
-	known := row.Product
-	known.Name, known.Description = in.Name(known.ID, known.Name), in.Description(known.ID, known.Description)
-	out.prospect = billing.Prospect{Buyer: buyer, Product: known, Price: row.ProductPrice, Language: language}
-	out.out = &shopv1.QuoteResponse{ProductName: known.Name, Button: wordsIn(language).button, NumberState: sales.BuyerMessage(buyer).GetNumberState()}
+	shown := row.Product
+	shown.Name, shown.Description = in.Name(shown.ID, shown.Name), in.Description(shown.ID, shown.Description)
+	if out.domain != nil {
+		shown.Name, shown.Description = sales.DomainName(out.domain.Name), ""
+	}
+	out.prospect = billing.Prospect{Buyer: buyer, Product: shown, Price: row.ProductPrice, Language: language}
+	out.out = &shopv1.QuoteResponse{ProductName: shown.Name, Button: wordsIn(language).button, NumberState: sales.BuyerMessage(buyer).GetNumberState()}
 	if strings.TrimSpace(req.GetVoucher()) != "" {
 		v, problem, err := s.voucher(ctx, q, language, req.GetVoucher(), row.ProductPrice, req.GetBuyer().GetEmail(), c != nil, false)
 		if err != nil {
@@ -155,7 +167,9 @@ func (s *Service) sums(q *quote) {
 	if o.Fee.Units() > 0 {
 		d.fee = money(o.Fee.Units())
 	}
-	d.byMonth = perMonth(d.each, months)
+	if q.domain == nil { // nobody rents a name by the month
+		d.byMonth = perMonth(d.each, months)
+	}
 	d.tax, d.untaxed = paper.TaxText(p.Language, o.TaxMessage(), o.Note)
 	for _, l := range o.First.Lines {
 		if l.From != nil && l.To != nil {
@@ -168,6 +182,9 @@ func (s *Service) sums(q *quote) {
 		d.to = period.Period(p.Price.Period).Next(d.from, d.from.Day()).AddDate(0, 0, -1)
 	}
 	out.Facts = d.facts()
+	if q.domain != nil {
+		out.Facts = append(out.Facts, domainFacts(p.Language, q.domain)...)
+	}
 }
 
 // consents fills in what has to be ticked, and the texts that it is about.
@@ -201,6 +218,9 @@ func (s *Service) consents(ctx context.Context, db *db.Queries, q *quote) error 
 	}
 	if len(names) > 0 {
 		add(shopv1.ConsentKind_CONSENT_KIND_TERMS, fmt.Sprintf(w.terms, strings.Join(names, ", ")))
+	}
+	if q.domain != nil {
+		add(shopv1.ConsentKind_CONSENT_KIND_DOMAIN, agreementText(p.Language, q.domain))
 	}
 	if p.Buyer.Firm {
 		return nil

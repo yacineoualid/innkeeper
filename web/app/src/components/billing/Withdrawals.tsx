@@ -81,7 +81,10 @@ function Item({ withdrawal: w, canManage, onChange }: Props & { withdrawal: With
         )}
         {w.toSend && (
           <p>
-            It is over. Send <strong>{moneyText(w.toSend)}</strong> back with a transfer by{" "}
+            {w.notToBeHad
+              ? "This could not be had, so Innkeeper took the contract back."
+              : "It is over."}{" "}
+            Send <strong>{moneyText(w.toSend)}</strong> back with a transfer by{" "}
             <strong>{w.moneyBy && formatDate(w.moneyBy)}</strong>, and write that down on the
             customer’s page.
           </p>

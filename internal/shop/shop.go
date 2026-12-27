@@ -18,6 +18,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/auth"
 	"github.com/yacineoualid/innkeeper/internal/billing"
 	"github.com/yacineoualid/innkeeper/internal/customers"
+	"github.com/yacineoualid/innkeeper/internal/domains"
 	"github.com/yacineoualid/innkeeper/internal/hosting"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
 	"github.com/yacineoualid/innkeeper/internal/mailer"
@@ -45,6 +46,8 @@ type Config struct {
 	HasPlace func(ctx context.Context, q *db.Queries) (bool, error)
 	// Hosting makes the projects and sites; nil to make none.
 	Hosting Hosting
+	// Domains registers domains; nil to sell none.
+	Domains *domains.Service
 }
 
 // Hosting makes what was ordered; *hosting.Service does.
@@ -71,6 +74,9 @@ type Service struct {
 	// prices bounds how many prices with a tax of the USA are asked for from one address, and
 	// allPrices how many in all: each costs the host something (ADR-0052, decision 8).
 	prices, allPrices *auth.Limiter
+	// finds bounds how many names are looked for from one address, and allFinds how many in all:
+	// each is a question to a registrar, who counts them, too.
+	finds, allFinds *auth.Limiter
 	// paid wakes who makes the sites.
 	paid chan struct{}
 	// prepared is when the servers were last asked to get ready for new sites.
@@ -92,6 +98,7 @@ func New(st *store.Store, cfg Config, log *slog.Logger) *Service {
 		store: st, cfg: cfg, log: log,
 		orders: auth.NewLimiter(10, 3*time.Minute, cfg.Now), codes: auth.NewLimiter(10, 6*time.Minute, cfg.Now),
 		prices: auth.NewLimiter(30, time.Minute, cfg.Now), allPrices: auth.NewLimiter(500, 3*time.Minute, cfg.Now),
+		finds: auth.NewLimiter(30, 5*time.Second, cfg.Now), allFinds: auth.NewLimiter(200, 500*time.Millisecond, cfg.Now),
 		paid: make(chan struct{}, 1),
 	}
 }

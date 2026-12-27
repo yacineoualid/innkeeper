@@ -45,6 +45,8 @@ const (
 	proofRecord = "record"
 	proofLed    = "led"
 	proofStaff  = "staff"
+	// proofRegistered is for a domain that was registered here for them (ADR-0053).
+	proofRegistered = "registered"
 
 	// proofLabel is the name of the record below the domain.
 	proofLabel = "_innkeeper."
@@ -419,9 +421,15 @@ func errOthersEntered(domain string, c db.DomainClaim) error {
 	return err
 }
 
+// Why somebody loses a domain that they entered, as they read it.
+const (
+	takenByRecord   = "Somebody else has shown with a record in its DNS that it is theirs, and has it now."
+	takenByRegistry = "Nobody had registered it, as the registry says, and somebody else has done so now."
+)
+
 // takeDomain takes a domain, with its www., from the site of somebody who never showed that it is
-// theirs, and writes to them.
-func (s *Service) takeDomain(ctx context.Context, tx pgx.Tx, q *db.Queries, domain string, now time.Time) error {
+// theirs, and writes to them why.
+func (s *Service) takeDomain(ctx context.Context, tx pgx.Tx, q *db.Queries, domain, why string, now time.Time) error {
 	st, err := q.SiteOfDomain(ctx, domain)
 	if store.IsNotFound(err) {
 		return nil
@@ -462,7 +470,7 @@ func (s *Service) takeDomain(ctx context.Context, tx pgx.Tx, q *db.Queries, doma
 	}
 	if st.CustomerID != nil && s.cfg.Tell != nil {
 		if _, err := s.cfg.Tell(ctx, tx, q, *st.CustomerID, domain+" is not in your project "+st.Project+" any more",
-			fmt.Sprintf("Your site %s in the project %s had the domain %s. Somebody else has shown with a record in its DNS that it is theirs, and has it now.\n\nIf the domain is yours, look at who can change its DNS, and tell your host.\n", st.Name, st.Project, domain)); err != nil {
+			fmt.Sprintf("Your site %s in the project %s had the domain %s. %s\n\nIf the domain is yours, look at who can change its DNS, and tell your host.\n", st.Name, st.Project, domain, why)); err != nil {
 			return err
 		}
 	}

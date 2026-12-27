@@ -4,7 +4,7 @@
 -- name: ListSubscriptions :many
 -- Those that a customer has, the newest first, and then those that ended. A zero ID of a
 -- subscription is all.
-SELECT sqlc.embed(s), sqlc.embed(p), sqlc.embed(c), coalesce(l.name, '')::text AS plan_name, u.name AS agreed_by_name,
+SELECT sqlc.embed(s), sqlc.embed(p), sqlc.embed(c), coalesce(l.name, '')::text AS plan_name, u.name AS agreed_by_name, coalesce(d.name, '')::text AS domain_name,
     coalesce((SELECT n.name FROM product_prices x JOIN products n ON n.id = x.product_id WHERE x.id = s.becomes_price_id), '')::text AS becomes,
     -- Another price that somebody asks for, or told them of.
     f.state AS offer_state, r.starts_on AS offer_on, n.amount AS offer_amount, n.tax_included AS offer_tax_included,
@@ -20,6 +20,7 @@ LEFT JOIN price_offers f ON f.subscription_id = s.id AND f.state IN ('asked', 'a
 LEFT JOIN price_changes r ON r.id = f.change_id
 LEFT JOIN product_prices n ON n.id = r.to_price_id
 LEFT JOIN vouchers v ON v.id = s.voucher_id
+LEFT JOIN domains d ON d.subscription_id = s.id
 WHERE s.customer_id = @customer_id
     AND (@id::uuid = '00000000-0000-0000-0000-000000000000' OR s.id = @id)
 ORDER BY s.ended_at IS NOT NULL, s.ended_at DESC, s.started_at DESC, s.id;

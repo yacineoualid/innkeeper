@@ -1366,6 +1366,35 @@ func (q *Queries) ZoneLookedAt(ctx context.Context, arg ZoneLookedAtParams) (int
 	return result.RowsAffected(), nil
 }
 
+const zoneNamed = `-- name: ZoneNamed :one
+SELECT id, account_id, name, version, serial, generation, created_by, created_at, updated_at, removed_at, deleted_at, leads, found_servers, found_signers, looked_at, signing, signers_seen_at FROM zones WHERE name = $1 AND removed_at IS NULL
+`
+
+func (q *Queries) ZoneNamed(ctx context.Context, name string) (Zone, error) {
+	row := q.db.QueryRow(ctx, zoneNamed, name)
+	var i Zone
+	err := row.Scan(
+		&i.ID,
+		&i.AccountID,
+		&i.Name,
+		&i.Version,
+		&i.Serial,
+		&i.Generation,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.RemovedAt,
+		&i.DeletedAt,
+		&i.Leads,
+		&i.FoundServers,
+		&i.FoundSigners,
+		&i.LookedAt,
+		&i.Signing,
+		&i.SignersSeenAt,
+	)
+	return i, err
+}
+
 const zoneOtherwise = `-- name: ZoneOtherwise :one
 UPDATE zones SET serial = GREATEST(serial + 1, $1), generation = generation + 1, updated_at = $2
 WHERE id = $3 AND removed_at IS NULL

@@ -145,8 +145,15 @@ func (s *Service) confirmation(ctx context.Context, q *db.Queries, o db.Order, w
 	}
 	if o.ServiceID == nil && !o.Again {
 		all = append(all, fmt.Sprintf(w.transfer, paper.Day(o.Language, o.AcceptedAt.Add(transferIn))))
-	} else {
+	} else if o.Begins != "" {
 		all = append(all, w.site)
+	}
+	d, err := s.registers(ctx, q, o)
+	if err != nil {
+		return "", err
+	}
+	if d != nil {
+		all = append(all, wordsIn(o.Language).domain.being)
 	}
 	all = append(all, fmt.Sprintf(w.look, s.pageOf(o)))
 	if o.Again {

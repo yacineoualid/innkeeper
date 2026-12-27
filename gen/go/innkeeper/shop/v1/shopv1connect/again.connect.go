@@ -28,6 +28,8 @@ const (
 const (
 	// AgainServiceListGoodsProcedure is the procedure name of the AgainService's ListGoods RPC.
 	AgainServiceListGoodsProcedure = "/innkeeper.shop.v1.AgainService/ListGoods"
+	// AgainServiceFindDomainsProcedure is the procedure name of the AgainService's FindDomains RPC.
+	AgainServiceFindDomainsProcedure = "/innkeeper.shop.v1.AgainService/FindDomains"
 	// AgainServiceQuoteAgainProcedure is the procedure name of the AgainService's QuoteAgain RPC.
 	AgainServiceQuoteAgainProcedure = "/innkeeper.shop.v1.AgainService/QuoteAgain"
 	// AgainServiceOrderAgainProcedure is the procedure name of the AgainService's OrderAgain RPC.
@@ -40,6 +42,14 @@ var (
 			StreamType:       connect.StreamTypeUnary,
 			Schema:           v1.File_innkeeper_shop_v1_again_proto.Services().ByName("AgainService").Methods().ByName("ListGoods"),
 			Procedure:        AgainServiceListGoodsProcedure,
+			IdempotencyLevel: connect.IdempotencyNoSideEffects,
+		}
+	})
+	againServiceFindDomainsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType:       connect.StreamTypeUnary,
+			Schema:           v1.File_innkeeper_shop_v1_again_proto.Services().ByName("AgainService").Methods().ByName("FindDomains"),
+			Procedure:        AgainServiceFindDomainsProcedure,
 			IdempotencyLevel: connect.IdempotencyNoSideEffects,
 		}
 	})
@@ -63,6 +73,9 @@ var (
 type AgainServiceClient interface {
 	// ListGoods returns what is on sale, with the taxes that this customer pays.
 	ListGoods(context.Context, *v1.ListGoodsRequest) (*v1.ListGoodsResponse, error)
+	// FindDomains says whether a name is free, with the endings that are on sale. Nobody writes
+	// down what was looked for. ResourceExhausted if somebody looks for very many.
+	FindDomains(context.Context, *v1.FindDomainsRequest) (*v1.FindDomainsResponse, error)
 	// QuoteAgain says what it would cost, and what has to stand next to the button.
 	QuoteAgain(context.Context, *v1.QuoteAgainRequest) (*v1.QuoteAgainResponse, error)
 	// OrderAgain orders it. FailedPrecondition if the page shows something else than what holds now,
@@ -80,6 +93,9 @@ func NewAgainServiceClient(client *connect.Client) AgainServiceClient {
 type AgainServiceHandler interface {
 	// ListGoods returns what is on sale, with the taxes that this customer pays.
 	ListGoods(context.Context, *v1.ListGoodsRequest) (*v1.ListGoodsResponse, error)
+	// FindDomains says whether a name is free, with the endings that are on sale. Nobody writes
+	// down what was looked for. ResourceExhausted if somebody looks for very many.
+	FindDomains(context.Context, *v1.FindDomainsRequest) (*v1.FindDomainsResponse, error)
 	// QuoteAgain says what it would cost, and what has to stand next to the button.
 	QuoteAgain(context.Context, *v1.QuoteAgainRequest) (*v1.QuoteAgainResponse, error)
 	// OrderAgain orders it. FailedPrecondition if the page shows something else than what holds now,
@@ -93,6 +109,7 @@ func RegisterAgainServiceHandler(server *connect.Server, svc AgainServiceHandler
 	adapter := againServiceHandler{svc: svc}
 	server.Register(
 		connect.Method{Spec: againServiceListGoodsSpec(), Handler: adapter.listGoods},
+		connect.Method{Spec: againServiceFindDomainsSpec(), Handler: adapter.findDomains},
 		connect.Method{Spec: againServiceQuoteAgainSpec(), Handler: adapter.quoteAgain},
 		connect.Method{Spec: againServiceOrderAgainSpec(), Handler: adapter.orderAgain},
 	)
@@ -103,6 +120,10 @@ type UnimplementedAgainServiceHandler struct{}
 
 func (UnimplementedAgainServiceHandler) ListGoods(context.Context, *v1.ListGoodsRequest) (*v1.ListGoodsResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.shop.v1.AgainService.ListGoods is not implemented")
+}
+
+func (UnimplementedAgainServiceHandler) FindDomains(context.Context, *v1.FindDomainsRequest) (*v1.FindDomainsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.shop.v1.AgainService.FindDomains is not implemented")
 }
 
 func (UnimplementedAgainServiceHandler) QuoteAgain(context.Context, *v1.QuoteAgainRequest) (*v1.QuoteAgainResponse, error) {
@@ -120,6 +141,14 @@ type againServiceClient struct {
 func (c *againServiceClient) ListGoods(ctx context.Context, req *v1.ListGoodsRequest) (*v1.ListGoodsResponse, error) {
 	var res v1.ListGoodsResponse
 	if err := c.client.CallUnary(ctx, againServiceListGoodsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *againServiceClient) FindDomains(ctx context.Context, req *v1.FindDomainsRequest) (*v1.FindDomainsResponse, error) {
+	var res v1.FindDomainsResponse
+	if err := c.client.CallUnary(ctx, againServiceFindDomainsSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -149,6 +178,18 @@ func (h againServiceHandler) listGoods(ctx context.Context, _ connect.Spec, stre
 		return err
 	}
 	res, err := h.svc.ListGoods(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h againServiceHandler) findDomains(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.FindDomainsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.FindDomains(ctx, &req)
 	if err != nil {
 		return err
 	}

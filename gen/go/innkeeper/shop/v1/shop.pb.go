@@ -91,6 +91,8 @@ const (
 	ConsentKind_CONSENT_KIND_BEGIN ConsentKind = 2
 	// That it renews by itself, in the USA.
 	ConsentKind_CONSENT_KIND_RENEWAL ConsentKind = 3
+	// The agreement of the holder of a domain with the registrar, and the terms of the registry.
+	ConsentKind_CONSENT_KIND_DOMAIN ConsentKind = 4
 )
 
 // Enum value maps for ConsentKind.
@@ -100,12 +102,14 @@ var (
 		1: "CONSENT_KIND_TERMS",
 		2: "CONSENT_KIND_BEGIN",
 		3: "CONSENT_KIND_RENEWAL",
+		4: "CONSENT_KIND_DOMAIN",
 	}
 	ConsentKind_value = map[string]int32{
 		"CONSENT_KIND_UNSPECIFIED": 0,
 		"CONSENT_KIND_TERMS":       1,
 		"CONSENT_KIND_BEGIN":       2,
 		"CONSENT_KIND_RENEWAL":     3,
+		"CONSENT_KIND_DOMAIN":      4,
 	}
 )
 
@@ -1548,7 +1552,9 @@ type PlacedOrder struct {
 	// They were a customer already, and pay the bill like any other.
 	Again bool `protobuf:"varint,17,opt,name=again,proto3" json:"again,omitempty"`
 	// Where to write to the host about it.
-	HostEmail     string `protobuf:"bytes,18,opt,name=host_email,json=hostEmail,proto3" json:"host_email,omitempty"`
+	HostEmail string `protobuf:"bytes,18,opt,name=host_email,json=hostEmail,proto3" json:"host_email,omitempty"`
+	// A domain that it registers. Unset for none.
+	Registers     *OrderedDomain `protobuf:"bytes,19,opt,name=registers,proto3" json:"registers,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1707,6 +1713,13 @@ func (x *PlacedOrder) GetHostEmail() string {
 		return x.HostEmail
 	}
 	return ""
+}
+
+func (x *PlacedOrder) GetRegisters() *OrderedDomain {
+	if x != nil {
+		return x.Registers
+	}
+	return nil
 }
 
 type CancelOrderRequest struct {
@@ -2048,7 +2061,7 @@ var File_innkeeper_shop_v1_shop_proto protoreflect.FileDescriptor
 
 const file_innkeeper_shop_v1_shop_proto_rawDesc = "" +
 	"\n" +
-	"\x1cinnkeeper/shop/v1/shop.proto\x12\x11innkeeper.shop.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a#innkeeper/billing/v1/invoices.proto\x1a\x1einnkeeper/billing/v1/pay.proto\x1a\"innkeeper/options/v1/options.proto\x1a\x1cinnkeeper/plan/v1/plan.proto\x1a\x1finnkeeper/sales/v1/buyers.proto\x1a\x1einnkeeper/sales/v1/money.proto\x1a!innkeeper/sales/v1/products.proto\x1a\x1finnkeeper/sales/v1/seller.proto\x1a\x1einnkeeper/sales/v1/terms.proto\"2\n" +
+	"\x1cinnkeeper/shop/v1/shop.proto\x12\x11innkeeper.shop.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a#innkeeper/billing/v1/invoices.proto\x1a\x1einnkeeper/billing/v1/pay.proto\x1a\"innkeeper/options/v1/options.proto\x1a\x1cinnkeeper/plan/v1/plan.proto\x1a\x1finnkeeper/sales/v1/buyers.proto\x1a\x1einnkeeper/sales/v1/money.proto\x1a!innkeeper/sales/v1/products.proto\x1a\x1finnkeeper/sales/v1/seller.proto\x1a\x1einnkeeper/sales/v1/terms.proto\x1a\x1finnkeeper/shop/v1/domains.proto\"2\n" +
 	"\x14ReadShopfrontRequest\x12\x1a\n" +
 	"\blanguage\x18\x01 \x01(\tR\blanguage\"\x93\x02\n" +
 	"\x15ReadShopfrontResponse\x12\x12\n" +
@@ -2144,7 +2157,7 @@ const file_innkeeper_shop_v1_shop_proto_rawDesc = "" +
 	"\x10ReadOrderRequest\x12\x14\n" +
 	"\x05token\x18\x01 \x01(\tR\x05token\"I\n" +
 	"\x11ReadOrderResponse\x124\n" +
-	"\x05order\x18\x01 \x01(\v2\x1e.innkeeper.shop.v1.PlacedOrderR\x05order\"\xcd\x05\n" +
+	"\x05order\x18\x01 \x01(\v2\x1e.innkeeper.shop.v1.PlacedOrderR\x05order\"\x8d\x06\n" +
 	"\vPlacedOrder\x12\x16\n" +
 	"\x06number\x18\x01 \x01(\tR\x06number\x123\n" +
 	"\x05state\x18\x02 \x01(\x0e2\x1d.innkeeper.shop.v1.OrderStateR\x05state\x12\x12\n" +
@@ -2166,7 +2179,8 @@ const file_innkeeper_shop_v1_shop_proto_rawDesc = "" +
 	"\aaccount\x18\x10 \x01(\x0e2\x1f.innkeeper.shop.v1.OrderAccountR\aaccount\x12\x14\n" +
 	"\x05again\x18\x11 \x01(\bR\x05again\x12\x1d\n" +
 	"\n" +
-	"host_email\x18\x12 \x01(\tR\thostEmail\"*\n" +
+	"host_email\x18\x12 \x01(\tR\thostEmail\x12>\n" +
+	"\tregisters\x18\x13 \x01(\v2 .innkeeper.shop.v1.OrderedDomainR\tregisters\"*\n" +
 	"\x12CancelOrderRequest\x12\x14\n" +
 	"\x05token\x18\x01 \x01(\tR\x05token\"K\n" +
 	"\x13CancelOrderResponse\x124\n" +
@@ -2191,12 +2205,13 @@ const file_innkeeper_shop_v1_shop_proto_rawDesc = "" +
 	"SiteBegins\x12\x1b\n" +
 	"\x17SITE_BEGINS_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16SITE_BEGINS_WORD_PRESS\x10\x01\x12\x15\n" +
-	"\x11SITE_BEGINS_EMPTY\x10\x02*u\n" +
+	"\x11SITE_BEGINS_EMPTY\x10\x02*\x8e\x01\n" +
 	"\vConsentKind\x12\x1c\n" +
 	"\x18CONSENT_KIND_UNSPECIFIED\x10\x00\x12\x16\n" +
 	"\x12CONSENT_KIND_TERMS\x10\x01\x12\x16\n" +
 	"\x12CONSENT_KIND_BEGIN\x10\x02\x12\x18\n" +
-	"\x14CONSENT_KIND_RENEWAL\x10\x03*\x81\x02\n" +
+	"\x14CONSENT_KIND_RENEWAL\x10\x03\x12\x17\n" +
+	"\x13CONSENT_KIND_DOMAIN\x10\x04*\x81\x02\n" +
 	"\n" +
 	"OrderState\x12\x1b\n" +
 	"\x17ORDER_STATE_UNSPECIFIED\x10\x00\x12\x14\n" +
@@ -2289,6 +2304,7 @@ var file_innkeeper_shop_v1_shop_proto_goTypes = []any{
 	(*v12.Checkout)(nil),          // 38: innkeeper.billing.v1.Checkout
 	(*v1.BankAccount)(nil),        // 39: innkeeper.sales.v1.BankAccount
 	(*v12.PayCode)(nil),           // 40: innkeeper.billing.v1.PayCode
+	(*OrderedDomain)(nil),         // 41: innkeeper.shop.v1.OrderedDomain
 }
 var file_innkeeper_shop_v1_shop_proto_depIdxs = []int32{
 	7,  // 0: innkeeper.shop.v1.ReadShopfrontResponse.goods:type_name -> innkeeper.shop.v1.Goods
@@ -2327,31 +2343,32 @@ var file_innkeeper_shop_v1_shop_proto_depIdxs = []int32{
 	40, // 33: innkeeper.shop.v1.PlacedOrder.code:type_name -> innkeeper.billing.v1.PayCode
 	26, // 34: innkeeper.shop.v1.PlacedOrder.site:type_name -> innkeeper.shop.v1.OrderedSite
 	3,  // 35: innkeeper.shop.v1.PlacedOrder.account:type_name -> innkeeper.shop.v1.OrderAccount
-	21, // 36: innkeeper.shop.v1.CancelOrderResponse.order:type_name -> innkeeper.shop.v1.PlacedOrder
-	0,  // 37: innkeeper.shop.v1.OrderedSite.begins:type_name -> innkeeper.shop.v1.SiteBegins
-	4,  // 38: innkeeper.shop.v1.OrderedSite.step:type_name -> innkeeper.shop.v1.SiteStep
-	27, // 39: innkeeper.shop.v1.OrderedSite.records:type_name -> innkeeper.shop.v1.DomainRecord
-	5,  // 40: innkeeper.shop.v1.ShopService.ReadShopfront:input_type -> innkeeper.shop.v1.ReadShopfrontRequest
-	10, // 41: innkeeper.shop.v1.ShopService.ReadShopText:input_type -> innkeeper.shop.v1.ReadShopTextRequest
-	12, // 42: innkeeper.shop.v1.ShopService.Quote:input_type -> innkeeper.shop.v1.QuoteRequest
-	15, // 43: innkeeper.shop.v1.ShopService.PlaceOrder:input_type -> innkeeper.shop.v1.PlaceOrderRequest
-	17, // 44: innkeeper.shop.v1.ShopService.FinishOrder:input_type -> innkeeper.shop.v1.FinishOrderRequest
-	24, // 45: innkeeper.shop.v1.ShopService.OpenAccount:input_type -> innkeeper.shop.v1.OpenAccountRequest
-	22, // 46: innkeeper.shop.v1.ShopService.CancelOrder:input_type -> innkeeper.shop.v1.CancelOrderRequest
-	19, // 47: innkeeper.shop.v1.ShopService.ReadOrder:input_type -> innkeeper.shop.v1.ReadOrderRequest
-	6,  // 48: innkeeper.shop.v1.ShopService.ReadShopfront:output_type -> innkeeper.shop.v1.ReadShopfrontResponse
-	11, // 49: innkeeper.shop.v1.ShopService.ReadShopText:output_type -> innkeeper.shop.v1.ReadShopTextResponse
-	14, // 50: innkeeper.shop.v1.ShopService.Quote:output_type -> innkeeper.shop.v1.QuoteResponse
-	16, // 51: innkeeper.shop.v1.ShopService.PlaceOrder:output_type -> innkeeper.shop.v1.PlaceOrderResponse
-	18, // 52: innkeeper.shop.v1.ShopService.FinishOrder:output_type -> innkeeper.shop.v1.FinishOrderResponse
-	25, // 53: innkeeper.shop.v1.ShopService.OpenAccount:output_type -> innkeeper.shop.v1.OpenAccountResponse
-	23, // 54: innkeeper.shop.v1.ShopService.CancelOrder:output_type -> innkeeper.shop.v1.CancelOrderResponse
-	20, // 55: innkeeper.shop.v1.ShopService.ReadOrder:output_type -> innkeeper.shop.v1.ReadOrderResponse
-	48, // [48:56] is the sub-list for method output_type
-	40, // [40:48] is the sub-list for method input_type
-	40, // [40:40] is the sub-list for extension type_name
-	40, // [40:40] is the sub-list for extension extendee
-	0,  // [0:40] is the sub-list for field type_name
+	41, // 36: innkeeper.shop.v1.PlacedOrder.registers:type_name -> innkeeper.shop.v1.OrderedDomain
+	21, // 37: innkeeper.shop.v1.CancelOrderResponse.order:type_name -> innkeeper.shop.v1.PlacedOrder
+	0,  // 38: innkeeper.shop.v1.OrderedSite.begins:type_name -> innkeeper.shop.v1.SiteBegins
+	4,  // 39: innkeeper.shop.v1.OrderedSite.step:type_name -> innkeeper.shop.v1.SiteStep
+	27, // 40: innkeeper.shop.v1.OrderedSite.records:type_name -> innkeeper.shop.v1.DomainRecord
+	5,  // 41: innkeeper.shop.v1.ShopService.ReadShopfront:input_type -> innkeeper.shop.v1.ReadShopfrontRequest
+	10, // 42: innkeeper.shop.v1.ShopService.ReadShopText:input_type -> innkeeper.shop.v1.ReadShopTextRequest
+	12, // 43: innkeeper.shop.v1.ShopService.Quote:input_type -> innkeeper.shop.v1.QuoteRequest
+	15, // 44: innkeeper.shop.v1.ShopService.PlaceOrder:input_type -> innkeeper.shop.v1.PlaceOrderRequest
+	17, // 45: innkeeper.shop.v1.ShopService.FinishOrder:input_type -> innkeeper.shop.v1.FinishOrderRequest
+	24, // 46: innkeeper.shop.v1.ShopService.OpenAccount:input_type -> innkeeper.shop.v1.OpenAccountRequest
+	22, // 47: innkeeper.shop.v1.ShopService.CancelOrder:input_type -> innkeeper.shop.v1.CancelOrderRequest
+	19, // 48: innkeeper.shop.v1.ShopService.ReadOrder:input_type -> innkeeper.shop.v1.ReadOrderRequest
+	6,  // 49: innkeeper.shop.v1.ShopService.ReadShopfront:output_type -> innkeeper.shop.v1.ReadShopfrontResponse
+	11, // 50: innkeeper.shop.v1.ShopService.ReadShopText:output_type -> innkeeper.shop.v1.ReadShopTextResponse
+	14, // 51: innkeeper.shop.v1.ShopService.Quote:output_type -> innkeeper.shop.v1.QuoteResponse
+	16, // 52: innkeeper.shop.v1.ShopService.PlaceOrder:output_type -> innkeeper.shop.v1.PlaceOrderResponse
+	18, // 53: innkeeper.shop.v1.ShopService.FinishOrder:output_type -> innkeeper.shop.v1.FinishOrderResponse
+	25, // 54: innkeeper.shop.v1.ShopService.OpenAccount:output_type -> innkeeper.shop.v1.OpenAccountResponse
+	23, // 55: innkeeper.shop.v1.ShopService.CancelOrder:output_type -> innkeeper.shop.v1.CancelOrderResponse
+	20, // 56: innkeeper.shop.v1.ShopService.ReadOrder:output_type -> innkeeper.shop.v1.ReadOrderResponse
+	49, // [49:57] is the sub-list for method output_type
+	41, // [41:49] is the sub-list for method input_type
+	41, // [41:41] is the sub-list for extension type_name
+	41, // [41:41] is the sub-list for extension extendee
+	0,  // [0:41] is the sub-list for field type_name
 }
 
 func init() { file_innkeeper_shop_v1_shop_proto_init() }
@@ -2359,6 +2376,7 @@ func file_innkeeper_shop_v1_shop_proto_init() {
 	if File_innkeeper_shop_v1_shop_proto != nil {
 		return
 	}
+	file_innkeeper_shop_v1_domains_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

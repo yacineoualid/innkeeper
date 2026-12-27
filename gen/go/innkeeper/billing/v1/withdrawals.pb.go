@@ -779,8 +779,11 @@ type Withdrawal struct {
 	// An owner says that it was not them.
 	Refused bool `protobuf:"varint,10,opt,name=refused,proto3" json:"refused,omitempty"`
 	// Innkeeper carried it out. The rest that is to go back takes a transfer. Unset if there is none.
-	CarriedOut    bool      `protobuf:"varint,11,opt,name=carried_out,json=carriedOut,proto3" json:"carried_out,omitempty"`
-	ToSend        *v1.Money `protobuf:"bytes,12,opt,name=to_send,json=toSend,proto3" json:"to_send,omitempty"`
+	CarriedOut bool      `protobuf:"varint,11,opt,name=carried_out,json=carriedOut,proto3" json:"carried_out,omitempty"`
+	ToSend     *v1.Money `protobuf:"bytes,12,opt,name=to_send,json=toSend,proto3" json:"to_send,omitempty"`
+	// Nobody withdrew: what they ordered could not be had, such as a domain that somebody else
+	// registered first, and Innkeeper took the contract back.
+	NotToBeHad    bool `protobuf:"varint,13,opt,name=not_to_be_had,json=notToBeHad,proto3" json:"not_to_be_had,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -897,6 +900,13 @@ func (x *Withdrawal) GetToSend() *v1.Money {
 		return x.ToSend
 	}
 	return nil
+}
+
+func (x *Withdrawal) GetNotToBeHad() bool {
+	if x != nil {
+		return x.NotToBeHad
+	}
+	return false
 }
 
 type ListWithdrawalsResponse struct {
@@ -1080,7 +1090,7 @@ const file_innkeeper_billing_v1_withdrawals_proto_rawDesc = "" +
 	"\x02id\x18\x02 \x01(\tB\x04\x98\xf4\x18\n" +
 	"R\x02id\"\x1a\n" +
 	"\x18RefuseWithdrawalResponse\"\x18\n" +
-	"\x16ListWithdrawalsRequest\"\xa5\x03\n" +
+	"\x16ListWithdrawalsRequest\"\xc8\x03\n" +
 	"\n" +
 	"Withdrawal\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12;\n" +
@@ -1098,7 +1108,9 @@ const file_innkeeper_billing_v1_withdrawals_proto_rawDesc = "" +
 	" \x01(\bR\arefused\x12\x1f\n" +
 	"\vcarried_out\x18\v \x01(\bR\n" +
 	"carriedOut\x122\n" +
-	"\ato_send\x18\f \x01(\v2\x19.innkeeper.sales.v1.MoneyR\x06toSend\"]\n" +
+	"\ato_send\x18\f \x01(\v2\x19.innkeeper.sales.v1.MoneyR\x06toSend\x12!\n" +
+	"\rnot_to_be_had\x18\r \x01(\bR\n" +
+	"notToBeHad\"]\n" +
 	"\x17ListWithdrawalsResponse\x12B\n" +
 	"\vwithdrawals\x18\x01 \x03(\v2 .innkeeper.billing.v1.WithdrawalR\vwithdrawals\".\n" +
 	"\x16CloseWithdrawalRequest\x12\x14\n" +

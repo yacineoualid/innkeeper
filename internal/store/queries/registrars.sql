@@ -8,6 +8,10 @@ SELECT * FROM registrars WHERE disconnected_at IS NULL ORDER BY kind;
 -- name: GetRegistrar :one
 SELECT * FROM registrars WHERE id = @id AND disconnected_at IS NULL;
 
+-- name: RegistrarOfDomain :one
+-- Also one that is disconnected.
+SELECT * FROM registrars WHERE id = @id;
+
 -- name: RegistrarOfKind :one
 SELECT * FROM registrars WHERE seller_id = @seller_id AND kind = @kind AND disconnected_at IS NULL FOR UPDATE;
 

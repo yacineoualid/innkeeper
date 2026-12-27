@@ -109,7 +109,7 @@ func TestOrderAgain(t *testing.T) {
 	if i < 0 {
 		t.Fatalf("no confirmation among %v", sent)
 	}
-	h.says(sent[i], "anna@example.com", "Kleines Hosting", "Das finden Sie auch in Ihrem Kundenbereich", "können Sie die Bestellung widerrufen", "/store/done/"+placed.GetToken())
+	h.says(sent[i], "anna@example.com", "Kleines Hosting", "Ihre Website wird jetzt eingerichtet.", "Das finden Sie auch in Ihrem Kundenbereich", "können Sie die Bestellung widerrufen", "/store/done/"+placed.GetToken())
 	if strings.Contains(sent[i].Text, "Überweisung") || strings.Contains(sent[i].Text, "E-Mail mit einem Link") {
 		t.Errorf("it says\n%s", sent[i].Text)
 	}

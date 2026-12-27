@@ -34,6 +34,7 @@ type words struct {
 
 	lapsed string
 	mail   letters
+	domain domainWords
 
 	manyCodes string
 	// vouchers says why one cannot be used.
@@ -89,6 +90,7 @@ var (
 
 	notTaken   = problem{connect.CodeFailedPrecondition, "we cannot take an order from you here. If you think that this is a mistake, write to %s", "wir können hier keine Bestellung von Ihnen annehmen. Falls das ein Irrtum ist, schreiben Sie an %s"}
 	noCancel   = problem{connect.CodeFailedPrecondition, "this order is not waiting any more, so it cannot be cancelled here", "diese Bestellung wartet nicht mehr und kann hier nicht mehr storniert werden"}
+	manyNames  = problem{connect.CodeResourceExhausted, "you looked for many names in a short time. Try again in a minute", "Sie haben in kurzer Zeit nach vielen Namen gesucht. Versuchen Sie es in einer Minute noch einmal"}
 	manyPrices = problem{connect.CodeResourceExhausted, "too many prices were asked for. Try again in some minutes", "es wurden zu viele Preise abgefragt. Versuchen Sie es in ein paar Minuten noch einmal"}
 
 	noOrder = problem{connect.CodeNotFound, "there is no order at this address", "unter dieser Adresse gibt es keine Bestellung"}
@@ -212,10 +214,13 @@ var in = map[string]words{
 }
 
 func wordsIn(language string) words {
-	if w, ok := in[language]; ok {
-		return w
+	w, ok := in[language]
+	if !ok {
+		language = paper.Usual
+		w = in[language]
 	}
-	return in[paper.Usual]
+	w.domain = domainIn[language]
+	return w
 }
 
 // deal is what the facts are written from.

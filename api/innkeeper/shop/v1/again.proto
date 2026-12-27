@@ -7,6 +7,7 @@ package innkeeper.shop.v1;
 import "innkeeper/billing/v1/ways.proto";
 import "innkeeper/options/v1/options.proto";
 import "innkeeper/sales/v1/money.proto";
+import "innkeeper/shop/v1/domains.proto";
 import "innkeeper/shop/v1/shop.proto";
 
 // AgainService is where customers order something more, in the panel (ADR-0051, decision 33). It
@@ -15,6 +16,12 @@ import "innkeeper/shop/v1/shop.proto";
 service AgainService {
   // ListGoods returns what is on sale, with the taxes that this customer pays.
   rpc ListGoods(ListGoodsRequest) returns (ListGoodsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "billing.manage";
+  }
+  // FindDomains says whether a name is free, with the endings that are on sale. Nobody writes
+  // down what was looked for. ResourceExhausted if somebody looks for very many.
+  rpc FindDomains(FindDomainsRequest) returns (FindDomainsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "billing.manage";
   }
@@ -40,10 +47,24 @@ message ListGoodsResponse {
   string problem = 2;
 }
 
+message FindDomainsRequest {
+  string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
+  // As somebody enters it: "tulips", "tulips.com", "https://www.tulips.com/".
+  string text = 2;
+  // 0 for the first one.
+  uint32 page = 3;
+}
+
+message FindDomainsResponse {
+  FoundDomains found = 1;
+}
+
 message QuoteAgainRequest {
   string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
   string price_id = 2 [(innkeeper.options.v1.names) = NAMES_PUBLIC];
   string voucher = 3;
+  // For a domain: its name. The rest is for the order.
+  DomainWish wish = 4;
 }
 
 message QuoteAgainResponse {
@@ -66,6 +87,8 @@ message OrderAgainRequest {
   // How the site begins, for goods with one, and the domain that they have.
   SiteBegins begins = 8;
   string domain = 9;
+  // The domain that they order.
+  DomainWish wish = 10;
 }
 
 message OrderAgainResponse {

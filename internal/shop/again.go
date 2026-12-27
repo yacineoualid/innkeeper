@@ -107,12 +107,12 @@ func (s *Service) ListGoods(ctx context.Context, req *shopv1.ListGoodsRequest) (
 }
 
 // ask works out what something costs for a customer.
-func (s *Service) ask(ctx context.Context, q *db.Queries, c own, price, code string) (quote, error) {
+func (s *Service) ask(ctx context.Context, q *db.Queries, c own, price, code string, wish *shopv1.DomainWish) (quote, error) {
 	at, err := s.at(ctx, q)
 	if err != nil {
 		return quote{}, s.shut(ctx, c.language, err)
 	}
-	return s.quote(ctx, q, at, &shopv1.QuoteRequest{PriceId: price, Voucher: code, Language: c.language}, c.buyer, &c)
+	return s.quote(ctx, q, at, &shopv1.QuoteRequest{PriceId: price, Voucher: code, Language: c.language}, c.buyer, &c, wish)
 }
 
 // QuoteAgain implements the AgainService.
@@ -125,7 +125,7 @@ func (s *Service) QuoteAgain(ctx context.Context, req *shopv1.QuoteAgainRequest)
 	if why != nil {
 		return nil, why.in(c.language)
 	}
-	n, err := s.ask(ctx, q, c, req.GetPriceId(), req.GetVoucher())
+	n, err := s.ask(ctx, q, c, req.GetPriceId(), req.GetVoucher(), req.GetWish())
 	if err != nil {
 		return nil, s.fail(ctx, "work out what an order costs", err)
 	}
@@ -171,23 +171,29 @@ func (s *Service) OrderAgain(ctx context.Context, req *shopv1.OrderAgainRequest)
 		return nil, s.fail(ctx, "write an order down", err)
 	}
 	if err := s.accept(ctx, o.ID, nil, nil); err != nil {
-		return nil, s.fail(ctx, "accept an order", err)
+		return nil, s.fail(ctx, "accept an order", faultIn(c.language, req.GetWish().GetName(), err))
 	}
 	if o, err = q.GetOrder(ctx, key); err != nil {
 		return nil, s.fail(ctx, "read an order", err)
 	}
 	s.wake()
 	s.cfg.Billing.Wake()
+	if s.cfg.Domains != nil {
+		s.cfg.Domains.Wake()
+	}
 	return s.orderedAgain(ctx, q, o)
 }
 
 func (s *Service) writeAgain(ctx context.Context, q *db.Queries, c own, req *shopv1.OrderAgainRequest) (db.Order, error) {
-	n, err := s.ask(ctx, q, c, req.GetPriceId(), req.GetVoucher())
+	n, err := s.ask(ctx, q, c, req.GetPriceId(), req.GetVoucher(), req.GetWish())
 	if err != nil {
 		return db.Order{}, err
 	}
 	p := &shopv1.PlaceOrderRequest{Gross: req.GetGross(), Facts: req.GetFacts(), Consents: req.GetConsents(), Transfer: true, Begins: req.GetBegins(), Domain: req.GetDomain()}
 	if err := n.fits(p); err != nil {
+		return db.Order{}, err
+	}
+	if err := s.checkWish(ctx, q, c, &n, req.GetWish()); err != nil {
 		return db.Order{}, err
 	}
 	begins, domain, err := s.wish(ctx, q, p, n)
@@ -202,7 +208,13 @@ func (s *Service) writeAgain(ctx context.Context, q *db.Queries, c own, req *sho
 	if o, err = q.GetOrder(ctx, c.key); err == nil && (o.CustomerID != c.org.ID || o.PriceID != n.prospect.Price.ID || o.Gross != n.offer.First.Gross.Units() || !slices.Equal(o.Facts, n.out.GetFacts())) {
 		return o, otherSum.in(c.language)
 	}
-	return o, err
+	if err != nil || n.domain == nil {
+		return o, err
+	}
+	// They may have corrected whose the domain is to be.
+	return o, s.locked(ctx, o.ID, func(_ pgx.Tx, q *db.Queries, o db.Order) error {
+		return s.cfg.Domains.Keep(ctx, q, o.ID, o.PriceID, *n.domain)
+	})
 }
 
 func (s *Service) orderedAgain(ctx context.Context, q *db.Queries, o db.Order) (*shopv1.OrderAgainResponse, error) {

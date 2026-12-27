@@ -124,18 +124,126 @@ func (x *ListGoodsResponse) GetProblem() string {
 	return ""
 }
 
-type QuoteAgainRequest struct {
+type FindDomainsRequest struct {
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	CustomerId string                 `protobuf:"bytes,1,opt,name=customer_id,json=customerId,proto3" json:"customer_id,omitempty"`
+	// As somebody enters it: "tulips", "tulips.com", "https://www.tulips.com/".
+	Text string `protobuf:"bytes,2,opt,name=text,proto3" json:"text,omitempty"`
+	// 0 for the first one.
+	Page          uint32 `protobuf:"varint,3,opt,name=page,proto3" json:"page,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FindDomainsRequest) Reset() {
+	*x = FindDomainsRequest{}
+	mi := &file_innkeeper_shop_v1_again_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FindDomainsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FindDomainsRequest) ProtoMessage() {}
+
+func (x *FindDomainsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_shop_v1_again_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FindDomainsRequest.ProtoReflect.Descriptor instead.
+func (*FindDomainsRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_shop_v1_again_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *FindDomainsRequest) GetCustomerId() string {
+	if x != nil {
+		return x.CustomerId
+	}
+	return ""
+}
+
+func (x *FindDomainsRequest) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
+}
+
+func (x *FindDomainsRequest) GetPage() uint32 {
+	if x != nil {
+		return x.Page
+	}
+	return 0
+}
+
+type FindDomainsResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	CustomerId    string                 `protobuf:"bytes,1,opt,name=customer_id,json=customerId,proto3" json:"customer_id,omitempty"`
-	PriceId       string                 `protobuf:"bytes,2,opt,name=price_id,json=priceId,proto3" json:"price_id,omitempty"`
-	Voucher       string                 `protobuf:"bytes,3,opt,name=voucher,proto3" json:"voucher,omitempty"`
+	Found         *FoundDomains          `protobuf:"bytes,1,opt,name=found,proto3" json:"found,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FindDomainsResponse) Reset() {
+	*x = FindDomainsResponse{}
+	mi := &file_innkeeper_shop_v1_again_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FindDomainsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FindDomainsResponse) ProtoMessage() {}
+
+func (x *FindDomainsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_shop_v1_again_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FindDomainsResponse.ProtoReflect.Descriptor instead.
+func (*FindDomainsResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_shop_v1_again_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *FindDomainsResponse) GetFound() *FoundDomains {
+	if x != nil {
+		return x.Found
+	}
+	return nil
+}
+
+type QuoteAgainRequest struct {
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	CustomerId string                 `protobuf:"bytes,1,opt,name=customer_id,json=customerId,proto3" json:"customer_id,omitempty"`
+	PriceId    string                 `protobuf:"bytes,2,opt,name=price_id,json=priceId,proto3" json:"price_id,omitempty"`
+	Voucher    string                 `protobuf:"bytes,3,opt,name=voucher,proto3" json:"voucher,omitempty"`
+	// For a domain: its name. The rest is for the order.
+	Wish          *DomainWish `protobuf:"bytes,4,opt,name=wish,proto3" json:"wish,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *QuoteAgainRequest) Reset() {
 	*x = QuoteAgainRequest{}
-	mi := &file_innkeeper_shop_v1_again_proto_msgTypes[2]
+	mi := &file_innkeeper_shop_v1_again_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -147,7 +255,7 @@ func (x *QuoteAgainRequest) String() string {
 func (*QuoteAgainRequest) ProtoMessage() {}
 
 func (x *QuoteAgainRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_shop_v1_again_proto_msgTypes[2]
+	mi := &file_innkeeper_shop_v1_again_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -160,7 +268,7 @@ func (x *QuoteAgainRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QuoteAgainRequest.ProtoReflect.Descriptor instead.
 func (*QuoteAgainRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_shop_v1_again_proto_rawDescGZIP(), []int{2}
+	return file_innkeeper_shop_v1_again_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *QuoteAgainRequest) GetCustomerId() string {
@@ -184,6 +292,13 @@ func (x *QuoteAgainRequest) GetVoucher() string {
 	return ""
 }
 
+func (x *QuoteAgainRequest) GetWish() *DomainWish {
+	if x != nil {
+		return x.Wish
+	}
+	return nil
+}
+
 type QuoteAgainResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Quote *QuoteResponse         `protobuf:"bytes,1,opt,name=quote,proto3" json:"quote,omitempty"`
@@ -195,7 +310,7 @@ type QuoteAgainResponse struct {
 
 func (x *QuoteAgainResponse) Reset() {
 	*x = QuoteAgainResponse{}
-	mi := &file_innkeeper_shop_v1_again_proto_msgTypes[3]
+	mi := &file_innkeeper_shop_v1_again_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -207,7 +322,7 @@ func (x *QuoteAgainResponse) String() string {
 func (*QuoteAgainResponse) ProtoMessage() {}
 
 func (x *QuoteAgainResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_shop_v1_again_proto_msgTypes[3]
+	mi := &file_innkeeper_shop_v1_again_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -220,7 +335,7 @@ func (x *QuoteAgainResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QuoteAgainResponse.ProtoReflect.Descriptor instead.
 func (*QuoteAgainResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_shop_v1_again_proto_rawDescGZIP(), []int{3}
+	return file_innkeeper_shop_v1_again_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *QuoteAgainResponse) GetQuote() *QuoteResponse {
@@ -250,15 +365,17 @@ type OrderAgainRequest struct {
 	// All that QuoteAgain asked for.
 	Consents []*Consent `protobuf:"bytes,7,rep,name=consents,proto3" json:"consents,omitempty"`
 	// How the site begins, for goods with one, and the domain that they have.
-	Begins        SiteBegins `protobuf:"varint,8,opt,name=begins,proto3,enum=innkeeper.shop.v1.SiteBegins" json:"begins,omitempty"`
-	Domain        string     `protobuf:"bytes,9,opt,name=domain,proto3" json:"domain,omitempty"`
+	Begins SiteBegins `protobuf:"varint,8,opt,name=begins,proto3,enum=innkeeper.shop.v1.SiteBegins" json:"begins,omitempty"`
+	Domain string     `protobuf:"bytes,9,opt,name=domain,proto3" json:"domain,omitempty"`
+	// The domain that they order.
+	Wish          *DomainWish `protobuf:"bytes,10,opt,name=wish,proto3" json:"wish,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *OrderAgainRequest) Reset() {
 	*x = OrderAgainRequest{}
-	mi := &file_innkeeper_shop_v1_again_proto_msgTypes[4]
+	mi := &file_innkeeper_shop_v1_again_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -270,7 +387,7 @@ func (x *OrderAgainRequest) String() string {
 func (*OrderAgainRequest) ProtoMessage() {}
 
 func (x *OrderAgainRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_shop_v1_again_proto_msgTypes[4]
+	mi := &file_innkeeper_shop_v1_again_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -283,7 +400,7 @@ func (x *OrderAgainRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OrderAgainRequest.ProtoReflect.Descriptor instead.
 func (*OrderAgainRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_shop_v1_again_proto_rawDescGZIP(), []int{4}
+	return file_innkeeper_shop_v1_again_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *OrderAgainRequest) GetCustomerId() string {
@@ -349,6 +466,13 @@ func (x *OrderAgainRequest) GetDomain() string {
 	return ""
 }
 
+func (x *OrderAgainRequest) GetWish() *DomainWish {
+	if x != nil {
+		return x.Wish
+	}
+	return nil
+}
+
 type OrderAgainResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The last part of the address at which they see how it goes on.
@@ -363,7 +487,7 @@ type OrderAgainResponse struct {
 
 func (x *OrderAgainResponse) Reset() {
 	*x = OrderAgainResponse{}
-	mi := &file_innkeeper_shop_v1_again_proto_msgTypes[5]
+	mi := &file_innkeeper_shop_v1_again_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -375,7 +499,7 @@ func (x *OrderAgainResponse) String() string {
 func (*OrderAgainResponse) ProtoMessage() {}
 
 func (x *OrderAgainResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_shop_v1_again_proto_msgTypes[5]
+	mi := &file_innkeeper_shop_v1_again_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -388,7 +512,7 @@ func (x *OrderAgainResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OrderAgainResponse.ProtoReflect.Descriptor instead.
 func (*OrderAgainResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_shop_v1_again_proto_rawDescGZIP(), []int{5}
+	return file_innkeeper_shop_v1_again_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *OrderAgainResponse) GetToken() string {
@@ -423,21 +547,29 @@ var File_innkeeper_shop_v1_again_proto protoreflect.FileDescriptor
 
 const file_innkeeper_shop_v1_again_proto_rawDesc = "" +
 	"\n" +
-	"\x1dinnkeeper/shop/v1/again.proto\x12\x11innkeeper.shop.v1\x1a\x1finnkeeper/billing/v1/ways.proto\x1a\"innkeeper/options/v1/options.proto\x1a\x1einnkeeper/sales/v1/money.proto\x1a\x1cinnkeeper/shop/v1/shop.proto\"9\n" +
+	"\x1dinnkeeper/shop/v1/again.proto\x12\x11innkeeper.shop.v1\x1a\x1finnkeeper/billing/v1/ways.proto\x1a\"innkeeper/options/v1/options.proto\x1a\x1einnkeeper/sales/v1/money.proto\x1a\x1finnkeeper/shop/v1/domains.proto\x1a\x1cinnkeeper/shop/v1/shop.proto\"9\n" +
 	"\x10ListGoodsRequest\x12%\n" +
 	"\vcustomer_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\rR\n" +
 	"customerId\"k\n" +
 	"\x11ListGoodsResponse\x12<\n" +
 	"\x04shop\x18\x01 \x01(\v2(.innkeeper.shop.v1.ReadShopfrontResponseR\x04shop\x12\x18\n" +
-	"\aproblem\x18\x02 \x01(\tR\aproblem\"u\n" +
+	"\aproblem\x18\x02 \x01(\tR\aproblem\"c\n" +
+	"\x12FindDomainsRequest\x12%\n" +
+	"\vcustomer_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\rR\n" +
+	"customerId\x12\x12\n" +
+	"\x04text\x18\x02 \x01(\tR\x04text\x12\x12\n" +
+	"\x04page\x18\x03 \x01(\rR\x04page\"L\n" +
+	"\x13FindDomainsResponse\x125\n" +
+	"\x05found\x18\x01 \x01(\v2\x1f.innkeeper.shop.v1.FoundDomainsR\x05found\"\xa8\x01\n" +
 	"\x11QuoteAgainRequest\x12%\n" +
 	"\vcustomer_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\rR\n" +
 	"customerId\x12\x1f\n" +
 	"\bprice_id\x18\x02 \x01(\tB\x04\x98\xf4\x18\vR\apriceId\x12\x18\n" +
-	"\avoucher\x18\x03 \x01(\tR\avoucher\"y\n" +
+	"\avoucher\x18\x03 \x01(\tR\avoucher\x121\n" +
+	"\x04wish\x18\x04 \x01(\v2\x1d.innkeeper.shop.v1.DomainWishR\x04wish\"y\n" +
 	"\x12QuoteAgainResponse\x126\n" +
 	"\x05quote\x18\x01 \x01(\v2 .innkeeper.shop.v1.QuoteResponseR\x05quote\x12+\n" +
-	"\x03way\x18\x02 \x01(\v2\x19.innkeeper.billing.v1.WayR\x03way\"\xd5\x02\n" +
+	"\x03way\x18\x02 \x01(\v2\x19.innkeeper.billing.v1.WayR\x03way\"\x88\x03\n" +
 	"\x11OrderAgainRequest\x12%\n" +
 	"\vcustomer_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\rR\n" +
 	"customerId\x12\x10\n" +
@@ -448,15 +580,18 @@ const file_innkeeper_shop_v1_again_proto_rawDesc = "" +
 	"\x05facts\x18\x06 \x03(\tR\x05facts\x126\n" +
 	"\bconsents\x18\a \x03(\v2\x1a.innkeeper.shop.v1.ConsentR\bconsents\x125\n" +
 	"\x06begins\x18\b \x01(\x0e2\x1d.innkeeper.shop.v1.SiteBeginsR\x06begins\x12\x16\n" +
-	"\x06domain\x18\t \x01(\tR\x06domain\"y\n" +
+	"\x06domain\x18\t \x01(\tR\x06domain\x121\n" +
+	"\x04wish\x18\n" +
+	" \x01(\v2\x1d.innkeeper.shop.v1.DomainWishR\x04wish\"y\n" +
 	"\x12OrderAgainResponse\x12\x14\n" +
 	"\x05token\x18\x01 \x01(\tR\x05token\x12\x16\n" +
 	"\x06number\x18\x02 \x01(\tR\x06number\x12\x1d\n" +
 	"\n" +
 	"invoice_id\x18\x03 \x01(\tR\tinvoiceId\x12\x16\n" +
-	"\x06paying\x18\x04 \x01(\bR\x06paying2\xdb\x02\n" +
+	"\x06paying\x18\x04 \x01(\bR\x06paying2\xd0\x03\n" +
 	"\fAgainService\x12m\n" +
-	"\tListGoods\x12#.innkeeper.shop.v1.ListGoodsRequest\x1a$.innkeeper.shop.v1.ListGoodsResponse\"\x15\xd2\xf3\x18\x0ebilling.manage\x90\x02\x01\x12m\n" +
+	"\tListGoods\x12#.innkeeper.shop.v1.ListGoodsRequest\x1a$.innkeeper.shop.v1.ListGoodsResponse\"\x15\xd2\xf3\x18\x0ebilling.manage\x90\x02\x01\x12s\n" +
+	"\vFindDomains\x12%.innkeeper.shop.v1.FindDomainsRequest\x1a&.innkeeper.shop.v1.FindDomainsResponse\"\x15\xd2\xf3\x18\x0ebilling.manage\x90\x02\x01\x12m\n" +
 	"\n" +
 	"QuoteAgain\x12$.innkeeper.shop.v1.QuoteAgainRequest\x1a%.innkeeper.shop.v1.QuoteAgainResponse\"\x12\xd2\xf3\x18\x0ebilling.manage\x12m\n" +
 	"\n" +
@@ -476,39 +611,48 @@ func file_innkeeper_shop_v1_again_proto_rawDescGZIP() []byte {
 	return file_innkeeper_shop_v1_again_proto_rawDescData
 }
 
-var file_innkeeper_shop_v1_again_proto_msgTypes = make([]protoimpl.MessageInfo, 6)
+var file_innkeeper_shop_v1_again_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
 var file_innkeeper_shop_v1_again_proto_goTypes = []any{
 	(*ListGoodsRequest)(nil),      // 0: innkeeper.shop.v1.ListGoodsRequest
 	(*ListGoodsResponse)(nil),     // 1: innkeeper.shop.v1.ListGoodsResponse
-	(*QuoteAgainRequest)(nil),     // 2: innkeeper.shop.v1.QuoteAgainRequest
-	(*QuoteAgainResponse)(nil),    // 3: innkeeper.shop.v1.QuoteAgainResponse
-	(*OrderAgainRequest)(nil),     // 4: innkeeper.shop.v1.OrderAgainRequest
-	(*OrderAgainResponse)(nil),    // 5: innkeeper.shop.v1.OrderAgainResponse
-	(*ReadShopfrontResponse)(nil), // 6: innkeeper.shop.v1.ReadShopfrontResponse
-	(*QuoteResponse)(nil),         // 7: innkeeper.shop.v1.QuoteResponse
-	(*v1.Way)(nil),                // 8: innkeeper.billing.v1.Way
-	(*v11.Money)(nil),             // 9: innkeeper.sales.v1.Money
-	(*Consent)(nil),               // 10: innkeeper.shop.v1.Consent
-	(SiteBegins)(0),               // 11: innkeeper.shop.v1.SiteBegins
+	(*FindDomainsRequest)(nil),    // 2: innkeeper.shop.v1.FindDomainsRequest
+	(*FindDomainsResponse)(nil),   // 3: innkeeper.shop.v1.FindDomainsResponse
+	(*QuoteAgainRequest)(nil),     // 4: innkeeper.shop.v1.QuoteAgainRequest
+	(*QuoteAgainResponse)(nil),    // 5: innkeeper.shop.v1.QuoteAgainResponse
+	(*OrderAgainRequest)(nil),     // 6: innkeeper.shop.v1.OrderAgainRequest
+	(*OrderAgainResponse)(nil),    // 7: innkeeper.shop.v1.OrderAgainResponse
+	(*ReadShopfrontResponse)(nil), // 8: innkeeper.shop.v1.ReadShopfrontResponse
+	(*FoundDomains)(nil),          // 9: innkeeper.shop.v1.FoundDomains
+	(*DomainWish)(nil),            // 10: innkeeper.shop.v1.DomainWish
+	(*QuoteResponse)(nil),         // 11: innkeeper.shop.v1.QuoteResponse
+	(*v1.Way)(nil),                // 12: innkeeper.billing.v1.Way
+	(*v11.Money)(nil),             // 13: innkeeper.sales.v1.Money
+	(*Consent)(nil),               // 14: innkeeper.shop.v1.Consent
+	(SiteBegins)(0),               // 15: innkeeper.shop.v1.SiteBegins
 }
 var file_innkeeper_shop_v1_again_proto_depIdxs = []int32{
-	6,  // 0: innkeeper.shop.v1.ListGoodsResponse.shop:type_name -> innkeeper.shop.v1.ReadShopfrontResponse
-	7,  // 1: innkeeper.shop.v1.QuoteAgainResponse.quote:type_name -> innkeeper.shop.v1.QuoteResponse
-	8,  // 2: innkeeper.shop.v1.QuoteAgainResponse.way:type_name -> innkeeper.billing.v1.Way
-	9,  // 3: innkeeper.shop.v1.OrderAgainRequest.gross:type_name -> innkeeper.sales.v1.Money
-	10, // 4: innkeeper.shop.v1.OrderAgainRequest.consents:type_name -> innkeeper.shop.v1.Consent
-	11, // 5: innkeeper.shop.v1.OrderAgainRequest.begins:type_name -> innkeeper.shop.v1.SiteBegins
-	0,  // 6: innkeeper.shop.v1.AgainService.ListGoods:input_type -> innkeeper.shop.v1.ListGoodsRequest
-	2,  // 7: innkeeper.shop.v1.AgainService.QuoteAgain:input_type -> innkeeper.shop.v1.QuoteAgainRequest
-	4,  // 8: innkeeper.shop.v1.AgainService.OrderAgain:input_type -> innkeeper.shop.v1.OrderAgainRequest
-	1,  // 9: innkeeper.shop.v1.AgainService.ListGoods:output_type -> innkeeper.shop.v1.ListGoodsResponse
-	3,  // 10: innkeeper.shop.v1.AgainService.QuoteAgain:output_type -> innkeeper.shop.v1.QuoteAgainResponse
-	5,  // 11: innkeeper.shop.v1.AgainService.OrderAgain:output_type -> innkeeper.shop.v1.OrderAgainResponse
-	9,  // [9:12] is the sub-list for method output_type
-	6,  // [6:9] is the sub-list for method input_type
-	6,  // [6:6] is the sub-list for extension type_name
-	6,  // [6:6] is the sub-list for extension extendee
-	0,  // [0:6] is the sub-list for field type_name
+	8,  // 0: innkeeper.shop.v1.ListGoodsResponse.shop:type_name -> innkeeper.shop.v1.ReadShopfrontResponse
+	9,  // 1: innkeeper.shop.v1.FindDomainsResponse.found:type_name -> innkeeper.shop.v1.FoundDomains
+	10, // 2: innkeeper.shop.v1.QuoteAgainRequest.wish:type_name -> innkeeper.shop.v1.DomainWish
+	11, // 3: innkeeper.shop.v1.QuoteAgainResponse.quote:type_name -> innkeeper.shop.v1.QuoteResponse
+	12, // 4: innkeeper.shop.v1.QuoteAgainResponse.way:type_name -> innkeeper.billing.v1.Way
+	13, // 5: innkeeper.shop.v1.OrderAgainRequest.gross:type_name -> innkeeper.sales.v1.Money
+	14, // 6: innkeeper.shop.v1.OrderAgainRequest.consents:type_name -> innkeeper.shop.v1.Consent
+	15, // 7: innkeeper.shop.v1.OrderAgainRequest.begins:type_name -> innkeeper.shop.v1.SiteBegins
+	10, // 8: innkeeper.shop.v1.OrderAgainRequest.wish:type_name -> innkeeper.shop.v1.DomainWish
+	0,  // 9: innkeeper.shop.v1.AgainService.ListGoods:input_type -> innkeeper.shop.v1.ListGoodsRequest
+	2,  // 10: innkeeper.shop.v1.AgainService.FindDomains:input_type -> innkeeper.shop.v1.FindDomainsRequest
+	4,  // 11: innkeeper.shop.v1.AgainService.QuoteAgain:input_type -> innkeeper.shop.v1.QuoteAgainRequest
+	6,  // 12: innkeeper.shop.v1.AgainService.OrderAgain:input_type -> innkeeper.shop.v1.OrderAgainRequest
+	1,  // 13: innkeeper.shop.v1.AgainService.ListGoods:output_type -> innkeeper.shop.v1.ListGoodsResponse
+	3,  // 14: innkeeper.shop.v1.AgainService.FindDomains:output_type -> innkeeper.shop.v1.FindDomainsResponse
+	5,  // 15: innkeeper.shop.v1.AgainService.QuoteAgain:output_type -> innkeeper.shop.v1.QuoteAgainResponse
+	7,  // 16: innkeeper.shop.v1.AgainService.OrderAgain:output_type -> innkeeper.shop.v1.OrderAgainResponse
+	13, // [13:17] is the sub-list for method output_type
+	9,  // [9:13] is the sub-list for method input_type
+	9,  // [9:9] is the sub-list for extension type_name
+	9,  // [9:9] is the sub-list for extension extendee
+	0,  // [0:9] is the sub-list for field type_name
 }
 
 func init() { file_innkeeper_shop_v1_again_proto_init() }
@@ -516,6 +660,7 @@ func file_innkeeper_shop_v1_again_proto_init() {
 	if File_innkeeper_shop_v1_again_proto != nil {
 		return
 	}
+	file_innkeeper_shop_v1_domains_proto_init()
 	file_innkeeper_shop_v1_shop_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{
@@ -523,7 +668,7 @@ func file_innkeeper_shop_v1_again_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_innkeeper_shop_v1_again_proto_rawDesc), len(file_innkeeper_shop_v1_again_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   6,
+			NumMessages:   8,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

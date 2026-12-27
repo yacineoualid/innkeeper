@@ -948,8 +948,12 @@ func (s *Service) sendMoney(ctx context.Context, id uuid.UUID) error {
 			return err
 		}
 		a := amount(rest, w.Currency).String()
+		why := org.Name + " withdrew from " + w.What
+		if w.How == howHost {
+			why = w.What + " could not be had, so " + org.Name + " gets the money for it back"
+		}
 		return s.tell(ctx, tx, q, "Innkeeper: send "+a+" back to "+org.Name,
-			org.Name+" withdrew from "+w.What+". "+a+" of theirs did not come through a payment service, so send it back with a transfer, by "+w.ReceivedAt.AddDate(0, 0, moneyDays).Format("2 January 2006")+" at the latest. Then write that down on the customer's page:\n\n"+
+			why+". "+a+" of theirs did not come through a payment service, so send it back with a transfer, by "+w.ReceivedAt.AddDate(0, 0, moneyDays).Format("2 January 2006")+" at the latest. Then write that down on the customer's page:\n\n"+
 				s.cfg.PublicURL+"/console/customers/"+org.ID.String()+"\n")
 	})
 	if err != nil {
@@ -1012,7 +1016,7 @@ func (s *Service) ListWithdrawals(ctx context.Context, _ *billingv1.ListWithdraw
 		w := r.Withdrawal
 		m := &billingv1.Withdrawal{
 			Id: w.ID.String(), ReceivedAt: timestamppb.New(w.ReceivedAt), Name: w.Name, Contract: cmp.Or(w.What, w.Contract), Email: w.Email, CustomerName: r.CustomerName, MoneyBy: timestamppb.New(day(w.ReceivedAt).AddDate(0, 0, moneyDays)),
-			Problem: w.Problem, Refused: w.State == withdrawalRefused, CarriedOut: w.State == withdrawalDone,
+			Problem: w.Problem, Refused: w.State == withdrawalRefused, CarriedOut: w.State == withdrawalDone, NotToBeHad: w.How == howHost,
 		}
 		if w.CustomerID != nil {
 			m.CustomerId = w.CustomerID.String()
