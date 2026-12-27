@@ -700,6 +700,7 @@ func serve(ctx context.Context, o options, log *slog.Logger) int {
 	var background sync.WaitGroup
 	background.Go(func() { backupSvc.Run(serveCtx) })
 	background.Go(func() { all.billing.Run(serveCtx) })
+	background.Go(func() { all.billing.RunCancellations(serveCtx) })
 	background.Go(func() { all.backIn.Run(serveCtx) })
 	background.Go(func() { all.hosting.Run(serveCtx) })
 	background.Go(func() { all.monitor.Run(serveCtx) })

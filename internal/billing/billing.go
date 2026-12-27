@@ -18,6 +18,7 @@ import (
 
 	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/billing/v1/billingv1connect"
 	salesv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/sales/v1"
+	"github.com/yacineoualid/innkeeper/internal/auth"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
 	"github.com/yacineoualid/innkeeper/internal/mailer"
 	"github.com/yacineoualid/innkeeper/internal/money"
@@ -57,6 +58,11 @@ type Service struct {
 	log   *slog.Logger
 	// wake has what is due billed at once.
 	wake chan struct{}
+	// cancelled has what came in on the public page looked at. Cancels bounds what comes in,
+	// and strangers, with one key for all, the emails to addresses that nobody here knows.
+	cancelled chan struct{}
+	cancels   *auth.Limiter
+	strangers *auth.Limiter
 	// rates says when the rates of exchange were read last.
 	rates struct {
 		sync.Mutex
@@ -71,6 +77,7 @@ var (
 	_ billingv1connect.BooksServiceHandler           = (*Service)(nil)
 	_ billingv1connect.RenewalServiceHandler         = (*Service)(nil)
 	_ billingv1connect.EndingServiceHandler          = (*Service)(nil)
+	_ billingv1connect.CancellationServiceHandler    = (*Service)(nil)
 	_ billingv1connect.BillingSettingsServiceHandler = (*Service)(nil)
 )
 
@@ -88,7 +95,10 @@ func New(st *store.Store, cfg Config, log *slog.Logger) *Service {
 	if cfg.Tell == nil {
 		cfg.Tell = func(context.Context, pgx.Tx, *db.Queries, string, string) (bool, error) { return false, nil }
 	}
-	return &Service{store: st, cfg: cfg, log: log, wake: make(chan struct{}, 1)}
+	return &Service{
+		store: st, cfg: cfg, log: log, wake: make(chan struct{}, 1), cancelled: make(chan struct{}, 1),
+		cancels: auth.NewLimiter(cancelBurst, cancelRefill, cfg.Now), strangers: auth.NewLimiter(strangersBurst, strangersRefill, cfg.Now),
+	}
 }
 
 // Register adds the services to the web API's server.
@@ -99,6 +109,7 @@ func (s *Service) Register(server *connect.Server) {
 	billingv1connect.RegisterBooksServiceHandler(server, s)
 	billingv1connect.RegisterRenewalServiceHandler(server, s)
 	billingv1connect.RegisterEndingServiceHandler(server, s)
+	billingv1connect.RegisterCancellationServiceHandler(server, s)
 	billingv1connect.RegisterBillingSettingsServiceHandler(server, s)
 }
 

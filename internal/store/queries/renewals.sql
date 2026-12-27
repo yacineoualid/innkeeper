@@ -21,7 +21,7 @@ GROUP BY s.customer_id ORDER BY min(s.billed_to), s.customer_id;
 -- name: LivingSubscriptions :many
 -- What a customer has, or all of them: hosting, then the extras for projects, then the rest.
 SELECT sqlc.embed(s), p.name AS product_name, p.kind, p.by_hand, sqlc.embed(c), o.name AS customer_name,
-    coalesce(a.name, '')::text AS project_name, a.subscription_id AS hosting_id
+    coalesce(a.name, '')::text AS project_name, a.id AS project_id, a.subscription_id AS hosting_id
 FROM subscriptions s
 JOIN products p ON p.id = s.product_id
 JOIN product_prices c ON c.id = s.price_id

@@ -1,0 +1,105 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.billing.v1;
+
+import "google/protobuf/timestamp.proto";
+import "innkeeper/options/v1/options.proto";
+
+// CancellationService has the page on which people end a contract without signing in, with
+// what § 312k of the German Civil Code asks for (ADR-0048, decisions 13 and 14).
+service CancellationService {
+  // ReadCancellationPage says whether there is such a page here.
+  rpc ReadCancellationPage(ReadCancellationPageRequest) returns (ReadCancellationPageResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.access) = ACCESS_PUBLIC;
+  }
+  // Cancel takes a declaration. A confirmation goes to its address by email. The answer says
+  // nothing of whether there is such a customer or contract. ResourceExhausted if too many
+  // come in from one network, or for one address.
+  rpc Cancel(CancelRequest) returns (CancelResponse) {
+    option (innkeeper.options.v1.access) = ACCESS_PUBLIC;
+  }
+  // ListCancellations returns those that Innkeeper could not enter by itself, or not confirm.
+  rpc ListCancellations(ListCancellationsRequest) returns (ListCancellationsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "sales.read";
+  }
+  // CloseCancellation takes one off that list, once somebody dealt with it.
+  rpc CloseCancellation(CloseCancellationRequest) returns (CloseCancellationResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+  }
+}
+
+message ReadCancellationPageRequest {}
+
+message ReadCancellationPageResponse {
+  bool offered = 1;
+  // Whose contracts these are.
+  string host = 2;
+  // The host's address for emails. Empty for none.
+  string host_email = 3;
+  // In which the page comes at first: "en" or "de".
+  string language = 4;
+}
+
+message CancelRequest {
+  // For a good cause, without notice. If not, it is an ordinary one.
+  bool extraordinary = 1;
+  // Needed for an extraordinary one. Up to 1,000 characters.
+  string reason = 2;
+  string name = 3;
+  // An address or a customer's number, for whoever wants to say it.
+  string identity = 4;
+  // Which contract, such as a project, a domain or a product.
+  string contract = 5;
+  // Where the confirmation goes.
+  string email = 6;
+  // Unset for as soon as possible.
+  google.protobuf.Timestamp ends_on = 7;
+  // "en" or "de".
+  string language = 8;
+}
+
+message CancelResponse {
+  google.protobuf.Timestamp received_at = 1;
+  // What was declared, with the time, to keep.
+  string text = 2;
+  // A confirmation goes out by email.
+  bool emailed = 3;
+}
+
+message ListCancellationsRequest {}
+
+// Cancellation is one that the staff have to look at.
+message Cancellation {
+  string id = 1;
+  google.protobuf.Timestamp received_at = 2;
+  bool extraordinary = 3;
+  string reason = 4;
+  string name = 5;
+  string identity = 6;
+  string contract = 7;
+  string email = 8;
+  google.protobuf.Timestamp ends_on = 9;
+  // The customer whose address it is. Empty for none, and for more than one.
+  string customer_id = 10;
+  string customer_name = 11;
+  // Why no confirmation could be sent. Empty if one was, or is on its way.
+  string problem = 12;
+  // What ends by it already, and the last day. Empty if somebody has to find the contract.
+  string entered = 13;
+  google.protobuf.Timestamp entered_on = 14;
+}
+
+message ListCancellationsResponse {
+  // Up to 200, the oldest first.
+  repeated Cancellation cancellations = 1;
+}
+
+message CloseCancellationRequest {
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+}
+
+message CloseCancellationResponse {}

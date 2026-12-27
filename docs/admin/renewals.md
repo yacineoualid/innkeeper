@@ -67,6 +67,24 @@ Consumers are all who did not say that they are a firm in their [billing details
 
 Innkeeper counts from the day on which you gave it to them. If somebody had it with you for longer than that, end it for them on the right day.
 
+### Without signing in
+
+At the foot of the panel and of its sign-in page is a link, **Verträge hier kündigen**, or **Cancel contracts here**. It leads to the page `/cancel`, on which people end a contract without an account. German law ([§ 312k BGB](https://www.gesetze-im-internet.de/bgb/__312k.html)) asks for such a page from whoever has consumers conclude contracts on their site, and names the words on its buttons and what it may ask. If it is missing, consumers can leave at any time without notice.
+
+**Put a link to it on your own website, too**, with those words, where people can always see it: `https://panel.example.com/cancel`. The page is in German if you are in Germany or Austria, and can be switched to English.
+
+What comes in there:
+
+- **They get a confirmation at once** by email, with what they wrote, the day and the time. The page shows the same, to save as a file. For the email, you need a [mail relay](setup-and-settings.md).
+- **If it is clear which contract they mean, it ends by itself**, by the same rules as in the panel. For that, the email address has to be that of an owner of the customer, or the one for bills, and the contract has to be named by its project, a domain or the product, or be their only one. All owners of the customer get an email about it, and can take it back.
+- **If not, you hear of it**, by email and on the page under **Cancellations that need you**. That is also so for one *without notice*, as somebody has to judge the cause. End the contract on the customer's page. They get the day by email. Then choose **Done**.
+
+Do not let these wait. In doubt, a contract ends on the first day that is possible, counted from the time at which the cancellation came in.
+
+The page does not say whether there is such a customer. From one network, ten can come in an hour, and for one address five a day.
+
+> Whether a host may ask for a sign-in, the German Federal Court decides on [14 January 2027](https://www.bundesgerichtshof.de/SharedDocs/Pressemitteilungen/DE/2026/2026133.html). Innkeeper asks for none.
+
 ### By you
 
 **End…** on the customer's page has three ways: as if they ended it today, on a day of your choice, or now. For the last two, you say whether the project stays, and whether the money for the time after comes back.
