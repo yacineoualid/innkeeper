@@ -46,6 +46,7 @@ import {
   siteKind,
   useBackends,
   usePhpVersions,
+  usualFolder,
 } from "./SiteStack.tsx";
 import { WordPressCard } from "./WordPressCard.tsx";
 
@@ -606,6 +607,7 @@ function NewSite({
   const version = chosenVersion || defaultPhpVersion(versions);
   const [chosenApp, setApp] = useState("");
   const app = chosenBackend(apps, chosenApp);
+  const [folder, setFolder] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>();
 
@@ -628,10 +630,12 @@ function NewSite({
         phpVersion: kind === "php" ? version : "",
         appProcessId: kind === "app" ? app?.ref.processId : undefined,
         appContainer: kind === "app" ? app?.ref.container : undefined,
+        folder: kind === "app" ? "" : folder.trim(),
         besideOthers,
       });
       setName("");
       setDomain("");
+      setFolder("");
       await onCreated();
     } catch (e) {
       setError(e);
@@ -654,7 +658,7 @@ function NewSite({
       <div className="grid gap-3 sm:grid-cols-2">
         <Field
           label="Site name"
-          hint="3 to 32 lowercase letters, digits and hyphens. Its files go in sites/<name>/public in the project's home."
+          hint="3 to 32 lowercase letters, digits and hyphens."
           value={name}
           onChange={(e) => setName(e.target.value)}
           autoComplete="off"
@@ -688,6 +692,19 @@ function NewSite({
         <PhpVersionSelect versions={versions} value={version} onChange={setVersion} />
       )}
       {kind === "app" && <AppSelect apps={apps} value={app?.key ?? ""} onChange={setApp} />}
+      {kind !== "app" && (
+        <Field
+          label="Folder"
+          hint="Optional: where its files are in the project's home, such as public_html."
+          value={folder}
+          onChange={(e) => setFolder(e.target.value)}
+          placeholder={usualFolder(name.trim() || "name")}
+          autoComplete="off"
+          autoCapitalize="none"
+          spellCheck={false}
+          maxLength={200}
+        />
+      )}
       <DomainRefused error={error} busy={busy} onAllow={() => void create(true)} />
       <div>
         <Button type="submit" variant="primary" busy={busy}>

@@ -140,7 +140,7 @@ func TestPageCachePlugin(t *testing.T) {
 	content := filepath.Join(public, "wp-content")
 	plugin := filepath.Join(content, "mu-plugins", pluginName)
 	s := &sites{root: root, fchown: unix.Fchown, log: slog.New(slog.DiscardHandler)}
-	spec := &agentv1.SiteSpec{Account: "alice", Uid: uid, Name: "blog", Kind: site.KindPHP, PageCacheSeconds: 60}
+	spec := &agentv1.SiteSpec{Account: "alice", Uid: uid, Name: "blog", Kind: site.KindPHP, PageCacheSeconds: 60, DocumentRoot: site.DocumentRoot("alice", "blog", "")}
 	there := func() bool {
 		b, err := os.ReadFile(plugin) //nolint:gosec // the test's own
 		return err == nil && string(b) == webstack.PageCachePlugin

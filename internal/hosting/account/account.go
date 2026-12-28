@@ -62,6 +62,28 @@ const (
 	BytesPerFile = 16 << 10
 )
 
+// OldHomesDir has a file for each account whose home was elsewhere on the server
+// that it comes from, with that path (ADR-0060, decision 7). The cage shows the
+// home there, too. Only root writes it, and it is no secret.
+const OldHomesDir = "/etc/innkeeper/homes"
+
+var oldHomeRE = regexp.MustCompile(`^/home[0-9]{0,2}/[a-z][a-z0-9_-]{0,31}$`)
+
+// CheckOldHome reports why an account's home cannot be shown at a place where it
+// was before. An empty one is nowhere.
+func CheckOldHome(name, oldHome string) error {
+	if oldHome == "" {
+		return nil
+	}
+	if !oldHomeRE.MatchString(oldHome) {
+		return errors.New("an old home is a path such as /home/anna or /home2/anna")
+	}
+	if oldHome == Home(name) {
+		return errors.New("the old home is where the home is now")
+	}
+	return nil
+}
+
 var nameRE = regexp.MustCompile(`^[a-z][a-z0-9]{2,15}$`)
 
 // reserved are names that system users, services and well-known mail roles

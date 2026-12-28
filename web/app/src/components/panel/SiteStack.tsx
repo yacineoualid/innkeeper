@@ -153,12 +153,17 @@ export interface SiteStack {
     maxExecutionSeconds: number;
     displayErrors: boolean;
   };
+  /** Its folder in the project's home; "" for the usual one, undefined to keep it. */
+  folder?: string;
 }
 
 /**
  * Changes what a site runs: static files or PHP, and for PHP its version
  * and the php.ini settings the panel offers (ADR-0021).
  */
+/** Where the files of a site are that has no folder of its own. */
+export const usualFolder = (name: string) => `sites/${name}/public`;
+
 export function SiteStackForm({
   site,
   versions,
@@ -183,12 +188,15 @@ export function SiteStackForm({
   const [upload, setUpload] = useState(String(settings?.uploadMaxMib ?? 64));
   const [seconds, setSeconds] = useState(String(settings?.maxExecutionSeconds ?? 60));
   const [displayErrors, setDisplayErrors] = useState(settings?.displayErrors ?? false);
+  const [folder, setFolder] = useState(site.folder || usualFolder(site.name));
   const [error, setError] = useState<string>();
 
   async function submit(event: FormEvent) {
     event.preventDefault();
+    const wanted = folder.trim() === usualFolder(site.name) ? "" : folder.trim();
+    const files = wanted === site.folder ? {} : { folder: wanted };
     if (kind === "static") {
-      await onSave({ kind: SiteKind.STATIC, phpVersion: "" });
+      await onSave({ kind: SiteKind.STATIC, phpVersion: "", ...files });
       return;
     }
     if (kind === "app") {
@@ -218,7 +226,7 @@ export function SiteStackForm({
       return;
     }
     setError(undefined);
-    await onSave({ kind: SiteKind.PHP, phpVersion: version, phpSettings });
+    await onSave({ kind: SiteKind.PHP, phpVersion: version, phpSettings, ...files });
   }
 
   const { memoryLimitMib: m, uploadMaxMib: u, maxExecutionSeconds: t } = phpLimits;
@@ -286,6 +294,18 @@ export function SiteStackForm({
             files, which PHP reads as usual.
           </p>
         </>
+      )}
+      {kind !== "app" && (
+        <Field
+          label="Folder"
+          hint="With the site's files, from the project's home. Another folder shows other files: none are moved."
+          value={folder}
+          onChange={(e) => setFolder(e.target.value)}
+          autoComplete="off"
+          autoCapitalize="none"
+          spellCheck={false}
+          maxLength={200}
+        />
       )}
       {kind === "app" && site.kind !== SiteKind.APP && (
         <Notice tone="info">

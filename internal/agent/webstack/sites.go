@@ -12,6 +12,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -27,6 +28,9 @@ type Site struct {
 	Name    string
 	// Root is the document root, such as /home/alice/sites/blog/public.
 	Root string
+	// OldHome is where the account's home was on another server, such as
+	// /home2/anna: its programs find it there, too. Empty for nowhere.
+	OldHome string
 	// Hosts are the names Apache answers for the site: its domains that
 	// serve it and its preview. Aliases that redirect stay at the edge.
 	Hosts    []string
@@ -65,6 +69,8 @@ const (
 // pool is one PHP-FPM master: an account's PHP version, the tools', or an account's
 // webmail.
 type pool struct {
+	// oldHome is where the account's home was elsewhere; empty for nowhere.
+	oldHome     string
 	account     string
 	uid         uint32
 	version     string
@@ -139,7 +145,7 @@ func (s *Stack) Sync(ctx context.Context, sites []Site, tools *Tools, webmail ..
 		}
 		name := poolName(st.Account, st.PHP)
 		p := pools[name]
-		p.account, p.uid, p.version = st.Account, st.UID, st.PHP
+		p.account, p.uid, p.version, p.oldHome = st.Account, st.UID, st.PHP, st.OldHome
 		p.maxChildren = max(p.maxChildren, st.MaxChildren)
 		pools[name] = p
 		for file, conf := range vhostConfs(st, lay.logDir) {
@@ -451,10 +457,10 @@ func (s *Stack) labelSites(ctx context.Context, sites []Site, tools bool) error 
 		if s.ready["label "+st.Root] || !s.exists(st.Root) {
 			continue
 		}
-		if err := s.fcontext(ctx, siteType, st.Root+"(/.*)?"); err != nil {
+		if err := s.fcontext(ctx, siteType, regexp.QuoteMeta(st.Root)+"(/.*)?"); err != nil {
 			return err
 		}
-		if err := s.fcontext(ctx, siteType, publishedStorage(st)+"(/.*)?"); err != nil {
+		if err := s.fcontext(ctx, siteType, regexp.QuoteMeta(publishedStorage(st))+"(/.*)?"); err != nil {
 			return err
 		}
 		if err := s.Run.Run(ctx, nil, "restorecon", "-R", st.Root); err != nil {

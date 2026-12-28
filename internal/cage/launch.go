@@ -19,6 +19,8 @@ import (
 	"strings"
 
 	"golang.org/x/sys/unix"
+
+	"github.com/yacineoualid/innkeeper/internal/hosting/account"
 )
 
 // Bwrap is bubblewrap, where Ubuntu and AlmaLinux install it. The launcher
@@ -70,12 +72,31 @@ func Current() (Account, error) {
 		return Account{}, fmt.Errorf("cage: group ID %q: %w", u.Gid, err)
 	}
 	return Account{
-		Name:  u.Username,
-		UID:   uint32(uid),
-		GID:   uint32(gid),
-		Home:  u.HomeDir,
-		Shell: loginShell(u.Username),
+		Name:    u.Username,
+		UID:     uint32(uid),
+		GID:     uint32(gid),
+		Home:    u.HomeDir,
+		OldHome: oldHome(u.Username),
+		Shell:   loginShell(u.Username),
 	}, nil
+}
+
+// oldHomesDir is where the agent writes down old homes. Tests change it.
+var oldHomesDir = account.OldHomesDir
+
+// oldHome returns where the account's home was elsewhere, as the agent wrote it
+// down, or "". One that is not valid is none: the account's shell should not
+// depend on it.
+func oldHome(name string) string {
+	b, err := os.ReadFile(path.Join(oldHomesDir, name)) //nolint:gosec // root's own folder, and the name of a user that there is
+	if err != nil {
+		return ""
+	}
+	old := strings.TrimSpace(string(b))
+	if account.CheckOldHome(name, old) != nil {
+		return ""
+	}
+	return old
 }
 
 // Launch is ik-cage. Run as an account, it runs cmd in the account's cage,

@@ -372,6 +372,9 @@ message Site {
   // How long the server keeps a page for the next visitors; 0 for not at all.
   // Of a site that turned static, it says what holds when it turns back.
   uint32 cache_seconds = 22;
+  // Its folder in the project's home, if that is not sites/<name>/public, such
+  // as public_html.
+  string folder = 23;
 }
 
 // SiteInstallation is an app on its way into a site (ADR-0027, decision 5).
@@ -459,6 +462,10 @@ message CreateSiteRequest {
   // For staff: take the domain although others have one beside it. See
   // DomainBesideOthers.
   bool beside_others = 9;
+  // Where its files are, as a path from the project's home, such as
+  // public_html; empty for sites/<name>/public. A folder may be in that of
+  // another site.
+  string folder = 10;
 }
 
 // CreateSiteResponse holds the new site.
@@ -528,6 +535,9 @@ message UpdateSiteRequest {
   // neither keeps the current one.
   string app_process_id = 5 [(innkeeper.options.v1.names) = NAMES_PROCESS];
   ContainerBackend app_container = 6;
+  // The folder with its files; empty for sites/<name>/public, unset to keep
+  // the current one. No file is moved.
+  optional string folder = 7;
 }
 
 // UpdateSiteResponse holds the changed site.

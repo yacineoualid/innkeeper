@@ -27,15 +27,20 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/yacineoualid/innkeeper/internal/hosting/account"
 )
 
 // Account is the account that the cage is for.
 type Account struct {
-	Name  string
-	UID   uint32
-	GID   uint32
-	Home  string // absolute, such as /home/jdoe
-	Shell string // the login shell inside the cage, such as /bin/bash
+	Name string
+	UID  uint32
+	GID  uint32
+	Home string // absolute, such as /home/jdoe
+	// OldHome is where the home was on the server that the account comes from,
+	// such as /home2/jdoe: the cage shows it there, too. Empty for nowhere.
+	OldHome string
+	Shell   string // the login shell inside the cage, such as /bin/bash
 }
 
 // Options change the cage.
@@ -189,6 +194,12 @@ func Build(a Account, cmd []string, o Options) (*Plan, error) {
 	// The account's home and nothing else under its parent.
 	add("--tmpfs", path.Dir(a.Home))
 	add("--bind", a.Home, a.Home)
+	if a.OldHome != "" {
+		if path.Dir(a.OldHome) != path.Dir(a.Home) {
+			add("--tmpfs", path.Dir(a.OldHome))
+		}
+		add("--bind", a.Home, a.OldHome)
+	}
 	dir := a.Home
 	if o.Dir != "" {
 		if !InHome(a, o.Dir) {
@@ -246,6 +257,8 @@ func (a Account) check() error {
 		return fmt.Errorf("cage: the home directory %q is not a clean absolute path", a.Home)
 	case path.Dir(a.Home) == "/":
 		return fmt.Errorf("cage: the home directory %q is at the top of the file system", a.Home)
+	case account.CheckOldHome(a.Name, a.OldHome) != nil:
+		return fmt.Errorf("cage: the old home %q is not one that can be shown", a.OldHome)
 	case !path.IsAbs(a.Shell):
 		return fmt.Errorf("cage: the shell %q is not an absolute path", a.Shell)
 	}

@@ -11361,7 +11361,10 @@ type AccountSpec struct {
 	// that the node is in, but for what the firewall's object opens, and make few connections to
 	// where others sign in. On a node with such an account, no project reaches what another one
 	// opens there.
-	OfCustomer    bool `protobuf:"varint,8,opt,name=of_customer,json=ofCustomer,proto3" json:"of_customer,omitempty"`
+	OfCustomer bool `protobuf:"varint,8,opt,name=of_customer,json=ofCustomer,proto3" json:"of_customer,omitempty"`
+	// Where its home was on the server that it comes from, such as /home2/anna
+	// (ADR-0060). Its programs find the home there, too. Empty for nowhere else.
+	OldHome       string `protobuf:"bytes,9,opt,name=old_home,json=oldHome,proto3" json:"old_home,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -11450,6 +11453,13 @@ func (x *AccountSpec) GetOfCustomer() bool {
 		return x.OfCustomer
 	}
 	return false
+}
+
+func (x *AccountSpec) GetOldHome() string {
+	if x != nil {
+		return x.OldHome
+	}
+	return ""
 }
 
 // SshKey is a public key of an account. Nothing in it is secret.
@@ -13033,7 +13043,8 @@ type SiteSpec struct {
 	// app_port answers (ADR-0025).
 	Kind string `protobuf:"bytes,4,opt,name=kind,proto3" json:"kind,omitempty"`
 	// The document root, inside the account's home, such as
-	// /home/alice/sites/blog/public.
+	// /home/alice/sites/blog/public or /home/alice/public_html. It may be in
+	// that of another site.
 	DocumentRoot string        `protobuf:"bytes,5,opt,name=document_root,json=documentRoot,proto3" json:"document_root,omitempty"`
 	Domains      []*SiteDomain `protobuf:"bytes,6,rep,name=domains,proto3" json:"domains,omitempty"`
 	// For a PHP site.
@@ -20777,7 +20788,7 @@ const file_innkeeper_agent_v1_agent_proto_rawDesc = "" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
 	"\x04type\x18\x02 \x01(\tR\x04type\x12\x10\n" +
 	"\x03ttl\x18\x03 \x01(\rR\x03ttl\x12\x1a\n" +
-	"\bcontents\x18\x04 \x03(\tR\bcontents\"\x92\x02\n" +
+	"\bcontents\x18\x04 \x03(\tR\bcontents\"\xad\x02\n" +
 	"\vAccountSpec\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x10\n" +
 	"\x03uid\x18\x02 \x01(\rR\x03uid\x129\n" +
@@ -20787,7 +20798,8 @@ const file_innkeeper_agent_v1_agent_proto_rawDesc = "" +
 	"\tsuspended\x18\x06 \x01(\bR\tsuspended\x12\x18\n" +
 	"\aclosely\x18\a \x01(\bR\aclosely\x12\x1f\n" +
 	"\vof_customer\x18\b \x01(\bR\n" +
-	"ofCustomer\"O\n" +
+	"ofCustomer\x12\x19\n" +
+	"\bold_home\x18\t \x01(\tR\aoldHome\"O\n" +
 	"\x06SshKey\x12\x12\n" +
 	"\x04type\x18\x01 \x01(\tR\x04type\x12\x1d\n" +
 	"\n" +

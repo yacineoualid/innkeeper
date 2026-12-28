@@ -402,6 +402,11 @@ describe("Sites", () => {
     fireEvent.change(within(form).getByLabelText("Domain"), {
       target: { value: "shop.example.com" },
     });
+    expect(within(form).getByLabelText("Folder")).toHaveAttribute(
+      "placeholder",
+      "sites/shop/public",
+    );
+    fireEvent.change(within(form).getByLabelText("Folder"), { target: { value: "public_html" } });
     fireEvent.click(within(form).getByRole("button", { name: "Create site" }));
     await waitFor(() =>
       expect(create).toHaveBeenCalledWith(
@@ -409,6 +414,7 @@ describe("Sites", () => {
           projectId: "a1",
           name: "shop",
           domain: "shop.example.com",
+          folder: "public_html",
           addWww: true,
         }),
       ),
@@ -747,6 +753,26 @@ describe("Sites", () => {
       expect(update).toHaveBeenCalledWith(
         expect.objectContaining({ id: "s1", kind: SiteKind.APP, appProcessId: "p1" }),
       ),
+    );
+  });
+
+  it("changes the folder of a site, and keeps it otherwise", async () => {
+    const update = vi.fn();
+    renderWithApi(<Sites projectId="a1" canManage />, api({ update }));
+    fireEvent.click(await screen.findByRole("button", { name: "Change what blog runs" }));
+    const form = screen.getByRole("form", { name: "What blog runs" });
+    const folder = within(form).getByLabelText("Folder");
+    expect(folder).toHaveValue("sites/blog/public");
+    fireEvent.click(within(form).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(update).toHaveBeenCalledTimes(1));
+    expect(update.mock.calls[0]?.[0].folder).toBeUndefined();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Change what blog runs" }));
+    const again = screen.getByRole("form", { name: "What blog runs" });
+    fireEvent.change(within(again).getByLabelText("Folder"), { target: { value: "public_html" } });
+    fireEvent.click(within(again).getByRole("button", { name: "Save" }));
+    await waitFor(() =>
+      expect(update).toHaveBeenLastCalledWith(expect.objectContaining({ folder: "public_html" })),
     );
   });
 

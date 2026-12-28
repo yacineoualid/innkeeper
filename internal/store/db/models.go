@@ -806,6 +806,7 @@ type HostingAccount struct {
 	SuspendedFor   string
 	SubscriptionID *uuid.UUID
 	EndedWith      *uuid.UUID
+	OldHome        string
 }
 
 type IncomeEnd struct {
@@ -1854,6 +1855,7 @@ type Site struct {
 	RulesVersion           int64
 	Had                    []byte
 	Preview                string
+	Folder                 string
 }
 
 type SiteCheck struct {

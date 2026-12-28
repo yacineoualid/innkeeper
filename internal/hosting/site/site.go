@@ -105,9 +105,61 @@ func WWW(domain string) string {
 }
 
 // DocumentRoot is the directory a site's files are served from, in its
-// project's home (ADR-0020, Q1).
-func DocumentRoot(accountName, siteName string) string {
-	return path.Join(account.Home(accountName), "sites", siteName, "public")
+// project's home: the folder that it has of its own (ADR-0060, decision 5), or
+// sites/NAME/public (ADR-0020, Q1).
+func DocumentRoot(accountName, siteName, folder string) string {
+	if folder == "" {
+		folder = usualFolder(siteName)
+	}
+	return path.Join(account.Home(accountName), folder)
+}
+
+func usualFolder(siteName string) string { return path.Join("sites", siteName, "public") }
+
+// maxFolder and maxFolderDepth bound a site's folder.
+const (
+	maxFolder      = 200
+	maxFolderDepth = 10
+)
+
+// folderPart is a folder's name that is the same in Apache's settings, in
+// SELinux's rules and for a shell. A name that begins with a dot is none: what
+// is in such folders is not for visitors.
+var folderPart = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9._@+-]*$`)
+
+// CheckFolder reports why a site cannot have its files in folder, a path from
+// the home. An empty one is the usual place.
+func CheckFolder(folder string) error {
+	if folder == "" {
+		return nil
+	}
+	parts := strings.Split(folder, "/")
+	if len(folder) > maxFolder || len(parts) > maxFolderDepth {
+		return errors.New("the folder's path is too long")
+	}
+	for _, p := range parts {
+		if !folderPart.MatchString(p) {
+			return errors.New("a folder is a path from the home, such as public_html or shop/public, of letters, digits and . _ - @ +; no name in it begins with a dot")
+		}
+	}
+	return nil
+}
+
+// CleanFolder makes of what somebody typed the folder that CheckFolder takes:
+// without slashes at its ends, and empty for the site's usual place.
+func CleanFolder(siteName, folder string) string {
+	folder = strings.Trim(strings.TrimSpace(folder), "/")
+	if folder == usualFolder(siteName) {
+		return ""
+	}
+	return folder
+}
+
+// FolderOf returns the folder that a document root is, as a path from the home
+// of the account, if a site can have it.
+func FolderOf(accountName, documentRoot string) (string, bool) {
+	folder, ok := strings.CutPrefix(documentRoot, account.Home(accountName)+"/")
+	return folder, ok && folder != "" && CheckFolder(folder) == nil
 }
 
 // PreviewZone holds the previews' names until the project's own domain

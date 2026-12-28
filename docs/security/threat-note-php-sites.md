@@ -29,6 +29,7 @@ This note covers PHP sites: Apache with `.htaccess` files, and each account's ow
 | Reading logs ties up the server or the control plane | Answers are at most 1 MiB, an agent runs 8 requests at a time and refuses more, the control plane keeps 32 waiting per server and gives up after 10 seconds (ADR-0022) | `TestRequestsLimit`, `TestAsk` |
 | A bad virtual host stops Apache for every site | The agent checks the configuration before it reloads Apache, and puts back the virtual hosts it changed if the check fails; a reload is graceful | `TestSyncUbuntu` ("a configuration Apache refuses") |
 | A tampered package or repository installs other code as root | The agent installs only from its own fixed list, from repositories signed with keys pinned in the agent (Ondřej Surý's and Remi's, fetched by fingerprint); the control plane never names a package | `TestEnsureUbuntu`, `TestEnsureRHEL`; the server checks install from them on every run |
+| A visitor asks for a PHP file with another ending, such as `old.phtml` or `config.phps`, and gets its source | `.php`, `.phtml`, `.php5`, `.php7` and `.php8` run as PHP. Any other ending that sounds like PHP, in any case, is refused with 403 (ADR-0060) | `TestSyncMovedSite`; tried with Apache 2.4 and PHP 8.3 and sixteen names |
 | A PHP site that turns static shows its PHP source, such as `wp-config.php` | The edge never serves PHP source as a file (`.php`, `.phtml`, `.phar` and the like) | `TestServeStatic` |
 | Sessions are lost, or read by another account | Sessions live in `~/.php/sessions`, mode 0700, made by the agent without following links; `PHP_ADMIN_VALUE` cannot move them | `TestPHPSiteServedByApache` |
 
@@ -36,6 +37,7 @@ This note covers PHP sites: Apache with `.htaccess` files, and each account's ow
 
 - **One Apache serves every PHP site.** A flaw in Apache, or a module it loads, reaches every site's files. Apache's user reads only the sites (the `innkeeper-web` group and, on AlmaLinux, SELinux labels), not the rest of the homes.
 - **The panel's PHP settings can be changed by the account**: a `.user.ini` file wins over them. They are the account's own settings, inside its own limits.
+- **A copy of a PHP file with an ending that has nothing of PHP**, such as `config.php.bak`, is sent as text, as by every Apache. Nothing refuses such names here.
 - **PHP 7.4 and 8.1 get no security fixes** from the PHP project. The panel offers them for old sites only, marked.
 - **The panel shows a log's latest lines, not a live view**, and not the rotated files. Following a log, or reading an older day, is done on the server for now. Reads are not audited, as the owner decided (ADR-0022): they change nothing, and logging every refresh would bury the audit log.
 - **AlmaLinux's SELinux rules** for the pools' sockets were written from the policy, not tried: the server checks will show any denial. All else about PHP sites was tried on AlmaLinux 9.9 on 2026-12-22, in a container without SELinux.
