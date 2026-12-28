@@ -146,6 +146,7 @@ const actions: Record<string, string> = {
   "reports.contacts_saved": "Addresses for reports changed",
   "support.ticket_deleted": "Ticket deleted",
   "support.settings_saved": "Settings of the support changed",
+  "support.secret_read": "Read something secret in a ticket",
   "support.ticket_customer_set": "Said whose a ticket is",
   "support.mailbox_connected": "Mailbox of the support connected",
   "support.mailbox_disconnected": "Mailbox of the support disconnected",

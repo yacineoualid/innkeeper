@@ -2,7 +2,7 @@
 
 Your customers ask you for help in their panel, and you answer in the console, with their projects beside it. A question with its answers is a **ticket** ([ADR-0054](../adr/0054-the-support-desk.md)).
 
-> **Being built.** Asking and answering in the panel, in the console and by email are there. Still to come: files, saved answers, and what Innkeeper knows about whoever asks.
+> **Being built.** Asking and answering in the panel, in the console and by email are there, also with files. Still to come: saved answers, and what Innkeeper knows about whoever asks.
 
 ## What your customers see
 
@@ -10,7 +10,9 @@ Their panel has a page **Help** as soon as they have a project or an account wit
 
 - what it is about: *Something does not work*, *Bills and contracts* or *Something else*;
 - which project, domain or bill, if it is about one. Domains and bills are for a customer's owners;
-- a few words as the subject, and the text.
+- a few words as the subject, and the text;
+- [files](#files), such as a picture of the screen, which can be pasted into the text;
+- **something secret**, such as a password of the hoster that they come from. It has a field of its own.
 
 **What Innkeeper sees by itself stands there at once**: a site of that project that is down, a backup that failed, or that the project is suspended. It says that you see this, too, so many need not write.
 
@@ -34,6 +36,8 @@ On the page of a ticket:
 - **If somebody writes while you do**, the page says so, and you read it before you send. Nobody answers past anybody else.
 - **Write a note…** is for you and your staff. It has a colour of its own, and no email has it.
 - **Send, and close it** says in the email that you think that it is done, and how it goes on if it is not.
+
+**Something secret** that came with a message is sealed. You read it with a click, and the [audit log](staff-and-roles.md) says who did. It is erased as soon as the ticket is closed, however that happens. So ask for no passwords in the text, where they would stay for years.
 
 Addresses in what a customer writes cannot be clicked. Copy them if you have to, and look twice: whoever writes to you may want you to open something.
 
@@ -80,7 +84,8 @@ Answers go to whoever wrote, and to nobody who stands in *Cc*. **Answer to someb
 
 - **Its words.** Behind a link in it stands where it really leads. Pictures from elsewhere are not shown: they would tell the sender that you read it.
 - What it repeats from before is folded away.
-- **Save the whole email** gives you the email as it came, for 30 days. Files are in there, too. Open none that you did not expect.
+- Its [files](#files) are in the ticket, as far as they are taken.
+- **Save the whole email** gives you the email as it came, for 30 days, also with what was not taken. Open nothing that you did not expect.
 
 ### What is in no ticket
 
@@ -93,6 +98,20 @@ Answers go to whoever wrote, and to nobody who stands in *Cc*. **Answer to someb
 You can make a ticket of one, or refuse its sender from then on, also with a whole domain. After 30 days, all of it is deleted.
 
 Out-of-office answers go nowhere. If an answer of yours did not arrive, the ticket says so in a note.
+
+## Files
+
+A message can have ten files, of 10 MB each and 25 MB together.
+
+**What a computer runs or opens as a page is not taken**: programs, scripts, web pages, images of disks, Office files with macros, and archives that nobody can look into, such as those with a password. Innkeeper looks at what is in a file, and not only at its name, and into ZIP and TAR archives. The ticket says what is missing. Whoever wants to show you the files of a site leaves them in the project, and writes where.
+
+**Pictures are drawn anew**, and shown in the ticket. What was hidden in the file is gone from what you see, such as where a photo was taken. All else can only be saved.
+
+**With a scanner for viruses**, nobody can have a file before it has looked. That takes about a minute. A harmful one is deleted, and the ticket says so. If it came by email, the whole email still has it, for its 30 days. It is the same scanner as for [your projects' files](harmful-files.md), which you turn on for a server with 4 GB of memory. Without one, each file says that nobody has looked. No scanner knows everything: be careful with files that you did not expect.
+
+Your answers can have files, too. They go along with the email, up to 15 MB together. Larger ones are in the panel. Somebody without an account can only have what fits.
+
+Files are in Innkeeper's database, and so in [its backups](backups.md). **Settings of the support** says how much they take. They are deleted half a year after their ticket was closed.
 
 ## By itself
 

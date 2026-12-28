@@ -24,6 +24,27 @@ func (q *Queries) AcceptSender(ctx context.Context, sender string) (int64, error
 	return result.RowsAffected(), nil
 }
 
+const addEmailFile = `-- name: AddEmailFile :exec
+INSERT INTO ticket_files (message_id, name, size, state, content, created_at) VALUES ($1::uuid, $2, octet_length($3::bytea), 'coming', $3::bytea, $4)
+`
+
+type AddEmailFileParams struct {
+	MessageID uuid.UUID
+	Name      string
+	Content   []byte
+	Now       time.Time
+}
+
+func (q *Queries) AddEmailFile(ctx context.Context, arg AddEmailFileParams) error {
+	_, err := q.db.Exec(ctx, addEmailFile,
+		arg.MessageID,
+		arg.Name,
+		arg.Content,
+		arg.Now,
+	)
+	return err
+}
+
 const addOwnersToTicket = `-- name: AddOwnersToTicket :execrows
 INSERT INTO ticket_people (ticket_id, user_id)
 SELECT t.id, m.user_id FROM tickets t JOIN memberships m ON m.organization_id = t.customer_id AND m.role = 'owner' WHERE t.id = $1
@@ -145,6 +166,31 @@ func (q *Queries) AddSupportMailbox(ctx context.Context, arg AddSupportMailboxPa
 	return err
 }
 
+const addTicketFile = `-- name: AddTicketFile :one
+INSERT INTO ticket_files (user_id, name, size, state, content, created_at) VALUES ($1::uuid, $2, $3, 'coming', $4, $5) RETURNING id
+`
+
+type AddTicketFileParams struct {
+	UserID  uuid.UUID
+	Name    string
+	Size    int64
+	Content []byte
+	Now     time.Time
+}
+
+func (q *Queries) AddTicketFile(ctx context.Context, arg AddTicketFileParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, addTicketFile,
+		arg.UserID,
+		arg.Name,
+		arg.Size,
+		arg.Content,
+		arg.Now,
+	)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
 const addTicketPerson = `-- name: AddTicketPerson :exec
 INSERT INTO ticket_people (ticket_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING
 `
@@ -178,6 +224,30 @@ func (q *Queries) AddTicketWriter(ctx context.Context, arg AddTicketWriterParams
 		arg.Now,
 	)
 	return err
+}
+
+const addToTicketFile = `-- name: AddToTicketFile :one
+UPDATE ticket_files SET content = content || $1::bytea WHERE id = $2 AND user_id = $3::uuid AND message_id IS NULL AND state = 'coming' AND octet_length(content) + octet_length($1::bytea) <= size
+RETURNING name, size, octet_length(content)::bigint AS came
+`
+
+type AddToTicketFileParams struct {
+	Part   []byte
+	ID     uuid.UUID
+	UserID uuid.UUID
+}
+
+type AddToTicketFileRow struct {
+	Name string
+	Size int64
+	Came int64
+}
+
+func (q *Queries) AddToTicketFile(ctx context.Context, arg AddToTicketFileParams) (AddToTicketFileRow, error) {
+	row := q.db.QueryRow(ctx, addToTicketFile, arg.Part, arg.ID, arg.UserID)
+	var i AddToTicketFileRow
+	err := row.Scan(&i.Name, &i.Size, &i.Came)
+	return i, err
 }
 
 const answersGoTo = `-- name: AnswersGoTo :one
@@ -267,6 +337,20 @@ func (q *Queries) ChangeTicket(ctx context.Context, arg ChangeTicketParams) (int
 	return result.RowsAffected(), nil
 }
 
+const clearTicketFiles = `-- name: ClearTicketFiles :execrows
+UPDATE ticket_files f SET state = 'gone', content = ''::bytea, picture = NULL FROM ticket_messages m JOIN tickets t ON t.id = m.ticket_id
+WHERE m.id = f.message_id AND t.state = 'closed' AND t.since < $1 AND f.state NOT IN ('gone', 'harmful')
+`
+
+// Of tickets that were closed long ago.
+func (q *Queries) ClearTicketFiles(ctx context.Context, before time.Time) (int64, error) {
+	result, err := q.db.Exec(ctx, clearTicketFiles, before)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const closeSilentTickets = `-- name: CloseSilentTickets :execrows
 UPDATE tickets SET state = 'closed', since = $1::timestamptz WHERE state = 'answered' AND since < $2
 `
@@ -282,6 +366,17 @@ func (q *Queries) CloseSilentTickets(ctx context.Context, arg CloseSilentTickets
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const contentOfTicketFile = `-- name: ContentOfTicketFile :one
+SELECT content FROM ticket_files WHERE id = $1
+`
+
+func (q *Queries) ContentOfTicketFile(ctx context.Context, id uuid.UUID) ([]byte, error) {
+	row := q.db.QueryRow(ctx, contentOfTicketFile, id)
+	var content []byte
+	err := row.Scan(&content)
+	return content, err
 }
 
 const countAsked = `-- name: CountAsked :one
@@ -442,6 +537,41 @@ func (q *Queries) DeleteTicketDraft(ctx context.Context, arg DeleteTicketDraftPa
 	return err
 }
 
+const deleteTicketFile = `-- name: DeleteTicketFile :exec
+DELETE FROM ticket_files WHERE id = $1
+`
+
+func (q *Queries) DeleteTicketFile(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteTicketFile, id)
+	return err
+}
+
+const deleteUnsentTicketFile = `-- name: DeleteUnsentTicketFile :execrows
+DELETE FROM ticket_files WHERE id = $1 AND user_id = $2::uuid AND message_id IS NULL
+`
+
+type DeleteUnsentTicketFileParams struct {
+	ID     uuid.UUID
+	UserID uuid.UUID
+}
+
+func (q *Queries) DeleteUnsentTicketFile(ctx context.Context, arg DeleteUnsentTicketFileParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteUnsentTicketFile, arg.ID, arg.UserID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deleteUnsentTicketFiles = `-- name: DeleteUnsentTicketFiles :exec
+DELETE FROM ticket_files WHERE message_id IS NULL AND created_at < $1
+`
+
+func (q *Queries) DeleteUnsentTicketFiles(ctx context.Context, before time.Time) error {
+	_, err := q.db.Exec(ctx, deleteUnsentTicketFiles, before)
+	return err
+}
+
 const domainsToAskAbout = `-- name: DomainsToAskAbout :many
 SELECT d.id, d.name FROM domains d WHERE d.customer_id = $1::uuid AND d.state NOT IN ('back', 'lost', 'ended') ORDER BY d.name
 `
@@ -480,6 +610,85 @@ UPDATE support_emails SET outcome = 'refused' WHERE id IN (SELECT email_id FROM 
 func (q *Queries) DropSetAsideOf(ctx context.Context, sender string) error {
 	_, err := q.db.Exec(ctx, dropSetAsideOf, sender)
 	return err
+}
+
+const filesOfMessage = `-- name: FilesOfMessage :many
+SELECT name, size, state, content FROM ticket_files WHERE message_id = $1::uuid ORDER BY position
+`
+
+type FilesOfMessageRow struct {
+	Name    string
+	Size    int64
+	State   string
+	Content []byte
+}
+
+func (q *Queries) FilesOfMessage(ctx context.Context, messageID uuid.UUID) ([]FilesOfMessageRow, error) {
+	rows, err := q.db.Query(ctx, filesOfMessage, messageID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []FilesOfMessageRow{}
+	for rows.Next() {
+		var i FilesOfMessageRow
+		if err := rows.Scan(
+			&i.Name,
+			&i.Size,
+			&i.State,
+			&i.Content,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const filesOfTicket = `-- name: FilesOfTicket :many
+SELECT f.id, f.message_id::uuid AS message_id, f.name, f.size, f.state, f.virus, (f.picture IS NOT NULL)::boolean AS has_picture
+FROM ticket_files f JOIN ticket_messages m ON m.id = f.message_id WHERE m.ticket_id = $1 ORDER BY f.position
+`
+
+type FilesOfTicketRow struct {
+	ID         uuid.UUID
+	MessageID  uuid.UUID
+	Name       string
+	Size       int64
+	State      string
+	Virus      string
+	HasPicture bool
+}
+
+func (q *Queries) FilesOfTicket(ctx context.Context, ticketID uuid.UUID) ([]FilesOfTicketRow, error) {
+	rows, err := q.db.Query(ctx, filesOfTicket, ticketID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []FilesOfTicketRow{}
+	for rows.Next() {
+		var i FilesOfTicketRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.MessageID,
+			&i.Name,
+			&i.Size,
+			&i.State,
+			&i.Virus,
+			&i.HasPicture,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const forgetSupportEmailTexts = `-- name: ForgetSupportEmailTexts :exec
@@ -589,7 +798,7 @@ func (q *Queries) GetSupportSettings(ctx context.Context) (SupportSetting, error
 }
 
 const getTicketMessage = `-- name: GetTicketMessage :one
-SELECT m.id, m.position, m.ticket_id, m.kind, m.user_id, m.name, m.body, m.at, m.sender, m.sure, m.hidden, m.quoted, m.left_out, m.too_large, t.id, t.number, t.thread, t.customer_id, t.asked_by, t.topic, t.subject, t.project_id, t.domain_id, t.invoice_id, t.about, t.state, t.since, t.language, t.taken_by, t.on_top, t.created_at, t.changed_at, t.first_answer_at, t.follows, t.helped, t.helped_why, t.mailbox_id FROM ticket_messages m JOIN tickets t ON t.id = m.ticket_id WHERE m.id = $1
+SELECT m.id, m.position, m.ticket_id, m.kind, m.user_id, m.name, m.body, m.at, m.sender, m.sure, m.hidden, m.quoted, m.left_out, m.too_large, m.secret_sealed, m.had_secret, t.id, t.number, t.thread, t.customer_id, t.asked_by, t.topic, t.subject, t.project_id, t.domain_id, t.invoice_id, t.about, t.state, t.since, t.language, t.taken_by, t.on_top, t.created_at, t.changed_at, t.first_answer_at, t.follows, t.helped, t.helped_why, t.mailbox_id FROM ticket_messages m JOIN tickets t ON t.id = m.ticket_id WHERE m.id = $1
 `
 
 type GetTicketMessageRow struct {
@@ -615,6 +824,8 @@ func (q *Queries) GetTicketMessage(ctx context.Context, id uuid.UUID) (GetTicket
 		&i.TicketMessage.Quoted,
 		&i.TicketMessage.LeftOut,
 		&i.TicketMessage.TooLarge,
+		&i.TicketMessage.SecretSealed,
+		&i.TicketMessage.HadSecret,
 		&i.Ticket.ID,
 		&i.Ticket.Number,
 		&i.Ticket.Thread,
@@ -640,6 +851,18 @@ func (q *Queries) GetTicketMessage(ctx context.Context, id uuid.UUID) (GetTicket
 		&i.Ticket.MailboxID,
 	)
 	return i, err
+}
+
+const giveUpWaitingFiles = `-- name: GiveUpWaitingFiles :execrows
+UPDATE ticket_files SET state = 'unseen' WHERE state = 'waits' AND created_at < $1
+`
+
+func (q *Queries) GiveUpWaitingFiles(ctx context.Context, before time.Time) (int64, error) {
+	result, err := q.db.Exec(ctx, giveUpWaitingFiles, before)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const gotTheirNumber = `-- name: GotTheirNumber :one
@@ -734,8 +957,8 @@ func (q *Queries) InsertTicket(ctx context.Context, arg InsertTicketParams) (Tic
 }
 
 const insertTicketEmail = `-- name: InsertTicketEmail :one
-INSERT INTO ticket_messages (ticket_id, kind, user_id, name, body, at, sender, sure, hidden, quoted, left_out, too_large)
-VALUES ($1, 'customer', $2, $3, $4, $5, $6, $7::boolean, $8, $9, $10::text[], $11) RETURNING id
+INSERT INTO ticket_messages (ticket_id, kind, user_id, name, body, at, sender, sure, hidden, quoted, too_large)
+VALUES ($1, 'customer', $2, $3, $4, $5, $6, $7::boolean, $8, $9, $10) RETURNING id
 `
 
 type InsertTicketEmailParams struct {
@@ -748,7 +971,6 @@ type InsertTicketEmailParams struct {
 	Sure     bool
 	Hidden   bool
 	Quoted   string
-	LeftOut  []string
 	TooLarge bool
 }
 
@@ -763,7 +985,6 @@ func (q *Queries) InsertTicketEmail(ctx context.Context, arg InsertTicketEmailPa
 		arg.Sure,
 		arg.Hidden,
 		arg.Quoted,
-		arg.LeftOut,
 		arg.TooLarge,
 	)
 	var id uuid.UUID
@@ -826,7 +1047,7 @@ func (q *Queries) IsRefused(ctx context.Context, senders []string) (bool, error)
 }
 
 const lastTicketMessage = `-- name: LastTicketMessage :one
-SELECT id, position, ticket_id, kind, user_id, name, body, at, sender, sure, hidden, quoted, left_out, too_large FROM ticket_messages WHERE ticket_id = $1 ORDER BY position DESC LIMIT 1
+SELECT id, position, ticket_id, kind, user_id, name, body, at, sender, sure, hidden, quoted, left_out, too_large, secret_sealed, had_secret FROM ticket_messages WHERE ticket_id = $1 ORDER BY position DESC LIMIT 1
 `
 
 func (q *Queries) LastTicketMessage(ctx context.Context, ticketID uuid.UUID) (TicketMessage, error) {
@@ -847,8 +1068,24 @@ func (q *Queries) LastTicketMessage(ctx context.Context, ticketID uuid.UUID) (Ti
 		&i.Quoted,
 		&i.LeftOut,
 		&i.TooLarge,
+		&i.SecretSealed,
+		&i.HadSecret,
 	)
 	return i, err
+}
+
+const leaveOutOfMessage = `-- name: LeaveOutOfMessage :exec
+UPDATE ticket_messages SET left_out = left_out || $1::text WHERE id = $2
+`
+
+type LeaveOutOfMessageParams struct {
+	Note string
+	ID   uuid.UUID
+}
+
+func (q *Queries) LeaveOutOfMessage(ctx context.Context, arg LeaveOutOfMessageParams) error {
+	_, err := q.db.Exec(ctx, leaveOutOfMessage, arg.Note, arg.ID)
+	return err
 }
 
 const listRefusedSenders = `-- name: ListRefusedSenders :many
@@ -1240,6 +1477,30 @@ func (q *Queries) MyTickets(ctx context.Context, userID uuid.UUID) ([]MyTicketsR
 	return items, nil
 }
 
+const nextEmailFile = `-- name: NextEmailFile :one
+SELECT id, message_id::uuid AS message_id, name, content FROM ticket_files WHERE state = 'coming' AND message_id IS NOT NULL ORDER BY position LIMIT 1
+`
+
+type NextEmailFileRow struct {
+	ID        uuid.UUID
+	MessageID uuid.UUID
+	Name      string
+	Content   []byte
+}
+
+// One that came with an email, and nobody has looked at.
+func (q *Queries) NextEmailFile(ctx context.Context) (NextEmailFileRow, error) {
+	row := q.db.QueryRow(ctx, nextEmailFile)
+	var i NextEmailFileRow
+	err := row.Scan(
+		&i.ID,
+		&i.MessageID,
+		&i.Name,
+		&i.Content,
+	)
+	return i, err
+}
+
 const ownersAt = `-- name: OwnersAt :many
 SELECT u.name AS person, o.id, o.name FROM users u JOIN memberships m ON m.user_id = u.id JOIN organizations o ON o.id = m.organization_id AND o.kind = 'customer'
 WHERE lower(u.email) = $1 AND u.email_confirmed_at IS NOT NULL AND u.disabled_at IS NULL ORDER BY o.name
@@ -1344,6 +1605,38 @@ func (q *Queries) RateTicket(ctx context.Context, arg RateTicketParams) error {
 	return err
 }
 
+const readTicketFile = `-- name: ReadTicketFile :one
+SELECT f.state, f.content, f.picture, f.picture_type FROM ticket_files f LEFT JOIN ticket_messages m ON m.id = f.message_id
+WHERE f.id = $1 AND (f.message_id IS NULL AND f.user_id = $2::uuid OR m.id IS NOT NULL AND ($3::boolean
+    OR m.kind <> 'note' AND NOT m.hidden AND EXISTS (SELECT 1 FROM ticket_readers r WHERE r.ticket_id = m.ticket_id AND r.user_id = $2::uuid)))
+`
+
+type ReadTicketFileParams struct {
+	ID     uuid.UUID
+	UserID uuid.UUID
+	Staff  bool
+}
+
+type ReadTicketFileRow struct {
+	State       string
+	Content     []byte
+	Picture     []byte
+	PictureType string
+}
+
+// One's own that is not sent yet, or one in a message that one may read. The staff read all that was sent.
+func (q *Queries) ReadTicketFile(ctx context.Context, arg ReadTicketFileParams) (ReadTicketFileRow, error) {
+	row := q.db.QueryRow(ctx, readTicketFile, arg.ID, arg.UserID, arg.Staff)
+	var i ReadTicketFileRow
+	err := row.Scan(
+		&i.State,
+		&i.Content,
+		&i.Picture,
+		&i.PictureType,
+	)
+	return i, err
+}
+
 const refuseSender = `-- name: RefuseSender :execrows
 INSERT INTO support_refused (sender, refused_at) VALUES ($1, $2) ON CONFLICT DO NOTHING
 `
@@ -1414,6 +1707,41 @@ func (q *Queries) SaveTicketDraft(ctx context.Context, arg SaveTicketDraftParams
 		arg.Now,
 	)
 	return err
+}
+
+const sendTicketFiles = `-- name: SendTicketFiles :many
+UPDATE ticket_files SET message_id = $1::uuid WHERE id = ANY ($2::uuid[]) AND user_id = $3::uuid AND message_id IS NULL AND state <> 'coming' RETURNING id, size
+`
+
+type SendTicketFilesParams struct {
+	MessageID uuid.UUID
+	Ids       []uuid.UUID
+	UserID    uuid.UUID
+}
+
+type SendTicketFilesRow struct {
+	ID   uuid.UUID
+	Size int64
+}
+
+func (q *Queries) SendTicketFiles(ctx context.Context, arg SendTicketFilesParams) ([]SendTicketFilesRow, error) {
+	rows, err := q.db.Query(ctx, sendTicketFiles, arg.MessageID, arg.Ids, arg.UserID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SendTicketFilesRow{}
+	for rows.Next() {
+		var i SendTicketFilesRow
+		if err := rows.Scan(&i.ID, &i.Size); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const setMailboxProblem = `-- name: SetMailboxProblem :one
@@ -1573,6 +1901,42 @@ func (q *Queries) SetTicketChanged(ctx context.Context, arg SetTicketChangedPara
 	return err
 }
 
+const setTicketFileCame = `-- name: SetTicketFileCame :exec
+UPDATE ticket_files SET state = $1, picture = $2, picture_type = $3 WHERE id = $4
+`
+
+type SetTicketFileCameParams struct {
+	State       string
+	Picture     []byte
+	PictureType string
+	ID          uuid.UUID
+}
+
+func (q *Queries) SetTicketFileCame(ctx context.Context, arg SetTicketFileCameParams) error {
+	_, err := q.db.Exec(ctx, setTicketFileCame,
+		arg.State,
+		arg.Picture,
+		arg.PictureType,
+		arg.ID,
+	)
+	return err
+}
+
+const setTicketFileLooked = `-- name: SetTicketFileLooked :exec
+UPDATE ticket_files SET state = CASE WHEN $1::text = '' THEN 'clean' ELSE 'harmful' END, virus = $1::text, content = CASE WHEN $1::text = '' THEN content ELSE ''::bytea END, picture = CASE WHEN $1::text = '' THEN picture END WHERE id = $2 AND state = 'waits'
+`
+
+type SetTicketFileLookedParams struct {
+	Virus string
+	ID    uuid.UUID
+}
+
+// Of a harmful one, nothing stays.
+func (q *Queries) SetTicketFileLooked(ctx context.Context, arg SetTicketFileLookedParams) error {
+	_, err := q.db.Exec(ctx, setTicketFileLooked, arg.Virus, arg.ID)
+	return err
+}
+
 const setTicketOwner = `-- name: SetTicketOwner :exec
 UPDATE tickets SET customer_id = $1::uuid, language = $2 WHERE id = $3
 `
@@ -1585,6 +1949,20 @@ type SetTicketOwnerParams struct {
 
 func (q *Queries) SetTicketOwner(ctx context.Context, arg SetTicketOwnerParams) error {
 	_, err := q.db.Exec(ctx, setTicketOwner, arg.CustomerID, arg.Language, arg.ID)
+	return err
+}
+
+const setTicketSecret = `-- name: SetTicketSecret :exec
+UPDATE ticket_messages SET secret_sealed = $1, had_secret = true WHERE id = $2
+`
+
+type SetTicketSecretParams struct {
+	Sealed []byte
+	ID     uuid.UUID
+}
+
+func (q *Queries) SetTicketSecret(ctx context.Context, arg SetTicketSecretParams) error {
+	_, err := q.db.Exec(ctx, setTicketSecret, arg.Sealed, arg.ID)
 	return err
 }
 
@@ -1634,6 +2012,18 @@ type ShowMessagesOfParams struct {
 func (q *Queries) ShowMessagesOf(ctx context.Context, arg ShowMessagesOfParams) error {
 	_, err := q.db.Exec(ctx, showMessagesOf, arg.TicketID, arg.Sender)
 	return err
+}
+
+const supportBytes = `-- name: SupportBytes :one
+SELECT (COALESCE((SELECT sum(octet_length(content) + COALESCE(octet_length(picture), 0)) FROM ticket_files), 0) + COALESCE((SELECT sum(octet_length(raw)) FROM support_email_texts), 0))::bigint
+`
+
+// How much files and whole emails take.
+func (q *Queries) SupportBytes(ctx context.Context) (int64, error) {
+	row := q.db.QueryRow(ctx, supportBytes)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
 }
 
 const supportEmailCameTwice = `-- name: SupportEmailCameTwice :one
@@ -1847,7 +2237,7 @@ func (q *Queries) TicketDrafts(ctx context.Context, ticketID uuid.UUID) ([]Ticke
 }
 
 const ticketMessages = `-- name: TicketMessages :many
-SELECT id, position, ticket_id, kind, user_id, name, body, at, sender, sure, hidden, quoted, left_out, too_large FROM ticket_messages WHERE ticket_id = $1 ORDER BY position
+SELECT id, position, ticket_id, kind, user_id, name, body, at, sender, sure, hidden, quoted, left_out, too_large, secret_sealed, had_secret FROM ticket_messages WHERE ticket_id = $1 ORDER BY position
 `
 
 func (q *Queries) TicketMessages(ctx context.Context, ticketID uuid.UUID) ([]TicketMessage, error) {
@@ -1874,6 +2264,8 @@ func (q *Queries) TicketMessages(ctx context.Context, ticketID uuid.UUID) ([]Tic
 			&i.Quoted,
 			&i.LeftOut,
 			&i.TooLarge,
+			&i.SecretSealed,
+			&i.HadSecret,
 		); err != nil {
 			return nil, err
 		}
@@ -1925,6 +2317,23 @@ func (q *Queries) TicketPeople(ctx context.Context, ticketID uuid.UUID) ([]Ticke
 	return items, nil
 }
 
+const ticketSecret = `-- name: TicketSecret :one
+SELECT m.secret_sealed, t.id AS ticket_id, t.number FROM ticket_messages m JOIN tickets t ON t.id = m.ticket_id WHERE m.id = $1 AND m.secret_sealed IS NOT NULL
+`
+
+type TicketSecretRow struct {
+	SecretSealed []byte
+	TicketID     uuid.UUID
+	Number       string
+}
+
+func (q *Queries) TicketSecret(ctx context.Context, id uuid.UUID) (TicketSecretRow, error) {
+	row := q.db.QueryRow(ctx, ticketSecret, id)
+	var i TicketSecretRow
+	err := row.Scan(&i.SecretSealed, &i.TicketID, &i.Number)
+	return i, err
+}
+
 const ticketWriters = `-- name: TicketWriters :many
 SELECT ticket_id, email, name, added_at FROM ticket_writers WHERE ticket_id = $1 ORDER BY added_at, email
 `
@@ -1973,6 +2382,65 @@ func (q *Queries) TicketsAfter(ctx context.Context, id uuid.UUID) ([]TicketsAfte
 	for rows.Next() {
 		var i TicketsAfterRow
 		if err := rows.Scan(&i.ID, &i.Number); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const unsentTicketFiles = `-- name: UnsentTicketFiles :many
+SELECT id, size FROM ticket_files WHERE user_id = $1::uuid AND message_id IS NULL ORDER BY position DESC
+`
+
+type UnsentTicketFilesRow struct {
+	ID   uuid.UUID
+	Size int64
+}
+
+// What somebody has added and not sent, the newest first.
+func (q *Queries) UnsentTicketFiles(ctx context.Context, userID uuid.UUID) ([]UnsentTicketFilesRow, error) {
+	rows, err := q.db.Query(ctx, unsentTicketFiles, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []UnsentTicketFilesRow{}
+	for rows.Next() {
+		var i UnsentTicketFilesRow
+		if err := rows.Scan(&i.ID, &i.Size); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const waitingTicketFiles = `-- name: WaitingTicketFiles :many
+SELECT id, size FROM ticket_files WHERE state = 'waits' ORDER BY position LIMIT 100
+`
+
+type WaitingTicketFilesRow struct {
+	ID   uuid.UUID
+	Size int64
+}
+
+func (q *Queries) WaitingTicketFiles(ctx context.Context) ([]WaitingTicketFilesRow, error) {
+	rows, err := q.db.Query(ctx, waitingTicketFiles)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []WaitingTicketFilesRow{}
+	for rows.Next() {
+		var i WaitingTicketFilesRow
+		if err := rows.Scan(&i.ID, &i.Size); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

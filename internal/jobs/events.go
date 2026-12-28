@@ -104,6 +104,9 @@ func (r *Runner) Publish(ctx context.Context, tx pgx.Tx, e Event) error {
 // delivery ends, and the Jobs page shows why.
 func GiveUp(err error) error { return river.JobCancel(err) }
 
+// Again has a delivery come again after a while, without counting as a failure.
+func Again(in time.Duration) error { return river.JobSnooze(in) }
+
 type eventWorker struct {
 	river.WorkerDefaults[eventArgs]
 	runner *Runner

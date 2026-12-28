@@ -145,6 +145,7 @@ func TestDeleteAccount(t *testing.T) {
 		email := h.one(`INSERT INTO support_emails (mailbox_id, uid, outcome, came_at) VALUES ($1, $2, 'taken', now()) RETURNING id`, box, number)
 		h.exec(`INSERT INTO support_email_texts (email_id, ticket_id, message_id, sender, name, subject, begins, sure, size, came_at) VALUES ($1, $2, $3, 'anna@example.org', 'Anna M.', 's', 't', false, 1, now())`, email, id, message)
 		h.exec(`INSERT INTO ticket_writers (ticket_id, email, name, added_at) VALUES ($1, 'anna@example.org', 'Anna M.', now()), ($1, 'x@example.org', 'X', now())`, id)
+		h.exec(`INSERT INTO ticket_files (user_id, message_id, name, size, state, content, created_at) VALUES ($1, $2, 'sent', 1, 'clean', 'x', now()), ($1, NULL, 'not sent', 1, 'clean', 'x', now())`, anna, message)
 	}
 	ticket("tulips", &shop)
 	ticket("team", &team)
@@ -181,6 +182,8 @@ func TestDeleteAccount(t *testing.T) {
 		"tickets":                      {h.count(`SELECT count(*) FROM tickets`), 1},
 		"their name in them":           {h.count(`SELECT count(*) FROM ticket_messages WHERE name <> '' OR sender <> ''`), 0},
 		"their emails to the support":  {h.count(`SELECT count(*) FROM support_email_texts`), 0},
+		"files that they did not send": {h.count(`SELECT count(*) FROM ticket_files WHERE name = 'not sent'`), 0},
+		"files that others read":       {h.count(`SELECT count(*) FROM ticket_files WHERE name = 'sent' AND user_id IS NULL`), 1},
 		"who gets the answers":         {h.count(`SELECT count(*) FROM ticket_writers`), 1},
 		"the other one":                {h.count(`SELECT count(*) FROM memberships WHERE organization_id = $1`, team), 1},
 		"its project":                  {h.count(`SELECT count(*) FROM hosting_accounts WHERE customer_id = $1`, team), 1},

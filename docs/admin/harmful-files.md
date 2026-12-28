@@ -51,4 +51,4 @@ It takes a gigabyte of memory while it looks, and 250 MB of disk. New files are 
 
 ### For whoever looks after the server
 
-`innkeeper-scan@PROJECT` reads the files, as a user of its own that sees the one home and has no network. `innkeeper-virus@PROJECT` is ClamAV, and `innkeeper-signatures` gets it new signatures. `journalctl -u` with one of these names says what went wrong. What was set aside is in `/var/lib/innkeeper/aside`.
+`innkeeper-scan@PROJECT` reads the files, as a user of its own that sees the one home and has no network. `innkeeper-virus@PROJECT` is ClamAV, `innkeeper-virus-loose` is the same for files that people send to [your support](support.md#files), and `innkeeper-signatures` gets it new signatures. `journalctl -u` with one of these names says what went wrong. What was set aside is in `/var/lib/innkeeper/aside`.

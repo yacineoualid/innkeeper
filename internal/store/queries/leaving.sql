@@ -25,7 +25,7 @@ UNION ALL (SELECT 'withdrawals', jsonb_build_object('received_at', t.received_at
 UNION ALL (SELECT 'cancellations', jsonb_build_object('received_at', t.received_at, 'name', t.name, 'identity', t.identity, 'contract', t.contract, 'email', t.email, 'reason', t.reason, 'state', t.state) FROM cancellations t, me WHERE t.customer_id IN (SELECT mine.id FROM mine) OR me.theirs AND t.email = me.email ORDER BY t.received_at)
 UNION ALL (SELECT 'reports', jsonb_build_object('number', t.number, 'received_at', t.received_at, 'kind', t.kind, 'addresses', t.addresses, 'why', t.why, 'name', t.name, 'email', t.email, 'postal', t.postal, 'phone', t.phone) FROM reports t, me WHERE me.theirs AND t.email = me.email ORDER BY t.received_at)
 UNION ALL (SELECT 'tickets', jsonb_build_object('number', t.number, 'subject', t.subject, 'about', t.about, 'asked_at', t.created_at, 'state', t.state, 'helped', t.helped, 'helped_why', t.helped_why,
-        'messages', (SELECT jsonb_agg(jsonb_build_object('at', x.at, 'from', x.name, 'by', x.kind, 'text', x.body) ORDER BY x.position) FROM ticket_messages x WHERE x.ticket_id = t.id AND x.kind <> 'note' AND NOT x.hidden))
+        'messages', (SELECT jsonb_agg(jsonb_build_object('at', x.at, 'from', x.name, 'by', x.kind, 'text', x.body, 'files', (SELECT jsonb_agg(f.name ORDER BY f.position) FROM ticket_files f WHERE f.message_id = x.id)) ORDER BY x.position) FROM ticket_messages x WHERE x.ticket_id = t.id AND x.kind <> 'note' AND NOT x.hidden))
     FROM tickets t, me WHERE t.asked_by = me.id OR t.customer_id IN (SELECT mine.id FROM mine) ORDER BY t.created_at)
 UNION ALL (SELECT 'what_you_wrote_in_tickets', jsonb_build_object('at', t.at, 'text', t.body) FROM ticket_messages t WHERE t.user_id = @user_id ORDER BY t.position)
 UNION ALL (SELECT 'questions_to_an_ai', to_jsonb(t) - 'user_id' FROM ai_questions t WHERE t.user_id = @user_id ORDER BY t.at)
@@ -69,6 +69,9 @@ DELETE FROM ai_questions WHERE user_id = @user_id::uuid;
 -- name: ForgetNamesInTickets :exec
 -- What they wrote stays with the customer, or with the host.
 UPDATE ticket_messages SET name = '', sender = '' WHERE user_id = @user_id::uuid OR sender = lower(@email::text);
+
+-- name: ForgetUnsentFiles :exec
+DELETE FROM ticket_files WHERE user_id = @user_id::uuid AND message_id IS NULL;
 
 -- name: ForgetEmailsToSupport :exec
 DELETE FROM support_email_texts WHERE sender = lower(@email::text);

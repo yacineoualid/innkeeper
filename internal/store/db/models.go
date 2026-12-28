@@ -1882,21 +1882,38 @@ type TicketDraft struct {
 	UpdatedAt time.Time
 }
 
+type TicketFile struct {
+	ID          uuid.UUID
+	Position    pgtype.Int8
+	MessageID   *uuid.UUID
+	UserID      *uuid.UUID
+	Name        string
+	Size        int64
+	State       string
+	Virus       string
+	Content     []byte
+	Picture     []byte
+	PictureType string
+	CreatedAt   time.Time
+}
+
 type TicketMessage struct {
-	ID       uuid.UUID
-	Position pgtype.Int8
-	TicketID uuid.UUID
-	Kind     string
-	UserID   *uuid.UUID
-	Name     string
-	Body     string
-	At       time.Time
-	Sender   string
-	Sure     pgtype.Bool
-	Hidden   bool
-	Quoted   string
-	LeftOut  []string
-	TooLarge bool
+	ID           uuid.UUID
+	Position     pgtype.Int8
+	TicketID     uuid.UUID
+	Kind         string
+	UserID       *uuid.UUID
+	Name         string
+	Body         string
+	At           time.Time
+	Sender       string
+	Sure         pgtype.Bool
+	Hidden       bool
+	Quoted       string
+	LeftOut      []string
+	TooLarge     bool
+	SecretSealed []byte
+	HadSecret    bool
 }
 
 type TicketPerson struct {

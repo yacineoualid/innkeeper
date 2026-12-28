@@ -2,10 +2,15 @@
 
 import { createClient } from "@connectrpc/connect";
 import { useQuery, useTransport } from "@connectrpc/connect-query";
-import { DeskService, type DeskSettings as Settings } from "@innkeeper/api";
+import {
+  DeskService,
+  type ReadDeskSettingsResponse,
+  type DeskSettings as Settings,
+} from "@innkeeper/api";
 import { Button, Card, Checkbox, Notice, SelectField } from "@innkeeper/ui";
 import { type FormEvent, useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
+import { formatBytes } from "../../lib/nodes.ts";
 
 const years = Array.from({ length: 10 }, (_, i) => i + 1);
 
@@ -14,10 +19,18 @@ export function DeskSettings() {
   const { data, error, refetch } = useQuery(DeskService.method.readDeskSettings, {});
   if (error) return <Notice tone="danger">{errorMessage(error)}</Notice>;
   if (!data?.settings) return null;
-  return <Form settings={data.settings} onSaved={refetch} />;
+  return <Form data={data} settings={data.settings} onSaved={refetch} />;
 }
 
-function Form({ settings, onSaved }: { settings: Settings; onSaved: () => Promise<unknown> }) {
+function Form({
+  data,
+  settings,
+  onSaved,
+}: {
+  data: ReadDeskSettingsResponse;
+  settings: Settings;
+  onSaved: () => Promise<unknown>;
+}) {
   const client = createClient(DeskService, useTransport());
   const [offered, setOffered] = useState(settings.offered);
   const [keepYears, setKeepYears] = useState(settings.keepYears);
@@ -61,6 +74,16 @@ function Form({ settings, onSaved }: { settings: Settings; onSaved: () => Promis
             </option>
           ))}
         </SelectField>
+        <p className="text-sm text-fg-muted">
+          Files and whole emails take {formatBytes(data.bytes)} in Innkeeper's database, and in its
+          backups. Files are deleted half a year after their ticket was closed.
+        </p>
+        {!data.scanner && (
+          <Notice tone="warning">
+            No server looks at files for viruses, so nobody looks at those that people send you. You
+            can turn that on for a server with 4 GB of memory, on its page.
+          </Notice>
+        )}
         {said && <Notice tone={said.tone}>{said.text}</Notice>}
         <div>
           <Button type="submit" busy={busy}>

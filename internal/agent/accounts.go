@@ -208,6 +208,9 @@ func (a *accounts) answer(ctx context.Context, req *agentv1.AgentRequest) (*agen
 		if resp, ok := a.checks.answer(ctx, req); ok {
 			return resp, true
 		}
+		if req.GetCheckFiles() != nil && a.checks.loose != nil {
+			return a.checks.loose.answer(ctx, req), true
+		}
 	}
 	if a.restores != nil {
 		if resp, ok := a.restores.answer(ctx, req); ok {

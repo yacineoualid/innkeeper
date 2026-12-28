@@ -678,6 +678,7 @@ message AgentRequest {
     PutFileBackRequest put_file_back = 60;
     VisitSiteRequest visit_site = 61;
     PrepareForSitesRequest prepare_for_sites = 62;
+    CheckFilesRequest check_files = 63;
   }
 }
 
@@ -738,6 +739,7 @@ message AgentResponse {
     PutFileBackResponse put_file_back = 60;
     VisitSiteResponse visit_site = 61;
     PrepareForSitesResponse prepare_for_sites = 62;
+    CheckFilesResponse check_files = 63;
   }
 }
 
@@ -1574,6 +1576,42 @@ message VisitSiteRequest {
 message VisitSiteResponse {
   // What is wrong, for people. Empty if it answers.
   string problem = 1;
+}
+
+// CheckFilesRequest has ClamAV look at files that are in no project, such as those that people send to
+// the support (ADR-0054, decision 20). There is one look at a time. The files come first, in parts, as a
+// message has a limit. Then it runs, and whoever asks again hears what it found.
+message CheckFilesRequest {
+  // Random, the same for all requests about one look. Another one ends a look that does not run.
+  string look_id = 1;
+  oneof step {
+    // Adds to a file.
+    FilePart add = 2;
+    // Begins the look.
+    bool run = 3;
+    // Only asks how it goes.
+    bool read = 4;
+  }
+}
+
+message FilePart {
+  // Which file, from 0.
+  uint32 file = 1;
+  bytes content = 2;
+}
+
+message CheckFilesResponse {
+  // It goes on. If it does not, all else holds.
+  bool running = 1;
+  repeated FoundVirus found = 2;
+  // Why nobody knows, for people. Empty if the look went well.
+  string problem = 3;
+}
+
+message FoundVirus {
+  uint32 file = 1;
+  // What ClamAV calls it.
+  string name = 2;
 }
 
 // PrepareForSitesRequest has the node install what a new site needs, before there is one: Apache,

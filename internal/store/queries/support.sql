@@ -273,8 +273,8 @@ SELECT (EXISTS (SELECT 1 FROM ticket_people p JOIN users u ON u.id = p.user_id J
 SELECT id, name FROM users WHERE lower(email) = @email AND email_confirmed_at IS NOT NULL AND disabled_at IS NULL;
 
 -- name: InsertTicketEmail :one
-INSERT INTO ticket_messages (ticket_id, kind, user_id, name, body, at, sender, sure, hidden, quoted, left_out, too_large)
-VALUES (@ticket_id, 'customer', sqlc.narg('user_id'), @name, @body, @now, @sender, @sure::boolean, @hidden, @quoted, @left_out::text[], @too_large) RETURNING id;
+INSERT INTO ticket_messages (ticket_id, kind, user_id, name, body, at, sender, sure, hidden, quoted, too_large)
+VALUES (@ticket_id, 'customer', sqlc.narg('user_id'), @name, @body, @now, @sender, @sure::boolean, @hidden, @quoted, @too_large) RETURNING id;
 
 -- name: InsertTicketRemark :exec
 -- Something that Innkeeper has to say to the staff.
@@ -317,3 +317,80 @@ UPDATE tickets SET asked_by = @user_id::uuid WHERE id = @id AND asked_by IS NULL
 -- With which customers the person with an address is, for a guess.
 SELECT u.name AS person, o.id, o.name FROM users u JOIN memberships m ON m.user_id = u.id JOIN organizations o ON o.id = m.organization_id AND o.kind = 'customer'
 WHERE lower(u.email) = @email AND u.email_confirmed_at IS NOT NULL AND u.disabled_at IS NULL ORDER BY o.name;
+
+-- name: AddTicketFile :one
+INSERT INTO ticket_files (user_id, name, size, state, content, created_at) VALUES (@user_id::uuid, @name, @size, 'coming', @content, @now) RETURNING id;
+
+-- name: AddToTicketFile :one
+UPDATE ticket_files SET content = content || @part::bytea WHERE id = @id AND user_id = @user_id::uuid AND message_id IS NULL AND state = 'coming' AND octet_length(content) + octet_length(@part::bytea) <= size
+RETURNING name, size, octet_length(content)::bigint AS came;
+
+-- name: ContentOfTicketFile :one
+SELECT content FROM ticket_files WHERE id = @id;
+
+-- name: SetTicketFileCame :exec
+UPDATE ticket_files SET state = @state, picture = sqlc.narg('picture'), picture_type = @picture_type WHERE id = @id;
+
+-- name: UnsentTicketFiles :many
+-- What somebody has added and not sent, the newest first.
+SELECT id, size FROM ticket_files WHERE user_id = @user_id::uuid AND message_id IS NULL ORDER BY position DESC;
+
+-- name: DeleteUnsentTicketFile :execrows
+DELETE FROM ticket_files WHERE id = @id AND user_id = @user_id::uuid AND message_id IS NULL;
+
+-- name: DeleteUnsentTicketFiles :exec
+DELETE FROM ticket_files WHERE message_id IS NULL AND created_at < @before;
+
+-- name: SendTicketFiles :many
+UPDATE ticket_files SET message_id = @message_id::uuid WHERE id = ANY (@ids::uuid[]) AND user_id = @user_id::uuid AND message_id IS NULL AND state <> 'coming' RETURNING id, size;
+
+-- name: AddEmailFile :exec
+INSERT INTO ticket_files (message_id, name, size, state, content, created_at) VALUES (@message_id::uuid, @name, octet_length(@content::bytea), 'coming', @content::bytea, @now);
+
+-- name: NextEmailFile :one
+-- One that came with an email, and nobody has looked at.
+SELECT id, message_id::uuid AS message_id, name, content FROM ticket_files WHERE state = 'coming' AND message_id IS NOT NULL ORDER BY position LIMIT 1;
+
+-- name: DeleteTicketFile :exec
+DELETE FROM ticket_files WHERE id = @id;
+
+-- name: LeaveOutOfMessage :exec
+UPDATE ticket_messages SET left_out = left_out || @note::text WHERE id = @id;
+
+-- name: FilesOfTicket :many
+SELECT f.id, f.message_id::uuid AS message_id, f.name, f.size, f.state, f.virus, (f.picture IS NOT NULL)::boolean AS has_picture
+FROM ticket_files f JOIN ticket_messages m ON m.id = f.message_id WHERE m.ticket_id = @ticket_id ORDER BY f.position;
+
+-- name: FilesOfMessage :many
+SELECT name, size, state, content FROM ticket_files WHERE message_id = @message_id::uuid ORDER BY position;
+
+-- name: ReadTicketFile :one
+-- One's own that is not sent yet, or one in a message that one may read. The staff read all that was sent.
+SELECT f.state, f.content, f.picture, f.picture_type FROM ticket_files f LEFT JOIN ticket_messages m ON m.id = f.message_id
+WHERE f.id = @id AND (f.message_id IS NULL AND f.user_id = @user_id::uuid OR m.id IS NOT NULL AND (@staff::boolean
+    OR m.kind <> 'note' AND NOT m.hidden AND EXISTS (SELECT 1 FROM ticket_readers r WHERE r.ticket_id = m.ticket_id AND r.user_id = @user_id::uuid)));
+
+-- name: WaitingTicketFiles :many
+SELECT id, size FROM ticket_files WHERE state = 'waits' ORDER BY position LIMIT 100;
+
+-- name: SetTicketFileLooked :exec
+-- Of a harmful one, nothing stays.
+UPDATE ticket_files SET state = CASE WHEN @virus::text = '' THEN 'clean' ELSE 'harmful' END, virus = @virus::text, content = CASE WHEN @virus::text = '' THEN content ELSE ''::bytea END, picture = CASE WHEN @virus::text = '' THEN picture END WHERE id = @id AND state = 'waits';
+
+-- name: GiveUpWaitingFiles :execrows
+UPDATE ticket_files SET state = 'unseen' WHERE state = 'waits' AND created_at < @before;
+
+-- name: ClearTicketFiles :execrows
+-- Of tickets that were closed long ago.
+UPDATE ticket_files f SET state = 'gone', content = ''::bytea, picture = NULL FROM ticket_messages m JOIN tickets t ON t.id = m.ticket_id
+WHERE m.id = f.message_id AND t.state = 'closed' AND t.since < @before AND f.state NOT IN ('gone', 'harmful');
+
+-- name: SupportBytes :one
+-- How much files and whole emails take.
+SELECT (COALESCE((SELECT sum(octet_length(content) + COALESCE(octet_length(picture), 0)) FROM ticket_files), 0) + COALESCE((SELECT sum(octet_length(raw)) FROM support_email_texts), 0))::bigint;
+
+-- name: SetTicketSecret :exec
+UPDATE ticket_messages SET secret_sealed = @sealed, had_secret = true WHERE id = @id;
+
+-- name: TicketSecret :one
+SELECT m.secret_sealed, t.id AS ticket_id, t.number FROM ticket_messages m JOIN tickets t ON t.id = m.ticket_id WHERE m.id = @id AND m.secret_sealed IS NOT NULL;

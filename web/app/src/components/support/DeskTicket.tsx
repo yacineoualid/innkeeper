@@ -7,6 +7,7 @@ import {
   type ReadTicketResponse,
   TeamService,
   type Ticket,
+  type TicketMessage,
   TicketMessageKind,
   TicketState,
   type TicketTopic,
@@ -18,9 +19,11 @@ import { type FormEvent, useEffect, useRef, useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatTime } from "../../lib/format.ts";
 import { deskStates, topicLabels, topics } from "../../lib/support.ts";
+import { useAction } from "../domains/useAction.ts";
 import { useStepUp } from "../StepUp.tsx";
 import { ByEmail, WhoseIsIt, Writers } from "./ByEmail.tsx";
 import { whoOf } from "./Desk.tsx";
+import { AddFiles, FilesOf, filesWait, useAddedFiles } from "./Files.tsx";
 import { type From, Message, Messages } from "./Messages.tsx";
 
 type Desk = Client<typeof DeskService>;
@@ -45,7 +48,10 @@ export function DeskTicket({
   const { data, error, refetch } = useQuery(
     DeskService.method.readTicket,
     { id },
-    { refetchInterval: 15_000, staleTime: 0 },
+    {
+      refetchInterval: (q) => (filesWait(q.state.data?.messages) ? 5000 : 15_000),
+      staleTime: 0,
+    },
   );
   const back = (
     <Link
@@ -101,6 +107,8 @@ export function DeskTicket({
             text={m.text}
             links={m.kind !== TicketMessageKind.CUSTOMER}
           >
+            <FilesOf files={m.files} leftOut={m.leftOut} />
+            <SecretOf message={m} canAnswer={canAnswer} />
             <ByEmail message={m} data={data} canAnswer={canAnswer} onChange={refetch} />
           </Message>
         ))}
@@ -118,6 +126,45 @@ export function DeskTicket({
           <Manage data={data} ticket={t} myId={myId} onDone={refetch} />
         </>
       )}
+    </div>
+  );
+}
+
+/** Something secret that came with a message: it is read with a click, which the audit log has. */
+function SecretOf({ message: m, canAnswer }: { message: TicketMessage; canAnswer: boolean }) {
+  const desk = createClient(DeskService, useTransport());
+  const [secret, setSecret] = useState<string>();
+  const { busy, error, run } = useAction(async () => undefined);
+  if (!m.hadSecret) return null;
+  if (!m.secretThere) {
+    return <p className="text-fg-muted">Something secret came with it. It is erased.</p>;
+  }
+  return (
+    <div className="flex flex-col items-start gap-2">
+      <p className="text-fg-muted">
+        Something secret came with it. It is erased when the ticket is closed.
+      </p>
+      {secret !== undefined && (
+        <p className="w-full rounded-md border border-line bg-canvas p-3 font-mono whitespace-pre-wrap break-all">
+          {secret}
+        </p>
+      )}
+      {canAnswer && (
+        <Button
+          size="sm"
+          busy={busy !== ""}
+          onClick={() =>
+            secret !== undefined
+              ? setSecret(undefined)
+              : void run("secret", async () => {
+                  setSecret((await desk.readTicketSecret({ messageId: m.id })).secret);
+                })
+          }
+        >
+          {secret === undefined ? "Show it, which the log notes" : "Hide it"}
+        </Button>
+      )}
+      {error && <Notice tone="danger">{error}</Notice>}
     </div>
   );
 }
@@ -212,6 +259,7 @@ function Answer({
   const [text, setText] = useState(data.draft);
   // What they have seen: what comes in while they write does not count before they say so.
   const [seen, setSeen] = useState(newest?.id ?? "");
+  const added = useAddedFiles();
   const [notes, setNotes] = useState(false);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState("");
@@ -240,9 +288,10 @@ function Answer({
   }
   const send = (close: boolean) =>
     run(close ? "close" : "answer", async () => {
-      await desk.answerTicket({ id: t.id, text, seenId: seen, close });
+      await desk.answerTicket({ id: t.id, text, seenId: seen, close, fileIds: added.ids });
       kept.current = "";
       setText("");
+      added.clear();
     });
   return (
     <Card title={notes ? "A note for the staff" : "Your answer"}>
@@ -307,7 +356,9 @@ function Answer({
               maxLength={20_000}
               value={text}
               onChange={(e) => setText(e.target.value)}
+              onPaste={added.paste}
             />
+            <AddFiles added={added} />
             {problems.map((p) => (
               <p key={p.email} className="text-sm break-words text-warning-fg">
                 {p.name}, {p.email}: {p.problem}
@@ -330,13 +381,13 @@ function Answer({
                 type="submit"
                 variant="primary"
                 busy={busy === "answer"}
-                disabled={!!news || !writing}
+                disabled={!!news || !writing || !!added.coming}
               >
                 Send
               </Button>
               <Button
                 busy={busy === "close"}
-                disabled={!!news || !writing}
+                disabled={!!news || !writing || !!added.coming}
                 onClick={() => void send(true)}
               >
                 Send, and close it

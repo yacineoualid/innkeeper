@@ -340,6 +340,7 @@ func (s *Service) TakeInEmail(ctx context.Context, req *supportv1.TakeInEmailReq
 	if err != nil {
 		return nil, s.fail(ctx, "take in an email that was set aside", err)
 	}
+	s.wakeScanner()
 	return out, nil
 }
 

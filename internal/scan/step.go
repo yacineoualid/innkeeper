@@ -15,6 +15,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -208,6 +209,25 @@ func viruses(home *Home, out *os.Root) error {
 	}
 	slices.SortFunc(report.Findings, func(a, b Finding) int { return strings.Compare(a.Path, b.Path) })
 	return errors.Join(writeJSON(out, KnownFile, known), writeJSON(out, ReportFile, report))
+}
+
+// Infected reads what ClamAV said about files that are in no project: what it found, by the file's name,
+// and how many it read.
+func Infected(log io.Reader) (found map[string]string, read int, err error) {
+	found = map[string]string{}
+	lines := bufio.NewScanner(io.LimitReader(log, maxAnswer))
+	lines.Buffer(nil, 64<<10)
+	for lines.Scan() {
+		if n, ok := strings.CutPrefix(lines.Text(), "Scanned files: "); ok {
+			if read, err = strconv.Atoi(n); err != nil {
+				return nil, 0, err
+			}
+		}
+		if name, virus, ok := knownIn(lines.Text()); ok {
+			found[name] = virus
+		}
+	}
+	return found, read, lines.Err()
 }
 
 // anyThere says whether any file is there that ClamAV should have read.

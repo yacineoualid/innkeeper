@@ -6,6 +6,7 @@ package innkeeper.support.v1;
 
 import "google/protobuf/timestamp.proto";
 import "innkeeper/options/v1/options.proto";
+import "innkeeper/support/v1/files.proto";
 
 // HelpService is for whoever has something here and asks the host for help (ADR-0054). Each
 // method answers only about the tickets that its caller may read: those that they asked, and those
@@ -154,6 +155,12 @@ message MyMessage {
   string name = 3;
   string text = 4;
   google.protobuf.Timestamp at = 5;
+  repeated TicketFile files = 6;
+  // Files that were not taken, with the reason.
+  repeated string left_out = 7;
+  // Something secret came with it. It is there until the ticket is closed.
+  bool had_secret = 8;
+  bool secret_there = 9;
 }
 
 message AskForHelpRequest {
@@ -166,6 +173,10 @@ message AskForHelpRequest {
   string project_id = 5;
   string domain_id = 6;
   string bill_id = 7;
+  // Files that the caller has added, with TicketFileService.
+  repeated string file_ids = 8;
+  // Something secret, such as a password. It is sealed, and erased when the ticket is closed.
+  string secret = 9;
 }
 
 message AskForHelpResponse {
@@ -176,6 +187,8 @@ message AskForHelpResponse {
 message AnswerMyTicketRequest {
   string id = 1;
   string text = 2;
+  repeated string file_ids = 3;
+  string secret = 4;
 }
 
 message AnswerMyTicketResponse {

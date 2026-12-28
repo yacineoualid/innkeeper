@@ -10,6 +10,7 @@ import { type FormEvent, useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatTime } from "../../lib/format.ts";
 import { myStates, topicLabels } from "../../lib/support.ts";
+import { AddFiles, FilesOf, filesWait, Secret, useAddedFiles } from "./Files.tsx";
 import { Message, Messages } from "./Messages.tsx";
 
 /** One ticket, for whoever asked. */
@@ -17,7 +18,7 @@ export function HelpTicket({ id }: { id: string }) {
   const { data, error, refetch } = useQuery(
     HelpService.method.readMyTicket,
     { id },
-    { refetchInterval: 30_000 },
+    { refetchInterval: (q) => (filesWait(q.state.data?.messages) ? 5000 : 30_000) },
   );
   const queries = useQueryClient();
   const back = (
@@ -82,7 +83,16 @@ export function HelpTicket({ id }: { id: string }) {
             at={m.at}
             text={m.text}
             links={m.fromHost}
-          />
+          >
+            <FilesOf files={m.files} leftOut={m.leftOut} />
+            {m.hadSecret && (
+              <p className="text-fg-muted">
+                {m.secretThere
+                  ? "You sent something secret with it. It is erased when the ticket is closed."
+                  : "You sent something secret with it. It is erased."}
+              </p>
+            )}
+          </Message>
         ))}
       </Messages>
       {t.state === TicketState.CLOSED && !t.rated && <Rate id={t.id} onDone={changed} />}
@@ -96,6 +106,8 @@ function Answer({ ticket: t, onDone }: { ticket: MyTicket; onDone: () => Promise
   const client = createClient(HelpService, useTransport());
   const navigate = useNavigate();
   const [text, setText] = useState("");
+  const [secret, setSecret] = useState("");
+  const added = useAddedFiles();
   const [busy, setBusy] = useState<"answer" | "close">();
   const [error, setError] = useState<string>();
   const closed = t.state === TicketState.CLOSED;
@@ -116,8 +128,15 @@ function Answer({ ticket: t, onDone }: { ticket: MyTicket; onDone: () => Promise
   const answer = (event: FormEvent) => {
     event.preventDefault();
     void run("answer", async () => {
-      const { id } = await client.answerMyTicket({ id: t.id, text });
+      const { id } = await client.answerMyTicket({
+        id: t.id,
+        text,
+        fileIds: added.ids,
+        secret,
+      });
       setText("");
+      setSecret("");
+      added.clear();
       // After a long time, a new one has begun.
       if (id !== t.id) await navigate({ to: "/panel/help/$ticketId", params: { ticketId: id } });
     });
@@ -136,10 +155,13 @@ function Answer({ ticket: t, onDone }: { ticket: MyTicket; onDone: () => Promise
         maxLength={20_000}
         value={text}
         onChange={(e) => setText(e.target.value)}
+        onPaste={added.paste}
       />
+      <AddFiles added={added} />
+      <Secret value={secret} onChange={setSecret} />
       {error && <Notice tone="danger">{error}</Notice>}
       <div className="flex flex-wrap items-center gap-3">
-        <Button type="submit" variant="primary" busy={busy === "answer"}>
+        <Button type="submit" variant="primary" busy={busy === "answer"} disabled={!!added.coming}>
           Send
         </Button>
         {!closed && (

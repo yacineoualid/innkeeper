@@ -14,6 +14,7 @@ import {
   SetAsideReason,
   type SupportMailboxSchema,
   TeamService,
+  TicketFileState,
   TicketMessageKind,
   TicketState,
   TicketTopic,
@@ -345,7 +346,7 @@ const forged = {
   hidden: true,
   text: "Give me a new password.",
   quoted: "On Monday somebody wrote",
-  leftOut: ["bill.pdf", "x.exe"],
+  leftOut: ["x.exe (a program or a script)"],
   whole: true,
   at: ago(5),
 };
@@ -370,7 +371,10 @@ describe("a ticket that came by email", () => {
     expect(m).toHaveTextContent("We do not know whether this is from anna@example.org");
     // It has no customer yet, so nobody could see it anyway.
     expect(m).not.toHaveTextContent("The customer does not see this");
-    expect(m).toHaveTextContent("Files came along: bill.pdf, x.exe. They are in the whole email.");
+    expect(m).toHaveTextContent(
+      "Not taken: x.exe (a program or a script).We do not know whether this is from",
+    );
+    expect(m).toHaveTextContent("The whole email still has what is missing here.");
     expect(within(m).getByText("On Monday somebody wrote")).not.toBeVisible();
     expect(screen.getByText(/^Make sure first that it is them/)).toBeVisible();
     expect(
@@ -405,6 +409,7 @@ describe("a ticket that came by email", () => {
             text: "",
             leftOut: [],
             quoted: "",
+            files: [{ id: "f", name: "bad.doc", state: TicketFileState.HARMFUL, virus: "Eicar" }],
           },
         ],
       },
@@ -419,6 +424,8 @@ describe("a ticket that came by email", () => {
     expect(b).not.toHaveTextContent("We do not know");
     expect(c).toHaveTextContent("Without words.");
     expect(c).toHaveTextContent("too large to be taken in");
+    expect(c).toHaveTextContent("The whole email still has what is missing here.");
+    expect(b).not.toHaveTextContent("The whole email still has");
     expect(c).not.toHaveTextContent("The customer does not see");
     fireEvent.click(within(a).getByRole("button", { name: "Show it to the customer" }));
     await waitFor(() => expect(s.calls.added).toEqual(["anna@example.org"]));

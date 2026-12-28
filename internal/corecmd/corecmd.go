@@ -73,6 +73,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/updater/state"
 	"github.com/yacineoualid/innkeeper/internal/updates"
 	"github.com/yacineoualid/innkeeper/internal/version"
+	"github.com/yacineoualid/innkeeper/internal/viruses"
 	"github.com/yacineoualid/innkeeper/web"
 )
 
@@ -584,7 +585,7 @@ func newServices(ctx context.Context, o options, st *store.Store, keyring *secre
 	}, log)
 	supportSvc := support.New(st, support.Config{
 		PublicURL: o.publicURL, Host: reports.HostFor, Emails: noticeSvc.Emails, Send: noticeSvc.Deliver, Publish: runner.Publish, Keyring: keyring,
-		LookupTXT: net.DefaultResolver.LookupTXT,
+		LookupTXT: net.DefaultResolver.LookupTXT, Scanner: &viruses.Looker{Ask: nodeSvc.Ask, Every: 3 * time.Second},
 		Sender: func(ctx context.Context, q *db.Queries) (string, error) {
 			r, _, err := setup.Relay(ctx, q, keyring)
 			return r.Sender, err
@@ -774,6 +775,7 @@ func serve(ctx context.Context, o options, log *slog.Logger) int {
 	background.Go(func() { all.reports.Run(serveCtx) })
 	background.Go(func() { all.support.Run(serveCtx) })
 	background.Go(func() { all.support.RunMailboxes(serveCtx) })
+	background.Go(func() { all.support.RunScans(serveCtx) })
 	background.Go(func() { all.domains.Run(serveCtx) })
 	background.Go(func() { all.billing.Watch(serveCtx) })
 	background.Go(func() { all.shop.Run(serveCtx) })

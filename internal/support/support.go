@@ -92,6 +92,8 @@ type Config struct {
 	Sender func(ctx context.Context, q *db.Queries) (string, error)
 	// Keyring seals the passwords of mailboxes.
 	Keyring *secrets.Keyring
+	// Scanner looks at files for viruses.
+	Scanner Scanner
 	// LookupTXT asks the DNS for the keys with which emails are signed.
 	LookupTXT func(ctx context.Context, name string) ([]string, error)
 	// Roots are the certificate authorities that a mailbox's may be from; nil means the system's.
@@ -99,12 +101,14 @@ type Config struct {
 	Now   func() time.Time
 }
 
-// Service implements the HelpService, the DeskService and the MailboxService.
+// Service implements the HelpService, the DeskService, the MailboxService and the TicketFileService.
 type Service struct {
-	store  *store.Store
-	cfg    Config
-	log    *slog.Logger
-	writes *auth.Limiter
+	store         *store.Store
+	cfg           Config
+	log           *slog.Logger
+	writes, files *auth.Limiter
+	// looking has one file looked at at a time, and scan has those seen to that wait.
+	looking, scan chan struct{}
 	// wake has the mailboxes looked into at once.
 	wake chan struct{}
 
@@ -114,9 +118,10 @@ type Service struct {
 }
 
 var (
-	_ supportv1connect.HelpServiceHandler    = (*Service)(nil)
-	_ supportv1connect.DeskServiceHandler    = (*Service)(nil)
-	_ supportv1connect.MailboxServiceHandler = (*Service)(nil)
+	_ supportv1connect.HelpServiceHandler       = (*Service)(nil)
+	_ supportv1connect.DeskServiceHandler       = (*Service)(nil)
+	_ supportv1connect.TicketFileServiceHandler = (*Service)(nil)
+	_ supportv1connect.MailboxServiceHandler    = (*Service)(nil)
 )
 
 // New returns the service. Subscribe its Subscribers to the job runner, and run it.
@@ -124,7 +129,7 @@ func New(st *store.Store, cfg Config, log *slog.Logger) *Service {
 	if cfg.Now == nil {
 		cfg.Now = time.Now
 	}
-	return &Service{store: st, cfg: cfg, log: log, writes: auth.NewLimiter(writeBurst, writeRefill, cfg.Now), wake: make(chan struct{}, 1), trouble: map[string]int{}}
+	return &Service{store: st, cfg: cfg, log: log, writes: auth.NewLimiter(writeBurst, writeRefill, cfg.Now), files: auth.NewLimiter(fileBurst, fileRefill, cfg.Now), looking: make(chan struct{}, 1), scan: make(chan struct{}, 1), wake: make(chan struct{}, 1), trouble: map[string]int{}}
 }
 
 // Register adds the services to the web API's server.
@@ -132,6 +137,7 @@ func (s *Service) Register(server *connect.Server) {
 	supportv1connect.RegisterHelpServiceHandler(server, s)
 	supportv1connect.RegisterDeskServiceHandler(server, s)
 	supportv1connect.RegisterMailboxServiceHandler(server, s)
+	supportv1connect.RegisterTicketFileServiceHandler(server, s)
 }
 
 func (s *Service) fail(ctx context.Context, doing string, err error) error {
@@ -165,6 +171,14 @@ func (s *Service) clear(ctx context.Context) error {
 	}
 	if err := q.ForgetSupportEmailTexts(ctx, now.Add(-keepEmails)); err != nil {
 		return err
+	}
+	if err := q.DeleteUnsentTicketFiles(ctx, now.Add(-unsentFor)); err != nil {
+		return err
+	}
+	if n, err := q.ClearTicketFiles(ctx, now.AddDate(0, -filesFor, 0)); err != nil {
+		return err
+	} else if n > 0 {
+		s.log.InfoContext(ctx, "deleted files of tickets that were closed long ago", "files", n)
 	}
 	n, err := q.DeleteOldTickets(ctx, now.AddDate(-int(set.KeepYears), 0, 0))
 	if n > 0 {
@@ -264,8 +278,15 @@ func (s *Service) deliver(ctx context.Context, e jobs.Event) error {
 		if err != nil {
 			return err
 		}
-		subject, text := answered(row.Ticket, row.TicketMessage, h.Name, s.cfg.PublicURL, r.person != uuid.Nil, address != "")
-		return s.cfg.Send(ctx, mailer.Email{To: r.email, From: h.Name, ReplyTo: cmp.Or(address, h.Email), Subject: subject, Text: text, Thread: row.Ticket.Thread, Person: true})
+		files, later, more, err := goAlong(ctx, q, id)
+		if err != nil {
+			return err
+		}
+		if later {
+			return jobs.Again(scanEvery)
+		}
+		subject, text := answered(row.Ticket, row.TicketMessage, h.Name, s.cfg.PublicURL, r.person != uuid.Nil, address != "", more)
+		return s.cfg.Send(ctx, mailer.Email{To: r.email, From: h.Name, ReplyTo: cmp.Or(address, h.Email), Subject: subject, Text: text, Thread: row.Ticket.Thread, Person: true, Files: files})
 	}
 	return nil // they take no part any more
 }

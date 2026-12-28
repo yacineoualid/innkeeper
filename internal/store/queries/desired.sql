@@ -72,3 +72,9 @@ SELECT setval('hosting_account_uid', LEAST(GREATEST(
     COALESCE(pg_sequence_last_value('hosting_account_uid'::regclass), 100000),
     (SELECT COALESCE(max(uid), 99999) FROM hosting_accounts) + @skip::bigint
 ), 199998));
+
+-- name: NodesThatLookForViruses :many
+-- Where somebody turned ClamAV on, and it has its signatures: those that were heard of last come first.
+SELECT o.node_id FROM node_objects o JOIN nodes n ON n.id = o.node_id
+WHERE o.kind = 'virus_scanner' AND NOT o.deleted AND o.object_id = o.node_id AND o.state IN ('ready', 'degraded') AND length(o.report) > 0 AND n.removed_at IS NULL
+ORDER BY n.last_seen_at DESC NULLS LAST, o.node_id;
