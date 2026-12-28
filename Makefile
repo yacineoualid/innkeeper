@@ -185,7 +185,7 @@ vuln: ## Check the binaries for known vulnerabilities
 	@for b in $(DIST)/vulncheck/*; do echo "$$b"; $(TOOLS)/govulncheck -mode=binary $$b || exit 1; done
 
 .PHONY: package
-package: build-webui ## Build deb and rpm packages into dist/
+package: build-webui ## Build deb and rpm packages, and ik as a file, into dist/
 	@# nFPM expands VERSION and ARCH itself, but not variables in file paths.
 	@for pkg in innkeeper-agent innkeeper-edge innkeeper; do \
 		sed 's|$${BIN_DIR}|$(BIN_DIR)|g' packaging/nfpm/$$pkg.yaml > $(DIST)/$$pkg-$(ARCH).nfpm.yaml; \
@@ -194,6 +194,8 @@ package: build-webui ## Build deb and rpm packages into dist/
 				--config $(DIST)/$$pkg-$(ARCH).nfpm.yaml --packager $$fmt --target $(DIST)/ || exit 1; \
 		done; \
 	done
+	@# The command-line program by itself, for a server without Innkeeper.
+	install -m 0755 $(BIN_DIR)/ik $(DIST)/ik-$(VERSION)-linux-$(ARCH)
 
 .PHONY: version
 version: ## Print the version that builds get

@@ -34,6 +34,32 @@ Who attacks: a customer who uploads an archive, or someone who controls the sour
 | Names in the archive carry terminal escape codes or right-to-left overrides into an administrator's terminal | Invisible characters in names and warnings are replaced with `?`; domains, addresses and logins are checked | `TestReadTolerates` (terminal escapes in names) |
 | A crafted archive crashes the reader | Fuzz tests over archives and SQL | `FuzzRead`, `FuzzSQLStatements` (run briefly by hand; the seeds run in every test run) |
 
+## The report of the form
+
+`ik cpmove form` describes archives without naming anybody ([guide](../admin/cpanel-form.md)). Hosts send its report to us, so what is in it leaves their server. It also runs as root on a server that is not ours.
+
+| Threat | Mitigation | Test |
+|---|---|---|
+| A name, an address, a password or content gets into the report | What stands in a field is never written out, unless the word is on a list that is part of the program. An unknown name of a field or file is written out only if at least five accounts have it, and no name that was seen in any archive is part of it. Everything else becomes a kind, such as *domain* | `TestFormGivesNobodyAway`: made-up owners put their names and secrets into some forty places, one of them into seven accounts. The test fails if any of these rules is taken out |
+| Several archives of one account count as several accounts | Only the newest one of each account is read | `TestCpmoveForm` |
+| A word that several accounts share is somebody's all the same, such as the host's own name | The host reads the report before they send it, and can hide words | `TestCpmoveForm` (`-hide`) |
+| The report says how large a host is | Numbers are given in steps, and shares as *all*, *most*, *some* or *few* | `TestRough` |
+| The program sends something by itself | It makes no connection. The guide starts it without a network, so that nobody has to believe it | By hand |
+| A backup kept as a folder has links to other files of the server, which the program would read as root | It never follows a link, and checks that each file is still the one that it looked at | `TestFolderFollowsNoLink` |
+| A crafted or damaged archive stops the program, or keeps it busy | The limits of the reader hold here, too | `TestDamaged` (1,000 archives in each run; 120,000 once by hand), `FuzzDescribe` |
+
+### Of a WHMCS database
+
+`ik whmcs form` does the same with a dump of a WHMCS database ([guide](../admin/whmcs-form.md)). There, every client of the host could write something, and there are more secrets in one file than anywhere else.
+
+| Threat | Mitigation | Test |
+|---|---|---|
+| A dump has SQL that does harm | None of it is run. The program understands only `CREATE TABLE` and `INSERT` with plain values, and skips the rest | `TestReadDumpOddities` |
+| A name, a sum or a secret gets into the report | Values are never written out but for the words of our list, and not even those where people write something, such as a first name. Of a column for passwords or keys it says only which kind of hash is there. Of settings only those that we know | `TestFormGivesNobodyAway` in `internal/migrate/whmcs` |
+| The name of a table or a column says for whom a module was made | Only tables of WHMCS's own are named | The same test |
+| There is one database for each host, so that five of a kind cannot help | Unknown words are never written out | By design |
+| A damaged dump stops the program, or keeps it busy | One value may have 64 MiB, a row 4,096 values | `TestDamaged` in `internal/migrate/whmcs` |
+
 ## Known gaps (accepted for now)
 
 - The import itself comes in P4. Until then, these rules are decisions, not code:
@@ -43,6 +69,5 @@ Who attacks: a customer who uploads an archive, or someone who controls the sour
 - A database dump is SQL from the archive. Loaded as the account's user, it can do what that user can do to the account's own databases, and no more.
 - Archives say which domains they hold, but nothing proves ownership. The import must check domains against existing accounts, the same way the panel does when a domain is added.
 - The formats inside an archive are assumed from cPanel servers until real archives are tested (ADR-0018). A format the reader misreads gives a wrong manifest or warnings, not a write.
-- Split archives (`.partNNNNN`) are not joined yet; the upload will join them.
 - Zone files are only checked lightly here. They are parsed when the DNS import comes.
 - Total size has no default limit, because archives of large accounts are large. The upload sets one.

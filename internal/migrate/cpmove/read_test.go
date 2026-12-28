@@ -8,11 +8,14 @@ import (
 	"encoding/json"
 	"errors"
 	"flag"
+	"math/rand"
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 var update = flag.Bool("update", false, "rewrite the golden files in testdata")
@@ -431,4 +434,84 @@ func FuzzRead(f *testing.F) {
 			t.Fatal("a manifest without an account")
 		}
 	})
+}
+
+// TestHomeAsArchive reads an archive that has the home directory as an
+// archive of its own.
+func TestHomeAsArchive(t *testing.T) {
+	inner := archive(t, false,
+		dir("./"), file("./public_html/index.php", "<?php\n"), file("./etc/example.com/passwd", "info:x:1:1::/x:/y\n"),
+		file("./etc/example.com/shadow", "info:$6$a$b:1::::::\n"), symlink("./www", "public_html"), hardlink("./copy.php", "./public_html/index.php"))
+	m, err := Read(bytes.NewReader(archive(t, true,
+		file("cpmove-jdoe/cp/jdoe", "USER=jdoe\nDNS=example.com\n"), file("cpmove-jdoe/homedir.tar", string(inner)))), Limits{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m.Home.Files != 3 || m.Home.Symlinks != 1 || m.Home.HardLinks != 1 || len(m.Mail.Accounts) != 1 {
+		t.Errorf("the home is %+v, with %d mailboxes", m.Home, len(m.Mail.Accounts))
+	}
+	out := archive(t, false, file("../../etc/cron.d/x", "x"))
+	if _, err := Read(bytes.NewReader(archive(t, true,
+		file("cpmove-jdoe/cp/jdoe", "USER=jdoe\n"), file("cpmove-jdoe/homedir.tar", string(out)))), Limits{}); !errors.Is(err, ErrUnsafe) {
+		t.Errorf("a name that leads out of the inner archive: %v", err)
+	}
+}
+
+// TestQuotaUnits reads the quota file in both of its units.
+func TestQuotaUnits(t *testing.T) {
+	for in, want := range map[int64]int64{1: 1 << 20, 1024: 1 << 30, 1 << 20: 1 << 40, 1 << 30: 1 << 30, 5 << 30: 5 << 30} {
+		if got := quotaBytes(in); got != want {
+			t.Errorf("quotaBytes(%d) = %d, not %d", in, got, want)
+		}
+	}
+}
+
+// FuzzDescribe looks for archives that stop the report.
+func FuzzDescribe(f *testing.F) {
+	f.Add(archive(f, false, sample(f)...))
+	f.Add(archive(f, false, file("cp/x", "USER=x"), file("mysql.sql", "GRANT 'a"), file("cron/x", "@"), file("vf/a.b", "\""), file("version", ":")))
+	f.Fuzz(func(t *testing.T, b []byte) {
+		a, err := Stream(bytes.NewReader(b))
+		if err != nil {
+			return
+		}
+		if _, d, _ := a.Describe(Limits{MaxEntries: 10_000, MaxBytes: 1 << 24}); d == nil {
+			t.Error("no data")
+		}
+	})
+}
+
+// TestDamaged damages archives by chance: whatever is in them, reading must
+// end soon, and without a panic. INNKEEPER_DAMAGED sets how many are tried.
+func TestDamaged(t *testing.T) {
+	tries := 1000
+	if n, err := strconv.Atoi(os.Getenv("INNKEEPER_DAMAGED")); err == nil {
+		tries = n
+	}
+	r := rand.New(rand.NewSource(time.Now().UnixNano())) //nolint:gosec // chance, not a secret
+	whole := archive(t, false, append(sample(t), file("cpmove-jdoe/homedir.tar", string(archive(t, false, file("./x/y", "z")))))...)
+	for range tries {
+		b := bytes.Clone(whole)
+		for range 1 + r.Intn(12) {
+			switch i := r.Intn(len(b)); r.Intn(3) {
+			case 0:
+				b[i] = byte(r.Intn(256))
+			case 1: // a piece from elsewhere
+				copy(b[i:min(len(b), i+1+r.Intn(600))], b[r.Intn(len(b)):])
+			default:
+				b = b[:max(1024, len(b)-r.Intn(1+len(b)/20))]
+			}
+		}
+		start := time.Now()
+		a, err := Stream(bytes.NewReader(b))
+		if err != nil {
+			continue
+		}
+		if _, d, _ := a.Describe(Limits{MaxEntries: 10_000, MaxBytes: 1 << 24}); d == nil {
+			t.Fatal("no data")
+		}
+		if d := time.Since(start); d > 5*time.Second {
+			t.Fatalf("a damaged archive took %v", d)
+		}
+	}
 }

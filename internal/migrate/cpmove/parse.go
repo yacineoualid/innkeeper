@@ -155,15 +155,14 @@ func (s *scanner) parseAccount(kv map[string]string) error {
 		}
 	}
 	if b := s.small["quota"]; b != nil {
-		// The quota file holds the disk quota in MiB, or 0 for none.
 		switch q := firstLine(b); q {
 		case "", "0", "unlimited":
 		default:
 			n, err := strconv.ParseInt(q, 10, 64)
-			if err != nil || n < 0 || n > 1<<40 {
-				s.warn("the quota file does not hold a number of megabytes; it is ignored")
+			if err != nil || n < 0 || n > 1<<50 {
+				s.warn("the quota file does not hold a size; it is ignored")
 			} else {
-				a.QuotaBytes = n << 20
+				a.QuotaBytes = quotaBytes(n)
 			}
 		}
 	}
@@ -171,6 +170,17 @@ func (s *scanner) parseAccount(kv map[string]string) error {
 		a.PasswordScheme = HashScheme(firstLine(b))
 	}
 	return nil
+}
+
+// quotaBytes reads the number in the quota file. cPanel's documentation says
+// that it is in bytes ("Backup Tarball Contents"), and older archives seem to
+// have it in MiB. Nobody has a limit below 1 MiB, or of more than 1 TiB
+// written in MiB, so the size of the number tells which it is.
+func quotaBytes(n int64) int64 {
+	if n <= 1<<20 {
+		return n << 20
+	}
+	return n
 }
 
 func cmp(a, b string) string {
