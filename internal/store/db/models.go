@@ -1503,6 +1503,14 @@ type Restore struct {
 	Messages  int64
 }
 
+type SavedAnswer struct {
+	ID        uuid.UUID
+	Name      string
+	Language  string
+	Body      string
+	UpdatedAt time.Time
+}
+
 type Seller struct {
 	ID           uuid.UUID
 	LegalName    string
@@ -1873,6 +1881,7 @@ type Ticket struct {
 	Helped        pgtype.Bool
 	HelpedWhy     string
 	MailboxID     *uuid.UUID
+	JoinedInto    *uuid.UUID
 }
 
 type TicketDraft struct {

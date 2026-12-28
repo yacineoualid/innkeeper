@@ -175,7 +175,7 @@ func (s *Service) StartOrdered(ctx context.Context, q *db.Queries, o Ordered, no
 		}
 		all["voucher"] = v.Code
 	}
-	day, err := today(ctx, q, now)
+	day, err := Today(ctx, q, now)
 	if err != nil {
 		return made.ID, err
 	}

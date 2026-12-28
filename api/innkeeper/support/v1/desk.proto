@@ -126,6 +126,8 @@ message Ticket {
   string sender = 18;
   // There is something in it of which nobody knows whether it is from them. The customer does not see it.
   bool unsure = 19;
+  // For AnswerTogether.
+  string last_message_id = 20;
 }
 
 message SetTicketCustomerRequest {

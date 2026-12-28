@@ -277,6 +277,12 @@ func TestMyData(t *testing.T) {
 	ticket := h.one(`INSERT INTO tickets (number, thread, customer_id, asked_by, topic, subject, since, language, created_at, changed_at) VALUES ('T-1', 'x', $1, $2, 'other', 'By Anna', now(), 'en', now(), now()) RETURNING id`, tulips, anna)
 	h.exec(`INSERT INTO ticket_messages (ticket_id, kind, name, user_id, body, at) VALUES ($1, 'customer', 'Anna', $2, 'My question', now()), ($1, 'note', 'Ben', NULL, 'about bert', now()), ($1, 'staff', 'Ben', NULL, 'Our answer', now())`, ticket, anna)
 	h.exec(`INSERT INTO ticket_messages (ticket_id, kind, name, sender, sure, hidden, body, at) VALUES ($1, 'customer', 'Mallory', 'm@evil.example', false, true, 'not for her', now())`, ticket)
+	// She has asked something for a friend's customer, too, and it was joined into another ticket there.
+	club := h.customer("Club")
+	h.member(club, anna, "member")
+	whole := h.one(`INSERT INTO tickets (number, thread, customer_id, topic, subject, since, language, created_at, changed_at) VALUES ('T-2', 'y', $1, 'other', 'All of it', now(), 'en', now(), now()) RETURNING id`, club)
+	h.exec(`INSERT INTO tickets (number, thread, customer_id, asked_by, topic, subject, state, since, language, created_at, changed_at, joined_into) VALUES ('T-3', 'z', $1, $2, 'other', 'Joined', 'closed', now(), 'en', now(), now(), $3)`, club, anna, whole)
+	h.exec(`INSERT INTO tickets (number, thread, customer_id, topic, subject, since, language, created_at, changed_at) VALUES ('T-4', 'a', $1, 'other', 'Of others', now(), 'en', now(), now())`, club)
 	read := func(ctx context.Context) (string, map[string][]map[string]any) {
 		t.Helper()
 		res, err := h.s.ReadMyData(ctx, nil)
@@ -292,7 +298,7 @@ func TestMyData(t *testing.T) {
 		return res.GetFile(), got.Kept
 	}
 	file, kept := read(as)
-	if kept["account"][0]["email"] != "anna@example.org" || kept["sessions"][0]["ip_address"] != "192.0.2.7" || kept["roles"][0]["in"] != "Tulips" || kept["customers"][0]["name"] != "Tulips" || len(kept["reports"]) != 1 || len(kept["tickets"]) != 1 || len(kept["tickets"][0]["messages"].([]any)) != 2 || len(kept["what_you_wrote_in_tickets"]) != 1 ||
+	if kept["account"][0]["email"] != "anna@example.org" || kept["sessions"][0]["ip_address"] != "192.0.2.7" || kept["roles"][0]["in"] != "Tulips" || kept["customers"][0]["name"] != "Tulips" || len(kept["reports"]) != 1 || len(kept["tickets"]) != 2 || kept["tickets"][1]["subject"] != "All of it" || len(kept["tickets"][0]["messages"].([]any)) != 2 || len(kept["what_you_wrote_in_tickets"]) != 1 ||
 		len(kept["domains"]) != 2 || kept["domains"][0]["name"] != "roses.example" || kept["domains"][1]["name"] != "tulips.example" {
 		t.Errorf("Anna gets\n%s", file)
 	}

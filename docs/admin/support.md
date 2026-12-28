@@ -2,7 +2,7 @@
 
 Your customers ask you for help in their panel, and you answer in the console, with their projects beside it. A question with its answers is a **ticket** ([ADR-0054](../adr/0054-the-support-desk.md)).
 
-> **Being built.** Asking and answering in the panel, in the console and by email are there, also with files. Still to come: saved answers, and what Innkeeper knows about whoever asks.
+> **Being built.** Asking and answering in the panel, in the console and by email are there, also with files, saved answers, and what Innkeeper knows about whoever asks. Still to come: the threat note, and checks on real servers.
 
 ## What your customers see
 
@@ -42,6 +42,38 @@ On the page of a ticket:
 Addresses in what a customer writes cannot be clicked. Copy them if you have to, and look twice: whoever writes to you may want you to open something.
 
 **Write to a customer…** begins a ticket yourself, such as after a call. Their owners get it.
+
+### What stands beside a ticket
+
+So that nobody has to ask what you know already, the page shows
+
+- since when they are a customer, and their other tickets;
+- **what went wrong in the last day**, and what is wrong still: sites that do not work, their server, limits, mail that was stopped, backups, and scheduled jobs. For the jobs, Innkeeper asks their server. If that does not answer, the page says so;
+- their projects with their plan, and why one is suspended;
+- their domains, and bills that are late. Only those who may see bills see the sums, too.
+
+If nobody knows yet whose a ticket is, there are only the other tickets from the same address.
+
+**See their panel** shows it as they see it, with the ticket as the reason. It is the [same look](customers.md#see-what-a-customer-sees) as from the customer's page: you can change nothing, it ends after an hour, and they can read that you were there. *Back to the console* leads to the ticket.
+
+### Answers that you write often
+
+**Saved answers** are below the list of tickets. Each has a name and a language, and can have these words in it:
+
+| In the answer | What the customer reads |
+|---|---|
+| `{name}` | The name of whoever asked |
+| `{customer}` | The customer's name |
+| `{number}` | The ticket's number |
+| `{project}` | The project that the ticket is about |
+
+On the page of a ticket, **Put in a saved answer** adds one to what you write, and you change there what does not fit. Those in the customer's language come first. If something is not known, such as the project of a question about a bill, the word stays, and the page says so.
+
+### Several tickets at once
+
+**Answer several…** gives the same answer in up to a hundred tickets, such as after a server was away. Tick them in the list. Each customer gets the answer as their own, and hears nothing of the others. If somebody has written in one of them since you ticked it, that one gets no answer: yours waits there as your draft, and you read first what is new. If a word such as `{project}` cannot be put in for one of them, nobody gets anything, and the page says which one it is.
+
+**Put it into another one…** joins two tickets of the same customer, or two that the same address wrote. All that was written is in one of them then, in the order in which it was written. The old number, its links, and answers to its emails lead there. Whoever takes part in one of the two reads both, so look first whether that is all right. It cannot be undone.
 
 ## By email
 

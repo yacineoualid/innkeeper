@@ -18,6 +18,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
 	supportv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/support/v1"
 	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/support/v1/supportv1connect"
 	"github.com/yacineoualid/innkeeper/internal/auth"
@@ -92,6 +93,8 @@ type Config struct {
 	Sender func(ctx context.Context, q *db.Queries) (string, error)
 	// Keyring seals the passwords of mailboxes.
 	Keyring *secrets.Keyring
+	// Ask sends a request to a server's agent.
+	Ask func(ctx context.Context, node uuid.UUID, req *agentv1.AgentRequest, timeout time.Duration) (*agentv1.AgentResponse, error)
 	// Scanner looks at files for viruses.
 	Scanner Scanner
 	// LookupTXT asks the DNS for the keys with which emails are signed.
@@ -120,6 +123,7 @@ type Service struct {
 var (
 	_ supportv1connect.HelpServiceHandler       = (*Service)(nil)
 	_ supportv1connect.DeskServiceHandler       = (*Service)(nil)
+	_ supportv1connect.BesideServiceHandler     = (*Service)(nil)
 	_ supportv1connect.TicketFileServiceHandler = (*Service)(nil)
 	_ supportv1connect.MailboxServiceHandler    = (*Service)(nil)
 )
@@ -138,6 +142,7 @@ func (s *Service) Register(server *connect.Server) {
 	supportv1connect.RegisterDeskServiceHandler(server, s)
 	supportv1connect.RegisterMailboxServiceHandler(server, s)
 	supportv1connect.RegisterTicketFileServiceHandler(server, s)
+	supportv1connect.RegisterBesideServiceHandler(server, s)
 }
 
 func (s *Service) fail(ctx context.Context, doing string, err error) error {

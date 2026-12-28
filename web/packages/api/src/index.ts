@@ -74,6 +74,7 @@ export * from "./gen/innkeeper/shop/v1/again_pb.ts";
 export * from "./gen/innkeeper/shop/v1/domains_pb.ts";
 export * from "./gen/innkeeper/shop/v1/orders_pb.ts";
 export * from "./gen/innkeeper/shop/v1/shop_pb.ts";
+export * from "./gen/innkeeper/support/v1/beside_pb.ts";
 export * from "./gen/innkeeper/support/v1/desk_pb.ts";
 export * from "./gen/innkeeper/support/v1/files_pb.ts";
 export * from "./gen/innkeeper/support/v1/help_pb.ts";

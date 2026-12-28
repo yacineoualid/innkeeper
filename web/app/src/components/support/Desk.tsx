@@ -14,6 +14,7 @@ import {
   Badge,
   Button,
   Card,
+  Checkbox,
   EmptyState,
   Field,
   Notice,
@@ -29,6 +30,7 @@ import { errorMessage } from "../../lib/errors.ts";
 import { formatTime } from "../../lib/format.ts";
 import { deskStates, topicLabels, topics } from "../../lib/support.ts";
 import { SetAside } from "./SetAside.tsx";
+import { Together } from "./Together.tsx";
 
 type Shown = "open" | "mine" | "answered" | "closed" | "all" | "aside";
 
@@ -58,12 +60,14 @@ export function Desk({ canAnswer }: { canAnswer: boolean }) {
   const [text, setText] = useState("");
   const [page, setPage] = useState(0);
   const [writes, setWrites] = useState(false);
+  // Those that get the same answer, as they were when they were chosen. Undefined: nobody chooses.
+  const [chosen, setChosen] = useState<Ticket[]>();
   const counts = useQuery(
     DeskService.method.countTickets,
     {},
     { refetchInterval: 60_000, retry: false },
   ).data;
-  const { data, error, isPending } = useQuery(
+  const { data, error, isPending, refetch } = useQuery(
     DeskService.method.listTickets,
     { ...filters[shown], topic, text, page },
     { refetchInterval: 30_000, placeholderData: keepPreviousData, enabled: shown !== "aside" },
@@ -82,8 +86,14 @@ export function Desk({ canAnswer }: { canAnswer: boolean }) {
         title="Tickets"
         description="Those whose site is down at this moment stand first, then whoever waits longest."
         actions={
-          canAnswer &&
-          !writes && <Button onClick={() => setWrites(true)}>Write to a customer…</Button>
+          canAnswer && (
+            <div className="flex flex-wrap gap-3">
+              {!chosen && shown !== "aside" && (
+                <Button onClick={() => setChosen([])}>Answer several…</Button>
+              )}
+              {!writes && <Button onClick={() => setWrites(true)}>Write to a customer…</Button>}
+            </div>
+          )
         }
       >
         <div className="flex flex-col gap-4">
@@ -142,6 +152,9 @@ export function Desk({ canAnswer }: { canAnswer: boolean }) {
                 </SelectField>
                 <Button type="submit">Find</Button>
               </form>
+              {chosen && (
+                <Together tickets={chosen} onDone={refetch} onCancel={() => setChosen(undefined)} />
+              )}
               {error && <Notice tone="danger">{errorMessage(error)}</Notice>}
               {isPending && <p className="text-fg-muted">Loading…</p>}
               {data && tickets.length === 0 && (
@@ -155,7 +168,17 @@ export function Desk({ canAnswer }: { canAnswer: boolean }) {
               {tickets.length > 0 && (
                 <ul aria-label="Tickets" className="divide-y divide-line">
                   {tickets.map((t) => (
-                    <Item key={t.id} ticket={t} />
+                    <Item
+                      key={t.id}
+                      ticket={t}
+                      chosen={chosen?.some((c) => c.id === t.id)}
+                      onChoose={(yes) =>
+                        setChosen((all = []) => [
+                          ...all.filter((c) => c.id !== t.id),
+                          ...(yes ? [t] : []),
+                        ])
+                      }
+                    />
                   ))}
                 </ul>
               )}
@@ -177,10 +200,22 @@ export function Desk({ canAnswer }: { canAnswer: boolean }) {
   );
 }
 
-function Item({ ticket: t }: { ticket: Ticket }) {
+function Item({
+  ticket: t,
+  chosen,
+  onChoose,
+}: {
+  ticket: Ticket;
+  /** Undefined while nobody chooses. */
+  chosen: boolean | undefined;
+  onChoose: (chosen: boolean) => void;
+}) {
   const state = deskStates[t.state];
   return (
     <li className="flex flex-col gap-1 py-3 text-sm">
+      {chosen !== undefined && (
+        <Checkbox label={t.number} checked={chosen} onChange={(e) => onChoose(e.target.checked)} />
+      )}
       <div className="flex flex-wrap items-center gap-2">
         <Link
           to="/console/support/$ticketId"

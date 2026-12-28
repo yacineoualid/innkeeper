@@ -44,7 +44,7 @@ describe("a look at a customer's panel", () => {
     const hosting = createClient(HostingService, transport);
     const went: string[] = [];
     await hosting.listAccounts({});
-    enterLook(create(LookSchema, { id: "l1" }), "c1", (to) => went.push(to));
+    enterLook(create(LookSchema, { id: "l1" }), "c1", {}, (to) => went.push(to));
     await hosting.listAccounts({});
     await createClient(CustomerService, transport).endLook({ id: "l1" });
     leaveLook((to) => went.push(to));
@@ -53,11 +53,20 @@ describe("a look at a customer's panel", () => {
     expect(went).toEqual(["/panel", "/console/customers/c1"]);
   });
 
+  it("goes to what it is about, and back to where it began", () => {
+    const went: string[] = [];
+    const go = (to: string) => went.push(to);
+    enterLook(create(LookSchema, { id: "l1" }), "c1", { to: "/panel/x", back: "/console/y" }, go);
+    leaveLook(go);
+    leaveLook(go);
+    expect(went).toEqual(["/panel/x", "/console/y", "/"]);
+  });
+
   it("leaves once it is over", async () => {
     const assign = vi.fn();
     vi.stubGlobal("location", { assign });
     const { transport } = calls(true);
-    enterLook(create(LookSchema, { id: "l1" }), "c1", () => undefined);
+    enterLook(create(LookSchema, { id: "l1" }), "c1", {}, () => undefined);
     const hosting = createClient(HostingService, transport);
     const both = [hosting.listAccounts({}), hosting.listAccounts({})];
     for (const call of both) await expect(call).rejects.toThrow("it is over");

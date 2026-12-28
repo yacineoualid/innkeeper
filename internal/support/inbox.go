@@ -401,7 +401,7 @@ func belongs(ctx context.Context, q *db.Queries, in arrived) (place, error) {
 	}
 	if len(names) > 0 {
 		t, err := q.TicketByThread(ctx, names)
-		if err != nil && !store.IsNotFound(err) {
+		if t, err = whereItIs(ctx, q, t, err); err != nil && !store.IsNotFound(err) {
 			return out, err
 		}
 		if err == nil {
@@ -410,7 +410,7 @@ func belongs(ctx context.Context, q *db.Queries, in arrived) (place, error) {
 	}
 	if number := ticketNumber.FindString(in.Subject); out.ticket == nil && number != "" {
 		t, err := q.TicketByNumber(ctx, strings.ToUpper(number))
-		if err != nil && !store.IsNotFound(err) {
+		if t, err = whereItIs(ctx, q, t, err); err != nil && !store.IsNotFound(err) {
 			return out, err
 		}
 		if err == nil {

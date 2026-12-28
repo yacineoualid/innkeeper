@@ -107,7 +107,9 @@ type Ticket struct {
 	// The address that wrote it, if nobody with an account did, as far as we know.
 	Sender string `protobuf:"bytes,18,opt,name=sender,proto3" json:"sender,omitempty"`
 	// There is something in it of which nobody knows whether it is from them. The customer does not see it.
-	Unsure        bool `protobuf:"varint,19,opt,name=unsure,proto3" json:"unsure,omitempty"`
+	Unsure bool `protobuf:"varint,19,opt,name=unsure,proto3" json:"unsure,omitempty"`
+	// For AnswerTogether.
+	LastMessageId string `protobuf:"bytes,20,opt,name=last_message_id,json=lastMessageId,proto3" json:"last_message_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -273,6 +275,13 @@ func (x *Ticket) GetUnsure() bool {
 		return x.Unsure
 	}
 	return false
+}
+
+func (x *Ticket) GetLastMessageId() string {
+	if x != nil {
+		return x.LastMessageId
+	}
+	return ""
 }
 
 type SetTicketCustomerRequest struct {
@@ -2413,7 +2422,7 @@ var File_innkeeper_support_v1_desk_proto protoreflect.FileDescriptor
 
 const file_innkeeper_support_v1_desk_proto_rawDesc = "" +
 	"\n" +
-	"\x1finnkeeper/support/v1/desk.proto\x12\x14innkeeper.support.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"innkeeper/options/v1/options.proto\x1a innkeeper/support/v1/files.proto\x1a\x1finnkeeper/support/v1/help.proto\"\x90\x05\n" +
+	"\x1finnkeeper/support/v1/desk.proto\x12\x14innkeeper.support.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"innkeeper/options/v1/options.proto\x1a innkeeper/support/v1/files.proto\x1a\x1finnkeeper/support/v1/help.proto\"\xb8\x05\n" +
 	"\x06Ticket\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
 	"\x06number\x18\x02 \x01(\tR\x06number\x12\x18\n" +
@@ -2438,7 +2447,8 @@ const file_innkeeper_support_v1_desk_proto_rawDesc = "" +
 	"\n" +
 	"changed_at\x18\x11 \x01(\v2\x1a.google.protobuf.TimestampR\tchangedAt\x12\x16\n" +
 	"\x06sender\x18\x12 \x01(\tR\x06sender\x12\x16\n" +
-	"\x06unsure\x18\x13 \x01(\bR\x06unsure\"K\n" +
+	"\x06unsure\x18\x13 \x01(\bR\x06unsure\x12&\n" +
+	"\x0flast_message_id\x18\x14 \x01(\tR\rlastMessageId\"K\n" +
 	"\x18SetTicketCustomerRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1f\n" +
 	"\vcustomer_id\x18\x02 \x01(\tR\n" +

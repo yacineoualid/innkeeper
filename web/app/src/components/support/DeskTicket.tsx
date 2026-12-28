@@ -3,6 +3,7 @@
 import { type Client, createClient } from "@connectrpc/connect";
 import { useQuery, useTransport } from "@connectrpc/connect-query";
 import {
+  BesideService,
   DeskService,
   type ReadTicketResponse,
   TeamService,
@@ -15,16 +16,18 @@ import {
 import { Badge, Button, Card, Notice, SelectField, TextArea } from "@innkeeper/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import { type FormEvent, type RefObject, useCallback, useEffect, useRef, useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatTime } from "../../lib/format.ts";
 import { deskStates, topicLabels, topics } from "../../lib/support.ts";
 import { useAction } from "../domains/useAction.ts";
 import { useStepUp } from "../StepUp.tsx";
+import { Beside, useBeside } from "./Beside.tsx";
 import { ByEmail, WhoseIsIt, Writers } from "./ByEmail.tsx";
 import { whoOf } from "./Desk.tsx";
 import { AddFiles, FilesOf, filesWait, useAddedFiles } from "./Files.tsx";
 import { type From, Message, Messages } from "./Messages.tsx";
+import { leftIn, PutIn } from "./Saved.tsx";
 
 type Desk = Client<typeof DeskService>;
 
@@ -39,13 +42,21 @@ const fromOf: Record<TicketMessageKind, From> = {
 export function DeskTicket({
   id,
   canAnswer,
+  canLook,
+  canBill,
   myId,
 }: {
   id: string;
   canAnswer: boolean;
+  /** Whether they may look at the panel as a customer. */
+  canLook: boolean;
+  /** Whether they may see bills, and what is paid for. */
+  canBill: boolean;
   myId: string | undefined;
 }) {
-  const { data, error, refetch } = useQuery(
+  // Keeps the answer that somebody has begun.
+  const keep = useRef(async () => {});
+  const { data, error, refetch, isFetchedAfterMount } = useQuery(
     DeskService.method.readTicket,
     { id },
     {
@@ -69,7 +80,8 @@ export function DeskTicket({
       </div>
     );
   }
-  if (!data?.ticket) return <p className="text-fg-muted">Loading…</p>;
+  // What is there from before has no draft that was kept since.
+  if (!data?.ticket || !isFetchedAfterMount) return <p className="text-fg-muted">Loading…</p>;
   const t = data.ticket;
   const state = deskStates[t.state];
   return (
@@ -88,44 +100,56 @@ export function DeskTicket({
         <Whose ticket={t} />
         <Before data={data} />
       </div>
-      <Messages>
-        {data.messages.map((m) => (
-          <Message
-            key={m.id}
-            from={fromOf[m.kind]}
-            name={m.name || "Somebody who left"}
-            about={
-              m.kind === TicketMessageKind.NOTE
-                ? "noted for the staff"
-                : m.kind === TicketMessageKind.STAFF
-                  ? "answered"
-                  : m.sender
-                    ? `by email from ${m.sender}`
-                    : undefined
-            }
-            at={m.at}
-            text={m.text}
-            links={m.kind !== TicketMessageKind.CUSTOMER}
-          >
-            <FilesOf files={m.files} leftOut={m.leftOut} />
-            <SecretOf message={m} canAnswer={canAnswer} />
-            <ByEmail message={m} data={data} canAnswer={canAnswer} onChange={refetch} />
-          </Message>
-        ))}
-      </Messages>
-      {data.helped !== undefined && (
-        <p className="text-sm break-words">
-          {data.helped ? "It has helped them." : "It has not helped them."}
-          {data.helpedWhy && ` They write: “${data.helpedWhy}”`}
-        </p>
-      )}
-      {canAnswer && (
-        <>
-          {!t.customerId && <WhoseIsIt data={data} onChange={refetch} />}
-          <Answer key={t.id} data={data} ticket={t} onDone={refetch} />
-          <Manage data={data} ticket={t} myId={myId} onDone={refetch} />
-        </>
-      )}
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_20rem] xl:items-start">
+        <div className="flex min-w-0 flex-col gap-6">
+          <Messages>
+            {data.messages.map((m) => (
+              <Message
+                key={m.id}
+                from={fromOf[m.kind]}
+                name={m.name || "Somebody who left"}
+                about={
+                  m.kind === TicketMessageKind.NOTE
+                    ? "noted for the staff"
+                    : m.kind === TicketMessageKind.STAFF
+                      ? "answered"
+                      : m.sender
+                        ? `by email from ${m.sender}`
+                        : undefined
+                }
+                at={m.at}
+                text={m.text}
+                links={m.kind !== TicketMessageKind.CUSTOMER}
+              >
+                <FilesOf files={m.files} leftOut={m.leftOut} />
+                <SecretOf message={m} canAnswer={canAnswer} />
+                <ByEmail message={m} data={data} canAnswer={canAnswer} onChange={refetch} />
+              </Message>
+            ))}
+          </Messages>
+          {data.helped !== undefined && (
+            <p className="text-sm break-words">
+              {data.helped ? "It has helped them." : "It has not helped them."}
+              {data.helpedWhy && ` They write: “${data.helpedWhy}”`}
+            </p>
+          )}
+          {canAnswer && (
+            <>
+              {!t.customerId && <WhoseIsIt data={data} onChange={refetch} />}
+              <Answer key={t.id} data={data} ticket={t} keep={keep} onDone={refetch} />
+              <Manage data={data} ticket={t} myId={myId} onDone={refetch} />
+            </>
+          )}
+        </div>
+        <aside aria-label="Who asks" className="min-w-0">
+          <Beside
+            ticket={t}
+            canLook={canLook}
+            canBill={canBill}
+            beforeLook={() => keep.current()}
+          />
+        </aside>
+      </div>
     </div>
   );
 }
@@ -226,30 +250,43 @@ function Before({ data }: { data: ReadTicketResponse }) {
 /** How long after the last key what is written is kept. */
 const keepAfter = 1500;
 
-/** Keeps what somebody writes, so that it is not lost, and others see that they write. */
+/**
+ * Keeps what somebody writes, so that it is not lost, and others see that they write: some time after
+ * the last key, and at once when they leave the page, or when keep is called.
+ */
 function useKept(desk: Desk, id: string, text: string, kept: string) {
   const last = useRef(kept);
+  const written = useRef(text);
+  written.current = text;
+  const keep = useCallback(async () => {
+    if (written.current === last.current) return;
+    last.current = written.current;
+    try {
+      await desk.keepAnswer({ id, text: written.current });
+    } catch {
+      // The next key tries again. The text is still there.
+      last.current = "";
+    }
+  }, [desk, id]);
   useEffect(() => {
     if (text === last.current) return;
-    const timer = setTimeout(() => {
-      last.current = text;
-      // If it fails, the next key tries again. The text is still there.
-      desk.keepAnswer({ id, text }).catch(() => {
-        last.current = "";
-      });
-    }, keepAfter);
+    const timer = setTimeout(() => void keep(), keepAfter);
     return () => clearTimeout(timer);
-  }, [desk, id, text]);
-  return last;
+  }, [text, keep]);
+  useEffect(() => () => void keep(), [keep]);
+  return { last, keep };
 }
 
 function Answer({
   data,
   ticket: t,
+  keep,
   onDone,
 }: {
   data: ReadTicketResponse;
   ticket: Ticket;
+  /** Gets what keeps the answer now. */
+  keep: RefObject<() => Promise<void>>;
   onDone: () => Promise<unknown>;
 }) {
   const transport = useTransport();
@@ -264,7 +301,10 @@ function Answer({
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState("");
   const [error, setError] = useState<string>();
-  const kept = useKept(desk, t.id, text, data.draft);
+  const { last: kept, keep: keepNow } = useKept(desk, t.id, text, data.draft);
+  useEffect(() => {
+    keep.current = keepNow;
+  }, [keep, keepNow]);
   const writing = text.trim() !== "";
   const since = data.messages.slice(data.messages.findIndex((m) => m.id === seen) + 1);
   const news = writing ? since.findLast((m) => !m.mine) : undefined;
@@ -358,6 +398,12 @@ function Answer({
               onChange={(e) => setText(e.target.value)}
               onPaste={added.paste}
             />
+            <PutIn ticketId={t.id} text={text} onText={setText} />
+            {leftIn(text).length > 0 && (
+              <p className="text-sm text-warning-fg">
+                Nobody knows what to put in for {leftIn(text).join(" and ")}. Write it yourself.
+              </p>
+            )}
             <AddFiles added={added} />
             {problems.map((p) => (
               <p key={p.email} className="text-sm break-words text-warning-fg">
@@ -438,7 +484,8 @@ function Manage({
   const stepUp = useStepUp();
   const navigate = useNavigate();
   const members = useQuery(TeamService.method.listMembers, {}).data?.members ?? [];
-  const [asked, setAsked] = useState(false);
+  const [asked, setAsked] = useState<"delete" | "join">();
+  const others = useBeside(t.id).data?.others ?? [];
   const [busy, setBusy] = useState("");
   const [error, setError] = useState<string>();
 
@@ -520,10 +567,16 @@ function Manage({
           >
             {t.onTop ? "Not on top any more" : "Put it on top"}
           </Button>
-          {!asked && <Button onClick={() => setAsked(true)}>Delete it…</Button>}
+          {!asked && others.length > 0 && (
+            <Button onClick={() => setAsked("join")}>Put it into another one…</Button>
+          )}
+          {!asked && <Button onClick={() => setAsked("delete")}>Delete it…</Button>}
         </div>
         {data.emails && <Writers data={data} onChange={onDone} />}
-        {asked && (
+        {asked === "join" && (
+          <Join ticket={t} others={others} onCancel={() => setAsked(undefined)} onDone={onDone} />
+        )}
+        {asked === "delete" && (
           <Notice tone="warning" title="Delete this ticket?">
             <p>
               It is gone at once, for you and for whoever asked. The audit log keeps its number, and
@@ -543,12 +596,68 @@ function Manage({
               >
                 Delete the ticket
               </Button>
-              <Button onClick={() => setAsked(false)}>Keep it</Button>
+              <Button onClick={() => setAsked(undefined)}>Keep it</Button>
             </div>
           </Notice>
         )}
         {error && <Notice tone="danger">{error}</Notice>}
       </div>
     </Card>
+  );
+}
+
+/** Puts all of a ticket into another one of the same people. */
+function Join({
+  ticket: t,
+  others,
+  onDone,
+  onCancel,
+}: {
+  ticket: Ticket;
+  others: Ticket[];
+  onDone: () => Promise<unknown>;
+  onCancel: () => void;
+}) {
+  const client = createClient(BesideService, useTransport());
+  const navigate = useNavigate();
+  const [into, setInto] = useState("");
+  const { busy, error, run } = useAction(onDone);
+  return (
+    <form
+      aria-label="Put it into another one"
+      onSubmit={(e: FormEvent) => {
+        e.preventDefault();
+        if (!into) return;
+        void run(
+          "join",
+          () => client.joinTickets({ fromId: t.id, intoId: into }),
+          () => navigate({ to: "/console/support/$ticketId", params: { ticketId: into } }),
+        );
+      }}
+      className="flex flex-col gap-3 rounded-lg border border-line bg-canvas p-4"
+    >
+      <p className="text-sm">
+        All that was written here goes into the other ticket, in the order in which it was written.
+        This number and all links lead there. Whoever takes part in one of them reads both. That
+        cannot be undone.
+      </p>
+      <SelectField label="Into" value={into} onChange={(e) => setInto(e.target.value)}>
+        <option value="" disabled>
+          Choose…
+        </option>
+        {others.map((o) => (
+          <option key={o.id} value={o.id}>
+            {o.number}: {o.subject}
+          </option>
+        ))}
+      </SelectField>
+      {error && <Notice tone="danger">{error}</Notice>}
+      <div className="flex flex-wrap gap-3">
+        <Button type="submit" busy={busy !== ""} disabled={!into}>
+          Join them
+        </Button>
+        <Button onClick={onCancel}>Cancel</Button>
+      </div>
+    </form>
   );
 }

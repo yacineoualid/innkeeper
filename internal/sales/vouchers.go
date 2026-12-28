@@ -116,7 +116,7 @@ func FindVoucher(ctx context.Context, q *db.Queries, code string, price db.Produ
 	if err != nil {
 		return v, voucher.Fine, err
 	}
-	day, err := today(ctx, q, now)
+	day, err := Today(ctx, q, now)
 	if err != nil {
 		return v, voucher.Fine, err
 	}
@@ -138,8 +138,8 @@ func useVoucher(ctx context.Context, q *db.Queries, v db.Voucher, subscription u
 	return q.GiveVoucher(ctx, db.GiveVoucherParams{ID: subscription, VoucherID: v.ID, Periods: v.Periods})
 }
 
-// today is the day at the seller's.
-func today(ctx context.Context, q *db.Queries, now time.Time) (time.Time, error) {
+// Today is the day at the seller's.
+func Today(ctx context.Context, q *db.Queries, now time.Time) (time.Time, error) {
 	seller, err := q.GetSeller(ctx)
 	if store.IsNotFound(err) {
 		return period.DayIn(time.UTC, now), nil
