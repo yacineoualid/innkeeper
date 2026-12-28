@@ -10,9 +10,13 @@ ORDER BY e.place, e.name;
 
 -- name: InsertOrderDomain :exec
 -- If the same order is sent again before it is accepted, what was entered last counts.
-INSERT INTO order_domains (order_id, name, price_id, registrar_id, holder, project_id, site_id, name_servers, voucher, back_id, back_late)
-VALUES (@order_id, @name, @price_id, @registrar_id, @holder, sqlc.narg('project_id'), sqlc.narg('site_id'), @name_servers::text[], @voucher, sqlc.narg('back_id'), @back_late)
-ON CONFLICT (order_id) DO UPDATE SET holder = @holder, project_id = sqlc.narg('project_id'), site_id = sqlc.narg('site_id'), name_servers = @name_servers::text[];
+INSERT INTO order_domains (order_id, name, price_id, registrar_id, holder, project_id, site_id, name_servers, voucher, back_id, back_late, brought, code_sealed, records)
+VALUES (@order_id, @name, @price_id, @registrar_id, @holder, sqlc.narg('project_id'), sqlc.narg('site_id'), @name_servers::text[], @voucher, sqlc.narg('back_id'), @back_late, @brought, sqlc.narg('code_sealed'), sqlc.narg('records'))
+ON CONFLICT (order_id) DO UPDATE SET holder = @holder, project_id = sqlc.narg('project_id'), site_id = sqlc.narg('site_id'), name_servers = @name_servers::text[], code_sealed = sqlc.narg('code_sealed'), records = sqlc.narg('records');
+
+-- name: ForgetOrderedCode :exec
+-- The domain has it now.
+UPDATE order_domains SET code_sealed = NULL WHERE order_id = @order_id;
 
 -- name: GetOrderDomain :one
 SELECT * FROM order_domains WHERE order_id = @order_id;
@@ -21,19 +25,24 @@ SELECT * FROM order_domains WHERE order_id = @order_id;
 -- Whether the voucher of an order is for the domain, and not for the hosting that goes with it.
 SELECT EXISTS (SELECT 1 FROM order_domains WHERE order_id = @order_id AND voucher)::boolean;
 
+-- name: ForgetCodes :exec
+-- Of orders that came to nothing.
+UPDATE order_domains d SET code_sealed = NULL, records = NULL FROM orders o
+WHERE o.id = d.order_id AND d.code_sealed IS NOT NULL AND o.state IN ('lapsed', 'dropped', 'refused');
+
 -- name: InsertDomain :one
 -- One that goes to a site which is yet to be made waits for that. If somebody here has the name
 -- already, there is no row.
-INSERT INTO domains (name, customer_id, subscription_id, order_id, registrar_id, holder, project_id, site_id, name_servers, created_at, began_at, next_at)
-SELECT o.name, @customer_id, @subscription_id, o.order_id, o.registrar_id, o.holder, o.project_id, o.site_id, o.name_servers, @now::timestamptz, @now::timestamptz,
+INSERT INTO domains (name, customer_id, subscription_id, order_id, registrar_id, holder, project_id, site_id, name_servers, brought, code_sealed, records, created_at, began_at, next_at)
+SELECT o.name, @customer_id, @subscription_id, o.order_id, o.registrar_id, o.holder, o.project_id, o.site_id, o.name_servers, o.brought, o.code_sealed, o.records, @now::timestamptz, @now::timestamptz,
     CASE WHEN o.project_id IS NOT NULL OR o.name_servers <> '{}' THEN @now::timestamptz END
 FROM order_domains o WHERE o.order_id = @order_id
 ON CONFLICT (name) WHERE state NOT IN ('back', 'lost', 'ended') DO NOTHING RETURNING *;
 
 -- name: InsertDomainBack :one
 -- Somebody here was faster, and this one is paid already. Its money goes back at its turn.
-INSERT INTO domains (name, customer_id, subscription_id, order_id, registrar_id, holder, project_id, site_id, name_servers, state, created_at, began_at, next_at)
-SELECT o.name, @customer_id, @subscription_id, o.order_id, o.registrar_id, o.holder, o.project_id, o.site_id, o.name_servers, 'back', @now::timestamptz, @now::timestamptz, @next_at::timestamptz
+INSERT INTO domains (name, customer_id, subscription_id, order_id, registrar_id, holder, project_id, site_id, name_servers, brought, state, created_at, began_at, next_at)
+SELECT o.name, @customer_id, @subscription_id, o.order_id, o.registrar_id, o.holder, o.project_id, o.site_id, o.name_servers, o.brought, 'back', @now::timestamptz, @now::timestamptz, @next_at::timestamptz
 FROM order_domains o WHERE o.order_id = @order_id RETURNING *;
 
 -- name: PlaceDomain :execrows
@@ -48,15 +57,16 @@ UPDATE domains SET state = 'back', next_at = @now::timestamptz WHERE order_id = 
 
 -- name: LapseDomainOfOrder :one
 -- Nobody paid the order, so nobody asked for its domain. Its contract ends with the order.
-UPDATE domains SET state = 'lost', ended_at = @now::timestamptz, problem = '', stuck = false, next_at = NULL
+UPDATE domains SET state = 'lost', ended_at = @now::timestamptz, problem = '', stuck = false, next_at = NULL, code_sealed = NULL, records = NULL, waits = '', needs = '', needs_why = ''
 WHERE order_id = @order_id::uuid AND state IN ('ordered', 'back') AND asked_at IS NULL RETURNING subscription_id;
 
 -- name: DomainOfContract :one
 SELECT * FROM domains WHERE subscription_id = @subscription_id;
 
 -- name: DomainGoesBack :exec
--- Its contract is over, and it goes back to the registry at a time.
-UPDATE domains SET goes_back_at = @at::timestamptz, goes_back_why = @why, next_at = @now::timestamptz WHERE subscription_id = @subscription_id AND state IN ('ordered', 'asked', 'active');
+-- Its contract is over, and it goes back to the registry at a time. One that they brought was theirs
+-- before, so it stays registered to its end.
+UPDATE domains SET goes_back_at = CASE WHEN brought THEN NULL ELSE @at::timestamptz END, goes_back_why = @why, next_at = @now::timestamptz WHERE subscription_id = @subscription_id AND state IN ('ordered', 'asked', 'active');
 
 -- name: DomainGoesBackLater :exec
 -- They wanted to take it along, and do not any more.
@@ -127,7 +137,26 @@ UPDATE domains SET state = @state, problem = @problem::text, stuck = @stuck, nex
 UPDATE domains SET told_at = @now::timestamptz WHERE id = @id;
 
 -- name: DomainRegistered :exec
-UPDATE domains SET state = 'active', registered_at = @now::timestamptz, problem = '', stuck = false, told_at = NULL, next_at = @now::timestamptz WHERE id = @id;
+-- One that moved here can have other name servers yet, so it is to lead where it was ordered to. If its
+-- contract is over by now, it stays as it is.
+UPDATE domains SET state = 'active', registered_at = @now::timestamptz, problem = '', stuck = false, told_at = NULL, next_at = @now::timestamptz,
+    code_sealed = NULL, waits = '', needs = '', needs_why = '',
+    lead_since = CASE WHEN @leads::boolean THEN @now::timestamptz END, lead_project_id = CASE WHEN @leads::boolean THEN project_id END, lead_servers = CASE WHEN @leads::boolean THEN name_servers ELSE '{}' END WHERE id = @id;
+
+-- name: DomainNeeds :exec
+-- It goes on once whoever ordered it has done something.
+UPDATE domains SET state = 'ordered', needs = @needs, needs_why = @why, waits = '', problem = '', stuck = false, told_at = NULL, next_at = @next_at::timestamptz WHERE id = @id;
+
+-- name: DomainWaitsFor :exec
+UPDATE domains SET waits = @waits WHERE id = @id AND brought AND state IN ('ordered', 'asked');
+
+-- name: MoveDomainAgain :exec
+UPDATE domains SET needs = '', needs_why = '', code_sealed = coalesce(sqlc.narg('code_sealed'), code_sealed), problem = '', stuck = false, told_at = NULL, next_at = @now::timestamptz WHERE id = @id;
+
+-- name: BroughtYear :exec
+-- What was left of its year goes on here, and the new year after it. So nothing more is billed before
+-- that is over. last is the day before the registrar has to know that it goes on.
+UPDATE subscriptions SET billed_to = @last::date, anchor = @anchor::smallint WHERE id = @id AND ended_at IS NULL AND NOT fresh AND billed_to < @last::date;
 
 -- name: DomainLooked :exec
 -- What the registrar says of it.
@@ -252,14 +281,14 @@ INSERT INTO domain_renewal_rules (seller_id, unpaid) SELECT id, @unpaid::boolean
 UPDATE registrars SET low_told_at = sqlc.narg('told_at') WHERE id = @id;
 
 -- name: DomainReady :exec
-UPDATE domains SET ready_at = @now::timestamptz, left_out = @left_out WHERE id = @id;
+UPDATE domains SET ready_at = @now::timestamptz, left_out = @left_out, records = NULL WHERE id = @id;
 
 -- name: SetDomainKey :exec
 UPDATE domains SET key_state = @key_state WHERE id = @id;
 
 -- name: DomainOver :exec
 -- It was not to be had, or its contract ended before.
-UPDATE domains SET state = @state, ended_at = @now::timestamptz, problem = '', stuck = false, next_at = NULL WHERE id = @id;
+UPDATE domains SET state = @state, ended_at = @now::timestamptz, problem = '', stuck = false, next_at = NULL, code_sealed = NULL, records = NULL, waits = '', needs = '', needs_why = '' WHERE id = @id;
 
 -- name: RetryDomain :execrows
 UPDATE domains SET problem = '', stuck = false, told_at = NULL, next_at = @now::timestamptz WHERE id = @id AND state NOT IN ('lost', 'ended') AND next_at IS NOT NULL;

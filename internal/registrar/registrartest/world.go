@@ -53,6 +53,9 @@ type Elsewhere struct {
 	Code   string
 	Locked bool
 	Ends   time.Time
+	// NameServers are those that it keeps when it moves here, as with some registries. None means that
+	// it gets those of the order.
+	NameServers []string
 }
 
 // World is all domains that there are, and the host's account with a registrar.
@@ -160,6 +163,14 @@ func (w *World) Leave(name string) {
 	}
 }
 
+// Stay has the old registrar say no to a domain that is on its way here. What it cost comes back.
+func (w *World) Stay(name, why string) {
+	d := w.domains[name]
+	d.State, d.Waits, d.Why, d.Arrives = registrar.StateFailed, registrar.WaitsNobody, why, time.Time{}
+	_, ending := registrar.Cut(name)
+	w.balance += w.prices[ending].Move
+}
+
 // Show puts a domain into the account that it did not show before.
 func (w *World) Show(d Domain) {
 	delete(w.others, d.Name)
@@ -178,10 +189,11 @@ var calledFor = map[string][]string{
 	"remind":  {"POST /v1/customers/verifications/emails/restart", "SEND_REGISTRANT_VERIFICATION_EMAIL"},
 	"renew":   {"POST /v1/domains/{id}/renew", "RENEW"},
 	"restore": {"POST /v1/domains/{id}/restore", "REDEEM"},
+	"move":    {"POST /v1/domains/transfer", "SW_REGISTER"},
 }
 
 // Asked is how often either registrar was asked for something: "check", "register", "look",
-// "remind", "renew" or "restore". Some take more than one call for it.
+// "remind", "renew", "restore" or "move". Some take more than one call for it.
 func (w *World) Asked(what string) (n int) {
 	all := calledFor[what]
 	if len(all) == 0 {
@@ -369,6 +381,9 @@ func (c Call) Move(name, code string, h registrar.Holder, servers []string) (*Do
 	_, ending := registrar.Cut(name)
 	if err := c.pay(c.w.prices[ending].Move); err != nil {
 		return nil, err
+	}
+	if from.NameServers != nil {
+		servers = from.NameServers
 	}
 	d := c.make(name, h, servers)
 	d.State, d.Waits, d.Arrives = registrar.StateMoving, registrar.WaitsRegistry, c.w.now.AddDate(0, 0, 5)

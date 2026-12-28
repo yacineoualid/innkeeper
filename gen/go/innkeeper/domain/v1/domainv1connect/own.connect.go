@@ -38,6 +38,12 @@ const (
 	// OwnDomainServiceChangeOwnHolderProcedure is the procedure name of the OwnDomainService's
 	// ChangeOwnHolder RPC.
 	OwnDomainServiceChangeOwnHolderProcedure = "/innkeeper.domain.v1.OwnDomainService/ChangeOwnHolder"
+	// OwnDomainServiceMoveOwnDomainAgainProcedure is the procedure name of the OwnDomainService's
+	// MoveOwnDomainAgain RPC.
+	OwnDomainServiceMoveOwnDomainAgainProcedure = "/innkeeper.domain.v1.OwnDomainService/MoveOwnDomainAgain"
+	// OwnDomainServiceStopOwnMoveProcedure is the procedure name of the OwnDomainService's StopOwnMove
+	// RPC.
+	OwnDomainServiceStopOwnMoveProcedure = "/innkeeper.domain.v1.OwnDomainService/StopOwnMove"
 	// OwnDomainServiceRemindOwnHolderProcedure is the procedure name of the OwnDomainService's
 	// RemindOwnHolder RPC.
 	OwnDomainServiceRemindOwnHolderProcedure = "/innkeeper.domain.v1.OwnDomainService/RemindOwnHolder"
@@ -79,6 +85,20 @@ var (
 			Procedure:  OwnDomainServiceChangeOwnHolderProcedure,
 		}
 	})
+	ownDomainServiceMoveOwnDomainAgainSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_domain_v1_own_proto.Services().ByName("OwnDomainService").Methods().ByName("MoveOwnDomainAgain"),
+			Procedure:  OwnDomainServiceMoveOwnDomainAgainProcedure,
+		}
+	})
+	ownDomainServiceStopOwnMoveSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_domain_v1_own_proto.Services().ByName("OwnDomainService").Methods().ByName("StopOwnMove"),
+			Procedure:  OwnDomainServiceStopOwnMoveProcedure,
+		}
+	})
 	ownDomainServiceRemindOwnHolderSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -117,6 +137,12 @@ type OwnDomainServiceClient interface {
 	// ChangeOwnHolder says whose a domain is. If the email address is another one, the registrar
 	// writes there. InvalidArgument if something about the holder is wrong or missing.
 	ChangeOwnHolder(context.Context, *v1.ChangeOwnHolderRequest) (*v1.ChangeOwnHolderResponse, error)
+	// MoveOwnDomainAgain goes on with a domain that waits for its owners: with another code, or with
+	// the same one. FailedPrecondition if it does not wait for them.
+	MoveOwnDomainAgain(context.Context, *v1.MoveOwnDomainAgainRequest) (*v1.MoveOwnDomainAgainResponse, error)
+	// StopOwnMove ends the order for a domain that waits for its owners. It stays where it is, and what
+	// they paid goes back.
+	StopOwnMove(context.Context, *v1.StopOwnMoveRequest) (*v1.StopOwnMoveResponse, error)
 	// RemindOwnHolder has the registrar write once more to a holder who has to confirm who they are.
 	RemindOwnHolder(context.Context, *v1.RemindOwnHolderRequest) (*v1.RemindOwnHolderResponse, error)
 	// LockOwnDomain says whether a domain can be moved to another registrar.
@@ -147,6 +173,12 @@ type OwnDomainServiceHandler interface {
 	// ChangeOwnHolder says whose a domain is. If the email address is another one, the registrar
 	// writes there. InvalidArgument if something about the holder is wrong or missing.
 	ChangeOwnHolder(context.Context, *v1.ChangeOwnHolderRequest) (*v1.ChangeOwnHolderResponse, error)
+	// MoveOwnDomainAgain goes on with a domain that waits for its owners: with another code, or with
+	// the same one. FailedPrecondition if it does not wait for them.
+	MoveOwnDomainAgain(context.Context, *v1.MoveOwnDomainAgainRequest) (*v1.MoveOwnDomainAgainResponse, error)
+	// StopOwnMove ends the order for a domain that waits for its owners. It stays where it is, and what
+	// they paid goes back.
+	StopOwnMove(context.Context, *v1.StopOwnMoveRequest) (*v1.StopOwnMoveResponse, error)
 	// RemindOwnHolder has the registrar write once more to a holder who has to confirm who they are.
 	RemindOwnHolder(context.Context, *v1.RemindOwnHolderRequest) (*v1.RemindOwnHolderResponse, error)
 	// LockOwnDomain says whether a domain can be moved to another registrar.
@@ -165,6 +197,8 @@ func RegisterOwnDomainServiceHandler(server *connect.Server, svc OwnDomainServic
 		connect.Method{Spec: ownDomainServiceReadOwnDomainSpec(), Handler: adapter.readOwnDomain},
 		connect.Method{Spec: ownDomainServiceLeadOwnDomainSpec(), Handler: adapter.leadOwnDomain},
 		connect.Method{Spec: ownDomainServiceChangeOwnHolderSpec(), Handler: adapter.changeOwnHolder},
+		connect.Method{Spec: ownDomainServiceMoveOwnDomainAgainSpec(), Handler: adapter.moveOwnDomainAgain},
+		connect.Method{Spec: ownDomainServiceStopOwnMoveSpec(), Handler: adapter.stopOwnMove},
 		connect.Method{Spec: ownDomainServiceRemindOwnHolderSpec(), Handler: adapter.remindOwnHolder},
 		connect.Method{Spec: ownDomainServiceLockOwnDomainSpec(), Handler: adapter.lockOwnDomain},
 		connect.Method{Spec: ownDomainServiceReadMovingCodeSpec(), Handler: adapter.readMovingCode},
@@ -188,6 +222,14 @@ func (UnimplementedOwnDomainServiceHandler) LeadOwnDomain(context.Context, *v1.L
 
 func (UnimplementedOwnDomainServiceHandler) ChangeOwnHolder(context.Context, *v1.ChangeOwnHolderRequest) (*v1.ChangeOwnHolderResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.domain.v1.OwnDomainService.ChangeOwnHolder is not implemented")
+}
+
+func (UnimplementedOwnDomainServiceHandler) MoveOwnDomainAgain(context.Context, *v1.MoveOwnDomainAgainRequest) (*v1.MoveOwnDomainAgainResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.domain.v1.OwnDomainService.MoveOwnDomainAgain is not implemented")
+}
+
+func (UnimplementedOwnDomainServiceHandler) StopOwnMove(context.Context, *v1.StopOwnMoveRequest) (*v1.StopOwnMoveResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.domain.v1.OwnDomainService.StopOwnMove is not implemented")
 }
 
 func (UnimplementedOwnDomainServiceHandler) RemindOwnHolder(context.Context, *v1.RemindOwnHolderRequest) (*v1.RemindOwnHolderResponse, error) {
@@ -233,6 +275,22 @@ func (c *ownDomainServiceClient) LeadOwnDomain(ctx context.Context, req *v1.Lead
 func (c *ownDomainServiceClient) ChangeOwnHolder(ctx context.Context, req *v1.ChangeOwnHolderRequest) (*v1.ChangeOwnHolderResponse, error) {
 	var res v1.ChangeOwnHolderResponse
 	if err := c.client.CallUnary(ctx, ownDomainServiceChangeOwnHolderSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *ownDomainServiceClient) MoveOwnDomainAgain(ctx context.Context, req *v1.MoveOwnDomainAgainRequest) (*v1.MoveOwnDomainAgainResponse, error) {
+	var res v1.MoveOwnDomainAgainResponse
+	if err := c.client.CallUnary(ctx, ownDomainServiceMoveOwnDomainAgainSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *ownDomainServiceClient) StopOwnMove(ctx context.Context, req *v1.StopOwnMoveRequest) (*v1.StopOwnMoveResponse, error) {
+	var res v1.StopOwnMoveResponse
+	if err := c.client.CallUnary(ctx, ownDomainServiceStopOwnMoveSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -306,6 +364,30 @@ func (h ownDomainServiceHandler) changeOwnHolder(ctx context.Context, _ connect.
 		return err
 	}
 	res, err := h.svc.ChangeOwnHolder(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h ownDomainServiceHandler) moveOwnDomainAgain(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.MoveOwnDomainAgainRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.MoveOwnDomainAgain(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h ownDomainServiceHandler) stopOwnMove(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.StopOwnMoveRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.StopOwnMove(ctx, &req)
 	if err != nil {
 		return err
 	}

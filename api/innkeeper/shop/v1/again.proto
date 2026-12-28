@@ -26,6 +26,11 @@ service AgainService {
   rpc FindDomains(FindDomainsRequest) returns (FindDomainsResponse) {
     option (innkeeper.options.v1.permission) = "billing.manage";
   }
+  // LookAtMove says whether a domain that somebody has with another registrar can move here, and
+  // where it leads now.
+  rpc LookAtMove(LookAtMoveRequest) returns (LookAtMoveResponse) {
+    option (innkeeper.options.v1.permission) = "billing.manage";
+  }
   // QuoteAgain says what it would cost, and what has to stand next to the button.
   rpc QuoteAgain(QuoteAgainRequest) returns (QuoteAgainResponse) {
     option (innkeeper.options.v1.permission) = "billing.manage";
@@ -65,6 +70,16 @@ message FindDomainsRequest {
 
 message FindDomainsResponse {
   FoundDomains found = 1;
+}
+
+message LookAtMoveRequest {
+  string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
+  // Such as "tulips.com".
+  string name = 2;
+}
+
+message LookAtMoveResponse {
+  MovableDomain domain = 1;
 }
 
 message QuoteAgainRequest {

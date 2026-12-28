@@ -46,7 +46,7 @@ func (h *claiming) countOf(sql string) (n int64) {
 func (h *claiming) zoned(who, name string) (id *uuid.UUID, made bool, err error) {
 	h.t.Helper()
 	err = h.tx(func(tx pgx.Tx, q *db.Queries) (err error) {
-		id, made, err = h.svc.RegisteredZone(bg, tx, q, uuid.MustParse(h.projects[who]), name, h.now)
+		id, made, err = h.svc.RegisteredZone(bg, tx, q, uuid.MustParse(h.projects[who]), name, h.brings, h.now)
 		return err
 	})
 	return id, made, err

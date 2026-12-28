@@ -165,7 +165,9 @@ func (s *Service) ownMessage(r db.DomainsOfCustomerRow, c contract) *domainv1.Ow
 			m.GoesBackAt = moment(d.GoesBackAt)
 		}
 	default:
-		m.Late = d.NextAt != nil && now.Sub(d.BeganAt) >= lateAfter
+		if m.Move = moveMessage(d); m.Move == nil {
+			m.Late = d.NextAt != nil && now.Sub(d.BeganAt) >= lateAfter
+		}
 		return m
 	}
 	if c.ID == d.ID {
@@ -201,6 +203,20 @@ func (s *Service) ownMessage(r db.DomainsOfCustomerRow, c contract) *domainv1.Ow
 		m.StaysUntil = timestamppb.New(d.RegisteredAt.Add(newFor))
 	}
 	return m
+}
+
+var moveNeeds = map[string]domainv1.MoveNeeds{
+	needsCode: domainv1.MoveNeeds_MOVE_NEEDS_CODE, needsUnlock: domainv1.MoveNeeds_MOVE_NEEDS_UNLOCK, needsAgain: domainv1.MoveNeeds_MOVE_NEEDS_AGAIN,
+}
+
+// moveMessage is how far a domain is that moves here. Nil for any other, and once it is here.
+func moveMessage(d db.Domain) *domainv1.DomainMove {
+	if !d.Brought || d.State != stateOrdered && d.State != stateAsked {
+		return nil
+	}
+	return &domainv1.DomainMove{
+		Needs: moveNeeds[d.Needs], Why: d.NeedsWhy, OnItsWay: d.Waits != "", WaitsForHolder: d.Waits == string(registrar.WaitsHolder), Until: timestamppb.New(d.BeganAt.Add(moveHereFor)),
+	}
 }
 
 func targetMessage(t target, project string) *domainv1.DomainTarget {

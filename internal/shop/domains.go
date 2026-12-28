@@ -93,10 +93,52 @@ func (s *Service) find(ctx context.Context, q *db.Queries, at place, language st
 	for i, free := range s.cfg.Domains.Free(ctx, entered.Label, all) {
 		o := offers[all[i].Product.ID]
 		out.Domains = append(out.Domains, &shopv1.FoundDomain{
-			Name: entered.Label + "." + all[i].Ending.Name, Free: frees[free], PriceId: o.GetPriceId(), Each: o.GetEach(), Asks: all[i].Asks(),
+			Name: entered.Label + "." + all[i].Ending.Name, Free: frees[free], PriceId: o.GetPriceId(), Each: o.GetEach(), Asks: all[i].Asks(), CanMove: free == registrar.IsTaken && all[i].Ending.MovesByCode,
 		})
 	}
 	return out, nil
+}
+
+// LookAtMove implements the AgainService.
+func (s *Service) LookAtMove(ctx context.Context, req *shopv1.LookAtMoveRequest) (*shopv1.LookAtMoveResponse, error) {
+	q := s.store.Queries()
+	c, _, err := s.ofCustomer(ctx, q, req.GetCustomerId())
+	if err != nil {
+		return nil, s.fail(ctx, "read who moves a domain", err)
+	}
+	at, err := s.at(ctx, q)
+	if err != nil {
+		return nil, s.shut(ctx, c.language, err)
+	}
+	if s.cfg.Domains == nil {
+		return nil, notSold.in(c.language)
+	}
+	entered := domains.ReadName(req.GetName())
+	name := entered.Label + "." + entered.Ending
+	w, err := s.cfg.Domains.LookAtMove(ctx, q, c.org.ID, at.staff, name, func() error { return s.mayLook(ctx, c.language) })
+	if err != nil {
+		return nil, s.fail(ctx, "look at a domain that is to move here", domains.Say(c.language, name, err))
+	}
+	var buyer *db.Buyer
+	if c.buyer.CustomerID != uuid.Nil {
+		buyer = &c.buyer
+	}
+	offers, err := s.domainOffers(ctx, q, at, buyer, []domains.Sold{w.Sold})
+	if err != nil {
+		return nil, s.fail(ctx, "read what moving a domain costs", err)
+	}
+	o := offers[w.Sold.Product.ID]
+	if o == nil {
+		return nil, notSold.in(c.language)
+	}
+	out := &shopv1.MovableDomain{
+		Domain:      &shopv1.FoundDomain{Name: w.Name, Free: frees[registrar.IsTaken], PriceId: o.GetPriceId(), Each: o.GetEach(), Asks: w.Sold.Asks(), CanMove: true},
+		NameServers: w.Servers, LeadsHere: w.Here, Signed: w.Signed,
+	}
+	if w.Project != nil {
+		out.ProjectId = w.Project.String()
+	}
+	return &shopv1.LookAtMoveResponse{Domain: out}, nil
 }
 
 // mayLook holds back whoever looks for very many names: each costs a question at a registrar.
@@ -255,7 +297,7 @@ func (s *Service) wants(ctx context.Context, q *db.Queries, at place, language s
 	if s.cfg.Domains == nil || wish.GetName() == "" || period.Period(row.ProductPrice.Period) != period.Year {
 		return nil, notSold.in(language)
 	}
-	w, err := s.cfg.Domains.Want(ctx, q, at.staff, wish.GetName(), func() error { return s.mayLook(ctx, language) })
+	w, err := s.cfg.Domains.Want(ctx, q, at.staff, wish.GetName(), wish.GetMove(), func() error { return s.mayLook(ctx, language) })
 	if err != nil {
 		return nil, domains.Say(language, wish.GetName(), err)
 	}
@@ -288,7 +330,7 @@ func (s *Service) goAlong(ctx context.Context, q *db.Queries, out *quote, wish *
 	if !sold || !site {
 		return no(noneWith.in(language))
 	}
-	w, err := s.cfg.Domains.Want(ctx, q, out.at.staff, wish.GetName(), func() error { return s.mayLook(ctx, language) })
+	w, err := s.cfg.Domains.Want(ctx, q, out.at.staff, wish.GetName(), false, func() error { return s.mayLook(ctx, language) })
 	if err != nil {
 		return no(domains.Say(language, wish.GetName(), err))
 	}
@@ -366,7 +408,7 @@ func (s *Service) checkWish(ctx context.Context, q *db.Queries, c own, n *quote,
 		return nil // whose it is and where it leads stays
 	}
 	got, err := s.cfg.Domains.Check(ctx, q, c.org.ID, domains.Wish{
-		Name: wish.GetName(), Holder: wish.GetHolder(), Project: wish.GetProjectId(), Site: wish.GetSiteId(), NameServers: wish.GetNameServers(),
+		Name: wish.GetName(), Holder: wish.GetHolder(), Project: wish.GetProjectId(), Site: wish.GetSiteId(), NameServers: wish.GetNameServers(), Code: wish.GetCode(), Records: wish.GetRecords(),
 	}, *n.domain, c.language)
 	if err != nil {
 		return domains.Say(c.language, wish.GetName(), err)
@@ -386,6 +428,8 @@ func domainFacts(language string, w *domains.Wanted, afterwards bool) []string {
 		holder = words.backNowhere
 	case w.Back != nil:
 		holder = words.back
+	case w.Brought:
+		holder = words.moves
 	case afterwards:
 		holder = words.holderPaid
 	}
@@ -414,6 +458,7 @@ func (s *Service) registers(ctx context.Context, q *db.Queries, o db.Order) (*sh
 		return &shopv1.OrderedDomain{Name: name}, nil
 	}
 	return &shopv1.OrderedDomain{
+		Moves: d.Brought, WaitsForHolder: d.WaitsForHolder, NeedsThem: d.Needs, CustomerId: d.Customer.String(), DomainId: d.ID.String(),
 		Name: d.Name, Late: d.Late, Back: d.Back, ProofOpen: d.ProofOpen, LeftOut: d.LeftOut,
 		Step: map[domains.Step]shopv1.DomainStep{
 			domains.StepDNS: shopv1.DomainStep_DOMAIN_STEP_DNS, domains.StepRegistry: shopv1.DomainStep_DOMAIN_STEP_REGISTRY, domains.StepSite: shopv1.DomainStep_DOMAIN_STEP_SITE,
@@ -435,6 +480,8 @@ type domainWords struct {
 	// back is a fact about one that they had, backFee what that costs besides, and beingBack what the
 	// email says.
 	back, backNowhere, backFee, backUntil, beingBack, beginBack string
+	// moves is a fact about one that they have with somebody else, and beingMoved what the email says.
+	moves, beingMoved string
 }
 
 var domainIn = map[string]domainWords{
@@ -449,6 +496,8 @@ var domainIn = map[string]domainWords{
 		backNowhere: "We get it back as soon as it is paid. The project to which it led is not there any more, so you say afterwards where it leads. If the registry does not give it out any more by then, you get your money back.",
 		backFee:     "Once, for getting it back: %s.",
 		backUntil:   "You take it until %s at least. After that, you can end it whenever you like, with a month's notice.",
+		moves:       "It moves to us with the code from its present provider. That takes some minutes or some days, as its registry has it, and until then it stays as it is. If it is not here within 30 days, you get your money back.",
+		beingMoved:  "The domain moves to us now. That takes some minutes or some days, as its registry has it. You get an email once it is here, and also if you have to do something for it.",
 		beginBack:   "I ask you to begin at once, and not only after the 14 days in which I can withdraw. If I withdraw, I pay for the time until then, and for getting the domain back once that is done.",
 		beingBack:   "The domain comes back as soon as this is paid. That usually takes some minutes then, and you get another email. The registry keeps it for a while only, so please pay soon.",
 	},
@@ -463,6 +512,8 @@ var domainIn = map[string]domainWords{
 		backNowhere: "Wir holen sie zurück, sobald sie bezahlt ist. Das Projekt, zu dem sie führte, gibt es nicht mehr. Sie sagen deshalb danach, wohin sie führen soll. Falls die Vergabestelle sie dann nicht mehr herausgibt, bekommen Sie Ihr Geld zurück.",
 		backFee:     "Einmalig für das Zurückholen: %s.",
 		backUntil:   "Die Mindestlaufzeit geht bis zum %s. Danach können Sie jederzeit mit einer Frist von einem Monat kündigen.",
+		moves:       "Sie zieht mit dem Code ihres bisherigen Anbieters zu uns um. Das dauert je nach Vergabestelle einige Minuten oder einige Tage, und bis dahin bleibt sie, wie sie ist. Ist sie nach 30 Tagen nicht hier, bekommen Sie Ihr Geld zurück.",
+		beingMoved:  "Die Domain zieht jetzt zu uns um. Das dauert je nach Vergabestelle einige Minuten oder einige Tage. Sie bekommen eine E-Mail, sobald sie da ist, und auch, falls Sie dafür etwas tun müssen.",
 		beginBack:   "Ich verlange ausdrücklich, dass Sie sofort beginnen und nicht erst nach den 14 Tagen, in denen ich widerrufen kann. Wenn ich widerrufe, bezahle ich die Zeit bis dahin und das Zurückholen der Domain, sobald das geschehen ist.",
 		beingBack:   "Die Domain kommt zurück, sobald das bezahlt ist. Das dauert dann meist einige Minuten, und Sie bekommen noch eine E-Mail. Die Vergabestelle behält sie nur eine Weile, bitte bezahlen Sie deshalb bald.",
 	},

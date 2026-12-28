@@ -383,7 +383,10 @@ type Right struct {
 	// Some of what is kept is for getting that domain back.
 	KeptForBack bool `protobuf:"varint,9,opt,name=kept_for_back,json=keptForBack,proto3" json:"kept_for_back,omitempty"`
 	// A domain that was ordered together with it, and that goes on: it is a contract of its own.
-	KeepsDomain   string `protobuf:"bytes,10,opt,name=keeps_domain,json=keepsDomain,proto3" json:"keeps_domain,omitempty"`
+	KeepsDomain string `protobuf:"bytes,10,opt,name=keeps_domain,json=keepsDomain,proto3" json:"keeps_domain,omitempty"`
+	// The domain does not go back: they had it before, and moved it here. It stays registered until its
+	// end, and is not renewed.
+	DomainStays   bool `protobuf:"varint,11,opt,name=domain_stays,json=domainStays,proto3" json:"domain_stays,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -486,6 +489,13 @@ func (x *Right) GetKeepsDomain() string {
 		return x.KeepsDomain
 	}
 	return ""
+}
+
+func (x *Right) GetDomainStays() bool {
+	if x != nil {
+		return x.DomainStays
+	}
+	return false
 }
 
 // WaitingWithdrawal came in on the page, and is carried out later, as whoever sent it did not
@@ -1096,7 +1106,7 @@ const file_innkeeper_billing_v1_withdrawals_proto_rawDesc = "" +
 	"R\fwithdrawalId\"\x8c\x01\n" +
 	"\x12ListRightsResponse\x123\n" +
 	"\x06rights\x18\x01 \x03(\v2\x1b.innkeeper.billing.v1.RightR\x06rights\x12A\n" +
-	"\awaiting\x18\x02 \x03(\v2'.innkeeper.billing.v1.WaitingWithdrawalR\awaiting\"\x88\x03\n" +
+	"\awaiting\x18\x02 \x03(\v2'.innkeeper.billing.v1.WaitingWithdrawalR\awaiting\"\xab\x03\n" +
 	"\x05Right\x12'\n" +
 	"\x0fsubscription_id\x18\x01 \x01(\tR\x0esubscriptionId\x120\n" +
 	"\x05until\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x05until\x12-\n" +
@@ -1109,7 +1119,8 @@ const file_innkeeper_billing_v1_withdrawals_proto_rawDesc = "" +
 	"\fdomain_taken\x18\b \x01(\bR\vdomainTaken\x12\"\n" +
 	"\rkept_for_back\x18\t \x01(\bR\vkeptForBack\x12!\n" +
 	"\fkeeps_domain\x18\n" +
-	" \x01(\tR\vkeepsDomain\"\xbf\x01\n" +
+	" \x01(\tR\vkeepsDomain\x12!\n" +
+	"\fdomain_stays\x18\v \x01(\bR\vdomainStays\"\xbf\x01\n" +
 	"\x11WaitingWithdrawal\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12;\n" +
 	"\vreceived_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\n" +

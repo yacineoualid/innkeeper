@@ -53,7 +53,7 @@ type harness struct {
 
 func newHarness(t *testing.T) *harness {
 	t.Helper()
-	h := &harness{t: t, st: storetest.New(t), now: time.Date(2027, 1, 4, 10, 0, 0, 0, time.UTC), undone: map[uuid.UUID]string{}, host: &madeUpHost{ready: true, claimed: map[string]uuid.UUID{}}}
+	h := &harness{t: t, st: storetest.New(t), now: time.Date(2027, 1, 4, 10, 0, 0, 0, time.UTC), undone: map[uuid.UUID]string{}, host: &madeUpHost{ready: true, claimed: map[string]uuid.UUID{}, brought: map[string]string{}, servers: []string{"ns1.old.example", "ns2.old.example"}}}
 	h.openprovider, h.opensrs = openprovidertest.New(registrartest.New(h.now)), &opensrstest.Server{World: registrartest.New(h.now)}
 	one, two := httptest.NewServer(h.openprovider), httptest.NewServer(h.opensrs)
 	t.Cleanup(one.Close)

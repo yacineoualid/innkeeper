@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	domainv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/domain/v1"
+	hostingv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/hosting/v1"
 	"github.com/yacineoualid/innkeeper/internal/hosting"
 	"github.com/yacineoualid/innkeeper/internal/registrar/openprovider/openprovidertest"
 	"github.com/yacineoualid/innkeeper/internal/registrar/registrartest"
@@ -41,6 +42,19 @@ type madeUpHost struct {
 	claimed  map[string]uuid.UUID
 	sites    []string
 
+	// servers are the name servers that a domain has that somebody brings, here says that they are the
+	// installation's, signed that its DNS has a key, and blind that nobody can say so. brought are the
+	// records that went along.
+	servers             []string
+	here, signed, blind bool
+	brought             map[string]string
+	// notHere is why one that somebody has already cannot lead here.
+	notHere string
+	// has is the project that has the DNS of all domains already.
+	has *uuid.UUID
+	// tookOver are the records of domains whose sites are here now.
+	tookOver []string
+
 	// moves are the domains to which a WordPress was to move. moved says that it is there.
 	moves  []string
 	moved  bool
@@ -63,7 +77,34 @@ func (m *madeUpHost) MayRegister(context.Context, uuid.UUID, uuid.UUID, uuid.UUI
 	return nil
 }
 
-func (m *madeUpHost) RegisteredZone(ctx context.Context, tx pgx.Tx, _ *db.Queries, project uuid.UUID, name string, now time.Time) (*uuid.UUID, bool, error) {
+func (m *madeUpHost) MayBring(ctx context.Context, customer, project, site uuid.UUID, name string) error {
+	if m.notHere != "" {
+		return connect.NewError(connect.CodeFailedPrecondition, m.notHere)
+	}
+	return m.MayRegister(ctx, customer, project, site, name)
+}
+
+func (m *madeUpHost) HasZone(context.Context, uuid.UUID, string) (*uuid.UUID, error) {
+	return m.has, nil
+}
+
+func (m *madeUpHost) LeadsNow(context.Context, string) ([]string, bool, bool, error) {
+	if m.blind {
+		return nil, false, false, errors.New("no resolver answers")
+	}
+	return m.servers, m.here, m.signed, nil
+}
+
+func (m *madeUpHost) RecordsToBring(name string, records []*hostingv1.Record) ([]byte, error) {
+	return (&hosting.Service{}).RecordsToBring(name, records)
+}
+
+func (m *madeUpHost) SiteTakesOver(_ context.Context, _ pgx.Tx, _ *db.Queries, _ uuid.UUID, brought []byte) error {
+	m.tookOver = append(m.tookOver, string(brought))
+	return nil
+}
+
+func (m *madeUpHost) RegisteredZone(ctx context.Context, tx pgx.Tx, _ *db.Queries, project uuid.UUID, name string, records []byte, now time.Time) (*uuid.UUID, bool, error) {
 	if m.no != "" {
 		return nil, false, connect.NewError(connect.CodeFailedPrecondition, m.no)
 	}
@@ -76,6 +117,9 @@ func (m *madeUpHost) RegisteredZone(ctx context.Context, tx pgx.Tx, _ *db.Querie
 		return &id, false, nil
 	}
 	m.zones = append(m.zones, name)
+	if records != nil {
+		m.brought[name] = string(records)
+	}
 	err := tx.QueryRow(ctx, `INSERT INTO zones (account_id, name, serial, created_at, updated_at, signing) VALUES ($1, $2, 1, $3, $3, 'on') RETURNING id`, project, name, now).Scan(&id)
 	return &id, true, err
 }
@@ -151,7 +195,7 @@ func (b buyer) wish(name string) Wish {
 // wants looks at a wish as the shop does before an order.
 func (h *harness) wants(b buyer, w Wish) (Wanted, error) {
 	q := h.st.Queries()
-	got, err := h.s.Want(h.t.Context(), q, false, w.Name, func() error { return nil })
+	got, err := h.s.Want(h.t.Context(), q, false, w.Name, w.Code != "", func() error { return nil })
 	if err != nil {
 		return got, err
 	}

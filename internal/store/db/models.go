@@ -472,6 +472,12 @@ type Domain struct {
 	BackLate       bool
 	GoesBackAt     *time.Time
 	GoesBackWhy    string
+	Brought        bool
+	CodeSealed     []byte
+	Records        []byte
+	Waits          string
+	Needs          string
+	NeedsWhy       string
 }
 
 type DomainClaim struct {
@@ -1124,6 +1130,9 @@ type OrderDomain struct {
 	Voucher     bool
 	BackID      *uuid.UUID
 	BackLate    bool
+	Brought     bool
+	CodeSealed  []byte
+	Records     []byte
 }
 
 type OrderText struct {

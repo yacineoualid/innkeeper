@@ -16,6 +16,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/domain/v1/domainv1connect"
+	hostingv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/hosting/v1"
 	"github.com/yacineoualid/innkeeper/internal/billing"
 	"github.com/yacineoualid/innkeeper/internal/hosting"
 	"github.com/yacineoualid/innkeeper/internal/money"
@@ -65,7 +66,12 @@ type Config struct {
 type Hosting interface {
 	NameServers(ctx context.Context, q *db.Queries) ([]string, error)
 	MayRegister(ctx context.Context, customer, project, site uuid.UUID, name string) error
-	RegisteredZone(ctx context.Context, tx pgx.Tx, q *db.Queries, project uuid.UUID, name string, now time.Time) (id *uuid.UUID, made bool, err error)
+	MayBring(ctx context.Context, customer, project, site uuid.UUID, name string) error
+	HasZone(ctx context.Context, customer uuid.UUID, name string) (project *uuid.UUID, err error)
+	LeadsNow(ctx context.Context, name string) (servers []string, here, signed bool, err error)
+	RecordsToBring(name string, records []*hostingv1.Record) ([]byte, error)
+	SiteTakesOver(ctx context.Context, tx pgx.Tx, q *db.Queries, zone uuid.UUID, brought []byte) error
+	RegisteredZone(ctx context.Context, tx pgx.Tx, q *db.Queries, project uuid.UUID, name string, records []byte, now time.Time) (id *uuid.UUID, made bool, err error)
 	ZoneNow(ctx context.Context, q *db.Queries, id uuid.UUID) (hosting.ZoneNow, error)
 	LeaveSigning(ctx context.Context, tx pgx.Tx, q *db.Queries, id uuid.UUID, now time.Time) error
 	UnsignRegistered(ctx context.Context, tx pgx.Tx, q *db.Queries, id uuid.UUID, now time.Time) error
