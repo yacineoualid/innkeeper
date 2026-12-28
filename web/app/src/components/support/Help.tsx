@@ -60,16 +60,19 @@ export function Help() {
               ? `${host || "Your host"} answers here, and by email.${address ? ` You can also write to ${address}.` : ""}`
               : `Nobody answers here any more. Write to ${address || "your host"}.`}
           </p>
-          {!!pages && (
-            <p>
+          <p className="flex flex-wrap gap-x-4">
+            {!!pages && (
               <a
                 href={`/store/help?language=${helpLanguage()}`}
                 className="underline underline-offset-4"
               >
                 Look at the help pages
               </a>
-            </p>
-          )}
+            )}
+            <Link to="/panel/news" className="underline underline-offset-4">
+              News
+            </Link>
+          </p>
         </div>
         {offered && !asks && (
           <Button variant="primary" onClick={() => setAsks(true)}>

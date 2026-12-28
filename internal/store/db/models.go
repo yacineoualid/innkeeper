@@ -1025,6 +1025,31 @@ type NewSite struct {
 	UpdatedAt time.Time
 }
 
+type News struct {
+	ID               uuid.UUID
+	Readers          string
+	NodeID           *uuid.UUID
+	ShownFrom        *time.Time
+	ShownUntil       *time.Time
+	Email            bool
+	EmailedAt        *time.Time
+	EmailedCustomers int32
+	CreatedAt        time.Time
+	ChangedAt        time.Time
+}
+
+type NewsRead struct {
+	NewsID uuid.UUID
+	UserID uuid.UUID
+}
+
+type NewsText struct {
+	NewsID   uuid.UUID
+	Language string
+	Title    string
+	Body     string
+}
+
 type Node struct {
 	ID                uuid.UUID
 	Name              string

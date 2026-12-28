@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"net/http"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/answers/v1/answersv1connect"
@@ -51,9 +52,9 @@ func newShopPage(assets fs.FS, from pay.Sources) http.Handler {
 			withService(h, r.Host, shopv1connect.ShopServiceName, from)
 			h.Set("X-Robots-Tag", "noindex")
 		default:
-			h.Set("Content-Security-Policy", alonePolicy(r.Host, pay.Sources{}, shopv1connect.ShopServiceName, answersv1connect.HelpPageServiceName))
-			// Help pages are for whoever looks for them (ADR-0055, decision 2).
-			if r.URL.Path != "/store" && r.URL.Path != "/store/help" && !strings.HasPrefix(r.URL.Path, "/store/help/") {
+			h.Set("Content-Security-Policy", alonePolicy(r.Host, pay.Sources{}, shopv1connect.ShopServiceName, answersv1connect.HelpPageServiceName, answersv1connect.NewsServiceName))
+			// Help pages and news are for whoever looks for them (ADR-0055).
+			if !slices.Contains([]string{"/store", "/store/help", "/store/news"}, r.URL.Path) && !strings.HasPrefix(r.URL.Path, "/store/help/") {
 				h.Set("X-Robots-Tag", "noindex")
 			}
 		}

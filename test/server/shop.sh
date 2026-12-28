@@ -101,7 +101,7 @@ shop-pages)
 	for path in /store /store/order/x /store/done/x /store/text/x; do
 		# The page with the card's number calls nothing but the shop.
 		services="ShopService"
-		[[ $path == /store/order/x ]] || services="HelpPageService ShopService"
+		[[ $path == /store/order/x ]] || services="HelpPageService NewsService ShopService"
 		expect "$path may call these services, and nothing else of the panel" "$(may $path connect-src | grep '/rpc/\|self' | sed 's|.*/rpc/innkeeper\.[a-z]*\.v1\.||; s|/$||' | sort -u | xargs)" "$services"
 		expect "$path cannot stand in a frame of others" "$(may $path frame-ancestors)" "'none'"
 	done

@@ -2,7 +2,7 @@
 
 import { timestampFromMs } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError, createClient, createRouterTransport } from "@connectrpc/connect";
-import { HelpPageService, PageSubject, ShopService } from "@innkeeper/api";
+import { HelpPageService, NewsService, PageSubject, ShopService } from "@innkeeper/api";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { expectAccessible } from "../components/test-utils.tsx";
@@ -50,6 +50,7 @@ function shop(path: string, { open = false, search = "?language=en" } = {}) {
       search={search}
       client={createClient(ShopService, transport)}
       help={createClient(HelpPageService, transport)}
+      news={createClient(NewsService, transport)}
     />,
   );
   return { calls, container };

@@ -12,6 +12,7 @@ import { DonePage } from "./DonePage.tsx";
 import { FrontPage } from "./FrontPage.tsx";
 import { type HelpClient, HelpPage, HelpPages } from "./HelpPages.tsx";
 import { helpWords } from "./helpWords.ts";
+import { type NewsClient, NewsPage, newsWords } from "./NewsPage.tsx";
 import { OrderPage } from "./OrderPage.tsx";
 import { at, domainOf } from "./parts.tsx";
 import { TextPage } from "./TextPage.tsx";
@@ -28,11 +29,13 @@ export function ShopApp({
   search,
   client,
   help,
+  news,
 }: {
   path: string;
   search: string;
   client: ShopClient;
   help: HelpClient;
+  news: NewsClient;
 }) {
   const asked = new URLSearchParams(search);
   const [language, setLanguage] = useState<Language>(() => {
@@ -75,6 +78,8 @@ export function ShopApp({
         back={asked.has("redirect_status")}
       />
     );
+  } else if (part === "news") {
+    page = <NewsPage client={news} language={language} />;
   } else if (part === "help") {
     // Whoever looks for help finds it, whether there is a shop or not.
     page = id ? (
@@ -144,6 +149,11 @@ export function ShopApp({
                 {ownName(l)}
               </button>
             ))}
+            {front?.news && (
+              <a href={at("/store/news", language)} className="underline underline-offset-4">
+                {newsWords[language].title}
+              </a>
+            )}
             {front?.helpPages && (
               <a href={at("/store/help", language)} className="underline underline-offset-4">
                 {helpWords[language].title}

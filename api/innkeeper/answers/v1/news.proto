@@ -1,0 +1,158 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.answers.v1;
+
+import "google/protobuf/timestamp.proto";
+import "innkeeper/options/v1/options.proto";
+
+// NewsService shows the host's news (ADR-0055, decisions 8 to 10).
+service NewsService {
+  // ListNews returns what is shown now, the newest first: what is for everybody, and for somebody who is
+  // signed in also what is for customers, and for those with a project on some server.
+  rpc ListNews(ListNewsRequest) returns (ListNewsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.access) = ACCESS_PUBLIC;
+  }
+
+  // MarkNewsRead takes news from the first page of whoever calls.
+  rpc MarkNewsRead(MarkNewsReadRequest) returns (MarkNewsReadResponse) {
+    option (innkeeper.options.v1.access) = ACCESS_SIGNED_IN;
+  }
+}
+
+// NewsEditorService is where the staff write the news.
+service NewsEditorService {
+  rpc ListWrittenNews(ListWrittenNewsRequest) returns (ListWrittenNewsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "answers.manage";
+  }
+
+  // SaveNews adds news, or changes those that have an ID.
+  rpc SaveNews(SaveNewsRequest) returns (SaveNewsResponse) {
+    option (innkeeper.options.v1.permission) = "answers.manage";
+  }
+
+  rpc DeleteNews(DeleteNewsRequest) returns (DeleteNewsResponse) {
+    option (innkeeper.options.v1.permission) = "answers.manage";
+  }
+}
+
+// NewsReaders is for whom news is.
+enum NewsReaders {
+  NEWS_READERS_UNSPECIFIED = 0;
+  // Everybody: it is in the shop and in the feed, too.
+  NEWS_READERS_EVERYBODY = 1;
+  // Whoever is signed in.
+  NEWS_READERS_CUSTOMERS = 2;
+  // Those who have a project on one server.
+  NEWS_READERS_SERVER = 3;
+}
+
+// NewsInList is news as somebody reads it.
+message NewsInList {
+  string id = 1;
+  // The language of the texts: the one that was asked for, or else the other one.
+  string language = 2;
+  string title = 3;
+  // With a little Markdown, as help pages have it.
+  string text = 4;
+  google.protobuf.Timestamp shown_from = 5;
+  // Whether it is new to whoever is signed in: they have not marked it as read, and it is not older than
+  // their account.
+  bool unread = 6;
+  NewsReaders readers = 7;
+}
+
+message ListNewsRequest {
+  string language = 1;
+}
+
+message ListNewsResponse {
+  // At most 50.
+  repeated NewsInList news = 1;
+}
+
+message MarkNewsReadRequest {
+  string id = 1;
+}
+
+message MarkNewsReadResponse {}
+
+// NewsText is what news says in one language.
+message NewsText {
+  // "en" or "de".
+  string language = 1;
+  string title = 2;
+  string text = 3;
+}
+
+// NewsState is where news stands.
+enum NewsState {
+  NEWS_STATE_UNSPECIFIED = 0;
+  // Nobody sees it, as it has no beginning yet.
+  NEWS_STATE_DRAFT = 1;
+  // It is shown later.
+  NEWS_STATE_COMING = 2;
+  NEWS_STATE_SHOWN = 3;
+  NEWS_STATE_OVER = 4;
+}
+
+// WrittenNews is news as the staff write it.
+message WrittenNews {
+  string id = 1;
+  NewsReaders readers = 2;
+  // For NEWS_READERS_SERVER.
+  string server_id = 3;
+  // One or two.
+  repeated NewsText texts = 4;
+  // From when to when it is shown. Without a beginning it is a draft, and without an end it stays.
+  google.protobuf.Timestamp shown_from = 5;
+  google.protobuf.Timestamp shown_until = 6;
+  // Whether it goes by email to the owners of those customers as soon as it is shown. For
+  // NEWS_READERS_SERVER only.
+  bool email = 7;
+  // Output only.
+  NewsState state = 8;
+  // Output only: when the emails went out, and to how many customers. Unset if they did not.
+  google.protobuf.Timestamp emailed_at = 9;
+  uint32 emailed_customers = 10;
+}
+
+message ListWrittenNewsRequest {}
+
+// NewsServer is a server for whose customers news can be.
+message NewsServer {
+  string id = 1;
+  string name = 2;
+  // How many customers have a project there.
+  uint32 customers = 3;
+}
+
+message ListWrittenNewsResponse {
+  // The newest first.
+  repeated WrittenNews news = 1;
+  repeated NewsServer servers = 2;
+  // Whether there is a relay for emails.
+  bool emails = 3;
+}
+
+message SaveNewsRequest {
+  // Without an ID for new ones.
+  WrittenNews news = 1;
+  // Whoever saves says that there is no advertising in it. It has to be set if it goes by email.
+  bool without_advertising = 2;
+  // Shows it from now on by the server's clock, whatever its beginning says.
+  bool now = 3;
+}
+
+message SaveNewsResponse {
+  string id = 1;
+}
+
+message DeleteNewsRequest {
+  string id = 1;
+}
+
+message DeleteNewsResponse {}
