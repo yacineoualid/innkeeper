@@ -1,0 +1,58 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.ai.v1;
+
+import "innkeeper/ai/v1/ai.proto";
+import "innkeeper/options/v1/options.proto";
+
+// DeskAiService helps whoever answers tickets (ADR-0056), if somebody turned that on with
+// SetAiUses. A model sees nothing for it that whoever reads the answer could not read
+// themselves, and sends nothing.
+service DeskAiService {
+  // ReadDeskAi says what there is.
+  rpc ReadDeskAi(ReadDeskAiRequest) returns (ReadDeskAiResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "support.answer";
+  }
+
+  // DraftAnswer drafts an answer to a ticket. What the model looks at comes first, and the
+  // draft last.
+  rpc DraftAnswer(DraftAnswerRequest) returns (stream DraftAnswerResponse) {
+    option (innkeeper.options.v1.permission) = "support.answer";
+  }
+}
+
+message ReadDeskAiRequest {}
+
+message ReadDeskAiResponse {
+  // Whether somebody turned it on.
+  bool on = 1;
+  // Why it does not work nevertheless.
+  string problem = 2;
+}
+
+message DraftAnswerRequest {
+  string ticket_id = 1;
+  // What the answer is to say, in a few words. Empty if the model is to find out.
+  string wish = 2;
+}
+
+message DraftAnswerResponse {
+  oneof part {
+    AskLooks looks = 1;
+    AskSaw saw = 2;
+    DraftedAnswer draft = 3;
+  }
+}
+
+message DraftedAnswer {
+  // For whoever asked. Somebody reads it, changes it and sends it.
+  string text = 1;
+  // What the model says to the staff alone.
+  string for_staff = 2;
+  // Addresses in the text that are neither the host's nor the customer's, and that nobody
+  // named before.
+  repeated string addresses_to_check = 3;
+}

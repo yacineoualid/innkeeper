@@ -12,7 +12,7 @@ UPDATE ai_settings SET provider = @provider, base_url = @base_url, model = @mode
     output_price = @output_price, monthly_budget = @monthly_budget, send_people = @send_people;
 
 -- name: SaveAiUses :exec
-UPDATE ai_settings SET at_desk = @at_desk, first_look = @first_look, shop_names = @shop_names, own_share = @own_share,
+UPDATE ai_settings SET at_desk = @at_desk, first_look = @first_look, shop_names = @shop_names, own_share = @own_share, writing = @writing,
     allowed_provider = @allowed_provider, allowed_base_url = @allowed_base_url, allowed_at = sqlc.narg('allowed_at'), allowed_by = @allowed_by;
 
 -- name: AiSpentByItself :one
@@ -78,3 +78,41 @@ SELECT sqlc.embed(t), COALESCE(o.name, '')::text AS customer_name, EXISTS (
 )::boolean AS guests
 FROM tickets t LEFT JOIN organizations o ON o.id = t.customer_id
 WHERE t.id = (SELECT COALESCE(x.joined_into, x.id) FROM tickets x WHERE x.id = @id);
+
+-- name: AiTicketMessages :many
+-- What whoever reads the answer reads, too: no notes, and nothing that is hidden from them. Of a ticket that is
+-- nobody's, what those wrote who get the answer.
+SELECT m.kind, m.name, m.body, m.at, m.too_large, m.had_secret, ARRAY(SELECT f.name FROM ticket_files f WHERE f.message_id = m.id ORDER BY f.position)::text[] AS files
+FROM ticket_messages m JOIN tickets t ON t.id = m.ticket_id
+WHERE m.ticket_id = @ticket_id AND m.kind <> 'note'
+    AND (NOT m.hidden OR t.customer_id IS NULL AND EXISTS (SELECT 1 FROM ticket_writers w WHERE w.ticket_id = t.id AND w.email = lower(m.sender)))
+ORDER BY m.position;
+
+-- name: AiTheirNames :many
+-- The domains of a customer, or of one of its projects.
+SELECT d.name::text FROM site_domains d JOIN sites s ON s.id = d.site_id JOIN hosting_accounts a ON a.id = s.account_id
+WHERE a.customer_id = @customer_id::uuid AND (sqlc.narg('project_id')::uuid IS NULL OR a.id = sqlc.narg('project_id'))
+UNION
+SELECT z.name FROM zones z JOIN hosting_accounts a ON a.id = z.account_id
+WHERE a.customer_id = @customer_id::uuid AND (sqlc.narg('project_id')::uuid IS NULL OR a.id = sqlc.narg('project_id'))
+UNION
+SELECT m.name FROM mail_domains m JOIN hosting_accounts a ON a.id = m.account_id
+WHERE a.customer_id = @customer_id::uuid AND (sqlc.narg('project_id')::uuid IS NULL OR a.id = sqlc.narg('project_id'))
+UNION
+SELECT o.name FROM domains o WHERE o.customer_id = @customer_id::uuid AND sqlc.narg('project_id')::uuid IS NULL;
+
+-- name: SaveAiDraft :exec
+INSERT INTO ai_drafts (ticket_id, user_id, body, at) VALUES (@ticket_id, @user_id, @body, @now);
+
+-- name: TakeAiDraft :one
+DELETE FROM ai_drafts WHERE ticket_id = @ticket_id AND user_id = @user_id RETURNING body;
+
+-- name: DeleteOldAiDrafts :execrows
+DELETE FROM ai_drafts WHERE at < @before;
+
+-- name: CountAiDrafts :exec
+INSERT INTO ai_draft_outcomes (month, outcome, drafts) VALUES (@month, @outcome, @drafts)
+ON CONFLICT (month, outcome) DO UPDATE SET drafts = ai_draft_outcomes.drafts + EXCLUDED.drafts;
+
+-- name: AiDraftOutcomes :many
+SELECT outcome, sum(drafts)::integer AS drafts FROM ai_draft_outcomes WHERE month >= @since GROUP BY outcome;

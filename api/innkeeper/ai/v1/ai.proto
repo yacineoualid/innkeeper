@@ -83,6 +83,15 @@ message Ai {
   AiUses uses = 7;
   // What of that ran without a click of the staff.
   int64 spent_by_itself = 8;
+  AiDraftNumbers drafts = 9;
+}
+
+// AiDraftNumbers says what became of the drafts of this month and the two before it.
+message AiDraftNumbers {
+  uint32 as_it_was = 1;
+  uint32 changed_a_little = 2;
+  uint32 changed_a_lot = 3;
+  uint32 not_used = 4;
 }
 
 // AiUses is what the model may do besides answering whoever runs the servers. All of it is
@@ -100,6 +109,9 @@ message AiUses {
   // Who confirmed that tickets may go to the provider, and when. Only read.
   string allowed_by = 5;
   google.protobuf.Timestamp allowed_at = 6;
+  // How the host writes to customers: how they greet, what they never promise. At most 2,000
+  // characters.
+  string writing = 7;
 }
 
 message SetAiUsesRequest {

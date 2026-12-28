@@ -26,6 +26,7 @@ import (
 
 	// The methods that the assistant looks at things with.
 	_ "github.com/yacineoualid/innkeeper/gen/go/innkeeper/advice/v1"
+	_ "github.com/yacineoualid/innkeeper/gen/go/innkeeper/answers/v1"
 	_ "github.com/yacineoualid/innkeeper/gen/go/innkeeper/audit/v1"
 	_ "github.com/yacineoualid/innkeeper/gen/go/innkeeper/backup/v1"
 	_ "github.com/yacineoualid/innkeeper/gen/go/innkeeper/firewall/v1"
@@ -66,6 +67,8 @@ type look struct {
 	// only is where it is there, if not in both places: some look at all projects for whoever runs
 	// the servers, and at one for the support desk.
 	only place
+	// open says that everybody can see it, also of a ticket that is nobody's.
+	open bool
 }
 
 type place string
@@ -90,6 +93,7 @@ var looks = []look{
 	{name: "list_servers", title: "The servers", about: "All servers: system, memory, roles, whether they are online, and how it is with updates of the system.", method: "innkeeper.node.v1.NodeService.ListNodes", without: []string{"sshHostKeys", "cgroupControllers"}},
 	{name: "server_numbers", title: "The numbers", about: "A server's processors, memory, disks, network and requests over time, and its services as they are now. Shares are from 0 to 1. Each value over time is the highest in its span.", method: "innkeeper.monitor.v1.MonitorService.GetServerMetrics", fields: map[string]string{"nodeId": aServer, "range": aRange}, needs: []string{"nodeId", "range"}},
 	{name: "list_alerts", title: "The alerts", about: "What is wrong now, and what was in the last days. Look here first when something does not work.", method: "innkeeper.monitor.v1.MonitorService.ListAlerts", fields: map[string]string{"accountId": "Only those about this project's ID; leave it out for all."}, only: servers},
+	{name: "status_page", title: "The status page", about: "What the host says about faults and planned work that concern many, if anything.", method: "innkeeper.answers.v1.StatusService.ReadStatus", only: desk, open: true, without: []string{"concernsYou"}},
 	{name: "project_alerts", title: "The alerts", about: "What is wrong in a project now, and what was in the last days. Look here first when something does not work.", method: "innkeeper.monitor.v1.MonitorService.ListAlerts", fields: map[string]string{"accountId": aProject}, needs: []string{"accountId"}, only: desk},
 	{name: "list_advice", title: "The advice", about: "What Innkeeper finds not right on the servers and in the projects, with why and what to do.", method: "innkeeper.advice.v1.AdviceService.ListAdvice"},
 	{name: "project_advice", title: "The advice", about: "What Innkeeper finds not right in a project, with why and what to do.", method: "innkeeper.advice.v1.AdviceService.ListProjectAdvice", fields: map[string]string{"projectId": aProject}, needs: []string{"projectId"}, only: desk},
@@ -134,8 +138,11 @@ func atServers(l look) bool { return l.only != desk }
 // control plane. This only spares the model those that would fail.
 func atDesk(l look) bool {
 	m, err := l.descriptor()
-	return err == nil && l.only != servers && auth.CustomerCan(auth.CustomerReadOnly, auth.RuleOf(m).Permission)
+	return err == nil && l.only != servers && (l.open || auth.CustomerCan(auth.CustomerReadOnly, auth.RuleOf(m).Permission))
 }
+
+// forAll are those of them that are there for everybody.
+func forAll(l look) bool { return l.open && atDesk(l) }
 
 func lookOf(name string, among func(look) bool) (look, bool) {
 	i := slices.IndexFunc(looks, func(l look) bool { return l.name == name && among(l) })

@@ -613,6 +613,9 @@ func newServices(ctx context.Context, o options, st *store.Store, keyring *secre
 			}
 			return noticeSvc.Send(ctx, tx, q, nil, k, subject, text)
 		},
+		Answered: func(ctx context.Context, q *db.Queries, ticket, user uuid.UUID, text string) error {
+			return ai.Answered(ctx, q, ticket, user, text, time.Now())
+		},
 	}, log)
 	leavingSvc := leaving.New(st, leaving.Config{PublicURL: o.publicURL, RemoveKeys: hostingSvc.RemoveKeys, Emails: noticeSvc.Emails, Send: noticeSvc.Deliver, Publish: runner.Publish}, log)
 	if err := runner.Subscribe(slices.Concat(supportSvc.Subscribers(), reportSvc.Subscribers(), leavingSvc.Subscribers(), shopSvc.Subscribers(), hostingSvc.Subscribers(), edgeSvc.Subscribers(), noticeSvc.Subscribers(), customerSvc.Subscribers(), backInSvc.Subscribers(), salesSvc.Subscribers(), billingSvc.Subscribers())...); err != nil {
@@ -667,6 +670,18 @@ func newServices(ctx context.Context, o options, st *store.Store, keyring *secre
 	aiSvc, err := ai.New(st, ai.Config{
 		Call: inside.Call,
 		Look: customerSvc.LookAt,
+		HelpPages: func(ctx context.Context, words, language string, customer bool, most int) ([]ai.HelpPage, error) {
+			pages, err := answerSvc.FindPages(ctx, words, language, customer, most)
+			out := make([]ai.HelpPage, len(pages))
+			for i, p := range pages {
+				out[i] = ai.HelpPage(p)
+			}
+			return out, err
+		},
+		Addresses: func(ctx context.Context, q *db.Queries) ([]string, error) {
+			status, err := statusURL(ctx, q)
+			return []string{o.publicURL, status}, err
+		},
 		EndLook: func(ctx context.Context, look string) error {
 			_, err := customerSvc.EndLook(ctx, &customerv1.EndLookRequest{Id: look})
 			return err

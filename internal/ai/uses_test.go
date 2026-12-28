@@ -270,22 +270,30 @@ func TestEyes(t *testing.T) {
 		}
 		got = nil
 		ctx, cancel := context.WithCancel(h.ctx)
-		e, err := h.svc.eyesFor(ctx, row)
-		if err != nil {
-			t.Fatal(err)
+		e := h.svc.eyesFor(ctx, row)
+		if e != nil {
+			if got != nil {
+				t.Errorf("a look before there is something to see: %v", got)
+			}
+			for range 2 {
+				if look, err := e.open(ctx); err != nil || look != "a-look" {
+					t.Fatalf("%q, %v", look, err)
+				}
+			}
 		}
 		cancel()
+		e.close(ctx)
 		return e
 	}
 	if e := eyes("T-1", nil, nil, nil); e != nil || got != nil {
 		t.Errorf("of nobody: %v, %v", e, got)
 	}
 	e := eyes("T-2", &bikes, &project, &owner, owner)
-	if e == nil || e.look != "a-look" || len(got) != 1 || got[0].customer != bikes || got[0].project != nil || !strings.Contains(got[0].reason, "T-2") {
+	if e == nil || len(got) != 1 || got[0].customer != bikes || got[0].project != nil || !strings.Contains(got[0].reason, "T-2") {
 		t.Fatalf("of the customer: %v, %v", e, got)
 	}
 	// The look ends also if nobody waits any more.
-	if e.end(); ended != "a-look" {
+	if ended != "a-look" {
 		t.Errorf("ended %q", ended)
 	}
 	if eyes("T-3", &bikes, &project, &guest, guest); len(got) != 1 || got[0].project == nil || *got[0].project != project {

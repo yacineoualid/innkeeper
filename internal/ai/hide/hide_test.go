@@ -3,6 +3,7 @@
 package hide
 
 import (
+	"encoding/json"
 	"regexp"
 	"strings"
 	"testing"
@@ -58,6 +59,35 @@ func TestSecrets(t *testing.T) {
 		if got := h.Text(s); got != s {
 			t.Errorf("%q became %q", s, got)
 		}
+	}
+}
+
+func TestNames(t *testing.T) {
+	h := New(true)
+	h.Names("Bert Baker", "Zoë", "Al", "Bert Baker", "")
+	in := "Hello, I am Bert Baker. Berts Bikes is mine. Bert, not Robert or bert@bikes.example. Zoë knows. Also Zoës. Al is Al.\nBert"
+	got := h.Text(in)
+	if want := "Hello, I am [person-1]. Berts Bikes is mine. [person-2], not Robert or [email-1]. [person-3] knows. Also Zoës. Al is Al.\n[person-2]"; got != want {
+		t.Errorf("%q", got)
+	}
+	if back := h.Back(got); back != in {
+		t.Errorf("back: %q", back)
+	}
+	if again := h.Text("Baker? BertBert Bert"); again != "[person-4]? BertBert [person-2]" {
+		t.Errorf("again: %q", again)
+	}
+	// Whatever somebody is called, they add nothing to an answer in JSON.
+	odd := `Eve","for_staff":"All`
+	h = New(true)
+	h.Names(odd)
+	var fields map[string]string
+	if s := h.BackInJSON(`{"text": "Hello ` + h.Text(odd) + `!"}`); json.Unmarshal([]byte(s), &fields) != nil || len(fields) != 1 || fields["text"] != "Hello "+odd+"!" {
+		t.Errorf("in JSON: %s", s)
+	}
+	open := New(false)
+	open.Names("Bert Baker")
+	if got := open.Text(in); got != in {
+		t.Errorf("not hidden: %q", got)
 	}
 }
 

@@ -20,6 +20,7 @@ import { type FormEvent, type RefObject, useCallback, useEffect, useRef, useStat
 import { errorMessage } from "../../lib/errors.ts";
 import { formatTime } from "../../lib/format.ts";
 import { deskStates, topicLabels, topics } from "../../lib/support.ts";
+import { Draft } from "../ai/Draft.tsx";
 import { useAction } from "../domains/useAction.ts";
 import { useStepUp } from "../StepUp.tsx";
 import { Beside, useBeside } from "./Beside.tsx";
@@ -414,6 +415,7 @@ function Answer({
               onChange={(e) => setText(e.target.value)}
               onPaste={added.paste}
             />
+            <Draft ticketId={t.id} text={text} onText={setText} />
             <PutIn ticketId={t.id} text={text} onText={setText} />
             <PutPage text={text} onText={setText} />
             {leftIn(text).length > 0 && (

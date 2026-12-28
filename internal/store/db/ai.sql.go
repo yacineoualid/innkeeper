@@ -46,6 +46,35 @@ func (q *Queries) AddAiQuestion(ctx context.Context, arg AddAiQuestionParams) er
 	return err
 }
 
+const aiDraftOutcomes = `-- name: AiDraftOutcomes :many
+SELECT outcome, sum(drafts)::integer AS drafts FROM ai_draft_outcomes WHERE month >= $1 GROUP BY outcome
+`
+
+type AiDraftOutcomesRow struct {
+	Outcome string
+	Drafts  int32
+}
+
+func (q *Queries) AiDraftOutcomes(ctx context.Context, since time.Time) ([]AiDraftOutcomesRow, error) {
+	rows, err := q.db.Query(ctx, aiDraftOutcomes, since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AiDraftOutcomesRow{}
+	for rows.Next() {
+		var i AiDraftOutcomesRow
+		if err := rows.Scan(&i.Outcome, &i.Drafts); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const aiSpent = `-- name: AiSpent :one
 SELECT COALESCE(sum(cost), 0)::bigint FROM ai_questions WHERE at >= $1
 `
@@ -66,6 +95,45 @@ func (q *Queries) AiSpentByItself(ctx context.Context, since time.Time) (int64, 
 	var column_1 int64
 	err := row.Scan(&column_1)
 	return column_1, err
+}
+
+const aiTheirNames = `-- name: AiTheirNames :many
+SELECT d.name::text FROM site_domains d JOIN sites s ON s.id = d.site_id JOIN hosting_accounts a ON a.id = s.account_id
+WHERE a.customer_id = $1::uuid AND ($2::uuid IS NULL OR a.id = $2)
+UNION
+SELECT z.name FROM zones z JOIN hosting_accounts a ON a.id = z.account_id
+WHERE a.customer_id = $1::uuid AND ($2::uuid IS NULL OR a.id = $2)
+UNION
+SELECT m.name FROM mail_domains m JOIN hosting_accounts a ON a.id = m.account_id
+WHERE a.customer_id = $1::uuid AND ($2::uuid IS NULL OR a.id = $2)
+UNION
+SELECT o.name FROM domains o WHERE o.customer_id = $1::uuid AND $2::uuid IS NULL
+`
+
+type AiTheirNamesParams struct {
+	CustomerID uuid.UUID
+	ProjectID  *uuid.UUID
+}
+
+// The domains of a customer, or of one of its projects.
+func (q *Queries) AiTheirNames(ctx context.Context, arg AiTheirNamesParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, aiTheirNames, arg.CustomerID, arg.ProjectID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var d_name string
+		if err := rows.Scan(&d_name); err != nil {
+			return nil, err
+		}
+		items = append(items, d_name)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const aiTicket = `-- name: AiTicket :one
@@ -117,6 +185,82 @@ func (q *Queries) AiTicket(ctx context.Context, id uuid.UUID) (AiTicketRow, erro
 		&i.Guests,
 	)
 	return i, err
+}
+
+const aiTicketMessages = `-- name: AiTicketMessages :many
+SELECT m.kind, m.name, m.body, m.at, m.too_large, m.had_secret, ARRAY(SELECT f.name FROM ticket_files f WHERE f.message_id = m.id ORDER BY f.position)::text[] AS files
+FROM ticket_messages m JOIN tickets t ON t.id = m.ticket_id
+WHERE m.ticket_id = $1 AND m.kind <> 'note'
+    AND (NOT m.hidden OR t.customer_id IS NULL AND EXISTS (SELECT 1 FROM ticket_writers w WHERE w.ticket_id = t.id AND w.email = lower(m.sender)))
+ORDER BY m.position
+`
+
+type AiTicketMessagesRow struct {
+	Kind      string
+	Name      string
+	Body      string
+	At        time.Time
+	TooLarge  bool
+	HadSecret bool
+	Files     []string
+}
+
+// What whoever reads the answer reads, too: no notes, and nothing that is hidden from them. Of a ticket that is
+// nobody's, what those wrote who get the answer.
+func (q *Queries) AiTicketMessages(ctx context.Context, ticketID uuid.UUID) ([]AiTicketMessagesRow, error) {
+	rows, err := q.db.Query(ctx, aiTicketMessages, ticketID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AiTicketMessagesRow{}
+	for rows.Next() {
+		var i AiTicketMessagesRow
+		if err := rows.Scan(
+			&i.Kind,
+			&i.Name,
+			&i.Body,
+			&i.At,
+			&i.TooLarge,
+			&i.HadSecret,
+			&i.Files,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const countAiDrafts = `-- name: CountAiDrafts :exec
+INSERT INTO ai_draft_outcomes (month, outcome, drafts) VALUES ($1, $2, $3)
+ON CONFLICT (month, outcome) DO UPDATE SET drafts = ai_draft_outcomes.drafts + EXCLUDED.drafts
+`
+
+type CountAiDraftsParams struct {
+	Month   time.Time
+	Outcome string
+	Drafts  int32
+}
+
+func (q *Queries) CountAiDrafts(ctx context.Context, arg CountAiDraftsParams) error {
+	_, err := q.db.Exec(ctx, countAiDrafts, arg.Month, arg.Outcome, arg.Drafts)
+	return err
+}
+
+const deleteOldAiDrafts = `-- name: DeleteOldAiDrafts :execrows
+DELETE FROM ai_drafts WHERE at < $1
+`
+
+func (q *Queries) DeleteOldAiDrafts(ctx context.Context, before time.Time) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteOldAiDrafts, before)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const endAiQuestion = `-- name: EndAiQuestion :exec
@@ -259,7 +403,7 @@ func (q *Queries) GetAiQuestion(ctx context.Context, id uuid.UUID) (GetAiQuestio
 
 const getAiSettings = `-- name: GetAiSettings :one
 
-SELECT only_one, provider, base_url, model, input_price, output_price, monthly_budget, send_people, at_desk, first_look, shop_names, own_share, allowed_provider, allowed_base_url, allowed_at, allowed_by FROM ai_settings
+SELECT only_one, provider, base_url, model, input_price, output_price, monthly_budget, send_people, at_desk, first_look, shop_names, own_share, allowed_provider, allowed_base_url, allowed_at, allowed_by, writing FROM ai_settings
 `
 
 // SPDX-License-Identifier: AGPL-3.0-only
@@ -284,6 +428,7 @@ func (q *Queries) GetAiSettings(ctx context.Context) (AiSetting, error) {
 		&i.AllowedBaseUrl,
 		&i.AllowedAt,
 		&i.AllowedBy,
+		&i.Writing,
 	)
 	return i, err
 }
@@ -365,7 +510,7 @@ func (q *Queries) ListAiQuestions(ctx context.Context, arg ListAiQuestionsParams
 }
 
 const lockAiSettings = `-- name: LockAiSettings :one
-SELECT only_one, provider, base_url, model, input_price, output_price, monthly_budget, send_people, at_desk, first_look, shop_names, own_share, allowed_provider, allowed_base_url, allowed_at, allowed_by FROM ai_settings FOR UPDATE
+SELECT only_one, provider, base_url, model, input_price, output_price, monthly_budget, send_people, at_desk, first_look, shop_names, own_share, allowed_provider, allowed_base_url, allowed_at, allowed_by, writing FROM ai_settings FOR UPDATE
 `
 
 func (q *Queries) LockAiSettings(ctx context.Context) (AiSetting, error) {
@@ -388,6 +533,7 @@ func (q *Queries) LockAiSettings(ctx context.Context) (AiSetting, error) {
 		&i.AllowedBaseUrl,
 		&i.AllowedAt,
 		&i.AllowedBy,
+		&i.Writing,
 	)
 	return i, err
 }
@@ -428,6 +574,27 @@ func (q *Queries) SaveAiAdvice(ctx context.Context, arg SaveAiAdviceParams) erro
 	return err
 }
 
+const saveAiDraft = `-- name: SaveAiDraft :exec
+INSERT INTO ai_drafts (ticket_id, user_id, body, at) VALUES ($1, $2, $3, $4)
+`
+
+type SaveAiDraftParams struct {
+	TicketID uuid.UUID
+	UserID   uuid.UUID
+	Body     string
+	Now      time.Time
+}
+
+func (q *Queries) SaveAiDraft(ctx context.Context, arg SaveAiDraftParams) error {
+	_, err := q.db.Exec(ctx, saveAiDraft,
+		arg.TicketID,
+		arg.UserID,
+		arg.Body,
+		arg.Now,
+	)
+	return err
+}
+
 const saveAiSettings = `-- name: SaveAiSettings :exec
 UPDATE ai_settings SET provider = $1, base_url = $2, model = $3, input_price = $4,
     output_price = $5, monthly_budget = $6, send_people = $7
@@ -457,8 +624,8 @@ func (q *Queries) SaveAiSettings(ctx context.Context, arg SaveAiSettingsParams) 
 }
 
 const saveAiUses = `-- name: SaveAiUses :exec
-UPDATE ai_settings SET at_desk = $1, first_look = $2, shop_names = $3, own_share = $4,
-    allowed_provider = $5, allowed_base_url = $6, allowed_at = $7, allowed_by = $8
+UPDATE ai_settings SET at_desk = $1, first_look = $2, shop_names = $3, own_share = $4, writing = $5,
+    allowed_provider = $6, allowed_base_url = $7, allowed_at = $8, allowed_by = $9
 `
 
 type SaveAiUsesParams struct {
@@ -466,6 +633,7 @@ type SaveAiUsesParams struct {
 	FirstLook       bool
 	ShopNames       bool
 	OwnShare        int64
+	Writing         string
 	AllowedProvider int32
 	AllowedBaseUrl  string
 	AllowedAt       *time.Time
@@ -478,10 +646,27 @@ func (q *Queries) SaveAiUses(ctx context.Context, arg SaveAiUsesParams) error {
 		arg.FirstLook,
 		arg.ShopNames,
 		arg.OwnShare,
+		arg.Writing,
 		arg.AllowedProvider,
 		arg.AllowedBaseUrl,
 		arg.AllowedAt,
 		arg.AllowedBy,
 	)
 	return err
+}
+
+const takeAiDraft = `-- name: TakeAiDraft :one
+DELETE FROM ai_drafts WHERE ticket_id = $1 AND user_id = $2 RETURNING body
+`
+
+type TakeAiDraftParams struct {
+	TicketID uuid.UUID
+	UserID   uuid.UUID
+}
+
+func (q *Queries) TakeAiDraft(ctx context.Context, arg TakeAiDraftParams) (string, error) {
+	row := q.db.QueryRow(ctx, takeAiDraft, arg.TicketID, arg.UserID)
+	var body string
+	err := row.Scan(&body)
+	return body, err
 }

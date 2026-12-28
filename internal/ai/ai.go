@@ -57,11 +57,17 @@ type Config struct {
 	// and EndLook ends it. With a project, it is a look at that one alone.
 	Look    func(ctx context.Context, customer uuid.UUID, project *uuid.UUID, reason string, atMost time.Duration) (string, error)
 	EndLook func(ctx context.Context, look string) error
+	// HelpPages finds the host's pages of help, the best first. customer says that those are among
+	// them that only customers read.
+	HelpPages func(ctx context.Context, words, language string, customer bool, most int) ([]HelpPage, error)
+	// Addresses are the host's own, for which nobody has to be warned: of whole machines, such as
+	// https://panel.example.com, and of pages.
+	Addresses func(ctx context.Context, q *db.Queries) ([]string, error)
 	// Provider makes one; nil means llm.New.
 	Provider func(llm.Config) (llm.Provider, error)
 }
 
-// Service serves innkeeper.ai.v1.AiService.
+// Service serves innkeeper.ai.v1.AiService and DeskAiService.
 type Service struct {
 	store *store.Store
 	cfg   Config
@@ -81,7 +87,10 @@ type Service struct {
 	tools, deskTools []llm.Tool
 }
 
-var _ aiv1connect.AiServiceHandler = (*Service)(nil)
+var (
+	_ aiv1connect.AiServiceHandler     = (*Service)(nil)
+	_ aiv1connect.DeskAiServiceHandler = (*Service)(nil)
+)
 
 // New returns the service.
 func New(st *store.Store, cfg Config, log *slog.Logger) (*Service, error) {
@@ -102,8 +111,11 @@ func New(st *store.Store, cfg Config, log *slog.Logger) (*Service, error) {
 	return &Service{store: st, cfg: cfg, log: log, asking: map[uuid.UUID]int{}, talks: map[uuid.UUID]*talk{}, tools: all, deskTools: theirs}, nil
 }
 
-// Register adds the service to a server.
-func (s *Service) Register(server *connect.Server) { aiv1connect.RegisterAiServiceHandler(server, s) }
+// Register adds the services to a server.
+func (s *Service) Register(server *connect.Server) {
+	aiv1connect.RegisterAiServiceHandler(server, s)
+	aiv1connect.RegisterDeskAiServiceHandler(server, s)
+}
 
 func (s *Service) now() time.Time { return s.cfg.Now().UTC().Truncate(time.Microsecond) }
 
@@ -116,6 +128,9 @@ func (s *Service) Run(ctx context.Context) {
 	for {
 		if _, err := s.store.Queries().ForgetAiQuestions(ctx, s.now().Add(-keptFor)); err != nil && ctx.Err() == nil {
 			s.log.ErrorContext(ctx, "forget old questions", "error", err)
+		}
+		if err := s.forgetDrafts(ctx); err != nil && ctx.Err() == nil {
+			s.log.ErrorContext(ctx, "forget old drafts", "error", err)
 		}
 		select {
 		case <-ctx.Done():
@@ -219,8 +234,7 @@ func (s *Service) provider(c *current) (llm.Provider, error) {
 
 // month is when the budget began anew.
 func (s *Service) month() time.Time {
-	n := s.now()
-	return time.Date(n.Year(), n.Month(), 1, 0, 0, 0, 0, time.UTC)
+	return monthOf(s.now())
 }
 
 func (s *Service) aiProto(ctx context.Context, q *db.Queries, c *current) (*aiv1.Ai, error) {
@@ -232,8 +246,13 @@ func (s *Service) aiProto(ctx context.Context, q *db.Queries, c *current) (*aiv1
 	if err != nil {
 		return nil, err
 	}
+	drafts, err := s.draftNumbers(ctx, q)
+	if err != nil {
+		return nil, err
+	}
 	return &aiv1.Ai{
-		Uses: c.usesProto(), SpentByItself: itself,
+		Drafts: drafts,
+		Uses:   c.usesProto(), SpentByItself: itself,
 		Provider: c.provider.GetProvider(), Ready: c.missing == "", Missing: c.missing, Model: c.set.Model, Spent: spent,
 		Settings: &aiv1.AiSettings{InputPrice: c.set.InputPrice, OutputPrice: c.set.OutputPrice, MonthlyBudget: c.set.MonthlyBudget, SendPeople: c.set.SendPeople},
 	}, nil

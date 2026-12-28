@@ -152,6 +152,27 @@ func (s *Service) ListHelpPages(ctx context.Context, req *answersv1.ListHelpPage
 	return out, nil
 }
 
+// Page is a help page as somebody reads it, with its address.
+type Page struct{ Title, Address, Text string }
+
+// FindPages returns the pages that fit some words, the best first, for a program that helps the staff.
+// customer says that those are among them that only customers read. It does not count as reading.
+func (s *Service) FindPages(ctx context.Context, text, language string, customer bool, most int) ([]Page, error) {
+	w := words(text)
+	if w == "" {
+		return nil, nil
+	}
+	rows, err := s.store.Queries().FindHelpPages(ctx, db.FindHelpPagesParams{Words: w, Language: readsAs(language), Customer: customer, Most: int32(min(most, mostFound))}) //nolint:gosec // a few
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Page, len(rows))
+	for i, r := range rows {
+		out[i] = Page{Title: r.Title, Address: s.cfg.PublicURL + "/store/help/" + r.Slug, Text: picture.ReplaceAllString(r.Body, "")}
+	}
+	return out, nil
+}
+
 // ReadHelpPage implements the HelpPageService.
 func (s *Service) ReadHelpPage(ctx context.Context, req *answersv1.ReadHelpPageRequest) (*answersv1.ReadHelpPageResponse, error) {
 	r, err := s.store.Queries().ReadHelpPage(ctx, db.ReadHelpPageParams{Slug: req.GetSlug(), Language: readsAs(req.GetLanguage()), Customer: isCustomer(ctx)})
