@@ -313,7 +313,9 @@ own_databases() {
 
 # running: its services and timers that run.
 running() {
-	systemctl list-units --no-legend --plain --state=active,activating,reloading "innkeeper-proc-$name-*" "innkeeper-ctr-$name-*" | awk '{ print $1 }' | sort
+	# Not the jobs that a timer starts, as they run for a moment each minute. Their timers are in it.
+	systemctl list-units --no-legend --plain --state=active,activating,reloading "innkeeper-proc-$name-*" "innkeeper-ctr-$name-*" | awk '{ print $1 }' |
+		{ grep -vxF -f <(systemctl list-units --all --no-legend --plain "innkeeper-proc-$name-*.timer" | awk '{ sub(/\.timer$/, ".service", $1); print $1 }') || true; } | sort
 }
 
 # answer DOMAIN: how a site answers through the edge, in short: the status, and
