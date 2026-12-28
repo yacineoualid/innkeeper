@@ -19,6 +19,8 @@ import (
 	aiv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/ai/v1"
 	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/ai/v1/aiv1connect"
 	"github.com/yacineoualid/innkeeper/internal/ai/llm"
+	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
 
 // about is what the assistant knows of Innkeeper, and how it is to answer.
@@ -55,6 +57,10 @@ func (s *Service) Ask(ctx context.Context, req *aiv1.AskRequest, stream aiv1conn
 
 // answer is Ask, sending with send.
 func (s *Service) answer(ctx context.Context, req *aiv1.AskRequest, send func(*aiv1.AskResponse) error) error {
+	p, ok := auth.PrincipalFrom(ctx)
+	if !ok {
+		return connect.NewError(connect.CodeUnauthenticated, "sign in to continue")
+	}
 	text := strings.TrimSpace(req.GetQuestion())
 	if text == "" || utf8.RuneCountInString(text) > maxQuestion {
 		return invalid("ask something, in at most %d characters", maxQuestion)
@@ -76,9 +82,14 @@ func (s *Service) answer(ctx context.Context, req *aiv1.AskRequest, send func(*a
 			return send(&aiv1.AskResponse{Part: &aiv1.AskResponse_Looks{Looks: p.looks}})
 		case p.saw != nil:
 			return send(&aiv1.AskResponse{Part: &aiv1.AskResponse_Saw{Saw: p.saw}})
+		case p.proposal != nil:
+			return send(&aiv1.AskResponse{Part: &aiv1.AskResponse_Proposal{Proposal: p.proposal}})
 		}
 		return send(&aiv1.AskResponse{Part: &aiv1.AskResponse_Text{Text: p.text}})
 	}}
+	if mine := stepsFor(p, false); len(mine) > 0 {
+		a.own = map[string]tool{toolPropose: a.propose(mine, func(db.AiTargetRow) bool { return true })}
+	}
 	if err := send(&aiv1.AskResponse{Part: &aiv1.AskResponse_Begun{Begun: &aiv1.AskBegun{ConversationId: t.id.String(), QuestionId: q.id.String()}}}); err != nil {
 		cancel()
 	}
@@ -100,9 +111,10 @@ func (s *Service) answer(ctx context.Context, req *aiv1.AskRequest, send func(*a
 
 // part is a piece of what somebody hears while a question is answered.
 type part struct {
-	text  string
-	looks *aiv1.AskLooks
-	saw   *aiv1.AskSaw
+	text     string
+	looks    *aiv1.AskLooks
+	saw      *aiv1.AskSaw
+	proposal *aiv1.AskProposal
 }
 
 // answering is a question that is being answered.
@@ -122,7 +134,7 @@ type answering struct {
 }
 
 // tool is something else that a model can ask for. It returns what that is about, for people, and what
-// gets it.
+// gets it. If it is about nothing that one looks at, people hear nothing of it.
 type tool func(input []byte) (title string, get func(ctx context.Context) (string, error), err error)
 
 // tell sends a piece of the answer. If nobody is there any more, everything stops.
@@ -189,7 +201,12 @@ func (a *answering) look(ctx context.Context, calls []llm.Call, looked *int) ([]
 		}
 		*looked++
 		id := uuid.NewString()
-		a.tell(part{looks: &aiv1.AskLooks{Id: id, Title: titles[i]}})
+		tell := func(p part) {
+			if title != "" {
+				a.tell(p)
+			}
+		}
+		tell(part{looks: &aiv1.AskLooks{Id: id, Title: title}})
 		wg.Go(func() {
 			places <- struct{}{}
 			defer func() { <-places }()
@@ -200,7 +217,7 @@ func (a *answering) look(ctx context.Context, calls []llm.Call, looked *int) ([]
 				results[i].Failed, text = true, a.whyNot(ctx, c.Name, err)
 			}
 			results[i].Text = text
-			a.tell(part{saw: &aiv1.AskSaw{Id: id, Failed: results[i].Failed, Text: text}})
+			tell(part{saw: &aiv1.AskSaw{Id: id, Failed: results[i].Failed, Text: text}})
 		})
 	}
 	wg.Wait()
@@ -271,6 +288,11 @@ func (s *Service) talk(ctx context.Context, id string) (*talk, error) {
 		return nil, err
 	}
 	fresh.system, fresh.tools = about, s.tools
+	if p, ok := auth.PrincipalFrom(ctx); ok {
+		if mine := stepsFor(p, false); len(mine) > 0 {
+			fresh.tools = append(slices.Clip(fresh.tools), proposeTool(mine))
+		}
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	now := s.now()

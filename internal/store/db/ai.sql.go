@@ -7,10 +7,39 @@ package db
 
 import (
 	"context"
+	"net/netip"
 	"time"
 
 	"github.com/google/uuid"
 )
+
+const addAiProposal = `-- name: AddAiProposal :one
+INSERT INTO ai_proposals (question_id, user_id, step, target, title, at) VALUES ($1, $2, $3, $4, $5, $6)
+ON CONFLICT (question_id, step, target) DO NOTHING RETURNING id
+`
+
+type AddAiProposalParams struct {
+	QuestionID uuid.UUID
+	UserID     uuid.UUID
+	Step       string
+	Target     uuid.UUID
+	Title      string
+	Now        time.Time
+}
+
+func (q *Queries) AddAiProposal(ctx context.Context, arg AddAiProposalParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, addAiProposal,
+		arg.QuestionID,
+		arg.UserID,
+		arg.Step,
+		arg.Target,
+		arg.Title,
+		arg.Now,
+	)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
 
 const addAiQuestion = `-- name: AddAiQuestion :exec
 INSERT INTO ai_questions (id, conversation_id, user_id, kind, at, provider, model, about, ticket_id, by_itself)
@@ -44,6 +73,34 @@ func (q *Queries) AddAiQuestion(ctx context.Context, arg AddAiQuestionParams) er
 		arg.ByItself,
 	)
 	return err
+}
+
+const aiBan = `-- name: AiBan :one
+SELECT network, service, failures, began_at FROM bans WHERE id = $1 AND lifted_at IS NULL AND ends_at > $2::timestamptz
+`
+
+type AiBanParams struct {
+	ID  uuid.UUID
+	Now time.Time
+}
+
+type AiBanRow struct {
+	Network  netip.Prefix
+	Service  string
+	Failures int32
+	BeganAt  time.Time
+}
+
+func (q *Queries) AiBan(ctx context.Context, arg AiBanParams) (AiBanRow, error) {
+	row := q.db.QueryRow(ctx, aiBan, arg.ID, arg.Now)
+	var i AiBanRow
+	err := row.Scan(
+		&i.Network,
+		&i.Service,
+		&i.Failures,
+		&i.BeganAt,
+	)
+	return i, err
 }
 
 const aiDraftOutcomes = `-- name: AiDraftOutcomes :many
@@ -95,6 +152,45 @@ func (q *Queries) AiSpentByItself(ctx context.Context, since time.Time) (int64, 
 	var column_1 int64
 	err := row.Scan(&column_1)
 	return column_1, err
+}
+
+const aiTarget = `-- name: AiTarget :one
+SELECT 'process' AS kind, p.name::text AS name, p.kind::text AS what, a.id AS project_id, a.name::text AS project, a.customer_id FROM processes p JOIN hosting_accounts a ON a.id = p.account_id WHERE $1::text = 'process' AND p.id = $2::uuid AND p.kind <> 'scheduled' AND NOT p.stopped
+UNION ALL
+SELECT 'container_app', c.name, '', a.id, a.name, a.customer_id FROM container_apps c JOIN hosting_accounts a ON a.id = c.account_id WHERE $1::text = 'container_app' AND c.id = $2::uuid AND NOT c.stopped
+UNION ALL
+SELECT 'site', s.name, '', a.id, a.name, a.customer_id FROM sites s JOIN hosting_accounts a ON a.id = s.account_id WHERE $1::text = 'site' AND s.id = $2::uuid
+UNION ALL
+SELECT 'project', a.name, '', a.id, a.name, a.customer_id FROM hosting_accounts a WHERE $1::text = 'project' AND a.id = $2::uuid
+`
+
+type AiTargetParams struct {
+	Kind string
+	ID   uuid.UUID
+}
+
+type AiTargetRow struct {
+	Kind       string
+	Name       string
+	What       string
+	ProjectID  uuid.UUID
+	Project    string
+	CustomerID *uuid.UUID
+}
+
+// What a step is about, with its names. A job and one that somebody stopped cannot be started anew.
+func (q *Queries) AiTarget(ctx context.Context, arg AiTargetParams) (AiTargetRow, error) {
+	row := q.db.QueryRow(ctx, aiTarget, arg.Kind, arg.ID)
+	var i AiTargetRow
+	err := row.Scan(
+		&i.Kind,
+		&i.Name,
+		&i.What,
+		&i.ProjectID,
+		&i.Project,
+		&i.CustomerID,
+	)
+	return i, err
 }
 
 const aiTheirNames = `-- name: AiTheirNames :many
@@ -251,6 +347,17 @@ type CountAiDraftsParams struct {
 func (q *Queries) CountAiDrafts(ctx context.Context, arg CountAiDraftsParams) error {
 	_, err := q.db.Exec(ctx, countAiDrafts, arg.Month, arg.Outcome, arg.Drafts)
 	return err
+}
+
+const countAiProposals = `-- name: CountAiProposals :one
+SELECT count(*) FROM ai_proposals WHERE question_id = $1
+`
+
+func (q *Queries) CountAiProposals(ctx context.Context, questionID uuid.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, countAiProposals, questionID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
 }
 
 const deleteOldAiDrafts = `-- name: DeleteOldAiDrafts :execrows
@@ -451,6 +558,15 @@ func (q *Queries) GetAiSummary(ctx context.Context, ticketID uuid.UUID) (GetAiSu
 	var i GetAiSummaryRow
 	err := row.Scan(&i.At, &i.Summary, &i.MessageID)
 	return i, err
+}
+
+const giveAiProposalBack = `-- name: GiveAiProposalBack :exec
+UPDATE ai_proposals SET done_at = NULL WHERE id = $1
+`
+
+func (q *Queries) GiveAiProposalBack(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, giveAiProposalBack, id)
+	return err
 }
 
 const listAiQuestions = `-- name: ListAiQuestions :many
@@ -742,6 +858,37 @@ func (q *Queries) TakeAiDraft(ctx context.Context, arg TakeAiDraftParams) (strin
 	var body string
 	err := row.Scan(&body)
 	return body, err
+}
+
+const takeAiProposal = `-- name: TakeAiProposal :one
+UPDATE ai_proposals SET done_at = $1::timestamptz WHERE id = $2 AND user_id = $3 AND done_at IS NULL AND at > $4::timestamptz
+RETURNING step, target, title
+`
+
+type TakeAiProposalParams struct {
+	Now    time.Time
+	ID     uuid.UUID
+	UserID uuid.UUID
+	Since  time.Time
+}
+
+type TakeAiProposalRow struct {
+	Step   string
+	Target uuid.UUID
+	Title  string
+}
+
+// One that somebody has not done yet. Of two clicks, one gets it.
+func (q *Queries) TakeAiProposal(ctx context.Context, arg TakeAiProposalParams) (TakeAiProposalRow, error) {
+	row := q.db.QueryRow(ctx, takeAiProposal,
+		arg.Now,
+		arg.ID,
+		arg.UserID,
+		arg.Since,
+	)
+	var i TakeAiProposalRow
+	err := row.Scan(&i.Step, &i.Target, &i.Title)
+	return i, err
 }
 
 const ticketsToLookAt = `-- name: TicketsToLookAt :many

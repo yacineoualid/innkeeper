@@ -228,7 +228,7 @@ func TestAsk(t *testing.T) {
 		t.Errorf("the pieces: %s", all)
 	}
 	first := h.asked[0]
-	if !strings.Contains(first.Messages[0].Question, "Saturday, 26 December 2026, 10:00 UTC") || !strings.HasSuffix(first.Messages[0].Question, "\n\nWhy is shop slow?") || first.System != about || len(first.Tools) != len(h.svc.tools) {
+	if !strings.Contains(first.Messages[0].Question, "Saturday, 26 December 2026, 10:00 UTC") || !strings.HasSuffix(first.Messages[0].Question, "\n\nWhy is shop slow?") || first.System != about || len(first.Tools) != len(h.svc.tools)+1 || first.Tools[len(first.Tools)-1].Name != toolPropose {
 		t.Errorf("the first request: %q, %d tools", first.Messages[0].Question, len(first.Tools))
 	}
 

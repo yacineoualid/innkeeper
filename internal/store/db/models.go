@@ -81,6 +81,17 @@ type AiFirstLook struct {
 	Urgent   string
 }
 
+type AiProposal struct {
+	ID         uuid.UUID
+	QuestionID uuid.UUID
+	UserID     uuid.UUID
+	Step       string
+	Target     uuid.UUID
+	Title      string
+	At         time.Time
+	DoneAt     *time.Time
+}
+
 type AiQuestion struct {
 	ID             uuid.UUID
 	ConversationID uuid.UUID

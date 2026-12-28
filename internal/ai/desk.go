@@ -190,6 +190,8 @@ func (s *Service) draft(ctx context.Context, req *aiv1.DraftAnswerRequest, send 
 			return send(&aiv1.DraftAnswerResponse{Part: &aiv1.DraftAnswerResponse_Looks{Looks: p.looks}})
 		case p.saw != nil:
 			return send(&aiv1.DraftAnswerResponse{Part: &aiv1.DraftAnswerResponse_Saw{Saw: p.saw}})
+		case p.proposal != nil:
+			return send(&aiv1.DraftAnswerResponse{Part: &aiv1.DraftAnswerResponse_Proposal{Proposal: p.proposal}})
 		}
 		return nil // it is a piece of JSON
 	}}
@@ -203,6 +205,12 @@ func (s *Service) draft(ctx context.Context, req *aiv1.DraftAnswerRequest, send 
 		}
 	}
 	t.tools = append(t.tools, helpPagesTool)
+	if p, ok := auth.PrincipalFrom(ctx); ok && a.eyes != nil {
+		if mine := stepsFor(p, true); len(mine) > 0 {
+			t.tools = append(t.tools, proposeTool(mine))
+			a.own[toolPropose] = a.propose(mine, d.theirs)
+		}
+	}
 	if a.question, err = s.begin(ctx, t, kindDraft, "Ticket "+d.row.Ticket.Number); err != nil {
 		return s.fail(ctx, "begin a question", err)
 	}
@@ -315,6 +323,12 @@ func (s *Service) deskTicket(ctx context.Context, q *db.Queries, id uuid.UUID) (
 		}
 	}
 	return d, nil
+}
+
+// theirs reports whether something belongs to whoever gets the answer.
+func (d *deskTicket) theirs(t db.AiTargetRow) bool {
+	of := d.row.Ticket
+	return of.CustomerID != nil && t.CustomerID != nil && *t.CustomerID == *of.CustomerID && (!d.row.Guests || of.ProjectID != nil && t.ProjectID == *of.ProjectID)
 }
 
 // names are what those are called who take part.

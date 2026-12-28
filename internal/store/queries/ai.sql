@@ -138,3 +138,31 @@ ON CONFLICT (ticket_id) DO UPDATE SET message_id = EXCLUDED.message_id, at = EXC
 
 -- name: GetAiSummary :one
 SELECT s.at, s.summary, s.message_id FROM ai_summaries s WHERE s.ticket_id = @ticket_id;
+
+-- name: AiTarget :one
+-- What a step is about, with its names. A job and one that somebody stopped cannot be started anew.
+SELECT 'process' AS kind, p.name::text AS name, p.kind::text AS what, a.id AS project_id, a.name::text AS project, a.customer_id FROM processes p JOIN hosting_accounts a ON a.id = p.account_id WHERE @kind::text = 'process' AND p.id = @id::uuid AND p.kind <> 'scheduled' AND NOT p.stopped
+UNION ALL
+SELECT 'container_app', c.name, '', a.id, a.name, a.customer_id FROM container_apps c JOIN hosting_accounts a ON a.id = c.account_id WHERE @kind::text = 'container_app' AND c.id = @id::uuid AND NOT c.stopped
+UNION ALL
+SELECT 'site', s.name, '', a.id, a.name, a.customer_id FROM sites s JOIN hosting_accounts a ON a.id = s.account_id WHERE @kind::text = 'site' AND s.id = @id::uuid
+UNION ALL
+SELECT 'project', a.name, '', a.id, a.name, a.customer_id FROM hosting_accounts a WHERE @kind::text = 'project' AND a.id = @id::uuid;
+
+-- name: AiBan :one
+SELECT network, service, failures, began_at FROM bans WHERE id = @id AND lifted_at IS NULL AND ends_at > @now::timestamptz;
+
+-- name: AddAiProposal :one
+INSERT INTO ai_proposals (question_id, user_id, step, target, title, at) VALUES (@question_id, @user_id, @step, @target, @title, @now)
+ON CONFLICT (question_id, step, target) DO NOTHING RETURNING id;
+
+-- name: CountAiProposals :one
+SELECT count(*) FROM ai_proposals WHERE question_id = @question_id;
+
+-- name: TakeAiProposal :one
+-- One that somebody has not done yet. Of two clicks, one gets it.
+UPDATE ai_proposals SET done_at = @now::timestamptz WHERE id = @id AND user_id = @user_id AND done_at IS NULL AND at > @since::timestamptz
+RETURNING step, target, title;
+
+-- name: GiveAiProposalBack :exec
+UPDATE ai_proposals SET done_at = NULL WHERE id = @id;

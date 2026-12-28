@@ -549,6 +549,7 @@ type DraftAnswerResponse struct {
 	//	*DraftAnswerResponse_Looks
 	//	*DraftAnswerResponse_Saw
 	//	*DraftAnswerResponse_Draft
+	//	*DraftAnswerResponse_Proposal
 	Part          isDraftAnswerResponse_Part `protobuf_oneof:"part"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -618,6 +619,15 @@ func (x *DraftAnswerResponse) GetDraft() *DraftedAnswer {
 	return nil
 }
 
+func (x *DraftAnswerResponse) GetProposal() *AskProposal {
+	if x != nil {
+		if x, ok := x.Part.(*DraftAnswerResponse_Proposal); ok {
+			return x.Proposal
+		}
+	}
+	return nil
+}
+
 type isDraftAnswerResponse_Part interface {
 	isDraftAnswerResponse_Part()
 }
@@ -634,11 +644,18 @@ type DraftAnswerResponse_Draft struct {
 	Draft *DraftedAnswer `protobuf:"bytes,3,opt,name=draft,proto3,oneof"`
 }
 
+type DraftAnswerResponse_Proposal struct {
+	// For the staff alone. The answer never speaks of it.
+	Proposal *AskProposal `protobuf:"bytes,4,opt,name=proposal,proto3,oneof"`
+}
+
 func (*DraftAnswerResponse_Looks) isDraftAnswerResponse_Part() {}
 
 func (*DraftAnswerResponse_Saw) isDraftAnswerResponse_Part() {}
 
 func (*DraftAnswerResponse_Draft) isDraftAnswerResponse_Part() {}
+
+func (*DraftAnswerResponse_Proposal) isDraftAnswerResponse_Part() {}
 
 type DraftedAnswer struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -737,11 +754,12 @@ const file_innkeeper_ai_v1_desk_proto_rawDesc = "" +
 	"\aproblem\x18\x02 \x01(\tR\aproblem\"E\n" +
 	"\x12DraftAnswerRequest\x12\x1b\n" +
 	"\tticket_id\x18\x01 \x01(\tR\bticketId\x12\x12\n" +
-	"\x04wish\x18\x02 \x01(\tR\x04wish\"\xb5\x01\n" +
+	"\x04wish\x18\x02 \x01(\tR\x04wish\"\xf1\x01\n" +
 	"\x13DraftAnswerResponse\x121\n" +
 	"\x05looks\x18\x01 \x01(\v2\x19.innkeeper.ai.v1.AskLooksH\x00R\x05looks\x12+\n" +
 	"\x03saw\x18\x02 \x01(\v2\x17.innkeeper.ai.v1.AskSawH\x00R\x03saw\x126\n" +
-	"\x05draft\x18\x03 \x01(\v2\x1e.innkeeper.ai.v1.DraftedAnswerH\x00R\x05draftB\x06\n" +
+	"\x05draft\x18\x03 \x01(\v2\x1e.innkeeper.ai.v1.DraftedAnswerH\x00R\x05draft\x12:\n" +
+	"\bproposal\x18\x04 \x01(\v2\x1c.innkeeper.ai.v1.AskProposalH\x00R\bproposalB\x06\n" +
 	"\x04part\"n\n" +
 	"\rDraftedAnswer\x12\x12\n" +
 	"\x04text\x18\x01 \x01(\tR\x04text\x12\x1b\n" +
@@ -786,6 +804,7 @@ var file_innkeeper_ai_v1_desk_proto_goTypes = []any{
 	(v1.PageSubject)(0),               // 13: innkeeper.answers.v1.PageSubject
 	(*AskLooks)(nil),                  // 14: innkeeper.ai.v1.AskLooks
 	(*AskSaw)(nil),                    // 15: innkeeper.ai.v1.AskSaw
+	(*AskProposal)(nil),               // 16: innkeeper.ai.v1.AskProposal
 }
 var file_innkeeper_ai_v1_desk_proto_depIdxs = []int32{
 	4,  // 0: innkeeper.ai.v1.ReadTicketSummaryResponse.summary:type_name -> innkeeper.ai.v1.TicketSummary
@@ -795,21 +814,22 @@ var file_innkeeper_ai_v1_desk_proto_depIdxs = []int32{
 	14, // 4: innkeeper.ai.v1.DraftAnswerResponse.looks:type_name -> innkeeper.ai.v1.AskLooks
 	15, // 5: innkeeper.ai.v1.DraftAnswerResponse.saw:type_name -> innkeeper.ai.v1.AskSaw
 	11, // 6: innkeeper.ai.v1.DraftAnswerResponse.draft:type_name -> innkeeper.ai.v1.DraftedAnswer
-	7,  // 7: innkeeper.ai.v1.DeskAiService.ReadDeskAi:input_type -> innkeeper.ai.v1.ReadDeskAiRequest
-	9,  // 8: innkeeper.ai.v1.DeskAiService.DraftAnswer:input_type -> innkeeper.ai.v1.DraftAnswerRequest
-	0,  // 9: innkeeper.ai.v1.DeskAiService.ReadTicketSummary:input_type -> innkeeper.ai.v1.ReadTicketSummaryRequest
-	2,  // 10: innkeeper.ai.v1.DeskAiService.SumTicketUp:input_type -> innkeeper.ai.v1.SumTicketUpRequest
-	5,  // 11: innkeeper.ai.v1.DeskAiService.DraftHelpPage:input_type -> innkeeper.ai.v1.DraftHelpPageRequest
-	8,  // 12: innkeeper.ai.v1.DeskAiService.ReadDeskAi:output_type -> innkeeper.ai.v1.ReadDeskAiResponse
-	10, // 13: innkeeper.ai.v1.DeskAiService.DraftAnswer:output_type -> innkeeper.ai.v1.DraftAnswerResponse
-	1,  // 14: innkeeper.ai.v1.DeskAiService.ReadTicketSummary:output_type -> innkeeper.ai.v1.ReadTicketSummaryResponse
-	3,  // 15: innkeeper.ai.v1.DeskAiService.SumTicketUp:output_type -> innkeeper.ai.v1.SumTicketUpResponse
-	6,  // 16: innkeeper.ai.v1.DeskAiService.DraftHelpPage:output_type -> innkeeper.ai.v1.DraftHelpPageResponse
-	12, // [12:17] is the sub-list for method output_type
-	7,  // [7:12] is the sub-list for method input_type
-	7,  // [7:7] is the sub-list for extension type_name
-	7,  // [7:7] is the sub-list for extension extendee
-	0,  // [0:7] is the sub-list for field type_name
+	16, // 7: innkeeper.ai.v1.DraftAnswerResponse.proposal:type_name -> innkeeper.ai.v1.AskProposal
+	7,  // 8: innkeeper.ai.v1.DeskAiService.ReadDeskAi:input_type -> innkeeper.ai.v1.ReadDeskAiRequest
+	9,  // 9: innkeeper.ai.v1.DeskAiService.DraftAnswer:input_type -> innkeeper.ai.v1.DraftAnswerRequest
+	0,  // 10: innkeeper.ai.v1.DeskAiService.ReadTicketSummary:input_type -> innkeeper.ai.v1.ReadTicketSummaryRequest
+	2,  // 11: innkeeper.ai.v1.DeskAiService.SumTicketUp:input_type -> innkeeper.ai.v1.SumTicketUpRequest
+	5,  // 12: innkeeper.ai.v1.DeskAiService.DraftHelpPage:input_type -> innkeeper.ai.v1.DraftHelpPageRequest
+	8,  // 13: innkeeper.ai.v1.DeskAiService.ReadDeskAi:output_type -> innkeeper.ai.v1.ReadDeskAiResponse
+	10, // 14: innkeeper.ai.v1.DeskAiService.DraftAnswer:output_type -> innkeeper.ai.v1.DraftAnswerResponse
+	1,  // 15: innkeeper.ai.v1.DeskAiService.ReadTicketSummary:output_type -> innkeeper.ai.v1.ReadTicketSummaryResponse
+	3,  // 16: innkeeper.ai.v1.DeskAiService.SumTicketUp:output_type -> innkeeper.ai.v1.SumTicketUpResponse
+	6,  // 17: innkeeper.ai.v1.DeskAiService.DraftHelpPage:output_type -> innkeeper.ai.v1.DraftHelpPageResponse
+	13, // [13:18] is the sub-list for method output_type
+	8,  // [8:13] is the sub-list for method input_type
+	8,  // [8:8] is the sub-list for extension type_name
+	8,  // [8:8] is the sub-list for extension extendee
+	0,  // [0:8] is the sub-list for field type_name
 }
 
 func init() { file_innkeeper_ai_v1_desk_proto_init() }
@@ -822,6 +842,7 @@ func file_innkeeper_ai_v1_desk_proto_init() {
 		(*DraftAnswerResponse_Looks)(nil),
 		(*DraftAnswerResponse_Saw)(nil),
 		(*DraftAnswerResponse_Draft)(nil),
+		(*DraftAnswerResponse_Proposal)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{

@@ -42,6 +42,11 @@ service AiService {
   rpc Ask(AskRequest) returns (stream AskResponse) {
     option (innkeeper.options.v1.permission) = "ai.use";
   }
+  // DoProposed does a step that the model proposed to the caller in the last hour, with the
+  // caller's own rights: what the step's own method refuses, it refuses with the same words.
+  rpc DoProposed(DoProposedRequest) returns (DoProposedResponse) {
+    option (innkeeper.options.v1.permission) = "staff.read";
+  }
   // GetExplainedAdvice returns the last explanation of the console's advice, if the advice
   // is still the same.
   rpc GetExplainedAdvice(GetExplainedAdviceRequest) returns (GetExplainedAdviceResponse) {
@@ -192,8 +197,26 @@ message AskResponse {
     AskLooks looks = 3;
     AskSaw saw = 4;
     AskEnded ended = 5;
+    AskProposal proposal = 6;
   }
 }
+
+// AskProposal is a step that the model proposes (ADR-0056, decision 16). It is one of a short
+// list, and nothing happens before somebody calls DoProposed.
+message AskProposal {
+  string id = 1;
+  // What happens, in Innkeeper's words, such as "Start the worker mail of the project shop
+  // anew".
+  string title = 2;
+  // What that means, such as that visitors wait for a moment.
+  string about = 3;
+}
+
+message DoProposedRequest {
+  string id = 1;
+}
+
+message DoProposedResponse {}
 
 // AskBegun comes first.
 message AskBegun {

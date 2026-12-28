@@ -47,7 +47,13 @@ function renderDraft(
       },
     });
   });
-  return { asked, ...renderWithApi(<Field first={first} />, transport) };
+  const shown = renderWithApi(
+    <StepUpProvider>
+      <Field first={first} />
+    </StepUpProvider>,
+    transport,
+  );
+  return { asked, ...shown };
 }
 
 const draft = (
@@ -84,6 +90,48 @@ describe("a drafted answer", () => {
     expect(screen.queryByRole("button", { name: /Put back/ })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Draft it anew" })).toBeEnabled();
     await expectAccessible(container);
+  });
+
+  it("has a button for what the model proposes, and does nothing by itself", async () => {
+    const done: string[] = [];
+    const transport = createRouterTransport(({ service }) => {
+      service(DeskAiService, {
+        readDeskAi: () => ({ on: true }),
+        async *draftAnswer() {
+          yield {
+            part: {
+              case: "proposal",
+              value: { id: "p1", title: "Start the worker mail anew", about: "It is away." },
+            },
+          };
+          yield { part: draft("Hello") };
+        },
+      });
+      service(AiService, {
+        doProposed: (r) => {
+          done.push(r.id);
+          if (done.length === 1) throw new ConnectError("not connected", Code.FailedPrecondition);
+          return {};
+        },
+      });
+    });
+    const { container } = renderWithApi(
+      <StepUpProvider>
+        <Field first="" />
+      </StepUpProvider>,
+      transport,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Draft an answer" }));
+    const button = await screen.findByRole("button", { name: "Do it: Start the worker mail anew" });
+    expect(field()).toHaveValue("Hello");
+    expect(done).toEqual([]);
+    await expectAccessible(container);
+    fireEvent.click(button);
+    expect(await screen.findByText("Not connected.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Do it/ }));
+    expect(await screen.findByText(/^Done/)).toBeInTheDocument();
+    expect(done).toEqual(["p1", "p1"]);
+    expect(screen.queryByRole("button", { name: /Do it/ })).not.toBeInTheDocument();
   });
 
   it("makes an answer of what somebody has written, and gives that back", async () => {
