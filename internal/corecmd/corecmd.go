@@ -827,6 +827,7 @@ func serve(ctx context.Context, o options, log *slog.Logger) int {
 	background.Go(func() { all.guard.Run(serveCtx) })
 	background.Go(func() { all.updates.Run(serveCtx) })
 	background.Go(func() { all.ai.Run(serveCtx) })
+	background.Go(func() { all.ai.RunFirstLooks(serveCtx) })
 	background.Go(func() { all.updates.RunUpdates(serveCtx) })
 	agentErr := make(chan error, 1)
 	go func() {

@@ -41,6 +41,11 @@ type talk struct {
 	set      db.AiSetting
 	provider llm.Provider
 	hider    *hide.Hider
+	// secrets are those that the hider knows.
+	secrets []string
+
+	// hidden says that what people are called stays hidden in what comes back, too.
+	hidden bool
 
 	system   string
 	tools    []llm.Tool
@@ -78,7 +83,7 @@ func (s *Service) talkFor(ctx context.Context, user uuid.UUID) (*talk, error) {
 		return nil, err
 	}
 	c.set.Provider = int32(c.provider.GetProvider())
-	return &talk{id: uuid.New(), user: user, own: c.own(), set: c.set, provider: p, hider: hide.New(!c.set.SendPeople, c.key), seen: names{}}, nil
+	return &talk{id: uuid.New(), user: user, own: c.own(), set: c.set, provider: p, hider: hide.New(!c.set.SendPeople, c.key), secrets: []string{c.key}, seen: names{}}, nil
 }
 
 // question is one of a conversation: what is asked, until there is an answer.
@@ -240,7 +245,9 @@ func (q *question) ask(ctx context.Context, m llm.Message, titles []string, text
 	t.messages = append(t.messages, llm.Message{Reply: reply})
 	// Whoever asked reads who it is about. In the conversation, it stays hidden.
 	back := t.hider.Back
-	if t.form != nil {
+	if t.hidden {
+		back = func(s string) string { return s }
+	} else if t.form != nil {
 		back = t.hider.BackInJSON
 	}
 	out := &llm.Reply{Text: back(reply.Text), Stop: reply.Stop, Usage: reply.Usage, Calls: slices.Clone(reply.Calls)}

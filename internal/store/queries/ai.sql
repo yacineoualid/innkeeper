@@ -12,7 +12,7 @@ UPDATE ai_settings SET provider = @provider, base_url = @base_url, model = @mode
     output_price = @output_price, monthly_budget = @monthly_budget, send_people = @send_people;
 
 -- name: SaveAiUses :exec
-UPDATE ai_settings SET at_desk = @at_desk, first_look = @first_look, shop_names = @shop_names, own_share = @own_share, writing = @writing,
+UPDATE ai_settings SET at_desk = @at_desk, first_look = @first_look, shop_names = @shop_names, own_share = @own_share, writing = @writing, first_look_since = sqlc.narg('first_look_since'),
     allowed_provider = @allowed_provider, allowed_base_url = @allowed_base_url, allowed_at = sqlc.narg('allowed_at'), allowed_by = @allowed_by;
 
 -- name: AiSpentByItself :one
@@ -82,7 +82,7 @@ WHERE t.id = (SELECT COALESCE(x.joined_into, x.id) FROM tickets x WHERE x.id = @
 -- name: AiTicketMessages :many
 -- What whoever reads the answer reads, too: no notes, and nothing that is hidden from them. Of a ticket that is
 -- nobody's, what those wrote who get the answer.
-SELECT m.kind, m.name, m.body, m.at, m.too_large, m.had_secret, ARRAY(SELECT f.name FROM ticket_files f WHERE f.message_id = m.id ORDER BY f.position)::text[] AS files
+SELECT m.id, m.kind, m.name, m.body, m.at, m.too_large, m.had_secret, ARRAY(SELECT f.name FROM ticket_files f WHERE f.message_id = m.id ORDER BY f.position)::text[] AS files
 FROM ticket_messages m JOIN tickets t ON t.id = m.ticket_id
 WHERE m.ticket_id = @ticket_id AND m.kind <> 'note'
     AND (NOT m.hidden OR t.customer_id IS NULL AND EXISTS (SELECT 1 FROM ticket_writers w WHERE w.ticket_id = t.id AND w.email = lower(m.sender)))
@@ -116,3 +116,25 @@ ON CONFLICT (month, outcome) DO UPDATE SET drafts = ai_draft_outcomes.drafts + E
 
 -- name: AiDraftOutcomes :many
 SELECT outcome, sum(drafts)::integer AS drafts FROM ai_draft_outcomes WHERE month >= @since GROUP BY outcome;
+
+-- name: TicketsToLookAt :many
+-- New tickets that a customer or a stranger began, and that nobody has looked at. After a failure, one is tried
+-- again somewhat later, and at most three times.
+SELECT t.id FROM tickets t LEFT JOIN ai_first_looks l ON l.ticket_id = t.id
+WHERE t.created_at >= @since::timestamptz AND t.joined_into IS NULL AND t.state <> 'closed'
+    AND (l.ticket_id IS NULL OR l.line = '' AND l.tries < 3 AND l.at < @again::timestamptz)
+    AND (SELECT m.kind FROM ticket_messages m WHERE m.ticket_id = t.id ORDER BY m.position LIMIT 1) = 'customer'
+ORDER BY t.created_at LIMIT 20;
+
+-- name: SaveAiFirstLook :exec
+-- Nothing, if the ticket was deleted meanwhile.
+INSERT INTO ai_first_looks (ticket_id, at, line, language, topic, urgent)
+SELECT t.id, @now, @line, @language, @topic, @urgent FROM tickets t WHERE t.id = @ticket_id
+ON CONFLICT (ticket_id) DO UPDATE SET at = EXCLUDED.at, tries = ai_first_looks.tries + 1, line = EXCLUDED.line, language = EXCLUDED.language, topic = EXCLUDED.topic, urgent = EXCLUDED.urgent;
+
+-- name: SaveAiSummary :exec
+INSERT INTO ai_summaries (ticket_id, message_id, at, summary) VALUES (@ticket_id, @message_id, @now, @summary)
+ON CONFLICT (ticket_id) DO UPDATE SET message_id = EXCLUDED.message_id, at = EXCLUDED.at, summary = EXCLUDED.summary;
+
+-- name: GetAiSummary :one
+SELECT s.at, s.summary, s.message_id FROM ai_summaries s WHERE s.ticket_id = @ticket_id;

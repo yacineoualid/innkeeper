@@ -9,9 +9,11 @@
 package aiv1
 
 import (
+	v1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/answers/v1"
 	_ "github.com/yacineoualid/innkeeper/gen/go/innkeeper/options/v1"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
+	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
 	reflect "reflect"
 	sync "sync"
 	unsafe "unsafe"
@@ -24,6 +26,379 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+type ReadTicketSummaryRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	TicketId      string                 `protobuf:"bytes,1,opt,name=ticket_id,json=ticketId,proto3" json:"ticket_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReadTicketSummaryRequest) Reset() {
+	*x = ReadTicketSummaryRequest{}
+	mi := &file_innkeeper_ai_v1_desk_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReadTicketSummaryRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReadTicketSummaryRequest) ProtoMessage() {}
+
+func (x *ReadTicketSummaryRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_ai_v1_desk_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReadTicketSummaryRequest.ProtoReflect.Descriptor instead.
+func (*ReadTicketSummaryRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_ai_v1_desk_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *ReadTicketSummaryRequest) GetTicketId() string {
+	if x != nil {
+		return x.TicketId
+	}
+	return ""
+}
+
+type ReadTicketSummaryResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Not set if there is none.
+	Summary       *TicketSummary `protobuf:"bytes,1,opt,name=summary,proto3" json:"summary,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReadTicketSummaryResponse) Reset() {
+	*x = ReadTicketSummaryResponse{}
+	mi := &file_innkeeper_ai_v1_desk_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReadTicketSummaryResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReadTicketSummaryResponse) ProtoMessage() {}
+
+func (x *ReadTicketSummaryResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_ai_v1_desk_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReadTicketSummaryResponse.ProtoReflect.Descriptor instead.
+func (*ReadTicketSummaryResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_ai_v1_desk_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *ReadTicketSummaryResponse) GetSummary() *TicketSummary {
+	if x != nil {
+		return x.Summary
+	}
+	return nil
+}
+
+type SumTicketUpRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	TicketId      string                 `protobuf:"bytes,1,opt,name=ticket_id,json=ticketId,proto3" json:"ticket_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SumTicketUpRequest) Reset() {
+	*x = SumTicketUpRequest{}
+	mi := &file_innkeeper_ai_v1_desk_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SumTicketUpRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SumTicketUpRequest) ProtoMessage() {}
+
+func (x *SumTicketUpRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_ai_v1_desk_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SumTicketUpRequest.ProtoReflect.Descriptor instead.
+func (*SumTicketUpRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_ai_v1_desk_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *SumTicketUpRequest) GetTicketId() string {
+	if x != nil {
+		return x.TicketId
+	}
+	return ""
+}
+
+type SumTicketUpResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Summary       *TicketSummary         `protobuf:"bytes,1,opt,name=summary,proto3" json:"summary,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SumTicketUpResponse) Reset() {
+	*x = SumTicketUpResponse{}
+	mi := &file_innkeeper_ai_v1_desk_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SumTicketUpResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SumTicketUpResponse) ProtoMessage() {}
+
+func (x *SumTicketUpResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_ai_v1_desk_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SumTicketUpResponse.ProtoReflect.Descriptor instead.
+func (*SumTicketUpResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_ai_v1_desk_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *SumTicketUpResponse) GetSummary() *TicketSummary {
+	if x != nil {
+		return x.Summary
+	}
+	return nil
+}
+
+// TicketSummary is in English, whatever language the ticket has.
+type TicketSummary struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// What the customer wants.
+	Asked string `protobuf:"bytes,1,opt,name=asked,proto3" json:"asked,omitempty"`
+	// What was found and tried.
+	Done []string `protobuf:"bytes,2,rep,name=done,proto3" json:"done,omitempty"`
+	// What is open.
+	Open          []string               `protobuf:"bytes,3,rep,name=open,proto3" json:"open,omitempty"`
+	At            *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=at,proto3" json:"at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TicketSummary) Reset() {
+	*x = TicketSummary{}
+	mi := &file_innkeeper_ai_v1_desk_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TicketSummary) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TicketSummary) ProtoMessage() {}
+
+func (x *TicketSummary) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_ai_v1_desk_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TicketSummary.ProtoReflect.Descriptor instead.
+func (*TicketSummary) Descriptor() ([]byte, []int) {
+	return file_innkeeper_ai_v1_desk_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *TicketSummary) GetAsked() string {
+	if x != nil {
+		return x.Asked
+	}
+	return ""
+}
+
+func (x *TicketSummary) GetDone() []string {
+	if x != nil {
+		return x.Done
+	}
+	return nil
+}
+
+func (x *TicketSummary) GetOpen() []string {
+	if x != nil {
+		return x.Open
+	}
+	return nil
+}
+
+func (x *TicketSummary) GetAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.At
+	}
+	return nil
+}
+
+type DraftHelpPageRequest struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	TicketId string                 `protobuf:"bytes,1,opt,name=ticket_id,json=ticketId,proto3" json:"ticket_id,omitempty"`
+	// The answer, which has to be one of the staff's.
+	MessageId string `protobuf:"bytes,2,opt,name=message_id,json=messageId,proto3" json:"message_id,omitempty"`
+	// The language of the page: "en" or "de".
+	Language      string `protobuf:"bytes,3,opt,name=language,proto3" json:"language,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DraftHelpPageRequest) Reset() {
+	*x = DraftHelpPageRequest{}
+	mi := &file_innkeeper_ai_v1_desk_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DraftHelpPageRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DraftHelpPageRequest) ProtoMessage() {}
+
+func (x *DraftHelpPageRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_ai_v1_desk_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DraftHelpPageRequest.ProtoReflect.Descriptor instead.
+func (*DraftHelpPageRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_ai_v1_desk_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *DraftHelpPageRequest) GetTicketId() string {
+	if x != nil {
+		return x.TicketId
+	}
+	return ""
+}
+
+func (x *DraftHelpPageRequest) GetMessageId() string {
+	if x != nil {
+		return x.MessageId
+	}
+	return ""
+}
+
+func (x *DraftHelpPageRequest) GetLanguage() string {
+	if x != nil {
+		return x.Language
+	}
+	return ""
+}
+
+type DraftHelpPageResponse struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Title   string                 `protobuf:"bytes,1,opt,name=title,proto3" json:"title,omitempty"`
+	Subject v1.PageSubject         `protobuf:"varint,2,opt,name=subject,proto3,enum=innkeeper.answers.v1.PageSubject" json:"subject,omitempty"`
+	// With a little Markdown. What people are called stays hidden in it, as [person-1]: it does not
+	// belong on a page for everybody.
+	Text          string `protobuf:"bytes,3,opt,name=text,proto3" json:"text,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DraftHelpPageResponse) Reset() {
+	*x = DraftHelpPageResponse{}
+	mi := &file_innkeeper_ai_v1_desk_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DraftHelpPageResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DraftHelpPageResponse) ProtoMessage() {}
+
+func (x *DraftHelpPageResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_ai_v1_desk_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DraftHelpPageResponse.ProtoReflect.Descriptor instead.
+func (*DraftHelpPageResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_ai_v1_desk_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *DraftHelpPageResponse) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *DraftHelpPageResponse) GetSubject() v1.PageSubject {
+	if x != nil {
+		return x.Subject
+	}
+	return v1.PageSubject(0)
+}
+
+func (x *DraftHelpPageResponse) GetText() string {
+	if x != nil {
+		return x.Text
+	}
+	return ""
+}
+
 type ReadDeskAiRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -32,7 +407,7 @@ type ReadDeskAiRequest struct {
 
 func (x *ReadDeskAiRequest) Reset() {
 	*x = ReadDeskAiRequest{}
-	mi := &file_innkeeper_ai_v1_desk_proto_msgTypes[0]
+	mi := &file_innkeeper_ai_v1_desk_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -44,7 +419,7 @@ func (x *ReadDeskAiRequest) String() string {
 func (*ReadDeskAiRequest) ProtoMessage() {}
 
 func (x *ReadDeskAiRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_ai_v1_desk_proto_msgTypes[0]
+	mi := &file_innkeeper_ai_v1_desk_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -57,7 +432,7 @@ func (x *ReadDeskAiRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadDeskAiRequest.ProtoReflect.Descriptor instead.
 func (*ReadDeskAiRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_ai_v1_desk_proto_rawDescGZIP(), []int{0}
+	return file_innkeeper_ai_v1_desk_proto_rawDescGZIP(), []int{7}
 }
 
 type ReadDeskAiResponse struct {
@@ -72,7 +447,7 @@ type ReadDeskAiResponse struct {
 
 func (x *ReadDeskAiResponse) Reset() {
 	*x = ReadDeskAiResponse{}
-	mi := &file_innkeeper_ai_v1_desk_proto_msgTypes[1]
+	mi := &file_innkeeper_ai_v1_desk_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -84,7 +459,7 @@ func (x *ReadDeskAiResponse) String() string {
 func (*ReadDeskAiResponse) ProtoMessage() {}
 
 func (x *ReadDeskAiResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_ai_v1_desk_proto_msgTypes[1]
+	mi := &file_innkeeper_ai_v1_desk_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -97,7 +472,7 @@ func (x *ReadDeskAiResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadDeskAiResponse.ProtoReflect.Descriptor instead.
 func (*ReadDeskAiResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_ai_v1_desk_proto_rawDescGZIP(), []int{1}
+	return file_innkeeper_ai_v1_desk_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *ReadDeskAiResponse) GetOn() bool {
@@ -125,7 +500,7 @@ type DraftAnswerRequest struct {
 
 func (x *DraftAnswerRequest) Reset() {
 	*x = DraftAnswerRequest{}
-	mi := &file_innkeeper_ai_v1_desk_proto_msgTypes[2]
+	mi := &file_innkeeper_ai_v1_desk_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -137,7 +512,7 @@ func (x *DraftAnswerRequest) String() string {
 func (*DraftAnswerRequest) ProtoMessage() {}
 
 func (x *DraftAnswerRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_ai_v1_desk_proto_msgTypes[2]
+	mi := &file_innkeeper_ai_v1_desk_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -150,7 +525,7 @@ func (x *DraftAnswerRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DraftAnswerRequest.ProtoReflect.Descriptor instead.
 func (*DraftAnswerRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_ai_v1_desk_proto_rawDescGZIP(), []int{2}
+	return file_innkeeper_ai_v1_desk_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *DraftAnswerRequest) GetTicketId() string {
@@ -181,7 +556,7 @@ type DraftAnswerResponse struct {
 
 func (x *DraftAnswerResponse) Reset() {
 	*x = DraftAnswerResponse{}
-	mi := &file_innkeeper_ai_v1_desk_proto_msgTypes[3]
+	mi := &file_innkeeper_ai_v1_desk_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -193,7 +568,7 @@ func (x *DraftAnswerResponse) String() string {
 func (*DraftAnswerResponse) ProtoMessage() {}
 
 func (x *DraftAnswerResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_ai_v1_desk_proto_msgTypes[3]
+	mi := &file_innkeeper_ai_v1_desk_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -206,7 +581,7 @@ func (x *DraftAnswerResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DraftAnswerResponse.ProtoReflect.Descriptor instead.
 func (*DraftAnswerResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_ai_v1_desk_proto_rawDescGZIP(), []int{3}
+	return file_innkeeper_ai_v1_desk_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *DraftAnswerResponse) GetPart() isDraftAnswerResponse_Part {
@@ -280,7 +655,7 @@ type DraftedAnswer struct {
 
 func (x *DraftedAnswer) Reset() {
 	*x = DraftedAnswer{}
-	mi := &file_innkeeper_ai_v1_desk_proto_msgTypes[4]
+	mi := &file_innkeeper_ai_v1_desk_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -292,7 +667,7 @@ func (x *DraftedAnswer) String() string {
 func (*DraftedAnswer) ProtoMessage() {}
 
 func (x *DraftedAnswer) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_ai_v1_desk_proto_msgTypes[4]
+	mi := &file_innkeeper_ai_v1_desk_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -305,7 +680,7 @@ func (x *DraftedAnswer) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DraftedAnswer.ProtoReflect.Descriptor instead.
 func (*DraftedAnswer) Descriptor() ([]byte, []int) {
-	return file_innkeeper_ai_v1_desk_proto_rawDescGZIP(), []int{4}
+	return file_innkeeper_ai_v1_desk_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *DraftedAnswer) GetText() string {
@@ -333,7 +708,29 @@ var File_innkeeper_ai_v1_desk_proto protoreflect.FileDescriptor
 
 const file_innkeeper_ai_v1_desk_proto_rawDesc = "" +
 	"\n" +
-	"\x1ainnkeeper/ai/v1/desk.proto\x12\x0finnkeeper.ai.v1\x1a\x18innkeeper/ai/v1/ai.proto\x1a\"innkeeper/options/v1/options.proto\"\x13\n" +
+	"\x1ainnkeeper/ai/v1/desk.proto\x12\x0finnkeeper.ai.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x18innkeeper/ai/v1/ai.proto\x1a innkeeper/answers/v1/pages.proto\x1a\"innkeeper/options/v1/options.proto\"7\n" +
+	"\x18ReadTicketSummaryRequest\x12\x1b\n" +
+	"\tticket_id\x18\x01 \x01(\tR\bticketId\"U\n" +
+	"\x19ReadTicketSummaryResponse\x128\n" +
+	"\asummary\x18\x01 \x01(\v2\x1e.innkeeper.ai.v1.TicketSummaryR\asummary\"1\n" +
+	"\x12SumTicketUpRequest\x12\x1b\n" +
+	"\tticket_id\x18\x01 \x01(\tR\bticketId\"O\n" +
+	"\x13SumTicketUpResponse\x128\n" +
+	"\asummary\x18\x01 \x01(\v2\x1e.innkeeper.ai.v1.TicketSummaryR\asummary\"y\n" +
+	"\rTicketSummary\x12\x14\n" +
+	"\x05asked\x18\x01 \x01(\tR\x05asked\x12\x12\n" +
+	"\x04done\x18\x02 \x03(\tR\x04done\x12\x12\n" +
+	"\x04open\x18\x03 \x03(\tR\x04open\x12*\n" +
+	"\x02at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\x02at\"n\n" +
+	"\x14DraftHelpPageRequest\x12\x1b\n" +
+	"\tticket_id\x18\x01 \x01(\tR\bticketId\x12\x1d\n" +
+	"\n" +
+	"message_id\x18\x02 \x01(\tR\tmessageId\x12\x1a\n" +
+	"\blanguage\x18\x03 \x01(\tR\blanguage\"~\n" +
+	"\x15DraftHelpPageResponse\x12\x14\n" +
+	"\x05title\x18\x01 \x01(\tR\x05title\x12;\n" +
+	"\asubject\x18\x02 \x01(\x0e2!.innkeeper.answers.v1.PageSubjectR\asubject\x12\x12\n" +
+	"\x04text\x18\x03 \x01(\tR\x04text\"\x13\n" +
 	"\x11ReadDeskAiRequest\">\n" +
 	"\x12ReadDeskAiResponse\x12\x0e\n" +
 	"\x02on\x18\x01 \x01(\bR\x02on\x12\x18\n" +
@@ -349,11 +746,14 @@ const file_innkeeper_ai_v1_desk_proto_rawDesc = "" +
 	"\rDraftedAnswer\x12\x12\n" +
 	"\x04text\x18\x01 \x01(\tR\x04text\x12\x1b\n" +
 	"\tfor_staff\x18\x02 \x01(\tR\bforStaff\x12,\n" +
-	"\x12addresses_to_check\x18\x03 \x03(\tR\x10addressesToCheck2\xed\x01\n" +
+	"\x12addresses_to_check\x18\x03 \x03(\tR\x10addressesToCheck2\xd0\x04\n" +
 	"\rDeskAiService\x12l\n" +
 	"\n" +
 	"ReadDeskAi\x12\".innkeeper.ai.v1.ReadDeskAiRequest\x1a#.innkeeper.ai.v1.ReadDeskAiResponse\"\x15\xd2\xf3\x18\x0esupport.answer\x90\x02\x01\x12n\n" +
-	"\vDraftAnswer\x12#.innkeeper.ai.v1.DraftAnswerRequest\x1a$.innkeeper.ai.v1.DraftAnswerResponse\"\x12\xd2\xf3\x18\x0esupport.answer0\x01B\xbd\x01\n" +
+	"\vDraftAnswer\x12#.innkeeper.ai.v1.DraftAnswerRequest\x1a$.innkeeper.ai.v1.DraftAnswerResponse\"\x12\xd2\xf3\x18\x0esupport.answer0\x01\x12\x7f\n" +
+	"\x11ReadTicketSummary\x12).innkeeper.ai.v1.ReadTicketSummaryRequest\x1a*.innkeeper.ai.v1.ReadTicketSummaryResponse\"\x13\xd2\xf3\x18\fsupport.read\x90\x02\x01\x12l\n" +
+	"\vSumTicketUp\x12#.innkeeper.ai.v1.SumTicketUpRequest\x1a$.innkeeper.ai.v1.SumTicketUpResponse\"\x12\xd2\xf3\x18\x0esupport.answer\x12r\n" +
+	"\rDraftHelpPage\x12%.innkeeper.ai.v1.DraftHelpPageRequest\x1a&.innkeeper.ai.v1.DraftHelpPageResponse\"\x12\xd2\xf3\x18\x0eanswers.manageB\xbd\x01\n" +
 	"\x13com.innkeeper.ai.v1B\tDeskProtoP\x01Z=github.com/yacineoualid/innkeeper/gen/go/innkeeper/ai/v1;aiv1\xa2\x02\x03IAX\xaa\x02\x0fInnkeeper.Ai.V1\xca\x02\x0fInnkeeper\\Ai\\V1\xe2\x02\x1bInnkeeper\\Ai\\V1\\GPBMetadata\xea\x02\x11Innkeeper::Ai::V1b\x06proto3"
 
 var (
@@ -368,29 +768,48 @@ func file_innkeeper_ai_v1_desk_proto_rawDescGZIP() []byte {
 	return file_innkeeper_ai_v1_desk_proto_rawDescData
 }
 
-var file_innkeeper_ai_v1_desk_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
+var file_innkeeper_ai_v1_desk_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
 var file_innkeeper_ai_v1_desk_proto_goTypes = []any{
-	(*ReadDeskAiRequest)(nil),   // 0: innkeeper.ai.v1.ReadDeskAiRequest
-	(*ReadDeskAiResponse)(nil),  // 1: innkeeper.ai.v1.ReadDeskAiResponse
-	(*DraftAnswerRequest)(nil),  // 2: innkeeper.ai.v1.DraftAnswerRequest
-	(*DraftAnswerResponse)(nil), // 3: innkeeper.ai.v1.DraftAnswerResponse
-	(*DraftedAnswer)(nil),       // 4: innkeeper.ai.v1.DraftedAnswer
-	(*AskLooks)(nil),            // 5: innkeeper.ai.v1.AskLooks
-	(*AskSaw)(nil),              // 6: innkeeper.ai.v1.AskSaw
+	(*ReadTicketSummaryRequest)(nil),  // 0: innkeeper.ai.v1.ReadTicketSummaryRequest
+	(*ReadTicketSummaryResponse)(nil), // 1: innkeeper.ai.v1.ReadTicketSummaryResponse
+	(*SumTicketUpRequest)(nil),        // 2: innkeeper.ai.v1.SumTicketUpRequest
+	(*SumTicketUpResponse)(nil),       // 3: innkeeper.ai.v1.SumTicketUpResponse
+	(*TicketSummary)(nil),             // 4: innkeeper.ai.v1.TicketSummary
+	(*DraftHelpPageRequest)(nil),      // 5: innkeeper.ai.v1.DraftHelpPageRequest
+	(*DraftHelpPageResponse)(nil),     // 6: innkeeper.ai.v1.DraftHelpPageResponse
+	(*ReadDeskAiRequest)(nil),         // 7: innkeeper.ai.v1.ReadDeskAiRequest
+	(*ReadDeskAiResponse)(nil),        // 8: innkeeper.ai.v1.ReadDeskAiResponse
+	(*DraftAnswerRequest)(nil),        // 9: innkeeper.ai.v1.DraftAnswerRequest
+	(*DraftAnswerResponse)(nil),       // 10: innkeeper.ai.v1.DraftAnswerResponse
+	(*DraftedAnswer)(nil),             // 11: innkeeper.ai.v1.DraftedAnswer
+	(*timestamppb.Timestamp)(nil),     // 12: google.protobuf.Timestamp
+	(v1.PageSubject)(0),               // 13: innkeeper.answers.v1.PageSubject
+	(*AskLooks)(nil),                  // 14: innkeeper.ai.v1.AskLooks
+	(*AskSaw)(nil),                    // 15: innkeeper.ai.v1.AskSaw
 }
 var file_innkeeper_ai_v1_desk_proto_depIdxs = []int32{
-	5, // 0: innkeeper.ai.v1.DraftAnswerResponse.looks:type_name -> innkeeper.ai.v1.AskLooks
-	6, // 1: innkeeper.ai.v1.DraftAnswerResponse.saw:type_name -> innkeeper.ai.v1.AskSaw
-	4, // 2: innkeeper.ai.v1.DraftAnswerResponse.draft:type_name -> innkeeper.ai.v1.DraftedAnswer
-	0, // 3: innkeeper.ai.v1.DeskAiService.ReadDeskAi:input_type -> innkeeper.ai.v1.ReadDeskAiRequest
-	2, // 4: innkeeper.ai.v1.DeskAiService.DraftAnswer:input_type -> innkeeper.ai.v1.DraftAnswerRequest
-	1, // 5: innkeeper.ai.v1.DeskAiService.ReadDeskAi:output_type -> innkeeper.ai.v1.ReadDeskAiResponse
-	3, // 6: innkeeper.ai.v1.DeskAiService.DraftAnswer:output_type -> innkeeper.ai.v1.DraftAnswerResponse
-	5, // [5:7] is the sub-list for method output_type
-	3, // [3:5] is the sub-list for method input_type
-	3, // [3:3] is the sub-list for extension type_name
-	3, // [3:3] is the sub-list for extension extendee
-	0, // [0:3] is the sub-list for field type_name
+	4,  // 0: innkeeper.ai.v1.ReadTicketSummaryResponse.summary:type_name -> innkeeper.ai.v1.TicketSummary
+	4,  // 1: innkeeper.ai.v1.SumTicketUpResponse.summary:type_name -> innkeeper.ai.v1.TicketSummary
+	12, // 2: innkeeper.ai.v1.TicketSummary.at:type_name -> google.protobuf.Timestamp
+	13, // 3: innkeeper.ai.v1.DraftHelpPageResponse.subject:type_name -> innkeeper.answers.v1.PageSubject
+	14, // 4: innkeeper.ai.v1.DraftAnswerResponse.looks:type_name -> innkeeper.ai.v1.AskLooks
+	15, // 5: innkeeper.ai.v1.DraftAnswerResponse.saw:type_name -> innkeeper.ai.v1.AskSaw
+	11, // 6: innkeeper.ai.v1.DraftAnswerResponse.draft:type_name -> innkeeper.ai.v1.DraftedAnswer
+	7,  // 7: innkeeper.ai.v1.DeskAiService.ReadDeskAi:input_type -> innkeeper.ai.v1.ReadDeskAiRequest
+	9,  // 8: innkeeper.ai.v1.DeskAiService.DraftAnswer:input_type -> innkeeper.ai.v1.DraftAnswerRequest
+	0,  // 9: innkeeper.ai.v1.DeskAiService.ReadTicketSummary:input_type -> innkeeper.ai.v1.ReadTicketSummaryRequest
+	2,  // 10: innkeeper.ai.v1.DeskAiService.SumTicketUp:input_type -> innkeeper.ai.v1.SumTicketUpRequest
+	5,  // 11: innkeeper.ai.v1.DeskAiService.DraftHelpPage:input_type -> innkeeper.ai.v1.DraftHelpPageRequest
+	8,  // 12: innkeeper.ai.v1.DeskAiService.ReadDeskAi:output_type -> innkeeper.ai.v1.ReadDeskAiResponse
+	10, // 13: innkeeper.ai.v1.DeskAiService.DraftAnswer:output_type -> innkeeper.ai.v1.DraftAnswerResponse
+	1,  // 14: innkeeper.ai.v1.DeskAiService.ReadTicketSummary:output_type -> innkeeper.ai.v1.ReadTicketSummaryResponse
+	3,  // 15: innkeeper.ai.v1.DeskAiService.SumTicketUp:output_type -> innkeeper.ai.v1.SumTicketUpResponse
+	6,  // 16: innkeeper.ai.v1.DeskAiService.DraftHelpPage:output_type -> innkeeper.ai.v1.DraftHelpPageResponse
+	12, // [12:17] is the sub-list for method output_type
+	7,  // [7:12] is the sub-list for method input_type
+	7,  // [7:7] is the sub-list for extension type_name
+	7,  // [7:7] is the sub-list for extension extendee
+	0,  // [0:7] is the sub-list for field type_name
 }
 
 func init() { file_innkeeper_ai_v1_desk_proto_init() }
@@ -399,7 +818,7 @@ func file_innkeeper_ai_v1_desk_proto_init() {
 		return
 	}
 	file_innkeeper_ai_v1_ai_proto_init()
-	file_innkeeper_ai_v1_desk_proto_msgTypes[3].OneofWrappers = []any{
+	file_innkeeper_ai_v1_desk_proto_msgTypes[10].OneofWrappers = []any{
 		(*DraftAnswerResponse_Looks)(nil),
 		(*DraftAnswerResponse_Saw)(nil),
 		(*DraftAnswerResponse_Draft)(nil),
@@ -410,7 +829,7 @@ func file_innkeeper_ai_v1_desk_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_innkeeper_ai_v1_desk_proto_rawDesc), len(file_innkeeper_ai_v1_desk_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   5,
+			NumMessages:   12,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

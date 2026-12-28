@@ -208,6 +208,26 @@ describe("AiUsesCard", () => {
     expect(await screen.findByText(/It drafts answers to tickets/)).toBeInTheDocument();
   });
 
+  it("reads new tickets with a share of the budget, once both sentences are confirmed", async () => {
+    const { sent } = renderUses(ai);
+    fireEvent.click(await screen.findByRole("button", { name: "Change what the AI may do" }));
+    expect(screen.queryByLabelText(/spend by itself/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("switch", { name: "Read each new ticket" }));
+    for (const box of screen.getAllByRole("checkbox")) fireEvent.click(box);
+    const share = screen.getByLabelText(/spend by itself/);
+    expect(share).toHaveValue("3");
+    fireEvent.change(share, { target: { value: "much" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText(/Enter an amount in dollars/)).toBeInTheDocument();
+    fireEvent.change(share, { target: { value: "1.50" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]).toMatchObject({
+      contract: true,
+      uses: { atDesk: false, firstLook: true, ownShare: 1_500_000n },
+    });
+  });
+
   it("does not ask again, and says how good the drafts are", async () => {
     const { sent } = renderUses({
       ...ai,

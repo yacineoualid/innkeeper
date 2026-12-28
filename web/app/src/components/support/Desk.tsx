@@ -29,6 +29,7 @@ import { type FormEvent, useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatTime } from "../../lib/format.ts";
 import { deskStates, topicLabels, topics } from "../../lib/support.ts";
+import { FirstLookLine } from "../ai/FirstLook.tsx";
 import { SetAside } from "./SetAside.tsx";
 import { Together } from "./Together.tsx";
 
@@ -229,6 +230,7 @@ function Item({
         {t.unsure && <Badge tone="warning">Not sure who wrote</Badge>}
         <Badge tone={state.tone}>{state.label}</Badge>
       </div>
+      <FirstLookLine ticket={t} />
       <p className="break-words text-fg-muted">
         {[
           whoOf(t),

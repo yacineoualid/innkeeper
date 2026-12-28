@@ -4,6 +4,7 @@ import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromMs } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError, createRouterTransport } from "@connectrpc/connect";
 import {
+  DeskAiService,
   DeskService,
   HelpEditorService,
   PageSubject,
@@ -27,10 +28,12 @@ function server({
   empty = false,
   pageId,
   from,
+  ai = false,
 }: {
   empty?: boolean;
   pageId?: string;
   from?: TicketAnswer;
+  ai?: boolean;
 } = {}) {
   const inList = { slug: "slow", subject: PageSubject.SITES, begins: "" };
   let pages: Page[] = empty
@@ -66,6 +69,7 @@ function server({
     deleted: [] as string[],
     took: [] as string[][],
     pictures: [] as number[],
+    asked: [] as string[],
     lists: 0,
   };
   const now = { refuse: undefined as ConnectError | undefined };
@@ -80,6 +84,14 @@ function server({
             { id: "m2", kind: TicketMessageKind.STAFF, text: "Hello Anna, do this." },
           ],
         }),
+    });
+    service(DeskAiService, {
+      readDeskAi: () => ({ on: ai }),
+      draftHelpPage: (r) => {
+        calls.asked.push(`${r.ticketId} ${r.messageId} ${r.language}`);
+        if (calls.asked.length === 1) throw new ConnectError("no money", Code.ResourceExhausted);
+        return { title: "Doing this", subject: PageSubject.EMAIL, text: "Ask [person-1]." };
+      },
     });
     service(HelpEditorService, {
       listWrittenPages: () => ({ pages }),
@@ -266,6 +278,22 @@ describe("the staff's help pages", () => {
     expect(calls.saved[0]).toMatchObject({ slug: "", title: "Doing this", text: "Do this." });
     fireEvent.click(screen.getByRole("link", { name: "T-7" }));
     await waitFor(() => expect(screen.queryByText("Leave without saving?")).toBeNull());
+  });
+
+  it("begin with what a language model made of an answer", async () => {
+    const { calls, container } = server({ from: { ticket: "7", message: "m2" }, ai: true });
+    fireEvent.click(await screen.findByRole("button", { name: "In German" }));
+    expect(await screen.findByText("No money.")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "In German" }));
+    await waitFor(() => expect(screen.getByLabelText("Title")).toHaveValue("Doing this"));
+    expect(calls.asked).toEqual(["7 m2 de", "7 m2 de"]);
+    expect(screen.getByLabelText("Text")).toHaveValue("Ask [person-1].");
+    expect(screen.getByLabelText("Language")).toHaveValue("de");
+    expect(screen.getByLabelText("About")).toHaveValue(String(PageSubject.EMAIL));
+    expect(screen.getByText(/A language model wrote what is here now/)).toBeVisible();
+    // It is a draft, and nothing was saved.
+    expect(calls.saved).toEqual([]);
+    await expectAccessible(container);
   });
 
   it.each(["m1", "none"])("do not begin with %s", async (message) => {

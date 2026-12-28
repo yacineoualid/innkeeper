@@ -37,6 +37,9 @@ func ticketMessage(r db.ListTicketsRow) *supportv1.Ticket {
 	if out.AskedBy == "" {
 		out.AskedBy, out.Sender = r.WriterName, r.Writer
 	}
+	if r.LookLine != "" {
+		out.FirstLook = &supportv1.FirstLook{Line: r.LookLine, Language: r.LookLanguage, Topic: keyOf(topics, r.LookTopic), Urgent: r.LookUrgent}
+	}
 	for to, id := range map[*string]*uuid.UUID{&out.CustomerId: t.CustomerID, &out.ProjectId: t.ProjectID, &out.TakenById: t.TakenBy} {
 		if id != nil {
 			*to = id.String()

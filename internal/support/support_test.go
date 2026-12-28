@@ -571,6 +571,28 @@ func TestClosesAndGoesOn(t *testing.T) {
 }
 
 // TestDesk: what comes first, who looks after what, and what somebody finds.
+// TestFirstLook: what a language model says of a ticket is there for the staff, and moves nothing in the list.
+func TestFirstLook(t *testing.T) {
+	h := newHarness(t)
+	anna, ben := h.person("Anna", ""), h.person("Ben", auth.RoleSupport)
+	tulips := h.customer("Tulips")
+	h.joins(anna, tulips, auth.CustomerOwner)
+	first := h.asks(anna, &supportv1.AskForHelpRequest{CustomerId: tulips.String(), Topic: supportv1.TicketTopic_TICKET_TOPIC_OTHER, Subject: "First", Text: "x"})
+	h.now = h.now.Add(time.Minute)
+	second := h.asks(anna, &supportv1.AskForHelpRequest{CustomerId: tulips.String(), Topic: supportv1.TicketTopic_TICKET_TOPIC_OTHER, Subject: "Second", Text: "x"})
+	h.exec(`INSERT INTO ai_first_looks (ticket_id, at, line, language, topic, urgent) VALUES ($1, now(), 'A second one.', 'de', 'billing', 'at once'), ($2, now(), '', '', '', '')`, second, first)
+	if got := h.list(ben, &supportv1.ListTicketsRequest{}); got != "First, Second" {
+		t.Errorf("the order is %s", got)
+	}
+	l := h.reads(ben, second).GetTicket().GetFirstLook()
+	if l.GetLine() != "A second one." || l.GetLanguage() != "de" || l.GetTopic() != supportv1.TicketTopic_TICKET_TOPIC_BILLING || l.GetUrgent() != "at once" {
+		t.Errorf("the look: %v", l)
+	}
+	if l := h.reads(ben, first).GetTicket().GetFirstLook(); l != nil {
+		t.Errorf("one that failed: %v", l)
+	}
+}
+
 func TestDesk(t *testing.T) {
 	h := newHarness(t)
 	olga, eve, ben, mia := h.person("Olga", ""), h.person("Eve", ""), h.person("Ben", auth.RoleSupport), h.person("Mia", auth.RoleBilling)

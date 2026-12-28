@@ -98,8 +98,9 @@ DELETE FROM tickets WHERE id = @id RETURNING *;
 -- Those that wait for the host: first what somebody has put on top and whose site is down now, then
 -- whoever waits longest. All others by their last change.
 SELECT sqlc.embed(t), COALESCE(o.name, '')::text AS customer_name, COALESCE(u.name, '')::text AS asked_by_name, COALESCE(k.name, '')::text AS taken_by_name, d.down, COALESCE(w.name, '')::text AS writer_name, COALESCE(w.email, '')::text AS writer, EXISTS (SELECT 1 FROM ticket_messages m WHERE m.ticket_id = t.id AND m.hidden)::boolean AS unsure,
-    COALESCE((SELECT m.id FROM ticket_messages m WHERE m.ticket_id = t.id ORDER BY m.position DESC LIMIT 1), t.id)::uuid AS last_message
-FROM tickets t LEFT JOIN organizations o ON o.id = t.customer_id LEFT JOIN users u ON u.id = t.asked_by LEFT JOIN users k ON k.id = t.taken_by
+    COALESCE((SELECT m.id FROM ticket_messages m WHERE m.ticket_id = t.id ORDER BY m.position DESC LIMIT 1), t.id)::uuid AS last_message,
+    COALESCE(l.line, '')::text AS look_line, COALESCE(l.language, '')::text AS look_language, COALESCE(l.topic, '')::text AS look_topic, COALESCE(l.urgent, '')::text AS look_urgent
+FROM tickets t LEFT JOIN organizations o ON o.id = t.customer_id LEFT JOIN users u ON u.id = t.asked_by LEFT JOIN users k ON k.id = t.taken_by LEFT JOIN ai_first_looks l ON l.ticket_id = t.id
 CROSS JOIN LATERAL (SELECT (t.state <> 'closed' AND EXISTS (
     SELECT 1 FROM alerts a JOIN sites s ON s.id = a.site_id JOIN hosting_accounts h ON h.id = s.account_id
     WHERE a.kind = 'site' AND a.ended_at IS NULL AND (h.id = t.project_id OR t.project_id IS NULL AND h.customer_id = t.customer_id)))::boolean AS down) d

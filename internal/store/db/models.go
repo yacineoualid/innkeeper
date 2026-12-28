@@ -71,6 +71,16 @@ type AiDraftOutcome struct {
 	Drafts  int32
 }
 
+type AiFirstLook struct {
+	TicketID uuid.UUID
+	At       time.Time
+	Tries    int32
+	Line     string
+	Language string
+	Topic    string
+	Urgent   string
+}
+
 type AiQuestion struct {
 	ID             uuid.UUID
 	ConversationID uuid.UUID
@@ -110,6 +120,14 @@ type AiSetting struct {
 	AllowedAt       *time.Time
 	AllowedBy       string
 	Writing         string
+	FirstLookSince  *time.Time
+}
+
+type AiSummary struct {
+	TicketID  uuid.UUID
+	MessageID uuid.UUID
+	At        time.Time
+	Summary   []byte
 }
 
 type Alert struct {
