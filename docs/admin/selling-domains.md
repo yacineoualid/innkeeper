@@ -115,6 +115,29 @@ The customer sees each step on the page of their order, and gets an email at the
 
 **If somebody had entered the name here before**, without having it, their entry goes once the domain is registered, and they get an email. If they have mail for it here, or if it is in a project of your own, it cannot be ordered: look at it first.
 
+### Moving a domain here
+
+Customers who have a domain with another provider can have it move to you. In their panel, they look for its name, and **Move it here** stands next to it. It costs what a year costs. Strangers order hosting first, for the domain that they have, and move it later.
+
+They get a **code** from the present provider, and have the domain unlocked there. Then they say where it is to lead:
+
+- **To a project here.** Innkeeper reads the records that the domain has, shows them, and makes its DNS with them before it moves. It looks at the names that most domains have. Whoever has others adds them to the project right after the order. Until the domain is here, visitors get to where the site was, and mail goes where it went. If they choose a site here, it takes over once the domain has arrived.
+- **Where it leads now.** Its site and its mail go on as they are, and only you look after the domain from now on. It has to be so if its DNS is signed by its present provider (DNSSEC). To have it lead here, they have that turned off there, wait a day, and order then.
+
+**It takes minutes or days**, as its registry has it. The page of the order says so, and the customer gets an email once the domain is here. With endings of three letters and more, such as `.com`, a year is added to what is left. With endings of countries, the registry decides. Innkeeper asks the registrar until when the domain is registered, and sends no bill for the time before that.
+
+**If it does not go on**, that is mostly the customer's to mend, so they get the email, and not you:
+
+| What it says | What they do |
+|---|---|
+| The code is not right | Get a new one, and enter it on the page of the domain. Some codes hold for some days only |
+| It is locked, or too young to move | Have the lock taken off. With many endings, 60 days have to pass after a domain was registered, was moved, or got another holder |
+| Its present provider did not let it go | Ask there, and try again |
+
+They can try for 30 days, or leave the domain where it is. Then the order ends, and the money goes back. In your list, such a domain **waits for the customer**, with the reason. Too little money in your account at the registrar is yours to mend, as always.
+
+**If a consumer withdraws**, the domain does not go back to its registry, as it was theirs before. It stays registered to its end, is not renewed, and they can move it on. What you paid your registrar for the year is lost. Ask a lawyer whether that has to be so.
+
 ### Domains that wait for you
 
 **Sales → Domains** lists the domains of your customers. Those on their way come first. **Needs you** stands next to one that does not go on without you, and the line below says why. Those who do the billing get an email, too. The usual reasons:
@@ -214,6 +237,7 @@ A domain is a contract of its own, also if it was ordered with hosting. Each goe
 - **A day later, the domain goes back to its registry.** Until then, they can get the code on its page and take it along. Whoever has the code keeps the domain registered until it has moved.
 - **If the registry does not take it back**, it stays registered to its day, and nobody renews it. They get an email that says so. Some take domains back in the first days only.
 - **If it is not registered yet**, nobody registers it any more, and all of the money goes back.
+- **If they had [moved it here](#moving-a-domain-here)**, it was theirs before, and stays registered to its end.
 - **If they had it back** after it ran out, your price for that stays with you, once it is done. The order page has them agree to that.
 
 **On the page without a sign-in**, whoever enters the number of an order withdraws from all of it, the hosting and the domain. A name such as *tulips.com* can be both the domain and a site in the hosting. If it is not clear which one somebody means, Innkeeper ends neither, and [asks you](shop.md#withdrawing). That holds for [cancelling](renewals.md) there, too.

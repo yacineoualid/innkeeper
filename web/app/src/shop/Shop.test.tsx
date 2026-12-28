@@ -767,6 +767,52 @@ describe("after an order", () => {
     expect(screen.queryByText(/^WordPress moves there by itself/)).toBeNull();
   });
 
+  it("says how a domain moves here, and what it needs", async () => {
+    const at = (step: DomainStep, more: object = {}) => ({
+      state: OrderState.ACCEPTED,
+      again: true,
+      registers: {
+        name: "tulips.de",
+        step,
+        moves: true,
+        customerId: "c1",
+        domainId: "d1",
+        ...more,
+      },
+    });
+    const first = done(
+      server(undefined, [at(DomainStep.REGISTRY, { waitsForHolder: true })]),
+      false,
+    );
+    const part = within(await screen.findByRole("region", { name: "Your domain moves to us" }));
+    expect(part.getAllByRole("listitem")[1]).toHaveTextContent(
+      "Its registry and its present provider let it go(being done now)",
+    );
+    expect(part.getByText(/^Some registries take minutes for this/)).toBeVisible();
+    expect(part.getByText(/^The registrar has written to the holder/)).toBeVisible();
+    expect(part.queryByRole("link")).toBeNull();
+    first.unmount();
+    const second = done(server(undefined, [at(DomainStep.REGISTRY, { needsThem: true })]), false);
+    expect(
+      await screen.findByText("It cannot move yet, and needs something from you."),
+    ).toBeVisible();
+    expect(screen.getByRole("link", { name: "Go to the domain" })).toHaveAttribute(
+      "href",
+      "/panel/domains/c1/d1",
+    );
+    expect(screen.queryByText(/^Some registries take minutes/)).toBeNull();
+    await expectAccessible(second.container);
+    second.unmount();
+    const third = done(server(undefined, [at(DomainStep.READY)]), false);
+    expect(await screen.findByRole("heading", { name: "tulips.de is here" })).toBeVisible();
+    third.unmount();
+    done(server(undefined, [at(DomainStep.LOST)]), false);
+    expect(
+      await screen.findByRole("heading", { name: "tulips.de did not move to us" }),
+    ).toBeVisible();
+    expect(screen.getByText(/^It is with its present provider as before/)).toBeVisible();
+  });
+
   it("says how a domain comes back that ran out, and that it did not", async () => {
     const at = (step: DomainStep, more: object = {}) => ({
       state: OrderState.ACCEPTED,

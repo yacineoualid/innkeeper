@@ -5,6 +5,7 @@ import {
   AgainService,
   DomainRenewal,
   HolderProof,
+  MoveNeeds,
   type OwnDomain,
   OwnDomainService,
   OwnDomainState,
@@ -59,7 +60,7 @@ export function OwnDomains({
               search={{ customer: customerId, what: "domain" }}
               className={buttonClasses({ variant: "secondary" })}
             >
-              Order a domain…
+              Order a domain, or move one here…
             </Link>
           </p>
         )}
@@ -83,8 +84,12 @@ export function badgeOf(d: OwnDomain): { text: string; tone: Tone } {
       return { text: "Comes back", tone: "info" };
     case d.state === OwnDomainState.OUT:
       return { text: "Ran out", tone: "danger" };
+    case !!d.move && d.move.needs !== MoveNeeds.UNSPECIFIED:
+      return { text: "Needs you", tone: "warning" };
+    case d.move?.waitsForHolder:
+      return { text: "Holder has to agree", tone: "warning" };
     case d.state === OwnDomainState.COMING:
-      return { text: "On its way", tone: "info" };
+      return { text: d.move ? "Moves here" : "On its way", tone: "info" };
     case d.proof === HolderProof.LATE:
       return { text: "Does not work", tone: "danger" };
     case d.proof === HolderProof.OPEN:

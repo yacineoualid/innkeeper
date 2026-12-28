@@ -62,6 +62,16 @@ describe("a domain whose contract ends", () => {
     expect(taken.text).not.toContain("a day later");
   });
 
+  it("stays theirs if they had it before", async () => {
+    const mine = await withdraws({ domainName: "tulips.de", domainStays: true });
+    expect(mine.text).toContain("The domain tulips.de stays yours: you had it before.");
+    expect(mine.text).not.toContain("goes back to its registry");
+    expect(mine.link).toHaveAttribute("href", "/panel/domains");
+    const theirs = await withdraws({ domainName: "tulips.de", domainStays: true }, "theirs");
+    expect(theirs.text).toContain("stays theirs: they had it before.");
+    expect(theirs.text).toContain("The code for that is under Domains in their panel.");
+  });
+
   it("stays if only the hosting is withdrawn from, and had a price for coming back", async () => {
     const hosting = await withdraws({ keepsDomain: "tulips.de" });
     expect(hosting.text).toContain("The domain tulips.de goes on: it is a contract of its own");

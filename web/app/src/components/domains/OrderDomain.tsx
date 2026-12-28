@@ -21,12 +21,15 @@ import { asked, holderDraft, holderOf, missingInHolder } from "../../shop/holder
 import { Part, Sum } from "../../shop/parts.tsx";
 import { type Language, shopWords } from "../../shop/words.ts";
 import { OrderIt, PAUSE, Placed, useOrdering } from "../sales/ordering.tsx";
+import { MoveDomain } from "./MoveDomain.tsx";
+import { serversOf } from "./target.ts";
 
 /** Has a customer find a domain, and order it (ADR-0053, decisions 10 to 19). */
 export function OrderDomain({ customerId, pause = PAUSE }: { customerId: string; pause?: number }) {
   const client = createClient(AgainService, useTransport());
   const { data, error } = useQuery(AgainService.method.listGoods, { customerId });
   const [chosen, setChosen] = useState<FoundDomain>();
+  const [moves, setMoves] = useState<string>();
   const [placed, setPlaced] = useState<OrderAgainResponse>();
   if (error) return <Notice tone="danger">{errorMessage(error)}</Notice>;
   if (!data?.shop) return <p className="text-fg-muted">Loading…</p>;
@@ -43,6 +46,7 @@ export function OrderDomain({ customerId, pause = PAUSE }: { customerId: string;
         onAnother={() => {
           setPlaced(undefined);
           setChosen(undefined);
+          setMoves(undefined);
         }}
       />
     );
@@ -50,6 +54,19 @@ export function OrderDomain({ customerId, pause = PAUSE }: { customerId: string;
     page = <Notice tone="warning">{sentence(data.problem)}</Notice>;
   } else if (!data.shop.open || !data.domains) {
     page = <p>{shopWords[language].nothing}</p>;
+  } else if (moves) {
+    page = (
+      <MoveDomain
+        key={moves}
+        customerId={customerId}
+        goods={data}
+        name={moves}
+        language={language}
+        pause={pause}
+        onOther={() => setMoves(undefined)}
+        onPlaced={setPlaced}
+      />
+    );
   } else if (chosen) {
     page = (
       <Order
@@ -69,6 +86,7 @@ export function OrderDomain({ customerId, pause = PAUSE }: { customerId: string;
         <Finder
           find={async (text, page) => (await client.findDomains({ customerId, text, page })).found}
           onChoose={setChosen}
+          onMove={(d) => setMoves(d.name)}
           language={language}
         />
       </div>
@@ -77,19 +95,13 @@ export function OrderDomain({ customerId, pause = PAUSE }: { customerId: string;
   return (
     <div lang={language} className="flex flex-col gap-6">
       <div className="flex flex-col gap-1">
-        <h1 className="text-2xl font-semibold">{w.title}</h1>
-        {!placed && !chosen && data.domains && <p className="text-fg-muted">{w.intro}</p>}
+        <h1 className="text-2xl font-semibold">{moves ? w.move.title : w.title}</h1>
+        {!placed && !chosen && !moves && data.domains && <p className="text-fg-muted">{w.intro}</p>}
       </div>
       {page}
     </div>
   );
 }
-
-const lines = (text: string) =>
-  text
-    .split(/[\s,;]+/)
-    .map((line) => line.trim())
-    .filter(Boolean);
 
 function Order({
   customerId,
@@ -136,7 +148,7 @@ function Order({
   );
   const missing = missingInHolder(holder, w, shopWords[language].required);
   const unanswered = asked(holder, domain.asks).some((q) => !holder.answers[q]);
-  const fewServers = !project && lines(servers).length < 2;
+  const fewServers = !project && serversOf(servers).length < 2;
   const ordering = useOrdering({
     customerId,
     what: domain.priceId,
@@ -147,7 +159,7 @@ function Order({
         holder: holderOf(holder, domain.asks),
         projectId: project?.id ?? "",
         siteId: project ? siteId : "",
-        nameServers: project ? [] : lines(servers),
+        nameServers: project ? [] : serversOf(servers),
       },
     }),
     isBad: Object.keys(missing).length > 0 || unanswered || fewServers,

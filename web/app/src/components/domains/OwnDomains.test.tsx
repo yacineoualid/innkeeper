@@ -200,17 +200,16 @@ describe("the list of domains", () => {
       "href",
       "/panel/domains/c1/d1",
     );
-    expect(await screen.findByRole("link", { name: "Order a domain…" })).toHaveAttribute(
-      "href",
-      "/panel/order?customer=c1&what=domain",
-    );
+    expect(
+      await screen.findByRole("link", { name: "Order a domain, or move one here…" }),
+    ).toHaveAttribute("href", "/panel/order?customer=c1&what=domain");
     await expectAccessible(container);
   });
 
   it("says that there are none, and offers none where none are sold", async () => {
     list([], false);
     expect(await screen.findByText(/^None yet/)).toBeVisible();
-    expect(screen.queryByRole("link", { name: "Order a domain…" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Order a domain, or move one here…" })).toBeNull();
   });
 
   it("looks again only for what takes minutes", () => {
