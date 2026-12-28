@@ -59,6 +59,7 @@ Each significant technical choice is recorded here as a short ADR, so the reason
 | [0053](0053-domains.md) | Domains | Proposed (accepted with its merge) |
 | [0054](0054-the-support-desk.md) | The support desk | Proposed (accepted with its merge) |
 | [0055](0055-answers-before-the-question.md) | Answers before the question | Proposed (accepted with its merge) |
+| [0056](0056-ai-for-the-support.md) | AI for the support | Proposed (accepted with its merge) |
 
 ## Process
 
