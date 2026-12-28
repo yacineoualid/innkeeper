@@ -88,7 +88,10 @@ programs-listen)
 	ip -n "$network" addr add 10.88.7.2/30 dev world
 	ip -n "$network" link set world up
 	ip -n "$network" link set lo up
-	grep -q ' program.iktest$' /etc/hosts || echo "10.88.7.2 program.iktest" >>/etc/hosts
+	if ! grep -q ' program.iktest$' /etc/hosts; then
+		echo "10.88.7.2 program.iktest" >>/etc/hosts
+		sleep 6 # a Go program looks every five seconds whether that file changed
+	fi
 	openssl req -new -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -subj /CN=program.iktest -keyout "$state/key.pem" -out "$state/request.pem" 2>/dev/null
 	openssl x509 -req -in "$state/request.pem" -CA "$authority/ca.pem" -CAkey "$authority/ca.key" -CAcreateserial -days 30 \
 		-extfile <(printf 'subjectAltName=DNS:program.iktest\n') -out "$state/cert.pem" 2>/dev/null
