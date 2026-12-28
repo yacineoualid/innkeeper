@@ -91,6 +91,8 @@ var (
 	notTaken   = problem{connect.CodeFailedPrecondition, "we cannot take an order from you here. If you think that this is a mistake, write to %s", "wir können hier keine Bestellung von Ihnen annehmen. Falls das ein Irrtum ist, schreiben Sie an %s"}
 	noCancel   = problem{connect.CodeFailedPrecondition, "this order is not waiting any more, so it cannot be cancelled here", "diese Bestellung wartet nicht mehr und kann hier nicht mehr storniert werden"}
 	manyNames  = problem{connect.CodeResourceExhausted, "you looked for many names in a short time. Try again in a minute", "Sie haben in kurzer Zeit nach vielen Namen gesucht. Versuchen Sie es in einer Minute noch einmal"}
+	noIdeas    = problem{connect.CodeUnavailable, "we have no ideas right now. Think of a name yourself, and look whether it is free", "uns fällt gerade nichts ein. Denken Sie sich selbst einen Namen aus, und sehen Sie nach, ob er frei ist"}
+	longAbout  = problem{connect.CodeInvalidArgument, "say in a few words what your site is about: at most 100 characters", "sagen Sie in ein paar Worten, worum es auf Ihrer Website geht: höchstens 100 Zeichen"}
 	noneWith   = problem{connect.CodeFailedPrecondition, "no domain can be ordered with this", "dazu kann keine Domain bestellt werden"}
 	manyPrices = problem{connect.CodeResourceExhausted, "too many prices were asked for. Try again in some minutes", "es wurden zu viele Preise abgefragt. Versuchen Sie es in ein paar Minuten noch einmal"}
 

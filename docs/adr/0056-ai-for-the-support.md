@@ -65,7 +65,7 @@ A ticket is written by a stranger, and a model does what texts tell it. In 2025,
 
 ### What is kept
 
-23. **What was sent about a ticket goes with the ticket.** The record is kept for 90 days, or until the ticket or the customer is deleted. What it cost stays, without a word of it.
+23. **What was sent about a ticket goes with the ticket.** The record is kept for 90 days, or until the ticket or the customer is deleted. What it cost stays, without a word of it. **What visitors of the shop say about their site is written down nowhere**, as what they [look for there](0053-domains.md) is not either.
 
 ## Questions for the owner (decided as recommended, 2026-12-28)
 

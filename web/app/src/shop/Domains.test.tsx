@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
-import { createClient, createRouterTransport } from "@connectrpc/connect";
+import { Code, ConnectError, createClient, createRouterTransport } from "@connectrpc/connect";
 import {
   ConsentKind,
   DomainFree,
@@ -67,6 +67,7 @@ function server(front: ReadShopfrontResponse = shop(), asks: DomainQuestion[] = 
     found: [] as FindNamesRequest[],
     quotes: [] as QuoteRequest[],
     placed: [] as PlaceOrderRequest[],
+    about: [] as string[],
   };
   const client = createClient(
     ShopService,
@@ -83,6 +84,15 @@ function server(front: ReadShopfrontResponse = shop(), asks: DomainQuestion[] = 
                 { name: "tulips.de", free: DomainFree.YES, each: euros(890) },
               ],
             }),
+          };
+        },
+        suggestNames: (r) => {
+          calls.about.push(`${r.about} (${r.language})`);
+          if (calls.about.length === 1)
+            throw new ConnectError("we have no ideas right now", Code.Unavailable);
+          if (calls.about.length === 2) return {};
+          return {
+            domains: [{ name: "tulipworld.de", free: DomainFree.YES, each: euros(890) }],
           };
         },
         listDomainPrices: () => ({
@@ -203,6 +213,32 @@ describe("the page about domains", () => {
     // ICANN wants to have on this page how somebody is warned (ADR-0053).
     expect(screen.getByText(/^We write to you by email: about a month before/)).toBeVisible();
     await expectAccessible(container);
+  });
+
+  it("has a language model think of names, for whoever has none", async () => {
+    const s = server(shop({ nameIdeas: true }));
+    const { container } = app(s, "/store/domains");
+    fireEvent.click(await screen.findByRole("button", { name: "No name yet?" }));
+    type("What your site is about", " a bakery ");
+    const think = () => fireEvent.click(screen.getByRole("button", { name: "Think of names" }));
+    think();
+    expect(await screen.findByText("We have no ideas right now.")).toBeVisible();
+    think();
+    expect(await screen.findByText(/^Nothing that came to mind is free/)).toBeVisible();
+    fireEvent.keyDown(screen.getByLabelText("What your site is about"), { key: "Enter" });
+    const names = within(await screen.findByRole("list", { name: "Names that are free" }));
+    expect(s.calls.about).toEqual(["a bakery (en)", "a bakery (en)", "a bakery (en)"]);
+    expect(names.getByText("€8.90 a year")).toBeVisible();
+    expect(screen.getByText(/^A language model has thought of these/)).toBeVisible();
+    await expectAccessible(container);
+    fireEvent.click(names.getByRole("button", { name: "Choose: tulipworld.de" }));
+    expect(await screen.findByRole("heading", { name: /^tulipworld.de is free/ })).toHaveFocus();
+  });
+
+  it("offers no names where the host has not turned that on", async () => {
+    app(server(), "/store/domains");
+    await screen.findByLabelText("The name that you want");
+    expect(screen.queryByRole("button", { name: "No name yet?" })).toBeNull();
   });
 
   it("is not there where no domains are sold", async () => {

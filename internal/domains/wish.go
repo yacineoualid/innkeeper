@@ -166,7 +166,7 @@ func (s *Service) Want(ctx context.Context, q *db.Queries, staff bool, name stri
 	} else if !store.IsNotFound(err) {
 		return out, err
 	}
-	if _, known := s.found.get(foundKey(out.Sold, before), s.now()); !known {
+	if _, known := s.found.get(foundKey(Name{Label: before, Sold: out.Sold}), s.now()); !known {
 		if err := may(); err != nil {
 			return out, err
 		}

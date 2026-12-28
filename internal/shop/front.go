@@ -146,6 +146,11 @@ func (s *Service) front(ctx context.Context, q *db.Queries, at place, wanted str
 	if out.Domains, err = s.sellsDomains(ctx, q, at); err != nil {
 		return nil, err
 	}
+	if out.Domains && s.cfg.Ideas != nil {
+		if out.NameIdeas, err = s.cfg.Ideas.FindsNames(ctx, q); err != nil {
+			return nil, err
+		}
+	}
 	if out.HelpPages, err = q.AreThereHelpPages(ctx); err != nil {
 		return nil, err
 	}

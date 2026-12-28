@@ -581,7 +581,10 @@ func newServices(ctx context.Context, o options, st *store.Store, keyring *secre
 			return noticeSvc.Send(ctx, tx, q, nil, notices.Billing, subject, text)
 		},
 	}, log)
+	// It is made below, once all that it looks at is there.
+	var aiSvc *ai.Service
 	shopSvc = shop.New(st, shop.Config{
+		Ideas:     ideas{func() *ai.Service { return aiSvc }},
 		PublicURL: o.publicURL, Emails: noticeSvc.Emails, HasPlace: backups.HasPlace, Sales: salesSvc, Billing: billingSvc, Customers: customerSvc, Publish: runner.Publish, Send: noticeSvc.Deliver,
 		Hosting: hostingSvc, Domains: domainSvc, StatusURL: statusURL,
 	}, log)
@@ -667,7 +670,7 @@ func newServices(ctx context.Context, o options, st *store.Store, keyring *secre
 		},
 	}, log)
 	inside := &core.Inside{}
-	aiSvc, err := ai.New(st, ai.Config{
+	aiSvc, err = ai.New(st, ai.Config{
 		Call: inside.Call,
 		Look: customerSvc.LookAt,
 		HelpPages: func(ctx context.Context, words, language string, customer bool, most int) ([]ai.HelpPage, error) {
@@ -701,6 +704,17 @@ func newServices(ctx context.Context, o options, st *store.Store, keyring *secre
 		jobs: runner, nodes: nodeSvc, hosting: hostingSvc, backups: backupSvc, setup: setupSvc, monitor: monitorSvc, firewall: firewallSvc, guard: guardSvc, quota: quotaSvc, updates: updateSvc,
 		access: accessSvc, customers: customerSvc, backIn: backInSvc, notices: noticeSvc,
 	}, nil
+}
+
+// ideas is package ai for the shop, which is made before it.
+type ideas struct{ ai func() *ai.Service }
+
+func (i ideas) FindsNames(ctx context.Context, q *db.Queries) (bool, error) {
+	return i.ai().FindsNames(ctx, q)
+}
+
+func (i ideas) Names(ctx context.Context, about, language string, most int) ([]string, error) {
+	return i.ai().Names(ctx, about, language, most)
 }
 
 // releasesAt returns where releases are listed and where their files are, for
