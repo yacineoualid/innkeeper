@@ -280,6 +280,10 @@ func accountOf(obj *agentv1.DesiredObject) (*agentv1.AccountSpec, *Result) {
 		r := failed("BadSpec", err.Error())
 		return nil, &r
 	}
+	if err := account.CheckOldHome(spec.GetName(), spec.GetOldHome()); err != nil {
+		r := failed("BadSpec", err.Error())
+		return nil, &r
+	}
 	return spec, nil
 }
 
@@ -359,6 +363,9 @@ func (a *accounts) apply(ctx context.Context, obj *agentv1.DesiredObject) Result
 		}
 	}
 	if err := a.ensureHome(want); err != nil {
+		return failed("SystemError", err.Error())
+	}
+	if err := a.noteOldHome(name, spec.GetOldHome()); err != nil {
 		return failed("SystemError", err.Error())
 	}
 
@@ -569,6 +576,9 @@ func (a *accounts) Delete(ctx context.Context, obj *agentv1.DesiredObject) Resul
 
 	// Then its keys, the mask of its user manager and the limits, so
 	// nothing is left that names the user.
+	if err := a.noteOldHome(name, ""); err != nil {
+		return failed("SystemError", err.Error())
+	}
 	if err := a.ssh.removeKeys(name); err != nil {
 		return failed("SystemError", err.Error())
 	}
@@ -707,6 +717,19 @@ func (a *accounts) removeHome(home string, uid uint32) error {
 		return fmt.Errorf("remove the home directory: %w", err)
 	}
 	return nil
+}
+
+// noteOldHome writes down for the cage where an account's home was elsewhere.
+func (a *accounts) noteOldHome(name, oldHome string) error {
+	p := a.path(account.OldHomesDir + "/" + name)
+	if oldHome == "" {
+		if err := os.Remove(p); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+		return nil
+	}
+	_, err := writeIfChanged(p, []byte(oldHome+"\n"))
+	return err
 }
 
 // writeIfChanged writes data to path, making its directory, unless the

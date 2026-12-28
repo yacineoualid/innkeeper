@@ -151,6 +151,12 @@ func (s *sites) phpSites() []webstack.Site {
 		return out
 	}
 	share := s.phpShare()
+	oldHomes := map[string]string{}
+	for _, o := range s.objects(account.Kind) {
+		if a, bad := accountOf(o); bad == nil {
+			oldHomes[a.GetName()] = a.GetOldHome()
+		}
+	}
 	held := restingAccounts(s.objects)
 	for _, o := range s.objects(site.Kind) {
 		spec, bad := siteOf(o)
@@ -160,7 +166,7 @@ func (s *sites) phpSites() []webstack.Site {
 		php := spec.GetPhp()
 		workers, _ := share(spec.GetAccount())
 		st := webstack.Site{
-			Account: spec.GetAccount(), UID: spec.GetUid(), Name: spec.GetName(), Root: spec.GetDocumentRoot(),
+			Account: spec.GetAccount(), UID: spec.GetUid(), Name: spec.GetName(), Root: spec.GetDocumentRoot(), OldHome: oldHomes[spec.GetAccount()],
 			PHP: php.GetVersion(), MaxChildren: workers,
 			Settings: site.PHPSettings{
 				MemoryLimitMiB: int(php.GetMemoryLimitMib()), UploadMaxMiB: int(php.GetUploadMaxMib()),
@@ -394,8 +400,9 @@ func siteOf(obj *agentv1.DesiredObject) (*agentv1.SiteSpec, *Result) {
 		return bad("the lock of a closed site is not a SHA-256")
 	case spec.GetPageCacheSeconds() > edgeapi.MaxCacheSeconds:
 		return bad("the edge keeps pages for at most an hour")
-	case spec.GetDocumentRoot() != site.DocumentRoot(spec.GetAccount(), spec.GetName()):
-		return bad(fmt.Sprintf("document root %q is not the site's", spec.GetDocumentRoot()))
+	}
+	if _, ok := site.FolderOf(spec.GetAccount(), spec.GetDocumentRoot()); !ok {
+		return bad(fmt.Sprintf("document root %q is not one that a site can have", spec.GetDocumentRoot()))
 	}
 	prefixes := map[string]bool{}
 	for _, r := range spec.GetPathRoutes() {
@@ -643,8 +650,15 @@ func (s *sites) publish(ctx context.Context) *Result {
 	return nil
 }
 
-// ensureDocumentRoot makes sites/<name>/public in the account's home, with
-// the web servers' group, and a placeholder index.html if it is empty. The
+// folderOf is a site's document root as the names of folders from the home, of a
+// spec that siteOf took.
+func folderOf(spec *agentv1.SiteSpec) []string {
+	folder, _ := site.FolderOf(spec.GetAccount(), spec.GetDocumentRoot())
+	return strings.Split(folder, "/")
+}
+
+// ensureDocumentRoot makes a site's folder in the account's home, with the
+// web servers' group, and a placeholder index.html if it is empty. The
 // account controls its home, so every step works on open directories and
 // never follows a link: a link it planted cannot make root change anything
 // outside the home.
@@ -662,12 +676,14 @@ func (s *sites) ensureDocumentRoot(spec *agentv1.SiteSpec) error {
 	if err != nil {
 		return fmt.Errorf("open the home %s: %w", account.Home(spec.GetAccount()), err)
 	}
-	steps := []struct {
-		name string
-		mode uint32
-	}{{"sites", sitesDirMode}, {spec.GetName(), sitesDirMode}, {"public", publicMode}}
-	for _, step := range steps {
-		next, err := s.ensureDir(dir, step.name, step.mode, uid, gid)
+	folders := folderOf(spec)
+	for i, name := range folders {
+		var next int
+		if i == len(folders)-1 {
+			next, err = s.ensureDir(dir, name, publicMode, uid, gid)
+		} else {
+			next, err = s.ensureWay(dir, name, uid, gid)
+		}
 		_ = unix.Close(dir)
 		if err != nil {
 			return err
@@ -706,6 +722,41 @@ func (s *sites) ensureDir(parent int, name string, mode uint32, uid, gid int) (i
 	if err := unix.Fchmod(fd, mode); err != nil {
 		_ = unix.Close(fd)
 		return -1, fmt.Errorf("set the mode of %s: %w", name, err)
+	}
+	return fd, nil
+}
+
+// ensureWay is ensureDir for a folder on the way to a document root. It may be
+// that of another site, or have files that are not for visitors. So one that is
+// there keeps its mode, but for the web servers' right to pass through it.
+func (s *sites) ensureWay(parent int, name string, uid, gid int) (int, error) {
+	err := unix.Mkdirat(parent, name, 0o700)
+	if err == nil {
+		return s.ensureDir(parent, name, sitesDirMode, uid, gid)
+	}
+	if !errors.Is(err, unix.EEXIST) {
+		return -1, fmt.Errorf("create %s: %w", name, err)
+	}
+	fd, err := unix.Openat(parent, name, unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_CLOEXEC|unix.O_RDONLY, 0)
+	if err != nil {
+		return -1, fmt.Errorf("open %s (it must be a directory, not a link): %w", name, err)
+	}
+	var st unix.Stat_t
+	if err := unix.Fstat(fd, &st); err != nil {
+		_ = unix.Close(fd)
+		return -1, fmt.Errorf("read the mode of %s: %w", name, err)
+	}
+	if int(st.Gid) == gid && st.Mode&0o010 != 0 {
+		return fd, nil
+	}
+	mode := st.Mode & 0o7777
+	if int(st.Gid) != gid {
+		// Its own group could do what others now need not.
+		mode &^= 0o070
+	}
+	if err := errors.Join(s.fchown(fd, uid, gid), unix.Fchmod(fd, mode|0o010)); err != nil {
+		_ = unix.Close(fd)
+		return -1, fmt.Errorf("let the web servers through %s: %w", name, err)
 	}
 	return fd, nil
 }
@@ -783,7 +834,7 @@ func placeholder(spec *agentv1.SiteSpec) string {
 	name := spec.GetName()
 	return "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><title>" + name +
 		"</title></head><body><h1>" + name + "</h1><p>This site is ready. Upload its files to " +
-		path.Join("sites", name, "public") + " in the project's home.</p></body></html>\n"
+		path.Join(folderOf(spec)...) + " in the project's home.</p></body></html>\n"
 }
 
 // maxLogRead is how much of the end of a log the agent reads to answer a

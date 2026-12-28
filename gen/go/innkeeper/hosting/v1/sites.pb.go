@@ -1078,7 +1078,10 @@ type Site struct {
 	Installation *SiteInstallation `protobuf:"bytes,21,opt,name=installation,proto3" json:"installation,omitempty"`
 	// How long the server keeps a page for the next visitors; 0 for not at all.
 	// Of a site that turned static, it says what holds when it turns back.
-	CacheSeconds  uint32 `protobuf:"varint,22,opt,name=cache_seconds,json=cacheSeconds,proto3" json:"cache_seconds,omitempty"`
+	CacheSeconds uint32 `protobuf:"varint,22,opt,name=cache_seconds,json=cacheSeconds,proto3" json:"cache_seconds,omitempty"`
+	// Its folder in the project's home, if that is not sites/<name>/public, such
+	// as public_html.
+	Folder        string `protobuf:"bytes,23,opt,name=folder,proto3" json:"folder,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1265,6 +1268,13 @@ func (x *Site) GetCacheSeconds() uint32 {
 		return x.CacheSeconds
 	}
 	return 0
+}
+
+func (x *Site) GetFolder() string {
+	if x != nil {
+		return x.Folder
+	}
+	return ""
 }
 
 // SiteInstallation is an app on its way into a site (ADR-0027, decision 5).
@@ -1673,7 +1683,11 @@ type CreateSiteRequest struct {
 	AppContainer *ContainerBackend `protobuf:"bytes,8,opt,name=app_container,json=appContainer,proto3" json:"app_container,omitempty"`
 	// For staff: take the domain although others have one beside it. See
 	// DomainBesideOthers.
-	BesideOthers  bool `protobuf:"varint,9,opt,name=beside_others,json=besideOthers,proto3" json:"beside_others,omitempty"`
+	BesideOthers bool `protobuf:"varint,9,opt,name=beside_others,json=besideOthers,proto3" json:"beside_others,omitempty"`
+	// Where its files are, as a path from the project's home, such as
+	// public_html; empty for sites/<name>/public. A folder may be in that of
+	// another site.
+	Folder        string `protobuf:"bytes,10,opt,name=folder,proto3" json:"folder,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1769,6 +1783,13 @@ func (x *CreateSiteRequest) GetBesideOthers() bool {
 		return x.BesideOthers
 	}
 	return false
+}
+
+func (x *CreateSiteRequest) GetFolder() string {
+	if x != nil {
+		return x.Folder
+	}
+	return ""
 }
 
 // CreateSiteResponse holds the new site.
@@ -2206,8 +2227,11 @@ type UpdateSiteRequest struct {
 	PhpSettings *PhpSettings `protobuf:"bytes,4,opt,name=php_settings,json=phpSettings,proto3" json:"php_settings,omitempty"`
 	// For an App site, one of the two: its web app, or its container app;
 	// neither keeps the current one.
-	AppProcessId  string            `protobuf:"bytes,5,opt,name=app_process_id,json=appProcessId,proto3" json:"app_process_id,omitempty"`
-	AppContainer  *ContainerBackend `protobuf:"bytes,6,opt,name=app_container,json=appContainer,proto3" json:"app_container,omitempty"`
+	AppProcessId string            `protobuf:"bytes,5,opt,name=app_process_id,json=appProcessId,proto3" json:"app_process_id,omitempty"`
+	AppContainer *ContainerBackend `protobuf:"bytes,6,opt,name=app_container,json=appContainer,proto3" json:"app_container,omitempty"`
+	// The folder with its files; empty for sites/<name>/public, unset to keep
+	// the current one. No file is moved.
+	Folder        *string `protobuf:"bytes,7,opt,name=folder,proto3,oneof" json:"folder,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2282,6 +2306,13 @@ func (x *UpdateSiteRequest) GetAppContainer() *ContainerBackend {
 		return x.AppContainer
 	}
 	return nil
+}
+
+func (x *UpdateSiteRequest) GetFolder() string {
+	if x != nil && x.Folder != nil {
+		return *x.Folder
+	}
+	return ""
 }
 
 // UpdateSiteResponse holds the changed site.
@@ -4341,7 +4372,7 @@ const file_innkeeper_hosting_v1_sites_proto_rawDesc = "" +
 	"\tDnsRecord\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
 	"\x04type\x18\x02 \x01(\tR\x04type\x12\x14\n" +
-	"\x05value\x18\x03 \x01(\tR\x05value\"\xca\a\n" +
+	"\x05value\x18\x03 \x01(\tR\x05value\"\xe2\a\n" +
 	"\x04Site\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1d\n" +
 	"\n" +
@@ -4370,7 +4401,8 @@ const file_innkeeper_hosting_v1_sites_proto_rawDesc = "" +
 	"\rapp_container\x18\x13 \x01(\v2&.innkeeper.hosting.v1.ContainerBackendR\fappContainer\x12\x16\n" +
 	"\x06locked\x18\x14 \x01(\bR\x06locked\x12J\n" +
 	"\finstallation\x18\x15 \x01(\v2&.innkeeper.hosting.v1.SiteInstallationR\finstallation\x12#\n" +
-	"\rcache_seconds\x18\x16 \x01(\rR\fcacheSeconds\"\xc1\x01\n" +
+	"\rcache_seconds\x18\x16 \x01(\rR\fcacheSeconds\x12\x16\n" +
+	"\x06folder\x18\x17 \x01(\tR\x06folder\"\xc1\x01\n" +
 	"\x10SiteInstallation\x12\x19\n" +
 	"\bapp_name\x18\x01 \x01(\tR\aappName\x12=\n" +
 	"\x05state\x18\x02 \x01(\x0e2'.innkeeper.hosting.v1.InstallationStateR\x05state\x12\x18\n" +
@@ -4399,7 +4431,7 @@ const file_innkeeper_hosting_v1_sites_proto_rawDesc = "" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x129\n" +
 	"\n" +
 	"removed_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\tremovedAt\x12\x18\n" +
-	"\adomains\x18\x04 \x03(\tR\adomains\"\xf0\x02\n" +
+	"\adomains\x18\x04 \x03(\tR\adomains\"\x88\x03\n" +
 	"\x11CreateSiteRequest\x12#\n" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x01R\tprojectId\x12\x12\n" +
@@ -4411,7 +4443,9 @@ const file_innkeeper_hosting_v1_sites_proto_rawDesc = "" +
 	"phpVersion\x12*\n" +
 	"\x0eapp_process_id\x18\a \x01(\tB\x04\x98\xf4\x18\x03R\fappProcessId\x12K\n" +
 	"\rapp_container\x18\b \x01(\v2&.innkeeper.hosting.v1.ContainerBackendR\fappContainer\x12#\n" +
-	"\rbeside_others\x18\t \x01(\bR\fbesideOthers\"D\n" +
+	"\rbeside_others\x18\t \x01(\bR\fbesideOthers\x12\x16\n" +
+	"\x06folder\x18\n" +
+	" \x01(\tR\x06folder\"D\n" +
 	"\x12CreateSiteResponse\x12.\n" +
 	"\x04site\x18\x01 \x01(\v2\x1a.innkeeper.hosting.v1.SiteR\x04site\"\x87\x01\n" +
 	"\x10AddDomainRequest\x12\x1d\n" +
@@ -4434,7 +4468,7 @@ const file_innkeeper_hosting_v1_sites_proto_rawDesc = "" +
 	"\x13CheckDomainsRequest\x12\x1d\n" +
 	"\asite_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x02R\x06siteId\"Q\n" +
 	"\x14CheckDomainsResponse\x129\n" +
-	"\x06checks\x18\x01 \x03(\v2!.innkeeper.hosting.v1.DomainCheckR\x06checks\"\xbd\x02\n" +
+	"\x06checks\x18\x01 \x03(\v2!.innkeeper.hosting.v1.DomainCheckR\x06checks\"\xe5\x02\n" +
 	"\x11UpdateSiteRequest\x12\x14\n" +
 	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x02R\x02id\x122\n" +
 	"\x04kind\x18\x02 \x01(\x0e2\x1e.innkeeper.hosting.v1.SiteKindR\x04kind\x12\x1f\n" +
@@ -4442,7 +4476,9 @@ const file_innkeeper_hosting_v1_sites_proto_rawDesc = "" +
 	"phpVersion\x12D\n" +
 	"\fphp_settings\x18\x04 \x01(\v2!.innkeeper.hosting.v1.PhpSettingsR\vphpSettings\x12*\n" +
 	"\x0eapp_process_id\x18\x05 \x01(\tB\x04\x98\xf4\x18\x03R\fappProcessId\x12K\n" +
-	"\rapp_container\x18\x06 \x01(\v2&.innkeeper.hosting.v1.ContainerBackendR\fappContainer\"D\n" +
+	"\rapp_container\x18\x06 \x01(\v2&.innkeeper.hosting.v1.ContainerBackendR\fappContainer\x12\x1b\n" +
+	"\x06folder\x18\a \x01(\tH\x00R\x06folder\x88\x01\x01B\t\n" +
+	"\a_folder\"D\n" +
 	"\x12UpdateSiteResponse\x12.\n" +
 	"\x04site\x18\x01 \x01(\v2\x1a.innkeeper.hosting.v1.SiteR\x04site\"\xb7\x01\n" +
 	"\x13AddPathRouteRequest\x12\x1d\n" +
@@ -4835,6 +4871,7 @@ func file_innkeeper_hosting_v1_sites_proto_init() {
 	if File_innkeeper_hosting_v1_sites_proto != nil {
 		return
 	}
+	file_innkeeper_hosting_v1_sites_proto_msgTypes[26].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

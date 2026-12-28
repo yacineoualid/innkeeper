@@ -236,8 +236,30 @@ func TestBuildShell(t *testing.T) {
 	}
 }
 
+// TestBuildOldHome shows the home where it was on another server, too.
+func TestBuildOldHome(t *testing.T) {
+	for old, folder := range map[string]string{"/home2/jd": "/home2", "/home/oldname": ""} {
+		a := jdoe
+		a.OldHome = old
+		p, err := Build(a, nil, Options{Root: t.TempDir()})
+		if err != nil {
+			t.Fatal(err)
+		}
+		binds := pairs(p.Args, "--bind", 2)
+		if !slices.ContainsFunc(binds, func(b []string) bool { return b[0] == "/home/jdoe" && b[1] == old }) {
+			t.Errorf("%s: the home is not there: %q", old, binds)
+		}
+		empty := pairs(p.Args, "--tmpfs", 1)
+		if got := slices.ContainsFunc(empty, func(b []string) bool { return b[0] == folder }); got != (folder != "") {
+			t.Errorf("%s: the folders that are empty are %q", old, empty)
+		}
+	}
+}
+
 func TestBuildRefuses(t *testing.T) {
 	cases := map[string]Account{
+		"old home":     {Name: "abc", UID: 1, GID: 1, Home: "/home/abc", OldHome: "/etc", Shell: "/bin/bash"},
+		"old home up":  {Name: "abc", UID: 1, GID: 1, Home: "/home/abc", OldHome: "/home/../etc", Shell: "/bin/bash"},
 		"root":         {Name: "root", UID: 0, GID: 0, Home: "/root", Shell: "/bin/bash"},
 		"bad name":     {Name: "../x", UID: 1, GID: 1, Home: "/home/x", Shell: "/bin/bash"},
 		"relative":     {Name: "x", UID: 1, GID: 1, Home: "home/x", Shell: "/bin/bash"},

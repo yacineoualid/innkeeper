@@ -40,7 +40,10 @@ func TestWWWAndRoot(t *testing.T) {
 	if WWW("example.com") != "www.example.com" || WWW("www.example.com") != "" {
 		t.Error("WWW")
 	}
-	if got := DocumentRoot("alice", "blog"); got != "/home/alice/sites/blog/public" {
+	if got := DocumentRoot("alice", "blog", "public_html"); got != "/home/alice/public_html" {
+		t.Errorf("DocumentRoot of a folder = %q", got)
+	}
+	if got := DocumentRoot("alice", "blog", ""); got != "/home/alice/sites/blog/public" {
 		t.Errorf("DocumentRoot = %q", got)
 	}
 }

@@ -7543,6 +7543,10 @@
           "type": "string",
           "description": "The first domain, such as example.com; empty for none yet."
          },
+         "folder": {
+          "type": "string",
+          "description": "Where its files are, as a path from the project's home, such as public_html; empty for sites/\u003cname\u003e/public. A folder may be in that of another site."
+         },
          "kind": {
           "$ref": "#/components/schemas/SiteKind",
           "description": "What it runs; unspecified means static."
@@ -8045,6 +8049,10 @@
          "appProcessId": {
           "type": "string",
           "description": "For an App site, one of the two: its web app, or its container app; neither keeps the current one."
+         },
+         "folder": {
+          "type": "string",
+          "description": "The folder with its files; empty for sites/\u003cname\u003e/public, unset to keep the current one. No file is moved."
          },
          "kind": {
           "$ref": "#/components/schemas/SiteKind"
@@ -15803,6 +15811,10 @@
       "items": {
        "$ref": "#/components/schemas/Domain"
       }
+     },
+     "folder": {
+      "type": "string",
+      "description": "Its folder in the project's home, if that is not sites/\u003cname\u003e/public, such as public_html."
      },
      "id": {
       "type": "string"

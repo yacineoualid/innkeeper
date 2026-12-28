@@ -58,7 +58,7 @@ func siteObject(acct, name string, uid uint32, deleted bool, domains ...*agentv1
 		Kind: site.Kind, Id: name, Generation: 1, Deleted: deleted,
 		Spec: &agentv1.DesiredObject_Site{Site: &agentv1.SiteSpec{
 			Account: acct, Uid: uid, Name: name, Kind: "static",
-			DocumentRoot: site.DocumentRoot(acct, name), Domains: domains,
+			DocumentRoot: site.DocumentRoot(acct, name, ""), Domains: domains,
 		}},
 	}
 }
@@ -166,6 +166,93 @@ func itoa(n int) string { return strconv.Itoa(n) }
 
 // A domain that moves between sites can be in both objects for a while; the
 // table keeps it once, the same route whatever the order.
+// TestSiteFolders serves sites from folders of their own, one in the other, as
+// cPanel has it (ADR-0060, decision 5).
+func TestSiteFolders(t *testing.T) {
+	root := t.TempDir()
+	home := filepath.Join(root, "home", "alice")
+	shop := filepath.Join(home, "public_html", "shop")
+	if err := os.MkdirAll(shop, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(home, "public_html", "index.php"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	users := newFakeUsers(root)
+	users.groups[account.WebGroup] = Group{Name: account.WebGroup, GID: uint32(os.Getgid())} //nolint:gosec // our own
+	edge := &fakeSiteEdge{}
+	s := &sites{edge: edge, users: users, root: root, fchown: func(int, int, int) error { return nil }}
+	main, sub, deep := siteObject("alice", "main", 100000, false, &agentv1.SiteDomain{Name: "example.com"}),
+		siteObject("alice", "shop", 100000, false, &agentv1.SiteDomain{Name: "shop.example.com"}),
+		siteObject("alice", "app", 100000, false, &agentv1.SiteDomain{Name: "app.example.com"})
+	main.GetSite().DocumentRoot = "/home/alice/public_html"
+	sub.GetSite().DocumentRoot = "/home/alice/public_html/shop"
+	deep.GetSite().DocumentRoot = "/home/alice/code/app/web"
+	objects := []*agentv1.DesiredObject{main, sub, deep}
+	s.useDesired(func(string) []*agentv1.DesiredObject { return objects })
+	mode := func(p string) os.FileMode {
+		fi, err := os.Lstat(p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return fi.Mode() & (os.ModePerm | os.ModeSetgid)
+	}
+	for range 2 { // in either order, neither takes the other's rights away
+		for _, o := range []*agentv1.DesiredObject{main, sub, deep, sub, main} {
+			if r := s.Apply(context.Background(), o); r.State != agentv1.ObjectState_OBJECT_STATE_READY {
+				t.Fatalf("%s: %+v", o.GetId(), r)
+			}
+		}
+		for p, want := range map[string]os.FileMode{
+			filepath.Join(home, "public_html"): 0o750 | os.ModeSetgid, shop: 0o750 | os.ModeSetgid,
+			filepath.Join(home, "code"): 0o710, filepath.Join(home, "code/app"): 0o710, filepath.Join(home, "code/app/web"): 0o750 | os.ModeSetgid,
+		} {
+			if got := mode(p); got != want {
+				t.Errorf("%s has mode %v, not %v", p, got, want)
+			}
+		}
+	}
+	if _, err := os.Stat(filepath.Join(home, "public_html", "index.html")); err == nil {
+		t.Error("a folder with files got a placeholder")
+	}
+	if b, err := os.ReadFile(filepath.Join(home, "code/app/web/index.html")); err != nil || !strings.Contains(string(b), "code/app/web in the project") {
+		t.Errorf("the placeholder says %q, %v", b, err)
+	}
+	roots := map[string]string{}
+	for _, r := range edge.routes {
+		roots[r.Host] = r.Root
+	}
+	if roots["example.com"] != "public_html" || roots["shop.example.com"] != "public_html/shop" || roots["app.example.com"] != "code/app/web" {
+		t.Errorf("roots are %v", roots)
+	}
+
+	// A folder on the way that others could read keeps its files to itself: the
+	// web servers pass through, and no more.
+	private := filepath.Join(home, "private")
+	if err := os.Mkdir(private, 0o770); err != nil { //nolint:gosec // the test's
+		t.Fatal(err)
+	}
+	if err := os.Chown(private, -1, os.Getgid()+1); err == nil { // only as root
+		deep.GetSite().DocumentRoot = "/home/alice/private/web"
+		if r := s.Apply(context.Background(), deep); r.State != agentv1.ObjectState_OBJECT_STATE_READY {
+			t.Fatalf("%+v", r)
+		}
+		if got := mode(private); got != 0o710 {
+			t.Errorf("a private folder has mode %v on the way to a site", got)
+		}
+	}
+
+	for _, bad := range []string{
+		"/home/alice", "/home/alice/", "/home/alicex/public_html", "/home/alice/../bob/x", "/home/alice/.ssh", "/home/alice/a/.git/b",
+		"/home/alice/a b", "/home/alice/a\nInclude /etc/x", "/home/alice/a//b", "/etc", "", "/home/alice/a\"b", "/home/alice/-x",
+	} {
+		deep.GetSite().DocumentRoot = bad
+		if r := s.Apply(context.Background(), deep); r.State != agentv1.ObjectState_OBJECT_STATE_FAILED || r.Reason != "BadSpec" {
+			t.Errorf("a site with its files in %q: %+v", bad, r)
+		}
+	}
+}
+
 func TestSiteRoutesHostOnce(t *testing.T) {
 	blog := siteObject("alice", "blog", 100000, false, &agentv1.SiteDomain{Name: "example.com"})
 	shop := siteObject("bob", "shop", 100001, false,

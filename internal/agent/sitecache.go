@@ -115,7 +115,7 @@ func (s *sites) setPlugin(spec *agentv1.SiteSpec, wanted bool) error {
 		return nil //nolint:nilerr // no home yet, or no longer
 	}
 	defer func() { _ = unix.Close(dir) }()
-	for _, name := range []string{"sites", spec.GetName(), "public", "wp-content"} {
+	for _, name := range append(folderOf(spec), "wp-content") {
 		next, err := open(dir, name)
 		if err != nil {
 			return nil //nolint:nilerr // no WordPress, or one whose folders are elsewhere

@@ -1543,6 +1543,9 @@ message AccountSpec {
   // where others sign in. On a node with such an account, no project reaches what another one
   // opens there.
   bool of_customer = 8;
+  // Where its home was on the server that it comes from, such as /home2/anna
+  // (ADR-0060). Its programs find the home there, too. Empty for nowhere else.
+  string old_home = 9;
 }
 
 // SshKey is a public key of an account. Nothing in it is secret.
@@ -1761,7 +1764,8 @@ message SiteSpec {
   // app_port answers (ADR-0025).
   string kind = 4;
   // The document root, inside the account's home, such as
-  // /home/alice/sites/blog/public.
+  // /home/alice/sites/blog/public or /home/alice/public_html. It may be in
+  // that of another site.
   string document_root = 5;
   repeated SiteDomain domains = 6;
   // For a PHP site.

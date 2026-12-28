@@ -261,8 +261,12 @@ func vhostConf(st Site, logDir string) string {
         Require all granted
         DirectoryIndex index.php index.html
     </Directory>
-    <FilesMatch "\.php$">
+    <FilesMatch "\.(` + phpEndings + `)$">
         SetHandler "proxy:unix:` + SocketPath(st.Account, st.PHP) + `|fcgi://php-` + p + `/"
+    </FilesMatch>
+    # Other names of PHP files do not run, and their source is nobody's business.
+    <FilesMatch "(?i)\.(?!(?-i:` + phpEndings + `)$)(php[0-9]*|phtml|pht|phps|phar)$">
+        Require all denied
     </FilesMatch>
     <Location "/">
         ProxyFCGISetEnvIf "true" !PHP_ADMIN_VALUE
@@ -308,6 +312,11 @@ func vhostConf(st Site, logDir string) string {
 </VirtualHost>
 `
 }
+
+// phpEndings are the names of files that run as PHP, besides .php those that
+// cPanel's servers and the distributions run, too. Without that, a moved site's
+// old.phtml would be sent to visitors as text (ADR-0060, decision 9).
+const phpEndings = "php|phtml|php5|php7|php8"
 
 // publishedStorage is where a Laravel app beside a site's document root keeps
 // the files that it publishes at /storage.
@@ -452,7 +461,7 @@ daemonize = no
 [%[1]s]
 listen = %[5]s
 %[6]sclear_env = yes
-security.limit_extensions = .php
+security.limit_extensions = .php .phtml .php5 .php7 .php8
 php_admin_value[session.save_path] = /home/%[1]s/.php/sessions
 php_admin_value[sendmail_path] = "%[7]s -t -i"
 php_admin_flag[expose_php] = off
@@ -556,7 +565,7 @@ KillMode=mixed
 UMask=0022
 ProtectSystem=strict
 ProtectHome=tmpfs
-BindPaths=/home/` + p.account + ` ` + temp + `:/tmp ` + temp + `:/var/tmp
+BindPaths=/home/` + p.account + p.atOldHome() + ` ` + temp + `:/tmp ` + temp + `:/var/tmp
 TemporaryFileSystem=/run/innkeeper:ro
 BindReadOnlyPaths=` + poolSockDir + `
 PrivateUsers=yes
@@ -575,6 +584,14 @@ SystemCallArchitectures=native
 SystemCallFilter=~mknod mknodat
 SystemCallErrorNumber=EPERM
 ` + ctx
+}
+
+// atOldHome shows the home at the place that it had on another server, too.
+func (p pool) atOldHome() string {
+	if p.oldHome == "" {
+		return ""
+	}
+	return " /home/" + p.account + ":" + p.oldHome
 }
 
 // toolsServiceUnit runs the tools' PHP-FPM master as their own user, who

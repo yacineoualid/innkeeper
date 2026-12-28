@@ -481,7 +481,9 @@ func (i *installations) removeFolder(spec *agentv1.AppInstallationSpec) error {
 // openSite opens the site's folder, sites/<name>, with its document root in
 // it, making both as the site's own object does.
 func (i *installations) openSite(spec *agentv1.AppInstallationSpec) (int, error) {
-	if err := i.sites.ensureDocumentRoot(&agentv1.SiteSpec{Account: spec.GetAccount(), Uid: spec.GetUid(), Name: spec.GetSite()}); err != nil {
+	if err := i.sites.ensureDocumentRoot(&agentv1.SiteSpec{
+		Account: spec.GetAccount(), Uid: spec.GetUid(), Name: spec.GetSite(), DocumentRoot: site.DocumentRoot(spec.GetAccount(), spec.GetSite(), ""),
+	}); err != nil {
 		return -1, err
 	}
 	dir, err := unix.Open(i.procs.path(account.Home(spec.GetAccount())), unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_CLOEXEC|unix.O_RDONLY, 0)
@@ -586,7 +588,7 @@ func untouched(dir int, spec *agentv1.AppInstallationSpec) (bool, error) {
 	if fi, err := page.Stat(); err != nil || !fi.Mode().IsRegular() {
 		return false, nil //nolint:nilerr // as above
 	}
-	want := placeholder(&agentv1.SiteSpec{Name: spec.GetSite()})
+	want := placeholder(&agentv1.SiteSpec{Account: spec.GetAccount(), Name: spec.GetSite(), DocumentRoot: site.DocumentRoot(spec.GetAccount(), spec.GetSite(), "")})
 	got, err := io.ReadAll(io.LimitReader(page, int64(len(want))+1))
 	return err == nil && string(got) == want, nil
 }

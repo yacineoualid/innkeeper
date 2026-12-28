@@ -167,7 +167,7 @@ func siteMessage(r db.ListSitesRow, domains []db.SiteDomain, ipv4, ipv6 string) 
 		ProjectName:  r.AccountName,
 		Name:         r.Name,
 		Kind:         kindMessage(r.Kind),
-		DocumentRoot: site.DocumentRoot(r.AccountName, r.Name),
+		DocumentRoot: site.DocumentRoot(r.AccountName, r.Name, r.Folder), Folder: r.Folder,
 		State:        hostingv1.SiteState_SITE_STATE_WAITING,
 		Locked:       r.LockSha256 != nil,
 		CacheSeconds: uint32(r.CacheSeconds), //nolint:gosec // 0 to 3600, checked by the database
@@ -230,6 +230,10 @@ func (h siteHandler) CreateSite(ctx context.Context, req *hostingv1.CreateSiteRe
 	if err := site.CheckName(name); err != nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, "site name: "+err.Error())
 	}
+	folder := site.CleanFolder(name, req.GetFolder())
+	if err := site.CheckFolder(folder); err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, "folder: "+err.Error())
+	}
 	domains, err := newDomains(req.GetDomain(), req.GetAddWww(), true)
 	if err != nil {
 		return nil, err
@@ -265,7 +269,7 @@ func (h siteHandler) CreateSite(ctx context.Context, req *hostingv1.CreateSiteRe
 			}
 		}
 		created, err = h.insert(ctx, tx, q, a, newSite{
-			name: name, kind: kind, phpVersion: phpVersion, app: app, domains: domains, besideOthers: req.GetBesideOthers(),
+			name: name, kind: kind, phpVersion: phpVersion, app: app, folder: folder, domains: domains, besideOthers: req.GetBesideOthers(),
 			by: &p.UserID, ip: &ip, now: now,
 		})
 		return err
@@ -284,7 +288,9 @@ func (h siteHandler) CreateSite(ctx context.Context, req *hostingv1.CreateSiteRe
 type newSite struct {
 	name, kind, phpVersion string
 	// app is what serves an App site.
-	app     backend
+	app backend
+	// folder has its files; empty for the usual one.
+	folder  string
 	domains []newDomain
 	// preview is the address that was made up for it; nil to have one made up.
 	preview *string
@@ -315,7 +321,7 @@ func (h siteHandler) insert(ctx context.Context, tx pgx.Tx, q *db.Queries, a db.
 	created, err := q.InsertSite(ctx, db.InsertSiteParams{
 		AccountID: a.ID, Name: n.name, Kind: n.kind, PhpVersion: n.phpVersion, AppProcessID: n.app.process,
 		ContainerAppID: n.app.container, ContainerService: n.app.service, ContainerPort: n.app.port,
-		Preview: *n.preview, CreatedBy: n.by, Now: n.now,
+		Preview: *n.preview, Folder: n.folder, CreatedBy: n.by, Now: n.now,
 	})
 	if store.IsUniqueViolation(err) {
 		return created, connect.NewError(connect.CodeAlreadyExists, "the project already has a site named "+n.name)
@@ -328,6 +334,9 @@ func (h siteHandler) insert(ctx context.Context, tx pgx.Tx, q *db.Queries, a db.
 	}
 	details := map[string]string{
 		"name": n.name, "project": a.Name, "domains": domainNames(n.domains), "kind": n.kind, "php": n.phpVersion, "app": n.app.name,
+	}
+	if n.folder != "" {
+		details["folder"] = n.folder
 	}
 	if n.locked {
 		if err := h.lock(ctx, q, created.ID, n.now); err != nil {
@@ -345,6 +354,18 @@ func (h siteHandler) insert(ctx context.Context, tx pgx.Tx, q *db.Queries, a db.
 		return created, err
 	}
 	return created, h.s.events.Publish(ctx, tx, jobs.Event{Type: EventSiteChanged, Subject: created.ID.String()})
+}
+
+// mayMove refuses another folder for a site while an app is being installed into it.
+func (h siteHandler) mayMove(ctx context.Context, q *db.Queries, id uuid.UUID) error {
+	_, err := q.OpenAppInstallationOfSite(ctx, id)
+	if store.IsNotFound(err) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	return connect.NewError(connect.CodeFailedPrecondition, "an app is being installed into this site: wait until it is there")
 }
 
 func (h siteHandler) AddDomain(ctx context.Context, req *hostingv1.AddDomainRequest) (*hostingv1.AddDomainResponse, error) {
@@ -653,6 +674,21 @@ func (h siteHandler) UpdateSite(ctx context.Context, req *hostingv1.UpdateSiteRe
 			return err
 		}
 		details := map[string]string{"name": st.Name, "kind": kind}
+		if req.Folder != nil {
+			folder := site.CleanFolder(st.Name, req.GetFolder())
+			if err := site.CheckFolder(folder); err != nil {
+				return connect.NewError(connect.CodeInvalidArgument, "folder: "+err.Error())
+			}
+			if folder != st.Folder {
+				if err := h.mayMove(ctx, q, id); err != nil {
+					return err
+				}
+				if err := q.SetSiteFolder(ctx, db.SetSiteFolderParams{ID: id, Folder: folder, Now: now}); err != nil {
+					return err
+				}
+				details["folder"] = cmp.Or(folder, "the usual one")
+			}
+		}
 		if kind == site.KindApp {
 			details["app"] = app.name
 		}
@@ -881,7 +917,7 @@ func (s *Service) syncSite(ctx context.Context, e jobs.Event) error {
 			}
 			spec := &agentv1.SiteSpec{
 				Account: st.AccountName, Uid: uint32(st.Uid), Name: st.Name, Kind: st.Kind, //nolint:gosec // UIDs are in the account range
-				DocumentRoot: site.DocumentRoot(st.AccountName, st.Name), LockSha256: st.LockSha256, Unwatched: !st.Watched, UnlimitedSignIns: !st.SignInsLimited,
+				DocumentRoot: site.DocumentRoot(st.AccountName, st.Name, st.Folder), LockSha256: st.LockSha256, Unwatched: !st.Watched, UnlimitedSignIns: !st.SignInsLimited,
 			}
 			if spec.Rules, err = rulesSpec(st.Rules); err != nil {
 				return err

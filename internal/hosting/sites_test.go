@@ -70,6 +70,29 @@ func TestSites(t *testing.T) {
 	if got := domainsOf(blog); !slices.Equal(got, []string{"example.com*", "www.example.com>example.com"}) {
 		t.Errorf("domains = %v", got)
 	}
+	// A folder of its own (ADR-0060), from the start or later, and back.
+	res, err := sites.CreateSite(h.owner, &hostingv1.CreateSiteRequest{ProjectId: alice.GetId(), Name: "old", Folder: "/public_html/shop/ "})
+	if err != nil || res.GetSite().GetDocumentRoot() != "/home/alice/public_html/shop" || res.GetSite().GetFolder() != "public_html/shop" {
+		t.Fatalf("a site with a folder of its own: %v, %v", res, err)
+	}
+	for in, want := range map[string]string{"public_html": "/home/alice/public_html", "sites/old/public": "/home/alice/sites/old/public"} {
+		up, err := sites.UpdateSite(h.owner, &hostingv1.UpdateSiteRequest{Id: res.GetSite().GetId(), Kind: hostingv1.SiteKind_SITE_KIND_STATIC, Folder: &in})
+		if err != nil || up.GetSite().GetDocumentRoot() != want {
+			t.Errorf("folder %q: %v, %v", in, up.GetSite().GetDocumentRoot(), err)
+		}
+	}
+	up, err := sites.UpdateSite(h.owner, &hostingv1.UpdateSiteRequest{Id: res.GetSite().GetId(), Kind: hostingv1.SiteKind_SITE_KIND_STATIC})
+	if err != nil || up.GetSite().GetFolder() != "" {
+		t.Errorf("a change without a folder: %v, %v", up, err)
+	}
+	for _, bad := range []string{"../bobby", ".ssh", "a b", "x/.git", strings.Repeat("a/", 11) + "a"} {
+		if _, err := sites.UpdateSite(h.owner, &hostingv1.UpdateSiteRequest{Id: res.GetSite().GetId(), Kind: hostingv1.SiteKind_SITE_KIND_STATIC, Folder: &bad}); connect.CodeOf(err) != connect.CodeInvalidArgument {
+			t.Errorf("folder %q: %v", bad, err)
+		}
+	}
+	if _, err := sites.RemoveSite(h.owner, &hostingv1.RemoveSiteRequest{Id: res.GetSite().GetId()}); err != nil {
+		t.Fatal(err)
+	}
 	if blog.GetDocumentRoot() != "/home/alice/sites/blog/public" || blog.GetProjectName() != "alice" ||
 		blog.GetState() != hostingv1.SiteState_SITE_STATE_WAITING || blog.GetKind() != hostingv1.SiteKind_SITE_KIND_STATIC {
 		t.Errorf("site = %v", blog)
@@ -154,7 +177,7 @@ func TestSites(t *testing.T) {
 			seen[r.Action]++
 		}
 	}
-	if seen["hosting.site_created"] != 3 || seen["hosting.domain_added"] != 1 || seen["hosting.domain_removed"] != 1 || seen["hosting.site_removed"] != 1 {
+	if seen["hosting.site_created"] != 4 || seen["hosting.domain_added"] != 1 || seen["hosting.domain_removed"] != 1 || seen["hosting.site_removed"] != 2 {
 		t.Errorf("audit events = %v", seen)
 	}
 }

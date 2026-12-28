@@ -212,7 +212,7 @@ func (w *wordPress) present(spec *agentv1.SiteSpec) (bool, error) {
 	}
 	defer func() { _ = home.Close() }()
 	for _, name := range []string{"wp-load.php", "wp-includes/version.php"} {
-		fi, err := home.Lstat(path.Join("sites", spec.GetName(), "public", name))
+		fi, err := home.Lstat(path.Join(path.Join(folderOf(spec)...), name))
 		if err != nil || !fi.Mode().IsRegular() {
 			return false, nil //nolint:nilerr // not there, or not to be reached
 		}
@@ -260,7 +260,7 @@ func (w *wordPress) tools(ctx context.Context, php string) (bool, error) {
 
 // service is a script to run in a site's document root.
 func (w *wordPress) service(spec *agentv1.SiteSpec, script string, env map[string]string) cage.Service {
-	folder := path.Join(account.Home(spec.GetAccount()), "sites", spec.GetName(), "public")
+	folder := spec.GetDocumentRoot()
 	all := map[string]string{
 		"WP_ROOT": folder,
 		"PATH":    runtimes.Bin("php-"+spec.GetPhp().GetVersion()) + ":" + cage.DefaultPath,
@@ -470,7 +470,7 @@ func (w *wordPress) signIn(ctx context.Context, spec *agentv1.SiteSpec, login st
 	ticket := (rand.Text() + rand.Text())[:43]
 	sum := sha256.Sum256([]byte(ticket))
 	expires := w.now().Add(wordPressTicketLifetime).Truncate(time.Second)
-	body, err := json.Marshal(map[string]any{"login": login, "expires": expires.Unix(), "root": site.DocumentRoot(spec.GetAccount(), spec.GetName())})
+	body, err := json.Marshal(map[string]any{"login": login, "expires": expires.Unix(), "root": spec.GetDocumentRoot()})
 	if err != nil {
 		return refusal(agentv1.AgentError_CODE_FAILED, err.Error())
 	}

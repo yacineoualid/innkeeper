@@ -643,6 +643,29 @@ func TestAccountsApply(t *testing.T) {
 	if info, err := os.Stat(home); err != nil || info.Mode().Perm() != 0o750 || owners[home] != 100000 {
 		t.Errorf("home %v %v, owner %d", info, err, owners[home])
 	}
+	// Where its home was elsewhere, for the cage, which runs as the account.
+	oldHome := filepath.Join(a.root, "etc/innkeeper/homes/shop")
+	moved := accountObj("a", "shop", 100000, 1, false)
+	moved.GetAccount().OldHome = "/home2/anna"
+	if r := a.Apply(bg, moved); r.State != agentv1.ObjectState_OBJECT_STATE_READY {
+		t.Fatalf("Apply = %+v", r)
+	}
+	if b, err := os.ReadFile(oldHome); err != nil || string(b) != "/home2/anna\n" {
+		t.Errorf("the old home is %q, %v", b, err)
+	}
+	if info, err := os.Stat(oldHome); err != nil || info.Mode().Perm() != 0o644 {
+		t.Errorf("the old home's file: %v, %v", info, err)
+	}
+	if r := a.Apply(bg, obj); r.State != agentv1.ObjectState_OBJECT_STATE_READY {
+		t.Fatalf("Apply = %+v", r)
+	}
+	if _, err := os.Stat(oldHome); err == nil {
+		t.Error("the old home is still there")
+	}
+	moved.GetAccount().OldHome = "/etc"
+	if r := a.Apply(bg, moved); r.Reason != "BadSpec" {
+		t.Errorf("an old home in /etc: %+v", r)
+	}
 	dropIn := filepath.Join(a.root, "etc/systemd/system/user-100000.slice.d/50-innkeeper.conf")
 	b, err := os.ReadFile(dropIn)
 	if err != nil {

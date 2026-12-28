@@ -247,6 +247,31 @@ func TestSyncRHELSELinux(t *testing.T) {
 	}
 }
 
+// TestSyncMovedSite serves a site as it was on another server: in a folder of
+// its own, with its home at the old place too, and the endings that ran there.
+func TestSyncMovedSite(t *testing.T) {
+	s, run, root := newStack(t, OS{ID: "almalinux", IDLike: []string{"rhel"}, VersionID: "9.5"})
+	touch(t, root, "usr/sbin/httpd", "sys/fs/selinux/enforce", "home/anna/shop.v2+x/index.php")
+	st := phpSite("anna", 100000, "shop", "8.4", "example.com")
+	st.Root, st.OldHome = "/home/anna/shop.v2+x", "/home2/annas"
+	if err := s.Sync(context.Background(), []Site{st}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if run.index(`semanage fcontext -a -t httpd_user_content_t /home/anna/shop\.v2\+x(/.*)?`) < 0 {
+		t.Errorf("the rule for its label in %q", run.cmds)
+	}
+	svc := read(t, root, "etc/systemd/system/innkeeper-php-anna-84.service")
+	if !strings.Contains(svc, "\nBindPaths=/home/anna /home/anna:/home2/annas ") {
+		t.Errorf("service: %s", svc)
+	}
+	conf := read(t, root, "etc/httpd/innkeeper/sites/anna-shop.conf")
+	for _, want := range []string{`<FilesMatch "\.(php|phtml|php5|php7|php8)$">`, `|phps|phar)$">`, "/home/anna/shop.v2+x"} {
+		if !strings.Contains(conf, want) {
+			t.Errorf("no %s in %s", want, conf)
+		}
+	}
+}
+
 func TestStopIdle(t *testing.T) {
 	s, run, root := newStack(t, noble)
 	const alice, bob = "innkeeper-php-alice-84.service", "innkeeper-php-bob-83.service"

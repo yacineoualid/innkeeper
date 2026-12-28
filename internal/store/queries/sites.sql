@@ -3,9 +3,9 @@
 
 -- name: InsertSite :one
 INSERT INTO sites (account_id, name, kind, php_version, app_process_id, container_app_id, container_service, container_port,
-    preview, created_by, created_at, updated_at)
+    preview, folder, created_by, created_at, updated_at)
 VALUES (@account_id, @name, @kind, @php_version, sqlc.narg(app_process_id), sqlc.narg(container_app_id), sqlc.narg(container_service),
-    sqlc.narg(container_port), @preview, @created_by, @now, @now)
+    sqlc.narg(container_port), @preview, @folder, @created_by, @now, @now)
 RETURNING *;
 
 -- name: UpdateSiteStack :one
@@ -18,6 +18,10 @@ UPDATE sites SET kind = @kind, php_version = @php_version, app_process_id = sqlc
     generation = generation + 1, updated_at = @now
 WHERE id = @id AND removed_at IS NULL
 RETURNING *;
+
+-- name: SetSiteFolder :exec
+UPDATE sites SET folder = @folder, generation = generation + 1, updated_at = @now
+WHERE id = @id AND removed_at IS NULL;
 
 -- name: SetSiteLock :exec
 -- Closes a site to visitors, or without a key opens it to everyone.
