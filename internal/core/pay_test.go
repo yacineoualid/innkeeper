@@ -81,7 +81,7 @@ func TestShopPage(t *testing.T) {
 		t.Fatal(err)
 	}
 	for path, want := range map[string]struct{ stripe, listed, stored bool }{
-		"/store": {false, true, true}, "/store/": {false, false, true}, "/store/text/1": {false, false, true},
+		"/store": {false, true, true}, "/store/": {false, false, true}, "/store/text/1": {false, false, true}, "/store/help": {false, true, true}, "/store/help/a-page": {false, true, true}, "/store/helpless": {false, false, true},
 		"/store/done/0123456789abcdef0123456789abcdef": {false, false, false}, "/store/order/1": {true, false, true}, "/store/order/1?period=year": {true, false, true},
 	} {
 		r := httptest.NewRequest(http.MethodGet, path, nil)
@@ -92,7 +92,7 @@ func TestShopPage(t *testing.T) {
 		if w.Body.String() != "the shop" {
 			t.Errorf("%s is %q", path, w.Body)
 		}
-		if strings.Contains(policy, "stripe") != want.stripe || !strings.Contains(policy, "connect-src panel.example.com/rpc/innkeeper.shop.v1.ShopService/") || !strings.Contains(policy, "default-src 'none'") || !strings.Contains(policy, "frame-ancestors 'none'") {
+		if strings.Contains(policy, "stripe") != want.stripe || !strings.Contains(policy, "connect-src panel.example.com/rpc/innkeeper.shop.v1.ShopService/"+map[bool]string{true: " ", false: " panel.example.com/rpc/innkeeper.answers.v1.HelpPageService/;"}[want.stripe]) || !strings.Contains(policy, "default-src 'none'") || !strings.Contains(policy, "frame-ancestors 'none'") {
 			t.Errorf("%s: %s", path, policy)
 		}
 		if !want.stripe && (!strings.Contains(policy, "frame-src 'none'") || h.Get("Cross-Origin-Opener-Policy") != "same-origin") {

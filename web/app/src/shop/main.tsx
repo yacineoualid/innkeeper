@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 // The shop is a page of its own, as that for paying is (ADR-0051, decision 8): it has nothing of
-// the panel, and can call one service of the control plane alone. Each part of it is loaded
+// the panel, and can call two services of the control plane alone, for the shop and for help pages. Each part of it is loaded
 // anew, as only the page for ordering may run the payment service's program.
 
 import { createClient } from "@connectrpc/connect";
-import { createTransport, RPC_PATH, ShopService } from "@innkeeper/api";
+import { createTransport, HelpPageService, RPC_PATH, ShopService } from "@innkeeper/api";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "../styles.css";
@@ -14,12 +14,15 @@ import { ShopApp } from "./ShopApp.tsx";
 const root = document.getElementById("root");
 if (!root) throw new Error("missing #root element");
 
+const transport = createTransport(RPC_PATH);
+
 createRoot(root).render(
   <StrictMode>
     <ShopApp
       path={location.pathname}
       search={location.search}
-      client={createClient(ShopService, createTransport(RPC_PATH))}
+      client={createClient(ShopService, transport)}
+      help={createClient(HelpPageService, transport)}
     />
   </StrictMode>,
 );

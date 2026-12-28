@@ -67,6 +67,8 @@ const (
 	// answering them. Auditors have neither: people write there about themselves.
 	PermSupportRead   = "support.read"
 	PermSupportAnswer = "support.answer"
+	// PermAnswersManage is writing what many read (ADR-0055), such as help pages.
+	PermAnswersManage = "answers.manage"
 )
 
 // permissions lists every known permission. A method that names another one
@@ -75,7 +77,7 @@ var permissions = []string{
 	PermStaffRead, PermStaffManage, PermAuditRead, PermJobsRead, PermJobsManage, PermNodesRead, PermNodesManage,
 	PermHostingRead, PermHostingManage, PermBackupsTake, PermProjectsRead, PermProjectsManage, PermProjectsMake,
 	PermCustomersRead, PermCustomersManage, PermPlansRead, PermPlansManage, PermSalesRead, PermSalesManage, PermBillingRead, PermBillingManage, PermTermsAgree,
-	PermPeopleRead, PermPeopleManage, PermSettingsRead, PermSettingsManage, PermRecoveryKit, PermAiUse, PermSupportRead, PermSupportAnswer,
+	PermPeopleRead, PermPeopleManage, PermSettingsRead, PermSettingsManage, PermRecoveryKit, PermAiUse, PermSupportRead, PermSupportAnswer, PermAnswersManage,
 }
 
 // KnownPermission reports whether p is a permission the control plane knows.
@@ -108,7 +110,7 @@ var roles = []Role{
 			PermStaffRead, PermStaffManage, PermAuditRead, PermJobsRead, PermJobsManage, PermNodesRead, PermNodesManage,
 			PermHostingRead, PermHostingManage, PermBackupsTake, PermProjectsRead, PermProjectsManage, PermProjectsMake,
 			PermCustomersRead, PermCustomersManage, PermPlansRead, PermPlansManage, PermSalesRead, PermSalesManage, PermBillingRead, PermBillingManage,
-			PermPeopleRead, PermPeopleManage, PermSettingsRead, PermSettingsManage, PermRecoveryKit, PermAiUse, PermSupportRead, PermSupportAnswer,
+			PermPeopleRead, PermPeopleManage, PermSettingsRead, PermSettingsManage, PermRecoveryKit, PermAiUse, PermSupportRead, PermSupportAnswer, PermAnswersManage,
 		},
 	},
 	{
@@ -119,7 +121,7 @@ var roles = []Role{
 			PermStaffRead, PermAuditRead, PermJobsRead, PermJobsManage, PermNodesRead, PermNodesManage,
 			PermHostingRead, PermHostingManage, PermBackupsTake, PermProjectsRead, PermProjectsManage, PermProjectsMake,
 			PermCustomersRead, PermCustomersManage, PermPlansRead, PermPlansManage, PermPeopleRead, PermPeopleManage,
-			PermSettingsRead, PermSettingsManage, PermAiUse, PermSupportRead, PermSupportAnswer,
+			PermSettingsRead, PermSettingsManage, PermAiUse, PermSupportRead, PermSupportAnswer, PermAnswersManage,
 		},
 	},
 	{
@@ -135,7 +137,7 @@ var roles = []Role{
 		ID:          RoleSupport,
 		Name:        "Support",
 		Description: "Answers customers and looks after their services.",
-		Permissions: []string{PermStaffRead, PermNodesRead, PermHostingRead, PermProjectsRead, PermCustomersRead, PermPlansRead, PermPeopleRead, PermSupportRead, PermSupportAnswer},
+		Permissions: []string{PermStaffRead, PermNodesRead, PermHostingRead, PermProjectsRead, PermCustomersRead, PermPlansRead, PermPeopleRead, PermSupportRead, PermSupportAnswer, PermAnswersManage},
 	},
 	{
 		ID:          RoleAuditor,

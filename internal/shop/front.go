@@ -98,7 +98,11 @@ func (s *Service) ReadShopfront(ctx context.Context, req *shopv1.ReadShopfrontRe
 		if err != nil {
 			return nil, s.fail(ctx, "see whether people withdraw here", err)
 		}
-		return &shopv1.ReadShopfrontResponse{Host: at.host(), Language: req.GetLanguage(), Withdraw: withdraw}, nil
+		pages, err := q.AreThereHelpPages(ctx)
+		if err != nil {
+			return nil, s.fail(ctx, "see whether there are help pages", err)
+		}
+		return &shopv1.ReadShopfrontResponse{Host: at.host(), Language: req.GetLanguage(), Withdraw: withdraw, HelpPages: pages}, nil
 	}
 	if err != nil {
 		return nil, s.fail(ctx, "open the shop", err)
@@ -125,6 +129,9 @@ func (s *Service) front(ctx context.Context, q *db.Queries, at place, wanted str
 		return nil, err
 	}
 	if out.Domains, err = s.sellsDomains(ctx, q, at); err != nil {
+		return nil, err
+	}
+	if out.HelpPages, err = q.AreThereHelpPages(ctx); err != nil {
 		return nil, err
 	}
 	out.HelpEmail, err = q.AnswersGoTo(ctx, db.AnswersGoToParams{Topic: "other"})

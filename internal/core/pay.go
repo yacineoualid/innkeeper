@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/answers/v1/answersv1connect"
 	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/billing/v1/billingv1connect"
 	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/shop/v1/shopv1connect"
 	"github.com/yacineoualid/innkeeper/internal/pay"
@@ -33,7 +34,7 @@ func newPayPage(assets fs.FS, from pay.Sources) http.Handler {
 // withService sets the rules for a page that runs the program of a payment service, and may
 // call one service of the control plane.
 func withService(h http.Header, host, service string, from pay.Sources) {
-	h.Set("Content-Security-Policy", alonePolicy(host, service, from))
+	h.Set("Content-Security-Policy", alonePolicy(host, from, service))
 	// The service may open windows of its own, such as PayPal's. A window with another page of
 	// ours, which has "same-origin", is cut off from this one all the same.
 	h.Set("Cross-Origin-Opener-Policy", "same-origin-allow-popups")
@@ -50,8 +51,9 @@ func newShopPage(assets fs.FS, from pay.Sources) http.Handler {
 			withService(h, r.Host, shopv1connect.ShopServiceName, from)
 			h.Set("X-Robots-Tag", "noindex")
 		default:
-			h.Set("Content-Security-Policy", alonePolicy(r.Host, shopv1connect.ShopServiceName, pay.Sources{}))
-			if r.URL.Path != "/store" {
+			h.Set("Content-Security-Policy", alonePolicy(r.Host, pay.Sources{}, shopv1connect.ShopServiceName, answersv1connect.HelpPageServiceName))
+			// Help pages are for whoever looks for them (ADR-0055, decision 2).
+			if r.URL.Path != "/store" && r.URL.Path != "/store/help" && !strings.HasPrefix(r.URL.Path, "/store/help/") {
 				h.Set("X-Robots-Tag", "noindex")
 			}
 		}
@@ -74,14 +76,18 @@ func quoted(sources []string) string {
 	return b.String()
 }
 
-// alonePolicy lets a page call one service of the control plane, and load from us and from
+// alonePolicy lets a page call some services of the control plane, and load from us and from
 // somebody else what it needs, and nothing more.
-func alonePolicy(host, service string, from pay.Sources) string {
+func alonePolicy(host string, from pay.Sources, services ...string) string {
 	// The path is a part of the rule. Without a host that can be named, the page still works,
 	// and what it may call here is wider.
 	own := "'self'"
 	if hostLike.MatchString(host) {
-		own = host + RPCPrefix + "/" + service + "/"
+		all := make([]string, len(services))
+		for i, s := range services {
+			all[i] = host + RPCPrefix + "/" + s + "/"
+		}
+		own = strings.Join(all, " ")
 	}
 	rule := func(name, own string, others []string) string {
 		return name + " " + strings.Join(append([]string{own}, others...), " ")

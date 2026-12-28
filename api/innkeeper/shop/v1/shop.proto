@@ -100,6 +100,8 @@ message ReadShopfrontResponse {
   bool domains = 9;
   // Where to write with a question: to the support, or else to whoever sells.
   string help_email = 10;
+  // Whether there are help pages.
+  bool help_pages = 11;
 }
 
 message FindNamesRequest {

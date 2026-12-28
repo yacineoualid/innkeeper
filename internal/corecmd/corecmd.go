@@ -36,6 +36,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/access"
 	"github.com/yacineoualid/innkeeper/internal/advice"
 	"github.com/yacineoualid/innkeeper/internal/ai"
+	"github.com/yacineoualid/innkeeper/internal/answers"
 	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/backups"
 	"github.com/yacineoualid/innkeeper/internal/billing"
@@ -447,6 +448,7 @@ type services struct {
 	billing *billing.Service
 	reports *reports.Service
 	support *support.Service
+	answers *answers.Service
 	domains *domains.Service
 	leaving *leaving.Service
 	shop    *shop.Service
@@ -486,6 +488,7 @@ func (s *services) register(server *connect.Server, st *store.Store, log *slog.L
 	s.billing.Register(server)
 	s.reports.Register(server)
 	s.support.Register(server)
+	s.answers.Register(server)
 	s.domains.Register(server)
 	s.leaving.Register(server)
 	s.shop.Register(server)
@@ -496,6 +499,7 @@ func (s *services) register(server *connect.Server, st *store.Store, log *slog.L
 func (s *services) routes() map[string]http.Handler {
 	routes := s.hosting.Routes()
 	maps.Copy(routes, s.backups.Routes())
+	maps.Copy(routes, s.answers.Routes())
 	return routes
 }
 
@@ -583,6 +587,10 @@ func newServices(ctx context.Context, o options, st *store.Store, keyring *secre
 			return noticeSvc.Send(ctx, tx, q, nil, notices.Reports, subject, text)
 		},
 	}, log)
+	answerSvc, err := answers.New(st, answers.Config{}, log)
+	if err != nil {
+		return nil, err
+	}
 	supportSvc := support.New(st, support.Config{
 		PublicURL: o.publicURL, Host: reports.HostFor, Emails: noticeSvc.Emails, Send: noticeSvc.Deliver, Publish: runner.Publish, Keyring: keyring,
 		LookupTXT: net.DefaultResolver.LookupTXT, Ask: nodeSvc.Ask, Scanner: &viruses.Looker{Ask: nodeSvc.Ask, Every: 3 * time.Second},
@@ -658,7 +666,7 @@ func newServices(ctx context.Context, o options, st *store.Store, keyring *secre
 	return &services{
 		ai:     aiSvc,
 		inside: inside,
-		advice: adviceSvc, sales: salesSvc, billing: billingSvc, reports: reportSvc, support: supportSvc, domains: domainSvc, leaving: leavingSvc,
+		advice: adviceSvc, sales: salesSvc, billing: billingSvc, reports: reportSvc, support: supportSvc, answers: answerSvc, domains: domainSvc, leaving: leavingSvc,
 		shop: shopSvc,
 		jobs: runner, nodes: nodeSvc, hosting: hostingSvc, backups: backupSvc, setup: setupSvc, monitor: monitorSvc, firewall: firewallSvc, guard: guardSvc, quota: quotaSvc, updates: updateSvc,
 		access: accessSvc, customers: customerSvc, backIn: backInSvc, notices: noticeSvc,

@@ -97,3 +97,4 @@ export function createTransport(
 ): Transport {
   return createConnectTransport({ baseUrl, useHttpGet: true, interceptors });
 }
+export * from "./gen/innkeeper/answers/v1/pages_pb.ts";

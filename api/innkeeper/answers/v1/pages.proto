@@ -1,0 +1,222 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.answers.v1;
+
+import "google/protobuf/timestamp.proto";
+import "innkeeper/options/v1/options.proto";
+
+// HelpPageService shows the host's help pages (ADR-0055, decisions 1 to 6). Those that are for customers
+// only are there for whoever is signed in.
+service HelpPageService {
+  // ListHelpPages returns all pages, or those that fit some words, the best first.
+  rpc ListHelpPages(ListHelpPagesRequest) returns (ListHelpPagesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.access) = ACCESS_PUBLIC;
+  }
+
+  // ReadHelpPage returns one, and counts that it was read.
+  rpc ReadHelpPage(ReadHelpPageRequest) returns (ReadHelpPageResponse) {
+    option (innkeeper.options.v1.access) = ACCESS_PUBLIC;
+  }
+
+  // SayWhetherItHelped is counted, without who said so.
+  rpc SayWhetherItHelped(SayWhetherItHelpedRequest) returns (SayWhetherItHelpedResponse) {
+    option (innkeeper.options.v1.access) = ACCESS_PUBLIC;
+  }
+}
+
+// HelpEditorService is where the staff write the pages.
+service HelpEditorService {
+  rpc ListWrittenPages(ListWrittenPagesRequest) returns (ListWrittenPagesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "answers.manage";
+  }
+
+  rpc ReadWrittenPage(ReadWrittenPageRequest) returns (ReadWrittenPageResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "answers.manage";
+  }
+
+  // SavePage adds a page as a draft, or changes one that has an ID. What is published changes at once.
+  rpc SavePage(SavePageRequest) returns (SavePageResponse) {
+    option (innkeeper.options.v1.permission) = "answers.manage";
+  }
+
+  // PublishPage shows a page to its readers, or makes it a draft again.
+  rpc PublishPage(PublishPageRequest) returns (PublishPageResponse) {
+    option (innkeeper.options.v1.permission) = "answers.manage";
+  }
+
+  rpc DeletePage(DeletePageRequest) returns (DeletePageResponse) {
+    option (innkeeper.options.v1.permission) = "answers.manage";
+  }
+
+  // AddPagePicture draws a picture anew and keeps it. A text shows it with ![What one sees](picture:ID).
+  // It goes after a day if no page has it.
+  rpc AddPagePicture(AddPagePictureRequest) returns (AddPagePictureResponse) {
+    option (innkeeper.options.v1.permission) = "answers.manage";
+  }
+
+  // ListUsualPages returns the pages that Innkeeper brings.
+  rpc ListUsualPages(ListUsualPagesRequest) returns (ListUsualPagesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "answers.manage";
+  }
+
+  // TakeUsualPages makes drafts of some of them, in each language that there is not yet.
+  rpc TakeUsualPages(TakeUsualPagesRequest) returns (TakeUsualPagesResponse) {
+    option (innkeeper.options.v1.permission) = "answers.manage";
+  }
+}
+
+// PageSubject is what a page is about.
+enum PageSubject {
+  PAGE_SUBJECT_UNSPECIFIED = 0;
+  PAGE_SUBJECT_SITES = 1;
+  PAGE_SUBJECT_EMAIL = 2;
+  PAGE_SUBJECT_DOMAINS = 3;
+  // Files, databases and backups.
+  PAGE_SUBJECT_DATA = 4;
+  PAGE_SUBJECT_BILLS = 5;
+  // Signing in, and people.
+  PAGE_SUBJECT_ACCOUNT = 6;
+  PAGE_SUBJECT_OTHER = 7;
+}
+
+// PageInList is a page, in short.
+message PageInList {
+  // Its name in addresses, such as "setting-up-your-mail-program". A page has the same in all languages.
+  string slug = 1;
+  // "en" or "de".
+  string language = 2;
+  PageSubject subject = 3;
+  string title = 4;
+  // How it begins, without marks.
+  string begins = 5;
+  bool customers_only = 6;
+}
+
+message ListHelpPagesRequest {
+  // A page that is not there in this language is returned in the other one.
+  string language = 1;
+  // Empty for all.
+  string text = 2;
+}
+
+message ListHelpPagesResponse {
+  // At most 20 if somebody looks for words.
+  repeated PageInList pages = 1;
+}
+
+message ReadHelpPageRequest {
+  string slug = 1;
+  string language = 2;
+}
+
+message ReadHelpPageResponse {
+  PageInList page = 1;
+  // With a little Markdown: headings, lists, bold, code, links and pictures.
+  string text = 2;
+  google.protobuf.Timestamp changed_at = 3;
+}
+
+message SayWhetherItHelpedRequest {
+  string slug = 1;
+  string language = 2;
+  bool helped = 3;
+}
+
+message SayWhetherItHelpedResponse {}
+
+// WrittenPage is a page as the staff see it.
+message WrittenPage {
+  string id = 1;
+  PageInList page = 2;
+  // Unset for a draft.
+  google.protobuf.Timestamp published_at = 3;
+  google.protobuf.Timestamp changed_at = 4;
+  uint64 read = 5;
+  uint32 helped = 6;
+  uint32 not_helped = 7;
+  // Whether it is as Innkeeper brought it.
+  bool as_brought = 8;
+}
+
+message ListWrittenPagesRequest {}
+
+message ListWrittenPagesResponse {
+  repeated WrittenPage pages = 1;
+}
+
+message ReadWrittenPageRequest {
+  string id = 1;
+}
+
+message ReadWrittenPageResponse {
+  WrittenPage page = 1;
+  string text = 2;
+}
+
+message SavePageRequest {
+  // Empty for a new one.
+  string id = 1;
+  // For a new one that is the same as another one in another language. Else it is made from the title.
+  string slug = 2;
+  // Only for a new one.
+  string language = 3;
+  PageSubject subject = 4;
+  string title = 5;
+  string text = 6;
+  bool customers_only = 7;
+}
+
+message SavePageResponse {
+  string id = 1;
+}
+
+message PublishPageRequest {
+  string id = 1;
+  bool published = 2;
+}
+
+message PublishPageResponse {}
+
+message DeletePageRequest {
+  string id = 1;
+}
+
+message DeletePageResponse {}
+
+message AddPagePictureRequest {
+  // At most 2.5 MB.
+  bytes content = 1;
+}
+
+message AddPagePictureResponse {
+  string id = 1;
+}
+
+message ListUsualPagesRequest {}
+
+message ListUsualPagesResponse {
+  repeated UsualPage pages = 1;
+}
+
+message UsualPage {
+  string slug = 1;
+  PageSubject subject = 2;
+  // By language.
+  map<string, string> titles = 3;
+  // The languages in which it is there already.
+  repeated string taken = 4;
+}
+
+message TakeUsualPagesRequest {
+  repeated string slugs = 1;
+}
+
+message TakeUsualPagesResponse {
+  uint32 made = 1;
+}
