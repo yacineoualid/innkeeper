@@ -206,8 +206,9 @@ shop-reports)
 	expect "of 30 reports from one place" "$taken taken, then $got" "20 taken, then 429"
 	expect "who is not signed in reads them" "$(status innkeeper.report.v1.ReportService/ListReports '{}')" 401
 	emails=/var/lib/ik-server-checks/mail/emails
+	# Each is there twice: as text, and as it came.
 	for _ in {1..60}; do
-		n=$(grep -rlF "$to" "$emails" | wc -l)
+		n=$(grep -rlF --include='*.txt' "$to" "$emails" | wc -l)
 		((n >= 20)) && break
 		sleep 1
 	done
