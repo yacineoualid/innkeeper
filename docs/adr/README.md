@@ -53,6 +53,12 @@ Each significant technical choice is recorded here as a short ADR, so the reason
 | [0047](0047-invoices-and-the-ledger.md) | Invoices, payments and the ledger | Proposed (accepted with its merge) |
 | [0048](0048-subscriptions-that-renew.md) | Subscriptions that renew | Proposed (accepted with its merge) |
 | [0049](0049-cards-and-other-ways-to-pay.md) | Cards and other ways to pay | Proposed (accepted with its merge) |
+| [0050](0050-when-somebody-does-not-pay.md) | When somebody does not pay | Proposed (accepted with its merge) |
+| [0051](0051-the-shop.md) | The shop | Proposed (accepted with its merge) |
+| [0052](0052-strangers.md) | Strangers | Proposed (accepted with its merge) |
+| [0053](0053-domains.md) | Domains | Proposed (accepted with its merge) |
+| [0054](0054-the-support-desk.md) | The support desk | Proposed (accepted with its merge) |
+| [0055](0055-answers-before-the-question.md) | Answers before the question | Proposed (accepted with its merge) |
 
 ## Process
 
