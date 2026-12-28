@@ -40,7 +40,8 @@ export function StatusDesk() {
       </Card>
     );
   }
-  const now = new Date();
+  // By the clock that said when things began and ended, and not by the reader's.
+  const now = data.now ? timestampDate(data.now) : new Date();
   const begun = (e: DeskEntry) => !e.entry?.beganAt || timestampDate(e.entry.beganAt) <= now;
   const over = (e: DeskEntry) => !!e.entry?.endsAt && timestampDate(e.entry.endsAt) <= now;
   const parts: [string, string, DeskEntry[]][] = [
