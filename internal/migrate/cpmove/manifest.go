@@ -125,8 +125,11 @@ type Mail struct {
 	// Autoresponders counts the addresses with an autoresponder.
 	Autoresponders int `json:"autoresponders"`
 	// DefaultMailboxBytes is the size of the account's own mailbox, which
-	// collects mail for the system user.
+	// collects mail for the system user, and DefaultMessages how many it has.
 	DefaultMailboxBytes int64 `json:"default_mailbox_bytes"`
+	DefaultMessages     int64 `json:"default_messages"`
+	// Format is how messages are kept: "maildir", a file for each, or "mdbox".
+	Format string `json:"format,omitempty"`
 }
 
 // MailAccount is a mailbox.
@@ -137,6 +140,7 @@ type MailAccount struct {
 	PasswordScheme string `json:"password_scheme"`
 	MailboxBytes   int64  `json:"mailbox_bytes"`
 	MailboxFiles   int64  `json:"mailbox_files"`
+	Messages       int64  `json:"messages"`
 }
 
 // Forwarder sends mail for an address, or for every other address of a

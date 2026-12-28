@@ -211,14 +211,22 @@ func TestMail(t *testing.T) {
 	refused("one that leads round", err, connect.CodeInvalidArgument, "info@example.com would lead back to itself")
 	_, err = save("me", "me@example.com")
 	refused("one that leads to itself", err, connect.CodeInvalidArgument, "would lead back to itself")
-	_, err = save("anna", "x@far.example")
-	refused("a mailbox's", err, connect.CodeAlreadyExists, "there is a mailbox")
+	_, err = save("anna", "Anna@example.com")
+	refused("a mailbox's that leads to itself", err, connect.CodeInvalidArgument, "the mailbox gets its mail anyway")
 	_, err = save("x")
 	refused("to nowhere", err, connect.CodeInvalidArgument, "from 1 to 50")
 	_, err = save("x", "nobody")
 	refused("to nonsense", err, connect.CodeInvalidArgument, "is not an address")
-	_, err = create(&hostingv1.CreateMailboxRequest{Name: "info"})
-	refused("a mailbox of the same name", err, connect.CodeAlreadyExists, "leads to others already")
+	// A mailbox may have copies of its mail sent on, whichever of the two was first.
+	copies, err := save("anna", "anna@example.com", "x@far.example")
+	if err != nil || strings.Join(copies.GetTo(), " ") != "x@far.example" {
+		t.Errorf("copies: %v, %v", copies, err)
+	}
+	_, err = save("bert", "sales@example.com")
+	refused("copies that come back", err, connect.CodeInvalidArgument, "bert@example.com would lead back to itself")
+	if _, err := mail.RemoveMailAddress(h.owner, &hostingv1.RemoveMailAddressRequest{DomainId: d.GetId(), AddressId: copies.GetId()}); err != nil {
+		t.Error(err)
+	}
 
 	rest := func(to string) (*hostingv1.MailDomain, error) {
 		res, err := mail.SetRest(h.owner, &hostingv1.SetRestRequest{DomainId: d.GetId(), To: to})

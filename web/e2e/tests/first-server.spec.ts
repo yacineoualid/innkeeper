@@ -3805,9 +3805,9 @@ test("brings an account of cPanel here, which goes live when somebody says so", 
     const sites = page.getByRole("region", { name: "Sites and domains" });
     await expect(sites.getByText(`second-${arriving.domain}`, { exact: true })).toBeVisible();
     await expect(sites.getByText(/^ ?In public_html\/blog, with PHP/)).toBeVisible();
-    await expect(
-      page.getByRole("region", { name: "Mail" }).getByText("Stays behind"),
-    ).toBeVisible();
+    const post = page.getByRole("region", { name: "Mail" });
+    await expect(post.getByText("5 messages, with its password.")).toBeVisible();
+    await expect(post.getByText(/It also led to a program/)).toBeVisible();
     await expect(
       page.getByRole("region", { name: "Scheduled jobs" }).getByText(/@reboot is not a schedule/),
     ).toBeVisible();
@@ -3821,6 +3821,9 @@ test("brings an account of cPanel here, which goes live when somebody says so", 
   });
   await expect(report.getByText(/files in .* folders came along/)).toBeVisible();
   await expect(report.getByText(/databases are here whole/)).toBeVisible();
+  await expect(
+    report.getByText("3 mailboxes have what is in the archive: 8 messages."),
+  ).toBeVisible();
   await expect(
     report.getByRole("listitem").filter({ hasText: `${arriving.name}_Old-1` }),
   ).toContainText("public_html/settings.old.php");
@@ -3836,6 +3839,7 @@ test("brings an account of cPanel here, which goes live when somebody says so", 
   const moveUrl = page.url();
   arriving.uid = await ensureAccount(arriving.name);
   systemCheck("move-closed", arriving.name, arriving.uid, arriving.domain);
+  systemCheck("move-mail", arriving.name, arriving.uid, arriving.domain);
   await page.goto(moveUrl);
   await goLive();
   await page.getByRole("link", { name: `Open the project ${arriving.name}` }).click();

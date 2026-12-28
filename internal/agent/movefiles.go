@@ -41,6 +41,10 @@ type moveJob struct {
 	home   *landing.Home
 	wanted []*wantedPassword
 	tries  int
+	// filled are the mailboxes that get something, and boxes those that get messages,
+	// by their folders in the archive.
+	filled []*moveMailbox
+	boxes  map[string]*moveMailbox
 	// certs are the certificates that were in the archive, by domain.
 	certs map[string][]byte
 	seen  map[*agentv1.MoveDatabase]bool
@@ -93,6 +97,10 @@ func (m *moves) run(ctx context.Context, q *agentv1.StartMoveRequest, res *agent
 		return err
 	}
 	if err := j.readyDatabases(ctx); err != nil {
+		return err
+	}
+	defer j.closeMail()
+	if err := j.readyMail(ctx); err != nil {
 		return err
 	}
 	a, err := cpmove.Open(p)
@@ -266,6 +274,9 @@ func (j *moveJob) bring(ctx context.Context, a *cpmove.Archive) error {
 	if err := j.moveHome(0); err != nil {
 		return fmt.Errorf("the files could not be put in their places: %w", err)
 	}
+	if err := j.placeMail(ctx); err != nil {
+		return err
+	}
 	if err := j.sites.relabel(ctx, j.acct); err != nil {
 		j.log.Error("label the files of an account's sites again", "account", j.acct, "error", err)
 	}
@@ -303,6 +314,11 @@ func (j *moveJob) entry(ctx context.Context, rel string, h *tar.Header, r io.Rea
 	case sub == "":
 		return nil
 	case top == "homedir":
+		if rel, ok := mailOf(sub); ok {
+			if taken, err := j.mailEntry(rel, h, r); taken || err != nil {
+				return err
+			}
+		}
 		j.m.is("files")
 		return j.home.Entry(sub, h, r)
 	case r == nil:

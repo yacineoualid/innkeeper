@@ -277,6 +277,11 @@ describe("MovePage", () => {
               { name: "anna_shop", found: true },
               { name: "anna_old", files: ["public_html/old.php"] },
             ],
+            mailboxes: [
+              { address: "info@example.com", messages: 1200n, bytes: 5000n },
+              { address: "bert@example.com", messages: 3n, bytes: 5000n },
+              { address: "old@example.com", messages: 2n, problem: "One was cut short." },
+            ],
           },
         }),
         {
@@ -293,6 +298,10 @@ describe("MovePage", () => {
     expect(screen.getByText("One database is here whole.")).toBeInTheDocument();
     expect(screen.getByText(/It has 1 table here, and 2 in the archive/)).toBeInTheDocument();
     expect(screen.getByText(/public_html\/old.php/)).toBeInTheDocument();
+    expect(
+      screen.getByText("2 mailboxes have what is in the archive: 1,203 messages."),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/2 messages, .* One was cut short./)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Open the project anna" })).toHaveAttribute(
       "href",
       "/panel/projects/p1",

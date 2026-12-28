@@ -343,6 +343,64 @@ func TestMove(t *testing.T) {
 	}
 }
 
+// TestMoveMail makes the mailboxes of an account, with the passwords they had, and has
+// the server fill them.
+func TestMoveMail(t *testing.T) {
+	b := newBed(t)
+	b.exec(`UPDATE nodes SET roles = '{web,mail-mx,mail-store,mail-out}', facts = '{"hostname":"host1.host.example"}'`)
+	a := anna()
+	a.Forwards = map[string]string{"*": "anna", "info@example.com": "anna@example.org", "sales@example.com": "info@example.com"}
+	a.Files = map[string]string{"homedir/mail/cur/1.a": "x", "homedir/.autorespond/info@example.com": "Subject: Away\n\nBack in June\n"}
+	b.archives["cpmove-anna.tar.gz"] = a
+	m := b.look("cpmove-anna.tar.gz")
+	if got := lines(b.get(m.GetId(), nil)); !strings.Contains(got, "MOVE_WORD_COMES info@example.com: 3 messages, with its password.") {
+		t.Errorf("the list:\n%s", got)
+	}
+	if raw := b.text(`SELECT encode(contents_sealed, 'escape') || manifest::text FROM moves`); strings.Contains(raw, "inkpflaume") || strings.Contains(raw, "PRIVATE KEY") || strings.Contains(raw, "Back in June") {
+		t.Error("a hash, a key or what somebody wrote is in the database as it is")
+	}
+	if _, err := b.s.StartMove(b.owner, &movesv1.StartMoveRequest{Id: m.GetId()}); err != nil {
+		t.Fatal(err)
+	}
+	if got := b.text(`SELECT d.name || ' ' || d.selector || ' ' || (d.public_key LIKE 'v=DKIM1; k=rsa; p=MII%') || ' ' || d.rest FROM mail_domains d`); got != "example.com default true anna@example.com" {
+		t.Errorf("the domain: %s", got)
+	}
+	if got := b.text(`SELECT string_agg(b.name || ' ' || b.size_bytes || ' ' || coalesce(p.name || ' ' || left(p.hash, 21), 'no password'), ', ' ORDER BY b.name) FROM mailboxes b LEFT JOIN mail_passwords p ON p.mailbox_id = b.id`); got !=
+		"anna 1073741824 no password, info 1073741824 From the old server {CRYPT}$6$inkpflaume$" {
+		t.Errorf("mailboxes: %s", got)
+	}
+	if got := b.text(`SELECT string_agg(name || ' to ' || array_to_string(leads_to, ' '), ', ' ORDER BY name) FROM mail_addresses`); got != "info to anna@example.org, sales to info@example.com" {
+		t.Errorf("addresses: %s", got)
+	}
+	if got := b.text(`SELECT string_agg(action || ' ' || (details->>'address'), ', ' ORDER BY id) FROM audit_events WHERE details ? 'address'`); got !=
+		"mail.mailbox_created info@example.com, mail.mailbox_created anna@example.com, mail.address_saved info@example.com, mail.address_saved sales@example.com" {
+		t.Errorf("the audit log: %s", got)
+	}
+
+	b.step()
+	q := b.asked.GetMailboxes()
+	if len(q) != 2 || q[0].GetName() != "example.com/info" || q[0].GetAddress() != "info@example.com" || !strings.Contains(q[0].GetRules(), "Back in June") || q[1].GetName() != "." || q[1].GetTo() != b.text(`SELECT id::text FROM mailboxes WHERE name = 'anna'`) {
+		t.Errorf("the server was asked for %v", q)
+	}
+	b.result = &agentv1.MoveResult{Mailboxes: []*agentv1.MovedMailbox{{Address: "info@example.com", Messages: 3, Bytes: 500}, {Address: "anna@example.com", Problem: "x"}}}
+	b.step()
+	r := b.get(m.GetId(), nil).GetReport().GetMailboxes()
+	if len(r) != 2 || r[0].GetMessages() != 3 || r[0].GetBytes() != 500 || r[1].GetProblem() != "x" {
+		t.Errorf("the report: %v", r)
+	}
+
+	// The mail of a domain can be here once.
+	b.archives["cpmove-again.tar.gz"] = func() cpmovetest.Account {
+		x := anna()
+		x.User, x.Databases = "again", nil
+		return x
+	}()
+	m = b.look("cpmove-again.tar.gz")
+	if got := b.get(m.GetId(), nil); !got.GetUndecided() || strings.Count(lines(got), "MOVE_WORD_DECIDE example.com: ") != 2 {
+		t.Errorf("the second list:\n%s", lines(got))
+	}
+}
+
 func TestMoveFails(t *testing.T) {
 	b := newBed(t)
 	b.archives["a.tar"] = anna()

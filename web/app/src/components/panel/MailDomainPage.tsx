@@ -70,6 +70,7 @@ export function MailDomainPage({
       <Mailboxes
         domain={d}
         mailboxes={boxes}
+        addresses={addresses}
         usual={mail.usualSizeBytes}
         looksForSpam={mail.looksForSpam}
         mayOpen={mail.mayOpen}

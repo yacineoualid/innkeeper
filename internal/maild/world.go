@@ -184,8 +184,8 @@ func (v *view) box(address string) bool {
 // it (RFC 2142).
 var caretaker = []string{"postmaster", "abuse", "hostmaster", "webmaster"}
 
-// leads returns where an address here leads: to a mailbox, which leads to itself,
-// or to others. It returns nothing for one that is not here or does not exist.
+// leads returns where an address here leads: to a mailbox, which leads to itself and
+// may have copies sent to others, or only to others. It returns nothing for one that is not here or does not exist.
 func (v *view) leads(address string) []string {
 	name, domain, ok := split(address)
 	if !ok || !v.receives(domain) {
@@ -204,7 +204,7 @@ func (v *view) leads(address string) []string {
 	switch to := d.forwards[name]; {
 	case d.boxes[name]:
 		// With what comes after a "+", which its owner may want to sort by.
-		return []string{strings.ToLower(address)}
+		return append([]string{strings.ToLower(address)}, to...)
 	case len(to) > 0:
 		return to
 	case v.report(address):

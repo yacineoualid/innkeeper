@@ -53,6 +53,8 @@ type moves struct {
 	wake   chan struct{}
 	// looking has room for as many looks as may go on at once.
 	looking chan struct{}
+	// waitMailbox is for how long a move waits for its mailboxes.
+	waitMailbox time.Duration
 
 	mu     sync.Mutex
 	ctx    context.Context // of the background, for looks; nil before it
@@ -97,7 +99,7 @@ type moveState struct {
 func newMoves(r *restores, stateDir string) *moves {
 	m := &moves{
 		restores: r, folder: filepath.Join(stateDir, arrivalsDir), state: filepath.Join(r.host.Root, movesDir),
-		unpack: unpackForeignInCage(systemdManager{root: "/"}), log: r.log, wake: make(chan struct{}, 1), looking: make(chan struct{}, 2),
+		unpack: unpackForeignInCage(systemdManager{root: "/"}), log: r.log, wake: make(chan struct{}, 1), looking: make(chan struct{}, 2), waitMailbox: waitMailbox,
 	}
 	r.moving = m.goesOn
 	return m

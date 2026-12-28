@@ -5,6 +5,7 @@ import {
   type Move,
   type MoveDatabaseReport,
   type MoveLine,
+  type MoveMailboxReport,
   MovePart,
   type MoveReport,
   MoveState,
@@ -88,6 +89,8 @@ export function atWords(m: Pick<Move, "state" | "at" | "bytesRead" | "bytes">): 
       return "The server makes the places for the files.";
     case "files":
       return `The server unpacks the files.${read}`;
+    case "mail":
+      return `The server fills the mailboxes.${read}`;
     case "certificates":
       return "The server takes over the certificates.";
     default:
@@ -118,6 +121,17 @@ export function databaseTrouble(d: MoveDatabaseReport): string {
     .join(" ");
 }
 
+/** What came into a mailbox, and what did not. */
+export const mailboxWords = (m: MoveMailboxReport) =>
+  [
+    m.messages > 0n || !m.problem
+      ? `${count(m.messages, "message", "messages")}, ${formatBytes(m.bytes)}.`
+      : "",
+    m.problem,
+  ]
+    .filter(Boolean)
+    .join(" ");
+
 /** The report as a text to keep, with the list that it came from. */
 export function reportText(r: Pick<GetMoveResponse, "move" | "lines" | "report">): string {
   const m = r.move;
@@ -145,6 +159,7 @@ export function reportText(r: Pick<GetMoveResponse, "move" | "lines" | "report">
           : `Database user ${u.name}: it has a new password. ${u.files.length > 0 ? `These files name it: ${u.files.join(", ")}` : "No file names it."}`,
       );
     }
+    for (const b of r.report.mailboxes) out.push(`Mailbox ${b.address}: ${mailboxWords(b)}`);
     for (const c of r.report.certificates) out.push(`Certificate of ${c.domain}: ${c.problem}`);
     for (const l of r.report.leftOut) {
       out.push(

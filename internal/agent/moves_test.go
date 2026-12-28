@@ -25,6 +25,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/agent/dump"
 	"github.com/yacineoualid/innkeeper/internal/hosting/account"
 	"github.com/yacineoualid/innkeeper/internal/hosting/database"
+	"github.com/yacineoualid/innkeeper/internal/hosting/post"
 	"github.com/yacineoualid/innkeeper/internal/migrate/cpmove"
 	"github.com/yacineoualid/innkeeper/internal/migrate/cpmovetest"
 	"github.com/yacineoualid/innkeeper/internal/migrate/landing"
@@ -224,6 +225,84 @@ func TestMove(t *testing.T) {
 	}
 	if _, err := os.Stat(b.m.dir("alice")); err == nil || len(b.edge.brought) != 0 {
 		t.Error("something of it is left")
+	}
+}
+
+// TestMoveMail fills mailboxes: with what is a message, its number and its folder, and
+// nothing else.
+func TestMoveMail(t *testing.T) {
+	a := anna()
+	box := "homedir/mail/example.com/info/"
+	a.Files["homedir/mail/cur/9.own.source,S=4:2,"] = "mine"
+	a.Files["homedir/mail/dovecot-uidlist"] = "3 V7 N10 Gx\n9 :9.own.source,S=4\n"
+	a.Files["homedir/mail/example.com/other/cur/8.x.source,S=4:2,S"] = "lost"
+	a.Files[box+"dovecot.index"], a.Files[box+"maildirsize"], a.Files[box+"cur/.hidden"] = "x", "x", "x"
+	a.Files[box+"tmp/half"] = "x"
+	a.Files[box+"dovecot-keywords"] = "0 Important\n"
+	name := a.Message("info", 0)
+	a.Same = map[string]string{
+		box + ".Archive/cur/7.copy.source,S=9:2,S":  name,
+		box + ".Archive/cur/6.lost.source,S=9:2,S":  "homedir/mail/example.com/other/cur/8.x.source,S=4:2,S",
+		"homedir/mail/.Copies/cur/5.copy.source:2,": name,
+	}
+	b := newMoveBed(t, a)
+	b.withMail()
+	d := b.objects[post.DomainKind][0].GetMailDomain()
+	d.Mailboxes = append(d.Mailboxes, &agentv1.MailboxSpec{Id: "now-3", Name: "carl"})
+	b.m.waitMailbox = 0
+	old := "home/.innkeeper/mail/alice/now-2/Maildir/cur/1.before.h:2,S"
+	b.file(old, "of a first try", 0o600)
+	b.file("home/.innkeeper/mail/alice/now-2/own-rules/webmail.sieve", "discard;", 0o600)
+	q := b.ask()
+	q.Mailboxes = []*agentv1.MoveMailbox{
+		{Name: "example.com/info", To: "now-2", Address: "info@example.com", Rules: "vacation \"x\";\n"},
+		{Name: ".", To: "now-1", Address: "anna@example.com"},
+		{Name: "example.com/gone", To: "now-9", Address: "gone@example.com"},
+		{To: "now-3", Address: "carl@example.com", Rules: "keep;\n"},
+	}
+	res := b.move(q)
+	if res.GetProblem() != "" || len(res.GetMailboxes()) != 4 {
+		t.Fatalf("%v", res)
+	}
+	info, own, gone, carl := res.GetMailboxes()[0], res.GetMailboxes()[1], res.GetMailboxes()[2], res.GetMailboxes()[3]
+	if info.GetMessages() != 4 || info.GetBytes() == 0 || !strings.Contains(info.GetProblem(), "Not all of its messages could be brought here: a message is the same as one that does not come along.") {
+		t.Errorf("info: %v", info)
+	}
+	if own.GetMessages() != 2 || own.GetProblem() != "" || carl.GetProblem() != "" {
+		t.Errorf("the account's own: %v, and carl's %v", own, carl)
+	}
+	if gone.GetMessages() != 0 || !strings.Contains(gone.GetProblem(), "the mailbox is not on this server.") {
+		t.Errorf("gone: %v", gone)
+	}
+	in := "home/.innkeeper/mail/alice/now-2/"
+	for name, want := range map[string]string{
+		in + "Maildir/" + strings.TrimPrefix(name, box): "Hello info.", in + "Maildir/.Archive/cur/7.copy.source,S=9:2,S": "Hello info.", in + "Maildir/dovecot-uidlist": "3 V1700000000",
+		in + "Maildir/dovecot-keywords": "Important", in + "Maildir/subscriptions": "Trash",
+		in + "Maildir/dovecot.index": "none", in + "Maildir/maildirsize": "none", in + "Maildir/tmp/half": "none", in + "Maildir/cur/.hidden": "none",
+		old: "none", in + "own-rules/webmail.sieve": "vacation",
+		"home/.innkeeper/mail/alice/now-1/Maildir/cur/9.own.source,S=4:2,":            "mine",
+		"home/.innkeeper/mail/alice/now-1/Maildir/dovecot-uidlist":                    "3 V7",
+		"home/.innkeeper/mail/alice/now-1/Maildir/.Copies/cur/5.copy.source:2,":       "Hello info.",
+		"home/.innkeeper/mail/alice/now-3/own-rules/webmail.sieve":                    "keep;",
+		"home/alice/mail/example.com/other/cur/8.x.source,S=4:2,S":                    "none",
+		"home/.innkeeper/mail/alice/now-2/Maildir/.Archive/cur/6.lost.source,S=9:2,S": "none",
+	} {
+		if got := b.read(name); !strings.Contains(got, want) || want == "none" && got != want {
+			t.Errorf("%s is %.60q, not %q", name, got, want)
+		}
+	}
+	if left, _ := filepath.Glob(b.root + "/home/.innkeeper/mail/alice/.restore-*"); len(left) != 0 {
+		t.Errorf("%q are left", left)
+	}
+
+	// Once more: nothing is there twice.
+	q.Id = "11111111-7a47-4d0f-9a5e-2f1f0a7d5c21"
+	if e := b.start(q); e != nil {
+		t.Fatal(e)
+	}
+	b.m.step(t.Context())
+	if got, _ := filepath.Glob(b.root + "/" + in + "Maildir/cur/*"); len(got) != 2 {
+		t.Errorf("after a second try: %q", got)
 	}
 }
 

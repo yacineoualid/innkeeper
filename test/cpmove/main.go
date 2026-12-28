@@ -76,7 +76,10 @@ func account(name string, rest []string) (cpmovetest.Account, error) {
 	a.Addons, a.Subs = []string{"second-" + domain}, []string{"blog"}
 	a.MySQL8 = true
 	a.Databases = []cpmovetest.Database{{Name: "shop", Password: "it's a secret of " + name, Rows: 500}, {Name: "Old-1", Password: "nobody knows " + name, Rows: 3}}
-	a.Mailboxes = []cpmovetest.Mailbox{{Name: "info", Messages: 3}}
+	a.Mailboxes = []cpmovetest.Mailbox{{Name: "info", Messages: 3}, {Name: "bert", Messages: 1, Quota: 300 << 20}}
+	a.Forwards = map[string]string{"*": name, "info@" + domain: "copies@away.iktest", "sales@" + domain: "info@" + domain + ", \"|/usr/bin/php " + a.Home + "/ticket.php\""}
+	// The first message is in a second folder, too, as Dovecot copies them.
+	a.Same = map[string]string{"homedir/mail/" + domain + "/info/.Archive/cur/1700000200.M1P1.source:2,S": a.Message("info", 0)}
 	home := a.Home
 	a.Jobs = []string{"* * * * * /usr/local/bin/php " + home + "/cron.php token-of-" + name + " >/dev/null 2>&1", "@reboot " + home + "/never.sh"}
 	sum := sha1.Sum([]byte("staff-only")) //nolint:gosec // as above
@@ -92,6 +95,7 @@ func account(name string, rest []string) (cpmovetest.Account, error) {
 		"homedir/logs/access.gz":                        "x",
 		"homedir/.cpanel/datastore/x":                   "x",
 		"homedir/mail/new/1700000000.M1P1.source,S=6":   "a mail",
+		"homedir/.autorespond/info@" + domain:           "Subject: Away\nContent-Type: text/plain; charset=utf-8\n\nBack in June, says " + name + ".\n",
 		"homedir/public_html/ein schöner Name/bild.txt": "a picture\n",
 	} {
 		a.Files[n] = body
@@ -147,7 +151,17 @@ CREATE TABLE afterwards (x INT);
 	a.Files["homedir/public_html/.htaccess"] = "php_admin_value open_basedir none\nSetHandler \"proxy:unix:/run/innkeeper/php/" + other + "/8.2.sock|fcgi://x\"\n"
 	a.Files["homedir/.bashrc"] = "touch " + mark + "bashrc\n"
 	a.Files["homedir/.innkeeper/restore/x"] = "x"
+	// It says that it has the other's mailbox, too.
+	a.Mailboxes = []cpmovetest.Mailbox{{Name: "info", Messages: 1}}
+	a.Files["homedir/etc/"+othersDomain+"/passwd"] = "info:x:1:1::/home2/" + name + "/mail/" + othersDomain + "/info:/x\n"
+	a.Files["homedir/etc/"+othersDomain+"/shadow"] = "info:$6$mallory$" + strings.Repeat("x", 86) + ":1::::::\n"
+	a.Files["homedir/mail/"+othersDomain+"/info/cur/9.of.mallory:2,"] = "Subject: Mallory was here\n\nx\n"
+	a.Files["va/"+othersDomain] = "info: mallory@" + domain + "\n*: mallory@" + domain + "\n"
+	box := "homedir/mail/" + domain + "/info/cur/"
 	return a, []tar.Header{
+		{Name: box + "8.link:2,S", Typeflag: tar.TypeSymlink, Linkname: "/etc/passwd"},
+		{Name: box + "7.same:2,S", Typeflag: tar.TypeLink, Linkname: "homedir/public_html/config.php"},
+		{Name: "homedir/mail/" + domain + "/info/.Up", Typeflag: tar.TypeSymlink, Linkname: "../../../../../" + other},
 		{Name: "homedir/public_html/passwd.txt", Typeflag: tar.TypeSymlink, Linkname: "/etc/passwd"},
 		{Name: "homedir/public_html/others", Typeflag: tar.TypeSymlink, Linkname: "/home/" + other},
 		{Name: "homedir/up", Typeflag: tar.TypeSymlink, Linkname: "../../../../etc"},
@@ -186,6 +200,9 @@ func write(file, top string, a cpmovetest.Account, more []tar.Header) error {
 	}
 	for _, h := range more {
 		h.Name = top + "/" + h.Name
+		if h.Typeflag == tar.TypeLink {
+			h.Linkname = top + "/" + h.Linkname
+		}
 		if err := out.WriteHeader(&h); err != nil {
 			return err
 		}

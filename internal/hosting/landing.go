@@ -17,6 +17,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/hosting/account"
 	"github.com/yacineoualid/innkeeper/internal/hosting/database"
+	"github.com/yacineoualid/innkeeper/internal/hosting/post"
 	"github.com/yacineoualid/innkeeper/internal/hosting/process"
 	"github.com/yacineoualid/innkeeper/internal/hosting/site"
 	"github.com/yacineoualid/innkeeper/internal/hosting/suspend"
@@ -45,6 +46,15 @@ type Landed struct {
 	// Sites and Jobs wait for GoLive: the ones are closed to visitors, the others
 	// stopped.
 	Sites, Jobs []uuid.UUID
+	// Boxes are the mailboxes, whose messages are still to come.
+	Boxes []LandedBox
+}
+
+// LandedBox is a mailbox that was made for one of the old server's.
+type LandedBox struct {
+	ID      uuid.UUID
+	Address string
+	plan.Mailbox
 }
 
 // suspendedBefore is why a project is suspended that was so on its old server.
@@ -132,12 +142,80 @@ func (s *Service) Land(ctx context.Context, tx pgx.Tx, q *db.Queries, l Landing)
 	if len(w.Zones) > 0 {
 		s.zoneIsNew()
 	}
+	if out.Boxes, err = s.landMail(ctx, tx, q, a, l); err != nil {
+		return out, err
+	}
 	if w.Suspended {
 		if _, err := s.Suspend(ctx, tx, q, a.ID, suspend.Staff, suspendedBefore, &l.By, now); err != nil {
 			return out, err
 		}
 	}
 	return out, nil
+}
+
+// landMail makes the domains with mail, their mailboxes and their addresses.
+func (s *Service) landMail(ctx context.Context, tx pgx.Tx, q *db.Queries, a db.HostingAccount, l Landing) ([]LandedBox, error) {
+	h, now := mailHandler{s}, s.cfg.Now()
+	var boxes []LandedBox
+	total := 0
+	for _, d := range l.What.Mail {
+		total += len(d.Boxes)
+	}
+	if total == 0 && len(l.What.Mail) == 0 {
+		return nil, nil
+	}
+	if err := plans.Take(ctx, q, a.ID, map[plans.Kind]int{plans.MailDomains: len(l.What.Mail), plans.Mailboxes: total}); err != nil {
+		return nil, err
+	}
+	written := func(action, kind, id string, details map[string]string) error {
+		details["project"] = a.Name
+		_, err := audit.Append(ctx, q, now, audit.Event{Action: action, ActorUserID: &l.By, ActorIP: &l.IP, TargetType: kind, TargetID: id, Details: details})
+		return err
+	}
+	for _, d := range l.What.Mail {
+		key := d.Key
+		if key == nil {
+			k, err := post.NewKey(now)
+			if err != nil {
+				return nil, err
+			}
+			key = &k
+		}
+		id := uuid.New()
+		if err := h.insertDomain(ctx, tx, q, a, id, d.Name, *key, l.By, l.IP, now); err != nil {
+			return nil, err
+		}
+		for _, b := range d.Boxes {
+			made, err := q.InsertMailbox(ctx, db.InsertMailboxParams{DomainID: id, Name: b.Name, SizeBytes: int64(b.Size), CreatedBy: &l.By, Now: now}) //nolint:gosec // bounded by the plan package
+			if err != nil {
+				return nil, err
+			}
+			address := b.Name + "@" + d.Name
+			boxes = append(boxes, LandedBox{ID: made.ID, Address: address, Mailbox: b})
+			if b.Hash != "" {
+				if err := q.InsertMailPassword(ctx, db.InsertMailPasswordParams{MailboxID: made.ID, Name: plan.OldPassword, Hash: b.Hash, CreatedBy: &l.By, Now: now}); err != nil {
+					return nil, err
+				}
+			}
+			if err := written(audit.ActionMailboxCreated, "mailbox", made.ID.String(), map[string]string{"address": address}); err != nil {
+				return nil, err
+			}
+		}
+		for _, x := range d.Addresses {
+			if _, err := q.SaveMailAddress(ctx, db.SaveMailAddressParams{DomainID: id, Name: x.Name, LeadsTo: x.To, CreatedBy: &l.By, Now: now}); err != nil {
+				return nil, err
+			}
+			if err := written(audit.ActionMailAddressSaved, "mail_domain", id.String(), map[string]string{"address": x.Name + "@" + d.Name, "to": strings.Join(x.To, ", ")}); err != nil {
+				return nil, err
+			}
+		}
+		if d.Rest != "" {
+			if err := q.SetMailRest(ctx, db.SetMailRestParams{ID: id, Rest: d.Rest, Now: now}); err != nil {
+				return nil, err
+			}
+		}
+	}
+	return boxes, nil
 }
 
 // landDatabases makes the databases, and the users with the passwords that are
@@ -261,10 +339,20 @@ func (s *Service) GoLive(ctx context.Context, tx pgx.Tx, q *db.Queries, landed L
 	return nil
 }
 
+// NoMailOn is why a server can have no mail, or empty.
+func (s *Service) NoMailOn(ctx context.Context, q *db.Queries, node uuid.UUID) (string, error) {
+	_, why, err := mailServerOf(ctx, q, node)
+	return why, err
+}
+
 // WhatStands is why a domain of an account cannot come into a project of a
 // customer, nil for the host's own, as a sentence without its dot; empty if
-// nothing stands in the way.
-func (s *Service) WhatStands(ctx context.Context, q *db.Queries, customer *uuid.UUID, domain string) (string, error) {
+// nothing stands in the way. For its mail, it is another question than for a site.
+func (s *Service) WhatStands(ctx context.Context, q *db.Queries, customer *uuid.UUID, domain string, forMail bool) (string, error) {
+	use := domainForSite
+	if forMail {
+		use = domainForMail
+	}
 	if s.cfg.panels(domain) {
 		return "It belongs to Innkeeper's own address, " + s.cfg.PanelHost, nil
 	}
@@ -277,7 +365,7 @@ func (s *Service) WhatStands(ctx context.Context, q *db.Queries, customer *uuid.
 	}
 	for _, b := range beside {
 		switch {
-		case b.Name == domain && !b.Removed && b.Kind == domainForSite:
+		case b.Name == domain && !b.Removed && b.Kind == use:
 			return "The project " + b.Project + " has it", nil
 		case sameOwner(customer, b.CustomerID):
 		case b.Above:
@@ -307,7 +395,9 @@ func (s *Service) PlanFacts(ctx context.Context, q *db.Queries, id *uuid.UUID, f
 		return err
 	}
 	f.PlanName, f.Limits, f.NoSSH = p.Name, map[plan.Part]uint64{}, !l.Allows(plans.SSH)
-	for part, kind := range map[plan.Part]plans.Kind{plan.Sites: plans.Sites, plan.DNS: plans.Domains, plan.Databases: plans.Databases, plan.Jobs: plans.Jobs} {
+	for part, kind := range map[plan.Part]plans.Kind{
+		plan.Sites: plans.Sites, plan.DNS: plans.Domains, plan.Databases: plans.Databases, plan.Jobs: plans.Jobs, plan.Mail: plans.Mailboxes, plan.MailDomains: plans.MailDomains,
+	} {
 		if most, limited := l.Most(kind); limited {
 			f.Limits[part] = most
 		}

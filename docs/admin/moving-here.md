@@ -1,10 +1,10 @@
 # Move accounts here from cPanel
 
-An account of cPanel becomes a project: its websites, databases, scheduled jobs, SSH keys, certificates and DNS. The old server does not notice, and goes on working until you change the DNS. The design is in [ADR-0060](../adr/0060-an-account-becomes-a-project.md).
+An account of cPanel becomes a project: its websites, mail, databases, scheduled jobs, SSH keys, certificates and DNS. The old server does not notice, and goes on working until you change the DNS. The design is in [ADR-0060](../adr/0060-an-account-becomes-a-project.md), and for mail in [ADR-0061](../adr/0061-its-mail.md).
 
 > **This is new.** Nobody has moved a real account with it yet, only [made-up ones](../testing.md). Look at each site before it goes live. And please send us [a report of the form of your archives](cpanel-form.md), which names nobody: it shows us what we have not thought of.
 
-**Mail does not come along yet.** Mailboxes and forwarders stay on the old server, and so do the DNS records that lead there. Both come with one of the next versions. So do FTP logins.
+FTP logins do not come along yet. They come with one of the next versions.
 
 You need the role owner or administrator on the [staff](staff-and-roles.md).
 
@@ -24,7 +24,7 @@ Then copy it into the folder for archives of the new server, as root there:
 scp root@old.example.com:/home/cpmove-anna.tar.gz /var/lib/innkeeper/agent/arrivals/
 ```
 
-Only root can look into this folder. An archive has everything of an account, passwords included, so [delete it](#6-tidy-up) when you no longer need it.
+Only root can look into this folder. An archive has everything of an account, passwords included, so [delete it](#7-tidy-up) when you no longer need it.
 
 ## 2. Look into it
 
@@ -55,6 +55,7 @@ Choose **Move anna here**. Innkeeper makes the project, and its server fills it.
 
 - **Databases** with fewer tables than the archive has, or with statements that failed. The first of them are shown.
 - **Users of databases with a new password.** MySQL 8 keeps passwords in a way that MariaDB does not know. Innkeeper looks for each password in the settings of the sites, and tests what it finds. If none fits, the user gets a new password, and the report names the files where the old one probably stands. Set a password on the project's page, under **Databases**, and enter it there.
+- **Mailboxes** that did not get all their messages, and why.
 - **What was left out** of the files. That is mostly cPanel's own: logs, caches and its settings.
 
 **Save as a text** gives you the report with the whole list, such as for the customer.
@@ -70,11 +71,34 @@ Until now, the sites are closed to visitors, and the jobs do not run. So a newsl
 
 HTTPS works at once, as the certificates came along. A site gets its own a week before they end.
 
+**Mail comes here once the DNS leads here.** Before, look into a mailbox with a mail program or webmail: the messages and the old password should be there. **What comes to the old server after you made the archive is not in it.** So make the archive shortly before the change, and look into the old mailboxes some days later: other servers go by the old DNS for a while. In one of the next versions, Innkeeper fetches such messages by itself.
+
 **What visitors enter in between is not copied.** An order in a shop that somebody placed on the old server after you made the archive is only there. So move shops at a quiet hour, and close them on the old server first. A later version compares both and fetches what is new.
 
-## 6. Tidy up
+## 6. Its mail
 
-On **Moves**, choose **Delete** beside the archive. The project stays. Keep the account on the old server until you are sure: it is the only place that still has its mail.
+What becomes of it:
+
+| | |
+|---|---|
+| **Mailboxes** | All messages in all folders, with their marks and dates. Mail programs know them again, and do not load everything anew |
+| **Their size** | As it was. If there was no limit: twice what is in it, and 1 GB at least |
+| **Passwords** | The old ones go on working. In the mailbox's list, such a password is called *From the old server*. A few cannot be taken over, and the list says which |
+| **Forwarders** | They become [addresses that lead to others](mail.md#addresses-that-lead-to-others). If there is a mailbox of that name, it keeps its mail, and copies go on. **Those that lead to a program or a file stay behind** |
+| **All other addresses** | They lead where they led, or are refused |
+| **The account's own mailbox** | It collected what the server sent to the account, and often all mail to addresses that do not exist. If there is something in it, it becomes `anna@example.com`, without a password |
+| **Automatic answers** | They become a rule of the mailbox, with the same first and last day. Everybody gets the answer once in three days |
+| **Rules that sort mail** | They stay behind. Make them again in [webmail](mail.md) |
+| **The key that signs mail** (DKIM) | It comes along, so that signatures fit whatever the DNS says |
+| **A domain whose mail is elsewhere** | Its MX record leads to Google or Microsoft, for example. Then its mailboxes stay behind, as nothing comes there any more. Look whether somebody still needs what is in them |
+
+If your server takes [no mail](mail.md), the list says so, and all of it stays where it is, with its DNS records.
+
+The settings of mail programs change only if they have the name of the old server. `mail.example.com` goes on working once the DNS leads here.
+
+## 7. Tidy up
+
+On **Moves**, choose **Delete** beside the archive. The project stays. Keep the account on the old server for some weeks, until you are sure.
 
 ## What to know
 
@@ -89,6 +113,7 @@ On **Moves**, choose **Delete** beside the archive. The project stays. Keep the 
 | **Jobs** | Commands with cPanel's paths of PHP are changed. What a job prints is in its journal, and is not sent by email |
 | **SSH keys** | They come along, but for those that may only do some things, as keys here cannot say that |
 | **A suspended account** | becomes a [suspended](suspending.md) project |
+| **Old messages in another form** | A few servers keep mail as *mdbox*. Then the mailboxes come empty. Fetching from a running server comes with one of the next versions |
 | **Calendars, contacts and mailing lists** | There are none here. Save them in cPanel first |
 | **Resellers** | Their account comes along as one project. Their customers' accounts have archives of their own |
 

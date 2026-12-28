@@ -41,6 +41,7 @@ import {
   databaseTrouble,
   describeWord,
   goesOn,
+  mailboxWords,
   reportText,
 } from "../../lib/moves.ts";
 import { saveText } from "../../lib/saveFile.ts";
@@ -436,6 +437,9 @@ function GiveUp({
 function Report({ data, report: r }: { data: GetMoveResponse; report: MoveReport }) {
   const broken = r.databases.filter((d) => databaseTrouble(d) !== "");
   const changed = r.users.filter((u) => !u.found);
+  const filled = r.mailboxes.filter((m) => !m.problem);
+  const lacking = r.mailboxes.filter((m) => m.problem);
+  const messages = filled.reduce((n, m) => n + m.messages, 0n);
   return (
     <Card
       title="What came of it"
@@ -483,6 +487,24 @@ function Report({ data, report: r }: { data: GetMoveResponse; report: MoveReport
                 <li key={u.name} className="break-words">
                   <strong>{u.name}</strong>
                   {u.files.length > 0 ? `: ${u.files.join(", ")}` : ": no file names it"}
+                </li>
+              ))}
+            </ul>
+          </Notice>
+        )}
+        {filled.length > 0 && (
+          <p>
+            {filled.length === 1 ? "One mailbox has" : `${filled.length} mailboxes have`} what is in
+            the archive: {messages.toLocaleString("en-GB")}{" "}
+            {messages === 1n ? "message" : "messages"}.
+          </p>
+        )}
+        {lacking.length > 0 && (
+          <Notice tone="warning" title="Look at these mailboxes">
+            <ul className="list-disc ps-5">
+              {lacking.map((m) => (
+                <li key={m.address} className="break-words">
+                  <strong>{m.address}</strong>: {mailboxWords(m)}
                 </li>
               ))}
             </ul>

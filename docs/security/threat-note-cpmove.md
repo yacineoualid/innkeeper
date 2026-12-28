@@ -62,9 +62,9 @@ Who attacks: a customer who uploads an archive, or someone who controls the sour
 
 ## Bringing an account here
 
-*Console → Moves* makes a project of an archive ([guide](../admin/moving-here.md), [ADR-0060](../adr/0060-an-account-becomes-a-project.md)). The rules above became code for that. Three programs touch what is in an archive:
+*Console → Moves* makes a project of an archive ([guide](../admin/moving-here.md), [ADR-0060](../adr/0060-an-account-becomes-a-project.md)). The rules above became code for that. Its mail comes along, too ([ADR-0061](../adr/0061-its-mail.md)). Three programs touch what is in an archive:
 
-- **the agent**, as root: it reads the archive as a stream, takes it apart, and writes nothing of it itself, but for one thing: it renames the unpacked files into their places in the home;
+- **the agent**, as root: it reads the archive as a stream, takes it apart, and writes nothing of it into the home itself, but for one thing: it renames the unpacked files into their places. Messages it writes into the mailboxes, where only the mail server and root get;
 - **`innkeeperd backup unpack --foreign`**, as the project, in its cage: it writes the files;
 - **the database's own client**, as the locked owner of one database: it loads the dump.
 
@@ -78,9 +78,15 @@ Who attacks: a customer who uploads an archive, or someone who controls the sour
 | A dump changes the database of another project | The same user has no rights there. A database is loaded only if its new name begins with the project's | `TestMoveRefuses`, `move.sh` (`move-hostile`: `USE`, `INSERT` and `DROP` against another project) |
 | `mysql.sql` gives a user rights on everything, or on the database of somebody else | It is never run. A user gets the rights here that the panel can give, and only on the project's own databases | `TestUsersOfMySQL8`, `move.sh` |
 | An archive claims the domain of another customer, or a certificate for it | A domain that another project has does not come along: somebody has to decide. A certificate is used only for a name that is a site of the same project, and never in the place of one that is there | `TestDecide`, `TestDecisions`, `TestBrought`, `move.sh` (`move-hostile`) |
+| An archive claims the mailbox, the addresses or the mail of a domain that is somebody else's | The mail of a domain can be here once, and of a domain that the account does not have, nothing comes along. No mail comes here before the domain's DNS leads here | `TestMail`, `TestMoveMail` in `internal/moves`, `move.sh` (`move-hostile`) |
+| A file in a mailbox is a link to another file of the server, or its name leads out | Only files and hard links within the archive's own mail are taken, and only those with the name of a message or one of five that Dovecot needs. They are written below a new folder (`os.Root`), as files of the project's mail user | `TestMoveMail` in `internal/agent`, `move.sh` (`move-hostile`) |
+| A forwarder runs a program, or writes into a file | It stays behind | `TestMail` |
+| An automatic answer is a script that does more, or answers itself | We write the script, and the old text stands in it as text only. Dovecot answers no lists and no other answers, and each sender once in three days | `TestAnswerRules`, `TestMail` |
+| The hash of a password makes each try of a sign-in take minutes | Hashes with more than 200,000 rounds, or bcrypt above 13, are not taken over | `TestTakesHash` |
+| Addresses lead back to themselves | Such targets are left out | `TestMail` |
 | A job, a key or a `.htaccess` file gets more than the panel gives | Jobs go through the panel's own checks and run in the cage. Keys with restrictions are not taken over, as they would lose them. `.htaccess` files are bound as those of all projects are ([the note on PHP sites](threat-note-php-sites.md)) | `TestMake`, `move.sh` |
 | A newsletter goes out twice, or visitors see half a site | The project is held until all is there. Its sites are closed and its jobs stopped until *Go live* | `TestMove` in `internal/moves`, `move.sh` (`move-closed`) |
-| Secrets get into places where they stay | Crontabs and hashes are sealed in the database, and go once the move is over. Passwords that are found in settings files are tested in memory. Only the hash that MariaDB needs leaves the server. The report quotes no statement of a dump, as it may have data | `TestMove`, `TestWithoutData`, `move.sh` (`move-secrets`) |
+| Secrets get into places where they stay | Crontabs, hashes, keys that sign mail and automatic answers are sealed in the database, and go once the move is over. Passwords that are found in settings files are tested in memory. Only the hash that MariaDB needs leaves the server. The report quotes no statement of a dump, as it may have data | `TestMove`, `TestWithoutData`, `move.sh` (`move-secrets`) |
 | Looking for passwords keeps the server busy | Files up to 1 MB whose name sounds like settings, 300 texts of each file, 2,000 tries for each user, and 20,000 for an account. A try takes about half a millisecond | `TestMoveTries`, `TestSettings`, `FuzzCandidates` |
 | A huge archive fills the disk or the memory | Nothing is unpacked twice, and nothing outside the project, whose disk limit holds. The room is looked at before. Metadata has the limits above | `TestMoveFails` |
 | Two moves at once, or a restart in between, mix things up | One move at a time on each server, and one for each project. One that was cut short begins anew, with an empty project | `TestMoveGoesOn`, `TestMoveFails` |

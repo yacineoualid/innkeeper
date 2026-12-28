@@ -5,6 +5,8 @@ package cpmove
 import (
 	"archive/tar"
 	"io"
+	"maps"
+	"slices"
 	"strings"
 )
 
@@ -20,6 +22,21 @@ type Contents struct {
 	Zones map[string]string `json:"zones,omitempty"`
 	// Logins are the database users with what mysql.sql has of their passwords.
 	Logins []Login `json:"logins,omitempty"`
+	// Mailboxes are the hashes of mailboxes' passwords, by address.
+	Mailboxes map[string]string `json:"mailboxes,omitempty"`
+	// DKIM are the private keys that sign mail, as PEM, by domain.
+	DKIM map[string]string `json:"dkim,omitempty"`
+	// Answers are what addresses send while their owners are away.
+	Answers []Answer `json:"answers,omitempty"`
+}
+
+// Answer is an autoresponder, as its files are. Both have what people wrote.
+type Answer struct {
+	Address string `json:"address"`
+	// Text is the message, with some header fields before it.
+	Text string `json:"text"`
+	// Settings are its first and last time, and how often it answers.
+	Settings string `json:"settings,omitempty"`
 }
 
 // Login is a database user of the Manifest, with its secret.
@@ -52,6 +69,18 @@ func (a *Archive) ReadAll(lim Limits) (*Manifest, *Contents, error) {
 		if secret, ok := s.secrets[u.Name+"\x00"+u.Host]; ok {
 			out.Logins = append(out.Logins, Login{Name: u.Name, Host: u.Host, Scheme: u.PasswordScheme, Secret: secret})
 		}
+	}
+	out.Mailboxes, out.DKIM = map[string]string{}, map[string]string{}
+	for _, a := range s.m.Mail.Accounts {
+		if h, ok := s.secrets[a.Address]; ok {
+			out.Mailboxes[a.Address] = string(h)
+		}
+	}
+	for d, key := range s.dkim {
+		out.DKIM[d] = string(key)
+	}
+	for _, a := range slices.Sorted(maps.Keys(s.answers)) {
+		out.Answers = append(out.Answers, *s.answers[a])
 	}
 	return s.m, out, nil
 }

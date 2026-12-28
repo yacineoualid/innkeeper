@@ -246,6 +246,9 @@ func report(got *agentv1.MoveResult, o order) *movesv1.MoveReport {
 			out.Users = append(out.Users, &movesv1.MoveUserReport{Name: name, Found: p.GetVerifier() != "", Files: p.GetFiles()})
 		}
 	}
+	for _, m := range got.GetMailboxes() {
+		out.Mailboxes = append(out.Mailboxes, &movesv1.MoveMailboxReport{Address: m.GetAddress(), Messages: m.GetMessages(), Bytes: m.GetBytes(), Problem: m.GetProblem()})
+	}
 	for _, name := range o.New {
 		out.Users = append(out.Users, &movesv1.MoveUserReport{Name: name})
 	}

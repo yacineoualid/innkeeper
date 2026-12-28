@@ -1065,6 +1065,7 @@ type MoveReport struct {
 	Users []*MoveUserReport `protobuf:"bytes,8,rep,name=users,proto3" json:"users,omitempty"`
 	// The certificates that did not come along after all.
 	Certificates  []*MoveCertificateReport `protobuf:"bytes,9,rep,name=certificates,proto3" json:"certificates,omitempty"`
+	Mailboxes     []*MoveMailboxReport     `protobuf:"bytes,10,rep,name=mailboxes,proto3" json:"mailboxes,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1162,6 +1163,82 @@ func (x *MoveReport) GetCertificates() []*MoveCertificateReport {
 	return nil
 }
 
+func (x *MoveReport) GetMailboxes() []*MoveMailboxReport {
+	if x != nil {
+		return x.Mailboxes
+	}
+	return nil
+}
+
+type MoveMailboxReport struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Address  string                 `protobuf:"bytes,1,opt,name=address,proto3" json:"address,omitempty"`
+	Messages uint64                 `protobuf:"varint,2,opt,name=messages,proto3" json:"messages,omitempty"`
+	Bytes    uint64                 `protobuf:"varint,3,opt,name=bytes,proto3" json:"bytes,omitempty"`
+	// Why it did not get its messages, or not all; empty if it did.
+	Problem       string `protobuf:"bytes,4,opt,name=problem,proto3" json:"problem,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MoveMailboxReport) Reset() {
+	*x = MoveMailboxReport{}
+	mi := &file_innkeeper_moves_v1_moves_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MoveMailboxReport) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MoveMailboxReport) ProtoMessage() {}
+
+func (x *MoveMailboxReport) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_moves_v1_moves_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MoveMailboxReport.ProtoReflect.Descriptor instead.
+func (*MoveMailboxReport) Descriptor() ([]byte, []int) {
+	return file_innkeeper_moves_v1_moves_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *MoveMailboxReport) GetAddress() string {
+	if x != nil {
+		return x.Address
+	}
+	return ""
+}
+
+func (x *MoveMailboxReport) GetMessages() uint64 {
+	if x != nil {
+		return x.Messages
+	}
+	return 0
+}
+
+func (x *MoveMailboxReport) GetBytes() uint64 {
+	if x != nil {
+		return x.Bytes
+	}
+	return 0
+}
+
+func (x *MoveMailboxReport) GetProblem() string {
+	if x != nil {
+		return x.Problem
+	}
+	return ""
+}
+
 type MoveLeftOut struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
 	Reason string                 `protobuf:"bytes,1,opt,name=reason,proto3" json:"reason,omitempty"`
@@ -1174,7 +1251,7 @@ type MoveLeftOut struct {
 
 func (x *MoveLeftOut) Reset() {
 	*x = MoveLeftOut{}
-	mi := &file_innkeeper_moves_v1_moves_proto_msgTypes[12]
+	mi := &file_innkeeper_moves_v1_moves_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1186,7 +1263,7 @@ func (x *MoveLeftOut) String() string {
 func (*MoveLeftOut) ProtoMessage() {}
 
 func (x *MoveLeftOut) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_moves_v1_moves_proto_msgTypes[12]
+	mi := &file_innkeeper_moves_v1_moves_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1199,7 +1276,7 @@ func (x *MoveLeftOut) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MoveLeftOut.ProtoReflect.Descriptor instead.
 func (*MoveLeftOut) Descriptor() ([]byte, []int) {
-	return file_innkeeper_moves_v1_moves_proto_rawDescGZIP(), []int{12}
+	return file_innkeeper_moves_v1_moves_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *MoveLeftOut) GetReason() string {
@@ -1244,7 +1321,7 @@ type MoveDatabaseReport struct {
 
 func (x *MoveDatabaseReport) Reset() {
 	*x = MoveDatabaseReport{}
-	mi := &file_innkeeper_moves_v1_moves_proto_msgTypes[13]
+	mi := &file_innkeeper_moves_v1_moves_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1256,7 +1333,7 @@ func (x *MoveDatabaseReport) String() string {
 func (*MoveDatabaseReport) ProtoMessage() {}
 
 func (x *MoveDatabaseReport) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_moves_v1_moves_proto_msgTypes[13]
+	mi := &file_innkeeper_moves_v1_moves_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1269,7 +1346,7 @@ func (x *MoveDatabaseReport) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MoveDatabaseReport.ProtoReflect.Descriptor instead.
 func (*MoveDatabaseReport) Descriptor() ([]byte, []int) {
-	return file_innkeeper_moves_v1_moves_proto_rawDescGZIP(), []int{13}
+	return file_innkeeper_moves_v1_moves_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *MoveDatabaseReport) GetEngine() string {
@@ -1342,7 +1419,7 @@ type MoveUserReport struct {
 
 func (x *MoveUserReport) Reset() {
 	*x = MoveUserReport{}
-	mi := &file_innkeeper_moves_v1_moves_proto_msgTypes[14]
+	mi := &file_innkeeper_moves_v1_moves_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1354,7 +1431,7 @@ func (x *MoveUserReport) String() string {
 func (*MoveUserReport) ProtoMessage() {}
 
 func (x *MoveUserReport) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_moves_v1_moves_proto_msgTypes[14]
+	mi := &file_innkeeper_moves_v1_moves_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1367,7 +1444,7 @@ func (x *MoveUserReport) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MoveUserReport.ProtoReflect.Descriptor instead.
 func (*MoveUserReport) Descriptor() ([]byte, []int) {
-	return file_innkeeper_moves_v1_moves_proto_rawDescGZIP(), []int{14}
+	return file_innkeeper_moves_v1_moves_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *MoveUserReport) GetName() string {
@@ -1401,7 +1478,7 @@ type MoveCertificateReport struct {
 
 func (x *MoveCertificateReport) Reset() {
 	*x = MoveCertificateReport{}
-	mi := &file_innkeeper_moves_v1_moves_proto_msgTypes[15]
+	mi := &file_innkeeper_moves_v1_moves_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1413,7 +1490,7 @@ func (x *MoveCertificateReport) String() string {
 func (*MoveCertificateReport) ProtoMessage() {}
 
 func (x *MoveCertificateReport) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_moves_v1_moves_proto_msgTypes[15]
+	mi := &file_innkeeper_moves_v1_moves_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1426,7 +1503,7 @@ func (x *MoveCertificateReport) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MoveCertificateReport.ProtoReflect.Descriptor instead.
 func (*MoveCertificateReport) Descriptor() ([]byte, []int) {
-	return file_innkeeper_moves_v1_moves_proto_rawDescGZIP(), []int{15}
+	return file_innkeeper_moves_v1_moves_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *MoveCertificateReport) GetDomain() string {
@@ -1453,7 +1530,7 @@ type StartMoveRequest struct {
 
 func (x *StartMoveRequest) Reset() {
 	*x = StartMoveRequest{}
-	mi := &file_innkeeper_moves_v1_moves_proto_msgTypes[16]
+	mi := &file_innkeeper_moves_v1_moves_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1465,7 +1542,7 @@ func (x *StartMoveRequest) String() string {
 func (*StartMoveRequest) ProtoMessage() {}
 
 func (x *StartMoveRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_moves_v1_moves_proto_msgTypes[16]
+	mi := &file_innkeeper_moves_v1_moves_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1478,7 +1555,7 @@ func (x *StartMoveRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartMoveRequest.ProtoReflect.Descriptor instead.
 func (*StartMoveRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_moves_v1_moves_proto_rawDescGZIP(), []int{16}
+	return file_innkeeper_moves_v1_moves_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *StartMoveRequest) GetId() string {
@@ -1504,7 +1581,7 @@ type StartMoveResponse struct {
 
 func (x *StartMoveResponse) Reset() {
 	*x = StartMoveResponse{}
-	mi := &file_innkeeper_moves_v1_moves_proto_msgTypes[17]
+	mi := &file_innkeeper_moves_v1_moves_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1516,7 +1593,7 @@ func (x *StartMoveResponse) String() string {
 func (*StartMoveResponse) ProtoMessage() {}
 
 func (x *StartMoveResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_moves_v1_moves_proto_msgTypes[17]
+	mi := &file_innkeeper_moves_v1_moves_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1529,7 +1606,7 @@ func (x *StartMoveResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartMoveResponse.ProtoReflect.Descriptor instead.
 func (*StartMoveResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_moves_v1_moves_proto_rawDescGZIP(), []int{17}
+	return file_innkeeper_moves_v1_moves_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *StartMoveResponse) GetMove() *Move {
@@ -1548,7 +1625,7 @@ type TryAgainRequest struct {
 
 func (x *TryAgainRequest) Reset() {
 	*x = TryAgainRequest{}
-	mi := &file_innkeeper_moves_v1_moves_proto_msgTypes[18]
+	mi := &file_innkeeper_moves_v1_moves_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1560,7 +1637,7 @@ func (x *TryAgainRequest) String() string {
 func (*TryAgainRequest) ProtoMessage() {}
 
 func (x *TryAgainRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_moves_v1_moves_proto_msgTypes[18]
+	mi := &file_innkeeper_moves_v1_moves_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1573,7 +1650,7 @@ func (x *TryAgainRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TryAgainRequest.ProtoReflect.Descriptor instead.
 func (*TryAgainRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_moves_v1_moves_proto_rawDescGZIP(), []int{18}
+	return file_innkeeper_moves_v1_moves_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *TryAgainRequest) GetId() string {
@@ -1592,7 +1669,7 @@ type TryAgainResponse struct {
 
 func (x *TryAgainResponse) Reset() {
 	*x = TryAgainResponse{}
-	mi := &file_innkeeper_moves_v1_moves_proto_msgTypes[19]
+	mi := &file_innkeeper_moves_v1_moves_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1604,7 +1681,7 @@ func (x *TryAgainResponse) String() string {
 func (*TryAgainResponse) ProtoMessage() {}
 
 func (x *TryAgainResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_moves_v1_moves_proto_msgTypes[19]
+	mi := &file_innkeeper_moves_v1_moves_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1617,7 +1694,7 @@ func (x *TryAgainResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TryAgainResponse.ProtoReflect.Descriptor instead.
 func (*TryAgainResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_moves_v1_moves_proto_rawDescGZIP(), []int{19}
+	return file_innkeeper_moves_v1_moves_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *TryAgainResponse) GetMove() *Move {
@@ -1636,7 +1713,7 @@ type GiveUpRequest struct {
 
 func (x *GiveUpRequest) Reset() {
 	*x = GiveUpRequest{}
-	mi := &file_innkeeper_moves_v1_moves_proto_msgTypes[20]
+	mi := &file_innkeeper_moves_v1_moves_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1648,7 +1725,7 @@ func (x *GiveUpRequest) String() string {
 func (*GiveUpRequest) ProtoMessage() {}
 
 func (x *GiveUpRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_moves_v1_moves_proto_msgTypes[20]
+	mi := &file_innkeeper_moves_v1_moves_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1661,7 +1738,7 @@ func (x *GiveUpRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GiveUpRequest.ProtoReflect.Descriptor instead.
 func (*GiveUpRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_moves_v1_moves_proto_rawDescGZIP(), []int{20}
+	return file_innkeeper_moves_v1_moves_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *GiveUpRequest) GetId() string {
@@ -1679,7 +1756,7 @@ type GiveUpResponse struct {
 
 func (x *GiveUpResponse) Reset() {
 	*x = GiveUpResponse{}
-	mi := &file_innkeeper_moves_v1_moves_proto_msgTypes[21]
+	mi := &file_innkeeper_moves_v1_moves_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1691,7 +1768,7 @@ func (x *GiveUpResponse) String() string {
 func (*GiveUpResponse) ProtoMessage() {}
 
 func (x *GiveUpResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_moves_v1_moves_proto_msgTypes[21]
+	mi := &file_innkeeper_moves_v1_moves_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1704,7 +1781,7 @@ func (x *GiveUpResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GiveUpResponse.ProtoReflect.Descriptor instead.
 func (*GiveUpResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_moves_v1_moves_proto_rawDescGZIP(), []int{21}
+	return file_innkeeper_moves_v1_moves_proto_rawDescGZIP(), []int{22}
 }
 
 type GoLiveRequest struct {
@@ -1716,7 +1793,7 @@ type GoLiveRequest struct {
 
 func (x *GoLiveRequest) Reset() {
 	*x = GoLiveRequest{}
-	mi := &file_innkeeper_moves_v1_moves_proto_msgTypes[22]
+	mi := &file_innkeeper_moves_v1_moves_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1728,7 +1805,7 @@ func (x *GoLiveRequest) String() string {
 func (*GoLiveRequest) ProtoMessage() {}
 
 func (x *GoLiveRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_moves_v1_moves_proto_msgTypes[22]
+	mi := &file_innkeeper_moves_v1_moves_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1741,7 +1818,7 @@ func (x *GoLiveRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GoLiveRequest.ProtoReflect.Descriptor instead.
 func (*GoLiveRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_moves_v1_moves_proto_rawDescGZIP(), []int{22}
+	return file_innkeeper_moves_v1_moves_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *GoLiveRequest) GetId() string {
@@ -1760,7 +1837,7 @@ type GoLiveResponse struct {
 
 func (x *GoLiveResponse) Reset() {
 	*x = GoLiveResponse{}
-	mi := &file_innkeeper_moves_v1_moves_proto_msgTypes[23]
+	mi := &file_innkeeper_moves_v1_moves_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1772,7 +1849,7 @@ func (x *GoLiveResponse) String() string {
 func (*GoLiveResponse) ProtoMessage() {}
 
 func (x *GoLiveResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_moves_v1_moves_proto_msgTypes[23]
+	mi := &file_innkeeper_moves_v1_moves_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1785,7 +1862,7 @@ func (x *GoLiveResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GoLiveResponse.ProtoReflect.Descriptor instead.
 func (*GoLiveResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_moves_v1_moves_proto_rawDescGZIP(), []int{23}
+	return file_innkeeper_moves_v1_moves_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *GoLiveResponse) GetMove() *Move {
@@ -1805,7 +1882,7 @@ type DeleteArchiveRequest struct {
 
 func (x *DeleteArchiveRequest) Reset() {
 	*x = DeleteArchiveRequest{}
-	mi := &file_innkeeper_moves_v1_moves_proto_msgTypes[24]
+	mi := &file_innkeeper_moves_v1_moves_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1817,7 +1894,7 @@ func (x *DeleteArchiveRequest) String() string {
 func (*DeleteArchiveRequest) ProtoMessage() {}
 
 func (x *DeleteArchiveRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_moves_v1_moves_proto_msgTypes[24]
+	mi := &file_innkeeper_moves_v1_moves_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1830,7 +1907,7 @@ func (x *DeleteArchiveRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteArchiveRequest.ProtoReflect.Descriptor instead.
 func (*DeleteArchiveRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_moves_v1_moves_proto_rawDescGZIP(), []int{24}
+	return file_innkeeper_moves_v1_moves_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *DeleteArchiveRequest) GetNodeId() string {
@@ -1855,7 +1932,7 @@ type DeleteArchiveResponse struct {
 
 func (x *DeleteArchiveResponse) Reset() {
 	*x = DeleteArchiveResponse{}
-	mi := &file_innkeeper_moves_v1_moves_proto_msgTypes[25]
+	mi := &file_innkeeper_moves_v1_moves_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1867,7 +1944,7 @@ func (x *DeleteArchiveResponse) String() string {
 func (*DeleteArchiveResponse) ProtoMessage() {}
 
 func (x *DeleteArchiveResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_moves_v1_moves_proto_msgTypes[25]
+	mi := &file_innkeeper_moves_v1_moves_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1880,7 +1957,7 @@ func (x *DeleteArchiveResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteArchiveResponse.ProtoReflect.Descriptor instead.
 func (*DeleteArchiveResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_moves_v1_moves_proto_rawDescGZIP(), []int{25}
+	return file_innkeeper_moves_v1_moves_proto_rawDescGZIP(), []int{26}
 }
 
 var File_innkeeper_moves_v1_moves_proto protoreflect.FileDescriptor
@@ -1954,7 +2031,7 @@ const file_innkeeper_moves_v1_moves_proto_rawDesc = "" +
 	"\x04part\x18\x01 \x01(\x0e2\x1c.innkeeper.moves.v1.MovePartR\x04part\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x120\n" +
 	"\x04word\x18\x03 \x01(\x0e2\x1c.innkeeper.moves.v1.MoveWordR\x04word\x12\x12\n" +
-	"\x04text\x18\x04 \x01(\tR\x04text\"\x91\x03\n" +
+	"\x04text\x18\x04 \x01(\tR\x04text\"\xd6\x03\n" +
 	"\n" +
 	"MoveReport\x12\x14\n" +
 	"\x05files\x18\x01 \x01(\x04R\x05files\x12\x18\n" +
@@ -1965,7 +2042,14 @@ const file_innkeeper_moves_v1_moves_proto_rawDesc = "" +
 	"\bleft_out\x18\x06 \x03(\v2\x1f.innkeeper.moves.v1.MoveLeftOutR\aleftOut\x12D\n" +
 	"\tdatabases\x18\a \x03(\v2&.innkeeper.moves.v1.MoveDatabaseReportR\tdatabases\x128\n" +
 	"\x05users\x18\b \x03(\v2\".innkeeper.moves.v1.MoveUserReportR\x05users\x12M\n" +
-	"\fcertificates\x18\t \x03(\v2).innkeeper.moves.v1.MoveCertificateReportR\fcertificates\"W\n" +
+	"\fcertificates\x18\t \x03(\v2).innkeeper.moves.v1.MoveCertificateReportR\fcertificates\x12C\n" +
+	"\tmailboxes\x18\n" +
+	" \x03(\v2%.innkeeper.moves.v1.MoveMailboxReportR\tmailboxes\"y\n" +
+	"\x11MoveMailboxReport\x12\x18\n" +
+	"\aaddress\x18\x01 \x01(\tR\aaddress\x12\x1a\n" +
+	"\bmessages\x18\x02 \x01(\x04R\bmessages\x12\x14\n" +
+	"\x05bytes\x18\x03 \x01(\x04R\x05bytes\x12\x18\n" +
+	"\aproblem\x18\x04 \x01(\tR\aproblem\"W\n" +
 	"\vMoveLeftOut\x12\x16\n" +
 	"\x06reason\x18\x01 \x01(\tR\x06reason\x12\x14\n" +
 	"\x05count\x18\x02 \x01(\x04R\x05count\x12\x1a\n" +
@@ -2062,7 +2146,7 @@ func file_innkeeper_moves_v1_moves_proto_rawDescGZIP() []byte {
 }
 
 var file_innkeeper_moves_v1_moves_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_innkeeper_moves_v1_moves_proto_msgTypes = make([]protoimpl.MessageInfo, 26)
+var file_innkeeper_moves_v1_moves_proto_msgTypes = make([]protoimpl.MessageInfo, 27)
 var file_innkeeper_moves_v1_moves_proto_goTypes = []any{
 	(MoveState)(0),                  // 0: innkeeper.moves.v1.MoveState
 	(MovePart)(0),                   // 1: innkeeper.moves.v1.MovePart
@@ -2079,32 +2163,33 @@ var file_innkeeper_moves_v1_moves_proto_goTypes = []any{
 	(*GetMoveResponse)(nil),         // 12: innkeeper.moves.v1.GetMoveResponse
 	(*MoveLine)(nil),                // 13: innkeeper.moves.v1.MoveLine
 	(*MoveReport)(nil),              // 14: innkeeper.moves.v1.MoveReport
-	(*MoveLeftOut)(nil),             // 15: innkeeper.moves.v1.MoveLeftOut
-	(*MoveDatabaseReport)(nil),      // 16: innkeeper.moves.v1.MoveDatabaseReport
-	(*MoveUserReport)(nil),          // 17: innkeeper.moves.v1.MoveUserReport
-	(*MoveCertificateReport)(nil),   // 18: innkeeper.moves.v1.MoveCertificateReport
-	(*StartMoveRequest)(nil),        // 19: innkeeper.moves.v1.StartMoveRequest
-	(*StartMoveResponse)(nil),       // 20: innkeeper.moves.v1.StartMoveResponse
-	(*TryAgainRequest)(nil),         // 21: innkeeper.moves.v1.TryAgainRequest
-	(*TryAgainResponse)(nil),        // 22: innkeeper.moves.v1.TryAgainResponse
-	(*GiveUpRequest)(nil),           // 23: innkeeper.moves.v1.GiveUpRequest
-	(*GiveUpResponse)(nil),          // 24: innkeeper.moves.v1.GiveUpResponse
-	(*GoLiveRequest)(nil),           // 25: innkeeper.moves.v1.GoLiveRequest
-	(*GoLiveResponse)(nil),          // 26: innkeeper.moves.v1.GoLiveResponse
-	(*DeleteArchiveRequest)(nil),    // 27: innkeeper.moves.v1.DeleteArchiveRequest
-	(*DeleteArchiveResponse)(nil),   // 28: innkeeper.moves.v1.DeleteArchiveResponse
-	(*timestamppb.Timestamp)(nil),   // 29: google.protobuf.Timestamp
+	(*MoveMailboxReport)(nil),       // 15: innkeeper.moves.v1.MoveMailboxReport
+	(*MoveLeftOut)(nil),             // 16: innkeeper.moves.v1.MoveLeftOut
+	(*MoveDatabaseReport)(nil),      // 17: innkeeper.moves.v1.MoveDatabaseReport
+	(*MoveUserReport)(nil),          // 18: innkeeper.moves.v1.MoveUserReport
+	(*MoveCertificateReport)(nil),   // 19: innkeeper.moves.v1.MoveCertificateReport
+	(*StartMoveRequest)(nil),        // 20: innkeeper.moves.v1.StartMoveRequest
+	(*StartMoveResponse)(nil),       // 21: innkeeper.moves.v1.StartMoveResponse
+	(*TryAgainRequest)(nil),         // 22: innkeeper.moves.v1.TryAgainRequest
+	(*TryAgainResponse)(nil),        // 23: innkeeper.moves.v1.TryAgainResponse
+	(*GiveUpRequest)(nil),           // 24: innkeeper.moves.v1.GiveUpRequest
+	(*GiveUpResponse)(nil),          // 25: innkeeper.moves.v1.GiveUpResponse
+	(*GoLiveRequest)(nil),           // 26: innkeeper.moves.v1.GoLiveRequest
+	(*GoLiveResponse)(nil),          // 27: innkeeper.moves.v1.GoLiveResponse
+	(*DeleteArchiveRequest)(nil),    // 28: innkeeper.moves.v1.DeleteArchiveRequest
+	(*DeleteArchiveResponse)(nil),   // 29: innkeeper.moves.v1.DeleteArchiveResponse
+	(*timestamppb.Timestamp)(nil),   // 30: google.protobuf.Timestamp
 }
 var file_innkeeper_moves_v1_moves_proto_depIdxs = []int32{
 	5,  // 0: innkeeper.moves.v1.ListMovesResponse.folders:type_name -> innkeeper.moves.v1.ServerFolder
 	7,  // 1: innkeeper.moves.v1.ListMovesResponse.moves:type_name -> innkeeper.moves.v1.Move
 	6,  // 2: innkeeper.moves.v1.ServerFolder.archives:type_name -> innkeeper.moves.v1.Archive
-	29, // 3: innkeeper.moves.v1.Archive.modified_at:type_name -> google.protobuf.Timestamp
+	30, // 3: innkeeper.moves.v1.Archive.modified_at:type_name -> google.protobuf.Timestamp
 	0,  // 4: innkeeper.moves.v1.Move.state:type_name -> innkeeper.moves.v1.MoveState
-	29, // 5: innkeeper.moves.v1.Move.created_at:type_name -> google.protobuf.Timestamp
-	29, // 6: innkeeper.moves.v1.Move.started_at:type_name -> google.protobuf.Timestamp
-	29, // 7: innkeeper.moves.v1.Move.ended_at:type_name -> google.protobuf.Timestamp
-	29, // 8: innkeeper.moves.v1.Move.live_at:type_name -> google.protobuf.Timestamp
+	30, // 5: innkeeper.moves.v1.Move.created_at:type_name -> google.protobuf.Timestamp
+	30, // 6: innkeeper.moves.v1.Move.started_at:type_name -> google.protobuf.Timestamp
+	30, // 7: innkeeper.moves.v1.Move.ended_at:type_name -> google.protobuf.Timestamp
+	30, // 8: innkeeper.moves.v1.Move.live_at:type_name -> google.protobuf.Timestamp
 	7,  // 9: innkeeper.moves.v1.LookIntoArchiveResponse.move:type_name -> innkeeper.moves.v1.Move
 	10, // 10: innkeeper.moves.v1.GetMoveRequest.choices:type_name -> innkeeper.moves.v1.MoveChoices
 	7,  // 11: innkeeper.moves.v1.GetMoveResponse.move:type_name -> innkeeper.moves.v1.Move
@@ -2113,35 +2198,36 @@ var file_innkeeper_moves_v1_moves_proto_depIdxs = []int32{
 	14, // 14: innkeeper.moves.v1.GetMoveResponse.report:type_name -> innkeeper.moves.v1.MoveReport
 	1,  // 15: innkeeper.moves.v1.MoveLine.part:type_name -> innkeeper.moves.v1.MovePart
 	2,  // 16: innkeeper.moves.v1.MoveLine.word:type_name -> innkeeper.moves.v1.MoveWord
-	15, // 17: innkeeper.moves.v1.MoveReport.left_out:type_name -> innkeeper.moves.v1.MoveLeftOut
-	16, // 18: innkeeper.moves.v1.MoveReport.databases:type_name -> innkeeper.moves.v1.MoveDatabaseReport
-	17, // 19: innkeeper.moves.v1.MoveReport.users:type_name -> innkeeper.moves.v1.MoveUserReport
-	18, // 20: innkeeper.moves.v1.MoveReport.certificates:type_name -> innkeeper.moves.v1.MoveCertificateReport
-	10, // 21: innkeeper.moves.v1.StartMoveRequest.choices:type_name -> innkeeper.moves.v1.MoveChoices
-	7,  // 22: innkeeper.moves.v1.StartMoveResponse.move:type_name -> innkeeper.moves.v1.Move
-	7,  // 23: innkeeper.moves.v1.TryAgainResponse.move:type_name -> innkeeper.moves.v1.Move
-	7,  // 24: innkeeper.moves.v1.GoLiveResponse.move:type_name -> innkeeper.moves.v1.Move
-	3,  // 25: innkeeper.moves.v1.MoveService.ListMoves:input_type -> innkeeper.moves.v1.ListMovesRequest
-	8,  // 26: innkeeper.moves.v1.MoveService.LookIntoArchive:input_type -> innkeeper.moves.v1.LookIntoArchiveRequest
-	11, // 27: innkeeper.moves.v1.MoveService.GetMove:input_type -> innkeeper.moves.v1.GetMoveRequest
-	19, // 28: innkeeper.moves.v1.MoveService.StartMove:input_type -> innkeeper.moves.v1.StartMoveRequest
-	21, // 29: innkeeper.moves.v1.MoveService.TryAgain:input_type -> innkeeper.moves.v1.TryAgainRequest
-	23, // 30: innkeeper.moves.v1.MoveService.GiveUp:input_type -> innkeeper.moves.v1.GiveUpRequest
-	25, // 31: innkeeper.moves.v1.MoveService.GoLive:input_type -> innkeeper.moves.v1.GoLiveRequest
-	27, // 32: innkeeper.moves.v1.MoveService.DeleteArchive:input_type -> innkeeper.moves.v1.DeleteArchiveRequest
-	4,  // 33: innkeeper.moves.v1.MoveService.ListMoves:output_type -> innkeeper.moves.v1.ListMovesResponse
-	9,  // 34: innkeeper.moves.v1.MoveService.LookIntoArchive:output_type -> innkeeper.moves.v1.LookIntoArchiveResponse
-	12, // 35: innkeeper.moves.v1.MoveService.GetMove:output_type -> innkeeper.moves.v1.GetMoveResponse
-	20, // 36: innkeeper.moves.v1.MoveService.StartMove:output_type -> innkeeper.moves.v1.StartMoveResponse
-	22, // 37: innkeeper.moves.v1.MoveService.TryAgain:output_type -> innkeeper.moves.v1.TryAgainResponse
-	24, // 38: innkeeper.moves.v1.MoveService.GiveUp:output_type -> innkeeper.moves.v1.GiveUpResponse
-	26, // 39: innkeeper.moves.v1.MoveService.GoLive:output_type -> innkeeper.moves.v1.GoLiveResponse
-	28, // 40: innkeeper.moves.v1.MoveService.DeleteArchive:output_type -> innkeeper.moves.v1.DeleteArchiveResponse
-	33, // [33:41] is the sub-list for method output_type
-	25, // [25:33] is the sub-list for method input_type
-	25, // [25:25] is the sub-list for extension type_name
-	25, // [25:25] is the sub-list for extension extendee
-	0,  // [0:25] is the sub-list for field type_name
+	16, // 17: innkeeper.moves.v1.MoveReport.left_out:type_name -> innkeeper.moves.v1.MoveLeftOut
+	17, // 18: innkeeper.moves.v1.MoveReport.databases:type_name -> innkeeper.moves.v1.MoveDatabaseReport
+	18, // 19: innkeeper.moves.v1.MoveReport.users:type_name -> innkeeper.moves.v1.MoveUserReport
+	19, // 20: innkeeper.moves.v1.MoveReport.certificates:type_name -> innkeeper.moves.v1.MoveCertificateReport
+	15, // 21: innkeeper.moves.v1.MoveReport.mailboxes:type_name -> innkeeper.moves.v1.MoveMailboxReport
+	10, // 22: innkeeper.moves.v1.StartMoveRequest.choices:type_name -> innkeeper.moves.v1.MoveChoices
+	7,  // 23: innkeeper.moves.v1.StartMoveResponse.move:type_name -> innkeeper.moves.v1.Move
+	7,  // 24: innkeeper.moves.v1.TryAgainResponse.move:type_name -> innkeeper.moves.v1.Move
+	7,  // 25: innkeeper.moves.v1.GoLiveResponse.move:type_name -> innkeeper.moves.v1.Move
+	3,  // 26: innkeeper.moves.v1.MoveService.ListMoves:input_type -> innkeeper.moves.v1.ListMovesRequest
+	8,  // 27: innkeeper.moves.v1.MoveService.LookIntoArchive:input_type -> innkeeper.moves.v1.LookIntoArchiveRequest
+	11, // 28: innkeeper.moves.v1.MoveService.GetMove:input_type -> innkeeper.moves.v1.GetMoveRequest
+	20, // 29: innkeeper.moves.v1.MoveService.StartMove:input_type -> innkeeper.moves.v1.StartMoveRequest
+	22, // 30: innkeeper.moves.v1.MoveService.TryAgain:input_type -> innkeeper.moves.v1.TryAgainRequest
+	24, // 31: innkeeper.moves.v1.MoveService.GiveUp:input_type -> innkeeper.moves.v1.GiveUpRequest
+	26, // 32: innkeeper.moves.v1.MoveService.GoLive:input_type -> innkeeper.moves.v1.GoLiveRequest
+	28, // 33: innkeeper.moves.v1.MoveService.DeleteArchive:input_type -> innkeeper.moves.v1.DeleteArchiveRequest
+	4,  // 34: innkeeper.moves.v1.MoveService.ListMoves:output_type -> innkeeper.moves.v1.ListMovesResponse
+	9,  // 35: innkeeper.moves.v1.MoveService.LookIntoArchive:output_type -> innkeeper.moves.v1.LookIntoArchiveResponse
+	12, // 36: innkeeper.moves.v1.MoveService.GetMove:output_type -> innkeeper.moves.v1.GetMoveResponse
+	21, // 37: innkeeper.moves.v1.MoveService.StartMove:output_type -> innkeeper.moves.v1.StartMoveResponse
+	23, // 38: innkeeper.moves.v1.MoveService.TryAgain:output_type -> innkeeper.moves.v1.TryAgainResponse
+	25, // 39: innkeeper.moves.v1.MoveService.GiveUp:output_type -> innkeeper.moves.v1.GiveUpResponse
+	27, // 40: innkeeper.moves.v1.MoveService.GoLive:output_type -> innkeeper.moves.v1.GoLiveResponse
+	29, // 41: innkeeper.moves.v1.MoveService.DeleteArchive:output_type -> innkeeper.moves.v1.DeleteArchiveResponse
+	34, // [34:42] is the sub-list for method output_type
+	26, // [26:34] is the sub-list for method input_type
+	26, // [26:26] is the sub-list for extension type_name
+	26, // [26:26] is the sub-list for extension extendee
+	0,  // [0:26] is the sub-list for field type_name
 }
 
 func init() { file_innkeeper_moves_v1_moves_proto_init() }
@@ -2155,7 +2241,7 @@ func file_innkeeper_moves_v1_moves_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_innkeeper_moves_v1_moves_proto_rawDesc), len(file_innkeeper_moves_v1_moves_proto_rawDesc)),
 			NumEnums:      3,
-			NumMessages:   26,
+			NumMessages:   27,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

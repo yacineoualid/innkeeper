@@ -73,6 +73,10 @@ describe("moves", () => {
             { name: "anna_shop", found: true },
             { name: "anna_old", files: ["public_html/old.php"] },
           ],
+          mailboxes: [
+            { address: "info@example.com", messages: 1n, bytes: 512n },
+            { address: "old@example.com", problem: "It is not on this server." },
+          ],
           certificates: [{ domain: "example.net", problem: "Its chain is broken." }],
           leftOut: [{ reason: "It is cPanel's own.", count: 2n, examples: ["logs"] }],
         },
@@ -87,6 +91,8 @@ WHAT CAME OF IT
 Database anna_shop: 4 tables, all of it.
 Database user anna_shop: it has its old password.
 Database user anna_old: it has a new password. These files name it: public_html/old.php
+Mailbox info@example.com: 1 message, 512 B.
+Mailbox old@example.com: It is not on this server.
 Certificate of example.net: Its chain is broken.
 Left out, 2 files: It is cPanel's own. logs
 

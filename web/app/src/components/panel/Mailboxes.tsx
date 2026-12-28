@@ -2,7 +2,7 @@
 
 import { createClient } from "@connectrpc/connect";
 import { useTransport } from "@connectrpc/connect-query";
-import { type Mailbox, type MailDomain, MailService } from "@innkeeper/api";
+import { type MailAddress, type Mailbox, type MailDomain, MailService } from "@innkeeper/api";
 import { Button, Card, Checkbox, Field, Meter, Notice } from "@innkeeper/ui";
 import { ExternalLink, Plus } from "lucide-react";
 import { type FormEvent, useState } from "react";
@@ -26,6 +26,7 @@ export interface NewPassword {
 export function Mailboxes({
   domain: d,
   mailboxes,
+  addresses,
   usual,
   looksForSpam,
   mayOpen,
@@ -35,6 +36,8 @@ export function Mailboxes({
 }: {
   domain: MailDomain;
   mailboxes: Mailbox[];
+  /** Those that lead to others: one with the name of a mailbox sends copies on. */
+  addresses: MailAddress[];
   /** The size of a new one, in bytes. */
   usual: bigint;
   /** Whether the server looks for spam. */
@@ -82,6 +85,7 @@ export function Mailboxes({
               <MailboxItem
                 key={m.id}
                 mailbox={m}
+                copies={addresses.find((a) => a.address === m.address)?.to ?? []}
                 looksForSpam={looksForSpam}
                 mayOpen={mayOpen}
                 canManage={canManage}
@@ -257,6 +261,7 @@ function NewMailbox({
 
 function MailboxItem({
   mailbox: m,
+  copies,
   looksForSpam,
   mayOpen,
   canManage,
@@ -264,6 +269,8 @@ function MailboxItem({
   onPassword,
 }: {
   mailbox: Mailbox;
+  /** Who gets copies of its mail. */
+  copies: string[];
   looksForSpam: boolean;
   /** Whether it can be opened in webmail without its password. */
   mayOpen: boolean;
@@ -319,6 +326,9 @@ function MailboxItem({
             {" · "}
             {m.passwords.length === 1 ? "1 password" : `${m.passwords.length || "no"} passwords`}
           </p>
+          {copies.length > 0 && (
+            <p className="text-xs break-words text-fg-muted">Copies go to {copies.join(", ")}</p>
+          )}
         </div>
         {canManage && (
           <div className="flex flex-wrap gap-2">
@@ -394,7 +404,12 @@ function MailboxItem({
         <Size mailbox={m} onChange={onChange} onClose={() => setOpen(undefined)} />
       )}
       {open === "remove" && (
-        <Remove mailbox={m} onChange={onChange} onClose={() => setOpen(undefined)} />
+        <Remove
+          mailbox={m}
+          copies={copies}
+          onChange={onChange}
+          onClose={() => setOpen(undefined)}
+        />
       )}
     </li>
   );
@@ -585,10 +600,12 @@ function Size({
 
 function Remove({
   mailbox: m,
+  copies,
   onChange,
   onClose,
 }: {
   mailbox: Mailbox;
+  copies: string[];
   onChange: () => Promise<unknown>;
   onClose: () => void;
 }) {
@@ -612,8 +629,10 @@ function Remove({
   return (
     <div className="flex flex-col gap-3 rounded-md border border-line p-4">
       <p>
-        <strong className="font-medium">All mail in {m.address} goes with it.</strong> New mail to
-        it is refused. To keep the address, let it lead to another mailbox afterwards.
+        <strong className="font-medium">All mail in {m.address} goes with it.</strong>{" "}
+        {copies.length > 0
+          ? `New mail to it goes to ${copies.join(", ")} alone.`
+          : "New mail to it is refused. To keep the address, let it lead to another mailbox afterwards."}
       </p>
       {error && <Notice tone="danger">{error}</Notice>}
       <div className="flex flex-wrap gap-2">
