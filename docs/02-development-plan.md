@@ -1037,6 +1037,8 @@ In slices, with what comes later: [P3 plan](p3-plan.md).
 
 **P4 · Migration and resellers (v0.4)**
 
+In slices, with what comes later: [P4 plan](p4-plan.md), proposed.
+
 - `cpmove` import and the live WHM transfer tool with delta sync, package mapping and before-and-after site checks.
 - WHMCS importer with a dry run and payment-token carry-over.
 - Resellers v1: own customers, plans, branding, vanity nameservers; several brands and legal entities in one installation.

@@ -138,7 +138,7 @@ The design is [ADR-0044](adr/0044-suspending-a-project.md). It is two pull reque
 | Certificates for `*.example.com`, more settings of the edge | Slices 4 and 8 |
 | A page cache's store for WordPress's own objects (Valkey) | P6, as the development plan has it |
 | Deploying with Git | P6 |
-| Reading `cpmove` archives of real servers (ADR-0018) | P4, once there is a cPanel server to try |
+| Reading `cpmove` archives of real servers (ADR-0018) | P4, from reports of hosts who have cPanel ([D2](p4-plan.md#decisions)) |
 
 ## What P2 leaves, and where it goes
 

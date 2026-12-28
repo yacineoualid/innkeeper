@@ -94,7 +94,7 @@ The formats of the files inside (the account file, userdata, mail and FTP passwo
    - Metadata goes through the same API calls as the panel (create a domain, a mailbox, a database user), so every check, quota and audit event applies.
    - Database dumps are loaded as the account's own database user, never as an administrator. `DEFINER` clauses are rewritten to that user.
    - Mail, FTP and database password hashes are kept when Innkeeper supports their scheme. Otherwise the person must set a new password.
-9. **`ik cpmove inspect [-json] FILE`** prints the manifest as a report, offline. With it the owner can check real archives from a throwaway cPanel account, and later anyone can check an archive before uploading it.
+9. **`ik cpmove inspect [-json] FILE`** prints the manifest as a report, offline. With it anyone can check an archive before uploading it.
 
 Before this ADR is accepted, the reader must run on real archives:
 
@@ -113,7 +113,7 @@ For each archive, the manifest must match what WHM shows for the account. These 
 - the fields of `proftpdpasswd`;
 - the content of `apache_tls/`.
 
-A throwaway account on a test server with a cPanel trial licence is enough. `pkgacct --skiphomedir` keeps its archives small. Real archives are not committed. Small synthetic archives that match them replace the hand-made sample in the tests.
+*Changed on 2026-12-28:* this said that a throwaway account with a cPanel trial licence is enough. It is not allowed. cPanel's [licence](https://www.cpanel.net/wp-content/uploads/2026/11/cPanel-WHM-EULA-incl-cPanelAI-1126.pdf) (section 2.4.4) forbids to "use the Software to develop any application having the same primary functions as the Software", and a trial may be used only to evaluate it (section 2.4.3). So nobody of the project installs cPanel for this. The [P4 plan](../p4-plan.md) proposes another way: hosts run the reader on archives of their own accounts, and send a report of the form only, without names or content. Real archives are not committed, and are not sent to us. Small synthetic archives that match the reports replace the hand-made sample in the tests.
 
 ## Consequences
 
