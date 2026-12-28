@@ -2,7 +2,7 @@
 
 What many ask, you write down once. Your help pages are public, with a search, and your customers find them before they [ask you](support.md) ([ADR-0055](../adr/0055-answers-before-the-question.md)).
 
-> **Being built.** The pages are there. Still to come: that fitting ones show up while somebody writes a ticket, news, and a status page.
+> **Being built.** The pages are there. Still to come: news, and a status page.
 
 ## Begin with those that Innkeeper brings
 
@@ -39,7 +39,13 @@ After an update of Innkeeper, your pages stay as they are, also those that you h
 - **Save and publish** shows it to everybody. **For customers only** shows it to whoever is signed in.
 - **Write it in German, too…** makes the same page in the other language. Whoever reads the other one gets the page all the same, with a word about it.
 
+## From an answer to a page
+
+If you have answered something in a [ticket](support.md) that others will ask, too, **Make it a help page…** under your answer begins a page with it. Nothing is kept or public before you save it. What the customer wrote is not in it, but your answer may have their name: take that out first.
+
 ## Where people find them
+
+**While a customer writes a ticket**, up to three pages that fit their subject stand under it. In your answers you can [put in a link](support.md#answers-that-you-write-often) to a page.
 
 At `/store/help` on your panel's address, such as `https://panel.example.com/store/help`. A link stands at the top of [the shop](shop.md). The pages are there also if you have no shop, or if it is closed. Search engines may list them, and not those for customers.
 

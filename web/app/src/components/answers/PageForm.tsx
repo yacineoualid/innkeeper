@@ -9,24 +9,25 @@ import {
   type WrittenPage,
 } from "@innkeeper/api";
 import { Badge, Button, Card, Checkbox, Field, Notice, SelectField, TextArea } from "@innkeeper/ui";
+import { useBlocker } from "@tanstack/react-router";
 import { type FormEvent, useRef, useState } from "react";
 import { pageLanguages, pageSubjects } from "../../lib/answers.ts";
 import { errorMessage } from "../../lib/errors.ts";
 import { Answer } from "../ai/Answer.tsx";
 import { useAction } from "../domains/useAction.ts";
 
-/** A page that somebody opens, or a new one: in another language of one that is there, it has its slug. */
-export type Begun =
-  | { id: string }
-  | {
-      id?: undefined;
-      language: string;
-      slug?: string;
-      subject?: PageSubject;
-      customersOnly?: boolean;
-      title?: string;
-      text?: string;
-    };
+/** What a new page begins with. In another language of one that is there, it has its slug. */
+export interface Fresh {
+  id?: undefined;
+  language: string;
+  slug?: string;
+  subject?: PageSubject;
+  customersOnly?: boolean;
+  text?: string;
+}
+
+/** A page that somebody opens, or a new one. */
+export type Begun = { id: string } | Fresh;
 
 /** How large a picture may be. */
 const largest = 2.5 * 1024 * 1024;
@@ -88,7 +89,7 @@ function Form({
   const client = createClient(HelpEditorService, useTransport());
   const fresh = begun.id === undefined ? begun : undefined;
   const [language, setLanguage] = useState(page?.page?.language ?? fresh?.language ?? "en");
-  const [title, setTitle] = useState(page?.page?.title ?? fresh?.title ?? "");
+  const [title, setTitle] = useState(page?.page?.title ?? "");
   const [subject, setSubject] = useState(page?.page?.subject ?? fresh?.subject ?? Subject.SITES);
   const [customersOnly, setCustomersOnly] = useState(
     page?.page?.customersOnly ?? fresh?.customersOnly ?? false,
@@ -99,6 +100,13 @@ function Form({
   const [kept, setKept] = useState(now);
   const [saved, setSaved] = useState(false);
   const [asked, setAsked] = useState<"delete" | "leave">();
+  const changed = now !== kept;
+  // Also with a link beside the page, or the browser's button.
+  const away = useBlocker({
+    shouldBlockFn: () => changed,
+    enableBeforeUnload: () => changed,
+    withResolver: true,
+  });
   const [wrong, setWrong] = useState<string>();
   const field = useRef<HTMLTextAreaElement>(null);
   const { busy, error, run } = useAction(async () => undefined);
@@ -145,16 +153,26 @@ function Form({
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col items-start gap-3">
-        <Button onClick={() => (now === kept ? void onClose() : setAsked("leave"))}>
+        <Button onClick={() => (changed ? setAsked("leave") : void onClose())}>
           All help pages
         </Button>
-        {asked === "leave" && (
+        {(asked === "leave" || away.status === "blocked") && (
           <Notice tone="warning" title="Leave without saving?">
             <div className="mt-2 flex flex-wrap gap-3">
-              <Button variant="danger" onClick={() => void onClose()}>
+              <Button
+                variant="danger"
+                onClick={() => (away.status === "blocked" ? away.proceed() : void onClose())}
+              >
                 Leave it as it was
               </Button>
-              <Button onClick={() => setAsked(undefined)}>Go on writing</Button>
+              <Button
+                onClick={() => {
+                  setAsked(undefined);
+                  away.reset?.();
+                }}
+              >
+                Go on writing
+              </Button>
             </div>
           </Notice>
         )}
