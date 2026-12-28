@@ -346,13 +346,20 @@ check_php() {
 	cgroup=$(systemctl show -p ControlGroup --value "$unit.service")
 	if [[ $cgroup == */user-$uid.slice/* ]]; then ok "$unit in user-$uid.slice"; else fail "$unit in '$cgroup'"; fi
 	expect "$sock" "$(stat -c '%U:%G %a' "$sock" 2>&1)" "root:$group 660"
-	# A cold start: the next request starts the master through its socket.
+	# A cold start: the next request starts the master through its socket. PHP can have answered
+	# before systemd has noted that the master is there, so that may come a moment later.
 	systemctl stop "$unit.service"
-	ms=$(https "https://$domain/check.php" -f --max-time 30 -o /dev/null -w '%{time_total}' 2>/dev/null | awk '{ printf "%d", $1 * 1000 }') || true
-	if [[ -n $ms ]] && systemctl is-active --quiet "$unit.service"; then
+	local answered state
+	read -r answered ms <<<"$(https "https://$domain/check.php" --max-time 30 -o /dev/null -w '%{http_code} %{time_total}' 2>/dev/null | awk '{ printf "%s %d", $1, $2 * 1000 }')"
+	for _ in {1..50}; do
+		state=$(systemctl show -p ActiveState --value "$unit.service")
+		[[ $state == activating ]] || break
+		sleep 0.1
+	done
+	if [[ $answered == 200 && $state == active ]]; then
 		ok "cold start: the first request took $ms ms, the master started"
 	else
-		fail "cold start: no answer, or $unit did not start"
+		fail "cold start: the answer was '$answered' after ${ms:-?} ms, and $unit is $state: $(journalctl -u "$unit.service" -n 5 --no-pager -o cat | tr '\n' ' ')"
 	fi
 	if command -v getenforce >/dev/null 2>&1 && [[ $(getenforce) != Disabled ]]; then
 		ctx=$(ps -o label= -p "$(systemctl show -p MainPID --value "$unit.service")" 2>&1)
