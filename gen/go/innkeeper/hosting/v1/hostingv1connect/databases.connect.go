@@ -132,7 +132,7 @@ type DatabaseServiceClient interface {
 	// privileges on it, whose password the answer holds once.
 	CreateDatabase(context.Context, *v1.CreateDatabaseRequest) (*v1.CreateDatabaseResponse, error)
 	// RemoveDatabase drops a database with all its data, and takes it out of
-	// its users' grants. There are no backups yet.
+	// its users' grants. The project's backups still have it.
 	RemoveDatabase(context.Context, *v1.RemoveDatabaseRequest) (*v1.RemoveDatabaseResponse, error)
 	// CreateDatabaseUser creates a user with grants on the project's
 	// databases of the same engine. The answer holds its password once.
@@ -170,7 +170,7 @@ type DatabaseServiceHandler interface {
 	// privileges on it, whose password the answer holds once.
 	CreateDatabase(context.Context, *v1.CreateDatabaseRequest) (*v1.CreateDatabaseResponse, error)
 	// RemoveDatabase drops a database with all its data, and takes it out of
-	// its users' grants. There are no backups yet.
+	// its users' grants. The project's backups still have it.
 	RemoveDatabase(context.Context, *v1.RemoveDatabaseRequest) (*v1.RemoveDatabaseResponse, error)
 	// CreateDatabaseUser creates a user with grants on the project's
 	// databases of the same engine. The answer holds its password once.

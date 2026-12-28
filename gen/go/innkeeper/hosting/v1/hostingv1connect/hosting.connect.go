@@ -115,8 +115,8 @@ type HostingServiceClient interface {
 	// RemoveAccount removes an account: its server deletes the Linux user,
 	// its home directory and its limits. If there is a place for backups, a last
 	// one is made first (ADR-0028, decision 12): the account goes once that is
-	// done, and stays if it fails. The account's backups are kept for 30 days
-	// (innkeeper.backup.v1, ListRemovedProjects).
+	// done, and stays if it fails. The account's backups are kept for 30 days, and
+	// can bring it back.
 	RemoveAccount(context.Context, *v1.RemoveAccountRequest) (*v1.RemoveAccountResponse, error)
 	// KeepAccount keeps a project that waits for its last backup to be removed.
 	KeepAccount(context.Context, *v1.KeepAccountRequest) (*v1.KeepAccountResponse, error)
@@ -150,8 +150,8 @@ type HostingServiceHandler interface {
 	// RemoveAccount removes an account: its server deletes the Linux user,
 	// its home directory and its limits. If there is a place for backups, a last
 	// one is made first (ADR-0028, decision 12): the account goes once that is
-	// done, and stays if it fails. The account's backups are kept for 30 days
-	// (innkeeper.backup.v1, ListRemovedProjects).
+	// done, and stays if it fails. The account's backups are kept for 30 days, and
+	// can bring it back.
 	RemoveAccount(context.Context, *v1.RemoveAccountRequest) (*v1.RemoveAccountResponse, error)
 	// KeepAccount keeps a project that waits for its last backup to be removed.
 	KeepAccount(context.Context, *v1.KeepAccountRequest) (*v1.KeepAccountResponse, error)

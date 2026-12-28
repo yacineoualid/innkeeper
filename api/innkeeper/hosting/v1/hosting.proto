@@ -43,8 +43,8 @@ service HostingService {
   // RemoveAccount removes an account: its server deletes the Linux user,
   // its home directory and its limits. If there is a place for backups, a last
   // one is made first (ADR-0028, decision 12): the account goes once that is
-  // done, and stays if it fails. The account's backups are kept for 30 days
-  // (innkeeper.backup.v1, ListRemovedProjects).
+  // done, and stays if it fails. The account's backups are kept for 30 days, and
+  // can bring it back.
   rpc RemoveAccount(RemoveAccountRequest) returns (RemoveAccountResponse) {
     option (innkeeper.options.v1.permission) = "projects.manage";
     option (innkeeper.options.v1.step_up) = true;
@@ -317,10 +317,10 @@ message UpdateAccountResponse {
 message RemoveAccountRequest {
   string id = 1 [(innkeeper.options.v1.names) = NAMES_PROJECT];
   // Its backups are deleted too, at once, and no last one is made: nothing of
-  // it can be brought back.
+  // it can be brought back. Not for programs.
   bool delete_backups = 2;
   // It is removed at once, without a last backup. Those that it has are kept
-  // for 30 days.
+  // for 30 days. Not for programs.
   bool skip_last_backup = 3;
 }
 

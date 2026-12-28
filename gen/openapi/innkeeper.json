@@ -3661,7 +3661,7 @@
      "Databases"
     ],
     "summary": "Drops a database with all its data, and takes it out of its users' grants",
-    "description": "There are no backups yet.",
+    "description": "The project's backups still have it.",
     "x-innkeeper-needs": {
      "area": "databases",
      "level": "all",
@@ -5421,7 +5421,7 @@
      "Projects"
     ],
     "summary": "Removes an account: its server deletes the Linux user, its home directory and its limits",
-    "description": "If there is a place for backups, a last one is made first: the account goes once that is done, and stays if it fails. The account's backups are kept for 30 days (innkeeper.backup.v1, ListRemovedProjects).",
+    "description": "If there is a place for backups, a last one is made first: the account goes once that is done, and stays if it fails. The account's backups are kept for 30 days, and can bring it back.",
     "x-innkeeper-needs": {
      "area": "projects",
      "level": "all",
@@ -5441,7 +5441,7 @@
      {
       "name": "deleteBackups",
       "in": "query",
-      "description": "Its backups are deleted too, at once, and no last one is made: nothing of it can be brought back.",
+      "description": "Its backups are deleted too, at once, and no last one is made: nothing of it can be brought back. Not for programs.",
       "schema": {
        "type": "boolean"
       }
@@ -5449,7 +5449,7 @@
      {
       "name": "skipLastBackup",
       "in": "query",
-      "description": "It is removed at once, without a last backup. Those that it has are kept for 30 days.",
+      "description": "It is removed at once, without a last backup. Those that it has are kept for 30 days. Not for programs.",
       "schema": {
        "type": "boolean"
       }

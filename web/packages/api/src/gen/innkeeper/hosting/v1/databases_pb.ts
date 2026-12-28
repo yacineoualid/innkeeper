@@ -791,7 +791,7 @@ export const DatabaseService: GenService<{
   },
   /**
    * RemoveDatabase drops a database with all its data, and takes it out of
-   * its users' grants. There are no backups yet.
+   * its users' grants. The project's backups still have it.
    *
    * @generated from rpc innkeeper.hosting.v1.DatabaseService.RemoveDatabase
    */

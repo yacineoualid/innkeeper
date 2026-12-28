@@ -1330,10 +1330,10 @@ type RemoveAccountRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	// Its backups are deleted too, at once, and no last one is made: nothing of
-	// it can be brought back.
+	// it can be brought back. Not for programs.
 	DeleteBackups bool `protobuf:"varint,2,opt,name=delete_backups,json=deleteBackups,proto3" json:"delete_backups,omitempty"`
 	// It is removed at once, without a last backup. Those that it has are kept
-	// for 30 days.
+	// for 30 days. Not for programs.
 	SkipLastBackup bool `protobuf:"varint,3,opt,name=skip_last_backup,json=skipLastBackup,proto3" json:"skip_last_backup,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache

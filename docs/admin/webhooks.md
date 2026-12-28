@@ -47,7 +47,7 @@ This is looked at when we connect. A name that suddenly leads somewhere else doe
 
 ## For whoever writes the program
 
-It goes by [Standard Webhooks](https://www.standardwebhooks.com). There are [libraries](https://github.com/standard-webhooks/standard-webhooks/tree/main/libraries) for most languages which check the signature.
+A whole receiver to copy is in [examples/programs/webhook.py](../../examples/programs/webhook.py). It goes by [Standard Webhooks](https://www.standardwebhooks.com). There are [libraries](https://github.com/standard-webhooks/standard-webhooks/tree/main/libraries) for most languages which check the signature.
 
 ```http
 POST /innkeeper HTTP/1.1

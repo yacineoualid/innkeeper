@@ -20,6 +20,8 @@ A program is not a second you. The [audit log](staff-and-roles.md) says that it 
 
 **Whoever has the key can do all that is ticked**, at any hour and without a passkey. So tick little. A program that reads bills needs *Bills and payments: See*, and nothing else. Make a second program rather than one that can do two things.
 
+**A key cannot take what brings a project back.** With *All*, a program can remove a project. But a last backup is made first, if there is a place for backups, and its backups stay for 30 days.
+
 What no key can do, whatever you tick: change the staff and their roles, settings, or other programs; read passwords, keys, files, mail, or what is in backups and databases; open a terminal; ask an AI; look at a customer's panel.
 
 ## Look after it
@@ -80,6 +82,10 @@ Then a program does not know whether the customer was made. **Send an `Idempoten
 
 New calls and new fields come without notice, so **a program must not mind fields that it does not know**. What is there stays as it is: our checks compare each change with what was there before. Until Innkeeper 1.0 we may have to break that. Then the release notes say so one release before.
 
+### Programs to copy
+
+Four small ones are in [examples/programs](../../examples/programs/README.md): a record that proves a domain for a certificate, a new version from a build server, a month's bills for the books, and one that hears of what happens. Our checks run all of them.
+
 ### To hear of what happens
 
 A program need not ask again and again whether something is new. It can ask for [what happened](webhooks.md#the-list) since the last time, or have you call it with a [webhook](webhooks.md).
@@ -95,3 +101,5 @@ You see them on the customer's page, and can stop them. What you have stopped, o
 - 50 programs of the host's, and 20 for each customer.
 - 200 calls at once, and then 20 each second for each program.
 - 4 MB for what is sent with a call.
+
+The threats and what is done about them are in the [threat note](../security/threat-note-programs.md).
