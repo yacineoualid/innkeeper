@@ -147,22 +147,26 @@ type InvoiceServiceClient interface {
 	// ListInvoices returns a customer's bills and credit notes, the newest first. Drafts are
 	// for the staff.
 	ListInvoices(context.Context, *v1.ListInvoicesRequest) (*v1.ListInvoicesResponse, error)
-	// ListAllInvoices returns those of all customers, the newest first, up to 100 at once.
+	// ListAllInvoices returns the bills and credit notes of all customers, the
+	// newest first, up to 100 at once.
 	ListAllInvoices(context.Context, *v1.ListAllInvoicesRequest) (*v1.ListAllInvoicesResponse, error)
-	// ReadInvoice returns one with its lines.
+	// ReadInvoice returns a bill or credit note of a customer with its lines.
 	ReadInvoice(context.Context, *v1.ReadInvoiceRequest) (*v1.ReadInvoiceResponse, error)
-	// ReadAnyInvoice returns any, also of a customer who is gone.
+	// ReadAnyInvoice returns a bill or credit note with its lines, also of a
+	// customer who is gone.
 	ReadAnyInvoice(context.Context, *v1.ReadAnyInvoiceRequest) (*v1.ReadAnyInvoiceResponse, error)
-	// ReadPaper returns the paper of one that was issued, as a file. It was made once, and is
-	// the same each time.
+	// ReadPaper returns the paper of a bill or credit note that was issued, as a
+	// file. It was made once, and is the same each time.
 	ReadPaper(context.Context, *v1.ReadPaperRequest) (*v1.ReadPaperResponse, error)
-	// ReadAnyPaper returns that of any, also of a customer who is gone.
+	// ReadAnyPaper returns the paper of a bill or credit note as a file, also of a
+	// customer who is gone.
 	ReadAnyPaper(context.Context, *v1.ReadAnyPaperRequest) (*v1.ReadAnyPaperResponse, error)
 	// SendInvoice sends the paper to the customer by email once more.
 	SendInvoice(context.Context, *v1.SendInvoiceRequest) (*v1.SendInvoiceResponse, error)
-	// SaveDraft makes a draft, or replaces all that is on one.
+	// SaveDraft makes the draft of a bill, or replaces all that is on one.
 	SaveDraft(context.Context, *v1.SaveDraftRequest) (*v1.SaveDraftResponse, error)
-	// RemoveDraft throws one away. It never had a number, so nothing is missing.
+	// RemoveDraft throws a draft away. It never had a number, so nothing is
+	// missing.
 	RemoveDraft(context.Context, *v1.RemoveDraftRequest) (*v1.RemoveDraftResponse, error)
 	// IssueInvoice gives a draft its number and its day. Credit that the customer has is used
 	// for it at once. FailedPrecondition as long as the seller's or the customer's billing
@@ -184,22 +188,26 @@ type InvoiceServiceHandler interface {
 	// ListInvoices returns a customer's bills and credit notes, the newest first. Drafts are
 	// for the staff.
 	ListInvoices(context.Context, *v1.ListInvoicesRequest) (*v1.ListInvoicesResponse, error)
-	// ListAllInvoices returns those of all customers, the newest first, up to 100 at once.
+	// ListAllInvoices returns the bills and credit notes of all customers, the
+	// newest first, up to 100 at once.
 	ListAllInvoices(context.Context, *v1.ListAllInvoicesRequest) (*v1.ListAllInvoicesResponse, error)
-	// ReadInvoice returns one with its lines.
+	// ReadInvoice returns a bill or credit note of a customer with its lines.
 	ReadInvoice(context.Context, *v1.ReadInvoiceRequest) (*v1.ReadInvoiceResponse, error)
-	// ReadAnyInvoice returns any, also of a customer who is gone.
+	// ReadAnyInvoice returns a bill or credit note with its lines, also of a
+	// customer who is gone.
 	ReadAnyInvoice(context.Context, *v1.ReadAnyInvoiceRequest) (*v1.ReadAnyInvoiceResponse, error)
-	// ReadPaper returns the paper of one that was issued, as a file. It was made once, and is
-	// the same each time.
+	// ReadPaper returns the paper of a bill or credit note that was issued, as a
+	// file. It was made once, and is the same each time.
 	ReadPaper(context.Context, *v1.ReadPaperRequest) (*v1.ReadPaperResponse, error)
-	// ReadAnyPaper returns that of any, also of a customer who is gone.
+	// ReadAnyPaper returns the paper of a bill or credit note as a file, also of a
+	// customer who is gone.
 	ReadAnyPaper(context.Context, *v1.ReadAnyPaperRequest) (*v1.ReadAnyPaperResponse, error)
 	// SendInvoice sends the paper to the customer by email once more.
 	SendInvoice(context.Context, *v1.SendInvoiceRequest) (*v1.SendInvoiceResponse, error)
-	// SaveDraft makes a draft, or replaces all that is on one.
+	// SaveDraft makes the draft of a bill, or replaces all that is on one.
 	SaveDraft(context.Context, *v1.SaveDraftRequest) (*v1.SaveDraftResponse, error)
-	// RemoveDraft throws one away. It never had a number, so nothing is missing.
+	// RemoveDraft throws a draft away. It never had a number, so nothing is
+	// missing.
 	RemoveDraft(context.Context, *v1.RemoveDraftRequest) (*v1.RemoveDraftResponse, error)
 	// IssueInvoice gives a draft its number and its day. Credit that the customer has is used
 	// for it at once. FailedPrecondition as long as the seller's or the customer's billing

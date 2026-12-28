@@ -1381,7 +1381,8 @@ export const InvoiceService: GenService<{
     output: typeof ListInvoicesResponseSchema;
   },
   /**
-   * ListAllInvoices returns those of all customers, the newest first, up to 100 at once.
+   * ListAllInvoices returns the bills and credit notes of all customers, the
+   * newest first, up to 100 at once.
    *
    * @generated from rpc innkeeper.billing.v1.InvoiceService.ListAllInvoices
    */
@@ -1391,7 +1392,7 @@ export const InvoiceService: GenService<{
     output: typeof ListAllInvoicesResponseSchema;
   },
   /**
-   * ReadInvoice returns one with its lines.
+   * ReadInvoice returns a bill or credit note of a customer with its lines.
    *
    * @generated from rpc innkeeper.billing.v1.InvoiceService.ReadInvoice
    */
@@ -1401,7 +1402,8 @@ export const InvoiceService: GenService<{
     output: typeof ReadInvoiceResponseSchema;
   },
   /**
-   * ReadAnyInvoice returns any, also of a customer who is gone.
+   * ReadAnyInvoice returns a bill or credit note with its lines, also of a
+   * customer who is gone.
    *
    * @generated from rpc innkeeper.billing.v1.InvoiceService.ReadAnyInvoice
    */
@@ -1411,8 +1413,8 @@ export const InvoiceService: GenService<{
     output: typeof ReadAnyInvoiceResponseSchema;
   },
   /**
-   * ReadPaper returns the paper of one that was issued, as a file. It was made once, and is
-   * the same each time.
+   * ReadPaper returns the paper of a bill or credit note that was issued, as a
+   * file. It was made once, and is the same each time.
    *
    * @generated from rpc innkeeper.billing.v1.InvoiceService.ReadPaper
    */
@@ -1422,7 +1424,8 @@ export const InvoiceService: GenService<{
     output: typeof ReadPaperResponseSchema;
   },
   /**
-   * ReadAnyPaper returns that of any, also of a customer who is gone.
+   * ReadAnyPaper returns the paper of a bill or credit note as a file, also of a
+   * customer who is gone.
    *
    * @generated from rpc innkeeper.billing.v1.InvoiceService.ReadAnyPaper
    */
@@ -1442,7 +1445,7 @@ export const InvoiceService: GenService<{
     output: typeof SendInvoiceResponseSchema;
   },
   /**
-   * SaveDraft makes a draft, or replaces all that is on one.
+   * SaveDraft makes the draft of a bill, or replaces all that is on one.
    *
    * @generated from rpc innkeeper.billing.v1.InvoiceService.SaveDraft
    */
@@ -1452,7 +1455,8 @@ export const InvoiceService: GenService<{
     output: typeof SaveDraftResponseSchema;
   },
   /**
-   * RemoveDraft throws one away. It never had a number, so nothing is missing.
+   * RemoveDraft throws a draft away. It never had a number, so nothing is
+   * missing.
    *
    * @generated from rpc innkeeper.billing.v1.InvoiceService.RemoveDraft
    */

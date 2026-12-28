@@ -11,7 +11,8 @@ import "innkeeper/options/v1/options.proto";
 // (ADR-0041, decisions 13 to 16). It is worked out from what Innkeeper knows when somebody
 // asks.
 service AdviceService {
-  // ListAdvice is for the staff: about Innkeeper itself, its servers, and all projects.
+  // ListAdvice returns what is not as it should be: about Innkeeper itself, its
+  // servers, and all projects.
   rpc ListAdvice(ListAdviceRequest) returns (ListAdviceResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "nodes.read";
@@ -29,7 +30,7 @@ service AdviceService {
   rpc TakeAdviceBack(TakeAdviceBackRequest) returns (TakeAdviceBackResponse) {
     option (innkeeper.options.v1.permission) = "nodes.manage";
   }
-  // ListProjectAdvice is about one project.
+  // ListProjectAdvice returns what is not as it should be in one project.
   rpc ListProjectAdvice(ListProjectAdviceRequest) returns (ListProjectAdviceResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "hosting.read";

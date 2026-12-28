@@ -812,7 +812,7 @@ export const DatabaseService: GenService<{
     output: typeof CreateDatabaseUserResponseSchema;
   },
   /**
-   * SetDatabaseGrants replaces a user's grants.
+   * SetDatabaseGrants replaces what a database's user may do.
    *
    * @generated from rpc innkeeper.hosting.v1.DatabaseService.SetDatabaseGrants
    */
@@ -858,7 +858,7 @@ export const DatabaseService: GenService<{
     output: typeof OpenDatabaseToolResponseSchema;
   },
   /**
-   * RemoveDatabaseUser removes a user. Its databases stay.
+   * RemoveDatabaseUser removes a database's user. Its databases stay.
    *
    * @generated from rpc innkeeper.hosting.v1.DatabaseService.RemoveDatabaseUser
    */

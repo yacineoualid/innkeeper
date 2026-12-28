@@ -1028,8 +1028,8 @@ export const SuspensionFoundSchema: GenEnum<SuspensionFound> = /*@__PURE__*/
  */
 export const HostingService: GenService<{
   /**
-   * ListAccounts returns the accounts that are not deleted, by name, and
-   * the servers that can take new ones.
+   * ListAccounts returns the projects that are not deleted, by name, and the
+   * servers that can take new ones.
    *
    * @generated from rpc innkeeper.hosting.v1.HostingService.ListAccounts
    */
@@ -1039,8 +1039,8 @@ export const HostingService: GenService<{
     output: typeof ListAccountsResponseSchema;
   },
   /**
-   * CreateAccount creates an account on a web server. Its server creates
-   * the Linux user shortly after.
+   * CreateAccount creates a project on a web server. Its server creates the Linux
+   * user shortly after.
    *
    * @generated from rpc innkeeper.hosting.v1.HostingService.CreateAccount
    */
@@ -1050,8 +1050,8 @@ export const HostingService: GenService<{
     output: typeof CreateAccountResponseSchema;
   },
   /**
-   * UpdateAccount changes an account's limits. It fails with
-   * FailedPrecondition when the account's server was removed.
+   * UpdateAccount changes a project's limits. It fails with FailedPrecondition
+   * when the account's server was removed.
    *
    * @generated from rpc innkeeper.hosting.v1.HostingService.UpdateAccount
    */
@@ -1075,7 +1075,7 @@ export const HostingService: GenService<{
     output: typeof RemoveAccountResponseSchema;
   },
   /**
-   * KeepAccount keeps an account that waits for its last backup to be removed.
+   * KeepAccount keeps a project that waits for its last backup to be removed.
    *
    * @generated from rpc innkeeper.hosting.v1.HostingService.KeepAccount
    */

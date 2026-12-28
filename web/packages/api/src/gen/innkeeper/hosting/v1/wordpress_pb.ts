@@ -625,8 +625,8 @@ export const WordPressService: GenService<{
     output: typeof MoveWordPressResponseSchema;
   },
   /**
-   * ReadWordPressJob returns the last of these changes, and whether there is
-   * a copy to put back.
+   * ReadWordPressJob returns the last change of a WordPress, such as an update,
+   * and whether there is a copy to put back.
    *
    * @generated from rpc innkeeper.hosting.v1.WordPressService.ReadWordPressJob
    */

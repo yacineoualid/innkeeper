@@ -774,8 +774,8 @@ export const HolderProofSchema: GenEnum<HolderProof> = /*@__PURE__*/
  */
 export const OwnDomainService: GenService<{
   /**
-   * ListOwnDomains returns those that a customer has and those on their way, by name, and for a
-   * month those that have moved away.
+   * ListOwnDomains returns the domains that a customer has and those on their
+   * way, by name, and for a month those that have moved away.
    *
    * @generated from rpc innkeeper.domain.v1.OwnDomainService.ListOwnDomains
    */
@@ -785,8 +785,8 @@ export const OwnDomainService: GenService<{
     output: typeof ListOwnDomainsResponseSchema;
   },
   /**
-   * ReadOwnDomain returns one with its holder. If the registrar did not say within some minutes
-   * how it is, it is asked.
+   * ReadOwnDomain returns a customer's domain with its holder. If the registrar
+   * did not say within some minutes how it is, it is asked.
    *
    * @generated from rpc innkeeper.domain.v1.OwnDomainService.ReadOwnDomain
    */

@@ -20,9 +20,9 @@ service MailService {
       get: "/projects/{project_id}/mail"
     };
   }
-  // AddMailDomain has mail for a domain here. Nothing changes until its MX record
-  // leads here. AlreadyExists or FailedPrecondition with DomainBesideOthers for
-  // one that is somebody else's.
+  // AddMailDomain has the mail for a domain here. Nothing changes until its MX
+  // record leads here. AlreadyExists or FailedPrecondition with
+  // DomainBesideOthers for one that is somebody else's.
   rpc AddMailDomain(AddMailDomainRequest) returns (AddMailDomainResponse) {
     option (innkeeper.options.v1.permission) = "hosting.manage";
     option (innkeeper.options.v1.program) = {
@@ -70,6 +70,7 @@ service MailService {
       post: "/mail/domains/{domain_id}/mailboxes"
     };
   }
+  // UpdateMailbox changes how much a mailbox may hold.
   rpc UpdateMailbox(UpdateMailboxRequest) returns (UpdateMailboxResponse) {
     option (innkeeper.options.v1.permission) = "hosting.manage";
     option (innkeeper.options.v1.program) = {
@@ -139,6 +140,7 @@ service MailService {
   rpc LetSendAgain(LetSendAgainRequest) returns (LetSendAgainResponse) {
     option (innkeeper.options.v1.permission) = "hosting.manage";
   }
+  // RemoveMailAddress removes an address that leads to others.
   rpc RemoveMailAddress(RemoveMailAddressRequest) returns (RemoveMailAddressResponse) {
     option (innkeeper.options.v1.permission) = "hosting.manage";
     option (innkeeper.options.v1.program) = {

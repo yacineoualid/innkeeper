@@ -1959,9 +1959,9 @@ export const MailService: GenService<{
     output: typeof ListMailResponseSchema;
   },
   /**
-   * AddMailDomain has mail for a domain here. Nothing changes until its MX record
-   * leads here. AlreadyExists or FailedPrecondition with DomainBesideOthers for
-   * one that is somebody else's.
+   * AddMailDomain has the mail for a domain here. Nothing changes until its MX
+   * record leads here. AlreadyExists or FailedPrecondition with
+   * DomainBesideOthers for one that is somebody else's.
    *
    * @generated from rpc innkeeper.hosting.v1.MailService.AddMailDomain
    */
@@ -2034,6 +2034,8 @@ export const MailService: GenService<{
     output: typeof CreateMailboxResponseSchema;
   },
   /**
+   * UpdateMailbox changes how much a mailbox may hold.
+   *
    * @generated from rpc innkeeper.hosting.v1.MailService.UpdateMailbox
    */
   updateMailbox: {
@@ -2147,6 +2149,8 @@ export const MailService: GenService<{
     output: typeof LetSendAgainResponseSchema;
   },
   /**
+   * RemoveMailAddress removes an address that leads to others.
+   *
    * @generated from rpc innkeeper.hosting.v1.MailService.RemoveMailAddress
    */
   removeMailAddress: {

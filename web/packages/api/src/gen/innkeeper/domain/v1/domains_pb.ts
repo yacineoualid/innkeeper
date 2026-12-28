@@ -912,8 +912,9 @@ export const MoveNeedsSchema: GenEnum<MoveNeeds> = /*@__PURE__*/
  */
 export const SoldDomainService: GenService<{
   /**
-   * ListSoldDomains returns all of them: first those for which somebody has to do something, then
-   * those that are on their way, and then the rest by name.
+   * ListSoldDomains returns all domains that were sold: first those for which
+   * somebody has to do something, then those that are on their way, and then the
+   * rest by name.
    *
    * @generated from rpc innkeeper.domain.v1.SoldDomainService.ListSoldDomains
    */

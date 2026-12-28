@@ -25,7 +25,7 @@ A key that somebody finds does whatever it can do, at any hour, and without a pa
 ### What programs can call
 
 1. **The contract says it of each method** (Q2). A method gets an option with its path and its *area*, such as DNS. Without one, no key can call it, whatever its rights. So a new method is closed to programs until somebody decides otherwise, as it is closed to people until its contract says who may call it.
-2. **About 130 of the 555 methods are in**: customers, projects, sites, DNS, mail, apps, databases, backups, what is sold, bills and payments, domains, tickets, and how the servers are.
+2. **144 of the 562 methods are in**: customers, projects, sites, DNS, mail, apps, databases, backups, what is sold, bills and payments, domains, tickets, and how the servers are.
 3. **Never in**: the staff and their roles, passkeys and sessions, the settings, the recovery kit, keys and passwords of any kind that Innkeeper keeps, terminals, what is in files, looks at a customer's panel, language models, and programs themselves. A key can make no other key, and no person.
 4. **Paths as others have them**, below `/api/v1`: `GET /api/v1/projects/{projectId}/sites`. It is the same method that the page calls, with the same checks. In between is a small layer of our own, which makes a call of a path. Whoever likes types better uses the contract with the same key.
 5. **A description for tools and for people.** `/api/v1/openapi.json` is made from the contract (OpenAPI 3.1), with its words. A page in the console and in the panel shows it, with the area that each call needs.

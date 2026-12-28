@@ -55,7 +55,8 @@ service ProcessService {
       put: "/projects/{project_id}/environment/{name}"
     };
   }
-  // RemoveEnvironmentVariable removes one.
+  // RemoveEnvironmentVariable removes a variable of the project's environment, or
+  // of one process's own.
   rpc RemoveEnvironmentVariable(RemoveEnvironmentVariableRequest) returns (RemoveEnvironmentVariableResponse) {
     option (innkeeper.options.v1.permission) = "hosting.manage";
     option (innkeeper.options.v1.program) = {

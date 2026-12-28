@@ -9,6 +9,7 @@ import {
   ProgramService,
 } from "@innkeeper/api";
 import { Badge, Button, Card, Notice, SelectField, Switch } from "@innkeeper/ui";
+import { Link } from "@tanstack/react-router";
 import { KeyRound } from "lucide-react";
 import { useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
@@ -29,8 +30,11 @@ export function Programs({
   customerId = "",
   title,
   intro,
+  own = false,
 }: {
   customerId?: string;
+  /** Whether a customer's owner looks, and not the staff. */
+  own?: boolean;
   title: string;
   intro: string;
 }) {
@@ -44,10 +48,18 @@ export function Programs({
   return (
     <Card title={title}>
       <div className="flex flex-col gap-4">
-        <p className="text-sm text-fg-muted">{intro}</p>
+        <p className="text-sm text-fg-muted">
+          {intro}{" "}
+          <Link
+            to={own ? "/panel/programs/interface" : "/console/programs/interface"}
+            className="underline underline-offset-4"
+          >
+            What programs can call
+          </Link>
+        </p>
         {error && <Notice tone="danger">{errorMessage(error)}</Notice>}
         {isPending && <p className="text-fg-muted">Loading…</p>}
-        {made && <NewKey made={made} onDone={() => setMade(undefined)} />}
+        {made && <NewKey made={made} url={data?.url ?? ""} onDone={() => setMade(undefined)} />}
         {data && data.programs.length === 0 && !making && (
           <p className="text-fg-muted">There is none yet.</p>
         )}
@@ -113,7 +125,7 @@ export function Programs({
   );
 }
 
-function NewKey({ made, onDone }: { made: Made; onDone: () => void }) {
+function NewKey({ made, url, onDone }: { made: Made; url: string; onDone: () => void }) {
   return (
     <Notice tone="success">
       <div className="flex flex-col gap-3">
@@ -122,6 +134,11 @@ function NewKey({ made, onDone }: { made: Made; onDone: () => void }) {
           <strong>nobody can read it again</strong>, not even we. Send it to nobody by email.
         </p>
         <CopyField label="Key" value={made.key} />
+        <CopyField
+          label="Command to try it"
+          caption="To try it, such as with a list of the projects"
+          value={`curl '${url}/projects' -H 'Authorization: Bearer ${made.key}'`}
+        />
         <div>
           <Button onClick={onDone}>I have it</Button>
         </div>
@@ -148,6 +165,7 @@ function Item({
   const [open, setOpen] = useState<"change" | "key" | "remove">();
   const [life, setLife] = useState("365");
   const wrong = troubles(p, new Date());
+  const another = p.keys.length === 0 ? "Make a key…" : "Make a second key…";
   if (open === "change")
     return (
       <li className="p-3">
@@ -190,13 +208,13 @@ function Item({
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button aria-label={`Change ${p.name}…`} onClick={() => setOpen("change")}>
+          <Button aria-label={`Change…: ${p.name}`} onClick={() => setOpen("change")}>
             Change…
           </Button>
           <Button
             busy={busy === "stop"}
             disabled={busy !== ""}
-            aria-label={p.stoppedAt ? `Let ${p.name} go on` : `Stop ${p.name}`}
+            aria-label={`${p.stoppedAt ? "Let it go on" : "Stop it"}: ${p.name}`}
             onClick={() =>
               void run("stop", () =>
                 p.stoppedAt
@@ -207,7 +225,7 @@ function Item({
           >
             {p.stoppedAt ? "Let it go on" : "Stop it"}
           </Button>
-          <Button aria-label={`Remove ${p.name}…`} onClick={() => setOpen("remove")}>
+          <Button aria-label={`Remove…: ${p.name}`} onClick={() => setOpen("remove")}>
             Remove…
           </Button>
         </div>
@@ -234,8 +252,8 @@ function Item({
       )}
       {open !== "key" && open !== "remove" && p.keys.length < 2 && (
         <div>
-          <Button size="sm" aria-label={`Make a key for ${p.name}…`} onClick={() => setOpen("key")}>
-            {p.keys.length === 0 ? "Make a key…" : "Make a second key…"}
+          <Button size="sm" aria-label={`${another}: ${p.name}`} onClick={() => setOpen("key")}>
+            {another}
           </Button>
         </div>
       )}
@@ -316,7 +334,7 @@ function KeyRow({
         size="sm"
         busy={busy}
         disabled={disabled}
-        aria-label={`End the key that ends in ${k.ending}`}
+        aria-label={`End it: the key that ends in ${k.ending}`}
         onClick={onEnd}
       >
         End it

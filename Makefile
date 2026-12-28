@@ -84,6 +84,8 @@ web-deps: ## Install the web dependencies
 .PHONY: generate
 generate: ## Regenerate API code (Go and TypeScript), database queries and design token CSS
 	$(TOOLS)/buf generate
+	$(TOOLS)/buf build -o - | go run ./internal/rest/describe > gen/openapi/innkeeper.json.new
+	mv gen/openapi/innkeeper.json.new gen/openapi/innkeeper.json
 	$(TOOLS)/sqlc generate
 	cd web && $(PNPM) --filter @innkeeper/tokens generate
 

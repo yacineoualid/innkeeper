@@ -212,7 +212,7 @@ func clean(domain string, r Record) (Record, error) {
 		return r, fmt.Errorf("%q is no type that a record here can have", r.Type)
 	}
 	var err error
-	if r.Name, err = cleanName(domain, r.Name); err != nil {
+	if r.Name, err = Name(domain, r.Name); err != nil {
 		return r, err
 	}
 	if r.TTL == 0 {
@@ -232,7 +232,8 @@ func clean(domain string, r Record) (Record, error) {
 	return r, err
 }
 
-func cleanName(domain, name string) (string, error) {
+// Name returns a record's name as it is kept, or says what is wrong with it.
+func Name(domain, name string) (string, error) {
 	name = strings.ToLower(strings.TrimSpace(name))
 	if full, ok := strings.CutSuffix(name, "."); ok {
 		// With a dot at its end, it is a whole name.

@@ -94,14 +94,15 @@ var (
 
 // AdviceServiceClient is a client for the innkeeper.advice.v1.AdviceService service.
 type AdviceServiceClient interface {
-	// ListAdvice is for the staff: about Innkeeper itself, its servers, and all projects.
+	// ListAdvice returns what is not as it should be: about Innkeeper itself, its
+	// servers, and all projects.
 	ListAdvice(context.Context, *v1.ListAdviceRequest) (*v1.ListAdviceResponse, error)
 	// PutAdviceAway takes an entry about Innkeeper or a server off the list, for a year or
 	// until it gets worse.
 	PutAdviceAway(context.Context, *v1.PutAdviceAwayRequest) (*v1.PutAdviceAwayResponse, error)
 	// TakeAdviceBack puts it on the list again.
 	TakeAdviceBack(context.Context, *v1.TakeAdviceBackRequest) (*v1.TakeAdviceBackResponse, error)
-	// ListProjectAdvice is about one project.
+	// ListProjectAdvice returns what is not as it should be in one project.
 	ListProjectAdvice(context.Context, *v1.ListProjectAdviceRequest) (*v1.ListProjectAdviceResponse, error)
 	// PutProjectAdviceAway takes an entry about a project off the list, for the project's
 	// people and for the staff.
@@ -117,14 +118,15 @@ func NewAdviceServiceClient(client *connect.Client) AdviceServiceClient {
 
 // AdviceServiceHandler is an implementation of the innkeeper.advice.v1.AdviceService service.
 type AdviceServiceHandler interface {
-	// ListAdvice is for the staff: about Innkeeper itself, its servers, and all projects.
+	// ListAdvice returns what is not as it should be: about Innkeeper itself, its
+	// servers, and all projects.
 	ListAdvice(context.Context, *v1.ListAdviceRequest) (*v1.ListAdviceResponse, error)
 	// PutAdviceAway takes an entry about Innkeeper or a server off the list, for a year or
 	// until it gets worse.
 	PutAdviceAway(context.Context, *v1.PutAdviceAwayRequest) (*v1.PutAdviceAwayResponse, error)
 	// TakeAdviceBack puts it on the list again.
 	TakeAdviceBack(context.Context, *v1.TakeAdviceBackRequest) (*v1.TakeAdviceBackResponse, error)
-	// ListProjectAdvice is about one project.
+	// ListProjectAdvice returns what is not as it should be in one project.
 	ListProjectAdvice(context.Context, *v1.ListProjectAdviceRequest) (*v1.ListProjectAdviceResponse, error)
 	// PutProjectAdviceAway takes an entry about a project off the list, for the project's
 	// people and for the staff.

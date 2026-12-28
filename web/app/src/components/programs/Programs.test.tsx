@@ -187,24 +187,28 @@ describe("the programs", () => {
       within(item).getByText(/Only the project shop · Only from 192\.0\.2\.0\/24 · Made by Anna/),
     ).toBeVisible();
     expect(within(item).getByText(/from 192\.0\.2\.7 · Good until/)).toBeVisible();
-    fireEvent.click(within(item).getByRole("button", { name: "Stop Deploy" }));
+    fireEvent.click(within(item).getByRole("button", { name: "Stop it: Deploy" }));
     await waitFor(() => expect(calls).toEqual([{ stop: { id: "p1" } }]));
     await waitFor(() =>
-      expect(within(item).getByRole("button", { name: "Make a key for Deploy…" })).toBeEnabled(),
+      expect(
+        within(item).getByRole("button", { name: "Make a second key…: Deploy" }),
+      ).toBeEnabled(),
     );
-    fireEvent.click(within(item).getByRole("button", { name: "Make a key for Deploy…" }));
+    fireEvent.click(within(item).getByRole("button", { name: "Make a second key…: Deploy" }));
     fireEvent.change(within(item).getByLabelText("The new key is good for"), {
       target: { value: "90" },
     });
     fireEvent.click(within(item).getByRole("button", { name: "Make the key" }));
     expect(await screen.findByLabelText("Key")).toHaveValue("ikp_secret");
     expect(calls[1]).toEqual({ key: { id: "p1", keyLife: { days: 90, noEnd: false } } });
-    fireEvent.click(within(item).getByRole("button", { name: "End the key that ends in b9p3" }));
+    fireEvent.click(
+      within(item).getByRole("button", { name: "End it: the key that ends in b9p3" }),
+    );
     await waitFor(() => expect(calls[2]).toEqual({ end: { id: "p1", keyId: "k1" } }));
     await waitFor(() =>
-      expect(within(item).getByRole("button", { name: "Change Deploy…" })).toBeEnabled(),
+      expect(within(item).getByRole("button", { name: "Change…: Deploy" })).toBeEnabled(),
     );
-    fireEvent.click(within(item).getByRole("button", { name: "Change Deploy…" }));
+    fireEvent.click(within(item).getByRole("button", { name: "Change…: Deploy" }));
     const form = screen.getByRole("form", { name: "Change Deploy" });
     expect(within(form).queryByLabelText("For")).toBeNull();
     expect(
@@ -222,7 +226,7 @@ describe("the programs", () => {
         },
       }),
     );
-    fireEvent.click(await screen.findByRole("button", { name: "Remove Deploy…" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Remove…: Deploy" }));
     fireEvent.click(screen.getByRole("button", { name: "Remove Deploy" }));
     await waitFor(() => expect(calls[4]).toEqual({ remove: { id: "p1" } }));
   });
@@ -235,7 +239,7 @@ describe("the programs", () => {
       programs: [{ ...deploy, stoppedAt: ago(1), stoppedByHost: true }],
     });
     expect(await screen.findByText("Stopped by the host")).toBeVisible();
-    fireEvent.click(screen.getByRole("button", { name: "Let Deploy go on" }));
+    fireEvent.click(screen.getByRole("button", { name: "Let it go on: Deploy" }));
     await waitFor(() => expect(calls).toEqual([{ goOn: { id: "p1" } }]));
   });
 

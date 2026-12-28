@@ -26,7 +26,8 @@ service EndingService {
   rpc TakeBackEnding(TakeBackEndingRequest) returns (TakeBackEndingResponse) {
     option (innkeeper.options.v1.permission) = "billing.manage";
   }
-  // EndSubscription is for the staff: it ends something now, or on a day of their choice.
+  // EndSubscription ends something that a customer has, now or on a day of your
+  // choice.
   rpc EndSubscription(EndSubscriptionRequest) returns (EndSubscriptionResponse) {
     option (innkeeper.options.v1.permission) = "sales.manage";
     option (innkeeper.options.v1.program) = {

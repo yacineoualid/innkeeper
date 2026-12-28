@@ -12,7 +12,8 @@ import "innkeeper/sales/v1/products.proto";
 // VoucherService is about vouchers, with which somebody pays less (ADR-0051, decisions 24 to
 // 27).
 service VoucherService {
-  // ListVouchers returns all of them, the newest first, and those that are over last.
+  // ListVouchers returns all vouchers, the newest first, and those that are over
+  // last.
   rpc ListVouchers(ListVouchersRequest) returns (ListVouchersResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "sales.read";
@@ -21,8 +22,8 @@ service VoucherService {
       get: "/vouchers"
     };
   }
-  // CreateVoucher makes one. What it promises cannot be changed afterwards. AlreadyExists if
-  // there was one with this code.
+  // CreateVoucher makes a voucher. What it promises cannot be changed afterwards.
+  // AlreadyExists if there was one with this code.
   rpc CreateVoucher(CreateVoucherRequest) returns (CreateVoucherResponse) {
     option (innkeeper.options.v1.permission) = "sales.manage";
     option (innkeeper.options.v1.program) = {
@@ -30,8 +31,8 @@ service VoucherService {
       post: "/vouchers"
     };
   }
-  // StopVoucher has nobody use it any more. Who did keeps what it promised. One that nobody
-  // has used is gone after it.
+  // StopVoucher has nobody use a voucher any more. Who did keeps what it
+  // promised. One that nobody has used is gone after it.
   rpc StopVoucher(StopVoucherRequest) returns (StopVoucherResponse) {
     option (innkeeper.options.v1.permission) = "sales.manage";
     option (innkeeper.options.v1.program) = {

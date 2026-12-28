@@ -839,3 +839,97 @@ func TestNamesBelow(t *testing.T) {
 		t.Errorf("certificates for %q after the name was removed", w)
 	}
 }
+
+// TestOneRecord adds one record, and takes it out, beside those that are there.
+func TestOneRecord(t *testing.T) {
+	h := newHarness(t)
+	node := h.addNode("main", time.Second, "control", "web", "dns")
+	h.withNameServers("ns1.host.example", "ns2.host.example")
+	zones := zoneHandler{h.svc}
+	made, err := zones.CreateZone(h.owner, &hostingv1.CreateZoneRequest{ProjectId: h.mustCreate("shop", node.String()).GetId(), Name: "example.com", Records: []*hostingv1.Record{
+		record("@", "A", "192.0.2.10"), {Name: "@", Type: "MX", Ttl: 600, Data: "10 mail.example.org"}, record("www", "CNAME", "example.com"),
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := made.GetZone().GetId()
+	has := func() string {
+		t.Helper()
+		res, err := zones.GetZone(h.owner, &hostingv1.GetZoneRequest{ZoneId: id})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out []string
+		for _, r := range res.GetRecords() {
+			out = append(out, fmt.Sprintf("%s %d %s %s", r.GetName(), r.GetTtl(), r.GetType(), r.GetData()))
+		}
+		return fmt.Sprint(res.GetZone().GetVersion(), " ", strings.Join(out, "; "))
+	}
+	const mail, www = "@ 600 MX 10 mail.example.org.", "; www 3600 CNAME example.com."
+	for i, c := range []struct {
+		add  *hostingv1.Record
+		want string
+	}{
+		{record("_acme-challenge", "TXT", "one"), "2 @ 3600 A 192.0.2.10; " + mail + "; _acme-challenge 3600 TXT one" + www},
+		{record("_ACME-challenge.example.com.", "txt", "one"), "2 @ 3600 A 192.0.2.10; " + mail + "; _acme-challenge 3600 TXT one" + www},
+		{&hostingv1.Record{Name: "_acme-challenge", Type: "TXT", Data: "one", Ttl: 60}, "3 @ 3600 A 192.0.2.10; " + mail + "; _acme-challenge 60 TXT one" + www},
+		{record("_acme-challenge", "TXT", "two"), "4 @ 3600 A 192.0.2.10; " + mail + "; _acme-challenge 60 TXT one; _acme-challenge 60 TXT two" + www},
+	} {
+		if _, err := zones.AddRecord(h.owner, &hostingv1.AddRecordRequest{ZoneId: id, Record: c.add}); err != nil {
+			t.Fatalf("%d: %v", i, err)
+		}
+		if got := has(); got != c.want {
+			t.Errorf("%d: it has\n%s\nwant\n%s", i, got, c.want)
+		}
+	}
+	for want, r := range map[string]*hostingv1.Record{
+		"it must be an IPv4 address": record("a", "A", "nowhere"),
+		"CNAME":                      record("www", "A", "192.0.2.1"),
+		"it must be an IPv6 address": record("", "AAAA", "nowhere"),
+		"write _acme-challenge.example.com., or leave out example.com": record("_acme-challenge.example.com", "TXT", "one"),
+	} {
+		if _, err := zones.AddRecord(h.owner, &hostingv1.AddRecordRequest{ZoneId: id, Record: r}); code(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), want) {
+			t.Errorf("%v: %v", r, err)
+		}
+	}
+	for i, c := range []struct {
+		name, kind, data string
+		removed          uint32
+		want             string
+	}{
+		{"_acme-challenge", "TXT", "three", 0, "4 @ 3600 A 192.0.2.10; " + mail + "; _acme-challenge 60 TXT one; _acme-challenge 60 TXT two" + www},
+		{"_acme-challenge.example.com.", "TXT", "one", 1, "5 @ 3600 A 192.0.2.10; " + mail + "; _acme-challenge 60 TXT two" + www},
+		{"_acme-challenge", "A", "", 0, "5 @ 3600 A 192.0.2.10; " + mail + "; _acme-challenge 60 TXT two" + www},
+		{"_acme-challenge", "txt", "", 1, "6 @ 3600 A 192.0.2.10; " + mail + www},
+		{"@", "A", "", 1, "7 " + mail + www},
+	} {
+		res, err := zones.RemoveRecord(h.owner, &hostingv1.RemoveRecordRequest{ZoneId: id, Name: c.name, Type: c.kind, Data: c.data})
+		if err != nil || res.GetRemoved() != c.removed {
+			t.Errorf("%d: %d removed, %v", i, res.GetRemoved(), err)
+		}
+		if got := has(); got != c.want {
+			t.Errorf("%d: it has\n%s\nwant\n%s", i, got, c.want)
+		}
+	}
+	if _, err := zones.AddRecord(h.owner, &hostingv1.AddRecordRequest{ZoneId: id}); code(err) != connect.CodeInvalidArgument {
+		t.Errorf("no record: %v", err)
+	}
+	// One more of a kind that others remember for longer than usual, and then one for less.
+	for i, c := range []struct {
+		ttl  uint32
+		want string
+	}{{7200, "8 * 7200 TXT 0"}, {0, "9 * 7200 TXT 0; * 7200 TXT 1"}, {60, "10 * 60 TXT 0; * 60 TXT 1; * 60 TXT 2"}} {
+		if _, err := zones.AddRecord(h.owner, &hostingv1.AddRecordRequest{ZoneId: id, Record: &hostingv1.Record{Name: "*", Type: "TXT", Data: fmt.Sprint(i), Ttl: c.ttl}}); err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.Replace(has(), mail, "", 1); got != strings.Replace(c.want, " ", " ; ", 1)+www {
+			t.Errorf("with %d: %s", c.ttl, got)
+		}
+	}
+	// Nobody empties a zone because their program forgot a word.
+	for _, r := range []*hostingv1.RemoveRecordRequest{{ZoneId: id}, {ZoneId: id, Name: "www"}, {ZoneId: id, Type: "MX"}, {ZoneId: id, Name: "www.example.com", Type: "CNAME"}, {ZoneId: id, Name: "www", Type: "A", Data: "x"}} {
+		if _, err := zones.RemoveRecord(h.owner, r); code(err) != connect.CodeInvalidArgument {
+			t.Errorf("%v: %v", r, err)
+		}
+	}
+}

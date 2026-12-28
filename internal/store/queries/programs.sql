@@ -97,3 +97,21 @@ ORDER BY k.ends_at, k.id FOR UPDATE OF k SKIP LOCKED LIMIT 100;
 
 -- name: SetKeyTold :exec
 UPDATE program_keys SET told_days = @days::integer WHERE id = @id;
+
+-- name: BeginProgramAnswer :execrows
+-- One that is older than a day makes room.
+INSERT INTO program_answers (program_id, key, request, at) VALUES (@program_id, @key, @request, @now)
+ON CONFLICT (program_id, key) DO UPDATE SET request = excluded.request, at = excluded.at, status = NULL, answer = NULL
+WHERE program_answers.at <= @too_old;
+
+-- name: GetProgramAnswer :one
+SELECT * FROM program_answers WHERE program_id = @program_id AND key = @key;
+
+-- name: EndProgramAnswer :exec
+UPDATE program_answers SET status = @status::integer, answer = @answer WHERE program_id = @program_id AND key = @key AND status IS NULL;
+
+-- name: ForgetProgramAnswer :exec
+DELETE FROM program_answers WHERE program_id = @program_id AND key = @key AND status IS NULL;
+
+-- name: ForgetOldProgramAnswers :exec
+DELETE FROM program_answers WHERE at <= @too_old;

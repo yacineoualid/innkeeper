@@ -135,8 +135,9 @@ var (
 
 // SoldDomainServiceClient is a client for the innkeeper.domain.v1.SoldDomainService service.
 type SoldDomainServiceClient interface {
-	// ListSoldDomains returns all of them: first those for which somebody has to do something, then
-	// those that are on their way, and then the rest by name.
+	// ListSoldDomains returns all domains that were sold: first those for which
+	// somebody has to do something, then those that are on their way, and then the
+	// rest by name.
 	ListSoldDomains(context.Context, *v1.ListSoldDomainsRequest) (*v1.ListSoldDomainsResponse, error)
 	// RetrySoldDomain goes on at once with a domain that waits. FailedPrecondition if it does not.
 	RetrySoldDomain(context.Context, *v1.RetrySoldDomainRequest) (*v1.RetrySoldDomainResponse, error)
@@ -174,8 +175,9 @@ func NewSoldDomainServiceClient(client *connect.Client) SoldDomainServiceClient 
 // SoldDomainServiceHandler is an implementation of the innkeeper.domain.v1.SoldDomainService
 // service.
 type SoldDomainServiceHandler interface {
-	// ListSoldDomains returns all of them: first those for which somebody has to do something, then
-	// those that are on their way, and then the rest by name.
+	// ListSoldDomains returns all domains that were sold: first those for which
+	// somebody has to do something, then those that are on their way, and then the
+	// rest by name.
 	ListSoldDomains(context.Context, *v1.ListSoldDomainsRequest) (*v1.ListSoldDomainsResponse, error)
 	// RetrySoldDomain goes on at once with a domain that waits. FailedPrecondition if it does not.
 	RetrySoldDomain(context.Context, *v1.RetrySoldDomainRequest) (*v1.RetrySoldDomainResponse, error)

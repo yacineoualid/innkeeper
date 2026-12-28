@@ -704,7 +704,7 @@ func newServices(ctx context.Context, o options, st *store.Store, keyring *secre
 		ai:     aiSvc,
 		inside: inside,
 		advice: adviceSvc, sales: salesSvc, billing: billingSvc, reports: reportSvc, support: supportSvc, answers: answerSvc, domains: domainSvc, leaving: leavingSvc,
-		shop: shopSvc, programs: programs.New(st, programs.Config{PublicURL: o.publicURL, Tell: noticeSvc.TellOwners}, log),
+		shop: shopSvc, programs: programs.New(st, programs.Config{PublicURL: o.publicURL, Keyring: keyring, Tell: noticeSvc.TellOwners}, log),
 		jobs: runner, nodes: nodeSvc, hosting: hostingSvc, backups: backupSvc, setup: setupSvc, monitor: monitorSvc, firewall: firewallSvc, guard: guardSvc, quota: quotaSvc, updates: updateSvc,
 		access: accessSvc, customers: customerSvc, backIn: backInSvc, notices: noticeSvc,
 	}, nil
@@ -799,6 +799,7 @@ func serve(ctx context.Context, o options, log *slog.Logger) int {
 			all.register(server, st, log)
 		},
 		Inside:       all.inside,
+		Once:         all.programs,
 		Interceptors: []connect.ServerInterceptor{all.guard.Interceptor(identity.WrongCredential), all.updates.Interceptor()},
 	}, log)
 	if err != nil {

@@ -196,25 +196,28 @@ var (
 
 // DeskServiceClient is a client for the innkeeper.support.v1.DeskService service.
 type DeskServiceClient interface {
+	// ListTickets returns the tickets, by what comes first.
 	ListTickets(context.Context, *v1.ListTicketsRequest) (*v1.ListTicketsResponse, error)
 	// CountTickets says how many wait, for the menu.
 	CountTickets(context.Context, *v1.CountTicketsRequest) (*v1.CountTicketsResponse, error)
+	// ReadTicket returns a ticket with all that was written.
 	ReadTicket(context.Context, *v1.ReadTicketRequest) (*v1.ReadTicketResponse, error)
-	// WriteTicket begins one for a customer, such as after a call.
+	// WriteTicket begins a ticket for a customer, such as after a call.
 	WriteTicket(context.Context, *v1.WriteTicketRequest) (*v1.WriteTicketResponse, error)
 	// AnswerTicket writes to whoever asked. It is refused if somebody has written since the caller
 	// last read the ticket.
 	AnswerTicket(context.Context, *v1.AnswerTicketRequest) (*v1.AnswerTicketResponse, error)
 	// ReadTicketSecret returns something secret that came with a message. The audit log says who read it.
 	ReadTicketSecret(context.Context, *v1.ReadTicketSecretRequest) (*v1.ReadTicketSecretResponse, error)
-	// NoteTicket writes something down that only the staff read.
+	// NoteTicket writes something down in a ticket that only the staff read.
 	NoteTicket(context.Context, *v1.NoteTicketRequest) (*v1.NoteTicketResponse, error)
 	// KeepAnswer keeps an answer that somebody has begun, so that others see that.
 	KeepAnswer(context.Context, *v1.KeepAnswerRequest) (*v1.KeepAnswerResponse, error)
 	// TakeTicket says who of the staff looks after a ticket.
 	TakeTicket(context.Context, *v1.TakeTicketRequest) (*v1.TakeTicketResponse, error)
+	// ChangeTicket says what a ticket is about, and whether it is on top.
 	ChangeTicket(context.Context, *v1.ChangeTicketRequest) (*v1.ChangeTicketResponse, error)
-	// CloseTicket closes one, or has it wait for the host again.
+	// CloseTicket closes a ticket, or has it wait for the host again.
 	CloseTicket(context.Context, *v1.CloseTicketRequest) (*v1.CloseTicketResponse, error)
 	// SetTicketCustomer says whose a ticket is that came by email. Then their owners read it, and so does
 	// whoever wrote it, if they are with that customer.
@@ -235,25 +238,28 @@ func NewDeskServiceClient(client *connect.Client) DeskServiceClient {
 
 // DeskServiceHandler is an implementation of the innkeeper.support.v1.DeskService service.
 type DeskServiceHandler interface {
+	// ListTickets returns the tickets, by what comes first.
 	ListTickets(context.Context, *v1.ListTicketsRequest) (*v1.ListTicketsResponse, error)
 	// CountTickets says how many wait, for the menu.
 	CountTickets(context.Context, *v1.CountTicketsRequest) (*v1.CountTicketsResponse, error)
+	// ReadTicket returns a ticket with all that was written.
 	ReadTicket(context.Context, *v1.ReadTicketRequest) (*v1.ReadTicketResponse, error)
-	// WriteTicket begins one for a customer, such as after a call.
+	// WriteTicket begins a ticket for a customer, such as after a call.
 	WriteTicket(context.Context, *v1.WriteTicketRequest) (*v1.WriteTicketResponse, error)
 	// AnswerTicket writes to whoever asked. It is refused if somebody has written since the caller
 	// last read the ticket.
 	AnswerTicket(context.Context, *v1.AnswerTicketRequest) (*v1.AnswerTicketResponse, error)
 	// ReadTicketSecret returns something secret that came with a message. The audit log says who read it.
 	ReadTicketSecret(context.Context, *v1.ReadTicketSecretRequest) (*v1.ReadTicketSecretResponse, error)
-	// NoteTicket writes something down that only the staff read.
+	// NoteTicket writes something down in a ticket that only the staff read.
 	NoteTicket(context.Context, *v1.NoteTicketRequest) (*v1.NoteTicketResponse, error)
 	// KeepAnswer keeps an answer that somebody has begun, so that others see that.
 	KeepAnswer(context.Context, *v1.KeepAnswerRequest) (*v1.KeepAnswerResponse, error)
 	// TakeTicket says who of the staff looks after a ticket.
 	TakeTicket(context.Context, *v1.TakeTicketRequest) (*v1.TakeTicketResponse, error)
+	// ChangeTicket says what a ticket is about, and whether it is on top.
 	ChangeTicket(context.Context, *v1.ChangeTicketRequest) (*v1.ChangeTicketResponse, error)
-	// CloseTicket closes one, or has it wait for the host again.
+	// CloseTicket closes a ticket, or has it wait for the host again.
 	CloseTicket(context.Context, *v1.CloseTicketRequest) (*v1.CloseTicketResponse, error)
 	// SetTicketCustomer says whose a ticket is that came by email. Then their owners read it, and so does
 	// whoever wrote it, if they are with that customer.

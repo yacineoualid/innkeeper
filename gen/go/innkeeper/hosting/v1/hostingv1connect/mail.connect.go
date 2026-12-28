@@ -227,9 +227,9 @@ var (
 type MailServiceClient interface {
 	// ListMail returns all of a project's mail.
 	ListMail(context.Context, *v1.ListMailRequest) (*v1.ListMailResponse, error)
-	// AddMailDomain has mail for a domain here. Nothing changes until its MX record
-	// leads here. AlreadyExists or FailedPrecondition with DomainBesideOthers for
-	// one that is somebody else's.
+	// AddMailDomain has the mail for a domain here. Nothing changes until its MX
+	// record leads here. AlreadyExists or FailedPrecondition with
+	// DomainBesideOthers for one that is somebody else's.
 	AddMailDomain(context.Context, *v1.AddMailDomainRequest) (*v1.AddMailDomainResponse, error)
 	// LookAtMailDomain asks the DNS where the domain's mail leads now.
 	LookAtMailDomain(context.Context, *v1.LookAtMailDomainRequest) (*v1.LookAtMailDomainResponse, error)
@@ -246,6 +246,7 @@ type MailServiceClient interface {
 	RemoveMailDomain(context.Context, *v1.RemoveMailDomainRequest) (*v1.RemoveMailDomainResponse, error)
 	// CreateMailbox makes a mailbox with its first password.
 	CreateMailbox(context.Context, *v1.CreateMailboxRequest) (*v1.CreateMailboxResponse, error)
+	// UpdateMailbox changes how much a mailbox may hold.
 	UpdateMailbox(context.Context, *v1.UpdateMailboxRequest) (*v1.UpdateMailboxResponse, error)
 	// SetMailboxFilter says how a mailbox's mail is sorted (ADR-0038).
 	SetMailboxFilter(context.Context, *v1.SetMailboxFilterRequest) (*v1.SetMailboxFilterResponse, error)
@@ -273,6 +274,7 @@ type MailServiceClient interface {
 	// LetSendAgain ends a stop. Whoever is not on the staff can do so once a day for
 	// each sender. FailedPrecondition if a mailbox needs new passwords first.
 	LetSendAgain(context.Context, *v1.LetSendAgainRequest) (*v1.LetSendAgainResponse, error)
+	// RemoveMailAddress removes an address that leads to others.
 	RemoveMailAddress(context.Context, *v1.RemoveMailAddressRequest) (*v1.RemoveMailAddressResponse, error)
 }
 
@@ -286,9 +288,9 @@ func NewMailServiceClient(client *connect.Client) MailServiceClient {
 type MailServiceHandler interface {
 	// ListMail returns all of a project's mail.
 	ListMail(context.Context, *v1.ListMailRequest) (*v1.ListMailResponse, error)
-	// AddMailDomain has mail for a domain here. Nothing changes until its MX record
-	// leads here. AlreadyExists or FailedPrecondition with DomainBesideOthers for
-	// one that is somebody else's.
+	// AddMailDomain has the mail for a domain here. Nothing changes until its MX
+	// record leads here. AlreadyExists or FailedPrecondition with
+	// DomainBesideOthers for one that is somebody else's.
 	AddMailDomain(context.Context, *v1.AddMailDomainRequest) (*v1.AddMailDomainResponse, error)
 	// LookAtMailDomain asks the DNS where the domain's mail leads now.
 	LookAtMailDomain(context.Context, *v1.LookAtMailDomainRequest) (*v1.LookAtMailDomainResponse, error)
@@ -305,6 +307,7 @@ type MailServiceHandler interface {
 	RemoveMailDomain(context.Context, *v1.RemoveMailDomainRequest) (*v1.RemoveMailDomainResponse, error)
 	// CreateMailbox makes a mailbox with its first password.
 	CreateMailbox(context.Context, *v1.CreateMailboxRequest) (*v1.CreateMailboxResponse, error)
+	// UpdateMailbox changes how much a mailbox may hold.
 	UpdateMailbox(context.Context, *v1.UpdateMailboxRequest) (*v1.UpdateMailboxResponse, error)
 	// SetMailboxFilter says how a mailbox's mail is sorted (ADR-0038).
 	SetMailboxFilter(context.Context, *v1.SetMailboxFilterRequest) (*v1.SetMailboxFilterResponse, error)
@@ -332,6 +335,7 @@ type MailServiceHandler interface {
 	// LetSendAgain ends a stop. Whoever is not on the staff can do so once a day for
 	// each sender. FailedPrecondition if a mailbox needs new passwords first.
 	LetSendAgain(context.Context, *v1.LetSendAgainRequest) (*v1.LetSendAgainResponse, error)
+	// RemoveMailAddress removes an address that leads to others.
 	RemoveMailAddress(context.Context, *v1.RemoveMailAddressRequest) (*v1.RemoveMailAddressResponse, error)
 }
 

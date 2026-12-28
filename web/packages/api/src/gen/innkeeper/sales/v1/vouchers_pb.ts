@@ -272,7 +272,8 @@ export const VoucherKindSchema: GenEnum<VoucherKind> = /*@__PURE__*/
  */
 export const VoucherService: GenService<{
   /**
-   * ListVouchers returns all of them, the newest first, and those that are over last.
+   * ListVouchers returns all vouchers, the newest first, and those that are over
+   * last.
    *
    * @generated from rpc innkeeper.sales.v1.VoucherService.ListVouchers
    */
@@ -282,8 +283,8 @@ export const VoucherService: GenService<{
     output: typeof ListVouchersResponseSchema;
   },
   /**
-   * CreateVoucher makes one. What it promises cannot be changed afterwards. AlreadyExists if
-   * there was one with this code.
+   * CreateVoucher makes a voucher. What it promises cannot be changed afterwards.
+   * AlreadyExists if there was one with this code.
    *
    * @generated from rpc innkeeper.sales.v1.VoucherService.CreateVoucher
    */
@@ -293,8 +294,8 @@ export const VoucherService: GenService<{
     output: typeof CreateVoucherResponseSchema;
   },
   /**
-   * StopVoucher has nobody use it any more. Who did keeps what it promised. One that nobody
-   * has used is gone after it.
+   * StopVoucher has nobody use a voucher any more. Who did keeps what it
+   * promised. One that nobody has used is gone after it.
    *
    * @generated from rpc innkeeper.sales.v1.VoucherService.StopVoucher
    */

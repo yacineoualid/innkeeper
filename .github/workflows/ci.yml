@@ -106,6 +106,14 @@ jobs:
           else
             echo "main has no API contract yet; nothing to compare."
           fi
+      - name: Check that programs of others find what was there
+        if: github.event_name == 'pull_request'
+        run: |
+          if git cat-file -e origin/main:gen/openapi/innkeeper.json 2>/dev/null; then
+            git show origin/main:gen/openapi/innkeeper.json | go run ./internal/rest/describe -against gen/openapi/innkeeper.json
+          else
+            echo "main has no paths for programs yet; nothing to compare."
+          fi
       - name: Check that generated code is up to date
         run: make check-generated
 

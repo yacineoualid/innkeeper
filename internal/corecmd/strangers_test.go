@@ -345,7 +345,7 @@ func newHotel(t *testing.T) (h *hotel, annas, berts, berts2 things) {
 		t.Fatal(err)
 	}
 	srv, err := core.New(core.Config{
-		Authenticator: all.programs.Beside(people), Access: all.access, Looks: all.access.Look, Routes: all.routes(), Inside: all.inside,
+		Authenticator: all.programs.Beside(people), Access: all.access, Looks: all.access.Look, Routes: all.routes(), Inside: all.inside, Once: all.programs,
 		PeopleLimiter: auth.NewLimiter(1_000_000, time.Nanosecond, nil), ProgramLimiter: auth.NewLimiter(1_000_000, time.Nanosecond, nil),
 		Register: func(server *connect.Server) {
 			people.Register(server, all.setup)

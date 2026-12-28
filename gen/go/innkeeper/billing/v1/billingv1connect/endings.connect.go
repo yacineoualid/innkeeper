@@ -128,7 +128,8 @@ type EndingServiceClient interface {
 	PlanEnding(context.Context, *v1.PlanEndingRequest) (*v1.PlanEndingResponse, error)
 	// TakeBackEnding lets it go on.
 	TakeBackEnding(context.Context, *v1.TakeBackEndingRequest) (*v1.TakeBackEndingResponse, error)
-	// EndSubscription is for the staff: it ends something now, or on a day of their choice.
+	// EndSubscription ends something that a customer has, now or on a day of your
+	// choice.
 	EndSubscription(context.Context, *v1.EndSubscriptionRequest) (*v1.EndSubscriptionResponse, error)
 	// ListEndings returns what ends in the next time, and what the host owes to customers who
 	// have nothing any more.
@@ -161,7 +162,8 @@ type EndingServiceHandler interface {
 	PlanEnding(context.Context, *v1.PlanEndingRequest) (*v1.PlanEndingResponse, error)
 	// TakeBackEnding lets it go on.
 	TakeBackEnding(context.Context, *v1.TakeBackEndingRequest) (*v1.TakeBackEndingResponse, error)
-	// EndSubscription is for the staff: it ends something now, or on a day of their choice.
+	// EndSubscription ends something that a customer has, now or on a day of your
+	// choice.
 	EndSubscription(context.Context, *v1.EndSubscriptionRequest) (*v1.EndSubscriptionResponse, error)
 	// ListEndings returns what ends in the next time, and what the host owes to customers who
 	// have nothing any more.

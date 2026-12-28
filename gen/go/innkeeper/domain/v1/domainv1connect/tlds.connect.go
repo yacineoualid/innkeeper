@@ -115,7 +115,8 @@ var (
 
 // TldServiceClient is a client for the innkeeper.domain.v1.TldService service.
 type TldServiceClient interface {
-	// ListTlds returns them in the order in which customers see them.
+	// ListTlds returns the endings of domains that are sold, in the order in which
+	// customers see them.
 	ListTlds(context.Context, *v1.ListTldsRequest) (*v1.ListTldsResponse, error)
 	// AddTlds asks the registrars about endings, and adds those that can be sold. They are not
 	// on sale yet, as they have no price. Unavailable if a registrar does not answer.
@@ -149,7 +150,8 @@ func NewTldServiceClient(client *connect.Client) TldServiceClient {
 
 // TldServiceHandler is an implementation of the innkeeper.domain.v1.TldService service.
 type TldServiceHandler interface {
-	// ListTlds returns them in the order in which customers see them.
+	// ListTlds returns the endings of domains that are sold, in the order in which
+	// customers see them.
 	ListTlds(context.Context, *v1.ListTldsRequest) (*v1.ListTldsResponse, error)
 	// AddTlds asks the registrars about endings, and adds those that can be sold. They are not
 	// on sale yet, as they have no price. Unavailable if a registrar does not answer.

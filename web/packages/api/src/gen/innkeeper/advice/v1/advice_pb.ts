@@ -392,7 +392,8 @@ export const AdviceGradeSchema: GenEnum<AdviceGrade> = /*@__PURE__*/
  */
 export const AdviceService: GenService<{
   /**
-   * ListAdvice is for the staff: about Innkeeper itself, its servers, and all projects.
+   * ListAdvice returns what is not as it should be: about Innkeeper itself, its
+   * servers, and all projects.
    *
    * @generated from rpc innkeeper.advice.v1.AdviceService.ListAdvice
    */
@@ -423,7 +424,7 @@ export const AdviceService: GenService<{
     output: typeof TakeAdviceBackResponseSchema;
   },
   /**
-   * ListProjectAdvice is about one project.
+   * ListProjectAdvice returns what is not as it should be in one project.
    *
    * @generated from rpc innkeeper.advice.v1.AdviceService.ListProjectAdvice
    */

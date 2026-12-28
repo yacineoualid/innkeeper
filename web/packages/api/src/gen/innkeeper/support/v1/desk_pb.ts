@@ -1224,6 +1224,8 @@ export const TicketMessageKindSchema: GenEnum<TicketMessageKind> = /*@__PURE__*/
  */
 export const DeskService: GenService<{
   /**
+   * ListTickets returns the tickets, by what comes first.
+   *
    * @generated from rpc innkeeper.support.v1.DeskService.ListTickets
    */
   listTickets: {
@@ -1242,6 +1244,8 @@ export const DeskService: GenService<{
     output: typeof CountTicketsResponseSchema;
   },
   /**
+   * ReadTicket returns a ticket with all that was written.
+   *
    * @generated from rpc innkeeper.support.v1.DeskService.ReadTicket
    */
   readTicket: {
@@ -1250,7 +1254,7 @@ export const DeskService: GenService<{
     output: typeof ReadTicketResponseSchema;
   },
   /**
-   * WriteTicket begins one for a customer, such as after a call.
+   * WriteTicket begins a ticket for a customer, such as after a call.
    *
    * @generated from rpc innkeeper.support.v1.DeskService.WriteTicket
    */
@@ -1281,7 +1285,7 @@ export const DeskService: GenService<{
     output: typeof ReadTicketSecretResponseSchema;
   },
   /**
-   * NoteTicket writes something down that only the staff read.
+   * NoteTicket writes something down in a ticket that only the staff read.
    *
    * @generated from rpc innkeeper.support.v1.DeskService.NoteTicket
    */
@@ -1311,6 +1315,8 @@ export const DeskService: GenService<{
     output: typeof TakeTicketResponseSchema;
   },
   /**
+   * ChangeTicket says what a ticket is about, and whether it is on top.
+   *
    * @generated from rpc innkeeper.support.v1.DeskService.ChangeTicket
    */
   changeTicket: {
@@ -1319,7 +1325,7 @@ export const DeskService: GenService<{
     output: typeof ChangeTicketResponseSchema;
   },
   /**
-   * CloseTicket closes one, or has it wait for the host again.
+   * CloseTicket closes a ticket, or has it wait for the host again.
    *
    * @generated from rpc innkeeper.support.v1.DeskService.CloseTicket
    */

@@ -406,12 +406,27 @@ func lockZone(ctx context.Context, q *db.Queries, id uuid.UUID) (db.Zone, db.Hos
 }
 
 func (h zoneHandler) SaveRecords(ctx context.Context, req *hostingv1.SaveRecordsRequest) (*hostingv1.SaveRecordsResponse, error) {
+	z, err := h.changeRecords(ctx, req.GetZoneId(), req.GetOf(), func(z db.Zone, _ []zone.Record) ([]zone.Record, error) {
+		if z.Version != int32(min(req.GetVersion(), math.MaxInt32)) { //nolint:gosec // bounded
+			return nil, errZoneMoved
+		}
+		return checkRecords(z.Name, req.GetRecords())
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &hostingv1.SaveRecordsResponse{Zone: z}, nil
+}
+
+// changeRecords makes a new version of a zone: of what change says, given the records of the newest.
+// With of, they are those of that version.
+func (h zoneHandler) changeRecords(ctx context.Context, zoneID string, of uint32, change func(z db.Zone, before []zone.Record) ([]zone.Record, error)) (*hostingv1.Zone, error) {
 	s := h.s
 	p, ok := auth.PrincipalFrom(ctx)
 	if !ok {
 		return nil, connect.NewError(connect.CodeUnauthenticated, "sign in to continue")
 	}
-	id, err := uuid.Parse(req.GetZoneId())
+	id, err := uuid.Parse(zoneID)
 	if err != nil {
 		return nil, errNoZone
 	}
@@ -421,14 +436,11 @@ func (h zoneHandler) SaveRecords(ctx context.Context, req *hostingv1.SaveRecords
 		if err != nil {
 			return err
 		}
-		if z.Version != int32(min(req.GetVersion(), math.MaxInt32)) { //nolint:gosec // bounded
-			return errZoneMoved
-		}
-		records, err := checkRecords(z.Name, req.GetRecords())
+		before, err := h.version(ctx, q, id, z.Version)
 		if err != nil {
 			return err
 		}
-		before, err := h.version(ctx, q, id, z.Version)
+		records, err := change(z, before)
 		if err != nil {
 			return err
 		}
@@ -437,24 +449,100 @@ func (h zoneHandler) SaveRecords(ctx context.Context, req *hostingv1.SaveRecords
 			return nil
 		}
 		details := map[string]string{"name": z.Name, "project": a.Name}
-		var of pgtype.Int4
-		if n := req.GetOf(); n > 0 {
-			of = pgtype.Int4{Int32: int32(min(n, math.MaxInt32)), Valid: true} //nolint:gosec // bounded
-			if _, err := h.version(ctx, q, id, of.Int32); err != nil {
+		var back pgtype.Int4
+		if of > 0 {
+			back = pgtype.Int4{Int32: int32(min(of, math.MaxInt32)), Valid: true} //nolint:gosec // bounded
+			if _, err := h.version(ctx, q, id, back.Int32); err != nil {
 				return err
 			}
-			details["of_version"] = strconv.Itoa(int(of.Int32))
+			details["of_version"] = strconv.Itoa(int(back.Int32))
 		}
-		return s.saveVersion(ctx, tx, q, z, records, added, removed, of, &p.UserID, &ip, details)
+		return s.saveVersion(ctx, tx, q, z, records, added, removed, back, &p.UserID, &ip, details)
 	})
 	if err != nil {
 		return nil, s.fail(ctx, "save a zone's records", err)
 	}
-	z, err := h.one(ctx, id)
+	return h.one(ctx, id)
+}
+
+// oneName returns a record's name as it is kept. Programs that ask for certificates know whole names,
+// and often without the dot that says so: that would be a name nobody meant.
+func oneName(domain, name string) (string, error) {
+	name, err := zone.Name(domain, name)
+	if err != nil {
+		return "", connect.NewError(connect.CodeInvalidArgument, err.Error())
+	}
+	if name == domain || strings.HasSuffix(name, "."+domain) {
+		return "", connect.NewError(connect.CodeInvalidArgument, fmt.Sprintf("a whole name has a dot at its end: write %s., or leave out %s", name, domain))
+	}
+	return name, nil
+}
+
+// AddRecord adds one, beside those that are there.
+func (h zoneHandler) AddRecord(ctx context.Context, req *hostingv1.AddRecordRequest) (*hostingv1.AddRecordResponse, error) {
+	z, err := h.changeRecords(ctx, req.GetZoneId(), 0, func(z db.Zone, before []zone.Record) ([]zone.Record, error) {
+		if _, err := oneName(z.Name, req.GetRecord().GetName()); err != nil {
+			return nil, err
+		}
+		// By itself first: what is wrong with it is said of it, and not of the 40th.
+		one, err := checkRecords(z.Name, []*hostingv1.Record{req.GetRecord()})
+		if err != nil {
+			return nil, err
+		}
+		all := make([]*hostingv1.Record, 0, len(before)+1)
+		for _, r := range before {
+			if r.Name == one[0].Name && r.Type == one[0].Type {
+				if req.GetRecord().GetTtl() == 0 {
+					one[0].TTL = r.TTL
+				}
+				if r.Data == one[0].Data {
+					continue // it is there, and only for how long others remember it can be new
+				}
+			}
+			all = append(all, &hostingv1.Record{Name: r.Name, Type: r.Type, Ttl: r.TTL, Data: r.Data})
+		}
+		return checkRecords(z.Name, append(all, &hostingv1.Record{Name: one[0].Name, Type: one[0].Type, Ttl: one[0].TTL, Data: one[0].Data}))
+	})
 	if err != nil {
 		return nil, err
 	}
-	return &hostingv1.SaveRecordsResponse{Zone: z}, nil
+	return &hostingv1.AddRecordResponse{Zone: z}, nil
+}
+
+// RemoveRecord takes some out.
+func (h zoneHandler) RemoveRecord(ctx context.Context, req *hostingv1.RemoveRecordRequest) (*hostingv1.RemoveRecordResponse, error) {
+	if req.GetName() == "" || req.GetType() == "" {
+		return nil, connect.NewError(connect.CodeInvalidArgument, "say of which name and type: the domain itself is @")
+	}
+	out := &hostingv1.RemoveRecordResponse{}
+	z, err := h.changeRecords(ctx, req.GetZoneId(), 0, func(z db.Zone, before []zone.Record) ([]zone.Record, error) {
+		name, err := oneName(z.Name, req.GetName())
+		if err != nil {
+			return nil, err
+		}
+		wanted := zone.Record{Name: name, Type: strings.ToUpper(strings.TrimSpace(req.GetType()))}
+		if req.GetData() != "" {
+			one, err := checkRecords(z.Name, []*hostingv1.Record{{Name: req.GetName(), Type: req.GetType(), Data: req.GetData()}})
+			if err != nil {
+				return nil, err
+			}
+			wanted.Data = one[0].Data
+		}
+		var after []zone.Record
+		for _, r := range before {
+			if r.Name == wanted.Name && r.Type == wanted.Type && (wanted.Data == "" || r.Data == wanted.Data) {
+				out.Removed++
+				continue
+			}
+			after = append(after, r)
+		}
+		return after, nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	out.Zone = z
+	return out, nil
 }
 
 // saveVersion makes records the newest version of a zone that the caller has

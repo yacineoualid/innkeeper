@@ -52,7 +52,7 @@ service DatabaseService {
       post: "/projects/{project_id}/database-users"
     };
   }
-  // SetDatabaseGrants replaces a user's grants.
+  // SetDatabaseGrants replaces what a database's user may do.
   rpc SetDatabaseGrants(SetDatabaseGrantsRequest) returns (SetDatabaseGrantsResponse) {
     option (innkeeper.options.v1.permission) = "hosting.manage";
     option (innkeeper.options.v1.program) = {
@@ -87,7 +87,7 @@ service DatabaseService {
   rpc OpenDatabaseTool(OpenDatabaseToolRequest) returns (OpenDatabaseToolResponse) {
     option (innkeeper.options.v1.permission) = "hosting.manage";
   }
-  // RemoveDatabaseUser removes a user. Its databases stay.
+  // RemoveDatabaseUser removes a database's user. Its databases stay.
   rpc RemoveDatabaseUser(RemoveDatabaseUserRequest) returns (RemoveDatabaseUserResponse) {
     option (innkeeper.options.v1.permission) = "hosting.manage";
     option (innkeeper.options.v1.program) = {

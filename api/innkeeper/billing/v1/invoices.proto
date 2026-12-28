@@ -26,7 +26,8 @@ service InvoiceService {
       get: "/customers/{customer_id}/bills"
     };
   }
-  // ListAllInvoices returns those of all customers, the newest first, up to 100 at once.
+  // ListAllInvoices returns the bills and credit notes of all customers, the
+  // newest first, up to 100 at once.
   rpc ListAllInvoices(ListAllInvoicesRequest) returns (ListAllInvoicesResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "sales.read";
@@ -35,7 +36,7 @@ service InvoiceService {
       get: "/bills"
     };
   }
-  // ReadInvoice returns one with its lines.
+  // ReadInvoice returns a bill or credit note of a customer with its lines.
   rpc ReadInvoice(ReadInvoiceRequest) returns (ReadInvoiceResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "billing.read";
@@ -44,7 +45,8 @@ service InvoiceService {
       get: "/customers/{customer_id}/bills/{invoice_id}"
     };
   }
-  // ReadAnyInvoice returns any, also of a customer who is gone.
+  // ReadAnyInvoice returns a bill or credit note with its lines, also of a
+  // customer who is gone.
   rpc ReadAnyInvoice(ReadAnyInvoiceRequest) returns (ReadAnyInvoiceResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "sales.read";
@@ -53,8 +55,8 @@ service InvoiceService {
       get: "/bills/{invoice_id}"
     };
   }
-  // ReadPaper returns the paper of one that was issued, as a file. It was made once, and is
-  // the same each time.
+  // ReadPaper returns the paper of a bill or credit note that was issued, as a
+  // file. It was made once, and is the same each time.
   rpc ReadPaper(ReadPaperRequest) returns (ReadPaperResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "billing.read";
@@ -63,7 +65,8 @@ service InvoiceService {
       get: "/customers/{customer_id}/bills/{invoice_id}/paper"
     };
   }
-  // ReadAnyPaper returns that of any, also of a customer who is gone.
+  // ReadAnyPaper returns the paper of a bill or credit note as a file, also of a
+  // customer who is gone.
   rpc ReadAnyPaper(ReadAnyPaperRequest) returns (ReadAnyPaperResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "sales.read";
@@ -80,7 +83,7 @@ service InvoiceService {
       post: "/customers/{customer_id}/bills/{invoice_id}/send"
     };
   }
-  // SaveDraft makes a draft, or replaces all that is on one.
+  // SaveDraft makes the draft of a bill, or replaces all that is on one.
   rpc SaveDraft(SaveDraftRequest) returns (SaveDraftResponse) {
     option (innkeeper.options.v1.permission) = "sales.manage";
     option (innkeeper.options.v1.program) = {
@@ -88,7 +91,8 @@ service InvoiceService {
       post: "/customers/{customer_id}/bills"
     };
   }
-  // RemoveDraft throws one away. It never had a number, so nothing is missing.
+  // RemoveDraft throws a draft away. It never had a number, so nothing is
+  // missing.
   rpc RemoveDraft(RemoveDraftRequest) returns (RemoveDraftResponse) {
     option (innkeeper.options.v1.permission) = "sales.manage";
     option (innkeeper.options.v1.program) = {

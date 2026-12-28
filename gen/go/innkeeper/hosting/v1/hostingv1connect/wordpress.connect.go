@@ -112,8 +112,8 @@ type WordPressServiceClient interface {
 	// primary domain or else its preview, and changes the links in its
 	// content. A copy is made as for an update.
 	MoveWordPress(context.Context, *v1.MoveWordPressRequest) (*v1.MoveWordPressResponse, error)
-	// ReadWordPressJob returns the last of these changes, and whether there is
-	// a copy to put back.
+	// ReadWordPressJob returns the last change of a WordPress, such as an update,
+	// and whether there is a copy to put back.
 	ReadWordPressJob(context.Context, *v1.ReadWordPressJobRequest) (*v1.ReadWordPressJobResponse, error)
 }
 
@@ -143,8 +143,8 @@ type WordPressServiceHandler interface {
 	// primary domain or else its preview, and changes the links in its
 	// content. A copy is made as for an update.
 	MoveWordPress(context.Context, *v1.MoveWordPressRequest) (*v1.MoveWordPressResponse, error)
-	// ReadWordPressJob returns the last of these changes, and whether there is
-	// a copy to put back.
+	// ReadWordPressJob returns the last change of a WordPress, such as an update,
+	// and whether there is a copy to put back.
 	ReadWordPressJob(context.Context, *v1.ReadWordPressJobRequest) (*v1.ReadWordPressJobResponse, error)
 }
 

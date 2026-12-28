@@ -27,6 +27,8 @@ import (
 	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/program/v1/programv1connect"
 	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/rest"
+	"github.com/yacineoualid/innkeeper/internal/secrets"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
@@ -54,6 +56,8 @@ type Config struct {
 	Now func() time.Time
 	// PublicURL is the panel's address.
 	PublicURL string
+	// Keyring seals the answers that are kept for a day.
+	Keyring *secrets.Keyring
 	// Tell has an email sent to the owners of a customer, or with nil to those of the installation, as
 	// notices.Service.TellOwners does.
 	Tell func(ctx context.Context, tx pgx.Tx, q *db.Queries, customer *uuid.UUID, subject, text string) (bool, error)
@@ -224,7 +228,7 @@ func (s *Service) list(ctx context.Context, of string) (*programv1.ListProgramsR
 	if _, err := caller(ctx, customer); err != nil {
 		return nil, err
 	}
-	out := &programv1.ListProgramsResponse{Most: mostOfHost, Url: strings.TrimRight(s.cfg.PublicURL, "/") + "/api/v1"}
+	out := &programv1.ListProgramsResponse{Most: mostOfHost, Url: strings.TrimRight(s.cfg.PublicURL, "/") + rest.Prefix}
 	if customer != nil {
 		out.Most = mostOfCustomer
 	}

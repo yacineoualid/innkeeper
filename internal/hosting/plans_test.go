@@ -375,6 +375,7 @@ func TestFullProject(t *testing.T) {
 		"CreateProject":      "a project itself, in one of its customer's places",
 		"CreateDatabaseUser": "belongs to databases, and is no use without",
 		"AddPathRoute":       "a part of a site",
+		"AddRecord":          "a part of a zone",
 		"CreateDownload":     "a file on its way",
 		"OpenDatabaseTool":   "a way into databases that are there",
 		"OpenMailbox":        "a way into a mailbox that is there",
