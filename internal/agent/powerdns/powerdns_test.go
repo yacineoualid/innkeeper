@@ -240,11 +240,12 @@ func TestZones(t *testing.T) {
 	if err := s.ApplyZone(t.Context(), Zone{Name: "example.com", Records: []RRSet{soa, ns, https, tlsa, {"new.example.com.", "AAAA", 60, []string{"2001:db8::1"}}}}); err != nil {
 		t.Fatal(err)
 	}
+	// What goes comes first: PowerDNS 5.1.8 takes no address at a name that is still an alias.
 	if got, want := did(), `GET /zones/example.com.
 PATCH /zones/example.com. {"rrsets":[`+
+		`{"name":"old.example.com.","type":"A","ttl":0,"changetype":"DELETE","records":[]},`+
 		`{"name":"example.com.","type":"SOA","ttl":3600,"changetype":"REPLACE","records":[{"content":"ns1.host.example. hostmaster.example.com. 8 10800 3600 1209600 3600","disabled":false}]},`+
-		`{"name":"new.example.com.","type":"AAAA","ttl":60,"changetype":"REPLACE","records":[{"content":"2001:db8::1","disabled":false}]},`+
-		`{"name":"old.example.com.","type":"A","ttl":0,"changetype":"DELETE","records":[]}]}`; got != want {
+		`{"name":"new.example.com.","type":"AAAA","ttl":60,"changetype":"REPLACE","records":[{"content":"2001:db8::1","disabled":false}]}]}`; got != want {
 		t.Errorf("a change asks\n%s\nwant\n%s", got, want)
 	}
 	have = ""
