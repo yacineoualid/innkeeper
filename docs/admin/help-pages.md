@@ -2,11 +2,13 @@
 
 What many ask, you write down once. Your help pages are public, with a search, and your customers find them before they [ask you](support.md) ([ADR-0055](../adr/0055-answers-before-the-question.md)).
 
-> **Being built.** The pages are there. Still to come: news, and a status page.
+What is new, and not a question, is [news](news.md).
+
+> **Being built.** Still to come: a status page.
 
 ## Begin with those that Innkeeper brings
 
-**Help pages** in the console has **Pages that Innkeeper brings…**. There are twelve, each in English and German, about what is the same with every host:
+**Help and news** in the console has **Pages that Innkeeper brings…**. There are twelve, each in English and German, about what is the same with every host:
 
 | | |
 |---|---|

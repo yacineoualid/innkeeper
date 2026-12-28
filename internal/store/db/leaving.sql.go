@@ -199,6 +199,7 @@ UNION ALL (SELECT 'sessions', to_jsonb(t) - 'token_hash' - 'user_id' FROM sessio
 UNION ALL (SELECT 'roles', jsonb_build_object('in', o.name, 'role', t.role, 'since', t.created_at) FROM memberships t JOIN organizations o ON o.id = t.organization_id WHERE t.user_id = $1 ORDER BY t.created_at)
 UNION ALL (SELECT 'projects_as_a_guest', jsonb_build_object('project', a.name, 'role', t.role, 'since', t.created_at) FROM project_members t JOIN hosting_accounts a ON a.id = t.account_id WHERE t.user_id = $1 ORDER BY t.created_at)
 UNION ALL (SELECT 'email_choices', jsonb_build_object('in', o.name, 'kind', t.kind, 'wanted', t.wanted) FROM notice_choices t JOIN organizations o ON o.id = t.organization_id WHERE t.user_id = $1 ORDER BY o.name, t.kind)
+UNION ALL (SELECT 'news_you_marked_as_read', jsonb_build_object('title', x.title) FROM news_read t JOIN news_texts x ON x.news_id = t.news_id WHERE t.user_id = $1 ORDER BY x.title)
 UNION ALL (SELECT 'confirmations_of_an_address', jsonb_build_object('email', t.email, 'asked_at', t.created_at, 'used_at', t.used_at) FROM address_requests t WHERE t.user_id = $1 ORDER BY t.created_at)
 UNION ALL (SELECT 'ways_back_in', jsonb_build_object('asked_at', t.created_at) FROM recovery_requests t WHERE t.user_id = $1 ORDER BY t.created_at)
 UNION ALL (SELECT 'invitations', jsonb_build_object('email', t.email, 'role', t.role, 'invited_at', t.created_at, 'accepted_at', t.accepted_at) FROM invitations t, me WHERE t.accepted_by = me.id OR me.theirs AND t.email = me.email ORDER BY t.created_at)

@@ -3,6 +3,7 @@
 import { Notice } from "@innkeeper/ui";
 import { createFileRoute } from "@tanstack/react-router";
 import { HelpEditor } from "../../components/answers/HelpEditor.tsx";
+import { AnswersHead } from "../../components/answers/Sections.tsx";
 import { can, Permission, useCurrentUser } from "../../lib/session.ts";
 
 /** An answer in a ticket with which a new page begins. */
@@ -25,10 +26,7 @@ function AnswersPage() {
   const navigate = Route.useNavigate();
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-1">
-        <h1 className="text-2xl font-semibold">Help pages</h1>
-        <p className="text-fg-muted">Answers for those who then need not ask.</p>
-      </div>
+      <AnswersHead current="pages" />
       {can(me, Permission.AnswersManage) ? (
         <HelpEditor
           pageId={pageId}

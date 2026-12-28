@@ -321,8 +321,21 @@ func TestShopfront(t *testing.T) {
 	_, err = h.s.ReadShopText(h.stranger(), &shopv1.ReadShopTextRequest{VersionId: uuid.NewString(), Language: "de"})
 	h.code("a text that is not there", err, connect.CodeNotFound, "diesen Text gibt es nicht")
 
+	// Help pages and news are there whether the shop is open or not.
+	if f := read(h.stranger(), "de"); f.GetHelpPages() || f.GetNews() {
+		t.Errorf("there are none yet, and it says %v and %v", f.GetHelpPages(), f.GetNews())
+	}
+	h.exec(`INSERT INTO help_pages (slug, language, subject, title, body, customers_only, published_at, changed_at) VALUES ('a', 'en', 'sites', 't', 'b', false, now(), now())`)
+	h.exec(`INSERT INTO news (readers, shown_from, created_at, changed_at) VALUES ('everybody', $1, now(), now())`, h.now)
+	if f := read(h.stranger(), "de"); !f.GetHelpPages() || !f.GetNews() {
+		t.Errorf("there are some, and it says %v and %v", f.GetHelpPages(), f.GetNews())
+	}
+
 	// Closed: nobody but the staff who may sell sees anything.
 	h.set(false, false)
+	if f := read(h.stranger(), ""); !f.GetHelpPages() || !f.GetNews() {
+		t.Errorf("in a closed shop it says %v and %v", f.GetHelpPages(), f.GetNews())
+	}
 	if f := read(h.stranger(), ""); f.GetOpen() || len(f.GetGoods())+len(f.GetTexts()) > 0 || f.GetHost() != "Ada Hosting" {
 		t.Errorf("a closed shop shows %v", f)
 	}

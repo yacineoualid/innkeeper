@@ -20,11 +20,13 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { expectAccessible } from "../components/test-utils.tsx";
 import type { HelpClient } from "./HelpPages.tsx";
+import type { NewsClient } from "./NewsPage.tsx";
 import { OrderPage } from "./OrderPage.tsx";
 import { ShopApp } from "./ShopApp.tsx";
 
-// Nobody asks for help pages here.
+// Nobody asks for help pages or news here.
 const noHelp = {} as HelpClient;
+const noNews = {} as NewsClient;
 
 const euros = (units: number) => ({ units: BigInt(units), currency: "EUR", decimals: 2 });
 
@@ -157,7 +159,7 @@ afterEach(() => {
 
 describe("the page about domains", () => {
   const app = (s: ReturnType<typeof server>, path: string) =>
-    render(<ShopApp path={path} search="" client={s.client} help={noHelp} />);
+    render(<ShopApp path={path} search="" client={s.client} help={noHelp} news={noNews} />);
 
   it("is linked from the list, where domains are sold", async () => {
     const view = app(server(), "/store");

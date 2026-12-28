@@ -4,6 +4,7 @@ package answers
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"image"
 	"image/png"
@@ -21,10 +22,13 @@ import (
 
 	"connectrpc.com/connect/v2"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 
 	answersv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/answers/v1"
 	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/hosting/suspend"
 	"github.com/yacineoualid/innkeeper/internal/store"
+	"github.com/yacineoualid/innkeeper/internal/store/db"
 	"github.com/yacineoualid/innkeeper/internal/store/storetest"
 )
 
@@ -35,13 +39,34 @@ type harness struct {
 	now time.Time
 	// ben writes the pages, and olga is a customer. A stranger has t.Context().
 	ben, olga context.Context
+
+	// What was written to whose owners, in which language they read, and who has no owner.
+	told      map[uuid.UUID][]string
+	languages map[uuid.UUID]string
+	nobody    uuid.UUID
+	noRelay   bool
+	broken    error
 }
 
 func newHarness(t *testing.T) *harness {
 	t.Helper()
-	h := &harness{t: t, st: storetest.New(t), now: time.Date(2027, 1, 4, 10, 0, 0, 0, time.UTC)}
+	h := &harness{t: t, st: storetest.New(t), told: map[uuid.UUID][]string{}, languages: map[uuid.UUID]string{}, now: time.Date(2027, 1, 4, 10, 0, 0, 0, time.UTC)}
 	var err error
-	if h.s, err = New(h.st, Config{PublicURL: "https://panel.example.com", Now: func() time.Time { return h.now }}, slog.New(slog.DiscardHandler)); err != nil {
+	h.s, err = New(h.st, Config{
+		PublicURL: "https://panel.example.com", Now: func() time.Time { return h.now },
+		Host: func(_ context.Context, _ *db.Queries, customer uuid.UUID) (suspend.Host, error) {
+			return suspend.Host{Name: "Ada Hosting", Language: cmp.Or(h.languages[customer], "en")}, nil
+		},
+		Emails: func(context.Context, *db.Queries) (bool, error) { return !h.noRelay, nil },
+		Tell: func(_ context.Context, _ pgx.Tx, _ *db.Queries, customer uuid.UUID, subject, text string) (bool, error) {
+			if h.broken != nil {
+				return false, h.broken
+			}
+			h.told[customer] = append(h.told[customer], subject+"\n"+text)
+			return customer != h.nobody, nil
+		},
+	}, slog.New(slog.DiscardHandler))
+	if err != nil {
 		t.Fatal(err)
 	}
 	person := func(name, role string) context.Context {

@@ -102,6 +102,8 @@ message ReadShopfrontResponse {
   string help_email = 10;
   // Whether there are help pages.
   bool help_pages = 11;
+  // Whether there is news for everybody.
+  bool news = 12;
 }
 
 message FindNamesRequest {

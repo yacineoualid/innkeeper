@@ -38,10 +38,12 @@ import { Route as ConsoleStaffRouteImport } from './routes/console/staff'
 import { Route as ConsoleUpdatesRouteImport } from './routes/console/updates'
 import { Route as PanelIndexRouteImport } from './routes/panel/index'
 import { Route as PanelAccountRouteImport } from './routes/panel/account'
+import { Route as PanelNewsRouteImport } from './routes/panel/news'
 import { Route as PanelOrderRouteImport } from './routes/panel/order'
 import { Route as PanelPeopleRouteImport } from './routes/panel/people'
 import { Route as PanelProductsRouteImport } from './routes/panel/products'
 import { Route as PrototypesPanelRouteImport } from './routes/prototypes/panel'
+import { Route as ConsoleAnswersNewsRouteImport } from './routes/console/answers.news'
 import { Route as ConsoleAnswersChar123PageIdChar125RouteImport } from './routes/console/answers.{-$pageId}'
 import { Route as ConsoleCustomersCustomerIdRouteImport } from './routes/console/customers_.$customerId'
 import { Route as ConsoleSalesChar123SectionChar125RouteImport } from './routes/console/sales.{-$section}'
@@ -202,6 +204,11 @@ const PanelAccountRoute = PanelAccountRouteImport.update({
   path: '/account',
   getParentRoute: () => PanelRouteRoute,
 } as any)
+const PanelNewsRoute = PanelNewsRouteImport.update({
+  id: '/news',
+  path: '/news',
+  getParentRoute: () => PanelRouteRoute,
+} as any)
 const PanelOrderRoute = PanelOrderRouteImport.update({
   id: '/order',
   path: '/order',
@@ -221,6 +228,11 @@ const PrototypesPanelRoute = PrototypesPanelRouteImport.update({
   id: '/prototypes/panel',
   path: '/prototypes/panel',
   getParentRoute: () => rootRouteImport,
+} as any)
+const ConsoleAnswersNewsRoute = ConsoleAnswersNewsRouteImport.update({
+  id: '/answers/news',
+  path: '/answers/news',
+  getParentRoute: () => ConsoleRouteRoute,
 } as any)
 const ConsoleAnswersChar123PageIdChar125Route =
   ConsoleAnswersChar123PageIdChar125RouteImport.update({
@@ -328,12 +340,14 @@ export interface FileRoutesByFullPath {
   '/console/staff': typeof ConsoleStaffRoute
   '/console/updates': typeof ConsoleUpdatesRoute
   '/panel/account': typeof PanelAccountRoute
+  '/panel/news': typeof PanelNewsRoute
   '/panel/order': typeof PanelOrderRoute
   '/panel/people': typeof PanelPeopleRoute
   '/panel/products': typeof PanelProductsRoute
   '/prototypes/panel': typeof PrototypesPanelRoute
   '/console/': typeof ConsoleIndexRoute
   '/panel/': typeof PanelIndexRoute
+  '/console/answers/news': typeof ConsoleAnswersNewsRoute
   '/console/answers/{-$pageId}': typeof ConsoleAnswersChar123PageIdChar125Route
   '/console/customers/$customerId': typeof ConsoleCustomersCustomerIdRoute
   '/console/sales/{-$section}': typeof ConsoleSalesChar123SectionChar125Route
@@ -375,12 +389,14 @@ export interface FileRoutesByTo {
   '/console/staff': typeof ConsoleStaffRoute
   '/console/updates': typeof ConsoleUpdatesRoute
   '/panel/account': typeof PanelAccountRoute
+  '/panel/news': typeof PanelNewsRoute
   '/panel/order': typeof PanelOrderRoute
   '/panel/people': typeof PanelPeopleRoute
   '/panel/products': typeof PanelProductsRoute
   '/prototypes/panel': typeof PrototypesPanelRoute
   '/console': typeof ConsoleIndexRoute
   '/panel': typeof PanelIndexRoute
+  '/console/answers/news': typeof ConsoleAnswersNewsRoute
   '/console/answers/{-$pageId}': typeof ConsoleAnswersChar123PageIdChar125Route
   '/console/customers/$customerId': typeof ConsoleCustomersCustomerIdRoute
   '/console/sales/{-$section}': typeof ConsoleSalesChar123SectionChar125Route
@@ -425,12 +441,14 @@ export interface FileRoutesById {
   '/console/staff': typeof ConsoleStaffRoute
   '/console/updates': typeof ConsoleUpdatesRoute
   '/panel/account': typeof PanelAccountRoute
+  '/panel/news': typeof PanelNewsRoute
   '/panel/order': typeof PanelOrderRoute
   '/panel/people': typeof PanelPeopleRoute
   '/panel/products': typeof PanelProductsRoute
   '/prototypes/panel': typeof PrototypesPanelRoute
   '/console/': typeof ConsoleIndexRoute
   '/panel/': typeof PanelIndexRoute
+  '/console/answers/news': typeof ConsoleAnswersNewsRoute
   '/console/answers/{-$pageId}': typeof ConsoleAnswersChar123PageIdChar125Route
   '/console/customers_/$customerId': typeof ConsoleCustomersCustomerIdRoute
   '/console/sales/{-$section}': typeof ConsoleSalesChar123SectionChar125Route
@@ -476,12 +494,14 @@ export interface FileRouteTypes {
     | '/console/staff'
     | '/console/updates'
     | '/panel/account'
+    | '/panel/news'
     | '/panel/order'
     | '/panel/people'
     | '/panel/products'
     | '/prototypes/panel'
     | '/console/'
     | '/panel/'
+    | '/console/answers/news'
     | '/console/answers/{-$pageId}'
     | '/console/customers/$customerId'
     | '/console/sales/{-$section}'
@@ -523,12 +543,14 @@ export interface FileRouteTypes {
     | '/console/staff'
     | '/console/updates'
     | '/panel/account'
+    | '/panel/news'
     | '/panel/order'
     | '/panel/people'
     | '/panel/products'
     | '/prototypes/panel'
     | '/console'
     | '/panel'
+    | '/console/answers/news'
     | '/console/answers/{-$pageId}'
     | '/console/customers/$customerId'
     | '/console/sales/{-$section}'
@@ -572,12 +594,14 @@ export interface FileRouteTypes {
     | '/console/staff'
     | '/console/updates'
     | '/panel/account'
+    | '/panel/news'
     | '/panel/order'
     | '/panel/people'
     | '/panel/products'
     | '/prototypes/panel'
     | '/console/'
     | '/panel/'
+    | '/console/answers/news'
     | '/console/answers/{-$pageId}'
     | '/console/customers_/$customerId'
     | '/console/sales/{-$section}'
@@ -814,6 +838,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PanelAccountRouteImport
       parentRoute: typeof PanelRouteRoute
     }
+    '/panel/news': {
+      id: '/panel/news'
+      path: '/news'
+      fullPath: '/panel/news'
+      preLoaderRoute: typeof PanelNewsRouteImport
+      parentRoute: typeof PanelRouteRoute
+    }
     '/panel/order': {
       id: '/panel/order'
       path: '/order'
@@ -841,6 +872,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/prototypes/panel'
       preLoaderRoute: typeof PrototypesPanelRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/console/answers/news': {
+      id: '/console/answers/news'
+      path: '/answers/news'
+      fullPath: '/console/answers/news'
+      preLoaderRoute: typeof ConsoleAnswersNewsRouteImport
+      parentRoute: typeof ConsoleRouteRoute
     }
     '/console/answers/{-$pageId}': {
       id: '/console/answers/{-$pageId}'
@@ -960,6 +998,7 @@ interface ConsoleRouteRouteChildren {
   ConsoleStaffRoute: typeof ConsoleStaffRoute
   ConsoleUpdatesRoute: typeof ConsoleUpdatesRoute
   ConsoleIndexRoute: typeof ConsoleIndexRoute
+  ConsoleAnswersNewsRoute: typeof ConsoleAnswersNewsRoute
   ConsoleAnswersChar123PageIdChar125Route: typeof ConsoleAnswersChar123PageIdChar125Route
   ConsoleCustomersCustomerIdRoute: typeof ConsoleCustomersCustomerIdRoute
   ConsoleSalesChar123SectionChar125Route: typeof ConsoleSalesChar123SectionChar125Route
@@ -986,6 +1025,7 @@ const ConsoleRouteRouteChildren: ConsoleRouteRouteChildren = {
   ConsoleStaffRoute: ConsoleStaffRoute,
   ConsoleUpdatesRoute: ConsoleUpdatesRoute,
   ConsoleIndexRoute: ConsoleIndexRoute,
+  ConsoleAnswersNewsRoute: ConsoleAnswersNewsRoute,
   ConsoleAnswersChar123PageIdChar125Route:
     ConsoleAnswersChar123PageIdChar125Route,
   ConsoleCustomersCustomerIdRoute: ConsoleCustomersCustomerIdRoute,
@@ -1003,6 +1043,7 @@ const ConsoleRouteRouteWithChildren = ConsoleRouteRoute._addFileChildren(
 
 interface PanelRouteRouteChildren {
   PanelAccountRoute: typeof PanelAccountRoute
+  PanelNewsRoute: typeof PanelNewsRoute
   PanelOrderRoute: typeof PanelOrderRoute
   PanelPeopleRoute: typeof PanelPeopleRoute
   PanelProductsRoute: typeof PanelProductsRoute
@@ -1018,6 +1059,7 @@ interface PanelRouteRouteChildren {
 
 const PanelRouteRouteChildren: PanelRouteRouteChildren = {
   PanelAccountRoute: PanelAccountRoute,
+  PanelNewsRoute: PanelNewsRoute,
   PanelOrderRoute: PanelOrderRoute,
   PanelPeopleRoute: PanelPeopleRoute,
   PanelProductsRoute: PanelProductsRoute,
