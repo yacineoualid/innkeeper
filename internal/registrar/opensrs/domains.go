@@ -314,7 +314,7 @@ func (c *Client) Look(ctx context.Context, name string) (registrar.Domain, error
 	if err != nil {
 		return registrar.Domain{}, err
 	}
-	d := registrar.Domain{Name: name, State: registrar.StateActive, Ends: day(all.text("expiredate")), RenewsItself: all.yes("auto_renew"), HolderEmail: all.in("contact_set").in("owner").text("email")}
+	d := registrar.Domain{Name: name, State: registrar.StateActive, Ends: day(all.text("expiredate")), Since: day(all.text("registry_createdate")), RenewsItself: all.yes("auto_renew"), HolderEmail: all.in("contact_set").in("owner").text("email")}
 	if d.Ends.IsZero() {
 		return d, fmt.Errorf("%w: it does not say until when %s is registered", registrar.ErrLater, name)
 	}
@@ -464,6 +464,27 @@ func (c *Client) SetHolder(ctx context.Context, name string, h registrar.Holder)
 		"types": array{"owner", "admin", "billing", "tech"}, "contact_set": contacts(h, ending), "affect_domains": no,
 	})
 	return err
+}
+
+// HolderOf implements registrar.Registrar.
+func (c *Client) HolderOf(ctx context.Context, name string) (registrar.Holder, error) {
+	all, err := c.get(ctx, name, "owner")
+	if err != nil {
+		return registrar.Holder{}, err
+	}
+	o := all.in("contact_set").in("owner")
+	h := registrar.Holder{
+		FirstName: o.text("first_name"), LastName: o.text("last_name"), Firm: o.text("org_name"),
+		Street: strings.Join(strings.Fields(o.text("address1")+" "+o.text("address2")+" "+o.text("address3")), " "), Postcode: o.text("postal_code"), City: o.text("city"), Region: o.text("state"),
+		Country: strings.ToUpper(o.text("country")), Email: o.text("email"), Language: "en",
+	}
+	// People are their own organization there: see contact.
+	if h.Firm == strings.TrimSpace(h.FirstName+" "+h.LastName) {
+		h.Firm = ""
+	}
+	number, _, _ := strings.Cut(o.text("phone"), "x") // the extension
+	h.Phone, _ = registrar.Phone(number)              // or none
+	return h, nil
 }
 
 // Code implements registrar.Registrar.

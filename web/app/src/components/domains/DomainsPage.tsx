@@ -14,9 +14,11 @@ import { StepUpCancelled } from "../../lib/stepup.ts";
 import { useStepUp } from "../StepUp.tsx";
 import { Endings } from "./Endings.tsx";
 import { SoldDomains } from "./SoldDomains.tsx";
+import { UnsoldDomains } from "./UnsoldDomains.tsx";
 
 /** Selling domains (ADR-0053): the endings with their prices, and the accounts with registrars. */
 export function DomainsPage({ canManage }: { canManage: boolean }) {
+  const queries = useQueryClient();
   const { data, error, isPending } = useQuery(RegistrarService.method.listRegistrars, {});
   if (error) return <Notice tone="danger">{errorMessage(error)}</Notice>;
   if (isPending || !data) return <p className="text-fg-muted">Loading…</p>;
@@ -24,6 +26,12 @@ export function DomainsPage({ canManage }: { canManage: boolean }) {
   return (
     <>
       <SoldDomains canManage={canManage} />
+      {data.registrars.length > 0 && (
+        <UnsoldDomains
+          canManage={canManage}
+          onGiven={() => queries.invalidateQueries({ refetchType: "all" })}
+        />
+      )}
       {data.registrars.length > 0 && <Endings registrars={data.registrars} canManage={canManage} />}
       {data.registrars.map((r) => (
         <Connected key={r.id} registrar={r} canManage={canManage} />

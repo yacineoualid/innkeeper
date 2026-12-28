@@ -223,7 +223,7 @@ func notice(d db.Domain, at registrar.Domain) string {
 }
 
 // LookAtAll compares all domains with the lists of the registrars, once a day. Those that are not
-// there, or not as they were, are looked at one by one.
+// there, or not as they were, are looked at one by one. Those that nobody has here are written down.
 func (s *Service) LookAtAll(ctx context.Context) error {
 	q := s.store.Queries()
 	if held, err := q.HeldAfterRestore(ctx); err != nil || held {
@@ -257,7 +257,7 @@ func (s *Service) lookAtAllOf(ctx context.Context, r db.Registrar) error {
 		return err
 	}
 	there := map[string]registrar.Domain{}
-	for page, more := 0, len(known) > 0; more; page++ {
+	for page, more := 0, true; more; page++ {
 		if page == mostPages {
 			return errors.New("the list of domains does not end")
 		}
@@ -288,6 +288,9 @@ func (s *Service) lookAtAllOf(ctx context.Context, r db.Registrar) error {
 		if err := q.DomainListed(ctx, p); err != nil {
 			return err
 		}
+	}
+	if err := s.saveUnsold(ctx, r.ID, there); err != nil {
+		return err
 	}
 	return q.RegistrarListed(ctx, db.RegistrarListedParams{ID: r.ID, Now: now})
 }

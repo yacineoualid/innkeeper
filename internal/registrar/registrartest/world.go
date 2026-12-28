@@ -29,7 +29,7 @@ type Domain struct {
 	State       registrar.State
 	Waits       registrar.Waiting
 	Why         string
-	Ends        time.Time
+	Since, Ends time.Time
 	Locked      bool
 	Itself      bool
 	NameServers []string
@@ -328,7 +328,7 @@ func (c Call) pay(cents int64) error {
 func (c Call) make(name string, h registrar.Holder, servers []string) *Domain {
 	c.w.last++
 	d := &Domain{
-		ID: c.w.last, Name: name, State: registrar.StateActive, Ends: c.w.now.AddDate(1, 0, 0), NameServers: servers, Holder: h,
+		ID: c.w.last, Name: name, State: registrar.StateActive, Since: c.w.now, Ends: c.w.now.AddDate(1, 0, 0), NameServers: servers, Holder: h,
 		Code: "secret-" + strings.ReplaceAll(name, ".", "-"), Asked: c.w.now,
 	}
 	c.w.domains[name] = d

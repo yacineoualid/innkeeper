@@ -10,6 +10,7 @@ package domainv1
 
 import (
 	_ "github.com/yacineoualid/innkeeper/gen/go/innkeeper/options/v1"
+	v1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/sales/v1"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
@@ -1162,11 +1163,517 @@ func (*GiveUpSoldDomainResponse) Descriptor() ([]byte, []int) {
 	return file_innkeeper_domain_v1_domains_proto_rawDescGZIP(), []int{13}
 }
 
+// UnsoldDomain is one in the host's account that no customer has here.
+type UnsoldDomain struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// That of the account, which has the name once.
+	RegistrarId string        `protobuf:"bytes,1,opt,name=registrar_id,json=registrarId,proto3" json:"registrar_id,omitempty"`
+	Name        string        `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Registrar   RegistrarKind `protobuf:"varint,3,opt,name=registrar,proto3,enum=innkeeper.domain.v1.RegistrarKind" json:"registrar,omitempty"`
+	// It is with an account for trying out, and not in the world.
+	Trial bool `protobuf:"varint,4,opt,name=trial,proto3" json:"trial,omitempty"`
+	// Until when it is registered, as the registrar said at the last look.
+	EndsAt *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=ends_at,json=endsAt,proto3" json:"ends_at,omitempty"`
+	// It is the host's own, and nobody is to get it.
+	Own bool `protobuf:"varint,6,opt,name=own,proto3" json:"own,omitempty"`
+	// What a year of its ending costs customers now, by currency. None if the ending is not in the list of
+	// endings, or has no price.
+	Prices []*v1.Price `protobuf:"bytes,7,rep,name=prices,proto3" json:"prices,omitempty"`
+	// The customer in whose projects the name is already. Empty if there is none, or more than one.
+	CustomerId    string `protobuf:"bytes,8,opt,name=customer_id,json=customerId,proto3" json:"customer_id,omitempty"`
+	CustomerName  string `protobuf:"bytes,9,opt,name=customer_name,json=customerName,proto3" json:"customer_name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UnsoldDomain) Reset() {
+	*x = UnsoldDomain{}
+	mi := &file_innkeeper_domain_v1_domains_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UnsoldDomain) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UnsoldDomain) ProtoMessage() {}
+
+func (x *UnsoldDomain) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_domain_v1_domains_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UnsoldDomain.ProtoReflect.Descriptor instead.
+func (*UnsoldDomain) Descriptor() ([]byte, []int) {
+	return file_innkeeper_domain_v1_domains_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *UnsoldDomain) GetRegistrarId() string {
+	if x != nil {
+		return x.RegistrarId
+	}
+	return ""
+}
+
+func (x *UnsoldDomain) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *UnsoldDomain) GetRegistrar() RegistrarKind {
+	if x != nil {
+		return x.Registrar
+	}
+	return RegistrarKind_REGISTRAR_KIND_UNSPECIFIED
+}
+
+func (x *UnsoldDomain) GetTrial() bool {
+	if x != nil {
+		return x.Trial
+	}
+	return false
+}
+
+func (x *UnsoldDomain) GetEndsAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.EndsAt
+	}
+	return nil
+}
+
+func (x *UnsoldDomain) GetOwn() bool {
+	if x != nil {
+		return x.Own
+	}
+	return false
+}
+
+func (x *UnsoldDomain) GetPrices() []*v1.Price {
+	if x != nil {
+		return x.Prices
+	}
+	return nil
+}
+
+func (x *UnsoldDomain) GetCustomerId() string {
+	if x != nil {
+		return x.CustomerId
+	}
+	return ""
+}
+
+func (x *UnsoldDomain) GetCustomerName() string {
+	if x != nil {
+		return x.CustomerName
+	}
+	return ""
+}
+
+type ListUnsoldDomainsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListUnsoldDomainsRequest) Reset() {
+	*x = ListUnsoldDomainsRequest{}
+	mi := &file_innkeeper_domain_v1_domains_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListUnsoldDomainsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListUnsoldDomainsRequest) ProtoMessage() {}
+
+func (x *ListUnsoldDomainsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_domain_v1_domains_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListUnsoldDomainsRequest.ProtoReflect.Descriptor instead.
+func (*ListUnsoldDomainsRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_domain_v1_domains_proto_rawDescGZIP(), []int{15}
+}
+
+type ListUnsoldDomainsResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The host's own last.
+	Domains []*UnsoldDomain `protobuf:"bytes,1,rep,name=domains,proto3" json:"domains,omitempty"`
+	// When Innkeeper looked last. Unset if some account has not been looked at yet.
+	LookedAt      *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=looked_at,json=lookedAt,proto3" json:"looked_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListUnsoldDomainsResponse) Reset() {
+	*x = ListUnsoldDomainsResponse{}
+	mi := &file_innkeeper_domain_v1_domains_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListUnsoldDomainsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListUnsoldDomainsResponse) ProtoMessage() {}
+
+func (x *ListUnsoldDomainsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_domain_v1_domains_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListUnsoldDomainsResponse.ProtoReflect.Descriptor instead.
+func (*ListUnsoldDomainsResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_domain_v1_domains_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *ListUnsoldDomainsResponse) GetDomains() []*UnsoldDomain {
+	if x != nil {
+		return x.Domains
+	}
+	return nil
+}
+
+func (x *ListUnsoldDomainsResponse) GetLookedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.LookedAt
+	}
+	return nil
+}
+
+type LookForUnsoldDomainsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *LookForUnsoldDomainsRequest) Reset() {
+	*x = LookForUnsoldDomainsRequest{}
+	mi := &file_innkeeper_domain_v1_domains_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LookForUnsoldDomainsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LookForUnsoldDomainsRequest) ProtoMessage() {}
+
+func (x *LookForUnsoldDomainsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_domain_v1_domains_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LookForUnsoldDomainsRequest.ProtoReflect.Descriptor instead.
+func (*LookForUnsoldDomainsRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_domain_v1_domains_proto_rawDescGZIP(), []int{17}
+}
+
+type LookForUnsoldDomainsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *LookForUnsoldDomainsResponse) Reset() {
+	*x = LookForUnsoldDomainsResponse{}
+	mi := &file_innkeeper_domain_v1_domains_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *LookForUnsoldDomainsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*LookForUnsoldDomainsResponse) ProtoMessage() {}
+
+func (x *LookForUnsoldDomainsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_domain_v1_domains_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use LookForUnsoldDomainsResponse.ProtoReflect.Descriptor instead.
+func (*LookForUnsoldDomainsResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_domain_v1_domains_proto_rawDescGZIP(), []int{18}
+}
+
+type SaveUnsoldDomainRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	RegistrarId   string                 `protobuf:"bytes,1,opt,name=registrar_id,json=registrarId,proto3" json:"registrar_id,omitempty"`
+	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Own           bool                   `protobuf:"varint,3,opt,name=own,proto3" json:"own,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SaveUnsoldDomainRequest) Reset() {
+	*x = SaveUnsoldDomainRequest{}
+	mi := &file_innkeeper_domain_v1_domains_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SaveUnsoldDomainRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SaveUnsoldDomainRequest) ProtoMessage() {}
+
+func (x *SaveUnsoldDomainRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_domain_v1_domains_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SaveUnsoldDomainRequest.ProtoReflect.Descriptor instead.
+func (*SaveUnsoldDomainRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_domain_v1_domains_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *SaveUnsoldDomainRequest) GetRegistrarId() string {
+	if x != nil {
+		return x.RegistrarId
+	}
+	return ""
+}
+
+func (x *SaveUnsoldDomainRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *SaveUnsoldDomainRequest) GetOwn() bool {
+	if x != nil {
+		return x.Own
+	}
+	return false
+}
+
+type SaveUnsoldDomainResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SaveUnsoldDomainResponse) Reset() {
+	*x = SaveUnsoldDomainResponse{}
+	mi := &file_innkeeper_domain_v1_domains_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SaveUnsoldDomainResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SaveUnsoldDomainResponse) ProtoMessage() {}
+
+func (x *SaveUnsoldDomainResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_domain_v1_domains_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SaveUnsoldDomainResponse.ProtoReflect.Descriptor instead.
+func (*SaveUnsoldDomainResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_domain_v1_domains_proto_rawDescGZIP(), []int{20}
+}
+
+type GiveUnsoldDomainRequest struct {
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	RegistrarId string                 `protobuf:"bytes,1,opt,name=registrar_id,json=registrarId,proto3" json:"registrar_id,omitempty"`
+	Name        string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	CustomerId  string                 `protobuf:"bytes,3,opt,name=customer_id,json=customerId,proto3" json:"customer_id,omitempty"`
+	// One of those that ListUnsoldDomains has for it.
+	PriceId string `protobuf:"bytes,4,opt,name=price_id,json=priceId,proto3" json:"price_id,omitempty"`
+	// Another amount for this customer, in the price's currency. Unset for none.
+	Agreed *v1.Money `protobuf:"bytes,5,opt,name=agreed,proto3" json:"agreed,omitempty"`
+	// The customer's owners get an email about it.
+	Tell          bool `protobuf:"varint,6,opt,name=tell,proto3" json:"tell,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GiveUnsoldDomainRequest) Reset() {
+	*x = GiveUnsoldDomainRequest{}
+	mi := &file_innkeeper_domain_v1_domains_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GiveUnsoldDomainRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GiveUnsoldDomainRequest) ProtoMessage() {}
+
+func (x *GiveUnsoldDomainRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_domain_v1_domains_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GiveUnsoldDomainRequest.ProtoReflect.Descriptor instead.
+func (*GiveUnsoldDomainRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_domain_v1_domains_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *GiveUnsoldDomainRequest) GetRegistrarId() string {
+	if x != nil {
+		return x.RegistrarId
+	}
+	return ""
+}
+
+func (x *GiveUnsoldDomainRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *GiveUnsoldDomainRequest) GetCustomerId() string {
+	if x != nil {
+		return x.CustomerId
+	}
+	return ""
+}
+
+func (x *GiveUnsoldDomainRequest) GetPriceId() string {
+	if x != nil {
+		return x.PriceId
+	}
+	return ""
+}
+
+func (x *GiveUnsoldDomainRequest) GetAgreed() *v1.Money {
+	if x != nil {
+		return x.Agreed
+	}
+	return nil
+}
+
+func (x *GiveUnsoldDomainRequest) GetTell() bool {
+	if x != nil {
+		return x.Tell
+	}
+	return false
+}
+
+type GiveUnsoldDomainResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// That of the domain, for its page.
+	Id            string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GiveUnsoldDomainResponse) Reset() {
+	*x = GiveUnsoldDomainResponse{}
+	mi := &file_innkeeper_domain_v1_domains_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GiveUnsoldDomainResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GiveUnsoldDomainResponse) ProtoMessage() {}
+
+func (x *GiveUnsoldDomainResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_domain_v1_domains_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GiveUnsoldDomainResponse.ProtoReflect.Descriptor instead.
+func (*GiveUnsoldDomainResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_domain_v1_domains_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *GiveUnsoldDomainResponse) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
 var File_innkeeper_domain_v1_domains_proto protoreflect.FileDescriptor
 
 const file_innkeeper_domain_v1_domains_proto_rawDesc = "" +
 	"\n" +
-	"!innkeeper/domain/v1/domains.proto\x12\x13innkeeper.domain.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a$innkeeper/domain/v1/registrars.proto\x1a\"innkeeper/options/v1/options.proto\"\xce\x01\n" +
+	"!innkeeper/domain/v1/domains.proto\x12\x13innkeeper.domain.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a$innkeeper/domain/v1/registrars.proto\x1a\"innkeeper/options/v1/options.proto\x1a\x1einnkeeper/sales/v1/money.proto\x1a!innkeeper/sales/v1/products.proto\"\xce\x01\n" +
 	"\n" +
 	"DomainMove\x124\n" +
 	"\x05needs\x18\x01 \x01(\x0e2\x1e.innkeeper.domain.v1.MoveNeedsR\x05needs\x12\x10\n" +
@@ -1230,7 +1737,39 @@ const file_innkeeper_domain_v1_domains_proto_rawDesc = "" +
 	"\x19SaveDomainRenewalResponse\"/\n" +
 	"\x17GiveUpSoldDomainRequest\x12\x14\n" +
 	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\fR\x02id\"\x1a\n" +
-	"\x18GiveUpSoldDomainResponse*\xe2\x01\n" +
+	"\x18GiveUpSoldDomainResponse\"\xdd\x02\n" +
+	"\fUnsoldDomain\x12!\n" +
+	"\fregistrar_id\x18\x01 \x01(\tR\vregistrarId\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12@\n" +
+	"\tregistrar\x18\x03 \x01(\x0e2\".innkeeper.domain.v1.RegistrarKindR\tregistrar\x12\x14\n" +
+	"\x05trial\x18\x04 \x01(\bR\x05trial\x123\n" +
+	"\aends_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\x06endsAt\x12\x10\n" +
+	"\x03own\x18\x06 \x01(\bR\x03own\x121\n" +
+	"\x06prices\x18\a \x03(\v2\x19.innkeeper.sales.v1.PriceR\x06prices\x12\x1f\n" +
+	"\vcustomer_id\x18\b \x01(\tR\n" +
+	"customerId\x12#\n" +
+	"\rcustomer_name\x18\t \x01(\tR\fcustomerName\"\x1a\n" +
+	"\x18ListUnsoldDomainsRequest\"\x91\x01\n" +
+	"\x19ListUnsoldDomainsResponse\x12;\n" +
+	"\adomains\x18\x01 \x03(\v2!.innkeeper.domain.v1.UnsoldDomainR\adomains\x127\n" +
+	"\tlooked_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\blookedAt\"\x1d\n" +
+	"\x1bLookForUnsoldDomainsRequest\"\x1e\n" +
+	"\x1cLookForUnsoldDomainsResponse\"h\n" +
+	"\x17SaveUnsoldDomainRequest\x12'\n" +
+	"\fregistrar_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\fR\vregistrarId\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12\x10\n" +
+	"\x03own\x18\x03 \x01(\bR\x03own\"\x1a\n" +
+	"\x18SaveUnsoldDomainResponse\"\xe5\x01\n" +
+	"\x17GiveUnsoldDomainRequest\x12'\n" +
+	"\fregistrar_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\fR\vregistrarId\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12%\n" +
+	"\vcustomer_id\x18\x03 \x01(\tB\x04\x98\xf4\x18\rR\n" +
+	"customerId\x12\x1f\n" +
+	"\bprice_id\x18\x04 \x01(\tB\x04\x98\xf4\x18\fR\apriceId\x121\n" +
+	"\x06agreed\x18\x05 \x01(\v2\x19.innkeeper.sales.v1.MoneyR\x06agreed\x12\x12\n" +
+	"\x04tell\x18\x06 \x01(\bR\x04tell\"*\n" +
+	"\x18GiveUnsoldDomainResponse\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id*\xe2\x01\n" +
 	"\x0fSoldDomainState\x12!\n" +
 	"\x1dSOLD_DOMAIN_STATE_UNSPECIFIED\x10\x00\x12\x1d\n" +
 	"\x19SOLD_DOMAIN_STATE_ORDERED\x10\x01\x12\x1b\n" +
@@ -1260,7 +1799,8 @@ const file_innkeeper_domain_v1_domains_proto_rawDesc = "" +
 	"\x16MOVE_NEEDS_UNSPECIFIED\x10\x00\x12\x13\n" +
 	"\x0fMOVE_NEEDS_CODE\x10\x01\x12\x15\n" +
 	"\x11MOVE_NEEDS_UNLOCK\x10\x02\x12\x14\n" +
-	"\x10MOVE_NEEDS_AGAIN\x10\x032\x9c\x06\n" +
+	"\x10MOVE_NEEDS_AGAIN\x10\x032\xbc\n" +
+	"\n" +
 	"\x11SoldDomainService\x12\x7f\n" +
 	"\x0fListSoldDomains\x12+.innkeeper.domain.v1.ListSoldDomainsRequest\x1a,.innkeeper.domain.v1.ListSoldDomainsResponse\"\x11\xd2\xf3\x18\n" +
 	"sales.read\x90\x02\x01\x12~\n" +
@@ -1268,7 +1808,12 @@ const file_innkeeper_domain_v1_domains_proto_rawDesc = "" +
 	"\x0fRenewSoldDomain\x12+.innkeeper.domain.v1.RenewSoldDomainRequest\x1a,.innkeeper.domain.v1.RenewSoldDomainResponse\"\x10\xd2\xf3\x18\fsales.manage\x12{\n" +
 	"\x0eSeenSoldDomain\x12*.innkeeper.domain.v1.SeenSoldDomainRequest\x1a+.innkeeper.domain.v1.SeenSoldDomainResponse\"\x10\xd2\xf3\x18\fsales.manage\x12\x84\x01\n" +
 	"\x11SaveDomainRenewal\x12-.innkeeper.domain.v1.SaveDomainRenewalRequest\x1a..innkeeper.domain.v1.SaveDomainRenewalResponse\"\x10\xd2\xf3\x18\fsales.manage\x12\x81\x01\n" +
-	"\x10GiveUpSoldDomain\x12,.innkeeper.domain.v1.GiveUpSoldDomainRequest\x1a-.innkeeper.domain.v1.GiveUpSoldDomainResponse\"\x10\xd2\xf3\x18\fsales.manageB\xdc\x01\n" +
+	"\x10GiveUpSoldDomain\x12,.innkeeper.domain.v1.GiveUpSoldDomainRequest\x1a-.innkeeper.domain.v1.GiveUpSoldDomainResponse\"\x10\xd2\xf3\x18\fsales.manage\x12\x85\x01\n" +
+	"\x11ListUnsoldDomains\x12-.innkeeper.domain.v1.ListUnsoldDomainsRequest\x1a..innkeeper.domain.v1.ListUnsoldDomainsResponse\"\x11\xd2\xf3\x18\n" +
+	"sales.read\x90\x02\x01\x12\x8d\x01\n" +
+	"\x14LookForUnsoldDomains\x120.innkeeper.domain.v1.LookForUnsoldDomainsRequest\x1a1.innkeeper.domain.v1.LookForUnsoldDomainsResponse\"\x10\xd2\xf3\x18\fsales.manage\x12\x81\x01\n" +
+	"\x10SaveUnsoldDomain\x12,.innkeeper.domain.v1.SaveUnsoldDomainRequest\x1a-.innkeeper.domain.v1.SaveUnsoldDomainResponse\"\x10\xd2\xf3\x18\fsales.manage\x12\x81\x01\n" +
+	"\x10GiveUnsoldDomain\x12,.innkeeper.domain.v1.GiveUnsoldDomainRequest\x1a-.innkeeper.domain.v1.GiveUnsoldDomainResponse\"\x10\xd2\xf3\x18\fsales.manageB\xdc\x01\n" +
 	"\x17com.innkeeper.domain.v1B\fDomainsProtoP\x01ZEgithub.com/yacineoualid/innkeeper/gen/go/innkeeper/domain/v1;domainv1\xa2\x02\x03IDX\xaa\x02\x13Innkeeper.Domain.V1\xca\x02\x13Innkeeper\\Domain\\V1\xe2\x02\x1fInnkeeper\\Domain\\V1\\GPBMetadata\xea\x02\x15Innkeeper::Domain::V1b\x06proto3"
 
 var (
@@ -1284,64 +1829,89 @@ func file_innkeeper_domain_v1_domains_proto_rawDescGZIP() []byte {
 }
 
 var file_innkeeper_domain_v1_domains_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
-var file_innkeeper_domain_v1_domains_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
+var file_innkeeper_domain_v1_domains_proto_msgTypes = make([]protoimpl.MessageInfo, 23)
 var file_innkeeper_domain_v1_domains_proto_goTypes = []any{
-	(SoldDomainState)(0),              // 0: innkeeper.domain.v1.SoldDomainState
-	(DomainKey)(0),                    // 1: innkeeper.domain.v1.DomainKey
-	(DomainRenewal)(0),                // 2: innkeeper.domain.v1.DomainRenewal
-	(DomainNotice)(0),                 // 3: innkeeper.domain.v1.DomainNotice
-	(MoveNeeds)(0),                    // 4: innkeeper.domain.v1.MoveNeeds
-	(*DomainMove)(nil),                // 5: innkeeper.domain.v1.DomainMove
-	(*SoldDomain)(nil),                // 6: innkeeper.domain.v1.SoldDomain
-	(*ListSoldDomainsRequest)(nil),    // 7: innkeeper.domain.v1.ListSoldDomainsRequest
-	(*ListSoldDomainsResponse)(nil),   // 8: innkeeper.domain.v1.ListSoldDomainsResponse
-	(*RetrySoldDomainRequest)(nil),    // 9: innkeeper.domain.v1.RetrySoldDomainRequest
-	(*RetrySoldDomainResponse)(nil),   // 10: innkeeper.domain.v1.RetrySoldDomainResponse
-	(*RenewSoldDomainRequest)(nil),    // 11: innkeeper.domain.v1.RenewSoldDomainRequest
-	(*RenewSoldDomainResponse)(nil),   // 12: innkeeper.domain.v1.RenewSoldDomainResponse
-	(*SeenSoldDomainRequest)(nil),     // 13: innkeeper.domain.v1.SeenSoldDomainRequest
-	(*SeenSoldDomainResponse)(nil),    // 14: innkeeper.domain.v1.SeenSoldDomainResponse
-	(*SaveDomainRenewalRequest)(nil),  // 15: innkeeper.domain.v1.SaveDomainRenewalRequest
-	(*SaveDomainRenewalResponse)(nil), // 16: innkeeper.domain.v1.SaveDomainRenewalResponse
-	(*GiveUpSoldDomainRequest)(nil),   // 17: innkeeper.domain.v1.GiveUpSoldDomainRequest
-	(*GiveUpSoldDomainResponse)(nil),  // 18: innkeeper.domain.v1.GiveUpSoldDomainResponse
-	(*timestamppb.Timestamp)(nil),     // 19: google.protobuf.Timestamp
-	(RegistrarKind)(0),                // 20: innkeeper.domain.v1.RegistrarKind
+	(SoldDomainState)(0),                 // 0: innkeeper.domain.v1.SoldDomainState
+	(DomainKey)(0),                       // 1: innkeeper.domain.v1.DomainKey
+	(DomainRenewal)(0),                   // 2: innkeeper.domain.v1.DomainRenewal
+	(DomainNotice)(0),                    // 3: innkeeper.domain.v1.DomainNotice
+	(MoveNeeds)(0),                       // 4: innkeeper.domain.v1.MoveNeeds
+	(*DomainMove)(nil),                   // 5: innkeeper.domain.v1.DomainMove
+	(*SoldDomain)(nil),                   // 6: innkeeper.domain.v1.SoldDomain
+	(*ListSoldDomainsRequest)(nil),       // 7: innkeeper.domain.v1.ListSoldDomainsRequest
+	(*ListSoldDomainsResponse)(nil),      // 8: innkeeper.domain.v1.ListSoldDomainsResponse
+	(*RetrySoldDomainRequest)(nil),       // 9: innkeeper.domain.v1.RetrySoldDomainRequest
+	(*RetrySoldDomainResponse)(nil),      // 10: innkeeper.domain.v1.RetrySoldDomainResponse
+	(*RenewSoldDomainRequest)(nil),       // 11: innkeeper.domain.v1.RenewSoldDomainRequest
+	(*RenewSoldDomainResponse)(nil),      // 12: innkeeper.domain.v1.RenewSoldDomainResponse
+	(*SeenSoldDomainRequest)(nil),        // 13: innkeeper.domain.v1.SeenSoldDomainRequest
+	(*SeenSoldDomainResponse)(nil),       // 14: innkeeper.domain.v1.SeenSoldDomainResponse
+	(*SaveDomainRenewalRequest)(nil),     // 15: innkeeper.domain.v1.SaveDomainRenewalRequest
+	(*SaveDomainRenewalResponse)(nil),    // 16: innkeeper.domain.v1.SaveDomainRenewalResponse
+	(*GiveUpSoldDomainRequest)(nil),      // 17: innkeeper.domain.v1.GiveUpSoldDomainRequest
+	(*GiveUpSoldDomainResponse)(nil),     // 18: innkeeper.domain.v1.GiveUpSoldDomainResponse
+	(*UnsoldDomain)(nil),                 // 19: innkeeper.domain.v1.UnsoldDomain
+	(*ListUnsoldDomainsRequest)(nil),     // 20: innkeeper.domain.v1.ListUnsoldDomainsRequest
+	(*ListUnsoldDomainsResponse)(nil),    // 21: innkeeper.domain.v1.ListUnsoldDomainsResponse
+	(*LookForUnsoldDomainsRequest)(nil),  // 22: innkeeper.domain.v1.LookForUnsoldDomainsRequest
+	(*LookForUnsoldDomainsResponse)(nil), // 23: innkeeper.domain.v1.LookForUnsoldDomainsResponse
+	(*SaveUnsoldDomainRequest)(nil),      // 24: innkeeper.domain.v1.SaveUnsoldDomainRequest
+	(*SaveUnsoldDomainResponse)(nil),     // 25: innkeeper.domain.v1.SaveUnsoldDomainResponse
+	(*GiveUnsoldDomainRequest)(nil),      // 26: innkeeper.domain.v1.GiveUnsoldDomainRequest
+	(*GiveUnsoldDomainResponse)(nil),     // 27: innkeeper.domain.v1.GiveUnsoldDomainResponse
+	(*timestamppb.Timestamp)(nil),        // 28: google.protobuf.Timestamp
+	(RegistrarKind)(0),                   // 29: innkeeper.domain.v1.RegistrarKind
+	(*v1.Price)(nil),                     // 30: innkeeper.sales.v1.Price
+	(*v1.Money)(nil),                     // 31: innkeeper.sales.v1.Money
 }
 var file_innkeeper_domain_v1_domains_proto_depIdxs = []int32{
 	4,  // 0: innkeeper.domain.v1.DomainMove.needs:type_name -> innkeeper.domain.v1.MoveNeeds
-	19, // 1: innkeeper.domain.v1.DomainMove.until:type_name -> google.protobuf.Timestamp
+	28, // 1: innkeeper.domain.v1.DomainMove.until:type_name -> google.protobuf.Timestamp
 	0,  // 2: innkeeper.domain.v1.SoldDomain.state:type_name -> innkeeper.domain.v1.SoldDomainState
-	20, // 3: innkeeper.domain.v1.SoldDomain.registrar:type_name -> innkeeper.domain.v1.RegistrarKind
-	19, // 4: innkeeper.domain.v1.SoldDomain.ordered_at:type_name -> google.protobuf.Timestamp
-	19, // 5: innkeeper.domain.v1.SoldDomain.registered_at:type_name -> google.protobuf.Timestamp
-	19, // 6: innkeeper.domain.v1.SoldDomain.ends_at:type_name -> google.protobuf.Timestamp
+	29, // 3: innkeeper.domain.v1.SoldDomain.registrar:type_name -> innkeeper.domain.v1.RegistrarKind
+	28, // 4: innkeeper.domain.v1.SoldDomain.ordered_at:type_name -> google.protobuf.Timestamp
+	28, // 5: innkeeper.domain.v1.SoldDomain.registered_at:type_name -> google.protobuf.Timestamp
+	28, // 6: innkeeper.domain.v1.SoldDomain.ends_at:type_name -> google.protobuf.Timestamp
 	1,  // 7: innkeeper.domain.v1.SoldDomain.key:type_name -> innkeeper.domain.v1.DomainKey
-	19, // 8: innkeeper.domain.v1.SoldDomain.proof_by:type_name -> google.protobuf.Timestamp
+	28, // 8: innkeeper.domain.v1.SoldDomain.proof_by:type_name -> google.protobuf.Timestamp
 	2,  // 9: innkeeper.domain.v1.SoldDomain.renewal:type_name -> innkeeper.domain.v1.DomainRenewal
 	3,  // 10: innkeeper.domain.v1.SoldDomain.notice:type_name -> innkeeper.domain.v1.DomainNotice
-	19, // 11: innkeeper.domain.v1.SoldDomain.back_early_until:type_name -> google.protobuf.Timestamp
-	19, // 12: innkeeper.domain.v1.SoldDomain.back_until:type_name -> google.protobuf.Timestamp
-	19, // 13: innkeeper.domain.v1.SoldDomain.goes_back_at:type_name -> google.protobuf.Timestamp
+	28, // 11: innkeeper.domain.v1.SoldDomain.back_early_until:type_name -> google.protobuf.Timestamp
+	28, // 12: innkeeper.domain.v1.SoldDomain.back_until:type_name -> google.protobuf.Timestamp
+	28, // 13: innkeeper.domain.v1.SoldDomain.goes_back_at:type_name -> google.protobuf.Timestamp
 	5,  // 14: innkeeper.domain.v1.SoldDomain.move:type_name -> innkeeper.domain.v1.DomainMove
 	6,  // 15: innkeeper.domain.v1.ListSoldDomainsResponse.domains:type_name -> innkeeper.domain.v1.SoldDomain
-	7,  // 16: innkeeper.domain.v1.SoldDomainService.ListSoldDomains:input_type -> innkeeper.domain.v1.ListSoldDomainsRequest
-	9,  // 17: innkeeper.domain.v1.SoldDomainService.RetrySoldDomain:input_type -> innkeeper.domain.v1.RetrySoldDomainRequest
-	11, // 18: innkeeper.domain.v1.SoldDomainService.RenewSoldDomain:input_type -> innkeeper.domain.v1.RenewSoldDomainRequest
-	13, // 19: innkeeper.domain.v1.SoldDomainService.SeenSoldDomain:input_type -> innkeeper.domain.v1.SeenSoldDomainRequest
-	15, // 20: innkeeper.domain.v1.SoldDomainService.SaveDomainRenewal:input_type -> innkeeper.domain.v1.SaveDomainRenewalRequest
-	17, // 21: innkeeper.domain.v1.SoldDomainService.GiveUpSoldDomain:input_type -> innkeeper.domain.v1.GiveUpSoldDomainRequest
-	8,  // 22: innkeeper.domain.v1.SoldDomainService.ListSoldDomains:output_type -> innkeeper.domain.v1.ListSoldDomainsResponse
-	10, // 23: innkeeper.domain.v1.SoldDomainService.RetrySoldDomain:output_type -> innkeeper.domain.v1.RetrySoldDomainResponse
-	12, // 24: innkeeper.domain.v1.SoldDomainService.RenewSoldDomain:output_type -> innkeeper.domain.v1.RenewSoldDomainResponse
-	14, // 25: innkeeper.domain.v1.SoldDomainService.SeenSoldDomain:output_type -> innkeeper.domain.v1.SeenSoldDomainResponse
-	16, // 26: innkeeper.domain.v1.SoldDomainService.SaveDomainRenewal:output_type -> innkeeper.domain.v1.SaveDomainRenewalResponse
-	18, // 27: innkeeper.domain.v1.SoldDomainService.GiveUpSoldDomain:output_type -> innkeeper.domain.v1.GiveUpSoldDomainResponse
-	22, // [22:28] is the sub-list for method output_type
-	16, // [16:22] is the sub-list for method input_type
-	16, // [16:16] is the sub-list for extension type_name
-	16, // [16:16] is the sub-list for extension extendee
-	0,  // [0:16] is the sub-list for field type_name
+	29, // 16: innkeeper.domain.v1.UnsoldDomain.registrar:type_name -> innkeeper.domain.v1.RegistrarKind
+	28, // 17: innkeeper.domain.v1.UnsoldDomain.ends_at:type_name -> google.protobuf.Timestamp
+	30, // 18: innkeeper.domain.v1.UnsoldDomain.prices:type_name -> innkeeper.sales.v1.Price
+	19, // 19: innkeeper.domain.v1.ListUnsoldDomainsResponse.domains:type_name -> innkeeper.domain.v1.UnsoldDomain
+	28, // 20: innkeeper.domain.v1.ListUnsoldDomainsResponse.looked_at:type_name -> google.protobuf.Timestamp
+	31, // 21: innkeeper.domain.v1.GiveUnsoldDomainRequest.agreed:type_name -> innkeeper.sales.v1.Money
+	7,  // 22: innkeeper.domain.v1.SoldDomainService.ListSoldDomains:input_type -> innkeeper.domain.v1.ListSoldDomainsRequest
+	9,  // 23: innkeeper.domain.v1.SoldDomainService.RetrySoldDomain:input_type -> innkeeper.domain.v1.RetrySoldDomainRequest
+	11, // 24: innkeeper.domain.v1.SoldDomainService.RenewSoldDomain:input_type -> innkeeper.domain.v1.RenewSoldDomainRequest
+	13, // 25: innkeeper.domain.v1.SoldDomainService.SeenSoldDomain:input_type -> innkeeper.domain.v1.SeenSoldDomainRequest
+	15, // 26: innkeeper.domain.v1.SoldDomainService.SaveDomainRenewal:input_type -> innkeeper.domain.v1.SaveDomainRenewalRequest
+	17, // 27: innkeeper.domain.v1.SoldDomainService.GiveUpSoldDomain:input_type -> innkeeper.domain.v1.GiveUpSoldDomainRequest
+	20, // 28: innkeeper.domain.v1.SoldDomainService.ListUnsoldDomains:input_type -> innkeeper.domain.v1.ListUnsoldDomainsRequest
+	22, // 29: innkeeper.domain.v1.SoldDomainService.LookForUnsoldDomains:input_type -> innkeeper.domain.v1.LookForUnsoldDomainsRequest
+	24, // 30: innkeeper.domain.v1.SoldDomainService.SaveUnsoldDomain:input_type -> innkeeper.domain.v1.SaveUnsoldDomainRequest
+	26, // 31: innkeeper.domain.v1.SoldDomainService.GiveUnsoldDomain:input_type -> innkeeper.domain.v1.GiveUnsoldDomainRequest
+	8,  // 32: innkeeper.domain.v1.SoldDomainService.ListSoldDomains:output_type -> innkeeper.domain.v1.ListSoldDomainsResponse
+	10, // 33: innkeeper.domain.v1.SoldDomainService.RetrySoldDomain:output_type -> innkeeper.domain.v1.RetrySoldDomainResponse
+	12, // 34: innkeeper.domain.v1.SoldDomainService.RenewSoldDomain:output_type -> innkeeper.domain.v1.RenewSoldDomainResponse
+	14, // 35: innkeeper.domain.v1.SoldDomainService.SeenSoldDomain:output_type -> innkeeper.domain.v1.SeenSoldDomainResponse
+	16, // 36: innkeeper.domain.v1.SoldDomainService.SaveDomainRenewal:output_type -> innkeeper.domain.v1.SaveDomainRenewalResponse
+	18, // 37: innkeeper.domain.v1.SoldDomainService.GiveUpSoldDomain:output_type -> innkeeper.domain.v1.GiveUpSoldDomainResponse
+	21, // 38: innkeeper.domain.v1.SoldDomainService.ListUnsoldDomains:output_type -> innkeeper.domain.v1.ListUnsoldDomainsResponse
+	23, // 39: innkeeper.domain.v1.SoldDomainService.LookForUnsoldDomains:output_type -> innkeeper.domain.v1.LookForUnsoldDomainsResponse
+	25, // 40: innkeeper.domain.v1.SoldDomainService.SaveUnsoldDomain:output_type -> innkeeper.domain.v1.SaveUnsoldDomainResponse
+	27, // 41: innkeeper.domain.v1.SoldDomainService.GiveUnsoldDomain:output_type -> innkeeper.domain.v1.GiveUnsoldDomainResponse
+	32, // [32:42] is the sub-list for method output_type
+	22, // [22:32] is the sub-list for method input_type
+	22, // [22:22] is the sub-list for extension type_name
+	22, // [22:22] is the sub-list for extension extendee
+	0,  // [0:22] is the sub-list for field type_name
 }
 
 func init() { file_innkeeper_domain_v1_domains_proto_init() }
@@ -1356,7 +1926,7 @@ func file_innkeeper_domain_v1_domains_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_innkeeper_domain_v1_domains_proto_rawDesc), len(file_innkeeper_domain_v1_domains_proto_rawDesc)),
 			NumEnums:      5,
-			NumMessages:   14,
+			NumMessages:   23,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

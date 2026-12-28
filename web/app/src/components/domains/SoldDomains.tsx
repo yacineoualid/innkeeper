@@ -70,7 +70,10 @@ export function SoldDomains({ canManage }: { canManage: boolean }) {
     </ul>
   );
   return (
-    <Card title="Domains of your customers" description="Those that were ordered here.">
+    <Card
+      title="Domains of your customers"
+      description="Those that they ordered here, or that you gave to them."
+    >
       <div className="flex flex-col gap-6 text-sm">
         {data.domains.length > 10 && (
           <Field

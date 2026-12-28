@@ -21,6 +21,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/registrar/openprovider/openprovidertest"
 	"github.com/yacineoualid/innkeeper/internal/registrar/opensrs/opensrstest"
 	"github.com/yacineoualid/innkeeper/internal/registrar/registrartest"
+	"github.com/yacineoualid/innkeeper/internal/sales"
 	"github.com/yacineoualid/innkeeper/internal/secrets"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
@@ -98,6 +99,7 @@ func newHarness(t *testing.T) *harness {
 			return true, nil
 		},
 		LanguageOf: func(context.Context, *db.Queries, uuid.UUID) (string, error) { return "en", nil },
+		StartGiven: sales.New(h.st, sales.Config{Now: func() time.Time { return h.now }}, slog.New(slog.DiscardHandler)).StartGiven,
 	}, slog.New(slog.NewTextHandler(&h.logged, nil)))
 	h.exec(`UPDATE installation SET profile = 'commercial_shared', setup_finished_at = now()`)
 	h.exec(`INSERT INTO sellers (legal_name, trade_name, address_lines, city, country, email, currency, created_at, updated_at) VALUES ('Ada Hosting GmbH', 'Ada Hosting', '{x}', 'Berlin', 'DE', 'hello@ada.example', 'EUR', now(), now())`)

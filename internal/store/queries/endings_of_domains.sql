@@ -9,6 +9,9 @@ FROM domain_endings e JOIN products p ON p.id = e.product_id JOIN registrars r O
 WHERE @id::uuid = '00000000-0000-0000-0000-000000000000' OR e.product_id = @id
 ORDER BY e.place, e.name;
 
+-- name: ProductOfEnding :one
+SELECT product_id FROM domain_endings WHERE name = @name;
+
 -- name: LockDomainEnding :one
 SELECT sqlc.embed(e), sqlc.embed(p) FROM domain_endings e JOIN products p ON p.id = e.product_id WHERE e.product_id = @id FOR UPDATE;
 

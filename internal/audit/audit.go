@@ -165,8 +165,10 @@ const (
 	ActionDomainWentBack = "domain.went_back"
 	ActionDomainNotTaken = "domain.not_taken_back"
 	// One that moves here waits for its owners, goes on, or stays where it is (then it is lost).
-	ActionDomainMoveStopped     = "domain.move_stopped"
-	ActionDomainMoveAgain       = "domain.move_again"
+	ActionDomainMoveStopped = "domain.move_stopped"
+	ActionDomainMoveAgain   = "domain.move_again"
+	// One that was in the host's account already.
+	ActionDomainGiven           = "domain.given"
 	ActionDomainRenewals        = "domain.renewals_changed"
 	ActionDomainSeen            = "domain.notice_seen"
 	ActionGatewayKeyReplaced    = "billing.gateway_key_replaced"

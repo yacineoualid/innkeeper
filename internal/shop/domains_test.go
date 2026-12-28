@@ -53,6 +53,8 @@ func (n *noServer) MayRegister(context.Context, uuid.UUID, uuid.UUID, uuid.UUID,
 	return nil
 }
 
+func (*noServer) MayHave(context.Context, *db.Queries, uuid.UUID, string) error { return nil }
+
 func (n *noServer) MayBring(ctx context.Context, customer, project, site uuid.UUID, name string) error {
 	return n.MayRegister(ctx, customer, project, site, name)
 }
@@ -119,7 +121,7 @@ func withDomains(h *openShop) (*registrartest.World, *noServer) {
 	h.ok("make a keyring", err)
 	host := &noServer{}
 	d := domains.New(h.st, domains.Config{
-		Keyring: keyring, OpenproviderURL: service.URL, PublicURL: "https://panel.example.com", InCurrency: h.billing.InCurrency, Hosting: host, TakeBack: h.billing.TakeBack, SendBack: h.billing.SendUnmade, EndContract: h.billing.EndDomain,
+		Keyring: keyring, OpenproviderURL: service.URL, PublicURL: "https://panel.example.com", InCurrency: h.billing.InCurrency, Hosting: host, TakeBack: h.billing.TakeBack, SendBack: h.billing.SendUnmade, EndContract: h.billing.EndDomain, StartGiven: h.sales.StartGiven,
 		ToCustomer: h.billing.ToCustomer, LanguageOf: h.billing.LanguageOf, Now: func() time.Time { return h.now },
 	}, slog.New(slog.DiscardHandler))
 	h.s.cfg.Domains = d
