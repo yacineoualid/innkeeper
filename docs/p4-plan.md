@@ -51,11 +51,13 @@ Sizes as before: **S** is about one pull request, **M** two or three, **L** four
 
 ### 1. What is in real archives (M)
 
+The design is [ADR-0059](adr/0059-what-is-in-real-archives.md). It is two pull requests after the design, and one for each round of reports.
+
 - `ik cpmove form FILE` writes the report of D2: names of files and fields, how many, which kinds of hashes. A host can read all of it before they send it. The tests try to find a name, an address or a password in it.
 - **The same for a WHMCS database**: which tables and fields, how many rows, which kinds of values. It is needed only in slice 12, but so each host is asked once, and early.
 - Split archives are joined. The other forms of compression are looked at again.
 - What the reports show is mended in the [reader](admin/cpanel-archives.md), and [ADR-0018](adr/0018-cpanel-account-archives.md) can be accepted.
-- **A cPanel that we made up**, for all later checks: it answers as the [documentation of its interface](https://api.docs.cpanel.net/) says, and gives archives in the forms that the reports show.
+- **Archives that we make up**, in the forms that the reports show, for all later checks. A made-up WHM, which answers as the [documentation of its interface](https://api.docs.cpanel.net/) says, comes with slice 5.
 
 ### 2. An account becomes a project (L)
 

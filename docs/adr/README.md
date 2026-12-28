@@ -62,6 +62,7 @@ Each significant technical choice is recorded here as a short ADR, so the reason
 | [0056](0056-ai-for-the-support.md) | AI for the support | Proposed (accepted with its merge) |
 | [0057](0057-for-other-programs.md) | For other programs | Proposed (accepted with its merge) |
 | [0058](0058-the-numbers-the-exit-check-of-p3-and-v0.3.md) | The numbers, the exit check of P3, and v0.3 | Proposed (accepted with its merge) |
+| [0059](0059-what-is-in-real-archives.md) | What is in real archives: reports of the form, without names | Proposed |
 
 ## Process
 
