@@ -58,6 +58,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/leaving"
 	"github.com/yacineoualid/innkeeper/internal/logging"
 	"github.com/yacineoualid/innkeeper/internal/monitor"
+	"github.com/yacineoualid/innkeeper/internal/moves"
 	"github.com/yacineoualid/innkeeper/internal/nodes"
 	"github.com/yacineoualid/innkeeper/internal/notices"
 	"github.com/yacineoualid/innkeeper/internal/pay"
@@ -462,6 +463,7 @@ type services struct {
 	nodes    *nodes.Service
 	hosting  *hosting.Service
 	backups  *backups.Service
+	moves    *moves.Service
 	setup    *setup.Service
 	monitor  *monitor.Service
 
@@ -482,6 +484,7 @@ func (s *services) register(server *connect.Server, st *store.Store, log *slog.L
 	s.nodes.RegisterConsole(server)
 	s.hosting.Register(server)
 	s.backups.Register(server)
+	s.moves.Register(server)
 	s.monitor.Register(server)
 	s.firewall.Register(server)
 	s.quota.Register(server)
@@ -556,6 +559,7 @@ func newServices(ctx context.Context, o options, st *store.Store, keyring *secre
 			return t, resp, err
 		},
 	}, log)
+	moveSvc := moves.New(st, moves.Config{Keyring: keyring, Ask: nodeSvc.Ask, Projects: hostingSvc, Filled: backupSvc.Wake}, log)
 	backInSvc := identity.NewBackIn(st, o.publicURL, identity.Mail{Events: runner, Emails: noticeSvc.Emails, Send: noticeSvc.SendTo}, nil, log)
 	customerSvc := customers.New(st, customers.Config{
 		Events: runner, Access: accessSvc, InvitationURL: identity.InvitationURL(o.publicURL),
@@ -709,7 +713,7 @@ func newServices(ctx context.Context, o options, st *store.Store, keyring *secre
 		advice: adviceSvc, sales: salesSvc, billing: billingSvc, reports: reportSvc, support: supportSvc, answers: answerSvc, domains: domainSvc, leaving: leavingSvc,
 		shop: shopSvc, programs: programs.New(st, programs.Config{PublicURL: o.publicURL, Keyring: keyring, Tell: noticeSvc.TellOwners}, log),
 		hooks: hooks.New(st, hooks.Config{PublicURL: o.publicURL, Keyring: keyring, Tell: noticeSvc.TellOwners}, log),
-		jobs:  runner, nodes: nodeSvc, hosting: hostingSvc, backups: backupSvc, setup: setupSvc, monitor: monitorSvc, firewall: firewallSvc, guard: guardSvc, quota: quotaSvc, updates: updateSvc,
+		jobs:  runner, nodes: nodeSvc, hosting: hostingSvc, backups: backupSvc, moves: moveSvc, setup: setupSvc, monitor: monitorSvc, firewall: firewallSvc, guard: guardSvc, quota: quotaSvc, updates: updateSvc,
 		access: accessSvc, customers: customerSvc, backIn: backInSvc, notices: noticeSvc,
 	}, nil
 }
@@ -830,6 +834,7 @@ func serve(ctx context.Context, o options, log *slog.Logger) int {
 	defer stopServing()
 	var background sync.WaitGroup
 	background.Go(func() { backupSvc.Run(serveCtx) })
+	background.Go(func() { all.moves.Run(serveCtx) })
 	background.Go(func() { all.customers.Run(serveCtx) })
 	background.Go(func() { all.billing.Run(serveCtx) })
 	background.Go(func() { all.billing.RunCancellations(serveCtx) })

@@ -42,12 +42,20 @@ func TestCheckFullName(t *testing.T) {
 		{"alice", "bob_shop", false},
 		{"alice", "alice_", false},
 		{"alice", "alice", false},
-		{"alice", "alice_Shop", false},
+		// As cPanel has them.
+		{"alice", "alice_Shop", true},
+		{"alice", "alice_123-old", true},
+		{"alice", "alice_-old", false},
+		{"alice", "alice_a b", false},
+		{"alice", "alice_a`b", false},
+		{"alice", "alice_a.b", false},
 		{"al", "al_shop", false}, // not an account name
-		{"alice", "alice_" + strings.Repeat("a", 33), false},
+		{"alice", "alice_" + strings.Repeat("a", 46), true},
+		{"alice", "alice_" + strings.Repeat("a", 47), false},
 		// The engines' own databases.
 		{"performance", "performance_schema", false},
 		{"information", "information_schema", false},
+		{"information", "information_Schema", false}, // MariaDB takes it for its own
 		{"performance", "performance_schemas", true},
 	} {
 		if err := CheckFullName(tc.account, tc.name); (err == nil) != tc.ok {
@@ -55,7 +63,7 @@ func TestCheckFullName(t *testing.T) {
 		}
 	}
 	// The longest name fits PostgreSQL's 63 bytes.
-	if n := len(FullName(strings.Repeat("a", 16), strings.Repeat("b", 32))); n != 49 {
+	if n := len(FullName(strings.Repeat("a", 16), strings.Repeat("b", MaxPart))); n != maxFull {
 		t.Errorf("longest name: %d characters", n)
 	}
 }

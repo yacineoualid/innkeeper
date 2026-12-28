@@ -48,6 +48,7 @@ describe("consoleNav", () => {
       "Your account",
     ]);
     expect(links(["settings.read"])).toEqual(["Overview", "Your account", "Settings"]);
+    expect(links(["nodes.manage"])).toEqual(["Overview", "Moves", "Your account"]);
   });
 
   it("offers to finish setup to those who can", () => {

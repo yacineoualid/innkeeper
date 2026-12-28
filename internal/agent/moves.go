@@ -401,9 +401,6 @@ func (m *moves) check(q *agentv1.StartMoveRequest) error {
 	if err := cmp.Or(account.CheckName(acct), account.CheckOldHome("", q.GetOldHome())); err != nil {
 		return err
 	}
-	if !heldAccounts(m.restores.objects)[acct] {
-		return errors.New("only a project that is held can be filled")
-	}
 	seen := map[string]bool{}
 	for _, d := range q.GetDatabases() {
 		if err := cmp.Or(database.CheckEngine(d.GetEngine()), database.CheckFullName(acct, d.GetTo())); err != nil {
@@ -425,6 +422,12 @@ func (m *moves) start(q *agentv1.StartMoveRequest) *agentv1.AgentResponse {
 		return refusal(agentv1.AgentError_CODE_NOT_FOUND, err.Error())
 	}
 	acct := q.GetAccount()
+	if !heldAccounts(m.restores.objects)[acct] {
+		if _, known := m.restores.backups.factsOf(acct); !known {
+			return refusal(agentv1.AgentError_CODE_BUSY, "the server does not know the project yet")
+		}
+		return refusal(agentv1.AgentError_CODE_INVALID, "only a project that is held can be filled")
+	}
 	started := &agentv1.AgentResponse{Result: &agentv1.AgentResponse_StartMove{StartMove: &agentv1.StartMoveResponse{}}}
 	if m.restores.puts(acct) {
 		return refusal(agentv1.AgentError_CODE_BUSY, "a backup is being put back into the project")

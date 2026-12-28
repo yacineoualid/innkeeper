@@ -1,0 +1,301 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.moves.v1;
+
+import "google/protobuf/timestamp.proto";
+import "innkeeper/options/v1/options.proto";
+
+// MoveService brings the accounts of other servers here (ADR-0060): their
+// archives lie in a folder of a server. First comes a look, which changes
+// nothing and gives a list of what becomes of each part. Then the account becomes
+// a project that is closed to visitors, and last it goes live. It is for owners
+// and administrators.
+service MoveService {
+  // ListMoves returns the archives in the servers' folders, and all moves.
+  rpc ListMoves(ListMovesRequest) returns (ListMovesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "nodes.manage";
+  }
+  // LookIntoArchive has a server read an archive. A look that nobody went on with
+  // is forgotten for it. It fails with FailedPrecondition if the archive is being
+  // moved.
+  rpc LookIntoArchive(LookIntoArchiveRequest) returns (LookIntoArchiveResponse) {
+    option (innkeeper.options.v1.permission) = "nodes.manage";
+  }
+  // GetMove returns a move with its list. Before the move, the list is made anew
+  // each time, for the choices that are given.
+  rpc GetMove(GetMoveRequest) returns (GetMoveResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "nodes.manage";
+  }
+  // StartMove makes the project and has its server fill it. It fails with
+  // FailedPrecondition if something is still to be decided.
+  rpc StartMove(StartMoveRequest) returns (StartMoveResponse) {
+    option (innkeeper.options.v1.permission) = "nodes.manage";
+  }
+  // TryAgain begins a move that failed anew: the project is emptied, and filled
+  // from the archive.
+  rpc TryAgain(TryAgainRequest) returns (TryAgainResponse) {
+    option (innkeeper.options.v1.permission) = "nodes.manage";
+  }
+  // GiveUp removes the project of a move that failed, or that is not live yet, or
+  // forgets a look. The archive stays.
+  rpc GiveUp(GiveUpRequest) returns (GiveUpResponse) {
+    option (innkeeper.options.v1.permission) = "nodes.manage";
+  }
+  // GoLive opens the sites of a moved project to visitors, and starts its jobs.
+  rpc GoLive(GoLiveRequest) returns (GoLiveResponse) {
+    option (innkeeper.options.v1.permission) = "nodes.manage";
+  }
+  // DeleteArchive deletes an archive from a server's folder. It fails with
+  // FailedPrecondition while it is being moved.
+  rpc DeleteArchive(DeleteArchiveRequest) returns (DeleteArchiveResponse) {
+    option (innkeeper.options.v1.permission) = "nodes.manage";
+  }
+}
+
+message ListMovesRequest {}
+
+message ListMovesResponse {
+  repeated ServerFolder folders = 1;
+  // Without their lists; the latest first.
+  repeated Move moves = 2;
+}
+
+// ServerFolder is where a server has archives.
+message ServerFolder {
+  string node_id = 1;
+  string node_name = 2;
+  // Such as /var/lib/innkeeper-agent/arrivals.
+  string folder = 3;
+  repeated Archive archives = 4;
+  // There are more than are listed.
+  bool more = 5;
+  // Why the server does not say what is there; empty if it does.
+  string problem = 6;
+}
+
+message Archive {
+  string name = 1;
+  // 0 for a folder.
+  uint64 bytes = 2;
+  google.protobuf.Timestamp modified_at = 3;
+  bool folder = 4;
+  // How many files it is split into; 0 if it is not.
+  uint32 parts = 5;
+}
+
+enum MoveState {
+  MOVE_STATE_UNSPECIFIED = 0;
+  // The server reads the archive.
+  MOVE_STATE_LOOKING = 1;
+  // The list is there.
+  MOVE_STATE_LOOKED = 2;
+  // The archive cannot be taken.
+  MOVE_STATE_UNUSABLE = 3;
+  // The server fills the project, which is held.
+  MOVE_STATE_MOVING = 4;
+  // That broke off. The project is still held.
+  MOVE_STATE_FAILED = 5;
+  // All is there. The sites are closed to visitors, and the jobs stopped.
+  MOVE_STATE_MOVED = 6;
+  MOVE_STATE_LIVE = 7;
+  // The project was removed again.
+  MOVE_STATE_GIVEN_UP = 8;
+}
+
+message Move {
+  string id = 1;
+  string node_id = 2;
+  // The archive's name in the server's folder.
+  string archive = 3;
+  MoveState state = 4;
+  // Why it is unusable or failed, as sentences.
+  string problem = 5;
+  // The account's name in the archive, and its main domain.
+  string account_name = 6;
+  string domain = 7;
+  // The project; empty before there is one.
+  string project_id = 8;
+  string project_name = 9;
+  bool project_removed = 10;
+  // How much of the archive the server read, how large it is if that is known,
+  // and what it is at, such as "files" or the name of a database.
+  uint64 bytes_read = 11;
+  uint64 bytes = 12;
+  string at = 13;
+  google.protobuf.Timestamp created_at = 14;
+  google.protobuf.Timestamp started_at = 15;
+  google.protobuf.Timestamp ended_at = 16;
+  google.protobuf.Timestamp live_at = 17;
+}
+
+message LookIntoArchiveRequest {
+  string node_id = 1;
+  string archive = 2;
+}
+
+message LookIntoArchiveResponse {
+  Move move = 1;
+}
+
+// MoveChoices are what somebody decides about an account.
+message MoveChoices {
+  // The project's name; empty for the account's.
+  string project_name = 1;
+  // Its customer; empty for a project of the host's own.
+  string customer_id = 2;
+  // Its plan; empty for the usual limits.
+  string plan_id = 3;
+  // Domains that do not come along.
+  repeated string leave_out = 4;
+  // The time zone of the jobs' times, such as Europe/Paris; empty for UTC.
+  string time_zone = 5;
+}
+
+message GetMoveRequest {
+  string id = 1;
+  // For the list, before the move.
+  MoveChoices choices = 2;
+}
+
+message GetMoveResponse {
+  Move move = 1;
+  // The choices that the list is for.
+  MoveChoices choices = 2;
+  repeated MoveLine lines = 3;
+  // The limits of the project's plan, or something else, leave nothing to begin
+  // with: a line says "decide".
+  bool undecided = 4;
+  // What came of it, once it ended.
+  MoveReport report = 5;
+}
+
+enum MovePart {
+  MOVE_PART_UNSPECIFIED = 0;
+  MOVE_PART_ACCOUNT = 1;
+  MOVE_PART_FILES = 2;
+  MOVE_PART_SITES = 3;
+  MOVE_PART_DATABASES = 4;
+  MOVE_PART_USERS = 5;
+  MOVE_PART_JOBS = 6;
+  MOVE_PART_KEYS = 7;
+  MOVE_PART_CERTIFICATES = 8;
+  MOVE_PART_DNS = 9;
+  MOVE_PART_MAIL = 10;
+  MOVE_PART_FTP = 11;
+  MOVE_PART_OTHER = 12;
+}
+
+enum MoveWord {
+  MOVE_WORD_UNSPECIFIED = 0;
+  MOVE_WORD_COMES = 1;
+  // It comes along changed.
+  MOVE_WORD_CHANGES = 2;
+  // It does not come along.
+  MOVE_WORD_STAYS = 3;
+  // Somebody has to decide what becomes of it.
+  MOVE_WORD_DECIDE = 4;
+}
+
+// MoveLine says what becomes of a part of the account.
+message MoveLine {
+  MovePart part = 1;
+  string name = 2;
+  MoveWord word = 3;
+  // What changes, or why it does not come along and what to do instead.
+  string text = 4;
+}
+
+// MoveReport is what came of a move.
+message MoveReport {
+  uint64 files = 1;
+  uint64 folders = 2;
+  uint64 links = 3;
+  uint64 bytes = 4;
+  // How many .htaccess files have the home's new path now.
+  uint32 rewritten = 5;
+  repeated MoveLeftOut left_out = 6;
+  repeated MoveDatabaseReport databases = 7;
+  // Database users whose password is new, as the old one was not found.
+  repeated MoveUserReport users = 8;
+  // The certificates that did not come along after all.
+  repeated MoveCertificateReport certificates = 9;
+}
+
+message MoveLeftOut {
+  string reason = 1;
+  uint64 count = 2;
+  // The first of them, as paths from the home.
+  repeated string examples = 3;
+}
+
+message MoveDatabaseReport {
+  // "mariadb" or "postgresql".
+  string engine = 1;
+  string name = 2;
+  // Why nothing of it was loaded, or not all.
+  string problem = 3;
+  // How many tables the archive has, if it says so, and how many are here.
+  uint32 expected_tables = 4;
+  uint32 tables = 5;
+  // How many statements failed, and why the first of them did.
+  uint32 failed = 6;
+  repeated string errors = 7;
+  // The end of the dump is missing in the archive.
+  bool cut = 8;
+}
+
+message MoveUserReport {
+  // Its name here.
+  string name = 1;
+  // The password was found in the files, and is the same.
+  bool found = 2;
+  // The files that name it, as paths from the home.
+  repeated string files = 3;
+}
+
+message MoveCertificateReport {
+  string domain = 1;
+  string problem = 2;
+}
+
+message StartMoveRequest {
+  string id = 1;
+  MoveChoices choices = 2;
+}
+
+message StartMoveResponse {
+  Move move = 1;
+}
+
+message TryAgainRequest {
+  string id = 1;
+}
+
+message TryAgainResponse {
+  Move move = 1;
+}
+
+message GiveUpRequest {
+  string id = 1;
+}
+
+message GiveUpResponse {}
+
+message GoLiveRequest {
+  string id = 1;
+}
+
+message GoLiveResponse {
+  Move move = 1;
+}
+
+message DeleteArchiveRequest {
+  string node_id = 1;
+  string archive = 2;
+}
+
+message DeleteArchiveResponse {}

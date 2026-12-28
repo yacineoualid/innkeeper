@@ -314,10 +314,22 @@ func zone(d string) string {
 		d + ".\t14400\tIN\tTXT\t\"some-verification=abc123\"\n"
 }
 
-// Certificate returns a private key and a certificate for the names, signed by
-// itself.
+// Certificate returns a private key, a certificate for the names, and that of
+// the made-up authority that signed it.
 func Certificate(names ...string) string {
 	key, err := ecdsa.GenerateKey(elliptic.P256(), cryptorand.Reader)
+	if err != nil {
+		panic(err)
+	}
+	caKey, err := ecdsa.GenerateKey(elliptic.P256(), cryptorand.Reader)
+	if err != nil {
+		panic(err)
+	}
+	ca := &x509.Certificate{
+		SerialNumber: big.NewInt(2), Subject: pkix.Name{CommonName: "Made-up Authority"}, NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(365 * 24 * time.Hour),
+		KeyUsage: x509.KeyUsageCertSign, BasicConstraintsValid: true, IsCA: true,
+	}
+	caDER, err := x509.CreateCertificate(cryptorand.Reader, ca, ca, &caKey.PublicKey, caKey)
 	if err != nil {
 		panic(err)
 	}
@@ -326,7 +338,7 @@ func Certificate(names ...string) string {
 		NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(80 * 24 * time.Hour),
 		KeyUsage: x509.KeyUsageDigitalSignature, ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}, BasicConstraintsValid: true,
 	}
-	der, err := x509.CreateCertificate(cryptorand.Reader, c, c, &key.PublicKey, key)
+	der, err := x509.CreateCertificate(cryptorand.Reader, c, ca, &key.PublicKey, caKey)
 	if err != nil {
 		panic(err)
 	}
@@ -335,7 +347,7 @@ func Certificate(names ...string) string {
 		panic(err)
 	}
 	return string(pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: pk})) +
-		string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}))
+		string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})) + string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: caDER}))
 }
 
 func (a Account) mail(f map[string]string) {

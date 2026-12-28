@@ -1,0 +1,162 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+import {
+  type GetMoveResponse,
+  type Move,
+  type MoveDatabaseReport,
+  type MoveLine,
+  MovePart,
+  type MoveReport,
+  MoveState,
+  MoveWord,
+} from "@innkeeper/api";
+import type { Tone } from "@innkeeper/ui";
+import { formatBytes } from "./nodes.ts";
+
+const states: Record<MoveState, { label: string; tone: Tone }> = {
+  [MoveState.UNSPECIFIED]: { label: "Unknown", tone: "neutral" },
+  [MoveState.LOOKING]: { label: "Being read", tone: "info" },
+  [MoveState.LOOKED]: { label: "Not begun", tone: "neutral" },
+  [MoveState.UNUSABLE]: { label: "Cannot be taken", tone: "danger" },
+  [MoveState.MOVING]: { label: "Coming here", tone: "info" },
+  [MoveState.FAILED]: { label: "Broke off", tone: "danger" },
+  [MoveState.MOVED]: { label: "Here, not live", tone: "warning" },
+  [MoveState.LIVE]: { label: "Live", tone: "success" },
+  [MoveState.GIVEN_UP]: { label: "Given up", tone: "neutral" },
+};
+
+export const describeMove = (state: MoveState) => states[state] ?? states[MoveState.UNSPECIFIED];
+
+/** Whether the server is at it. */
+export const goesOn = (m: Pick<Move, "state"> | undefined) =>
+  m?.state === MoveState.LOOKING || m?.state === MoveState.MOVING;
+
+const parts: Record<MovePart, string> = {
+  [MovePart.UNSPECIFIED]: "Other",
+  [MovePart.ACCOUNT]: "The account",
+  [MovePart.FILES]: "Files",
+  [MovePart.SITES]: "Sites and domains",
+  [MovePart.DATABASES]: "Databases",
+  [MovePart.USERS]: "Users of databases",
+  [MovePart.JOBS]: "Scheduled jobs",
+  [MovePart.KEYS]: "SSH keys",
+  [MovePart.CERTIFICATES]: "Certificates",
+  [MovePart.DNS]: "DNS",
+  [MovePart.MAIL]: "Mail",
+  [MovePart.FTP]: "FTP",
+  [MovePart.OTHER]: "Other",
+};
+
+const words: Record<MoveWord, { label: string; tone: Tone }> = {
+  [MoveWord.UNSPECIFIED]: { label: "Unknown", tone: "neutral" },
+  [MoveWord.COMES]: { label: "Comes along", tone: "success" },
+  [MoveWord.CHANGES]: { label: "Changes", tone: "info" },
+  [MoveWord.STAYS]: { label: "Stays behind", tone: "warning" },
+  [MoveWord.DECIDE]: { label: "Decide", tone: "danger" },
+};
+
+export const describeWord = (word: MoveWord) => words[word] ?? words[MoveWord.UNSPECIFIED];
+
+/** The lines of a list by what they are about, in the list's own order. */
+export function byPart(lines: readonly MoveLine[]): { part: string; lines: MoveLine[] }[] {
+  const out: { part: string; lines: MoveLine[] }[] = [];
+  for (const line of lines) {
+    const part = parts[line.part] ?? parts[MovePart.OTHER];
+    const last = out.at(-1);
+    if (last?.part === part) last.lines.push(line);
+    else out.push({ part, lines: [line] });
+  }
+  return out;
+}
+
+/** What the server is at, in words. */
+export function atWords(m: Pick<Move, "state" | "at" | "bytesRead" | "bytes">): string {
+  const read =
+    m.bytesRead > 0n
+      ? m.bytes > 0n
+        ? ` ${formatBytes(m.bytesRead)} of ${formatBytes(m.bytes)} of the archive are read.`
+        : ` ${formatBytes(m.bytesRead)} are read.`
+      : "";
+  if (m.state === MoveState.LOOKING) return `The server reads the archive.${read}`;
+  switch (m.at) {
+    case "":
+    case "starting":
+      return "The server begins.";
+    case "waiting":
+      return "It waits for the server, which makes the project first.";
+    case "places":
+      return "The server makes the places for the files.";
+    case "files":
+      return `The server unpacks the files.${read}`;
+    case "certificates":
+      return "The server takes over the certificates.";
+    default:
+      return `The server loads the database ${m.at}.${read}`;
+  }
+}
+
+const count = (n: bigint | number, one: string, many: string) =>
+  `${Number(n).toLocaleString("en-GB")} ${Number(n) === 1 ? one : many}`;
+
+/** What came along, in a sentence. */
+export const cameAlong = (r: MoveReport) =>
+  `${count(r.files, "file", "files")} in ${count(r.folders, "folder", "folders")} came along, ${formatBytes(r.bytes)} in all.`;
+
+/** What somebody should know of a database, or nothing if all of it is here. */
+export function databaseTrouble(d: MoveDatabaseReport): string {
+  return [
+    d.problem,
+    d.cut ? "The end of its dump is missing in the archive." : "",
+    d.expectedTables > d.tables
+      ? `It has ${count(d.tables, "table", "tables")} here, and ${d.expectedTables} in the archive.`
+      : "",
+    d.failed > 0
+      ? `${count(d.failed, "statement", "statements")} failed${d.errors.length > 0 ? `: ${d.errors.join("; ")}` : ""}.`
+      : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
+/** The report as a text to keep, with the list that it came from. */
+export function reportText(r: Pick<GetMoveResponse, "move" | "lines" | "report">): string {
+  const m = r.move;
+  const out = [
+    `The account ${m?.accountName} (${m?.domain}), from ${m?.archive}`,
+    `Project here: ${m?.projectName}. ${describeMove(m?.state ?? MoveState.UNSPECIFIED).label}.`,
+  ];
+  if (m?.problem) out.push(m.problem);
+  if (r.report) {
+    out.push("", "WHAT CAME OF IT", cameAlong(r.report));
+    if (r.report.rewritten > 0) {
+      out.push(
+        `${count(r.report.rewritten, ".htaccess file has", ".htaccess files have")} the home's new path.`,
+      );
+    }
+    for (const d of r.report.databases) {
+      out.push(
+        `Database ${d.name}: ${databaseTrouble(d) || `${count(d.tables, "table", "tables")}, all of it.`}`,
+      );
+    }
+    for (const u of r.report.users) {
+      out.push(
+        u.found
+          ? `Database user ${u.name}: it has its old password.`
+          : `Database user ${u.name}: it has a new password. ${u.files.length > 0 ? `These files name it: ${u.files.join(", ")}` : "No file names it."}`,
+      );
+    }
+    for (const c of r.report.certificates) out.push(`Certificate of ${c.domain}: ${c.problem}`);
+    for (const l of r.report.leftOut) {
+      out.push(
+        `Left out, ${count(l.count, "file", "files")}: ${l.reason} ${l.examples.join(", ")}`,
+      );
+    }
+  }
+  for (const g of byPart(r.lines)) {
+    out.push("", g.part.toUpperCase());
+    for (const l of g.lines) {
+      out.push(`${describeWord(l.word).label}: ${l.name}${l.text ? `. ${l.text}` : ""}`);
+    }
+  }
+  return `${out.join("\n")}\n`;
+}

@@ -776,7 +776,8 @@ func newDomains(name string, addWWW, primary bool) ([]newDomain, error) {
 func (h siteHandler) insertDomains(ctx context.Context, tx pgx.Tx, q *db.Queries, a db.HostingAccount, siteID uuid.UUID, domains []newDomain, besideOthers bool, now time.Time) error {
 	more := 0
 	for _, d := range domains {
-		if d.redirectTo == "" {
+		www := slices.ContainsFunc(domains, func(o newDomain) bool { return site.WWW(o.name) == d.name })
+		if d.redirectTo == "" && !www {
 			more++
 		}
 	}
