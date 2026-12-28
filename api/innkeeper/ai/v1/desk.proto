@@ -4,7 +4,9 @@ syntax = "proto3";
 
 package innkeeper.ai.v1;
 
+import "google/protobuf/timestamp.proto";
 import "innkeeper/ai/v1/ai.proto";
+import "innkeeper/answers/v1/pages.proto";
 import "innkeeper/options/v1/options.proto";
 
 // DeskAiService helps whoever answers tickets (ADR-0056), if somebody turned that on with
@@ -22,6 +24,67 @@ service DeskAiService {
   rpc DraftAnswer(DraftAnswerRequest) returns (stream DraftAnswerResponse) {
     option (innkeeper.options.v1.permission) = "support.answer";
   }
+
+  // ReadTicketSummary returns the last summary of a ticket, if nobody has written since.
+  rpc ReadTicketSummary(ReadTicketSummaryRequest) returns (ReadTicketSummaryResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "support.read";
+  }
+
+  // SumTicketUp has the model sum up what the customer reads of a ticket, too.
+  rpc SumTicketUp(SumTicketUpRequest) returns (SumTicketUpResponse) {
+    option (innkeeper.options.v1.permission) = "support.answer";
+  }
+
+  // DraftHelpPage makes a help page of an answer of the staff's: in general terms, for everybody
+  // with that question. It keeps nothing. The caller has to be somebody who reads tickets, too.
+  rpc DraftHelpPage(DraftHelpPageRequest) returns (DraftHelpPageResponse) {
+    option (innkeeper.options.v1.permission) = "answers.manage";
+  }
+}
+
+message ReadTicketSummaryRequest {
+  string ticket_id = 1;
+}
+
+message ReadTicketSummaryResponse {
+  // Not set if there is none.
+  TicketSummary summary = 1;
+}
+
+message SumTicketUpRequest {
+  string ticket_id = 1;
+}
+
+message SumTicketUpResponse {
+  TicketSummary summary = 1;
+}
+
+// TicketSummary is in English, whatever language the ticket has.
+message TicketSummary {
+  // What the customer wants.
+  string asked = 1;
+  // What was found and tried.
+  repeated string done = 2;
+  // What is open.
+  repeated string open = 3;
+  google.protobuf.Timestamp at = 4;
+}
+
+message DraftHelpPageRequest {
+  string ticket_id = 1;
+  // The answer, which has to be one of the staff's.
+  string message_id = 2;
+  // The language of the page: "en" or "de".
+  string language = 3;
+}
+
+message DraftHelpPageResponse {
+  string title = 1;
+  innkeeper.answers.v1.PageSubject subject = 2;
+  // With a little Markdown. What people are called stays hidden in it, as [person-1]: it does not
+  // belong on a page for everybody.
+  string text = 3;
 }
 
 message ReadDeskAiRequest {}

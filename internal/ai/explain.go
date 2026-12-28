@@ -201,7 +201,6 @@ func adviceText(list []*advicev1.Advice, alerts []*monitorv1.Alert) string {
 // readExplained reads the model's answer. What is not on the list is dropped, and what it
 // forgot comes after, so that nothing is lost and nothing is made up.
 func readExplained(text string, list []*advicev1.Advice) (*explained, error) {
-	i, j := strings.IndexByte(text, '{'), strings.LastIndexByte(text, '}')
 	var in struct {
 		Summary string `json:"summary"`
 		Order   []struct {
@@ -209,8 +208,8 @@ func readExplained(text string, list []*advicev1.Advice) (*explained, error) {
 			Why    string `json:"why"`
 		} `json:"order"`
 	}
-	if i < 0 || j < i || json.Unmarshal([]byte(text[i:j+1]), &in) != nil || len(in.Order) == 0 {
-		return nil, connect.NewError(connect.CodeUnavailable, "the model's answer cannot be used; try again")
+	if !readJSON(text, &in) || len(in.Order) == 0 {
+		return nil, errUnusable
 	}
 	e := &explained{Summary: words(in.Summary, maxSummary)}
 	seen := map[int]bool{}

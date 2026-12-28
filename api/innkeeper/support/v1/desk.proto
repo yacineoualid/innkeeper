@@ -128,6 +128,19 @@ message Ticket {
   bool unsure = 19;
   // For AnswerTogether.
   string last_message_id = 20;
+  FirstLook first_look = 21;
+}
+
+// FirstLook is what a language model says of a new ticket (ADR-0056, decision 13). It decides nothing.
+message FirstLook {
+  // What it is about, in a line.
+  string line = 1;
+  // The language in which it is written, such as "fr".
+  string language = 2;
+  // What it seems to be about.
+  TicketTopic topic = 3;
+  // The words in it that sound urgent, as they stand there. Empty if there are none.
+  string urgent = 4;
 }
 
 message SetTicketCustomerRequest {

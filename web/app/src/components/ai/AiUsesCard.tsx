@@ -3,10 +3,19 @@
 import { createClient } from "@connectrpc/connect";
 import { useQuery, useTransport } from "@connectrpc/connect-query";
 import { type Ai, type AiDraftNumbers, AiProvider, AiService } from "@innkeeper/api";
-import { Button, Card, Checkbox, Notice, PrimaryButton, Switch, TextArea } from "@innkeeper/ui";
+import {
+  Button,
+  Card,
+  Checkbox,
+  Field,
+  Notice,
+  PrimaryButton,
+  Switch,
+  TextArea,
+} from "@innkeeper/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
-import { providerName } from "../../lib/ai.ts";
+import { amountText, dollars, parseAmount, providerName } from "../../lib/ai.ts";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatTime } from "../../lib/format.ts";
 import { StepUpCancelled } from "../../lib/stepup.ts";
@@ -39,22 +48,31 @@ export function AiUsesCard({ canManage }: { canManage: boolean }) {
 
 function Summary({ ai }: { ai: Ai }) {
   const uses = ai.uses;
-  if (!uses?.atDesk)
+  if (!uses?.atDesk && !uses?.firstLook)
     return (
       <p className="text-sm">
-        It is off. A language model can draft answers to tickets, for a person to read and send.
+        It is off. A language model can draft answers to tickets, for a person to read and send, and
+        say in a line what each new ticket is about.
       </p>
     );
+  const own = ai.provider === AiProvider.OPENAI_COMPATIBLE;
   return (
     <div className="flex flex-col gap-2 text-sm">
-      <p>It drafts answers to tickets. A person reads, changes and sends them.</p>
+      {uses.atDesk && <p>It drafts answers to tickets. A person reads, changes and sends them.</p>}
+      {uses.firstLook && (
+        <p>
+          It reads each new ticket, and says in a line what it is about.
+          {!own &&
+            ` What it does by itself has cost ${dollars(ai.spentByItself)} of ${dollars(uses.ownShare)} this month.`}
+        </p>
+      )}
       {uses.allowedBy && uses.allowedAt && (
         <p className="text-fg-muted">
           {uses.allowedBy} confirmed on {formatTime(uses.allowedAt)} that tickets may go to{" "}
           {providerName(ai.provider)}.
         </p>
       )}
-      <p>{numbers(ai.drafts)}</p>
+      {uses.atDesk && <p>{numbers(ai.drafts)}</p>}
     </div>
   );
 }
@@ -73,6 +91,8 @@ function Edit({ ai, done }: { ai: Ai; done: () => void }) {
   const stepUp = useStepUp();
   const uses = ai.uses;
   const [atDesk, setAtDesk] = useState(uses?.atDesk ?? false);
+  const [firstLook, setFirstLook] = useState(uses?.firstLook ?? false);
+  const [share, setShare] = useState(amountText(uses?.ownShare ?? 0n));
   const [writing, setWriting] = useState(uses?.writing ?? "");
   const [contract, setContract] = useState(false);
   const [notice, setNotice] = useState(false);
@@ -80,10 +100,13 @@ function Edit({ ai, done }: { ai: Ai; done: () => void }) {
   const [error, setError] = useState<string>();
   const provider = providerName(ai.provider);
   const own = ai.provider === AiProvider.OPENAI_COMPATIBLE;
-  const asks = atDesk && !uses?.allowedAt;
+  const asks = (atDesk || firstLook) && !uses?.allowedAt;
+  const ownShare = parseAmount(share);
+  const itself = firstLook && !own;
 
   async function save(event: FormEvent) {
     event.preventDefault();
+    if (itself && ownShare === undefined) return setError("Enter an amount in dollars, such as 3.");
     setBusy(true);
     setError(undefined);
     try {
@@ -91,9 +114,9 @@ function Edit({ ai, done }: { ai: Ai; done: () => void }) {
         createClient(AiService, transport).setAiUses({
           uses: {
             atDesk,
-            firstLook: uses?.firstLook ?? false,
+            firstLook,
             shopNames: uses?.shopNames ?? false,
-            ownShare: uses?.ownShare ?? 0n,
+            ownShare: (itself ? ownShare : uses?.ownShare) ?? 0n,
             writing,
           },
           contract,
@@ -116,6 +139,22 @@ function Edit({ ai, done }: { ai: Ai; done: () => void }) {
         checked={atDesk}
         onChange={setAtDesk}
       />
+      <Switch
+        label="Read each new ticket"
+        hint="The list then says in a line what each is about, and in which language. The order of the list stays, and nothing is put aside."
+        checked={firstLook}
+        onChange={setFirstLook}
+      />
+      {itself && (
+        <Field
+          label="What it may spend by itself in a month, in $"
+          hint="It is part of the budget above. So strangers who write many tickets cannot use up what your staff need."
+          inputMode="decimal"
+          className="sm:max-w-60"
+          value={share}
+          onChange={(e) => setShare(e.target.value)}
+        />
+      )}
       {asks && (
         <fieldset className="flex flex-col gap-3 rounded-lg border border-line bg-canvas p-4">
           <legend className="px-1 text-sm font-medium">

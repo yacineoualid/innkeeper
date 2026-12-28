@@ -67,6 +67,13 @@ func (s *Service) SetAiUses(ctx context.Context, req *aiv1.SetAiUsesRequest) (*a
 			AtDesk: uses.GetAtDesk(), FirstLook: uses.GetFirstLook(), ShopNames: uses.GetShopNames(), OwnShare: uses.GetOwnShare(), Writing: writing,
 			AllowedProvider: c.set.AllowedProvider, AllowedBaseUrl: c.set.AllowedBaseUrl, AllowedAt: c.set.AllowedAt, AllowedBy: c.set.AllowedBy,
 		}
+		if p.FirstLook {
+			p.FirstLookSince = c.set.FirstLookSince
+			if !c.set.FirstLook || p.FirstLookSince == nil {
+				now := s.now()
+				p.FirstLookSince = &now
+			}
+		}
 		confirmed := false
 		switch {
 		case !tickets:

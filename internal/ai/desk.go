@@ -59,6 +59,7 @@ type HelpPage struct{ Title, Address, Text string }
 
 var (
 	errNoTicket = connect.NewError(connect.CodeNotFound, "there is no such ticket")
+	errUnusable = connect.NewError(connect.CodeUnavailable, "the model's answer cannot be used; try again")
 	errDeskOff  = connect.NewError(connect.CodeFailedPrecondition, "nobody has turned on AI for the support desk")
 )
 
@@ -226,20 +227,24 @@ func (s *Service) draft(ctx context.Context, req *aiv1.DraftAnswerRequest, send 
 
 // readDraft reads what a model answered.
 func readDraft(text string) (*aiv1.DraftedAnswer, error) {
-	unusable := connect.NewError(connect.CodeUnavailable, "the model's answer cannot be used; try again")
-	i, j := strings.IndexByte(text, '{'), strings.LastIndexByte(text, '}')
 	var in struct {
 		Answer   string `json:"answer"`
 		ForStaff string `json:"for_staff"`
 	}
-	if i < 0 || j < i || json.Unmarshal([]byte(text[i:j+1]), &in) != nil {
-		return nil, unusable
+	if !readJSON(text, &in) {
+		return nil, errUnusable
 	}
 	out := &aiv1.DraftedAnswer{Text: lines(in.Answer, longestDraft), ForStaff: lines(in.ForStaff, longestRemark)}
 	if out.GetText() == "" && out.GetForStaff() == "" {
-		return nil, unusable
+		return nil, errUnusable
 	}
 	return out, nil
+}
+
+// readJSON reads an answer in JSON, whatever stands around it.
+func readJSON(text string, to any) bool {
+	i, j := strings.IndexByte(text, '{'), strings.LastIndexByte(text, '}')
+	return i >= 0 && j > i && json.Unmarshal([]byte(text[i:j+1]), to) == nil
 }
 
 // lines makes a text of a model one of at most so many characters, with its lines.

@@ -30,6 +30,14 @@ const (
 	DeskAiServiceReadDeskAiProcedure = "/innkeeper.ai.v1.DeskAiService/ReadDeskAi"
 	// DeskAiServiceDraftAnswerProcedure is the procedure name of the DeskAiService's DraftAnswer RPC.
 	DeskAiServiceDraftAnswerProcedure = "/innkeeper.ai.v1.DeskAiService/DraftAnswer"
+	// DeskAiServiceReadTicketSummaryProcedure is the procedure name of the DeskAiService's
+	// ReadTicketSummary RPC.
+	DeskAiServiceReadTicketSummaryProcedure = "/innkeeper.ai.v1.DeskAiService/ReadTicketSummary"
+	// DeskAiServiceSumTicketUpProcedure is the procedure name of the DeskAiService's SumTicketUp RPC.
+	DeskAiServiceSumTicketUpProcedure = "/innkeeper.ai.v1.DeskAiService/SumTicketUp"
+	// DeskAiServiceDraftHelpPageProcedure is the procedure name of the DeskAiService's DraftHelpPage
+	// RPC.
+	DeskAiServiceDraftHelpPageProcedure = "/innkeeper.ai.v1.DeskAiService/DraftHelpPage"
 )
 
 var (
@@ -48,6 +56,28 @@ var (
 			Procedure:  DeskAiServiceDraftAnswerProcedure,
 		}
 	})
+	deskAiServiceReadTicketSummarySpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType:       connect.StreamTypeUnary,
+			Schema:           v1.File_innkeeper_ai_v1_desk_proto.Services().ByName("DeskAiService").Methods().ByName("ReadTicketSummary"),
+			Procedure:        DeskAiServiceReadTicketSummaryProcedure,
+			IdempotencyLevel: connect.IdempotencyNoSideEffects,
+		}
+	})
+	deskAiServiceSumTicketUpSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_ai_v1_desk_proto.Services().ByName("DeskAiService").Methods().ByName("SumTicketUp"),
+			Procedure:  DeskAiServiceSumTicketUpProcedure,
+		}
+	})
+	deskAiServiceDraftHelpPageSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_ai_v1_desk_proto.Services().ByName("DeskAiService").Methods().ByName("DraftHelpPage"),
+			Procedure:  DeskAiServiceDraftHelpPageProcedure,
+		}
+	})
 )
 
 // DeskAiServiceClient is a client for the innkeeper.ai.v1.DeskAiService service.
@@ -57,6 +87,13 @@ type DeskAiServiceClient interface {
 	// DraftAnswer drafts an answer to a ticket. What the model looks at comes first, and the
 	// draft last.
 	DraftAnswer(context.Context, *v1.DraftAnswerRequest) (DeskAiServiceDraftAnswerClientStream, error)
+	// ReadTicketSummary returns the last summary of a ticket, if nobody has written since.
+	ReadTicketSummary(context.Context, *v1.ReadTicketSummaryRequest) (*v1.ReadTicketSummaryResponse, error)
+	// SumTicketUp has the model sum up what the customer reads of a ticket, too.
+	SumTicketUp(context.Context, *v1.SumTicketUpRequest) (*v1.SumTicketUpResponse, error)
+	// DraftHelpPage makes a help page of an answer of the staff's: in general terms, for everybody
+	// with that question. It keeps nothing. The caller has to be somebody who reads tickets, too.
+	DraftHelpPage(context.Context, *v1.DraftHelpPageRequest) (*v1.DraftHelpPageResponse, error)
 }
 
 // NewDeskAiServiceClient constructs a client for the innkeeper.ai.v1.DeskAiService service.
@@ -93,6 +130,13 @@ type DeskAiServiceHandler interface {
 	// DraftAnswer drafts an answer to a ticket. What the model looks at comes first, and the
 	// draft last.
 	DraftAnswer(context.Context, *v1.DraftAnswerRequest, DeskAiServiceDraftAnswerServerStream) error
+	// ReadTicketSummary returns the last summary of a ticket, if nobody has written since.
+	ReadTicketSummary(context.Context, *v1.ReadTicketSummaryRequest) (*v1.ReadTicketSummaryResponse, error)
+	// SumTicketUp has the model sum up what the customer reads of a ticket, too.
+	SumTicketUp(context.Context, *v1.SumTicketUpRequest) (*v1.SumTicketUpResponse, error)
+	// DraftHelpPage makes a help page of an answer of the staff's: in general terms, for everybody
+	// with that question. It keeps nothing. The caller has to be somebody who reads tickets, too.
+	DraftHelpPage(context.Context, *v1.DraftHelpPageRequest) (*v1.DraftHelpPageResponse, error)
 }
 
 // RegisterDeskAiServiceHandler registers svc as the innkeeper.ai.v1.DeskAiService implementation on
@@ -102,6 +146,9 @@ func RegisterDeskAiServiceHandler(server *connect.Server, svc DeskAiServiceHandl
 	server.Register(
 		connect.Method{Spec: deskAiServiceReadDeskAiSpec(), Handler: adapter.readDeskAi},
 		connect.Method{Spec: deskAiServiceDraftAnswerSpec(), Handler: adapter.draftAnswer},
+		connect.Method{Spec: deskAiServiceReadTicketSummarySpec(), Handler: adapter.readTicketSummary},
+		connect.Method{Spec: deskAiServiceSumTicketUpSpec(), Handler: adapter.sumTicketUp},
+		connect.Method{Spec: deskAiServiceDraftHelpPageSpec(), Handler: adapter.draftHelpPage},
 	)
 }
 
@@ -132,6 +179,18 @@ func (UnimplementedDeskAiServiceHandler) DraftAnswer(context.Context, *v1.DraftA
 	return connect.NewError(connect.CodeUnimplemented, "innkeeper.ai.v1.DeskAiService.DraftAnswer is not implemented")
 }
 
+func (UnimplementedDeskAiServiceHandler) ReadTicketSummary(context.Context, *v1.ReadTicketSummaryRequest) (*v1.ReadTicketSummaryResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.ai.v1.DeskAiService.ReadTicketSummary is not implemented")
+}
+
+func (UnimplementedDeskAiServiceHandler) SumTicketUp(context.Context, *v1.SumTicketUpRequest) (*v1.SumTicketUpResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.ai.v1.DeskAiService.SumTicketUp is not implemented")
+}
+
+func (UnimplementedDeskAiServiceHandler) DraftHelpPage(context.Context, *v1.DraftHelpPageRequest) (*v1.DraftHelpPageResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.ai.v1.DeskAiService.DraftHelpPage is not implemented")
+}
+
 type deskAiServiceClient struct {
 	client *connect.Client
 }
@@ -150,6 +209,30 @@ func (c *deskAiServiceClient) DraftAnswer(ctx context.Context, req *v1.DraftAnsw
 		return DeskAiServiceDraftAnswerClientStream{}, err
 	}
 	return DeskAiServiceDraftAnswerClientStream{stream: stream}, nil
+}
+
+func (c *deskAiServiceClient) ReadTicketSummary(ctx context.Context, req *v1.ReadTicketSummaryRequest) (*v1.ReadTicketSummaryResponse, error) {
+	var res v1.ReadTicketSummaryResponse
+	if err := c.client.CallUnary(ctx, deskAiServiceReadTicketSummarySpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *deskAiServiceClient) SumTicketUp(ctx context.Context, req *v1.SumTicketUpRequest) (*v1.SumTicketUpResponse, error) {
+	var res v1.SumTicketUpResponse
+	if err := c.client.CallUnary(ctx, deskAiServiceSumTicketUpSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *deskAiServiceClient) DraftHelpPage(ctx context.Context, req *v1.DraftHelpPageRequest) (*v1.DraftHelpPageResponse, error) {
+	var res v1.DraftHelpPageResponse
+	if err := c.client.CallUnary(ctx, deskAiServiceDraftHelpPageSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
 }
 
 type deskAiServiceHandler struct{ svc DeskAiServiceHandler }
@@ -172,4 +255,40 @@ func (h deskAiServiceHandler) draftAnswer(ctx context.Context, _ connect.Spec, s
 		return err
 	}
 	return h.svc.DraftAnswer(ctx, &req, DeskAiServiceDraftAnswerServerStream{stream: stream})
+}
+
+func (h deskAiServiceHandler) readTicketSummary(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ReadTicketSummaryRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ReadTicketSummary(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h deskAiServiceHandler) sumTicketUp(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SumTicketUpRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SumTicketUp(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h deskAiServiceHandler) draftHelpPage(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.DraftHelpPageRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.DraftHelpPage(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
 }

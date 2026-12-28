@@ -21,6 +21,7 @@ export interface Fresh {
   id?: undefined;
   language: string;
   slug?: string;
+  title?: string;
   subject?: PageSubject;
   customersOnly?: boolean;
   text?: string;
@@ -89,7 +90,7 @@ function Form({
   const client = createClient(HelpEditorService, useTransport());
   const fresh = begun.id === undefined ? begun : undefined;
   const [language, setLanguage] = useState(page?.page?.language ?? fresh?.language ?? "en");
-  const [title, setTitle] = useState(page?.page?.title ?? "");
+  const [title, setTitle] = useState(page?.page?.title ?? fresh?.title ?? "");
   const [subject, setSubject] = useState(page?.page?.subject ?? fresh?.subject ?? Subject.SITES);
   const [customersOnly, setCustomersOnly] = useState(
     page?.page?.customersOnly ?? fresh?.customersOnly ?? false,

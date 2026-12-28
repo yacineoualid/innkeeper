@@ -188,7 +188,7 @@ func (q *Queries) AiTicket(ctx context.Context, id uuid.UUID) (AiTicketRow, erro
 }
 
 const aiTicketMessages = `-- name: AiTicketMessages :many
-SELECT m.kind, m.name, m.body, m.at, m.too_large, m.had_secret, ARRAY(SELECT f.name FROM ticket_files f WHERE f.message_id = m.id ORDER BY f.position)::text[] AS files
+SELECT m.id, m.kind, m.name, m.body, m.at, m.too_large, m.had_secret, ARRAY(SELECT f.name FROM ticket_files f WHERE f.message_id = m.id ORDER BY f.position)::text[] AS files
 FROM ticket_messages m JOIN tickets t ON t.id = m.ticket_id
 WHERE m.ticket_id = $1 AND m.kind <> 'note'
     AND (NOT m.hidden OR t.customer_id IS NULL AND EXISTS (SELECT 1 FROM ticket_writers w WHERE w.ticket_id = t.id AND w.email = lower(m.sender)))
@@ -196,6 +196,7 @@ ORDER BY m.position
 `
 
 type AiTicketMessagesRow struct {
+	ID        uuid.UUID
 	Kind      string
 	Name      string
 	Body      string
@@ -217,6 +218,7 @@ func (q *Queries) AiTicketMessages(ctx context.Context, ticketID uuid.UUID) ([]A
 	for rows.Next() {
 		var i AiTicketMessagesRow
 		if err := rows.Scan(
+			&i.ID,
 			&i.Kind,
 			&i.Name,
 			&i.Body,
@@ -403,7 +405,7 @@ func (q *Queries) GetAiQuestion(ctx context.Context, id uuid.UUID) (GetAiQuestio
 
 const getAiSettings = `-- name: GetAiSettings :one
 
-SELECT only_one, provider, base_url, model, input_price, output_price, monthly_budget, send_people, at_desk, first_look, shop_names, own_share, allowed_provider, allowed_base_url, allowed_at, allowed_by, writing FROM ai_settings
+SELECT only_one, provider, base_url, model, input_price, output_price, monthly_budget, send_people, at_desk, first_look, shop_names, own_share, allowed_provider, allowed_base_url, allowed_at, allowed_by, writing, first_look_since FROM ai_settings
 `
 
 // SPDX-License-Identifier: AGPL-3.0-only
@@ -429,7 +431,25 @@ func (q *Queries) GetAiSettings(ctx context.Context) (AiSetting, error) {
 		&i.AllowedAt,
 		&i.AllowedBy,
 		&i.Writing,
+		&i.FirstLookSince,
 	)
+	return i, err
+}
+
+const getAiSummary = `-- name: GetAiSummary :one
+SELECT s.at, s.summary, s.message_id FROM ai_summaries s WHERE s.ticket_id = $1
+`
+
+type GetAiSummaryRow struct {
+	At        time.Time
+	Summary   []byte
+	MessageID uuid.UUID
+}
+
+func (q *Queries) GetAiSummary(ctx context.Context, ticketID uuid.UUID) (GetAiSummaryRow, error) {
+	row := q.db.QueryRow(ctx, getAiSummary, ticketID)
+	var i GetAiSummaryRow
+	err := row.Scan(&i.At, &i.Summary, &i.MessageID)
 	return i, err
 }
 
@@ -510,7 +530,7 @@ func (q *Queries) ListAiQuestions(ctx context.Context, arg ListAiQuestionsParams
 }
 
 const lockAiSettings = `-- name: LockAiSettings :one
-SELECT only_one, provider, base_url, model, input_price, output_price, monthly_budget, send_people, at_desk, first_look, shop_names, own_share, allowed_provider, allowed_base_url, allowed_at, allowed_by, writing FROM ai_settings FOR UPDATE
+SELECT only_one, provider, base_url, model, input_price, output_price, monthly_budget, send_people, at_desk, first_look, shop_names, own_share, allowed_provider, allowed_base_url, allowed_at, allowed_by, writing, first_look_since FROM ai_settings FOR UPDATE
 `
 
 func (q *Queries) LockAiSettings(ctx context.Context) (AiSetting, error) {
@@ -534,6 +554,7 @@ func (q *Queries) LockAiSettings(ctx context.Context) (AiSetting, error) {
 		&i.AllowedAt,
 		&i.AllowedBy,
 		&i.Writing,
+		&i.FirstLookSince,
 	)
 	return i, err
 }
@@ -595,6 +616,34 @@ func (q *Queries) SaveAiDraft(ctx context.Context, arg SaveAiDraftParams) error 
 	return err
 }
 
+const saveAiFirstLook = `-- name: SaveAiFirstLook :exec
+INSERT INTO ai_first_looks (ticket_id, at, line, language, topic, urgent)
+SELECT t.id, $1, $2, $3, $4, $5 FROM tickets t WHERE t.id = $6
+ON CONFLICT (ticket_id) DO UPDATE SET at = EXCLUDED.at, tries = ai_first_looks.tries + 1, line = EXCLUDED.line, language = EXCLUDED.language, topic = EXCLUDED.topic, urgent = EXCLUDED.urgent
+`
+
+type SaveAiFirstLookParams struct {
+	Now      time.Time
+	Line     string
+	Language string
+	Topic    string
+	Urgent   string
+	TicketID uuid.UUID
+}
+
+// Nothing, if the ticket was deleted meanwhile.
+func (q *Queries) SaveAiFirstLook(ctx context.Context, arg SaveAiFirstLookParams) error {
+	_, err := q.db.Exec(ctx, saveAiFirstLook,
+		arg.Now,
+		arg.Line,
+		arg.Language,
+		arg.Topic,
+		arg.Urgent,
+		arg.TicketID,
+	)
+	return err
+}
+
 const saveAiSettings = `-- name: SaveAiSettings :exec
 UPDATE ai_settings SET provider = $1, base_url = $2, model = $3, input_price = $4,
     output_price = $5, monthly_budget = $6, send_people = $7
@@ -623,9 +672,31 @@ func (q *Queries) SaveAiSettings(ctx context.Context, arg SaveAiSettingsParams) 
 	return err
 }
 
+const saveAiSummary = `-- name: SaveAiSummary :exec
+INSERT INTO ai_summaries (ticket_id, message_id, at, summary) VALUES ($1, $2, $3, $4)
+ON CONFLICT (ticket_id) DO UPDATE SET message_id = EXCLUDED.message_id, at = EXCLUDED.at, summary = EXCLUDED.summary
+`
+
+type SaveAiSummaryParams struct {
+	TicketID  uuid.UUID
+	MessageID uuid.UUID
+	Now       time.Time
+	Summary   []byte
+}
+
+func (q *Queries) SaveAiSummary(ctx context.Context, arg SaveAiSummaryParams) error {
+	_, err := q.db.Exec(ctx, saveAiSummary,
+		arg.TicketID,
+		arg.MessageID,
+		arg.Now,
+		arg.Summary,
+	)
+	return err
+}
+
 const saveAiUses = `-- name: SaveAiUses :exec
-UPDATE ai_settings SET at_desk = $1, first_look = $2, shop_names = $3, own_share = $4, writing = $5,
-    allowed_provider = $6, allowed_base_url = $7, allowed_at = $8, allowed_by = $9
+UPDATE ai_settings SET at_desk = $1, first_look = $2, shop_names = $3, own_share = $4, writing = $5, first_look_since = $6,
+    allowed_provider = $7, allowed_base_url = $8, allowed_at = $9, allowed_by = $10
 `
 
 type SaveAiUsesParams struct {
@@ -634,6 +705,7 @@ type SaveAiUsesParams struct {
 	ShopNames       bool
 	OwnShare        int64
 	Writing         string
+	FirstLookSince  *time.Time
 	AllowedProvider int32
 	AllowedBaseUrl  string
 	AllowedAt       *time.Time
@@ -647,6 +719,7 @@ func (q *Queries) SaveAiUses(ctx context.Context, arg SaveAiUsesParams) error {
 		arg.ShopNames,
 		arg.OwnShare,
 		arg.Writing,
+		arg.FirstLookSince,
 		arg.AllowedProvider,
 		arg.AllowedBaseUrl,
 		arg.AllowedAt,
@@ -669,4 +742,39 @@ func (q *Queries) TakeAiDraft(ctx context.Context, arg TakeAiDraftParams) (strin
 	var body string
 	err := row.Scan(&body)
 	return body, err
+}
+
+const ticketsToLookAt = `-- name: TicketsToLookAt :many
+SELECT t.id FROM tickets t LEFT JOIN ai_first_looks l ON l.ticket_id = t.id
+WHERE t.created_at >= $1::timestamptz AND t.joined_into IS NULL AND t.state <> 'closed'
+    AND (l.ticket_id IS NULL OR l.line = '' AND l.tries < 3 AND l.at < $2::timestamptz)
+    AND (SELECT m.kind FROM ticket_messages m WHERE m.ticket_id = t.id ORDER BY m.position LIMIT 1) = 'customer'
+ORDER BY t.created_at LIMIT 20
+`
+
+type TicketsToLookAtParams struct {
+	Since time.Time
+	Again time.Time
+}
+
+// New tickets that a customer or a stranger began, and that nobody has looked at. After a failure, one is tried
+// again somewhat later, and at most three times.
+func (q *Queries) TicketsToLookAt(ctx context.Context, arg TicketsToLookAtParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, ticketsToLookAt, arg.Since, arg.Again)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

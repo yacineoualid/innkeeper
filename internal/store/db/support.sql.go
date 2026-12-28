@@ -1592,8 +1592,9 @@ func (q *Queries) ListSupportMailboxes(ctx context.Context) ([]SupportMailbox, e
 
 const listTickets = `-- name: ListTickets :many
 SELECT t.id, t.number, t.thread, t.customer_id, t.asked_by, t.topic, t.subject, t.project_id, t.domain_id, t.invoice_id, t.about, t.state, t.since, t.language, t.taken_by, t.on_top, t.created_at, t.changed_at, t.first_answer_at, t.follows, t.helped, t.helped_why, t.mailbox_id, t.joined_into, COALESCE(o.name, '')::text AS customer_name, COALESCE(u.name, '')::text AS asked_by_name, COALESCE(k.name, '')::text AS taken_by_name, d.down, COALESCE(w.name, '')::text AS writer_name, COALESCE(w.email, '')::text AS writer, EXISTS (SELECT 1 FROM ticket_messages m WHERE m.ticket_id = t.id AND m.hidden)::boolean AS unsure,
-    COALESCE((SELECT m.id FROM ticket_messages m WHERE m.ticket_id = t.id ORDER BY m.position DESC LIMIT 1), t.id)::uuid AS last_message
-FROM tickets t LEFT JOIN organizations o ON o.id = t.customer_id LEFT JOIN users u ON u.id = t.asked_by LEFT JOIN users k ON k.id = t.taken_by
+    COALESCE((SELECT m.id FROM ticket_messages m WHERE m.ticket_id = t.id ORDER BY m.position DESC LIMIT 1), t.id)::uuid AS last_message,
+    COALESCE(l.line, '')::text AS look_line, COALESCE(l.language, '')::text AS look_language, COALESCE(l.topic, '')::text AS look_topic, COALESCE(l.urgent, '')::text AS look_urgent
+FROM tickets t LEFT JOIN organizations o ON o.id = t.customer_id LEFT JOIN users u ON u.id = t.asked_by LEFT JOIN users k ON k.id = t.taken_by LEFT JOIN ai_first_looks l ON l.ticket_id = t.id
 CROSS JOIN LATERAL (SELECT (t.state <> 'closed' AND EXISTS (
     SELECT 1 FROM alerts a JOIN sites s ON s.id = a.site_id JOIN hosting_accounts h ON h.id = s.account_id
     WHERE a.kind = 'site' AND a.ended_at IS NULL AND (h.id = t.project_id OR t.project_id IS NULL AND h.customer_id = t.customer_id)))::boolean AS down) d
@@ -1633,6 +1634,10 @@ type ListTicketsRow struct {
 	Writer       string
 	Unsure       bool
 	LastMessage  uuid.UUID
+	LookLine     string
+	LookLanguage string
+	LookTopic    string
+	LookUrgent   string
 }
 
 // Those that wait for the host: first what somebody has put on top and whose site is down now, then
@@ -1690,6 +1695,10 @@ func (q *Queries) ListTickets(ctx context.Context, arg ListTicketsParams) ([]Lis
 			&i.Writer,
 			&i.Unsure,
 			&i.LastMessage,
+			&i.LookLine,
+			&i.LookLanguage,
+			&i.LookTopic,
+			&i.LookUrgent,
 		); err != nil {
 			return nil, err
 		}

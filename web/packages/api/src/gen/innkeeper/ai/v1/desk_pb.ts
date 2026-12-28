@@ -6,8 +6,12 @@
 
 import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { Timestamp } from "@bufbuild/protobuf/wkt";
+import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
 import type { AskLooks, AskSaw } from "./ai_pb";
 import { file_innkeeper_ai_v1_ai } from "./ai_pb";
+import type { PageSubject } from "../../answers/v1/pages_pb";
+import { file_innkeeper_answers_v1_pages } from "../../answers/v1/pages_pb";
 import { file_innkeeper_options_v1_options } from "../../options/v1/options_pb";
 import type { Message } from "@bufbuild/protobuf";
 
@@ -15,7 +19,178 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file innkeeper/ai/v1/desk.proto.
  */
 export const file_innkeeper_ai_v1_desk: GenFile = /*@__PURE__*/
-  fileDesc("Chppbm5rZWVwZXIvYWkvdjEvZGVzay5wcm90bxIPaW5ua2VlcGVyLmFpLnYxIhMKEVJlYWREZXNrQWlSZXF1ZXN0IjEKElJlYWREZXNrQWlSZXNwb25zZRIKCgJvbhgBIAEoCBIPCgdwcm9ibGVtGAIgASgJIjUKEkRyYWZ0QW5zd2VyUmVxdWVzdBIRCgl0aWNrZXRfaWQYASABKAkSDAoEd2lzaBgCIAEoCSKiAQoTRHJhZnRBbnN3ZXJSZXNwb25zZRIqCgVsb29rcxgBIAEoCzIZLmlubmtlZXBlci5haS52MS5Bc2tMb29rc0gAEiYKA3NhdxgCIAEoCzIXLmlubmtlZXBlci5haS52MS5Bc2tTYXdIABIvCgVkcmFmdBgDIAEoCzIeLmlubmtlZXBlci5haS52MS5EcmFmdGVkQW5zd2VySABCBgoEcGFydCJMCg1EcmFmdGVkQW5zd2VyEgwKBHRleHQYASABKAkSEQoJZm9yX3N0YWZmGAIgASgJEhoKEmFkZHJlc3Nlc190b19jaGVjaxgDIAMoCTLtAQoNRGVza0FpU2VydmljZRJsCgpSZWFkRGVza0FpEiIuaW5ua2VlcGVyLmFpLnYxLlJlYWREZXNrQWlSZXF1ZXN0GiMuaW5ua2VlcGVyLmFpLnYxLlJlYWREZXNrQWlSZXNwb25zZSIVkAIB0vMYDnN1cHBvcnQuYW5zd2VyEm4KC0RyYWZ0QW5zd2VyEiMuaW5ua2VlcGVyLmFpLnYxLkRyYWZ0QW5zd2VyUmVxdWVzdBokLmlubmtlZXBlci5haS52MS5EcmFmdEFuc3dlclJlc3BvbnNlIhLS8xgOc3VwcG9ydC5hbnN3ZXIwAUK9AQoTY29tLmlubmtlZXBlci5haS52MUIJRGVza1Byb3RvUAFaPWdpdGh1Yi5jb20veWFjaW5lb3VhbGlkL2lubmtlZXBlci9nZW4vZ28vaW5ua2VlcGVyL2FpL3YxO2FpdjGiAgNJQViqAg9Jbm5rZWVwZXIuQWkuVjHKAg9Jbm5rZWVwZXJcQWlcVjHiAhtJbm5rZWVwZXJcQWlcVjFcR1BCTWV0YWRhdGHqAhFJbm5rZWVwZXI6OkFpOjpWMWIGcHJvdG8z", [file_innkeeper_ai_v1_ai, file_innkeeper_options_v1_options]);
+  fileDesc("Chppbm5rZWVwZXIvYWkvdjEvZGVzay5wcm90bxIPaW5ua2VlcGVyLmFpLnYxIi0KGFJlYWRUaWNrZXRTdW1tYXJ5UmVxdWVzdBIRCgl0aWNrZXRfaWQYASABKAkiTAoZUmVhZFRpY2tldFN1bW1hcnlSZXNwb25zZRIvCgdzdW1tYXJ5GAEgASgLMh4uaW5ua2VlcGVyLmFpLnYxLlRpY2tldFN1bW1hcnkiJwoSU3VtVGlja2V0VXBSZXF1ZXN0EhEKCXRpY2tldF9pZBgBIAEoCSJGChNTdW1UaWNrZXRVcFJlc3BvbnNlEi8KB3N1bW1hcnkYASABKAsyHi5pbm5rZWVwZXIuYWkudjEuVGlja2V0U3VtbWFyeSJiCg1UaWNrZXRTdW1tYXJ5Eg0KBWFza2VkGAEgASgJEgwKBGRvbmUYAiADKAkSDAoEb3BlbhgDIAMoCRImCgJhdBgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiTwoURHJhZnRIZWxwUGFnZVJlcXVlc3QSEQoJdGlja2V0X2lkGAEgASgJEhIKCm1lc3NhZ2VfaWQYAiABKAkSEAoIbGFuZ3VhZ2UYAyABKAkiaAoVRHJhZnRIZWxwUGFnZVJlc3BvbnNlEg0KBXRpdGxlGAEgASgJEjIKB3N1YmplY3QYAiABKA4yIS5pbm5rZWVwZXIuYW5zd2Vycy52MS5QYWdlU3ViamVjdBIMCgR0ZXh0GAMgASgJIhMKEVJlYWREZXNrQWlSZXF1ZXN0IjEKElJlYWREZXNrQWlSZXNwb25zZRIKCgJvbhgBIAEoCBIPCgdwcm9ibGVtGAIgASgJIjUKEkRyYWZ0QW5zd2VyUmVxdWVzdBIRCgl0aWNrZXRfaWQYASABKAkSDAoEd2lzaBgCIAEoCSKiAQoTRHJhZnRBbnN3ZXJSZXNwb25zZRIqCgVsb29rcxgBIAEoCzIZLmlubmtlZXBlci5haS52MS5Bc2tMb29rc0gAEiYKA3NhdxgCIAEoCzIXLmlubmtlZXBlci5haS52MS5Bc2tTYXdIABIvCgVkcmFmdBgDIAEoCzIeLmlubmtlZXBlci5haS52MS5EcmFmdGVkQW5zd2VySABCBgoEcGFydCJMCg1EcmFmdGVkQW5zd2VyEgwKBHRleHQYASABKAkSEQoJZm9yX3N0YWZmGAIgASgJEhoKEmFkZHJlc3Nlc190b19jaGVjaxgDIAMoCTLQBAoNRGVza0FpU2VydmljZRJsCgpSZWFkRGVza0FpEiIuaW5ua2VlcGVyLmFpLnYxLlJlYWREZXNrQWlSZXF1ZXN0GiMuaW5ua2VlcGVyLmFpLnYxLlJlYWREZXNrQWlSZXNwb25zZSIVkAIB0vMYDnN1cHBvcnQuYW5zd2VyEm4KC0RyYWZ0QW5zd2VyEiMuaW5ua2VlcGVyLmFpLnYxLkRyYWZ0QW5zd2VyUmVxdWVzdBokLmlubmtlZXBlci5haS52MS5EcmFmdEFuc3dlclJlc3BvbnNlIhLS8xgOc3VwcG9ydC5hbnN3ZXIwARJ/ChFSZWFkVGlja2V0U3VtbWFyeRIpLmlubmtlZXBlci5haS52MS5SZWFkVGlja2V0U3VtbWFyeVJlcXVlc3QaKi5pbm5rZWVwZXIuYWkudjEuUmVhZFRpY2tldFN1bW1hcnlSZXNwb25zZSITkAIB0vMYDHN1cHBvcnQucmVhZBJsCgtTdW1UaWNrZXRVcBIjLmlubmtlZXBlci5haS52MS5TdW1UaWNrZXRVcFJlcXVlc3QaJC5pbm5rZWVwZXIuYWkudjEuU3VtVGlja2V0VXBSZXNwb25zZSIS0vMYDnN1cHBvcnQuYW5zd2VyEnIKDURyYWZ0SGVscFBhZ2USJS5pbm5rZWVwZXIuYWkudjEuRHJhZnRIZWxwUGFnZVJlcXVlc3QaJi5pbm5rZWVwZXIuYWkudjEuRHJhZnRIZWxwUGFnZVJlc3BvbnNlIhLS8xgOYW5zd2Vycy5tYW5hZ2VCvQEKE2NvbS5pbm5rZWVwZXIuYWkudjFCCURlc2tQcm90b1ABWj1naXRodWIuY29tL3lhY2luZW91YWxpZC9pbm5rZWVwZXIvZ2VuL2dvL2lubmtlZXBlci9haS92MTthaXYxogIDSUFYqgIPSW5ua2VlcGVyLkFpLlYxygIPSW5ua2VlcGVyXEFpXFYx4gIbSW5ua2VlcGVyXEFpXFYxXEdQQk1ldGFkYXRh6gIRSW5ua2VlcGVyOjpBaTo6VjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_innkeeper_ai_v1_ai, file_innkeeper_answers_v1_pages, file_innkeeper_options_v1_options]);
+
+/**
+ * @generated from message innkeeper.ai.v1.ReadTicketSummaryRequest
+ */
+export type ReadTicketSummaryRequest = Message<"innkeeper.ai.v1.ReadTicketSummaryRequest"> & {
+  /**
+   * @generated from field: string ticket_id = 1;
+   */
+  ticketId: string;
+};
+
+/**
+ * Describes the message innkeeper.ai.v1.ReadTicketSummaryRequest.
+ * Use `create(ReadTicketSummaryRequestSchema)` to create a new message.
+ */
+export const ReadTicketSummaryRequestSchema: GenMessage<ReadTicketSummaryRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_ai_v1_desk, 0);
+
+/**
+ * @generated from message innkeeper.ai.v1.ReadTicketSummaryResponse
+ */
+export type ReadTicketSummaryResponse = Message<"innkeeper.ai.v1.ReadTicketSummaryResponse"> & {
+  /**
+   * Not set if there is none.
+   *
+   * @generated from field: innkeeper.ai.v1.TicketSummary summary = 1;
+   */
+  summary?: TicketSummary | undefined;
+};
+
+/**
+ * Describes the message innkeeper.ai.v1.ReadTicketSummaryResponse.
+ * Use `create(ReadTicketSummaryResponseSchema)` to create a new message.
+ */
+export const ReadTicketSummaryResponseSchema: GenMessage<ReadTicketSummaryResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_ai_v1_desk, 1);
+
+/**
+ * @generated from message innkeeper.ai.v1.SumTicketUpRequest
+ */
+export type SumTicketUpRequest = Message<"innkeeper.ai.v1.SumTicketUpRequest"> & {
+  /**
+   * @generated from field: string ticket_id = 1;
+   */
+  ticketId: string;
+};
+
+/**
+ * Describes the message innkeeper.ai.v1.SumTicketUpRequest.
+ * Use `create(SumTicketUpRequestSchema)` to create a new message.
+ */
+export const SumTicketUpRequestSchema: GenMessage<SumTicketUpRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_ai_v1_desk, 2);
+
+/**
+ * @generated from message innkeeper.ai.v1.SumTicketUpResponse
+ */
+export type SumTicketUpResponse = Message<"innkeeper.ai.v1.SumTicketUpResponse"> & {
+  /**
+   * @generated from field: innkeeper.ai.v1.TicketSummary summary = 1;
+   */
+  summary?: TicketSummary | undefined;
+};
+
+/**
+ * Describes the message innkeeper.ai.v1.SumTicketUpResponse.
+ * Use `create(SumTicketUpResponseSchema)` to create a new message.
+ */
+export const SumTicketUpResponseSchema: GenMessage<SumTicketUpResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_ai_v1_desk, 3);
+
+/**
+ * TicketSummary is in English, whatever language the ticket has.
+ *
+ * @generated from message innkeeper.ai.v1.TicketSummary
+ */
+export type TicketSummary = Message<"innkeeper.ai.v1.TicketSummary"> & {
+  /**
+   * What the customer wants.
+   *
+   * @generated from field: string asked = 1;
+   */
+  asked: string;
+
+  /**
+   * What was found and tried.
+   *
+   * @generated from field: repeated string done = 2;
+   */
+  done: string[];
+
+  /**
+   * What is open.
+   *
+   * @generated from field: repeated string open = 3;
+   */
+  open: string[];
+
+  /**
+   * @generated from field: google.protobuf.Timestamp at = 4;
+   */
+  at?: Timestamp | undefined;
+};
+
+/**
+ * Describes the message innkeeper.ai.v1.TicketSummary.
+ * Use `create(TicketSummarySchema)` to create a new message.
+ */
+export const TicketSummarySchema: GenMessage<TicketSummary> = /*@__PURE__*/
+  messageDesc(file_innkeeper_ai_v1_desk, 4);
+
+/**
+ * @generated from message innkeeper.ai.v1.DraftHelpPageRequest
+ */
+export type DraftHelpPageRequest = Message<"innkeeper.ai.v1.DraftHelpPageRequest"> & {
+  /**
+   * @generated from field: string ticket_id = 1;
+   */
+  ticketId: string;
+
+  /**
+   * The answer, which has to be one of the staff's.
+   *
+   * @generated from field: string message_id = 2;
+   */
+  messageId: string;
+
+  /**
+   * The language of the page: "en" or "de".
+   *
+   * @generated from field: string language = 3;
+   */
+  language: string;
+};
+
+/**
+ * Describes the message innkeeper.ai.v1.DraftHelpPageRequest.
+ * Use `create(DraftHelpPageRequestSchema)` to create a new message.
+ */
+export const DraftHelpPageRequestSchema: GenMessage<DraftHelpPageRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_ai_v1_desk, 5);
+
+/**
+ * @generated from message innkeeper.ai.v1.DraftHelpPageResponse
+ */
+export type DraftHelpPageResponse = Message<"innkeeper.ai.v1.DraftHelpPageResponse"> & {
+  /**
+   * @generated from field: string title = 1;
+   */
+  title: string;
+
+  /**
+   * @generated from field: innkeeper.answers.v1.PageSubject subject = 2;
+   */
+  subject: PageSubject;
+
+  /**
+   * With a little Markdown. What people are called stays hidden in it, as [person-1]: it does not
+   * belong on a page for everybody.
+   *
+   * @generated from field: string text = 3;
+   */
+  text: string;
+};
+
+/**
+ * Describes the message innkeeper.ai.v1.DraftHelpPageResponse.
+ * Use `create(DraftHelpPageResponseSchema)` to create a new message.
+ */
+export const DraftHelpPageResponseSchema: GenMessage<DraftHelpPageResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_ai_v1_desk, 6);
 
 /**
  * @generated from message innkeeper.ai.v1.ReadDeskAiRequest
@@ -28,7 +203,7 @@ export type ReadDeskAiRequest = Message<"innkeeper.ai.v1.ReadDeskAiRequest"> & {
  * Use `create(ReadDeskAiRequestSchema)` to create a new message.
  */
 export const ReadDeskAiRequestSchema: GenMessage<ReadDeskAiRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_ai_v1_desk, 0);
+  messageDesc(file_innkeeper_ai_v1_desk, 7);
 
 /**
  * @generated from message innkeeper.ai.v1.ReadDeskAiResponse
@@ -54,7 +229,7 @@ export type ReadDeskAiResponse = Message<"innkeeper.ai.v1.ReadDeskAiResponse"> &
  * Use `create(ReadDeskAiResponseSchema)` to create a new message.
  */
 export const ReadDeskAiResponseSchema: GenMessage<ReadDeskAiResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_ai_v1_desk, 1);
+  messageDesc(file_innkeeper_ai_v1_desk, 8);
 
 /**
  * @generated from message innkeeper.ai.v1.DraftAnswerRequest
@@ -78,7 +253,7 @@ export type DraftAnswerRequest = Message<"innkeeper.ai.v1.DraftAnswerRequest"> &
  * Use `create(DraftAnswerRequestSchema)` to create a new message.
  */
 export const DraftAnswerRequestSchema: GenMessage<DraftAnswerRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_ai_v1_desk, 2);
+  messageDesc(file_innkeeper_ai_v1_desk, 9);
 
 /**
  * @generated from message innkeeper.ai.v1.DraftAnswerResponse
@@ -113,7 +288,7 @@ export type DraftAnswerResponse = Message<"innkeeper.ai.v1.DraftAnswerResponse">
  * Use `create(DraftAnswerResponseSchema)` to create a new message.
  */
 export const DraftAnswerResponseSchema: GenMessage<DraftAnswerResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_ai_v1_desk, 3);
+  messageDesc(file_innkeeper_ai_v1_desk, 10);
 
 /**
  * @generated from message innkeeper.ai.v1.DraftedAnswer
@@ -147,7 +322,7 @@ export type DraftedAnswer = Message<"innkeeper.ai.v1.DraftedAnswer"> & {
  * Use `create(DraftedAnswerSchema)` to create a new message.
  */
 export const DraftedAnswerSchema: GenMessage<DraftedAnswer> = /*@__PURE__*/
-  messageDesc(file_innkeeper_ai_v1_desk, 4);
+  messageDesc(file_innkeeper_ai_v1_desk, 11);
 
 /**
  * DeskAiService helps whoever answers tickets (ADR-0056), if somebody turned that on with
@@ -177,6 +352,37 @@ export const DeskAiService: GenService<{
     methodKind: "server_streaming";
     input: typeof DraftAnswerRequestSchema;
     output: typeof DraftAnswerResponseSchema;
+  },
+  /**
+   * ReadTicketSummary returns the last summary of a ticket, if nobody has written since.
+   *
+   * @generated from rpc innkeeper.ai.v1.DeskAiService.ReadTicketSummary
+   */
+  readTicketSummary: {
+    methodKind: "unary";
+    input: typeof ReadTicketSummaryRequestSchema;
+    output: typeof ReadTicketSummaryResponseSchema;
+  },
+  /**
+   * SumTicketUp has the model sum up what the customer reads of a ticket, too.
+   *
+   * @generated from rpc innkeeper.ai.v1.DeskAiService.SumTicketUp
+   */
+  sumTicketUp: {
+    methodKind: "unary";
+    input: typeof SumTicketUpRequestSchema;
+    output: typeof SumTicketUpResponseSchema;
+  },
+  /**
+   * DraftHelpPage makes a help page of an answer of the staff's: in general terms, for everybody
+   * with that question. It keeps nothing. The caller has to be somebody who reads tickets, too.
+   *
+   * @generated from rpc innkeeper.ai.v1.DeskAiService.DraftHelpPage
+   */
+  draftHelpPage: {
+    methodKind: "unary";
+    input: typeof DraftHelpPageRequestSchema;
+    output: typeof DraftHelpPageResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_innkeeper_ai_v1_desk, 0);

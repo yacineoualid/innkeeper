@@ -21,6 +21,7 @@ import { errorMessage } from "../../lib/errors.ts";
 import { formatTime } from "../../lib/format.ts";
 import { deskStates, topicLabels, topics } from "../../lib/support.ts";
 import { Draft } from "../ai/Draft.tsx";
+import { FirstLookLine, OtherTopic, Summary } from "../ai/FirstLook.tsx";
 import { useAction } from "../domains/useAction.ts";
 import { useStepUp } from "../StepUp.tsx";
 import { Beside, useBeside } from "./Beside.tsx";
@@ -61,6 +62,7 @@ export function DeskTicket({
 }) {
   // Keeps the answer that somebody has begun.
   const keep = useRef(async () => {});
+  const desk = createClient(DeskService, useTransport());
   const { data, error, refetch, isFetchedAfterMount } = useQuery(
     DeskService.method.readTicket,
     { id },
@@ -104,6 +106,19 @@ export function DeskTicket({
         </p>
         <Whose ticket={t} />
         <Before data={data} />
+        <div className="text-sm">
+          <FirstLookLine ticket={t} />
+        </div>
+        {canAnswer && (
+          <OtherTopic
+            ticket={t}
+            onTopic={async (topic) => {
+              await desk.changeTicket({ id: t.id, topic, onTop: t.onTop });
+              await refetch();
+            }}
+          />
+        )}
+        {canAnswer && <Summary ticketId={t.id} messages={data.messages.length} />}
       </div>
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_20rem] xl:items-start">
         <div className="flex min-w-0 flex-col gap-6">
