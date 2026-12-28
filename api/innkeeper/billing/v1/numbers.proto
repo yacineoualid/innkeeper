@@ -1,0 +1,160 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.billing.v1;
+
+import "google/protobuf/timestamp.proto";
+import "innkeeper/options/v1/options.proto";
+import "innkeeper/sales/v1/money.proto";
+
+// NumbersService says how the business goes (ADR-0058). All days are at midnight in UTC, and a
+// month is its first day.
+service NumbersService {
+  // ReadNumbers returns what comes in each month, who left, what is open and what is to come,
+  // for the last twelve months and the next ones.
+  rpc ReadNumbers(ReadNumbersRequest) returns (ReadNumbersResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "sales.read";
+    option (innkeeper.options.v1.program) = {
+      area: "bills"
+      get: "/numbers"
+    };
+  }
+}
+
+message ReadNumbersRequest {}
+
+message ReadNumbersResponse {
+  // Each currency for itself, by its code: two in one sum would rise and fall with the rate of
+  // exchange.
+  repeated CurrencyNumbers currencies = 1;
+  // What people wrote when they ended something, the newest first.
+  repeated LeavingWords words = 2;
+  // The first month of which Innkeeper knows what came in again. Unset if there is none yet: it
+  // writes that down each night.
+  google.protobuf.Timestamp known_since = 3;
+  // How many things have no day from which they are billed, so that they are not in what is to
+  // come.
+  uint32 undated = 4;
+}
+
+// CurrencyNumbers are the numbers in one currency.
+message CurrencyNumbers {
+  string currency = 1;
+  // What customers pay again and again, brought to a month: a year counts as a twelfth of its
+  // price. It is without tax, and less what a voucher takes off now. What is paid once does not
+  // count.
+  innkeeper.sales.v1.Money monthly = 2;
+  // How many customers pay that.
+  uint32 customers = 3;
+  // How much of it ends on a day that is known, and how much belongs to projects that are
+  // suspended because a bill is not paid.
+  innkeeper.sales.v1.Money ending = 4;
+  innkeeper.sales.v1.Money unpaid = 5;
+  // The last twelve months, the oldest first. The last one is this month, as it is now.
+  repeated IncomeMonth months = 6;
+  // In which ways customers left in these months: those with nothing any more.
+  repeated IncomeLost lost = 7;
+  // What each product brings now, the most first.
+  repeated ProductIncome products = 8;
+  // What is owed, by how late it is. It is with tax.
+  repeated OwedByAge owed = 9;
+  // The next twelve months, beginning with what is left of this one.
+  repeated IncomeToCome to_come = 10;
+}
+
+// IncomeMonth is what came in again in a month, how that changed, and what moved.
+message IncomeMonth {
+  google.protobuf.Timestamp month = 1;
+  // How it was at its end. Unset if Innkeeper did not write it down.
+  innkeeper.sales.v1.Money monthly = 2;
+  uint32 customers = 3;
+  // What changed since the month before of which it is known. Unset if there is none.
+  IncomeChange change = 4;
+  // What bills of the month were for, and what credit notes took back, without tax.
+  innkeeper.sales.v1.Money billed = 5;
+  innkeeper.sales.v1.Money credited = 6;
+  // What came to the bank, the cash box and the payment service, and what went back, with tax.
+  innkeeper.sales.v1.Money received = 7;
+  innkeeper.sales.v1.Money returned = 8;
+  // What the payment service kept.
+  innkeeper.sales.v1.Money fees = 9;
+}
+
+// IncomeChange has five parts that are the whole change together.
+message IncomeChange {
+  // From those who paid nothing before, and from those who had left and are back.
+  innkeeper.sales.v1.Money from_new = 1;
+  innkeeper.sales.v1.Money from_back = 2;
+  // From those who pay more than before, and from those who pay less: below zero.
+  innkeeper.sales.v1.Money from_more = 3;
+  innkeeper.sales.v1.Money from_less = 4;
+  // What those paid who left: below zero.
+  innkeeper.sales.v1.Money from_left = 5;
+  uint32 customers_new = 6;
+  uint32 customers_back = 7;
+  uint32 customers_left = 8;
+  // How many there were before.
+  uint32 customers_before = 9;
+}
+
+// LeavingWay is how the last thing of a customer's ended.
+enum LeavingWay {
+  LEAVING_WAY_UNSPECIFIED = 0;
+  // The customer ended it.
+  LEAVING_WAY_CANCELLED = 1;
+  // The customer withdrew from the contract.
+  LEAVING_WAY_WITHDRAWN = 2;
+  // A bill was not paid.
+  LEAVING_WAY_UNPAID = 3;
+  // The host ended it.
+  LEAVING_WAY_HOST = 4;
+  // A bank warned that the card was stolen, or the staff found that it was.
+  LEAVING_WAY_STOLEN = 5;
+  // Their domain moved to another provider, or ran out.
+  LEAVING_WAY_GONE = 6;
+}
+
+message IncomeLost {
+  // Unspecified if they still have something, but nothing that they pay again and again.
+  LeavingWay way = 1;
+  uint32 customers = 2;
+  // What they paid each month.
+  innkeeper.sales.v1.Money monthly = 3;
+}
+
+message ProductIncome {
+  string product_id = 1;
+  // As the host calls it.
+  string name = 2;
+  // How often customers have it.
+  uint32 times = 3;
+  innkeeper.sales.v1.Money monthly = 4;
+}
+
+// OwedByAge is what is owed for bills that are as late as each other.
+message OwedByAge {
+  // From how many days after the day on which they were due: 0 for those that are not late, then
+  // 1, 31, 61 and 91.
+  uint32 late_from = 1;
+  uint32 bills = 2;
+  uint32 customers = 3;
+  innkeeper.sales.v1.Money owed = 4;
+}
+
+message IncomeToCome {
+  google.protobuf.Timestamp month = 1;
+  // What will be billed if everybody stays, without tax. What ends on a day that is known is not
+  // in it, nor what belongs to projects that are suspended because a bill is not paid.
+  innkeeper.sales.v1.Money net = 2;
+}
+
+message LeavingWords {
+  google.protobuf.Timestamp at = 1;
+  // Empty if it is not known whose words they are.
+  string customer_id = 2;
+  string customer_name = 3;
+  string product = 4;
+  string words = 5;
+}

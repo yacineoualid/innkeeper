@@ -4,7 +4,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { Button, PrimaryButton } from "./Button.tsx";
-import { LineChart } from "./Chart.tsx";
+import { ColumnChart, LineChart } from "./Chart.tsx";
 import { Dialog, DialogClose } from "./Dialog.tsx";
 import { Notice } from "./Feedback.tsx";
 import { Checkbox, ChoiceGroup, Field, SegmentedControl, Switch, TextArea } from "./Form.tsx";
@@ -258,6 +258,56 @@ describe("Menu", () => {
       fireEvent.click(screen.getByRole("menuitemradio", { name: "Starter hosting" }));
     });
     expect(onChange).toHaveBeenCalledWith("starter");
+  });
+});
+
+describe("ColumnChart", () => {
+  const chart = (values: (number | undefined)[]) => (
+    <ColumnChart
+      title="Billed"
+      head="Month"
+      name="Without tax"
+      columns={values.map((value, i) => ({ label: `Month ${i + 1}`, short: `${i + 1}`, value }))}
+      format={(v) => `€${v}`}
+    />
+  );
+
+  it("tells each value to people who use the keyboard", () => {
+    render(chart([10, undefined, 0]));
+    const slider = screen.getByRole("slider", { name: "Billed, one after the other" });
+    expect(slider).toHaveAttribute("aria-valuetext", "None chosen");
+    act(() => slider.focus());
+    expect(slider).toHaveAttribute("aria-valuetext", "Month 3: €0");
+    fireEvent.change(slider, { target: { value: "1" } });
+    expect(slider).toHaveAttribute("aria-valuetext", "Month 2: –");
+    fireEvent.change(slider, { target: { value: "0" } });
+    expect(slider).toHaveAttribute("aria-valuetext", "Month 1: €10");
+  });
+
+  it("has a column only for what there is, and all of it in a table", () => {
+    const { container } = render(chart([10, undefined, 0, 5]));
+    const drawn = [...container.querySelectorAll("path.fill-chart-1")];
+    expect(drawn).toHaveLength(2);
+    // 10 is as high as the axis, and 5 is half of that: from 128 up to 10, and up to 69.
+    expect(drawn[0]?.getAttribute("d")).toMatch(/,128\.0V14\.0q/);
+    expect(drawn[1]?.getAttribute("d")).toMatch(/,128\.0V73\.0q/);
+    const details = screen.getByText("As a table").closest("details") as HTMLDetailsElement;
+    details.open = true;
+    fireEvent(details, new Event("toggle"));
+    const rows = within(screen.getByRole("table", { name: "Billed" })).getAllByRole("row");
+    expect(rows.map((r) => r.textContent)).toEqual([
+      "MonthWithout tax",
+      "Month 1€10",
+      "Month 2–",
+      "Month 3€0",
+      "Month 4€5",
+    ]);
+  });
+
+  it("says so if nothing is known", () => {
+    render(chart([undefined, undefined]));
+    expect(screen.getByText("There is nothing to show yet.")).toBeVisible();
+    expect(screen.queryByRole("slider")).toBeNull();
   });
 });
 

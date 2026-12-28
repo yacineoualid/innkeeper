@@ -432,6 +432,9 @@ func (s *Service) Run(ctx context.Context) {
 		if err := s.removeEnded(ctx); err != nil && ctx.Err() == nil {
 			s.log.ErrorContext(ctx, "remove projects whose product has ended", "error", err)
 		}
+		if err := s.markIncome(ctx); err != nil && ctx.Err() == nil {
+			s.log.ErrorContext(ctx, "write down what comes in each month", "error", err)
+		}
 	}
 }
 
@@ -768,39 +771,10 @@ func (s *Service) ReadRenewals(ctx context.Context, req *billingv1.ReadRenewalsR
 
 // coming works out the bills of the next days.
 func (s *Service) coming(ctx context.Context, q *db.Queries, subs []db.LivingSubscriptionsRow, set settings, today, now time.Time, out *billingv1.ReadRenewalsResponse) error {
-	type bill struct {
-		customer uuid.UUID
-		on       time.Time
-		items    []item
+	bills, err := nextBills(subs, today, today.AddDate(0, 0, showDays), set)
+	if err != nil {
+		return err
 	}
-	var bills []*bill
-	last := today.AddDate(0, 0, showDays)
-	for len(subs) > 0 {
-		n := slices.IndexFunc(subs, func(r db.LivingSubscriptionsRow) bool {
-			return r.Subscription.CustomerID != subs[0].Subscription.CustomerID
-		})
-		if n < 0 {
-			n = len(subs)
-		}
-		items, _, err := comes(subs[:n], today, last.AddDate(0, 0, set.lead), set.lead, set.language)
-		if err != nil {
-			return err
-		}
-		byDay := map[time.Time]*bill{}
-		for _, i := range items {
-			if i.billOn.After(last) || i.line.Price.IsZero() {
-				continue
-			}
-			b := byDay[i.billOn]
-			if b == nil {
-				b = &bill{customer: subs[0].Subscription.CustomerID, on: i.billOn}
-				byDay[i.billOn], bills = b, append(bills, b)
-			}
-			b.items = append(b.items, i)
-		}
-		subs = subs[n:]
-	}
-	slices.SortStableFunc(bills, func(a, b *bill) int { return a.on.Compare(b.on) })
 	if len(bills) > showBills {
 		bills, out.More = bills[:showBills], true
 	}
@@ -810,16 +784,14 @@ func (s *Service) coming(ctx context.Context, q *db.Queries, subs []db.LivingSub
 			return err
 		}
 		m := &billingv1.ComingBill{CustomerId: b.customer.String(), CustomerName: b.items[0].sub.CustomerName, BillOn: timestamppb.New(b.on), Due: !b.on.After(today)}
-		lines := make([]Line, len(b.items))
-		for n, i := range b.items {
-			lines[n] = i.line
+		for _, i := range b.items {
 			l := &billingv1.RenewalLine{SubscriptionId: i.sub.Subscription.ID.String(), Description: i.line.Description}
 			if i.line.From != nil {
 				l.From, l.To = timestamppb.New(*i.line.From), timestamppb.New(*i.line.To)
 			}
 			m.Lines = append(m.Lines, l)
 		}
-		t, err := Sum(lines[0].Price.Currency(), lines, taxes{decide: deal.Tax})
+		t, err := b.sum(deal)
 		if err != nil {
 			return err
 		}
@@ -827,4 +799,53 @@ func (s *Service) coming(ctx context.Context, q *db.Queries, subs []db.LivingSub
 		out.Coming = append(out.Coming, m)
 	}
 	return nil
+}
+
+// nextBill is what one customer will be billed for on a day.
+type nextBill struct {
+	customer uuid.UUID
+	on       time.Time
+	items    []item
+}
+
+// sum works the bill out. Nobody is asked for taxes that somebody else says.
+func (b *nextBill) sum(deal sales.Deal) (Total, error) {
+	lines := make([]Line, len(b.items))
+	for n, i := range b.items {
+		lines[n] = i.line
+	}
+	return Sum(lines[0].Price.Currency(), lines, taxes{decide: deal.Tax})
+}
+
+// nextBills works out the bills from today to a day, the next one first. What each customer
+// has stands together, as in the database's answer.
+func nextBills(subs []db.LivingSubscriptionsRow, today, last time.Time, set settings) ([]*nextBill, error) {
+	var bills []*nextBill
+	for len(subs) > 0 {
+		n := slices.IndexFunc(subs, func(r db.LivingSubscriptionsRow) bool {
+			return r.Subscription.CustomerID != subs[0].Subscription.CustomerID
+		})
+		if n < 0 {
+			n = len(subs)
+		}
+		items, _, err := comes(subs[:n], today, last.AddDate(0, 0, set.lead), set.lead, set.language)
+		if err != nil {
+			return nil, err
+		}
+		byDay := map[time.Time]*nextBill{}
+		for _, i := range items {
+			if i.billOn.After(last) || i.line.Price.IsZero() {
+				continue
+			}
+			b := byDay[i.billOn]
+			if b == nil {
+				b = &nextBill{customer: subs[0].Subscription.CustomerID, on: i.billOn}
+				byDay[i.billOn], bills = b, append(bills, b)
+			}
+			b.items = append(b.items, i)
+		}
+		subs = subs[n:]
+	}
+	slices.SortStableFunc(bills, func(a, b *nextBill) int { return a.on.Compare(b.on) })
+	return bills, nil
 }

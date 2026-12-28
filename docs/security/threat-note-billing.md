@@ -35,6 +35,8 @@ Who attacks: a customer who wants to owe less or to read others' bills, somebody
 ## Known gaps (accepted for now)
 
 - **Whoever controls the server controls the books.** Root can take the triggers away. The audit log would show another hash, if somebody kept a copy of it elsewhere, such as in [the backups](threat-note-backups.md). A time stamp by somebody else, as some countries ask for, is not there.
+- **What comes in each month is the most delicate number of a firm** ([ADR-0058](../adr/0058-the-numbers-the-exit-check-of-p3-and-v0.3.md)). Whoever may see sales sees it, and so does a program with *Bills and payments: See*. Such a program can read every bill anyway, and add them up itself.
+- **What is written down of each month** has IDs and amounts and no names. It stays when a customer is deleted, and then nothing says any more whose it was, apart from the audit log as long as that is kept.
 - **Names of payers are kept** with the payments that were booked, as books have to be. Nothing deletes them after the years that the law asks for.
 - **The statement by the maker that France wants** for programs with which consumers are billed is not there ([ADR-0047](../adr/0047-invoices-and-the-ledger.md), decision 18).
 - **The figures are help, and no tax return.** The guide asks to have an adviser look at the first ones.

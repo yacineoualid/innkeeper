@@ -99,6 +99,7 @@ func TestTakeBack(t *testing.T) {
 	if n := h.number(`SELECT count(*) FROM withdrawals WHERE sent = back AND back = 2190 AND NOT to_send`); n != 1 {
 		t.Errorf("%d went back by themselves", n)
 	}
+	h.endedBy("gone")
 }
 
 // TestEndDomain: a domain that has moved away takes the rest of its year along. What was billed for the
@@ -129,6 +130,7 @@ func TestEndDomain(t *testing.T) {
 	if n := h.number(`SELECT count(*) FROM subscriptions WHERE ended_at IS NULL`); n != 0 || h.owes(h.anna) != 1690 {
 		t.Errorf("%d contracts go on, and they owe %d", n, h.owes(h.anna))
 	}
+	h.endedBy("gone")
 }
 
 // TestEndDomainOnceRenewed: a year for which a domain was renewed moves along with it, although that has

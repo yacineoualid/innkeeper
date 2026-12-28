@@ -45,7 +45,7 @@ func (h *shop) end(id string, keepProject bool) (details map[string]string) {
 		if err != nil {
 			return err
 		}
-		details, err = h.s.End(h.ctx, tx, q, sub, org, End{KeepProject: keepProject, Reason: "It ended.", Now: h.now})
+		details, err = h.s.End(h.ctx, tx, q, sub, org, End{How: EndHost, KeepProject: keepProject, Reason: "It ended.", Now: h.now})
 		return err
 	})
 	h.ok("end something", err)

@@ -713,7 +713,7 @@ func (s *Service) undo(ctx context.Context, tx pgx.Tx, q *db.Queries, x right, w
 		}
 	}
 	for _, one := range ends {
-		details, err := s.cfg.Sales.End(ctx, tx, q, one.Subscription, h.org, sales.End{Now: now, By: user, Reason: letter.Reason()})
+		details, err := s.cfg.Sales.End(ctx, tx, q, one.Subscription, h.org, sales.End{Now: now, How: sales.EndWithdrawn, By: user, Reason: letter.Reason()})
 		if err != nil {
 			return letter, err
 		}

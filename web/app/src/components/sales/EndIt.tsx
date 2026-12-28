@@ -9,7 +9,7 @@ import {
   type ReadEndingResponse,
   type Subscription,
 } from "@innkeeper/api";
-import { Button, Notice } from "@innkeeper/ui";
+import { Button, Notice, TextArea } from "@innkeeper/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
@@ -88,6 +88,7 @@ export function EndIt({
   const client = createClient(EndingService, useTransport());
   const queries = useQueryClient();
   const [asks, setAsks] = useState(false);
+  const [ended, setEnded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const ending = useQuery(
@@ -125,6 +126,7 @@ export function EndIt({
             {s.becomes ? "Do not change it" : "Let it go on"}
           </Button>
         </div>
+        {ended && <Why request={request} name={name} />}
       </div>
     );
   }
@@ -152,7 +154,12 @@ export function EndIt({
           variant="danger"
           busy={busy}
           disabled={!ending.data}
-          onClick={() => void run(() => client.planEnding(request))}
+          onClick={() =>
+            void run(async () => {
+              await client.planEnding(request);
+              setEnded(true);
+            })
+          }
         >
           {ending.data?.endsOn ? `End it on ${formatDate(ending.data.endsOn)}` : "End it"}
         </Button>
@@ -161,5 +168,60 @@ export function EndIt({
         </Button>
       </div>
     </section>
+  );
+}
+
+/** Asks why, after it is done, so that nobody has to answer in order to leave (ADR-0058). */
+function Why({
+  request,
+  name,
+}: {
+  request: { customerId: string; subscriptionId: string };
+  name: string;
+}) {
+  const client = createClient(EndingService, useTransport());
+  const [words, setWords] = useState("");
+  const [state, setState] = useState<"asks" | "busy" | "said">("asks");
+  const [error, setError] = useState<string>();
+  if (state === "said") {
+    return (
+      <p role="status" className="text-sm">
+        Thank you. Your host can read it now.
+      </p>
+    );
+  }
+  return (
+    <form
+      aria-label={`Why you end ${name}`}
+      className="flex flex-col gap-3 rounded-md border border-line p-3"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        if (!words.trim()) return setError("Write something first, or leave it.");
+        setState("busy");
+        setError(undefined);
+        try {
+          await client.sayWhyItEnds({ ...request, words });
+          setState("said");
+        } catch (e) {
+          setError(errorMessage(e));
+          setState("asks");
+        }
+      }}
+    >
+      <TextArea
+        label="What was missing, or what went wrong?"
+        hint="It ends in any case. You do not have to answer this."
+        rows={3}
+        maxLength={1000}
+        value={words}
+        onChange={(e) => setWords(e.target.value)}
+        error={error}
+      />
+      <div>
+        <Button type="submit" busy={state === "busy"}>
+          Tell your host
+        </Button>
+      </div>
+    </form>
   );
 }

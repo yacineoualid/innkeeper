@@ -160,6 +160,7 @@ func TestEndWarned(t *testing.T) {
 	h.watch()
 	h.hour()
 	h.same("after all went back")
+	h.endedBy("stolen")
 }
 
 // TestEndWarnedTaken: what the bank has taken already is not given back twice.

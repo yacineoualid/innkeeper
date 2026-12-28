@@ -11,7 +11,7 @@ WHERE id = @id AND ended_at IS NULL;
 
 -- name: TakeBackEnding :exec
 -- Also of the extras that were to end with it.
-UPDATE subscriptions SET ends_on = NULL, ending_at = NULL, ending_by = NULL, ending_how = NULL, ends_with = NULL, keep_project = false, keep_money = false, becomes_price_id = NULL, taken_back = taken_back + 1
+UPDATE subscriptions SET ends_on = NULL, ending_at = NULL, ending_by = NULL, ending_how = NULL, ends_with = NULL, keep_project = false, keep_money = false, becomes_price_id = NULL, ending_why = '', taken_back = taken_back + 1
 WHERE (id = @id OR ends_with = @id) AND ended_at IS NULL;
 
 -- name: CustomersToEnd :many

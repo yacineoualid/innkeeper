@@ -26,6 +26,10 @@ service EndingService {
   rpc TakeBackEnding(TakeBackEndingRequest) returns (TakeBackEndingResponse) {
     option (innkeeper.options.v1.permission) = "billing.manage";
   }
+  // SayWhyItEnds writes down why somebody ended something, in their own words. Nobody has to.
+  rpc SayWhyItEnds(SayWhyItEndsRequest) returns (SayWhyItEndsResponse) {
+    option (innkeeper.options.v1.permission) = "billing.manage";
+  }
   // EndSubscription ends something that a customer has, now or on a day of your
   // choice.
   rpc EndSubscription(EndSubscriptionRequest) returns (EndSubscriptionResponse) {
@@ -108,6 +112,15 @@ message TakeBackEndingRequest {
 }
 
 message TakeBackEndingResponse {}
+
+message SayWhyItEndsRequest {
+  string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
+  string subscription_id = 2 [(innkeeper.options.v1.names) = NAMES_PART];
+  // Up to 1,000 characters. Empty takes back what was written.
+  string words = 3;
+}
+
+message SayWhyItEndsResponse {}
 
 message EndSubscriptionRequest {
   string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];

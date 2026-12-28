@@ -480,6 +480,103 @@ func (*TakeBackEndingResponse) Descriptor() ([]byte, []int) {
 	return file_innkeeper_billing_v1_endings_proto_rawDescGZIP(), []int{5}
 }
 
+type SayWhyItEndsRequest struct {
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	CustomerId     string                 `protobuf:"bytes,1,opt,name=customer_id,json=customerId,proto3" json:"customer_id,omitempty"`
+	SubscriptionId string                 `protobuf:"bytes,2,opt,name=subscription_id,json=subscriptionId,proto3" json:"subscription_id,omitempty"`
+	// Up to 1,000 characters. Empty takes back what was written.
+	Words         string `protobuf:"bytes,3,opt,name=words,proto3" json:"words,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SayWhyItEndsRequest) Reset() {
+	*x = SayWhyItEndsRequest{}
+	mi := &file_innkeeper_billing_v1_endings_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SayWhyItEndsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SayWhyItEndsRequest) ProtoMessage() {}
+
+func (x *SayWhyItEndsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_billing_v1_endings_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SayWhyItEndsRequest.ProtoReflect.Descriptor instead.
+func (*SayWhyItEndsRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_billing_v1_endings_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *SayWhyItEndsRequest) GetCustomerId() string {
+	if x != nil {
+		return x.CustomerId
+	}
+	return ""
+}
+
+func (x *SayWhyItEndsRequest) GetSubscriptionId() string {
+	if x != nil {
+		return x.SubscriptionId
+	}
+	return ""
+}
+
+func (x *SayWhyItEndsRequest) GetWords() string {
+	if x != nil {
+		return x.Words
+	}
+	return ""
+}
+
+type SayWhyItEndsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SayWhyItEndsResponse) Reset() {
+	*x = SayWhyItEndsResponse{}
+	mi := &file_innkeeper_billing_v1_endings_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SayWhyItEndsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SayWhyItEndsResponse) ProtoMessage() {}
+
+func (x *SayWhyItEndsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_billing_v1_endings_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SayWhyItEndsResponse.ProtoReflect.Descriptor instead.
+func (*SayWhyItEndsResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_billing_v1_endings_proto_rawDescGZIP(), []int{7}
+}
+
 type EndSubscriptionRequest struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	CustomerId     string                 `protobuf:"bytes,1,opt,name=customer_id,json=customerId,proto3" json:"customer_id,omitempty"`
@@ -496,7 +593,7 @@ type EndSubscriptionRequest struct {
 
 func (x *EndSubscriptionRequest) Reset() {
 	*x = EndSubscriptionRequest{}
-	mi := &file_innkeeper_billing_v1_endings_proto_msgTypes[6]
+	mi := &file_innkeeper_billing_v1_endings_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -508,7 +605,7 @@ func (x *EndSubscriptionRequest) String() string {
 func (*EndSubscriptionRequest) ProtoMessage() {}
 
 func (x *EndSubscriptionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_billing_v1_endings_proto_msgTypes[6]
+	mi := &file_innkeeper_billing_v1_endings_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -521,7 +618,7 @@ func (x *EndSubscriptionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EndSubscriptionRequest.ProtoReflect.Descriptor instead.
 func (*EndSubscriptionRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_billing_v1_endings_proto_rawDescGZIP(), []int{6}
+	return file_innkeeper_billing_v1_endings_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *EndSubscriptionRequest) GetCustomerId() string {
@@ -567,7 +664,7 @@ type EndSubscriptionResponse struct {
 
 func (x *EndSubscriptionResponse) Reset() {
 	*x = EndSubscriptionResponse{}
-	mi := &file_innkeeper_billing_v1_endings_proto_msgTypes[7]
+	mi := &file_innkeeper_billing_v1_endings_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -579,7 +676,7 @@ func (x *EndSubscriptionResponse) String() string {
 func (*EndSubscriptionResponse) ProtoMessage() {}
 
 func (x *EndSubscriptionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_billing_v1_endings_proto_msgTypes[7]
+	mi := &file_innkeeper_billing_v1_endings_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -592,7 +689,7 @@ func (x *EndSubscriptionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EndSubscriptionResponse.ProtoReflect.Descriptor instead.
 func (*EndSubscriptionResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_billing_v1_endings_proto_rawDescGZIP(), []int{7}
+	return file_innkeeper_billing_v1_endings_proto_rawDescGZIP(), []int{9}
 }
 
 type ListEndedRequest struct {
@@ -603,7 +700,7 @@ type ListEndedRequest struct {
 
 func (x *ListEndedRequest) Reset() {
 	*x = ListEndedRequest{}
-	mi := &file_innkeeper_billing_v1_endings_proto_msgTypes[8]
+	mi := &file_innkeeper_billing_v1_endings_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -615,7 +712,7 @@ func (x *ListEndedRequest) String() string {
 func (*ListEndedRequest) ProtoMessage() {}
 
 func (x *ListEndedRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_billing_v1_endings_proto_msgTypes[8]
+	mi := &file_innkeeper_billing_v1_endings_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -628,7 +725,7 @@ func (x *ListEndedRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListEndedRequest.ProtoReflect.Descriptor instead.
 func (*ListEndedRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_billing_v1_endings_proto_rawDescGZIP(), []int{8}
+	return file_innkeeper_billing_v1_endings_proto_rawDescGZIP(), []int{10}
 }
 
 // EndedProject is one whose product has ended. It is suspended.
@@ -654,7 +751,7 @@ type EndedProject struct {
 
 func (x *EndedProject) Reset() {
 	*x = EndedProject{}
-	mi := &file_innkeeper_billing_v1_endings_proto_msgTypes[9]
+	mi := &file_innkeeper_billing_v1_endings_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -666,7 +763,7 @@ func (x *EndedProject) String() string {
 func (*EndedProject) ProtoMessage() {}
 
 func (x *EndedProject) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_billing_v1_endings_proto_msgTypes[9]
+	mi := &file_innkeeper_billing_v1_endings_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -679,7 +776,7 @@ func (x *EndedProject) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EndedProject.ProtoReflect.Descriptor instead.
 func (*EndedProject) Descriptor() ([]byte, []int) {
-	return file_innkeeper_billing_v1_endings_proto_rawDescGZIP(), []int{9}
+	return file_innkeeper_billing_v1_endings_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *EndedProject) GetProjectId() string {
@@ -765,7 +862,7 @@ type ListEndedResponse struct {
 
 func (x *ListEndedResponse) Reset() {
 	*x = ListEndedResponse{}
-	mi := &file_innkeeper_billing_v1_endings_proto_msgTypes[10]
+	mi := &file_innkeeper_billing_v1_endings_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -777,7 +874,7 @@ func (x *ListEndedResponse) String() string {
 func (*ListEndedResponse) ProtoMessage() {}
 
 func (x *ListEndedResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_billing_v1_endings_proto_msgTypes[10]
+	mi := &file_innkeeper_billing_v1_endings_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -790,7 +887,7 @@ func (x *ListEndedResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListEndedResponse.ProtoReflect.Descriptor instead.
 func (*ListEndedResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_billing_v1_endings_proto_rawDescGZIP(), []int{10}
+	return file_innkeeper_billing_v1_endings_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *ListEndedResponse) GetProjects() []*EndedProject {
@@ -825,7 +922,7 @@ type SaveRemovalRequest struct {
 
 func (x *SaveRemovalRequest) Reset() {
 	*x = SaveRemovalRequest{}
-	mi := &file_innkeeper_billing_v1_endings_proto_msgTypes[11]
+	mi := &file_innkeeper_billing_v1_endings_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -837,7 +934,7 @@ func (x *SaveRemovalRequest) String() string {
 func (*SaveRemovalRequest) ProtoMessage() {}
 
 func (x *SaveRemovalRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_billing_v1_endings_proto_msgTypes[11]
+	mi := &file_innkeeper_billing_v1_endings_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -850,7 +947,7 @@ func (x *SaveRemovalRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SaveRemovalRequest.ProtoReflect.Descriptor instead.
 func (*SaveRemovalRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_billing_v1_endings_proto_rawDescGZIP(), []int{11}
+	return file_innkeeper_billing_v1_endings_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *SaveRemovalRequest) GetRemove() bool {
@@ -875,7 +972,7 @@ type SaveRemovalResponse struct {
 
 func (x *SaveRemovalResponse) Reset() {
 	*x = SaveRemovalResponse{}
-	mi := &file_innkeeper_billing_v1_endings_proto_msgTypes[12]
+	mi := &file_innkeeper_billing_v1_endings_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -887,7 +984,7 @@ func (x *SaveRemovalResponse) String() string {
 func (*SaveRemovalResponse) ProtoMessage() {}
 
 func (x *SaveRemovalResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_billing_v1_endings_proto_msgTypes[12]
+	mi := &file_innkeeper_billing_v1_endings_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -900,7 +997,7 @@ func (x *SaveRemovalResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SaveRemovalResponse.ProtoReflect.Descriptor instead.
 func (*SaveRemovalResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_billing_v1_endings_proto_rawDescGZIP(), []int{12}
+	return file_innkeeper_billing_v1_endings_proto_rawDescGZIP(), []int{14}
 }
 
 type KeepEndedRequest struct {
@@ -914,7 +1011,7 @@ type KeepEndedRequest struct {
 
 func (x *KeepEndedRequest) Reset() {
 	*x = KeepEndedRequest{}
-	mi := &file_innkeeper_billing_v1_endings_proto_msgTypes[13]
+	mi := &file_innkeeper_billing_v1_endings_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -926,7 +1023,7 @@ func (x *KeepEndedRequest) String() string {
 func (*KeepEndedRequest) ProtoMessage() {}
 
 func (x *KeepEndedRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_billing_v1_endings_proto_msgTypes[13]
+	mi := &file_innkeeper_billing_v1_endings_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -939,7 +1036,7 @@ func (x *KeepEndedRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use KeepEndedRequest.ProtoReflect.Descriptor instead.
 func (*KeepEndedRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_billing_v1_endings_proto_rawDescGZIP(), []int{13}
+	return file_innkeeper_billing_v1_endings_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *KeepEndedRequest) GetProjectId() string {
@@ -964,7 +1061,7 @@ type KeepEndedResponse struct {
 
 func (x *KeepEndedResponse) Reset() {
 	*x = KeepEndedResponse{}
-	mi := &file_innkeeper_billing_v1_endings_proto_msgTypes[14]
+	mi := &file_innkeeper_billing_v1_endings_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -976,7 +1073,7 @@ func (x *KeepEndedResponse) String() string {
 func (*KeepEndedResponse) ProtoMessage() {}
 
 func (x *KeepEndedResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_billing_v1_endings_proto_msgTypes[14]
+	mi := &file_innkeeper_billing_v1_endings_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -989,7 +1086,7 @@ func (x *KeepEndedResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use KeepEndedResponse.ProtoReflect.Descriptor instead.
 func (*KeepEndedResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_billing_v1_endings_proto_rawDescGZIP(), []int{14}
+	return file_innkeeper_billing_v1_endings_proto_rawDescGZIP(), []int{16}
 }
 
 type ListEndingsRequest struct {
@@ -1000,7 +1097,7 @@ type ListEndingsRequest struct {
 
 func (x *ListEndingsRequest) Reset() {
 	*x = ListEndingsRequest{}
-	mi := &file_innkeeper_billing_v1_endings_proto_msgTypes[15]
+	mi := &file_innkeeper_billing_v1_endings_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1012,7 +1109,7 @@ func (x *ListEndingsRequest) String() string {
 func (*ListEndingsRequest) ProtoMessage() {}
 
 func (x *ListEndingsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_billing_v1_endings_proto_msgTypes[15]
+	mi := &file_innkeeper_billing_v1_endings_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1025,7 +1122,7 @@ func (x *ListEndingsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListEndingsRequest.ProtoReflect.Descriptor instead.
 func (*ListEndingsRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_billing_v1_endings_proto_rawDescGZIP(), []int{15}
+	return file_innkeeper_billing_v1_endings_proto_rawDescGZIP(), []int{17}
 }
 
 // Ending is something that ends.
@@ -1048,7 +1145,7 @@ type Ending struct {
 
 func (x *Ending) Reset() {
 	*x = Ending{}
-	mi := &file_innkeeper_billing_v1_endings_proto_msgTypes[16]
+	mi := &file_innkeeper_billing_v1_endings_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1060,7 +1157,7 @@ func (x *Ending) String() string {
 func (*Ending) ProtoMessage() {}
 
 func (x *Ending) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_billing_v1_endings_proto_msgTypes[16]
+	mi := &file_innkeeper_billing_v1_endings_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1073,7 +1170,7 @@ func (x *Ending) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Ending.ProtoReflect.Descriptor instead.
 func (*Ending) Descriptor() ([]byte, []int) {
-	return file_innkeeper_billing_v1_endings_proto_rawDescGZIP(), []int{16}
+	return file_innkeeper_billing_v1_endings_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *Ending) GetSubscriptionId() string {
@@ -1151,7 +1248,7 @@ type MoneyBack struct {
 
 func (x *MoneyBack) Reset() {
 	*x = MoneyBack{}
-	mi := &file_innkeeper_billing_v1_endings_proto_msgTypes[17]
+	mi := &file_innkeeper_billing_v1_endings_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1163,7 +1260,7 @@ func (x *MoneyBack) String() string {
 func (*MoneyBack) ProtoMessage() {}
 
 func (x *MoneyBack) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_billing_v1_endings_proto_msgTypes[17]
+	mi := &file_innkeeper_billing_v1_endings_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1176,7 +1273,7 @@ func (x *MoneyBack) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MoneyBack.ProtoReflect.Descriptor instead.
 func (*MoneyBack) Descriptor() ([]byte, []int) {
-	return file_innkeeper_billing_v1_endings_proto_rawDescGZIP(), []int{17}
+	return file_innkeeper_billing_v1_endings_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *MoneyBack) GetCustomerId() string {
@@ -1215,7 +1312,7 @@ type ListEndingsResponse struct {
 
 func (x *ListEndingsResponse) Reset() {
 	*x = ListEndingsResponse{}
-	mi := &file_innkeeper_billing_v1_endings_proto_msgTypes[18]
+	mi := &file_innkeeper_billing_v1_endings_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1227,7 +1324,7 @@ func (x *ListEndingsResponse) String() string {
 func (*ListEndingsResponse) ProtoMessage() {}
 
 func (x *ListEndingsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_billing_v1_endings_proto_msgTypes[18]
+	mi := &file_innkeeper_billing_v1_endings_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1240,7 +1337,7 @@ func (x *ListEndingsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListEndingsResponse.ProtoReflect.Descriptor instead.
 func (*ListEndingsResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_billing_v1_endings_proto_rawDescGZIP(), []int{18}
+	return file_innkeeper_billing_v1_endings_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *ListEndingsResponse) GetEndings() []*Ending {
@@ -1281,7 +1378,7 @@ type SaveEndingRulesRequest struct {
 
 func (x *SaveEndingRulesRequest) Reset() {
 	*x = SaveEndingRulesRequest{}
-	mi := &file_innkeeper_billing_v1_endings_proto_msgTypes[19]
+	mi := &file_innkeeper_billing_v1_endings_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1293,7 +1390,7 @@ func (x *SaveEndingRulesRequest) String() string {
 func (*SaveEndingRulesRequest) ProtoMessage() {}
 
 func (x *SaveEndingRulesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_billing_v1_endings_proto_msgTypes[19]
+	mi := &file_innkeeper_billing_v1_endings_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1306,7 +1403,7 @@ func (x *SaveEndingRulesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SaveEndingRulesRequest.ProtoReflect.Descriptor instead.
 func (*SaveEndingRulesRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_billing_v1_endings_proto_rawDescGZIP(), []int{19}
+	return file_innkeeper_billing_v1_endings_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *SaveEndingRulesRequest) GetLeaveEarly() bool {
@@ -1331,7 +1428,7 @@ type SaveEndingRulesResponse struct {
 
 func (x *SaveEndingRulesResponse) Reset() {
 	*x = SaveEndingRulesResponse{}
-	mi := &file_innkeeper_billing_v1_endings_proto_msgTypes[20]
+	mi := &file_innkeeper_billing_v1_endings_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1343,7 +1440,7 @@ func (x *SaveEndingRulesResponse) String() string {
 func (*SaveEndingRulesResponse) ProtoMessage() {}
 
 func (x *SaveEndingRulesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_billing_v1_endings_proto_msgTypes[20]
+	mi := &file_innkeeper_billing_v1_endings_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1356,7 +1453,7 @@ func (x *SaveEndingRulesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SaveEndingRulesResponse.ProtoReflect.Descriptor instead.
 func (*SaveEndingRulesResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_billing_v1_endings_proto_rawDescGZIP(), []int{20}
+	return file_innkeeper_billing_v1_endings_proto_rawDescGZIP(), []int{22}
 }
 
 var File_innkeeper_billing_v1_endings_proto protoreflect.FileDescriptor
@@ -1392,7 +1489,14 @@ const file_innkeeper_billing_v1_endings_proto_rawDesc = "" +
 	"customerId\x12-\n" +
 	"\x0fsubscription_id\x18\x02 \x01(\tB\x04\x98\xf4\x18\n" +
 	"R\x0esubscriptionId\"\x18\n" +
-	"\x16TakeBackEndingResponse\"\xe5\x01\n" +
+	"\x16TakeBackEndingResponse\"\x81\x01\n" +
+	"\x13SayWhyItEndsRequest\x12%\n" +
+	"\vcustomer_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\rR\n" +
+	"customerId\x12-\n" +
+	"\x0fsubscription_id\x18\x02 \x01(\tB\x04\x98\xf4\x18\n" +
+	"R\x0esubscriptionId\x12\x14\n" +
+	"\x05words\x18\x03 \x01(\tR\x05words\"\x16\n" +
+	"\x14SayWhyItEndsResponse\"\xe5\x01\n" +
 	"\x16EndSubscriptionRequest\x12%\n" +
 	"\vcustomer_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\rR\n" +
 	"customerId\x12-\n" +
@@ -1474,13 +1578,15 @@ const file_innkeeper_billing_v1_endings_proto_rawDesc = "" +
 	"\x15ENDED_WAIT_NO_BACKUPS\x10\x01\x12\x14\n" +
 	"\x10ENDED_WAIT_STAFF\x10\x02\x12\x15\n" +
 	"\x11ENDED_WAIT_NOBODY\x10\x03\x12\x1c\n" +
-	"\x18ENDED_WAIT_BACKUP_FAILED\x10\x042\x9b\t\n" +
+	"\x18ENDED_WAIT_BACKUP_FAILED\x10\x042\x96\n" +
+	"\n" +
 	"\rEndingService\x12t\n" +
 	"\n" +
 	"ReadEnding\x12'.innkeeper.billing.v1.ReadEndingRequest\x1a(.innkeeper.billing.v1.ReadEndingResponse\"\x13\xd2\xf3\x18\fbilling.read\x90\x02\x01\x12s\n" +
 	"\n" +
 	"PlanEnding\x12'.innkeeper.billing.v1.PlanEndingRequest\x1a(.innkeeper.billing.v1.PlanEndingResponse\"\x12\xd2\xf3\x18\x0ebilling.manage\x12\x7f\n" +
-	"\x0eTakeBackEnding\x12+.innkeeper.billing.v1.TakeBackEndingRequest\x1a,.innkeeper.billing.v1.TakeBackEndingResponse\"\x12\xd2\xf3\x18\x0ebilling.manage\x12\xcc\x01\n" +
+	"\x0eTakeBackEnding\x12+.innkeeper.billing.v1.TakeBackEndingRequest\x1a,.innkeeper.billing.v1.TakeBackEndingResponse\"\x12\xd2\xf3\x18\x0ebilling.manage\x12y\n" +
+	"\fSayWhyItEnds\x12).innkeeper.billing.v1.SayWhyItEndsRequest\x1a*.innkeeper.billing.v1.SayWhyItEndsResponse\"\x12\xd2\xf3\x18\x0ebilling.manage\x12\xcc\x01\n" +
 	"\x0fEndSubscription\x12,.innkeeper.billing.v1.EndSubscriptionRequest\x1a-.innkeeper.billing.v1.EndSubscriptionResponse\"\\\xd2\xf3\x18\fsales.manage\xea\xf3\x18H\n" +
 	"\bproducts\x1a</customers/{customer_id}/subscriptions/{subscription_id}/end\x12u\n" +
 	"\vListEndings\x12(.innkeeper.billing.v1.ListEndingsRequest\x1a).innkeeper.billing.v1.ListEndingsResponse\"\x11\xd2\xf3\x18\n" +
@@ -1505,7 +1611,7 @@ func file_innkeeper_billing_v1_endings_proto_rawDescGZIP() []byte {
 }
 
 var file_innkeeper_billing_v1_endings_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_innkeeper_billing_v1_endings_proto_msgTypes = make([]protoimpl.MessageInfo, 21)
+var file_innkeeper_billing_v1_endings_proto_msgTypes = make([]protoimpl.MessageInfo, 23)
 var file_innkeeper_billing_v1_endings_proto_goTypes = []any{
 	(EndingRule)(0),                 // 0: innkeeper.billing.v1.EndingRule
 	(EndedWait)(0),                  // 1: innkeeper.billing.v1.EndedWait
@@ -1515,63 +1621,67 @@ var file_innkeeper_billing_v1_endings_proto_goTypes = []any{
 	(*PlanEndingResponse)(nil),      // 5: innkeeper.billing.v1.PlanEndingResponse
 	(*TakeBackEndingRequest)(nil),   // 6: innkeeper.billing.v1.TakeBackEndingRequest
 	(*TakeBackEndingResponse)(nil),  // 7: innkeeper.billing.v1.TakeBackEndingResponse
-	(*EndSubscriptionRequest)(nil),  // 8: innkeeper.billing.v1.EndSubscriptionRequest
-	(*EndSubscriptionResponse)(nil), // 9: innkeeper.billing.v1.EndSubscriptionResponse
-	(*ListEndedRequest)(nil),        // 10: innkeeper.billing.v1.ListEndedRequest
-	(*EndedProject)(nil),            // 11: innkeeper.billing.v1.EndedProject
-	(*ListEndedResponse)(nil),       // 12: innkeeper.billing.v1.ListEndedResponse
-	(*SaveRemovalRequest)(nil),      // 13: innkeeper.billing.v1.SaveRemovalRequest
-	(*SaveRemovalResponse)(nil),     // 14: innkeeper.billing.v1.SaveRemovalResponse
-	(*KeepEndedRequest)(nil),        // 15: innkeeper.billing.v1.KeepEndedRequest
-	(*KeepEndedResponse)(nil),       // 16: innkeeper.billing.v1.KeepEndedResponse
-	(*ListEndingsRequest)(nil),      // 17: innkeeper.billing.v1.ListEndingsRequest
-	(*Ending)(nil),                  // 18: innkeeper.billing.v1.Ending
-	(*MoneyBack)(nil),               // 19: innkeeper.billing.v1.MoneyBack
-	(*ListEndingsResponse)(nil),     // 20: innkeeper.billing.v1.ListEndingsResponse
-	(*SaveEndingRulesRequest)(nil),  // 21: innkeeper.billing.v1.SaveEndingRulesRequest
-	(*SaveEndingRulesResponse)(nil), // 22: innkeeper.billing.v1.SaveEndingRulesResponse
-	(*timestamppb.Timestamp)(nil),   // 23: google.protobuf.Timestamp
-	(*v1.Money)(nil),                // 24: innkeeper.sales.v1.Money
+	(*SayWhyItEndsRequest)(nil),     // 8: innkeeper.billing.v1.SayWhyItEndsRequest
+	(*SayWhyItEndsResponse)(nil),    // 9: innkeeper.billing.v1.SayWhyItEndsResponse
+	(*EndSubscriptionRequest)(nil),  // 10: innkeeper.billing.v1.EndSubscriptionRequest
+	(*EndSubscriptionResponse)(nil), // 11: innkeeper.billing.v1.EndSubscriptionResponse
+	(*ListEndedRequest)(nil),        // 12: innkeeper.billing.v1.ListEndedRequest
+	(*EndedProject)(nil),            // 13: innkeeper.billing.v1.EndedProject
+	(*ListEndedResponse)(nil),       // 14: innkeeper.billing.v1.ListEndedResponse
+	(*SaveRemovalRequest)(nil),      // 15: innkeeper.billing.v1.SaveRemovalRequest
+	(*SaveRemovalResponse)(nil),     // 16: innkeeper.billing.v1.SaveRemovalResponse
+	(*KeepEndedRequest)(nil),        // 17: innkeeper.billing.v1.KeepEndedRequest
+	(*KeepEndedResponse)(nil),       // 18: innkeeper.billing.v1.KeepEndedResponse
+	(*ListEndingsRequest)(nil),      // 19: innkeeper.billing.v1.ListEndingsRequest
+	(*Ending)(nil),                  // 20: innkeeper.billing.v1.Ending
+	(*MoneyBack)(nil),               // 21: innkeeper.billing.v1.MoneyBack
+	(*ListEndingsResponse)(nil),     // 22: innkeeper.billing.v1.ListEndingsResponse
+	(*SaveEndingRulesRequest)(nil),  // 23: innkeeper.billing.v1.SaveEndingRulesRequest
+	(*SaveEndingRulesResponse)(nil), // 24: innkeeper.billing.v1.SaveEndingRulesResponse
+	(*timestamppb.Timestamp)(nil),   // 25: google.protobuf.Timestamp
+	(*v1.Money)(nil),                // 26: innkeeper.sales.v1.Money
 }
 var file_innkeeper_billing_v1_endings_proto_depIdxs = []int32{
-	23, // 0: innkeeper.billing.v1.ReadEndingResponse.ends_on:type_name -> google.protobuf.Timestamp
+	25, // 0: innkeeper.billing.v1.ReadEndingResponse.ends_on:type_name -> google.protobuf.Timestamp
 	0,  // 1: innkeeper.billing.v1.ReadEndingResponse.rule:type_name -> innkeeper.billing.v1.EndingRule
-	24, // 2: innkeeper.billing.v1.ReadEndingResponse.comes_back:type_name -> innkeeper.sales.v1.Money
-	23, // 3: innkeeper.billing.v1.ReadEndingResponse.domain_until:type_name -> google.protobuf.Timestamp
-	23, // 4: innkeeper.billing.v1.PlanEndingResponse.ends_on:type_name -> google.protobuf.Timestamp
-	23, // 5: innkeeper.billing.v1.EndSubscriptionRequest.ends_on:type_name -> google.protobuf.Timestamp
-	23, // 6: innkeeper.billing.v1.EndedProject.ended_on:type_name -> google.protobuf.Timestamp
-	23, // 7: innkeeper.billing.v1.EndedProject.remove_on:type_name -> google.protobuf.Timestamp
-	23, // 8: innkeeper.billing.v1.EndedProject.said_on:type_name -> google.protobuf.Timestamp
-	23, // 9: innkeeper.billing.v1.EndedProject.keep_until:type_name -> google.protobuf.Timestamp
+	26, // 2: innkeeper.billing.v1.ReadEndingResponse.comes_back:type_name -> innkeeper.sales.v1.Money
+	25, // 3: innkeeper.billing.v1.ReadEndingResponse.domain_until:type_name -> google.protobuf.Timestamp
+	25, // 4: innkeeper.billing.v1.PlanEndingResponse.ends_on:type_name -> google.protobuf.Timestamp
+	25, // 5: innkeeper.billing.v1.EndSubscriptionRequest.ends_on:type_name -> google.protobuf.Timestamp
+	25, // 6: innkeeper.billing.v1.EndedProject.ended_on:type_name -> google.protobuf.Timestamp
+	25, // 7: innkeeper.billing.v1.EndedProject.remove_on:type_name -> google.protobuf.Timestamp
+	25, // 8: innkeeper.billing.v1.EndedProject.said_on:type_name -> google.protobuf.Timestamp
+	25, // 9: innkeeper.billing.v1.EndedProject.keep_until:type_name -> google.protobuf.Timestamp
 	1,  // 10: innkeeper.billing.v1.EndedProject.wait:type_name -> innkeeper.billing.v1.EndedWait
-	11, // 11: innkeeper.billing.v1.ListEndedResponse.projects:type_name -> innkeeper.billing.v1.EndedProject
-	23, // 12: innkeeper.billing.v1.KeepEndedRequest.until:type_name -> google.protobuf.Timestamp
-	23, // 13: innkeeper.billing.v1.Ending.ends_on:type_name -> google.protobuf.Timestamp
-	23, // 14: innkeeper.billing.v1.Ending.said_at:type_name -> google.protobuf.Timestamp
-	24, // 15: innkeeper.billing.v1.MoneyBack.amount:type_name -> innkeeper.sales.v1.Money
-	18, // 16: innkeeper.billing.v1.ListEndingsResponse.endings:type_name -> innkeeper.billing.v1.Ending
-	19, // 17: innkeeper.billing.v1.ListEndingsResponse.money_back:type_name -> innkeeper.billing.v1.MoneyBack
+	13, // 11: innkeeper.billing.v1.ListEndedResponse.projects:type_name -> innkeeper.billing.v1.EndedProject
+	25, // 12: innkeeper.billing.v1.KeepEndedRequest.until:type_name -> google.protobuf.Timestamp
+	25, // 13: innkeeper.billing.v1.Ending.ends_on:type_name -> google.protobuf.Timestamp
+	25, // 14: innkeeper.billing.v1.Ending.said_at:type_name -> google.protobuf.Timestamp
+	26, // 15: innkeeper.billing.v1.MoneyBack.amount:type_name -> innkeeper.sales.v1.Money
+	20, // 16: innkeeper.billing.v1.ListEndingsResponse.endings:type_name -> innkeeper.billing.v1.Ending
+	21, // 17: innkeeper.billing.v1.ListEndingsResponse.money_back:type_name -> innkeeper.billing.v1.MoneyBack
 	2,  // 18: innkeeper.billing.v1.EndingService.ReadEnding:input_type -> innkeeper.billing.v1.ReadEndingRequest
 	4,  // 19: innkeeper.billing.v1.EndingService.PlanEnding:input_type -> innkeeper.billing.v1.PlanEndingRequest
 	6,  // 20: innkeeper.billing.v1.EndingService.TakeBackEnding:input_type -> innkeeper.billing.v1.TakeBackEndingRequest
-	8,  // 21: innkeeper.billing.v1.EndingService.EndSubscription:input_type -> innkeeper.billing.v1.EndSubscriptionRequest
-	17, // 22: innkeeper.billing.v1.EndingService.ListEndings:input_type -> innkeeper.billing.v1.ListEndingsRequest
-	21, // 23: innkeeper.billing.v1.EndingService.SaveEndingRules:input_type -> innkeeper.billing.v1.SaveEndingRulesRequest
-	10, // 24: innkeeper.billing.v1.EndingService.ListEnded:input_type -> innkeeper.billing.v1.ListEndedRequest
-	13, // 25: innkeeper.billing.v1.EndingService.SaveRemoval:input_type -> innkeeper.billing.v1.SaveRemovalRequest
-	15, // 26: innkeeper.billing.v1.EndingService.KeepEnded:input_type -> innkeeper.billing.v1.KeepEndedRequest
-	3,  // 27: innkeeper.billing.v1.EndingService.ReadEnding:output_type -> innkeeper.billing.v1.ReadEndingResponse
-	5,  // 28: innkeeper.billing.v1.EndingService.PlanEnding:output_type -> innkeeper.billing.v1.PlanEndingResponse
-	7,  // 29: innkeeper.billing.v1.EndingService.TakeBackEnding:output_type -> innkeeper.billing.v1.TakeBackEndingResponse
-	9,  // 30: innkeeper.billing.v1.EndingService.EndSubscription:output_type -> innkeeper.billing.v1.EndSubscriptionResponse
-	20, // 31: innkeeper.billing.v1.EndingService.ListEndings:output_type -> innkeeper.billing.v1.ListEndingsResponse
-	22, // 32: innkeeper.billing.v1.EndingService.SaveEndingRules:output_type -> innkeeper.billing.v1.SaveEndingRulesResponse
-	12, // 33: innkeeper.billing.v1.EndingService.ListEnded:output_type -> innkeeper.billing.v1.ListEndedResponse
-	14, // 34: innkeeper.billing.v1.EndingService.SaveRemoval:output_type -> innkeeper.billing.v1.SaveRemovalResponse
-	16, // 35: innkeeper.billing.v1.EndingService.KeepEnded:output_type -> innkeeper.billing.v1.KeepEndedResponse
-	27, // [27:36] is the sub-list for method output_type
-	18, // [18:27] is the sub-list for method input_type
+	8,  // 21: innkeeper.billing.v1.EndingService.SayWhyItEnds:input_type -> innkeeper.billing.v1.SayWhyItEndsRequest
+	10, // 22: innkeeper.billing.v1.EndingService.EndSubscription:input_type -> innkeeper.billing.v1.EndSubscriptionRequest
+	19, // 23: innkeeper.billing.v1.EndingService.ListEndings:input_type -> innkeeper.billing.v1.ListEndingsRequest
+	23, // 24: innkeeper.billing.v1.EndingService.SaveEndingRules:input_type -> innkeeper.billing.v1.SaveEndingRulesRequest
+	12, // 25: innkeeper.billing.v1.EndingService.ListEnded:input_type -> innkeeper.billing.v1.ListEndedRequest
+	15, // 26: innkeeper.billing.v1.EndingService.SaveRemoval:input_type -> innkeeper.billing.v1.SaveRemovalRequest
+	17, // 27: innkeeper.billing.v1.EndingService.KeepEnded:input_type -> innkeeper.billing.v1.KeepEndedRequest
+	3,  // 28: innkeeper.billing.v1.EndingService.ReadEnding:output_type -> innkeeper.billing.v1.ReadEndingResponse
+	5,  // 29: innkeeper.billing.v1.EndingService.PlanEnding:output_type -> innkeeper.billing.v1.PlanEndingResponse
+	7,  // 30: innkeeper.billing.v1.EndingService.TakeBackEnding:output_type -> innkeeper.billing.v1.TakeBackEndingResponse
+	9,  // 31: innkeeper.billing.v1.EndingService.SayWhyItEnds:output_type -> innkeeper.billing.v1.SayWhyItEndsResponse
+	11, // 32: innkeeper.billing.v1.EndingService.EndSubscription:output_type -> innkeeper.billing.v1.EndSubscriptionResponse
+	22, // 33: innkeeper.billing.v1.EndingService.ListEndings:output_type -> innkeeper.billing.v1.ListEndingsResponse
+	24, // 34: innkeeper.billing.v1.EndingService.SaveEndingRules:output_type -> innkeeper.billing.v1.SaveEndingRulesResponse
+	14, // 35: innkeeper.billing.v1.EndingService.ListEnded:output_type -> innkeeper.billing.v1.ListEndedResponse
+	16, // 36: innkeeper.billing.v1.EndingService.SaveRemoval:output_type -> innkeeper.billing.v1.SaveRemovalResponse
+	18, // 37: innkeeper.billing.v1.EndingService.KeepEnded:output_type -> innkeeper.billing.v1.KeepEndedResponse
+	28, // [28:38] is the sub-list for method output_type
+	18, // [18:28] is the sub-list for method input_type
 	18, // [18:18] is the sub-list for extension type_name
 	18, // [18:18] is the sub-list for extension extendee
 	0,  // [0:18] is the sub-list for field type_name
@@ -1588,7 +1698,7 @@ func file_innkeeper_billing_v1_endings_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_innkeeper_billing_v1_endings_proto_rawDesc), len(file_innkeeper_billing_v1_endings_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   21,
+			NumMessages:   23,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

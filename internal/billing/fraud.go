@@ -369,7 +369,7 @@ func (s *Service) endFraud(ctx context.Context, tx pgx.Tx, q *db.Queries, h havi
 				continue
 			}
 			done[one.Subscription.ID] = true
-			details, err := s.cfg.Sales.End(ctx, tx, q, one.Subscription, h.org, sales.End{Now: h.now, By: &by.User, Reason: s.letter(h, one, h.today).Reason()})
+			details, err := s.cfg.Sales.End(ctx, tx, q, one.Subscription, h.org, sales.End{Now: h.now, How: sales.EndStolen, By: &by.User, Reason: s.letter(h, one, h.today).Reason()})
 			if err != nil {
 				return err
 			}

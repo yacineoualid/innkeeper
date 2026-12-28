@@ -17,7 +17,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file innkeeper/billing/v1/endings.proto.
  */
 export const file_innkeeper_billing_v1_endings: GenFile = /*@__PURE__*/
-  fileDesc("CiJpbm5rZWVwZXIvYmlsbGluZy92MS9lbmRpbmdzLnByb3RvEhRpbm5rZWVwZXIuYmlsbGluZy52MSJNChFSZWFkRW5kaW5nUmVxdWVzdBIZCgtjdXN0b21lcl9pZBgBIAEoCUIEmPQYDRIdCg9zdWJzY3JpcHRpb25faWQYAiABKAlCBJj0GAoijQIKElJlYWRFbmRpbmdSZXNwb25zZRIrCgdlbmRzX29uGAEgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgRydWxlGAIgASgOMiAuaW5ua2VlcGVyLmJpbGxpbmcudjEuRW5kaW5nUnVsZRIUCgxwcm9qZWN0X25hbWUYAyABKAkSDgoGZXh0cmFzGAQgAygJEi0KCmNvbWVzX2JhY2sYBSABKAsyGS5pbm5rZWVwZXIuc2FsZXMudjEuTW9uZXkSEwoLZG9tYWluX25hbWUYBiABKAkSMAoMZG9tYWluX3VudGlsGAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJNChFQbGFuRW5kaW5nUmVxdWVzdBIZCgtjdXN0b21lcl9pZBgBIAEoCUIEmPQYDRIdCg9zdWJzY3JpcHRpb25faWQYAiABKAlCBJj0GAoiVAoSUGxhbkVuZGluZ1Jlc3BvbnNlEisKB2VuZHNfb24YASABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhEKCWNvbmZpcm1lZBgCIAEoCCJRChVUYWtlQmFja0VuZGluZ1JlcXVlc3QSGQoLY3VzdG9tZXJfaWQYASABKAlCBJj0GA0SHQoPc3Vic2NyaXB0aW9uX2lkGAIgASgJQgSY9BgKIhgKFlRha2VCYWNrRW5kaW5nUmVzcG9uc2UiqQEKFkVuZFN1YnNjcmlwdGlvblJlcXVlc3QSGQoLY3VzdG9tZXJfaWQYASABKAlCBJj0GA0SHQoPc3Vic2NyaXB0aW9uX2lkGAIgASgJQgSY9BgKEisKB2VuZHNfb24YAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhQKDGtlZXBfcHJvamVjdBgEIAEoCBISCgprZWVwX21vbmV5GAUgASgIIhkKF0VuZFN1YnNjcmlwdGlvblJlc3BvbnNlIhIKEExpc3RFbmRlZFJlcXVlc3Qi1gIKDEVuZGVkUHJvamVjdBISCgpwcm9qZWN0X2lkGAEgASgJEgwKBG5hbWUYAiABKAkSEwoLY3VzdG9tZXJfaWQYAyABKAkSFQoNY3VzdG9tZXJfbmFtZRgEIAEoCRIsCghlbmRlZF9vbhgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLQoJcmVtb3ZlX29uGAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIrCgdzYWlkX29uGAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgprZWVwX3VudGlsGAggASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBItCgR3YWl0GAkgASgOMh8uaW5ua2VlcGVyLmJpbGxpbmcudjEuRW5kZWRXYWl0Eg8KB3Byb2JsZW0YCiABKAkibgoRTGlzdEVuZGVkUmVzcG9uc2USNAoIcHJvamVjdHMYASADKAsyIi5pbm5rZWVwZXIuYmlsbGluZy52MS5FbmRlZFByb2plY3QSDgoGcmVtb3ZlGAIgASgIEhMKC3JlbW92ZV9kYXlzGAMgASgNIjkKElNhdmVSZW1vdmFsUmVxdWVzdBIOCgZyZW1vdmUYASABKAgSEwoLcmVtb3ZlX2RheXMYAiABKA0iFQoTU2F2ZVJlbW92YWxSZXNwb25zZSJXChBLZWVwRW5kZWRSZXF1ZXN0EhgKCnByb2plY3RfaWQYASABKAlCBJj0GAwSKQoFdW50aWwYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIhMKEUtlZXBFbmRlZFJlc3BvbnNlIhQKEkxpc3RFbmRpbmdzUmVxdWVzdCLzAQoGRW5kaW5nEhcKD3N1YnNjcmlwdGlvbl9pZBgBIAEoCRITCgtjdXN0b21lcl9pZBgCIAEoCRIVCg1jdXN0b21lcl9uYW1lGAMgASgJEhMKC2Rlc2NyaXB0aW9uGAQgASgJEisKB2VuZHNfb24YBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEisKB3NhaWRfYXQYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg8KB3NhaWRfYnkYByABKAkSEwoLYnlfY3VzdG9tZXIYCCABKAgSDwoHYmVjb21lcxgJIAEoCSJiCglNb25leUJhY2sSEwoLY3VzdG9tZXJfaWQYASABKAkSFQoNY3VzdG9tZXJfbmFtZRgCIAEoCRIpCgZhbW91bnQYAyABKAsyGS5pbm5rZWVwZXIuc2FsZXMudjEuTW9uZXkioAEKE0xpc3RFbmRpbmdzUmVzcG9uc2USLQoHZW5kaW5ncxgBIAMoCzIcLmlubmtlZXBlci5iaWxsaW5nLnYxLkVuZGluZxIzCgptb25leV9iYWNrGAIgAygLMh8uaW5ua2VlcGVyLmJpbGxpbmcudjEuTW9uZXlCYWNrEhMKC2xlYXZlX2Vhcmx5GAMgASgIEhAKCGFsbF9iYWNrGAQgASgIIj8KFlNhdmVFbmRpbmdSdWxlc1JlcXVlc3QSEwoLbGVhdmVfZWFybHkYASABKAgSEAoIYWxsX2JhY2sYAiABKAgiGQoXU2F2ZUVuZGluZ1J1bGVzUmVzcG9uc2UqWQoKRW5kaW5nUnVsZRIbChdFTkRJTkdfUlVMRV9VTlNQRUNJRklFRBAAEhYKEkVORElOR19SVUxFX1BFUklPRBABEhYKEkVORElOR19SVUxFX05PVElDRRACKo0BCglFbmRlZFdhaXQSGgoWRU5ERURfV0FJVF9VTlNQRUNJRklFRBAAEhkKFUVOREVEX1dBSVRfTk9fQkFDS1VQUxABEhQKEEVOREVEX1dBSVRfU1RBRkYQAhIVChFFTkRFRF9XQUlUX05PQk9EWRADEhwKGEVOREVEX1dBSVRfQkFDS1VQX0ZBSUxFRBAEMpsJCg1FbmRpbmdTZXJ2aWNlEnQKClJlYWRFbmRpbmcSJy5pbm5rZWVwZXIuYmlsbGluZy52MS5SZWFkRW5kaW5nUmVxdWVzdBooLmlubmtlZXBlci5iaWxsaW5nLnYxLlJlYWRFbmRpbmdSZXNwb25zZSITkAIB0vMYDGJpbGxpbmcucmVhZBJzCgpQbGFuRW5kaW5nEicuaW5ua2VlcGVyLmJpbGxpbmcudjEuUGxhbkVuZGluZ1JlcXVlc3QaKC5pbm5rZWVwZXIuYmlsbGluZy52MS5QbGFuRW5kaW5nUmVzcG9uc2UiEtLzGA5iaWxsaW5nLm1hbmFnZRJ/Cg5UYWtlQmFja0VuZGluZxIrLmlubmtlZXBlci5iaWxsaW5nLnYxLlRha2VCYWNrRW5kaW5nUmVxdWVzdBosLmlubmtlZXBlci5iaWxsaW5nLnYxLlRha2VCYWNrRW5kaW5nUmVzcG9uc2UiEtLzGA5iaWxsaW5nLm1hbmFnZRLMAQoPRW5kU3Vic2NyaXB0aW9uEiwuaW5ua2VlcGVyLmJpbGxpbmcudjEuRW5kU3Vic2NyaXB0aW9uUmVxdWVzdBotLmlubmtlZXBlci5iaWxsaW5nLnYxLkVuZFN1YnNjcmlwdGlvblJlc3BvbnNlIlzS8xgMc2FsZXMubWFuYWdl6vMYSAoIcHJvZHVjdHMaPC9jdXN0b21lcnMve2N1c3RvbWVyX2lkfS9zdWJzY3JpcHRpb25zL3tzdWJzY3JpcHRpb25faWR9L2VuZBJ1CgtMaXN0RW5kaW5ncxIoLmlubmtlZXBlci5iaWxsaW5nLnYxLkxpc3RFbmRpbmdzUmVxdWVzdBopLmlubmtlZXBlci5iaWxsaW5nLnYxLkxpc3RFbmRpbmdzUmVzcG9uc2UiEZACAdLzGApzYWxlcy5yZWFkEoABCg9TYXZlRW5kaW5nUnVsZXMSLC5pbm5rZWVwZXIuYmlsbGluZy52MS5TYXZlRW5kaW5nUnVsZXNSZXF1ZXN0Gi0uaW5ua2VlcGVyLmJpbGxpbmcudjEuU2F2ZUVuZGluZ1J1bGVzUmVzcG9uc2UiENLzGAxzYWxlcy5tYW5hZ2USbwoJTGlzdEVuZGVkEiYuaW5ua2VlcGVyLmJpbGxpbmcudjEuTGlzdEVuZGVkUmVxdWVzdBonLmlubmtlZXBlci5iaWxsaW5nLnYxLkxpc3RFbmRlZFJlc3BvbnNlIhGQAgHS8xgKc2FsZXMucmVhZBJ0CgtTYXZlUmVtb3ZhbBIoLmlubmtlZXBlci5iaWxsaW5nLnYxLlNhdmVSZW1vdmFsUmVxdWVzdBopLmlubmtlZXBlci5iaWxsaW5nLnYxLlNhdmVSZW1vdmFsUmVzcG9uc2UiENLzGAxzYWxlcy5tYW5hZ2USbgoJS2VlcEVuZGVkEiYuaW5ua2VlcGVyLmJpbGxpbmcudjEuS2VlcEVuZGVkUmVxdWVzdBonLmlubmtlZXBlci5iaWxsaW5nLnYxLktlZXBFbmRlZFJlc3BvbnNlIhDS8xgMc2FsZXMubWFuYWdlQuMBChhjb20uaW5ua2VlcGVyLmJpbGxpbmcudjFCDEVuZGluZ3NQcm90b1ABWkdnaXRodWIuY29tL3lhY2luZW91YWxpZC9pbm5rZWVwZXIvZ2VuL2dvL2lubmtlZXBlci9iaWxsaW5nL3YxO2JpbGxpbmd2MaICA0lCWKoCFElubmtlZXBlci5CaWxsaW5nLlYxygIUSW5ua2VlcGVyXEJpbGxpbmdcVjHiAiBJbm5rZWVwZXJcQmlsbGluZ1xWMVxHUEJNZXRhZGF0YeoCFklubmtlZXBlcjo6QmlsbGluZzo6VjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_innkeeper_options_v1_options, file_innkeeper_sales_v1_money]);
+  fileDesc("CiJpbm5rZWVwZXIvYmlsbGluZy92MS9lbmRpbmdzLnByb3RvEhRpbm5rZWVwZXIuYmlsbGluZy52MSJNChFSZWFkRW5kaW5nUmVxdWVzdBIZCgtjdXN0b21lcl9pZBgBIAEoCUIEmPQYDRIdCg9zdWJzY3JpcHRpb25faWQYAiABKAlCBJj0GAoijQIKElJlYWRFbmRpbmdSZXNwb25zZRIrCgdlbmRzX29uGAEgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgRydWxlGAIgASgOMiAuaW5ua2VlcGVyLmJpbGxpbmcudjEuRW5kaW5nUnVsZRIUCgxwcm9qZWN0X25hbWUYAyABKAkSDgoGZXh0cmFzGAQgAygJEi0KCmNvbWVzX2JhY2sYBSABKAsyGS5pbm5rZWVwZXIuc2FsZXMudjEuTW9uZXkSEwoLZG9tYWluX25hbWUYBiABKAkSMAoMZG9tYWluX3VudGlsGAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJNChFQbGFuRW5kaW5nUmVxdWVzdBIZCgtjdXN0b21lcl9pZBgBIAEoCUIEmPQYDRIdCg9zdWJzY3JpcHRpb25faWQYAiABKAlCBJj0GAoiVAoSUGxhbkVuZGluZ1Jlc3BvbnNlEisKB2VuZHNfb24YASABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhEKCWNvbmZpcm1lZBgCIAEoCCJRChVUYWtlQmFja0VuZGluZ1JlcXVlc3QSGQoLY3VzdG9tZXJfaWQYASABKAlCBJj0GA0SHQoPc3Vic2NyaXB0aW9uX2lkGAIgASgJQgSY9BgKIhgKFlRha2VCYWNrRW5kaW5nUmVzcG9uc2UiXgoTU2F5V2h5SXRFbmRzUmVxdWVzdBIZCgtjdXN0b21lcl9pZBgBIAEoCUIEmPQYDRIdCg9zdWJzY3JpcHRpb25faWQYAiABKAlCBJj0GAoSDQoFd29yZHMYAyABKAkiFgoUU2F5V2h5SXRFbmRzUmVzcG9uc2UiqQEKFkVuZFN1YnNjcmlwdGlvblJlcXVlc3QSGQoLY3VzdG9tZXJfaWQYASABKAlCBJj0GA0SHQoPc3Vic2NyaXB0aW9uX2lkGAIgASgJQgSY9BgKEisKB2VuZHNfb24YAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhQKDGtlZXBfcHJvamVjdBgEIAEoCBISCgprZWVwX21vbmV5GAUgASgIIhkKF0VuZFN1YnNjcmlwdGlvblJlc3BvbnNlIhIKEExpc3RFbmRlZFJlcXVlc3Qi1gIKDEVuZGVkUHJvamVjdBISCgpwcm9qZWN0X2lkGAEgASgJEgwKBG5hbWUYAiABKAkSEwoLY3VzdG9tZXJfaWQYAyABKAkSFQoNY3VzdG9tZXJfbmFtZRgEIAEoCRIsCghlbmRlZF9vbhgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLQoJcmVtb3ZlX29uGAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIrCgdzYWlkX29uGAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgprZWVwX3VudGlsGAggASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBItCgR3YWl0GAkgASgOMh8uaW5ua2VlcGVyLmJpbGxpbmcudjEuRW5kZWRXYWl0Eg8KB3Byb2JsZW0YCiABKAkibgoRTGlzdEVuZGVkUmVzcG9uc2USNAoIcHJvamVjdHMYASADKAsyIi5pbm5rZWVwZXIuYmlsbGluZy52MS5FbmRlZFByb2plY3QSDgoGcmVtb3ZlGAIgASgIEhMKC3JlbW92ZV9kYXlzGAMgASgNIjkKElNhdmVSZW1vdmFsUmVxdWVzdBIOCgZyZW1vdmUYASABKAgSEwoLcmVtb3ZlX2RheXMYAiABKA0iFQoTU2F2ZVJlbW92YWxSZXNwb25zZSJXChBLZWVwRW5kZWRSZXF1ZXN0EhgKCnByb2plY3RfaWQYASABKAlCBJj0GAwSKQoFdW50aWwYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIhMKEUtlZXBFbmRlZFJlc3BvbnNlIhQKEkxpc3RFbmRpbmdzUmVxdWVzdCLzAQoGRW5kaW5nEhcKD3N1YnNjcmlwdGlvbl9pZBgBIAEoCRITCgtjdXN0b21lcl9pZBgCIAEoCRIVCg1jdXN0b21lcl9uYW1lGAMgASgJEhMKC2Rlc2NyaXB0aW9uGAQgASgJEisKB2VuZHNfb24YBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEisKB3NhaWRfYXQYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg8KB3NhaWRfYnkYByABKAkSEwoLYnlfY3VzdG9tZXIYCCABKAgSDwoHYmVjb21lcxgJIAEoCSJiCglNb25leUJhY2sSEwoLY3VzdG9tZXJfaWQYASABKAkSFQoNY3VzdG9tZXJfbmFtZRgCIAEoCRIpCgZhbW91bnQYAyABKAsyGS5pbm5rZWVwZXIuc2FsZXMudjEuTW9uZXkioAEKE0xpc3RFbmRpbmdzUmVzcG9uc2USLQoHZW5kaW5ncxgBIAMoCzIcLmlubmtlZXBlci5iaWxsaW5nLnYxLkVuZGluZxIzCgptb25leV9iYWNrGAIgAygLMh8uaW5ua2VlcGVyLmJpbGxpbmcudjEuTW9uZXlCYWNrEhMKC2xlYXZlX2Vhcmx5GAMgASgIEhAKCGFsbF9iYWNrGAQgASgIIj8KFlNhdmVFbmRpbmdSdWxlc1JlcXVlc3QSEwoLbGVhdmVfZWFybHkYASABKAgSEAoIYWxsX2JhY2sYAiABKAgiGQoXU2F2ZUVuZGluZ1J1bGVzUmVzcG9uc2UqWQoKRW5kaW5nUnVsZRIbChdFTkRJTkdfUlVMRV9VTlNQRUNJRklFRBAAEhYKEkVORElOR19SVUxFX1BFUklPRBABEhYKEkVORElOR19SVUxFX05PVElDRRACKo0BCglFbmRlZFdhaXQSGgoWRU5ERURfV0FJVF9VTlNQRUNJRklFRBAAEhkKFUVOREVEX1dBSVRfTk9fQkFDS1VQUxABEhQKEEVOREVEX1dBSVRfU1RBRkYQAhIVChFFTkRFRF9XQUlUX05PQk9EWRADEhwKGEVOREVEX1dBSVRfQkFDS1VQX0ZBSUxFRBAEMpYKCg1FbmRpbmdTZXJ2aWNlEnQKClJlYWRFbmRpbmcSJy5pbm5rZWVwZXIuYmlsbGluZy52MS5SZWFkRW5kaW5nUmVxdWVzdBooLmlubmtlZXBlci5iaWxsaW5nLnYxLlJlYWRFbmRpbmdSZXNwb25zZSITkAIB0vMYDGJpbGxpbmcucmVhZBJzCgpQbGFuRW5kaW5nEicuaW5ua2VlcGVyLmJpbGxpbmcudjEuUGxhbkVuZGluZ1JlcXVlc3QaKC5pbm5rZWVwZXIuYmlsbGluZy52MS5QbGFuRW5kaW5nUmVzcG9uc2UiEtLzGA5iaWxsaW5nLm1hbmFnZRJ/Cg5UYWtlQmFja0VuZGluZxIrLmlubmtlZXBlci5iaWxsaW5nLnYxLlRha2VCYWNrRW5kaW5nUmVxdWVzdBosLmlubmtlZXBlci5iaWxsaW5nLnYxLlRha2VCYWNrRW5kaW5nUmVzcG9uc2UiEtLzGA5iaWxsaW5nLm1hbmFnZRJ5CgxTYXlXaHlJdEVuZHMSKS5pbm5rZWVwZXIuYmlsbGluZy52MS5TYXlXaHlJdEVuZHNSZXF1ZXN0GiouaW5ua2VlcGVyLmJpbGxpbmcudjEuU2F5V2h5SXRFbmRzUmVzcG9uc2UiEtLzGA5iaWxsaW5nLm1hbmFnZRLMAQoPRW5kU3Vic2NyaXB0aW9uEiwuaW5ua2VlcGVyLmJpbGxpbmcudjEuRW5kU3Vic2NyaXB0aW9uUmVxdWVzdBotLmlubmtlZXBlci5iaWxsaW5nLnYxLkVuZFN1YnNjcmlwdGlvblJlc3BvbnNlIlzS8xgMc2FsZXMubWFuYWdl6vMYSAoIcHJvZHVjdHMaPC9jdXN0b21lcnMve2N1c3RvbWVyX2lkfS9zdWJzY3JpcHRpb25zL3tzdWJzY3JpcHRpb25faWR9L2VuZBJ1CgtMaXN0RW5kaW5ncxIoLmlubmtlZXBlci5iaWxsaW5nLnYxLkxpc3RFbmRpbmdzUmVxdWVzdBopLmlubmtlZXBlci5iaWxsaW5nLnYxLkxpc3RFbmRpbmdzUmVzcG9uc2UiEZACAdLzGApzYWxlcy5yZWFkEoABCg9TYXZlRW5kaW5nUnVsZXMSLC5pbm5rZWVwZXIuYmlsbGluZy52MS5TYXZlRW5kaW5nUnVsZXNSZXF1ZXN0Gi0uaW5ua2VlcGVyLmJpbGxpbmcudjEuU2F2ZUVuZGluZ1J1bGVzUmVzcG9uc2UiENLzGAxzYWxlcy5tYW5hZ2USbwoJTGlzdEVuZGVkEiYuaW5ua2VlcGVyLmJpbGxpbmcudjEuTGlzdEVuZGVkUmVxdWVzdBonLmlubmtlZXBlci5iaWxsaW5nLnYxLkxpc3RFbmRlZFJlc3BvbnNlIhGQAgHS8xgKc2FsZXMucmVhZBJ0CgtTYXZlUmVtb3ZhbBIoLmlubmtlZXBlci5iaWxsaW5nLnYxLlNhdmVSZW1vdmFsUmVxdWVzdBopLmlubmtlZXBlci5iaWxsaW5nLnYxLlNhdmVSZW1vdmFsUmVzcG9uc2UiENLzGAxzYWxlcy5tYW5hZ2USbgoJS2VlcEVuZGVkEiYuaW5ua2VlcGVyLmJpbGxpbmcudjEuS2VlcEVuZGVkUmVxdWVzdBonLmlubmtlZXBlci5iaWxsaW5nLnYxLktlZXBFbmRlZFJlc3BvbnNlIhDS8xgMc2FsZXMubWFuYWdlQuMBChhjb20uaW5ua2VlcGVyLmJpbGxpbmcudjFCDEVuZGluZ3NQcm90b1ABWkdnaXRodWIuY29tL3lhY2luZW91YWxpZC9pbm5rZWVwZXIvZ2VuL2dvL2lubmtlZXBlci9iaWxsaW5nL3YxO2JpbGxpbmd2MaICA0lCWKoCFElubmtlZXBlci5CaWxsaW5nLlYxygIUSW5ua2VlcGVyXEJpbGxpbmdcVjHiAiBJbm5rZWVwZXJcQmlsbGluZ1xWMVxHUEJNZXRhZGF0YeoCFklubmtlZXBlcjo6QmlsbGluZzo6VjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_innkeeper_options_v1_options, file_innkeeper_sales_v1_money]);
 
 /**
  * @generated from message innkeeper.billing.v1.ReadEndingRequest
@@ -180,6 +180,48 @@ export const TakeBackEndingResponseSchema: GenMessage<TakeBackEndingResponse> = 
   messageDesc(file_innkeeper_billing_v1_endings, 5);
 
 /**
+ * @generated from message innkeeper.billing.v1.SayWhyItEndsRequest
+ */
+export type SayWhyItEndsRequest = Message<"innkeeper.billing.v1.SayWhyItEndsRequest"> & {
+  /**
+   * @generated from field: string customer_id = 1;
+   */
+  customerId: string;
+
+  /**
+   * @generated from field: string subscription_id = 2;
+   */
+  subscriptionId: string;
+
+  /**
+   * Up to 1,000 characters. Empty takes back what was written.
+   *
+   * @generated from field: string words = 3;
+   */
+  words: string;
+};
+
+/**
+ * Describes the message innkeeper.billing.v1.SayWhyItEndsRequest.
+ * Use `create(SayWhyItEndsRequestSchema)` to create a new message.
+ */
+export const SayWhyItEndsRequestSchema: GenMessage<SayWhyItEndsRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_billing_v1_endings, 6);
+
+/**
+ * @generated from message innkeeper.billing.v1.SayWhyItEndsResponse
+ */
+export type SayWhyItEndsResponse = Message<"innkeeper.billing.v1.SayWhyItEndsResponse"> & {
+};
+
+/**
+ * Describes the message innkeeper.billing.v1.SayWhyItEndsResponse.
+ * Use `create(SayWhyItEndsResponseSchema)` to create a new message.
+ */
+export const SayWhyItEndsResponseSchema: GenMessage<SayWhyItEndsResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_billing_v1_endings, 7);
+
+/**
  * @generated from message innkeeper.billing.v1.EndSubscriptionRequest
  */
 export type EndSubscriptionRequest = Message<"innkeeper.billing.v1.EndSubscriptionRequest"> & {
@@ -220,7 +262,7 @@ export type EndSubscriptionRequest = Message<"innkeeper.billing.v1.EndSubscripti
  * Use `create(EndSubscriptionRequestSchema)` to create a new message.
  */
 export const EndSubscriptionRequestSchema: GenMessage<EndSubscriptionRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_billing_v1_endings, 6);
+  messageDesc(file_innkeeper_billing_v1_endings, 8);
 
 /**
  * @generated from message innkeeper.billing.v1.EndSubscriptionResponse
@@ -233,7 +275,7 @@ export type EndSubscriptionResponse = Message<"innkeeper.billing.v1.EndSubscript
  * Use `create(EndSubscriptionResponseSchema)` to create a new message.
  */
 export const EndSubscriptionResponseSchema: GenMessage<EndSubscriptionResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_billing_v1_endings, 7);
+  messageDesc(file_innkeeper_billing_v1_endings, 9);
 
 /**
  * @generated from message innkeeper.billing.v1.ListEndedRequest
@@ -246,7 +288,7 @@ export type ListEndedRequest = Message<"innkeeper.billing.v1.ListEndedRequest"> 
  * Use `create(ListEndedRequestSchema)` to create a new message.
  */
 export const ListEndedRequestSchema: GenMessage<ListEndedRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_billing_v1_endings, 8);
+  messageDesc(file_innkeeper_billing_v1_endings, 10);
 
 /**
  * EndedProject is one whose product has ended. It is suspended.
@@ -318,7 +360,7 @@ export type EndedProject = Message<"innkeeper.billing.v1.EndedProject"> & {
  * Use `create(EndedProjectSchema)` to create a new message.
  */
 export const EndedProjectSchema: GenMessage<EndedProject> = /*@__PURE__*/
-  messageDesc(file_innkeeper_billing_v1_endings, 9);
+  messageDesc(file_innkeeper_billing_v1_endings, 11);
 
 /**
  * @generated from message innkeeper.billing.v1.ListEndedResponse
@@ -349,7 +391,7 @@ export type ListEndedResponse = Message<"innkeeper.billing.v1.ListEndedResponse"
  * Use `create(ListEndedResponseSchema)` to create a new message.
  */
 export const ListEndedResponseSchema: GenMessage<ListEndedResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_billing_v1_endings, 10);
+  messageDesc(file_innkeeper_billing_v1_endings, 12);
 
 /**
  * @generated from message innkeeper.billing.v1.SaveRemovalRequest
@@ -373,7 +415,7 @@ export type SaveRemovalRequest = Message<"innkeeper.billing.v1.SaveRemovalReques
  * Use `create(SaveRemovalRequestSchema)` to create a new message.
  */
 export const SaveRemovalRequestSchema: GenMessage<SaveRemovalRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_billing_v1_endings, 11);
+  messageDesc(file_innkeeper_billing_v1_endings, 13);
 
 /**
  * @generated from message innkeeper.billing.v1.SaveRemovalResponse
@@ -386,7 +428,7 @@ export type SaveRemovalResponse = Message<"innkeeper.billing.v1.SaveRemovalRespo
  * Use `create(SaveRemovalResponseSchema)` to create a new message.
  */
 export const SaveRemovalResponseSchema: GenMessage<SaveRemovalResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_billing_v1_endings, 12);
+  messageDesc(file_innkeeper_billing_v1_endings, 14);
 
 /**
  * @generated from message innkeeper.billing.v1.KeepEndedRequest
@@ -410,7 +452,7 @@ export type KeepEndedRequest = Message<"innkeeper.billing.v1.KeepEndedRequest"> 
  * Use `create(KeepEndedRequestSchema)` to create a new message.
  */
 export const KeepEndedRequestSchema: GenMessage<KeepEndedRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_billing_v1_endings, 13);
+  messageDesc(file_innkeeper_billing_v1_endings, 15);
 
 /**
  * @generated from message innkeeper.billing.v1.KeepEndedResponse
@@ -423,7 +465,7 @@ export type KeepEndedResponse = Message<"innkeeper.billing.v1.KeepEndedResponse"
  * Use `create(KeepEndedResponseSchema)` to create a new message.
  */
 export const KeepEndedResponseSchema: GenMessage<KeepEndedResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_billing_v1_endings, 14);
+  messageDesc(file_innkeeper_billing_v1_endings, 16);
 
 /**
  * @generated from message innkeeper.billing.v1.ListEndingsRequest
@@ -436,7 +478,7 @@ export type ListEndingsRequest = Message<"innkeeper.billing.v1.ListEndingsReques
  * Use `create(ListEndingsRequestSchema)` to create a new message.
  */
 export const ListEndingsRequestSchema: GenMessage<ListEndingsRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_billing_v1_endings, 15);
+  messageDesc(file_innkeeper_billing_v1_endings, 17);
 
 /**
  * Ending is something that ends.
@@ -499,7 +541,7 @@ export type Ending = Message<"innkeeper.billing.v1.Ending"> & {
  * Use `create(EndingSchema)` to create a new message.
  */
 export const EndingSchema: GenMessage<Ending> = /*@__PURE__*/
-  messageDesc(file_innkeeper_billing_v1_endings, 16);
+  messageDesc(file_innkeeper_billing_v1_endings, 18);
 
 /**
  * MoneyBack is a customer's who has nothing any more.
@@ -528,7 +570,7 @@ export type MoneyBack = Message<"innkeeper.billing.v1.MoneyBack"> & {
  * Use `create(MoneyBackSchema)` to create a new message.
  */
 export const MoneyBackSchema: GenMessage<MoneyBack> = /*@__PURE__*/
-  messageDesc(file_innkeeper_billing_v1_endings, 17);
+  messageDesc(file_innkeeper_billing_v1_endings, 19);
 
 /**
  * @generated from message innkeeper.billing.v1.ListEndingsResponse
@@ -566,7 +608,7 @@ export type ListEndingsResponse = Message<"innkeeper.billing.v1.ListEndingsRespo
  * Use `create(ListEndingsResponseSchema)` to create a new message.
  */
 export const ListEndingsResponseSchema: GenMessage<ListEndingsResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_billing_v1_endings, 18);
+  messageDesc(file_innkeeper_billing_v1_endings, 20);
 
 /**
  * @generated from message innkeeper.billing.v1.SaveEndingRulesRequest
@@ -588,7 +630,7 @@ export type SaveEndingRulesRequest = Message<"innkeeper.billing.v1.SaveEndingRul
  * Use `create(SaveEndingRulesRequestSchema)` to create a new message.
  */
 export const SaveEndingRulesRequestSchema: GenMessage<SaveEndingRulesRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_billing_v1_endings, 19);
+  messageDesc(file_innkeeper_billing_v1_endings, 21);
 
 /**
  * @generated from message innkeeper.billing.v1.SaveEndingRulesResponse
@@ -601,7 +643,7 @@ export type SaveEndingRulesResponse = Message<"innkeeper.billing.v1.SaveEndingRu
  * Use `create(SaveEndingRulesResponseSchema)` to create a new message.
  */
 export const SaveEndingRulesResponseSchema: GenMessage<SaveEndingRulesResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_billing_v1_endings, 20);
+  messageDesc(file_innkeeper_billing_v1_endings, 22);
 
 /**
  * EndingRule is why something ends on a day.
@@ -719,6 +761,16 @@ export const EndingService: GenService<{
     methodKind: "unary";
     input: typeof TakeBackEndingRequestSchema;
     output: typeof TakeBackEndingResponseSchema;
+  },
+  /**
+   * SayWhyItEnds writes down why somebody ended something, in their own words. Nobody has to.
+   *
+   * @generated from rpc innkeeper.billing.v1.EndingService.SayWhyItEnds
+   */
+  sayWhyItEnds: {
+    methodKind: "unary";
+    input: typeof SayWhyItEndsRequestSchema;
+    output: typeof SayWhyItEndsResponseSchema;
   },
   /**
    * EndSubscription ends something that a customer has, now or on a day of your
