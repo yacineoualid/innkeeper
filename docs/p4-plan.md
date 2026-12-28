@@ -51,7 +51,7 @@ Sizes as before: **S** is about one pull request, **M** two or three, **L** four
 
 ### 1. What is in real archives (M)
 
-The design is [ADR-0059](adr/0059-what-is-in-real-archives.md). It is two pull requests after the design, and one for each round of reports.
+The design is [ADR-0059](adr/0059-what-is-in-real-archives.md). It is built, in two pull requests that go to `main` by themselves, right after `v0.1.0`. One for each round of reports follows.
 
 - `ik cpmove form FILE` writes the report of D2: names of files and fields, how many, which kinds of hashes. A host can read all of it before they send it. The tests try to find a name, an address or a password in it.
 - **The same for a WHMCS database**: which tables and fields, how many rows, which kinds of values. It is needed only in slice 12, but so each host is asked once, and early.

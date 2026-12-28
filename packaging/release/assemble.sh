@@ -5,9 +5,10 @@
 #
 #   packaging/release/assemble.sh VERSION OUT_DIR IN_DIR...
 #
-# copies the twelve packages of VERSION, its SBOM and its release.json from the
-# IN_DIRs, and install.sh and setup.example.yaml from the source tree, into OUT_DIR, then
-# writes SHA256SUMS there. It stops if a file is missing, is there twice or
+# copies the twelve packages of VERSION, the program ik as a file of its own,
+# the SBOM and the release.json from the IN_DIRs, and install.sh and
+# setup.example.yaml from the source tree, into OUT_DIR, then writes SHA256SUMS
+# there. It stops if a file is missing, is there twice or
 # has another version. The release workflow signs SHA256SUMS afterwards.
 
 set -euo pipefail
@@ -62,6 +63,8 @@ for pkg in innkeeper innkeeper-agent innkeeper-edge; do
 		files+=("$deb" "$rpm")
 	done
 done
+# For hosts who are asked to look at their archives (docs/admin/cpanel-form.md).
+for arch in amd64 arm64; do files+=("$(find_one "ik-$version-linux-$arch")"); done
 sbom=$(find_one "innkeeper-$version.spdx.json")
 files+=("$sbom")
 # What installations are told of the release (describe/main.go).

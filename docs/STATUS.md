@@ -141,6 +141,7 @@ Dates to look at: on 14 January 2027, the German Federal Court decides about pag
 - `cpmove` archive reader, first part of the spike (ADR-0018, proposed):
   - `internal/migrate/cpmove` reads a cPanel account archive (gzip or plain tar) in one pass, without unpacking it or writing to disk, and returns a manifest: the account, domains with document roots and PHP versions, DNS zones, mailboxes, forwarders, databases, MySQL users and grants, certificates, FTP logins, cron jobs, SSH and DKIM keys, counts for the home directory, and every top-level item marked import, review, ignore or unknown.
   - It refuses archives with entries that could land outside their place (absolute paths, `..`, a second top-level directory, paths beneath a symbolic link, hard links out of the archive), and has limits on entries, size and metadata. It keeps no secret: hashes become the name of their scheme, cron lines a count. `mysql.sql` is read by a small tokenizer, never run.
+  - `ik cpmove form PATH...` makes a report about the form of any number of archives, which names nobody, for hosts to send us ([guide](admin/cpanel-form.md)). Split archives and folders can be read, too. `ik whmcs form DUMP` does the same for a WHMCS database ([guide](admin/whmcs-form.md)). Each release has `ik` as a file of its own. No host has run either yet.
   - `ik cpmove inspect [-json] FILE` prints the report, offline. Admin guide: `docs/admin/cpanel-archives.md`; threat note: `docs/security/threat-note-cpmove.md`.
   - Tested on a hand-made archive for a fictional account, an attack suite (paths, links, devices, limits, a YAML alias bomb, other compressions) and fuzz tests. The formats inside the archive come from cPanel servers as remembered, not from documentation, so the spike ends with real archives.
 - Account isolation spike, prepared (ADR-0005, still proposed), in `spikes/isolation/`:
@@ -661,6 +662,7 @@ Dates to look at: on 14 January 2027, the German Federal Court decides about pag
 - New domains are locked at once, and not after the key of their DNS, which a name server that is away kept back.
 - A hole between neighbours is mended (of slice 8, not in any release): a program could reach another project's service over the loopback if it came from the port of a connection that this service had closed within the last minute. A test failed for it once in twenty runs, and now tries it each time.
 - P4 has [a plan](p4-plan.md), accepted on 2026-12-28. Its first slice is designed in [ADR-0059](adr/0059-what-is-in-real-archives.md): a program that hosts run on their own backups, and that says in which form they are, without a name. In a trial with 2,000 made-up accounts, no name got into a report.
+- P4 slice 1 is built, in two pull requests that go to `main` right after `v0.1.0`, so that hosts get them early: **reports about cPanel archives and WHMCS databases that name nobody** ([for cPanel](admin/cpanel-form.md), [for WHMCS](admin/whmcs-form.md)). `ik` is a file of its own at each release. The reader joins split archives and reads folders. `internal/migrate/cpmovetest` and `whmcstest` make up accounts and a host's database for all later slices. Nobody with cPanel or WHMCS has run it yet, so all formats stay assumed. Reports about WHMCS wait for the lawyer.
 
 ## Next
 
@@ -700,7 +702,7 @@ Dates to look at: on 14 January 2027, the German Federal Court decides about pag
   - The page refreshes on a timer (3 seconds while a change is on its way), not live.
 - There is no certificate revocation list: removing a server is the way to cut it off. A stolen server key also stops working at the second renewal after the theft. The CA has no rotation procedure yet (threat note, known gaps).
 - The key-encryption key is a plain file; a TPM or an external KMS comes later.
-- `cpmove` archives: the formats inside an archive are assumed until real archives are read (ADR-0018). Split archives (`.partNNNNN`) are not joined, and zone files are only checked lightly. The import comes in P4.
+- `cpmove` archives: the formats inside an archive are assumed until real archives are read (ADR-0018). Hosts can say how theirs look with `ik cpmove form`. Zone files are only checked lightly. The import comes in P4.
 - Account isolation (ADR-0005): FIFOs inside containers are refused only by Innkeeper's seccomp profile, so projects get containers only through Innkeeper (decision 1). On Ubuntu, `ik-cage` has an AppArmor profile that waives the restriction on user namespaces for the cage; on AlmaLinux, what runs for a project is in `unconfined_service_t` until there is a policy module of Innkeeper's own. CPU timings on more than 2 CPUs are still to do.
 - Web file isolation (ADR-0017): the edge serves static sites through `internal/webfs`, and the server checks attack it with the static-file spike's links, FIFOs and swap races. PHP sites have the `nosymfollow` view and the FIFO filter.
 - Design system:

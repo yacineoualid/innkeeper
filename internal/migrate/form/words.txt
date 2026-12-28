@@ -1,0 +1,91 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+#
+# Words that a report may always spell out (ADR-0059, decisions 3 and 4). A
+# word on this list is shown wherever it stands, so nobody's name may be here.
+# They are from the public documentation of cPanel, WHM, WHMCS, MySQL, Apache
+# and others.
+
+# Values that stand in many places.
+default none unlimited yes no on off y n true false enabled disabled root nobody
+en english de german fr french es spanish it italian nl dutch pt pt_br portuguese-br ru tr ar pl
+jupiter paper_lantern x3 glass_enhanced
+maildir mdbox mbox
+/bin/bash /bin/sh /bin/false /sbin/nologin /usr/bin/bash /usr/local/cpanel/bin/jailshell /usr/local/cpanel/bin/noshell /bin/ftpsh
+inherit
+
+# The items of an archive (docs.cpanel.net, "Backup Tarball Contents").
+addons apache_tls authnlinks autossl.json bandwidth bandwidth.json bandwidth_db bandwidth_db.data.json bandwidth_db.json ccs counters
+cp cron customizations digestshadow dnssec_keys dnszones domainkeys has_sslstorage homedir homedir.tar homedir_paths httpfiles ips
+locale logs mm mma mms mysql mysql-timestamps mysql.sql mysql_host_notes.json nobodyfiles pds proftpdpasswd psql
+psql_grants.sql psql_users.sql quota resellerconfig resellerfeatures resellerpackages sds sds2 shadow shell ssl sslcerts sslkeys
+suspended suspendinfo userconfig userdata va vad version vf webcalls.json
+pkgacct archive main applications.json private public passwd mail etc cur new tmp storage mailboxes dovecot.index dovecot-uidlist
+public_html public_ftp www access-logs perl5 .cpanel .htpasswds .trash .ssh authorized_keys authorized_keys2 id_rsa id_rsa.pub
+.autorespond .cagefs .softaculous softaculous_backups .php .spamassassin user_prefs .procmailrc filter filter.yaml .contactemail
+.lastlogin .htaccess .user.ini php.ini maildirsize subscriptions maildirfolder
+
+# Files that say which program a site is.
+wp-config.php configuration.php artisan composer.json package.json manage.py passenger_wsgi.py config.php settings.php .env
+index.php index.html
+
+# The account's file, and what WHM says of accounts, packages and domains (api.docs.cpanel.net).
+USER DNS OWNER PLAN IP LANG LOCALE RS STARTDATE SUSPENDED SUSPENDTIME CONTACTEMAIL CONTACTEMAIL2 BWLIMIT FEATURELIST HASCGI HASDKIM HASSPF
+MAXADDON MAXFTP MAXLST MAXPARK MAXPOP MAXSQL MAXSUB MAX_DEFER_FAIL_PERCENTAGE MAX_EMAIL_PER_HOUR MAX_EMAILACCT_QUOTA MAX_TEAM_USERS
+MAXMONGREL MAXPASSENGERAPPS MTIME DISK_BLOCK_LIMIT MAILBOX_FORMAT LEGACY_BACKUP BACKUP DEMO UTF8MAILBOX __CACHE_DATA_VERSION
+CGI CPMOD DIGESTAUTH HASSHELL QUOTA _PACKAGE_EXTENSIONS name
+addon parked sub main_domain addon_domains parked_domains sub_domains cp_php_magic_include_path.conf
+documentroot homedir ip ipv6 phpversion serveralias servername serveradmin port user group owner hascgi userdirprotect usecanonicalname
+scriptalias url path customlog target format combined errorlog options secruleengineoff php_fpm ifmodulealiasmodule ifmoduleconcurrentphpc
+ifmoduleincludemodule ifmoduleitkmodule ifmodulelogconfigmodule ifmodulemodincludec ifmodulemodsuphpc ifmoduleuserdirmodule logformat
+sslcertificatefile sslcertificatekeyfile sslcacertificatefile sslengine sslcertificatechainfile
+
+# Mail.
+filtername rules actions enabled match opt part val action dest is contains matches begins ends fail finish deliver save pipe stop
+interval from subject charset start is_html body html
+$header_from: $header_to: $header_subject: $message_body
+
+# Jobs.
+MAILTO SHELL PATH HOME CONTENT_TYPE CRON_TZ @hourly @daily @weekly @monthly @yearly @annually @midnight @reboot
+php wget curl bash sh python python3 perl node ruby cd /usr/bin/php /usr/local/bin/php /usr/bin/wget /usr/bin/curl /usr/bin/perl
+
+# DNS records.
+A AAAA CNAME MX TXT NS SOA SRV CAA PTR DS NAPTR SSHFP TLSA HTTPS SVCB ALIAS ANAME DNAME LOC RP SPF $TTL $ORIGIN $INCLUDE $GENERATE
+
+# Databases.
+InnoDB MyISAM Aria MEMORY CSV ARCHIVE TokuDB MRG_MyISAM RocksDB COMPACT DYNAMIC REDUNDANT COMPRESSED FIXED
+utf8 utf8mb3 utf8mb4 latin1 latin2 ascii binary cp1251 cp1252 koi8r greek hebrew big5 gbk sjis ucs2 utf16 utf32
+localhost % information_schema performance_schema mysql_native_password caching_sha2_password sha256_password ed25519 unix_socket auth_socket
+NAMES SQL_MODE TIME_ZONE FOREIGN_KEY_CHECKS UNIQUE_CHECKS SQL_NOTES CHARACTER_SET_CLIENT CHARACTER_SET_RESULTS COLLATION_CONNECTION
+SQL_LOG_BIN GTID_PURGED LOG_BIN_TRUST_FUNCTION_CREATORS
+
+# Directives of .htaccess (httpd.apache.org), and settings of PHP.
+RewriteEngine RewriteBase RewriteCond RewriteRule RewriteOptions Redirect RedirectMatch RedirectPermanent AddHandler SetHandler RemoveHandler
+AddType RemoveType AddEncoding AddCharset AddDefaultCharset AddOutputFilterByType SetOutputFilter DirectoryIndex Options ErrorDocument
+Order Allow Deny Require Satisfy AuthType AuthName AuthUserFile AuthGroupFile IndexIgnore FileETag Header RequestHeader ExpiresActive
+ExpiresByType ExpiresDefault SetEnv SetEnvIf SetEnvIfNoCase UnsetEnv BrowserMatch php_value php_flag suPHP_ConfigPath SSLRequireSSL
+LimitRequestBody SecFilterEngine SecRuleEngine PassengerAppRoot PassengerBaseURI PassengerAppType PassengerEnabled PassengerPython
+PassengerNodejs PassengerRuby PassengerStartupFile PassengerAppLogFile ModPagespeed CacheLookup FallbackResource DefaultType Substitute
+<IfModule> <IfVersion> <Files> <FilesMatch> <Limit> <LimitExcept> <If> <ElseIf> <Else> <Directory> <RequireAll> <RequireAny>
+upload_max_filesize post_max_size memory_limit max_execution_time max_input_time max_input_vars display_errors error_reporting
+date.timezone session.save_path session.gc_maxlifetime zlib.output_compression open_basedir disable_functions allow_url_fopen
+allow_url_include short_open_tag extension zend_extension default_charset error_log log_errors include_path
+
+# WHMCS: what its documentation for developers shows as values of statuses, cycles and kinds (developers.whmcs.com).
+Active Inactive Closed Suspended Terminated Cancelled Pending Fraud Completed Paid Unpaid Refunded Collections Draft Overdue Expired
+"Grace Period (Expired)" "Redemption Period (Expired)" Open Answered "Customer-Reply" "In Progress" "On Hold" "Pending Transfer" "Pending Registration" "Transferred Away" "Payment Pending"
+Monthly Quarterly "Semi-Annually" Annually Biennially Triennially "Free Account" "One Time" Free monthly quarterly semiannually annually
+biennially triennially free onetime recurring Low Medium High Client Contact Owner Operator Guest Admin Register Transfer Renew
+hostingaccount reselleraccount server other hosting product domain addon addons domainregister domaintransfer domainrenew configoptions
+Hosting Addon Domain DomainRegister DomainTransfer Item Upgrade Setup PromoHosting PromoDomain LateFee Invoice AddFunds GroupDiscount
+CreditCard RemoteCreditCard BankAccount RemoteBankAccount Percentage "Fixed Amount" "Price Override" "Free Setup" Immediate "End of Billing Period"
+order payment support general invoice affiliate Exclusive Inclusive Visa MasterCard "American Express" Discover Amex Mastercard
+cpanel whm plesk directadmin enhance virtualizor solusvm proxmox cyberpanel interworx autorelease licensing marketconnect
+enom resellerclub opensrs openprovider namecheap internetbs godaddy namesilo cnicreseller hexonet rrpproxy ispapi nominet realtimeregister
+email openprovider_registrar synergywholesaledomains netearthone centralnic key-systems transip
+paypal paypalcheckout paypal_ppcpv stripe stripe_ach stripe_sepa banktransfer mailin authorize authorizecim gocardless mollie square braintree
+twocheckout payflowpro directdebit offlinecc slimpay razorpay coinpayments
+Version TaxEnabled TaxType TaxInclusiveDeduct TaxL2Compound TaxPerLineItem TaxCustomInvoiceNumbering SequentialInvoiceNumbering
+SequentialInvoiceNumberFormat SequentialInvoiceNumberValue InvoiceIncrement InvoiceStartNumber NoInvoiceEmailOnOrder Language Charset Country
+CreateInvoiceDaysBefore CreateDomainInvoiceDaysBefore CCProcessDaysBefore CCAttemptOnlyOnce CCRetryEveryWeekFor GroupSimilarLineItems
+ProrataClientsAnniversaryDate ContinuousInvoiceGeneration InvoiceSubscriptionPayments AllowIDProtection DateFormat ClientDateFormat
+VATEnabled TaxVATEnabled TaxAutoResetNumbering TaxAutoResetPaidNumbering TaxSetInvoiceDateOnPayment TaxIssueInvoiceDuringConversion

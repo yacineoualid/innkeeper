@@ -245,7 +245,7 @@ func TestAssemble(t *testing.T) {
 	if _, err := exec.LookPath("sha256sum"); err != nil {
 		t.Skip("sha256sum is not installed")
 	}
-	in := release(t, append(packages("0.2.0~rc.1", "0.2.0~rc.1"), "innkeeper-0.2.0-rc.1.spdx.json")...)
+	in := release(t, append(packages("0.2.0~rc.1", "0.2.0~rc.1"), "ik-0.2.0-rc.1-linux-amd64", "ik-0.2.0-rc.1-linux-arm64", "innkeeper-0.2.0-rc.1.spdx.json")...)
 	describeAs(t, in, "0.2.0-rc.1")
 	out := filepath.Join(t.TempDir(), "release")
 	if msg, err := assemble(t, "0.2.0-rc.1", out, in); err != nil {
@@ -261,7 +261,7 @@ func TestAssemble(t *testing.T) {
 		got = append(got, e.Name())
 	}
 	want := append(packages("0.2.0~rc.1", "0.2.0~rc.1"),
-		"innkeeper-0.2.0-rc.1.spdx.json", "install.sh", "release.json", "setup.example.yaml", "SHA256SUMS")
+		"ik-0.2.0-rc.1-linux-amd64", "ik-0.2.0-rc.1-linux-arm64", "innkeeper-0.2.0-rc.1.spdx.json", "install.sh", "release.json", "setup.example.yaml", "SHA256SUMS")
 	slices.Sort(got)
 	slices.Sort(want)
 	if !slices.Equal(got, want) {
@@ -297,7 +297,7 @@ func TestAssemble(t *testing.T) {
 }
 
 func TestAssembleRefuses(t *testing.T) {
-	full := append(packages("0.2.0", "0.2.0"), "innkeeper-0.2.0.spdx.json")
+	full := append(packages("0.2.0", "0.2.0"), "ik-0.2.0-linux-amd64", "ik-0.2.0-linux-arm64", "innkeeper-0.2.0.spdx.json")
 	tests := []struct {
 		name  string
 		files []string
@@ -307,6 +307,7 @@ func TestAssembleRefuses(t *testing.T) {
 		{"missing package", full[1:], "0.2.0", "no file like innkeeper_*_amd64.deb"},
 		{"two of a package", append(slices.Clone(full), "innkeeper_0.1.0_amd64.deb"), "0.2.0", "several files like innkeeper_*_amd64.deb"},
 		{"other version", append(packages("0.1.0", "0.1.0"), "innkeeper-0.2.0.spdx.json"), "0.2.0", "innkeeper_0.1.0_amd64.deb is not version 0.2.0"},
+		{"no program for arm64", slices.DeleteFunc(slices.Clone(full), func(n string) bool { return n == "ik-0.2.0-linux-arm64" }), "0.2.0", "no file like ik-0.2.0-linux-arm64"},
 		{"no SBOM", full[:len(full)-1], "0.2.0", "no file like innkeeper-0.2.0.spdx.json"},
 		{"no description", full, "", "no file like release.json"},
 		{"another's description", full, "0.2.0-rc.1", "release.json is not of version 0.2.0"},

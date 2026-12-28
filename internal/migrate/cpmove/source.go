@@ -1,0 +1,324 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+package cpmove
+
+import (
+	"archive/tar"
+	"bufio"
+	"bytes"
+	"compress/gzip"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"os"
+	"path"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strconv"
+	"syscall"
+)
+
+// Source gives the entries of an archive one after the other, as a
+// tar.Reader does: Next moves on to an entry, and Read reads its content.
+type Source interface {
+	Next() (*tar.Header, error)
+	io.Reader
+}
+
+// Archive is an opened archive.
+type Archive struct {
+	Source
+	// Kind says how it is stored.
+	Kind Kind
+	// Parts is the number of files that it was split into, or 0.
+	Parts int
+	close func()
+}
+
+// Close closes the files of the archive.
+func (a *Archive) Close() {
+	if a.close != nil {
+		a.close()
+	}
+}
+
+// Kind says how an archive is stored.
+type Kind string
+
+// Kinds of archives.
+const (
+	KindGzip   Kind = "gzip"
+	KindPlain  Kind = "plain"
+	KindFolder Kind = "folder" // as WHM's incremental backups are
+)
+
+// Open opens the archive at name: a file, the first of the files that
+// pkgacct --split wrote, or a folder with the items of one account. Whoever
+// called it closes it.
+func Open(name string) (*Archive, error) {
+	st, err := os.Stat(name)
+	if err != nil {
+		return nil, err
+	}
+	if st.IsDir() {
+		src, err := newFolder(name)
+		if err != nil {
+			return nil, err
+		}
+		return &Archive{Source: src, Kind: KindFolder, close: src.close}, nil
+	}
+	names := []string{name}
+	split := false
+	if PartOf(name) != "" {
+		if names, err = parts(name); err != nil {
+			return nil, err
+		}
+		split = true
+	}
+	files := make([]*os.File, 0, len(names))
+	closeAll := func() {
+		for _, f := range files {
+			_ = f.Close()
+		}
+	}
+	readers := make([]io.Reader, 0, len(names))
+	for _, n := range names {
+		f, err := os.Open(n) //nolint:gosec // the path is the caller's own
+		if err != nil {
+			closeAll()
+			return nil, err
+		}
+		files = append(files, f)
+		readers = append(readers, f)
+	}
+	a, err := Stream(io.MultiReader(readers...))
+	if err != nil {
+		closeAll()
+		return nil, err
+	}
+	a.close = closeAll
+	if split {
+		a.Parts = len(names)
+	}
+	return a, nil
+}
+
+// Stream reads an archive from r, compressed with gzip or not.
+func Stream(r io.Reader) (*Archive, error) {
+	br := bufio.NewReaderSize(r, 64<<10)
+	head, _ := br.Peek(512)
+	for _, o := range []struct {
+		magic   []byte
+		program string
+	}{
+		{[]byte{0x28, 0xb5, 0x2f, 0xfd}, "zstd"},
+		{[]byte{0xfd, '7', 'z', 'X', 'Z', 0}, "xz"},
+		{[]byte("BZh"), "bzip2"},
+	} {
+		if bytes.HasPrefix(head, o.magic) {
+			return nil, fmt.Errorf("%w: compressed with %[2]s; only gzip is supported. Unpack it on the way: %[2]s -dc FILE | ik cpmove inspect -", ErrFormat, o.program)
+		}
+	}
+	if !bytes.HasPrefix(head, []byte{0x1f, 0x8b}) {
+		return &Archive{Source: tar.NewReader(br), Kind: KindPlain}, nil
+	}
+	gz, err := gzip.NewReader(br)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrFormat, err)
+	}
+	return &Archive{Source: tar.NewReader(gz), Kind: KindGzip}, nil
+}
+
+var partName = regexp.MustCompile(`^(.+)\.part([0-9]{1,9})$`)
+
+// PartOf returns the name of the archive that the file is a part of, or ""
+// if it is none.
+func PartOf(file string) string {
+	if m := partName.FindStringSubmatch(file); m != nil {
+		return m[1]
+	}
+	return ""
+}
+
+// parts returns the files of a split archive in their order, given the name
+// of any of them. The count begins with 0 or 1, and none may be missing.
+// Whether the last one is there shows only when the archive is read.
+func parts(name string) ([]string, error) {
+	whole := PartOf(name)
+	entries, err := os.ReadDir(filepath.Dir(name))
+	if err != nil {
+		return nil, err
+	}
+	type part struct {
+		name string
+		n    int
+	}
+	var ps []part
+	for _, e := range entries {
+		m := partName.FindStringSubmatch(e.Name())
+		if m == nil || m[1] != filepath.Base(whole) {
+			continue
+		}
+		n, _ := strconv.Atoi(m[2])
+		ps = append(ps, part{filepath.Join(filepath.Dir(name), e.Name()), n})
+	}
+	slices.SortFunc(ps, func(a, b part) int { return a.n - b.n })
+	out := make([]string, 0, len(ps))
+	for i, p := range ps {
+		if p.n != ps[0].n+i || ps[0].n > 1 {
+			missing := ps[0].n + i
+			if ps[0].n > 1 {
+				missing = 1
+			}
+			return nil, fmt.Errorf("%w: part %d of %s is missing", ErrFormat, missing, filepath.Base(whole))
+		}
+		out = append(out, p.name)
+	}
+	return out, nil
+}
+
+// folder reads a folder that holds the items of one account as files, in
+// the order of their names. It never follows a link: what is in the folder
+// was written by the account's owner.
+type folder struct {
+	top   string // stands before every name, as in a tar archive
+	todo  []step // what comes next, the last one first
+	roots []*os.Root
+	file  *os.File
+}
+
+// step is something still to be done: an entry of a folder, or, with no
+// entry, closing the folder.
+type step struct {
+	root  *os.Root
+	dir   string // below the account's folder
+	entry fs.DirEntry
+}
+
+func newFolder(name string) (*folder, error) {
+	root, err := os.OpenRoot(name)
+	if err != nil {
+		return nil, err
+	}
+	// The name before the items must not be that of an item.
+	f := &folder{top: "account-" + filepath.Base(filepath.Clean(name)), roots: []*os.Root{root}}
+	if err := f.push(root, ""); err != nil {
+		f.close()
+		return nil, err
+	}
+	return f, nil
+}
+
+func (f *folder) push(root *os.Root, dir string) error {
+	d, err := root.Open(".")
+	if err != nil {
+		return err
+	}
+	entries, err := d.ReadDir(-1)
+	_ = d.Close()
+	if err != nil {
+		return err
+	}
+	slices.SortFunc(entries, func(a, b fs.DirEntry) int { return bytes.Compare([]byte(b.Name()), []byte(a.Name())) })
+	f.todo = append(f.todo, step{root: root, dir: dir})
+	for _, e := range entries {
+		f.todo = append(f.todo, step{root: root, dir: dir, entry: e})
+	}
+	return nil
+}
+
+func (f *folder) close() {
+	if f.file != nil {
+		_ = f.file.Close()
+	}
+	for _, r := range f.roots {
+		_ = r.Close()
+	}
+	f.todo, f.roots, f.file = nil, nil, nil
+}
+
+func (f *folder) Read(p []byte) (int, error) {
+	if f.file == nil {
+		return 0, io.EOF
+	}
+	return f.file.Read(p)
+}
+
+func (f *folder) Next() (*tar.Header, error) {
+	if f.file != nil {
+		_ = f.file.Close()
+		f.file = nil
+	}
+	for {
+		if len(f.todo) == 0 {
+			return nil, io.EOF
+		}
+		s := f.todo[len(f.todo)-1]
+		f.todo = f.todo[:len(f.todo)-1]
+		if s.entry == nil {
+			_ = s.root.Close()
+			f.roots = f.roots[:len(f.roots)-1]
+			continue
+		}
+		name := s.entry.Name()
+		st, err := s.root.Lstat(name)
+		if errors.Is(err, fs.ErrNotExist) {
+			continue // gone since the folder was read
+		}
+		if err != nil {
+			return nil, err
+		}
+		rel := path.Join(s.dir, name)
+		h := &tar.Header{Name: path.Join(f.top, rel), Mode: int64(st.Mode().Perm()), ModTime: st.ModTime()}
+		if st.Mode()&fs.ModeSetuid != 0 {
+			h.Mode |= 0o4000
+		}
+		if st.Mode()&fs.ModeSetgid != 0 {
+			h.Mode |= 0o2000
+		}
+		switch t := st.Mode().Type(); t {
+		case fs.ModeDir:
+			h.Typeflag = tar.TypeDir
+			below, err := s.root.OpenRoot(name)
+			if err != nil {
+				return nil, err
+			}
+			if in, err := below.Stat("."); err != nil || !os.SameFile(st, in) {
+				_ = below.Close()
+				return nil, fmt.Errorf("%w: %s changed while it was read", ErrUnsafe, rel)
+			}
+			f.roots = append(f.roots, below)
+			if err := f.push(below, rel); err != nil {
+				return nil, err
+			}
+		case fs.ModeSymlink:
+			h.Typeflag = tar.TypeSymlink
+			if h.Linkname, err = s.root.Readlink(name); err != nil {
+				return nil, err
+			}
+		case 0:
+			h.Typeflag, h.Size = tar.TypeReg, st.Size()
+			// A pipe that took the file's place must not block, nor a link lead away.
+			o, err := s.root.OpenFile(name, os.O_RDONLY|syscall.O_NONBLOCK|syscall.O_NOFOLLOW, 0)
+			if err != nil {
+				return nil, err
+			}
+			if in, err := o.Stat(); err != nil || !os.SameFile(st, in) {
+				_ = o.Close()
+				return nil, fmt.Errorf("%w: %s changed while it was read", ErrUnsafe, rel)
+			}
+			f.file = o
+		case fs.ModeNamedPipe:
+			h.Typeflag = tar.TypeFifo
+		case fs.ModeDevice:
+			h.Typeflag = tar.TypeBlock
+		case fs.ModeDevice | fs.ModeCharDevice:
+			h.Typeflag = tar.TypeChar
+		default: // a socket, which tar archives do not have
+			continue
+		}
+		return h, nil
+	}
+}

@@ -192,5 +192,6 @@ jobs:
           path: |
             dist/*.deb
             dist/*.rpm
+            dist/ik-*-linux-*
           if-no-files-found: error
           retention-days: 14

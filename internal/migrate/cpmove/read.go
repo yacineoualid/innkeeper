@@ -4,9 +4,6 @@ package cpmove
 
 import (
 	"archive/tar"
-	"bufio"
-	"bytes"
-	"compress/gzip"
 	"errors"
 	"fmt"
 	"io"
@@ -66,50 +63,76 @@ func (l Limits) withDefaults() Limits {
 // Read reads an archive from r to the end and describes it. It reads
 // metadata into memory up to the limits and never writes to disk.
 func Read(r io.Reader, lim Limits) (*Manifest, error) {
-	lim = lim.withDefaults()
-	br := bufio.NewReaderSize(r, 64<<10)
-	head, _ := br.Peek(512)
-	m := &Manifest{}
-	var tr *tar.Reader
-	switch {
-	case bytes.HasPrefix(head, []byte{0x1f, 0x8b}):
-		gz, err := gzip.NewReader(br)
-		if err != nil {
-			return nil, fmt.Errorf("%w: %w", ErrFormat, err)
-		}
-		defer func() { _ = gz.Close() }()
-		tr = tar.NewReader(gz)
-		m.Compressed = true
-	case bytes.HasPrefix(head, []byte{0x28, 0xb5, 0x2f, 0xfd}):
-		return nil, fmt.Errorf("%w: compressed with zstd; only gzip is supported", ErrFormat)
-	case bytes.HasPrefix(head, []byte{0xfd, '7', 'z', 'X', 'Z', 0}):
-		return nil, fmt.Errorf("%w: compressed with xz; only gzip is supported", ErrFormat)
-	case bytes.HasPrefix(head, []byte("BZh")):
-		return nil, fmt.Errorf("%w: compressed with bzip2; only gzip is supported", ErrFormat)
-	default:
-		tr = tar.NewReader(br)
+	a, err := Stream(r)
+	if err != nil {
+		return nil, err
 	}
+	return a.Read(lim)
+}
 
+// Read reads the archive to the end and describes it, as the function Read.
+func (a *Archive) Read(lim Limits) (*Manifest, error) { return a.read(lim, nil) }
+
+func (a *Archive) read(lim Limits, w watcher) (*Manifest, error) {
+	lim = lim.withDefaults()
+	m := &Manifest{Compressed: a.Kind == KindGzip, Folder: a.Kind == KindFolder, Parts: a.Parts}
 	s := newScanner(m, lim)
-	for {
-		h, err := tr.Next()
-		if errors.Is(err, io.EOF) {
-			break
-		}
-		if errors.Is(err, tar.ErrInsecurePath) {
-			return nil, fmt.Errorf("%w: entry %q", ErrUnsafe, h.Name)
-		}
-		if err != nil {
-			return nil, fmt.Errorf("%w: %w", ErrFormat, err)
-		}
-		if err := s.entry(h, tr); err != nil {
-			return nil, err
-		}
+	s.watch = w
+	if err := s.all(a.Source, ""); err != nil {
+		return nil, err
 	}
 	if s.entries == 0 {
 		return nil, fmt.Errorf("%w: the archive is empty", ErrFormat)
 	}
 	return s.finish()
+}
+
+// watcher is told of all that an archive holds, besides the scanner: the
+// report of the form (Describe) looks at more than an import needs.
+type watcher interface {
+	// see is told of every entry, by its path below the archive's top.
+	see(rel string, h *tar.Header)
+	// file is given the content of each file. It may read some of it, and
+	// returns a reader with all of the content for the scanner, or with none
+	// if the scanner does not read that file.
+	file(rel string, h *tar.Header, r io.Reader) (io.Reader, error)
+}
+
+// all reads every entry of src. The names get the prefix before, which an
+// archive within the archive needs.
+func (s *scanner) all(src Source, before string) error {
+	for {
+		h, err := src.Next()
+		if errors.Is(err, io.EOF) {
+			return nil
+		}
+		if errors.Is(err, tar.ErrInsecurePath) {
+			return fmt.Errorf("%w: entry %q", ErrUnsafe, h.Name)
+		}
+		if errors.Is(err, ErrUnsafe) {
+			return err
+		}
+		if err != nil {
+			return fmt.Errorf("%w: %w", ErrFormat, err)
+		}
+		if before != "" {
+			inner := *h
+			if inner.Name, err = s.clean(h.Name); err != nil {
+				return err
+			}
+			inner.Name = before + inner.Name
+			if h.Typeflag == tar.TypeLink {
+				if inner.Linkname, err = s.clean(h.Linkname); err != nil {
+					return err
+				}
+				inner.Linkname = before + inner.Linkname
+			}
+			h = &inner
+		}
+		if err := s.entry(h, src); err != nil {
+			return err
+		}
+	}
 }
 
 // scanner holds the state of one pass over an archive. Metadata can come in
@@ -148,6 +171,7 @@ type scanner struct {
 
 	warnings []string
 	dropped  int
+	watch    watcher
 }
 
 type mailEtc struct{ passwd, shadow, quota []byte }
@@ -284,6 +308,9 @@ func (s *scanner) entry(h *tar.Header, r io.Reader) error {
 	it := s.item(top)
 	it.Entries++
 	home := top == "homedir" && sub != ""
+	if s.watch != nil {
+		s.watch.see(rel, h)
+	}
 
 	switch h.Typeflag {
 	case tar.TypeDir:
@@ -327,10 +354,20 @@ func (s *scanner) entry(h *tar.Header, r io.Reader) error {
 		if h.Size < 0 {
 			return fmt.Errorf("%w: entry %q has a negative size", ErrFormat, rel)
 		}
+		if rel == "homedir.tar" {
+			// The home directory as an archive of its own. Its files count,
+			// not the archive.
+			return s.all(tar.NewReader(r), strings.TrimPrefix(s.top+"/homedir/", "/"))
+		}
 		s.bytes += h.Size
 		it.Bytes += h.Size
 		if s.lim.MaxBytes > 0 && s.bytes > s.lim.MaxBytes {
 			return fmt.Errorf("%w: more than %d bytes of content", ErrLimit, s.lim.MaxBytes)
+		}
+		if s.watch != nil {
+			if r, err = s.watch.file(rel, h, r); err != nil {
+				return fmt.Errorf("%w: reading %s: %w", ErrFormat, rel, err)
+			}
 		}
 		if home {
 			return s.homeFile(sub, h, r)
@@ -505,6 +542,7 @@ var itemUses = map[string]Use{
 	"dnszones":      UseImport,
 	"domainkeys":    UseImport,
 	"homedir":       UseImport,
+	"homedir.tar":   UseImport, // the same, as an archive of its own
 	"homedir_paths": UseImport,
 	"mysql":         UseImport,
 	"mysql.sql":     UseImport,
