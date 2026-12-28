@@ -21,6 +21,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -89,7 +90,9 @@ func TestReceiverExample(t *testing.T) {
 	var wrong bytes.Buffer
 	c.Stderr = &wrong
 	h.ok(c.Start())
-	defer func() { _, _ = c.Process.Kill(), c.Wait() }()
+	// What it writes about faults is there to read only once it has ended.
+	ends := sync.OnceValue(func() string { _, _ = c.Process.Kill(), c.Wait(); return wrong.String() })
+	defer ends()
 	said := make(chan string, 100)
 	go func() {
 		for lines := bufio.NewScanner(out); lines.Scan(); {
@@ -105,7 +108,7 @@ func TestReceiverExample(t *testing.T) {
 				t.Errorf("it heard %q, want %q", got, want)
 			}
 		case <-time.After(10 * time.Second):
-			t.Fatalf("it never heard %q: %s", want, wrong.String())
+			t.Fatalf("it never heard %q: %s", want, ends())
 		}
 	}
 	for range 100 {
@@ -156,7 +159,7 @@ func TestReceiverExample(t *testing.T) {
 			t.Errorf("then it heard %q", line)
 		}
 	}
-	if wrong.Len() != 0 {
-		t.Errorf("it says %s", wrong.String())
+	if words := ends(); words != "" {
+		t.Errorf("it says %s", words)
 	}
 }
