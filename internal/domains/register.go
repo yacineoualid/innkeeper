@@ -543,18 +543,19 @@ func (s *Service) rest(ctx context.Context, d db.Domain, at registrar.Domain, c 
 	if d.LeadSince != nil {
 		return s.lead(ctx, d, c, r)
 	}
-	if wait, err := s.keyFits(ctx, &d, c, r); err != nil || wait.next > 0 {
+	wait, err := s.keyFits(ctx, &d, c, r)
+	if err == nil && wait.next == 0 && d.KeyState == keyDue {
+		wait, err = s.bringKey(ctx, d, c, r)
+	}
+	if err != nil {
 		return wait, err
 	}
-	if d.KeyState == keyDue {
-		if wait, err := s.bringKey(ctx, d, c, r); err != nil || wait.next > 0 {
-			return wait, err
-		}
-	}
+	// Its key may have to wait for a name server that is away. Its lock does not.
 	if !at.Locked && at.Lockable && d.UnlockedAt == nil {
 		switch err := c.SetLock(ctx, d.Name, true); {
 		case errors.Is(err, registrar.ErrLater):
-			return said(r, err)
+			later, err := said(r, err)
+			return wait.and(later), err
 		case err != nil:
 			s.log.WarnContext(ctx, "a new domain could not be locked", "domain", d.ID, "error", err)
 		default:
@@ -564,7 +565,7 @@ func (s *Service) rest(ctx context.Context, d db.Domain, at registrar.Domain, c 
 			}
 		}
 	}
-	return step{}, nil
+	return wait, nil
 }
 
 // looked keeps what the registrar says of a domain.
