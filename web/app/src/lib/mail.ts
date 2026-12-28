@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { timestampDate } from "@bufbuild/protobuf/wkt";
 import {
   type Mailbox,
   type MailDomain,
   MailListState,
+  type MailPassword,
   type MailRecord,
   MailRecordPurpose,
   MailRecordState,
@@ -17,6 +19,7 @@ import {
   StopReason,
 } from "@innkeeper/api";
 import type { Tone } from "@innkeeper/ui";
+import { formatDay } from "./format.ts";
 
 /** How mail programs connect (ADR-0037, decision 3). */
 export const mailPorts = { imap: 993, sending: 465, pop3: 995 } as const;
@@ -143,6 +146,15 @@ export function describeContents(boxes: number, addresses: number): string {
     );
   }
   return parts.join(", ");
+}
+
+/** When a password was last used, or nothing if the server has not said. */
+export function passwordUse(p: MailPassword): string {
+  if (p.lastUsedOn) return `last used on ${formatDay(p.lastUsedOn)}`;
+  if (!p.unusedSince) return "";
+  // Somebody made it since the server looks, or it is older than that.
+  const made = p.createdAt && timestampDate(p.createdAt).toISOString().slice(0, 10);
+  return made === p.unusedSince ? "not used yet" : `not used since ${formatDay(p.unusedSince)}`;
 }
 
 export function nameOf(address: string): string {

@@ -64,6 +64,8 @@ type mail struct {
 	look    *lookout
 	senders *senders
 	lists   *listings
+	// used knows when passwords were used; nil in tests without it.
+	used *usedPasswords
 	// opener and tickets open mailboxes from the panel.
 	opener  mailOpener
 	tickets ticketer
@@ -107,7 +109,25 @@ func newMail(stateDir string) *mail {
 	m.look.changed, m.senders.changed, m.senders.whose = m.again, m.again, m.whose
 	m.lists = &listings{dns: func(ctx context.Context) finder { return filter.Resolver(ctx) }, addresses: ownAddresses, now: time.Now, changed: m.again, file: filepath.Join(stateDir, listsFile)}
 	m.lists.load()
+	m.used = newUsedPasswords(filepath.Join(stateDir, passwordDaysFile))
+	m.used.passwords = m.passwordsOf
 	return m
+}
+
+// passwordsOf returns the ID of the mailbox of an address, and the hashes of its
+// passwords in the order in which Dovecot has them.
+func (m *mail) passwordsOf(address string) (box string, hashes []string) {
+	name, domain, _ := strings.Cut(address, "@")
+	for _, o := range m.desired(post.DomainKind) {
+		if d := o.GetMailDomain(); !o.GetDeleted() && d.GetName() == domain {
+			for _, b := range d.GetMailboxes() {
+				if b.GetName() == name {
+					return b.GetId(), b.GetPasswordHashes()
+				}
+			}
+		}
+	}
+	return "", nil
 }
 
 // again has the mail server reconciled again, as there is something new to report.
@@ -363,7 +383,11 @@ func (m *mail) count(obj *agentv1.DesiredObject) *agentv1.MailDomainReport {
 			m.log.Warn("cannot count a mailbox's mail", "domain", spec.GetName(), "mailbox", b.GetName(), "error", err)
 			continue
 		}
-		r.Mailboxes = append(r.Mailboxes, &agentv1.MailboxUse{Id: b.GetId(), Bytes: u.Bytes, Messages: u.Messages})
+		use := &agentv1.MailboxUse{Id: b.GetId(), Bytes: u.Bytes, Messages: u.Messages}
+		if m.used != nil {
+			use.Passwords, r.WatchedSince = m.used.of(b.GetId(), b.GetPasswordHashes())
+		}
+		r.Mailboxes = append(r.Mailboxes, use)
 	}
 	return r
 }
@@ -411,9 +435,18 @@ func (m *mail) renew() {
 
 // countAll counts all mail, and has the domains reported in which it changed.
 func (m *mail) countAll() {
+	passwords := map[string][]string{}
+	defer func() {
+		if m.used != nil {
+			m.used.save(passwords)
+		}
+	}()
 	for _, o := range m.desired(post.DomainKind) {
 		if o.GetDeleted() || o.GetMailDomain() == nil {
 			continue
+		}
+		for _, b := range o.GetMailDomain().GetMailboxes() {
+			passwords[b.GetId()] = b.GetPasswordHashes()
 		}
 		r := m.count(o)
 		m.mu.Lock()
@@ -426,10 +459,14 @@ func (m *mail) countAll() {
 	}
 }
 
-func usesOf(r *agentv1.MailDomainReport) map[string][2]uint64 {
-	out := map[string][2]uint64{}
+func usesOf(r *agentv1.MailDomainReport) map[string]string {
+	out := map[string]string{}
 	for _, b := range r.GetMailboxes() {
-		out[b.GetId()] = [2]uint64{b.GetBytes(), uint64(b.GetMessages())}
+		use := fmt.Sprint(b.GetBytes(), " ", b.GetMessages())
+		for _, p := range b.GetPasswords() {
+			use += " " + p.GetPassword() + " " + p.GetDay()
+		}
+		out[b.GetId()] = use
 	}
 	return out
 }

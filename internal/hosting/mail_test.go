@@ -288,6 +288,27 @@ func TestMail(t *testing.T) {
 		t.Errorf("addresses %v", a)
 	}
 
+	// When passwords were used, as far as the server knows.
+	if p := l.GetMailboxes()[1].GetPasswords()[0]; p.GetLastUsedOn() != "" || p.GetUnusedSince() != "" {
+		t.Errorf("a server that says nothing of passwords: %v", p)
+	}
+	var berts string
+	if err := h.st.Pool().QueryRow(bg, `SELECT hash FROM mail_passwords WHERE mailbox_id = $1`, bert.GetMailbox().GetId()).Scan(&berts); err != nil {
+		t.Fatal(err)
+	}
+	report, _ = proto.Marshal(&agentv1.MailDomainReport{WatchedSince: "2020-01-01", Mailboxes: []*agentv1.MailboxUse{
+		{Id: anna.GetMailbox().GetId(), Passwords: []*agentv1.PasswordUse{{Password: post.PasswordKey(berts), Day: "2026-01-01"}}},
+		{Id: bert.GetMailbox().GetId(), Bytes: 4711, Messages: 3, Passwords: []*agentv1.PasswordUse{{Password: post.PasswordKey(berts), Day: "2026-12-28"}}},
+	}})
+	h.exec(`UPDATE node_objects SET report = $1 WHERE kind = 'mail_domain'`, report)
+	b := list(project).GetMailboxes()
+	if p := b[1].GetPasswords()[0]; p.GetLastUsedOn() != "2026-12-28" || p.GetUnusedSince() != "" {
+		t.Errorf("a password that was used: %v", p)
+	}
+	if p := b[0].GetPasswords()[0]; p.GetLastUsedOn() != "" || p.GetUnusedSince() != p.GetCreatedAt().AsTime().Format(time.DateOnly) {
+		t.Errorf("one that was not: %v", p)
+	}
+
 	// More passwords, up to ten, and fewer.
 	addPassword := func(name string) (*hostingv1.AddMailPasswordResponse, error) {
 		return mail.AddMailPassword(h.owner, &hostingv1.AddMailPasswordRequest{MailboxId: bert.GetMailbox().GetId(), Name: name})

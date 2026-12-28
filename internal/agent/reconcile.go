@@ -166,7 +166,12 @@ func newWorker(d *desired, reconcilers map[string]Reconciler, resync, retry time
 		}
 	}
 	if m, ok := reconcilers[post.ServerKind].(*mail); ok && m.senders != nil {
-		w.signIns.mail = m.senders.read
+		w.signIns.mail = func(line string) {
+			m.senders.read(line)
+			if m.used != nil {
+				m.used.read(line)
+			}
+		}
 		if w.metrics != nil {
 			w.metrics.waited = m.senders.takeWaited
 		}

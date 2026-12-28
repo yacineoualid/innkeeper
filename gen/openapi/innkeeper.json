@@ -13438,9 +13438,16 @@
      "id": {
       "type": "string"
      },
+     "lastUsedOn": {
+      "type": "string",
+      "description": "The day on which it was last used, in UTC, such as 2026-12-28. If nobody used it, it is empty, and unusedSince says since when that is known. Both are empty if the server has not said anything yet."
+     },
      "name": {
       "type": "string",
       "description": "What it is for, such as \"Anna's phone\"."
+     },
+     "unusedSince": {
+      "type": "string"
      }
     }
    },

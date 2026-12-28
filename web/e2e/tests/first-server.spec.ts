@@ -3692,6 +3692,10 @@ test("takes, keeps and sends mail, and no more than it should", async () => {
   await page.getByRole("button", { name: `Open ${moved.domain}` }).click();
   const small = listed("Mailboxes of moved.iktest", `${mail.small}@${moved.domain}`);
   await expect(small.getByText("2 messages")).toBeVisible({ timeout: 7 * 60_000 });
+  // By then it knows as well on which day each password was used (ADR-0061).
+  const large = listed("Mailboxes of moved.iktest", `${mail.box}@${moved.domain}`);
+  await large.getByRole("button", { name: `Passwords of ${mail.box}@${moved.domain}` }).click();
+  await expect(large.getByText(/, last used on /).first()).toBeVisible();
 
   await small.getByRole("button", { name: `Remove ${mail.small}@${moved.domain}` }).click();
   await small
@@ -3896,7 +3900,7 @@ test("keeps what a hostile archive has in its own project", async () => {
 test("puts a site and a domain back that somebody removed", async () => {
   test.skip(!canCheckSystem || siteState !== "Ready", "IK_SYSTEM_CHECK is not set, or no edge");
   test.setTimeout(8 * 60_000);
-  await openSection("Sites");
+  await openProject("Sites");
   const item = siteItem(moved.site);
   const domains = await item.getByRole("list", { name: `Domains of ${moved.site}` }).textContent();
   const removeSite = async () => {

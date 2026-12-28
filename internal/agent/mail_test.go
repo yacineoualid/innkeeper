@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -268,5 +269,27 @@ func TestLookout(t *testing.T) {
 	}
 	if l.once(bg); f.runs || f.stops != 1 || news != 3 {
 		t.Errorf("it is not off: %+v", f)
+	}
+}
+
+// TestMailPasswordUsed reports a password that is used on another day, once.
+func TestMailPasswordUsed(t *testing.T) {
+	one := mailDomainObj("d1", "example.org", "shop")
+	m := &mail{server: &fakeMailServer{uses: map[string]mailserver.Use{"shop/b1": {Messages: 2}}}, log: slog.New(slog.DiscardHandler), now: time.Now, uses: map[string]*agentv1.MailDomainReport{}}
+	m.useDesired(func(string) []*agentv1.DesiredObject { return []*agentv1.DesiredObject{one} })
+	var again []string
+	m.useRequeue(func(kind, id string) { again = append(again, kind+" "+id) })
+	m.used = newUsedPasswords(filepath.Join(t.TempDir(), "used"))
+	m.used.passwords = m.passwordsOf
+	m.countAll()
+	again = nil
+	m.used.read(`stats: {"event":"auth_passdb_request_finished","fields":{"user":"anna@example.org","passdb_name":"innkeeper-1"}}`)
+	m.countAll()
+	m.countAll()
+	if strings.Join(again, ", ") != "mail_domain d1" {
+		t.Errorf("reported again: %q", again)
+	}
+	if d := m.report(one); d.GetWatchedSince() == "" || len(d.GetMailboxes()[0].GetPasswords()) != 1 || d.GetMailboxes()[0].GetPasswords()[0].GetPassword() != post.PasswordKey("{BLF-CRYPT}x") {
+		t.Errorf("reported %v", d)
 	}
 }

@@ -16,6 +16,14 @@ import (
 
 const header = "# Written by innkeeper-agent (ADR-0037); changes here are overwritten.\n"
 
+// Dovecot says which of a mailbox's passwords fitted: PasswordUsed is the name of the
+// event in its log, and PasswordsName begins the name of each file of passwords, which
+// ends with its number.
+const (
+	PasswordUsed  = "auth_passdb_request_finished" //nolint:gosec // the name of an event
+	PasswordsName = "innkeeper-"
+)
+
 const (
 	mainFile     = "/etc/postfix/main.cf"
 	masterFile   = "/etc/postfix/master.cf"
@@ -230,13 +238,13 @@ func dovecotConf(s Settings, ipv6 bool) string {
 	first, last := mailUsers()
 	var passwords strings.Builder
 	for n := range post.MaxPasswords {
-		fmt.Fprintf(&passwords, "passdb {\n  driver = passwd-file\n  args = username_format=%%Lu %s%d\n}\n", passwordFile, n+1)
+		fmt.Fprintf(&passwords, "passdb {\n  name = %s%d\n  driver = passwd-file\n  args = username_format=%%Lu %s%d\n}\n", PasswordsName, n+1, passwordFile, n+1)
 	}
 	protocols, imapPort, webmail := "imap pop3 lmtp", 0, ""
 	if s.Webmail {
 		protocols, imapPort = "imap pop3 lmtp sieve", post.WebmailIMAP
 		// Those that the panel made, to open a mailbox without its own.
-		passwords.WriteString("passdb {\n  driver = passwd-file\n  args = username_format=%Lu " + openedPasswords + "\n}\n")
+		passwords.WriteString("passdb {\n  name = " + PasswordsName + "opened\n  driver = passwd-file\n  args = username_format=%Lu " + openedPasswords + "\n}\n")
 		webmail = `# Webmail changes a mailbox's rules by it (ADR-0039). Nobody else reaches it.
 service managesieve-login {
   inet_listener sieve {
@@ -355,6 +363,19 @@ service auth {
     group = postfix
     mode = 0600
   }
+}
+# Which password somebody signed in with, for the panel, which says of each on which day
+# it was last used. Who takes one back knows then whether somebody still needs it.
+event_exporter innkeeper {
+  format = json
+  format_args = time-rfc3339
+  transport = log
+}
+metric innkeeper_password_used {
+  exporter = innkeeper
+  exporter_include = name fields
+  filter = event=` + PasswordUsed + ` AND result=ok
+  fields = user passdb_name
 }
 service quota-status {
   executable = quota-status -p postfix

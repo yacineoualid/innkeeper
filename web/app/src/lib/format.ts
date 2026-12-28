@@ -18,6 +18,9 @@ export function formatDate(ts: Timestamp): string {
   return calendarDate.format(timestampDate(ts));
 }
 
+/** A calendar date such as 2026-12-31, for people. */
+export const formatDay = (day: string) => calendarDate.format(new Date(`${day}T00:00:00Z`));
+
 /** An amount in euros for people, such as "€12.99". */
 export function formatMoney(cents: number, locale?: string): string {
   return new Intl.NumberFormat(locale, { style: "currency", currency: "EUR" }).format(cents / 100);

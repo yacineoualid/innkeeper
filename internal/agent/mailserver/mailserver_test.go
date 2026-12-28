@@ -160,6 +160,9 @@ systemctl daemon-reload
 					t.Errorf("%s of %s: %q", p, s.owners[p], got)
 				}
 			}
+			if d := s.read(t, dovecotFile); !strings.Contains(d, "passdb {\n  name = innkeeper-10\n") || !strings.Contains(d, "  filter = event=auth_passdb_request_finished AND result=ok\n") {
+				t.Error("Dovecot does not say which password was used")
+			}
 			if r := s.read(t, ruleFile("b1")); !strings.Contains(r, "pest.example") || !strings.Contains(s.read(t, learnGood), `"learn" ["good", "${box}"]`) || !strings.Contains(s.read(t, learnSpam), `"learn" ["spam", "${box}"]`) {
 				t.Errorf("anna's rules are\n%s", r)
 			}

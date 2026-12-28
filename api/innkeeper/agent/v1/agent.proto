@@ -409,6 +409,8 @@ message PublishedItem {
 message MailDomainReport {
   repeated MailboxUse mailboxes = 1;
   google.protobuf.Timestamp counted_at = 2;
+  // Since which day the node looks when passwords are used.
+  string watched_since = 3;
 }
 
 // MailServerReport says how much the node's spam filter learned (ADR-0038).
@@ -485,6 +487,16 @@ message MailboxUse {
   string id = 1;
   uint64 bytes = 2;
   uint32 messages = 3;
+  // Its passwords that were used.
+  repeated PasswordUse passwords = 4;
+}
+
+// PasswordUse is the last day on which a password was used, in UTC, such as
+// 2026-12-28.
+message PasswordUse {
+  // Tells it from the mailbox's others: the first 16 digits of its hash's SHA-256.
+  string password = 1;
+  string day = 2;
 }
 
 // EdgeReport is what the node's edge has, as its agent found it when it

@@ -7,8 +7,10 @@ package post
 import (
 	"crypto/rand"
 	"crypto/rsa"
+	"crypto/sha256"
 	"crypto/x509"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/pem"
 	"errors"
 	"fmt"
@@ -204,6 +206,13 @@ func HashPassword(password string) (string, error) {
 		return "", err
 	}
 	return "{BLF-CRYPT}" + string(b), nil
+}
+
+// PasswordKey tells a password from the others of its mailbox, by its hash. The hash
+// has a salt, so the key says nothing about the password.
+func PasswordKey(hash string) string {
+	sum := sha256.Sum256([]byte(hash))
+	return hex.EncodeToString(sum[:8])
 }
 
 // Key signs what a domain sends (DKIM).
