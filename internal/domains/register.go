@@ -295,8 +295,8 @@ func (s *Service) register(ctx context.Context, d db.Domain) (step, error) {
 	if err != nil {
 		return step{}, err
 	}
-	if sub.EndedAt != nil && d.AskedAt == nil {
-		return s.over(ctx, d)
+	if sub.EndedAt != nil {
+		return s.unwanted(ctx, d)
 	}
 	servers := d.NameServers
 	if d.ProjectID != nil {
@@ -491,6 +491,10 @@ func (s *Service) finish(ctx context.Context, d db.Domain) (step, error) {
 	if err := s.looked(ctx, d.ID, at); err != nil {
 		return step{}, err
 	}
+	back, now := s.goesBackIn(d)
+	if now {
+		return s.givesBack(ctx, d, at, c, r)
+	}
 	if d.ReadyAt == nil {
 		if d, err = s.isReady(ctx, d.ID); err != nil {
 			return step{}, err
@@ -501,7 +505,7 @@ func (s *Service) finish(ctx context.Context, d db.Domain) (step, error) {
 		return step{}, err
 	}
 	rest, err := s.rest(ctx, d, at, c, r)
-	return year.and(rest), err
+	return back.and(year.and(rest)), err
 }
 
 // and is what follows from two things that are done for a domain at one time.
@@ -695,7 +699,7 @@ func keyOf(name, public string) (registrar.Key, error) {
 func (s *Service) over(ctx context.Context, d db.Domain) (step, error) {
 	err := s.tx(ctx, func(tx pgx.Tx, q *db.Queries) error {
 		d, err := q.LockDomain(ctx, d.ID)
-		if err != nil || d.State != stateOrdered {
+		if err != nil || d.State != stateOrdered && d.State != stateAsked {
 			return err
 		}
 		return s.forgotten(ctx, tx, q, d)

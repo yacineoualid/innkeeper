@@ -218,6 +218,10 @@ describe("the domains of customers", () => {
         stuck: true,
         problem: "it ran out although it is paid",
       }),
+      domain("back.com", {
+        renewal: DomainRenewal.ENDS,
+        goesBackAt: timestampFromMs(Date.UTC(2027, 3, 2, 10)),
+      }),
       domain("fine.com", { renewal: DomainRenewal.RENEWS }),
     ]);
     const { container } = renderWithApi(<SoldDomains canManage />, s.transport);
@@ -233,7 +237,10 @@ describe("the domains of customers", () => {
     expect(unpaid).toHaveTextContent(
       "INV-7 is not paid. Once it is, Innkeeper gets the domain back. That costs you a year now, until February 13, 2028.",
     );
-    expect(screen.getByRole("list", { name: "Registered" })).toHaveTextContent(/^fine\.com/);
+    const there = within(screen.getByRole("list", { name: "Registered" })).getAllByRole("listitem");
+    expect(there).toHaveLength(2);
+    expect(there[0]).toHaveTextContent(/It goes back to its registry on Apr 2, 2027/);
+    expect(there[1]).toHaveTextContent(/^fine\.com/);
     const paid = within(screen.getByRole("list", { name: "On their way" }));
     expect(
       paid.getByText(/^Its next year is paid\. That costs you more than a year now/),

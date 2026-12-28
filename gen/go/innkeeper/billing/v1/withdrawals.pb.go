@@ -375,7 +375,15 @@ type Right struct {
 	ProjectName string `protobuf:"bytes,5,opt,name=project_name,json=projectName,proto3" json:"project_name,omitempty"`
 	// It is a renewal, and not the order: in the United Kingdom, consumers can withdraw from one of a
 	// year or more, and from the first at the full price.
-	Renewal       bool `protobuf:"varint,6,opt,name=renewal,proto3" json:"renewal,omitempty"`
+	Renewal bool `protobuf:"varint,6,opt,name=renewal,proto3" json:"renewal,omitempty"`
+	// The domain that goes back to its registry a day later. Empty for none.
+	DomainName string `protobuf:"bytes,7,opt,name=domain_name,json=domainName,proto3" json:"domain_name,omitempty"`
+	// They have the code to move it, so it stays until they have done that.
+	DomainTaken bool `protobuf:"varint,8,opt,name=domain_taken,json=domainTaken,proto3" json:"domain_taken,omitempty"`
+	// Some of what is kept is for getting that domain back.
+	KeptForBack bool `protobuf:"varint,9,opt,name=kept_for_back,json=keptForBack,proto3" json:"kept_for_back,omitempty"`
+	// A domain that was ordered together with it, and that goes on: it is a contract of its own.
+	KeepsDomain   string `protobuf:"bytes,10,opt,name=keeps_domain,json=keepsDomain,proto3" json:"keeps_domain,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -450,6 +458,34 @@ func (x *Right) GetRenewal() bool {
 		return x.Renewal
 	}
 	return false
+}
+
+func (x *Right) GetDomainName() string {
+	if x != nil {
+		return x.DomainName
+	}
+	return ""
+}
+
+func (x *Right) GetDomainTaken() bool {
+	if x != nil {
+		return x.DomainTaken
+	}
+	return false
+}
+
+func (x *Right) GetKeptForBack() bool {
+	if x != nil {
+		return x.KeptForBack
+	}
+	return false
+}
+
+func (x *Right) GetKeepsDomain() string {
+	if x != nil {
+		return x.KeepsDomain
+	}
+	return ""
 }
 
 // WaitingWithdrawal came in on the page, and is carried out later, as whoever sent it did not
@@ -1060,14 +1096,20 @@ const file_innkeeper_billing_v1_withdrawals_proto_rawDesc = "" +
 	"R\fwithdrawalId\"\x8c\x01\n" +
 	"\x12ListRightsResponse\x123\n" +
 	"\x06rights\x18\x01 \x03(\v2\x1b.innkeeper.billing.v1.RightR\x06rights\x12A\n" +
-	"\awaiting\x18\x02 \x03(\v2'.innkeeper.billing.v1.WaitingWithdrawalR\awaiting\"\xfd\x01\n" +
+	"\awaiting\x18\x02 \x03(\v2'.innkeeper.billing.v1.WaitingWithdrawalR\awaiting\"\x88\x03\n" +
 	"\x05Right\x12'\n" +
 	"\x0fsubscription_id\x18\x01 \x01(\tR\x0esubscriptionId\x120\n" +
 	"\x05until\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x05until\x12-\n" +
 	"\x04back\x18\x03 \x01(\v2\x19.innkeeper.sales.v1.MoneyR\x04back\x12-\n" +
 	"\x04kept\x18\x04 \x01(\v2\x19.innkeeper.sales.v1.MoneyR\x04kept\x12!\n" +
 	"\fproject_name\x18\x05 \x01(\tR\vprojectName\x12\x18\n" +
-	"\arenewal\x18\x06 \x01(\bR\arenewal\"\xbf\x01\n" +
+	"\arenewal\x18\x06 \x01(\bR\arenewal\x12\x1f\n" +
+	"\vdomain_name\x18\a \x01(\tR\n" +
+	"domainName\x12!\n" +
+	"\fdomain_taken\x18\b \x01(\bR\vdomainTaken\x12\"\n" +
+	"\rkept_for_back\x18\t \x01(\bR\vkeptForBack\x12!\n" +
+	"\fkeeps_domain\x18\n" +
+	" \x01(\tR\vkeepsDomain\"\xbf\x01\n" +
 	"\x11WaitingWithdrawal\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12;\n" +
 	"\vreceived_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\n" +

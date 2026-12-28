@@ -152,18 +152,29 @@ type back struct {
 	invoice db.Invoice
 	total   Total
 	from    []int
+	// of is all of that bill which is for the same things, and has not come back before.
+	of int64
 }
 
 // beyond works out what comes back of all that was billed for the time after a day: of
 // periods that are over by then nothing, of those that begin later all, and of the one in
 // which the day is a part by days. Whole says to leave that one out.
 func beyond(ctx context.Context, q *db.Queries, customer uuid.UUID, subs []uuid.UUID, last time.Time, whole bool) ([]back, error) {
-	return comingBack(ctx, q, customer, subs, last, whole, false)
+	return comingBack(ctx, q, customer, subs, backHow{last: last, whole: whole})
 }
 
-// comingBack is beyond, and with fees also all that was paid once on these bills.
-func comingBack(ctx context.Context, q *db.Queries, customer uuid.UUID, subs []uuid.UUID, last time.Time, whole, fees bool) ([]back, error) {
-	bills, err := q.BillsBeyond(ctx, db.BillsBeyondParams{CustomerID: customer, SubscriptionIds: subs, Day: last})
+// backHow is how much of some bills comes back: what is for the time after the last day, or if whole says
+// so for the periods after the one of that day. With fees, also all that was paid once on these bills.
+// never are those that nobody had for a single day: all of them comes back.
+type backHow struct {
+	last        time.Time
+	whole, fees bool
+	never       []uuid.UUID
+}
+
+// comingBack is beyond, with all that backHow can say.
+func comingBack(ctx context.Context, q *db.Queries, customer uuid.UUID, subs []uuid.UUID, how backHow) ([]back, error) {
+	bills, err := q.BillsBeyond(ctx, db.BillsBeyondParams{CustomerID: customer, SubscriptionIds: subs, Day: how.last})
 	if err != nil {
 		return nil, err
 	}
@@ -177,7 +188,7 @@ func comingBack(ctx context.Context, q *db.Queries, customer uuid.UUID, subs []u
 		if err != nil {
 			return nil, err
 		}
-		want, err := rest.beyond(subs, last, whole, fees)
+		want, err := rest.beyond(subs, how)
 		if err != nil {
 			return nil, err
 		}
@@ -188,13 +199,21 @@ func comingBack(ctx context.Context, q *db.Queries, customer uuid.UUID, subs []u
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, back{invoice: i, total: t, from: from})
+		one := back{invoice: i, total: t, from: from}
+		theirs, err := rest.beyond(subs, backHow{fees: true, never: subs})
+		if err != nil {
+			return nil, err
+		}
+		for _, n := range theirs {
+			one.of += n
+		}
+		out = append(out, one)
 	}
 	return out, nil
 }
 
 // beyond is how much of each line comes back, with its tax.
-func (l left) beyond(subs []uuid.UUID, last time.Time, whole, fees bool) (map[int]int64, error) {
+func (l left) beyond(subs []uuid.UUID, how backHow) (map[int]int64, error) {
 	want := map[int]int64{}
 	for at, t := range l.taxes {
 		var sum int64
@@ -204,18 +223,18 @@ func (l left) beyond(subs []uuid.UUID, last time.Time, whole, fees bool) (map[in
 			if line.Tax != at+1 {
 				continue
 			}
-			fee := fees && line.To == nil && line.Subscription != nil && slices.Contains(subs, *line.Subscription) && !line.Net.IsZero()
-			if !fee && (line.Subscription == nil || !slices.Contains(subs, *line.Subscription) || line.To == nil || !line.To.After(last) || line.Net.IsZero()) {
+			fee := how.fees && line.To == nil && line.Subscription != nil && slices.Contains(subs, *line.Subscription) && !line.Net.IsZero()
+			if !fee && (line.Subscription == nil || !slices.Contains(subs, *line.Subscription) || line.To == nil || !line.To.After(how.last) || line.Net.IsZero()) {
 				all = all && line.Net.IsZero()
 				continue
 			}
 			net := line.Net
-			if !fee && !line.From.After(last) {
-				if whole {
+			if !fee && !line.From.After(how.last) && !slices.Contains(how.never, *line.Subscription) {
+				if how.whole {
 					all = false
 					continue
 				}
-				after := period.Days(last.AddDate(0, 0, 1), line.To.AddDate(0, 0, 1))
+				after := period.Days(how.last.AddDate(0, 0, 1), line.To.AddDate(0, 0, 1))
 				parts, err := l.whole[i].Share(after, period.Days(*line.From, line.To.AddDate(0, 0, 1))-after)
 				if err != nil {
 					return nil, err
@@ -280,6 +299,9 @@ func (s *Service) letter(h having, r db.LivingSubscriptionsRow, last time.Time) 
 	}
 	if r.Kind == "hosting" && !r.Subscription.KeepProject {
 		e.Project = r.ProjectName
+	}
+	if r.Kind == kindDomain && r.DomainEnds != nil && r.DomainEnds.After(h.now) {
+		e.Domain, e.Registered, e.Move = domainOf(r), *r.DomainEnds, s.cfg.PublicURL+"/panel/domains"
 	}
 	return e
 }
@@ -384,6 +406,9 @@ func (s *Service) ReadEnding(ctx context.Context, req *billingv1.ReadEndingReque
 		out.EndsOn, out.Rule = timestamppb.New(e.last), e.rule
 		if r.Kind == "hosting" {
 			out.ProjectName = r.ProjectName
+		}
+		if r.Kind == kindDomain && r.DomainEnds != nil {
+			out.DomainName, out.DomainUntil = domainOf(r), timestamppb.New(*r.DomainEnds)
 		}
 		for _, x := range e.extras {
 			out.Extras = append(out.Extras, x.ProductName)

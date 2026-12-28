@@ -10,6 +10,7 @@ import {
 } from "@innkeeper/api";
 import { Button, Notice } from "@innkeeper/ui";
 import { useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatDate, formatTime } from "../../lib/format.ts";
@@ -89,6 +90,37 @@ export function WithdrawIt({
           {whose === "yours" && " Save what you want to keep before that."}
         </p>
       )}
+      {right.keepsDomain && (
+        <p>
+          The domain <strong>{right.keepsDomain}</strong> goes on: it is a contract of its own, from
+          which {they} can withdraw as well.
+        </p>
+      )}
+      {right.domainName && (
+        <p>
+          {right.domainTaken ? (
+            <>
+              {They} have the code to move the domain <strong>{right.domainName}</strong>. It stays
+              registered until {they} have done that, and is not renewed.
+            </>
+          ) : (
+            <>
+              The domain <strong>{right.domainName}</strong> goes back to its registry a day later.
+              Then the site and the mail stop working there, and anybody can register it. If {they}{" "}
+              want to keep it, {they} have to get the code within that day with which it moves to
+              another provider. It is under{" "}
+              {whose === "yours" ? (
+                <Link to="/panel/domains" className="underline underline-offset-4">
+                  Domains
+                </Link>
+              ) : (
+                "Domains in their panel"
+              )}
+              .
+            </>
+          )}
+        </p>
+      )}
       <p>
         {right.back ? (
           <>
@@ -98,7 +130,9 @@ export function WithdrawIt({
           `${They} paid nothing yet, so nothing comes back.`
         )}
         {right.kept &&
-          ` ${moneyText(right.kept)} is for the days until today, on which ${they} had it.`}
+          (right.keptForBack
+            ? ` ${moneyText(right.kept)} is for getting the domain back, and for the days until today.`
+            : ` ${moneyText(right.kept)} is for the days until today, on which ${they} had it.`)}
       </p>
       {error && <Notice tone="danger">{error}</Notice>}
       <div className="flex flex-wrap gap-2">

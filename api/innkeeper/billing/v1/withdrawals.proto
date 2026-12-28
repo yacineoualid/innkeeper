@@ -100,6 +100,14 @@ message Right {
   // It is a renewal, and not the order: in the United Kingdom, consumers can withdraw from one of a
   // year or more, and from the first at the full price.
   bool renewal = 6;
+  // The domain that goes back to its registry a day later. Empty for none.
+  string domain_name = 7;
+  // They have the code to move it, so it stays until they have done that.
+  bool domain_taken = 8;
+  // Some of what is kept is for getting that domain back.
+  bool kept_for_back = 9;
+  // A domain that was ordered together with it, and that goes on: it is a contract of its own.
+  string keeps_domain = 10;
 }
 
 // WaitingWithdrawal came in on the page, and is carried out later, as whoever sent it did not

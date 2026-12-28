@@ -30,6 +30,7 @@ var (
 	errNoChoice    = connect.NewError(connect.CodeFailedPrecondition, "this cannot be chosen here, or no longer: load the page again")
 	errOrderWaits  = connect.NewError(connect.CodeFailedPrecondition, "this order waits for its transfer: it can be changed once the money is here")
 	errPayFirst    = connect.NewError(connect.CodeFailedPrecondition, "a project of yours is suspended because a bill is not paid. Pay it first")
+	errOnePrice    = connect.NewError(connect.CodeFailedPrecondition, "a domain costs the same each year, so there is nothing to change")
 	errSame        = connect.NewError(connect.CodeFailedPrecondition, "they have it at this price already")
 	errEndsAlready = connect.NewError(connect.CodeFailedPrecondition, "this ends, or changes, on a day that was said already: let it go on first")
 )
@@ -157,6 +158,9 @@ func targets(ctx context.Context, q *db.Queries, h having, r db.LivingSubscripti
 // canChange says why something cannot become something else now.
 func canChange(r db.LivingSubscriptionsRow) error {
 	switch {
+	case r.Kind == kindDomain:
+		// A change begins another contract, and the domain is renewed by the one that it has.
+		return errOnePrice
 	case period.Period(r.ProductPrice.Period).Months() == 0:
 		return errPaidOnce
 	case r.Subscription.EndsOn != nil:

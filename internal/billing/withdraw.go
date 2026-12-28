@@ -75,9 +75,13 @@ type right struct {
 	chain []uuid.UUID
 	// order is where it comes from. Nil for a renewal.
 	order *db.Order
-	// domain is the contract of a domain that was ordered together with it, as long as the order is
-	// not paid: then nobody has asked for the domain, and all of the order is over.
+	// domain is the contract of a domain that was ordered together with it, if all of the order is
+	// over: as long as nobody has paid it, and if somebody withdraws from the order by its number.
 	domain *db.LivingSubscriptionsRow
+	// name is the domain that they have by this, or by domain. Nil for none.
+	name *db.Domain
+	// hadBack says that they paid for getting it back, once.
+	hadBack bool
 	// since is the day of the contract, and until the last day.
 	since, until time.Time
 	// begun says that they asked for it to begin at once: then they pay the days until they
@@ -107,18 +111,30 @@ func rightsOf(ctx context.Context, q *db.Queries, h having) ([]right, error) {
 		if x.begun, err = askedToBegin(o.Order); err != nil {
 			return nil, err
 		}
-		if !x.paid() {
-			d, err := q.DomainOfOrder(ctx, o.Order.ID)
-			if err != nil && !store.IsNotFound(err) {
-				return nil, err
-			}
-			if one, gone := h.one(d.SubscriptionID); err == nil && gone == nil {
-				x.domain = &one
+		if h.today.After(x.until) {
+			continue
+		}
+		d, err := q.DomainOfOrder(ctx, o.Order.ID)
+		if err != nil && !store.IsNotFound(err) {
+			return nil, err
+		}
+		if one, gone := h.one(d.SubscriptionID); err == nil && gone == nil {
+			switch {
+			case one.Subscription.ID == r.Subscription.ID:
+				x.name = &d
+				of, err := q.GetOrderDomain(ctx, o.Order.ID)
+				if err != nil {
+					return nil, err
+				}
+				x.hadBack = of.BackID != nil && of.BackLate
+			case !x.paid():
+				x.domain, x.name = &one, &d
+			default:
+				// Each is a contract of its own, and goes on without the other.
+				out = append(out, right{h: h, r: one, chain: []uuid.UUID{one.Subscription.ID}, order: &o.Order, name: &d, since: x.since, until: x.until, begun: x.begun})
 			}
 		}
-		if !h.today.After(x.until) {
-			out = append(out, x)
-		}
+		out = append(out, x)
 	}
 	if b.Country != "GB" {
 		return out, nil
@@ -250,25 +266,37 @@ func askedToBegin(o db.Order) (bool, error) {
 // That day itself they have for nothing: it is not over when they say so.
 func (x right) back(ctx context.Context, q *db.Queries, on time.Time) ([]back, time.Time, error) {
 	last := x.since.AddDate(0, 0, -1)
-	if x.begun && !x.h.set.allBack && x.paid() {
+	if x.pays() && on.After(x.since) {
 		last = on.AddDate(0, 0, -1)
 	}
-	if last.Before(x.since) {
-		last = x.since.AddDate(0, 0, -1)
-	}
+	how := backHow{last: last, fees: x.order != nil && !x.keepsFee()}
 	subs := append(idsOf(x.h.with(x.r)), x.chain...)
 	if x.domain != nil {
 		subs = append(subs, x.domain.Subscription.ID)
+		if !x.has() {
+			how.never = append(how.never, x.domain.Subscription.ID)
+		}
 	}
-	all, err := comingBack(ctx, q, x.h.org.ID, subs, last, false, x.order != nil)
+	all, err := comingBack(ctx, q, x.h.org.ID, subs, how)
 	return all, last, err
 }
+
+// has is false for a domain that is not registered yet, or not had back: then there is nothing to pay.
+func (x right) has() bool { return x.name == nil || x.name.State == "active" }
+
+// pays says that they pay for what they had until now.
+func (x right) pays() bool {
+	return x.begun && !x.h.set.allBack && x.paid() && (x.domain != nil || x.has())
+}
+
+// keepsFee says that getting a domain back is done, and paid: that had a price of its own.
+func (x right) keepsFee() bool { return x.hadBack && x.pays() }
 
 // paid is false for an order whose transfer has not come: then nothing has begun.
 func (x right) paid() bool { return x.order == nil || x.order.State == "accepted" }
 
 // sums are what a withdrawal gives back of the bills, and what of it is their money: what they
-// owe less is none. Moving says that some of that is still on its way here.
+// owe less is none. A bill can be for something else, too, which has no part in this. Moving says that some of that is still on its way here.
 type sums struct {
 	currency string
 	// money is what they get back, and kept what they pay of these bills.
@@ -288,17 +316,9 @@ func sumsOf(ctx context.Context, q *db.Queries, all []back) (sums, error) {
 		if err != nil {
 			return out, err
 		}
-		rest, err := readLeft(ctx, q, i)
-		if err != nil {
-			return out, err
-		}
-		var gross int64
-		for _, t := range rest.taxes {
-			gross += t.Net.Units() + t.Tax.Units()
-		}
 		c := b.total.Gross.Units()
 		out.currency = i.Currency
-		out.kept += gross - c
+		out.kept += b.of - c
 		out.money += max(0, c-owed) + max(0, moving-max(0, owed-c))
 		out.moving = out.moving || moving > 0
 	}
@@ -497,7 +517,7 @@ func (s *Service) findContract(ctx context.Context, id uuid.UUID) error {
 		if here == 1 {
 			set.CustomerID = &last.org.ID
 		}
-		x, err := meantBy(ctx, q, all, w.Contract, numbers)
+		x, err := meantBy(ctx, q, whole(all, numbers), w.Contract, numbers)
 		if err != nil {
 			return err
 		}
@@ -540,6 +560,31 @@ func (s *Service) findContract(ctx context.Context, id uuid.UUID) error {
 			"Somebody withdrew from a contract without signing in, and Innkeeper cannot tell which one, or it is not one from which people can withdraw. They got a receipt. If they may withdraw, their money has to be back within 14 days. The page says what to do:\n\n"+
 				s.cfg.PublicURL+"/console/sales/renewals\n\n"+declared(w, db.Seller{}, settings{}).Lines())
 	})
+}
+
+// whole puts the two contracts of an order together whose number somebody wrote: they withdraw from all
+// of it.
+func whole(all []right, numbers []string) []right {
+	var out []right
+	for _, x := range all {
+		if x.order == nil || !slices.Contains(numbers, x.order.Number) {
+			out = append(out, x)
+			continue
+		}
+		i := slices.IndexFunc(out, func(o right) bool { return o.order != nil && o.order.ID == x.order.ID })
+		switch {
+		case i < 0:
+			out = append(out, x)
+		case x.name != nil && out[i].name == nil:
+			one := x.r
+			out[i].domain, out[i].name = &one, x.name
+		case x.name == nil && out[i].name != nil:
+			one := out[i].r
+			x.domain, x.name = &one, out[i].name
+			out[i] = x
+		}
+	}
+	return out
 }
 
 // meantBy finds the one thing that somebody's words are about, as meant does.
@@ -605,14 +650,17 @@ func (s *Service) withdrawn(ctx context.Context, q *db.Queries, x right, w db.Wi
 			}
 		}
 	}
-	if days := period.Days(x.since, last.AddDate(0, 0, 1)); days > 0 && sum.kept > 0 {
-		out.Kept, out.Days = units(sum.kept, sum.currency), int(days)
+	if days := period.Days(x.since, last.AddDate(0, 0, 1)); (days > 0 || x.keepsFee()) && sum.kept > 0 {
+		out.Kept, out.Days, out.HadBack = units(sum.kept, sum.currency), int(days), x.keepsFee()
 	}
 	if x.r.Kind == "hosting" {
 		out.Project = x.r.ProjectName
 	}
 	if x.domain != nil {
 		out.What += ", " + describe(*x.domain)
+	}
+	if x.paid() && x.name != nil && x.has() {
+		out.Domain, out.Taken, out.Move = x.name.Name, x.name.CodeReadAt != nil, s.cfg.PublicURL+"/panel/domains/"+h.org.ID.String()+"/"+x.name.ID.String()
 	}
 	return out, all, nil
 }
@@ -625,9 +673,12 @@ func (s *Service) undo(ctx context.Context, tx pgx.Tx, q *db.Queries, x right, w
 	if err != nil {
 		return letter, err
 	}
+	// A domain stays for a day, so that they can take it along. Without a sign-in, they had that.
+	goes := now
 	var user *uuid.UUID
 	if by != nil {
-		user = &by.User
+		user, goes = &by.User, now.Add(stopsAfter)
+		letter.Goes = goes.In(h.zone)
 	}
 	if x.r.ProjectID != nil && letter.Project != "" {
 		if letter.Take, err = s.takeAlong(ctx, q, *x.r.ProjectID); err != nil {
@@ -647,10 +698,18 @@ func (s *Service) undo(ctx context.Context, tx pgx.Tx, q *db.Queries, x right, w
 		ends = append(h.with(x.r), x.r)
 	}
 	if x.domain != nil {
+		ends = append(ends, *x.domain)
+	}
+	switch {
+	case x.name == nil:
+	case !x.paid():
 		if _, err := q.LapseDomainOfOrder(ctx, db.LapseDomainOfOrderParams{OrderID: x.order.ID, Now: now}); err != nil {
 			return letter, err
 		}
-		ends = append(ends, *x.domain)
+	default:
+		if err := q.DomainGoesBack(ctx, db.DomainGoesBackParams{SubscriptionID: x.name.SubscriptionID, At: goes, Why: "withdrawn", Now: now}); err != nil {
+			return letter, err
+		}
 	}
 	for _, one := range ends {
 		details, err := s.cfg.Sales.End(ctx, tx, q, one.Subscription, h.org, sales.End{Now: now, By: user, Reason: letter.Reason()})
@@ -705,6 +764,7 @@ func (s *Service) stopWithdrawn(ctx context.Context, id uuid.UUID) error {
 		if err != nil {
 			return err
 		}
+		rights = whole(rights, orderNumbers.FindAllString(strings.ToUpper(w.Contract), 5))
 		i := slices.IndexFunc(rights, func(x right) bool { return slices.Contains(x.chain, *w.SubscriptionID) })
 		if i < 0 {
 			// It has ended meanwhile.
@@ -785,7 +845,13 @@ func (s *Service) ListRights(ctx context.Context, req *billingv1.ListRightsReque
 			if err != nil {
 				return err
 			}
-			out.Rights = append(out.Rights, &billingv1.Right{SubscriptionId: x.r.Subscription.ID.String(), Until: timestamppb.New(x.until), Back: l.Back, Kept: l.Kept, ProjectName: l.Project, Renewal: x.order == nil})
+			m := &billingv1.Right{SubscriptionId: x.r.Subscription.ID.String(), Until: timestamppb.New(x.until), Back: l.Back, Kept: l.Kept, KeptForBack: l.HadBack, ProjectName: l.Project, Renewal: x.order == nil, DomainName: l.Domain, DomainTaken: l.Taken}
+			if x.domain == nil && x.name == nil {
+				if i := slices.IndexFunc(rights, func(o right) bool { return o.name != nil && o.order == x.order && o.order != nil }); i >= 0 {
+					m.KeepsDomain = rights[i].name.Name
+				}
+			}
+			out.Rights = append(out.Rights, m)
 		}
 		return nil
 	})

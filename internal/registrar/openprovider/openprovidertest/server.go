@@ -584,7 +584,9 @@ func (s *Server) giveBack(call registrartest.Call, r *http.Request) (any, error)
 	if err != nil {
 		return nil, err
 	}
-	call.GiveBack(d)
+	if err := call.GiveBack(d); err != nil {
+		return nil, said(err)
+	}
 	return map[string]any{"status": state(d)}, nil
 }
 

@@ -168,6 +168,14 @@ describe("the list of domains", () => {
       { ...tulips, id: "d10", name: "i.com", state: OwnDomainState.OUT },
       { ...tulips, id: "d11", name: "j.com", state: OwnDomainState.OUT, comesBack: true },
       { ...tulips, id: "d12", name: "k.com", state: OwnDomainState.GONE },
+      { ...tulips, id: "d13", name: "l.com", goesBackAt: on(2027, 4, 2) },
+      {
+        ...tulips,
+        id: "d14",
+        name: "m.com",
+        state: OwnDomainState.WENT_BACK,
+        leftAt: on(2027, 4, 2),
+      },
     ]);
     const items = within(await screen.findByRole("list", { name: "Your domains" })).getAllByRole(
       "listitem",
@@ -185,6 +193,8 @@ describe("the list of domains", () => {
       "i.comRan outOn January 4, 2028.",
       "j.comComes backOn January 4, 2028.",
       "k.comGoneOn January 4, 2028.",
+      "l.comGoes backUntil January 4, 2028, leads to the project bakery.",
+      "m.comWent backSince April 2, 2027.",
     ]);
     expect(screen.getByRole("link", { name: "tulips.com" })).toHaveAttribute(
       "href",
@@ -502,5 +512,23 @@ describe("a domain", () => {
     expect(
       await screen.findByText(/^It ran out on January 4, 2028, and nobody had it/),
     ).toBeVisible();
+  });
+
+  it("says of one from which they withdrew when it goes back, and offers the code", async () => {
+    const back = { ...tulips, goesBackAt: on(2027, 4, 2), renewal: DomainRenewal.ENDS };
+    const view = show(server(back));
+    const notice = await screen.findByText(/^It goes back to its registry on Apr 2, 2027/);
+    expect(notice.parentElement).toHaveTextContent("get the code below before that");
+    expect(screen.queryByText(/^It is not renewed/)).toBeNull();
+    expect(screen.getByRole("button", { name: /code/ })).toBeVisible();
+    await expectAccessible(view.container);
+    view.unmount();
+    show(server({ ...tulips, state: OwnDomainState.WENT_BACK, leftAt: on(2027, 4, 2) }));
+    expect(
+      await screen.findByText(
+        "Its contract is over, and it went back to its registry on April 2, 2027. Anybody can register it now.",
+      ),
+    ).toBeVisible();
+    expect(screen.queryByRole("button")).toBeNull();
   });
 });

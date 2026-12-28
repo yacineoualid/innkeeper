@@ -98,6 +98,11 @@ func describe(r db.LivingSubscriptionsRow) string {
 	return r.ProductName
 }
 
+// domainOf is the name of the domain that somebody has by a contract for one.
+func domainOf(r db.LivingSubscriptionsRow) string {
+	return strings.TrimPrefix(r.ProductName, sales.DomainName(""))
+}
+
 func priceOf(r db.LivingSubscriptionsRow) money.Amount {
 	if r.Subscription.AgreedAmount.Valid {
 		return amount(r.Subscription.AgreedAmount.Int64, r.ProductPrice.Currency)

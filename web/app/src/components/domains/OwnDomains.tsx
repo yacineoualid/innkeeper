@@ -75,6 +75,10 @@ export function badgeOf(d: OwnDomain): { text: string; tone: Tone } {
       return { text: "Moved away", tone: "neutral" };
     case d.state === OwnDomainState.GONE:
       return { text: "Gone", tone: "neutral" };
+    case d.state === OwnDomainState.WENT_BACK:
+      return { text: "Went back", tone: "neutral" };
+    case !!d.goesBackAt:
+      return { text: "Goes back", tone: "danger" };
     case d.comesBack:
       return { text: "Comes back", tone: "info" };
     case d.state === OwnDomainState.OUT:
@@ -102,9 +106,10 @@ export function badgeOf(d: OwnDomain): { text: string; tone: Tone } {
 function Item({ customerId, domain: d }: { customerId: string; domain: OwnDomain }) {
   const badge = badgeOf(d);
   const over = [OwnDomainState.OUT, OwnDomainState.GONE].includes(d.state);
-  const here = !over && d.state !== OwnDomainState.LEFT;
+  const left = [OwnDomainState.LEFT, OwnDomainState.WENT_BACK].includes(d.state);
+  const here = !over && !left;
   const facts = [
-    d.state === OwnDomainState.LEFT
+    left
       ? d.leftAt && `since ${formatDate(d.leftAt)}`
       : d.endsAt && `${over ? "on" : "until"} ${formatDate(d.endsAt)}`,
     here && !d.nowhere && d.leads && `leads to ${targetText(d.leads)}`,

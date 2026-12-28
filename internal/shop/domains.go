@@ -434,7 +434,7 @@ type domainWords struct {
 	being, beingPaid string
 	// back is a fact about one that they had, backFee what that costs besides, and beingBack what the
 	// email says.
-	back, backNowhere, backFee, backUntil, beingBack string
+	back, backNowhere, backFee, backUntil, beingBack, beginBack string
 }
 
 var domainIn = map[string]domainWords{
@@ -449,6 +449,7 @@ var domainIn = map[string]domainWords{
 		backNowhere: "We get it back as soon as it is paid. The project to which it led is not there any more, so you say afterwards where it leads. If the registry does not give it out any more by then, you get your money back.",
 		backFee:     "Once, for getting it back: %s.",
 		backUntil:   "You take it until %s at least. After that, you can end it whenever you like, with a month's notice.",
+		beginBack:   "I ask you to begin at once, and not only after the 14 days in which I can withdraw. If I withdraw, I pay for the time until then, and for getting the domain back once that is done.",
 		beingBack:   "The domain comes back as soon as this is paid. That usually takes some minutes then, and you get another email. The registry keeps it for a while only, so please pay soon.",
 	},
 	"de": {
@@ -462,6 +463,7 @@ var domainIn = map[string]domainWords{
 		backNowhere: "Wir holen sie zurück, sobald sie bezahlt ist. Das Projekt, zu dem sie führte, gibt es nicht mehr. Sie sagen deshalb danach, wohin sie führen soll. Falls die Vergabestelle sie dann nicht mehr herausgibt, bekommen Sie Ihr Geld zurück.",
 		backFee:     "Einmalig für das Zurückholen: %s.",
 		backUntil:   "Die Mindestlaufzeit geht bis zum %s. Danach können Sie jederzeit mit einer Frist von einem Monat kündigen.",
+		beginBack:   "Ich verlange ausdrücklich, dass Sie sofort beginnen und nicht erst nach den 14 Tagen, in denen ich widerrufen kann. Wenn ich widerrufe, bezahle ich die Zeit bis dahin und das Zurückholen der Domain, sobald das geschehen ist.",
 		beingBack:   "Die Domain kommt zurück, sobald das bezahlt ist. Das dauert dann meist einige Minuten, und Sie bekommen noch eine E-Mail. Die Vergabestelle behält sie nur eine Weile, bitte bezahlen Sie deshalb bald.",
 	},
 }

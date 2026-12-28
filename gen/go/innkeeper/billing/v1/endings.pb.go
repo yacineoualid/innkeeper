@@ -200,7 +200,10 @@ type ReadEndingResponse struct {
 	// The extras that end with it.
 	Extras []string `protobuf:"bytes,4,rep,name=extras,proto3" json:"extras,omitempty"`
 	// What was billed for the time after that day, with tax. Unset for nothing.
-	ComesBack     *v1.Money `protobuf:"bytes,5,opt,name=comes_back,json=comesBack,proto3" json:"comes_back,omitempty"`
+	ComesBack *v1.Money `protobuf:"bytes,5,opt,name=comes_back,json=comesBack,proto3" json:"comes_back,omitempty"`
+	// The domain that it is about, and until when that stays registered. Empty for none.
+	DomainName    string                 `protobuf:"bytes,6,opt,name=domain_name,json=domainName,proto3" json:"domain_name,omitempty"`
+	DomainUntil   *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=domain_until,json=domainUntil,proto3" json:"domain_until,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -266,6 +269,20 @@ func (x *ReadEndingResponse) GetExtras() []string {
 func (x *ReadEndingResponse) GetComesBack() *v1.Money {
 	if x != nil {
 		return x.ComesBack
+	}
+	return nil
+}
+
+func (x *ReadEndingResponse) GetDomainName() string {
+	if x != nil {
+		return x.DomainName
+	}
+	return ""
+}
+
+func (x *ReadEndingResponse) GetDomainUntil() *timestamppb.Timestamp {
+	if x != nil {
+		return x.DomainUntil
 	}
 	return nil
 }
@@ -1351,14 +1368,17 @@ const file_innkeeper_billing_v1_endings_proto_rawDesc = "" +
 	"\vcustomer_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\rR\n" +
 	"customerId\x12-\n" +
 	"\x0fsubscription_id\x18\x02 \x01(\tB\x04\x98\xf4\x18\n" +
-	"R\x0esubscriptionId\"\xf4\x01\n" +
+	"R\x0esubscriptionId\"\xd4\x02\n" +
 	"\x12ReadEndingResponse\x123\n" +
 	"\aends_on\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\x06endsOn\x124\n" +
 	"\x04rule\x18\x02 \x01(\x0e2 .innkeeper.billing.v1.EndingRuleR\x04rule\x12!\n" +
 	"\fproject_name\x18\x03 \x01(\tR\vprojectName\x12\x16\n" +
 	"\x06extras\x18\x04 \x03(\tR\x06extras\x128\n" +
 	"\n" +
-	"comes_back\x18\x05 \x01(\v2\x19.innkeeper.sales.v1.MoneyR\tcomesBack\"i\n" +
+	"comes_back\x18\x05 \x01(\v2\x19.innkeeper.sales.v1.MoneyR\tcomesBack\x12\x1f\n" +
+	"\vdomain_name\x18\x06 \x01(\tR\n" +
+	"domainName\x12=\n" +
+	"\fdomain_until\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\vdomainUntil\"i\n" +
 	"\x11PlanEndingRequest\x12%\n" +
 	"\vcustomer_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\rR\n" +
 	"customerId\x12-\n" +
@@ -1516,43 +1536,44 @@ var file_innkeeper_billing_v1_endings_proto_depIdxs = []int32{
 	23, // 0: innkeeper.billing.v1.ReadEndingResponse.ends_on:type_name -> google.protobuf.Timestamp
 	0,  // 1: innkeeper.billing.v1.ReadEndingResponse.rule:type_name -> innkeeper.billing.v1.EndingRule
 	24, // 2: innkeeper.billing.v1.ReadEndingResponse.comes_back:type_name -> innkeeper.sales.v1.Money
-	23, // 3: innkeeper.billing.v1.PlanEndingResponse.ends_on:type_name -> google.protobuf.Timestamp
-	23, // 4: innkeeper.billing.v1.EndSubscriptionRequest.ends_on:type_name -> google.protobuf.Timestamp
-	23, // 5: innkeeper.billing.v1.EndedProject.ended_on:type_name -> google.protobuf.Timestamp
-	23, // 6: innkeeper.billing.v1.EndedProject.remove_on:type_name -> google.protobuf.Timestamp
-	23, // 7: innkeeper.billing.v1.EndedProject.said_on:type_name -> google.protobuf.Timestamp
-	23, // 8: innkeeper.billing.v1.EndedProject.keep_until:type_name -> google.protobuf.Timestamp
-	1,  // 9: innkeeper.billing.v1.EndedProject.wait:type_name -> innkeeper.billing.v1.EndedWait
-	11, // 10: innkeeper.billing.v1.ListEndedResponse.projects:type_name -> innkeeper.billing.v1.EndedProject
-	23, // 11: innkeeper.billing.v1.KeepEndedRequest.until:type_name -> google.protobuf.Timestamp
-	23, // 12: innkeeper.billing.v1.Ending.ends_on:type_name -> google.protobuf.Timestamp
-	23, // 13: innkeeper.billing.v1.Ending.said_at:type_name -> google.protobuf.Timestamp
-	24, // 14: innkeeper.billing.v1.MoneyBack.amount:type_name -> innkeeper.sales.v1.Money
-	18, // 15: innkeeper.billing.v1.ListEndingsResponse.endings:type_name -> innkeeper.billing.v1.Ending
-	19, // 16: innkeeper.billing.v1.ListEndingsResponse.money_back:type_name -> innkeeper.billing.v1.MoneyBack
-	2,  // 17: innkeeper.billing.v1.EndingService.ReadEnding:input_type -> innkeeper.billing.v1.ReadEndingRequest
-	4,  // 18: innkeeper.billing.v1.EndingService.PlanEnding:input_type -> innkeeper.billing.v1.PlanEndingRequest
-	6,  // 19: innkeeper.billing.v1.EndingService.TakeBackEnding:input_type -> innkeeper.billing.v1.TakeBackEndingRequest
-	8,  // 20: innkeeper.billing.v1.EndingService.EndSubscription:input_type -> innkeeper.billing.v1.EndSubscriptionRequest
-	17, // 21: innkeeper.billing.v1.EndingService.ListEndings:input_type -> innkeeper.billing.v1.ListEndingsRequest
-	21, // 22: innkeeper.billing.v1.EndingService.SaveEndingRules:input_type -> innkeeper.billing.v1.SaveEndingRulesRequest
-	10, // 23: innkeeper.billing.v1.EndingService.ListEnded:input_type -> innkeeper.billing.v1.ListEndedRequest
-	13, // 24: innkeeper.billing.v1.EndingService.SaveRemoval:input_type -> innkeeper.billing.v1.SaveRemovalRequest
-	15, // 25: innkeeper.billing.v1.EndingService.KeepEnded:input_type -> innkeeper.billing.v1.KeepEndedRequest
-	3,  // 26: innkeeper.billing.v1.EndingService.ReadEnding:output_type -> innkeeper.billing.v1.ReadEndingResponse
-	5,  // 27: innkeeper.billing.v1.EndingService.PlanEnding:output_type -> innkeeper.billing.v1.PlanEndingResponse
-	7,  // 28: innkeeper.billing.v1.EndingService.TakeBackEnding:output_type -> innkeeper.billing.v1.TakeBackEndingResponse
-	9,  // 29: innkeeper.billing.v1.EndingService.EndSubscription:output_type -> innkeeper.billing.v1.EndSubscriptionResponse
-	20, // 30: innkeeper.billing.v1.EndingService.ListEndings:output_type -> innkeeper.billing.v1.ListEndingsResponse
-	22, // 31: innkeeper.billing.v1.EndingService.SaveEndingRules:output_type -> innkeeper.billing.v1.SaveEndingRulesResponse
-	12, // 32: innkeeper.billing.v1.EndingService.ListEnded:output_type -> innkeeper.billing.v1.ListEndedResponse
-	14, // 33: innkeeper.billing.v1.EndingService.SaveRemoval:output_type -> innkeeper.billing.v1.SaveRemovalResponse
-	16, // 34: innkeeper.billing.v1.EndingService.KeepEnded:output_type -> innkeeper.billing.v1.KeepEndedResponse
-	26, // [26:35] is the sub-list for method output_type
-	17, // [17:26] is the sub-list for method input_type
-	17, // [17:17] is the sub-list for extension type_name
-	17, // [17:17] is the sub-list for extension extendee
-	0,  // [0:17] is the sub-list for field type_name
+	23, // 3: innkeeper.billing.v1.ReadEndingResponse.domain_until:type_name -> google.protobuf.Timestamp
+	23, // 4: innkeeper.billing.v1.PlanEndingResponse.ends_on:type_name -> google.protobuf.Timestamp
+	23, // 5: innkeeper.billing.v1.EndSubscriptionRequest.ends_on:type_name -> google.protobuf.Timestamp
+	23, // 6: innkeeper.billing.v1.EndedProject.ended_on:type_name -> google.protobuf.Timestamp
+	23, // 7: innkeeper.billing.v1.EndedProject.remove_on:type_name -> google.protobuf.Timestamp
+	23, // 8: innkeeper.billing.v1.EndedProject.said_on:type_name -> google.protobuf.Timestamp
+	23, // 9: innkeeper.billing.v1.EndedProject.keep_until:type_name -> google.protobuf.Timestamp
+	1,  // 10: innkeeper.billing.v1.EndedProject.wait:type_name -> innkeeper.billing.v1.EndedWait
+	11, // 11: innkeeper.billing.v1.ListEndedResponse.projects:type_name -> innkeeper.billing.v1.EndedProject
+	23, // 12: innkeeper.billing.v1.KeepEndedRequest.until:type_name -> google.protobuf.Timestamp
+	23, // 13: innkeeper.billing.v1.Ending.ends_on:type_name -> google.protobuf.Timestamp
+	23, // 14: innkeeper.billing.v1.Ending.said_at:type_name -> google.protobuf.Timestamp
+	24, // 15: innkeeper.billing.v1.MoneyBack.amount:type_name -> innkeeper.sales.v1.Money
+	18, // 16: innkeeper.billing.v1.ListEndingsResponse.endings:type_name -> innkeeper.billing.v1.Ending
+	19, // 17: innkeeper.billing.v1.ListEndingsResponse.money_back:type_name -> innkeeper.billing.v1.MoneyBack
+	2,  // 18: innkeeper.billing.v1.EndingService.ReadEnding:input_type -> innkeeper.billing.v1.ReadEndingRequest
+	4,  // 19: innkeeper.billing.v1.EndingService.PlanEnding:input_type -> innkeeper.billing.v1.PlanEndingRequest
+	6,  // 20: innkeeper.billing.v1.EndingService.TakeBackEnding:input_type -> innkeeper.billing.v1.TakeBackEndingRequest
+	8,  // 21: innkeeper.billing.v1.EndingService.EndSubscription:input_type -> innkeeper.billing.v1.EndSubscriptionRequest
+	17, // 22: innkeeper.billing.v1.EndingService.ListEndings:input_type -> innkeeper.billing.v1.ListEndingsRequest
+	21, // 23: innkeeper.billing.v1.EndingService.SaveEndingRules:input_type -> innkeeper.billing.v1.SaveEndingRulesRequest
+	10, // 24: innkeeper.billing.v1.EndingService.ListEnded:input_type -> innkeeper.billing.v1.ListEndedRequest
+	13, // 25: innkeeper.billing.v1.EndingService.SaveRemoval:input_type -> innkeeper.billing.v1.SaveRemovalRequest
+	15, // 26: innkeeper.billing.v1.EndingService.KeepEnded:input_type -> innkeeper.billing.v1.KeepEndedRequest
+	3,  // 27: innkeeper.billing.v1.EndingService.ReadEnding:output_type -> innkeeper.billing.v1.ReadEndingResponse
+	5,  // 28: innkeeper.billing.v1.EndingService.PlanEnding:output_type -> innkeeper.billing.v1.PlanEndingResponse
+	7,  // 29: innkeeper.billing.v1.EndingService.TakeBackEnding:output_type -> innkeeper.billing.v1.TakeBackEndingResponse
+	9,  // 30: innkeeper.billing.v1.EndingService.EndSubscription:output_type -> innkeeper.billing.v1.EndSubscriptionResponse
+	20, // 31: innkeeper.billing.v1.EndingService.ListEndings:output_type -> innkeeper.billing.v1.ListEndingsResponse
+	22, // 32: innkeeper.billing.v1.EndingService.SaveEndingRules:output_type -> innkeeper.billing.v1.SaveEndingRulesResponse
+	12, // 33: innkeeper.billing.v1.EndingService.ListEnded:output_type -> innkeeper.billing.v1.ListEndedResponse
+	14, // 34: innkeeper.billing.v1.EndingService.SaveRemoval:output_type -> innkeeper.billing.v1.SaveRemovalResponse
+	16, // 35: innkeeper.billing.v1.EndingService.KeepEnded:output_type -> innkeeper.billing.v1.KeepEndedResponse
+	27, // [27:36] is the sub-list for method output_type
+	18, // [18:27] is the sub-list for method input_type
+	18, // [18:18] is the sub-list for extension type_name
+	18, // [18:18] is the sub-list for extension extendee
+	0,  // [0:18] is the sub-list for field type_name
 }
 
 func init() { file_innkeeper_billing_v1_endings_proto_init() }

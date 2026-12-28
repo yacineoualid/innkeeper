@@ -11,6 +11,7 @@ import {
 } from "@innkeeper/api";
 import { Button, Notice } from "@innkeeper/ui";
 import { useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatDate } from "../../lib/format.ts";
@@ -47,6 +48,22 @@ export function EndingSentences({
           After that, the project <strong>{e.projectName}</strong> is suspended: its sites and
           programs stop, and nobody can sign in to it or to its mailboxes.
           {whose === "yours" && " Save what you want to keep before that."}
+        </p>
+      )}
+      {e.domainName && (
+        <p>
+          The domain <strong>{e.domainName}</strong> stays registered
+          {e.domainUntil && ` until ${formatDate(e.domainUntil)}`}, and is not renewed. Then the
+          site and the mail stop working there, and later anybody can register it. If {sits} want to
+          keep it, {sits} have to move it to another provider before that. Its code is under{" "}
+          {whose === "yours" ? (
+            <Link to="/panel/domains" className="underline underline-offset-4">
+              Domains
+            </Link>
+          ) : (
+            "Domains in their panel"
+          )}
+          .
         </p>
       )}
       {e.extras.length > 0 && <p>These end with it: {e.extras.join(", ")}.</p>}

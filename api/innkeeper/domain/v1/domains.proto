@@ -133,6 +133,8 @@ message SoldDomain {
   bool back_early = 23;
   google.protobuf.Timestamp back_early_until = 24;
   google.protobuf.Timestamp back_until = 25;
+  // When it goes back to its registry before its year is over. Unset if it does not.
+  google.protobuf.Timestamp goes_back_at = 26;
 }
 
 message ListSoldDomainsRequest {}

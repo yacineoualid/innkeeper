@@ -3,12 +3,15 @@
 package billing
 
 import (
+	"strings"
 	"testing"
 	"time"
 
+	"connectrpc.com/connect/v2"
 	"github.com/google/uuid"
 
 	billingv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/billing/v1"
+	salesv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/sales/v1"
 )
 
 // domain gives a customer a domain that a registrar has until a day.
@@ -172,4 +175,110 @@ func TestRenewBy(t *testing.T) {
 	if r.DomainEnds = nil; earlierBy(r, ymd(2028, 1, 4), 14) != 0 {
 		t.Error("other things are billed earlier")
 	}
+}
+
+// TestEndsADomain: whoever ends the contract of a domain reads until when it stays registered, that
+// anybody can have it afterwards, and how they keep it. From the second year on, a consumer can end it
+// with a month's notice, and the domain stays to its day all the same.
+func TestEndsADomain(t *testing.T) {
+	h := newHarness(t) // it is 4 January 2027
+	_, year := h.product("domain", ".com", "year", 1190, 0)
+	h.automatic(14)
+	tulips := h.domain(h.anna, year, "tulips.com", ymd(2028, 1, 4))
+	h.run()
+	h.paysAll(h.anna)
+	anna := h.owner("Anna Example")
+	if e := h.wouldEnd(h.anna, tulips); e.GetDomainName() != "tulips.com" || e.GetDomainUntil().AsTime() != ymd(2028, 1, 4) || e.GetEndsOn().AsTime() != ymd(2028, 1, 3) || e.GetProjectName() != "" {
+		t.Errorf("it would end so: %v", e)
+	}
+	h.leaves(anna, h.anna, tulips)
+	h.lastLetter("Your contract ends on 3 January 2028: Domain tulips.com", "The domain tulips.com stays registered for you until 4 January 2028, and is not renewed.", "later anybody can register it", "move it to another provider before that", "/panel/domains")
+	h.now = ymd(2028, 1, 4).Add(9 * time.Hour)
+	h.exec(`UPDATE domains SET ends_at = $1`, h.now.Add(3*time.Hour))
+	h.run()
+	h.lastLetter("Your contract has ended: Domain tulips.com")
+	if last := h.wrote[len(h.wrote)-1]; strings.Contains(last, "stays registered") {
+		t.Errorf("on its last day, they read\n%s", last)
+	}
+
+	h = newHarness(t)
+	_, year = h.product("domain", ".com", "year", 1190, 0)
+	h.automatic(14)
+	tulips = h.domain(h.anna, year, "tulips.com", ymd(2028, 1, 4))
+	h.run()
+	h.paysAll(h.anna)
+	h.now = ymd(2027, 12, 20).Add(10 * time.Hour)
+	h.run()
+	h.paysAll(h.anna)
+	h.exec(`UPDATE domains SET ends_at = '2029-01-04'`)
+	h.now = ymd(2028, 3, 1).Add(10 * time.Hour)
+	h.run()
+	on := h.leaves(h.owner("Anna Example"), h.anna, tulips)
+	if on != ymd(2028, 4, 1) {
+		t.Errorf("with a month's notice, it ends on %s", on)
+	}
+	h.now = on.AddDate(0, 0, 1).Add(10 * time.Hour)
+	h.run()
+	h.lastLetter("Your contract has ended: Domain tulips.com", "The domain tulips.com stays registered for you until 4 January 2029 all the same, and is not renewed.", "/panel/domains")
+}
+
+// TestStolenCardDomain: what a stolen card paid ends, and its domains go back to the registry at once.
+func TestStolenCardDomain(t *testing.T) {
+	h, _, payment := newcomer(t)
+	_, year := h.product("domain", ".com", "year", 1190, 0)
+	h.domain(h.anna, year, "tulips.com", ymd(2028, 1, 4))
+	h.stripe.Warn(payment, "unauthorized_use_of_card")
+	h.watch()
+	if n := h.number(`SELECT count(*) FROM domains WHERE goes_back_at IS NOT NULL`); n != 0 {
+		t.Error("it goes back before anybody decided")
+	}
+	_, err := h.s.EndWarned(h.ctx, &billingv1.EndWarnedRequest{CustomerId: h.anna.String()})
+	h.ok("end it", err)
+	if n := h.number(`SELECT count(*) FROM domains WHERE goes_back_why = 'stolen' AND goes_back_at = $1 AND next_at = $1`, h.now); n != 1 {
+		t.Error("it stays")
+	}
+}
+
+// TestHigherPriceOfDomain: the price of an ending is raised for those who have a domain with it, as for
+// anything else. The bill comes by the registrar's day, and has the new price for the next year.
+func TestHigherPriceOfDomain(t *testing.T) {
+	h := newHarness(t) // it is 4 January 2027
+	com, old := h.product("domain", ".com", "year", 1190, 0)
+	h.automatic(14)
+	bert := h.customer("Berts Bikes")
+	h.buyer(bert, &salesv1.Buyer{Firm: true})
+	h.domain(bert, old, "bikes.com", ymd(2028, 1, 4))
+	h.run()
+	h.paysAll(bert)
+	h.exec(`UPDATE product_prices SET ended_at = now() WHERE id = $1`, old)
+	higher := h.price(com, "year", 1490)
+	h.now = ymd(2027, 10, 1).Add(10 * time.Hour)
+	h.run()
+	h.wrote = nil
+	res, err := h.raise(old, higher, ymd(2027, 12, 1), false, false)
+	h.ok("raise it", err)
+	if res.GetTold() != 1 {
+		t.Errorf("%v were told", res)
+	}
+	h.lastLetter("From 4 January 2028 on, the price is €14.90 a year for Domain bikes.com, in place of €11.90 a year.")
+	h.now = ymd(2027, 12, 6).Add(10 * time.Hour)
+	h.run()
+	h.want("the next year", h.newest(bert), "Domain bikes.com 2028-01-04 to 2029-01-03 14.90 EUR")
+}
+
+// TestDomainDoesNotChange: a change begins another contract, and a domain is renewed by the one that it
+// has. So nobody gets a newer price that way, neither from the panel nor from the staff.
+func TestDomainDoesNotChange(t *testing.T) {
+	h := newHarness(t)
+	com, old := h.product("domain", ".com", "year", 1190, 0)
+	h.automatic(14)
+	tulips := h.domain(h.anna, old, "tulips.com", ymd(2028, 1, 4))
+	h.run()
+	h.paysAll(h.anna)
+	h.exec(`UPDATE product_prices SET ended_at = now() WHERE id = $1`, old)
+	lower := h.price(com, "year", 990)
+	_, err := h.s.ListChoices(h.ctx, &billingv1.ListChoicesRequest{CustomerId: h.anna.String(), SubscriptionId: tulips})
+	h.code("what it can become", err, connect.CodeFailedPrecondition, "nothing to change")
+	_, err = h.s.ChangeSubscription(h.ctx, &billingv1.ChangeSubscriptionRequest{CustomerId: h.anna.String(), SubscriptionId: tulips, PriceId: lower.String()})
+	h.code("a lower price", err, connect.CodeFailedPrecondition, "nothing to change")
 }

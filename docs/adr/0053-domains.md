@@ -103,8 +103,13 @@ Read in their references, and not tried yet: that needs an account for trying ou
 
 ### Leaving it
 
-30. **A domain that somebody ends** stays until the day until which it is paid, and then runs out. The page says that anybody can take it afterwards, and that moving it away is how one keeps it.
-31. **Consumers who withdraw** within 14 days pay for the days that they had it (Q4), as for hosting. The domain goes back to the registry, or with them to another registrar, if they get the code first. What the host paid for it is lost as a rule.
+30. **A domain that somebody ends** stays until the day until which it is paid, and then runs out. The page says that anybody can take it afterwards, and that moving it away is how one keeps it. (While building it: the pages where one ends something without a sign-in look for words, and a name can be that of a domain and of a site in the hosting. If somebody writes little more than "domain tulips.com", it is the domain. If it is not clear, nothing ends, and the staff decide.)
+31. **Consumers who withdraw** within 14 days pay for the days that they had it (Q4), as for hosting. The domain goes back to the registry, or with them to another registrar, if they get the code first. What the host paid for it is lost as a rule. (While building it:
+    - The domain and the hosting are two contracts, and each can be withdrawn from alone. Whoever names the order on the page without a sign-in withdraws from both.
+    - The domain goes back **a day after** the withdrawal, and not at once: it cannot be undone, and one person of several may have done it. Whoever gets the code in that day keeps the domain registered until it has moved.
+    - Some registries take a domain back in the first days only, or never. Then it stays registered to its day. Nobody pays for that, and nobody renews it.
+    - **Getting a domain back has a price of its own, and is done at once.** So that price is not given back once the domain is there. The order page says so in the sentence that they tick. We think that this is what the law means by services that are done in full, and a lawyer should look at it.
+    - A domain that was paid with a stolen card goes back at once, and nobody gets its code.)
 
 ## Questions for the owner (decided as recommended, 2026-12-27)
 

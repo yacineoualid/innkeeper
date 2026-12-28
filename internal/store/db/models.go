@@ -470,6 +470,8 @@ type Domain struct {
 	SaidMonthOf    *time.Time
 	SaidWeekOf     *time.Time
 	BackLate       bool
+	GoesBackAt     *time.Time
+	GoesBackWhy    string
 }
 
 type DomainClaim struct {

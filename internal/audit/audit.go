@@ -160,7 +160,10 @@ const (
 	ActionDomainBack   = "domain.had_back"
 	ActionDomainGone   = "domain.gone"
 	// The staff do not want to have it back, and ended its contract.
-	ActionDomainGivenUp         = "domain.given_up"
+	ActionDomainGivenUp = "domain.given_up"
+	// It went back to its registry before its year was over, or the registry did not take it.
+	ActionDomainWentBack        = "domain.went_back"
+	ActionDomainNotTaken        = "domain.not_taken_back"
 	ActionDomainRenewals        = "domain.renewals_changed"
 	ActionDomainSeen            = "domain.notice_seen"
 	ActionGatewayKeyReplaced    = "billing.gateway_key_replaced"

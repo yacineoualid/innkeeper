@@ -376,6 +376,12 @@ func (s *Service) endFraud(ctx context.Context, tx pgx.Tx, q *db.Queries, h havi
 			if _, err := audit.Append(ctx, q, h.now, audit.Event{Action: audit.ActionSubscriptionEnded, ActorUserID: &by.User, ActorIP: &by.IP, TargetType: "customer", TargetID: h.org.ID.String(), Details: details}); err != nil {
 				return err
 			}
+			if one.Kind == kindDomain {
+				// Nobody goes on with a name that somebody else's money paid.
+				if err := q.DomainGoesBack(ctx, db.DomainGoesBackParams{SubscriptionID: one.Subscription.ID, At: h.now, Why: "stolen", Now: h.now}); err != nil {
+					return err
+				}
+			}
 		}
 	}
 	return nil

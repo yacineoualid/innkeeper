@@ -119,6 +119,8 @@ Consumers in the EU, its neighbours and the UK can withdraw from an order within
 3. The money goes back to the card or account from which it came. If a direct debit is still on its way, it goes back once it is here.
 4. They get an email with all of that.
 
+**A [domain](selling-domains.md#ending-a-domain-and-withdrawing-from-one) that was ordered with it** is a contract of its own, and goes on, unless they named the number of the order on the page `/withdraw`. If they withdraw from it, it goes back to its registry a day later.
+
 **The days until they withdraw** are paid only if they asked you to begin at once. The shop has them tick that. If you want to give all of it back, turn on **Whoever withdraws within 14 days gets all of it back**, under **Sales → Renewals**.
 
 **Why a day later?** Whoever knows an address and a name must not be able to take a site down. So the owners get an email at once, and can say **That was not us** in the panel. Then it goes on, and you hear of it. The day on which it came in is the one that counts, so nobody pays more because of it.
