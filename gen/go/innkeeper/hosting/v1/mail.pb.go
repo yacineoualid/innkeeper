@@ -839,8 +839,13 @@ type MailPassword struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	// What it is for, such as "Anna's phone".
-	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	Name      string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	CreatedAt *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	// The day on which it was last used, in UTC, such as 2026-12-28. If nobody used it,
+	// it is empty, and unused_since says since when that is known. Both are empty if
+	// the server has not said anything yet.
+	LastUsedOn    string `protobuf:"bytes,4,opt,name=last_used_on,json=lastUsedOn,proto3" json:"last_used_on,omitempty"`
+	UnusedSince   string `protobuf:"bytes,5,opt,name=unused_since,json=unusedSince,proto3" json:"unused_since,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -894,6 +899,20 @@ func (x *MailPassword) GetCreatedAt() *timestamppb.Timestamp {
 		return x.CreatedAt
 	}
 	return nil
+}
+
+func (x *MailPassword) GetLastUsedOn() string {
+	if x != nil {
+		return x.LastUsedOn
+	}
+	return ""
+}
+
+func (x *MailPassword) GetUnusedSince() string {
+	if x != nil {
+		return x.UnusedSince
+	}
+	return ""
 }
 
 // MailAddress is an address that leads to others.
@@ -3646,12 +3665,15 @@ const file_innkeeper_hosting_v1_mail_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x128\n" +
 	"\x06filter\x18\n" +
-	" \x01(\v2 .innkeeper.hosting.v1.MailFilterR\x06filter\"m\n" +
+	" \x01(\v2 .innkeeper.hosting.v1.MailFilterR\x06filter\"\xb2\x01\n" +
 	"\fMailPassword\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x129\n" +
 	"\n" +
-	"created_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\"d\n" +
+	"created_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12 \n" +
+	"\flast_used_on\x18\x04 \x01(\tR\n" +
+	"lastUsedOn\x12!\n" +
+	"\funused_since\x18\x05 \x01(\tR\vunusedSince\"d\n" +
 	"\vMailAddress\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1b\n" +
 	"\tdomain_id\x18\x02 \x01(\tR\bdomainId\x12\x18\n" +

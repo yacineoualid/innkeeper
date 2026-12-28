@@ -83,7 +83,7 @@ What becomes of it:
 |---|---|
 | **Mailboxes** | All messages in all folders, with their marks and dates. Mail programs know them again, and do not load everything anew |
 | **Their size** | As it was. If there was no limit: twice what is in it, and 1 GB at least |
-| **Passwords** | The old ones go on working. In the mailbox's list, such a password is called *From the old server*. A few cannot be taken over, and the list says which |
+| **Passwords** | The old ones go on working. In the mailbox's list, such a password is called *From the old server*, with the day on which it was last used. Once everybody has a new one, take it back. A few cannot be taken over, and the list says which |
 | **Forwarders** | They become [addresses that lead to others](mail.md#addresses-that-lead-to-others). If there is a mailbox of that name, it keeps its mail, and copies go on. **Those that lead to a program or a file stay behind** |
 | **All other addresses** | They lead where they led, or are refused |
 | **The account's own mailbox** | It collected what the server sent to the account, and often all mail to addresses that do not exist. If there is something in it, it becomes `anna@example.com`, without a password |

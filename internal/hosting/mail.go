@@ -131,6 +131,7 @@ func (h mailHandler) ListMail(ctx context.Context, req *hostingv1.ListMailReques
 func (h mailHandler) fill(ctx context.Context, q *db.Queries, rows []db.ListMailDomainsRow, out *hostingv1.ListMailResponse) error {
 	ids, uses := make([]uuid.UUID, len(rows)), map[string]*agentv1.MailboxUse{}
 	at := map[uuid.UUID]*timestamppb.Timestamp{}
+	watched, used := map[uuid.UUID]string{}, map[string]string{} // since when, and the last days
 	for i, r := range rows {
 		ids[i] = r.MailDomain.ID
 		out.Domains = append(out.Domains, mailDomainMessage(r))
@@ -140,7 +141,11 @@ func (h mailHandler) fill(ctx context.Context, q *db.Queries, rows []db.ListMail
 		}
 		for _, u := range report.GetMailboxes() {
 			uses[u.GetId()] = u
+			for _, p := range u.GetPasswords() {
+				used[u.GetId()+" "+p.GetPassword()] = p.GetDay()
+			}
 		}
+		watched[r.MailDomain.ID] = report.GetWatchedSince()
 		at[r.MailDomain.ID] = report.GetCountedAt()
 	}
 	boxes, err := q.MailboxesOfDomains(ctx, ids)
@@ -151,9 +156,17 @@ func (h mailHandler) fill(ctx context.Context, q *db.Queries, rows []db.ListMail
 	if err != nil {
 		return h.s.fail(ctx, "list mail passwords", err)
 	}
+	domain := map[uuid.UUID]uuid.UUID{}
+	for _, b := range boxes {
+		domain[b.ID] = b.DomainID
+	}
 	of := map[uuid.UUID][]*hostingv1.MailPassword{}
 	for _, p := range passwords {
-		of[p.MailboxID] = append(of[p.MailboxID], &hostingv1.MailPassword{Id: p.ID.String(), Name: p.Name, CreatedAt: timestamppb.New(p.CreatedAt)})
+		m := &hostingv1.MailPassword{Id: p.ID.String(), Name: p.Name, CreatedAt: timestamppb.New(p.CreatedAt), LastUsedOn: used[p.MailboxID.String()+" "+post.PasswordKey(p.Hash)]}
+		if since := watched[domain[p.MailboxID]]; since != "" && m.GetLastUsedOn() == "" {
+			m.UnusedSince = max(since, p.CreatedAt.UTC().Format(time.DateOnly))
+		}
+		of[p.MailboxID] = append(of[p.MailboxID], m)
 	}
 	for _, b := range boxes {
 		m := &hostingv1.Mailbox{

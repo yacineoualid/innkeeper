@@ -456,6 +456,35 @@ describe("Email", () => {
     expect(screen.queryByText(/^The password for/)).toBeNull();
   });
 
+  it("says when each password was last used", async () => {
+    show({
+      mailboxes: [
+        {
+          ...anna,
+          passwords: [
+            { id: "w1", name: "Phone", createdAt: at, lastUsedOn: "2026-12-28" },
+            { id: "w2", name: "From the old server", createdAt: at, unusedSince: "2126-12-01" },
+            {
+              id: "w3",
+              name: "New",
+              createdAt: at,
+              unusedSince: "2026-12-26",
+            },
+            { id: "w4", name: "Unknown", createdAt: at },
+          ],
+        },
+      ],
+    });
+    await open();
+    click("Passwords of anna@example.com");
+    const list = within(screen.getByRole("list", { name: "Passwords of anna@example.com" }));
+    const items = list.getAllByRole("listitem").map((i) => i.textContent);
+    expect(items[0]).toMatch(/, last used on .*2026/);
+    expect(items[1]).toMatch(/, not used since .*2126/);
+    expect(items[2]).toMatch(/, not used yet/);
+    expect(items[3]).not.toMatch(/used/);
+  });
+
   it("adds passwords and takes them back", async () => {
     const { did } = show();
     await open();

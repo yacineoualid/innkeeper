@@ -61,6 +61,8 @@ Each has a size, 1 GiB unless you choose another. All of a project's mail counts
 
 **One for each phone and program.** Then a lost phone is one click, and all others go on. Innkeeper makes them, shows them once, and keeps only what they are checked against. **Passwords** adds up to ten, each with a name, and takes single ones back.
 
+**Passwords** also says on which day each was last used, for reading mail or for sending. So you see which ones nobody needs any more before you take them back. Innkeeper keeps the day and no more: it is not there to see when somebody reads their mail.
+
 Whoever wants one of their own can type it, from 12 characters on. Most mailboxes are broken into with a password that was used elsewhere, too.
 
 ### Phones and mail programs

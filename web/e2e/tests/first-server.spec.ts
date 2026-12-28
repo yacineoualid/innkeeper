@@ -3692,6 +3692,10 @@ test("takes, keeps and sends mail, and no more than it should", async () => {
   await page.getByRole("button", { name: `Open ${moved.domain}` }).click();
   const small = listed("Mailboxes of moved.iktest", `${mail.small}@${moved.domain}`);
   await expect(small.getByText("2 messages")).toBeVisible({ timeout: 7 * 60_000 });
+  // By then it knows as well on which day each password was used (ADR-0061).
+  const large = listed("Mailboxes of moved.iktest", `${mail.box}@${moved.domain}`);
+  await large.getByRole("button", { name: `Passwords of ${mail.box}@${moved.domain}` }).click();
+  await expect(large.getByText(/, last used on /).first()).toBeVisible();
 
   await small.getByRole("button", { name: `Remove ${mail.small}@${moved.domain}` }).click();
   await small

@@ -8,7 +8,7 @@ import { ExternalLink, Plus } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatTime } from "../../lib/format.ts";
-import { byFullness, mailPorts, nameOf, sizeFrom, sizeText } from "../../lib/mail.ts";
+import { byFullness, mailPorts, nameOf, passwordUse, sizeFrom, sizeText } from "../../lib/mail.ts";
 import { formatBytes } from "../../lib/nodes.ts";
 import { StepUpCancelled } from "../../lib/stepup.ts";
 import { openInNewTab } from "../../lib/tabs.ts";
@@ -459,7 +459,10 @@ function Passwords({
             <li key={p.id} className="flex flex-wrap items-center justify-between gap-3 py-2">
               <span>
                 {p.name}{" "}
-                <span className="text-xs text-fg-muted">since {formatTime(p.createdAt)}</span>
+                <span className="text-xs text-fg-muted">
+                  since {formatTime(p.createdAt)}
+                  {passwordUse(p) && `, ${passwordUse(p)}`}
+                </span>
               </span>
               <Button
                 variant="ghost"
