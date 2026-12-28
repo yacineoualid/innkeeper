@@ -2865,7 +2865,7 @@ message FileAside {
 message ListArrivalsRequest {}
 
 message ListArrivalsResponse {
-  // The folder, such as /var/lib/innkeeper-agent/arrivals.
+  // The folder, such as /var/lib/innkeeper/agent/arrivals.
   string folder = 1;
   // By name; at most 1000 of them.
   repeated Arrival arrivals = 2;

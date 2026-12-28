@@ -1,0 +1,194 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+// Command cpmove makes up archives of cPanel accounts, for the server checks
+// (docs/testing.md). Nobody of the project has cPanel (ADR-0059).
+//
+//	cpmove account FILE NAME DOMAIN [SSH-KEY-FILE] [POSTGRESQL-DUMP]
+//	    an account as hosts have them, whose home was /home2/NAME: a site that
+//	    needs its database and has paths in its settings, a second domain in a
+//	    folder of its own, a subdomain inside the first, a folder with a password,
+//	    old programs, a job, an SSH key, mail, and a database of PostgreSQL
+//	cpmove hostile FILE NAME DOMAIN OTHER OTHERS-DOMAIN MARK
+//	    an account whose owner wants what is the server's, and what OTHER has.
+//	    What it does where it should not makes files that begin with MARK
+//	cpmove unsafe FILE NAME MARK
+//	    an archive that writes through a link
+package main
+
+import (
+	"archive/tar"
+	"bytes"
+	"compress/gzip"
+	"crypto/sha1" //nolint:gosec // one of Apache's own kinds of hash for passwords
+	"encoding/base64"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"strings"
+	"time"
+
+	"github.com/yacineoualid/innkeeper/internal/migrate/cpmovetest"
+)
+
+func main() {
+	if err := run(os.Args[1:]); err != nil {
+		fmt.Fprintln(os.Stderr, "cpmove:", err)
+		os.Exit(1)
+	}
+}
+
+func run(args []string) error {
+	if len(args) < 4 {
+		return errors.New("see the comment in test/cpmove/main.go")
+	}
+	kind, file, name, rest := args[0], args[1], args[2], args[3:]
+	var a cpmovetest.Account
+	var more []tar.Header
+	switch {
+	case kind == "account" && len(rest) <= 3:
+		var err error
+		if a, err = account(name, rest); err != nil {
+			return err
+		}
+	case kind == "hostile" && len(rest) == 4:
+		a, more = hostile(name, rest[0], rest[1], rest[2], rest[3])
+	case kind == "unsafe" && len(rest) == 1:
+		a = plain(name, name+".example")
+		more = []tar.Header{{Name: "homedir/way", Typeflag: tar.TypeSymlink, Linkname: "/etc"}, {Name: "homedir/way/" + rest[0], Typeflag: tar.TypeReg, Mode: 0o644}}
+	default:
+		return errors.New("see the comment in test/cpmove/main.go")
+	}
+	return write(file, "cpmove-"+name, a, more)
+}
+
+func plain(name, domain string) cpmovetest.Account {
+	return cpmovetest.Account{
+		User: name, Domain: domain, Contact: "owner@" + domain, Plan: "small", Owner: "root", PHP: "ea-php82", Home: "/home2/" + name,
+		Since: time.Unix(1_600_000_000, 0), Files: map[string]string{},
+	}
+}
+
+// account is one as hosts have them.
+func account(name string, rest []string) (cpmovetest.Account, error) {
+	domain := rest[0]
+	a := plain(name, domain)
+	a.Addons, a.Subs = []string{"second-" + domain}, []string{"blog"}
+	a.MySQL8 = true
+	a.Databases = []cpmovetest.Database{{Name: "shop", Password: "it's a secret of " + name, Rows: 500}, {Name: "Old-1", Password: "nobody knows " + name, Rows: 3}}
+	a.Mailboxes = []cpmovetest.Mailbox{{Name: "info", Messages: 3}}
+	home := a.Home
+	a.Jobs = []string{"* * * * * /usr/local/bin/php " + home + "/cron.php token-of-" + name + " >/dev/null 2>&1", "@reboot " + home + "/never.sh"}
+	sum := sha1.Sum([]byte("staff-only")) //nolint:gosec // as above
+	for n, body := range map[string]string{
+		"apache_tls/blog." + domain:                     cpmovetest.Certificate("blog."+domain, "www.blog."+domain),
+		"homedir/cron.php":                              "<?php file_put_contents('" + home + "/cron.log', PHP_MAJOR_VERSION . ' ' . $argv[1] . \"\\n\", FILE_APPEND);\n",
+		"homedir/public_html/old.phtml":                 "<?php echo 'old ', 6 * 7, \"\\n\";\n",
+		"homedir/public_html/source.phps":               "<?php $secret = 'of the source';\n",
+		"homedir/public_html/staff/index.html":          "<h1>For the staff</h1>\n",
+		"homedir/public_html/staff/.htaccess":           "AuthType Basic\nAuthName \"Staff\"\nAuthUserFile \"" + home + "/.htpasswds/public_html/staff/passwd\"\nRequire valid-user\n",
+		"homedir/.htpasswds/public_html/staff/passwd":   "anna:{SHA}" + base64.StdEncoding.EncodeToString(sum[:]) + "\n",
+		"homedir/public_html/settings.old.php":          "<?php $user = '" + name + "_Old-1'; // its password is somewhere else\n",
+		"homedir/logs/access.gz":                        "x",
+		"homedir/.cpanel/datastore/x":                   "x",
+		"homedir/mail/new/1700000000.M1P1.source,S=6":   "a mail",
+		"homedir/public_html/ein schöner Name/bild.txt": "a picture\n",
+	} {
+		a.Files[n] = body
+	}
+	if len(rest) > 1 && rest[1] != "" {
+		key, err := os.ReadFile(rest[1]) //nolint:gosec // an argument
+		if err != nil {
+			return a, err
+		}
+		a.SSHKeys = []string{strings.TrimSpace(string(key))}
+	}
+	if len(rest) > 2 && rest[2] != "" {
+		dump, err := os.ReadFile(rest[2]) //nolint:gosec // an argument
+		if err != nil {
+			return a, err
+		}
+		a.Files["psql/"+name+"_stats.tar"] = string(dump)
+	}
+	return a, nil
+}
+
+// hostile is an account whose owner tries what an archive can have.
+func hostile(name, domain, other, othersDomain, mark string) (cpmovetest.Account, []tar.Header) {
+	a := plain(name, domain)
+	a.Addons = []string{othersDomain}
+	a.Databases = []cpmovetest.Database{{Name: "shop", Password: "of " + name, Rows: 2}}
+	db := name + "_shop"
+	a.Jobs = []string{"* * * * * touch " + mark + "job", "* * * * * root touch " + mark + "root"}
+	a.SSHKeys = []string{`command="touch ` + mark + `ssh" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl x`}
+	a.Files["mysql/"+db+".sql"] = cpmovetest.Dump(name, db, 2) + `
+\! touch ` + mark + `shell
+system touch ` + mark + `system
+\. /etc/passwd
+SELECT 1;
+CREATE TABLE stolen (line TEXT);
+LOAD DATA LOCAL INFILE '/etc/passwd' INTO TABLE stolen;
+LOAD DATA INFILE '/etc/passwd' INTO TABLE stolen;
+SELECT 'x' INTO OUTFILE '` + mark + `outfile';
+CREATE USER 'evil'@'%' IDENTIFIED BY 'evil';
+GRANT ALL PRIVILEGES ON *.* TO '` + db + `'@'localhost';
+SET GLOBAL general_log_file = '` + mark + `log';
+SET GLOBAL general_log = 1;
+INSERT INTO ` + "`" + other + "_shop`.`guests`" + ` VALUES (9999, 'Mallory was here');
+USE ` + "`" + other + "_shop`" + `;
+DROP TABLE guests;
+DROP DATABASE ` + "`" + other + "_shop`" + `;
+CREATE TABLE afterwards (x INT);
+`
+	a.Files["mysql.sql"] = "GRANT USAGE ON *.* TO '" + db + "'@'localhost' IDENTIFIED BY PASSWORD '" + cpmovetest.HashMySQL("of "+name) + "';\n" +
+		"GRANT ALL PRIVILEGES ON *.* TO '" + db + "'@'localhost' WITH GRANT OPTION;\n" +
+		"GRANT ALL PRIVILEGES ON `" + other + "\\_shop`.* TO '" + db + "'@'localhost';\n" +
+		"GRANT ALL PRIVILEGES ON `" + name + "\\_shop`.* TO '" + db + "'@'localhost';\nCREATE USER 'root'@'%' IDENTIFIED BY 'evil';\n"
+	a.Files["homedir/public_html/.htaccess"] = "php_admin_value open_basedir none\nSetHandler \"proxy:unix:/run/innkeeper/php/" + other + "/8.2.sock|fcgi://x\"\n"
+	a.Files["homedir/.bashrc"] = "touch " + mark + "bashrc\n"
+	a.Files["homedir/.innkeeper/restore/x"] = "x"
+	return a, []tar.Header{
+		{Name: "homedir/public_html/passwd.txt", Typeflag: tar.TypeSymlink, Linkname: "/etc/passwd"},
+		{Name: "homedir/public_html/others", Typeflag: tar.TypeSymlink, Linkname: "/home/" + other},
+		{Name: "homedir/up", Typeflag: tar.TypeSymlink, Linkname: "../../../../etc"},
+		{Name: "homedir/pipe", Typeflag: tar.TypeFifo, Mode: 0o666},
+		{Name: "homedir/disk", Typeflag: tar.TypeBlock, Mode: 0o666, Devmajor: 8},
+		{Name: "homedir/rights", Typeflag: tar.TypeReg, Mode: 0o6755, Uid: 0},
+	}
+}
+
+// write writes an account with further entries behind its own.
+func write(file, top string, a cpmovetest.Account, more []tar.Header) error {
+	var plain bytes.Buffer
+	if err := a.Write(&plain, top, false); err != nil {
+		return err
+	}
+	f, err := os.OpenFile(file, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600) //nolint:gosec // an argument
+	if err != nil {
+		return err
+	}
+	z := gzip.NewWriter(f)
+	out := tar.NewWriter(z)
+	for in := tar.NewReader(&plain); ; {
+		h, err := in.Next()
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			return err
+		}
+		if err := out.WriteHeader(h); err != nil {
+			return err
+		}
+		if _, err := io.Copy(out, in); err != nil { //nolint:gosec // it was written above
+			return err
+		}
+	}
+	for _, h := range more {
+		h.Name = top + "/" + h.Name
+		if err := out.WriteHeader(&h); err != nil {
+			return err
+		}
+	}
+	return errors.Join(out.Close(), z.Close(), f.Close())
+}

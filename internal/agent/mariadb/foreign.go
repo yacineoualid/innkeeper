@@ -98,6 +98,8 @@ func (s *Server) takeLarge(ctx context.Context) (func(), error) {
 }
 
 var (
+	// The client has commands of its own, such as \!, which it refuses here.
+	ownRE    = regexp.MustCompile(`^ERROR at line (\d+): Unknown command '\\.'\.$`)
 	saidRE   = regexp.MustCompile(`^ERROR (\d+) \(\w+\)( at line \d+)?: `)
 	quotedRE = regexp.MustCompile(`(?s)'.*'`)
 	nearRE   = regexp.MustCompile(`(?s) near '.*`)
@@ -113,9 +115,12 @@ var namesOnly = []int{
 // withoutData returns what the client said of an error, without what may be a
 // customer's data, and the error's number.
 func withoutData(said string) (string, int) {
+	if m := ownRE.FindStringSubmatch(said); m != nil {
+		return "Error at line " + m[1] + ": a command for the client, and not for the database", 0
+	}
 	m := saidRE.FindStringSubmatch(said)
 	if m == nil {
-		return "", 0
+		return "MariaDB's client did not take something, and said no number of an error", 0
 	}
 	code, _ := strconv.Atoi(m[1])
 	text := said[len(m[0]):]

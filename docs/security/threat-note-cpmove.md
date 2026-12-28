@@ -1,6 +1,6 @@
 # Threat note: cPanel account archives
 
-This note covers reading cPanel account archives (`cpmove-USER.tar.gz` and the like) with `internal/migrate/cpmove` and `ik cpmove inspect` ([ADR-0018](../adr/0018-cpanel-account-archives.md)). It also records the rules that the import (P4) must follow, because the reader alone writes nothing.
+This note covers reading cPanel account archives (`cpmove-USER.tar.gz` and the like) with `internal/migrate/cpmove` and `ik cpmove inspect` ([ADR-0018](../adr/0018-cpanel-account-archives.md)), and [bringing an account here](#bringing-an-account-here).
 
 It is listed for the external security audit.
 
@@ -60,14 +60,36 @@ Who attacks: a customer who uploads an archive, or someone who controls the sour
 | There is one database for each host, so that five of a kind cannot help | Unknown words are never written out | By design |
 | A damaged dump stops the program, or keeps it busy | One value may have 64 MiB, a row 4,096 values | `TestDamaged` in `internal/migrate/whmcs` |
 
+## Bringing an account here
+
+*Console → Moves* makes a project of an archive ([guide](../admin/moving-here.md), [ADR-0060](../adr/0060-an-account-becomes-a-project.md)). The rules above became code for that. Three programs touch what is in an archive:
+
+- **the agent**, as root: it reads the archive as a stream, takes it apart, and writes nothing of it itself, but for one thing: it renames the unpacked files into their places in the home;
+- **`innkeeperd backup unpack --foreign`**, as the project, in its cage: it writes the files;
+- **the database's own client**, as the locked owner of one database: it loads the dump.
+
+| Threat | Mitigation | Test |
+|---|---|---|
+| Somebody puts an archive of theirs into the folder | Only root can write or read there. Customers cannot upload one yet | `move.sh` (`move-plant`: the folder is root's, with mode 700) |
+| Somebody without the right for it brings accounts here | All of it needs `nodes.manage`, which owners and administrators have. No key of a program can have it | `TestStrangers` and the tests beside it in `internal/corecmd`, which go through every method |
+| A file is written outside the home, or as another user | The unpacker runs in the project's cage, and opens every path below its folder only (`os.Root`). The folder is a new, hidden one in the home. Set-ID bits, devices and pipes are left out | `TestUnpackForeign`, `TestMoveFails`, `move.sh` (`move-hostile`) |
+| A link leads out of the home | Links are taken over as links. The edge and Apache do not follow one that leads out ([ADR-0017](../adr/0017-web-server-file-access.md)), and the agent never opens one | `move.sh` (`move-hostile`: links to `/etc/passwd` and to another project's home) |
+| A dump does what only an administrator may do: users, rights, settings of the server, files | It is loaded by a user who has rights on this one database and nothing else. Statements that change the server are taken out on the way. The client refuses commands of its own, such as `\!`, and `LOAD DATA LOCAL` | `TestStatements`, `TestLiveForeign`, `move.sh` (`move-hostile`) |
+| A dump changes the database of another project | The same user has no rights there. A database is loaded only if its new name begins with the project's | `TestMoveRefuses`, `move.sh` (`move-hostile`: `USE`, `INSERT` and `DROP` against another project) |
+| `mysql.sql` gives a user rights on everything, or on the database of somebody else | It is never run. A user gets the rights here that the panel can give, and only on the project's own databases | `TestUsersOfMySQL8`, `move.sh` |
+| An archive claims the domain of another customer, or a certificate for it | A domain that another project has does not come along: somebody has to decide. A certificate is used only for a name that is a site of the same project, and never in the place of one that is there | `TestDecide`, `TestDecisions`, `TestBrought`, `move.sh` (`move-hostile`) |
+| A job, a key or a `.htaccess` file gets more than the panel gives | Jobs go through the panel's own checks and run in the cage. Keys with restrictions are not taken over, as they would lose them. `.htaccess` files are bound as those of all projects are ([the note on PHP sites](threat-note-php-sites.md)) | `TestMake`, `move.sh` |
+| A newsletter goes out twice, or visitors see half a site | The project is held until all is there. Its sites are closed and its jobs stopped until *Go live* | `TestMove` in `internal/moves`, `move.sh` (`move-closed`) |
+| Secrets get into places where they stay | Crontabs and hashes are sealed in the database, and go once the move is over. Passwords that are found in settings files are tested in memory. Only the hash that MariaDB needs leaves the server. The report quotes no statement of a dump, as it may have data | `TestMove`, `TestWithoutData`, `move.sh` (`move-secrets`) |
+| Looking for passwords keeps the server busy | Files up to 1 MB whose name sounds like settings, 300 texts of each file, 2,000 tries for each user, and 20,000 for an account. A try takes about half a millisecond | `TestMoveTries`, `TestSettings`, `FuzzCandidates` |
+| A huge archive fills the disk or the memory | Nothing is unpacked twice, and nothing outside the project, whose disk limit holds. The room is looked at before. Metadata has the limits above | `TestMoveFails` |
+| Two moves at once, or a restart in between, mix things up | One move at a time on each server, and one for each project. One that was cut short begins anew, with an empty project | `TestMoveGoesOn`, `TestMoveFails` |
+
 ## Known gaps (accepted for now)
 
-- The import itself comes in P4. Until then, these rules are decisions, not code:
-  - writing the home as the account's user in its cage, with `openat2`;
-  - loading dumps as the account's own database user, with `DEFINER` clauses rewritten;
-  - checks that a domain in an archive is not another account's, and that the importer may add it.
-- A database dump is SQL from the archive. Loaded as the account's user, it can do what that user can do to the account's own databases, and no more.
-- Archives say which domains they hold, but nothing proves ownership. The import must check domains against existing accounts, the same way the panel does when a domain is added.
+- **An archive of a site that was broken into brings the intruder's files along.** The nightly look for [harmful files](threat-note-web-files.md) finds what it knows. Look at old sites before they go live.
+- A database dump is SQL from the archive. Loaded as the owner of its database, it can do what that user can do there, and no more. Triggers and views in it run later with the rights of that same owner.
+- Nothing proves that a domain in an archive is the customer's. The staff who move an account vouch for it, as when they add a domain in the panel.
+- `nodes.manage` lets somebody make projects from archives without the permission to manage projects. Whoever may manage servers can do more than that already.
 - The formats inside an archive are assumed from cPanel servers until real archives are tested (ADR-0018). A format the reader misreads gives a wrong manifest or warnings, not a write.
-- Zone files are only checked lightly here. They are parsed when the DNS import comes.
 - Total size has no default limit, because archives of large accounts are large. The upload sets one.

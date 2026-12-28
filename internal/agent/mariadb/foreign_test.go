@@ -15,7 +15,8 @@ func TestWithoutData(t *testing.T) {
 		"ERROR 1366 (22007) at line 4: Incorrect integer value: 'it's \\xE2' for column `a`.`b`.`c` at row 1":     "Error 1366 at line 4: Incorrect integer value: '…' for column `a`.`b`.`c` at row 1",
 		"ERROR 1273 (HY000) at line 25: Unknown collation: 'utf8mb4_x'":                                           "Error 1273 at line 25: Unknown collation: 'utf8mb4_x'",
 		"ERROR 1064 (42000) at line 6: You have an error in your SQL syntax; use near 'selec 'x' from' at line 1": "Error 1064 at line 6: You have an error in your SQL syntax; use",
-		"insert into a values ('x')": "",
+		"insert into a values ('x')":              "MariaDB's client did not take something, and said no number of an error",
+		`ERROR at line 26: Unknown command '\!'.`: "Error at line 26: a command for the client, and not for the database",
 	} {
 		if got, _ := withoutData(in); got != want {
 			t.Errorf("%q became %q", in, got)

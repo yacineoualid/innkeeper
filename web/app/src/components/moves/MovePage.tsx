@@ -597,7 +597,7 @@ function LeaveOut({
     <Button
       size="sm"
       className="self-start"
-      aria-label={out ? `Take ${l.name} along` : `Leave ${l.name} out`}
+      aria-label={out ? `Take it along: ${l.name}` : `Leave it out: ${l.name}`}
       onClick={() => onChange(out ? leaveOut.filter((n) => n !== l.name) : [...leaveOut, l.name])}
     >
       {out ? "Take it along" : "Leave it out"}

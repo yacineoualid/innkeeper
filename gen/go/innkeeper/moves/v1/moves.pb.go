@@ -330,7 +330,7 @@ type ServerFolder struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	NodeId   string                 `protobuf:"bytes,1,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
 	NodeName string                 `protobuf:"bytes,2,opt,name=node_name,json=nodeName,proto3" json:"node_name,omitempty"`
-	// Such as /var/lib/innkeeper-agent/arrivals.
+	// Such as /var/lib/innkeeper/agent/arrivals.
 	Folder   string     `protobuf:"bytes,3,opt,name=folder,proto3" json:"folder,omitempty"`
 	Archives []*Archive `protobuf:"bytes,4,rep,name=archives,proto3" json:"archives,omitempty"`
 	// There are more than are listed.

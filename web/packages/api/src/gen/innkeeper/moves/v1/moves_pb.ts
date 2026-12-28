@@ -71,7 +71,7 @@ export type ServerFolder = Message<"innkeeper.moves.v1.ServerFolder"> & {
   nodeName: string;
 
   /**
-   * Such as /var/lib/innkeeper-agent/arrivals.
+   * Such as /var/lib/innkeeper/agent/arrivals.
    *
    * @generated from field: string folder = 3;
    */

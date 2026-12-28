@@ -97,6 +97,7 @@ Hosts who sell with it, and what they find. That makes it a beta. Then moving ac
 | [Updates](docs/admin/updates.md) | Hearing of a new version of Innkeeper, and installing it |
 | [Servers](docs/admin/servers.md) | Adding servers with join tokens, their status, and removing them |
 | [Background jobs](docs/admin/background-jobs.md) | Seeing, retrying and cancelling the control plane's work |
+| [Moving here from cPanel](docs/admin/moving-here.md) | An account becomes a project: look, move, go live |
 | [cPanel archives](docs/admin/cpanel-archives.md) | What `ik` can tell of an account that is to move |
 | [Helping Innkeeper to read them](docs/admin/cpanel-form.md) | For hosts with cPanel: a report about their archives that names nobody |
 | [The same for WHMCS](docs/admin/whmcs-form.md) | For hosts with WHMCS, once they are asked |

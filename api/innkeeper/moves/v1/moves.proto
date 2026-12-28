@@ -68,7 +68,7 @@ message ListMovesResponse {
 message ServerFolder {
   string node_id = 1;
   string node_name = 2;
-  // Such as /var/lib/innkeeper-agent/arrivals.
+  // Such as /var/lib/innkeeper/agent/arrivals.
   string folder = 3;
   repeated Archive archives = 4;
   // There are more than are listed.

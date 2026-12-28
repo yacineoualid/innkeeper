@@ -1,0 +1,99 @@
+# Move accounts here from cPanel
+
+An account of cPanel becomes a project: its websites, databases, scheduled jobs, SSH keys, certificates and DNS. The old server does not notice, and goes on working until you change the DNS. The design is in [ADR-0060](../adr/0060-an-account-becomes-a-project.md).
+
+> **This is new.** Nobody has moved a real account with it yet, only [made-up ones](../testing.md). Look at each site before it goes live. And please send us [a report of the form of your archives](cpanel-form.md), which names nobody: it shows us what we have not thought of.
+
+**Mail does not come along yet.** Mailboxes and forwarders stay on the old server, and so do the DNS records that lead there. Both come with one of the next versions. So do FTP logins.
+
+You need the role owner or administrator on the [staff](staff-and-roles.md).
+
+## 1. Get the archive
+
+On the old server, as root:
+
+```bash
+/scripts/pkgacct anna
+```
+
+This writes `cpmove-anna.tar.gz`, usually in `/home`. A full backup that somebody made in cPanel, under **Backup**, works too, also in parts.
+
+Then copy it into the folder for archives of the new server, as root there:
+
+```bash
+scp root@old.example.com:/home/cpmove-anna.tar.gz /var/lib/innkeeper/agent/arrivals/
+```
+
+Only root can look into this folder. An archive has everything of an account, passwords included, so [delete it](#6-tidy-up) when you no longer need it.
+
+## 2. Look into it
+
+Open **Moves** in the console. It lists the archives on each server. Choose **Look into it**. This changes nothing. Large archives take some minutes.
+
+Then you see a list of everything that is in the account, with one of four words:
+
+| Word | What it means |
+|---|---|
+| **Comes along** | It is here as it was |
+| **Changes** | It comes along, and the list says what changes. A site with PHP 8.0 gets 8.1, for example |
+| **Stays behind** | It does not come along. The list says why, and what you can do instead |
+| **Decide** | You have to say something first. Another project has the domain already, for example, or the plan is too small |
+
+Choose the project's name, its customer, its plan, and the time zone of its jobs. The list follows what you choose. With **Leave it out**, a domain stays behind. Its files come along all the same.
+
+**Keep the account's name if you can.** The names of databases begin with it, and they stand in the settings of the sites. With another name, you have to change them there.
+
+## 3. Move it
+
+Choose **Move anna here**. Innkeeper makes the project, and its server fills it. You can close the page. Meanwhile, nobody can change the project.
+
+**If it breaks off**, the page says why. Choose **Try it again**, and the server empties the project and begins anew. Or **Give it up**: that removes the project, and the archive stays.
+
+## 4. Read what came of it
+
+**What came of it** says how many files came along, and what you have to look at:
+
+- **Databases** with fewer tables than the archive has, or with statements that failed. The first of them are shown.
+- **Users of databases with a new password.** MySQL 8 keeps passwords in a way that MariaDB does not know. Innkeeper looks for each password in the settings of the sites, and tests what it finds. If none fits, the user gets a new password, and the report names the files where the old one probably stands. Set a password on the project's page, under **Databases**, and enter it there.
+- **What was left out** of the files. That is mostly cPanel's own: logs, caches and its settings.
+
+**Save as a text** gives you the report with the whole list, such as for the customer.
+
+## 5. Go live
+
+Until now, the sites are closed to visitors, and the jobs do not run. So a newsletter does not go out twice, once from each server.
+
+1. Open the project. Each site has a link on its card that opens it for you alone. Look at some pages, and sign in once.
+2. On the page of the move, choose **Go live**. The sites open, and the jobs run.
+3. On the old server, stop the jobs of the account. Otherwise they run in both places.
+4. [Change the DNS](domains.md) of its domains. If your name servers are set up here, the zone is here already, with the records that somebody made: change the name servers at the registrar. Otherwise change the addresses of the websites where the DNS is now.
+
+HTTPS works at once, as the certificates came along. A site gets its own a week before they end.
+
+**What visitors enter in between is not copied.** An order in a shop that somebody placed on the old server after you made the archive is only there. So move shops at a quiet hour, and close them on the old server first. A later version compares both and fetches what is new.
+
+## 6. Tidy up
+
+On **Moves**, choose **Delete** beside the archive. The project stays. Keep the account on the old server until you are sure: it is the only place that still has its mail.
+
+## What to know
+
+| | |
+|---|---|
+| **Paths** | Files keep their places in the home: `public_html` stays `public_html`. If the home was elsewhere, such as in `/home2`, the project finds it at the old path, too |
+| **PHP** | 7.4 and 8.1 to 8.6 are here. Older versions become 7.4, and 8.0 becomes 8.1. **There is no PHP 5**, and a site that needs it will probably not work |
+| **`.htaccess`** | It works as before. Lines that are cPanel's own do nothing. If the path of the home changes, it is changed in these files |
+| **Redirects to `www.`** | Names with and without `www.` both lead to the site. If its program redirects from one to the other, it goes on doing so |
+| **Databases** | From MySQL and MariaDB to MariaDB. For PostgreSQL, the users are not in the archive: make new ones |
+| **Connections from outside** | Databases take none. Use a [tunnel over SSH](ssh-and-files.md) |
+| **Jobs** | Commands with cPanel's paths of PHP are changed. What a job prints is in its journal, and is not sent by email |
+| **SSH keys** | They come along, but for those that may only do some things, as keys here cannot say that |
+| **A suspended account** | becomes a [suspended](suspending.md) project |
+| **Calendars, contacts and mailing lists** | There are none here. Save them in cPanel first |
+| **Resellers** | Their account comes along as one project. Their customers' accounts have archives of their own |
+
+## When something does not work
+
+- **"There is a project of this name already."** Choose another name, or remove the other project. After you gave a move up, its name is free again as soon as the server has removed it, within a minute.
+- **"This archive cannot be taken."** Either it is not of cPanel, or it is damaged, or something in it would write outside its own folder. cPanel never does that. Make it again. [`ik cpmove inspect`](cpanel-archives.md) says more about it.
+- **A site shows an error.** Look at its [logs](apache-and-php.md). Often it is an older version of PHP, or a database user with a new password.

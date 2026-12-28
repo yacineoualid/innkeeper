@@ -42,7 +42,7 @@ const list = {
     {
       nodeId: "n1",
       nodeName: "main",
-      folder: "/var/lib/innkeeper-agent/arrivals",
+      folder: "/var/lib/innkeeper/agent/arrivals",
       archives: [
         { name: "cpmove-anna.tar.gz", bytes: 5n << 20n },
         { name: "cpmove-bob.tar.gz.part00001", bytes: 1n << 30n, parts: 3 },
@@ -136,7 +136,9 @@ describe("MoveList", () => {
     await waitFor(() =>
       expect(screen.queryByRole("button", { name: "Delete it" })).not.toBeInTheDocument(),
     );
-    fireEvent.click(rows.getByRole("button", { name: "Look into cpmove-bob.tar.gz.part00001" }));
+    fireEvent.click(
+      rows.getByRole("button", { name: "Look into it: cpmove-bob.tar.gz.part00001" }),
+    );
     await waitFor(() => expect(look).toHaveBeenCalledTimes(1));
   });
 });
@@ -193,14 +195,14 @@ describe("MovePage", () => {
     expect(go).toBeDisabled();
     // What stays behind anyway is not left out.
     expect(
-      screen.queryByRole("button", { name: "Leave *.example.com out" }),
+      screen.queryByRole("button", { name: "Leave it out: *.example.com" }),
     ).not.toBeInTheDocument();
     await waitFor(() => expect(screen.getByLabelText("Plan")).toHaveValue("small"));
     await expectAccessible(container);
 
-    fireEvent.click(screen.getByRole("button", { name: "Leave example.net out" }));
+    fireEvent.click(screen.getByRole("button", { name: "Leave it out: example.net" }));
     expect(await screen.findByText("You left it out.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Take example.net along" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Take it along: example.net" })).toBeInTheDocument();
 
     // A name that is none leaves the list there, and says so.
     fireEvent.change(screen.getByLabelText("Name of the project"), {
@@ -295,7 +297,7 @@ describe("MovePage", () => {
       "href",
       "/panel/projects/p1",
     );
-    expect(screen.queryByRole("button", { name: /Leave .* out/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Leave it out/ })).not.toBeInTheDocument();
     await expectAccessible(container);
     fireEvent.click(screen.getByRole("button", { name: "Go live" }));
     expect(await screen.findByText("It is live")).toBeInTheDocument();

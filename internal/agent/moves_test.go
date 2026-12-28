@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -60,12 +61,15 @@ func newMoveBed(t *testing.T, a cpmovetest.Account) *moveBed {
 	b := &moveBed{restoreBed: newRestoreBed(t), edge: &fakeSiteEdge{}}
 	b.objects[account.Kind][0].GetAccount().Held = true
 	b.objects[database.Kind] = []*agentv1.DesiredObject{dbObject("alice", database.MariaDB, "alice_shop"), dbObject("alice", database.MariaDB, "alice_old")}
+	b.objects[database.UserKind] = []*agentv1.DesiredObject{userObject(t, func(u *agentv1.DatabaseUserSpec) {
+		u.Name, u.Grants = "alice_shop", []*agentv1.DatabaseGrantSpec{{Database: "alice_shop", Preset: "all"}}
+	})}
 	b.again()
 	var archive bytes.Buffer
 	if err := a.Write(&archive, "cpmove-anna", true); err != nil {
 		t.Fatal(err)
 	}
-	b.file("var/lib/innkeeper-agent/arrivals/cpmove-anna.tar.gz", archive.String(), 0o600)
+	b.file("var/lib/innkeeper/agent/arrivals/cpmove-anna.tar.gz", archive.String(), 0o600)
 	return b
 }
 
@@ -73,7 +77,7 @@ func newMoveBed(t *testing.T, a cpmovetest.Account) *moveBed {
 func (b *moveBed) again() {
 	b.restart()
 	b.r.sites.edge = b.edge
-	b.m = newMoves(b.r, b.root+"/var/lib/innkeeper-agent")
+	b.m = newMoves(b.r, b.root+"/var/lib/innkeeper/agent")
 	b.m.ctx = b.t.Context()
 	b.m.unpack = func(ctx context.Context, _ uint32, dir string, archive io.Reader) (backup.Unpacked, error) {
 		if err := errors.Join(b.tick(), ctx.Err()); err != nil {
@@ -169,6 +173,11 @@ func TestMove(t *testing.T) {
 	if d := b.restoreBed.m.foreign["alice_shop"]; !strings.Contains(d, "Guest 3 of anna_shop") {
 		t.Errorf("alice_shop got %.100q", d)
 	}
+	// With the database that was there before, its users' rights went.
+	calls := b.restoreBed.m.calls
+	if at := slices.Index(calls, "apply user alice_shop"); at < slices.Index(calls, "reset alice_shop") || b.restoreBed.m.user.Grants["alice_shop"] != "all" {
+		t.Errorf("a user has no rights after a move: %q", calls)
+	}
 	p := map[string]*agentv1.MovedPassword{}
 	for _, x := range res.GetPasswords() {
 		p[x.GetUser()] = x
@@ -254,8 +263,8 @@ func TestMoveFails(t *testing.T) {
 		}, "No space left|no space left"},
 		"too large": {func(_ *moveBed, q *agentv1.StartMoveRequest) { q.Bytes = 1 << 60 }, "has room for"},
 		"an archive that is cut": {func(b *moveBed, _ *agentv1.StartMoveRequest) {
-			body := b.read("var/lib/innkeeper-agent/arrivals/cpmove-anna.tar.gz")
-			b.file("var/lib/innkeeper-agent/arrivals/cpmove-anna.tar.gz", body[:len(body)/2], 0o600)
+			body := b.read("var/lib/innkeeper/agent/arrivals/cpmove-anna.tar.gz")
+			b.file("var/lib/innkeeper/agent/arrivals/cpmove-anna.tar.gz", body[:len(body)/2], 0o600)
 		}, "unexpected EOF"},
 		"an archive that is gone": {func(b *moveBed, _ *agentv1.StartMoveRequest) {
 			if err := os.Rename(b.m.folder+"/cpmove-anna.tar.gz", b.m.folder+"/x"); err != nil {
@@ -309,6 +318,45 @@ func (e brokenEngine) LoadForeign(ctx context.Context, name string, from io.Read
 
 // TestMoveDatabases goes on after a database that cannot be loaded, that is not
 // here, or that is not in the archive.
+// TestMoveTries ends the search for a password, however many files name its user.
+func TestMoveTries(t *testing.T) {
+	h, err := mysqlpass.ParseHash(mysqlpass.Make("nowhere", "12345678901234567890"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := &wantedPassword{user: "anna_old", hash: h, found: &agentv1.MovedPassword{User: "anna_old"}, tried: map[string]bool{}}
+	j := &moveJob{wanted: []*wantedPassword{w}}
+	file := func(n int) []byte {
+		var b strings.Builder
+		b.WriteString("$user = 'anna_old';\n")
+		for i := range 100 {
+			fmt.Fprintf(&b, "$a%d = 'text-%d-%d';\n", i, n, i)
+		}
+		return []byte(b.String())
+	}
+	j.settings("a.php", file(0))
+	first := j.tries
+	if first < 100 || first != len(w.tried) {
+		t.Errorf("%d tries of %d texts", first, len(w.tried))
+	}
+	j.settings("b.php", file(0))
+	if j.tries != first {
+		t.Errorf("the same texts were tried again: %d and %d tries", first, j.tries)
+	}
+	for i := range maxTries {
+		w.tried[fmt.Sprint("other ", i)] = true
+	}
+	j.settings("c.php", file(1))
+	if j.tries != first || len(w.found.GetFiles()) != 3 {
+		t.Errorf("%d and %d tries, and the files %q", first, j.tries, w.found.GetFiles())
+	}
+	// Another user has tries of its own, until all are used up.
+	w.tried, j.tries = map[string]bool{}, maxAllTries
+	if j.settings("d.php", file(2)); j.tries != maxAllTries {
+		t.Errorf("%d tries", j.tries)
+	}
+}
+
 func TestMoveDatabases(t *testing.T) {
 	b := newMoveBed(t, anna())
 	b.r.databases.engines[database.MariaDB] = brokenEngine{b.r.databases.engines[database.MariaDB].(*tickingEngine)} //nolint:forcetypeassert // it is
@@ -395,10 +443,10 @@ func TestMoveRefuses(t *testing.T) {
 
 func TestArrivals(t *testing.T) {
 	b := newMoveBed(t, anna())
-	b.file("var/lib/innkeeper-agent/arrivals/big.tar.gz.part00002", "bb", 0o600)
-	b.file("var/lib/innkeeper-agent/arrivals/big.tar.gz.part00001", "a", 0o600)
-	b.file("var/lib/innkeeper-agent/arrivals/.hidden", "a", 0o600)
-	b.file("var/lib/innkeeper-agent/arrivals/anna/version", "a", 0o600)
+	b.file("var/lib/innkeeper/agent/arrivals/big.tar.gz.part00002", "bb", 0o600)
+	b.file("var/lib/innkeeper/agent/arrivals/big.tar.gz.part00001", "a", 0o600)
+	b.file("var/lib/innkeeper/agent/arrivals/.hidden", "a", 0o600)
+	b.file("var/lib/innkeeper/agent/arrivals/anna/version", "a", 0o600)
 	if err := os.Symlink("/etc", b.m.folder+"/link"); err != nil {
 		t.Fatal(err)
 	}
@@ -439,7 +487,7 @@ func unpackJSON(t *testing.T, b []byte, v any) {
 
 func TestLook(t *testing.T) {
 	b := newMoveBed(t, anna())
-	b.file("var/lib/innkeeper-agent/arrivals/not.tar", strings.Repeat("no archive ", 200), 0o600)
+	b.file("var/lib/innkeeper/agent/arrivals/not.tar", strings.Repeat("no archive ", 200), 0o600)
 	look := func(id, name string, contents bool) *agentv1.ReadLookResponse {
 		t.Helper()
 		if e := b.m.startLook(&agentv1.StartLookRequest{Id: id, Name: name}).GetError(); e != nil {
