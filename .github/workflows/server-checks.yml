@@ -156,7 +156,8 @@ jobs:
     name: ${{ matrix.name }}
     needs: build
     runs-on: ubuntu-24.04
-    timeout-minutes: 75
+    # The browser test alone takes some 70 minutes on AlmaLinux.
+    timeout-minutes: 100
     strategy:
       fail-fast: false
       matrix:
