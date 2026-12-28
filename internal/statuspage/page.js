@@ -1,0 +1,72 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+(function () {
+  "use strict";
+  var root = document.documentElement;
+  // How old the last word may be, and how often this looks.
+  var most = 4 * 60 * 1000, often = 60 * 1000;
+  // The last time that somebody wrote, since when nothing came of asking, and whether this is the first
+  // look.
+  var last = 0, unanswered = 0, first = true;
+
+  function say(time, at) {
+    time.textContent = at.toLocaleString(root.lang, { dateStyle: "medium", timeStyle: "short" });
+  }
+  function show(language) {
+    root.lang = root.dataset.show = language;
+    document.querySelectorAll("time[datetime]").forEach(function (t) {
+      say(t, new Date(t.dateTime));
+    });
+    document.querySelectorAll("nav a").forEach(function (a) {
+      if (a.lang === language) a.setAttribute("aria-current", "true");
+      else a.removeAttribute("aria-current");
+    });
+  }
+  function wanted() {
+    var all = [location.hash.slice(1)].concat(navigator.languages || []);
+    for (var i = 0; i < all.length; i++) {
+      var code = String(all[i]).toLowerCase().split("-")[0];
+      if (code === "en" || code === "de") return code;
+    }
+    return root.dataset.show;
+  }
+  function silent(since) {
+    var box = document.getElementById("silent"), time = document.getElementById("last");
+    if (!since) {
+      box.hidden = true;
+      delete root.dataset.silent;
+      return;
+    }
+    time.dateTime = new Date(since).toISOString();
+    say(time, new Date(since));
+    root.dataset.silent = "";
+    box.hidden = false;
+  }
+  function look() {
+    fetch("state.json", { cache: "no-store" })
+      .then(function (r) {
+        if (!r.ok) throw new Error(String(r.status));
+        // The clock of whoever gave us the file: that of whoever reads can be wrong.
+        var clock = Date.parse(r.headers.get("Date")) || Date.now();
+        return r.json().then(function (s) {
+          last = Date.parse(s.at);
+          unanswered = 0;
+          silent(clock - last > most ? last : 0);
+          // Not at once: if some cache still has the old page, it comes again.
+          if (s.page !== version && !first) location.reload();
+          first = false;
+        });
+      })
+      .catch(function () {
+        unanswered = unanswered || Date.now();
+        if (Date.now() - unanswered >= most) silent(last || unanswered);
+      });
+  }
+
+  var version = document.querySelector("main").dataset.version;
+  addEventListener("hashchange", function () {
+    show(wanted());
+  });
+  show(wanted());
+  look();
+  setInterval(look, often);
+})();

@@ -138,20 +138,29 @@ func useVoucher(ctx context.Context, q *db.Queries, v db.Voucher, subscription u
 	return q.GiveVoucher(ctx, db.GiveVoucherParams{ID: subscription, VoucherID: v.ID, Periods: v.Periods})
 }
 
-// Today is the day at the seller's.
-func Today(ctx context.Context, q *db.Queries, now time.Time) (time.Time, error) {
+// Zone is the seller's time zone, or UTC if nobody sells here.
+func Zone(ctx context.Context, q *db.Queries) (*time.Location, error) {
 	seller, err := q.GetSeller(ctx)
 	if store.IsNotFound(err) {
-		return period.DayIn(time.UTC, now), nil
+		return time.UTC, nil
 	}
 	if err != nil {
-		return now, err
+		return nil, err
 	}
 	set, err := q.GetBillingSettings(ctx, seller.ID)
 	if err != nil && !store.IsNotFound(err) {
+		return nil, err
+	}
+	return period.Zone(set.TimeZone, seller.Country), nil
+}
+
+// Today is the day at the seller's.
+func Today(ctx context.Context, q *db.Queries, now time.Time) (time.Time, error) {
+	zone, err := Zone(ctx, q)
+	if err != nil {
 		return now, err
 	}
-	return period.DayIn(period.Zone(set.TimeZone, seller.Country), now), nil
+	return period.DayIn(zone, now), nil
 }
 
 func voucherMessage(v db.Voucher) *salesv1.Voucher {

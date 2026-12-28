@@ -1765,6 +1765,45 @@ type SshSignIn struct {
 	At      time.Time
 }
 
+type StatusEntry struct {
+	ID               uuid.UUID
+	Work             bool
+	NodeID           *uuid.UUID
+	Parts            []string
+	State            string
+	BeganAt          time.Time
+	EndsAt           *time.Time
+	Found            bool
+	AlertID          *uuid.UUID
+	Shown            bool
+	FalseAlarm       bool
+	Email            bool
+	EmailedAt        *time.Time
+	EmailedCustomers int32
+	Again            bool
+	CreatedAt        time.Time
+}
+
+type StatusServer struct {
+	NodeID uuid.UUID
+	Name   string
+}
+
+type StatusSetting struct {
+	OnlyOne  bool
+	Shown    bool
+	ByItself bool
+	LookedAt *time.Time
+}
+
+type StatusWord struct {
+	ID      uuid.UUID
+	EntryID uuid.UUID
+	At      time.Time
+	English string
+	German  string
+}
+
 type Subscription struct {
 	ID             uuid.UUID
 	CustomerID     uuid.UUID

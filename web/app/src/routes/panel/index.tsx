@@ -3,6 +3,7 @@
 import { Notice } from "@innkeeper/ui";
 import { createFileRoute } from "@tanstack/react-router";
 import { UnreadNews } from "../../components/answers/News.tsx";
+import { StatusNotices } from "../../components/answers/Status.tsx";
 import { NewProject } from "../../components/panel/NewProject.tsx";
 import { NewInPlaces } from "../../components/panel/OwnProjects.tsx";
 import { ProjectList } from "../../components/panel/ProjectList.tsx";
@@ -25,7 +26,12 @@ function ProjectsPage() {
           cannot reach another.
         </p>
       </div>
-      {me && !isStaff(me) && !me.look && <UnreadNews />}
+      {me && !isStaff(me) && !me.look && (
+        <>
+          <StatusNotices />
+          <UnreadNews />
+        </>
+      )}
       {owned.map((c) => (
         <TermsAsked
           key={c.customerId}

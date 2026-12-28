@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 // Package answers has what a host writes for many at once (ADR-0055): help pages, which show up while
-// somebody writes a ticket, and news.
+// somebody writes a ticket, news, and the status page.
 package answers
 
 import (
@@ -38,10 +38,14 @@ type Config struct {
 	Emails func(ctx context.Context, q *db.Queries) (bool, error)
 	// Tell writes to a customer's owners.
 	Tell func(ctx context.Context, tx pgx.Tx, q *db.Queries, customer uuid.UUID, subject, text string) (bool, error)
+	// Zone is the host's time zone, for times in letters.
+	Zone func(ctx context.Context, q *db.Queries) (*time.Location, error)
 	Now  func() time.Time
+	// Started is when this machine started; nil asks the system.
+	Started func() time.Time
 }
 
-// Service implements the services of help pages and of news.
+// Service implements the services of help pages, of news and of the status page.
 type Service struct {
 	store *store.Store
 	cfg   Config
@@ -50,13 +54,17 @@ type Service struct {
 	says  *auth.Limiter
 	// due says that news has to go out by email, perhaps now.
 	due chan struct{}
+	// planned says that customers may have to hear of work now.
+	planned chan struct{}
 }
 
 var (
-	_ answersv1connect.HelpPageServiceHandler   = (*Service)(nil)
-	_ answersv1connect.HelpEditorServiceHandler = (*Service)(nil)
-	_ answersv1connect.NewsServiceHandler       = (*Service)(nil)
-	_ answersv1connect.NewsEditorServiceHandler = (*Service)(nil)
+	_ answersv1connect.HelpPageServiceHandler     = (*Service)(nil)
+	_ answersv1connect.HelpEditorServiceHandler   = (*Service)(nil)
+	_ answersv1connect.NewsServiceHandler         = (*Service)(nil)
+	_ answersv1connect.NewsEditorServiceHandler   = (*Service)(nil)
+	_ answersv1connect.StatusServiceHandler       = (*Service)(nil)
+	_ answersv1connect.StatusEditorServiceHandler = (*Service)(nil)
 )
 
 // New returns the service, with the pages that Innkeeper brings.
@@ -64,11 +72,14 @@ func New(st *store.Store, cfg Config, log *slog.Logger) (*Service, error) {
 	if cfg.Now == nil {
 		cfg.Now = time.Now
 	}
+	if cfg.Started == nil {
+		cfg.Started = startedAt
+	}
 	usual, err := usualPages()
 	if err != nil {
 		return nil, err
 	}
-	return &Service{store: st, cfg: cfg, log: log, usual: usual, says: auth.NewLimiter(saysBurst, saysRefill, cfg.Now), due: make(chan struct{}, 1)}, nil
+	return &Service{store: st, cfg: cfg, log: log, usual: usual, says: auth.NewLimiter(saysBurst, saysRefill, cfg.Now), due: make(chan struct{}, 1), planned: make(chan struct{}, 1)}, nil
 }
 
 // Register adds the services to the web API's server.
@@ -77,13 +88,18 @@ func (s *Service) Register(server *connect.Server) {
 	answersv1connect.RegisterHelpEditorServiceHandler(server, s)
 	answersv1connect.RegisterNewsServiceHandler(server, s)
 	answersv1connect.RegisterNewsEditorServiceHandler(server, s)
+	answersv1connect.RegisterStatusServiceHandler(server, s)
+	answersv1connect.RegisterStatusEditorServiceHandler(server, s)
 }
 
-// Routes are the addresses at which pages have their pictures, and the news for other programs.
+// Routes are the addresses at which pages have their pictures, the news for other programs, and the
+// status page.
 func (s *Service) Routes() map[string]http.Handler {
 	return map[string]http.Handler{
 		"GET /store/help-pictures/{id}": http.HandlerFunc(s.servePicture),
 		"GET /store/news.xml":           http.HandlerFunc(s.serveFeed),
+		"GET /status":                   http.RedirectHandler(statusPath, http.StatusMovedPermanently),
+		"GET /status/{file...}":         http.HandlerFunc(s.serveStatus),
 	}
 }
 

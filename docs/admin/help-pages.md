@@ -2,9 +2,7 @@
 
 What many ask, you write down once. Your help pages are public, with a search, and your customers find them before they [ask you](support.md) ([ADR-0055](../adr/0055-answers-before-the-question.md)).
 
-What is new, and not a question, is [news](news.md).
-
-> **Being built.** Still to come: a status page.
+What is new, and not a question, is [news](news.md). What does not work stands on the [status page](status-page.md).
 
 ## Begin with those that Innkeeper brings
 

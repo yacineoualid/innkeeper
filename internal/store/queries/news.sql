@@ -69,6 +69,6 @@ ORDER BY n.shown_from LIMIT 1 FOR UPDATE SKIP LOCKED;
 -- name: SetNewsEmailed :exec
 UPDATE news SET emailed_at = @now::timestamptz, emailed_customers = @customers WHERE id = @id;
 
--- name: CustomersOnServer :many
--- Those who have a project on a server.
-SELECT DISTINCT a.customer_id::uuid AS id FROM hosting_accounts a WHERE a.node_id = @node_id AND a.removed_at IS NULL AND a.customer_id IS NOT NULL ORDER BY 1;
+-- name: CustomersOnServers :many
+-- Those who have a project on one of some servers.
+SELECT DISTINCT a.customer_id::uuid AS id FROM hosting_accounts a WHERE a.node_id = ANY (@node_ids::uuid[]) AND a.removed_at IS NULL AND a.customer_id IS NOT NULL ORDER BY 1;

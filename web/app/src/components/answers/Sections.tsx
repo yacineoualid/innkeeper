@@ -6,6 +6,7 @@ import { SectionRow, sectionClasses } from "../SectionRow.tsx";
 const sections = {
   pages: { label: "Help pages", to: "/console/answers/{-$pageId}" },
   news: { label: "News", to: "/console/answers/news" },
+  status: { label: "Status page", to: "/console/answers/status" },
 } as const;
 
 /** The head of the pages on which the staff write for many at once (ADR-0055). */

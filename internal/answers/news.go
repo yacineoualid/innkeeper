@@ -375,7 +375,11 @@ func (s *Service) emailNews(ctx context.Context) error {
 			if err != nil {
 				return err
 			}
-			told, err := s.tellServer(ctx, tx, q, n.NodeID, texts, "/panel/news")
+			letters := make([]letter, len(texts))
+			for i, t := range texts {
+				letters[i] = letter{t.Language, t.Title, s.plain(t.Body) + "\n\n" + alsoThere[t.Language] + s.cfg.PublicURL + "/panel/news"}
+			}
+			told, err := s.tellCustomers(ctx, tx, q, []uuid.UUID{n.NodeID}, letters)
 			if err != nil {
 				return err
 			}
@@ -397,10 +401,13 @@ func (s *Service) emailNews(ctx context.Context) error {
 // alsoThere says where an email's text can be read, too.
 var alsoThere = map[string]string{"en": "You also find this in your panel: ", "de": "Sie finden das auch in Ihrem Panel: "}
 
-// tellServer writes to the owners of each customer with a project on a server, in their language if there
-// is a text in it. It returns to how many customers it wrote.
-func (s *Service) tellServer(ctx context.Context, tx pgx.Tx, q *db.Queries, node uuid.UUID, texts []db.NewsText, at string) (int32, error) {
-	customers, err := q.CustomersOnServer(ctx, node)
+// letter is an email to customers, in one language.
+type letter struct{ language, subject, text string }
+
+// tellCustomers writes to the owners of each customer with a project on one of some servers, in their
+// language if there is a letter in it. It returns to how many customers it wrote.
+func (s *Service) tellCustomers(ctx context.Context, tx pgx.Tx, q *db.Queries, servers []uuid.UUID, letters []letter) (int32, error) {
+	customers, err := q.CustomersOnServers(ctx, servers)
 	if err != nil {
 		return 0, err
 	}
@@ -410,8 +417,8 @@ func (s *Service) tellServer(ctx context.Context, tx pgx.Tx, q *db.Queries, node
 		if err != nil {
 			return 0, err
 		}
-		t := texts[max(0, slices.IndexFunc(texts, func(t db.NewsText) bool { return t.Language == h.Language }))]
-		ok, err := s.cfg.Tell(ctx, tx, q, c, t.Title, s.plain(t.Body)+"\n\n"+alsoThere[t.Language]+s.cfg.PublicURL+at+"\n")
+		l := letters[max(0, slices.IndexFunc(letters, func(l letter) bool { return l.language == h.Language }))]
+		ok, err := s.cfg.Tell(ctx, tx, q, c, l.subject, l.text+"\n")
 		if err != nil {
 			return 0, err
 		}
