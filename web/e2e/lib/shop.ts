@@ -123,9 +123,18 @@ export async function place(
   await page.goto("/store?language=en");
   await look?.(page, "what is on sale");
   await page.getByRole("link", { name: `Order ${o.product}`, exact: true }).click();
-  const fields = page.frameLocator('iframe[title="Secure payment input frame"]');
   await page.getByRole("radio", { name: o.begins }).check();
   await page.getByLabel("Your domain, if you have one").fill(o.domain);
+  await fillIn(page, o, look);
+}
+
+/** Says who orders, enters the card, agrees to all, and clicks on the button. */
+async function fillIn(
+  page: Page,
+  o: Omit<Order, "domain">,
+  look?: (page: Page, name: string) => Promise<void>,
+) {
+  const fields = page.frameLocator('iframe[title="Secure payment input frame"]');
   await page.getByLabel("Email address").fill(o.email);
   await page.getByLabel("First and last name").fill(o.name);
   await page.getByLabel("Street and number").fill("Blumenweg 3");
@@ -133,10 +142,30 @@ export async function place(
   await page.getByLabel("City", { exact: true }).fill("München");
   await fields.getByRole("textbox").fill(o.card);
   await look?.(page, "the page for an order");
-  for (const box of await page.getByRole("checkbox", { name: /^I (agree|ask)/ }).all()) {
+  const ticks = page.getByRole("checkbox", { name: /^(I (agree|ask)|As the holder)/ });
+  for (const box of await ticks.all()) {
     await box.check();
   }
   await page.getByRole("button", { name: "Order with obligation to pay" }).click();
+}
+
+/** Finds a domain in the shop, and orders it together with hosting (ADR-0053). */
+export async function placeWithDomain(
+  page: Page,
+  o: Order & { phone: string },
+  look?: (page: Page, name: string) => Promise<void>,
+) {
+  await page.goto("/store?language=en");
+  await page.getByRole("link", { name: "Find a name" }).click();
+  const text = page.getByLabel("The name that you want");
+  await text.fill(o.domain);
+  await text.press("Enter");
+  await page.getByRole("button", { name: `Choose: ${o.domain}` }).click();
+  await look?.(page, "finding a domain");
+  await page.getByRole("link", { name: `Take it with ${o.product}` }).click();
+  await page.getByRole("radio", { name: o.begins }).check();
+  await page.getByLabel("Telephone number").fill(o.phone);
+  await fillIn(page, o, look);
 }
 
 /** The number of the order at whose page somebody is. */

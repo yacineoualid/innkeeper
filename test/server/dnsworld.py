@@ -7,6 +7,7 @@ provider that domains come from, and a resolver that everybody asks.
 Each of the three has an address of its own. The resolver runs on the server, and
 the others in another network. FILE is read again for each question:
 
+    ending NAME                     the registry has this ending, too, and not the real one
     lead DOMAIN NAMESERVER...       the registry has these name servers
     signed DOMAIN TAG ALG TYPE HASH and this DS record
     at NAME ADDRESS                 the address of a name, such as a name server's
@@ -39,6 +40,12 @@ def world():
         elif w[0] == "signed": ds.setdefault(w[1], []).append(w[2:])
         elif w[0] == "old": old.append((w[1], TYPES[w[2]], " ".join(w[3:])))
     return lead, at, old, ds
+
+
+def ending(name):
+    """The ending of a name, if the registry here has it."""
+    ends = [END] + [w[1] for w in map(str.split, open(FILE)) if w and w[0] == "ending"]
+    return next((e for e in ends if under(name, e)), None)
 
 
 def pack(name):
@@ -83,15 +90,16 @@ def registry(q):
     name, typ, _ = question(q)
     lead, at, _, ds = world()
     domain = next((d for d in lead if under(name, d)), None)
+    end = ending(name) or END
     if domain:
         if typ == DS and name == domain:
-            return reply(q, [rr(domain, DS, d) for d in ds.get(domain, [])], [] if domain in ds else [rr(END, SOA, "ns.registry." + END)])
+            return reply(q, [rr(domain, DS, d) for d in ds.get(domain, [])], [] if domain in ds else [rr(end, SOA, "ns.registry." + END)])
         glue = [rr(n, A, at[n]) for n in lead[domain] if n in at]
         return reply(q, authority=[rr(domain, NS, n) for n in lead[domain]], authoritative=False, additional=glue)
-    if name == END and typ == NS: return reply(q, [rr(END, NS, "ns.registry." + END)])
-    if name == END and typ == SOA: return reply(q, [rr(END, SOA, "ns.registry." + END)])
-    if name in at: return reply(q, [rr(name, A, at[name])] if typ == A else [], [] if typ == A else [rr(END, SOA, "ns.registry." + END)])
-    return reply(q, authority=[rr(END, SOA, "ns.registry." + END)], rcode=0 if name == END else 3)
+    if name == end and typ == NS: return reply(q, [rr(end, NS, "ns.registry." + END)])
+    if name == end and typ == SOA: return reply(q, [rr(end, SOA, "ns.registry." + END)])
+    if name in at: return reply(q, [rr(name, A, at[name])] if typ == A else [], [] if typ == A else [rr(end, SOA, "ns.registry." + END)])
+    return reply(q, authority=[rr(end, SOA, "ns.registry." + END)], rcode=0 if name == end else 3)
 
 
 def provider(q):
@@ -133,7 +141,7 @@ def leads_to(a):
 
 def resolver(q):
     name, typ, _ = question(q)
-    if not under(name, END):
+    if not ending(name):
         for w in map(str.split, open(FILE)):
             if w and w[0] == "back" and name == ipaddress.ip_address(w[1]).reverse_pointer:
                 return reply(q, [rr(name, PTR, w[2])] if typ == PTR else [])

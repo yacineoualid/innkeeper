@@ -125,6 +125,7 @@ export function DomainsPage({
           </table>
           <div className="flex flex-col gap-2 text-sm text-fg-muted">
             <p>{w.backText}</p>
+            <p>{w.warnText}</p>
             <p>{w.registrar(registrars.map(([name]) => name).join(", "))}</p>
             <p className="flex flex-wrap gap-x-4 gap-y-1">
               {registrars.map(([name, url]) => (

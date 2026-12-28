@@ -194,6 +194,8 @@ describe("the page about domains", () => {
     expect(
       screen.getByRole("link", { name: "Your rights and duties as a holder" }),
     ).toHaveAttribute("href", "https://icann.example/rights");
+    // ICANN wants to have on this page how somebody is warned (ADR-0053).
+    expect(screen.getByText(/^We write to you by email: about a month before/)).toBeVisible();
     await expectAccessible(container);
   });
 
