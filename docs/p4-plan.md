@@ -1,6 +1,6 @@
 # P4 · Moving here, and resellers: the plan in slices
 
-**Status**: accepted. The owner took the recommendations D1 to D9 on 2026-12-28.
+**Status**: accepted. The owner took the recommendations D1 to D9 on 2026-12-28, and on the same day those of all slices to come: each design decides its questions as it recommends, and says so.
 
 After P3 a new host can live from Innkeeper. But most hosts are not new. They have servers with cPanel, customers in WHMCS, and customers who are resellers themselves. P4 brings them here, with all that they have. The [development plan](02-development-plan.md#113-milestone-contents-and-exit-criteria) sets its scope and its exit:
 

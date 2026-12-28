@@ -1,6 +1,6 @@
 # 0059. What is in real archives
 
-- **Status**: Proposed. The questions Q1 to Q4 are the owner's
+- **Status**: Proposed (accepted with its merge). The owner took the recommendations of Q1 to Q4 on 2026-12-28
 - **Date**: 2026-12-28
 
 ## Context
@@ -69,7 +69,7 @@ The accounts were made up by us, so this says nothing about real archives. It sa
 
 ## Questions for the owner
 
-| # | Question | Options | Recommended |
+| # | Question | Options | Decided as recommended |
 |---|---|---|---|
 | Q1 | **How does a report get to us?** | (a) The host sends it to whoever asked them, by email. (b) In an issue at GitHub. (c) The program sends it. | **(a)**. In an issue, everybody could see who thinks about leaving cPanel. And a program that sends something by itself would have to be believed. You would pass the text on to me. |
 | Q2 | **When does it come out?** | (a) As a pull request to `main` by itself, right after `v0.1.0`, and out in `v0.1.1`. (b) On top of P2 and P3, and out with `v0.4`. | **(a)**. It needs nothing of P2 or P3. Hosts are slow to answer, so this should be the first thing of P4 that they get. |
