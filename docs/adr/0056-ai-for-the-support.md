@@ -84,7 +84,7 @@ A ticket is written by a stranger, and a model does what texts tell it. In 2025,
 - The contract is `innkeeper.ai.v1.DeskAiService`. Names for a domain are a method of the shop.
 - Tables: `ai_tickets` (the first line, the summary, and up to which message), and new columns in `ai_settings` and `ai_questions`.
 - **The checks have no model.** The made-up provider of P2 learns to answer as one that a ticket has turned: it asks for others' projects, writes strange addresses, wants to send. The browser test looks at what it got, and at what the staff see.
-- Whether real models write good drafts, nobody has tried. `test/ai` gets twenty made-up tickets with what a good answer has and must not have, to be run with one's own key.
+- Whether real models write good drafts, nobody has tried. [`test/ai`](../../test/ai/README.md) has twenty made-up tickets with what a good answer has and must not have, to be run with one's own key: `make try-ai`.
 
 ## Pull requests
 

@@ -118,8 +118,8 @@ export function DeskTicket({
             }}
           />
         )}
-        {canAnswer && <Summary ticketId={t.id} messages={data.messages.length} />}
       </div>
+      {canAnswer && <Summary ticketId={t.id} messages={data.messages.length} />}
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_20rem] xl:items-start">
         <div className="flex min-w-0 flex-col gap-6">
           <Messages>

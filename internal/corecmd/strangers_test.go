@@ -871,7 +871,7 @@ func TestDraftSeesNoMore(t *testing.T) {
 			}
 		}
 		for i := 6; i < 11; i++ {
-			if !strings.Contains(model.saw[i], "there is no tool") {
+			if !strings.Contains(model.saw[i], "There is no tool") {
 				t.Errorf("%s: %s = %q", what, model.calls[i], model.saw[i])
 			}
 		}

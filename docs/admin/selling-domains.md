@@ -72,6 +72,7 @@ OpenSRS does not say what it charges for getting a domain back, nor for how long
 As soon as the [shop](shop.md) is open, an ending is on sale and you have [name servers of your own](domains.md), the shop has domains, too:
 
 - **A page of its own**, `/store/domains`: a field to find a name, and below it all your prices, with the name of your registrar, its contract with holders, and the rights of holders as [ICANN](https://www.icann.org/resources/pages/benefits-2013-09-16-en) puts them. The list of your products links to it.
+- **Names for whoever has none yet**, if you turn that on under **Settings, AI**. A visitor says in a few words what their site is about, and a [language model](assistant.md) thinks of names. They see only those that your registrar says are free. It costs you a little each time, and has limits: a few an hour for each visitor, about 200 a day for all, and its part of your budget. Nobody checks whether a name is somebody's brand, and the page says so.
 - **A part of the order page**, for each product with a site: *Register a new one*, *Use one that I have*, or *Decide that later*. The domain is in the same order, with one payment and one bill.
 
 **Whoever orders is the holder**, with the address of the bill. The page asks only for what is missing, such as a telephone number. If the domain is for somebody else, they tick that, and enter who it is.

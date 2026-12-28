@@ -20,7 +20,7 @@
 #   account.sh wordpress-age|wordpress-moved|wordpress-updated|wordpress-trap|wordpress-old|wordpress-ticket NAME UID SITE ...  changes to it: see wordpress-changes.sh
 #   account.sh page-cache|page-cache-off NAME UID SITE DOMAIN ...  its pages kept for visitors: see page-cache.sh
 #   account.sh files-break|files-mended|files-back|files-clean NAME UID SITE  harmful files in it: see harmful-files.sh
-#   account.sh assistant-plant|assistant-kept NAME UID SITE DOMAIN ...  what an AI gets to see: see assistant.sh
+#   account.sh assistant-plant|assistant-kept|assistant-worker|assistant-desk|assistant-forgotten NAME UID SITE DOMAIN ...  what an AI gets to see: see assistant.sh
 #   account.sh rules-visits|rules-page|rules-told|rules-refused|rules-excepted|rules-off NAME UID SITE DOMAIN ...  its rules and the filter for attacks: see rules.sh
 #   account.sh laravel|catalogue-attacks NAME UID SITE ...  Laravel from the catalogue, and attacks on what installs apps: see laravel.sh
 #   account.sh hostile-plant|hostile-check|bucket-start|bucket-thief|bucket-back NAME UID ...  hostile projects, and a thief of backups: see thief.sh
@@ -256,7 +256,7 @@ answers-world | answers-open | answers-there | answers-away | answers-attacks | 
 shop-open | shop-pages | shop-site | shop-waits | shop-attacks | shop-reports | shop-shut | shop-day | shop-back)
 	exec bash "$(dirname "$0")/shop.sh" "$@"
 	;;
-assistant-plant | assistant-kept)
+assistant-plant | assistant-kept | assistant-worker | assistant-desk | assistant-forgotten)
 	exec bash "$(dirname "$0")/assistant.sh" "$@"
 	;;
 rules-visits | rules-page | rules-told | rules-refused | rules-excepted | rules-off)
