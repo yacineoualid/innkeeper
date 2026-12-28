@@ -95,6 +95,8 @@ type Config struct {
 	Keyring *secrets.Keyring
 	// Ask sends a request to a server's agent.
 	Ask func(ctx context.Context, node uuid.UUID, req *agentv1.AgentRequest, timeout time.Duration) (*agentv1.AgentResponse, error)
+	// Answered hears what somebody answered, in the transaction. It may be nil.
+	Answered func(ctx context.Context, q *db.Queries, ticket, user uuid.UUID, text string) error
 	// Scanner looks at files for viruses.
 	Scanner Scanner
 	// LookupTXT asks the DNS for the keys with which emails are signed.

@@ -6,6 +6,7 @@ import (
 	"context"
 	_ "embed"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"sync"
@@ -69,9 +70,19 @@ func (s *Service) answer(ctx context.Context, req *aiv1.AskRequest, send func(*a
 	if err != nil {
 		return s.fail(ctx, "begin a question", err)
 	}
-	a := &answering{question: q, cancel: cancel, send: send}
-	a.tell(&aiv1.AskResponse{Part: &aiv1.AskResponse_Begun{Begun: &aiv1.AskBegun{ConversationId: t.id.String(), QuestionId: q.id.String()}}})
-	err = a.run(ctx, text)
+	a := &answering{question: q, cancel: cancel, among: atServers, asCaller: true, send: func(p part) error {
+		switch {
+		case p.looks != nil:
+			return send(&aiv1.AskResponse{Part: &aiv1.AskResponse_Looks{Looks: p.looks}})
+		case p.saw != nil:
+			return send(&aiv1.AskResponse{Part: &aiv1.AskResponse_Saw{Saw: p.saw}})
+		}
+		return send(&aiv1.AskResponse{Part: &aiv1.AskResponse_Text{Text: p.text}})
+	}}
+	if err := send(&aiv1.AskResponse{Part: &aiv1.AskResponse_Begun{Begun: &aiv1.AskBegun{ConversationId: t.id.String(), QuestionId: q.id.String()}}}); err != nil {
+		cancel()
+	}
+	_, err = a.run(ctx, text)
 	if err != nil && errors.Is(ctx.Err(), context.DeadlineExceeded) {
 		err = connect.NewError(connect.CodeDeadlineExceeded, "it took too long; ask for something narrower")
 	}
@@ -83,32 +94,49 @@ func (s *Service) answer(ctx context.Context, req *aiv1.AskRequest, send func(*a
 	if err != nil {
 		return s.fail(ctx, "add up what was spent", err)
 	}
-	a.tell(&aiv1.AskResponse{Part: &aiv1.AskResponse_Ended{Ended: &aiv1.AskEnded{Cost: q.cost, Spent: spent}}})
+	_ = send(&aiv1.AskResponse{Part: &aiv1.AskResponse_Ended{Ended: &aiv1.AskEnded{Cost: q.cost, Spent: spent}}}) // nobody waits, or they have it
 	return nil
+}
+
+// part is a piece of what somebody hears while a question is answered.
+type part struct {
+	text  string
+	looks *aiv1.AskLooks
+	saw   *aiv1.AskSaw
 }
 
 // answering is a question that is being answered.
 type answering struct {
 	*question
 	cancel context.CancelFunc
+	// among are the looks that there are for it. eyes are those of the customer who gets the
+	// answer. asCaller says that it looks with the rights of whoever asks instead.
+	among    func(look) bool
+	eyes     *eyes
+	asCaller bool
+	// own are tools besides the looks.
+	own map[string]tool
 
 	mu   sync.Mutex
-	send func(*aiv1.AskResponse) error
+	send func(part) error
 }
 
+// tool is something else that a model can ask for. It returns what that is about, for people, and what
+// gets it.
+type tool func(input []byte) (title string, get func(ctx context.Context) (string, error), err error)
+
 // tell sends a piece of the answer. If nobody is there any more, everything stops.
-func (a *answering) tell(r *aiv1.AskResponse) {
+func (a *answering) tell(p part) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if a.send(r) != nil {
+	if a.send(p) != nil {
 		a.cancel()
 	}
 }
 
-func (a *answering) run(ctx context.Context, text string) error {
-	write := func(s string) {
-		a.tell(&aiv1.AskResponse{Part: &aiv1.AskResponse_Text{Text: s}})
-	}
+// run asks, and lets the model look, until there is an answer.
+func (a *answering) run(ctx context.Context, text string) (string, error) {
+	write := func(s string) { a.tell(part{text: s}) }
 	// The time is with the question: what comes before it stays the same throughout.
 	next := llm.Message{Question: "(It is " + a.s.now().Format("Monday, 2 January 2006, 15:04") + " UTC.)\n\n" + text}
 	var titles []string
@@ -116,24 +144,24 @@ func (a *answering) run(ctx context.Context, text string) error {
 	for round := 1; ; round++ {
 		r, err := a.ask(ctx, next, titles, write)
 		if err != nil {
-			return err
+			return "", err
 		}
 		if err := stopped(r); err != nil {
-			return err
+			return "", err
 		}
 		if r.Stop == llm.Done {
 			if strings.TrimSpace(r.Text) == "" {
-				return connect.NewError(connect.CodeUnavailable, "the model answered nothing; try again")
+				return "", connect.NewError(connect.CodeUnavailable, "the model answered nothing; try again")
 			}
-			return nil
+			return r.Text, nil
 		}
 		if round == maxRounds {
-			return connect.NewError(connect.CodeResourceExhausted, "the model wanted to look at more and more, and was stopped; ask for something narrower")
+			return "", connect.NewError(connect.CodeResourceExhausted, "the model wanted to look at more and more, and was stopped; ask for something narrower")
 		}
 		var results []llm.Result
 		results, titles = a.look(ctx, r.Calls, &looked)
 		if err := ctx.Err(); err != nil {
-			return err
+			return "", err
 		}
 		if round == maxRounds-1 || looked >= maxLooks {
 			results[len(results)-1].Text += lastRound
@@ -149,46 +177,65 @@ func (a *answering) look(ctx context.Context, calls []llm.Call, looked *int) ([]
 	var wg sync.WaitGroup
 	for i, c := range calls {
 		results[i].ID = c.ID
-		l, ok := lookOf(c.Name, atServers)
-		if !ok {
-			// Whatever a log has told it.
-			results[i].Failed, results[i].Text = true, "There is no tool "+short(c.Name)+"."
-			continue
-		}
-		request, in, err := l.request(c.Input)
-		titles[i] = l.title
+		title, get, err := a.toolOf(c)
+		titles[i] = title
 		if err != nil {
 			results[i].Failed, results[i].Text = true, err.Error()
 			continue
 		}
-		titles[i] = a.titleOf(l, in)
 		if *looked >= maxLooks {
 			results[i].Failed, results[i].Text = true, "You have looked at enough."
 			continue
 		}
 		*looked++
 		id := uuid.NewString()
-		a.tell(&aiv1.AskResponse{Part: &aiv1.AskResponse_Looks{Looks: &aiv1.AskLooks{Id: id, Title: titles[i]}}})
+		a.tell(part{looks: &aiv1.AskLooks{Id: id, Title: titles[i]}})
 		wg.Go(func() {
 			places <- struct{}{}
 			defer func() { <-places }()
 			ctx, cancel := context.WithTimeout(ctx, lookWithin)
 			defer cancel()
-			text, learnt, err := a.s.see(ctx, "", l, request)
+			text, err := get(ctx)
 			if err != nil {
-				results[i].Failed, text = true, a.whyNot(ctx, l, err)
+				results[i].Failed, text = true, a.whyNot(ctx, c.Name, err)
 			}
-			a.mu.Lock()
-			for id, name := range learnt {
-				a.t.seen[id] = name
-			}
-			a.mu.Unlock()
 			results[i].Text = text
-			a.tell(&aiv1.AskResponse{Part: &aiv1.AskResponse_Saw{Saw: &aiv1.AskSaw{Id: id, Failed: results[i].Failed, Text: text}}})
+			a.tell(part{saw: &aiv1.AskSaw{Id: id, Failed: results[i].Failed, Text: text}})
 		})
 	}
 	wg.Wait()
 	return results, titles
+}
+
+// toolOf returns what a call is about, for people, and what gets it. An error is for the model.
+func (a *answering) toolOf(c llm.Call) (title string, get func(ctx context.Context) (string, error), err error) {
+	if own, ok := a.own[c.Name]; ok {
+		return own(c.Input)
+	}
+	l, ok := lookOf(c.Name, a.among)
+	if !ok || !a.asCaller && a.eyes == nil && !l.open {
+		// Whatever a log has told it.
+		return "", nil, fmt.Errorf("there is no tool %s", short(c.Name))
+	}
+	request, in, err := l.request(c.Input)
+	if err != nil {
+		return l.title, nil, err
+	}
+	return a.titleOf(l, in), func(ctx context.Context) (string, error) {
+		as := ""
+		if a.eyes != nil {
+			if as, err = a.eyes.open(ctx); err != nil {
+				return "", err
+			}
+		}
+		text, learnt, err := a.s.see(ctx, as, l, request)
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		for id, name := range learnt {
+			a.t.seen[id] = name
+		}
+		return text, err
+	}, nil
 }
 
 func (a *answering) titleOf(l look, in map[string]any) string {
@@ -198,14 +245,14 @@ func (a *answering) titleOf(l look, in map[string]any) string {
 }
 
 // whyNot says why there is nothing to see, for the model and for whoever asks.
-func (a *answering) whyNot(ctx context.Context, l look, err error) string {
+func (a *answering) whyNot(ctx context.Context, name string, err error) string {
 	if ce := (*connect.Error)(nil); errors.As(err, &ce) {
 		return ce.Message()
 	}
 	if errors.Is(err, context.DeadlineExceeded) {
 		return "It took too long."
 	}
-	a.s.log.ErrorContext(ctx, "look at something for the assistant", "look", l.name, "error", err)
+	a.s.log.ErrorContext(ctx, "look at something for the assistant", "look", name, "error", err)
 	return "It did not work."
 }
 

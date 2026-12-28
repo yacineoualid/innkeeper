@@ -5,6 +5,7 @@ package ai
 import (
 	"context"
 	"strings"
+	"unicode/utf8"
 
 	"connectrpc.com/connect/v2"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -24,8 +25,11 @@ const (
 	kindNames     = "names"
 )
 
+// maxWriting is how long the host's words about how they write may be.
+const maxWriting = 2_000
+
 func (c *current) usesProto() *aiv1.AiUses {
-	out := &aiv1.AiUses{AtDesk: c.set.AtDesk, FirstLook: c.set.FirstLook, ShopNames: c.set.ShopNames, OwnShare: c.set.OwnShare, AllowedBy: c.set.AllowedBy}
+	out := &aiv1.AiUses{AtDesk: c.set.AtDesk, FirstLook: c.set.FirstLook, ShopNames: c.set.ShopNames, OwnShare: c.set.OwnShare, AllowedBy: c.set.AllowedBy, Writing: c.set.Writing}
 	if c.set.AllowedAt != nil {
 		out.AllowedAt = timestamppb.New(*c.set.AllowedAt)
 	}
@@ -42,6 +46,10 @@ func (s *Service) SetAiUses(ctx context.Context, req *aiv1.SetAiUsesRequest) (*a
 	if uses.GetOwnShare() < 0 || uses.GetOwnShare() > most {
 		return nil, invalid("the share is between $0 and $100,000 a month")
 	}
+	writing := strings.TrimSpace(strings.ReplaceAll(uses.GetWriting(), "\r\n", "\n"))
+	if utf8.RuneCountInString(writing) > maxWriting || !utf8.ValidString(writing) || strings.ContainsRune(writing, 0) {
+		return nil, invalid("how you write is at most %d characters", maxWriting)
+	}
 	var ai *aiv1.Ai
 	err := s.store.Tx(ctx, func(q *db.Queries) error {
 		if _, err := q.LockAiSettings(ctx); err != nil {
@@ -56,7 +64,7 @@ func (s *Service) SetAiUses(ctx context.Context, req *aiv1.SetAiUsesRequest) (*a
 			return connect.NewError(connect.CodeFailedPrecondition, c.missing)
 		}
 		p := db.SaveAiUsesParams{
-			AtDesk: uses.GetAtDesk(), FirstLook: uses.GetFirstLook(), ShopNames: uses.GetShopNames(), OwnShare: uses.GetOwnShare(),
+			AtDesk: uses.GetAtDesk(), FirstLook: uses.GetFirstLook(), ShopNames: uses.GetShopNames(), OwnShare: uses.GetOwnShare(), Writing: writing,
 			AllowedProvider: c.set.AllowedProvider, AllowedBaseUrl: c.set.AllowedBaseUrl, AllowedAt: c.set.AllowedAt, AllowedBy: c.set.AllowedBy,
 		}
 		confirmed := false

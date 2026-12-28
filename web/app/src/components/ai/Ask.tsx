@@ -5,16 +5,13 @@ import { useTransport } from "@connectrpc/connect-query";
 import { type Ai, AiService } from "@innkeeper/api";
 import { Button, Card, Notice, PrimaryButton, Spinner, TextArea } from "@innkeeper/ui";
 import { useQueryClient } from "@tanstack/react-query";
-import { Check, CircleAlert } from "lucide-react";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { dollars, providerName } from "../../lib/ai.ts";
 import { errorMessage } from "../../lib/errors.ts";
 import { Answer } from "./Answer.tsx";
-import { Scrolling } from "./Scrolling.tsx";
+import { Look, type Looked, seenIn } from "./Look.tsx";
 
-type Piece =
-  | { kind: "text"; text: string }
-  | { kind: "look"; id: string; title: string; seen?: string; failed: boolean };
+type Piece = { kind: "text"; text: string } | ({ kind: "look" } & Looked);
 
 interface Turn {
   id: number;
@@ -80,11 +77,7 @@ export function Ask({ ai }: { ai: Ai }) {
             const saw = part.value;
             change(id, (t) => ({
               ...t,
-              pieces: t.pieces.map((p) =>
-                p.kind === "look" && p.id === saw.id
-                  ? { ...p, seen: saw.text, failed: saw.failed }
-                  : p,
-              ),
+              pieces: t.pieces.map((p) => (p.kind === "look" ? seenIn(p, saw) : p)),
             }));
             break;
           }
@@ -208,42 +201,6 @@ function TurnCard({ turn }: { turn: Turn }) {
       </p>
     </article>
   );
-}
-
-/** Something that the model looked at, with what it got to see. */
-function Look({ look, over }: { look: Extract<Piece, { kind: "look" }>; over: boolean }) {
-  const name = (
-    <span className="flex items-center gap-2">
-      {look.failed ? (
-        <CircleAlert aria-hidden size={14} className="text-warning-fg" />
-      ) : look.seen !== undefined ? (
-        <Check aria-hidden size={14} className="text-success-fg" />
-      ) : (
-        !over && <Spinner size={14} />
-      )}
-      {look.failed ? "Could not look at: " : "Looked at: "}
-      {look.title}
-    </span>
-  );
-  if (look.seen === undefined) return <p className="text-sm text-fg-muted">{name}</p>;
-  return (
-    <details className="text-sm text-fg-muted">
-      <summary className="cursor-pointer rounded focus-visible:outline-2 focus-visible:outline-focus">
-        <span className="inline-block align-middle">{name}</span>
-      </summary>
-      <Scrolling label={look.title} className="mt-2 max-h-72">
-        {pretty(look.seen)}
-      </Scrolling>
-    </details>
-  );
-}
-
-function pretty(text: string): string {
-  try {
-    return JSON.stringify(JSON.parse(text), null, 2);
-  } catch {
-    return text;
-  }
 }
 
 function WhatHappens({ ai }: { ai: Ai }) {

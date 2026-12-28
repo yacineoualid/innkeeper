@@ -10,12 +10,15 @@
 package hide
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/netip"
 	"regexp"
 	"slices"
 	"strings"
 	"sync"
+	"unicode"
+	"unicode/utf8"
 )
 
 // Secret is what is there instead of a secret.
@@ -25,6 +28,7 @@ const Secret = "[secret]"
 type Hider struct {
 	people bool
 	known  []string
+	called []string // what people are called, the longest first
 
 	mu     sync.Mutex
 	names  map[string]string // by whom they are for
@@ -37,6 +41,46 @@ type Hider struct {
 func New(people bool, known ...string) *Hider {
 	known = slices.DeleteFunc(slices.Clone(known), func(s string) bool { return len(s) < 6 })
 	return &Hider{people: people, known: known, names: map[string]string{}, behind: map[string]string{}, count: map[string]int{}}
+}
+
+// Names has h hide what these people are called, too, if it hides people: their whole names, and
+// each word of them. It is to be called before anything is hidden.
+func (h *Hider) Names(people ...string) {
+	for _, p := range people {
+		words := strings.Fields(p)
+		for _, n := range append(words, strings.Join(words, " ")) {
+			// Shorter ones are words of many languages.
+			if utf8.RuneCountInString(n) >= 3 && !slices.Contains(h.called, n) {
+				h.called = append(h.called, n)
+			}
+		}
+	}
+	slices.SortStableFunc(h.called, func(a, b string) int { return len(b) - len(a) })
+}
+
+// replaceWord replaces a word, where it is one of its own.
+func replaceWord(s, word, with string) string {
+	var b strings.Builder
+	partOfWord := func(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) }
+	last := rune(' ')
+	for {
+		i := strings.Index(s, word)
+		if i < 0 {
+			b.WriteString(s)
+			return b.String()
+		}
+		if i > 0 {
+			last, _ = utf8.DecodeLastRuneInString(s[:i])
+		}
+		b.WriteString(s[:i])
+		s = s[i+len(word):]
+		if next, _ := utf8.DecodeRuneInString(s); partOfWord(last) || s != "" && partOfWord(next) {
+			b.WriteString(word)
+		} else {
+			b.WriteString(with)
+		}
+		last, _ = utf8.DecodeLastRuneInString(word)
+	}
 }
 
 const (
@@ -71,7 +115,7 @@ var (
 	ipv4  = regexp.MustCompile(`\b\d{1,3}(?:\.\d{1,3}){3}\b`)
 	ipv6  = regexp.MustCompile(`(?i)(?:[0-9a-f]{0,4}:){2,7}(?:\d{1,3}(?:\.\d{1,3}){3}|[0-9a-f]{0,4})`)
 
-	name = regexp.MustCompile(`\[(?:email|address)-\d+\]`)
+	name = regexp.MustCompile(`\[(?:email|address|person)-\d+\]`)
 )
 
 // Text returns s without what is to be hidden. The same text becomes the same each time.
@@ -104,6 +148,11 @@ func (h *Hider) Text(s string) string {
 	s = email.ReplaceAllStringFunc(s, func(m string) string {
 		return h.name("email", strings.ToLower(strings.Replace(m, "%40", "@", 1)), m)
 	})
+	for _, n := range h.called {
+		if strings.Contains(s, n) {
+			s = replaceWord(s, n, h.name("person", "person "+n, n))
+		}
+	}
 	address := func(m string) string {
 		// One before or after it belongs to the text, as in "from 2001:db8::1: refused".
 		cut := strings.TrimSuffix(m, ":")
@@ -202,12 +251,26 @@ func (h *Hider) name(kind, who, as string) string {
 }
 
 // Back puts back in who is behind the names in s.
-func (h *Hider) Back(s string) string {
+func (h *Hider) Back(s string) string { return h.back(s, func(who string) string { return who }) }
+
+// BackInJSON does so in JSON, where they stand in texts. People choose what they are called, and
+// could end the text and begin another one.
+func (h *Hider) BackInJSON(s string) string {
+	return h.back(s, func(who string) string {
+		b, err := json.Marshal(who)
+		if err != nil {
+			return ""
+		}
+		return string(b[1 : len(b)-1])
+	})
+}
+
+func (h *Hider) back(s string, as func(string) string) string {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	return name.ReplaceAllStringFunc(s, func(n string) string {
 		if who, ok := h.behind[n]; ok {
-			return who
+			return as(who)
 		}
 		return n
 	})

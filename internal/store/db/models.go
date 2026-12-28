@@ -58,6 +58,19 @@ type AiAdvice struct {
 	Answer  []byte
 }
 
+type AiDraft struct {
+	TicketID uuid.UUID
+	UserID   uuid.UUID
+	Body     string
+	At       time.Time
+}
+
+type AiDraftOutcome struct {
+	Month   time.Time
+	Outcome string
+	Drafts  int32
+}
+
 type AiQuestion struct {
 	ID             uuid.UUID
 	ConversationID uuid.UUID
@@ -96,6 +109,7 @@ type AiSetting struct {
 	AllowedBaseUrl  string
 	AllowedAt       *time.Time
 	AllowedBy       string
+	Writing         string
 }
 
 type Alert struct {

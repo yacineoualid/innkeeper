@@ -29,6 +29,7 @@ import {
   withDefaults,
 } from "../../lib/setup.ts";
 import { AiSettingsCard } from "../ai/AiSettingsCard.tsx";
+import { AiUsesCard } from "../ai/AiUsesCard.tsx";
 import { OwnBackup } from "../backups/OwnBackup.tsx";
 import { LetCustomersIn } from "./LetCustomersIn.tsx";
 import { NameServers } from "./NameServers.tsx";
@@ -129,6 +130,7 @@ export function SettingsView({
             <OwnBackup canManage={canManage} canTakeKit={canTakeKit} />
           )}
           {step === SetupStep.AI && canUseAi && <AiSettingsCard canManage={canManage} />}
+          {step === SetupStep.AI && canUseAi && <AiUsesCard canManage={canManage} />}
         </Fragment>
       ))}
       {canManage && (

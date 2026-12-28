@@ -30,11 +30,11 @@ A ticket is written by a stranger, and a model does what texts tell it. In 2025,
 3. **Nothing that this customer could not read themselves** (Q2): the messages of the ticket that they see, the host's help pages and saved answers, the status page, and what their own panel shows. Notes of the staff, other customers, prices of others and the servers are not among it, so no text can get them out.
 4. **It looks through the eyes of whoever reads the answer.** Each look is a call as in *See their panel* ([ADR-0034](0034-customers.md)): without the staff's rights, with those of somebody who only reads there. The control plane checks that for each call, and not the model. As with every look, the customer can read in their panel that there was one, and for which ticket. If one of those who get the answer is only let into one project, it is a look at that project alone.
 5. **If nobody knows who wrote**, there is no look at all. The draft has the messages, and what a stranger can read.
-6. **Never**: what was sent as a secret, files and pictures (their names only), and what the [assistant never sees](0042-ai-for-the-one-who-runs-the-server.md).
+6. **Never**: what those are called who take part (they get other names, as [addresses do](0042-ai-for-the-one-who-runs-the-server.md), unless the owner says otherwise), what was sent as a secret, files and pictures (their names only), and what the [assistant never sees](0042-ai-for-the-one-who-runs-the-server.md).
 
 ### Drafts
 
-7. **A button beside the answer, *Draft an answer*.** The text appears in the field in which the staff write. A person reads it, changes it, and sends it. Nothing is ever sent by itself.
+7. **A button beside the answer, *Draft an answer*.** The text appears in the field in which the staff write. What somebody has written there before, such as "no, but kindly", says what the answer is to be. A person reads it, changes it, and sends it. Nothing is ever sent by itself.
 8. **Beside it stands what the model looked at**, which help pages it used, and what it would tell the staff and not the customer, such as "the log shows an error that I do not know". If it does not know enough, it says so there, and the draft asks the customer for what is missing.
 9. **Addresses in a draft are checked by us.** Those of the host's own pages, of the customer's domains and from the customer's messages may stand there. At any other, the page says *Check this address before you send it*.
 10. **How the host writes** is a text in the settings: whether they say "du", how they greet, what they never promise. The draft is in the language of the last message.

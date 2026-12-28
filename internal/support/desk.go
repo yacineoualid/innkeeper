@@ -379,6 +379,11 @@ func (s *Service) answer(ctx context.Context, tx pgx.Tx, q *db.Queries, p *auth.
 	if err := q.DeleteTicketDraft(ctx, db.DeleteTicketDraftParams{TicketID: t.ID, UserID: by.User}); err != nil {
 		return "", err
 	}
+	if s.cfg.Answered != nil {
+		if err := s.cfg.Answered(ctx, q, t.ID, by.User, body); err != nil {
+			return "", err
+		}
+	}
 	return "", s.sendAnswer(ctx, tx, q, t.ID, id)
 }
 

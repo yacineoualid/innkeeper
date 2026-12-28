@@ -239,9 +239,13 @@ func (q *question) ask(ctx context.Context, m llm.Message, titles []string, text
 	}
 	t.messages = append(t.messages, llm.Message{Reply: reply})
 	// Whoever asked reads who it is about. In the conversation, it stays hidden.
-	out := &llm.Reply{Text: t.hider.Back(reply.Text), Stop: reply.Stop, Usage: reply.Usage, Calls: slices.Clone(reply.Calls)}
+	back := t.hider.Back
+	if t.form != nil {
+		back = t.hider.BackInJSON
+	}
+	out := &llm.Reply{Text: back(reply.Text), Stop: reply.Stop, Usage: reply.Usage, Calls: slices.Clone(reply.Calls)}
 	for i := range out.Calls {
-		out.Calls[i].Input = json.RawMessage(t.hider.Back(string(out.Calls[i].Input)))
+		out.Calls[i].Input = json.RawMessage(t.hider.BackInJSON(string(out.Calls[i].Input)))
 	}
 	return out, nil
 }
