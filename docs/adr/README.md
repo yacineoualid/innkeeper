@@ -61,6 +61,7 @@ Each significant technical choice is recorded here as a short ADR, so the reason
 | [0055](0055-answers-before-the-question.md) | Answers before the question | Proposed (accepted with its merge) |
 | [0056](0056-ai-for-the-support.md) | AI for the support | Proposed (accepted with its merge) |
 | [0057](0057-for-other-programs.md) | For other programs | Proposed (accepted with its merge) |
+| [0058](0058-the-numbers-the-exit-check-of-p3-and-v0.3.md) | The numbers, the exit check of P3, and v0.3 | Proposed (accepted with its merge) |
 
 ## Process
 
