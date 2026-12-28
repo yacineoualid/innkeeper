@@ -61,11 +61,13 @@ The design is [ADR-0059](adr/0059-what-is-in-real-archives.md). It is built, in 
 
 ### 2. An account becomes a project (L)
 
-- From an archive on the server, or uploaded by the staff: first the list of what comes along, then the click.
+The design is [ADR-0060](adr/0060-an-account-becomes-a-project.md). It is four pull requests after the design.
+
+- From an archive on the server: first the list of what comes along, then the click. Uploading in the browser comes with slice 8.
 - **Its files**, written by the project itself in its cage. Devices and set-user-ID bits stay behind. Links come as they are, and lead nowhere that the project may not go.
-- **Its domains as sites**, with their certificates, so that HTTPS works from the first second, and with the PHP version. Sites that need a PHP older than 7.4 are on the list as *does not come along*.
+- **Its domains as sites**, with their certificates, so that HTTPS works from the first second, and with the PHP version. Sites that need PHP 5 get 7.4, and the list says that they will probably not work.
 - **Its databases**, loaded as the project's own user and never as an administrator, with their users and passwords. A server with MySQL 8 may have sort orders and hashes of passwords that MariaDB does not know. The design says what becomes of those.
-- **Its old paths go on working.** `/home/anna/public_html` stands in thousands of settings files. Names stay the same where they are free, and the cage shows the old folders where the new ones are.
+- **Its old paths go on working.** `/home/anna/public_html` stands in thousands of settings files. Files keep their places, and a home that was elsewhere is shown at its old place, too.
 - Jobs and SSH keys. DNS zones, with the records that led to the old server changed, and all others kept.
 - The customer is there already, is made, or comes later.
 

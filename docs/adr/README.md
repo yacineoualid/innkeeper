@@ -63,6 +63,7 @@ Each significant technical choice is recorded here as a short ADR, so the reason
 | [0057](0057-for-other-programs.md) | For other programs | Proposed (accepted with its merge) |
 | [0058](0058-the-numbers-the-exit-check-of-p3-and-v0.3.md) | The numbers, the exit check of P3, and v0.3 | Proposed (accepted with its merge) |
 | [0059](0059-what-is-in-real-archives.md) | What is in real archives: reports of the form, without names | Proposed |
+| [0060](0060-an-account-becomes-a-project.md) | An account becomes a project: the list, files in their places, databases, certificates, going live | Proposed |
 
 ## Process
 
