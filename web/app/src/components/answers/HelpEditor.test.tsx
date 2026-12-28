@@ -1,25 +1,37 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import type { MessageInitShape } from "@bufbuild/protobuf";
+import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromMs } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError, createRouterTransport } from "@connectrpc/connect";
 import {
+  DeskService,
   HelpEditorService,
   PageSubject,
+  ReadTicketResponseSchema,
   type SavePageRequest,
+  TicketMessageKind,
   type WrittenPageSchema,
 } from "@innkeeper/api";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { StepUpProvider } from "../StepUp.tsx";
 import { expectAccessible, renderWithApi, signedIn } from "../test-utils.tsx";
+import type { TicketAnswer } from "./FromTicket.tsx";
 import { HelpEditor } from "./HelpEditor.tsx";
 
 type Page = MessageInitShape<typeof WrittenPageSchema>;
 
 const day = timestampFromMs(Date.UTC(2027, 0, 5, 12));
 
-function server({ empty = false } = {}) {
+function server({
+  empty = false,
+  pageId,
+  from,
+}: {
+  empty?: boolean;
+  pageId?: string;
+  from?: TicketAnswer;
+} = {}) {
   const inList = { slug: "slow", subject: PageSubject.SITES, begins: "" };
   let pages: Page[] = empty
     ? []
@@ -54,10 +66,21 @@ function server({ empty = false } = {}) {
     deleted: [] as string[],
     took: [] as string[][],
     pictures: [] as number[],
+    lists: 0,
   };
   const now = { refuse: undefined as ConnectError | undefined };
   const transport = createRouterTransport(({ service }) => {
     signedIn(service);
+    service(DeskService, {
+      readTicket: () =>
+        create(ReadTicketResponseSchema, {
+          ticket: { id: "7", number: "T-7", subject: "Annas secret trouble" },
+          messages: [
+            { id: "m1", kind: TicketMessageKind.CUSTOMER, text: "My words" },
+            { id: "m2", kind: TicketMessageKind.STAFF, text: "Hello Anna, do this." },
+          ],
+        }),
+    });
     service(HelpEditorService, {
       listWrittenPages: () => ({ pages }),
       readWrittenPage: (r) => {
@@ -106,7 +129,13 @@ function server({ empty = false } = {}) {
   });
   const { container } = renderWithApi(
     <StepUpProvider>
-      <HelpEditor />
+      <HelpEditor
+        pageId={pageId}
+        from={from}
+        onList={async () => {
+          calls.lists++;
+        }}
+      />
     </StepUpProvider>,
     transport,
   );
@@ -128,12 +157,15 @@ describe("the staff's help pages", () => {
         name: "Write it in German, too…: Mail",
       }),
     ).toBeVisible();
+    expect(within(sites).getByRole("link", { name: "Langsam" })).toHaveAttribute(
+      "href",
+      "/console/answers/b",
+    );
     await expectAccessible(container);
   });
 
   it("are changed with a look at how it will be, and nobody leaves by accident", async () => {
-    const { calls, now, container } = server();
-    fireEvent.click(await screen.findByRole("button", { name: "A slow website" }));
+    const { calls, now, container } = server({ pageId: "a" });
     const form = within(await screen.findByRole("form", { name: "Change a page" }));
     expect(form.getByLabelText("Language")).toBeDisabled();
     expect(form.getByRole("link", { name: "Open it as others see it" })).toHaveAttribute(
@@ -168,7 +200,7 @@ describe("the staff's help pages", () => {
     expect(await form.findByRole("button", { name: "Save and publish" })).toBeVisible();
     expect(calls.published).toEqual([["a", false]]);
     fireEvent.click(screen.getByRole("button", { name: "All help pages" }));
-    expect(await screen.findByRole("list", { name: "Websites" })).toBeVisible();
+    await waitFor(() => expect(calls.lists).toBe(1));
   });
 
   it("are written anew, with a picture where one writes", async () => {
@@ -206,13 +238,40 @@ describe("the staff's help pages", () => {
   });
 
   it("are deleted after a question", async () => {
-    const { calls } = server();
-    fireEvent.click(await screen.findByRole("button", { name: "Mail" }));
+    const { calls } = server({ pageId: "c" });
     fireEvent.click(await screen.findByRole("button", { name: "Delete it…" }));
     fireEvent.click(screen.getByRole("button", { name: "Delete the page" }));
-    expect(await screen.findByRole("list", { name: "Websites" })).toBeVisible();
+    await waitFor(() => expect(calls.lists).toBe(1));
     expect(calls.deleted).toEqual(["c"]);
-    expect(screen.queryByRole("button", { name: "Mail" })).toBeNull();
+  });
+
+  it("begin with an answer in a ticket, without the customer's words", async () => {
+    const { calls, container } = server({ from: { ticket: "7", message: "m2" } });
+    const form = within(await screen.findByRole("form", { name: "A new page" }));
+    expect(form.getByLabelText("Text")).toHaveValue("Hello Anna, do this.");
+    expect(form.getByLabelText("Title")).toHaveValue("");
+    expect(form.getByLabelText("Language")).toBeEnabled();
+    expect(screen.getByText("Everybody will be able to read this")).toBeVisible();
+    expect(document.body).not.toHaveTextContent(/Annas secret trouble|My words/);
+    await expectAccessible(container);
+
+    // Nobody loses what they have written with a click beside the page.
+    fireEvent.change(form.getByLabelText("Text"), { target: { value: "Do this." } });
+    fireEvent.click(screen.getByRole("link", { name: "T-7" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Go on writing" }));
+    await waitFor(() => expect(screen.queryByText("Leave without saving?")).toBeNull());
+    fireEvent.change(form.getByLabelText("Title"), { target: { value: "Doing this" } });
+    fireEvent.click(form.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Saved.")).toBeVisible();
+    expect(calls.saved[0]).toMatchObject({ slug: "", title: "Doing this", text: "Do this." });
+    fireEvent.click(screen.getByRole("link", { name: "T-7" }));
+    await waitFor(() => expect(screen.queryByText("Leave without saving?")).toBeNull());
+  });
+
+  it.each(["m1", "none"])("do not begin with %s", async (message) => {
+    server({ from: { ticket: "7", message } });
+    expect(await screen.findByText("There is no such answer in this ticket.")).toBeVisible();
+    expect(screen.queryByRole("form")).toBeNull();
   });
 
   it("begin with those that Innkeeper brings", async () => {

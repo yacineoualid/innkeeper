@@ -4,22 +4,40 @@ import { createClient } from "@connectrpc/connect";
 import { useQuery, useTransport } from "@connectrpc/connect-query";
 import { HelpEditorService, type WrittenPage } from "@innkeeper/api";
 import { Badge, Button, Card, Checkbox, EmptyState, Notice } from "@innkeeper/ui";
+import { Link } from "@tanstack/react-router";
 import { BookOpen } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { pageLanguages, pageSubjects } from "../../lib/answers.ts";
 import { errorMessage } from "../../lib/errors.ts";
 import { useAction } from "../domains/useAction.ts";
-import { type Begun, PageForm } from "./PageForm.tsx";
+import { FromTicket, type TicketAnswer } from "./FromTicket.tsx";
+import { type Fresh, PageForm } from "./PageForm.tsx";
 
 /** The host's help pages, for the staff who write them (ADR-0055). */
-export function HelpEditor() {
+export function HelpEditor({
+  pageId,
+  from,
+  onList,
+}: {
+  /** The page that is open. */
+  pageId?: string;
+  /** An answer in a ticket with which a new page begins. */
+  from?: TicketAnswer;
+  /** Goes back to the list. */
+  onList: () => Promise<unknown>;
+}) {
   const { data, error, refetch } = useQuery(HelpEditorService.method.listWrittenPages, {});
-  const [open, setOpen] = useState<Begun | "usual">();
+  const [open, setOpen] = useState<Fresh | "usual">();
   const pages = data?.pages ?? [];
   const close = async () => {
     setOpen(undefined);
+    await onList();
     await refetch();
   };
+  if (pageId) {
+    return <PageForm key={pageId} begun={{ id: pageId }} onClose={close} onChange={refetch} />;
+  }
+  if (from) return <FromTicket from={from} onClose={close} onChange={refetch} />;
   if (open && open !== "usual") {
     return <PageForm begun={open} onClose={close} onChange={refetch} />;
   }
@@ -82,7 +100,7 @@ function OnePage({
   onOpen,
 }: {
   versions: WrittenPage[];
-  onOpen: (begun: Begun) => void;
+  onOpen: (begun: Fresh) => void;
 }) {
   const missing = Object.keys(pageLanguages).filter(
     (l) => !versions.some((v) => v.page?.language === l),
@@ -95,13 +113,13 @@ function OnePage({
       {versions.map((v) => (
         <div key={v.id} className="flex flex-col gap-1">
           <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => onOpen({ id: v.id })}
-              className="text-start font-medium break-words underline-offset-4 hover:underline"
+            <Link
+              to="/console/answers/{-$pageId}"
+              params={{ pageId: v.id }}
+              className="font-medium break-words underline-offset-4 hover:underline"
             >
               {v.page?.title}
-            </button>
+            </Link>
             <span className="text-fg-muted">{pageLanguages[v.page?.language ?? ""]}</span>
             {v.publishedAt ? (
               <Badge tone="success">Published</Badge>

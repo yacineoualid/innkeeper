@@ -14,6 +14,8 @@ Their panel has a page **Help** as soon as they have a project or an account wit
 - [files](#files), such as a picture of the screen, which can be pasted into the text;
 - **something secret**, such as a password of the hoster that they come from. It has a field of its own.
 
+**Up to three [help pages](help-pages.md) that fit stand under the subject** while they write. They open in a new tab, and what was written stays. Nothing stands in the way of asking all the same.
+
 **What Innkeeper sees by itself stands there at once**: a site of that project that is down, a backup that failed, or that the project is suspended. It says that you see this, too, so many need not write.
 
 **A ticket is read by whoever asked, and by the customer's owners.** Others of the customer's people do not see it. A guest of one project can ask about that one.
@@ -68,6 +70,8 @@ If nobody knows yet whose a ticket is, there are only the other tickets from the
 | `{project}` | The project that the ticket is about |
 
 On the page of a ticket, **Put in a saved answer** adds one to what you write, and you change there what does not fit. Those in the customer's language come first. If something is not known, such as the project of a question about a bill, the word stays, and the page says so.
+
+**Put in a link to a help page** adds the title and the address of one of your [help pages](help-pages.md). The other way round, **Make it a help page…** under an answer of yours begins a new page with it, as others may need it, too. What the customer wrote is not in it. Take out names, and what is true for this customer only.
 
 ### Several tickets at once
 

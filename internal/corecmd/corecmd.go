@@ -587,7 +587,7 @@ func newServices(ctx context.Context, o options, st *store.Store, keyring *secre
 			return noticeSvc.Send(ctx, tx, q, nil, notices.Reports, subject, text)
 		},
 	}, log)
-	answerSvc, err := answers.New(st, answers.Config{}, log)
+	answerSvc, err := answers.New(st, answers.Config{PublicURL: o.publicURL}, log)
 	if err != nil {
 		return nil, err
 	}

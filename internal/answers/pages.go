@@ -121,7 +121,7 @@ func begins(text string) string {
 
 // ListHelpPages implements the HelpPageService. Nobody writes down what people look for.
 func (s *Service) ListHelpPages(ctx context.Context, req *answersv1.ListHelpPagesRequest) (*answersv1.ListHelpPagesResponse, error) {
-	out, q, language := &answersv1.ListHelpPagesResponse{}, s.store.Queries(), readsAs(req.GetLanguage())
+	out, q, language := &answersv1.ListHelpPagesResponse{Address: s.cfg.PublicURL}, s.store.Queries(), readsAs(req.GetLanguage())
 	add := func(slug, language, subject, title, body string, customers bool) {
 		out.Pages = append(out.Pages, &answersv1.PageInList{Slug: slug, Language: language, Subject: subjects[subject], Title: title, Begins: begins(body), CustomersOnly: customers})
 	}

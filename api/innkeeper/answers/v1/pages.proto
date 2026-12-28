@@ -108,6 +108,9 @@ message ListHelpPagesRequest {
 message ListHelpPagesResponse {
   // At most 20 if somebody looks for words.
   repeated PageInList pages = 1;
+  // The panel's address, such as https://panel.example.com, for links in what the staff write. The pages
+  // are at /store/help/ and their slug there.
+  string address = 2;
 }
 
 message ReadHelpPageRequest {

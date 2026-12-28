@@ -41,7 +41,7 @@ func newHarness(t *testing.T) *harness {
 	t.Helper()
 	h := &harness{t: t, st: storetest.New(t), now: time.Date(2027, 1, 4, 10, 0, 0, 0, time.UTC)}
 	var err error
-	if h.s, err = New(h.st, Config{Now: func() time.Time { return h.now }}, slog.New(slog.DiscardHandler)); err != nil {
+	if h.s, err = New(h.st, Config{PublicURL: "https://panel.example.com", Now: func() time.Time { return h.now }}, slog.New(slog.DiscardHandler)); err != nil {
 		t.Fatal(err)
 	}
 	person := func(name, role string) context.Context {
@@ -148,6 +148,11 @@ func TestPages(t *testing.T) {
 		if p.GetPage().GetTitle() != title {
 			t.Errorf("in %s it is %q", language, p.GetPage().GetTitle())
 		}
+	}
+	all, err := h.s.ListHelpPages(h.ben, &answersv1.ListHelpPagesRequest{Language: "en"})
+	h.ok(err)
+	if all.GetAddress() != "https://panel.example.com" {
+		t.Errorf("links in answers lead to %q", all.GetAddress())
 	}
 	p, err := read(t.Context(), slug(phone), "en")
 	h.ok(err)

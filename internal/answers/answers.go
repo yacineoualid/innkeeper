@@ -26,7 +26,9 @@ const (
 
 // Config is what the service needs from others.
 type Config struct {
-	Now func() time.Time
+	// PublicURL is the panel's address, for links to pages in answers.
+	PublicURL string
+	Now       func() time.Time
 }
 
 // Service implements the HelpPageService and the HelpEditorService.

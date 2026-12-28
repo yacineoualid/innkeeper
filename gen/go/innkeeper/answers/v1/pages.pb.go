@@ -237,7 +237,10 @@ func (x *ListHelpPagesRequest) GetText() string {
 type ListHelpPagesResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// At most 20 if somebody looks for words.
-	Pages         []*PageInList `protobuf:"bytes,1,rep,name=pages,proto3" json:"pages,omitempty"`
+	Pages []*PageInList `protobuf:"bytes,1,rep,name=pages,proto3" json:"pages,omitempty"`
+	// The panel's address, such as https://panel.example.com, for links in what the staff write. The pages
+	// are at /store/help/ and their slug there.
+	Address       string `protobuf:"bytes,2,opt,name=address,proto3" json:"address,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -277,6 +280,13 @@ func (x *ListHelpPagesResponse) GetPages() []*PageInList {
 		return x.Pages
 	}
 	return nil
+}
+
+func (x *ListHelpPagesResponse) GetAddress() string {
+	if x != nil {
+		return x.Address
+	}
+	return ""
 }
 
 type ReadHelpPageRequest struct {
@@ -1416,9 +1426,10 @@ const file_innkeeper_answers_v1_pages_proto_rawDesc = "" +
 	"\x0ecustomers_only\x18\x06 \x01(\bR\rcustomersOnly\"F\n" +
 	"\x14ListHelpPagesRequest\x12\x1a\n" +
 	"\blanguage\x18\x01 \x01(\tR\blanguage\x12\x12\n" +
-	"\x04text\x18\x02 \x01(\tR\x04text\"O\n" +
+	"\x04text\x18\x02 \x01(\tR\x04text\"i\n" +
 	"\x15ListHelpPagesResponse\x126\n" +
-	"\x05pages\x18\x01 \x03(\v2 .innkeeper.answers.v1.PageInListR\x05pages\"E\n" +
+	"\x05pages\x18\x01 \x03(\v2 .innkeeper.answers.v1.PageInListR\x05pages\x12\x18\n" +
+	"\aaddress\x18\x02 \x01(\tR\aaddress\"E\n" +
 	"\x13ReadHelpPageRequest\x12\x12\n" +
 	"\x04slug\x18\x01 \x01(\tR\x04slug\x12\x1a\n" +
 	"\blanguage\x18\x02 \x01(\tR\blanguage\"\x9b\x01\n" +

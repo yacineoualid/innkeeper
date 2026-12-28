@@ -24,7 +24,6 @@ import { Route as ConsoleIndexRouteImport } from './routes/console/index'
 import { Route as ConsoleAccountRouteImport } from './routes/console/account'
 import { Route as ConsoleAccountsRouteImport } from './routes/console/accounts'
 import { Route as ConsoleAdviceRouteImport } from './routes/console/advice'
-import { Route as ConsoleAnswersRouteImport } from './routes/console/answers'
 import { Route as ConsoleAskRouteImport } from './routes/console/ask'
 import { Route as ConsoleAuditRouteImport } from './routes/console/audit'
 import { Route as ConsoleCustomersRouteImport } from './routes/console/customers'
@@ -43,6 +42,7 @@ import { Route as PanelOrderRouteImport } from './routes/panel/order'
 import { Route as PanelPeopleRouteImport } from './routes/panel/people'
 import { Route as PanelProductsRouteImport } from './routes/panel/products'
 import { Route as PrototypesPanelRouteImport } from './routes/prototypes/panel'
+import { Route as ConsoleAnswersChar123PageIdChar125RouteImport } from './routes/console/answers.{-$pageId}'
 import { Route as ConsoleCustomersCustomerIdRouteImport } from './routes/console/customers_.$customerId'
 import { Route as ConsoleSalesChar123SectionChar125RouteImport } from './routes/console/sales.{-$section}'
 import { Route as ConsoleServersServerIdRouteImport } from './routes/console/servers_.$serverId'
@@ -130,11 +130,6 @@ const ConsoleAccountsRoute = ConsoleAccountsRouteImport.update({
 const ConsoleAdviceRoute = ConsoleAdviceRouteImport.update({
   id: '/advice',
   path: '/advice',
-  getParentRoute: () => ConsoleRouteRoute,
-} as any)
-const ConsoleAnswersRoute = ConsoleAnswersRouteImport.update({
-  id: '/answers',
-  path: '/answers',
   getParentRoute: () => ConsoleRouteRoute,
 } as any)
 const ConsoleAskRoute = ConsoleAskRouteImport.update({
@@ -227,6 +222,12 @@ const PrototypesPanelRoute = PrototypesPanelRouteImport.update({
   path: '/prototypes/panel',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ConsoleAnswersChar123PageIdChar125Route =
+  ConsoleAnswersChar123PageIdChar125RouteImport.update({
+    id: '/answers/{-$pageId}',
+    path: '/answers/{-$pageId}',
+    getParentRoute: () => ConsoleRouteRoute,
+  } as any)
 const ConsoleCustomersCustomerIdRoute =
   ConsoleCustomersCustomerIdRouteImport.update({
     id: '/customers_/$customerId',
@@ -314,7 +315,6 @@ export interface FileRoutesByFullPath {
   '/console/account': typeof ConsoleAccountRoute
   '/console/accounts': typeof ConsoleAccountsRoute
   '/console/advice': typeof ConsoleAdviceRoute
-  '/console/answers': typeof ConsoleAnswersRoute
   '/console/ask': typeof ConsoleAskRoute
   '/console/audit': typeof ConsoleAuditRoute
   '/console/customers': typeof ConsoleCustomersRoute
@@ -334,6 +334,7 @@ export interface FileRoutesByFullPath {
   '/prototypes/panel': typeof PrototypesPanelRoute
   '/console/': typeof ConsoleIndexRoute
   '/panel/': typeof PanelIndexRoute
+  '/console/answers/{-$pageId}': typeof ConsoleAnswersChar123PageIdChar125Route
   '/console/customers/$customerId': typeof ConsoleCustomersCustomerIdRoute
   '/console/sales/{-$section}': typeof ConsoleSalesChar123SectionChar125Route
   '/console/servers/$serverId': typeof ConsoleServersServerIdRoute
@@ -361,7 +362,6 @@ export interface FileRoutesByTo {
   '/console/account': typeof ConsoleAccountRoute
   '/console/accounts': typeof ConsoleAccountsRoute
   '/console/advice': typeof ConsoleAdviceRoute
-  '/console/answers': typeof ConsoleAnswersRoute
   '/console/ask': typeof ConsoleAskRoute
   '/console/audit': typeof ConsoleAuditRoute
   '/console/customers': typeof ConsoleCustomersRoute
@@ -381,6 +381,7 @@ export interface FileRoutesByTo {
   '/prototypes/panel': typeof PrototypesPanelRoute
   '/console': typeof ConsoleIndexRoute
   '/panel': typeof PanelIndexRoute
+  '/console/answers/{-$pageId}': typeof ConsoleAnswersChar123PageIdChar125Route
   '/console/customers/$customerId': typeof ConsoleCustomersCustomerIdRoute
   '/console/sales/{-$section}': typeof ConsoleSalesChar123SectionChar125Route
   '/console/servers/$serverId': typeof ConsoleServersServerIdRoute
@@ -411,7 +412,6 @@ export interface FileRoutesById {
   '/console/account': typeof ConsoleAccountRoute
   '/console/accounts': typeof ConsoleAccountsRoute
   '/console/advice': typeof ConsoleAdviceRoute
-  '/console/answers': typeof ConsoleAnswersRoute
   '/console/ask': typeof ConsoleAskRoute
   '/console/audit': typeof ConsoleAuditRoute
   '/console/customers': typeof ConsoleCustomersRoute
@@ -431,6 +431,7 @@ export interface FileRoutesById {
   '/prototypes/panel': typeof PrototypesPanelRoute
   '/console/': typeof ConsoleIndexRoute
   '/panel/': typeof PanelIndexRoute
+  '/console/answers/{-$pageId}': typeof ConsoleAnswersChar123PageIdChar125Route
   '/console/customers_/$customerId': typeof ConsoleCustomersCustomerIdRoute
   '/console/sales/{-$section}': typeof ConsoleSalesChar123SectionChar125Route
   '/console/servers_/$serverId': typeof ConsoleServersServerIdRoute
@@ -462,7 +463,6 @@ export interface FileRouteTypes {
     | '/console/account'
     | '/console/accounts'
     | '/console/advice'
-    | '/console/answers'
     | '/console/ask'
     | '/console/audit'
     | '/console/customers'
@@ -482,6 +482,7 @@ export interface FileRouteTypes {
     | '/prototypes/panel'
     | '/console/'
     | '/panel/'
+    | '/console/answers/{-$pageId}'
     | '/console/customers/$customerId'
     | '/console/sales/{-$section}'
     | '/console/servers/$serverId'
@@ -509,7 +510,6 @@ export interface FileRouteTypes {
     | '/console/account'
     | '/console/accounts'
     | '/console/advice'
-    | '/console/answers'
     | '/console/ask'
     | '/console/audit'
     | '/console/customers'
@@ -529,6 +529,7 @@ export interface FileRouteTypes {
     | '/prototypes/panel'
     | '/console'
     | '/panel'
+    | '/console/answers/{-$pageId}'
     | '/console/customers/$customerId'
     | '/console/sales/{-$section}'
     | '/console/servers/$serverId'
@@ -558,7 +559,6 @@ export interface FileRouteTypes {
     | '/console/account'
     | '/console/accounts'
     | '/console/advice'
-    | '/console/answers'
     | '/console/ask'
     | '/console/audit'
     | '/console/customers'
@@ -578,6 +578,7 @@ export interface FileRouteTypes {
     | '/prototypes/panel'
     | '/console/'
     | '/panel/'
+    | '/console/answers/{-$pageId}'
     | '/console/customers_/$customerId'
     | '/console/sales/{-$section}'
     | '/console/servers_/$serverId'
@@ -715,13 +716,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ConsoleAdviceRouteImport
       parentRoute: typeof ConsoleRouteRoute
     }
-    '/console/answers': {
-      id: '/console/answers'
-      path: '/answers'
-      fullPath: '/console/answers'
-      preLoaderRoute: typeof ConsoleAnswersRouteImport
-      parentRoute: typeof ConsoleRouteRoute
-    }
     '/console/ask': {
       id: '/console/ask'
       path: '/ask'
@@ -848,6 +842,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PrototypesPanelRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/console/answers/{-$pageId}': {
+      id: '/console/answers/{-$pageId}'
+      path: '/answers/{-$pageId}'
+      fullPath: '/console/answers/{-$pageId}'
+      preLoaderRoute: typeof ConsoleAnswersChar123PageIdChar125RouteImport
+      parentRoute: typeof ConsoleRouteRoute
+    }
     '/console/customers_/$customerId': {
       id: '/console/customers_/$customerId'
       path: '/customers/$customerId'
@@ -946,7 +947,6 @@ interface ConsoleRouteRouteChildren {
   ConsoleAccountRoute: typeof ConsoleAccountRoute
   ConsoleAccountsRoute: typeof ConsoleAccountsRoute
   ConsoleAdviceRoute: typeof ConsoleAdviceRoute
-  ConsoleAnswersRoute: typeof ConsoleAnswersRoute
   ConsoleAskRoute: typeof ConsoleAskRoute
   ConsoleAuditRoute: typeof ConsoleAuditRoute
   ConsoleCustomersRoute: typeof ConsoleCustomersRoute
@@ -960,6 +960,7 @@ interface ConsoleRouteRouteChildren {
   ConsoleStaffRoute: typeof ConsoleStaffRoute
   ConsoleUpdatesRoute: typeof ConsoleUpdatesRoute
   ConsoleIndexRoute: typeof ConsoleIndexRoute
+  ConsoleAnswersChar123PageIdChar125Route: typeof ConsoleAnswersChar123PageIdChar125Route
   ConsoleCustomersCustomerIdRoute: typeof ConsoleCustomersCustomerIdRoute
   ConsoleSalesChar123SectionChar125Route: typeof ConsoleSalesChar123SectionChar125Route
   ConsoleServersServerIdRoute: typeof ConsoleServersServerIdRoute
@@ -972,7 +973,6 @@ const ConsoleRouteRouteChildren: ConsoleRouteRouteChildren = {
   ConsoleAccountRoute: ConsoleAccountRoute,
   ConsoleAccountsRoute: ConsoleAccountsRoute,
   ConsoleAdviceRoute: ConsoleAdviceRoute,
-  ConsoleAnswersRoute: ConsoleAnswersRoute,
   ConsoleAskRoute: ConsoleAskRoute,
   ConsoleAuditRoute: ConsoleAuditRoute,
   ConsoleCustomersRoute: ConsoleCustomersRoute,
@@ -986,6 +986,8 @@ const ConsoleRouteRouteChildren: ConsoleRouteRouteChildren = {
   ConsoleStaffRoute: ConsoleStaffRoute,
   ConsoleUpdatesRoute: ConsoleUpdatesRoute,
   ConsoleIndexRoute: ConsoleIndexRoute,
+  ConsoleAnswersChar123PageIdChar125Route:
+    ConsoleAnswersChar123PageIdChar125Route,
   ConsoleCustomersCustomerIdRoute: ConsoleCustomersCustomerIdRoute,
   ConsoleSalesChar123SectionChar125Route:
     ConsoleSalesChar123SectionChar125Route,

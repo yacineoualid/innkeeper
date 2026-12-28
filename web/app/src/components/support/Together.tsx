@@ -6,6 +6,7 @@ import { type AnswerTogetherResponse, BesideService, type Ticket } from "@innkee
 import { Button, Checkbox, Notice, TextArea } from "@innkeeper/ui";
 import { type FormEvent, useState } from "react";
 import { useAction } from "../domains/useAction.ts";
+import { PutPage } from "./Pages.tsx";
 import { PutIn, wordsHint } from "./Saved.tsx";
 
 /** Gives the same answer in several tickets. Each gets it as its own. */
@@ -63,6 +64,7 @@ export function Together({
           : `For ${tickets.map((t) => t.subject).join(", ")}`}
       </p>
       <PutIn ticketId="" text={text} onText={setText} />
+      <PutPage text={text} onText={setText} />
       <TextArea
         label="The answer for each"
         hint={wordsHint}

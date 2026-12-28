@@ -27,6 +27,7 @@ import { ByEmail, WhoseIsIt, Writers } from "./ByEmail.tsx";
 import { whoOf } from "./Desk.tsx";
 import { AddFiles, FilesOf, filesWait, useAddedFiles } from "./Files.tsx";
 import { type From, Message, Messages } from "./Messages.tsx";
+import { PutPage } from "./Pages.tsx";
 import { leftIn, PutIn } from "./Saved.tsx";
 
 type Desk = Client<typeof DeskService>;
@@ -44,6 +45,7 @@ export function DeskTicket({
   canAnswer,
   canLook,
   canBill,
+  canWrite = false,
   myId,
 }: {
   id: string;
@@ -52,6 +54,8 @@ export function DeskTicket({
   canLook: boolean;
   /** Whether they may see bills, and what is paid for. */
   canBill: boolean;
+  /** Whether they may write help pages. */
+  canWrite?: boolean;
   myId: string | undefined;
 }) {
   // Keeps the answer that somebody has begun.
@@ -124,6 +128,18 @@ export function DeskTicket({
                 <FilesOf files={m.files} leftOut={m.leftOut} />
                 <SecretOf message={m} canAnswer={canAnswer} />
                 <ByEmail message={m} data={data} canAnswer={canAnswer} onChange={refetch} />
+                {canWrite && m.kind === TicketMessageKind.STAFF && m.text && (
+                  <p>
+                    <Link
+                      to="/console/answers/{-$pageId}"
+                      params={{ pageId: undefined }}
+                      search={{ ticket: t.id, message: m.id }}
+                      className="text-fg-muted underline underline-offset-4"
+                    >
+                      Make it a help page…
+                    </Link>
+                  </p>
+                )}
               </Message>
             ))}
           </Messages>
@@ -399,6 +415,7 @@ function Answer({
               onPaste={added.paste}
             />
             <PutIn ticketId={t.id} text={text} onText={setText} />
+            <PutPage text={text} onText={setText} />
             {leftIn(text).length > 0 && (
               <p className="text-sm text-warning-fg">
                 Nobody knows what to put in for {leftIn(text).join(" and ")}. Write it yourself.

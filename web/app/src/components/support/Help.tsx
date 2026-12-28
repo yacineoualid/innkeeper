@@ -3,6 +3,7 @@
 import { createClient } from "@connectrpc/connect";
 import { useQuery, useTransport } from "@connectrpc/connect-query";
 import {
+  HelpPageService,
   type HelpPlace,
   HelpService,
   type HelpThing,
@@ -29,12 +30,18 @@ import { errorMessage } from "../../lib/errors.ts";
 import { formatTime } from "../../lib/format.ts";
 import { myStates, topicLabels, topics } from "../../lib/support.ts";
 import { AddFiles, Secret, useAddedFiles } from "./Files.tsx";
+import { Fitting, helpLanguage } from "./Pages.tsx";
 import { Trouble } from "./Trouble.tsx";
 
 /** Asking the host for help, and what one has asked (ADR-0054). */
 export function Help() {
   const help = useQuery(HelpService.method.readHelp, {});
   const mine = useQuery(HelpService.method.listMyTickets, {}, { refetchInterval: 60_000 });
+  const pages = useQuery(
+    HelpPageService.method.listHelpPages,
+    { language: helpLanguage() },
+    { retry: false },
+  ).data?.pages.length;
   const [asks, setAsks] = useState(false);
   const error = help.error ?? mine.error;
   if (error) return <Notice tone="danger">{errorMessage(error)}</Notice>;
@@ -53,6 +60,16 @@ export function Help() {
               ? `${host || "Your host"} answers here, and by email.${address ? ` You can also write to ${address}.` : ""}`
               : `Nobody answers here any more. Write to ${address || "your host"}.`}
           </p>
+          {!!pages && (
+            <p>
+              <a
+                href={`/store/help?language=${helpLanguage()}`}
+                className="underline underline-offset-4"
+              >
+                Look at the help pages
+              </a>
+            </p>
+          )}
         </div>
         {offered && !asks && (
           <Button variant="primary" onClick={() => setAsks(true)}>
@@ -211,6 +228,7 @@ function Ask({ places, onCancel }: { places: HelpPlace[]; onCancel: () => void }
           value={subject}
           onChange={(e) => setSubject(e.target.value)}
         />
+        <Fitting text={subject} />
         <TextArea
           label="What happened"
           hint="What did you do, what did you expect, and what came instead? A picture of the screen helps: you can paste it here. Write no passwords here."
