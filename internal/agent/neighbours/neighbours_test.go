@@ -149,8 +149,10 @@ func (s *slices) asks(uid int, group, kind, addr string) string {
 
 const protoUDPLite = 136
 
-// socket opens one for a kind of question: tcp, udp, udplite, or udp with options in its header.
+// socket opens one for a kind of question: tcp, udp, udplite, or udp with options in its header. With a
+// port behind it, such as tcp:26390, it is from there.
 func socket(kind, addr string) (int, unix.Sockaddr, error) {
+	kind, port, _ := strings.Cut(kind, ":")
 	a, err := net.ResolveTCPAddr("tcp", addr)
 	if err != nil {
 		return 0, nil, err
@@ -172,6 +174,14 @@ func socket(kind, addr string) (int, unix.Sockaddr, error) {
 	fd, err := unix.Socket(family, typ, proto)
 	if err != nil {
 		return 0, nil, err
+	}
+	if port != "" {
+		n, _ := strconv.Atoi(port)
+		from := unix.Sockaddr(&unix.SockaddrInet4{Port: n, Addr: [4]byte{127, 0, 0, 1}})
+		if family == unix.AF_INET6 {
+			from = &unix.SockaddrInet6{Port: n, Addr: [16]byte{15: 1}}
+		}
+		err = errors.Join(unix.SetsockoptInt(fd, unix.SOL_SOCKET, unix.SO_REUSEADDR, 1), unix.SetsockoptInt(fd, unix.SOL_SOCKET, unix.SO_REUSEPORT, 1), unix.Bind(fd, from))
 	}
 	switch kind {
 	case "udp-options":
@@ -205,7 +215,7 @@ func TestChild(t *testing.T) {
 			fmt.Println("connect:", err)
 			return
 		}
-		if args[1] != "tcp" {
+		if !strings.HasPrefix(args[1], "tcp") {
 			if _, err := unix.Write(fd, []byte("x")); err != nil {
 				fmt.Println("send:", err)
 				return
@@ -219,7 +229,7 @@ func TestChild(t *testing.T) {
 		fmt.Println(string(b[:n]))
 		return
 	}
-	if err := errors.Join(unix.SetsockoptInt(fd, unix.SOL_SOCKET, unix.SO_REUSEADDR, 1), unix.Bind(fd, addr)); err != nil {
+	if err := errors.Join(unix.SetsockoptInt(fd, unix.SOL_SOCKET, unix.SO_REUSEADDR, 1), unix.SetsockoptInt(fd, unix.SOL_SOCKET, unix.SO_REUSEPORT, 1), unix.Bind(fd, addr)); err != nil {
 		fmt.Println(err)
 		return
 	}
@@ -299,6 +309,9 @@ func TestNeighbours(t *testing.T) {
 		// that a project gives out, as in its containers.
 		{"another project, outside of its slice", "tcp", redis, bert, "system.slice", true},
 		{"a container of another project", "tcp", redis, 1_000_000_000, s.of(bert), true},
+		// Who listens has just closed a connection from this port, and remembers that for a minute.
+		{"the project itself, from a port", "tcp:26390", redis, anna, s.of(anna), false},
+		{"another project, from the same port", "tcp:26390", redis, bert, s.of(bert), true},
 		{"another project, to MariaDB", "tcp", maria, bert, s.of(bert), false},
 		{"the project, to MariaDB", "tcp", maria, anna, app, false},
 		{"the server itself", "tcp", redis, 0, "system.slice", false},
@@ -314,6 +327,8 @@ func TestNeighbours(t *testing.T) {
 			question{"the project itself", "udp", dns6, anna, s.of(anna), false},
 			question{"another project", "tcp", redis6, bert, s.of(bert), true},
 			question{"another project", "udp", dns6, bert, s.of(bert), true},
+			question{"the project itself, from a port", "tcp:26390", redis6, anna, s.of(anna), false},
+			question{"another project, from the same port", "tcp:26390", redis6, bert, s.of(bert), true},
 			question{"another project, to MariaDB", "tcp", maria6, bert, s.of(bert), false},
 			question{"the server itself", "tcp", redis6, 0, "system.slice", false},
 		)
@@ -325,7 +340,7 @@ func TestNeighbours(t *testing.T) {
 			got, want := s.asks(q.uid, q.group, q.kind, q.addr), hello
 			if on && q.closed {
 				// That no answer comes is not enough: somebody may only want to tell something.
-				if want = "send: operation not permitted"; q.kind == "tcp" {
+				if want = "send: operation not permitted"; strings.HasPrefix(q.kind, "tcp") {
 					want = "connect: operation now in progress"
 				}
 			}
@@ -379,6 +394,19 @@ func TestNeighbours(t *testing.T) {
 	keep(true)
 	name := count(1)
 	ask(true)
+
+	// Bert listens where Anna's program expects a service of its own. It gets no answer, and waits. He
+	// does not get to be that service by coming to meet it, either.
+	const his, hers = "127.0.0.1:26392", "127.0.0.1:26391"
+	s.listens(bert, s.of(bert), "tcp", his)
+	waits, out := s.start(anna, app, "ask", "tcp:26391", his)
+	time.Sleep(100 * time.Millisecond)
+	met := s.asks(bert, s.of(bert), "tcp:26392", hers)
+	b, _ := io.ReadAll(out)
+	_ = waits.Wait()
+	if heard, _, _ := strings.Cut(string(b), "\n"); met != "connect: operation now in progress" || heard != met {
+		t.Errorf("they meet: he hears %q, and she %q", met, heard)
+	}
 	keep(true)
 	if again := count(1); again != name {
 		t.Errorf("it was %s, and is %s", name, again)

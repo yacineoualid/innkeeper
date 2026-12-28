@@ -101,7 +101,8 @@ func copyPacket(from, to, n int32) []ins {
 //  2. TCP and UDP are looked at, and what pings passes. Nothing else does, nor what has options in
 //     its header: no site needs it, and we could not say for whom it is.
 //  3. Of TCP, only what begins a connection matters.
-//  4. If nobody listens there, it passes, and the kernel answers that.
+//  4. If nobody listens there, it passes, and the kernel answers that. A connection that was just
+//     closed is somebody, too.
 //  5. If who listens is not in a slice below user.slice, it is the server's own, such as MariaDB
 //     or the edge, and it passes.
 //  6. It passes if the sender is in the same slice, and only then.
@@ -110,6 +111,8 @@ func program(firstUID int32, userSlice uint64) []ins {
 		// Where things are on the stack: the packet's header, the ports, the flags, and the
 		// addresses with the ports as the kernel wants them for a question.
 		header, flags, tuple = -104, -56, -48
+		// How long such a question is.
+		lengthOfIPv4, lengthOfIPv6 = 12, 36
 	)
 	ipv4, ipv6 := int32(htons(unix.ETH_P_IP)), int32(htons(unix.ETH_P_IPV6))
 	var p []ins
@@ -130,7 +133,7 @@ func program(firstUID int32, userSlice uint64) []ins {
 		jeq(9, unix.IPPROTO_ICMP, "pass"),
 	)
 	do(copyPacket(headerOfIPv4, tuple+8, 4)...)
-	do(mov(7, 12), mov(8, headerOfIPv4), goTo("ports"))
+	do(mov(7, lengthOfIPv4), mov(8, headerOfIPv4), goTo("ports"))
 
 	six := copyPacket(0, header, headerOfIPv6)
 	six[0] = six[0].as("six")
@@ -141,7 +144,7 @@ func program(firstUID int32, userSlice uint64) []ins {
 	}
 	do(jeq(9, unix.IPPROTO_ICMPV6, "pass"))
 	do(copyPacket(headerOfIPv6, tuple+32, 4)...)
-	do(mov(7, 36), mov(8, headerOfIPv6))
+	do(mov(7, lengthOfIPv6), mov(8, headerOfIPv6))
 
 	ask := func(fn int32) []ins {
 		return []ins{movr(1, 6), movr(2, 10), add(2, tuple), movr(3, 7), mov(4, currentNetwork), mov(5, 0), call(fn)}
@@ -150,6 +153,13 @@ func program(firstUID int32, userSlice uint64) []ins {
 	do(movr(1, 6), movr(2, 8), add(2, flagsOfTCP), movr(3, 10), add(3, flags), mov(4, 1), call(fnLoadBytes), jne(0, 0, "drop"))
 	do(ldx(1, 1, 10, flags), and(1, synAndAck), jne(1, syn, "pass"))
 	do(ask(fnLookupTCP)...)
+	// If who listens there has just closed a connection from the same port, the kernel still knows
+	// that one, says nobody to us, and gives the packet to who listens all the same. So we ask again
+	// as if it came from port 0, from where nothing comes.
+	do(jne(0, 0, "found"), mov(1, 0), jeq(7, lengthOfIPv6, "six again"), stx(2, 10, 1, tuple+8), goTo("again"), stx(2, 10, 1, tuple+32).as("six again"))
+	again := ask(fnLookupTCP)
+	again[0] = again[0].as("again")
+	do(again...)
 	do(goTo("found"))
 	udp := ask(fnLookupUDP)
 	udp[0] = udp[0].as("udp")
