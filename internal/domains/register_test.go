@@ -358,6 +358,8 @@ func TestZoneNotReady(t *testing.T) {
 	}
 	if got, _ := h.openprovider.World.Copy("tulips.de"); len(got.Keys) != 0 {
 		t.Error("the registry has a key that no name server has")
+	} else if !got.Locked || !d.Locked {
+		t.Error("it is not locked while its key waits")
 	}
 	h.host.ready = true
 	h.pass(askSoon)

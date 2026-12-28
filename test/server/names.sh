@@ -138,7 +138,8 @@ names-there)
 	within 60 "it is locked" locked
 	expect "its name servers" "$(of 'd["NameServers"]')" "ns1.host.iktest ns2.host.iktest"
 	keyed() { [[ $(of '[len(d["Keys"] or [])]') == 1 ]]; }
-	within 60 "it has the key of its DNS" keyed
+	# A minute later, if the name server did not have it yet when Innkeeper first looked.
+	within 120 "it has the key of its DNS" keyed
 	read -r tag algorithm hash <<<"$(of 'ds(d)')"
 	sed -i "/^lead $domain /d; /^signed $domain /d" "$state/world"
 	printf 'lead %s %s\nsigned %s %s %s 2 %s\n' "$domain" "$(of 'd["NameServers"]')" "$domain" "$tag" "$algorithm" "$hash" >>"$state/world"
