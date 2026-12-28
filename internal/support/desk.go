@@ -122,7 +122,7 @@ func (s *Service) ReadTicket(ctx context.Context, req *supportv1.ReadTicketReque
 			return err
 		}
 		for _, m := range messages {
-			out.Messages = append(out.Messages, &supportv1.TicketMessage{Id: m.ID.String(), Kind: keyOf(messageKinds, m.Kind), Name: m.Name, Text: m.Body, At: timestamppb.New(m.At)})
+			out.Messages = append(out.Messages, &supportv1.TicketMessage{Id: m.ID.String(), Kind: keyOf(messageKinds, m.Kind), Name: m.Name, Text: m.Body, At: timestamppb.New(m.At), Mine: m.UserID != nil && *m.UserID == by.User})
 		}
 		people, err := q.TicketPeople(ctx, id)
 		if err != nil {
@@ -357,6 +357,13 @@ func (s *Service) KeepAnswer(ctx context.Context, req *supportv1.KeepAnswerReque
 		}
 		if body == "" {
 			return q.DeleteTicketDraft(ctx, db.DeleteTicketDraftParams{TicketID: t.ID, UserID: by.User})
+		}
+		last, err := q.LastTicketMessage(ctx, t.ID)
+		if err != nil {
+			return err
+		}
+		if last.UserID != nil && *last.UserID == by.User && last.Body == body {
+			return nil // it was on its way when they sent it
 		}
 		return q.SaveTicketDraft(ctx, db.SaveTicketDraftParams{TicketID: t.ID, UserID: by.User, Body: body, Now: s.cfg.Now()})
 	})

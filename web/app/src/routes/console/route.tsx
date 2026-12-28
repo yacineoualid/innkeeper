@@ -11,6 +11,7 @@ import { useAi } from "../../lib/ai.ts";
 import { consoleNav } from "../../lib/nav.ts";
 import { can, isStaff, Permission, useCurrentUser } from "../../lib/session.ts";
 import { useInstallation } from "../../lib/setup.ts";
+import { useWaitingTickets } from "../../lib/support.ts";
 
 export const Route = createFileRoute("/console")({ component: ConsoleLayout });
 
@@ -18,7 +19,9 @@ export const Route = createFileRoute("/console")({ component: ConsoleLayout });
 function ConsoleLayout() {
   const installation = useInstallation();
   const path = useLocation({ select: (l) => l.pathname });
-  const ai = useAi(useCurrentUser().data);
+  const user = useCurrentUser().data;
+  const ai = useAi(user);
+  const tickets = useWaitingTickets(user);
   return (
     <SignedIn area="/console">
       {(me) =>
@@ -28,7 +31,7 @@ function ConsoleLayout() {
           <StepUpProvider>
             <AreaShell
               area="Admin console"
-              nav={consoleNav(me, installation.data, ai?.ready)}
+              nav={consoleNav(me, installation.data, ai?.ready, tickets)}
               account={<UserMenu user={me.user} accountPage="/console/account" />}
             >
               {installation.data &&

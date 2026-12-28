@@ -93,7 +93,7 @@ func (s *Service) ReadHelp(ctx context.Context, _ *supportv1.ReadHelpRequest) (*
 	if out.Places, err = placesOf(ctx, q, p.UserID); err != nil {
 		return nil, s.fail(ctx, "read what one can ask about", err)
 	}
-	n, err := q.CountMyAnswered(ctx, p.UserID)
+	n, err := q.CountMyTickets(ctx, p.UserID)
 	if err != nil {
 		return nil, s.fail(ctx, "count somebody's tickets", err)
 	}
@@ -101,7 +101,8 @@ func (s *Service) ReadHelp(ctx context.Context, _ *supportv1.ReadHelpRequest) (*
 	if err != nil {
 		return nil, s.fail(ctx, "see who hosts here", err)
 	}
-	out.Offered, out.Host, out.Answered = set.Offered && len(out.Places) > 0, h.Name, uint32(n) //nolint:gosec // far below that
+	out.Offered, out.Host = set.Offered && len(out.Places) > 0, h.Name
+	out.Answered, out.Tickets = uint32(n.Answered), uint32(n.Tickets) //nolint:gosec // far below that
 	return out, nil
 }
 

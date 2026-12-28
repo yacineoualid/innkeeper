@@ -1,0 +1,488 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+import { type Client, createClient } from "@connectrpc/connect";
+import { useQuery, useTransport } from "@connectrpc/connect-query";
+import {
+  DeskService,
+  type ReadTicketResponse,
+  TeamService,
+  type Ticket,
+  TicketMessageKind,
+  TicketState,
+  type TicketTopic,
+} from "@innkeeper/api";
+import { Badge, Button, Card, Notice, SelectField, TextArea } from "@innkeeper/ui";
+import { useQueryClient } from "@tanstack/react-query";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { type FormEvent, useEffect, useRef, useState } from "react";
+import { errorMessage } from "../../lib/errors.ts";
+import { formatTime } from "../../lib/format.ts";
+import { deskStates, topicLabels, topics } from "../../lib/support.ts";
+import { useStepUp } from "../StepUp.tsx";
+import { whoOf } from "./Desk.tsx";
+import { type From, Message, Messages } from "./Messages.tsx";
+
+type Desk = Client<typeof DeskService>;
+
+const fromOf: Record<TicketMessageKind, From> = {
+  [TicketMessageKind.UNSPECIFIED]: "them",
+  [TicketMessageKind.CUSTOMER]: "them",
+  [TicketMessageKind.STAFF]: "me",
+  [TicketMessageKind.NOTE]: "note",
+};
+
+/** One ticket, for the staff. */
+export function DeskTicket({
+  id,
+  canAnswer,
+  myId,
+}: {
+  id: string;
+  canAnswer: boolean;
+  myId: string | undefined;
+}) {
+  const { data, error, refetch } = useQuery(
+    DeskService.method.readTicket,
+    { id },
+    { refetchInterval: 15_000, staleTime: 0 },
+  );
+  const back = (
+    <Link
+      to="/console/support"
+      className="text-sm text-fg-muted underline-offset-4 hover:underline"
+    >
+      All tickets
+    </Link>
+  );
+  if (error) {
+    return (
+      <div className="flex flex-col gap-4">
+        <p>{back}</p>
+        <Notice tone="danger">{errorMessage(error)}</Notice>
+      </div>
+    );
+  }
+  if (!data?.ticket) return <p className="text-fg-muted">Loading…</p>;
+  const t = data.ticket;
+  const state = deskStates[t.state];
+  return (
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-2">
+        <p>{back}</p>
+        <div className="flex flex-wrap items-center gap-3">
+          <h1 className="text-2xl font-semibold break-words">{t.subject}</h1>
+          <Badge tone={state.tone}>{state.label}</Badge>
+          {t.down && <Badge tone="danger">A site is down now</Badge>}
+          {t.onTop && <Badge tone="accent">On top</Badge>}
+        </div>
+        <p className="break-words text-fg-muted">
+          {[t.number, topicLabels[t.topic], `asked on ${formatTime(t.createdAt)}`].join(", ")}
+        </p>
+        <Whose ticket={t} />
+        <Before data={data} />
+      </div>
+      <Messages>
+        {data.messages.map((m) => (
+          <Message
+            key={m.id}
+            from={fromOf[m.kind]}
+            name={m.name || "Somebody who left"}
+            about={
+              m.kind === TicketMessageKind.NOTE
+                ? "noted for the staff"
+                : m.kind === TicketMessageKind.STAFF
+                  ? "answered"
+                  : undefined
+            }
+            at={m.at}
+            text={m.text}
+            links={m.kind !== TicketMessageKind.CUSTOMER}
+          />
+        ))}
+      </Messages>
+      {data.helped !== undefined && (
+        <p className="text-sm break-words">
+          {data.helped ? "It has helped them." : "It has not helped them."}
+          {data.helpedWhy && ` They write: “${data.helpedWhy}”`}
+        </p>
+      )}
+      {canAnswer && (
+        <>
+          <Answer key={t.id} data={data} ticket={t} onDone={refetch} />
+          <Manage ticket={t} myId={myId} onDone={refetch} />
+        </>
+      )}
+    </div>
+  );
+}
+
+function Whose({ ticket: t }: { ticket: Ticket }) {
+  return (
+    <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+      {t.customerId ? (
+        <Link
+          to="/console/customers/$customerId"
+          params={{ customerId: t.customerId }}
+          className="break-words underline underline-offset-4"
+        >
+          {whoOf(t)}
+        </Link>
+      ) : (
+        <span className="break-words">{whoOf(t)}</span>
+      )}
+      {t.projectId ? (
+        <Link
+          to="/panel/projects/$projectId/{-$section}"
+          params={{ projectId: t.projectId, section: undefined }}
+          className="break-words underline underline-offset-4"
+        >
+          The project {t.about}
+        </Link>
+      ) : (
+        t.about && <span className="break-words">{t.about}</span>
+      )}
+    </p>
+  );
+}
+
+/** The tickets before and after this one. */
+function Before({ data }: { data: ReadTicketResponse }) {
+  const all = [
+    ...(data.follows ? [{ ...data.follows, what: "It goes on from" }] : []),
+    ...data.followedBy.map((f) => ({ ...f, what: "It goes on in" })),
+  ];
+  if (all.length === 0) return null;
+  return (
+    <p className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+      {all.map((f) => (
+        <span key={f.id}>
+          {f.what}{" "}
+          <Link
+            to="/console/support/$ticketId"
+            params={{ ticketId: f.id }}
+            className="underline underline-offset-4"
+          >
+            {f.number}
+          </Link>
+        </span>
+      ))}
+    </p>
+  );
+}
+
+/** How long after the last key what is written is kept. */
+const keepAfter = 1500;
+
+/** Keeps what somebody writes, so that it is not lost, and others see that they write. */
+function useKept(desk: Desk, id: string, text: string, kept: string) {
+  const last = useRef(kept);
+  useEffect(() => {
+    if (text === last.current) return;
+    const timer = setTimeout(() => {
+      last.current = text;
+      // If it fails, the next key tries again. The text is still there.
+      desk.keepAnswer({ id, text }).catch(() => {
+        last.current = "";
+      });
+    }, keepAfter);
+    return () => clearTimeout(timer);
+  }, [desk, id, text]);
+  return last;
+}
+
+function Answer({
+  data,
+  ticket: t,
+  onDone,
+}: {
+  data: ReadTicketResponse;
+  ticket: Ticket;
+  onDone: () => Promise<unknown>;
+}) {
+  const transport = useTransport();
+  const [desk] = useState(() => createClient(DeskService, transport));
+  const queries = useQueryClient();
+  const newest = data.messages.at(-1);
+  const [text, setText] = useState(data.draft);
+  // What they have seen: what comes in while they write does not count before they say so.
+  const [seen, setSeen] = useState(newest?.id ?? "");
+  const [notes, setNotes] = useState(false);
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState("");
+  const [error, setError] = useState<string>();
+  const kept = useKept(desk, t.id, text, data.draft);
+  const writing = text.trim() !== "";
+  const since = data.messages.slice(data.messages.findIndex((m) => m.id === seen) + 1);
+  const news = writing ? since.findLast((m) => !m.mine) : undefined;
+  if (newest && newest.id !== seen && !news) setSeen(newest.id);
+  const problems = data.people.filter((p) => p.problem);
+  const reached = data.people.filter((p) => !p.problem);
+
+  async function run(what: string, action: () => Promise<unknown>) {
+    if (busy) return;
+    setBusy(what);
+    setError(undefined);
+    try {
+      await action();
+      await queries.invalidateQueries({ refetchType: "none" });
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      await onDone();
+      setBusy("");
+    }
+  }
+  const send = (close: boolean) =>
+    run(close ? "close" : "answer", async () => {
+      await desk.answerTicket({ id: t.id, text, seenId: seen, close });
+      kept.current = "";
+      setText("");
+    });
+  return (
+    <Card title={notes ? "A note for the staff" : "Your answer"}>
+      <div className="flex flex-col gap-4">
+        {data.drafts.map((d) => (
+          <Notice key={d.name} tone="warning">
+            {d.name} has begun an answer, on {formatTime(d.at)}.
+          </Notice>
+        ))}
+        {notes ? (
+          <form
+            aria-label="A note for the staff"
+            onSubmit={(e: FormEvent) => {
+              e.preventDefault();
+              void run("note", async () => {
+                await desk.noteTicket({ id: t.id, text: note });
+                setNote("");
+                setNotes(false);
+              });
+            }}
+            className="flex flex-col gap-3 rounded-lg border border-warning bg-warning-soft p-4"
+          >
+            <TextArea
+              label="Only the staff read this"
+              required
+              rows={4}
+              maxLength={20_000}
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+            />
+            <div className="flex flex-wrap gap-3">
+              <Button type="submit" busy={busy === "note"}>
+                Keep the note
+              </Button>
+              <Button onClick={() => setNotes(false)}>Cancel</Button>
+            </div>
+          </form>
+        ) : (
+          <form
+            aria-label="Your answer"
+            onSubmit={(e: FormEvent) => {
+              e.preventDefault();
+              void send(false);
+            }}
+            className="flex flex-col gap-3"
+          >
+            <TextArea
+              label={reached.length > 0 ? `To ${reached.map((p) => p.name).join(", ")}` : "Text"}
+              hint={
+                data.emails
+                  ? "They get it by email, and find it in their panel."
+                  : "They find it in their panel. There is no relay for emails, so they do not hear of it."
+              }
+              required
+              rows={8}
+              maxLength={20_000}
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+            />
+            {problems.map((p) => (
+              <p key={p.email} className="text-sm break-words text-warning-fg">
+                {p.name}, {p.email}: {p.problem}
+              </p>
+            ))}
+            {news && (
+              <Notice
+                tone="warning"
+                action={
+                  <Button size="sm" onClick={() => setSeen(newest?.id ?? "")}>
+                    I have read it
+                  </Button>
+                }
+              >
+                {news.name || "Somebody"} has written something since you began.
+              </Notice>
+            )}
+            <div className="flex flex-wrap gap-3">
+              <Button
+                type="submit"
+                variant="primary"
+                busy={busy === "answer"}
+                disabled={!!news || !writing}
+              >
+                Send
+              </Button>
+              <Button
+                busy={busy === "close"}
+                disabled={!!news || !writing}
+                onClick={() => void send(true)}
+              >
+                Send, and close it
+              </Button>
+              <Button onClick={() => setNotes(true)}>Write a note…</Button>
+              {t.state === TicketState.CLOSED ? (
+                <Button
+                  busy={busy === "open"}
+                  onClick={() =>
+                    void run("open", () => desk.closeTicket({ id: t.id, closed: false }))
+                  }
+                >
+                  Open it again
+                </Button>
+              ) : (
+                <Button
+                  busy={busy === "shut"}
+                  onClick={() =>
+                    void run("shut", () => desk.closeTicket({ id: t.id, closed: true }))
+                  }
+                >
+                  Close it without a word
+                </Button>
+              )}
+            </div>
+          </form>
+        )}
+        {error && <Notice tone="danger">{error}</Notice>}
+      </div>
+    </Card>
+  );
+}
+
+/** Who looks after a ticket, what it is about, and its end. */
+function Manage({
+  ticket: t,
+  myId,
+  onDone,
+}: {
+  ticket: Ticket;
+  myId: string | undefined;
+  onDone: () => Promise<unknown>;
+}) {
+  const desk = createClient(DeskService, useTransport());
+  const queries = useQueryClient();
+  const stepUp = useStepUp();
+  const navigate = useNavigate();
+  const members = useQuery(TeamService.method.listMembers, {}).data?.members ?? [];
+  const [asked, setAsked] = useState(false);
+  const [busy, setBusy] = useState("");
+  const [error, setError] = useState<string>();
+
+  async function run(what: string, action: () => Promise<unknown>, after = onDone) {
+    if (busy) return;
+    setBusy(what);
+    setError(undefined);
+    try {
+      await stepUp(action);
+      await queries.invalidateQueries({ refetchType: "none" });
+      await after();
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy("");
+    }
+  }
+  return (
+    <Card title="This ticket">
+      <div className="flex flex-col gap-4">
+        <div className="grid items-end gap-4 sm:grid-cols-2">
+          <SelectField
+            label="Who looks after it"
+            disabled={busy !== ""}
+            value={t.takenById}
+            onChange={(e) =>
+              void run("take", () => desk.takeTicket({ id: t.id, userId: e.target.value }))
+            }
+          >
+            <option value="">Nobody</option>
+            {t.takenById && !members.some((m) => m.user?.id === t.takenById) && (
+              <option value={t.takenById}>{t.takenBy}</option>
+            )}
+            {members
+              .filter((m) => m.role !== "auditor")
+              .map((m) => (
+                <option key={m.user?.id} value={m.user?.id}>
+                  {m.user?.id === myId ? `${m.user?.name} (you)` : m.user?.name}
+                </option>
+              ))}
+          </SelectField>
+          <SelectField
+            label="About"
+            disabled={busy !== ""}
+            value={t.topic}
+            onChange={(e) =>
+              void run("topic", () =>
+                desk.changeTicket({
+                  id: t.id,
+                  topic: Number(e.target.value) as TicketTopic,
+                  onTop: t.onTop,
+                }),
+              )
+            }
+          >
+            {topics.map((x) => (
+              <option key={x} value={x}>
+                {topicLabels[x]}
+              </option>
+            ))}
+          </SelectField>
+        </div>
+        <div className="flex flex-wrap gap-3">
+          {myId && t.takenById !== myId && (
+            <Button
+              busy={busy === "mine"}
+              onClick={() => void run("mine", () => desk.takeTicket({ id: t.id, userId: myId }))}
+            >
+              Take it
+            </Button>
+          )}
+          <Button
+            busy={busy === "top"}
+            onClick={() =>
+              void run("top", () =>
+                desk.changeTicket({ id: t.id, topic: t.topic, onTop: !t.onTop }),
+              )
+            }
+          >
+            {t.onTop ? "Not on top any more" : "Put it on top"}
+          </Button>
+          {!asked && <Button onClick={() => setAsked(true)}>Delete it…</Button>}
+        </div>
+        {asked && (
+          <Notice tone="warning" title="Delete this ticket?">
+            <p>
+              It is gone at once, for you and for whoever asked. The audit log keeps its number, and
+              nothing that was written.
+            </p>
+            <div className="mt-3 flex flex-wrap gap-3">
+              <Button
+                variant="danger"
+                busy={busy === "delete"}
+                onClick={() =>
+                  void run(
+                    "delete",
+                    () => desk.deleteTicket({ id: t.id }),
+                    () => navigate({ to: "/console/support" }),
+                  )
+                }
+              >
+                Delete the ticket
+              </Button>
+              <Button onClick={() => setAsked(false)}>Keep it</Button>
+            </div>
+          </Notice>
+        )}
+        {error && <Notice tone="danger">{error}</Notice>}
+      </div>
+    </Card>
+  );
+}

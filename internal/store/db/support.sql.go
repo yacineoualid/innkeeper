@@ -121,15 +121,20 @@ func (q *Queries) CountAsked(ctx context.Context, arg CountAskedParams) (int64, 
 	return count, err
 }
 
-const countMyAnswered = `-- name: CountMyAnswered :one
-SELECT count(*) FROM tickets t WHERE t.state = 'answered' AND EXISTS (SELECT 1 FROM ticket_readers r WHERE r.ticket_id = t.id AND r.user_id = $1)
+const countMyTickets = `-- name: CountMyTickets :one
+SELECT count(*) AS tickets, count(*) FILTER (WHERE t.state = 'answered') AS answered FROM tickets t WHERE EXISTS (SELECT 1 FROM ticket_readers r WHERE r.ticket_id = t.id AND r.user_id = $1)
 `
 
-func (q *Queries) CountMyAnswered(ctx context.Context, userID uuid.UUID) (int64, error) {
-	row := q.db.QueryRow(ctx, countMyAnswered, userID)
-	var count int64
-	err := row.Scan(&count)
-	return count, err
+type CountMyTicketsRow struct {
+	Tickets  int64
+	Answered int64
+}
+
+func (q *Queries) CountMyTickets(ctx context.Context, userID uuid.UUID) (CountMyTicketsRow, error) {
+	row := q.db.QueryRow(ctx, countMyTickets, userID)
+	var i CountMyTicketsRow
+	err := row.Scan(&i.Tickets, &i.Answered)
+	return i, err
 }
 
 const countOpenTickets = `-- name: CountOpenTickets :one

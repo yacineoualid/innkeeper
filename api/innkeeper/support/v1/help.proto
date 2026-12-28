@@ -76,8 +76,9 @@ message ReadHelpResponse {
   string host = 2;
   // As whom, and about what.
   repeated HelpPlace places = 3;
-  // How many tickets wait for the caller.
+  // How many tickets wait for the caller, and how many they can read.
   uint32 answered = 4;
+  uint32 tickets = 5;
 }
 
 // HelpPlace is a customer that the caller belongs to, or one project of which they are a guest.

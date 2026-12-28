@@ -676,6 +676,13 @@ func TestMeanwhile(t *testing.T) {
 	if r = h.reads(ben, id); r.GetDraft() != "" || r.GetTicket().GetTakenBy() != "Mia" {
 		t.Errorf("then he has %v", r)
 	}
+	save(ben, "Have you tried it again?")
+	if h.reads(ben, id).GetDraft() != "" {
+		t.Error("what he has just sent is kept as if he had not")
+	}
+	if all := h.reads(ben, id).GetMessages(); !all[len(all)-1].GetMine() || h.reads(mia, id).GetMessages()[len(all)-1].GetMine() {
+		t.Error("who wrote the last message?")
+	}
 	save(ben, "x")
 	save(ben, "")
 	if h.reads(ben, id).GetDraft() != "" || len(h.reads(mia, id).GetDrafts()) != 0 {
@@ -704,7 +711,7 @@ func TestWritesFirst(t *testing.T) {
 	if m := h.mine(olga, id); m.GetTicket().GetState() != replied || m.GetTicket().GetAskedBy() != "" || m.GetTicket().GetMine() || m.GetTicket().GetAbout() != "shop" || h.reads(ben, id).GetTicket().GetTakenBy() != "Ben" {
 		t.Errorf("she has %v", m)
 	}
-	if help, err := h.s.ReadHelp(olga.ctx, nil); err != nil || help.GetAnswered() != 1 {
+	if help, err := h.s.ReadHelp(olga.ctx, nil); err != nil || help.GetAnswered() != 1 || help.GetTickets() != 1 {
 		t.Errorf("%v wait for her, %v", help, err)
 	}
 	_, err = write(tulips, wheels.String())

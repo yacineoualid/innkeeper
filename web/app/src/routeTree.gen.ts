@@ -45,8 +45,12 @@ import { Route as PrototypesPanelRouteImport } from './routes/prototypes/panel'
 import { Route as ConsoleCustomersCustomerIdRouteImport } from './routes/console/customers_.$customerId'
 import { Route as ConsoleSalesChar123SectionChar125RouteImport } from './routes/console/sales.{-$section}'
 import { Route as ConsoleServersServerIdRouteImport } from './routes/console/servers_.$serverId'
+import { Route as ConsoleSupportIndexRouteImport } from './routes/console/support.index'
+import { Route as ConsoleSupportTicketIdRouteImport } from './routes/console/support.$ticketId'
 import { Route as PanelBillsIndexRouteImport } from './routes/panel/bills.index'
 import { Route as PanelDomainsIndexRouteImport } from './routes/panel/domains.index'
+import { Route as PanelHelpIndexRouteImport } from './routes/panel/help.index'
+import { Route as PanelHelpTicketIdRouteImport } from './routes/panel/help.$ticketId'
 import { Route as ConsoleBillsCustomerIdInvoiceIdRouteImport } from './routes/console/bills.$customerId.$invoiceId'
 import { Route as PanelBillsCustomerIdInvoiceIdRouteImport } from './routes/panel/bills.$customerId.$invoiceId'
 import { Route as PanelDomainsCustomerIdDomainIdRouteImport } from './routes/panel/domains.$customerId.$domainId'
@@ -234,6 +238,16 @@ const ConsoleServersServerIdRoute = ConsoleServersServerIdRouteImport.update({
   path: '/servers/$serverId',
   getParentRoute: () => ConsoleRouteRoute,
 } as any)
+const ConsoleSupportIndexRoute = ConsoleSupportIndexRouteImport.update({
+  id: '/support/',
+  path: '/support/',
+  getParentRoute: () => ConsoleRouteRoute,
+} as any)
+const ConsoleSupportTicketIdRoute = ConsoleSupportTicketIdRouteImport.update({
+  id: '/support/$ticketId',
+  path: '/support/$ticketId',
+  getParentRoute: () => ConsoleRouteRoute,
+} as any)
 const PanelBillsIndexRoute = PanelBillsIndexRouteImport.update({
   id: '/bills/',
   path: '/bills/',
@@ -242,6 +256,16 @@ const PanelBillsIndexRoute = PanelBillsIndexRouteImport.update({
 const PanelDomainsIndexRoute = PanelDomainsIndexRouteImport.update({
   id: '/domains/',
   path: '/domains/',
+  getParentRoute: () => PanelRouteRoute,
+} as any)
+const PanelHelpIndexRoute = PanelHelpIndexRouteImport.update({
+  id: '/help/',
+  path: '/help/',
+  getParentRoute: () => PanelRouteRoute,
+} as any)
+const PanelHelpTicketIdRoute = PanelHelpTicketIdRouteImport.update({
+  id: '/help/$ticketId',
+  path: '/help/$ticketId',
   getParentRoute: () => PanelRouteRoute,
 } as any)
 const ConsoleBillsCustomerIdInvoiceIdRoute =
@@ -306,8 +330,12 @@ export interface FileRoutesByFullPath {
   '/console/customers/$customerId': typeof ConsoleCustomersCustomerIdRoute
   '/console/sales/{-$section}': typeof ConsoleSalesChar123SectionChar125Route
   '/console/servers/$serverId': typeof ConsoleServersServerIdRoute
+  '/console/support/$ticketId': typeof ConsoleSupportTicketIdRoute
+  '/panel/help/$ticketId': typeof PanelHelpTicketIdRoute
+  '/console/support/': typeof ConsoleSupportIndexRoute
   '/panel/bills/': typeof PanelBillsIndexRoute
   '/panel/domains/': typeof PanelDomainsIndexRoute
+  '/panel/help/': typeof PanelHelpIndexRoute
   '/console/bills/$customerId/$invoiceId': typeof ConsoleBillsCustomerIdInvoiceIdRoute
   '/panel/bills/$customerId/$invoiceId': typeof PanelBillsCustomerIdInvoiceIdRoute
   '/panel/domains/$customerId/$domainId': typeof PanelDomainsCustomerIdDomainIdRoute
@@ -348,8 +376,12 @@ export interface FileRoutesByTo {
   '/console/customers/$customerId': typeof ConsoleCustomersCustomerIdRoute
   '/console/sales/{-$section}': typeof ConsoleSalesChar123SectionChar125Route
   '/console/servers/$serverId': typeof ConsoleServersServerIdRoute
+  '/console/support/$ticketId': typeof ConsoleSupportTicketIdRoute
+  '/panel/help/$ticketId': typeof PanelHelpTicketIdRoute
+  '/console/support': typeof ConsoleSupportIndexRoute
   '/panel/bills': typeof PanelBillsIndexRoute
   '/panel/domains': typeof PanelDomainsIndexRoute
+  '/panel/help': typeof PanelHelpIndexRoute
   '/console/bills/$customerId/$invoiceId': typeof ConsoleBillsCustomerIdInvoiceIdRoute
   '/panel/bills/$customerId/$invoiceId': typeof PanelBillsCustomerIdInvoiceIdRoute
   '/panel/domains/$customerId/$domainId': typeof PanelDomainsCustomerIdDomainIdRoute
@@ -393,8 +425,12 @@ export interface FileRoutesById {
   '/console/customers_/$customerId': typeof ConsoleCustomersCustomerIdRoute
   '/console/sales/{-$section}': typeof ConsoleSalesChar123SectionChar125Route
   '/console/servers_/$serverId': typeof ConsoleServersServerIdRoute
+  '/console/support/$ticketId': typeof ConsoleSupportTicketIdRoute
+  '/panel/help/$ticketId': typeof PanelHelpTicketIdRoute
+  '/console/support/': typeof ConsoleSupportIndexRoute
   '/panel/bills/': typeof PanelBillsIndexRoute
   '/panel/domains/': typeof PanelDomainsIndexRoute
+  '/panel/help/': typeof PanelHelpIndexRoute
   '/console/bills/$customerId/$invoiceId': typeof ConsoleBillsCustomerIdInvoiceIdRoute
   '/panel/bills/$customerId/$invoiceId': typeof PanelBillsCustomerIdInvoiceIdRoute
   '/panel/domains/$customerId/$domainId': typeof PanelDomainsCustomerIdDomainIdRoute
@@ -439,8 +475,12 @@ export interface FileRouteTypes {
     | '/console/customers/$customerId'
     | '/console/sales/{-$section}'
     | '/console/servers/$serverId'
+    | '/console/support/$ticketId'
+    | '/panel/help/$ticketId'
+    | '/console/support/'
     | '/panel/bills/'
     | '/panel/domains/'
+    | '/panel/help/'
     | '/console/bills/$customerId/$invoiceId'
     | '/panel/bills/$customerId/$invoiceId'
     | '/panel/domains/$customerId/$domainId'
@@ -481,8 +521,12 @@ export interface FileRouteTypes {
     | '/console/customers/$customerId'
     | '/console/sales/{-$section}'
     | '/console/servers/$serverId'
+    | '/console/support/$ticketId'
+    | '/panel/help/$ticketId'
+    | '/console/support'
     | '/panel/bills'
     | '/panel/domains'
+    | '/panel/help'
     | '/console/bills/$customerId/$invoiceId'
     | '/panel/bills/$customerId/$invoiceId'
     | '/panel/domains/$customerId/$domainId'
@@ -525,8 +569,12 @@ export interface FileRouteTypes {
     | '/console/customers_/$customerId'
     | '/console/sales/{-$section}'
     | '/console/servers_/$serverId'
+    | '/console/support/$ticketId'
+    | '/panel/help/$ticketId'
+    | '/console/support/'
     | '/panel/bills/'
     | '/panel/domains/'
+    | '/panel/help/'
     | '/console/bills/$customerId/$invoiceId'
     | '/panel/bills/$customerId/$invoiceId'
     | '/panel/domains/$customerId/$domainId'
@@ -802,6 +850,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ConsoleServersServerIdRouteImport
       parentRoute: typeof ConsoleRouteRoute
     }
+    '/console/support/': {
+      id: '/console/support/'
+      path: '/support'
+      fullPath: '/console/support/'
+      preLoaderRoute: typeof ConsoleSupportIndexRouteImport
+      parentRoute: typeof ConsoleRouteRoute
+    }
+    '/console/support/$ticketId': {
+      id: '/console/support/$ticketId'
+      path: '/support/$ticketId'
+      fullPath: '/console/support/$ticketId'
+      preLoaderRoute: typeof ConsoleSupportTicketIdRouteImport
+      parentRoute: typeof ConsoleRouteRoute
+    }
     '/panel/bills/': {
       id: '/panel/bills/'
       path: '/bills'
@@ -814,6 +876,20 @@ declare module '@tanstack/react-router' {
       path: '/domains'
       fullPath: '/panel/domains/'
       preLoaderRoute: typeof PanelDomainsIndexRouteImport
+      parentRoute: typeof PanelRouteRoute
+    }
+    '/panel/help/': {
+      id: '/panel/help/'
+      path: '/help'
+      fullPath: '/panel/help/'
+      preLoaderRoute: typeof PanelHelpIndexRouteImport
+      parentRoute: typeof PanelRouteRoute
+    }
+    '/panel/help/$ticketId': {
+      id: '/panel/help/$ticketId'
+      path: '/help/$ticketId'
+      fullPath: '/panel/help/$ticketId'
+      preLoaderRoute: typeof PanelHelpTicketIdRouteImport
       parentRoute: typeof PanelRouteRoute
     }
     '/console/bills/$customerId/$invoiceId': {
@@ -867,6 +943,8 @@ interface ConsoleRouteRouteChildren {
   ConsoleCustomersCustomerIdRoute: typeof ConsoleCustomersCustomerIdRoute
   ConsoleSalesChar123SectionChar125Route: typeof ConsoleSalesChar123SectionChar125Route
   ConsoleServersServerIdRoute: typeof ConsoleServersServerIdRoute
+  ConsoleSupportTicketIdRoute: typeof ConsoleSupportTicketIdRoute
+  ConsoleSupportIndexRoute: typeof ConsoleSupportIndexRoute
   ConsoleBillsCustomerIdInvoiceIdRoute: typeof ConsoleBillsCustomerIdInvoiceIdRoute
 }
 
@@ -891,6 +969,8 @@ const ConsoleRouteRouteChildren: ConsoleRouteRouteChildren = {
   ConsoleSalesChar123SectionChar125Route:
     ConsoleSalesChar123SectionChar125Route,
   ConsoleServersServerIdRoute: ConsoleServersServerIdRoute,
+  ConsoleSupportTicketIdRoute: ConsoleSupportTicketIdRoute,
+  ConsoleSupportIndexRoute: ConsoleSupportIndexRoute,
   ConsoleBillsCustomerIdInvoiceIdRoute: ConsoleBillsCustomerIdInvoiceIdRoute,
 }
 
@@ -904,8 +984,10 @@ interface PanelRouteRouteChildren {
   PanelPeopleRoute: typeof PanelPeopleRoute
   PanelProductsRoute: typeof PanelProductsRoute
   PanelIndexRoute: typeof PanelIndexRoute
+  PanelHelpTicketIdRoute: typeof PanelHelpTicketIdRoute
   PanelBillsIndexRoute: typeof PanelBillsIndexRoute
   PanelDomainsIndexRoute: typeof PanelDomainsIndexRoute
+  PanelHelpIndexRoute: typeof PanelHelpIndexRoute
   PanelBillsCustomerIdInvoiceIdRoute: typeof PanelBillsCustomerIdInvoiceIdRoute
   PanelDomainsCustomerIdDomainIdRoute: typeof PanelDomainsCustomerIdDomainIdRoute
   PanelProjectsProjectIdChar123SectionChar125Route: typeof PanelProjectsProjectIdChar123SectionChar125Route
@@ -917,8 +999,10 @@ const PanelRouteRouteChildren: PanelRouteRouteChildren = {
   PanelPeopleRoute: PanelPeopleRoute,
   PanelProductsRoute: PanelProductsRoute,
   PanelIndexRoute: PanelIndexRoute,
+  PanelHelpTicketIdRoute: PanelHelpTicketIdRoute,
   PanelBillsIndexRoute: PanelBillsIndexRoute,
   PanelDomainsIndexRoute: PanelDomainsIndexRoute,
+  PanelHelpIndexRoute: PanelHelpIndexRoute,
   PanelBillsCustomerIdInvoiceIdRoute: PanelBillsCustomerIdInvoiceIdRoute,
   PanelDomainsCustomerIdDomainIdRoute: PanelDomainsCustomerIdDomainIdRoute,
   PanelProjectsProjectIdChar123SectionChar125Route:
