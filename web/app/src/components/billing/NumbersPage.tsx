@@ -20,9 +20,11 @@ import {
   leavingWays,
   monthShort,
   monthText,
+  salesTable,
   shareText,
   yearOf,
 } from "../../lib/numbers.ts";
+import { Cell, Fact, Head, SaveTable, Table } from "../numbers/Table.tsx";
 
 /** How the business goes: what comes in, who left, what is open (ADR-0058). */
 export function NumbersPage() {
@@ -40,16 +42,17 @@ export function NumbersPage() {
     );
   }
   const several = data.currencies.length > 1;
+  const table = <SaveTable name="sales.csv" rows={() => salesTable(data.currencies)} />;
   return (
     <>
-      {data.currencies.map((c) => (
+      {data.currencies.map((c, i) => (
         <section
           key={c.currency}
           aria-label={several ? `In ${c.currency}` : "Numbers"}
           className="flex flex-col gap-6"
         >
           {several && <h2 className="font-semibold text-xl">In {c.currency}</h2>}
-          <EachMonth numbers={c} all={data} />
+          <EachMonth numbers={c} all={data} actions={i === 0 && table} />
           <Changes numbers={c} />
           <WhoLeft numbers={c} />
           <Products numbers={c} />
@@ -74,11 +77,20 @@ function writer(c: CurrencyNumbers) {
     moneyText({ units: BigInt(Math.round(units)), currency: c.currency, decimals });
 }
 
-function EachMonth({ numbers: c, all }: { numbers: CurrencyNumbers; all: ReadNumbersResponse }) {
+function EachMonth({
+  numbers: c,
+  all,
+  actions,
+}: {
+  numbers: CurrencyNumbers;
+  all: ReadNumbersResponse;
+  actions: ReactNode;
+}) {
   return (
     <Card
       title="What comes in again each month"
       description="What customers pay again and again, without tax. A year counts as a twelfth of its price, and what is paid once does not count."
+      actions={actions}
     >
       <div className="flex flex-col gap-5">
         <dl className="flex flex-wrap gap-x-10 gap-y-4">
@@ -107,15 +119,6 @@ function EachMonth({ numbers: c, all }: { numbers: CurrencyNumbers; all: ReadNum
         />
       </div>
     </Card>
-  );
-}
-
-function Fact({ name, big, children }: { name: string; big?: boolean; children: ReactNode }) {
-  return (
-    <div className="flex flex-col gap-0.5">
-      <dt className="text-fg-muted text-sm">{name}</dt>
-      <dd className={`font-semibold tabular-nums ${big ? "text-3xl" : "text-xl"}`}>{children}</dd>
-    </div>
   );
 }
 
@@ -213,7 +216,11 @@ function Owed({ numbers: c }: { numbers: CurrencyNumbers }) {
         <p className="text-fg-muted text-sm">Every bill is paid.</p>
       ) : (
         <div className="flex flex-col gap-3">
-          <Table name="What customers owe" heads={["", "Bills", "Customers", "Owed"]}>
+          <Table
+            name="What customers owe"
+            heads={["", "Bills", "Customers", "Owed"]}
+            unseen="How late"
+          >
             {c.owed.map((o) => (
               <tr key={o.lateFrom} className="border-line border-b">
                 <Head>{lateText(o.lateFrom)}</Head>
@@ -332,48 +339,5 @@ function Words({ words }: { words: LeavingWords[] }) {
         ))}
       </ul>
     </Card>
-  );
-}
-
-/** A table whose first column has names, and whose others have numbers. */
-function Table({ name, heads, children }: { name: string; heads: string[]; children: ReactNode }) {
-  return (
-    <section
-      aria-label={`${name}, table`}
-      // biome-ignore lint/a11y/noNoninteractiveTabindex: a part that scrolls must be reachable by keyboard
-      tabIndex={0}
-      className="overflow-x-auto"
-    >
-      <table aria-label={name} className="w-full text-sm">
-        <thead>
-          <tr className="border-line border-b text-fg-muted">
-            {heads.map((h, i) => (
-              <th
-                key={h}
-                scope="col"
-                className={`py-2 pe-4 font-medium last:pe-0 ${i > 0 ? "text-end" : "text-start"}`}
-              >
-                {h || <span className="sr-only">How late</span>}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>{children}</tbody>
-      </table>
-    </section>
-  );
-}
-
-function Head({ children }: { children: ReactNode }) {
-  return (
-    <th scope="row" className="py-2 pe-4 text-start font-normal">
-      {children}
-    </th>
-  );
-}
-
-function Cell({ children }: { children: ReactNode }) {
-  return (
-    <td className="whitespace-nowrap py-2 pe-4 text-end tabular-nums last:pe-0">{children}</td>
   );
 }

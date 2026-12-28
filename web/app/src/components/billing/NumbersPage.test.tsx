@@ -11,7 +11,15 @@ import {
 } from "@innkeeper/api";
 import { fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { lateText, monthText, shareText } from "../../lib/numbers.ts";
+import {
+  csvOf,
+  lateText,
+  monthText,
+  salesTable,
+  shareText,
+  withinText,
+  writesComma,
+} from "../../lib/numbers.ts";
 import { expectAccessible, renderWithApi } from "../test-utils.tsx";
 import { NumbersPage } from "./NumbersPage.tsx";
 
@@ -173,7 +181,48 @@ describe("words for numbers", () => {
     expect(shareText(1, 40)).toBe("2.5%");
     expect(shareText(0, 40)).toBe("0%");
     expect(shareText(1, 0)).toBe("–");
+    expect([20, 1200, 5399, 5400, 100_000, 172_800, 260_000].map(withinText)).toEqual([
+      "1 minute",
+      "20 minutes",
+      "90 minutes",
+      "2 hours",
+      "28 hours",
+      "2 days",
+      "3 days",
+    ]);
     // The month is that of UTC, wherever the reader is.
     expect(monthText(timestampFromMs(Date.UTC(2027, 0, 1)))).toBe("January 2027");
+  });
+});
+
+describe("the table to save", () => {
+  const text = (b: Uint8Array) => new TextDecoder().decode(b);
+
+  it("has a line for each month and currency, and nothing for what is not known", () => {
+    const all = create(ReadNumbersResponseSchema, { currencies: [numbers()] }).currencies;
+    const lines = text(csvOf(salesTable(all), false)).split("\r\n");
+    expect(lines).toHaveLength(14);
+    expect(lines[0]).toBe(
+      "month,currency,each_month,customers,new,back,more,less,left,customers_new,customers_back,customers_left,billed,credited,received,returned,fees",
+    );
+    expect(lines[1]).toBe("2026-04,EUR,,,,,,,,,,,0.00,0.00,0.00,0.00,0.00");
+    expect(lines[12]).toBe(
+      "2027-03,EUR,25.67,2,0.00,0.00,2.00,0.00,-12.00,0,0,1,50.00,0.00,59.50,0.00,1.20",
+    );
+    expect(lines[13]).toBe("");
+  });
+
+  it("is written as people there write numbers", () => {
+    const rows = [
+      ["month", "a;b", 'say "x"'],
+      ["2027-01", "-12.50", "3"],
+    ];
+    expect(text(csvOf(rows, true))).toBe('month;"a;b";"say ""x"""\r\n2027-01;-12,50;3\r\n');
+    expect(text(csvOf(rows, false))).toBe('month,"a;b","say ""x"""\r\n2027-01,-12.50,3\r\n');
+    expect([writesComma("de-DE"), writesComma("en-GB"), writesComma("fr-FR")]).toEqual([
+      true,
+      false,
+      true,
+    ]);
   });
 });

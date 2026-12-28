@@ -123,11 +123,12 @@ type Service struct {
 }
 
 var (
-	_ supportv1connect.HelpServiceHandler       = (*Service)(nil)
-	_ supportv1connect.DeskServiceHandler       = (*Service)(nil)
-	_ supportv1connect.BesideServiceHandler     = (*Service)(nil)
-	_ supportv1connect.TicketFileServiceHandler = (*Service)(nil)
-	_ supportv1connect.MailboxServiceHandler    = (*Service)(nil)
+	_ supportv1connect.HelpServiceHandler           = (*Service)(nil)
+	_ supportv1connect.DeskServiceHandler           = (*Service)(nil)
+	_ supportv1connect.SupportNumbersServiceHandler = (*Service)(nil)
+	_ supportv1connect.BesideServiceHandler         = (*Service)(nil)
+	_ supportv1connect.TicketFileServiceHandler     = (*Service)(nil)
+	_ supportv1connect.MailboxServiceHandler        = (*Service)(nil)
 )
 
 // New returns the service. Subscribe its Subscribers to the job runner, and run it.
@@ -142,6 +143,7 @@ func New(st *store.Store, cfg Config, log *slog.Logger) *Service {
 func (s *Service) Register(server *connect.Server) {
 	supportv1connect.RegisterHelpServiceHandler(server, s)
 	supportv1connect.RegisterDeskServiceHandler(server, s)
+	supportv1connect.RegisterSupportNumbersServiceHandler(server, s)
 	supportv1connect.RegisterMailboxServiceHandler(server, s)
 	supportv1connect.RegisterTicketFileServiceHandler(server, s)
 	supportv1connect.RegisterBesideServiceHandler(server, s)

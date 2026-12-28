@@ -1,0 +1,65 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.support.v1;
+
+import "google/protobuf/timestamp.proto";
+import "innkeeper/options/v1/options.proto";
+
+// SupportNumbersService says how the support desk does (ADR-0058, decisions 13 and 14). It says so
+// for the team, and never for one person.
+service SupportNumbersService {
+  // ReadSupportNumbers returns how many tickets came in the last twelve months, and how soon they
+  // were answered.
+  rpc ReadSupportNumbers(ReadSupportNumbersRequest) returns (ReadSupportNumbersResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "support.read";
+    option (innkeeper.options.v1.program) = {
+      area: "tickets"
+      get: "/numbers/support"
+    };
+  }
+}
+
+message ReadSupportNumbersRequest {}
+
+message ReadSupportNumbersResponse {
+  // The last twelve months in UTC, the oldest first. A ticket is in the month in which it began.
+  repeated SupportMonth months = 1;
+  // All twelve as one.
+  SupportMonth year = 2;
+}
+
+// SupportMonth has the tickets that began in a month. Those that were joined into another one are
+// part of that one, and those that were deleted are nowhere.
+message SupportMonth {
+  // Its first day, at midnight in UTC.
+  google.protobuf.Timestamp month = 1;
+  // How many customers and strangers began, and how many of these came by email.
+  uint32 asked = 2;
+  uint32 by_email = 3;
+  // What these were about.
+  uint32 trouble = 4;
+  uint32 billing = 5;
+  uint32 other = 6;
+  // How many the staff began. They are in none of the other numbers.
+  uint32 written = 7;
+  // How many of those that were asked have an answer, and how many still wait for the first one.
+  uint32 answered = 8;
+  uint32 waiting = 9;
+  // Within how many seconds half of the answered ones had their first answer, and nine of ten.
+  // Nights and weekends count.
+  uint32 half_answered = 10;
+  uint32 most_answered = 11;
+  // Within how many seconds half of those that are closed had their last answer.
+  uint32 half_done = 12;
+  // How many customers said that it helped, and how many that it did not.
+  uint32 helped = 13;
+  uint32 not_helped = 14;
+  // What became of the drafts that a model wrote in the month.
+  uint32 drafts_as_they_were = 15;
+  uint32 drafts_changed_a_little = 16;
+  uint32 drafts_changed_a_lot = 17;
+  uint32 drafts_not_used = 18;
+}
