@@ -179,8 +179,9 @@ type ReadHelpResponse struct {
 	Host string `protobuf:"bytes,2,opt,name=host,proto3" json:"host,omitempty"`
 	// As whom, and about what.
 	Places []*HelpPlace `protobuf:"bytes,3,rep,name=places,proto3" json:"places,omitempty"`
-	// How many tickets wait for the caller.
+	// How many tickets wait for the caller, and how many they can read.
 	Answered      uint32 `protobuf:"varint,4,opt,name=answered,proto3" json:"answered,omitempty"`
+	Tickets       uint32 `protobuf:"varint,5,opt,name=tickets,proto3" json:"tickets,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -239,6 +240,13 @@ func (x *ReadHelpResponse) GetPlaces() []*HelpPlace {
 func (x *ReadHelpResponse) GetAnswered() uint32 {
 	if x != nil {
 		return x.Answered
+	}
+	return 0
+}
+
+func (x *ReadHelpResponse) GetTickets() uint32 {
+	if x != nil {
+		return x.Tickets
 	}
 	return 0
 }
@@ -1262,12 +1270,13 @@ var File_innkeeper_support_v1_help_proto protoreflect.FileDescriptor
 const file_innkeeper_support_v1_help_proto_rawDesc = "" +
 	"\n" +
 	"\x1finnkeeper/support/v1/help.proto\x12\x14innkeeper.support.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"innkeeper/options/v1/options.proto\"\x11\n" +
-	"\x0fReadHelpRequest\"\x95\x01\n" +
+	"\x0fReadHelpRequest\"\xaf\x01\n" +
 	"\x10ReadHelpResponse\x12\x18\n" +
 	"\aoffered\x18\x01 \x01(\bR\aoffered\x12\x12\n" +
 	"\x04host\x18\x02 \x01(\tR\x04host\x127\n" +
 	"\x06places\x18\x03 \x03(\v2\x1f.innkeeper.support.v1.HelpPlaceR\x06places\x12\x1a\n" +
-	"\banswered\x18\x04 \x01(\rR\banswered\"\xef\x01\n" +
+	"\banswered\x18\x04 \x01(\rR\banswered\x12\x18\n" +
+	"\atickets\x18\x05 \x01(\rR\atickets\"\xef\x01\n" +
 	"\tHelpPlace\x12\x1f\n" +
 	"\vcustomer_id\x18\x01 \x01(\tR\n" +
 	"customerId\x12\x12\n" +

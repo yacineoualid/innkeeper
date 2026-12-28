@@ -653,12 +653,14 @@ func (x *ReadTicketResponse) GetEmails() bool {
 }
 
 type TicketMessage struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Kind          TicketMessageKind      `protobuf:"varint,2,opt,name=kind,proto3,enum=innkeeper.support.v1.TicketMessageKind" json:"kind,omitempty"`
-	Name          string                 `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
-	Text          string                 `protobuf:"bytes,4,opt,name=text,proto3" json:"text,omitempty"`
-	At            *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=at,proto3" json:"at,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Kind  TicketMessageKind      `protobuf:"varint,2,opt,name=kind,proto3,enum=innkeeper.support.v1.TicketMessageKind" json:"kind,omitempty"`
+	Name  string                 `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
+	Text  string                 `protobuf:"bytes,4,opt,name=text,proto3" json:"text,omitempty"`
+	At    *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=at,proto3" json:"at,omitempty"`
+	// The caller wrote it.
+	Mine          bool `protobuf:"varint,6,opt,name=mine,proto3" json:"mine,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -726,6 +728,13 @@ func (x *TicketMessage) GetAt() *timestamppb.Timestamp {
 		return x.At
 	}
 	return nil
+}
+
+func (x *TicketMessage) GetMine() bool {
+	if x != nil {
+		return x.Mine
+	}
+	return false
 }
 
 type TicketPerson struct {
@@ -1871,13 +1880,14 @@ const file_innkeeper_support_v1_desk_proto_rawDesc = "" +
 	"helped_why\x18\t \x01(\tR\thelpedWhy\x12\x16\n" +
 	"\x06emails\x18\n" +
 	" \x01(\bR\x06emailsB\t\n" +
-	"\a_helped\"\xb0\x01\n" +
+	"\a_helped\"\xc4\x01\n" +
 	"\rTicketMessage\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12;\n" +
 	"\x04kind\x18\x02 \x01(\x0e2'.innkeeper.support.v1.TicketMessageKindR\x04kind\x12\x12\n" +
 	"\x04name\x18\x03 \x01(\tR\x04name\x12\x12\n" +
 	"\x04text\x18\x04 \x01(\tR\x04text\x12*\n" +
-	"\x02at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\x02at\"R\n" +
+	"\x02at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\x02at\x12\x12\n" +
+	"\x04mine\x18\x06 \x01(\bR\x04mine\"R\n" +
 	"\fTicketPerson\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
 	"\x05email\x18\x02 \x01(\tR\x05email\x12\x18\n" +

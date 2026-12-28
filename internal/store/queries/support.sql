@@ -53,8 +53,8 @@ SELECT sqlc.embed(t), COALESCE((SELECT o.name FROM organizations o JOIN membersh
 FROM tickets t LEFT JOIN users u ON u.id = t.asked_by
 WHERE t.id = @id AND EXISTS (SELECT 1 FROM ticket_readers r WHERE r.ticket_id = t.id AND r.user_id = @user_id);
 
--- name: CountMyAnswered :one
-SELECT count(*) FROM tickets t WHERE t.state = 'answered' AND EXISTS (SELECT 1 FROM ticket_readers r WHERE r.ticket_id = t.id AND r.user_id = @user_id);
+-- name: CountMyTickets :one
+SELECT count(*) AS tickets, count(*) FILTER (WHERE t.state = 'answered') AS answered FROM tickets t WHERE EXISTS (SELECT 1 FROM ticket_readers r WHERE r.ticket_id = t.id AND r.user_id = @user_id);
 
 -- name: LockTicket :one
 SELECT * FROM tickets WHERE id = @id FOR UPDATE;

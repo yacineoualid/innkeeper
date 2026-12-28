@@ -15,6 +15,8 @@ export interface NavItem {
   to?: string;
   /** Its page has sections with addresses of their own, which are the same item. */
   sections?: boolean;
+  /** How many things wait there. */
+  waits?: number;
   /** For planned items: the milestone that delivers them. */
   milestone?: string;
 }
@@ -62,9 +64,15 @@ export function AreaShell({
                   <Link
                     to={item.to}
                     activeOptions={{ exact: !item.sections }}
-                    className="block whitespace-nowrap rounded-md px-3 py-2 text-sm font-medium text-fg-muted hover:bg-surface hover:text-fg data-[status=active]:bg-primary data-[status=active]:text-on-primary"
+                    className="flex items-center justify-between gap-2 whitespace-nowrap rounded-md px-3 py-2 text-sm font-medium text-fg-muted hover:bg-surface hover:text-fg data-[status=active]:bg-primary data-[status=active]:text-on-primary"
                   >
                     {item.label}
+                    {!!item.waits && (
+                      <span className="relative rounded-full bg-accent px-1.5 text-xs font-medium tabular-nums text-on-accent">
+                        {item.waits}
+                        <span className="sr-only"> waiting</span>
+                      </span>
+                    )}
                   </Link>
                 ) : (
                   <span

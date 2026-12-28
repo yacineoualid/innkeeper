@@ -158,6 +158,8 @@ message TicketMessage {
   string name = 3;
   string text = 4;
   google.protobuf.Timestamp at = 5;
+  // The caller wrote it.
+  bool mine = 6;
 }
 
 enum TicketMessageKind {

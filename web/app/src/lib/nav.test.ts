@@ -12,14 +12,6 @@ const links = (permissions: string[], installation = finished) =>
     .filter((item) => item.to)
     .map((item) => item.label);
 
-const planned = (features: string[]) =>
-  consoleNav(
-    create(GetCurrentUserResponseSchema),
-    create(GetInstallationResponseSchema, { setupFinished: true, features }),
-  )
-    .filter((item) => !item.to)
-    .map((item) => item.label);
-
 describe("consoleNav", () => {
   it("shows sections by permission", () => {
     expect(links([])).toEqual(["Overview", "Your account"]);
@@ -83,10 +75,16 @@ describe("consoleNav", () => {
     expect(links([], shared)).toEqual(["Overview", "Your account"]);
   });
 
-  it("hides planned sections that the profile turns off", () => {
-    expect(planned([])).toEqual([]);
-    expect(planned(["support", "customers", "multi_server"])).toEqual(["Support"]);
-    expect(planned(["commerce", "support"])).toEqual(["Support"]);
+  it("shows the support desk to those who answer, with how many wait", () => {
+    const helping = create(GetInstallationResponseSchema, {
+      setupFinished: true,
+      features: ["support", "customers"],
+    });
+    expect(links(["support.read"], helping)).toEqual(["Overview", "Support", "Your account"]);
+    expect(links([], helping)).toEqual(["Overview", "Your account"]);
+    expect(links(["support.read"])).toEqual(["Overview", "Your account"]);
+    const me = create(GetCurrentUserResponseSchema, { permissions: ["support.read"] });
+    expect(consoleNav(me, helping, false, 3).find((i) => i.label === "Support")?.waits).toBe(3);
   });
 
   it("shows sales where something is sold, to those whose role has them", () => {
@@ -105,15 +103,17 @@ describe("panelNav", () => {
     features: string[],
     me: MessageInitShape<typeof GetCurrentUserResponseSchema> = { role: "owner" },
     domains = false,
+    help?: { offered: boolean; tickets: number; answered: number },
   ) =>
     panelNav(
       create(GetCurrentUserResponseSchema, me),
       create(GetInstallationResponseSchema, { setupFinished: true, features }),
       domains,
-    ).map((item) => (item.to ? item.label : `${item.label} (${item.milestone})`));
+      help,
+    ).map((item) => (item.waits ? `${item.label} ${item.waits}` : item.label));
 
-  it("shows projects, the planned sections, and the way to the console", () => {
-    expect(items([])).toEqual(["Projects", "Email (P2)", "Admin console"]);
+  it("shows the staff projects, and the way to the console", () => {
+    expect(items(["commerce", "support"])).toEqual(["Projects", "Admin console"]);
   });
 
   it("shows customers their projects, people and account, and nothing of what is to come", () => {
@@ -141,13 +141,17 @@ describe("panelNav", () => {
     expect(items(all, { ...customer("hosting.read"), look: { id: "l1" } })).toEqual(["Projects"]);
   });
 
-  it("adds billing and support where the profile has them", () => {
-    expect(items(["commerce", "support"])).toEqual([
+  it("shows help where somebody answers, or has answered", () => {
+    const guest = { guest: true };
+    const help = (offered: boolean, tickets: number, answered: number) =>
+      items([], guest, false, { offered, tickets, answered });
+    expect(help(true, 0, 0)).toEqual(["Projects", "Help", "Your account"]);
+    expect(help(true, 4, 2)).toEqual(["Projects", "Help 2", "Your account"]);
+    expect(help(false, 1, 0)).toEqual(["Projects", "Help", "Your account"]);
+    expect(help(false, 0, 0)).toEqual(["Projects", "Your account"]);
+    const looks = { ...guest, look: { id: "l1" } };
+    expect(items([], looks, false, { offered: true, tickets: 1, answered: 1 })).toEqual([
       "Projects",
-      "Email (P2)",
-      "Billing (P3)",
-      "Support (P3)",
-      "Admin console",
     ]);
   });
 });

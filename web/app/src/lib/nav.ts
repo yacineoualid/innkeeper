@@ -14,6 +14,8 @@ export function consoleNav(
   installation: GetInstallationResponse | undefined,
   /** Whether there is a language model to ask. Without one, there is no word of it. */
   ai = false,
+  /** How many tickets wait for the host. */
+  tickets = 0,
 ): NavItem[] {
   const has = (feature: string) => installation?.features.includes(feature) ?? false;
   const settingUp = installation !== undefined && !installation.setupFinished;
@@ -49,7 +51,9 @@ export function consoleNav(
     ...(has(Feature.Commerce) && can(me, Permission.SalesRead)
       ? [{ label: "Sales", to: "/console/sales", sections: true }]
       : []),
-    ...(has(Feature.Support) ? [{ label: "Support", milestone: "P3" }] : []),
+    ...(has(Feature.Support) && can(me, Permission.SupportRead)
+      ? [{ label: "Support", to: "/console/support", sections: true, waits: tickets }]
+      : []),
     ...(can(me, Permission.StaffRead) ? [{ label: "Staff and roles", to: "/console/staff" }] : []),
     ...(can(me, Permission.AuditRead) ? [{ label: "Audit log", to: "/console/audit" }] : []),
     ...(can(me, Permission.JobsRead) ? [{ label: "Jobs", to: "/console/jobs" }] : []),
@@ -59,15 +63,15 @@ export function consoleNav(
 }
 
 /**
- * The Customer panel's sections (P1 plan, decision D1), by who looks. What is
- * planned, by the features of the installation's profile, is for the staff to
- * know.
+ * The Customer panel's sections (P1 plan, decision D1), by who looks.
  */
 export function panelNav(
   me: GetCurrentUserResponse | undefined,
   installation: GetInstallationResponse | undefined,
   /** Whether they have a domain here. */
   domains = false,
+  /** Whether they can ask for help here or have done so, and how many answers wait for them. */
+  help?: { offered: boolean; tickets: number; answered: number },
 ): NavItem[] {
   const has = (feature: string) => installation?.features.includes(feature) ?? false;
   const projects = { label: "Projects", to: "/panel" };
@@ -84,15 +88,12 @@ export function panelNav(
       ...(customersWith(me, Permission.PeopleRead).length > 0
         ? [{ label: "People", to: "/panel/people" }]
         : []),
+      ...(!me.look && help && (help.offered || help.tickets > 0)
+        ? [{ label: "Help", to: "/panel/help", sections: true, waits: help.answered }]
+        : []),
       // Whoever looks as a customer has their own account elsewhere.
       ...(me.look ? [] : [{ label: "Your account", to: "/panel/account" }]),
     ];
   }
-  return [
-    projects,
-    { label: "Email", milestone: "P2" },
-    ...(has(Feature.Commerce) ? [{ label: "Billing", milestone: "P3" }] : []),
-    ...(has(Feature.Support) ? [{ label: "Support", milestone: "P3" }] : []),
-    ...(me ? [{ label: "Admin console", to: "/console" }] : []),
-  ];
+  return [projects, ...(me ? [{ label: "Admin console", to: "/console" }] : [])];
 }

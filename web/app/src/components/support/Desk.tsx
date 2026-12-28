@@ -1,0 +1,314 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+import { createClient } from "@connectrpc/connect";
+import { useQuery, useTransport } from "@connectrpc/connect-query";
+import {
+  CustomerService,
+  DeskService,
+  HostingService,
+  type Ticket,
+  TicketState,
+  TicketTopic,
+} from "@innkeeper/api";
+import {
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  Field,
+  Notice,
+  SegmentedControl,
+  SelectField,
+  TextArea,
+} from "@innkeeper/ui";
+import { keepPreviousData, useQueryClient } from "@tanstack/react-query";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { LifeBuoy } from "lucide-react";
+import { type FormEvent, useState } from "react";
+import { errorMessage } from "../../lib/errors.ts";
+import { formatTime } from "../../lib/format.ts";
+import { deskStates, topicLabels, topics } from "../../lib/support.ts";
+
+type Shown = "open" | "mine" | "answered" | "closed" | "all";
+
+const filters: Record<Shown, { state: TicketState; mine: boolean }> = {
+  open: { state: TicketState.OPEN, mine: false },
+  mine: { state: TicketState.UNSPECIFIED, mine: true },
+  answered: { state: TicketState.ANSWERED, mine: false },
+  closed: { state: TicketState.CLOSED, mine: false },
+  all: { state: TicketState.UNSPECIFIED, mine: false },
+};
+
+const nothing: Record<Shown, string> = {
+  open: "Nobody waits for you",
+  mine: "You look after none",
+  answered: "None waits for a customer",
+  closed: "None is closed",
+  all: "Nobody has asked anything yet",
+};
+
+/** What customers have asked, for the staff (ADR-0054). */
+export function Desk({ canAnswer }: { canAnswer: boolean }) {
+  const [shown, setShown] = useState<Shown>("open");
+  const [topic, setTopic] = useState(TicketTopic.UNSPECIFIED);
+  const [words, setWords] = useState("");
+  const [text, setText] = useState("");
+  const [page, setPage] = useState(0);
+  const [writes, setWrites] = useState(false);
+  const counts = useQuery(
+    DeskService.method.countTickets,
+    {},
+    { refetchInterval: 60_000, retry: false },
+  ).data;
+  const { data, error, isPending } = useQuery(
+    DeskService.method.listTickets,
+    { ...filters[shown], topic, text, page },
+    { refetchInterval: 30_000, placeholderData: keepPreviousData },
+  );
+  const tickets = data?.tickets ?? [];
+  const first = <T,>(set: (v: T) => void) => {
+    return (v: T) => {
+      set(v);
+      setPage(0);
+    };
+  };
+  return (
+    <div className="flex flex-col gap-6">
+      {writes && <Write onCancel={() => setWrites(false)} />}
+      <Card
+        title="Tickets"
+        description="Those whose site is down at this moment stand first, then whoever waits longest."
+        actions={
+          canAnswer &&
+          !writes && <Button onClick={() => setWrites(true)}>Write to a customer…</Button>
+        }
+      >
+        <div className="flex flex-col gap-4">
+          <SegmentedControl
+            legend="Which tickets"
+            hideLegend
+            name="tickets"
+            value={shown}
+            onChange={first(setShown)}
+            options={[
+              { value: "open", label: counts ? `Waiting (${counts.open})` : "Waiting" },
+              { value: "mine", label: "Yours" },
+              { value: "answered", label: "Answered" },
+              { value: "closed", label: "Closed" },
+              { value: "all", label: "All" },
+            ]}
+          />
+          <form
+            aria-label="Find a ticket"
+            onSubmit={(e) => {
+              e.preventDefault();
+              first(setText)(words);
+            }}
+            className="grid items-end gap-3 sm:grid-cols-[1fr_1fr_auto]"
+          >
+            <Field
+              label="A number, or words"
+              type="search"
+              autoComplete="off"
+              maxLength={100}
+              value={words}
+              onChange={(e) => {
+                setWords(e.target.value);
+                if (e.target.value === "") first(setText)("");
+              }}
+            />
+            <SelectField
+              label="About"
+              value={topic}
+              onChange={(e) => first(setTopic)(Number(e.target.value) as TicketTopic)}
+            >
+              <option value={TicketTopic.UNSPECIFIED}>Everything</option>
+              {topics.map((t) => (
+                <option key={t} value={t}>
+                  {topicLabels[t]}
+                </option>
+              ))}
+            </SelectField>
+            <Button type="submit">Find</Button>
+          </form>
+          {error && <Notice tone="danger">{errorMessage(error)}</Notice>}
+          {isPending && <p className="text-fg-muted">Loading…</p>}
+          {data && tickets.length === 0 && (
+            <EmptyState
+              icon={<LifeBuoy size={28} />}
+              title={text || topic || page > 0 ? "Nothing fits" : nothing[shown]}
+            >
+              What customers ask in their panel shows here.
+            </EmptyState>
+          )}
+          {tickets.length > 0 && (
+            <ul aria-label="Tickets" className="divide-y divide-line">
+              {tickets.map((t) => (
+                <Item key={t.id} ticket={t} />
+              ))}
+            </ul>
+          )}
+          {(page > 0 || data?.more) && (
+            <div className="flex flex-wrap gap-3">
+              <Button disabled={page === 0} onClick={() => setPage(page - 1)}>
+                Earlier in the list
+              </Button>
+              <Button disabled={!data?.more} onClick={() => setPage(page + 1)}>
+                Further in the list
+              </Button>
+            </div>
+          )}
+        </div>
+      </Card>
+    </div>
+  );
+}
+
+function Item({ ticket: t }: { ticket: Ticket }) {
+  const state = deskStates[t.state];
+  return (
+    <li className="flex flex-col gap-1 py-3 text-sm">
+      <div className="flex flex-wrap items-center gap-2">
+        <Link
+          to="/console/support/$ticketId"
+          params={{ ticketId: t.id }}
+          className="font-medium break-words underline-offset-4 hover:underline"
+        >
+          {t.subject}
+        </Link>
+        {t.down && <Badge tone="danger">A site is down now</Badge>}
+        {t.onTop && <Badge tone="accent">On top</Badge>}
+        <Badge tone={state.tone}>{state.label}</Badge>
+      </div>
+      <p className="break-words text-fg-muted">
+        {[
+          whoOf(t),
+          topicLabels[t.topic],
+          t.about,
+          t.state === TicketState.OPEN ? `waits since ${formatTime(t.since)}` : formatTime(t.since),
+          t.takenBy && `${t.takenBy} looks after it`,
+        ]
+          .filter(Boolean)
+          .join(", ")}
+      </p>
+    </li>
+  );
+}
+
+/** Whose a ticket is, in short. */
+export function whoOf(t: Ticket): string {
+  if (t.askedBy && t.customerName && t.askedBy !== t.customerName) {
+    return `${t.askedBy} of ${t.customerName}`;
+  }
+  return t.askedBy || t.customerName || "Nobody knows who";
+}
+
+/** Begins a ticket for a customer, such as after a call. */
+function Write({ onCancel }: { onCancel: () => void }) {
+  const client = createClient(DeskService, useTransport());
+  const queries = useQueryClient();
+  const navigate = useNavigate();
+  const customers = useQuery(CustomerService.method.listCustomers).data?.customers ?? [];
+  const accounts = useQuery(HostingService.method.listAccounts).data?.accounts ?? [];
+  const [customerId, setCustomerId] = useState("");
+  const [projectId, setProjectId] = useState("");
+  const [topic, setTopic] = useState(TicketTopic.TROUBLE);
+  const [subject, setSubject] = useState("");
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  const projects = accounts.filter((a) => customerId && a.customerId === customerId);
+
+  async function write(event: FormEvent) {
+    event.preventDefault();
+    if (busy) return;
+    if (!customerId) return setError("Choose a customer.");
+    setBusy(true);
+    setError(undefined);
+    try {
+      const { id } = await client.writeTicket({ customerId, projectId, topic, subject, text });
+      await queries.invalidateQueries({ refetchType: "none" });
+      await navigate({ to: "/console/support/$ticketId", params: { ticketId: id } });
+    } catch (e) {
+      setError(errorMessage(e));
+      setBusy(false);
+    }
+  }
+  return (
+    <Card
+      title="Write to a customer"
+      description="Their owners get it by email, and find it in their panel."
+    >
+      <form aria-label="Write to a customer" onSubmit={write} className="flex flex-col gap-4">
+        <div className="grid items-start gap-4 sm:grid-cols-3">
+          <SelectField
+            label="Customer"
+            value={customerId}
+            onChange={(e) => {
+              setCustomerId(e.target.value);
+              setProjectId("");
+            }}
+          >
+            <option value="" disabled>
+              Choose…
+            </option>
+            {customers.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </SelectField>
+          <SelectField
+            label="Project"
+            disabled={projects.length === 0}
+            value={projectId}
+            onChange={(e) => setProjectId(e.target.value)}
+          >
+            <option value="">None of them</option>
+            {projects.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </SelectField>
+          <SelectField
+            label="About"
+            value={topic}
+            onChange={(e) => setTopic(Number(e.target.value) as TicketTopic)}
+          >
+            {topics.map((t) => (
+              <option key={t} value={t}>
+                {topicLabels[t]}
+              </option>
+            ))}
+          </SelectField>
+        </div>
+        <Field
+          label="Subject"
+          required
+          maxLength={150}
+          autoComplete="off"
+          value={subject}
+          onChange={(e) => setSubject(e.target.value)}
+        />
+        <TextArea
+          label="Text"
+          required
+          rows={6}
+          maxLength={20_000}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+        />
+        {error && <Notice tone="danger">{error}</Notice>}
+        <div className="flex flex-wrap gap-3">
+          <Button type="submit" variant="primary" busy={busy}>
+            Send it
+          </Button>
+          <Button disabled={busy} onClick={onCancel}>
+            Cancel
+          </Button>
+        </div>
+      </form>
+    </Card>
+  );
+}

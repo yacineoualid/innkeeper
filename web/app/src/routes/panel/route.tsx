@@ -11,6 +11,7 @@ import { useHasDomains } from "../../lib/domains.ts";
 import { panelNav } from "../../lib/nav.ts";
 import { isStaff } from "../../lib/session.ts";
 import { useInstallation } from "../../lib/setup.ts";
+import { useHelp } from "../../lib/support.ts";
 
 export const Route = createFileRoute("/panel")({ component: PanelLayout });
 
@@ -22,6 +23,7 @@ export const Route = createFileRoute("/panel")({ component: PanelLayout });
 function PanelLayout() {
   const installation = useInstallation();
   const domains = useHasDomains();
+  const help = useHelp();
   return (
     <SignedIn area="/panel">
       {(me) => (
@@ -29,7 +31,7 @@ function PanelLayout() {
           {me.look && <LookBar look={me.look} />}
           <AreaShell
             area="Customer panel"
-            nav={panelNav(me, installation.data, domains)}
+            nav={panelNav(me, installation.data, domains, help)}
             account={
               !me.look && (
                 <UserMenu
