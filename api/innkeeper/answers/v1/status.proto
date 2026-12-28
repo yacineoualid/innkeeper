@@ -139,6 +139,9 @@ message ReadStatusResponse {
   // Where the page is.
   string url = 2;
   repeated StatusEntry entries = 3;
+  // What time it was at the server, by which something has begun. The clock of whoever reads this may
+  // be wrong.
+  google.protobuf.Timestamp now = 4;
 }
 
 message ReadStatusDeskRequest {}
@@ -183,6 +186,8 @@ message ReadStatusDeskResponse {
   bool emails = 7;
   // The bucket at another provider. Unset if none is connected.
   StatusPlace place = 8;
+  // What time it was at the server, by which something has begun or is over.
+  google.protobuf.Timestamp now = 9;
 }
 
 // StatusPlace is a bucket in which the page is, too.

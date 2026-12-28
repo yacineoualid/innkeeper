@@ -63,12 +63,17 @@ const work: Entry = {
 afterEach(() => vi.restoreAllMocks());
 
 describe("how things are, in the panel", () => {
-  const panel = (entries: Entry[]) =>
+  const panel = (entries: Entry[], now = 0) =>
     renderWithApi(
       <StatusNotices />,
       createRouterTransport(({ service }) => {
         service(StatusService, {
-          readStatus: () => ({ shown: true, url: "https://x.example/status/", entries }),
+          readStatus: () => ({
+            shown: true,
+            url: "https://x.example/status/",
+            entries,
+            now: minutes(now),
+          }),
         });
       }),
     );
@@ -93,6 +98,11 @@ describe("how things are, in the panel", () => {
       "https://x.example/status/",
     );
     await expectAccessible(container);
+  });
+
+  it("goes by the server's clock, whatever the reader's says", async () => {
+    panel([{ ...work, beganAt: minutes(3), parts: [StatusPart.PANEL], concernsYou: true }], 4);
+    expect(await screen.findByText("We are working on it: The panel")).toBeVisible();
   });
 });
 
@@ -137,6 +147,7 @@ function desk(
         ],
         common: [StatusPart.PANEL],
         emails: true,
+        now: minutes(0),
         ...more,
       }),
       saveStatusSettings: (r) => {
@@ -251,6 +262,19 @@ describe("the status page's desk", () => {
     click("Settings");
     click("Take the page away");
     await waitFor(() => expect(calls.settings[0]?.shown).toBe(false));
+  });
+
+  it("goes by the server's clock, whatever the reader's says", async () => {
+    // Both are to come by the clock of this browser, which is ten minutes behind.
+    const entries: Desk[] = [
+      { entry: { ...fault, beganAt: minutes(5), endsAt: minutes(9) }, shown: true },
+      { entry: { ...work, beganAt: minutes(6) }, shown: true },
+    ];
+    desk({ entries, now: minutes(10) });
+    expect(await screen.findByRole("list", { name: "The last 90 days" })).toBeVisible();
+    expect(list("The last 90 days")[0]).toHaveTextContent(/^Websites, Email/);
+    expect(list("What goes on")[0]).toHaveTextContent(/^Websites on all servers/);
+    expect(screen.queryByRole("list", { name: "Planned work" })).toBeNull();
   });
 
   it("puts on the page what waits for that", async () => {
