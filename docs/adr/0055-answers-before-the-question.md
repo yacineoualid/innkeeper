@@ -54,7 +54,7 @@ Emails that a contract needs may go out without anybody's consent. [Two guides](
 
 ### The status page
 
-11. **It speaks as visitors do.** For each server, by a name that the host gives it for others, it says how *Websites*, *Email*, *Databases* and *The panel* are: works, has trouble, is away, or is being worked on. The name servers are one for all. A host with one server can leave its name out.
+11. **It speaks as visitors do.** For each server, by a name that the host gives it for others, it says how *Websites*, *Email* and *Databases* are: works, has trouble, is away, or is being worked on. *The panel* and the *Name servers* are one for all. A host with one server can leave its name out.
 12. **It knows by itself** (Q2). What Innkeeper's [monitoring](0029-monitoring-firewall-and-guard.md) finds wrong with a server or a service stands there after five minutes, and that it is over once it is. Only what concerns many is there: never one customer's site, a name, or how somebody attacks us.
 13. **The staff say more.** They write what they know, and what they do. Each entry has its time. They can write one that Innkeeper did not find, and say of one that it is a false alarm, which takes it away. The page has what was in the last 90 days.
 14. **Planned work** has a beginning, an end and a text. It stands there a week before, and goes to those customers by email whose projects are on that server. What fails meanwhile is part of it, and nobody gets an alert twice.
@@ -84,10 +84,10 @@ Emails that a contract needs may go out without anybody's consent. [Two guides](
 
 ## Consequences
 
-- Tables: `help_pages`, `help_pictures`, `news`, `news_read`, `status_parts`, `status_entries`, `status_words`, `status_place`.
-- New: `internal/answers` (help pages and news), `internal/status`, and a small client that puts a file into a bucket, which needs about a hundred lines and no new dependency. Contracts `innkeeper.answers.v1` and `innkeeper.status.v1`.
+- Tables: `help_pages`, `help_pictures`, `news`, `news_texts`, `news_read`, `status_settings`, `status_servers`, `status_entries`, `status_words`, `status_place`.
+- New: `internal/answers` (help pages, news, and what stands on the status page), and `internal/statuspage`, which makes its files. A file goes into a bucket with the small client that backups have already, and no new dependency. The contract is `innkeeper.answers.v1`.
 - **A status page that is always green is a promise.** What Innkeeper does not look at, it cannot tell: from outside, only the watchdog looks.
-- **A wrong word on it is public.** The staff see before they save how it will look.
+- **A wrong word on it is public.** There is no page before the host turns it on, and each word on it can be changed or taken away at once.
 
 ## The slice in pull requests
 

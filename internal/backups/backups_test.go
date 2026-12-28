@@ -860,6 +860,9 @@ SELECT oid::regclass::text FROM t ORDER BY 1`)
 		if strings.HasPrefix(table, "ticket") || table == "support_email_texts" {
 			continue // between whoever asked and the host: others who may read the backup do not read that
 		}
+		if strings.HasPrefix(table, "status_") {
+			continue // about servers, by way of their alerts
+		}
 		if table == "reported_projects" {
 			continue // the staff's: the customer does not read what was reported, and when
 		}

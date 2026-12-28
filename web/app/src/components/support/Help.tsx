@@ -29,6 +29,7 @@ import { type FormEvent, useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatTime } from "../../lib/format.ts";
 import { myStates, topicLabels, topics } from "../../lib/support.ts";
+import { StatusNotices } from "../answers/Status.tsx";
 import { AddFiles, Secret, useAddedFiles } from "./Files.tsx";
 import { Fitting, helpLanguage } from "./Pages.tsx";
 import { Trouble } from "./Trouble.tsx";
@@ -222,6 +223,7 @@ function Ask({ places, onCancel }: { places: HelpPlace[]; onCancel: () => void }
             <Things kind="bill" label="Bills" things={place.bills} />
           </SelectField>
         )}
+        <StatusNotices />
         {kind === "project" && <Trouble key={id} projectId={id} />}
         <Field
           label="In a few words"

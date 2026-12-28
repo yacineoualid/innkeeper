@@ -1,0 +1,237 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.answers.v1;
+
+import "google/protobuf/timestamp.proto";
+import "innkeeper/options/v1/options.proto";
+
+// StatusService says how things are with the host's servers (ADR-0055, decisions 11 to 15). The page for
+// everybody is at /status/, and is no part of the web app.
+service StatusService {
+  // ReadStatus returns what goes on now and what is planned for the next week. For somebody who is signed
+  // in it says whether that concerns their projects.
+  rpc ReadStatus(ReadStatusRequest) returns (ReadStatusResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.access) = ACCESS_PUBLIC;
+  }
+}
+
+// StatusEditorService is where the staff say more than Innkeeper knows by itself.
+service StatusEditorService {
+  rpc ReadStatusDesk(ReadStatusDeskRequest) returns (ReadStatusDeskResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "answers.manage";
+  }
+
+  // SaveStatusSettings says whether there is a page, and what the servers are called on it.
+  rpc SaveStatusSettings(SaveStatusSettingsRequest) returns (SaveStatusSettingsResponse) {
+    option (innkeeper.options.v1.permission) = "answers.manage";
+  }
+
+  // SaveFault writes down that something is wrong, or changes what a fault is about.
+  rpc SaveFault(SaveFaultRequest) returns (SaveFaultResponse) {
+    option (innkeeper.options.v1.permission) = "answers.manage";
+  }
+
+  // SaveWork plans work, or changes it.
+  rpc SaveWork(SaveWorkRequest) returns (SaveWorkResponse) {
+    option (innkeeper.options.v1.permission) = "answers.manage";
+  }
+
+  // SayOnStatus adds words to a fault or to work, and can say that it is over.
+  rpc SayOnStatus(SayOnStatusRequest) returns (SayOnStatusResponse) {
+    option (innkeeper.options.v1.permission) = "answers.manage";
+  }
+
+  // JudgeFault shows a fault that Innkeeper found, or takes it away as a false alarm.
+  rpc JudgeFault(JudgeFaultRequest) returns (JudgeFaultResponse) {
+    option (innkeeper.options.v1.permission) = "answers.manage";
+  }
+
+  // DeleteStatusEntry deletes a fault that the staff wrote down, or work. It can tell those who got a
+  // letter about it that the work does not take place.
+  rpc DeleteStatusEntry(DeleteStatusEntryRequest) returns (DeleteStatusEntryResponse) {
+    option (innkeeper.options.v1.permission) = "answers.manage";
+  }
+}
+
+// StatusPart is what visitors and customers use of a server.
+enum StatusPart {
+  STATUS_PART_UNSPECIFIED = 0;
+  STATUS_PART_SITES = 1;
+  STATUS_PART_EMAIL = 2;
+  STATUS_PART_DATABASES = 3;
+  // One for all servers.
+  STATUS_PART_PANEL = 4;
+  // One for all servers.
+  STATUS_PART_NAME_SERVERS = 5;
+}
+
+// StatusState is how a part is.
+enum StatusState {
+  STATUS_STATE_UNSPECIFIED = 0;
+  STATUS_STATE_WORKS = 1;
+  // Work that was planned goes on.
+  STATUS_STATE_WORKED_ON = 2;
+  STATUS_STATE_TROUBLE = 3;
+  STATUS_STATE_AWAY = 4;
+}
+
+// StatusWords is what the staff said at some time.
+message StatusWords {
+  google.protobuf.Timestamp at = 1;
+  // In one language or both.
+  repeated StatusText texts = 2;
+}
+
+message StatusText {
+  // "en" or "de".
+  string language = 1;
+  string text = 2;
+}
+
+// StatusEntry is a fault, or planned work.
+message StatusEntry {
+  string id = 1;
+  bool work = 2;
+  // Empty for all servers.
+  string server_id = 3;
+  // What the server is called on the page. Empty if there is one alone, or for all.
+  string server = 4;
+  repeated StatusPart parts = 5;
+  // TROUBLE or AWAY for a fault.
+  StatusState state = 6;
+  google.protobuf.Timestamp began_at = 7;
+  // When it was over. For work, when it is planned to be. Unset while a fault goes on.
+  google.protobuf.Timestamp ends_at = 8;
+  // The oldest first.
+  repeated StatusWords words = 9;
+  // Whether whoever is signed in has a project that it is about.
+  bool concerns_you = 10;
+}
+
+message ReadStatusRequest {}
+
+message ReadStatusResponse {
+  // Whether there is a page. Without one there is nothing else here.
+  bool shown = 1;
+  // Where the page is.
+  string url = 2;
+  repeated StatusEntry entries = 3;
+}
+
+message ReadStatusDeskRequest {}
+
+// StatusServer is a server as the page has it.
+message StatusServer {
+  string id = 1;
+  // Its host name, which is not on the page.
+  string host_name = 2;
+  // What it is called there. Empty: "Server" and a number.
+  string name = 3;
+  string shown_as = 4;
+  repeated StatusPart parts = 5;
+  uint32 customers = 6;
+}
+
+// DeskEntry is an entry with what only the staff see.
+message DeskEntry {
+  StatusEntry entry = 1;
+  // Innkeeper found it by itself.
+  bool found = 2;
+  // It is on the page. One that was found can wait for the staff.
+  bool shown = 3;
+  bool false_alarm = 4;
+  // For work: whether a letter goes to those customers, and when it did.
+  bool email = 5;
+  google.protobuf.Timestamp emailed_at = 6;
+  uint32 emailed_customers = 7;
+}
+
+message ReadStatusDeskResponse {
+  bool shown = 1;
+  // What Innkeeper finds stands on the page by itself.
+  bool by_itself = 2;
+  string url = 3;
+  repeated StatusServer servers = 4;
+  // The parts that are one for all.
+  repeated StatusPart common = 5;
+  // What goes on and what comes, and what was in the last 90 days, the newest first.
+  repeated DeskEntry entries = 6;
+  // Whether there is a relay for emails.
+  bool emails = 7;
+}
+
+message SaveStatusSettingsRequest {
+  bool shown = 1;
+  bool by_itself = 2;
+  // What servers are called, by their ID. Those that are left out keep their name.
+  map<string, string> names = 3;
+}
+
+message SaveStatusSettingsResponse {}
+
+message SaveFaultRequest {
+  // Empty for a new one.
+  string id = 1;
+  // Empty for all servers.
+  string server_id = 2;
+  repeated StatusPart parts = 3;
+  StatusState state = 4;
+  // Unset: now.
+  google.protobuf.Timestamp began_at = 5;
+  // Only for a new one. May be empty.
+  repeated StatusText texts = 6;
+}
+
+message SaveFaultResponse {
+  string id = 1;
+}
+
+message SaveWorkRequest {
+  // Empty for new work.
+  string id = 1;
+  string server_id = 2;
+  repeated StatusPart parts = 3;
+  google.protobuf.Timestamp begins_at = 4;
+  google.protobuf.Timestamp ends_at = 5;
+  // What is done, and what one notices of it.
+  repeated StatusText texts = 6;
+  // A letter goes to the owners of those customers, a week before at the earliest.
+  bool email = 7;
+  // If the letter went out already: it goes out again, as something else is right now.
+  bool again = 8;
+}
+
+message SaveWorkResponse {
+  string id = 1;
+}
+
+message SayOnStatusRequest {
+  string id = 1;
+  // May be empty if it is over.
+  repeated StatusText texts = 2;
+  bool over = 3;
+}
+
+message SayOnStatusResponse {}
+
+message JudgeFaultRequest {
+  string id = 1;
+  // It is on the page, or not.
+  bool shown = 2;
+  // There was nothing. It is not on the page then, whatever shown says.
+  bool false_alarm = 3;
+}
+
+message JudgeFaultResponse {}
+
+message DeleteStatusEntryRequest {
+  string id = 1;
+  // Whoever got a letter about the work gets one that it does not take place.
+  bool tell = 2;
+}
+
+message DeleteStatusEntryResponse {}

@@ -44,6 +44,7 @@ type harness struct {
 	told      map[uuid.UUID][]string
 	languages map[uuid.UUID]string
 	nobody    uuid.UUID
+	started   time.Time // when the machine did
 	noRelay   bool
 	broken    error
 }
@@ -57,7 +58,9 @@ func newHarness(t *testing.T) *harness {
 		Host: func(_ context.Context, _ *db.Queries, customer uuid.UUID) (suspend.Host, error) {
 			return suspend.Host{Name: "Ada Hosting", Language: cmp.Or(h.languages[customer], "en")}, nil
 		},
-		Emails: func(context.Context, *db.Queries) (bool, error) { return !h.noRelay, nil },
+		Emails:  func(context.Context, *db.Queries) (bool, error) { return !h.noRelay, nil },
+		Zone:    func(context.Context, *db.Queries) (*time.Location, error) { return time.LoadLocation("Europe/Berlin") },
+		Started: func() time.Time { return h.started },
 		Tell: func(_ context.Context, _ pgx.Tx, _ *db.Queries, customer uuid.UUID, subject, text string) (bool, error) {
 			if h.broken != nil {
 				return false, h.broken

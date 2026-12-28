@@ -1,0 +1,92 @@
+<!doctype html>
+{{- define "both"}}<span lang="en">{{.EN}}</span><span lang="de">{{.DE}}</span>{{end}}
+{{- define "time"}}<time datetime="{{clock .}}">{{plain .}}</time>{{end}}
+{{- define "item"}}
+      <li id="e-{{.ID}}">
+        <h3>{{range $i, $p := .Parts}}{{if $i}}, {{end}}{{template "both" $p}}{{end}}{{if .Server}} <small>{{.Server}}</small>{{else if .All}} <small>{{template "both" say "all"}}</small>{{end}} <b class="{{.Class}}">{{template "both" .State}}</b></h3>
+        <p class="when">
+          {{- if .Ends.IsZero}}{{template "both" say "since"}} {{template "time" .Began}}
+          {{- else}}{{template "both" say "from"}} {{template "time" .Began}} {{template "both" say "until"}} {{template "time" .Ends}}{{end}}</p>
+        {{- if .Words}}
+        <ol>
+          {{- range .Words}}
+          <li>{{template "time" .At}}
+            {{- if .EN}}<p lang="en"{{if not .DE}} class="alone"{{end}}>{{.EN}}</p>{{end}}
+            {{- if .DE}}<p lang="de"{{if not .EN}} class="alone"{{end}}>{{.DE}}</p>{{end}}</li>
+          {{- end}}
+        </ol>
+        {{- end}}
+      </li>
+{{- end}}
+<html lang="{{.Language}}" data-show="{{.Language}}">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="{{.Policy}}">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>{{.Host}} – Status</title>
+<link rel="alternate" type="application/atom+xml" href="feed.xml">
+<style>{{.CSS}}</style>
+</head>
+<body>
+<header>
+  <p>{{.Host}}</p>
+  <nav><a href="#en" lang="en" hreflang="en">English</a> <a href="#de" lang="de" hreflang="de">Deutsch</a></nav>
+</header>
+<main data-version="{{.Version}}">
+  <div id="silent" role="alert" hidden>
+    <h1>{{template "both" say "silent"}}</h1>
+    <p>{{template "both" say "silentwhy"}} <time id="last"></time>.</p>
+  </div>
+  <h1 id="overall" class="{{.Class}}">{{template "both" .Overall}}</h1>
+  {{- if .Now}}
+  <section aria-labelledby="now">
+    <h2 id="now">{{template "both" say "now"}}</h2>
+    <ul class="entries">{{range .Now}}{{template "item" .}}{{end}}
+    </ul>
+  </section>
+  {{- end}}
+  {{- if .Coming}}
+  <section aria-labelledby="soon">
+    <h2 id="soon">{{template "both" say "soon"}}</h2>
+    <ul class="entries">{{range .Coming}}{{template "item" .}}{{end}}
+    </ul>
+  </section>
+  {{- end}}
+  <section id="how" aria-labelledby="state">
+    <h2 id="state">{{template "both" say "state"}}</h2>
+    <div class="groups">
+      {{- range .Groups}}
+      <div>
+        {{- if .Name}}
+        <h3>{{.Name}}</h3>
+        {{- else if .All}}
+        <h3>{{template "both" say "common"}}</h3>
+        {{- end}}
+        <ul class="parts">
+          {{- range .Rows}}
+          <li>{{template "both" .Name}} <b class="{{.Class}}">{{template "both" .State}}</b></li>
+          {{- end}}
+        </ul>
+      </div>
+      {{- end}}
+    </div>
+    <p class="note">{{template "both" say "unasked"}}</p>
+  </section>
+  <section aria-labelledby="lately">
+    <h2 id="lately">{{template "both" say "lately"}}</h2>
+    {{- if .Past}}
+    <ul class="entries">{{range .Past}}{{template "item" .}}{{end}}
+    </ul>
+    {{- else}}
+    <p>{{template "both" say "nothing"}}</p>
+    {{- end}}
+  </section>
+</main>
+<footer>
+  <p><a href="{{.Panel}}">{{template "both" say "panel"}}</a> <a href="feed.xml">{{template "both" say "feed"}}</a> <span class="script">{{template "both" say "times"}}</span></p>
+  <noscript><p>{{template "both" say "noscript"}}</p></noscript>
+</footer>
+<script>{{.JS}}</script>
+</body>
+</html>

@@ -587,7 +587,7 @@ func newServices(ctx context.Context, o options, st *store.Store, keyring *secre
 			return noticeSvc.Send(ctx, tx, q, nil, notices.Reports, subject, text)
 		},
 	}, log)
-	answerSvc, err := answers.New(st, answers.Config{PublicURL: o.publicURL, Host: reports.HostFor, Emails: noticeSvc.Emails, Tell: noticeSvc.Tell}, log)
+	answerSvc, err := answers.New(st, answers.Config{PublicURL: o.publicURL, Host: reports.HostFor, Emails: noticeSvc.Emails, Tell: noticeSvc.Tell, Zone: sales.Zone}, log)
 	if err != nil {
 		return nil, err
 	}
@@ -783,6 +783,7 @@ func serve(ctx context.Context, o options, log *slog.Logger) int {
 	background.Go(func() { all.reports.Run(serveCtx) })
 	background.Go(func() { all.support.Run(serveCtx) })
 	background.Go(func() { all.answers.Run(serveCtx) })
+	background.Go(func() { all.answers.RunStatus(serveCtx) })
 	background.Go(func() { all.support.RunMailboxes(serveCtx) })
 	background.Go(func() { all.support.RunScans(serveCtx) })
 	background.Go(func() { all.domains.Run(serveCtx) })

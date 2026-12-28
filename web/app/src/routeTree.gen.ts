@@ -44,6 +44,7 @@ import { Route as PanelPeopleRouteImport } from './routes/panel/people'
 import { Route as PanelProductsRouteImport } from './routes/panel/products'
 import { Route as PrototypesPanelRouteImport } from './routes/prototypes/panel'
 import { Route as ConsoleAnswersNewsRouteImport } from './routes/console/answers.news'
+import { Route as ConsoleAnswersStatusRouteImport } from './routes/console/answers.status'
 import { Route as ConsoleAnswersChar123PageIdChar125RouteImport } from './routes/console/answers.{-$pageId}'
 import { Route as ConsoleCustomersCustomerIdRouteImport } from './routes/console/customers_.$customerId'
 import { Route as ConsoleSalesChar123SectionChar125RouteImport } from './routes/console/sales.{-$section}'
@@ -234,6 +235,11 @@ const ConsoleAnswersNewsRoute = ConsoleAnswersNewsRouteImport.update({
   path: '/answers/news',
   getParentRoute: () => ConsoleRouteRoute,
 } as any)
+const ConsoleAnswersStatusRoute = ConsoleAnswersStatusRouteImport.update({
+  id: '/answers/status',
+  path: '/answers/status',
+  getParentRoute: () => ConsoleRouteRoute,
+} as any)
 const ConsoleAnswersChar123PageIdChar125Route =
   ConsoleAnswersChar123PageIdChar125RouteImport.update({
     id: '/answers/{-$pageId}',
@@ -348,6 +354,7 @@ export interface FileRoutesByFullPath {
   '/console/': typeof ConsoleIndexRoute
   '/panel/': typeof PanelIndexRoute
   '/console/answers/news': typeof ConsoleAnswersNewsRoute
+  '/console/answers/status': typeof ConsoleAnswersStatusRoute
   '/console/answers/{-$pageId}': typeof ConsoleAnswersChar123PageIdChar125Route
   '/console/customers/$customerId': typeof ConsoleCustomersCustomerIdRoute
   '/console/sales/{-$section}': typeof ConsoleSalesChar123SectionChar125Route
@@ -397,6 +404,7 @@ export interface FileRoutesByTo {
   '/console': typeof ConsoleIndexRoute
   '/panel': typeof PanelIndexRoute
   '/console/answers/news': typeof ConsoleAnswersNewsRoute
+  '/console/answers/status': typeof ConsoleAnswersStatusRoute
   '/console/answers/{-$pageId}': typeof ConsoleAnswersChar123PageIdChar125Route
   '/console/customers/$customerId': typeof ConsoleCustomersCustomerIdRoute
   '/console/sales/{-$section}': typeof ConsoleSalesChar123SectionChar125Route
@@ -449,6 +457,7 @@ export interface FileRoutesById {
   '/console/': typeof ConsoleIndexRoute
   '/panel/': typeof PanelIndexRoute
   '/console/answers/news': typeof ConsoleAnswersNewsRoute
+  '/console/answers/status': typeof ConsoleAnswersStatusRoute
   '/console/answers/{-$pageId}': typeof ConsoleAnswersChar123PageIdChar125Route
   '/console/customers_/$customerId': typeof ConsoleCustomersCustomerIdRoute
   '/console/sales/{-$section}': typeof ConsoleSalesChar123SectionChar125Route
@@ -502,6 +511,7 @@ export interface FileRouteTypes {
     | '/console/'
     | '/panel/'
     | '/console/answers/news'
+    | '/console/answers/status'
     | '/console/answers/{-$pageId}'
     | '/console/customers/$customerId'
     | '/console/sales/{-$section}'
@@ -551,6 +561,7 @@ export interface FileRouteTypes {
     | '/console'
     | '/panel'
     | '/console/answers/news'
+    | '/console/answers/status'
     | '/console/answers/{-$pageId}'
     | '/console/customers/$customerId'
     | '/console/sales/{-$section}'
@@ -602,6 +613,7 @@ export interface FileRouteTypes {
     | '/console/'
     | '/panel/'
     | '/console/answers/news'
+    | '/console/answers/status'
     | '/console/answers/{-$pageId}'
     | '/console/customers_/$customerId'
     | '/console/sales/{-$section}'
@@ -880,6 +892,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ConsoleAnswersNewsRouteImport
       parentRoute: typeof ConsoleRouteRoute
     }
+    '/console/answers/status': {
+      id: '/console/answers/status'
+      path: '/answers/status'
+      fullPath: '/console/answers/status'
+      preLoaderRoute: typeof ConsoleAnswersStatusRouteImport
+      parentRoute: typeof ConsoleRouteRoute
+    }
     '/console/answers/{-$pageId}': {
       id: '/console/answers/{-$pageId}'
       path: '/answers/{-$pageId}'
@@ -999,6 +1018,7 @@ interface ConsoleRouteRouteChildren {
   ConsoleUpdatesRoute: typeof ConsoleUpdatesRoute
   ConsoleIndexRoute: typeof ConsoleIndexRoute
   ConsoleAnswersNewsRoute: typeof ConsoleAnswersNewsRoute
+  ConsoleAnswersStatusRoute: typeof ConsoleAnswersStatusRoute
   ConsoleAnswersChar123PageIdChar125Route: typeof ConsoleAnswersChar123PageIdChar125Route
   ConsoleCustomersCustomerIdRoute: typeof ConsoleCustomersCustomerIdRoute
   ConsoleSalesChar123SectionChar125Route: typeof ConsoleSalesChar123SectionChar125Route
@@ -1026,6 +1046,7 @@ const ConsoleRouteRouteChildren: ConsoleRouteRouteChildren = {
   ConsoleUpdatesRoute: ConsoleUpdatesRoute,
   ConsoleIndexRoute: ConsoleIndexRoute,
   ConsoleAnswersNewsRoute: ConsoleAnswersNewsRoute,
+  ConsoleAnswersStatusRoute: ConsoleAnswersStatusRoute,
   ConsoleAnswersChar123PageIdChar125Route:
     ConsoleAnswersChar123PageIdChar125Route,
   ConsoleCustomersCustomerIdRoute: ConsoleCustomersCustomerIdRoute,

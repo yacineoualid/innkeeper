@@ -68,13 +68,13 @@ func (q *Queries) ChangeNews(ctx context.Context, arg ChangeNewsParams) error {
 	return err
 }
 
-const customersOnServer = `-- name: CustomersOnServer :many
-SELECT DISTINCT a.customer_id::uuid AS id FROM hosting_accounts a WHERE a.node_id = $1 AND a.removed_at IS NULL AND a.customer_id IS NOT NULL ORDER BY 1
+const customersOnServers = `-- name: CustomersOnServers :many
+SELECT DISTINCT a.customer_id::uuid AS id FROM hosting_accounts a WHERE a.node_id = ANY ($1::uuid[]) AND a.removed_at IS NULL AND a.customer_id IS NOT NULL ORDER BY 1
 `
 
-// Those who have a project on a server.
-func (q *Queries) CustomersOnServer(ctx context.Context, nodeID uuid.UUID) ([]uuid.UUID, error) {
-	rows, err := q.db.Query(ctx, customersOnServer, nodeID)
+// Those who have a project on one of some servers.
+func (q *Queries) CustomersOnServers(ctx context.Context, nodeIds []uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, customersOnServers, nodeIds)
 	if err != nil {
 		return nil, err
 	}
