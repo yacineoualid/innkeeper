@@ -106,6 +106,9 @@ interface PartProps {
 }
 
 function about(d: OwnDomain, registrar: string): string {
+  if (d.state === OwnDomainState.WENT_BACK) {
+    return `Its contract is over, and it went back to its registry${d.leftAt ? ` on ${formatDate(d.leftAt)}` : ""}. Anybody can register it now.`;
+  }
   if (d.state === OwnDomainState.LEFT) {
     return `It is with another provider${d.leftAt ? ` since ${formatDate(d.leftAt)}` : ""}. Its contract here has ended.`;
   }
@@ -189,6 +192,15 @@ function NextYear({ customerId, domain: d }: { customerId: string; domain: OwnDo
       What you have
     </Link>
   );
+  if (d.goesBackAt) {
+    return (
+      <Notice tone="warning" title={`It goes back to its registry on ${formatTime(d.goesBackAt)}`}>
+        Its contract is over, as you withdrew from it. Then your site and your mail stop working
+        there, and anybody can register it. If you want to keep it, get the code below before that.
+        Then it stays until you have moved it to another provider.
+      </Notice>
+    );
+  }
   if (d.renewal === DomainRenewal.ENDS) {
     const over = !!d.contractEndsOn && timestampMs(d.contractEndsOn) < Date.now();
     return (

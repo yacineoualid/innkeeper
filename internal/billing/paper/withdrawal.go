@@ -35,8 +35,15 @@ type Withdrawal struct {
 	// Kept is what they pay for the Days until it came in. Nil for nothing.
 	Kept *salesv1.Money
 	Days int
+	// HadBack says that some of that is for getting a domain back.
+	HadBack bool
 	// Renewal says that it is about a renewal, and not about the order.
 	Renewal bool
+	// Domain is one that they have by it, and Goes when it goes back to its registry: zero for now.
+	// Taken says that they have the code to move it, which they get at Move. Empty for none.
+	Domain, Move string
+	Goes         time.Time
+	Taken        bool
 	// Take is where they find what is in the project's backups, and Until the day on which it is
 	// removed.
 	Take  string
@@ -50,6 +57,8 @@ type withdrawalWords struct {
 	stopsSubject, stops, stopsProject, stopsWhat, stopsBack, wasNotUs string
 
 	doneSubject, done, project, take, until, back, backTo, backBy, moving, kept, keptAgain, day, days, nothing string
+
+	domain, domainNow, domainTaken, keptBack, keptBackDays string
 
 	reason, credit string
 }
@@ -80,7 +89,12 @@ var withdrawalsIn = map[string]withdrawalWords{
 		kept:        "%s of what you paid is for the %s on which you had it, as you asked us to begin at once.",
 		keptAgain:   "%s of what you paid is for the %s on which you had it since the renewal.",
 		day:         "day", days: "%d days",
-		nothing: "You owe nothing more for it. The credit note comes with another email.",
+		nothing:      "You owe nothing more for it. The credit note comes with another email.",
+		domain:       "On %s, the domain %s goes back to its registry. Then your site and your mail stop working there, and anybody can register it. If you want to keep it, get the code before that with which it moves to another provider: %s",
+		domainNow:    "The domain %s goes back to its registry now. Your site and your mail do not work there any more, and anybody can register it.",
+		domainTaken:  "You have the code with which the domain %s moves to another provider. So it stays registered until you have done that. It is not renewed.",
+		keptBack:     "%s of what you paid is for getting the domain back, as you asked us to begin at once.",
+		keptBackDays: "%s of what you paid is for getting the domain back, and for the %s on which you had it, as you asked us to begin at once.",
 
 		reason: "The contract for this project was withdrawn from on %s.",
 		credit: "Withdrawal from %s on %s.",
@@ -110,7 +124,12 @@ var withdrawalsIn = map[string]withdrawalWords{
 		kept:        "%s von dem, was Sie bezahlt haben, sind für %s, an denen Sie es hatten, weil Sie uns gebeten haben, sofort zu beginnen.",
 		keptAgain:   "%s von dem, was Sie bezahlt haben, sind für %s seit der Verlängerung, an denen Sie es hatten.",
 		day:         "den einen Tag", days: "die %d Tage",
-		nothing: "Sie schulden dafür nichts mehr. Die Gutschrift kommt mit einer weiteren E-Mail.",
+		nothing:      "Sie schulden dafür nichts mehr. Die Gutschrift kommt mit einer weiteren E-Mail.",
+		domain:       "Am %s geht die Domain %s zurück an die Vergabestelle. Dann funktionieren Ihre Website und Ihre E-Mail dort nicht mehr, und jeder kann sie registrieren. Wenn Sie sie behalten möchten, holen Sie sich vorher den Code, mit dem sie zu einem anderen Anbieter umzieht: %s",
+		domainNow:    "Die Domain %s geht jetzt zurück an die Vergabestelle. Ihre Website und Ihre E-Mail funktionieren dort nicht mehr, und jeder kann sie registrieren.",
+		domainTaken:  "Sie haben den Code, mit dem die Domain %s zu einem anderen Anbieter umzieht. Sie bleibt deshalb registriert, bis Sie das getan haben. Verlängert wird sie nicht.",
+		keptBack:     "%s von dem, was Sie bezahlt haben, sind für das Zurückholen der Domain, weil Sie uns gebeten haben, sofort zu beginnen.",
+		keptBackDays: "%s von dem, was Sie bezahlt haben, sind für das Zurückholen der Domain und für %s, an denen Sie sie hatten, weil Sie uns gebeten haben, sofort zu beginnen.",
 
 		reason: "Der Vertrag für dieses Projekt wurde am %s widerrufen.",
 		credit: "Widerruf von %s am %s.",
@@ -157,6 +176,20 @@ func (x Withdrawal) Receipt() (subject, text string) {
 	return fmt.Sprintf(w.subject, x.Host), write(in, x.Host, x.Text()+"\n"+w.follows, w.notYou)
 }
 
+// goes says what becomes of the domain at a time, or now.
+func (x Withdrawal) goes(at time.Time) string {
+	w, _ := x.words()
+	switch {
+	case x.Domain == "":
+		return ""
+	case x.Taken:
+		return fmt.Sprintf(w.domainTaken, x.Domain)
+	case at.IsZero():
+		return fmt.Sprintf(w.domainNow, x.Domain)
+	}
+	return fmt.Sprintf(w.domain, x.moment(at), x.Domain, x.Move)
+}
+
 // Coming says to those who have the contract that somebody withdrew from it without signing in.
 func (x Withdrawal) Coming() (subject, text string) {
 	w, in := x.words()
@@ -164,7 +197,7 @@ func (x Withdrawal) Coming() (subject, text string) {
 	if x.Project != "" {
 		stops = fmt.Sprintf(w.stopsProject, x.moment(x.Stops), x.Project)
 	}
-	parts := []string{fmt.Sprintf(w.stops, x.moment(x.At), x.What, x.Name), stops}
+	parts := []string{fmt.Sprintf(w.stops, x.moment(x.At), x.What, x.Name), stops, x.goes(x.Stops)}
 	if x.Back.GetUnits() > 0 {
 		parts = append(parts, fmt.Sprintf(w.stopsBack, Money(x.Language, x.Back)))
 	}
@@ -185,6 +218,7 @@ func (x Withdrawal) Done() (subject, text string) {
 		}
 		parts = append(parts, project)
 	}
+	parts = append(parts, x.goes(x.Goes))
 	if x.Back.GetUnits() > 0 {
 		back := fmt.Sprintf(w.back, Money(x.Language, x.Back)) + " "
 		switch {
@@ -205,7 +239,12 @@ func (x Withdrawal) Done() (subject, text string) {
 			days = fmt.Sprintf(w.days, x.Days)
 		}
 		kept := w.kept
-		if x.Renewal {
+		switch {
+		case x.HadBack && x.Days == 0:
+			return fmt.Sprintf(w.doneSubject, x.What), write(in, x.Host, append(parts, fmt.Sprintf(w.keptBack, Money(x.Language, x.Kept)))...)
+		case x.HadBack:
+			kept = w.keptBackDays
+		case x.Renewal:
 			kept = w.keptAgain
 		}
 		parts = append(parts, fmt.Sprintf(kept, Money(x.Language, x.Kept), days))

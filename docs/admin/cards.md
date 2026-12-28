@@ -96,7 +96,7 @@ Visa, Mastercard and JCB tell Stripe early when somebody says that they did not 
 | **A [new customer](customers.md#new-customers)** | All of their projects are suspended at once, and their card is not kept any more. They get an email that says so, that Innkeeper did it by itself, and how to reach you | **Give the money back, and end it…**, or **Let them go on** |
 | **A customer whom you know** | Nothing | Ask them: often, somebody of the family paid, or did not know your name on the statement. If they did not pay, take the bill back, and [give the money back](#give-money-back). Then choose **All is well** |
 
-**Give the money back, and end it…** does all of it in one step. What they paid online goes back to where it came from. Their bills are taken back with credit notes, and all that they have ends today. Their projects stay suspended until you remove them, in case that somebody asks you about them. The shop looks twice at whoever comes with the same card.
+**Give the money back, and end it…** does all of it in one step. What they paid online goes back to where it came from. Their bills are taken back with credit notes, and all that they have ends today. Their [domains](selling-domains.md#ending-a-domain-and-withdrawing-from-one) go back to the registry. Their projects stay suspended until you remove them, in case that somebody asks you about them. The shop looks twice at whoever comes with the same card.
 
 **Let them go on** is for a warning that was wrong. All runs again within a minute, and they get an email.
 

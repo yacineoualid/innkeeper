@@ -320,9 +320,13 @@ func (h having) wanted(r db.LivingSubscriptionsRow, on *time.Time) (time.Time, e
 
 var inWords = regexp.MustCompile(`[^\p{L}\p{N}.-]+`)
 
+// aboutDomains are words around the name of a domain that do not say whether something else is meant.
+var aboutDomains = []string{"", "domain", "domains", "domainname", "die", "der", "the", "my", "meine", "meiner", "for", "für", "of", "contract", "vertrag"}
+
 // meant finds the one thing that somebody's words are about, among all that is theirs: by
 // its project, a domain of it or the product's name, or because there is only one. It
-// returns nil if that is not clear.
+// returns nil if that is not clear. A name can be that of a contract for a domain, and of a site in
+// their hosting. Then it is clear only if they say little more than that it is about the domain.
 func meant(ctx context.Context, q *db.Queries, all []having, words string) (having, *db.LivingSubscriptionsRow, error) {
 	type one struct {
 		h having
@@ -333,7 +337,7 @@ func meant(ctx context.Context, q *db.Queries, all []having, words string) (havi
 	for _, w := range inWords.Split(text, -1) {
 		said = append(said, strings.TrimPrefix(strings.Trim(w, ".-"), "www."))
 	}
-	var any, project, product []one
+	var any, project, product, domain []one
 	for _, h := range all {
 		for _, r := range h.all {
 			// Extras end with their project's hosting, or are ended in the panel.
@@ -341,6 +345,12 @@ func meant(ctx context.Context, q *db.Queries, all []having, words string) (havi
 				continue
 			}
 			any = append(any, one{h, r})
+			if r.Kind == kindDomain {
+				if slices.Contains(said, domainOf(r)) {
+					domain = append(domain, one{h, r})
+				}
+				continue
+			}
 			if strings.Contains(text, strings.ToLower(r.ProductName)) || strings.Contains(text, strings.ToLower(h.usual[r.Subscription.ProductID])) {
 				product = append(product, one{h, r})
 			}
@@ -356,6 +366,13 @@ func meant(ctx context.Context, q *db.Queries, all []having, words string) (havi
 				project = append(project, one{h, r})
 			}
 		}
+	}
+	if len(domain) > 0 {
+		if only := !slices.ContainsFunc(said, func(w string) bool { return !slices.Contains(aboutDomains, w) && w != domainOf(domain[0].r) }); len(domain) > 1 ||
+			(!only || !slices.Contains(said, "domain")) && len(project)+len(product) > 0 {
+			return having{}, nil, nil
+		}
+		return domain[0].h, &domain[0].r, nil
 	}
 	for _, found := range [][]one{project, product, any} {
 		if len(found) == 1 {

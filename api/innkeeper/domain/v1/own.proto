@@ -66,6 +66,8 @@ enum OwnDomainState {
   OWN_DOMAIN_STATE_OUT = 4;
   // It ran out, and nobody can have it back any more.
   OWN_DOMAIN_STATE_GONE = 5;
+  // They withdrew from it, and it went back to its registry.
+  OWN_DOMAIN_STATE_WENT_BACK = 6;
 }
 
 // HolderProof is whether the holder has confirmed their email address.
@@ -121,7 +123,7 @@ message OwnDomain {
   // Until then, a move can be refused, as the domain is new. Unset if that is over, or if its
   // registry has no such rule.
   google.protobuf.Timestamp stays_until = 19;
-  // When it moved away.
+  // When it moved away, or went back.
   google.protobuf.Timestamp left_at = 20;
   // Whether it is renewed for the next year.
   DomainRenewal renewal = 21;
@@ -137,6 +139,8 @@ message OwnDomain {
   google.protobuf.Timestamp back_until = 27;
   // It is paid, and comes back. If it is late, the staff have to do something about that.
   bool comes_back = 28;
+  // When it goes back to its registry, as they withdrew from it. Unset if it does not.
+  google.protobuf.Timestamp goes_back_at = 29;
 }
 
 message ListOwnDomainsRequest {

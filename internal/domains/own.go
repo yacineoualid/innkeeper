@@ -104,6 +104,9 @@ func (s *Service) there(ctx context.Context, customer, id string) (form.Caller, 
 	}
 	switch d.Domain.State {
 	case stateActive:
+		if d.Domain.GoesBackWhy == goesBackStolen {
+			return by, d, nil, errGoesBack
+		}
 	case stateOut:
 		return by, d, nil, errRanOut
 	default:
@@ -141,8 +144,11 @@ func (s *Service) ownMessage(r db.DomainsOfCustomerRow, c contract) *domainv1.Ow
 	}
 	switch d.State {
 	case stateEnded:
-		if m.State = domainv1.OwnDomainState_OWN_DOMAIN_STATE_GONE; d.EndedWhy == "left" {
+		switch m.State = domainv1.OwnDomainState_OWN_DOMAIN_STATE_GONE; d.EndedWhy {
+		case "left":
 			m.State, m.LeftAt = domainv1.OwnDomainState_OWN_DOMAIN_STATE_LEFT, moment(d.EndedAt)
+		case "went_back":
+			m.State, m.LeftAt = domainv1.OwnDomainState_OWN_DOMAIN_STATE_WENT_BACK, moment(d.EndedAt)
 		}
 		return m
 	case stateOut:
@@ -155,6 +161,9 @@ func (s *Service) ownMessage(r db.DomainsOfCustomerRow, c contract) *domainv1.Ow
 		return m
 	case stateActive:
 		m.State = domainv1.OwnDomainState_OWN_DOMAIN_STATE_THERE
+		if goesBack(d) && d.GoesBackWhy != goesBackStolen {
+			m.GoesBackAt = moment(d.GoesBackAt)
+		}
 	default:
 		m.Late = d.NextAt != nil && now.Sub(d.BeganAt) >= lateAfter
 		return m
@@ -473,6 +482,9 @@ func (s *Service) LockOwnDomain(ctx context.Context, req *domainv1.LockOwnDomain
 		now := s.now()
 		if err := s.tx(ctx, func(_ pgx.Tx, q *db.Queries) error {
 			if err := q.SetDomainLock(ctx, db.SetDomainLockParams{ID: d.Domain.ID}); err != nil {
+				return err
+			}
+			if err := q.DomainGoesBackLater(ctx, db.DomainGoesBackLaterParams{ID: d.Domain.ID, At: s.aDayLater(), Now: now}); err != nil {
 				return err
 			}
 			return by.Record(ctx, q, audit.ActionDomainLocked, "domain", d.Domain.ID, now, map[string]string{"domain": d.Domain.Name})

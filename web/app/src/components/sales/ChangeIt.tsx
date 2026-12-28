@@ -5,6 +5,7 @@ import { useQuery, useTransport } from "@connectrpc/connect-query";
 import {
   ChangeService,
   type Choice,
+  ProductKind,
   type Subscription,
   type Way,
   WayService,
@@ -19,6 +20,10 @@ import { periods } from "../../lib/sales.ts";
 import { plusTax } from "../../lib/taxes.ts";
 import { wayName } from "../../lib/ways.ts";
 import { goesOn, nameOf } from "./EndIt.tsx";
+
+/** Whether there can be something to choose in its place. An ending has one price, so not for a domain. */
+export const canChange = (s: Subscription) =>
+  goesOn(s) && !s.endsOn && s.kind !== ProductKind.DOMAIN;
 
 /** What a customer pays for a choice, with whatever tax is in it. */
 const pays = (c: Choice) =>
@@ -183,7 +188,7 @@ export function ChangeIt({
 }) {
   const queries = useQueryClient();
   const [open, setOpen] = useState(false);
-  if (!goesOn(s) || s.endsOn) return null;
+  if (!canChange(s)) return null;
   if (!open) {
     return (
       <div>

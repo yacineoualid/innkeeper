@@ -51,6 +51,25 @@ UPDATE domains SET state = 'back', next_at = @now::timestamptz WHERE order_id = 
 UPDATE domains SET state = 'lost', ended_at = @now::timestamptz, problem = '', stuck = false, next_at = NULL
 WHERE order_id = @order_id::uuid AND state IN ('ordered', 'back') AND asked_at IS NULL RETURNING subscription_id;
 
+-- name: DomainOfContract :one
+SELECT * FROM domains WHERE subscription_id = @subscription_id;
+
+-- name: DomainGoesBack :exec
+-- Its contract is over, and it goes back to the registry at a time.
+UPDATE domains SET goes_back_at = @at::timestamptz, goes_back_why = @why, next_at = @now::timestamptz WHERE subscription_id = @subscription_id AND state IN ('ordered', 'asked', 'active');
+
+-- name: DomainGoesBackLater :exec
+-- They wanted to take it along, and do not any more.
+UPDATE domains SET goes_back_at = greatest(goes_back_at, @at::timestamptz), next_at = @now::timestamptz WHERE id = @id AND goes_back_at IS NOT NULL;
+
+-- name: DomainWentBack :exec
+UPDATE domains SET state = 'ended', ended_why = 'went_back', ended_at = @now::timestamptz, goes_back_at = NULL, problem = '', stuck = false, next_at = NULL, move_at = NULL,
+    lead_since = NULL, lead_project_id = NULL, lead_servers = '{}' WHERE id = @id;
+
+-- name: DomainStaysToTheEnd :exec
+-- Its registry does not take it back. It is not renewed, and runs out.
+UPDATE domains SET goes_back_at = NULL, problem = '', stuck = false, told_at = NULL, next_at = NULL WHERE id = @id;
+
 -- name: GetDomain :one
 SELECT * FROM domains WHERE id = @id;
 

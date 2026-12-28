@@ -26,6 +26,10 @@ type Ending struct {
 	SaidBy string
 	// Project is the one that is suspended after that day. Empty for none.
 	Project string
+	// Domain is one that they have by it, and Registered until when it stays theirs. They can move it
+	// before, at Move. Empty for none.
+	Domain, Move string
+	Registered   time.Time
 	// Unpaid is the number of the bill that nobody paid, for which it has ended. Empty for none.
 	Unpaid string
 	// Take is where they find what is in the project's backups, and Until the day on which it is
@@ -45,6 +49,7 @@ type letters struct {
 	onSubject, on                                                              string
 	endedSubject, ended, endedAtOnce, endedProject, endedBack                  string
 	endedUnpaid, endedTake, endedUntil                                         string
+	domain, endedDomain                                                        string
 	reason, creditReason                                                       string
 	at                                                                         string // a time of day
 }
@@ -71,6 +76,8 @@ var lettersIn = map[string]letters{
 		endedTake:    "The project %s is suspended now. Its data is still there, and you can take it along: %s",
 		endedUntil:   "It will be removed around %s. We will write to you a week before.",
 		endedBack:    "You were billed %s for the time after that day. A credit note takes that back, and comes with another email. What you paid of it already is yours.",
+		domain:       "The domain %s stays registered for you until %s, and is not renewed. Then your site and your mail stop working there, and later anybody can register it. If you want to keep it, move it to another provider before that. You get the code for that here: %s",
+		endedDomain:  "The domain %s stays registered for you until %s all the same, and is not renewed. Until then, you can move it to another provider. You get the code for that here: %s",
 		reason:       "The contract for this project ended on %s.",
 		creditReason: "%s ends on %s.",
 		at:           "15:04",
@@ -96,6 +103,8 @@ var lettersIn = map[string]letters{
 		endedTake:    "Das Projekt %s ist jetzt gesperrt. Seine Daten sind noch da, und Sie können sie mitnehmen: %s",
 		endedUntil:   "Um den %s wird es entfernt. Eine Woche vorher schreiben wir Ihnen noch einmal.",
 		endedBack:    "Für die Zeit nach diesem Tag wurden Ihnen %s berechnet. Dafür bekommen Sie eine Gutschrift mit einer weiteren E-Mail. Was Sie davon schon bezahlt haben, gehört Ihnen.",
+		domain:       "Die Domain %s bleibt bis zum %s für Sie registriert und wird nicht verlängert. Dann funktionieren Ihre Website und Ihre E-Mail dort nicht mehr, und später kann jeder sie registrieren. Wenn Sie sie behalten möchten, ziehen Sie sie vorher zu einem anderen Anbieter um. Den Code dafür bekommen Sie hier: %s",
+		endedDomain:  "Die Domain %s bleibt trotzdem bis zum %s für Sie registriert und wird nicht verlängert. Bis dahin können Sie sie zu einem anderen Anbieter umziehen. Den Code dafür bekommen Sie hier: %s",
 		reason:       "Der Vertrag für dieses Projekt endete am %s.",
 		creditReason: "%s endet am %s.",
 		at:           "15:04 Uhr",
@@ -140,6 +149,9 @@ func (e Ending) Confirm() (subject, text string) {
 	if e.Project != "" {
 		parts = append(parts, fmt.Sprintf(l.project, e.Project))
 	}
+	if e.Domain != "" {
+		parts = append(parts, fmt.Sprintf(l.domain, e.Domain, w.on(e.Registered), e.Move))
+	}
 	if len(e.Extras) > 0 {
 		parts = append(parts, fmt.Sprintf(l.extras, strings.Join(e.Extras, ", ")))
 	}
@@ -175,6 +187,10 @@ func (e Ending) Ended() (subject, text string) {
 		if e.Until != nil {
 			parts = append(parts, fmt.Sprintf(l.endedUntil, w.on(*e.Until)))
 		}
+	}
+	// One that ends with its contract has an email of its own.
+	if e.Domain != "" && e.Registered.Sub(e.Last) > 7*24*time.Hour {
+		parts = append(parts, fmt.Sprintf(l.endedDomain, e.Domain, w.on(e.Registered), e.Move))
 	}
 	if e.Back.GetUnits() > 0 {
 		parts = append(parts, fmt.Sprintf(l.endedBack, Money(e.Language, e.Back)))

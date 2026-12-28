@@ -52,6 +52,8 @@ type words struct {
 	isBackNowhere                                    string
 	overSubject, overText, overLost                  string
 	outReason                                        string
+	wentBackSubject, wentBackText                    string
+	stayEndSubject, stayEndText                      string
 }
 
 var in = map[string]words{
@@ -107,6 +109,9 @@ var in = map[string]words{
 		overSubject: "%s is gone", overText: "%s ran out on %s, and nobody had it back in time. The registry has it again, and anybody can register it. Its contract with us has ended, and you get no more bills for it.",
 		overLost:  "We are sorry: we could not get %s back. The registry does not give it out to you any more.",
 		outReason: "The domain %s was not renewed.",
+
+		wentBackSubject: "%s is back with its registry", wentBackText: "You withdrew from %s, so it went back to its registry. Your site and your mail do not work there any more, and anybody can register it.",
+		stayEndSubject: "%s stays registered until %s", stayEndText: "You withdrew from %s. Its registry does not take it back now, so it stays registered for you until %s, and then runs out. You owe nothing more for it. Until then, you can move it to another provider: you get the code for that on its page.",
 	},
 	"de": {
 		ready: "%s gehört Ihnen", until: "%s ist für Sie registriert, vorerst bis zum %s.", theirs: "%s ist für Sie registriert.",
@@ -160,6 +165,9 @@ var in = map[string]words{
 		overSubject: "%s ist nicht mehr da", overText: "%s ist am %s ausgelaufen, und niemand hat sie rechtzeitig zurückgeholt. Die Vergabestelle hat sie wieder, und jeder kann sie registrieren. Der Vertrag mit uns ist beendet, und Sie bekommen dafür keine Rechnungen mehr.",
 		overLost:  "Es tut uns leid: Wir konnten %s nicht zurückholen. Die Vergabestelle gibt sie nicht mehr an Sie heraus.",
 		outReason: "Die Domain %s wurde nicht verlängert.",
+
+		wentBackSubject: "%s ist wieder bei der Vergabestelle", wentBackText: "Sie haben %s widerrufen, deshalb ist sie zurück an die Vergabestelle gegangen. Ihre Website und Ihre E-Mail funktionieren dort nicht mehr, und jeder kann sie registrieren.",
+		stayEndSubject: "%s bleibt bis zum %s registriert", stayEndText: "Sie haben %s widerrufen. Die Vergabestelle nimmt sie jetzt nicht zurück. Sie bleibt deshalb bis zum %s für Sie registriert und läuft dann aus. Sie schulden dafür nichts mehr. Bis dahin können Sie sie zu einem anderen Anbieter umziehen: Den Code dafür bekommen Sie auf ihrer Seite.",
 	},
 }
 
@@ -362,3 +370,16 @@ func (w words) over(language, name string, ranOut time.Time, ordered bool) (stri
 }
 
 func (w words) notRenewed(name string) string { return fmt.Sprintf(w.outReason, name) }
+
+func (w words) wentBack(name string) (string, []string) {
+	return fmt.Sprintf(w.wentBackSubject, name), []string{fmt.Sprintf(w.wentBackText, name)}
+}
+
+// staysToTheEnd says that a registry does not take a domain back.
+func (w words) staysToTheEnd(language, name string, ends *time.Time) (string, []string) {
+	until := "?"
+	if ends != nil {
+		until = paper.Day(language, *ends)
+	}
+	return fmt.Sprintf(w.stayEndSubject, name, until), []string{fmt.Sprintf(w.stayEndText, name, until)}
+}

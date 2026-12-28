@@ -306,6 +306,14 @@ func Scenarios(t *testing.T, traits Traits, begin func(t *testing.T) (registrar.
 		if d := look(t, r, "example.com"); d.State != registrar.StateActive || !d.Ends.After(w.Now()) || w.Balance() != 20_00 {
 			t.Errorf("%+v, and there are %d left", d, w.Balance())
 		}
+		if err := r.SetLock(t.Context(), "example.com", false); err != nil && !errors.Is(err, registrar.ErrCannot) {
+			t.Fatal(err)
+		}
+		w.Set(func(w *World) { w.Keeps(true) })
+		if err := r.GiveBack(t.Context(), "example.com"); !errors.Is(err, registrar.ErrRefused) {
+			t.Errorf("a registry that does not take it: %v", err)
+		}
+		w.Set(func(w *World) { w.Keeps(false) })
 		fine(t, r.GiveBack(t.Context(), "example.com"))
 		if d, _ := w.Copy("example.com"); d.State != registrar.StateEnded {
 			t.Errorf("%+v", d)

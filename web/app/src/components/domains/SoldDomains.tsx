@@ -420,6 +420,14 @@ function NextYear({ domain: d }: { domain: SoldDomain }) {
       </p>
     );
   }
+  if (d.goesBackAt) {
+    return (
+      <p className="text-fg-muted">
+        Its contract is over before its year is. It goes back to its registry on{" "}
+        {formatTime(d.goesBackAt)}.
+      </p>
+    );
+  }
   if (d.renewal === DomainRenewal.ENDS) {
     return (
       <p className="text-fg-muted">Its contract ends, so it is not renewed and runs out then.</p>

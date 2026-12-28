@@ -285,7 +285,11 @@ func (s *Service) consents(ctx context.Context, db *db.Queries, q *quote) error 
 	}
 	switch {
 	case withdrawal.Applies(p.Buyer.Country):
-		add(shopv1.ConsentKind_CONSENT_KIND_BEGIN, w.begin)
+		begin := w.begin
+		if q.domain != nil && q.domain.BackLate {
+			begin = w.domain.beginBack
+		}
+		add(shopv1.ConsentKind_CONSENT_KIND_BEGIN, begin)
 	case p.Buyer.Country == "US" && (period.Period(p.Price.Period).Months() > 0 || p.Along != nil):
 		add(shopv1.ConsentKind_CONSENT_KIND_RENEWAL, fmt.Sprintf(w.renewal, q.laters()))
 	}

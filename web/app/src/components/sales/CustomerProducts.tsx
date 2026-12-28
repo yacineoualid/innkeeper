@@ -27,8 +27,8 @@ import { priceText } from "../../lib/sales.ts";
 import { can, Permission, useCurrentUser } from "../../lib/session.ts";
 import { Feature, useInstallation } from "../../lib/setup.ts";
 import { plusTax } from "../../lib/taxes.ts";
-import { ChangeForm } from "./ChangeIt.tsx";
-import { EndIt, goesOn, nameOf } from "./EndIt.tsx";
+import { ChangeForm, canChange } from "./ChangeIt.tsx";
+import { EndIt, nameOf } from "./EndIt.tsx";
 import { StaffEndIt } from "./StaffEndIt.tsx";
 import { SubscriptionItem } from "./SubscriptionItem.tsx";
 import { useRights, Waiting, WithdrawIt } from "./WithdrawIt.tsx";
@@ -367,7 +367,7 @@ function Changes({
             Billed until…
           </Button>
         )}
-        {!s.endsOn && goesOn(s) && (
+        {canChange(s) && (
           <Button onClick={() => setMode("change")} aria-label={`Change… ${name}`}>
             Change…
           </Button>

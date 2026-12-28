@@ -2,7 +2,7 @@
 
 Your customers can have a domain with their hosting, without going to somebody else for it. You sell it as a reseller of a **registrar**: that is who may register domains with the registries ([ADR-0053](../adr/0053-domains.md)). It is for a [commercial hosting service](products-and-prices.md).
 
-> **Being built.** Now people can find a domain and order it: in the shop together with hosting, and in their panel. They can also change where it leads and whose it is, and move it away. Domains are renewed each year, and one that ran out can be had back. Still to come: withdrawing from an order for a domain, and moving one here. So **do not sell domains to real customers yet**.
+> **Being built.** Now people can find a domain and order it: in the shop together with hosting, and in their panel. They can also change where it leads and whose it is, and move it away. Domains are renewed each year, and one that ran out can be had back. Whoever orders one can withdraw from that. Still to come: moving one here, and those that you have already. So **do not sell domains to real customers yet**.
 
 What you do with domains that you or your customers have already is in [Domains and DNS](domains.md).
 
@@ -52,7 +52,7 @@ Under each ending stands what is left for you of a year: your price without the 
 
 **You sell in other currencies, too?** Choose the currency above the list, and enter the prices for that one. Nothing is converted for your customers.
 
-**Whoever has a domain keeps the price** at which they took it, until you raise it for them: under **More**, **Earlier prices**, as with [other products](renewals.md#another-price-for-those-who-have-it).
+**Whoever has a domain keeps the price** at which they took it, until you raise or lower it for them: under **More**, **Earlier prices**, as with [other products](renewals.md#another-price-for-those-who-have-it).
 
 ### What the registrar charges
 
@@ -202,6 +202,23 @@ The same two are there for each domain that ran out, as long as somebody has a c
 **When nobody has it back in time**, the registry gives the domain to whoever comes first. The owners get an email, and their contract ends if it had not. If they had ordered it back, all of their money goes back.
 
 If one of you gets a domain back at the registrar's own page, Innkeeper notices within six hours, and goes on as if it had done that itself.
+
+## Ending a domain, and withdrawing from one
+
+A domain is a contract of its own, also if it was ordered with hosting. Each goes on without the other.
+
+**Whoever ends it** has it until the day until which it is paid. The page and the confirmation say until when it stays registered, that anybody can register it later, and that moving it to another provider before that is how one keeps it. Then it [runs out](#when-a-domain-runs-out). A consumer who ends it with a month's notice in a later year gets the rest of the year back, and the domain stays registered to its day all the same.
+
+**Consumers who [withdraw](shop.md#withdrawing) within 14 days** pay for the days until then, if they asked you to begin at once. What comes back is yours to bear: your registrar gives back nothing, as a rule.
+
+- **A day later, the domain goes back to its registry.** Until then, they can get the code on its page and take it along. Whoever has the code keeps the domain registered until it has moved.
+- **If the registry does not take it back**, it stays registered to its day, and nobody renews it. They get an email that says so. Some take domains back in the first days only.
+- **If it is not registered yet**, nobody registers it any more, and all of the money goes back.
+- **If they had it back** after it ran out, your price for that stays with you, once it is done. The order page has them agree to that.
+
+**On the page without a sign-in**, whoever enters the number of an order withdraws from all of it, the hosting and the domain. A name such as *tulips.com* can be both the domain and a site in the hosting. If it is not clear which one somebody means, Innkeeper ends neither, and [asks you](shop.md#withdrawing). That holds for [cancelling](renewals.md) there, too.
+
+**If a card was stolen**, and you [give the money back](cards.md#if-a-bank-warns-you), the domains that it paid go back to the registry at once. Nobody gets their codes any more.
 
 ## What your customers do with their domains
 

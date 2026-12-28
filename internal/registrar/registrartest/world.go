@@ -70,7 +70,8 @@ type World struct {
 	// lose is how many of the next answers get lost, after what they are about has happened.
 	lose int
 	// down says that nobody answers, and nothing happens.
-	down bool
+	down  bool
+	keeps bool
 	// slow says that registering takes a while.
 	slow bool
 	// refuses are names of holders and of name servers that no registry takes.
@@ -139,6 +140,9 @@ func (w *World) Refuses(names ...string) { w.refuses = names }
 // EndsBefore says how long before the registry's day the registrar ends what is not renewed.
 func (w *World) EndsBefore(d time.Duration) { w.before = d }
 
+// Keeps says that no registry takes a domain back.
+func (w *World) Keeps(keeps bool) { w.keeps = keeps }
+
 // Parked are the name servers of a domain that ran out.
 var Parked = []string{"park1.registrar.example", "park2.registrar.example"}
 
@@ -154,6 +158,12 @@ func (w *World) Leave(name string) {
 		w.others[name] = &Elsewhere{Code: d.Code, Ends: d.Ends}
 		delete(w.domains, name)
 	}
+}
+
+// Show puts a domain into the account that it did not show before.
+func (w *World) Show(d Domain) {
+	delete(w.others, d.Name)
+	w.domains[d.Name] = &d
 }
 
 // Balance is how much money is in the account.
@@ -409,8 +419,14 @@ func (c Call) Restore(d *Domain) error {
 // RestoreBy is until when a domain can be had back.
 func (c Call) RestoreBy(d *Domain) time.Time { return c.w.restoreBy(d) }
 
-// GiveBack ends a domain.
-func (c Call) GiveBack(d *Domain) { d.State, d.Deleted = registrar.StateEnded, c.w.now }
+// GiveBack ends a domain. One that is locked stays, as we do not know that of all registries.
+func (c Call) GiveBack(d *Domain) error {
+	if d.Locked || c.w.keeps {
+		return registrar.ErrRefused
+	}
+	d.State, d.Deleted = registrar.StateEnded, c.w.now
+	return nil
+}
 
 // Proof says how it is with the holder's proof, and until when they have time.
 func (c Call) Proof(d *Domain) (registrar.Proof, time.Time) {

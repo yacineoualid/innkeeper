@@ -50,7 +50,7 @@ func (s *Service) TakeBack(ctx context.Context, tx pgx.Tx, q *db.Queries, custom
 	}
 	// Of the first day, too: they had nothing.
 	before := r.Subscription.StartedAt.In(h.zone).AddDate(0, 0, -2)
-	all, err := comingBack(ctx, q, org.ID, []uuid.UUID{subscription}, day(before), false, true)
+	all, err := comingBack(ctx, q, org.ID, []uuid.UUID{subscription}, backHow{last: day(before), fees: true})
 	if err != nil {
 		return nil, err
 	}

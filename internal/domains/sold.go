@@ -65,6 +65,9 @@ func domainMessage(r db.ListDomainsRow, c db.ContractsOfDomainsRow, unpaid bool,
 	if d.State == stateActive {
 		m.Notice = domainNotices[d.Noticed]
 	}
+	if goesBack(d) {
+		m.GoesBackAt = moment(d.GoesBackAt)
+	}
 	if d.State == stateOut {
 		m.BackEarly, m.BackEarlyUntil, m.BackUntil = d.BackEarly, moment(d.BackEarlyUntil), moment(d.BackUntil)
 	}

@@ -412,7 +412,9 @@ func (s *Server) revoke(call registrartest.Call, _ *branch, name string) (answer
 	if err != nil {
 		return answer{}, err
 	}
-	call.GiveBack(d)
+	if err := call.GiveBack(d); err != nil {
+		return answer{}, said(err)
+	}
 	return done(keys{"charge": "0"})
 }
 

@@ -81,6 +81,9 @@ message ReadEndingResponse {
   repeated string extras = 4;
   // What was billed for the time after that day, with tax. Unset for nothing.
   innkeeper.sales.v1.Money comes_back = 5;
+  // The domain that it is about, and until when that stays registered. Empty for none.
+  string domain_name = 6;
+  google.protobuf.Timestamp domain_until = 7;
 }
 
 message PlanEndingRequest {
