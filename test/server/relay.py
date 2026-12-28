@@ -6,7 +6,7 @@
 
 It listens on 127.0.0.1, wants STARTTLS and then AUTH PLAIN, and writes each
 email to DIRECTORY as a file of its own: its headers, an empty line, and its
-text, all decoded.
+text, all decoded. Beside it, with the ending .eml, is the email as it came.
 """
 
 import base64
@@ -77,6 +77,8 @@ def keep(raw: bytes) -> None:
         data = part.get_content()
         text += f"Attachment: {part.get_filename()}, {part.get_content_type()}, begins with {data[:5]!r}\n"
     name = os.path.join(DIRECTORY, f"{next(NUMBERS):03}")
+    with open(name + ".eml", "wb") as f:
+        f.write(raw)
     with open(name + ".part", "w", encoding="utf-8") as f:
         f.write(text)
     os.rename(name + ".part", name + ".txt")

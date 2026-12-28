@@ -33,6 +33,9 @@ who write, and a mail program.
         how many messages the first page has, or the status of the answer
     postworld.py rules USER PASSWORD <SCRIPT
         gives a mailbox these rules, as webmail does; prints what the server says
+    postworld.py signed DOMAIN KEYFILE <MESSAGE
+        prints the message with a signature (DKIM) of the domain, made with this private key
+        and the name "s"
     postworld.py checked KEY <MESSAGE
         checks the message's signature (DKIM) with the text of its DNS record, as the
         next mail server does; prints the domain that signed it
@@ -148,17 +151,34 @@ def program(host, ca, user, password, *actions):
         print("refused:", said(e))
 
 
-def checked(record):
-    """As RFC 6376 has it, for rsa-sha256 and relaxed/relaxed only."""
+# Signatures are as RFC 6376 has them, for rsa-sha256 and relaxed/relaxed only.
+def relax(l):
+    return l.split(b":", 1)[0].strip().lower() + b":" + re.sub(rb"[ \t\n]+", b" ", l.split(b":", 1)[1]).strip()
+
+
+def parts():
+    """The message on standard input: all of it, its header's lines, and the hash of its text."""
     raw = sys.stdin.buffer.read().replace(b"\r\n", b"\n")
     head, body = raw.split(b"\n\n", 1)
-    lines = re.split(rb"\n(?![ \t])", head)
-    relax = lambda l: l.split(b":", 1)[0].strip().lower() + b":" + re.sub(rb"[ \t\n]+", b" ", l.split(b":", 1)[1]).strip()
+    text = b"".join(re.sub(rb"[ \t]+", b" ", l).rstrip(b" ") + b"\r\n" for l in body.rstrip(b"\n").split(b"\n")) if body.strip(b"\n") else b""
+    return raw, re.split(rb"\n(?![ \t])", head), base64.b64encode(hashlib.sha256(text).digest()).decode()
+
+
+def signed(domain, key):
+    raw, lines, bh = parts()
+    names = ":".join(l.split(b":", 1)[0].decode() for l in lines)
+    mine = f"DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/relaxed; d={domain}; s=s; h={names}; bh={bh}; b=".encode()
+    over = b"".join(relax(l) + b"\r\n" for l in lines) + relax(mine)
+    made = subprocess.run(["openssl", "dgst", "-sha256", "-sign", key], input=over, capture_output=True, check=True).stdout
+    sys.stdout.buffer.write(mine + base64.b64encode(made) + b"\n" + raw)
+
+
+def checked(record):
+    _, lines, bh = parts()
     mine = next((l for l in lines if l.lower().startswith(b"dkim-signature:")), None)
     if mine is None: sys.exit("no signature")
     tags = dict((k.strip(), re.sub(r"\s+", "", v)) for k, v in (t.split("=", 1) for t in mine.split(b":", 1)[1].decode().split(";") if "=" in t))
-    text = b"".join(re.sub(rb"[ \t]+", b" ", l).rstrip(b" ") + b"\r\n" for l in body.rstrip(b"\n").split(b"\n")) if body.strip(b"\n") else b""
-    if base64.b64encode(hashlib.sha256(text).digest()).decode() != tags["bh"]: sys.exit("the message was changed")
+    if bh != tags["bh"]: sys.exit("the message was changed")
     left, over = list(lines), b""
     for name in tags["h"].split(":"):
         i = next((i for i in reversed(range(len(left))) if left[i].split(b":", 1)[0].strip().lower() == name.lower().encode()), None)
@@ -240,4 +260,4 @@ def rules(user, password):
     print(said)
 
 
-{"listen": listen, "webmail": webmail, "rules": rules, "report": report, "write": write, "program": program, "checked": checked}[sys.argv[1]](*sys.argv[2:])
+{"listen": listen, "webmail": webmail, "rules": rules, "report": report, "write": write, "program": program, "signed": signed, "checked": checked}[sys.argv[1]](*sys.argv[2:])
