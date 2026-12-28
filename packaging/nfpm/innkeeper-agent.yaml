@@ -127,6 +127,10 @@ contents:
     dst: /usr/lib/systemd/system/innkeeper-signatures.service
     file_info:
       mode: 0644
+  - src: packaging/systemd/innkeeper-virus-loose.service
+    dst: /usr/lib/systemd/system/innkeeper-virus-loose.service
+    file_info:
+      mode: 0644
   - src: packaging/systemd/innkeeper-virus@.service
     dst: /usr/lib/systemd/system/innkeeper-virus@.service
     file_info:

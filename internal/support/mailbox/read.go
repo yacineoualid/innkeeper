@@ -14,13 +14,14 @@ import (
 	"mime/quotedprintable"
 	"net/mail"
 	"net/textproto"
-	"path"
 	"strings"
 	"time"
 	"unicode"
 	"unicode/utf8"
 
 	"golang.org/x/text/encoding/htmlindex"
+
+	"github.com/yacineoualid/innkeeper/internal/support/attach"
 )
 
 const (
@@ -299,16 +300,9 @@ func (l *letters) Read(p []byte) (int, error) {
 	}
 }
 
-// fileName makes a name of what the sender calls a file: without folders, and with an ending.
+// fileName is what a file is called, or what it could be called.
 func fileName(name, kind string) string {
-	name = line(path.Base(strings.ReplaceAll(clean(name), `\`, "/")), 150)
-	name = strings.Map(func(r rune) rune {
-		if strings.ContainsRune(`/<>:"|?*`, r) {
-			return '_'
-		}
-		return r
-	}, strings.TrimLeft(name, ". "))
-	if name != "" {
+	if name = attach.Name(name); name != "" {
 		return name
 	}
 	ending := ""

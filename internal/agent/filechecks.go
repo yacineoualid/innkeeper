@@ -70,6 +70,8 @@ type fileChecks struct {
 	now   func() time.Time
 	log   *slog.Logger
 	wake  chan struct{}
+	// loose are files that are in no project.
+	loose *looseFiles
 
 	// acting has one change of a project's files at a time.
 	acting sync.Mutex
@@ -103,7 +105,7 @@ type publishedItem struct {
 }
 
 func newFileChecks(f *files, units unitManager) *fileChecks {
-	return &fileChecks{
+	c := &fileChecks{
 		host: &filecheck.Host{
 			Root: "/",
 			Start: func(ctx context.Context, acct string) error {
@@ -125,6 +127,10 @@ func newFileChecks(f *files, units unitManager) *fileChecks {
 		},
 		files: f, works: func() bool { return os.Geteuid() == 0 && units.Running() }, now: time.Now, log: slog.Default(), wake: make(chan struct{}, 1),
 	}
+	c.loose = &looseFiles{checks: c, log: c.log, start: func(ctx context.Context) error {
+		return units.Systemctl(ctx, "start", looseService)
+	}}
+	return c
 }
 
 func checkUnit(acct string) string { return "innkeeper-scan@" + acct + ".service" }

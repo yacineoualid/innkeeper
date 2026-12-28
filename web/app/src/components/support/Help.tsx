@@ -28,6 +28,7 @@ import { type FormEvent, useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatTime } from "../../lib/format.ts";
 import { myStates, topicLabels, topics } from "../../lib/support.ts";
+import { AddFiles, Secret, useAddedFiles } from "./Files.tsx";
 import { Trouble } from "./Trouble.tsx";
 
 /** Asking the host for help, and what one has asked (ADR-0054). */
@@ -131,6 +132,8 @@ function Ask({ places, onCancel }: { places: HelpPlace[]; onCancel: () => void }
   const [thing, setThing] = useState(() => first(places[0]));
   const [subject, setSubject] = useState("");
   const [text, setText] = useState("");
+  const [secret, setSecret] = useState("");
+  const added = useAddedFiles();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const place = places[at];
@@ -152,6 +155,8 @@ function Ask({ places, onCancel }: { places: HelpPlace[]; onCancel: () => void }
         projectId: kind === "project" ? id : "",
         domainId: kind === "domain" ? id : "",
         billId: kind === "bill" ? id : "",
+        fileIds: added.ids,
+        secret,
       });
       await queries.invalidateQueries({ refetchType: "none" });
       await navigate({ to: "/panel/help/$ticketId", params: { ticketId: made.id } });
@@ -208,16 +213,19 @@ function Ask({ places, onCancel }: { places: HelpPlace[]; onCancel: () => void }
         />
         <TextArea
           label="What happened"
-          hint="What did you do, what did you expect, and what came instead? Write no passwords here."
+          hint="What did you do, what did you expect, and what came instead? A picture of the screen helps: you can paste it here. Write no passwords here."
           required
           rows={8}
           maxLength={20_000}
           value={text}
           onChange={(e) => setText(e.target.value)}
+          onPaste={added.paste}
         />
+        <AddFiles added={added} />
+        <Secret value={secret} onChange={setSecret} />
         {error && <Notice tone="danger">{error}</Notice>}
         <div className="flex flex-wrap gap-3">
-          <Button type="submit" variant="primary" busy={busy}>
+          <Button type="submit" variant="primary" busy={busy} disabled={!!added.coming}>
             Send
           </Button>
           <Button disabled={busy} onClick={onCancel}>

@@ -104,7 +104,7 @@ With a name and a password, a program still gets at most mailboxes of hosters, a
 - `internal/support` has the tickets and the desk, with the contract `innkeeper.support.v1`: one service for customers, one for the staff.
 - `internal/support/mailbox` fetches: a small POP3 client on Go's `net/textproto`, and the reading of an email. That has limits for everything: 25 MB, 10 levels, 100 parts. It takes text out of HTML with `golang.org/x/net/html`, and other character sets with `golang.org/x/text`. Both are there already, and so is `emersion/go-msgauth` for signatures.
 - **Reading an email is the part that strangers reach.** So it has tests with odd and hostile emails, and is fuzzed.
-- Tables: `tickets`, `ticket_messages` (also notes), `ticket_people`, `ticket_files`, `ticket_secrets`, `ticket_drafts`, `saved_answers`, `support_mailboxes`, `support_emails` (which were taken in) and `support_refused`.
+- Tables: `tickets`, `ticket_messages` (also notes, and what is secret), `ticket_people`, `ticket_files`, `ticket_drafts`, `saved_answers`, `support_mailboxes`, `support_emails` (which were taken in) and `support_refused`.
 - Emails leave with the words of the customer's language, English or German, as all others.
 - The search is PostgreSQL's own, over subjects and texts.
 

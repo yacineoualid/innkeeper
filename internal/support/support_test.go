@@ -5,6 +5,7 @@ package support
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"strings"
@@ -50,7 +51,8 @@ type harness struct {
 	node   uuid.UUID
 	names  map[uuid.UUID]string
 	// mu is for the mailboxes, of which several are looked into at once.
-	mu sync.Mutex
+	mu      sync.Mutex
+	scanner *scanner
 }
 
 func newHarness(t *testing.T) *harness {
@@ -59,7 +61,7 @@ func newHarness(t *testing.T) *harness {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h := &harness{t: t, st: storetest.New(t), now: time.Date(2027, 1, 4, 10, 0, 0, 0, time.UTC), relay: true, deaf: map[uuid.UUID]bool{}, names: map[uuid.UUID]string{uuid.Nil: "all"}, node: uuid.New()}
+	h := &harness{t: t, st: storetest.New(t), now: time.Date(2027, 1, 4, 10, 0, 0, 0, time.UTC), relay: true, deaf: map[uuid.UUID]bool{}, names: map[uuid.UUID]string{uuid.Nil: "all"}, node: uuid.New(), scanner: &scanner{}}
 	h.s = New(h.st, Config{
 		PublicURL: "https://panel.example.com", Now: func() time.Time { return h.now },
 		Host: func(context.Context, *db.Queries, uuid.UUID) (suspend.Host, error) {
@@ -83,7 +85,7 @@ func newHarness(t *testing.T) *harness {
 			return nil
 		},
 		Sender:  func(context.Context, *db.Queries) (string, error) { return "Panel@ada.example", nil },
-		Keyring: keyring,
+		Keyring: keyring, Scanner: h.scanner,
 	}, slog.New(slog.DiscardHandler))
 	h.exec(`INSERT INTO nodes (id, name, roles, enrolled_at, cert_serial, cert_expires_at, facts) VALUES ($1, 'main', '{web}', now(), 's', now(), '{}')`, h.node)
 	return h
@@ -190,7 +192,11 @@ func (h *harness) emails() []mailer.Email {
 	events := h.events
 	h.events, h.sent = nil, nil
 	for _, e := range events {
-		h.ok(h.s.handle(h.t.Context(), e))
+		if err := h.s.handle(h.t.Context(), e); errors.Is(err, jobs.Again(0)) {
+			h.events = append(h.events, e) // later
+		} else {
+			h.ok(err)
+		}
 	}
 	return h.sent
 }

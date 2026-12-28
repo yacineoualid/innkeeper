@@ -134,10 +134,15 @@ func (s *Service) ReadTicket(ctx context.Context, req *supportv1.ReadTicketReque
 		if err != nil {
 			return err
 		}
+		files, err := filesIn(ctx, q, id)
+		if err != nil {
+			return err
+		}
 		for _, m := range messages {
 			msg := &supportv1.TicketMessage{
 				Id: m.ID.String(), Kind: keyOf(messageKinds, m.Kind), Name: m.Name, Text: m.Body, At: timestamppb.New(m.At), Mine: m.UserID != nil && *m.UserID == by.User,
 				Sender: m.Sender, Hidden: m.Hidden, Quoted: m.Quoted, LeftOut: m.LeftOut, TooLarge: m.TooLarge, Whole: slices.Contains(whole, m.ID),
+				Files: files[m.ID], HadSecret: m.HadSecret, SecretThere: m.SecretSealed != nil,
 			}
 			if m.Sure.Valid {
 				msg.Sure = &m.Sure.Bool
@@ -269,6 +274,9 @@ func (s *Service) WriteTicket(ctx context.Context, req *supportv1.WriteTicketReq
 		if err != nil {
 			return err
 		}
+		if _, err := send(ctx, q, message, by.User, req.GetFileIds()); err != nil {
+			return err
+		}
 		out.Id = t.ID.String()
 		n, err := q.AddOwnersToTicket(ctx, t.ID)
 		if err != nil {
@@ -330,6 +338,9 @@ func (s *Service) AnswerTicket(ctx context.Context, req *supportv1.AnswerTicketR
 		if err != nil {
 			return err
 		}
+		if err := s.filesReach(ctx, q, t.ID, id, by.User, req.GetFileIds()); err != nil {
+			return err
+		}
 		state := stateAnswered
 		if req.GetClose() {
 			state = stateClosed
@@ -349,6 +360,19 @@ func (s *Service) AnswerTicket(ctx context.Context, req *supportv1.AnswerTicketR
 		return nil, s.fail(ctx, "answer a ticket", err)
 	}
 	return &supportv1.AnswerTicketResponse{}, nil
+}
+
+// filesReach sends files with an answer. Those without an account can only have them by email.
+func (s *Service) filesReach(ctx context.Context, q *db.Queries, ticket, message, user uuid.UUID, files []string) error {
+	size, err := send(ctx, q, message, user, files)
+	if err != nil || size <= byEmail {
+		return err
+	}
+	writers, err := q.TicketWriters(ctx, ticket)
+	if err == nil && len(writers) > 0 {
+		err = form.Invalid("%s has no panel, and gets files by email alone: they can have 15 MB together", writers[0].Email)
+	}
+	return err
 }
 
 // NoteTicket implements the DeskService.
@@ -515,11 +539,20 @@ func (s *Service) DeleteTicket(ctx context.Context, req *supportv1.DeleteTicketR
 
 // ReadDeskSettings implements the DeskService.
 func (s *Service) ReadDeskSettings(ctx context.Context, _ *supportv1.ReadDeskSettingsRequest) (*supportv1.ReadDeskSettingsResponse, error) {
-	set, err := settingsOf(ctx, s.store.Queries())
+	q := s.store.Queries()
+	set, err := settingsOf(ctx, q)
 	if err != nil {
 		return nil, s.fail(ctx, "read the settings of the support", err)
 	}
-	return &supportv1.ReadDeskSettingsResponse{Settings: &supportv1.DeskSettings{Offered: set.Offered, KeepYears: uint32(set.KeepYears)}}, nil //nolint:gosec // 1 to 10
+	bytes, err := q.SupportBytes(ctx)
+	if err != nil {
+		return nil, s.fail(ctx, "add up what the support has", err)
+	}
+	there, err := s.cfg.Scanner.There(ctx, q)
+	if err != nil {
+		return nil, s.fail(ctx, "see whether somebody looks for viruses", err)
+	}
+	return &supportv1.ReadDeskSettingsResponse{Bytes: uint64(bytes), Scanner: there, Settings: &supportv1.DeskSettings{Offered: set.Offered, KeepYears: uint32(set.KeepYears)}}, nil //nolint:gosec // 1 to 10
 }
 
 // SaveDeskSettings implements the DeskService.

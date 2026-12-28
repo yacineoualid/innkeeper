@@ -15,6 +15,8 @@ type words struct {
 	// answer is for those whose emails arrive here, and both for those with a panel as well.
 	answer, both        string
 	received, noSubject string
+	// large says that the files are too large for an email.
+	large string
 }
 
 var languages = map[string]words{
@@ -26,6 +28,7 @@ var languages = map[string]words{
 		both:      "Answer to this email, or in your panel, where all that was written is:",
 		received:  "We have your question. It has the number %s, and you get our answer by email. If you have something to add, answer to this email.",
 		noSubject: "Without a subject",
+		large:     "There are files with this answer that are too large for an email. You find them in your panel.",
 	},
 	"de": {
 		host: "Ihr Anbieter", from: "%s, %s",
@@ -35,6 +38,7 @@ var languages = map[string]words{
 		both:      "Antworten Sie auf diese E-Mail oder in Ihrem Panel, wo alles steht, was geschrieben wurde:",
 		received:  "Ihre Frage ist bei uns. Sie hat die Nummer %s, und unsere Antwort bekommen Sie per E-Mail. Wenn Sie etwas ergänzen möchten, antworten Sie auf diese E-Mail.",
 		noSubject: "Ohne Betreff",
+		large:     "Zu dieser Antwort gehören Dateien, die für eine E-Mail zu groß sind. Sie finden sie in Ihrem Panel.",
 	},
 }
 
@@ -55,8 +59,8 @@ func received(t db.Ticket, host string) (subject, text string) {
 }
 
 // answered is an answer of the staff's, as an email. panel says that whoever gets it has a panel, and
-// back that what they answer to it arrives here.
-func answered(t db.Ticket, m db.TicketMessage, host, url string, panel, back bool) (subject, text string) {
+// back that what they answer to it arrives here. more says that its files are too large to go along.
+func answered(t db.Ticket, m db.TicketMessage, host, url string, panel, back, more bool) (subject, text string) {
 	w := wordsOf(t.Language)
 	host = cmp.Or(host, w.host)
 	var b strings.Builder
@@ -65,6 +69,9 @@ func answered(t db.Ticket, m db.TicketMessage, host, url string, panel, back boo
 		fmt.Fprintf(&b, w.from+"\n\n", m.Name, host)
 	} else {
 		b.WriteString(host + "\n\n")
+	}
+	if more {
+		b.WriteString(w.large + "\n\n")
 	}
 	b.WriteString("-- \n")
 	if t.State == stateClosed {

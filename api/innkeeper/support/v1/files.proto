@@ -1,0 +1,85 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.support.v1;
+
+import "innkeeper/options/v1/options.proto";
+
+// TicketFileService is about files in tickets, for customers and for the staff (ADR-0054).
+service TicketFileService {
+  // AddTicketFile takes a file, in parts, for a message that is sent afterwards. It is the caller's until
+  // then, and deleted after a day. Programs, web pages and the like are not taken.
+  rpc AddTicketFile(AddTicketFileRequest) returns (AddTicketFileResponse) {
+    option (innkeeper.options.v1.access) = ACCESS_SIGNED_IN;
+  }
+
+  // RemoveTicketFile deletes one that was not sent yet.
+  rpc RemoveTicketFile(RemoveTicketFileRequest) returns (RemoveTicketFileResponse) {
+    option (innkeeper.options.v1.access) = ACCESS_SIGNED_IN;
+  }
+
+  // ReadTicketFile returns a file of a ticket that the caller may read.
+  rpc ReadTicketFile(ReadTicketFileRequest) returns (ReadTicketFileResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.access) = ACCESS_SIGNED_IN;
+  }
+}
+
+enum TicketFileState {
+  TICKET_FILE_STATE_UNSPECIFIED = 0;
+  // A server looks at it for viruses. Until then, nobody can have it.
+  TICKET_FILE_STATE_WAITS = 1;
+  TICKET_FILE_STATE_CLEAN = 2;
+  // Nobody has looked: no server has the scanner, or it did not answer.
+  TICKET_FILE_STATE_UNSEEN = 3;
+  // It was harmful, and is deleted.
+  TICKET_FILE_STATE_HARMFUL = 4;
+  // It was deleted half a year after the ticket was closed.
+  TICKET_FILE_STATE_GONE = 5;
+}
+
+message TicketFile {
+  string id = 1;
+  string name = 2;
+  uint64 size = 3;
+  TicketFileState state = 4;
+  // What the scanner calls it, if it was harmful.
+  string virus = 5;
+  // It is a picture that can be shown.
+  bool picture = 6;
+}
+
+message AddTicketFileRequest {
+  // Empty for the first part. The answer has it for the others.
+  string id = 1;
+  // Of the whole file, with the first part.
+  string name = 2;
+  uint64 size = 3;
+  // At most 2 MiB: as JSON, that is a third more, and a message can have 4 MiB.
+  bytes content = 4;
+}
+
+message AddTicketFileResponse {
+  TicketFile file = 1;
+  // All of it is here.
+  bool complete = 2;
+}
+
+message RemoveTicketFileRequest {
+  string id = 1;
+}
+
+message RemoveTicketFileResponse {}
+
+message ReadTicketFileRequest {
+  string id = 1;
+  // Only the picture that was drawn of it.
+  bool picture = 2;
+}
+
+message ReadTicketFileResponse {
+  bytes content = 1;
+  // Of the picture. All else is only for saving.
+  string content_type = 2;
+}

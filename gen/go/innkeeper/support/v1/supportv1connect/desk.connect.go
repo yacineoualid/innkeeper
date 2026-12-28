@@ -36,6 +36,9 @@ const (
 	DeskServiceWriteTicketProcedure = "/innkeeper.support.v1.DeskService/WriteTicket"
 	// DeskServiceAnswerTicketProcedure is the procedure name of the DeskService's AnswerTicket RPC.
 	DeskServiceAnswerTicketProcedure = "/innkeeper.support.v1.DeskService/AnswerTicket"
+	// DeskServiceReadTicketSecretProcedure is the procedure name of the DeskService's ReadTicketSecret
+	// RPC.
+	DeskServiceReadTicketSecretProcedure = "/innkeeper.support.v1.DeskService/ReadTicketSecret"
 	// DeskServiceNoteTicketProcedure is the procedure name of the DeskService's NoteTicket RPC.
 	DeskServiceNoteTicketProcedure = "/innkeeper.support.v1.DeskService/NoteTicket"
 	// DeskServiceKeepAnswerProcedure is the procedure name of the DeskService's KeepAnswer RPC.
@@ -102,6 +105,13 @@ var (
 			StreamType: connect.StreamTypeUnary,
 			Schema:     v1.File_innkeeper_support_v1_desk_proto.Services().ByName("DeskService").Methods().ByName("AnswerTicket"),
 			Procedure:  DeskServiceAnswerTicketProcedure,
+		}
+	})
+	deskServiceReadTicketSecretSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_support_v1_desk_proto.Services().ByName("DeskService").Methods().ByName("ReadTicketSecret"),
+			Procedure:  DeskServiceReadTicketSecretProcedure,
 		}
 	})
 	deskServiceNoteTicketSpec = sync.OnceValue(func() connect.Spec {
@@ -195,6 +205,8 @@ type DeskServiceClient interface {
 	// AnswerTicket writes to whoever asked. It is refused if somebody has written since the caller
 	// last read the ticket.
 	AnswerTicket(context.Context, *v1.AnswerTicketRequest) (*v1.AnswerTicketResponse, error)
+	// ReadTicketSecret returns something secret that came with a message. The audit log says who read it.
+	ReadTicketSecret(context.Context, *v1.ReadTicketSecretRequest) (*v1.ReadTicketSecretResponse, error)
 	// NoteTicket writes something down that only the staff read.
 	NoteTicket(context.Context, *v1.NoteTicketRequest) (*v1.NoteTicketResponse, error)
 	// KeepAnswer keeps an answer that somebody has begun, so that others see that.
@@ -232,6 +244,8 @@ type DeskServiceHandler interface {
 	// AnswerTicket writes to whoever asked. It is refused if somebody has written since the caller
 	// last read the ticket.
 	AnswerTicket(context.Context, *v1.AnswerTicketRequest) (*v1.AnswerTicketResponse, error)
+	// ReadTicketSecret returns something secret that came with a message. The audit log says who read it.
+	ReadTicketSecret(context.Context, *v1.ReadTicketSecretRequest) (*v1.ReadTicketSecretResponse, error)
 	// NoteTicket writes something down that only the staff read.
 	NoteTicket(context.Context, *v1.NoteTicketRequest) (*v1.NoteTicketResponse, error)
 	// KeepAnswer keeps an answer that somebody has begun, so that others see that.
@@ -262,6 +276,7 @@ func RegisterDeskServiceHandler(server *connect.Server, svc DeskServiceHandler) 
 		connect.Method{Spec: deskServiceReadTicketSpec(), Handler: adapter.readTicket},
 		connect.Method{Spec: deskServiceWriteTicketSpec(), Handler: adapter.writeTicket},
 		connect.Method{Spec: deskServiceAnswerTicketSpec(), Handler: adapter.answerTicket},
+		connect.Method{Spec: deskServiceReadTicketSecretSpec(), Handler: adapter.readTicketSecret},
 		connect.Method{Spec: deskServiceNoteTicketSpec(), Handler: adapter.noteTicket},
 		connect.Method{Spec: deskServiceKeepAnswerSpec(), Handler: adapter.keepAnswer},
 		connect.Method{Spec: deskServiceTakeTicketSpec(), Handler: adapter.takeTicket},
@@ -297,6 +312,10 @@ func (UnimplementedDeskServiceHandler) WriteTicket(context.Context, *v1.WriteTic
 
 func (UnimplementedDeskServiceHandler) AnswerTicket(context.Context, *v1.AnswerTicketRequest) (*v1.AnswerTicketResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.support.v1.DeskService.AnswerTicket is not implemented")
+}
+
+func (UnimplementedDeskServiceHandler) ReadTicketSecret(context.Context, *v1.ReadTicketSecretRequest) (*v1.ReadTicketSecretResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.support.v1.DeskService.ReadTicketSecret is not implemented")
 }
 
 func (UnimplementedDeskServiceHandler) NoteTicket(context.Context, *v1.NoteTicketRequest) (*v1.NoteTicketResponse, error) {
@@ -382,6 +401,14 @@ func (c *deskServiceClient) WriteTicket(ctx context.Context, req *v1.WriteTicket
 func (c *deskServiceClient) AnswerTicket(ctx context.Context, req *v1.AnswerTicketRequest) (*v1.AnswerTicketResponse, error) {
 	var res v1.AnswerTicketResponse
 	if err := c.client.CallUnary(ctx, deskServiceAnswerTicketSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *deskServiceClient) ReadTicketSecret(ctx context.Context, req *v1.ReadTicketSecretRequest) (*v1.ReadTicketSecretResponse, error) {
+	var res v1.ReadTicketSecretResponse
+	if err := c.client.CallUnary(ctx, deskServiceReadTicketSecretSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -531,6 +558,18 @@ func (h deskServiceHandler) answerTicket(ctx context.Context, _ connect.Spec, st
 		return err
 	}
 	res, err := h.svc.AnswerTicket(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h deskServiceHandler) readTicketSecret(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ReadTicketSecretRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ReadTicketSecret(ctx, &req)
 	if err != nil {
 		return err
 	}

@@ -239,6 +239,33 @@ func (q *Queries) NodeObjectsAfter(ctx context.Context, arg NodeObjectsAfterPara
 	return items, nil
 }
 
+const nodesThatLookForViruses = `-- name: NodesThatLookForViruses :many
+SELECT o.node_id FROM node_objects o JOIN nodes n ON n.id = o.node_id
+WHERE o.kind = 'virus_scanner' AND NOT o.deleted AND o.object_id = o.node_id AND o.state IN ('ready', 'degraded') AND length(o.report) > 0 AND n.removed_at IS NULL
+ORDER BY n.last_seen_at DESC NULLS LAST, o.node_id
+`
+
+// Where somebody turned ClamAV on, and it has its signatures: those that were heard of last come first.
+func (q *Queries) NodesThatLookForViruses(ctx context.Context) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, nodesThatLookForViruses)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var node_id uuid.UUID
+		if err := rows.Scan(&node_id); err != nil {
+			return nil, err
+		}
+		items = append(items, node_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const openTombstones = `-- name: OpenTombstones :many
 SELECT node_id, kind, object_id, generation, spec, revision, deleted, observed_generation, state, reason, message, status_at, report FROM node_objects
 WHERE node_id = $1 AND deleted AND revision > $2 AND revision <= $3

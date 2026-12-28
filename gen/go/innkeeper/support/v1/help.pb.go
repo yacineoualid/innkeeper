@@ -783,9 +783,15 @@ type MyMessage struct {
 	// Whether it is from the host.
 	FromHost bool `protobuf:"varint,2,opt,name=from_host,json=fromHost,proto3" json:"from_host,omitempty"`
 	// Empty for somebody whose account is deleted.
-	Name          string                 `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
-	Text          string                 `protobuf:"bytes,4,opt,name=text,proto3" json:"text,omitempty"`
-	At            *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=at,proto3" json:"at,omitempty"`
+	Name  string                 `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
+	Text  string                 `protobuf:"bytes,4,opt,name=text,proto3" json:"text,omitempty"`
+	At    *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=at,proto3" json:"at,omitempty"`
+	Files []*TicketFile          `protobuf:"bytes,6,rep,name=files,proto3" json:"files,omitempty"`
+	// Files that were not taken, with the reason.
+	LeftOut []string `protobuf:"bytes,7,rep,name=left_out,json=leftOut,proto3" json:"left_out,omitempty"`
+	// Something secret came with it. It is there until the ticket is closed.
+	HadSecret     bool `protobuf:"varint,8,opt,name=had_secret,json=hadSecret,proto3" json:"had_secret,omitempty"`
+	SecretThere   bool `protobuf:"varint,9,opt,name=secret_there,json=secretThere,proto3" json:"secret_there,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -855,6 +861,34 @@ func (x *MyMessage) GetAt() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *MyMessage) GetFiles() []*TicketFile {
+	if x != nil {
+		return x.Files
+	}
+	return nil
+}
+
+func (x *MyMessage) GetLeftOut() []string {
+	if x != nil {
+		return x.LeftOut
+	}
+	return nil
+}
+
+func (x *MyMessage) GetHadSecret() bool {
+	if x != nil {
+		return x.HadSecret
+	}
+	return false
+}
+
+func (x *MyMessage) GetSecretThere() bool {
+	if x != nil {
+		return x.SecretThere
+	}
+	return false
+}
+
 type AskForHelpRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// As one of this customer's people. Empty for a guest, who names the project.
@@ -863,9 +897,13 @@ type AskForHelpRequest struct {
 	Subject    string      `protobuf:"bytes,3,opt,name=subject,proto3" json:"subject,omitempty"`
 	Text       string      `protobuf:"bytes,4,opt,name=text,proto3" json:"text,omitempty"`
 	// At most one of these: what it is about.
-	ProjectId     string `protobuf:"bytes,5,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
-	DomainId      string `protobuf:"bytes,6,opt,name=domain_id,json=domainId,proto3" json:"domain_id,omitempty"`
-	BillId        string `protobuf:"bytes,7,opt,name=bill_id,json=billId,proto3" json:"bill_id,omitempty"`
+	ProjectId string `protobuf:"bytes,5,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	DomainId  string `protobuf:"bytes,6,opt,name=domain_id,json=domainId,proto3" json:"domain_id,omitempty"`
+	BillId    string `protobuf:"bytes,7,opt,name=bill_id,json=billId,proto3" json:"bill_id,omitempty"`
+	// Files that the caller has added, with TicketFileService.
+	FileIds []string `protobuf:"bytes,8,rep,name=file_ids,json=fileIds,proto3" json:"file_ids,omitempty"`
+	// Something secret, such as a password. It is sealed, and erased when the ticket is closed.
+	Secret        string `protobuf:"bytes,9,opt,name=secret,proto3" json:"secret,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -949,6 +987,20 @@ func (x *AskForHelpRequest) GetBillId() string {
 	return ""
 }
 
+func (x *AskForHelpRequest) GetFileIds() []string {
+	if x != nil {
+		return x.FileIds
+	}
+	return nil
+}
+
+func (x *AskForHelpRequest) GetSecret() string {
+	if x != nil {
+		return x.Secret
+	}
+	return ""
+}
+
 type AskForHelpResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -1005,6 +1057,8 @@ type AnswerMyTicketRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	Text          string                 `protobuf:"bytes,2,opt,name=text,proto3" json:"text,omitempty"`
+	FileIds       []string               `protobuf:"bytes,3,rep,name=file_ids,json=fileIds,proto3" json:"file_ids,omitempty"`
+	Secret        string                 `protobuf:"bytes,4,opt,name=secret,proto3" json:"secret,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1049,6 +1103,20 @@ func (x *AnswerMyTicketRequest) GetId() string {
 func (x *AnswerMyTicketRequest) GetText() string {
 	if x != nil {
 		return x.Text
+	}
+	return ""
+}
+
+func (x *AnswerMyTicketRequest) GetFileIds() []string {
+	if x != nil {
+		return x.FileIds
+	}
+	return nil
+}
+
+func (x *AnswerMyTicketRequest) GetSecret() string {
+	if x != nil {
+		return x.Secret
 	}
 	return ""
 }
@@ -1278,7 +1346,7 @@ var File_innkeeper_support_v1_help_proto protoreflect.FileDescriptor
 
 const file_innkeeper_support_v1_help_proto_rawDesc = "" +
 	"\n" +
-	"\x1finnkeeper/support/v1/help.proto\x12\x14innkeeper.support.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"innkeeper/options/v1/options.proto\"\x11\n" +
+	"\x1finnkeeper/support/v1/help.proto\x12\x14innkeeper.support.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"innkeeper/options/v1/options.proto\x1a innkeeper/support/v1/files.proto\"\x11\n" +
 	"\x0fReadHelpRequest\"\xc9\x01\n" +
 	"\x10ReadHelpResponse\x12\x18\n" +
 	"\aoffered\x18\x01 \x01(\bR\aoffered\x12\x12\n" +
@@ -1327,13 +1395,18 @@ const file_innkeeper_support_v1_help_proto_rawDesc = "" +
 	"\n" +
 	"TicketName\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
-	"\x06number\x18\x02 \x01(\tR\x06number\"\x8c\x01\n" +
+	"\x06number\x18\x02 \x01(\tR\x06number\"\xa1\x02\n" +
 	"\tMyMessage\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1b\n" +
 	"\tfrom_host\x18\x02 \x01(\bR\bfromHost\x12\x12\n" +
 	"\x04name\x18\x03 \x01(\tR\x04name\x12\x12\n" +
 	"\x04text\x18\x04 \x01(\tR\x04text\x12*\n" +
-	"\x02at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\x02at\"\xf0\x01\n" +
+	"\x02at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\x02at\x126\n" +
+	"\x05files\x18\x06 \x03(\v2 .innkeeper.support.v1.TicketFileR\x05files\x12\x19\n" +
+	"\bleft_out\x18\a \x03(\tR\aleftOut\x12\x1d\n" +
+	"\n" +
+	"had_secret\x18\b \x01(\bR\thadSecret\x12!\n" +
+	"\fsecret_there\x18\t \x01(\bR\vsecretThere\"\xa3\x02\n" +
 	"\x11AskForHelpRequest\x12\x1f\n" +
 	"\vcustomer_id\x18\x01 \x01(\tR\n" +
 	"customerId\x127\n" +
@@ -1343,13 +1416,17 @@ const file_innkeeper_support_v1_help_proto_rawDesc = "" +
 	"\n" +
 	"project_id\x18\x05 \x01(\tR\tprojectId\x12\x1b\n" +
 	"\tdomain_id\x18\x06 \x01(\tR\bdomainId\x12\x17\n" +
-	"\abill_id\x18\a \x01(\tR\x06billId\"<\n" +
+	"\abill_id\x18\a \x01(\tR\x06billId\x12\x19\n" +
+	"\bfile_ids\x18\b \x03(\tR\afileIds\x12\x16\n" +
+	"\x06secret\x18\t \x01(\tR\x06secret\"<\n" +
 	"\x12AskForHelpResponse\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
-	"\x06number\x18\x02 \x01(\tR\x06number\";\n" +
+	"\x06number\x18\x02 \x01(\tR\x06number\"n\n" +
 	"\x15AnswerMyTicketRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
-	"\x04text\x18\x02 \x01(\tR\x04text\"(\n" +
+	"\x04text\x18\x02 \x01(\tR\x04text\x12\x19\n" +
+	"\bfile_ids\x18\x03 \x03(\tR\afileIds\x12\x16\n" +
+	"\x06secret\x18\x04 \x01(\tR\x06secret\"(\n" +
 	"\x16AnswerMyTicketResponse\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"&\n" +
 	"\x14CloseMyTicketRequest\x12\x0e\n" +
@@ -1418,6 +1495,7 @@ var file_innkeeper_support_v1_help_proto_goTypes = []any{
 	(*RateMyTicketRequest)(nil),    // 19: innkeeper.support.v1.RateMyTicketRequest
 	(*RateMyTicketResponse)(nil),   // 20: innkeeper.support.v1.RateMyTicketResponse
 	(*timestamppb.Timestamp)(nil),  // 21: google.protobuf.Timestamp
+	(*TicketFile)(nil),             // 22: innkeeper.support.v1.TicketFile
 }
 var file_innkeeper_support_v1_help_proto_depIdxs = []int32{
 	4,  // 0: innkeeper.support.v1.ReadHelpResponse.places:type_name -> innkeeper.support.v1.HelpPlace
@@ -1433,26 +1511,27 @@ var file_innkeeper_support_v1_help_proto_depIdxs = []int32{
 	12, // 10: innkeeper.support.v1.ReadMyTicketResponse.messages:type_name -> innkeeper.support.v1.MyMessage
 	11, // 11: innkeeper.support.v1.ReadMyTicketResponse.follows:type_name -> innkeeper.support.v1.TicketName
 	21, // 12: innkeeper.support.v1.MyMessage.at:type_name -> google.protobuf.Timestamp
-	0,  // 13: innkeeper.support.v1.AskForHelpRequest.topic:type_name -> innkeeper.support.v1.TicketTopic
-	2,  // 14: innkeeper.support.v1.HelpService.ReadHelp:input_type -> innkeeper.support.v1.ReadHelpRequest
-	6,  // 15: innkeeper.support.v1.HelpService.ListMyTickets:input_type -> innkeeper.support.v1.ListMyTicketsRequest
-	9,  // 16: innkeeper.support.v1.HelpService.ReadMyTicket:input_type -> innkeeper.support.v1.ReadMyTicketRequest
-	13, // 17: innkeeper.support.v1.HelpService.AskForHelp:input_type -> innkeeper.support.v1.AskForHelpRequest
-	15, // 18: innkeeper.support.v1.HelpService.AnswerMyTicket:input_type -> innkeeper.support.v1.AnswerMyTicketRequest
-	17, // 19: innkeeper.support.v1.HelpService.CloseMyTicket:input_type -> innkeeper.support.v1.CloseMyTicketRequest
-	19, // 20: innkeeper.support.v1.HelpService.RateMyTicket:input_type -> innkeeper.support.v1.RateMyTicketRequest
-	3,  // 21: innkeeper.support.v1.HelpService.ReadHelp:output_type -> innkeeper.support.v1.ReadHelpResponse
-	7,  // 22: innkeeper.support.v1.HelpService.ListMyTickets:output_type -> innkeeper.support.v1.ListMyTicketsResponse
-	10, // 23: innkeeper.support.v1.HelpService.ReadMyTicket:output_type -> innkeeper.support.v1.ReadMyTicketResponse
-	14, // 24: innkeeper.support.v1.HelpService.AskForHelp:output_type -> innkeeper.support.v1.AskForHelpResponse
-	16, // 25: innkeeper.support.v1.HelpService.AnswerMyTicket:output_type -> innkeeper.support.v1.AnswerMyTicketResponse
-	18, // 26: innkeeper.support.v1.HelpService.CloseMyTicket:output_type -> innkeeper.support.v1.CloseMyTicketResponse
-	20, // 27: innkeeper.support.v1.HelpService.RateMyTicket:output_type -> innkeeper.support.v1.RateMyTicketResponse
-	21, // [21:28] is the sub-list for method output_type
-	14, // [14:21] is the sub-list for method input_type
-	14, // [14:14] is the sub-list for extension type_name
-	14, // [14:14] is the sub-list for extension extendee
-	0,  // [0:14] is the sub-list for field type_name
+	22, // 13: innkeeper.support.v1.MyMessage.files:type_name -> innkeeper.support.v1.TicketFile
+	0,  // 14: innkeeper.support.v1.AskForHelpRequest.topic:type_name -> innkeeper.support.v1.TicketTopic
+	2,  // 15: innkeeper.support.v1.HelpService.ReadHelp:input_type -> innkeeper.support.v1.ReadHelpRequest
+	6,  // 16: innkeeper.support.v1.HelpService.ListMyTickets:input_type -> innkeeper.support.v1.ListMyTicketsRequest
+	9,  // 17: innkeeper.support.v1.HelpService.ReadMyTicket:input_type -> innkeeper.support.v1.ReadMyTicketRequest
+	13, // 18: innkeeper.support.v1.HelpService.AskForHelp:input_type -> innkeeper.support.v1.AskForHelpRequest
+	15, // 19: innkeeper.support.v1.HelpService.AnswerMyTicket:input_type -> innkeeper.support.v1.AnswerMyTicketRequest
+	17, // 20: innkeeper.support.v1.HelpService.CloseMyTicket:input_type -> innkeeper.support.v1.CloseMyTicketRequest
+	19, // 21: innkeeper.support.v1.HelpService.RateMyTicket:input_type -> innkeeper.support.v1.RateMyTicketRequest
+	3,  // 22: innkeeper.support.v1.HelpService.ReadHelp:output_type -> innkeeper.support.v1.ReadHelpResponse
+	7,  // 23: innkeeper.support.v1.HelpService.ListMyTickets:output_type -> innkeeper.support.v1.ListMyTicketsResponse
+	10, // 24: innkeeper.support.v1.HelpService.ReadMyTicket:output_type -> innkeeper.support.v1.ReadMyTicketResponse
+	14, // 25: innkeeper.support.v1.HelpService.AskForHelp:output_type -> innkeeper.support.v1.AskForHelpResponse
+	16, // 26: innkeeper.support.v1.HelpService.AnswerMyTicket:output_type -> innkeeper.support.v1.AnswerMyTicketResponse
+	18, // 27: innkeeper.support.v1.HelpService.CloseMyTicket:output_type -> innkeeper.support.v1.CloseMyTicketResponse
+	20, // 28: innkeeper.support.v1.HelpService.RateMyTicket:output_type -> innkeeper.support.v1.RateMyTicketResponse
+	22, // [22:29] is the sub-list for method output_type
+	15, // [15:22] is the sub-list for method input_type
+	15, // [15:15] is the sub-list for extension type_name
+	15, // [15:15] is the sub-list for extension extendee
+	0,  // [0:15] is the sub-list for field type_name
 }
 
 func init() { file_innkeeper_support_v1_help_proto_init() }
@@ -1460,6 +1539,7 @@ func file_innkeeper_support_v1_help_proto_init() {
 	if File_innkeeper_support_v1_help_proto != nil {
 		return
 	}
+	file_innkeeper_support_v1_files_proto_init()
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{

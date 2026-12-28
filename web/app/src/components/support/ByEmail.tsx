@@ -7,6 +7,7 @@ import {
   DeskService,
   MailboxService,
   type ReadTicketResponse,
+  TicketFileState,
   type TicketMessage,
 } from "@innkeeper/api";
 import { Button, Card, Field, Notice, SelectField } from "@innkeeper/ui";
@@ -30,6 +31,8 @@ export function ByEmail({
   const { busy, error, run } = useAction(onChange);
   if (!m.sender) return null;
   const hidden = m.hidden && !!data.ticket?.customerId;
+  const missing = m.leftOut.length > 0;
+  const harmful = m.files.some((f) => f.state === TicketFileState.HARMFUL);
   const outsider = !data.people.some((p) => p.email.toLowerCase() === m.sender);
   return (
     <div className="flex flex-col items-start gap-2">
@@ -50,10 +53,9 @@ export function ByEmail({
           This email was too large to be taken in. The whole of it is only in the mailbox.
         </p>
       )}
-      {m.leftOut.length > 0 && (
-        <p className="break-words text-fg-muted">
-          Files came along: {m.leftOut.join(", ")}.{" "}
-          {m.whole && "They are in the whole email. Open none that you did not expect."}
+      {m.whole && (missing || harmful) && (
+        <p className={harmful ? "text-danger-fg" : "text-fg-muted"}>
+          The whole email still has what is missing here. Open nothing that you did not expect.
         </p>
       )}
       {m.quoted && (

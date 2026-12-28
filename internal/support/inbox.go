@@ -226,6 +226,9 @@ func (s *Service) fetch(ctx context.Context, v *mailbox.Visit, box db.SupportMai
 	}
 	outcome, err := s.take(ctx, box, e.UID, in)
 	if err == nil {
+		if len(in.Files) > 0 {
+			s.wakeScanner()
+		}
 		return outcome, nil
 	}
 	if ctx.Err() != nil || !s.enough(key) {
@@ -492,16 +495,16 @@ func (s *Service) file(ctx context.Context, tx pgx.Tx, q *db.Queries, box db.Sup
 		t, isNew, known = &made, true, in.sure || before != nil
 	}
 	p := db.InsertTicketEmailParams{
-		TicketID: t.ID, Name: cmp.Or(in.Name, in.Address), Body: cut(in.Text, maxEmailText), Now: now, Sender: in.Address, Sure: in.sure, Hidden: !known, Quoted: cut(in.Quoted, maxEmailText), LeftOut: []string{}, TooLarge: in.large,
-	}
-	for _, f := range in.Files {
-		p.LeftOut = append(p.LeftOut, f.Name)
+		TicketID: t.ID, Name: cmp.Or(in.Name, in.Address), Body: cut(in.Text, maxEmailText), Now: now, Sender: in.Address, Sure: in.sure, Hidden: !known, Quoted: cut(in.Quoted, maxEmailText), TooLarge: in.large,
 	}
 	if who != nil {
 		p.UserID, p.Name = &who.ID, who.Name
 	}
 	message, err := q.InsertTicketEmail(ctx, p)
 	if err != nil {
+		return kept{}, err
+	}
+	if err := s.keepAttached(ctx, q, message, in); err != nil {
 		return kept{}, err
 	}
 	if isNew && who != nil {

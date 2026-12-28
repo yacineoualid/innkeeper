@@ -159,12 +159,19 @@ func (s *Service) ReadMyTicket(ctx context.Context, req *supportv1.ReadMyTicketR
 	if err != nil {
 		return nil, s.fail(ctx, "read a ticket", err)
 	}
+	files, err := filesIn(ctx, q, id)
+	if err != nil {
+		return nil, s.fail(ctx, "list the files of a ticket", err)
+	}
 	out := &supportv1.ReadMyTicketResponse{Ticket: myTicket(r.Ticket, r.CustomerName, r.AskedByName, p.UserID)}
 	for _, m := range messages {
 		if m.Kind == kindNote || m.Hidden {
 			continue
 		}
-		out.Messages = append(out.Messages, &supportv1.MyMessage{Id: m.ID.String(), FromHost: m.Kind == kindStaff, Name: m.Name, Text: m.Body, At: timestamppb.New(m.At)})
+		out.Messages = append(out.Messages, &supportv1.MyMessage{
+			Id: m.ID.String(), FromHost: m.Kind == kindStaff, Name: m.Name, Text: m.Body, At: timestamppb.New(m.At),
+			Files: files[m.ID], LeftOut: m.LeftOut, HadSecret: m.HadSecret, SecretThere: m.SecretSealed != nil,
+		})
 	}
 	if r.Ticket.Follows != nil {
 		before, err := q.MyTicket(ctx, db.MyTicketParams{ID: *r.Ticket.Follows, UserID: p.UserID})
@@ -182,6 +189,9 @@ func (s *Service) ReadMyTicket(ctx context.Context, req *supportv1.ReadMyTicketR
 type asks struct {
 	row  db.InsertTicketParams
 	body string
+	// files were added before, and secret comes along.
+	files  []string
+	secret string
 	// customer is the name of whose it is, for the staff.
 	customer string
 }
@@ -199,6 +209,10 @@ func readAsk(places []*supportv1.HelpPlace, req *supportv1.AskForHelpRequest) (a
 	if out.body, err = readText(req.GetText()); err != nil {
 		return out, err
 	}
+	if out.secret, err = readSecret(req.GetSecret()); err != nil {
+		return out, err
+	}
+	out.files = req.GetFileIds()
 	named := 0
 	for _, id := range []string{req.GetProjectId(), req.GetDomainId(), req.GetBillId()} {
 		if id != "" {
@@ -259,6 +273,14 @@ func begin(ctx context.Context, q *db.Queries, a asks, kind string, by uuid.UUID
 	return t, id, err
 }
 
+// along puts what comes with a message into it.
+func (s *Service) along(ctx context.Context, q *db.Queries, message, user uuid.UUID, files []string, secret string) error {
+	if _, err := send(ctx, q, message, user, files); err != nil {
+		return err
+	}
+	return s.keepSecret(ctx, q, message, secret)
+}
+
 // asked keeps a ticket that somebody asked for themselves, and tells the staff.
 func (s *Service) asked(ctx context.Context, tx pgx.Tx, q *db.Queries, a asks, p *auth.Principal) (db.Ticket, error) {
 	now := s.cfg.Now()
@@ -289,8 +311,11 @@ func (s *Service) asked(ctx context.Context, tx pgx.Tx, q *db.Queries, a asks, p
 		return db.Ticket{}, err
 	}
 	a.row.AskedBy, a.row.State, a.row.Now, a.row.Language = &p.UserID, stateOpen, now, h.Language
-	t, _, err := begin(ctx, q, a, kindCustomer, p.UserID, p.Name)
+	t, message, err := begin(ctx, q, a, kindCustomer, p.UserID, p.Name)
 	if err != nil {
+		return t, err
+	}
+	if err := s.along(ctx, q, message, p.UserID, a.files, a.secret); err != nil {
 		return t, err
 	}
 	if err := q.AddTicketPerson(ctx, db.AddTicketPersonParams{TicketID: t.ID, UserID: p.UserID}); err != nil {
@@ -363,6 +388,10 @@ func (s *Service) AnswerMyTicket(ctx context.Context, req *supportv1.AnswerMyTic
 	if err != nil {
 		return nil, err
 	}
+	secret, err := readSecret(req.GetSecret())
+	if err != nil {
+		return nil, err
+	}
 	out, now := &supportv1.AnswerMyTicketResponse{}, s.cfg.Now()
 	err = s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
 		r, err := mine(ctx, q, req.GetId(), p.UserID)
@@ -374,7 +403,7 @@ func (s *Service) AnswerMyTicket(ctx context.Context, req *supportv1.AnswerMyTic
 		}
 		t := r.Ticket
 		if t.State == stateClosed && t.Since.Before(now.Add(-goesOnFor)) {
-			a := asks{body: body, row: db.InsertTicketParams{
+			a := asks{body: body, files: req.GetFileIds(), secret: secret, row: db.InsertTicketParams{
 				CustomerID: t.CustomerID, Topic: t.Topic, Subject: t.Subject, ProjectID: t.ProjectID, DomainID: t.DomainID, InvoiceID: t.InvoiceID, About: t.About, Follows: &t.ID,
 			}}
 			t, err = s.asked(ctx, tx, q, a, p)
@@ -382,7 +411,11 @@ func (s *Service) AnswerMyTicket(ctx context.Context, req *supportv1.AnswerMyTic
 			return err
 		}
 		out.Id = t.ID.String()
-		if _, err := q.InsertTicketMessage(ctx, db.InsertTicketMessageParams{TicketID: t.ID, Kind: kindCustomer, UserID: &p.UserID, Name: p.Name, Body: body, Now: now}); err != nil {
+		message, err := q.InsertTicketMessage(ctx, db.InsertTicketMessageParams{TicketID: t.ID, Kind: kindCustomer, UserID: &p.UserID, Name: p.Name, Body: body, Now: now})
+		if err != nil {
+			return err
+		}
+		if err := s.along(ctx, q, message, p.UserID, req.GetFileIds(), secret); err != nil {
 			return err
 		}
 		if err := q.AddTicketPerson(ctx, db.AddTicketPersonParams{TicketID: t.ID, UserID: p.UserID}); err != nil {
