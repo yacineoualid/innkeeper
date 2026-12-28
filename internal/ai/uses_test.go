@@ -122,6 +122,7 @@ func TestUses(t *testing.T) {
 // itself asks something that nobody clicked for.
 func (h *harness) itself(ticket *uuid.UUID) (*question, error) {
 	h.Helper()
+	h.now = h.now.Add(time.Second) // the record has the newest first
 	k, err := h.svc.talkFor(h.Context(), uuid.Nil)
 	if err != nil {
 		h.Fatal(err)
