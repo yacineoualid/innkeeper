@@ -127,6 +127,30 @@ func TestFileChecks(t *testing.T) {
 	if _, err := checks.PutOriginalBack(h.owner, &hostingv1.PutOriginalBackRequest{ProjectId: shop.GetId(), Path: "a/x.php", Sha256: one}); err != nil || asked.GetPutOriginalBack().GetPath() != "a/x.php" {
 		t.Errorf("the original: %v, %v", asked, err)
 	}
+	// The list has it no more, though the server has not reported yet. A file of that name that is
+	// another one by now stays on it.
+	report(one)
+	for i, c := range []struct {
+		path, sum string
+		original  bool
+		left      int
+	}{{"sites/a/public/x.php", two, false, 2}, {"sites/a/public/x.php", one, false, 1}, {"sites/a/public/index.php", two, true, 0}} {
+		var err error
+		if c.original {
+			_, err = checks.PutOriginalBack(h.owner, &hostingv1.PutOriginalBackRequest{ProjectId: shop.GetId(), Path: c.path, Sha256: c.sum})
+		} else {
+			_, err = checks.SetFileAside(h.owner, &hostingv1.SetFileAsideRequest{ProjectId: shop.GetId(), Path: c.path, Sha256: c.sum})
+		}
+		if r := get(); err != nil || len(r.GetFound()) != c.left || r.GetFiles() != 20 || r.GetLookedAt() == nil {
+			t.Errorf("%d: %v, %v", i, r, err)
+		}
+	}
+	problem = context.DeadlineExceeded
+	report(one)
+	if _, err := checks.SetFileAside(h.owner, &hostingv1.SetFileAsideRequest{ProjectId: shop.GetId(), Path: "sites/a/public/x.php", Sha256: one}); err == nil || len(get().GetFound()) != 2 {
+		t.Errorf("a server that did not do it: %v", err)
+	}
+	problem = nil
 	id := uuid.NewString()
 	answer.Result = &agentv1.AgentResponse_ListFilesAside{ListFilesAside: &agentv1.ListFilesAsideResponse{Files: []*agentv1.FileAside{{Id: id, Path: "a/x.php"}}}}
 	if l, err := checks.ListFilesAside(h.owner, &hostingv1.ListFilesAsideRequest{ProjectId: shop.GetId()}); err != nil || l.GetFiles()[0].GetId() != id {

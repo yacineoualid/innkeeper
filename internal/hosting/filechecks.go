@@ -154,7 +154,7 @@ func (h fileCheckHandler) SetFileAside(ctx context.Context, req *hostingv1.SetFi
 	if err := fileAsked(req.GetPath(), req.GetSha256()); err != nil {
 		return nil, err
 	}
-	err := h.act(ctx, req.GetProjectId(), audit.ActionFileSetAside, req.GetPath(), 0, func(acct string) *agentv1.AgentRequest {
+	err := h.act(ctx, req.GetProjectId(), audit.ActionFileSetAside, req.GetPath(), req.GetSha256(), 0, func(acct string) *agentv1.AgentRequest {
 		return &agentv1.AgentRequest{Body: &agentv1.AgentRequest_SetFileAside{SetFileAside: &agentv1.SetFileAsideRequest{Account: acct, Path: req.GetPath(), Sha256: req.GetSha256()}}}
 	})
 	if err != nil {
@@ -168,7 +168,7 @@ func (h fileCheckHandler) PutOriginalBack(ctx context.Context, req *hostingv1.Pu
 	if err := fileAsked(req.GetPath(), req.GetSha256()); err != nil {
 		return nil, err
 	}
-	err := h.act(ctx, req.GetProjectId(), audit.ActionFileOriginalBack, req.GetPath(), originalWithin, func(acct string) *agentv1.AgentRequest {
+	err := h.act(ctx, req.GetProjectId(), audit.ActionFileOriginalBack, req.GetPath(), req.GetSha256(), originalWithin, func(acct string) *agentv1.AgentRequest {
 		return &agentv1.AgentRequest{Body: &agentv1.AgentRequest_PutOriginalBack{PutOriginalBack: &agentv1.PutOriginalBackRequest{Account: acct, Path: req.GetPath(), Sha256: req.GetSha256()}}}
 	})
 	if err != nil {
@@ -177,13 +177,44 @@ func (h fileCheckHandler) PutOriginalBack(ctx context.Context, req *hostingv1.Pu
 	return &hostingv1.PutOriginalBackResponse{}, nil
 }
 
-// act has a project's server do something with a file, and records who wanted it.
-func (h fileCheckHandler) act(ctx context.Context, project, action, name string, within time.Duration, what func(acct string) *agentv1.AgentRequest) error {
-	_, err := h.actOn(ctx, project, action, within, what, func(*agentv1.AgentResponse) string { return name })
+// act has a project's server take away a file that it found, and records who wanted it.
+func (h fileCheckHandler) act(ctx context.Context, project, action, name, sum string, within time.Duration, what func(acct string) *agentv1.AgentRequest) error {
+	_, err := h.actOn(ctx, project, action, within, what, func(ctx context.Context, q *db.Queries, a db.HostingAccount, _ *agentv1.AgentResponse) (string, error) {
+		return name, notFoundAnyMore(ctx, q, a.ID, name, sum)
+	})
 	return err
 }
 
-func (h fileCheckHandler) actOn(ctx context.Context, project, action string, within time.Duration, what func(acct string) *agentv1.AgentRequest, name func(*agentv1.AgentResponse) string) (*agentv1.AgentResponse, error) {
+// notFoundAnyMore takes a file off the list that is gone. The server says so itself, with its next
+// report. But that comes a moment after its answer, and whoever reads the list in between would see
+// the file there, and nothing would tell them to look again.
+func notFoundAnyMore(ctx context.Context, q *db.Queries, project uuid.UUID, name, sum string) error {
+	b, err := q.LockFileCheck(ctx, project)
+	if store.IsNotFound(err) || err == nil && len(b) == 0 {
+		return nil
+	} else if err != nil {
+		return err
+	}
+	r := &agentv1.FileCheckReport{}
+	if err := proto.Unmarshal(b, r); err != nil {
+		return err
+	}
+	n := len(r.GetFindings())
+	r.Findings = slices.DeleteFunc(r.Findings, func(f *agentv1.FileFinding) bool { return f.GetPath() == name && f.GetSha256() == sum })
+	if len(r.GetFindings()) == n {
+		return nil // its report was faster
+	}
+	if b, err = proto.Marshal(r); err != nil {
+		return err
+	}
+	return q.SetFileCheck(ctx, db.SetFileCheckParams{AccountID: project, Report: b})
+}
+
+// actOn has a project's server do something with a file. After it did, done writes down what follows,
+// and returns the file's name for the audit log.
+func (h fileCheckHandler) actOn(ctx context.Context, project, action string, within time.Duration, what func(acct string) *agentv1.AgentRequest,
+	done func(ctx context.Context, q *db.Queries, a db.HostingAccount, r *agentv1.AgentResponse) (string, error),
+) (*agentv1.AgentResponse, error) {
 	p, ok := auth.PrincipalFrom(ctx)
 	if !ok {
 		return nil, connect.NewError(connect.CodeUnauthenticated, "sign in to continue")
@@ -201,9 +232,13 @@ func (h fileCheckHandler) actOn(ctx context.Context, project, action string, wit
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 	defer cancel()
 	err = h.s.store.Tx(ctx, func(q *db.Queries) error {
-		_, err := audit.Append(ctx, q, h.s.cfg.Now(), audit.Event{
+		name, err := done(ctx, q, a, resp)
+		if err != nil {
+			return err
+		}
+		_, err = audit.Append(ctx, q, h.s.cfg.Now(), audit.Event{
 			Action: action, ActorUserID: &p.UserID, ActorIP: &ip, TargetType: "hosting_account", TargetID: a.ID.String(),
-			Details: map[string]string{"name": a.Name, "path": name(resp)},
+			Details: map[string]string{"name": a.Name, "path": name},
 		})
 		return err
 	})
@@ -310,7 +345,9 @@ func (h fileCheckHandler) PutFileBack(ctx context.Context, req *hostingv1.PutFil
 	}
 	resp, err := h.actOn(ctx, req.GetProjectId(), audit.ActionFilePutBack, 0, func(acct string) *agentv1.AgentRequest {
 		return &agentv1.AgentRequest{Body: &agentv1.AgentRequest_PutFileBack{PutFileBack: &agentv1.PutFileBackRequest{Account: acct, Id: req.GetFileId()}}}
-	}, func(r *agentv1.AgentResponse) string { return r.GetPutFileBack().GetPath() })
+	}, func(_ context.Context, _ *db.Queries, _ db.HostingAccount, r *agentv1.AgentResponse) (string, error) {
+		return r.GetPutFileBack().GetPath(), nil
+	})
 	if err != nil {
 		return nil, err
 	}
