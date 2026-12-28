@@ -414,8 +414,11 @@ type ReadStatusResponse struct {
 	// Whether there is a page. Without one there is nothing else here.
 	Shown bool `protobuf:"varint,1,opt,name=shown,proto3" json:"shown,omitempty"`
 	// Where the page is.
-	Url           string         `protobuf:"bytes,2,opt,name=url,proto3" json:"url,omitempty"`
-	Entries       []*StatusEntry `protobuf:"bytes,3,rep,name=entries,proto3" json:"entries,omitempty"`
+	Url     string         `protobuf:"bytes,2,opt,name=url,proto3" json:"url,omitempty"`
+	Entries []*StatusEntry `protobuf:"bytes,3,rep,name=entries,proto3" json:"entries,omitempty"`
+	// What time it was at the server, by which something has begun. The clock of whoever reads this may
+	// be wrong.
+	Now           *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=now,proto3" json:"now,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -467,6 +470,13 @@ func (x *ReadStatusResponse) GetUrl() string {
 func (x *ReadStatusResponse) GetEntries() []*StatusEntry {
 	if x != nil {
 		return x.Entries
+	}
+	return nil
+}
+
+func (x *ReadStatusResponse) GetNow() *timestamppb.Timestamp {
+	if x != nil {
+		return x.Now
 	}
 	return nil
 }
@@ -704,7 +714,9 @@ type ReadStatusDeskResponse struct {
 	// Whether there is a relay for emails.
 	Emails bool `protobuf:"varint,7,opt,name=emails,proto3" json:"emails,omitempty"`
 	// The bucket at another provider. Unset if none is connected.
-	Place         *StatusPlace `protobuf:"bytes,8,opt,name=place,proto3" json:"place,omitempty"`
+	Place *StatusPlace `protobuf:"bytes,8,opt,name=place,proto3" json:"place,omitempty"`
+	// What time it was at the server, by which something has begun or is over.
+	Now           *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=now,proto3" json:"now,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -791,6 +803,13 @@ func (x *ReadStatusDeskResponse) GetEmails() bool {
 func (x *ReadStatusDeskResponse) GetPlace() *StatusPlace {
 	if x != nil {
 		return x.Place
+	}
+	return nil
+}
+
+func (x *ReadStatusDeskResponse) GetNow() *timestamppb.Timestamp {
+	if x != nil {
+		return x.Now
 	}
 	return nil
 }
@@ -1894,11 +1913,12 @@ const file_innkeeper_answers_v1_status_proto_rawDesc = "" +
 	"\x05words\x18\t \x03(\v2!.innkeeper.answers.v1.StatusWordsR\x05words\x12!\n" +
 	"\fconcerns_you\x18\n" +
 	" \x01(\bR\vconcernsYou\"\x13\n" +
-	"\x11ReadStatusRequest\"y\n" +
+	"\x11ReadStatusRequest\"\xa7\x01\n" +
 	"\x12ReadStatusResponse\x12\x14\n" +
 	"\x05shown\x18\x01 \x01(\bR\x05shown\x12\x10\n" +
 	"\x03url\x18\x02 \x01(\tR\x03url\x12;\n" +
-	"\aentries\x18\x03 \x03(\v2!.innkeeper.answers.v1.StatusEntryR\aentries\"\x17\n" +
+	"\aentries\x18\x03 \x03(\v2!.innkeeper.answers.v1.StatusEntryR\aentries\x12,\n" +
+	"\x03now\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\x03now\"\x17\n" +
 	"\x15ReadStatusDeskRequest\"\xc0\x01\n" +
 	"\fStatusServer\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1b\n" +
@@ -1916,7 +1936,7 @@ const file_innkeeper_answers_v1_status_proto_rawDesc = "" +
 	"\x05email\x18\x05 \x01(\bR\x05email\x129\n" +
 	"\n" +
 	"emailed_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\temailedAt\x12+\n" +
-	"\x11emailed_customers\x18\a \x01(\rR\x10emailedCustomers\"\xe1\x02\n" +
+	"\x11emailed_customers\x18\a \x01(\rR\x10emailedCustomers\"\x8f\x03\n" +
 	"\x16ReadStatusDeskResponse\x12\x14\n" +
 	"\x05shown\x18\x01 \x01(\bR\x05shown\x12\x1b\n" +
 	"\tby_itself\x18\x02 \x01(\bR\bbyItself\x12\x10\n" +
@@ -1925,7 +1945,8 @@ const file_innkeeper_answers_v1_status_proto_rawDesc = "" +
 	"\x06common\x18\x05 \x03(\x0e2 .innkeeper.answers.v1.StatusPartR\x06common\x129\n" +
 	"\aentries\x18\x06 \x03(\v2\x1f.innkeeper.answers.v1.DeskEntryR\aentries\x12\x16\n" +
 	"\x06emails\x18\a \x01(\bR\x06emails\x127\n" +
-	"\x05place\x18\b \x01(\v2!.innkeeper.answers.v1.StatusPlaceR\x05place\"\x83\x03\n" +
+	"\x05place\x18\b \x01(\v2!.innkeeper.answers.v1.StatusPlaceR\x05place\x12,\n" +
+	"\x03now\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\x03now\"\x83\x03\n" +
 	"\vStatusPlace\x12\x1a\n" +
 	"\bendpoint\x18\x01 \x01(\tR\bendpoint\x12\x16\n" +
 	"\x06region\x18\x02 \x01(\tR\x06region\x12\x16\n" +
@@ -2086,55 +2107,57 @@ var file_innkeeper_answers_v1_status_proto_depIdxs = []int32{
 	31, // 5: innkeeper.answers.v1.StatusEntry.ends_at:type_name -> google.protobuf.Timestamp
 	2,  // 6: innkeeper.answers.v1.StatusEntry.words:type_name -> innkeeper.answers.v1.StatusWords
 	4,  // 7: innkeeper.answers.v1.ReadStatusResponse.entries:type_name -> innkeeper.answers.v1.StatusEntry
-	0,  // 8: innkeeper.answers.v1.StatusServer.parts:type_name -> innkeeper.answers.v1.StatusPart
-	4,  // 9: innkeeper.answers.v1.DeskEntry.entry:type_name -> innkeeper.answers.v1.StatusEntry
-	31, // 10: innkeeper.answers.v1.DeskEntry.emailed_at:type_name -> google.protobuf.Timestamp
-	8,  // 11: innkeeper.answers.v1.ReadStatusDeskResponse.servers:type_name -> innkeeper.answers.v1.StatusServer
-	0,  // 12: innkeeper.answers.v1.ReadStatusDeskResponse.common:type_name -> innkeeper.answers.v1.StatusPart
-	9,  // 13: innkeeper.answers.v1.ReadStatusDeskResponse.entries:type_name -> innkeeper.answers.v1.DeskEntry
-	11, // 14: innkeeper.answers.v1.ReadStatusDeskResponse.place:type_name -> innkeeper.answers.v1.StatusPlace
-	31, // 15: innkeeper.answers.v1.StatusPlace.connected_at:type_name -> google.protobuf.Timestamp
-	31, // 16: innkeeper.answers.v1.StatusPlace.right_at:type_name -> google.protobuf.Timestamp
-	31, // 17: innkeeper.answers.v1.StatusPlace.problem_since:type_name -> google.protobuf.Timestamp
-	11, // 18: innkeeper.answers.v1.ConnectStatusPlaceResponse.place:type_name -> innkeeper.answers.v1.StatusPlace
-	11, // 19: innkeeper.answers.v1.TryStatusPlaceResponse.place:type_name -> innkeeper.answers.v1.StatusPlace
-	30, // 20: innkeeper.answers.v1.SaveStatusSettingsRequest.names:type_name -> innkeeper.answers.v1.SaveStatusSettingsRequest.NamesEntry
-	0,  // 21: innkeeper.answers.v1.SaveFaultRequest.parts:type_name -> innkeeper.answers.v1.StatusPart
-	1,  // 22: innkeeper.answers.v1.SaveFaultRequest.state:type_name -> innkeeper.answers.v1.StatusState
-	31, // 23: innkeeper.answers.v1.SaveFaultRequest.began_at:type_name -> google.protobuf.Timestamp
-	3,  // 24: innkeeper.answers.v1.SaveFaultRequest.texts:type_name -> innkeeper.answers.v1.StatusText
-	0,  // 25: innkeeper.answers.v1.SaveWorkRequest.parts:type_name -> innkeeper.answers.v1.StatusPart
-	31, // 26: innkeeper.answers.v1.SaveWorkRequest.begins_at:type_name -> google.protobuf.Timestamp
-	31, // 27: innkeeper.answers.v1.SaveWorkRequest.ends_at:type_name -> google.protobuf.Timestamp
-	3,  // 28: innkeeper.answers.v1.SaveWorkRequest.texts:type_name -> innkeeper.answers.v1.StatusText
-	3,  // 29: innkeeper.answers.v1.SayOnStatusRequest.texts:type_name -> innkeeper.answers.v1.StatusText
-	5,  // 30: innkeeper.answers.v1.StatusService.ReadStatus:input_type -> innkeeper.answers.v1.ReadStatusRequest
-	7,  // 31: innkeeper.answers.v1.StatusEditorService.ReadStatusDesk:input_type -> innkeeper.answers.v1.ReadStatusDeskRequest
-	18, // 32: innkeeper.answers.v1.StatusEditorService.SaveStatusSettings:input_type -> innkeeper.answers.v1.SaveStatusSettingsRequest
-	20, // 33: innkeeper.answers.v1.StatusEditorService.SaveFault:input_type -> innkeeper.answers.v1.SaveFaultRequest
-	22, // 34: innkeeper.answers.v1.StatusEditorService.SaveWork:input_type -> innkeeper.answers.v1.SaveWorkRequest
-	24, // 35: innkeeper.answers.v1.StatusEditorService.SayOnStatus:input_type -> innkeeper.answers.v1.SayOnStatusRequest
-	26, // 36: innkeeper.answers.v1.StatusEditorService.JudgeFault:input_type -> innkeeper.answers.v1.JudgeFaultRequest
-	12, // 37: innkeeper.answers.v1.StatusEditorService.ConnectStatusPlace:input_type -> innkeeper.answers.v1.ConnectStatusPlaceRequest
-	14, // 38: innkeeper.answers.v1.StatusEditorService.DisconnectStatusPlace:input_type -> innkeeper.answers.v1.DisconnectStatusPlaceRequest
-	16, // 39: innkeeper.answers.v1.StatusEditorService.TryStatusPlace:input_type -> innkeeper.answers.v1.TryStatusPlaceRequest
-	28, // 40: innkeeper.answers.v1.StatusEditorService.DeleteStatusEntry:input_type -> innkeeper.answers.v1.DeleteStatusEntryRequest
-	6,  // 41: innkeeper.answers.v1.StatusService.ReadStatus:output_type -> innkeeper.answers.v1.ReadStatusResponse
-	10, // 42: innkeeper.answers.v1.StatusEditorService.ReadStatusDesk:output_type -> innkeeper.answers.v1.ReadStatusDeskResponse
-	19, // 43: innkeeper.answers.v1.StatusEditorService.SaveStatusSettings:output_type -> innkeeper.answers.v1.SaveStatusSettingsResponse
-	21, // 44: innkeeper.answers.v1.StatusEditorService.SaveFault:output_type -> innkeeper.answers.v1.SaveFaultResponse
-	23, // 45: innkeeper.answers.v1.StatusEditorService.SaveWork:output_type -> innkeeper.answers.v1.SaveWorkResponse
-	25, // 46: innkeeper.answers.v1.StatusEditorService.SayOnStatus:output_type -> innkeeper.answers.v1.SayOnStatusResponse
-	27, // 47: innkeeper.answers.v1.StatusEditorService.JudgeFault:output_type -> innkeeper.answers.v1.JudgeFaultResponse
-	13, // 48: innkeeper.answers.v1.StatusEditorService.ConnectStatusPlace:output_type -> innkeeper.answers.v1.ConnectStatusPlaceResponse
-	15, // 49: innkeeper.answers.v1.StatusEditorService.DisconnectStatusPlace:output_type -> innkeeper.answers.v1.DisconnectStatusPlaceResponse
-	17, // 50: innkeeper.answers.v1.StatusEditorService.TryStatusPlace:output_type -> innkeeper.answers.v1.TryStatusPlaceResponse
-	29, // 51: innkeeper.answers.v1.StatusEditorService.DeleteStatusEntry:output_type -> innkeeper.answers.v1.DeleteStatusEntryResponse
-	41, // [41:52] is the sub-list for method output_type
-	30, // [30:41] is the sub-list for method input_type
-	30, // [30:30] is the sub-list for extension type_name
-	30, // [30:30] is the sub-list for extension extendee
-	0,  // [0:30] is the sub-list for field type_name
+	31, // 8: innkeeper.answers.v1.ReadStatusResponse.now:type_name -> google.protobuf.Timestamp
+	0,  // 9: innkeeper.answers.v1.StatusServer.parts:type_name -> innkeeper.answers.v1.StatusPart
+	4,  // 10: innkeeper.answers.v1.DeskEntry.entry:type_name -> innkeeper.answers.v1.StatusEntry
+	31, // 11: innkeeper.answers.v1.DeskEntry.emailed_at:type_name -> google.protobuf.Timestamp
+	8,  // 12: innkeeper.answers.v1.ReadStatusDeskResponse.servers:type_name -> innkeeper.answers.v1.StatusServer
+	0,  // 13: innkeeper.answers.v1.ReadStatusDeskResponse.common:type_name -> innkeeper.answers.v1.StatusPart
+	9,  // 14: innkeeper.answers.v1.ReadStatusDeskResponse.entries:type_name -> innkeeper.answers.v1.DeskEntry
+	11, // 15: innkeeper.answers.v1.ReadStatusDeskResponse.place:type_name -> innkeeper.answers.v1.StatusPlace
+	31, // 16: innkeeper.answers.v1.ReadStatusDeskResponse.now:type_name -> google.protobuf.Timestamp
+	31, // 17: innkeeper.answers.v1.StatusPlace.connected_at:type_name -> google.protobuf.Timestamp
+	31, // 18: innkeeper.answers.v1.StatusPlace.right_at:type_name -> google.protobuf.Timestamp
+	31, // 19: innkeeper.answers.v1.StatusPlace.problem_since:type_name -> google.protobuf.Timestamp
+	11, // 20: innkeeper.answers.v1.ConnectStatusPlaceResponse.place:type_name -> innkeeper.answers.v1.StatusPlace
+	11, // 21: innkeeper.answers.v1.TryStatusPlaceResponse.place:type_name -> innkeeper.answers.v1.StatusPlace
+	30, // 22: innkeeper.answers.v1.SaveStatusSettingsRequest.names:type_name -> innkeeper.answers.v1.SaveStatusSettingsRequest.NamesEntry
+	0,  // 23: innkeeper.answers.v1.SaveFaultRequest.parts:type_name -> innkeeper.answers.v1.StatusPart
+	1,  // 24: innkeeper.answers.v1.SaveFaultRequest.state:type_name -> innkeeper.answers.v1.StatusState
+	31, // 25: innkeeper.answers.v1.SaveFaultRequest.began_at:type_name -> google.protobuf.Timestamp
+	3,  // 26: innkeeper.answers.v1.SaveFaultRequest.texts:type_name -> innkeeper.answers.v1.StatusText
+	0,  // 27: innkeeper.answers.v1.SaveWorkRequest.parts:type_name -> innkeeper.answers.v1.StatusPart
+	31, // 28: innkeeper.answers.v1.SaveWorkRequest.begins_at:type_name -> google.protobuf.Timestamp
+	31, // 29: innkeeper.answers.v1.SaveWorkRequest.ends_at:type_name -> google.protobuf.Timestamp
+	3,  // 30: innkeeper.answers.v1.SaveWorkRequest.texts:type_name -> innkeeper.answers.v1.StatusText
+	3,  // 31: innkeeper.answers.v1.SayOnStatusRequest.texts:type_name -> innkeeper.answers.v1.StatusText
+	5,  // 32: innkeeper.answers.v1.StatusService.ReadStatus:input_type -> innkeeper.answers.v1.ReadStatusRequest
+	7,  // 33: innkeeper.answers.v1.StatusEditorService.ReadStatusDesk:input_type -> innkeeper.answers.v1.ReadStatusDeskRequest
+	18, // 34: innkeeper.answers.v1.StatusEditorService.SaveStatusSettings:input_type -> innkeeper.answers.v1.SaveStatusSettingsRequest
+	20, // 35: innkeeper.answers.v1.StatusEditorService.SaveFault:input_type -> innkeeper.answers.v1.SaveFaultRequest
+	22, // 36: innkeeper.answers.v1.StatusEditorService.SaveWork:input_type -> innkeeper.answers.v1.SaveWorkRequest
+	24, // 37: innkeeper.answers.v1.StatusEditorService.SayOnStatus:input_type -> innkeeper.answers.v1.SayOnStatusRequest
+	26, // 38: innkeeper.answers.v1.StatusEditorService.JudgeFault:input_type -> innkeeper.answers.v1.JudgeFaultRequest
+	12, // 39: innkeeper.answers.v1.StatusEditorService.ConnectStatusPlace:input_type -> innkeeper.answers.v1.ConnectStatusPlaceRequest
+	14, // 40: innkeeper.answers.v1.StatusEditorService.DisconnectStatusPlace:input_type -> innkeeper.answers.v1.DisconnectStatusPlaceRequest
+	16, // 41: innkeeper.answers.v1.StatusEditorService.TryStatusPlace:input_type -> innkeeper.answers.v1.TryStatusPlaceRequest
+	28, // 42: innkeeper.answers.v1.StatusEditorService.DeleteStatusEntry:input_type -> innkeeper.answers.v1.DeleteStatusEntryRequest
+	6,  // 43: innkeeper.answers.v1.StatusService.ReadStatus:output_type -> innkeeper.answers.v1.ReadStatusResponse
+	10, // 44: innkeeper.answers.v1.StatusEditorService.ReadStatusDesk:output_type -> innkeeper.answers.v1.ReadStatusDeskResponse
+	19, // 45: innkeeper.answers.v1.StatusEditorService.SaveStatusSettings:output_type -> innkeeper.answers.v1.SaveStatusSettingsResponse
+	21, // 46: innkeeper.answers.v1.StatusEditorService.SaveFault:output_type -> innkeeper.answers.v1.SaveFaultResponse
+	23, // 47: innkeeper.answers.v1.StatusEditorService.SaveWork:output_type -> innkeeper.answers.v1.SaveWorkResponse
+	25, // 48: innkeeper.answers.v1.StatusEditorService.SayOnStatus:output_type -> innkeeper.answers.v1.SayOnStatusResponse
+	27, // 49: innkeeper.answers.v1.StatusEditorService.JudgeFault:output_type -> innkeeper.answers.v1.JudgeFaultResponse
+	13, // 50: innkeeper.answers.v1.StatusEditorService.ConnectStatusPlace:output_type -> innkeeper.answers.v1.ConnectStatusPlaceResponse
+	15, // 51: innkeeper.answers.v1.StatusEditorService.DisconnectStatusPlace:output_type -> innkeeper.answers.v1.DisconnectStatusPlaceResponse
+	17, // 52: innkeeper.answers.v1.StatusEditorService.TryStatusPlace:output_type -> innkeeper.answers.v1.TryStatusPlaceResponse
+	29, // 53: innkeeper.answers.v1.StatusEditorService.DeleteStatusEntry:output_type -> innkeeper.answers.v1.DeleteStatusEntryResponse
+	43, // [43:54] is the sub-list for method output_type
+	32, // [32:43] is the sub-list for method input_type
+	32, // [32:32] is the sub-list for extension type_name
+	32, // [32:32] is the sub-list for extension extendee
+	0,  // [0:32] is the sub-list for field type_name
 }
 
 func init() { file_innkeeper_answers_v1_status_proto_init() }

@@ -10,14 +10,14 @@ import type { HelpClient } from "./HelpPages.tsx";
 import type { NewsClient } from "./NewsPage.tsx";
 import { ShopApp, type ShopClient } from "./ShopApp.tsx";
 
-const shop = (news: NewsClient["listNews"], path = "/store/news") =>
+const shop = (news: NewsClient["listNews"], path = "/store/news", host = "Ada Hosting") =>
   render(
     <ShopApp
       path={path}
       search="?language=de"
       client={
         {
-          readShopfront: async () => ({ host: "Ada Hosting", open: false, news: true, texts: [] }),
+          readShopfront: async () => ({ host, open: false, news: true, texts: [] }),
         } as unknown as ShopClient
       }
       help={{} as HelpClient}
@@ -63,5 +63,13 @@ describe("news in the shop", () => {
       throw new ConnectError("the database is away", Code.Unavailable);
     });
     expect(await screen.findByText("The database is away.")).toBeVisible();
+  });
+
+  it("has a way to the beginning also if the host has not said who they are", async () => {
+    shop(async () => ({ news: [] }) as unknown as ListNewsResponse, "/store/news", "");
+    expect(await screen.findByRole("link", { name: location.host })).toHaveAttribute(
+      "href",
+      expect.stringMatching(/^\/store\?/),
+    );
   });
 });

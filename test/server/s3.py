@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-only
-"""The few requests to a bucket that the server checks need (thief.sh).
+"""The few requests to a bucket that the server checks need (thief.sh, answers.sh).
 
     s3.py make             makes the bucket, which keeps old versions
+    s3.py open             lets everybody read its files
     s3.py count            how many files it has
+    s3.py files            what they are called
     s3.py empty            deletes all files, as somebody with the key can
     s3.py back-to SECONDS  deletes what was done since: versions of files, and
                            the marks that others were deleted
@@ -14,6 +16,7 @@ Its address and key are in S3_URL, S3_KEY_ID and S3_KEY.
 import datetime
 import hashlib
 import hmac
+import json
 import os
 import ssl
 import sys
@@ -84,8 +87,13 @@ def main(args):
     if args == ["make"]:
         ask("PUT")
         ask("PUT", query={"versioning": ""}, body=b"<VersioningConfiguration><Status>Enabled</Status></VersioningConfiguration>")
+    elif args == ["open"]:
+        rule = {"Effect": "Allow", "Principal": "*", "Action": "s3:GetObject", "Resource": f"arn:aws:s3:::{URL.path.strip('/')}/*"}
+        ask("PUT", query={"policy": ""}, body=json.dumps({"Version": "2012-10-17", "Statement": [rule]}).encode())
     elif args == ["count"]:
         print(len(files()))
+    elif args == ["files"]:
+        print(*sorted(files()))
     elif args == ["empty"]:
         for name in files():
             ask("DELETE", name)

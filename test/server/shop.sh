@@ -208,7 +208,8 @@ shop-reports)
 	emails=/var/lib/ik-server-checks/mail/emails
 	# Each is there twice: as text, and as it came.
 	for _ in {1..60}; do
-		n=$(grep -rlF --include='*.txt' "$to" "$emails" | wc -l)
+		# grep fails while there is none, and the script would end there.
+		n=$({ grep -rlF --include='*.txt' "$to" "$emails" || true; } | wc -l)
 		((n >= 20)) && break
 		sleep 1
 	done

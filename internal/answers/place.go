@@ -361,8 +361,9 @@ func (s *Service) RunStatusPlace(ctx context.Context) {
 	}
 }
 
-// statusChanged has the page in the bucket written anew, and letters about work sent.
+// statusChanged has the page made anew, here and in the bucket, and letters about work sent.
 func (s *Service) statusChanged() {
+	s.served.forget()
 	for _, c := range []chan struct{}{s.changed, s.planned} {
 		select {
 		case c <- struct{}{}:

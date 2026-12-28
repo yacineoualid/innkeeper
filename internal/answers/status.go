@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"connectrpc.com/connect/v2"
@@ -34,6 +35,8 @@ const (
 	absent = 5 * time.Minute
 	// tellBefore is how long before work its customers get a letter at the earliest.
 	tellBefore = 7 * 24 * time.Hour
+	// servedFor is how long visitors get the same page there, and servedTime how long making it may take.
+	servedFor, servedTime = 5 * time.Second, 10 * time.Second
 	// statusPath is where the page is, on the panel's address.
 	statusPath = "/status/"
 )
@@ -345,34 +348,67 @@ func isWatched(ctx context.Context, q *db.Queries) (bool, error) {
 	return w.CalledAt != nil, err
 }
 
-// serveStatus serves the page and the files beside it.
-func (s *Service) serveStatus(w http.ResponseWriter, r *http.Request) {
-	ctx, q, now := r.Context(), s.store.Queries(), s.cfg.Now()
-	fail := func(err error) {
-		s.log.ErrorContext(ctx, "could not serve the status page", "error", err)
-		http.Error(w, "something went wrong", http.StatusInternalServerError)
+// servedStatus is the page as visitors get it on the panel's address. When something does not work, many
+// ask at once, and it is made only once in a few seconds.
+type servedStatus struct {
+	mu    sync.Mutex
+	at    time.Time
+	shown bool
+	files statusFiles
+}
+
+// forget has the page made anew for the next one who asks.
+func (v *servedStatus) forget() {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	v.at = time.Time{}
+}
+
+// servedFiles returns the page as it was a few seconds ago at most, and whether there is one.
+func (s *Service) servedFiles(ctx context.Context, now time.Time) (statusFiles, bool, error) {
+	v := &s.served
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	if since := now.Sub(v.at); !v.at.IsZero() && since >= 0 && since < servedFor {
+		return v.files, v.shown, nil
 	}
+	q := s.store.Queries()
 	k, err := readStatus(ctx, q, now)
 	if err != nil {
-		fail(err)
-		return
+		return statusFiles{}, false, err
 	}
+	var f statusFiles
+	if k.settings.Shown {
+		if f, err = s.filesOf(ctx, q, k, ownStatusURL(s.cfg.PublicURL), now); err != nil {
+			return f, false, err
+		}
+	}
+	v.at, v.shown, v.files = now, k.settings.Shown, f
+	return f, v.shown, nil
+}
+
+// serveStatus serves the page and the files beside it.
+func (s *Service) serveStatus(w http.ResponseWriter, r *http.Request) {
 	file := r.PathValue("file")
-	if !k.settings.Shown || !slices.Contains([]string{"", statuspage.StateFile, statuspage.FeedFile}, file) {
+	if !slices.Contains([]string{"", statuspage.StateFile, statuspage.FeedFile}, file) {
 		http.NotFound(w, r)
 		return
 	}
-	p, err := s.statusPage(ctx, q, k)
+	now := s.cfg.Now()
+	// Whoever goes away does not take the page from those who wait for the same one.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), servedTime)
+	defer cancel()
+	f, shown, err := s.servedFiles(ctx, now)
 	if err != nil {
-		fail(err)
+		s.log.ErrorContext(ctx, "could not serve the status page", "error", err)
+		http.Error(w, "something went wrong", http.StatusInternalServerError)
 		return
 	}
-	html, version, err := p.HTML(now)
-	if err != nil {
-		fail(err)
+	if !shown {
+		http.NotFound(w, r)
 		return
 	}
-	h, out := w.Header(), html
+	h, out := w.Header(), f.html
 	h.Set("Content-Security-Policy", statuspage.Policy()+"; frame-ancestors 'none'")
 	h.Set("Cache-Control", "no-cache")
 	h.Set("Content-Type", "text/html; charset=utf-8")
@@ -380,13 +416,10 @@ func (s *Service) serveStatus(w http.ResponseWriter, r *http.Request) {
 	case statuspage.StateFile:
 		h.Set("Content-Type", "application/json")
 		h.Set("Cache-Control", "no-store")
-		out = statuspage.StateJSON(version, now)
+		out = statuspage.StateJSON(f.version, now)
 	case statuspage.FeedFile:
 		h.Set("Content-Type", "application/atom+xml; charset=utf-8")
-		if out, err = p.Feed(ownStatusURL(s.cfg.PublicURL), now); err != nil {
-			fail(err)
-			return
-		}
+		out = f.feed
 	}
 	_, _ = w.Write(out) // whoever asked has gone
 }
