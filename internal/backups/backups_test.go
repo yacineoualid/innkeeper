@@ -857,7 +857,7 @@ SELECT oid::regclass::text FROM t ORDER BY 1`)
 		if table == "subscriptions" || table == "cancellations" || table == "price_offers" || table == "orders" || table == "order_texts" || strings.HasPrefix(table, "invoice") || table == "late_projects" || table == "ended_projects" || table == "withdrawals" || table == "renewal_notices" || table == "domains" || table == "order_domains" {
 			continue // the customer's: whoever may read the project's backup may not know prices, or who the holder of a domain is
 		}
-		if strings.HasPrefix(table, "ticket") {
+		if strings.HasPrefix(table, "ticket") || table == "support_email_texts" {
 			continue // between whoever asked and the host: others who may read the backup do not read that
 		}
 		if table == "reported_projects" {

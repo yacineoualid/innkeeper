@@ -19,6 +19,7 @@ import { errorMessage } from "../../lib/errors.ts";
 import { formatTime } from "../../lib/format.ts";
 import { deskStates, topicLabels, topics } from "../../lib/support.ts";
 import { useStepUp } from "../StepUp.tsx";
+import { ByEmail, WhoseIsIt, Writers } from "./ByEmail.tsx";
 import { whoOf } from "./Desk.tsx";
 import { type From, Message, Messages } from "./Messages.tsx";
 
@@ -92,12 +93,16 @@ export function DeskTicket({
                 ? "noted for the staff"
                 : m.kind === TicketMessageKind.STAFF
                   ? "answered"
-                  : undefined
+                  : m.sender
+                    ? `by email from ${m.sender}`
+                    : undefined
             }
             at={m.at}
             text={m.text}
             links={m.kind !== TicketMessageKind.CUSTOMER}
-          />
+          >
+            <ByEmail message={m} data={data} canAnswer={canAnswer} onChange={refetch} />
+          </Message>
         ))}
       </Messages>
       {data.helped !== undefined && (
@@ -108,8 +113,9 @@ export function DeskTicket({
       )}
       {canAnswer && (
         <>
+          {!t.customerId && <WhoseIsIt data={data} onChange={refetch} />}
           <Answer key={t.id} data={data} ticket={t} onDone={refetch} />
-          <Manage ticket={t} myId={myId} onDone={refetch} />
+          <Manage data={data} ticket={t} myId={myId} onDone={refetch} />
         </>
       )}
     </div>
@@ -284,10 +290,16 @@ function Answer({
             className="flex flex-col gap-3"
           >
             <TextArea
-              label={reached.length > 0 ? `To ${reached.map((p) => p.name).join(", ")}` : "Text"}
+              label={
+                reached.length > 0
+                  ? `To ${reached.map((p) => p.name || p.email).join(", ")}`
+                  : "Text"
+              }
               hint={
                 data.emails
-                  ? "They get it by email, and find it in their panel."
+                  ? reached.some((p) => p.outside)
+                    ? "They get it by email."
+                    : "They get it by email, and find it in their panel."
                   : "They find it in their panel. There is no relay for emails, so they do not hear of it."
               }
               required
@@ -360,10 +372,12 @@ function Answer({
 
 /** Who looks after a ticket, what it is about, and its end. */
 function Manage({
+  data,
   ticket: t,
   myId,
   onDone,
 }: {
+  data: ReadTicketResponse;
   ticket: Ticket;
   myId: string | undefined;
   onDone: () => Promise<unknown>;
@@ -457,6 +471,7 @@ function Manage({
           </Button>
           {!asked && <Button onClick={() => setAsked(true)}>Delete it…</Button>}
         </div>
+        {data.emails && <Writers data={data} onChange={onDone} />}
         {asked && (
           <Notice tone="warning" title="Delete this ticket?">
             <p>

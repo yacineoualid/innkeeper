@@ -5,11 +5,13 @@
 package support
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
+	"crypto/x509"
 	"encoding/hex"
-	"errors"
 	"log/slog"
+	"sync"
 	"time"
 
 	"connectrpc.com/connect/v2"
@@ -24,6 +26,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/mailer"
 	"github.com/yacineoualid/innkeeper/internal/notices"
 	"github.com/yacineoualid/innkeeper/internal/sales/form"
+	"github.com/yacineoualid/innkeeper/internal/secrets"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
@@ -33,6 +36,14 @@ const (
 	// and its data has the person.
 	eventAnswered = "support.answered"
 	dataPerson    = "person"
+	// eventReceived has whoever wrote an email get the number of their ticket, which is its
+	// subject, at an address in its data. dataAddress is also where an answer goes to somebody
+	// without an account.
+	eventReceived = "support.received"
+	dataAddress   = "address"
+	// eventTrial has an email sent to a mailbox, with a word in it by which it is known.
+	eventTrial = "support.trial"
+	dataTrial  = "trial"
 
 	stateOpen     = "open"
 	stateAnswered = "answered"
@@ -77,20 +88,35 @@ type Config struct {
 	Tell func(ctx context.Context, tx pgx.Tx, q *db.Queries, to uuid.UUID, k notices.Kind, subject, text string) (bool, error)
 	// Publish adds an event to a transaction.
 	Publish func(ctx context.Context, tx pgx.Tx, e jobs.Event) error
-	Now     func() time.Time
+	// Sender is the address that emails from here are from. Empty if there are none.
+	Sender func(ctx context.Context, q *db.Queries) (string, error)
+	// Keyring seals the passwords of mailboxes.
+	Keyring *secrets.Keyring
+	// LookupTXT asks the DNS for the keys with which emails are signed.
+	LookupTXT func(ctx context.Context, name string) ([]string, error)
+	// Roots are the certificate authorities that a mailbox's may be from; nil means the system's.
+	Roots *x509.CertPool
+	Now   func() time.Time
 }
 
-// Service implements the HelpService and the DeskService.
+// Service implements the HelpService, the DeskService and the MailboxService.
 type Service struct {
 	store  *store.Store
 	cfg    Config
 	log    *slog.Logger
 	writes *auth.Limiter
+	// wake has the mailboxes looked into at once.
+	wake chan struct{}
+
+	mu sync.Mutex
+	// trouble counts how often an email could not be taken in.
+	trouble map[string]int
 }
 
 var (
-	_ supportv1connect.HelpServiceHandler = (*Service)(nil)
-	_ supportv1connect.DeskServiceHandler = (*Service)(nil)
+	_ supportv1connect.HelpServiceHandler    = (*Service)(nil)
+	_ supportv1connect.DeskServiceHandler    = (*Service)(nil)
+	_ supportv1connect.MailboxServiceHandler = (*Service)(nil)
 )
 
 // New returns the service. Subscribe its Subscribers to the job runner, and run it.
@@ -98,13 +124,14 @@ func New(st *store.Store, cfg Config, log *slog.Logger) *Service {
 	if cfg.Now == nil {
 		cfg.Now = time.Now
 	}
-	return &Service{store: st, cfg: cfg, log: log, writes: auth.NewLimiter(writeBurst, writeRefill, cfg.Now)}
+	return &Service{store: st, cfg: cfg, log: log, writes: auth.NewLimiter(writeBurst, writeRefill, cfg.Now), wake: make(chan struct{}, 1), trouble: map[string]int{}}
 }
 
 // Register adds the services to the web API's server.
 func (s *Service) Register(server *connect.Server) {
 	supportv1connect.RegisterHelpServiceHandler(server, s)
 	supportv1connect.RegisterDeskServiceHandler(server, s)
+	supportv1connect.RegisterMailboxServiceHandler(server, s)
 }
 
 func (s *Service) fail(ctx context.Context, doing string, err error) error {
@@ -134,6 +161,9 @@ func (s *Service) clear(ctx context.Context) error {
 		return err
 	}
 	if _, err := q.CloseSilentTickets(ctx, db.CloseSilentTicketsParams{Now: now, Before: now.Add(-silentFor)}); err != nil {
+		return err
+	}
+	if err := q.ForgetSupportEmailTexts(ctx, now.Add(-keepEmails)); err != nil {
 		return err
 	}
 	n, err := q.DeleteOldTickets(ctx, now.AddDate(-int(set.KeepYears), 0, 0))
@@ -211,8 +241,7 @@ func newTicket() (number, thread string) {
 // deliver writes an answer to one of those who take part, if they may read it still.
 func (s *Service) deliver(ctx context.Context, e jobs.Event) error {
 	id, err := uuid.Parse(e.Subject)
-	person, perr := uuid.Parse(e.Data[dataPerson])
-	if err := errors.Join(err, perr); err != nil {
+	if err != nil {
 		return jobs.GiveUp(err)
 	}
 	q := s.store.Queries()
@@ -223,22 +252,98 @@ func (s *Service) deliver(ctx context.Context, e jobs.Event) error {
 	if err != nil {
 		return err
 	}
-	people, err := q.TicketPeople(ctx, row.Ticket.ID)
+	people, err := s.reached(ctx, q, row.Ticket.ID)
 	if err != nil {
 		return err
 	}
-	for _, p := range people {
-		if p.ID != person || !p.Reads || !p.Confirmed {
+	for _, r := range people {
+		if r.data()[dataPerson] != e.Data[dataPerson] || r.data()[dataAddress] != e.Data[dataAddress] {
 			continue
 		}
-		h, err := s.host(ctx, q, row.Ticket.CustomerID)
+		h, address, err := s.from(ctx, q, row.Ticket)
 		if err != nil {
 			return err
 		}
-		subject, text := answered(row.Ticket, row.TicketMessage, h.Name, s.cfg.PublicURL)
-		return s.cfg.Send(ctx, mailer.Email{To: p.Email, From: h.Name, ReplyTo: h.Email, Subject: subject, Text: text, Thread: row.Ticket.Thread, Person: true})
+		subject, text := answered(row.Ticket, row.TicketMessage, h.Name, s.cfg.PublicURL, r.person != uuid.Nil, address != "")
+		return s.cfg.Send(ctx, mailer.Email{To: r.email, From: h.Name, ReplyTo: cmp.Or(address, h.Email), Subject: subject, Text: text, Thread: row.Ticket.Thread, Person: true})
 	}
-	return nil
+	return nil // they take no part any more
+}
+
+// reached is somebody who gets the answers in a ticket by email.
+type reached struct {
+	// person is unset for somebody without an account.
+	person uuid.UUID
+	email  string
+}
+
+func (r reached) data() map[string]string {
+	if r.person == uuid.Nil {
+		return map[string]string{dataAddress: r.email}
+	}
+	return map[string]string{dataPerson: r.person.String()}
+}
+
+func (s *Service) reached(ctx context.Context, q *db.Queries, ticket uuid.UUID) ([]reached, error) {
+	people, err := q.TicketPeople(ctx, ticket)
+	if err != nil {
+		return nil, err
+	}
+	var out []reached
+	for _, p := range people {
+		if p.Reads && p.Confirmed {
+			out = append(out, reached{p.ID, p.Email})
+		}
+	}
+	writers, err := q.TicketWriters(ctx, ticket)
+	for _, w := range writers {
+		out = append(out, reached{email: w.Email})
+	}
+	return out, err
+}
+
+// from is who writes to a customer, and the address at which their answers arrive here. That is empty if
+// there is no mailbox.
+func (s *Service) from(ctx context.Context, q *db.Queries, t db.Ticket) (suspend.Host, string, error) {
+	h, err := s.host(ctx, q, t.CustomerID)
+	if err != nil {
+		return h, "", err
+	}
+	address, err := q.AnswersGoTo(ctx, db.AnswersGoToParams{ID: t.MailboxID, Topic: t.Topic})
+	if store.IsNotFound(err) {
+		return h, "", nil
+	}
+	return h, address, err
+}
+
+// sendReceived tells whoever wrote an email that it is here.
+func (s *Service) sendReceived(ctx context.Context, e jobs.Event) error {
+	id, err := uuid.Parse(e.Subject)
+	if err != nil {
+		return jobs.GiveUp(err)
+	}
+	q := s.store.Queries()
+	rows, err := q.ListTickets(ctx, db.ListTicketsParams{ID: &id, Most: 1})
+	if err != nil || len(rows) == 0 {
+		return err
+	}
+	t := rows[0].Ticket
+	h, address, err := s.from(ctx, q, t)
+	if err != nil {
+		return err
+	}
+	subject, text := received(t, h.Name)
+	return s.cfg.Send(ctx, mailer.Email{To: e.Data[dataAddress], From: h.Name, ReplyTo: cmp.Or(address, h.Email), Subject: subject, Text: text, Thread: t.Thread})
+}
+
+func (s *Service) handle(ctx context.Context, e jobs.Event) error {
+	switch e.Type {
+	case eventReceived:
+		return s.sendReceived(ctx, e)
+	case eventTrial:
+		return s.sendTrial(ctx, e)
+	}
+	return s.deliver(ctx, e)
 }
 
 func (s *Service) host(ctx context.Context, q *db.Queries, customer *uuid.UUID) (suspend.Host, error) {
@@ -249,9 +354,9 @@ func (s *Service) host(ctx context.Context, q *db.Queries, customer *uuid.UUID) 
 	return s.cfg.Host(ctx, q, id)
 }
 
-// Subscribers returns the job that sends the answers.
+// Subscribers returns the job that sends emails.
 func (s *Service) Subscribers() []jobs.Subscriber {
-	return []jobs.Subscriber{{Name: "support", Types: []string{eventAnswered}, Handle: s.deliver}}
+	return []jobs.Subscriber{{Name: "support", Types: []string{eventAnswered, eventReceived, eventTrial}, Handle: s.handle}}
 }
 
 // sendAnswer has a message of the staff's sent to all who take part in a ticket.
@@ -259,12 +364,12 @@ func (s *Service) sendAnswer(ctx context.Context, tx pgx.Tx, q *db.Queries, tick
 	if ok, err := s.cfg.Emails(ctx, q); err != nil || !ok {
 		return err
 	}
-	people, err := q.TicketPeople(ctx, ticket)
+	people, err := s.reached(ctx, q, ticket)
 	if err != nil {
 		return err
 	}
-	for _, p := range people {
-		if err := s.cfg.Publish(ctx, tx, jobs.Event{Type: eventAnswered, Subject: message.String(), Data: map[string]string{dataPerson: p.ID.String()}}); err != nil {
+	for _, r := range people {
+		if err := s.cfg.Publish(ctx, tx, jobs.Event{Type: eventAnswered, Subject: message.String(), Data: r.data()}); err != nil {
 			return err
 		}
 	}
@@ -273,13 +378,13 @@ func (s *Service) sendAnswer(ctx context.Context, tx pgx.Tx, q *db.Queries, tick
 
 // tellStaff writes to the staff about something new in a ticket: to whoever looks after it, or
 // else to all who want to hear of its topic.
-func (s *Service) tellStaff(ctx context.Context, tx pgx.Tx, q *db.Queries, t db.Ticket, isNew bool, customer, name, body string) error {
-	subject, text := staffNotice(t, isNew, customer, name, body, s.cfg.PublicURL)
-	if t.TakenBy != nil {
-		if told, err := s.cfg.Tell(ctx, tx, q, *t.TakenBy, notices.TicketsMine, subject, text); err != nil || told {
+func (s *Service) tellStaff(ctx context.Context, tx pgx.Tx, q *db.Queries, n news) error {
+	subject, text := staffNotice(n, s.cfg.PublicURL)
+	if n.ticket.TakenBy != nil {
+		if told, err := s.cfg.Tell(ctx, tx, q, *n.ticket.TakenBy, notices.TicketsMine, subject, text); err != nil || told {
 			return err
 		}
 	}
-	_, err := s.cfg.Tell(ctx, tx, q, uuid.Nil, aboutTopic[t.Topic], subject, text)
+	_, err := s.cfg.Tell(ctx, tx, q, uuid.Nil, aboutTopic[n.ticket.Topic], subject, text)
 	return err
 }

@@ -38,7 +38,7 @@ export function Help() {
   const error = help.error ?? mine.error;
   if (error) return <Notice tone="danger">{errorMessage(error)}</Notice>;
   if (!help.data || !mine.data) return <p className="text-fg-muted">Loading…</p>;
-  const { offered, places, host } = help.data;
+  const { offered, places, host, address } = help.data;
   const tickets = mine.data.tickets;
   const open = tickets.filter((t) => t.state !== TicketState.CLOSED);
   const closed = tickets.filter((t) => t.state === TicketState.CLOSED);
@@ -49,8 +49,8 @@ export function Help() {
           <h1 className="text-2xl font-semibold">Help</h1>
           <p className="text-fg-muted">
             {offered
-              ? `${host || "Your host"} answers here, and by email.`
-              : "Nobody answers here any more. Write to your host."}
+              ? `${host || "Your host"} answers here, and by email.${address ? ` You can also write to ${address}.` : ""}`
+              : `Nobody answers here any more. Write to ${address || "your host"}.`}
           </p>
         </div>
         {offered && !asks && (

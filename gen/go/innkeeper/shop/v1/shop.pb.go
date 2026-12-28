@@ -403,7 +403,9 @@ type ReadShopfrontResponse struct {
 	// Consumers can withdraw here: the page for it is linked at the foot of each page.
 	Withdraw bool `protobuf:"varint,8,opt,name=withdraw,proto3" json:"withdraw,omitempty"`
 	// A domain can be ordered with each of the goods that have a site.
-	Domains       bool `protobuf:"varint,9,opt,name=domains,proto3" json:"domains,omitempty"`
+	Domains bool `protobuf:"varint,9,opt,name=domains,proto3" json:"domains,omitempty"`
+	// Where to write with a question: to the support, or else to whoever sells.
+	HelpEmail     string `protobuf:"bytes,10,opt,name=help_email,json=helpEmail,proto3" json:"help_email,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -499,6 +501,13 @@ func (x *ReadShopfrontResponse) GetDomains() bool {
 		return x.Domains
 	}
 	return false
+}
+
+func (x *ReadShopfrontResponse) GetHelpEmail() string {
+	if x != nil {
+		return x.HelpEmail
+	}
+	return ""
 }
 
 type FindNamesRequest struct {
@@ -2315,7 +2324,7 @@ const file_innkeeper_shop_v1_shop_proto_rawDesc = "" +
 	"\n" +
 	"\x1cinnkeeper/shop/v1/shop.proto\x12\x11innkeeper.shop.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a#innkeeper/billing/v1/invoices.proto\x1a\x1einnkeeper/billing/v1/pay.proto\x1a innkeeper/domain/v1/holder.proto\x1a\"innkeeper/options/v1/options.proto\x1a\x1cinnkeeper/plan/v1/plan.proto\x1a\x1finnkeeper/sales/v1/buyers.proto\x1a\x1einnkeeper/sales/v1/money.proto\x1a!innkeeper/sales/v1/products.proto\x1a\x1finnkeeper/sales/v1/seller.proto\x1a\x1einnkeeper/sales/v1/terms.proto\x1a\x1finnkeeper/shop/v1/domains.proto\"2\n" +
 	"\x14ReadShopfrontRequest\x12\x1a\n" +
-	"\blanguage\x18\x01 \x01(\tR\blanguage\"\xad\x02\n" +
+	"\blanguage\x18\x01 \x01(\tR\blanguage\"\xcc\x02\n" +
 	"\x15ReadShopfrontResponse\x12\x12\n" +
 	"\x04host\x18\x01 \x01(\tR\x04host\x12\x12\n" +
 	"\x04open\x18\x02 \x01(\bR\x04open\x12\x1d\n" +
@@ -2326,7 +2335,10 @@ const file_innkeeper_shop_v1_shop_proto_rawDesc = "" +
 	"\acountry\x18\x06 \x01(\tR\acountry\x12\x1a\n" +
 	"\blanguage\x18\a \x01(\tR\blanguage\x12\x1a\n" +
 	"\bwithdraw\x18\b \x01(\bR\bwithdraw\x12\x18\n" +
-	"\adomains\x18\t \x01(\bR\adomains\"V\n" +
+	"\adomains\x18\t \x01(\bR\adomains\x12\x1d\n" +
+	"\n" +
+	"help_email\x18\n" +
+	" \x01(\tR\thelpEmail\"V\n" +
 	"\x10FindNamesRequest\x12\x12\n" +
 	"\x04text\x18\x01 \x01(\tR\x04text\x12\x12\n" +
 	"\x04page\x18\x02 \x01(\rR\x04page\x12\x1a\n" +

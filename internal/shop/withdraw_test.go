@@ -121,6 +121,12 @@ func (h *openShop) todo() []*billingv1.Withdrawal {
 	return res.GetWithdrawals()
 }
 
+func (h *harness) sellerEmail() (email string) {
+	h.t.Helper()
+	h.ok("read the seller", h.st.Pool().QueryRow(h.t.Context(), `SELECT email FROM sellers`).Scan(&email))
+	return email
+}
+
 // TestWithdraw: somebody who does not sign in withdraws on the seventh day. The project stops a
 // day later, and the money goes back, but for six days.
 func TestWithdraw(t *testing.T) {
@@ -594,6 +600,18 @@ func TestWithdrawalPage(t *testing.T) {
 		h.ok("open the shop", err)
 		if front.GetOpen() != open || !front.GetWithdraw() {
 			t.Errorf("the shop says %v", front)
+		}
+	}
+	// Whoever has a question writes to the seller, or to the support once that has a mailbox.
+	h.set(true, false)
+	for i, want := range []string{h.sellerEmail(), "help@ada.example"} {
+		if i == 1 {
+			h.exec(`INSERT INTO support_mailboxes (address, topic, host, port, username, password_sealed, trial, visited_at, created_at) VALUES ('bills@ada.example', 'billing', 'h', 995, 'u', '', '', now(), now()), ('help@ada.example', 'other', 'h', 995, 'u', '', '', now(), now())`)
+		}
+		front, err := h.s.ReadShopfront(h.stranger(), &shopv1.ReadShopfrontRequest{})
+		h.ok("open the shop", err)
+		if want == "" || front.GetHelpEmail() != want {
+			t.Errorf("questions go to %q, want %q", front.GetHelpEmail(), want)
 		}
 	}
 	h.exec(`UPDATE sellers SET country = 'US'`)

@@ -101,9 +101,13 @@ type Ticket struct {
 	// A site of the project, or of the customer, is down at this moment.
 	Down bool `protobuf:"varint,14,opt,name=down,proto3" json:"down,omitempty"`
 	// Since when it is in its state.
-	Since         *timestamppb.Timestamp `protobuf:"bytes,15,opt,name=since,proto3" json:"since,omitempty"`
-	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,16,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	ChangedAt     *timestamppb.Timestamp `protobuf:"bytes,17,opt,name=changed_at,json=changedAt,proto3" json:"changed_at,omitempty"`
+	Since     *timestamppb.Timestamp `protobuf:"bytes,15,opt,name=since,proto3" json:"since,omitempty"`
+	CreatedAt *timestamppb.Timestamp `protobuf:"bytes,16,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	ChangedAt *timestamppb.Timestamp `protobuf:"bytes,17,opt,name=changed_at,json=changedAt,proto3" json:"changed_at,omitempty"`
+	// The address that wrote it, if nobody with an account did, as far as we know.
+	Sender string `protobuf:"bytes,18,opt,name=sender,proto3" json:"sender,omitempty"`
+	// There is something in it of which nobody knows whether it is from them. The customer does not see it.
+	Unsure        bool `protobuf:"varint,19,opt,name=unsure,proto3" json:"unsure,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -257,6 +261,284 @@ func (x *Ticket) GetChangedAt() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *Ticket) GetSender() string {
+	if x != nil {
+		return x.Sender
+	}
+	return ""
+}
+
+func (x *Ticket) GetUnsure() bool {
+	if x != nil {
+		return x.Unsure
+	}
+	return false
+}
+
+type SetTicketCustomerRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	CustomerId    string                 `protobuf:"bytes,2,opt,name=customer_id,json=customerId,proto3" json:"customer_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetTicketCustomerRequest) Reset() {
+	*x = SetTicketCustomerRequest{}
+	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetTicketCustomerRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetTicketCustomerRequest) ProtoMessage() {}
+
+func (x *SetTicketCustomerRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetTicketCustomerRequest.ProtoReflect.Descriptor instead.
+func (*SetTicketCustomerRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_support_v1_desk_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *SetTicketCustomerRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *SetTicketCustomerRequest) GetCustomerId() string {
+	if x != nil {
+		return x.CustomerId
+	}
+	return ""
+}
+
+type SetTicketCustomerResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetTicketCustomerResponse) Reset() {
+	*x = SetTicketCustomerResponse{}
+	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetTicketCustomerResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetTicketCustomerResponse) ProtoMessage() {}
+
+func (x *SetTicketCustomerResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetTicketCustomerResponse.ProtoReflect.Descriptor instead.
+func (*SetTicketCustomerResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_support_v1_desk_proto_rawDescGZIP(), []int{2}
+}
+
+type AddTicketWriterRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Address       string                 `protobuf:"bytes,2,opt,name=address,proto3" json:"address,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AddTicketWriterRequest) Reset() {
+	*x = AddTicketWriterRequest{}
+	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AddTicketWriterRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AddTicketWriterRequest) ProtoMessage() {}
+
+func (x *AddTicketWriterRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AddTicketWriterRequest.ProtoReflect.Descriptor instead.
+func (*AddTicketWriterRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_support_v1_desk_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *AddTicketWriterRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *AddTicketWriterRequest) GetAddress() string {
+	if x != nil {
+		return x.Address
+	}
+	return ""
+}
+
+type AddTicketWriterResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AddTicketWriterResponse) Reset() {
+	*x = AddTicketWriterResponse{}
+	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AddTicketWriterResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AddTicketWriterResponse) ProtoMessage() {}
+
+func (x *AddTicketWriterResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AddTicketWriterResponse.ProtoReflect.Descriptor instead.
+func (*AddTicketWriterResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_support_v1_desk_proto_rawDescGZIP(), []int{4}
+}
+
+type RemoveTicketWriterRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Address       string                 `protobuf:"bytes,2,opt,name=address,proto3" json:"address,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RemoveTicketWriterRequest) Reset() {
+	*x = RemoveTicketWriterRequest{}
+	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RemoveTicketWriterRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RemoveTicketWriterRequest) ProtoMessage() {}
+
+func (x *RemoveTicketWriterRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RemoveTicketWriterRequest.ProtoReflect.Descriptor instead.
+func (*RemoveTicketWriterRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_support_v1_desk_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *RemoveTicketWriterRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *RemoveTicketWriterRequest) GetAddress() string {
+	if x != nil {
+		return x.Address
+	}
+	return ""
+}
+
+type RemoveTicketWriterResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RemoveTicketWriterResponse) Reset() {
+	*x = RemoveTicketWriterResponse{}
+	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RemoveTicketWriterResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RemoveTicketWriterResponse) ProtoMessage() {}
+
+func (x *RemoveTicketWriterResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RemoveTicketWriterResponse.ProtoReflect.Descriptor instead.
+func (*RemoveTicketWriterResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_support_v1_desk_proto_rawDescGZIP(), []int{6}
+}
+
 type ListTicketsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Unspecified for all.
@@ -275,7 +557,7 @@ type ListTicketsRequest struct {
 
 func (x *ListTicketsRequest) Reset() {
 	*x = ListTicketsRequest{}
-	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[1]
+	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -287,7 +569,7 @@ func (x *ListTicketsRequest) String() string {
 func (*ListTicketsRequest) ProtoMessage() {}
 
 func (x *ListTicketsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[1]
+	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -300,7 +582,7 @@ func (x *ListTicketsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTicketsRequest.ProtoReflect.Descriptor instead.
 func (*ListTicketsRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_support_v1_desk_proto_rawDescGZIP(), []int{1}
+	return file_innkeeper_support_v1_desk_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *ListTicketsRequest) GetState() TicketState {
@@ -355,7 +637,7 @@ type ListTicketsResponse struct {
 
 func (x *ListTicketsResponse) Reset() {
 	*x = ListTicketsResponse{}
-	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[2]
+	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -367,7 +649,7 @@ func (x *ListTicketsResponse) String() string {
 func (*ListTicketsResponse) ProtoMessage() {}
 
 func (x *ListTicketsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[2]
+	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -380,7 +662,7 @@ func (x *ListTicketsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTicketsResponse.ProtoReflect.Descriptor instead.
 func (*ListTicketsResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_support_v1_desk_proto_rawDescGZIP(), []int{2}
+	return file_innkeeper_support_v1_desk_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *ListTicketsResponse) GetTickets() []*Ticket {
@@ -405,7 +687,7 @@ type CountTicketsRequest struct {
 
 func (x *CountTicketsRequest) Reset() {
 	*x = CountTicketsRequest{}
-	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[3]
+	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -417,7 +699,7 @@ func (x *CountTicketsRequest) String() string {
 func (*CountTicketsRequest) ProtoMessage() {}
 
 func (x *CountTicketsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[3]
+	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -430,7 +712,7 @@ func (x *CountTicketsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CountTicketsRequest.ProtoReflect.Descriptor instead.
 func (*CountTicketsRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_support_v1_desk_proto_rawDescGZIP(), []int{3}
+	return file_innkeeper_support_v1_desk_proto_rawDescGZIP(), []int{9}
 }
 
 type CountTicketsResponse struct {
@@ -438,14 +720,16 @@ type CountTicketsResponse struct {
 	// Those that wait for the host.
 	Open uint32 `protobuf:"varint,1,opt,name=open,proto3" json:"open,omitempty"`
 	// And of those, the ones that the caller looks after.
-	Mine          uint32 `protobuf:"varint,2,opt,name=mine,proto3" json:"mine,omitempty"`
+	Mine uint32 `protobuf:"varint,2,opt,name=mine,proto3" json:"mine,omitempty"`
+	// Emails that were set aside, and are in no ticket.
+	Aside         uint32 `protobuf:"varint,3,opt,name=aside,proto3" json:"aside,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *CountTicketsResponse) Reset() {
 	*x = CountTicketsResponse{}
-	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[4]
+	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -457,7 +741,7 @@ func (x *CountTicketsResponse) String() string {
 func (*CountTicketsResponse) ProtoMessage() {}
 
 func (x *CountTicketsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[4]
+	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -470,7 +754,7 @@ func (x *CountTicketsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CountTicketsResponse.ProtoReflect.Descriptor instead.
 func (*CountTicketsResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_support_v1_desk_proto_rawDescGZIP(), []int{4}
+	return file_innkeeper_support_v1_desk_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *CountTicketsResponse) GetOpen() uint32 {
@@ -487,6 +771,13 @@ func (x *CountTicketsResponse) GetMine() uint32 {
 	return 0
 }
 
+func (x *CountTicketsResponse) GetAside() uint32 {
+	if x != nil {
+		return x.Aside
+	}
+	return 0
+}
+
 type ReadTicketRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -496,7 +787,7 @@ type ReadTicketRequest struct {
 
 func (x *ReadTicketRequest) Reset() {
 	*x = ReadTicketRequest{}
-	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[5]
+	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -508,7 +799,7 @@ func (x *ReadTicketRequest) String() string {
 func (*ReadTicketRequest) ProtoMessage() {}
 
 func (x *ReadTicketRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[5]
+	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -521,7 +812,7 @@ func (x *ReadTicketRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadTicketRequest.ProtoReflect.Descriptor instead.
 func (*ReadTicketRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_support_v1_desk_proto_rawDescGZIP(), []int{5}
+	return file_innkeeper_support_v1_desk_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *ReadTicketRequest) GetId() string {
@@ -547,14 +838,16 @@ type ReadTicketResponse struct {
 	Helped    *bool  `protobuf:"varint,8,opt,name=helped,proto3,oneof" json:"helped,omitempty"`
 	HelpedWhy string `protobuf:"bytes,9,opt,name=helped_why,json=helpedWhy,proto3" json:"helped_why,omitempty"`
 	// Whether emails go out from here.
-	Emails        bool `protobuf:"varint,10,opt,name=emails,proto3" json:"emails,omitempty"`
+	Emails bool `protobuf:"varint,10,opt,name=emails,proto3" json:"emails,omitempty"`
+	// Whose it may be, if nobody knows: customers with whom somebody is who has the address of a writer.
+	Guesses       []*TicketGuess `protobuf:"bytes,11,rep,name=guesses,proto3" json:"guesses,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ReadTicketResponse) Reset() {
 	*x = ReadTicketResponse{}
-	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[6]
+	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -566,7 +859,7 @@ func (x *ReadTicketResponse) String() string {
 func (*ReadTicketResponse) ProtoMessage() {}
 
 func (x *ReadTicketResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[6]
+	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -579,7 +872,7 @@ func (x *ReadTicketResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadTicketResponse.ProtoReflect.Descriptor instead.
 func (*ReadTicketResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_support_v1_desk_proto_rawDescGZIP(), []int{6}
+	return file_innkeeper_support_v1_desk_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *ReadTicketResponse) GetTicket() *Ticket {
@@ -652,6 +945,81 @@ func (x *ReadTicketResponse) GetEmails() bool {
 	return false
 }
 
+func (x *ReadTicketResponse) GetGuesses() []*TicketGuess {
+	if x != nil {
+		return x.Guesses
+	}
+	return nil
+}
+
+type TicketGuess struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Address       string                 `protobuf:"bytes,1,opt,name=address,proto3" json:"address,omitempty"`
+	Person        string                 `protobuf:"bytes,2,opt,name=person,proto3" json:"person,omitempty"`
+	CustomerId    string                 `protobuf:"bytes,3,opt,name=customer_id,json=customerId,proto3" json:"customer_id,omitempty"`
+	CustomerName  string                 `protobuf:"bytes,4,opt,name=customer_name,json=customerName,proto3" json:"customer_name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TicketGuess) Reset() {
+	*x = TicketGuess{}
+	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TicketGuess) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TicketGuess) ProtoMessage() {}
+
+func (x *TicketGuess) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TicketGuess.ProtoReflect.Descriptor instead.
+func (*TicketGuess) Descriptor() ([]byte, []int) {
+	return file_innkeeper_support_v1_desk_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *TicketGuess) GetAddress() string {
+	if x != nil {
+		return x.Address
+	}
+	return ""
+}
+
+func (x *TicketGuess) GetPerson() string {
+	if x != nil {
+		return x.Person
+	}
+	return ""
+}
+
+func (x *TicketGuess) GetCustomerId() string {
+	if x != nil {
+		return x.CustomerId
+	}
+	return ""
+}
+
+func (x *TicketGuess) GetCustomerName() string {
+	if x != nil {
+		return x.CustomerName
+	}
+	return ""
+}
+
 type TicketMessage struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -660,14 +1028,28 @@ type TicketMessage struct {
 	Text  string                 `protobuf:"bytes,4,opt,name=text,proto3" json:"text,omitempty"`
 	At    *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=at,proto3" json:"at,omitempty"`
 	// The caller wrote it.
-	Mine          bool `protobuf:"varint,6,opt,name=mine,proto3" json:"mine,omitempty"`
+	Mine bool `protobuf:"varint,6,opt,name=mine,proto3" json:"mine,omitempty"`
+	// The address that it says it is from, if it came by email.
+	Sender string `protobuf:"bytes,7,opt,name=sender,proto3" json:"sender,omitempty"`
+	// Whether that is sure. Unset if it did not come by email.
+	Sure *bool `protobuf:"varint,8,opt,name=sure,proto3,oneof" json:"sure,omitempty"`
+	// The customer does not see it.
+	Hidden bool `protobuf:"varint,9,opt,name=hidden,proto3" json:"hidden,omitempty"`
+	// What it repeats from before.
+	Quoted string `protobuf:"bytes,10,opt,name=quoted,proto3" json:"quoted,omitempty"`
+	// What the files are called that came along, and are not here.
+	LeftOut []string `protobuf:"bytes,11,rep,name=left_out,json=leftOut,proto3" json:"left_out,omitempty"`
+	// It was too large, so that only its subject is here.
+	TooLarge bool `protobuf:"varint,12,opt,name=too_large,json=tooLarge,proto3" json:"too_large,omitempty"`
+	// Whether the whole email can be read still.
+	Whole         bool `protobuf:"varint,13,opt,name=whole,proto3" json:"whole,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *TicketMessage) Reset() {
 	*x = TicketMessage{}
-	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[7]
+	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -679,7 +1061,7 @@ func (x *TicketMessage) String() string {
 func (*TicketMessage) ProtoMessage() {}
 
 func (x *TicketMessage) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[7]
+	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -692,7 +1074,7 @@ func (x *TicketMessage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TicketMessage.ProtoReflect.Descriptor instead.
 func (*TicketMessage) Descriptor() ([]byte, []int) {
-	return file_innkeeper_support_v1_desk_proto_rawDescGZIP(), []int{7}
+	return file_innkeeper_support_v1_desk_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *TicketMessage) GetId() string {
@@ -737,19 +1119,70 @@ func (x *TicketMessage) GetMine() bool {
 	return false
 }
 
+func (x *TicketMessage) GetSender() string {
+	if x != nil {
+		return x.Sender
+	}
+	return ""
+}
+
+func (x *TicketMessage) GetSure() bool {
+	if x != nil && x.Sure != nil {
+		return *x.Sure
+	}
+	return false
+}
+
+func (x *TicketMessage) GetHidden() bool {
+	if x != nil {
+		return x.Hidden
+	}
+	return false
+}
+
+func (x *TicketMessage) GetQuoted() string {
+	if x != nil {
+		return x.Quoted
+	}
+	return ""
+}
+
+func (x *TicketMessage) GetLeftOut() []string {
+	if x != nil {
+		return x.LeftOut
+	}
+	return nil
+}
+
+func (x *TicketMessage) GetTooLarge() bool {
+	if x != nil {
+		return x.TooLarge
+	}
+	return false
+}
+
+func (x *TicketMessage) GetWhole() bool {
+	if x != nil {
+		return x.Whole
+	}
+	return false
+}
+
 type TicketPerson struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Name  string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
 	Email string                 `protobuf:"bytes,2,opt,name=email,proto3" json:"email,omitempty"`
 	// Why no email goes there, if none does.
-	Problem       string `protobuf:"bytes,3,opt,name=problem,proto3" json:"problem,omitempty"`
+	Problem string `protobuf:"bytes,3,opt,name=problem,proto3" json:"problem,omitempty"`
+	// They have no account, or nobody knows whether it is theirs: the answers go to the address.
+	Outside       bool `protobuf:"varint,4,opt,name=outside,proto3" json:"outside,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *TicketPerson) Reset() {
 	*x = TicketPerson{}
-	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[8]
+	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -761,7 +1194,7 @@ func (x *TicketPerson) String() string {
 func (*TicketPerson) ProtoMessage() {}
 
 func (x *TicketPerson) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[8]
+	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -774,7 +1207,7 @@ func (x *TicketPerson) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TicketPerson.ProtoReflect.Descriptor instead.
 func (*TicketPerson) Descriptor() ([]byte, []int) {
-	return file_innkeeper_support_v1_desk_proto_rawDescGZIP(), []int{8}
+	return file_innkeeper_support_v1_desk_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *TicketPerson) GetName() string {
@@ -798,6 +1231,13 @@ func (x *TicketPerson) GetProblem() string {
 	return ""
 }
 
+func (x *TicketPerson) GetOutside() bool {
+	if x != nil {
+		return x.Outside
+	}
+	return false
+}
+
 type TicketDraft struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
@@ -808,7 +1248,7 @@ type TicketDraft struct {
 
 func (x *TicketDraft) Reset() {
 	*x = TicketDraft{}
-	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[9]
+	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -820,7 +1260,7 @@ func (x *TicketDraft) String() string {
 func (*TicketDraft) ProtoMessage() {}
 
 func (x *TicketDraft) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[9]
+	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -833,7 +1273,7 @@ func (x *TicketDraft) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TicketDraft.ProtoReflect.Descriptor instead.
 func (*TicketDraft) Descriptor() ([]byte, []int) {
-	return file_innkeeper_support_v1_desk_proto_rawDescGZIP(), []int{9}
+	return file_innkeeper_support_v1_desk_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *TicketDraft) GetName() string {
@@ -863,7 +1303,7 @@ type WriteTicketRequest struct {
 
 func (x *WriteTicketRequest) Reset() {
 	*x = WriteTicketRequest{}
-	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[10]
+	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -875,7 +1315,7 @@ func (x *WriteTicketRequest) String() string {
 func (*WriteTicketRequest) ProtoMessage() {}
 
 func (x *WriteTicketRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[10]
+	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -888,7 +1328,7 @@ func (x *WriteTicketRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WriteTicketRequest.ProtoReflect.Descriptor instead.
 func (*WriteTicketRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_support_v1_desk_proto_rawDescGZIP(), []int{10}
+	return file_innkeeper_support_v1_desk_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *WriteTicketRequest) GetCustomerId() string {
@@ -935,7 +1375,7 @@ type WriteTicketResponse struct {
 
 func (x *WriteTicketResponse) Reset() {
 	*x = WriteTicketResponse{}
-	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[11]
+	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -947,7 +1387,7 @@ func (x *WriteTicketResponse) String() string {
 func (*WriteTicketResponse) ProtoMessage() {}
 
 func (x *WriteTicketResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[11]
+	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -960,7 +1400,7 @@ func (x *WriteTicketResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WriteTicketResponse.ProtoReflect.Descriptor instead.
 func (*WriteTicketResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_support_v1_desk_proto_rawDescGZIP(), []int{11}
+	return file_innkeeper_support_v1_desk_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *WriteTicketResponse) GetId() string {
@@ -984,7 +1424,7 @@ type AnswerTicketRequest struct {
 
 func (x *AnswerTicketRequest) Reset() {
 	*x = AnswerTicketRequest{}
-	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[12]
+	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -996,7 +1436,7 @@ func (x *AnswerTicketRequest) String() string {
 func (*AnswerTicketRequest) ProtoMessage() {}
 
 func (x *AnswerTicketRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[12]
+	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1009,7 +1449,7 @@ func (x *AnswerTicketRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AnswerTicketRequest.ProtoReflect.Descriptor instead.
 func (*AnswerTicketRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_support_v1_desk_proto_rawDescGZIP(), []int{12}
+	return file_innkeeper_support_v1_desk_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *AnswerTicketRequest) GetId() string {
@@ -1048,7 +1488,7 @@ type AnswerTicketResponse struct {
 
 func (x *AnswerTicketResponse) Reset() {
 	*x = AnswerTicketResponse{}
-	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[13]
+	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1060,7 +1500,7 @@ func (x *AnswerTicketResponse) String() string {
 func (*AnswerTicketResponse) ProtoMessage() {}
 
 func (x *AnswerTicketResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[13]
+	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1073,7 +1513,7 @@ func (x *AnswerTicketResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AnswerTicketResponse.ProtoReflect.Descriptor instead.
 func (*AnswerTicketResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_support_v1_desk_proto_rawDescGZIP(), []int{13}
+	return file_innkeeper_support_v1_desk_proto_rawDescGZIP(), []int{20}
 }
 
 type NoteTicketRequest struct {
@@ -1086,7 +1526,7 @@ type NoteTicketRequest struct {
 
 func (x *NoteTicketRequest) Reset() {
 	*x = NoteTicketRequest{}
-	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[14]
+	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1098,7 +1538,7 @@ func (x *NoteTicketRequest) String() string {
 func (*NoteTicketRequest) ProtoMessage() {}
 
 func (x *NoteTicketRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[14]
+	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1111,7 +1551,7 @@ func (x *NoteTicketRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NoteTicketRequest.ProtoReflect.Descriptor instead.
 func (*NoteTicketRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_support_v1_desk_proto_rawDescGZIP(), []int{14}
+	return file_innkeeper_support_v1_desk_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *NoteTicketRequest) GetId() string {
@@ -1136,7 +1576,7 @@ type NoteTicketResponse struct {
 
 func (x *NoteTicketResponse) Reset() {
 	*x = NoteTicketResponse{}
-	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[15]
+	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1148,7 +1588,7 @@ func (x *NoteTicketResponse) String() string {
 func (*NoteTicketResponse) ProtoMessage() {}
 
 func (x *NoteTicketResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[15]
+	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1161,7 +1601,7 @@ func (x *NoteTicketResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NoteTicketResponse.ProtoReflect.Descriptor instead.
 func (*NoteTicketResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_support_v1_desk_proto_rawDescGZIP(), []int{15}
+	return file_innkeeper_support_v1_desk_proto_rawDescGZIP(), []int{22}
 }
 
 type KeepAnswerRequest struct {
@@ -1175,7 +1615,7 @@ type KeepAnswerRequest struct {
 
 func (x *KeepAnswerRequest) Reset() {
 	*x = KeepAnswerRequest{}
-	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[16]
+	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1187,7 +1627,7 @@ func (x *KeepAnswerRequest) String() string {
 func (*KeepAnswerRequest) ProtoMessage() {}
 
 func (x *KeepAnswerRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[16]
+	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1200,7 +1640,7 @@ func (x *KeepAnswerRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use KeepAnswerRequest.ProtoReflect.Descriptor instead.
 func (*KeepAnswerRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_support_v1_desk_proto_rawDescGZIP(), []int{16}
+	return file_innkeeper_support_v1_desk_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *KeepAnswerRequest) GetId() string {
@@ -1225,7 +1665,7 @@ type KeepAnswerResponse struct {
 
 func (x *KeepAnswerResponse) Reset() {
 	*x = KeepAnswerResponse{}
-	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[17]
+	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1237,7 +1677,7 @@ func (x *KeepAnswerResponse) String() string {
 func (*KeepAnswerResponse) ProtoMessage() {}
 
 func (x *KeepAnswerResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[17]
+	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1250,7 +1690,7 @@ func (x *KeepAnswerResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use KeepAnswerResponse.ProtoReflect.Descriptor instead.
 func (*KeepAnswerResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_support_v1_desk_proto_rawDescGZIP(), []int{17}
+	return file_innkeeper_support_v1_desk_proto_rawDescGZIP(), []int{24}
 }
 
 type TakeTicketRequest struct {
@@ -1264,7 +1704,7 @@ type TakeTicketRequest struct {
 
 func (x *TakeTicketRequest) Reset() {
 	*x = TakeTicketRequest{}
-	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[18]
+	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1276,7 +1716,7 @@ func (x *TakeTicketRequest) String() string {
 func (*TakeTicketRequest) ProtoMessage() {}
 
 func (x *TakeTicketRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[18]
+	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1289,7 +1729,7 @@ func (x *TakeTicketRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TakeTicketRequest.ProtoReflect.Descriptor instead.
 func (*TakeTicketRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_support_v1_desk_proto_rawDescGZIP(), []int{18}
+	return file_innkeeper_support_v1_desk_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *TakeTicketRequest) GetId() string {
@@ -1314,7 +1754,7 @@ type TakeTicketResponse struct {
 
 func (x *TakeTicketResponse) Reset() {
 	*x = TakeTicketResponse{}
-	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[19]
+	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1326,7 +1766,7 @@ func (x *TakeTicketResponse) String() string {
 func (*TakeTicketResponse) ProtoMessage() {}
 
 func (x *TakeTicketResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[19]
+	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1339,7 +1779,7 @@ func (x *TakeTicketResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TakeTicketResponse.ProtoReflect.Descriptor instead.
 func (*TakeTicketResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_support_v1_desk_proto_rawDescGZIP(), []int{19}
+	return file_innkeeper_support_v1_desk_proto_rawDescGZIP(), []int{26}
 }
 
 type ChangeTicketRequest struct {
@@ -1353,7 +1793,7 @@ type ChangeTicketRequest struct {
 
 func (x *ChangeTicketRequest) Reset() {
 	*x = ChangeTicketRequest{}
-	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[20]
+	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1365,7 +1805,7 @@ func (x *ChangeTicketRequest) String() string {
 func (*ChangeTicketRequest) ProtoMessage() {}
 
 func (x *ChangeTicketRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[20]
+	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1378,7 +1818,7 @@ func (x *ChangeTicketRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChangeTicketRequest.ProtoReflect.Descriptor instead.
 func (*ChangeTicketRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_support_v1_desk_proto_rawDescGZIP(), []int{20}
+	return file_innkeeper_support_v1_desk_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *ChangeTicketRequest) GetId() string {
@@ -1410,7 +1850,7 @@ type ChangeTicketResponse struct {
 
 func (x *ChangeTicketResponse) Reset() {
 	*x = ChangeTicketResponse{}
-	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[21]
+	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1422,7 +1862,7 @@ func (x *ChangeTicketResponse) String() string {
 func (*ChangeTicketResponse) ProtoMessage() {}
 
 func (x *ChangeTicketResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[21]
+	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1435,7 +1875,7 @@ func (x *ChangeTicketResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChangeTicketResponse.ProtoReflect.Descriptor instead.
 func (*ChangeTicketResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_support_v1_desk_proto_rawDescGZIP(), []int{21}
+	return file_innkeeper_support_v1_desk_proto_rawDescGZIP(), []int{28}
 }
 
 type CloseTicketRequest struct {
@@ -1449,7 +1889,7 @@ type CloseTicketRequest struct {
 
 func (x *CloseTicketRequest) Reset() {
 	*x = CloseTicketRequest{}
-	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[22]
+	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1461,7 +1901,7 @@ func (x *CloseTicketRequest) String() string {
 func (*CloseTicketRequest) ProtoMessage() {}
 
 func (x *CloseTicketRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[22]
+	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1474,7 +1914,7 @@ func (x *CloseTicketRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CloseTicketRequest.ProtoReflect.Descriptor instead.
 func (*CloseTicketRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_support_v1_desk_proto_rawDescGZIP(), []int{22}
+	return file_innkeeper_support_v1_desk_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *CloseTicketRequest) GetId() string {
@@ -1499,7 +1939,7 @@ type CloseTicketResponse struct {
 
 func (x *CloseTicketResponse) Reset() {
 	*x = CloseTicketResponse{}
-	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[23]
+	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1511,7 +1951,7 @@ func (x *CloseTicketResponse) String() string {
 func (*CloseTicketResponse) ProtoMessage() {}
 
 func (x *CloseTicketResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[23]
+	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1524,7 +1964,7 @@ func (x *CloseTicketResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CloseTicketResponse.ProtoReflect.Descriptor instead.
 func (*CloseTicketResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_support_v1_desk_proto_rawDescGZIP(), []int{23}
+	return file_innkeeper_support_v1_desk_proto_rawDescGZIP(), []int{30}
 }
 
 type DeleteTicketRequest struct {
@@ -1536,7 +1976,7 @@ type DeleteTicketRequest struct {
 
 func (x *DeleteTicketRequest) Reset() {
 	*x = DeleteTicketRequest{}
-	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[24]
+	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1548,7 +1988,7 @@ func (x *DeleteTicketRequest) String() string {
 func (*DeleteTicketRequest) ProtoMessage() {}
 
 func (x *DeleteTicketRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[24]
+	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1561,7 +2001,7 @@ func (x *DeleteTicketRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteTicketRequest.ProtoReflect.Descriptor instead.
 func (*DeleteTicketRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_support_v1_desk_proto_rawDescGZIP(), []int{24}
+	return file_innkeeper_support_v1_desk_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *DeleteTicketRequest) GetId() string {
@@ -1579,7 +2019,7 @@ type DeleteTicketResponse struct {
 
 func (x *DeleteTicketResponse) Reset() {
 	*x = DeleteTicketResponse{}
-	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[25]
+	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1591,7 +2031,7 @@ func (x *DeleteTicketResponse) String() string {
 func (*DeleteTicketResponse) ProtoMessage() {}
 
 func (x *DeleteTicketResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[25]
+	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1604,7 +2044,7 @@ func (x *DeleteTicketResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteTicketResponse.ProtoReflect.Descriptor instead.
 func (*DeleteTicketResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_support_v1_desk_proto_rawDescGZIP(), []int{25}
+	return file_innkeeper_support_v1_desk_proto_rawDescGZIP(), []int{32}
 }
 
 type DeskSettings struct {
@@ -1619,7 +2059,7 @@ type DeskSettings struct {
 
 func (x *DeskSettings) Reset() {
 	*x = DeskSettings{}
-	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[26]
+	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1631,7 +2071,7 @@ func (x *DeskSettings) String() string {
 func (*DeskSettings) ProtoMessage() {}
 
 func (x *DeskSettings) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[26]
+	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1644,7 +2084,7 @@ func (x *DeskSettings) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeskSettings.ProtoReflect.Descriptor instead.
 func (*DeskSettings) Descriptor() ([]byte, []int) {
-	return file_innkeeper_support_v1_desk_proto_rawDescGZIP(), []int{26}
+	return file_innkeeper_support_v1_desk_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *DeskSettings) GetOffered() bool {
@@ -1669,7 +2109,7 @@ type ReadDeskSettingsRequest struct {
 
 func (x *ReadDeskSettingsRequest) Reset() {
 	*x = ReadDeskSettingsRequest{}
-	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[27]
+	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1681,7 +2121,7 @@ func (x *ReadDeskSettingsRequest) String() string {
 func (*ReadDeskSettingsRequest) ProtoMessage() {}
 
 func (x *ReadDeskSettingsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[27]
+	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1694,7 +2134,7 @@ func (x *ReadDeskSettingsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadDeskSettingsRequest.ProtoReflect.Descriptor instead.
 func (*ReadDeskSettingsRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_support_v1_desk_proto_rawDescGZIP(), []int{27}
+	return file_innkeeper_support_v1_desk_proto_rawDescGZIP(), []int{34}
 }
 
 type ReadDeskSettingsResponse struct {
@@ -1706,7 +2146,7 @@ type ReadDeskSettingsResponse struct {
 
 func (x *ReadDeskSettingsResponse) Reset() {
 	*x = ReadDeskSettingsResponse{}
-	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[28]
+	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1718,7 +2158,7 @@ func (x *ReadDeskSettingsResponse) String() string {
 func (*ReadDeskSettingsResponse) ProtoMessage() {}
 
 func (x *ReadDeskSettingsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[28]
+	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1731,7 +2171,7 @@ func (x *ReadDeskSettingsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadDeskSettingsResponse.ProtoReflect.Descriptor instead.
 func (*ReadDeskSettingsResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_support_v1_desk_proto_rawDescGZIP(), []int{28}
+	return file_innkeeper_support_v1_desk_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *ReadDeskSettingsResponse) GetSettings() *DeskSettings {
@@ -1750,7 +2190,7 @@ type SaveDeskSettingsRequest struct {
 
 func (x *SaveDeskSettingsRequest) Reset() {
 	*x = SaveDeskSettingsRequest{}
-	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[29]
+	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1762,7 +2202,7 @@ func (x *SaveDeskSettingsRequest) String() string {
 func (*SaveDeskSettingsRequest) ProtoMessage() {}
 
 func (x *SaveDeskSettingsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[29]
+	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1775,7 +2215,7 @@ func (x *SaveDeskSettingsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SaveDeskSettingsRequest.ProtoReflect.Descriptor instead.
 func (*SaveDeskSettingsRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_support_v1_desk_proto_rawDescGZIP(), []int{29}
+	return file_innkeeper_support_v1_desk_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *SaveDeskSettingsRequest) GetSettings() *DeskSettings {
@@ -1793,7 +2233,7 @@ type SaveDeskSettingsResponse struct {
 
 func (x *SaveDeskSettingsResponse) Reset() {
 	*x = SaveDeskSettingsResponse{}
-	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[30]
+	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1805,7 +2245,7 @@ func (x *SaveDeskSettingsResponse) String() string {
 func (*SaveDeskSettingsResponse) ProtoMessage() {}
 
 func (x *SaveDeskSettingsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[30]
+	mi := &file_innkeeper_support_v1_desk_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1818,14 +2258,14 @@ func (x *SaveDeskSettingsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SaveDeskSettingsResponse.ProtoReflect.Descriptor instead.
 func (*SaveDeskSettingsResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_support_v1_desk_proto_rawDescGZIP(), []int{30}
+	return file_innkeeper_support_v1_desk_proto_rawDescGZIP(), []int{37}
 }
 
 var File_innkeeper_support_v1_desk_proto protoreflect.FileDescriptor
 
 const file_innkeeper_support_v1_desk_proto_rawDesc = "" +
 	"\n" +
-	"\x1finnkeeper/support/v1/desk.proto\x12\x14innkeeper.support.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"innkeeper/options/v1/options.proto\x1a\x1finnkeeper/support/v1/help.proto\"\xe0\x04\n" +
+	"\x1finnkeeper/support/v1/desk.proto\x12\x14innkeeper.support.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"innkeeper/options/v1/options.proto\x1a\x1finnkeeper/support/v1/help.proto\"\x90\x05\n" +
 	"\x06Ticket\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
 	"\x06number\x18\x02 \x01(\tR\x06number\x12\x18\n" +
@@ -1848,7 +2288,22 @@ const file_innkeeper_support_v1_desk_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\x10 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
 	"\n" +
-	"changed_at\x18\x11 \x01(\v2\x1a.google.protobuf.TimestampR\tchangedAt\"\xe3\x01\n" +
+	"changed_at\x18\x11 \x01(\v2\x1a.google.protobuf.TimestampR\tchangedAt\x12\x16\n" +
+	"\x06sender\x18\x12 \x01(\tR\x06sender\x12\x16\n" +
+	"\x06unsure\x18\x13 \x01(\bR\x06unsure\"K\n" +
+	"\x18SetTicketCustomerRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1f\n" +
+	"\vcustomer_id\x18\x02 \x01(\tR\n" +
+	"customerId\"\x1b\n" +
+	"\x19SetTicketCustomerResponse\"B\n" +
+	"\x16AddTicketWriterRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x18\n" +
+	"\aaddress\x18\x02 \x01(\tR\aaddress\"\x19\n" +
+	"\x17AddTicketWriterResponse\"E\n" +
+	"\x19RemoveTicketWriterRequest\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x18\n" +
+	"\aaddress\x18\x02 \x01(\tR\aaddress\"\x1c\n" +
+	"\x1aRemoveTicketWriterResponse\"\xe3\x01\n" +
 	"\x12ListTicketsRequest\x127\n" +
 	"\x05state\x18\x01 \x01(\x0e2!.innkeeper.support.v1.TicketStateR\x05state\x127\n" +
 	"\x05topic\x18\x02 \x01(\x0e2!.innkeeper.support.v1.TicketTopicR\x05topic\x12\x12\n" +
@@ -1860,12 +2315,13 @@ const file_innkeeper_support_v1_desk_proto_rawDesc = "" +
 	"\x13ListTicketsResponse\x126\n" +
 	"\atickets\x18\x01 \x03(\v2\x1c.innkeeper.support.v1.TicketR\atickets\x12\x12\n" +
 	"\x04more\x18\x02 \x01(\bR\x04more\"\x15\n" +
-	"\x13CountTicketsRequest\">\n" +
+	"\x13CountTicketsRequest\"T\n" +
 	"\x14CountTicketsResponse\x12\x12\n" +
 	"\x04open\x18\x01 \x01(\rR\x04open\x12\x12\n" +
-	"\x04mine\x18\x02 \x01(\rR\x04mine\"#\n" +
+	"\x04mine\x18\x02 \x01(\rR\x04mine\x12\x14\n" +
+	"\x05aside\x18\x03 \x01(\rR\x05aside\"#\n" +
 	"\x11ReadTicketRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\"\xf6\x03\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"\xb3\x04\n" +
 	"\x12ReadTicketResponse\x124\n" +
 	"\x06ticket\x18\x01 \x01(\v2\x1c.innkeeper.support.v1.TicketR\x06ticket\x12?\n" +
 	"\bmessages\x18\x02 \x03(\v2#.innkeeper.support.v1.TicketMessageR\bmessages\x12:\n" +
@@ -1879,19 +2335,36 @@ const file_innkeeper_support_v1_desk_proto_rawDesc = "" +
 	"\n" +
 	"helped_why\x18\t \x01(\tR\thelpedWhy\x12\x16\n" +
 	"\x06emails\x18\n" +
-	" \x01(\bR\x06emailsB\t\n" +
-	"\a_helped\"\xc4\x01\n" +
+	" \x01(\bR\x06emails\x12;\n" +
+	"\aguesses\x18\v \x03(\v2!.innkeeper.support.v1.TicketGuessR\aguessesB\t\n" +
+	"\a_helped\"\x85\x01\n" +
+	"\vTicketGuess\x12\x18\n" +
+	"\aaddress\x18\x01 \x01(\tR\aaddress\x12\x16\n" +
+	"\x06person\x18\x02 \x01(\tR\x06person\x12\x1f\n" +
+	"\vcustomer_id\x18\x03 \x01(\tR\n" +
+	"customerId\x12#\n" +
+	"\rcustomer_name\x18\x04 \x01(\tR\fcustomerName\"\xfc\x02\n" +
 	"\rTicketMessage\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12;\n" +
 	"\x04kind\x18\x02 \x01(\x0e2'.innkeeper.support.v1.TicketMessageKindR\x04kind\x12\x12\n" +
 	"\x04name\x18\x03 \x01(\tR\x04name\x12\x12\n" +
 	"\x04text\x18\x04 \x01(\tR\x04text\x12*\n" +
 	"\x02at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\x02at\x12\x12\n" +
-	"\x04mine\x18\x06 \x01(\bR\x04mine\"R\n" +
+	"\x04mine\x18\x06 \x01(\bR\x04mine\x12\x16\n" +
+	"\x06sender\x18\a \x01(\tR\x06sender\x12\x17\n" +
+	"\x04sure\x18\b \x01(\bH\x00R\x04sure\x88\x01\x01\x12\x16\n" +
+	"\x06hidden\x18\t \x01(\bR\x06hidden\x12\x16\n" +
+	"\x06quoted\x18\n" +
+	" \x01(\tR\x06quoted\x12\x19\n" +
+	"\bleft_out\x18\v \x03(\tR\aleftOut\x12\x1b\n" +
+	"\ttoo_large\x18\f \x01(\bR\btooLarge\x12\x14\n" +
+	"\x05whole\x18\r \x01(\bR\x05wholeB\a\n" +
+	"\x05_sure\"l\n" +
 	"\fTicketPerson\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
 	"\x05email\x18\x02 \x01(\tR\x05email\x12\x18\n" +
-	"\aproblem\x18\x03 \x01(\tR\aproblem\"M\n" +
+	"\aproblem\x18\x03 \x01(\tR\aproblem\x12\x18\n" +
+	"\aoutside\x18\x04 \x01(\bR\aoutside\"M\n" +
 	"\vTicketDraft\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12*\n" +
 	"\x02at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x02at\"\xbb\x01\n" +
@@ -1949,7 +2422,7 @@ const file_innkeeper_support_v1_desk_proto_rawDesc = "" +
 	"\x1fTICKET_MESSAGE_KIND_UNSPECIFIED\x10\x00\x12 \n" +
 	"\x1cTICKET_MESSAGE_KIND_CUSTOMER\x10\x01\x12\x1d\n" +
 	"\x19TICKET_MESSAGE_KIND_STAFF\x10\x02\x12\x1c\n" +
-	"\x18TICKET_MESSAGE_KIND_NOTE\x10\x032\xce\f\n" +
+	"\x18TICKET_MESSAGE_KIND_NOTE\x10\x032\xec\x0f\n" +
 	"\vDeskService\x12w\n" +
 	"\vListTickets\x12(.innkeeper.support.v1.ListTicketsRequest\x1a).innkeeper.support.v1.ListTicketsResponse\"\x13\xd2\xf3\x18\fsupport.read\x90\x02\x01\x12z\n" +
 	"\fCountTickets\x12).innkeeper.support.v1.CountTicketsRequest\x1a*.innkeeper.support.v1.CountTicketsResponse\"\x13\xd2\xf3\x18\fsupport.read\x90\x02\x01\x12t\n" +
@@ -1964,7 +2437,10 @@ const file_innkeeper_support_v1_desk_proto_rawDesc = "" +
 	"\n" +
 	"TakeTicket\x12'.innkeeper.support.v1.TakeTicketRequest\x1a(.innkeeper.support.v1.TakeTicketResponse\"\x12\xd2\xf3\x18\x0esupport.answer\x12y\n" +
 	"\fChangeTicket\x12).innkeeper.support.v1.ChangeTicketRequest\x1a*.innkeeper.support.v1.ChangeTicketResponse\"\x12\xd2\xf3\x18\x0esupport.answer\x12v\n" +
-	"\vCloseTicket\x12(.innkeeper.support.v1.CloseTicketRequest\x1a).innkeeper.support.v1.CloseTicketResponse\"\x12\xd2\xf3\x18\x0esupport.answer\x12}\n" +
+	"\vCloseTicket\x12(.innkeeper.support.v1.CloseTicketRequest\x1a).innkeeper.support.v1.CloseTicketResponse\"\x12\xd2\xf3\x18\x0esupport.answer\x12\x88\x01\n" +
+	"\x11SetTicketCustomer\x12..innkeeper.support.v1.SetTicketCustomerRequest\x1a/.innkeeper.support.v1.SetTicketCustomerResponse\"\x12\xd2\xf3\x18\x0esupport.answer\x12\x82\x01\n" +
+	"\x0fAddTicketWriter\x12,.innkeeper.support.v1.AddTicketWriterRequest\x1a-.innkeeper.support.v1.AddTicketWriterResponse\"\x12\xd2\xf3\x18\x0esupport.answer\x12\x8b\x01\n" +
+	"\x12RemoveTicketWriter\x12/.innkeeper.support.v1.RemoveTicketWriterRequest\x1a0.innkeeper.support.v1.RemoveTicketWriterResponse\"\x12\xd2\xf3\x18\x0esupport.answer\x12}\n" +
 	"\fDeleteTicket\x12).innkeeper.support.v1.DeleteTicketRequest\x1a*.innkeeper.support.v1.DeleteTicketResponse\"\x16\xd2\xf3\x18\x0esupport.answer\xd8\xf3\x18\x01\x12\x86\x01\n" +
 	"\x10ReadDeskSettings\x12-.innkeeper.support.v1.ReadDeskSettingsRequest\x1a..innkeeper.support.v1.ReadDeskSettingsResponse\"\x13\xd2\xf3\x18\fsupport.read\x90\x02\x01\x12\x86\x01\n" +
 	"\x10SaveDeskSettings\x12-.innkeeper.support.v1.SaveDeskSettingsRequest\x1a..innkeeper.support.v1.SaveDeskSettingsResponse\"\x13\xd2\xf3\x18\x0fsettings.manageB\xe0\x01\n" +
@@ -1983,98 +2459,112 @@ func file_innkeeper_support_v1_desk_proto_rawDescGZIP() []byte {
 }
 
 var file_innkeeper_support_v1_desk_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_innkeeper_support_v1_desk_proto_msgTypes = make([]protoimpl.MessageInfo, 31)
+var file_innkeeper_support_v1_desk_proto_msgTypes = make([]protoimpl.MessageInfo, 38)
 var file_innkeeper_support_v1_desk_proto_goTypes = []any{
-	(TicketMessageKind)(0),           // 0: innkeeper.support.v1.TicketMessageKind
-	(*Ticket)(nil),                   // 1: innkeeper.support.v1.Ticket
-	(*ListTicketsRequest)(nil),       // 2: innkeeper.support.v1.ListTicketsRequest
-	(*ListTicketsResponse)(nil),      // 3: innkeeper.support.v1.ListTicketsResponse
-	(*CountTicketsRequest)(nil),      // 4: innkeeper.support.v1.CountTicketsRequest
-	(*CountTicketsResponse)(nil),     // 5: innkeeper.support.v1.CountTicketsResponse
-	(*ReadTicketRequest)(nil),        // 6: innkeeper.support.v1.ReadTicketRequest
-	(*ReadTicketResponse)(nil),       // 7: innkeeper.support.v1.ReadTicketResponse
-	(*TicketMessage)(nil),            // 8: innkeeper.support.v1.TicketMessage
-	(*TicketPerson)(nil),             // 9: innkeeper.support.v1.TicketPerson
-	(*TicketDraft)(nil),              // 10: innkeeper.support.v1.TicketDraft
-	(*WriteTicketRequest)(nil),       // 11: innkeeper.support.v1.WriteTicketRequest
-	(*WriteTicketResponse)(nil),      // 12: innkeeper.support.v1.WriteTicketResponse
-	(*AnswerTicketRequest)(nil),      // 13: innkeeper.support.v1.AnswerTicketRequest
-	(*AnswerTicketResponse)(nil),     // 14: innkeeper.support.v1.AnswerTicketResponse
-	(*NoteTicketRequest)(nil),        // 15: innkeeper.support.v1.NoteTicketRequest
-	(*NoteTicketResponse)(nil),       // 16: innkeeper.support.v1.NoteTicketResponse
-	(*KeepAnswerRequest)(nil),        // 17: innkeeper.support.v1.KeepAnswerRequest
-	(*KeepAnswerResponse)(nil),       // 18: innkeeper.support.v1.KeepAnswerResponse
-	(*TakeTicketRequest)(nil),        // 19: innkeeper.support.v1.TakeTicketRequest
-	(*TakeTicketResponse)(nil),       // 20: innkeeper.support.v1.TakeTicketResponse
-	(*ChangeTicketRequest)(nil),      // 21: innkeeper.support.v1.ChangeTicketRequest
-	(*ChangeTicketResponse)(nil),     // 22: innkeeper.support.v1.ChangeTicketResponse
-	(*CloseTicketRequest)(nil),       // 23: innkeeper.support.v1.CloseTicketRequest
-	(*CloseTicketResponse)(nil),      // 24: innkeeper.support.v1.CloseTicketResponse
-	(*DeleteTicketRequest)(nil),      // 25: innkeeper.support.v1.DeleteTicketRequest
-	(*DeleteTicketResponse)(nil),     // 26: innkeeper.support.v1.DeleteTicketResponse
-	(*DeskSettings)(nil),             // 27: innkeeper.support.v1.DeskSettings
-	(*ReadDeskSettingsRequest)(nil),  // 28: innkeeper.support.v1.ReadDeskSettingsRequest
-	(*ReadDeskSettingsResponse)(nil), // 29: innkeeper.support.v1.ReadDeskSettingsResponse
-	(*SaveDeskSettingsRequest)(nil),  // 30: innkeeper.support.v1.SaveDeskSettingsRequest
-	(*SaveDeskSettingsResponse)(nil), // 31: innkeeper.support.v1.SaveDeskSettingsResponse
-	(TicketTopic)(0),                 // 32: innkeeper.support.v1.TicketTopic
-	(TicketState)(0),                 // 33: innkeeper.support.v1.TicketState
-	(*timestamppb.Timestamp)(nil),    // 34: google.protobuf.Timestamp
-	(*TicketName)(nil),               // 35: innkeeper.support.v1.TicketName
+	(TicketMessageKind)(0),             // 0: innkeeper.support.v1.TicketMessageKind
+	(*Ticket)(nil),                     // 1: innkeeper.support.v1.Ticket
+	(*SetTicketCustomerRequest)(nil),   // 2: innkeeper.support.v1.SetTicketCustomerRequest
+	(*SetTicketCustomerResponse)(nil),  // 3: innkeeper.support.v1.SetTicketCustomerResponse
+	(*AddTicketWriterRequest)(nil),     // 4: innkeeper.support.v1.AddTicketWriterRequest
+	(*AddTicketWriterResponse)(nil),    // 5: innkeeper.support.v1.AddTicketWriterResponse
+	(*RemoveTicketWriterRequest)(nil),  // 6: innkeeper.support.v1.RemoveTicketWriterRequest
+	(*RemoveTicketWriterResponse)(nil), // 7: innkeeper.support.v1.RemoveTicketWriterResponse
+	(*ListTicketsRequest)(nil),         // 8: innkeeper.support.v1.ListTicketsRequest
+	(*ListTicketsResponse)(nil),        // 9: innkeeper.support.v1.ListTicketsResponse
+	(*CountTicketsRequest)(nil),        // 10: innkeeper.support.v1.CountTicketsRequest
+	(*CountTicketsResponse)(nil),       // 11: innkeeper.support.v1.CountTicketsResponse
+	(*ReadTicketRequest)(nil),          // 12: innkeeper.support.v1.ReadTicketRequest
+	(*ReadTicketResponse)(nil),         // 13: innkeeper.support.v1.ReadTicketResponse
+	(*TicketGuess)(nil),                // 14: innkeeper.support.v1.TicketGuess
+	(*TicketMessage)(nil),              // 15: innkeeper.support.v1.TicketMessage
+	(*TicketPerson)(nil),               // 16: innkeeper.support.v1.TicketPerson
+	(*TicketDraft)(nil),                // 17: innkeeper.support.v1.TicketDraft
+	(*WriteTicketRequest)(nil),         // 18: innkeeper.support.v1.WriteTicketRequest
+	(*WriteTicketResponse)(nil),        // 19: innkeeper.support.v1.WriteTicketResponse
+	(*AnswerTicketRequest)(nil),        // 20: innkeeper.support.v1.AnswerTicketRequest
+	(*AnswerTicketResponse)(nil),       // 21: innkeeper.support.v1.AnswerTicketResponse
+	(*NoteTicketRequest)(nil),          // 22: innkeeper.support.v1.NoteTicketRequest
+	(*NoteTicketResponse)(nil),         // 23: innkeeper.support.v1.NoteTicketResponse
+	(*KeepAnswerRequest)(nil),          // 24: innkeeper.support.v1.KeepAnswerRequest
+	(*KeepAnswerResponse)(nil),         // 25: innkeeper.support.v1.KeepAnswerResponse
+	(*TakeTicketRequest)(nil),          // 26: innkeeper.support.v1.TakeTicketRequest
+	(*TakeTicketResponse)(nil),         // 27: innkeeper.support.v1.TakeTicketResponse
+	(*ChangeTicketRequest)(nil),        // 28: innkeeper.support.v1.ChangeTicketRequest
+	(*ChangeTicketResponse)(nil),       // 29: innkeeper.support.v1.ChangeTicketResponse
+	(*CloseTicketRequest)(nil),         // 30: innkeeper.support.v1.CloseTicketRequest
+	(*CloseTicketResponse)(nil),        // 31: innkeeper.support.v1.CloseTicketResponse
+	(*DeleteTicketRequest)(nil),        // 32: innkeeper.support.v1.DeleteTicketRequest
+	(*DeleteTicketResponse)(nil),       // 33: innkeeper.support.v1.DeleteTicketResponse
+	(*DeskSettings)(nil),               // 34: innkeeper.support.v1.DeskSettings
+	(*ReadDeskSettingsRequest)(nil),    // 35: innkeeper.support.v1.ReadDeskSettingsRequest
+	(*ReadDeskSettingsResponse)(nil),   // 36: innkeeper.support.v1.ReadDeskSettingsResponse
+	(*SaveDeskSettingsRequest)(nil),    // 37: innkeeper.support.v1.SaveDeskSettingsRequest
+	(*SaveDeskSettingsResponse)(nil),   // 38: innkeeper.support.v1.SaveDeskSettingsResponse
+	(TicketTopic)(0),                   // 39: innkeeper.support.v1.TicketTopic
+	(TicketState)(0),                   // 40: innkeeper.support.v1.TicketState
+	(*timestamppb.Timestamp)(nil),      // 41: google.protobuf.Timestamp
+	(*TicketName)(nil),                 // 42: innkeeper.support.v1.TicketName
 }
 var file_innkeeper_support_v1_desk_proto_depIdxs = []int32{
-	32, // 0: innkeeper.support.v1.Ticket.topic:type_name -> innkeeper.support.v1.TicketTopic
-	33, // 1: innkeeper.support.v1.Ticket.state:type_name -> innkeeper.support.v1.TicketState
-	34, // 2: innkeeper.support.v1.Ticket.since:type_name -> google.protobuf.Timestamp
-	34, // 3: innkeeper.support.v1.Ticket.created_at:type_name -> google.protobuf.Timestamp
-	34, // 4: innkeeper.support.v1.Ticket.changed_at:type_name -> google.protobuf.Timestamp
-	33, // 5: innkeeper.support.v1.ListTicketsRequest.state:type_name -> innkeeper.support.v1.TicketState
-	32, // 6: innkeeper.support.v1.ListTicketsRequest.topic:type_name -> innkeeper.support.v1.TicketTopic
+	39, // 0: innkeeper.support.v1.Ticket.topic:type_name -> innkeeper.support.v1.TicketTopic
+	40, // 1: innkeeper.support.v1.Ticket.state:type_name -> innkeeper.support.v1.TicketState
+	41, // 2: innkeeper.support.v1.Ticket.since:type_name -> google.protobuf.Timestamp
+	41, // 3: innkeeper.support.v1.Ticket.created_at:type_name -> google.protobuf.Timestamp
+	41, // 4: innkeeper.support.v1.Ticket.changed_at:type_name -> google.protobuf.Timestamp
+	40, // 5: innkeeper.support.v1.ListTicketsRequest.state:type_name -> innkeeper.support.v1.TicketState
+	39, // 6: innkeeper.support.v1.ListTicketsRequest.topic:type_name -> innkeeper.support.v1.TicketTopic
 	1,  // 7: innkeeper.support.v1.ListTicketsResponse.tickets:type_name -> innkeeper.support.v1.Ticket
 	1,  // 8: innkeeper.support.v1.ReadTicketResponse.ticket:type_name -> innkeeper.support.v1.Ticket
-	8,  // 9: innkeeper.support.v1.ReadTicketResponse.messages:type_name -> innkeeper.support.v1.TicketMessage
-	9,  // 10: innkeeper.support.v1.ReadTicketResponse.people:type_name -> innkeeper.support.v1.TicketPerson
-	10, // 11: innkeeper.support.v1.ReadTicketResponse.drafts:type_name -> innkeeper.support.v1.TicketDraft
-	35, // 12: innkeeper.support.v1.ReadTicketResponse.follows:type_name -> innkeeper.support.v1.TicketName
-	35, // 13: innkeeper.support.v1.ReadTicketResponse.followed_by:type_name -> innkeeper.support.v1.TicketName
-	0,  // 14: innkeeper.support.v1.TicketMessage.kind:type_name -> innkeeper.support.v1.TicketMessageKind
-	34, // 15: innkeeper.support.v1.TicketMessage.at:type_name -> google.protobuf.Timestamp
-	34, // 16: innkeeper.support.v1.TicketDraft.at:type_name -> google.protobuf.Timestamp
-	32, // 17: innkeeper.support.v1.WriteTicketRequest.topic:type_name -> innkeeper.support.v1.TicketTopic
-	32, // 18: innkeeper.support.v1.ChangeTicketRequest.topic:type_name -> innkeeper.support.v1.TicketTopic
-	27, // 19: innkeeper.support.v1.ReadDeskSettingsResponse.settings:type_name -> innkeeper.support.v1.DeskSettings
-	27, // 20: innkeeper.support.v1.SaveDeskSettingsRequest.settings:type_name -> innkeeper.support.v1.DeskSettings
-	2,  // 21: innkeeper.support.v1.DeskService.ListTickets:input_type -> innkeeper.support.v1.ListTicketsRequest
-	4,  // 22: innkeeper.support.v1.DeskService.CountTickets:input_type -> innkeeper.support.v1.CountTicketsRequest
-	6,  // 23: innkeeper.support.v1.DeskService.ReadTicket:input_type -> innkeeper.support.v1.ReadTicketRequest
-	11, // 24: innkeeper.support.v1.DeskService.WriteTicket:input_type -> innkeeper.support.v1.WriteTicketRequest
-	13, // 25: innkeeper.support.v1.DeskService.AnswerTicket:input_type -> innkeeper.support.v1.AnswerTicketRequest
-	15, // 26: innkeeper.support.v1.DeskService.NoteTicket:input_type -> innkeeper.support.v1.NoteTicketRequest
-	17, // 27: innkeeper.support.v1.DeskService.KeepAnswer:input_type -> innkeeper.support.v1.KeepAnswerRequest
-	19, // 28: innkeeper.support.v1.DeskService.TakeTicket:input_type -> innkeeper.support.v1.TakeTicketRequest
-	21, // 29: innkeeper.support.v1.DeskService.ChangeTicket:input_type -> innkeeper.support.v1.ChangeTicketRequest
-	23, // 30: innkeeper.support.v1.DeskService.CloseTicket:input_type -> innkeeper.support.v1.CloseTicketRequest
-	25, // 31: innkeeper.support.v1.DeskService.DeleteTicket:input_type -> innkeeper.support.v1.DeleteTicketRequest
-	28, // 32: innkeeper.support.v1.DeskService.ReadDeskSettings:input_type -> innkeeper.support.v1.ReadDeskSettingsRequest
-	30, // 33: innkeeper.support.v1.DeskService.SaveDeskSettings:input_type -> innkeeper.support.v1.SaveDeskSettingsRequest
-	3,  // 34: innkeeper.support.v1.DeskService.ListTickets:output_type -> innkeeper.support.v1.ListTicketsResponse
-	5,  // 35: innkeeper.support.v1.DeskService.CountTickets:output_type -> innkeeper.support.v1.CountTicketsResponse
-	7,  // 36: innkeeper.support.v1.DeskService.ReadTicket:output_type -> innkeeper.support.v1.ReadTicketResponse
-	12, // 37: innkeeper.support.v1.DeskService.WriteTicket:output_type -> innkeeper.support.v1.WriteTicketResponse
-	14, // 38: innkeeper.support.v1.DeskService.AnswerTicket:output_type -> innkeeper.support.v1.AnswerTicketResponse
-	16, // 39: innkeeper.support.v1.DeskService.NoteTicket:output_type -> innkeeper.support.v1.NoteTicketResponse
-	18, // 40: innkeeper.support.v1.DeskService.KeepAnswer:output_type -> innkeeper.support.v1.KeepAnswerResponse
-	20, // 41: innkeeper.support.v1.DeskService.TakeTicket:output_type -> innkeeper.support.v1.TakeTicketResponse
-	22, // 42: innkeeper.support.v1.DeskService.ChangeTicket:output_type -> innkeeper.support.v1.ChangeTicketResponse
-	24, // 43: innkeeper.support.v1.DeskService.CloseTicket:output_type -> innkeeper.support.v1.CloseTicketResponse
-	26, // 44: innkeeper.support.v1.DeskService.DeleteTicket:output_type -> innkeeper.support.v1.DeleteTicketResponse
-	29, // 45: innkeeper.support.v1.DeskService.ReadDeskSettings:output_type -> innkeeper.support.v1.ReadDeskSettingsResponse
-	31, // 46: innkeeper.support.v1.DeskService.SaveDeskSettings:output_type -> innkeeper.support.v1.SaveDeskSettingsResponse
-	34, // [34:47] is the sub-list for method output_type
-	21, // [21:34] is the sub-list for method input_type
-	21, // [21:21] is the sub-list for extension type_name
-	21, // [21:21] is the sub-list for extension extendee
-	0,  // [0:21] is the sub-list for field type_name
+	15, // 9: innkeeper.support.v1.ReadTicketResponse.messages:type_name -> innkeeper.support.v1.TicketMessage
+	16, // 10: innkeeper.support.v1.ReadTicketResponse.people:type_name -> innkeeper.support.v1.TicketPerson
+	17, // 11: innkeeper.support.v1.ReadTicketResponse.drafts:type_name -> innkeeper.support.v1.TicketDraft
+	42, // 12: innkeeper.support.v1.ReadTicketResponse.follows:type_name -> innkeeper.support.v1.TicketName
+	42, // 13: innkeeper.support.v1.ReadTicketResponse.followed_by:type_name -> innkeeper.support.v1.TicketName
+	14, // 14: innkeeper.support.v1.ReadTicketResponse.guesses:type_name -> innkeeper.support.v1.TicketGuess
+	0,  // 15: innkeeper.support.v1.TicketMessage.kind:type_name -> innkeeper.support.v1.TicketMessageKind
+	41, // 16: innkeeper.support.v1.TicketMessage.at:type_name -> google.protobuf.Timestamp
+	41, // 17: innkeeper.support.v1.TicketDraft.at:type_name -> google.protobuf.Timestamp
+	39, // 18: innkeeper.support.v1.WriteTicketRequest.topic:type_name -> innkeeper.support.v1.TicketTopic
+	39, // 19: innkeeper.support.v1.ChangeTicketRequest.topic:type_name -> innkeeper.support.v1.TicketTopic
+	34, // 20: innkeeper.support.v1.ReadDeskSettingsResponse.settings:type_name -> innkeeper.support.v1.DeskSettings
+	34, // 21: innkeeper.support.v1.SaveDeskSettingsRequest.settings:type_name -> innkeeper.support.v1.DeskSettings
+	8,  // 22: innkeeper.support.v1.DeskService.ListTickets:input_type -> innkeeper.support.v1.ListTicketsRequest
+	10, // 23: innkeeper.support.v1.DeskService.CountTickets:input_type -> innkeeper.support.v1.CountTicketsRequest
+	12, // 24: innkeeper.support.v1.DeskService.ReadTicket:input_type -> innkeeper.support.v1.ReadTicketRequest
+	18, // 25: innkeeper.support.v1.DeskService.WriteTicket:input_type -> innkeeper.support.v1.WriteTicketRequest
+	20, // 26: innkeeper.support.v1.DeskService.AnswerTicket:input_type -> innkeeper.support.v1.AnswerTicketRequest
+	22, // 27: innkeeper.support.v1.DeskService.NoteTicket:input_type -> innkeeper.support.v1.NoteTicketRequest
+	24, // 28: innkeeper.support.v1.DeskService.KeepAnswer:input_type -> innkeeper.support.v1.KeepAnswerRequest
+	26, // 29: innkeeper.support.v1.DeskService.TakeTicket:input_type -> innkeeper.support.v1.TakeTicketRequest
+	28, // 30: innkeeper.support.v1.DeskService.ChangeTicket:input_type -> innkeeper.support.v1.ChangeTicketRequest
+	30, // 31: innkeeper.support.v1.DeskService.CloseTicket:input_type -> innkeeper.support.v1.CloseTicketRequest
+	2,  // 32: innkeeper.support.v1.DeskService.SetTicketCustomer:input_type -> innkeeper.support.v1.SetTicketCustomerRequest
+	4,  // 33: innkeeper.support.v1.DeskService.AddTicketWriter:input_type -> innkeeper.support.v1.AddTicketWriterRequest
+	6,  // 34: innkeeper.support.v1.DeskService.RemoveTicketWriter:input_type -> innkeeper.support.v1.RemoveTicketWriterRequest
+	32, // 35: innkeeper.support.v1.DeskService.DeleteTicket:input_type -> innkeeper.support.v1.DeleteTicketRequest
+	35, // 36: innkeeper.support.v1.DeskService.ReadDeskSettings:input_type -> innkeeper.support.v1.ReadDeskSettingsRequest
+	37, // 37: innkeeper.support.v1.DeskService.SaveDeskSettings:input_type -> innkeeper.support.v1.SaveDeskSettingsRequest
+	9,  // 38: innkeeper.support.v1.DeskService.ListTickets:output_type -> innkeeper.support.v1.ListTicketsResponse
+	11, // 39: innkeeper.support.v1.DeskService.CountTickets:output_type -> innkeeper.support.v1.CountTicketsResponse
+	13, // 40: innkeeper.support.v1.DeskService.ReadTicket:output_type -> innkeeper.support.v1.ReadTicketResponse
+	19, // 41: innkeeper.support.v1.DeskService.WriteTicket:output_type -> innkeeper.support.v1.WriteTicketResponse
+	21, // 42: innkeeper.support.v1.DeskService.AnswerTicket:output_type -> innkeeper.support.v1.AnswerTicketResponse
+	23, // 43: innkeeper.support.v1.DeskService.NoteTicket:output_type -> innkeeper.support.v1.NoteTicketResponse
+	25, // 44: innkeeper.support.v1.DeskService.KeepAnswer:output_type -> innkeeper.support.v1.KeepAnswerResponse
+	27, // 45: innkeeper.support.v1.DeskService.TakeTicket:output_type -> innkeeper.support.v1.TakeTicketResponse
+	29, // 46: innkeeper.support.v1.DeskService.ChangeTicket:output_type -> innkeeper.support.v1.ChangeTicketResponse
+	31, // 47: innkeeper.support.v1.DeskService.CloseTicket:output_type -> innkeeper.support.v1.CloseTicketResponse
+	3,  // 48: innkeeper.support.v1.DeskService.SetTicketCustomer:output_type -> innkeeper.support.v1.SetTicketCustomerResponse
+	5,  // 49: innkeeper.support.v1.DeskService.AddTicketWriter:output_type -> innkeeper.support.v1.AddTicketWriterResponse
+	7,  // 50: innkeeper.support.v1.DeskService.RemoveTicketWriter:output_type -> innkeeper.support.v1.RemoveTicketWriterResponse
+	33, // 51: innkeeper.support.v1.DeskService.DeleteTicket:output_type -> innkeeper.support.v1.DeleteTicketResponse
+	36, // 52: innkeeper.support.v1.DeskService.ReadDeskSettings:output_type -> innkeeper.support.v1.ReadDeskSettingsResponse
+	38, // 53: innkeeper.support.v1.DeskService.SaveDeskSettings:output_type -> innkeeper.support.v1.SaveDeskSettingsResponse
+	38, // [38:54] is the sub-list for method output_type
+	22, // [22:38] is the sub-list for method input_type
+	22, // [22:22] is the sub-list for extension type_name
+	22, // [22:22] is the sub-list for extension extendee
+	0,  // [0:22] is the sub-list for field type_name
 }
 
 func init() { file_innkeeper_support_v1_desk_proto_init() }
@@ -2083,14 +2573,15 @@ func file_innkeeper_support_v1_desk_proto_init() {
 		return
 	}
 	file_innkeeper_support_v1_help_proto_init()
-	file_innkeeper_support_v1_desk_proto_msgTypes[6].OneofWrappers = []any{}
+	file_innkeeper_support_v1_desk_proto_msgTypes[12].OneofWrappers = []any{}
+	file_innkeeper_support_v1_desk_proto_msgTypes[14].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_innkeeper_support_v1_desk_proto_rawDesc), len(file_innkeeper_support_v1_desk_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   31,
+			NumMessages:   38,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

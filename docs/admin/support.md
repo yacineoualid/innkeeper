@@ -2,7 +2,7 @@
 
 Your customers ask you for help in their panel, and you answer in the console, with their projects beside it. A question with its answers is a **ticket** ([ADR-0054](../adr/0054-the-support-desk.md)).
 
-> **Being built.** Asking and answering in the panel and the console are there. Still to come: tickets that customers begin and answer by email, files, saved answers, and what Innkeeper knows about whoever asks.
+> **Being built.** Asking and answering in the panel, in the console and by email are there. Still to come: files, saved answers, and what Innkeeper knows about whoever asks.
 
 ## What your customers see
 
@@ -16,7 +16,7 @@ Their panel has a page **Help** as soon as they have a project or an account wit
 
 **A ticket is read by whoever asked, and by the customer's owners.** Others of the customer's people do not see it. A guest of one project can ask about that one.
 
-They get your answer by email in full, and find it in their panel. The number next to **Help** says how many answers wait for them. They can close a ticket, and say whether it has helped.
+They get your answer by email in full, and find it in their panel. If you have connected a [mailbox](#by-email), they can answer that email, too. The number next to **Help** says how many answers wait for them. They can close a ticket, and say whether it has helped.
 
 ## Answering
 
@@ -39,6 +39,61 @@ Addresses in what a customer writes cannot be clicked. Copy them if you have to,
 
 **Write to a customer…** begins a ticket yourself, such as after a call. Their owners get it.
 
+## By email
+
+Many write an email before they look for a page. **Support**, **Emails to your support**, connects a mailbox. Innkeeper looks into it once a minute, and makes a ticket of each email. Your answers go out through your [relay](setup-and-settings.md#email-relay), and what people answer arrives in the same ticket. Somebody can do all of it by email, and never sign in.
+
+The address stands at the foot of your [shop](shop.md) and on your customers' page **Help**.
+
+### Connecting a mailbox
+
+1. Make a mailbox for it, such as `help@example.com`. **Take one that nobody uses for themselves**: everything in it becomes a ticket, and Innkeeper deletes there what it has taken in after 30 days.
+2. Choose **Connect a mailbox…**, and enter its address, its server for POP3 and its password. The password is kept sealed.
+3. Innkeeper signs in there at once, and sends an email to the address. As soon as that has arrived, the page says **Works**. Then both ways do.
+
+What is in the mailbox already is left alone.
+
+| Where the mailbox is | |
+|---|---|
+| [On your own server](mail.md) | The name of your mail server, port 995, and the password of the mailbox |
+| At a hoster or a mail provider | Look for *POP3* in its instructions. The connection has to be encrypted, or Innkeeper does not send the password |
+| Google | It takes an [app password](https://support.google.com/accounts/answer/185833), and POP has to be turned on in the mailbox's settings. We have not tried that yet |
+| Microsoft 365 | It takes no passwords any more, so this does not work. Have it pass the emails on to a mailbox elsewhere |
+
+You can connect several, each for one of the three subjects. If one cannot be read for an hour, those of your staff who want emails about servers get one.
+
+### Who wrote it
+
+**Anybody can write any address into an email.** Innkeeper does not believe it. Most providers sign what their customers send, and Innkeeper checks that signature.
+
+| What stands there | What it means |
+|---|---|
+| Nothing | It is from that address. If it is one of your customers' and they have confirmed it, the ticket is theirs, and in their panel |
+| *We do not know whether this is from …* | No provider vouches for it. The ticket is in nobody's panel |
+| *The customer does not see this* | It is in a customer's ticket, and from somebody who takes no part in it |
+
+For a ticket of nobody's, **Whose is it?** asks you. **Make sure first**, such as with a call to a number that you know: whoever wants to get into somebody's account writes with that person's address. Give nobody a password or a new address because of an email, however urgent it is.
+
+Answers go to whoever wrote, and to nobody who stands in *Cc*. **Answer to somebody else, too…** adds an address.
+
+### What Innkeeper makes of an email
+
+- **Its words.** Behind a link in it stands where it really leads. Pictures from elsewhere are not shown: they would tell the sender that you read it.
+- What it repeats from before is folded away.
+- **Save the whole email** gives you the email as it came, for 30 days. Files are in there, too. Open none that you did not expect.
+
+### What is in no ticket
+
+**Set aside**, next to the list, has:
+
+- what the mailbox's server takes for **spam**;
+- what is more than 20 emails an hour from one address, or more than 100 new questions an hour of strangers together;
+- what does not say who wrote it.
+
+You can make a ticket of one, or refuse its sender from then on, also with a whole domain. After 30 days, all of it is deleted.
+
+Out-of-office answers go nowhere. If an answer of yours did not arrive, the ticket says so in a note.
+
 ## By itself
 
 - A ticket that waits for a customer for 14 days is closed. If they answer within a month, it goes on. After that, a new one begins, which knows the old one.
@@ -52,6 +107,6 @@ Owners, system administrators, and the roles *Billing* and *Support* read and an
 
 Each of your staff chooses under **Your account** which emails they get: new tickets, by what they are about, and what is new in their own. That needs a [relay for emails](setup-and-settings.md).
 
-**Delete it…** removes a ticket for you and for the customer, at once. The [audit log](staff-and-roles.md) keeps its number, and nothing that was written.
+**Delete it…** removes a ticket for you and for the customer, at once, with the emails that belong to it. In the mailbox, they stay until their 30 days are over. The [audit log](staff-and-roles.md) keeps its number, and nothing that was written.
 
 Customers find their tickets in the download of what is kept about them, without your notes. If a customer is removed, so are their tickets.

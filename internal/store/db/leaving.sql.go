@@ -54,6 +54,15 @@ func (q *Queries) DeleteUser(ctx context.Context, id uuid.UUID) (int64, error) {
 	return result.RowsAffected(), nil
 }
 
+const forgetEmailsToSupport = `-- name: ForgetEmailsToSupport :exec
+DELETE FROM support_email_texts WHERE sender = lower($1::text)
+`
+
+func (q *Queries) ForgetEmailsToSupport(ctx context.Context, email string) error {
+	_, err := q.db.Exec(ctx, forgetEmailsToSupport, email)
+	return err
+}
+
 const forgetInvitationsOf = `-- name: ForgetInvitationsOf :exec
 DELETE FROM invitations WHERE accepted_by = $1::uuid OR email = $2
 `
@@ -69,12 +78,17 @@ func (q *Queries) ForgetInvitationsOf(ctx context.Context, arg ForgetInvitations
 }
 
 const forgetNamesInTickets = `-- name: ForgetNamesInTickets :exec
-UPDATE ticket_messages SET name = '' WHERE user_id = $1::uuid
+UPDATE ticket_messages SET name = '', sender = '' WHERE user_id = $1::uuid OR sender = lower($2::text)
 `
 
+type ForgetNamesInTicketsParams struct {
+	UserID uuid.UUID
+	Email  string
+}
+
 // What they wrote stays with the customer, or with the host.
-func (q *Queries) ForgetNamesInTickets(ctx context.Context, userID uuid.UUID) error {
-	_, err := q.db.Exec(ctx, forgetNamesInTickets, userID)
+func (q *Queries) ForgetNamesInTickets(ctx context.Context, arg ForgetNamesInTicketsParams) error {
+	_, err := q.db.Exec(ctx, forgetNamesInTickets, arg.UserID, arg.Email)
 	return err
 }
 
@@ -103,6 +117,15 @@ UPDATE orders SET ip = NULL WHERE customer_id = $1::uuid
 
 func (q *Queries) ForgetWhoOrdered(ctx context.Context, customerID uuid.UUID) error {
 	_, err := q.db.Exec(ctx, forgetWhoOrdered, customerID)
+	return err
+}
+
+const forgetWriter = `-- name: ForgetWriter :exec
+DELETE FROM ticket_writers WHERE email = lower($1::text)
+`
+
+func (q *Queries) ForgetWriter(ctx context.Context, email string) error {
+	_, err := q.db.Exec(ctx, forgetWriter, email)
 	return err
 }
 
@@ -179,7 +202,7 @@ UNION ALL (SELECT 'withdrawals', jsonb_build_object('received_at', t.received_at
 UNION ALL (SELECT 'cancellations', jsonb_build_object('received_at', t.received_at, 'name', t.name, 'identity', t.identity, 'contract', t.contract, 'email', t.email, 'reason', t.reason, 'state', t.state) FROM cancellations t, me WHERE t.customer_id IN (SELECT mine.id FROM mine) OR me.theirs AND t.email = me.email ORDER BY t.received_at)
 UNION ALL (SELECT 'reports', jsonb_build_object('number', t.number, 'received_at', t.received_at, 'kind', t.kind, 'addresses', t.addresses, 'why', t.why, 'name', t.name, 'email', t.email, 'postal', t.postal, 'phone', t.phone) FROM reports t, me WHERE me.theirs AND t.email = me.email ORDER BY t.received_at)
 UNION ALL (SELECT 'tickets', jsonb_build_object('number', t.number, 'subject', t.subject, 'about', t.about, 'asked_at', t.created_at, 'state', t.state, 'helped', t.helped, 'helped_why', t.helped_why,
-        'messages', (SELECT jsonb_agg(jsonb_build_object('at', x.at, 'from', x.name, 'by', x.kind, 'text', x.body) ORDER BY x.position) FROM ticket_messages x WHERE x.ticket_id = t.id AND x.kind <> 'note'))
+        'messages', (SELECT jsonb_agg(jsonb_build_object('at', x.at, 'from', x.name, 'by', x.kind, 'text', x.body) ORDER BY x.position) FROM ticket_messages x WHERE x.ticket_id = t.id AND x.kind <> 'note' AND NOT x.hidden))
     FROM tickets t, me WHERE t.asked_by = me.id OR t.customer_id IN (SELECT mine.id FROM mine) ORDER BY t.created_at)
 UNION ALL (SELECT 'what_you_wrote_in_tickets', jsonb_build_object('at', t.at, 'text', t.body) FROM ticket_messages t WHERE t.user_id = $1 ORDER BY t.position)
 UNION ALL (SELECT 'questions_to_an_ai', to_jsonb(t) - 'user_id' FROM ai_questions t WHERE t.user_id = $1 ORDER BY t.at)

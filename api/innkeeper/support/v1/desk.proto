@@ -61,6 +61,21 @@ service DeskService {
     option (innkeeper.options.v1.permission) = "support.answer";
   }
 
+  // SetTicketCustomer says whose a ticket is that came by email. Then their owners read it, and so does
+  // whoever wrote it, if they are with that customer.
+  rpc SetTicketCustomer(SetTicketCustomerRequest) returns (SetTicketCustomerResponse) {
+    option (innkeeper.options.v1.permission) = "support.answer";
+  }
+
+  // AddTicketWriter has the answers go to an address, too, and shows the customer what came from it.
+  rpc AddTicketWriter(AddTicketWriterRequest) returns (AddTicketWriterResponse) {
+    option (innkeeper.options.v1.permission) = "support.answer";
+  }
+
+  rpc RemoveTicketWriter(RemoveTicketWriterRequest) returns (RemoveTicketWriterResponse) {
+    option (innkeeper.options.v1.permission) = "support.answer";
+  }
+
   rpc DeleteTicket(DeleteTicketRequest) returns (DeleteTicketResponse) {
     option (innkeeper.options.v1.permission) = "support.answer";
     option (innkeeper.options.v1.step_up) = true;
@@ -101,7 +116,32 @@ message Ticket {
   google.protobuf.Timestamp since = 15;
   google.protobuf.Timestamp created_at = 16;
   google.protobuf.Timestamp changed_at = 17;
+  // The address that wrote it, if nobody with an account did, as far as we know.
+  string sender = 18;
+  // There is something in it of which nobody knows whether it is from them. The customer does not see it.
+  bool unsure = 19;
 }
+
+message SetTicketCustomerRequest {
+  string id = 1;
+  string customer_id = 2;
+}
+
+message SetTicketCustomerResponse {}
+
+message AddTicketWriterRequest {
+  string id = 1;
+  string address = 2;
+}
+
+message AddTicketWriterResponse {}
+
+message RemoveTicketWriterRequest {
+  string id = 1;
+  string address = 2;
+}
+
+message RemoveTicketWriterResponse {}
 
 message ListTicketsRequest {
   // Unspecified for all.
@@ -128,6 +168,8 @@ message CountTicketsResponse {
   uint32 open = 1;
   // And of those, the ones that the caller looks after.
   uint32 mine = 2;
+  // Emails that were set aside, and are in no ticket.
+  uint32 aside = 3;
 }
 
 message ReadTicketRequest {
@@ -150,6 +192,15 @@ message ReadTicketResponse {
   string helped_why = 9;
   // Whether emails go out from here.
   bool emails = 10;
+  // Whose it may be, if nobody knows: customers with whom somebody is who has the address of a writer.
+  repeated TicketGuess guesses = 11;
+}
+
+message TicketGuess {
+  string address = 1;
+  string person = 2;
+  string customer_id = 3;
+  string customer_name = 4;
 }
 
 message TicketMessage {
@@ -160,6 +211,20 @@ message TicketMessage {
   google.protobuf.Timestamp at = 5;
   // The caller wrote it.
   bool mine = 6;
+  // The address that it says it is from, if it came by email.
+  string sender = 7;
+  // Whether that is sure. Unset if it did not come by email.
+  optional bool sure = 8;
+  // The customer does not see it.
+  bool hidden = 9;
+  // What it repeats from before.
+  string quoted = 10;
+  // What the files are called that came along, and are not here.
+  repeated string left_out = 11;
+  // It was too large, so that only its subject is here.
+  bool too_large = 12;
+  // Whether the whole email can be read still.
+  bool whole = 13;
 }
 
 enum TicketMessageKind {
@@ -175,6 +240,8 @@ message TicketPerson {
   string email = 2;
   // Why no email goes there, if none does.
   string problem = 3;
+  // They have no account, or nobody knows whether it is theirs: the answers go to the address.
+  bool outside = 4;
 }
 
 message TicketDraft {

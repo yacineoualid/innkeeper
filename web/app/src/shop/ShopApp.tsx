@@ -216,6 +216,14 @@ function Foot({ front, language }: { front?: ReadShopfrontResponse; language: La
         <a href={at("/report", language)} className="underline underline-offset-4">
           {w.report}
         </a>
+        {front?.helpEmail && (
+          <span>
+            {w.questions}{" "}
+            <a href={`mailto:${front.helpEmail}`} className="underline underline-offset-4">
+              {front.helpEmail}
+            </a>
+          </span>
+        )}
       </nav>
     </footer>
   );

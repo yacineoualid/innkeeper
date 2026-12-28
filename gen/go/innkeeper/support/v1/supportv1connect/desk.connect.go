@@ -46,6 +46,15 @@ const (
 	DeskServiceChangeTicketProcedure = "/innkeeper.support.v1.DeskService/ChangeTicket"
 	// DeskServiceCloseTicketProcedure is the procedure name of the DeskService's CloseTicket RPC.
 	DeskServiceCloseTicketProcedure = "/innkeeper.support.v1.DeskService/CloseTicket"
+	// DeskServiceSetTicketCustomerProcedure is the procedure name of the DeskService's
+	// SetTicketCustomer RPC.
+	DeskServiceSetTicketCustomerProcedure = "/innkeeper.support.v1.DeskService/SetTicketCustomer"
+	// DeskServiceAddTicketWriterProcedure is the procedure name of the DeskService's AddTicketWriter
+	// RPC.
+	DeskServiceAddTicketWriterProcedure = "/innkeeper.support.v1.DeskService/AddTicketWriter"
+	// DeskServiceRemoveTicketWriterProcedure is the procedure name of the DeskService's
+	// RemoveTicketWriter RPC.
+	DeskServiceRemoveTicketWriterProcedure = "/innkeeper.support.v1.DeskService/RemoveTicketWriter"
 	// DeskServiceDeleteTicketProcedure is the procedure name of the DeskService's DeleteTicket RPC.
 	DeskServiceDeleteTicketProcedure = "/innkeeper.support.v1.DeskService/DeleteTicket"
 	// DeskServiceReadDeskSettingsProcedure is the procedure name of the DeskService's ReadDeskSettings
@@ -130,6 +139,27 @@ var (
 			Procedure:  DeskServiceCloseTicketProcedure,
 		}
 	})
+	deskServiceSetTicketCustomerSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_support_v1_desk_proto.Services().ByName("DeskService").Methods().ByName("SetTicketCustomer"),
+			Procedure:  DeskServiceSetTicketCustomerProcedure,
+		}
+	})
+	deskServiceAddTicketWriterSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_support_v1_desk_proto.Services().ByName("DeskService").Methods().ByName("AddTicketWriter"),
+			Procedure:  DeskServiceAddTicketWriterProcedure,
+		}
+	})
+	deskServiceRemoveTicketWriterSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_support_v1_desk_proto.Services().ByName("DeskService").Methods().ByName("RemoveTicketWriter"),
+			Procedure:  DeskServiceRemoveTicketWriterProcedure,
+		}
+	})
 	deskServiceDeleteTicketSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -174,6 +204,12 @@ type DeskServiceClient interface {
 	ChangeTicket(context.Context, *v1.ChangeTicketRequest) (*v1.ChangeTicketResponse, error)
 	// CloseTicket closes one, or has it wait for the host again.
 	CloseTicket(context.Context, *v1.CloseTicketRequest) (*v1.CloseTicketResponse, error)
+	// SetTicketCustomer says whose a ticket is that came by email. Then their owners read it, and so does
+	// whoever wrote it, if they are with that customer.
+	SetTicketCustomer(context.Context, *v1.SetTicketCustomerRequest) (*v1.SetTicketCustomerResponse, error)
+	// AddTicketWriter has the answers go to an address, too, and shows the customer what came from it.
+	AddTicketWriter(context.Context, *v1.AddTicketWriterRequest) (*v1.AddTicketWriterResponse, error)
+	RemoveTicketWriter(context.Context, *v1.RemoveTicketWriterRequest) (*v1.RemoveTicketWriterResponse, error)
 	DeleteTicket(context.Context, *v1.DeleteTicketRequest) (*v1.DeleteTicketResponse, error)
 	ReadDeskSettings(context.Context, *v1.ReadDeskSettingsRequest) (*v1.ReadDeskSettingsResponse, error)
 	SaveDeskSettings(context.Context, *v1.SaveDeskSettingsRequest) (*v1.SaveDeskSettingsResponse, error)
@@ -205,6 +241,12 @@ type DeskServiceHandler interface {
 	ChangeTicket(context.Context, *v1.ChangeTicketRequest) (*v1.ChangeTicketResponse, error)
 	// CloseTicket closes one, or has it wait for the host again.
 	CloseTicket(context.Context, *v1.CloseTicketRequest) (*v1.CloseTicketResponse, error)
+	// SetTicketCustomer says whose a ticket is that came by email. Then their owners read it, and so does
+	// whoever wrote it, if they are with that customer.
+	SetTicketCustomer(context.Context, *v1.SetTicketCustomerRequest) (*v1.SetTicketCustomerResponse, error)
+	// AddTicketWriter has the answers go to an address, too, and shows the customer what came from it.
+	AddTicketWriter(context.Context, *v1.AddTicketWriterRequest) (*v1.AddTicketWriterResponse, error)
+	RemoveTicketWriter(context.Context, *v1.RemoveTicketWriterRequest) (*v1.RemoveTicketWriterResponse, error)
 	DeleteTicket(context.Context, *v1.DeleteTicketRequest) (*v1.DeleteTicketResponse, error)
 	ReadDeskSettings(context.Context, *v1.ReadDeskSettingsRequest) (*v1.ReadDeskSettingsResponse, error)
 	SaveDeskSettings(context.Context, *v1.SaveDeskSettingsRequest) (*v1.SaveDeskSettingsResponse, error)
@@ -225,6 +267,9 @@ func RegisterDeskServiceHandler(server *connect.Server, svc DeskServiceHandler) 
 		connect.Method{Spec: deskServiceTakeTicketSpec(), Handler: adapter.takeTicket},
 		connect.Method{Spec: deskServiceChangeTicketSpec(), Handler: adapter.changeTicket},
 		connect.Method{Spec: deskServiceCloseTicketSpec(), Handler: adapter.closeTicket},
+		connect.Method{Spec: deskServiceSetTicketCustomerSpec(), Handler: adapter.setTicketCustomer},
+		connect.Method{Spec: deskServiceAddTicketWriterSpec(), Handler: adapter.addTicketWriter},
+		connect.Method{Spec: deskServiceRemoveTicketWriterSpec(), Handler: adapter.removeTicketWriter},
 		connect.Method{Spec: deskServiceDeleteTicketSpec(), Handler: adapter.deleteTicket},
 		connect.Method{Spec: deskServiceReadDeskSettingsSpec(), Handler: adapter.readDeskSettings},
 		connect.Method{Spec: deskServiceSaveDeskSettingsSpec(), Handler: adapter.saveDeskSettings},
@@ -272,6 +317,18 @@ func (UnimplementedDeskServiceHandler) ChangeTicket(context.Context, *v1.ChangeT
 
 func (UnimplementedDeskServiceHandler) CloseTicket(context.Context, *v1.CloseTicketRequest) (*v1.CloseTicketResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.support.v1.DeskService.CloseTicket is not implemented")
+}
+
+func (UnimplementedDeskServiceHandler) SetTicketCustomer(context.Context, *v1.SetTicketCustomerRequest) (*v1.SetTicketCustomerResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.support.v1.DeskService.SetTicketCustomer is not implemented")
+}
+
+func (UnimplementedDeskServiceHandler) AddTicketWriter(context.Context, *v1.AddTicketWriterRequest) (*v1.AddTicketWriterResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.support.v1.DeskService.AddTicketWriter is not implemented")
+}
+
+func (UnimplementedDeskServiceHandler) RemoveTicketWriter(context.Context, *v1.RemoveTicketWriterRequest) (*v1.RemoveTicketWriterResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.support.v1.DeskService.RemoveTicketWriter is not implemented")
 }
 
 func (UnimplementedDeskServiceHandler) DeleteTicket(context.Context, *v1.DeleteTicketRequest) (*v1.DeleteTicketResponse, error) {
@@ -365,6 +422,30 @@ func (c *deskServiceClient) ChangeTicket(ctx context.Context, req *v1.ChangeTick
 func (c *deskServiceClient) CloseTicket(ctx context.Context, req *v1.CloseTicketRequest) (*v1.CloseTicketResponse, error) {
 	var res v1.CloseTicketResponse
 	if err := c.client.CallUnary(ctx, deskServiceCloseTicketSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *deskServiceClient) SetTicketCustomer(ctx context.Context, req *v1.SetTicketCustomerRequest) (*v1.SetTicketCustomerResponse, error) {
+	var res v1.SetTicketCustomerResponse
+	if err := c.client.CallUnary(ctx, deskServiceSetTicketCustomerSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *deskServiceClient) AddTicketWriter(ctx context.Context, req *v1.AddTicketWriterRequest) (*v1.AddTicketWriterResponse, error) {
+	var res v1.AddTicketWriterResponse
+	if err := c.client.CallUnary(ctx, deskServiceAddTicketWriterSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *deskServiceClient) RemoveTicketWriter(ctx context.Context, req *v1.RemoveTicketWriterRequest) (*v1.RemoveTicketWriterResponse, error) {
+	var res v1.RemoveTicketWriterResponse
+	if err := c.client.CallUnary(ctx, deskServiceRemoveTicketWriterSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -510,6 +591,42 @@ func (h deskServiceHandler) closeTicket(ctx context.Context, _ connect.Spec, str
 		return err
 	}
 	res, err := h.svc.CloseTicket(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h deskServiceHandler) setTicketCustomer(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SetTicketCustomerRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SetTicketCustomer(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h deskServiceHandler) addTicketWriter(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.AddTicketWriterRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.AddTicketWriter(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h deskServiceHandler) removeTicketWriter(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.RemoveTicketWriterRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.RemoveTicketWriter(ctx, &req)
 	if err != nil {
 		return err
 	}

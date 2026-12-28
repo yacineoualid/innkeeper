@@ -79,6 +79,8 @@ message ReadHelpResponse {
   // How many tickets wait for the caller, and how many they can read.
   uint32 answered = 4;
   uint32 tickets = 5;
+  // Where one can write, too. Empty if emails do not arrive here.
+  string address = 6;
 }
 
 // HelpPlace is a customer that the caller belongs to, or one project of which they are a guest.

@@ -1742,6 +1742,53 @@ type Subscription struct {
 	VoucherLeft    pgtype.Int4
 }
 
+type SupportEmail struct {
+	ID        uuid.UUID
+	MailboxID uuid.UUID
+	Uid       string
+	Outcome   string
+	Digest    []byte
+	CameAt    time.Time
+}
+
+type SupportEmailText struct {
+	EmailID   uuid.UUID
+	TicketID  *uuid.UUID
+	MessageID *uuid.UUID
+	Sender    string
+	Name      string
+	Subject   string
+	Begins    string
+	Sure      bool
+	Size      int64
+	Raw       []byte
+	Confirmed bool
+	CameAt    time.Time
+}
+
+type SupportMailbox struct {
+	ID             uuid.UUID
+	Address        string
+	Topic          string
+	Host           string
+	Port           int32
+	Username       string
+	PasswordSealed []byte
+	Trial          string
+	TrialSentAt    *time.Time
+	TrialCameAt    *time.Time
+	VisitedAt      time.Time
+	Problem        string
+	ProblemSince   *time.Time
+	ProblemTold    bool
+	CreatedAt      time.Time
+}
+
+type SupportRefused struct {
+	Sender    string
+	RefusedAt time.Time
+}
+
 type SupportSetting struct {
 	OnlyOne   bool
 	Offered   bool
@@ -1825,6 +1872,7 @@ type Ticket struct {
 	Follows       *uuid.UUID
 	Helped        pgtype.Bool
 	HelpedWhy     string
+	MailboxID     *uuid.UUID
 }
 
 type TicketDraft struct {
@@ -1843,6 +1891,12 @@ type TicketMessage struct {
 	Name     string
 	Body     string
 	At       time.Time
+	Sender   string
+	Sure     pgtype.Bool
+	Hidden   bool
+	Quoted   string
+	LeftOut  []string
+	TooLarge bool
 }
 
 type TicketPerson struct {
@@ -1853,6 +1907,13 @@ type TicketPerson struct {
 type TicketReader struct {
 	TicketID uuid.UUID
 	UserID   uuid.UUID
+}
+
+type TicketWriter struct {
+	TicketID uuid.UUID
+	Email    string
+	Name     string
+	AddedAt  time.Time
 }
 
 type UnsoldDomain struct {

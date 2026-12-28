@@ -30,6 +30,7 @@ export function Message({
   at,
   text,
   links = false,
+  children,
 }: {
   from: From;
   name: string;
@@ -42,6 +43,8 @@ export function Message({
    * in the browser in which they are signed in.
    */
   links?: boolean;
+  /** What else there is to say about it. */
+  children?: ReactNode;
 }) {
   return (
     <li className={cx("flex flex-col gap-1.5 rounded-lg border p-4 text-sm", looks[from])}>
@@ -50,7 +53,12 @@ export function Message({
         {about && <span>{about}</span>}
         <span>{formatTime(at)}</span>
       </p>
-      <p className="whitespace-pre-line break-words">{links ? <Linked text={text} /> : text}</p>
+      {text ? (
+        <p className="whitespace-pre-line break-words">{links ? <Linked text={text} /> : text}</p>
+      ) : (
+        <p className="text-fg-muted">Without words.</p>
+      )}
+      {children}
     </li>
   );
 }
