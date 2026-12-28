@@ -52,7 +52,7 @@ usage() {
 }
 (($# >= 3)) || usage
 [[ $2 =~ ^[a-z][a-z0-9]*$ && $3 =~ ^[0-9]+$ ]] || usage
-action=$1
+action=$1 name=$2 uid=$3
 shift 3
 
 # trust yes|no: whether the system trusts the authority of these checks, from which the mail
@@ -108,6 +108,8 @@ support-world)
 	mkdir -p "$state"
 	chmod 700 "$state"
 	openssl genrsa -out "$state/key.pem" 2048 2>/dev/null
+	# The shop's part of the browser test has begun the DNS anew.
+	bash "$here/post.sh" post-far "$name" "$uid"
 	sed -i '/^old s\._domainkey\.far\.iktest /d' "$world"
 	echo "old s._domainkey.far.iktest TXT v=DKIM1; k=rsa; p=$(openssl rsa -in "$state/key.pem" -pubout -outform DER 2>/dev/null | base64 -w 0)" >>"$world"
 	expect "the DNS has the key of far.iktest" "$(dig +short +time=3 s._domainkey.far.iktest TXT | grep -c 'v=DKIM1' || true)" 1
