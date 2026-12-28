@@ -1,0 +1,290 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.program.v1;
+
+import "google/protobuf/timestamp.proto";
+import "innkeeper/options/v1/options.proto";
+
+// EventService says what happened, for programs that want to hear of it
+// (ADR-0057, decisions 19 to 21).
+service EventService {
+  // ReadEvents returns what happened in the last 30 days, the oldest first: with
+  // IDs, and nothing of people. Ask again with the ID of the last event that you
+  // got, and you get all that came since. If that event is not there any more,
+  // you have missed some, and get an error.
+  rpc ReadEvents(ReadEventsRequest) returns (ReadEventsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "customers.read";
+    option (innkeeper.options.v1.program) = {
+      area: "events"
+      get: "/events"
+    };
+  }
+}
+
+// HookService looks after the addresses that are told what happened: webhooks.
+service HookService {
+  rpc ListHooks(ListHooksRequest) returns (ListHooksResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "staff.manage";
+  }
+  // CreateHook adds an address, and returns the secret with which it can tell that
+  // it was Innkeeper that called.
+  rpc CreateHook(CreateHookRequest) returns (CreateHookResponse) {
+    option (innkeeper.options.v1.permission) = "staff.manage";
+    option (innkeeper.options.v1.step_up) = true;
+  }
+  rpc ChangeHook(ChangeHookRequest) returns (ChangeHookResponse) {
+    option (innkeeper.options.v1.permission) = "staff.manage";
+    option (innkeeper.options.v1.step_up) = true;
+  }
+  // NewHookSecret gives it another secret. For a day, the old one counts, too.
+  rpc NewHookSecret(NewHookSecretRequest) returns (NewHookSecretResponse) {
+    option (innkeeper.options.v1.permission) = "staff.manage";
+    option (innkeeper.options.v1.step_up) = true;
+  }
+  // StopHook sends nothing more there until somebody lets it go on.
+  rpc StopHook(StopHookRequest) returns (StopHookResponse) {
+    option (innkeeper.options.v1.permission) = "staff.manage";
+  }
+  // LetHookGoOn is the way back, also if Innkeeper stopped it. What still waited
+  // goes out. What happened in between does not.
+  rpc LetHookGoOn(LetHookGoOnRequest) returns (LetHookGoOnResponse) {
+    option (innkeeper.options.v1.permission) = "staff.manage";
+  }
+  rpc RemoveHook(RemoveHookRequest) returns (RemoveHookResponse) {
+    option (innkeeper.options.v1.permission) = "staff.manage";
+  }
+  // ListDeliveries returns what was sent to an address in the last 30 days, the
+  // newest first.
+  rpc ListDeliveries(ListDeliveriesRequest) returns (ListDeliveriesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "staff.manage";
+  }
+  // TryHook sends an event that says that it is a trial, and waits for the answer.
+  rpc TryHook(TryHookRequest) returns (TryHookResponse) {
+    option (innkeeper.options.v1.permission) = "staff.manage";
+  }
+  // SendAgain sends one more time what was sent before, and waits for the answer.
+  rpc SendAgain(SendAgainRequest) returns (SendAgainResponse) {
+    option (innkeeper.options.v1.permission) = "staff.manage";
+  }
+}
+
+// Event is something that happened. A webhook has the same in its body.
+message Event {
+  // The same one can come twice. It has the same ID then.
+  string id = 1;
+  // What happened, such as "bill.settled". There is: customer.created,
+  // customer.changed, customer.removed, project.created, project.changed,
+  // project.moved, project.suspended, project.resumed, project.removed,
+  // project.restored, site.created, site.removed, site.restored, order.waiting,
+  // order.accepted, order.refused, order.lapsed, subscription.started,
+  // subscription.changed, subscription.ending, subscription.goes_on,
+  // subscription.ended, bill.issued, bill.settled, bill.reopened,
+  // credit_note.issued, payment.received, payment.taken_back, refund.made,
+  // domain.registered, domain.renewed, domain.ran_out, domain.recovered,
+  // domain.failed, domain.ended, ticket.opened, ticket.customer_wrote,
+  // ticket.answered, ticket.closed, ticket.removed, backup.incomplete,
+  // backup.failed, alert.began, alert.ended.
+  string type = 2;
+  google.protobuf.Timestamp timestamp = 3;
+  EventData data = 4;
+}
+
+// EventData says what an event is about, with IDs only.
+message EventData {
+  // Of what the type names before its dot: of the bill for "bill.settled".
+  string id = 1;
+  // Whose it is. Empty if it is nobody's.
+  string customer_id = 2;
+  // Empty if it is about no single project.
+  string project_id = 3;
+}
+
+message ReadEventsRequest {
+  // The ID of the last event that you know. Empty for the first that there is.
+  string after = 1 [(innkeeper.options.v1.names) = NAMES_PART];
+  // How many at most: up to 1000, and 100 if you do not say.
+  uint32 most = 2;
+}
+
+message ReadEventsResponse {
+  repeated Event events = 1;
+  // There are more already: ask again.
+  bool more = 2;
+}
+
+// EventType is a kind of event.
+message EventType {
+  // Such as "bill.settled".
+  string id = 1;
+  // What it says, for people.
+  string about = 2;
+}
+
+// Hook is an address that is told what happened.
+message Hook {
+  string id = 1;
+  string name = 2;
+  string url = 3;
+  // What it wants to hear of. Empty for all, also for what is added later.
+  repeated string types = 4;
+  // It may be a machine in the own network.
+  bool inside = 5;
+  google.protobuf.Timestamp made_at = 6;
+  // Empty if they are gone.
+  string made_by = 7;
+  // When it took something last. Unset if it never did.
+  google.protobuf.Timestamp worked_at = 8;
+  // Since when nothing works. Unset if all is well.
+  google.protobuf.Timestamp failing_since = 9;
+  HookStop stop = 10;
+  google.protobuf.Timestamp stopped_at = 11;
+  // How many events wait for their next try, and how many it did not get in the
+  // last 30 days.
+  uint32 waiting = 12;
+  uint32 failed = 13;
+  // Until when the secret of before counts, too. Unset if there is none.
+  google.protobuf.Timestamp old_secret_until = 14;
+}
+
+// HookStop is why nothing is sent to an address.
+enum HookStop {
+  // It is not stopped.
+  HOOK_STOP_UNSPECIFIED = 0;
+  HOOK_STOP_STAFF = 1;
+  // It did not work for five days.
+  HOOK_STOP_FAILED = 2;
+  // It said that it is gone, and wants nothing more.
+  HOOK_STOP_GONE = 3;
+}
+
+message ListHooksRequest {}
+
+message ListHooksResponse {
+  repeated Hook hooks = 1;
+  repeated EventType types = 2;
+  // How many there can be.
+  uint32 most = 3;
+}
+
+message CreateHookRequest {
+  // At most 60 letters.
+  string name = 1;
+  // With https.
+  string url = 2;
+  repeated string types = 3;
+  bool inside = 4;
+}
+
+message CreateHookResponse {
+  Hook hook = 1;
+  // It is shown once. It begins with "whsec_".
+  string secret = 2;
+}
+
+message ChangeHookRequest {
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  string name = 2;
+  string url = 3;
+  repeated string types = 4;
+  bool inside = 5;
+}
+
+message ChangeHookResponse {
+  Hook hook = 1;
+}
+
+message NewHookSecretRequest {
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+}
+
+message NewHookSecretResponse {
+  Hook hook = 1;
+  // As in CreateHookResponse.
+  string secret = 2;
+}
+
+message StopHookRequest {
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+}
+
+message StopHookResponse {
+  Hook hook = 1;
+}
+
+message LetHookGoOnRequest {
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+}
+
+message LetHookGoOnResponse {
+  Hook hook = 1;
+}
+
+message RemoveHookRequest {
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+}
+
+message RemoveHookResponse {}
+
+enum DeliveryState {
+  DELIVERY_STATE_UNSPECIFIED = 0;
+  // It gets its next try at next_at.
+  DELIVERY_STATE_WAITS = 1;
+  DELIVERY_STATE_DONE = 2;
+  // Nobody tries again.
+  DELIVERY_STATE_FAILED = 3;
+}
+
+// Delivery is an event on its way to an address.
+message Delivery {
+  string id = 1;
+  Event event = 2;
+  // What is sent, as it is.
+  string body = 3;
+  DeliveryState state = 4;
+  // How often it was tried.
+  uint32 tries = 5;
+  google.protobuf.Timestamp tried_at = 6;
+  google.protobuf.Timestamp next_at = 7;
+  // What came of the last try: the number of the answer, 0 for none, and how it
+  // began.
+  uint32 status = 8;
+  string answer = 9;
+  // Why it failed, for people. Empty if it did not.
+  string problem = 10;
+  uint32 took_ms = 11;
+}
+
+message ListDeliveriesRequest {
+  string hook_id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  // Only what did not arrive.
+  bool only_failed = 2;
+  // Begins at 0.
+  uint32 page = 3;
+}
+
+message ListDeliveriesResponse {
+  repeated Delivery deliveries = 1;
+  bool more = 2;
+}
+
+message TryHookRequest {
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+}
+
+message TryHookResponse {
+  Delivery delivery = 1;
+}
+
+message SendAgainRequest {
+  // Of the delivery.
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+}
+
+message SendAgainResponse {
+  Delivery delivery = 1;
+}

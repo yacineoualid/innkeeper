@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/yacineoualid/innkeeper/internal/store/storetest"
+
 	"connectrpc.com/connect/v2"
 	"github.com/google/uuid"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -156,6 +158,7 @@ func TestCustomerEnds(t *testing.T) {
 	if n := h.owes(h.anna); n != 5000+1200 {
 		t.Errorf("months later, they owe %d", n)
 	}
+	storetest.Happened(t, h.st, "customer.created subscription.started project.created subscription.started project.changed subscription.started bill.issued bill.issued subscription.ending subscription.ending credit_note.issued bill.settled subscription.goes_on subscription.goes_on bill.issued subscription.ending subscription.ending credit_note.issued bill.settled project.suspended subscription.ended subscription.ended")
 }
 
 // TestWhenSomethingEnds: a year's first one binds, and after that consumers have a month.

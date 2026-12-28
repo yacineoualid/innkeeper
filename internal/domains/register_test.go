@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/yacineoualid/innkeeper/internal/store/storetest"
+
 	"connectrpc.com/connect/v2"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -560,6 +562,7 @@ func TestGiveUp(t *testing.T) {
 	if l, err = h.s.ListSoldDomains(h.ctx, &domainv1.ListSoldDomainsRequest{}); err != nil || len(l.GetDomains()) != 0 {
 		t.Errorf("after a month, the list has %v, %v", l.GetDomains(), err)
 	}
+	storetest.Happened(t, h.st, "customer.created project.created site.created subscription.started domain.failed subscription.ended")
 }
 
 // TestSlowRegistry: the registry takes an hour. The staff hear of it, and nobody asks twice.

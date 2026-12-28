@@ -508,6 +508,7 @@ func TestPayments(t *testing.T) {
 	}
 	_, err = h.s.WriteOff(h.ctx, &billingv1.WriteOffRequest{CustomerId: h.anna.String(), InvoiceId: third.GetId(), Why: "Once more"})
 	h.code("give up nothing", err, connect.CodeFailedPrecondition, "nothing is owed")
+	storetest.Happened(t, h.st, "customer.created bill.issued bill.issued payment.received bill.settled payment.received bill.settled bill.issued payment.taken_back bill.reopened payment.received bill.settled bill.settled")
 }
 
 func TestPaymentsRefused(t *testing.T) {

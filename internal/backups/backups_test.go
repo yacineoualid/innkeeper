@@ -360,6 +360,7 @@ func TestManualBackup(t *testing.T) {
 	if n != 3 {
 		t.Errorf("%d audit events", n)
 	}
+	storetest.Happened(t, h.st, "project.created backup.incomplete backup.failed")
 }
 
 func TestNightlyBackups(t *testing.T) {

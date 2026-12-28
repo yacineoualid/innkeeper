@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/yacineoualid/innkeeper/internal/store/storetest"
+
 	"connectrpc.com/connect/v2"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -358,6 +360,7 @@ func TestReleaseProject(t *testing.T) {
 	if h.count("audit_events WHERE action = 'backup.project_released'") != 1 {
 		t.Error("that is not audited once")
 	}
+	storetest.Happened(t, h.st, "project.created project.removed project.restored project.changed")
 }
 
 // TestRestoreProjectDuringABackup: a backup that ran when the project was

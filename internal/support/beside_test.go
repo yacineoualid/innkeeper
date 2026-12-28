@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/yacineoualid/innkeeper/internal/store/storetest"
+
 	"connectrpc.com/connect/v2"
 	"github.com/google/uuid"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -292,6 +294,7 @@ func TestJoinMeanwhile(t *testing.T) {
 	if got := h.reads(ben, second).GetTicket().GetSince().AsTime(); !got.Equal(since) {
 		t.Errorf("she waits since %v", got)
 	}
+	storetest.Happened(t, h.st, "customer.created ticket.opened ticket.opened ticket.closed ticket.customer_wrote")
 }
 
 // TestJoinGuest: a guest of a project does not get to read what a customer has asked.

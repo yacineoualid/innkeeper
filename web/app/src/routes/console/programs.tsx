@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { Notice } from "@innkeeper/ui";
-import { createFileRoute } from "@tanstack/react-router";
+import { Card, Notice } from "@innkeeper/ui";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { CustomersPrograms, Programs } from "../../components/programs/Programs.tsx";
 import { can, Permission, useCurrentUser } from "../../lib/session.ts";
 import { Feature, useInstallation } from "../../lib/setup.ts";
@@ -28,6 +28,17 @@ function ProgramsPage() {
           title="Your programs"
           intro="They see what is the host's: all customers and projects, as far as you tick it."
         />
+      )}
+      {me && (
+        <Card title="What happened">
+          <p className="text-sm">
+            Programs can be told when something happens, such as a new customer or a bill that is
+            paid.{" "}
+            <Link to="/console/programs/webhooks" className="underline underline-offset-4">
+              Webhooks
+            </Link>
+          </p>
+        </Card>
       )}
       {me && customers && can(me, Permission.SettingsManage) && <CustomersPrograms />}
     </div>

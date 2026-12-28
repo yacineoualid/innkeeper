@@ -50,6 +50,7 @@ import { Route as ConsoleAnswersStatusRouteImport } from './routes/console/answe
 import { Route as ConsoleAnswersChar123PageIdChar125RouteImport } from './routes/console/answers.{-$pageId}'
 import { Route as ConsoleCustomersCustomerIdRouteImport } from './routes/console/customers_.$customerId'
 import { Route as ConsoleProgramsInterfaceRouteImport } from './routes/console/programs_.interface'
+import { Route as ConsoleProgramsWebhooksRouteImport } from './routes/console/programs_.webhooks'
 import { Route as ConsoleSalesChar123SectionChar125RouteImport } from './routes/console/sales.{-$section}'
 import { Route as ConsoleServersServerIdRouteImport } from './routes/console/servers_.$serverId'
 import { Route as ConsoleSupportIndexRouteImport } from './routes/console/support.index'
@@ -272,6 +273,11 @@ const ConsoleProgramsInterfaceRoute =
     path: '/programs/interface',
     getParentRoute: () => ConsoleRouteRoute,
   } as any)
+const ConsoleProgramsWebhooksRoute = ConsoleProgramsWebhooksRouteImport.update({
+  id: '/programs_/webhooks',
+  path: '/programs/webhooks',
+  getParentRoute: () => ConsoleRouteRoute,
+} as any)
 const ConsoleSalesChar123SectionChar125Route =
   ConsoleSalesChar123SectionChar125RouteImport.update({
     id: '/sales/{-$section}',
@@ -385,6 +391,7 @@ export interface FileRoutesByFullPath {
   '/console/answers/{-$pageId}': typeof ConsoleAnswersChar123PageIdChar125Route
   '/console/customers/$customerId': typeof ConsoleCustomersCustomerIdRoute
   '/console/programs/interface': typeof ConsoleProgramsInterfaceRoute
+  '/console/programs/webhooks': typeof ConsoleProgramsWebhooksRoute
   '/console/sales/{-$section}': typeof ConsoleSalesChar123SectionChar125Route
   '/console/servers/$serverId': typeof ConsoleServersServerIdRoute
   '/console/support/$ticketId': typeof ConsoleSupportTicketIdRoute
@@ -439,6 +446,7 @@ export interface FileRoutesByTo {
   '/console/answers/{-$pageId}': typeof ConsoleAnswersChar123PageIdChar125Route
   '/console/customers/$customerId': typeof ConsoleCustomersCustomerIdRoute
   '/console/programs/interface': typeof ConsoleProgramsInterfaceRoute
+  '/console/programs/webhooks': typeof ConsoleProgramsWebhooksRoute
   '/console/sales/{-$section}': typeof ConsoleSalesChar123SectionChar125Route
   '/console/servers/$serverId': typeof ConsoleServersServerIdRoute
   '/console/support/$ticketId': typeof ConsoleSupportTicketIdRoute
@@ -496,6 +504,7 @@ export interface FileRoutesById {
   '/console/answers/{-$pageId}': typeof ConsoleAnswersChar123PageIdChar125Route
   '/console/customers_/$customerId': typeof ConsoleCustomersCustomerIdRoute
   '/console/programs_/interface': typeof ConsoleProgramsInterfaceRoute
+  '/console/programs_/webhooks': typeof ConsoleProgramsWebhooksRoute
   '/console/sales/{-$section}': typeof ConsoleSalesChar123SectionChar125Route
   '/console/servers_/$serverId': typeof ConsoleServersServerIdRoute
   '/console/support/$ticketId': typeof ConsoleSupportTicketIdRoute
@@ -554,6 +563,7 @@ export interface FileRouteTypes {
     | '/console/answers/{-$pageId}'
     | '/console/customers/$customerId'
     | '/console/programs/interface'
+    | '/console/programs/webhooks'
     | '/console/sales/{-$section}'
     | '/console/servers/$serverId'
     | '/console/support/$ticketId'
@@ -608,6 +618,7 @@ export interface FileRouteTypes {
     | '/console/answers/{-$pageId}'
     | '/console/customers/$customerId'
     | '/console/programs/interface'
+    | '/console/programs/webhooks'
     | '/console/sales/{-$section}'
     | '/console/servers/$serverId'
     | '/console/support/$ticketId'
@@ -664,6 +675,7 @@ export interface FileRouteTypes {
     | '/console/answers/{-$pageId}'
     | '/console/customers_/$customerId'
     | '/console/programs_/interface'
+    | '/console/programs_/webhooks'
     | '/console/sales/{-$section}'
     | '/console/servers_/$serverId'
     | '/console/support/$ticketId'
@@ -983,6 +995,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ConsoleProgramsInterfaceRouteImport
       parentRoute: typeof ConsoleRouteRoute
     }
+    '/console/programs_/webhooks': {
+      id: '/console/programs_/webhooks'
+      path: '/programs/webhooks'
+      fullPath: '/console/programs/webhooks'
+      preLoaderRoute: typeof ConsoleProgramsWebhooksRouteImport
+      parentRoute: typeof ConsoleRouteRoute
+    }
     '/console/sales/{-$section}': {
       id: '/console/sales/{-$section}'
       path: '/sales/{-$section}'
@@ -1100,6 +1119,7 @@ interface ConsoleRouteRouteChildren {
   ConsoleAnswersChar123PageIdChar125Route: typeof ConsoleAnswersChar123PageIdChar125Route
   ConsoleCustomersCustomerIdRoute: typeof ConsoleCustomersCustomerIdRoute
   ConsoleProgramsInterfaceRoute: typeof ConsoleProgramsInterfaceRoute
+  ConsoleProgramsWebhooksRoute: typeof ConsoleProgramsWebhooksRoute
   ConsoleSalesChar123SectionChar125Route: typeof ConsoleSalesChar123SectionChar125Route
   ConsoleServersServerIdRoute: typeof ConsoleServersServerIdRoute
   ConsoleSupportTicketIdRoute: typeof ConsoleSupportTicketIdRoute
@@ -1131,6 +1151,7 @@ const ConsoleRouteRouteChildren: ConsoleRouteRouteChildren = {
     ConsoleAnswersChar123PageIdChar125Route,
   ConsoleCustomersCustomerIdRoute: ConsoleCustomersCustomerIdRoute,
   ConsoleProgramsInterfaceRoute: ConsoleProgramsInterfaceRoute,
+  ConsoleProgramsWebhooksRoute: ConsoleProgramsWebhooksRoute,
   ConsoleSalesChar123SectionChar125Route:
     ConsoleSalesChar123SectionChar125Route,
   ConsoleServersServerIdRoute: ConsoleServersServerIdRoute,

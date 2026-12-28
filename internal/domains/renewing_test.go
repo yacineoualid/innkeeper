@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/yacineoualid/innkeeper/internal/store/storetest"
+
 	"connectrpc.com/connect/v2"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -195,6 +197,7 @@ func TestRenewsOnce(t *testing.T) {
 	h.hears("tulips.com", "until 4 January 2028", "still shows the old end")
 	if h.opensrs.World.Asked("renew") != asked {
 		t.Error("it is renewed twice")
+		storetest.Happened(t, h.st, "customer.created project.created site.created subscription.started domain.registered bill.issued payment.received bill.settled domain.renewed")
 	}
 }
 

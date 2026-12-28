@@ -180,6 +180,7 @@ var areas = []Area{
 	{ID: "tickets", Name: "Tickets", About: "What customers asked, and the answers. Never what they sent as a secret"},
 	{ID: "alerts", Name: "Alerts and advice", About: "What is wrong now, and what is not as it should be"},
 	{ID: "servers", Name: "Servers", About: "How the servers are, mail that waits, and who is kept out"},
+	{ID: "events", Name: "What happened", About: "That something happened, such as a new customer or a payment: with IDs, and nothing of people"},
 }
 
 func areaByID(id string) (Area, bool) {

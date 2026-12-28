@@ -29,6 +29,7 @@ type Document struct {
 	Security   []map[string][]string            `json:"security"`
 	Tags       []Tag                            `json:"tags"`
 	Paths      map[string]map[string]*Operation `json:"paths"`
+	Webhooks   map[string]any                   `json:"webhooks,omitempty"`
 	Components Components                       `json:"components"`
 }
 
@@ -38,6 +39,19 @@ type Info struct {
 	Version     string            `json:"version"`
 	Description string            `json:"description"`
 	License     map[string]string `json:"license"`
+}
+
+// hookAbout is what others read of our webhooks.
+const hookAbout = "What happened, as we send it to the addresses that the host's owners have chosen. It goes by Standard Webhooks (https://www.standardwebhooks.com), " +
+	"with the headers webhook-id, webhook-timestamp and webhook-signature. Look at the signature before you believe it. The same event can come twice, with the same ID, and events can come in another order."
+
+// webhook is the one kind of call that goes the other way.
+func webhook() map[string]any {
+	return map[string]any{"event": map[string]any{"post": map[string]any{
+		"operationId": "event", "summary": "Tells you what happened", "description": hookAbout, "security": []any{},
+		"requestBody": map[string]any{"required": true, "content": map[string]any{"application/json": map[string]any{"schema": map[string]string{"$ref": "#/components/schemas/Event"}}}},
+		"responses":   map[string]any{"2XX": map[string]string{"description": "It has arrived. With anything else, it comes again."}},
+	}}}
 }
 
 // Tag is an area.
@@ -107,7 +121,7 @@ func Make(files *protoregistry.Files) (*Document, error) {
 	d := &Document{
 		OpenAPI: "3.1.0", Info: Info{Title: "Innkeeper", Version: "v1", Description: about, License: map[string]string{"name": "Apache-2.0", "identifier": "Apache-2.0"}},
 		Servers: []map[string]string{{"url": "/api/v1"}}, Security: []map[string][]string{{"key": {}}},
-		Paths: map[string]map[string]*Operation{},
+		Paths: map[string]map[string]*Operation{}, Webhooks: webhook(),
 		Components: Components{
 			SecuritySchemes: map[string]any{"key": map[string]string{"type": "http", "scheme": "bearer", "bearerFormat": "ikp_…"}},
 			Schemas: map[string]*Schema{"Problem": {Type: "object", Description: "What went wrong.", Required: []string{"code", "message"}, Properties: map[string]*Schema{

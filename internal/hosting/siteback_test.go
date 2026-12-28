@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/yacineoualid/innkeeper/internal/store/storetest"
+
 	"connectrpc.com/connect/v2"
 
 	hostingv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/hosting/v1"
@@ -103,6 +105,7 @@ func TestPutSiteBack(t *testing.T) {
 	if _, err := back(other.GetId()); code(err) != connect.CodeNotFound || len(list(alice).GetRemoved()) != 0 {
 		t.Errorf("after 30 days: %v", err)
 	}
+	storetest.Happened(t, h.st, "project.created project.created site.created site.removed site.restored site.removed site.created site.restored site.removed site.created site.removed")
 }
 
 // TestPutSiteBackApp: an App site needs its app.

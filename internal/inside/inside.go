@@ -42,6 +42,12 @@ func Is(a netip.Addr) bool {
 	return slices.ContainsFunc(slices.Concat(closed4, closed6), func(p netip.Prefix) bool { return p.Contains(a) })
 }
 
+// Tells reports whether cloud providers tell a server about itself at an address.
+func Tells(a netip.Addr) bool {
+	a = a.Unmap().WithZone("")
+	return slices.ContainsFunc(telling, func(p netip.Prefix) bool { return p.Contains(a) })
+}
+
 // Parse reads an address or a network.
 func Parse(s string) (netip.Prefix, error) {
 	s = strings.TrimSpace(s)
