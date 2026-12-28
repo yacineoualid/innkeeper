@@ -2,7 +2,7 @@
 
 Your customers can have a domain with their hosting, without going to somebody else for it. You sell it as a reseller of a **registrar**: that is who may register domains with the registries ([ADR-0053](../adr/0053-domains.md)). It is for a [commercial hosting service](products-and-prices.md).
 
-> **Being built.** Now people can find a domain and order it: in the shop together with hosting, and in their panel. They can also change where it leads and whose it is, and move it away. Domains are renewed each year. Still to come: getting one back that ran out, and moving one here. So **do not sell domains to real customers yet**.
+> **Being built.** Now people can find a domain and order it: in the shop together with hosting, and in their panel. They can also change where it leads and whose it is, and move it away. Domains are renewed each year, and one that ran out can be had back. Still to come: withdrawing from an order for a domain, and moving one here. So **do not sell domains to real customers yet**.
 
 What you do with domains that you or your customers have already is in [Domains and DNS](domains.md).
 
@@ -42,7 +42,7 @@ An **ending** is what comes after the name, such as `.com`. Under **Sales → Do
 
 **Each year costs the same**, the first one too, and so does moving a domain here. If you want the first year to be cheaper, make a [voucher](products-and-prices.md#vouchers) for the ending. Then the shop says what it costs later in the same sentence. A voucher for all that you sell takes something off the hosting in an order with both, and not off the domain.
 
-**To get a domain back** is a price of its own. If a domain [ran out](#what-the-registrar-charges), its owner can still have it back for some weeks. Registrars charge a lot for that, often 50 euros and more. If you leave the price empty, nobody can.
+**To get a domain back** is a price of its own. If a domain [ran out](#when-a-domain-runs-out), its owner can still have it back for some weeks. In the first days, that costs a year with many registries. Later, registrars charge a lot for it, often 50 euros and more, and that is what this price is for. It comes on top of the year. If you leave it empty, nobody can have a domain back then.
 
 **Have prices proposed**: say how much comes on top of what your registrar charges, in percent and as a fixed sum, and how it is rounded. Innkeeper fills in all prices by that. Look through them, change what you like, and **save**. Nothing changes before that.
 
@@ -147,7 +147,7 @@ Innkeeper tries again by itself, every ten minutes to every hour. **Go on now** 
 
 If somebody owes you more, you decide: **Renew it now…** next to the domain has it renewed at once, whoever pays. Nobody can take that back at the registrar, so it is offered in the last two months alone.
 
-**A domain whose contract ends is not renewed.** It stays registered until its day, and then runs out. Its page says so to its owners, and that they can move it to another provider before.
+**A domain whose contract ends is not renewed.** It stays registered until its day, and then [runs out](#when-a-domain-runs-out).
 
 **Nothing is renewed twice**, also if an answer of the registrar is lost: Innkeeper writes down from which day it asked for another year, and looks how long the domain lasts before it asks again.
 
@@ -162,6 +162,46 @@ Once a day, it compares all its domains with the registrar's list. If something 
 | Your registrar renews it by itself, whoever pays | Turn that off there, or you pay for domains that nobody wants |
 
 A lock that somebody took off there is put back on, unless the customer wanted it off.
+
+## When a domain runs out
+
+It does if its contract ends, or if nobody paid for the next year and you do not renew it all the same.
+
+**Its owners hear of it from you**, whatever the registrar writes:
+
+| | |
+|---|---|
+| About a month before | If its contract ends: from when on it does not work, how the contract goes on, and how the domain moves elsewhere |
+| About a week before | The same again. Now also if its bill is not paid, with a link to that |
+| Within a day after | That it ran out, and how to have it back: until when that costs what a year costs, and until when it is possible at all, as far as the registrar says |
+
+The site and the mail stop working there on that day: the registrar leads the domain to a page of its own. Its DNS here stays as it is.
+
+**Having it back** is on the domain's page in the panel:
+
+- **If the bill for the next year is open**, they pay it, and the domain comes back within the hour. That goes as long as it costs you no more than a year.
+- **If the contract has ended**, they press **Have it back…**, see what it costs, and order it. In the first days, that is the price of a year. Later, your price for getting one back comes on top. It works although the ending is not on sale any more.
+
+It comes back as soon as it is paid. Innkeeper gives it the name servers that it had, and the key of its DNS. It works again some minutes later, and everywhere within two days.
+
+**The year at the registry began when the domain ran out**, whenever somebody pays for it. So the first bill is for the days up to the next end, at the price of a whole year. The order page says which day that is.
+
+**What if they do not pay?** Once getting the domain back costs more than a year, its contract ends by itself, and the bill for that year is taken back: nobody owes anything for a year in which the domain was not theirs. They get an email, and can still order it back for the higher price.
+
+### If somebody paid, and it ran out all the same
+
+That can only happen if the registrar did not do what it should for days, or if there was no money in your account. As long as it costs you a year, Innkeeper gets the domain back by itself. Once it costs you more, that is your decision. The domain has **Needs you** next to it:
+
+- **Have it back now…** has the registrar do it, and you pay what that costs.
+- **End its contract…** takes the bill back. What the customer paid is theirs again. They get an email.
+
+The same two are there for each domain that ran out, as long as somebody has a contract for it.
+
+**In your list**, those that ran out stand by themselves, with what getting one back costs you now and until when it is possible. OpenSRS does not say for how long that is. It shows a domain for as long as that costs a year, and Innkeeper gives up 90 days after its end.
+
+**When nobody has it back in time**, the registry gives the domain to whoever comes first. The owners get an email, and their contract ends if it had not. If they had ordered it back, all of their money goes back.
+
+If one of you gets a domain back at the registrar's own page, Innkeeper notices within six hours, and goes on as if it had done that itself.
 
 ## What your customers do with their domains
 

@@ -38,6 +38,8 @@ const (
 	// It could not be registered, as when somebody else was faster. The money went back.
 	SoldDomainState_SOLD_DOMAIN_STATE_LOST  SoldDomainState = 4
 	SoldDomainState_SOLD_DOMAIN_STATE_ENDED SoldDomainState = 5
+	// It ran out, and can still be had back.
+	SoldDomainState_SOLD_DOMAIN_STATE_OUT SoldDomainState = 6
 )
 
 // Enum value maps for SoldDomainState.
@@ -49,6 +51,7 @@ var (
 		3: "SOLD_DOMAIN_STATE_ACTIVE",
 		4: "SOLD_DOMAIN_STATE_LOST",
 		5: "SOLD_DOMAIN_STATE_ENDED",
+		6: "SOLD_DOMAIN_STATE_OUT",
 	}
 	SoldDomainState_value = map[string]int32{
 		"SOLD_DOMAIN_STATE_UNSPECIFIED": 0,
@@ -57,6 +60,7 @@ var (
 		"SOLD_DOMAIN_STATE_ACTIVE":      3,
 		"SOLD_DOMAIN_STATE_LOST":        4,
 		"SOLD_DOMAIN_STATE_ENDED":       5,
+		"SOLD_DOMAIN_STATE_OUT":         6,
 	}
 )
 
@@ -295,11 +299,16 @@ type SoldDomain struct {
 	HolderEmail string                 `protobuf:"bytes,18,opt,name=holder_email,json=holderEmail,proto3" json:"holder_email,omitempty"`
 	Renewal     DomainRenewal          `protobuf:"varint,19,opt,name=renewal,proto3,enum=innkeeper.domain.v1.DomainRenewal" json:"renewal,omitempty"`
 	// The bill for it that is not paid. Empty for none.
-	BillId        string       `protobuf:"bytes,20,opt,name=bill_id,json=billId,proto3" json:"bill_id,omitempty"`
-	BillNumber    string       `protobuf:"bytes,21,opt,name=bill_number,json=billNumber,proto3" json:"bill_number,omitempty"`
-	Notice        DomainNotice `protobuf:"varint,22,opt,name=notice,proto3,enum=innkeeper.domain.v1.DomainNotice" json:"notice,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	BillId     string       `protobuf:"bytes,20,opt,name=bill_id,json=billId,proto3" json:"bill_id,omitempty"`
+	BillNumber string       `protobuf:"bytes,21,opt,name=bill_number,json=billNumber,proto3" json:"bill_number,omitempty"`
+	Notice     DomainNotice `protobuf:"varint,22,opt,name=notice,proto3,enum=innkeeper.domain.v1.DomainNotice" json:"notice,omitempty"`
+	// Of one that ran out: getting it back costs no more than a year now, until when that is so, and
+	// until when it can be had back at all. Unset for what nobody says.
+	BackEarly      bool                   `protobuf:"varint,23,opt,name=back_early,json=backEarly,proto3" json:"back_early,omitempty"`
+	BackEarlyUntil *timestamppb.Timestamp `protobuf:"bytes,24,opt,name=back_early_until,json=backEarlyUntil,proto3" json:"back_early_until,omitempty"`
+	BackUntil      *timestamppb.Timestamp `protobuf:"bytes,25,opt,name=back_until,json=backUntil,proto3" json:"back_until,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *SoldDomain) Reset() {
@@ -484,6 +493,27 @@ func (x *SoldDomain) GetNotice() DomainNotice {
 		return x.Notice
 	}
 	return DomainNotice_DOMAIN_NOTICE_UNSPECIFIED
+}
+
+func (x *SoldDomain) GetBackEarly() bool {
+	if x != nil {
+		return x.BackEarly
+	}
+	return false
+}
+
+func (x *SoldDomain) GetBackEarlyUntil() *timestamppb.Timestamp {
+	if x != nil {
+		return x.BackEarlyUntil
+	}
+	return nil
+}
+
+func (x *SoldDomain) GetBackUntil() *timestamppb.Timestamp {
+	if x != nil {
+		return x.BackUntil
+	}
+	return nil
 }
 
 type ListSoldDomainsRequest struct {
@@ -980,7 +1010,7 @@ var File_innkeeper_domain_v1_domains_proto protoreflect.FileDescriptor
 
 const file_innkeeper_domain_v1_domains_proto_rawDesc = "" +
 	"\n" +
-	"!innkeeper/domain/v1/domains.proto\x12\x13innkeeper.domain.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a$innkeeper/domain/v1/registrars.proto\x1a\"innkeeper/options/v1/options.proto\"\x8f\a\n" +
+	"!innkeeper/domain/v1/domains.proto\x12\x13innkeeper.domain.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a$innkeeper/domain/v1/registrars.proto\x1a\"innkeeper/options/v1/options.proto\"\xaf\b\n" +
 	"\n" +
 	"SoldDomain\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
@@ -1009,7 +1039,12 @@ const file_innkeeper_domain_v1_domains_proto_rawDesc = "" +
 	"\abill_id\x18\x14 \x01(\tR\x06billId\x12\x1f\n" +
 	"\vbill_number\x18\x15 \x01(\tR\n" +
 	"billNumber\x129\n" +
-	"\x06notice\x18\x16 \x01(\x0e2!.innkeeper.domain.v1.DomainNoticeR\x06notice\"\x18\n" +
+	"\x06notice\x18\x16 \x01(\x0e2!.innkeeper.domain.v1.DomainNoticeR\x06notice\x12\x1d\n" +
+	"\n" +
+	"back_early\x18\x17 \x01(\bR\tbackEarly\x12D\n" +
+	"\x10back_early_until\x18\x18 \x01(\v2\x1a.google.protobuf.TimestampR\x0ebackEarlyUntil\x129\n" +
+	"\n" +
+	"back_until\x18\x19 \x01(\v2\x1a.google.protobuf.TimestampR\tbackUntil\"\x18\n" +
 	"\x16ListSoldDomainsRequest\"w\n" +
 	"\x17ListSoldDomainsResponse\x129\n" +
 	"\adomains\x18\x01 \x03(\v2\x1f.innkeeper.domain.v1.SoldDomainR\adomains\x12!\n" +
@@ -1028,14 +1063,15 @@ const file_innkeeper_domain_v1_domains_proto_rawDesc = "" +
 	"\x19SaveDomainRenewalResponse\"/\n" +
 	"\x17GiveUpSoldDomainRequest\x12\x14\n" +
 	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\fR\x02id\"\x1a\n" +
-	"\x18GiveUpSoldDomainResponse*\xc7\x01\n" +
+	"\x18GiveUpSoldDomainResponse*\xe2\x01\n" +
 	"\x0fSoldDomainState\x12!\n" +
 	"\x1dSOLD_DOMAIN_STATE_UNSPECIFIED\x10\x00\x12\x1d\n" +
 	"\x19SOLD_DOMAIN_STATE_ORDERED\x10\x01\x12\x1b\n" +
 	"\x17SOLD_DOMAIN_STATE_ASKED\x10\x02\x12\x1c\n" +
 	"\x18SOLD_DOMAIN_STATE_ACTIVE\x10\x03\x12\x1a\n" +
 	"\x16SOLD_DOMAIN_STATE_LOST\x10\x04\x12\x1b\n" +
-	"\x17SOLD_DOMAIN_STATE_ENDED\x10\x05*\x81\x01\n" +
+	"\x17SOLD_DOMAIN_STATE_ENDED\x10\x05\x12\x19\n" +
+	"\x15SOLD_DOMAIN_STATE_OUT\x10\x06*\x81\x01\n" +
 	"\tDomainKey\x12\x1a\n" +
 	"\x16DOMAIN_KEY_UNSPECIFIED\x10\x00\x12\x12\n" +
 	"\x0eDOMAIN_KEY_DUE\x10\x01\x12\x14\n" +
@@ -1108,24 +1144,26 @@ var file_innkeeper_domain_v1_domains_proto_depIdxs = []int32{
 	18, // 6: innkeeper.domain.v1.SoldDomain.proof_by:type_name -> google.protobuf.Timestamp
 	2,  // 7: innkeeper.domain.v1.SoldDomain.renewal:type_name -> innkeeper.domain.v1.DomainRenewal
 	3,  // 8: innkeeper.domain.v1.SoldDomain.notice:type_name -> innkeeper.domain.v1.DomainNotice
-	4,  // 9: innkeeper.domain.v1.ListSoldDomainsResponse.domains:type_name -> innkeeper.domain.v1.SoldDomain
-	5,  // 10: innkeeper.domain.v1.SoldDomainService.ListSoldDomains:input_type -> innkeeper.domain.v1.ListSoldDomainsRequest
-	7,  // 11: innkeeper.domain.v1.SoldDomainService.RetrySoldDomain:input_type -> innkeeper.domain.v1.RetrySoldDomainRequest
-	9,  // 12: innkeeper.domain.v1.SoldDomainService.RenewSoldDomain:input_type -> innkeeper.domain.v1.RenewSoldDomainRequest
-	11, // 13: innkeeper.domain.v1.SoldDomainService.SeenSoldDomain:input_type -> innkeeper.domain.v1.SeenSoldDomainRequest
-	13, // 14: innkeeper.domain.v1.SoldDomainService.SaveDomainRenewal:input_type -> innkeeper.domain.v1.SaveDomainRenewalRequest
-	15, // 15: innkeeper.domain.v1.SoldDomainService.GiveUpSoldDomain:input_type -> innkeeper.domain.v1.GiveUpSoldDomainRequest
-	6,  // 16: innkeeper.domain.v1.SoldDomainService.ListSoldDomains:output_type -> innkeeper.domain.v1.ListSoldDomainsResponse
-	8,  // 17: innkeeper.domain.v1.SoldDomainService.RetrySoldDomain:output_type -> innkeeper.domain.v1.RetrySoldDomainResponse
-	10, // 18: innkeeper.domain.v1.SoldDomainService.RenewSoldDomain:output_type -> innkeeper.domain.v1.RenewSoldDomainResponse
-	12, // 19: innkeeper.domain.v1.SoldDomainService.SeenSoldDomain:output_type -> innkeeper.domain.v1.SeenSoldDomainResponse
-	14, // 20: innkeeper.domain.v1.SoldDomainService.SaveDomainRenewal:output_type -> innkeeper.domain.v1.SaveDomainRenewalResponse
-	16, // 21: innkeeper.domain.v1.SoldDomainService.GiveUpSoldDomain:output_type -> innkeeper.domain.v1.GiveUpSoldDomainResponse
-	16, // [16:22] is the sub-list for method output_type
-	10, // [10:16] is the sub-list for method input_type
-	10, // [10:10] is the sub-list for extension type_name
-	10, // [10:10] is the sub-list for extension extendee
-	0,  // [0:10] is the sub-list for field type_name
+	18, // 9: innkeeper.domain.v1.SoldDomain.back_early_until:type_name -> google.protobuf.Timestamp
+	18, // 10: innkeeper.domain.v1.SoldDomain.back_until:type_name -> google.protobuf.Timestamp
+	4,  // 11: innkeeper.domain.v1.ListSoldDomainsResponse.domains:type_name -> innkeeper.domain.v1.SoldDomain
+	5,  // 12: innkeeper.domain.v1.SoldDomainService.ListSoldDomains:input_type -> innkeeper.domain.v1.ListSoldDomainsRequest
+	7,  // 13: innkeeper.domain.v1.SoldDomainService.RetrySoldDomain:input_type -> innkeeper.domain.v1.RetrySoldDomainRequest
+	9,  // 14: innkeeper.domain.v1.SoldDomainService.RenewSoldDomain:input_type -> innkeeper.domain.v1.RenewSoldDomainRequest
+	11, // 15: innkeeper.domain.v1.SoldDomainService.SeenSoldDomain:input_type -> innkeeper.domain.v1.SeenSoldDomainRequest
+	13, // 16: innkeeper.domain.v1.SoldDomainService.SaveDomainRenewal:input_type -> innkeeper.domain.v1.SaveDomainRenewalRequest
+	15, // 17: innkeeper.domain.v1.SoldDomainService.GiveUpSoldDomain:input_type -> innkeeper.domain.v1.GiveUpSoldDomainRequest
+	6,  // 18: innkeeper.domain.v1.SoldDomainService.ListSoldDomains:output_type -> innkeeper.domain.v1.ListSoldDomainsResponse
+	8,  // 19: innkeeper.domain.v1.SoldDomainService.RetrySoldDomain:output_type -> innkeeper.domain.v1.RetrySoldDomainResponse
+	10, // 20: innkeeper.domain.v1.SoldDomainService.RenewSoldDomain:output_type -> innkeeper.domain.v1.RenewSoldDomainResponse
+	12, // 21: innkeeper.domain.v1.SoldDomainService.SeenSoldDomain:output_type -> innkeeper.domain.v1.SeenSoldDomainResponse
+	14, // 22: innkeeper.domain.v1.SoldDomainService.SaveDomainRenewal:output_type -> innkeeper.domain.v1.SaveDomainRenewalResponse
+	16, // 23: innkeeper.domain.v1.SoldDomainService.GiveUpSoldDomain:output_type -> innkeeper.domain.v1.GiveUpSoldDomainResponse
+	18, // [18:24] is the sub-list for method output_type
+	12, // [12:18] is the sub-list for method input_type
+	12, // [12:12] is the sub-list for extension type_name
+	12, // [12:12] is the sub-list for extension extendee
+	0,  // [0:12] is the sub-list for field type_name
 }
 
 func init() { file_innkeeper_domain_v1_domains_proto_init() }

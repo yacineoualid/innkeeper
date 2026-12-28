@@ -273,6 +273,9 @@ describe("ordering it", () => {
     expect(screen.queryByText(/^Something is missing/)).toBeNull();
     fireEvent.click(button);
     expect(await screen.findByText("Somebody has it already.")).toBeVisible();
+    // The price is asked for again, and until it is there a click orders nothing.
+    await waitFor(() => expect(s.calls.asked).toHaveLength(2));
+    await waitFor(() => expect(container.querySelector("[aria-busy=true]")).toBeNull());
     fireEvent.click(screen.getByRole("button", { name: "Order and pay" }));
     expect(await screen.findByText("Thank you for your order")).toBeVisible();
     const [first, second] = s.calls.ordered;

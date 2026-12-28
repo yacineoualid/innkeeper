@@ -82,7 +82,7 @@ func decide(c db.ContractsOfDomainsRow, unpaid bool, now time.Time) (is domainv1
 		return domainv1.DomainRenewal_DOMAIN_RENEWAL_ENDS, false
 	case c.Paid, c.RenewAnyway != nil && c.RenewAnyway.Equal(c.EndsAt):
 		return domainv1.DomainRenewal_DOMAIN_RENEWAL_RENEWS, true
-	case unpaid && !c.Owes:
+	case unpaid && !c.Owes && c.State != stateOut:
 		if is = domainv1.DomainRenewal_DOMAIN_RENEWAL_RENEWS; billed {
 			is = domainv1.DomainRenewal_DOMAIN_RENEWAL_TRUSTED
 		}
@@ -115,14 +115,22 @@ func (s *Service) compare(ctx context.Context) ([]uuid.UUID, error) {
 	}
 	var ids []uuid.UUID
 	for _, c := range all {
-		if _, due := decide(c, unpaid, now); due && c.EndsAt.After(now) && c.NextAt == nil {
+		_, due := decide(c, unpaid, now)
+		if c.State == stateOut {
+			if due { // it may have been paid just now
+				ids = append(ids, c.ID)
+			}
+			continue
+		}
+		// One whose end is over is looked at, whatever its contract says.
+		if (due || !c.EndsAt.After(now)) && c.NextAt == nil {
 			ids = append(ids, c.ID)
 		}
 	}
 	s.mu.Lock()
 	s.compared = now
 	s.mu.Unlock()
-	return ids, errors.Join(s.warn(ctx, all, unpaid), s.checkMoney(ctx, all, unpaid), s.tellNoticed(ctx))
+	return ids, errors.Join(s.sayEnds(ctx, all, unpaid), s.warn(ctx, all, unpaid), s.checkMoney(ctx, all, unpaid), s.tellNoticed(ctx))
 }
 
 // renewing renews a domain for a year if it is time for that. at is how it is at the registrar.
@@ -144,17 +152,8 @@ func (s *Service) renewing(ctx context.Context, d db.Domain, at registrar.Domain
 		}
 		return out, nil
 	}
-	contracts, _, err := s.contracts(ctx, q, d.ID)
-	if err != nil {
+	if _, due, err := s.contractOf(ctx, q, d.ID); err != nil || !due {
 		return step{}, err
-	}
-	unpaid, err := q.RenewUnpaidDomains(ctx)
-	if err != nil {
-		return step{}, err
-	}
-	contract, ok := contracts[d.ID]
-	if _, due := decide(contract, unpaid, now); !ok || !due {
-		return step{}, nil
 	}
 	if err := q.AskedToRenew(ctx, db.AskedToRenewParams{ID: d.ID, RenewFrom: &ends, Now: now}); err != nil {
 		return step{}, err
@@ -178,7 +177,8 @@ func (s *Service) renewing(ctx context.Context, d db.Domain, at registrar.Domain
 		return step{}, err
 	}
 	// Some show the new end a little later.
-	if at, err = c.Look(ctx, d.Name); err != nil {
+	at, err := c.Look(ctx, d.Name)
+	if err != nil {
 		return step{next: askSoon}, nil //nolint:nilerr // it is renewed, and is looked at again
 	}
 	out := step{}
@@ -205,19 +205,10 @@ func (s *Service) renewed(ctx context.Context, d db.Domain, from time.Time) erro
 	})
 }
 
-// ranOut is about a domain that has run out at its registrar.
-func (s *Service) ranOut(ctx context.Context, d db.Domain, at registrar.Domain) (step, error) {
-	contracts, _, err := s.contracts(ctx, s.store.Queries(), d.ID)
-	if err != nil || !contracts[d.ID].GoesOn {
-		return step{}, err
-	}
-	return step{next: askRarely, stuck: true, problem: "it ran out on " + at.Ends.UTC().Format(longDay) + ", and its contract goes on. Have it back at your registrar, if that is still possible"}, nil
-}
-
 // notice is what is to be said to the staff about a domain that is not as it was, and that Innkeeper
 // did not change. What was noticed before stays until somebody has looked at it.
 func notice(d db.Domain, at registrar.Domain) string {
-	known := d.EndsAt != nil && !at.Ends.IsZero() && at.State != registrar.StateEnded
+	known := d.EndsAt != nil && !at.Ends.IsZero()
 	switch {
 	case at.RenewsItself:
 		return noticedItself
@@ -308,6 +299,9 @@ func (s *Service) warn(ctx context.Context, all []db.ContractsOfDomainsRow, unpa
 	var lines []string
 	for _, c := range all {
 		is, due := decide(c, unpaid, now)
+		if c.State != stateActive {
+			continue
+		}
 		if left := c.EndsAt.Sub(now); due || left > warnFor || left <= 0 || same(c.WarnedOf, c.EndsAt) {
 			continue
 		}
@@ -354,7 +348,7 @@ type need struct {
 func needs(all []db.ContractsOfDomainsRow, unpaid bool, now time.Time) (map[uuid.UUID]need, error) {
 	out := map[uuid.UUID]need{}
 	for _, c := range all {
-		if is, _ := decide(c, unpaid, now); is != domainv1.DomainRenewal_DOMAIN_RENEWAL_RENEWS && is != domainv1.DomainRenewal_DOMAIN_RENEWAL_TRUSTED || c.EndsAt.Sub(now) > aheadFor || !c.EndsAt.After(now) {
+		if is, _ := decide(c, unpaid, now); c.State != stateActive || is != domainv1.DomainRenewal_DOMAIN_RENEWAL_RENEWS && is != domainv1.DomainRenewal_DOMAIN_RENEWAL_TRUSTED || c.EndsAt.Sub(now) > aheadFor || !c.EndsAt.After(now) {
 			continue
 		}
 		n := out[c.RegistrarID]

@@ -96,7 +96,7 @@ func withDomains(h *openShop) (*registrartest.World, *noServer) {
 	h.ok("make a keyring", err)
 	host := &noServer{}
 	d := domains.New(h.st, domains.Config{
-		Keyring: keyring, OpenproviderURL: service.URL, PublicURL: "https://panel.example.com", InCurrency: h.billing.InCurrency, Hosting: host, TakeBack: h.billing.TakeBack, SendBack: h.billing.SendUnmade,
+		Keyring: keyring, OpenproviderURL: service.URL, PublicURL: "https://panel.example.com", InCurrency: h.billing.InCurrency, Hosting: host, TakeBack: h.billing.TakeBack, SendBack: h.billing.SendUnmade, EndContract: h.billing.EndDomain,
 		ToCustomer: h.billing.ToCustomer, LanguageOf: h.billing.LanguageOf, Now: func() time.Time { return h.now },
 	}, slog.New(slog.DiscardHandler))
 	h.s.cfg.Domains = d
@@ -171,7 +171,7 @@ func (h *openShop) charged(invoice string) {
 		}
 		time.Sleep(50 * time.Millisecond)
 	}
-	h.t.Fatal("nobody took the money")
+	h.t.Fatalf("nobody took the money: %d attempts, %d of them refused", h.count(`SELECT count(*) FROM payment_attempts WHERE invoice_id = $1`, uuid.MustParse(invoice)), h.count(`SELECT count(*) FROM payment_attempts WHERE invoice_id = $1 AND state = 'refused'`, uuid.MustParse(invoice)))
 }
 
 func (h *openShop) reads(token string) *shopv1.PlacedOrder {

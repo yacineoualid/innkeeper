@@ -383,7 +383,11 @@ func (s *Server) renew(call registrartest.Call, a *branch, name string) (answer,
 	if a.text("currentexpirationyear") != strconv.Itoa(d.Ends.Year()) {
 		return answer{}, refusal{541, "Domain's current expiration year in registry doesn't match the year provided by user.", nil}
 	}
-	if err := call.Renew(d); err != nil {
+	again := call.Renew
+	if d.State == registrar.StateEnded && call.Early(d) {
+		again = call.Restore
+	}
+	if err := again(d); err != nil {
 		return answer{}, said(err)
 	}
 	return done(keys{"registration expiration date": d.Ends.Format(time.DateTime), "auto_renew": 0, "order_id": 1, "id": d.ID, "admin_email": d.Holder.Email})
@@ -393,6 +397,9 @@ func (s *Server) redeem(call registrartest.Call, _ *branch, name string) (answer
 	d, err := owned(call, name)
 	if err != nil {
 		return answer{}, err
+	}
+	if d.State == registrar.StateEnded && call.Early(d) {
+		return answer{}, refusal{480, "Domain is not in redemption.", nil}
 	}
 	if err := call.Restore(d); err != nil {
 		return answer{}, said(err)
@@ -425,7 +432,7 @@ func (s *Server) get(call registrartest.Call, a *branch, name string) (answer, e
 	if err != nil {
 		return answer{}, err
 	}
-	if d.State == registrar.StateEnded {
+	if d.State == registrar.StateEnded && !call.Early(d) {
 		return answer{}, said(registrar.ErrGone)
 	}
 	switch a.text("type") {

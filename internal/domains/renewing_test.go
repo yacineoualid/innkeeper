@@ -63,13 +63,12 @@ func (h *having) bill(number string) uuid.UUID {
 	return h.harness.bill(h.customer, h.domain(h.id).SubscriptionID, number, 20)
 }
 
-// until lets time go by until so long before the end that the domain has now, hour by hour at the
-// end, and tends to it.
+// until lets time go by until so long before the end that the domain has now, and tends to it.
 func (h *having) until(before time.Duration) {
 	h.t.Helper()
 	at := h.domain(h.id).EndsAt.Add(-before)
 	for h.now.Before(at) {
-		h.pass(min(at.Sub(h.now), 6*time.Hour))
+		h.pass(min(at.Sub(h.now), 2*aDay))
 		h.tend()
 	}
 }

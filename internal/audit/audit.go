@@ -153,8 +153,14 @@ const (
 	ActionDomainCode       = "domain.code_read"
 	ActionDomainLeft       = "domain.left"
 	// It goes on for another year, as somebody asked for that, or by itself.
-	ActionDomainRenewAsked      = "domain.renewal_asked"
-	ActionDomainRenewed         = "domain.renewed"
+	ActionDomainRenewAsked = "domain.renewal_asked"
+	ActionDomainRenewed    = "domain.renewed"
+	// It ran out, was had back, or is gone for good.
+	ActionDomainRanOut = "domain.ran_out"
+	ActionDomainBack   = "domain.had_back"
+	ActionDomainGone   = "domain.gone"
+	// The staff do not want to have it back, and ended its contract.
+	ActionDomainGivenUp         = "domain.given_up"
 	ActionDomainRenewals        = "domain.renewals_changed"
 	ActionDomainSeen            = "domain.notice_seen"
 	ActionGatewayKeyReplaced    = "billing.gateway_key_replaced"

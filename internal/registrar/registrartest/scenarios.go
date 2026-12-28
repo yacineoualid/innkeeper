@@ -19,7 +19,8 @@ type Traits struct {
 	Currency string
 	// Offset is how long before the registry's own day a domain has to be renewed.
 	Offset time.Duration
-	// SeesEnded says that a domain that ran out can still be looked at. Otherwise it is gone.
+	// SeesEnded says that a domain that ran out can still be looked at. Otherwise it is there as if
+	// nothing had happened in its first days, but for its end, and gone after that.
 	SeesEnded bool
 	// Restores says that prices and days for getting a domain back are known.
 	Restores bool
@@ -277,17 +278,33 @@ func Scenarios(t *testing.T, traits Traits, begin func(t *testing.T) (registrar.
 		fine(t, err)
 		w.Pass(367 * 24 * time.Hour)
 		d, err := r.Look(t.Context(), "example.com")
+		fine(t, err)
+		if d.Ends.After(w.Now()) || (d.State == registrar.StateEnded) != traits.SeesEnded || traits.SeesEnded && d.RestoreBy.Before(w.Now()) {
+			t.Errorf("%+v", d)
+		}
+		before := w.Balance()
+		fine(t, r.Restore(t.Context(), "example.com", true))
+		if d := look(t, r, "example.com"); d.State != registrar.StateActive || !d.Ends.After(w.Now()) || slices.Equal(d.NameServers, Servers) {
+			t.Errorf("%+v", d)
+		}
+		if cost := before - w.Balance(); cost != 10_52 {
+			t.Errorf("in its first days, that costs %d", cost)
+		}
+		w.Pass((365 + 45) * 24 * time.Hour)
+		d, err = r.Look(t.Context(), "example.com")
 		if traits.SeesEnded {
 			fine(t, err)
-			if d.State != registrar.StateEnded || d.RestoreBy.Before(w.Now()) {
+			if d.State != registrar.StateEnded {
 				t.Errorf("%+v", d)
 			}
 		} else {
 			want(t, err, registrar.ErrGone)
+			want(t, r.Restore(t.Context(), "example.com", true), registrar.ErrGone)
 		}
-		fine(t, r.Restore(t.Context(), "example.com"))
-		if d := look(t, r, "example.com"); d.State != registrar.StateActive || !d.Ends.After(w.Now()) {
-			t.Errorf("%+v", d)
+		w.Set(func(w *World) { w.SetBalance(100_00) })
+		fine(t, r.Restore(t.Context(), "example.com", false))
+		if d := look(t, r, "example.com"); d.State != registrar.StateActive || !d.Ends.After(w.Now()) || w.Balance() != 20_00 {
+			t.Errorf("%+v, and there are %d left", d, w.Balance())
 		}
 		fine(t, r.GiveBack(t.Context(), "example.com"))
 		if d, _ := w.Copy("example.com"); d.State != registrar.StateEnded {

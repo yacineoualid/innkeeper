@@ -8,7 +8,7 @@ export const targetText = (t: DomainTarget) =>
 
 /** Whether something happens to it within minutes, so that it is worth looking again. */
 export const isMoving = (d: OwnDomain) =>
-  d.state === OwnDomainState.COMING || (!!d.to && !d.toBy && !d.late);
+  d.state === OwnDomainState.COMING || (d.comesBack && !d.late) || (!!d.to && !d.toBy && !d.late);
 
 /** Name servers, as somebody enters them. */
 export const serversOf = (text: string) =>

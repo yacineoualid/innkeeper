@@ -47,13 +47,15 @@ type Config struct {
 	// Hosting makes the DNS of a domain and gives it to a site; nil for none.
 	Hosting Hosting
 	// TakeBack ends a contract that cannot be kept, SendBack sends its money back once that is
-	// written down, EndMoved ends that of a domain that has moved away, ToCustomer writes to a customer, and LanguageOf says in which language.
+	// written down, EndContract ends that of a domain that is not here any more: in is a day of
+	// the last year for which they pay. ToCustomer writes to a customer, and LanguageOf says in which
+	// language.
 	// *billing.Service does all of it.
-	TakeBack   func(ctx context.Context, tx pgx.Tx, q *db.Queries, customer, subscription uuid.UUID, reason func(language string) string) (*billing.Unmade, error)
-	SendBack   func(ctx context.Context, id uuid.UUID) error
-	EndMoved   func(ctx context.Context, tx pgx.Tx, q *db.Queries, customer, subscription uuid.UUID, ends *time.Time, reason func(language string) string) error
-	ToCustomer func(ctx context.Context, tx pgx.Tx, q *db.Queries, customer uuid.UUID, subject, text string) (bool, error)
-	LanguageOf func(ctx context.Context, q *db.Queries, customer uuid.UUID) (string, error)
+	TakeBack    func(ctx context.Context, tx pgx.Tx, q *db.Queries, customer, subscription uuid.UUID, reason func(language string) string) (*billing.Unmade, error)
+	SendBack    func(ctx context.Context, id uuid.UUID) error
+	EndContract func(ctx context.Context, tx pgx.Tx, q *db.Queries, customer, subscription uuid.UUID, in time.Time, reason func(language string) string) error
+	ToCustomer  func(ctx context.Context, tx pgx.Tx, q *db.Queries, customer uuid.UUID, subject, text string) (bool, error)
+	LanguageOf  func(ctx context.Context, q *db.Queries, customer uuid.UUID) (string, error)
 	// Tell has an email sent to those of the staff who do the billing.
 	Tell func(ctx context.Context, tx pgx.Tx, q *db.Queries, subject, text string) (bool, error)
 	Now  func() time.Time

@@ -43,6 +43,8 @@ type Prospect struct {
 	Voucher *db.Voucher
 	// Language is what they read.
 	Language string
+	// Until is the first day after the first period, if that is not as long as others.
+	Until *time.Time
 	// Along is what they order together with it, such as a domain. Nil for nothing.
 	Along *Along
 }
@@ -147,6 +149,10 @@ func (s *Service) offer(ctx context.Context, q *db.Queries, p Prospect, ask bool
 		how = taxesOf(ctx, deal)
 	}
 	rows := []db.LivingSubscriptionsRow{sales.Fresh(p.Buyer.CustomerID, p.Product, p.Price, p.Voucher, today)}
+	if p.Until != nil {
+		sub := &rows[0].Subscription
+		sub.CotermTo, sub.Anchor.Int16 = p.Until, int16(p.Until.Day()) //nolint:gosec // a day of the month
+	}
 	if a := p.Along; a != nil {
 		rows = append(rows, sales.Fresh(p.Buyer.CustomerID, a.Product, a.Price, a.Voucher, today))
 	}
@@ -183,6 +189,9 @@ func costsOf(row db.LivingSubscriptionsRow, how tax.Decision, today time.Time) (
 	every := period.Period(row.ProductPrice.Period)
 	if every.Months() > 0 {
 		o.From, o.To = today, every.Next(today, today.Day()).AddDate(0, 0, -1)
+		if until := row.Subscription.CotermTo; until != nil {
+			o.To = until.AddDate(0, 0, -1)
+		}
 	}
 	normal := amount(row.ProductPrice.Amount, row.ProductPrice.Currency)
 	less, err := lessOf(row)

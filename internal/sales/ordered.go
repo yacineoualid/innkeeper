@@ -156,6 +156,9 @@ type Ordered struct {
 	Voucher  *db.Voucher
 	// Number is that of the order, for the audit log.
 	Number string
+	// Until is the first day after the first period, if that is not as long as others. Its price is the
+	// same: a year at a registry is one, whenever somebody pays for it.
+	Until *time.Time
 }
 
 // StartOrdered gives a customer what they ordered, from today on. The price and the voucher
@@ -176,7 +179,14 @@ func (s *Service) StartOrdered(ctx context.Context, q *db.Queries, o Ordered, no
 	if err != nil {
 		return made.ID, err
 	}
-	if err := q.SetBilledTo(ctx, db.SetBilledToParams{ID: made.ID, BilledTo: day.AddDate(0, 0, -1), Anchor: int16(day.Day()), Fresh: true}); err != nil { //nolint:gosec // a day of the month
+	anchor := day.Day()
+	if o.Until != nil {
+		anchor = o.Until.Day()
+		if err := q.SetCotermTo(ctx, db.SetCotermToParams{ID: made.ID, CotermTo: *o.Until}); err != nil {
+			return made.ID, err
+		}
+	}
+	if err := q.SetBilledTo(ctx, db.SetBilledToParams{ID: made.ID, BilledTo: day.AddDate(0, 0, -1), Anchor: int16(anchor), Fresh: true}); err != nil { //nolint:gosec // a day of the month
 		return made.ID, err
 	}
 	_, err = audit.Append(ctx, q, now, audit.Event{Action: audit.ActionSubscriptionStarted, TargetType: "customer", TargetID: o.Customer.ID.String(), Details: all})

@@ -45,6 +45,8 @@ const (
 	domainAhead, domainPaid, domainNear = 30, 10, 60
 	// domainRemind is how many days before such a bill at least its customer is reminded.
 	domainRemind = 7
+	// kindDomain is the kind of the products that are endings of domains.
+	kindDomain = "domain"
 	// leastDue is how many days somebody has at least to pay a bill that comes late.
 	leastDue   = 7
 	mostBehind = 40 // periods of one subscription on one bill
@@ -224,7 +226,11 @@ func comes(subs []db.LivingSubscriptionsRow, today, before time.Time, lead int, 
 		fresh, risen := sub.Fresh, false
 		var renewed *again
 		if fresh && r.ProductPrice.Setup > 0 && sub.FollowsID == nil && (less.Kind != voucher.NoFee || less.Periods == 0) {
-			add(line(paper.Fee(language, describe(r)), amount(r.ProductPrice.Setup, r.ProductPrice.Currency)))
+			fee := paper.Fee
+			if r.Kind == kindDomain {
+				fee = paper.Back
+			}
+			add(line(fee(language, describe(r)), amount(r.ProductPrice.Setup, r.ProductPrice.Currency)))
 		}
 		for n := 0; (fresh || !first.AddDate(0, 0, -earlierBy(r, first, lead)).After(before)) && n < mostBehind; n++ {
 			if sub.EndsOn != nil && first.After(*sub.EndsOn) {
@@ -249,6 +255,9 @@ func comes(subs []db.LivingSubscriptionsRow, today, before time.Time, lead int, 
 				// The first period of an extra ends when its project's hosting renews.
 				anchor = h.anchor
 				end, full = p.First(first, h.on, anchor)
+			} else if fresh && r.Kind == kindDomain && sub.CotermTo != nil && sub.CotermTo.After(first) {
+				// It costs a year at the registry, however many days are left of it.
+				end, full = *sub.CotermTo, period.Days(first, *sub.CotermTo)
 			} else if fresh && sub.CotermTo != nil && sub.CotermTo.After(first) {
 				end, full = p.First(first, *sub.CotermTo, anchor)
 			}

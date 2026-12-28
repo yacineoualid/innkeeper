@@ -62,6 +62,10 @@ enum OwnDomainState {
   OWN_DOMAIN_STATE_THERE = 2;
   // It has moved to another registrar.
   OWN_DOMAIN_STATE_LEFT = 3;
+  // It ran out, and can still be had back.
+  OWN_DOMAIN_STATE_OUT = 4;
+  // It ran out, and nobody can have it back any more.
+  OWN_DOMAIN_STATE_GONE = 5;
 }
 
 // HolderProof is whether the holder has confirmed their email address.
@@ -126,6 +130,13 @@ message OwnDomain {
   // The bill for the next year that is not paid, and by when it has to be. Empty for none.
   string bill_id = 23;
   google.protobuf.Timestamp pay_by = 24;
+  // Of one that ran out on ends_at: getting it back costs no more than a year now, until when that is
+  // so, and until when it can be had back at all. Unset for what nobody says.
+  bool back_early = 25;
+  google.protobuf.Timestamp back_early_until = 26;
+  google.protobuf.Timestamp back_until = 27;
+  // It is paid, and comes back. If it is late, the staff have to do something about that.
+  bool comes_back = 28;
 }
 
 message ListOwnDomainsRequest {

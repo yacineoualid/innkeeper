@@ -62,6 +62,10 @@ LEFT JOIN domains d ON d.subscription_id = s.id
 WHERE s.ended_at IS NULL AND (sqlc.narg('customer_id')::uuid IS NULL OR s.customer_id = sqlc.narg('customer_id'))
 ORDER BY o.name, s.customer_id, p.kind <> 'hosting', p.kind = 'other', s.started_at, s.id;
 
+-- name: SetCotermTo :exec
+-- Its first period ends then, and not when it would.
+UPDATE subscriptions SET coterm_to = @coterm_to::date WHERE id = @id;
+
 -- name: SetBilledTo :exec
 UPDATE subscriptions SET billed_to = @billed_to::date, anchor = @anchor::smallint, fresh = @fresh WHERE id = @id;
 

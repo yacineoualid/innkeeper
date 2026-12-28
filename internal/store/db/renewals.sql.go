@@ -426,6 +426,21 @@ func (q *Queries) SetBillingProblem(ctx context.Context, arg SetBillingProblemPa
 	return err
 }
 
+const setCotermTo = `-- name: SetCotermTo :exec
+UPDATE subscriptions SET coterm_to = $1::date WHERE id = $2
+`
+
+type SetCotermToParams struct {
+	CotermTo time.Time
+	ID       uuid.UUID
+}
+
+// Its first period ends then, and not when it would.
+func (q *Queries) SetCotermTo(ctx context.Context, arg SetCotermToParams) error {
+	_, err := q.db.Exec(ctx, setCotermTo, arg.CotermTo, arg.ID)
+	return err
+}
+
 const toldBillingProblems = `-- name: ToldBillingProblems :exec
 UPDATE billing_problems SET told_at = $1::timestamptz WHERE told_at IS NULL
 `

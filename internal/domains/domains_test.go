@@ -46,9 +46,9 @@ type harness struct {
 	letters []string
 	undone  map[uuid.UUID]string
 	sent    []uuid.UUID
-	// leftUntil is until when a domain was registered that moved away.
-	leftUntil *time.Time
-	logged    bytes.Buffer
+	// paidIn is a day in the last year that somebody pays of a contract that ended.
+	paidIn time.Time
+	logged bytes.Buffer
 }
 
 func newHarness(t *testing.T) *harness {
@@ -88,8 +88,8 @@ func newHarness(t *testing.T) *harness {
 			return &billing.Unmade{ID: subscription, Money: true}, q.EndSubscription(ctx, db.EndSubscriptionParams{ID: subscription, Now: h.now})
 		},
 		SendBack: func(_ context.Context, id uuid.UUID) error { h.sent = append(h.sent, id); return nil },
-		EndMoved: func(ctx context.Context, _ pgx.Tx, q *db.Queries, _, subscription uuid.UUID, ends *time.Time, reason func(string) string) error {
-			h.leftUntil = ends
+		EndContract: func(ctx context.Context, _ pgx.Tx, q *db.Queries, _, subscription uuid.UUID, in time.Time, reason func(string) string) error {
+			h.paidIn = in
 			h.undone[subscription] = reason("en")
 			return q.EndSubscription(ctx, db.EndSubscriptionParams{ID: subscription, Now: h.now})
 		},

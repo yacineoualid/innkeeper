@@ -194,6 +194,8 @@ func (s *Service) one(ctx context.Context, id uuid.UUID) error {
 	switch d.State {
 	case stateActive:
 		got, err = s.finish(ctx, d)
+	case stateOut:
+		got, err = s.isOut(ctx, d)
 	case stateBack:
 		got, err = s.goesBack(ctx, d)
 	default:
@@ -252,6 +254,9 @@ func (s *Service) waits(ctx context.Context, id uuid.UUID, got step) error {
 			subject, what = "Innkeeper cannot go on with the domain "+d.Name, "is with your registrar"
 			if d.EndsAt != nil {
 				what = "is registered until " + d.EndsAt.UTC().Format(longDay)
+			}
+			if d.State == stateOut {
+				what = "ran out"
 			}
 		}
 		if p.Stuck {
@@ -467,11 +472,21 @@ func (s *Service) finish(ctx context.Context, d db.Domain) (step, error) {
 	if gone := errors.Is(err, registrar.ErrGone) || err == nil && at.State == registrar.StateEnded && at.Ends.After(s.now()); gone && d.CodeReadAt != nil {
 		return s.left(ctx, d.ID)
 	}
+	if d.EndsAt != nil && !d.EndsAt.After(s.now()) && errors.Is(err, registrar.ErrGone) {
+		return s.runsOut(ctx, d, *d.EndsAt, time.Time{}, false)
+	}
 	if errors.Is(err, registrar.ErrGone) {
 		return step{next: askRarely, stuck: true, problem: "it is not in your account at " + names[r.Kind] + " any more"}, nil
 	}
 	if err != nil {
 		return said(r, err)
+	}
+	if at.State == registrar.StateEnded || !at.Ends.IsZero() && !at.Ends.Add(outLeeway).After(s.now()) {
+		ran := at.Ends
+		if ran.IsZero() {
+			ran = s.now()
+		}
+		return s.runsOut(ctx, d, ran, at.RestoreBy, true)
 	}
 	if err := s.looked(ctx, d.ID, at); err != nil {
 		return step{}, err
@@ -480,9 +495,6 @@ func (s *Service) finish(ctx context.Context, d db.Domain) (step, error) {
 		if d, err = s.isReady(ctx, d.ID); err != nil {
 			return step{}, err
 		}
-	}
-	if at.State == registrar.StateEnded {
-		return s.ranOut(ctx, d, at)
 	}
 	year, err := s.renewing(ctx, d, at, c, r)
 	if err != nil {

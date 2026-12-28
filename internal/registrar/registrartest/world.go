@@ -75,6 +75,8 @@ type World struct {
 	slow bool
 	// refuses are names of holders and of name servers that no registry takes.
 	refuses []string
+	// before is how long before the registry's day the registrar ends a domain.
+	before time.Duration
 	// calls counts what was asked for, by what the registrar calls it.
 	calls map[string]int
 }
@@ -134,6 +136,12 @@ func (w *World) Premium(name string) { w.premium[name] = true }
 // Refuses says which last names of holders, and which name servers, no registry takes.
 func (w *World) Refuses(names ...string) { w.refuses = names }
 
+// EndsBefore says how long before the registry's day the registrar ends what is not renewed.
+func (w *World) EndsBefore(d time.Duration) { w.before = d }
+
+// Parked are the name servers of a domain that ran out.
+var Parked = []string{"park1.registrar.example", "park2.registrar.example"}
+
 // Put puts a domain with another registrar.
 func (w *World) Put(name string, e Elsewhere) { w.others[name] = &e }
 
@@ -157,12 +165,13 @@ func (w *World) Calls(what string) int { w.mu.Lock(); defer w.mu.Unlock(); retur
 // calledFor are the names that the registrars have for what is asked of them.
 var calledFor = map[string][]string{
 	"check": {"POST /v1/domains/check", "LOOKUP"}, "register": {"POST /v1/domains", "SW_REGISTER"}, "look": {"GET /v1/domains", "GET"},
-	"remind": {"POST /v1/customers/verifications/emails/restart", "SEND_REGISTRANT_VERIFICATION_EMAIL"},
-	"renew":  {"POST /v1/domains/{id}/renew", "RENEW"},
+	"remind":  {"POST /v1/customers/verifications/emails/restart", "SEND_REGISTRANT_VERIFICATION_EMAIL"},
+	"renew":   {"POST /v1/domains/{id}/renew", "RENEW"},
+	"restore": {"POST /v1/domains/{id}/restore", "REDEEM"},
 }
 
 // Asked is how often either registrar was asked for something: "check", "register", "look",
-// "remind" or "renew". Some take more than one call for it.
+// "remind", "renew" or "restore". Some take more than one call for it.
 func (w *World) Asked(what string) (n int) {
 	all := calledFor[what]
 	if len(all) == 0 {
@@ -192,14 +201,14 @@ func (w *World) tick() {
 			d.State, d.Waits, d.Arrives = registrar.StateActive, registrar.WaitsNobody, time.Time{}
 			delete(w.others, name)
 		}
-		for d.State == registrar.StateActive && !w.now.Before(d.Ends) {
+		for d.State == registrar.StateActive && !w.now.Before(d.Ends.Add(-w.before)) {
 			_, ending := registrar.Cut(name)
 			if d.Itself && w.balance >= w.prices[ending].Renew {
 				w.balance -= w.prices[ending].Renew
 				d.Ends = d.Ends.AddDate(1, 0, 0)
 				continue
 			}
-			d.State, d.Deleted = registrar.StateEnded, d.Ends
+			d.State, d.Deleted, d.NameServers, d.Keys = registrar.StateEnded, d.Ends.Add(-w.before), Parked, nil
 		}
 		if d.State == registrar.StateEnded && w.now.After(w.restoreBy(d)) {
 			delete(w.domains, name)
@@ -370,6 +379,12 @@ func (c Call) Renew(d *Domain) error {
 	return nil
 }
 
+// Early says whether a domain that ran out can be had back for the price of a year.
+func (c Call) Early(d *Domain) bool {
+	_, ending := registrar.Cut(d.Name)
+	return c.w.now.Before(d.Deleted.AddDate(0, 0, c.w.prices[ending].EarlyDays))
+}
+
 // Restore gets a domain back, and renews it for a year.
 func (c Call) Restore(d *Domain) error {
 	if d.State != registrar.StateEnded {
@@ -378,14 +393,14 @@ func (c Call) Restore(d *Domain) error {
 	_, ending := registrar.Cut(d.Name)
 	p := c.w.prices[ending]
 	cents := p.Restore
-	if c.w.now.Before(d.Deleted.AddDate(0, 0, p.EarlyDays)) {
-		cents = p.RestoreEarly
+	if c.Early(d) {
+		cents = max(p.RestoreEarly, p.Renew)
 	}
 	if err := c.pay(cents); err != nil {
 		return err
 	}
 	d.State, d.Deleted = registrar.StateActive, time.Time{}
-	for !c.w.now.Before(d.Ends) {
+	for !c.w.now.Before(d.Ends.Add(-c.w.before)) {
 		d.Ends = d.Ends.AddDate(1, 0, 0)
 	}
 	return nil

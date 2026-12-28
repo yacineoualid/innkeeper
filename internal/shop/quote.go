@@ -8,6 +8,7 @@ import (
 	"net/netip"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -81,19 +82,19 @@ func (s *Service) quote(ctx context.Context, q *db.Queries, at place, req *shopv
 	if err != nil {
 		return out, err
 	}
-	id, err := uuid.Parse(req.GetPriceId())
-	if err != nil {
-		return out, notSold.in(language)
-	}
-	row, err := q.GetPriceOfProduct(ctx, id)
-	known := goods[row.Product.Kind] != salesv1.ProductKind_PRODUCT_KIND_UNSPECIFIED || row.Product.Kind == kindDomain && c != nil
-	if store.IsNotFound(err) || err == nil && (row.ProductPrice.EndedAt != nil || row.Product.Shelf != "on_sale" || !known) {
-		return out, notSold.in(language)
-	}
-	if err != nil {
+	var row db.GetPriceOfProductRow
+	var until *time.Time
+	if wish.GetBackId() != "" && c != nil && s.cfg.Domains != nil {
+		// What it costs is not the page's to say.
+		back, price, day, err := s.cfg.Domains.Back(ctx, q, c.org.ID, wish.GetBackId(), at.seller.Currency)
+		if err != nil {
+			return out, domains.Say(language, back.Name, err)
+		}
+		out.domain, row, until = &back, price, &day
+	} else if row, err = s.offered(ctx, q, language, req.GetPriceId(), c != nil); err != nil {
 		return out, err
 	}
-	if row.Product.Kind == kindDomain {
+	if row.Product.Kind == kindDomain && out.domain == nil {
 		if out.domain, err = s.wants(ctx, q, at, language, wish, row); err != nil {
 			return out, err
 		}
@@ -109,7 +110,7 @@ func (s *Service) quote(ctx context.Context, q *db.Queries, at place, req *shopv
 	if out.domain != nil {
 		shown.Name, shown.Description = sales.DomainName(out.domain.Name), ""
 	}
-	out.prospect = billing.Prospect{Buyer: buyer, Product: shown, Price: row.ProductPrice, Language: language}
+	out.prospect = billing.Prospect{Buyer: buyer, Product: shown, Price: row.ProductPrice, Language: language, Until: until}
 	out.out = &shopv1.QuoteResponse{ProductName: shown.Name, Button: wordsIn(language).button, NumberState: sales.BuyerMessage(buyer).GetNumberState()}
 	if req.GetWish().GetName() != "" && c == nil {
 		if err := s.goAlong(ctx, q, &out, req.GetWish()); err != nil {
@@ -143,6 +144,20 @@ func (s *Service) quote(ctx context.Context, q *db.Queries, at place, req *shopv
 		return out, err
 	}
 	return out, s.ways(ctx, q, &out)
+}
+
+// offered finds a price that somebody can order at. again says that they are a customer already.
+func (s *Service) offered(ctx context.Context, q *db.Queries, language, price string, again bool) (db.GetPriceOfProductRow, error) {
+	id, err := uuid.Parse(price)
+	if err != nil {
+		return db.GetPriceOfProductRow{}, notSold.in(language)
+	}
+	row, err := q.GetPriceOfProduct(ctx, id)
+	known := goods[row.Product.Kind] != salesv1.ProductKind_PRODUCT_KIND_UNSPECIFIED || row.Product.Kind == kindDomain && again
+	if store.IsNotFound(err) || err == nil && (row.ProductPrice.EndedAt != nil || row.Product.Shelf != "on_sale" || !known) {
+		return row, notSold.in(language)
+	}
+	return row, err
 }
 
 // takeVoucher takes a voucher off what it is for: the hosting, or else the domain that goes with it.
@@ -211,6 +226,7 @@ func (s *Service) sums(q *quote) {
 	}
 	main := of(p.Product, p.Price, o.Costs, p.Voucher)
 	main.early = o.Early
+	main.back = q.domain != nil && q.domain.Back != nil
 	if q.domain == nil { // nobody rents a name by the month
 		main.byMonth = perMonth(main.each, main.months)
 	}

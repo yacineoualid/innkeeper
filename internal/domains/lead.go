@@ -249,7 +249,7 @@ func (s *Service) left(ctx context.Context, id uuid.UUID) (step, error) {
 		if err := q.DomainLeft(ctx, db.DomainLeftParams{ID: id, Now: now}); err != nil {
 			return err
 		}
-		if err := s.cfg.EndMoved(ctx, tx, q, d.CustomerID, d.SubscriptionID, d.EndsAt, func(language string) string { return wordsIn(language).movedAway(d.Name) }); err != nil {
+		if err := s.cfg.EndContract(ctx, tx, q, d.CustomerID, d.SubscriptionID, s.lastYear(d), func(language string) string { return wordsIn(language).movedAway(d.Name) }); err != nil {
 			return err
 		}
 		if _, err := audit.Append(ctx, q, now, audit.Event{Action: audit.ActionDomainLeft, TargetType: "domain", TargetID: id.String(), Details: map[string]string{"domain": d.Name}}); err != nil {
@@ -258,6 +258,15 @@ func (s *Service) left(ctx context.Context, id uuid.UUID) (step, error) {
 		return s.tellOwners(ctx, tx, q, d, func(w words) (string, []string) { return w.gone(d.Name, d.ProjectID != nil) })
 	})
 	return step{done: true}, err
+}
+
+// lastYear is a day in the last year for which a domain is registered, whether that has begun or not.
+func (s *Service) lastYear(d db.Domain) time.Time {
+	now := s.now()
+	if d.EndsAt == nil || d.EndsAt.Add(-aYearOn).Before(now) {
+		return now
+	}
+	return d.EndsAt.Add(-aYearOn)
 }
 
 // target is where a domain leads: to a project, or to name servers.

@@ -101,9 +101,9 @@ func TestTakeBack(t *testing.T) {
 	}
 }
 
-// TestEndMoved: a domain that has moved away takes the rest of its year along. What was billed for the
+// TestEndDomain: a domain that has moved away takes the rest of its year along. What was billed for the
 // next one comes back, and nothing is billed any more.
-func TestEndMoved(t *testing.T) {
+func TestEndDomain(t *testing.T) {
 	h := newHarness(t)
 	h.address(h.anna, "en")
 	h.automatic(14)
@@ -117,7 +117,7 @@ func TestEndMoved(t *testing.T) {
 	}
 	for range 2 { // the second time, nothing happens
 		h.ok("end it", h.st.TxPgx(h.ctx, func(tx pgx.Tx, q *db.Queries) error {
-			return h.s.EndMoved(h.ctx, tx, q, h.anna, uuid.MustParse(sub), at(2028, 1, 4), func(language string) string { return "It moved (" + language + ")." })
+			return h.s.EndDomain(h.ctx, tx, q, h.anna, uuid.MustParse(sub), h.now, func(language string) string { return "It moved (" + language + ")." })
 		}))
 	}
 	notes := h.credits(h.anna)
@@ -131,9 +131,9 @@ func TestEndMoved(t *testing.T) {
 	}
 }
 
-// TestEndMovedOnceRenewed: a year for which a domain was renewed moves along with it, although that has
+// TestEndDomainOnceRenewed: a year for which a domain was renewed moves along with it, although that has
 // not begun.
-func TestEndMovedOnceRenewed(t *testing.T) {
+func TestEndDomainOnceRenewed(t *testing.T) {
 	h := newHarness(t)
 	_, year := h.product("domain", ".com", "year", 1690, 0)
 	h.automatic(14)
@@ -145,7 +145,7 @@ func TestEndMovedOnceRenewed(t *testing.T) {
 		t.Fatalf("they owe %d", n)
 	}
 	h.ok("end it", h.st.TxPgx(h.ctx, func(tx pgx.Tx, q *db.Queries) error {
-		return h.s.EndMoved(h.ctx, tx, q, h.anna, uuid.MustParse(sub), at(2029, 1, 4), func(string) string { return "It moved." })
+		return h.s.EndDomain(h.ctx, tx, q, h.anna, uuid.MustParse(sub), ymd(2028, 11, 4), func(string) string { return "It moved." })
 	}))
 	if n := len(h.credits(h.anna)); n != 0 || h.owes(h.anna) != 2*1690 {
 		t.Errorf("there are %d credit notes, and they owe %d", n, h.owes(h.anna))

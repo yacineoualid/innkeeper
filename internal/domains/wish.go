@@ -58,6 +58,12 @@ const (
 	NoPlace
 	// PayFirst is for a customer who has some that they did not pay.
 	PayFirst
+	// NotOut is for a domain that somebody wants back and that did not run out, or whose bill they only
+	// have to pay. NoWayBack is for one that the host does not get back, and TooLate for one that costs
+	// more by now than when they ordered it.
+	NotOut
+	NoWayBack
+	TooLate
 )
 
 // OrderError is why a domain cannot be ordered, for whoever orders it. The shop has the words.
@@ -103,6 +109,12 @@ type Wanted struct {
 	NameServers   []string
 	// Voucher says that the voucher of the order is for the domain, and not for the hosting.
 	Voucher bool
+	// Back is one that they had, and that ran out. Nil for a new one. BackLate says that they pay for
+	// more than a year, as the registry wants that by now.
+	Back     *uuid.UUID
+	BackLate bool
+	// Nowhere is for one of these whose project is gone.
+	Nowhere bool
 }
 
 // Want finds a domain that somebody asks about, and says whether they can have it. An error for
@@ -350,7 +362,7 @@ func (s *Service) Keep(ctx context.Context, q *db.Queries, order, price uuid.UUI
 		servers = []string{}
 	}
 	return q.InsertOrderDomain(ctx, db.InsertOrderDomainParams{
-		OrderID: order, Name: w.Name, PriceID: price, RegistrarID: w.Sold.Registrar.ID, Holder: holder, ProjectID: w.Project, SiteID: w.Site, NameServers: servers, Voucher: w.Voucher,
+		OrderID: order, Name: w.Name, PriceID: price, RegistrarID: w.Sold.Registrar.ID, Holder: holder, ProjectID: w.Project, SiteID: w.Site, NameServers: servers, Voucher: w.Voucher, BackID: w.Back, BackLate: w.BackLate,
 	})
 }
 
@@ -358,6 +370,11 @@ func (s *Service) Keep(ctx context.Context, q *db.Queries, order, price uuid.UUI
 // yet to be made waits for Place. If somebody here was faster, it is a *OrderError, or, if the order
 // is paid already, its money goes back at its turn.
 func (s *Service) Start(ctx context.Context, q *db.Queries, order, customer, subscription uuid.UUID, paid bool, now time.Time) error {
+	if o, err := q.GetOrderDomain(ctx, order); err != nil {
+		return err
+	} else if o.BackID != nil {
+		return s.startBack(ctx, q, o, customer, subscription, now)
+	}
 	d, err := q.InsertDomain(ctx, db.InsertDomainParams{OrderID: order, CustomerID: customer, SubscriptionID: subscription, Now: now})
 	if store.IsNotFound(err) {
 		if !paid {

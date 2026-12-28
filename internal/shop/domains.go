@@ -362,8 +362,8 @@ func nameOf(ctx context.Context, q *db.Queries, order uuid.UUID) (string, error)
 
 // checkWish looks at all else that somebody entered for a domain, before the order is written down.
 func (s *Service) checkWish(ctx context.Context, q *db.Queries, c own, n *quote, wish *shopv1.DomainWish) error {
-	if n.domain == nil {
-		return nil
+	if n.domain == nil || n.domain.Back != nil {
+		return nil // whose it is and where it leads stays
 	}
 	got, err := s.cfg.Domains.Check(ctx, q, c.org.ID, domains.Wish{
 		Name: wish.GetName(), Holder: wish.GetHolder(), Project: wish.GetProjectId(), Site: wish.GetSiteId(), NameServers: wish.GetNameServers(),
@@ -381,7 +381,12 @@ func (s *Service) checkWish(ctx context.Context, q *db.Queries, c own, n *quote,
 func domainFacts(language string, w *domains.Wanted, afterwards bool) []string {
 	words := wordsIn(language).domain
 	holder := words.holder
-	if afterwards {
+	switch {
+	case w.Back != nil && w.Nowhere:
+		holder = words.backNowhere
+	case w.Back != nil:
+		holder = words.back
+	case afterwards:
 		holder = words.holderPaid
 	}
 	return []string{fmt.Sprintf(words.registrar, agreementOf(language, w).Registrar), holder}
@@ -409,7 +414,7 @@ func (s *Service) registers(ctx context.Context, q *db.Queries, o db.Order) (*sh
 		return &shopv1.OrderedDomain{Name: name}, nil
 	}
 	return &shopv1.OrderedDomain{
-		Name: d.Name, Late: d.Late, ProofOpen: d.ProofOpen, LeftOut: d.LeftOut,
+		Name: d.Name, Late: d.Late, Back: d.Back, ProofOpen: d.ProofOpen, LeftOut: d.LeftOut,
 		Step: map[domains.Step]shopv1.DomainStep{
 			domains.StepDNS: shopv1.DomainStep_DOMAIN_STEP_DNS, domains.StepRegistry: shopv1.DomainStep_DOMAIN_STEP_REGISTRY, domains.StepSite: shopv1.DomainStep_DOMAIN_STEP_SITE,
 			domains.StepReady: shopv1.DomainStep_DOMAIN_STEP_READY, domains.StepLost: shopv1.DomainStep_DOMAIN_STEP_LOST,
@@ -427,6 +432,9 @@ type domainWords struct {
 	// being is what the email says that confirms the order, and beingPaid what it says if the money is
 	// to come by transfer.
 	being, beingPaid string
+	// back is a fact about one that they had, backFee what that costs besides, and beingBack what the
+	// email says.
+	back, backNowhere, backFee, backUntil, beingBack string
 }
 
 var domainIn = map[string]domainWords{
@@ -435,15 +443,25 @@ var domainIn = map[string]domainWords{
 		holder:     "It is registered as soon as you have ordered it, for whoever you enter as its holder. The registry does not take it back.",
 		holderPaid: "It is registered as soon as your payment is here, for whoever you enter as its holder. Until then, somebody else can take it, and you get the money for it back. The registry does not take it back.",
 		first:      "The first period is from %s to %s.", both: "To pay now for both: %s.", renews: "%s at %s",
-		being:     "The domain is being registered now. That usually takes some minutes, and you get another email then. If somebody else was faster, the money goes back to you.",
-		beingPaid: "The domain is registered as soon as your money is here. If somebody else is faster until then, you get back what you paid for it.",
+		being:       "The domain is being registered now. That usually takes some minutes, and you get another email then. If somebody else was faster, the money goes back to you.",
+		beingPaid:   "The domain is registered as soon as your money is here. If somebody else is faster until then, you get back what you paid for it.",
+		back:        "We get it back as soon as it is paid, and it leads where it led. If the registry does not give it out any more by then, you get your money back.",
+		backNowhere: "We get it back as soon as it is paid. The project to which it led is not there any more, so you say afterwards where it leads. If the registry does not give it out any more by then, you get your money back.",
+		backFee:     "Once, for getting it back: %s.",
+		backUntil:   "You take it until %s at least. After that, you can end it whenever you like, with a month's notice.",
+		beingBack:   "The domain comes back as soon as this is paid. That usually takes some minutes then, and you get another email. The registry keeps it for a while only, so please pay soon.",
 	},
 	"de": {
 		registrar:  "Registriert wird bei %s.",
 		holder:     "Die Domain wird registriert, sobald Sie bestellt haben, für die Person oder Firma, die Sie als Inhaber eintragen. Die Vergabestelle nimmt sie nicht zurück.",
 		holderPaid: "Die Domain wird registriert, sobald Ihre Zahlung da ist, für die Person oder Firma, die Sie als Inhaber eintragen. Bis dahin kann sie jemand anderes bekommen, dann erhalten Sie das Geld dafür zurück. Die Vergabestelle nimmt sie nicht zurück.",
 		first:      "Der erste Zeitraum geht vom %s bis zum %s.", both: "Jetzt für beides zu bezahlen: %s.", renews: "für %s von %s",
-		being:     "Die Domain wird jetzt registriert. Das dauert meist einige Minuten, danach bekommen Sie noch eine E-Mail. Falls jemand anderes schneller war, bekommen Sie das Geld zurück.",
-		beingPaid: "Die Domain wird registriert, sobald Ihr Geld da ist. Falls bis dahin jemand anderes schneller ist, bekommen Sie zurück, was Sie dafür bezahlt haben.",
+		being:       "Die Domain wird jetzt registriert. Das dauert meist einige Minuten, danach bekommen Sie noch eine E-Mail. Falls jemand anderes schneller war, bekommen Sie das Geld zurück.",
+		beingPaid:   "Die Domain wird registriert, sobald Ihr Geld da ist. Falls bis dahin jemand anderes schneller ist, bekommen Sie zurück, was Sie dafür bezahlt haben.",
+		back:        "Wir holen sie zurück, sobald sie bezahlt ist, und sie führt dorthin, wohin sie führte. Falls die Vergabestelle sie dann nicht mehr herausgibt, bekommen Sie Ihr Geld zurück.",
+		backNowhere: "Wir holen sie zurück, sobald sie bezahlt ist. Das Projekt, zu dem sie führte, gibt es nicht mehr. Sie sagen deshalb danach, wohin sie führen soll. Falls die Vergabestelle sie dann nicht mehr herausgibt, bekommen Sie Ihr Geld zurück.",
+		backFee:     "Einmalig für das Zurückholen: %s.",
+		backUntil:   "Die Mindestlaufzeit geht bis zum %s. Danach können Sie jederzeit mit einer Frist von einem Monat kündigen.",
+		beingBack:   "Die Domain kommt zurück, sobald das bezahlt ist. Das dauert dann meist einige Minuten, und Sie bekommen noch eine E-Mail. Die Vergabestelle behält sie nur eine Weile, bitte bezahlen Sie deshalb bald.",
 	},
 }

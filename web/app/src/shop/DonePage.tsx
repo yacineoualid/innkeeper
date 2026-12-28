@@ -340,15 +340,19 @@ function Registers({
     d.step === DomainStep.READY
       ? [w.ready(d.name), wordPress && !d.leftOut ? `${w.moves} ${w.readyText}` : w.readyText]
       : d.step === DomainStep.LOST
-        ? [w.lost(d.name), w.lostText]
-        : [w.making, d.late ? w.late : w.closeIt];
+        ? d.back
+          ? [w.hadBack.lost(d.name), w.hadBack.lostText]
+          : [w.lost(d.name), w.lostText]
+        : d.back
+          ? [w.hadBack.comes(d.name), d.late ? w.late : w.hadBack.comesText]
+          : [w.making, d.late ? w.late : w.closeIt];
   return (
     <section
       aria-label={title}
       className="flex flex-col gap-4 rounded-xl border border-line bg-surface p-6"
     >
       <h2 className="text-lg font-semibold break-words">{title}</h2>
-      {!isOver(d.step) && (
+      {!isOver(d.step) && !d.back && (
         <Steps
           language={language}
           steps={domainSteps.map(([name, step]) => ({

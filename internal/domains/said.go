@@ -31,6 +31,7 @@ var saidIn = map[string]sayings{
 			Refused: "the registrar does not take this: %s", NoTarget: "choose the project that gets the domain, or enter two name servers or more",
 			WrongServer: "%s cannot be a name server for this domain", NoPlace: "the project cannot have it: %s",
 			PayFirst: "the bills for your last domains are not paid yet. Pay them first",
+			NotOut:   "%s did not run out, or only its bill has to be paid. Look at it under Domains", NoWayBack: "we do not have %s back by ourselves. Please ask us", TooLate: "the registry wants more for %s by now. Load the page again",
 		},
 		fields: map[string]string{
 			FieldFirstName: "first name", FieldLastName: "last name", FieldFirm: "firm", FieldStreet: "street, with the number of the house", FieldPostcode: "postcode",
@@ -48,6 +49,7 @@ var saidIn = map[string]sayings{
 			Refused: "der Registrar nimmt das nicht an: %s", NoTarget: "wählen Sie das Projekt, das die Domain bekommt, oder geben Sie mindestens zwei Nameserver ein",
 			WrongServer: "%s kann kein Nameserver für diese Domain sein", NoPlace: "das Projekt kann sie nicht bekommen: %s",
 			PayFirst: "die Rechnungen für Ihre letzten Domains sind noch nicht bezahlt. Bitte bezahlen Sie sie zuerst",
+			NotOut:   "%s ist nicht ausgelaufen, oder es ist nur noch die Rechnung zu bezahlen. Sehen Sie unter „Domains“ nach", NoWayBack: "%s holen wir nicht von selbst zurück. Bitte fragen Sie uns", TooLate: "die Vergabestelle verlangt für %s inzwischen mehr. Laden Sie die Seite neu",
 		},
 		fields: map[string]string{
 			FieldFirstName: "Vorname", FieldLastName: "Nachname", FieldFirm: "Firma", FieldStreet: "Straße mit Hausnummer", FieldPostcode: "Postleitzahl",
@@ -84,7 +86,7 @@ func Say(language, name string, err error) error {
 	code := connect.CodeFailedPrecondition
 	text := w.faults[f.Kind]
 	switch f.Kind {
-	case Taken, Premium:
+	case Taken, Premium, NotOut, NoWayBack, TooLate:
 		text = fmt.Sprintf(text, name)
 	case Missing, Wrong:
 		code, text = connect.CodeInvalidArgument, fmt.Sprintf(text, w.fields[f.Field])

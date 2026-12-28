@@ -165,6 +165,9 @@ describe("the list of domains", () => {
         leftAt: on(2027, 2, 3),
         leads: { nameServers: ["x"] },
       },
+      { ...tulips, id: "d10", name: "i.com", state: OwnDomainState.OUT },
+      { ...tulips, id: "d11", name: "j.com", state: OwnDomainState.OUT, comesBack: true },
+      { ...tulips, id: "d12", name: "k.com", state: OwnDomainState.GONE },
     ]);
     const items = within(await screen.findByRole("list", { name: "Your domains" })).getAllByRole(
       "listitem",
@@ -179,6 +182,9 @@ describe("the list of domains", () => {
       "g.comNot paidUntil January 4, 2028, leads to the project bakery.",
       "h.comEndsUntil January 4, 2028, leads to the project bakery.",
       "f.comMoved awaySince February 3, 2027.",
+      "i.comRan outOn January 4, 2028.",
+      "j.comComes backOn January 4, 2028.",
+      "k.comGoneOn January 4, 2028.",
     ]);
     expect(screen.getByRole("link", { name: "tulips.com" })).toHaveAttribute(
       "href",
@@ -204,6 +210,9 @@ describe("the list of domains", () => {
     expect(isMoving(d({ to: { projectId: "p2" } }))).toBe(true);
     expect(isMoving(d({ to: { projectId: "p2" }, late: true }))).toBe(false);
     expect(isMoving(d({ to: { nameServers: ["x"] }, toBy: on(2027, 3, 1) }))).toBe(false);
+    expect(isMoving(d({ state: OwnDomainState.OUT }))).toBe(false);
+    expect(isMoving(d({ state: OwnDomainState.OUT, comesBack: true }))).toBe(true);
+    expect(isMoving(d({ state: OwnDomainState.OUT, comesBack: true, late: true }))).toBe(false);
   });
 });
 
@@ -439,5 +448,59 @@ describe("a domain", () => {
     expect(screen.queryByRole("button")).toBeNull();
     expect(screen.queryByRole("heading", { name: "Whose it is" })).toBeNull();
     expect(screen.getByText(/^Its DNS is still in the project/)).toBeVisible();
+  });
+
+  it("says of one that ran out how to have it back, and until when", async () => {
+    const out = {
+      ...tulips,
+      state: OwnDomainState.OUT,
+      backUntil: on(2028, 3, 14),
+      renewal: DomainRenewal.ENDS,
+    };
+    const of = async (more: Fields, title: string, canManage = true) => {
+      const view = show(server({ ...out, ...more } as Fields), canManage);
+      const at = (await screen.findByText(title)).parentElement as HTMLElement;
+      const got = {
+        text: at.textContent ?? "",
+        links: within(at)
+          .queryAllByRole("link")
+          .map((l) => l.getAttribute("href")),
+      };
+      // Nobody can change its holder now.
+      expect(screen.queryByRole("heading", { name: "Whose it is" })).toBeNull();
+      await expectAccessible(view.container);
+      view.unmount();
+      return got;
+    };
+    const title = "You can still have it back";
+    const early = await of({ backEarly: true, backEarlyUntil: on(2028, 2, 13) }, title);
+    expect(early.text).toContain("Until February 13, 2028, that costs what a year costs.");
+    expect(early.text).toContain("It is possible until March 14, 2028. After that, anybody can");
+    expect(early.links).toEqual(["/panel/order?customer=c1&back=d1"]);
+    const unknown = await of({ backEarly: true, backUntil: undefined }, title);
+    expect(unknown.text).toContain("For now, that costs what a year costs.");
+    expect(unknown.text).not.toContain("It is possible until");
+    const late = await of({}, title, false);
+    expect(late.text).toContain("The registry wants more for that by now than for a year.");
+    expect(late.links).toEqual([]);
+    const bill = { billId: "i7", renewal: DomainRenewal.UNPAID };
+    const unpaid = await of({ ...bill, backEarly: true, backEarlyUntil: on(2028, 2, 13) }, title);
+    expect(unpaid.text).toContain(
+      "Pay its bill by February 13, 2028, and it comes back by itself.",
+    );
+    expect(unpaid.links).toEqual(["/panel/bills/c1/i7"]);
+    // Ordered back once it cost more: then there is time until nobody can have it.
+    const ordered = await of(bill, title);
+    expect(ordered.text).toContain(
+      "Pay its bill, and it comes back by itself. It is possible until",
+    );
+    const paid = await of({ ...bill, comesBack: true }, "We are getting it back");
+    expect(paid.links).toEqual([]);
+    const waits = await of({ comesBack: true, late: true }, "We are looking into it");
+    expect(waits.text).toContain("Its next year is paid");
+    show(server({ ...out, state: OwnDomainState.GONE } as Fields));
+    expect(
+      await screen.findByText(/^It ran out on January 4, 2028, and nobody had it/),
+    ).toBeVisible();
   });
 });

@@ -102,7 +102,11 @@ func (s *Service) there(ctx context.Context, customer, id string) (form.Caller, 
 	if err != nil {
 		return by, d, nil, err
 	}
-	if d.Domain.State != stateActive {
+	switch d.Domain.State {
+	case stateActive:
+	case stateOut:
+		return by, d, nil, errRanOut
+	default:
 		return by, d, nil, errNotThere
 	}
 	c, _, wait, err := s.account(ctx, d.Domain)
@@ -137,7 +141,17 @@ func (s *Service) ownMessage(r db.DomainsOfCustomerRow, c contract) *domainv1.Ow
 	}
 	switch d.State {
 	case stateEnded:
-		m.State, m.LeftAt = domainv1.OwnDomainState_OWN_DOMAIN_STATE_LEFT, moment(d.EndedAt)
+		if m.State = domainv1.OwnDomainState_OWN_DOMAIN_STATE_GONE; d.EndedWhy == "left" {
+			m.State, m.LeftAt = domainv1.OwnDomainState_OWN_DOMAIN_STATE_LEFT, moment(d.EndedAt)
+		}
+		return m
+	case stateOut:
+		m.State, m.BackEarly, m.BackEarlyUntil, m.BackUntil = domainv1.OwnDomainState_OWN_DOMAIN_STATE_OUT, d.BackEarly, moment(d.BackEarlyUntil), moment(d.BackUntil)
+		_, due := decide(c.ContractsOfDomainsRow, c.unpaid, now)
+		m.ComesBack, m.Late = c.ID == d.ID && due, d.Stuck
+		if m.Renewal, _ = decide(c.ContractsOfDomainsRow, c.unpaid, now); c.GoesOn && c.BillID != uuid.Nil {
+			m.BillId, m.PayBy = c.BillID.String(), moment(c.DueOn)
+		}
 		return m
 	case stateActive:
 		m.State = domainv1.OwnDomainState_OWN_DOMAIN_STATE_THERE

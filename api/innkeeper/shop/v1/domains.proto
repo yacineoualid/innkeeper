@@ -71,6 +71,9 @@ message DomainWish {
   string site_id = 4 [(innkeeper.options.v1.names) = NAMES_PART];
   // For one that leads elsewhere: the name servers there, at least two.
   repeated string name_servers = 5;
+  // One of the customer's domains that ran out, and that they want back. Then all else is empty, and so
+  // is the ID of the price.
+  string back_id = 6 [(innkeeper.options.v1.names) = NAMES_PART];
 }
 
 // DomainStep is how far a domain is that somebody ordered.
@@ -97,4 +100,6 @@ message OrderedDomain {
   bool proof_open = 4;
   // The site to which it was to lead did not get it, and why.
   string left_out = 5;
+  // They had it, and it ran out. It comes back once the order is paid.
+  bool back = 6;
 }

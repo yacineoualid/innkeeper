@@ -549,8 +549,9 @@ func (c *Client) Renew(ctx context.Context, name string, ends time.Time) error {
 	return c.actOn(ctx, r, http.MethodPost, "/renew", map[string]any{"period": 1})
 }
 
-// Restore implements registrar.Registrar.
-func (c *Client) Restore(ctx context.Context, name string) error {
+// Restore implements registrar.Registrar. Openprovider has one call for both times, and takes what it
+// says in its list of endings.
+func (c *Client) Restore(ctx context.Context, name string, _ bool) error {
 	return c.act(ctx, name, http.MethodPost, "/restore", map[string]any{})
 }
 
