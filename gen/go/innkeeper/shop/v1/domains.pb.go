@@ -401,7 +401,10 @@ type DomainWish struct {
 	// The site of this project to which it leads. Empty for none.
 	SiteId string `protobuf:"bytes,4,opt,name=site_id,json=siteId,proto3" json:"site_id,omitempty"`
 	// For one that leads elsewhere: the name servers there, at least two.
-	NameServers   []string `protobuf:"bytes,5,rep,name=name_servers,json=nameServers,proto3" json:"name_servers,omitempty"`
+	NameServers []string `protobuf:"bytes,5,rep,name=name_servers,json=nameServers,proto3" json:"name_servers,omitempty"`
+	// One of the customer's domains that ran out, and that they want back. Then all else is empty, and so
+	// is the ID of the price.
+	BackId        string `protobuf:"bytes,6,opt,name=back_id,json=backId,proto3" json:"back_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -471,6 +474,13 @@ func (x *DomainWish) GetNameServers() []string {
 	return nil
 }
 
+func (x *DomainWish) GetBackId() string {
+	if x != nil {
+		return x.BackId
+	}
+	return ""
+}
+
 // OrderedDomain is a domain that an order registers.
 type OrderedDomain struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -481,7 +491,9 @@ type OrderedDomain struct {
 	// The holder has to say yes to an email of the registrar.
 	ProofOpen bool `protobuf:"varint,4,opt,name=proof_open,json=proofOpen,proto3" json:"proof_open,omitempty"`
 	// The site to which it was to lead did not get it, and why.
-	LeftOut       string `protobuf:"bytes,5,opt,name=left_out,json=leftOut,proto3" json:"left_out,omitempty"`
+	LeftOut string `protobuf:"bytes,5,opt,name=left_out,json=leftOut,proto3" json:"left_out,omitempty"`
+	// They had it, and it ran out. It comes back once the order is paid.
+	Back          bool `protobuf:"varint,6,opt,name=back,proto3" json:"back,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -551,6 +563,13 @@ func (x *OrderedDomain) GetLeftOut() string {
 	return ""
 }
 
+func (x *OrderedDomain) GetBack() bool {
+	if x != nil {
+		return x.Back
+	}
+	return false
+}
+
 var File_innkeeper_shop_v1_domains_proto protoreflect.FileDescriptor
 
 const file_innkeeper_shop_v1_domains_proto_rawDesc = "" +
@@ -573,7 +592,7 @@ const file_innkeeper_shop_v1_domains_proto_rawDesc = "" +
 	"\x04each\x18\x02 \x01(\v2\x19.innkeeper.sales.v1.MoneyR\x04each\x12-\n" +
 	"\x04back\x18\x03 \x01(\v2\x19.innkeeper.sales.v1.MoneyR\x04back\x12\x1c\n" +
 	"\tregistrar\x18\x04 \x01(\tR\tregistrar\x12#\n" +
-	"\ragreement_url\x18\x05 \x01(\tR\fagreementUrl\"\xbc\x01\n" +
+	"\ragreement_url\x18\x05 \x01(\tR\fagreementUrl\"\xdb\x01\n" +
 	"\n" +
 	"DomainWish\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x123\n" +
@@ -583,14 +602,17 @@ const file_innkeeper_shop_v1_domains_proto_rawDesc = "" +
 	"R\tprojectId\x12\x1d\n" +
 	"\asite_id\x18\x04 \x01(\tB\x04\x98\xf4\x18\n" +
 	"R\x06siteId\x12!\n" +
-	"\fname_servers\x18\x05 \x03(\tR\vnameServers\"\xa4\x01\n" +
+	"\fname_servers\x18\x05 \x03(\tR\vnameServers\x12\x1d\n" +
+	"\aback_id\x18\x06 \x01(\tB\x04\x98\xf4\x18\n" +
+	"R\x06backId\"\xb8\x01\n" +
 	"\rOrderedDomain\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x121\n" +
 	"\x04step\x18\x02 \x01(\x0e2\x1d.innkeeper.shop.v1.DomainStepR\x04step\x12\x12\n" +
 	"\x04late\x18\x03 \x01(\bR\x04late\x12\x1d\n" +
 	"\n" +
 	"proof_open\x18\x04 \x01(\bR\tproofOpen\x12\x19\n" +
-	"\bleft_out\x18\x05 \x01(\tR\aleftOut*k\n" +
+	"\bleft_out\x18\x05 \x01(\tR\aleftOut\x12\x12\n" +
+	"\x04back\x18\x06 \x01(\bR\x04back*k\n" +
 	"\n" +
 	"DomainFree\x12\x1b\n" +
 	"\x17DOMAIN_FREE_UNSPECIFIED\x10\x00\x12\x13\n" +

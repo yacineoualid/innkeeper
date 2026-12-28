@@ -92,11 +92,11 @@ func (s *Service) SendUnmade(ctx context.Context, id uuid.UUID) error {
 	return nil
 }
 
-// EndMoved ends the contract of a domain that has moved to another registrar (ADR-0053, decision 29).
-// The rest of its year moves along with it, so nothing of that comes back. What was billed for a year
-// that has not begun does, unless the domain was renewed for it already: that year moves along, too.
-// ends is until when it was registered, or nil if nobody knows. reason is what a credit note says, in the language of the bill.
-func (s *Service) EndMoved(ctx context.Context, tx pgx.Tx, q *db.Queries, customer, subscription uuid.UUID, ends *time.Time, reason func(language string) string) error {
+// EndDomain ends the contract of a domain that is not with the host any more: it has moved to another
+// registrar, or it ran out (ADR-0053, decisions 25 and 29). in is a day of the last year for which it
+// was registered. Nothing of that one comes back, and what was billed for a later one does, all of it.
+// reason is what a credit note says, in the language of the bill.
+func (s *Service) EndDomain(ctx context.Context, tx pgx.Tx, q *db.Queries, customer, subscription uuid.UUID, in time.Time, reason func(language string) string) error {
 	org, err := lock(ctx, q, customer)
 	if err != nil {
 		return err
@@ -112,14 +112,7 @@ func (s *Service) EndMoved(ctx context.Context, tx pgx.Tx, q *db.Queries, custom
 	if err != nil {
 		return err
 	}
-	last := h.today
-	if ends != nil {
-		// In the last year for which it is registered, whether that began or not.
-		if in := day(*ends).AddDate(0, 0, -domainNear); in.After(last) {
-			last = in
-		}
-	}
-	all, err := beyond(ctx, q, org.ID, []uuid.UUID{subscription}, last, true)
+	all, err := beyond(ctx, q, org.ID, []uuid.UUID{subscription}, day(in), true)
 	if err != nil {
 		return err
 	}
@@ -130,8 +123,10 @@ func (s *Service) EndMoved(ctx context.Context, tx pgx.Tx, q *db.Queries, custom
 	if err != nil {
 		return err
 	}
-	_, err = audit.Append(ctx, q, h.now, audit.Event{Action: audit.ActionSubscriptionEnded, TargetType: "customer", TargetID: org.ID.String(), Details: details})
-	return err
+	if _, err := audit.Append(ctx, q, h.now, audit.Event{Action: audit.ActionSubscriptionEnded, TargetType: "customer", TargetID: org.ID.String(), Details: details}); err != nil {
+		return err
+	}
+	return s.tellMoneyBack(ctx, tx, q, h)
 }
 
 // ToCustomer writes to a customer's owners, or to the address for their bills as long as there is no

@@ -7,6 +7,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
+
 	"github.com/yacineoualid/innkeeper/internal/billing/paper"
 	"github.com/yacineoualid/innkeeper/internal/registrar"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
@@ -38,6 +40,18 @@ type words struct {
 	codeSubject, codeText, codeAfter string
 	goneSubject, goneText, goneDNS   string
 	goneReason                       string
+
+	// What is written to all owners of one that ends, that ran out, and that is back.
+	endsSubject, endsContract, endsUnpaid, endsAfter string
+	endsKeep, endsPay, endsMove                      string
+	outSubject, outText, outBack                     string
+	outEarly, outEarlyBy, outLater, outLateBy        string
+	outPay, outNow, outOver, outCosts, outPaid       string
+	outEnded, notBackSubject, notBack, yours         string
+	isBackSubject, isBackText, isBackWorks           string
+	isBackNowhere                                    string
+	overSubject, overText, overLost                  string
+	outReason                                        string
 }
 
 var in = map[string]words{
@@ -74,6 +88,25 @@ var in = map[string]words{
 		goneSubject: "%s has moved away", goneText: "%s is with another provider now. Its contract with us has ended, and you get no more bills for it.",
 		goneDNS:    "Its DNS is still here, and so your site and your mail go on, as long as the new provider leaves its name servers as they are.",
 		goneReason: "The domain %s moved to another provider.",
+
+		endsSubject: "%s runs out on %s", endsContract: "%s is registered until %s. Its contract with us ends, so it is not renewed.",
+		endsUnpaid: "%s is registered until %s. Its next year is not paid, so it is not renewed yet.",
+		endsAfter:  "After that day, your site and your mail stop working there, and later anybody can take the domain.",
+		endsKeep:   "If you want to keep it, let its contract go on until then:\n%s",
+		endsPay:    "If you want to keep it, please pay %s in time:\n%s", endsMove: "Or move it to another provider before that day. You get the code for that here:\n%s",
+		outSubject: "%s has run out", outText: "%s was registered until %s, and was not renewed. Your site and your mail do not work there now.",
+		outBack:  "You can still have it back.",
+		outEarly: "For now, that costs what a year costs.", outEarlyBy: "Until %s, that costs what a year costs.", outLater: "Later, the registry wants more for that.", outLateBy: "It is possible until %s. After that, anybody can take it.",
+		outPay: "If you want that, pay %s. Then it comes back by itself:\n%s", outNow: "We are getting it back now. You get an email once it is there.", outOver: "If you want that, you find it here:\n%s",
+		outCosts: "The registry wants more for that than for a year.", outPaid: "Its next year is paid, so that should not have happened. We are looking into it, and write to you as soon as we know more.",
+		outEnded:       "Its contract with us has ended, and you owe nothing for the time since.",
+		notBackSubject: "The contract for %s has ended", notBack: "%s ran out on %s, and we did not get it back. So its contract with us has ended, and you owe nothing for the time since.",
+		yours:         "What you paid for that time is yours again: it pays your next bill, or we send it back to you if there is none.",
+		isBackSubject: "%s is yours again", isBackText: "%s is registered for you again, until %s.",
+		isBackWorks: "Your site and your mail work there again as soon as everybody has it. That takes some minutes, and up to two days.", isBackNowhere: "The project to which it led is not there any more, so it leads nowhere now. Please choose on its page where it is to lead.",
+		overSubject: "%s is gone", overText: "%s ran out on %s, and nobody had it back in time. The registry has it again, and anybody can register it. Its contract with us has ended, and you get no more bills for it.",
+		overLost:  "We are sorry: we could not get %s back. The registry does not give it out to you any more.",
+		outReason: "The domain %s was not renewed.",
 	},
 	"de": {
 		ready: "%s gehört Ihnen", until: "%s ist für Sie registriert, vorerst bis zum %s.", theirs: "%s ist für Sie registriert.",
@@ -108,6 +141,25 @@ var in = map[string]words{
 		goneSubject: "%s ist umgezogen", goneText: "%s ist jetzt bei einem anderen Anbieter. Der Vertrag mit uns ist beendet, und Sie bekommen dafür keine Rechnungen mehr.",
 		goneDNS:    "Ihre DNS-Einträge sind weiter hier. Ihre Website und Ihre E-Mail laufen also weiter, solange der neue Anbieter die Nameserver so lässt, wie sie sind.",
 		goneReason: "Die Domain %s ist zu einem anderen Anbieter umgezogen.",
+
+		endsSubject: "%s läuft am %s aus", endsContract: "%s ist bis zum %s registriert. Der Vertrag mit uns endet, deshalb wird sie nicht verlängert.",
+		endsUnpaid: "%s ist bis zum %s registriert. Das nächste Jahr ist noch nicht bezahlt, deshalb ist sie noch nicht verlängert.",
+		endsAfter:  "Nach diesem Tag funktionieren Ihre Website und Ihre E-Mail dort nicht mehr, und später kann jeder die Domain bekommen.",
+		endsKeep:   "Wenn Sie sie behalten möchten, lassen Sie den Vertrag bis dahin weiterlaufen:\n%s",
+		endsPay:    "Wenn Sie sie behalten möchten, bezahlen Sie bitte rechtzeitig %s:\n%s", endsMove: "Oder ziehen Sie sie vor diesem Tag zu einem anderen Anbieter um. Den Code dafür bekommen Sie hier:\n%s",
+		outSubject: "%s ist ausgelaufen", outText: "%s war bis zum %s registriert und wurde nicht verlängert. Ihre Website und Ihre E-Mail funktionieren dort jetzt nicht.",
+		outBack:  "Sie können sie noch zurückbekommen.",
+		outEarly: "Zurzeit kostet das so viel wie ein Jahr.", outEarlyBy: "Bis zum %s kostet das so viel wie ein Jahr.", outLater: "Später verlangt die Vergabestelle dafür mehr.", outLateBy: "Möglich ist es bis zum %s. Danach kann jeder sie bekommen.",
+		outPay: "Wenn Sie das möchten, bezahlen Sie %s. Dann kommt sie von selbst zurück:\n%s", outNow: "Wir holen sie gerade zurück. Sie bekommen eine E-Mail, sobald sie da ist.", outOver: "Wenn Sie das möchten, finden Sie es hier:\n%s",
+		outCosts: "Die Vergabestelle verlangt dafür mehr als für ein Jahr.", outPaid: "Das nächste Jahr ist bezahlt, das hätte also nicht passieren dürfen. Wir gehen dem nach und schreiben Ihnen, sobald wir mehr wissen.",
+		outEnded:       "Der Vertrag mit uns ist beendet, und Sie schulden nichts für die Zeit danach.",
+		notBackSubject: "Der Vertrag für %s ist beendet", notBack: "%s ist am %s ausgelaufen, und wir haben sie nicht zurückgeholt. Der Vertrag mit uns ist damit beendet, und Sie schulden nichts für die Zeit danach.",
+		yours:         "Was Sie für diese Zeit bezahlt haben, gehört wieder Ihnen: Damit wird Ihre nächste Rechnung bezahlt, oder wir schicken es Ihnen zurück, falls keine mehr kommt.",
+		isBackSubject: "%s gehört wieder Ihnen", isBackText: "%s ist wieder für Sie registriert, bis zum %s.",
+		isBackWorks: "Ihre Website und Ihre E-Mail funktionieren dort wieder, sobald es alle wissen. Das dauert einige Minuten, und bis zu zwei Tage.", isBackNowhere: "Das Projekt, zu dem sie führte, gibt es nicht mehr. Sie führt jetzt also nirgendwohin. Bitte wählen Sie auf ihrer Seite, wohin sie führen soll.",
+		overSubject: "%s ist nicht mehr da", overText: "%s ist am %s ausgelaufen, und niemand hat sie rechtzeitig zurückgeholt. Die Vergabestelle hat sie wieder, und jeder kann sie registrieren. Der Vertrag mit uns ist beendet, und Sie bekommen dafür keine Rechnungen mehr.",
+		overLost:  "Es tut uns leid: Wir konnten %s nicht zurückholen. Die Vergabestelle gibt sie nicht mehr an Sie heraus.",
+		outReason: "Die Domain %s wurde nicht verlängert.",
 	},
 }
 
@@ -224,3 +276,89 @@ func (w words) gone(name string, here bool) (string, []string) {
 }
 
 func (w words) movedAway(name string) string { return fmt.Sprintf(w.goneReason, name) }
+
+// ends says that a domain is not renewed, a month before and a week before: as its contract ends, or as
+// nobody has paid its bill.
+func (w words) ends(language string, c db.ContractsOfDomainsRow, panel string) (string, []string) {
+	on, domain := paper.Day(language, c.EndsAt), panel+"/panel/domains/"+c.CustomerID.String()+"/"+c.ID.String()
+	subject := fmt.Sprintf(w.endsSubject, c.Name, on)
+	if c.GoesOn {
+		return subject, []string{
+			fmt.Sprintf(w.endsUnpaid, c.Name, on), w.endsAfter, fmt.Sprintf(w.endsPay, c.BillNumber, panel+"/panel/bills/"+c.CustomerID.String()+"/"+c.BillID.String()), fmt.Sprintf(w.endsMove, domain),
+		}
+	}
+	all := []string{fmt.Sprintf(w.endsContract, c.Name, on), w.endsAfter}
+	if c.ContractEndedAt == nil {
+		all = append(all, fmt.Sprintf(w.endsKeep, panel+"/panel/products"))
+	}
+	return subject, append(all, fmt.Sprintf(w.endsMove, domain))
+}
+
+// costs says what it takes to have a domain back that ran out, and until when that is possible.
+func (w words) costs(language string, b window) string {
+	costs := []string{w.outBack}
+	switch {
+	case b.early && b.earlyUntil != nil:
+		costs = append(costs, fmt.Sprintf(w.outEarlyBy, paper.Day(language, *b.earlyUntil)), w.outLater)
+	case b.early:
+		costs = append(costs, w.outEarly, w.outLater)
+	default:
+		costs = append(costs, w.outCosts)
+	}
+	if b.until != nil {
+		costs = append(costs, fmt.Sprintf(w.outLateBy, paper.Day(language, *b.until)))
+	}
+	return strings.Join(costs, " ")
+}
+
+// out says that a domain ran out, and how its owners have it back. due says that its next year is to be
+// had: then it comes back by itself, unless that costs more than a year.
+func (w words) out(language string, c db.ContractsOfDomainsRow, b window, due bool, panel string) (string, []string) {
+	subject, all := fmt.Sprintf(w.outSubject, c.Name), []string{fmt.Sprintf(w.outText, c.Name, paper.Day(language, c.EndsAt))}
+	switch {
+	case due && b.early:
+		return subject, append(all, w.outNow)
+	case due:
+		return subject, append(all, w.outPaid)
+	case c.GoesOn && !b.early:
+		all = append(all, w.outEnded)
+	}
+	all = append(all, w.costs(language, b))
+	if c.GoesOn && b.early && c.BillID != uuid.Nil {
+		return subject, append(all, fmt.Sprintf(w.outPay, c.BillNumber, panel+"/panel/bills/"+c.CustomerID.String()+"/"+c.BillID.String()))
+	}
+	return subject, append(all, fmt.Sprintf(w.outOver, panel+"/panel/domains/"+c.CustomerID.String()+"/"+c.ID.String()))
+}
+
+// notHadBack says that a domain does not come back for what its owners were to pay, and that its contract has
+// ended with that. sent says that they had ordered it back, so that their money goes where it came from.
+func (w words) notHadBack(language string, c db.ContractsOfDomainsRow, b window, sent bool, panel string) (string, []string) {
+	all := []string{fmt.Sprintf(w.notBack, c.Name, paper.Day(language, c.EndsAt))}
+	switch {
+	case c.Paid && sent:
+		all = append(all, w.moneyBack)
+	case c.Paid:
+		all = append(all, w.yours)
+	}
+	return fmt.Sprintf(w.notBackSubject, c.Name), append(all, w.costs(language, b), fmt.Sprintf(w.outOver, panel+"/panel/domains/"+c.CustomerID.String()+"/"+c.ID.String()))
+}
+
+// isBack says that a domain is there again. nowhere is for one whose project is gone.
+func (w words) isBack(language, name string, ends time.Time, nowhere bool) (string, []string) {
+	leads := w.isBackWorks
+	if nowhere {
+		leads = w.isBackNowhere
+	}
+	return fmt.Sprintf(w.isBackSubject, name), []string{fmt.Sprintf(w.isBackText, name, paper.Day(language, ends)), leads}
+}
+
+// over says that nobody can have a domain back any more. ordered says that they had paid for that.
+func (w words) over(language, name string, ranOut time.Time, ordered bool) (string, []string) {
+	subject := fmt.Sprintf(w.overSubject, name)
+	if ordered {
+		return subject, []string{fmt.Sprintf(w.overLost, name), w.ended, w.moneyBack}
+	}
+	return subject, []string{fmt.Sprintf(w.overText, name, paper.Day(language, ranOut))}
+}
+
+func (w words) notRenewed(name string) string { return fmt.Sprintf(w.outReason, name) }

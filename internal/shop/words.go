@@ -241,6 +241,8 @@ type deal struct {
 	from, to         time.Time
 	early            bool
 	months           int
+	// back says that it is a domain that they had.
+	back bool
 	// together says that it is one of two things, so that what is to pay now stands once, below both.
 	together bool
 }
@@ -295,7 +297,11 @@ func (d deal) facts() []string {
 		out = append(out, fmt.Sprintf(w.byMonth, paper.Money(d.language, d.byMonth)))
 	}
 	if d.fee != nil {
-		out = append(out, fmt.Sprintf(w.fee, paper.Money(d.language, d.fee)))
+		fee := w.fee
+		if d.back {
+			fee = w.domain.backFee
+		}
+		out = append(out, fmt.Sprintf(fee, paper.Money(d.language, d.fee)))
 	}
 	sum := paper.Money(d.language, d.gross)
 	if d.nowPlus {
@@ -315,6 +321,8 @@ func (d deal) facts() []string {
 	switch {
 	case d.months == 1:
 		out = append(out, w.monthly)
+	case d.early && d.back: // its first year began when it ran out
+		out = append(out, fmt.Sprintf(w.domain.backUntil, paper.Day(d.language, d.to)))
 	case d.early:
 		out = append(out, fmt.Sprintf(w.longer, w.name[d.period]))
 	default:

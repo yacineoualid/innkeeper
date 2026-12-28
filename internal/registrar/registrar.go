@@ -74,8 +74,10 @@ type Registrar interface {
 	// Renew renews a domain for a year. Ends is what Look said of it before: if that is not so
 	// any more, somebody renewed it, and the answer is ErrRenewed.
 	Renew(ctx context.Context, name string, ends time.Time) error
-	// Restore gets a domain back that ran out, for as long as that is possible.
-	Restore(ctx context.Context, name string) error
+	// Restore gets a domain back that ran out, for as long as that is possible. Early says that it is
+	// in its first days, in which that costs a year and no more: then the registrar may not take
+	// more. Its name servers and its keys can be other ones afterwards.
+	Restore(ctx context.Context, name string, early bool) error
 	// GiveBack ends a domain at once. The money for it is lost, as a rule.
 	GiveBack(ctx context.Context, name string) error
 
@@ -213,7 +215,8 @@ type Key struct {
 type State string
 
 const (
-	// StateActive means that it is registered, and works.
+	// StateActive means that it is registered, and works. Some registrars say so in the first days
+	// after a domain ran out, too: then Domain.Ends is in the past.
 	StateActive State = "active"
 	// StateMoving means that it is being registered or moved here. See Domain.Waits.
 	StateMoving State = "moving"

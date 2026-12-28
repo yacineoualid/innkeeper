@@ -463,6 +463,13 @@ type Domain struct {
 	WarnedOf       *time.Time
 	Noticed        string
 	NoticedToldAt  *time.Time
+	RanOutAt       *time.Time
+	BackEarly      bool
+	BackEarlyUntil *time.Time
+	BackUntil      *time.Time
+	SaidMonthOf    *time.Time
+	SaidWeekOf     *time.Time
+	BackLate       bool
 }
 
 type DomainClaim struct {
@@ -1113,6 +1120,8 @@ type OrderDomain struct {
 	SiteID      *uuid.UUID
 	NameServers []string
 	Voucher     bool
+	BackID      *uuid.UUID
+	BackLate    bool
 }
 
 type OrderText struct {

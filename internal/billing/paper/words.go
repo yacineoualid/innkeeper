@@ -40,7 +40,7 @@ type words struct {
 	homeTax                                 string // the tax, the rate, its day
 	pay, covered, moving                    string // the amount and the day; nothing; nothing
 	holder, account, iban, bankCode, bic    string
-	bank, scan, fee, less                   string
+	bank, scan, fee, hadBack, less          string
 	taxNumber, vatNumber, page              string
 	period                                  string // two days
 	mailInvoice, mailCredit, mailCreditRest string
@@ -69,7 +69,7 @@ var languages = map[string]*words{
 		sameDay:   "Where no days are named, the day of supply is the day of this paper.",
 		homeTax:   "The tax is %s, at the rate %s of the European Central Bank of %s.",
 		scan:      "Or scan this with your banking app",
-		fee:       "%s, fee at the beginning", less: "%s, less %s (%s)",
+		fee:       "%s, fee at the beginning", hadBack: "%s, getting it back", less: "%s, less %s (%s)",
 		pay: "Please transfer %s by %s:", covered: "Nothing is to be paid any more.",
 		moving: "Your payment is on its way. You need not do anything.",
 		holder: "To", account: "Account", iban: "IBAN", bankCode: "Bank code", bic: "BIC", bank: "Bank",
@@ -99,7 +99,7 @@ var languages = map[string]*words{
 		sameDay:   "Wo kein Zeitraum genannt ist, entspricht das Leistungsdatum dem Datum dieses Belegs.",
 		homeTax:   "Die Steuer beträgt %s, zum Kurs %s der Europäischen Zentralbank vom %s.",
 		scan:      "Oder mit der Banking-App scannen",
-		fee:       "%s, einmalig zu Beginn", less: "%s, abzüglich %s (%s)",
+		fee:       "%s, einmalig zu Beginn", hadBack: "%s, Zurückholen", less: "%s, abzüglich %s (%s)",
 		pay: "Bitte überweisen Sie %s bis zum %s:", covered: "Es ist nichts mehr zu zahlen.",
 		moving: "Ihre Zahlung ist unterwegs. Sie müssen nichts tun.",
 		holder: "Empfänger", account: "Konto", iban: "IBAN", bankCode: "Bankleitzahl", bic: "BIC", bank: "Bank",
@@ -137,6 +137,9 @@ func Country(language, code string) string {
 	}
 	return w.country(code)
 }
+
+// Back is what a bill says of the fee for getting a domain back.
+func Back(language, what string) string { return fmt.Sprintf(wordsIn(language).hadBack, what) }
 
 // Fee is what a bill says of the fee with which something begins.
 func Fee(language, what string) string { return fmt.Sprintf(wordsIn(language).fee, what) }

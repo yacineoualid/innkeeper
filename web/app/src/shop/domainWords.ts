@@ -9,6 +9,16 @@ export type DomainPart = "dns" | "registry" | "site";
 
 /** What the pages say on which somebody finds and orders a domain. */
 export interface DomainWords {
+  /** For one that they had, and that ran out. */
+  hadBack: {
+    title: (name: string) => string;
+    intro: string;
+    toIt: string;
+    comes: (name: string) => string;
+    comesText: string;
+    lost: (name: string) => string;
+    lostText: string;
+  };
   title: string;
   intro: string;
   search: string;
@@ -105,6 +115,18 @@ export interface DomainWords {
 
 export const domainWords: Record<Language, DomainWords> = {
   en: {
+    hadBack: {
+      title: (name) => `Have ${name} back`,
+      intro:
+        "It ran out. The registry keeps it for you for a while, and gives it back for what stands here.",
+      toIt: "Back to the domain",
+      comes: (name) => `${name} comes back once this is paid`,
+      comesText:
+        "That usually takes some minutes then. You can close this page: we write to you once it is there.",
+      lost: (name) => `${name} could not be had back`,
+      lostText:
+        "This order has ended with that, and what you paid for it goes back to you. We wrote you an email.",
+    },
     title: "Order a domain",
     intro: "Look for a name. You see which ones are free, and what they cost.",
     search: "The name that you want",
@@ -239,6 +261,18 @@ export const domainWords: Record<Language, DomainWords> = {
     leftOut: (why) => `The site did not get it: ${why}`,
   },
   de: {
+    hadBack: {
+      title: (name) => `${name} zurückholen`,
+      intro:
+        "Sie ist ausgelaufen. Die Vergabestelle hält sie noch eine Weile für Sie bereit und gibt sie für das zurück, was hier steht.",
+      toIt: "Zurück zur Domain",
+      comes: (name) => `${name} kommt zurück, sobald das bezahlt ist`,
+      comesText:
+        "Das dauert dann meist einige Minuten. Sie können diese Seite schließen: Wir schreiben Ihnen, sobald sie da ist.",
+      lost: (name) => `${name} konnte nicht zurückgeholt werden`,
+      lostText:
+        "Diese Bestellung ist damit beendet, und was Sie dafür bezahlt haben, geht an Sie zurück. Wir haben Ihnen eine E-Mail geschrieben.",
+    },
     title: "Eine Domain bestellen",
     intro: "Suchen Sie einen Namen. Sie sehen, welche frei sind und was sie kosten.",
     search: "Der Name, den Sie möchten",

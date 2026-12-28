@@ -20,8 +20,8 @@ service SoldDomainService {
   rpc RetrySoldDomain(RetrySoldDomainRequest) returns (RetrySoldDomainResponse) {
     option (innkeeper.options.v1.permission) = "sales.manage";
   }
-  // RenewSoldDomain has a domain renewed for a year at once, whether that is paid or not. That costs the
-  // host money, and nobody can take it back. FailedPrecondition if its contract ends, or if it is
+  // RenewSoldDomain has a domain renewed for a year at once, whether that is paid or not. One that ran
+  // out is had back, for whatever the registrar takes for that. It costs the host money, and nobody can take it back. FailedPrecondition if its contract ends, or if it is
   // renewed already.
   rpc RenewSoldDomain(RenewSoldDomainRequest) returns (RenewSoldDomainResponse) {
     option (innkeeper.options.v1.permission) = "sales.manage";
@@ -35,7 +35,8 @@ service SoldDomainService {
     option (innkeeper.options.v1.permission) = "sales.manage";
   }
   // GiveUpSoldDomain ends the order of a domain that is not registered. The money for it goes back, and
-  // the customer hears of it. FailedPrecondition if it is registered, or could be.
+  // the customer hears of it. Of one that ran out and is paid, it ends the contract, and the year that was
+  // not to be had comes back. FailedPrecondition if it is registered, or could be.
   rpc GiveUpSoldDomain(GiveUpSoldDomainRequest) returns (GiveUpSoldDomainResponse) {
     option (innkeeper.options.v1.permission) = "sales.manage";
   }
@@ -52,6 +53,8 @@ enum SoldDomainState {
   // It could not be registered, as when somebody else was faster. The money went back.
   SOLD_DOMAIN_STATE_LOST = 4;
   SOLD_DOMAIN_STATE_ENDED = 5;
+  // It ran out, and can still be had back.
+  SOLD_DOMAIN_STATE_OUT = 6;
 }
 
 // DomainKey is how it is with the key of its DNS at the registry.
@@ -125,6 +128,11 @@ message SoldDomain {
   string bill_id = 20;
   string bill_number = 21;
   DomainNotice notice = 22;
+  // Of one that ran out: getting it back costs no more than a year now, until when that is so, and
+  // until when it can be had back at all. Unset for what nobody says.
+  bool back_early = 23;
+  google.protobuf.Timestamp back_early_until = 24;
+  google.protobuf.Timestamp back_until = 25;
 }
 
 message ListSoldDomainsRequest {}

@@ -73,6 +73,12 @@ export function badgeOf(d: OwnDomain): { text: string; tone: Tone } {
   switch (true) {
     case d.state === OwnDomainState.LEFT:
       return { text: "Moved away", tone: "neutral" };
+    case d.state === OwnDomainState.GONE:
+      return { text: "Gone", tone: "neutral" };
+    case d.comesBack:
+      return { text: "Comes back", tone: "info" };
+    case d.state === OwnDomainState.OUT:
+      return { text: "Ran out", tone: "danger" };
     case d.state === OwnDomainState.COMING:
       return { text: "On its way", tone: "info" };
     case d.proof === HolderProof.LATE:
@@ -95,11 +101,13 @@ export function badgeOf(d: OwnDomain): { text: string; tone: Tone } {
 
 function Item({ customerId, domain: d }: { customerId: string; domain: OwnDomain }) {
   const badge = badgeOf(d);
+  const over = [OwnDomainState.OUT, OwnDomainState.GONE].includes(d.state);
+  const here = !over && d.state !== OwnDomainState.LEFT;
   const facts = [
     d.state === OwnDomainState.LEFT
       ? d.leftAt && `since ${formatDate(d.leftAt)}`
-      : d.endsAt && `until ${formatDate(d.endsAt)}`,
-    d.state !== OwnDomainState.LEFT && !d.nowhere && d.leads && `leads to ${targetText(d.leads)}`,
+      : d.endsAt && `${over ? "on" : "until"} ${formatDate(d.endsAt)}`,
+    here && !d.nowhere && d.leads && `leads to ${targetText(d.leads)}`,
   ].filter(Boolean);
   return (
     <li className="flex flex-col gap-1 py-3">

@@ -53,6 +53,19 @@ func (q *Queries) EndPrice(ctx context.Context, arg EndPriceParams) error {
 	return err
 }
 
+const feeIsPaid = `-- name: FeeIsPaid :exec
+UPDATE subscriptions s SET price_id = (
+    SELECT n.id FROM product_prices n WHERE n.product_id = f.product_id AND n.currency = f.currency AND n.period = f.period AND n.amount = f.amount AND n.tax_included = f.tax_included AND n.setup = 0
+    ORDER BY n.ended_at IS NOT NULL, n.created_at DESC LIMIT 1)
+FROM product_prices f WHERE s.id = $1 AND NOT s.fresh AND f.id = s.price_id AND f.setup > 0 AND f.ended_at = f.created_at
+`
+
+// The fee was on the first bill. From now on, the contract has the same price as all others.
+func (q *Queries) FeeIsPaid(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, feeIsPaid, id)
+	return err
+}
+
 const getSeller = `-- name: GetSeller :one
 
 SELECT id, legal_name, trade_name, address_lines, postcode, city, region, country, email, phone, tax_number, registration, bank_holder, bank_number, bank_code, bank_name, currency, created_at, updated_at FROM sellers ORDER BY created_at, id LIMIT 1
@@ -114,6 +127,46 @@ func (q *Queries) InsertPrice(ctx context.Context, arg InsertPriceParams) error 
 		arg.Now,
 	)
 	return err
+}
+
+const insertPriceWithFee = `-- name: InsertPriceWithFee :one
+INSERT INTO product_prices (product_id, currency, period, amount, setup, tax_included, created_at, ended_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7::timestamptz, $7::timestamptz) RETURNING id, product_id, currency, period, amount, setup, tax_included, created_at, ended_at
+`
+
+type InsertPriceWithFeeParams struct {
+	ProductID   uuid.UUID
+	Currency    string
+	Period      string
+	Amount      int64
+	Setup       int64
+	TaxIncluded bool
+	Now         time.Time
+}
+
+func (q *Queries) InsertPriceWithFee(ctx context.Context, arg InsertPriceWithFeeParams) (ProductPrice, error) {
+	row := q.db.QueryRow(ctx, insertPriceWithFee,
+		arg.ProductID,
+		arg.Currency,
+		arg.Period,
+		arg.Amount,
+		arg.Setup,
+		arg.TaxIncluded,
+		arg.Now,
+	)
+	var i ProductPrice
+	err := row.Scan(
+		&i.ID,
+		&i.ProductID,
+		&i.Currency,
+		&i.Period,
+		&i.Amount,
+		&i.Setup,
+		&i.TaxIncluded,
+		&i.CreatedAt,
+		&i.EndedAt,
+	)
+	return i, err
 }
 
 const insertProduct = `-- name: InsertProduct :one
@@ -270,10 +323,11 @@ func (q *Queries) InsertSeller(ctx context.Context, arg InsertSellerParams) (Sel
 }
 
 const listAllPrices = `-- name: ListAllPrices :many
-SELECT id, product_id, currency, period, amount, setup, tax_included, created_at, ended_at FROM product_prices WHERE product_id = $1
+SELECT id, product_id, currency, period, amount, setup, tax_included, created_at, ended_at FROM product_prices WHERE product_id = $1 AND ended_at IS DISTINCT FROM created_at
 ORDER BY created_at DESC, currency, array_position(ARRAY['once', 'month', 'quarter', 'half_year', 'year', 'two_years', 'three_years'], period)
 `
 
+// Without those that were never offered to all.
 func (q *Queries) ListAllPrices(ctx context.Context, productID uuid.UUID) ([]ProductPrice, error) {
 	rows, err := q.db.Query(ctx, listAllPrices, productID)
 	if err != nil {
@@ -512,6 +566,45 @@ func (q *Queries) NamesOfProductsWithPlan(ctx context.Context, planID *uuid.UUID
 		return nil, err
 	}
 	return items, nil
+}
+
+const priceWithFee = `-- name: PriceWithFee :one
+SELECT id, product_id, currency, period, amount, setup, tax_included, created_at, ended_at FROM product_prices WHERE product_id = $1 AND currency = $2 AND period = $3 AND amount = $4 AND setup = $5 AND tax_included = $6
+ORDER BY created_at LIMIT 1
+`
+
+type PriceWithFeeParams struct {
+	ProductID   uuid.UUID
+	Currency    string
+	Period      string
+	Amount      int64
+	Setup       int64
+	TaxIncluded bool
+}
+
+// A price that was never offered to all, as somebody pays a fee with it.
+func (q *Queries) PriceWithFee(ctx context.Context, arg PriceWithFeeParams) (ProductPrice, error) {
+	row := q.db.QueryRow(ctx, priceWithFee,
+		arg.ProductID,
+		arg.Currency,
+		arg.Period,
+		arg.Amount,
+		arg.Setup,
+		arg.TaxIncluded,
+	)
+	var i ProductPrice
+	err := row.Scan(
+		&i.ID,
+		&i.ProductID,
+		&i.Currency,
+		&i.Period,
+		&i.Amount,
+		&i.Setup,
+		&i.TaxIncluded,
+		&i.CreatedAt,
+		&i.EndedAt,
+	)
+	return i, err
 }
 
 const productWordsIn = `-- name: ProductWordsIn :many

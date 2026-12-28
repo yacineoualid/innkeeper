@@ -125,6 +125,7 @@ type (
 
 // New returns one that sells what is in a world.
 func New(w *registrartest.World) *Server {
+	w.Set(func(w *registrartest.World) { w.EndsBefore(Offset) })
 	s := &Server{World: w, tokens: map[string]time.Time{}, handles: map[string]*customer{}}
 	s.mux.HandleFunc("POST /v1/auth/login", s.signIn)
 	s.on("GET /v1/resellers", false, s.reseller)

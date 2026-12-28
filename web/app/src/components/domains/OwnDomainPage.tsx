@@ -88,7 +88,10 @@ export function OwnDomainPage({
       {d.proof !== HolderProof.UNSPECIFIED && <Proof {...part} />}
       {d.state === OwnDomainState.THERE && <NextYear customerId={customerId} domain={d} />}
       {d.state === OwnDomainState.THERE && <Leads {...part} />}
-      {d.state !== OwnDomainState.LEFT && <Whose {...part} />}
+      {[OwnDomainState.COMING, OwnDomainState.THERE].includes(d.state) && <Whose {...part} />}
+      {d.state === OwnDomainState.OUT && (
+        <RanOut customerId={customerId} domain={d} canManage={canManage} />
+      )}
       {d.state === OwnDomainState.THERE && <Away {...part} />}
     </div>
   );
@@ -105,6 +108,11 @@ interface PartProps {
 function about(d: OwnDomain, registrar: string): string {
   if (d.state === OwnDomainState.LEFT) {
     return `It is with another provider${d.leftAt ? ` since ${formatDate(d.leftAt)}` : ""}. Its contract here has ended.`;
+  }
+  const ran = d.endsAt ? ` on ${formatDate(d.endsAt)}` : "";
+  if (d.state === OwnDomainState.OUT) return `It ran out${ran}, and was with ${registrar}.`;
+  if (d.state === OwnDomainState.GONE) {
+    return `It ran out${ran}, and nobody had it back in time. The registry has it again, and anybody can register it.`;
   }
   if (d.state === OwnDomainState.COMING) return `It is ordered, and comes from ${registrar}.`;
   return `Registered${d.endsAt ? ` until ${formatDate(d.endsAt)}` : ""}, with ${registrar}.`;
@@ -222,6 +230,78 @@ function NextYear({ customerId, domain: d }: { customerId: string; domain: OwnDo
         >
           See the bill
         </Link>
+      </div>
+    </Notice>
+  );
+}
+
+/** One that ran out, and how it comes back (ADR-0053, decision 25). */
+function RanOut({
+  customerId,
+  domain: d,
+  canManage,
+}: {
+  customerId: string;
+  domain: OwnDomain;
+  canManage: boolean;
+}) {
+  const over = "Your site and your mail do not work there now.";
+  if (d.comesBack && d.late) {
+    return (
+      <Notice tone="warning" title="We are looking into it">
+        {over} Its next year is paid, so this should not have happened. You get an email as soon as
+        we know more.
+      </Notice>
+    );
+  }
+  if (d.comesBack) {
+    return (
+      <Notice tone="info" title="We are getting it back">
+        {over} You get an email once it is there again.
+      </Notice>
+    );
+  }
+  const until = d.backUntil && `It is possible until ${formatDate(d.backUntil)}.`;
+  const after = "After that, anybody can take it.";
+  if (d.billId) {
+    return (
+      <Notice tone="danger" title="You can still have it back">
+        <div className="flex flex-col items-start gap-3">
+          <p>
+            {over} Pay its bill
+            {d.backEarly && d.backEarlyUntil && ` by ${formatDate(d.backEarlyUntil)}`}, and it comes
+            back by itself. {!d.backEarly && until}
+          </p>
+          <Link
+            to="/panel/bills/$customerId/$invoiceId"
+            params={{ customerId, invoiceId: d.billId }}
+            className={buttonClasses({ variant: "secondary" })}
+          >
+            See the bill
+          </Link>
+        </div>
+      </Notice>
+    );
+  }
+  return (
+    <Notice tone="danger" title="You can still have it back">
+      <div className="flex flex-col items-start gap-3">
+        <p>
+          {over}{" "}
+          {d.backEarly
+            ? `${d.backEarlyUntil ? `Until ${formatDate(d.backEarlyUntil)}` : "For now"}, that costs what a year costs. Later, the registry wants more for it.`
+            : "The registry wants more for that by now than for a year."}{" "}
+          {until && `${until} ${after}`}
+        </p>
+        {canManage && (
+          <Link
+            to="/panel/order"
+            search={{ customer: customerId, back: d.id }}
+            className={buttonClasses({ variant: "primary" })}
+          >
+            Have it back…
+          </Link>
+        )}
       </div>
     </Notice>
   );

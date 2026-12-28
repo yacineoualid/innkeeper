@@ -10,8 +10,8 @@ ORDER BY e.place, e.name;
 
 -- name: InsertOrderDomain :exec
 -- If the same order is sent again before it is accepted, what was entered last counts.
-INSERT INTO order_domains (order_id, name, price_id, registrar_id, holder, project_id, site_id, name_servers, voucher)
-VALUES (@order_id, @name, @price_id, @registrar_id, @holder, sqlc.narg('project_id'), sqlc.narg('site_id'), @name_servers::text[], @voucher)
+INSERT INTO order_domains (order_id, name, price_id, registrar_id, holder, project_id, site_id, name_servers, voucher, back_id, back_late)
+VALUES (@order_id, @name, @price_id, @registrar_id, @holder, sqlc.narg('project_id'), sqlc.narg('site_id'), @name_servers::text[], @voucher, sqlc.narg('back_id'), @back_late)
 ON CONFLICT (order_id) DO UPDATE SET holder = @holder, project_id = sqlc.narg('project_id'), site_id = sqlc.narg('site_id'), name_servers = @name_servers::text[];
 
 -- name: GetOrderDomain :one
@@ -134,7 +134,7 @@ UPDATE registrars SET listed_at = @now::timestamptz WHERE id = @id;
 -- How it is with the contracts of domains that are registered: of all of them, or of some. A domain is
 -- paid if that is for two months at least after the day by which its registrar has to know. The two
 -- are some days apart, and never so many.
-SELECT d.id, d.name, d.customer_id, d.registrar_id, d.ends_at::timestamptz AS ends_at, o.name AS customer_name, d.next_at, d.renew_anyway, d.warned_of,
+SELECT d.id, d.name, d.state, d.customer_id, d.registrar_id, d.ends_at::timestamptz AS ends_at, o.name AS customer_name, d.next_at, d.renew_anyway, d.warned_of, d.said_month_of, d.said_week_of,
     s.ended_at AS contract_ended_at, s.ends_on AS contract_ends_on,
     (s.ended_at IS NULL AND (s.ends_on IS NULL OR s.ends_on > (d.ends_at AT TIME ZONE 'UTC')::date + 60))::boolean AS goes_on,
     coalesce(coalesce(u.period_from - 1, s.billed_to) > (d.ends_at AT TIME ZONE 'UTC')::date + 60, false)::boolean AS paid,
@@ -154,7 +154,7 @@ LEFT JOIN LATERAL (
         AND (SELECT coalesce(sum(r.amount), 0) FROM ledger_entries r WHERE r.invoice_id = i.id AND r.account = 'receivable') > 0
     GROUP BY i.id ORDER BY min(l.period_from) LIMIT 1
 ) u ON true
-WHERE d.state = 'active' AND d.ends_at IS NOT NULL AND (sqlc.narg('ids')::uuid[] IS NULL OR d.id = ANY (sqlc.narg('ids')::uuid[]))
+WHERE d.state IN ('active', 'out') AND d.ends_at IS NOT NULL AND (sqlc.narg('ids')::uuid[] IS NULL OR d.id = ANY (sqlc.narg('ids')::uuid[]))
 ORDER BY d.ends_at, d.name;
 
 -- name: AskedToRenew :exec
@@ -165,7 +165,46 @@ UPDATE domains SET renew_from = sqlc.narg('renew_from'), renew_asked_at = @now::
 UPDATE domains SET renewed_from = @renewed_from::timestamptz, renew_anyway = NULL WHERE id = @id;
 
 -- name: RenewDomainAnyway :execrows
-UPDATE domains SET renew_anyway = ends_at, next_at = @now::timestamptz, problem = '', stuck = false, told_at = NULL WHERE id = @id AND state = 'active' AND ends_at IS NOT NULL;
+UPDATE domains SET renew_anyway = ends_at, next_at = @now::timestamptz, problem = '', stuck = false, told_at = NULL WHERE id = @id AND state IN ('active', 'out') AND ends_at IS NOT NULL;
+
+-- name: SaidEnd :exec
+-- Its owners know that it ends: a month before, or a week.
+UPDATE domains SET said_month_of = ends_at, said_week_of = CASE WHEN @week::boolean THEN ends_at ELSE said_week_of END WHERE id = @id;
+
+-- name: DomainRanOut :exec
+-- Whatever was to change about it does not any more.
+-- trusted says that it was to be renewed although nobody has paid it. It is had back for that.
+UPDATE domains SET state = 'out', ran_out_at = @ran_out_at::timestamptz, renew_anyway = CASE WHEN @trusted::boolean THEN ends_at ELSE renew_anyway END, back_late = false, back_early = @back_early, back_early_until = sqlc.narg('back_early_until'), back_until = sqlc.narg('back_until'),
+    key_state = '', lead_since = NULL, lead_project_id = NULL, lead_servers = '{}', move_at = NULL, noticed = '', problem = '', stuck = false, told_at = NULL, next_at = @now::timestamptz WHERE id = @id;
+
+-- name: DomainWantedBack :exec
+-- Somebody ordered it back, with another contract.
+UPDATE domains SET subscription_id = @subscription_id, order_id = @order_id, back_late = @back_late, renew_from = NULL, renewed_from = NULL, renew_anyway = NULL, problem = '', stuck = false, told_at = NULL, next_at = @now::timestamptz WHERE id = @id;
+
+-- name: DomainStaysOut :exec
+UPDATE domains SET back_early = @back_early, back_early_until = sqlc.narg('back_early_until'), back_until = sqlc.narg('back_until'), looked_at = @now::timestamptz WHERE id = @id;
+
+-- name: DomainIsBack :exec
+-- Its name servers are not its own any more, so it is to lead where it led. If its project is gone, it
+-- leads nowhere until somebody says where to.
+UPDATE domains SET state = 'active', ran_out_at = NULL, back_late = false, back_early = false, back_early_until = NULL, back_until = NULL, renew_anyway = NULL, ends_at = @ends_at::timestamptz, key_state = '',
+    lead_since = CASE WHEN @nowhere::boolean THEN NULL ELSE @now::timestamptz END, lead_project_id = CASE WHEN @nowhere::boolean THEN NULL ELSE project_id END, lead_servers = name_servers,
+    problem = '', stuck = false, told_at = NULL, next_at = @now::timestamptz WHERE id = @id;
+
+-- name: ItsProjectIsGone :one
+SELECT EXISTS (SELECT 1 FROM domains d JOIN hosting_accounts a ON a.id = d.project_id WHERE d.id = @id AND a.removed_at IS NOT NULL)::boolean;
+
+-- name: DomainGone :exec
+-- Nobody can have it back any more.
+UPDATE domains SET state = 'ended', ended_why = 'ran_out', ended_at = @now::timestamptz, problem = '', stuck = false, next_at = NULL WHERE id = @id;
+
+-- name: EndingOfDomain :one
+-- For how long a domain can be had back, as its registrar says of the ending.
+SELECT e.early_days, e.restore_days FROM domain_endings e WHERE e.name = @name AND e.registrar_id = @registrar_id;
+
+-- name: EndingToHaveBack :one
+-- An ending of which somebody has a domain already, whether it is on sale or not.
+SELECT sqlc.embed(e), sqlc.embed(p) FROM domain_endings e JOIN products p ON p.id = e.product_id WHERE e.name = @name;
 
 -- name: WarnedOfDomains :exec
 -- The staff know that these are not renewed.
@@ -220,7 +259,7 @@ SELECT sqlc.embed(d), coalesce(a.name, '')::text AS project_name, coalesce(l.nam
 FROM domains d JOIN registrars r ON r.id = d.registrar_id LEFT JOIN hosting_accounts a ON a.id = d.project_id LEFT JOIN hosting_accounts l ON l.id = d.lead_project_id
 LEFT JOIN zones z ON z.id = d.zone_id LEFT JOIN domain_endings e ON e.name = substr(d.name, strpos(d.name, '.') + 1)
 WHERE d.customer_id = @customer_id AND (sqlc.narg('id')::uuid IS NULL OR d.id = sqlc.narg('id'))
-    AND (d.state IN ('ordered', 'asked', 'active') OR d.ended_why = 'left' AND d.ended_at > @since::timestamptz)
+    AND (d.state IN ('ordered', 'asked', 'active', 'out') OR d.ended_why <> '' AND d.ended_at > @since::timestamptz)
 ORDER BY d.name, d.created_at;
 
 -- name: LeadDomain :exec

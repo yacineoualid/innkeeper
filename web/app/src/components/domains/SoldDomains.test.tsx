@@ -197,6 +197,73 @@ describe("the domains of customers", () => {
     expect(s.calls.renewed).toEqual(["unpaid.com"]);
   });
 
+  it("says how those that ran out come back, and ends their contract", async () => {
+    const out = {
+      state: SoldDomainState.OUT,
+      backUntil: timestampFromMs(Date.UTC(2028, 2, 14, 10)),
+    };
+    const s = server([
+      domain("over.com", { ...out, renewal: DomainRenewal.ENDS }),
+      domain("unpaid.com", {
+        ...out,
+        renewal: DomainRenewal.UNPAID,
+        billId: "i7",
+        billNumber: "INV-7",
+        backEarly: true,
+        backEarlyUntil: timestampFromMs(Date.UTC(2028, 1, 13, 10)),
+      }),
+      domain("paid.com", {
+        ...out,
+        renewal: DomainRenewal.RENEWS,
+        stuck: true,
+        problem: "it ran out although it is paid",
+      }),
+      domain("fine.com", { renewal: DomainRenewal.RENEWS }),
+    ]);
+    const { container } = renderWithApi(<SoldDomains canManage />, s.transport);
+    const list = await screen.findByRole("list", { name: "Ran out" });
+    const [over, unpaid] = within(list).getAllByRole("listitem");
+    expect(within(list).getAllByRole("listitem")).toHaveLength(2);
+    expect(over).toHaveTextContent(/over\.com\s*Ran out/);
+    expect(over).toHaveTextContent("Ran out on January 4, 2028, at Openprovider");
+    expect(over).toHaveTextContent(
+      "Its contract has ended, and its owners can order it back. That costs you more than a year now. It is possible until March 14, 2028.",
+    );
+    expect(within(over as HTMLElement).queryByRole("button")).toBeNull();
+    expect(unpaid).toHaveTextContent(
+      "INV-7 is not paid. Once it is, Innkeeper gets the domain back. That costs you a year now, until February 13, 2028.",
+    );
+    expect(screen.getByRole("list", { name: "Registered" })).toHaveTextContent(/^fine\.com/);
+    const paid = within(screen.getByRole("list", { name: "On their way" }));
+    expect(
+      paid.getByText(/^Its next year is paid\. That costs you more than a year now/),
+    ).toBeVisible();
+    expect(paid.getAllByRole("button").map((b) => b.ariaLabel)).toEqual([
+      "Have it back now…: paid.com",
+      "End its contract…: paid.com",
+    ]);
+    await expectAccessible(container);
+
+    fireEvent.click(paid.getByRole("button", { name: /^Have it back now/ }));
+    expect(paid.getByText(/^Innkeeper gets paid\.com back at once\./)).toHaveTextContent(
+      "You pay Openprovider for that, and more than for a year, and nobody can take it back.",
+    );
+    fireEvent.click(paid.getByRole("button", { name: "Cancel" }));
+    fireEvent.click(paid.getByRole("button", { name: /^End its contract/ }));
+    expect(paid.getByText(/^Innkeeper does not get paid\.com back\./)).toBeVisible();
+    fireEvent.click(paid.getByRole("button", { name: "Cancel" }));
+    fireEvent.click(paid.getByRole("button", { name: /^End its contract/ }));
+    expect(s.calls.given).toEqual([]);
+    fireEvent.click(paid.getByRole("button", { name: "End the contract of paid.com" }));
+    await waitFor(() => expect(s.calls.given).toEqual(["paid.com"]));
+
+    const other = within(unpaid as HTMLElement);
+    fireEvent.click(other.getByRole("button", { name: /^Have it back now/ }));
+    expect(other.getByText(/^Innkeeper gets unpaid\.com back/)).not.toHaveTextContent("more than");
+    fireEvent.click(other.getByRole("button", { name: "Have unpaid.com back" }));
+    await waitFor(() => expect(s.calls.renewed).toEqual(["unpaid.com"]));
+  });
+
   it("shows what was noticed at the registrar until somebody has seen it", async () => {
     const s = server([
       domain("a.com", { notice: DomainNotice.RENEWED }),

@@ -49,7 +49,8 @@ export function SoldDomains({ canManage }: { canManage: boolean }) {
     (d) => !look || d.name.includes(look) || d.customerName.toLowerCase().includes(look),
   );
   const waiting = fits.filter((d) => underway(d) || d.stuck);
-  const there = fits.filter((d) => !underway(d) && !d.stuck && !over(d));
+  const out = fits.filter((d) => d.state === SoldDomainState.OUT && !d.stuck);
+  const there = fits.filter((d) => d.state === SoldDomainState.ACTIVE && !d.stuck);
   const gone = fits.filter((d) => !d.stuck && over(d));
   const shown = all ? there : there.slice(0, SHOWN);
   const list = (label: string, domains: SoldDomain[]) => (
@@ -85,6 +86,12 @@ export function SoldDomains({ canManage }: { canManage: boolean }) {
           <section className="flex flex-col gap-2">
             <h3 className="font-medium">On their way ({waiting.length})</h3>
             {list("On their way", waiting)}
+          </section>
+        )}
+        {out.length > 0 && (
+          <section className="flex flex-col gap-2">
+            <h3 className="font-medium">Ran out ({out.length})</h3>
+            {list("Ran out", out)}
           </section>
         )}
         {there.length > 0 && (
@@ -156,6 +163,7 @@ const states: Record<SoldDomainState, { tone: Tone; text: string }> = {
   [SoldDomainState.ACTIVE]: { tone: "success", text: "Registered" },
   [SoldDomainState.LOST]: { tone: "neutral", text: "Could not be had" },
   [SoldDomainState.ENDED]: { tone: "neutral", text: "Ended" },
+  [SoldDomainState.OUT]: { tone: "danger", text: "Ran out" },
 };
 
 type What = "retry" | "give up" | "renew" | "seen";
@@ -182,6 +190,7 @@ function Item({
 }) {
   const client = createClient(SoldDomainService, useTransport());
   const [asked, setAsked] = useState(false);
+  const [ends, setEnds] = useState(false);
   const [busy, setBusy] = useState<What>();
   const [error, setError] = useState<string>();
   const does: Record<What, (request: { id: string }) => Promise<unknown>> = {
@@ -197,15 +206,17 @@ function Item({
       await does[what]({ id: d.id });
       await onChange();
       setAsked(false);
+      setEnds(false);
     } catch (e) {
       setError(errorMessage(e));
     } finally {
       setBusy(undefined);
     }
   }
+  const ranOut = d.state === SoldDomainState.OUT;
   const facts = [
-    d.state === SoldDomainState.ACTIVE && d.endsAt
-      ? `until ${formatDate(d.endsAt)}`
+    [SoldDomainState.ACTIVE, SoldDomainState.OUT].includes(d.state) && d.endsAt
+      ? `${ranOut ? "ran out on" : "until"} ${formatDate(d.endsAt)}`
       : d.orderedAt && `ordered ${formatTime(d.orderedAt)}`,
     `at ${registrarInfo(d.registrar).name}${d.trial ? ", for trying out" : ""}`,
     d.projectName
@@ -213,11 +224,15 @@ function Item({
       : d.nameServers.length > 0 && `DNS at ${d.nameServers.join(", ")}`,
   ].filter(Boolean);
   const state = states[d.state];
-  const early =
-    d.state === SoldDomainState.ACTIVE &&
-    (d.renewal === DomainRenewal.TRUSTED || d.renewal === DomainRenewal.UNPAID) &&
-    !!d.endsAt &&
-    timestampMs(d.endsAt) - Date.now() < SOON;
+  // The host can pay for another year itself, also of one that ran out: as long as somebody has a
+  // contract for it.
+  const early = ranOut
+    ? d.renewal !== DomainRenewal.ENDS
+    : d.state === SoldDomainState.ACTIVE &&
+      (d.renewal === DomainRenewal.TRUSTED || d.renewal === DomainRenewal.UNPAID) &&
+      !!d.endsAt &&
+      timestampMs(d.endsAt) - Date.now() < SOON;
+  const renewNow = ranOut ? "Have it back now…" : "Renew it now…";
   return (
     <li className="flex flex-col gap-2 py-3">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -278,9 +293,9 @@ function Item({
         </p>
       )}
       {error && <Notice tone="danger">{error}</Notice>}
-      {canManage && (underway(d) || d.stuck || early) && !asked && (
+      {canManage && (underway(d) || d.stuck || early) && !asked && !ends && (
         <div className="flex flex-wrap gap-3">
-          {(underway(d) || d.stuck) && (
+          {(underway(d) || (d.stuck && !(ranOut && early))) && (
             <Button
               busy={busy === "retry"}
               aria-label={`Go on now: ${d.name}`}
@@ -301,10 +316,19 @@ function Item({
           {early && (
             <Button
               disabled={!!busy}
-              aria-label={`Renew it now…: ${d.name}`}
+              aria-label={`${renewNow}: ${d.name}`}
               onClick={() => setAsked(true)}
             >
-              Renew it now…
+              {renewNow}
+            </Button>
+          )}
+          {early && ranOut && (
+            <Button
+              disabled={!!busy}
+              aria-label={`End its contract…: ${d.name}`}
+              onClick={() => setEnds(true)}
+            >
+              End its contract…
             </Button>
           )}
         </div>
@@ -312,14 +336,32 @@ function Item({
       {asked && early && (
         <div className="flex flex-col items-start gap-3">
           <p>
-            {d.name} is renewed for a year at once. You pay {registrarInfo(d.registrar).name} for
-            that, and nobody can take it back. The bill stays open.
+            {ranOut
+              ? `Innkeeper gets ${d.name} back at once. You pay ${registrarInfo(d.registrar).name} for that${d.backEarly ? "" : ", and more than for a year"}, and nobody can take it back.`
+              : `${d.name} is renewed for a year at once. You pay ${registrarInfo(d.registrar).name} for that, and nobody can take it back. The bill stays open.`}
           </p>
           <div className="flex flex-wrap gap-3">
             <Button variant="primary" busy={!!busy} onClick={() => void run("renew")}>
-              Renew {d.name}
+              {ranOut ? "Have" : "Renew"} {d.name}
+              {ranOut && " back"}
             </Button>
             <Button disabled={!!busy} onClick={() => setAsked(false)}>
+              Cancel
+            </Button>
+          </div>
+        </div>
+      )}
+      {ends && early && (
+        <div className="flex flex-col items-start gap-3">
+          <p>
+            Innkeeper does not get {d.name} back. The bill for that year is taken back, with what{" "}
+            {d.customerName} paid for it. They can still order the domain back in their panel.
+          </p>
+          <div className="flex flex-wrap gap-3">
+            <Button variant="danger" busy={!!busy} onClick={() => void run("give up")}>
+              End the contract of {d.name}
+            </Button>
+            <Button disabled={!!busy} onClick={() => setEnds(false)}>
               Cancel
             </Button>
           </div>
@@ -362,6 +404,22 @@ function NextYear({ domain: d }: { domain: SoldDomain }) {
   ) : (
     "Nobody has billed its next year."
   );
+  if (d.state === SoldDomainState.OUT) {
+    const by = d.backEarly && d.backEarlyUntil && `, until ${formatDate(d.backEarlyUntil)}`;
+    return (
+      <p className="text-fg-muted">
+        {d.renewal === DomainRenewal.ENDS ? (
+          "Its contract has ended, and its owners can order it back."
+        ) : d.renewal === DomainRenewal.RENEWS ? (
+          "Its next year is paid."
+        ) : (
+          <>{bill} Once it is, Innkeeper gets the domain back.</>
+        )}{" "}
+        That costs you {d.backEarly ? "a year" : "more than a year"} now{by}.
+        {d.backUntil && ` It is possible until ${formatDate(d.backUntil)}.`}
+      </p>
+    );
+  }
   if (d.renewal === DomainRenewal.ENDS) {
     return (
       <p className="text-fg-muted">Its contract ends, so it is not renewed and runs out then.</p>

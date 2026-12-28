@@ -60,8 +60,25 @@ INSERT INTO product_extras (product_id, kind, more) VALUES (@product_id, @kind, 
 SELECT * FROM product_prices WHERE product_id = ANY (@product_ids::uuid[]) AND ended_at IS NULL
 ORDER BY currency, array_position(ARRAY['once', 'month', 'quarter', 'half_year', 'year', 'two_years', 'three_years'], period);
 
+-- name: PriceWithFee :one
+-- A price that was never offered to all, as somebody pays a fee with it.
+SELECT * FROM product_prices WHERE product_id = @product_id AND currency = @currency AND period = @period AND amount = @amount AND setup = @setup AND tax_included = @tax_included
+ORDER BY created_at LIMIT 1;
+
+-- name: InsertPriceWithFee :one
+INSERT INTO product_prices (product_id, currency, period, amount, setup, tax_included, created_at, ended_at)
+VALUES (@product_id, @currency, @period, @amount, @setup, @tax_included, @now::timestamptz, @now::timestamptz) RETURNING *;
+
+-- name: FeeIsPaid :exec
+-- The fee was on the first bill. From now on, the contract has the same price as all others.
+UPDATE subscriptions s SET price_id = (
+    SELECT n.id FROM product_prices n WHERE n.product_id = f.product_id AND n.currency = f.currency AND n.period = f.period AND n.amount = f.amount AND n.tax_included = f.tax_included AND n.setup = 0
+    ORDER BY n.ended_at IS NOT NULL, n.created_at DESC LIMIT 1)
+FROM product_prices f WHERE s.id = @id AND NOT s.fresh AND f.id = s.price_id AND f.setup > 0 AND f.ended_at = f.created_at;
+
 -- name: ListAllPrices :many
-SELECT * FROM product_prices WHERE product_id = @product_id
+-- Without those that were never offered to all.
+SELECT * FROM product_prices WHERE product_id = @product_id AND ended_at IS DISTINCT FROM created_at
 ORDER BY created_at DESC, currency, array_position(ARRAY['once', 'month', 'quarter', 'half_year', 'year', 'two_years', 'three_years'], period);
 
 -- name: InsertPrice :exec

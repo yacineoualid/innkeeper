@@ -33,6 +33,7 @@ var (
 
 	domainStates = map[string]domainv1.SoldDomainState{
 		stateOrdered: domainv1.SoldDomainState_SOLD_DOMAIN_STATE_ORDERED, stateAsked: domainv1.SoldDomainState_SOLD_DOMAIN_STATE_ASKED, stateActive: domainv1.SoldDomainState_SOLD_DOMAIN_STATE_ACTIVE,
+		stateOut:  domainv1.SoldDomainState_SOLD_DOMAIN_STATE_OUT,
 		stateBack: domainv1.SoldDomainState_SOLD_DOMAIN_STATE_ORDERED,
 		stateLost: domainv1.SoldDomainState_SOLD_DOMAIN_STATE_LOST, stateEnded: domainv1.SoldDomainState_SOLD_DOMAIN_STATE_ENDED,
 	}
@@ -63,6 +64,9 @@ func domainMessage(r db.ListDomainsRow, c db.ContractsOfDomainsRow, unpaid bool,
 	}
 	if d.State == stateActive {
 		m.Notice = domainNotices[d.Noticed]
+	}
+	if d.State == stateOut {
+		m.BackEarly, m.BackEarlyUntil, m.BackUntil = d.BackEarly, moment(d.BackEarlyUntil), moment(d.BackUntil)
 	}
 	if c.ID == d.ID {
 		m.Renewal, _ = decide(c, unpaid, now)
@@ -150,6 +154,12 @@ func (s *Service) GiveUpSoldDomain(ctx context.Context, req *domainv1.GiveUpSold
 	if err != nil {
 		return nil, s.fail(ctx, "find a domain", err)
 	}
+	if d.State == stateOut {
+		if err := s.giveUpOut(ctx, d, by); err != nil {
+			return nil, s.fail(ctx, "give up a domain that ran out", err)
+		}
+		return &domainv1.GiveUpSoldDomainResponse{}, nil
+	}
 	if d.State != stateOrdered && d.State != stateAsked && d.State != stateBack {
 		return nil, errIsThere
 	}
@@ -203,6 +213,8 @@ type Ordered struct {
 	Late      bool
 	ProofOpen bool
 	LeftOut   string
+	// Back says that they had it, and get it back.
+	Back bool
 }
 
 // Ordered says how far the domain of an order is. Nil if it has none.
@@ -215,9 +227,23 @@ func (s *Service) Ordered(ctx context.Context, q *db.Queries, order uuid.UUID) (
 		return nil, err
 	}
 	out := &Ordered{Name: d.Name, Step: StepRegistry, ProofOpen: d.Proof == string(registrar.ProofOpen), LeftOut: d.LeftOut}
+	o, err := q.GetOrderDomain(ctx, order)
+	if err != nil && !store.IsNotFound(err) {
+		return nil, err
+	}
+	out.Back = o.BackID != nil
 	switch {
-	case d.State == stateLost:
+	case d.State == stateLost, d.State == stateEnded && out.Back:
 		out.Step = StepLost
+	case d.State == stateOut:
+		// Once it is paid. If its contract is over, that did not come true.
+		if c, _, err := s.contractOf(ctx, q, d.ID); err != nil {
+			return nil, err
+		} else if !c.GoesOn {
+			out.Step = StepLost
+		}
+		out.ProofOpen = false
+		return out, nil
 	case d.ReadyAt != nil:
 		out.Step = StepReady
 	case d.State == stateActive:

@@ -99,8 +99,8 @@ type SoldDomainServiceClient interface {
 	ListSoldDomains(context.Context, *v1.ListSoldDomainsRequest) (*v1.ListSoldDomainsResponse, error)
 	// RetrySoldDomain goes on at once with a domain that waits. FailedPrecondition if it does not.
 	RetrySoldDomain(context.Context, *v1.RetrySoldDomainRequest) (*v1.RetrySoldDomainResponse, error)
-	// RenewSoldDomain has a domain renewed for a year at once, whether that is paid or not. That costs the
-	// host money, and nobody can take it back. FailedPrecondition if its contract ends, or if it is
+	// RenewSoldDomain has a domain renewed for a year at once, whether that is paid or not. One that ran
+	// out is had back, for whatever the registrar takes for that. It costs the host money, and nobody can take it back. FailedPrecondition if its contract ends, or if it is
 	// renewed already.
 	RenewSoldDomain(context.Context, *v1.RenewSoldDomainRequest) (*v1.RenewSoldDomainResponse, error)
 	// SeenSoldDomain takes away what Innkeeper noticed of a domain: somebody has looked at it.
@@ -108,7 +108,8 @@ type SoldDomainServiceClient interface {
 	// SaveDomainRenewal says what happens to domains that nobody has paid when they have to be renewed.
 	SaveDomainRenewal(context.Context, *v1.SaveDomainRenewalRequest) (*v1.SaveDomainRenewalResponse, error)
 	// GiveUpSoldDomain ends the order of a domain that is not registered. The money for it goes back, and
-	// the customer hears of it. FailedPrecondition if it is registered, or could be.
+	// the customer hears of it. Of one that ran out and is paid, it ends the contract, and the year that was
+	// not to be had comes back. FailedPrecondition if it is registered, or could be.
 	GiveUpSoldDomain(context.Context, *v1.GiveUpSoldDomainRequest) (*v1.GiveUpSoldDomainResponse, error)
 }
 
@@ -126,8 +127,8 @@ type SoldDomainServiceHandler interface {
 	ListSoldDomains(context.Context, *v1.ListSoldDomainsRequest) (*v1.ListSoldDomainsResponse, error)
 	// RetrySoldDomain goes on at once with a domain that waits. FailedPrecondition if it does not.
 	RetrySoldDomain(context.Context, *v1.RetrySoldDomainRequest) (*v1.RetrySoldDomainResponse, error)
-	// RenewSoldDomain has a domain renewed for a year at once, whether that is paid or not. That costs the
-	// host money, and nobody can take it back. FailedPrecondition if its contract ends, or if it is
+	// RenewSoldDomain has a domain renewed for a year at once, whether that is paid or not. One that ran
+	// out is had back, for whatever the registrar takes for that. It costs the host money, and nobody can take it back. FailedPrecondition if its contract ends, or if it is
 	// renewed already.
 	RenewSoldDomain(context.Context, *v1.RenewSoldDomainRequest) (*v1.RenewSoldDomainResponse, error)
 	// SeenSoldDomain takes away what Innkeeper noticed of a domain: somebody has looked at it.
@@ -135,7 +136,8 @@ type SoldDomainServiceHandler interface {
 	// SaveDomainRenewal says what happens to domains that nobody has paid when they have to be renewed.
 	SaveDomainRenewal(context.Context, *v1.SaveDomainRenewalRequest) (*v1.SaveDomainRenewalResponse, error)
 	// GiveUpSoldDomain ends the order of a domain that is not registered. The money for it goes back, and
-	// the customer hears of it. FailedPrecondition if it is registered, or could be.
+	// the customer hears of it. Of one that ran out and is paid, it ends the contract, and the year that was
+	// not to be had comes back. FailedPrecondition if it is registered, or could be.
 	GiveUpSoldDomain(context.Context, *v1.GiveUpSoldDomainRequest) (*v1.GiveUpSoldDomainResponse, error)
 }
 

@@ -266,8 +266,20 @@ func (c *Client) Renew(ctx context.Context, name string, ends time.Time) error {
 	return err
 }
 
-// Restore implements registrar.Registrar.
-func (c *Client) Restore(ctx context.Context, name string) error {
+// Restore implements registrar.Registrar. In the first days after its end, OpenSRS still shows a
+// domain, and renews it. After that, it is redeemed, which costs more.
+func (c *Client) Restore(ctx context.Context, name string, early bool) error {
+	if early {
+		all, err := c.get(ctx, name, "all_info")
+		if err != nil {
+			return err
+		}
+		ends := day(all.text("expiredate"))
+		if ends.IsZero() {
+			return fmt.Errorf("%w: it does not say until when %s was registered", registrar.ErrLater, name)
+		}
+		return c.Renew(ctx, name, ends)
+	}
 	_, err := c.do(ctx, "REDEEM", domainObject, name, assoc{})
 	return err
 }

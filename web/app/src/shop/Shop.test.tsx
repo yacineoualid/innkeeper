@@ -767,6 +767,28 @@ describe("after an order", () => {
     expect(screen.queryByText(/^WordPress moves there by itself/)).toBeNull();
   });
 
+  it("says how a domain comes back that ran out, and that it did not", async () => {
+    const at = (step: DomainStep, more: object = {}) => ({
+      state: OrderState.ACCEPTED,
+      again: true,
+      registers: { name: "tulips.de", step, back: true, ...more },
+    });
+    const first = done(server(undefined, [at(DomainStep.REGISTRY)]), false);
+    const title = "tulips.de comes back once this is paid";
+    const part = within(await screen.findByRole("region", { name: title }));
+    expect(part.getByText(/^That usually takes some minutes then/)).toBeVisible();
+    // Nothing is made for it, so there are no steps.
+    expect(part.queryByRole("list")).toBeNull();
+    first.unmount();
+    const second = done(server(undefined, [at(DomainStep.READY)]), false);
+    expect(await screen.findByRole("heading", { name: "tulips.de is yours" })).toBeVisible();
+    second.unmount();
+    done(server(undefined, [at(DomainStep.LOST)]), false);
+    const lost = "tulips.de could not be had back";
+    expect(await screen.findByRole("heading", { name: lost })).toBeVisible();
+    expect(screen.getByText(/^This order has ended with that/)).toBeVisible();
+  });
+
   it("says that somebody else was faster", async () => {
     done(
       server(undefined, [

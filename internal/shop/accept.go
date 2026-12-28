@@ -211,6 +211,11 @@ func (s *Service) become(ctx context.Context, tx pgx.Tx, q *db.Queries, o db.Ord
 		}
 		ordered.Voucher = &v
 	}
+	if row.Product.Kind == kindDomain {
+		if ordered.Until, err = s.cfg.Domains.BackUntil(ctx, q, o.ID); err != nil {
+			return err
+		}
+	}
 	sub, err := s.cfg.Sales.StartOrdered(ctx, q, ordered, now)
 	if err != nil {
 		return err
