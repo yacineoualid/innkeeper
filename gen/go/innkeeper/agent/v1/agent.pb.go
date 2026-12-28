@@ -20231,7 +20231,7 @@ func (*ListArrivalsRequest) Descriptor() ([]byte, []int) {
 
 type ListArrivalsResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The folder, such as /var/lib/innkeeper-agent/arrivals.
+	// The folder, such as /var/lib/innkeeper/agent/arrivals.
 	Folder string `protobuf:"bytes,1,opt,name=folder,proto3" json:"folder,omitempty"`
 	// By name; at most 1000 of them.
 	Arrivals []*Arrival `protobuf:"bytes,2,rep,name=arrivals,proto3" json:"arrivals,omitempty"`

@@ -33,7 +33,7 @@ With Apache 2.4, PHP 8.3 and MariaDB 10.11 on Ubuntu 24.04, and the rules of our
 
 ### First the list
 
-1. **Archives lie in a folder of the server**, `/var/lib/innkeeper-agent/arrivals`, where only root can write. A host copies them there with `scp` or `rsync`. *Console → Moves* shows what is in it. Uploading in the browser comes with slice 8, where customers need it.
+1. **Archives lie in a folder of the server**, `/var/lib/innkeeper/agent/arrivals`, where only root can write. A host copies them there with `scp` or `rsync`. *Console → Moves* shows what is in it. Uploading in the browser comes with slice 8, where customers need it.
 2. **A look comes first.** The agent reads the archive and makes its [manifest](0018-cpanel-account-archives.md); nothing is written. From it comes a list of everything, each with one of four words:
    - **comes along**;
    - **comes changed**, with what changes;

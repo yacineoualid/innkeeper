@@ -188,7 +188,7 @@ function Row({
               size="sm"
               busy={busy === "look"}
               onClick={look}
-              aria-label={`Look into ${a.name}`}
+              aria-label={`Look into it: ${a.name}`}
             >
               Look into it
             </Button>

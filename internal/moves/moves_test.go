@@ -118,7 +118,7 @@ func (b *bed) agent(_ context.Context, node uuid.UUID, req *agentv1.AgentRequest
 	}
 	switch {
 	case req.GetListArrivals() != nil:
-		out := &agentv1.ListArrivalsResponse{Folder: "/var/lib/innkeeper-agent/arrivals"}
+		out := &agentv1.ListArrivalsResponse{Folder: "/var/lib/innkeeper/agent/arrivals"}
 		for name := range b.archives {
 			out.Arrivals = append(out.Arrivals, &agentv1.Arrival{Name: name, Bytes: 7})
 		}

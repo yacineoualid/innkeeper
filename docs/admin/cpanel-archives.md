@@ -1,6 +1,6 @@
 # Checking a cPanel account archive
 
-Innkeeper will import accounts from cPanel (plan §7.15, phase P4). The first part exists: `ik` can read a cPanel account archive and report what it holds and what an import would do with each part. It works offline: it does not unpack the archive, run anything from it or contact the control plane. The decisions behind it are in [ADR-0018](../adr/0018-cpanel-account-archives.md).
+*Console → Moves* [brings an account of cPanel here](moving-here.md), and shows before what comes along. `ik` can look into an archive without a server: it reports what the archive holds, by name. It works offline: it does not unpack the archive, run anything from it or contact the control plane. The decisions behind it are in [ADR-0018](../adr/0018-cpanel-account-archives.md).
 
 `ik` comes with the `innkeeper-agent` package. You can also build it from source with `make build` and run `dist/linux_<arch>/ik`.
 
@@ -51,12 +51,10 @@ The report holds no password hash, private key or cron command: password hashes 
 
 ## What does not move
 
-These are shown but not imported:
+[The guide to moving](moving-here.md#what-to-know) says it for each part. These are shown but never imported:
 
 - forwarders that send mail to a program or a file;
 - Exim filters, Mailman lists, calendars and contacts, and custom Apache configuration (`userconfig`, `httpfiles`);
 - database grants on the whole server, on single tables or on name patterns;
 - document roots and FTP directories outside the home directory;
 - the account's cPanel password: Innkeeper sign-in uses passkeys, so the customer gets an invitation instead.
-
-The import itself comes in phase P4.

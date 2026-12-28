@@ -133,6 +133,14 @@ let pgPassword = "";
 const moved = { domain: "moved.iktest", site: "moved" };
 // Its mail: a mailbox with a password that Innkeeper makes, and a small one.
 const mail = { box: "anna", password: "", small: "bert", smallPassword: "correct horse battery" };
+/** Accounts of cPanel that come here: one as hosts have them, and one whose owner is up to no good. */
+const arriving = {
+  name: "e2ecarla",
+  domain: "carla.iktest",
+  uid: "",
+  other: "e2emallet",
+  others: "mallet.iktest",
+};
 /** What post.sh is asked of the mailbox. */
 const mailbox = () => [account, uid, moved.domain, mail.box, mail.password] as const;
 const app = { name: "api", site: "app", domain: "app.innkeeper.test", prefix: "/api" };
@@ -3749,11 +3757,142 @@ test("keeps the name server from floods and from the project, and mends it", asy
   systemCheck("dns-lost", account, uid, moved.domain);
 });
 
+/** Looks into an archive, and has its account come here with the choices of decide. */
+async function moveHere(name: string, decide?: () => Promise<void>) {
+  await page.goto("/console/moves");
+  await page.getByRole("button", { name: `Look into it: cpmove-${name}.tar.gz` }).click();
+  await expect(page.getByRole("heading", { name, level: 1 })).toBeVisible({ timeout: 60_000 });
+  const start = page.getByRole("button", { name: `Move ${name} here` });
+  await expect(start).toBeVisible({ timeout: 60_000 });
+  const plan = page.getByLabel("Plan", { exact: true });
+  if (await plan.isVisible()) await plan.selectOption({ label: "Limits of its own" });
+  if (decide) await decide();
+  await expect(start).toBeEnabled();
+  await start.click();
+  await confirmIfAsked(
+    () =>
+      expect(page.getByText(/It is (on its way here|here, and not live yet)/)).toBeVisible({
+        timeout: 2_000,
+      }),
+    30_000,
+  );
+  await expect(page.getByRole("heading", { name: "It is here, and not live yet" })).toBeVisible({
+    timeout: 4 * 60_000,
+  });
+}
+
+/** Opens a moved project to the world, and returns its UID. */
+async function goLive() {
+  await page.getByRole("button", { name: "Go live" }).click();
+  await confirmIfAsked(
+    () => expect(page.getByText("It is live", { exact: true })).toBeVisible({ timeout: 2_000 }),
+    30_000,
+  );
+}
+
+// ADR-0060. The archives are made up: nobody of the project has cPanel.
+test("brings an account of cPanel here, which goes live when somebody says so", async () => {
+  test.skip(!canCheckSystem || siteState !== "Ready", "IK_SYSTEM_CHECK is not set, or no edge");
+  test.setTimeout(12 * 60_000);
+  systemCheck("move-plant", arriving.name, "0", arriving.domain, arriving.other, arriving.others);
+  await page.goto("/console/moves");
+  const archives = page.getByRole("list", { name: /^Archives on/ }).first();
+  await expect(archives.getByText(`cpmove-${arriving.name}.tar.gz`)).toBeVisible();
+  await expectAccessible(page, "the archives on a server");
+
+  await moveHere(arriving.name, async () => {
+    // It says before what becomes of everything.
+    const sites = page.getByRole("region", { name: "Sites and domains" });
+    await expect(sites.getByText(`second-${arriving.domain}`, { exact: true })).toBeVisible();
+    await expect(sites.getByText(/^ ?In public_html\/blog, with PHP/)).toBeVisible();
+    await expect(
+      page.getByRole("region", { name: "Mail" }).getByText("Stays behind"),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("region", { name: "Scheduled jobs" }).getByText(/@reboot is not a schedule/),
+    ).toBeVisible();
+    await expectAccessible(page, "what becomes of an account");
+    await page.getByLabel("Time zone of its jobs").fill("Europe/Paris");
+    await expect(page.getByText(/\* \* \* \* \* \(Europe\/Paris\)/)).toBeVisible();
+  });
+  // One password was in its settings, the other nowhere.
+  const report = page.locator("section").filter({
+    has: page.getByRole("heading", { name: "What came of it" }),
+  });
+  await expect(report.getByText(/files in .* folders came along/)).toBeVisible();
+  await expect(report.getByText(/databases are here whole/)).toBeVisible();
+  await expect(
+    report.getByRole("listitem").filter({ hasText: `${arriving.name}_Old-1` }),
+  ).toContainText("public_html/settings.old.php");
+  await expect(report.getByText(`${arriving.name}_shop`, { exact: true })).toHaveCount(0);
+  await expectAccessible(page, "what came of a move");
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    report.getByRole("button", { name: "Save as a text" }).click(),
+  ]);
+  const text = readFileSync(await download.path(), "utf8");
+  expect(text).toContain(`Database user ${arriving.name}_shop: it has its old password.`);
+
+  const moveUrl = page.url();
+  arriving.uid = await ensureAccount(arriving.name);
+  systemCheck("move-closed", arriving.name, arriving.uid, arriving.domain);
+  await page.goto(moveUrl);
+  await goLive();
+  await page.getByRole("link", { name: `Open the project ${arriving.name}` }).click();
+  await openSection("Sites");
+  await expect(siteItem("carla-iktest").getByText("Ready", { exact: true })).toBeVisible({
+    timeout: 2 * 60_000,
+  });
+  systemCheck("move-live", arriving.name, arriving.uid, arriving.domain);
+});
+
+test("keeps what a hostile archive has in its own project", async () => {
+  test.skip(!canCheckSystem || !arriving.uid, "no account came here");
+  test.setTimeout(12 * 60_000);
+  const { name, domain, other, others } = arriving;
+  await moveHere(other, async () => {
+    // It has the domain of somebody else.
+    const sites = page.getByRole("region", { name: "Sites and domains" });
+    await expect(sites.getByText(`The project ${name} has it.`)).toBeVisible();
+    await expect(page.getByRole("button", { name: `Move ${other} here` })).toBeDisabled();
+    await page.getByRole("button", { name: `Leave it out: ${domain}` }).click();
+    await expect(sites.getByText(/You left it out/)).toBeVisible();
+  });
+  await expect(page.getByText(/statements? failed/)).toBeVisible();
+  const moveUrl = page.url();
+  const theirs = await ensureAccount(other);
+  await page.goto(moveUrl);
+  await goLive();
+  systemCheck("move-hostile", other, theirs, others, name, domain);
+  systemCheck("move-secrets", name, arriving.uid);
+
+  // One that writes through a link is not taken at all.
+  await page.goto("/console/moves");
+  await page.getByRole("button", { name: "Look into it: cpmove-sly.tar.gz" }).click();
+  await expect(page.getByText("This archive cannot be taken")).toBeVisible({ timeout: 60_000 });
+  await page.getByRole("button", { name: "Not now" }).click();
+  for (const archive of [name, other, "sly"]) {
+    const remove = page.getByRole("button", { name: `Delete cpmove-${archive}.tar.gz` });
+    await remove.click();
+    await page.getByRole("button", { name: "Delete it" }).click();
+    await confirmIfAsked(() => expect(remove).toHaveCount(0, { timeout: 2_000 }), 30_000);
+  }
+  await expect(page.getByText("No archives there").first()).toBeVisible();
+  for (const project of [name, other]) {
+    await page.goto("/console/accounts");
+    const item = accountItem(project);
+    await item.getByRole("button", { name: `Remove ${project}` }).click();
+    await item.getByRole("button", { name: `Remove ${project}` }).click();
+    await confirmIfAsked(() => expect(item).toHaveCount(0, { timeout: 2_000 }), 120_000);
+    systemCheck("move-gone", project, project === name ? arriving.uid : theirs);
+  }
+});
+
 // ADR-0043, decision 4: neither is in the project's backups as such, and both come back.
 test("puts a site and a domain back that somebody removed", async () => {
   test.skip(!canCheckSystem || siteState !== "Ready", "IK_SYSTEM_CHECK is not set, or no edge");
   test.setTimeout(8 * 60_000);
-  await openSection("Sites");
+  await openProject("Sites");
   const item = siteItem(moved.site);
   const domains = await item.getByRole("list", { name: `Domains of ${moved.site}` }).textContent();
   const removeSite = async () => {

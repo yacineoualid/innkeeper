@@ -70,7 +70,7 @@ func printable(s string) string {
 // Reasons why something in a home does not come along.
 const (
 	ReasonPanel  = "It is cPanel's own, and nothing here reads it."
-	ReasonMail   = "It is mail, which comes along by itself."
+	ReasonMail   = "It is mail, which stays on the old server for now."
 	ReasonKeys   = "SSH keys are in the project's settings here."
 	ReasonOurs   = "Innkeeper has files of its own there."
 	ReasonDevice = "It is a device or a pipe, and no file."

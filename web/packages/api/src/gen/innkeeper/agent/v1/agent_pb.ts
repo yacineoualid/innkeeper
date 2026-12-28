@@ -9926,7 +9926,7 @@ export const ListArrivalsRequestSchema: GenMessage<ListArrivalsRequest> = /*@__P
  */
 export type ListArrivalsResponse = Message<"innkeeper.agent.v1.ListArrivalsResponse"> & {
   /**
-   * The folder, such as /var/lib/innkeeper-agent/arrivals.
+   * The folder, such as /var/lib/innkeeper/agent/arrivals.
    *
    * @generated from field: string folder = 1;
    */

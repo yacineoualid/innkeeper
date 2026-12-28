@@ -40,6 +40,7 @@ type moveJob struct {
 	// are looked for in wanted.
 	home   *landing.Home
 	wanted []*wantedPassword
+	tries  int
 	// certs are the certificates that were in the archive, by domain.
 	certs map[string][]byte
 	seen  map[*agentv1.MoveDatabase]bool
@@ -49,7 +50,16 @@ type wantedPassword struct {
 	user  string
 	hash  *mysqlpass.Hash
 	found *agentv1.MovedPassword
+	// tried are the texts that were tested against the hash.
+	tried map[string]bool
 }
+
+// A try takes about half a millisecond, as MySQL made it slow on purpose. So there is an end to
+// it, however many files name a user: for each of them, and for all together.
+const (
+	maxTries    = 2000
+	maxAllTries = 20000
+)
 
 // run does a move. What it says of the parts goes into res; an error is why the
 // whole did not go well.
@@ -98,11 +108,20 @@ func (m *moves) run(ctx context.Context, q *agentv1.StartMoveRequest, res *agent
 		found := &agentv1.MovedPassword{User: w.GetUser()}
 		res.Passwords = append(res.Passwords, found)
 		if err == nil {
-			j.wanted = append(j.wanted, &wantedPassword{user: w.GetUser(), hash: h, found: found})
+			j.wanted = append(j.wanted, &wantedPassword{user: w.GetUser(), hash: h, found: found, tried: map[string]bool{}})
 		}
 	}
 	err = j.bring(ctx, a)
 	j.removeHidden()
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	// Emptying a database took its users' rights along.
+	for _, d := range q.GetDatabases() {
+		if err := j.databases.applyUsers(ctx, j.acct, d.GetEngine(), d.GetTo()); err != nil {
+			m.log.Error("give the users of a database their rights back; that is tried again soon", "account", j.acct, "database", d.GetTo(), "error", err)
+		}
+	}
 	if err != nil {
 		return err
 	}
@@ -337,6 +356,14 @@ func (j *moveJob) settings(name string, content []byte) {
 			continue
 		}
 		for _, t := range mysqlpass.Candidates(content, w.user) {
+			if w.tried[t] {
+				continue
+			}
+			if len(w.tried) >= maxTries || j.tries >= maxAllTries {
+				break
+			}
+			w.tried[t] = true
+			j.tries++
 			if !w.hash.Is(t) {
 				continue
 			}
