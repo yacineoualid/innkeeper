@@ -13,9 +13,9 @@
 #   programs.sh programs-host NAME UID KEY              a program of the host's: what its key may do
 #                                                       and what not, a call that comes twice, the
 #                                                       list of what happened, and a month's bills
-#   programs.sh programs-project NAME UID KEY DOMAIN    a program for the project alone: a record that
-#                                                       proves DOMAIN, a new version of an app, and
-#                                                       nothing of others
+#   programs.sh programs-project NAME UID KEY DOMAIN    a program for the project alone: it proves DOMAIN
+#                                                       with a record, and may not remove it; a new
+#                                                       version of an app, and nothing of others
 #   programs.sh programs-attacks NAME UID KEY           what a stranger cannot do, and that the key is
 #                                                       written nowhere
 #   programs.sh programs-over NAME UID KEY              KEY is good for nothing any more, and the
@@ -28,7 +28,7 @@ export LC_ALL=C.UTF-8
 here=$(dirname "$(readlink -f "$0")")
 examples=$here/../../examples/programs
 panel=http://127.0.0.1:8443
-nameserver=192.0.2.10
+nameserver=127.0.0.1 # where it always answers; the address of dns.sh is gone by now
 network=ikprog
 state=/var/tmp/ik-server-checks/programs
 authority=/var/lib/ik-server-checks/mail # of mail.sh, which the server trusts since its installation
@@ -160,6 +160,8 @@ programs-project)
 	other=$(sql "SELECT id FROM hosting_accounts WHERE id <> '$project' ORDER BY created_at LIMIT 1")
 	if [[ -n $other ]]; then expect "nor somebody else's" "$(call "$key" GET "/projects/$other/apps")" 404; fi
 
+	expect "it sees the domain" "$(call "$key" GET "/projects/$project/zones") $(answer '[.zones[].name] | join(" ")')" "200 $domain"
+	zone=$(answer '.zones[0].id')
 	word=$(head -c 30 /dev/urandom | base64 -w 0 | tr '+/' '-_')
 	proof() { dig +short +time=3 +tries=2 "@$nameserver" "_acme-challenge.$domain" TXT; }
 	CERTBOT_DOMAIN=$domain CERTBOT_VALIDATION=$word copied certificate.sh add
@@ -170,6 +172,7 @@ programs-project)
 		sleep 1
 	done
 	expect "and then not any more" "$(proof)" ""
+	expect "it may not remove the domain" "$(call "$key" DELETE "/zones/$zone")" 403
 
 	# shellcheck disable=SC2016 # it is for the project's own shell
 	expect "an app" "$(call "$key" POST "/projects/$project/apps" '{"kind": "PROCESS_KIND_WORKER", "name": "ikversion", "settings": {"command": "sleep infinity", "buildCommand": "echo a new version >> version.txt; echo built by $(id -un)"}}')" 200
