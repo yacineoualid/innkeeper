@@ -3896,7 +3896,7 @@ test("keeps what a hostile archive has in its own project", async () => {
 test("puts a site and a domain back that somebody removed", async () => {
   test.skip(!canCheckSystem || siteState !== "Ready", "IK_SYSTEM_CHECK is not set, or no edge");
   test.setTimeout(8 * 60_000);
-  await openSection("Sites");
+  await openProject("Sites");
   const item = siteItem(moved.site);
   const domains = await item.getByRole("list", { name: `Domains of ${moved.site}` }).textContent();
   const removeSite = async () => {

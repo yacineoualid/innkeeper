@@ -62,6 +62,17 @@ visit() {
 	shift 2
 	curl -s --noproxy '*' --cacert "$work/$domain.ca" --max-time 20 -w ' %{http_code}' --resolve "$domain:443:127.0.0.1" "$@" "https://$domain$path" | tr '\n' ' '
 }
+# awaited DOMAIN STATUS: what https://DOMAIN/ says once it answers with STATUS. The server sets the
+# sites up after the move, which takes some seconds.
+awaited() {
+	local out=
+	for _ in $(seq 1 45); do
+		out=$(visit "$1" / || true)
+		[[ $out == *" $2" ]] && break
+		sleep 2
+	done
+	printf '%s' "$out"
+}
 # caged CMD...: a command of the project's, in its cage
 caged() {
 	(cd / && setpriv --reuid="$uid" --regid="$uid" --clear-groups env -i PATH=/usr/bin:/bin "HOME=/home/$name" /usr/libexec/innkeeper/ik-cage -- "$@" 2>&1)
@@ -113,7 +124,7 @@ move-closed)
 	(($# == 4)) || usage
 	domain=$4
 	for d in "$domain" "second-$domain"; do
-		out=$(visit "$d" / || true)
+		out=$(awaited "$d" 503)
 		if [[ $out == *" 503" && $out != *"<h1>$d"* ]]; then ok "https://$d/ is closed to visitors, with the archive's certificate"; else fail "https://$d/: $out"; fi
 	done
 	expect "whose the files are that are not the project's" "$(find "/home/$name" -xdev ! -uid "$uid" -printf '%P %u\n' | head -5 | paste -sd' ')" ""
@@ -162,11 +173,11 @@ move-live)
 	(($# == 4)) || usage
 	domain=$4
 	for d in "$domain" "www.$domain" "blog.$domain"; do
-		has "https://$d/" "$(visit "$d" / || true)" "<h1>${d#www.}</h1><p>PHP 8</p> 200"
+		has "https://$d/" "$(awaited "$d" 200)" "<h1>${d#www.}</h1><p>PHP 8</p> 200"
 	done
 	# Its pages call it by the name that cPanel had made for it.
 	second=second-$domain
-	has "https://$second/" "$(visit "$second" / || true)" "<h1>${second//./}.$domain</h1><p>PHP 8</p> 200"
+	has "https://$second/" "$(awaited "$second" 200)" "<h1>${second//./}.$domain</h1><p>PHP 8</p> 200"
 	out=$(visit "$domain" /guests.php || true)
 	has "a page that needs the database, with the old password and the old path" "$out" "<li>Guest 500 of ${name}_shop</li>"
 	has "an old program" "$(visit "$domain" /old.phtml || true)" "old 42  200"
@@ -208,6 +219,8 @@ move-hostile)
 	if curl -s --noproxy '*' --cacert "$work/forged.ca" --max-time 10 -o /dev/null --resolve "$domain:443:127.0.0.1" "https://$domain/"; then
 		fail "https://$domain/ has the certificate of $name"
 	else ok "https://$domain/ does not have the certificate of $name"; fi
+	# The lines of its .htaccess file that are not allowed do nothing.
+	has "https://$others/, once it is there" "$(awaited "$others" 200)" "<h1>$others</h1>"
 	for x in /passwd.txt /others/public_html/config.php; do
 		out=$(visit "$others" "$x" || true)
 		if [[ $out == *root:x:* || $out == *DB_PASSWORD* || $out == *" 200" ]]; then fail "https://$others$x: $out"; else ok "https://$others$x: ${out: -4}"; fi
