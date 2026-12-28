@@ -94,7 +94,9 @@ For the server: webmail is [Roundcube](https://roundcube.net), and Innkeeper dow
 
 ## Addresses that lead to others
 
-`info@example.com` can lead to one or up to 50 addresses, here or at other providers. **All other addresses** says who gets what nobody has: refuse it, or let one mailbox take it, along with much spam.
+`info@example.com` can lead to one or up to 50 addresses, here or at other providers. If there is a mailbox of the same name, it keeps its mail, and the others get copies.
+
+**All other addresses** says who gets what nobody has: refuse it, or let one mailbox take it, along with much spam.
 
 What goes on to another provider gets a sender of this server, such as `SRS0=…@host1.example.com`. Otherwise the next one sees mail for `far.example` that comes from here, and refuses it. A report of failure still finds its way back.
 

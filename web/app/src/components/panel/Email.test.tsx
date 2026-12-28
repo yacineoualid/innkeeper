@@ -671,6 +671,13 @@ describe("Email", () => {
       name: "sales",
       to: ["anna@example.com", "bert@far.example"],
     });
+    // One with the name of a mailbox sends copies on.
+    click("Add an address");
+    type("Name", "anna");
+    type("Leads to", "x@far.example");
+    click("Add the address");
+    expect(await screen.findByText("Copies go to x@far.example")).toBeVisible();
+    expect(screen.getByText("to its mailbox, and copies to x@far.example")).toBeVisible();
     click("Change info@example.com");
     expect(screen.getByLabelText("Leads to")).toHaveValue("anna@example.com\nx@far.example");
     click("Cancel");

@@ -75,13 +75,15 @@
         "quota_bytes": 1073741824,
         "password_scheme": "sha512-crypt",
         "mailbox_bytes": 40,
-        "mailbox_files": 2
+        "mailbox_files": 2,
+        "messages": 2
       },
       {
         "address": "sales@example.com",
         "password_scheme": "locked",
         "mailbox_bytes": 0,
-        "mailbox_files": 0
+        "mailbox_files": 0,
+        "messages": 0
       }
     ],
     "forwarders": [
@@ -163,7 +165,9 @@
       "example.com"
     ],
     "autoresponders": 1,
-    "default_mailbox_bytes": 17
+    "default_mailbox_bytes": 17,
+    "default_messages": 1,
+    "format": "maildir"
   },
   "databases": {
     "mysql": [

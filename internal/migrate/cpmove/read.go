@@ -176,6 +176,8 @@ type scanner struct {
 	mailEtc     map[string]*mailEtc // homedir/etc/DOMAIN files, by domain
 	mailboxes   map[string]*mailbox // homedir/mail/DOMAIN/LOCAL, by "domain/local"
 	autorespond map[string]bool     // addresses with an autoresponder
+	answers     map[string]*Answer  // what they answer, by address
+	dkim        map[string][]byte   // private keys, by domain
 	pgsql       []Database
 	mysql       []Database
 	sshKeys     []byte
@@ -189,7 +191,7 @@ type scanner struct {
 
 type mailEtc struct{ passwd, shadow, quota []byte }
 
-type mailbox struct{ bytes, files int64 }
+type mailbox struct{ bytes, files, messages int64 }
 
 func newScanner(m *Manifest, lim Limits) *scanner {
 	return &scanner{
@@ -207,6 +209,8 @@ func newScanner(m *Manifest, lim Limits) *scanner {
 		mailEtc:     map[string]*mailEtc{},
 		mailboxes:   map[string]*mailbox{},
 		autorespond: map[string]bool{},
+		answers:     map[string]*Answer{},
+		dkim:        map[string][]byte{},
 		secrets:     map[string][]byte{},
 	}
 }
@@ -375,6 +379,10 @@ func (s *scanner) entry(h *tar.Header, r io.Reader) error {
 			return nil
 		}
 		s.m.Home.HardLinks++
+		if in, ok := strings.CutPrefix(rel, "homedir/mail/"); ok {
+			// Dovecot copies a message from one folder to another so.
+			s.mailFile(in, 0)
+		}
 	case tar.TypeReg, tar.TypeGNUSparse, 0:
 		if h.Size < 0 {
 			return fmt.Errorf("%w: entry %q has a negative size", ErrFormat, rel)
@@ -481,7 +489,9 @@ func (s *scanner) metaFile(rel, top, sub string, h *tar.Header, r io.Reader) err
 	case top == "apache_tls" && flat:
 		s.certs[sub], err = s.slurp(rel, h, r)
 	case top == "domainkeys" && strings.HasPrefix(sub, "private/") && !strings.Contains(sub[len("private/"):], "/"):
-		s.m.DKIM = append(s.m.DKIM, sub[len("private/"):])
+		d := sub[len("private/"):]
+		s.m.DKIM = append(s.m.DKIM, d)
+		s.dkim[strings.ToLower(d)], err = s.slurp(rel, h, r)
 	case sub == "" && (top == "shell" || top == "quota" || top == "homedir_paths" || top == "version" || top == "shadow"):
 		s.small[top], err = s.slurp(rel, h, r)
 	}
@@ -529,27 +539,73 @@ func (s *scanner) homeFile(sub string, h *tar.Header, r io.Reader) error {
 		s.sshKeys = b
 		s.m.SSHKeys = countLines(b, func(l string) bool { return !strings.HasPrefix(l, "#") })
 	case len(parts) == 2 && parts[0] == ".autorespond":
-		a := strings.TrimSuffix(strings.TrimSuffix(parts[1], ".json"), ".conf")
-		if strings.Contains(a, "@") {
-			s.autorespond[a] = true
+		name := strings.TrimSuffix(strings.TrimSuffix(parts[1], ".json"), ".conf")
+		if !strings.Contains(name, "@") {
+			break
 		}
-	case parts[0] == "mail":
-		// mail/DOMAIN/LOCAL/... is a mailbox; anything else in mail/ (cur,
-		// new, tmp and .Folders) is the account's own mailbox.
-		if len(parts) >= 4 && strings.Contains(parts[1], ".") && !strings.HasPrefix(parts[1], ".") {
-			k := parts[1] + "/" + parts[2]
-			mb := s.mailboxes[k]
-			if mb == nil {
-				mb = &mailbox{}
-				s.mailboxes[k] = mb
-			}
-			mb.bytes += h.Size
-			mb.files++
+		s.autorespond[name] = true
+		b, err := s.slurp(rel, h, r)
+		if err != nil {
+			return err
+		}
+		a := s.answers[strings.ToLower(name)]
+		if a == nil {
+			a = &Answer{Address: strings.ToLower(name)}
+			s.answers[a.Address] = a
+		}
+		if name == parts[1] {
+			a.Text = string(b)
 		} else {
-			s.m.Mail.DefaultMailboxBytes += h.Size
+			a.Settings = string(b)
 		}
+	case parts[0] == "mail" && len(parts) > 1:
+		s.mailFile(sub[len("mail/"):], h.Size)
 	}
 	return nil
+}
+
+// OwnMailbox is what InMail calls the mailbox of the account itself.
+const OwnMailbox = "."
+
+// InMail says of a file below homedir/mail in whose mailbox it is, as DOMAIN/LOCAL,
+// and its path there. What is in no domain's folder (cur, new, tmp and .Folders) is of
+// the account's own.
+func InMail(rel string) (mailbox, in string) {
+	parts := strings.SplitN(rel, "/", 3)
+	if len(parts) == 3 && strings.Contains(parts[0], ".") && !strings.HasPrefix(parts[0], ".") {
+		return parts[0] + "/" + parts[1], parts[2]
+	}
+	return OwnMailbox, rel
+}
+
+func (s *scanner) mailFile(rel string, size int64) {
+	k, in := InMail(rel)
+	message := isMessage(strings.Split(in, "/"))
+	if k == OwnMailbox {
+		s.m.Mail.DefaultMailboxBytes += size
+		s.m.Mail.DefaultMessages += message
+		return
+	}
+	mb := s.mailboxes[k]
+	if mb == nil {
+		mb = &mailbox{}
+		s.mailboxes[k] = mb
+	}
+	mb.bytes += size
+	mb.files++
+	mb.messages += message
+}
+
+// isMessage returns 1 for a file of a message, by its path in a mailbox: cur/NAME,
+// or .Sent/cur/NAME.
+func isMessage(in []string) int64 {
+	if len(in) == 3 && strings.HasPrefix(in[0], ".") {
+		in = in[1:]
+	}
+	if len(in) == 2 && (in[0] == "cur" || in[0] == "new") {
+		return 1
+	}
+	return 0
 }
 
 // countLines counts the non-blank lines of b for which keep is true.

@@ -17,7 +17,8 @@ var panelNames = []string{
 	"_cpanel-dcv-test-record", "_acme-challenge",
 }
 
-// mailNames lead to the old server's mail, which stays there until it is moved.
+// mailNames lead to the old server's mail. It stays there if the domain's mail does
+// not come along; otherwise the mail here writes records of its own.
 var mailNames = []string{"mail", "autodiscover", "autoconfig", "_autodiscover._tcp"}
 
 func (p *maker) zones() {
@@ -78,6 +79,7 @@ func (p *maker) zone(domain string) {
 	var keep []zone.Record
 	var lost []string
 	address, mailHost := "", false
+	mail := slices.IndexFunc(p.Mail, func(d MailDomain) bool { return d.Name == domain })
 	for _, r := range all {
 		if r.Type == "A" && r.Name == zone.Top && old[r.Data] {
 			address = r.Data
@@ -94,6 +96,10 @@ func (p *maker) zone(domain string) {
 		switch {
 		case service(panelNames):
 			left++
+		case mail >= 0 && (here && service(mailNames) || r.Type == "MX" && p.oldHost(domain, strings.TrimSuffix(r.Data[strings.LastIndexByte(r.Data, ' ')+1:], "."), all, old)):
+			left++
+		case mail >= 0 && p.Mail[mail].Key != nil && r.Name == dkimSelector+"._domainkey":
+			left++ // the same key signs here, and has its record
 		case here && service(mailNames):
 			// It has to lead to the old server itself: the domain will not.
 			if aliased {
@@ -136,7 +142,7 @@ func (p *maker) zone(domain string) {
 		checked, _ = zone.Check(domain, good)
 	}
 	p.Zones = append(p.Zones, Zone{Domain: domain, Records: checked})
-	word, why := Comes, fmt.Sprintf("%d records. %d that led to the old server's websites or to cPanel are left out.", len(checked), left)
+	word, why := Comes, fmt.Sprintf("%d records. %d that led to the old server or to cPanel are left out: the sites and the mail here have their own.", len(checked), left)
 	if len(lost) > 0 {
 		word = Changes
 		why += " No site here has these names, which led to the old server: " + strings.Join(clip(lost), ", ") + "."

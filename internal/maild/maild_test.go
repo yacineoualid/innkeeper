@@ -51,8 +51,8 @@ func world(key string) World {
 		Projects: []Project{{Name: "shop", UID: 100000, Hourly: 500}, {Name: "blog", UID: 100001, Hourly: 500}},
 		Domains: []Domain{
 			{
-				Name: "shop.example", Project: "shop", Receives: true, Boxes: []string{"anna", "o'neil"}, Rest: "anna@shop.example", Selector: "ik1", Key: key,
-				Forwards: []Forward{{"info", []string{"anna@shop.example"}}, {"team", []string{"anna@shop.example", "x@far.example"}}},
+				Name: "shop.example", Project: "shop", Receives: true, Boxes: []string{"anna", "o'neil", "both"}, Rest: "anna@shop.example", Selector: "ik1", Key: key,
+				Forwards: []Forward{{"info", []string{"anna@shop.example"}}, {"team", []string{"anna@shop.example", "x@far.example"}}, {"both", []string{"x@far.example", "anna@shop.example"}}},
 			},
 			{Name: "blog.example", Project: "blog", Receives: true, Boxes: []string{"bert"}, Forwards: []Forward{{"anna", []string{"anna@shop.example"}}}},
 			{Name: "moving.example", Project: "shop", Boxes: []string{"anna"}, Rest: "anna@moving.example"},
@@ -85,6 +85,9 @@ func TestTables(t *testing.T) {
 		"addresses anna+news@shop.example":         "anna+news@shop.example",
 		"addresses info@shop.example":              "anna@shop.example",
 		"addresses team@shop.example":              "anna@shop.example,x@far.example",
+		"addresses both@shop.example":              "both@shop.example,x@far.example,anna@shop.example",
+		"addresses both+x@shop.example":            "both+x@shop.example,x@far.example,anna@shop.example",
+		"boxes both@shop.example":                  "OK",
 		"addresses nobody@shop.example":            "anna@shop.example",
 		"addresses nobody@blog.example":            "-",
 		"addresses postmaster@blog.example":        "admin@host.example",
@@ -174,6 +177,7 @@ func TestMay(t *testing.T) {
 		{"anna@shop.example", "team@shop.example", true},
 		{"anna@shop.example", "anything@shop.example", true}, // the rest is hers
 		{"anna@shop.example", "o'neil@shop.example", false},
+		{"anna@shop.example", "both@shop.example", false}, // a mailbox that sends her copies
 		{"anna@shop.example", "anna@blog.example", false}, // a stranger's address that leads to her
 		{"anna@shop.example", "bert@blog.example", false},
 		{"anna@shop.example", "x@far.example", false},

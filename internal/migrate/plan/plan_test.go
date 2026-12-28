@@ -130,7 +130,7 @@ func TestMake(t *testing.T) {
 	if !slices.Equal(slices.Sorted(slices.Values(p.Certificates)), []string{"example.com", "example.net", "example.org"}) {
 		t.Errorf("certificates %q", p.Certificates)
 	}
-	want(t, "mail", p.lines(Mail), "stays 1 mailbox: Mail stays")
+	want(t, "mail", p.lines(Mail), "comes info@example.com: 3 messages, with its password.")
 	want(t, "ftp", p.lines(FTP), "stays 1 login: ")
 }
 
@@ -152,8 +152,18 @@ func TestZones(t *testing.T) {
 		return b.String()
 	}
 	got := records(p, "example.com")
-	// The mail stays, so its records lead to the old server still.
-	want(t, "records", got, "@ MX 0 mail.example.com.\n", "mail A "+cpmovetest.IP+"\n", "shop CNAME shops.example.net.\n", "@ TXT some-verification=abc123\n", "@ TXT v=spf1")
+	// The mail comes along, and has records of its own here.
+	for _, bad := range []string{"MX", "mail ", "_domainkey"} {
+		if strings.Contains(got, bad) {
+			t.Errorf("%q is in\n%s", bad, got)
+		}
+	}
+	// Without mail here, its records lead to the old server still.
+	f := facts()
+	f.NoMail = "the server takes no mail"
+	p = Make(m, c, Choices{}, f)
+	got = records(p, "example.com")
+	want(t, "records", got, "@ MX 0 mail.example.com.\n", "mail A "+cpmovetest.IP+"\n", "default._domainkey TXT v=DKIM1", "shop CNAME shops.example.net.\n", "@ TXT some-verification=abc123\n", "@ TXT v=spf1")
 	for _, bad := range []string{"@ A", "www", "cpanel", "webmail", "ftp", "NS", "SOA"} {
 		if strings.Contains(got, bad) {
 			t.Errorf("%q is in\n%s", bad, got)
@@ -179,7 +189,7 @@ func TestZones(t *testing.T) {
 		t.Errorf("behind a router:\n%s", got)
 	}
 
-	f := facts()
+	f = facts()
 	f.ZoneTaken = func(d string) bool { return d == "example.net" }
 	p = Make(m, c, Choices{LeaveOut: []string{"example.org"}}, f)
 	if len(p.Zones) != 1 || p.Zones[0].Domain != "example.com" {

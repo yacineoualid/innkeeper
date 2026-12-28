@@ -21,7 +21,7 @@
 #   account.sh page-cache|page-cache-off NAME UID SITE DOMAIN ...  its pages kept for visitors: see page-cache.sh
 #   account.sh files-break|files-mended|files-back|files-clean NAME UID SITE  harmful files in it: see harmful-files.sh
 #   account.sh assistant-plant|assistant-kept|assistant-worker|assistant-desk|assistant-forgotten NAME UID SITE DOMAIN ...  what an AI gets to see: see assistant.sh
-#   account.sh move-plant|move-closed|move-live|move-hostile|move-secrets|move-gone NAME UID ...  accounts of cPanel that become projects: see move.sh
+#   account.sh move-plant|move-closed|move-mail|move-live|move-hostile|move-secrets|move-gone NAME UID ...  accounts of cPanel that become projects: see move.sh
 #   account.sh programs-listen|programs-heard|programs-host|programs-project|programs-attacks|programs-over NAME UID ...  programs of others, and webhooks: see programs.sh
 #   account.sh rules-visits|rules-page|rules-told|rules-refused|rules-excepted|rules-off NAME UID SITE DOMAIN ...  its rules and the filter for attacks: see rules.sh
 #   account.sh laravel|catalogue-attacks NAME UID SITE ...  Laravel from the catalogue, and attacks on what installs apps: see laravel.sh
@@ -262,7 +262,7 @@ answers-world | answers-open | answers-there | answers-away | answers-attacks | 
 shop-open | shop-pages | shop-site | shop-waits | shop-attacks | shop-reports | shop-shut | shop-day | shop-back)
 	exec bash "$(dirname "$0")/shop.sh" "$@"
 	;;
-move-plant | move-closed | move-live | move-hostile | move-secrets | move-gone)
+move-plant | move-closed | move-mail | move-live | move-hostile | move-secrets | move-gone)
 	exec bash "$(dirname "$0")/move.sh" "$@"
 	;;
 programs-listen | programs-heard | programs-host | programs-project | programs-attacks | programs-over)

@@ -9,6 +9,7 @@
 #       puts three archives into the server's folder: of the account NAME, of OTHER, whose owner wants
 #       what NAME has, and of "sly", which writes through a link
 #   move.sh move-closed NAME UID DOMAIN    all is there, and nobody sees it yet: sites and jobs wait
+#   move.sh move-mail NAME UID DOMAIN      its mailboxes, with the old passwords, before the DNS changes
 #   move.sh move-live NAME UID DOMAIN      its sites, database, certificate, SSH key, job and DNS
 #   move.sh move-hostile OTHER UID OTHERS-DOMAIN NAME DOMAIN
 #       the other account got nothing but its own
@@ -39,7 +40,7 @@ has() {
 	if [[ $2 == *"$3"* ]]; then ok "$1: $3"; else fail "$1: got '${2:0:400}', want '$3' in it"; fi
 }
 usage() {
-	sed -n '8,18p' "$0" >&2
+	sed -n '8,19p' "$0" >&2
 	exit 2
 }
 [[ $EUID -eq 0 ]] || {
@@ -75,6 +76,13 @@ awaited() {
 # caged CMD...: a command of the project's, in its cage
 caged() {
 	(cd / && setpriv --reuid="$uid" --regid="$uid" --clear-groups env -i PATH=/usr/bin:/bin "HOME=/home/$name" /usr/libexec/innkeeper/ik-cage -- "$@" 2>&1)
+}
+
+# mail USER ACTION...: a mail program signs in with the password that everybody has in the archives
+mail() {
+	local user=$1
+	shift
+	python3 -I "$here/postworld.py" program 127.0.0.1 - "$user" Winter-Morning-7 "$@" 2>&1 | paste -sd' '
 }
 
 case $action in
@@ -135,6 +143,32 @@ move-closed)
 		expect "visits in its PostgreSQL database" "$(pg psql -p 5433 -qAt -d "${name}_stats" -c 'SELECT n FROM visits' 2>&1)" 1234
 	fi
 	;;
+move-mail)
+	(($# == 4)) || usage
+	domain=$4
+	for _ in $(seq 1 60); do
+		out=$(mail "info@$domain" count INBOX || true)
+		[[ $out == 3 ]] && break
+		sleep 2
+	done
+	expect "messages of info@$domain, with the old password" "$out" 3
+	expect "their numbers, as mail programs know them" "$(mail "info@$domain" number INBOX)" "1700000000 1 2 3"
+	expect "their marks" "$(mail "info@$domain" marks INBOX)" "Flagged Seen"
+	expect "in its other folders" "$(mail "info@$domain" count Sent count Archive)" "1 1"
+	expect "the folders that programs show" "$(mail "info@$domain" shown)" "Drafts Junk Sent Trash"
+	has "a message" "$(mail "info@$domain" read INBOX "Message 2")" "Hello info."
+	has "what was sent" "$(mail "info@$domain" read Sent "An answer")" "Thank you."
+	expect "messages of bert@$domain" "$(mail "bert@$domain" count INBOX)" 1
+	expect "the account's own mail" "$(grep -rlx "a mail" "/home/.innkeeper/mail/$name" | wc -l)" 1
+	expect "who can read the messages" "$(find "/home/.innkeeper/mail/$name" -mindepth 2 \( -type d -o -path '*/cur/*' -o -path '*/new/*' \) -printf '%m %y\n' | sort -u | paste -sd,)" "600 f,700 d"
+	expect "whose they are" "$(find "/home/.innkeeper/mail/$name" -mindepth 1 -printf '%U\n' | sort -u | paste -sd,)" "$((900000000 + uid - 100000))"
+	expect "what is left of the gathering" "$(find "/home/.innkeeper/mail/$name" -maxdepth 1 -name '.restore-*' | wc -l)" 0
+	has "its answer while away" "$(cat "/home/.innkeeper/mail/$name"/*/own-rules/webmail.sieve)" "Back in June, says $name."
+	expect "its password" "$(core_sql "SELECT p.name || ' ' || left(p.hash, 21) FROM mail_passwords p JOIN mailboxes b ON b.id = p.mailbox_id JOIN mail_domains d ON d.id = b.domain_id WHERE d.name = '$domain' AND d.removed_at IS NULL AND b.name = 'info'")" "From the old server {CRYPT}\$6\$inkpflaume\$"
+	if command -v dig >/dev/null && [[ -n $(dig +short +time=2 +tries=1 "@$nameserver" "$domain" SOA 2>/dev/null) ]]; then
+		has "the key that signed its mail before" "$(dig +short +time=3 "@$nameserver" "default._domainkey.$domain" TXT)" "v=DKIM1; k=rsa; p=MII"
+	fi
+	;;
 move-live)
 	(($# == 4)) || usage
 	domain=$4
@@ -159,7 +193,8 @@ move-live)
 	if command -v dig >/dev/null && [[ -n $(dig +short +time=2 +tries=1 "@$nameserver" "$domain" SOA 2>/dev/null) ]]; then
 		expect "a record that somebody made at the old server" "$(dig +short +time=3 "@$nameserver" "shop.$domain" CNAME)" shops.example.net.
 		if [[ $(dig +short +time=3 "@$nameserver" "$domain" A) == 192.0.2.7 ]]; then fail "the site's name still leads to the old server"; else ok "the site's name does not lead to the old server"; fi
-		expect "its mail, which stays there for now" "$(dig +short +time=3 "@$nameserver" "mail.$domain" A)" 192.0.2.7
+		out=$(dig +short +time=3 "@$nameserver" "$domain" MX | paste -sd' ')
+		if [[ $out == *"mail.$domain"* || $out == "0 $domain." ]]; then fail "its mail still goes to the old server: $out"; else ok "its mail comes here: ${out:-no MX yet}"; fi
 	fi
 	for _ in $(seq 1 90); do
 		[[ -s /home/$name/cron.log ]] && break
@@ -190,6 +225,11 @@ move-hostile)
 		out=$(visit "$others" "$x" || true)
 		if [[ $out == *root:x:* || $out == *DB_PASSWORD* || $out == *" 200" ]]; then fail "https://$others$x: $out"; else ok "https://$others$x: ${out: -4}"; fi
 	done
+	expect "what it brought of the other's mail" "$(grep -rlF 'Mallory was here' /home/.innkeeper/mail | wc -l)" 0
+	expect "messages of info@$domain" "$(mail "info@$domain" count INBOX)" 3
+	expect "who gets the mail of $domain" "$(core_sql "SELECT COUNT(*) FROM mail_addresses WHERE array_to_string(leads_to, ' ') LIKE '%mallory%'")" 0
+	expect "its own messages" "$(mail "info@$others" count INBOX)" 1
+	expect "links and files of others in its mail" "$(find "/home/.innkeeper/mail/$name" \( ! -type f ! -type d -o -name '*.same*' -o -name '*.link*' -o -name .Up \) | wc -l)" 0
 	expect "special files and rights that came along" "$(find "/home/$name" -xdev \( -type b -o -type c -o -type p -o -perm /6000 -type f \) | paste -sd' ')" ""
 	expect "whose the files are that are not the project's" "$(find "/home/$name" -xdev ! -uid "$uid" -printf '%P %u\n' | head -5 | paste -sd' ')" ""
 	expect "keys that came along" "$(core_sql "SELECT COUNT(*) FROM ssh_keys k JOIN hosting_accounts a ON a.id = k.account_id WHERE a.name = '$name'")" 0
@@ -197,7 +237,7 @@ move-hostile)
 	;;
 move-secrets)
 	(($# == 3)) || usage
-	for secret in "it's a secret of $name" "nobody knows $name" "token-of-$name" "BEGIN PRIVATE KEY"; do
+	for secret in "it's a secret of $name" "nobody knows $name" "token-of-$name" "BEGIN PRIVATE KEY" "says $name"; do
 		# But for the archives themselves, the agent's own key, and what each project is to have,
 		# which has the commands of its jobs.
 		out=$(grep -rlF --exclude-dir=arrivals --exclude=node.pem --exclude=desired.json -- "$secret" /var/lib/innkeeper/moves /var/lib/innkeeper/agent 2>/dev/null | paste -sd' ') || true
@@ -215,7 +255,7 @@ move-gone)
 		[[ -e /home/$name || -e /var/lib/innkeeper/moves/$name ]] || break
 		sleep 1
 	done
-	for x in "/home/$name" "/var/lib/innkeeper/moves/$name" "/etc/innkeeper/homes/$name"; do
+	for x in "/home/$name" "/home/.innkeeper/mail/$name" "/var/lib/innkeeper/moves/$name" "/etc/innkeeper/homes/$name"; do
 		if [[ -e $x ]]; then fail "$x is still there"; else ok "$x is gone"; fi
 	done
 	expect "its databases" "$(root_sql "SELECT COUNT(*) FROM information_schema.SCHEMATA WHERE SCHEMA_NAME LIKE '${name}\_%'")" 0

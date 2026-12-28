@@ -382,8 +382,8 @@ func choices(c *movesv1.MoveChoices) (chosen, error) {
 	return out, nil
 }
 
-// plan makes the list for choices, with what is so now.
-func (s *Service) plan(ctx context.Context, q *db.Queries, a archived, c chosen) (*plan.Plan, error) {
+// plan makes the list for choices, with what is so now on a server.
+func (s *Service) plan(ctx context.Context, q *db.Queries, node uuid.UUID, a archived, c chosen) (*plan.Plan, error) {
 	f := plan.Facts{Now: s.cfg.Now()}
 	if err := s.cfg.Projects.PlanFacts(ctx, q, c.plan, &f); err != nil {
 		return nil, err
@@ -404,12 +404,18 @@ func (s *Service) plan(ctx context.Context, q *db.Queries, a archived, c chosen)
 		return nil, err
 	}
 	f.ZoneTaken = func(d string) bool { return slices.Contains(taken, d) }
-	var asked error
-	f.Whose = func(d string) string {
-		why, err := s.cfg.Projects.WhatStands(ctx, q, c.customer, d)
-		asked = errors.Join(asked, err)
-		return why
+	if f.NoMail, err = s.cfg.Projects.NoMailOn(ctx, q, node); err != nil {
+		return nil, err
 	}
+	var asked error
+	whose := func(forMail bool) func(string) string {
+		return func(d string) string {
+			why, err := s.cfg.Projects.WhatStands(ctx, q, c.customer, d, forMail)
+			asked = errors.Join(asked, err)
+			return why
+		}
+	}
+	f.Whose, f.WhoseMail = whose(false), whose(true)
 	p := plan.Make(a.manifest, a.contents, plan.Choices{Project: c.message.GetProjectName(), LeaveOut: c.message.GetLeaveOut(), TimeZone: c.message.GetTimeZone()}, f)
 	return p, asked
 }
@@ -443,7 +449,7 @@ func (s *Service) GetMove(ctx context.Context, req *movesv1.GetMoveRequest) (*mo
 	if err != nil {
 		return nil, s.fail(ctx, "read an archive", err)
 	}
-	p, err := s.plan(ctx, s.store.Queries(), a, c)
+	p, err := s.plan(ctx, s.store.Queries(), r.Move.NodeID, a, c)
 	if err != nil {
 		return nil, s.fail(ctx, "make the list of a move", err)
 	}
@@ -514,7 +520,7 @@ func (s *Service) StartMove(ctx context.Context, req *movesv1.StartMoveRequest) 
 		if err != nil {
 			return err
 		}
-		what, err := s.plan(ctx, q, a, c)
+		what, err := s.plan(ctx, q, m.NodeID, a, c)
 		if err != nil {
 			return err
 		}
@@ -523,7 +529,7 @@ func (s *Service) StartMove(ctx context.Context, req *movesv1.StartMoveRequest) 
 		}
 		c.message.ProjectName = what.Project
 		row := db.BeginMoveParams{ID: id, AccountID: &landed.Project.ID, Sites: landed.Sites, Jobs: landed.Jobs, Now: &now}
-		if row.OrderSealed, err = s.order(m, what); err != nil {
+		if row.OrderSealed, err = s.order(m, what, landed.Boxes); err != nil {
 			return err
 		}
 		list := &movesv1.GetMoveResponse{}
@@ -570,10 +576,15 @@ func lockMove(ctx context.Context, q *db.Queries, id uuid.UUID) (db.Move, error)
 }
 
 // order writes what the server is to do, sealed: it has hashes of passwords.
-func (s *Service) order(m db.Move, what *plan.Plan) ([]byte, error) {
+func (s *Service) order(m db.Move, what *plan.Plan, boxes []hosting.LandedBox) ([]byte, error) {
 	req := &agentv1.StartMoveRequest{Name: m.Arrival, Account: what.Project, OldHome: what.OldHome, Bytes: what.Bytes, Certificates: what.Certificates}
 	for _, d := range what.Databases {
 		req.Databases = append(req.Databases, &agentv1.MoveDatabase{Engine: d.Engine, Name: d.From, To: d.Name})
+	}
+	for _, b := range boxes {
+		if b.From != "" || b.Rules != "" {
+			req.Mailboxes = append(req.Mailboxes, &agentv1.MoveMailbox{Name: b.From, To: b.ID.String(), Address: b.Address, Rules: b.Rules})
+		}
 	}
 	o := order{Users: map[string]string{}}
 	for _, u := range what.Users {

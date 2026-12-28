@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 	"math"
+	"net/netip"
 	"slices"
 	"strings"
 	"time"
@@ -322,10 +323,6 @@ func (h mailHandler) AddMailDomain(ctx context.Context, req *hostingv1.AddMailDo
 		return nil, s.fail(ctx, "see whose a domain is", err)
 	}
 	id := uuid.New()
-	sealed, err := containerHandler(h).seal(key.Private, domainKeyAAD(id, key.Selector))
-	if err != nil {
-		return nil, s.fail(ctx, "seal a domain's key", err)
-	}
 	err = s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
 		a, err := lockProject(ctx, q, project)
 		if err != nil {
@@ -349,22 +346,7 @@ func (h mailHandler) AddMailDomain(ctx context.Context, req *hostingv1.AddMailDo
 		if err := s.claimed(ctx, q, a, name, domainForMail, now); err != nil {
 			return err
 		}
-		d, err := q.InsertMailDomain(ctx, db.InsertMailDomainParams{
-			ID: id, AccountID: a.ID, Name: name, Selector: key.Selector, PublicKey: key.Record, PrivateKey: sealed, CreatedBy: &p.UserID, Now: now,
-		})
-		if store.IsUniqueViolation(err) {
-			return connect.NewError(connect.CodeAlreadyExists, name+" has mail here already")
-		}
-		if err != nil {
-			return err
-		}
-		if _, err := audit.Append(ctx, q, now, audit.Event{
-			Action: audit.ActionMailDomainAdded, ActorUserID: &p.UserID, ActorIP: &ip, TargetType: "mail_domain", TargetID: d.ID.String(),
-			Details: map[string]string{"domain": name, "project": a.Name},
-		}); err != nil {
-			return err
-		}
-		return s.events.Publish(ctx, tx, jobs.Event{Type: EventMailChanged, Subject: d.ID.String()})
+		return h.insertDomain(ctx, tx, q, a, id, name, key, p.UserID, ip, now)
 	})
 	if err != nil {
 		return nil, s.fail(ctx, "add a domain with mail", err)
@@ -379,6 +361,31 @@ func (h mailHandler) AddMailDomain(ctx context.Context, req *hostingv1.AddMailDo
 		return nil, err
 	}
 	return &hostingv1.AddMailDomainResponse{Domain: all.GetDomains()[0]}, nil
+}
+
+// insertDomain adds a domain with mail to a project that is locked. The caller knows
+// that the project may have it.
+func (h mailHandler) insertDomain(ctx context.Context, tx pgx.Tx, q *db.Queries, a db.HostingAccount, id uuid.UUID, name string, key post.Key, by uuid.UUID, ip netip.Addr, now time.Time) error {
+	sealed, err := containerHandler(h).seal(key.Private, domainKeyAAD(id, key.Selector))
+	if err != nil {
+		return fmt.Errorf("seal a domain's key: %w", err)
+	}
+	_, err = q.InsertMailDomain(ctx, db.InsertMailDomainParams{
+		ID: id, AccountID: a.ID, Name: name, Selector: key.Selector, PublicKey: key.Record, PrivateKey: sealed, CreatedBy: &by, Now: now,
+	})
+	if store.IsUniqueViolation(err) {
+		return connect.NewError(connect.CodeAlreadyExists, name+" has mail here already")
+	}
+	if err != nil {
+		return err
+	}
+	if _, err := audit.Append(ctx, q, now, audit.Event{
+		Action: audit.ActionMailDomainAdded, ActorUserID: &by, ActorIP: &ip, TargetType: "mail_domain", TargetID: id.String(),
+		Details: map[string]string{"domain": name, "project": a.Name},
+	}); err != nil {
+		return err
+	}
+	return h.s.events.Publish(ctx, tx, jobs.Event{Type: EventMailChanged, Subject: id.String()})
 }
 
 func (h mailHandler) SetRest(ctx context.Context, req *hostingv1.SetRestRequest) (*hostingv1.SetRestResponse, error) {
@@ -473,18 +480,14 @@ func passwordName(name, usual string) (string, error) {
 	return name, nil
 }
 
-// nameTaken says why a domain cannot have a mailbox or an address of a name.
+// nameTaken says why a domain cannot have a mailbox of a name. An address of that name
+// may be there: its copies then go to others (ADR-0061, decision 5).
 func nameTaken(ctx context.Context, c mailChange, name string) error {
 	taken, err := c.q.MailNameTaken(ctx, db.MailNameTakenParams{DomainID: c.domain.ID, Name: name})
-	switch {
-	case err != nil:
-		return err
-	case taken.Mailbox:
-		return connect.NewError(connect.CodeAlreadyExists, "there is a mailbox "+name+"@"+c.domain.Name+" already")
-	case taken.Address:
-		return connect.NewError(connect.CodeAlreadyExists, name+"@"+c.domain.Name+" leads to others already: remove that first")
+	if err == nil && taken.Mailbox {
+		err = connect.NewError(connect.CodeAlreadyExists, "there is a mailbox "+name+"@"+c.domain.Name+" already")
 	}
-	return nil
+	return err
 }
 
 func (h mailHandler) CreateMailbox(ctx context.Context, req *hostingv1.CreateMailboxRequest) (*hostingv1.CreateMailboxResponse, error) {
@@ -793,7 +796,11 @@ func (h mailHandler) SaveMailAddress(ctx context.Context, req *hostingv1.SaveMai
 			return audit.Event{}, err
 		}
 		if taken.Mailbox {
-			return audit.Event{}, connect.NewError(connect.CodeAlreadyExists, "there is a mailbox "+name+"@"+c.domain.Name+" already")
+			// It keeps its mail without being asked to.
+			to = slices.DeleteFunc(to, func(a string) bool { return strings.EqualFold(a, name+"@"+c.domain.Name) })
+			if len(to) == 0 {
+				return audit.Event{}, connect.NewError(connect.CodeInvalidArgument, "the mailbox gets its mail anyway: enter who else is to have a copy")
+			}
 		}
 		if err := goesRound(ctx, c.q, name, c.domain.Name, to); err != nil {
 			return audit.Event{}, err

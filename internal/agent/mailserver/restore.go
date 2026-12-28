@@ -167,6 +167,18 @@ func (r *Return) Folder() string { return r.root.Name() }
 // Remove takes away what was gathered.
 func (r *Return) Remove() error { return r.root.RemoveAll(r.gather) }
 
+// Known reports why Dovecot does not know the mailbox: it does not run yet, or has not
+// read its settings again. Its folder may be there before.
+func (r *Return) Known(ctx context.Context) error {
+	return r.s.Run.Run(ctx, nil, "doveadm", "user", r.box.Address)
+}
+
+// Clear empties the mailbox, for mail that is to take its place. Only the mailbox of a
+// project that is held may be cleared, as nobody has used it.
+func (r *Return) Clear() error {
+	return errors.Join(r.root.RemoveAll(path.Join(r.box.ID, maildir)), r.root.RemoveAll(path.Join(r.box.ID, ownRules)), r.root.RemoveAll(path.Join(r.box.ID, rulesUsed)))
+}
+
 // Has returns by what the messages of a mailbox are known, and in how many bytes.
 func (r *Return) Has() (map[string]bool, uint64, error) {
 	out, size := map[string]bool{}, uint64(0)
@@ -265,6 +277,16 @@ func (r *Return) Take(name string, at time.Time, from io.Reader) error {
 	}
 	// When it came is the file's time, which mail programs show.
 	return errors.Join(r.own(to), r.root.Chtimes(to, at, at))
+}
+
+// TakeSame gathers a message that is the same file as one that was gathered already,
+// for this mailbox or for another of the project.
+func (r *Return) TakeSame(name string, of *Return, as string) error {
+	to := path.Join(r.gather, gathered, name)
+	if err := r.folder(path.Dir(to)); err != nil {
+		return err
+	}
+	return r.root.Link(path.Join(of.gather, gathered, as), to)
 }
 
 // Kept reports whether a file beside the messages is worth keeping: which numbers

@@ -20631,7 +20631,10 @@ type StartMoveRequest struct {
 	// The domains whose certificate comes along.
 	Certificates []string `protobuf:"bytes,7,rep,name=certificates,proto3" json:"certificates,omitempty"`
 	// How much room the files and databases need, as far as that is known.
-	Bytes         uint64 `protobuf:"varint,8,opt,name=bytes,proto3" json:"bytes,omitempty"`
+	Bytes uint64 `protobuf:"varint,8,opt,name=bytes,proto3" json:"bytes,omitempty"`
+	// The mailboxes whose messages come along. They are in the desired state, or will
+	// be soon.
+	Mailboxes     []*MoveMailbox `protobuf:"bytes,9,rep,name=mailboxes,proto3" json:"mailboxes,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -20722,6 +20725,85 @@ func (x *StartMoveRequest) GetBytes() uint64 {
 	return 0
 }
 
+func (x *StartMoveRequest) GetMailboxes() []*MoveMailbox {
+	if x != nil {
+		return x.Mailboxes
+	}
+	return nil
+}
+
+type MoveMailbox struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Its folder in the archive, below homedir/mail, such as example.com/info; "." for
+	// the account's own.
+	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	// The ID of the mailbox here, and its address.
+	To      string `protobuf:"bytes,2,opt,name=to,proto3" json:"to,omitempty"`
+	Address string `protobuf:"bytes,3,opt,name=address,proto3" json:"address,omitempty"`
+	// A Sieve script that answers mail while its owner is away; empty for none.
+	Rules         string `protobuf:"bytes,4,opt,name=rules,proto3" json:"rules,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MoveMailbox) Reset() {
+	*x = MoveMailbox{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[256]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MoveMailbox) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MoveMailbox) ProtoMessage() {}
+
+func (x *MoveMailbox) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[256]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MoveMailbox.ProtoReflect.Descriptor instead.
+func (*MoveMailbox) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{256}
+}
+
+func (x *MoveMailbox) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *MoveMailbox) GetTo() string {
+	if x != nil {
+		return x.To
+	}
+	return ""
+}
+
+func (x *MoveMailbox) GetAddress() string {
+	if x != nil {
+		return x.Address
+	}
+	return ""
+}
+
+func (x *MoveMailbox) GetRules() string {
+	if x != nil {
+		return x.Rules
+	}
+	return ""
+}
+
 type MoveDatabase struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// "mariadb" or "postgresql".
@@ -20735,7 +20817,7 @@ type MoveDatabase struct {
 
 func (x *MoveDatabase) Reset() {
 	*x = MoveDatabase{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[256]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[257]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20747,7 +20829,7 @@ func (x *MoveDatabase) String() string {
 func (*MoveDatabase) ProtoMessage() {}
 
 func (x *MoveDatabase) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[256]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[257]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20760,7 +20842,7 @@ func (x *MoveDatabase) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MoveDatabase.ProtoReflect.Descriptor instead.
 func (*MoveDatabase) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{256}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{257}
 }
 
 func (x *MoveDatabase) GetEngine() string {
@@ -20796,7 +20878,7 @@ type MovePassword struct {
 
 func (x *MovePassword) Reset() {
 	*x = MovePassword{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[257]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[258]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20808,7 +20890,7 @@ func (x *MovePassword) String() string {
 func (*MovePassword) ProtoMessage() {}
 
 func (x *MovePassword) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[257]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[258]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20821,7 +20903,7 @@ func (x *MovePassword) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MovePassword.ProtoReflect.Descriptor instead.
 func (*MovePassword) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{257}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{258}
 }
 
 func (x *MovePassword) GetUser() string {
@@ -20846,7 +20928,7 @@ type StartMoveResponse struct {
 
 func (x *StartMoveResponse) Reset() {
 	*x = StartMoveResponse{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[258]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[259]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20858,7 +20940,7 @@ func (x *StartMoveResponse) String() string {
 func (*StartMoveResponse) ProtoMessage() {}
 
 func (x *StartMoveResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[258]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[259]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20871,7 +20953,7 @@ func (x *StartMoveResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartMoveResponse.ProtoReflect.Descriptor instead.
 func (*StartMoveResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{258}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{259}
 }
 
 // ReadMoveRequest asks how a move does. The answer is NOT_FOUND if the server
@@ -20886,7 +20968,7 @@ type ReadMoveRequest struct {
 
 func (x *ReadMoveRequest) Reset() {
 	*x = ReadMoveRequest{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[259]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[260]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20898,7 +20980,7 @@ func (x *ReadMoveRequest) String() string {
 func (*ReadMoveRequest) ProtoMessage() {}
 
 func (x *ReadMoveRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[259]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[260]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20911,7 +20993,7 @@ func (x *ReadMoveRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadMoveRequest.ProtoReflect.Descriptor instead.
 func (*ReadMoveRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{259}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{260}
 }
 
 func (x *ReadMoveRequest) GetId() string {
@@ -20943,7 +21025,7 @@ type ReadMoveResponse struct {
 
 func (x *ReadMoveResponse) Reset() {
 	*x = ReadMoveResponse{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[260]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[261]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -20955,7 +21037,7 @@ func (x *ReadMoveResponse) String() string {
 func (*ReadMoveResponse) ProtoMessage() {}
 
 func (x *ReadMoveResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[260]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[261]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -20968,7 +21050,7 @@ func (x *ReadMoveResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadMoveResponse.ProtoReflect.Descriptor instead.
 func (*ReadMoveResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{260}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{261}
 }
 
 func (x *ReadMoveResponse) GetResult() *MoveResult {
@@ -21016,13 +21098,14 @@ type MoveResult struct {
 	Databases     []*MovedDatabase    `protobuf:"bytes,8,rep,name=databases,proto3" json:"databases,omitempty"`
 	Passwords     []*MovedPassword    `protobuf:"bytes,9,rep,name=passwords,proto3" json:"passwords,omitempty"`
 	Certificates  []*MovedCertificate `protobuf:"bytes,10,rep,name=certificates,proto3" json:"certificates,omitempty"`
+	Mailboxes     []*MovedMailbox     `protobuf:"bytes,11,rep,name=mailboxes,proto3" json:"mailboxes,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *MoveResult) Reset() {
 	*x = MoveResult{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[261]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[262]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -21034,7 +21117,7 @@ func (x *MoveResult) String() string {
 func (*MoveResult) ProtoMessage() {}
 
 func (x *MoveResult) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[261]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[262]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -21047,7 +21130,7 @@ func (x *MoveResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MoveResult.ProtoReflect.Descriptor instead.
 func (*MoveResult) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{261}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{262}
 }
 
 func (x *MoveResult) GetProblem() string {
@@ -21120,6 +21203,82 @@ func (x *MoveResult) GetCertificates() []*MovedCertificate {
 	return nil
 }
 
+func (x *MoveResult) GetMailboxes() []*MovedMailbox {
+	if x != nil {
+		return x.Mailboxes
+	}
+	return nil
+}
+
+type MovedMailbox struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Address  string                 `protobuf:"bytes,1,opt,name=address,proto3" json:"address,omitempty"`
+	Messages uint64                 `protobuf:"varint,2,opt,name=messages,proto3" json:"messages,omitempty"`
+	Bytes    uint64                 `protobuf:"varint,3,opt,name=bytes,proto3" json:"bytes,omitempty"`
+	// Why it did not get its messages, or not all.
+	Problem       string `protobuf:"bytes,4,opt,name=problem,proto3" json:"problem,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MovedMailbox) Reset() {
+	*x = MovedMailbox{}
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[263]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MovedMailbox) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MovedMailbox) ProtoMessage() {}
+
+func (x *MovedMailbox) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[263]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MovedMailbox.ProtoReflect.Descriptor instead.
+func (*MovedMailbox) Descriptor() ([]byte, []int) {
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{263}
+}
+
+func (x *MovedMailbox) GetAddress() string {
+	if x != nil {
+		return x.Address
+	}
+	return ""
+}
+
+func (x *MovedMailbox) GetMessages() uint64 {
+	if x != nil {
+		return x.Messages
+	}
+	return 0
+}
+
+func (x *MovedMailbox) GetBytes() uint64 {
+	if x != nil {
+		return x.Bytes
+	}
+	return 0
+}
+
+func (x *MovedMailbox) GetProblem() string {
+	if x != nil {
+		return x.Problem
+	}
+	return ""
+}
+
 type MoveLeft struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Why, such as "It is cPanel's own".
@@ -21133,7 +21292,7 @@ type MoveLeft struct {
 
 func (x *MoveLeft) Reset() {
 	*x = MoveLeft{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[262]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[264]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -21145,7 +21304,7 @@ func (x *MoveLeft) String() string {
 func (*MoveLeft) ProtoMessage() {}
 
 func (x *MoveLeft) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[262]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[264]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -21158,7 +21317,7 @@ func (x *MoveLeft) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MoveLeft.ProtoReflect.Descriptor instead.
 func (*MoveLeft) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{262}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{264}
 }
 
 func (x *MoveLeft) GetReason() string {
@@ -21203,7 +21362,7 @@ type MovedDatabase struct {
 
 func (x *MovedDatabase) Reset() {
 	*x = MovedDatabase{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[263]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[265]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -21215,7 +21374,7 @@ func (x *MovedDatabase) String() string {
 func (*MovedDatabase) ProtoMessage() {}
 
 func (x *MovedDatabase) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[263]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[265]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -21228,7 +21387,7 @@ func (x *MovedDatabase) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MovedDatabase.ProtoReflect.Descriptor instead.
 func (*MovedDatabase) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{263}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{265}
 }
 
 func (x *MovedDatabase) GetEngine() string {
@@ -21301,7 +21460,7 @@ type MovedPassword struct {
 
 func (x *MovedPassword) Reset() {
 	*x = MovedPassword{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[264]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[266]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -21313,7 +21472,7 @@ func (x *MovedPassword) String() string {
 func (*MovedPassword) ProtoMessage() {}
 
 func (x *MovedPassword) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[264]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[266]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -21326,7 +21485,7 @@ func (x *MovedPassword) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MovedPassword.ProtoReflect.Descriptor instead.
 func (*MovedPassword) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{264}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{266}
 }
 
 func (x *MovedPassword) GetUser() string {
@@ -21361,7 +21520,7 @@ type MovedCertificate struct {
 
 func (x *MovedCertificate) Reset() {
 	*x = MovedCertificate{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[265]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[267]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -21373,7 +21532,7 @@ func (x *MovedCertificate) String() string {
 func (*MovedCertificate) ProtoMessage() {}
 
 func (x *MovedCertificate) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[265]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[267]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -21386,7 +21545,7 @@ func (x *MovedCertificate) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MovedCertificate.ProtoReflect.Descriptor instead.
 func (*MovedCertificate) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{265}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{267}
 }
 
 func (x *MovedCertificate) GetDomain() string {
@@ -21414,7 +21573,7 @@ type DeleteArrivalRequest struct {
 
 func (x *DeleteArrivalRequest) Reset() {
 	*x = DeleteArrivalRequest{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[266]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[268]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -21426,7 +21585,7 @@ func (x *DeleteArrivalRequest) String() string {
 func (*DeleteArrivalRequest) ProtoMessage() {}
 
 func (x *DeleteArrivalRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[266]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[268]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -21439,7 +21598,7 @@ func (x *DeleteArrivalRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteArrivalRequest.ProtoReflect.Descriptor instead.
 func (*DeleteArrivalRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{266}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{268}
 }
 
 func (x *DeleteArrivalRequest) GetName() string {
@@ -21457,7 +21616,7 @@ type DeleteArrivalResponse struct {
 
 func (x *DeleteArrivalResponse) Reset() {
 	*x = DeleteArrivalResponse{}
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[267]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[269]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -21469,7 +21628,7 @@ func (x *DeleteArrivalResponse) String() string {
 func (*DeleteArrivalResponse) ProtoMessage() {}
 
 func (x *DeleteArrivalResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[267]
+	mi := &file_innkeeper_agent_v1_agent_proto_msgTypes[269]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -21482,7 +21641,7 @@ func (x *DeleteArrivalResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteArrivalResponse.ProtoReflect.Descriptor instead.
 func (*DeleteArrivalResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{267}
+	return file_innkeeper_agent_v1_agent_proto_rawDescGZIP(), []int{269}
 }
 
 var File_innkeeper_agent_v1_agent_proto protoreflect.FileDescriptor
@@ -22923,7 +23082,7 @@ const file_innkeeper_agent_v1_agent_proto_rawDesc = "" +
 	"bytes_read\x18\x03 \x01(\x04R\tbytesRead\x12\x14\n" +
 	"\x05bytes\x18\x04 \x01(\x04R\x05bytes\x12\x1a\n" +
 	"\bmanifest\x18\x05 \x01(\fR\bmanifest\x12\x1a\n" +
-	"\bcontents\x18\x06 \x01(\fR\bcontents\"\xa5\x02\n" +
+	"\bcontents\x18\x06 \x01(\fR\bcontents\"\xe4\x02\n" +
 	"\x10StartMoveRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x18\n" +
@@ -22932,7 +23091,13 @@ const file_innkeeper_agent_v1_agent_proto_rawDesc = "" +
 	"\tdatabases\x18\x05 \x03(\v2 .innkeeper.agent.v1.MoveDatabaseR\tdatabases\x12>\n" +
 	"\tpasswords\x18\x06 \x03(\v2 .innkeeper.agent.v1.MovePasswordR\tpasswords\x12\"\n" +
 	"\fcertificates\x18\a \x03(\tR\fcertificates\x12\x14\n" +
-	"\x05bytes\x18\b \x01(\x04R\x05bytes\"J\n" +
+	"\x05bytes\x18\b \x01(\x04R\x05bytes\x12=\n" +
+	"\tmailboxes\x18\t \x03(\v2\x1f.innkeeper.agent.v1.MoveMailboxR\tmailboxes\"a\n" +
+	"\vMoveMailbox\x12\x12\n" +
+	"\x04name\x18\x01 \x01(\tR\x04name\x12\x0e\n" +
+	"\x02to\x18\x02 \x01(\tR\x02to\x12\x18\n" +
+	"\aaddress\x18\x03 \x01(\tR\aaddress\x12\x14\n" +
+	"\x05rules\x18\x04 \x01(\tR\x05rules\"J\n" +
 	"\fMoveDatabase\x12\x16\n" +
 	"\x06engine\x18\x01 \x01(\tR\x06engine\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x0e\n" +
@@ -22949,7 +23114,7 @@ const file_innkeeper_agent_v1_agent_proto_rawDesc = "" +
 	"\n" +
 	"bytes_read\x18\x02 \x01(\x04R\tbytesRead\x12\x14\n" +
 	"\x05bytes\x18\x03 \x01(\x04R\x05bytes\x12\x0e\n" +
-	"\x02at\x18\x04 \x01(\tR\x02at\"\x9e\x03\n" +
+	"\x02at\x18\x04 \x01(\tR\x02at\"\xde\x03\n" +
 	"\n" +
 	"MoveResult\x12\x18\n" +
 	"\aproblem\x18\x01 \x01(\tR\aproblem\x12\x14\n" +
@@ -22962,7 +23127,13 @@ const file_innkeeper_agent_v1_agent_proto_rawDesc = "" +
 	"\tdatabases\x18\b \x03(\v2!.innkeeper.agent.v1.MovedDatabaseR\tdatabases\x12?\n" +
 	"\tpasswords\x18\t \x03(\v2!.innkeeper.agent.v1.MovedPasswordR\tpasswords\x12H\n" +
 	"\fcertificates\x18\n" +
-	" \x03(\v2$.innkeeper.agent.v1.MovedCertificateR\fcertificates\"T\n" +
+	" \x03(\v2$.innkeeper.agent.v1.MovedCertificateR\fcertificates\x12>\n" +
+	"\tmailboxes\x18\v \x03(\v2 .innkeeper.agent.v1.MovedMailboxR\tmailboxes\"t\n" +
+	"\fMovedMailbox\x12\x18\n" +
+	"\aaddress\x18\x01 \x01(\tR\aaddress\x12\x1a\n" +
+	"\bmessages\x18\x02 \x01(\x04R\bmessages\x12\x14\n" +
+	"\x05bytes\x18\x03 \x01(\x04R\x05bytes\x12\x18\n" +
+	"\aproblem\x18\x04 \x01(\tR\aproblem\"T\n" +
 	"\bMoveLeft\x12\x16\n" +
 	"\x06reason\x18\x01 \x01(\tR\x06reason\x12\x14\n" +
 	"\x05count\x18\x02 \x01(\x04R\x05count\x12\x1a\n" +
@@ -23078,7 +23249,7 @@ func file_innkeeper_agent_v1_agent_proto_rawDescGZIP() []byte {
 }
 
 var file_innkeeper_agent_v1_agent_proto_enumTypes = make([]protoimpl.EnumInfo, 16)
-var file_innkeeper_agent_v1_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 268)
+var file_innkeeper_agent_v1_agent_proto_msgTypes = make([]protoimpl.MessageInfo, 270)
 var file_innkeeper_agent_v1_agent_proto_goTypes = []any{
 	(ObjectState)(0),                      // 0: innkeeper.agent.v1.ObjectState
 	(FileFindingKind)(0),                  // 1: innkeeper.agent.v1.FileFindingKind
@@ -23352,28 +23523,30 @@ var file_innkeeper_agent_v1_agent_proto_goTypes = []any{
 	(*ReadLookRequest)(nil),               // 269: innkeeper.agent.v1.ReadLookRequest
 	(*ReadLookResponse)(nil),              // 270: innkeeper.agent.v1.ReadLookResponse
 	(*StartMoveRequest)(nil),              // 271: innkeeper.agent.v1.StartMoveRequest
-	(*MoveDatabase)(nil),                  // 272: innkeeper.agent.v1.MoveDatabase
-	(*MovePassword)(nil),                  // 273: innkeeper.agent.v1.MovePassword
-	(*StartMoveResponse)(nil),             // 274: innkeeper.agent.v1.StartMoveResponse
-	(*ReadMoveRequest)(nil),               // 275: innkeeper.agent.v1.ReadMoveRequest
-	(*ReadMoveResponse)(nil),              // 276: innkeeper.agent.v1.ReadMoveResponse
-	(*MoveResult)(nil),                    // 277: innkeeper.agent.v1.MoveResult
-	(*MoveLeft)(nil),                      // 278: innkeeper.agent.v1.MoveLeft
-	(*MovedDatabase)(nil),                 // 279: innkeeper.agent.v1.MovedDatabase
-	(*MovedPassword)(nil),                 // 280: innkeeper.agent.v1.MovedPassword
-	(*MovedCertificate)(nil),              // 281: innkeeper.agent.v1.MovedCertificate
-	(*DeleteArrivalRequest)(nil),          // 282: innkeeper.agent.v1.DeleteArrivalRequest
-	(*DeleteArrivalResponse)(nil),         // 283: innkeeper.agent.v1.DeleteArrivalResponse
-	(*v1.NodeFacts)(nil),                  // 284: innkeeper.node.v1.NodeFacts
-	(*timestamppb.Timestamp)(nil),         // 285: google.protobuf.Timestamp
-	(*durationpb.Duration)(nil),           // 286: google.protobuf.Duration
-	(v1.ServerService)(0),                 // 287: innkeeper.node.v1.ServerService
-	(*v1.EdgeCertificate)(nil),            // 288: innkeeper.node.v1.EdgeCertificate
-	(*v11.Listener)(nil),                  // 289: innkeeper.firewall.v1.Listener
-	(v11.Protocol)(0),                     // 290: innkeeper.firewall.v1.Protocol
+	(*MoveMailbox)(nil),                   // 272: innkeeper.agent.v1.MoveMailbox
+	(*MoveDatabase)(nil),                  // 273: innkeeper.agent.v1.MoveDatabase
+	(*MovePassword)(nil),                  // 274: innkeeper.agent.v1.MovePassword
+	(*StartMoveResponse)(nil),             // 275: innkeeper.agent.v1.StartMoveResponse
+	(*ReadMoveRequest)(nil),               // 276: innkeeper.agent.v1.ReadMoveRequest
+	(*ReadMoveResponse)(nil),              // 277: innkeeper.agent.v1.ReadMoveResponse
+	(*MoveResult)(nil),                    // 278: innkeeper.agent.v1.MoveResult
+	(*MovedMailbox)(nil),                  // 279: innkeeper.agent.v1.MovedMailbox
+	(*MoveLeft)(nil),                      // 280: innkeeper.agent.v1.MoveLeft
+	(*MovedDatabase)(nil),                 // 281: innkeeper.agent.v1.MovedDatabase
+	(*MovedPassword)(nil),                 // 282: innkeeper.agent.v1.MovedPassword
+	(*MovedCertificate)(nil),              // 283: innkeeper.agent.v1.MovedCertificate
+	(*DeleteArrivalRequest)(nil),          // 284: innkeeper.agent.v1.DeleteArrivalRequest
+	(*DeleteArrivalResponse)(nil),         // 285: innkeeper.agent.v1.DeleteArrivalResponse
+	(*v1.NodeFacts)(nil),                  // 286: innkeeper.node.v1.NodeFacts
+	(*timestamppb.Timestamp)(nil),         // 287: google.protobuf.Timestamp
+	(*durationpb.Duration)(nil),           // 288: google.protobuf.Duration
+	(v1.ServerService)(0),                 // 289: innkeeper.node.v1.ServerService
+	(*v1.EdgeCertificate)(nil),            // 290: innkeeper.node.v1.EdgeCertificate
+	(*v11.Listener)(nil),                  // 291: innkeeper.firewall.v1.Listener
+	(v11.Protocol)(0),                     // 292: innkeeper.firewall.v1.Protocol
 }
 var file_innkeeper_agent_v1_agent_proto_depIdxs = []int32{
-	284, // 0: innkeeper.agent.v1.EnrollRequest.facts:type_name -> innkeeper.node.v1.NodeFacts
+	286, // 0: innkeeper.agent.v1.EnrollRequest.facts:type_name -> innkeeper.node.v1.NodeFacts
 	30,  // 1: innkeeper.agent.v1.ConnectRequest.hello:type_name -> innkeeper.agent.v1.Hello
 	31,  // 2: innkeeper.agent.v1.ConnectRequest.heartbeat:type_name -> innkeeper.agent.v1.Heartbeat
 	32,  // 3: innkeeper.agent.v1.ConnectRequest.facts_changed:type_name -> innkeeper.agent.v1.FactsChanged
@@ -23385,22 +23558,22 @@ var file_innkeeper_agent_v1_agent_proto_depIdxs = []int32{
 	20,  // 9: innkeeper.agent.v1.SignInReport.attempts:type_name -> innkeeper.agent.v1.SignInAttempts
 	23,  // 10: innkeeper.agent.v1.MetricsReport.samples:type_name -> innkeeper.agent.v1.MetricsSample
 	22,  // 11: innkeeper.agent.v1.MetricsReport.site_checks:type_name -> innkeeper.agent.v1.SiteCheck
-	285, // 12: innkeeper.agent.v1.SiteCheck.at:type_name -> google.protobuf.Timestamp
-	286, // 13: innkeeper.agent.v1.SiteCheck.took:type_name -> google.protobuf.Duration
-	285, // 14: innkeeper.agent.v1.MetricsSample.at:type_name -> google.protobuf.Timestamp
-	286, // 15: innkeeper.agent.v1.MetricsSample.measured:type_name -> google.protobuf.Duration
+	287, // 12: innkeeper.agent.v1.SiteCheck.at:type_name -> google.protobuf.Timestamp
+	288, // 13: innkeeper.agent.v1.SiteCheck.took:type_name -> google.protobuf.Duration
+	287, // 14: innkeeper.agent.v1.MetricsSample.at:type_name -> google.protobuf.Timestamp
+	288, // 15: innkeeper.agent.v1.MetricsSample.measured:type_name -> google.protobuf.Duration
 	25,  // 16: innkeeper.agent.v1.MetricsSample.server:type_name -> innkeeper.agent.v1.ServerSample
 	28,  // 17: innkeeper.agent.v1.MetricsSample.projects:type_name -> innkeeper.agent.v1.ProjectSample
 	24,  // 18: innkeeper.agent.v1.MetricsSample.sites:type_name -> innkeeper.agent.v1.SiteSample
 	26,  // 19: innkeeper.agent.v1.ServerSample.disks:type_name -> innkeeper.agent.v1.DiskSpace
 	27,  // 20: innkeeper.agent.v1.ServerSample.services:type_name -> innkeeper.agent.v1.ServiceSample
-	287, // 21: innkeeper.agent.v1.ServiceSample.service:type_name -> innkeeper.node.v1.ServerService
-	286, // 22: innkeeper.agent.v1.ProjectSample.cpu:type_name -> google.protobuf.Duration
+	289, // 21: innkeeper.agent.v1.ServiceSample.service:type_name -> innkeeper.node.v1.ServerService
+	288, // 22: innkeeper.agent.v1.ProjectSample.cpu:type_name -> google.protobuf.Duration
 	29,  // 23: innkeeper.agent.v1.ProjectSample.disk:type_name -> innkeeper.agent.v1.DiskUse
-	286, // 24: innkeeper.agent.v1.ProjectSample.slowed:type_name -> google.protobuf.Duration
-	286, // 25: innkeeper.agent.v1.ProjectSample.connections_full:type_name -> google.protobuf.Duration
-	284, // 26: innkeeper.agent.v1.Hello.facts:type_name -> innkeeper.node.v1.NodeFacts
-	284, // 27: innkeeper.agent.v1.FactsChanged.facts:type_name -> innkeeper.node.v1.NodeFacts
+	288, // 24: innkeeper.agent.v1.ProjectSample.slowed:type_name -> google.protobuf.Duration
+	288, // 25: innkeeper.agent.v1.ProjectSample.connections_full:type_name -> google.protobuf.Duration
+	286, // 26: innkeeper.agent.v1.Hello.facts:type_name -> innkeeper.node.v1.NodeFacts
+	286, // 27: innkeeper.agent.v1.FactsChanged.facts:type_name -> innkeeper.node.v1.NodeFacts
 	0,   // 28: innkeeper.agent.v1.ObjectStatus.state:type_name -> innkeeper.agent.v1.ObjectState
 	44,  // 29: innkeeper.agent.v1.ObjectStatus.edge:type_name -> innkeeper.agent.v1.EdgeReport
 	48,  // 30: innkeeper.agent.v1.ObjectStatus.container_app:type_name -> innkeeper.agent.v1.ContainerAppReport
@@ -23410,36 +23583,36 @@ var file_innkeeper_agent_v1_agent_proto_depIdxs = []int32{
 	40,  // 34: innkeeper.agent.v1.ObjectStatus.mail_server:type_name -> innkeeper.agent.v1.MailServerReport
 	36,  // 35: innkeeper.agent.v1.ObjectStatus.file_check:type_name -> innkeeper.agent.v1.FileCheckReport
 	35,  // 36: innkeeper.agent.v1.ObjectStatus.virus_scanner:type_name -> innkeeper.agent.v1.VirusScannerReport
-	285, // 37: innkeeper.agent.v1.VirusScannerReport.signatures_at:type_name -> google.protobuf.Timestamp
-	285, // 38: innkeeper.agent.v1.FileCheckReport.looked_at:type_name -> google.protobuf.Timestamp
+	287, // 37: innkeeper.agent.v1.VirusScannerReport.signatures_at:type_name -> google.protobuf.Timestamp
+	287, // 38: innkeeper.agent.v1.FileCheckReport.looked_at:type_name -> google.protobuf.Timestamp
 	37,  // 39: innkeeper.agent.v1.FileCheckReport.findings:type_name -> innkeeper.agent.v1.FileFinding
 	38,  // 40: innkeeper.agent.v1.FileCheckReport.items:type_name -> innkeeper.agent.v1.PublishedItem
 	1,   // 41: innkeeper.agent.v1.FileFinding.kind:type_name -> innkeeper.agent.v1.FileFindingKind
 	2,   // 42: innkeeper.agent.v1.FileFinding.signs:type_name -> innkeeper.agent.v1.FileSign
-	285, // 43: innkeeper.agent.v1.FileFinding.changed_at:type_name -> google.protobuf.Timestamp
+	287, // 43: innkeeper.agent.v1.FileFinding.changed_at:type_name -> google.protobuf.Timestamp
 	3,   // 44: innkeeper.agent.v1.PublishedItem.kind:type_name -> innkeeper.agent.v1.PublishedKind
 	43,  // 45: innkeeper.agent.v1.MailDomainReport.mailboxes:type_name -> innkeeper.agent.v1.MailboxUse
-	285, // 46: innkeeper.agent.v1.MailDomainReport.counted_at:type_name -> google.protobuf.Timestamp
+	287, // 46: innkeeper.agent.v1.MailDomainReport.counted_at:type_name -> google.protobuf.Timestamp
 	42,  // 47: innkeeper.agent.v1.MailServerReport.stops:type_name -> innkeeper.agent.v1.MailStop
 	41,  // 48: innkeeper.agent.v1.MailServerReport.lists:type_name -> innkeeper.agent.v1.MailListing
 	4,   // 49: innkeeper.agent.v1.MailListing.state:type_name -> innkeeper.agent.v1.MailListState
-	285, // 50: innkeeper.agent.v1.MailListing.at:type_name -> google.protobuf.Timestamp
-	285, // 51: innkeeper.agent.v1.MailStop.at:type_name -> google.protobuf.Timestamp
+	287, // 50: innkeeper.agent.v1.MailListing.at:type_name -> google.protobuf.Timestamp
+	287, // 51: innkeeper.agent.v1.MailStop.at:type_name -> google.protobuf.Timestamp
 	5,   // 52: innkeeper.agent.v1.MailStop.reason:type_name -> innkeeper.agent.v1.MailStopReason
-	288, // 53: innkeeper.agent.v1.EdgeReport.certificates:type_name -> innkeeper.node.v1.EdgeCertificate
+	290, // 53: innkeeper.agent.v1.EdgeReport.certificates:type_name -> innkeeper.node.v1.EdgeCertificate
 	45,  // 54: innkeeper.agent.v1.EdgeReport.challenges:type_name -> innkeeper.agent.v1.DnsChallenge
 	156, // 55: innkeeper.agent.v1.FirewallReport.other_closed:type_name -> innkeeper.agent.v1.FirewallPort
-	289, // 56: innkeeper.agent.v1.FirewallReport.listeners:type_name -> innkeeper.firewall.v1.Listener
+	291, // 56: innkeeper.agent.v1.FirewallReport.listeners:type_name -> innkeeper.firewall.v1.Listener
 	50,  // 57: innkeeper.agent.v1.ContainerAppReport.services:type_name -> innkeeper.agent.v1.ContainerServiceStatus
 	49,  // 58: innkeeper.agent.v1.ContainerAppReport.image_update:type_name -> innkeeper.agent.v1.ImageUpdate
 	11,  // 59: innkeeper.agent.v1.ImageUpdate.state:type_name -> innkeeper.agent.v1.ImageUpdate.State
-	285, // 60: innkeeper.agent.v1.ImageUpdate.at:type_name -> google.protobuf.Timestamp
+	287, // 60: innkeeper.agent.v1.ImageUpdate.at:type_name -> google.protobuf.Timestamp
 	12,  // 61: innkeeper.agent.v1.ContainerServiceStatus.state:type_name -> innkeeper.agent.v1.ContainerServiceStatus.State
-	285, // 62: innkeeper.agent.v1.ContainerServiceStatus.image_created_at:type_name -> google.protobuf.Timestamp
+	287, // 62: innkeeper.agent.v1.ContainerServiceStatus.image_created_at:type_name -> google.protobuf.Timestamp
 	195, // 63: innkeeper.agent.v1.ConnectResponse.welcome:type_name -> innkeeper.agent.v1.Welcome
 	120, // 64: innkeeper.agent.v1.ConnectResponse.desired_state:type_name -> innkeeper.agent.v1.DesiredState
 	52,  // 65: innkeeper.agent.v1.ConnectResponse.request:type_name -> innkeeper.agent.v1.AgentRequest
-	286, // 66: innkeeper.agent.v1.AgentRequest.timeout:type_name -> google.protobuf.Duration
+	288, // 66: innkeeper.agent.v1.AgentRequest.timeout:type_name -> google.protobuf.Duration
 	55,  // 67: innkeeper.agent.v1.AgentRequest.read_site_log:type_name -> innkeeper.agent.v1.ReadSiteLogRequest
 	83,  // 68: innkeeper.agent.v1.AgentRequest.read_database_sizes:type_name -> innkeeper.agent.v1.ReadDatabaseSizesRequest
 	85,  // 69: innkeeper.agent.v1.AgentRequest.open_database_tool:type_name -> innkeeper.agent.v1.OpenDatabaseToolRequest
@@ -23498,8 +23671,8 @@ var file_innkeeper_agent_v1_agent_proto_depIdxs = []int32{
 	267, // 122: innkeeper.agent.v1.AgentRequest.start_look:type_name -> innkeeper.agent.v1.StartLookRequest
 	269, // 123: innkeeper.agent.v1.AgentRequest.read_look:type_name -> innkeeper.agent.v1.ReadLookRequest
 	271, // 124: innkeeper.agent.v1.AgentRequest.start_move:type_name -> innkeeper.agent.v1.StartMoveRequest
-	275, // 125: innkeeper.agent.v1.AgentRequest.read_move:type_name -> innkeeper.agent.v1.ReadMoveRequest
-	282, // 126: innkeeper.agent.v1.AgentRequest.delete_arrival:type_name -> innkeeper.agent.v1.DeleteArrivalRequest
+	276, // 125: innkeeper.agent.v1.AgentRequest.read_move:type_name -> innkeeper.agent.v1.ReadMoveRequest
+	284, // 126: innkeeper.agent.v1.AgentRequest.delete_arrival:type_name -> innkeeper.agent.v1.DeleteArrivalRequest
 	54,  // 127: innkeeper.agent.v1.AgentResponse.error:type_name -> innkeeper.agent.v1.AgentError
 	119, // 128: innkeeper.agent.v1.AgentResponse.read_site_log:type_name -> innkeeper.agent.v1.ReadSiteLogResponse
 	84,  // 129: innkeeper.agent.v1.AgentResponse.read_database_sizes:type_name -> innkeeper.agent.v1.ReadDatabaseSizesResponse
@@ -23557,40 +23730,40 @@ var file_innkeeper_agent_v1_agent_proto_depIdxs = []int32{
 	265, // 181: innkeeper.agent.v1.AgentResponse.list_arrivals:type_name -> innkeeper.agent.v1.ListArrivalsResponse
 	268, // 182: innkeeper.agent.v1.AgentResponse.start_look:type_name -> innkeeper.agent.v1.StartLookResponse
 	270, // 183: innkeeper.agent.v1.AgentResponse.read_look:type_name -> innkeeper.agent.v1.ReadLookResponse
-	274, // 184: innkeeper.agent.v1.AgentResponse.start_move:type_name -> innkeeper.agent.v1.StartMoveResponse
-	276, // 185: innkeeper.agent.v1.AgentResponse.read_move:type_name -> innkeeper.agent.v1.ReadMoveResponse
-	283, // 186: innkeeper.agent.v1.AgentResponse.delete_arrival:type_name -> innkeeper.agent.v1.DeleteArrivalResponse
+	275, // 184: innkeeper.agent.v1.AgentResponse.start_move:type_name -> innkeeper.agent.v1.StartMoveResponse
+	277, // 185: innkeeper.agent.v1.AgentResponse.read_move:type_name -> innkeeper.agent.v1.ReadMoveResponse
+	285, // 186: innkeeper.agent.v1.AgentResponse.delete_arrival:type_name -> innkeeper.agent.v1.DeleteArrivalResponse
 	13,  // 187: innkeeper.agent.v1.AgentError.code:type_name -> innkeeper.agent.v1.AgentError.Code
 	6,   // 188: innkeeper.agent.v1.ReadSiteLogRequest.log:type_name -> innkeeper.agent.v1.SiteLog
-	285, // 189: innkeeper.agent.v1.ReadProcessLogRequest.since:type_name -> google.protobuf.Timestamp
+	287, // 189: innkeeper.agent.v1.ReadProcessLogRequest.since:type_name -> google.protobuf.Timestamp
 	58,  // 190: innkeeper.agent.v1.ReadProcessLogResponse.lines:type_name -> innkeeper.agent.v1.ProcessLogLine
-	285, // 191: innkeeper.agent.v1.ProcessLogLine.time:type_name -> google.protobuf.Timestamp
-	285, // 192: innkeeper.agent.v1.ListProcessRunsRequest.since:type_name -> google.protobuf.Timestamp
+	287, // 191: innkeeper.agent.v1.ProcessLogLine.time:type_name -> google.protobuf.Timestamp
+	287, // 192: innkeeper.agent.v1.ListProcessRunsRequest.since:type_name -> google.protobuf.Timestamp
 	82,  // 193: innkeeper.agent.v1.ListProcessRunsResponse.runs:type_name -> innkeeper.agent.v1.ProcessRun
-	285, // 194: innkeeper.agent.v1.ReadProcessBuildRequest.since:type_name -> google.protobuf.Timestamp
+	287, // 194: innkeeper.agent.v1.ReadProcessBuildRequest.since:type_name -> google.protobuf.Timestamp
 	82,  // 195: innkeeper.agent.v1.ReadProcessBuildResponse.build:type_name -> innkeeper.agent.v1.ProcessRun
 	58,  // 196: innkeeper.agent.v1.ReadProcessBuildResponse.lines:type_name -> innkeeper.agent.v1.ProcessLogLine
-	285, // 197: innkeeper.agent.v1.ReadContainerLogRequest.since:type_name -> google.protobuf.Timestamp
+	287, // 197: innkeeper.agent.v1.ReadContainerLogRequest.since:type_name -> google.protobuf.Timestamp
 	58,  // 198: innkeeper.agent.v1.ReadContainerLogResponse.lines:type_name -> innkeeper.agent.v1.ProcessLogLine
 	81,  // 199: innkeeper.agent.v1.ReadVolumeSizesResponse.volumes:type_name -> innkeeper.agent.v1.VolumeSize
 	14,  // 200: innkeeper.agent.v1.ProcessRun.state:type_name -> innkeeper.agent.v1.ProcessRun.State
-	285, // 201: innkeeper.agent.v1.ProcessRun.started_at:type_name -> google.protobuf.Timestamp
-	285, // 202: innkeeper.agent.v1.ProcessRun.ended_at:type_name -> google.protobuf.Timestamp
+	287, // 201: innkeeper.agent.v1.ProcessRun.started_at:type_name -> google.protobuf.Timestamp
+	287, // 202: innkeeper.agent.v1.ProcessRun.ended_at:type_name -> google.protobuf.Timestamp
 	118, // 203: innkeeper.agent.v1.ReadDatabaseSizesResponse.sizes:type_name -> innkeeper.agent.v1.DatabaseSize
-	285, // 204: innkeeper.agent.v1.OpenDatabaseToolResponse.ticket_expires_at:type_name -> google.protobuf.Timestamp
-	285, // 205: innkeeper.agent.v1.OpenDatabaseToolResponse.session_expires_at:type_name -> google.protobuf.Timestamp
+	287, // 204: innkeeper.agent.v1.OpenDatabaseToolResponse.ticket_expires_at:type_name -> google.protobuf.Timestamp
+	287, // 205: innkeeper.agent.v1.OpenDatabaseToolResponse.session_expires_at:type_name -> google.protobuf.Timestamp
 	91,  // 206: innkeeper.agent.v1.ReadWordPressResponse.plugins:type_name -> innkeeper.agent.v1.WordPressExtension
 	91,  // 207: innkeeper.agent.v1.ReadWordPressResponse.themes:type_name -> innkeeper.agent.v1.WordPressExtension
 	92,  // 208: innkeeper.agent.v1.ReadWordPressResponse.administrators:type_name -> innkeeper.agent.v1.WordPressAdministrator
-	285, // 209: innkeeper.agent.v1.SignInWordPressResponse.expires_at:type_name -> google.protobuf.Timestamp
+	287, // 209: innkeeper.agent.v1.SignInWordPressResponse.expires_at:type_name -> google.protobuf.Timestamp
 	96,  // 210: innkeeper.agent.v1.StartWordPressJobRequest.update:type_name -> innkeeper.agent.v1.WordPressUpdate
 	97,  // 211: innkeeper.agent.v1.StartWordPressJobRequest.undo:type_name -> innkeeper.agent.v1.WordPressUndo
 	98,  // 212: innkeeper.agent.v1.StartWordPressJobRequest.move:type_name -> innkeeper.agent.v1.WordPressMove
 	102, // 213: innkeeper.agent.v1.ReadWordPressJobResponse.job:type_name -> innkeeper.agent.v1.WordPressJob
-	285, // 214: innkeeper.agent.v1.ReadWordPressJobResponse.copy_made_at:type_name -> google.protobuf.Timestamp
+	287, // 214: innkeeper.agent.v1.ReadWordPressJobResponse.copy_made_at:type_name -> google.protobuf.Timestamp
 	15,  // 215: innkeeper.agent.v1.WordPressJob.state:type_name -> innkeeper.agent.v1.WordPressJob.State
-	285, // 216: innkeeper.agent.v1.WordPressJob.started_at:type_name -> google.protobuf.Timestamp
-	285, // 217: innkeeper.agent.v1.WordPressJob.ended_at:type_name -> google.protobuf.Timestamp
+	287, // 216: innkeeper.agent.v1.WordPressJob.started_at:type_name -> google.protobuf.Timestamp
+	287, // 217: innkeeper.agent.v1.WordPressJob.ended_at:type_name -> google.protobuf.Timestamp
 	114, // 218: innkeeper.agent.v1.OpenTerminalRequest.size:type_name -> innkeeper.agent.v1.TerminalSize
 	106, // 219: innkeeper.agent.v1.FileRequest.list:type_name -> innkeeper.agent.v1.FilePath
 	106, // 220: innkeeper.agent.v1.FileRequest.make_directory:type_name -> innkeeper.agent.v1.FilePath
@@ -23601,7 +23774,7 @@ var file_innkeeper_agent_v1_agent_proto_depIdxs = []int32{
 	111, // 225: innkeeper.agent.v1.FileRequest.write:type_name -> innkeeper.agent.v1.WriteFile
 	113, // 226: innkeeper.agent.v1.FileResponse.entries:type_name -> innkeeper.agent.v1.FileEntry
 	113, // 227: innkeeper.agent.v1.FileResponse.entry:type_name -> innkeeper.agent.v1.FileEntry
-	285, // 228: innkeeper.agent.v1.FileEntry.modified:type_name -> google.protobuf.Timestamp
+	287, // 228: innkeeper.agent.v1.FileEntry.modified:type_name -> google.protobuf.Timestamp
 	117, // 229: innkeeper.agent.v1.TunnelRequest.end:type_name -> innkeeper.agent.v1.TunnelEnd
 	114, // 230: innkeeper.agent.v1.TunnelResponse.size:type_name -> innkeeper.agent.v1.TerminalSize
 	121, // 231: innkeeper.agent.v1.DesiredState.objects:type_name -> innkeeper.agent.v1.DesiredObject
@@ -23639,16 +23812,16 @@ var file_innkeeper_agent_v1_agent_proto_depIdxs = []int32{
 	142, // 263: innkeeper.agent.v1.CheckFilesRequest.add:type_name -> innkeeper.agent.v1.FilePart
 	144, // 264: innkeeper.agent.v1.CheckFilesResponse.found:type_name -> innkeeper.agent.v1.FoundVirus
 	149, // 265: innkeeper.agent.v1.ReadSiteAttacksResponse.attacks:type_name -> innkeeper.agent.v1.SiteAttack
-	285, // 266: innkeeper.agent.v1.SiteAttack.at:type_name -> google.protobuf.Timestamp
+	287, // 266: innkeeper.agent.v1.SiteAttack.at:type_name -> google.protobuf.Timestamp
 	150, // 267: innkeeper.agent.v1.SiteAttack.signs:type_name -> innkeeper.agent.v1.SiteAttackSign
 	156, // 268: innkeeper.agent.v1.FirewallSpec.ports:type_name -> innkeeper.agent.v1.FirewallPort
-	285, // 269: innkeeper.agent.v1.FirewallSpec.chosen_at:type_name -> google.protobuf.Timestamp
+	287, // 269: innkeeper.agent.v1.FirewallSpec.chosen_at:type_name -> google.protobuf.Timestamp
 	155, // 270: innkeeper.agent.v1.GuardSpec.bans:type_name -> innkeeper.agent.v1.GuardBan
-	285, // 271: innkeeper.agent.v1.GuardBan.until:type_name -> google.protobuf.Timestamp
-	290, // 272: innkeeper.agent.v1.FirewallPort.protocol:type_name -> innkeeper.firewall.v1.Protocol
+	287, // 271: innkeeper.agent.v1.GuardBan.until:type_name -> google.protobuf.Timestamp
+	292, // 272: innkeeper.agent.v1.FirewallPort.protocol:type_name -> innkeeper.firewall.v1.Protocol
 	153, // 273: innkeeper.agent.v1.TryFirewallRequest.spec:type_name -> innkeeper.agent.v1.FirewallSpec
-	286, // 274: innkeeper.agent.v1.TryFirewallRequest.back_after:type_name -> google.protobuf.Duration
-	289, // 275: innkeeper.agent.v1.ReadListenersResponse.listeners:type_name -> innkeeper.firewall.v1.Listener
+	288, // 274: innkeeper.agent.v1.TryFirewallRequest.back_after:type_name -> google.protobuf.Duration
+	291, // 275: innkeeper.agent.v1.ReadListenersResponse.listeners:type_name -> innkeeper.firewall.v1.Listener
 	173, // 276: innkeeper.agent.v1.SiteSpec.domains:type_name -> innkeeper.agent.v1.SiteDomain
 	172, // 277: innkeeper.agent.v1.SiteSpec.php:type_name -> innkeeper.agent.v1.PhpSpec
 	171, // 278: innkeeper.agent.v1.SiteSpec.path_routes:type_name -> innkeeper.agent.v1.SitePathRoute
@@ -23676,7 +23849,7 @@ var file_innkeeper_agent_v1_agent_proto_depIdxs = []int32{
 	191, // 300: innkeeper.agent.v1.ContainerServiceSpec.health_check:type_name -> innkeeper.agent.v1.ContainerHealthCheck
 	179, // 301: innkeeper.agent.v1.ContainerVariable.parts:type_name -> innkeeper.agent.v1.SealedValue
 	179, // 302: innkeeper.agent.v1.RegistryLoginSpec.password:type_name -> innkeeper.agent.v1.SealedValue
-	286, // 303: innkeeper.agent.v1.Welcome.heartbeat_interval:type_name -> google.protobuf.Duration
+	288, // 303: innkeeper.agent.v1.Welcome.heartbeat_interval:type_name -> google.protobuf.Duration
 	199, // 304: innkeeper.agent.v1.BackupPlace.s3:type_name -> innkeeper.agent.v1.S3BackupPlace
 	198, // 305: innkeeper.agent.v1.TryBackupPlaceRequest.place:type_name -> innkeeper.agent.v1.BackupPlace
 	198, // 306: innkeeper.agent.v1.StartBackupRequest.place:type_name -> innkeeper.agent.v1.BackupPlace
@@ -23690,7 +23863,7 @@ var file_innkeeper_agent_v1_agent_proto_depIdxs = []int32{
 	210, // 314: innkeeper.agent.v1.ListBackupFilesRequest.source:type_name -> innkeeper.agent.v1.BackupSource
 	213, // 315: innkeeper.agent.v1.ListBackupFilesResponse.files:type_name -> innkeeper.agent.v1.BackupFile
 	7,   // 316: innkeeper.agent.v1.BackupFile.type:type_name -> innkeeper.agent.v1.BackupFileType
-	285, // 317: innkeeper.agent.v1.BackupFile.modified_at:type_name -> google.protobuf.Timestamp
+	287, // 317: innkeeper.agent.v1.BackupFile.modified_at:type_name -> google.protobuf.Timestamp
 	210, // 318: innkeeper.agent.v1.ListBackupMailboxesRequest.source:type_name -> innkeeper.agent.v1.BackupSource
 	216, // 319: innkeeper.agent.v1.ListBackupMailboxesResponse.mailboxes:type_name -> innkeeper.agent.v1.BackupMailbox
 	217, // 320: innkeeper.agent.v1.BackupMailbox.folders:type_name -> innkeeper.agent.v1.BackupMailFolder
@@ -23708,46 +23881,48 @@ var file_innkeeper_agent_v1_agent_proto_depIdxs = []int32{
 	237, // 332: innkeeper.agent.v1.ReadUpdateResponse.update:type_name -> innkeeper.agent.v1.Update
 	8,   // 333: innkeeper.agent.v1.Update.step:type_name -> innkeeper.agent.v1.UpdateStep
 	9,   // 334: innkeeper.agent.v1.Update.result:type_name -> innkeeper.agent.v1.UpdateResult
-	285, // 335: innkeeper.agent.v1.Update.started_at:type_name -> google.protobuf.Timestamp
-	285, // 336: innkeeper.agent.v1.Update.ended_at:type_name -> google.protobuf.Timestamp
-	285, // 337: innkeeper.agent.v1.ListMessagesRequest.since:type_name -> google.protobuf.Timestamp
+	287, // 335: innkeeper.agent.v1.Update.started_at:type_name -> google.protobuf.Timestamp
+	287, // 336: innkeeper.agent.v1.Update.ended_at:type_name -> google.protobuf.Timestamp
+	287, // 337: innkeeper.agent.v1.ListMessagesRequest.since:type_name -> google.protobuf.Timestamp
 	240, // 338: innkeeper.agent.v1.ListMessagesResponse.messages:type_name -> innkeeper.agent.v1.MailMessage
-	285, // 339: innkeeper.agent.v1.MailMessage.at:type_name -> google.protobuf.Timestamp
+	287, // 339: innkeeper.agent.v1.MailMessage.at:type_name -> google.protobuf.Timestamp
 	10,  // 340: innkeeper.agent.v1.MailMessage.state:type_name -> innkeeper.agent.v1.MailMessageState
 	243, // 341: innkeeper.agent.v1.ListMailQueueResponse.messages:type_name -> innkeeper.agent.v1.QueuedMessage
-	285, // 342: innkeeper.agent.v1.QueuedMessage.at:type_name -> google.protobuf.Timestamp
-	285, // 343: innkeeper.agent.v1.ReadMailReportsResponse.since:type_name -> google.protobuf.Timestamp
-	285, // 344: innkeeper.agent.v1.ReadMailReportsResponse.until:type_name -> google.protobuf.Timestamp
+	287, // 342: innkeeper.agent.v1.QueuedMessage.at:type_name -> google.protobuf.Timestamp
+	287, // 343: innkeeper.agent.v1.ReadMailReportsResponse.since:type_name -> google.protobuf.Timestamp
+	287, // 344: innkeeper.agent.v1.ReadMailReportsResponse.until:type_name -> google.protobuf.Timestamp
 	248, // 345: innkeeper.agent.v1.ReadMailReportsResponse.sources:type_name -> innkeeper.agent.v1.MailSource
-	285, // 346: innkeeper.agent.v1.OpenMailboxResponse.ticket_expires_at:type_name -> google.protobuf.Timestamp
-	285, // 347: innkeeper.agent.v1.OpenMailboxResponse.session_expires_at:type_name -> google.protobuf.Timestamp
+	287, // 346: innkeeper.agent.v1.OpenMailboxResponse.ticket_expires_at:type_name -> google.protobuf.Timestamp
+	287, // 347: innkeeper.agent.v1.OpenMailboxResponse.session_expires_at:type_name -> google.protobuf.Timestamp
 	263, // 348: innkeeper.agent.v1.SetFileAsideResponse.file:type_name -> innkeeper.agent.v1.FileAside
 	263, // 349: innkeeper.agent.v1.PutOriginalBackResponse.file:type_name -> innkeeper.agent.v1.FileAside
 	263, // 350: innkeeper.agent.v1.ListFilesAsideResponse.files:type_name -> innkeeper.agent.v1.FileAside
-	285, // 351: innkeeper.agent.v1.FileAside.at:type_name -> google.protobuf.Timestamp
-	285, // 352: innkeeper.agent.v1.FileAside.deleted_at:type_name -> google.protobuf.Timestamp
+	287, // 351: innkeeper.agent.v1.FileAside.at:type_name -> google.protobuf.Timestamp
+	287, // 352: innkeeper.agent.v1.FileAside.deleted_at:type_name -> google.protobuf.Timestamp
 	266, // 353: innkeeper.agent.v1.ListArrivalsResponse.arrivals:type_name -> innkeeper.agent.v1.Arrival
-	285, // 354: innkeeper.agent.v1.Arrival.modified_at:type_name -> google.protobuf.Timestamp
-	272, // 355: innkeeper.agent.v1.StartMoveRequest.databases:type_name -> innkeeper.agent.v1.MoveDatabase
-	273, // 356: innkeeper.agent.v1.StartMoveRequest.passwords:type_name -> innkeeper.agent.v1.MovePassword
-	277, // 357: innkeeper.agent.v1.ReadMoveResponse.result:type_name -> innkeeper.agent.v1.MoveResult
-	278, // 358: innkeeper.agent.v1.MoveResult.left:type_name -> innkeeper.agent.v1.MoveLeft
-	279, // 359: innkeeper.agent.v1.MoveResult.databases:type_name -> innkeeper.agent.v1.MovedDatabase
-	280, // 360: innkeeper.agent.v1.MoveResult.passwords:type_name -> innkeeper.agent.v1.MovedPassword
-	281, // 361: innkeeper.agent.v1.MoveResult.certificates:type_name -> innkeeper.agent.v1.MovedCertificate
-	16,  // 362: innkeeper.agent.v1.EnrollmentService.Enroll:input_type -> innkeeper.agent.v1.EnrollRequest
-	18,  // 363: innkeeper.agent.v1.AgentService.Connect:input_type -> innkeeper.agent.v1.ConnectRequest
-	196, // 364: innkeeper.agent.v1.AgentService.RenewCertificate:input_type -> innkeeper.agent.v1.RenewCertificateRequest
-	115, // 365: innkeeper.agent.v1.AgentService.Tunnel:input_type -> innkeeper.agent.v1.TunnelRequest
-	17,  // 366: innkeeper.agent.v1.EnrollmentService.Enroll:output_type -> innkeeper.agent.v1.EnrollResponse
-	51,  // 367: innkeeper.agent.v1.AgentService.Connect:output_type -> innkeeper.agent.v1.ConnectResponse
-	197, // 368: innkeeper.agent.v1.AgentService.RenewCertificate:output_type -> innkeeper.agent.v1.RenewCertificateResponse
-	116, // 369: innkeeper.agent.v1.AgentService.Tunnel:output_type -> innkeeper.agent.v1.TunnelResponse
-	366, // [366:370] is the sub-list for method output_type
-	362, // [362:366] is the sub-list for method input_type
-	362, // [362:362] is the sub-list for extension type_name
-	362, // [362:362] is the sub-list for extension extendee
-	0,   // [0:362] is the sub-list for field type_name
+	287, // 354: innkeeper.agent.v1.Arrival.modified_at:type_name -> google.protobuf.Timestamp
+	273, // 355: innkeeper.agent.v1.StartMoveRequest.databases:type_name -> innkeeper.agent.v1.MoveDatabase
+	274, // 356: innkeeper.agent.v1.StartMoveRequest.passwords:type_name -> innkeeper.agent.v1.MovePassword
+	272, // 357: innkeeper.agent.v1.StartMoveRequest.mailboxes:type_name -> innkeeper.agent.v1.MoveMailbox
+	278, // 358: innkeeper.agent.v1.ReadMoveResponse.result:type_name -> innkeeper.agent.v1.MoveResult
+	280, // 359: innkeeper.agent.v1.MoveResult.left:type_name -> innkeeper.agent.v1.MoveLeft
+	281, // 360: innkeeper.agent.v1.MoveResult.databases:type_name -> innkeeper.agent.v1.MovedDatabase
+	282, // 361: innkeeper.agent.v1.MoveResult.passwords:type_name -> innkeeper.agent.v1.MovedPassword
+	283, // 362: innkeeper.agent.v1.MoveResult.certificates:type_name -> innkeeper.agent.v1.MovedCertificate
+	279, // 363: innkeeper.agent.v1.MoveResult.mailboxes:type_name -> innkeeper.agent.v1.MovedMailbox
+	16,  // 364: innkeeper.agent.v1.EnrollmentService.Enroll:input_type -> innkeeper.agent.v1.EnrollRequest
+	18,  // 365: innkeeper.agent.v1.AgentService.Connect:input_type -> innkeeper.agent.v1.ConnectRequest
+	196, // 366: innkeeper.agent.v1.AgentService.RenewCertificate:input_type -> innkeeper.agent.v1.RenewCertificateRequest
+	115, // 367: innkeeper.agent.v1.AgentService.Tunnel:input_type -> innkeeper.agent.v1.TunnelRequest
+	17,  // 368: innkeeper.agent.v1.EnrollmentService.Enroll:output_type -> innkeeper.agent.v1.EnrollResponse
+	51,  // 369: innkeeper.agent.v1.AgentService.Connect:output_type -> innkeeper.agent.v1.ConnectResponse
+	197, // 370: innkeeper.agent.v1.AgentService.RenewCertificate:output_type -> innkeeper.agent.v1.RenewCertificateResponse
+	116, // 371: innkeeper.agent.v1.AgentService.Tunnel:output_type -> innkeeper.agent.v1.TunnelResponse
+	368, // [368:372] is the sub-list for method output_type
+	364, // [364:368] is the sub-list for method input_type
+	364, // [364:364] is the sub-list for extension type_name
+	364, // [364:364] is the sub-list for extension extendee
+	0,   // [0:364] is the sub-list for field type_name
 }
 
 func init() { file_innkeeper_agent_v1_agent_proto_init() }
@@ -23971,7 +24146,7 @@ func file_innkeeper_agent_v1_agent_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_innkeeper_agent_v1_agent_proto_rawDesc), len(file_innkeeper_agent_v1_agent_proto_rawDesc)),
 			NumEnums:      16,
-			NumMessages:   268,
+			NumMessages:   270,
 			NumExtensions: 0,
 			NumServices:   2,
 		},

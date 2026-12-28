@@ -77,7 +77,7 @@ The design is [ADR-0060](adr/0060-an-account-becomes-a-project.md). It is four p
 - **From any other server, by IMAP**, with the address and the password. It can be repeated, and brings only what is new. Dovecot, which we have, [does that](https://doc.dovecot.org/latest/core/man/doveadm-sync.1.html).
 - **Many mailboxes from a list**: a table with names and sizes.
 
-The design is [ADR-0061](adr/0061-its-mail.md). It is four pull requests after the design.
+The design is [ADR-0061](adr/0061-its-mail.md). It is five pull requests after the design.
 
 ### 4. FTP (M)
 

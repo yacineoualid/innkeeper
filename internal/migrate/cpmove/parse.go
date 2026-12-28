@@ -124,6 +124,7 @@ func (s *scanner) parseAccount(kv map[string]string) error {
 	a.Plan = clip(kv["PLAN"], 128)
 	a.Owner = clip(kv["OWNER"], 64)
 	a.Theme = clip(kv["RS"], 64)
+	s.m.Mail.Format = strings.ToLower(clip(cmp(strings.TrimSpace(kv["MAILBOX_FORMAT"]), "maildir"), 32))
 	a.Locale = clip(cmp(kv["LOCALE"], kv["LANG"]), 32)
 	if e := strings.TrimSpace(kv["CONTACTEMAIL"]); e != "" {
 		if validAddress(e) {
@@ -451,6 +452,7 @@ func (s *scanner) parseMail() {
 			a := MailAccount{Address: strings.ToLower(local) + "@" + d, PasswordScheme: "none"}
 			if h, ok := hashes[local]; ok {
 				a.PasswordScheme = HashScheme(h[1])
+				s.secrets[a.Address] = []byte(strings.TrimSpace(h[1]))
 			}
 			if q, ok := quotas[local]; ok {
 				if n, err := strconv.ParseInt(strings.TrimSpace(q[1]), 10, 64); err == nil && n > 0 {
@@ -459,7 +461,7 @@ func (s *scanner) parseMail() {
 			}
 			key := dom + "/" + local
 			if mb := s.mailboxes[key]; mb != nil {
-				a.MailboxBytes, a.MailboxFiles = mb.bytes, mb.files
+				a.MailboxBytes, a.MailboxFiles, a.Messages = mb.bytes, mb.files, mb.messages
 				used[key] = true
 			}
 			m.Mail.Accounts = append(m.Mail.Accounts, a)

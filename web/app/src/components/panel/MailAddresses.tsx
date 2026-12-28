@@ -9,7 +9,7 @@ import { type FormEvent, useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
 import { addressesFrom, nameOf } from "../../lib/mail.ts";
 
-/** Addresses without a mailbox of their own, and who gets what is left. */
+/** Addresses that lead to others, and who gets what is left. */
 export function MailAddresses({
   domain: d,
   mailboxes,
@@ -42,11 +42,12 @@ export function MailAddresses({
     }
   }
 
-  const all = [...mailboxes, ...addresses].map((a) => a.address);
+  const boxes = new Set(mailboxes.map((m) => m.address));
+  const all = [...new Set([...mailboxes, ...addresses].map((a) => a.address))];
   return (
     <Card
       title="Addresses that lead to others"
-      description="Such as info@, for one or more people, here or at another provider."
+      description="Such as info@, for one or more people, here or at another provider. One with the name of a mailbox sends copies of its mail on."
       actions={
         canManage &&
         !form && (
@@ -79,7 +80,10 @@ export function MailAddresses({
               <li key={a.id} className="flex flex-wrap items-start justify-between gap-3 py-3">
                 <div className="min-w-48 flex-1">
                   <h3 className="font-medium break-all">{a.address}</h3>
-                  <p className="break-words text-fg-muted">to {a.to.join(", ")}</p>
+                  <p className="break-words text-fg-muted">
+                    {boxes.has(a.address) ? "to its mailbox, and copies to" : "to"}{" "}
+                    {a.to.join(", ")}
+                  </p>
                 </div>
                 {canManage && (
                   <div className="flex flex-wrap gap-2">

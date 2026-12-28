@@ -2941,6 +2941,20 @@ message StartMoveRequest {
   repeated string certificates = 7;
   // How much room the files and databases need, as far as that is known.
   uint64 bytes = 8;
+  // The mailboxes whose messages come along. They are in the desired state, or will
+  // be soon.
+  repeated MoveMailbox mailboxes = 9;
+}
+
+message MoveMailbox {
+  // Its folder in the archive, below homedir/mail, such as example.com/info; "." for
+  // the account's own.
+  string name = 1;
+  // The ID of the mailbox here, and its address.
+  string to = 2;
+  string address = 3;
+  // A Sieve script that answers mail while its owner is away; empty for none.
+  string rules = 4;
 }
 
 message MoveDatabase {
@@ -2993,6 +3007,15 @@ message MoveResult {
   repeated MovedDatabase databases = 8;
   repeated MovedPassword passwords = 9;
   repeated MovedCertificate certificates = 10;
+  repeated MovedMailbox mailboxes = 11;
+}
+
+message MovedMailbox {
+  string address = 1;
+  uint64 messages = 2;
+  uint64 bytes = 3;
+  // Why it did not get its messages, or not all.
+  string problem = 4;
 }
 
 message MoveLeft {

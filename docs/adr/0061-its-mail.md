@@ -84,10 +84,11 @@ With Dovecot 2.3.21 on Ubuntu 24.04. The old servers were another Dovecot, with 
 ## In pull requests
 
 1. This design.
-2. Addresses beside mailboxes, passwords that came along with when they were used, and the mail of an archive.
-3. Fetching over IMAP: the agent's side.
-4. Fetching in the panel, and mailboxes from a list.
-5. The threat note, the guide, and the checks on both systems, with a second mail server that is not Dovecot.
+2. Addresses beside mailboxes, and the mail of an archive.
+3. When a password was last used.
+4. Fetching over IMAP: the agent's side.
+5. Fetching in the panel, and mailboxes from a list.
+6. The threat note, the guide, and the checks on both systems, with a second mail server that is not Dovecot.
 
 ## Alternatives considered
 

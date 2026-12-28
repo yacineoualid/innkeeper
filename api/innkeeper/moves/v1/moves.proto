@@ -223,6 +223,15 @@ message MoveReport {
   repeated MoveUserReport users = 8;
   // The certificates that did not come along after all.
   repeated MoveCertificateReport certificates = 9;
+  repeated MoveMailboxReport mailboxes = 10;
+}
+
+message MoveMailboxReport {
+  string address = 1;
+  uint64 messages = 2;
+  uint64 bytes = 3;
+  // Why it did not get its messages, or not all; empty if it did.
+  string problem = 4;
 }
 
 message MoveLeftOut {

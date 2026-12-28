@@ -51,6 +51,8 @@ const (
 	Mail         Part = "mail"
 	FTP          Part = "ftp"
 	Other        Part = "other"
+	// MailDomains is no part of the list, but has a limit of its own.
+	MailDomains Part = "mail domains"
 )
 
 var order = []Part{Account, Files, Sites, Databases, Users, Jobs, Keys, Certificates, DNS, Mail, FTP, Other}
@@ -84,6 +86,10 @@ type Facts struct {
 	// NameServers says that zones can be here, and ZoneTaken that one is.
 	NameServers bool
 	ZoneTaken   func(domain string) bool
+	// NoMail is why this server can have no mail, and WhoseMail as Whose for the mail
+	// of a domain.
+	NoMail    string
+	WhoseMail func(domain string) string
 	// Limits are what the project's plan allows, for those that are limited, and
 	// PlanName the plan's name. NoSSH says that it has none.
 	Limits   map[Part]uint64
@@ -103,6 +109,7 @@ type Plan struct {
 	Jobs      []Job
 	Keys      []Key
 	Zones     []Zone
+	Mail      []MailDomain
 	// Certificates are the names of those in the archive that come along.
 	Certificates []string
 	// OldHome is where the home was, if that is another place than here.
@@ -186,6 +193,7 @@ func Make(m *cpmove.Manifest, c *cpmove.Contents, choices Choices, f Facts) *Pla
 	p.jobs()
 	p.keys()
 	p.certificates()
+	p.mail()
 	p.zones()
 	p.rest()
 	p.limits()
@@ -675,19 +683,13 @@ func (p *maker) oldAddresses(records []zone.Record) map[string]bool {
 }
 
 func (p *maker) rest() {
-	if n := len(p.m.Mail.Accounts); n > 0 {
-		p.line(Mail, Stays, counted(n, "mailbox", "mailboxes"), "Mail stays on the old server for now, and so do the DNS records that lead there.")
-	}
-	if n := len(p.m.Mail.Forwarders); n > 0 {
-		p.line(Mail, Stays, counted(n, "forwarder", "forwarders"), "They forward mail on the old server, and go on doing so for now.")
-	}
 	if n := len(p.m.FTP); n > 1 { // one is the account's own
 		p.line(FTP, Stays, counted(n-1, "login", "logins"), "There is no FTP here: use SFTP with an SSH key, or the panel's file manager.")
 	}
 	texts := map[string]string{
 		"mm": "Mailing lists. There are none here: use a service for them.", "ccs": "Calendars and contacts. There are none here: save them from cPanel as files.",
-		"httpfiles": "Settings of the web server that somebody made for this account. Look at them, and make rules for the site instead.",
-		"vf":        "Rules by which mail is sorted.", "dnssec_keys": "Keys of DNSSEC. The name servers here make their own: change the DS record at the registrar when the domain comes here.",
+		"httpfiles":      "Settings of the web server that somebody made for this account. Look at them, and make rules for the site instead.",
+		"dnssec_keys":    "Keys of DNSSEC. The name servers here make their own: change the DS record at the registrar when the domain comes here.",
 		"resellerconfig": "Settings of a reseller. There are no resellers here yet: the account comes as one project.",
 	}
 	for _, it := range p.m.Items {
@@ -706,7 +708,10 @@ func counted(n int, one, many string) string {
 
 // limits says what the project's plan is too small for.
 func (p *maker) limits() {
-	domains := 0
+	domains, boxes := 0, 0
+	for _, d := range p.Mail {
+		boxes += len(d.Boxes)
+	}
 	for _, s := range p.Sites {
 		for _, d := range s.Domains {
 			if !slices.Contains(s.Domains, strings.TrimPrefix(d, "www.")) || !strings.HasPrefix(d, "www.") {
@@ -724,6 +729,8 @@ func (p *maker) limits() {
 		{DNS, domains, "domain", "domains"},
 		{Databases, len(p.Databases), "database", "databases"},
 		{Jobs, len(p.Jobs), "scheduled job", "scheduled jobs"},
+		{MailDomains, len(p.Mail), "domain with mail", "domains with mail"},
+		{Mail, boxes, "mailbox", "mailboxes"},
 	} {
 		if most, limited := p.f.Limits[x.part]; limited && uint64(x.has) > most { //nolint:gosec // a count
 			p.line(Account, Decide, p.f.PlanName, "The plan has room for %s, and the account has %d. Choose a larger plan.", counted(int(min(most, 1<<30)), x.one, x.many), x.has)

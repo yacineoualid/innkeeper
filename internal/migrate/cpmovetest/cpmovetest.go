@@ -16,6 +16,7 @@ import (
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	cryptorand "crypto/rand"
+	"crypto/rsa"
 	"crypto/sha1" //nolint:gosec // MySQL's own hash of a password
 	"crypto/x509"
 	"crypto/x509/pkix"
@@ -30,6 +31,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/yacineoualid/innkeeper/internal/migrate/mysqlpass"
@@ -73,6 +75,8 @@ type Account struct {
 
 	// Files are further files of the archive, by their path in it.
 	Files map[string]string
+	// Same are hard links behind all files, by their path, with that of the file.
+	Same map[string]string
 }
 
 // Mailbox is a mailbox at the account's main domain.
@@ -276,9 +280,7 @@ func (a Account) web(f map[string]string) {
 		f["dnszones/"+d+".db"] = zone(d)
 		key := Certificate(d, "www."+d)
 		f["apache_tls/"+d] = key
-		private, _, _ := strings.Cut(key, "-----BEGIN CERTIFICATE")
-		f["domainkeys/private/"+d] = private
-		f["domainkeys/public/"+d] = "-----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE\n-----END PUBLIC KEY-----\n"
+		f["domainkeys/private/"+d], f["domainkeys/public/"+d] = signingKey()
 	}
 	if len(a.Databases) > 0 {
 		d := a.Databases[0]
@@ -287,6 +289,20 @@ func (a Account) web(f map[string]string) {
 		f["homedir/public_html/guests.php"] = guests
 	}
 }
+
+// signingKey is one key for all made-up domains, as making them takes long, as cPanel
+// keeps it: PKCS #1, of 2048 bits.
+var signingKey = sync.OnceValues(func() (private, public string) {
+	k, err := rsa.GenerateKey(cryptorand.Reader, 2048)
+	if err != nil {
+		panic(err)
+	}
+	pub, err := x509.MarshalPKIXPublicKey(&k.PublicKey)
+	if err != nil {
+		panic(err)
+	}
+	return string(pem.EncodeToMemory(&pem.Block{Type: "RSA PRIVATE KEY", Bytes: x509.MarshalPKCS1PrivateKey(k)})), string(pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: pub}))
+})
 
 func page(name string) string {
 	return "<?php echo '<title>" + name + "</title><h1>" + name + "</h1><p>PHP ', PHP_MAJOR_VERSION, '</p>';\n"
@@ -311,7 +327,8 @@ func zone(d string) string {
 		"mail\t14400\tIN\tCNAME\t" + d + ".\nwww\t14400\tIN\tCNAME\t" + d + ".\nftp\t14400\tIN\tA\t" + IP + "\n" +
 		"cpanel\t14400\tIN\tA\t" + IP + "\nwebmail\t14400\tIN\tA\t" + IP + "\nshop\t14400\tIN\tCNAME\tshops.example.net.\n" +
 		d + ".\t14400\tIN\tTXT\t\"v=spf1 +a +mx +ip4:" + IP + " ~all\"\n" +
-		d + ".\t14400\tIN\tTXT\t\"some-verification=abc123\"\n"
+		d + ".\t14400\tIN\tTXT\t\"some-verification=abc123\"\n" +
+		"default._domainkey\t14400\tIN\tTXT\t\"v=DKIM1; k=rsa; p=MIIB\"\n"
 }
 
 // Certificate returns a private key, a certificate for the names, and that of
@@ -348,6 +365,19 @@ func Certificate(names ...string) string {
 	}
 	return string(pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: pk})) +
 		string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})) + string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: caDER}))
+}
+
+// Message returns the path of a message in the inbox of a mailbox, the first being 0.
+func (a Account) Message(box string, n int) string {
+	f := map[string]string{}
+	a.mail(f)
+	at := fmt.Sprintf("homedir/mail/%s/%s/cur/17000000%02d.", a.Domain, box, n)
+	for p := range f {
+		if strings.HasPrefix(p, at) {
+			return p
+		}
+	}
+	return ""
 }
 
 func (a Account) mail(f map[string]string) {
@@ -494,6 +524,11 @@ func (a Account) Write(w io.Writer, top string, compressed bool) error {
 			if _, err := io.WriteString(t, f[n]); err != nil {
 				return err
 			}
+		}
+	}
+	for _, n := range slices.Sorted(maps.Keys(a.Same)) {
+		if err := t.WriteHeader(&tar.Header{Name: top + "/" + n, Typeflag: tar.TypeLink, Linkname: top + "/" + a.Same[n], Mode: 0o644, ModTime: time.Unix(1_700_000_000, 0)}); err != nil {
+			return err
 		}
 	}
 	return t.Close()
