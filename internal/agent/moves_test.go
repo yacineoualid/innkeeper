@@ -355,6 +355,12 @@ func TestMoveRefuses(t *testing.T) {
 			t.Errorf("%s was taken", name)
 		}
 	}
+	// The control plane may ask before the project has come here.
+	early := b.ask()
+	early.Account, early.Databases = "carla", nil
+	if e := b.start(early); e.GetCode() != agentv1.AgentError_CODE_BUSY {
+		t.Errorf("a project that the server does not know yet: %v", e)
+	}
 	b.objects[account.Kind][0].GetAccount().Held = false
 	if e := b.start(b.ask()); e.GetCode() != agentv1.AgentError_CODE_INVALID {
 		t.Errorf("a project that runs was filled: %v", e)

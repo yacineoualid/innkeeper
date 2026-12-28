@@ -55,7 +55,9 @@ WHERE a.id = ANY (@account_ids)
 SELECT a.id AS account_id, a.name,
     (SELECT count(*) FROM sites s WHERE s.account_id = a.id AND s.removed_at IS NULL) AS sites,
     (SELECT count(*) FROM site_domains d JOIN sites s ON s.id = d.site_id
-        WHERE s.account_id = a.id AND s.removed_at IS NULL AND d.redirect_to IS NULL) AS domains,
+        WHERE s.account_id = a.id AND s.removed_at IS NULL AND d.redirect_to IS NULL
+            -- The www name of a domain is not another one, also where it does not redirect.
+            AND NOT (d.name LIKE 'www.%' AND EXISTS (SELECT 1 FROM site_domains w WHERE w.site_id = d.site_id AND 'www.' || w.name = d.name))) AS domains,
     (SELECT count(*) FROM zones z WHERE z.account_id = a.id AND z.removed_at IS NULL) AS zones,
     (SELECT count(*) FROM mail_domains m WHERE m.account_id = a.id AND m.removed_at IS NULL) AS mail_domains,
     (SELECT count(*) FROM mailboxes b JOIN mail_domains m ON m.id = b.domain_id WHERE m.account_id = a.id AND m.removed_at IS NULL) AS mailboxes,

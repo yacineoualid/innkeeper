@@ -1130,6 +1130,35 @@ type Membership struct {
 	CreatedAt      time.Time
 }
 
+type Move struct {
+	ID             uuid.UUID
+	NodeID         uuid.UUID
+	Arrival        string
+	State          string
+	Problem        string
+	Attempt        uuid.UUID
+	AskedAt        *time.Time
+	At             string
+	BytesRead      int64
+	Bytes          int64
+	AccountName    string
+	Domain         string
+	Manifest       []byte
+	ContentsSealed []byte
+	OrderSealed    []byte
+	Choices        []byte
+	Lines          []byte
+	Result         []byte
+	AccountID      *uuid.UUID
+	Sites          []uuid.UUID
+	Jobs           []uuid.UUID
+	CreatedBy      *uuid.UUID
+	CreatedAt      time.Time
+	StartedAt      *time.Time
+	EndedAt        *time.Time
+	LiveAt         *time.Time
+}
+
 type NameServerCopy struct {
 	ID        uuid.UUID
 	Name      string

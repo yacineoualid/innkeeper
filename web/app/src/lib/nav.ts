@@ -39,6 +39,7 @@ export function consoleNav(
           { label: "Hosting accounts", to: "/console/accounts" },
         ]
       : []),
+    ...(can(me, Permission.NodesManage) ? [{ label: "Moves", to: "/console/moves" }] : []),
     ...(has(Feature.Customers) && can(me, Permission.CustomersRead)
       ? [{ label: "Customers", to: "/console/customers" }]
       : []),

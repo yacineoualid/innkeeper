@@ -49,6 +49,8 @@ import { Route as ConsoleAnswersNewsRouteImport } from './routes/console/answers
 import { Route as ConsoleAnswersStatusRouteImport } from './routes/console/answers.status'
 import { Route as ConsoleAnswersChar123PageIdChar125RouteImport } from './routes/console/answers.{-$pageId}'
 import { Route as ConsoleCustomersCustomerIdRouteImport } from './routes/console/customers_.$customerId'
+import { Route as ConsoleMovesIndexRouteImport } from './routes/console/moves.index'
+import { Route as ConsoleMovesMoveIdRouteImport } from './routes/console/moves.$moveId'
 import { Route as ConsoleProgramsInterfaceRouteImport } from './routes/console/programs_.interface'
 import { Route as ConsoleProgramsWebhooksRouteImport } from './routes/console/programs_.webhooks'
 import { Route as ConsoleSalesChar123SectionChar125RouteImport } from './routes/console/sales.{-$section}'
@@ -268,6 +270,16 @@ const ConsoleCustomersCustomerIdRoute =
     path: '/customers/$customerId',
     getParentRoute: () => ConsoleRouteRoute,
   } as any)
+const ConsoleMovesIndexRoute = ConsoleMovesIndexRouteImport.update({
+  id: '/moves/',
+  path: '/moves/',
+  getParentRoute: () => ConsoleRouteRoute,
+} as any)
+const ConsoleMovesMoveIdRoute = ConsoleMovesMoveIdRouteImport.update({
+  id: '/moves/$moveId',
+  path: '/moves/$moveId',
+  getParentRoute: () => ConsoleRouteRoute,
+} as any)
 const ConsoleProgramsInterfaceRoute =
   ConsoleProgramsInterfaceRouteImport.update({
     id: '/programs_/interface',
@@ -396,6 +408,7 @@ export interface FileRoutesByFullPath {
   '/console/answers/status': typeof ConsoleAnswersStatusRoute
   '/console/answers/{-$pageId}': typeof ConsoleAnswersChar123PageIdChar125Route
   '/console/customers/$customerId': typeof ConsoleCustomersCustomerIdRoute
+  '/console/moves/$moveId': typeof ConsoleMovesMoveIdRoute
   '/console/programs/interface': typeof ConsoleProgramsInterfaceRoute
   '/console/programs/webhooks': typeof ConsoleProgramsWebhooksRoute
   '/console/sales/{-$section}': typeof ConsoleSalesChar123SectionChar125Route
@@ -404,6 +417,7 @@ export interface FileRoutesByFullPath {
   '/console/support/numbers': typeof ConsoleSupportNumbersRoute
   '/panel/help/$ticketId': typeof PanelHelpTicketIdRoute
   '/panel/programs/interface': typeof PanelProgramsInterfaceRoute
+  '/console/moves/': typeof ConsoleMovesIndexRoute
   '/console/support/': typeof ConsoleSupportIndexRoute
   '/panel/bills/': typeof PanelBillsIndexRoute
   '/panel/domains/': typeof PanelDomainsIndexRoute
@@ -452,6 +466,7 @@ export interface FileRoutesByTo {
   '/console/answers/status': typeof ConsoleAnswersStatusRoute
   '/console/answers/{-$pageId}': typeof ConsoleAnswersChar123PageIdChar125Route
   '/console/customers/$customerId': typeof ConsoleCustomersCustomerIdRoute
+  '/console/moves/$moveId': typeof ConsoleMovesMoveIdRoute
   '/console/programs/interface': typeof ConsoleProgramsInterfaceRoute
   '/console/programs/webhooks': typeof ConsoleProgramsWebhooksRoute
   '/console/sales/{-$section}': typeof ConsoleSalesChar123SectionChar125Route
@@ -460,6 +475,7 @@ export interface FileRoutesByTo {
   '/console/support/numbers': typeof ConsoleSupportNumbersRoute
   '/panel/help/$ticketId': typeof PanelHelpTicketIdRoute
   '/panel/programs/interface': typeof PanelProgramsInterfaceRoute
+  '/console/moves': typeof ConsoleMovesIndexRoute
   '/console/support': typeof ConsoleSupportIndexRoute
   '/panel/bills': typeof PanelBillsIndexRoute
   '/panel/domains': typeof PanelDomainsIndexRoute
@@ -511,6 +527,7 @@ export interface FileRoutesById {
   '/console/answers/status': typeof ConsoleAnswersStatusRoute
   '/console/answers/{-$pageId}': typeof ConsoleAnswersChar123PageIdChar125Route
   '/console/customers_/$customerId': typeof ConsoleCustomersCustomerIdRoute
+  '/console/moves/$moveId': typeof ConsoleMovesMoveIdRoute
   '/console/programs_/interface': typeof ConsoleProgramsInterfaceRoute
   '/console/programs_/webhooks': typeof ConsoleProgramsWebhooksRoute
   '/console/sales/{-$section}': typeof ConsoleSalesChar123SectionChar125Route
@@ -519,6 +536,7 @@ export interface FileRoutesById {
   '/console/support/numbers': typeof ConsoleSupportNumbersRoute
   '/panel/help/$ticketId': typeof PanelHelpTicketIdRoute
   '/panel/programs_/interface': typeof PanelProgramsInterfaceRoute
+  '/console/moves/': typeof ConsoleMovesIndexRoute
   '/console/support/': typeof ConsoleSupportIndexRoute
   '/panel/bills/': typeof PanelBillsIndexRoute
   '/panel/domains/': typeof PanelDomainsIndexRoute
@@ -571,6 +589,7 @@ export interface FileRouteTypes {
     | '/console/answers/status'
     | '/console/answers/{-$pageId}'
     | '/console/customers/$customerId'
+    | '/console/moves/$moveId'
     | '/console/programs/interface'
     | '/console/programs/webhooks'
     | '/console/sales/{-$section}'
@@ -579,6 +598,7 @@ export interface FileRouteTypes {
     | '/console/support/numbers'
     | '/panel/help/$ticketId'
     | '/panel/programs/interface'
+    | '/console/moves/'
     | '/console/support/'
     | '/panel/bills/'
     | '/panel/domains/'
@@ -627,6 +647,7 @@ export interface FileRouteTypes {
     | '/console/answers/status'
     | '/console/answers/{-$pageId}'
     | '/console/customers/$customerId'
+    | '/console/moves/$moveId'
     | '/console/programs/interface'
     | '/console/programs/webhooks'
     | '/console/sales/{-$section}'
@@ -635,6 +656,7 @@ export interface FileRouteTypes {
     | '/console/support/numbers'
     | '/panel/help/$ticketId'
     | '/panel/programs/interface'
+    | '/console/moves'
     | '/console/support'
     | '/panel/bills'
     | '/panel/domains'
@@ -685,6 +707,7 @@ export interface FileRouteTypes {
     | '/console/answers/status'
     | '/console/answers/{-$pageId}'
     | '/console/customers_/$customerId'
+    | '/console/moves/$moveId'
     | '/console/programs_/interface'
     | '/console/programs_/webhooks'
     | '/console/sales/{-$section}'
@@ -693,6 +716,7 @@ export interface FileRouteTypes {
     | '/console/support/numbers'
     | '/panel/help/$ticketId'
     | '/panel/programs_/interface'
+    | '/console/moves/'
     | '/console/support/'
     | '/panel/bills/'
     | '/panel/domains/'
@@ -1000,6 +1024,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ConsoleCustomersCustomerIdRouteImport
       parentRoute: typeof ConsoleRouteRoute
     }
+    '/console/moves/': {
+      id: '/console/moves/'
+      path: '/moves'
+      fullPath: '/console/moves/'
+      preLoaderRoute: typeof ConsoleMovesIndexRouteImport
+      parentRoute: typeof ConsoleRouteRoute
+    }
+    '/console/moves/$moveId': {
+      id: '/console/moves/$moveId'
+      path: '/moves/$moveId'
+      fullPath: '/console/moves/$moveId'
+      preLoaderRoute: typeof ConsoleMovesMoveIdRouteImport
+      parentRoute: typeof ConsoleRouteRoute
+    }
     '/console/programs_/interface': {
       id: '/console/programs_/interface'
       path: '/programs/interface'
@@ -1137,12 +1175,14 @@ interface ConsoleRouteRouteChildren {
   ConsoleAnswersStatusRoute: typeof ConsoleAnswersStatusRoute
   ConsoleAnswersChar123PageIdChar125Route: typeof ConsoleAnswersChar123PageIdChar125Route
   ConsoleCustomersCustomerIdRoute: typeof ConsoleCustomersCustomerIdRoute
+  ConsoleMovesMoveIdRoute: typeof ConsoleMovesMoveIdRoute
   ConsoleProgramsInterfaceRoute: typeof ConsoleProgramsInterfaceRoute
   ConsoleProgramsWebhooksRoute: typeof ConsoleProgramsWebhooksRoute
   ConsoleSalesChar123SectionChar125Route: typeof ConsoleSalesChar123SectionChar125Route
   ConsoleServersServerIdRoute: typeof ConsoleServersServerIdRoute
   ConsoleSupportTicketIdRoute: typeof ConsoleSupportTicketIdRoute
   ConsoleSupportNumbersRoute: typeof ConsoleSupportNumbersRoute
+  ConsoleMovesIndexRoute: typeof ConsoleMovesIndexRoute
   ConsoleSupportIndexRoute: typeof ConsoleSupportIndexRoute
   ConsoleBillsCustomerIdInvoiceIdRoute: typeof ConsoleBillsCustomerIdInvoiceIdRoute
 }
@@ -1170,6 +1210,7 @@ const ConsoleRouteRouteChildren: ConsoleRouteRouteChildren = {
   ConsoleAnswersChar123PageIdChar125Route:
     ConsoleAnswersChar123PageIdChar125Route,
   ConsoleCustomersCustomerIdRoute: ConsoleCustomersCustomerIdRoute,
+  ConsoleMovesMoveIdRoute: ConsoleMovesMoveIdRoute,
   ConsoleProgramsInterfaceRoute: ConsoleProgramsInterfaceRoute,
   ConsoleProgramsWebhooksRoute: ConsoleProgramsWebhooksRoute,
   ConsoleSalesChar123SectionChar125Route:
@@ -1177,6 +1218,7 @@ const ConsoleRouteRouteChildren: ConsoleRouteRouteChildren = {
   ConsoleServersServerIdRoute: ConsoleServersServerIdRoute,
   ConsoleSupportTicketIdRoute: ConsoleSupportTicketIdRoute,
   ConsoleSupportNumbersRoute: ConsoleSupportNumbersRoute,
+  ConsoleMovesIndexRoute: ConsoleMovesIndexRoute,
   ConsoleSupportIndexRoute: ConsoleSupportIndexRoute,
   ConsoleBillsCustomerIdInvoiceIdRoute: ConsoleBillsCustomerIdInvoiceIdRoute,
 }

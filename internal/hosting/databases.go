@@ -231,29 +231,58 @@ func checkPostgresName(ctx context.Context, q *db.Queries, engine, name string) 
 	return nil
 }
 
-// newUser makes a user with a new password, in q's transaction.
-func newUser(ctx context.Context, q *db.Queries, a db.HostingAccount, engine, part string, createdBy *uuid.UUID, now time.Time) (db.DatabaseUser, string, error) {
-	name := database.FullName(a.Name, part)
+// insertDatabase makes a database by its full name, in q's transaction. The
+// caller holds the project's lock, and tells of it.
+func insertDatabase(ctx context.Context, q *db.Queries, a db.HostingAccount, engine, name string, createdBy *uuid.UUID, now time.Time) (db.Database, error) {
 	if err := database.CheckFullName(a.Name, name); err != nil {
-		return db.DatabaseUser{}, "", connect.NewError(connect.CodeInvalidArgument, "user name: "+err.Error())
+		return db.Database{}, connect.NewError(connect.CodeInvalidArgument, "database name: "+err.Error())
+	}
+	if err := plans.Take(ctx, q, a.ID, map[plans.Kind]int{plans.Databases: 1}); err != nil {
+		return db.Database{}, err
 	}
 	if err := checkPostgresName(ctx, q, engine, name); err != nil {
-		return db.DatabaseUser{}, "", err
+		return db.Database{}, err
 	}
+	created, err := q.InsertDatabase(ctx, db.InsertDatabaseParams{AccountID: a.ID, Engine: engine, Name: name, CreatedBy: createdBy, Now: now})
+	if store.IsUniqueViolation(err) {
+		return created, connect.NewError(connect.CodeAlreadyExists,
+			"a "+engineName(engine)+" database is already named "+name+", or it is still being removed")
+	}
+	return created, err
+}
+
+// newUser makes a user with a new password, in q's transaction.
+func newUser(ctx context.Context, q *db.Queries, a db.HostingAccount, engine, part string, createdBy *uuid.UUID, now time.Time) (db.DatabaseUser, string, error) {
 	password := database.GeneratePassword()
 	verifier, err := database.Verifier(engine, password)
 	if err != nil {
 		return db.DatabaseUser{}, "", err
+	}
+	u, err := insertUser(ctx, q, a, engine, database.FullName(a.Name, part), verifier, createdBy, now)
+	return u, password, err
+}
+
+// insertUser makes a user by its full name with a password's verifier, in q's
+// transaction.
+func insertUser(ctx context.Context, q *db.Queries, a db.HostingAccount, engine, name, verifier string, createdBy *uuid.UUID, now time.Time) (db.DatabaseUser, error) {
+	if err := database.CheckFullName(a.Name, name); err != nil {
+		return db.DatabaseUser{}, connect.NewError(connect.CodeInvalidArgument, "user name: "+err.Error())
+	}
+	if err := database.CheckVerifier(engine, verifier); err != nil {
+		return db.DatabaseUser{}, err
+	}
+	if err := checkPostgresName(ctx, q, engine, name); err != nil {
+		return db.DatabaseUser{}, err
 	}
 	u, err := q.InsertDatabaseUser(ctx, db.InsertDatabaseUserParams{
 		AccountID: a.ID, Engine: engine, Name: name, Verifier: verifier,
 		ConnectionLimit: database.DefaultConnectionLimit, CreatedBy: createdBy, Now: now,
 	})
 	if store.IsUniqueViolation(err) {
-		return u, "", connect.NewError(connect.CodeAlreadyExists,
+		return u, connect.NewError(connect.CodeAlreadyExists,
 			"a "+engineName(engine)+" user is already named "+name+", or it is still being removed")
 	}
-	return u, password, err
+	return u, err
 }
 
 func (h databaseHandler) CreateDatabase(ctx context.Context, req *hostingv1.CreateDatabaseRequest) (*hostingv1.CreateDatabaseResponse, error) {
@@ -294,23 +323,7 @@ func (h databaseHandler) CreateDatabase(ctx context.Context, req *hostingv1.Crea
 			return err
 		}
 		name := database.FullName(a.Name, req.GetName())
-		if err := database.CheckFullName(a.Name, name); err != nil {
-			return connect.NewError(connect.CodeInvalidArgument, "database name: "+err.Error())
-		}
-		if err := plans.Take(ctx, q, a.ID, map[plans.Kind]int{plans.Databases: 1}); err != nil {
-			return err
-		}
-		if err := checkPostgresName(ctx, q, engine, name); err != nil {
-			return err
-		}
-		created, err = q.InsertDatabase(ctx, db.InsertDatabaseParams{
-			AccountID: accountID, Engine: engine, Name: name, CreatedBy: &p.UserID, Now: now,
-		})
-		if store.IsUniqueViolation(err) {
-			return connect.NewError(connect.CodeAlreadyExists,
-				"a "+engineName(engine)+" database is already named "+name+", or it is still being removed")
-		}
-		if err != nil {
+		if created, err = insertDatabase(ctx, q, a, engine, name, &p.UserID, now); err != nil {
 			return err
 		}
 		details := map[string]string{"name": name, "engine": engine, "project": a.Name}

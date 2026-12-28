@@ -195,7 +195,9 @@ const PasswordLength = 24
 
 var (
 	partRE = regexp.MustCompile(`^[a-z][a-z0-9_]{0,31}$`)
-	fullRE = regexp.MustCompile(`^[a-z][a-z0-9]{2,15}_[a-z][a-z0-9_]{0,31}$`)
+	// Those that come from other servers keep their names, which have more
+	// (ADR-0060).
+	fullRE = regexp.MustCompile(`^[a-z][a-z0-9]{2,15}_[A-Za-z0-9][A-Za-z0-9_-]{0,45}$`)
 
 	mariaDBVerifierRE  = regexp.MustCompile(`^\*[0-9A-F]{40}$`)
 	postgresVerifierRE = regexp.MustCompile(`^SCRAM-SHA-256\$[1-9][0-9]{3,6}:[A-Za-z0-9+/]+={0,2}\$[A-Za-z0-9+/]{43}=:[A-Za-z0-9+/]{43}=$`)
@@ -211,8 +213,16 @@ func CheckName(part string) error {
 	return nil
 }
 
+// MaxPart is how long the part after the project's name can be of a name that
+// comes from another server, and maxFull how long the whole: PostgreSQL's names
+// have no more.
+const (
+	MaxPart = 46
+	maxFull = 63
+)
+
 // FullName is a database's or user's name on the server, such as
-// alice_shop. It fits both engines: at most 49 characters.
+// alice_shop. It fits both engines: at most 63 characters.
 func FullName(accountName, part string) string { return accountName + "_" + part }
 
 // reserved are names that the engines keep for themselves and that an
@@ -226,10 +236,10 @@ func CheckFullName(accountName, name string) error {
 	if err := account.CheckName(accountName); err != nil {
 		return err
 	}
-	if !fullRE.MatchString(name) || !strings.HasPrefix(name, accountName+"_") {
+	if !fullRE.MatchString(name) || len(name) > maxFull || !strings.HasPrefix(name, accountName+"_") {
 		return fmt.Errorf("%q is not a name of the account %s", name, accountName)
 	}
-	if slices.Contains(reserved, name) {
+	if slices.Contains(reserved, strings.ToLower(name)) {
 		return fmt.Errorf("%s is the database server's own name", name)
 	}
 	return nil

@@ -254,10 +254,6 @@ func (h zoneHandler) CreateZone(ctx context.Context, req *hostingv1.CreateZoneRe
 	if err := h.mayLead(ctx, p, project, name); err != nil {
 		return nil, err
 	}
-	stored, err := storeRecords(records)
-	if err != nil {
-		return nil, s.fail(ctx, "create a zone", err)
-	}
 	ip, now := auth.PeerAddr(ctx), s.cfg.Now()
 	var created db.Zone
 	err = s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
@@ -265,60 +261,82 @@ func (h zoneHandler) CreateZone(ctx context.Context, req *hostingv1.CreateZoneRe
 		if err != nil {
 			return err
 		}
-		names, err := setup.NameServers(ctx, q)
-		if err != nil {
+		if here, err := s.haveNameServers(ctx, q); err != nil {
 			return err
-		}
-		if servers, err := q.NameServerNodes(ctx); err != nil {
-			return err
-		} else if len(servers) == 0 || len(names) == 0 {
+		} else if !here {
 			return errNoNameServers
 		}
-		if err := plans.Take(ctx, q, a.ID, map[plans.Kind]int{plans.Zones: 1}); err != nil {
-			return err
-		}
-		if _, err := s.mayHaveDomain(ctx, q, a, name, req.GetBesideOthers(), domainForZone); err != nil {
-			return err
-		}
-		created, err = q.InsertZone(ctx, db.InsertZoneParams{AccountID: a.ID, Name: name, Serial: serialAt(now), CreatedBy: &p.UserID, Now: now})
-		if store.IsUniqueViolation(err) {
-			return connect.NewError(connect.CodeAlreadyExists, "the DNS of "+name+" is here already")
-		}
-		if err != nil {
-			return err
-		}
-		if err := q.InsertZoneVersion(ctx, db.InsertZoneVersionParams{
-			ZoneID: created.ID, Number: 1, Records: stored, Added: int32(len(records)), CreatedBy: &p.UserID, Now: now, //nolint:gosec // at most 1000
-		}); err != nil {
-			return err
-		}
-		if _, err := putByItself(ctx, q, created.ID, name, records); err != nil {
-			return err
-		}
-		// Names that were in a zone above are in this one now.
-		if err := s.refreshZonesAbove(ctx, tx, q, name); err != nil {
-			return err
-		}
-		if _, err := audit.Append(ctx, q, now, audit.Event{
-			Action: audit.ActionZoneCreated, ActorUserID: &p.UserID, ActorIP: &ip, TargetType: "zone", TargetID: created.ID.String(),
-			Details: map[string]string{"name": name, "project": a.Name, "records": strconv.Itoa(len(records))},
-		}); err != nil {
-			return err
-		}
-		return s.events.Publish(ctx, tx, jobs.Event{Type: EventZoneChanged, Subject: created.ID.String()})
+		created, err = s.insertZone(ctx, tx, q, a, name, records, req.GetBesideOthers(), &p.UserID, &ip, now)
+		return err
 	})
 	if err != nil {
 		return nil, s.fail(ctx, "create a zone", err)
 	}
-	select {
-	case s.newZone <- struct{}{}:
-	default: // somebody did already
-	}
+	s.zoneIsNew()
 	z, err := h.one(ctx, created.ID)
 	if err != nil {
 		return nil, err
 	}
 	return &hostingv1.CreateZoneResponse{Zone: z}, nil
+}
+
+// zoneIsNew wakes who looks where the zones' domains lead.
+func (s *Service) zoneIsNew() {
+	select {
+	case s.newZone <- struct{}{}:
+	default: // somebody did already
+	}
+}
+
+// haveNameServers reports whether zones can be here.
+func (s *Service) haveNameServers(ctx context.Context, q *db.Queries) (bool, error) {
+	names, err := setup.NameServers(ctx, q)
+	if err != nil {
+		return false, err
+	}
+	servers, err := q.NameServerNodes(ctx)
+	return len(servers) > 0 && len(names) > 0, err
+}
+
+// insertZone makes a zone with records that were checked. The caller holds the
+// project's lock.
+func (s *Service) insertZone(ctx context.Context, tx pgx.Tx, q *db.Queries, a db.HostingAccount, name string, records []zone.Record, besideOthers bool, by *uuid.UUID, ip *netip.Addr, now time.Time) (db.Zone, error) {
+	stored, err := storeRecords(records)
+	if err != nil {
+		return db.Zone{}, err
+	}
+	if err := plans.Take(ctx, q, a.ID, map[plans.Kind]int{plans.Zones: 1}); err != nil {
+		return db.Zone{}, err
+	}
+	if _, err := s.mayHaveDomain(ctx, q, a, name, besideOthers, domainForZone); err != nil {
+		return db.Zone{}, err
+	}
+	created, err := q.InsertZone(ctx, db.InsertZoneParams{AccountID: a.ID, Name: name, Serial: serialAt(now), CreatedBy: by, Now: now})
+	if store.IsUniqueViolation(err) {
+		return created, connect.NewError(connect.CodeAlreadyExists, "the DNS of "+name+" is here already")
+	}
+	if err != nil {
+		return created, err
+	}
+	if err := q.InsertZoneVersion(ctx, db.InsertZoneVersionParams{
+		ZoneID: created.ID, Number: 1, Records: stored, Added: int32(len(records)), CreatedBy: by, Now: now, //nolint:gosec // at most 1000
+	}); err != nil {
+		return created, err
+	}
+	if _, err := putByItself(ctx, q, created.ID, name, records); err != nil {
+		return created, err
+	}
+	// Names that were in a zone above are in this one now.
+	if err := s.refreshZonesAbove(ctx, tx, q, name); err != nil {
+		return created, err
+	}
+	if _, err := audit.Append(ctx, q, now, audit.Event{
+		Action: audit.ActionZoneCreated, ActorUserID: by, ActorIP: ip, TargetType: "zone", TargetID: created.ID.String(),
+		Details: map[string]string{"name": name, "project": a.Name, "records": strconv.Itoa(len(records))},
+	}); err != nil {
+		return created, err
+	}
+	return created, s.events.Publish(ctx, tx, jobs.Event{Type: EventZoneChanged, Subject: created.ID.String()})
 }
 
 // removedZoneFor is for how long a removed zone's domain goes on being its
