@@ -132,7 +132,8 @@ export function ShopApp({
       <header className="border-b border-line bg-surface">
         <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3">
           <a href={at("/store", language)} className="min-w-0 text-lg font-semibold break-words">
-            {front?.host ?? "…"}
+            {/* A host who sells nothing may not have said who they are. */}
+            {front ? front.host || location.host : "…"}
           </a>
           <div className="flex items-center gap-4 text-sm">
             {languages.map((l) => (

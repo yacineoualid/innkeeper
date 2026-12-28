@@ -67,6 +67,8 @@ type Service struct {
 	due chan struct{}
 	// planned says that customers may have to hear of work now.
 	planned chan struct{}
+	// served is the page on the panel's address.
+	served servedStatus
 	// changed says that the page in the bucket is to be written anew.
 	changed chan struct{}
 	// placing has one at a time write there, and placedAt is when somebody last did.

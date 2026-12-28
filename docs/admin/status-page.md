@@ -98,6 +98,10 @@ Download the [recovery kit](recovery.md) again once the bucket is connected: it 
 
 Whoever has a project on that server sees it on their first page and above the form for a [ticket](support.md), with your last words.
 
+## What could go wrong
+
+Whoever has the key of the bucket speaks with your voice there, and so does whoever gets into your account at that provider. Give that account a second factor. What else could go wrong, and what stands against it, is in the [threat note](../security/threat-note-answers.md).
+
 ## Who may do what
 
 Owners, system administrators and the role *Support*. Connecting a bucket is for owners and system administrators, and asks for the passkey again. The [audit log](staff-and-roles.md) has who changed what.

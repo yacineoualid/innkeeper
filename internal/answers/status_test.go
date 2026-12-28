@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -573,6 +574,51 @@ func TestStatusFiles(t *testing.T) {
 	}
 	if w := h.file("/status/other"); w.Code != http.StatusNotFound {
 		t.Errorf("another file: %d", w.Code)
+	}
+}
+
+// TestStatusForMany: when something does not work, many ask at once, and one page is made for all.
+func TestStatusForMany(t *testing.T) {
+	h := newHarness(t)
+	h.runs("main.host.example", "{web,control}", 1)
+	h.shows(true, nil)
+	h.made.Store(0)
+	var wg sync.WaitGroup
+	for i := range 60 {
+		wg.Go(func() {
+			if w := h.file([]string{"/status/", "/status/state.json", "/status/feed.xml"}[i%3]); w.Code != http.StatusOK {
+				t.Errorf("one of many got %d", w.Code)
+			}
+		})
+	}
+	wg.Wait()
+	if n := h.made.Load(); n != 1 {
+		t.Errorf("for 60 visitors the page was made %d times", n)
+	}
+	broken := func() bool { return strings.Contains(h.file("/status/").Body.String(), "Something does not work") }
+	h.exec(`INSERT INTO status_entries (work, parts, state, began_at, created_at) VALUES (false, '{panel}', 'away', $1, $1)`, h.now)
+	h.now = h.now.Add(4 * time.Second)
+	if broken() || !strings.Contains(h.file("/status/state.json").Body.String(), h.now.Format(time.RFC3339)) {
+		t.Error("it is made anew too soon, or does not say that somebody is there now")
+	}
+	if h.now = h.now.Add(time.Second); !broken() {
+		t.Error("after five seconds it is the old one")
+	}
+	// What the staff do is there at once.
+	h.shows(true, map[string]string{})
+	h.made.Store(0)
+	h.file("/status/")
+	if h.made.Load() != 1 {
+		t.Error("what the staff change waits")
+	}
+	// Whoever goes away does not spoil it for the others.
+	h.now = h.now.Add(time.Minute)
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	w := httptest.NewRecorder()
+	h.s.serveStatus(w, httptest.NewRequest(http.MethodGet, "/status/", nil).WithContext(ctx))
+	if w.Code != http.StatusOK {
+		t.Errorf("somebody who left got %d", w.Code)
 	}
 }
 

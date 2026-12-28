@@ -255,6 +255,13 @@ const olga = {
   subject: "My shop is to move here",
   secret: `pw-of-the-old-host-${randomBytes(6).toString("hex")}`,
 };
+const answers = {
+  page: "Your website shows an error",
+  news: "PHP 8.5 for everybody",
+  fault: "The panel is slow. We look into it.",
+  // Beside the one for backups.
+  bucket: "status",
+};
 const mona = { name: "Mona Mist", email: "mona@mailinator.com", domain: "" };
 const rita = { name: "Rita", email: "rita@example.org" };
 const guest = { name: "Gus", email: "gus@example.com" };
@@ -4841,6 +4848,138 @@ test("backs up to a bucket, and tells when a thief deleted the backups", async (
   await page.getByLabel("Directory", { exact: true }).fill(backupDirectory);
   await save.click();
   await expect(page.getByText("Saved.")).toBeVisible({ timeout: 30_000 });
+});
+
+test("tells many at once before they ask, also while the server is away", async ({ browser }) => {
+  test.skip(!backedUp || !canCheckSystem, "there is no bucket");
+  test.setTimeout(8 * 60_000);
+
+  // The host takes over the pages that Innkeeper brings, and publishes one. Somebody finds it.
+  await page.goto("/console/answers");
+  await page.getByRole("button", { name: "Pages that Innkeeper brings…" }).click();
+  await page.getByRole("button", { name: "Take over 12 pages" }).click();
+  await page.getByRole("link", { name: answers.page, exact: true }).click();
+  await page.getByRole("button", { name: "Save and publish" }).click();
+  await expect(page.getByRole("button", { name: "Make it a draft again" })).toBeVisible();
+  await expectAccessible(page, "a help page that somebody writes");
+  const reads = await stranger(browser);
+  await reads.goto("/store/help?language=en");
+  // The others are drafts.
+  await expect(reads.getByRole("list", { name: "Websites" }).getByRole("listitem")).toHaveCount(1);
+  await expect(reads.getByRole("list", { name: "Email" })).toHaveCount(0);
+  await reads.getByLabel("What are you looking for?").fill("errors");
+  await reads.getByRole("button", { name: "Look" }).click();
+  await reads.getByRole("link", { name: answers.page }).click();
+  await reads.getByRole("button", { name: "Yes" }).click();
+  await expect(reads.getByText("Thank you. We count that, and not who said so.")).toBeVisible();
+  await expectAccessible(reads, "a help page");
+
+  // News for everybody.
+  await page.goto("/console/answers/news");
+  await page.getByRole("button", { name: "Write news…" }).click();
+  await page.getByLabel("Title in English").fill(answers.news);
+  await page.getByLabel("Text in English").fill("PHP **8.5** is here.");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("list", { name: "News" })).toContainText(answers.news);
+  await reads.goto("/store/news?language=en");
+  await expect(reads.getByRole("heading", { name: answers.news })).toBeVisible();
+
+  // The status page, with something that Innkeeper does not find.
+  await page.goto("/console/answers/status");
+  await page.getByRole("button", { name: "Show a status page" }).click();
+  await page.getByRole("button", { name: "Something is wrong…" }).click();
+  const fault = page.getByRole("form", { name: "Something is wrong" });
+  await fault.getByLabel("The panel").check();
+  await fault.getByLabel("What you know in English").fill(answers.fault);
+  await fault.getByRole("button", { name: "Put it on the page" }).click();
+  await expect(page.getByRole("list", { name: "What goes on" })).toContainText(answers.fault);
+  await expectAccessible(page, "the status page's desk");
+  const overall = reads.getByRole("heading", { level: 1 });
+  await reads.goto("/status/#en");
+  await expect(overall).toHaveText("Something does not work as it should", { useInnerText: true });
+  await expect(reads.getByText(answers.fault)).toBeVisible();
+  await expectAccessible(reads, "the status page");
+
+  // A copy at another provider: not where the backups are, nor where nobody can read it.
+  systemCheck("answers-world", account, uid);
+  await page.getByRole("button", { name: "Connect a bucket…" }).click();
+  const connect = page.getByRole("form", { name: "Connect a bucket" });
+  await connect.getByLabel("Endpoint").fill(bucket.endpoint);
+  await connect.getByLabel("Access key").fill(bucket.keyId);
+  await connect.getByLabel("Secret key").fill(bucket.key);
+  for (const [name, refused] of [
+    [bucket.name, /This bucket has backups in it/],
+    [answers.bucket, /Strangers may not read/],
+  ] as const) {
+    await connect.getByLabel("Bucket").fill(name);
+    await connect.getByLabel("Address for visitors").fill(`${bucket.endpoint}/${name}`);
+    await connect.getByRole("button", { name: "Connect it" }).click();
+    await confirmIfAsked(
+      () => expect(connect.getByText(refused)).toBeVisible({ timeout: 2_000 }),
+      30_000,
+    );
+  }
+  systemCheck("answers-open", account, uid);
+  await connect.getByRole("button", { name: "Connect it" }).click();
+  const there = `${bucket.endpoint}/${answers.bucket}/index.html`;
+  await confirmIfAsked(
+    () => expect(page.getByRole("link", { name: there })).toBeVisible({ timeout: 2_000 }),
+    30_000,
+  );
+  systemCheck("answers-there", account, uid, answers.fault);
+  await reads.goto("/store?language=en");
+  await expect(reads.getByRole("link", { name: "Status" })).toHaveAttribute("href", there);
+  if (phpSite.state === "Ready") systemCheck("answers-away", account, uid, phpSite.domain);
+
+  // Nobody writes any more: the page says so by itself, and shows what the host put beside it.
+  const long = Date.now() - 10 * 60_000;
+  const note = (at: number, body: string) =>
+    reads.route("**/status/note.txt", (r) =>
+      r.fulfill({
+        contentType: "text/plain; charset=utf-8",
+        headers: { "Last-Modified": new Date(at).toUTCString() },
+        body,
+      }),
+    );
+  await reads.route("**/status/state.json", async (r) => {
+    const state = await (await r.fetch()).json();
+    await r.fulfill({ json: { ...state, at: new Date(long).toISOString() } });
+  });
+  await note(long - 60_000, "From the last time");
+  await reads.goto("/status/#en");
+  await reads.reload();
+  const silent = reads.getByRole("alert");
+  await expect(silent).toContainText("We have heard nothing from the server for a while");
+  await expect(overall).toHaveCount(1); // how things are, it does not claim any more
+  await expect(silent).not.toContainText("From the last time");
+  await reads.unroute("**/status/note.txt");
+  await note(long + 60_000, "A <b>disk</b> is broken.\nMore at three.");
+  await reads.reload();
+  await expect(silent).toContainText("A <b>disk</b> is broken.");
+  await expectAccessible(reads, "a status page that hears nothing");
+  await reads.unrouteAll();
+
+  // It is over, and then nobody wants the page any more.
+  await page.getByRole("button", { name: /^Say something about it…/ }).click();
+  await page.getByLabel("It is over").check();
+  await page.getByRole("button", { name: "Put it on the page" }).click();
+  await expect(page.getByRole("list", { name: "The last 90 days" })).toContainText(answers.fault);
+  systemCheck("answers-attacks", account, uid);
+  await page.getByRole("button", { name: "Disconnect the bucket…" }).click();
+  await page.getByRole("button", { name: "Disconnect it" }).click();
+  await confirmIfAsked(
+    () =>
+      expect(page.getByRole("button", { name: "Connect a bucket…" })).toBeVisible({
+        timeout: 2_000,
+      }),
+    30_000,
+  );
+  systemCheck("answers-gone", account, uid);
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByRole("button", { name: "Take the page away" }).click();
+  await expect(page.getByText("There is no status page")).toBeVisible();
+  expect((await reads.goto("/status/"))?.status()).toBe(404);
+  await reads.context().close();
 });
 
 test("looks twice at a stranger, hears what is wrong with their site, and lets them go", async ({

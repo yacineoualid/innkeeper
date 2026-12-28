@@ -17,6 +17,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -54,6 +55,8 @@ type harness struct {
 	keyring       *secrets.Keyring
 	// asks is what the bucket of the status page is asked with.
 	asks http.RoundTripper
+	// made is how often somebody asked who the host is, as each status page does once.
+	made atomic.Int32
 }
 
 // RoundTrip implements http.RoundTripper.
@@ -78,6 +81,7 @@ func newHarness(t *testing.T) *harness {
 		},
 		PublicURL: "https://panel.example.com", Now: func() time.Time { return h.now },
 		Host: func(_ context.Context, _ *db.Queries, customer uuid.UUID) (suspend.Host, error) {
+			h.made.Add(1)
 			return suspend.Host{Name: "Ada Hosting", Language: cmp.Or(h.languages[customer], "en")}, nil
 		},
 		Emails:  func(context.Context, *db.Queries) (bool, error) { return !h.noRelay, nil },

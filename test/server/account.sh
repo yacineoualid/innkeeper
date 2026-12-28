@@ -38,6 +38,7 @@
 #   account.sh late-bill|late-stopped|late-runs NAME UID ...  a bill that nobody pays, and its project: see late.sh
 #   account.sh names-world|names-old|names-there|names-kept|names-code|names-attacks|names-back NAME UID ...  the domains that are sold: see names.sh
 #   account.sh support-world|support-tried|support-writes|support-answers|support-kept|support-attacks|support-forgotten|support-end NAME UID ...  the support desk: see support.sh
+#   account.sh answers-world|answers-open|answers-there|answers-away|answers-attacks|answers-gone NAME UID ...  help pages and the status page: see answers.sh
 #   account.sh shop-open|shop-pages|shop-site|shop-waits|shop-attacks|shop-reports|shop-shut|shop-day|shop-back NAME UID ...  the shop, and what was ordered there: see shop.sh
 #   account.sh share-visitors|share-memory|share-limits|share-databases|share-neighbours|share-apart|share-mail NAME UID ...  one project cannot take the server from the others: see share.sh
 #   account.sh server-kit|server-lost|server-back|server-refuses NAME UID ...  the server lost, and rebuilt from its backups: see rebuild.sh
@@ -248,6 +249,9 @@ names-world | names-old | names-there | names-kept | names-code | names-attacks 
 	;;
 support-world | support-tried | support-writes | support-answers | support-kept | support-attacks | support-forgotten | support-end)
 	exec bash "$(dirname "$0")/support.sh" "$@"
+	;;
+answers-world | answers-open | answers-there | answers-away | answers-attacks | answers-gone)
+	exec bash "$(dirname "$0")/answers.sh" "$@"
 	;;
 shop-open | shop-pages | shop-site | shop-waits | shop-attacks | shop-reports | shop-shut | shop-day | shop-back)
 	exec bash "$(dirname "$0")/shop.sh" "$@"
