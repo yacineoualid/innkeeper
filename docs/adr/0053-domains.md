@@ -94,7 +94,12 @@ Read in their references, and not tried yet: that needs an account for trying ou
 
 ### Those that are there already
 
-27. **"In your account, and not in Innkeeper"** is a list on the staff's page. Each can be given to a customer, with a price, and is paid until the day on which it runs out. That is how a host brings those that they have, and how one is found again that was registered after the last backup.
+27. **"In your account, and not in Innkeeper"** is a list on the staff's page. Each can be given to a customer, with a price, and is paid until the day on which it runs out. That is how a host brings those that they have, and how one is found again that was registered after the last backup. (While building it:
+    - Innkeeper finds them in the lists that it reads each night anyway, and the staff can have it look at once. The host's own domains are marked as such, and stand aside.
+    - If the name is in the projects of one customer already, the form proposes them. If it is in a project of somebody else, or of the host's, it cannot be given before that is settled: the name would answer for two.
+    - The contract begins as paid until the registrar's day, at one of the ending's prices or at another one that was agreed. The first bill is for the year after. Bills for the time before are the host's to write, or were written elsewhere.
+    - The registrar says whose a domain is, and since when. Many are older than what registries want today, so nothing of the holder is checked before somebody changes it.
+    - It was theirs before, so it never goes back to its registry, like one that moved here. It is locked, as all are.)
 
 ### Moving
 

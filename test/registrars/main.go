@@ -9,6 +9,7 @@
 // world, a check has happen with a call to the first:
 //
 //	curl -d name=taken.com -d code=secret http://127.0.0.1:12121/made-up/elsewhere  # somebody has it, with -d locked=1 for a lock
+//	curl -d name=old.com -d days=60 http://127.0.0.1:12121/made-up/there             # the host has had it for long
 //	curl -d days=400 http://127.0.0.1:12121/made-up/pass                             # time goes by
 //	curl -d name=example.com -d days=9 http://127.0.0.1:12121/made-up/ends           # it ends then
 //	curl -d cents=100 http://127.0.0.1:12121/made-up/balance                         # so much money is left
@@ -25,6 +26,7 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/yacineoualid/innkeeper/internal/registrar"
 	"github.com/yacineoualid/innkeeper/internal/registrar/openprovider/openprovidertest"
 	"github.com/yacineoualid/innkeeper/internal/registrar/opensrs/opensrstest"
 	"github.com/yacineoualid/innkeeper/internal/registrar/registrartest"
@@ -56,6 +58,17 @@ func main() {
 		}
 		return n, err == nil
 	}
+	one.HandleFunc("POST /made-up/there", func(w http.ResponseWriter, r *http.Request) {
+		if days, ok := number(w, r, "days"); ok {
+			world.Set(func(w *registrartest.World) {
+				now := time.Now().UTC().Truncate(time.Second)
+				w.Show(registrartest.Domain{
+					ID: int(time.Now().UnixNano() % 1_000_000_000), Name: r.FormValue("name"), State: registrar.StateActive, Since: now.AddDate(-3, 0, 0), Ends: now.AddDate(0, 0, int(days)), NameServers: []string{"ns1.old.iktest", "ns2.old.iktest"},
+					Code: "secret", Proven: now, Holder: registrartest.Ada,
+				})
+			})
+		}
+	})
 	one.HandleFunc("POST /made-up/pass", func(w http.ResponseWriter, r *http.Request) {
 		if days, ok := number(w, r, "days"); ok {
 			world.Pass(time.Duration(days) * 24 * time.Hour)

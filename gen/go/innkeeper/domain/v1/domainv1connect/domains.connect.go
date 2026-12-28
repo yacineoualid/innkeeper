@@ -44,6 +44,18 @@ const (
 	// SoldDomainServiceGiveUpSoldDomainProcedure is the procedure name of the SoldDomainService's
 	// GiveUpSoldDomain RPC.
 	SoldDomainServiceGiveUpSoldDomainProcedure = "/innkeeper.domain.v1.SoldDomainService/GiveUpSoldDomain"
+	// SoldDomainServiceListUnsoldDomainsProcedure is the procedure name of the SoldDomainService's
+	// ListUnsoldDomains RPC.
+	SoldDomainServiceListUnsoldDomainsProcedure = "/innkeeper.domain.v1.SoldDomainService/ListUnsoldDomains"
+	// SoldDomainServiceLookForUnsoldDomainsProcedure is the procedure name of the SoldDomainService's
+	// LookForUnsoldDomains RPC.
+	SoldDomainServiceLookForUnsoldDomainsProcedure = "/innkeeper.domain.v1.SoldDomainService/LookForUnsoldDomains"
+	// SoldDomainServiceSaveUnsoldDomainProcedure is the procedure name of the SoldDomainService's
+	// SaveUnsoldDomain RPC.
+	SoldDomainServiceSaveUnsoldDomainProcedure = "/innkeeper.domain.v1.SoldDomainService/SaveUnsoldDomain"
+	// SoldDomainServiceGiveUnsoldDomainProcedure is the procedure name of the SoldDomainService's
+	// GiveUnsoldDomain RPC.
+	SoldDomainServiceGiveUnsoldDomainProcedure = "/innkeeper.domain.v1.SoldDomainService/GiveUnsoldDomain"
 )
 
 var (
@@ -90,6 +102,35 @@ var (
 			Procedure:  SoldDomainServiceGiveUpSoldDomainProcedure,
 		}
 	})
+	soldDomainServiceListUnsoldDomainsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType:       connect.StreamTypeUnary,
+			Schema:           v1.File_innkeeper_domain_v1_domains_proto.Services().ByName("SoldDomainService").Methods().ByName("ListUnsoldDomains"),
+			Procedure:        SoldDomainServiceListUnsoldDomainsProcedure,
+			IdempotencyLevel: connect.IdempotencyNoSideEffects,
+		}
+	})
+	soldDomainServiceLookForUnsoldDomainsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_domain_v1_domains_proto.Services().ByName("SoldDomainService").Methods().ByName("LookForUnsoldDomains"),
+			Procedure:  SoldDomainServiceLookForUnsoldDomainsProcedure,
+		}
+	})
+	soldDomainServiceSaveUnsoldDomainSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_domain_v1_domains_proto.Services().ByName("SoldDomainService").Methods().ByName("SaveUnsoldDomain"),
+			Procedure:  SoldDomainServiceSaveUnsoldDomainProcedure,
+		}
+	})
+	soldDomainServiceGiveUnsoldDomainSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_domain_v1_domains_proto.Services().ByName("SoldDomainService").Methods().ByName("GiveUnsoldDomain"),
+			Procedure:  SoldDomainServiceGiveUnsoldDomainProcedure,
+		}
+	})
 )
 
 // SoldDomainServiceClient is a client for the innkeeper.domain.v1.SoldDomainService service.
@@ -111,6 +152,17 @@ type SoldDomainServiceClient interface {
 	// the customer hears of it. Of one that ran out and is paid, it ends the contract, and the year that was
 	// not to be had comes back. FailedPrecondition if it is registered, or could be.
 	GiveUpSoldDomain(context.Context, *v1.GiveUpSoldDomainRequest) (*v1.GiveUpSoldDomainResponse, error)
+	// ListUnsoldDomains returns the domains that are in the host's accounts at the registrars, and that no
+	// customer has here. Innkeeper looks for them once a day.
+	ListUnsoldDomains(context.Context, *v1.ListUnsoldDomainsRequest) (*v1.ListUnsoldDomainsResponse, error)
+	// LookForUnsoldDomains asks the registrars for them now.
+	LookForUnsoldDomains(context.Context, *v1.LookForUnsoldDomainsRequest) (*v1.LookForUnsoldDomainsResponse, error)
+	// SaveUnsoldDomain says whether one is the host's own.
+	SaveUnsoldDomain(context.Context, *v1.SaveUnsoldDomainRequest) (*v1.SaveUnsoldDomainResponse, error)
+	// GiveUnsoldDomain gives one to a customer, with a contract. It is paid until the day until which it is
+	// registered, and renews from then on like all others. FailedPrecondition if its name is in a project
+	// of somebody else, or if its ending is not in the list of endings.
+	GiveUnsoldDomain(context.Context, *v1.GiveUnsoldDomainRequest) (*v1.GiveUnsoldDomainResponse, error)
 }
 
 // NewSoldDomainServiceClient constructs a client for the innkeeper.domain.v1.SoldDomainService
@@ -139,6 +191,17 @@ type SoldDomainServiceHandler interface {
 	// the customer hears of it. Of one that ran out and is paid, it ends the contract, and the year that was
 	// not to be had comes back. FailedPrecondition if it is registered, or could be.
 	GiveUpSoldDomain(context.Context, *v1.GiveUpSoldDomainRequest) (*v1.GiveUpSoldDomainResponse, error)
+	// ListUnsoldDomains returns the domains that are in the host's accounts at the registrars, and that no
+	// customer has here. Innkeeper looks for them once a day.
+	ListUnsoldDomains(context.Context, *v1.ListUnsoldDomainsRequest) (*v1.ListUnsoldDomainsResponse, error)
+	// LookForUnsoldDomains asks the registrars for them now.
+	LookForUnsoldDomains(context.Context, *v1.LookForUnsoldDomainsRequest) (*v1.LookForUnsoldDomainsResponse, error)
+	// SaveUnsoldDomain says whether one is the host's own.
+	SaveUnsoldDomain(context.Context, *v1.SaveUnsoldDomainRequest) (*v1.SaveUnsoldDomainResponse, error)
+	// GiveUnsoldDomain gives one to a customer, with a contract. It is paid until the day until which it is
+	// registered, and renews from then on like all others. FailedPrecondition if its name is in a project
+	// of somebody else, or if its ending is not in the list of endings.
+	GiveUnsoldDomain(context.Context, *v1.GiveUnsoldDomainRequest) (*v1.GiveUnsoldDomainResponse, error)
 }
 
 // RegisterSoldDomainServiceHandler registers svc as the innkeeper.domain.v1.SoldDomainService
@@ -152,6 +215,10 @@ func RegisterSoldDomainServiceHandler(server *connect.Server, svc SoldDomainServ
 		connect.Method{Spec: soldDomainServiceSeenSoldDomainSpec(), Handler: adapter.seenSoldDomain},
 		connect.Method{Spec: soldDomainServiceSaveDomainRenewalSpec(), Handler: adapter.saveDomainRenewal},
 		connect.Method{Spec: soldDomainServiceGiveUpSoldDomainSpec(), Handler: adapter.giveUpSoldDomain},
+		connect.Method{Spec: soldDomainServiceListUnsoldDomainsSpec(), Handler: adapter.listUnsoldDomains},
+		connect.Method{Spec: soldDomainServiceLookForUnsoldDomainsSpec(), Handler: adapter.lookForUnsoldDomains},
+		connect.Method{Spec: soldDomainServiceSaveUnsoldDomainSpec(), Handler: adapter.saveUnsoldDomain},
+		connect.Method{Spec: soldDomainServiceGiveUnsoldDomainSpec(), Handler: adapter.giveUnsoldDomain},
 	)
 }
 
@@ -180,6 +247,22 @@ func (UnimplementedSoldDomainServiceHandler) SaveDomainRenewal(context.Context, 
 
 func (UnimplementedSoldDomainServiceHandler) GiveUpSoldDomain(context.Context, *v1.GiveUpSoldDomainRequest) (*v1.GiveUpSoldDomainResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.domain.v1.SoldDomainService.GiveUpSoldDomain is not implemented")
+}
+
+func (UnimplementedSoldDomainServiceHandler) ListUnsoldDomains(context.Context, *v1.ListUnsoldDomainsRequest) (*v1.ListUnsoldDomainsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.domain.v1.SoldDomainService.ListUnsoldDomains is not implemented")
+}
+
+func (UnimplementedSoldDomainServiceHandler) LookForUnsoldDomains(context.Context, *v1.LookForUnsoldDomainsRequest) (*v1.LookForUnsoldDomainsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.domain.v1.SoldDomainService.LookForUnsoldDomains is not implemented")
+}
+
+func (UnimplementedSoldDomainServiceHandler) SaveUnsoldDomain(context.Context, *v1.SaveUnsoldDomainRequest) (*v1.SaveUnsoldDomainResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.domain.v1.SoldDomainService.SaveUnsoldDomain is not implemented")
+}
+
+func (UnimplementedSoldDomainServiceHandler) GiveUnsoldDomain(context.Context, *v1.GiveUnsoldDomainRequest) (*v1.GiveUnsoldDomainResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.domain.v1.SoldDomainService.GiveUnsoldDomain is not implemented")
 }
 
 type soldDomainServiceClient struct {
@@ -229,6 +312,38 @@ func (c *soldDomainServiceClient) SaveDomainRenewal(ctx context.Context, req *v1
 func (c *soldDomainServiceClient) GiveUpSoldDomain(ctx context.Context, req *v1.GiveUpSoldDomainRequest) (*v1.GiveUpSoldDomainResponse, error) {
 	var res v1.GiveUpSoldDomainResponse
 	if err := c.client.CallUnary(ctx, soldDomainServiceGiveUpSoldDomainSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *soldDomainServiceClient) ListUnsoldDomains(ctx context.Context, req *v1.ListUnsoldDomainsRequest) (*v1.ListUnsoldDomainsResponse, error) {
+	var res v1.ListUnsoldDomainsResponse
+	if err := c.client.CallUnary(ctx, soldDomainServiceListUnsoldDomainsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *soldDomainServiceClient) LookForUnsoldDomains(ctx context.Context, req *v1.LookForUnsoldDomainsRequest) (*v1.LookForUnsoldDomainsResponse, error) {
+	var res v1.LookForUnsoldDomainsResponse
+	if err := c.client.CallUnary(ctx, soldDomainServiceLookForUnsoldDomainsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *soldDomainServiceClient) SaveUnsoldDomain(ctx context.Context, req *v1.SaveUnsoldDomainRequest) (*v1.SaveUnsoldDomainResponse, error) {
+	var res v1.SaveUnsoldDomainResponse
+	if err := c.client.CallUnary(ctx, soldDomainServiceSaveUnsoldDomainSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *soldDomainServiceClient) GiveUnsoldDomain(ctx context.Context, req *v1.GiveUnsoldDomainRequest) (*v1.GiveUnsoldDomainResponse, error) {
+	var res v1.GiveUnsoldDomainResponse
+	if err := c.client.CallUnary(ctx, soldDomainServiceGiveUnsoldDomainSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -302,6 +417,54 @@ func (h soldDomainServiceHandler) giveUpSoldDomain(ctx context.Context, _ connec
 		return err
 	}
 	res, err := h.svc.GiveUpSoldDomain(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h soldDomainServiceHandler) listUnsoldDomains(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListUnsoldDomainsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListUnsoldDomains(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h soldDomainServiceHandler) lookForUnsoldDomains(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.LookForUnsoldDomainsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.LookForUnsoldDomains(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h soldDomainServiceHandler) saveUnsoldDomain(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SaveUnsoldDomainRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SaveUnsoldDomain(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h soldDomainServiceHandler) giveUnsoldDomain(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GiveUnsoldDomainRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GiveUnsoldDomain(ctx, &req)
 	if err != nil {
 		return err
 	}

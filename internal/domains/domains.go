@@ -21,6 +21,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/hosting"
 	"github.com/yacineoualid/innkeeper/internal/money"
 	"github.com/yacineoualid/innkeeper/internal/registrar"
+	"github.com/yacineoualid/innkeeper/internal/sales"
 	"github.com/yacineoualid/innkeeper/internal/sales/form"
 	"github.com/yacineoualid/innkeeper/internal/secrets"
 	"github.com/yacineoualid/innkeeper/internal/store"
@@ -57,6 +58,8 @@ type Config struct {
 	EndContract func(ctx context.Context, tx pgx.Tx, q *db.Queries, customer, subscription uuid.UUID, in time.Time, reason func(language string) string) error
 	ToCustomer  func(ctx context.Context, tx pgx.Tx, q *db.Queries, customer uuid.UUID, subject, text string) (bool, error)
 	LanguageOf  func(ctx context.Context, q *db.Queries, customer uuid.UUID) (string, error)
+	// StartGiven gives a customer the contract for a domain that is there; *sales.Service does it.
+	StartGiven func(ctx context.Context, q *db.Queries, by form.Caller, g sales.Given, now time.Time) (uuid.UUID, error)
 	// Tell has an email sent to those of the staff who do the billing.
 	Tell func(ctx context.Context, tx pgx.Tx, q *db.Queries, subject, text string) (bool, error)
 	Now  func() time.Time
@@ -66,6 +69,7 @@ type Config struct {
 type Hosting interface {
 	NameServers(ctx context.Context, q *db.Queries) ([]string, error)
 	MayRegister(ctx context.Context, customer, project, site uuid.UUID, name string) error
+	MayHave(ctx context.Context, q *db.Queries, customer uuid.UUID, name string) error
 	MayBring(ctx context.Context, customer, project, site uuid.UUID, name string) error
 	HasZone(ctx context.Context, customer uuid.UUID, name string) (project *uuid.UUID, err error)
 	LeadsNow(ctx context.Context, name string) (servers []string, here, signed bool, err error)

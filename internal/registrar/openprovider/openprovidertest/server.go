@@ -135,6 +135,7 @@ func New(w *registrartest.World) *Server {
 	s.on("POST /v1/domains/check", false, s.check)
 	s.on("GET /v1/customers", false, s.customers)
 	s.on("POST /v1/customers", true, s.newCustomer)
+	s.on("GET /v1/customers/{handle}", false, s.oneCustomer)
 	s.on("GET /v1/customers/verifications/emails/domains", false, s.proofs)
 	s.on("POST /v1/customers/verifications/emails/restart", true, s.remind)
 	s.on("GET /v1/domains", false, s.list)
@@ -351,6 +352,33 @@ func (s *Server) customers(_ registrartest.Call, r *http.Request) (any, error) {
 	return map[string]any{"results": results, "total": len(results)}, nil
 }
 
+// ownerOf is the handle of a domain's holder: that of the order, or one of its own for a domain that
+// was there before.
+func (s *Server) ownerOf(d *registrartest.Domain) string {
+	h := d.Holder
+	c := &customer{Company: h.Firm, Email: h.Email, Locale: map[bool]string{true: "de_DE", false: "en_GB"}[h.Language == "de"]}
+	c.Name.First, c.Name.Last = h.FirstName, h.LastName
+	c.Address.Street, c.Address.Number, c.Address.Suffix = registrar.StreetParts(h.Street)
+	c.Address.Zip, c.Address.City, c.Address.State, c.Address.Country = h.Postcode, h.City, h.Region, h.Country
+	c.Phone.Country, c.Phone.Area, c.Phone.Subscriber = registrar.PhoneParts(h.Phone)
+	handle := fmt.Sprintf("OW%06d-DE", d.ID)
+	s.handles[handle] = c
+	return handle
+}
+
+func (s *Server) oneCustomer(_ registrartest.Call, r *http.Request) (any, error) {
+	c := s.handles[r.PathValue("handle")]
+	if c == nil {
+		return nil, refusal{331, "Invalid owner handle!"}
+	}
+	return map[string]any{
+		"name":         map[string]string{"first_name": c.Name.First, "last_name": c.Name.Last, "full_name": c.Name.First + " " + c.Name.Last, "prefix": "", "initials": ""},
+		"company_name": c.Company, "email": c.Email, "locale": c.Locale, "is_deleted": false,
+		"address": map[string]string{"street": c.Address.Street, "number": c.Address.Number, "suffix": c.Address.Suffix, "zipcode": c.Address.Zip, "city": c.Address.City, "state": c.Address.State, "country": c.Address.Country},
+		"phone":   map[string]string{"country_code": c.Phone.Country, "area_code": c.Phone.Area, "subscriber_number": c.Phone.Subscriber},
+	}, nil
+}
+
 func (s *Server) newCustomer(_ registrartest.Call, r *http.Request) (any, error) {
 	var in customer
 	if err := read(r, &in); err != nil {
@@ -498,7 +526,7 @@ func (s *Server) show(call registrartest.Call, d *registrartest.Domain) any {
 		servers = append(servers, map[string]any{"name": n, "seq_nr": i + 1, "ip": nil, "ip6": nil})
 	}
 	out := map[string]any{
-		"id": d.ID, "domain": domainName{label, ending}, "status": state(d), "renewal_date": when(d.Ends.Add(-Offset)), "expiration_date": when(d.Ends), "restorable_until": when(time.Time{}),
+		"id": d.ID, "domain": domainName{label, ending}, "status": state(d), "renewal_date": when(d.Ends.Add(-Offset)), "expiration_date": when(d.Ends), "creation_date": when(d.Since), "owner_handle": s.ownerOf(d), "restorable_until": when(time.Time{}),
 		"autorenew": map[bool]string{true: "on", false: "off"}[d.Itself], "is_locked": d.Locked, "is_lockable": d.State == registrar.StateActive && !d.NoLock, "is_deleted": d.State == registrar.StateEnded,
 		"name_servers": servers, "modify_owner_allowed": ending != "eu", "trade_allowed": ending == "eu", "verification_email_name": d.Holder.Email,
 	}

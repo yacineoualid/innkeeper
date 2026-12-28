@@ -48,6 +48,8 @@ type madeUpHost struct {
 	servers             []string
 	here, signed, blind bool
 	brought             map[string]string
+	// notTheirs is why a customer cannot be given one that is there.
+	notTheirs string
 	// notHere is why one that somebody has already cannot lead here.
 	notHere string
 	// has is the project that has the DNS of all domains already.
@@ -73,6 +75,13 @@ func (m *madeUpHost) NameServers(context.Context, *db.Queries) ([]string, error)
 func (m *madeUpHost) MayRegister(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, string) error {
 	if m.no != "" {
 		return connect.NewError(connect.CodeFailedPrecondition, m.no)
+	}
+	return nil
+}
+
+func (m *madeUpHost) MayHave(context.Context, *db.Queries, uuid.UUID, string) error {
+	if m.notTheirs != "" {
+		return connect.NewError(connect.CodeFailedPrecondition, m.notTheirs)
 	}
 	return nil
 }

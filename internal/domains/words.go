@@ -61,6 +61,9 @@ type words struct {
 	needsRefused, needsDo, needsUntil                 string
 	notMovedSubject, notMoved, notMovedStays, itStays string
 	notMovedNo, notMovedReason, arrivedOver           string
+
+	// What is written about one that was in the host's account already.
+	givenSubject, givenText, givenPage, givenWrong string
 }
 
 var in = map[string]words{
@@ -128,6 +131,10 @@ var in = map[string]words{
 		notMovedSubject: "%s did not move to us", notMoved: "%s did not come here within 30 days.", notMovedStays: "You did not want to go on with moving %s to us.", itStays: "It is with its present provider as before, and nothing about it has changed.",
 		notMovedNo: "We are sorry: %s could not be moved to us.", notMovedReason: "The domain %s did not move to us.",
 		arrivedOver: "Your contract for it is over by now, so it is not renewed. Until that day, you can move it to another provider: you get the code for that on its page.",
+
+		givenSubject: "%s is in your panel now",
+		givenText:    "We look after your domain %s, and you have it in your panel from now on. It is registered until %s, and paid until then. After that, it renews each year, unless you end it.",
+		givenPage:    "There you see where it leads and what it costs, and you can change its name servers and its holder:\n%s", givenWrong: "If something about it is not right, answer this email.",
 	},
 	"de": {
 		ready: "%s gehört Ihnen", until: "%s ist für Sie registriert, vorerst bis zum %s.", theirs: "%s ist für Sie registriert.",
@@ -193,6 +200,10 @@ var in = map[string]words{
 		notMovedSubject: "%s ist nicht zu uns umgezogen", notMoved: "%s ist nicht innerhalb von 30 Tagen zu uns gekommen.", notMovedStays: "Sie wollten %s doch nicht zu uns umziehen.", itStays: "Sie ist wie bisher bei ihrem Anbieter, und nichts hat sich an ihr geändert.",
 		notMovedNo: "Es tut uns leid: %s konnte nicht zu uns umziehen.", notMovedReason: "Die Domain %s ist nicht zu uns umgezogen.",
 		arrivedOver: "Ihr Vertrag dafür ist inzwischen zu Ende, sie wird also nicht verlängert. Bis zu diesem Tag können Sie sie zu einem anderen Anbieter umziehen: Den Code dafür bekommen Sie auf ihrer Seite.",
+
+		givenSubject: "%s ist jetzt in Ihrem Kundenbereich",
+		givenText:    "Wir kümmern uns um Ihre Domain %s, und ab jetzt haben Sie sie in Ihrem Kundenbereich. Sie ist bis zum %s registriert und so lange bezahlt. Danach verlängert sie sich jedes Jahr, wenn Sie sie nicht kündigen.",
+		givenPage:    "Dort sehen Sie, wohin sie führt und was sie kostet, und können ihre Nameserver und ihren Inhaber ändern:\n%s", givenWrong: "Stimmt daran etwas nicht, antworten Sie auf diese E-Mail.",
 	},
 }
 
@@ -431,6 +442,11 @@ func (w words) needs(language, name, what, why string, by time.Time, page string
 		text = w.needsAgain
 	}
 	return fmt.Sprintf(w.needsSubject, name), []string{text, fmt.Sprintf(w.needsDo, page), fmt.Sprintf(w.needsUntil, paper.Day(language, by))}
+}
+
+// given says that somebody has their domain in the panel from now on.
+func (w words) given(language, name string, ends time.Time, page string) (string, []string) {
+	return fmt.Sprintf(w.givenSubject, name), []string{fmt.Sprintf(w.givenText, name, paper.Day(language, ends)), fmt.Sprintf(w.givenPage, page), w.givenWrong}
 }
 
 func (w words) wentBack(name string) (string, []string) {

@@ -93,6 +93,9 @@ type Registrar interface {
 	SetKeys(ctx context.Context, name string, keys []Key) error
 	// SetLock says whether the domain can be moved to another registrar.
 	SetLock(ctx context.Context, name string, locked bool) error
+	// HolderOf says whose it is. What the registrar does not say is empty, or not as Innkeeper would
+	// take it from a form: many domains are older than these rules.
+	HolderOf(ctx context.Context, name string) (Holder, error)
 	// SetHolder says whose it is. If the holder has to confirm it, the registrar writes to them.
 	SetHolder(ctx context.Context, name string, h Holder) error
 	// Code returns the secret with which the domain can be moved to another registrar. It is
@@ -252,8 +255,8 @@ const (
 	ProofLate Proof = "late"
 )
 
-// Domain is a domain in the account. Of those in a list, Waits, Why, NameServers, Proof and
-// ProofBy can be missing.
+// Domain is a domain in the account. Of those in a list, Since, Waits, Why, NameServers, Proof
+// and ProofBy can be missing.
 type Domain struct {
 	Name  string
 	State State
@@ -263,6 +266,8 @@ type Domain struct {
 	// Ends is until when the registrar has to be told that it goes on. That can be some days
 	// before the registry's own day.
 	Ends time.Time
+	// Since is when it was registered. Zero if the registrar does not say.
+	Since time.Time
 	// RestoreBy is until when one that ended can be had back. Zero if the registrar does not say.
 	RestoreBy time.Time
 	// Locked says that it cannot be moved, and Lockable that this can be changed.

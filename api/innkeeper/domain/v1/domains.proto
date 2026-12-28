@@ -7,6 +7,8 @@ package innkeeper.domain.v1;
 import "google/protobuf/timestamp.proto";
 import "innkeeper/domain/v1/registrars.proto";
 import "innkeeper/options/v1/options.proto";
+import "innkeeper/sales/v1/money.proto";
+import "innkeeper/sales/v1/products.proto";
 
 // SoldDomainService is the staff's list of the domains that were sold (ADR-0053).
 service SoldDomainService {
@@ -38,6 +40,26 @@ service SoldDomainService {
   // the customer hears of it. Of one that ran out and is paid, it ends the contract, and the year that was
   // not to be had comes back. FailedPrecondition if it is registered, or could be.
   rpc GiveUpSoldDomain(GiveUpSoldDomainRequest) returns (GiveUpSoldDomainResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+  }
+  // ListUnsoldDomains returns the domains that are in the host's accounts at the registrars, and that no
+  // customer has here. Innkeeper looks for them once a day.
+  rpc ListUnsoldDomains(ListUnsoldDomainsRequest) returns (ListUnsoldDomainsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "sales.read";
+  }
+  // LookForUnsoldDomains asks the registrars for them now.
+  rpc LookForUnsoldDomains(LookForUnsoldDomainsRequest) returns (LookForUnsoldDomainsResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+  }
+  // SaveUnsoldDomain says whether one is the host's own.
+  rpc SaveUnsoldDomain(SaveUnsoldDomainRequest) returns (SaveUnsoldDomainResponse) {
+    option (innkeeper.options.v1.permission) = "sales.manage";
+  }
+  // GiveUnsoldDomain gives one to a customer, with a contract. It is paid until the day until which it is
+  // registered, and renews from then on like all others. FailedPrecondition if its name is in a project
+  // of somebody else, or if its ending is not in the list of endings.
+  rpc GiveUnsoldDomain(GiveUnsoldDomainRequest) returns (GiveUnsoldDomainResponse) {
     option (innkeeper.options.v1.permission) = "sales.manage";
   }
 }
@@ -202,3 +224,61 @@ message GiveUpSoldDomainRequest {
 }
 
 message GiveUpSoldDomainResponse {}
+
+// UnsoldDomain is one in the host's account that no customer has here.
+message UnsoldDomain {
+  // That of the account, which has the name once.
+  string registrar_id = 1;
+  string name = 2;
+  RegistrarKind registrar = 3;
+  // It is with an account for trying out, and not in the world.
+  bool trial = 4;
+  // Until when it is registered, as the registrar said at the last look.
+  google.protobuf.Timestamp ends_at = 5;
+  // It is the host's own, and nobody is to get it.
+  bool own = 6;
+  // What a year of its ending costs customers now, by currency. None if the ending is not in the list of
+  // endings, or has no price.
+  repeated innkeeper.sales.v1.Price prices = 7;
+  // The customer in whose projects the name is already. Empty if there is none, or more than one.
+  string customer_id = 8;
+  string customer_name = 9;
+}
+
+message ListUnsoldDomainsRequest {}
+
+message ListUnsoldDomainsResponse {
+  // The host's own last.
+  repeated UnsoldDomain domains = 1;
+  // When Innkeeper looked last. Unset if some account has not been looked at yet.
+  google.protobuf.Timestamp looked_at = 2;
+}
+
+message LookForUnsoldDomainsRequest {}
+
+message LookForUnsoldDomainsResponse {}
+
+message SaveUnsoldDomainRequest {
+  string registrar_id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  string name = 2;
+  bool own = 3;
+}
+
+message SaveUnsoldDomainResponse {}
+
+message GiveUnsoldDomainRequest {
+  string registrar_id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  string name = 2;
+  string customer_id = 3 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
+  // One of those that ListUnsoldDomains has for it.
+  string price_id = 4 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  // Another amount for this customer, in the price's currency. Unset for none.
+  innkeeper.sales.v1.Money agreed = 5;
+  // The customer's owners get an email about it.
+  bool tell = 6;
+}
+
+message GiveUnsoldDomainResponse {
+  // That of the domain, for its page.
+  string id = 1;
+}

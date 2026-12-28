@@ -245,6 +245,17 @@ func (q *Queries) PlaceDomainEndings(ctx context.Context, ids []uuid.UUID) (int6
 	return result.RowsAffected(), nil
 }
 
+const productOfEnding = `-- name: ProductOfEnding :one
+SELECT product_id FROM domain_endings WHERE name = $1
+`
+
+func (q *Queries) ProductOfEnding(ctx context.Context, name string) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, productOfEnding, name)
+	var product_id uuid.UUID
+	err := row.Scan(&product_id)
+	return product_id, err
+}
+
 const saveDomainRule = `-- name: SaveDomainRule :exec
 INSERT INTO domain_settings (seller_id, rule_percent, rule_plus, rule_currency, rule_rounding, rule_tax_included)
 VALUES ($1, $2, $3, $4, $5, $6)

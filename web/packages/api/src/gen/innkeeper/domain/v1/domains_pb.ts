@@ -11,13 +11,17 @@ import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
 import type { RegistrarKind } from "./registrars_pb";
 import { file_innkeeper_domain_v1_registrars } from "./registrars_pb";
 import { file_innkeeper_options_v1_options } from "../../options/v1/options_pb";
+import type { Money } from "../../sales/v1/money_pb";
+import { file_innkeeper_sales_v1_money } from "../../sales/v1/money_pb";
+import type { Price } from "../../sales/v1/products_pb";
+import { file_innkeeper_sales_v1_products } from "../../sales/v1/products_pb";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file innkeeper/domain/v1/domains.proto.
  */
 export const file_innkeeper_domain_v1_domains: GenFile = /*@__PURE__*/
-  fileDesc("CiFpbm5rZWVwZXIvZG9tYWluL3YxL2RvbWFpbnMucHJvdG8SE2lubmtlZXBlci5kb21haW4udjEioQEKCkRvbWFpbk1vdmUSLQoFbmVlZHMYASABKA4yHi5pbm5rZWVwZXIuZG9tYWluLnYxLk1vdmVOZWVkcxILCgN3aHkYAiABKAkSEgoKb25faXRzX3dheRgDIAEoCBIYChB3YWl0c19mb3JfaG9sZGVyGAQgASgIEikKBXVudGlsGAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCKXBwoKU29sZERvbWFpbhIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEjMKBXN0YXRlGAMgASgOMiQuaW5ua2VlcGVyLmRvbWFpbi52MS5Tb2xkRG9tYWluU3RhdGUSEwoLY3VzdG9tZXJfaWQYBCABKAkSFQoNY3VzdG9tZXJfbmFtZRgFIAEoCRISCgpwcm9qZWN0X2lkGAYgASgJEhQKDHByb2plY3RfbmFtZRgHIAEoCRIUCgxuYW1lX3NlcnZlcnMYCCADKAkSNQoJcmVnaXN0cmFyGAkgASgOMiIuaW5ua2VlcGVyLmRvbWFpbi52MS5SZWdpc3RyYXJLaW5kEg0KBXRyaWFsGAogASgIEi4KCm9yZGVyZWRfYXQYCyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjEKDXJlZ2lzdGVyZWRfYXQYDCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEisKB2VuZHNfYXQYDSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg8KB3Byb2JsZW0YDiABKAkSDQoFc3R1Y2sYDyABKAgSKwoDa2V5GBAgASgOMh4uaW5ua2VlcGVyLmRvbWFpbi52MS5Eb21haW5LZXkSLAoIcHJvb2ZfYnkYESABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhQKDGhvbGRlcl9lbWFpbBgSIAEoCRIzCgdyZW5ld2FsGBMgASgOMiIuaW5ua2VlcGVyLmRvbWFpbi52MS5Eb21haW5SZW5ld2FsEg8KB2JpbGxfaWQYFCABKAkSEwoLYmlsbF9udW1iZXIYFSABKAkSMQoGbm90aWNlGBYgASgOMiEuaW5ua2VlcGVyLmRvbWFpbi52MS5Eb21haW5Ob3RpY2USEgoKYmFja19lYXJseRgXIAEoCBI0ChBiYWNrX2Vhcmx5X3VudGlsGBggASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgpiYWNrX3VudGlsGBkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIwCgxnb2VzX2JhY2tfYXQYGiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi0KBG1vdmUYGyABKAsyHy5pbm5rZWVwZXIuZG9tYWluLnYxLkRvbWFpbk1vdmUiGAoWTGlzdFNvbGREb21haW5zUmVxdWVzdCJhChdMaXN0U29sZERvbWFpbnNSZXNwb25zZRIwCgdkb21haW5zGAEgAygLMh8uaW5ua2VlcGVyLmRvbWFpbi52MS5Tb2xkRG9tYWluEhQKDHJlbmV3X3VucGFpZBgCIAEoCCIqChZSZXRyeVNvbGREb21haW5SZXF1ZXN0EhAKAmlkGAEgASgJQgSY9BgMIhkKF1JldHJ5U29sZERvbWFpblJlc3BvbnNlIioKFlJlbmV3U29sZERvbWFpblJlcXVlc3QSEAoCaWQYASABKAlCBJj0GAwiGQoXUmVuZXdTb2xkRG9tYWluUmVzcG9uc2UiKQoVU2VlblNvbGREb21haW5SZXF1ZXN0EhAKAmlkGAEgASgJQgSY9BgMIhgKFlNlZW5Tb2xkRG9tYWluUmVzcG9uc2UiMAoYU2F2ZURvbWFpblJlbmV3YWxSZXF1ZXN0EhQKDHJlbmV3X3VucGFpZBgBIAEoCCIbChlTYXZlRG9tYWluUmVuZXdhbFJlc3BvbnNlIisKF0dpdmVVcFNvbGREb21haW5SZXF1ZXN0EhAKAmlkGAEgASgJQgSY9BgMIhoKGEdpdmVVcFNvbGREb21haW5SZXNwb25zZSriAQoPU29sZERvbWFpblN0YXRlEiEKHVNPTERfRE9NQUlOX1NUQVRFX1VOU1BFQ0lGSUVEEAASHQoZU09MRF9ET01BSU5fU1RBVEVfT1JERVJFRBABEhsKF1NPTERfRE9NQUlOX1NUQVRFX0FTS0VEEAISHAoYU09MRF9ET01BSU5fU1RBVEVfQUNUSVZFEAMSGgoWU09MRF9ET01BSU5fU1RBVEVfTE9TVBAEEhsKF1NPTERfRE9NQUlOX1NUQVRFX0VOREVEEAUSGQoVU09MRF9ET01BSU5fU1RBVEVfT1VUEAYqgQEKCURvbWFpbktleRIaChZET01BSU5fS0VZX1VOU1BFQ0lGSUVEEAASEgoORE9NQUlOX0tFWV9EVUUQARIUChBET01BSU5fS0VZX1RIRVJFEAISFgoSRE9NQUlOX0tFWV9SRUZVU0VEEAMSFgoSRE9NQUlOX0tFWV9MRUFWSU5HEAQqmgEKDURvbWFpblJlbmV3YWwSHgoaRE9NQUlOX1JFTkVXQUxfVU5TUEVDSUZJRUQQABIZChVET01BSU5fUkVORVdBTF9SRU5FV1MQARIaChZET01BSU5fUkVORVdBTF9UUlVTVEVEEAISGQoVRE9NQUlOX1JFTkVXQUxfVU5QQUlEEAMSFwoTRE9NQUlOX1JFTkVXQUxfRU5EUxAEKoQBCgxEb21haW5Ob3RpY2USHQoZRE9NQUlOX05PVElDRV9VTlNQRUNJRklFRBAAEhkKFURPTUFJTl9OT1RJQ0VfUkVORVdFRBABEhkKFURPTUFJTl9OT1RJQ0VfU0hPUlRFUhACEh8KG0RPTUFJTl9OT1RJQ0VfUkVORVdTX0lUU0VMRhADKmkKCU1vdmVOZWVkcxIaChZNT1ZFX05FRURTX1VOU1BFQ0lGSUVEEAASEwoPTU9WRV9ORUVEU19DT0RFEAESFQoRTU9WRV9ORUVEU19VTkxPQ0sQAhIUChBNT1ZFX05FRURTX0FHQUlOEAMynAYKEVNvbGREb21haW5TZXJ2aWNlEn8KD0xpc3RTb2xkRG9tYWlucxIrLmlubmtlZXBlci5kb21haW4udjEuTGlzdFNvbGREb21haW5zUmVxdWVzdBosLmlubmtlZXBlci5kb21haW4udjEuTGlzdFNvbGREb21haW5zUmVzcG9uc2UiEZACAdLzGApzYWxlcy5yZWFkEn4KD1JldHJ5U29sZERvbWFpbhIrLmlubmtlZXBlci5kb21haW4udjEuUmV0cnlTb2xkRG9tYWluUmVxdWVzdBosLmlubmtlZXBlci5kb21haW4udjEuUmV0cnlTb2xkRG9tYWluUmVzcG9uc2UiENLzGAxzYWxlcy5tYW5hZ2USfgoPUmVuZXdTb2xkRG9tYWluEisuaW5ua2VlcGVyLmRvbWFpbi52MS5SZW5ld1NvbGREb21haW5SZXF1ZXN0GiwuaW5ua2VlcGVyLmRvbWFpbi52MS5SZW5ld1NvbGREb21haW5SZXNwb25zZSIQ0vMYDHNhbGVzLm1hbmFnZRJ7Cg5TZWVuU29sZERvbWFpbhIqLmlubmtlZXBlci5kb21haW4udjEuU2VlblNvbGREb21haW5SZXF1ZXN0GisuaW5ua2VlcGVyLmRvbWFpbi52MS5TZWVuU29sZERvbWFpblJlc3BvbnNlIhDS8xgMc2FsZXMubWFuYWdlEoQBChFTYXZlRG9tYWluUmVuZXdhbBItLmlubmtlZXBlci5kb21haW4udjEuU2F2ZURvbWFpblJlbmV3YWxSZXF1ZXN0Gi4uaW5ua2VlcGVyLmRvbWFpbi52MS5TYXZlRG9tYWluUmVuZXdhbFJlc3BvbnNlIhDS8xgMc2FsZXMubWFuYWdlEoEBChBHaXZlVXBTb2xkRG9tYWluEiwuaW5ua2VlcGVyLmRvbWFpbi52MS5HaXZlVXBTb2xkRG9tYWluUmVxdWVzdBotLmlubmtlZXBlci5kb21haW4udjEuR2l2ZVVwU29sZERvbWFpblJlc3BvbnNlIhDS8xgMc2FsZXMubWFuYWdlQtwBChdjb20uaW5ua2VlcGVyLmRvbWFpbi52MUIMRG9tYWluc1Byb3RvUAFaRWdpdGh1Yi5jb20veWFjaW5lb3VhbGlkL2lubmtlZXBlci9nZW4vZ28vaW5ua2VlcGVyL2RvbWFpbi92MTtkb21haW52MaICA0lEWKoCE0lubmtlZXBlci5Eb21haW4uVjHKAhNJbm5rZWVwZXJcRG9tYWluXFYx4gIfSW5ua2VlcGVyXERvbWFpblxWMVxHUEJNZXRhZGF0YeoCFUlubmtlZXBlcjo6RG9tYWluOjpWMWIGcHJvdG8z", [file_google_protobuf_timestamp, file_innkeeper_domain_v1_registrars, file_innkeeper_options_v1_options]);
+  fileDesc("CiFpbm5rZWVwZXIvZG9tYWluL3YxL2RvbWFpbnMucHJvdG8SE2lubmtlZXBlci5kb21haW4udjEioQEKCkRvbWFpbk1vdmUSLQoFbmVlZHMYASABKA4yHi5pbm5rZWVwZXIuZG9tYWluLnYxLk1vdmVOZWVkcxILCgN3aHkYAiABKAkSEgoKb25faXRzX3dheRgDIAEoCBIYChB3YWl0c19mb3JfaG9sZGVyGAQgASgIEikKBXVudGlsGAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCKXBwoKU29sZERvbWFpbhIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEjMKBXN0YXRlGAMgASgOMiQuaW5ua2VlcGVyLmRvbWFpbi52MS5Tb2xkRG9tYWluU3RhdGUSEwoLY3VzdG9tZXJfaWQYBCABKAkSFQoNY3VzdG9tZXJfbmFtZRgFIAEoCRISCgpwcm9qZWN0X2lkGAYgASgJEhQKDHByb2plY3RfbmFtZRgHIAEoCRIUCgxuYW1lX3NlcnZlcnMYCCADKAkSNQoJcmVnaXN0cmFyGAkgASgOMiIuaW5ua2VlcGVyLmRvbWFpbi52MS5SZWdpc3RyYXJLaW5kEg0KBXRyaWFsGAogASgIEi4KCm9yZGVyZWRfYXQYCyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjEKDXJlZ2lzdGVyZWRfYXQYDCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEisKB2VuZHNfYXQYDSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg8KB3Byb2JsZW0YDiABKAkSDQoFc3R1Y2sYDyABKAgSKwoDa2V5GBAgASgOMh4uaW5ua2VlcGVyLmRvbWFpbi52MS5Eb21haW5LZXkSLAoIcHJvb2ZfYnkYESABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhQKDGhvbGRlcl9lbWFpbBgSIAEoCRIzCgdyZW5ld2FsGBMgASgOMiIuaW5ua2VlcGVyLmRvbWFpbi52MS5Eb21haW5SZW5ld2FsEg8KB2JpbGxfaWQYFCABKAkSEwoLYmlsbF9udW1iZXIYFSABKAkSMQoGbm90aWNlGBYgASgOMiEuaW5ua2VlcGVyLmRvbWFpbi52MS5Eb21haW5Ob3RpY2USEgoKYmFja19lYXJseRgXIAEoCBI0ChBiYWNrX2Vhcmx5X3VudGlsGBggASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIuCgpiYWNrX3VudGlsGBkgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIwCgxnb2VzX2JhY2tfYXQYGiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi0KBG1vdmUYGyABKAsyHy5pbm5rZWVwZXIuZG9tYWluLnYxLkRvbWFpbk1vdmUiGAoWTGlzdFNvbGREb21haW5zUmVxdWVzdCJhChdMaXN0U29sZERvbWFpbnNSZXNwb25zZRIwCgdkb21haW5zGAEgAygLMh8uaW5ua2VlcGVyLmRvbWFpbi52MS5Tb2xkRG9tYWluEhQKDHJlbmV3X3VucGFpZBgCIAEoCCIqChZSZXRyeVNvbGREb21haW5SZXF1ZXN0EhAKAmlkGAEgASgJQgSY9BgMIhkKF1JldHJ5U29sZERvbWFpblJlc3BvbnNlIioKFlJlbmV3U29sZERvbWFpblJlcXVlc3QSEAoCaWQYASABKAlCBJj0GAwiGQoXUmVuZXdTb2xkRG9tYWluUmVzcG9uc2UiKQoVU2VlblNvbGREb21haW5SZXF1ZXN0EhAKAmlkGAEgASgJQgSY9BgMIhgKFlNlZW5Tb2xkRG9tYWluUmVzcG9uc2UiMAoYU2F2ZURvbWFpblJlbmV3YWxSZXF1ZXN0EhQKDHJlbmV3X3VucGFpZBgBIAEoCCIbChlTYXZlRG9tYWluUmVuZXdhbFJlc3BvbnNlIisKF0dpdmVVcFNvbGREb21haW5SZXF1ZXN0EhAKAmlkGAEgASgJQgSY9BgMIhoKGEdpdmVVcFNvbGREb21haW5SZXNwb25zZSKJAgoMVW5zb2xkRG9tYWluEhQKDHJlZ2lzdHJhcl9pZBgBIAEoCRIMCgRuYW1lGAIgASgJEjUKCXJlZ2lzdHJhchgDIAEoDjIiLmlubmtlZXBlci5kb21haW4udjEuUmVnaXN0cmFyS2luZBINCgV0cmlhbBgEIAEoCBIrCgdlbmRzX2F0GAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBILCgNvd24YBiABKAgSKQoGcHJpY2VzGAcgAygLMhkuaW5ua2VlcGVyLnNhbGVzLnYxLlByaWNlEhMKC2N1c3RvbWVyX2lkGAggASgJEhUKDWN1c3RvbWVyX25hbWUYCSABKAkiGgoYTGlzdFVuc29sZERvbWFpbnNSZXF1ZXN0In4KGUxpc3RVbnNvbGREb21haW5zUmVzcG9uc2USMgoHZG9tYWlucxgBIAMoCzIhLmlubmtlZXBlci5kb21haW4udjEuVW5zb2xkRG9tYWluEi0KCWxvb2tlZF9hdBgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiHQobTG9va0ZvclVuc29sZERvbWFpbnNSZXF1ZXN0Ih4KHExvb2tGb3JVbnNvbGREb21haW5zUmVzcG9uc2UiUAoXU2F2ZVVuc29sZERvbWFpblJlcXVlc3QSGgoMcmVnaXN0cmFyX2lkGAEgASgJQgSY9BgMEgwKBG5hbWUYAiABKAkSCwoDb3duGAMgASgIIhoKGFNhdmVVbnNvbGREb21haW5SZXNwb25zZSKvAQoXR2l2ZVVuc29sZERvbWFpblJlcXVlc3QSGgoMcmVnaXN0cmFyX2lkGAEgASgJQgSY9BgMEgwKBG5hbWUYAiABKAkSGQoLY3VzdG9tZXJfaWQYAyABKAlCBJj0GA0SFgoIcHJpY2VfaWQYBCABKAlCBJj0GAwSKQoGYWdyZWVkGAUgASgLMhkuaW5ua2VlcGVyLnNhbGVzLnYxLk1vbmV5EgwKBHRlbGwYBiABKAgiJgoYR2l2ZVVuc29sZERvbWFpblJlc3BvbnNlEgoKAmlkGAEgASgJKuIBCg9Tb2xkRG9tYWluU3RhdGUSIQodU09MRF9ET01BSU5fU1RBVEVfVU5TUEVDSUZJRUQQABIdChlTT0xEX0RPTUFJTl9TVEFURV9PUkRFUkVEEAESGwoXU09MRF9ET01BSU5fU1RBVEVfQVNLRUQQAhIcChhTT0xEX0RPTUFJTl9TVEFURV9BQ1RJVkUQAxIaChZTT0xEX0RPTUFJTl9TVEFURV9MT1NUEAQSGwoXU09MRF9ET01BSU5fU1RBVEVfRU5ERUQQBRIZChVTT0xEX0RPTUFJTl9TVEFURV9PVVQQBiqBAQoJRG9tYWluS2V5EhoKFkRPTUFJTl9LRVlfVU5TUEVDSUZJRUQQABISCg5ET01BSU5fS0VZX0RVRRABEhQKEERPTUFJTl9LRVlfVEhFUkUQAhIWChJET01BSU5fS0VZX1JFRlVTRUQQAxIWChJET01BSU5fS0VZX0xFQVZJTkcQBCqaAQoNRG9tYWluUmVuZXdhbBIeChpET01BSU5fUkVORVdBTF9VTlNQRUNJRklFRBAAEhkKFURPTUFJTl9SRU5FV0FMX1JFTkVXUxABEhoKFkRPTUFJTl9SRU5FV0FMX1RSVVNURUQQAhIZChVET01BSU5fUkVORVdBTF9VTlBBSUQQAxIXChNET01BSU5fUkVORVdBTF9FTkRTEAQqhAEKDERvbWFpbk5vdGljZRIdChlET01BSU5fTk9USUNFX1VOU1BFQ0lGSUVEEAASGQoVRE9NQUlOX05PVElDRV9SRU5FV0VEEAESGQoVRE9NQUlOX05PVElDRV9TSE9SVEVSEAISHwobRE9NQUlOX05PVElDRV9SRU5FV1NfSVRTRUxGEAMqaQoJTW92ZU5lZWRzEhoKFk1PVkVfTkVFRFNfVU5TUEVDSUZJRUQQABITCg9NT1ZFX05FRURTX0NPREUQARIVChFNT1ZFX05FRURTX1VOTE9DSxACEhQKEE1PVkVfTkVFRFNfQUdBSU4QAzK8CgoRU29sZERvbWFpblNlcnZpY2USfwoPTGlzdFNvbGREb21haW5zEisuaW5ua2VlcGVyLmRvbWFpbi52MS5MaXN0U29sZERvbWFpbnNSZXF1ZXN0GiwuaW5ua2VlcGVyLmRvbWFpbi52MS5MaXN0U29sZERvbWFpbnNSZXNwb25zZSIRkAIB0vMYCnNhbGVzLnJlYWQSfgoPUmV0cnlTb2xkRG9tYWluEisuaW5ua2VlcGVyLmRvbWFpbi52MS5SZXRyeVNvbGREb21haW5SZXF1ZXN0GiwuaW5ua2VlcGVyLmRvbWFpbi52MS5SZXRyeVNvbGREb21haW5SZXNwb25zZSIQ0vMYDHNhbGVzLm1hbmFnZRJ+Cg9SZW5ld1NvbGREb21haW4SKy5pbm5rZWVwZXIuZG9tYWluLnYxLlJlbmV3U29sZERvbWFpblJlcXVlc3QaLC5pbm5rZWVwZXIuZG9tYWluLnYxLlJlbmV3U29sZERvbWFpblJlc3BvbnNlIhDS8xgMc2FsZXMubWFuYWdlEnsKDlNlZW5Tb2xkRG9tYWluEiouaW5ua2VlcGVyLmRvbWFpbi52MS5TZWVuU29sZERvbWFpblJlcXVlc3QaKy5pbm5rZWVwZXIuZG9tYWluLnYxLlNlZW5Tb2xkRG9tYWluUmVzcG9uc2UiENLzGAxzYWxlcy5tYW5hZ2UShAEKEVNhdmVEb21haW5SZW5ld2FsEi0uaW5ua2VlcGVyLmRvbWFpbi52MS5TYXZlRG9tYWluUmVuZXdhbFJlcXVlc3QaLi5pbm5rZWVwZXIuZG9tYWluLnYxLlNhdmVEb21haW5SZW5ld2FsUmVzcG9uc2UiENLzGAxzYWxlcy5tYW5hZ2USgQEKEEdpdmVVcFNvbGREb21haW4SLC5pbm5rZWVwZXIuZG9tYWluLnYxLkdpdmVVcFNvbGREb21haW5SZXF1ZXN0Gi0uaW5ua2VlcGVyLmRvbWFpbi52MS5HaXZlVXBTb2xkRG9tYWluUmVzcG9uc2UiENLzGAxzYWxlcy5tYW5hZ2UShQEKEUxpc3RVbnNvbGREb21haW5zEi0uaW5ua2VlcGVyLmRvbWFpbi52MS5MaXN0VW5zb2xkRG9tYWluc1JlcXVlc3QaLi5pbm5rZWVwZXIuZG9tYWluLnYxLkxpc3RVbnNvbGREb21haW5zUmVzcG9uc2UiEZACAdLzGApzYWxlcy5yZWFkEo0BChRMb29rRm9yVW5zb2xkRG9tYWlucxIwLmlubmtlZXBlci5kb21haW4udjEuTG9va0ZvclVuc29sZERvbWFpbnNSZXF1ZXN0GjEuaW5ua2VlcGVyLmRvbWFpbi52MS5Mb29rRm9yVW5zb2xkRG9tYWluc1Jlc3BvbnNlIhDS8xgMc2FsZXMubWFuYWdlEoEBChBTYXZlVW5zb2xkRG9tYWluEiwuaW5ua2VlcGVyLmRvbWFpbi52MS5TYXZlVW5zb2xkRG9tYWluUmVxdWVzdBotLmlubmtlZXBlci5kb21haW4udjEuU2F2ZVVuc29sZERvbWFpblJlc3BvbnNlIhDS8xgMc2FsZXMubWFuYWdlEoEBChBHaXZlVW5zb2xkRG9tYWluEiwuaW5ua2VlcGVyLmRvbWFpbi52MS5HaXZlVW5zb2xkRG9tYWluUmVxdWVzdBotLmlubmtlZXBlci5kb21haW4udjEuR2l2ZVVuc29sZERvbWFpblJlc3BvbnNlIhDS8xgMc2FsZXMubWFuYWdlQtwBChdjb20uaW5ua2VlcGVyLmRvbWFpbi52MUIMRG9tYWluc1Byb3RvUAFaRWdpdGh1Yi5jb20veWFjaW5lb3VhbGlkL2lubmtlZXBlci9nZW4vZ28vaW5ua2VlcGVyL2RvbWFpbi92MTtkb21haW52MaICA0lEWKoCE0lubmtlZXBlci5Eb21haW4uVjHKAhNJbm5rZWVwZXJcRG9tYWluXFYx4gIfSW5ua2VlcGVyXERvbWFpblxWMVxHUEJNZXRhZGF0YeoCFUlubmtlZXBlcjo6RG9tYWluOjpWMWIGcHJvdG8z", [file_google_protobuf_timestamp, file_innkeeper_domain_v1_registrars, file_innkeeper_options_v1_options, file_innkeeper_sales_v1_money, file_innkeeper_sales_v1_products]);
 
 /**
  * DomainMove is how far a domain is that moves here from another registrar.
@@ -429,6 +433,250 @@ export const GiveUpSoldDomainResponseSchema: GenMessage<GiveUpSoldDomainResponse
   messageDesc(file_innkeeper_domain_v1_domains, 13);
 
 /**
+ * UnsoldDomain is one in the host's account that no customer has here.
+ *
+ * @generated from message innkeeper.domain.v1.UnsoldDomain
+ */
+export type UnsoldDomain = Message<"innkeeper.domain.v1.UnsoldDomain"> & {
+  /**
+   * That of the account, which has the name once.
+   *
+   * @generated from field: string registrar_id = 1;
+   */
+  registrarId: string;
+
+  /**
+   * @generated from field: string name = 2;
+   */
+  name: string;
+
+  /**
+   * @generated from field: innkeeper.domain.v1.RegistrarKind registrar = 3;
+   */
+  registrar: RegistrarKind;
+
+  /**
+   * It is with an account for trying out, and not in the world.
+   *
+   * @generated from field: bool trial = 4;
+   */
+  trial: boolean;
+
+  /**
+   * Until when it is registered, as the registrar said at the last look.
+   *
+   * @generated from field: google.protobuf.Timestamp ends_at = 5;
+   */
+  endsAt?: Timestamp | undefined;
+
+  /**
+   * It is the host's own, and nobody is to get it.
+   *
+   * @generated from field: bool own = 6;
+   */
+  own: boolean;
+
+  /**
+   * What a year of its ending costs customers now, by currency. None if the ending is not in the list of
+   * endings, or has no price.
+   *
+   * @generated from field: repeated innkeeper.sales.v1.Price prices = 7;
+   */
+  prices: Price[];
+
+  /**
+   * The customer in whose projects the name is already. Empty if there is none, or more than one.
+   *
+   * @generated from field: string customer_id = 8;
+   */
+  customerId: string;
+
+  /**
+   * @generated from field: string customer_name = 9;
+   */
+  customerName: string;
+};
+
+/**
+ * Describes the message innkeeper.domain.v1.UnsoldDomain.
+ * Use `create(UnsoldDomainSchema)` to create a new message.
+ */
+export const UnsoldDomainSchema: GenMessage<UnsoldDomain> = /*@__PURE__*/
+  messageDesc(file_innkeeper_domain_v1_domains, 14);
+
+/**
+ * @generated from message innkeeper.domain.v1.ListUnsoldDomainsRequest
+ */
+export type ListUnsoldDomainsRequest = Message<"innkeeper.domain.v1.ListUnsoldDomainsRequest"> & {
+};
+
+/**
+ * Describes the message innkeeper.domain.v1.ListUnsoldDomainsRequest.
+ * Use `create(ListUnsoldDomainsRequestSchema)` to create a new message.
+ */
+export const ListUnsoldDomainsRequestSchema: GenMessage<ListUnsoldDomainsRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_domain_v1_domains, 15);
+
+/**
+ * @generated from message innkeeper.domain.v1.ListUnsoldDomainsResponse
+ */
+export type ListUnsoldDomainsResponse = Message<"innkeeper.domain.v1.ListUnsoldDomainsResponse"> & {
+  /**
+   * The host's own last.
+   *
+   * @generated from field: repeated innkeeper.domain.v1.UnsoldDomain domains = 1;
+   */
+  domains: UnsoldDomain[];
+
+  /**
+   * When Innkeeper looked last. Unset if some account has not been looked at yet.
+   *
+   * @generated from field: google.protobuf.Timestamp looked_at = 2;
+   */
+  lookedAt?: Timestamp | undefined;
+};
+
+/**
+ * Describes the message innkeeper.domain.v1.ListUnsoldDomainsResponse.
+ * Use `create(ListUnsoldDomainsResponseSchema)` to create a new message.
+ */
+export const ListUnsoldDomainsResponseSchema: GenMessage<ListUnsoldDomainsResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_domain_v1_domains, 16);
+
+/**
+ * @generated from message innkeeper.domain.v1.LookForUnsoldDomainsRequest
+ */
+export type LookForUnsoldDomainsRequest = Message<"innkeeper.domain.v1.LookForUnsoldDomainsRequest"> & {
+};
+
+/**
+ * Describes the message innkeeper.domain.v1.LookForUnsoldDomainsRequest.
+ * Use `create(LookForUnsoldDomainsRequestSchema)` to create a new message.
+ */
+export const LookForUnsoldDomainsRequestSchema: GenMessage<LookForUnsoldDomainsRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_domain_v1_domains, 17);
+
+/**
+ * @generated from message innkeeper.domain.v1.LookForUnsoldDomainsResponse
+ */
+export type LookForUnsoldDomainsResponse = Message<"innkeeper.domain.v1.LookForUnsoldDomainsResponse"> & {
+};
+
+/**
+ * Describes the message innkeeper.domain.v1.LookForUnsoldDomainsResponse.
+ * Use `create(LookForUnsoldDomainsResponseSchema)` to create a new message.
+ */
+export const LookForUnsoldDomainsResponseSchema: GenMessage<LookForUnsoldDomainsResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_domain_v1_domains, 18);
+
+/**
+ * @generated from message innkeeper.domain.v1.SaveUnsoldDomainRequest
+ */
+export type SaveUnsoldDomainRequest = Message<"innkeeper.domain.v1.SaveUnsoldDomainRequest"> & {
+  /**
+   * @generated from field: string registrar_id = 1;
+   */
+  registrarId: string;
+
+  /**
+   * @generated from field: string name = 2;
+   */
+  name: string;
+
+  /**
+   * @generated from field: bool own = 3;
+   */
+  own: boolean;
+};
+
+/**
+ * Describes the message innkeeper.domain.v1.SaveUnsoldDomainRequest.
+ * Use `create(SaveUnsoldDomainRequestSchema)` to create a new message.
+ */
+export const SaveUnsoldDomainRequestSchema: GenMessage<SaveUnsoldDomainRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_domain_v1_domains, 19);
+
+/**
+ * @generated from message innkeeper.domain.v1.SaveUnsoldDomainResponse
+ */
+export type SaveUnsoldDomainResponse = Message<"innkeeper.domain.v1.SaveUnsoldDomainResponse"> & {
+};
+
+/**
+ * Describes the message innkeeper.domain.v1.SaveUnsoldDomainResponse.
+ * Use `create(SaveUnsoldDomainResponseSchema)` to create a new message.
+ */
+export const SaveUnsoldDomainResponseSchema: GenMessage<SaveUnsoldDomainResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_domain_v1_domains, 20);
+
+/**
+ * @generated from message innkeeper.domain.v1.GiveUnsoldDomainRequest
+ */
+export type GiveUnsoldDomainRequest = Message<"innkeeper.domain.v1.GiveUnsoldDomainRequest"> & {
+  /**
+   * @generated from field: string registrar_id = 1;
+   */
+  registrarId: string;
+
+  /**
+   * @generated from field: string name = 2;
+   */
+  name: string;
+
+  /**
+   * @generated from field: string customer_id = 3;
+   */
+  customerId: string;
+
+  /**
+   * One of those that ListUnsoldDomains has for it.
+   *
+   * @generated from field: string price_id = 4;
+   */
+  priceId: string;
+
+  /**
+   * Another amount for this customer, in the price's currency. Unset for none.
+   *
+   * @generated from field: innkeeper.sales.v1.Money agreed = 5;
+   */
+  agreed?: Money | undefined;
+
+  /**
+   * The customer's owners get an email about it.
+   *
+   * @generated from field: bool tell = 6;
+   */
+  tell: boolean;
+};
+
+/**
+ * Describes the message innkeeper.domain.v1.GiveUnsoldDomainRequest.
+ * Use `create(GiveUnsoldDomainRequestSchema)` to create a new message.
+ */
+export const GiveUnsoldDomainRequestSchema: GenMessage<GiveUnsoldDomainRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_domain_v1_domains, 21);
+
+/**
+ * @generated from message innkeeper.domain.v1.GiveUnsoldDomainResponse
+ */
+export type GiveUnsoldDomainResponse = Message<"innkeeper.domain.v1.GiveUnsoldDomainResponse"> & {
+  /**
+   * That of the domain, for its page.
+   *
+   * @generated from field: string id = 1;
+   */
+  id: string;
+};
+
+/**
+ * Describes the message innkeeper.domain.v1.GiveUnsoldDomainResponse.
+ * Use `create(GiveUnsoldDomainResponseSchema)` to create a new message.
+ */
+export const GiveUnsoldDomainResponseSchema: GenMessage<GiveUnsoldDomainResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_domain_v1_domains, 22);
+
+/**
  * SoldDomainState is how it is with a domain.
  *
  * @generated from enum innkeeper.domain.v1.SoldDomainState
@@ -727,6 +975,49 @@ export const SoldDomainService: GenService<{
     methodKind: "unary";
     input: typeof GiveUpSoldDomainRequestSchema;
     output: typeof GiveUpSoldDomainResponseSchema;
+  },
+  /**
+   * ListUnsoldDomains returns the domains that are in the host's accounts at the registrars, and that no
+   * customer has here. Innkeeper looks for them once a day.
+   *
+   * @generated from rpc innkeeper.domain.v1.SoldDomainService.ListUnsoldDomains
+   */
+  listUnsoldDomains: {
+    methodKind: "unary";
+    input: typeof ListUnsoldDomainsRequestSchema;
+    output: typeof ListUnsoldDomainsResponseSchema;
+  },
+  /**
+   * LookForUnsoldDomains asks the registrars for them now.
+   *
+   * @generated from rpc innkeeper.domain.v1.SoldDomainService.LookForUnsoldDomains
+   */
+  lookForUnsoldDomains: {
+    methodKind: "unary";
+    input: typeof LookForUnsoldDomainsRequestSchema;
+    output: typeof LookForUnsoldDomainsResponseSchema;
+  },
+  /**
+   * SaveUnsoldDomain says whether one is the host's own.
+   *
+   * @generated from rpc innkeeper.domain.v1.SoldDomainService.SaveUnsoldDomain
+   */
+  saveUnsoldDomain: {
+    methodKind: "unary";
+    input: typeof SaveUnsoldDomainRequestSchema;
+    output: typeof SaveUnsoldDomainResponseSchema;
+  },
+  /**
+   * GiveUnsoldDomain gives one to a customer, with a contract. It is paid until the day until which it is
+   * registered, and renews from then on like all others. FailedPrecondition if its name is in a project
+   * of somebody else, or if its ending is not in the list of endings.
+   *
+   * @generated from rpc innkeeper.domain.v1.SoldDomainService.GiveUnsoldDomain
+   */
+  giveUnsoldDomain: {
+    methodKind: "unary";
+    input: typeof GiveUnsoldDomainRequestSchema;
+    output: typeof GiveUnsoldDomainResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_innkeeper_domain_v1_domains, 0);

@@ -5,6 +5,7 @@ package registrartest
 import (
 	"errors"
 	"fmt"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -390,6 +391,25 @@ func Scenarios(t *testing.T, traits Traits, begin func(t *testing.T) (registrar.
 		fine(t, r.SetHolder(t.Context(), "example.com", h))
 		if d, _ := w.Copy("example.com"); d.Holder.LastName != "Lovelace" || d.Holder.Firm != "" || d.Holder.Email != h.Email {
 			t.Errorf("%+v", d.Holder)
+		}
+		got, err := r.HolderOf(t.Context(), "example.com")
+		fine(t, err)
+		// Not every registrar says in which language it writes to somebody.
+		got.Language, h.Language, got.Answers = "", "", nil
+		if a, b := withDigits(got), withDigits(h); !reflect.DeepEqual(a, b) {
+			t.Errorf("it is %+v's, and not %+v's", a, b)
+		}
+		if d := look(t, r, "example.com"); d.Since.Unix() != w.Now().Unix() {
+			t.Errorf("it is registered since %v, and not since %v", d.Since, w.Now())
+		}
+		_, err = r.HolderOf(t.Context(), "nobody.com")
+		want(t, err, registrar.ErrGone)
+		// One that is older than Innkeeper, with what nobody could enter there today.
+		w.Set(func(w *World) {
+			w.Show(Domain{ID: 77, Name: "old.com", State: registrar.StateActive, Since: w.now.AddDate(-9, 0, 0), Ends: w.now.AddDate(0, 3, 0), NameServers: others, Holder: registrar.Holder{LastName: "Old", City: "York", Country: "GB", Phone: "+44"}})
+		})
+		if got, err = r.HolderOf(t.Context(), "old.com"); err != nil || got.LastName != "Old" || got.Firm != "" || got.Street != "" || got.Phone != "" || got.Country != "GB" {
+			t.Errorf("an old one is %+v's, %v", got, err)
 		}
 		for what, err := range map[string]error{
 			"servers": r.SetNameServers(t.Context(), "nobody.com", others), "keys": r.SetKeys(t.Context(), "nobody.com", nil), "lock": r.SetLock(t.Context(), "nobody.com", true),

@@ -259,6 +259,20 @@ func said(err error) error {
 var phone = regexp.MustCompile(`^\+[0-9]{1,3}\.[0-9]{4,14}$`)
 
 // holder reads the contacts, of which all have to be there.
+// owner is a holder as OpenSRS shows them.
+func owner(d *registrartest.Domain) keys {
+	h := d.Holder
+	country, town, number := registrar.PhoneParts(h.Phone)
+	firm := h.Firm
+	if firm == "" {
+		firm = h.FirstName + " " + h.LastName
+	}
+	return keys{
+		"first_name": h.FirstName, "last_name": h.LastName, "org_name": firm, "address1": h.Street, "address2": "", "address3": "", "city": h.City, "state": h.Region, "postal_code": h.Postcode,
+		"country": h.Country, "email": h.Email, "phone": country + "." + town + number + "x12", "fax": "", "status": "active",
+	}
+}
+
 func holder(set *branch) (h registrar.Holder, lang string, err error) {
 	for _, kind := range []string{"owner", "admin", "billing", "tech"} {
 		c := set.at(kind).Assoc
@@ -441,8 +455,10 @@ func (s *Server) get(call registrartest.Call, a *branch, name string) (answer, e
 	case "all_info":
 		return done(keys{
 			"sponsoring_rsp": 1, "expiredate": d.Ends.Format(time.DateTime), "registry_expiredate": d.Ends.Format(time.DateTime), "auto_renew": d.Itself, "let_expire": 0,
-			"nameserver_list": servers(d), "contact_set": keys{"owner": keys{"email": d.Holder.Email}},
+			"nameserver_list": servers(d), "registry_createdate": d.Since.Format(time.DateTime), "contact_set": keys{"owner": owner(d)},
 		})
+	case "owner":
+		return done(keys{"contact_set": keys{"owner": owner(d)}})
 	case "status":
 		return done(keys{"lock_state": d.Locked, "can_modify": 1, "domain_supports": !strings.HasSuffix(name, ".de"), "parkp_status": ""})
 	case "domain_auth_info":

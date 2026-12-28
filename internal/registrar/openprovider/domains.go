@@ -403,6 +403,8 @@ type record struct {
 	Domain      domainName `json:"domain"`
 	Status      string     `json:"status"`
 	Renewal     string     `json:"renewal_date"`
+	Since       string     `json:"creation_date"`
+	Owner       string     `json:"owner_handle"`
 	RestoreBy   string     `json:"restorable_until"`
 	Autorenew   string     `json:"autorenew"`
 	Locked      bool       `json:"is_locked"`
@@ -418,7 +420,7 @@ type record struct {
 
 func (r record) domain() registrar.Domain {
 	d := registrar.Domain{
-		Name: r.Domain.String(), State: state(r.Status, r.Deleted), Ends: moment(r.Renewal), RestoreBy: moment(r.RestoreBy),
+		Name: r.Domain.String(), State: state(r.Status, r.Deleted), Ends: moment(r.Renewal), Since: moment(r.Since), RestoreBy: moment(r.RestoreBy),
 		Locked: r.Locked, Lockable: r.Lockable, RenewsItself: r.Autorenew == "on", HolderEmail: r.ProofEmail,
 	}
 	for _, s := range r.NameServers {
@@ -599,6 +601,55 @@ func (c *Client) SetHolder(ctx context.Context, name string, h registrar.Holder)
 		return err
 	}
 	return c.actOn(ctx, r, http.MethodPut, "", map[string]any{"owner_handle": handle, "admin_handle": handle, "tech_handle": handle, "billing_handle": handle})
+}
+
+// HolderOf implements registrar.Registrar.
+func (c *Client) HolderOf(ctx context.Context, name string) (registrar.Holder, error) {
+	r, err := c.find(ctx, name)
+	if err != nil {
+		return registrar.Holder{}, err
+	}
+	if r.Owner == "" {
+		return registrar.Holder{}, fmt.Errorf("%w: it does not say whose %s is", registrar.ErrCannot, name)
+	}
+	var out struct {
+		Name struct {
+			First  string `json:"first_name"`
+			Prefix string `json:"prefix"`
+			Last   string `json:"last_name"`
+		} `json:"name"`
+		Company string `json:"company_name"`
+		Email   string `json:"email"`
+		Locale  string `json:"locale"`
+		Address struct {
+			Street  string `json:"street"`
+			Number  string `json:"number"`
+			Suffix  string `json:"suffix"`
+			Zip     string `json:"zipcode"`
+			City    string `json:"city"`
+			State   string `json:"state"`
+			Country string `json:"country"`
+		} `json:"address"`
+		Phone struct {
+			Country    string `json:"country_code"`
+			Area       string `json:"area_code"`
+			Subscriber string `json:"subscriber_number"`
+		} `json:"phone"`
+	}
+	if err := c.look(ctx, "/customers/"+url.PathEscape(r.Owner), nil, &out); err != nil {
+		return registrar.Holder{}, err
+	}
+	a, p := out.Address, out.Phone
+	h := registrar.Holder{
+		FirstName: out.Name.First, LastName: strings.TrimSpace(out.Name.Prefix + " " + out.Name.Last), Firm: out.Company,
+		Street: strings.TrimSpace(a.Street + " " + a.Number + a.Suffix), Postcode: a.Zip, City: a.City, Region: a.State, Country: strings.ToUpper(a.Country),
+		Email: out.Email, Language: "en",
+	}
+	h.Phone, _ = registrar.Phone(p.Country + " " + p.Area + " " + p.Subscriber) // or none
+	if strings.HasPrefix(out.Locale, "de") {
+		h.Language = "de"
+	}
+	return h, nil
 }
 
 // Code implements registrar.Registrar.

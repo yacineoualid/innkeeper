@@ -1795,6 +1795,15 @@ type TermWord struct {
 	Body      string
 }
 
+type UnsoldDomain struct {
+	RegistrarID uuid.UUID
+	Name        string
+	EndsAt      time.Time
+	Locked      bool
+	FoundAt     time.Time
+	Own         bool
+}
+
 type Unwelcome struct {
 	ID          uuid.UUID
 	Kind        string

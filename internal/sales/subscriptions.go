@@ -19,6 +19,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/hosting/suspend"
 	"github.com/yacineoualid/innkeeper/internal/money"
 	"github.com/yacineoualid/innkeeper/internal/plans"
+	"github.com/yacineoualid/innkeeper/internal/sales/form"
 	"github.com/yacineoualid/innkeeper/internal/sales/period"
 	"github.com/yacineoualid/innkeeper/internal/sales/voucher"
 	"github.com/yacineoualid/innkeeper/internal/store"
@@ -342,9 +343,7 @@ func (s *Service) StartSubscription(ctx context.Context, req *salesv1.StartSubsc
 		if err != nil {
 			return err
 		}
-		if pays, err := q.CurrencyOfCustomer(ctx, customer); err == nil && pays != price.Currency {
-			return connect.NewError(connect.CodeFailedPrecondition, org.Name+" pays in "+pays+" for what they have, and nobody can owe in two currencies: choose a price in it")
-		} else if err != nil && !store.IsNotFound(err) {
+		if err := oneCurrency(ctx, q, org, price); err != nil {
 			return err
 		}
 		all := map[string]string{"customer": org.Name, "product": p.Name, "price": offerOf(price).text(), "period": price.Period}
@@ -435,6 +434,76 @@ func (s *Service) StartSubscription(ctx context.Context, req *salesv1.StartSubsc
 		return nil, err
 	}
 	return &salesv1.StartSubscriptionResponse{Subscription: out}, nil
+}
+
+// oneCurrency refuses a price in another currency than that in which a customer pays already.
+func oneCurrency(ctx context.Context, q *db.Queries, org db.Organization, price db.ProductPrice) error {
+	pays, err := q.CurrencyOfCustomer(ctx, org.ID)
+	if store.IsNotFound(err) || err == nil && pays == price.Currency {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	return connect.NewError(connect.CodeFailedPrecondition, org.Name+" pays in "+pays+" for what they have, and nobody can owe in two currencies: choose a price in it")
+}
+
+// Given is a domain that a customer had before Innkeeper knew of it.
+type Given struct {
+	Customer, Product uuid.UUID
+	Name              string
+	// Price is the ID of one for a year that is offered now, and Agreed another amount for them, or nil.
+	Price  string
+	Agreed *salesv1.Money
+	// Until is the first day that is not paid.
+	Until time.Time
+}
+
+// StartGiven gives a customer the contract for a domain that is there. Nothing is billed before its year is
+// over. The caller has not locked the customer.
+func (s *Service) StartGiven(ctx context.Context, q *db.Queries, by form.Caller, g Given, now time.Time) (uuid.UUID, error) {
+	p, err := lockSold(ctx, q, g.Product)
+	if err == nil && p.Kind != kindDomain {
+		err = errNoProduct
+	}
+	if err != nil {
+		return uuid.Nil, err
+	}
+	price, err := offeredPrice(ctx, q, g.Product, g.Price)
+	if err != nil {
+		return uuid.Nil, err
+	}
+	if period.Period(price.Period) != period.Year {
+		return uuid.Nil, invalid("choose what a year costs")
+	}
+	agreed, err := agreement(g.Agreed, price.Currency)
+	if err != nil {
+		return uuid.Nil, err
+	}
+	org, err := q.LockCustomer(ctx, g.Customer)
+	if store.IsNotFound(err) {
+		return uuid.Nil, errNoCustomer
+	}
+	if err != nil {
+		return uuid.Nil, err
+	}
+	if err := oneCurrency(ctx, q, org, price); err != nil {
+		return uuid.Nil, err
+	}
+	all := map[string]string{"customer": org.Name, "product": p.Name, "price": offerOf(price).text(), "period": price.Period, "domain": g.Name}
+	row := db.InsertSubscriptionParams{CustomerID: org.ID, ProductID: p.ID, PriceID: price.ID, AgreedAmount: agreed, Now: now, By: &by.User}
+	if agreed.Valid {
+		row.AgreedBy, row.AgreedAt = &by.User, &now
+		all["agreed"] = text(agreed, price.Currency)
+	}
+	made, err := q.InsertSubscription(ctx, row)
+	if err != nil {
+		return uuid.Nil, err
+	}
+	if err := q.SetBilledTo(ctx, db.SetBilledToParams{ID: made.ID, BilledTo: g.Until.AddDate(0, 0, -1), Anchor: int16(g.Until.Day())}); err != nil { //nolint:gosec // a day of the month
+		return uuid.Nil, err
+	}
+	return made.ID, s.record(ctx, q, by, audit.ActionSubscriptionStarted, "customer", org.ID, now, all)
 }
 
 // billFromToday has something billed from today on, if bills come by themselves here

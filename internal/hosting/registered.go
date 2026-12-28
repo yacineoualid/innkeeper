@@ -86,6 +86,28 @@ func (s *Service) MayRegister(ctx context.Context, customer, project, site uuid.
 	return err
 }
 
+// MayHave says why a customer cannot be given a domain that is in the host's account at a registrar, for
+// the staff: its name, or one below it, is in a project that is not theirs.
+func (s *Service) MayHave(ctx context.Context, q *db.Queries, customer uuid.UUID, name string) error {
+	if isPublicSuffix(name) || s.cfg.panels(name) || s.cfg.PanelHost != "" && strings.HasSuffix(s.cfg.PanelHost, "."+name) {
+		return refused("%s is this installation's own", name)
+	}
+	beside, err := q.DomainsBeside(ctx, db.DomainsBesideParams{Domain: name, Above: []string{}})
+	if err != nil {
+		return err
+	}
+	for _, b := range beside {
+		switch {
+		case b.Removed || sameOwner(b.CustomerID, &customer):
+		case b.CustomerID == nil:
+			return refused("%s is in your own project %s. Remove it there, or give the project to the customer first", b.Name, b.Project)
+		default:
+			return refused("%s is in the project %s of %s. If the domain is theirs, give it to them", b.Name, b.Project, *b.Customer)
+		}
+	}
+	return nil
+}
+
 func refused(format string, args ...any) error {
 	return connect.NewError(connect.CodeFailedPrecondition, fmt.Sprintf(format, args...))
 }

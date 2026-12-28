@@ -436,3 +436,48 @@ func TestLeavesSigning(t *testing.T) {
 		t.Errorf("%d times it is in the audit log", n)
 	}
 }
+
+// TestMayHave: the staff give a domain that the host has at the registrar to a customer, unless its name
+// is with somebody else here.
+func TestMayHave(t *testing.T) {
+	h, _ := registering(t)
+	may := func(customer, name string) string {
+		t.Helper()
+		err := h.svc.MayHave(bg, h.st.Queries(), uuid.MustParse(customer), name)
+		if err == nil {
+			return ""
+		}
+		if !isRefusal(err) {
+			t.Fatal(err)
+		}
+		return refusalText(err)
+	}
+	if why := may(h.tina, "tulips.example"); why != "" {
+		t.Errorf("a name that nobody uses: %s", why)
+	}
+	for _, name := range []string{"tulips.example", "shop.roses.example"} {
+		if err := h.adds("mallory", name); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for name, at := range map[string]string{"tulips.example": "tulips.example", "roses.example": "www.shop.roses.example"} {
+		if why := may(h.tina, name); !strings.HasPrefix(why, at+" is in the project mallory of ") || !strings.HasSuffix(why, "If the domain is theirs, give it to them") {
+			t.Errorf("%s of another customer: %q", name, why)
+		}
+		if why := may(h.mallory, name); why != "" {
+			t.Errorf("%s of their own: %q", name, why)
+		}
+	}
+	own := must[*hostingv1.CreateAccountResponse](h.harness)(h.h.CreateAccount(h.owner, &hostingv1.CreateAccountRequest{Name: "own"})).GetAccount().GetId()
+	h.exec(`INSERT INTO zones (account_id, name, serial, created_at, updated_at) VALUES ($1, 'daisies.example', 1, now(), now())`, own)
+	if why := may(h.tina, "daisies.example"); !strings.HasPrefix(why, "daisies.example is in your own project own.") {
+		t.Errorf("one in a project of the host's: %q", why)
+	}
+	h.exec(`UPDATE zones SET removed_at = now()`)
+	if why := may(h.tina, "daisies.example"); why != "" {
+		t.Errorf("once it is not there any more: %q", why)
+	}
+	if why := may(h.tina, "co.uk"); why == "" {
+		t.Error("an ending")
+	}
+}

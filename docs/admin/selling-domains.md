@@ -154,6 +154,22 @@ Innkeeper tries again by itself, every ten minutes to every hour. **Go on now** 
 
 **After a [backup](backups.md) was put back**, no domain is registered before you have said that the books are right, as with bills. Then Innkeeper looks at the registrar first, so nothing is registered twice.
 
+## Domains that you have already
+
+**In your account, and not in Innkeeper** is a list on the same page. It has each domain at your registrar that no customer has here: those from before Innkeeper, and those that were registered after the last [backup](backups.md) that you put back. Innkeeper looks for them once a day, and at once with **Look now**.
+
+**Give to a customer…** makes one of them a customer's:
+
+- **Customer**: if the name is in a project of one of your customers already, they are chosen for you.
+- **Price**: what a year of the ending costs. If you agreed on another amount with them, enter it. An ending needs a price for that, and need not be on sale.
+- **It counts as paid until the day on which it ends.** The first bill is for the year after that, and comes 30 days before. Write bills for the time before in the program that you used until now, or by hand.
+
+From then on, the domain is like all others: the customer has it under **Domains**, it renews once it is paid, and Innkeeper locks it if its registry has a lock. It leads where it led. If its name servers are yours, and a project of the customer has its DNS, it belongs to that project. Where the registrar says whose it is, Innkeeper takes that over.
+
+If the name is in a project of somebody else, or in one of your own, Innkeeper says so and gives it to nobody. Settle that first.
+
+**It is our own** puts a domain aside that you use yourself. Nothing happens to it: Innkeeper does not renew it, so leave its renewing on at your registrar.
+
 ## Each year
 
 **What is paid is renewed.** The registrar's own renewing is off, so you pay for no domain that somebody has ended. Each hour, Innkeeper compares until when each domain is paid with the day by which the registrar has to know that it goes on. That day is often the last one of the year. Some registries want to know days or weeks earlier, and Innkeeper goes by what the registrar says.
