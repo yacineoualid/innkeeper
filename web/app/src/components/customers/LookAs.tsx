@@ -12,7 +12,7 @@ import { enterLook } from "../../lib/look.ts";
 /** Lets a member of the staff see the panel as a customer does, for a reason that the customer can read. */
 export function LookAs({
   customer,
-  onEnter = enterLook,
+  onEnter = (look, id) => enterLook(look, id),
 }: {
   customer: Customer;
   onEnter?: (look: Look, customerId: string) => void;

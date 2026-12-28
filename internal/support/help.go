@@ -148,6 +148,12 @@ func (s *Service) ReadMyTicket(ctx context.Context, req *supportv1.ReadMyTicketR
 		return nil, errNoTicket
 	}
 	q := s.store.Queries()
+	// Of one that was joined into another one, that one.
+	if id, err = q.WhereTicketIs(ctx, id); store.IsNotFound(err) {
+		return nil, errNoTicket
+	} else if err != nil {
+		return nil, s.fail(ctx, "find a ticket", err)
+	}
 	r, err := q.MyTicket(ctx, db.MyTicketParams{ID: id, UserID: p.UserID})
 	if store.IsNotFound(err) {
 		return nil, errNoTicket
@@ -366,12 +372,13 @@ func mine(ctx context.Context, q *db.Queries, id string, user uuid.UUID) (db.MyT
 	if err != nil {
 		return db.MyTicketRow{}, err
 	}
-	if _, err := q.LockTicket(ctx, at); store.IsNotFound(err) {
+	t, err := q.LockTicket(ctx, at)
+	if t, err = whereItIs(ctx, q, t, err); store.IsNotFound(err) {
 		return db.MyTicketRow{}, errNoTicket
 	} else if err != nil {
 		return db.MyTicketRow{}, err
 	}
-	r, err := q.MyTicket(ctx, db.MyTicketParams{ID: at, UserID: user})
+	r, err := q.MyTicket(ctx, db.MyTicketParams{ID: t.ID, UserID: user})
 	if store.IsNotFound(err) {
 		err = errNoTicket
 	}

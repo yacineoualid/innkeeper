@@ -330,7 +330,7 @@ function byEmail(more: Read, customerId = "") {
   });
   const { container } = renderWithApi(
     <StepUpProvider>
-      <DeskTicket id="t1" canAnswer myId="u1" />
+      <DeskTicket id="t1" canAnswer canLook canBill myId="u1" />
     </StepUpProvider>,
     transport,
   );

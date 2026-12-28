@@ -1,0 +1,183 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.support.v1;
+
+import "google/protobuf/timestamp.proto";
+import "innkeeper/options/v1/options.proto";
+import "innkeeper/sales/v1/money.proto";
+import "innkeeper/support/v1/desk.proto";
+
+// BesideService has what helps the staff with a ticket (ADR-0054, decisions 26 to 28).
+service BesideService {
+  // ReadBeside returns what Innkeeper knows about whoever asks.
+  rpc ReadBeside(ReadBesideRequest) returns (ReadBesideResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "support.read";
+  }
+
+  // ReadBesideJobs returns which scheduled jobs failed in the last day. It asks the projects' servers, so
+  // it can take a few seconds.
+  rpc ReadBesideJobs(ReadBesideJobsRequest) returns (ReadBesideJobsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "support.read";
+  }
+
+  // JoinTickets puts all of a ticket into another one of the same customer. Its number and its links
+  // lead there afterwards. That cannot be undone.
+  rpc JoinTickets(JoinTicketsRequest) returns (JoinTicketsResponse) {
+    option (innkeeper.options.v1.permission) = "support.answer";
+  }
+
+  // AnswerTogether gives the same answer in several tickets. Each gets it as its own. Those in which
+  // somebody has written meanwhile get none.
+  rpc AnswerTogether(AnswerTogetherRequest) returns (AnswerTogetherResponse) {
+    option (innkeeper.options.v1.permission) = "support.answer";
+  }
+
+  rpc ListSavedAnswers(ListSavedAnswersRequest) returns (ListSavedAnswersResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "support.read";
+  }
+
+  // SaveSavedAnswer adds one, or changes one that has an ID.
+  rpc SaveSavedAnswer(SaveSavedAnswerRequest) returns (SaveSavedAnswerResponse) {
+    option (innkeeper.options.v1.permission) = "support.answer";
+  }
+
+  rpc DeleteSavedAnswer(DeleteSavedAnswerRequest) returns (DeleteSavedAnswerResponse) {
+    option (innkeeper.options.v1.permission) = "support.answer";
+  }
+}
+
+message ReadBesideRequest {
+  string ticket_id = 1;
+}
+
+message ReadBesideResponse {
+  // Since when they are a customer. Unset if nobody knows whose the ticket is.
+  google.protobuf.Timestamp customer_since = 1;
+  // Other tickets of the customer, or from the same address: at most ten, the newest first.
+  repeated Ticket others = 2;
+  // At most 20, the ticket's own first.
+  repeated BesideProject projects = 3;
+  // What went wrong in the last day, and what is wrong still.
+  repeated BesideTrouble troubles = 4;
+  // At most 20.
+  repeated BesideDomain domains = 5;
+  // Bills that should have been paid.
+  repeated BesideBill late_bills = 6;
+  // How many there are of each, if that is more than what is here.
+  uint32 more_projects = 7;
+  uint32 more_domains = 8;
+}
+
+message ReadBesideJobsRequest {
+  string ticket_id = 1;
+}
+
+message ReadBesideJobsResponse {
+  repeated BesideTrouble troubles = 1;
+  // Projects whose server did not answer.
+  repeated string unknown = 2;
+}
+
+message BesideProject {
+  string id = 1;
+  string name = 2;
+  // Empty for none.
+  string plan = 3;
+  // Unset if it is not suspended.
+  google.protobuf.Timestamp suspended_at = 4;
+  // For the project's people to read.
+  string suspended_for = 5;
+}
+
+message BesideTrouble {
+  // Both are empty if it is the server that their projects are on.
+  string project_id = 1;
+  string project = 2;
+  // A sentence.
+  string text = 3;
+  google.protobuf.Timestamp began_at = 4;
+  // Unset if it goes on.
+  google.protobuf.Timestamp ended_at = 5;
+}
+
+message BesideDomain {
+  string id = 1;
+  string name = 2;
+  // Until when it is paid for at the registry. Unset if it is not registered yet.
+  google.protobuf.Timestamp expires_at = 3;
+}
+
+message BesideBill {
+  string id = 1;
+  string number = 2;
+  // The day by which it was to be paid, in UTC.
+  google.protobuf.Timestamp due_on = 3;
+  // What is open. Unset for those who may not see bills.
+  innkeeper.sales.v1.Money owed = 4;
+}
+
+message JoinTicketsRequest {
+  // The one that goes away.
+  string from_id = 1;
+  string into_id = 2;
+}
+
+message JoinTicketsResponse {}
+
+message TicketSeen {
+  string ticket_id = 1;
+  // The last message that the caller has seen.
+  string seen_id = 2;
+}
+
+message AnswerTogetherRequest {
+  // At most 100.
+  repeated TicketSeen tickets = 1;
+  // It can have words that are put in for each ticket: see SavedAnswer.
+  string text = 2;
+  bool close = 3;
+}
+
+message AnswerTogetherResponse {
+  uint32 answered = 1;
+  // The numbers of those that did not get it, as somebody has written meanwhile.
+  repeated string left_out = 2;
+}
+
+// SavedAnswer is one that the staff write often. These words are replaced: {name} by whoever asked,
+// {customer}, {number} by the ticket's, and {project}.
+message SavedAnswer {
+  string id = 1;
+  string name = 2;
+  // "en" or "de".
+  string language = 3;
+  string text = 4;
+}
+
+message ListSavedAnswersRequest {
+  // Fills in the words for this ticket. Empty for the answers as they were saved.
+  string ticket_id = 1;
+}
+
+message ListSavedAnswersResponse {
+  repeated SavedAnswer answers = 1;
+}
+
+message SaveSavedAnswerRequest {
+  SavedAnswer answer = 1;
+}
+
+message SaveSavedAnswerResponse {
+  string id = 1;
+}
+
+message DeleteSavedAnswerRequest {
+  string id = 1;
+}
+
+message DeleteSavedAnswerResponse {}

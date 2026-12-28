@@ -97,7 +97,8 @@ DELETE FROM tickets WHERE id = @id RETURNING *;
 -- name: ListTickets :many
 -- Those that wait for the host: first what somebody has put on top and whose site is down now, then
 -- whoever waits longest. All others by their last change.
-SELECT sqlc.embed(t), COALESCE(o.name, '')::text AS customer_name, COALESCE(u.name, '')::text AS asked_by_name, COALESCE(k.name, '')::text AS taken_by_name, d.down, COALESCE(w.name, '')::text AS writer_name, COALESCE(w.email, '')::text AS writer, EXISTS (SELECT 1 FROM ticket_messages m WHERE m.ticket_id = t.id AND m.hidden)::boolean AS unsure
+SELECT sqlc.embed(t), COALESCE(o.name, '')::text AS customer_name, COALESCE(u.name, '')::text AS asked_by_name, COALESCE(k.name, '')::text AS taken_by_name, d.down, COALESCE(w.name, '')::text AS writer_name, COALESCE(w.email, '')::text AS writer, EXISTS (SELECT 1 FROM ticket_messages m WHERE m.ticket_id = t.id AND m.hidden)::boolean AS unsure,
+    COALESCE((SELECT m.id FROM ticket_messages m WHERE m.ticket_id = t.id ORDER BY m.position DESC LIMIT 1), t.id)::uuid AS last_message
 FROM tickets t LEFT JOIN organizations o ON o.id = t.customer_id LEFT JOIN users u ON u.id = t.asked_by LEFT JOIN users k ON k.id = t.taken_by
 CROSS JOIN LATERAL (SELECT (t.state <> 'closed' AND EXISTS (
     SELECT 1 FROM alerts a JOIN sites s ON s.id = a.site_id JOIN hosting_accounts h ON h.id = s.account_id
@@ -106,11 +107,12 @@ LEFT JOIN LATERAL (SELECT name, email FROM ticket_writers WHERE ticket_id = t.id
 WHERE (@state::text = '' OR t.state = @state) AND (@topic::text = '' OR t.topic = @topic)
     AND (sqlc.narg('taken_by')::uuid IS NULL OR t.taken_by = sqlc.narg('taken_by'))
     AND (sqlc.narg('customer_id')::uuid IS NULL OR t.customer_id = sqlc.narg('customer_id'))
-    AND (sqlc.narg('id')::uuid IS NULL OR t.id = sqlc.narg('id'))
+    AND (sqlc.narg('id')::uuid IS NULL AND t.joined_into IS NULL OR t.id = sqlc.narg('id'))
+    AND (@writer::text = '' OR EXISTS (SELECT 1 FROM ticket_writers x WHERE x.ticket_id = t.id AND x.email = @writer))
     AND (@words::text = '' OR t.number = upper(@words) OR strpos(lower(t.subject), lower(@words)) > 0 OR strpos(lower(COALESCE(o.name, '')), lower(@words)) > 0
         OR EXISTS (SELECT 1 FROM ticket_writers x WHERE x.ticket_id = t.id AND x.email = lower(@words))
         OR EXISTS (SELECT 1 FROM ticket_messages m WHERE m.ticket_id = t.id AND to_tsvector('simple', m.body) @@ websearch_to_tsquery('simple', @words)))
-ORDER BY t.state <> 'open', CASE WHEN t.state = 'open' THEN NOT (t.on_top OR d.down) END, CASE WHEN t.state = 'open' THEN t.since END, t.changed_at DESC, t.id
+ORDER BY NOT @newest::boolean AND t.state <> 'open', CASE WHEN t.state = 'open' AND NOT @newest::boolean THEN NOT (t.on_top OR d.down) END, CASE WHEN t.state = 'open' AND NOT @newest::boolean THEN t.since END, t.changed_at DESC, t.id
 LIMIT @most::int OFFSET @skip::int;
 
 -- name: CountOpenTickets :one
@@ -394,3 +396,89 @@ UPDATE ticket_messages SET secret_sealed = @sealed, had_secret = true WHERE id =
 
 -- name: TicketSecret :one
 SELECT m.secret_sealed, t.id AS ticket_id, t.number FROM ticket_messages m JOIN tickets t ON t.id = m.ticket_id WHERE m.id = @id AND m.secret_sealed IS NOT NULL;
+
+-- name: BesideProjects :many
+-- A customer's projects, or the one alone that a ticket is about. That one comes first.
+SELECT a.id, a.name, a.node_id, COALESCE(p.name, '')::text AS plan, (s.at IS NOT NULL)::boolean AS suspended, COALESCE(s.at, 'epoch')::timestamptz AS suspended_at, COALESCE(s.reason, '')::text AS suspended_for, count(*) OVER () AS total
+FROM hosting_accounts a LEFT JOIN plans p ON p.id = a.plan_id
+LEFT JOIN LATERAL (SELECT u.at, u.reason FROM suspensions u WHERE u.account_id = a.id ORDER BY u.at LIMIT 1) s ON true
+WHERE a.removed_at IS NULL AND (a.customer_id = sqlc.narg('customer_id')::uuid OR a.id = sqlc.narg('project_id')::uuid)
+ORDER BY a.id IS DISTINCT FROM sqlc.narg('project_id')::uuid, lower(a.name), a.id LIMIT @most::int;
+
+-- name: BesideTroubles :many
+-- What is wrong with projects now, and what was in the last day. If it is their whole server, project_id
+-- is zero.
+WITH theirs AS (SELECT a.id, a.name, a.node_id FROM hosting_accounts a WHERE a.removed_at IS NULL AND (a.customer_id = sqlc.narg('customer_id')::uuid OR a.id = sqlc.narg('project_id')::uuid))
+SELECT x.project_id::uuid AS project_id, x.project::text AS project, x.kind::text AS kind, x.words::text AS words, x.began_at::timestamptz AS began_at, x.ended_at FROM (
+    SELECT p.id AS project_id, p.name AS project, 'alert' AS kind, l.summary AS words, l.began_at, l.ended_at
+    FROM alerts l LEFT JOIN sites s ON s.id = l.site_id JOIN theirs p ON p.id = COALESCE(l.account_id, s.account_id) WHERE l.ended_at IS NULL OR l.ended_at > @since::timestamptz
+    UNION ALL
+    SELECT '00000000-0000-0000-0000-000000000000', '', 'alert', l.summary, l.began_at, l.ended_at
+    FROM alerts l WHERE l.kind IN ('server', 'service') AND l.node_id IN (SELECT p.node_id FROM theirs p) AND (l.ended_at IS NULL OR l.ended_at > @since::timestamptz)
+    UNION ALL
+    SELECT p.id, p.name, 'backup', b.state, b.created_at, b.ended_at FROM backups b JOIN theirs p ON p.id = b.account_id WHERE b.state IN ('failed', 'incomplete') AND b.ended_at > @since::timestamptz
+) x ORDER BY x.ended_at IS NOT NULL, x.began_at DESC LIMIT 50;
+
+-- name: BesideDomains :many
+SELECT id, name, ends_at, count(*) OVER () AS total FROM domains WHERE customer_id = @customer_id::uuid AND state NOT IN ('back', 'lost', 'ended') ORDER BY name LIMIT @most::int;
+
+-- name: ListSavedAnswers :many
+SELECT * FROM saved_answers ORDER BY language <> @language::text, lower(name), language;
+
+-- name: AddSavedAnswer :one
+INSERT INTO saved_answers (name, language, body, updated_at) VALUES (@name, @language, @body, @now) RETURNING id;
+
+-- name: ChangeSavedAnswer :execrows
+UPDATE saved_answers SET name = @name, language = @language, body = @body, updated_at = @now WHERE id = @id;
+
+-- name: DeleteSavedAnswer :execrows
+DELETE FROM saved_answers WHERE id = @id;
+
+-- name: GetTicket :one
+-- Of one that was joined into another one, that one.
+SELECT * FROM tickets WHERE id = (SELECT COALESCE(t.joined_into, t.id) FROM tickets t WHERE t.id = @id);
+
+-- name: WhereTicketIs :one
+-- Of a ticket that was joined into another one, that one.
+SELECT COALESCE(joined_into, id)::uuid FROM tickets WHERE id = @id;
+
+-- name: GuestAsked :one
+-- Whether somebody asked in one of these tickets who only works in a project of the customer's.
+SELECT EXISTS (SELECT 1 FROM tickets t JOIN project_members p ON p.account_id = t.project_id AND p.user_id = t.asked_by
+    WHERE t.id = ANY (@ids::uuid[]) AND NOT EXISTS (SELECT 1 FROM memberships m WHERE m.organization_id = t.customer_id AND m.user_id = t.asked_by))::boolean;
+
+-- name: MoveTicketMessages :exec
+UPDATE ticket_messages SET ticket_id = @into_id::uuid WHERE ticket_id = @from_id::uuid;
+
+-- name: MoveTicketEmails :exec
+UPDATE support_email_texts SET ticket_id = @into_id::uuid WHERE ticket_id = @from_id::uuid;
+
+-- name: MoveTicketPeople :exec
+WITH gone AS (DELETE FROM ticket_people WHERE ticket_id = @from_id::uuid RETURNING user_id)
+INSERT INTO ticket_people (ticket_id, user_id) SELECT @into_id::uuid, user_id FROM gone ON CONFLICT DO NOTHING;
+
+-- name: MoveTicketWriters :exec
+WITH gone AS (DELETE FROM ticket_writers WHERE ticket_id = @from_id::uuid RETURNING email, name, added_at)
+INSERT INTO ticket_writers (ticket_id, email, name, added_at) SELECT @into_id::uuid, email, name, added_at FROM gone ON CONFLICT DO NOTHING;
+
+-- name: DeleteTicketDrafts :exec
+DELETE FROM ticket_drafts WHERE ticket_id = @ticket_id;
+
+-- name: LeadTicketsTo :exec
+-- What led to a ticket, or goes on from it, leads to the other one.
+UPDATE tickets SET joined_into = CASE WHEN joined_into = @from_id::uuid THEN @into_id::uuid ELSE joined_into END,
+    follows = CASE WHEN follows = @from_id::uuid AND id <> @into_id::uuid THEN @into_id::uuid WHEN follows = @from_id::uuid THEN NULL ELSE follows END
+WHERE joined_into = @from_id::uuid OR follows = @from_id::uuid;
+
+-- name: CloseJoinedTicket :exec
+UPDATE tickets SET state = 'closed', since = @now::timestamptz, changed_at = @now::timestamptz, joined_into = @into_id::uuid, taken_by = NULL, on_top = false WHERE id = @id;
+
+-- name: SetJoinedTicket :exec
+UPDATE tickets SET state = @state, since = @since, changed_at = @now, taken_by = COALESCE(taken_by, sqlc.narg('taken_by')), on_top = on_top OR @on_top, first_answer_at = LEAST(first_answer_at, sqlc.narg('first_answer_at')) WHERE id = @id;
+
+-- name: BesideJobs :many
+-- Scheduled jobs of a customer's projects, or of the one that a ticket is about. That one's come first.
+SELECT p.name, p.created_at, a.id AS project_id, a.name AS project, a.node_id
+FROM processes p JOIN hosting_accounts a ON a.id = p.account_id
+WHERE p.kind = 'scheduled' AND p.removed_at IS NULL AND a.removed_at IS NULL AND (a.customer_id = sqlc.narg('customer_id')::uuid OR a.id = sqlc.narg('project_id')::uuid)
+ORDER BY a.id IS DISTINCT FROM sqlc.narg('project_id')::uuid, a.name, p.name LIMIT @most::int;

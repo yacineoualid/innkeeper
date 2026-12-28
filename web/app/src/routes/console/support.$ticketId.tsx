@@ -15,6 +15,8 @@ function OneTicket() {
       key={ticketId}
       id={ticketId}
       canAnswer={can(me, Permission.SupportAnswer)}
+      canLook={can(me, Permission.CustomersRead)}
+      canBill={can(me, Permission.BillingRead)}
       myId={me?.user?.id}
     />
   ) : (

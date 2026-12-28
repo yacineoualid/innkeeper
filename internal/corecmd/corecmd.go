@@ -585,7 +585,7 @@ func newServices(ctx context.Context, o options, st *store.Store, keyring *secre
 	}, log)
 	supportSvc := support.New(st, support.Config{
 		PublicURL: o.publicURL, Host: reports.HostFor, Emails: noticeSvc.Emails, Send: noticeSvc.Deliver, Publish: runner.Publish, Keyring: keyring,
-		LookupTXT: net.DefaultResolver.LookupTXT, Scanner: &viruses.Looker{Ask: nodeSvc.Ask, Every: 3 * time.Second},
+		LookupTXT: net.DefaultResolver.LookupTXT, Ask: nodeSvc.Ask, Scanner: &viruses.Looker{Ask: nodeSvc.Ask, Every: 3 * time.Second},
 		Sender: func(ctx context.Context, q *db.Queries) (string, error) {
 			r, _, err := setup.Relay(ctx, q, keyring)
 			return r.Sender, err

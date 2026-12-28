@@ -11,6 +11,14 @@ import { CustomerService, type Look, LookOverSchema } from "@innkeeper/api";
 interface OpenLook {
   id: string;
   customerId: string;
+  /** Where one goes on afterwards, if that is not the customer's page. */
+  back?: string;
+}
+
+/** Where a look begins, and where one goes on afterwards. */
+export interface LookWay {
+  to?: string;
+  back?: string;
 }
 
 const key = "innkeeper-look";
@@ -26,16 +34,16 @@ function openLook(): OpenLook | undefined {
 }
 
 /** Goes to the panel as the customer sees it. The page loads anew, with nothing of before. */
-export function enterLook(look: Look, customerId: string, go = goTo) {
-  window.sessionStorage.setItem(key, JSON.stringify({ id: look.id, customerId }));
-  go("/panel");
+export function enterLook(look: Look, customerId: string, { to, back }: LookWay = {}, go = goTo) {
+  window.sessionStorage.setItem(key, JSON.stringify({ id: look.id, customerId, back }));
+  go(to ?? "/panel");
 }
 
-/** Goes back to the customer's page in the console, as oneself. */
+/** Goes back to where one was in the console, or to the customer's page there, as oneself. */
 export function leaveLook(go = goTo) {
   const look = openLook();
   window.sessionStorage.removeItem(key);
-  go(look ? `/console/customers/${look.customerId}` : "/");
+  go(look ? (look.back ?? `/console/customers/${look.customerId}`) : "/");
 }
 
 function goTo(address: string) {

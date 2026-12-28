@@ -262,7 +262,7 @@ function one(more: Read = {}, first: Fields = {}) {
   const show = (canAnswer = true) =>
     renderWithApi(
       <StepUpProvider>
-        <DeskTicket id="t1" canAnswer={canAnswer} myId="u1" />
+        <DeskTicket id="t1" canAnswer={canAnswer} canLook={false} canBill={false} myId="u1" />
       </StepUpProvider>,
       transport,
     );

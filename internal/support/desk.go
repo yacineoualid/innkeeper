@@ -32,7 +32,7 @@ func ticketMessage(r db.ListTicketsRow) *supportv1.Ticket {
 	out := &supportv1.Ticket{
 		Id: t.ID.String(), Number: t.Number, Subject: t.Subject, Topic: keyOf(topics, t.Topic), State: keyOf(states, t.State), CustomerName: r.CustomerName, AskedBy: r.AskedByName, About: t.About,
 		TakenBy: r.TakenByName, OnTop: t.OnTop, Down: r.Down, Since: timestamppb.New(t.Since), CreatedAt: timestamppb.New(t.CreatedAt), ChangedAt: timestamppb.New(t.ChangedAt),
-		Unsure: r.Unsure,
+		Unsure: r.Unsure, LastMessageId: r.LastMessage.String(),
 	}
 	if out.AskedBy == "" {
 		out.AskedBy, out.Sender = r.WriterName, r.Writer
@@ -111,6 +111,12 @@ func (s *Service) ReadTicket(ctx context.Context, req *supportv1.ReadTicketReque
 	}
 	out := &supportv1.ReadTicketResponse{}
 	err = s.store.Tx(ctx, func(q *db.Queries) error {
+		// Of one that was joined into another one, that one.
+		if id, err = q.WhereTicketIs(ctx, id); store.IsNotFound(err) {
+			return errNoTicket
+		} else if err != nil {
+			return err
+		}
 		rows, err := q.ListTickets(ctx, db.ListTicketsParams{ID: &id, Most: 1})
 		if err != nil {
 			return err
@@ -302,8 +308,16 @@ func locked(ctx context.Context, q *db.Queries, id string) (db.Ticket, error) {
 		return db.Ticket{}, err
 	}
 	t, err := q.LockTicket(ctx, at)
-	if store.IsNotFound(err) {
+	if t, err = whereItIs(ctx, q, t, err); store.IsNotFound(err) {
 		err = errNoTicket
+	}
+	return t, err
+}
+
+// whereItIs locks the ticket into which a locked one was joined, perhaps while it was waited for.
+func whereItIs(ctx context.Context, q *db.Queries, t db.Ticket, err error) (db.Ticket, error) {
+	for err == nil && t.JoinedInto != nil {
+		t, err = q.LockTicket(ctx, *t.JoinedInto)
 	}
 	return t, err
 }
@@ -318,40 +332,14 @@ func (s *Service) AnswerTicket(ctx context.Context, req *supportv1.AnswerTicketR
 	if err != nil {
 		return nil, err
 	}
-	now := s.cfg.Now()
 	meanwhile := ""
 	err = s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
 		t, err := locked(ctx, q, req.GetId())
 		if err != nil {
 			return err
 		}
-		last, err := q.LastTicketMessage(ctx, t.ID)
-		if err != nil {
-			return err
-		}
-		if last.ID.String() != req.GetSeenId() {
-			// Kept, so that nobody has to write it again.
-			meanwhile = cmp.Or(last.Name, "Somebody")
-			return q.SaveTicketDraft(ctx, db.SaveTicketDraftParams{TicketID: t.ID, UserID: by.User, Body: body, Now: now})
-		}
-		id, err := q.InsertTicketMessage(ctx, db.InsertTicketMessageParams{TicketID: t.ID, Kind: kindStaff, UserID: &by.User, Name: p.Name, Body: body, Now: now})
-		if err != nil {
-			return err
-		}
-		if err := s.filesReach(ctx, q, t.ID, id, by.User, req.GetFileIds()); err != nil {
-			return err
-		}
-		state := stateAnswered
-		if req.GetClose() {
-			state = stateClosed
-		}
-		if err := q.SetTicketAnswered(ctx, db.SetTicketAnsweredParams{ID: t.ID, State: state, Now: now, UserID: by.User}); err != nil {
-			return err
-		}
-		if err := q.DeleteTicketDraft(ctx, db.DeleteTicketDraftParams{TicketID: t.ID, UserID: by.User}); err != nil {
-			return err
-		}
-		return s.sendAnswer(ctx, tx, q, t.ID, id)
+		meanwhile, err = s.answer(ctx, tx, q, p, by, t, body, req.GetSeenId(), req.GetClose(), req.GetFileIds())
+		return err
 	})
 	if err == nil && meanwhile != "" {
 		err = connect.NewError(connect.CodeAborted, meanwhile+" has written something meanwhile. Read that first: your answer is kept, and nobody has got it yet")
@@ -360,6 +348,38 @@ func (s *Service) AnswerTicket(ctx context.Context, req *supportv1.AnswerTicketR
 		return nil, s.fail(ctx, "answer a ticket", err)
 	}
 	return &supportv1.AnswerTicketResponse{}, nil
+}
+
+// answer gives an answer in a ticket that is locked. If somebody has written since whoever answers has read
+// it, it returns who, and only keeps the answer.
+func (s *Service) answer(ctx context.Context, tx pgx.Tx, q *db.Queries, p *auth.Principal, by form.Caller, t db.Ticket, body, seen string, closes bool, files []string) (meanwhile string, err error) {
+	now := s.cfg.Now()
+	last, err := q.LastTicketMessage(ctx, t.ID)
+	if err != nil {
+		return "", err
+	}
+	if last.ID.String() != seen {
+		// Kept, so that nobody has to write it again.
+		return cmp.Or(last.Name, "Somebody"), q.SaveTicketDraft(ctx, db.SaveTicketDraftParams{TicketID: t.ID, UserID: by.User, Body: body, Now: now})
+	}
+	id, err := q.InsertTicketMessage(ctx, db.InsertTicketMessageParams{TicketID: t.ID, Kind: kindStaff, UserID: &by.User, Name: p.Name, Body: body, Now: now})
+	if err != nil {
+		return "", err
+	}
+	if err := s.filesReach(ctx, q, t.ID, id, by.User, files); err != nil {
+		return "", err
+	}
+	state := stateAnswered
+	if closes {
+		state = stateClosed
+	}
+	if err := q.SetTicketAnswered(ctx, db.SetTicketAnsweredParams{ID: t.ID, State: state, Now: now, UserID: by.User}); err != nil {
+		return "", err
+	}
+	if err := q.DeleteTicketDraft(ctx, db.DeleteTicketDraftParams{TicketID: t.ID, UserID: by.User}); err != nil {
+		return "", err
+	}
+	return "", s.sendAnswer(ctx, tx, q, t.ID, id)
 }
 
 // filesReach sends files with an answer. Those without an account can only have them by email.

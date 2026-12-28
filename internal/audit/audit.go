@@ -219,6 +219,7 @@ const (
 	ActionReportContactsSaved        = "reports.contacts_saved"
 	ActionTicketDeleted              = "support.ticket_deleted"
 	ActionSupportSettingsSaved       = "support.settings_saved"
+	ActionTicketsJoined              = "support.tickets_joined"
 	ActionTicketSecretRead           = "support.secret_read"
 	ActionTicketCustomerSet          = "support.ticket_customer_set"
 	ActionSupportMailboxConnected    = "support.mailbox_connected"
