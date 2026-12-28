@@ -12,7 +12,8 @@
 #                                                  locked, with this server's name servers and the
 #                                                  key of its DNS. Then the registry leads there, and
 #                                                  a resolver believes what the server says of it
-#   names.sh names-kept NAME UID PASSWORD          the password for the registrar is written nowhere
+#   names.sh names-kept NAME UID WORD              WORD is written nowhere: the password for the registrar,
+#                                                  or what somebody said of the site they plan
 #   names.sh names-code NAME UID DOMAIN CODE       CODE is the one with which DOMAIN moves, and is
 #                                                  written nowhere
 #   names.sh names-attacks NAME UID DOMAIN         what a stranger cannot do: call what is not theirs,
@@ -152,7 +153,7 @@ names-there)
 	;;
 names-kept)
 	(($# == 4)) || usage
-	written "the password for the registrar" "$4"
+	written "what nobody has to know" "$4"
 	;;
 names-code)
 	(($# == 5)) || usage

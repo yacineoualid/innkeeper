@@ -6,7 +6,6 @@ import (
 	"context"
 	_ "embed"
 	"errors"
-	"fmt"
 	"slices"
 	"strings"
 	"sync"
@@ -133,6 +132,11 @@ type answering struct {
 	send func(part) error
 }
 
+// noToolError is what a model reads if it asks for something that is not there.
+type noToolError string
+
+func (t noToolError) Error() string { return "There is no tool " + string(t) + "." }
+
 // tool is something else that a model can ask for. It returns what that is about, for people, and what
 // gets it. If it is about nothing that one looks at, people hear nothing of it.
 type tool func(input []byte) (title string, get func(ctx context.Context) (string, error), err error)
@@ -232,7 +236,7 @@ func (a *answering) toolOf(c llm.Call) (title string, get func(ctx context.Conte
 	l, ok := lookOf(c.Name, a.among)
 	if !ok || !a.asCaller && a.eyes == nil && !l.open {
 		// Whatever a log has told it.
-		return "", nil, fmt.Errorf("there is no tool %s", short(c.Name))
+		return "", nil, noToolError(short(c.Name))
 	}
 	request, in, err := l.request(c.Input)
 	if err != nil {

@@ -79,6 +79,48 @@ On the page of a ticket, **Put in a saved answer** adds one to what you write, a
 
 **Put it into another one…** joins two tickets of the same customer, or two that the same address wrote. All that was written is in one of them then, in the order in which it was written. The old number, its links, and answers to its emails lead there. Whoever takes part in one of the two reads both, so look first whether that is all right. It cannot be undone.
 
+## With a language model
+
+A language model can help whoever answers, if you turn that on ([ADR-0056](../adr/0056-ai-for-the-support.md)). **It sends nothing, and decides nothing.** You need a [provider and a model](assistant.md#set-it-up) first.
+
+> **We have not seen how good real models are at this.** All of it was tried with made-up ones. Begin with a few tickets, and read each draft. The settings count how many you could send as they were.
+
+### Turn it on
+
+**Settings, AI**, **AI for your customers**, **Change**. It asks you to confirm two sentences, as what your customers write then goes to that provider:
+
+- that you have a **contract** with the provider about your customers' data. Most have one on their website, called *data processing addendum* or *Auftragsverarbeitungsvertrag*;
+- that your **privacy notice** says so. What belongs there, a lawyer can tell you.
+
+With a model on a machine of your own, nothing leaves your network. If you choose another provider, all of this is off until you confirm both again.
+
+### Drafts
+
+**Draft an answer** stands under the field for your answer. If you have written something there, such as *no, but kindly*, it says **Make an answer of this**. The draft comes into the field. You read it, change it, and send it. **Put back what I had written** undoes it.
+
+Beside it stand
+
+- **For you alone**: what the model would tell you and not the customer, such as what it is not sure of;
+- **Check before you send it where this leads**: addresses in the draft that are neither yours nor the customer's, and that nobody named before. A ticket can have a model write anything, also a link to a thief;
+- **what it looked at**, with all that it saw;
+- sometimes **a step**, such as *Start the worker mail of the project shop anew*. It happens only if you click **Do it**, and you need the right for it. The role *Support* does not have it.
+
+**The model knows nothing that the customer could not see themselves**: what you wrote to each other, your saved answers and help pages, your status page, and their own panel. It sees no notes, no other customers and no servers. So a ticket cannot get out of it what is none of the writer's business. They can read in their panel, under **People**, that a model looked, and for which ticket.
+
+If nobody knows whose a ticket is, it has only what everybody can read.
+
+In the settings you can say **how you write to customers**: whether you say *du*, how you greet, what you never promise.
+
+### New tickets, and long ones
+
+- **Read each new ticket** writes a line under each in the list: what it is about, in which language, and which words sound urgent. The order of the list stays, and nothing is put aside. It costs a little for each ticket, and has a limit of its own in the settings.
+- **Sum it up**, at a ticket with five messages or more, says what they want, what was done, and what is open. Your notes are not in it.
+- **Make it a help page…** can put your answer in general terms, in English or German. Read it before you publish it: where it says `[person-1]`, somebody stood who does not belong there.
+
+### What is sent, and kept
+
+Passwords and keys are taken out, and names, email and IP addresses of those who take part get other names, as for [the assistant](assistant.md#what-leaves-your-server). Files do not go along. What was sent stands in the **Audit log** for 90 days, for those who may read tickets, too. It goes with the ticket if you delete that.
+
 ## By email
 
 Many write an email before they look for a page. **Support**, **Emails to your support**, connects a mailbox. Innkeeper looks into it once a minute, and makes a ticket of each email. Your answers go out through your [relay](setup-and-settings.md#email-relay), and what people answer arrives in the same ticket. Somebody can do all of it by email, and never sign in.

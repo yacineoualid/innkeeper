@@ -2,12 +2,12 @@
 
 A language model can look at your servers and projects, and say what it finds: why a site is slow, what an alert means, where a message got stuck. You ask on the page **Ask** in the console. It is for owners and system administrators. The design is in [ADR-0042](../adr/0042-ai-for-the-one-who-runs-the-server.md).
 
-Without a provider there is nothing of it, and nothing is ever sent before somebody clicks.
+Without a provider there is nothing of it, and nothing is sent before somebody clicks, but for what you turn on by yourself. How a model helps with your customers' tickets is in [Support](support.md#with-a-language-model).
 
 ## What it can do
 
 - **It looks**, as you could: at servers and their numbers, alerts, advice, projects, sites, apps, databases, backups, logs, harmful files, mail that waits, DNS, the firewall, and the audit log. Beside the answer stands what it looked at, and what it got to see.
-- **It changes nothing.** There is no way for it to. It says what to do, and you do it.
+- **It changes nothing.** There is no way for it to. It says what to do, and you do it. For five small things it can give you a button: start an app or a container app anew, empty a page cache, make a backup now, and let an address in again that failed to sign in. Each loses nothing, and happens only when you click **Do it**.
 - **It never sees** files, mail, what is in databases, settings, or the values of an app's environment.
 
 It can be wrong, and sound sure of it. Look at what it looked at before you follow it, and read a command before you run it.
@@ -48,7 +48,7 @@ Read in the provider's terms how long it keeps what it gets, and whether it lear
 
 ## Read what was sent
 
-The page **Audit log** has all questions of the last 90 days: who asked, what it cost, and with **Read all of it** every word that went out and came back. Auditors can read that, too.
+The page **Audit log** has all questions of the last 90 days: who asked, what it cost, and with **Read all of it** every word that went out and came back. Auditors can read that, too, but for what was about a ticket.
 
 ## Advice in order
 

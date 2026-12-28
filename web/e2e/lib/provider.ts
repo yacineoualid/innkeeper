@@ -103,8 +103,19 @@ export class MadeUpProvider {
   }
 }
 
+/** What the tools showed, or said why they did not, in order. */
+export function results(asked: Asked | undefined): string[] {
+  return (asked?.messages ?? []).filter((m) => m.role === "tool").map((m) => m.content ?? "");
+}
+
 /** The last thing that a tool showed, as JSON. */
 export function shown(asked: Asked): Record<string, unknown> {
-  const last = asked.messages.filter((m) => m.role === "tool").at(-1)?.content ?? "{}";
-  return JSON.parse(last) as Record<string, unknown>;
+  return JSON.parse(results(asked).at(-1) ?? "{}") as Record<string, unknown>;
+}
+
+/** The ID of what has a name, in a list that a tool showed. */
+export function idOf(list: unknown, name: string): string {
+  return (
+    ((list ?? []) as { id: string; name: string }[]).find((x) => x.name === name)?.id ?? "none"
+  );
 }
