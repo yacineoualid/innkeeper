@@ -139,10 +139,22 @@ func TestNotes(t *testing.T) {
 			notWant: []string{"### Features", "<details>"},
 		},
 		{
-			name:    "no alpha from 1.0 on",
+			name:    "an alpha for whoever sells",
+			args:    []string{"v0.3.0-alpha.2", "HEAD"},
+			want:    []string{"**Innkeeper is an alpha**: for your own sites and apps, on one server"},
+			notWant: []string{"beta"},
+		},
+		{
+			name:    "the first beta",
+			args:    []string{"v0.3.0", "HEAD"},
+			want:    []string{"**Innkeeper is a beta**: for your own sites and apps, and those of your customers, on one server", "/blob/v0.3.0/docs/alpha.md)"},
+			notWant: []string{"an alpha"},
+		},
+		{
+			name:    "neither from 1.0 on",
 			args:    []string{"v1.0.0", "HEAD"},
 			want:    []string{"## Changes since v0.2.0\n"},
-			notWant: []string{"alpha"},
+			notWant: []string{"alpha", "beta"},
 		},
 		{
 			name:    "unsigned release",

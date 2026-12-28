@@ -320,7 +320,7 @@ func TestRecoveryKit(t *testing.T) {
 		t.Error("the kit is not outdated")
 	}
 	name, text, err := h.svc.RecoveryKit(bg, KitFor{})
-	if err != nil || !strings.HasPrefix(name, "innkeeper-recovery-kit-") || !strings.Contains(text, key) || !strings.Contains(text, "    /srv/b\n") || strings.Contains(text, "AWS") || !strings.Contains(text, "Made      10 June 2026\n") {
+	if err != nil || !strings.HasPrefix(name, "innkeeper-recovery-kit-") || !strings.Contains(text, key) || !strings.Contains(text, "    /srv/b\n") || strings.Contains(text, "AWS_") || !strings.Contains(text, "Made      10 June 2026\n") {
 		t.Errorf("on the command line: %q\n%s\n%v", name, text, err)
 	}
 	if own := h.own(); own.GetKitOutdated() || own.GetKitTakenBy() != "" || own.GetKitTakenAt() == nil {

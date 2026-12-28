@@ -1025,12 +1025,13 @@ In slices: [P2 plan](p2-plan.md).
 In slices, with what comes later: [P3 plan](p3-plan.md).
 
 - Catalogue, one-page checkout with Apple Pay, Google Pay and passkey sign-up, subscriptions, proration.
-- Invoices with the ledger, credit and debit notes, numbering series, the EN 16931 model with Factur-X and UBL output.
+- Invoices with the ledger, credit notes, numbering series, the EN 16931 model with Factur-X. UBL comes with Peppol, after `v0.3` ([D6 of P3](p3-plan.md#decisions)).
 - Tax: EU VAT with VIES and OSS, UK VAT, Stripe Tax for the USA.
 - Gateways: Stripe, which brings PayPal in most of Europe, bank transfer, manual payments.
 - Dunning, automatic suspension and unsuspension, termination.
 - Domains: registrar SDK with Openprovider and OpenSRS; TLD pricing; domain search with AI suggestions.
-- Support desk, knowledge base, status page, notifications and templates; AI ticket drafts and triage.
+- Support desk with saved answers, help pages, news, status page; AI ticket drafts and triage.
+- Keys for other programs, an API as REST with its description, and signed webhooks ([ADR-0057](adr/0057-for-other-programs.md)).
 - Profile available: **Commercial single server**.
 - **Exit**: pilot hosts (ideally one in the USA and two in Europe) sell, bill, collect, suspend and support customers on one server; order to live site in under 60 s; ledger property tests pass.
 

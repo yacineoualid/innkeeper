@@ -9,7 +9,7 @@
 
 Innkeeper turns a server into a place for websites and apps, with one panel for all of it. It is meant to replace WHM, cPanel and WHMCS together: hosting first, then customers, invoices and support.
 
-> **Status: alpha.** Innkeeper runs websites, apps, DNS and mail on one server, for you and for people whom you let in. It is young, and nobody from outside has tested yet how well it keeps strangers apart. [What that means](docs/alpha.md), and what is missing.
+> **Status: alpha.** Innkeeper runs websites, apps, DNS and mail on one server, for you and for your customers, and sells them. It is young. Nobody has sold with it yet, and nobody from outside has tested how well it keeps strangers apart. [What that means](docs/alpha.md), what is missing, and what comes before the beta.
 
 ## What it does today
 
@@ -28,13 +28,23 @@ Innkeeper turns a server into a place for websites and apps, with one panel for 
 - **Customers and guests** sign in too, and see their own projects and nothing else. Plans say what each may have.
 - **Advice**, and an assistant if you want one: a language model that looks at your servers, and can change nothing.
 
+And for those who live from it:
+
+- **A shop** in which strangers order hosting on one page, pay by card or in another way, and have a website with HTTPS some seconds later.
+- **Bills** that come by themselves, with the taxes of Europe and the USA, as a PDF with the data of an e-invoice in it, and books that always add up.
+- **What happens when somebody does not pay**: reminders, a project that stands still until they do, and an end.
+- **Domains** through Openprovider or OpenSRS, not tried with real ones yet.
+- **A support desk** in the panel and by email, with help pages, news and a status page. A model can draft answers, if you want that.
+- **Numbers**: what comes in each month, who leaves and why, and what is to come.
+- **An interface for other programs**, with keys that can do only what you say, and webhooks.
+
 ## Start here
 
 **[Your first server](docs/admin/first-server.md)** goes from an empty server to four apps with HTTPS and backups in about 15 minutes. **[Your first customer](docs/admin/first-customer.md)** goes on from there, to somebody else's website and mail on their own domain. **[Your first sale](docs/admin/first-sale.md)** goes to a shop in which strangers order hosting, pay, and have a website a minute later.
 
 ## What comes next
 
-The business side: a shop, invoices, taxes and a support desk. Then moving accounts from cPanel, more than one server for projects, and Git deployments. The [development plan](docs/02-development-plan.md) has the order, and the [status](docs/STATUS.md) says where it stands.
+Hosts who sell with it, and what they find. That makes it a beta. Then moving accounts from cPanel, more than one server for projects, and Git deployments. The [development plan](docs/02-development-plan.md) has the order, and the [status](docs/STATUS.md) says where it stands.
 
 ## Guides
 
@@ -43,7 +53,7 @@ The business side: a shop, invoices, taxes and a support desk. Then moving accou
 | [Your first server](docs/admin/first-server.md) | From an empty server to WordPress, Laravel, a Node.js app and a Compose app |
 | [Your first customer](docs/admin/first-customer.md) | From there to a customer with a website and mail on their own domain |
 | [Your first sale](docs/admin/first-sale.md) | From an empty server to a stranger who has ordered and paid: what to do before you sell, and each step up to the open shop |
-| [What "alpha" means](docs/alpha.md) | What you can count on, what may change, what is missing, and how to update |
+| [What "alpha" means](docs/alpha.md), and what a beta will | What you can count on, what may change, what is missing, and how to update |
 | [Installation](docs/admin/installation.md) | The installer: getting and checking it, the panel's address, other servers, answers in a file and upgrades |
 | [Setup and Settings](docs/admin/setup-and-settings.md) | The setup questions, profiles, the Settings page and emails |
 | [First administrator](docs/admin/first-administrator.md) | Creating the first administrator and signing in with a passkey |
@@ -51,13 +61,17 @@ The business side: a shop, invoices, taxes and a support desk. Then moving accou
 | [Plans](docs/admin/plans.md) | What a project may have and use: three plans to begin with, exceptions, and what happens when a limit is reached |
 | [Products and prices](docs/admin/products-and-prices.md) | What you sell and as whom: products, prices in each currency, what a customer has, and your terms with who agreed to them |
 | [The shop](docs/admin/shop.md) | Pages on which people order hosting for themselves: what it needs, opening it, links from your own site, and the orders |
-| [Selling domains](docs/admin/selling-domains.md) | Your account with a registrar, through which customers will get domains (being built) |
+| [Selling domains](docs/admin/selling-domains.md) | Domains in the shop and in the panel: your account with a registrar, endings and their prices, renewing, moving in and out |
 | [Taxes](docs/admin/taxes.md) | How you stand with the tax office, who pays which tax, what a price with tax means abroad, and your own rates |
 | [Bills and payments](docs/admin/bills.md) | Whether your country allows these bills, numbers, writing and taking back bills, the paper, payments and the bank's file, and what the tax office wants |
 | [Renewals and endings](docs/admin/renewals.md) | Bills that come by themselves before each new period, what happens when somebody ends something, and what to do after a restore |
 | [Numbers](docs/admin/numbers.md) | What comes in each month, who left and why, what customers owe, what is to come, and how soon the support answers |
 | [When somebody does not pay](docs/admin/late-bills.md) | Letters about late bills, when a card is tried again, and more time for somebody |
+| [Suspend a project](docs/admin/suspending.md) | What stops and what goes on, what the customer reads, and how to look at a suspended project |
 | [Cards and other ways to pay](docs/admin/cards.md) | An account at Stripe, the key that Innkeeper gets, and how to try it without real money |
+| [Support](docs/admin/support.md) | Tickets in the panel and by email, a mailbox for them, what stands beside each, saved answers, and drafts of a model |
+| [Help pages](docs/admin/help-pages.md), [news](docs/admin/news.md) and the [status page](docs/admin/status-page.md) | Answers before anybody asks: your own pages, word to all customers, and a page that says what works, also while the server is away |
+| [Reports of others](docs/admin/reports.md) | What others say is wrong with a site here: where they write, how you decide, and what the law in the EU wants |
 | [Programs](docs/admin/programs.md) | Keys for other programs, such as one for the books: what they can do, and how to change a key |
 | [Webhooks](docs/admin/webhooks.md) | Tell other programs when something happens, such as a bill that is paid |
 | [Staff and roles](docs/admin/staff-and-roles.md) | Inviting staff, roles, passkeys and sessions, account recovery and the audit log |

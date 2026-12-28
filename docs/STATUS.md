@@ -4,7 +4,7 @@ Last updated: 2026-12-28.
 
 **Current milestone: P1 · Personal server** ([plan](02-development-plan.md) §11.3, [P1 plan](p1-plan.md)), before its first release, `v0.1.0`, an [alpha](alpha.md).
 
-## Now (2026-12-26)
+## Now (2026-12-28)
 
 Slices 1 to 11 of P1 are in `main`, by one merge of everything since 2026-12-18 ([PR 97](https://github.com/yacineoualid/innkeeper/pull/97)). P1's exit is met on GitHub's machines, on Ubuntu 24.04 and AlmaLinux 9: from a new server, WordPress, a Laravel app, a Node.js app and a Compose app with HTTPS and backups ([the exit check](testing.md#the-exit-check)). So is the whole browser test, up to a lost server that is rebuilt.
 
@@ -19,7 +19,7 @@ What `v0.1.0` waits for, in order ([ADR-0030](adr/0030-the-exit-check-and-the-fi
 
 **P2 is built, and waits.** What is left of P1, slices 12 (disk quotas) and 13 (fast sites), and all slices of [P2](p2-plan.md) are pull requests, each on top of the one before. They are merged in that order once `v0.1.0` is out.
 
-**P3 has a plan**, [commerce and support](p3-plan.md), in fourteen slices. The owner took its nine decisions as recommended on 2026-12-26. On the same day, the owner said to build all of them, with the questions of each design decided as recommended. Slices 1 to 10 are built: what is sold, taxes, bills, subscriptions that renew, cards and other ways to pay, what happens when somebody does not pay, the shop, what it takes to let strangers in, domains, and the support desk. There, people order for themselves, pay, and have a WordPress some 10 seconds later. While it is being made, they set up their account. Consumers can withdraw within 14 days, and get their money back by itself. Customers order more in the panel. Orders that look wrong wait for the staff, new customers send less mail and are looked at more closely, a bank that warns of a stolen card stops them at once, nobody gets a domain that somebody else left here, and no project reaches another's programs. A host can sell domains through Openprovider or OpenSRS. **Neither was tried with a real account yet**, so nobody should sell domains to real customers before that. Customers ask for help in the panel or by email, and what Innkeeper knows about them stands beside each question. They are pull requests, each on top of the one before, like P2.
+**P3 is built, and waits, too.** All fourteen slices of [commerce and support](p3-plan.md) are pull requests, each on top of the one before, like P2. The owner took the plan's nine decisions as recommended on 2026-12-26, and on the same day those of all designs to come. People order for themselves, pay, and have a WordPress 10 to 20 seconds after the click. Bills come by themselves, with their taxes. Whoever does not pay is reminded, and their project stands still until they do. Consumers can withdraw within 14 days. Customers ask for help in the panel or by email. Other programs have keys and webhooks. The [exit check](testing.md#the-exit-check-of-p3) goes from an empty server to the first sale, and through the month after it. **All of that was tried with made-up customers, a made-up payment service and made-up registrars.** What it takes besides stands [below](#what-v030-waits-for).
 
 **No visitor of a quiet site waits for the next one.** The trial of 200 projects for the end of P2 showed a fault in how PHP ran: on a site with a visitor every ten seconds or so, one page in some hundreds hung until somebody else came. Each pool now has one worker that always waits.
 
@@ -30,6 +30,24 @@ For the owner besides, whenever it suits:
 - Register the project's domain (decision D2 of the P1 plan). Until then, addresses for those without a domain are names of sslip.io.
 - The design review: Storybook (`make storybook`), the prototype of the panel's home (`make dev-web`, then `/prototypes/panel`), and [the shop](admin/shop.md), at `/store`.
 - Delete the branches `claude/nice-fermat-elm6qs` and `claude/dreamy-brown-9w1wk2`: their work is merged, and Claude's sessions cannot delete branches.
+
+## What `v0.3.0` waits for
+
+P3 is built, in pull requests that wait as those of P2 do. Each slice can go out in a pre-release, `v0.3.0-alpha.N`. `v0.3.0` is the first [beta](alpha.md#what-the-beta-will-promise). Only the owner can do what is left before that ([ADR-0058](adr/0058-the-numbers-the-exit-check-of-p3-and-v0.3.md), decision 20). What takes longest comes first:
+
+| | What | What for |
+|---|---|---|
+| 1 | **Find the pilot hosts**: three are best, one in the USA and two in Europe | The exit of P3: they sell, bill, collect, suspend and support on one server for some weeks |
+| 2 | **Somebody from outside who tries to break out of a project**, and to become another customer | Those who built it are the only ones who have tried ([known gaps](security/threat-note-strangers.md#known-gaps-accepted-for-now)) |
+| 3 | **A lawyer** who reads the words that Innkeeper writes by itself, in English and German. They are in `internal/shop/words.go` and `domains.go`, `internal/billing/paper/`, `internal/domains/said.go` and `words.go`, `internal/reports/words.go`, `internal/hosting/suspend/why.go` and `web/app/src/lib/reportWords.ts` | The order page, emails, reminders, withdrawal, ending, domains, reports, and what customers read about the AI. A wrong word there is a mistake of every host |
+| 4 | **A tax adviser** who looks at a dozen bills of ours: at home, to a firm in the EU, to consumers above and below the limit, abroad, a credit note | Every host sends the same |
+| 5 | **An account at Stripe**, in test mode, with Stripe Tax | The [exit check](testing.md#the-exit-check-of-p3) by hand with the real one, once. The checks have a made-up one |
+| 6 | **Accounts for trying out at Openprovider** (`cp.sandbox.openprovider.nl`) **and OpenSRS** (Horizon) | Nothing was tried at a real registrar. Until then, the guide says not to sell domains to real customers |
+| 7 | **Buckets at Hetzner, Backblaze, Cloudflare and Amazon** | The status page, which stands there while the server is away. It was tried at a made-up one only |
+| 8 | **A key of a provider of AI**, for `make try-ai` | No real model has drafted an answer to a ticket yet. The twenty made-up tickets show how good one is |
+| 9 | **A mailbox at Google** for the support desk, tried once | Nobody has connected a real one |
+
+Dates to look at: on 14 January 2027, the German Federal Court decides about pages for cancelling. On 11 May 2027, `.uk` changes its rules, and can be sold then.
 
 ## Done
 
@@ -634,7 +652,8 @@ For the owner besides, whenever it suits:
 - P3 slice 14, second pull request: **Sales → Numbers** ([guide](admin/numbers.md)). What comes in again each month, without tax, written down each night with IDs and amounts only; what changed, in five parts that add up; who left and in which way; what is owed by age; what was billed and what came in; what each product brings; and the bills of the next twelve months, worked out by what writes them. A program with *Bills and payments* gets the same at `/api/v1/numbers`. After somebody has ended something in the panel, it asks why, and nobody has to answer.
 - P3 slice 14, third pull request: the numbers of the support desk (*Support → How it goes, in numbers*, and `/api/v1/numbers/support`): how many ask and what about, within what time half of them have a first answer and nine of ten, how many said that it helped, and what became of a model's drafts. For the team, and not for each person. Both pages can be saved as a table.
 - P3 slice 14, fourth pull request: **the year of a made-up host** (`TestAYear`). Customers order, pay or not, change, leave, come back, withdraw and dispute by chance for five months, through the shop, the billing, a made-up Stripe and a made-up registrar. After each day the ledger, the bills, Stripe and the numbers have to agree. Then nobody does anything for a year, and what is billed in each month has to be what the numbers said before. It found that a domain that was registered some days after its order was billed and reminded of later than the page of renewals said (of slice 9), and that the numbers had the first bill of another period to come too early.
-- P3 slice 14, fifth pull request: **from an empty server to the first sale**. The guide [Your first sale](admin/first-sale.md) begins with what a host has to do before they sell, and goes up to the open shop. The [exit check of P3](testing.md#the-exit-check-of-p3) (`make sale-check`) goes the same way in a browser, on Ubuntu 24.04 and AlmaLinux 9: a stranger orders and pays by card, and has a WordPress with a certificate, at the latest 60 seconds after the click. Then they ask for help, their next bill is not paid, the project is suspended, they pay, and it goes on. The numbers have to say all that. It found that some emails to customers came from *Innkeeper*, and not from their host, even one that asks them to pay. Now all of them have the host's name, and answers go there.
+- P3 slice 14, fifth pull request: **from an empty server to the first sale**. The guide [Your first sale](admin/first-sale.md) begins with what a host has to do before they sell, and goes up to the open shop. The [exit check of P3](testing.md#the-exit-check-of-p3) (`make sale-check`) goes the same way in a browser, on Ubuntu 24.04 and AlmaLinux 9: a stranger orders and pays by card, and has a WordPress with a certificate, at the latest 60 seconds after the click. Then they ask for help, their next bill is not paid, the project is suspended, they pay, and it goes on. The numbers have to say all that. On 2026-12-28 it passed at GitHub on both systems: less than two minutes from the installer to the first sale, and 11 seconds from the click to the website on Ubuntu, 22 on AlmaLinux. It found that some emails to customers came from *Innkeeper*, and not from their host, even one that asks them to pay. Now all of them have the host's name, and answers go there.
+- P3 slice 14, sixth pull request: **what `v0.3` is**. [What "alpha" means](alpha.md) says what the beta will promise, and when it comes. [What `v0.3.0` waits for](#what-v030-waits-for) has all in one list that only the owner can do. The README, the plans and the [matrix](03-feature-parity-matrix.md) say what P3 has, and what of it comes later.
 - The status page's desk goes by the server's clock (of slice 11). With a browser whose clock ran a few seconds behind, a fault that was over stood under *What goes on* until the next look. A run of the browser test on Ubuntu found it.
 - A file that was set aside is off the list of harmful files at once (of P2, slice 9). The server reports that a moment after its answer, and whoever was faster kept the old list on their page. A run of the browser test on Ubuntu found it.
 - New domains are locked at once, and not after the key of their DNS, which a name server that is away kept back.
@@ -648,6 +667,8 @@ For the owner besides, whenever it suits:
    - the edge spike (`spikes/edge`) with the two origins on the two servers (ADR-0006).
 3. **`cpmove` archives** (ADR-0018): reading real ones, from at least two cPanel versions, with an account that has every kind of item. That needs a cPanel server, not one of the two (see the open questions).
 4. **P2**, shared hosting on one server: [its plan](p2-plan.md) is accepted. Its eleven slices, updates from the console ([ADR-0033](adr/0033-updates-from-the-console.md)), customers who sign in themselves ([ADR-0034](adr/0034-customers.md)), plans with a fair share of the server ([ADR-0035](adr/0035-plans-and-a-fair-share.md)), DNS ([ADR-0036](adr/0036-dns.md)), mailboxes ([ADR-0037](adr/0037-mailboxes.md)), spam and trust ([ADR-0038](adr/0038-spam-and-trust.md)), webmail ([ADR-0039](adr/0039-webmail.md)), rules for sites with a filter for attacks ([ADR-0040](adr/0040-rules-for-sites-and-a-filter-for-attacks.md)), harmful files with advice ([ADR-0041](adr/0041-harmful-files-and-advice.md)), AI for the one who runs the server ([ADR-0042](adr/0042-ai-for-the-one-who-runs-the-server.md)), and the exit check ([ADR-0043](adr/0043-the-exit-check-of-p2-and-v0.2.md)), are built and wait to be merged, in their order. Before `v0.2.0`, the owner has [two things to do on a rented server](testing.md#the-exit-check-of-p2): the check with 8 processors, and a message to the big providers. The servers for the mail slices must be allowed to send mail, which some providers open only after a month.
+5. **P3**, commerce and support: [its plan](p3-plan.md) is built. Its pull requests come after those of P2, in their order. Then what [`v0.3.0` waits for](#what-v030-waits-for).
+6. **P4**, moving accounts from cPanel and WHMCS, and resellers: its plan comes next. It needs real archives (see the [open questions](#open-questions-for-the-owner)).
 
 ## Known limitations
 
@@ -687,5 +708,6 @@ For the owner besides, whenever it suits:
 
 ## Open questions for the owner
 
+- **May the role *Support* start a customer's site or app again?** Now it only looks, so the steps that a model proposes in a ticket have no button for them. It could have that right for projects of customers, and nothing more.
 - Project domain and the contact address for security reports (see `SECURITY.md`): the owner will give them later.
 - Real cPanel archives for ADR-0018: a cPanel server with a throwaway account. A cPanel trial licence on a separate small VPS would do (cPanel takes over the server it is installed on, so not one of the two test servers). Claude can then make the account, its domains, mail and databases, and run `pkgacct`. Archives of real customers are not needed and should not be shared.
