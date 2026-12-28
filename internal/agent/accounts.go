@@ -116,6 +116,7 @@ type accounts struct {
 	backups *backups
 	// restores puts parts of backups back; nil for none.
 	restores *restores
+	moves    *moves
 	// checks look for harmful files (ADR-0041); nil for none.
 	checks *fileChecks
 	// objects are the node's, and requeue has one looked at again (useDesired,
@@ -180,6 +181,9 @@ func (a *accounts) background(ctx context.Context) {
 	if a.restores != nil {
 		wg.Go(func() { a.restores.background(ctx) })
 	}
+	if a.moves != nil {
+		wg.Go(func() { a.moves.background(ctx) })
+	}
 	if a.checks != nil {
 		wg.Go(func() { a.checks.background(ctx) })
 	}
@@ -214,6 +218,11 @@ func (a *accounts) answer(ctx context.Context, req *agentv1.AgentRequest) (*agen
 	}
 	if a.restores != nil {
 		if resp, ok := a.restores.answer(ctx, req); ok {
+			return resp, true
+		}
+	}
+	if a.moves != nil {
+		if resp, ok := a.moves.answer(req); ok { //nolint:contextcheck // a look outlives the request
 			return resp, true
 		}
 	}
@@ -541,6 +550,11 @@ func (a *accounts) Delete(ctx context.Context, obj *agentv1.DesiredObject) Resul
 	}
 
 	// Nothing reads the home any longer, nor writes to it.
+	if a.moves != nil {
+		if err := a.moves.removeAccount(ctx, name); err != nil {
+			return failed("SystemError", err.Error())
+		}
+	}
 	if a.restores != nil {
 		if err := a.restores.removeAccount(ctx, name); err != nil {
 			return failed("SystemError", err.Error())

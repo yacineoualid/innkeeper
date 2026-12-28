@@ -62,6 +62,10 @@ type Engine interface {
 	// Load fills an empty database from a dump, with the project's rights
 	// only. A *dump.PartialError says what could not be made.
 	Load(ctx context.Context, r dump.LoadRequest) error
+	// LoadForeign fills an empty database from what another server's program
+	// wrote, with the project's rights only. It goes on after what fails. The
+	// Linux user runs the engine's program.
+	LoadForeign(ctx context.Context, name string, from io.Reader, as *syscall.Credential) (dump.Foreign, error)
 	// Script writes a dump as one file of SQL. It asks no server.
 	Script(ctx context.Context, r dump.ScriptRequest, w io.Writer) error
 	// Unit is the systemd unit that it runs in.

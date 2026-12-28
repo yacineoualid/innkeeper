@@ -132,6 +132,7 @@ func New(cfg Config, log *slog.Logger) *Agent {
 				accts.backups.identity = append(accts.backups.identity, filepath.Join(cfg.StateDir, f))
 			}
 			accts.restores = newRestores(accts.backups, web, procs, apps)
+			accts.moves = newMoves(accts.restores, cfg.StateDir)
 		}
 		fw, disks := newFirewall(), newQuotas()
 		mailer := newMail(cfg.StateDir)

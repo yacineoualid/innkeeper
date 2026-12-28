@@ -11,6 +11,7 @@ package cpmovetest
 
 import (
 	"archive/tar"
+	"cmp"
 	"compress/gzip"
 	"crypto/ecdsa"
 	"crypto/elliptic"
@@ -30,6 +31,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/yacineoualid/innkeeper/internal/migrate/mysqlpass"
 )
 
 // Password is the password of everybody in a made-up account, except for the
@@ -63,6 +66,10 @@ type Account struct {
 	FTP       []string // the part before the domain; each has the folder public_html/NAME
 	SSHKeys   []string
 	Suspended bool
+	// Home is where the home was; empty for /home/USER.
+	Home string
+	// MySQL8 has the databases come from MySQL 8 instead of MariaDB.
+	MySQL8 bool
 
 	// Files are further files of the archive, by their path in it.
 	Files map[string]string
@@ -161,7 +168,7 @@ func (a Account) Names() []string {
 	return append(out, Password, passwordHash)
 }
 
-func (a Account) home() string { return "/home/" + a.User }
+func (a Account) home() string { return cmp.Or(a.Home, "/home/"+a.User) }
 
 // contents returns the archive's files by their path. A name that ends with /
 // is a folder.
@@ -276,7 +283,7 @@ func (a Account) web(f map[string]string) {
 	if len(a.Databases) > 0 {
 		d := a.Databases[0]
 		f["homedir/public_html/config.php"] = "<?php\ndefine('DB_NAME', '" + a.User + "_" + d.Name + "');\ndefine('DB_USER', '" + a.User + "_" + d.Name +
-			"');\ndefine('DB_PASSWORD', '" + d.Password + "');\ndefine('DB_HOST', 'localhost');\ndefine('HOME', '" + a.home() + "/public_html/');\n"
+			"');\ndefine('DB_PASSWORD', '" + strings.ReplaceAll(d.Password, "'", `\'`) + "');\ndefine('DB_HOST', 'localhost');\ndefine('HOME', '" + a.home() + "/public_html/');\n"
 		f["homedir/public_html/guests.php"] = guests
 	}
 }
@@ -376,8 +383,14 @@ func (a Account) mail(f map[string]string) {
 // users with their rights.
 func (a Account) databases(f map[string]string) {
 	sql := ""
-	add := func(user, hash string, dbs ...string) {
-		sql += fmt.Sprintf("GRANT USAGE ON *.* TO '%s'@'localhost' IDENTIFIED BY PASSWORD '%s';\n", user, hash)
+	add := func(user, password string, dbs ...string) {
+		if a.MySQL8 {
+			hash := mysqlpass.Make(password, "a'b\\c\n345678901234\x7f6")
+			sql += fmt.Sprintf("CREATE USER '%s'@'localhost' IDENTIFIED WITH 'caching_sha2_password' AS '%s';\n", user,
+				strings.NewReplacer("\\", "\\\\", "'", "\\'", "\n", "\\n").Replace(hash))
+		} else {
+			sql += fmt.Sprintf("GRANT USAGE ON *.* TO '%s'@'localhost' IDENTIFIED BY PASSWORD '%s';\n", user, HashMySQL(password))
+		}
 		for _, d := range dbs {
 			sql += fmt.Sprintf("GRANT ALL PRIVILEGES ON `%s`.* TO '%s'@'localhost';\n", strings.ReplaceAll(d, "_", `\_`), user)
 		}
@@ -386,11 +399,14 @@ func (a Account) databases(f map[string]string) {
 	for _, d := range a.Databases {
 		all = append(all, a.User+"_"+d.Name)
 	}
-	add(a.User, HashMySQL(Password), all...)
+	add(a.User, Password, all...)
 	for i, d := range a.Databases {
-		add(all[i], HashMySQL(d.Password), all[i])
+		add(all[i], d.Password, all[i])
 		f["mysql/"+all[i]+".create"] = "CREATE DATABASE /*!32312 IF NOT EXISTS*/ `" + all[i] + "` /*!40100 DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci */;\n"
 		f["mysql/"+all[i]+".sql"] = Dump(a.User, all[i], d.Rows)
+		if a.MySQL8 {
+			f["mysql/"+all[i]+".sql"] = Dump8(a.User, all[i], d.Rows)
+		}
 	}
 	f["mysql.sql"] = sql
 }
@@ -425,6 +441,17 @@ DELIMITER ;
 /*!40014 SET FOREIGN_KEY_CHECKS=@OLD_FOREIGN_KEY_CHECKS */;
 -- Dump completed
 `
+}
+
+// Dump8 is Dump as MySQL 8 writes it, on a server that has replicas.
+func Dump8(user, name string, rows int) string {
+	return strings.NewReplacer(
+		"-- MariaDB dump 10.19  Distrib 10.6.16-MariaDB, for Linux (x86_64)", "-- MySQL dump 10.13  Distrib 8.0.36, for Linux (x86_64)",
+		"10.6.16-MariaDB-cll-lve", "8.0.36", "utf8mb4_unicode_ci", "utf8mb4_0900_ai_ci", "int(11)", "int",
+		"\nDROP TABLE", "SET @MYSQLDUMP_TEMP_LOG_BIN = @@SESSION.SQL_LOG_BIN;\nSET @@SESSION.SQL_LOG_BIN= 0;\n"+
+			"SET @@GLOBAL.GTID_PURGED=/*!80000 '+'*/ 'c1c6c2ee-aaaa-11ee-8f5c-0242ac110002:1-5';\nDROP TABLE",
+		"-- Dump completed", "SET @@SESSION.SQL_LOG_BIN = @MYSQLDUMP_TEMP_LOG_BIN;\n-- Dump completed on 2026-12-27  3:15:01",
+	).Replace(Dump(user, name, rows))
 }
 
 // Write writes the account as an archive with the top folder top, compressed

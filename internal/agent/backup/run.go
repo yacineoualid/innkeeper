@@ -76,6 +76,10 @@ func Main(ctx context.Context, args []string, log io.Writer) error {
 	if len(args) >= 2 && args[0] == "unpack" {
 		var how Unpacking
 		args = args[1:]
+		if args[0] == foreignFlag && len(args) == 2 {
+			unix.Umask(0) // as below
+			return unpackForeign(os.Stdin, os.Stdout, args[1])
+		}
 		if o, ok := strings.CutPrefix(args[0], ownersFlag); ok && len(args) > 1 {
 			var err error
 			if how.Owners, err = ParseOwners(o); err != nil {

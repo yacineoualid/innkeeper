@@ -679,6 +679,12 @@ message AgentRequest {
     VisitSiteRequest visit_site = 61;
     PrepareForSitesRequest prepare_for_sites = 62;
     CheckFilesRequest check_files = 63;
+    ListArrivalsRequest list_arrivals = 64;
+    StartLookRequest start_look = 65;
+    ReadLookRequest read_look = 66;
+    StartMoveRequest start_move = 67;
+    ReadMoveRequest read_move = 68;
+    DeleteArrivalRequest delete_arrival = 69;
   }
 }
 
@@ -740,6 +746,12 @@ message AgentResponse {
     VisitSiteResponse visit_site = 61;
     PrepareForSitesResponse prepare_for_sites = 62;
     CheckFilesResponse check_files = 63;
+    ListArrivalsResponse list_arrivals = 64;
+    StartLookResponse start_look = 65;
+    ReadLookResponse read_look = 66;
+    StartMoveResponse start_move = 67;
+    ReadMoveResponse read_move = 68;
+    DeleteArrivalResponse delete_arrival = 69;
   }
 }
 
@@ -2847,3 +2859,185 @@ message FileAside {
   google.protobuf.Timestamp at = 5;
   google.protobuf.Timestamp deleted_at = 6;
 }
+
+// ListArrivalsRequest asks what lies in the folder for the accounts of other
+// servers (ADR-0060), where only root can write.
+message ListArrivalsRequest {}
+
+message ListArrivalsResponse {
+  // The folder, such as /var/lib/innkeeper-agent/arrivals.
+  string folder = 1;
+  // By name; at most 1000 of them.
+  repeated Arrival arrivals = 2;
+  // There are more.
+  bool more = 3;
+}
+
+// Arrival is the archive of an account.
+message Arrival {
+  // The name of its file or folder; of a split one, that of its first part.
+  string name = 1;
+  // Its size, with all parts. Not set for a folder.
+  uint64 bytes = 2;
+  google.protobuf.Timestamp modified_at = 3;
+  bool folder = 4;
+  // How many files it is split into; 0 if it is not.
+  uint32 parts = 5;
+}
+
+// StartLookRequest asks to look what an archive holds. Nothing is written from
+// it. A look ends with the agent, and one that is forgotten may be asked for
+// again.
+message StartLookRequest {
+  // The look's, a UUID.
+  string id = 1;
+  // As in Arrival.
+  string name = 2;
+}
+
+message StartLookResponse {}
+
+// ReadLookRequest asks how a look does. The answer is NOT_FOUND if the server
+// does not know it: it keeps the latest ones.
+message ReadLookRequest {
+  string id = 1;
+  // Also what an import needs besides, much of which is secret.
+  bool contents = 2;
+}
+
+message ReadLookResponse {
+  bool done = 1;
+  // Why the archive cannot be taken; empty if it can.
+  string problem = 2;
+  // How much of the archive was read, and how large it is, if that is known.
+  uint64 bytes_read = 3;
+  uint64 bytes = 4;
+  // The manifest and the contents of internal/migrate/cpmove, as JSON,
+  // compressed with gzip.
+  bytes manifest = 5;
+  bytes contents = 6;
+}
+
+// StartMoveRequest asks to bring what is in an archive into a project that is
+// held (AccountSpec). Whatever is in the project's home and in the databases is
+// removed first: nothing is there yet that is worth keeping. A move that is cut
+// short begins anew.
+message StartMoveRequest {
+  // The move's, a UUID.
+  string id = 1;
+  // As in Arrival.
+  string name = 2;
+  // The project's.
+  string account = 3;
+  // Where the home was, such as /home2/anna.
+  string old_home = 4;
+  // The databases of the archive that come along. They are in the desired state,
+  // or will be soon.
+  repeated MoveDatabase databases = 5;
+  // Database users whose password is to be found, as MariaDB does not know the
+  // kind of their hash.
+  repeated MovePassword passwords = 6;
+  // The domains whose certificate comes along.
+  repeated string certificates = 7;
+  // How much room the files and databases need, as far as that is known.
+  uint64 bytes = 8;
+}
+
+message MoveDatabase {
+  // "mariadb" or "postgresql".
+  string engine = 1;
+  // Its name in the archive, and here.
+  string name = 2;
+  string to = 3;
+}
+
+message MovePassword {
+  // The user's name in the archive.
+  string user = 1;
+  // Its hash of MySQL 8.
+  bytes hash = 2;
+}
+
+message StartMoveResponse {}
+
+// ReadMoveRequest asks how a move does. The answer is NOT_FOUND if the server
+// does not know it: it knows the last one of each project.
+message ReadMoveRequest {
+  string id = 1;
+  string account = 2;
+}
+
+message ReadMoveResponse {
+  // Not set while it goes on.
+  MoveResult result = 1;
+  // As in ReadLookResponse.
+  uint64 bytes_read = 2;
+  uint64 bytes = 3;
+  // What it is at, such as "files" or the name of a database.
+  string at = 4;
+}
+
+// MoveResult is what came of a move.
+message MoveResult {
+  // Why it failed; empty if it did not. Then the project is not whole, and must
+  // not run.
+  string problem = 1;
+  uint64 files = 2;
+  uint64 folders = 3;
+  uint64 links = 4;
+  uint64 bytes = 5;
+  // How many .htaccess files have the home's new path now.
+  uint32 rewritten = 6;
+  // What was left out of the home, and what could not be written.
+  repeated MoveLeft left = 7;
+  repeated MovedDatabase databases = 8;
+  repeated MovedPassword passwords = 9;
+  repeated MovedCertificate certificates = 10;
+}
+
+message MoveLeft {
+  // Why, such as "It is cPanel's own".
+  string reason = 1;
+  uint64 count = 2;
+  // The first of them, as paths from the home.
+  repeated string examples = 3;
+}
+
+message MovedDatabase {
+  // As in MoveDatabase.to.
+  string engine = 1;
+  string name = 2;
+  // Why nothing of it was loaded, or not all; empty if all was.
+  string problem = 3;
+  // How many tables the dump has, if it says so, and how many are here.
+  uint32 expected_tables = 4;
+  uint32 tables = 5;
+  // How many statements failed, and why the first of them did, without data.
+  uint32 failed = 6;
+  repeated string errors = 7;
+  // The end of the dump is missing.
+  bool cut = 8;
+}
+
+message MovedPassword {
+  string user = 1;
+  // The password as MariaDB keeps it, if it was found.
+  string verifier = 2;
+  // The file that has it, as a path from the home; or the files that name the
+  // user, if it was not found.
+  repeated string files = 3;
+}
+
+message MovedCertificate {
+  string domain = 1;
+  // Why it did not come along; empty if it did.
+  string problem = 2;
+}
+
+// DeleteArrivalRequest asks to delete an archive, with all its parts.
+message DeleteArrivalRequest {
+  // As in Arrival.
+  string name = 1;
+}
+
+message DeleteArrivalResponse {}

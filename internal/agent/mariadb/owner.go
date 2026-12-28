@@ -18,7 +18,9 @@ import (
 	"strings"
 	"sync"
 	"syscall"
+	"time"
 
+	"github.com/yacineoualid/innkeeper/internal/agent/dump"
 	"github.com/yacineoualid/innkeeper/internal/hosting/database"
 )
 
@@ -79,6 +81,12 @@ func (s *Server) asOwner(ctx context.Context, db, script string) error {
 // do no more than the project itself. The client runs as a Linux user, if one
 // is given.
 func (s *Server) asOwnerFrom(ctx context.Context, db string, script io.Reader, as *syscall.Credential) error {
+	return s.asOwnerWith(ctx, UserScript{Database: db, Script: script, As: as})
+}
+
+// asOwnerWith is asOwnerFrom for a script that has no user and password yet.
+func (s *Server) asOwnerWith(ctx context.Context, u UserScript) error {
+	db := u.Database
 	password := database.GeneratePassword()
 	if _, err := s.sql(ctx, "ALTER USER "+ownerOf(db)+" IDENTIFIED BY "+literal(password)+" ACCOUNT UNLOCK;\n"); err != nil {
 		return err
@@ -87,7 +95,8 @@ func (s *Server) asOwnerFrom(ctx context.Context, db string, script io.Reader, a
 	if run == nil {
 		run = clientUserSQL
 	}
-	err := run(ctx, UserScript{User: database.OwnerName(db), Password: password, Database: db, Script: script, As: as})
+	u.User, u.Password = database.OwnerName(db), password
+	err := run(ctx, u)
 	// Also when ctx has ended.
 	_, lockErr := s.sql(context.WithoutCancel(ctx), "ALTER USER "+ownerOf(db)+lockedOwner)
 	return errors.Join(err, lockErr)
@@ -99,15 +108,19 @@ type UserScript struct {
 	Script                   io.Reader
 	// As is the Linux user that the client runs as; nil for the agent's own.
 	As *syscall.Credential
+	// Failed goes on after statements that fail, and is told of each: what the
+	// client says of it, in one line. Without it, the first one ends the script.
+	Failed func(said string)
 }
 
 // clientUserSQL runs a script with the mariadb client as a user. The script's
 // text may come from a project: the client takes no command in it but
-// DELIMITER, and runs no program.
+// DELIMITER, runs no program, and reads no file of the server for LOAD DATA
+// LOCAL.
 func clientUserSQL(ctx context.Context, u UserScript) error {
 	//nolint:gosec // no shell, and the names were checked
 	cmd := exec.CommandContext(ctx, "mariadb", "--no-defaults", "--batch", "--protocol=socket", "--default-character-set=utf8mb4",
-		"--sandbox", "--binary-mode", "--comments", "--max-allowed-packet=1G", "--user="+u.User, "--database="+u.Database)
+		"--sandbox", "--local-infile=0", "--binary-mode", "--comments", "--max-allowed-packet=1G", "--user="+u.User, "--database="+u.Database)
 	cmd.Dir = "/"
 	cmd.Env = append(os.Environ(), "MYSQL_PWD="+u.Password)
 	if u.As != nil {
@@ -115,6 +128,22 @@ func clientUserSQL(ctx context.Context, u UserScript) error {
 		cmd.SysProcAttr = &syscall.SysProcAttr{Credential: u.As}
 	}
 	cmd.Stdin = u.Script
+	if u.Failed != nil {
+		cmd.Args = append(cmd.Args, "--force")
+		last := ""
+		// It also prints each statement that failed.
+		cmd.Stderr = &dump.Lines{Tell: func(l string) {
+			if strings.HasPrefix(l, "ERROR ") {
+				last = l
+				u.Failed(l)
+			}
+		}}
+		cmd.WaitDelay = 10 * time.Second
+		if err := cmd.Run(); err != nil {
+			return errors.New(cmp.Or(last, err.Error()))
+		}
+		return nil
+	}
 	var errOut bytes.Buffer
 	cmd.Stderr = &errOut
 	if err := cmd.Run(); err != nil {

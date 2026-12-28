@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"sync"
 	"sync/atomic"
@@ -143,6 +144,8 @@ type shared struct {
 	unfilteredAt atomic.Int64
 	// challenges are the DNS records that are wanted now.
 	challenges challenges
+	// brought are certificates that came along from other servers.
+	brought brought
 
 	// mu serialises changes of settings.
 	mu       sync.Mutex
@@ -469,8 +472,37 @@ func (sh *shared) controlAPI() http.Handler {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
+		certs = append(certs, sh.brought.list(dir, sh.table.Has, time.Now())...)
+		slices.SortStableFunc(certs, soonest)
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(certs)
+	})
+	mux.HandleFunc("PUT /brought", func(w http.ResponseWriter, r *http.Request) {
+		var in edgeapi.Brought
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxSettings)).Decode(&in); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		dir := ""
+		if p := sh.storage.Load(); p != nil {
+			dir = *p
+		}
+		if err := sh.brought.put(dir, in, time.Now()); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
+	mux.HandleFunc("DELETE /brought", func(w http.ResponseWriter, r *http.Request) {
+		dir := ""
+		if p := sh.storage.Load(); p != nil {
+			dir = *p
+		}
+		if err := sh.brought.forget(dir, r.URL.Query().Get("owner")); err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
 	})
 	mux.HandleFunc("GET /challenges", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")

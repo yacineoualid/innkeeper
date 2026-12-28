@@ -17,6 +17,7 @@ import (
 	"regexp"
 	"slices"
 	"strconv"
+	"sync/atomic"
 	"syscall"
 )
 
@@ -34,7 +35,31 @@ type Archive struct {
 	Kind Kind
 	// Parts is the number of files that it was split into, or 0.
 	Parts int
+	// Size is that of its files together; 0 for a folder.
+	Size  int64
+	count *atomic.Int64
 	close func()
+}
+
+// Position is how much of the archive's files was read, or of the files in a
+// folder. It may be asked for while the archive is read.
+func (a *Archive) Position() int64 {
+	if a.count == nil {
+		return 0
+	}
+	return a.count.Load()
+}
+
+// counted counts what is read.
+type counted struct {
+	r io.Reader
+	n *atomic.Int64
+}
+
+func (c counted) Read(p []byte) (int, error) {
+	n, err := c.r.Read(p)
+	c.n.Add(int64(n))
+	return n, err
 }
 
 // Close closes the files of the archive.
@@ -67,7 +92,7 @@ func Open(name string) (*Archive, error) {
 		if err != nil {
 			return nil, err
 		}
-		return &Archive{Source: src, Kind: KindFolder, close: src.close}, nil
+		return &Archive{Source: src, Kind: KindFolder, count: &src.count, close: src.close}, nil
 	}
 	names := []string{name}
 	split := false
@@ -84,6 +109,7 @@ func Open(name string) (*Archive, error) {
 		}
 	}
 	readers := make([]io.Reader, 0, len(names))
+	size, read := int64(0), &atomic.Int64{}
 	for _, n := range names {
 		f, err := os.Open(n) //nolint:gosec // the path is the caller's own
 		if err != nil {
@@ -91,14 +117,17 @@ func Open(name string) (*Archive, error) {
 			return nil, err
 		}
 		files = append(files, f)
-		readers = append(readers, f)
+		readers = append(readers, counted{f, read})
+		if st, err := f.Stat(); err == nil {
+			size += st.Size()
+		}
 	}
 	a, err := Stream(io.MultiReader(readers...))
 	if err != nil {
 		closeAll()
 		return nil, err
 	}
-	a.close = closeAll
+	a.close, a.Size, a.count = closeAll, size, read
 	if split {
 		a.Parts = len(names)
 	}
@@ -187,6 +216,7 @@ type folder struct {
 	todo  []step // what comes next, the last one first
 	roots []*os.Root
 	file  *os.File
+	count atomic.Int64
 }
 
 // step is something still to be done: an entry of a folder, or, with no
@@ -243,7 +273,9 @@ func (f *folder) Read(p []byte) (int, error) {
 	if f.file == nil {
 		return 0, io.EOF
 	}
-	return f.file.Read(p)
+	n, err := f.file.Read(p)
+	f.count.Add(int64(n))
+	return n, err
 }
 
 func (f *folder) Next() (*tar.Header, error) {
