@@ -37,6 +37,12 @@ The report shows:
 
 `ik cpmove inspect -json FILE` prints the same as JSON.
 
+`FILE` can also be:
+
+- the first part of a split archive (`cpmove-USER.tar.gz.part00001`): the others are found beside it;
+- a folder with the files of one account, as WHM's incremental backups have it;
+- `-`, for an archive that another program unpacks: `zstd -dc FILE | ik cpmove inspect -`.
+
 The exit code is 0 when the archive could be read, with or without warnings, and 1 when it could not. An archive is refused when it is not a cPanel account archive, is compressed with something other than gzip, or has an entry that could land outside its place when unpacked (for example `../`, an absolute path or a path through a symbolic link). cPanel never writes such entries.
 
 ## Before you share a report
