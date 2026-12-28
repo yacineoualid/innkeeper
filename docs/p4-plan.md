@@ -1,6 +1,6 @@
 # P4 · Moving here, and resellers: the plan in slices
 
-**Status**: proposed. The decisions D1 to D9 below are the owner's.
+**Status**: accepted. The owner took the recommendations D1 to D9 on 2026-12-28.
 
 After P3 a new host can live from Innkeeper. But most hosts are not new. They have servers with cPanel, customers in WHMCS, and customers who are resellers themselves. P4 brings them here, with all that they have. The [development plan](02-development-plan.md#113-milestone-contents-and-exit-criteria) sets its scope and its exit:
 
@@ -31,7 +31,7 @@ A host who moves their own accounts to another product is something else. Other 
 
 ## Decisions
 
-| # | Question | Recommended |
+| # | Question | Decided as recommended |
 |---|---|---|
 | D1 | **What comes first?** (a) cPanel, then resellers, then WHMCS. (b) WHMCS first. (c) Resellers first. | **(a)**. A host can try the new server with a few accounts, while WHMCS stays as it is (D4). Resellers come before WHMCS, because many clients there *are* resellers, and would have no place to go to. |
 | D2 | **How do we learn what real archives and databases look like?** (a) The host runs our reader on their own server. It writes a report of the form only: which files there are, which fields, how many of what. No names, no content, no passwords. They read it and send it. (b) Hosts send us archives. (c) We make our own, with a trial. | **(a)**. (c) is [forbidden](#we-must-not-use-cpanel-or-whmcs-to-build-this). (b) would give us the emails of strangers. (a) is slower, as each misreading takes a round with a host. |

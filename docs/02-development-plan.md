@@ -285,7 +285,7 @@ The 1.0 release aims lower on cluster size (50 nodes and 10,000 accounts, see §
 | Databases offered | **MariaDB 11.4 LTS** (default), MySQL 8.4 LTS (option), **PostgreSQL 17**, **Valkey** (Redis-compatible, per account) | Covers WordPress, Laravel and modern apps |
 | Mail | **Postfix**, **Dovecot**, **Rspamd** (spam, DKIM, ARC, rate limits), **ClamAV**, **Roundcube** webmail, **Radicale** (CalDAV and CardDAV) | Proven parts; Rspamd replaces SpamAssassin and OpenDKIM; the Dovecot proxy allows sharding |
 | DNS | **PowerDNS Authoritative** (LMDB backend), zones pushed through its API | DNSSEC online signing, ALIAS records, fast and scriptable |
-| FTP, SFTP, WebDAV | **SFTPGo** on web nodes, behind the Innkeeper access gateway | Virtual users mapped to account UIDs, quotas, FTPS, WebDAV for "Web Disk" |
+| FTP, SFTP | **OpenSSH** for SFTP ([ADR-0024](adr/0024-ssh-files-and-terminal.md)), and a small program of our own for FTP with encryption ([D7 of P4](p4-plan.md#decisions)) | Each file goes through the project's cage, so the kernel decides what may be reached. WebDAV waits until somebody asks |
 | Backups | **restic**, one repository per account; **mariabackup** and **pgBackRest** for database nodes | Encrypted, deduplicated, incremental; works with S3-compatible storage, SFTP and REST server |
 | Firewall | **nftables** through its native API | Per-account egress rules, cluster-wide bans |
 | Filesystem cage | **bubblewrap** plus systemd sandboxing | Mature namespace tooling (used by Flatpak) instead of a kernel module |
@@ -485,7 +485,7 @@ Each module lists what it must match from the [inventory](01-feature-inventory-w
 
 - **File manager**: fast virtualised listing for large folders, drag-and-drop upload (resumable, chunked), code editor with syntax highlighting and a diff view, permissions, archive and extract, search (name and content), trash with restore, image preview and resizing, **restore from backup** on any file or folder.
 - **Disk usage explorer** (treemap) including mail, databases and containers.
-- **FTP/FTPS, SFTP and WebDAV** accounts with directory limits and quotas, active sessions with a disconnect action, ready-made client configurations.
+- **SFTP, and FTP with encryption**: accounts with directory limits and quotas, active sessions with a disconnect action, ready-made client configurations. WebDAV once somebody asks ([D7 of P4](p4-plan.md#decisions)).
 - **SSH**: key management, jailed shell inside the cage by default, optional full shell for trusted plans; **web terminal** in the panel (in the account cage; for admins, a root terminal per node with audit recording).
 
 ### 7.11 Backups and disaster recovery
@@ -1014,7 +1014,7 @@ In slices: [P2 plan](p2-plan.md).
 - Accounts, plans, quotas and full isolation (§7.3), with resource charts and limit notices; staff can suspend a project ([ADR-0044](adr/0044-suspending-a-project.md)).
 - Customer panel (hosting part), team members and roles.
 - Email: Postfix, Dovecot, Rspamd, Roundcube, deliverability tools.
-- Authoritative DNS (PowerDNS) with DNSSEC. FTP/FTPS and WebDAV come with P4 ([D3](p2-plan.md#decisions)).
+- Authoritative DNS (PowerDNS) with DNSSEC. FTP comes with P4 ([D3](p2-plan.md#decisions)).
 - WAF, malware scanning, first version of the security advisor.
 - **AI foundation**: provider adapters, settings, budgets, redaction, audit log; the admin **troubleshooting copilot** and **health advisor**, with read-only tools.
 - Profile available: **Personal shared**.
@@ -1037,12 +1037,13 @@ In slices, with what comes later: [P3 plan](p3-plan.md).
 
 **P4 · Migration and resellers (v0.4)**
 
-In slices, with what comes later: [P4 plan](p4-plan.md), proposed.
+In slices, with what comes later: [P4 plan](p4-plan.md).
 
 - `cpmove` import and the live WHM transfer tool with delta sync, package mapping and before-and-after site checks.
 - WHMCS importer with a dry run and payment-token carry-over.
 - Resellers v1: own customers, plans, branding, vanity nameservers; several brands and legal entities in one installation.
-- FTP/FTPS and WebDAV, for the habits and programs that people bring from cPanel ([D3 of P2](p2-plan.md#decisions)); mailboxes from other servers and from a list.
+- FTP with encryption, for the habits and programs that people bring from cPanel ([D7](p4-plan.md#decisions)); mailboxes from other servers and from a list.
+- A module that lets WHMCS make and end projects here, for hosts who move slowly ([D4](p4-plan.md#decisions)), and customers who bring their own site ([D9](p4-plan.md#decisions)).
 - **Exit**: 200 real cPanel accounts from volunteer hosts move with over 99% passing the automated comparison; one real WHMCS database (with permission) reconciles to the cent.
 
 **P5 · Cluster and live migration (v0.5)**

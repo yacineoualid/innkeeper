@@ -11,7 +11,7 @@ Maps every group in the [feature inventory](01-feature-inventory-whm-cpanel-whmc
 | ID | Group | Innkeeper module | Milestone | Status and notes |
 |---|---|---|---|---|
 | CP-1 | Email | §7.8 Email | P2 (import of mailboxes P4; MTA-STS and BIMI P7) | *Better*: Rspamd, filters in webmail, reports about DMARC and encryption, senders stopped by themselves. BoxTrapper: *Replaced* by the spam filter; nobody is made to wait ([ADR-0038](adr/0038-spam-and-trust.md)). Mailing lists: *Plugin* (Post). Calendars, contacts for phones and shared folders: once somebody asks ([ADR-0037](adr/0037-mailboxes.md)). GnuPG: Roundcube encryption plugin (P7) |
-| CP-2 | Files | §7.10 Files, §7.11 Backups, §7.6 Git | P1 (FTP and WebDAV P4, Git pipelines P6) | *Better*: resumable uploads, restore from backup on any file, treemap. Basic Git clone and deploy in P1. Anonymous FTP: *Dropped* |
+| CP-2 | Files | §7.10 Files, §7.11 Backups, §7.6 Git | P1 (FTP P4, WebDAV once somebody asks, Git pipelines P6) | *Better*: resumable uploads, restore from backup on any file, treemap. Basic Git clone and deploy in P1. Anonymous FTP: *Dropped* |
 | CP-3 | Databases | §7.7 Databases | P1 | *Better*: SSO to phpMyAdmin and Adminer, slow-query viewer, copy to staging or preview |
 | CP-4 | Domains | §7.4 Web, §7.9 DNS | P1 (zone editor P2) | *Better*: change history and undo in the zone editor, provider templates. Dynamic DNS: P7. Website builder: *Plugin* (Post) |
 | CP-5 | Metrics | §7.4 logs and analytics, §7.3 resource usage, §7.13 uptime | P1 (per-account resource usage P2) | *Replaced*: AWStats and Webalizer replaced by built-in analytics. Resource usage needs no CloudLinux |
@@ -40,7 +40,7 @@ Maps every group in the [feature inventory](01-feature-inventory-whm-cpanel-whmc
 | WHM-13 | Account Functions | Admin console → Services, §7.3, §7.14 | P2 (suspension by itself P3; writing to all customers P3; Rearrange → live migration P5; demo mode P7) | *Better*: a suspended project keeps its mail and can be repaired ([ADR-0044](adr/0044-suspending-a-project.md)); plan changes apply live |
 | WHM-14 | Multi Account Functions | Actions on several projects | P2 (owner in bulk P4) | *Match* ([ADR-0044](adr/0044-suspending-a-project.md), decision 9) |
 | WHM-15 | Transfers | §7.15 Migration suite | P4 | *Better*: live delta sync, package mapping, before-and-after site checks |
-| WHM-16 | Themes and branding | §7.25 Theming, §7.21 White-label | P3 (the host's name in the shop, the bills and the emails), P4 (reseller white-label), P7 (colours and a logo) | *Better*: per brand and per reseller |
+| WHM-16 | Themes and branding | §7.25 Theming, §7.21 White-label | P3 (the host's name in the shop, the bills and the emails), P4 (colours and a logo, for the host and for each reseller) | *Better*: per brand and per reseller |
 | WHM-17 | Packages and Feature Manager | Plans and plan features (§7.16, §7.3) | P2 | *Better*: plans include isolation limits and app, container and preview quotas |
 | WHM-18 | DNS Functions | §7.9 DNS | P2 (vanity nameservers P4, DNS nodes P5, other providers' DNS P7) | *Better*: DNSSEC, history with undo, templates, vanity nameservers per reseller |
 | WHM-19 | SQL Services | §7.7 Databases | P1 (database nodes P5, guided upgrades P7) | *Better*: databases placed on database nodes by the scheduler |
@@ -60,7 +60,7 @@ Maps every group in the [feature inventory](01-feature-inventory-whm-cpanel-whmc
 | WHMCS-1 | Clients, users and contacts | §7.1 Identity, §7.16 wallet | P0–P3 | *Better*: passkeys, one identity, resource-scoped roles |
 | WHMCS-2 | Products, services and catalogue | §7.16 Commerce | P3 (metered usage P6, reseller plans P4) | *Better*: one renewal date for all, plans changed at once with days counted. Free trials: once the shop has shown what they attract. VPS and dedicated server products: provisioning *Plugin* (Post) |
 | WHMCS-3 | Ordering and cart | §7.16 Storefront and checkout | P3 (checkout in other pages, abandoned carts P7) | *Better*: one-page checkout, wallets, passkey sign-up, links to a product |
-| WHMCS-4 | Provisioning and servers | §7.2 Cluster (own nodes), provisioning plugins | P3 (one server), P5 (server groups → placement) | *Replaced*: Innkeeper provisions its own nodes natively. A cPanel/WHM provisioning plugin helps hosts during a gradual move (P4) |
+| WHMCS-4 | Provisioning and servers | §7.2 Cluster (own nodes), provisioning plugins | P3 (one server), P5 (server groups → placement) | *Replaced*: Innkeeper provisions its own nodes natively. For hosts who move slowly, a module lets WHMCS make, suspend and end projects here (P4, [D4](p4-plan.md#decisions)) |
 | WHMCS-5 | MarketConnect | Partner service plugins | P7 (certificates), Post | *Plugin* |
 | WHMCS-6 | Domains | §7.18 Domains and registrars | P3 (Openprovider, OpenSRS), P7 (CentralNic Reseller and five more) | *Better*: AI suggestions, automatic DS records, domain portfolio view |
 | WHMCS-7 | Billing and invoicing | §7.17 Invoicing, payments, tax | P3 (Stripe with PayPal, bank transfer), P4 (several legal entities), P7 (more gateways, payment routing) | *Better*: double-entry ledger, EU e-invoicing formats (sent over Peppol after `v0.3`), Stripe Tax for the USA |
@@ -100,6 +100,6 @@ Maps every group in the [feature inventory](01-feature-inventory-whm-cpanel-whmc
 | Modern stacks and Docker Compose next to PHP | §7.5 | P1 (single server), P6 (multi-tenant) |
 | Modern checkout, wallets, local payment methods, passkeys, dunning | §7.1, §7.16, §7.17 | P0 (passkeys), P3 |
 | Zero-downtime live migration with billing updates | §7.14 | P5 |
-| Transfer tool from WHM servers | §7.15 | P4 |
+| Transfer tool from WHM servers, and customers who bring their own site | §7.15 | P4 |
 | Git push deployments and preview environments | §7.6 | P6 |
 | WHMCS importer (added to make switching possible) | §7.15 | P4 |
