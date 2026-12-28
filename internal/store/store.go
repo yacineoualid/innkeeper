@@ -222,7 +222,17 @@ func (s *Store) TxPgx(ctx context.Context, fn func(tx pgx.Tx, q *db.Queries) err
 	if err != nil {
 		return fmt.Errorf("begin transaction: %w", err)
 	}
-	if err := fn(tx, db.New(tx)); err != nil {
+	came := false
+	defer func() {
+		if !came {
+			// fn has panicked. The server goes on after that, and the connection must not stay
+			// with a transaction that nobody ends.
+			_ = rollback(ctx, tx)
+		}
+	}()
+	err = fn(tx, db.New(tx))
+	came = true
+	if err != nil {
 		return errors.Join(err, rollback(ctx, tx))
 	}
 	if err := tx.Commit(ctx); err != nil {

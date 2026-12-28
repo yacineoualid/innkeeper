@@ -63,7 +63,12 @@ type Email struct {
 	From string
 	// ReplyTo is where answers go; empty for the sender.
 	ReplyTo string
-	Files   []File
+	// Thread is a name that all emails about one thing share: mail programs show them
+	// together, and repeat it in an answer. Empty for one that stands alone.
+	Thread string
+	// Person says that somebody has written it by hand.
+	Person bool
+	Files  []File
 }
 
 // File is one that comes with an email.
@@ -311,6 +316,16 @@ func (r Relay) write(m Email) ([]byte, error) {
 	}
 	// Words that come from people stay on their line.
 	name := strings.Join(strings.Fields(cmp.Or(m.From, "Innkeeper")), " ")
+	own, thread := hex.EncodeToString(id), ""
+	if m.Thread != "" {
+		// In both, as some relays give each email another ID.
+		own, thread = own+"."+m.Thread, "<"+m.Thread+"@"+domain+">"
+	}
+	// Out-of-office answers and the like are not for those that no person writes (RFC 3834).
+	auto := "auto-generated"
+	if m.Person {
+		auto = ""
+	}
 	var b bytes.Buffer
 	for _, h := range [][2]string{
 		{"From", (&mail.Address{Name: name, Address: from.Address}).String()},
@@ -318,9 +333,9 @@ func (r Relay) write(m Email) ([]byte, error) {
 		{"To", (&mail.Address{Address: to.Address}).String()},
 		{"Subject", mime.QEncoding.Encode("utf-8", m.Subject)},
 		{"Date", m.At.Format(time.RFC1123Z)},
-		{"Message-ID", "<" + hex.EncodeToString(id) + "@" + domain + ">"},
-		// Out-of-office answers and the like are not for it (RFC 3834).
-		{"Auto-Submitted", "auto-generated"},
+		{"Message-ID", "<" + own + "@" + domain + ">"},
+		{"References", thread},
+		{"Auto-Submitted", auto},
 		{"MIME-Version", "1.0"},
 	} {
 		if h[1] != "" {

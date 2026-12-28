@@ -68,12 +68,32 @@ func (q *Queries) ForgetInvitationsOf(ctx context.Context, arg ForgetInvitations
 	return err
 }
 
+const forgetNamesInTickets = `-- name: ForgetNamesInTickets :exec
+UPDATE ticket_messages SET name = '' WHERE user_id = $1::uuid
+`
+
+// What they wrote stays with the customer, or with the host.
+func (q *Queries) ForgetNamesInTickets(ctx context.Context, userID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, forgetNamesInTickets, userID)
+	return err
+}
+
 const forgetQuestions = `-- name: ForgetQuestions :exec
 DELETE FROM ai_questions WHERE user_id = $1::uuid
 `
 
 func (q *Queries) ForgetQuestions(ctx context.Context, userID uuid.UUID) error {
 	_, err := q.db.Exec(ctx, forgetQuestions, userID)
+	return err
+}
+
+const forgetTicketsOf = `-- name: ForgetTicketsOf :exec
+DELETE FROM tickets WHERE asked_by = $1::uuid AND customer_id IS NULL
+`
+
+// Those that nobody else reads: a guest asked about a project of the host's own.
+func (q *Queries) ForgetTicketsOf(ctx context.Context, userID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, forgetTicketsOf, userID)
 	return err
 }
 
@@ -158,6 +178,10 @@ UNION ALL (SELECT 'orders', jsonb_build_object('number', t.number, 'ordered_at',
 UNION ALL (SELECT 'withdrawals', jsonb_build_object('received_at', t.received_at, 'name', t.name, 'contract', t.contract, 'email', t.email, 'state', t.state) FROM withdrawals t, me WHERE t.by_user = me.id OR t.customer_id IN (SELECT mine.id FROM mine) OR me.theirs AND t.email = me.email ORDER BY t.received_at)
 UNION ALL (SELECT 'cancellations', jsonb_build_object('received_at', t.received_at, 'name', t.name, 'identity', t.identity, 'contract', t.contract, 'email', t.email, 'reason', t.reason, 'state', t.state) FROM cancellations t, me WHERE t.customer_id IN (SELECT mine.id FROM mine) OR me.theirs AND t.email = me.email ORDER BY t.received_at)
 UNION ALL (SELECT 'reports', jsonb_build_object('number', t.number, 'received_at', t.received_at, 'kind', t.kind, 'addresses', t.addresses, 'why', t.why, 'name', t.name, 'email', t.email, 'postal', t.postal, 'phone', t.phone) FROM reports t, me WHERE me.theirs AND t.email = me.email ORDER BY t.received_at)
+UNION ALL (SELECT 'tickets', jsonb_build_object('number', t.number, 'subject', t.subject, 'about', t.about, 'asked_at', t.created_at, 'state', t.state, 'helped', t.helped, 'helped_why', t.helped_why,
+        'messages', (SELECT jsonb_agg(jsonb_build_object('at', x.at, 'from', x.name, 'by', x.kind, 'text', x.body) ORDER BY x.position) FROM ticket_messages x WHERE x.ticket_id = t.id AND x.kind <> 'note'))
+    FROM tickets t, me WHERE t.asked_by = me.id OR t.customer_id IN (SELECT mine.id FROM mine) ORDER BY t.created_at)
+UNION ALL (SELECT 'what_you_wrote_in_tickets', jsonb_build_object('at', t.at, 'text', t.body) FROM ticket_messages t WHERE t.user_id = $1 ORDER BY t.position)
 UNION ALL (SELECT 'questions_to_an_ai', to_jsonb(t) - 'user_id' FROM ai_questions t WHERE t.user_id = $1 ORDER BY t.at)
 UNION ALL (SELECT 'looks_at_customers', jsonb_build_object('customer', o.name, 'reason', t.reason, 'began_at', t.began_at, 'ended_at', t.ended_at) FROM customer_looks t JOIN organizations o ON o.id = t.customer_id WHERE t.user_id = $1 ORDER BY t.began_at)
 UNION ALL (SELECT 'customers', jsonb_build_object('name', t.name, 'since', t.created_at) FROM organizations t WHERE t.id IN (SELECT mine.id FROM mine) ORDER BY t.created_at)

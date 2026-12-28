@@ -217,6 +217,8 @@ const (
 	ActionReportReceived        = "reports.received"
 	ActionReportDecided         = "reports.decided"
 	ActionReportContactsSaved   = "reports.contacts_saved"
+	ActionTicketDeleted         = "support.ticket_deleted"
+	ActionSupportSettingsSaved  = "support.settings_saved"
 	ActionNodeRestarted         = "nodes.node_restarted"
 	ActionQuotasChanged         = "nodes.quotas_changed"
 	ActionSpamFilterChanged     = "nodes.spam_filter_changed"

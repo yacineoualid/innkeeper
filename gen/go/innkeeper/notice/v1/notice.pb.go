@@ -52,33 +52,48 @@ const (
 	// Somebody reported what is hosted here (ADR-0052). Only for those of the staff who run
 	// projects.
 	NoticeKind_NOTICE_KIND_REPORTS NoticeKind = 9
+	// Somebody asks for help (ADR-0054): because something does not work, about bills and contracts,
+	// or about something else. Only for the staff.
+	NoticeKind_NOTICE_KIND_TICKETS_TROUBLE NoticeKind = 10
+	NoticeKind_NOTICE_KIND_TICKETS_BILLING NoticeKind = 11
+	NoticeKind_NOTICE_KIND_TICKETS_OTHER   NoticeKind = 12
+	// Something new in a ticket that one looks after. Only for the staff.
+	NoticeKind_NOTICE_KIND_TICKETS_MINE NoticeKind = 13
 )
 
 // Enum value maps for NoticeKind.
 var (
 	NoticeKind_name = map[int32]string{
-		0: "NOTICE_KIND_UNSPECIFIED",
-		1: "NOTICE_KIND_SITES",
-		2: "NOTICE_KIND_SPACE",
-		3: "NOTICE_KIND_BACKUPS",
-		4: "NOTICE_KIND_SERVERS",
-		5: "NOTICE_KIND_UPDATES",
-		6: "NOTICE_KIND_LIMITS",
-		7: "NOTICE_KIND_MAIL",
-		8: "NOTICE_KIND_BILLING",
-		9: "NOTICE_KIND_REPORTS",
+		0:  "NOTICE_KIND_UNSPECIFIED",
+		1:  "NOTICE_KIND_SITES",
+		2:  "NOTICE_KIND_SPACE",
+		3:  "NOTICE_KIND_BACKUPS",
+		4:  "NOTICE_KIND_SERVERS",
+		5:  "NOTICE_KIND_UPDATES",
+		6:  "NOTICE_KIND_LIMITS",
+		7:  "NOTICE_KIND_MAIL",
+		8:  "NOTICE_KIND_BILLING",
+		9:  "NOTICE_KIND_REPORTS",
+		10: "NOTICE_KIND_TICKETS_TROUBLE",
+		11: "NOTICE_KIND_TICKETS_BILLING",
+		12: "NOTICE_KIND_TICKETS_OTHER",
+		13: "NOTICE_KIND_TICKETS_MINE",
 	}
 	NoticeKind_value = map[string]int32{
-		"NOTICE_KIND_UNSPECIFIED": 0,
-		"NOTICE_KIND_SITES":       1,
-		"NOTICE_KIND_SPACE":       2,
-		"NOTICE_KIND_BACKUPS":     3,
-		"NOTICE_KIND_SERVERS":     4,
-		"NOTICE_KIND_UPDATES":     5,
-		"NOTICE_KIND_LIMITS":      6,
-		"NOTICE_KIND_MAIL":        7,
-		"NOTICE_KIND_BILLING":     8,
-		"NOTICE_KIND_REPORTS":     9,
+		"NOTICE_KIND_UNSPECIFIED":     0,
+		"NOTICE_KIND_SITES":           1,
+		"NOTICE_KIND_SPACE":           2,
+		"NOTICE_KIND_BACKUPS":         3,
+		"NOTICE_KIND_SERVERS":         4,
+		"NOTICE_KIND_UPDATES":         5,
+		"NOTICE_KIND_LIMITS":          6,
+		"NOTICE_KIND_MAIL":            7,
+		"NOTICE_KIND_BILLING":         8,
+		"NOTICE_KIND_REPORTS":         9,
+		"NOTICE_KIND_TICKETS_TROUBLE": 10,
+		"NOTICE_KIND_TICKETS_BILLING": 11,
+		"NOTICE_KIND_TICKETS_OTHER":   12,
+		"NOTICE_KIND_TICKETS_MINE":    13,
 	}
 )
 
@@ -432,7 +447,7 @@ const file_innkeeper_notice_v1_notice_proto_rawDesc = "" +
 	"customerId\x123\n" +
 	"\x04kind\x18\x02 \x01(\x0e2\x1f.innkeeper.notice.v1.NoticeKindR\x04kind\x12\x16\n" +
 	"\x06wanted\x18\x03 \x01(\bR\x06wanted\"\x19\n" +
-	"\x17SetNoticeChoiceResponse*\x82\x02\n" +
+	"\x17SetNoticeChoiceResponse*\x81\x03\n" +
 	"\n" +
 	"NoticeKind\x12\x1b\n" +
 	"\x17NOTICE_KIND_UNSPECIFIED\x10\x00\x12\x15\n" +
@@ -444,7 +459,12 @@ const file_innkeeper_notice_v1_notice_proto_rawDesc = "" +
 	"\x12NOTICE_KIND_LIMITS\x10\x06\x12\x14\n" +
 	"\x10NOTICE_KIND_MAIL\x10\a\x12\x17\n" +
 	"\x13NOTICE_KIND_BILLING\x10\b\x12\x17\n" +
-	"\x13NOTICE_KIND_REPORTS\x10\t2\x80\x02\n" +
+	"\x13NOTICE_KIND_REPORTS\x10\t\x12\x1f\n" +
+	"\x1bNOTICE_KIND_TICKETS_TROUBLE\x10\n" +
+	"\x12\x1f\n" +
+	"\x1bNOTICE_KIND_TICKETS_BILLING\x10\v\x12\x1d\n" +
+	"\x19NOTICE_KIND_TICKETS_OTHER\x10\f\x12\x1c\n" +
+	"\x18NOTICE_KIND_TICKETS_MINE\x10\r2\x80\x02\n" +
 	"\rNoticeService\x12{\n" +
 	"\x11ListNoticeChoices\x12-.innkeeper.notice.v1.ListNoticeChoicesRequest\x1a..innkeeper.notice.v1.ListNoticeChoicesResponse\"\a\xc8\xf3\x18\x01\x90\x02\x01\x12r\n" +
 	"\x0fSetNoticeChoice\x12+.innkeeper.notice.v1.SetNoticeChoiceRequest\x1a,.innkeeper.notice.v1.SetNoticeChoiceResponse\"\x04\xc8\xf3\x18\x01B\xdb\x01\n" +

@@ -36,7 +36,7 @@ import (
 const eventEmail = "notice.email"
 
 // staffRoles are the roles on the staff that are written to.
-var staffRoles = []string{auth.RoleOwner, auth.RoleSysadmin, auth.RoleBilling}
+var staffRoles = []string{auth.RoleOwner, auth.RoleSysadmin, auth.RoleBilling, auth.RoleSupport}
 
 // Publisher adds events to a transaction; *jobs.Runner is one.
 type Publisher interface {
@@ -90,7 +90,21 @@ const (
 	Reports Kind = "reports"
 	// Billing is about sales and taxes: for owners, and those who do the billing.
 	Billing Kind = "billing"
+	// Those about tickets (ADR-0054): new ones by their topic, and what is new in those that
+	// somebody looks after.
+	TicketsTrouble Kind = "tickets_trouble"
+	TicketsBilling Kind = "tickets_billing"
+	TicketsOther   Kind = "tickets_other"
+	TicketsMine    Kind = "tickets_mine"
 )
+
+// aboutTickets are who of the staff hears of tickets.
+var aboutTickets = map[Kind][]string{
+	TicketsTrouble: {auth.RoleOwner, auth.RoleSysadmin, auth.RoleSupport},
+	TicketsBilling: {auth.RoleOwner, auth.RoleBilling, auth.RoleSupport},
+	TicketsOther:   {auth.RoleOwner, auth.RoleSysadmin, auth.RoleBilling, auth.RoleSupport},
+	TicketsMine:    {auth.RoleOwner, auth.RoleSysadmin, auth.RoleBilling, auth.RoleSupport},
+}
 
 // Person is somebody who can be written to.
 type Person struct {
@@ -118,9 +132,15 @@ func (p Person) Wants(k Kind) bool {
 }
 
 // hears reports whether something is their business: whoever does the billing hears of
-// nothing else, and whoever runs the servers not of the billing.
+// that and of tickets, whoever answers customers of tickets alone, and whoever runs the servers
+// not of the billing.
 func (p Person) hears(k Kind) bool {
+	who, ticket := aboutTickets[k]
 	switch {
+	case ticket:
+		return p.Customer == nil && slices.Contains(who, p.Role)
+	case p.Customer == nil && p.Role == auth.RoleSupport:
+		return false
 	case p.Customer != nil:
 		return k != Billing && k != Reports
 	case p.Role == auth.RoleBilling:
@@ -208,6 +228,18 @@ func (s *Service) Send(ctx context.Context, tx pgx.Tx, q *db.Queries, customer *
 		sent = true
 	}
 	return sent, nil
+}
+
+// SendToStaff is Send to one person of the staff, if they want to hear of it.
+func (s *Service) SendToStaff(ctx context.Context, tx pgx.Tx, q *db.Queries, user uuid.UUID, k Kind, subject, text string) (bool, error) {
+	if ok, err := s.Emails(ctx, q); err != nil || !ok {
+		return false, err
+	}
+	people, err := s.people(ctx, q, nil, user)
+	if err != nil || len(people) == 0 || !people[0].Wants(k) {
+		return false, err
+	}
+	return true, s.Write(ctx, tx, people[0], Notice{Subject: subject, Text: text, Kinds: []Kind{k}})
 }
 
 // Tell has an email sent to a customer's owners that they get whatever they chose. It

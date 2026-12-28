@@ -84,3 +84,25 @@ func TestTxRollsBackOnError(t *testing.T) {
 		t.Fatalf("%d users after rollback, want 0", n)
 	}
 }
+
+// TestTxGivesTheConnectionBack: a fault in the code that uses a transaction must not cost a connection.
+// The web server goes on after a panic, and some of them would leave nobody a connection.
+func TestTxGivesTheConnectionBack(t *testing.T) {
+	s := storetest.New(t)
+	func() {
+		defer func() {
+			if r := recover(); r != "a fault" {
+				t.Errorf("it panicked with %v", r)
+			}
+		}()
+		_ = s.Tx(t.Context(), func(q *db.Queries) error {
+			if _, err := q.CountUsers(t.Context()); err != nil {
+				t.Error(err)
+			}
+			panic("a fault")
+		})
+	}()
+	if n := s.Pool().Stat().AcquiredConns(); n != 0 {
+		t.Fatalf("%d connections are taken still", n)
+	}
+}
