@@ -2,11 +2,12 @@
 
 import { createClient } from "@connectrpc/connect";
 import { useQuery, useTransport } from "@connectrpc/connect-query";
-import { DeskAiService, type DraftedAnswer } from "@innkeeper/api";
+import { type AskProposal, DeskAiService, type DraftedAnswer } from "@innkeeper/api";
 import { Button, Notice, Spinner } from "@innkeeper/ui";
 import { useEffect, useRef, useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
 import { Look, type Looked, seenIn } from "./Look.tsx";
+import { Proposal } from "./Proposal.tsx";
 
 /** How much of what somebody has written can say what the answer is to be. */
 const maxWish = 2000;
@@ -29,6 +30,7 @@ export function Draft({
   const desk = useQuery(DeskAiService.method.readDeskAi, {}, { retry: false }).data;
   const [looks, setLooks] = useState<Looked[]>([]);
   const [draft, setDraft] = useState<DraftedAnswer>();
+  const [proposals, setProposals] = useState<AskProposal[]>([]);
   const [before, setBefore] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -52,6 +54,7 @@ export function Draft({
     setError(undefined);
     setDraft(undefined);
     setLooks([]);
+    setProposals([]);
     try {
       let done: DraftedAnswer | undefined;
       const stream = createClient(DeskAiService, transport).draftAnswer(
@@ -65,6 +68,9 @@ export function Draft({
         } else if (part.case === "saw") {
           const saw = part.value;
           setLooks((all) => all.map((l) => seenIn(l, saw)));
+        } else if (part.case === "proposal") {
+          const proposal = part.value;
+          setProposals((all) => [...all, proposal]);
         } else if (part.case === "draft") done = part.value;
       }
       if (!done) throw new Error("The draft broke off.");
@@ -140,6 +146,7 @@ export function Draft({
           </div>
         </Notice>
       )}
+      {!busy && proposals.map((p) => <Proposal key={p.id} proposal={p} />)}
       {looks.length > 0 && (
         <ul aria-label="What the model looked at" className="flex flex-col gap-1">
           {looks.map((l) => (

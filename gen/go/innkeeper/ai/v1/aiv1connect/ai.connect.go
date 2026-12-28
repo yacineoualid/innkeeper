@@ -38,6 +38,8 @@ const (
 	AiServiceTryAiProcedure = "/innkeeper.ai.v1.AiService/TryAi"
 	// AiServiceAskProcedure is the procedure name of the AiService's Ask RPC.
 	AiServiceAskProcedure = "/innkeeper.ai.v1.AiService/Ask"
+	// AiServiceDoProposedProcedure is the procedure name of the AiService's DoProposed RPC.
+	AiServiceDoProposedProcedure = "/innkeeper.ai.v1.AiService/DoProposed"
 	// AiServiceGetExplainedAdviceProcedure is the procedure name of the AiService's GetExplainedAdvice
 	// RPC.
 	AiServiceGetExplainedAdviceProcedure = "/innkeeper.ai.v1.AiService/GetExplainedAdvice"
@@ -93,6 +95,13 @@ var (
 			Procedure:  AiServiceAskProcedure,
 		}
 	})
+	aiServiceDoProposedSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_ai_v1_ai_proto.Services().ByName("AiService").Methods().ByName("DoProposed"),
+			Procedure:  AiServiceDoProposedProcedure,
+		}
+	})
 	aiServiceGetExplainedAdviceSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType:       connect.StreamTypeUnary,
@@ -143,6 +152,9 @@ type AiServiceClient interface {
 	// Ask asks a question. The model may look at things here before it answers, as whoever
 	// asks could, and can change nothing. The answer comes as it is written.
 	Ask(context.Context, *v1.AskRequest) (AiServiceAskClientStream, error)
+	// DoProposed does a step that the model proposed to the caller in the last hour, with the
+	// caller's own rights: what the step's own method refuses, it refuses with the same words.
+	DoProposed(context.Context, *v1.DoProposedRequest) (*v1.DoProposedResponse, error)
 	// GetExplainedAdvice returns the last explanation of the console's advice, if the advice
 	// is still the same.
 	GetExplainedAdvice(context.Context, *v1.GetExplainedAdviceRequest) (*v1.GetExplainedAdviceResponse, error)
@@ -199,6 +211,9 @@ type AiServiceHandler interface {
 	// Ask asks a question. The model may look at things here before it answers, as whoever
 	// asks could, and can change nothing. The answer comes as it is written.
 	Ask(context.Context, *v1.AskRequest, AiServiceAskServerStream) error
+	// DoProposed does a step that the model proposed to the caller in the last hour, with the
+	// caller's own rights: what the step's own method refuses, it refuses with the same words.
+	DoProposed(context.Context, *v1.DoProposedRequest) (*v1.DoProposedResponse, error)
 	// GetExplainedAdvice returns the last explanation of the console's advice, if the advice
 	// is still the same.
 	GetExplainedAdvice(context.Context, *v1.GetExplainedAdviceRequest) (*v1.GetExplainedAdviceResponse, error)
@@ -222,6 +237,7 @@ func RegisterAiServiceHandler(server *connect.Server, svc AiServiceHandler) {
 		connect.Method{Spec: aiServiceListModelsSpec(), Handler: adapter.listModels},
 		connect.Method{Spec: aiServiceTryAiSpec(), Handler: adapter.tryAi},
 		connect.Method{Spec: aiServiceAskSpec(), Handler: adapter.ask},
+		connect.Method{Spec: aiServiceDoProposedSpec(), Handler: adapter.doProposed},
 		connect.Method{Spec: aiServiceGetExplainedAdviceSpec(), Handler: adapter.getExplainedAdvice},
 		connect.Method{Spec: aiServiceExplainAdviceSpec(), Handler: adapter.explainAdvice},
 		connect.Method{Spec: aiServiceListQuestionsSpec(), Handler: adapter.listQuestions},
@@ -269,6 +285,10 @@ func (UnimplementedAiServiceHandler) TryAi(context.Context, *v1.TryAiRequest) (*
 
 func (UnimplementedAiServiceHandler) Ask(context.Context, *v1.AskRequest, AiServiceAskServerStream) error {
 	return connect.NewError(connect.CodeUnimplemented, "innkeeper.ai.v1.AiService.Ask is not implemented")
+}
+
+func (UnimplementedAiServiceHandler) DoProposed(context.Context, *v1.DoProposedRequest) (*v1.DoProposedResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.ai.v1.AiService.DoProposed is not implemented")
 }
 
 func (UnimplementedAiServiceHandler) GetExplainedAdvice(context.Context, *v1.GetExplainedAdviceRequest) (*v1.GetExplainedAdviceResponse, error) {
@@ -337,6 +357,14 @@ func (c *aiServiceClient) Ask(ctx context.Context, req *v1.AskRequest) (AiServic
 		return AiServiceAskClientStream{}, err
 	}
 	return AiServiceAskClientStream{stream: stream}, nil
+}
+
+func (c *aiServiceClient) DoProposed(ctx context.Context, req *v1.DoProposedRequest) (*v1.DoProposedResponse, error) {
+	var res v1.DoProposedResponse
+	if err := c.client.CallUnary(ctx, aiServiceDoProposedSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
 }
 
 func (c *aiServiceClient) GetExplainedAdvice(ctx context.Context, req *v1.GetExplainedAdviceRequest) (*v1.GetExplainedAdviceResponse, error) {
@@ -439,6 +467,18 @@ func (h aiServiceHandler) ask(ctx context.Context, _ connect.Spec, stream connec
 		return err
 	}
 	return h.svc.Ask(ctx, &req, AiServiceAskServerStream{stream: stream})
+}
+
+func (h aiServiceHandler) doProposed(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.DoProposedRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.DoProposed(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
 }
 
 func (h aiServiceHandler) getExplainedAdvice(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {

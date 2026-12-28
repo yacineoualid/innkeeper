@@ -107,6 +107,8 @@ message DraftAnswerResponse {
     AskLooks looks = 1;
     AskSaw saw = 2;
     DraftedAnswer draft = 3;
+    // For the staff alone. The answer never speaks of it.
+    AskProposal proposal = 4;
   }
 }
 

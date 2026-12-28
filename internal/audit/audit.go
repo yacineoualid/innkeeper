@@ -268,6 +268,7 @@ const (
 	ActionSiteRulesChanged           = "hosting.site_rules_changed"
 	ActionAiChanged                  = "ai.changed"
 	ActionAiUsesChanged              = "ai.uses_changed"
+	ActionAiProposalDone             = "ai.proposal_done"
 	ActionAdvicePutAway              = "advice.put_away"
 	ActionAdviceTakenBack            = "advice.taken_back"
 	ActionVirusScannerChanged        = "nodes.virus_scanner_changed"

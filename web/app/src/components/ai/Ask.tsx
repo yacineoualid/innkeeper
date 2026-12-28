@@ -2,7 +2,7 @@
 
 import { createClient } from "@connectrpc/connect";
 import { useTransport } from "@connectrpc/connect-query";
-import { type Ai, AiService } from "@innkeeper/api";
+import { type Ai, AiService, type AskProposal } from "@innkeeper/api";
 import { Button, Card, Notice, PrimaryButton, Spinner, TextArea } from "@innkeeper/ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useEffect, useRef, useState } from "react";
@@ -10,8 +10,12 @@ import { dollars, providerName } from "../../lib/ai.ts";
 import { errorMessage } from "../../lib/errors.ts";
 import { Answer } from "./Answer.tsx";
 import { Look, type Looked, seenIn } from "./Look.tsx";
+import { Proposal } from "./Proposal.tsx";
 
-type Piece = { kind: "text"; text: string } | ({ kind: "look" } & Looked);
+type Piece =
+  | { kind: "text"; text: string }
+  | ({ kind: "look" } & Looked)
+  | { kind: "proposal"; proposal: AskProposal };
 
 interface Turn {
   id: number;
@@ -79,6 +83,11 @@ export function Ask({ ai }: { ai: Ai }) {
               ...t,
               pieces: t.pieces.map((p) => (p.kind === "look" ? seenIn(p, saw) : p)),
             }));
+            break;
+          }
+          case "proposal": {
+            const proposal = part.value;
+            change(id, (t) => ({ ...t, pieces: [...t.pieces, { kind: "proposal", proposal }] }));
             break;
           }
           case "ended":
@@ -184,6 +193,8 @@ function TurnCard({ turn }: { turn: Turn }) {
         p.kind === "text" ? (
           // biome-ignore lint/suspicious/noArrayIndexKey: an answer only grows at its end
           <Answer key={i} text={p.text} />
+        ) : p.kind === "proposal" ? (
+          <Proposal key={p.proposal.id} proposal={p.proposal} />
         ) : (
           <Look key={p.id} look={p} over={!open} />
         ),
@@ -209,8 +220,8 @@ function WhatHappens({ ai }: { ai: Ai }) {
     <div className="flex flex-col gap-2 text-sm text-fg-muted">
       <p>
         It can look at servers, projects and logs as you can, but not at files, mail or databases.
-        It can change nothing. It can be wrong and sound sure of it: what it looked at is there to
-        check.
+        It can change nothing by itself: at most, it proposes a step that you do with a click. It
+        can be wrong and sound sure of it: what it looked at is there to check.
       </p>
       <p>
         What it reads goes to {providerName(ai.provider)} ({ai.model}).{" "}

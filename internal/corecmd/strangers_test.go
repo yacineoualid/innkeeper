@@ -894,6 +894,30 @@ func TestDraftSeesNoMore(t *testing.T) {
 		t.Errorf("%d looks go on, %v", open, err)
 	}
 
+	// What a model proposed is done with the rights of whoever clicks. Sue may not start anything anew.
+	question := h.one(`SELECT id FROM ai_questions LIMIT 1`)
+	proposal := func(who string) uuid.UUID {
+		return h.one(`INSERT INTO ai_proposals (question_id, user_id, step, target, title, at) SELECT $1, id, 'restart_app', $2, $3, now() FROM users WHERE name = $3 RETURNING id`, question, berts[optionsv1.Names_NAMES_PROCESS], who)
+	}
+	do := func(who string, id uuid.UUID) answer {
+		return h.call(who, byName["DoProposed"], []byte(`{"id": "`+id.String()+`"}`))
+	}
+	sues := proposal("sue")
+	exec(`UPDATE ai_proposals SET step = 'back_up_now', target = $2 WHERE id = $1`, sues, berts[project])
+	if a := do("sue", sues); a.code != "permission_denied" || a.message != notRole {
+		t.Errorf("Sue does a step: %+v", a)
+	}
+	if a := do("olive", sues); a.code != "failed_precondition" {
+		t.Errorf("Olive does Sue's: %+v", a)
+	}
+	if a := do("bert", sues); a.code != "permission_denied" {
+		t.Errorf("Bert does one: %+v", a)
+	}
+	// Olive may, and hears from the method itself that the server is not there.
+	if a := do("olive", proposal("olive")); a.code != "failed_precondition" || !strings.Contains(a.message, "connected") {
+		t.Errorf("Olive does a step: %+v", a)
+	}
+
 	// Nobody else has a draft made, and nothing was sent.
 	for _, who := range []string{"bert", "gus", "nobody"} {
 		if a := draft(who, bertsTicket); a.code != "permission_denied" {
