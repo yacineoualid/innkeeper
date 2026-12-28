@@ -15,7 +15,7 @@ The same operations are used by the web app, the CLI, node agents, plugins and t
 4. Generated code is committed:
    - Go: `gen/go/...` (protobuf types and Connect stubs);
    - TypeScript: `web/packages/api/src/gen/...` (Protobuf-ES types; clients use `@connectrpc/connect-web`).
-5. A resource-style **REST/JSON** façade with an OpenAPI 3.1 document is added before the public API is promised (P3), by transcoding from `google.api.http` annotations, so there is still one contract.
+5. A resource-style **REST/JSON** façade with an OpenAPI 3.1 document is added before the public API is promised (P3), by transcoding from `google.api.http` annotations, so there is still one contract. ([ADR-0057](0057-for-other-programs.md) has an option of our own in place of those annotations.)
 6. Conventions:
    - Connect services are served under `/rpc/` on the web UI and API listener (for example `/rpc/innkeeper.system.v1.SystemService/GetVersion`), so they never collide with the web app's routes or the future REST façade under `/api/`;
    - errors use Connect error codes, with structured details for field validation;
