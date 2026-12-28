@@ -331,7 +331,9 @@ func written(r RRSet, content string) string {
 	return out
 }
 
-// changes are what leads from the records that are there to those that should be.
+// changes are what leads from the records that are there to those that should be. What goes comes
+// first: PowerDNS makes one change after another, and takes no address at a name that still is an
+// alias, or an alias at one that still has an address.
 func changes(have []apiRRSet, want []RRSet) []apiRRSet {
 	type key struct{ name, typ string }
 	there := map[key]string{}
@@ -342,7 +344,7 @@ func changes(have []apiRRSet, want []RRSet) []apiRRSet {
 		}
 		there[key{r.Name, r.Type}] = normal(RRSet{r.Name, r.Type, r.TTL, contents})
 	}
-	var out []apiRRSet
+	var gone, out []apiRRSet
 	for _, r := range want {
 		k := key{r.Name, r.Type}
 		if there[k] != normal(r) {
@@ -352,10 +354,10 @@ func changes(have []apiRRSet, want []RRSet) []apiRRSet {
 	}
 	for _, r := range have {
 		if _, left := there[key{r.Name, r.Type}]; left {
-			out = append(out, apiRRSet{Name: r.Name, Type: r.Type, ChangeType: "DELETE", Records: []apiRecord{}})
+			gone = append(gone, apiRRSet{Name: r.Name, Type: r.Type, ChangeType: "DELETE", Records: []apiRecord{}})
 		}
 	}
-	return out
+	return append(gone, out...)
 }
 
 // normal writes records in one way, whoever wrote them: PowerDNS writes some in
