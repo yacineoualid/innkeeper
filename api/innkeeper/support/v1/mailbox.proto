@@ -1,0 +1,200 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.support.v1;
+
+import "google/protobuf/timestamp.proto";
+import "innkeeper/options/v1/options.proto";
+import "innkeeper/support/v1/help.proto";
+
+// MailboxService is about what comes to the support by email (ADR-0054).
+service MailboxService {
+  rpc ListSupportMailboxes(ListSupportMailboxesRequest) returns (ListSupportMailboxesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "settings.manage";
+  }
+
+  // ConnectSupportMailbox has Innkeeper fetch emails from a mailbox, once a minute. It signs in there
+  // first, and sends an email to the address to see whether it arrives. What is there already is left
+  // alone. For one that is connected, it saves another password, port or topic.
+  rpc ConnectSupportMailbox(ConnectSupportMailboxRequest) returns (ConnectSupportMailboxResponse) {
+    option (innkeeper.options.v1.permission) = "settings.manage";
+    option (innkeeper.options.v1.step_up) = true;
+  }
+
+  // TrySupportMailbox sends such an email again.
+  rpc TrySupportMailbox(TrySupportMailboxRequest) returns (TrySupportMailboxResponse) {
+    option (innkeeper.options.v1.permission) = "settings.manage";
+  }
+
+  rpc DisconnectSupportMailbox(DisconnectSupportMailboxRequest) returns (DisconnectSupportMailboxResponse) {
+    option (innkeeper.options.v1.permission) = "settings.manage";
+    option (innkeeper.options.v1.step_up) = true;
+  }
+
+  // ListSetAside returns what came and is in no ticket, such as spam.
+  rpc ListSetAside(ListSetAsideRequest) returns (ListSetAsideResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "support.read";
+  }
+
+  // TakeInEmail makes a ticket of one of them.
+  rpc TakeInEmail(TakeInEmailRequest) returns (TakeInEmailResponse) {
+    option (innkeeper.options.v1.permission) = "support.answer";
+  }
+
+  // ReadWholeEmail returns an email as it came, for whoever looks into something odd.
+  rpc ReadWholeEmail(ReadWholeEmailRequest) returns (ReadWholeEmailResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "support.read";
+  }
+
+  rpc ListRefusedSenders(ListRefusedSendersRequest) returns (ListRefusedSendersResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "support.read";
+  }
+
+  // RefuseSender has nothing taken any more from an address or a domain.
+  rpc RefuseSender(RefuseSenderRequest) returns (RefuseSenderResponse) {
+    option (innkeeper.options.v1.permission) = "support.answer";
+  }
+
+  rpc AcceptSender(AcceptSenderRequest) returns (AcceptSenderResponse) {
+    option (innkeeper.options.v1.permission) = "support.answer";
+  }
+}
+
+message SupportMailbox {
+  string id = 1;
+  string address = 2;
+  // What a ticket is about that comes from here.
+  TicketTopic topic = 3;
+  string host = 4;
+  uint32 port = 5;
+  string username = 6;
+  // When Innkeeper was last able to look into it.
+  google.protobuf.Timestamp visited_at = 7;
+  // Why it cannot, for people, and since when. Empty if it can.
+  string problem = 8;
+  google.protobuf.Timestamp problem_since = 9;
+  // When the email left with which it is tried out, and when it came. Unset if it did not.
+  google.protobuf.Timestamp trial_sent_at = 10;
+  google.protobuf.Timestamp trial_came_at = 11;
+}
+
+message ListSupportMailboxesRequest {}
+
+message ListSupportMailboxesResponse {
+  repeated SupportMailbox mailboxes = 1;
+  // Whether there is a relay for emails. Without one, nobody gets an answer.
+  bool emails = 2;
+}
+
+message ConnectSupportMailboxRequest {
+  string address = 1;
+  TicketTopic topic = 2;
+  string host = 3;
+  // 995 if it is not set.
+  uint32 port = 4;
+  // The address if it is empty.
+  string username = 5;
+  string password = 6;
+}
+
+message ConnectSupportMailboxResponse {
+  string id = 1;
+  // How many emails were there already.
+  uint32 before = 2;
+}
+
+message TrySupportMailboxRequest {
+  string id = 1;
+}
+
+message TrySupportMailboxResponse {}
+
+message DisconnectSupportMailboxRequest {
+  string id = 1;
+}
+
+message DisconnectSupportMailboxResponse {}
+
+// SetAsideReason is why an email is in no ticket.
+enum SetAsideReason {
+  SET_ASIDE_REASON_UNSPECIFIED = 0;
+  // The mailbox's own server takes it for spam.
+  SET_ASIDE_REASON_SPAM = 1;
+  // Very many came at once.
+  SET_ASIDE_REASON_MANY = 2;
+  // It cannot be read, or does not say who wrote it.
+  SET_ASIDE_REASON_BROKEN = 3;
+}
+
+message SetAside {
+  string id = 1;
+  SetAsideReason reason = 2;
+  // From whom it says it is. Empty if it does not.
+  string sender = 3;
+  string name = 4;
+  // Whether that is sure.
+  bool sure = 5;
+  string subject = 6;
+  // How its text begins.
+  string text = 7;
+  google.protobuf.Timestamp came_at = 8;
+  // Whether it is here. If it is not, it is only in the mailbox.
+  bool here = 9;
+}
+
+message ListSetAsideRequest {
+  // Counts from 0.
+  uint32 page = 1;
+}
+
+message ListSetAsideResponse {
+  repeated SetAside emails = 1;
+  bool more = 2;
+}
+
+message TakeInEmailRequest {
+  string id = 1;
+}
+
+message TakeInEmailResponse {
+  string ticket_id = 1;
+}
+
+message ReadWholeEmailRequest {
+  // One of the two: a message of a ticket, or an email that was set aside.
+  string message_id = 1;
+  string email_id = 2;
+}
+
+message ReadWholeEmailResponse {
+  bytes email = 1;
+}
+
+message RefusedSender {
+  // An address, or a domain with all below it.
+  string sender = 1;
+  google.protobuf.Timestamp refused_at = 2;
+}
+
+message ListRefusedSendersRequest {}
+
+message ListRefusedSendersResponse {
+  repeated RefusedSender senders = 1;
+}
+
+message RefuseSenderRequest {
+  string sender = 1;
+}
+
+message RefuseSenderResponse {}
+
+message AcceptSenderRequest {
+  string sender = 1;
+}
+
+message AcceptSenderResponse {}

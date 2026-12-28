@@ -17,7 +17,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file innkeeper/support/v1/desk.proto.
  */
 export const file_innkeeper_support_v1_desk: GenFile = /*@__PURE__*/
-  fileDesc("Ch9pbm5rZWVwZXIvc3VwcG9ydC92MS9kZXNrLnByb3RvEhRpbm5rZWVwZXIuc3VwcG9ydC52MSLKAwoGVGlja2V0EgoKAmlkGAEgASgJEg4KBm51bWJlchgCIAEoCRIPCgdzdWJqZWN0GAMgASgJEjAKBXRvcGljGAQgASgOMiEuaW5ua2VlcGVyLnN1cHBvcnQudjEuVGlja2V0VG9waWMSMAoFc3RhdGUYBSABKA4yIS5pbm5rZWVwZXIuc3VwcG9ydC52MS5UaWNrZXRTdGF0ZRITCgtjdXN0b21lcl9pZBgGIAEoCRIVCg1jdXN0b21lcl9uYW1lGAcgASgJEhAKCGFza2VkX2J5GAggASgJEhIKCnByb2plY3RfaWQYCSABKAkSDQoFYWJvdXQYCiABKAkSEwoLdGFrZW5fYnlfaWQYCyABKAkSEAoIdGFrZW5fYnkYDCABKAkSDgoGb25fdG9wGA0gASgIEgwKBGRvd24YDiABKAgSKQoFc2luY2UYDyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCmNyZWF0ZWRfYXQYECABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCmNoYW5nZWRfYXQYESABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIrcBChJMaXN0VGlja2V0c1JlcXVlc3QSMAoFc3RhdGUYASABKA4yIS5pbm5rZWVwZXIuc3VwcG9ydC52MS5UaWNrZXRTdGF0ZRIwCgV0b3BpYxgCIAEoDjIhLmlubmtlZXBlci5zdXBwb3J0LnYxLlRpY2tldFRvcGljEgwKBG1pbmUYAyABKAgSEwoLY3VzdG9tZXJfaWQYBCABKAkSDAoEdGV4dBgFIAEoCRIMCgRwYWdlGAYgASgNIlIKE0xpc3RUaWNrZXRzUmVzcG9uc2USLQoHdGlja2V0cxgBIAMoCzIcLmlubmtlZXBlci5zdXBwb3J0LnYxLlRpY2tldBIMCgRtb3JlGAIgASgIIhUKE0NvdW50VGlja2V0c1JlcXVlc3QiMgoUQ291bnRUaWNrZXRzUmVzcG9uc2USDAoEb3BlbhgBIAEoDRIMCgRtaW5lGAIgASgNIh8KEVJlYWRUaWNrZXRSZXF1ZXN0EgoKAmlkGAEgASgJIp0DChJSZWFkVGlja2V0UmVzcG9uc2USLAoGdGlja2V0GAEgASgLMhwuaW5ua2VlcGVyLnN1cHBvcnQudjEuVGlja2V0EjUKCG1lc3NhZ2VzGAIgAygLMiMuaW5ua2VlcGVyLnN1cHBvcnQudjEuVGlja2V0TWVzc2FnZRIyCgZwZW9wbGUYAyADKAsyIi5pbm5rZWVwZXIuc3VwcG9ydC52MS5UaWNrZXRQZXJzb24SDQoFZHJhZnQYBCABKAkSMQoGZHJhZnRzGAUgAygLMiEuaW5ua2VlcGVyLnN1cHBvcnQudjEuVGlja2V0RHJhZnQSMQoHZm9sbG93cxgGIAEoCzIgLmlubmtlZXBlci5zdXBwb3J0LnYxLlRpY2tldE5hbWUSNQoLZm9sbG93ZWRfYnkYByADKAsyIC5pbm5rZWVwZXIuc3VwcG9ydC52MS5UaWNrZXROYW1lEhMKBmhlbHBlZBgIIAEoCEgAiAEBEhIKCmhlbHBlZF93aHkYCSABKAkSDgoGZW1haWxzGAogASgIQgkKB19oZWxwZWQipAEKDVRpY2tldE1lc3NhZ2USCgoCaWQYASABKAkSNQoEa2luZBgCIAEoDjInLmlubmtlZXBlci5zdXBwb3J0LnYxLlRpY2tldE1lc3NhZ2VLaW5kEgwKBG5hbWUYAyABKAkSDAoEdGV4dBgEIAEoCRImCgJhdBgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDAoEbWluZRgGIAEoCCI8CgxUaWNrZXRQZXJzb24SDAoEbmFtZRgBIAEoCRINCgVlbWFpbBgCIAEoCRIPCgdwcm9ibGVtGAMgASgJIkMKC1RpY2tldERyYWZ0EgwKBG5hbWUYASABKAkSJgoCYXQYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIo4BChJXcml0ZVRpY2tldFJlcXVlc3QSEwoLY3VzdG9tZXJfaWQYASABKAkSMAoFdG9waWMYAiABKA4yIS5pbm5rZWVwZXIuc3VwcG9ydC52MS5UaWNrZXRUb3BpYxIPCgdzdWJqZWN0GAMgASgJEgwKBHRleHQYBCABKAkSEgoKcHJvamVjdF9pZBgFIAEoCSIhChNXcml0ZVRpY2tldFJlc3BvbnNlEgoKAmlkGAEgASgJIk8KE0Fuc3dlclRpY2tldFJlcXVlc3QSCgoCaWQYASABKAkSDAoEdGV4dBgCIAEoCRIPCgdzZWVuX2lkGAMgASgJEg0KBWNsb3NlGAQgASgIIhYKFEFuc3dlclRpY2tldFJlc3BvbnNlIi0KEU5vdGVUaWNrZXRSZXF1ZXN0EgoKAmlkGAEgASgJEgwKBHRleHQYAiABKAkiFAoSTm90ZVRpY2tldFJlc3BvbnNlIi0KEUtlZXBBbnN3ZXJSZXF1ZXN0EgoKAmlkGAEgASgJEgwKBHRleHQYAiABKAkiFAoSS2VlcEFuc3dlclJlc3BvbnNlIjAKEVRha2VUaWNrZXRSZXF1ZXN0EgoKAmlkGAEgASgJEg8KB3VzZXJfaWQYAiABKAkiFAoSVGFrZVRpY2tldFJlc3BvbnNlImMKE0NoYW5nZVRpY2tldFJlcXVlc3QSCgoCaWQYASABKAkSMAoFdG9waWMYAiABKA4yIS5pbm5rZWVwZXIuc3VwcG9ydC52MS5UaWNrZXRUb3BpYxIOCgZvbl90b3AYAyABKAgiFgoUQ2hhbmdlVGlja2V0UmVzcG9uc2UiMAoSQ2xvc2VUaWNrZXRSZXF1ZXN0EgoKAmlkGAEgASgJEg4KBmNsb3NlZBgCIAEoCCIVChNDbG9zZVRpY2tldFJlc3BvbnNlIiEKE0RlbGV0ZVRpY2tldFJlcXVlc3QSCgoCaWQYASABKAkiFgoURGVsZXRlVGlja2V0UmVzcG9uc2UiMwoMRGVza1NldHRpbmdzEg8KB29mZmVyZWQYASABKAgSEgoKa2VlcF95ZWFycxgCIAEoDSIZChdSZWFkRGVza1NldHRpbmdzUmVxdWVzdCJQChhSZWFkRGVza1NldHRpbmdzUmVzcG9uc2USNAoIc2V0dGluZ3MYASABKAsyIi5pbm5rZWVwZXIuc3VwcG9ydC52MS5EZXNrU2V0dGluZ3MiTwoXU2F2ZURlc2tTZXR0aW5nc1JlcXVlc3QSNAoIc2V0dGluZ3MYASABKAsyIi5pbm5rZWVwZXIuc3VwcG9ydC52MS5EZXNrU2V0dGluZ3MiGgoYU2F2ZURlc2tTZXR0aW5nc1Jlc3BvbnNlKpcBChFUaWNrZXRNZXNzYWdlS2luZBIjCh9USUNLRVRfTUVTU0FHRV9LSU5EX1VOU1BFQ0lGSUVEEAASIAocVElDS0VUX01FU1NBR0VfS0lORF9DVVNUT01FUhABEh0KGVRJQ0tFVF9NRVNTQUdFX0tJTkRfU1RBRkYQAhIcChhUSUNLRVRfTUVTU0FHRV9LSU5EX05PVEUQAzLODAoLRGVza1NlcnZpY2USdwoLTGlzdFRpY2tldHMSKC5pbm5rZWVwZXIuc3VwcG9ydC52MS5MaXN0VGlja2V0c1JlcXVlc3QaKS5pbm5rZWVwZXIuc3VwcG9ydC52MS5MaXN0VGlja2V0c1Jlc3BvbnNlIhOQAgHS8xgMc3VwcG9ydC5yZWFkEnoKDENvdW50VGlja2V0cxIpLmlubmtlZXBlci5zdXBwb3J0LnYxLkNvdW50VGlja2V0c1JlcXVlc3QaKi5pbm5rZWVwZXIuc3VwcG9ydC52MS5Db3VudFRpY2tldHNSZXNwb25zZSITkAIB0vMYDHN1cHBvcnQucmVhZBJ0CgpSZWFkVGlja2V0EicuaW5ua2VlcGVyLnN1cHBvcnQudjEuUmVhZFRpY2tldFJlcXVlc3QaKC5pbm5rZWVwZXIuc3VwcG9ydC52MS5SZWFkVGlja2V0UmVzcG9uc2UiE5ACAdLzGAxzdXBwb3J0LnJlYWQSdgoLV3JpdGVUaWNrZXQSKC5pbm5rZWVwZXIuc3VwcG9ydC52MS5Xcml0ZVRpY2tldFJlcXVlc3QaKS5pbm5rZWVwZXIuc3VwcG9ydC52MS5Xcml0ZVRpY2tldFJlc3BvbnNlIhLS8xgOc3VwcG9ydC5hbnN3ZXISeQoMQW5zd2VyVGlja2V0EikuaW5ua2VlcGVyLnN1cHBvcnQudjEuQW5zd2VyVGlja2V0UmVxdWVzdBoqLmlubmtlZXBlci5zdXBwb3J0LnYxLkFuc3dlclRpY2tldFJlc3BvbnNlIhLS8xgOc3VwcG9ydC5hbnN3ZXIScwoKTm90ZVRpY2tldBInLmlubmtlZXBlci5zdXBwb3J0LnYxLk5vdGVUaWNrZXRSZXF1ZXN0GiguaW5ua2VlcGVyLnN1cHBvcnQudjEuTm90ZVRpY2tldFJlc3BvbnNlIhLS8xgOc3VwcG9ydC5hbnN3ZXIScwoKS2VlcEFuc3dlchInLmlubmtlZXBlci5zdXBwb3J0LnYxLktlZXBBbnN3ZXJSZXF1ZXN0GiguaW5ua2VlcGVyLnN1cHBvcnQudjEuS2VlcEFuc3dlclJlc3BvbnNlIhLS8xgOc3VwcG9ydC5hbnN3ZXIScwoKVGFrZVRpY2tldBInLmlubmtlZXBlci5zdXBwb3J0LnYxLlRha2VUaWNrZXRSZXF1ZXN0GiguaW5ua2VlcGVyLnN1cHBvcnQudjEuVGFrZVRpY2tldFJlc3BvbnNlIhLS8xgOc3VwcG9ydC5hbnN3ZXISeQoMQ2hhbmdlVGlja2V0EikuaW5ua2VlcGVyLnN1cHBvcnQudjEuQ2hhbmdlVGlja2V0UmVxdWVzdBoqLmlubmtlZXBlci5zdXBwb3J0LnYxLkNoYW5nZVRpY2tldFJlc3BvbnNlIhLS8xgOc3VwcG9ydC5hbnN3ZXISdgoLQ2xvc2VUaWNrZXQSKC5pbm5rZWVwZXIuc3VwcG9ydC52MS5DbG9zZVRpY2tldFJlcXVlc3QaKS5pbm5rZWVwZXIuc3VwcG9ydC52MS5DbG9zZVRpY2tldFJlc3BvbnNlIhLS8xgOc3VwcG9ydC5hbnN3ZXISfQoMRGVsZXRlVGlja2V0EikuaW5ua2VlcGVyLnN1cHBvcnQudjEuRGVsZXRlVGlja2V0UmVxdWVzdBoqLmlubmtlZXBlci5zdXBwb3J0LnYxLkRlbGV0ZVRpY2tldFJlc3BvbnNlIhbS8xgOc3VwcG9ydC5hbnN3ZXLY8xgBEoYBChBSZWFkRGVza1NldHRpbmdzEi0uaW5ua2VlcGVyLnN1cHBvcnQudjEuUmVhZERlc2tTZXR0aW5nc1JlcXVlc3QaLi5pbm5rZWVwZXIuc3VwcG9ydC52MS5SZWFkRGVza1NldHRpbmdzUmVzcG9uc2UiE5ACAdLzGAxzdXBwb3J0LnJlYWQShgEKEFNhdmVEZXNrU2V0dGluZ3MSLS5pbm5rZWVwZXIuc3VwcG9ydC52MS5TYXZlRGVza1NldHRpbmdzUmVxdWVzdBouLmlubmtlZXBlci5zdXBwb3J0LnYxLlNhdmVEZXNrU2V0dGluZ3NSZXNwb25zZSIT0vMYD3NldHRpbmdzLm1hbmFnZULgAQoYY29tLmlubmtlZXBlci5zdXBwb3J0LnYxQglEZXNrUHJvdG9QAVpHZ2l0aHViLmNvbS95YWNpbmVvdWFsaWQvaW5ua2VlcGVyL2dlbi9nby9pbm5rZWVwZXIvc3VwcG9ydC92MTtzdXBwb3J0djGiAgNJU1iqAhRJbm5rZWVwZXIuU3VwcG9ydC5WMcoCFElubmtlZXBlclxTdXBwb3J0XFYx4gIgSW5ua2VlcGVyXFN1cHBvcnRcVjFcR1BCTWV0YWRhdGHqAhZJbm5rZWVwZXI6OlN1cHBvcnQ6OlYxYgZwcm90bzM", [file_google_protobuf_timestamp, file_innkeeper_options_v1_options, file_innkeeper_support_v1_help]);
+  fileDesc("Ch9pbm5rZWVwZXIvc3VwcG9ydC92MS9kZXNrLnByb3RvEhRpbm5rZWVwZXIuc3VwcG9ydC52MSLqAwoGVGlja2V0EgoKAmlkGAEgASgJEg4KBm51bWJlchgCIAEoCRIPCgdzdWJqZWN0GAMgASgJEjAKBXRvcGljGAQgASgOMiEuaW5ua2VlcGVyLnN1cHBvcnQudjEuVGlja2V0VG9waWMSMAoFc3RhdGUYBSABKA4yIS5pbm5rZWVwZXIuc3VwcG9ydC52MS5UaWNrZXRTdGF0ZRITCgtjdXN0b21lcl9pZBgGIAEoCRIVCg1jdXN0b21lcl9uYW1lGAcgASgJEhAKCGFza2VkX2J5GAggASgJEhIKCnByb2plY3RfaWQYCSABKAkSDQoFYWJvdXQYCiABKAkSEwoLdGFrZW5fYnlfaWQYCyABKAkSEAoIdGFrZW5fYnkYDCABKAkSDgoGb25fdG9wGA0gASgIEgwKBGRvd24YDiABKAgSKQoFc2luY2UYDyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCmNyZWF0ZWRfYXQYECABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCmNoYW5nZWRfYXQYESABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg4KBnNlbmRlchgSIAEoCRIOCgZ1bnN1cmUYEyABKAgiOwoYU2V0VGlja2V0Q3VzdG9tZXJSZXF1ZXN0EgoKAmlkGAEgASgJEhMKC2N1c3RvbWVyX2lkGAIgASgJIhsKGVNldFRpY2tldEN1c3RvbWVyUmVzcG9uc2UiNQoWQWRkVGlja2V0V3JpdGVyUmVxdWVzdBIKCgJpZBgBIAEoCRIPCgdhZGRyZXNzGAIgASgJIhkKF0FkZFRpY2tldFdyaXRlclJlc3BvbnNlIjgKGVJlbW92ZVRpY2tldFdyaXRlclJlcXVlc3QSCgoCaWQYASABKAkSDwoHYWRkcmVzcxgCIAEoCSIcChpSZW1vdmVUaWNrZXRXcml0ZXJSZXNwb25zZSK3AQoSTGlzdFRpY2tldHNSZXF1ZXN0EjAKBXN0YXRlGAEgASgOMiEuaW5ua2VlcGVyLnN1cHBvcnQudjEuVGlja2V0U3RhdGUSMAoFdG9waWMYAiABKA4yIS5pbm5rZWVwZXIuc3VwcG9ydC52MS5UaWNrZXRUb3BpYxIMCgRtaW5lGAMgASgIEhMKC2N1c3RvbWVyX2lkGAQgASgJEgwKBHRleHQYBSABKAkSDAoEcGFnZRgGIAEoDSJSChNMaXN0VGlja2V0c1Jlc3BvbnNlEi0KB3RpY2tldHMYASADKAsyHC5pbm5rZWVwZXIuc3VwcG9ydC52MS5UaWNrZXQSDAoEbW9yZRgCIAEoCCIVChNDb3VudFRpY2tldHNSZXF1ZXN0IkEKFENvdW50VGlja2V0c1Jlc3BvbnNlEgwKBG9wZW4YASABKA0SDAoEbWluZRgCIAEoDRINCgVhc2lkZRgDIAEoDSIfChFSZWFkVGlja2V0UmVxdWVzdBIKCgJpZBgBIAEoCSLRAwoSUmVhZFRpY2tldFJlc3BvbnNlEiwKBnRpY2tldBgBIAEoCzIcLmlubmtlZXBlci5zdXBwb3J0LnYxLlRpY2tldBI1CghtZXNzYWdlcxgCIAMoCzIjLmlubmtlZXBlci5zdXBwb3J0LnYxLlRpY2tldE1lc3NhZ2USMgoGcGVvcGxlGAMgAygLMiIuaW5ua2VlcGVyLnN1cHBvcnQudjEuVGlja2V0UGVyc29uEg0KBWRyYWZ0GAQgASgJEjEKBmRyYWZ0cxgFIAMoCzIhLmlubmtlZXBlci5zdXBwb3J0LnYxLlRpY2tldERyYWZ0EjEKB2ZvbGxvd3MYBiABKAsyIC5pbm5rZWVwZXIuc3VwcG9ydC52MS5UaWNrZXROYW1lEjUKC2ZvbGxvd2VkX2J5GAcgAygLMiAuaW5ua2VlcGVyLnN1cHBvcnQudjEuVGlja2V0TmFtZRITCgZoZWxwZWQYCCABKAhIAIgBARISCgpoZWxwZWRfd2h5GAkgASgJEg4KBmVtYWlscxgKIAEoCBIyCgdndWVzc2VzGAsgAygLMiEuaW5ua2VlcGVyLnN1cHBvcnQudjEuVGlja2V0R3Vlc3NCCQoHX2hlbHBlZCJaCgtUaWNrZXRHdWVzcxIPCgdhZGRyZXNzGAEgASgJEg4KBnBlcnNvbhgCIAEoCRITCgtjdXN0b21lcl9pZBgDIAEoCRIVCg1jdXN0b21lcl9uYW1lGAQgASgJIqQCCg1UaWNrZXRNZXNzYWdlEgoKAmlkGAEgASgJEjUKBGtpbmQYAiABKA4yJy5pbm5rZWVwZXIuc3VwcG9ydC52MS5UaWNrZXRNZXNzYWdlS2luZBIMCgRuYW1lGAMgASgJEgwKBHRleHQYBCABKAkSJgoCYXQYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEgwKBG1pbmUYBiABKAgSDgoGc2VuZGVyGAcgASgJEhEKBHN1cmUYCCABKAhIAIgBARIOCgZoaWRkZW4YCSABKAgSDgoGcXVvdGVkGAogASgJEhAKCGxlZnRfb3V0GAsgAygJEhEKCXRvb19sYXJnZRgMIAEoCBINCgV3aG9sZRgNIAEoCEIHCgVfc3VyZSJNCgxUaWNrZXRQZXJzb24SDAoEbmFtZRgBIAEoCRINCgVlbWFpbBgCIAEoCRIPCgdwcm9ibGVtGAMgASgJEg8KB291dHNpZGUYBCABKAgiQwoLVGlja2V0RHJhZnQSDAoEbmFtZRgBIAEoCRImCgJhdBgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAijgEKEldyaXRlVGlja2V0UmVxdWVzdBITCgtjdXN0b21lcl9pZBgBIAEoCRIwCgV0b3BpYxgCIAEoDjIhLmlubmtlZXBlci5zdXBwb3J0LnYxLlRpY2tldFRvcGljEg8KB3N1YmplY3QYAyABKAkSDAoEdGV4dBgEIAEoCRISCgpwcm9qZWN0X2lkGAUgASgJIiEKE1dyaXRlVGlja2V0UmVzcG9uc2USCgoCaWQYASABKAkiTwoTQW5zd2VyVGlja2V0UmVxdWVzdBIKCgJpZBgBIAEoCRIMCgR0ZXh0GAIgASgJEg8KB3NlZW5faWQYAyABKAkSDQoFY2xvc2UYBCABKAgiFgoUQW5zd2VyVGlja2V0UmVzcG9uc2UiLQoRTm90ZVRpY2tldFJlcXVlc3QSCgoCaWQYASABKAkSDAoEdGV4dBgCIAEoCSIUChJOb3RlVGlja2V0UmVzcG9uc2UiLQoRS2VlcEFuc3dlclJlcXVlc3QSCgoCaWQYASABKAkSDAoEdGV4dBgCIAEoCSIUChJLZWVwQW5zd2VyUmVzcG9uc2UiMAoRVGFrZVRpY2tldFJlcXVlc3QSCgoCaWQYASABKAkSDwoHdXNlcl9pZBgCIAEoCSIUChJUYWtlVGlja2V0UmVzcG9uc2UiYwoTQ2hhbmdlVGlja2V0UmVxdWVzdBIKCgJpZBgBIAEoCRIwCgV0b3BpYxgCIAEoDjIhLmlubmtlZXBlci5zdXBwb3J0LnYxLlRpY2tldFRvcGljEg4KBm9uX3RvcBgDIAEoCCIWChRDaGFuZ2VUaWNrZXRSZXNwb25zZSIwChJDbG9zZVRpY2tldFJlcXVlc3QSCgoCaWQYASABKAkSDgoGY2xvc2VkGAIgASgIIhUKE0Nsb3NlVGlja2V0UmVzcG9uc2UiIQoTRGVsZXRlVGlja2V0UmVxdWVzdBIKCgJpZBgBIAEoCSIWChREZWxldGVUaWNrZXRSZXNwb25zZSIzCgxEZXNrU2V0dGluZ3MSDwoHb2ZmZXJlZBgBIAEoCBISCgprZWVwX3llYXJzGAIgASgNIhkKF1JlYWREZXNrU2V0dGluZ3NSZXF1ZXN0IlAKGFJlYWREZXNrU2V0dGluZ3NSZXNwb25zZRI0CghzZXR0aW5ncxgBIAEoCzIiLmlubmtlZXBlci5zdXBwb3J0LnYxLkRlc2tTZXR0aW5ncyJPChdTYXZlRGVza1NldHRpbmdzUmVxdWVzdBI0CghzZXR0aW5ncxgBIAEoCzIiLmlubmtlZXBlci5zdXBwb3J0LnYxLkRlc2tTZXR0aW5ncyIaChhTYXZlRGVza1NldHRpbmdzUmVzcG9uc2UqlwEKEVRpY2tldE1lc3NhZ2VLaW5kEiMKH1RJQ0tFVF9NRVNTQUdFX0tJTkRfVU5TUEVDSUZJRUQQABIgChxUSUNLRVRfTUVTU0FHRV9LSU5EX0NVU1RPTUVSEAESHQoZVElDS0VUX01FU1NBR0VfS0lORF9TVEFGRhACEhwKGFRJQ0tFVF9NRVNTQUdFX0tJTkRfTk9URRADMuwPCgtEZXNrU2VydmljZRJ3CgtMaXN0VGlja2V0cxIoLmlubmtlZXBlci5zdXBwb3J0LnYxLkxpc3RUaWNrZXRzUmVxdWVzdBopLmlubmtlZXBlci5zdXBwb3J0LnYxLkxpc3RUaWNrZXRzUmVzcG9uc2UiE5ACAdLzGAxzdXBwb3J0LnJlYWQSegoMQ291bnRUaWNrZXRzEikuaW5ua2VlcGVyLnN1cHBvcnQudjEuQ291bnRUaWNrZXRzUmVxdWVzdBoqLmlubmtlZXBlci5zdXBwb3J0LnYxLkNvdW50VGlja2V0c1Jlc3BvbnNlIhOQAgHS8xgMc3VwcG9ydC5yZWFkEnQKClJlYWRUaWNrZXQSJy5pbm5rZWVwZXIuc3VwcG9ydC52MS5SZWFkVGlja2V0UmVxdWVzdBooLmlubmtlZXBlci5zdXBwb3J0LnYxLlJlYWRUaWNrZXRSZXNwb25zZSITkAIB0vMYDHN1cHBvcnQucmVhZBJ2CgtXcml0ZVRpY2tldBIoLmlubmtlZXBlci5zdXBwb3J0LnYxLldyaXRlVGlja2V0UmVxdWVzdBopLmlubmtlZXBlci5zdXBwb3J0LnYxLldyaXRlVGlja2V0UmVzcG9uc2UiEtLzGA5zdXBwb3J0LmFuc3dlchJ5CgxBbnN3ZXJUaWNrZXQSKS5pbm5rZWVwZXIuc3VwcG9ydC52MS5BbnN3ZXJUaWNrZXRSZXF1ZXN0GiouaW5ua2VlcGVyLnN1cHBvcnQudjEuQW5zd2VyVGlja2V0UmVzcG9uc2UiEtLzGA5zdXBwb3J0LmFuc3dlchJzCgpOb3RlVGlja2V0EicuaW5ua2VlcGVyLnN1cHBvcnQudjEuTm90ZVRpY2tldFJlcXVlc3QaKC5pbm5rZWVwZXIuc3VwcG9ydC52MS5Ob3RlVGlja2V0UmVzcG9uc2UiEtLzGA5zdXBwb3J0LmFuc3dlchJzCgpLZWVwQW5zd2VyEicuaW5ua2VlcGVyLnN1cHBvcnQudjEuS2VlcEFuc3dlclJlcXVlc3QaKC5pbm5rZWVwZXIuc3VwcG9ydC52MS5LZWVwQW5zd2VyUmVzcG9uc2UiEtLzGA5zdXBwb3J0LmFuc3dlchJzCgpUYWtlVGlja2V0EicuaW5ua2VlcGVyLnN1cHBvcnQudjEuVGFrZVRpY2tldFJlcXVlc3QaKC5pbm5rZWVwZXIuc3VwcG9ydC52MS5UYWtlVGlja2V0UmVzcG9uc2UiEtLzGA5zdXBwb3J0LmFuc3dlchJ5CgxDaGFuZ2VUaWNrZXQSKS5pbm5rZWVwZXIuc3VwcG9ydC52MS5DaGFuZ2VUaWNrZXRSZXF1ZXN0GiouaW5ua2VlcGVyLnN1cHBvcnQudjEuQ2hhbmdlVGlja2V0UmVzcG9uc2UiEtLzGA5zdXBwb3J0LmFuc3dlchJ2CgtDbG9zZVRpY2tldBIoLmlubmtlZXBlci5zdXBwb3J0LnYxLkNsb3NlVGlja2V0UmVxdWVzdBopLmlubmtlZXBlci5zdXBwb3J0LnYxLkNsb3NlVGlja2V0UmVzcG9uc2UiEtLzGA5zdXBwb3J0LmFuc3dlchKIAQoRU2V0VGlja2V0Q3VzdG9tZXISLi5pbm5rZWVwZXIuc3VwcG9ydC52MS5TZXRUaWNrZXRDdXN0b21lclJlcXVlc3QaLy5pbm5rZWVwZXIuc3VwcG9ydC52MS5TZXRUaWNrZXRDdXN0b21lclJlc3BvbnNlIhLS8xgOc3VwcG9ydC5hbnN3ZXISggEKD0FkZFRpY2tldFdyaXRlchIsLmlubmtlZXBlci5zdXBwb3J0LnYxLkFkZFRpY2tldFdyaXRlclJlcXVlc3QaLS5pbm5rZWVwZXIuc3VwcG9ydC52MS5BZGRUaWNrZXRXcml0ZXJSZXNwb25zZSIS0vMYDnN1cHBvcnQuYW5zd2VyEosBChJSZW1vdmVUaWNrZXRXcml0ZXISLy5pbm5rZWVwZXIuc3VwcG9ydC52MS5SZW1vdmVUaWNrZXRXcml0ZXJSZXF1ZXN0GjAuaW5ua2VlcGVyLnN1cHBvcnQudjEuUmVtb3ZlVGlja2V0V3JpdGVyUmVzcG9uc2UiEtLzGA5zdXBwb3J0LmFuc3dlchJ9CgxEZWxldGVUaWNrZXQSKS5pbm5rZWVwZXIuc3VwcG9ydC52MS5EZWxldGVUaWNrZXRSZXF1ZXN0GiouaW5ua2VlcGVyLnN1cHBvcnQudjEuRGVsZXRlVGlja2V0UmVzcG9uc2UiFtLzGA5zdXBwb3J0LmFuc3dlctjzGAEShgEKEFJlYWREZXNrU2V0dGluZ3MSLS5pbm5rZWVwZXIuc3VwcG9ydC52MS5SZWFkRGVza1NldHRpbmdzUmVxdWVzdBouLmlubmtlZXBlci5zdXBwb3J0LnYxLlJlYWREZXNrU2V0dGluZ3NSZXNwb25zZSITkAIB0vMYDHN1cHBvcnQucmVhZBKGAQoQU2F2ZURlc2tTZXR0aW5ncxItLmlubmtlZXBlci5zdXBwb3J0LnYxLlNhdmVEZXNrU2V0dGluZ3NSZXF1ZXN0Gi4uaW5ua2VlcGVyLnN1cHBvcnQudjEuU2F2ZURlc2tTZXR0aW5nc1Jlc3BvbnNlIhPS8xgPc2V0dGluZ3MubWFuYWdlQuABChhjb20uaW5ua2VlcGVyLnN1cHBvcnQudjFCCURlc2tQcm90b1ABWkdnaXRodWIuY29tL3lhY2luZW91YWxpZC9pbm5rZWVwZXIvZ2VuL2dvL2lubmtlZXBlci9zdXBwb3J0L3YxO3N1cHBvcnR2MaICA0lTWKoCFElubmtlZXBlci5TdXBwb3J0LlYxygIUSW5ua2VlcGVyXFN1cHBvcnRcVjHiAiBJbm5rZWVwZXJcU3VwcG9ydFxWMVxHUEJNZXRhZGF0YeoCFklubmtlZXBlcjo6U3VwcG9ydDo6VjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_innkeeper_options_v1_options, file_innkeeper_support_v1_help]);
 
 /**
  * Ticket is a ticket as the staff see it.
@@ -121,6 +121,20 @@ export type Ticket = Message<"innkeeper.support.v1.Ticket"> & {
    * @generated from field: google.protobuf.Timestamp changed_at = 17;
    */
   changedAt?: Timestamp | undefined;
+
+  /**
+   * The address that wrote it, if nobody with an account did, as far as we know.
+   *
+   * @generated from field: string sender = 18;
+   */
+  sender: string;
+
+  /**
+   * There is something in it of which nobody knows whether it is from them. The customer does not see it.
+   *
+   * @generated from field: bool unsure = 19;
+   */
+  unsure: boolean;
 };
 
 /**
@@ -129,6 +143,111 @@ export type Ticket = Message<"innkeeper.support.v1.Ticket"> & {
  */
 export const TicketSchema: GenMessage<Ticket> = /*@__PURE__*/
   messageDesc(file_innkeeper_support_v1_desk, 0);
+
+/**
+ * @generated from message innkeeper.support.v1.SetTicketCustomerRequest
+ */
+export type SetTicketCustomerRequest = Message<"innkeeper.support.v1.SetTicketCustomerRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string customer_id = 2;
+   */
+  customerId: string;
+};
+
+/**
+ * Describes the message innkeeper.support.v1.SetTicketCustomerRequest.
+ * Use `create(SetTicketCustomerRequestSchema)` to create a new message.
+ */
+export const SetTicketCustomerRequestSchema: GenMessage<SetTicketCustomerRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_support_v1_desk, 1);
+
+/**
+ * @generated from message innkeeper.support.v1.SetTicketCustomerResponse
+ */
+export type SetTicketCustomerResponse = Message<"innkeeper.support.v1.SetTicketCustomerResponse"> & {
+};
+
+/**
+ * Describes the message innkeeper.support.v1.SetTicketCustomerResponse.
+ * Use `create(SetTicketCustomerResponseSchema)` to create a new message.
+ */
+export const SetTicketCustomerResponseSchema: GenMessage<SetTicketCustomerResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_support_v1_desk, 2);
+
+/**
+ * @generated from message innkeeper.support.v1.AddTicketWriterRequest
+ */
+export type AddTicketWriterRequest = Message<"innkeeper.support.v1.AddTicketWriterRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string address = 2;
+   */
+  address: string;
+};
+
+/**
+ * Describes the message innkeeper.support.v1.AddTicketWriterRequest.
+ * Use `create(AddTicketWriterRequestSchema)` to create a new message.
+ */
+export const AddTicketWriterRequestSchema: GenMessage<AddTicketWriterRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_support_v1_desk, 3);
+
+/**
+ * @generated from message innkeeper.support.v1.AddTicketWriterResponse
+ */
+export type AddTicketWriterResponse = Message<"innkeeper.support.v1.AddTicketWriterResponse"> & {
+};
+
+/**
+ * Describes the message innkeeper.support.v1.AddTicketWriterResponse.
+ * Use `create(AddTicketWriterResponseSchema)` to create a new message.
+ */
+export const AddTicketWriterResponseSchema: GenMessage<AddTicketWriterResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_support_v1_desk, 4);
+
+/**
+ * @generated from message innkeeper.support.v1.RemoveTicketWriterRequest
+ */
+export type RemoveTicketWriterRequest = Message<"innkeeper.support.v1.RemoveTicketWriterRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string address = 2;
+   */
+  address: string;
+};
+
+/**
+ * Describes the message innkeeper.support.v1.RemoveTicketWriterRequest.
+ * Use `create(RemoveTicketWriterRequestSchema)` to create a new message.
+ */
+export const RemoveTicketWriterRequestSchema: GenMessage<RemoveTicketWriterRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_support_v1_desk, 5);
+
+/**
+ * @generated from message innkeeper.support.v1.RemoveTicketWriterResponse
+ */
+export type RemoveTicketWriterResponse = Message<"innkeeper.support.v1.RemoveTicketWriterResponse"> & {
+};
+
+/**
+ * Describes the message innkeeper.support.v1.RemoveTicketWriterResponse.
+ * Use `create(RemoveTicketWriterResponseSchema)` to create a new message.
+ */
+export const RemoveTicketWriterResponseSchema: GenMessage<RemoveTicketWriterResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_support_v1_desk, 6);
 
 /**
  * @generated from message innkeeper.support.v1.ListTicketsRequest
@@ -178,7 +297,7 @@ export type ListTicketsRequest = Message<"innkeeper.support.v1.ListTicketsReques
  * Use `create(ListTicketsRequestSchema)` to create a new message.
  */
 export const ListTicketsRequestSchema: GenMessage<ListTicketsRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_support_v1_desk, 1);
+  messageDesc(file_innkeeper_support_v1_desk, 7);
 
 /**
  * @generated from message innkeeper.support.v1.ListTicketsResponse
@@ -200,7 +319,7 @@ export type ListTicketsResponse = Message<"innkeeper.support.v1.ListTicketsRespo
  * Use `create(ListTicketsResponseSchema)` to create a new message.
  */
 export const ListTicketsResponseSchema: GenMessage<ListTicketsResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_support_v1_desk, 2);
+  messageDesc(file_innkeeper_support_v1_desk, 8);
 
 /**
  * @generated from message innkeeper.support.v1.CountTicketsRequest
@@ -213,7 +332,7 @@ export type CountTicketsRequest = Message<"innkeeper.support.v1.CountTicketsRequ
  * Use `create(CountTicketsRequestSchema)` to create a new message.
  */
 export const CountTicketsRequestSchema: GenMessage<CountTicketsRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_support_v1_desk, 3);
+  messageDesc(file_innkeeper_support_v1_desk, 9);
 
 /**
  * @generated from message innkeeper.support.v1.CountTicketsResponse
@@ -232,6 +351,13 @@ export type CountTicketsResponse = Message<"innkeeper.support.v1.CountTicketsRes
    * @generated from field: uint32 mine = 2;
    */
   mine: number;
+
+  /**
+   * Emails that were set aside, and are in no ticket.
+   *
+   * @generated from field: uint32 aside = 3;
+   */
+  aside: number;
 };
 
 /**
@@ -239,7 +365,7 @@ export type CountTicketsResponse = Message<"innkeeper.support.v1.CountTicketsRes
  * Use `create(CountTicketsResponseSchema)` to create a new message.
  */
 export const CountTicketsResponseSchema: GenMessage<CountTicketsResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_support_v1_desk, 4);
+  messageDesc(file_innkeeper_support_v1_desk, 10);
 
 /**
  * @generated from message innkeeper.support.v1.ReadTicketRequest
@@ -256,7 +382,7 @@ export type ReadTicketRequest = Message<"innkeeper.support.v1.ReadTicketRequest"
  * Use `create(ReadTicketRequestSchema)` to create a new message.
  */
 export const ReadTicketRequestSchema: GenMessage<ReadTicketRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_support_v1_desk, 5);
+  messageDesc(file_innkeeper_support_v1_desk, 11);
 
 /**
  * @generated from message innkeeper.support.v1.ReadTicketResponse
@@ -321,6 +447,13 @@ export type ReadTicketResponse = Message<"innkeeper.support.v1.ReadTicketRespons
    * @generated from field: bool emails = 10;
    */
   emails: boolean;
+
+  /**
+   * Whose it may be, if nobody knows: customers with whom somebody is who has the address of a writer.
+   *
+   * @generated from field: repeated innkeeper.support.v1.TicketGuess guesses = 11;
+   */
+  guesses: TicketGuess[];
 };
 
 /**
@@ -328,7 +461,39 @@ export type ReadTicketResponse = Message<"innkeeper.support.v1.ReadTicketRespons
  * Use `create(ReadTicketResponseSchema)` to create a new message.
  */
 export const ReadTicketResponseSchema: GenMessage<ReadTicketResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_support_v1_desk, 6);
+  messageDesc(file_innkeeper_support_v1_desk, 12);
+
+/**
+ * @generated from message innkeeper.support.v1.TicketGuess
+ */
+export type TicketGuess = Message<"innkeeper.support.v1.TicketGuess"> & {
+  /**
+   * @generated from field: string address = 1;
+   */
+  address: string;
+
+  /**
+   * @generated from field: string person = 2;
+   */
+  person: string;
+
+  /**
+   * @generated from field: string customer_id = 3;
+   */
+  customerId: string;
+
+  /**
+   * @generated from field: string customer_name = 4;
+   */
+  customerName: string;
+};
+
+/**
+ * Describes the message innkeeper.support.v1.TicketGuess.
+ * Use `create(TicketGuessSchema)` to create a new message.
+ */
+export const TicketGuessSchema: GenMessage<TicketGuess> = /*@__PURE__*/
+  messageDesc(file_innkeeper_support_v1_desk, 13);
 
 /**
  * @generated from message innkeeper.support.v1.TicketMessage
@@ -365,6 +530,55 @@ export type TicketMessage = Message<"innkeeper.support.v1.TicketMessage"> & {
    * @generated from field: bool mine = 6;
    */
   mine: boolean;
+
+  /**
+   * The address that it says it is from, if it came by email.
+   *
+   * @generated from field: string sender = 7;
+   */
+  sender: string;
+
+  /**
+   * Whether that is sure. Unset if it did not come by email.
+   *
+   * @generated from field: optional bool sure = 8;
+   */
+  sure?: boolean | undefined;
+
+  /**
+   * The customer does not see it.
+   *
+   * @generated from field: bool hidden = 9;
+   */
+  hidden: boolean;
+
+  /**
+   * What it repeats from before.
+   *
+   * @generated from field: string quoted = 10;
+   */
+  quoted: string;
+
+  /**
+   * What the files are called that came along, and are not here.
+   *
+   * @generated from field: repeated string left_out = 11;
+   */
+  leftOut: string[];
+
+  /**
+   * It was too large, so that only its subject is here.
+   *
+   * @generated from field: bool too_large = 12;
+   */
+  tooLarge: boolean;
+
+  /**
+   * Whether the whole email can be read still.
+   *
+   * @generated from field: bool whole = 13;
+   */
+  whole: boolean;
 };
 
 /**
@@ -372,7 +586,7 @@ export type TicketMessage = Message<"innkeeper.support.v1.TicketMessage"> & {
  * Use `create(TicketMessageSchema)` to create a new message.
  */
 export const TicketMessageSchema: GenMessage<TicketMessage> = /*@__PURE__*/
-  messageDesc(file_innkeeper_support_v1_desk, 7);
+  messageDesc(file_innkeeper_support_v1_desk, 14);
 
 /**
  * @generated from message innkeeper.support.v1.TicketPerson
@@ -394,6 +608,13 @@ export type TicketPerson = Message<"innkeeper.support.v1.TicketPerson"> & {
    * @generated from field: string problem = 3;
    */
   problem: string;
+
+  /**
+   * They have no account, or nobody knows whether it is theirs: the answers go to the address.
+   *
+   * @generated from field: bool outside = 4;
+   */
+  outside: boolean;
 };
 
 /**
@@ -401,7 +622,7 @@ export type TicketPerson = Message<"innkeeper.support.v1.TicketPerson"> & {
  * Use `create(TicketPersonSchema)` to create a new message.
  */
 export const TicketPersonSchema: GenMessage<TicketPerson> = /*@__PURE__*/
-  messageDesc(file_innkeeper_support_v1_desk, 8);
+  messageDesc(file_innkeeper_support_v1_desk, 15);
 
 /**
  * @generated from message innkeeper.support.v1.TicketDraft
@@ -423,7 +644,7 @@ export type TicketDraft = Message<"innkeeper.support.v1.TicketDraft"> & {
  * Use `create(TicketDraftSchema)` to create a new message.
  */
 export const TicketDraftSchema: GenMessage<TicketDraft> = /*@__PURE__*/
-  messageDesc(file_innkeeper_support_v1_desk, 9);
+  messageDesc(file_innkeeper_support_v1_desk, 16);
 
 /**
  * @generated from message innkeeper.support.v1.WriteTicketRequest
@@ -460,7 +681,7 @@ export type WriteTicketRequest = Message<"innkeeper.support.v1.WriteTicketReques
  * Use `create(WriteTicketRequestSchema)` to create a new message.
  */
 export const WriteTicketRequestSchema: GenMessage<WriteTicketRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_support_v1_desk, 10);
+  messageDesc(file_innkeeper_support_v1_desk, 17);
 
 /**
  * @generated from message innkeeper.support.v1.WriteTicketResponse
@@ -477,7 +698,7 @@ export type WriteTicketResponse = Message<"innkeeper.support.v1.WriteTicketRespo
  * Use `create(WriteTicketResponseSchema)` to create a new message.
  */
 export const WriteTicketResponseSchema: GenMessage<WriteTicketResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_support_v1_desk, 11);
+  messageDesc(file_innkeeper_support_v1_desk, 18);
 
 /**
  * @generated from message innkeeper.support.v1.AnswerTicketRequest
@@ -513,7 +734,7 @@ export type AnswerTicketRequest = Message<"innkeeper.support.v1.AnswerTicketRequ
  * Use `create(AnswerTicketRequestSchema)` to create a new message.
  */
 export const AnswerTicketRequestSchema: GenMessage<AnswerTicketRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_support_v1_desk, 12);
+  messageDesc(file_innkeeper_support_v1_desk, 19);
 
 /**
  * @generated from message innkeeper.support.v1.AnswerTicketResponse
@@ -526,7 +747,7 @@ export type AnswerTicketResponse = Message<"innkeeper.support.v1.AnswerTicketRes
  * Use `create(AnswerTicketResponseSchema)` to create a new message.
  */
 export const AnswerTicketResponseSchema: GenMessage<AnswerTicketResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_support_v1_desk, 13);
+  messageDesc(file_innkeeper_support_v1_desk, 20);
 
 /**
  * @generated from message innkeeper.support.v1.NoteTicketRequest
@@ -548,7 +769,7 @@ export type NoteTicketRequest = Message<"innkeeper.support.v1.NoteTicketRequest"
  * Use `create(NoteTicketRequestSchema)` to create a new message.
  */
 export const NoteTicketRequestSchema: GenMessage<NoteTicketRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_support_v1_desk, 14);
+  messageDesc(file_innkeeper_support_v1_desk, 21);
 
 /**
  * @generated from message innkeeper.support.v1.NoteTicketResponse
@@ -561,7 +782,7 @@ export type NoteTicketResponse = Message<"innkeeper.support.v1.NoteTicketRespons
  * Use `create(NoteTicketResponseSchema)` to create a new message.
  */
 export const NoteTicketResponseSchema: GenMessage<NoteTicketResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_support_v1_desk, 15);
+  messageDesc(file_innkeeper_support_v1_desk, 22);
 
 /**
  * @generated from message innkeeper.support.v1.KeepAnswerRequest
@@ -585,7 +806,7 @@ export type KeepAnswerRequest = Message<"innkeeper.support.v1.KeepAnswerRequest"
  * Use `create(KeepAnswerRequestSchema)` to create a new message.
  */
 export const KeepAnswerRequestSchema: GenMessage<KeepAnswerRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_support_v1_desk, 16);
+  messageDesc(file_innkeeper_support_v1_desk, 23);
 
 /**
  * @generated from message innkeeper.support.v1.KeepAnswerResponse
@@ -598,7 +819,7 @@ export type KeepAnswerResponse = Message<"innkeeper.support.v1.KeepAnswerRespons
  * Use `create(KeepAnswerResponseSchema)` to create a new message.
  */
 export const KeepAnswerResponseSchema: GenMessage<KeepAnswerResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_support_v1_desk, 17);
+  messageDesc(file_innkeeper_support_v1_desk, 24);
 
 /**
  * @generated from message innkeeper.support.v1.TakeTicketRequest
@@ -622,7 +843,7 @@ export type TakeTicketRequest = Message<"innkeeper.support.v1.TakeTicketRequest"
  * Use `create(TakeTicketRequestSchema)` to create a new message.
  */
 export const TakeTicketRequestSchema: GenMessage<TakeTicketRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_support_v1_desk, 18);
+  messageDesc(file_innkeeper_support_v1_desk, 25);
 
 /**
  * @generated from message innkeeper.support.v1.TakeTicketResponse
@@ -635,7 +856,7 @@ export type TakeTicketResponse = Message<"innkeeper.support.v1.TakeTicketRespons
  * Use `create(TakeTicketResponseSchema)` to create a new message.
  */
 export const TakeTicketResponseSchema: GenMessage<TakeTicketResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_support_v1_desk, 19);
+  messageDesc(file_innkeeper_support_v1_desk, 26);
 
 /**
  * @generated from message innkeeper.support.v1.ChangeTicketRequest
@@ -662,7 +883,7 @@ export type ChangeTicketRequest = Message<"innkeeper.support.v1.ChangeTicketRequ
  * Use `create(ChangeTicketRequestSchema)` to create a new message.
  */
 export const ChangeTicketRequestSchema: GenMessage<ChangeTicketRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_support_v1_desk, 20);
+  messageDesc(file_innkeeper_support_v1_desk, 27);
 
 /**
  * @generated from message innkeeper.support.v1.ChangeTicketResponse
@@ -675,7 +896,7 @@ export type ChangeTicketResponse = Message<"innkeeper.support.v1.ChangeTicketRes
  * Use `create(ChangeTicketResponseSchema)` to create a new message.
  */
 export const ChangeTicketResponseSchema: GenMessage<ChangeTicketResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_support_v1_desk, 21);
+  messageDesc(file_innkeeper_support_v1_desk, 28);
 
 /**
  * @generated from message innkeeper.support.v1.CloseTicketRequest
@@ -699,7 +920,7 @@ export type CloseTicketRequest = Message<"innkeeper.support.v1.CloseTicketReques
  * Use `create(CloseTicketRequestSchema)` to create a new message.
  */
 export const CloseTicketRequestSchema: GenMessage<CloseTicketRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_support_v1_desk, 22);
+  messageDesc(file_innkeeper_support_v1_desk, 29);
 
 /**
  * @generated from message innkeeper.support.v1.CloseTicketResponse
@@ -712,7 +933,7 @@ export type CloseTicketResponse = Message<"innkeeper.support.v1.CloseTicketRespo
  * Use `create(CloseTicketResponseSchema)` to create a new message.
  */
 export const CloseTicketResponseSchema: GenMessage<CloseTicketResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_support_v1_desk, 23);
+  messageDesc(file_innkeeper_support_v1_desk, 30);
 
 /**
  * @generated from message innkeeper.support.v1.DeleteTicketRequest
@@ -729,7 +950,7 @@ export type DeleteTicketRequest = Message<"innkeeper.support.v1.DeleteTicketRequ
  * Use `create(DeleteTicketRequestSchema)` to create a new message.
  */
 export const DeleteTicketRequestSchema: GenMessage<DeleteTicketRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_support_v1_desk, 24);
+  messageDesc(file_innkeeper_support_v1_desk, 31);
 
 /**
  * @generated from message innkeeper.support.v1.DeleteTicketResponse
@@ -742,7 +963,7 @@ export type DeleteTicketResponse = Message<"innkeeper.support.v1.DeleteTicketRes
  * Use `create(DeleteTicketResponseSchema)` to create a new message.
  */
 export const DeleteTicketResponseSchema: GenMessage<DeleteTicketResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_support_v1_desk, 25);
+  messageDesc(file_innkeeper_support_v1_desk, 32);
 
 /**
  * @generated from message innkeeper.support.v1.DeskSettings
@@ -768,7 +989,7 @@ export type DeskSettings = Message<"innkeeper.support.v1.DeskSettings"> & {
  * Use `create(DeskSettingsSchema)` to create a new message.
  */
 export const DeskSettingsSchema: GenMessage<DeskSettings> = /*@__PURE__*/
-  messageDesc(file_innkeeper_support_v1_desk, 26);
+  messageDesc(file_innkeeper_support_v1_desk, 33);
 
 /**
  * @generated from message innkeeper.support.v1.ReadDeskSettingsRequest
@@ -781,7 +1002,7 @@ export type ReadDeskSettingsRequest = Message<"innkeeper.support.v1.ReadDeskSett
  * Use `create(ReadDeskSettingsRequestSchema)` to create a new message.
  */
 export const ReadDeskSettingsRequestSchema: GenMessage<ReadDeskSettingsRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_support_v1_desk, 27);
+  messageDesc(file_innkeeper_support_v1_desk, 34);
 
 /**
  * @generated from message innkeeper.support.v1.ReadDeskSettingsResponse
@@ -798,7 +1019,7 @@ export type ReadDeskSettingsResponse = Message<"innkeeper.support.v1.ReadDeskSet
  * Use `create(ReadDeskSettingsResponseSchema)` to create a new message.
  */
 export const ReadDeskSettingsResponseSchema: GenMessage<ReadDeskSettingsResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_support_v1_desk, 28);
+  messageDesc(file_innkeeper_support_v1_desk, 35);
 
 /**
  * @generated from message innkeeper.support.v1.SaveDeskSettingsRequest
@@ -815,7 +1036,7 @@ export type SaveDeskSettingsRequest = Message<"innkeeper.support.v1.SaveDeskSett
  * Use `create(SaveDeskSettingsRequestSchema)` to create a new message.
  */
 export const SaveDeskSettingsRequestSchema: GenMessage<SaveDeskSettingsRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_support_v1_desk, 29);
+  messageDesc(file_innkeeper_support_v1_desk, 36);
 
 /**
  * @generated from message innkeeper.support.v1.SaveDeskSettingsResponse
@@ -828,7 +1049,7 @@ export type SaveDeskSettingsResponse = Message<"innkeeper.support.v1.SaveDeskSet
  * Use `create(SaveDeskSettingsResponseSchema)` to create a new message.
  */
 export const SaveDeskSettingsResponseSchema: GenMessage<SaveDeskSettingsResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_support_v1_desk, 30);
+  messageDesc(file_innkeeper_support_v1_desk, 37);
 
 /**
  * @generated from enum innkeeper.support.v1.TicketMessageKind
@@ -963,6 +1184,35 @@ export const DeskService: GenService<{
     methodKind: "unary";
     input: typeof CloseTicketRequestSchema;
     output: typeof CloseTicketResponseSchema;
+  },
+  /**
+   * SetTicketCustomer says whose a ticket is that came by email. Then their owners read it, and so does
+   * whoever wrote it, if they are with that customer.
+   *
+   * @generated from rpc innkeeper.support.v1.DeskService.SetTicketCustomer
+   */
+  setTicketCustomer: {
+    methodKind: "unary";
+    input: typeof SetTicketCustomerRequestSchema;
+    output: typeof SetTicketCustomerResponseSchema;
+  },
+  /**
+   * AddTicketWriter has the answers go to an address, too, and shows the customer what came from it.
+   *
+   * @generated from rpc innkeeper.support.v1.DeskService.AddTicketWriter
+   */
+  addTicketWriter: {
+    methodKind: "unary";
+    input: typeof AddTicketWriterRequestSchema;
+    output: typeof AddTicketWriterResponseSchema;
+  },
+  /**
+   * @generated from rpc innkeeper.support.v1.DeskService.RemoveTicketWriter
+   */
+  removeTicketWriter: {
+    methodKind: "unary";
+    input: typeof RemoveTicketWriterRequestSchema;
+    output: typeof RemoveTicketWriterResponseSchema;
   },
   /**
    * @generated from rpc innkeeper.support.v1.DeskService.DeleteTicket

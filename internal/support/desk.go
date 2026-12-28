@@ -5,6 +5,7 @@ package support
 import (
 	"cmp"
 	"context"
+	"slices"
 	"strconv"
 
 	"connectrpc.com/connect/v2"
@@ -31,6 +32,10 @@ func ticketMessage(r db.ListTicketsRow) *supportv1.Ticket {
 	out := &supportv1.Ticket{
 		Id: t.ID.String(), Number: t.Number, Subject: t.Subject, Topic: keyOf(topics, t.Topic), State: keyOf(states, t.State), CustomerName: r.CustomerName, AskedBy: r.AskedByName, About: t.About,
 		TakenBy: r.TakenByName, OnTop: t.OnTop, Down: r.Down, Since: timestamppb.New(t.Since), CreatedAt: timestamppb.New(t.CreatedAt), ChangedAt: timestamppb.New(t.ChangedAt),
+		Unsure: r.Unsure,
+	}
+	if out.AskedBy == "" {
+		out.AskedBy, out.Sender = r.WriterName, r.Writer
 	}
 	for to, id := range map[*string]*uuid.UUID{&out.CustomerId: t.CustomerID, &out.ProjectId: t.ProjectID, &out.TakenById: t.TakenBy} {
 		if id != nil {
@@ -83,7 +88,11 @@ func (s *Service) CountTickets(ctx context.Context, _ *supportv1.CountTicketsReq
 	if err != nil {
 		return nil, s.fail(ctx, "count the tickets", err)
 	}
-	return &supportv1.CountTicketsResponse{Open: uint32(n.Open), Mine: uint32(n.Mine)}, nil //nolint:gosec // far below that
+	aside, err := s.store.Queries().CountSetAside(ctx)
+	if err != nil {
+		return nil, s.fail(ctx, "count the emails that were set aside", err)
+	}
+	return &supportv1.CountTicketsResponse{Open: uint32(n.Open), Mine: uint32(n.Mine), Aside: uint32(aside)}, nil //nolint:gosec // far below that
 }
 
 var messageKinds = map[supportv1.TicketMessageKind]string{
@@ -121,8 +130,19 @@ func (s *Service) ReadTicket(ctx context.Context, req *supportv1.ReadTicketReque
 		if err != nil {
 			return err
 		}
+		whole, err := q.WholeEmailsOf(ctx, id)
+		if err != nil {
+			return err
+		}
 		for _, m := range messages {
-			out.Messages = append(out.Messages, &supportv1.TicketMessage{Id: m.ID.String(), Kind: keyOf(messageKinds, m.Kind), Name: m.Name, Text: m.Body, At: timestamppb.New(m.At), Mine: m.UserID != nil && *m.UserID == by.User})
+			msg := &supportv1.TicketMessage{
+				Id: m.ID.String(), Kind: keyOf(messageKinds, m.Kind), Name: m.Name, Text: m.Body, At: timestamppb.New(m.At), Mine: m.UserID != nil && *m.UserID == by.User,
+				Sender: m.Sender, Hidden: m.Hidden, Quoted: m.Quoted, LeftOut: m.LeftOut, TooLarge: m.TooLarge, Whole: slices.Contains(whole, m.ID),
+			}
+			if m.Sure.Valid {
+				msg.Sure = &m.Sure.Bool
+			}
+			out.Messages = append(out.Messages, msg)
 		}
 		people, err := q.TicketPeople(ctx, id)
 		if err != nil {
@@ -137,6 +157,23 @@ func (s *Service) ReadTicket(ctx context.Context, req *supportv1.ReadTicketReque
 				problem = "They have not confirmed that this address is theirs. They read your answer in the panel."
 			}
 			out.People = append(out.People, &supportv1.TicketPerson{Name: p.Name, Email: p.Email, Problem: problem})
+		}
+		writers, err := q.TicketWriters(ctx, id)
+		if err != nil {
+			return err
+		}
+		for _, w := range writers {
+			out.People = append(out.People, &supportv1.TicketPerson{Name: w.Name, Email: w.Email, Outside: true})
+			if t.CustomerID != nil {
+				continue
+			}
+			owners, err := q.OwnersAt(ctx, w.Email)
+			if err != nil {
+				return err
+			}
+			for _, o := range owners {
+				out.Guesses = append(out.Guesses, &supportv1.TicketGuess{Address: w.Email, Person: o.Person, CustomerId: o.ID.String(), CustomerName: o.Name})
+			}
 		}
 		drafts, err := q.TicketDrafts(ctx, id)
 		if err != nil {

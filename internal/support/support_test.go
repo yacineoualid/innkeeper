@@ -3,10 +3,12 @@
 package support
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"log/slog"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -20,6 +22,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/jobs"
 	"github.com/yacineoualid/innkeeper/internal/mailer"
 	"github.com/yacineoualid/innkeeper/internal/notices"
+	"github.com/yacineoualid/innkeeper/internal/secrets"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 	"github.com/yacineoualid/innkeeper/internal/store/storetest"
@@ -46,10 +49,16 @@ type harness struct {
 	told   []string
 	node   uuid.UUID
 	names  map[uuid.UUID]string
+	// mu is for the mailboxes, of which several are looked into at once.
+	mu sync.Mutex
 }
 
 func newHarness(t *testing.T) *harness {
 	t.Helper()
+	keyring, err := secrets.NewKeyring(bytes.Repeat([]byte{7}, 32))
+	if err != nil {
+		t.Fatal(err)
+	}
 	h := &harness{t: t, st: storetest.New(t), now: time.Date(2027, 1, 4, 10, 0, 0, 0, time.UTC), relay: true, deaf: map[uuid.UUID]bool{}, names: map[uuid.UUID]string{uuid.Nil: "all"}, node: uuid.New()}
 	h.s = New(h.st, Config{
 		PublicURL: "https://panel.example.com", Now: func() time.Time { return h.now },
@@ -62,10 +71,19 @@ func newHarness(t *testing.T) *harness {
 			if h.deaf[to] {
 				return false, nil
 			}
+			h.mu.Lock()
+			defer h.mu.Unlock()
 			h.told = append(h.told, fmt.Sprintf("%s %s\n%s\n%s", h.names[to], k, subject, text))
 			return true, nil
 		},
-		Publish: func(_ context.Context, _ pgx.Tx, e jobs.Event) error { h.events = append(h.events, e); return nil },
+		Publish: func(_ context.Context, _ pgx.Tx, e jobs.Event) error {
+			h.mu.Lock()
+			defer h.mu.Unlock()
+			h.events = append(h.events, e)
+			return nil
+		},
+		Sender:  func(context.Context, *db.Queries) (string, error) { return "Panel@ada.example", nil },
+		Keyring: keyring,
 	}, slog.New(slog.DiscardHandler))
 	h.exec(`INSERT INTO nodes (id, name, roles, enrolled_at, cert_serial, cert_expires_at, facts) VALUES ($1, 'main', '{web}', now(), 's', now(), '{}')`, h.node)
 	return h
@@ -172,7 +190,7 @@ func (h *harness) emails() []mailer.Email {
 	events := h.events
 	h.events, h.sent = nil, nil
 	for _, e := range events {
-		h.ok(h.s.deliver(h.t.Context(), e))
+		h.ok(h.s.handle(h.t.Context(), e))
 	}
 	return h.sent
 }

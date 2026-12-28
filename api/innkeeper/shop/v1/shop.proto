@@ -98,6 +98,8 @@ message ReadShopfrontResponse {
   bool withdraw = 8;
   // A domain can be ordered with each of the goods that have a site.
   bool domains = 9;
+  // Where to write with a question: to the support, or else to whoever sells.
+  string help_email = 10;
 }
 
 message FindNamesRequest {

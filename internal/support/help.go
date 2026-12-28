@@ -101,6 +101,9 @@ func (s *Service) ReadHelp(ctx context.Context, _ *supportv1.ReadHelpRequest) (*
 	if err != nil {
 		return nil, s.fail(ctx, "see who hosts here", err)
 	}
+	if out.Address, err = q.AnswersGoTo(ctx, db.AnswersGoToParams{Topic: "other"}); err != nil && !store.IsNotFound(err) {
+		return nil, s.fail(ctx, "see where one can write to", err)
+	}
 	out.Offered, out.Host = set.Offered && len(out.Places) > 0, h.Name
 	out.Answered, out.Tickets = uint32(n.Answered), uint32(n.Tickets) //nolint:gosec // far below that
 	return out, nil
@@ -158,7 +161,7 @@ func (s *Service) ReadMyTicket(ctx context.Context, req *supportv1.ReadMyTicketR
 	}
 	out := &supportv1.ReadMyTicketResponse{Ticket: myTicket(r.Ticket, r.CustomerName, r.AskedByName, p.UserID)}
 	for _, m := range messages {
-		if m.Kind == kindNote {
+		if m.Kind == kindNote || m.Hidden {
 			continue
 		}
 		out.Messages = append(out.Messages, &supportv1.MyMessage{Id: m.ID.String(), FromHost: m.Kind == kindStaff, Name: m.Name, Text: m.Body, At: timestamppb.New(m.At)})
@@ -293,7 +296,7 @@ func (s *Service) asked(ctx context.Context, tx pgx.Tx, q *db.Queries, a asks, p
 	if err := q.AddTicketPerson(ctx, db.AddTicketPersonParams{TicketID: t.ID, UserID: p.UserID}); err != nil {
 		return t, err
 	}
-	return t, s.tellStaff(ctx, tx, q, t, true, a.customer, p.Name, a.body)
+	return t, s.tellStaff(ctx, tx, q, news{ticket: t, isNew: true, customer: a.customer, name: p.Name, body: a.body})
 }
 
 // AskForHelp implements the HelpService.
@@ -396,7 +399,7 @@ func (s *Service) AnswerMyTicket(ctx context.Context, req *supportv1.AnswerMyTic
 			}
 			customer = c.Name
 		}
-		return s.tellStaff(ctx, tx, q, t, false, customer, p.Name, body)
+		return s.tellStaff(ctx, tx, q, news{ticket: t, customer: customer, name: p.Name, body: body})
 	})
 	if err != nil {
 		return nil, s.fail(ctx, "take an answer to a ticket", err)

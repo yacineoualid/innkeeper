@@ -136,9 +136,15 @@ func TestDeleteAccount(t *testing.T) {
 	key := h.one(`INSERT INTO ssh_keys (id, account_id, name, type, public_key, fingerprint, created_by, created_at) VALUES (gen_random_uuid(), $1, 'laptop', 'ssh-ed25519', 'x', 'SHA256:x', $2, now()) RETURNING id`, others, anna)
 	h.exec(`INSERT INTO invitations (organization_id, email, role, token_hash, created_at, expires_at) VALUES ($1, 'anna@example.org', 'member', 'x', now(), now())`, team)
 
+	box := h.one(`INSERT INTO support_mailboxes (address, topic, host, port, username, password_sealed, trial, visited_at, created_at) VALUES ('help@ada.example', 'other', 'h', 995, 'u', '', '', now(), now()) RETURNING id`)
 	ticket := func(number string, customer *uuid.UUID) {
 		id := h.one(`INSERT INTO tickets (number, thread, customer_id, asked_by, topic, subject, since, language, created_at, changed_at) VALUES ($1, $1, $2, $3, 'other', 's', now(), 'en', now(), now()) RETURNING id`, number, customer, anna)
 		h.exec(`INSERT INTO ticket_messages (ticket_id, kind, user_id, name, body, at) VALUES ($1, 'customer', $2, 'Anna', 't', now())`, id, anna)
+		// And by email, where it was not sure that it is her.
+		message := h.one(`INSERT INTO ticket_messages (ticket_id, kind, name, sender, sure, hidden, body, at) VALUES ($1, 'customer', 'Anna M.', 'anna@example.org', false, true, 't', now()) RETURNING id`, id)
+		email := h.one(`INSERT INTO support_emails (mailbox_id, uid, outcome, came_at) VALUES ($1, $2, 'taken', now()) RETURNING id`, box, number)
+		h.exec(`INSERT INTO support_email_texts (email_id, ticket_id, message_id, sender, name, subject, begins, sure, size, came_at) VALUES ($1, $2, $3, 'anna@example.org', 'Anna M.', 's', 't', false, 1, now())`, email, id, message)
+		h.exec(`INSERT INTO ticket_writers (ticket_id, email, name, added_at) VALUES ($1, 'anna@example.org', 'Anna M.', now()), ($1, 'x@example.org', 'X', now())`, id)
 	}
 	ticket("tulips", &shop)
 	ticket("team", &team)
@@ -173,7 +179,9 @@ func TestDeleteAccount(t *testing.T) {
 		"the customer that was theirs": {h.count(`SELECT count(*) FROM organizations WHERE id = $1`, shop), 0},
 		"tickets that others read":     {h.count(`SELECT count(*) FROM tickets WHERE number = 'team' AND asked_by IS NULL`), 1},
 		"tickets":                      {h.count(`SELECT count(*) FROM tickets`), 1},
-		"their name in them":           {h.count(`SELECT count(*) FROM ticket_messages WHERE name <> ''`), 0},
+		"their name in them":           {h.count(`SELECT count(*) FROM ticket_messages WHERE name <> '' OR sender <> ''`), 0},
+		"their emails to the support":  {h.count(`SELECT count(*) FROM support_email_texts`), 0},
+		"who gets the answers":         {h.count(`SELECT count(*) FROM ticket_writers`), 1},
 		"the other one":                {h.count(`SELECT count(*) FROM memberships WHERE organization_id = $1`, team), 1},
 		"its project":                  {h.count(`SELECT count(*) FROM hosting_accounts WHERE customer_id = $1`, team), 1},
 		"the removed project":          {h.count(`SELECT count(*) FROM hosting_accounts WHERE id = $1 AND customer_id IS NULL`, project), 1},
@@ -265,6 +273,7 @@ func TestMyData(t *testing.T) {
 	// Anna has asked, and somebody of the staff has noted something that nobody gets.
 	ticket := h.one(`INSERT INTO tickets (number, thread, customer_id, asked_by, topic, subject, since, language, created_at, changed_at) VALUES ('T-1', 'x', $1, $2, 'other', 'By Anna', now(), 'en', now(), now()) RETURNING id`, tulips, anna)
 	h.exec(`INSERT INTO ticket_messages (ticket_id, kind, name, user_id, body, at) VALUES ($1, 'customer', 'Anna', $2, 'My question', now()), ($1, 'note', 'Ben', NULL, 'about bert', now()), ($1, 'staff', 'Ben', NULL, 'Our answer', now())`, ticket, anna)
+	h.exec(`INSERT INTO ticket_messages (ticket_id, kind, name, sender, sure, hidden, body, at) VALUES ($1, 'customer', 'Mallory', 'm@evil.example', false, true, 'not for her', now())`, ticket)
 	read := func(ctx context.Context) (string, map[string][]map[string]any) {
 		t.Helper()
 		res, err := h.s.ReadMyData(ctx, nil)

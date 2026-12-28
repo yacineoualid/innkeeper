@@ -25,8 +25,8 @@ SELECT i.id, i.number::text AS number FROM invoices i WHERE i.customer_id = @cus
 SELECT count(*) FROM tickets WHERE asked_by = @user_id::uuid AND created_at > @since;
 
 -- name: InsertTicket :one
-INSERT INTO tickets (number, thread, customer_id, asked_by, topic, subject, project_id, domain_id, invoice_id, about, state, since, language, created_at, changed_at, follows, first_answer_at, taken_by)
-VALUES (@number, @thread, sqlc.narg('customer_id'), sqlc.narg('asked_by'), @topic, @subject, sqlc.narg('project_id'), sqlc.narg('domain_id'), sqlc.narg('invoice_id'), @about, @state, @now, @language, @now, @now, sqlc.narg('follows'), sqlc.narg('first_answer_at'), sqlc.narg('taken_by'))
+INSERT INTO tickets (number, thread, customer_id, asked_by, topic, subject, project_id, domain_id, invoice_id, about, state, since, language, created_at, changed_at, follows, first_answer_at, taken_by, mailbox_id)
+VALUES (@number, @thread, sqlc.narg('customer_id'), sqlc.narg('asked_by'), @topic, @subject, sqlc.narg('project_id'), sqlc.narg('domain_id'), sqlc.narg('invoice_id'), @about, @state, @now, @language, @now, @now, sqlc.narg('follows'), sqlc.narg('first_answer_at'), sqlc.narg('taken_by'), sqlc.narg('mailbox_id'))
 RETURNING *;
 
 -- name: InsertTicketMessage :one
@@ -65,6 +65,9 @@ SELECT EXISTS (SELECT 1 FROM ticket_readers WHERE ticket_id = @ticket_id AND use
 -- name: TicketMessages :many
 SELECT * FROM ticket_messages WHERE ticket_id = @ticket_id ORDER BY position;
 
+-- name: WholeEmailsOf :many
+SELECT message_id::uuid FROM support_email_texts WHERE ticket_id = @ticket_id::uuid AND raw IS NOT NULL;
+
 -- name: LastTicketMessage :one
 SELECT * FROM ticket_messages WHERE ticket_id = @ticket_id ORDER BY position DESC LIMIT 1;
 
@@ -94,16 +97,18 @@ DELETE FROM tickets WHERE id = @id RETURNING *;
 -- name: ListTickets :many
 -- Those that wait for the host: first what somebody has put on top and whose site is down now, then
 -- whoever waits longest. All others by their last change.
-SELECT sqlc.embed(t), COALESCE(o.name, '')::text AS customer_name, COALESCE(u.name, '')::text AS asked_by_name, COALESCE(k.name, '')::text AS taken_by_name, d.down
+SELECT sqlc.embed(t), COALESCE(o.name, '')::text AS customer_name, COALESCE(u.name, '')::text AS asked_by_name, COALESCE(k.name, '')::text AS taken_by_name, d.down, COALESCE(w.name, '')::text AS writer_name, COALESCE(w.email, '')::text AS writer, EXISTS (SELECT 1 FROM ticket_messages m WHERE m.ticket_id = t.id AND m.hidden)::boolean AS unsure
 FROM tickets t LEFT JOIN organizations o ON o.id = t.customer_id LEFT JOIN users u ON u.id = t.asked_by LEFT JOIN users k ON k.id = t.taken_by
 CROSS JOIN LATERAL (SELECT (t.state <> 'closed' AND EXISTS (
     SELECT 1 FROM alerts a JOIN sites s ON s.id = a.site_id JOIN hosting_accounts h ON h.id = s.account_id
     WHERE a.kind = 'site' AND a.ended_at IS NULL AND (h.id = t.project_id OR t.project_id IS NULL AND h.customer_id = t.customer_id)))::boolean AS down) d
+LEFT JOIN LATERAL (SELECT name, email FROM ticket_writers WHERE ticket_id = t.id ORDER BY added_at, email LIMIT 1) w ON true
 WHERE (@state::text = '' OR t.state = @state) AND (@topic::text = '' OR t.topic = @topic)
     AND (sqlc.narg('taken_by')::uuid IS NULL OR t.taken_by = sqlc.narg('taken_by'))
     AND (sqlc.narg('customer_id')::uuid IS NULL OR t.customer_id = sqlc.narg('customer_id'))
     AND (sqlc.narg('id')::uuid IS NULL OR t.id = sqlc.narg('id'))
     AND (@words::text = '' OR t.number = upper(@words) OR strpos(lower(t.subject), lower(@words)) > 0 OR strpos(lower(COALESCE(o.name, '')), lower(@words)) > 0
+        OR EXISTS (SELECT 1 FROM ticket_writers x WHERE x.ticket_id = t.id AND x.email = lower(@words))
         OR EXISTS (SELECT 1 FROM ticket_messages m WHERE m.ticket_id = t.id AND to_tsvector('simple', m.body) @@ websearch_to_tsquery('simple', @words)))
 ORDER BY t.state <> 'open', CASE WHEN t.state = 'open' THEN NOT (t.on_top OR d.down) END, CASE WHEN t.state = 'open' THEN t.since END, t.changed_at DESC, t.id
 LIMIT @most::int OFFSET @skip::int;
@@ -137,3 +142,178 @@ UPDATE tickets SET state = 'closed', since = @now::timestamptz WHERE state = 'an
 
 -- name: DeleteOldTickets :execrows
 DELETE FROM tickets WHERE state = 'closed' AND since < @before;
+
+-- name: ListSupportMailboxes :many
+SELECT * FROM support_mailboxes ORDER BY address;
+
+-- name: GetSupportMailbox :one
+SELECT * FROM support_mailboxes WHERE id = @id;
+
+-- name: SupportMailboxAt :one
+SELECT * FROM support_mailboxes WHERE address = @address FOR UPDATE;
+
+-- name: AnswersGoTo :one
+-- The mailbox by which a ticket came, or else the one for its topic, or else any.
+SELECT m.address FROM support_mailboxes m ORDER BY m.id IS DISTINCT FROM sqlc.narg('id')::uuid, m.topic <> @topic, m.address LIMIT 1;
+
+-- name: AddSupportMailbox :exec
+INSERT INTO support_mailboxes (id, address, topic, host, port, username, password_sealed, trial, visited_at, created_at)
+VALUES (@id, @address, @topic, @host, @port, @username, @password_sealed, '', @now, @now);
+
+-- name: ChangeSupportMailbox :exec
+UPDATE support_mailboxes SET topic = @topic, port = @port, password_sealed = @password_sealed, visited_at = @now::timestamptz, problem = '', problem_since = NULL, problem_told = false WHERE id = @id;
+
+-- name: SetMailboxTried :execrows
+UPDATE support_mailboxes SET trial = @trial, trial_sent_at = @now::timestamptz, trial_came_at = NULL WHERE id = @id;
+
+-- name: SetMailboxTrialCame :exec
+UPDATE support_mailboxes SET trial = '', trial_came_at = @now::timestamptz WHERE id = @id;
+
+-- name: SetMailboxVisited :exec
+UPDATE support_mailboxes SET visited_at = @now::timestamptz, problem = '', problem_since = NULL, problem_told = false WHERE id = @id;
+
+-- name: SetMailboxProblem :one
+-- It answers whether the staff are to be told now: once, when it has lasted for a while.
+UPDATE support_mailboxes m SET problem = @problem, problem_since = COALESCE(m.problem_since, @now::timestamptz), problem_told = m.problem_told OR COALESCE(m.problem_since, @now::timestamptz) < @before::timestamptz
+FROM (SELECT b.id, b.problem_told FROM support_mailboxes b WHERE b.id = @id FOR UPDATE) old WHERE m.id = old.id
+RETURNING (m.problem_told AND NOT old.problem_told)::boolean AS tell;
+
+-- name: DeleteSupportMailbox :one
+DELETE FROM support_mailboxes WHERE id = @id RETURNING address;
+
+-- name: LockSupportEmails :exec
+-- One email at a time, so that one that came to two mailboxes is taken in once.
+SELECT pg_advisory_xact_lock(7307779136271869251);
+
+-- name: SupportEmailsOf :many
+SELECT uid, outcome, came_at FROM support_emails WHERE mailbox_id = @mailbox_id;
+
+-- name: AddSupportEmailsBefore :exec
+INSERT INTO support_emails (mailbox_id, uid, outcome, came_at) SELECT @mailbox_id, u, 'before', @now::timestamptz FROM unnest(@uids::text[]) u ON CONFLICT DO NOTHING;
+
+-- name: AddSupportEmail :one
+INSERT INTO support_emails (mailbox_id, uid, outcome, digest, came_at) VALUES (@mailbox_id, @uid, 'taken', sqlc.narg('digest'), @now) ON CONFLICT DO NOTHING RETURNING id;
+
+-- name: SetSupportEmailOutcome :exec
+UPDATE support_emails SET outcome = @outcome WHERE id = @id;
+
+-- name: SupportEmailCameTwice :one
+SELECT EXISTS (SELECT 1 FROM support_emails WHERE digest = @digest AND id <> @id AND came_at > @since)::boolean;
+
+-- name: ForgetSupportEmails :exec
+-- Those that are not in the mailbox any more.
+DELETE FROM support_emails WHERE mailbox_id = @mailbox_id AND came_at < @before AND NOT (uid = ANY (@there::text[]));
+
+-- name: ForgetSupportEmailTexts :exec
+DELETE FROM support_email_texts WHERE came_at < @before;
+
+-- name: AddSupportEmailText :exec
+INSERT INTO support_email_texts (email_id, ticket_id, message_id, sender, name, subject, begins, sure, size, raw, confirmed, came_at)
+VALUES (@email_id, sqlc.narg('ticket_id'), sqlc.narg('message_id'), @sender, @name, @subject, @begins, @sure, @size, sqlc.narg('raw'), @confirmed, @now);
+
+-- name: SetSupportEmailTicket :exec
+UPDATE support_email_texts SET ticket_id = @ticket_id::uuid, message_id = @message_id::uuid, confirmed = @confirmed WHERE email_id = @email_id;
+
+-- name: SupportEmailRoom :one
+-- How many bytes of emails are here.
+SELECT COALESCE(sum(octet_length(raw)), 0)::bigint FROM support_email_texts;
+
+-- name: CountEmailsFrom :one
+SELECT count(*) FROM support_email_texts WHERE sender = @sender AND came_at > @since;
+
+-- name: CountEmailsOfStrangers :one
+SELECT count(*) FROM support_email_texts t JOIN support_emails e ON e.id = t.email_id WHERE NOT t.sure AND t.came_at > @since AND e.outcome = 'taken';
+
+-- name: GotTheirNumber :one
+SELECT EXISTS (SELECT 1 FROM support_email_texts WHERE sender = @sender AND confirmed AND came_at > @since)::boolean;
+
+-- name: ListSetAside :many
+SELECT e.id, e.outcome, t.sender, t.name, t.subject, t.begins, t.sure, t.came_at, (t.raw IS NOT NULL)::boolean AS here
+FROM support_email_texts t JOIN support_emails e ON e.id = t.email_id WHERE t.ticket_id IS NULL ORDER BY t.came_at DESC, e.id LIMIT @most::int OFFSET @skip::int;
+
+-- name: CountSetAside :one
+SELECT count(*) FROM support_email_texts WHERE ticket_id IS NULL;
+
+-- name: GetSetAside :one
+SELECT sqlc.embed(e), sqlc.embed(t) FROM support_email_texts t JOIN support_emails e ON e.id = t.email_id WHERE e.id = @id AND t.ticket_id IS NULL FOR UPDATE;
+
+-- name: WholeEmail :one
+SELECT raw FROM support_email_texts WHERE raw IS NOT NULL AND (email_id = sqlc.narg('email_id')::uuid AND ticket_id IS NULL OR message_id = sqlc.narg('message_id')::uuid);
+
+-- name: DropSetAsideOf :exec
+-- What stands aside from a sender, or from a domain and those below it.
+WITH theirs AS (DELETE FROM support_email_texts t WHERE t.ticket_id IS NULL AND (t.sender = @sender::text OR right(t.sender, length(@sender::text) + 1) IN ('@' || @sender::text, '.' || @sender::text)) RETURNING t.email_id)
+UPDATE support_emails SET outcome = 'refused' WHERE id IN (SELECT email_id FROM theirs);
+
+-- name: ListRefusedSenders :many
+SELECT * FROM support_refused ORDER BY sender;
+
+-- name: RefuseSender :execrows
+INSERT INTO support_refused (sender, refused_at) VALUES (@sender, @now) ON CONFLICT DO NOTHING;
+
+-- name: AcceptSender :execrows
+DELETE FROM support_refused WHERE sender = @sender;
+
+-- name: IsRefused :one
+SELECT EXISTS (SELECT 1 FROM support_refused WHERE sender = ANY (@senders::text[]))::boolean;
+
+-- name: TicketByThread :one
+SELECT * FROM tickets WHERE thread = ANY (@threads::text[]) ORDER BY changed_at DESC LIMIT 1 FOR UPDATE;
+
+-- name: TicketByNumber :one
+SELECT * FROM tickets WHERE number = @number FOR UPDATE;
+
+-- name: TakesPartInTicket :one
+-- Whether answers go to an address: of somebody who may read the ticket still, or of a writer.
+SELECT (EXISTS (SELECT 1 FROM ticket_people p JOIN users u ON u.id = p.user_id JOIN ticket_readers r ON r.ticket_id = p.ticket_id AND r.user_id = p.user_id WHERE p.ticket_id = @ticket_id AND lower(u.email) = @email AND u.email_confirmed_at IS NOT NULL AND u.disabled_at IS NULL)
+    OR EXISTS (SELECT 1 FROM ticket_writers w WHERE w.ticket_id = @ticket_id AND w.email = @email))::boolean;
+
+-- name: PersonAt :one
+-- Whose confirmed address it is.
+SELECT id, name FROM users WHERE lower(email) = @email AND email_confirmed_at IS NOT NULL AND disabled_at IS NULL;
+
+-- name: InsertTicketEmail :one
+INSERT INTO ticket_messages (ticket_id, kind, user_id, name, body, at, sender, sure, hidden, quoted, left_out, too_large)
+VALUES (@ticket_id, 'customer', sqlc.narg('user_id'), @name, @body, @now, @sender, @sure::boolean, @hidden, @quoted, @left_out::text[], @too_large) RETURNING id;
+
+-- name: InsertTicketRemark :exec
+-- Something that Innkeeper has to say to the staff.
+INSERT INTO ticket_messages (ticket_id, kind, name, body, at) VALUES (@ticket_id, 'note', 'Innkeeper', @body, @now);
+
+-- name: AddTicketWriter :exec
+INSERT INTO ticket_writers (ticket_id, email, name, added_at) VALUES (@ticket_id, @email, @name, @now) ON CONFLICT DO NOTHING;
+
+-- name: TicketWriters :many
+SELECT * FROM ticket_writers WHERE ticket_id = @ticket_id ORDER BY added_at, email;
+
+-- name: RemoveTicketWriter :execrows
+DELETE FROM ticket_writers WHERE ticket_id = @ticket_id AND email = @email;
+
+-- name: ShowMessagesOf :exec
+-- The staff say that somebody belongs here: the customer reads what they have written.
+UPDATE ticket_messages SET hidden = false WHERE ticket_id = @ticket_id AND sender = @sender;
+
+-- name: SetTicketOwner :exec
+UPDATE tickets SET customer_id = @customer_id::uuid, language = @language WHERE id = @id;
+
+-- name: WritersToPeople :many
+-- Writers who are with the customer now read the ticket in their panel.
+WITH theirs AS (
+    SELECT w.ticket_id, w.email, u.id AS user_id, u.name FROM ticket_writers w JOIN tickets t ON t.id = w.ticket_id JOIN users u ON lower(u.email) = w.email AND u.email_confirmed_at IS NOT NULL AND u.disabled_at IS NULL
+    JOIN memberships m ON m.user_id = u.id AND m.organization_id = t.customer_id WHERE w.ticket_id = @ticket_id
+), added AS (
+    INSERT INTO ticket_people (ticket_id, user_id) SELECT ticket_id, user_id FROM theirs ON CONFLICT DO NOTHING
+), gone AS (
+    DELETE FROM ticket_writers w USING theirs h WHERE w.ticket_id = h.ticket_id AND w.email = h.email
+), wrote AS (
+    UPDATE ticket_messages m SET user_id = h.user_id, name = h.name FROM theirs h WHERE m.ticket_id = h.ticket_id AND m.sender = h.email
+)
+SELECT user_id, email FROM theirs;
+
+-- name: SetTicketAskedBy :exec
+UPDATE tickets SET asked_by = @user_id::uuid WHERE id = @id AND asked_by IS NULL;
+
+-- name: OwnersAt :many
+-- With which customers the person with an address is, for a guess.
+SELECT u.name AS person, o.id, o.name FROM users u JOIN memberships m ON m.user_id = u.id JOIN organizations o ON o.id = m.organization_id AND o.kind = 'customer'
+WHERE lower(u.email) = @email AND u.email_confirmed_at IS NOT NULL AND u.disabled_at IS NULL ORDER BY o.name;

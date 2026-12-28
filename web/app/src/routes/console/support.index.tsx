@@ -4,6 +4,7 @@ import { Notice } from "@innkeeper/ui";
 import { createFileRoute } from "@tanstack/react-router";
 import { Desk } from "../../components/support/Desk.tsx";
 import { DeskSettings } from "../../components/support/DeskSettings.tsx";
+import { Mailboxes } from "../../components/support/Mailboxes.tsx";
 import { can, Permission, useCurrentUser } from "../../lib/session.ts";
 
 export const Route = createFileRoute("/console/support/")({ component: SupportPage });
@@ -20,7 +21,12 @@ function SupportPage() {
       {can(me, Permission.SupportRead) ? (
         <>
           <Desk canAnswer={can(me, Permission.SupportAnswer)} />
-          {can(me, Permission.SettingsManage) && <DeskSettings />}
+          {can(me, Permission.SettingsManage) && (
+            <>
+              <Mailboxes />
+              <DeskSettings />
+            </>
+          )}
         </>
       ) : (
         <Notice tone="warning">Your role does not include tickets.</Notice>

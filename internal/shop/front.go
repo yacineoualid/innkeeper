@@ -127,6 +127,13 @@ func (s *Service) front(ctx context.Context, q *db.Queries, at place, wanted str
 	if out.Domains, err = s.sellsDomains(ctx, q, at); err != nil {
 		return nil, err
 	}
+	out.HelpEmail, err = q.AnswersGoTo(ctx, db.AnswersGoToParams{Topic: "other"})
+	if store.IsNotFound(err) {
+		out.HelpEmail, err = at.seller.Email, nil
+	}
+	if err != nil {
+		return nil, err
+	}
 	rows, err := q.ListProducts(ctx, uuid.Nil)
 	if err != nil {
 		return nil, err

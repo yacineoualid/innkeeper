@@ -221,7 +221,13 @@ func (s *Service) DeleteAccount(ctx context.Context, req *identityv1.DeleteAccou
 		if err := q.ForgetTicketsOf(ctx, p.UserID); err != nil {
 			return err
 		}
-		if err := q.ForgetNamesInTickets(ctx, p.UserID); err != nil {
+		if err := q.ForgetNamesInTickets(ctx, db.ForgetNamesInTicketsParams{UserID: p.UserID, Email: p.Email}); err != nil {
+			return err
+		}
+		if err := q.ForgetEmailsToSupport(ctx, p.Email); err != nil {
+			return err
+		}
+		if err := q.ForgetWriter(ctx, p.Email); err != nil {
 			return err
 		}
 		if err := q.ForgetInvitationsOf(ctx, db.ForgetInvitationsOfParams{UserID: p.UserID, Email: p.Email}); err != nil {

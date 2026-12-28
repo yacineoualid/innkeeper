@@ -12,6 +12,18 @@ import (
 	"github.com/google/uuid"
 )
 
+const acceptSender = `-- name: AcceptSender :execrows
+DELETE FROM support_refused WHERE sender = $1
+`
+
+func (q *Queries) AcceptSender(ctx context.Context, sender string) (int64, error) {
+	result, err := q.db.Exec(ctx, acceptSender, sender)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const addOwnersToTicket = `-- name: AddOwnersToTicket :execrows
 INSERT INTO ticket_people (ticket_id, user_id)
 SELECT t.id, m.user_id FROM tickets t JOIN memberships m ON m.organization_id = t.customer_id AND m.role = 'owner' WHERE t.id = $1
@@ -27,6 +39,112 @@ func (q *Queries) AddOwnersToTicket(ctx context.Context, ticketID uuid.UUID) (in
 	return result.RowsAffected(), nil
 }
 
+const addSupportEmail = `-- name: AddSupportEmail :one
+INSERT INTO support_emails (mailbox_id, uid, outcome, digest, came_at) VALUES ($1, $2, 'taken', $3, $4) ON CONFLICT DO NOTHING RETURNING id
+`
+
+type AddSupportEmailParams struct {
+	MailboxID uuid.UUID
+	Uid       string
+	Digest    []byte
+	Now       time.Time
+}
+
+func (q *Queries) AddSupportEmail(ctx context.Context, arg AddSupportEmailParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, addSupportEmail,
+		arg.MailboxID,
+		arg.Uid,
+		arg.Digest,
+		arg.Now,
+	)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
+const addSupportEmailText = `-- name: AddSupportEmailText :exec
+INSERT INTO support_email_texts (email_id, ticket_id, message_id, sender, name, subject, begins, sure, size, raw, confirmed, came_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+`
+
+type AddSupportEmailTextParams struct {
+	EmailID   uuid.UUID
+	TicketID  *uuid.UUID
+	MessageID *uuid.UUID
+	Sender    string
+	Name      string
+	Subject   string
+	Begins    string
+	Sure      bool
+	Size      int64
+	Raw       []byte
+	Confirmed bool
+	Now       time.Time
+}
+
+func (q *Queries) AddSupportEmailText(ctx context.Context, arg AddSupportEmailTextParams) error {
+	_, err := q.db.Exec(ctx, addSupportEmailText,
+		arg.EmailID,
+		arg.TicketID,
+		arg.MessageID,
+		arg.Sender,
+		arg.Name,
+		arg.Subject,
+		arg.Begins,
+		arg.Sure,
+		arg.Size,
+		arg.Raw,
+		arg.Confirmed,
+		arg.Now,
+	)
+	return err
+}
+
+const addSupportEmailsBefore = `-- name: AddSupportEmailsBefore :exec
+INSERT INTO support_emails (mailbox_id, uid, outcome, came_at) SELECT $1, u, 'before', $2::timestamptz FROM unnest($3::text[]) u ON CONFLICT DO NOTHING
+`
+
+type AddSupportEmailsBeforeParams struct {
+	MailboxID uuid.UUID
+	Now       time.Time
+	Uids      []string
+}
+
+func (q *Queries) AddSupportEmailsBefore(ctx context.Context, arg AddSupportEmailsBeforeParams) error {
+	_, err := q.db.Exec(ctx, addSupportEmailsBefore, arg.MailboxID, arg.Now, arg.Uids)
+	return err
+}
+
+const addSupportMailbox = `-- name: AddSupportMailbox :exec
+INSERT INTO support_mailboxes (id, address, topic, host, port, username, password_sealed, trial, visited_at, created_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, '', $8, $8)
+`
+
+type AddSupportMailboxParams struct {
+	ID             uuid.UUID
+	Address        string
+	Topic          string
+	Host           string
+	Port           int32
+	Username       string
+	PasswordSealed []byte
+	Now            time.Time
+}
+
+func (q *Queries) AddSupportMailbox(ctx context.Context, arg AddSupportMailboxParams) error {
+	_, err := q.db.Exec(ctx, addSupportMailbox,
+		arg.ID,
+		arg.Address,
+		arg.Topic,
+		arg.Host,
+		arg.Port,
+		arg.Username,
+		arg.PasswordSealed,
+		arg.Now,
+	)
+	return err
+}
+
 const addTicketPerson = `-- name: AddTicketPerson :exec
 INSERT INTO ticket_people (ticket_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING
 `
@@ -39,6 +157,44 @@ type AddTicketPersonParams struct {
 func (q *Queries) AddTicketPerson(ctx context.Context, arg AddTicketPersonParams) error {
 	_, err := q.db.Exec(ctx, addTicketPerson, arg.TicketID, arg.UserID)
 	return err
+}
+
+const addTicketWriter = `-- name: AddTicketWriter :exec
+INSERT INTO ticket_writers (ticket_id, email, name, added_at) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING
+`
+
+type AddTicketWriterParams struct {
+	TicketID uuid.UUID
+	Email    string
+	Name     string
+	Now      time.Time
+}
+
+func (q *Queries) AddTicketWriter(ctx context.Context, arg AddTicketWriterParams) error {
+	_, err := q.db.Exec(ctx, addTicketWriter,
+		arg.TicketID,
+		arg.Email,
+		arg.Name,
+		arg.Now,
+	)
+	return err
+}
+
+const answersGoTo = `-- name: AnswersGoTo :one
+SELECT m.address FROM support_mailboxes m ORDER BY m.id IS DISTINCT FROM $1::uuid, m.topic <> $2, m.address LIMIT 1
+`
+
+type AnswersGoToParams struct {
+	ID    *uuid.UUID
+	Topic string
+}
+
+// The mailbox by which a ticket came, or else the one for its topic, or else any.
+func (q *Queries) AnswersGoTo(ctx context.Context, arg AnswersGoToParams) (string, error) {
+	row := q.db.QueryRow(ctx, answersGoTo, arg.ID, arg.Topic)
+	var address string
+	err := row.Scan(&address)
+	return address, err
 }
 
 const billsToAskAbout = `-- name: BillsToAskAbout :many
@@ -68,6 +224,29 @@ func (q *Queries) BillsToAskAbout(ctx context.Context, customerID uuid.UUID) ([]
 		return nil, err
 	}
 	return items, nil
+}
+
+const changeSupportMailbox = `-- name: ChangeSupportMailbox :exec
+UPDATE support_mailboxes SET topic = $1, port = $2, password_sealed = $3, visited_at = $4::timestamptz, problem = '', problem_since = NULL, problem_told = false WHERE id = $5
+`
+
+type ChangeSupportMailboxParams struct {
+	Topic          string
+	Port           int32
+	PasswordSealed []byte
+	Now            time.Time
+	ID             uuid.UUID
+}
+
+func (q *Queries) ChangeSupportMailbox(ctx context.Context, arg ChangeSupportMailboxParams) error {
+	_, err := q.db.Exec(ctx, changeSupportMailbox,
+		arg.Topic,
+		arg.Port,
+		arg.PasswordSealed,
+		arg.Now,
+		arg.ID,
+	)
+	return err
 }
 
 const changeTicket = `-- name: ChangeTicket :execrows
@@ -121,6 +300,33 @@ func (q *Queries) CountAsked(ctx context.Context, arg CountAskedParams) (int64, 
 	return count, err
 }
 
+const countEmailsFrom = `-- name: CountEmailsFrom :one
+SELECT count(*) FROM support_email_texts WHERE sender = $1 AND came_at > $2
+`
+
+type CountEmailsFromParams struct {
+	Sender string
+	Since  time.Time
+}
+
+func (q *Queries) CountEmailsFrom(ctx context.Context, arg CountEmailsFromParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countEmailsFrom, arg.Sender, arg.Since)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const countEmailsOfStrangers = `-- name: CountEmailsOfStrangers :one
+SELECT count(*) FROM support_email_texts t JOIN support_emails e ON e.id = t.email_id WHERE NOT t.sure AND t.came_at > $1 AND e.outcome = 'taken'
+`
+
+func (q *Queries) CountEmailsOfStrangers(ctx context.Context, since time.Time) (int64, error) {
+	row := q.db.QueryRow(ctx, countEmailsOfStrangers, since)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const countMyTickets = `-- name: CountMyTickets :one
 SELECT count(*) AS tickets, count(*) FILTER (WHERE t.state = 'answered') AS answered FROM tickets t WHERE EXISTS (SELECT 1 FROM ticket_readers r WHERE r.ticket_id = t.id AND r.user_id = $1)
 `
@@ -153,6 +359,17 @@ func (q *Queries) CountOpenTickets(ctx context.Context, userID uuid.UUID) (Count
 	return i, err
 }
 
+const countSetAside = `-- name: CountSetAside :one
+SELECT count(*) FROM support_email_texts WHERE ticket_id IS NULL
+`
+
+func (q *Queries) CountSetAside(ctx context.Context) (int64, error) {
+	row := q.db.QueryRow(ctx, countSetAside)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const deleteOldTickets = `-- name: DeleteOldTickets :execrows
 DELETE FROM tickets WHERE state = 'closed' AND since < $1
 `
@@ -165,8 +382,19 @@ func (q *Queries) DeleteOldTickets(ctx context.Context, before time.Time) (int64
 	return result.RowsAffected(), nil
 }
 
+const deleteSupportMailbox = `-- name: DeleteSupportMailbox :one
+DELETE FROM support_mailboxes WHERE id = $1 RETURNING address
+`
+
+func (q *Queries) DeleteSupportMailbox(ctx context.Context, id uuid.UUID) (string, error) {
+	row := q.db.QueryRow(ctx, deleteSupportMailbox, id)
+	var address string
+	err := row.Scan(&address)
+	return address, err
+}
+
 const deleteTicket = `-- name: DeleteTicket :one
-DELETE FROM tickets WHERE id = $1 RETURNING id, number, thread, customer_id, asked_by, topic, subject, project_id, domain_id, invoice_id, about, state, since, language, taken_by, on_top, created_at, changed_at, first_answer_at, follows, helped, helped_why
+DELETE FROM tickets WHERE id = $1 RETURNING id, number, thread, customer_id, asked_by, topic, subject, project_id, domain_id, invoice_id, about, state, since, language, taken_by, on_top, created_at, changed_at, first_answer_at, follows, helped, helped_why, mailbox_id
 `
 
 func (q *Queries) DeleteTicket(ctx context.Context, id uuid.UUID) (Ticket, error) {
@@ -195,6 +423,7 @@ func (q *Queries) DeleteTicket(ctx context.Context, id uuid.UUID) (Ticket, error
 		&i.Follows,
 		&i.Helped,
 		&i.HelpedWhy,
+		&i.MailboxID,
 	)
 	return i, err
 }
@@ -242,6 +471,104 @@ func (q *Queries) DomainsToAskAbout(ctx context.Context, customerID uuid.UUID) (
 	return items, nil
 }
 
+const dropSetAsideOf = `-- name: DropSetAsideOf :exec
+WITH theirs AS (DELETE FROM support_email_texts t WHERE t.ticket_id IS NULL AND (t.sender = $1::text OR right(t.sender, length($1::text) + 1) IN ('@' || $1::text, '.' || $1::text)) RETURNING t.email_id)
+UPDATE support_emails SET outcome = 'refused' WHERE id IN (SELECT email_id FROM theirs)
+`
+
+// What stands aside from a sender, or from a domain and those below it.
+func (q *Queries) DropSetAsideOf(ctx context.Context, sender string) error {
+	_, err := q.db.Exec(ctx, dropSetAsideOf, sender)
+	return err
+}
+
+const forgetSupportEmailTexts = `-- name: ForgetSupportEmailTexts :exec
+DELETE FROM support_email_texts WHERE came_at < $1
+`
+
+func (q *Queries) ForgetSupportEmailTexts(ctx context.Context, before time.Time) error {
+	_, err := q.db.Exec(ctx, forgetSupportEmailTexts, before)
+	return err
+}
+
+const forgetSupportEmails = `-- name: ForgetSupportEmails :exec
+DELETE FROM support_emails WHERE mailbox_id = $1 AND came_at < $2 AND NOT (uid = ANY ($3::text[]))
+`
+
+type ForgetSupportEmailsParams struct {
+	MailboxID uuid.UUID
+	Before    time.Time
+	There     []string
+}
+
+// Those that are not in the mailbox any more.
+func (q *Queries) ForgetSupportEmails(ctx context.Context, arg ForgetSupportEmailsParams) error {
+	_, err := q.db.Exec(ctx, forgetSupportEmails, arg.MailboxID, arg.Before, arg.There)
+	return err
+}
+
+const getSetAside = `-- name: GetSetAside :one
+SELECT e.id, e.mailbox_id, e.uid, e.outcome, e.digest, e.came_at, t.email_id, t.ticket_id, t.message_id, t.sender, t.name, t.subject, t.begins, t.sure, t.size, t.raw, t.confirmed, t.came_at FROM support_email_texts t JOIN support_emails e ON e.id = t.email_id WHERE e.id = $1 AND t.ticket_id IS NULL FOR UPDATE
+`
+
+type GetSetAsideRow struct {
+	SupportEmail     SupportEmail
+	SupportEmailText SupportEmailText
+}
+
+func (q *Queries) GetSetAside(ctx context.Context, id uuid.UUID) (GetSetAsideRow, error) {
+	row := q.db.QueryRow(ctx, getSetAside, id)
+	var i GetSetAsideRow
+	err := row.Scan(
+		&i.SupportEmail.ID,
+		&i.SupportEmail.MailboxID,
+		&i.SupportEmail.Uid,
+		&i.SupportEmail.Outcome,
+		&i.SupportEmail.Digest,
+		&i.SupportEmail.CameAt,
+		&i.SupportEmailText.EmailID,
+		&i.SupportEmailText.TicketID,
+		&i.SupportEmailText.MessageID,
+		&i.SupportEmailText.Sender,
+		&i.SupportEmailText.Name,
+		&i.SupportEmailText.Subject,
+		&i.SupportEmailText.Begins,
+		&i.SupportEmailText.Sure,
+		&i.SupportEmailText.Size,
+		&i.SupportEmailText.Raw,
+		&i.SupportEmailText.Confirmed,
+		&i.SupportEmailText.CameAt,
+	)
+	return i, err
+}
+
+const getSupportMailbox = `-- name: GetSupportMailbox :one
+SELECT id, address, topic, host, port, username, password_sealed, trial, trial_sent_at, trial_came_at, visited_at, problem, problem_since, problem_told, created_at FROM support_mailboxes WHERE id = $1
+`
+
+func (q *Queries) GetSupportMailbox(ctx context.Context, id uuid.UUID) (SupportMailbox, error) {
+	row := q.db.QueryRow(ctx, getSupportMailbox, id)
+	var i SupportMailbox
+	err := row.Scan(
+		&i.ID,
+		&i.Address,
+		&i.Topic,
+		&i.Host,
+		&i.Port,
+		&i.Username,
+		&i.PasswordSealed,
+		&i.Trial,
+		&i.TrialSentAt,
+		&i.TrialCameAt,
+		&i.VisitedAt,
+		&i.Problem,
+		&i.ProblemSince,
+		&i.ProblemTold,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
 const getSupportSettings = `-- name: GetSupportSettings :one
 
 SELECT only_one, offered, keep_years, updated_at FROM support_settings
@@ -262,7 +589,7 @@ func (q *Queries) GetSupportSettings(ctx context.Context) (SupportSetting, error
 }
 
 const getTicketMessage = `-- name: GetTicketMessage :one
-SELECT m.id, m.position, m.ticket_id, m.kind, m.user_id, m.name, m.body, m.at, t.id, t.number, t.thread, t.customer_id, t.asked_by, t.topic, t.subject, t.project_id, t.domain_id, t.invoice_id, t.about, t.state, t.since, t.language, t.taken_by, t.on_top, t.created_at, t.changed_at, t.first_answer_at, t.follows, t.helped, t.helped_why FROM ticket_messages m JOIN tickets t ON t.id = m.ticket_id WHERE m.id = $1
+SELECT m.id, m.position, m.ticket_id, m.kind, m.user_id, m.name, m.body, m.at, m.sender, m.sure, m.hidden, m.quoted, m.left_out, m.too_large, t.id, t.number, t.thread, t.customer_id, t.asked_by, t.topic, t.subject, t.project_id, t.domain_id, t.invoice_id, t.about, t.state, t.since, t.language, t.taken_by, t.on_top, t.created_at, t.changed_at, t.first_answer_at, t.follows, t.helped, t.helped_why, t.mailbox_id FROM ticket_messages m JOIN tickets t ON t.id = m.ticket_id WHERE m.id = $1
 `
 
 type GetTicketMessageRow struct {
@@ -282,6 +609,12 @@ func (q *Queries) GetTicketMessage(ctx context.Context, id uuid.UUID) (GetTicket
 		&i.TicketMessage.Name,
 		&i.TicketMessage.Body,
 		&i.TicketMessage.At,
+		&i.TicketMessage.Sender,
+		&i.TicketMessage.Sure,
+		&i.TicketMessage.Hidden,
+		&i.TicketMessage.Quoted,
+		&i.TicketMessage.LeftOut,
+		&i.TicketMessage.TooLarge,
 		&i.Ticket.ID,
 		&i.Ticket.Number,
 		&i.Ticket.Thread,
@@ -304,14 +637,31 @@ func (q *Queries) GetTicketMessage(ctx context.Context, id uuid.UUID) (GetTicket
 		&i.Ticket.Follows,
 		&i.Ticket.Helped,
 		&i.Ticket.HelpedWhy,
+		&i.Ticket.MailboxID,
 	)
 	return i, err
 }
 
+const gotTheirNumber = `-- name: GotTheirNumber :one
+SELECT EXISTS (SELECT 1 FROM support_email_texts WHERE sender = $1 AND confirmed AND came_at > $2)::boolean
+`
+
+type GotTheirNumberParams struct {
+	Sender string
+	Since  time.Time
+}
+
+func (q *Queries) GotTheirNumber(ctx context.Context, arg GotTheirNumberParams) (bool, error) {
+	row := q.db.QueryRow(ctx, gotTheirNumber, arg.Sender, arg.Since)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const insertTicket = `-- name: InsertTicket :one
-INSERT INTO tickets (number, thread, customer_id, asked_by, topic, subject, project_id, domain_id, invoice_id, about, state, since, language, created_at, changed_at, follows, first_answer_at, taken_by)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $12, $12, $14, $15, $16)
-RETURNING id, number, thread, customer_id, asked_by, topic, subject, project_id, domain_id, invoice_id, about, state, since, language, taken_by, on_top, created_at, changed_at, first_answer_at, follows, helped, helped_why
+INSERT INTO tickets (number, thread, customer_id, asked_by, topic, subject, project_id, domain_id, invoice_id, about, state, since, language, created_at, changed_at, follows, first_answer_at, taken_by, mailbox_id)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $12, $12, $14, $15, $16, $17)
+RETURNING id, number, thread, customer_id, asked_by, topic, subject, project_id, domain_id, invoice_id, about, state, since, language, taken_by, on_top, created_at, changed_at, first_answer_at, follows, helped, helped_why, mailbox_id
 `
 
 type InsertTicketParams struct {
@@ -331,6 +681,7 @@ type InsertTicketParams struct {
 	Follows       *uuid.UUID
 	FirstAnswerAt *time.Time
 	TakenBy       *uuid.UUID
+	MailboxID     *uuid.UUID
 }
 
 func (q *Queries) InsertTicket(ctx context.Context, arg InsertTicketParams) (Ticket, error) {
@@ -351,6 +702,7 @@ func (q *Queries) InsertTicket(ctx context.Context, arg InsertTicketParams) (Tic
 		arg.Follows,
 		arg.FirstAnswerAt,
 		arg.TakenBy,
+		arg.MailboxID,
 	)
 	var i Ticket
 	err := row.Scan(
@@ -376,8 +728,47 @@ func (q *Queries) InsertTicket(ctx context.Context, arg InsertTicketParams) (Tic
 		&i.Follows,
 		&i.Helped,
 		&i.HelpedWhy,
+		&i.MailboxID,
 	)
 	return i, err
+}
+
+const insertTicketEmail = `-- name: InsertTicketEmail :one
+INSERT INTO ticket_messages (ticket_id, kind, user_id, name, body, at, sender, sure, hidden, quoted, left_out, too_large)
+VALUES ($1, 'customer', $2, $3, $4, $5, $6, $7::boolean, $8, $9, $10::text[], $11) RETURNING id
+`
+
+type InsertTicketEmailParams struct {
+	TicketID uuid.UUID
+	UserID   *uuid.UUID
+	Name     string
+	Body     string
+	Now      time.Time
+	Sender   string
+	Sure     bool
+	Hidden   bool
+	Quoted   string
+	LeftOut  []string
+	TooLarge bool
+}
+
+func (q *Queries) InsertTicketEmail(ctx context.Context, arg InsertTicketEmailParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, insertTicketEmail,
+		arg.TicketID,
+		arg.UserID,
+		arg.Name,
+		arg.Body,
+		arg.Now,
+		arg.Sender,
+		arg.Sure,
+		arg.Hidden,
+		arg.Quoted,
+		arg.LeftOut,
+		arg.TooLarge,
+	)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
 }
 
 const insertTicketMessage = `-- name: InsertTicketMessage :one
@@ -407,8 +798,35 @@ func (q *Queries) InsertTicketMessage(ctx context.Context, arg InsertTicketMessa
 	return id, err
 }
 
+const insertTicketRemark = `-- name: InsertTicketRemark :exec
+INSERT INTO ticket_messages (ticket_id, kind, name, body, at) VALUES ($1, 'note', 'Innkeeper', $2, $3)
+`
+
+type InsertTicketRemarkParams struct {
+	TicketID uuid.UUID
+	Body     string
+	Now      time.Time
+}
+
+// Something that Innkeeper has to say to the staff.
+func (q *Queries) InsertTicketRemark(ctx context.Context, arg InsertTicketRemarkParams) error {
+	_, err := q.db.Exec(ctx, insertTicketRemark, arg.TicketID, arg.Body, arg.Now)
+	return err
+}
+
+const isRefused = `-- name: IsRefused :one
+SELECT EXISTS (SELECT 1 FROM support_refused WHERE sender = ANY ($1::text[]))::boolean
+`
+
+func (q *Queries) IsRefused(ctx context.Context, senders []string) (bool, error) {
+	row := q.db.QueryRow(ctx, isRefused, senders)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const lastTicketMessage = `-- name: LastTicketMessage :one
-SELECT id, position, ticket_id, kind, user_id, name, body, at FROM ticket_messages WHERE ticket_id = $1 ORDER BY position DESC LIMIT 1
+SELECT id, position, ticket_id, kind, user_id, name, body, at, sender, sure, hidden, quoted, left_out, too_large FROM ticket_messages WHERE ticket_id = $1 ORDER BY position DESC LIMIT 1
 `
 
 func (q *Queries) LastTicketMessage(ctx context.Context, ticketID uuid.UUID) (TicketMessage, error) {
@@ -423,21 +841,145 @@ func (q *Queries) LastTicketMessage(ctx context.Context, ticketID uuid.UUID) (Ti
 		&i.Name,
 		&i.Body,
 		&i.At,
+		&i.Sender,
+		&i.Sure,
+		&i.Hidden,
+		&i.Quoted,
+		&i.LeftOut,
+		&i.TooLarge,
 	)
 	return i, err
 }
 
+const listRefusedSenders = `-- name: ListRefusedSenders :many
+SELECT sender, refused_at FROM support_refused ORDER BY sender
+`
+
+func (q *Queries) ListRefusedSenders(ctx context.Context) ([]SupportRefused, error) {
+	rows, err := q.db.Query(ctx, listRefusedSenders)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SupportRefused{}
+	for rows.Next() {
+		var i SupportRefused
+		if err := rows.Scan(&i.Sender, &i.RefusedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listSetAside = `-- name: ListSetAside :many
+SELECT e.id, e.outcome, t.sender, t.name, t.subject, t.begins, t.sure, t.came_at, (t.raw IS NOT NULL)::boolean AS here
+FROM support_email_texts t JOIN support_emails e ON e.id = t.email_id WHERE t.ticket_id IS NULL ORDER BY t.came_at DESC, e.id LIMIT $2::int OFFSET $1::int
+`
+
+type ListSetAsideParams struct {
+	Skip int32
+	Most int32
+}
+
+type ListSetAsideRow struct {
+	ID      uuid.UUID
+	Outcome string
+	Sender  string
+	Name    string
+	Subject string
+	Begins  string
+	Sure    bool
+	CameAt  time.Time
+	Here    bool
+}
+
+func (q *Queries) ListSetAside(ctx context.Context, arg ListSetAsideParams) ([]ListSetAsideRow, error) {
+	rows, err := q.db.Query(ctx, listSetAside, arg.Skip, arg.Most)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListSetAsideRow{}
+	for rows.Next() {
+		var i ListSetAsideRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Outcome,
+			&i.Sender,
+			&i.Name,
+			&i.Subject,
+			&i.Begins,
+			&i.Sure,
+			&i.CameAt,
+			&i.Here,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listSupportMailboxes = `-- name: ListSupportMailboxes :many
+SELECT id, address, topic, host, port, username, password_sealed, trial, trial_sent_at, trial_came_at, visited_at, problem, problem_since, problem_told, created_at FROM support_mailboxes ORDER BY address
+`
+
+func (q *Queries) ListSupportMailboxes(ctx context.Context) ([]SupportMailbox, error) {
+	rows, err := q.db.Query(ctx, listSupportMailboxes)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SupportMailbox{}
+	for rows.Next() {
+		var i SupportMailbox
+		if err := rows.Scan(
+			&i.ID,
+			&i.Address,
+			&i.Topic,
+			&i.Host,
+			&i.Port,
+			&i.Username,
+			&i.PasswordSealed,
+			&i.Trial,
+			&i.TrialSentAt,
+			&i.TrialCameAt,
+			&i.VisitedAt,
+			&i.Problem,
+			&i.ProblemSince,
+			&i.ProblemTold,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listTickets = `-- name: ListTickets :many
-SELECT t.id, t.number, t.thread, t.customer_id, t.asked_by, t.topic, t.subject, t.project_id, t.domain_id, t.invoice_id, t.about, t.state, t.since, t.language, t.taken_by, t.on_top, t.created_at, t.changed_at, t.first_answer_at, t.follows, t.helped, t.helped_why, COALESCE(o.name, '')::text AS customer_name, COALESCE(u.name, '')::text AS asked_by_name, COALESCE(k.name, '')::text AS taken_by_name, d.down
+SELECT t.id, t.number, t.thread, t.customer_id, t.asked_by, t.topic, t.subject, t.project_id, t.domain_id, t.invoice_id, t.about, t.state, t.since, t.language, t.taken_by, t.on_top, t.created_at, t.changed_at, t.first_answer_at, t.follows, t.helped, t.helped_why, t.mailbox_id, COALESCE(o.name, '')::text AS customer_name, COALESCE(u.name, '')::text AS asked_by_name, COALESCE(k.name, '')::text AS taken_by_name, d.down, COALESCE(w.name, '')::text AS writer_name, COALESCE(w.email, '')::text AS writer, EXISTS (SELECT 1 FROM ticket_messages m WHERE m.ticket_id = t.id AND m.hidden)::boolean AS unsure
 FROM tickets t LEFT JOIN organizations o ON o.id = t.customer_id LEFT JOIN users u ON u.id = t.asked_by LEFT JOIN users k ON k.id = t.taken_by
 CROSS JOIN LATERAL (SELECT (t.state <> 'closed' AND EXISTS (
     SELECT 1 FROM alerts a JOIN sites s ON s.id = a.site_id JOIN hosting_accounts h ON h.id = s.account_id
     WHERE a.kind = 'site' AND a.ended_at IS NULL AND (h.id = t.project_id OR t.project_id IS NULL AND h.customer_id = t.customer_id)))::boolean AS down) d
+LEFT JOIN LATERAL (SELECT name, email FROM ticket_writers WHERE ticket_id = t.id ORDER BY added_at, email LIMIT 1) w ON true
 WHERE ($1::text = '' OR t.state = $1) AND ($2::text = '' OR t.topic = $2)
     AND ($3::uuid IS NULL OR t.taken_by = $3)
     AND ($4::uuid IS NULL OR t.customer_id = $4)
     AND ($5::uuid IS NULL OR t.id = $5)
     AND ($6::text = '' OR t.number = upper($6) OR strpos(lower(t.subject), lower($6)) > 0 OR strpos(lower(COALESCE(o.name, '')), lower($6)) > 0
+        OR EXISTS (SELECT 1 FROM ticket_writers x WHERE x.ticket_id = t.id AND x.email = lower($6))
         OR EXISTS (SELECT 1 FROM ticket_messages m WHERE m.ticket_id = t.id AND to_tsvector('simple', m.body) @@ websearch_to_tsquery('simple', $6)))
 ORDER BY t.state <> 'open', CASE WHEN t.state = 'open' THEN NOT (t.on_top OR d.down) END, CASE WHEN t.state = 'open' THEN t.since END, t.changed_at DESC, t.id
 LIMIT $8::int OFFSET $7::int
@@ -460,6 +1002,9 @@ type ListTicketsRow struct {
 	AskedByName  string
 	TakenByName  string
 	Down         bool
+	WriterName   string
+	Writer       string
+	Unsure       bool
 }
 
 // Those that wait for the host: first what somebody has put on top and whose site is down now, then
@@ -505,10 +1050,14 @@ func (q *Queries) ListTickets(ctx context.Context, arg ListTicketsParams) ([]Lis
 			&i.Ticket.Follows,
 			&i.Ticket.Helped,
 			&i.Ticket.HelpedWhy,
+			&i.Ticket.MailboxID,
 			&i.CustomerName,
 			&i.AskedByName,
 			&i.TakenByName,
 			&i.Down,
+			&i.WriterName,
+			&i.Writer,
+			&i.Unsure,
 		); err != nil {
 			return nil, err
 		}
@@ -520,8 +1069,18 @@ func (q *Queries) ListTickets(ctx context.Context, arg ListTicketsParams) ([]Lis
 	return items, nil
 }
 
+const lockSupportEmails = `-- name: LockSupportEmails :exec
+SELECT pg_advisory_xact_lock(7307779136271869251)
+`
+
+// One email at a time, so that one that came to two mailboxes is taken in once.
+func (q *Queries) LockSupportEmails(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, lockSupportEmails)
+	return err
+}
+
 const lockTicket = `-- name: LockTicket :one
-SELECT id, number, thread, customer_id, asked_by, topic, subject, project_id, domain_id, invoice_id, about, state, since, language, taken_by, on_top, created_at, changed_at, first_answer_at, follows, helped, helped_why FROM tickets WHERE id = $1 FOR UPDATE
+SELECT id, number, thread, customer_id, asked_by, topic, subject, project_id, domain_id, invoice_id, about, state, since, language, taken_by, on_top, created_at, changed_at, first_answer_at, follows, helped, helped_why, mailbox_id FROM tickets WHERE id = $1 FOR UPDATE
 `
 
 func (q *Queries) LockTicket(ctx context.Context, id uuid.UUID) (Ticket, error) {
@@ -550,6 +1109,7 @@ func (q *Queries) LockTicket(ctx context.Context, id uuid.UUID) (Ticket, error) 
 		&i.Follows,
 		&i.Helped,
 		&i.HelpedWhy,
+		&i.MailboxID,
 	)
 	return i, err
 }
@@ -571,7 +1131,7 @@ func (q *Queries) MayReadTicket(ctx context.Context, arg MayReadTicketParams) (b
 }
 
 const myTicket = `-- name: MyTicket :one
-SELECT t.id, t.number, t.thread, t.customer_id, t.asked_by, t.topic, t.subject, t.project_id, t.domain_id, t.invoice_id, t.about, t.state, t.since, t.language, t.taken_by, t.on_top, t.created_at, t.changed_at, t.first_answer_at, t.follows, t.helped, t.helped_why, COALESCE((SELECT o.name FROM organizations o JOIN memberships m ON m.organization_id = o.id WHERE o.id = t.customer_id AND m.user_id = $1), '')::text AS customer_name, COALESCE(u.name, '')::text AS asked_by_name
+SELECT t.id, t.number, t.thread, t.customer_id, t.asked_by, t.topic, t.subject, t.project_id, t.domain_id, t.invoice_id, t.about, t.state, t.since, t.language, t.taken_by, t.on_top, t.created_at, t.changed_at, t.first_answer_at, t.follows, t.helped, t.helped_why, t.mailbox_id, COALESCE((SELECT o.name FROM organizations o JOIN memberships m ON m.organization_id = o.id WHERE o.id = t.customer_id AND m.user_id = $1), '')::text AS customer_name, COALESCE(u.name, '')::text AS asked_by_name
 FROM tickets t LEFT JOIN users u ON u.id = t.asked_by
 WHERE t.id = $2 AND EXISTS (SELECT 1 FROM ticket_readers r WHERE r.ticket_id = t.id AND r.user_id = $1)
 `
@@ -613,6 +1173,7 @@ func (q *Queries) MyTicket(ctx context.Context, arg MyTicketParams) (MyTicketRow
 		&i.Ticket.Follows,
 		&i.Ticket.Helped,
 		&i.Ticket.HelpedWhy,
+		&i.Ticket.MailboxID,
 		&i.CustomerName,
 		&i.AskedByName,
 	)
@@ -620,7 +1181,7 @@ func (q *Queries) MyTicket(ctx context.Context, arg MyTicketParams) (MyTicketRow
 }
 
 const myTickets = `-- name: MyTickets :many
-SELECT t.id, t.number, t.thread, t.customer_id, t.asked_by, t.topic, t.subject, t.project_id, t.domain_id, t.invoice_id, t.about, t.state, t.since, t.language, t.taken_by, t.on_top, t.created_at, t.changed_at, t.first_answer_at, t.follows, t.helped, t.helped_why, COALESCE((SELECT o.name FROM organizations o JOIN memberships m ON m.organization_id = o.id WHERE o.id = t.customer_id AND m.user_id = $1), '')::text AS customer_name, COALESCE(u.name, '')::text AS asked_by_name
+SELECT t.id, t.number, t.thread, t.customer_id, t.asked_by, t.topic, t.subject, t.project_id, t.domain_id, t.invoice_id, t.about, t.state, t.since, t.language, t.taken_by, t.on_top, t.created_at, t.changed_at, t.first_answer_at, t.follows, t.helped, t.helped_why, t.mailbox_id, COALESCE((SELECT o.name FROM organizations o JOIN memberships m ON m.organization_id = o.id WHERE o.id = t.customer_id AND m.user_id = $1), '')::text AS customer_name, COALESCE(u.name, '')::text AS asked_by_name
 FROM tickets t LEFT JOIN users u ON u.id = t.asked_by
 WHERE EXISTS (SELECT 1 FROM ticket_readers r WHERE r.ticket_id = t.id AND r.user_id = $1)
 ORDER BY t.state <> 'answered', t.changed_at DESC LIMIT 200
@@ -665,6 +1226,7 @@ func (q *Queries) MyTickets(ctx context.Context, userID uuid.UUID) ([]MyTicketsR
 			&i.Ticket.Follows,
 			&i.Ticket.Helped,
 			&i.Ticket.HelpedWhy,
+			&i.Ticket.MailboxID,
 			&i.CustomerName,
 			&i.AskedByName,
 		); err != nil {
@@ -676,6 +1238,55 @@ func (q *Queries) MyTickets(ctx context.Context, userID uuid.UUID) ([]MyTicketsR
 		return nil, err
 	}
 	return items, nil
+}
+
+const ownersAt = `-- name: OwnersAt :many
+SELECT u.name AS person, o.id, o.name FROM users u JOIN memberships m ON m.user_id = u.id JOIN organizations o ON o.id = m.organization_id AND o.kind = 'customer'
+WHERE lower(u.email) = $1 AND u.email_confirmed_at IS NOT NULL AND u.disabled_at IS NULL ORDER BY o.name
+`
+
+type OwnersAtRow struct {
+	Person string
+	ID     uuid.UUID
+	Name   string
+}
+
+// With which customers the person with an address is, for a guess.
+func (q *Queries) OwnersAt(ctx context.Context, email string) ([]OwnersAtRow, error) {
+	rows, err := q.db.Query(ctx, ownersAt, email)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []OwnersAtRow{}
+	for rows.Next() {
+		var i OwnersAtRow
+		if err := rows.Scan(&i.Person, &i.ID, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const personAt = `-- name: PersonAt :one
+SELECT id, name FROM users WHERE lower(email) = $1 AND email_confirmed_at IS NOT NULL AND disabled_at IS NULL
+`
+
+type PersonAtRow struct {
+	ID   uuid.UUID
+	Name string
+}
+
+// Whose confirmed address it is.
+func (q *Queries) PersonAt(ctx context.Context, email string) (PersonAtRow, error) {
+	row := q.db.QueryRow(ctx, personAt, email)
+	var i PersonAtRow
+	err := row.Scan(&i.ID, &i.Name)
+	return i, err
 }
 
 const projectsToAskAbout = `-- name: ProjectsToAskAbout :many
@@ -733,6 +1344,40 @@ func (q *Queries) RateTicket(ctx context.Context, arg RateTicketParams) error {
 	return err
 }
 
+const refuseSender = `-- name: RefuseSender :execrows
+INSERT INTO support_refused (sender, refused_at) VALUES ($1, $2) ON CONFLICT DO NOTHING
+`
+
+type RefuseSenderParams struct {
+	Sender string
+	Now    time.Time
+}
+
+func (q *Queries) RefuseSender(ctx context.Context, arg RefuseSenderParams) (int64, error) {
+	result, err := q.db.Exec(ctx, refuseSender, arg.Sender, arg.Now)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const removeTicketWriter = `-- name: RemoveTicketWriter :execrows
+DELETE FROM ticket_writers WHERE ticket_id = $1 AND email = $2
+`
+
+type RemoveTicketWriterParams struct {
+	TicketID uuid.UUID
+	Email    string
+}
+
+func (q *Queries) RemoveTicketWriter(ctx context.Context, arg RemoveTicketWriterParams) (int64, error) {
+	result, err := q.db.Exec(ctx, removeTicketWriter, arg.TicketID, arg.Email)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const saveSupportSettings = `-- name: SaveSupportSettings :exec
 INSERT INTO support_settings (offered, keep_years, updated_at) VALUES ($1, $2, $3)
 ON CONFLICT (only_one) DO UPDATE SET offered = excluded.offered, keep_years = excluded.keep_years, updated_at = excluded.updated_at
@@ -771,6 +1416,113 @@ func (q *Queries) SaveTicketDraft(ctx context.Context, arg SaveTicketDraftParams
 	return err
 }
 
+const setMailboxProblem = `-- name: SetMailboxProblem :one
+UPDATE support_mailboxes m SET problem = $1, problem_since = COALESCE(m.problem_since, $2::timestamptz), problem_told = m.problem_told OR COALESCE(m.problem_since, $2::timestamptz) < $3::timestamptz
+FROM (SELECT b.id, b.problem_told FROM support_mailboxes b WHERE b.id = $4 FOR UPDATE) old WHERE m.id = old.id
+RETURNING (m.problem_told AND NOT old.problem_told)::boolean AS tell
+`
+
+type SetMailboxProblemParams struct {
+	Problem string
+	Now     time.Time
+	Before  time.Time
+	ID      uuid.UUID
+}
+
+// It answers whether the staff are to be told now: once, when it has lasted for a while.
+func (q *Queries) SetMailboxProblem(ctx context.Context, arg SetMailboxProblemParams) (bool, error) {
+	row := q.db.QueryRow(ctx, setMailboxProblem,
+		arg.Problem,
+		arg.Now,
+		arg.Before,
+		arg.ID,
+	)
+	var tell bool
+	err := row.Scan(&tell)
+	return tell, err
+}
+
+const setMailboxTrialCame = `-- name: SetMailboxTrialCame :exec
+UPDATE support_mailboxes SET trial = '', trial_came_at = $1::timestamptz WHERE id = $2
+`
+
+type SetMailboxTrialCameParams struct {
+	Now time.Time
+	ID  uuid.UUID
+}
+
+func (q *Queries) SetMailboxTrialCame(ctx context.Context, arg SetMailboxTrialCameParams) error {
+	_, err := q.db.Exec(ctx, setMailboxTrialCame, arg.Now, arg.ID)
+	return err
+}
+
+const setMailboxTried = `-- name: SetMailboxTried :execrows
+UPDATE support_mailboxes SET trial = $1, trial_sent_at = $2::timestamptz, trial_came_at = NULL WHERE id = $3
+`
+
+type SetMailboxTriedParams struct {
+	Trial string
+	Now   time.Time
+	ID    uuid.UUID
+}
+
+func (q *Queries) SetMailboxTried(ctx context.Context, arg SetMailboxTriedParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setMailboxTried, arg.Trial, arg.Now, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const setMailboxVisited = `-- name: SetMailboxVisited :exec
+UPDATE support_mailboxes SET visited_at = $1::timestamptz, problem = '', problem_since = NULL, problem_told = false WHERE id = $2
+`
+
+type SetMailboxVisitedParams struct {
+	Now time.Time
+	ID  uuid.UUID
+}
+
+func (q *Queries) SetMailboxVisited(ctx context.Context, arg SetMailboxVisitedParams) error {
+	_, err := q.db.Exec(ctx, setMailboxVisited, arg.Now, arg.ID)
+	return err
+}
+
+const setSupportEmailOutcome = `-- name: SetSupportEmailOutcome :exec
+UPDATE support_emails SET outcome = $1 WHERE id = $2
+`
+
+type SetSupportEmailOutcomeParams struct {
+	Outcome string
+	ID      uuid.UUID
+}
+
+func (q *Queries) SetSupportEmailOutcome(ctx context.Context, arg SetSupportEmailOutcomeParams) error {
+	_, err := q.db.Exec(ctx, setSupportEmailOutcome, arg.Outcome, arg.ID)
+	return err
+}
+
+const setSupportEmailTicket = `-- name: SetSupportEmailTicket :exec
+UPDATE support_email_texts SET ticket_id = $1::uuid, message_id = $2::uuid, confirmed = $3 WHERE email_id = $4
+`
+
+type SetSupportEmailTicketParams struct {
+	TicketID  uuid.UUID
+	MessageID uuid.UUID
+	Confirmed bool
+	EmailID   uuid.UUID
+}
+
+func (q *Queries) SetSupportEmailTicket(ctx context.Context, arg SetSupportEmailTicketParams) error {
+	_, err := q.db.Exec(ctx, setSupportEmailTicket,
+		arg.TicketID,
+		arg.MessageID,
+		arg.Confirmed,
+		arg.EmailID,
+	)
+	return err
+}
+
 const setTicketAnswered = `-- name: SetTicketAnswered :exec
 UPDATE tickets SET state = $1, since = $2::timestamptz, changed_at = $2::timestamptz, first_answer_at = COALESCE(first_answer_at, $2::timestamptz), taken_by = COALESCE(taken_by, $3::uuid)
 WHERE id = $4
@@ -793,6 +1545,20 @@ func (q *Queries) SetTicketAnswered(ctx context.Context, arg SetTicketAnsweredPa
 	return err
 }
 
+const setTicketAskedBy = `-- name: SetTicketAskedBy :exec
+UPDATE tickets SET asked_by = $1::uuid WHERE id = $2 AND asked_by IS NULL
+`
+
+type SetTicketAskedByParams struct {
+	UserID uuid.UUID
+	ID     uuid.UUID
+}
+
+func (q *Queries) SetTicketAskedBy(ctx context.Context, arg SetTicketAskedByParams) error {
+	_, err := q.db.Exec(ctx, setTicketAskedBy, arg.UserID, arg.ID)
+	return err
+}
+
 const setTicketChanged = `-- name: SetTicketChanged :exec
 UPDATE tickets SET changed_at = $1::timestamptz WHERE id = $2
 `
@@ -804,6 +1570,21 @@ type SetTicketChangedParams struct {
 
 func (q *Queries) SetTicketChanged(ctx context.Context, arg SetTicketChangedParams) error {
 	_, err := q.db.Exec(ctx, setTicketChanged, arg.Now, arg.ID)
+	return err
+}
+
+const setTicketOwner = `-- name: SetTicketOwner :exec
+UPDATE tickets SET customer_id = $1::uuid, language = $2 WHERE id = $3
+`
+
+type SetTicketOwnerParams struct {
+	CustomerID uuid.UUID
+	Language   string
+	ID         uuid.UUID
+}
+
+func (q *Queries) SetTicketOwner(ctx context.Context, arg SetTicketOwnerParams) error {
+	_, err := q.db.Exec(ctx, setTicketOwner, arg.CustomerID, arg.Language, arg.ID)
 	return err
 }
 
@@ -838,6 +1619,195 @@ func (q *Queries) SetTicketTaken(ctx context.Context, arg SetTicketTakenParams) 
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const showMessagesOf = `-- name: ShowMessagesOf :exec
+UPDATE ticket_messages SET hidden = false WHERE ticket_id = $1 AND sender = $2
+`
+
+type ShowMessagesOfParams struct {
+	TicketID uuid.UUID
+	Sender   string
+}
+
+// The staff say that somebody belongs here: the customer reads what they have written.
+func (q *Queries) ShowMessagesOf(ctx context.Context, arg ShowMessagesOfParams) error {
+	_, err := q.db.Exec(ctx, showMessagesOf, arg.TicketID, arg.Sender)
+	return err
+}
+
+const supportEmailCameTwice = `-- name: SupportEmailCameTwice :one
+SELECT EXISTS (SELECT 1 FROM support_emails WHERE digest = $1 AND id <> $2 AND came_at > $3)::boolean
+`
+
+type SupportEmailCameTwiceParams struct {
+	Digest []byte
+	ID     uuid.UUID
+	Since  time.Time
+}
+
+func (q *Queries) SupportEmailCameTwice(ctx context.Context, arg SupportEmailCameTwiceParams) (bool, error) {
+	row := q.db.QueryRow(ctx, supportEmailCameTwice, arg.Digest, arg.ID, arg.Since)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const supportEmailRoom = `-- name: SupportEmailRoom :one
+SELECT COALESCE(sum(octet_length(raw)), 0)::bigint FROM support_email_texts
+`
+
+// How many bytes of emails are here.
+func (q *Queries) SupportEmailRoom(ctx context.Context) (int64, error) {
+	row := q.db.QueryRow(ctx, supportEmailRoom)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const supportEmailsOf = `-- name: SupportEmailsOf :many
+SELECT uid, outcome, came_at FROM support_emails WHERE mailbox_id = $1
+`
+
+type SupportEmailsOfRow struct {
+	Uid     string
+	Outcome string
+	CameAt  time.Time
+}
+
+func (q *Queries) SupportEmailsOf(ctx context.Context, mailboxID uuid.UUID) ([]SupportEmailsOfRow, error) {
+	rows, err := q.db.Query(ctx, supportEmailsOf, mailboxID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SupportEmailsOfRow{}
+	for rows.Next() {
+		var i SupportEmailsOfRow
+		if err := rows.Scan(&i.Uid, &i.Outcome, &i.CameAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const supportMailboxAt = `-- name: SupportMailboxAt :one
+SELECT id, address, topic, host, port, username, password_sealed, trial, trial_sent_at, trial_came_at, visited_at, problem, problem_since, problem_told, created_at FROM support_mailboxes WHERE address = $1 FOR UPDATE
+`
+
+func (q *Queries) SupportMailboxAt(ctx context.Context, address string) (SupportMailbox, error) {
+	row := q.db.QueryRow(ctx, supportMailboxAt, address)
+	var i SupportMailbox
+	err := row.Scan(
+		&i.ID,
+		&i.Address,
+		&i.Topic,
+		&i.Host,
+		&i.Port,
+		&i.Username,
+		&i.PasswordSealed,
+		&i.Trial,
+		&i.TrialSentAt,
+		&i.TrialCameAt,
+		&i.VisitedAt,
+		&i.Problem,
+		&i.ProblemSince,
+		&i.ProblemTold,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
+const takesPartInTicket = `-- name: TakesPartInTicket :one
+SELECT (EXISTS (SELECT 1 FROM ticket_people p JOIN users u ON u.id = p.user_id JOIN ticket_readers r ON r.ticket_id = p.ticket_id AND r.user_id = p.user_id WHERE p.ticket_id = $1 AND lower(u.email) = $2 AND u.email_confirmed_at IS NOT NULL AND u.disabled_at IS NULL)
+    OR EXISTS (SELECT 1 FROM ticket_writers w WHERE w.ticket_id = $1 AND w.email = $2))::boolean
+`
+
+type TakesPartInTicketParams struct {
+	TicketID uuid.UUID
+	Email    string
+}
+
+// Whether answers go to an address: of somebody who may read the ticket still, or of a writer.
+func (q *Queries) TakesPartInTicket(ctx context.Context, arg TakesPartInTicketParams) (bool, error) {
+	row := q.db.QueryRow(ctx, takesPartInTicket, arg.TicketID, arg.Email)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const ticketByNumber = `-- name: TicketByNumber :one
+SELECT id, number, thread, customer_id, asked_by, topic, subject, project_id, domain_id, invoice_id, about, state, since, language, taken_by, on_top, created_at, changed_at, first_answer_at, follows, helped, helped_why, mailbox_id FROM tickets WHERE number = $1 FOR UPDATE
+`
+
+func (q *Queries) TicketByNumber(ctx context.Context, number string) (Ticket, error) {
+	row := q.db.QueryRow(ctx, ticketByNumber, number)
+	var i Ticket
+	err := row.Scan(
+		&i.ID,
+		&i.Number,
+		&i.Thread,
+		&i.CustomerID,
+		&i.AskedBy,
+		&i.Topic,
+		&i.Subject,
+		&i.ProjectID,
+		&i.DomainID,
+		&i.InvoiceID,
+		&i.About,
+		&i.State,
+		&i.Since,
+		&i.Language,
+		&i.TakenBy,
+		&i.OnTop,
+		&i.CreatedAt,
+		&i.ChangedAt,
+		&i.FirstAnswerAt,
+		&i.Follows,
+		&i.Helped,
+		&i.HelpedWhy,
+		&i.MailboxID,
+	)
+	return i, err
+}
+
+const ticketByThread = `-- name: TicketByThread :one
+SELECT id, number, thread, customer_id, asked_by, topic, subject, project_id, domain_id, invoice_id, about, state, since, language, taken_by, on_top, created_at, changed_at, first_answer_at, follows, helped, helped_why, mailbox_id FROM tickets WHERE thread = ANY ($1::text[]) ORDER BY changed_at DESC LIMIT 1 FOR UPDATE
+`
+
+func (q *Queries) TicketByThread(ctx context.Context, threads []string) (Ticket, error) {
+	row := q.db.QueryRow(ctx, ticketByThread, threads)
+	var i Ticket
+	err := row.Scan(
+		&i.ID,
+		&i.Number,
+		&i.Thread,
+		&i.CustomerID,
+		&i.AskedBy,
+		&i.Topic,
+		&i.Subject,
+		&i.ProjectID,
+		&i.DomainID,
+		&i.InvoiceID,
+		&i.About,
+		&i.State,
+		&i.Since,
+		&i.Language,
+		&i.TakenBy,
+		&i.OnTop,
+		&i.CreatedAt,
+		&i.ChangedAt,
+		&i.FirstAnswerAt,
+		&i.Follows,
+		&i.Helped,
+		&i.HelpedWhy,
+		&i.MailboxID,
+	)
+	return i, err
 }
 
 const ticketDrafts = `-- name: TicketDrafts :many
@@ -877,7 +1847,7 @@ func (q *Queries) TicketDrafts(ctx context.Context, ticketID uuid.UUID) ([]Ticke
 }
 
 const ticketMessages = `-- name: TicketMessages :many
-SELECT id, position, ticket_id, kind, user_id, name, body, at FROM ticket_messages WHERE ticket_id = $1 ORDER BY position
+SELECT id, position, ticket_id, kind, user_id, name, body, at, sender, sure, hidden, quoted, left_out, too_large FROM ticket_messages WHERE ticket_id = $1 ORDER BY position
 `
 
 func (q *Queries) TicketMessages(ctx context.Context, ticketID uuid.UUID) ([]TicketMessage, error) {
@@ -898,6 +1868,12 @@ func (q *Queries) TicketMessages(ctx context.Context, ticketID uuid.UUID) ([]Tic
 			&i.Name,
 			&i.Body,
 			&i.At,
+			&i.Sender,
+			&i.Sure,
+			&i.Hidden,
+			&i.Quoted,
+			&i.LeftOut,
+			&i.TooLarge,
 		); err != nil {
 			return nil, err
 		}
@@ -949,6 +1925,35 @@ func (q *Queries) TicketPeople(ctx context.Context, ticketID uuid.UUID) ([]Ticke
 	return items, nil
 }
 
+const ticketWriters = `-- name: TicketWriters :many
+SELECT ticket_id, email, name, added_at FROM ticket_writers WHERE ticket_id = $1 ORDER BY added_at, email
+`
+
+func (q *Queries) TicketWriters(ctx context.Context, ticketID uuid.UUID) ([]TicketWriter, error) {
+	rows, err := q.db.Query(ctx, ticketWriters, ticketID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []TicketWriter{}
+	for rows.Next() {
+		var i TicketWriter
+		if err := rows.Scan(
+			&i.TicketID,
+			&i.Email,
+			&i.Name,
+			&i.AddedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const ticketsAfter = `-- name: TicketsAfter :many
 SELECT id, number FROM tickets WHERE follows = $1::uuid ORDER BY created_at
 `
@@ -968,6 +1973,86 @@ func (q *Queries) TicketsAfter(ctx context.Context, id uuid.UUID) ([]TicketsAfte
 	for rows.Next() {
 		var i TicketsAfterRow
 		if err := rows.Scan(&i.ID, &i.Number); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const wholeEmail = `-- name: WholeEmail :one
+SELECT raw FROM support_email_texts WHERE raw IS NOT NULL AND (email_id = $1::uuid AND ticket_id IS NULL OR message_id = $2::uuid)
+`
+
+type WholeEmailParams struct {
+	EmailID   *uuid.UUID
+	MessageID *uuid.UUID
+}
+
+func (q *Queries) WholeEmail(ctx context.Context, arg WholeEmailParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, wholeEmail, arg.EmailID, arg.MessageID)
+	var raw []byte
+	err := row.Scan(&raw)
+	return raw, err
+}
+
+const wholeEmailsOf = `-- name: WholeEmailsOf :many
+SELECT message_id::uuid FROM support_email_texts WHERE ticket_id = $1::uuid AND raw IS NOT NULL
+`
+
+func (q *Queries) WholeEmailsOf(ctx context.Context, ticketID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, wholeEmailsOf, ticketID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var message_id uuid.UUID
+		if err := rows.Scan(&message_id); err != nil {
+			return nil, err
+		}
+		items = append(items, message_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const writersToPeople = `-- name: WritersToPeople :many
+WITH theirs AS (
+    SELECT w.ticket_id, w.email, u.id AS user_id, u.name FROM ticket_writers w JOIN tickets t ON t.id = w.ticket_id JOIN users u ON lower(u.email) = w.email AND u.email_confirmed_at IS NOT NULL AND u.disabled_at IS NULL
+    JOIN memberships m ON m.user_id = u.id AND m.organization_id = t.customer_id WHERE w.ticket_id = $1
+), added AS (
+    INSERT INTO ticket_people (ticket_id, user_id) SELECT ticket_id, user_id FROM theirs ON CONFLICT DO NOTHING
+), gone AS (
+    DELETE FROM ticket_writers w USING theirs h WHERE w.ticket_id = h.ticket_id AND w.email = h.email
+), wrote AS (
+    UPDATE ticket_messages m SET user_id = h.user_id, name = h.name FROM theirs h WHERE m.ticket_id = h.ticket_id AND m.sender = h.email
+)
+SELECT user_id, email FROM theirs
+`
+
+type WritersToPeopleRow struct {
+	UserID uuid.UUID
+	Email  string
+}
+
+// Writers who are with the customer now read the ticket in their panel.
+func (q *Queries) WritersToPeople(ctx context.Context, ticketID uuid.UUID) ([]WritersToPeopleRow, error) {
+	rows, err := q.db.Query(ctx, writersToPeople, ticketID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []WritersToPeopleRow{}
+	for rows.Next() {
+		var i WritersToPeopleRow
+		if err := rows.Scan(&i.UserID, &i.Email); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

@@ -583,7 +583,12 @@ func newServices(ctx context.Context, o options, st *store.Store, keyring *secre
 		},
 	}, log)
 	supportSvc := support.New(st, support.Config{
-		PublicURL: o.publicURL, Host: reports.HostFor, Emails: noticeSvc.Emails, Send: noticeSvc.Deliver, Publish: runner.Publish,
+		PublicURL: o.publicURL, Host: reports.HostFor, Emails: noticeSvc.Emails, Send: noticeSvc.Deliver, Publish: runner.Publish, Keyring: keyring,
+		LookupTXT: net.DefaultResolver.LookupTXT,
+		Sender: func(ctx context.Context, q *db.Queries) (string, error) {
+			r, _, err := setup.Relay(ctx, q, keyring)
+			return r.Sender, err
+		},
 		Tell: func(ctx context.Context, tx pgx.Tx, q *db.Queries, to uuid.UUID, k notices.Kind, subject, text string) (bool, error) {
 			if to != uuid.Nil {
 				return noticeSvc.SendToStaff(ctx, tx, q, to, k, subject, text)
@@ -768,6 +773,7 @@ func serve(ctx context.Context, o options, log *slog.Logger) int {
 	background.Go(func() { all.billing.RunCancellations(serveCtx) })
 	background.Go(func() { all.reports.Run(serveCtx) })
 	background.Go(func() { all.support.Run(serveCtx) })
+	background.Go(func() { all.support.RunMailboxes(serveCtx) })
 	background.Go(func() { all.domains.Run(serveCtx) })
 	background.Go(func() { all.billing.Watch(serveCtx) })
 	background.Go(func() { all.shop.Run(serveCtx) })
