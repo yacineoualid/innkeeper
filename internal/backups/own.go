@@ -533,8 +533,14 @@ func (s *Service) RecoveryKit(ctx context.Context, who KitFor) (name, kit string
 		}
 		server := s.serverName(ctx, q)
 		name = "innkeeper-recovery-kit-" + cmp.Or(server, "server") + "-" + now.In(s.cfg.Location).Format("2006-01-02") + ".txt"
+		var status *db.StatusPlace
+		if p, err := q.GetStatusPlace(ctx); err == nil {
+			status = &p
+		} else if !store.IsNotFound(err) {
+			return err
+		}
 		kit = recoveryKit(kitFacts{
-			url: s.cfg.PublicURL, server: server, at: now.In(s.cfg.Location), by: who.Name, key: key, place: row,
+			url: s.cfg.PublicURL, server: server, at: now.In(s.cfg.Location), by: who.Name, key: key, place: row, status: status,
 			repository: repositoryAt(row.Kind, row.Directory, row.Endpoint, row.Bucket, ownbackup.Folder(repo.ID.String())),
 		})
 		details := map[string]string{"place": placeName(row.Kind, row.Directory, row.Endpoint, row.Bucket)}

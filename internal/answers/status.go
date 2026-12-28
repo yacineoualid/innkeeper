@@ -19,6 +19,7 @@ import (
 
 	nodev1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/node/v1"
 	"github.com/yacineoualid/innkeeper/internal/audit"
+	"github.com/yacineoualid/innkeeper/internal/setup"
 	"github.com/yacineoualid/innkeeper/internal/statuspage"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
@@ -314,7 +315,11 @@ func (s *Service) statusPage(ctx context.Context, q *db.Queries, k knownStatus) 
 	if err != nil {
 		return statuspage.Page{}, err
 	}
-	p := statuspage.Page{Host: host.Name, Panel: s.cfg.PublicURL, Language: readsAs(host.Language), Common: commonParts(k.servers)}
+	watched, err := isWatched(ctx, q)
+	if err != nil {
+		return statuspage.Page{}, err
+	}
+	p := statuspage.Page{Watched: watched, Host: host.Name, Panel: s.cfg.PublicURL, Language: readsAs(host.Language), Common: commonParts(k.servers)}
 	for _, v := range k.servers {
 		p.Servers = append(p.Servers, statuspage.Server{ID: v.ID, Name: v.shownAs, Parts: v.parts})
 	}
@@ -324,6 +329,20 @@ func (s *Service) statusPage(ctx context.Context, q *db.Queries, k knownStatus) 
 		}
 	}
 	return p, nil
+}
+
+// isWatched says whether a watchdog elsewhere hears from this server, and so has somebody woken once it
+// does not (ADR-0029).
+func isWatched(ctx context.Context, q *db.Queries) (bool, error) {
+	address, err := setup.WatchdogURL(ctx, q)
+	if err != nil || address == "" {
+		return false, err
+	}
+	w, err := q.GetWatchdogStatus(ctx)
+	if store.IsNotFound(err) {
+		return false, nil
+	}
+	return w.CalledAt != nil, err
 }
 
 // serveStatus serves the page and the files beside it.
@@ -364,7 +383,7 @@ func (s *Service) serveStatus(w http.ResponseWriter, r *http.Request) {
 		out = statuspage.StateJSON(version, now)
 	case statuspage.FeedFile:
 		h.Set("Content-Type", "application/atom+xml; charset=utf-8")
-		if out, err = p.Feed(s.cfg.PublicURL+statusPath, now); err != nil {
+		if out, err = p.Feed(ownStatusURL(s.cfg.PublicURL), now); err != nil {
 			fail(err)
 			return
 		}
@@ -400,8 +419,9 @@ func clockIn(t time.Time, language string) string {
 
 var germanMonths = [...]string{"Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"}
 
-// workLetter is what customers get about work, in each language. If off is set, it does not take place.
-func (s *Service) workLetter(e db.StatusEntry, words db.StatusWord, zone *time.Location, shown, off bool) []letter {
+// workLetter is what customers get about work, in each language, with where the status page is if there is
+// one. If off is set, it does not take place.
+func workLetter(e db.StatusEntry, words db.StatusWord, zone *time.Location, page string, off bool) []letter {
 	var out []letter
 	for _, language := range []string{"en", "de"} {
 		w := workWords[language]
@@ -422,8 +442,8 @@ func (s *Service) workLetter(e db.StatusEntry, words db.StatusWord, zone *time.L
 				said = words.German
 			}
 			on = append(on, fmt.Sprintf(w.about, strings.Join(parts, ", ")), said)
-			if shown {
-				on = append(on, w.how+s.cfg.PublicURL+statusPath)
+			if page != "" {
+				on = append(on, w.how+page)
 			}
 		}
 		out = append(out, letter{language, fmt.Sprintf(title, dayIn(e.BeganAt.In(zone), language)), strings.Join(on, "\n\n")})
@@ -433,7 +453,7 @@ func (s *Service) workLetter(e db.StatusEntry, words db.StatusWord, zone *time.L
 
 // tellOfWork writes to the customers on the servers that work is about.
 func (s *Service) tellOfWork(ctx context.Context, tx pgx.Tx, q *db.Queries, e db.StatusEntry, off bool) (int32, error) {
-	set, err := q.GetStatusSettings(ctx)
+	page, err := StatusURL(ctx, q, s.cfg.PublicURL)
 	if err != nil {
 		return 0, err
 	}
@@ -457,7 +477,7 @@ func (s *Service) tellOfWork(ctx context.Context, tx pgx.Tx, q *db.Queries, e db
 	if err != nil {
 		return 0, err
 	}
-	return s.tellCustomers(ctx, tx, q, nodes, s.workLetter(e, words, zone, set.Shown, off))
+	return s.tellCustomers(ctx, tx, q, nodes, workLetter(e, words, zone, page, off))
 }
 
 // emailWork tells of all work that is due.

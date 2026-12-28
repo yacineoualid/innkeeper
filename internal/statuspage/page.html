@@ -36,7 +36,11 @@
 <main data-version="{{.Version}}">
   <div id="silent" role="alert" hidden>
     <h1>{{template "both" say "silent"}}</h1>
-    <p>{{template "both" say "silentwhy"}} <time id="last"></time>.</p>
+    <p>{{template "both" say "silentwhy"}} <time id="last"></time>.{{if .Watched}} {{template "both" say "watched"}}{{end}}</p>
+    <div id="note" hidden>
+      <p>{{template "both" say "wrote"}} <time id="noted"></time>:</p>
+      <p id="said"></p>
+    </div>
   </div>
   <h1 id="overall" class="{{.Class}}">{{template "both" .Overall}}</h1>
   {{- if .Now}}

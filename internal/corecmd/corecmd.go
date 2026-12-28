@@ -527,7 +527,10 @@ func newServices(ctx context.Context, o options, st *store.Store, keyring *secre
 		},
 		PanelHost: panelHost(o.publicURL), Tell: noticeSvc.Tell, Host: reports.HostFor,
 	}, log)
-	edgeSvc := edges.New(st, nodeSvc, log)
+	statusURL := func(ctx context.Context, q *db.Queries) (string, error) {
+		return answers.StatusURL(ctx, q, o.publicURL)
+	}
+	edgeSvc := edges.New(st, nodeSvc, statusURL, log)
 	edgeSvc.Register(nodeSvc)
 	backupSvc = backups.New(st, backups.Config{
 		PublicURL: o.publicURL, Projects: hostingSvc, Access: accessSvc, Along: hostingSvc.Along,
@@ -579,7 +582,7 @@ func newServices(ctx context.Context, o options, st *store.Store, keyring *secre
 	}, log)
 	shopSvc = shop.New(st, shop.Config{
 		PublicURL: o.publicURL, Emails: noticeSvc.Emails, HasPlace: backups.HasPlace, Sales: salesSvc, Billing: billingSvc, Customers: customerSvc, Publish: runner.Publish, Send: noticeSvc.Deliver,
-		Hosting: hostingSvc, Domains: domainSvc,
+		Hosting: hostingSvc, Domains: domainSvc, StatusURL: statusURL,
 	}, log)
 	reportSvc := reports.New(st, reports.Config{
 		Hosting: hostingSvc, PublicURL: o.publicURL, Emails: noticeSvc.Emails, Send: noticeSvc.Deliver, Publish: runner.Publish,
@@ -587,7 +590,12 @@ func newServices(ctx context.Context, o options, st *store.Store, keyring *secre
 			return noticeSvc.Send(ctx, tx, q, nil, notices.Reports, subject, text)
 		},
 	}, log)
-	answerSvc, err := answers.New(st, answers.Config{PublicURL: o.publicURL, Host: reports.HostFor, Emails: noticeSvc.Emails, Tell: noticeSvc.Tell, Zone: sales.Zone}, log)
+	answerSvc, err := answers.New(st, answers.Config{
+		PublicURL: o.publicURL, Host: reports.HostFor, Emails: noticeSvc.Emails, Tell: noticeSvc.Tell, Zone: sales.Zone, Publish: runner.Publish, Keyring: keyring,
+		TellStaff: func(ctx context.Context, tx pgx.Tx, q *db.Queries, subject, text string) (bool, error) {
+			return noticeSvc.Send(ctx, tx, q, nil, notices.Servers, subject, text)
+		},
+	}, log)
 	if err != nil {
 		return nil, err
 	}
@@ -611,6 +619,7 @@ func newServices(ctx context.Context, o options, st *store.Store, keyring *secre
 	}
 	monitorSvc := monitor.New(st, monitor.Config{
 		PublicURL: o.publicURL,
+		StatusURL: statusURL,
 		Post:      noticeSvc,
 		SiteChanged: func(ctx context.Context, tx pgx.Tx, site uuid.UUID) error {
 			return runner.Publish(ctx, tx, jobs.Event{Type: hosting.EventSiteChanged, Subject: site.String()})
@@ -784,6 +793,7 @@ func serve(ctx context.Context, o options, log *slog.Logger) int {
 	background.Go(func() { all.support.Run(serveCtx) })
 	background.Go(func() { all.answers.Run(serveCtx) })
 	background.Go(func() { all.answers.RunStatus(serveCtx) })
+	background.Go(func() { all.answers.RunStatusPlace(serveCtx) })
 	background.Go(func() { all.support.RunMailboxes(serveCtx) })
 	background.Go(func() { all.support.RunScans(serveCtx) })
 	background.Go(func() { all.domains.Run(serveCtx) })
@@ -1022,7 +1032,7 @@ func setupAnswers(ctx context.Context, o options, log *slog.Logger, stdin io.Rea
 	// such as the edges' settings: this command only publishes the event.
 	events, err := jobs.New(st, jobs.Config{NoPeriodicJobs: true}, log)
 	if err == nil {
-		err = events.Subscribe(edges.New(st, nil, log).Subscribers()...)
+		err = events.Subscribe(edges.New(st, nil, nil, log).Subscribers()...)
 	}
 	if err != nil {
 		log.Error("cannot store the answers", "error", err)

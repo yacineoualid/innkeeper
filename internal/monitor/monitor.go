@@ -63,6 +63,9 @@ type Config struct {
 	Post Post
 	// PublicURL is the panel's address, for links in what it writes.
 	PublicURL string
+	// StatusURL is where the status page is, or empty if there is none; nil says
+	// that, too.
+	StatusURL func(ctx context.Context, q *db.Queries) (string, error)
 	// SiteChanged brings a site's settings to its server once tx commits.
 	SiteChanged func(ctx context.Context, tx pgx.Tx, site uuid.UUID) error
 }

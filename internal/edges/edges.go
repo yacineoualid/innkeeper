@@ -21,6 +21,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
+	"github.com/yacineoualid/innkeeper/internal/answers"
 	"github.com/yacineoualid/innkeeper/internal/edge/edgeapi"
 	"github.com/yacineoualid/innkeeper/internal/hosting"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
@@ -45,13 +46,15 @@ type Notifier interface {
 type Service struct {
 	store  *store.Store
 	notify Notifier
+	status func(ctx context.Context, q *db.Queries) (string, error)
 	log    *slog.Logger
 }
 
 // New returns the service. notify may be nil where no stream runs, such as
-// a command that only publishes events.
-func New(st *store.Store, notify Notifier, log *slog.Logger) *Service {
-	return &Service{store: st, notify: notify, log: log}
+// a command that only publishes events, and status, which says where the
+// host's status page is, where there is none.
+func New(st *store.Store, notify Notifier, status func(ctx context.Context, q *db.Queries) (string, error), log *slog.Logger) *Service {
+	return &Service{store: st, notify: notify, status: status, log: log}
 }
 
 // Register makes nodeSvc bring a node's edge object up to date each time
@@ -62,7 +65,7 @@ func (s *Service) Register(nodeSvc *nodes.Service) { nodeSvc.OnConnect(s.Sync) }
 // or when a site may have another name for all below a domain.
 func (s *Service) Subscribers() []jobs.Subscriber {
 	return []jobs.Subscriber{{
-		Name: "edges-sync", Types: []string{setup.EventChanged, hosting.EventSiteChanged, hosting.EventZoneLeads, hosting.EventMailChanged, hosting.EventNewSitesChanged}, Handle: s.syncAll,
+		Name: "edges-sync", Types: []string{setup.EventChanged, hosting.EventSiteChanged, hosting.EventZoneLeads, hosting.EventMailChanged, hosting.EventNewSitesChanged, answers.EventStatusMoved}, Handle: s.syncAll,
 	}}
 }
 
@@ -117,6 +120,11 @@ func (s *Service) Sync(ctx context.Context, nodeID uuid.UUID) error {
 		}
 		if mail != "" {
 			spec.Names = []string{mail}
+		}
+		if s.status != nil {
+			if spec.StatusUrl, err = s.status(ctx, q); err != nil {
+				return fmt.Errorf("see where the status page is: %w", err)
+			}
 		}
 		want := &agentv1.DesiredObject{Spec: &agentv1.DesiredObject_Edge{Edge: spec}}
 		changed, err = put(ctx, q, nodeID, slices.Contains(n.Roles, role), want)

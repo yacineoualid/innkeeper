@@ -45,6 +45,8 @@ b { font-size: .875rem; font-weight: 600; padding: .05rem .5rem; border-radius: 
 .away, #silent { color: var(--away); background: var(--away-soft); }
 #silent { padding: 1rem 1.25rem; border: 2px solid; border-radius: .5rem; }
 #silent h1 { font-size: 1.25rem; padding: 0; border: 0; }
+#note { margin-top: .75rem; padding-top: .75rem; border-top: 1px solid; }
+#said { white-space: pre-line; }
 /* How things are, nobody knows then. */
 html[data-silent] #overall, html[data-silent] #how { display: none; }
 footer a { margin-right: 1rem; }

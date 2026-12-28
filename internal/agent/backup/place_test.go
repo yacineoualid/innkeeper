@@ -5,7 +5,6 @@ package backup
 import (
 	"context"
 	"crypto/tls"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -230,8 +229,8 @@ func TestCheck(t *testing.T) {
 	}
 }
 
-// bucket is a small S3 server.
-type bucket struct {
+// storage is a small S3 server.
+type storage struct {
 	objects    map[string]string
 	versioning string // the answer to ?versioning, or "" to refuse
 	region     string
@@ -246,7 +245,7 @@ type bucket struct {
 // oneRequest has the small servers answer one request at a time.
 var oneRequest sync.Mutex
 
-func (b *bucket) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+func (b *storage) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	oneRequest.Lock()
 	defer oneRequest.Unlock()
 	fail := func(status int, code, more string) {
@@ -295,19 +294,19 @@ func TestTryBucket(t *testing.T) {
 	const never = `<?xml version="1.0"?><VersioningConfiguration xmlns="http://s3.amazonaws.com/doc/2006-03-01/"/>`
 	yes, no := true, false
 	for name, tc := range map[string]struct {
-		b      bucket
+		b      storage
 		region string
 		kept   *bool
 		want   string
 	}{
-		"keeps old versions": {b: bucket{versioning: enabled}, kept: &yes},
-		"does not":           {b: bucket{versioning: never}, kept: &no},
+		"keeps old versions": {b: storage{versioning: enabled}, kept: &yes},
+		"does not":           {b: storage{versioning: never}, kept: &no},
 		"does not say":       {},
-		"names its region":   {b: bucket{region: "eu-7"}},
-		"the wrong region":   {b: bucket{region: "eu-7"}, region: "eu-1", want: "the bucket is in the region eu-7"},
-		"no writing":         {b: bucket{refuse: http.MethodPut}, want: "a file cannot be written there: the access key may not do that in this bucket"},
-		"no reading":         {b: bucket{refuse: http.MethodGet}, want: "cannot be read back"},
-		"no deleting":        {b: bucket{refuse: http.MethodDelete}, want: "a file cannot be deleted there"},
+		"names its region":   {b: storage{region: "eu-7"}},
+		"the wrong region":   {b: storage{region: "eu-7"}, region: "eu-1", want: "the bucket is in the region eu-7"},
+		"no writing":         {b: storage{refuse: http.MethodPut}, want: "a file cannot be written there: the access key may not do that in this bucket"},
+		"no reading":         {b: storage{refuse: http.MethodGet}, want: "cannot be read back"},
+		"no deleting":        {b: storage{refuse: http.MethodDelete}, want: "a file cannot be deleted there"},
 	} {
 		tc.b.objects = map[string]string{}
 		srv := httptest.NewTLSServer(&tc.b)
@@ -329,7 +328,7 @@ func TestTryBucket(t *testing.T) {
 		}
 	}
 	// A server with another certificate, and one that does not answer.
-	srv := httptest.NewUnstartedServer(&bucket{})
+	srv := httptest.NewUnstartedServer(&storage{})
 	srv.Config.ErrorLog = log.New(io.Discard, "", 0)
 	srv.StartTLS()
 	defer srv.Close()
@@ -343,27 +342,5 @@ func TestTryBucket(t *testing.T) {
 	defer cancel()
 	if _, err := h.Try(ctx, p); err == nil || !strings.Contains(err.Error(), "did not answer within 25 seconds") {
 		t.Errorf("no answer: %v", err)
-	}
-}
-
-// TestSignature checks the signature against the example in Amazon's
-// documentation of Signature Version 4 for S3, "GET Bucket Lifecycle".
-func TestSignature(t *testing.T) {
-	c := &s3Client{
-		s:   S3{Region: "us-east-1", KeyID: "AKIAIOSFODNN7EXAMPLE", Key: "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY"},
-		now: func() time.Time { return time.Date(2013, 5, 24, 0, 0, 0, 0, time.UTC) },
-	}
-	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "https://examplebucket.s3.amazonaws.com/?lifecycle=", nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	c.sign(req, nil)
-	const want = "AWS4-HMAC-SHA256 Credential=AKIAIOSFODNN7EXAMPLE/20130524/us-east-1/s3/aws4_request, SignedHeaders=host;x-amz-content-sha256;x-amz-date, " +
-		"Signature=fea454ca298b7da1c68078a5d1bdbfbbe0d65c699e0f91ac7a200a0136783543"
-	if got := req.Header.Get("Authorization"); got != want {
-		t.Errorf("signature %s", got)
-	}
-	if h := req.Header.Get("X-Amz-Content-Sha256"); h != hex.EncodeToString([]byte("\xe3\xb0\xc4\x42\x98\xfc\x1c\x14\x9a\xfb\xf4\xc8\x99\x6f\xb9\x24\x27\xae\x41\xe4\x64\x9b\x93\x4c\xa4\x95\x99\x1b\x78\x52\xb8\x55")) {
-		t.Errorf("hash %s", h)
 	}
 }

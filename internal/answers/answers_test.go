@@ -27,6 +27,8 @@ import (
 	answersv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/answers/v1"
 	"github.com/yacineoualid/innkeeper/internal/auth"
 	"github.com/yacineoualid/innkeeper/internal/hosting/suspend"
+	"github.com/yacineoualid/innkeeper/internal/jobs"
+	"github.com/yacineoualid/innkeeper/internal/secrets"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 	"github.com/yacineoualid/innkeeper/internal/store/storetest"
@@ -47,13 +49,33 @@ type harness struct {
 	started   time.Time // when the machine did
 	noRelay   bool
 	broken    error
+	// staff are the letters to the staff, and events what was announced.
+	staff, events []string
+	keyring       *secrets.Keyring
+	// asks is what the bucket of the status page is asked with.
+	asks http.RoundTripper
 }
+
+// RoundTrip implements http.RoundTripper.
+func (h *harness) RoundTrip(r *http.Request) (*http.Response, error) { return h.asks.RoundTrip(r) }
 
 func newHarness(t *testing.T) *harness {
 	t.Helper()
 	h := &harness{t: t, st: storetest.New(t), told: map[uuid.UUID][]string{}, languages: map[uuid.UUID]string{}, now: time.Date(2027, 1, 4, 10, 0, 0, 0, time.UTC)}
 	var err error
+	if h.keyring, err = secrets.NewKeyring(make([]byte, 32)); err != nil {
+		t.Fatal(err)
+	}
 	h.s, err = New(h.st, Config{
+		Keyring: h.keyring, HTTP: &http.Client{Transport: h},
+		TellStaff: func(_ context.Context, _ pgx.Tx, _ *db.Queries, subject, text string) (bool, error) {
+			h.staff = append(h.staff, subject+"\n"+text)
+			return true, nil
+		},
+		Publish: func(_ context.Context, _ pgx.Tx, e jobs.Event) error {
+			h.events = append(h.events, e.Type)
+			return nil
+		},
 		PublicURL: "https://panel.example.com", Now: func() time.Time { return h.now },
 		Host: func(_ context.Context, _ *db.Queries, customer uuid.UUID) (suspend.Host, error) {
 			return suspend.Host{Name: "Ada Hosting", Language: cmp.Or(h.languages[customer], "en")}, nil

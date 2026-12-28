@@ -70,14 +70,14 @@ func TestDeleteRepositoryInADirectory(t *testing.T) {
 
 func TestDeleteRepositoryInABucket(t *testing.T) {
 	const top = "innkeeper/projects/" + testRepository + "/"
-	fill := func() *bucket {
-		b := &bucket{objects: map[string]string{top: "", top + "config": "x", top + "keys/k": "x", top + "snapshots/s": "x", "innkeeper/projects/other/keys/k": "x", "other": "x"}, page: 10, region: "eu-7"}
+	fill := func() *storage {
+		b := &storage{objects: map[string]string{top: "", top + "config": "x", top + "keys/k": "x", top + "snapshots/s": "x", "innkeeper/projects/other/keys/k": "x", "other": "x"}, page: 10, region: "eu-7"}
 		for i := range 35 {
 			b.objects[fmt.Sprintf("%sdata/00/%d", top, i)] = "x"
 		}
 		return b
 	}
-	run := func(b *bucket, limit time.Duration) (bool, error) {
+	run := func(b *storage, limit time.Duration) (bool, error) {
 		srv := httptest.NewTLSServer(b)
 		defer srv.Close()
 		h := host(t)

@@ -8,6 +8,7 @@ import {
   HelpPageService,
   HelpService,
   ReadTicketResponseSchema,
+  StatusService,
   TeamService,
   TicketMessageKind,
   TicketState,
@@ -39,6 +40,10 @@ function server({ pages = true, address = "https://panel.example.com" } = {}) {
   const transport = createRouterTransport(({ service }) => {
     signedIn(service);
     service(TeamService, { listMembers: () => ({}) });
+    service(StatusService, {
+      readStatus: () =>
+        pages ? { shown: true, url: "https://status.example.com/index.html" } : {},
+    });
     service(BesideService, {
       readBeside: () => ({}),
       readBesideJobs: () => ({}),
@@ -100,6 +105,10 @@ describe("help pages while somebody writes", () => {
       "href",
       "/store/help?language=de",
     );
+    expect(await screen.findByRole("link", { name: "How the servers are" })).toHaveAttribute(
+      "href",
+      "https://status.example.com/index.html",
+    );
     fireEvent.click(screen.getByRole("button", { name: "Ask for help" }));
     const words = screen.getByLabelText("In a few words");
     // Two letters fit nearly everything.
@@ -134,6 +143,7 @@ describe("help pages while somebody writes", () => {
     fireEvent.change(screen.getByLabelText("In a few words"), { target: { value: "mail" } });
     await waitFor(() => expect(s.calls.sought).toHaveLength(1));
     expect(screen.queryByText("Look at the help pages")).toBeNull();
+    expect(screen.queryByText("How the servers are")).toBeNull();
     expect(screen.queryByText("Perhaps this helps")).toBeNull();
     expect(screen.queryByRole("alert")).toBeNull();
   });

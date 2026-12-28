@@ -123,6 +123,7 @@ func newShop(t *testing.T) *openShop {
 	h.relay, h.place = true, true
 	h.s = New(h.st, Config{
 		Now: clock, PublicURL: "https://panel.example.com", Emails: h.s.cfg.Emails, HasPlace: h.s.cfg.HasPlace, Sales: h.sales, Billing: h.billing, Customers: people, Publish: publish, Send: send,
+		StatusURL: func(context.Context, *db.Queries) (string, error) { return "https://status.example.com/", nil },
 	}, log)
 	h.s.orders = auth.NewLimiter(1000, time.Second, clock)
 

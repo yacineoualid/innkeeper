@@ -21,7 +21,13 @@ function shop(path: string, { open = false, search = "?language=en" } = {}) {
   const calls = { lists: [] as [string, string][], said: [] as [string, string, boolean][] };
   const transport = createRouterTransport(({ service }) => {
     service(ShopService, {
-      readShopfront: () => ({ host: "Ada Hosting", open, helpPages: true, language: "en" }),
+      readShopfront: () => ({
+        host: "Ada Hosting",
+        open,
+        helpPages: true,
+        statusUrl,
+        language: "en",
+      }),
     });
     service(HelpPageService, {
       listHelpPages: (r) => {
@@ -56,6 +62,8 @@ function shop(path: string, { open = false, search = "?language=en" } = {}) {
   return { calls, container };
 }
 
+const statusUrl = "https://status.example.com/index.html";
+
 describe("help pages", () => {
   it("are there by subject also if the shop is closed, and are found by words", async () => {
     const { calls, container } = shop("/store/help");
@@ -69,6 +77,7 @@ describe("help pages", () => {
     );
     expect(screen.queryByRole("heading", { name: "Bills and contracts" })).toBeNull();
     expect(screen.queryByText("This shop is closed")).toBeNull();
+    expect(screen.getByRole("link", { name: "Status" })).toHaveAttribute("href", statusUrl);
     expect(document.title).toBe("Help");
     await expectAccessible(container);
 

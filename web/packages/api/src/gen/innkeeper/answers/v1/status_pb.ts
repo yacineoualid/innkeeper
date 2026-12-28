@@ -15,7 +15,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file innkeeper/answers/v1/status.proto.
  */
 export const file_innkeeper_answers_v1_status: GenFile = /*@__PURE__*/
-  fileDesc("CiFpbm5rZWVwZXIvYW5zd2Vycy92MS9zdGF0dXMucHJvdG8SFGlubmtlZXBlci5hbnN3ZXJzLnYxImYKC1N0YXR1c1dvcmRzEiYKAmF0GAEgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIvCgV0ZXh0cxgCIAMoCzIgLmlubmtlZXBlci5hbnN3ZXJzLnYxLlN0YXR1c1RleHQiLAoKU3RhdHVzVGV4dBIQCghsYW5ndWFnZRgBIAEoCRIMCgR0ZXh0GAIgASgJItACCgtTdGF0dXNFbnRyeRIKCgJpZBgBIAEoCRIMCgR3b3JrGAIgASgIEhEKCXNlcnZlcl9pZBgDIAEoCRIOCgZzZXJ2ZXIYBCABKAkSLwoFcGFydHMYBSADKA4yIC5pbm5rZWVwZXIuYW5zd2Vycy52MS5TdGF0dXNQYXJ0EjAKBXN0YXRlGAYgASgOMiEuaW5ua2VlcGVyLmFuc3dlcnMudjEuU3RhdHVzU3RhdGUSLAoIYmVnYW5fYXQYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEisKB2VuZHNfYXQYCCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjAKBXdvcmRzGAkgAygLMiEuaW5ua2VlcGVyLmFuc3dlcnMudjEuU3RhdHVzV29yZHMSFAoMY29uY2VybnNfeW91GAogASgIIhMKEVJlYWRTdGF0dXNSZXF1ZXN0ImQKElJlYWRTdGF0dXNSZXNwb25zZRINCgVzaG93bhgBIAEoCBILCgN1cmwYAiABKAkSMgoHZW50cmllcxgDIAMoCzIhLmlubmtlZXBlci5hbnN3ZXJzLnYxLlN0YXR1c0VudHJ5IhcKFVJlYWRTdGF0dXNEZXNrUmVxdWVzdCKRAQoMU3RhdHVzU2VydmVyEgoKAmlkGAEgASgJEhEKCWhvc3RfbmFtZRgCIAEoCRIMCgRuYW1lGAMgASgJEhAKCHNob3duX2FzGAQgASgJEi8KBXBhcnRzGAUgAygOMiAuaW5ua2VlcGVyLmFuc3dlcnMudjEuU3RhdHVzUGFydBIRCgljdXN0b21lcnMYBiABKA0iygEKCURlc2tFbnRyeRIwCgVlbnRyeRgBIAEoCzIhLmlubmtlZXBlci5hbnN3ZXJzLnYxLlN0YXR1c0VudHJ5Eg0KBWZvdW5kGAIgASgIEg0KBXNob3duGAMgASgIEhMKC2ZhbHNlX2FsYXJtGAQgASgIEg0KBWVtYWlsGAUgASgIEi4KCmVtYWlsZWRfYXQYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhkKEWVtYWlsZWRfY3VzdG9tZXJzGAcgASgNIvABChZSZWFkU3RhdHVzRGVza1Jlc3BvbnNlEg0KBXNob3duGAEgASgIEhEKCWJ5X2l0c2VsZhgCIAEoCBILCgN1cmwYAyABKAkSMwoHc2VydmVycxgEIAMoCzIiLmlubmtlZXBlci5hbnN3ZXJzLnYxLlN0YXR1c1NlcnZlchIwCgZjb21tb24YBSADKA4yIC5pbm5rZWVwZXIuYW5zd2Vycy52MS5TdGF0dXNQYXJ0EjAKB2VudHJpZXMYBiADKAsyHy5pbm5rZWVwZXIuYW5zd2Vycy52MS5EZXNrRW50cnkSDgoGZW1haWxzGAcgASgIIrYBChlTYXZlU3RhdHVzU2V0dGluZ3NSZXF1ZXN0Eg0KBXNob3duGAEgASgIEhEKCWJ5X2l0c2VsZhgCIAEoCBJJCgVuYW1lcxgDIAMoCzI6LmlubmtlZXBlci5hbnN3ZXJzLnYxLlNhdmVTdGF0dXNTZXR0aW5nc1JlcXVlc3QuTmFtZXNFbnRyeRosCgpOYW1lc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEiHAoaU2F2ZVN0YXR1c1NldHRpbmdzUmVzcG9uc2Ui8wEKEFNhdmVGYXVsdFJlcXVlc3QSCgoCaWQYASABKAkSEQoJc2VydmVyX2lkGAIgASgJEi8KBXBhcnRzGAMgAygOMiAuaW5ua2VlcGVyLmFuc3dlcnMudjEuU3RhdHVzUGFydBIwCgVzdGF0ZRgEIAEoDjIhLmlubmtlZXBlci5hbnN3ZXJzLnYxLlN0YXR1c1N0YXRlEiwKCGJlZ2FuX2F0GAUgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIvCgV0ZXh0cxgGIAMoCzIgLmlubmtlZXBlci5hbnN3ZXJzLnYxLlN0YXR1c1RleHQiHwoRU2F2ZUZhdWx0UmVzcG9uc2USCgoCaWQYASABKAkijAIKD1NhdmVXb3JrUmVxdWVzdBIKCgJpZBgBIAEoCRIRCglzZXJ2ZXJfaWQYAiABKAkSLwoFcGFydHMYAyADKA4yIC5pbm5rZWVwZXIuYW5zd2Vycy52MS5TdGF0dXNQYXJ0Ei0KCWJlZ2luc19hdBgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASKwoHZW5kc19hdBgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLwoFdGV4dHMYBiADKAsyIC5pbm5rZWVwZXIuYW5zd2Vycy52MS5TdGF0dXNUZXh0Eg0KBWVtYWlsGAcgASgIEg0KBWFnYWluGAggASgIIh4KEFNhdmVXb3JrUmVzcG9uc2USCgoCaWQYASABKAkiXwoSU2F5T25TdGF0dXNSZXF1ZXN0EgoKAmlkGAEgASgJEi8KBXRleHRzGAIgAygLMiAuaW5ua2VlcGVyLmFuc3dlcnMudjEuU3RhdHVzVGV4dBIMCgRvdmVyGAMgASgIIhUKE1NheU9uU3RhdHVzUmVzcG9uc2UiQwoRSnVkZ2VGYXVsdFJlcXVlc3QSCgoCaWQYASABKAkSDQoFc2hvd24YAiABKAgSEwoLZmFsc2VfYWxhcm0YAyABKAgiFAoSSnVkZ2VGYXVsdFJlc3BvbnNlIjQKGERlbGV0ZVN0YXR1c0VudHJ5UmVxdWVzdBIKCgJpZBgBIAEoCRIMCgR0ZWxsGAIgASgIIhsKGURlbGV0ZVN0YXR1c0VudHJ5UmVzcG9uc2UqpwEKClN0YXR1c1BhcnQSGwoXU1RBVFVTX1BBUlRfVU5TUEVDSUZJRUQQABIVChFTVEFUVVNfUEFSVF9TSVRFUxABEhUKEVNUQVRVU19QQVJUX0VNQUlMEAISGQoVU1RBVFVTX1BBUlRfREFUQUJBU0VTEAMSFQoRU1RBVFVTX1BBUlRfUEFORUwQBBIcChhTVEFUVVNfUEFSVF9OQU1FX1NFUlZFUlMQBSqQAQoLU3RhdHVzU3RhdGUSHAoYU1RBVFVTX1NUQVRFX1VOU1BFQ0lGSUVEEAASFgoSU1RBVFVTX1NUQVRFX1dPUktTEAESGgoWU1RBVFVTX1NUQVRFX1dPUktFRF9PThACEhgKFFNUQVRVU19TVEFURV9UUk9VQkxFEAMSFQoRU1RBVFVTX1NUQVRFX0FXQVkQBDJ5Cg1TdGF0dXNTZXJ2aWNlEmgKClJlYWRTdGF0dXMSJy5pbm5rZWVwZXIuYW5zd2Vycy52MS5SZWFkU3RhdHVzUmVxdWVzdBooLmlubmtlZXBlci5hbnN3ZXJzLnYxLlJlYWRTdGF0dXNSZXNwb25zZSIHkAIByPMYAjKBBwoTU3RhdHVzRWRpdG9yU2VydmljZRKCAQoOUmVhZFN0YXR1c0Rlc2sSKy5pbm5rZWVwZXIuYW5zd2Vycy52MS5SZWFkU3RhdHVzRGVza1JlcXVlc3QaLC5pbm5rZWVwZXIuYW5zd2Vycy52MS5SZWFkU3RhdHVzRGVza1Jlc3BvbnNlIhWQAgHS8xgOYW5zd2Vycy5tYW5hZ2USiwEKElNhdmVTdGF0dXNTZXR0aW5ncxIvLmlubmtlZXBlci5hbnN3ZXJzLnYxLlNhdmVTdGF0dXNTZXR0aW5nc1JlcXVlc3QaMC5pbm5rZWVwZXIuYW5zd2Vycy52MS5TYXZlU3RhdHVzU2V0dGluZ3NSZXNwb25zZSIS0vMYDmFuc3dlcnMubWFuYWdlEnAKCVNhdmVGYXVsdBImLmlubmtlZXBlci5hbnN3ZXJzLnYxLlNhdmVGYXVsdFJlcXVlc3QaJy5pbm5rZWVwZXIuYW5zd2Vycy52MS5TYXZlRmF1bHRSZXNwb25zZSIS0vMYDmFuc3dlcnMubWFuYWdlEm0KCFNhdmVXb3JrEiUuaW5ua2VlcGVyLmFuc3dlcnMudjEuU2F2ZVdvcmtSZXF1ZXN0GiYuaW5ua2VlcGVyLmFuc3dlcnMudjEuU2F2ZVdvcmtSZXNwb25zZSIS0vMYDmFuc3dlcnMubWFuYWdlEnYKC1NheU9uU3RhdHVzEiguaW5ua2VlcGVyLmFuc3dlcnMudjEuU2F5T25TdGF0dXNSZXF1ZXN0GikuaW5ua2VlcGVyLmFuc3dlcnMudjEuU2F5T25TdGF0dXNSZXNwb25zZSIS0vMYDmFuc3dlcnMubWFuYWdlEnMKCkp1ZGdlRmF1bHQSJy5pbm5rZWVwZXIuYW5zd2Vycy52MS5KdWRnZUZhdWx0UmVxdWVzdBooLmlubmtlZXBlci5hbnN3ZXJzLnYxLkp1ZGdlRmF1bHRSZXNwb25zZSIS0vMYDmFuc3dlcnMubWFuYWdlEogBChFEZWxldGVTdGF0dXNFbnRyeRIuLmlubmtlZXBlci5hbnN3ZXJzLnYxLkRlbGV0ZVN0YXR1c0VudHJ5UmVxdWVzdBovLmlubmtlZXBlci5hbnN3ZXJzLnYxLkRlbGV0ZVN0YXR1c0VudHJ5UmVzcG9uc2UiEtLzGA5hbnN3ZXJzLm1hbmFnZULiAQoYY29tLmlubmtlZXBlci5hbnN3ZXJzLnYxQgtTdGF0dXNQcm90b1ABWkdnaXRodWIuY29tL3lhY2luZW91YWxpZC9pbm5rZWVwZXIvZ2VuL2dvL2lubmtlZXBlci9hbnN3ZXJzL3YxO2Fuc3dlcnN2MaICA0lBWKoCFElubmtlZXBlci5BbnN3ZXJzLlYxygIUSW5ua2VlcGVyXEFuc3dlcnNcVjHiAiBJbm5rZWVwZXJcQW5zd2Vyc1xWMVxHUEJNZXRhZGF0YeoCFklubmtlZXBlcjo6QW5zd2Vyczo6VjFiBnByb3RvMw", [file_google_protobuf_timestamp, file_innkeeper_options_v1_options]);
+  fileDesc("CiFpbm5rZWVwZXIvYW5zd2Vycy92MS9zdGF0dXMucHJvdG8SFGlubmtlZXBlci5hbnN3ZXJzLnYxImYKC1N0YXR1c1dvcmRzEiYKAmF0GAEgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIvCgV0ZXh0cxgCIAMoCzIgLmlubmtlZXBlci5hbnN3ZXJzLnYxLlN0YXR1c1RleHQiLAoKU3RhdHVzVGV4dBIQCghsYW5ndWFnZRgBIAEoCRIMCgR0ZXh0GAIgASgJItACCgtTdGF0dXNFbnRyeRIKCgJpZBgBIAEoCRIMCgR3b3JrGAIgASgIEhEKCXNlcnZlcl9pZBgDIAEoCRIOCgZzZXJ2ZXIYBCABKAkSLwoFcGFydHMYBSADKA4yIC5pbm5rZWVwZXIuYW5zd2Vycy52MS5TdGF0dXNQYXJ0EjAKBXN0YXRlGAYgASgOMiEuaW5ua2VlcGVyLmFuc3dlcnMudjEuU3RhdHVzU3RhdGUSLAoIYmVnYW5fYXQYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEisKB2VuZHNfYXQYCCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjAKBXdvcmRzGAkgAygLMiEuaW5ua2VlcGVyLmFuc3dlcnMudjEuU3RhdHVzV29yZHMSFAoMY29uY2VybnNfeW91GAogASgIIhMKEVJlYWRTdGF0dXNSZXF1ZXN0ImQKElJlYWRTdGF0dXNSZXNwb25zZRINCgVzaG93bhgBIAEoCBILCgN1cmwYAiABKAkSMgoHZW50cmllcxgDIAMoCzIhLmlubmtlZXBlci5hbnN3ZXJzLnYxLlN0YXR1c0VudHJ5IhcKFVJlYWRTdGF0dXNEZXNrUmVxdWVzdCKRAQoMU3RhdHVzU2VydmVyEgoKAmlkGAEgASgJEhEKCWhvc3RfbmFtZRgCIAEoCRIMCgRuYW1lGAMgASgJEhAKCHNob3duX2FzGAQgASgJEi8KBXBhcnRzGAUgAygOMiAuaW5ua2VlcGVyLmFuc3dlcnMudjEuU3RhdHVzUGFydBIRCgljdXN0b21lcnMYBiABKA0iygEKCURlc2tFbnRyeRIwCgVlbnRyeRgBIAEoCzIhLmlubmtlZXBlci5hbnN3ZXJzLnYxLlN0YXR1c0VudHJ5Eg0KBWZvdW5kGAIgASgIEg0KBXNob3duGAMgASgIEhMKC2ZhbHNlX2FsYXJtGAQgASgIEg0KBWVtYWlsGAUgASgIEi4KCmVtYWlsZWRfYXQYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhkKEWVtYWlsZWRfY3VzdG9tZXJzGAcgASgNIqICChZSZWFkU3RhdHVzRGVza1Jlc3BvbnNlEg0KBXNob3duGAEgASgIEhEKCWJ5X2l0c2VsZhgCIAEoCBILCgN1cmwYAyABKAkSMwoHc2VydmVycxgEIAMoCzIiLmlubmtlZXBlci5hbnN3ZXJzLnYxLlN0YXR1c1NlcnZlchIwCgZjb21tb24YBSADKA4yIC5pbm5rZWVwZXIuYW5zd2Vycy52MS5TdGF0dXNQYXJ0EjAKB2VudHJpZXMYBiADKAsyHy5pbm5rZWVwZXIuYW5zd2Vycy52MS5EZXNrRW50cnkSDgoGZW1haWxzGAcgASgIEjAKBXBsYWNlGAggASgLMiEuaW5ua2VlcGVyLmFuc3dlcnMudjEuU3RhdHVzUGxhY2UinQIKC1N0YXR1c1BsYWNlEhAKCGVuZHBvaW50GAEgASgJEg4KBnJlZ2lvbhgCIAEoCRIOCgZidWNrZXQYAyABKAkSFQoNYWNjZXNzX2tleV9pZBgEIAEoCRIPCgdhZGRyZXNzGAUgASgJEjAKDGNvbm5lY3RlZF9hdBgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLAoIcmlnaHRfYXQYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg8KB3Byb2JsZW0YCCABKAkSMQoNcHJvYmxlbV9zaW5jZRgJIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEAoIbGVmdF9vdXQYCiABKAgikAEKGUNvbm5lY3RTdGF0dXNQbGFjZVJlcXVlc3QSEAoIZW5kcG9pbnQYASABKAkSDgoGcmVnaW9uGAIgASgJEg4KBmJ1Y2tldBgDIAEoCRIVCg1hY2Nlc3Nfa2V5X2lkGAQgASgJEhkKEXNlY3JldF9hY2Nlc3Nfa2V5GAUgASgJEg8KB2FkZHJlc3MYBiABKAkiTgoaQ29ubmVjdFN0YXR1c1BsYWNlUmVzcG9uc2USMAoFcGxhY2UYASABKAsyIS5pbm5rZWVwZXIuYW5zd2Vycy52MS5TdGF0dXNQbGFjZSIeChxEaXNjb25uZWN0U3RhdHVzUGxhY2VSZXF1ZXN0Ii0KHURpc2Nvbm5lY3RTdGF0dXNQbGFjZVJlc3BvbnNlEgwKBGxlZnQYASADKAkiFwoVVHJ5U3RhdHVzUGxhY2VSZXF1ZXN0IkoKFlRyeVN0YXR1c1BsYWNlUmVzcG9uc2USMAoFcGxhY2UYASABKAsyIS5pbm5rZWVwZXIuYW5zd2Vycy52MS5TdGF0dXNQbGFjZSK2AQoZU2F2ZVN0YXR1c1NldHRpbmdzUmVxdWVzdBINCgVzaG93bhgBIAEoCBIRCglieV9pdHNlbGYYAiABKAgSSQoFbmFtZXMYAyADKAsyOi5pbm5rZWVwZXIuYW5zd2Vycy52MS5TYXZlU3RhdHVzU2V0dGluZ3NSZXF1ZXN0Lk5hbWVzRW50cnkaLAoKTmFtZXNFbnRyeRILCgNrZXkYASABKAkSDQoFdmFsdWUYAiABKAk6AjgBIhwKGlNhdmVTdGF0dXNTZXR0aW5nc1Jlc3BvbnNlIvMBChBTYXZlRmF1bHRSZXF1ZXN0EgoKAmlkGAEgASgJEhEKCXNlcnZlcl9pZBgCIAEoCRIvCgVwYXJ0cxgDIAMoDjIgLmlubmtlZXBlci5hbnN3ZXJzLnYxLlN0YXR1c1BhcnQSMAoFc3RhdGUYBCABKA4yIS5pbm5rZWVwZXIuYW5zd2Vycy52MS5TdGF0dXNTdGF0ZRIsCghiZWdhbl9hdBgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLwoFdGV4dHMYBiADKAsyIC5pbm5rZWVwZXIuYW5zd2Vycy52MS5TdGF0dXNUZXh0Ih8KEVNhdmVGYXVsdFJlc3BvbnNlEgoKAmlkGAEgASgJIowCCg9TYXZlV29ya1JlcXVlc3QSCgoCaWQYASABKAkSEQoJc2VydmVyX2lkGAIgASgJEi8KBXBhcnRzGAMgAygOMiAuaW5ua2VlcGVyLmFuc3dlcnMudjEuU3RhdHVzUGFydBItCgliZWdpbnNfYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEisKB2VuZHNfYXQYBSABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi8KBXRleHRzGAYgAygLMiAuaW5ua2VlcGVyLmFuc3dlcnMudjEuU3RhdHVzVGV4dBINCgVlbWFpbBgHIAEoCBINCgVhZ2FpbhgIIAEoCCIeChBTYXZlV29ya1Jlc3BvbnNlEgoKAmlkGAEgASgJIl8KElNheU9uU3RhdHVzUmVxdWVzdBIKCgJpZBgBIAEoCRIvCgV0ZXh0cxgCIAMoCzIgLmlubmtlZXBlci5hbnN3ZXJzLnYxLlN0YXR1c1RleHQSDAoEb3ZlchgDIAEoCCIVChNTYXlPblN0YXR1c1Jlc3BvbnNlIkMKEUp1ZGdlRmF1bHRSZXF1ZXN0EgoKAmlkGAEgASgJEg0KBXNob3duGAIgASgIEhMKC2ZhbHNlX2FsYXJtGAMgASgIIhQKEkp1ZGdlRmF1bHRSZXNwb25zZSI0ChhEZWxldGVTdGF0dXNFbnRyeVJlcXVlc3QSCgoCaWQYASABKAkSDAoEdGVsbBgCIAEoCCIbChlEZWxldGVTdGF0dXNFbnRyeVJlc3BvbnNlKqcBCgpTdGF0dXNQYXJ0EhsKF1NUQVRVU19QQVJUX1VOU1BFQ0lGSUVEEAASFQoRU1RBVFVTX1BBUlRfU0lURVMQARIVChFTVEFUVVNfUEFSVF9FTUFJTBACEhkKFVNUQVRVU19QQVJUX0RBVEFCQVNFUxADEhUKEVNUQVRVU19QQVJUX1BBTkVMEAQSHAoYU1RBVFVTX1BBUlRfTkFNRV9TRVJWRVJTEAUqkAEKC1N0YXR1c1N0YXRlEhwKGFNUQVRVU19TVEFURV9VTlNQRUNJRklFRBAAEhYKElNUQVRVU19TVEFURV9XT1JLUxABEhoKFlNUQVRVU19TVEFURV9XT1JLRURfT04QAhIYChRTVEFUVVNfU1RBVEVfVFJPVUJMRRADEhUKEVNUQVRVU19TVEFURV9BV0FZEAQyeQoNU3RhdHVzU2VydmljZRJoCgpSZWFkU3RhdHVzEicuaW5ua2VlcGVyLmFuc3dlcnMudjEuUmVhZFN0YXR1c1JlcXVlc3QaKC5pbm5rZWVwZXIuYW5zd2Vycy52MS5SZWFkU3RhdHVzUmVzcG9uc2UiB5ACAcjzGAIysQoKE1N0YXR1c0VkaXRvclNlcnZpY2USggEKDlJlYWRTdGF0dXNEZXNrEisuaW5ua2VlcGVyLmFuc3dlcnMudjEuUmVhZFN0YXR1c0Rlc2tSZXF1ZXN0GiwuaW5ua2VlcGVyLmFuc3dlcnMudjEuUmVhZFN0YXR1c0Rlc2tSZXNwb25zZSIVkAIB0vMYDmFuc3dlcnMubWFuYWdlEosBChJTYXZlU3RhdHVzU2V0dGluZ3MSLy5pbm5rZWVwZXIuYW5zd2Vycy52MS5TYXZlU3RhdHVzU2V0dGluZ3NSZXF1ZXN0GjAuaW5ua2VlcGVyLmFuc3dlcnMudjEuU2F2ZVN0YXR1c1NldHRpbmdzUmVzcG9uc2UiEtLzGA5hbnN3ZXJzLm1hbmFnZRJwCglTYXZlRmF1bHQSJi5pbm5rZWVwZXIuYW5zd2Vycy52MS5TYXZlRmF1bHRSZXF1ZXN0GicuaW5ua2VlcGVyLmFuc3dlcnMudjEuU2F2ZUZhdWx0UmVzcG9uc2UiEtLzGA5hbnN3ZXJzLm1hbmFnZRJtCghTYXZlV29yaxIlLmlubmtlZXBlci5hbnN3ZXJzLnYxLlNhdmVXb3JrUmVxdWVzdBomLmlubmtlZXBlci5hbnN3ZXJzLnYxLlNhdmVXb3JrUmVzcG9uc2UiEtLzGA5hbnN3ZXJzLm1hbmFnZRJ2CgtTYXlPblN0YXR1cxIoLmlubmtlZXBlci5hbnN3ZXJzLnYxLlNheU9uU3RhdHVzUmVxdWVzdBopLmlubmtlZXBlci5hbnN3ZXJzLnYxLlNheU9uU3RhdHVzUmVzcG9uc2UiEtLzGA5hbnN3ZXJzLm1hbmFnZRJzCgpKdWRnZUZhdWx0EicuaW5ua2VlcGVyLmFuc3dlcnMudjEuSnVkZ2VGYXVsdFJlcXVlc3QaKC5pbm5rZWVwZXIuYW5zd2Vycy52MS5KdWRnZUZhdWx0UmVzcG9uc2UiEtLzGA5hbnN3ZXJzLm1hbmFnZRKQAQoSQ29ubmVjdFN0YXR1c1BsYWNlEi8uaW5ua2VlcGVyLmFuc3dlcnMudjEuQ29ubmVjdFN0YXR1c1BsYWNlUmVxdWVzdBowLmlubmtlZXBlci5hbnN3ZXJzLnYxLkNvbm5lY3RTdGF0dXNQbGFjZVJlc3BvbnNlIhfS8xgPc2V0dGluZ3MubWFuYWdl2PMYARKZAQoVRGlzY29ubmVjdFN0YXR1c1BsYWNlEjIuaW5ua2VlcGVyLmFuc3dlcnMudjEuRGlzY29ubmVjdFN0YXR1c1BsYWNlUmVxdWVzdBozLmlubmtlZXBlci5hbnN3ZXJzLnYxLkRpc2Nvbm5lY3RTdGF0dXNQbGFjZVJlc3BvbnNlIhfS8xgPc2V0dGluZ3MubWFuYWdl2PMYARJ/Cg5UcnlTdGF0dXNQbGFjZRIrLmlubmtlZXBlci5hbnN3ZXJzLnYxLlRyeVN0YXR1c1BsYWNlUmVxdWVzdBosLmlubmtlZXBlci5hbnN3ZXJzLnYxLlRyeVN0YXR1c1BsYWNlUmVzcG9uc2UiEtLzGA5hbnN3ZXJzLm1hbmFnZRKIAQoRRGVsZXRlU3RhdHVzRW50cnkSLi5pbm5rZWVwZXIuYW5zd2Vycy52MS5EZWxldGVTdGF0dXNFbnRyeVJlcXVlc3QaLy5pbm5rZWVwZXIuYW5zd2Vycy52MS5EZWxldGVTdGF0dXNFbnRyeVJlc3BvbnNlIhLS8xgOYW5zd2Vycy5tYW5hZ2VC4gEKGGNvbS5pbm5rZWVwZXIuYW5zd2Vycy52MUILU3RhdHVzUHJvdG9QAVpHZ2l0aHViLmNvbS95YWNpbmVvdWFsaWQvaW5ua2VlcGVyL2dlbi9nby9pbm5rZWVwZXIvYW5zd2Vycy92MTthbnN3ZXJzdjGiAgNJQViqAhRJbm5rZWVwZXIuQW5zd2Vycy5WMcoCFElubmtlZXBlclxBbnN3ZXJzXFYx4gIgSW5ua2VlcGVyXEFuc3dlcnNcVjFcR1BCTWV0YWRhdGHqAhZJbm5rZWVwZXI6OkFuc3dlcnM6OlYxYgZwcm90bzM", [file_google_protobuf_timestamp, file_innkeeper_options_v1_options]);
 
 /**
  * StatusWords is what the staff said at some time.
@@ -349,6 +349,13 @@ export type ReadStatusDeskResponse = Message<"innkeeper.answers.v1.ReadStatusDes
    * @generated from field: bool emails = 7;
    */
   emails: boolean;
+
+  /**
+   * The bucket at another provider. Unset if none is connected.
+   *
+   * @generated from field: innkeeper.answers.v1.StatusPlace place = 8;
+   */
+  place?: StatusPlace | undefined;
 };
 
 /**
@@ -357,6 +364,207 @@ export type ReadStatusDeskResponse = Message<"innkeeper.answers.v1.ReadStatusDes
  */
 export const ReadStatusDeskResponseSchema: GenMessage<ReadStatusDeskResponse> = /*@__PURE__*/
   messageDesc(file_innkeeper_answers_v1_status, 8);
+
+/**
+ * StatusPlace is a bucket in which the page is, too.
+ *
+ * @generated from message innkeeper.answers.v1.StatusPlace
+ */
+export type StatusPlace = Message<"innkeeper.answers.v1.StatusPlace"> & {
+  /**
+   * @generated from field: string endpoint = 1;
+   */
+  endpoint: string;
+
+  /**
+   * @generated from field: string region = 2;
+   */
+  region: string;
+
+  /**
+   * @generated from field: string bucket = 3;
+   */
+  bucket: string;
+
+  /**
+   * @generated from field: string access_key_id = 4;
+   */
+  accessKeyId: string;
+
+  /**
+   * Where visitors find it, with a slash at its end.
+   *
+   * @generated from field: string address = 5;
+   */
+  address: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp connected_at = 6;
+   */
+  connectedAt?: Timestamp | undefined;
+
+  /**
+   * When the page there was last right, as a stranger read it.
+   *
+   * @generated from field: google.protobuf.Timestamp right_at = 7;
+   */
+  rightAt?: Timestamp | undefined;
+
+  /**
+   * What is wrong, for people. Empty if nothing is.
+   *
+   * @generated from field: string problem = 8;
+   */
+  problem: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp problem_since = 9;
+   */
+  problemSince?: Timestamp | undefined;
+
+  /**
+   * It has been wrong for so long that links lead to the page on the server.
+   *
+   * @generated from field: bool left_out = 10;
+   */
+  leftOut: boolean;
+};
+
+/**
+ * Describes the message innkeeper.answers.v1.StatusPlace.
+ * Use `create(StatusPlaceSchema)` to create a new message.
+ */
+export const StatusPlaceSchema: GenMessage<StatusPlace> = /*@__PURE__*/
+  messageDesc(file_innkeeper_answers_v1_status, 9);
+
+/**
+ * @generated from message innkeeper.answers.v1.ConnectStatusPlaceRequest
+ */
+export type ConnectStatusPlaceRequest = Message<"innkeeper.answers.v1.ConnectStatusPlaceRequest"> & {
+  /**
+   * Such as https://s3.eu-central-1.amazonaws.com.
+   *
+   * @generated from field: string endpoint = 1;
+   */
+  endpoint: string;
+
+  /**
+   * Empty to have the storage name it.
+   *
+   * @generated from field: string region = 2;
+   */
+  region: string;
+
+  /**
+   * @generated from field: string bucket = 3;
+   */
+  bucket: string;
+
+  /**
+   * @generated from field: string access_key_id = 4;
+   */
+  accessKeyId: string;
+
+  /**
+   * Written once, and never returned.
+   *
+   * @generated from field: string secret_access_key = 5;
+   */
+  secretAccessKey: string;
+
+  /**
+   * Where visitors find what is in the bucket. Empty: https://<bucket>.<endpoint>/.
+   *
+   * @generated from field: string address = 6;
+   */
+  address: string;
+};
+
+/**
+ * Describes the message innkeeper.answers.v1.ConnectStatusPlaceRequest.
+ * Use `create(ConnectStatusPlaceRequestSchema)` to create a new message.
+ */
+export const ConnectStatusPlaceRequestSchema: GenMessage<ConnectStatusPlaceRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_answers_v1_status, 10);
+
+/**
+ * @generated from message innkeeper.answers.v1.ConnectStatusPlaceResponse
+ */
+export type ConnectStatusPlaceResponse = Message<"innkeeper.answers.v1.ConnectStatusPlaceResponse"> & {
+  /**
+   * @generated from field: innkeeper.answers.v1.StatusPlace place = 1;
+   */
+  place?: StatusPlace | undefined;
+};
+
+/**
+ * Describes the message innkeeper.answers.v1.ConnectStatusPlaceResponse.
+ * Use `create(ConnectStatusPlaceResponseSchema)` to create a new message.
+ */
+export const ConnectStatusPlaceResponseSchema: GenMessage<ConnectStatusPlaceResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_answers_v1_status, 11);
+
+/**
+ * @generated from message innkeeper.answers.v1.DisconnectStatusPlaceRequest
+ */
+export type DisconnectStatusPlaceRequest = Message<"innkeeper.answers.v1.DisconnectStatusPlaceRequest"> & {
+};
+
+/**
+ * Describes the message innkeeper.answers.v1.DisconnectStatusPlaceRequest.
+ * Use `create(DisconnectStatusPlaceRequestSchema)` to create a new message.
+ */
+export const DisconnectStatusPlaceRequestSchema: GenMessage<DisconnectStatusPlaceRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_answers_v1_status, 12);
+
+/**
+ * @generated from message innkeeper.answers.v1.DisconnectStatusPlaceResponse
+ */
+export type DisconnectStatusPlaceResponse = Message<"innkeeper.answers.v1.DisconnectStatusPlaceResponse"> & {
+  /**
+   * The files that could not be deleted there. The host has to.
+   *
+   * @generated from field: repeated string left = 1;
+   */
+  left: string[];
+};
+
+/**
+ * Describes the message innkeeper.answers.v1.DisconnectStatusPlaceResponse.
+ * Use `create(DisconnectStatusPlaceResponseSchema)` to create a new message.
+ */
+export const DisconnectStatusPlaceResponseSchema: GenMessage<DisconnectStatusPlaceResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_answers_v1_status, 13);
+
+/**
+ * @generated from message innkeeper.answers.v1.TryStatusPlaceRequest
+ */
+export type TryStatusPlaceRequest = Message<"innkeeper.answers.v1.TryStatusPlaceRequest"> & {
+};
+
+/**
+ * Describes the message innkeeper.answers.v1.TryStatusPlaceRequest.
+ * Use `create(TryStatusPlaceRequestSchema)` to create a new message.
+ */
+export const TryStatusPlaceRequestSchema: GenMessage<TryStatusPlaceRequest> = /*@__PURE__*/
+  messageDesc(file_innkeeper_answers_v1_status, 14);
+
+/**
+ * @generated from message innkeeper.answers.v1.TryStatusPlaceResponse
+ */
+export type TryStatusPlaceResponse = Message<"innkeeper.answers.v1.TryStatusPlaceResponse"> & {
+  /**
+   * @generated from field: innkeeper.answers.v1.StatusPlace place = 1;
+   */
+  place?: StatusPlace | undefined;
+};
+
+/**
+ * Describes the message innkeeper.answers.v1.TryStatusPlaceResponse.
+ * Use `create(TryStatusPlaceResponseSchema)` to create a new message.
+ */
+export const TryStatusPlaceResponseSchema: GenMessage<TryStatusPlaceResponse> = /*@__PURE__*/
+  messageDesc(file_innkeeper_answers_v1_status, 15);
 
 /**
  * @generated from message innkeeper.answers.v1.SaveStatusSettingsRequest
@@ -385,7 +593,7 @@ export type SaveStatusSettingsRequest = Message<"innkeeper.answers.v1.SaveStatus
  * Use `create(SaveStatusSettingsRequestSchema)` to create a new message.
  */
 export const SaveStatusSettingsRequestSchema: GenMessage<SaveStatusSettingsRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_answers_v1_status, 9);
+  messageDesc(file_innkeeper_answers_v1_status, 16);
 
 /**
  * @generated from message innkeeper.answers.v1.SaveStatusSettingsResponse
@@ -398,7 +606,7 @@ export type SaveStatusSettingsResponse = Message<"innkeeper.answers.v1.SaveStatu
  * Use `create(SaveStatusSettingsResponseSchema)` to create a new message.
  */
 export const SaveStatusSettingsResponseSchema: GenMessage<SaveStatusSettingsResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_answers_v1_status, 10);
+  messageDesc(file_innkeeper_answers_v1_status, 17);
 
 /**
  * @generated from message innkeeper.answers.v1.SaveFaultRequest
@@ -448,7 +656,7 @@ export type SaveFaultRequest = Message<"innkeeper.answers.v1.SaveFaultRequest"> 
  * Use `create(SaveFaultRequestSchema)` to create a new message.
  */
 export const SaveFaultRequestSchema: GenMessage<SaveFaultRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_answers_v1_status, 11);
+  messageDesc(file_innkeeper_answers_v1_status, 18);
 
 /**
  * @generated from message innkeeper.answers.v1.SaveFaultResponse
@@ -465,7 +673,7 @@ export type SaveFaultResponse = Message<"innkeeper.answers.v1.SaveFaultResponse"
  * Use `create(SaveFaultResponseSchema)` to create a new message.
  */
 export const SaveFaultResponseSchema: GenMessage<SaveFaultResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_answers_v1_status, 12);
+  messageDesc(file_innkeeper_answers_v1_status, 19);
 
 /**
  * @generated from message innkeeper.answers.v1.SaveWorkRequest
@@ -525,7 +733,7 @@ export type SaveWorkRequest = Message<"innkeeper.answers.v1.SaveWorkRequest"> & 
  * Use `create(SaveWorkRequestSchema)` to create a new message.
  */
 export const SaveWorkRequestSchema: GenMessage<SaveWorkRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_answers_v1_status, 13);
+  messageDesc(file_innkeeper_answers_v1_status, 20);
 
 /**
  * @generated from message innkeeper.answers.v1.SaveWorkResponse
@@ -542,7 +750,7 @@ export type SaveWorkResponse = Message<"innkeeper.answers.v1.SaveWorkResponse"> 
  * Use `create(SaveWorkResponseSchema)` to create a new message.
  */
 export const SaveWorkResponseSchema: GenMessage<SaveWorkResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_answers_v1_status, 14);
+  messageDesc(file_innkeeper_answers_v1_status, 21);
 
 /**
  * @generated from message innkeeper.answers.v1.SayOnStatusRequest
@@ -571,7 +779,7 @@ export type SayOnStatusRequest = Message<"innkeeper.answers.v1.SayOnStatusReques
  * Use `create(SayOnStatusRequestSchema)` to create a new message.
  */
 export const SayOnStatusRequestSchema: GenMessage<SayOnStatusRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_answers_v1_status, 15);
+  messageDesc(file_innkeeper_answers_v1_status, 22);
 
 /**
  * @generated from message innkeeper.answers.v1.SayOnStatusResponse
@@ -584,7 +792,7 @@ export type SayOnStatusResponse = Message<"innkeeper.answers.v1.SayOnStatusRespo
  * Use `create(SayOnStatusResponseSchema)` to create a new message.
  */
 export const SayOnStatusResponseSchema: GenMessage<SayOnStatusResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_answers_v1_status, 16);
+  messageDesc(file_innkeeper_answers_v1_status, 23);
 
 /**
  * @generated from message innkeeper.answers.v1.JudgeFaultRequest
@@ -615,7 +823,7 @@ export type JudgeFaultRequest = Message<"innkeeper.answers.v1.JudgeFaultRequest"
  * Use `create(JudgeFaultRequestSchema)` to create a new message.
  */
 export const JudgeFaultRequestSchema: GenMessage<JudgeFaultRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_answers_v1_status, 17);
+  messageDesc(file_innkeeper_answers_v1_status, 24);
 
 /**
  * @generated from message innkeeper.answers.v1.JudgeFaultResponse
@@ -628,7 +836,7 @@ export type JudgeFaultResponse = Message<"innkeeper.answers.v1.JudgeFaultRespons
  * Use `create(JudgeFaultResponseSchema)` to create a new message.
  */
 export const JudgeFaultResponseSchema: GenMessage<JudgeFaultResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_answers_v1_status, 18);
+  messageDesc(file_innkeeper_answers_v1_status, 25);
 
 /**
  * @generated from message innkeeper.answers.v1.DeleteStatusEntryRequest
@@ -652,7 +860,7 @@ export type DeleteStatusEntryRequest = Message<"innkeeper.answers.v1.DeleteStatu
  * Use `create(DeleteStatusEntryRequestSchema)` to create a new message.
  */
 export const DeleteStatusEntryRequestSchema: GenMessage<DeleteStatusEntryRequest> = /*@__PURE__*/
-  messageDesc(file_innkeeper_answers_v1_status, 19);
+  messageDesc(file_innkeeper_answers_v1_status, 26);
 
 /**
  * @generated from message innkeeper.answers.v1.DeleteStatusEntryResponse
@@ -665,7 +873,7 @@ export type DeleteStatusEntryResponse = Message<"innkeeper.answers.v1.DeleteStat
  * Use `create(DeleteStatusEntryResponseSchema)` to create a new message.
  */
 export const DeleteStatusEntryResponseSchema: GenMessage<DeleteStatusEntryResponse> = /*@__PURE__*/
-  messageDesc(file_innkeeper_answers_v1_status, 20);
+  messageDesc(file_innkeeper_answers_v1_status, 27);
 
 /**
  * StatusPart is what visitors and customers use of a server.
@@ -838,6 +1046,38 @@ export const StatusEditorService: GenService<{
     methodKind: "unary";
     input: typeof JudgeFaultRequestSchema;
     output: typeof JudgeFaultResponseSchema;
+  },
+  /**
+   * ConnectStatusPlace has the page kept in a bucket at another provider, too, from where visitors read it
+   * when the server is away (decisions 16 to 20). It puts the page there and reads it as a stranger does,
+   * and refuses the bucket if that does not work. If it is connected already, it gets another key.
+   *
+   * @generated from rpc innkeeper.answers.v1.StatusEditorService.ConnectStatusPlace
+   */
+  connectStatusPlace: {
+    methodKind: "unary";
+    input: typeof ConnectStatusPlaceRequestSchema;
+    output: typeof ConnectStatusPlaceResponseSchema;
+  },
+  /**
+   * DisconnectStatusPlace takes the page out of the bucket, and forgets the key.
+   *
+   * @generated from rpc innkeeper.answers.v1.StatusEditorService.DisconnectStatusPlace
+   */
+  disconnectStatusPlace: {
+    methodKind: "unary";
+    input: typeof DisconnectStatusPlaceRequestSchema;
+    output: typeof DisconnectStatusPlaceResponseSchema;
+  },
+  /**
+   * TryStatusPlace puts the page there now, and says whether that worked.
+   *
+   * @generated from rpc innkeeper.answers.v1.StatusEditorService.TryStatusPlace
+   */
+  tryStatusPlace: {
+    methodKind: "unary";
+    input: typeof TryStatusPlaceRequestSchema;
+    output: typeof TryStatusPlaceResponseSchema;
   },
   /**
    * DeleteStatusEntry deletes a fault that the staff wrote down, or work. It can tell those who got a

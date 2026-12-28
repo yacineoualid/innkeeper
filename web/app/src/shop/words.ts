@@ -21,6 +21,7 @@ export interface ShopWords {
   once: (fee: string) => string;
   byMonth: (sum: string) => string;
   signIn: string;
+  status: string;
   cancel: string;
   withdraw: string;
   /** Leads to where anybody reports something that is hosted here. */
@@ -155,6 +156,7 @@ export const shopWords: Record<Language, ShopWords> = {
     once: (fee) => `and ${fee} once at the beginning`,
     byMonth: (sum) => `that is ${sum} a month`,
     signIn: "Sign in",
+    status: "Status",
     cancel: "Cancel a contract",
     withdraw: "Withdraw from contract here",
     questions: "Questions?",
@@ -351,6 +353,7 @@ export const shopWords: Record<Language, ShopWords> = {
     once: (fee) => `und ${fee} einmalig zu Beginn`,
     byMonth: (sum) => `das sind ${sum} im Monat`,
     signIn: "Anmelden",
+    status: "Status",
     cancel: "Verträge hier kündigen",
     withdraw: "Vertrag widerrufen",
     questions: "Fragen?",

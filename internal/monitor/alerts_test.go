@@ -58,6 +58,7 @@ func newWatched(t *testing.T) *watched {
 	w.blog = w.site("blog", w.account)
 	w.domain("blog.test", w.blog)
 	w.svc.cfg.Location, w.svc.cfg.PublicURL = time.UTC, "https://panel.test"
+	w.svc.cfg.StatusURL = func(context.Context, *db.Queries) (string, error) { return "https://status.test/", nil }
 	w.staff, w.people = []notices.Person{{Email: "olive"}}, map[uuid.UUID][]notices.Person{}
 	w.svc.cfg.Post = w
 	w.svc.cfg.SiteChanged = func(_ context.Context, _ pgx.Tx, id uuid.UUID) error {
@@ -657,6 +658,10 @@ func TestWhoIsTold(t *testing.T) {
 		}
 		if e.to == "anna" && (strings.Contains(e.text, "web-1") || strings.Contains(e.text, "docs/admin") || !strings.Contains(e.text, "ask your host")) {
 			t.Errorf("anna got %q", e.text)
+		}
+		// Whether it is the server, she sees on the status page.
+		if has := strings.Contains(e.text, "Whether something is wrong with the server: https://status.test/\n"); has != (e.to == "anna") {
+			t.Errorf("%s hears of the status page: %v", e.to, has)
 		}
 	}
 	sent("a site and a disk", "anna: The site blog.test does not work: it answered 500", "olive: The disk / of web-1 is full to 95%")

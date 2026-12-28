@@ -94,7 +94,7 @@ func TestEndToEnd(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	svc := New(st, nodeSvc, log)
+	svc := New(st, nodeSvc, nil, log)
 	svc.Register(nodeSvc)
 	if err := runner.Subscribe(svc.Subscribers()...); err != nil {
 		t.Fatal(err)

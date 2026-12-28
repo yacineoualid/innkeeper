@@ -12953,7 +12953,10 @@ type EdgeSpec struct {
 	Wildcards []string `protobuf:"bytes,2,rep,name=wildcards,proto3" json:"wildcards,omitempty"`
 	// Names of the server itself for which the edge gets a certificate beforehand,
 	// such as the mail server's. Sorted.
-	Names         []string `protobuf:"bytes,3,rep,name=names,proto3" json:"names,omitempty"`
+	Names []string `protobuf:"bytes,3,rep,name=names,proto3" json:"names,omitempty"`
+	// Where the host says how its servers are (ADR-0055), for the page that visitors
+	// see when a site does not answer. Empty if there is no such page.
+	StatusUrl     string `protobuf:"bytes,4,opt,name=status_url,json=statusUrl,proto3" json:"status_url,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -13007,6 +13010,13 @@ func (x *EdgeSpec) GetNames() []string {
 		return x.Names
 	}
 	return nil
+}
+
+func (x *EdgeSpec) GetStatusUrl() string {
+	if x != nil {
+		return x.StatusUrl
+	}
+	return ""
 }
 
 // SiteSpec is a site on the node (ADR-0020): its files in a hosting
@@ -20860,12 +20870,14 @@ const file_innkeeper_agent_v1_agent_proto_rawDesc = "" +
 	"\x18EndFirewallTrialResponse\"\x16\n" +
 	"\x14ReadListenersRequest\"V\n" +
 	"\x15ReadListenersResponse\x12=\n" +
-	"\tlisteners\x18\x01 \x03(\v2\x1f.innkeeper.firewall.v1.ListenerR\tlisteners\"]\n" +
+	"\tlisteners\x18\x01 \x03(\v2\x1f.innkeeper.firewall.v1.ListenerR\tlisteners\"|\n" +
 	"\bEdgeSpec\x12\x1d\n" +
 	"\n" +
 	"acme_email\x18\x01 \x01(\tR\tacmeEmail\x12\x1c\n" +
 	"\twildcards\x18\x02 \x03(\tR\twildcards\x12\x14\n" +
-	"\x05names\x18\x03 \x03(\tR\x05names\"\x9f\x04\n" +
+	"\x05names\x18\x03 \x03(\tR\x05names\x12\x1d\n" +
+	"\n" +
+	"status_url\x18\x04 \x01(\tR\tstatusUrl\"\x9f\x04\n" +
 	"\bSiteSpec\x12\x18\n" +
 	"\aaccount\x18\x01 \x01(\tR\aaccount\x12\x10\n" +
 	"\x03uid\x18\x02 \x01(\rR\x03uid\x12\x12\n" +

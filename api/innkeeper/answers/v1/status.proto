@@ -50,6 +50,25 @@ service StatusEditorService {
     option (innkeeper.options.v1.permission) = "answers.manage";
   }
 
+  // ConnectStatusPlace has the page kept in a bucket at another provider, too, from where visitors read it
+  // when the server is away (decisions 16 to 20). It puts the page there and reads it as a stranger does,
+  // and refuses the bucket if that does not work. If it is connected already, it gets another key.
+  rpc ConnectStatusPlace(ConnectStatusPlaceRequest) returns (ConnectStatusPlaceResponse) {
+    option (innkeeper.options.v1.permission) = "settings.manage";
+    option (innkeeper.options.v1.step_up) = true;
+  }
+
+  // DisconnectStatusPlace takes the page out of the bucket, and forgets the key.
+  rpc DisconnectStatusPlace(DisconnectStatusPlaceRequest) returns (DisconnectStatusPlaceResponse) {
+    option (innkeeper.options.v1.permission) = "settings.manage";
+    option (innkeeper.options.v1.step_up) = true;
+  }
+
+  // TryStatusPlace puts the page there now, and says whether that worked.
+  rpc TryStatusPlace(TryStatusPlaceRequest) returns (TryStatusPlaceResponse) {
+    option (innkeeper.options.v1.permission) = "answers.manage";
+  }
+
   // DeleteStatusEntry deletes a fault that the staff wrote down, or work. It can tell those who got a
   // letter about it that the work does not take place.
   rpc DeleteStatusEntry(DeleteStatusEntryRequest) returns (DeleteStatusEntryResponse) {
@@ -162,6 +181,56 @@ message ReadStatusDeskResponse {
   repeated DeskEntry entries = 6;
   // Whether there is a relay for emails.
   bool emails = 7;
+  // The bucket at another provider. Unset if none is connected.
+  StatusPlace place = 8;
+}
+
+// StatusPlace is a bucket in which the page is, too.
+message StatusPlace {
+  string endpoint = 1;
+  string region = 2;
+  string bucket = 3;
+  string access_key_id = 4;
+  // Where visitors find it, with a slash at its end.
+  string address = 5;
+  google.protobuf.Timestamp connected_at = 6;
+  // When the page there was last right, as a stranger read it.
+  google.protobuf.Timestamp right_at = 7;
+  // What is wrong, for people. Empty if nothing is.
+  string problem = 8;
+  google.protobuf.Timestamp problem_since = 9;
+  // It has been wrong for so long that links lead to the page on the server.
+  bool left_out = 10;
+}
+
+message ConnectStatusPlaceRequest {
+  // Such as https://s3.eu-central-1.amazonaws.com.
+  string endpoint = 1;
+  // Empty to have the storage name it.
+  string region = 2;
+  string bucket = 3;
+  string access_key_id = 4;
+  // Written once, and never returned.
+  string secret_access_key = 5;
+  // Where visitors find what is in the bucket. Empty: https://<bucket>.<endpoint>/.
+  string address = 6;
+}
+
+message ConnectStatusPlaceResponse {
+  StatusPlace place = 1;
+}
+
+message DisconnectStatusPlaceRequest {}
+
+message DisconnectStatusPlaceResponse {
+  // The files that could not be deleted there. The host has to.
+  repeated string left = 1;
+}
+
+message TryStatusPlaceRequest {}
+
+message TryStatusPlaceResponse {
+  StatusPlace place = 1;
 }
 
 message SaveStatusSettingsRequest {

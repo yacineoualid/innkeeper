@@ -53,6 +53,8 @@ var texts = map[string]both{
 	"state":     {"How things are", "Der Stand"},
 	"silent":    {"We have heard nothing from the server for a while", "Seit einiger Zeit hören wir nichts vom Server"},
 	"silentwhy": {"So nobody knows whether what stands below is still true. We last heard from it on", "Deshalb weiß niemand, ob das Folgende noch stimmt. Zuletzt hörten wir von ihm am"},
+	"watched":   {"Whoever looks after the server gets an alarm when that happens.", "Wer sich um den Server kümmert, bekommt dann einen Alarm."},
+	"wrote":     {"Whoever looks after the server wrote on", "Wer sich um den Server kümmert, schrieb am"},
 	"unasked":   {"What stands here is what we know ourselves. If something does not work and is not here, tell us.", "Hier steht, was wir selbst wissen. Geht etwas nicht, das hier fehlt, sagen Sie es uns."},
 	"panel":     {"To the panel", "Zum Panel"},
 	"feed":      {"As a feed (Atom)", "Als Feed (Atom)"},

@@ -97,8 +97,20 @@ func TestPanel(t *testing.T) {
 	if code != http.StatusBadGateway || !strings.Contains(body, "Innkeeper does not answer") || header.Get("Retry-After") == "" {
 		t.Errorf("away: %d %q", code, body)
 	}
+	if strings.Contains(body, "How the server is") || strings.Contains(body, "{{") {
+		t.Errorf("away, and without a status page: %q", body)
+	}
 	if took := time.Since(began); took < c.PanelWait/2 || took > c.PanelWait+5*time.Second {
 		t.Errorf("it waited %s", took)
+	}
+	// A status page elsewhere is there now. One on the panel is not.
+	for at, there := range map[string]bool{"https://status.example.com/index.html": true, "https://Panel.test/status/": false} {
+		if err := edgeapi.NewClient(c.Control).PutSettings(t.Context(), edgeapi.Settings{StatusURL: at}); err != nil {
+			t.Fatal(err)
+		}
+		if _, body, _ := ask(); strings.Contains(body, `<a href="`+at) != there || strings.Contains(body, "How the server is") != there {
+			t.Errorf("away, with a status page at %s: %q", at, body)
+		}
 	}
 }
 
@@ -171,4 +183,24 @@ func TestFirstAccount(t *testing.T) {
 	if err := f.wait(ctx, filepath.Join(c.Storage, "none")); err == nil {
 		t.Error("it did not say that the caller is gone")
 	}
+}
+
+// TestStatusURLOnly: that the status page is elsewhere now is no reason to start the edge's servers anew.
+func TestStatusURLOnly(t *testing.T) {
+	applied, file := 0, filepath.Join(t.TempDir(), "settings.json")
+	sh := &shared{settingsFile: file, apply: func(edgeapi.Settings) error { applied++; return nil }}
+	put := func(s edgeapi.Settings, want int) {
+		t.Helper()
+		if err := sh.putSettings(s); err != nil {
+			t.Fatal(err)
+		}
+		saved, ok, err := readSettings(file)
+		if now, _ := sh.current(); applied != want || !now.Equal(s) || !ok || err != nil || !saved.Equal(s) {
+			t.Errorf("%+v: applied %d times, now %+v, saved %+v, %v", s, applied, now, saved, err)
+		}
+	}
+	put(edgeapi.Settings{StatusURL: "https://status.example.com/"}, 1) // the first ones
+	put(edgeapi.Settings{StatusURL: "https://panel.example.com/status/"}, 1)
+	put(edgeapi.Settings{}, 1)
+	put(edgeapi.Settings{ACMEEmail: "ada@example.com", StatusURL: "https://status.example.com/"}, 2)
 }

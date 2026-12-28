@@ -183,6 +183,17 @@ func TestSiteRules(t *testing.T) {
 		}
 	}
 
+	// Whoever finds a site that does not answer finds the host's status page, once there is one.
+	if _, body, _ := ask("lost.test/", opts{}); strings.Contains(body, "How the server is") || strings.Contains(body, "{{") {
+		t.Errorf("without a status page: %s", body)
+	}
+	if err := api.PutSettings(t.Context(), edgeapi.Settings{StatusURL: `https://status.example.com/"x"/`}); err != nil {
+		t.Fatal(err)
+	}
+	if _, body, _ := ask("lost.test/", opts{}); !strings.Contains(body, `<p><a href="https://status.example.com/&#34;x&#34;/" rel="nofollow">How the server is</a></p>`) {
+		t.Errorf("with a status page: %s", body)
+	}
+
 	// Ten wrong passwords stop an address, and nobody who was let in already.
 	for i := range 11 {
 		o := opts{user: "anna", password: "wrong"}

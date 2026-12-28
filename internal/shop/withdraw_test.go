@@ -598,7 +598,7 @@ func TestWithdrawalPage(t *testing.T) {
 		h.set(open, false)
 		front, err := h.s.ReadShopfront(h.stranger(), &shopv1.ReadShopfrontRequest{})
 		h.ok("open the shop", err)
-		if front.GetOpen() != open || !front.GetWithdraw() {
+		if front.GetOpen() != open || !front.GetWithdraw() || front.GetStatusUrl() != "https://status.example.com/" {
 			t.Errorf("the shop says %v", front)
 		}
 	}

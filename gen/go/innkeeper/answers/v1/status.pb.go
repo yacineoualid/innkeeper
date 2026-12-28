@@ -702,7 +702,9 @@ type ReadStatusDeskResponse struct {
 	// What goes on and what comes, and what was in the last 90 days, the newest first.
 	Entries []*DeskEntry `protobuf:"bytes,6,rep,name=entries,proto3" json:"entries,omitempty"`
 	// Whether there is a relay for emails.
-	Emails        bool `protobuf:"varint,7,opt,name=emails,proto3" json:"emails,omitempty"`
+	Emails bool `protobuf:"varint,7,opt,name=emails,proto3" json:"emails,omitempty"`
+	// The bucket at another provider. Unset if none is connected.
+	Place         *StatusPlace `protobuf:"bytes,8,opt,name=place,proto3" json:"place,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -786,6 +788,427 @@ func (x *ReadStatusDeskResponse) GetEmails() bool {
 	return false
 }
 
+func (x *ReadStatusDeskResponse) GetPlace() *StatusPlace {
+	if x != nil {
+		return x.Place
+	}
+	return nil
+}
+
+// StatusPlace is a bucket in which the page is, too.
+type StatusPlace struct {
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	Endpoint    string                 `protobuf:"bytes,1,opt,name=endpoint,proto3" json:"endpoint,omitempty"`
+	Region      string                 `protobuf:"bytes,2,opt,name=region,proto3" json:"region,omitempty"`
+	Bucket      string                 `protobuf:"bytes,3,opt,name=bucket,proto3" json:"bucket,omitempty"`
+	AccessKeyId string                 `protobuf:"bytes,4,opt,name=access_key_id,json=accessKeyId,proto3" json:"access_key_id,omitempty"`
+	// Where visitors find it, with a slash at its end.
+	Address     string                 `protobuf:"bytes,5,opt,name=address,proto3" json:"address,omitempty"`
+	ConnectedAt *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=connected_at,json=connectedAt,proto3" json:"connected_at,omitempty"`
+	// When the page there was last right, as a stranger read it.
+	RightAt *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=right_at,json=rightAt,proto3" json:"right_at,omitempty"`
+	// What is wrong, for people. Empty if nothing is.
+	Problem      string                 `protobuf:"bytes,8,opt,name=problem,proto3" json:"problem,omitempty"`
+	ProblemSince *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=problem_since,json=problemSince,proto3" json:"problem_since,omitempty"`
+	// It has been wrong for so long that links lead to the page on the server.
+	LeftOut       bool `protobuf:"varint,10,opt,name=left_out,json=leftOut,proto3" json:"left_out,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StatusPlace) Reset() {
+	*x = StatusPlace{}
+	mi := &file_innkeeper_answers_v1_status_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StatusPlace) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StatusPlace) ProtoMessage() {}
+
+func (x *StatusPlace) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_answers_v1_status_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StatusPlace.ProtoReflect.Descriptor instead.
+func (*StatusPlace) Descriptor() ([]byte, []int) {
+	return file_innkeeper_answers_v1_status_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *StatusPlace) GetEndpoint() string {
+	if x != nil {
+		return x.Endpoint
+	}
+	return ""
+}
+
+func (x *StatusPlace) GetRegion() string {
+	if x != nil {
+		return x.Region
+	}
+	return ""
+}
+
+func (x *StatusPlace) GetBucket() string {
+	if x != nil {
+		return x.Bucket
+	}
+	return ""
+}
+
+func (x *StatusPlace) GetAccessKeyId() string {
+	if x != nil {
+		return x.AccessKeyId
+	}
+	return ""
+}
+
+func (x *StatusPlace) GetAddress() string {
+	if x != nil {
+		return x.Address
+	}
+	return ""
+}
+
+func (x *StatusPlace) GetConnectedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ConnectedAt
+	}
+	return nil
+}
+
+func (x *StatusPlace) GetRightAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.RightAt
+	}
+	return nil
+}
+
+func (x *StatusPlace) GetProblem() string {
+	if x != nil {
+		return x.Problem
+	}
+	return ""
+}
+
+func (x *StatusPlace) GetProblemSince() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ProblemSince
+	}
+	return nil
+}
+
+func (x *StatusPlace) GetLeftOut() bool {
+	if x != nil {
+		return x.LeftOut
+	}
+	return false
+}
+
+type ConnectStatusPlaceRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Such as https://s3.eu-central-1.amazonaws.com.
+	Endpoint string `protobuf:"bytes,1,opt,name=endpoint,proto3" json:"endpoint,omitempty"`
+	// Empty to have the storage name it.
+	Region      string `protobuf:"bytes,2,opt,name=region,proto3" json:"region,omitempty"`
+	Bucket      string `protobuf:"bytes,3,opt,name=bucket,proto3" json:"bucket,omitempty"`
+	AccessKeyId string `protobuf:"bytes,4,opt,name=access_key_id,json=accessKeyId,proto3" json:"access_key_id,omitempty"`
+	// Written once, and never returned.
+	SecretAccessKey string `protobuf:"bytes,5,opt,name=secret_access_key,json=secretAccessKey,proto3" json:"secret_access_key,omitempty"`
+	// Where visitors find what is in the bucket. Empty: https://<bucket>.<endpoint>/.
+	Address       string `protobuf:"bytes,6,opt,name=address,proto3" json:"address,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ConnectStatusPlaceRequest) Reset() {
+	*x = ConnectStatusPlaceRequest{}
+	mi := &file_innkeeper_answers_v1_status_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ConnectStatusPlaceRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ConnectStatusPlaceRequest) ProtoMessage() {}
+
+func (x *ConnectStatusPlaceRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_answers_v1_status_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ConnectStatusPlaceRequest.ProtoReflect.Descriptor instead.
+func (*ConnectStatusPlaceRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_answers_v1_status_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *ConnectStatusPlaceRequest) GetEndpoint() string {
+	if x != nil {
+		return x.Endpoint
+	}
+	return ""
+}
+
+func (x *ConnectStatusPlaceRequest) GetRegion() string {
+	if x != nil {
+		return x.Region
+	}
+	return ""
+}
+
+func (x *ConnectStatusPlaceRequest) GetBucket() string {
+	if x != nil {
+		return x.Bucket
+	}
+	return ""
+}
+
+func (x *ConnectStatusPlaceRequest) GetAccessKeyId() string {
+	if x != nil {
+		return x.AccessKeyId
+	}
+	return ""
+}
+
+func (x *ConnectStatusPlaceRequest) GetSecretAccessKey() string {
+	if x != nil {
+		return x.SecretAccessKey
+	}
+	return ""
+}
+
+func (x *ConnectStatusPlaceRequest) GetAddress() string {
+	if x != nil {
+		return x.Address
+	}
+	return ""
+}
+
+type ConnectStatusPlaceResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Place         *StatusPlace           `protobuf:"bytes,1,opt,name=place,proto3" json:"place,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ConnectStatusPlaceResponse) Reset() {
+	*x = ConnectStatusPlaceResponse{}
+	mi := &file_innkeeper_answers_v1_status_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ConnectStatusPlaceResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ConnectStatusPlaceResponse) ProtoMessage() {}
+
+func (x *ConnectStatusPlaceResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_answers_v1_status_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ConnectStatusPlaceResponse.ProtoReflect.Descriptor instead.
+func (*ConnectStatusPlaceResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_answers_v1_status_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *ConnectStatusPlaceResponse) GetPlace() *StatusPlace {
+	if x != nil {
+		return x.Place
+	}
+	return nil
+}
+
+type DisconnectStatusPlaceRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DisconnectStatusPlaceRequest) Reset() {
+	*x = DisconnectStatusPlaceRequest{}
+	mi := &file_innkeeper_answers_v1_status_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DisconnectStatusPlaceRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DisconnectStatusPlaceRequest) ProtoMessage() {}
+
+func (x *DisconnectStatusPlaceRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_answers_v1_status_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DisconnectStatusPlaceRequest.ProtoReflect.Descriptor instead.
+func (*DisconnectStatusPlaceRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_answers_v1_status_proto_rawDescGZIP(), []int{12}
+}
+
+type DisconnectStatusPlaceResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The files that could not be deleted there. The host has to.
+	Left          []string `protobuf:"bytes,1,rep,name=left,proto3" json:"left,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DisconnectStatusPlaceResponse) Reset() {
+	*x = DisconnectStatusPlaceResponse{}
+	mi := &file_innkeeper_answers_v1_status_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DisconnectStatusPlaceResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DisconnectStatusPlaceResponse) ProtoMessage() {}
+
+func (x *DisconnectStatusPlaceResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_answers_v1_status_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DisconnectStatusPlaceResponse.ProtoReflect.Descriptor instead.
+func (*DisconnectStatusPlaceResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_answers_v1_status_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *DisconnectStatusPlaceResponse) GetLeft() []string {
+	if x != nil {
+		return x.Left
+	}
+	return nil
+}
+
+type TryStatusPlaceRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TryStatusPlaceRequest) Reset() {
+	*x = TryStatusPlaceRequest{}
+	mi := &file_innkeeper_answers_v1_status_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TryStatusPlaceRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TryStatusPlaceRequest) ProtoMessage() {}
+
+func (x *TryStatusPlaceRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_answers_v1_status_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TryStatusPlaceRequest.ProtoReflect.Descriptor instead.
+func (*TryStatusPlaceRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_answers_v1_status_proto_rawDescGZIP(), []int{14}
+}
+
+type TryStatusPlaceResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Place         *StatusPlace           `protobuf:"bytes,1,opt,name=place,proto3" json:"place,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TryStatusPlaceResponse) Reset() {
+	*x = TryStatusPlaceResponse{}
+	mi := &file_innkeeper_answers_v1_status_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TryStatusPlaceResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TryStatusPlaceResponse) ProtoMessage() {}
+
+func (x *TryStatusPlaceResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_answers_v1_status_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TryStatusPlaceResponse.ProtoReflect.Descriptor instead.
+func (*TryStatusPlaceResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_answers_v1_status_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *TryStatusPlaceResponse) GetPlace() *StatusPlace {
+	if x != nil {
+		return x.Place
+	}
+	return nil
+}
+
 type SaveStatusSettingsRequest struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	Shown    bool                   `protobuf:"varint,1,opt,name=shown,proto3" json:"shown,omitempty"`
@@ -798,7 +1221,7 @@ type SaveStatusSettingsRequest struct {
 
 func (x *SaveStatusSettingsRequest) Reset() {
 	*x = SaveStatusSettingsRequest{}
-	mi := &file_innkeeper_answers_v1_status_proto_msgTypes[9]
+	mi := &file_innkeeper_answers_v1_status_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -810,7 +1233,7 @@ func (x *SaveStatusSettingsRequest) String() string {
 func (*SaveStatusSettingsRequest) ProtoMessage() {}
 
 func (x *SaveStatusSettingsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_answers_v1_status_proto_msgTypes[9]
+	mi := &file_innkeeper_answers_v1_status_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -823,7 +1246,7 @@ func (x *SaveStatusSettingsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SaveStatusSettingsRequest.ProtoReflect.Descriptor instead.
 func (*SaveStatusSettingsRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_answers_v1_status_proto_rawDescGZIP(), []int{9}
+	return file_innkeeper_answers_v1_status_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *SaveStatusSettingsRequest) GetShown() bool {
@@ -855,7 +1278,7 @@ type SaveStatusSettingsResponse struct {
 
 func (x *SaveStatusSettingsResponse) Reset() {
 	*x = SaveStatusSettingsResponse{}
-	mi := &file_innkeeper_answers_v1_status_proto_msgTypes[10]
+	mi := &file_innkeeper_answers_v1_status_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -867,7 +1290,7 @@ func (x *SaveStatusSettingsResponse) String() string {
 func (*SaveStatusSettingsResponse) ProtoMessage() {}
 
 func (x *SaveStatusSettingsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_answers_v1_status_proto_msgTypes[10]
+	mi := &file_innkeeper_answers_v1_status_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -880,7 +1303,7 @@ func (x *SaveStatusSettingsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SaveStatusSettingsResponse.ProtoReflect.Descriptor instead.
 func (*SaveStatusSettingsResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_answers_v1_status_proto_rawDescGZIP(), []int{10}
+	return file_innkeeper_answers_v1_status_proto_rawDescGZIP(), []int{17}
 }
 
 type SaveFaultRequest struct {
@@ -901,7 +1324,7 @@ type SaveFaultRequest struct {
 
 func (x *SaveFaultRequest) Reset() {
 	*x = SaveFaultRequest{}
-	mi := &file_innkeeper_answers_v1_status_proto_msgTypes[11]
+	mi := &file_innkeeper_answers_v1_status_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -913,7 +1336,7 @@ func (x *SaveFaultRequest) String() string {
 func (*SaveFaultRequest) ProtoMessage() {}
 
 func (x *SaveFaultRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_answers_v1_status_proto_msgTypes[11]
+	mi := &file_innkeeper_answers_v1_status_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -926,7 +1349,7 @@ func (x *SaveFaultRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SaveFaultRequest.ProtoReflect.Descriptor instead.
 func (*SaveFaultRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_answers_v1_status_proto_rawDescGZIP(), []int{11}
+	return file_innkeeper_answers_v1_status_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *SaveFaultRequest) GetId() string {
@@ -980,7 +1403,7 @@ type SaveFaultResponse struct {
 
 func (x *SaveFaultResponse) Reset() {
 	*x = SaveFaultResponse{}
-	mi := &file_innkeeper_answers_v1_status_proto_msgTypes[12]
+	mi := &file_innkeeper_answers_v1_status_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -992,7 +1415,7 @@ func (x *SaveFaultResponse) String() string {
 func (*SaveFaultResponse) ProtoMessage() {}
 
 func (x *SaveFaultResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_answers_v1_status_proto_msgTypes[12]
+	mi := &file_innkeeper_answers_v1_status_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1005,7 +1428,7 @@ func (x *SaveFaultResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SaveFaultResponse.ProtoReflect.Descriptor instead.
 func (*SaveFaultResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_answers_v1_status_proto_rawDescGZIP(), []int{12}
+	return file_innkeeper_answers_v1_status_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *SaveFaultResponse) GetId() string {
@@ -1035,7 +1458,7 @@ type SaveWorkRequest struct {
 
 func (x *SaveWorkRequest) Reset() {
 	*x = SaveWorkRequest{}
-	mi := &file_innkeeper_answers_v1_status_proto_msgTypes[13]
+	mi := &file_innkeeper_answers_v1_status_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1047,7 +1470,7 @@ func (x *SaveWorkRequest) String() string {
 func (*SaveWorkRequest) ProtoMessage() {}
 
 func (x *SaveWorkRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_answers_v1_status_proto_msgTypes[13]
+	mi := &file_innkeeper_answers_v1_status_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1060,7 +1483,7 @@ func (x *SaveWorkRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SaveWorkRequest.ProtoReflect.Descriptor instead.
 func (*SaveWorkRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_answers_v1_status_proto_rawDescGZIP(), []int{13}
+	return file_innkeeper_answers_v1_status_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *SaveWorkRequest) GetId() string {
@@ -1128,7 +1551,7 @@ type SaveWorkResponse struct {
 
 func (x *SaveWorkResponse) Reset() {
 	*x = SaveWorkResponse{}
-	mi := &file_innkeeper_answers_v1_status_proto_msgTypes[14]
+	mi := &file_innkeeper_answers_v1_status_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1140,7 +1563,7 @@ func (x *SaveWorkResponse) String() string {
 func (*SaveWorkResponse) ProtoMessage() {}
 
 func (x *SaveWorkResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_answers_v1_status_proto_msgTypes[14]
+	mi := &file_innkeeper_answers_v1_status_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1153,7 +1576,7 @@ func (x *SaveWorkResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SaveWorkResponse.ProtoReflect.Descriptor instead.
 func (*SaveWorkResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_answers_v1_status_proto_rawDescGZIP(), []int{14}
+	return file_innkeeper_answers_v1_status_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *SaveWorkResponse) GetId() string {
@@ -1175,7 +1598,7 @@ type SayOnStatusRequest struct {
 
 func (x *SayOnStatusRequest) Reset() {
 	*x = SayOnStatusRequest{}
-	mi := &file_innkeeper_answers_v1_status_proto_msgTypes[15]
+	mi := &file_innkeeper_answers_v1_status_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1187,7 +1610,7 @@ func (x *SayOnStatusRequest) String() string {
 func (*SayOnStatusRequest) ProtoMessage() {}
 
 func (x *SayOnStatusRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_answers_v1_status_proto_msgTypes[15]
+	mi := &file_innkeeper_answers_v1_status_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1200,7 +1623,7 @@ func (x *SayOnStatusRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SayOnStatusRequest.ProtoReflect.Descriptor instead.
 func (*SayOnStatusRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_answers_v1_status_proto_rawDescGZIP(), []int{15}
+	return file_innkeeper_answers_v1_status_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *SayOnStatusRequest) GetId() string {
@@ -1232,7 +1655,7 @@ type SayOnStatusResponse struct {
 
 func (x *SayOnStatusResponse) Reset() {
 	*x = SayOnStatusResponse{}
-	mi := &file_innkeeper_answers_v1_status_proto_msgTypes[16]
+	mi := &file_innkeeper_answers_v1_status_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1244,7 +1667,7 @@ func (x *SayOnStatusResponse) String() string {
 func (*SayOnStatusResponse) ProtoMessage() {}
 
 func (x *SayOnStatusResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_answers_v1_status_proto_msgTypes[16]
+	mi := &file_innkeeper_answers_v1_status_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1257,7 +1680,7 @@ func (x *SayOnStatusResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SayOnStatusResponse.ProtoReflect.Descriptor instead.
 func (*SayOnStatusResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_answers_v1_status_proto_rawDescGZIP(), []int{16}
+	return file_innkeeper_answers_v1_status_proto_rawDescGZIP(), []int{23}
 }
 
 type JudgeFaultRequest struct {
@@ -1273,7 +1696,7 @@ type JudgeFaultRequest struct {
 
 func (x *JudgeFaultRequest) Reset() {
 	*x = JudgeFaultRequest{}
-	mi := &file_innkeeper_answers_v1_status_proto_msgTypes[17]
+	mi := &file_innkeeper_answers_v1_status_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1285,7 +1708,7 @@ func (x *JudgeFaultRequest) String() string {
 func (*JudgeFaultRequest) ProtoMessage() {}
 
 func (x *JudgeFaultRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_answers_v1_status_proto_msgTypes[17]
+	mi := &file_innkeeper_answers_v1_status_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1298,7 +1721,7 @@ func (x *JudgeFaultRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use JudgeFaultRequest.ProtoReflect.Descriptor instead.
 func (*JudgeFaultRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_answers_v1_status_proto_rawDescGZIP(), []int{17}
+	return file_innkeeper_answers_v1_status_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *JudgeFaultRequest) GetId() string {
@@ -1330,7 +1753,7 @@ type JudgeFaultResponse struct {
 
 func (x *JudgeFaultResponse) Reset() {
 	*x = JudgeFaultResponse{}
-	mi := &file_innkeeper_answers_v1_status_proto_msgTypes[18]
+	mi := &file_innkeeper_answers_v1_status_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1342,7 +1765,7 @@ func (x *JudgeFaultResponse) String() string {
 func (*JudgeFaultResponse) ProtoMessage() {}
 
 func (x *JudgeFaultResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_answers_v1_status_proto_msgTypes[18]
+	mi := &file_innkeeper_answers_v1_status_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1355,7 +1778,7 @@ func (x *JudgeFaultResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use JudgeFaultResponse.ProtoReflect.Descriptor instead.
 func (*JudgeFaultResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_answers_v1_status_proto_rawDescGZIP(), []int{18}
+	return file_innkeeper_answers_v1_status_proto_rawDescGZIP(), []int{25}
 }
 
 type DeleteStatusEntryRequest struct {
@@ -1369,7 +1792,7 @@ type DeleteStatusEntryRequest struct {
 
 func (x *DeleteStatusEntryRequest) Reset() {
 	*x = DeleteStatusEntryRequest{}
-	mi := &file_innkeeper_answers_v1_status_proto_msgTypes[19]
+	mi := &file_innkeeper_answers_v1_status_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1381,7 +1804,7 @@ func (x *DeleteStatusEntryRequest) String() string {
 func (*DeleteStatusEntryRequest) ProtoMessage() {}
 
 func (x *DeleteStatusEntryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_answers_v1_status_proto_msgTypes[19]
+	mi := &file_innkeeper_answers_v1_status_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1394,7 +1817,7 @@ func (x *DeleteStatusEntryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteStatusEntryRequest.ProtoReflect.Descriptor instead.
 func (*DeleteStatusEntryRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_answers_v1_status_proto_rawDescGZIP(), []int{19}
+	return file_innkeeper_answers_v1_status_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *DeleteStatusEntryRequest) GetId() string {
@@ -1419,7 +1842,7 @@ type DeleteStatusEntryResponse struct {
 
 func (x *DeleteStatusEntryResponse) Reset() {
 	*x = DeleteStatusEntryResponse{}
-	mi := &file_innkeeper_answers_v1_status_proto_msgTypes[20]
+	mi := &file_innkeeper_answers_v1_status_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1431,7 +1854,7 @@ func (x *DeleteStatusEntryResponse) String() string {
 func (*DeleteStatusEntryResponse) ProtoMessage() {}
 
 func (x *DeleteStatusEntryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_answers_v1_status_proto_msgTypes[20]
+	mi := &file_innkeeper_answers_v1_status_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1444,7 +1867,7 @@ func (x *DeleteStatusEntryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteStatusEntryResponse.ProtoReflect.Descriptor instead.
 func (*DeleteStatusEntryResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_answers_v1_status_proto_rawDescGZIP(), []int{20}
+	return file_innkeeper_answers_v1_status_proto_rawDescGZIP(), []int{27}
 }
 
 var File_innkeeper_answers_v1_status_proto protoreflect.FileDescriptor
@@ -1493,7 +1916,7 @@ const file_innkeeper_answers_v1_status_proto_rawDesc = "" +
 	"\x05email\x18\x05 \x01(\bR\x05email\x129\n" +
 	"\n" +
 	"emailed_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\temailedAt\x12+\n" +
-	"\x11emailed_customers\x18\a \x01(\rR\x10emailedCustomers\"\xa8\x02\n" +
+	"\x11emailed_customers\x18\a \x01(\rR\x10emailedCustomers\"\xe1\x02\n" +
 	"\x16ReadStatusDeskResponse\x12\x14\n" +
 	"\x05shown\x18\x01 \x01(\bR\x05shown\x12\x1b\n" +
 	"\tby_itself\x18\x02 \x01(\bR\bbyItself\x12\x10\n" +
@@ -1501,7 +1924,35 @@ const file_innkeeper_answers_v1_status_proto_rawDesc = "" +
 	"\aservers\x18\x04 \x03(\v2\".innkeeper.answers.v1.StatusServerR\aservers\x128\n" +
 	"\x06common\x18\x05 \x03(\x0e2 .innkeeper.answers.v1.StatusPartR\x06common\x129\n" +
 	"\aentries\x18\x06 \x03(\v2\x1f.innkeeper.answers.v1.DeskEntryR\aentries\x12\x16\n" +
-	"\x06emails\x18\a \x01(\bR\x06emails\"\xda\x01\n" +
+	"\x06emails\x18\a \x01(\bR\x06emails\x127\n" +
+	"\x05place\x18\b \x01(\v2!.innkeeper.answers.v1.StatusPlaceR\x05place\"\x83\x03\n" +
+	"\vStatusPlace\x12\x1a\n" +
+	"\bendpoint\x18\x01 \x01(\tR\bendpoint\x12\x16\n" +
+	"\x06region\x18\x02 \x01(\tR\x06region\x12\x16\n" +
+	"\x06bucket\x18\x03 \x01(\tR\x06bucket\x12\"\n" +
+	"\raccess_key_id\x18\x04 \x01(\tR\vaccessKeyId\x12\x18\n" +
+	"\aaddress\x18\x05 \x01(\tR\aaddress\x12=\n" +
+	"\fconnected_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\vconnectedAt\x125\n" +
+	"\bright_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\arightAt\x12\x18\n" +
+	"\aproblem\x18\b \x01(\tR\aproblem\x12?\n" +
+	"\rproblem_since\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\fproblemSince\x12\x19\n" +
+	"\bleft_out\x18\n" +
+	" \x01(\bR\aleftOut\"\xd1\x01\n" +
+	"\x19ConnectStatusPlaceRequest\x12\x1a\n" +
+	"\bendpoint\x18\x01 \x01(\tR\bendpoint\x12\x16\n" +
+	"\x06region\x18\x02 \x01(\tR\x06region\x12\x16\n" +
+	"\x06bucket\x18\x03 \x01(\tR\x06bucket\x12\"\n" +
+	"\raccess_key_id\x18\x04 \x01(\tR\vaccessKeyId\x12*\n" +
+	"\x11secret_access_key\x18\x05 \x01(\tR\x0fsecretAccessKey\x12\x18\n" +
+	"\aaddress\x18\x06 \x01(\tR\aaddress\"U\n" +
+	"\x1aConnectStatusPlaceResponse\x127\n" +
+	"\x05place\x18\x01 \x01(\v2!.innkeeper.answers.v1.StatusPlaceR\x05place\"\x1e\n" +
+	"\x1cDisconnectStatusPlaceRequest\"3\n" +
+	"\x1dDisconnectStatusPlaceResponse\x12\x12\n" +
+	"\x04left\x18\x01 \x03(\tR\x04left\"\x17\n" +
+	"\x15TryStatusPlaceRequest\"Q\n" +
+	"\x16TryStatusPlaceResponse\x127\n" +
+	"\x05place\x18\x01 \x01(\v2!.innkeeper.answers.v1.StatusPlaceR\x05place\"\xda\x01\n" +
 	"\x19SaveStatusSettingsRequest\x12\x14\n" +
 	"\x05shown\x18\x01 \x01(\bR\x05shown\x12\x1b\n" +
 	"\tby_itself\x18\x02 \x01(\bR\bbyItself\x12P\n" +
@@ -1562,7 +2013,8 @@ const file_innkeeper_answers_v1_status_proto_rawDesc = "" +
 	"\x11STATUS_STATE_AWAY\x10\x042y\n" +
 	"\rStatusService\x12h\n" +
 	"\n" +
-	"ReadStatus\x12'.innkeeper.answers.v1.ReadStatusRequest\x1a(.innkeeper.answers.v1.ReadStatusResponse\"\a\xc8\xf3\x18\x02\x90\x02\x012\x81\a\n" +
+	"ReadStatus\x12'.innkeeper.answers.v1.ReadStatusRequest\x1a(.innkeeper.answers.v1.ReadStatusResponse\"\a\xc8\xf3\x18\x02\x90\x02\x012\xb1\n" +
+	"\n" +
 	"\x13StatusEditorService\x12\x82\x01\n" +
 	"\x0eReadStatusDesk\x12+.innkeeper.answers.v1.ReadStatusDeskRequest\x1a,.innkeeper.answers.v1.ReadStatusDeskResponse\"\x15\xd2\xf3\x18\x0eanswers.manage\x90\x02\x01\x12\x8b\x01\n" +
 	"\x12SaveStatusSettings\x12/.innkeeper.answers.v1.SaveStatusSettingsRequest\x1a0.innkeeper.answers.v1.SaveStatusSettingsResponse\"\x12\xd2\xf3\x18\x0eanswers.manage\x12p\n" +
@@ -1570,7 +2022,10 @@ const file_innkeeper_answers_v1_status_proto_rawDesc = "" +
 	"\bSaveWork\x12%.innkeeper.answers.v1.SaveWorkRequest\x1a&.innkeeper.answers.v1.SaveWorkResponse\"\x12\xd2\xf3\x18\x0eanswers.manage\x12v\n" +
 	"\vSayOnStatus\x12(.innkeeper.answers.v1.SayOnStatusRequest\x1a).innkeeper.answers.v1.SayOnStatusResponse\"\x12\xd2\xf3\x18\x0eanswers.manage\x12s\n" +
 	"\n" +
-	"JudgeFault\x12'.innkeeper.answers.v1.JudgeFaultRequest\x1a(.innkeeper.answers.v1.JudgeFaultResponse\"\x12\xd2\xf3\x18\x0eanswers.manage\x12\x88\x01\n" +
+	"JudgeFault\x12'.innkeeper.answers.v1.JudgeFaultRequest\x1a(.innkeeper.answers.v1.JudgeFaultResponse\"\x12\xd2\xf3\x18\x0eanswers.manage\x12\x90\x01\n" +
+	"\x12ConnectStatusPlace\x12/.innkeeper.answers.v1.ConnectStatusPlaceRequest\x1a0.innkeeper.answers.v1.ConnectStatusPlaceResponse\"\x17\xd2\xf3\x18\x0fsettings.manage\xd8\xf3\x18\x01\x12\x99\x01\n" +
+	"\x15DisconnectStatusPlace\x122.innkeeper.answers.v1.DisconnectStatusPlaceRequest\x1a3.innkeeper.answers.v1.DisconnectStatusPlaceResponse\"\x17\xd2\xf3\x18\x0fsettings.manage\xd8\xf3\x18\x01\x12\x7f\n" +
+	"\x0eTryStatusPlace\x12+.innkeeper.answers.v1.TryStatusPlaceRequest\x1a,.innkeeper.answers.v1.TryStatusPlaceResponse\"\x12\xd2\xf3\x18\x0eanswers.manage\x12\x88\x01\n" +
 	"\x11DeleteStatusEntry\x12..innkeeper.answers.v1.DeleteStatusEntryRequest\x1a/.innkeeper.answers.v1.DeleteStatusEntryResponse\"\x12\xd2\xf3\x18\x0eanswers.manageB\xe2\x01\n" +
 	"\x18com.innkeeper.answers.v1B\vStatusProtoP\x01ZGgithub.com/yacineoualid/innkeeper/gen/go/innkeeper/answers/v1;answersv1\xa2\x02\x03IAX\xaa\x02\x14Innkeeper.Answers.V1\xca\x02\x14Innkeeper\\Answers\\V1\xe2\x02 Innkeeper\\Answers\\V1\\GPBMetadata\xea\x02\x16Innkeeper::Answers::V1b\x06proto3"
 
@@ -1587,80 +2042,99 @@ func file_innkeeper_answers_v1_status_proto_rawDescGZIP() []byte {
 }
 
 var file_innkeeper_answers_v1_status_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_innkeeper_answers_v1_status_proto_msgTypes = make([]protoimpl.MessageInfo, 22)
+var file_innkeeper_answers_v1_status_proto_msgTypes = make([]protoimpl.MessageInfo, 29)
 var file_innkeeper_answers_v1_status_proto_goTypes = []any{
-	(StatusPart)(0),                    // 0: innkeeper.answers.v1.StatusPart
-	(StatusState)(0),                   // 1: innkeeper.answers.v1.StatusState
-	(*StatusWords)(nil),                // 2: innkeeper.answers.v1.StatusWords
-	(*StatusText)(nil),                 // 3: innkeeper.answers.v1.StatusText
-	(*StatusEntry)(nil),                // 4: innkeeper.answers.v1.StatusEntry
-	(*ReadStatusRequest)(nil),          // 5: innkeeper.answers.v1.ReadStatusRequest
-	(*ReadStatusResponse)(nil),         // 6: innkeeper.answers.v1.ReadStatusResponse
-	(*ReadStatusDeskRequest)(nil),      // 7: innkeeper.answers.v1.ReadStatusDeskRequest
-	(*StatusServer)(nil),               // 8: innkeeper.answers.v1.StatusServer
-	(*DeskEntry)(nil),                  // 9: innkeeper.answers.v1.DeskEntry
-	(*ReadStatusDeskResponse)(nil),     // 10: innkeeper.answers.v1.ReadStatusDeskResponse
-	(*SaveStatusSettingsRequest)(nil),  // 11: innkeeper.answers.v1.SaveStatusSettingsRequest
-	(*SaveStatusSettingsResponse)(nil), // 12: innkeeper.answers.v1.SaveStatusSettingsResponse
-	(*SaveFaultRequest)(nil),           // 13: innkeeper.answers.v1.SaveFaultRequest
-	(*SaveFaultResponse)(nil),          // 14: innkeeper.answers.v1.SaveFaultResponse
-	(*SaveWorkRequest)(nil),            // 15: innkeeper.answers.v1.SaveWorkRequest
-	(*SaveWorkResponse)(nil),           // 16: innkeeper.answers.v1.SaveWorkResponse
-	(*SayOnStatusRequest)(nil),         // 17: innkeeper.answers.v1.SayOnStatusRequest
-	(*SayOnStatusResponse)(nil),        // 18: innkeeper.answers.v1.SayOnStatusResponse
-	(*JudgeFaultRequest)(nil),          // 19: innkeeper.answers.v1.JudgeFaultRequest
-	(*JudgeFaultResponse)(nil),         // 20: innkeeper.answers.v1.JudgeFaultResponse
-	(*DeleteStatusEntryRequest)(nil),   // 21: innkeeper.answers.v1.DeleteStatusEntryRequest
-	(*DeleteStatusEntryResponse)(nil),  // 22: innkeeper.answers.v1.DeleteStatusEntryResponse
-	nil,                                // 23: innkeeper.answers.v1.SaveStatusSettingsRequest.NamesEntry
-	(*timestamppb.Timestamp)(nil),      // 24: google.protobuf.Timestamp
+	(StatusPart)(0),                       // 0: innkeeper.answers.v1.StatusPart
+	(StatusState)(0),                      // 1: innkeeper.answers.v1.StatusState
+	(*StatusWords)(nil),                   // 2: innkeeper.answers.v1.StatusWords
+	(*StatusText)(nil),                    // 3: innkeeper.answers.v1.StatusText
+	(*StatusEntry)(nil),                   // 4: innkeeper.answers.v1.StatusEntry
+	(*ReadStatusRequest)(nil),             // 5: innkeeper.answers.v1.ReadStatusRequest
+	(*ReadStatusResponse)(nil),            // 6: innkeeper.answers.v1.ReadStatusResponse
+	(*ReadStatusDeskRequest)(nil),         // 7: innkeeper.answers.v1.ReadStatusDeskRequest
+	(*StatusServer)(nil),                  // 8: innkeeper.answers.v1.StatusServer
+	(*DeskEntry)(nil),                     // 9: innkeeper.answers.v1.DeskEntry
+	(*ReadStatusDeskResponse)(nil),        // 10: innkeeper.answers.v1.ReadStatusDeskResponse
+	(*StatusPlace)(nil),                   // 11: innkeeper.answers.v1.StatusPlace
+	(*ConnectStatusPlaceRequest)(nil),     // 12: innkeeper.answers.v1.ConnectStatusPlaceRequest
+	(*ConnectStatusPlaceResponse)(nil),    // 13: innkeeper.answers.v1.ConnectStatusPlaceResponse
+	(*DisconnectStatusPlaceRequest)(nil),  // 14: innkeeper.answers.v1.DisconnectStatusPlaceRequest
+	(*DisconnectStatusPlaceResponse)(nil), // 15: innkeeper.answers.v1.DisconnectStatusPlaceResponse
+	(*TryStatusPlaceRequest)(nil),         // 16: innkeeper.answers.v1.TryStatusPlaceRequest
+	(*TryStatusPlaceResponse)(nil),        // 17: innkeeper.answers.v1.TryStatusPlaceResponse
+	(*SaveStatusSettingsRequest)(nil),     // 18: innkeeper.answers.v1.SaveStatusSettingsRequest
+	(*SaveStatusSettingsResponse)(nil),    // 19: innkeeper.answers.v1.SaveStatusSettingsResponse
+	(*SaveFaultRequest)(nil),              // 20: innkeeper.answers.v1.SaveFaultRequest
+	(*SaveFaultResponse)(nil),             // 21: innkeeper.answers.v1.SaveFaultResponse
+	(*SaveWorkRequest)(nil),               // 22: innkeeper.answers.v1.SaveWorkRequest
+	(*SaveWorkResponse)(nil),              // 23: innkeeper.answers.v1.SaveWorkResponse
+	(*SayOnStatusRequest)(nil),            // 24: innkeeper.answers.v1.SayOnStatusRequest
+	(*SayOnStatusResponse)(nil),           // 25: innkeeper.answers.v1.SayOnStatusResponse
+	(*JudgeFaultRequest)(nil),             // 26: innkeeper.answers.v1.JudgeFaultRequest
+	(*JudgeFaultResponse)(nil),            // 27: innkeeper.answers.v1.JudgeFaultResponse
+	(*DeleteStatusEntryRequest)(nil),      // 28: innkeeper.answers.v1.DeleteStatusEntryRequest
+	(*DeleteStatusEntryResponse)(nil),     // 29: innkeeper.answers.v1.DeleteStatusEntryResponse
+	nil,                                   // 30: innkeeper.answers.v1.SaveStatusSettingsRequest.NamesEntry
+	(*timestamppb.Timestamp)(nil),         // 31: google.protobuf.Timestamp
 }
 var file_innkeeper_answers_v1_status_proto_depIdxs = []int32{
-	24, // 0: innkeeper.answers.v1.StatusWords.at:type_name -> google.protobuf.Timestamp
+	31, // 0: innkeeper.answers.v1.StatusWords.at:type_name -> google.protobuf.Timestamp
 	3,  // 1: innkeeper.answers.v1.StatusWords.texts:type_name -> innkeeper.answers.v1.StatusText
 	0,  // 2: innkeeper.answers.v1.StatusEntry.parts:type_name -> innkeeper.answers.v1.StatusPart
 	1,  // 3: innkeeper.answers.v1.StatusEntry.state:type_name -> innkeeper.answers.v1.StatusState
-	24, // 4: innkeeper.answers.v1.StatusEntry.began_at:type_name -> google.protobuf.Timestamp
-	24, // 5: innkeeper.answers.v1.StatusEntry.ends_at:type_name -> google.protobuf.Timestamp
+	31, // 4: innkeeper.answers.v1.StatusEntry.began_at:type_name -> google.protobuf.Timestamp
+	31, // 5: innkeeper.answers.v1.StatusEntry.ends_at:type_name -> google.protobuf.Timestamp
 	2,  // 6: innkeeper.answers.v1.StatusEntry.words:type_name -> innkeeper.answers.v1.StatusWords
 	4,  // 7: innkeeper.answers.v1.ReadStatusResponse.entries:type_name -> innkeeper.answers.v1.StatusEntry
 	0,  // 8: innkeeper.answers.v1.StatusServer.parts:type_name -> innkeeper.answers.v1.StatusPart
 	4,  // 9: innkeeper.answers.v1.DeskEntry.entry:type_name -> innkeeper.answers.v1.StatusEntry
-	24, // 10: innkeeper.answers.v1.DeskEntry.emailed_at:type_name -> google.protobuf.Timestamp
+	31, // 10: innkeeper.answers.v1.DeskEntry.emailed_at:type_name -> google.protobuf.Timestamp
 	8,  // 11: innkeeper.answers.v1.ReadStatusDeskResponse.servers:type_name -> innkeeper.answers.v1.StatusServer
 	0,  // 12: innkeeper.answers.v1.ReadStatusDeskResponse.common:type_name -> innkeeper.answers.v1.StatusPart
 	9,  // 13: innkeeper.answers.v1.ReadStatusDeskResponse.entries:type_name -> innkeeper.answers.v1.DeskEntry
-	23, // 14: innkeeper.answers.v1.SaveStatusSettingsRequest.names:type_name -> innkeeper.answers.v1.SaveStatusSettingsRequest.NamesEntry
-	0,  // 15: innkeeper.answers.v1.SaveFaultRequest.parts:type_name -> innkeeper.answers.v1.StatusPart
-	1,  // 16: innkeeper.answers.v1.SaveFaultRequest.state:type_name -> innkeeper.answers.v1.StatusState
-	24, // 17: innkeeper.answers.v1.SaveFaultRequest.began_at:type_name -> google.protobuf.Timestamp
-	3,  // 18: innkeeper.answers.v1.SaveFaultRequest.texts:type_name -> innkeeper.answers.v1.StatusText
-	0,  // 19: innkeeper.answers.v1.SaveWorkRequest.parts:type_name -> innkeeper.answers.v1.StatusPart
-	24, // 20: innkeeper.answers.v1.SaveWorkRequest.begins_at:type_name -> google.protobuf.Timestamp
-	24, // 21: innkeeper.answers.v1.SaveWorkRequest.ends_at:type_name -> google.protobuf.Timestamp
-	3,  // 22: innkeeper.answers.v1.SaveWorkRequest.texts:type_name -> innkeeper.answers.v1.StatusText
-	3,  // 23: innkeeper.answers.v1.SayOnStatusRequest.texts:type_name -> innkeeper.answers.v1.StatusText
-	5,  // 24: innkeeper.answers.v1.StatusService.ReadStatus:input_type -> innkeeper.answers.v1.ReadStatusRequest
-	7,  // 25: innkeeper.answers.v1.StatusEditorService.ReadStatusDesk:input_type -> innkeeper.answers.v1.ReadStatusDeskRequest
-	11, // 26: innkeeper.answers.v1.StatusEditorService.SaveStatusSettings:input_type -> innkeeper.answers.v1.SaveStatusSettingsRequest
-	13, // 27: innkeeper.answers.v1.StatusEditorService.SaveFault:input_type -> innkeeper.answers.v1.SaveFaultRequest
-	15, // 28: innkeeper.answers.v1.StatusEditorService.SaveWork:input_type -> innkeeper.answers.v1.SaveWorkRequest
-	17, // 29: innkeeper.answers.v1.StatusEditorService.SayOnStatus:input_type -> innkeeper.answers.v1.SayOnStatusRequest
-	19, // 30: innkeeper.answers.v1.StatusEditorService.JudgeFault:input_type -> innkeeper.answers.v1.JudgeFaultRequest
-	21, // 31: innkeeper.answers.v1.StatusEditorService.DeleteStatusEntry:input_type -> innkeeper.answers.v1.DeleteStatusEntryRequest
-	6,  // 32: innkeeper.answers.v1.StatusService.ReadStatus:output_type -> innkeeper.answers.v1.ReadStatusResponse
-	10, // 33: innkeeper.answers.v1.StatusEditorService.ReadStatusDesk:output_type -> innkeeper.answers.v1.ReadStatusDeskResponse
-	12, // 34: innkeeper.answers.v1.StatusEditorService.SaveStatusSettings:output_type -> innkeeper.answers.v1.SaveStatusSettingsResponse
-	14, // 35: innkeeper.answers.v1.StatusEditorService.SaveFault:output_type -> innkeeper.answers.v1.SaveFaultResponse
-	16, // 36: innkeeper.answers.v1.StatusEditorService.SaveWork:output_type -> innkeeper.answers.v1.SaveWorkResponse
-	18, // 37: innkeeper.answers.v1.StatusEditorService.SayOnStatus:output_type -> innkeeper.answers.v1.SayOnStatusResponse
-	20, // 38: innkeeper.answers.v1.StatusEditorService.JudgeFault:output_type -> innkeeper.answers.v1.JudgeFaultResponse
-	22, // 39: innkeeper.answers.v1.StatusEditorService.DeleteStatusEntry:output_type -> innkeeper.answers.v1.DeleteStatusEntryResponse
-	32, // [32:40] is the sub-list for method output_type
-	24, // [24:32] is the sub-list for method input_type
-	24, // [24:24] is the sub-list for extension type_name
-	24, // [24:24] is the sub-list for extension extendee
-	0,  // [0:24] is the sub-list for field type_name
+	11, // 14: innkeeper.answers.v1.ReadStatusDeskResponse.place:type_name -> innkeeper.answers.v1.StatusPlace
+	31, // 15: innkeeper.answers.v1.StatusPlace.connected_at:type_name -> google.protobuf.Timestamp
+	31, // 16: innkeeper.answers.v1.StatusPlace.right_at:type_name -> google.protobuf.Timestamp
+	31, // 17: innkeeper.answers.v1.StatusPlace.problem_since:type_name -> google.protobuf.Timestamp
+	11, // 18: innkeeper.answers.v1.ConnectStatusPlaceResponse.place:type_name -> innkeeper.answers.v1.StatusPlace
+	11, // 19: innkeeper.answers.v1.TryStatusPlaceResponse.place:type_name -> innkeeper.answers.v1.StatusPlace
+	30, // 20: innkeeper.answers.v1.SaveStatusSettingsRequest.names:type_name -> innkeeper.answers.v1.SaveStatusSettingsRequest.NamesEntry
+	0,  // 21: innkeeper.answers.v1.SaveFaultRequest.parts:type_name -> innkeeper.answers.v1.StatusPart
+	1,  // 22: innkeeper.answers.v1.SaveFaultRequest.state:type_name -> innkeeper.answers.v1.StatusState
+	31, // 23: innkeeper.answers.v1.SaveFaultRequest.began_at:type_name -> google.protobuf.Timestamp
+	3,  // 24: innkeeper.answers.v1.SaveFaultRequest.texts:type_name -> innkeeper.answers.v1.StatusText
+	0,  // 25: innkeeper.answers.v1.SaveWorkRequest.parts:type_name -> innkeeper.answers.v1.StatusPart
+	31, // 26: innkeeper.answers.v1.SaveWorkRequest.begins_at:type_name -> google.protobuf.Timestamp
+	31, // 27: innkeeper.answers.v1.SaveWorkRequest.ends_at:type_name -> google.protobuf.Timestamp
+	3,  // 28: innkeeper.answers.v1.SaveWorkRequest.texts:type_name -> innkeeper.answers.v1.StatusText
+	3,  // 29: innkeeper.answers.v1.SayOnStatusRequest.texts:type_name -> innkeeper.answers.v1.StatusText
+	5,  // 30: innkeeper.answers.v1.StatusService.ReadStatus:input_type -> innkeeper.answers.v1.ReadStatusRequest
+	7,  // 31: innkeeper.answers.v1.StatusEditorService.ReadStatusDesk:input_type -> innkeeper.answers.v1.ReadStatusDeskRequest
+	18, // 32: innkeeper.answers.v1.StatusEditorService.SaveStatusSettings:input_type -> innkeeper.answers.v1.SaveStatusSettingsRequest
+	20, // 33: innkeeper.answers.v1.StatusEditorService.SaveFault:input_type -> innkeeper.answers.v1.SaveFaultRequest
+	22, // 34: innkeeper.answers.v1.StatusEditorService.SaveWork:input_type -> innkeeper.answers.v1.SaveWorkRequest
+	24, // 35: innkeeper.answers.v1.StatusEditorService.SayOnStatus:input_type -> innkeeper.answers.v1.SayOnStatusRequest
+	26, // 36: innkeeper.answers.v1.StatusEditorService.JudgeFault:input_type -> innkeeper.answers.v1.JudgeFaultRequest
+	12, // 37: innkeeper.answers.v1.StatusEditorService.ConnectStatusPlace:input_type -> innkeeper.answers.v1.ConnectStatusPlaceRequest
+	14, // 38: innkeeper.answers.v1.StatusEditorService.DisconnectStatusPlace:input_type -> innkeeper.answers.v1.DisconnectStatusPlaceRequest
+	16, // 39: innkeeper.answers.v1.StatusEditorService.TryStatusPlace:input_type -> innkeeper.answers.v1.TryStatusPlaceRequest
+	28, // 40: innkeeper.answers.v1.StatusEditorService.DeleteStatusEntry:input_type -> innkeeper.answers.v1.DeleteStatusEntryRequest
+	6,  // 41: innkeeper.answers.v1.StatusService.ReadStatus:output_type -> innkeeper.answers.v1.ReadStatusResponse
+	10, // 42: innkeeper.answers.v1.StatusEditorService.ReadStatusDesk:output_type -> innkeeper.answers.v1.ReadStatusDeskResponse
+	19, // 43: innkeeper.answers.v1.StatusEditorService.SaveStatusSettings:output_type -> innkeeper.answers.v1.SaveStatusSettingsResponse
+	21, // 44: innkeeper.answers.v1.StatusEditorService.SaveFault:output_type -> innkeeper.answers.v1.SaveFaultResponse
+	23, // 45: innkeeper.answers.v1.StatusEditorService.SaveWork:output_type -> innkeeper.answers.v1.SaveWorkResponse
+	25, // 46: innkeeper.answers.v1.StatusEditorService.SayOnStatus:output_type -> innkeeper.answers.v1.SayOnStatusResponse
+	27, // 47: innkeeper.answers.v1.StatusEditorService.JudgeFault:output_type -> innkeeper.answers.v1.JudgeFaultResponse
+	13, // 48: innkeeper.answers.v1.StatusEditorService.ConnectStatusPlace:output_type -> innkeeper.answers.v1.ConnectStatusPlaceResponse
+	15, // 49: innkeeper.answers.v1.StatusEditorService.DisconnectStatusPlace:output_type -> innkeeper.answers.v1.DisconnectStatusPlaceResponse
+	17, // 50: innkeeper.answers.v1.StatusEditorService.TryStatusPlace:output_type -> innkeeper.answers.v1.TryStatusPlaceResponse
+	29, // 51: innkeeper.answers.v1.StatusEditorService.DeleteStatusEntry:output_type -> innkeeper.answers.v1.DeleteStatusEntryResponse
+	41, // [41:52] is the sub-list for method output_type
+	30, // [30:41] is the sub-list for method input_type
+	30, // [30:30] is the sub-list for extension type_name
+	30, // [30:30] is the sub-list for extension extendee
+	0,  // [0:30] is the sub-list for field type_name
 }
 
 func init() { file_innkeeper_answers_v1_status_proto_init() }
@@ -1674,7 +2148,7 @@ func file_innkeeper_answers_v1_status_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_innkeeper_answers_v1_status_proto_rawDesc), len(file_innkeeper_answers_v1_status_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   22,
+			NumMessages:   29,
 			NumExtensions: 0,
 			NumServices:   2,
 		},

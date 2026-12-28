@@ -87,3 +87,37 @@ UPDATE status_entries SET emailed_at = @now::timestamptz, emailed_customers = @c
 SELECT DISTINCT a.node_id FROM hosting_accounts a
 WHERE a.removed_at IS NULL AND (EXISTS (SELECT 1 FROM memberships m WHERE m.organization_id = a.customer_id AND m.user_id = @user_id)
     OR EXISTS (SELECT 1 FROM project_members p WHERE p.account_id = a.id AND p.user_id = @user_id));
+
+-- name: GetStatusPlace :one
+SELECT * FROM status_place;
+
+-- name: PutStatusPlace :exec
+-- Connects the bucket, or gives it another key.
+INSERT INTO status_place (id, endpoint, region, bucket, access_key_id, secret_sealed, address, connected_at, version, page_at, right_at)
+VALUES (@id, @endpoint, @region, @bucket, @access_key_id, @secret_sealed, @address, @now, @version, @now, @now)
+ON CONFLICT (only_one) DO UPDATE SET id = excluded.id, region = excluded.region, access_key_id = excluded.access_key_id, secret_sealed = excluded.secret_sealed,
+    address = excluded.address, version = excluded.version, page_at = excluded.page_at, right_at = excluded.right_at, problem = '', problem_since = NULL, left_out = false;
+
+-- name: StatusPlaceIsRight :one
+-- The page is there as it is to be, or is gone if the version is empty. It returns whether links lead there
+-- again. The ID is another one if somebody gave it another key meanwhile.
+WITH was AS (SELECT p.id, p.left_out FROM status_place p WHERE p.id = @id FOR UPDATE)
+UPDATE status_place SET version = @version, page_at = @page_at, right_at = @now, problem = '', problem_since = NULL, left_out = false
+FROM was WHERE status_place.id = was.id RETURNING was.left_out;
+
+-- name: StatusPlaceIsWrong :one
+-- Says since when something is wrong there. All of the page is written anew then.
+UPDATE status_place SET problem = @problem, problem_since = coalesce(problem_since, @now::timestamptz), version = @version, page_at = 'epoch' WHERE id = @id
+RETURNING problem_since, left_out;
+
+-- name: LeaveStatusPlaceOut :exec
+UPDATE status_place SET left_out = true WHERE id = @id;
+
+-- name: ForgetStatusPlace :exec
+DELETE FROM status_place;
+
+-- name: BucketHasBackups :one
+SELECT EXISTS (SELECT 1 FROM backup_places WHERE kind = 's3' AND lower(endpoint) = lower(@endpoint::text) AND bucket = @bucket);
+
+-- name: BucketHasStatusPage :one
+SELECT EXISTS (SELECT 1 FROM status_place WHERE lower(endpoint) = lower(@endpoint::text) AND bucket = @bucket);

@@ -11,6 +11,7 @@ import { formatTime } from "../../lib/format.ts";
 import { partsOf, statusStates, timesOf } from "../../lib/statusPage.ts";
 import { useAction } from "../domains/useAction.ts";
 import { FaultForm, SayForm, WorkForm } from "./StatusForms.tsx";
+import { StatusPlaceCard } from "./StatusPlace.tsx";
 
 type Open = "fault" | "work" | "settings" | { edit: string } | { say: string };
 
@@ -77,6 +78,13 @@ export function StatusDesk() {
       )}
       {open === "fault" && <FaultForm desk={data} onDone={done} onCancel={close} />}
       {open === "work" && <WorkForm desk={data} onDone={done} onCancel={close} />}
+      {data.place?.problem && (
+        <Notice tone="danger" title="The page in the bucket is not right">
+          {data.place.leftOut
+            ? "Links lead to the page on your server. What is wrong stands below."
+            : "Visitors may read there what is not true any more. What is wrong stands below."}
+        </Notice>
+      )}
       {parts.map(([title, none, entries]) => (
         <Card key={title} title={title}>
           {entries.length === 0 && <p className="text-fg-muted">{none}</p>}
@@ -99,6 +107,7 @@ export function StatusDesk() {
           )}
         </Card>
       ))}
+      <StatusPlaceCard place={data.place} onDone={refetch} />
     </div>
   );
 }

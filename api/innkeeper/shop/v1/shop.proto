@@ -104,6 +104,8 @@ message ReadShopfrontResponse {
   bool help_pages = 11;
   // Whether there is news for everybody.
   bool news = 12;
+  // Where the status page is. Empty if there is none.
+  string status_url = 13;
 }
 
 message FindNamesRequest {
