@@ -29,6 +29,23 @@ func (q *Queries) AskedToRenew(ctx context.Context, arg AskedToRenewParams) erro
 	return err
 }
 
+const broughtYear = `-- name: BroughtYear :exec
+UPDATE subscriptions SET billed_to = $1::date, anchor = $2::smallint WHERE id = $3 AND ended_at IS NULL AND NOT fresh AND billed_to < $1::date
+`
+
+type BroughtYearParams struct {
+	Last   time.Time
+	Anchor int16
+	ID     uuid.UUID
+}
+
+// What was left of its year goes on here, and the new year after it. So nothing more is billed before
+// that is over. last is the day before the registrar has to know that it goes on.
+func (q *Queries) BroughtYear(ctx context.Context, arg BroughtYearParams) error {
+	_, err := q.db.Exec(ctx, broughtYear, arg.Last, arg.Anchor, arg.ID)
+	return err
+}
+
 const contractsOfDomains = `-- name: ContractsOfDomains :many
 SELECT d.id, d.name, d.state, d.customer_id, d.registrar_id, d.ends_at::timestamptz AS ends_at, o.name AS customer_name, d.next_at, d.renew_anyway, d.warned_of, d.said_month_of, d.said_week_of,
     s.ended_at AS contract_ended_at, s.ends_on AS contract_ends_on,
@@ -161,7 +178,7 @@ func (q *Queries) DomainCodeRead(ctx context.Context, arg DomainCodeReadParams) 
 }
 
 const domainGoesBack = `-- name: DomainGoesBack :exec
-UPDATE domains SET goes_back_at = $1::timestamptz, goes_back_why = $2, next_at = $3::timestamptz WHERE subscription_id = $4 AND state IN ('ordered', 'asked', 'active')
+UPDATE domains SET goes_back_at = CASE WHEN brought THEN NULL ELSE $1::timestamptz END, goes_back_why = $2, next_at = $3::timestamptz WHERE subscription_id = $4 AND state IN ('ordered', 'asked', 'active')
 `
 
 type DomainGoesBackParams struct {
@@ -171,7 +188,8 @@ type DomainGoesBackParams struct {
 	SubscriptionID uuid.UUID
 }
 
-// Its contract is over, and it goes back to the registry at a time.
+// Its contract is over, and it goes back to the registry at a time. One that they brought was theirs
+// before, so it stays registered to its end.
 func (q *Queries) DomainGoesBack(ctx context.Context, arg DomainGoesBackParams) error {
 	_, err := q.db.Exec(ctx, domainGoesBack,
 		arg.At,
@@ -368,8 +386,30 @@ func (q *Queries) DomainLooked(ctx context.Context, arg DomainLookedParams) erro
 	return err
 }
 
+const domainNeeds = `-- name: DomainNeeds :exec
+UPDATE domains SET state = 'ordered', needs = $1, needs_why = $2, waits = '', problem = '', stuck = false, told_at = NULL, next_at = $3::timestamptz WHERE id = $4
+`
+
+type DomainNeedsParams struct {
+	Needs  string
+	Why    string
+	NextAt time.Time
+	ID     uuid.UUID
+}
+
+// It goes on once whoever ordered it has done something.
+func (q *Queries) DomainNeeds(ctx context.Context, arg DomainNeedsParams) error {
+	_, err := q.db.Exec(ctx, domainNeeds,
+		arg.Needs,
+		arg.Why,
+		arg.NextAt,
+		arg.ID,
+	)
+	return err
+}
+
 const domainOfContract = `-- name: DomainOfContract :one
-SELECT id, name, customer_id, subscription_id, order_id, registrar_id, holder, project_id, site_id, name_servers, state, zone_id, made_zone, asked_at, registered_at, ready_at, ended_at, ends_at, locked, proof, proof_by, holder_email, looked_at, key_state, left_out, problem, stuck, told_at, next_at, created_at, began_at, move_at, lockable, unlocked_at, code_read_at, lead_since, lead_project_id, lead_servers, agreed_text, agreed_at, ended_why, renew_from, renew_asked_at, renewed_from, renew_anyway, warned_of, noticed, noticed_told_at, ran_out_at, back_early, back_early_until, back_until, said_month_of, said_week_of, back_late, goes_back_at, goes_back_why FROM domains WHERE subscription_id = $1
+SELECT id, name, customer_id, subscription_id, order_id, registrar_id, holder, project_id, site_id, name_servers, state, zone_id, made_zone, asked_at, registered_at, ready_at, ended_at, ends_at, locked, proof, proof_by, holder_email, looked_at, key_state, left_out, problem, stuck, told_at, next_at, created_at, began_at, move_at, lockable, unlocked_at, code_read_at, lead_since, lead_project_id, lead_servers, agreed_text, agreed_at, ended_why, renew_from, renew_asked_at, renewed_from, renew_anyway, warned_of, noticed, noticed_told_at, ran_out_at, back_early, back_early_until, back_until, said_month_of, said_week_of, back_late, goes_back_at, goes_back_why, brought, code_sealed, records, waits, needs, needs_why FROM domains WHERE subscription_id = $1
 `
 
 func (q *Queries) DomainOfContract(ctx context.Context, subscriptionID uuid.UUID) (Domain, error) {
@@ -433,12 +473,18 @@ func (q *Queries) DomainOfContract(ctx context.Context, subscriptionID uuid.UUID
 		&i.BackLate,
 		&i.GoesBackAt,
 		&i.GoesBackWhy,
+		&i.Brought,
+		&i.CodeSealed,
+		&i.Records,
+		&i.Waits,
+		&i.Needs,
+		&i.NeedsWhy,
 	)
 	return i, err
 }
 
 const domainOfOrder = `-- name: DomainOfOrder :one
-SELECT id, name, customer_id, subscription_id, order_id, registrar_id, holder, project_id, site_id, name_servers, state, zone_id, made_zone, asked_at, registered_at, ready_at, ended_at, ends_at, locked, proof, proof_by, holder_email, looked_at, key_state, left_out, problem, stuck, told_at, next_at, created_at, began_at, move_at, lockable, unlocked_at, code_read_at, lead_since, lead_project_id, lead_servers, agreed_text, agreed_at, ended_why, renew_from, renew_asked_at, renewed_from, renew_anyway, warned_of, noticed, noticed_told_at, ran_out_at, back_early, back_early_until, back_until, said_month_of, said_week_of, back_late, goes_back_at, goes_back_why FROM domains WHERE order_id = $1::uuid
+SELECT id, name, customer_id, subscription_id, order_id, registrar_id, holder, project_id, site_id, name_servers, state, zone_id, made_zone, asked_at, registered_at, ready_at, ended_at, ends_at, locked, proof, proof_by, holder_email, looked_at, key_state, left_out, problem, stuck, told_at, next_at, created_at, began_at, move_at, lockable, unlocked_at, code_read_at, lead_since, lead_project_id, lead_servers, agreed_text, agreed_at, ended_why, renew_from, renew_asked_at, renewed_from, renew_anyway, warned_of, noticed, noticed_told_at, ran_out_at, back_early, back_early_until, back_until, said_month_of, said_week_of, back_late, goes_back_at, goes_back_why, brought, code_sealed, records, waits, needs, needs_why FROM domains WHERE order_id = $1::uuid
 `
 
 func (q *Queries) DomainOfOrder(ctx context.Context, orderID uuid.UUID) (Domain, error) {
@@ -502,12 +548,18 @@ func (q *Queries) DomainOfOrder(ctx context.Context, orderID uuid.UUID) (Domain,
 		&i.BackLate,
 		&i.GoesBackAt,
 		&i.GoesBackWhy,
+		&i.Brought,
+		&i.CodeSealed,
+		&i.Records,
+		&i.Waits,
+		&i.Needs,
+		&i.NeedsWhy,
 	)
 	return i, err
 }
 
 const domainOver = `-- name: DomainOver :exec
-UPDATE domains SET state = $1, ended_at = $2::timestamptz, problem = '', stuck = false, next_at = NULL WHERE id = $3
+UPDATE domains SET state = $1, ended_at = $2::timestamptz, problem = '', stuck = false, next_at = NULL, code_sealed = NULL, records = NULL, waits = '', needs = '', needs_why = '' WHERE id = $3
 `
 
 type DomainOverParams struct {
@@ -553,7 +605,7 @@ func (q *Queries) DomainRanOut(ctx context.Context, arg DomainRanOutParams) erro
 }
 
 const domainReady = `-- name: DomainReady :exec
-UPDATE domains SET ready_at = $1::timestamptz, left_out = $2 WHERE id = $3
+UPDATE domains SET ready_at = $1::timestamptz, left_out = $2, records = NULL WHERE id = $3
 `
 
 type DomainReadyParams struct {
@@ -568,16 +620,21 @@ func (q *Queries) DomainReady(ctx context.Context, arg DomainReadyParams) error 
 }
 
 const domainRegistered = `-- name: DomainRegistered :exec
-UPDATE domains SET state = 'active', registered_at = $1::timestamptz, problem = '', stuck = false, told_at = NULL, next_at = $1::timestamptz WHERE id = $2
+UPDATE domains SET state = 'active', registered_at = $1::timestamptz, problem = '', stuck = false, told_at = NULL, next_at = $1::timestamptz,
+    code_sealed = NULL, waits = '', needs = '', needs_why = '',
+    lead_since = CASE WHEN $2::boolean THEN $1::timestamptz END, lead_project_id = CASE WHEN $2::boolean THEN project_id END, lead_servers = CASE WHEN $2::boolean THEN name_servers ELSE '{}' END WHERE id = $3
 `
 
 type DomainRegisteredParams struct {
-	Now time.Time
-	ID  uuid.UUID
+	Now   time.Time
+	Leads bool
+	ID    uuid.UUID
 }
 
+// One that moved here can have other name servers yet, so it is to lead where it was ordered to. If its
+// contract is over by now, it stays as it is.
 func (q *Queries) DomainRegistered(ctx context.Context, arg DomainRegisteredParams) error {
-	_, err := q.db.Exec(ctx, domainRegistered, arg.Now, arg.ID)
+	_, err := q.db.Exec(ctx, domainRegistered, arg.Now, arg.Leads, arg.ID)
 	return err
 }
 
@@ -668,6 +725,20 @@ func (q *Queries) DomainWaits(ctx context.Context, arg DomainWaitsParams) error 
 	return err
 }
 
+const domainWaitsFor = `-- name: DomainWaitsFor :exec
+UPDATE domains SET waits = $1 WHERE id = $2 AND brought AND state IN ('ordered', 'asked')
+`
+
+type DomainWaitsForParams struct {
+	Waits string
+	ID    uuid.UUID
+}
+
+func (q *Queries) DomainWaitsFor(ctx context.Context, arg DomainWaitsForParams) error {
+	_, err := q.db.Exec(ctx, domainWaitsFor, arg.Waits, arg.ID)
+	return err
+}
+
 const domainWantedBack = `-- name: DomainWantedBack :exec
 UPDATE domains SET subscription_id = $1, order_id = $2, back_late = $3, renew_from = NULL, renewed_from = NULL, renew_anyway = NULL, problem = '', stuck = false, told_at = NULL, next_at = $4::timestamptz WHERE id = $5
 `
@@ -726,7 +797,7 @@ func (q *Queries) DomainWithoutPlace(ctx context.Context, arg DomainWithoutPlace
 }
 
 const domainsAt = `-- name: DomainsAt :many
-SELECT id, name, customer_id, subscription_id, order_id, registrar_id, holder, project_id, site_id, name_servers, state, zone_id, made_zone, asked_at, registered_at, ready_at, ended_at, ends_at, locked, proof, proof_by, holder_email, looked_at, key_state, left_out, problem, stuck, told_at, next_at, created_at, began_at, move_at, lockable, unlocked_at, code_read_at, lead_since, lead_project_id, lead_servers, agreed_text, agreed_at, ended_why, renew_from, renew_asked_at, renewed_from, renew_anyway, warned_of, noticed, noticed_told_at, ran_out_at, back_early, back_early_until, back_until, said_month_of, said_week_of, back_late, goes_back_at, goes_back_why FROM domains WHERE registrar_id = $1 AND state = 'active' ORDER BY name
+SELECT id, name, customer_id, subscription_id, order_id, registrar_id, holder, project_id, site_id, name_servers, state, zone_id, made_zone, asked_at, registered_at, ready_at, ended_at, ends_at, locked, proof, proof_by, holder_email, looked_at, key_state, left_out, problem, stuck, told_at, next_at, created_at, began_at, move_at, lockable, unlocked_at, code_read_at, lead_since, lead_project_id, lead_servers, agreed_text, agreed_at, ended_why, renew_from, renew_asked_at, renewed_from, renew_anyway, warned_of, noticed, noticed_told_at, ran_out_at, back_early, back_early_until, back_until, said_month_of, said_week_of, back_late, goes_back_at, goes_back_why, brought, code_sealed, records, waits, needs, needs_why FROM domains WHERE registrar_id = $1 AND state = 'active' ORDER BY name
 `
 
 // The registered ones that are with an account.
@@ -797,6 +868,12 @@ func (q *Queries) DomainsAt(ctx context.Context, registrarID uuid.UUID) ([]Domai
 			&i.BackLate,
 			&i.GoesBackAt,
 			&i.GoesBackWhy,
+			&i.Brought,
+			&i.CodeSealed,
+			&i.Records,
+			&i.Waits,
+			&i.Needs,
+			&i.NeedsWhy,
 		); err != nil {
 			return nil, err
 		}
@@ -849,7 +926,7 @@ func (q *Queries) DomainsNoticed(ctx context.Context) ([]DomainsNoticedRow, erro
 }
 
 const domainsOfCustomer = `-- name: DomainsOfCustomer :many
-SELECT d.id, d.name, d.customer_id, d.subscription_id, d.order_id, d.registrar_id, d.holder, d.project_id, d.site_id, d.name_servers, d.state, d.zone_id, d.made_zone, d.asked_at, d.registered_at, d.ready_at, d.ended_at, d.ends_at, d.locked, d.proof, d.proof_by, d.holder_email, d.looked_at, d.key_state, d.left_out, d.problem, d.stuck, d.told_at, d.next_at, d.created_at, d.began_at, d.move_at, d.lockable, d.unlocked_at, d.code_read_at, d.lead_since, d.lead_project_id, d.lead_servers, d.agreed_text, d.agreed_at, d.ended_why, d.renew_from, d.renew_asked_at, d.renewed_from, d.renew_anyway, d.warned_of, d.noticed, d.noticed_told_at, d.ran_out_at, d.back_early, d.back_early_until, d.back_until, d.said_month_of, d.said_week_of, d.back_late, d.goes_back_at, d.goes_back_why, coalesce(a.name, '')::text AS project_name, coalesce(l.name, '')::text AS lead_project_name,
+SELECT d.id, d.name, d.customer_id, d.subscription_id, d.order_id, d.registrar_id, d.holder, d.project_id, d.site_id, d.name_servers, d.state, d.zone_id, d.made_zone, d.asked_at, d.registered_at, d.ready_at, d.ended_at, d.ends_at, d.locked, d.proof, d.proof_by, d.holder_email, d.looked_at, d.key_state, d.left_out, d.problem, d.stuck, d.told_at, d.next_at, d.created_at, d.began_at, d.move_at, d.lockable, d.unlocked_at, d.code_read_at, d.lead_since, d.lead_project_id, d.lead_servers, d.agreed_text, d.agreed_at, d.ended_why, d.renew_from, d.renew_asked_at, d.renewed_from, d.renew_anyway, d.warned_of, d.noticed, d.noticed_told_at, d.ran_out_at, d.back_early, d.back_early_until, d.back_until, d.said_month_of, d.said_week_of, d.back_late, d.goes_back_at, d.goes_back_why, d.brought, d.code_sealed, d.records, d.waits, d.needs, d.needs_why, coalesce(a.name, '')::text AS project_name, coalesce(l.name, '')::text AS lead_project_name,
     (d.project_id IS NOT NULL AND (a.removed_at IS NOT NULL OR z.id IS NULL OR z.removed_at IS NOT NULL))::boolean AS nowhere, z.signers_seen_at, r.kind AS registrar_kind, e.asks
 FROM domains d JOIN registrars r ON r.id = d.registrar_id LEFT JOIN hosting_accounts a ON a.id = d.project_id LEFT JOIN hosting_accounts l ON l.id = d.lead_project_id
 LEFT JOIN zones z ON z.id = d.zone_id LEFT JOIN domain_endings e ON e.name = substr(d.name, strpos(d.name, '.') + 1)
@@ -943,6 +1020,12 @@ func (q *Queries) DomainsOfCustomer(ctx context.Context, arg DomainsOfCustomerPa
 			&i.Domain.BackLate,
 			&i.Domain.GoesBackAt,
 			&i.Domain.GoesBackWhy,
+			&i.Domain.Brought,
+			&i.Domain.CodeSealed,
+			&i.Domain.Records,
+			&i.Domain.Waits,
+			&i.Domain.Needs,
+			&i.Domain.NeedsWhy,
 			&i.ProjectName,
 			&i.LeadProjectName,
 			&i.Nowhere,
@@ -961,7 +1044,7 @@ func (q *Queries) DomainsOfCustomer(ctx context.Context, arg DomainsOfCustomerPa
 }
 
 const domainsToMoveTo = `-- name: DomainsToMoveTo :many
-SELECT id, name, customer_id, subscription_id, order_id, registrar_id, holder, project_id, site_id, name_servers, state, zone_id, made_zone, asked_at, registered_at, ready_at, ended_at, ends_at, locked, proof, proof_by, holder_email, looked_at, key_state, left_out, problem, stuck, told_at, next_at, created_at, began_at, move_at, lockable, unlocked_at, code_read_at, lead_since, lead_project_id, lead_servers, agreed_text, agreed_at, ended_why, renew_from, renew_asked_at, renewed_from, renew_anyway, warned_of, noticed, noticed_told_at, ran_out_at, back_early, back_early_until, back_until, said_month_of, said_week_of, back_late, goes_back_at, goes_back_why FROM domains WHERE move_at <= $1::timestamptz AND state = 'active' AND ready_at IS NOT NULL ORDER BY move_at, id LIMIT 100
+SELECT id, name, customer_id, subscription_id, order_id, registrar_id, holder, project_id, site_id, name_servers, state, zone_id, made_zone, asked_at, registered_at, ready_at, ended_at, ends_at, locked, proof, proof_by, holder_email, looked_at, key_state, left_out, problem, stuck, told_at, next_at, created_at, began_at, move_at, lockable, unlocked_at, code_read_at, lead_since, lead_project_id, lead_servers, agreed_text, agreed_at, ended_why, renew_from, renew_asked_at, renewed_from, renew_anyway, warned_of, noticed, noticed_told_at, ran_out_at, back_early, back_early_until, back_until, said_month_of, said_week_of, back_late, goes_back_at, goes_back_why, brought, code_sealed, records, waits, needs, needs_why FROM domains WHERE move_at <= $1::timestamptz AND state = 'active' AND ready_at IS NOT NULL ORDER BY move_at, id LIMIT 100
 `
 
 // Those to which a new WordPress is to move.
@@ -1032,6 +1115,12 @@ func (q *Queries) DomainsToMoveTo(ctx context.Context, now time.Time) ([]Domain,
 			&i.BackLate,
 			&i.GoesBackAt,
 			&i.GoesBackWhy,
+			&i.Brought,
+			&i.CodeSealed,
+			&i.Records,
+			&i.Waits,
+			&i.Needs,
+			&i.NeedsWhy,
 		); err != nil {
 			return nil, err
 		}
@@ -1247,8 +1336,29 @@ func (q *Queries) EndingsOnSale(ctx context.Context, staff bool) ([]EndingsOnSal
 	return items, nil
 }
 
+const forgetCodes = `-- name: ForgetCodes :exec
+UPDATE order_domains d SET code_sealed = NULL, records = NULL FROM orders o
+WHERE o.id = d.order_id AND d.code_sealed IS NOT NULL AND o.state IN ('lapsed', 'dropped', 'refused')
+`
+
+// Of orders that came to nothing.
+func (q *Queries) ForgetCodes(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, forgetCodes)
+	return err
+}
+
+const forgetOrderedCode = `-- name: ForgetOrderedCode :exec
+UPDATE order_domains SET code_sealed = NULL WHERE order_id = $1
+`
+
+// The domain has it now.
+func (q *Queries) ForgetOrderedCode(ctx context.Context, orderID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, forgetOrderedCode, orderID)
+	return err
+}
+
 const getDomain = `-- name: GetDomain :one
-SELECT id, name, customer_id, subscription_id, order_id, registrar_id, holder, project_id, site_id, name_servers, state, zone_id, made_zone, asked_at, registered_at, ready_at, ended_at, ends_at, locked, proof, proof_by, holder_email, looked_at, key_state, left_out, problem, stuck, told_at, next_at, created_at, began_at, move_at, lockable, unlocked_at, code_read_at, lead_since, lead_project_id, lead_servers, agreed_text, agreed_at, ended_why, renew_from, renew_asked_at, renewed_from, renew_anyway, warned_of, noticed, noticed_told_at, ran_out_at, back_early, back_early_until, back_until, said_month_of, said_week_of, back_late, goes_back_at, goes_back_why FROM domains WHERE id = $1
+SELECT id, name, customer_id, subscription_id, order_id, registrar_id, holder, project_id, site_id, name_servers, state, zone_id, made_zone, asked_at, registered_at, ready_at, ended_at, ends_at, locked, proof, proof_by, holder_email, looked_at, key_state, left_out, problem, stuck, told_at, next_at, created_at, began_at, move_at, lockable, unlocked_at, code_read_at, lead_since, lead_project_id, lead_servers, agreed_text, agreed_at, ended_why, renew_from, renew_asked_at, renewed_from, renew_anyway, warned_of, noticed, noticed_told_at, ran_out_at, back_early, back_early_until, back_until, said_month_of, said_week_of, back_late, goes_back_at, goes_back_why, brought, code_sealed, records, waits, needs, needs_why FROM domains WHERE id = $1
 `
 
 func (q *Queries) GetDomain(ctx context.Context, id uuid.UUID) (Domain, error) {
@@ -1312,12 +1422,18 @@ func (q *Queries) GetDomain(ctx context.Context, id uuid.UUID) (Domain, error) {
 		&i.BackLate,
 		&i.GoesBackAt,
 		&i.GoesBackWhy,
+		&i.Brought,
+		&i.CodeSealed,
+		&i.Records,
+		&i.Waits,
+		&i.Needs,
+		&i.NeedsWhy,
 	)
 	return i, err
 }
 
 const getOrderDomain = `-- name: GetOrderDomain :one
-SELECT order_id, name, price_id, registrar_id, holder, project_id, site_id, name_servers, voucher, back_id, back_late FROM order_domains WHERE order_id = $1
+SELECT order_id, name, price_id, registrar_id, holder, project_id, site_id, name_servers, voucher, back_id, back_late, brought, code_sealed, records FROM order_domains WHERE order_id = $1
 `
 
 func (q *Queries) GetOrderDomain(ctx context.Context, orderID uuid.UUID) (OrderDomain, error) {
@@ -1335,16 +1451,19 @@ func (q *Queries) GetOrderDomain(ctx context.Context, orderID uuid.UUID) (OrderD
 		&i.Voucher,
 		&i.BackID,
 		&i.BackLate,
+		&i.Brought,
+		&i.CodeSealed,
+		&i.Records,
 	)
 	return i, err
 }
 
 const insertDomain = `-- name: InsertDomain :one
-INSERT INTO domains (name, customer_id, subscription_id, order_id, registrar_id, holder, project_id, site_id, name_servers, created_at, began_at, next_at)
-SELECT o.name, $1, $2, o.order_id, o.registrar_id, o.holder, o.project_id, o.site_id, o.name_servers, $3::timestamptz, $3::timestamptz,
+INSERT INTO domains (name, customer_id, subscription_id, order_id, registrar_id, holder, project_id, site_id, name_servers, brought, code_sealed, records, created_at, began_at, next_at)
+SELECT o.name, $1, $2, o.order_id, o.registrar_id, o.holder, o.project_id, o.site_id, o.name_servers, o.brought, o.code_sealed, o.records, $3::timestamptz, $3::timestamptz,
     CASE WHEN o.project_id IS NOT NULL OR o.name_servers <> '{}' THEN $3::timestamptz END
 FROM order_domains o WHERE o.order_id = $4
-ON CONFLICT (name) WHERE state NOT IN ('back', 'lost', 'ended') DO NOTHING RETURNING id, name, customer_id, subscription_id, order_id, registrar_id, holder, project_id, site_id, name_servers, state, zone_id, made_zone, asked_at, registered_at, ready_at, ended_at, ends_at, locked, proof, proof_by, holder_email, looked_at, key_state, left_out, problem, stuck, told_at, next_at, created_at, began_at, move_at, lockable, unlocked_at, code_read_at, lead_since, lead_project_id, lead_servers, agreed_text, agreed_at, ended_why, renew_from, renew_asked_at, renewed_from, renew_anyway, warned_of, noticed, noticed_told_at, ran_out_at, back_early, back_early_until, back_until, said_month_of, said_week_of, back_late, goes_back_at, goes_back_why
+ON CONFLICT (name) WHERE state NOT IN ('back', 'lost', 'ended') DO NOTHING RETURNING id, name, customer_id, subscription_id, order_id, registrar_id, holder, project_id, site_id, name_servers, state, zone_id, made_zone, asked_at, registered_at, ready_at, ended_at, ends_at, locked, proof, proof_by, holder_email, looked_at, key_state, left_out, problem, stuck, told_at, next_at, created_at, began_at, move_at, lockable, unlocked_at, code_read_at, lead_since, lead_project_id, lead_servers, agreed_text, agreed_at, ended_why, renew_from, renew_asked_at, renewed_from, renew_anyway, warned_of, noticed, noticed_told_at, ran_out_at, back_early, back_early_until, back_until, said_month_of, said_week_of, back_late, goes_back_at, goes_back_why, brought, code_sealed, records, waits, needs, needs_why
 `
 
 type InsertDomainParams struct {
@@ -1422,14 +1541,20 @@ func (q *Queries) InsertDomain(ctx context.Context, arg InsertDomainParams) (Dom
 		&i.BackLate,
 		&i.GoesBackAt,
 		&i.GoesBackWhy,
+		&i.Brought,
+		&i.CodeSealed,
+		&i.Records,
+		&i.Waits,
+		&i.Needs,
+		&i.NeedsWhy,
 	)
 	return i, err
 }
 
 const insertDomainBack = `-- name: InsertDomainBack :one
-INSERT INTO domains (name, customer_id, subscription_id, order_id, registrar_id, holder, project_id, site_id, name_servers, state, created_at, began_at, next_at)
-SELECT o.name, $1, $2, o.order_id, o.registrar_id, o.holder, o.project_id, o.site_id, o.name_servers, 'back', $3::timestamptz, $3::timestamptz, $4::timestamptz
-FROM order_domains o WHERE o.order_id = $5 RETURNING id, name, customer_id, subscription_id, order_id, registrar_id, holder, project_id, site_id, name_servers, state, zone_id, made_zone, asked_at, registered_at, ready_at, ended_at, ends_at, locked, proof, proof_by, holder_email, looked_at, key_state, left_out, problem, stuck, told_at, next_at, created_at, began_at, move_at, lockable, unlocked_at, code_read_at, lead_since, lead_project_id, lead_servers, agreed_text, agreed_at, ended_why, renew_from, renew_asked_at, renewed_from, renew_anyway, warned_of, noticed, noticed_told_at, ran_out_at, back_early, back_early_until, back_until, said_month_of, said_week_of, back_late, goes_back_at, goes_back_why
+INSERT INTO domains (name, customer_id, subscription_id, order_id, registrar_id, holder, project_id, site_id, name_servers, brought, state, created_at, began_at, next_at)
+SELECT o.name, $1, $2, o.order_id, o.registrar_id, o.holder, o.project_id, o.site_id, o.name_servers, o.brought, 'back', $3::timestamptz, $3::timestamptz, $4::timestamptz
+FROM order_domains o WHERE o.order_id = $5 RETURNING id, name, customer_id, subscription_id, order_id, registrar_id, holder, project_id, site_id, name_servers, state, zone_id, made_zone, asked_at, registered_at, ready_at, ended_at, ends_at, locked, proof, proof_by, holder_email, looked_at, key_state, left_out, problem, stuck, told_at, next_at, created_at, began_at, move_at, lockable, unlocked_at, code_read_at, lead_since, lead_project_id, lead_servers, agreed_text, agreed_at, ended_why, renew_from, renew_asked_at, renewed_from, renew_anyway, warned_of, noticed, noticed_told_at, ran_out_at, back_early, back_early_until, back_until, said_month_of, said_week_of, back_late, goes_back_at, goes_back_why, brought, code_sealed, records, waits, needs, needs_why
 `
 
 type InsertDomainBackParams struct {
@@ -1508,14 +1633,20 @@ func (q *Queries) InsertDomainBack(ctx context.Context, arg InsertDomainBackPara
 		&i.BackLate,
 		&i.GoesBackAt,
 		&i.GoesBackWhy,
+		&i.Brought,
+		&i.CodeSealed,
+		&i.Records,
+		&i.Waits,
+		&i.Needs,
+		&i.NeedsWhy,
 	)
 	return i, err
 }
 
 const insertOrderDomain = `-- name: InsertOrderDomain :exec
-INSERT INTO order_domains (order_id, name, price_id, registrar_id, holder, project_id, site_id, name_servers, voucher, back_id, back_late)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8::text[], $9, $10, $11)
-ON CONFLICT (order_id) DO UPDATE SET holder = $5, project_id = $6, site_id = $7, name_servers = $8::text[]
+INSERT INTO order_domains (order_id, name, price_id, registrar_id, holder, project_id, site_id, name_servers, voucher, back_id, back_late, brought, code_sealed, records)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8::text[], $9, $10, $11, $12, $13, $14)
+ON CONFLICT (order_id) DO UPDATE SET holder = $5, project_id = $6, site_id = $7, name_servers = $8::text[], code_sealed = $13, records = $14
 `
 
 type InsertOrderDomainParams struct {
@@ -1530,6 +1661,9 @@ type InsertOrderDomainParams struct {
 	Voucher     bool
 	BackID      *uuid.UUID
 	BackLate    bool
+	Brought     bool
+	CodeSealed  []byte
+	Records     []byte
 }
 
 // If the same order is sent again before it is accepted, what was entered last counts.
@@ -1546,6 +1680,9 @@ func (q *Queries) InsertOrderDomain(ctx context.Context, arg InsertOrderDomainPa
 		arg.Voucher,
 		arg.BackID,
 		arg.BackLate,
+		arg.Brought,
+		arg.CodeSealed,
+		arg.Records,
 	)
 	return err
 }
@@ -1562,7 +1699,7 @@ func (q *Queries) ItsProjectIsGone(ctx context.Context, id uuid.UUID) (bool, err
 }
 
 const lapseDomainOfOrder = `-- name: LapseDomainOfOrder :one
-UPDATE domains SET state = 'lost', ended_at = $1::timestamptz, problem = '', stuck = false, next_at = NULL
+UPDATE domains SET state = 'lost', ended_at = $1::timestamptz, problem = '', stuck = false, next_at = NULL, code_sealed = NULL, records = NULL, waits = '', needs = '', needs_why = ''
 WHERE order_id = $2::uuid AND state IN ('ordered', 'back') AND asked_at IS NULL RETURNING subscription_id
 `
 
@@ -1613,7 +1750,7 @@ func (q *Queries) LeadDomain(ctx context.Context, arg LeadDomainParams) error {
 }
 
 const listDomains = `-- name: ListDomains :many
-SELECT d.id, d.name, d.customer_id, d.subscription_id, d.order_id, d.registrar_id, d.holder, d.project_id, d.site_id, d.name_servers, d.state, d.zone_id, d.made_zone, d.asked_at, d.registered_at, d.ready_at, d.ended_at, d.ends_at, d.locked, d.proof, d.proof_by, d.holder_email, d.looked_at, d.key_state, d.left_out, d.problem, d.stuck, d.told_at, d.next_at, d.created_at, d.began_at, d.move_at, d.lockable, d.unlocked_at, d.code_read_at, d.lead_since, d.lead_project_id, d.lead_servers, d.agreed_text, d.agreed_at, d.ended_why, d.renew_from, d.renew_asked_at, d.renewed_from, d.renew_anyway, d.warned_of, d.noticed, d.noticed_told_at, d.ran_out_at, d.back_early, d.back_early_until, d.back_until, d.said_month_of, d.said_week_of, d.back_late, d.goes_back_at, d.goes_back_why, o.name AS customer_name, coalesce(a.name, '')::text AS project_name, r.kind AS registrar_kind, r.trial
+SELECT d.id, d.name, d.customer_id, d.subscription_id, d.order_id, d.registrar_id, d.holder, d.project_id, d.site_id, d.name_servers, d.state, d.zone_id, d.made_zone, d.asked_at, d.registered_at, d.ready_at, d.ended_at, d.ends_at, d.locked, d.proof, d.proof_by, d.holder_email, d.looked_at, d.key_state, d.left_out, d.problem, d.stuck, d.told_at, d.next_at, d.created_at, d.began_at, d.move_at, d.lockable, d.unlocked_at, d.code_read_at, d.lead_since, d.lead_project_id, d.lead_servers, d.agreed_text, d.agreed_at, d.ended_why, d.renew_from, d.renew_asked_at, d.renewed_from, d.renew_anyway, d.warned_of, d.noticed, d.noticed_told_at, d.ran_out_at, d.back_early, d.back_early_until, d.back_until, d.said_month_of, d.said_week_of, d.back_late, d.goes_back_at, d.goes_back_why, d.brought, d.code_sealed, d.records, d.waits, d.needs, d.needs_why, o.name AS customer_name, coalesce(a.name, '')::text AS project_name, r.kind AS registrar_kind, r.trial
 FROM domains d JOIN organizations o ON o.id = d.customer_id JOIN registrars r ON r.id = d.registrar_id LEFT JOIN hosting_accounts a ON a.id = d.project_id
 WHERE d.state NOT IN ('lost', 'ended') OR d.ended_at > $1::timestamptz
 ORDER BY NOT d.stuck, d.state NOT IN ('ordered', 'asked', 'back'), d.state IN ('lost', 'ended'), d.name, d.created_at LIMIT 1000
@@ -1694,6 +1831,12 @@ func (q *Queries) ListDomains(ctx context.Context, since time.Time) ([]ListDomai
 			&i.Domain.BackLate,
 			&i.Domain.GoesBackAt,
 			&i.Domain.GoesBackWhy,
+			&i.Domain.Brought,
+			&i.Domain.CodeSealed,
+			&i.Domain.Records,
+			&i.Domain.Waits,
+			&i.Domain.Needs,
+			&i.Domain.NeedsWhy,
 			&i.CustomerName,
 			&i.ProjectName,
 			&i.RegistrarKind,
@@ -1710,7 +1853,7 @@ func (q *Queries) ListDomains(ctx context.Context, since time.Time) ([]ListDomai
 }
 
 const livingDomain = `-- name: LivingDomain :one
-SELECT id, name, customer_id, subscription_id, order_id, registrar_id, holder, project_id, site_id, name_servers, state, zone_id, made_zone, asked_at, registered_at, ready_at, ended_at, ends_at, locked, proof, proof_by, holder_email, looked_at, key_state, left_out, problem, stuck, told_at, next_at, created_at, began_at, move_at, lockable, unlocked_at, code_read_at, lead_since, lead_project_id, lead_servers, agreed_text, agreed_at, ended_why, renew_from, renew_asked_at, renewed_from, renew_anyway, warned_of, noticed, noticed_told_at, ran_out_at, back_early, back_early_until, back_until, said_month_of, said_week_of, back_late, goes_back_at, goes_back_why FROM domains WHERE name = $1 AND state NOT IN ('back', 'lost', 'ended')
+SELECT id, name, customer_id, subscription_id, order_id, registrar_id, holder, project_id, site_id, name_servers, state, zone_id, made_zone, asked_at, registered_at, ready_at, ended_at, ends_at, locked, proof, proof_by, holder_email, looked_at, key_state, left_out, problem, stuck, told_at, next_at, created_at, began_at, move_at, lockable, unlocked_at, code_read_at, lead_since, lead_project_id, lead_servers, agreed_text, agreed_at, ended_why, renew_from, renew_asked_at, renewed_from, renew_anyway, warned_of, noticed, noticed_told_at, ran_out_at, back_early, back_early_until, back_until, said_month_of, said_week_of, back_late, goes_back_at, goes_back_why, brought, code_sealed, records, waits, needs, needs_why FROM domains WHERE name = $1 AND state NOT IN ('back', 'lost', 'ended')
 `
 
 // Whether somebody has it here.
@@ -1775,12 +1918,18 @@ func (q *Queries) LivingDomain(ctx context.Context, name string) (Domain, error)
 		&i.BackLate,
 		&i.GoesBackAt,
 		&i.GoesBackWhy,
+		&i.Brought,
+		&i.CodeSealed,
+		&i.Records,
+		&i.Waits,
+		&i.Needs,
+		&i.NeedsWhy,
 	)
 	return i, err
 }
 
 const lockDomain = `-- name: LockDomain :one
-SELECT id, name, customer_id, subscription_id, order_id, registrar_id, holder, project_id, site_id, name_servers, state, zone_id, made_zone, asked_at, registered_at, ready_at, ended_at, ends_at, locked, proof, proof_by, holder_email, looked_at, key_state, left_out, problem, stuck, told_at, next_at, created_at, began_at, move_at, lockable, unlocked_at, code_read_at, lead_since, lead_project_id, lead_servers, agreed_text, agreed_at, ended_why, renew_from, renew_asked_at, renewed_from, renew_anyway, warned_of, noticed, noticed_told_at, ran_out_at, back_early, back_early_until, back_until, said_month_of, said_week_of, back_late, goes_back_at, goes_back_why FROM domains WHERE id = $1 FOR UPDATE
+SELECT id, name, customer_id, subscription_id, order_id, registrar_id, holder, project_id, site_id, name_servers, state, zone_id, made_zone, asked_at, registered_at, ready_at, ended_at, ends_at, locked, proof, proof_by, holder_email, looked_at, key_state, left_out, problem, stuck, told_at, next_at, created_at, began_at, move_at, lockable, unlocked_at, code_read_at, lead_since, lead_project_id, lead_servers, agreed_text, agreed_at, ended_why, renew_from, renew_asked_at, renewed_from, renew_anyway, warned_of, noticed, noticed_told_at, ran_out_at, back_early, back_early_until, back_until, said_month_of, said_week_of, back_late, goes_back_at, goes_back_why, brought, code_sealed, records, waits, needs, needs_why FROM domains WHERE id = $1 FOR UPDATE
 `
 
 func (q *Queries) LockDomain(ctx context.Context, id uuid.UUID) (Domain, error) {
@@ -1844,6 +1993,12 @@ func (q *Queries) LockDomain(ctx context.Context, id uuid.UUID) (Domain, error) 
 		&i.BackLate,
 		&i.GoesBackAt,
 		&i.GoesBackWhy,
+		&i.Brought,
+		&i.CodeSealed,
+		&i.Records,
+		&i.Waits,
+		&i.Needs,
+		&i.NeedsWhy,
 	)
 	return i, err
 }
@@ -1860,6 +2015,21 @@ type LookAtDomainParams struct {
 // Its turn comes at once.
 func (q *Queries) LookAtDomain(ctx context.Context, arg LookAtDomainParams) error {
 	_, err := q.db.Exec(ctx, lookAtDomain, arg.Now, arg.ID)
+	return err
+}
+
+const moveDomainAgain = `-- name: MoveDomainAgain :exec
+UPDATE domains SET needs = '', needs_why = '', code_sealed = coalesce($1, code_sealed), problem = '', stuck = false, told_at = NULL, next_at = $2::timestamptz WHERE id = $3
+`
+
+type MoveDomainAgainParams struct {
+	CodeSealed []byte
+	Now        time.Time
+	ID         uuid.UUID
+}
+
+func (q *Queries) MoveDomainAgain(ctx context.Context, arg MoveDomainAgainParams) error {
+	_, err := q.db.Exec(ctx, moveDomainAgain, arg.CodeSealed, arg.Now, arg.ID)
 	return err
 }
 

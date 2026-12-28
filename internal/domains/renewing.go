@@ -130,7 +130,7 @@ func (s *Service) compare(ctx context.Context) ([]uuid.UUID, error) {
 	s.mu.Lock()
 	s.compared = now
 	s.mu.Unlock()
-	return ids, errors.Join(s.sayEnds(ctx, all, unpaid), s.warn(ctx, all, unpaid), s.checkMoney(ctx, all, unpaid), s.tellNoticed(ctx))
+	return ids, errors.Join(q.ForgetCodes(ctx), s.sayEnds(ctx, all, unpaid), s.warn(ctx, all, unpaid), s.checkMoney(ctx, all, unpaid), s.tellNoticed(ctx))
 }
 
 // renewing renews a domain for a year if it is time for that. at is how it is at the registrar.

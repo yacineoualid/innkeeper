@@ -5,6 +5,7 @@ syntax = "proto3";
 package innkeeper.shop.v1;
 
 import "innkeeper/domain/v1/holder.proto";
+import "innkeeper/hosting/v1/zones.proto";
 import "innkeeper/options/v1/options.proto";
 import "innkeeper/sales/v1/money.proto";
 
@@ -29,6 +30,24 @@ message FoundDomain {
   innkeeper.sales.v1.Money each = 4;
   // What it asks of its holder.
   repeated innkeeper.domain.v1.DomainQuestion asks = 5;
+  // Somebody has it, and can move it here with a code.
+  bool can_move = 6;
+}
+
+// MovableDomain is a domain that somebody has with another registrar and wants to move here.
+message MovableDomain {
+  // What moving it costs is what a year costs.
+  FoundDomain domain = 1;
+  // Where it leads now. None if the host has no name servers, and so does not look.
+  repeated string name_servers = 2;
+  // They are the host's already.
+  bool leads_here = 3;
+  // Its registry has a key of its DNS (DNSSEC). Then it can only go on leading where it leads, until its
+  // present provider has turned that off.
+  bool signed = 4;
+  // The project of this customer that has its DNS already, whose records are the ones to have. Empty for
+  // none.
+  string project_id = 5;
 }
 
 // FoundDomains is what there is to what somebody entered.
@@ -74,6 +93,12 @@ message DomainWish {
   // One of the customer's domains that ran out, and that they want back. Then all else is empty, and so
   // is the ID of the price.
   string back_id = 6 [(innkeeper.options.v1.names) = NAMES_PART];
+  // It is theirs, with another registrar, and moves here with the code from there. Without the code, for
+  // the price alone.
+  bool move = 7;
+  string code = 8;
+  // Of its present DNS, what goes along into the project.
+  repeated innkeeper.hosting.v1.Record records = 9;
 }
 
 // DomainStep is how far a domain is that somebody ordered.
@@ -102,4 +127,13 @@ message OrderedDomain {
   string left_out = 5;
   // They had it, and it ran out. It comes back once the order is paid.
   bool back = 6;
+  // It moves here from another registrar. Then the step at the registry takes minutes or days.
+  bool moves = 7;
+  // The holder has to say yes to an email of the registrar.
+  bool waits_for_holder = 8;
+  // Whoever ordered has to do something on the domain's page before it goes on.
+  bool needs_them = 9;
+  // For the way to that page. Empty as long as there is none.
+  string customer_id = 10;
+  string domain_id = 11;
 }

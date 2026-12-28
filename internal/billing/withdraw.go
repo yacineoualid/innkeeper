@@ -659,7 +659,8 @@ func (s *Service) withdrawn(ctx context.Context, q *db.Queries, x right, w db.Wi
 	if x.domain != nil {
 		out.What += ", " + describe(*x.domain)
 	}
-	if x.paid() && x.name != nil && x.has() {
+	if x.paid() && x.name != nil && (x.has() || x.name.Brought && x.name.State == "asked") {
+		out.Stays, out.Registered = x.name.Brought, x.name.EndsAt
 		out.Domain, out.Taken, out.Move = x.name.Name, x.name.CodeReadAt != nil, s.cfg.PublicURL+"/panel/domains/"+h.org.ID.String()+"/"+x.name.ID.String()
 	}
 	return out, all, nil
@@ -845,7 +846,7 @@ func (s *Service) ListRights(ctx context.Context, req *billingv1.ListRightsReque
 			if err != nil {
 				return err
 			}
-			m := &billingv1.Right{SubscriptionId: x.r.Subscription.ID.String(), Until: timestamppb.New(x.until), Back: l.Back, Kept: l.Kept, KeptForBack: l.HadBack, ProjectName: l.Project, Renewal: x.order == nil, DomainName: l.Domain, DomainTaken: l.Taken}
+			m := &billingv1.Right{SubscriptionId: x.r.Subscription.ID.String(), Until: timestamppb.New(x.until), Back: l.Back, Kept: l.Kept, KeptForBack: l.HadBack, ProjectName: l.Project, Renewal: x.order == nil, DomainName: l.Domain, DomainTaken: l.Taken, DomainStays: l.Stays}
 			if x.domain == nil && x.name == nil {
 				if i := slices.IndexFunc(rights, func(o right) bool { return o.name != nil && o.order == x.order && o.order != nil }); i >= 0 {
 					m.KeepsDomain = rights[i].name.Name

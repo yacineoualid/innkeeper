@@ -154,6 +154,8 @@ func (s *Service) confirmation(ctx context.Context, q *db.Queries, o db.Order, w
 	}
 	switch {
 	case d == nil:
+	case d.GetMoves():
+		all = append(all, wordsIn(o.Language).domain.beingMoved)
 	case d.GetBack():
 		all = append(all, wordsIn(o.Language).domain.beingBack)
 	case o.ServiceID == nil && !o.Again:

@@ -54,6 +54,13 @@ type words struct {
 	outReason                                        string
 	wentBackSubject, wentBackText                    string
 	stayEndSubject, stayEndText                      string
+
+	// What is written about one that moves here.
+	arrivedSubject, arrived, arrivedUntil             string
+	needsSubject, needsCode, needsUnlock, needsAgain  string
+	needsRefused, needsDo, needsUntil                 string
+	notMovedSubject, notMoved, notMovedStays, itStays string
+	notMovedNo, notMovedReason, arrivedOver           string
 }
 
 var in = map[string]words{
@@ -112,6 +119,15 @@ var in = map[string]words{
 
 		wentBackSubject: "%s is back with its registry", wentBackText: "You withdrew from %s, so it went back to its registry. Your site and your mail do not work there any more, and anybody can register it.",
 		stayEndSubject: "%s stays registered until %s", stayEndText: "You withdrew from %s. Its registry does not take it back now, so it stays registered for you until %s, and then runs out. You owe nothing more for it. Until then, you can move it to another provider: you get the code for that on its page.",
+
+		arrivedSubject: "%s is here", arrived: "%s is with us now.", arrivedUntil: "%s is with us now, and registered until %s.",
+		needsSubject: "%s cannot move to us yet", needsCode: "Its registry does not take the code that you entered. Get a new one from the present provider of the domain: some codes hold for some days only.",
+		needsUnlock:  "It is locked at its present provider, or too young to move: with many endings, 60 days have to pass after a domain was registered, was moved, or got another holder. Have the lock taken off there, or wait until that time is over.",
+		needsRefused: "Its registry or its present provider did not let it go: %s.", needsAgain: "Its present provider did not let it go. Ask there why.",
+		needsDo: "Then go on here:\n%s", needsUntil: "Until %s, you can try as often as you like. After that, the order ends by itself, and you get your money back.",
+		notMovedSubject: "%s did not move to us", notMoved: "%s did not come here within 30 days.", notMovedStays: "You did not want to go on with moving %s to us.", itStays: "It is with its present provider as before, and nothing about it has changed.",
+		notMovedNo: "We are sorry: %s could not be moved to us.", notMovedReason: "The domain %s did not move to us.",
+		arrivedOver: "Your contract for it is over by now, so it is not renewed. Until that day, you can move it to another provider: you get the code for that on its page.",
 	},
 	"de": {
 		ready: "%s gehört Ihnen", until: "%s ist für Sie registriert, vorerst bis zum %s.", theirs: "%s ist für Sie registriert.",
@@ -168,6 +184,15 @@ var in = map[string]words{
 
 		wentBackSubject: "%s ist wieder bei der Vergabestelle", wentBackText: "Sie haben %s widerrufen, deshalb ist sie zurück an die Vergabestelle gegangen. Ihre Website und Ihre E-Mail funktionieren dort nicht mehr, und jeder kann sie registrieren.",
 		stayEndSubject: "%s bleibt bis zum %s registriert", stayEndText: "Sie haben %s widerrufen. Die Vergabestelle nimmt sie jetzt nicht zurück. Sie bleibt deshalb bis zum %s für Sie registriert und läuft dann aus. Sie schulden dafür nichts mehr. Bis dahin können Sie sie zu einem anderen Anbieter umziehen: Den Code dafür bekommen Sie auf ihrer Seite.",
+
+		arrivedSubject: "%s ist da", arrived: "%s ist jetzt bei uns.", arrivedUntil: "%s ist jetzt bei uns und bis zum %s registriert.",
+		needsSubject: "%s kann noch nicht zu uns umziehen", needsCode: "Die Vergabestelle nimmt den Code nicht an, den Sie eingegeben haben. Holen Sie sich beim bisherigen Anbieter der Domain einen neuen: Manche Codes gelten nur einige Tage.",
+		needsUnlock:  "Sie ist bei ihrem bisherigen Anbieter gesperrt, oder sie ist zu jung für einen Umzug: Bei vielen Endungen müssen 60 Tage vergehen, nachdem eine Domain registriert wurde, umgezogen ist oder einen anderen Inhaber bekommen hat. Lassen Sie die Sperre dort aufheben, oder warten Sie, bis diese Zeit vorbei ist.",
+		needsRefused: "Die Vergabestelle oder der bisherige Anbieter hat sie nicht freigegeben: %s.", needsAgain: "Der bisherige Anbieter hat sie nicht freigegeben. Fragen Sie dort nach dem Grund.",
+		needsDo: "Dann geht es hier weiter:\n%s", needsUntil: "Bis zum %s können Sie es so oft versuchen, wie Sie möchten. Danach endet die Bestellung von selbst, und Sie bekommen Ihr Geld zurück.",
+		notMovedSubject: "%s ist nicht zu uns umgezogen", notMoved: "%s ist nicht innerhalb von 30 Tagen zu uns gekommen.", notMovedStays: "Sie wollten %s doch nicht zu uns umziehen.", itStays: "Sie ist wie bisher bei ihrem Anbieter, und nichts hat sich an ihr geändert.",
+		notMovedNo: "Es tut uns leid: %s konnte nicht zu uns umziehen.", notMovedReason: "Die Domain %s ist nicht zu uns umgezogen.",
+		arrivedOver: "Ihr Vertrag dafür ist inzwischen zu Ende, sie wird also nicht verlängert. Bis zu diesem Tag können Sie sie zu einem anderen Anbieter umziehen: Den Code dafür bekommen Sie auf ihrer Seite.",
 	},
 }
 
@@ -180,14 +205,23 @@ func wordsIn(language string) words {
 
 func paragraphs(all ...string) string { return strings.Join(all, "\n\n") + "\n" }
 
-// readyLetter says that a domain is there, and what is left to do.
-func readyLetter(language string, d db.Domain, panel string) (subject, text string) {
+// readyLetter says that a domain is there, and what is left to do. over says that its contract ended
+// meanwhile.
+func readyLetter(language string, d db.Domain, over bool, panel string) (subject, text string) {
 	w := wordsIn(language)
-	all := []string{fmt.Sprintf(w.theirs, d.Name)}
-	if d.EndsAt != nil {
+	ready, all := w.ready, []string{fmt.Sprintf(w.theirs, d.Name)}
+	switch {
+	case d.Brought && d.EndsAt != nil:
+		ready, all[0] = w.arrivedSubject, fmt.Sprintf(w.arrivedUntil, d.Name, paper.Day(language, *d.EndsAt))
+	case d.Brought:
+		ready, all[0] = w.arrivedSubject, fmt.Sprintf(w.arrived, d.Name)
+	case d.EndsAt != nil:
 		all[0] = fmt.Sprintf(w.until, d.Name, paper.Day(language, *d.EndsAt))
 	}
 	link := panel + "/panel/products"
+	if over {
+		return fmt.Sprintf(ready, d.Name), paragraphs(all[0], w.arrivedOver, fmt.Sprintf(w.panel, panel+"/panel/domains"))
+	}
 	switch {
 	case d.ProjectID == nil:
 		all, link = append(all, fmt.Sprintf(w.servers, strings.Join(d.NameServers, ", "))), panel+"/panel/domains"
@@ -210,22 +244,36 @@ func readyLetter(language string, d db.Domain, panel string) (subject, text stri
 			all = append(all, fmt.Sprintf(w.proof, d.HolderEmail))
 		}
 	}
-	return fmt.Sprintf(w.ready, d.Name), paragraphs(append(all, fmt.Sprintf(w.panel, link))...)
+	return fmt.Sprintf(ready, d.Name), paragraphs(append(all, fmt.Sprintf(w.panel, link))...)
 }
 
-// lostReason is what the credit note for a domain says that could not be registered.
-func lostReason(language, name string, _ lostWhy) string {
-	return fmt.Sprintf(wordsIn(language).reason, name)
+// lostReason is what the credit note for a domain says that could not be registered, or did not move here.
+func lostReason(language string, d db.Domain) string {
+	if d.Brought {
+		return fmt.Sprintf(wordsIn(language).notMovedReason, d.Name)
+	}
+	return fmt.Sprintf(wordsIn(language).reason, d.Name)
 }
 
-// lostLetter says that a domain could not be registered. money says that some was paid.
-func lostLetter(language, name string, why lostWhy, money bool, panel string) (subject, text string) {
+// lostLetter says that a domain could not be registered, or did not move here. money says that some was
+// paid.
+func lostLetter(language string, d db.Domain, why lostWhy, money bool, panel string) (subject, text string) {
 	w := wordsIn(language)
 	back := w.noMoney
 	if money {
 		back = w.moneyBack
 	}
-	return fmt.Sprintf(w.lost, name), paragraphs(fmt.Sprintf(w.sorry, name, w.why[why]), w.ended, back, fmt.Sprintf(w.other, panel+"/panel/products"))
+	if d.Brought {
+		text := w.notMovedNo
+		switch why {
+		case lostNotMoved:
+			text = w.notMoved
+		case lostStays:
+			text = w.notMovedStays
+		}
+		return fmt.Sprintf(w.notMovedSubject, d.Name), paragraphs(fmt.Sprintf(text, d.Name)+" "+w.itStays, w.ended, back)
+	}
+	return fmt.Sprintf(w.lost, d.Name), paragraphs(fmt.Sprintf(w.sorry, d.Name, w.why[why]), w.ended, back, fmt.Sprintf(w.other, panel+"/panel/products"))
 }
 
 // asked says who did something, and when.
@@ -370,6 +418,20 @@ func (w words) over(language, name string, ranOut time.Time, ordered bool) (stri
 }
 
 func (w words) notRenewed(name string) string { return fmt.Sprintf(w.outReason, name) }
+
+// needs says what somebody has to do before their domain moves here.
+func (w words) needs(language, name, what, why string, by time.Time, page string) (string, []string) {
+	text := w.needsCode
+	switch {
+	case what == needsUnlock:
+		text = w.needsUnlock
+	case what == needsAgain && why != "":
+		text = fmt.Sprintf(w.needsRefused, why)
+	case what == needsAgain:
+		text = w.needsAgain
+	}
+	return fmt.Sprintf(w.needsSubject, name), []string{text, fmt.Sprintf(w.needsDo, page), fmt.Sprintf(w.needsUntil, paper.Day(language, by))}
+}
 
 func (w words) wentBack(name string) (string, []string) {
 	return fmt.Sprintf(w.wentBackSubject, name), []string{fmt.Sprintf(w.wentBackText, name)}

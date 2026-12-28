@@ -96,6 +96,31 @@ enum DomainNotice {
   DOMAIN_NOTICE_RENEWS_ITSELF = 3;
 }
 
+// MoveNeeds is what the owners of a domain have to do before it moves here.
+enum MoveNeeds {
+  MOVE_NEEDS_UNSPECIFIED = 0;
+  // The registry does not take the code: another one is needed.
+  MOVE_NEEDS_CODE = 1;
+  // It is locked where it is, or too young.
+  MOVE_NEEDS_UNLOCK = 2;
+  // The registry or the old registrar did not let it go.
+  MOVE_NEEDS_AGAIN = 3;
+}
+
+// DomainMove is how far a domain is that moves here from another registrar.
+message DomainMove {
+  // Unspecified if they have to do nothing now.
+  MoveNeeds needs = 1;
+  // What the registry said about that, in its own words. Empty for nothing.
+  string why = 2;
+  // The registry has the order.
+  bool on_its_way = 3;
+  // The holder has to say yes to an email of the registrar.
+  bool waits_for_holder = 4;
+  // Until when it can be tried. After that, the order ends, and the money goes back.
+  google.protobuf.Timestamp until = 5;
+}
+
 // SoldDomain is one that a customer has, or ordered.
 message SoldDomain {
   string id = 1;
@@ -135,6 +160,8 @@ message SoldDomain {
   google.protobuf.Timestamp back_until = 25;
   // When it goes back to its registry before its year is over. Unset if it does not.
   google.protobuf.Timestamp goes_back_at = 26;
+  // It moves here from another registrar. Unset for any other, and once it is here.
+  DomainMove move = 27;
 }
 
 message ListSoldDomainsRequest {}

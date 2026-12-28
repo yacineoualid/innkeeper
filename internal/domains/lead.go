@@ -73,7 +73,7 @@ func (s *Service) leadZone(ctx context.Context, d *db.Domain) (ready bool, wait 
 	}
 	if d.ZoneID == nil || d.KeyState != keyDue {
 		err := s.tx(ctx, func(tx pgx.Tx, q *db.Queries) error {
-			id, made, err := s.cfg.Hosting.RegisteredZone(ctx, tx, q, *d.LeadProjectID, d.Name, s.now())
+			id, made, err := s.cfg.Hosting.RegisteredZone(ctx, tx, q, *d.LeadProjectID, d.Name, nil, s.now())
 			if err != nil {
 				return err
 			}
@@ -167,7 +167,7 @@ func (s *Service) staysThere(ctx context.Context, was db.Domain, why string) (st
 			return err
 		}
 		if d.ProjectID != nil && d.LeadProjectID == nil && s.cfg.Hosting != nil {
-			id, made, err := s.cfg.Hosting.RegisteredZone(ctx, tx, q, *d.ProjectID, d.Name, now)
+			id, made, err := s.cfg.Hosting.RegisteredZone(ctx, tx, q, *d.ProjectID, d.Name, nil, now)
 			if err != nil && refusal(err) == "" {
 				return err
 			}

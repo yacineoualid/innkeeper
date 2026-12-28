@@ -18,6 +18,7 @@ import (
 	"google.golang.org/protobuf/encoding/protojson"
 
 	domainv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/domain/v1"
+	hostingv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/hosting/v1"
 	"github.com/yacineoualid/innkeeper/internal/hosting/zone"
 	"github.com/yacineoualid/innkeeper/internal/registrar"
 	"github.com/yacineoualid/innkeeper/internal/store"
@@ -64,6 +65,14 @@ const (
 	NotOut
 	NoWayBack
 	TooLate
+	// NobodyHasIt is for a domain that somebody wants to move here and that is free, NotMovable for an
+	// ending where that does not go by a code, IsHere for one that is with us, NoCode if the code is
+	// missing, and Signed for one whose DNS is signed elsewhere.
+	NobodyHasIt
+	NotMovable
+	IsHere
+	NoCode
+	Signed
 )
 
 // OrderError is why a domain cannot be ordered, for whoever orders it. The shop has the words.
@@ -98,6 +107,10 @@ type Wish struct {
 	Holder        *domainv1.Holder
 	Project, Site string
 	NameServers   []string
+	// Code and Records are for one that they move here: the secret of its present provider, and what of
+	// its DNS goes along.
+	Code    string
+	Records []*hostingv1.Record
 }
 
 // Wanted is a wish that can be fulfilled.
@@ -115,12 +128,17 @@ type Wanted struct {
 	BackLate bool
 	// Nowhere is for one of these whose project is gone.
 	Nowhere bool
+	// Brought is one that they have with another registrar, and move here with a Code. Records are
+	// those of its DNS that go along.
+	Brought bool
+	Code    string
+	Records []byte
 }
 
-// Want finds a domain that somebody asks about, and says whether they can have it. An error for
-// them is a *OrderError. If a registrar has to be asked, may is called first, and what it returns is
-// the error.
-func (s *Service) Want(ctx context.Context, q *db.Queries, staff bool, name string, may func() error) (Wanted, error) {
+// Want finds a domain that somebody asks about, and says whether they can have it, or with moves whether
+// they can move it here. An error for them is a *OrderError. If a registrar has to be asked, may is
+// called first, and what it returns is the error.
+func (s *Service) Want(ctx context.Context, q *db.Queries, staff bool, name string, moves bool, may func() error) (Wanted, error) {
 	name = strings.ToLower(strings.TrimSpace(name))
 	all, err := s.Sold(ctx, q, staff)
 	if err != nil {
@@ -137,8 +155,13 @@ func (s *Service) Want(ctx context.Context, q *db.Queries, staff bool, name stri
 	if before != label(before) || !labelLike.MatchString(before) {
 		return Wanted{}, fault(NotAName)
 	}
-	out := Wanted{Name: name, Sold: all[slices.Index(endings, ending)]}
-	if _, err := q.LivingDomain(ctx, name); err == nil {
+	out := Wanted{Name: name, Sold: all[slices.Index(endings, ending)], Brought: moves}
+	if moves && !out.Sold.Ending.MovesByCode {
+		return out, fault(NotMovable)
+	}
+	if _, err := q.LivingDomain(ctx, name); err == nil && moves {
+		return out, fault(IsHere)
+	} else if err == nil {
 		return out, fault(Taken) // also one with an account for trying out
 	} else if !store.IsNotFound(err) {
 		return out, err
@@ -148,12 +171,16 @@ func (s *Service) Want(ctx context.Context, q *db.Queries, staff bool, name stri
 			return out, err
 		}
 	}
-	switch s.Free(ctx, before, []Sold{out.Sold})[0] {
-	case registrar.IsFree:
+	switch free := s.Free(ctx, before, []Sold{out.Sold})[0]; {
+	case moves && free == registrar.IsTaken:
 		return out, nil
-	case registrar.IsTaken:
+	case moves && free != registrar.IsUnknown:
+		return out, fault(NobodyHasIt)
+	case free == registrar.IsFree:
+		return out, nil
+	case free == registrar.IsTaken:
 		return out, fault(Taken)
-	case registrar.IsPremium:
+	case free == registrar.IsPremium:
 		return out, fault(Premium)
 	}
 	return out, fault(NobodyKnows)
@@ -170,6 +197,9 @@ func (s *Service) Check(ctx context.Context, q *db.Queries, customer uuid.UUID, 
 	want, err := s.CheckHolder(want, w.Holder, language)
 	if err != nil {
 		return want, err
+	}
+	if want.Brought {
+		return s.whereBrought(ctx, customer, w, want)
 	}
 	return s.where(ctx, customer, w, want)
 }
@@ -221,7 +251,11 @@ func (s *Service) where(ctx context.Context, customer uuid.UUID, w Wish, want Wa
 		}
 		want.Site = &site
 	}
-	err = s.cfg.Hosting.MayRegister(ctx, customer, project, site, want.Name)
+	may := s.cfg.Hosting.MayRegister
+	if want.Brought {
+		may = s.cfg.Hosting.MayBring
+	}
+	err = may(ctx, customer, project, site, want.Name)
 	var refused *connect.Error
 	if errors.As(err, &refused) {
 		return want, &OrderError{Kind: NoPlace, Text: strings.TrimSuffix(refused.Message(), ".")}
@@ -361,8 +395,15 @@ func (s *Service) Keep(ctx context.Context, q *db.Queries, order, price uuid.UUI
 	if servers == nil {
 		servers = []string{}
 	}
+	var code []byte
+	if w.Code != "" {
+		if code, err = s.cfg.Keyring.Seal([]byte(w.Code), codeAAD(w.Name)); err != nil {
+			return err
+		}
+	}
 	return q.InsertOrderDomain(ctx, db.InsertOrderDomainParams{
 		OrderID: order, Name: w.Name, PriceID: price, RegistrarID: w.Sold.Registrar.ID, Holder: holder, ProjectID: w.Project, SiteID: w.Site, NameServers: servers, Voucher: w.Voucher, BackID: w.Back, BackLate: w.BackLate,
+		Brought: w.Brought, CodeSealed: code, Records: w.Records,
 	})
 }
 
@@ -370,14 +411,19 @@ func (s *Service) Keep(ctx context.Context, q *db.Queries, order, price uuid.UUI
 // yet to be made waits for Place. If somebody here was faster, it is a *OrderError, or, if the order
 // is paid already, its money goes back at its turn.
 func (s *Service) Start(ctx context.Context, q *db.Queries, order, customer, subscription uuid.UUID, paid bool, now time.Time) error {
-	if o, err := q.GetOrderDomain(ctx, order); err != nil {
+	o, err := q.GetOrderDomain(ctx, order)
+	if err != nil {
 		return err
-	} else if o.BackID != nil {
+	}
+	if o.BackID != nil {
 		return s.startBack(ctx, q, o, customer, subscription, now)
 	}
 	d, err := q.InsertDomain(ctx, db.InsertDomainParams{OrderID: order, CustomerID: customer, SubscriptionID: subscription, Now: now})
 	if store.IsNotFound(err) {
-		if !paid {
+		switch {
+		case !paid && o.Brought:
+			return fault(IsHere)
+		case !paid:
 			return fault(Taken)
 		}
 		// By then, the payment is in the books.
@@ -385,6 +431,9 @@ func (s *Service) Start(ctx context.Context, q *db.Queries, order, customer, sub
 		return err
 	}
 	if err != nil {
+		return err
+	}
+	if err := q.ForgetOrderedCode(ctx, order); err != nil {
 		return err
 	}
 	if label, ending := registrar.Cut(d.Name); ending != "" {

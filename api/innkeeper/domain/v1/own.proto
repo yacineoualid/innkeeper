@@ -37,6 +37,16 @@ service OwnDomainService {
     option (innkeeper.options.v1.permission) = "billing.manage";
     option (innkeeper.options.v1.step_up) = true;
   }
+  // MoveOwnDomainAgain goes on with a domain that waits for its owners: with another code, or with
+  // the same one. FailedPrecondition if it does not wait for them.
+  rpc MoveOwnDomainAgain(MoveOwnDomainAgainRequest) returns (MoveOwnDomainAgainResponse) {
+    option (innkeeper.options.v1.permission) = "billing.manage";
+  }
+  // StopOwnMove ends the order for a domain that waits for its owners. It stays where it is, and what
+  // they paid goes back.
+  rpc StopOwnMove(StopOwnMoveRequest) returns (StopOwnMoveResponse) {
+    option (innkeeper.options.v1.permission) = "billing.manage";
+  }
   // RemindOwnHolder has the registrar write once more to a holder who has to confirm who they are.
   rpc RemindOwnHolder(RemindOwnHolderRequest) returns (RemindOwnHolderResponse) {
     option (innkeeper.options.v1.permission) = "billing.manage";
@@ -141,6 +151,8 @@ message OwnDomain {
   bool comes_back = 28;
   // When it goes back to its registry, as they withdrew from it. Unset if it does not.
   google.protobuf.Timestamp goes_back_at = 29;
+  // It moves here from another registrar. Unset for any other, and once it is here.
+  DomainMove move = 30;
 }
 
 message ListOwnDomainsRequest {
@@ -220,3 +232,21 @@ message ReadMovingCodeResponse {
   string code = 1;
   OwnDomain domain = 2;
 }
+
+message MoveOwnDomainAgainRequest {
+  string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
+  string id = 2 [(innkeeper.options.v1.names) = NAMES_PART];
+  // Empty for the same one as before.
+  string code = 3;
+}
+
+message MoveOwnDomainAgainResponse {
+  OwnDomain domain = 1;
+}
+
+message StopOwnMoveRequest {
+  string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
+  string id = 2 [(innkeeper.options.v1.names) = NAMES_PART];
+}
+
+message StopOwnMoveResponse {}

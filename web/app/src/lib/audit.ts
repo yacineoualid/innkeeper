@@ -97,6 +97,8 @@ const actions: Record<string, string> = {
   "domain.given_up": "Contract of a domain ended that ran out",
   "domain.gone": "Domain gone for good, after it ran out",
   "domain.had_back": "Domain had back after it ran out",
+  "domain.move_again": "Moving a domain here tried again",
+  "domain.move_stopped": "Domain that moves here waits for its owners",
   "domain.not_taken_back": "Domain not taken back by its registry, so it runs out",
   "domain.went_back": "Domain given back to its registry",
   "domain.ran_out": "Domain ran out",

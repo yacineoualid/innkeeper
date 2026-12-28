@@ -16,6 +16,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	domainv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/domain/v1"
+	hostingv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/hosting/v1"
 	shopv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/shop/v1"
 	"github.com/yacineoualid/innkeeper/internal/auth"
 	"github.com/yacineoualid/innkeeper/internal/domains"
@@ -34,6 +35,8 @@ type noServer struct {
 	// nameless says that there are no name servers.
 	nameless bool
 	moved    []string
+	// has is the project that has the DNS of all domains already.
+	has *uuid.UUID
 }
 
 func (n *noServer) NameServers(context.Context, *db.Queries) ([]string, error) {
@@ -50,7 +53,27 @@ func (n *noServer) MayRegister(context.Context, uuid.UUID, uuid.UUID, uuid.UUID,
 	return nil
 }
 
-func (*noServer) RegisteredZone(ctx context.Context, tx pgx.Tx, _ *db.Queries, project uuid.UUID, name string, now time.Time) (*uuid.UUID, bool, error) {
+func (n *noServer) MayBring(ctx context.Context, customer, project, site uuid.UUID, name string) error {
+	return n.MayRegister(ctx, customer, project, site, name)
+}
+
+func (n *noServer) HasZone(context.Context, uuid.UUID, string) (*uuid.UUID, error) {
+	return n.has, nil
+}
+
+func (*noServer) LeadsNow(context.Context, string) ([]string, bool, bool, error) {
+	return []string{"ns1.elsewhere.example", "ns2.elsewhere.example"}, false, false, nil
+}
+
+func (*noServer) RecordsToBring(name string, records []*hostingv1.Record) ([]byte, error) {
+	return (&hosting.Service{}).RecordsToBring(name, records)
+}
+
+func (*noServer) SiteTakesOver(context.Context, pgx.Tx, *db.Queries, uuid.UUID, []byte) error {
+	return nil
+}
+
+func (*noServer) RegisteredZone(ctx context.Context, tx pgx.Tx, _ *db.Queries, project uuid.UUID, name string, _ []byte, now time.Time) (*uuid.UUID, bool, error) {
 	var id uuid.UUID
 	err := tx.QueryRow(ctx, `INSERT INTO zones (account_id, name, serial, created_at, updated_at) VALUES ($1, $2, 1, $3, $3) RETURNING id`, project, name, now).Scan(&id)
 	return &id, true, err
@@ -133,7 +156,7 @@ func (h *openShop) finds(ctx context.Context, customer, text string) *shopv1.Fou
 // wishes asks what a domain costs, and returns what the page sends for it.
 func (h *openShop) wishes(ctx context.Context, customer, price string, wish *shopv1.DomainWish) (*shopv1.OrderAgainRequest, *shopv1.QuoteResponse) {
 	h.t.Helper()
-	res, err := h.s.QuoteAgain(ctx, &shopv1.QuoteAgainRequest{CustomerId: customer, PriceId: price, Wish: &shopv1.DomainWish{Name: wish.GetName()}})
+	res, err := h.s.QuoteAgain(ctx, &shopv1.QuoteAgainRequest{CustomerId: customer, PriceId: price, Wish: &shopv1.DomainWish{Name: wish.GetName(), Move: wish.GetMove()}})
 	h.ok("ask what a domain costs", err)
 	q := res.GetQuote()
 	return &shopv1.OrderAgainRequest{CustomerId: customer, Key: uuid.NewString(), PriceId: price, Gross: q.GetGross(), Facts: q.GetFacts(), Consents: q.GetConsents(), Wish: wish}, q

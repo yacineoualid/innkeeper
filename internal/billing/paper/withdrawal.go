@@ -44,6 +44,10 @@ type Withdrawal struct {
 	Domain, Move string
 	Goes         time.Time
 	Taken        bool
+	// Stays says that it was theirs before, and does not go back. Registered is until when it is
+	// registered then, or nil if it is still on its way here.
+	Stays      bool
+	Registered *time.Time
 	// Take is where they find what is in the project's backups, and Until the day on which it is
 	// removed.
 	Take  string
@@ -58,7 +62,7 @@ type withdrawalWords struct {
 
 	doneSubject, done, project, take, until, back, backTo, backBy, moving, kept, keptAgain, day, days, nothing string
 
-	domain, domainNow, domainTaken, keptBack, keptBackDays string
+	domainStays, domainComes, domain, domainNow, domainTaken, keptBack, keptBackDays string
 
 	reason, credit string
 }
@@ -91,6 +95,8 @@ var withdrawalsIn = map[string]withdrawalWords{
 		day:         "day", days: "%d days",
 		nothing:      "You owe nothing more for it. The credit note comes with another email.",
 		domain:       "On %s, the domain %s goes back to its registry. Then your site and your mail stop working there, and anybody can register it. If you want to keep it, get the code before that with which it moves to another provider: %s",
+		domainStays:  "The domain %s stays yours, as you had it before. It is registered until %s, and we do not renew it. Until then, you can move it to another provider. You get the code for that here: %s",
+		domainComes:  "The domain %s was on its way to us. If its present provider lets it go all the same, it comes here without a contract, and you can move it on to another provider: %s",
 		domainNow:    "The domain %s goes back to its registry now. Your site and your mail do not work there any more, and anybody can register it.",
 		domainTaken:  "You have the code with which the domain %s moves to another provider. So it stays registered until you have done that. It is not renewed.",
 		keptBack:     "%s of what you paid is for getting the domain back, as you asked us to begin at once.",
@@ -126,6 +132,8 @@ var withdrawalsIn = map[string]withdrawalWords{
 		day:         "den einen Tag", days: "die %d Tage",
 		nothing:      "Sie schulden dafür nichts mehr. Die Gutschrift kommt mit einer weiteren E-Mail.",
 		domain:       "Am %s geht die Domain %s zurück an die Vergabestelle. Dann funktionieren Ihre Website und Ihre E-Mail dort nicht mehr, und jeder kann sie registrieren. Wenn Sie sie behalten möchten, holen Sie sich vorher den Code, mit dem sie zu einem anderen Anbieter umzieht: %s",
+		domainStays:  "Die Domain %s bleibt Ihre, denn Sie hatten sie schon vorher. Sie ist bis zum %s registriert, und wir verlängern sie nicht. Bis dahin können Sie sie zu einem anderen Anbieter umziehen. Den Code dafür bekommen Sie hier: %s",
+		domainComes:  "Die Domain %s war auf dem Weg zu uns. Gibt ihr bisheriger Anbieter sie trotzdem frei, kommt sie ohne Vertrag hier an, und Sie können sie zu einem anderen Anbieter weiterziehen: %s",
 		domainNow:    "Die Domain %s geht jetzt zurück an die Vergabestelle. Ihre Website und Ihre E-Mail funktionieren dort nicht mehr, und jeder kann sie registrieren.",
 		domainTaken:  "Sie haben den Code, mit dem die Domain %s zu einem anderen Anbieter umzieht. Sie bleibt deshalb registriert, bis Sie das getan haben. Verlängert wird sie nicht.",
 		keptBack:     "%s von dem, was Sie bezahlt haben, sind für das Zurückholen der Domain, weil Sie uns gebeten haben, sofort zu beginnen.",
@@ -178,10 +186,14 @@ func (x Withdrawal) Receipt() (subject, text string) {
 
 // goes says what becomes of the domain at a time, or now.
 func (x Withdrawal) goes(at time.Time) string {
-	w, _ := x.words()
+	w, in := x.words()
 	switch {
 	case x.Domain == "":
 		return ""
+	case x.Stays && x.Registered == nil:
+		return fmt.Sprintf(w.domainComes, x.Domain, x.Move)
+	case x.Stays:
+		return fmt.Sprintf(w.domainStays, x.Domain, in.on(*x.Registered), x.Move)
 	case x.Taken:
 		return fmt.Sprintf(w.domainTaken, x.Domain)
 	case at.IsZero():

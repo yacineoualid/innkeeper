@@ -393,7 +393,7 @@ func TestStolenDomain(t *testing.T) {
 	}))
 	h.world.Set(func(w *registrartest.World) { w.Down(false) })
 	_, err = h.s.cfg.Domains.ReadMovingCode(h.ctx, &domainv1.ReadMovingCodeRequest{CustomerId: h.customer, Id: h.id.String()})
-	h.code("the code", err, connect.CodeFailedPrecondition, "goes back to its registry")
+	h.code("the code", err, connect.CodeFailedPrecondition, "nothing can be changed")
 	h.goes()
 	h.state("ended")
 	if h.registry() != registrar.StateEnded || len(h.mails()) != 0 {

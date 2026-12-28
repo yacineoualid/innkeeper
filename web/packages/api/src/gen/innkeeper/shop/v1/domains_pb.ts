@@ -8,6 +8,8 @@ import type { GenEnum, GenFile, GenMessage } from "@bufbuild/protobuf/codegenv2"
 import { enumDesc, fileDesc, messageDesc } from "@bufbuild/protobuf/codegenv2";
 import type { DomainQuestion, Holder } from "../../domain/v1/holder_pb";
 import { file_innkeeper_domain_v1_holder } from "../../domain/v1/holder_pb";
+import type { Record } from "../../hosting/v1/zones_pb";
+import { file_innkeeper_hosting_v1_zones } from "../../hosting/v1/zones_pb";
 import { file_innkeeper_options_v1_options } from "../../options/v1/options_pb";
 import type { Money } from "../../sales/v1/money_pb";
 import { file_innkeeper_sales_v1_money } from "../../sales/v1/money_pb";
@@ -17,7 +19,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file innkeeper/shop/v1/domains.proto.
  */
 export const file_innkeeper_shop_v1_domains: GenFile = /*@__PURE__*/
-  fileDesc("Ch9pbm5rZWVwZXIvc2hvcC92MS9kb21haW5zLnByb3RvEhFpbm5rZWVwZXIuc2hvcC52MSK8AQoLRm91bmREb21haW4SDAoEbmFtZRgBIAEoCRIrCgRmcmVlGAIgASgOMh0uaW5ua2VlcGVyLnNob3AudjEuRG9tYWluRnJlZRIWCghwcmljZV9pZBgDIAEoCUIEmPQYCxInCgRlYWNoGAQgASgLMhkuaW5ua2VlcGVyLnNhbGVzLnYxLk1vbmV5EjEKBGFza3MYBSADKA4yIy5pbm5rZWVwZXIuZG9tYWluLnYxLkRvbWFpblF1ZXN0aW9uIoMBCgxGb3VuZERvbWFpbnMSDQoFbGFiZWwYASABKAkSLwoHZG9tYWlucxgCIAMoCzIeLmlubmtlZXBlci5zaG9wLnYxLkZvdW5kRG9tYWluEgwKBG1vcmUYAyABKAgSFAoMb3RoZXJfZW5kaW5nGAQgASgJEg8KB2NoYW5nZWQYBSABKAgimQEKC0RvbWFpblByaWNlEg4KBmVuZGluZxgBIAEoCRInCgRlYWNoGAIgASgLMhkuaW5ua2VlcGVyLnNhbGVzLnYxLk1vbmV5EicKBGJhY2sYAyABKAsyGS5pbm5rZWVwZXIuc2FsZXMudjEuTW9uZXkSEQoJcmVnaXN0cmFyGAQgASgJEhUKDWFncmVlbWVudF91cmwYBSABKAkipQEKCkRvbWFpbldpc2gSDAoEbmFtZRgBIAEoCRIrCgZob2xkZXIYAiABKAsyGy5pbm5rZWVwZXIuZG9tYWluLnYxLkhvbGRlchIYCgpwcm9qZWN0X2lkGAMgASgJQgSY9BgKEhUKB3NpdGVfaWQYBCABKAlCBJj0GAoSFAoMbmFtZV9zZXJ2ZXJzGAUgAygJEhUKB2JhY2tfaWQYBiABKAlCBJj0GAoijAEKDU9yZGVyZWREb21haW4SDAoEbmFtZRgBIAEoCRIrCgRzdGVwGAIgASgOMh0uaW5ua2VlcGVyLnNob3AudjEuRG9tYWluU3RlcBIMCgRsYXRlGAMgASgIEhIKCnByb29mX29wZW4YBCABKAgSEAoIbGVmdF9vdXQYBSABKAkSDAoEYmFjaxgGIAEoCCprCgpEb21haW5GcmVlEhsKF0RPTUFJTl9GUkVFX1VOU1BFQ0lGSUVEEAASEwoPRE9NQUlOX0ZSRUVfWUVTEAESEgoORE9NQUlOX0ZSRUVfTk8QAhIXChNET01BSU5fRlJFRV9QUkVNSVVNEAMqmwEKCkRvbWFpblN0ZXASGwoXRE9NQUlOX1NURVBfVU5TUEVDSUZJRUQQABITCg9ET01BSU5fU1RFUF9ETlMQARIYChRET01BSU5fU1RFUF9SRUdJU1RSWRACEhQKEERPTUFJTl9TVEVQX1NJVEUQAxIVChFET01BSU5fU1RFUF9SRUFEWRAEEhQKEERPTUFJTl9TVEVQX0xPU1QQBULOAQoVY29tLmlubmtlZXBlci5zaG9wLnYxQgxEb21haW5zUHJvdG9QAVpBZ2l0aHViLmNvbS95YWNpbmVvdWFsaWQvaW5ua2VlcGVyL2dlbi9nby9pbm5rZWVwZXIvc2hvcC92MTtzaG9wdjGiAgNJU1iqAhFJbm5rZWVwZXIuU2hvcC5WMcoCEUlubmtlZXBlclxTaG9wXFYx4gIdSW5ua2VlcGVyXFNob3BcVjFcR1BCTWV0YWRhdGHqAhNJbm5rZWVwZXI6OlNob3A6OlYxYgZwcm90bzM", [file_innkeeper_domain_v1_holder, file_innkeeper_options_v1_options, file_innkeeper_sales_v1_money]);
+  fileDesc("Ch9pbm5rZWVwZXIvc2hvcC92MS9kb21haW5zLnByb3RvEhFpbm5rZWVwZXIuc2hvcC52MSLOAQoLRm91bmREb21haW4SDAoEbmFtZRgBIAEoCRIrCgRmcmVlGAIgASgOMh0uaW5ua2VlcGVyLnNob3AudjEuRG9tYWluRnJlZRIWCghwcmljZV9pZBgDIAEoCUIEmPQYCxInCgRlYWNoGAQgASgLMhkuaW5ua2VlcGVyLnNhbGVzLnYxLk1vbmV5EjEKBGFza3MYBSADKA4yIy5pbm5rZWVwZXIuZG9tYWluLnYxLkRvbWFpblF1ZXN0aW9uEhAKCGNhbl9tb3ZlGAYgASgIIo0BCg1Nb3ZhYmxlRG9tYWluEi4KBmRvbWFpbhgBIAEoCzIeLmlubmtlZXBlci5zaG9wLnYxLkZvdW5kRG9tYWluEhQKDG5hbWVfc2VydmVycxgCIAMoCRISCgpsZWFkc19oZXJlGAMgASgIEg4KBnNpZ25lZBgEIAEoCBISCgpwcm9qZWN0X2lkGAUgASgJIoMBCgxGb3VuZERvbWFpbnMSDQoFbGFiZWwYASABKAkSLwoHZG9tYWlucxgCIAMoCzIeLmlubmtlZXBlci5zaG9wLnYxLkZvdW5kRG9tYWluEgwKBG1vcmUYAyABKAgSFAoMb3RoZXJfZW5kaW5nGAQgASgJEg8KB2NoYW5nZWQYBSABKAgimQEKC0RvbWFpblByaWNlEg4KBmVuZGluZxgBIAEoCRInCgRlYWNoGAIgASgLMhkuaW5ua2VlcGVyLnNhbGVzLnYxLk1vbmV5EicKBGJhY2sYAyABKAsyGS5pbm5rZWVwZXIuc2FsZXMudjEuTW9uZXkSEQoJcmVnaXN0cmFyGAQgASgJEhUKDWFncmVlbWVudF91cmwYBSABKAki8AEKCkRvbWFpbldpc2gSDAoEbmFtZRgBIAEoCRIrCgZob2xkZXIYAiABKAsyGy5pbm5rZWVwZXIuZG9tYWluLnYxLkhvbGRlchIYCgpwcm9qZWN0X2lkGAMgASgJQgSY9BgKEhUKB3NpdGVfaWQYBCABKAlCBJj0GAoSFAoMbmFtZV9zZXJ2ZXJzGAUgAygJEhUKB2JhY2tfaWQYBiABKAlCBJj0GAoSDAoEbW92ZRgHIAEoCBIMCgRjb2RlGAggASgJEi0KB3JlY29yZHMYCSADKAsyHC5pbm5rZWVwZXIuaG9zdGluZy52MS5SZWNvcmQi8QEKDU9yZGVyZWREb21haW4SDAoEbmFtZRgBIAEoCRIrCgRzdGVwGAIgASgOMh0uaW5ua2VlcGVyLnNob3AudjEuRG9tYWluU3RlcBIMCgRsYXRlGAMgASgIEhIKCnByb29mX29wZW4YBCABKAgSEAoIbGVmdF9vdXQYBSABKAkSDAoEYmFjaxgGIAEoCBINCgVtb3ZlcxgHIAEoCBIYChB3YWl0c19mb3JfaG9sZGVyGAggASgIEhIKCm5lZWRzX3RoZW0YCSABKAgSEwoLY3VzdG9tZXJfaWQYCiABKAkSEQoJZG9tYWluX2lkGAsgASgJKmsKCkRvbWFpbkZyZWUSGwoXRE9NQUlOX0ZSRUVfVU5TUEVDSUZJRUQQABITCg9ET01BSU5fRlJFRV9ZRVMQARISCg5ET01BSU5fRlJFRV9OTxACEhcKE0RPTUFJTl9GUkVFX1BSRU1JVU0QAyqbAQoKRG9tYWluU3RlcBIbChdET01BSU5fU1RFUF9VTlNQRUNJRklFRBAAEhMKD0RPTUFJTl9TVEVQX0ROUxABEhgKFERPTUFJTl9TVEVQX1JFR0lTVFJZEAISFAoQRE9NQUlOX1NURVBfU0lURRADEhUKEURPTUFJTl9TVEVQX1JFQURZEAQSFAoQRE9NQUlOX1NURVBfTE9TVBAFQs4BChVjb20uaW5ua2VlcGVyLnNob3AudjFCDERvbWFpbnNQcm90b1ABWkFnaXRodWIuY29tL3lhY2luZW91YWxpZC9pbm5rZWVwZXIvZ2VuL2dvL2lubmtlZXBlci9zaG9wL3YxO3Nob3B2MaICA0lTWKoCEUlubmtlZXBlci5TaG9wLlYxygIRSW5ua2VlcGVyXFNob3BcVjHiAh1Jbm5rZWVwZXJcU2hvcFxWMVxHUEJNZXRhZGF0YeoCE0lubmtlZXBlcjo6U2hvcDo6VjFiBnByb3RvMw", [file_innkeeper_domain_v1_holder, file_innkeeper_hosting_v1_zones, file_innkeeper_options_v1_options, file_innkeeper_sales_v1_money]);
 
 /**
  * FoundDomain is a name with one of the endings that are on sale.
@@ -55,6 +57,13 @@ export type FoundDomain = Message<"innkeeper.shop.v1.FoundDomain"> & {
    * @generated from field: repeated innkeeper.domain.v1.DomainQuestion asks = 5;
    */
   asks: DomainQuestion[];
+
+  /**
+   * Somebody has it, and can move it here with a code.
+   *
+   * @generated from field: bool can_move = 6;
+   */
+  canMove: boolean;
 };
 
 /**
@@ -63,6 +72,57 @@ export type FoundDomain = Message<"innkeeper.shop.v1.FoundDomain"> & {
  */
 export const FoundDomainSchema: GenMessage<FoundDomain> = /*@__PURE__*/
   messageDesc(file_innkeeper_shop_v1_domains, 0);
+
+/**
+ * MovableDomain is a domain that somebody has with another registrar and wants to move here.
+ *
+ * @generated from message innkeeper.shop.v1.MovableDomain
+ */
+export type MovableDomain = Message<"innkeeper.shop.v1.MovableDomain"> & {
+  /**
+   * What moving it costs is what a year costs.
+   *
+   * @generated from field: innkeeper.shop.v1.FoundDomain domain = 1;
+   */
+  domain?: FoundDomain | undefined;
+
+  /**
+   * Where it leads now. None if the host has no name servers, and so does not look.
+   *
+   * @generated from field: repeated string name_servers = 2;
+   */
+  nameServers: string[];
+
+  /**
+   * They are the host's already.
+   *
+   * @generated from field: bool leads_here = 3;
+   */
+  leadsHere: boolean;
+
+  /**
+   * Its registry has a key of its DNS (DNSSEC). Then it can only go on leading where it leads, until its
+   * present provider has turned that off.
+   *
+   * @generated from field: bool signed = 4;
+   */
+  signed: boolean;
+
+  /**
+   * The project of this customer that has its DNS already, whose records are the ones to have. Empty for
+   * none.
+   *
+   * @generated from field: string project_id = 5;
+   */
+  projectId: string;
+};
+
+/**
+ * Describes the message innkeeper.shop.v1.MovableDomain.
+ * Use `create(MovableDomainSchema)` to create a new message.
+ */
+export const MovableDomainSchema: GenMessage<MovableDomain> = /*@__PURE__*/
+  messageDesc(file_innkeeper_shop_v1_domains, 1);
 
 /**
  * FoundDomains is what there is to what somebody entered.
@@ -111,7 +171,7 @@ export type FoundDomains = Message<"innkeeper.shop.v1.FoundDomains"> & {
  * Use `create(FoundDomainsSchema)` to create a new message.
  */
 export const FoundDomainsSchema: GenMessage<FoundDomains> = /*@__PURE__*/
-  messageDesc(file_innkeeper_shop_v1_domains, 1);
+  messageDesc(file_innkeeper_shop_v1_domains, 2);
 
 /**
  * DomainPrice is what domains with an ending cost.
@@ -160,7 +220,7 @@ export type DomainPrice = Message<"innkeeper.shop.v1.DomainPrice"> & {
  * Use `create(DomainPriceSchema)` to create a new message.
  */
 export const DomainPriceSchema: GenMessage<DomainPrice> = /*@__PURE__*/
-  messageDesc(file_innkeeper_shop_v1_domains, 2);
+  messageDesc(file_innkeeper_shop_v1_domains, 3);
 
 /**
  * DomainWish is a domain that somebody orders.
@@ -208,6 +268,26 @@ export type DomainWish = Message<"innkeeper.shop.v1.DomainWish"> & {
    * @generated from field: string back_id = 6;
    */
   backId: string;
+
+  /**
+   * It is theirs, with another registrar, and moves here with the code from there. Without the code, for
+   * the price alone.
+   *
+   * @generated from field: bool move = 7;
+   */
+  move: boolean;
+
+  /**
+   * @generated from field: string code = 8;
+   */
+  code: string;
+
+  /**
+   * Of its present DNS, what goes along into the project.
+   *
+   * @generated from field: repeated innkeeper.hosting.v1.Record records = 9;
+   */
+  records: Record[];
 };
 
 /**
@@ -215,7 +295,7 @@ export type DomainWish = Message<"innkeeper.shop.v1.DomainWish"> & {
  * Use `create(DomainWishSchema)` to create a new message.
  */
 export const DomainWishSchema: GenMessage<DomainWish> = /*@__PURE__*/
-  messageDesc(file_innkeeper_shop_v1_domains, 3);
+  messageDesc(file_innkeeper_shop_v1_domains, 4);
 
 /**
  * OrderedDomain is a domain that an order registers.
@@ -260,6 +340,39 @@ export type OrderedDomain = Message<"innkeeper.shop.v1.OrderedDomain"> & {
    * @generated from field: bool back = 6;
    */
   back: boolean;
+
+  /**
+   * It moves here from another registrar. Then the step at the registry takes minutes or days.
+   *
+   * @generated from field: bool moves = 7;
+   */
+  moves: boolean;
+
+  /**
+   * The holder has to say yes to an email of the registrar.
+   *
+   * @generated from field: bool waits_for_holder = 8;
+   */
+  waitsForHolder: boolean;
+
+  /**
+   * Whoever ordered has to do something on the domain's page before it goes on.
+   *
+   * @generated from field: bool needs_them = 9;
+   */
+  needsThem: boolean;
+
+  /**
+   * For the way to that page. Empty as long as there is none.
+   *
+   * @generated from field: string customer_id = 10;
+   */
+  customerId: string;
+
+  /**
+   * @generated from field: string domain_id = 11;
+   */
+  domainId: string;
 };
 
 /**
@@ -267,7 +380,7 @@ export type OrderedDomain = Message<"innkeeper.shop.v1.OrderedDomain"> & {
  * Use `create(OrderedDomainSchema)` to create a new message.
  */
 export const OrderedDomainSchema: GenMessage<OrderedDomain> = /*@__PURE__*/
-  messageDesc(file_innkeeper_shop_v1_domains, 4);
+  messageDesc(file_innkeeper_shop_v1_domains, 5);
 
 /**
  * DomainFree says whether somebody can have a name.

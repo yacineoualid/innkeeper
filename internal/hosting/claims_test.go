@@ -34,6 +34,7 @@ type claiming struct {
 	projects      map[string]string
 	sites         map[string]string
 	told          []string
+	brings        []byte // records that a domain has already
 }
 
 func newClaiming(t *testing.T) *claiming {

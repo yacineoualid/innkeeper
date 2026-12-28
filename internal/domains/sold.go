@@ -54,7 +54,7 @@ func domainMessage(r db.ListDomainsRow, c db.ContractsOfDomainsRow, unpaid bool,
 	m := &domainv1.SoldDomain{
 		Id: d.ID.String(), Name: d.Name, State: domainStates[d.State], CustomerId: d.CustomerID.String(), CustomerName: r.CustomerName, ProjectName: r.ProjectName, NameServers: d.NameServers,
 		Registrar: kindMessage(r.RegistrarKind), Trial: r.Trial, OrderedAt: timestamppb.New(d.CreatedAt), RegisteredAt: moment(d.RegisteredAt), EndsAt: moment(d.EndsAt), Problem: d.Problem, Stuck: d.Stuck,
-		Key: domainKeys[d.KeyState], HolderEmail: d.HolderEmail,
+		Key: domainKeys[d.KeyState], HolderEmail: d.HolderEmail, Move: moveMessage(d),
 	}
 	if d.ProjectID != nil {
 		m.ProjectId = d.ProjectID.String()
@@ -218,6 +218,11 @@ type Ordered struct {
 	LeftOut   string
 	// Back says that they had it, and get it back.
 	Back bool
+	// Brought says that it moves here, WaitsForHolder that an email of the registrar has to be
+	// answered, and Needs that somebody has to do something on the domain's page.
+	Brought, WaitsForHolder, Needs bool
+	// ID and Customer are for the link to that page.
+	ID, Customer uuid.UUID
 }
 
 // Ordered says how far the domain of an order is. Nil if it has none.
@@ -229,7 +234,7 @@ func (s *Service) Ordered(ctx context.Context, q *db.Queries, order uuid.UUID) (
 	if err != nil {
 		return nil, err
 	}
-	out := &Ordered{Name: d.Name, Step: StepRegistry, ProofOpen: d.Proof == string(registrar.ProofOpen), LeftOut: d.LeftOut}
+	out := &Ordered{Name: d.Name, Step: StepRegistry, ProofOpen: d.Proof == string(registrar.ProofOpen), LeftOut: d.LeftOut, Brought: d.Brought, WaitsForHolder: d.Waits == string(registrar.WaitsHolder), Needs: d.Needs != "", ID: d.ID, Customer: d.CustomerID}
 	o, err := q.GetOrderDomain(ctx, order)
 	if err != nil && !store.IsNotFound(err) {
 		return nil, err
@@ -256,6 +261,6 @@ func (s *Service) Ordered(ctx context.Context, q *db.Queries, order uuid.UUID) (
 	case d.ProjectID != nil && d.ZoneID == nil, d.State == stateOrdered && d.ProjectID != nil && d.AskedAt == nil:
 		out.Step = StepDNS
 	}
-	out.Late = out.Step < StepReady && d.NextAt != nil && s.now().Sub(d.BeganAt) >= lateAfter
+	out.Late = out.Step < StepReady && !d.Brought && d.NextAt != nil && s.now().Sub(d.BeganAt) >= lateAfter
 	return out, nil
 }

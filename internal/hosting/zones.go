@@ -334,17 +334,22 @@ func (h zoneHandler) mayLead(ctx context.Context, p *auth.Principal, project uui
 	if p.Can(auth.PermProjectsManage) {
 		return nil
 	}
-	s, q := h.s, h.s.store.Queries()
-	a, err := q.GetHostingAccount(ctx, project)
+	a, err := h.s.store.Queries().GetHostingAccount(ctx, project)
 	if store.IsNotFound(err) {
 		return errNoProject
 	}
 	if err != nil {
-		return s.fail(ctx, "read a project", err)
+		return h.s.fail(ctx, "read a project", err)
 	}
+	return h.s.mayLeadFor(ctx, a.CustomerID, name)
+}
+
+// mayLeadFor is mayLead for a customer.
+func (s *Service) mayLeadFor(ctx context.Context, customer *uuid.UUID, name string) error {
+	q := s.store.Queries()
 	last, err := q.LastOwnerOfZone(ctx, db.LastOwnerOfZoneParams{Name: name, Since: s.cfg.Now().Add(-removedZoneFor)})
 	switch {
-	case err == nil && sameOwner(last.CustomerID, a.CustomerID):
+	case err == nil && sameOwner(last.CustomerID, customer):
 		return nil
 	case err == nil:
 		// Somebody else's until lately. If it does not lead here, it is free.

@@ -22,7 +22,7 @@ import (
 // goesBackStolen is why a domain goes back that was paid with a stolen card. Nobody takes it along.
 const goesBackStolen = "stolen"
 
-var errGoesBack = connect.NewError(connect.CodeFailedPrecondition, "this domain goes back to its registry. Ask your host")
+var errGoesBack = connect.NewError(connect.CodeFailedPrecondition, "nothing can be changed for this domain any more. Ask your host")
 
 // goesBack says whether a domain is to go back. Whoever has the code takes it along.
 func goesBack(d db.Domain) bool {

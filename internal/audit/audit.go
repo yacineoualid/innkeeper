@@ -162,8 +162,11 @@ const (
 	// The staff do not want to have it back, and ended its contract.
 	ActionDomainGivenUp = "domain.given_up"
 	// It went back to its registry before its year was over, or the registry did not take it.
-	ActionDomainWentBack        = "domain.went_back"
-	ActionDomainNotTaken        = "domain.not_taken_back"
+	ActionDomainWentBack = "domain.went_back"
+	ActionDomainNotTaken = "domain.not_taken_back"
+	// One that moves here waits for its owners, goes on, or stays where it is (then it is lost).
+	ActionDomainMoveStopped     = "domain.move_stopped"
+	ActionDomainMoveAgain       = "domain.move_again"
 	ActionDomainRenewals        = "domain.renewals_changed"
 	ActionDomainSeen            = "domain.notice_seen"
 	ActionGatewayKeyReplaced    = "billing.gateway_key_replaced"

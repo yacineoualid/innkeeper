@@ -108,6 +108,9 @@ message Right {
   bool kept_for_back = 9;
   // A domain that was ordered together with it, and that goes on: it is a contract of its own.
   string keeps_domain = 10;
+  // The domain does not go back: they had it before, and moved it here. It stays registered until its
+  // end, and is not renewed.
+  bool domain_stays = 11;
 }
 
 // WaitingWithdrawal came in on the page, and is carried out later, as whoever sent it did not

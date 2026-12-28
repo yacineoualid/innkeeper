@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -154,12 +155,13 @@ func (s *Service) mayRegisterSite(ctx context.Context, q *db.Queries, a db.Hosti
 	return plans.TakeDomains(ctx, q, a, 1, false, s.cfg.Now())
 }
 
-// RegisteredZone makes the DNS of a domain that is about to be registered, in a project. It is
-// signed from the beginning, so that its key can go to the registry as soon as the domain is there.
-// If the project has it already, it is that one. If somebody else has it here who does not have the
+// RegisteredZone makes the DNS of a domain that is about to be registered or to move here, in a
+// project. It is signed from the beginning, so that its key can go to the registry as soon as the
+// domain is there. records are those of RecordsToBring, or nil for none. If the project has it
+// already, it is that one, as it is. If somebody else has it here who does not have the
 // domain, there is none yet: call it again after DomainRegistered. An error for people is a
 // *connect.Error.
-func (s *Service) RegisteredZone(ctx context.Context, tx pgx.Tx, q *db.Queries, project uuid.UUID, name string, now time.Time) (id *uuid.UUID, made bool, err error) {
+func (s *Service) RegisteredZone(ctx context.Context, tx pgx.Tx, q *db.Queries, project uuid.UUID, name string, records []byte, now time.Time) (id *uuid.UUID, made bool, err error) {
 	a, err := lockProject(ctx, q, project)
 	if err != nil {
 		return nil, false, err
@@ -173,7 +175,7 @@ func (s *Service) RegisteredZone(ctx context.Context, tx pgx.Tx, q *db.Queries, 
 	z, err := q.ZoneNamed(ctx, name)
 	switch {
 	case store.IsNotFound(err):
-		if z, err = s.insertRegisteredZone(ctx, tx, q, a, name, now); err != nil {
+		if z, err = s.insertRegisteredZone(ctx, tx, q, a, name, records, now); err != nil {
 			return nil, false, err
 		}
 		made = true
@@ -197,26 +199,32 @@ func (s *Service) RegisteredZone(ctx context.Context, tx pgx.Tx, q *db.Queries, 
 	return &z.ID, made, nil
 }
 
-func (s *Service) insertRegisteredZone(ctx context.Context, tx pgx.Tx, q *db.Queries, a db.HostingAccount, name string, now time.Time) (db.Zone, error) {
+func (s *Service) insertRegisteredZone(ctx context.Context, tx pgx.Tx, q *db.Queries, a db.HostingAccount, name string, stored []byte, now time.Time) (db.Zone, error) {
+	var records []zone.Record
+	var err error
+	if stored == nil {
+		stored, err = storeRecords(nil)
+	} else {
+		records, err = readRecords(stored)
+	}
+	if err != nil {
+		return db.Zone{}, err
+	}
 	z, err := q.InsertZone(ctx, db.InsertZoneParams{AccountID: a.ID, Name: name, Serial: serialAt(now), Now: now})
 	if err != nil {
 		return z, err
 	}
-	empty, err := storeRecords(nil)
-	if err != nil {
+	if err := q.InsertZoneVersion(ctx, db.InsertZoneVersionParams{ZoneID: z.ID, Number: 1, Records: stored, Added: int32(len(records)), Now: now}); err != nil { //nolint:gosec // at most 1000
 		return z, err
 	}
-	if err := q.InsertZoneVersion(ctx, db.InsertZoneVersionParams{ZoneID: z.ID, Number: 1, Records: empty, Now: now}); err != nil {
-		return z, err
-	}
-	if _, err := putByItself(ctx, q, z.ID, name, nil); err != nil {
+	if _, err := putByItself(ctx, q, z.ID, name, records); err != nil {
 		return z, err
 	}
 	if err := s.refreshZonesAbove(ctx, tx, q, name); err != nil {
 		return z, err
 	}
 	_, err = audit.Append(ctx, q, now, audit.Event{
-		Action: audit.ActionZoneCreated, TargetType: "zone", TargetID: z.ID.String(), Details: map[string]string{"name": name, "project": a.Name, "records": "0"},
+		Action: audit.ActionZoneCreated, TargetType: "zone", TargetID: z.ID.String(), Details: map[string]string{"name": name, "project": a.Name, "records": strconv.Itoa(len(records))},
 	})
 	return z, err
 }

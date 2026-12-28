@@ -83,10 +83,14 @@ const (
 	lostGivenUp
 	// lostNoPlace is for one whose site is not made any more.
 	lostNoPlace
+	// lostNotMoved is for one that did not come here in time, and lostStays for one that is to stay
+	// where it is after all.
+	lostNotMoved
+	lostStays
 )
 
 func (w lostWhy) String() string {
-	return map[lostWhy]string{lostTaken: "taken", lostPremium: "premium", lostCannot: "not_given_out", lostGivenUp: "given_up", lostNoPlace: "no_place"}[w]
+	return map[lostWhy]string{lostTaken: "taken", lostPremium: "premium", lostCannot: "not_given_out", lostGivenUp: "given_up", lostNoPlace: "no_place", lostNotMoved: "not_moved", lostStays: "stays"}[w]
 }
 
 // Wake has the domains looked at at once for which somebody just ordered.
@@ -238,7 +242,8 @@ func (s *Service) waits(ctx context.Context, id uuid.UUID, got step) error {
 		if err := q.DomainWaits(ctx, p); err != nil {
 			return err
 		}
-		late := d.ReadyAt == nil && now.Sub(d.BeganAt) >= lateAfter
+		// One that moves here takes days, and what keeps it is said to its owners.
+		late := d.ReadyAt == nil && !d.Brought && now.Sub(d.BeganAt) >= lateAfter
 		if p.NextAt == nil || d.ToldAt != nil || !p.Stuck && !late || s.cfg.Tell == nil {
 			return nil
 		}
@@ -298,6 +303,9 @@ func (s *Service) register(ctx context.Context, d db.Domain) (step, error) {
 	if sub.EndedAt != nil {
 		return s.unwanted(ctx, d)
 	}
+	if d.Needs != "" {
+		return s.waitsForThem(ctx, d)
+	}
 	servers := d.NameServers
 	if d.ProjectID != nil {
 		ready, wait, err := s.itsZone(ctx, &d)
@@ -313,6 +321,9 @@ func (s *Service) register(ctx context.Context, d db.Domain) (step, error) {
 	c, r, wait, err := s.account(ctx, d)
 	if wait.problem != "" || err != nil {
 		return wait, err
+	}
+	if d.Brought {
+		return s.bring(ctx, d, c, r, servers)
 	}
 	return s.order(ctx, d, c, r, servers)
 }
@@ -337,7 +348,7 @@ func (s *Service) itsZone(ctx context.Context, d *db.Domain) (ready bool, wait s
 }
 
 func (s *Service) makeZone(ctx context.Context, tx pgx.Tx, q *db.Queries, d *db.Domain) error {
-	id, made, err := s.cfg.Hosting.RegisteredZone(ctx, tx, q, *d.ProjectID, d.Name, s.now())
+	id, made, err := s.cfg.Hosting.RegisteredZone(ctx, tx, q, *d.ProjectID, d.Name, d.Records, s.now())
 	if err != nil || id == nil {
 		return err
 	}
@@ -451,7 +462,11 @@ func (s *Service) registered(ctx context.Context, d db.Domain) (step, error) {
 		if err != nil || d.State != stateOrdered && d.State != stateAsked {
 			return err
 		}
-		if err := q.DomainRegistered(ctx, db.DomainRegisteredParams{ID: d.ID, Now: now}); err != nil {
+		sub, err := q.GetSubscription(ctx, d.SubscriptionID)
+		if err != nil {
+			return err
+		}
+		if err := q.DomainRegistered(ctx, db.DomainRegisteredParams{ID: d.ID, Leads: d.Brought && sub.EndedAt == nil, Now: now}); err != nil {
 			return err
 		}
 		_, err = audit.Append(ctx, q, now, audit.Event{Action: audit.ActionDomainRegistered, TargetType: "domain", TargetID: d.ID.String(), Details: map[string]string{"domain": d.Name}})
@@ -578,8 +593,12 @@ func (s *Service) isReady(ctx context.Context, id uuid.UUID) (d db.Domain, err e
 		if d, err = q.LockDomain(ctx, id); err != nil || d.ReadyAt != nil {
 			return err
 		}
-		now, leftOut := s.now(), ""
-		if s.cfg.Hosting != nil {
+		sub, err := q.GetSubscription(ctx, d.SubscriptionID)
+		if err != nil {
+			return err
+		}
+		now, leftOut, over := s.now(), "", sub.EndedAt != nil
+		if s.cfg.Hosting != nil && !over {
 			if err := s.cfg.Hosting.DomainRegistered(ctx, tx, q, d.CustomerID, d.Name, now); err != nil {
 				return err
 			}
@@ -592,17 +611,28 @@ func (s *Service) isReady(ctx context.Context, id uuid.UUID) (d db.Domain, err e
 				if leftOut, err = s.cfg.Hosting.AddRegisteredDomain(ctx, tx, q, *d.SiteID, d.Name, now); err != nil {
 					return err
 				}
+				if leftOut == "" && d.ZoneID != nil && d.Records != nil {
+					if err := s.cfg.Hosting.SiteTakesOver(ctx, tx, q, *d.ZoneID, d.Records); err != nil {
+						return err
+					}
+				}
 			}
 		}
 		if err := q.DomainReady(ctx, db.DomainReadyParams{ID: id, LeftOut: leftOut, Now: now}); err != nil {
 			return err
+		}
+		if d.Brought && d.EndsAt != nil && !over {
+			ends := d.EndsAt.UTC()
+			if err := q.BroughtYear(ctx, db.BroughtYearParams{ID: d.SubscriptionID, Last: ends.AddDate(0, 0, -1), Anchor: int16(ends.Day())}); err != nil { //nolint:gosec // a day of the month
+				return err
+			}
 		}
 		d.LeftOut = leftOut
 		language, err := s.cfg.LanguageOf(ctx, q, d.CustomerID)
 		if err != nil {
 			return err
 		}
-		subject, text := readyLetter(language, d, s.cfg.PublicURL)
+		subject, text := readyLetter(language, d, over, s.cfg.PublicURL)
 		_, err = s.cfg.ToCustomer(ctx, tx, q, d.CustomerID, subject, text)
 		return err
 	})
@@ -751,7 +781,7 @@ func (s *Service) lose(ctx context.Context, id uuid.UUID, why lostWhy, by *form.
 		if err := s.forgotten(ctx, tx, q, d); err != nil {
 			return err
 		}
-		unmade, err := s.cfg.TakeBack(ctx, tx, q, d.CustomerID, d.SubscriptionID, func(language string) string { return lostReason(language, d.Name, why) })
+		unmade, err := s.cfg.TakeBack(ctx, tx, q, d.CustomerID, d.SubscriptionID, func(language string) string { return lostReason(language, d) })
 		if err != nil {
 			return err
 		}
@@ -767,7 +797,7 @@ func (s *Service) lose(ctx context.Context, id uuid.UUID, why lostWhy, by *form.
 		if err != nil {
 			return err
 		}
-		subject, text := lostLetter(language, d.Name, why, unmade.Money, s.cfg.PublicURL)
+		subject, text := lostLetter(language, d, why, unmade.Money, s.cfg.PublicURL)
 		_, err = s.cfg.ToCustomer(ctx, tx, q, d.CustomerID, subject, text)
 		return err
 	})
