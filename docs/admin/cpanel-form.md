@@ -12,7 +12,11 @@ It takes a few minutes of your time. The program needs about a minute for each 1
 
 ## Run it
 
-1. Copy `ik` to the server with cPanel. It is one file and needs nothing else. It comes with the `innkeeper-agent` package, or from source with `make build`.
+1. Get the program. It is one file, `ik-VERSION-linux-amd64`, at each [release](https://github.com/yacineoualid/innkeeper/releases). It needs nothing else, and works on old systems, too. [Check it](installation.md#how-the-download-is-checked) as you would check the installer, copy it to the server with cPanel, and call it `ik`:
+
+   ```bash
+   install -m 0755 ik-*-linux-amd64 ./ik
+   ```
 2. As root, let it read the folder with your backups. In WHM, *Backup Configuration* says which one that is; `/backup` is usual. At least five accounts should be in it, and more are better.
 
    ```bash
@@ -69,4 +73,5 @@ If something in the report shows that we read your archives wrongly, we mend tha
 ## See also
 
 - [Checking a single archive](cpanel-archives.md): what is in it, by name, for yourself.
+- [The same for WHMCS](whmcs-form.md).
 - [The threat note](../security/threat-note-cpmove.md): how the program protects itself from what is in an archive, and you from what could get into a report.
