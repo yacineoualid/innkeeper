@@ -15,6 +15,10 @@ service AdviceService {
   rpc ListAdvice(ListAdviceRequest) returns (ListAdviceResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "nodes.read";
+    option (innkeeper.options.v1.program) = {
+      area: "alerts"
+      get: "/advice"
+    };
   }
   // PutAdviceAway takes an entry about Innkeeper or a server off the list, for a year or
   // until it gets worse.
@@ -29,6 +33,10 @@ service AdviceService {
   rpc ListProjectAdvice(ListProjectAdviceRequest) returns (ListProjectAdviceResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "hosting.read";
+    option (innkeeper.options.v1.program) = {
+      area: "alerts"
+      get: "/projects/{project_id}/advice"
+    };
   }
   // PutProjectAdviceAway takes an entry about a project off the list, for the project's
   // people and for the staff.

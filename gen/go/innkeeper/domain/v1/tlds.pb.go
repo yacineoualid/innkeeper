@@ -1491,11 +1491,12 @@ const file_innkeeper_domain_v1_tlds_proto_rawDesc = "" +
 	"\vROUNDING_99\x10\x02\x12\x0f\n" +
 	"\vROUNDING_90\x10\x03\x12\x0f\n" +
 	"\vROUNDING_50\x10\x04\x12\x12\n" +
-	"\x0eROUNDING_WHOLE\x10\x052\x86\b\n" +
+	"\x0eROUNDING_WHOLE\x10\x052\xa5\b\n" +
 	"\n" +
-	"TldService\x12j\n" +
-	"\bListTlds\x12$.innkeeper.domain.v1.ListTldsRequest\x1a%.innkeeper.domain.v1.ListTldsResponse\"\x11\xd2\xf3\x18\n" +
-	"sales.read\x90\x02\x01\x12f\n" +
+	"TldService\x12\x88\x01\n" +
+	"\bListTlds\x12$.innkeeper.domain.v1.ListTldsRequest\x1a%.innkeeper.domain.v1.ListTldsResponse\"/\xd2\xf3\x18\n" +
+	"sales.read\xea\xf3\x18\x1a\n" +
+	"\adomains\x12\x0f/domain-endings\x90\x02\x01\x12f\n" +
 	"\aAddTlds\x12#.innkeeper.domain.v1.AddTldsRequest\x1a$.innkeeper.domain.v1.AddTldsResponse\"\x10\xd2\xf3\x18\fsales.manage\x12x\n" +
 	"\rProposePrices\x12).innkeeper.domain.v1.ProposePricesRequest\x1a*.innkeeper.domain.v1.ProposePricesResponse\"\x10\xd2\xf3\x18\fsales.manage\x12u\n" +
 	"\fSetTldPrices\x12(.innkeeper.domain.v1.SetTldPricesRequest\x1a).innkeeper.domain.v1.SetTldPricesResponse\"\x10\xd2\xf3\x18\fsales.manage\x12i\n" +

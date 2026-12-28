@@ -1000,10 +1000,12 @@ const file_innkeeper_hosting_v1_catalog_proto_rawDesc = "" +
 	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x04R\x02id\x12\x1a\n" +
 	"\brevision\x18\x02 \x01(\rR\brevision\"Q\n" +
 	"\x19UpgradeCatalogAppResponse\x124\n" +
-	"\x03app\x18\x01 \x01(\v2\".innkeeper.hosting.v1.ContainerAppR\x03app2\xb7\x04\n" +
-	"\x0eCatalogService\x12\x83\x01\n" +
-	"\x0fListCatalogApps\x12,.innkeeper.hosting.v1.ListCatalogAppsRequest\x1a-.innkeeper.hosting.v1.ListCatalogAppsResponse\"\x13\xd2\xf3\x18\fhosting.read\x90\x02\x01\x12\x88\x01\n" +
-	"\x11InstallCatalogApp\x12..innkeeper.hosting.v1.InstallCatalogAppRequest\x1a/.innkeeper.hosting.v1.InstallCatalogAppResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\x88\x01\n" +
+	"\x03app\x18\x01 \x01(\v2\".innkeeper.hosting.v1.ContainerAppR\x03app2\x9e\x05\n" +
+	"\x0eCatalogService\x12\xae\x01\n" +
+	"\x0fListCatalogApps\x12,.innkeeper.hosting.v1.ListCatalogAppsRequest\x1a-.innkeeper.hosting.v1.ListCatalogAppsResponse\">\xd2\xf3\x18\fhosting.read\xea\xf3\x18'\n" +
+	"\x05sites\x12\x1e/projects/{project_id}/catalog\x90\x02\x01\x12\xc4\x01\n" +
+	"\x11InstallCatalogApp\x12..innkeeper.hosting.v1.InstallCatalogAppRequest\x1a/.innkeeper.hosting.v1.InstallCatalogAppResponse\"N\xd2\xf3\x18\x0ehosting.manage\xea\xf3\x188\n" +
+	"\x05sites\x1a//projects/{project_id}/catalog/{catalog_app_id}\x12\x88\x01\n" +
 	"\x11RetryInstallation\x12..innkeeper.hosting.v1.RetryInstallationRequest\x1a/.innkeeper.hosting.v1.RetryInstallationResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\x88\x01\n" +
 	"\x11UpgradeCatalogApp\x12..innkeeper.hosting.v1.UpgradeCatalogAppRequest\x1a/.innkeeper.hosting.v1.UpgradeCatalogAppResponse\"\x12\xd2\xf3\x18\x0ehosting.manageB\xe3\x01\n" +
 	"\x18com.innkeeper.hosting.v1B\fCatalogProtoP\x01ZGgithub.com/yacineoualid/innkeeper/gen/go/innkeeper/hosting/v1;hostingv1\xa2\x02\x03IHX\xaa\x02\x14Innkeeper.Hosting.V1\xca\x02\x14Innkeeper\\Hosting\\V1\xe2\x02 Innkeeper\\Hosting\\V1\\GPBMetadata\xea\x02\x16Innkeeper::Hosting::V1b\x06proto3"

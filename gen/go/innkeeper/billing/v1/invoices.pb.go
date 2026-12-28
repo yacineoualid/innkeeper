@@ -2774,23 +2774,33 @@ const file_innkeeper_billing_v1_invoices_proto_rawDesc = "" +
 	"\vPaperFormat\x12\x1c\n" +
 	"\x18PAPER_FORMAT_UNSPECIFIED\x10\x00\x12\x14\n" +
 	"\x10PAPER_FORMAT_PDF\x10\x01\x12\x14\n" +
-	"\x10PAPER_FORMAT_XML\x10\x022\xc7\n" +
-	"\n" +
-	"\x0eInvoiceService\x12z\n" +
-	"\fListInvoices\x12).innkeeper.billing.v1.ListInvoicesRequest\x1a*.innkeeper.billing.v1.ListInvoicesResponse\"\x13\xd2\xf3\x18\fbilling.read\x90\x02\x01\x12\x81\x01\n" +
-	"\x0fListAllInvoices\x12,.innkeeper.billing.v1.ListAllInvoicesRequest\x1a-.innkeeper.billing.v1.ListAllInvoicesResponse\"\x11\xd2\xf3\x18\n" +
-	"sales.read\x90\x02\x01\x12w\n" +
-	"\vReadInvoice\x12(.innkeeper.billing.v1.ReadInvoiceRequest\x1a).innkeeper.billing.v1.ReadInvoiceResponse\"\x13\xd2\xf3\x18\fbilling.read\x90\x02\x01\x12~\n" +
-	"\x0eReadAnyInvoice\x12+.innkeeper.billing.v1.ReadAnyInvoiceRequest\x1a,.innkeeper.billing.v1.ReadAnyInvoiceResponse\"\x11\xd2\xf3\x18\n" +
-	"sales.read\x90\x02\x01\x12q\n" +
-	"\tReadPaper\x12&.innkeeper.billing.v1.ReadPaperRequest\x1a'.innkeeper.billing.v1.ReadPaperResponse\"\x13\xd2\xf3\x18\fbilling.read\x90\x02\x01\x12x\n" +
-	"\fReadAnyPaper\x12).innkeeper.billing.v1.ReadAnyPaperRequest\x1a*.innkeeper.billing.v1.ReadAnyPaperResponse\"\x11\xd2\xf3\x18\n" +
-	"sales.read\x90\x02\x01\x12t\n" +
-	"\vSendInvoice\x12(.innkeeper.billing.v1.SendInvoiceRequest\x1a).innkeeper.billing.v1.SendInvoiceResponse\"\x10\xd2\xf3\x18\fsales.manage\x12n\n" +
-	"\tSaveDraft\x12&.innkeeper.billing.v1.SaveDraftRequest\x1a'.innkeeper.billing.v1.SaveDraftResponse\"\x10\xd2\xf3\x18\fsales.manage\x12t\n" +
-	"\vRemoveDraft\x12(.innkeeper.billing.v1.RemoveDraftRequest\x1a).innkeeper.billing.v1.RemoveDraftResponse\"\x10\xd2\xf3\x18\fsales.manage\x12w\n" +
-	"\fIssueInvoice\x12).innkeeper.billing.v1.IssueInvoiceRequest\x1a*.innkeeper.billing.v1.IssueInvoiceResponse\"\x10\xd2\xf3\x18\fsales.manage\x12z\n" +
-	"\rCreditInvoice\x12*.innkeeper.billing.v1.CreditInvoiceRequest\x1a+.innkeeper.billing.v1.CreditInvoiceResponse\"\x10\xd2\xf3\x18\fsales.manageB\xe4\x01\n" +
+	"\x10PAPER_FORMAT_XML\x10\x022\xe8\x0e\n" +
+	"\x0eInvoiceService\x12\xa5\x01\n" +
+	"\fListInvoices\x12).innkeeper.billing.v1.ListInvoicesRequest\x1a*.innkeeper.billing.v1.ListInvoicesResponse\">\xd2\xf3\x18\fbilling.read\xea\xf3\x18'\n" +
+	"\x05bills\x12\x1e/customers/{customer_id}/bills\x90\x02\x01\x12\x94\x01\n" +
+	"\x0fListAllInvoices\x12,.innkeeper.billing.v1.ListAllInvoicesRequest\x1a-.innkeeper.billing.v1.ListAllInvoicesResponse\"$\xd2\xf3\x18\n" +
+	"sales.read\xea\xf3\x18\x0f\n" +
+	"\x05bills\x12\x06/bills\x90\x02\x01\x12\xaf\x01\n" +
+	"\vReadInvoice\x12(.innkeeper.billing.v1.ReadInvoiceRequest\x1a).innkeeper.billing.v1.ReadInvoiceResponse\"K\xd2\xf3\x18\fbilling.read\xea\xf3\x184\n" +
+	"\x05bills\x12+/customers/{customer_id}/bills/{invoice_id}\x90\x02\x01\x12\x9e\x01\n" +
+	"\x0eReadAnyInvoice\x12+.innkeeper.billing.v1.ReadAnyInvoiceRequest\x1a,.innkeeper.billing.v1.ReadAnyInvoiceResponse\"1\xd2\xf3\x18\n" +
+	"sales.read\xea\xf3\x18\x1c\n" +
+	"\x05bills\x12\x13/bills/{invoice_id}\x90\x02\x01\x12\xaf\x01\n" +
+	"\tReadPaper\x12&.innkeeper.billing.v1.ReadPaperRequest\x1a'.innkeeper.billing.v1.ReadPaperResponse\"Q\xd2\xf3\x18\fbilling.read\xea\xf3\x18:\n" +
+	"\x05bills\x121/customers/{customer_id}/bills/{invoice_id}/paper\x90\x02\x01\x12\x9e\x01\n" +
+	"\fReadAnyPaper\x12).innkeeper.billing.v1.ReadAnyPaperRequest\x1a*.innkeeper.billing.v1.ReadAnyPaperResponse\"7\xd2\xf3\x18\n" +
+	"sales.read\xea\xf3\x18\"\n" +
+	"\x05bills\x12\x19/bills/{invoice_id}/paper\x90\x02\x01\x12\xb1\x01\n" +
+	"\vSendInvoice\x12(.innkeeper.billing.v1.SendInvoiceRequest\x1a).innkeeper.billing.v1.SendInvoiceResponse\"M\xd2\xf3\x18\fsales.manage\xea\xf3\x189\n" +
+	"\x05bills\x1a0/customers/{customer_id}/bills/{invoice_id}/send\x12\x99\x01\n" +
+	"\tSaveDraft\x12&.innkeeper.billing.v1.SaveDraftRequest\x1a'.innkeeper.billing.v1.SaveDraftResponse\";\xd2\xf3\x18\fsales.manage\xea\xf3\x18'\n" +
+	"\x05bills\x1a\x1e/customers/{customer_id}/bills\x12\xac\x01\n" +
+	"\vRemoveDraft\x12(.innkeeper.billing.v1.RemoveDraftRequest\x1a).innkeeper.billing.v1.RemoveDraftResponse\"H\xd2\xf3\x18\fsales.manage\xea\xf3\x184\n" +
+	"\x05bills2+/customers/{customer_id}/bills/{invoice_id}\x12\xb5\x01\n" +
+	"\fIssueInvoice\x12).innkeeper.billing.v1.IssueInvoiceRequest\x1a*.innkeeper.billing.v1.IssueInvoiceResponse\"N\xd2\xf3\x18\fsales.manage\xea\xf3\x18:\n" +
+	"\x05bills\x1a1/customers/{customer_id}/bills/{invoice_id}/issue\x12\xb9\x01\n" +
+	"\rCreditInvoice\x12*.innkeeper.billing.v1.CreditInvoiceRequest\x1a+.innkeeper.billing.v1.CreditInvoiceResponse\"O\xd2\xf3\x18\fsales.manage\xea\xf3\x18;\n" +
+	"\x05bills\x1a2/customers/{customer_id}/bills/{invoice_id}/creditB\xe4\x01\n" +
 	"\x18com.innkeeper.billing.v1B\rInvoicesProtoP\x01ZGgithub.com/yacineoualid/innkeeper/gen/go/innkeeper/billing/v1;billingv1\xa2\x02\x03IBX\xaa\x02\x14Innkeeper.Billing.V1\xca\x02\x14Innkeeper\\Billing\\V1\xe2\x02 Innkeeper\\Billing\\V1\\GPBMetadata\xea\x02\x16Innkeeper::Billing::V1b\x06proto3"
 
 var (

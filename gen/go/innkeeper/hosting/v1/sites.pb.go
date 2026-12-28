@@ -4594,32 +4594,49 @@ const file_innkeeper_hosting_v1_sites_proto_rawDesc = "" +
 	"\x19SITE_ACCESS_KIND_PASSWORD\x10\x01\x12\x1e\n" +
 	"\x1aSITE_ACCESS_KIND_EVERYBODY\x10\x02\x12\x1e\n" +
 	"\x1aSITE_ACCESS_KIND_ONLY_FROM\x10\x03\x12\x1f\n" +
-	"\x1bSITE_ACCESS_KIND_NEVER_FROM\x10\x042\xa9\x14\n" +
-	"\vSiteService\x12q\n" +
-	"\tListSites\x12&.innkeeper.hosting.v1.ListSitesRequest\x1a'.innkeeper.hosting.v1.ListSitesResponse\"\x13\xd2\xf3\x18\fhosting.read\x90\x02\x01\x12s\n" +
+	"\x1bSITE_ACCESS_KIND_NEVER_FROM\x10\x042\xa6\x19\n" +
+	"\vSiteService\x12\x9a\x01\n" +
+	"\tListSites\x12&.innkeeper.hosting.v1.ListSitesRequest\x1a'.innkeeper.hosting.v1.ListSitesResponse\"<\xd2\xf3\x18\fhosting.read\xea\xf3\x18%\n" +
+	"\x05sites\x12\x1c/projects/{project_id}/sites\x90\x02\x01\x12\x9c\x01\n" +
 	"\n" +
-	"CreateSite\x12'.innkeeper.hosting.v1.CreateSiteRequest\x1a(.innkeeper.hosting.v1.CreateSiteResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12p\n" +
-	"\tAddDomain\x12&.innkeeper.hosting.v1.AddDomainRequest\x1a'.innkeeper.hosting.v1.AddDomainResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12y\n" +
-	"\fRemoveDomain\x12).innkeeper.hosting.v1.RemoveDomainRequest\x1a*.innkeeper.hosting.v1.RemoveDomainResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12z\n" +
-	"\fCheckDomains\x12).innkeeper.hosting.v1.CheckDomainsRequest\x1a*.innkeeper.hosting.v1.CheckDomainsResponse\"\x13\xd2\xf3\x18\fhosting.read\x90\x02\x01\x12y\n" +
+	"CreateSite\x12'.innkeeper.hosting.v1.CreateSiteRequest\x1a(.innkeeper.hosting.v1.CreateSiteResponse\";\xd2\xf3\x18\x0ehosting.manage\xea\xf3\x18%\n" +
+	"\x05sites\x1a\x1c/projects/{project_id}/sites\x12\x95\x01\n" +
+	"\tAddDomain\x12&.innkeeper.hosting.v1.AddDomainRequest\x1a'.innkeeper.hosting.v1.AddDomainResponse\"7\xd2\xf3\x18\x0ehosting.manage\xea\xf3\x18!\n" +
+	"\x05sites\x1a\x18/sites/{site_id}/domains\x12\xa7\x01\n" +
+	"\fRemoveDomain\x12).innkeeper.hosting.v1.RemoveDomainRequest\x1a*.innkeeper.hosting.v1.RemoveDomainResponse\"@\xd2\xf3\x18\x0ehosting.manage\xea\xf3\x18*\n" +
+	"\x05sites2!/sites/{site_id}/domains/{domain}\x12\xa5\x01\n" +
+	"\fCheckDomains\x12).innkeeper.hosting.v1.CheckDomainsRequest\x1a*.innkeeper.hosting.v1.CheckDomainsResponse\">\xd2\xf3\x18\fhosting.read\xea\xf3\x18'\n" +
+	"\x05sites\x12\x1e/sites/{site_id}/domains/check\x90\x02\x01\x12y\n" +
 	"\fLookAtDomain\x12).innkeeper.hosting.v1.LookAtDomainRequest\x1a*.innkeeper.hosting.v1.LookAtDomainResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12}\n" +
-	"\rConfirmDomain\x12*.innkeeper.hosting.v1.ConfirmDomainRequest\x1a+.innkeeper.hosting.v1.ConfirmDomainResponse\"\x13\xd2\xf3\x18\x0fprojects.manage\x12s\n" +
+	"\rConfirmDomain\x12*.innkeeper.hosting.v1.ConfirmDomainRequest\x1a+.innkeeper.hosting.v1.ConfirmDomainResponse\"\x13\xd2\xf3\x18\x0fprojects.manage\x12\x8b\x01\n" +
 	"\n" +
-	"UpdateSite\x12'.innkeeper.hosting.v1.UpdateSiteRequest\x1a(.innkeeper.hosting.v1.UpdateSiteResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12y\n" +
-	"\fAddPathRoute\x12).innkeeper.hosting.v1.AddPathRouteRequest\x1a*.innkeeper.hosting.v1.AddPathRouteResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\x82\x01\n" +
-	"\x0fRemovePathRoute\x12,.innkeeper.hosting.v1.RemovePathRouteRequest\x1a-.innkeeper.hosting.v1.RemovePathRouteResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12v\n" +
-	"\vSetSiteLock\x12(.innkeeper.hosting.v1.SetSiteLockRequest\x1a).innkeeper.hosting.v1.SetSiteLockResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\x7f\n" +
-	"\x0eOpenLockedSite\x12+.innkeeper.hosting.v1.OpenLockedSiteRequest\x1a,.innkeeper.hosting.v1.OpenLockedSiteResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12w\n" +
-	"\fGetSiteRules\x12).innkeeper.hosting.v1.GetSiteRulesRequest\x1a*.innkeeper.hosting.v1.GetSiteRulesResponse\"\x10\xd2\xf3\x18\fhosting.read\x12y\n" +
-	"\fSetSiteRules\x12).innkeeper.hosting.v1.SetSiteRulesRequest\x1a*.innkeeper.hosting.v1.SetSiteRulesResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\x80\x01\n" +
-	"\x0fListSiteAttacks\x12,.innkeeper.hosting.v1.ListSiteAttacksRequest\x1a-.innkeeper.hosting.v1.ListSiteAttacksResponse\"\x10\xd2\xf3\x18\fhosting.read\x12y\n" +
-	"\fSetSiteCache\x12).innkeeper.hosting.v1.SetSiteCacheRequest\x1a*.innkeeper.hosting.v1.SetSiteCacheResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\x7f\n" +
-	"\x0eEmptySiteCache\x12+.innkeeper.hosting.v1.EmptySiteCacheRequest\x1a,.innkeeper.hosting.v1.EmptySiteCacheResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\x87\x01\n" +
-	"\x0fListPhpVersions\x12,.innkeeper.hosting.v1.ListPhpVersionsRequest\x1a-.innkeeper.hosting.v1.ListPhpVersionsResponse\"\x17\xd2\xf3\x18\fhosting.read\xe0\xf3\x18\x01\x90\x02\x01\x12w\n" +
-	"\vReadSiteLog\x12(.innkeeper.hosting.v1.ReadSiteLogRequest\x1a).innkeeper.hosting.v1.ReadSiteLogResponse\"\x13\xd2\xf3\x18\fhosting.read\x90\x02\x01\x12s\n" +
+	"UpdateSite\x12'.innkeeper.hosting.v1.UpdateSiteRequest\x1a(.innkeeper.hosting.v1.UpdateSiteResponse\"*\xd2\xf3\x18\x0ehosting.manage\xea\xf3\x18\x14\n" +
+	"\x05sites*\v/sites/{id}\x12\xa2\x01\n" +
+	"\fAddPathRoute\x12).innkeeper.hosting.v1.AddPathRouteRequest\x1a*.innkeeper.hosting.v1.AddPathRouteResponse\";\xd2\xf3\x18\x0ehosting.manage\xea\xf3\x18%\n" +
+	"\x05sites\x1a\x1c/sites/{site_id}/path-routes\x12\xb2\x01\n" +
+	"\x0fRemovePathRoute\x12,.innkeeper.hosting.v1.RemovePathRouteRequest\x1a-.innkeeper.hosting.v1.RemovePathRouteResponse\"B\xd2\xf3\x18\x0ehosting.manage\xea\xf3\x18,\n" +
+	"\x05sites\x1a#/sites/{site_id}/path-routes/remove\x12\x98\x01\n" +
+	"\vSetSiteLock\x12(.innkeeper.hosting.v1.SetSiteLockRequest\x1a).innkeeper.hosting.v1.SetSiteLockResponse\"4\xd2\xf3\x18\x0ehosting.manage\xea\xf3\x18\x1e\n" +
+	"\x05sites\"\x15/sites/{site_id}/lock\x12\x7f\n" +
+	"\x0eOpenLockedSite\x12+.innkeeper.hosting.v1.OpenLockedSiteRequest\x1a,.innkeeper.hosting.v1.OpenLockedSiteResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\x9a\x01\n" +
+	"\fGetSiteRules\x12).innkeeper.hosting.v1.GetSiteRulesRequest\x1a*.innkeeper.hosting.v1.GetSiteRulesResponse\"3\xd2\xf3\x18\fhosting.read\xea\xf3\x18\x1f\n" +
+	"\x05sites\x12\x16/sites/{site_id}/rules\x12\x9c\x01\n" +
+	"\fSetSiteRules\x12).innkeeper.hosting.v1.SetSiteRulesRequest\x1a*.innkeeper.hosting.v1.SetSiteRulesResponse\"5\xd2\xf3\x18\x0ehosting.manage\xea\xf3\x18\x1f\n" +
+	"\x05sites\"\x16/sites/{site_id}/rules\x12\x80\x01\n" +
+	"\x0fListSiteAttacks\x12,.innkeeper.hosting.v1.ListSiteAttacksRequest\x1a-.innkeeper.hosting.v1.ListSiteAttacksResponse\"\x10\xd2\xf3\x18\fhosting.read\x12\x9c\x01\n" +
+	"\fSetSiteCache\x12).innkeeper.hosting.v1.SetSiteCacheRequest\x1a*.innkeeper.hosting.v1.SetSiteCacheResponse\"5\xd2\xf3\x18\x0ehosting.manage\xea\xf3\x18\x1f\n" +
+	"\x05sites\"\x16/sites/{site_id}/cache\x12\xa8\x01\n" +
+	"\x0eEmptySiteCache\x12+.innkeeper.hosting.v1.EmptySiteCacheRequest\x1a,.innkeeper.hosting.v1.EmptySiteCacheResponse\";\xd2\xf3\x18\x0ehosting.manage\xea\xf3\x18%\n" +
+	"\x05sites\x1a\x1c/sites/{site_id}/cache/empty\x12\xa1\x01\n" +
+	"\x0fListPhpVersions\x12,.innkeeper.hosting.v1.ListPhpVersionsRequest\x1a-.innkeeper.hosting.v1.ListPhpVersionsResponse\"1\xd2\xf3\x18\fhosting.read\xe0\xf3\x18\x01\xea\xf3\x18\x16\n" +
+	"\x05sites\x12\r/php-versions\x90\x02\x01\x12\x98\x01\n" +
+	"\vReadSiteLog\x12(.innkeeper.hosting.v1.ReadSiteLogRequest\x1a).innkeeper.hosting.v1.ReadSiteLogResponse\"4\xd2\xf3\x18\fhosting.read\xea\xf3\x18\x1d\n" +
+	"\x05sites\x12\x14/sites/{site_id}/log\x90\x02\x01\x12\x8b\x01\n" +
 	"\n" +
-	"RemoveSite\x12'.innkeeper.hosting.v1.RemoveSiteRequest\x1a(.innkeeper.hosting.v1.RemoveSiteResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12v\n" +
-	"\vPutSiteBack\x12(.innkeeper.hosting.v1.PutSiteBackRequest\x1a).innkeeper.hosting.v1.PutSiteBackResponse\"\x12\xd2\xf3\x18\x0ehosting.manageB\xe1\x01\n" +
+	"RemoveSite\x12'.innkeeper.hosting.v1.RemoveSiteRequest\x1a(.innkeeper.hosting.v1.RemoveSiteResponse\"*\xd2\xf3\x18\x0ehosting.manage\xea\xf3\x18\x14\n" +
+	"\x05sites2\v/sites/{id}\x12\x9c\x01\n" +
+	"\vPutSiteBack\x12(.innkeeper.hosting.v1.PutSiteBackRequest\x1a).innkeeper.hosting.v1.PutSiteBackResponse\"8\xd2\xf3\x18\x0ehosting.manage\xea\xf3\x18\"\n" +
+	"\x05sites\x1a\x19/sites/{site_id}/put-backB\xe1\x01\n" +
 	"\x18com.innkeeper.hosting.v1B\n" +
 	"SitesProtoP\x01ZGgithub.com/yacineoualid/innkeeper/gen/go/innkeeper/hosting/v1;hostingv1\xa2\x02\x03IHX\xaa\x02\x14Innkeeper.Hosting.V1\xca\x02\x14Innkeeper\\Hosting\\V1\xe2\x02 Innkeeper\\Hosting\\V1\\GPBMetadata\xea\x02\x16Innkeeper::Hosting::V1b\x06proto3"
 

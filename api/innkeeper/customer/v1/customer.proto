@@ -15,26 +15,46 @@ service CustomerService {
   rpc ListCustomers(ListCustomersRequest) returns (ListCustomersResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "customers.read";
+    option (innkeeper.options.v1.program) = {
+      area: "customers"
+      get: "/customers"
+    };
   }
   // CreateCustomer adds a customer, and invites its first owner.
   rpc CreateCustomer(CreateCustomerRequest) returns (CreateCustomerResponse) {
     option (innkeeper.options.v1.permission) = "customers.manage";
     option (innkeeper.options.v1.step_up) = true;
+    option (innkeeper.options.v1.program) = {
+      area: "customers"
+      post: "/customers"
+    };
   }
   // RenameCustomer changes a customer's name.
   rpc RenameCustomer(RenameCustomerRequest) returns (RenameCustomerResponse) {
     option (innkeeper.options.v1.permission) = "customers.manage";
+    option (innkeeper.options.v1.program) = {
+      area: "customers"
+      patch: "/customers/{id}"
+    };
   }
   // SetCustomerKnown says that the host knows a customer, or that they are new for 30 days from
   // now on: then they send less mail, and Innkeeper looks closer (ADR-0052).
   rpc SetCustomerKnown(SetCustomerKnownRequest) returns (SetCustomerKnownResponse) {
     option (innkeeper.options.v1.permission) = "customers.manage";
+    option (innkeeper.options.v1.program) = {
+      area: "customers"
+      put: "/customers/{id}/known"
+    };
   }
   // RemoveCustomer removes a customer that has no projects. Its people lose
   // their role in it; their accounts stay. FailedPrecondition if it has any.
   rpc RemoveCustomer(RemoveCustomerRequest) returns (RemoveCustomerResponse) {
     option (innkeeper.options.v1.permission) = "customers.manage";
     option (innkeeper.options.v1.step_up) = true;
+    option (innkeeper.options.v1.program) = {
+      area: "customers"
+      delete: "/customers/{id}"
+    };
   }
   // BeginLook lets the caller look at the panel as the customer sees it, for an
   // hour. Calls that have the look's ID in the header Innkeeper-Look are

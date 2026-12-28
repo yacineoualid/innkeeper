@@ -543,12 +543,15 @@ const file_innkeeper_sales_v1_vouchers_proto_rawDesc = "" +
 	"\x18VOUCHER_KIND_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14VOUCHER_KIND_PERCENT\x10\x01\x12\x17\n" +
 	"\x13VOUCHER_KIND_AMOUNT\x10\x02\x12\x17\n" +
-	"\x13VOUCHER_KIND_NO_FEE\x10\x032\xf0\x02\n" +
-	"\x0eVoucherService\x12t\n" +
-	"\fListVouchers\x12'.innkeeper.sales.v1.ListVouchersRequest\x1a(.innkeeper.sales.v1.ListVouchersResponse\"\x11\xd2\xf3\x18\n" +
-	"sales.read\x90\x02\x01\x12v\n" +
-	"\rCreateVoucher\x12(.innkeeper.sales.v1.CreateVoucherRequest\x1a).innkeeper.sales.v1.CreateVoucherResponse\"\x10\xd2\xf3\x18\fsales.manage\x12p\n" +
-	"\vStopVoucher\x12&.innkeeper.sales.v1.StopVoucherRequest\x1a'.innkeeper.sales.v1.StopVoucherResponse\"\x10\xd2\xf3\x18\fsales.manageB\xd6\x01\n" +
+	"\x13VOUCHER_KIND_NO_FEE\x10\x032\xc8\x03\n" +
+	"\x0eVoucherService\x12\x8d\x01\n" +
+	"\fListVouchers\x12'.innkeeper.sales.v1.ListVouchersRequest\x1a(.innkeeper.sales.v1.ListVouchersResponse\"*\xd2\xf3\x18\n" +
+	"sales.read\xea\xf3\x18\x15\n" +
+	"\bproducts\x12\t/vouchers\x90\x02\x01\x12\x8f\x01\n" +
+	"\rCreateVoucher\x12(.innkeeper.sales.v1.CreateVoucherRequest\x1a).innkeeper.sales.v1.CreateVoucherResponse\")\xd2\xf3\x18\fsales.manage\xea\xf3\x18\x15\n" +
+	"\bproducts\x1a\t/vouchers\x12\x93\x01\n" +
+	"\vStopVoucher\x12&.innkeeper.sales.v1.StopVoucherRequest\x1a'.innkeeper.sales.v1.StopVoucherResponse\"3\xd2\xf3\x18\fsales.manage\xea\xf3\x18\x1f\n" +
+	"\bproducts\x1a\x13/vouchers/{id}/stopB\xd6\x01\n" +
 	"\x16com.innkeeper.sales.v1B\rVouchersProtoP\x01ZCgithub.com/yacineoualid/innkeeper/gen/go/innkeeper/sales/v1;salesv1\xa2\x02\x03ISX\xaa\x02\x12Innkeeper.Sales.V1\xca\x02\x12Innkeeper\\Sales\\V1\xe2\x02\x1eInnkeeper\\Sales\\V1\\GPBMetadata\xea\x02\x14Innkeeper::Sales::V1b\x06proto3"
 
 var (

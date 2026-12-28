@@ -1606,17 +1606,25 @@ const file_innkeeper_hosting_v1_databases_proto_rawDesc = "" +
 	"\x17DATABASE_STATE_APPLYING\x10\x02\x12\x18\n" +
 	"\x14DATABASE_STATE_READY\x10\x03\x12\x1b\n" +
 	"\x17DATABASE_STATE_DEGRADED\x10\x04\x12\x19\n" +
-	"\x15DATABASE_STATE_FAILED\x10\x052\xe9\t\n" +
-	"\x0fDatabaseService\x12}\n" +
-	"\rListDatabases\x12*.innkeeper.hosting.v1.ListDatabasesRequest\x1a+.innkeeper.hosting.v1.ListDatabasesResponse\"\x13\xd2\xf3\x18\fhosting.read\x90\x02\x01\x12\x7f\n" +
-	"\x0eCreateDatabase\x12+.innkeeper.hosting.v1.CreateDatabaseRequest\x1a,.innkeeper.hosting.v1.CreateDatabaseResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\x83\x01\n" +
-	"\x0eRemoveDatabase\x12+.innkeeper.hosting.v1.RemoveDatabaseRequest\x1a,.innkeeper.hosting.v1.RemoveDatabaseResponse\"\x16\xd2\xf3\x18\x0ehosting.manage\xd8\xf3\x18\x01\x12\x8b\x01\n" +
-	"\x12CreateDatabaseUser\x12/.innkeeper.hosting.v1.CreateDatabaseUserRequest\x1a0.innkeeper.hosting.v1.CreateDatabaseUserResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\x88\x01\n" +
-	"\x11SetDatabaseGrants\x12..innkeeper.hosting.v1.SetDatabaseGrantsRequest\x1a/.innkeeper.hosting.v1.SetDatabaseGrantsResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\x94\x01\n" +
-	"\x15ResetDatabasePassword\x122.innkeeper.hosting.v1.ResetDatabasePasswordRequest\x1a3.innkeeper.hosting.v1.ResetDatabasePasswordResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\x89\x01\n" +
-	"\x11ReadDatabaseSizes\x12..innkeeper.hosting.v1.ReadDatabaseSizesRequest\x1a/.innkeeper.hosting.v1.ReadDatabaseSizesResponse\"\x13\xd2\xf3\x18\fhosting.read\x90\x02\x01\x12\x85\x01\n" +
-	"\x10OpenDatabaseTool\x12-.innkeeper.hosting.v1.OpenDatabaseToolRequest\x1a..innkeeper.hosting.v1.OpenDatabaseToolResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\x8b\x01\n" +
-	"\x12RemoveDatabaseUser\x12/.innkeeper.hosting.v1.RemoveDatabaseUserRequest\x1a0.innkeeper.hosting.v1.RemoveDatabaseUserResponse\"\x12\xd2\xf3\x18\x0ehosting.manageB\xe5\x01\n" +
+	"\x15DATABASE_STATE_FAILED\x10\x052\xe6\f\n" +
+	"\x0fDatabaseService\x12\xae\x01\n" +
+	"\rListDatabases\x12*.innkeeper.hosting.v1.ListDatabasesRequest\x1a+.innkeeper.hosting.v1.ListDatabasesResponse\"D\xd2\xf3\x18\fhosting.read\xea\xf3\x18-\n" +
+	"\tdatabases\x12 /projects/{project_id}/databases\x90\x02\x01\x12\xb0\x01\n" +
+	"\x0eCreateDatabase\x12+.innkeeper.hosting.v1.CreateDatabaseRequest\x1a,.innkeeper.hosting.v1.CreateDatabaseResponse\"C\xd2\xf3\x18\x0ehosting.manage\xea\xf3\x18-\n" +
+	"\tdatabases\x1a /projects/{project_id}/databases\x12\xa3\x01\n" +
+	"\x0eRemoveDatabase\x12+.innkeeper.hosting.v1.RemoveDatabaseRequest\x1a,.innkeeper.hosting.v1.RemoveDatabaseResponse\"6\xd2\xf3\x18\x0ehosting.manage\xd8\xf3\x18\x01\xea\xf3\x18\x1c\n" +
+	"\tdatabases2\x0f/databases/{id}\x12\xc1\x01\n" +
+	"\x12CreateDatabaseUser\x12/.innkeeper.hosting.v1.CreateDatabaseUserRequest\x1a0.innkeeper.hosting.v1.CreateDatabaseUserResponse\"H\xd2\xf3\x18\x0ehosting.manage\xea\xf3\x182\n" +
+	"\tdatabases\x1a%/projects/{project_id}/database-users\x12\xb9\x01\n" +
+	"\x11SetDatabaseGrants\x12..innkeeper.hosting.v1.SetDatabaseGrantsRequest\x1a/.innkeeper.hosting.v1.SetDatabaseGrantsResponse\"C\xd2\xf3\x18\x0ehosting.manage\xea\xf3\x18-\n" +
+	"\tdatabases\" /database-users/{user_id}/grants\x12\xcb\x01\n" +
+	"\x15ResetDatabasePassword\x122.innkeeper.hosting.v1.ResetDatabasePasswordRequest\x1a3.innkeeper.hosting.v1.ResetDatabasePasswordResponse\"I\xd2\xf3\x18\x0ehosting.manage\xea\xf3\x183\n" +
+	"\tdatabases\x1a&/database-users/{user_id}/new-password\x12\xbf\x01\n" +
+	"\x11ReadDatabaseSizes\x12..innkeeper.hosting.v1.ReadDatabaseSizesRequest\x1a/.innkeeper.hosting.v1.ReadDatabaseSizesResponse\"I\xd2\xf3\x18\fhosting.read\xea\xf3\x182\n" +
+	"\tdatabases\x12%/projects/{project_id}/database-sizes\x90\x02\x01\x12\x85\x01\n" +
+	"\x10OpenDatabaseTool\x12-.innkeeper.hosting.v1.OpenDatabaseToolRequest\x1a..innkeeper.hosting.v1.OpenDatabaseToolResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\xb0\x01\n" +
+	"\x12RemoveDatabaseUser\x12/.innkeeper.hosting.v1.RemoveDatabaseUserRequest\x1a0.innkeeper.hosting.v1.RemoveDatabaseUserResponse\"7\xd2\xf3\x18\x0ehosting.manage\xea\xf3\x18!\n" +
+	"\tdatabases2\x14/database-users/{id}B\xe5\x01\n" +
 	"\x18com.innkeeper.hosting.v1B\x0eDatabasesProtoP\x01ZGgithub.com/yacineoualid/innkeeper/gen/go/innkeeper/hosting/v1;hostingv1\xa2\x02\x03IHX\xaa\x02\x14Innkeeper.Hosting.V1\xca\x02\x14Innkeeper\\Hosting\\V1\xe2\x02 Innkeeper\\Hosting\\V1\\GPBMetadata\xea\x02\x16Innkeeper::Hosting::V1b\x06proto3"
 
 var (

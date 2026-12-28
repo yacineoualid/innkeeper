@@ -213,7 +213,7 @@ func (q *Queries) OwnerOfOrder(ctx context.Context, arg OwnerOfOrderParams) (Own
 }
 
 const peopleWithEmail = `-- name: PeopleWithEmail :many
-SELECT id, email, name, webauthn_handle, created_at, disabled_at, email_confirmed_at FROM users WHERE lower(email) = lower($1) ORDER BY email_confirmed_at NULLS LAST, created_at, id
+SELECT id, email, name, webauthn_handle, created_at, disabled_at, email_confirmed_at, program FROM users WHERE lower(email) = lower($1) ORDER BY email_confirmed_at NULLS LAST, created_at, id
 `
 
 // All accounts that say that an address is theirs.
@@ -234,6 +234,7 @@ func (q *Queries) PeopleWithEmail(ctx context.Context, email string) ([]User, er
 			&i.CreatedAt,
 			&i.DisabledAt,
 			&i.EmailConfirmedAt,
+			&i.Program,
 		); err != nil {
 			return nil, err
 		}

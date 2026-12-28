@@ -17,16 +17,28 @@ service HostingService {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "hosting.read";
     option (innkeeper.options.v1.own) = true;
+    option (innkeeper.options.v1.program) = {
+      area: "projects"
+      get: "/projects"
+    };
   }
   // CreateAccount creates an account on a web server. Its server creates
   // the Linux user shortly after.
   rpc CreateAccount(CreateAccountRequest) returns (CreateAccountResponse) {
     option (innkeeper.options.v1.permission) = "projects.manage";
+    option (innkeeper.options.v1.program) = {
+      area: "projects"
+      post: "/projects"
+    };
   }
   // UpdateAccount changes an account's limits. It fails with
   // FailedPrecondition when the account's server was removed.
   rpc UpdateAccount(UpdateAccountRequest) returns (UpdateAccountResponse) {
     option (innkeeper.options.v1.permission) = "projects.manage";
+    option (innkeeper.options.v1.program) = {
+      area: "projects"
+      patch: "/projects/{id}"
+    };
   }
   // RemoveAccount removes an account: its server deletes the Linux user,
   // its home directory and its limits. If there is a place for backups, a last
@@ -36,10 +48,18 @@ service HostingService {
   rpc RemoveAccount(RemoveAccountRequest) returns (RemoveAccountResponse) {
     option (innkeeper.options.v1.permission) = "projects.manage";
     option (innkeeper.options.v1.step_up) = true;
+    option (innkeeper.options.v1.program) = {
+      area: "projects"
+      delete: "/projects/{id}"
+    };
   }
   // KeepAccount keeps an account that waits for its last backup to be removed.
   rpc KeepAccount(KeepAccountRequest) returns (KeepAccountResponse) {
     option (innkeeper.options.v1.permission) = "projects.manage";
+    option (innkeeper.options.v1.program) = {
+      area: "projects"
+      post: "/projects/{id}/keep"
+    };
   }
   // SuspendAccount stops an account and removes nothing (ADR-0044): its sites are
   // closed, nothing of it runs, and nobody signs in as it or to its mailboxes. Its
@@ -48,12 +68,20 @@ service HostingService {
   rpc SuspendAccount(SuspendAccountRequest) returns (SuspendAccountResponse) {
     option (innkeeper.options.v1.permission) = "projects.manage";
     option (innkeeper.options.v1.step_up) = true;
+    option (innkeeper.options.v1.program) = {
+      area: "projects"
+      post: "/projects/{id}/suspend"
+    };
   }
   // ResumeAccount lets a suspended account go on, as it was. One for which a bill is not paid
   // stays suspended for that: FailedPrecondition if that is the only reason.
   rpc ResumeAccount(ResumeAccountRequest) returns (ResumeAccountResponse) {
     option (innkeeper.options.v1.permission) = "projects.manage";
     option (innkeeper.options.v1.step_up) = true;
+    option (innkeeper.options.v1.program) = {
+      area: "projects"
+      post: "/projects/{id}/resume"
+    };
   }
 }
 

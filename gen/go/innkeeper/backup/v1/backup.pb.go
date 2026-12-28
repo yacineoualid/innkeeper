@@ -3769,11 +3769,14 @@ const file_innkeeper_backup_v1_backup_proto_rawDesc = "" +
 	"\x15RESTORE_STATE_RUNNING\x10\x03\x12\x1b\n" +
 	"\x17RESTORE_STATE_SUCCEEDED\x10\x04\x12\x1c\n" +
 	"\x18RESTORE_STATE_INCOMPLETE\x10\x05\x12\x18\n" +
-	"\x14RESTORE_STATE_FAILED\x10\x062\x84\x13\n" +
-	"\rBackupService\x12u\n" +
-	"\vListBackups\x12'.innkeeper.backup.v1.ListBackupsRequest\x1a(.innkeeper.backup.v1.ListBackupsResponse\"\x13\xd2\xf3\x18\fhosting.read\x90\x02\x01\x12t\n" +
-	"\vStartBackup\x12'.innkeeper.backup.v1.StartBackupRequest\x1a(.innkeeper.backup.v1.StartBackupResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\x86\x01\n" +
-	"\x11SetNightlyBackups\x12-.innkeeper.backup.v1.SetNightlyBackupsRequest\x1a..innkeeper.backup.v1.SetNightlyBackupsResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\x81\x01\n" +
+	"\x14RESTORE_STATE_FAILED\x10\x062\xb3\x14\n" +
+	"\rBackupService\x12\xa2\x01\n" +
+	"\vListBackups\x12'.innkeeper.backup.v1.ListBackupsRequest\x1a(.innkeeper.backup.v1.ListBackupsResponse\"@\xd2\xf3\x18\fhosting.read\xea\xf3\x18)\n" +
+	"\abackups\x12\x1e/projects/{account_id}/backups\x90\x02\x01\x12\xa1\x01\n" +
+	"\vStartBackup\x12'.innkeeper.backup.v1.StartBackupRequest\x1a(.innkeeper.backup.v1.StartBackupResponse\"?\xd2\xf3\x18\x0ehosting.manage\xea\xf3\x18)\n" +
+	"\abackups\x1a\x1e/projects/{account_id}/backups\x12\xbb\x01\n" +
+	"\x11SetNightlyBackups\x12-.innkeeper.backup.v1.SetNightlyBackupsRequest\x1a..innkeeper.backup.v1.SetNightlyBackupsResponse\"G\xd2\xf3\x18\x0ehosting.manage\xea\xf3\x181\n" +
+	"\abackups\"&/projects/{account_id}/backups/nightly\x12\x81\x01\n" +
 	"\x0fListBackupFiles\x12+.innkeeper.backup.v1.ListBackupFilesRequest\x1a,.innkeeper.backup.v1.ListBackupFilesResponse\"\x13\xd2\xf3\x18\fbackups.take\x90\x02\x01\x12\x8d\x01\n" +
 	"\x13ListBackupDatabases\x12/.innkeeper.backup.v1.ListBackupDatabasesRequest\x1a0.innkeeper.backup.v1.ListBackupDatabasesResponse\"\x13\xd2\xf3\x18\fbackups.take\x90\x02\x01\x12\x99\x01\n" +
 	"\x17ListBackupContainerApps\x123.innkeeper.backup.v1.ListBackupContainerAppsRequest\x1a4.innkeeper.backup.v1.ListBackupContainerAppsResponse\"\x13\xd2\xf3\x18\fbackups.take\x90\x02\x01\x12\x8d\x01\n" +
@@ -3783,8 +3786,9 @@ const file_innkeeper_backup_v1_backup_proto_rawDesc = "" +
 	"\x13ListRemovedProjects\x12/.innkeeper.backup.v1.ListRemovedProjectsRequest\x1a0.innkeeper.backup.v1.ListRemovedProjectsResponse\"\x14\xd2\xf3\x18\rprojects.read\x90\x02\x01\x12~\n" +
 	"\x0eRestoreProject\x12*.innkeeper.backup.v1.RestoreProjectRequest\x1a+.innkeeper.backup.v1.RestoreProjectResponse\"\x13\xd2\xf3\x18\x0fprojects.manage\x12~\n" +
 	"\x0eReleaseProject\x12*.innkeeper.backup.v1.ReleaseProjectRequest\x1a+.innkeeper.backup.v1.ReleaseProjectResponse\"\x13\xd2\xf3\x18\x0fprojects.manage\x12\x94\x01\n" +
-	"\x14DeleteRemovedProject\x120.innkeeper.backup.v1.DeleteRemovedProjectRequest\x1a1.innkeeper.backup.v1.DeleteRemovedProjectResponse\"\x17\xd2\xf3\x18\x0fprojects.manage\xd8\xf3\x18\x01\x12\x8b\x01\n" +
-	"\x12ListBackupProblems\x12..innkeeper.backup.v1.ListBackupProblemsRequest\x1a/.innkeeper.backup.v1.ListBackupProblemsResponse\"\x14\xd2\xf3\x18\rprojects.read\x90\x02\x01\x12y\n" +
+	"\x14DeleteRemovedProject\x120.innkeeper.backup.v1.DeleteRemovedProjectRequest\x1a1.innkeeper.backup.v1.DeleteRemovedProjectResponse\"\x17\xd2\xf3\x18\x0fprojects.manage\xd8\xf3\x18\x01\x12\xa9\x01\n" +
+	"\x12ListBackupProblems\x12..innkeeper.backup.v1.ListBackupProblemsRequest\x1a/.innkeeper.backup.v1.ListBackupProblemsResponse\"2\xd2\xf3\x18\rprojects.read\xea\xf3\x18\x1a\n" +
+	"\x06alerts\x12\x10/backup-problems\x90\x02\x01\x12y\n" +
 	"\fGetOwnBackup\x12(.innkeeper.backup.v1.GetOwnBackupRequest\x1a).innkeeper.backup.v1.GetOwnBackupResponse\"\x14\xd2\xf3\x18\rsettings.read\x90\x02\x01\x12~\n" +
 	"\x0eStartOwnBackup\x12*.innkeeper.backup.v1.StartOwnBackupRequest\x1a+.innkeeper.backup.v1.StartOwnBackupResponse\"\x13\xd2\xf3\x18\x0fsettings.manage\x12\x7f\n" +
 	"\x0eGetRecoveryKit\x12*.innkeeper.backup.v1.GetRecoveryKitRequest\x1a+.innkeeper.backup.v1.GetRecoveryKitResponse\"\x14\xd2\xf3\x18\frecovery.kit\xd8\xf3\x18\x01\x12\x7f\n" +

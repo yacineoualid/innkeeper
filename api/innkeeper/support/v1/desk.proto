@@ -14,6 +14,10 @@ service DeskService {
   rpc ListTickets(ListTicketsRequest) returns (ListTicketsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "support.read";
+    option (innkeeper.options.v1.program) = {
+      area: "tickets"
+      get: "/tickets"
+    };
   }
 
   // CountTickets says how many wait, for the menu.
@@ -25,17 +29,29 @@ service DeskService {
   rpc ReadTicket(ReadTicketRequest) returns (ReadTicketResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "support.read";
+    option (innkeeper.options.v1.program) = {
+      area: "tickets"
+      get: "/tickets/{id}"
+    };
   }
 
   // WriteTicket begins one for a customer, such as after a call.
   rpc WriteTicket(WriteTicketRequest) returns (WriteTicketResponse) {
     option (innkeeper.options.v1.permission) = "support.answer";
+    option (innkeeper.options.v1.program) = {
+      area: "tickets"
+      post: "/tickets"
+    };
   }
 
   // AnswerTicket writes to whoever asked. It is refused if somebody has written since the caller
   // last read the ticket.
   rpc AnswerTicket(AnswerTicketRequest) returns (AnswerTicketResponse) {
     option (innkeeper.options.v1.permission) = "support.answer";
+    option (innkeeper.options.v1.program) = {
+      area: "tickets"
+      post: "/tickets/{id}/answers"
+    };
   }
 
   // ReadTicketSecret returns something secret that came with a message. The audit log says who read it.
@@ -46,6 +62,10 @@ service DeskService {
   // NoteTicket writes something down that only the staff read.
   rpc NoteTicket(NoteTicketRequest) returns (NoteTicketResponse) {
     option (innkeeper.options.v1.permission) = "support.answer";
+    option (innkeeper.options.v1.program) = {
+      area: "tickets"
+      post: "/tickets/{id}/notes"
+    };
   }
 
   // KeepAnswer keeps an answer that somebody has begun, so that others see that.
@@ -60,11 +80,19 @@ service DeskService {
 
   rpc ChangeTicket(ChangeTicketRequest) returns (ChangeTicketResponse) {
     option (innkeeper.options.v1.permission) = "support.answer";
+    option (innkeeper.options.v1.program) = {
+      area: "tickets"
+      patch: "/tickets/{id}"
+    };
   }
 
   // CloseTicket closes one, or has it wait for the host again.
   rpc CloseTicket(CloseTicketRequest) returns (CloseTicketResponse) {
     option (innkeeper.options.v1.permission) = "support.answer";
+    option (innkeeper.options.v1.program) = {
+      area: "tickets"
+      put: "/tickets/{id}/closed"
+    };
   }
 
   // SetTicketCustomer says whose a ticket is that came by email. Then their owners read it, and so does

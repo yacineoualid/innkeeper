@@ -2605,18 +2605,27 @@ const file_innkeeper_hosting_v1_containers_proto_rawDesc = "" +
 	"\x12ComposeFindingKind\x12$\n" +
 	" COMPOSE_FINDING_KIND_UNSPECIFIED\x10\x00\x12\"\n" +
 	"\x1eCOMPOSE_FINDING_KIND_NO_EFFECT\x10\x01\x12 \n" +
-	"\x1cCOMPOSE_FINDING_KIND_REFUSED\x10\x022\xb6\x0e\n" +
-	"\x13ContainerAppService\x12\x89\x01\n" +
-	"\x11ListContainerApps\x12..innkeeper.hosting.v1.ListContainerAppsRequest\x1a/.innkeeper.hosting.v1.ListContainerAppsResponse\"\x13\xd2\xf3\x18\fhosting.read\x90\x02\x01\x12\x85\x01\n" +
-	"\x10CheckComposeFile\x12-.innkeeper.hosting.v1.CheckComposeFileRequest\x1a..innkeeper.hosting.v1.CheckComposeFileResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\x8b\x01\n" +
-	"\x12CreateContainerApp\x12/.innkeeper.hosting.v1.CreateContainerAppRequest\x1a0.innkeeper.hosting.v1.CreateContainerAppResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\x8b\x01\n" +
-	"\x12UpdateContainerApp\x12/.innkeeper.hosting.v1.UpdateContainerAppRequest\x1a0.innkeeper.hosting.v1.UpdateContainerAppResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\x8b\x01\n" +
-	"\x12RemoveContainerApp\x12/.innkeeper.hosting.v1.RemoveContainerAppRequest\x1a0.innkeeper.hosting.v1.RemoveContainerAppResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\x88\x01\n" +
-	"\x11StartContainerApp\x12..innkeeper.hosting.v1.StartContainerAppRequest\x1a/.innkeeper.hosting.v1.StartContainerAppResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\x85\x01\n" +
-	"\x10StopContainerApp\x12-.innkeeper.hosting.v1.StopContainerAppRequest\x1a..innkeeper.hosting.v1.StopContainerAppResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\x8e\x01\n" +
-	"\x13RestartContainerApp\x120.innkeeper.hosting.v1.RestartContainerAppRequest\x1a1.innkeeper.hosting.v1.RestartContainerAppResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\x94\x01\n" +
-	"\x15UpdateContainerImages\x122.innkeeper.hosting.v1.UpdateContainerImagesRequest\x1a3.innkeeper.hosting.v1.UpdateContainerImagesResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\x86\x01\n" +
-	"\x10ReadContainerLog\x12-.innkeeper.hosting.v1.ReadContainerLogRequest\x1a..innkeeper.hosting.v1.ReadContainerLogResponse\"\x13\xd2\xf3\x18\fhosting.read\x90\x02\x01\x12\x83\x01\n" +
+	"\x1cCOMPOSE_FINDING_KIND_REFUSED\x10\x022\x9d\x11\n" +
+	"\x13ContainerAppService\x12\xba\x01\n" +
+	"\x11ListContainerApps\x12..innkeeper.hosting.v1.ListContainerAppsRequest\x1a/.innkeeper.hosting.v1.ListContainerAppsResponse\"D\xd2\xf3\x18\fhosting.read\xea\xf3\x18-\n" +
+	"\x04apps\x12%/projects/{project_id}/container-apps\x90\x02\x01\x12\x85\x01\n" +
+	"\x10CheckComposeFile\x12-.innkeeper.hosting.v1.CheckComposeFileRequest\x1a..innkeeper.hosting.v1.CheckComposeFileResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\xbc\x01\n" +
+	"\x12CreateContainerApp\x12/.innkeeper.hosting.v1.CreateContainerAppRequest\x1a0.innkeeper.hosting.v1.CreateContainerAppResponse\"C\xd2\xf3\x18\x0ehosting.manage\xea\xf3\x18-\n" +
+	"\x04apps\x1a%/projects/{project_id}/container-apps\x12\xab\x01\n" +
+	"\x12UpdateContainerApp\x12/.innkeeper.hosting.v1.UpdateContainerAppRequest\x1a0.innkeeper.hosting.v1.UpdateContainerAppResponse\"2\xd2\xf3\x18\x0ehosting.manage\xea\xf3\x18\x1c\n" +
+	"\x04apps*\x14/container-apps/{id}\x12\xab\x01\n" +
+	"\x12RemoveContainerApp\x12/.innkeeper.hosting.v1.RemoveContainerAppRequest\x1a0.innkeeper.hosting.v1.RemoveContainerAppResponse\"2\xd2\xf3\x18\x0ehosting.manage\xea\xf3\x18\x1c\n" +
+	"\x04apps2\x14/container-apps/{id}\x12\xae\x01\n" +
+	"\x11StartContainerApp\x12..innkeeper.hosting.v1.StartContainerAppRequest\x1a/.innkeeper.hosting.v1.StartContainerAppResponse\"8\xd2\xf3\x18\x0ehosting.manage\xea\xf3\x18\"\n" +
+	"\x04apps\x1a\x1a/container-apps/{id}/start\x12\xaa\x01\n" +
+	"\x10StopContainerApp\x12-.innkeeper.hosting.v1.StopContainerAppRequest\x1a..innkeeper.hosting.v1.StopContainerAppResponse\"7\xd2\xf3\x18\x0ehosting.manage\xea\xf3\x18!\n" +
+	"\x04apps\x1a\x19/container-apps/{id}/stop\x12\xb6\x01\n" +
+	"\x13RestartContainerApp\x120.innkeeper.hosting.v1.RestartContainerAppRequest\x1a1.innkeeper.hosting.v1.RestartContainerAppResponse\":\xd2\xf3\x18\x0ehosting.manage\xea\xf3\x18$\n" +
+	"\x04apps\x1a\x1c/container-apps/{id}/restart\x12\xc2\x01\n" +
+	"\x15UpdateContainerImages\x122.innkeeper.hosting.v1.UpdateContainerImagesRequest\x1a3.innkeeper.hosting.v1.UpdateContainerImagesResponse\"@\xd2\xf3\x18\x0ehosting.manage\xea\xf3\x18*\n" +
+	"\x04apps\x1a\"/container-apps/{id}/update-images\x12\xaa\x01\n" +
+	"\x10ReadContainerLog\x12-.innkeeper.hosting.v1.ReadContainerLogRequest\x1a..innkeeper.hosting.v1.ReadContainerLogResponse\"7\xd2\xf3\x18\fhosting.read\xea\xf3\x18 \n" +
+	"\x04apps\x12\x18/container-apps/{id}/log\x90\x02\x01\x12\x83\x01\n" +
 	"\x0fReadVolumeSizes\x12,.innkeeper.hosting.v1.ReadVolumeSizesRequest\x1a-.innkeeper.hosting.v1.ReadVolumeSizesResponse\"\x13\xd2\xf3\x18\fhosting.read\x90\x02\x01\x12\x85\x01\n" +
 	"\x10SetRegistryLogin\x12-.innkeeper.hosting.v1.SetRegistryLoginRequest\x1a..innkeeper.hosting.v1.SetRegistryLoginResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\x8e\x01\n" +
 	"\x13RemoveRegistryLogin\x120.innkeeper.hosting.v1.RemoveRegistryLoginRequest\x1a1.innkeeper.hosting.v1.RemoveRegistryLoginResponse\"\x12\xd2\xf3\x18\x0ehosting.manageB\xe6\x01\n" +

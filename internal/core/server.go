@@ -66,6 +66,9 @@ type Config struct {
 	// PeopleLimiter caps the calls of each person who is not on the staff.
 	// With nil, New uses auth.DefaultPeopleBurst and auth.DefaultPeopleRefill.
 	PeopleLimiter *auth.Limiter
+	// ProgramLimiter caps the calls of each program that comes with a key. With nil, it has the
+	// same defaults as people.
+	ProgramLimiter *auth.Limiter
 	// Interceptors see each call after its access rule was checked, with the
 	// principal of whoever is signed in.
 	Interceptors []connect.ServerInterceptor
@@ -106,6 +109,9 @@ func New(cfg Config, log *slog.Logger) (*Server, error) {
 	}
 	if cfg.PeopleLimiter == nil {
 		cfg.PeopleLimiter = auth.NewLimiter(auth.DefaultPeopleBurst, auth.DefaultPeopleRefill, nil)
+	}
+	if cfg.ProgramLimiter == nil {
+		cfg.ProgramLimiter = auth.NewLimiter(auth.DefaultPeopleBurst, auth.DefaultPeopleRefill, nil)
 	}
 	// Every method linked into the binary must say who may call it.
 	if err := auth.CheckRules(protoregistry.GlobalFiles); err != nil {
@@ -206,7 +212,7 @@ func (s *Server) serveUntil(ctx context.Context, srv *http.Server, serve func() 
 
 func newHandler(cfg Config, log *slog.Logger) http.Handler {
 	rpc := connect.NewServer(append([]connect.ServerInterceptor{auth.NewInterceptor(auth.Checks{
-		Authenticator: cfg.Authenticator, Access: cfg.Access, Looks: cfg.Looks, Public: cfg.PublicLimiter, People: cfg.PeopleLimiter, Log: log,
+		Authenticator: cfg.Authenticator, Access: cfg.Access, Looks: cfg.Looks, Public: cfg.PublicLimiter, People: cfg.PeopleLimiter, Programs: cfg.ProgramLimiter, Log: log,
 		Own: map[string]*auth.Limiter{shopv1connect.ShopServiceName: cfg.ShopLimiter},
 	})}, cfg.Interceptors...)...)
 	systemv1connect.RegisterSystemServiceHandler(rpc, systemService{})

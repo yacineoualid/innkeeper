@@ -15,6 +15,10 @@ service WordPressService {
   rpc ReadWordPress(ReadWordPressRequest) returns (ReadWordPressResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "hosting.read";
+    option (innkeeper.options.v1.program) = {
+      area: "sites"
+      get: "/sites/{site_id}/wordpress"
+    };
   }
   // SignInToWordPress returns what signs the caller in to a site's
   // dashboard as one of its administrators, once and within a minute. It is
@@ -27,6 +31,10 @@ service WordPressService {
   // worked before and does not afterwards.
   rpc UpdateWordPress(UpdateWordPressRequest) returns (UpdateWordPressResponse) {
     option (innkeeper.options.v1.permission) = "hosting.manage";
+    option (innkeeper.options.v1.program) = {
+      area: "sites"
+      post: "/sites/{site_id}/wordpress/update"
+    };
   }
   // UndoWordPressUpdate puts the copy from before the last change back. What
   // was written to the site since then is lost.
@@ -44,6 +52,10 @@ service WordPressService {
   rpc ReadWordPressJob(ReadWordPressJobRequest) returns (ReadWordPressJobResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "hosting.read";
+    option (innkeeper.options.v1.program) = {
+      area: "sites"
+      get: "/sites/{site_id}/wordpress/job"
+    };
   }
 }
 

@@ -1985,16 +1985,20 @@ const file_innkeeper_monitor_v1_monitor_proto_rawDesc = "" +
 	"\x0fTIME_RANGE_HOUR\x10\x01\x12\x12\n" +
 	"\x0eTIME_RANGE_DAY\x10\x02\x12\x13\n" +
 	"\x0fTIME_RANGE_WEEK\x10\x03\x12\x16\n" +
-	"\x12TIME_RANGE_QUARTER\x10\x042\xa3\x06\n" +
-	"\x0eMonitorService\x12\x84\x01\n" +
-	"\x10GetServerMetrics\x12-.innkeeper.monitor.v1.GetServerMetricsRequest\x1a..innkeeper.monitor.v1.GetServerMetricsResponse\"\x11\xd2\xf3\x18\n" +
-	"nodes.read\x90\x02\x01\x12\x89\x01\n" +
-	"\x11GetProjectMetrics\x12..innkeeper.monitor.v1.GetProjectMetricsRequest\x1a/.innkeeper.monitor.v1.GetProjectMetricsResponse\"\x13\xd2\xf3\x18\fhosting.read\x90\x02\x01\x12\x83\x01\n" +
-	"\x0fListSiteTraffic\x12,.innkeeper.monitor.v1.ListSiteTrafficRequest\x1a-.innkeeper.monitor.v1.ListSiteTrafficResponse\"\x13\xd2\xf3\x18\fhosting.read\x90\x02\x01\x12t\n" +
+	"\x12TIME_RANGE_QUARTER\x10\x042\xb5\a\n" +
+	"\x0eMonitorService\x12\xad\x01\n" +
+	"\x10GetServerMetrics\x12-.innkeeper.monitor.v1.GetServerMetricsRequest\x1a..innkeeper.monitor.v1.GetServerMetricsResponse\":\xd2\xf3\x18\n" +
+	"nodes.read\xea\xf3\x18%\n" +
+	"\aservers\x12\x1a/servers/{node_id}/numbers\x90\x02\x01\x12\xb7\x01\n" +
+	"\x11GetProjectMetrics\x12..innkeeper.monitor.v1.GetProjectMetricsRequest\x1a/.innkeeper.monitor.v1.GetProjectMetricsResponse\"A\xd2\xf3\x18\fhosting.read\xea\xf3\x18*\n" +
+	"\bprojects\x12\x1e/projects/{account_id}/numbers\x90\x02\x01\x12\x83\x01\n" +
+	"\x0fListSiteTraffic\x12,.innkeeper.monitor.v1.ListSiteTrafficRequest\x1a-.innkeeper.monitor.v1.ListSiteTrafficResponse\"\x13\xd2\xf3\x18\fhosting.read\x90\x02\x01\x12\x89\x01\n" +
 	"\n" +
-	"ListAlerts\x12'.innkeeper.monitor.v1.ListAlertsRequest\x1a(.innkeeper.monitor.v1.ListAlertsResponse\"\x13\xd2\xf3\x18\fhosting.read\x90\x02\x01\x12\x7f\n" +
-	"\x0eSetSiteWatched\x12+.innkeeper.monitor.v1.SetSiteWatchedRequest\x1a,.innkeeper.monitor.v1.SetSiteWatchedResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\x80\x01\n" +
-	"\x0eGetSiteTraffic\x12+.innkeeper.monitor.v1.GetSiteTrafficRequest\x1a,.innkeeper.monitor.v1.GetSiteTrafficResponse\"\x13\xd2\xf3\x18\fhosting.read\x90\x02\x01B\xe3\x01\n" +
+	"ListAlerts\x12'.innkeeper.monitor.v1.ListAlertsRequest\x1a(.innkeeper.monitor.v1.ListAlertsResponse\"(\xd2\xf3\x18\fhosting.read\xea\xf3\x18\x11\n" +
+	"\x06alerts\x12\a/alerts\x90\x02\x01\x12\x7f\n" +
+	"\x0eSetSiteWatched\x12+.innkeeper.monitor.v1.SetSiteWatchedRequest\x1a,.innkeeper.monitor.v1.SetSiteWatchedResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\xa5\x01\n" +
+	"\x0eGetSiteTraffic\x12+.innkeeper.monitor.v1.GetSiteTrafficRequest\x1a,.innkeeper.monitor.v1.GetSiteTrafficResponse\"8\xd2\xf3\x18\fhosting.read\xea\xf3\x18!\n" +
+	"\x05sites\x12\x18/sites/{site_id}/traffic\x90\x02\x01B\xe3\x01\n" +
 	"\x18com.innkeeper.monitor.v1B\fMonitorProtoP\x01ZGgithub.com/yacineoualid/innkeeper/gen/go/innkeeper/monitor/v1;monitorv1\xa2\x02\x03IMX\xaa\x02\x14Innkeeper.Monitor.V1\xca\x02\x14Innkeeper\\Monitor\\V1\xe2\x02 Innkeeper\\Monitor\\V1\\GPBMetadata\xea\x02\x16Innkeeper::Monitor::V1b\x06proto3"
 
 var (

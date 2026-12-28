@@ -616,9 +616,9 @@ func stringOf(s *string) string {
 func permissionsIn(r db.ListHostingAccountsRow, p *auth.Principal) []string {
 	var out []string
 	for _, perm := range []string{
-		auth.PermHostingRead, auth.PermHostingManage, auth.PermBackupsTake, auth.PermProjectsMake, auth.PermPeopleRead, auth.PermPeopleManage, auth.PermBillingRead, auth.PermBillingManage, auth.PermTermsAgree,
+		auth.PermHostingRead, auth.PermHostingManage, auth.PermBackupsTake, auth.PermProjectsMake, auth.PermPeopleRead, auth.PermPeopleManage, auth.PermBillingRead, auth.PermBillingManage, auth.PermTermsAgree, auth.PermProgramsManage,
 	} {
-		theirs := p.Look != nil && p.Look.Can(perm) || auth.CustomerCan(r.CustomerRole, perm) || auth.GuestCan(r.GuestRole, perm)
+		theirs := p.CanThere(perm) || auth.CustomerCan(r.CustomerRole, perm) || auth.GuestCan(r.GuestRole, perm)
 		if p.Can(perm) || theirs && (r.SuspendedAt == nil || auth.WhileSuspended(perm, r.SuspendedByStaff)) {
 			out = append(out, perm)
 		}

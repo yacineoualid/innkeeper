@@ -19,6 +19,7 @@ func TestSecrets(t *testing.T) {
 		"-----BEGIN RSA PRIVATE KEY-----\nMIIE\nabcd\n-----END RSA PRIVATE KEY-----\nafter": "MIIE",
 		"-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNz":                                     "b3Bl",
 		"key sk-ant-api03-abcdefghijklmnop":                                                 "abcdefgh",
+		"curl -H 'X-Key: ikp_abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzab'":       "abcdef",
 		"ghp_abcdefghijklmnopqrstuvwxyz0123":                                                "abcdef",
 		"AKIAIOSFODNN7EXAMPLE":                                                              "IOSF",
 		"eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.abc":                                          "eyJ",

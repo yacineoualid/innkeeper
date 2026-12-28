@@ -71,6 +71,7 @@ var scoped = []optionsv1.Names{
 	optionsv1.Names_NAMES_PROJECT, optionsv1.Names_NAMES_SITE, optionsv1.Names_NAMES_PROCESS, optionsv1.Names_NAMES_CONTAINER_APP,
 	optionsv1.Names_NAMES_DATABASE, optionsv1.Names_NAMES_DATABASE_USER, optionsv1.Names_NAMES_SSH_KEY, optionsv1.Names_NAMES_BACKUP,
 	optionsv1.Names_NAMES_CUSTOMER, optionsv1.Names_NAMES_INVITATION, optionsv1.Names_NAMES_ZONE, optionsv1.Names_NAMES_MAIL_DOMAIN, optionsv1.Names_NAMES_MAILBOX,
+	optionsv1.Names_NAMES_PROGRAM,
 }
 
 // about reports whether a method is about a project or something in one, or
@@ -181,6 +182,10 @@ type hotel struct {
 	sessions map[string]string
 	// looks are the looks at a customer's panel that their calls belong to.
 	looks map[string]string
+	// keys are those of programs by name.
+	keys map[string]string
+	// routes are what there is beside the API.
+	routes map[string]http.Handler
 }
 
 func (h *hotel) one(sql string, args ...any) uuid.UUID {
@@ -244,6 +249,8 @@ func (h *hotel) project(name string, node, customer, place uuid.UUID) things {
 		VALUES ($1, $2, 'ik1', 'p', 'x', now(), now()) RETURNING id`, p, name+".example")
 	t[optionsv1.Names_NAMES_MAIL_DOMAIN] = m.String()
 	t[optionsv1.Names_NAMES_MAILBOX] = h.one(`INSERT INTO mailboxes (domain_id, name, size_bytes, created_at) VALUES ($1, 'anna', 1073741824, now()) RETURNING id`, m).String()
+	program := h.one(`INSERT INTO users (email, name, webauthn_handle, program) VALUES ($1, 'Robot', $2, true) RETURNING id`, name+"@program.invalid", []byte("program-"+name))
+	t[optionsv1.Names_NAMES_PROGRAM] = h.one(`INSERT INTO programs (id, customer_id, may, created_at) VALUES ($1, $2, '{}', now()) RETURNING id`, program, customer).String()
 	h.one(`INSERT INTO alerts (kind, subject, node_id, account_id, grave, summary, began_at) VALUES ('project', $1, $2, $3, true, 'it is full', now()) RETURNING id`, name, node, p)
 	return t
 }
@@ -271,7 +278,11 @@ func (h *hotel) call(who string, m method, body []byte) answer {
 		h.t.Fatal(err)
 	}
 	req.Header.Set("Content-Type", contentType)
-	req.AddCookie(&http.Cookie{Name: identity.CookieNameSecure, Value: h.sessions[who]})
+	if key := h.keys[who]; key != "" {
+		req.Header.Set("Authorization", "Bearer "+key)
+	} else {
+		req.AddCookie(&http.Cookie{Name: identity.CookieNameSecure, Value: h.sessions[who]})
+	}
 	if id := h.looks[who]; id != "" {
 		req.Header.Set(auth.LookHeader, id)
 	}
@@ -317,7 +328,7 @@ func (h *hotel) call(who string, m method, body []byte) answer {
 func newHotel(t *testing.T) (h *hotel, annas, berts, berts2 things) {
 	t.Helper()
 	log := slog.New(slog.DiscardHandler)
-	h = &hotel{t: t, st: storetest.New(t), sessions: map[string]string{}, looks: map[string]string{}}
+	h = &hotel{t: t, st: storetest.New(t), sessions: map[string]string{}, looks: map[string]string{}, keys: map[string]string{}}
 	kek := bytes.Repeat([]byte{7}, secrets.KeySize)
 	keyring, err := secrets.NewKeyring(kek)
 	if err != nil {
@@ -328,13 +339,14 @@ func newHotel(t *testing.T) (h *hotel, annas, berts, berts2 things) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	h.routes = all.routes()
 	people, err := identity.New(h.st, identity.Config{PublicURL: o.publicURL}, log)
 	if err != nil {
 		t.Fatal(err)
 	}
 	srv, err := core.New(core.Config{
-		Authenticator: people, Access: all.access, Looks: all.access.Look, Routes: all.routes(), Inside: all.inside,
-		PeopleLimiter: auth.NewLimiter(1_000_000, time.Nanosecond, nil),
+		Authenticator: all.programs.Beside(people), Access: all.access, Looks: all.access.Look, Routes: all.routes(), Inside: all.inside,
+		PeopleLimiter: auth.NewLimiter(1_000_000, time.Nanosecond, nil), ProgramLimiter: auth.NewLimiter(1_000_000, time.Nanosecond, nil),
 		Register: func(server *connect.Server) {
 			people.Register(server, all.setup)
 			all.register(server, h.st, log)
@@ -465,7 +477,7 @@ func suspendedProject(t *testing.T, kind string) {
 		}
 		for _, way := range m.ways(berts) {
 			if len(way) == 0 || !slices.ContainsFunc(m.names, func(n optionsv1.Names) bool {
-				return way[n] != "" && n != optionsv1.Names_NAMES_CUSTOMER && n != optionsv1.Names_NAMES_INVITATION
+				return way[n] != "" && n != optionsv1.Names_NAMES_CUSTOMER && n != optionsv1.Names_NAMES_INVITATION && n != optionsv1.Names_NAMES_PROGRAM
 			}) {
 				continue // about the customer
 			}
@@ -507,7 +519,7 @@ func suspendedProject(t *testing.T, kind string) {
 func TestOneIsLetIn(t *testing.T) {
 	read, manage, take := auth.PermHostingRead, auth.PermHostingManage, auth.PermBackupsTake
 	for who, may := range map[string][]string{
-		"bert": {read, manage, take, auth.PermProjectsMake, auth.PermPeopleRead, auth.PermPeopleManage, auth.PermBillingRead, auth.PermBillingManage, auth.PermTermsAgree},
+		"bert": {read, manage, take, auth.PermProjectsMake, auth.PermPeopleRead, auth.PermPeopleManage, auth.PermBillingRead, auth.PermBillingManage, auth.PermTermsAgree, auth.PermProgramsManage},
 		"mia":  {read, manage, take, auth.PermPeopleRead},
 		"gus":  {read, manage, take},
 		"rita": {read},
@@ -530,7 +542,7 @@ func TestOneIsLetIn(t *testing.T) {
 					_, customer := way[optionsv1.Names_NAMES_CUSTOMER]
 					allowed := slices.Contains(may, m.rule.Permission)
 					switch {
-					case who == "gus" && customer && slices.Contains(m.names, optionsv1.Names_NAMES_CUSTOMER):
+					case who == "gus" && (customer && slices.Contains(m.names, optionsv1.Names_NAMES_CUSTOMER) || slices.Contains(m.names, optionsv1.Names_NAMES_PROGRAM)):
 						// He knows one project, and not whose it is.
 						if a.code != "not_found" || a.message != notYours {
 							t.Errorf("%s about the customer = %+v", m.name(), a)
@@ -559,7 +571,13 @@ func gone(h *hotel, m method, th things) bool {
 	if err := h.st.Pool().QueryRow(context.Background(), `SELECT count(*) FROM ssh_keys WHERE id = $1`, th[optionsv1.Names_NAMES_SSH_KEY]).Scan(&n); err != nil {
 		h.t.Fatal(err)
 	}
-	return n == 0 && slices.Contains(m.names, optionsv1.Names_NAMES_SSH_KEY)
+	if n == 0 && slices.Contains(m.names, optionsv1.Names_NAMES_SSH_KEY) {
+		return true
+	}
+	if err := h.st.Pool().QueryRow(context.Background(), `SELECT count(*) FROM users WHERE id = $1 AND disabled_at IS NULL`, th[optionsv1.Names_NAMES_PROGRAM]).Scan(&n); err != nil {
+		h.t.Fatal(err)
+	}
+	return n == 0 && slices.Contains(m.names, optionsv1.Names_NAMES_PROGRAM)
 }
 
 // TestStaffSeeAll: nothing changes for the staff.

@@ -862,14 +862,16 @@ const file_innkeeper_advice_v1_advice_proto_rawDesc = "" +
 	"\x18ADVICE_GRADE_UNSPECIFIED\x10\x00\x12\x14\n" +
 	"\x10ADVICE_GRADE_NOW\x10\x01\x12\x15\n" +
 	"\x11ADVICE_GRADE_SOON\x10\x02\x12\x17\n" +
-	"\x13ADVICE_GRADE_BETTER\x10\x032\xa9\x06\n" +
-	"\rAdviceService\x12p\n" +
+	"\x13ADVICE_GRADE_BETTER\x10\x032\xea\x06\n" +
+	"\rAdviceService\x12\x85\x01\n" +
 	"\n" +
-	"ListAdvice\x12&.innkeeper.advice.v1.ListAdviceRequest\x1a'.innkeeper.advice.v1.ListAdviceResponse\"\x11\xd2\xf3\x18\n" +
-	"nodes.read\x90\x02\x01\x12x\n" +
+	"ListAdvice\x12&.innkeeper.advice.v1.ListAdviceRequest\x1a'.innkeeper.advice.v1.ListAdviceResponse\"&\xd2\xf3\x18\n" +
+	"nodes.read\xea\xf3\x18\x11\n" +
+	"\x06alerts\x12\a/advice\x90\x02\x01\x12x\n" +
 	"\rPutAdviceAway\x12).innkeeper.advice.v1.PutAdviceAwayRequest\x1a*.innkeeper.advice.v1.PutAdviceAwayResponse\"\x10\xd2\xf3\x18\fnodes.manage\x12{\n" +
-	"\x0eTakeAdviceBack\x12*.innkeeper.advice.v1.TakeAdviceBackRequest\x1a+.innkeeper.advice.v1.TakeAdviceBackResponse\"\x10\xd2\xf3\x18\fnodes.manage\x12\x87\x01\n" +
-	"\x11ListProjectAdvice\x12-.innkeeper.advice.v1.ListProjectAdviceRequest\x1a..innkeeper.advice.v1.ListProjectAdviceResponse\"\x13\xd2\xf3\x18\fhosting.read\x90\x02\x01\x12\x8f\x01\n" +
+	"\x0eTakeAdviceBack\x12*.innkeeper.advice.v1.TakeAdviceBackRequest\x1a+.innkeeper.advice.v1.TakeAdviceBackResponse\"\x10\xd2\xf3\x18\fnodes.manage\x12\xb2\x01\n" +
+	"\x11ListProjectAdvice\x12-.innkeeper.advice.v1.ListProjectAdviceRequest\x1a..innkeeper.advice.v1.ListProjectAdviceResponse\">\xd2\xf3\x18\fhosting.read\xea\xf3\x18'\n" +
+	"\x06alerts\x12\x1d/projects/{project_id}/advice\x90\x02\x01\x12\x8f\x01\n" +
 	"\x14PutProjectAdviceAway\x120.innkeeper.advice.v1.PutProjectAdviceAwayRequest\x1a1.innkeeper.advice.v1.PutProjectAdviceAwayResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\x92\x01\n" +
 	"\x15TakeProjectAdviceBack\x121.innkeeper.advice.v1.TakeProjectAdviceBackRequest\x1a2.innkeeper.advice.v1.TakeProjectAdviceBackResponse\"\x12\xd2\xf3\x18\x0ehosting.manageB\xdb\x01\n" +
 	"\x17com.innkeeper.advice.v1B\vAdviceProtoP\x01ZEgithub.com/yacineoualid/innkeeper/gen/go/innkeeper/advice/v1;advicev1\xa2\x02\x03IAX\xaa\x02\x13Innkeeper.Advice.V1\xca\x02\x13Innkeeper\\Advice\\V1\xe2\x02\x1fInnkeeper\\Advice\\V1\\GPBMetadata\xea\x02\x15Innkeeper::Advice::V1b\x06proto3"

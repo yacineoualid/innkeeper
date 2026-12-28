@@ -82,6 +82,7 @@ function EventRow({ event }: { event: AuditEvent }) {
       <td className="whitespace-nowrap py-2 pe-4 text-fg-muted">{formatTime(event.occurredAt)}</td>
       <td className="py-2 pe-4">
         <p>{who}</p>
+        {event.actorIsProgram && <p className="text-xs text-fg-muted">A program</p>}
         {event.actorIp && <p className="font-mono text-xs text-fg-muted">{event.actorIp}</p>}
       </td>
       <td className="py-2 pe-4">

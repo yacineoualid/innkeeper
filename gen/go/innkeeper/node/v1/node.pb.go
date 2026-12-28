@@ -1604,10 +1604,11 @@ const file_innkeeper_node_v1_node_proto_rawDesc = "" +
 	"\x13EDGE_STATE_APPLYING\x10\x01\x12\x14\n" +
 	"\x10EDGE_STATE_READY\x10\x02\x12\x17\n" +
 	"\x13EDGE_STATE_DEGRADED\x10\x03\x12\x15\n" +
-	"\x11EDGE_STATE_FAILED\x10\x042\xd3\x05\n" +
-	"\vNodeService\x12i\n" +
-	"\tListNodes\x12#.innkeeper.node.v1.ListNodesRequest\x1a$.innkeeper.node.v1.ListNodesResponse\"\x11\xd2\xf3\x18\n" +
-	"nodes.read\x90\x02\x01\x12x\n" +
+	"\x11EDGE_STATE_FAILED\x10\x042\xeb\x05\n" +
+	"\vNodeService\x12\x80\x01\n" +
+	"\tListNodes\x12#.innkeeper.node.v1.ListNodesRequest\x1a$.innkeeper.node.v1.ListNodesResponse\"(\xd2\xf3\x18\n" +
+	"nodes.read\xea\xf3\x18\x13\n" +
+	"\aservers\x12\b/servers\x90\x02\x01\x12x\n" +
 	"\x0eListJoinTokens\x12(.innkeeper.node.v1.ListJoinTokensRequest\x1a).innkeeper.node.v1.ListJoinTokensResponse\"\x11\xd2\xf3\x18\n" +
 	"nodes.read\x90\x02\x01\x12~\n" +
 	"\x0fCreateJoinToken\x12).innkeeper.node.v1.CreateJoinTokenRequest\x1a*.innkeeper.node.v1.CreateJoinTokenResponse\"\x14\xd2\xf3\x18\fnodes.manage\xd8\xf3\x18\x01\x12z\n" +

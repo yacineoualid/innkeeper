@@ -2566,26 +2566,33 @@ const file_innkeeper_hosting_v1_zones_proto_rawDesc = "" +
 	"\x14DNSSEC_STATE_WAITING\x10\x02\x12\x1a\n" +
 	"\x16DNSSEC_STATE_PROTECTED\x10\x03\x12\x16\n" +
 	"\x12DNSSEC_STATE_WRONG\x10\x04\x12\x18\n" +
-	"\x14DNSSEC_STATE_LEAVING\x10\x052\xa7\r\n" +
-	"\vZoneService\x12q\n" +
-	"\tListZones\x12&.innkeeper.hosting.v1.ListZonesRequest\x1a'.innkeeper.hosting.v1.ListZonesResponse\"\x13\xd2\xf3\x18\fhosting.read\x90\x02\x01\x12k\n" +
-	"\aGetZone\x12$.innkeeper.hosting.v1.GetZoneRequest\x1a%.innkeeper.hosting.v1.GetZoneResponse\"\x13\xd2\xf3\x18\fhosting.read\x90\x02\x01\x12v\n" +
+	"\x14DNSSEC_STATE_LEAVING\x10\x052\x9c\x0f\n" +
+	"\vZoneService\x12\x98\x01\n" +
+	"\tListZones\x12&.innkeeper.hosting.v1.ListZonesRequest\x1a'.innkeeper.hosting.v1.ListZonesResponse\":\xd2\xf3\x18\fhosting.read\xea\xf3\x18#\n" +
+	"\x03dns\x12\x1c/projects/{project_id}/zones\x90\x02\x01\x12\x86\x01\n" +
+	"\aGetZone\x12$.innkeeper.hosting.v1.GetZoneRequest\x1a%.innkeeper.hosting.v1.GetZoneResponse\".\xd2\xf3\x18\fhosting.read\xea\xf3\x18\x17\n" +
+	"\x03dns\x12\x10/zones/{zone_id}\x90\x02\x01\x12v\n" +
 	"\vFindRecords\x12(.innkeeper.hosting.v1.FindRecordsRequest\x1a).innkeeper.hosting.v1.FindRecordsResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12z\n" +
 	"\fReadZoneFile\x12).innkeeper.hosting.v1.ReadZoneFileRequest\x1a*.innkeeper.hosting.v1.ReadZoneFileResponse\"\x13\xd2\xf3\x18\fhosting.read\x90\x02\x01\x12}\n" +
 	"\rWriteZoneFile\x12*.innkeeper.hosting.v1.WriteZoneFileRequest\x1a+.innkeeper.hosting.v1.WriteZoneFileResponse\"\x13\xd2\xf3\x18\fhosting.read\x90\x02\x01\x12s\n" +
 	"\n" +
-	"LookAtZone\x12'.innkeeper.hosting.v1.LookAtZoneRequest\x1a(.innkeeper.hosting.v1.LookAtZoneResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12s\n" +
+	"LookAtZone\x12'.innkeeper.hosting.v1.LookAtZoneRequest\x1a(.innkeeper.hosting.v1.LookAtZoneResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\x9a\x01\n" +
 	"\n" +
-	"CreateZone\x12'.innkeeper.hosting.v1.CreateZoneRequest\x1a(.innkeeper.hosting.v1.CreateZoneResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12v\n" +
-	"\vSaveRecords\x12(.innkeeper.hosting.v1.SaveRecordsRequest\x1a).innkeeper.hosting.v1.SaveRecordsResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\x86\x01\n" +
-	"\x10ListZoneVersions\x12-.innkeeper.hosting.v1.ListZoneVersionsRequest\x1a..innkeeper.hosting.v1.ListZoneVersionsResponse\"\x13\xd2\xf3\x18\fhosting.read\x90\x02\x01\x12\x80\x01\n" +
+	"CreateZone\x12'.innkeeper.hosting.v1.CreateZoneRequest\x1a(.innkeeper.hosting.v1.CreateZoneResponse\"9\xd2\xf3\x18\x0ehosting.manage\xea\xf3\x18#\n" +
+	"\x03dns\x1a\x1c/projects/{project_id}/zones\x12\x99\x01\n" +
+	"\vSaveRecords\x12(.innkeeper.hosting.v1.SaveRecordsRequest\x1a).innkeeper.hosting.v1.SaveRecordsResponse\"5\xd2\xf3\x18\x0ehosting.manage\xea\xf3\x18\x1f\n" +
+	"\x03dns\"\x18/zones/{zone_id}/records\x12\xaa\x01\n" +
+	"\x10ListZoneVersions\x12-.innkeeper.hosting.v1.ListZoneVersionsRequest\x1a..innkeeper.hosting.v1.ListZoneVersionsResponse\"7\xd2\xf3\x18\fhosting.read\xea\xf3\x18 \n" +
+	"\x03dns\x12\x19/zones/{zone_id}/versions\x90\x02\x01\x12\x80\x01\n" +
 	"\x0eGetZoneVersion\x12+.innkeeper.hosting.v1.GetZoneVersionRequest\x1a,.innkeeper.hosting.v1.GetZoneVersionResponse\"\x13\xd2\xf3\x18\fhosting.read\x90\x02\x01\x12m\n" +
 	"\bSignZone\x12%.innkeeper.hosting.v1.SignZoneRequest\x1a&.innkeeper.hosting.v1.SignZoneResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12w\n" +
 	"\n" +
-	"UnsignZone\x12'.innkeeper.hosting.v1.UnsignZoneRequest\x1a(.innkeeper.hosting.v1.UnsignZoneResponse\"\x16\xd2\xf3\x18\x0ehosting.manage\xd8\xf3\x18\x01\x12w\n" +
+	"UnsignZone\x12'.innkeeper.hosting.v1.UnsignZoneRequest\x1a(.innkeeper.hosting.v1.UnsignZoneResponse\"\x16\xd2\xf3\x18\x0ehosting.manage\xd8\xf3\x18\x01\x12\x92\x01\n" +
 	"\n" +
-	"RemoveZone\x12'.innkeeper.hosting.v1.RemoveZoneRequest\x1a(.innkeeper.hosting.v1.RemoveZoneResponse\"\x16\xd2\xf3\x18\x0ehosting.manage\xd8\xf3\x18\x01\x12v\n" +
-	"\vPutZoneBack\x12(.innkeeper.hosting.v1.PutZoneBackRequest\x1a).innkeeper.hosting.v1.PutZoneBackResponse\"\x12\xd2\xf3\x18\x0ehosting.manageB\xe1\x01\n" +
+	"RemoveZone\x12'.innkeeper.hosting.v1.RemoveZoneRequest\x1a(.innkeeper.hosting.v1.RemoveZoneResponse\"1\xd2\xf3\x18\x0ehosting.manage\xd8\xf3\x18\x01\xea\xf3\x18\x17\n" +
+	"\x03dns2\x10/zones/{zone_id}\x12\x9a\x01\n" +
+	"\vPutZoneBack\x12(.innkeeper.hosting.v1.PutZoneBackRequest\x1a).innkeeper.hosting.v1.PutZoneBackResponse\"6\xd2\xf3\x18\x0ehosting.manage\xea\xf3\x18 \n" +
+	"\x03dns\x1a\x19/zones/{zone_id}/put-backB\xe1\x01\n" +
 	"\x18com.innkeeper.hosting.v1B\n" +
 	"ZonesProtoP\x01ZGgithub.com/yacineoualid/innkeeper/gen/go/innkeeper/hosting/v1;hostingv1\xa2\x02\x03IHX\xaa\x02\x14Innkeeper.Hosting.V1\xca\x02\x14Innkeeper\\Hosting\\V1\xe2\x02 Innkeeper\\Hosting\\V1\\GPBMetadata\xea\x02\x16Innkeeper::Hosting::V1b\x06proto3"
 

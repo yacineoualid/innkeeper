@@ -667,12 +667,13 @@ const file_innkeeper_billing_v1_books_proto_rawDesc = "" +
 	"\x04last\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x04last\x12\x16\n" +
 	"\x06papers\x18\x03 \x01(\bR\x06papers\")\n" +
 	"\x13ExportBooksResponse\x12\x12\n" +
-	"\x04part\x18\x01 \x01(\fR\x04part2\x88\x03\n" +
+	"\x04part\x18\x01 \x01(\fR\x04part2\x9e\x03\n" +
 	"\fBooksService\x12\x87\x01\n" +
 	"\x11ReadDistanceSales\x12..innkeeper.billing.v1.ReadDistanceSalesRequest\x1a/.innkeeper.billing.v1.ReadDistanceSalesResponse\"\x11\xd2\xf3\x18\n" +
-	"sales.read\x90\x02\x01\x12u\n" +
-	"\vReadFigures\x12(.innkeeper.billing.v1.ReadFiguresRequest\x1a).innkeeper.billing.v1.ReadFiguresResponse\"\x11\xd2\xf3\x18\n" +
-	"sales.read\x90\x02\x01\x12w\n" +
+	"sales.read\x90\x02\x01\x12\x8a\x01\n" +
+	"\vReadFigures\x12(.innkeeper.billing.v1.ReadFiguresRequest\x1a).innkeeper.billing.v1.ReadFiguresResponse\"&\xd2\xf3\x18\n" +
+	"sales.read\xea\xf3\x18\x11\n" +
+	"\x05bills\x12\b/figures\x90\x02\x01\x12w\n" +
 	"\vExportBooks\x12(.innkeeper.billing.v1.ExportBooksRequest\x1a).innkeeper.billing.v1.ExportBooksResponse\"\x11\xd2\xf3\x18\n" +
 	"sales.read\x90\x02\x010\x01B\xe1\x01\n" +
 	"\x18com.innkeeper.billing.v1B\n" +

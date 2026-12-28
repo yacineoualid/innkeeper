@@ -1293,10 +1293,12 @@ const file_innkeeper_billing_v1_payments_proto_rawDesc = "" +
 	"\x15MOVEMENT_KIND_APPLIED\x10\x04\x12\x1a\n" +
 	"\x16MOVEMENT_KIND_REFUNDED\x10\x05\x12\x1d\n" +
 	"\x19MOVEMENT_KIND_WRITTEN_OFF\x10\x06\x12\x1c\n" +
-	"\x18MOVEMENT_KIND_TAKEN_BACK\x10\a2\xd8\x06\n" +
-	"\x0ePaymentService\x12w\n" +
-	"\vReadAccount\x12(.innkeeper.billing.v1.ReadAccountRequest\x1a).innkeeper.billing.v1.ReadAccountResponse\"\x13\xd2\xf3\x18\fbilling.read\x90\x02\x01\x12z\n" +
-	"\rRecordPayment\x12*.innkeeper.billing.v1.RecordPaymentRequest\x1a+.innkeeper.billing.v1.RecordPaymentResponse\"\x10\xd2\xf3\x18\fsales.manage\x12\x80\x01\n" +
+	"\x18MOVEMENT_KIND_TAKEN_BACK\x10\a2\xb5\a\n" +
+	"\x0ePaymentService\x12\xa4\x01\n" +
+	"\vReadAccount\x12(.innkeeper.billing.v1.ReadAccountRequest\x1a).innkeeper.billing.v1.ReadAccountResponse\"@\xd2\xf3\x18\fbilling.read\xea\xf3\x18)\n" +
+	"\x05bills\x12 /customers/{customer_id}/account\x90\x02\x01\x12\xa8\x01\n" +
+	"\rRecordPayment\x12*.innkeeper.billing.v1.RecordPaymentRequest\x1a+.innkeeper.billing.v1.RecordPaymentResponse\">\xd2\xf3\x18\fsales.manage\xea\xf3\x18*\n" +
+	"\x05bills\x1a!/customers/{customer_id}/payments\x12\x80\x01\n" +
 	"\x0fTakeBackPayment\x12,.innkeeper.billing.v1.TakeBackPaymentRequest\x1a-.innkeeper.billing.v1.TakeBackPaymentResponse\"\x10\xd2\xf3\x18\fsales.manage\x12w\n" +
 	"\fRecordRefund\x12).innkeeper.billing.v1.RecordRefundRequest\x1a*.innkeeper.billing.v1.RecordRefundResponse\"\x10\xd2\xf3\x18\fsales.manage\x12{\n" +
 	"\rListGiveBacks\x12*.innkeeper.billing.v1.ListGiveBacksRequest\x1a+.innkeeper.billing.v1.ListGiveBacksResponse\"\x11\xd2\xf3\x18\n" +

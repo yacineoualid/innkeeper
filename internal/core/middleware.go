@@ -3,6 +3,7 @@
 package core
 
 import (
+	"errors"
 	"log/slog"
 	"net/http"
 	"time"
@@ -128,6 +129,9 @@ func withPrincipal(a auth.Authenticator, log *slog.Logger, next http.Handler) ht
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if a != nil {
 			p, err := principalOf(a, r)
+			if errors.Is(err, auth.ErrBadKey) || p != nil && p.Program != nil {
+				p, err = nil, nil // programs have the API, and nothing beside it
+			}
 			if err != nil {
 				log.ErrorContext(r.Context(), "cannot check a request's session", "path", r.URL.Path, "error", err)
 				http.Error(w, "The control plane could not check your session. Try again.", http.StatusServiceUnavailable)

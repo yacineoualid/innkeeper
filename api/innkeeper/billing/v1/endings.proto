@@ -29,6 +29,10 @@ service EndingService {
   // EndSubscription is for the staff: it ends something now, or on a day of their choice.
   rpc EndSubscription(EndSubscriptionRequest) returns (EndSubscriptionResponse) {
     option (innkeeper.options.v1.permission) = "sales.manage";
+    option (innkeeper.options.v1.program) = {
+      area: "products"
+      post: "/customers/{customer_id}/subscriptions/{subscription_id}/end"
+    };
   }
   // ListEndings returns what ends in the next time, and what the host owes to customers who
   // have nothing any more.

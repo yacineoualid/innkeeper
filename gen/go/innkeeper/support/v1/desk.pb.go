@@ -2681,23 +2681,30 @@ const file_innkeeper_support_v1_desk_proto_rawDesc = "" +
 	"\x1fTICKET_MESSAGE_KIND_UNSPECIFIED\x10\x00\x12 \n" +
 	"\x1cTICKET_MESSAGE_KIND_CUSTOMER\x10\x01\x12\x1d\n" +
 	"\x19TICKET_MESSAGE_KIND_STAFF\x10\x02\x12\x1c\n" +
-	"\x18TICKET_MESSAGE_KIND_NOTE\x10\x032\xf4\x10\n" +
-	"\vDeskService\x12w\n" +
-	"\vListTickets\x12(.innkeeper.support.v1.ListTicketsRequest\x1a).innkeeper.support.v1.ListTicketsResponse\"\x13\xd2\xf3\x18\fsupport.read\x90\x02\x01\x12z\n" +
-	"\fCountTickets\x12).innkeeper.support.v1.CountTicketsRequest\x1a*.innkeeper.support.v1.CountTicketsResponse\"\x13\xd2\xf3\x18\fsupport.read\x90\x02\x01\x12t\n" +
+	"\x18TICKET_MESSAGE_KIND_NOTE\x10\x032\xca\x12\n" +
+	"\vDeskService\x12\x8e\x01\n" +
+	"\vListTickets\x12(.innkeeper.support.v1.ListTicketsRequest\x1a).innkeeper.support.v1.ListTicketsResponse\"*\xd2\xf3\x18\fsupport.read\xea\xf3\x18\x13\n" +
+	"\atickets\x12\b/tickets\x90\x02\x01\x12z\n" +
+	"\fCountTickets\x12).innkeeper.support.v1.CountTicketsRequest\x1a*.innkeeper.support.v1.CountTicketsResponse\"\x13\xd2\xf3\x18\fsupport.read\x90\x02\x01\x12\x90\x01\n" +
 	"\n" +
-	"ReadTicket\x12'.innkeeper.support.v1.ReadTicketRequest\x1a(.innkeeper.support.v1.ReadTicketResponse\"\x13\xd2\xf3\x18\fsupport.read\x90\x02\x01\x12v\n" +
-	"\vWriteTicket\x12(.innkeeper.support.v1.WriteTicketRequest\x1a).innkeeper.support.v1.WriteTicketResponse\"\x12\xd2\xf3\x18\x0esupport.answer\x12y\n" +
-	"\fAnswerTicket\x12).innkeeper.support.v1.AnswerTicketRequest\x1a*.innkeeper.support.v1.AnswerTicketResponse\"\x12\xd2\xf3\x18\x0esupport.answer\x12\x85\x01\n" +
-	"\x10ReadTicketSecret\x12-.innkeeper.support.v1.ReadTicketSecretRequest\x1a..innkeeper.support.v1.ReadTicketSecretResponse\"\x12\xd2\xf3\x18\x0esupport.answer\x12s\n" +
+	"ReadTicket\x12'.innkeeper.support.v1.ReadTicketRequest\x1a(.innkeeper.support.v1.ReadTicketResponse\"/\xd2\xf3\x18\fsupport.read\xea\xf3\x18\x18\n" +
+	"\atickets\x12\r/tickets/{id}\x90\x02\x01\x12\x8d\x01\n" +
+	"\vWriteTicket\x12(.innkeeper.support.v1.WriteTicketRequest\x1a).innkeeper.support.v1.WriteTicketResponse\")\xd2\xf3\x18\x0esupport.answer\xea\xf3\x18\x13\n" +
+	"\atickets\x1a\b/tickets\x12\x9d\x01\n" +
+	"\fAnswerTicket\x12).innkeeper.support.v1.AnswerTicketRequest\x1a*.innkeeper.support.v1.AnswerTicketResponse\"6\xd2\xf3\x18\x0esupport.answer\xea\xf3\x18 \n" +
+	"\atickets\x1a\x15/tickets/{id}/answers\x12\x85\x01\n" +
+	"\x10ReadTicketSecret\x12-.innkeeper.support.v1.ReadTicketSecretRequest\x1a..innkeeper.support.v1.ReadTicketSecretResponse\"\x12\xd2\xf3\x18\x0esupport.answer\x12\x95\x01\n" +
 	"\n" +
-	"NoteTicket\x12'.innkeeper.support.v1.NoteTicketRequest\x1a(.innkeeper.support.v1.NoteTicketResponse\"\x12\xd2\xf3\x18\x0esupport.answer\x12s\n" +
+	"NoteTicket\x12'.innkeeper.support.v1.NoteTicketRequest\x1a(.innkeeper.support.v1.NoteTicketResponse\"4\xd2\xf3\x18\x0esupport.answer\xea\xf3\x18\x1e\n" +
+	"\atickets\x1a\x13/tickets/{id}/notes\x12s\n" +
 	"\n" +
 	"KeepAnswer\x12'.innkeeper.support.v1.KeepAnswerRequest\x1a(.innkeeper.support.v1.KeepAnswerResponse\"\x12\xd2\xf3\x18\x0esupport.answer\x12s\n" +
 	"\n" +
-	"TakeTicket\x12'.innkeeper.support.v1.TakeTicketRequest\x1a(.innkeeper.support.v1.TakeTicketResponse\"\x12\xd2\xf3\x18\x0esupport.answer\x12y\n" +
-	"\fChangeTicket\x12).innkeeper.support.v1.ChangeTicketRequest\x1a*.innkeeper.support.v1.ChangeTicketResponse\"\x12\xd2\xf3\x18\x0esupport.answer\x12v\n" +
-	"\vCloseTicket\x12(.innkeeper.support.v1.CloseTicketRequest\x1a).innkeeper.support.v1.CloseTicketResponse\"\x12\xd2\xf3\x18\x0esupport.answer\x12\x88\x01\n" +
+	"TakeTicket\x12'.innkeeper.support.v1.TakeTicketRequest\x1a(.innkeeper.support.v1.TakeTicketResponse\"\x12\xd2\xf3\x18\x0esupport.answer\x12\x95\x01\n" +
+	"\fChangeTicket\x12).innkeeper.support.v1.ChangeTicketRequest\x1a*.innkeeper.support.v1.ChangeTicketResponse\".\xd2\xf3\x18\x0esupport.answer\xea\xf3\x18\x18\n" +
+	"\atickets*\r/tickets/{id}\x12\x99\x01\n" +
+	"\vCloseTicket\x12(.innkeeper.support.v1.CloseTicketRequest\x1a).innkeeper.support.v1.CloseTicketResponse\"5\xd2\xf3\x18\x0esupport.answer\xea\xf3\x18\x1f\n" +
+	"\atickets\"\x14/tickets/{id}/closed\x12\x88\x01\n" +
 	"\x11SetTicketCustomer\x12..innkeeper.support.v1.SetTicketCustomerRequest\x1a/.innkeeper.support.v1.SetTicketCustomerResponse\"\x12\xd2\xf3\x18\x0esupport.answer\x12\x82\x01\n" +
 	"\x0fAddTicketWriter\x12,.innkeeper.support.v1.AddTicketWriterRequest\x1a-.innkeeper.support.v1.AddTicketWriterResponse\"\x12\xd2\xf3\x18\x0esupport.answer\x12\x8b\x01\n" +
 	"\x12RemoveTicketWriter\x12/.innkeeper.support.v1.RemoveTicketWriterRequest\x1a0.innkeeper.support.v1.RemoveTicketWriterResponse\"\x12\xd2\xf3\x18\x0esupport.answer\x12}\n" +

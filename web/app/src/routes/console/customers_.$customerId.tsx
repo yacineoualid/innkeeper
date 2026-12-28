@@ -16,6 +16,7 @@ function OneCustomer() {
       id={customerId}
       canManage={can(me, Permission.CustomersManage)}
       canManagePeople={can(me, Permission.PeopleManage)}
+      canManagePrograms={can(me, Permission.ProgramsManage)}
       canManageProjects={can(me, Permission.ProjectsManage)}
       myId={me?.user?.id}
     />

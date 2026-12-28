@@ -125,6 +125,8 @@ const (
 	// A domain with mail, and one of its mailboxes.
 	Names_NAMES_MAIL_DOMAIN Names = 16
 	Names_NAMES_MAILBOX     Names = 17
+	// A program of a customer's (ADR-0057).
+	Names_NAMES_PROGRAM Names = 18
 )
 
 // Enum value maps for Names.
@@ -148,6 +150,7 @@ var (
 		15: "NAMES_ZONE",
 		16: "NAMES_MAIL_DOMAIN",
 		17: "NAMES_MAILBOX",
+		18: "NAMES_PROGRAM",
 	}
 	Names_value = map[string]int32{
 		"NAMES_UNSPECIFIED":   0,
@@ -168,6 +171,7 @@ var (
 		"NAMES_ZONE":          15,
 		"NAMES_MAIL_DOMAIN":   16,
 		"NAMES_MAILBOX":       17,
+		"NAMES_PROGRAM":       18,
 	}
 )
 
@@ -198,6 +202,151 @@ func (Names) EnumDescriptor() ([]byte, []int) {
 	return file_innkeeper_options_v1_options_proto_rawDescGZIP(), []int{1}
 }
 
+// How programs call a method: by which path below /api/v1, and what has to be
+// ticked for them. How much that is, the method says itself: "see" for one that
+// changes nothing, "all" for one with step_up, "change" for all others.
+type Program struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The area that a key needs, such as "dns".
+	Area string `protobuf:"bytes,1,opt,name=area,proto3" json:"area,omitempty"`
+	// Fields of the request stand in braces, such as /projects/{project_id}/sites.
+	// For get and delete, all others are in the query; otherwise in the body.
+	//
+	// Types that are valid to be assigned to Path:
+	//
+	//	*Program_Get
+	//	*Program_Post
+	//	*Program_Put
+	//	*Program_Patch
+	//	*Program_Delete
+	Path          isProgram_Path `protobuf_oneof:"path"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Program) Reset() {
+	*x = Program{}
+	mi := &file_innkeeper_options_v1_options_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Program) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Program) ProtoMessage() {}
+
+func (x *Program) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_options_v1_options_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Program.ProtoReflect.Descriptor instead.
+func (*Program) Descriptor() ([]byte, []int) {
+	return file_innkeeper_options_v1_options_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *Program) GetArea() string {
+	if x != nil {
+		return x.Area
+	}
+	return ""
+}
+
+func (x *Program) GetPath() isProgram_Path {
+	if x != nil {
+		return x.Path
+	}
+	return nil
+}
+
+func (x *Program) GetGet() string {
+	if x != nil {
+		if x, ok := x.Path.(*Program_Get); ok {
+			return x.Get
+		}
+	}
+	return ""
+}
+
+func (x *Program) GetPost() string {
+	if x != nil {
+		if x, ok := x.Path.(*Program_Post); ok {
+			return x.Post
+		}
+	}
+	return ""
+}
+
+func (x *Program) GetPut() string {
+	if x != nil {
+		if x, ok := x.Path.(*Program_Put); ok {
+			return x.Put
+		}
+	}
+	return ""
+}
+
+func (x *Program) GetPatch() string {
+	if x != nil {
+		if x, ok := x.Path.(*Program_Patch); ok {
+			return x.Patch
+		}
+	}
+	return ""
+}
+
+func (x *Program) GetDelete() string {
+	if x != nil {
+		if x, ok := x.Path.(*Program_Delete); ok {
+			return x.Delete
+		}
+	}
+	return ""
+}
+
+type isProgram_Path interface {
+	isProgram_Path()
+}
+
+type Program_Get struct {
+	Get string `protobuf:"bytes,2,opt,name=get,proto3,oneof"`
+}
+
+type Program_Post struct {
+	Post string `protobuf:"bytes,3,opt,name=post,proto3,oneof"`
+}
+
+type Program_Put struct {
+	Put string `protobuf:"bytes,4,opt,name=put,proto3,oneof"`
+}
+
+type Program_Patch struct {
+	Patch string `protobuf:"bytes,5,opt,name=patch,proto3,oneof"`
+}
+
+type Program_Delete struct {
+	Delete string `protobuf:"bytes,6,opt,name=delete,proto3,oneof"`
+}
+
+func (*Program_Get) isProgram_Path() {}
+
+func (*Program_Post) isProgram_Path() {}
+
+func (*Program_Put) isProgram_Path() {}
+
+func (*Program_Patch) isProgram_Path() {}
+
+func (*Program_Delete) isProgram_Path() {}
+
 // StepUpRequired is an error detail. The call needs a recent passkey
 // confirmation: confirm with AuthService.BeginVerification and
 // FinishVerification, then try again.
@@ -209,7 +358,7 @@ type StepUpRequired struct {
 
 func (x *StepUpRequired) Reset() {
 	*x = StepUpRequired{}
-	mi := &file_innkeeper_options_v1_options_proto_msgTypes[0]
+	mi := &file_innkeeper_options_v1_options_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -221,7 +370,7 @@ func (x *StepUpRequired) String() string {
 func (*StepUpRequired) ProtoMessage() {}
 
 func (x *StepUpRequired) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_options_v1_options_proto_msgTypes[0]
+	mi := &file_innkeeper_options_v1_options_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -234,7 +383,7 @@ func (x *StepUpRequired) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StepUpRequired.ProtoReflect.Descriptor instead.
 func (*StepUpRequired) Descriptor() ([]byte, []int) {
-	return file_innkeeper_options_v1_options_proto_rawDescGZIP(), []int{0}
+	return file_innkeeper_options_v1_options_proto_rawDescGZIP(), []int{1}
 }
 
 // LookOver is an error detail. The call was made while looking at a customer's
@@ -248,7 +397,7 @@ type LookOver struct {
 
 func (x *LookOver) Reset() {
 	*x = LookOver{}
-	mi := &file_innkeeper_options_v1_options_proto_msgTypes[1]
+	mi := &file_innkeeper_options_v1_options_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -260,7 +409,7 @@ func (x *LookOver) String() string {
 func (*LookOver) ProtoMessage() {}
 
 func (x *LookOver) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_options_v1_options_proto_msgTypes[1]
+	mi := &file_innkeeper_options_v1_options_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -273,7 +422,7 @@ func (x *LookOver) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LookOver.ProtoReflect.Descriptor instead.
 func (*LookOver) Descriptor() ([]byte, []int) {
-	return file_innkeeper_options_v1_options_proto_rawDescGZIP(), []int{1}
+	return file_innkeeper_options_v1_options_proto_rawDescGZIP(), []int{2}
 }
 
 var file_innkeeper_options_v1_options_proto_extTypes = []protoimpl.ExtensionInfo{
@@ -307,6 +456,14 @@ var file_innkeeper_options_v1_options_proto_extTypes = []protoimpl.ExtensionInfo
 		Field:         51004,
 		Name:          "innkeeper.options.v1.own",
 		Tag:           "varint,51004,opt,name=own",
+		Filename:      "innkeeper/options/v1/options.proto",
+	},
+	{
+		ExtendedType:  (*descriptorpb.MethodOptions)(nil),
+		ExtensionType: (*Program)(nil),
+		Field:         51005,
+		Name:          "innkeeper.options.v1.program",
+		Tag:           "bytes,51005,opt,name=program",
 		Filename:      "innkeeper/options/v1/options.proto",
 	},
 	{
@@ -351,6 +508,11 @@ var (
 	//
 	// optional bool own = 51004;
 	E_Own = &file_innkeeper_options_v1_options_proto_extTypes[3]
+	// That programs may call the method with a key (ADR-0057), and by which path.
+	// Without this, no key can call it.
+	//
+	// optional innkeeper.options.v1.Program program = 51005;
+	E_Program = &file_innkeeper_options_v1_options_proto_extTypes[4]
 )
 
 // Extension fields to descriptorpb.FieldOptions.
@@ -359,19 +521,27 @@ var (
 	// has it, in methods that customers can call.
 	//
 	// optional innkeeper.options.v1.Names names = 51011;
-	E_Names = &file_innkeeper_options_v1_options_proto_extTypes[4]
+	E_Names = &file_innkeeper_options_v1_options_proto_extTypes[5]
 	// In an answer: only staff get this field. The control plane empties it in
 	// answers to others.
 	//
 	// optional bool staff_only = 51012;
-	E_StaffOnly = &file_innkeeper_options_v1_options_proto_extTypes[5]
+	E_StaffOnly = &file_innkeeper_options_v1_options_proto_extTypes[6]
 )
 
 var File_innkeeper_options_v1_options_proto protoreflect.FileDescriptor
 
 const file_innkeeper_options_v1_options_proto_rawDesc = "" +
 	"\n" +
-	"\"innkeeper/options/v1/options.proto\x12\x14innkeeper.options.v1\x1a google/protobuf/descriptor.proto\"\x10\n" +
+	"\"innkeeper/options/v1/options.proto\x12\x14innkeeper.options.v1\x1a google/protobuf/descriptor.proto\"\x95\x01\n" +
+	"\aProgram\x12\x12\n" +
+	"\x04area\x18\x01 \x01(\tR\x04area\x12\x12\n" +
+	"\x03get\x18\x02 \x01(\tH\x00R\x03get\x12\x14\n" +
+	"\x04post\x18\x03 \x01(\tH\x00R\x04post\x12\x12\n" +
+	"\x03put\x18\x04 \x01(\tH\x00R\x03put\x12\x16\n" +
+	"\x05patch\x18\x05 \x01(\tH\x00R\x05patch\x12\x18\n" +
+	"\x06delete\x18\x06 \x01(\tH\x00R\x06deleteB\x06\n" +
+	"\x04path\"\x10\n" +
 	"\x0eStepUpRequired\"\n" +
 	"\n" +
 	"\bLookOver*Z\n" +
@@ -379,7 +549,7 @@ const file_innkeeper_options_v1_options_proto_rawDesc = "" +
 	"\x12ACCESS_UNSPECIFIED\x10\x00\x12\x14\n" +
 	"\x10ACCESS_SIGNED_IN\x10\x01\x12\x11\n" +
 	"\rACCESS_PUBLIC\x10\x02\x12\x0f\n" +
-	"\vACCESS_NODE\x10\x03*\xe5\x02\n" +
+	"\vACCESS_NODE\x10\x03*\xf8\x02\n" +
 	"\x05Names\x12\x15\n" +
 	"\x11NAMES_UNSPECIFIED\x10\x00\x12\x11\n" +
 	"\rNAMES_PROJECT\x10\x01\x12\x0e\n" +
@@ -402,13 +572,15 @@ const file_innkeeper_options_v1_options_proto_rawDesc = "" +
 	"\n" +
 	"NAMES_ZONE\x10\x0f\x12\x15\n" +
 	"\x11NAMES_MAIL_DOMAIN\x10\x10\x12\x11\n" +
-	"\rNAMES_MAILBOX\x10\x11:V\n" +
+	"\rNAMES_MAILBOX\x10\x11\x12\x11\n" +
+	"\rNAMES_PROGRAM\x10\x12:V\n" +
 	"\x06access\x12\x1e.google.protobuf.MethodOptions\x18\xb9\x8e\x03 \x01(\x0e2\x1c.innkeeper.options.v1.AccessR\x06access:@\n" +
 	"\n" +
 	"permission\x12\x1e.google.protobuf.MethodOptions\x18\xba\x8e\x03 \x01(\tR\n" +
 	"permission:9\n" +
 	"\astep_up\x12\x1e.google.protobuf.MethodOptions\x18\xbb\x8e\x03 \x01(\bR\x06stepUp:2\n" +
-	"\x03own\x12\x1e.google.protobuf.MethodOptions\x18\xbc\x8e\x03 \x01(\bR\x03own:R\n" +
+	"\x03own\x12\x1e.google.protobuf.MethodOptions\x18\xbc\x8e\x03 \x01(\bR\x03own:Y\n" +
+	"\aprogram\x12\x1e.google.protobuf.MethodOptions\x18\xbd\x8e\x03 \x01(\v2\x1d.innkeeper.options.v1.ProgramR\aprogram:R\n" +
 	"\x05names\x12\x1d.google.protobuf.FieldOptions\x18Î\x03 \x01(\x0e2\x1b.innkeeper.options.v1.NamesR\x05names:>\n" +
 	"\n" +
 	"staff_only\x12\x1d.google.protobuf.FieldOptions\x18Ď\x03 \x01(\bR\tstaffOnlyB\xe3\x01\n" +
@@ -427,29 +599,32 @@ func file_innkeeper_options_v1_options_proto_rawDescGZIP() []byte {
 }
 
 var file_innkeeper_options_v1_options_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_innkeeper_options_v1_options_proto_msgTypes = make([]protoimpl.MessageInfo, 2)
+var file_innkeeper_options_v1_options_proto_msgTypes = make([]protoimpl.MessageInfo, 3)
 var file_innkeeper_options_v1_options_proto_goTypes = []any{
 	(Access)(0),                        // 0: innkeeper.options.v1.Access
 	(Names)(0),                         // 1: innkeeper.options.v1.Names
-	(*StepUpRequired)(nil),             // 2: innkeeper.options.v1.StepUpRequired
-	(*LookOver)(nil),                   // 3: innkeeper.options.v1.LookOver
-	(*descriptorpb.MethodOptions)(nil), // 4: google.protobuf.MethodOptions
-	(*descriptorpb.FieldOptions)(nil),  // 5: google.protobuf.FieldOptions
+	(*Program)(nil),                    // 2: innkeeper.options.v1.Program
+	(*StepUpRequired)(nil),             // 3: innkeeper.options.v1.StepUpRequired
+	(*LookOver)(nil),                   // 4: innkeeper.options.v1.LookOver
+	(*descriptorpb.MethodOptions)(nil), // 5: google.protobuf.MethodOptions
+	(*descriptorpb.FieldOptions)(nil),  // 6: google.protobuf.FieldOptions
 }
 var file_innkeeper_options_v1_options_proto_depIdxs = []int32{
-	4, // 0: innkeeper.options.v1.access:extendee -> google.protobuf.MethodOptions
-	4, // 1: innkeeper.options.v1.permission:extendee -> google.protobuf.MethodOptions
-	4, // 2: innkeeper.options.v1.step_up:extendee -> google.protobuf.MethodOptions
-	4, // 3: innkeeper.options.v1.own:extendee -> google.protobuf.MethodOptions
-	5, // 4: innkeeper.options.v1.names:extendee -> google.protobuf.FieldOptions
-	5, // 5: innkeeper.options.v1.staff_only:extendee -> google.protobuf.FieldOptions
-	0, // 6: innkeeper.options.v1.access:type_name -> innkeeper.options.v1.Access
-	1, // 7: innkeeper.options.v1.names:type_name -> innkeeper.options.v1.Names
-	8, // [8:8] is the sub-list for method output_type
-	8, // [8:8] is the sub-list for method input_type
-	6, // [6:8] is the sub-list for extension type_name
-	0, // [0:6] is the sub-list for extension extendee
-	0, // [0:0] is the sub-list for field type_name
+	5,  // 0: innkeeper.options.v1.access:extendee -> google.protobuf.MethodOptions
+	5,  // 1: innkeeper.options.v1.permission:extendee -> google.protobuf.MethodOptions
+	5,  // 2: innkeeper.options.v1.step_up:extendee -> google.protobuf.MethodOptions
+	5,  // 3: innkeeper.options.v1.own:extendee -> google.protobuf.MethodOptions
+	5,  // 4: innkeeper.options.v1.program:extendee -> google.protobuf.MethodOptions
+	6,  // 5: innkeeper.options.v1.names:extendee -> google.protobuf.FieldOptions
+	6,  // 6: innkeeper.options.v1.staff_only:extendee -> google.protobuf.FieldOptions
+	0,  // 7: innkeeper.options.v1.access:type_name -> innkeeper.options.v1.Access
+	2,  // 8: innkeeper.options.v1.program:type_name -> innkeeper.options.v1.Program
+	1,  // 9: innkeeper.options.v1.names:type_name -> innkeeper.options.v1.Names
+	10, // [10:10] is the sub-list for method output_type
+	10, // [10:10] is the sub-list for method input_type
+	7,  // [7:10] is the sub-list for extension type_name
+	0,  // [0:7] is the sub-list for extension extendee
+	0,  // [0:0] is the sub-list for field type_name
 }
 
 func init() { file_innkeeper_options_v1_options_proto_init() }
@@ -457,14 +632,21 @@ func file_innkeeper_options_v1_options_proto_init() {
 	if File_innkeeper_options_v1_options_proto != nil {
 		return
 	}
+	file_innkeeper_options_v1_options_proto_msgTypes[0].OneofWrappers = []any{
+		(*Program_Get)(nil),
+		(*Program_Post)(nil),
+		(*Program_Put)(nil),
+		(*Program_Patch)(nil),
+		(*Program_Delete)(nil),
+	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_innkeeper_options_v1_options_proto_rawDesc), len(file_innkeeper_options_v1_options_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   2,
-			NumExtensions: 6,
+			NumMessages:   3,
+			NumExtensions: 7,
 			NumServices:   0,
 		},
 		GoTypes:           file_innkeeper_options_v1_options_proto_goTypes,

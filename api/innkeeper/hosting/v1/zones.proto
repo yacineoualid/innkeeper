@@ -15,11 +15,19 @@ service ZoneService {
   rpc ListZones(ListZonesRequest) returns (ListZonesResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "hosting.read";
+    option (innkeeper.options.v1.program) = {
+      area: "dns"
+      get: "/projects/{project_id}/zones"
+    };
   }
   // GetZone returns a zone with its records.
   rpc GetZone(GetZoneRequest) returns (GetZoneResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "hosting.read";
+    option (innkeeper.options.v1.program) = {
+      area: "dns"
+      get: "/zones/{zone_id}"
+    };
   }
   // FindRecords asks a domain's present name servers for its records, at the
   // names that people usually have, before it is added here. It fails as
@@ -47,17 +55,29 @@ service ZoneService {
   // or if it leads here already and never was the caller's: then staff add it.
   rpc CreateZone(CreateZoneRequest) returns (CreateZoneResponse) {
     option (innkeeper.options.v1.permission) = "hosting.manage";
+    option (innkeeper.options.v1.program) = {
+      area: "dns"
+      post: "/projects/{project_id}/zones"
+    };
   }
   // SaveRecords replaces all of a zone's records. InvalidArgument has a
   // RecordProblems with what is wrong. Aborted if somebody else saved
   // meanwhile.
   rpc SaveRecords(SaveRecordsRequest) returns (SaveRecordsResponse) {
     option (innkeeper.options.v1.permission) = "hosting.manage";
+    option (innkeeper.options.v1.program) = {
+      area: "dns"
+      put: "/zones/{zone_id}/records"
+    };
   }
   // ListZoneVersions returns the versions that are kept, the newest first.
   rpc ListZoneVersions(ListZoneVersionsRequest) returns (ListZoneVersionsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "hosting.read";
+    option (innkeeper.options.v1.program) = {
+      area: "dns"
+      get: "/zones/{zone_id}/versions"
+    };
   }
   // GetZoneVersion returns the records of a version.
   rpc GetZoneVersion(GetZoneVersionRequest) returns (GetZoneVersionResponse) {
@@ -82,11 +102,19 @@ service ZoneService {
   rpc RemoveZone(RemoveZoneRequest) returns (RemoveZoneResponse) {
     option (innkeeper.options.v1.permission) = "hosting.manage";
     option (innkeeper.options.v1.step_up) = true;
+    option (innkeeper.options.v1.program) = {
+      area: "dns"
+      delete: "/zones/{zone_id}"
+    };
   }
   // PutZoneBack adds a zone again that was removed from its project within 30 days, with
   // the records that it had. It fails as CreateZone does.
   rpc PutZoneBack(PutZoneBackRequest) returns (PutZoneBackResponse) {
     option (innkeeper.options.v1.permission) = "hosting.manage";
+    option (innkeeper.options.v1.program) = {
+      area: "dns"
+      post: "/zones/{zone_id}/put-back"
+    };
   }
 }
 

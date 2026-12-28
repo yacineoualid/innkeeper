@@ -17,6 +17,10 @@ service SoldDomainService {
   rpc ListSoldDomains(ListSoldDomainsRequest) returns (ListSoldDomainsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "sales.read";
+    option (innkeeper.options.v1.program) = {
+      area: "domains"
+      get: "/domains"
+    };
   }
   // RetrySoldDomain goes on at once with a domain that waits. FailedPrecondition if it does not.
   rpc RetrySoldDomain(RetrySoldDomainRequest) returns (RetrySoldDomainResponse) {
@@ -27,6 +31,10 @@ service SoldDomainService {
   // renewed already.
   rpc RenewSoldDomain(RenewSoldDomainRequest) returns (RenewSoldDomainResponse) {
     option (innkeeper.options.v1.permission) = "sales.manage";
+    option (innkeeper.options.v1.program) = {
+      area: "domains"
+      post: "/domains/{id}/renew"
+    };
   }
   // SeenSoldDomain takes away what Innkeeper noticed of a domain: somebody has looked at it.
   rpc SeenSoldDomain(SeenSoldDomainRequest) returns (SeenSoldDomainResponse) {

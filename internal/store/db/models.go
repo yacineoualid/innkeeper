@@ -1436,6 +1436,37 @@ type ProductWord struct {
 	Description string
 }
 
+type Program struct {
+	ID            uuid.UUID
+	CustomerID    *uuid.UUID
+	ProjectID     *uuid.UUID
+	May           []byte
+	OnlyFrom      []string
+	MadeBy        *uuid.UUID
+	CreatedAt     time.Time
+	StoppedAt     *time.Time
+	StoppedByHost bool
+}
+
+type ProgramKey struct {
+	ID        uuid.UUID
+	ProgramID uuid.UUID
+	Hash      []byte
+	Ending    string
+	MadeBy    *uuid.UUID
+	CreatedAt time.Time
+	EndsAt    *time.Time
+	EndedAt   *time.Time
+	UsedAt    *time.Time
+	UsedFrom  *netip.Addr
+	ToldDays  pgtype.Int4
+}
+
+type ProgramSetting struct {
+	One       bool
+	Customers bool
+}
+
 type ProjectAudience struct {
 	AccountID  uuid.UUID
 	CustomerID *uuid.UUID
@@ -2174,6 +2205,7 @@ type User struct {
 	CreatedAt        time.Time
 	DisabledAt       *time.Time
 	EmailConfirmedAt *time.Time
+	Program          bool
 }
 
 type Voucher struct {

@@ -105,9 +105,13 @@ func (h handler) ListAccounts(ctx context.Context, _ *hostingv1.ListAccountsRequ
 // projects that they are let into, and nothing about the servers.
 func (s *Service) projectsOf(ctx context.Context, q *db.Queries, p *auth.Principal) (*hostingv1.ListAccountsResponse, error) {
 	params := db.ListHostingAccountsParams{Person: p.UserID, OnlyTheirs: true}
-	if p.Look != nil {
+	customer, project, placed := p.Place()
+	if placed {
 		// Whatever roles of their own they have do not count.
-		params.Person, params.CustomerID = uuid.Nil, &p.Look.Customer
+		params.Person, params.CustomerID = uuid.Nil, &customer
+		if project != uuid.Nil {
+			params.ID, params.OnlyTheirs = project, false
+		}
 	}
 	rows, err := q.ListHostingAccounts(ctx, params)
 	if err != nil {
@@ -119,8 +123,8 @@ func (s *Service) projectsOf(ctx context.Context, q *db.Queries, p *auth.Princip
 	}
 	res := &hostingv1.ListAccountsResponse{Accounts: make([]*hostingv1.Account, 0, len(rows))}
 	for _, r := range rows {
-		if p.Look != nil && p.Look.Project != uuid.Nil && p.Look.Project != r.ID {
-			continue
+		if placed && project != uuid.Nil && (r.CustomerID == nil && customer != uuid.Nil || r.CustomerID != nil && *r.CustomerID != customer) {
+			continue // it is somebody else's by now
 		}
 		res.Accounts = append(res.Accounts, accountMessage(r, p, why[r.ID]))
 	}

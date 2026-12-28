@@ -1174,14 +1174,17 @@ const file_innkeeper_hosting_v1_wordpress_proto_rawDesc = "" +
 	"\x1cWORD_PRESS_JOB_STATE_RUNNING\x10\x01\x12\"\n" +
 	"\x1eWORD_PRESS_JOB_STATE_SUCCEEDED\x10\x02\x12\x1f\n" +
 	"\x1bWORD_PRESS_JOB_STATE_FAILED\x10\x03\x12!\n" +
-	"\x1dWORD_PRESS_JOB_STATE_PUT_BACK\x10\x042\xb9\x06\n" +
-	"\x10WordPressService\x12}\n" +
-	"\rReadWordPress\x12*.innkeeper.hosting.v1.ReadWordPressRequest\x1a+.innkeeper.hosting.v1.ReadWordPressResponse\"\x13\xd2\xf3\x18\fhosting.read\x90\x02\x01\x12\x88\x01\n" +
-	"\x11SignInToWordPress\x12..innkeeper.hosting.v1.SignInToWordPressRequest\x1a/.innkeeper.hosting.v1.SignInToWordPressResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\x82\x01\n" +
-	"\x0fUpdateWordPress\x12,.innkeeper.hosting.v1.UpdateWordPressRequest\x1a-.innkeeper.hosting.v1.UpdateWordPressResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\x8e\x01\n" +
+	"\x1dWORD_PRESS_JOB_STATE_PUT_BACK\x10\x042\xba\a\n" +
+	"\x10WordPressService\x12\xa4\x01\n" +
+	"\rReadWordPress\x12*.innkeeper.hosting.v1.ReadWordPressRequest\x1a+.innkeeper.hosting.v1.ReadWordPressResponse\":\xd2\xf3\x18\fhosting.read\xea\xf3\x18#\n" +
+	"\x05sites\x12\x1a/sites/{site_id}/wordpress\x90\x02\x01\x12\x88\x01\n" +
+	"\x11SignInToWordPress\x12..innkeeper.hosting.v1.SignInToWordPressRequest\x1a/.innkeeper.hosting.v1.SignInToWordPressResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\xb0\x01\n" +
+	"\x0fUpdateWordPress\x12,.innkeeper.hosting.v1.UpdateWordPressRequest\x1a-.innkeeper.hosting.v1.UpdateWordPressResponse\"@\xd2\xf3\x18\x0ehosting.manage\xea\xf3\x18*\n" +
+	"\x05sites\x1a!/sites/{site_id}/wordpress/update\x12\x8e\x01\n" +
 	"\x13UndoWordPressUpdate\x120.innkeeper.hosting.v1.UndoWordPressUpdateRequest\x1a1.innkeeper.hosting.v1.UndoWordPressUpdateResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12|\n" +
-	"\rMoveWordPress\x12*.innkeeper.hosting.v1.MoveWordPressRequest\x1a+.innkeeper.hosting.v1.MoveWordPressResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\x86\x01\n" +
-	"\x10ReadWordPressJob\x12-.innkeeper.hosting.v1.ReadWordPressJobRequest\x1a..innkeeper.hosting.v1.ReadWordPressJobResponse\"\x13\xd2\xf3\x18\fhosting.read\x90\x02\x01B\xe5\x01\n" +
+	"\rMoveWordPress\x12*.innkeeper.hosting.v1.MoveWordPressRequest\x1a+.innkeeper.hosting.v1.MoveWordPressResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\xb1\x01\n" +
+	"\x10ReadWordPressJob\x12-.innkeeper.hosting.v1.ReadWordPressJobRequest\x1a..innkeeper.hosting.v1.ReadWordPressJobResponse\">\xd2\xf3\x18\fhosting.read\xea\xf3\x18'\n" +
+	"\x05sites\x12\x1e/sites/{site_id}/wordpress/job\x90\x02\x01B\xe5\x01\n" +
 	"\x18com.innkeeper.hosting.v1B\x0eWordpressProtoP\x01ZGgithub.com/yacineoualid/innkeeper/gen/go/innkeeper/hosting/v1;hostingv1\xa2\x02\x03IHX\xaa\x02\x14Innkeeper.Hosting.V1\xca\x02\x14Innkeeper\\Hosting\\V1\xe2\x02 Innkeeper\\Hosting\\V1\\GPBMetadata\xea\x02\x16Innkeeper::Hosting::V1b\x06proto3"
 
 var (

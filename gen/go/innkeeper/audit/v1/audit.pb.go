@@ -44,9 +44,12 @@ type AuditEvent struct {
 	TargetType string `protobuf:"bytes,8,opt,name=target_type,json=targetType,proto3" json:"target_type,omitempty"`
 	TargetId   string `protobuf:"bytes,9,opt,name=target_id,json=targetId,proto3" json:"target_id,omitempty"`
 	// Extra facts about the event.
-	Details       map[string]string `protobuf:"bytes,10,rep,name=details,proto3" json:"details,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Details map[string]string `protobuf:"bytes,10,rep,name=details,proto3" json:"details,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	// Whether the actor is a program with a key (ADR-0057). It has no email
+	// address then.
+	ActorIsProgram bool `protobuf:"varint,11,opt,name=actor_is_program,json=actorIsProgram,proto3" json:"actor_is_program,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *AuditEvent) Reset() {
@@ -147,6 +150,13 @@ func (x *AuditEvent) GetDetails() map[string]string {
 		return x.Details
 	}
 	return nil
+}
+
+func (x *AuditEvent) GetActorIsProgram() bool {
+	if x != nil {
+		return x.ActorIsProgram
+	}
+	return false
 }
 
 // ListEventsRequest asks for a page of events.
@@ -372,7 +382,7 @@ var File_innkeeper_audit_v1_audit_proto protoreflect.FileDescriptor
 
 const file_innkeeper_audit_v1_audit_proto_rawDesc = "" +
 	"\n" +
-	"\x1einnkeeper/audit/v1/audit.proto\x12\x12innkeeper.audit.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"innkeeper/options/v1/options.proto\"\xb1\x03\n" +
+	"\x1einnkeeper/audit/v1/audit.proto\x12\x12innkeeper.audit.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"innkeeper/options/v1/options.proto\"\xdb\x03\n" +
 	"\n" +
 	"AuditEvent\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x03R\x02id\x12;\n" +
@@ -389,7 +399,8 @@ const file_innkeeper_audit_v1_audit_proto_rawDesc = "" +
 	"targetType\x12\x1b\n" +
 	"\ttarget_id\x18\t \x01(\tR\btargetId\x12E\n" +
 	"\adetails\x18\n" +
-	" \x03(\v2+.innkeeper.audit.v1.AuditEvent.DetailsEntryR\adetails\x1a:\n" +
+	" \x03(\v2+.innkeeper.audit.v1.AuditEvent.DetailsEntryR\adetails\x12(\n" +
+	"\x10actor_is_program\x18\v \x01(\bR\x0eactorIsProgram\x1a:\n" +
 	"\fDetailsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"M\n" +

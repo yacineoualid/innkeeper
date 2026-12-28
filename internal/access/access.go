@@ -59,6 +59,13 @@ func (s *Service) ScopeOf(ctx context.Context, kind optionsv1.Names, id uuid.UUI
 	case optionsv1.Names_NAMES_CUSTOMER:
 		_, err = q.GetCustomer(ctx, id)
 		scope = auth.InCustomer(id)
+	case optionsv1.Names_NAMES_PROGRAM:
+		var customer *uuid.UUID
+		if customer, err = q.ProgramScope(ctx, id); customer != nil {
+			scope = auth.InCustomer(*customer)
+		} else if err == nil {
+			return scope, false, nil // the host's
+		}
 	case optionsv1.Names_NAMES_INVITATION:
 		var inv db.InvitationScopeRow
 		inv, err = q.InvitationScope(ctx, id)
@@ -89,28 +96,31 @@ func (s *Service) May(ctx context.Context, p *auth.Principal, in auth.Scope, per
 		return true, nil
 	}
 	q := s.store.Queries()
-	if p.Look != nil {
+	if customer, project, ok := p.Place(); ok {
 		// Whatever roles of their own they have do not count.
-		if p.Look.Project != uuid.Nil && in.Project != p.Look.Project {
+		if project != uuid.Nil && in.Project != project {
 			return false, nil
 		}
 		of, stopped, byStaff := in.Customer, false, false
 		if in.Project != uuid.Nil {
 			a, err := q.GetHostingAccount(ctx, in.Project)
-			if store.IsNotFound(err) || err == nil && a.CustomerID == nil {
+			if store.IsNotFound(err) {
 				return false, nil
 			}
 			if err != nil {
 				return false, err
 			}
-			of, stopped = *a.CustomerID, a.SuspendedAt != nil
+			stopped = a.SuspendedAt != nil
+			if a.CustomerID != nil {
+				of = *a.CustomerID
+			}
 			if stopped {
 				if byStaff, err = q.SuspendedByStaff(ctx, in.Project); err != nil {
 					return false, err
 				}
 			}
 		}
-		return of == p.Look.Customer && p.Look.Can(permission) && (!stopped || auth.WhileSuspended(permission, byStaff)), nil
+		return of == customer && p.CanThere(permission) && (!stopped || auth.WhileSuspended(permission, byStaff)), nil
 	}
 	if in.Customer != uuid.Nil {
 		role, err := q.RoleInCustomer(ctx, db.RoleInCustomerParams{CustomerID: in.Customer, UserID: p.UserID})
@@ -167,9 +177,9 @@ func (s *Service) Look(ctx context.Context, p *auth.Principal, id string) (*auth
 	return out, nil
 }
 
-// Still implements auth.Access. A look opens nothing that could go on.
+// Still implements auth.Access. Neither a look nor a program opens anything that could go on.
 func (s *Service) Still(ctx context.Context, p *auth.Principal, in auth.Scope, permission string) (bool, error) {
-	if p.Look != nil {
+	if p.Look != nil || p.Program != nil {
 		return false, nil
 	}
 	row, err := s.store.Queries().GetSessionNow(ctx, db.GetSessionNowParams{ID: p.SessionID, Now: s.now()})

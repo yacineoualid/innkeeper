@@ -1374,10 +1374,11 @@ const file_innkeeper_sales_v1_products_proto_rawDesc = "" +
 	"\x10PERIOD_HALF_YEAR\x10\x04\x12\x0f\n" +
 	"\vPERIOD_YEAR\x10\x05\x12\x14\n" +
 	"\x10PERIOD_TWO_YEARS\x10\x06\x12\x16\n" +
-	"\x12PERIOD_THREE_YEARS\x10\a2\xca\x05\n" +
-	"\x0eProductService\x12t\n" +
-	"\fListProducts\x12'.innkeeper.sales.v1.ListProductsRequest\x1a(.innkeeper.sales.v1.ListProductsResponse\"\x11\xd2\xf3\x18\n" +
-	"sales.read\x90\x02\x01\x12v\n" +
+	"\x12PERIOD_THREE_YEARS\x10\a2\xe4\x05\n" +
+	"\x0eProductService\x12\x8d\x01\n" +
+	"\fListProducts\x12'.innkeeper.sales.v1.ListProductsRequest\x1a(.innkeeper.sales.v1.ListProductsResponse\"*\xd2\xf3\x18\n" +
+	"sales.read\xea\xf3\x18\x15\n" +
+	"\bproducts\x12\t/products\x90\x02\x01\x12v\n" +
 	"\rCreateProduct\x12(.innkeeper.sales.v1.CreateProductRequest\x1a).innkeeper.sales.v1.CreateProductResponse\"\x10\xd2\xf3\x18\fsales.manage\x12v\n" +
 	"\rUpdateProduct\x12(.innkeeper.sales.v1.UpdateProductRequest\x1a).innkeeper.sales.v1.UpdateProductResponse\"\x10\xd2\xf3\x18\fsales.manage\x12j\n" +
 	"\tSetPrices\x12$.innkeeper.sales.v1.SetPricesRequest\x1a%.innkeeper.sales.v1.SetPricesResponse\"\x10\xd2\xf3\x18\fsales.manage\x12n\n" +

@@ -1587,10 +1587,11 @@ const file_innkeeper_plan_v1_plan_proto_rawDesc = "" +
 	"\x16LIMIT_KIND_DIRECT_MAIL\x10\x10\x12#\n" +
 	"\x1fLIMIT_KIND_DATABASE_CONNECTIONS\x10\x11\x12\x18\n" +
 	"\x14LIMIT_KIND_MAILBOXES\x10\x12\x12\x1e\n" +
-	"\x1aLIMIT_KIND_MAIL_RECIPIENTS\x10\x132\xb9\x06\n" +
-	"\vPlanService\x12i\n" +
-	"\tListPlans\x12#.innkeeper.plan.v1.ListPlansRequest\x1a$.innkeeper.plan.v1.ListPlansResponse\"\x11\xd2\xf3\x18\n" +
-	"plans.read\x90\x02\x01\x12k\n" +
+	"\x1aLIMIT_KIND_MAIL_RECIPIENTS\x10\x132\xa9\a\n" +
+	"\vPlanService\x12\x7f\n" +
+	"\tListPlans\x12#.innkeeper.plan.v1.ListPlansRequest\x1a$.innkeeper.plan.v1.ListPlansResponse\"'\xd2\xf3\x18\n" +
+	"plans.read\xea\xf3\x18\x12\n" +
+	"\bprojects\x12\x06/plans\x90\x02\x01\x12k\n" +
 	"\n" +
 	"CreatePlan\x12$.innkeeper.plan.v1.CreatePlanRequest\x1a%.innkeeper.plan.v1.CreatePlanResponse\"\x10\xd2\xf3\x18\fplans.manage\x12k\n" +
 	"\n" +
@@ -1598,9 +1599,11 @@ const file_innkeeper_plan_v1_plan_proto_rawDesc = "" +
 	"\vPreviewPlan\x12%.innkeeper.plan.v1.PreviewPlanRequest\x1a&.innkeeper.plan.v1.PreviewPlanResponse\"\x11\xd2\xf3\x18\n" +
 	"plans.read\x90\x02\x01\x12k\n" +
 	"\n" +
-	"RemovePlan\x12$.innkeeper.plan.v1.RemovePlanRequest\x1a%.innkeeper.plan.v1.RemovePlanResponse\"\x10\xd2\xf3\x18\fplans.manage\x12\x83\x01\n" +
-	"\x11ReadProjectLimits\x12+.innkeeper.plan.v1.ReadProjectLimitsRequest\x1a,.innkeeper.plan.v1.ReadProjectLimitsResponse\"\x13\xd2\xf3\x18\fhosting.read\x90\x02\x01\x12\x80\x01\n" +
-	"\x10SetProjectLimits\x12*.innkeeper.plan.v1.SetProjectLimitsRequest\x1a+.innkeeper.plan.v1.SetProjectLimitsResponse\"\x13\xd2\xf3\x18\x0fprojects.manageB\xcb\x01\n" +
+	"RemovePlan\x12$.innkeeper.plan.v1.RemovePlanRequest\x1a%.innkeeper.plan.v1.RemovePlanResponse\"\x10\xd2\xf3\x18\fplans.manage\x12\xb0\x01\n" +
+	"\x11ReadProjectLimits\x12+.innkeeper.plan.v1.ReadProjectLimitsRequest\x1a,.innkeeper.plan.v1.ReadProjectLimitsResponse\"@\xd2\xf3\x18\fhosting.read\xea\xf3\x18)\n" +
+	"\bprojects\x12\x1d/projects/{project_id}/limits\x90\x02\x01\x12\xad\x01\n" +
+	"\x10SetProjectLimits\x12*.innkeeper.plan.v1.SetProjectLimitsRequest\x1a+.innkeeper.plan.v1.SetProjectLimitsResponse\"@\xd2\xf3\x18\x0fprojects.manage\xea\xf3\x18)\n" +
+	"\bprojects\"\x1d/projects/{project_id}/limitsB\xcb\x01\n" +
 	"\x15com.innkeeper.plan.v1B\tPlanProtoP\x01ZAgithub.com/yacineoualid/innkeeper/gen/go/innkeeper/plan/v1;planv1\xa2\x02\x03IPX\xaa\x02\x11Innkeeper.Plan.V1\xca\x02\x11Innkeeper\\Plan\\V1\xe2\x02\x1dInnkeeper\\Plan\\V1\\GPBMetadata\xea\x02\x13Innkeeper::Plan::V1b\x06proto3"
 
 var (

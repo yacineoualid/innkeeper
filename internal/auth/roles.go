@@ -69,6 +69,9 @@ const (
 	PermSupportAnswer = "support.answer"
 	// PermAnswersManage is writing what many read (ADR-0055), such as help pages.
 	PermAnswersManage = "answers.manage"
+	// PermProgramsManage is looking after programs of others and their keys (ADR-0057): a customer's
+	// owners have it for their own, and staff for all customers. Those of the host are its owners'.
+	PermProgramsManage = "programs.manage"
 )
 
 // permissions lists every known permission. A method that names another one
@@ -77,7 +80,7 @@ var permissions = []string{
 	PermStaffRead, PermStaffManage, PermAuditRead, PermJobsRead, PermJobsManage, PermNodesRead, PermNodesManage,
 	PermHostingRead, PermHostingManage, PermBackupsTake, PermProjectsRead, PermProjectsManage, PermProjectsMake,
 	PermCustomersRead, PermCustomersManage, PermPlansRead, PermPlansManage, PermSalesRead, PermSalesManage, PermBillingRead, PermBillingManage, PermTermsAgree,
-	PermPeopleRead, PermPeopleManage, PermSettingsRead, PermSettingsManage, PermRecoveryKit, PermAiUse, PermSupportRead, PermSupportAnswer, PermAnswersManage,
+	PermPeopleRead, PermPeopleManage, PermSettingsRead, PermSettingsManage, PermRecoveryKit, PermAiUse, PermSupportRead, PermSupportAnswer, PermAnswersManage, PermProgramsManage,
 }
 
 // KnownPermission reports whether p is a permission the control plane knows.
@@ -110,7 +113,7 @@ var roles = []Role{
 			PermStaffRead, PermStaffManage, PermAuditRead, PermJobsRead, PermJobsManage, PermNodesRead, PermNodesManage,
 			PermHostingRead, PermHostingManage, PermBackupsTake, PermProjectsRead, PermProjectsManage, PermProjectsMake,
 			PermCustomersRead, PermCustomersManage, PermPlansRead, PermPlansManage, PermSalesRead, PermSalesManage, PermBillingRead, PermBillingManage,
-			PermPeopleRead, PermPeopleManage, PermSettingsRead, PermSettingsManage, PermRecoveryKit, PermAiUse, PermSupportRead, PermSupportAnswer, PermAnswersManage,
+			PermPeopleRead, PermPeopleManage, PermSettingsRead, PermSettingsManage, PermRecoveryKit, PermAiUse, PermSupportRead, PermSupportAnswer, PermAnswersManage, PermProgramsManage,
 		},
 	},
 	{
@@ -121,7 +124,7 @@ var roles = []Role{
 			PermStaffRead, PermAuditRead, PermJobsRead, PermJobsManage, PermNodesRead, PermNodesManage,
 			PermHostingRead, PermHostingManage, PermBackupsTake, PermProjectsRead, PermProjectsManage, PermProjectsMake,
 			PermCustomersRead, PermCustomersManage, PermPlansRead, PermPlansManage, PermPeopleRead, PermPeopleManage,
-			PermSettingsRead, PermSettingsManage, PermAiUse, PermSupportRead, PermSupportAnswer, PermAnswersManage,
+			PermSettingsRead, PermSettingsManage, PermAiUse, PermSupportRead, PermSupportAnswer, PermAnswersManage, PermProgramsManage,
 		},
 	},
 	{
@@ -169,6 +172,9 @@ func RoleByID(id string) (Role, bool) {
 // grants reports whether the role with the given ID grants permission p.
 // Unknown roles, including the empty one, grant nothing.
 func grants(roleID, p string) bool {
+	if roleID == RoleProgram {
+		return slices.Contains(programPermissions, p)
+	}
 	r, ok := RoleByID(roleID)
 	return ok && slices.Contains(r.Permissions, p)
 }
@@ -188,7 +194,7 @@ var customerRoles = []Role{
 	{
 		ID: CustomerOwner, Name: "Owner",
 		Description: "Sees and changes all of the customer's projects, makes new ones in its places, sees what it pays for, and says who else may.",
-		Permissions: []string{PermHostingRead, PermHostingManage, PermBackupsTake, PermProjectsMake, PermPeopleRead, PermPeopleManage, PermBillingRead, PermBillingManage, PermTermsAgree},
+		Permissions: []string{PermHostingRead, PermHostingManage, PermBackupsTake, PermProjectsMake, PermPeopleRead, PermPeopleManage, PermBillingRead, PermBillingManage, PermTermsAgree, PermProgramsManage},
 	},
 	{
 		ID: CustomerMember, Name: "Member",

@@ -50,6 +50,9 @@ type Principal struct {
 	// Look is set while a member of the staff looks at the panel as a customer
 	// sees it. Then Role is empty.
 	Look *Look
+	// Program is set if a program of somebody else calls with a key (ADR-0057). For one of the
+	// host's, Role is RoleProgram; for one of a customer's, it is empty.
+	Program *Program
 }
 
 // Can reports whether the principal's role grants permission p.
@@ -163,7 +166,7 @@ func CheckRules(files *protoregistry.Files) error {
 			for j := range methods.Len() {
 				md := methods.Get(j)
 				r := RuleOf(md)
-				if err := errors.Join(r.Check(), r.checkProject(md.Input())); err != nil {
+				if err := errors.Join(r.Check(), r.checkProject(md.Input()), r.checkProgram(md)); err != nil {
 					errs = append(errs, fmt.Errorf("%s: %w", md.FullName(), err))
 				}
 			}
@@ -203,7 +206,9 @@ type Checks struct {
 	// staff. Those about something that they have open, such as a terminal or
 	// an upload, have limits of their own and are not counted.
 	People *Limiter
-	Log    *slog.Logger
+	// Programs, when not nil, caps the calls of each program.
+	Programs *Limiter
+	Log      *slog.Logger
 }
 
 // serviceOf is the service of a procedure, such as "/innkeeper.shop.v1.ShopService/Quote".
@@ -225,7 +230,8 @@ func NewInterceptor(c Checks) connect.ServerInterceptor {
 			var rule Rule
 			var request protoreflect.MessageDescriptor
 			reads := false
-			if md, ok := spec.Schema.(protoreflect.MethodDescriptor); ok {
+			md, ok := spec.Schema.(protoreflect.MethodDescriptor)
+			if ok {
 				rule, request, reads = RuleOf(md), md.Input(), changesNothing(md)
 			}
 			if err := rule.Check(); err != nil {
@@ -246,12 +252,20 @@ func NewInterceptor(c Checks) connect.ServerInterceptor {
 				}
 				p, err := a.Authenticate(ctx, header)
 				switch {
+				case errors.Is(err, ErrBadKey):
+					// Never as nobody, or as whoever is signed in there.
+					return c.badKey(ctx, spec.Procedure)
 				case err != nil && public:
 					// Public methods still work, as an anonymous caller.
 					log.WarnContext(ctx, "could not authenticate call", "procedure", spec.Procedure, "error", err)
 				case err != nil:
 					log.ErrorContext(ctx, "could not authenticate call", "procedure", spec.Procedure, "error", err)
 					return connect.NewError(connect.CodeUnavailable, "the session could not be checked; try again")
+				case p != nil && p.Program != nil:
+					if err := c.program(ctx, spec.Procedure, rule, md, p); err != nil {
+						return err
+					}
+					ctx = WithPrincipal(ctx, p)
 				case p != nil:
 					ctx = WithPrincipal(ctx, p)
 				}
@@ -278,7 +292,7 @@ func NewInterceptor(c Checks) connect.ServerInterceptor {
 					}
 					ctx = WithPrincipal(ctx, p)
 				}
-				if p.Role == "" && c.People != nil && !projects.openThing(request) {
+				if p.Role == "" && p.Program == nil && c.People != nil && !projects.openThing(request) {
 					if ok, wait := c.People.AllowPerson(p.UserID); !ok {
 						log.WarnContext(ctx, "a person calls too often", "procedure", spec.Procedure, "user", p.UserID)
 						return tooMany(ctx, wait, "too many requests; wait a moment and try again")
@@ -288,7 +302,8 @@ func NewInterceptor(c Checks) connect.ServerInterceptor {
 				if inProject && !projects.can(ctx, spec.Procedure, rule, request) {
 					return errNotRole
 				}
-				if rule.StepUp && !p.RecentlyVerified {
+				// Whether a program may do that is ticked, with a passkey.
+				if rule.StepUp && !p.RecentlyVerified && p.Program == nil {
 					return StepUpError()
 				}
 				if inProject {

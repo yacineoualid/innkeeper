@@ -902,12 +902,15 @@ const file_innkeeper_sales_v1_subscriptions_proto_rawDesc = "" +
 	"\x17OFFER_STATE_UNSPECIFIED\x10\x00\x12\x15\n" +
 	"\x11OFFER_STATE_ASKED\x10\x01\x12\x16\n" +
 	"\x12OFFER_STATE_AGREED\x10\x02\x12\x14\n" +
-	"\x10OFFER_STATE_TOLD\x10\x032\x91\x03\n" +
-	"\x13SubscriptionService\x12\x85\x01\n" +
-	"\x11ListSubscriptions\x12,.innkeeper.sales.v1.ListSubscriptionsRequest\x1a-.innkeeper.sales.v1.ListSubscriptionsResponse\"\x13\xd2\xf3\x18\fhosting.read\x90\x02\x01\x12\x82\x01\n" +
-	"\x11StartSubscription\x12,.innkeeper.sales.v1.StartSubscriptionRequest\x1a-.innkeeper.sales.v1.StartSubscriptionResponse\"\x10\xd2\xf3\x18\fsales.manage\x12m\n" +
+	"\x10OFFER_STATE_TOLD\x10\x032\xb4\x04\n" +
+	"\x13SubscriptionService\x12\xbb\x01\n" +
+	"\x11ListSubscriptions\x12,.innkeeper.sales.v1.ListSubscriptionsRequest\x1a-.innkeeper.sales.v1.ListSubscriptionsResponse\"I\xd2\xf3\x18\fhosting.read\xea\xf3\x182\n" +
+	"\bproducts\x12&/customers/{customer_id}/subscriptions\x90\x02\x01\x12\xb8\x01\n" +
+	"\x11StartSubscription\x12,.innkeeper.sales.v1.StartSubscriptionRequest\x1a-.innkeeper.sales.v1.StartSubscriptionResponse\"F\xd2\xf3\x18\fsales.manage\xea\xf3\x182\n" +
+	"\bproducts\x1a&/customers/{customer_id}/subscriptions\x12\xa3\x01\n" +
 	"\n" +
-	"AgreePrice\x12%.innkeeper.sales.v1.AgreePriceRequest\x1a&.innkeeper.sales.v1.AgreePriceResponse\"\x10\xd2\xf3\x18\fsales.manageB\xdb\x01\n" +
+	"AgreePrice\x12%.innkeeper.sales.v1.AgreePriceRequest\x1a&.innkeeper.sales.v1.AgreePriceResponse\"F\xd2\xf3\x18\fsales.manage\xea\xf3\x182\n" +
+	"\bproducts\"&/subscriptions/{subscription_id}/priceB\xdb\x01\n" +
 	"\x16com.innkeeper.sales.v1B\x12SubscriptionsProtoP\x01ZCgithub.com/yacineoualid/innkeeper/gen/go/innkeeper/sales/v1;salesv1\xa2\x02\x03ISX\xaa\x02\x12Innkeeper.Sales.V1\xca\x02\x12Innkeeper\\Sales\\V1\xe2\x02\x1eInnkeeper\\Sales\\V1\\GPBMetadata\xea\x02\x14Innkeeper::Sales::V1b\x06proto3"
 
 var (
