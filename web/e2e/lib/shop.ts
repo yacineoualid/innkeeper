@@ -5,17 +5,34 @@ import { confirmed } from "./newcomer.ts";
 import { addVirtualAuthenticator } from "./passkey.ts";
 import { settings } from "./settings.ts";
 
+interface Host {
+  email: string;
+  phone: string;
+  /** What the seller's page does not know yet. */
+  street?: string;
+  postcode?: string;
+  city?: string;
+  country?: string;
+}
+
 /**
  * Says and publishes what a shop cannot do without, and opens it (ADR-0051). Without an address of
  * its own, the panel does not let anybody do so: then force opens it on the server.
  */
-export async function openShop(
-  page: Page,
-  host: { email: string; phone: string },
-  force?: () => void,
-) {
+export async function openShop(page: Page, host: Host, force?: () => void) {
+  await sayWhoSells(page, host);
+  await publishTexts(page);
+  await openTheShop(page, force);
+}
+
+/** Says who sells, and how they stand with the tax office. */
+export async function sayWhoSells(page: Page, host: Host) {
   await page.goto("/console/sales/seller");
   const seller = page.getByRole("form", { name: "Who sells" });
+  if (host.street) await seller.getByLabel("Street and number").fill(host.street);
+  if (host.postcode) await seller.getByLabel("Postcode").fill(host.postcode);
+  if (host.city) await seller.getByLabel("City").fill(host.city);
+  if (host.country) await seller.getByLabel("Country").selectOption({ label: host.country });
   await seller.getByLabel("Email").fill(host.email);
   await seller.getByLabel("Phone").fill(host.phone);
   await confirmed(
@@ -30,7 +47,10 @@ export async function openShop(
     () => office.getByRole("button", { name: "Save", exact: true }).click(),
     page.getByText("Saved.", { exact: true }),
   );
+}
 
+/** Publishes the texts that a shop needs. */
+export async function publishTexts(page: Page) {
   await page.goto("/console/sales/terms");
   const text = page.getByRole("form", { name: "New text" });
   const published = (name: string) =>
@@ -65,8 +85,13 @@ export async function openShop(
   await text.getByLabel("Ask customers to agree").uncheck();
   await text.getByRole("button", { name: "Publish" }).click();
   await expect(published(withdrawal)).toBeVisible();
+}
 
-  // The server gets ready for sites that nobody made yet, if it is not.
+/** Opens the shop, which has all that it needs, or all but an address of the panel. */
+export async function openTheShop(page: Page, force?: () => void) {
+  // The server gets ready for sites that nobody made yet, if it is not. If a source of packages
+  // fails, it tries again.
+  const server = page.getByRole("listitem").filter({ hasText: "A server that is ready" });
   const open = page.getByRole("button", { name: "Open the shop" });
   await expect(async () => {
     await page.goto("/console/sales/shop");
@@ -77,8 +102,8 @@ export async function openShop(
           : "It is closed. All is there that it needs.",
       ),
     ).toBeVisible({ timeout: 5_000 });
-    await expect(page.getByText(/are on their way/)).toHaveCount(0);
-  }).toPass({ timeout: 5 * 60_000, intervals: [2_000] });
+    await expect(server.getByText("Done", { exact: true })).toBeVisible({ timeout: 1_000 });
+  }).toPass({ timeout: 10 * 60_000, intervals: [2_000] });
   if (!force) {
     await open.click();
     await expect(page.getByText("It is open: everybody can order.")).toBeVisible();
@@ -128,19 +153,24 @@ export async function place(
   await fillIn(page, o, look);
 }
 
+/** Enters a card into the payment service's own fields. */
+export async function enterCard(page: Page, number: string) {
+  const fields = page.frameLocator('iframe[title="Secure payment input frame"]');
+  await fields.getByRole("textbox").fill(number);
+}
+
 /** Says who orders, enters the card, agrees to all, and clicks on the button. */
 async function fillIn(
   page: Page,
   o: Omit<Order, "domain">,
   look?: (page: Page, name: string) => Promise<void>,
 ) {
-  const fields = page.frameLocator('iframe[title="Secure payment input frame"]');
   await page.getByLabel("Email address").fill(o.email);
   await page.getByLabel("First and last name").fill(o.name);
   await page.getByLabel("Street and number").fill("Blumenweg 3");
   await page.getByLabel("Postcode").fill("80331");
   await page.getByLabel("City", { exact: true }).fill("München");
-  await fields.getByRole("textbox").fill(o.card);
+  await enterCard(page, o.card);
   await look?.(page, "the page for an order");
   const ticks = page.getByRole("checkbox", { name: /^(I (agree|ask)|As the holder)/ });
   for (const box of await ticks.all()) {

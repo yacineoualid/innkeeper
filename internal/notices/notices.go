@@ -22,6 +22,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/hosting/suspend"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
 	"github.com/yacineoualid/innkeeper/internal/mailer"
 	"github.com/yacineoualid/innkeeper/internal/secrets"
@@ -50,6 +51,9 @@ type Config struct {
 	Events  Publisher
 	// PublicURL is the panel's address, for links and the test email.
 	PublicURL string
+	// Host is who hosts a customer, whose name their emails come from, or with uuid.Nil anybody.
+	// Nil for nobody whom people know.
+	Host func(ctx context.Context, q *db.Queries, customer uuid.UUID) (suspend.Host, error)
 	// Now is the clock.
 	Now func() time.Time
 	// Roots are the certificate authorities that a relay's may be from; nil
@@ -182,6 +186,8 @@ type Notice struct {
 	Subject, Text string
 	// Kinds are what it is about; none for one that people get whatever they chose.
 	Kinds []Kind
+	// Language is the one of its text; empty for English.
+	Language string
 }
 
 // Write has a notice sent to somebody once tx commits.
@@ -190,7 +196,7 @@ func (s *Service) Write(ctx context.Context, tx pgx.Tx, to Person, n Notice) err
 	for i, k := range n.Kinds {
 		kinds[i] = string(k)
 	}
-	data := map[string]string{"subject": n.Subject, "text": n.Text + "\n" + s.footer(to, len(n.Kinds) > 0), "kinds": strings.Join(kinds, ",")}
+	data := map[string]string{"subject": n.Subject, "text": n.Text + "\n" + s.footer(to, n), "kinds": strings.Join(kinds, ",")}
 	if to.Customer != nil {
 		data["customer"] = to.Customer.String()
 	}
@@ -198,8 +204,11 @@ func (s *Service) Write(ctx context.Context, tx pgx.Tx, to Person, n Notice) err
 }
 
 // footer says why somebody gets an email, and where to change that.
-func (s *Service) footer(to Person, chosen bool) string {
-	if !chosen {
+func (s *Service) footer(to Person, n Notice) string {
+	if len(n.Kinds) == 0 {
+		if n.Language == "de" {
+			return "Sie bekommen diese E-Mail, gleich welche E-Mails Sie gewählt haben, weil Ihnen das Kundenkonto „" + to.CustomerName + "“ bei " + s.cfg.PublicURL + " gehört.\n"
+		}
 		return "You get this email, whichever emails you chose, as an owner of " + to.CustomerName + " at " + s.cfg.PublicURL + ".\n"
 	}
 	if to.Customer == nil {
@@ -248,8 +257,21 @@ func (s *Service) Tell(ctx context.Context, tx pgx.Tx, q *db.Queries, customer u
 	return s.TellOwners(ctx, tx, q, &customer, subject, text)
 }
 
+// TellInTheirs is Tell for a text in the language that the customer reads.
+func (s *Service) TellInTheirs(ctx context.Context, tx pgx.Tx, q *db.Queries, customer uuid.UUID, subject, text string) (bool, error) {
+	h, err := s.host(ctx, q, customer)
+	if err != nil {
+		return false, err
+	}
+	return s.tellOwners(ctx, tx, q, &customer, Notice{Subject: subject, Text: text, Language: h.Language})
+}
+
 // TellOwners is Tell to the owners of a customer, or with nil to those of the installation.
 func (s *Service) TellOwners(ctx context.Context, tx pgx.Tx, q *db.Queries, customer *uuid.UUID, subject, text string) (bool, error) {
+	return s.tellOwners(ctx, tx, q, customer, Notice{Subject: subject, Text: text})
+}
+
+func (s *Service) tellOwners(ctx context.Context, tx pgx.Tx, q *db.Queries, customer *uuid.UUID, n Notice) (bool, error) {
 	people, err := s.People(ctx, q, customer)
 	if err != nil {
 		return false, err
@@ -263,7 +285,7 @@ func (s *Service) TellOwners(ctx context.Context, tx pgx.Tx, q *db.Queries, cust
 		if p.Role != owner {
 			continue
 		}
-		if err := s.Write(ctx, tx, p, Notice{Subject: subject, Text: text}); err != nil {
+		if err := s.Write(ctx, tx, p, n); err != nil {
 			return false, err
 		}
 		sent = true
@@ -305,12 +327,36 @@ func (s *Service) deliver(ctx context.Context, e jobs.Event) error {
 	if err != nil || !ok {
 		return err // it was taken out of the settings
 	}
-	err = s.send(ctx, r, mailer.Email{To: to[0].Email, Subject: e.Data["subject"], Text: e.Data["text"], At: e.At})
+	m := mailer.Email{To: to[0].Email, Subject: e.Data["subject"], Text: e.Data["text"], At: e.At}
+	if customer != nil {
+		if err := s.fromHost(ctx, q, *customer, &m); err != nil {
+			return err
+		}
+	}
+	err = s.send(ctx, r, m)
 	var why *mailer.Error
 	if errors.As(err, &why) && why.Final {
 		return jobs.GiveUp(err)
 	}
 	return err
+}
+
+func (s *Service) host(ctx context.Context, q *db.Queries, customer uuid.UUID) (suspend.Host, error) {
+	if s.cfg.Host == nil {
+		return suspend.Host{}, nil
+	}
+	return s.cfg.Host(ctx, q, customer)
+}
+
+// fromHost has an email come from who hosts here, and answers go there. A customer knows them, and
+// not Innkeeper: an email about money from a name that nobody knows looks like fraud.
+func (s *Service) fromHost(ctx context.Context, q *db.Queries, customer uuid.UUID, m *mailer.Email) error {
+	h, err := s.host(ctx, q, customer)
+	if err != nil {
+		return err
+	}
+	m.From, m.ReplyTo = h.Name, h.Email
+	return nil
 }
 
 // send sends an email, and writes down what came of it.
@@ -342,19 +388,26 @@ func (s *Service) Emails(ctx context.Context, q *db.Queries) (bool, error) {
 }
 
 // SendTo sends an email to an address, now, for a job: its error ends the job
-// if trying again cannot help. If there is no relay any longer, it fails.
+// if trying again cannot help. If there is no relay any longer, it fails. It comes from who hosts
+// here, if people know them.
 func (s *Service) SendTo(ctx context.Context, to, subject, text string) error {
 	return s.Deliver(ctx, mailer.Email{To: to, Subject: subject, Text: text})
 }
 
-// Deliver is SendTo for an email with more to it.
+// Deliver is SendTo for an email with more to it, which may say itself who it is from.
 func (s *Service) Deliver(ctx context.Context, m mailer.Email) error {
-	r, ok, err := setup.Relay(ctx, s.store.Queries(), s.cfg.Keyring)
+	q := s.store.Queries()
+	r, ok, err := setup.Relay(ctx, q, s.cfg.Keyring)
 	if err != nil {
 		return err
 	}
 	if !ok {
 		return jobs.GiveUp(&mailer.Error{Reason: "there is no email relay in the settings any longer", Final: true})
+	}
+	if m.From == "" {
+		if err := s.fromHost(ctx, q, uuid.Nil, &m); err != nil {
+			return err
+		}
 	}
 	m.At = s.cfg.Now()
 	err = s.send(ctx, r, m)

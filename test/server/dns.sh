@@ -96,7 +96,8 @@ within() {
 wait_ready() { within 10 grep -q ready "$1" || die "the made-up DNS does not start: $(tail -5 "$1")"; }
 
 restart_edge() {
-	# The edge reads who resolves names when it starts.
+	# The edge reads who resolves names when it starts. A server that is installed later has none.
+	systemctl is-active -q innkeeper-edge.service || return 0
 	systemctl restart innkeeper-edge.service
 	within 30 test -S /run/innkeeper-edge/control.sock || die "the edge does not start again"
 }
@@ -119,7 +120,7 @@ dns_world() {
 	local upstream
 	command -v dig >/dev/null || {
 		if command -v apt-get >/dev/null; then
-			DEBIAN_FRONTEND=noninteractive apt-get install -yq bind9-dnsutils >/dev/null 2>&1
+			DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=300 install -yq bind9-dnsutils >/dev/null 2>&1
 		else dnf install -yq bind-utils >/dev/null 2>&1; fi
 	}
 	mkdir -p "$state"
@@ -207,7 +208,7 @@ dns_lead() {
 
 dns_says() {
 	(($# == 3)) || usage
-	[[ $1 =~ ^[a-z0-9_.-]+\.iktest$ && $2 =~ ^(A|TXT)$ && $3 =~ ^[a-z0-9.]+$ ]] || usage
+	[[ $1 =~ ^(\*\.)?[a-z0-9_.-]+\.iktest$ && $2 =~ ^(A|TXT)$ && $3 =~ ^[a-z0-9.]+$ ]] || usage
 	local domain got
 	domain=$(awk -F. '{print $(NF - 1) "." $NF}' <<<"$1")
 	grep -q "^lead $domain " "$state/world" || echo "lead $domain ns1.old.iktest ns2.old.iktest" >>"$state/world"

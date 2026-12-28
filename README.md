@@ -30,7 +30,7 @@ Innkeeper turns a server into a place for websites and apps, with one panel for 
 
 ## Start here
 
-**[Your first server](docs/admin/first-server.md)** goes from an empty server to four apps with HTTPS and backups in about 15 minutes. **[Your first customer](docs/admin/first-customer.md)** goes on from there, to somebody else's website and mail on their own domain.
+**[Your first server](docs/admin/first-server.md)** goes from an empty server to four apps with HTTPS and backups in about 15 minutes. **[Your first customer](docs/admin/first-customer.md)** goes on from there, to somebody else's website and mail on their own domain. **[Your first sale](docs/admin/first-sale.md)** goes to a shop in which strangers order hosting, pay, and have a website a minute later.
 
 ## What comes next
 
@@ -42,6 +42,7 @@ The business side: a shop, invoices, taxes and a support desk. Then moving accou
 |---|---|
 | [Your first server](docs/admin/first-server.md) | From an empty server to WordPress, Laravel, a Node.js app and a Compose app |
 | [Your first customer](docs/admin/first-customer.md) | From there to a customer with a website and mail on their own domain |
+| [Your first sale](docs/admin/first-sale.md) | From an empty server to a stranger who has ordered and paid: what to do before you sell, and each step up to the open shop |
 | [What "alpha" means](docs/alpha.md) | What you can count on, what may change, what is missing, and how to update |
 | [Installation](docs/admin/installation.md) | The installer: getting and checking it, the panel's address, other servers, answers in a file and upgrades |
 | [Setup and Settings](docs/admin/setup-and-settings.md) | The setup questions, profiles, the Settings page and emails |

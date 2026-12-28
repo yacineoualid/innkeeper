@@ -16,6 +16,10 @@
 #                            install a server whose panel has an address of its own, with
 #                            a certificate from Pebble, for the exit check; prints the
 #                            setup link
+#   server.sh install-seller DIST
+#                            the same, with the relay and the made-up payment service that
+#                            install has, and with the DNS of dns.sh from the beginning, for the
+#                            exit check of P3
 #   server.sh trust          print the hash of the key with which Pebble signs, for the
 #                            browser (IK_TRUST)
 #   server.sh upgrade-named DIST
@@ -46,7 +50,7 @@ die() {
 	exit 1
 }
 usage() {
-	sed -n '9,30p' "$0" >&2
+	sed -n '9,35p' "$0" >&2
 	exit 2
 }
 
@@ -191,6 +195,18 @@ cmd_install_named() {
 	link=$(grep -oE 'https://[^ ]+/setup#token=[A-Za-z0-9_-]+' "$state/install.log" | tail -n 1)
 	[[ $link == "https://$panel_host/setup#token="* ]] || die "the installer printed no setup link at https://$panel_host"
 	printf '%s\n' "$link"
+}
+
+# cmd_install_seller: a new server for somebody who wants to sell. What a host gets from others
+# before that is there: a relay, an account at a payment service, and a domain. The DNS comes
+# first, as Pebble reads who resolves names, and notices only some seconds later that it is
+# another. A certificate that is refused for that is asked for again after a minute.
+cmd_install_seller() {
+	mkdir -p "$state"
+	trade_start "$1"
+	bash "$repo/test/server/mail.sh" relay
+	bash "$repo/test/server/dns.sh" dns-world nobody 1 >&2
+	cmd_install_named "$1"
 }
 
 # named_install ARGS: the installer, on a server that trusts Pebble's root.
@@ -440,7 +456,7 @@ cmd_logs() {
 
 [[ $EUID -eq 0 ]] || die "run me as root on a disposable server"
 case ${1:-} in
-install | install-named | upgrade | upgrade-named | pebble | acme)
+install | install-named | install-seller | upgrade | upgrade-named | pebble | acme)
 	(($# == 2)) || usage
 	"cmd_${1//-/_}" "$(cd "$2" && pwd)"
 	;;

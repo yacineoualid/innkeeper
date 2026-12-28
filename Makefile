@@ -149,6 +149,10 @@ exit-check: ## Run the exit check against a new server (IK_SETUP_URL; see docs/t
 host-check: ## Run P2's exit check against a new server: a customer, and 200 projects (IK_SETUP_URL; see docs/testing.md)
 	cd web && $(PNPM) --filter @innkeeper/e2e host
 
+.PHONY: sale-check
+sale-check: ## Run P3's exit check against a new server: it sells hosting to a stranger (IK_SETUP_URL; see docs/testing.md)
+	cd web && $(PNPM) --filter @innkeeper/e2e sale
+
 .PHONY: try-ai
 try-ai: ## Have a real model draft answers to made-up tickets, with your key (IK_AI_*; see test/ai/README.md)
 	@mkdir -p dist

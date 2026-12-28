@@ -526,14 +526,14 @@ func newServices(ctx context.Context, o options, st *store.Store, keyring *secre
 	}
 	var backupSvc *backups.Service
 	accessSvc := access.New(st, nil)
-	noticeSvc := notices.New(st, notices.Config{Keyring: keyring, Events: runner, PublicURL: o.publicURL}, log)
+	noticeSvc := notices.New(st, notices.Config{Keyring: keyring, Events: runner, PublicURL: o.publicURL, Host: reports.HostFor}, log)
 	hostingSvc := hosting.New(st, nodeSvc, runner, hosting.Config{
 		Access:  accessSvc,
 		Keyring: keyring, Catalog: apps, BackedUp: backups.HasPlace, WakeBackups: func() { backupSvc.Wake() },
 		BackUpStopped: func(ctx context.Context, q *db.Queries, project uuid.UUID) error {
 			return backupSvc.BackUpStopped(ctx, q, project)
 		},
-		PanelHost: panelHost(o.publicURL), Tell: noticeSvc.Tell, Host: reports.HostFor,
+		PanelHost: panelHost(o.publicURL), Tell: noticeSvc.TellInTheirs, Host: reports.HostFor,
 	}, log)
 	statusURL := func(ctx context.Context, q *db.Queries) (string, error) {
 		return answers.StatusURL(ctx, q, o.publicURL)
@@ -574,7 +574,7 @@ func newServices(ctx context.Context, o options, st *store.Store, keyring *secre
 		RefundFailed: func(ctx context.Context, ref uuid.UUID, problem string) error {
 			return shopSvc.RefundFailed(ctx, ref, problem)
 		},
-		Sales: salesSvc, Suspend: hostingSvc.Suspend, HasPlace: backups.HasPlace, Remove: hostingSvc.Leave, TellCustomer: noticeSvc.Tell,
+		Sales: salesSvc, Suspend: hostingSvc.Suspend, HasPlace: backups.HasPlace, Remove: hostingSvc.Leave, TellCustomer: noticeSvc.TellInTheirs,
 		Keyring: keyring, StripeURL: o.stripeURL, Rates: &ecb.Client{URL: o.ecbURL}, Emails: noticeSvc.Emails, Send: noticeSvc.Deliver, Publish: runner.Publish, PublicURL: o.publicURL,
 		Tell: func(ctx context.Context, tx pgx.Tx, q *db.Queries, subject, text string) (bool, error) {
 			return noticeSvc.Send(ctx, tx, q, nil, notices.Billing, subject, text)
@@ -602,7 +602,7 @@ func newServices(ctx context.Context, o options, st *store.Store, keyring *secre
 		},
 	}, log)
 	answerSvc, err := answers.New(st, answers.Config{
-		PublicURL: o.publicURL, Host: reports.HostFor, Emails: noticeSvc.Emails, Tell: noticeSvc.Tell, Zone: sales.Zone, Publish: runner.Publish, Keyring: keyring,
+		PublicURL: o.publicURL, Host: reports.HostFor, Emails: noticeSvc.Emails, Tell: noticeSvc.TellInTheirs, Zone: sales.Zone, Publish: runner.Publish, Keyring: keyring,
 		TellStaff: func(ctx context.Context, tx pgx.Tx, q *db.Queries, subject, text string) (bool, error) {
 			return noticeSvc.Send(ctx, tx, q, nil, notices.Servers, subject, text)
 		},

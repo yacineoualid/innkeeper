@@ -26,7 +26,7 @@ Before it installs anything, `server.sh install` starts a small SMTP relay for t
 
 The edge gets its certificates from [Pebble](https://github.com/letsencrypt/pebble), Let's Encrypt's test CA, run on the server. Before the browser test, `server.sh pebble` starts it, points the edge at it, puts setup's public IPv4 address (`192.0.2.10`) on the loopback interface and maps the browser test's site domains and the database tools' host (`db.192-0-2-10.sslip.io`) to it in `/etc/hosts`. It also makes sure OpenSSH's server is installed and running, for the SSH checks. So the panel's DNS check finds them pointing at the server, and Pebble's challenges reach the edge through a real challenge on port 80 or 443. After the browser test, the ACME check gives the edge a backend route of its own: it must serve it over HTTPS, while a host outside its routing table gets no certificate.
 
-Two more jobs, one for each system, run the [exit check](#the-exit-check) on a new server of its own, and restart it.
+Two more jobs, one for each system, run the [exit check](#the-exit-check) on a new server of its own, and restart it. The exit checks of [P2](#the-exit-check-of-p2) and [P3](#the-exit-check-of-p3) have two jobs each, too.
 
 **Disk quotas** ([ADR-0031](adr/0031-disk-quotas.md)) change how a server starts. Six jobs turn them on with the agent's own code, restart the machine, see that a user is held to its limits, and turn them off again: Ubuntu and AlmaLinux, each with ext4 and with XFS as the root file system, and with a disk of its own for the homes. On Ubuntu one also starts a kernel whose quota module was taken away: the server must work, without limits.
 
@@ -224,6 +224,31 @@ IK_SETUP_URL='https://panel.innkeeper.test/setup#token=…' IK_TRUST='…' IK_HT
 `IK_CROWD` is the number of projects, 200 by default. The other variables are those of the exit check.
 
 **What no made-up internet shows** is whether the big providers take your server's mail. For that, install the pre-release on a rented server with a name, reverse DNS and port 25 open, go the way of [the guide](admin/first-customer.md) by hand, and write from the new mailbox to addresses at Google, at Microsoft and at one more. Their page for a message ("Show original", "View message source") has the results for SPF, DKIM and DMARC.
+
+## The exit check of P3
+
+`web/e2e/tests/sale.spec.ts` is the exit check of P3 ([the plan](p3-plan.md), [ADR-0058](adr/0058-the-numbers-the-exit-check-of-p3-and-v0.3.md)), on a new server of its own. It has three parts:
+
+1. **The first sale**, by the guide [Your first sale](admin/first-sale.md): the setup with a relay and a bucket, a domain for new sites, a plan and a product, who sells, the texts, Stripe, and the shop. Then a stranger orders WordPress in a browser of their own, and pays by card. **Their website has to be there within 60 seconds after the click**, or the check fails. The run's summary has the time of each part.
+2. **A month later.** The customer asks for help in the panel, and has an answer. Their next bill comes by itself, and the bank refuses the card. The project is suspended, they pay with another card, and it goes on.
+3. **The numbers** have to say all that: what comes in, what is suspended, what was billed and paid, and that the answer helped.
+
+Stripe, the relay, the bucket and the DNS around the server are made up. `server.sh install-seller` starts all but the bucket before it installs. **No clock is changed**: `sale.sh sale-month` writes to the database that the first month is over, and `late.sh` that the bill is some weeks old. What follows from that is real. Innkeeper suspends projects from Monday to Thursday only, so the check does that by hand, as the check may run on any day.
+
+To run it against a test server of yours, go the way of [the exit check of P2](#the-exit-check-of-p2), with two differences: install with `install-seller`, and let the tunnel lead to the made-up Stripe, too, which the browser asks itself:
+
+```bash
+ssh -L 9443:localhost:443 -L 12111:localhost:12111 root@SERVER
+```
+
+Then:
+
+```bash
+IK_SETUP_URL='https://panel.innkeeper.test/setup#token=…' IK_TRUST='…' IK_HTTPS_AT=127.0.0.1:9443 IK_PUBLIC_IPV4=192.0.2.10 \
+  IK_SYSTEM_CHECK='ssh root@SERVER /root/ik/test/server/account.sh' make sale-check
+```
+
+**What it cannot show** is Stripe itself. Before you sell, order once in your own shop, with [Stripe's test mode](admin/cards.md#try-it-without-real-money) and then with a card of yours.
 
 ## The year of a made-up host
 
