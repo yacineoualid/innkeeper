@@ -4700,6 +4700,57 @@
     }
    }
   },
+  "/numbers/support": {
+   "get": {
+    "operationId": "readSupportNumbers",
+    "tags": [
+     "Tickets"
+    ],
+    "summary": "Returns how many tickets came in the last twelve months, and how soon they were answered",
+    "x-innkeeper-needs": {
+     "area": "tickets",
+     "level": "see",
+     "for": [
+      "host"
+     ]
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "months": {
+           "type": "array",
+           "description": "The last twelve months in UTC, the oldest first. A ticket is in the month in which it began.",
+           "items": {
+            "$ref": "#/components/schemas/SupportMonth"
+           }
+          },
+          "year": {
+           "$ref": "#/components/schemas/SupportMonth",
+           "description": "All twelve as one."
+          }
+         }
+        }
+       }
+      },
+      "description": "It was done."
+     },
+     "default": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      },
+      "description": "It was not done."
+     }
+    }
+   }
+  },
   "/orders": {
    "get": {
     "operationId": "listOrders",
@@ -16449,6 +16500,110 @@
      "tax": {
       "$ref": "#/components/schemas/Tax",
       "description": "How it is taxed for this customer, and what they pay with that. Unset for those who may not see the price, and as long as the seller is not known."
+     }
+    }
+   },
+   "SupportMonth": {
+    "type": "object",
+    "description": "SupportMonth has the tickets that began in a month. Those that were joined into another one are part of that one, and those that were deleted are nowhere.",
+    "properties": {
+     "answered": {
+      "type": "integer",
+      "format": "int64",
+      "description": "How many of those that were asked have an answer, and how many still wait for the first one.",
+      "minimum": 0
+     },
+     "asked": {
+      "type": "integer",
+      "format": "int64",
+      "description": "How many customers and strangers began, and how many of these came by email.",
+      "minimum": 0
+     },
+     "billing": {
+      "type": "integer",
+      "format": "int64",
+      "minimum": 0
+     },
+     "byEmail": {
+      "type": "integer",
+      "format": "int64",
+      "minimum": 0
+     },
+     "draftsAsTheyWere": {
+      "type": "integer",
+      "format": "int64",
+      "description": "What became of the drafts that a model wrote in the month.",
+      "minimum": 0
+     },
+     "draftsChangedALittle": {
+      "type": "integer",
+      "format": "int64",
+      "minimum": 0
+     },
+     "draftsChangedALot": {
+      "type": "integer",
+      "format": "int64",
+      "minimum": 0
+     },
+     "draftsNotUsed": {
+      "type": "integer",
+      "format": "int64",
+      "minimum": 0
+     },
+     "halfAnswered": {
+      "type": "integer",
+      "format": "int64",
+      "description": "Within how many seconds half of the answered ones had their first answer, and nine of ten. Nights and weekends count.",
+      "minimum": 0
+     },
+     "halfDone": {
+      "type": "integer",
+      "format": "int64",
+      "description": "Within how many seconds half of those that are closed had their last answer.",
+      "minimum": 0
+     },
+     "helped": {
+      "type": "integer",
+      "format": "int64",
+      "description": "How many customers said that it helped, and how many that it did not.",
+      "minimum": 0
+     },
+     "month": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Its first day, at midnight in UTC."
+     },
+     "mostAnswered": {
+      "type": "integer",
+      "format": "int64",
+      "minimum": 0
+     },
+     "notHelped": {
+      "type": "integer",
+      "format": "int64",
+      "minimum": 0
+     },
+     "other": {
+      "type": "integer",
+      "format": "int64",
+      "minimum": 0
+     },
+     "trouble": {
+      "type": "integer",
+      "format": "int64",
+      "description": "What these were about.",
+      "minimum": 0
+     },
+     "waiting": {
+      "type": "integer",
+      "format": "int64",
+      "minimum": 0
+     },
+     "written": {
+      "type": "integer",
+      "format": "int64",
+      "description": "How many the staff began. They are in none of the other numbers.",
+      "minimum": 0
      }
     }
    },

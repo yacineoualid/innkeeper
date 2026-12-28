@@ -44,7 +44,7 @@ P3 is done when this is true ([development plan](../02-development-plan.md)):
 
 ### The support desk
 
-13. **A page *Numbers* there, too**: how many tickets were new, how they came and what about; within what time half of them had a first answer, and nine of ten; how long until they were closed; how many customers said that it helped; and what became of the drafts of a model.
+13. **A page *Numbers* there, too**: how many tickets were new, how they came and what about; within what time half of them had a first answer, and nine of ten; how long until the last one, as tickets close by themselves only days after it; how many customers said that it helped; and what became of the drafts of a model.
 14. **For the team, and not for each person** (Q4). Whoever wants to count the answers of single people is [monitoring their staff](https://www.betriebsrat.de/betriebsratslexikon/br/technische-kontrolleinrichtungen): in Germany the works council has a say in that. And people who are counted answer quickly, and not well.
 
 ### For other programs

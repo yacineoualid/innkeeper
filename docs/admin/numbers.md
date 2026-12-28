@@ -1,5 +1,7 @@
 # Numbers
 
+There are two pages: one for sales, and [one for the support desk](#the-support-desk).
+
 **Sales → Numbers** says how the business goes: what comes in each month, who left and why, what is open, and what is to come. Whoever may see sales sees it. The role *Support* does not.
 
 What the tax office and your bookkeeper want is under [**Books**](bills.md#the-tax-office).
@@ -56,6 +58,29 @@ The bills of the next twelve months if everybody stays. It is worked out by what
 
 What ends on a day that is known is not in it from then on, nor what is suspended because a bill is not paid. **It is no promise**: nobody knows who will leave.
 
+## The support desk
+
+**Support → How it goes, in numbers** is for whoever may read tickets.
+
+- **How many tickets came**, by email or in the panel, and what they were about. What you began yourself is beside it, and in none of the other numbers.
+- **Within what time half of them had a first answer**, and nine of ten. An average would say less: one forgotten ticket spoils it. Nights and weekends count, as they do for whoever waits.
+- **Within what time half of them had the last answer**, of those that are closed. When a ticket was closed says little, as most close by themselves some days later.
+- **How many said that it helped.** Customers are asked once a ticket is closed, and few answer.
+- **What became of the drafts of a model**, if [one writes some](support.md).
+
+A ticket counts for the month in which it began. One that you joined into another is part of that one. One that you deleted is nowhere.
+
+**There are no numbers for each person, and none will come.** Whoever is counted answers quickly, and not well. In some countries, such as Germany, you would also need the works council for that.
+
+## Save it for a spreadsheet
+
+**Save as a table** gives you the twelve months as a file (CSV), on both pages. If your browser is set to a language in which people write 12,50, so does the file, with semicolons between the cells. Times are in seconds there.
+
 ## For other programs
 
-A program with *Bills and payments: See* gets the same at `GET /api/v1/numbers`, see [Programs](programs.md).
+| | |
+|---|---|
+| `GET /api/v1/numbers` | The numbers of sales, for a program with *Bills and payments: See* |
+| `GET /api/v1/numbers/support` | Those of the support desk, for one with *Tickets: See* |
+
+See [Programs](programs.md).

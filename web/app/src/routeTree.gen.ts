@@ -55,6 +55,7 @@ import { Route as ConsoleSalesChar123SectionChar125RouteImport } from './routes/
 import { Route as ConsoleServersServerIdRouteImport } from './routes/console/servers_.$serverId'
 import { Route as ConsoleSupportIndexRouteImport } from './routes/console/support.index'
 import { Route as ConsoleSupportTicketIdRouteImport } from './routes/console/support.$ticketId'
+import { Route as ConsoleSupportNumbersRouteImport } from './routes/console/support.numbers'
 import { Route as PanelBillsIndexRouteImport } from './routes/panel/bills.index'
 import { Route as PanelDomainsIndexRouteImport } from './routes/panel/domains.index'
 import { Route as PanelHelpIndexRouteImport } from './routes/panel/help.index'
@@ -299,6 +300,11 @@ const ConsoleSupportTicketIdRoute = ConsoleSupportTicketIdRouteImport.update({
   path: '/support/$ticketId',
   getParentRoute: () => ConsoleRouteRoute,
 } as any)
+const ConsoleSupportNumbersRoute = ConsoleSupportNumbersRouteImport.update({
+  id: '/support/numbers',
+  path: '/support/numbers',
+  getParentRoute: () => ConsoleRouteRoute,
+} as any)
 const PanelBillsIndexRoute = PanelBillsIndexRouteImport.update({
   id: '/bills/',
   path: '/bills/',
@@ -395,6 +401,7 @@ export interface FileRoutesByFullPath {
   '/console/sales/{-$section}': typeof ConsoleSalesChar123SectionChar125Route
   '/console/servers/$serverId': typeof ConsoleServersServerIdRoute
   '/console/support/$ticketId': typeof ConsoleSupportTicketIdRoute
+  '/console/support/numbers': typeof ConsoleSupportNumbersRoute
   '/panel/help/$ticketId': typeof PanelHelpTicketIdRoute
   '/panel/programs/interface': typeof PanelProgramsInterfaceRoute
   '/console/support/': typeof ConsoleSupportIndexRoute
@@ -450,6 +457,7 @@ export interface FileRoutesByTo {
   '/console/sales/{-$section}': typeof ConsoleSalesChar123SectionChar125Route
   '/console/servers/$serverId': typeof ConsoleServersServerIdRoute
   '/console/support/$ticketId': typeof ConsoleSupportTicketIdRoute
+  '/console/support/numbers': typeof ConsoleSupportNumbersRoute
   '/panel/help/$ticketId': typeof PanelHelpTicketIdRoute
   '/panel/programs/interface': typeof PanelProgramsInterfaceRoute
   '/console/support': typeof ConsoleSupportIndexRoute
@@ -508,6 +516,7 @@ export interface FileRoutesById {
   '/console/sales/{-$section}': typeof ConsoleSalesChar123SectionChar125Route
   '/console/servers_/$serverId': typeof ConsoleServersServerIdRoute
   '/console/support/$ticketId': typeof ConsoleSupportTicketIdRoute
+  '/console/support/numbers': typeof ConsoleSupportNumbersRoute
   '/panel/help/$ticketId': typeof PanelHelpTicketIdRoute
   '/panel/programs_/interface': typeof PanelProgramsInterfaceRoute
   '/console/support/': typeof ConsoleSupportIndexRoute
@@ -567,6 +576,7 @@ export interface FileRouteTypes {
     | '/console/sales/{-$section}'
     | '/console/servers/$serverId'
     | '/console/support/$ticketId'
+    | '/console/support/numbers'
     | '/panel/help/$ticketId'
     | '/panel/programs/interface'
     | '/console/support/'
@@ -622,6 +632,7 @@ export interface FileRouteTypes {
     | '/console/sales/{-$section}'
     | '/console/servers/$serverId'
     | '/console/support/$ticketId'
+    | '/console/support/numbers'
     | '/panel/help/$ticketId'
     | '/panel/programs/interface'
     | '/console/support'
@@ -679,6 +690,7 @@ export interface FileRouteTypes {
     | '/console/sales/{-$section}'
     | '/console/servers_/$serverId'
     | '/console/support/$ticketId'
+    | '/console/support/numbers'
     | '/panel/help/$ticketId'
     | '/panel/programs_/interface'
     | '/console/support/'
@@ -1030,6 +1042,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ConsoleSupportTicketIdRouteImport
       parentRoute: typeof ConsoleRouteRoute
     }
+    '/console/support/numbers': {
+      id: '/console/support/numbers'
+      path: '/support/numbers'
+      fullPath: '/console/support/numbers'
+      preLoaderRoute: typeof ConsoleSupportNumbersRouteImport
+      parentRoute: typeof ConsoleRouteRoute
+    }
     '/panel/bills/': {
       id: '/panel/bills/'
       path: '/bills'
@@ -1123,6 +1142,7 @@ interface ConsoleRouteRouteChildren {
   ConsoleSalesChar123SectionChar125Route: typeof ConsoleSalesChar123SectionChar125Route
   ConsoleServersServerIdRoute: typeof ConsoleServersServerIdRoute
   ConsoleSupportTicketIdRoute: typeof ConsoleSupportTicketIdRoute
+  ConsoleSupportNumbersRoute: typeof ConsoleSupportNumbersRoute
   ConsoleSupportIndexRoute: typeof ConsoleSupportIndexRoute
   ConsoleBillsCustomerIdInvoiceIdRoute: typeof ConsoleBillsCustomerIdInvoiceIdRoute
 }
@@ -1156,6 +1176,7 @@ const ConsoleRouteRouteChildren: ConsoleRouteRouteChildren = {
     ConsoleSalesChar123SectionChar125Route,
   ConsoleServersServerIdRoute: ConsoleServersServerIdRoute,
   ConsoleSupportTicketIdRoute: ConsoleSupportTicketIdRoute,
+  ConsoleSupportNumbersRoute: ConsoleSupportNumbersRoute,
   ConsoleSupportIndexRoute: ConsoleSupportIndexRoute,
   ConsoleBillsCustomerIdInvoiceIdRoute: ConsoleBillsCustomerIdInvoiceIdRoute,
 }
