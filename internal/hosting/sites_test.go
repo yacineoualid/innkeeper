@@ -75,7 +75,8 @@ func TestSites(t *testing.T) {
 	if err != nil || res.GetSite().GetDocumentRoot() != "/home/alice/public_html/shop" || res.GetSite().GetFolder() != "public_html/shop" {
 		t.Fatalf("a site with a folder of its own: %v, %v", res, err)
 	}
-	for in, want := range map[string]string{"public_html": "/home/alice/public_html", "sites/old/public": "/home/alice/sites/old/public"} {
+	for _, c := range [][2]string{{"public_html", "/home/alice/public_html"}, {"sites/old/public", "/home/alice/sites/old/public"}} { // in this order
+		in, want := c[0], c[1]
 		up, err := sites.UpdateSite(h.owner, &hostingv1.UpdateSiteRequest{Id: res.GetSite().GetId(), Kind: hostingv1.SiteKind_SITE_KIND_STATIC, Folder: &in})
 		if err != nil || up.GetSite().GetDocumentRoot() != want {
 			t.Errorf("folder %q: %v, %v", in, up.GetSite().GetDocumentRoot(), err)
