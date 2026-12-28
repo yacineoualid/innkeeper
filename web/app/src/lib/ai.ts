@@ -62,6 +62,11 @@ const kinds: Record<QuestionKind, string> = {
   [QuestionKind.TRY]: "Tried",
   [QuestionKind.QUESTION]: "Asked",
   [QuestionKind.ADVICE]: "Advice explained",
+  [QuestionKind.DRAFT]: "Answer drafted",
+  [QuestionKind.FIRST_LOOK]: "New ticket read",
+  [QuestionKind.SUMMARY]: "Ticket summed up",
+  [QuestionKind.HELP_PAGE]: "Help page drafted",
+  [QuestionKind.NAMES]: "Names for a domain found",
 };
 
 export function questionKind(k: QuestionKind): string {

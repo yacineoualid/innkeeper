@@ -54,10 +54,33 @@ func (s *Service) BeginLook(ctx context.Context, req *customerv1.BeginLookReques
 	if err != nil {
 		return nil, err
 	}
+	out, err := s.look(ctx, by, req.GetCustomerId(), nil, reason, lookFor)
+	if err != nil {
+		return nil, s.fail(ctx, "begin to look as a customer", err)
+	}
+	return &customerv1.BeginLookResponse{Look: out}, nil
+}
+
+// LookAt begins a look for whoever calls, for something that Innkeeper does for them, and
+// returns its ID. With a project, it is a look at that one only, as somebody sees it who is let
+// into no other. End it with EndLook. The customer reads of it, as of every look.
+func (s *Service) LookAt(ctx context.Context, customer uuid.UUID, project *uuid.UUID, reason string, atMost time.Duration) (string, error) {
+	by, err := callerOf(ctx)
+	if err != nil {
+		return "", err
+	}
+	if reason, err = checkReason(reason); err != nil {
+		return "", err
+	}
+	out, err := s.look(ctx, by, customer.String(), project, reason, atMost)
+	return out.GetId(), err
+}
+
+func (s *Service) look(ctx context.Context, by caller, customer string, project *uuid.UUID, reason string, atMost time.Duration) (*customerv1.Look, error) {
 	now := s.cfg.Now()
-	out := &customerv1.Look{Name: by.Name, Reason: reason, BeganAt: timestamppb.New(now), EndsAt: timestamppb.New(now.Add(lookFor))}
-	err = s.store.Tx(ctx, func(q *db.Queries) error {
-		org, err := lockCustomer(ctx, q, req.GetCustomerId())
+	out := &customerv1.Look{Name: by.Name, Reason: reason, BeganAt: timestamppb.New(now), EndsAt: timestamppb.New(now.Add(atMost))}
+	err := s.store.Tx(ctx, func(q *db.Queries) error {
+		org, err := lockCustomer(ctx, q, customer)
 		if err != nil {
 			return err
 		}
@@ -65,7 +88,7 @@ func (s *Service) BeginLook(ctx context.Context, req *customerv1.BeginLookReques
 			return err
 		}
 		id, err := q.BeginLook(ctx, db.BeginLookParams{
-			CustomerID: org.ID, UserID: &by.UserID, UserName: by.Name, SessionID: by.SessionID, Reason: reason, Now: now, EndsAt: now.Add(lookFor),
+			CustomerID: org.ID, ProjectID: project, UserID: &by.UserID, UserName: by.Name, SessionID: by.SessionID, Reason: reason, Now: now, EndsAt: now.Add(atMost),
 		})
 		if err != nil {
 			return err
@@ -73,10 +96,7 @@ func (s *Service) BeginLook(ctx context.Context, req *customerv1.BeginLookReques
 		out.Id = id.String()
 		return s.record(ctx, q, by, audit.ActionLookBegan, "customer", org.ID, map[string]string{"name": org.Name, "reason": reason})
 	})
-	if err != nil {
-		return nil, s.fail(ctx, "begin to look as a customer", err)
-	}
-	return &customerv1.BeginLookResponse{Look: out}, nil
+	return out, err
 }
 
 // EndLook implements the CustomerService.

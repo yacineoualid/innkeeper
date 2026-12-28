@@ -153,8 +153,8 @@ SELECT t.*, a.name AS account_name, a.node_id FROM database_tool_sessions t JOIN
 DELETE FROM database_tool_sessions WHERE id = @id;
 
 -- name: BeginLook :one
-INSERT INTO customer_looks (customer_id, user_id, user_name, session_id, reason, began_at, ends_at)
-VALUES (@customer_id, @user_id, @user_name, @session_id, @reason, @now, @ends_at)
+INSERT INTO customer_looks (customer_id, project_id, user_id, user_name, session_id, reason, began_at, ends_at)
+VALUES (@customer_id, sqlc.narg('project_id'), @user_id, @user_name, @session_id, @reason, @now, @ends_at)
 RETURNING id;
 
 -- name: EndLook :one

@@ -717,9 +717,39 @@ func TestLook(t *testing.T) {
 	isOver("without the role", "sue")
 	delete(h.looks, "sue")
 
-	// Bert reads of all three, and Mia, who does not say who else may, of none.
+	// A look at one project is one at that alone, as Gus sees it, who is let into no other.
+	h.looks["olive"] = look("olive")
+	if _, err := h.st.Pool().Exec(t.Context(), `UPDATE customer_looks SET project_id = $2 WHERE id = $1`, h.looks["olive"], berts[optionsv1.Names_NAMES_PROJECT]); err != nil {
+		t.Fatal(err)
+	}
+	narrow := 0
+	for _, m := range contract() {
+		if m.rule.Permission != auth.PermHostingRead || !m.about() || m.desc.Options().(*descriptorpb.MethodOptions).GetIdempotencyLevel() != descriptorpb.MethodOptions_NO_SIDE_EFFECTS { //nolint:forcetypeassert // methods have those
+			continue
+		}
+		narrow++
+		customers := slices.Contains(m.names, optionsv1.Names_NAMES_CUSTOMER) && !slices.Contains(m.names, optionsv1.Names_NAMES_PROJECT)
+		if a := h.call("olive", m, request(t, m, m.ways(berts)[len(m.ways(berts))-1])); a.refused() != customers {
+			t.Errorf("%s about the one project = %+v", m.name(), a)
+		}
+		for _, way := range m.ways(berts2) {
+			if a := h.call("olive", m, request(t, m, way)); a.code != "not_found" || a.message != notYours {
+				t.Errorf("%s about the other project = %+v", m.name(), a)
+			}
+		}
+	}
+	if narrow < 20 {
+		t.Errorf("only %d methods were tried", narrow)
+	}
+	list = h.call("olive", byName["ListAccounts"], []byte("{}")).body
+	if !strings.Contains(list, berts[optionsv1.Names_NAMES_PROJECT]) || strings.Contains(list, berts2[optionsv1.Names_NAMES_PROJECT]) || strings.Contains(list, annas[optionsv1.Names_NAMES_PROJECT]) {
+		t.Errorf("the projects of a look at one: %s", list)
+	}
+	delete(h.looks, "olive")
+
+	// Bert reads of all four, and Mia, who does not say who else may, of none.
 	b := request(t, byName["ListLooks"], berts)
-	if a := h.call("bert", byName["ListLooks"], b); strings.Count(a.body, "Bert sees no backups") != 3 || !strings.Contains(a.body, `"name":"olive"`) || strings.Contains(a.body, "example.com") {
+	if a := h.call("bert", byName["ListLooks"], b); strings.Count(a.body, "Bert sees no backups") != 4 || !strings.Contains(a.body, `"name":"olive"`) || strings.Contains(a.body, "example.com") {
 		t.Errorf("what Bert reads: %+v", a)
 	}
 	if a := h.call("mia", byName["ListLooks"], b); a.message != notRole {

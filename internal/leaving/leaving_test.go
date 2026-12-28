@@ -277,6 +277,10 @@ func TestMyData(t *testing.T) {
 	ticket := h.one(`INSERT INTO tickets (number, thread, customer_id, asked_by, topic, subject, since, language, created_at, changed_at) VALUES ('T-1', 'x', $1, $2, 'other', 'By Anna', now(), 'en', now(), now()) RETURNING id`, tulips, anna)
 	h.exec(`INSERT INTO ticket_messages (ticket_id, kind, name, user_id, body, at) VALUES ($1, 'customer', 'Anna', $2, 'My question', now()), ($1, 'note', 'Ben', NULL, 'about bert', now()), ($1, 'staff', 'Ben', NULL, 'Our answer', now())`, ticket, anna)
 	h.exec(`INSERT INTO ticket_messages (ticket_id, kind, name, sender, sure, hidden, body, at) VALUES ($1, 'customer', 'Mallory', 'm@evil.example', false, true, 'not for her', now())`, ticket)
+	// She works for the host as well, and had a model draft an answer to somebody. What they wrote is not hers.
+	h.exec(`INSERT INTO ai_questions (id, conversation_id, user_id, kind, at, provider, model, about, ticket_id, exchange) VALUES
+		(gen_random_uuid(), gen_random_uuid(), $1, 'draft', now(), 1, 'large', 'For Bert', $2, '[{"kind": "question", "text": "Bert wrote this"}]'),
+		(gen_random_uuid(), gen_random_uuid(), $1, 'question', now() + interval '1 second', 1, 'large', 'Why is it slow?', NULL, '[{"kind": "question", "text": "Why is it slow?"}]')`, anna, ticket)
 	// She has asked something for a friend's customer, too, and it was joined into another ticket there.
 	club := h.customer("Club")
 	h.member(club, anna, "member")
@@ -299,10 +303,11 @@ func TestMyData(t *testing.T) {
 	}
 	file, kept := read(as)
 	if kept["account"][0]["email"] != "anna@example.org" || kept["sessions"][0]["ip_address"] != "192.0.2.7" || kept["roles"][0]["in"] != "Tulips" || kept["customers"][0]["name"] != "Tulips" || len(kept["reports"]) != 1 || len(kept["tickets"]) != 2 || kept["tickets"][1]["subject"] != "All of it" || len(kept["tickets"][0]["messages"].([]any)) != 2 || len(kept["what_you_wrote_in_tickets"]) != 1 ||
+		len(kept["questions_to_an_ai"]) != 2 || kept["questions_to_an_ai"][0]["kind"] != "draft" || kept["questions_to_an_ai"][1]["about"] != "Why is it slow?" ||
 		len(kept["domains"]) != 2 || kept["domains"][0]["name"] != "roses.example" || kept["domains"][1]["name"] != "tulips.example" {
 		t.Errorf("Anna gets\n%s", file)
 	}
-	if strings.Contains(strings.ToLower(file), "bert") || strings.Contains(file, "Bikes") || strings.Contains(file, "token") {
+	if strings.Contains(strings.ToLower(file), "bert") || strings.Contains(file, "Bikes") || strings.Contains(strings.ReplaceAll(file, `"tokens_`, ""), "token") {
 		t.Errorf("Anna gets\n%s", file)
 	}
 	// Anybody can enter anybody's address: it says nothing until they have shown that it is theirs.

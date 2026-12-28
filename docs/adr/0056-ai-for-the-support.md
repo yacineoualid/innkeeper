@@ -23,12 +23,12 @@ A ticket is written by a stranger, and a model does what texts tell it. In 2025,
 ### On, and off
 
 1. **Off at first, also where there is a provider.** The settings for AI have three switches: *drafts and summaries at the support desk*, *a first look at each new ticket*, *names for a domain in the shop*. To turn on one of the first two, an owner or system administrator confirms two sentences with their passkey: that they have a contract with this provider about data of customers, and that their privacy notice names it. If they choose another provider, both are off again.
-2. **For whoever answers tickets.** The desk's right to answer is enough. They get neither the page *Ask* nor the settings. The [record of what was sent](0042-ai-for-the-one-who-runs-the-server.md) stays for those who may read the audit log.
+2. **For whoever answers tickets.** The desk's right to answer is enough. They get neither the page *Ask* nor the settings. The [record of what was sent](0042-ai-for-the-one-who-runs-the-server.md) stays for those who may read the audit log. For what was sent about a ticket, they have to be somebody who reads tickets, too: an auditor is not.
 
 ### What a draft may know
 
 3. **Nothing that this customer could not read themselves** (Q2): the messages of the ticket that they see, the host's help pages and saved answers, the status page, and what their own panel shows. Notes of the staff, other customers, prices of others and the servers are not among it, so no text can get them out.
-4. **It looks through the customer's eyes.** Each look is a call as in *See their panel* ([ADR-0034](0034-customers.md)): without the staff's rights, with those of somebody who only reads there. The control plane checks that for each call, and not the model. As with every look, the customer can read in their panel that there was one, and for which ticket.
+4. **It looks through the eyes of whoever reads the answer.** Each look is a call as in *See their panel* ([ADR-0034](0034-customers.md)): without the staff's rights, with those of somebody who only reads there. The control plane checks that for each call, and not the model. As with every look, the customer can read in their panel that there was one, and for which ticket. If one of those who get the answer is only let into one project, it is a look at that project alone.
 5. **If nobody knows who wrote**, there is no look at all. The draft has the messages, and what a stranger can read.
 6. **Never**: what was sent as a secret, files and pictures (their names only), and what the [assistant never sees](0042-ai-for-the-one-who-runs-the-server.md).
 

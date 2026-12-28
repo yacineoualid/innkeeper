@@ -30,6 +30,8 @@ const (
 	AiServiceGetAiProcedure = "/innkeeper.ai.v1.AiService/GetAi"
 	// AiServiceSetAiProcedure is the procedure name of the AiService's SetAi RPC.
 	AiServiceSetAiProcedure = "/innkeeper.ai.v1.AiService/SetAi"
+	// AiServiceSetAiUsesProcedure is the procedure name of the AiService's SetAiUses RPC.
+	AiServiceSetAiUsesProcedure = "/innkeeper.ai.v1.AiService/SetAiUses"
 	// AiServiceListModelsProcedure is the procedure name of the AiService's ListModels RPC.
 	AiServiceListModelsProcedure = "/innkeeper.ai.v1.AiService/ListModels"
 	// AiServiceTryAiProcedure is the procedure name of the AiService's TryAi RPC.
@@ -61,6 +63,13 @@ var (
 			StreamType: connect.StreamTypeUnary,
 			Schema:     v1.File_innkeeper_ai_v1_ai_proto.Services().ByName("AiService").Methods().ByName("SetAi"),
 			Procedure:  AiServiceSetAiProcedure,
+		}
+	})
+	aiServiceSetAiUsesSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_ai_v1_ai_proto.Services().ByName("AiService").Methods().ByName("SetAiUses"),
+			Procedure:  AiServiceSetAiUsesProcedure,
 		}
 	})
 	aiServiceListModelsSpec = sync.OnceValue(func() connect.Spec {
@@ -124,6 +133,9 @@ type AiServiceClient interface {
 	// SetAi chooses the model, what it costs, the budget, and whether people's addresses may
 	// be sent.
 	SetAi(context.Context, *v1.SetAiRequest) (*v1.SetAiResponse, error)
+	// SetAiUses says what the model may do besides answering whoever runs the servers
+	// (ADR-0056). To let it see what customers wrote, the caller confirms that they may.
+	SetAiUses(context.Context, *v1.SetAiUsesRequest) (*v1.SetAiUsesResponse, error)
 	// ListModels asks the provider which models it has.
 	ListModels(context.Context, *v1.ListModelsRequest) (*v1.ListModelsResponse, error)
 	// TryAi has the chosen model say hello.
@@ -139,7 +151,8 @@ type AiServiceClient interface {
 	ExplainAdvice(context.Context, *v1.ExplainAdviceRequest) (*v1.ExplainAdviceResponse, error)
 	// ListQuestions lists what was asked in the last 90 days.
 	ListQuestions(context.Context, *v1.ListQuestionsRequest) (*v1.ListQuestionsResponse, error)
-	// ReadQuestion returns all that was sent for a question, and all that came back.
+	// ReadQuestion returns all that was sent for a question, and all that came back. For one
+	// about a ticket, the caller has to be somebody who reads tickets, too.
 	ReadQuestion(context.Context, *v1.ReadQuestionRequest) (*v1.ReadQuestionResponse, error)
 }
 
@@ -176,6 +189,9 @@ type AiServiceHandler interface {
 	// SetAi chooses the model, what it costs, the budget, and whether people's addresses may
 	// be sent.
 	SetAi(context.Context, *v1.SetAiRequest) (*v1.SetAiResponse, error)
+	// SetAiUses says what the model may do besides answering whoever runs the servers
+	// (ADR-0056). To let it see what customers wrote, the caller confirms that they may.
+	SetAiUses(context.Context, *v1.SetAiUsesRequest) (*v1.SetAiUsesResponse, error)
 	// ListModels asks the provider which models it has.
 	ListModels(context.Context, *v1.ListModelsRequest) (*v1.ListModelsResponse, error)
 	// TryAi has the chosen model say hello.
@@ -191,7 +207,8 @@ type AiServiceHandler interface {
 	ExplainAdvice(context.Context, *v1.ExplainAdviceRequest) (*v1.ExplainAdviceResponse, error)
 	// ListQuestions lists what was asked in the last 90 days.
 	ListQuestions(context.Context, *v1.ListQuestionsRequest) (*v1.ListQuestionsResponse, error)
-	// ReadQuestion returns all that was sent for a question, and all that came back.
+	// ReadQuestion returns all that was sent for a question, and all that came back. For one
+	// about a ticket, the caller has to be somebody who reads tickets, too.
 	ReadQuestion(context.Context, *v1.ReadQuestionRequest) (*v1.ReadQuestionResponse, error)
 }
 
@@ -201,6 +218,7 @@ func RegisterAiServiceHandler(server *connect.Server, svc AiServiceHandler) {
 	server.Register(
 		connect.Method{Spec: aiServiceGetAiSpec(), Handler: adapter.getAi},
 		connect.Method{Spec: aiServiceSetAiSpec(), Handler: adapter.setAi},
+		connect.Method{Spec: aiServiceSetAiUsesSpec(), Handler: adapter.setAiUses},
 		connect.Method{Spec: aiServiceListModelsSpec(), Handler: adapter.listModels},
 		connect.Method{Spec: aiServiceTryAiSpec(), Handler: adapter.tryAi},
 		connect.Method{Spec: aiServiceAskSpec(), Handler: adapter.ask},
@@ -235,6 +253,10 @@ func (UnimplementedAiServiceHandler) GetAi(context.Context, *v1.GetAiRequest) (*
 
 func (UnimplementedAiServiceHandler) SetAi(context.Context, *v1.SetAiRequest) (*v1.SetAiResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.ai.v1.AiService.SetAi is not implemented")
+}
+
+func (UnimplementedAiServiceHandler) SetAiUses(context.Context, *v1.SetAiUsesRequest) (*v1.SetAiUsesResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.ai.v1.AiService.SetAiUses is not implemented")
 }
 
 func (UnimplementedAiServiceHandler) ListModels(context.Context, *v1.ListModelsRequest) (*v1.ListModelsResponse, error) {
@@ -280,6 +302,14 @@ func (c *aiServiceClient) GetAi(ctx context.Context, req *v1.GetAiRequest) (*v1.
 func (c *aiServiceClient) SetAi(ctx context.Context, req *v1.SetAiRequest) (*v1.SetAiResponse, error) {
 	var res v1.SetAiResponse
 	if err := c.client.CallUnary(ctx, aiServiceSetAiSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *aiServiceClient) SetAiUses(ctx context.Context, req *v1.SetAiUsesRequest) (*v1.SetAiUsesResponse, error) {
+	var res v1.SetAiUsesResponse
+	if err := c.client.CallUnary(ctx, aiServiceSetAiUsesSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -361,6 +391,18 @@ func (h aiServiceHandler) setAi(ctx context.Context, _ connect.Spec, stream conn
 		return err
 	}
 	res, err := h.svc.SetAi(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h aiServiceHandler) setAiUses(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SetAiUsesRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SetAiUses(ctx, &req)
 	if err != nil {
 		return err
 	}

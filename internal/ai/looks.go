@@ -22,6 +22,7 @@ import (
 	"google.golang.org/protobuf/types/dynamicpb"
 
 	"github.com/yacineoualid/innkeeper/internal/ai/llm"
+	"github.com/yacineoualid/innkeeper/internal/auth"
 
 	// The methods that the assistant looks at things with.
 	_ "github.com/yacineoualid/innkeeper/gen/go/innkeeper/advice/v1"
@@ -62,7 +63,17 @@ type look struct {
 	fixed map[string]any
 	// without are parts of the answer that the model does not get to see, wherever they are.
 	without []string
+	// only is where it is there, if not in both places: some look at all projects for whoever runs
+	// the servers, and at one for the support desk.
+	only place
 }
+
+type place string
+
+const (
+	servers place = "servers"
+	desk    place = "desk"
+)
 
 const (
 	aServer  = "The server's ID, from list_servers."
@@ -78,8 +89,10 @@ const (
 var looks = []look{
 	{name: "list_servers", title: "The servers", about: "All servers: system, memory, roles, whether they are online, and how it is with updates of the system.", method: "innkeeper.node.v1.NodeService.ListNodes", without: []string{"sshHostKeys", "cgroupControllers"}},
 	{name: "server_numbers", title: "The numbers", about: "A server's processors, memory, disks, network and requests over time, and its services as they are now. Shares are from 0 to 1. Each value over time is the highest in its span.", method: "innkeeper.monitor.v1.MonitorService.GetServerMetrics", fields: map[string]string{"nodeId": aServer, "range": aRange}, needs: []string{"nodeId", "range"}},
-	{name: "list_alerts", title: "The alerts", about: "What is wrong now, and what was in the last days. Look here first when something does not work.", method: "innkeeper.monitor.v1.MonitorService.ListAlerts", fields: map[string]string{"accountId": "Only those about this project's ID; leave it out for all."}},
+	{name: "list_alerts", title: "The alerts", about: "What is wrong now, and what was in the last days. Look here first when something does not work.", method: "innkeeper.monitor.v1.MonitorService.ListAlerts", fields: map[string]string{"accountId": "Only those about this project's ID; leave it out for all."}, only: servers},
+	{name: "project_alerts", title: "The alerts", about: "What is wrong in a project now, and what was in the last days. Look here first when something does not work.", method: "innkeeper.monitor.v1.MonitorService.ListAlerts", fields: map[string]string{"accountId": aProject}, needs: []string{"accountId"}, only: desk},
 	{name: "list_advice", title: "The advice", about: "What Innkeeper finds not right on the servers and in the projects, with why and what to do.", method: "innkeeper.advice.v1.AdviceService.ListAdvice"},
+	{name: "project_advice", title: "The advice", about: "What Innkeeper finds not right in a project, with why and what to do.", method: "innkeeper.advice.v1.AdviceService.ListProjectAdvice", fields: map[string]string{"projectId": aProject}, needs: []string{"projectId"}, only: desk},
 	{name: "list_projects", title: "The projects", about: "All projects: their server, limits, state and disk space. A project has a system user of its own with the same name.", method: "innkeeper.hosting.v1.HostingService.ListAccounts", without: []string{"permissions"}},
 	{name: "project_numbers", title: "The numbers", about: "What a project used of processors, memory and disk over time. Each value is the highest in its span.", method: "innkeeper.monitor.v1.MonitorService.GetProjectMetrics", fields: map[string]string{"accountId": aProject, "range": aRange}, needs: []string{"accountId", "range"}},
 	{name: "project_limits", title: "The limits", about: "What a project may have by its plan, and how much of it is in use.", method: "innkeeper.plan.v1.PlanService.ReadProjectLimits", fields: map[string]string{"projectId": aProject}, needs: []string{"projectId"}},
@@ -113,8 +126,19 @@ var looks = []look{
 	{name: "background_jobs", title: "The background jobs", about: "The control plane's own work that failed or waits.", method: "innkeeper.jobs.v1.JobService.ListJobs", fixed: map[string]any{"pageSize": 30}, fields: map[string]string{"states": "Only those in these states, such as JOB_STATE_RETRYABLE."}, without: []string{"argsJson", "outputJson"}},
 }
 
-func lookOf(name string) (look, bool) {
-	i := slices.IndexFunc(looks, func(l look) bool { return l.name == name })
+// atServers are the looks for whoever runs the servers.
+func atServers(l look) bool { return l.only != desk }
+
+// atDesk are those for an answer to a customer (ADR-0056, decision 4): what somebody could see
+// who only reads in the customer's panel. Whether they may is checked at each look by the
+// control plane. This only spares the model those that would fail.
+func atDesk(l look) bool {
+	m, err := l.descriptor()
+	return err == nil && l.only != servers && auth.CustomerCan(auth.CustomerReadOnly, auth.RuleOf(m).Permission)
+}
+
+func lookOf(name string, among func(look) bool) (look, bool) {
+	i := slices.IndexFunc(looks, func(l look) bool { return l.name == name && among(l) })
 	if i < 0 {
 		return look{}, false
 	}
@@ -137,13 +161,16 @@ func (l look) descriptor() (protoreflect.MethodDescriptor, error) {
 	return m, nil
 }
 
-// tools are the looks as a model has them.
-func tools() ([]llm.Tool, error) {
+// tools are some of the looks as a model has them.
+func tools(among func(look) bool) ([]llm.Tool, error) {
 	out := make([]llm.Tool, 0, len(looks))
 	for _, l := range looks {
 		m, err := l.descriptor()
 		if err != nil {
 			return nil, err
+		}
+		if !among(l) {
+			continue
 		}
 		t := llm.Tool{Name: l.name, Description: l.about, Fields: map[string]any{}, Required: l.needs}
 		for name, about := range l.fields {
@@ -264,11 +291,11 @@ func (n names) titleOf(l look, in map[string]any) string {
 	return t
 }
 
-// see calls the look's method for whoever asks, and returns what the model gets to see, and
-// the names of what is in it.
-func (s *Service) see(ctx context.Context, l look, request []byte) (string, names, error) {
+// see calls the look's method for whoever asks, or as part of a look at a customer's panel, and
+// returns what the model gets to see, and the names of what is in it.
+func (s *Service) see(ctx context.Context, as string, l look, request []byte) (string, names, error) {
 	i := strings.LastIndexByte(l.method, '.')
-	b, err := s.cfg.Call(ctx, l.method[:i]+"/"+l.method[i+1:], request)
+	b, err := s.cfg.Call(ctx, as, l.method[:i]+"/"+l.method[i+1:], request)
 	if err != nil {
 		if ce := (*connect.Error)(nil); errors.As(err, &ce) {
 			return "", nil, ce

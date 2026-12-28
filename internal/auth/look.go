@@ -20,9 +20,11 @@ import (
 // browser sends it in one tab only.
 const LookHeader = "Innkeeper-Look"
 
-// Look is a look at a customer's panel.
+// Look is a look at a customer's panel, or at one project in it, as somebody sees that who
+// is only let into the project. Then Project is not uuid.Nil.
 type Look struct {
 	ID, Customer uuid.UUID
+	Project      uuid.UUID
 	CustomerName string
 	EndsAt       time.Time
 }

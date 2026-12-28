@@ -36,6 +36,16 @@ const (
 	QuestionKind_QUESTION_KIND_QUESTION QuestionKind = 2
 	// The advice, explained and put in order.
 	QuestionKind_QUESTION_KIND_ADVICE QuestionKind = 3
+	// An answer to a ticket, drafted.
+	QuestionKind_QUESTION_KIND_DRAFT QuestionKind = 4
+	// What a new ticket is about.
+	QuestionKind_QUESTION_KIND_FIRST_LOOK QuestionKind = 5
+	// A long ticket, summed up.
+	QuestionKind_QUESTION_KIND_SUMMARY QuestionKind = 6
+	// A help page out of an answer.
+	QuestionKind_QUESTION_KIND_HELP_PAGE QuestionKind = 7
+	// Names for a domain, in the shop.
+	QuestionKind_QUESTION_KIND_NAMES QuestionKind = 8
 )
 
 // Enum value maps for QuestionKind.
@@ -45,12 +55,22 @@ var (
 		1: "QUESTION_KIND_TRY",
 		2: "QUESTION_KIND_QUESTION",
 		3: "QUESTION_KIND_ADVICE",
+		4: "QUESTION_KIND_DRAFT",
+		5: "QUESTION_KIND_FIRST_LOOK",
+		6: "QUESTION_KIND_SUMMARY",
+		7: "QUESTION_KIND_HELP_PAGE",
+		8: "QUESTION_KIND_NAMES",
 	}
 	QuestionKind_value = map[string]int32{
 		"QUESTION_KIND_UNSPECIFIED": 0,
 		"QUESTION_KIND_TRY":         1,
 		"QUESTION_KIND_QUESTION":    2,
 		"QUESTION_KIND_ADVICE":      3,
+		"QUESTION_KIND_DRAFT":       4,
+		"QUESTION_KIND_FIRST_LOOK":  5,
+		"QUESTION_KIND_SUMMARY":     6,
+		"QUESTION_KIND_HELP_PAGE":   7,
+		"QUESTION_KIND_NAMES":       8,
 	}
 )
 
@@ -190,7 +210,7 @@ func (x Exchanged_Kind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use Exchanged_Kind.Descriptor instead.
 func (Exchanged_Kind) EnumDescriptor() ([]byte, []int) {
-	return file_innkeeper_ai_v1_ai_proto_rawDescGZIP(), []int{28, 0}
+	return file_innkeeper_ai_v1_ai_proto_rawDescGZIP(), []int{31, 0}
 }
 
 // Ai is how it is with AI here. Amounts of money are in millionths of a dollar.
@@ -207,7 +227,10 @@ type Ai struct {
 	Model    string      `protobuf:"bytes,4,opt,name=model,proto3" json:"model,omitempty"`
 	Settings *AiSettings `protobuf:"bytes,5,opt,name=settings,proto3" json:"settings,omitempty"`
 	// What was spent this month, with what is put aside for questions that go on.
-	Spent         int64 `protobuf:"varint,6,opt,name=spent,proto3" json:"spent,omitempty"`
+	Spent int64   `protobuf:"varint,6,opt,name=spent,proto3" json:"spent,omitempty"`
+	Uses  *AiUses `protobuf:"bytes,7,opt,name=uses,proto3" json:"uses,omitempty"`
+	// What of that ran without a click of the staff.
+	SpentByItself int64 `protobuf:"varint,8,opt,name=spent_by_itself,json=spentByItself,proto3" json:"spent_by_itself,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -284,6 +307,219 @@ func (x *Ai) GetSpent() int64 {
 	return 0
 }
 
+func (x *Ai) GetUses() *AiUses {
+	if x != nil {
+		return x.Uses
+	}
+	return nil
+}
+
+func (x *Ai) GetSpentByItself() int64 {
+	if x != nil {
+		return x.SpentByItself
+	}
+	return 0
+}
+
+// AiUses is what the model may do besides answering whoever runs the servers. All of it is
+// off at first, and what sees tickets is off again with another provider.
+type AiUses struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// It drafts answers at the support desk, and sums tickets up.
+	AtDesk bool `protobuf:"varint,1,opt,name=at_desk,json=atDesk,proto3" json:"at_desk,omitempty"`
+	// It reads each new ticket once, and says what it is about.
+	FirstLook bool `protobuf:"varint,2,opt,name=first_look,json=firstLook,proto3" json:"first_look,omitempty"`
+	// It finds names for a domain, for visitors of the shop.
+	ShopNames bool `protobuf:"varint,3,opt,name=shop_names,json=shopNames,proto3" json:"shop_names,omitempty"`
+	// What of the month's budget is for what runs without a click of the staff, in millionths
+	// of a dollar.
+	OwnShare int64 `protobuf:"varint,4,opt,name=own_share,json=ownShare,proto3" json:"own_share,omitempty"`
+	// Who confirmed that tickets may go to the provider, and when. Only read.
+	AllowedBy     string                 `protobuf:"bytes,5,opt,name=allowed_by,json=allowedBy,proto3" json:"allowed_by,omitempty"`
+	AllowedAt     *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=allowed_at,json=allowedAt,proto3" json:"allowed_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AiUses) Reset() {
+	*x = AiUses{}
+	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AiUses) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AiUses) ProtoMessage() {}
+
+func (x *AiUses) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AiUses.ProtoReflect.Descriptor instead.
+func (*AiUses) Descriptor() ([]byte, []int) {
+	return file_innkeeper_ai_v1_ai_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *AiUses) GetAtDesk() bool {
+	if x != nil {
+		return x.AtDesk
+	}
+	return false
+}
+
+func (x *AiUses) GetFirstLook() bool {
+	if x != nil {
+		return x.FirstLook
+	}
+	return false
+}
+
+func (x *AiUses) GetShopNames() bool {
+	if x != nil {
+		return x.ShopNames
+	}
+	return false
+}
+
+func (x *AiUses) GetOwnShare() int64 {
+	if x != nil {
+		return x.OwnShare
+	}
+	return 0
+}
+
+func (x *AiUses) GetAllowedBy() string {
+	if x != nil {
+		return x.AllowedBy
+	}
+	return ""
+}
+
+func (x *AiUses) GetAllowedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.AllowedAt
+	}
+	return nil
+}
+
+type SetAiUsesRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Uses  *AiUses                `protobuf:"bytes,1,opt,name=uses,proto3" json:"uses,omitempty"`
+	// "I have a contract with this provider about the data of my customers." Needed for what
+	// sees tickets, unless it is on already.
+	Contract bool `protobuf:"varint,2,opt,name=contract,proto3" json:"contract,omitempty"`
+	// "My privacy notice says that this provider gets what people write to the support."
+	PrivacyNotice bool `protobuf:"varint,3,opt,name=privacy_notice,json=privacyNotice,proto3" json:"privacy_notice,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetAiUsesRequest) Reset() {
+	*x = SetAiUsesRequest{}
+	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetAiUsesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetAiUsesRequest) ProtoMessage() {}
+
+func (x *SetAiUsesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetAiUsesRequest.ProtoReflect.Descriptor instead.
+func (*SetAiUsesRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_ai_v1_ai_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *SetAiUsesRequest) GetUses() *AiUses {
+	if x != nil {
+		return x.Uses
+	}
+	return nil
+}
+
+func (x *SetAiUsesRequest) GetContract() bool {
+	if x != nil {
+		return x.Contract
+	}
+	return false
+}
+
+func (x *SetAiUsesRequest) GetPrivacyNotice() bool {
+	if x != nil {
+		return x.PrivacyNotice
+	}
+	return false
+}
+
+type SetAiUsesResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Ai            *Ai                    `protobuf:"bytes,1,opt,name=ai,proto3" json:"ai,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetAiUsesResponse) Reset() {
+	*x = SetAiUsesResponse{}
+	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetAiUsesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetAiUsesResponse) ProtoMessage() {}
+
+func (x *SetAiUsesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetAiUsesResponse.ProtoReflect.Descriptor instead.
+func (*SetAiUsesResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_ai_v1_ai_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *SetAiUsesResponse) GetAi() *Ai {
+	if x != nil {
+		return x.Ai
+	}
+	return nil
+}
+
 // AiSettings are the owner's. Amounts of money are in millionths of a dollar.
 type AiSettings struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -301,7 +537,7 @@ type AiSettings struct {
 
 func (x *AiSettings) Reset() {
 	*x = AiSettings{}
-	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[1]
+	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -313,7 +549,7 @@ func (x *AiSettings) String() string {
 func (*AiSettings) ProtoMessage() {}
 
 func (x *AiSettings) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[1]
+	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -326,7 +562,7 @@ func (x *AiSettings) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AiSettings.ProtoReflect.Descriptor instead.
 func (*AiSettings) Descriptor() ([]byte, []int) {
-	return file_innkeeper_ai_v1_ai_proto_rawDescGZIP(), []int{1}
+	return file_innkeeper_ai_v1_ai_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *AiSettings) GetInputPrice() int64 {
@@ -365,7 +601,7 @@ type GetAiRequest struct {
 
 func (x *GetAiRequest) Reset() {
 	*x = GetAiRequest{}
-	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[2]
+	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -377,7 +613,7 @@ func (x *GetAiRequest) String() string {
 func (*GetAiRequest) ProtoMessage() {}
 
 func (x *GetAiRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[2]
+	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -390,7 +626,7 @@ func (x *GetAiRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetAiRequest.ProtoReflect.Descriptor instead.
 func (*GetAiRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_ai_v1_ai_proto_rawDescGZIP(), []int{2}
+	return file_innkeeper_ai_v1_ai_proto_rawDescGZIP(), []int{5}
 }
 
 type GetAiResponse struct {
@@ -402,7 +638,7 @@ type GetAiResponse struct {
 
 func (x *GetAiResponse) Reset() {
 	*x = GetAiResponse{}
-	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[3]
+	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -414,7 +650,7 @@ func (x *GetAiResponse) String() string {
 func (*GetAiResponse) ProtoMessage() {}
 
 func (x *GetAiResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[3]
+	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -427,7 +663,7 @@ func (x *GetAiResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetAiResponse.ProtoReflect.Descriptor instead.
 func (*GetAiResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_ai_v1_ai_proto_rawDescGZIP(), []int{3}
+	return file_innkeeper_ai_v1_ai_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *GetAiResponse) GetAi() *Ai {
@@ -447,7 +683,7 @@ type SetAiRequest struct {
 
 func (x *SetAiRequest) Reset() {
 	*x = SetAiRequest{}
-	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[4]
+	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -459,7 +695,7 @@ func (x *SetAiRequest) String() string {
 func (*SetAiRequest) ProtoMessage() {}
 
 func (x *SetAiRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[4]
+	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -472,7 +708,7 @@ func (x *SetAiRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetAiRequest.ProtoReflect.Descriptor instead.
 func (*SetAiRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_ai_v1_ai_proto_rawDescGZIP(), []int{4}
+	return file_innkeeper_ai_v1_ai_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *SetAiRequest) GetModel() string {
@@ -498,7 +734,7 @@ type SetAiResponse struct {
 
 func (x *SetAiResponse) Reset() {
 	*x = SetAiResponse{}
-	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[5]
+	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -510,7 +746,7 @@ func (x *SetAiResponse) String() string {
 func (*SetAiResponse) ProtoMessage() {}
 
 func (x *SetAiResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[5]
+	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -523,7 +759,7 @@ func (x *SetAiResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetAiResponse.ProtoReflect.Descriptor instead.
 func (*SetAiResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_ai_v1_ai_proto_rawDescGZIP(), []int{5}
+	return file_innkeeper_ai_v1_ai_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *SetAiResponse) GetAi() *Ai {
@@ -541,7 +777,7 @@ type ListModelsRequest struct {
 
 func (x *ListModelsRequest) Reset() {
 	*x = ListModelsRequest{}
-	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[6]
+	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -553,7 +789,7 @@ func (x *ListModelsRequest) String() string {
 func (*ListModelsRequest) ProtoMessage() {}
 
 func (x *ListModelsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[6]
+	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -566,7 +802,7 @@ func (x *ListModelsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListModelsRequest.ProtoReflect.Descriptor instead.
 func (*ListModelsRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_ai_v1_ai_proto_rawDescGZIP(), []int{6}
+	return file_innkeeper_ai_v1_ai_proto_rawDescGZIP(), []int{9}
 }
 
 type ListModelsResponse struct {
@@ -579,7 +815,7 @@ type ListModelsResponse struct {
 
 func (x *ListModelsResponse) Reset() {
 	*x = ListModelsResponse{}
-	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[7]
+	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -591,7 +827,7 @@ func (x *ListModelsResponse) String() string {
 func (*ListModelsResponse) ProtoMessage() {}
 
 func (x *ListModelsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[7]
+	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -604,7 +840,7 @@ func (x *ListModelsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListModelsResponse.ProtoReflect.Descriptor instead.
 func (*ListModelsResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_ai_v1_ai_proto_rawDescGZIP(), []int{7}
+	return file_innkeeper_ai_v1_ai_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *ListModelsResponse) GetModels() []*AiModel {
@@ -625,7 +861,7 @@ type AiModel struct {
 
 func (x *AiModel) Reset() {
 	*x = AiModel{}
-	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[8]
+	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -637,7 +873,7 @@ func (x *AiModel) String() string {
 func (*AiModel) ProtoMessage() {}
 
 func (x *AiModel) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[8]
+	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -650,7 +886,7 @@ func (x *AiModel) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AiModel.ProtoReflect.Descriptor instead.
 func (*AiModel) Descriptor() ([]byte, []int) {
-	return file_innkeeper_ai_v1_ai_proto_rawDescGZIP(), []int{8}
+	return file_innkeeper_ai_v1_ai_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *AiModel) GetId() string {
@@ -682,7 +918,7 @@ type TryAiRequest struct {
 
 func (x *TryAiRequest) Reset() {
 	*x = TryAiRequest{}
-	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[9]
+	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -694,7 +930,7 @@ func (x *TryAiRequest) String() string {
 func (*TryAiRequest) ProtoMessage() {}
 
 func (x *TryAiRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[9]
+	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -707,7 +943,7 @@ func (x *TryAiRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TryAiRequest.ProtoReflect.Descriptor instead.
 func (*TryAiRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_ai_v1_ai_proto_rawDescGZIP(), []int{9}
+	return file_innkeeper_ai_v1_ai_proto_rawDescGZIP(), []int{12}
 }
 
 type TryAiResponse struct {
@@ -722,7 +958,7 @@ type TryAiResponse struct {
 
 func (x *TryAiResponse) Reset() {
 	*x = TryAiResponse{}
-	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[10]
+	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -734,7 +970,7 @@ func (x *TryAiResponse) String() string {
 func (*TryAiResponse) ProtoMessage() {}
 
 func (x *TryAiResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[10]
+	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -747,7 +983,7 @@ func (x *TryAiResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TryAiResponse.ProtoReflect.Descriptor instead.
 func (*TryAiResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_ai_v1_ai_proto_rawDescGZIP(), []int{10}
+	return file_innkeeper_ai_v1_ai_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *TryAiResponse) GetAnswer() string {
@@ -783,7 +1019,7 @@ type AskRequest struct {
 
 func (x *AskRequest) Reset() {
 	*x = AskRequest{}
-	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[11]
+	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -795,7 +1031,7 @@ func (x *AskRequest) String() string {
 func (*AskRequest) ProtoMessage() {}
 
 func (x *AskRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[11]
+	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -808,7 +1044,7 @@ func (x *AskRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AskRequest.ProtoReflect.Descriptor instead.
 func (*AskRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_ai_v1_ai_proto_rawDescGZIP(), []int{11}
+	return file_innkeeper_ai_v1_ai_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *AskRequest) GetConversationId() string {
@@ -842,7 +1078,7 @@ type AskResponse struct {
 
 func (x *AskResponse) Reset() {
 	*x = AskResponse{}
-	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[12]
+	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -854,7 +1090,7 @@ func (x *AskResponse) String() string {
 func (*AskResponse) ProtoMessage() {}
 
 func (x *AskResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[12]
+	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -867,7 +1103,7 @@ func (x *AskResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AskResponse.ProtoReflect.Descriptor instead.
 func (*AskResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_ai_v1_ai_proto_rawDescGZIP(), []int{12}
+	return file_innkeeper_ai_v1_ai_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *AskResponse) GetPart() isAskResponse_Part {
@@ -968,7 +1204,7 @@ type AskBegun struct {
 
 func (x *AskBegun) Reset() {
 	*x = AskBegun{}
-	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[13]
+	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -980,7 +1216,7 @@ func (x *AskBegun) String() string {
 func (*AskBegun) ProtoMessage() {}
 
 func (x *AskBegun) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[13]
+	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -993,7 +1229,7 @@ func (x *AskBegun) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AskBegun.ProtoReflect.Descriptor instead.
 func (*AskBegun) Descriptor() ([]byte, []int) {
-	return file_innkeeper_ai_v1_ai_proto_rawDescGZIP(), []int{13}
+	return file_innkeeper_ai_v1_ai_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *AskBegun) GetConversationId() string {
@@ -1023,7 +1259,7 @@ type AskLooks struct {
 
 func (x *AskLooks) Reset() {
 	*x = AskLooks{}
-	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[14]
+	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1035,7 +1271,7 @@ func (x *AskLooks) String() string {
 func (*AskLooks) ProtoMessage() {}
 
 func (x *AskLooks) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[14]
+	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1048,7 +1284,7 @@ func (x *AskLooks) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AskLooks.ProtoReflect.Descriptor instead.
 func (*AskLooks) Descriptor() ([]byte, []int) {
-	return file_innkeeper_ai_v1_ai_proto_rawDescGZIP(), []int{14}
+	return file_innkeeper_ai_v1_ai_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *AskLooks) GetId() string {
@@ -1079,7 +1315,7 @@ type AskSaw struct {
 
 func (x *AskSaw) Reset() {
 	*x = AskSaw{}
-	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[15]
+	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1091,7 +1327,7 @@ func (x *AskSaw) String() string {
 func (*AskSaw) ProtoMessage() {}
 
 func (x *AskSaw) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[15]
+	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1104,7 +1340,7 @@ func (x *AskSaw) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AskSaw.ProtoReflect.Descriptor instead.
 func (*AskSaw) Descriptor() ([]byte, []int) {
-	return file_innkeeper_ai_v1_ai_proto_rawDescGZIP(), []int{15}
+	return file_innkeeper_ai_v1_ai_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *AskSaw) GetId() string {
@@ -1140,7 +1376,7 @@ type AskEnded struct {
 
 func (x *AskEnded) Reset() {
 	*x = AskEnded{}
-	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[16]
+	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1152,7 +1388,7 @@ func (x *AskEnded) String() string {
 func (*AskEnded) ProtoMessage() {}
 
 func (x *AskEnded) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[16]
+	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1165,7 +1401,7 @@ func (x *AskEnded) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AskEnded.ProtoReflect.Descriptor instead.
 func (*AskEnded) Descriptor() ([]byte, []int) {
-	return file_innkeeper_ai_v1_ai_proto_rawDescGZIP(), []int{16}
+	return file_innkeeper_ai_v1_ai_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *AskEnded) GetCost() int64 {
@@ -1197,7 +1433,7 @@ type ExplainedAdvice struct {
 
 func (x *ExplainedAdvice) Reset() {
 	*x = ExplainedAdvice{}
-	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[17]
+	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1209,7 +1445,7 @@ func (x *ExplainedAdvice) String() string {
 func (*ExplainedAdvice) ProtoMessage() {}
 
 func (x *ExplainedAdvice) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[17]
+	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1222,7 +1458,7 @@ func (x *ExplainedAdvice) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExplainedAdvice.ProtoReflect.Descriptor instead.
 func (*ExplainedAdvice) Descriptor() ([]byte, []int) {
-	return file_innkeeper_ai_v1_ai_proto_rawDescGZIP(), []int{17}
+	return file_innkeeper_ai_v1_ai_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *ExplainedAdvice) GetSummary() string {
@@ -1266,7 +1502,7 @@ type ExplainedEntry struct {
 
 func (x *ExplainedEntry) Reset() {
 	*x = ExplainedEntry{}
-	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[18]
+	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1278,7 +1514,7 @@ func (x *ExplainedEntry) String() string {
 func (*ExplainedEntry) ProtoMessage() {}
 
 func (x *ExplainedEntry) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[18]
+	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1291,7 +1527,7 @@ func (x *ExplainedEntry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExplainedEntry.ProtoReflect.Descriptor instead.
 func (*ExplainedEntry) Descriptor() ([]byte, []int) {
-	return file_innkeeper_ai_v1_ai_proto_rawDescGZIP(), []int{18}
+	return file_innkeeper_ai_v1_ai_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *ExplainedEntry) GetAdviceId() string {
@@ -1316,7 +1552,7 @@ type GetExplainedAdviceRequest struct {
 
 func (x *GetExplainedAdviceRequest) Reset() {
 	*x = GetExplainedAdviceRequest{}
-	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[19]
+	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1328,7 +1564,7 @@ func (x *GetExplainedAdviceRequest) String() string {
 func (*GetExplainedAdviceRequest) ProtoMessage() {}
 
 func (x *GetExplainedAdviceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[19]
+	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1341,7 +1577,7 @@ func (x *GetExplainedAdviceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetExplainedAdviceRequest.ProtoReflect.Descriptor instead.
 func (*GetExplainedAdviceRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_ai_v1_ai_proto_rawDescGZIP(), []int{19}
+	return file_innkeeper_ai_v1_ai_proto_rawDescGZIP(), []int{22}
 }
 
 type GetExplainedAdviceResponse struct {
@@ -1354,7 +1590,7 @@ type GetExplainedAdviceResponse struct {
 
 func (x *GetExplainedAdviceResponse) Reset() {
 	*x = GetExplainedAdviceResponse{}
-	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[20]
+	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1366,7 +1602,7 @@ func (x *GetExplainedAdviceResponse) String() string {
 func (*GetExplainedAdviceResponse) ProtoMessage() {}
 
 func (x *GetExplainedAdviceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[20]
+	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1379,7 +1615,7 @@ func (x *GetExplainedAdviceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetExplainedAdviceResponse.ProtoReflect.Descriptor instead.
 func (*GetExplainedAdviceResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_ai_v1_ai_proto_rawDescGZIP(), []int{20}
+	return file_innkeeper_ai_v1_ai_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *GetExplainedAdviceResponse) GetExplained() *ExplainedAdvice {
@@ -1397,7 +1633,7 @@ type ExplainAdviceRequest struct {
 
 func (x *ExplainAdviceRequest) Reset() {
 	*x = ExplainAdviceRequest{}
-	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[21]
+	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1409,7 +1645,7 @@ func (x *ExplainAdviceRequest) String() string {
 func (*ExplainAdviceRequest) ProtoMessage() {}
 
 func (x *ExplainAdviceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[21]
+	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1422,7 +1658,7 @@ func (x *ExplainAdviceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExplainAdviceRequest.ProtoReflect.Descriptor instead.
 func (*ExplainAdviceRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_ai_v1_ai_proto_rawDescGZIP(), []int{21}
+	return file_innkeeper_ai_v1_ai_proto_rawDescGZIP(), []int{24}
 }
 
 type ExplainAdviceResponse struct {
@@ -1436,7 +1672,7 @@ type ExplainAdviceResponse struct {
 
 func (x *ExplainAdviceResponse) Reset() {
 	*x = ExplainAdviceResponse{}
-	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[22]
+	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1448,7 +1684,7 @@ func (x *ExplainAdviceResponse) String() string {
 func (*ExplainAdviceResponse) ProtoMessage() {}
 
 func (x *ExplainAdviceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[22]
+	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1461,7 +1697,7 @@ func (x *ExplainAdviceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExplainAdviceResponse.ProtoReflect.Descriptor instead.
 func (*ExplainAdviceResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_ai_v1_ai_proto_rawDescGZIP(), []int{22}
+	return file_innkeeper_ai_v1_ai_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *ExplainAdviceResponse) GetExplained() *ExplainedAdvice {
@@ -1485,7 +1721,7 @@ type Question struct {
 	Kind  QuestionKind           `protobuf:"varint,2,opt,name=kind,proto3,enum=innkeeper.ai.v1.QuestionKind" json:"kind,omitempty"`
 	State QuestionState          `protobuf:"varint,3,opt,name=state,proto3,enum=innkeeper.ai.v1.QuestionState" json:"state,omitempty"`
 	At    *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=at,proto3" json:"at,omitempty"`
-	// Who asked; empty if they are gone.
+	// Who asked; empty if they are gone, or if nobody did.
 	By       string        `protobuf:"bytes,5,opt,name=by,proto3" json:"by,omitempty"`
 	Provider v1.AiProvider `protobuf:"varint,6,opt,name=provider,proto3,enum=innkeeper.setup.v1.AiProvider" json:"provider,omitempty"`
 	Model    string        `protobuf:"bytes,7,opt,name=model,proto3" json:"model,omitempty"`
@@ -1501,13 +1737,20 @@ type Question struct {
 	Problem string `protobuf:"bytes,13,opt,name=problem,proto3" json:"problem,omitempty"`
 	// Questions of one conversation have the same.
 	ConversationId string `protobuf:"bytes,14,opt,name=conversation_id,json=conversationId,proto3" json:"conversation_id,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	// The ticket that it is about.
+	TicketId     string `protobuf:"bytes,15,opt,name=ticket_id,json=ticketId,proto3" json:"ticket_id,omitempty"`
+	TicketNumber string `protobuf:"bytes,16,opt,name=ticket_number,json=ticketNumber,proto3" json:"ticket_number,omitempty"`
+	// It ran without a click of the staff.
+	ByItself bool `protobuf:"varint,17,opt,name=by_itself,json=byItself,proto3" json:"by_itself,omitempty"`
+	// Its ticket was deleted, and with it all that was sent.
+	Forgotten     bool `protobuf:"varint,18,opt,name=forgotten,proto3" json:"forgotten,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Question) Reset() {
 	*x = Question{}
-	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[23]
+	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1519,7 +1762,7 @@ func (x *Question) String() string {
 func (*Question) ProtoMessage() {}
 
 func (x *Question) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[23]
+	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1532,7 +1775,7 @@ func (x *Question) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Question.ProtoReflect.Descriptor instead.
 func (*Question) Descriptor() ([]byte, []int) {
-	return file_innkeeper_ai_v1_ai_proto_rawDescGZIP(), []int{23}
+	return file_innkeeper_ai_v1_ai_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *Question) GetId() string {
@@ -1633,6 +1876,34 @@ func (x *Question) GetConversationId() string {
 	return ""
 }
 
+func (x *Question) GetTicketId() string {
+	if x != nil {
+		return x.TicketId
+	}
+	return ""
+}
+
+func (x *Question) GetTicketNumber() string {
+	if x != nil {
+		return x.TicketNumber
+	}
+	return ""
+}
+
+func (x *Question) GetByItself() bool {
+	if x != nil {
+		return x.ByItself
+	}
+	return false
+}
+
+func (x *Question) GetForgotten() bool {
+	if x != nil {
+		return x.Forgotten
+	}
+	return false
+}
+
 type ListQuestionsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Those before this one; empty for the newest.
@@ -1643,7 +1914,7 @@ type ListQuestionsRequest struct {
 
 func (x *ListQuestionsRequest) Reset() {
 	*x = ListQuestionsRequest{}
-	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[24]
+	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1655,7 +1926,7 @@ func (x *ListQuestionsRequest) String() string {
 func (*ListQuestionsRequest) ProtoMessage() {}
 
 func (x *ListQuestionsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[24]
+	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1668,7 +1939,7 @@ func (x *ListQuestionsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListQuestionsRequest.ProtoReflect.Descriptor instead.
 func (*ListQuestionsRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_ai_v1_ai_proto_rawDescGZIP(), []int{24}
+	return file_innkeeper_ai_v1_ai_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *ListQuestionsRequest) GetBeforeId() string {
@@ -1689,7 +1960,7 @@ type ListQuestionsResponse struct {
 
 func (x *ListQuestionsResponse) Reset() {
 	*x = ListQuestionsResponse{}
-	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[25]
+	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1701,7 +1972,7 @@ func (x *ListQuestionsResponse) String() string {
 func (*ListQuestionsResponse) ProtoMessage() {}
 
 func (x *ListQuestionsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[25]
+	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1714,7 +1985,7 @@ func (x *ListQuestionsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListQuestionsResponse.ProtoReflect.Descriptor instead.
 func (*ListQuestionsResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_ai_v1_ai_proto_rawDescGZIP(), []int{25}
+	return file_innkeeper_ai_v1_ai_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *ListQuestionsResponse) GetQuestions() []*Question {
@@ -1740,7 +2011,7 @@ type ReadQuestionRequest struct {
 
 func (x *ReadQuestionRequest) Reset() {
 	*x = ReadQuestionRequest{}
-	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[26]
+	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1752,7 +2023,7 @@ func (x *ReadQuestionRequest) String() string {
 func (*ReadQuestionRequest) ProtoMessage() {}
 
 func (x *ReadQuestionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[26]
+	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1765,7 +2036,7 @@ func (x *ReadQuestionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadQuestionRequest.ProtoReflect.Descriptor instead.
 func (*ReadQuestionRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_ai_v1_ai_proto_rawDescGZIP(), []int{26}
+	return file_innkeeper_ai_v1_ai_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *ReadQuestionRequest) GetId() string {
@@ -1786,7 +2057,7 @@ type ReadQuestionResponse struct {
 
 func (x *ReadQuestionResponse) Reset() {
 	*x = ReadQuestionResponse{}
-	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[27]
+	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1798,7 +2069,7 @@ func (x *ReadQuestionResponse) String() string {
 func (*ReadQuestionResponse) ProtoMessage() {}
 
 func (x *ReadQuestionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[27]
+	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1811,7 +2082,7 @@ func (x *ReadQuestionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ReadQuestionResponse.ProtoReflect.Descriptor instead.
 func (*ReadQuestionResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_ai_v1_ai_proto_rawDescGZIP(), []int{27}
+	return file_innkeeper_ai_v1_ai_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *ReadQuestionResponse) GetQuestion() *Question {
@@ -1841,7 +2112,7 @@ type Exchanged struct {
 
 func (x *Exchanged) Reset() {
 	*x = Exchanged{}
-	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[28]
+	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1853,7 +2124,7 @@ func (x *Exchanged) String() string {
 func (*Exchanged) ProtoMessage() {}
 
 func (x *Exchanged) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[28]
+	mi := &file_innkeeper_ai_v1_ai_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1866,7 +2137,7 @@ func (x *Exchanged) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Exchanged.ProtoReflect.Descriptor instead.
 func (*Exchanged) Descriptor() ([]byte, []int) {
-	return file_innkeeper_ai_v1_ai_proto_rawDescGZIP(), []int{28}
+	return file_innkeeper_ai_v1_ai_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *Exchanged) GetKind() Exchanged_Kind {
@@ -1894,14 +2165,33 @@ var File_innkeeper_ai_v1_ai_proto protoreflect.FileDescriptor
 
 const file_innkeeper_ai_v1_ai_proto_rawDesc = "" +
 	"\n" +
-	"\x18innkeeper/ai/v1/ai.proto\x12\x0finnkeeper.ai.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"innkeeper/options/v1/options.proto\x1a\x1einnkeeper/setup/v1/setup.proto\"\xd5\x01\n" +
+	"\x18innkeeper/ai/v1/ai.proto\x12\x0finnkeeper.ai.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"innkeeper/options/v1/options.proto\x1a\x1einnkeeper/setup/v1/setup.proto\"\xaa\x02\n" +
 	"\x02Ai\x12:\n" +
 	"\bprovider\x18\x01 \x01(\x0e2\x1e.innkeeper.setup.v1.AiProviderR\bprovider\x12\x14\n" +
 	"\x05ready\x18\x02 \x01(\bR\x05ready\x12\x18\n" +
 	"\amissing\x18\x03 \x01(\tR\amissing\x12\x14\n" +
 	"\x05model\x18\x04 \x01(\tR\x05model\x127\n" +
 	"\bsettings\x18\x05 \x01(\v2\x1b.innkeeper.ai.v1.AiSettingsR\bsettings\x12\x14\n" +
-	"\x05spent\x18\x06 \x01(\x03R\x05spent\"\x98\x01\n" +
+	"\x05spent\x18\x06 \x01(\x03R\x05spent\x12+\n" +
+	"\x04uses\x18\a \x01(\v2\x17.innkeeper.ai.v1.AiUsesR\x04uses\x12&\n" +
+	"\x0fspent_by_itself\x18\b \x01(\x03R\rspentByItself\"\xd6\x01\n" +
+	"\x06AiUses\x12\x17\n" +
+	"\aat_desk\x18\x01 \x01(\bR\x06atDesk\x12\x1d\n" +
+	"\n" +
+	"first_look\x18\x02 \x01(\bR\tfirstLook\x12\x1d\n" +
+	"\n" +
+	"shop_names\x18\x03 \x01(\bR\tshopNames\x12\x1b\n" +
+	"\town_share\x18\x04 \x01(\x03R\bownShare\x12\x1d\n" +
+	"\n" +
+	"allowed_by\x18\x05 \x01(\tR\tallowedBy\x129\n" +
+	"\n" +
+	"allowed_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\tallowedAt\"\x82\x01\n" +
+	"\x10SetAiUsesRequest\x12+\n" +
+	"\x04uses\x18\x01 \x01(\v2\x17.innkeeper.ai.v1.AiUsesR\x04uses\x12\x1a\n" +
+	"\bcontract\x18\x02 \x01(\bR\bcontract\x12%\n" +
+	"\x0eprivacy_notice\x18\x03 \x01(\bR\rprivacyNotice\"8\n" +
+	"\x11SetAiUsesResponse\x12#\n" +
+	"\x02ai\x18\x01 \x01(\v2\x13.innkeeper.ai.v1.AiR\x02ai\"\x98\x01\n" +
 	"\n" +
 	"AiSettings\x12\x1f\n" +
 	"\vinput_price\x18\x01 \x01(\x03R\n" +
@@ -1969,7 +2259,7 @@ const file_innkeeper_ai_v1_ai_proto_rawDesc = "" +
 	"\x14ExplainAdviceRequest\"k\n" +
 	"\x15ExplainAdviceResponse\x12>\n" +
 	"\texplained\x18\x01 \x01(\v2 .innkeeper.ai.v1.ExplainedAdviceR\texplained\x12\x12\n" +
-	"\x04cost\x18\x02 \x01(\x03R\x04cost\"\xde\x03\n" +
+	"\x04cost\x18\x02 \x01(\x03R\x04cost\"\xdb\x04\n" +
 	"\bQuestion\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x121\n" +
 	"\x04kind\x18\x02 \x01(\x0e2\x1d.innkeeper.ai.v1.QuestionKindR\x04kind\x124\n" +
@@ -1986,7 +2276,11 @@ const file_innkeeper_ai_v1_ai_proto_rawDesc = "" +
 	"\x0etokens_written\x18\v \x01(\x03R\rtokensWritten\x12\x12\n" +
 	"\x04cost\x18\f \x01(\x03R\x04cost\x12\x18\n" +
 	"\aproblem\x18\r \x01(\tR\aproblem\x12'\n" +
-	"\x0fconversation_id\x18\x0e \x01(\tR\x0econversationId\"3\n" +
+	"\x0fconversation_id\x18\x0e \x01(\tR\x0econversationId\x12\x1b\n" +
+	"\tticket_id\x18\x0f \x01(\tR\bticketId\x12#\n" +
+	"\rticket_number\x18\x10 \x01(\tR\fticketNumber\x12\x1b\n" +
+	"\tby_itself\x18\x11 \x01(\bR\bbyItself\x12\x1c\n" +
+	"\tforgotten\x18\x12 \x01(\bR\tforgotten\"3\n" +
 	"\x14ListQuestionsRequest\x12\x1b\n" +
 	"\tbefore_id\x18\x01 \x01(\tR\bbeforeId\"d\n" +
 	"\x15ListQuestionsResponse\x127\n" +
@@ -2007,20 +2301,26 @@ const file_innkeeper_ai_v1_ai_proto_rawDesc = "" +
 	"\rKIND_QUESTION\x10\x02\x12\r\n" +
 	"\tKIND_LOOK\x10\x03\x12\r\n" +
 	"\tKIND_SEEN\x10\x04\x12\x0f\n" +
-	"\vKIND_ANSWER\x10\x05*z\n" +
+	"\vKIND_ANSWER\x10\x05*\x82\x02\n" +
 	"\fQuestionKind\x12\x1d\n" +
 	"\x19QUESTION_KIND_UNSPECIFIED\x10\x00\x12\x15\n" +
 	"\x11QUESTION_KIND_TRY\x10\x01\x12\x1a\n" +
 	"\x16QUESTION_KIND_QUESTION\x10\x02\x12\x18\n" +
-	"\x14QUESTION_KIND_ADVICE\x10\x03*\x80\x01\n" +
+	"\x14QUESTION_KIND_ADVICE\x10\x03\x12\x17\n" +
+	"\x13QUESTION_KIND_DRAFT\x10\x04\x12\x1c\n" +
+	"\x18QUESTION_KIND_FIRST_LOOK\x10\x05\x12\x19\n" +
+	"\x15QUESTION_KIND_SUMMARY\x10\x06\x12\x1b\n" +
+	"\x17QUESTION_KIND_HELP_PAGE\x10\a\x12\x17\n" +
+	"\x13QUESTION_KIND_NAMES\x10\b*\x80\x01\n" +
 	"\rQuestionState\x12\x1e\n" +
 	"\x1aQUESTION_STATE_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13QUESTION_STATE_OPEN\x10\x01\x12\x1b\n" +
 	"\x17QUESTION_STATE_ANSWERED\x10\x02\x12\x19\n" +
-	"\x15QUESTION_STATE_FAILED\x10\x032\xa9\a\n" +
+	"\x15QUESTION_STATE_FAILED\x10\x032\x96\b\n" +
 	"\tAiService\x12U\n" +
 	"\x05GetAi\x12\x1d.innkeeper.ai.v1.GetAiRequest\x1a\x1e.innkeeper.ai.v1.GetAiResponse\"\r\xd2\xf3\x18\x06ai.use\x90\x02\x01\x12_\n" +
-	"\x05SetAi\x12\x1d.innkeeper.ai.v1.SetAiRequest\x1a\x1e.innkeeper.ai.v1.SetAiResponse\"\x17\xd2\xf3\x18\x0fsettings.manage\xd8\xf3\x18\x01\x12j\n" +
+	"\x05SetAi\x12\x1d.innkeeper.ai.v1.SetAiRequest\x1a\x1e.innkeeper.ai.v1.SetAiResponse\"\x17\xd2\xf3\x18\x0fsettings.manage\xd8\xf3\x18\x01\x12k\n" +
+	"\tSetAiUses\x12!.innkeeper.ai.v1.SetAiUsesRequest\x1a\".innkeeper.ai.v1.SetAiUsesResponse\"\x17\xd2\xf3\x18\x0fsettings.manage\xd8\xf3\x18\x01\x12j\n" +
 	"\n" +
 	"ListModels\x12\".innkeeper.ai.v1.ListModelsRequest\x1a#.innkeeper.ai.v1.ListModelsResponse\"\x13\xd2\xf3\x18\x0fsettings.manage\x12[\n" +
 	"\x05TryAi\x12\x1d.innkeeper.ai.v1.TryAiRequest\x1a\x1e.innkeeper.ai.v1.TryAiResponse\"\x13\xd2\xf3\x18\x0fsettings.manage\x12N\n" +
@@ -2048,90 +2348,99 @@ func file_innkeeper_ai_v1_ai_proto_rawDescGZIP() []byte {
 }
 
 var file_innkeeper_ai_v1_ai_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_innkeeper_ai_v1_ai_proto_msgTypes = make([]protoimpl.MessageInfo, 29)
+var file_innkeeper_ai_v1_ai_proto_msgTypes = make([]protoimpl.MessageInfo, 32)
 var file_innkeeper_ai_v1_ai_proto_goTypes = []any{
 	(QuestionKind)(0),                  // 0: innkeeper.ai.v1.QuestionKind
 	(QuestionState)(0),                 // 1: innkeeper.ai.v1.QuestionState
 	(Exchanged_Kind)(0),                // 2: innkeeper.ai.v1.Exchanged.Kind
 	(*Ai)(nil),                         // 3: innkeeper.ai.v1.Ai
-	(*AiSettings)(nil),                 // 4: innkeeper.ai.v1.AiSettings
-	(*GetAiRequest)(nil),               // 5: innkeeper.ai.v1.GetAiRequest
-	(*GetAiResponse)(nil),              // 6: innkeeper.ai.v1.GetAiResponse
-	(*SetAiRequest)(nil),               // 7: innkeeper.ai.v1.SetAiRequest
-	(*SetAiResponse)(nil),              // 8: innkeeper.ai.v1.SetAiResponse
-	(*ListModelsRequest)(nil),          // 9: innkeeper.ai.v1.ListModelsRequest
-	(*ListModelsResponse)(nil),         // 10: innkeeper.ai.v1.ListModelsResponse
-	(*AiModel)(nil),                    // 11: innkeeper.ai.v1.AiModel
-	(*TryAiRequest)(nil),               // 12: innkeeper.ai.v1.TryAiRequest
-	(*TryAiResponse)(nil),              // 13: innkeeper.ai.v1.TryAiResponse
-	(*AskRequest)(nil),                 // 14: innkeeper.ai.v1.AskRequest
-	(*AskResponse)(nil),                // 15: innkeeper.ai.v1.AskResponse
-	(*AskBegun)(nil),                   // 16: innkeeper.ai.v1.AskBegun
-	(*AskLooks)(nil),                   // 17: innkeeper.ai.v1.AskLooks
-	(*AskSaw)(nil),                     // 18: innkeeper.ai.v1.AskSaw
-	(*AskEnded)(nil),                   // 19: innkeeper.ai.v1.AskEnded
-	(*ExplainedAdvice)(nil),            // 20: innkeeper.ai.v1.ExplainedAdvice
-	(*ExplainedEntry)(nil),             // 21: innkeeper.ai.v1.ExplainedEntry
-	(*GetExplainedAdviceRequest)(nil),  // 22: innkeeper.ai.v1.GetExplainedAdviceRequest
-	(*GetExplainedAdviceResponse)(nil), // 23: innkeeper.ai.v1.GetExplainedAdviceResponse
-	(*ExplainAdviceRequest)(nil),       // 24: innkeeper.ai.v1.ExplainAdviceRequest
-	(*ExplainAdviceResponse)(nil),      // 25: innkeeper.ai.v1.ExplainAdviceResponse
-	(*Question)(nil),                   // 26: innkeeper.ai.v1.Question
-	(*ListQuestionsRequest)(nil),       // 27: innkeeper.ai.v1.ListQuestionsRequest
-	(*ListQuestionsResponse)(nil),      // 28: innkeeper.ai.v1.ListQuestionsResponse
-	(*ReadQuestionRequest)(nil),        // 29: innkeeper.ai.v1.ReadQuestionRequest
-	(*ReadQuestionResponse)(nil),       // 30: innkeeper.ai.v1.ReadQuestionResponse
-	(*Exchanged)(nil),                  // 31: innkeeper.ai.v1.Exchanged
-	(v1.AiProvider)(0),                 // 32: innkeeper.setup.v1.AiProvider
-	(*timestamppb.Timestamp)(nil),      // 33: google.protobuf.Timestamp
+	(*AiUses)(nil),                     // 4: innkeeper.ai.v1.AiUses
+	(*SetAiUsesRequest)(nil),           // 5: innkeeper.ai.v1.SetAiUsesRequest
+	(*SetAiUsesResponse)(nil),          // 6: innkeeper.ai.v1.SetAiUsesResponse
+	(*AiSettings)(nil),                 // 7: innkeeper.ai.v1.AiSettings
+	(*GetAiRequest)(nil),               // 8: innkeeper.ai.v1.GetAiRequest
+	(*GetAiResponse)(nil),              // 9: innkeeper.ai.v1.GetAiResponse
+	(*SetAiRequest)(nil),               // 10: innkeeper.ai.v1.SetAiRequest
+	(*SetAiResponse)(nil),              // 11: innkeeper.ai.v1.SetAiResponse
+	(*ListModelsRequest)(nil),          // 12: innkeeper.ai.v1.ListModelsRequest
+	(*ListModelsResponse)(nil),         // 13: innkeeper.ai.v1.ListModelsResponse
+	(*AiModel)(nil),                    // 14: innkeeper.ai.v1.AiModel
+	(*TryAiRequest)(nil),               // 15: innkeeper.ai.v1.TryAiRequest
+	(*TryAiResponse)(nil),              // 16: innkeeper.ai.v1.TryAiResponse
+	(*AskRequest)(nil),                 // 17: innkeeper.ai.v1.AskRequest
+	(*AskResponse)(nil),                // 18: innkeeper.ai.v1.AskResponse
+	(*AskBegun)(nil),                   // 19: innkeeper.ai.v1.AskBegun
+	(*AskLooks)(nil),                   // 20: innkeeper.ai.v1.AskLooks
+	(*AskSaw)(nil),                     // 21: innkeeper.ai.v1.AskSaw
+	(*AskEnded)(nil),                   // 22: innkeeper.ai.v1.AskEnded
+	(*ExplainedAdvice)(nil),            // 23: innkeeper.ai.v1.ExplainedAdvice
+	(*ExplainedEntry)(nil),             // 24: innkeeper.ai.v1.ExplainedEntry
+	(*GetExplainedAdviceRequest)(nil),  // 25: innkeeper.ai.v1.GetExplainedAdviceRequest
+	(*GetExplainedAdviceResponse)(nil), // 26: innkeeper.ai.v1.GetExplainedAdviceResponse
+	(*ExplainAdviceRequest)(nil),       // 27: innkeeper.ai.v1.ExplainAdviceRequest
+	(*ExplainAdviceResponse)(nil),      // 28: innkeeper.ai.v1.ExplainAdviceResponse
+	(*Question)(nil),                   // 29: innkeeper.ai.v1.Question
+	(*ListQuestionsRequest)(nil),       // 30: innkeeper.ai.v1.ListQuestionsRequest
+	(*ListQuestionsResponse)(nil),      // 31: innkeeper.ai.v1.ListQuestionsResponse
+	(*ReadQuestionRequest)(nil),        // 32: innkeeper.ai.v1.ReadQuestionRequest
+	(*ReadQuestionResponse)(nil),       // 33: innkeeper.ai.v1.ReadQuestionResponse
+	(*Exchanged)(nil),                  // 34: innkeeper.ai.v1.Exchanged
+	(v1.AiProvider)(0),                 // 35: innkeeper.setup.v1.AiProvider
+	(*timestamppb.Timestamp)(nil),      // 36: google.protobuf.Timestamp
 }
 var file_innkeeper_ai_v1_ai_proto_depIdxs = []int32{
-	32, // 0: innkeeper.ai.v1.Ai.provider:type_name -> innkeeper.setup.v1.AiProvider
-	4,  // 1: innkeeper.ai.v1.Ai.settings:type_name -> innkeeper.ai.v1.AiSettings
-	3,  // 2: innkeeper.ai.v1.GetAiResponse.ai:type_name -> innkeeper.ai.v1.Ai
-	4,  // 3: innkeeper.ai.v1.SetAiRequest.settings:type_name -> innkeeper.ai.v1.AiSettings
-	3,  // 4: innkeeper.ai.v1.SetAiResponse.ai:type_name -> innkeeper.ai.v1.Ai
-	11, // 5: innkeeper.ai.v1.ListModelsResponse.models:type_name -> innkeeper.ai.v1.AiModel
-	33, // 6: innkeeper.ai.v1.AiModel.since:type_name -> google.protobuf.Timestamp
-	16, // 7: innkeeper.ai.v1.AskResponse.begun:type_name -> innkeeper.ai.v1.AskBegun
-	17, // 8: innkeeper.ai.v1.AskResponse.looks:type_name -> innkeeper.ai.v1.AskLooks
-	18, // 9: innkeeper.ai.v1.AskResponse.saw:type_name -> innkeeper.ai.v1.AskSaw
-	19, // 10: innkeeper.ai.v1.AskResponse.ended:type_name -> innkeeper.ai.v1.AskEnded
-	21, // 11: innkeeper.ai.v1.ExplainedAdvice.entries:type_name -> innkeeper.ai.v1.ExplainedEntry
-	33, // 12: innkeeper.ai.v1.ExplainedAdvice.at:type_name -> google.protobuf.Timestamp
-	20, // 13: innkeeper.ai.v1.GetExplainedAdviceResponse.explained:type_name -> innkeeper.ai.v1.ExplainedAdvice
-	20, // 14: innkeeper.ai.v1.ExplainAdviceResponse.explained:type_name -> innkeeper.ai.v1.ExplainedAdvice
-	0,  // 15: innkeeper.ai.v1.Question.kind:type_name -> innkeeper.ai.v1.QuestionKind
-	1,  // 16: innkeeper.ai.v1.Question.state:type_name -> innkeeper.ai.v1.QuestionState
-	33, // 17: innkeeper.ai.v1.Question.at:type_name -> google.protobuf.Timestamp
-	32, // 18: innkeeper.ai.v1.Question.provider:type_name -> innkeeper.setup.v1.AiProvider
-	26, // 19: innkeeper.ai.v1.ListQuestionsResponse.questions:type_name -> innkeeper.ai.v1.Question
-	26, // 20: innkeeper.ai.v1.ReadQuestionResponse.question:type_name -> innkeeper.ai.v1.Question
-	31, // 21: innkeeper.ai.v1.ReadQuestionResponse.exchange:type_name -> innkeeper.ai.v1.Exchanged
-	2,  // 22: innkeeper.ai.v1.Exchanged.kind:type_name -> innkeeper.ai.v1.Exchanged.Kind
-	5,  // 23: innkeeper.ai.v1.AiService.GetAi:input_type -> innkeeper.ai.v1.GetAiRequest
-	7,  // 24: innkeeper.ai.v1.AiService.SetAi:input_type -> innkeeper.ai.v1.SetAiRequest
-	9,  // 25: innkeeper.ai.v1.AiService.ListModels:input_type -> innkeeper.ai.v1.ListModelsRequest
-	12, // 26: innkeeper.ai.v1.AiService.TryAi:input_type -> innkeeper.ai.v1.TryAiRequest
-	14, // 27: innkeeper.ai.v1.AiService.Ask:input_type -> innkeeper.ai.v1.AskRequest
-	22, // 28: innkeeper.ai.v1.AiService.GetExplainedAdvice:input_type -> innkeeper.ai.v1.GetExplainedAdviceRequest
-	24, // 29: innkeeper.ai.v1.AiService.ExplainAdvice:input_type -> innkeeper.ai.v1.ExplainAdviceRequest
-	27, // 30: innkeeper.ai.v1.AiService.ListQuestions:input_type -> innkeeper.ai.v1.ListQuestionsRequest
-	29, // 31: innkeeper.ai.v1.AiService.ReadQuestion:input_type -> innkeeper.ai.v1.ReadQuestionRequest
-	6,  // 32: innkeeper.ai.v1.AiService.GetAi:output_type -> innkeeper.ai.v1.GetAiResponse
-	8,  // 33: innkeeper.ai.v1.AiService.SetAi:output_type -> innkeeper.ai.v1.SetAiResponse
-	10, // 34: innkeeper.ai.v1.AiService.ListModels:output_type -> innkeeper.ai.v1.ListModelsResponse
-	13, // 35: innkeeper.ai.v1.AiService.TryAi:output_type -> innkeeper.ai.v1.TryAiResponse
-	15, // 36: innkeeper.ai.v1.AiService.Ask:output_type -> innkeeper.ai.v1.AskResponse
-	23, // 37: innkeeper.ai.v1.AiService.GetExplainedAdvice:output_type -> innkeeper.ai.v1.GetExplainedAdviceResponse
-	25, // 38: innkeeper.ai.v1.AiService.ExplainAdvice:output_type -> innkeeper.ai.v1.ExplainAdviceResponse
-	28, // 39: innkeeper.ai.v1.AiService.ListQuestions:output_type -> innkeeper.ai.v1.ListQuestionsResponse
-	30, // 40: innkeeper.ai.v1.AiService.ReadQuestion:output_type -> innkeeper.ai.v1.ReadQuestionResponse
-	32, // [32:41] is the sub-list for method output_type
-	23, // [23:32] is the sub-list for method input_type
-	23, // [23:23] is the sub-list for extension type_name
-	23, // [23:23] is the sub-list for extension extendee
-	0,  // [0:23] is the sub-list for field type_name
+	35, // 0: innkeeper.ai.v1.Ai.provider:type_name -> innkeeper.setup.v1.AiProvider
+	7,  // 1: innkeeper.ai.v1.Ai.settings:type_name -> innkeeper.ai.v1.AiSettings
+	4,  // 2: innkeeper.ai.v1.Ai.uses:type_name -> innkeeper.ai.v1.AiUses
+	36, // 3: innkeeper.ai.v1.AiUses.allowed_at:type_name -> google.protobuf.Timestamp
+	4,  // 4: innkeeper.ai.v1.SetAiUsesRequest.uses:type_name -> innkeeper.ai.v1.AiUses
+	3,  // 5: innkeeper.ai.v1.SetAiUsesResponse.ai:type_name -> innkeeper.ai.v1.Ai
+	3,  // 6: innkeeper.ai.v1.GetAiResponse.ai:type_name -> innkeeper.ai.v1.Ai
+	7,  // 7: innkeeper.ai.v1.SetAiRequest.settings:type_name -> innkeeper.ai.v1.AiSettings
+	3,  // 8: innkeeper.ai.v1.SetAiResponse.ai:type_name -> innkeeper.ai.v1.Ai
+	14, // 9: innkeeper.ai.v1.ListModelsResponse.models:type_name -> innkeeper.ai.v1.AiModel
+	36, // 10: innkeeper.ai.v1.AiModel.since:type_name -> google.protobuf.Timestamp
+	19, // 11: innkeeper.ai.v1.AskResponse.begun:type_name -> innkeeper.ai.v1.AskBegun
+	20, // 12: innkeeper.ai.v1.AskResponse.looks:type_name -> innkeeper.ai.v1.AskLooks
+	21, // 13: innkeeper.ai.v1.AskResponse.saw:type_name -> innkeeper.ai.v1.AskSaw
+	22, // 14: innkeeper.ai.v1.AskResponse.ended:type_name -> innkeeper.ai.v1.AskEnded
+	24, // 15: innkeeper.ai.v1.ExplainedAdvice.entries:type_name -> innkeeper.ai.v1.ExplainedEntry
+	36, // 16: innkeeper.ai.v1.ExplainedAdvice.at:type_name -> google.protobuf.Timestamp
+	23, // 17: innkeeper.ai.v1.GetExplainedAdviceResponse.explained:type_name -> innkeeper.ai.v1.ExplainedAdvice
+	23, // 18: innkeeper.ai.v1.ExplainAdviceResponse.explained:type_name -> innkeeper.ai.v1.ExplainedAdvice
+	0,  // 19: innkeeper.ai.v1.Question.kind:type_name -> innkeeper.ai.v1.QuestionKind
+	1,  // 20: innkeeper.ai.v1.Question.state:type_name -> innkeeper.ai.v1.QuestionState
+	36, // 21: innkeeper.ai.v1.Question.at:type_name -> google.protobuf.Timestamp
+	35, // 22: innkeeper.ai.v1.Question.provider:type_name -> innkeeper.setup.v1.AiProvider
+	29, // 23: innkeeper.ai.v1.ListQuestionsResponse.questions:type_name -> innkeeper.ai.v1.Question
+	29, // 24: innkeeper.ai.v1.ReadQuestionResponse.question:type_name -> innkeeper.ai.v1.Question
+	34, // 25: innkeeper.ai.v1.ReadQuestionResponse.exchange:type_name -> innkeeper.ai.v1.Exchanged
+	2,  // 26: innkeeper.ai.v1.Exchanged.kind:type_name -> innkeeper.ai.v1.Exchanged.Kind
+	8,  // 27: innkeeper.ai.v1.AiService.GetAi:input_type -> innkeeper.ai.v1.GetAiRequest
+	10, // 28: innkeeper.ai.v1.AiService.SetAi:input_type -> innkeeper.ai.v1.SetAiRequest
+	5,  // 29: innkeeper.ai.v1.AiService.SetAiUses:input_type -> innkeeper.ai.v1.SetAiUsesRequest
+	12, // 30: innkeeper.ai.v1.AiService.ListModels:input_type -> innkeeper.ai.v1.ListModelsRequest
+	15, // 31: innkeeper.ai.v1.AiService.TryAi:input_type -> innkeeper.ai.v1.TryAiRequest
+	17, // 32: innkeeper.ai.v1.AiService.Ask:input_type -> innkeeper.ai.v1.AskRequest
+	25, // 33: innkeeper.ai.v1.AiService.GetExplainedAdvice:input_type -> innkeeper.ai.v1.GetExplainedAdviceRequest
+	27, // 34: innkeeper.ai.v1.AiService.ExplainAdvice:input_type -> innkeeper.ai.v1.ExplainAdviceRequest
+	30, // 35: innkeeper.ai.v1.AiService.ListQuestions:input_type -> innkeeper.ai.v1.ListQuestionsRequest
+	32, // 36: innkeeper.ai.v1.AiService.ReadQuestion:input_type -> innkeeper.ai.v1.ReadQuestionRequest
+	9,  // 37: innkeeper.ai.v1.AiService.GetAi:output_type -> innkeeper.ai.v1.GetAiResponse
+	11, // 38: innkeeper.ai.v1.AiService.SetAi:output_type -> innkeeper.ai.v1.SetAiResponse
+	6,  // 39: innkeeper.ai.v1.AiService.SetAiUses:output_type -> innkeeper.ai.v1.SetAiUsesResponse
+	13, // 40: innkeeper.ai.v1.AiService.ListModels:output_type -> innkeeper.ai.v1.ListModelsResponse
+	16, // 41: innkeeper.ai.v1.AiService.TryAi:output_type -> innkeeper.ai.v1.TryAiResponse
+	18, // 42: innkeeper.ai.v1.AiService.Ask:output_type -> innkeeper.ai.v1.AskResponse
+	26, // 43: innkeeper.ai.v1.AiService.GetExplainedAdvice:output_type -> innkeeper.ai.v1.GetExplainedAdviceResponse
+	28, // 44: innkeeper.ai.v1.AiService.ExplainAdvice:output_type -> innkeeper.ai.v1.ExplainAdviceResponse
+	31, // 45: innkeeper.ai.v1.AiService.ListQuestions:output_type -> innkeeper.ai.v1.ListQuestionsResponse
+	33, // 46: innkeeper.ai.v1.AiService.ReadQuestion:output_type -> innkeeper.ai.v1.ReadQuestionResponse
+	37, // [37:47] is the sub-list for method output_type
+	27, // [27:37] is the sub-list for method input_type
+	27, // [27:27] is the sub-list for extension type_name
+	27, // [27:27] is the sub-list for extension extendee
+	0,  // [0:27] is the sub-list for field type_name
 }
 
 func init() { file_innkeeper_ai_v1_ai_proto_init() }
@@ -2139,7 +2448,7 @@ func file_innkeeper_ai_v1_ai_proto_init() {
 	if File_innkeeper_ai_v1_ai_proto != nil {
 		return
 	}
-	file_innkeeper_ai_v1_ai_proto_msgTypes[12].OneofWrappers = []any{
+	file_innkeeper_ai_v1_ai_proto_msgTypes[15].OneofWrappers = []any{
 		(*AskResponse_Begun)(nil),
 		(*AskResponse_Text)(nil),
 		(*AskResponse_Looks)(nil),
@@ -2152,7 +2461,7 @@ func file_innkeeper_ai_v1_ai_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_innkeeper_ai_v1_ai_proto_rawDesc), len(file_innkeeper_ai_v1_ai_proto_rawDesc)),
 			NumEnums:      3,
-			NumMessages:   29,
+			NumMessages:   32,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -69,7 +69,7 @@ type explainedEntry struct {
 // openAdvice gets the console's advice that nobody put away, as whoever asks may see it,
 // and a hash of it.
 func (s *Service) openAdvice(ctx context.Context) ([]*advicev1.Advice, string, error) {
-	b, err := s.cfg.Call(ctx, "innkeeper.advice.v1.AdviceService/ListAdvice", []byte("{}"))
+	b, err := s.cfg.Call(ctx, "", "innkeeper.advice.v1.AdviceService/ListAdvice", []byte("{}"))
 	if err != nil {
 		return nil, "", err
 	}
@@ -127,7 +127,7 @@ func (s *Service) ExplainAdvice(ctx context.Context, _ *aiv1.ExplainAdviceReques
 	if len(list) == 0 {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, "there is no advice to explain")
 	}
-	b, err := s.cfg.Call(ctx, "innkeeper.monitor.v1.MonitorService/ListAlerts", []byte("{}"))
+	b, err := s.cfg.Call(ctx, "", "innkeeper.monitor.v1.MonitorService/ListAlerts", []byte("{}"))
 	if err != nil {
 		return nil, s.fail(ctx, "list the alerts", err)
 	}

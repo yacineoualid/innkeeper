@@ -91,6 +91,9 @@ func (s *Service) May(ctx context.Context, p *auth.Principal, in auth.Scope, per
 	q := s.store.Queries()
 	if p.Look != nil {
 		// Whatever roles of their own they have do not count.
+		if p.Look.Project != uuid.Nil && in.Project != p.Look.Project {
+			return false, nil
+		}
 		of, stopped, byStaff := in.Customer, false, false
 		if in.Project != uuid.Nil {
 			a, err := q.GetHostingAccount(ctx, in.Project)
@@ -157,7 +160,11 @@ func (s *Service) Look(ctx context.Context, p *auth.Principal, id string) (*auth
 	if err != nil {
 		return nil, err
 	}
-	return &auth.Look{ID: row.ID, Customer: row.CustomerID, CustomerName: row.CustomerName, EndsAt: row.EndsAt}, nil
+	out := &auth.Look{ID: row.ID, Customer: row.CustomerID, CustomerName: row.CustomerName, EndsAt: row.EndsAt}
+	if row.ProjectID != nil {
+		out.Project = *row.ProjectID
+	}
+	return out, nil
 }
 
 // Still implements auth.Access. A look opens nothing that could go on.

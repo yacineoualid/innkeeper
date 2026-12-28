@@ -149,7 +149,7 @@ func (a *answering) look(ctx context.Context, calls []llm.Call, looked *int) ([]
 	var wg sync.WaitGroup
 	for i, c := range calls {
 		results[i].ID = c.ID
-		l, ok := lookOf(c.Name)
+		l, ok := lookOf(c.Name, atServers)
 		if !ok {
 			// Whatever a log has told it.
 			results[i].Failed, results[i].Text = true, "There is no tool "+short(c.Name)+"."
@@ -174,7 +174,7 @@ func (a *answering) look(ctx context.Context, calls []llm.Call, looked *int) ([]
 			defer func() { <-places }()
 			ctx, cancel := context.WithTimeout(ctx, lookWithin)
 			defer cancel()
-			text, learnt, err := a.s.see(ctx, l, request)
+			text, learnt, err := a.s.see(ctx, "", l, request)
 			if err != nil {
 				results[i].Failed, text = true, a.whyNot(ctx, l, err)
 			}

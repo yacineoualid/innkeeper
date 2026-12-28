@@ -9,8 +9,8 @@ import "innkeeper/options/v1/options.proto";
 import "innkeeper/setup/v1/setup.proto";
 
 // AiService asks language models for the one who runs the servers (ADR-0042). Which
-// provider that is, and its key, are in the setup's answers. Nothing is asked by itself:
-// each question has somebody who clicked.
+// provider that is, and its key, are in the setup's answers. Nothing is asked by itself, but
+// for what somebody turned on with SetAiUses.
 service AiService {
   // GetAi says whether there is a model to ask, and what is left of the budget.
   rpc GetAi(GetAiRequest) returns (GetAiResponse) {
@@ -20,6 +20,12 @@ service AiService {
   // SetAi chooses the model, what it costs, the budget, and whether people's addresses may
   // be sent.
   rpc SetAi(SetAiRequest) returns (SetAiResponse) {
+    option (innkeeper.options.v1.permission) = "settings.manage";
+    option (innkeeper.options.v1.step_up) = true;
+  }
+  // SetAiUses says what the model may do besides answering whoever runs the servers
+  // (ADR-0056). To let it see what customers wrote, the caller confirms that they may.
+  rpc SetAiUses(SetAiUsesRequest) returns (SetAiUsesResponse) {
     option (innkeeper.options.v1.permission) = "settings.manage";
     option (innkeeper.options.v1.step_up) = true;
   }
@@ -52,7 +58,8 @@ service AiService {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "audit.read";
   }
-  // ReadQuestion returns all that was sent for a question, and all that came back.
+  // ReadQuestion returns all that was sent for a question, and all that came back. For one
+  // about a ticket, the caller has to be somebody who reads tickets, too.
   rpc ReadQuestion(ReadQuestionRequest) returns (ReadQuestionResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "audit.read";
@@ -73,6 +80,39 @@ message Ai {
   AiSettings settings = 5;
   // What was spent this month, with what is put aside for questions that go on.
   int64 spent = 6;
+  AiUses uses = 7;
+  // What of that ran without a click of the staff.
+  int64 spent_by_itself = 8;
+}
+
+// AiUses is what the model may do besides answering whoever runs the servers. All of it is
+// off at first, and what sees tickets is off again with another provider.
+message AiUses {
+  // It drafts answers at the support desk, and sums tickets up.
+  bool at_desk = 1;
+  // It reads each new ticket once, and says what it is about.
+  bool first_look = 2;
+  // It finds names for a domain, for visitors of the shop.
+  bool shop_names = 3;
+  // What of the month's budget is for what runs without a click of the staff, in millionths
+  // of a dollar.
+  int64 own_share = 4;
+  // Who confirmed that tickets may go to the provider, and when. Only read.
+  string allowed_by = 5;
+  google.protobuf.Timestamp allowed_at = 6;
+}
+
+message SetAiUsesRequest {
+  AiUses uses = 1;
+  // "I have a contract with this provider about the data of my customers." Needed for what
+  // sees tickets, unless it is on already.
+  bool contract = 2;
+  // "My privacy notice says that this provider gets what people write to the support."
+  bool privacy_notice = 3;
+}
+
+message SetAiUsesResponse {
+  Ai ai = 1;
 }
 
 // AiSettings are the owner's. Amounts of money are in millionths of a dollar.
@@ -214,6 +254,16 @@ enum QuestionKind {
   QUESTION_KIND_QUESTION = 2;
   // The advice, explained and put in order.
   QUESTION_KIND_ADVICE = 3;
+  // An answer to a ticket, drafted.
+  QUESTION_KIND_DRAFT = 4;
+  // What a new ticket is about.
+  QUESTION_KIND_FIRST_LOOK = 5;
+  // A long ticket, summed up.
+  QUESTION_KIND_SUMMARY = 6;
+  // A help page out of an answer.
+  QUESTION_KIND_HELP_PAGE = 7;
+  // Names for a domain, in the shop.
+  QUESTION_KIND_NAMES = 8;
 }
 
 enum QuestionState {
@@ -229,7 +279,7 @@ message Question {
   QuestionKind kind = 2;
   QuestionState state = 3;
   google.protobuf.Timestamp at = 4;
-  // Who asked; empty if they are gone.
+  // Who asked; empty if they are gone, or if nobody did.
   string by = 5;
   innkeeper.setup.v1.AiProvider provider = 6;
   string model = 7;
@@ -245,6 +295,13 @@ message Question {
   string problem = 13;
   // Questions of one conversation have the same.
   string conversation_id = 14;
+  // The ticket that it is about.
+  string ticket_id = 15;
+  string ticket_number = 16;
+  // It ran without a click of the staff.
+  bool by_itself = 17;
+  // Its ticket was deleted, and with it all that was sent.
+  bool forgotten = 18;
 }
 
 message ListQuestionsRequest {

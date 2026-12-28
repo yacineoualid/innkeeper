@@ -32,8 +32,11 @@ const (
 
 // talk is a conversation. What was sent stays in it as it was sent.
 type talk struct {
-	id       uuid.UUID
-	user     uuid.UUID
+	id uuid.UUID
+	// user is who asks; uuid.Nil if nobody clicked, and it runs by itself.
+	user uuid.UUID
+	// ticket is what it is about, if it is about one. What was sent goes with that.
+	ticket   *uuid.UUID
 	own      bool
 	set      db.AiSetting
 	provider llm.Provider
@@ -52,12 +55,17 @@ type talk struct {
 	busy bool
 }
 
-// newTalk begins one with the model that is chosen.
+// newTalk begins one with the model that is chosen, for whoever calls.
 func (s *Service) newTalk(ctx context.Context) (*talk, error) {
 	who, ok := auth.PrincipalFrom(ctx)
 	if !ok {
 		return nil, connect.NewError(connect.CodeUnauthenticated, "sign in to continue")
 	}
+	return s.talkFor(ctx, who.UserID)
+}
+
+// talkFor begins one for somebody, or for nobody.
+func (s *Service) talkFor(ctx context.Context, user uuid.UUID) (*talk, error) {
 	c, err := s.current(ctx, s.store.Queries())
 	if err != nil {
 		return nil, err
@@ -70,7 +78,7 @@ func (s *Service) newTalk(ctx context.Context) (*talk, error) {
 		return nil, err
 	}
 	c.set.Provider = int32(c.provider.GetProvider())
-	return &talk{id: uuid.New(), user: who.UserID, own: c.own(), set: c.set, provider: p, hider: hide.New(!c.set.SendPeople, c.key), seen: names{}}, nil
+	return &talk{id: uuid.New(), user: user, own: c.own(), set: c.set, provider: p, hider: hide.New(!c.set.SendPeople, c.key), seen: names{}}, nil
 }
 
 // question is one of a conversation: what is asked, until there is an answer.
@@ -96,9 +104,13 @@ func (s *Service) begin(ctx context.Context, t *talk, kind, about string) (*ques
 	if r := []rune(about); len(r) > 200 {
 		about = string(r[:199]) + "…"
 	}
-	err := s.store.Queries().AddAiQuestion(ctx, db.AddAiQuestionParams{
-		ID: q.id, ConversationID: t.id, UserID: &t.user, Kind: kind, At: s.now(), Provider: t.set.Provider, Model: t.set.Model, About: about,
-	})
+	p := db.AddAiQuestionParams{
+		ID: q.id, ConversationID: t.id, UserID: &t.user, Kind: kind, At: s.now(), Provider: t.set.Provider, Model: t.set.Model, About: about, TicketID: t.ticket,
+	}
+	if t.user == uuid.Nil {
+		p.UserID, p.ByItself = nil, true
+	}
+	err := s.store.Queries().AddAiQuestion(ctx, p)
 	if err != nil {
 		s.release(t.user)
 		return nil, err
@@ -306,14 +318,24 @@ func (q *question) putAside(ctx context.Context, in int64) (aside, longest int64
 		if err != nil {
 			return err
 		}
-		left := set.MonthlyBudget - spent
+		left, all, whose := set.MonthlyBudget-spent, set.MonthlyBudget, "this month's budget for AI"
+		if t.user == uuid.Nil {
+			// It has a share of its own, so that strangers cannot use up what the staff need.
+			itself, err := d.AiSpentByItself(ctx, q.s.month())
+			if err != nil {
+				return err
+			}
+			if share := set.OwnShare - itself; share < left {
+				left, spent, all, whose = share, itself, set.OwnShare, "this month's share for what the AI does by itself"
+			}
+		}
 		longest = longestAnswer
 		reads := t.price(llm.Usage{CacheWrite: in})
 		if aside = reads + t.price(llm.Usage{Out: longest}); aside > left {
 			longest = max(left-reads, 0) * dollar / t.set.OutputPrice
 			if longest < shortestAnswer {
 				return connect.NewError(connect.CodeResourceExhausted, fmt.Sprintf(
-					"this month's budget for AI is used up: %s of %s are spent, and this needs more than what is left. Whoever looks after the settings can raise it", Dollars(spent), Dollars(set.MonthlyBudget)))
+					"%s is used up: %s of %s are spent, and this needs more than what is left. Whoever looks after the settings can raise it", whose, Dollars(spent), Dollars(all)))
 			}
 			aside = reads + t.price(llm.Usage{Out: longest})
 		}

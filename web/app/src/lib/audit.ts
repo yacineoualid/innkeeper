@@ -193,6 +193,7 @@ const actions: Record<string, string> = {
   "hosting.site_cache_changed": "Page cache of a site changed",
   "hosting.site_rules_changed": "Rules of a site changed",
   "ai.changed": "Model, budget or privacy of the AI changed",
+  "ai.uses_changed": "Changed what the AI may do for customers",
   "advice.put_away": "Advice put away",
   "advice.taken_back": "Advice put on the list again",
   "nodes.virus_scanner_changed": "ClamAV turned on or off",
