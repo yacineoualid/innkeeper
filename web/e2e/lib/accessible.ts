@@ -15,15 +15,17 @@ const program = readFileSync(createRequire(import.meta.url).resolve("axe-core/ax
 export async function expectAccessible(page: Page, name: string) {
   for (const colorScheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme, reducedMotion: "reduce" });
-    // Colours fade from one to the other. Half-way, they have less contrast than either.
-    await page.evaluate(() =>
-      Promise.allSettled(
-        document
-          .getAnimations()
-          .filter((a) => a instanceof CSSTransition)
-          .map((a) => a.finished),
-      ),
-    );
+    // Colours fade from one to the other. Half-way, they have less contrast than either. So the
+    // fades end at once, and those that begin when they do. Some would never end by themselves:
+    // Playwright's trace has the browser begin them in what is folded, where it runs none.
+    await expect(async () => {
+      const fading = await page.evaluate(() => {
+        const fades = document.getAnimations().filter((a) => a instanceof CSSTransition);
+        for (const fade of fades) fade.finish();
+        return fades.length;
+      });
+      expect(fading, "colours that fade still").toBe(0);
+    }).toPass({ timeout: 10_000, intervals: [20] });
     // The page's own rules let no other program in. This is not one of the page's.
     await page.evaluate(program);
     const found = await page.evaluate(async () => {

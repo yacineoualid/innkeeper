@@ -40,6 +40,10 @@ const KeptFor = 30 * 24 * time.Hour
 var errLeaving = connect.NewError(connect.CodeFailedPrecondition,
 	"the project is about to be removed, once its last backup is made: keep the project first")
 
+// A key gets lost now and then. So whoever has it must not be able to take what brings a project back.
+var errOnlyPeople = connect.NewError(connect.CodePermissionDenied,
+	"a program can remove a project, and not its backups or the last one of them: only people do that")
+
 func (h handler) RemoveAccount(ctx context.Context, req *hostingv1.RemoveAccountRequest) (*hostingv1.RemoveAccountResponse, error) {
 	s := h.s
 	p, ok := auth.PrincipalFrom(ctx)
@@ -49,6 +53,9 @@ func (h handler) RemoveAccount(ctx context.Context, req *hostingv1.RemoveAccount
 	id, err := uuid.Parse(req.GetId())
 	if err != nil {
 		return nil, errNoID
+	}
+	if p.Program != nil && (req.GetDeleteBackups() || req.GetSkipLastBackup()) {
+		return nil, errOnlyPeople
 	}
 	ip, now := auth.PeerAddr(ctx), s.cfg.Now()
 	waits := false

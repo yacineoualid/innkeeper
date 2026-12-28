@@ -276,3 +276,22 @@ func TestEveryPath(t *testing.T) {
 		t.Errorf("%d methods, and %d in the description", n, there)
 	}
 }
+
+// TestBackupsStay has a program that can do everything remove a project: what brings it back is not
+// for programs.
+func TestBackupsStay(t *testing.T) {
+	h, annas, _, _ := newHotel(t)
+	h.program("olive", "all", auth.All, nil)
+	project := "/projects/" + annas[optionsv1.Names_NAMES_PROJECT]
+	for _, how := range []string{"deleteBackups", "skipLastBackup"} {
+		if got := h.path("all", "DELETE", project+"?"+how+"=true", ""); got.status != http.StatusForbidden || !strings.Contains(got.body, "only people do that") {
+			t.Errorf("with %s: %d %s", how, got.status, got.body)
+		}
+	}
+	if got := h.path("all", "GET", project+"/sites", ""); got.status != http.StatusOK {
+		t.Errorf("it is gone: %d %s", got.status, got.body)
+	}
+	if got := h.path("all", "DELETE", project, ""); got.status != http.StatusOK {
+		t.Errorf("with a last backup: %d %s", got.status, got.body)
+	}
+}

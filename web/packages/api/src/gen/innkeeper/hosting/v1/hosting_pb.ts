@@ -612,7 +612,7 @@ export type RemoveAccountRequest = Message<"innkeeper.hosting.v1.RemoveAccountRe
 
   /**
    * Its backups are deleted too, at once, and no last one is made: nothing of
-   * it can be brought back.
+   * it can be brought back. Not for programs.
    *
    * @generated from field: bool delete_backups = 2;
    */
@@ -620,7 +620,7 @@ export type RemoveAccountRequest = Message<"innkeeper.hosting.v1.RemoveAccountRe
 
   /**
    * It is removed at once, without a last backup. Those that it has are kept
-   * for 30 days.
+   * for 30 days. Not for programs.
    *
    * @generated from field: bool skip_last_backup = 3;
    */
@@ -1064,8 +1064,8 @@ export const HostingService: GenService<{
    * RemoveAccount removes an account: its server deletes the Linux user,
    * its home directory and its limits. If there is a place for backups, a last
    * one is made first (ADR-0028, decision 12): the account goes once that is
-   * done, and stays if it fails. The account's backups are kept for 30 days
-   * (innkeeper.backup.v1, ListRemovedProjects).
+   * done, and stays if it fails. The account's backups are kept for 30 days, and
+   * can bring it back.
    *
    * @generated from rpc innkeeper.hosting.v1.HostingService.RemoveAccount
    */

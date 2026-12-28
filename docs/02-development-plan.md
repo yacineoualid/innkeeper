@@ -743,10 +743,10 @@ AI features stay **off and hidden until an admin adds at least one provider key*
 
 **Design**
 
-- **Public API**: everything the UI does, as REST/JSON (OpenAPI 3.1) and gRPC; **OAuth 2.1** (authorisation code with PKCE for apps, client credentials for integrations), scoped API tokens, idempotency keys, cursor pagination, rate limits, a versioning and deprecation policy.
-- **Webhooks**: signed, retried with backoff, with a delivery log and replay.
+- **Public API** ([ADR-0057](adr/0057-for-other-programs.md)): what programs of others need, as REST/JSON with OpenAPI 3.1, with keys that can do what is ticked, idempotency keys, rate limits, and a promise of what stays. Built in P3. Later: **OAuth 2.1** for apps that many hosts use, and MCP for AI agents.
+- **Webhooks**: signed by Standard Webhooks, retried with backoff, with a delivery log and replay. Built in P3, for the host. Later: for customers.
 - **CLI `ik`**: admin and customer commands, JSON output for scripts, `ik deploy`, `ik logs -f`, `ik ssh`, `ik db shell`.
-- **SDKs**: TypeScript, Go, PHP and Python, generated from the API contract; a **Terraform provider** after 1.0.
+- **SDKs**: tools make them from the OpenAPI document. Later, ours: TypeScript, Go, PHP and Python; a **Terraform provider** after 1.0.
 - **Plugins**:
   - *Types*: payment gateway, registrar, provisioning (VPS, licences, other panels), DNS provider, backup destination, tax, fraud, notification channel, AI provider, App Catalog source, report, UI extension, event hook.
   - *Runtimes*: in 1.0, plugins compiled into Innkeeper behind the public interfaces, and **remote apps** over webhooks and OAuth. After 1.0: **WebAssembly** plugins (run in-process with wazero, with explicit capabilities) for hooks and small modules, and **out-of-process plugins** over gRPC in any language, including PHP, so the WHMCS module community can port its work.

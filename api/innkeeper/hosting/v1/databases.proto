@@ -34,7 +34,7 @@ service DatabaseService {
     };
   }
   // RemoveDatabase drops a database with all its data, and takes it out of
-  // its users' grants. There are no backups yet.
+  // its users' grants. The project's backups still have it.
   rpc RemoveDatabase(RemoveDatabaseRequest) returns (RemoveDatabaseResponse) {
     option (innkeeper.options.v1.permission) = "hosting.manage";
     option (innkeeper.options.v1.step_up) = true;

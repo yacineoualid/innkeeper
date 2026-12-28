@@ -4984,6 +4984,121 @@ test("answers a customer in the panel and by email, and believes nobody for a na
   await own.context().close();
 });
 
+test("lets programs of others work here, and tells them what happens", async () => {
+  test.skip(!canCheckSystem || !billing || !mail.password, "no DNS here, or nothing is sold");
+  test.setTimeout(8 * 60_000);
+  /** Makes a program with a key, and returns the key. */
+  const make = async (name: string, only: string, may: Record<string, string>) => {
+    await page.getByRole("button", { name: "Make a program…" }).click();
+    const form = page.getByRole("form", { name: "Make a program" });
+    await form.getByLabel("Name", { exact: true }).fill(name);
+    if (only) await form.getByLabel("For", { exact: true }).selectOption({ label: only });
+    for (const [area, level] of Object.entries(may))
+      await form.getByRole("group", { name: area }).getByText(level, { exact: true }).click();
+    await expectAccessible(page, `what ${name} may do`);
+    await form.getByRole("button", { name: "Make it, with a key" }).click();
+    const key = page.getByLabel("Key", { exact: true });
+    await confirmIfAsked(() => expect(key).toBeVisible({ timeout: 2_000 }), 30_000);
+    const value = await key.inputValue();
+    expect(value).toMatch(/^ikp_[0-9A-Za-z]{49}$/);
+    await page.getByRole("button", { name: "I have it" }).click();
+    return value;
+  };
+  await page.goto("/console/programs");
+  const books = await make("Bookkeeping", "", {
+    Customers: "All",
+    "Bills and payments": "See",
+    "What happened": "See",
+  });
+  const builds = await make("Build server", `Only the project ${account}`, {
+    Projects: "See",
+    DNS: "See and change",
+    Apps: "See and change",
+  });
+
+  // It hears of what happens, once it may be a machine in a private network.
+  await page.getByRole("link", { name: "Webhooks" }).click();
+  await page.getByRole("button", { name: "Make a webhook…" }).click();
+  await page.getByLabel("Name", { exact: true }).fill("Bookkeeping");
+  await page.getByLabel("Address", { exact: true }).fill("https://program.iktest:9443/");
+  await page.getByRole("button", { name: "Make it, with a secret" }).click();
+  const secret = page.getByLabel("Secret", { exact: true });
+  await confirmIfAsked(() => expect(secret).toBeVisible({ timeout: 2_000 }), 30_000);
+  systemCheck("programs-listen", account, uid, books, await secret.inputValue());
+  await page.getByRole("button", { name: "I have it" }).click();
+  await page.getByRole("button", { name: "Try it: Bookkeeping" }).click();
+  await expect(page.getByText(/This is a machine in a private network/)).toBeVisible();
+  await page.getByRole("button", { name: "Change…: Bookkeeping" }).click();
+  await page.getByLabel("It may be a machine in a private network").check();
+  await expectAccessible(page, "a webhook that is changed");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await confirmIfAsked(
+    () => expect(page.getByText(/May be in a private network/)).toBeVisible({ timeout: 2_000 }),
+    30_000,
+  );
+  await page.getByRole("button", { name: "Try it: Bookkeeping" }).click();
+  await expect(page.getByText(/^It arrived. The answer was 204/)).toBeVisible();
+  systemCheck("programs-heard", account, uid, "5", "trial ");
+
+  systemCheckFor(3, "programs-host", account, uid, books);
+  systemCheck("programs-heard", account, uid, "15", "customer.removed ");
+  // It proves a domain, and a step above removed the project's.
+  await openProject("Domains");
+  const back = page.getByRole("button", { name: `Put ${moved.domain} back` });
+  const state = page.getByRole("heading", { name: moved.domain, exact: true }).locator("..");
+  await back.click();
+  await expect(state.getByText("Ready", { exact: true })).toBeVisible({ timeout: 2 * 60_000 });
+  systemCheckFor(5, "programs-project", account, uid, builds, moved.domain);
+  await page.getByRole("button", { name: "Remove…" }).click();
+  await confirmed(
+    page,
+    () => page.getByRole("button", { name: `Remove ${moved.domain}` }).click(),
+    page.getByText("No domains yet"),
+  );
+  await page.goto("/console/programs/webhooks");
+  systemCheck("programs-attacks", account, uid, books);
+
+  // The page has what was sent, and the audit log who it was.
+  await page.getByRole("button", { name: "What was sent: Bookkeeping" }).click();
+  const sent = page.getByRole("list", { name: "Sent to Bookkeeping" });
+  await expect(sent.getByText("customer.created").first()).toBeVisible();
+  await sent.getByText("customer.removed").first().click();
+  await expect(sent.getByText("What was sent", { exact: true }).first()).toBeVisible();
+  await expectAccessible(page, "what was sent to a webhook");
+  await page.goto("/console/audit");
+  await expect(page.getByText("Bookkeeping").first()).toBeVisible();
+
+  // What programs can call is there to be read, by people too.
+  await page.goto("/console/programs");
+  await page.getByRole("link", { name: "What programs can call" }).click();
+  await page.getByLabel("Find").fill("zones record post");
+  await page.getByText("Adds one record to a zone").click();
+  await expect(page.getByText(/^curl -X POST/)).toBeVisible();
+  await expectAccessible(page, "what programs can call");
+
+  // Away with them: the keys are good for nothing from then on.
+  await page.goto("/console/programs");
+  for (const name of ["Bookkeeping", "Build server"]) {
+    await page.getByRole("button", { name: `Remove…: ${name}` }).click();
+    await page.getByRole("button", { name: `Remove ${name}`, exact: true }).click();
+    await confirmIfAsked(
+      () =>
+        expect(page.getByRole("button", { name: `Remove…: ${name}` })).toHaveCount(0, {
+          timeout: 2_000,
+        }),
+      30_000,
+    );
+  }
+  await page.goto("/console/programs/webhooks");
+  await page.getByRole("button", { name: "Remove…: Bookkeeping" }).click();
+  await page.getByRole("button", { name: "Remove Bookkeeping", exact: true }).click();
+  await confirmIfAsked(
+    () => expect(page.getByText("There is none yet.")).toBeVisible({ timeout: 2_000 }),
+    30_000,
+  );
+  systemCheck("programs-over", account, uid, books);
+});
+
 test("backs up to a bucket, and tells when a thief deleted the backups", async () => {
   test.skip(!backedUp, "there is no backup");
   test.setTimeout(12 * 60_000);
