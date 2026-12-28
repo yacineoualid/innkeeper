@@ -479,7 +479,9 @@ post_first() {
 	came() { [[ $(program "$user" "$3" count INBOX) == $((before + 1)) ]]; }
 	if within 60 came "$@"; then ok "it is in the mailbox"; else fail "it did not come: $(mailq | tail -5)"; fi
 	post_signed "$@"
-	within 60 filter_knows || fail "the spam filter does not answer: $(journalctl -u rspamd -n 5 --no-pager)"
+	# It may still be installed. If a mirror of the system's packages fails, the
+	# agent tries again a minute later.
+	within 240 filter_knows || fail "the spam filter does not answer: $(journalctl -u rspamd -n 5 --no-pager) $(journalctl -u innkeeperd --no-pager | grep 'the spam filter is not as it should be' | tail -1)"
 	believed "$user"
 }
 

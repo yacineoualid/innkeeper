@@ -380,19 +380,39 @@ share-neighbours)
 		P
 	}
 	ms() { printf '%d.%d ms' $(($1 / 1000)) $(($1 % 1000 / 100)); }
-	# beside WHAT [MOST]: the page while the project does it. Whether the middle
-	# is slow says more than one page that had to wait.
+	# beside WHAT: the page while the project does it. Whether the middle is
+	# slow says more than one page that had to wait. A page that is too slow is
+	# asked for again five seconds later, while the project still does it and with
+	# no more time than before: a limit that does not hold makes the page slow
+	# both times, and a rented machine's disk that is slow for a moment does not.
+	# Both times are told.
 	beside() {
-		local got middle slowest pages
+		local got middle slowest pages most=$((usual * 2 + 10000)) told=""
 		sleep 1
-		if ! got=$(measure 5 2>&1); then
-			fail "beside $1: $got"
-			return
-		fi
-		read -r middle slowest pages <<<"$got"
-		got="$(ms "$middle"), at most $(ms "$slowest"), $pages pages"
-		if ((middle <= usual * 2 + 10000)); then ok "beside $1: $got"; else fail "beside $1: $got, want $(ms $((usual * 2 + 10000)))"; fi
+		for _ in 1 2; do
+			if ! got=$(measure 5 2>&1); then
+				fail "beside $1: $told$got"
+				return
+			fi
+			read -r middle slowest pages <<<"$got"
+			got="$(ms "$middle"), at most $(ms "$slowest"), $pages pages"
+			if [[ -n $told ]] && ! noisy; then
+				fail "beside $1: ${told}it had stopped before that was over"
+				return
+			fi
+			if ((middle <= most)); then
+				ok "beside $1: $told$got"
+				return
+			fi
+			got+=", want $(ms "$most")"
+			if [[ -n $told ]]; then break; fi
+			told="$got; a second time: "
+			sleep 5
+		done
+		fail "beside $1: $told$got"
 	}
+	# noisy: whether the project still does what it was told to.
+	noisy() { systemctl --quiet is-active ik-noise.service || [[ -n $(jobs -r) ]]; }
 	# noise PROGRAM: has the project run it, in Python, until quiet.
 	noise() {
 		systemd-run --quiet --collect --unit=ik-noise --slice="user-$uid.slice" --uid="$uid" --gid="$uid" --working-directory="/home/$name" \
