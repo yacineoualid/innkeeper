@@ -69,3 +69,23 @@ PassengerNodejs PassengerRuby PassengerStartupFile PassengerAppLogFile ModPagesp
 upload_max_filesize post_max_size memory_limit max_execution_time max_input_time max_input_vars display_errors error_reporting
 date.timezone session.save_path session.gc_maxlifetime zlib.output_compression open_basedir disable_functions allow_url_fopen
 allow_url_include short_open_tag extension zend_extension default_charset error_log log_errors include_path
+
+# WHMCS: what its documentation for developers shows as values of statuses, cycles and kinds (developers.whmcs.com).
+Active Inactive Closed Suspended Terminated Cancelled Pending Fraud Completed Paid Unpaid Refunded Collections Draft Overdue Expired
+"Grace Period (Expired)" "Redemption Period (Expired)" Open Answered "Customer-Reply" "In Progress" "On Hold" "Pending Transfer" "Pending Registration" "Transferred Away" "Payment Pending"
+Monthly Quarterly "Semi-Annually" Annually Biennially Triennially "Free Account" "One Time" Free monthly quarterly semiannually annually
+biennially triennially free onetime recurring Low Medium High Client Contact Owner Operator Guest Admin Register Transfer Renew
+hostingaccount reselleraccount server other hosting product domain addon addons domainregister domaintransfer domainrenew configoptions
+Hosting Addon Domain DomainRegister DomainTransfer Item Upgrade Setup PromoHosting PromoDomain LateFee Invoice AddFunds GroupDiscount
+CreditCard RemoteCreditCard BankAccount RemoteBankAccount Percentage "Fixed Amount" "Price Override" "Free Setup" Immediate "End of Billing Period"
+order payment support general invoice affiliate Exclusive Inclusive Visa MasterCard "American Express" Discover Amex Mastercard
+cpanel whm plesk directadmin enhance virtualizor solusvm proxmox cyberpanel interworx autorelease licensing marketconnect
+enom resellerclub opensrs openprovider namecheap internetbs godaddy namesilo cnicreseller hexonet rrpproxy ispapi nominet realtimeregister
+email openprovider_registrar synergywholesaledomains netearthone centralnic key-systems transip
+paypal paypalcheckout paypal_ppcpv stripe stripe_ach stripe_sepa banktransfer mailin authorize authorizecim gocardless mollie square braintree
+twocheckout payflowpro directdebit offlinecc slimpay razorpay coinpayments
+Version TaxEnabled TaxType TaxInclusiveDeduct TaxL2Compound TaxPerLineItem TaxCustomInvoiceNumbering SequentialInvoiceNumbering
+SequentialInvoiceNumberFormat SequentialInvoiceNumberValue InvoiceIncrement InvoiceStartNumber NoInvoiceEmailOnOrder Language Charset Country
+CreateInvoiceDaysBefore CreateDomainInvoiceDaysBefore CCProcessDaysBefore CCAttemptOnlyOnce CCRetryEveryWeekFor GroupSimilarLineItems
+ProrataClientsAnniversaryDate ContinuousInvoiceGeneration InvoiceSubscriptionPayments AllowIDProtection DateFormat ClientDateFormat
+VATEnabled TaxVATEnabled TaxAutoResetNumbering TaxAutoResetPaidNumbering TaxSetInvoiceDateOnPayment TaxIssueInvoiceDuringConversion

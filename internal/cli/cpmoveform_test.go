@@ -4,6 +4,7 @@ package cli
 
 import (
 	"bytes"
+	"errors"
 	"math/rand"
 	"os"
 	"path/filepath"
@@ -12,6 +13,7 @@ import (
 	"time"
 
 	"github.com/yacineoualid/innkeeper/internal/migrate/cpmovetest"
+	"github.com/yacineoualid/innkeeper/internal/migrate/whmcstest"
 )
 
 // TestCpmoveForm reads a folder as WHM's backups could lie: archives of two
@@ -122,5 +124,36 @@ func TestCpmoveFormErrors(t *testing.T) {
 	}
 	if code, out, _ := run(t, "cpmove", "form", "-words"); code != 0 || !strings.Contains(out, "\nMAILBOX_FORMAT\n") {
 		t.Errorf("exit %d for the list of words", code)
+	}
+}
+
+func TestWhmcsForm(t *testing.T) {
+	dir := t.TempDir()
+	in, out := filepath.Join(dir, "whmcs.sql"), filepath.Join(dir, "report.txt")
+	f, err := os.Create(in) //nolint:gosec // our own file
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := whmcstest.MakeUp(rand.New(rand.NewSource(1)), "9.0.11", time.Date(2026, 12, 28, 0, 0, 0, 0, time.UTC), 30) //nolint:gosec // made-up names
+	if err := errors.Join(h.Write(f, whmcstest.MySQLDump), f.Close()); err != nil {
+		t.Fatal(err)
+	}
+	if code, stdout, errOut := run(t, "whmcs", "form", "-o", out, in); code != 0 || stdout != "" {
+		t.Fatalf("exit %d, stdout %q, stderr %q", code, stdout, errOut)
+	}
+	b, err := os.ReadFile(out) //nolint:gosec // our own file
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"Version: version 9.0.11", "the credit of a client is the sum of the log: all"} {
+		if !strings.Contains(string(b), want) {
+			t.Errorf("no %q in\n%s", want, b)
+		}
+	}
+	if code, _, errOut := run(t, "whmcs", "form", out); code != 1 || !strings.Contains(errOut, "not a dump of a database") {
+		t.Errorf("exit %d, %q for a file that is no dump", code, errOut)
+	}
+	if code, _, _ := run(t, "whmcs"); code != 2 {
+		t.Errorf("exit %d without a command", code)
 	}
 }

@@ -50,6 +50,8 @@ func (d *Data) Shape(v string) string {
 		return s
 	}
 	switch {
+	case uuid.MatchString(v):
+		return "UUID"
 	case number.MatchString(v):
 		_, after, _ := strings.Cut(strings.TrimLeft(v, "+-"), ".")
 		return fmt.Sprintf("number with %d decimals", len(after))
@@ -85,6 +87,7 @@ func (d *Data) Shape(v string) string {
 }
 
 var (
+	uuid        = regexp.MustCompile(`^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$`)
 	digits      = regexp.MustCompile(`^[0-9]+$`)
 	number      = regexp.MustCompile(`^[+-]?[0-9]+\.[0-9]{1,8}$`)
 	date        = regexp.MustCompile(`^[0-9]{4}-[0-9]{2}-[0-9]{2}$`)

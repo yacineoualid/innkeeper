@@ -29,13 +29,16 @@ var words = func() map[string]bool {
 	out := map[string]bool{}
 	for l := range strings.SplitSeq(wordList, "\n") {
 		if l, _, _ = strings.Cut(l, "#"); strings.TrimSpace(l) != "" {
-			for _, w := range strings.Fields(l) {
-				out[w] = true
+			for _, w := range listed.FindAllString(l, -1) {
+				out[strings.Trim(w, `"`)] = true
 			}
 		}
 	}
 	return out
 }()
+
+// listed finds the words of a line, or several words between quotes.
+var listed = regexp.MustCompile(`"[^"]+"|\S+`)
 
 // Words returns the words that a report may always spell out, in order.
 func Words() []string { return slices.Sorted(maps.Keys(words)) }
@@ -273,7 +276,9 @@ func (r *Report) Write(w io.Writer) error {
 	return nil
 }
 
-// share says how many n of all are, without a number.
+// Share says how many n of all are, without a number.
+func Share(n, all int64) string { return share(int(n), int(all)) }
+
 func share(n, all int) string {
 	switch {
 	case n <= 0:

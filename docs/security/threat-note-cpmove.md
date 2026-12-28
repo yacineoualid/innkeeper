@@ -48,6 +48,18 @@ Who attacks: a customer who uploads an archive, or someone who controls the sour
 | A backup kept as a folder has links to other files of the server, which the program would read as root | It never follows a link, and checks that each file is still the one that it looked at | `TestFolderFollowsNoLink` |
 | A crafted or damaged archive stops the program, or keeps it busy | The limits of the reader hold here, too | `TestDamaged` (1,000 archives in each run; 120,000 once by hand), `FuzzDescribe` |
 
+### Of a WHMCS database
+
+`ik whmcs form` does the same with a dump of a WHMCS database ([guide](../admin/whmcs-form.md)). There, every client of the host could write something, and there are more secrets in one file than anywhere else.
+
+| Threat | Mitigation | Test |
+|---|---|---|
+| A dump has SQL that does harm | None of it is run. The program understands only `CREATE TABLE` and `INSERT` with plain values, and skips the rest | `TestReadDumpOddities` |
+| A name, a sum or a secret gets into the report | Values are never written out but for the words of our list, and not even those where people write something, such as a first name. Of a column for passwords or keys it says only which kind of hash is there. Of settings only those that we know | `TestFormGivesNobodyAway` in `internal/migrate/whmcs` |
+| The name of a table or a column says for whom a module was made | Only tables of WHMCS's own are named | The same test |
+| There is one database for each host, so that five of a kind cannot help | Unknown words are never written out | By design |
+| A damaged dump stops the program, or keeps it busy | One value may have 64 MiB, a row 4,096 values | `TestDamaged` in `internal/migrate/whmcs` |
+
 ## Known gaps (accepted for now)
 
 - The import itself comes in P4. Until then, these rules are decisions, not code:
