@@ -2,7 +2,7 @@
 
 Your customers ask you for help in their panel, and you answer in the console, with their projects beside it. A question with its answers is a **ticket** ([ADR-0054](../adr/0054-the-support-desk.md)).
 
-What could go wrong with it, and what stands against that, is in the [threat note](../security/threat-note-support.md).
+What many ask can be a [help page](help-pages.md), so that they need not ask. What could go wrong with the desk, and what stands against that, is in the [threat note](../security/threat-note-support.md).
 
 ## What your customers see
 

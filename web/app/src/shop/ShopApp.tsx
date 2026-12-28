@@ -10,6 +10,8 @@ import { bestLanguage, ownName } from "../lib/languages.ts";
 import { DomainsPage } from "./DomainsPage.tsx";
 import { DonePage } from "./DonePage.tsx";
 import { FrontPage } from "./FrontPage.tsx";
+import { type HelpClient, HelpPage, HelpPages } from "./HelpPages.tsx";
+import { helpWords } from "./helpWords.ts";
 import { OrderPage } from "./OrderPage.tsx";
 import { at, domainOf } from "./parts.tsx";
 import { TextPage } from "./TextPage.tsx";
@@ -25,10 +27,12 @@ export function ShopApp({
   path,
   search,
   client,
+  help,
 }: {
   path: string;
   search: string;
   client: ShopClient;
+  help: HelpClient;
 }) {
   const asked = new URLSearchParams(search);
   const [language, setLanguage] = useState<Language>(() => {
@@ -70,6 +74,13 @@ export function ShopApp({
         language={language}
         back={asked.has("redirect_status")}
       />
+    );
+  } else if (part === "help") {
+    // Whoever looks for help finds it, whether there is a shop or not.
+    page = id ? (
+      <HelpPage client={help} slug={id} language={language} />
+    ) : (
+      <HelpPages client={help} language={language} />
     );
   } else if (error) {
     page = (
@@ -133,6 +144,11 @@ export function ShopApp({
                 {ownName(l)}
               </button>
             ))}
+            {front?.helpPages && (
+              <a href={at("/store/help", language)} className="underline underline-offset-4">
+                {helpWords[language].title}
+              </a>
+            )}
             <a href="/sign-in" className="underline underline-offset-4">
               {w.signIn}
             </a>

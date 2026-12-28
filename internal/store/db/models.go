@@ -649,6 +649,30 @@ type GuardSetting struct {
 	Enabled   bool
 }
 
+type HelpPage struct {
+	ID            uuid.UUID
+	Slug          string
+	Language      string
+	Subject       string
+	Title         string
+	Body          string
+	CustomersOnly bool
+	PublishedAt   *time.Time
+	ChangedAt     time.Time
+	AsBrought     bool
+	ReadCount     int64
+	Helped        int32
+	NotHelped     int32
+	Words         interface{}
+}
+
+type HelpPicture struct {
+	ID      uuid.UUID
+	Kind    string
+	Content []byte
+	AddedAt time.Time
+}
+
 type HostingAccount struct {
 	ID             uuid.UUID
 	Name           string

@@ -4,13 +4,20 @@
  * The little Markdown that a model's answer may have (ADR-0042, decision 13). A link becomes
  * its text and its address, and a picture its text: nothing in an answer leads anywhere, or
  * is fetched from anywhere.
+ *
+ * What the staff write for many is rich (ADR-0055, decision 1): it has links, and pictures
+ * that Innkeeper has drawn itself.
  */
 
-export type Inline = { kind: "text" | "code" | "strong" | "emphasis"; text: string };
+export type Inline =
+  | { kind: "text" | "code" | "strong" | "emphasis"; text: string }
+  | { kind: "link"; text: string; to: string };
 
 export type Block =
-  | { kind: "paragraph" | "heading"; text: Inline[] }
+  | { kind: "paragraph"; text: Inline[] }
+  | { kind: "heading"; text: Inline[]; level: number }
   | { kind: "code"; text: string }
+  | { kind: "picture"; text: string; id: string }
   | { kind: "list"; ordered: boolean; start: number; items: { text: Inline[]; depth: number }[] };
 
 const inlinePattern =
@@ -24,10 +31,27 @@ function plain(text: string): string {
     );
 }
 
-/** Splits a line of text into what is code, strong, emphasised and neither. */
-export function inline(text: string): Inline[] {
+const linkPattern = /`[^`\n]+`|(?<!!)\[([^\]\n]+)\]\(([^)\s]+)\)/g;
+
+/** Where a link may lead: to another site, to somebody's mailbox, or to a page of ours. */
+export function safeLink(to: string): boolean {
+  return /^(?:https?:\/\/|mailto:|\/(?![/\\]))/i.test(to);
+}
+
+/** Splits a line of text into what is code, strong, emphasised and neither, and links if it is rich. */
+export function inline(text: string, rich = false): Inline[] {
   const out: Inline[] = [];
   let at = 0;
+  if (rich) {
+    for (const m of text.matchAll(linkPattern)) {
+      if (m[1] === undefined || m[2] === undefined || !safeLink(m[2])) continue;
+      if (m.index > at) out.push(...inline(text.slice(at, m.index)));
+      out.push({ kind: "link", text: m[1].replace(/[*`]/g, ""), to: m[2] });
+      at = m.index + m[0].length;
+    }
+    if (at < text.length) out.push(...inline(text.slice(at)));
+    return out;
+  }
   for (const m of text.matchAll(inlinePattern)) {
     if (m.index > at) out.push({ kind: "text", text: plain(text.slice(at, m.index)) });
     if (m[1] !== undefined) out.push({ kind: "code", text: m[1] });
@@ -41,13 +65,15 @@ export function inline(text: string): Inline[] {
 
 const item = /^(\s*)(?:([-*+])|(\d{1,4})[.)])\s+(.*)$/;
 
+const picture = /^\s*!\[([^\]]*)\]\(picture:([0-9a-f-]{36})\)\s*$/;
+
 /** Splits an answer into its blocks. It may still be growing. */
-export function blocks(markdown: string): Block[] {
+export function blocks(markdown: string, rich = false): Block[] {
   const out: Block[] = [];
   const lines = markdown.replace(/\r\n?/g, "\n").split("\n");
   let words: string[] = [];
   const flush = () => {
-    if (words.length > 0) out.push({ kind: "paragraph", text: inline(words.join(" ")) });
+    if (words.length > 0) out.push({ kind: "paragraph", text: inline(words.join(" "), rich) });
     words = [];
   };
   for (let i = 0; i < lines.length; i++) {
@@ -62,10 +88,17 @@ export function blocks(markdown: string): Block[] {
       out.push({ kind: "code", text: code.join("\n") });
       continue;
     }
-    const heading = /^\s{0,3}#{1,6}\s+(.*?)\s*#*$/.exec(line)?.[1];
-    if (heading !== undefined) {
+    const shown = rich ? picture.exec(line) : null;
+    if (shown) {
       flush();
-      out.push({ kind: "heading", text: inline(heading) });
+      out.push({ kind: "picture", text: shown[1] ?? "", id: shown[2] ?? "" });
+      continue;
+    }
+    const heading = /^\s{0,3}(#{1,6})\s+(.*?)\s*#*$/.exec(line);
+    if (heading) {
+      flush();
+      const level = heading[1]?.length ?? 1;
+      out.push({ kind: "heading", text: inline(heading[2] ?? "", rich), level });
       continue;
     }
     const m = item.exec(line);
@@ -73,7 +106,7 @@ export function blocks(markdown: string): Block[] {
       flush();
       const ordered = m[3] !== undefined;
       const depth = Math.min(Math.floor((m[1] ?? "").length / 2), 3);
-      const one = { text: inline(m[4] ?? ""), depth };
+      const one = { text: inline(m[4] ?? "", rich), depth };
       const last = out.at(-1);
       if (last?.kind === "list" && (last.ordered === ordered || depth > 0)) last.items.push(one);
       else out.push({ kind: "list", ordered, start: Number(m[3] ?? 1), items: [one] });
@@ -86,7 +119,7 @@ export function blocks(markdown: string): Block[] {
     const last = out.at(-1);
     // A line that goes on with an item is set in, as below "- ".
     if (words.length === 0 && last?.kind === "list" && /^\s{2,}\S/.test(line)) {
-      last.items.at(-1)?.text.push({ kind: "text", text: " " }, ...inline(line.trim()));
+      last.items.at(-1)?.text.push({ kind: "text", text: " " }, ...inline(line.trim(), rich));
       continue;
     }
     words.push(line.trim().replace(/^>\s?/, ""));

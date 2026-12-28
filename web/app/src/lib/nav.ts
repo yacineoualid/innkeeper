@@ -54,6 +54,9 @@ export function consoleNav(
     ...(has(Feature.Support) && can(me, Permission.SupportRead)
       ? [{ label: "Support", to: "/console/support", sections: true, waits: tickets }]
       : []),
+    ...(has(Feature.Support) && can(me, Permission.AnswersManage)
+      ? [{ label: "Help pages", to: "/console/answers" }]
+      : []),
     ...(can(me, Permission.StaffRead) ? [{ label: "Staff and roles", to: "/console/staff" }] : []),
     ...(can(me, Permission.AuditRead) ? [{ label: "Audit log", to: "/console/audit" }] : []),
     ...(can(me, Permission.JobsRead) ? [{ label: "Jobs", to: "/console/jobs" }] : []),

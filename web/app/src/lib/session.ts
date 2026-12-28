@@ -45,6 +45,7 @@ export const Permission = {
   /** What customers have asked, and answering them (ADR-0054). */
   SupportRead: "support.read",
   SupportAnswer: "support.answer",
+  AnswersManage: "answers.manage",
 } as const;
 
 export type PermissionName = (typeof Permission)[keyof typeof Permission];

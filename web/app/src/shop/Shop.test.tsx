@@ -32,9 +32,13 @@ import { expectAccessible } from "../components/test-utils.tsx";
 import type { StripeError } from "../pay/stripe.ts";
 import { emptyBuyer, missingIn, priceKey } from "./buyer.ts";
 import { DonePage } from "./DonePage.tsx";
+import type { HelpClient } from "./HelpPages.tsx";
 import { OrderPage } from "./OrderPage.tsx";
 import { ShopApp } from "./ShopApp.tsx";
 import { lessMailAtFirst, shopWords, whatIsIn } from "./words.ts";
+
+// Nobody asks for help pages here.
+const noHelp = {} as HelpClient;
 
 const euros = (units: number) => ({ units: BigInt(units), currency: "EUR", decimals: 2 });
 
@@ -247,7 +251,7 @@ afterEach(() => {
 
 describe("the shop", () => {
   const app = (s: ReturnType<typeof server>, path: string, search = "") =>
-    render(<ShopApp path={path} search={search} client={s.client} />);
+    render(<ShopApp path={path} search={search} client={s.client} help={noHelp} />);
 
   it("shows what is on sale, with all that it costs", async () => {
     const { container } = app(server(), "/store");
