@@ -89,7 +89,7 @@ func (s *Service) ReadStatus(ctx context.Context, _ *answersv1.ReadStatusRequest
 			return nil, s.fail(ctx, "see which servers concern somebody", err)
 		}
 	}
-	out.Shown = true
+	out.Shown, out.Now = true, timestamppb.New(now)
 	if out.Url, err = StatusURL(ctx, q, s.cfg.PublicURL); err != nil {
 		return nil, s.fail(ctx, "see where the status page is", err)
 	}
@@ -107,11 +107,12 @@ func (s *Service) ReadStatus(ctx context.Context, _ *answersv1.ReadStatusRequest
 // ReadStatusDesk implements the StatusEditorService.
 func (s *Service) ReadStatusDesk(ctx context.Context, _ *answersv1.ReadStatusDeskRequest) (*answersv1.ReadStatusDeskResponse, error) {
 	q := s.store.Queries()
-	k, err := readStatus(ctx, q, s.cfg.Now())
+	now := s.cfg.Now()
+	k, err := readStatus(ctx, q, now)
 	if err != nil {
 		return nil, s.fail(ctx, "read how the servers are", err)
 	}
-	out := &answersv1.ReadStatusDeskResponse{Shown: k.settings.Shown, ByItself: k.settings.ByItself, Url: ownStatusURL(s.cfg.PublicURL), Common: partMessages(commonParts(k.servers))}
+	out := &answersv1.ReadStatusDeskResponse{Now: timestamppb.New(now), Shown: k.settings.Shown, ByItself: k.settings.ByItself, Url: ownStatusURL(s.cfg.PublicURL), Common: partMessages(commonParts(k.servers))}
 	for _, v := range k.servers {
 		out.Servers = append(out.Servers, &answersv1.StatusServer{Id: v.ID.String(), HostName: v.HostName, Name: v.Name, ShownAs: v.shownAs, Parts: partMessages(v.parts), Customers: uint32(v.Customers)}) //nolint:gosec // it counts
 	}
