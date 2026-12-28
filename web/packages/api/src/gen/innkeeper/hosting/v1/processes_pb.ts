@@ -1264,7 +1264,8 @@ export const ProcessService: GenService<{
     output: typeof SetEnvironmentVariableResponseSchema;
   },
   /**
-   * RemoveEnvironmentVariable removes one.
+   * RemoveEnvironmentVariable removes a variable of the project's environment, or
+   * of one process's own.
    *
    * @generated from rpc innkeeper.hosting.v1.ProcessService.RemoveEnvironmentVariable
    */

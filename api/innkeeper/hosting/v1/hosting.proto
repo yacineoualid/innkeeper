@@ -11,8 +11,8 @@ import "innkeeper/plan/v1/plan.proto";
 // HostingService manages hosting accounts: Linux users with resource
 // limits on web servers (ADR-0013).
 service HostingService {
-  // ListAccounts returns the accounts that are not deleted, by name, and
-  // the servers that can take new ones.
+  // ListAccounts returns the projects that are not deleted, by name, and the
+  // servers that can take new ones.
   rpc ListAccounts(ListAccountsRequest) returns (ListAccountsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "hosting.read";
@@ -22,8 +22,8 @@ service HostingService {
       get: "/projects"
     };
   }
-  // CreateAccount creates an account on a web server. Its server creates
-  // the Linux user shortly after.
+  // CreateAccount creates a project on a web server. Its server creates the Linux
+  // user shortly after.
   rpc CreateAccount(CreateAccountRequest) returns (CreateAccountResponse) {
     option (innkeeper.options.v1.permission) = "projects.manage";
     option (innkeeper.options.v1.program) = {
@@ -31,8 +31,8 @@ service HostingService {
       post: "/projects"
     };
   }
-  // UpdateAccount changes an account's limits. It fails with
-  // FailedPrecondition when the account's server was removed.
+  // UpdateAccount changes a project's limits. It fails with FailedPrecondition
+  // when the account's server was removed.
   rpc UpdateAccount(UpdateAccountRequest) returns (UpdateAccountResponse) {
     option (innkeeper.options.v1.permission) = "projects.manage";
     option (innkeeper.options.v1.program) = {
@@ -53,7 +53,7 @@ service HostingService {
       delete: "/projects/{id}"
     };
   }
-  // KeepAccount keeps an account that waits for its last backup to be removed.
+  // KeepAccount keeps a project that waits for its last backup to be removed.
   rpc KeepAccount(KeepAccountRequest) returns (KeepAccountResponse) {
     option (innkeeper.options.v1.permission) = "projects.manage";
     option (innkeeper.options.v1.program) = {

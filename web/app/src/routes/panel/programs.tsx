@@ -27,6 +27,7 @@ function ProgramsPage() {
         <Programs
           key={c.customerId}
           customerId={c.customerId}
+          own
           title={customers.length === 1 ? "Your programs" : c.name}
           intro={`They see what is ${c.name}'s, as far as you tick it, and nothing of others.`}
         />

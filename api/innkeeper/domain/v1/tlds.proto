@@ -13,7 +13,8 @@ import "innkeeper/sales/v1/products.proto";
 // (ADR-0053, decisions 5 to 9). Each is a product, with a price for a year, and one that is paid
 // once to get a domain back that ran out.
 service TldService {
-  // ListTlds returns them in the order in which customers see them.
+  // ListTlds returns the endings of domains that are sold, in the order in which
+  // customers see them.
   rpc ListTlds(ListTldsRequest) returns (ListTldsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "sales.read";

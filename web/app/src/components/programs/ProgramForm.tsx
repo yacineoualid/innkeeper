@@ -172,7 +172,10 @@ function AreaRow({
         <p className="text-xs text-fg-muted">
           {area.about}.
           {level === Level.ALL && (
-            <span className="text-warning"> With all, it can {area.all}, without a passkey.</span>
+            <span className="text-warning-fg">
+              {" "}
+              With all, it can {area.all}, without a passkey.
+            </span>
           )}
         </p>
       </div>

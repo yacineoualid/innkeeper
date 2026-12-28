@@ -209,7 +209,8 @@ type ProcessServiceClient interface {
 	// or of one process's own. A secret's value is sealed and never shown
 	// again.
 	SetEnvironmentVariable(context.Context, *v1.SetEnvironmentVariableRequest) (*v1.SetEnvironmentVariableResponse, error)
-	// RemoveEnvironmentVariable removes one.
+	// RemoveEnvironmentVariable removes a variable of the project's environment, or
+	// of one process's own.
 	RemoveEnvironmentVariable(context.Context, *v1.RemoveEnvironmentVariableRequest) (*v1.RemoveEnvironmentVariableResponse, error)
 	// StartProcess starts a process that was stopped: it runs again, at the
 	// server's start too.
@@ -270,7 +271,8 @@ type ProcessServiceHandler interface {
 	// or of one process's own. A secret's value is sealed and never shown
 	// again.
 	SetEnvironmentVariable(context.Context, *v1.SetEnvironmentVariableRequest) (*v1.SetEnvironmentVariableResponse, error)
-	// RemoveEnvironmentVariable removes one.
+	// RemoveEnvironmentVariable removes a variable of the project's environment, or
+	// of one process's own.
 	RemoveEnvironmentVariable(context.Context, *v1.RemoveEnvironmentVariableRequest) (*v1.RemoveEnvironmentVariableResponse, error)
 	// StartProcess starts a process that was stopped: it runs again, at the
 	// server's start too.

@@ -10,7 +10,7 @@ Innkeeper is an open-source hosting platform that replaces WHM, cPanel and WHMCS
 | `docs/adr/` | Architecture decision records; read the relevant ADR before changing an area |
 | `docs/STATUS.md` | What is done, in progress and next |
 | `api/` | Protobuf contracts (`innkeeper.<area>.v1`), Apache-2.0 |
-| `gen/` | Generated Go code, committed, Apache-2.0. Never edit by hand |
+| `gen/` | Generated Go code, and `openapi/innkeeper.json`, which describes `/api/v1` (ADR-0057). Committed, Apache-2.0. Never edit by hand |
 | `catalog/` | The app catalogue: a manifest and a Compose file per app (ADR-0027), built into the control plane, Apache-2.0. Raise `revision` with every change to a `compose.yaml` |
 | `cmd/` | `innkeeper-core` (control plane), `innkeeperd` (node agent), `innkeeper-edge` (the edge, ADR-0006), `ik` (CLI), `ik-cage` (the account cage's launcher), `ik-mail` (stands beside Postfix, ADR-0037), `ik-sendmail` (the sendmail of the projects' programs), `ik-update` (installs updates and goes back, ADR-0033; the only one with Sigstore's library in it); keep `main` thin |
 | `internal/` | All Go packages, by domain (`core`, `corecmd`, `identity`, `auth`, `audit`, `store`, `agent`, `cli`, …) |
@@ -51,6 +51,7 @@ make host-check       # P2's exit check: a first customer, and 200 projects (doc
 
 - **Licence headers**: every source file starts with `SPDX-License-Identifier: AGPL-3.0-only`, except `api/`, `gen/`, `catalog/` and `web/packages/`, which use `Apache-2.0`. `scripts/check-spdx.sh` enforces this.
 - **API**: Connect services live under `/rpc/` (ADR-0002). Change the `.proto` first, run `make generate`, then implement. Breaking changes are checked against `main` in CI.
+- **Programs of others**: a method is closed to them unless its proto sets `option (innkeeper.options.v1.program)` with an area and a path (ADR-0057). What is in `/api/v1` stays: CI compares `gen/openapi/innkeeper.json` with `main`. The comment above the method is what others read.
 - **Access**: every method needs a signed-in user unless its proto sets `option (innkeeper.options.v1.access) = ACCESS_PUBLIC;` (ADR-0009). Make a method public only when it must work before sign-in. Handlers get the caller with `auth.PrincipalFrom(ctx)`. In methods that customers can call, every ID in a request says what it names (`option names`), so that the interceptor finds whose project it is; fields about servers are `staff_only` (ADR-0034). `TestStrangers` tries every method as a stranger.
 - **Database**: schema changes are new files in `internal/store/migrations/` (never edit an applied one); queries go in `internal/store/queries/`, then `make generate`. Write security-relevant changes and their `audit.Append` event in one transaction.
 - **Go**: standard library first; `log/slog` for logs; errors wrapped with context; table tests; no global state except in `main`. golangci-lint (gofumpt, goimports with the module prefix) must pass.

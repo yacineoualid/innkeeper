@@ -47,8 +47,8 @@ service WordPressService {
   rpc MoveWordPress(MoveWordPressRequest) returns (MoveWordPressResponse) {
     option (innkeeper.options.v1.permission) = "hosting.manage";
   }
-  // ReadWordPressJob returns the last of these changes, and whether there is
-  // a copy to put back.
+  // ReadWordPressJob returns the last change of a WordPress, such as an update,
+  // and whether there is a copy to put back.
   rpc ReadWordPressJob(ReadWordPressJobRequest) returns (ReadWordPressJobResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "hosting.read";

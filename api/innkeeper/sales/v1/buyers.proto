@@ -21,8 +21,8 @@ service BuyerService {
       get: "/customers/{customer_id}/buyer"
     };
   }
-  // SaveBuyer replaces them. Another tax number of the EU is asked about with VIES, which
-  // may take a while.
+  // SaveBuyer replaces a customer's billing details. Another tax number of the EU
+  // is asked about with VIES, which may take a while.
   rpc SaveBuyer(SaveBuyerRequest) returns (SaveBuyerResponse) {
     option (innkeeper.options.v1.permission) = "billing.manage";
     option (innkeeper.options.v1.program) = {

@@ -13,6 +13,7 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"strings"
 	"time"
 
 	"connectrpc.com/connect/v2"
@@ -21,8 +22,10 @@ import (
 
 	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/shop/v1/shopv1connect"
 	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/system/v1/systemv1connect"
+	"github.com/yacineoualid/innkeeper/gen/openapi"
 	"github.com/yacineoualid/innkeeper/internal/auth"
 	"github.com/yacineoualid/innkeeper/internal/pay"
+	"github.com/yacineoualid/innkeeper/internal/rest"
 )
 
 // DefaultListen is the address of the web UI and API listener (ADR-0004).
@@ -69,6 +72,8 @@ type Config struct {
 	// ProgramLimiter caps the calls of each program that comes with a key. With nil, it has the
 	// same defaults as people.
 	ProgramLimiter *auth.Limiter
+	// Once has a call of a program done once that comes twice. With nil, programs cannot ask for that.
+	Once rest.Once
 	// Interceptors see each call after its access rule was checked, with the
 	// principal of whoever is signed in.
 	Interceptors []connect.ServerInterceptor
@@ -117,7 +122,11 @@ func New(cfg Config, log *slog.Logger) (*Server, error) {
 	if err := auth.CheckRules(protoregistry.GlobalFiles); err != nil {
 		return nil, fmt.Errorf("API access rules: %w", err)
 	}
-	return &Server{cfg: cfg, log: log, handler: newHandler(cfg, log)}, nil
+	handler, err := newHandler(cfg, log)
+	if err != nil {
+		return nil, err
+	}
+	return &Server{cfg: cfg, log: log, handler: handler}, nil
 }
 
 // Handler returns the server's HTTP handler.
@@ -210,7 +219,7 @@ func (s *Server) serveUntil(ctx context.Context, srv *http.Server, serve func() 
 	return err
 }
 
-func newHandler(cfg Config, log *slog.Logger) http.Handler {
+func newHandler(cfg Config, log *slog.Logger) (http.Handler, error) {
 	rpc := connect.NewServer(append([]connect.ServerInterceptor{auth.NewInterceptor(auth.Checks{
 		Authenticator: cfg.Authenticator, Access: cfg.Access, Looks: cfg.Looks, Public: cfg.PublicLimiter, People: cfg.PeopleLimiter, Programs: cfg.ProgramLimiter, Log: log,
 		Own: map[string]*auth.Limiter{shopv1connect.ShopServiceName: cfg.ShopLimiter},
@@ -226,6 +235,10 @@ func newHandler(cfg Config, log *slog.Logger) http.Handler {
 		cfg.Inside.api.Store(&h)
 	}
 
+	paths, err := rest.New(rest.Config{API: rpcMux, Once: cfg.Once, Description: openapi.Document, Log: log})
+	if err != nil {
+		return nil, err
+	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
@@ -244,7 +257,16 @@ func newHandler(cfg Config, log *slog.Logger) http.Handler {
 	}
 	mux.Handle("/", newWebHandler(cfg.WebAssets))
 
-	return securityHeaders(http.NewCrossOriginProtection().Handler(logRequests(log, mux)))
+	programs := noStore(limitStrangers(cfg.Authenticator, paths))
+	all := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// Not by way of mux, which tidies a path up and sends whoever called there.
+		if strings.HasPrefix(r.URL.Path, rest.Prefix+"/") {
+			programs.ServeHTTP(w, r)
+			return
+		}
+		mux.ServeHTTP(w, r)
+	})
+	return securityHeaders(http.NewCrossOriginProtection().Handler(logRequests(log, all))), nil
 }
 
 func isLoopback(hostport string) bool {

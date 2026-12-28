@@ -74,8 +74,8 @@ var (
 type BuyerServiceClient interface {
 	// ReadBuyer returns a customer's billing details, and how their hosting is taxed.
 	ReadBuyer(context.Context, *v1.ReadBuyerRequest) (*v1.ReadBuyerResponse, error)
-	// SaveBuyer replaces them. Another tax number of the EU is asked about with VIES, which
-	// may take a while.
+	// SaveBuyer replaces a customer's billing details. Another tax number of the EU
+	// is asked about with VIES, which may take a while.
 	SaveBuyer(context.Context, *v1.SaveBuyerRequest) (*v1.SaveBuyerResponse, error)
 	// CheckTaxNumber has VIES asked about the number again. FailedPrecondition if that was
 	// done a moment ago, or for a number about which VIES knows nothing.
@@ -95,8 +95,8 @@ func NewBuyerServiceClient(client *connect.Client) BuyerServiceClient {
 type BuyerServiceHandler interface {
 	// ReadBuyer returns a customer's billing details, and how their hosting is taxed.
 	ReadBuyer(context.Context, *v1.ReadBuyerRequest) (*v1.ReadBuyerResponse, error)
-	// SaveBuyer replaces them. Another tax number of the EU is asked about with VIES, which
-	// may take a while.
+	// SaveBuyer replaces a customer's billing details. Another tax number of the EU
+	// is asked about with VIES, which may take a while.
 	SaveBuyer(context.Context, *v1.SaveBuyerRequest) (*v1.SaveBuyerResponse, error)
 	// CheckTaxNumber has VIES asked about the number again. FailedPrecondition if that was
 	// done a moment ago, or for a number about which VIES knows nothing.

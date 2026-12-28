@@ -13,8 +13,8 @@ import "innkeeper/options/v1/options.proto";
 // it moves away (ADR-0053, decisions 20 to 22, and 29). Whatever could take a domain from somebody
 // needs a passkey that was used just before, and all owners get an email.
 service OwnDomainService {
-  // ListOwnDomains returns those that a customer has and those on their way, by name, and for a
-  // month those that have moved away.
+  // ListOwnDomains returns the domains that a customer has and those on their
+  // way, by name, and for a month those that have moved away.
   rpc ListOwnDomains(ListOwnDomainsRequest) returns (ListOwnDomainsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "billing.read";
@@ -23,8 +23,8 @@ service OwnDomainService {
       get: "/customers/{customer_id}/domains"
     };
   }
-  // ReadOwnDomain returns one with its holder. If the registrar did not say within some minutes
-  // how it is, it is asked.
+  // ReadOwnDomain returns a customer's domain with its holder. If the registrar
+  // did not say within some minutes how it is, it is asked.
   rpc ReadOwnDomain(ReadOwnDomainRequest) returns (ReadOwnDomainResponse) {
     option (innkeeper.options.v1.permission) = "billing.read";
     option (innkeeper.options.v1.program) = {

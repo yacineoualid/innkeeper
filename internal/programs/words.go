@@ -60,13 +60,16 @@ func (s *Service) endingText(name, ending string, ends time.Time, customers bool
 		"If nobody uses the program any more, there is nothing to do.\n", name, ending, ends.UTC().Format("2 January 2006, 15:04 UTC"), s.page(customers))
 }
 
-// Run tells the owners of keys that end soon, until ctx ends.
+// Run tells the owners of keys that end soon, and forgets old answers, until ctx ends.
 func (s *Service) Run(ctx context.Context) {
 	t := time.NewTicker(lookEvery)
 	defer t.Stop()
 	for {
 		if err := s.tellOfEnds(ctx); err != nil && ctx.Err() == nil {
 			s.log.ErrorContext(ctx, "could not tell of keys that end", "error", err)
+		}
+		if err := s.store.Queries().ForgetOldProgramAnswers(ctx, s.cfg.Now().Add(-rememberFor)); err != nil && ctx.Err() == nil {
+			s.log.ErrorContext(ctx, "could not forget old answers to programs", "error", err)
 		}
 		select {
 		case <-ctx.Done():

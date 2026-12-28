@@ -342,8 +342,8 @@ export const BuyerService: GenService<{
     output: typeof ReadBuyerResponseSchema;
   },
   /**
-   * SaveBuyer replaces them. Another tax number of the EU is asked about with VIES, which
-   * may take a while.
+   * SaveBuyer replaces a customer's billing details. Another tax number of the EU
+   * is asked about with VIES, which may take a while.
    *
    * @generated from rpc innkeeper.sales.v1.BuyerService.SaveBuyer
    */

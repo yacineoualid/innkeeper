@@ -127,12 +127,22 @@ func (c Checks) program(ctx context.Context, procedure string, r Rule, md protor
 	}
 	if need := r.level(md); p.Program.May[how.GetArea()] < need {
 		area, _ := areaByID(how.GetArea())
-		return connect.NewError(connect.CodePermissionDenied, fmt.Sprintf("this program may not do that: it needs %q for %s", levelNames[need], area.Name))
+		return connect.NewError(connect.CodePermissionDenied, fmt.Sprintf("this program may not do that: it needs %q for %s", need, area.Name))
 	}
 	return nil
 }
 
 var levelNames = map[Level]string{See: "see", Change: "see and change", All: "all"}
+
+func (l Level) String() string { return levelNames[l] }
+
+// Needs says what has to be ticked for a program that calls a method, and for which programs it is:
+// for one of a customer's, and for one of a single project.
+func Needs(md protoreflect.MethodDescriptor) (a Area, l Level, customers, project bool) {
+	r := RuleOf(md)
+	a, _ = areaByID(ProgramOf(md).GetArea())
+	return a, r.level(md), r.isFor(ForCustomer, md), r.isFor(ForProject, md)
+}
 
 // level is how much a program has to be allowed to for a method.
 func (r Rule) level(md protoreflect.MethodDescriptor) Level {

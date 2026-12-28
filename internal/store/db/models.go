@@ -1448,6 +1448,15 @@ type Program struct {
 	StoppedByHost bool
 }
 
+type ProgramAnswer struct {
+	ProgramID uuid.UUID
+	Key       string
+	Request   []byte
+	At        time.Time
+	Status    pgtype.Int4
+	Answer    []byte
+}
+
 type ProgramKey struct {
 	ID        uuid.UUID
 	ProgramID uuid.UUID

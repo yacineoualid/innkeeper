@@ -36,6 +36,50 @@ The page shows for each key when it was used last, and from where. It marks
 
 A key begins with `ikp_`. If you find such a text in a place where it does not belong, such as a repository or a ticket, end that key. The page shows the last four letters of each.
 
+## What a program calls
+
+All paths are below `/api/v1` at the panel's address. The page **Programs** leads to **What programs can call**: all calls by area, what each needs, takes and gives, and an example.
+
+```bash
+curl https://panel.example.com/api/v1/projects -H "Authorization: Bearer $KEY"
+```
+
+- **The key stands in the header `Authorization`**, and never in the address, where logs would have it.
+- What is sent and what comes back is **JSON**. An answer has all its fields, also those that are empty. Only a time or an object that is not there is left out.
+- Large whole numbers, such as sums of money and sizes, come as texts, because JavaScript would round them. A sum is in the smallest unit: `"units": "1190"` with `"decimals": 2` is 11.90.
+- A project is called *account* in some fields.
+
+**For tools**, `/api/v1/openapi.json` says the same in OpenAPI 3.1. Many languages have a tool that makes a client from it. Everybody can read it, without a key: it has nothing about your installation.
+
+### If something is wrong
+
+| | |
+|---|---|
+| `400` | What was sent does not fit, or it cannot be done now. The message says what is wrong |
+| `401` | There is no key, or it is not good: a letter is missing, it has ended, or it is used from another address |
+| `403` | The program may not do that. The message says what it would need |
+| `404` | It is not there, or it is somebody else's |
+| `409` | It is there already, or somebody was faster |
+| `429` | Too much at once. `Retry-After` says for how many seconds to wait |
+| `500`, `503`, `504` | It is our fault, or a server does not answer |
+
+The body has a `code` for programs, and a `message` for people:
+
+```json
+{"code": "permission_denied", "message": "this program may not do that: it needs \"see\" for Servers"}
+```
+
+### If no answer comes
+
+Then a program does not know whether the customer was made. **Send an `Idempotency-Key`** with each call that makes something: a text of your own, such as a new random number for each customer to make. If the same call comes again with the same key, it is done once, and the second gets the answer of the first, with `Idempotency-Replayed: true`. That works for a day.
+
+- `409` with such a key: the first one is still going on, or was cut off in the middle and nobody knows how it ended. Look whether it is there. Then ask with a new key.
+- `422`: the same key came with something else before.
+
+### What stays
+
+New calls and new fields come without notice, so **a program must not mind fields that it does not know**. What is there stays as it is: our checks compare each change with what was there before. Until Innkeeper 1.0 we may have to break that. Then the release notes say so one release before.
+
 ## Your customers' programs
 
 A customer's owners can make programs, too, on their page **Programs**. Those see that customer's projects and bills and nothing of others: the same check decides as for people. They can be for one project only, and then have no part in bills.
@@ -46,3 +90,4 @@ You see them on the customer's page, and can stop them. What you have stopped, o
 
 - 50 programs of the host's, and 20 for each customer.
 - 200 calls at once, and then 20 each second for each program.
+- 4 MB for what is sent with a call.

@@ -700,7 +700,8 @@ export const RoundingSchema: GenEnum<Rounding> = /*@__PURE__*/
  */
 export const TldService: GenService<{
   /**
-   * ListTlds returns them in the order in which customers see them.
+   * ListTlds returns the endings of domains that are sold, in the order in which
+   * customers see them.
    *
    * @generated from rpc innkeeper.domain.v1.TldService.ListTlds
    */

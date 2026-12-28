@@ -70,6 +70,25 @@ service ZoneService {
       put: "/zones/{zone_id}/records"
     };
   }
+  // AddRecord adds one record to a zone, beside those that are there, and
+  // changes nothing if it is there already. It is for programs that need no
+  // more, such as one that proves a domain for a certificate.
+  rpc AddRecord(AddRecordRequest) returns (AddRecordResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+    option (innkeeper.options.v1.program) = {
+      area: "dns"
+      post: "/zones/{zone_id}/records"
+    };
+  }
+  // RemoveRecord takes records out of a zone: all of a name and a type, or only
+  // the one with that data. If there is none, nothing changes.
+  rpc RemoveRecord(RemoveRecordRequest) returns (RemoveRecordResponse) {
+    option (innkeeper.options.v1.permission) = "hosting.manage";
+    option (innkeeper.options.v1.program) = {
+      area: "dns"
+      delete: "/zones/{zone_id}/records"
+    };
+  }
   // ListZoneVersions returns the versions that are kept, the newest first.
   rpc ListZoneVersions(ListZoneVersionsRequest) returns (ListZoneVersionsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
@@ -388,6 +407,32 @@ message SaveRecordsRequest {
 
 message SaveRecordsResponse {
   Zone zone = 1;
+}
+
+message AddRecordRequest {
+  string zone_id = 1 [(innkeeper.options.v1.names) = NAMES_ZONE];
+  // Without a ttl, it gets that of the others with its name and type.
+  Record record = 2;
+}
+
+message AddRecordResponse {
+  Zone zone = 1;
+}
+
+message RemoveRecordRequest {
+  string zone_id = 1 [(innkeeper.options.v1.names) = NAMES_ZONE];
+  // Relative to the domain, or "@" for the domain itself. With a dot at its end,
+  // it is a whole name.
+  string name = 2;
+  string type = 3;
+  // Empty for all of that name and type.
+  string data = 4;
+}
+
+message RemoveRecordResponse {
+  Zone zone = 1;
+  // How many there were.
+  uint32 removed = 2;
 }
 
 message ListZoneVersionsRequest {

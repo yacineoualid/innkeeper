@@ -721,7 +721,8 @@ export const EndingService: GenService<{
     output: typeof TakeBackEndingResponseSchema;
   },
   /**
-   * EndSubscription is for the staff: it ends something now, or on a day of their choice.
+   * EndSubscription ends something that a customer has, now or on a day of your
+   * choice.
    *
    * @generated from rpc innkeeper.billing.v1.EndingService.EndSubscription
    */

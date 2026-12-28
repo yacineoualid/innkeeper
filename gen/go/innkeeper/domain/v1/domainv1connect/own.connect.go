@@ -124,11 +124,11 @@ var (
 
 // OwnDomainServiceClient is a client for the innkeeper.domain.v1.OwnDomainService service.
 type OwnDomainServiceClient interface {
-	// ListOwnDomains returns those that a customer has and those on their way, by name, and for a
-	// month those that have moved away.
+	// ListOwnDomains returns the domains that a customer has and those on their
+	// way, by name, and for a month those that have moved away.
 	ListOwnDomains(context.Context, *v1.ListOwnDomainsRequest) (*v1.ListOwnDomainsResponse, error)
-	// ReadOwnDomain returns one with its holder. If the registrar did not say within some minutes
-	// how it is, it is asked.
+	// ReadOwnDomain returns a customer's domain with its holder. If the registrar
+	// did not say within some minutes how it is, it is asked.
 	ReadOwnDomain(context.Context, *v1.ReadOwnDomainRequest) (*v1.ReadOwnDomainResponse, error)
 	// LeadOwnDomain has a domain lead to a project here, or to name servers elsewhere. That takes a
 	// while, and about two days if its DNS is signed and is to be elsewhere. To where it leads
@@ -160,11 +160,11 @@ func NewOwnDomainServiceClient(client *connect.Client) OwnDomainServiceClient {
 
 // OwnDomainServiceHandler is an implementation of the innkeeper.domain.v1.OwnDomainService service.
 type OwnDomainServiceHandler interface {
-	// ListOwnDomains returns those that a customer has and those on their way, by name, and for a
-	// month those that have moved away.
+	// ListOwnDomains returns the domains that a customer has and those on their
+	// way, by name, and for a month those that have moved away.
 	ListOwnDomains(context.Context, *v1.ListOwnDomainsRequest) (*v1.ListOwnDomainsResponse, error)
-	// ReadOwnDomain returns one with its holder. If the registrar did not say within some minutes
-	// how it is, it is asked.
+	// ReadOwnDomain returns a customer's domain with its holder. If the registrar
+	// did not say within some minutes how it is, it is asked.
 	ReadOwnDomain(context.Context, *v1.ReadOwnDomainRequest) (*v1.ReadOwnDomainResponse, error)
 	// LeadOwnDomain has a domain lead to a project here, or to name servers elsewhere. That takes a
 	// while, and about two days if its DNS is signed and is to be elsewhere. To where it leads

@@ -103,14 +103,14 @@ var (
 
 // HostingServiceClient is a client for the innkeeper.hosting.v1.HostingService service.
 type HostingServiceClient interface {
-	// ListAccounts returns the accounts that are not deleted, by name, and
-	// the servers that can take new ones.
+	// ListAccounts returns the projects that are not deleted, by name, and the
+	// servers that can take new ones.
 	ListAccounts(context.Context, *v1.ListAccountsRequest) (*v1.ListAccountsResponse, error)
-	// CreateAccount creates an account on a web server. Its server creates
-	// the Linux user shortly after.
+	// CreateAccount creates a project on a web server. Its server creates the Linux
+	// user shortly after.
 	CreateAccount(context.Context, *v1.CreateAccountRequest) (*v1.CreateAccountResponse, error)
-	// UpdateAccount changes an account's limits. It fails with
-	// FailedPrecondition when the account's server was removed.
+	// UpdateAccount changes a project's limits. It fails with FailedPrecondition
+	// when the account's server was removed.
 	UpdateAccount(context.Context, *v1.UpdateAccountRequest) (*v1.UpdateAccountResponse, error)
 	// RemoveAccount removes an account: its server deletes the Linux user,
 	// its home directory and its limits. If there is a place for backups, a last
@@ -118,7 +118,7 @@ type HostingServiceClient interface {
 	// done, and stays if it fails. The account's backups are kept for 30 days
 	// (innkeeper.backup.v1, ListRemovedProjects).
 	RemoveAccount(context.Context, *v1.RemoveAccountRequest) (*v1.RemoveAccountResponse, error)
-	// KeepAccount keeps an account that waits for its last backup to be removed.
+	// KeepAccount keeps a project that waits for its last backup to be removed.
 	KeepAccount(context.Context, *v1.KeepAccountRequest) (*v1.KeepAccountResponse, error)
 	// SuspendAccount stops an account and removes nothing (ADR-0044): its sites are
 	// closed, nothing of it runs, and nobody signs in as it or to its mailboxes. Its
@@ -138,14 +138,14 @@ func NewHostingServiceClient(client *connect.Client) HostingServiceClient {
 
 // HostingServiceHandler is an implementation of the innkeeper.hosting.v1.HostingService service.
 type HostingServiceHandler interface {
-	// ListAccounts returns the accounts that are not deleted, by name, and
-	// the servers that can take new ones.
+	// ListAccounts returns the projects that are not deleted, by name, and the
+	// servers that can take new ones.
 	ListAccounts(context.Context, *v1.ListAccountsRequest) (*v1.ListAccountsResponse, error)
-	// CreateAccount creates an account on a web server. Its server creates
-	// the Linux user shortly after.
+	// CreateAccount creates a project on a web server. Its server creates the Linux
+	// user shortly after.
 	CreateAccount(context.Context, *v1.CreateAccountRequest) (*v1.CreateAccountResponse, error)
-	// UpdateAccount changes an account's limits. It fails with
-	// FailedPrecondition when the account's server was removed.
+	// UpdateAccount changes a project's limits. It fails with FailedPrecondition
+	// when the account's server was removed.
 	UpdateAccount(context.Context, *v1.UpdateAccountRequest) (*v1.UpdateAccountResponse, error)
 	// RemoveAccount removes an account: its server deletes the Linux user,
 	// its home directory and its limits. If there is a place for backups, a last
@@ -153,7 +153,7 @@ type HostingServiceHandler interface {
 	// done, and stays if it fails. The account's backups are kept for 30 days
 	// (innkeeper.backup.v1, ListRemovedProjects).
 	RemoveAccount(context.Context, *v1.RemoveAccountRequest) (*v1.RemoveAccountResponse, error)
-	// KeepAccount keeps an account that waits for its last backup to be removed.
+	// KeepAccount keeps a project that waits for its last backup to be removed.
 	KeepAccount(context.Context, *v1.KeepAccountRequest) (*v1.KeepAccountResponse, error)
 	// SuspendAccount stops an account and removes nothing (ADR-0044): its sites are
 	// closed, nothing of it runs, and nobody signs in as it or to its mailboxes. Its

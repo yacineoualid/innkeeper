@@ -63,13 +63,14 @@ var (
 
 // VoucherServiceClient is a client for the innkeeper.sales.v1.VoucherService service.
 type VoucherServiceClient interface {
-	// ListVouchers returns all of them, the newest first, and those that are over last.
+	// ListVouchers returns all vouchers, the newest first, and those that are over
+	// last.
 	ListVouchers(context.Context, *v1.ListVouchersRequest) (*v1.ListVouchersResponse, error)
-	// CreateVoucher makes one. What it promises cannot be changed afterwards. AlreadyExists if
-	// there was one with this code.
+	// CreateVoucher makes a voucher. What it promises cannot be changed afterwards.
+	// AlreadyExists if there was one with this code.
 	CreateVoucher(context.Context, *v1.CreateVoucherRequest) (*v1.CreateVoucherResponse, error)
-	// StopVoucher has nobody use it any more. Who did keeps what it promised. One that nobody
-	// has used is gone after it.
+	// StopVoucher has nobody use a voucher any more. Who did keeps what it
+	// promised. One that nobody has used is gone after it.
 	StopVoucher(context.Context, *v1.StopVoucherRequest) (*v1.StopVoucherResponse, error)
 }
 
@@ -81,13 +82,14 @@ func NewVoucherServiceClient(client *connect.Client) VoucherServiceClient {
 
 // VoucherServiceHandler is an implementation of the innkeeper.sales.v1.VoucherService service.
 type VoucherServiceHandler interface {
-	// ListVouchers returns all of them, the newest first, and those that are over last.
+	// ListVouchers returns all vouchers, the newest first, and those that are over
+	// last.
 	ListVouchers(context.Context, *v1.ListVouchersRequest) (*v1.ListVouchersResponse, error)
-	// CreateVoucher makes one. What it promises cannot be changed afterwards. AlreadyExists if
-	// there was one with this code.
+	// CreateVoucher makes a voucher. What it promises cannot be changed afterwards.
+	// AlreadyExists if there was one with this code.
 	CreateVoucher(context.Context, *v1.CreateVoucherRequest) (*v1.CreateVoucherResponse, error)
-	// StopVoucher has nobody use it any more. Who did keeps what it promised. One that nobody
-	// has used is gone after it.
+	// StopVoucher has nobody use a voucher any more. Who did keeps what it
+	// promised. One that nobody has used is gone after it.
 	StopVoucher(context.Context, *v1.StopVoucherRequest) (*v1.StopVoucherResponse, error)
 }
 

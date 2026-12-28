@@ -42,6 +42,10 @@ const (
 	ZoneServiceCreateZoneProcedure = "/innkeeper.hosting.v1.ZoneService/CreateZone"
 	// ZoneServiceSaveRecordsProcedure is the procedure name of the ZoneService's SaveRecords RPC.
 	ZoneServiceSaveRecordsProcedure = "/innkeeper.hosting.v1.ZoneService/SaveRecords"
+	// ZoneServiceAddRecordProcedure is the procedure name of the ZoneService's AddRecord RPC.
+	ZoneServiceAddRecordProcedure = "/innkeeper.hosting.v1.ZoneService/AddRecord"
+	// ZoneServiceRemoveRecordProcedure is the procedure name of the ZoneService's RemoveRecord RPC.
+	ZoneServiceRemoveRecordProcedure = "/innkeeper.hosting.v1.ZoneService/RemoveRecord"
 	// ZoneServiceListZoneVersionsProcedure is the procedure name of the ZoneService's ListZoneVersions
 	// RPC.
 	ZoneServiceListZoneVersionsProcedure = "/innkeeper.hosting.v1.ZoneService/ListZoneVersions"
@@ -118,6 +122,20 @@ var (
 			Procedure:  ZoneServiceSaveRecordsProcedure,
 		}
 	})
+	zoneServiceAddRecordSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_hosting_v1_zones_proto.Services().ByName("ZoneService").Methods().ByName("AddRecord"),
+			Procedure:  ZoneServiceAddRecordProcedure,
+		}
+	})
+	zoneServiceRemoveRecordSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_hosting_v1_zones_proto.Services().ByName("ZoneService").Methods().ByName("RemoveRecord"),
+			Procedure:  ZoneServiceRemoveRecordProcedure,
+		}
+	})
 	zoneServiceListZoneVersionsSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType:       connect.StreamTypeUnary,
@@ -189,6 +207,13 @@ type ZoneServiceClient interface {
 	// RecordProblems with what is wrong. Aborted if somebody else saved
 	// meanwhile.
 	SaveRecords(context.Context, *v1.SaveRecordsRequest) (*v1.SaveRecordsResponse, error)
+	// AddRecord adds one record to a zone, beside those that are there, and
+	// changes nothing if it is there already. It is for programs that need no
+	// more, such as one that proves a domain for a certificate.
+	AddRecord(context.Context, *v1.AddRecordRequest) (*v1.AddRecordResponse, error)
+	// RemoveRecord takes records out of a zone: all of a name and a type, or only
+	// the one with that data. If there is none, nothing changes.
+	RemoveRecord(context.Context, *v1.RemoveRecordRequest) (*v1.RemoveRecordResponse, error)
 	// ListZoneVersions returns the versions that are kept, the newest first.
 	ListZoneVersions(context.Context, *v1.ListZoneVersionsRequest) (*v1.ListZoneVersionsResponse, error)
 	// GetZoneVersion returns the records of a version.
@@ -240,6 +265,13 @@ type ZoneServiceHandler interface {
 	// RecordProblems with what is wrong. Aborted if somebody else saved
 	// meanwhile.
 	SaveRecords(context.Context, *v1.SaveRecordsRequest) (*v1.SaveRecordsResponse, error)
+	// AddRecord adds one record to a zone, beside those that are there, and
+	// changes nothing if it is there already. It is for programs that need no
+	// more, such as one that proves a domain for a certificate.
+	AddRecord(context.Context, *v1.AddRecordRequest) (*v1.AddRecordResponse, error)
+	// RemoveRecord takes records out of a zone: all of a name and a type, or only
+	// the one with that data. If there is none, nothing changes.
+	RemoveRecord(context.Context, *v1.RemoveRecordRequest) (*v1.RemoveRecordResponse, error)
 	// ListZoneVersions returns the versions that are kept, the newest first.
 	ListZoneVersions(context.Context, *v1.ListZoneVersionsRequest) (*v1.ListZoneVersionsResponse, error)
 	// GetZoneVersion returns the records of a version.
@@ -273,6 +305,8 @@ func RegisterZoneServiceHandler(server *connect.Server, svc ZoneServiceHandler) 
 		connect.Method{Spec: zoneServiceLookAtZoneSpec(), Handler: adapter.lookAtZone},
 		connect.Method{Spec: zoneServiceCreateZoneSpec(), Handler: adapter.createZone},
 		connect.Method{Spec: zoneServiceSaveRecordsSpec(), Handler: adapter.saveRecords},
+		connect.Method{Spec: zoneServiceAddRecordSpec(), Handler: adapter.addRecord},
+		connect.Method{Spec: zoneServiceRemoveRecordSpec(), Handler: adapter.removeRecord},
 		connect.Method{Spec: zoneServiceListZoneVersionsSpec(), Handler: adapter.listZoneVersions},
 		connect.Method{Spec: zoneServiceGetZoneVersionSpec(), Handler: adapter.getZoneVersion},
 		connect.Method{Spec: zoneServiceSignZoneSpec(), Handler: adapter.signZone},
@@ -315,6 +349,14 @@ func (UnimplementedZoneServiceHandler) CreateZone(context.Context, *v1.CreateZon
 
 func (UnimplementedZoneServiceHandler) SaveRecords(context.Context, *v1.SaveRecordsRequest) (*v1.SaveRecordsResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.ZoneService.SaveRecords is not implemented")
+}
+
+func (UnimplementedZoneServiceHandler) AddRecord(context.Context, *v1.AddRecordRequest) (*v1.AddRecordResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.ZoneService.AddRecord is not implemented")
+}
+
+func (UnimplementedZoneServiceHandler) RemoveRecord(context.Context, *v1.RemoveRecordRequest) (*v1.RemoveRecordResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.hosting.v1.ZoneService.RemoveRecord is not implemented")
 }
 
 func (UnimplementedZoneServiceHandler) ListZoneVersions(context.Context, *v1.ListZoneVersionsRequest) (*v1.ListZoneVersionsResponse, error) {
@@ -404,6 +446,22 @@ func (c *zoneServiceClient) CreateZone(ctx context.Context, req *v1.CreateZoneRe
 func (c *zoneServiceClient) SaveRecords(ctx context.Context, req *v1.SaveRecordsRequest) (*v1.SaveRecordsResponse, error) {
 	var res v1.SaveRecordsResponse
 	if err := c.client.CallUnary(ctx, zoneServiceSaveRecordsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *zoneServiceClient) AddRecord(ctx context.Context, req *v1.AddRecordRequest) (*v1.AddRecordResponse, error) {
+	var res v1.AddRecordResponse
+	if err := c.client.CallUnary(ctx, zoneServiceAddRecordSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *zoneServiceClient) RemoveRecord(ctx context.Context, req *v1.RemoveRecordRequest) (*v1.RemoveRecordResponse, error) {
+	var res v1.RemoveRecordResponse
+	if err := c.client.CallUnary(ctx, zoneServiceRemoveRecordSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -549,6 +607,30 @@ func (h zoneServiceHandler) saveRecords(ctx context.Context, _ connect.Spec, str
 		return err
 	}
 	res, err := h.svc.SaveRecords(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h zoneServiceHandler) addRecord(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.AddRecordRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.AddRecord(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h zoneServiceHandler) removeRecord(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.RemoveRecordRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.RemoveRecord(ctx, &req)
 	if err != nil {
 		return err
 	}

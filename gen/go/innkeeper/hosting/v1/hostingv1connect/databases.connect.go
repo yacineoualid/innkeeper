@@ -137,7 +137,7 @@ type DatabaseServiceClient interface {
 	// CreateDatabaseUser creates a user with grants on the project's
 	// databases of the same engine. The answer holds its password once.
 	CreateDatabaseUser(context.Context, *v1.CreateDatabaseUserRequest) (*v1.CreateDatabaseUserResponse, error)
-	// SetDatabaseGrants replaces a user's grants.
+	// SetDatabaseGrants replaces what a database's user may do.
 	SetDatabaseGrants(context.Context, *v1.SetDatabaseGrantsRequest) (*v1.SetDatabaseGrantsResponse, error)
 	// ResetDatabasePassword gives a user a new password, which the answer
 	// holds once. The old one stops working.
@@ -151,7 +151,7 @@ type DatabaseServiceClient interface {
 	// through a temporary database user that the server makes, valid for an
 	// hour (ADR-0023, decision 7). It is audited.
 	OpenDatabaseTool(context.Context, *v1.OpenDatabaseToolRequest) (*v1.OpenDatabaseToolResponse, error)
-	// RemoveDatabaseUser removes a user. Its databases stay.
+	// RemoveDatabaseUser removes a database's user. Its databases stay.
 	RemoveDatabaseUser(context.Context, *v1.RemoveDatabaseUserRequest) (*v1.RemoveDatabaseUserResponse, error)
 }
 
@@ -175,7 +175,7 @@ type DatabaseServiceHandler interface {
 	// CreateDatabaseUser creates a user with grants on the project's
 	// databases of the same engine. The answer holds its password once.
 	CreateDatabaseUser(context.Context, *v1.CreateDatabaseUserRequest) (*v1.CreateDatabaseUserResponse, error)
-	// SetDatabaseGrants replaces a user's grants.
+	// SetDatabaseGrants replaces what a database's user may do.
 	SetDatabaseGrants(context.Context, *v1.SetDatabaseGrantsRequest) (*v1.SetDatabaseGrantsResponse, error)
 	// ResetDatabasePassword gives a user a new password, which the answer
 	// holds once. The old one stops working.
@@ -189,7 +189,7 @@ type DatabaseServiceHandler interface {
 	// through a temporary database user that the server makes, valid for an
 	// hour (ADR-0023, decision 7). It is audited.
 	OpenDatabaseTool(context.Context, *v1.OpenDatabaseToolRequest) (*v1.OpenDatabaseToolResponse, error)
-	// RemoveDatabaseUser removes a user. Its databases stay.
+	// RemoveDatabaseUser removes a database's user. Its databases stay.
 	RemoveDatabaseUser(context.Context, *v1.RemoveDatabaseUserRequest) (*v1.RemoveDatabaseUserResponse, error)
 }
 

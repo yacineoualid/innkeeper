@@ -12,8 +12,9 @@ import "innkeeper/sales/v1/products.proto";
 
 // SoldDomainService is the staff's list of the domains that were sold (ADR-0053).
 service SoldDomainService {
-  // ListSoldDomains returns all of them: first those for which somebody has to do something, then
-  // those that are on their way, and then the rest by name.
+  // ListSoldDomains returns all domains that were sold: first those for which
+  // somebody has to do something, then those that are on their way, and then the
+  // rest by name.
   rpc ListSoldDomains(ListSoldDomainsRequest) returns (ListSoldDomainsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "sales.read";

@@ -13,6 +13,35 @@ import (
 	"github.com/google/uuid"
 )
 
+const beginProgramAnswer = `-- name: BeginProgramAnswer :execrows
+INSERT INTO program_answers (program_id, key, request, at) VALUES ($1, $2, $3, $4)
+ON CONFLICT (program_id, key) DO UPDATE SET request = excluded.request, at = excluded.at, status = NULL, answer = NULL
+WHERE program_answers.at <= $5
+`
+
+type BeginProgramAnswerParams struct {
+	ProgramID uuid.UUID
+	Key       string
+	Request   []byte
+	Now       time.Time
+	TooOld    time.Time
+}
+
+// One that is older than a day makes room.
+func (q *Queries) BeginProgramAnswer(ctx context.Context, arg BeginProgramAnswerParams) (int64, error) {
+	result, err := q.db.Exec(ctx, beginProgramAnswer,
+		arg.ProgramID,
+		arg.Key,
+		arg.Request,
+		arg.Now,
+		arg.TooOld,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const changeProgram = `-- name: ChangeProgram :exec
 WITH named AS (UPDATE users SET name = $4 WHERE users.id = $3)
 UPDATE programs SET may = $1, only_from = $2 WHERE programs.id = $3
@@ -57,6 +86,27 @@ func (q *Queries) CustomersHavePrograms(ctx context.Context) (bool, error) {
 	return customers, err
 }
 
+const endProgramAnswer = `-- name: EndProgramAnswer :exec
+UPDATE program_answers SET status = $1::integer, answer = $2 WHERE program_id = $3 AND key = $4 AND status IS NULL
+`
+
+type EndProgramAnswerParams struct {
+	Status    int32
+	Answer    []byte
+	ProgramID uuid.UUID
+	Key       string
+}
+
+func (q *Queries) EndProgramAnswer(ctx context.Context, arg EndProgramAnswerParams) error {
+	_, err := q.db.Exec(ctx, endProgramAnswer,
+		arg.Status,
+		arg.Answer,
+		arg.ProgramID,
+		arg.Key,
+	)
+	return err
+}
+
 const endProgramKey = `-- name: EndProgramKey :execrows
 UPDATE program_keys SET ended_at = $1::timestamptz WHERE id = $2 AND program_id = $3 AND ended_at IS NULL
 `
@@ -87,6 +137,52 @@ type EndProgramKeysParams struct {
 func (q *Queries) EndProgramKeys(ctx context.Context, arg EndProgramKeysParams) error {
 	_, err := q.db.Exec(ctx, endProgramKeys, arg.Now, arg.ProgramID)
 	return err
+}
+
+const forgetOldProgramAnswers = `-- name: ForgetOldProgramAnswers :exec
+DELETE FROM program_answers WHERE at <= $1
+`
+
+func (q *Queries) ForgetOldProgramAnswers(ctx context.Context, tooOld time.Time) error {
+	_, err := q.db.Exec(ctx, forgetOldProgramAnswers, tooOld)
+	return err
+}
+
+const forgetProgramAnswer = `-- name: ForgetProgramAnswer :exec
+DELETE FROM program_answers WHERE program_id = $1 AND key = $2 AND status IS NULL
+`
+
+type ForgetProgramAnswerParams struct {
+	ProgramID uuid.UUID
+	Key       string
+}
+
+func (q *Queries) ForgetProgramAnswer(ctx context.Context, arg ForgetProgramAnswerParams) error {
+	_, err := q.db.Exec(ctx, forgetProgramAnswer, arg.ProgramID, arg.Key)
+	return err
+}
+
+const getProgramAnswer = `-- name: GetProgramAnswer :one
+SELECT program_id, key, request, at, status, answer FROM program_answers WHERE program_id = $1 AND key = $2
+`
+
+type GetProgramAnswerParams struct {
+	ProgramID uuid.UUID
+	Key       string
+}
+
+func (q *Queries) GetProgramAnswer(ctx context.Context, arg GetProgramAnswerParams) (ProgramAnswer, error) {
+	row := q.db.QueryRow(ctx, getProgramAnswer, arg.ProgramID, arg.Key)
+	var i ProgramAnswer
+	err := row.Scan(
+		&i.ProgramID,
+		&i.Key,
+		&i.Request,
+		&i.At,
+		&i.Status,
+		&i.Answer,
+	)
+	return i, err
 }
 
 const getProgramByKey = `-- name: GetProgramByKey :one
