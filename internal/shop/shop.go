@@ -48,8 +48,19 @@ type Config struct {
 	Hosting Hosting
 	// Domains registers domains; nil to sell none.
 	Domains *domains.Service
+	// Ideas finds names for a domain; nil if nobody does.
+	Ideas Ideas
 	// StatusURL is where the status page is, or empty if there is none; nil says that, too.
 	StatusURL func(ctx context.Context, q *db.Queries) (string, error)
+}
+
+// Ideas has a language model think of names; *ai.Service does.
+type Ideas interface {
+	// FindsNames reports whether it does that at the moment.
+	FindsNames(ctx context.Context, q *db.Queries) (bool, error)
+	// Names returns some for what a site is about, best first, without an ending. They are what the
+	// model said, and can be anything.
+	Names(ctx context.Context, about, language string, most int) ([]string, error)
 }
 
 // Hosting makes what was ordered; *hosting.Service does.
@@ -79,6 +90,8 @@ type Service struct {
 	// finds bounds how many names are looked for from one address, and allFinds how many in all:
 	// each is a question to a registrar, who counts them, too.
 	finds, allFinds *auth.Limiter
+	// ideas bounds how often names are thought of for one address, and allIdeas how often in a day.
+	ideas, allIdeas *auth.Limiter
 	// paid wakes who makes the sites.
 	paid chan struct{}
 	// prepared is when the servers were last asked to get ready for new sites.
@@ -101,6 +114,7 @@ func New(st *store.Store, cfg Config, log *slog.Logger) *Service {
 		orders: auth.NewLimiter(10, 3*time.Minute, cfg.Now), codes: auth.NewLimiter(10, 6*time.Minute, cfg.Now),
 		prices: auth.NewLimiter(30, time.Minute, cfg.Now), allPrices: auth.NewLimiter(500, 3*time.Minute, cfg.Now),
 		finds: auth.NewLimiter(30, 5*time.Second, cfg.Now), allFinds: auth.NewLimiter(200, 500*time.Millisecond, cfg.Now),
+		ideas: auth.NewLimiter(5, 12*time.Minute, cfg.Now), allIdeas: auth.NewLimiter(100, 24*time.Hour/200, cfg.Now),
 		paid: make(chan struct{}, 1),
 	}
 }

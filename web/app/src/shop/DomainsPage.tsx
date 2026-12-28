@@ -10,7 +10,7 @@ import { buttonClasses, Notice } from "@innkeeper/ui";
 import { useEffect, useRef, useState } from "react";
 import { errorMessage } from "../lib/errors.ts";
 import { moneyText } from "../lib/money.ts";
-import { Finder } from "./DomainParts.tsx";
+import { Finder, Ideas } from "./DomainParts.tsx";
 import { domainWords } from "./domainWords.ts";
 import { orderOf } from "./parts.tsx";
 import { NotHere, type ShopClient } from "./ShopApp.tsx";
@@ -55,6 +55,13 @@ export function DomainsPage({
           onChoose={setChosen}
           language={language}
         />
+        {front.nameIdeas && (
+          <Ideas
+            suggest={async (about) => (await client.suggestNames({ about, language })).domains}
+            onChoose={setChosen}
+            language={language}
+          />
+        )}
         {chosen && (
           <section
             aria-label={chosen.name}

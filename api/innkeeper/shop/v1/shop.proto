@@ -41,6 +41,13 @@ service ShopService {
   rpc FindNames(FindNamesRequest) returns (FindNamesResponse) {
     option (innkeeper.options.v1.access) = ACCESS_PUBLIC;
   }
+  // SuggestNames has a language model find names for what somebody says that their site is about, and
+  // returns those that are free (ADR-0056, decisions 19 to 21). Nobody writes down what they said.
+  // FailedPrecondition if the host does not offer that, and ResourceExhausted if it was asked for
+  // very often.
+  rpc SuggestNames(SuggestNamesRequest) returns (SuggestNamesResponse) {
+    option (innkeeper.options.v1.access) = ACCESS_PUBLIC;
+  }
   // ListDomainPrices returns what a year costs with each ending, and what it takes to get a domain
   // back that ran out.
   rpc ListDomainPrices(ListDomainPricesRequest) returns (ListDomainPricesResponse) {
@@ -106,6 +113,8 @@ message ReadShopfrontResponse {
   bool news = 12;
   // Where the status page is. Empty if there is none.
   string status_url = 13;
+  // Whether SuggestNames finds names.
+  bool name_ideas = 14;
 }
 
 message FindNamesRequest {
@@ -118,6 +127,17 @@ message FindNamesRequest {
 
 message FindNamesResponse {
   FoundDomains found = 1;
+}
+
+message SuggestNamesRequest {
+  // What the site is about, in at most 100 characters.
+  string about = 1;
+  string language = 2;
+}
+
+message SuggestNamesResponse {
+  // At most twelve, each with one of the endings on sale. Empty if none is free.
+  repeated FoundDomain domains = 1;
 }
 
 message ListDomainPricesRequest {

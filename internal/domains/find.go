@@ -106,6 +106,9 @@ func label(text string) string {
 	return text
 }
 
+// Label makes of a text what can stand before an ending, or returns "" if nothing of it can.
+func Label(text string) string { return label(strings.ToLower(strings.TrimSpace(text))) }
+
 // Sold is an ending that somebody can order now.
 type Sold struct {
 	Ending    db.DomainEnding
@@ -164,39 +167,54 @@ func (a *answers) drop(key string) {
 // Free asks whether somebody can have a label with each of some endings, and returns the answers in
 // their order. A registrar who does not answer leaves its endings unknown.
 func (s *Service) Free(ctx context.Context, label string, endings []Sold) []registrar.Free {
-	now := s.now()
-	out := make([]registrar.Free, len(endings))
-	ask := map[uuid.UUID][]int{}
+	names := make([]Name, len(endings))
 	for i, e := range endings {
+		names[i] = Name{Label: label, Sold: e}
+	}
+	return s.FreeNames(ctx, names)
+}
+
+// Name is a domain that somebody could order.
+type Name struct {
+	Label string
+	Sold  Sold
+}
+
+func (n Name) String() string { return n.Label + "." + n.Sold.Ending.Name }
+
+// FreeNames is Free for names of several labels.
+func (s *Service) FreeNames(ctx context.Context, names []Name) []registrar.Free {
+	now := s.now()
+	out := make([]registrar.Free, len(names))
+	ask := map[uuid.UUID][]int{}
+	for i, n := range names {
 		out[i] = registrar.IsUnknown
-		if free, ok := s.found.get(foundKey(e, label), now); ok {
+		if free, ok := s.found.get(foundKey(n), now); ok {
 			out[i] = free
 			continue
 		}
-		ask[e.Registrar.ID] = append(ask[e.Registrar.ID], i)
+		ask[n.Sold.Registrar.ID] = append(ask[n.Sold.Registrar.ID], i)
 	}
 	ctx, cancel := context.WithTimeout(ctx, findTimeout)
 	defer cancel()
 	var wg sync.WaitGroup
 	for _, all := range ask {
 		for some := range slices.Chunk(all, registrar.MostNames) {
-			wg.Go(func() { s.askFree(ctx, label, endings, some, out, now) })
+			wg.Go(func() { s.askFree(ctx, names, some, out, now) })
 		}
 	}
 	wg.Wait()
 	return out
 }
 
-func foundKey(e Sold, label string) string {
-	return e.Registrar.ID.String() + " " + label + "." + e.Ending.Name
-}
+func foundKey(n Name) string { return n.Sold.Registrar.ID.String() + " " + n.String() }
 
-func (s *Service) askFree(ctx context.Context, label string, endings []Sold, some []int, out []registrar.Free, now time.Time) {
-	r := endings[some[0]].Registrar
+func (s *Service) askFree(ctx context.Context, all []Name, some []int, out []registrar.Free, now time.Time) {
+	r := all[some[0]].Sold.Registrar
 	c, err := s.registrarOf(r)
 	names := make([]string, len(some))
 	for i, at := range some {
-		names[i] = label + "." + endings[at].Ending.Name
+		names[i] = all[at].String()
 	}
 	var found []registrar.Found
 	if err == nil {
@@ -211,7 +229,7 @@ func (s *Service) askFree(ctx context.Context, label string, endings []Sold, som
 		if i := slices.Index(names, f.Name); i >= 0 {
 			out[some[i]] = f.Free
 			if f.Free != registrar.IsUnknown {
-				s.found.put(foundKey(endings[some[i]], label), f.Free, now)
+				s.found.put(foundKey(all[some[i]]), f.Free, now)
 			}
 		}
 	}

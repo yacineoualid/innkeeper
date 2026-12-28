@@ -229,6 +229,7 @@ describe("AiUsesCard", () => {
     ready: true,
     uses: { ownShare: 3_000_000n, shopNames: true },
   };
+  const off = { ...ai, uses: { ownShare: 3_000_000n } };
 
   it("turns on nothing for customers before both sentences are confirmed", async () => {
     const { sent, container } = renderUses(ai);
@@ -250,14 +251,14 @@ describe("AiUsesCard", () => {
     expect(sent[0]).toMatchObject({
       contract: true,
       privacyNotice: true,
-      // What is not on this page stays as it is.
+      // Nobody has touched those.
       uses: { atDesk: true, writing: "We say du.", ownShare: 3_000_000n, shopNames: true },
     });
     expect(await screen.findByText(/It drafts answers to tickets/)).toBeInTheDocument();
   });
 
   it("reads new tickets with a share of the budget, once both sentences are confirmed", async () => {
-    const { sent } = renderUses(ai);
+    const { sent } = renderUses(off);
     fireEvent.click(await screen.findByRole("button", { name: "Change what the AI may do" }));
     expect(screen.queryByLabelText(/spend by itself/)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("switch", { name: "Read each new ticket" }));
@@ -274,6 +275,16 @@ describe("AiUsesCard", () => {
       contract: true,
       uses: { atDesk: false, firstLook: true, ownShare: 1_500_000n },
     });
+  });
+
+  it("asks for no confirmation for names in the shop, which have no customers in them", async () => {
+    const { sent } = renderUses(off);
+    fireEvent.click(await screen.findByRole("button", { name: "Change what the AI may do" }));
+    fireEvent.click(screen.getByRole("switch", { name: /names for a domain/ }));
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+    expect(screen.getByLabelText(/spend by itself/)).toHaveValue("3");
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(sent[0]?.uses).toMatchObject({ shopNames: true, atDesk: false }));
   });
 
   it("does not ask again, and says how good the drafts are", async () => {
@@ -297,7 +308,7 @@ describe("AiUsesCard", () => {
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(none.container).toHaveTextContent("");
     none.unmount();
-    renderUses(ai, false);
+    renderUses(off, false);
     expect(await screen.findByText(/It is off/)).toBeInTheDocument();
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });

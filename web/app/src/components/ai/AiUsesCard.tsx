@@ -48,7 +48,7 @@ export function AiUsesCard({ canManage }: { canManage: boolean }) {
 
 function Summary({ ai }: { ai: Ai }) {
   const uses = ai.uses;
-  if (!uses?.atDesk && !uses?.firstLook)
+  if (!uses?.atDesk && !uses?.firstLook && !uses?.shopNames)
     return (
       <p className="text-sm">
         It is off. A language model can draft answers to tickets, for a person to read and send, and
@@ -59,11 +59,12 @@ function Summary({ ai }: { ai: Ai }) {
   return (
     <div className="flex flex-col gap-2 text-sm">
       {uses.atDesk && <p>It drafts answers to tickets. A person reads, changes and sends them.</p>}
-      {uses.firstLook && (
+      {uses.firstLook && <p>It reads each new ticket, and says in a line what it is about.</p>}
+      {uses.shopNames && <p>It thinks of names for a domain, for visitors of your shop.</p>}
+      {(uses.firstLook || uses.shopNames) && !own && (
         <p>
-          It reads each new ticket, and says in a line what it is about.
-          {!own &&
-            ` What it does by itself has cost ${dollars(ai.spentByItself)} of ${dollars(uses.ownShare)} this month.`}
+          What it does by itself has cost {dollars(ai.spentByItself)} of {dollars(uses.ownShare)}{" "}
+          this month.
         </p>
       )}
       {uses.allowedBy && uses.allowedAt && (
@@ -92,6 +93,7 @@ function Edit({ ai, done }: { ai: Ai; done: () => void }) {
   const uses = ai.uses;
   const [atDesk, setAtDesk] = useState(uses?.atDesk ?? false);
   const [firstLook, setFirstLook] = useState(uses?.firstLook ?? false);
+  const [shopNames, setShopNames] = useState(uses?.shopNames ?? false);
   const [share, setShare] = useState(amountText(uses?.ownShare ?? 0n));
   const [writing, setWriting] = useState(uses?.writing ?? "");
   const [contract, setContract] = useState(false);
@@ -102,7 +104,7 @@ function Edit({ ai, done }: { ai: Ai; done: () => void }) {
   const own = ai.provider === AiProvider.OPENAI_COMPATIBLE;
   const asks = (atDesk || firstLook) && !uses?.allowedAt;
   const ownShare = parseAmount(share);
-  const itself = firstLook && !own;
+  const itself = (firstLook || shopNames) && !own;
 
   async function save(event: FormEvent) {
     event.preventDefault();
@@ -115,7 +117,7 @@ function Edit({ ai, done }: { ai: Ai; done: () => void }) {
           uses: {
             atDesk,
             firstLook,
-            shopNames: uses?.shopNames ?? false,
+            shopNames,
             ownShare: (itself ? ownShare : uses?.ownShare) ?? 0n,
             writing,
           },
@@ -145,10 +147,16 @@ function Edit({ ai, done }: { ai: Ai; done: () => void }) {
         checked={firstLook}
         onChange={setFirstLook}
       />
+      <Switch
+        label="Think of names for a domain in the shop"
+        hint="For visitors who have none yet and say in a few words what their site is about. They see only names that are free. Nobody writes down what they said."
+        checked={shopNames}
+        onChange={setShopNames}
+      />
       {itself && (
         <Field
           label="What it may spend by itself in a month, in $"
-          hint="It is part of the budget above. So strangers who write many tickets cannot use up what your staff need."
+          hint="It is part of the budget above. So strangers cannot use up what your staff need."
           inputMode="decimal"
           className="sm:max-w-60"
           value={share}

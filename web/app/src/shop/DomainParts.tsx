@@ -138,6 +138,89 @@ export function Finder({
   );
 }
 
+/**
+ * Names for whoever has none yet (ADR-0056, decision 19). A language model thinks of them, and only what is free
+ * comes here.
+ */
+export function Ideas({
+  suggest,
+  onChoose,
+  language,
+}: {
+  suggest: (about: string) => Promise<FoundDomain[]>;
+  onChoose: (domain: FoundDomain) => void;
+  language: Language;
+}) {
+  const w = domainWords[language];
+  const [open, setOpen] = useState(false);
+  const [about, setAbout] = useState("");
+  const [names, setNames] = useState<FoundDomain[]>();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+  async function think() {
+    if (!about.trim() || busy) return;
+    setBusy(true);
+    setError(undefined);
+    setNames(undefined);
+    try {
+      setNames(await suggest(about.trim()));
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  if (!open) {
+    return (
+      <div>
+        <Button onClick={() => setOpen(true)}>{w.ideas.title}</Button>
+      </div>
+    );
+  }
+  return (
+    <section aria-label={w.ideas.title} className="flex flex-col gap-4">
+      <div className="grid items-start gap-3 sm:grid-cols-[minmax(0,1fr)_max-content]">
+        <Field
+          label={w.ideas.about}
+          hint={w.ideas.hint}
+          autoComplete="off"
+          enterKeyHint="go"
+          maxLength={100}
+          value={about}
+          onChange={(e) => setAbout(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key !== "Enter") return;
+            e.preventDefault(); // it thinks, and does not order
+            void think();
+          }}
+        />
+        <div className="sm:mt-7">
+          <Button busy={busy} disabled={!about.trim()} onClick={() => void think()}>
+            {w.ideas.button}
+          </Button>
+        </div>
+      </div>
+      <p role="status" className="text-fg-muted empty:hidden">
+        {busy ? w.ideas.thinking : names?.length === 0 && w.ideas.none}
+      </p>
+      {error && <Notice tone="danger">{error}</Notice>}
+      {names && names.length > 0 && (
+        <>
+          <ul
+            aria-label={w.ideas.found}
+            className="divide-y divide-line rounded-xl border border-line bg-surface px-5"
+          >
+            {names.map((d) => (
+              <Found key={d.name} domain={d} onChoose={onChoose} language={language} />
+            ))}
+          </ul>
+          <p className="text-sm text-fg-muted">{w.ideas.note}</p>
+        </>
+      )}
+    </section>
+  );
+}
+
 function Found({
   domain: d,
   onChoose,

@@ -34,6 +34,8 @@ const (
 	ShopServiceQuoteProcedure = "/innkeeper.shop.v1.ShopService/Quote"
 	// ShopServiceFindNamesProcedure is the procedure name of the ShopService's FindNames RPC.
 	ShopServiceFindNamesProcedure = "/innkeeper.shop.v1.ShopService/FindNames"
+	// ShopServiceSuggestNamesProcedure is the procedure name of the ShopService's SuggestNames RPC.
+	ShopServiceSuggestNamesProcedure = "/innkeeper.shop.v1.ShopService/SuggestNames"
 	// ShopServiceListDomainPricesProcedure is the procedure name of the ShopService's ListDomainPrices
 	// RPC.
 	ShopServiceListDomainPricesProcedure = "/innkeeper.shop.v1.ShopService/ListDomainPrices"
@@ -78,6 +80,13 @@ var (
 			StreamType: connect.StreamTypeUnary,
 			Schema:     v1.File_innkeeper_shop_v1_shop_proto.Services().ByName("ShopService").Methods().ByName("FindNames"),
 			Procedure:  ShopServiceFindNamesProcedure,
+		}
+	})
+	shopServiceSuggestNamesSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_shop_v1_shop_proto.Services().ByName("ShopService").Methods().ByName("SuggestNames"),
+			Procedure:  ShopServiceSuggestNamesProcedure,
 		}
 	})
 	shopServiceListDomainPricesSpec = sync.OnceValue(func() connect.Spec {
@@ -138,6 +147,11 @@ type ShopServiceClient interface {
 	// what was looked for, and as a call with GET would have it in the logs, there is none.
 	// ResourceExhausted if somebody looks for very many.
 	FindNames(context.Context, *v1.FindNamesRequest) (*v1.FindNamesResponse, error)
+	// SuggestNames has a language model find names for what somebody says that their site is about, and
+	// returns those that are free (ADR-0056, decisions 19 to 21). Nobody writes down what they said.
+	// FailedPrecondition if the host does not offer that, and ResourceExhausted if it was asked for
+	// very often.
+	SuggestNames(context.Context, *v1.SuggestNamesRequest) (*v1.SuggestNamesResponse, error)
 	// ListDomainPrices returns what a year costs with each ending, and what it takes to get a domain
 	// back that ran out.
 	ListDomainPrices(context.Context, *v1.ListDomainPricesRequest) (*v1.ListDomainPricesResponse, error)
@@ -176,6 +190,11 @@ type ShopServiceHandler interface {
 	// what was looked for, and as a call with GET would have it in the logs, there is none.
 	// ResourceExhausted if somebody looks for very many.
 	FindNames(context.Context, *v1.FindNamesRequest) (*v1.FindNamesResponse, error)
+	// SuggestNames has a language model find names for what somebody says that their site is about, and
+	// returns those that are free (ADR-0056, decisions 19 to 21). Nobody writes down what they said.
+	// FailedPrecondition if the host does not offer that, and ResourceExhausted if it was asked for
+	// very often.
+	SuggestNames(context.Context, *v1.SuggestNamesRequest) (*v1.SuggestNamesResponse, error)
 	// ListDomainPrices returns what a year costs with each ending, and what it takes to get a domain
 	// back that ran out.
 	ListDomainPrices(context.Context, *v1.ListDomainPricesRequest) (*v1.ListDomainPricesResponse, error)
@@ -205,6 +224,7 @@ func RegisterShopServiceHandler(server *connect.Server, svc ShopServiceHandler) 
 		connect.Method{Spec: shopServiceReadShopTextSpec(), Handler: adapter.readShopText},
 		connect.Method{Spec: shopServiceQuoteSpec(), Handler: adapter.quote},
 		connect.Method{Spec: shopServiceFindNamesSpec(), Handler: adapter.findNames},
+		connect.Method{Spec: shopServiceSuggestNamesSpec(), Handler: adapter.suggestNames},
 		connect.Method{Spec: shopServiceListDomainPricesSpec(), Handler: adapter.listDomainPrices},
 		connect.Method{Spec: shopServicePlaceOrderSpec(), Handler: adapter.placeOrder},
 		connect.Method{Spec: shopServiceFinishOrderSpec(), Handler: adapter.finishOrder},
@@ -231,6 +251,10 @@ func (UnimplementedShopServiceHandler) Quote(context.Context, *v1.QuoteRequest) 
 
 func (UnimplementedShopServiceHandler) FindNames(context.Context, *v1.FindNamesRequest) (*v1.FindNamesResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.shop.v1.ShopService.FindNames is not implemented")
+}
+
+func (UnimplementedShopServiceHandler) SuggestNames(context.Context, *v1.SuggestNamesRequest) (*v1.SuggestNamesResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.shop.v1.ShopService.SuggestNames is not implemented")
 }
 
 func (UnimplementedShopServiceHandler) ListDomainPrices(context.Context, *v1.ListDomainPricesRequest) (*v1.ListDomainPricesResponse, error) {
@@ -288,6 +312,14 @@ func (c *shopServiceClient) Quote(ctx context.Context, req *v1.QuoteRequest) (*v
 func (c *shopServiceClient) FindNames(ctx context.Context, req *v1.FindNamesRequest) (*v1.FindNamesResponse, error) {
 	var res v1.FindNamesResponse
 	if err := c.client.CallUnary(ctx, shopServiceFindNamesSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *shopServiceClient) SuggestNames(ctx context.Context, req *v1.SuggestNamesRequest) (*v1.SuggestNamesResponse, error) {
+	var res v1.SuggestNamesResponse
+	if err := c.client.CallUnary(ctx, shopServiceSuggestNamesSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -385,6 +417,18 @@ func (h shopServiceHandler) findNames(ctx context.Context, _ connect.Spec, strea
 		return err
 	}
 	res, err := h.svc.FindNames(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h shopServiceHandler) suggestNames(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SuggestNamesRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SuggestNames(ctx, &req)
 	if err != nil {
 		return err
 	}

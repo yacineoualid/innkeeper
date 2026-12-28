@@ -69,6 +69,17 @@ export interface DomainWords {
   look: string;
   looking: string;
   noName: string;
+  /** For whoever has no name yet: a language model thinks of some. */
+  ideas: {
+    title: string;
+    about: string;
+    hint: string;
+    button: string;
+    thinking: string;
+    none: string;
+    found: string;
+    note: string;
+  };
   changed: (label: string) => string;
   otherEnding: (ending: string) => string;
   found: string;
@@ -231,6 +242,16 @@ export const domainWords: Record<Language, DomainWords> = {
     look: "Look for it",
     looking: "Asking the registries…",
     noName: "Nothing of this can be in a name. Use letters from a to z, digits and hyphens.",
+    ideas: {
+      title: "No name yet?",
+      about: "What your site is about",
+      hint: "In a few words, such as “a bakery in Leipzig”. Do not write anything private here.",
+      button: "Think of names",
+      thinking: "Thinking of names, and asking which are free…",
+      none: "Nothing that came to mind is free. Say it in other words.",
+      found: "Names that are free",
+      note: "A language model has thought of these. Nobody has checked whether one of them is somebody's brand.",
+    },
     changed: (label) =>
       `Names here have letters from a to z, digits, and hyphens between them. So this is about “${label}”.`,
     otherEnding: (ending) => `.${ending} is not on sale here. These are:`,
@@ -434,6 +455,16 @@ export const domainWords: Record<Language, DomainWords> = {
     looking: "Wir fragen die Vergabestellen…",
     noName:
       "Daraus lässt sich kein Name machen. Möglich sind Buchstaben von a bis z, Ziffern und Bindestriche.",
+    ideas: {
+      title: "Noch kein Name?",
+      about: "Worum es auf Ihrer Website geht",
+      hint: "In ein paar Worten, etwa „eine Bäckerei in Leipzig“. Schreiben Sie hier nichts Persönliches.",
+      button: "Namen ausdenken",
+      thinking: "Wir denken uns Namen aus und fragen, welche frei sind…",
+      none: "Nichts von dem, was uns einfiel, ist frei. Sagen Sie es mit anderen Worten.",
+      found: "Freie Namen",
+      note: "Diese Namen hat sich ein Sprachmodell ausgedacht. Niemand hat geprüft, ob einer davon eine Marke von jemandem ist.",
+    },
     changed: (label) =>
       `Namen bestehen hier aus Buchstaben von a bis z, Ziffern und Bindestrichen dazwischen. Darum geht es hier um „${label}“.`,
     otherEnding: (ending) => `.${ending} gibt es hier nicht. Diese gibt es:`,

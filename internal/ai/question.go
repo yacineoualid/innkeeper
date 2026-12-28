@@ -46,6 +46,8 @@ type talk struct {
 
 	// hidden says that what people are called stays hidden in what comes back, too.
 	hidden bool
+	// unwritten says that no word of it is written down, only what it cost.
+	unwritten bool
 
 	system   string
 	tools    []llm.Tool
@@ -226,6 +228,9 @@ func (q *question) ask(ctx context.Context, m llm.Message, titles []string, text
 		for _, c := range reply.Calls {
 			kept = append(kept, exchanged{Kind: "look", Title: c.Name, Text: string(c.Input)})
 		}
+	}
+	if t.unwritten {
+		kept = []exchanged{}
 	}
 	b, jerr := json.Marshal(kept)
 	if jerr != nil {
