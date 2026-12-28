@@ -25,6 +25,16 @@ SELECT o.report FROM hosting_accounts a
 JOIN node_objects o ON o.node_id = a.node_id AND o.kind = 'account' AND o.object_id = a.id AND NOT o.deleted
 WHERE a.id = @account_id AND a.removed_at IS NULL;
 
+-- name: LockFileCheck :one
+-- GetFileCheck, for whoever changes it.
+SELECT o.report FROM hosting_accounts a
+JOIN node_objects o ON o.node_id = a.node_id AND o.kind = 'account' AND o.object_id = a.id AND NOT o.deleted
+WHERE a.id = @account_id AND a.removed_at IS NULL FOR UPDATE OF o;
+
+-- name: SetFileCheck :exec
+UPDATE node_objects o SET report = @report FROM hosting_accounts a
+WHERE a.id = @account_id AND o.node_id = a.node_id AND o.kind = 'account' AND o.object_id = a.id;
+
 -- name: ListFileChecks :many
 -- Those of all projects.
 SELECT a.id, a.name, a.node_id, o.report, o.status_at, (c.new_until IS NOT NULL)::boolean AS is_new FROM hosting_accounts a

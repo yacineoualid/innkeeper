@@ -179,6 +179,35 @@ func (q *Queries) ListFileChecks(ctx context.Context) ([]ListFileChecksRow, erro
 	return items, nil
 }
 
+const lockFileCheck = `-- name: LockFileCheck :one
+SELECT o.report FROM hosting_accounts a
+JOIN node_objects o ON o.node_id = a.node_id AND o.kind = 'account' AND o.object_id = a.id AND NOT o.deleted
+WHERE a.id = $1 AND a.removed_at IS NULL FOR UPDATE OF o
+`
+
+// GetFileCheck, for whoever changes it.
+func (q *Queries) LockFileCheck(ctx context.Context, accountID uuid.UUID) ([]byte, error) {
+	row := q.db.QueryRow(ctx, lockFileCheck, accountID)
+	var report []byte
+	err := row.Scan(&report)
+	return report, err
+}
+
+const setFileCheck = `-- name: SetFileCheck :exec
+UPDATE node_objects o SET report = $1 FROM hosting_accounts a
+WHERE a.id = $2 AND o.node_id = a.node_id AND o.kind = 'account' AND o.object_id = a.id
+`
+
+type SetFileCheckParams struct {
+	Report    []byte
+	AccountID uuid.UUID
+}
+
+func (q *Queries) SetFileCheck(ctx context.Context, arg SetFileCheckParams) error {
+	_, err := q.db.Exec(ctx, setFileCheck, arg.Report, arg.AccountID)
+	return err
+}
+
 const unacceptFile = `-- name: UnacceptFile :execrows
 DELETE FROM accepted_files WHERE account_id = $1 AND path = $2
 `
