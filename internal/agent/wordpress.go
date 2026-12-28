@@ -8,7 +8,6 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	_ "embed" // for the scripts
-	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -466,9 +465,9 @@ func (w *wordPress) signIn(ctx context.Context, spec *agentv1.SiteSpec, login st
 	if login == "" || clean(login, 60) != login || strings.HasPrefix(login, "-") {
 		return refusal(agentv1.AgentError_CODE_INVALID, "the login is not valid")
 	}
-	raw := make([]byte, 32)
-	_, _ = rand.Read(raw) // never fails
-	ticket := base64.RawURLEncoding.EncodeToString(raw)
+	// Letters and digits alone. The ticket goes through the filter for attacks, if the site has it, and
+	// that takes a digit before two hyphens for the end of a question to a database.
+	ticket := (rand.Text() + rand.Text())[:43]
 	sum := sha256.Sum256([]byte(ticket))
 	expires := w.now().Add(wordPressTicketLifetime).Truncate(time.Second)
 	body, err := json.Marshal(map[string]any{"login": login, "expires": expires.Unix(), "root": site.DocumentRoot(spec.GetAccount(), spec.GetName())})

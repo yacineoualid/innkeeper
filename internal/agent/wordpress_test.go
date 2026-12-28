@@ -11,6 +11,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -319,7 +320,7 @@ func TestWordPressSignIn(t *testing.T) {
 	h.now = func() time.Time { return now }
 	h.says = "https://blog.example\n"
 	got := h.ask(t, &agentv1.SignInWordPressRequest{Login: "ada lovelace"}).GetSignInWordpress()
-	if len(got.GetTicket()) != 43 || got.GetSiteUrl() != "https://blog.example" || !got.GetExpiresAt().AsTime().Equal(now.Add(time.Minute)) {
+	if !regexp.MustCompile(`^[A-Z2-7]{43}$`).MatchString(got.GetTicket()) || got.GetSiteUrl() != "https://blog.example" || !got.GetExpiresAt().AsTime().Equal(now.Add(time.Minute)) {
 		t.Fatalf("%v", got)
 	}
 	env := h.ran[0].Env
