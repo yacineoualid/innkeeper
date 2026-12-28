@@ -13,13 +13,14 @@ import (
 )
 
 const beginLook = `-- name: BeginLook :one
-INSERT INTO customer_looks (customer_id, user_id, user_name, session_id, reason, began_at, ends_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7)
+INSERT INTO customer_looks (customer_id, project_id, user_id, user_name, session_id, reason, began_at, ends_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 RETURNING id
 `
 
 type BeginLookParams struct {
 	CustomerID uuid.UUID
+	ProjectID  *uuid.UUID
 	UserID     *uuid.UUID
 	UserName   string
 	SessionID  uuid.UUID
@@ -31,6 +32,7 @@ type BeginLookParams struct {
 func (q *Queries) BeginLook(ctx context.Context, arg BeginLookParams) (uuid.UUID, error) {
 	row := q.db.QueryRow(ctx, beginLook,
 		arg.CustomerID,
+		arg.ProjectID,
 		arg.UserID,
 		arg.UserName,
 		arg.SessionID,

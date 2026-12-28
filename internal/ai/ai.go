@@ -51,8 +51,12 @@ type Config struct {
 	Answers func(ctx context.Context, q *db.Queries) (*setupv1.AISettings, string, error)
 	// Call calls a method of Innkeeper's own API, such as
 	// "innkeeper.node.v1.NodeService/ListNodes", as whoever makes the call that ctx is of
-	// (core.Inside).
-	Call func(ctx context.Context, method string, request []byte) ([]byte, error)
+	// (core.Inside). With the ID of a look at a customer's panel, it is part of that.
+	Call func(ctx context.Context, look, method string, request []byte) ([]byte, error)
+	// Look begins a look at a customer's panel for whoever calls, which the customer reads of,
+	// and EndLook ends it. With a project, it is a look at that one alone.
+	Look    func(ctx context.Context, customer uuid.UUID, project *uuid.UUID, reason string, atMost time.Duration) (string, error)
+	EndLook func(ctx context.Context, look string) error
 	// Provider makes one; nil means llm.New.
 	Provider func(llm.Config) (llm.Provider, error)
 }
@@ -72,7 +76,9 @@ type Service struct {
 	madeFrom llm.Config
 	// talks are the conversations that can go on.
 	talks map[uuid.UUID]*talk
-	tools []llm.Tool
+	// tools are what whoever runs the servers can have it look at, and deskTools what it can for
+	// an answer to a customer.
+	tools, deskTools []llm.Tool
 }
 
 var _ aiv1connect.AiServiceHandler = (*Service)(nil)
@@ -85,11 +91,15 @@ func New(st *store.Store, cfg Config, log *slog.Logger) (*Service, error) {
 	if cfg.Provider == nil {
 		cfg.Provider = llm.New
 	}
-	tools, err := tools()
+	all, err := tools(atServers)
 	if err != nil {
 		return nil, fmt.Errorf("what the assistant can look at: %w", err)
 	}
-	return &Service{store: st, cfg: cfg, log: log, asking: map[uuid.UUID]int{}, talks: map[uuid.UUID]*talk{}, tools: tools}, nil
+	theirs, err := tools(atDesk)
+	if err != nil {
+		return nil, fmt.Errorf("what the assistant can look at for a customer: %w", err)
+	}
+	return &Service{store: st, cfg: cfg, log: log, asking: map[uuid.UUID]int{}, talks: map[uuid.UUID]*talk{}, tools: all, deskTools: theirs}, nil
 }
 
 // Register adds the service to a server.
@@ -176,6 +186,9 @@ func (s *Service) current(ctx context.Context, q *db.Queries) (*current, error) 
 		// The model and its price are another provider's.
 		c.set.Model, c.set.InputPrice, c.set.OutputPrice = "", 0, 0
 	}
+	if set.AllowedProvider != int32(a.GetProvider()) || set.AllowedBaseUrl != c.base() {
+		c.set.AtDesk, c.set.FirstLook, c.set.AllowedAt, c.set.AllowedBy = false, false, nil, ""
+	}
 	switch {
 	case c.kind() == "":
 		c.missing, c.noProvider = "there is no provider of AI in the settings", true
@@ -215,7 +228,12 @@ func (s *Service) aiProto(ctx context.Context, q *db.Queries, c *current) (*aiv1
 	if err != nil {
 		return nil, err
 	}
+	itself, err := q.AiSpentByItself(ctx, s.month())
+	if err != nil {
+		return nil, err
+	}
 	return &aiv1.Ai{
+		Uses: c.usesProto(), SpentByItself: itself,
 		Provider: c.provider.GetProvider(), Ready: c.missing == "", Missing: c.missing, Model: c.set.Model, Spent: spent,
 		Settings: &aiv1.AiSettings{InputPrice: c.set.InputPrice, OutputPrice: c.set.OutputPrice, MonthlyBudget: c.set.MonthlyBudget, SendPeople: c.set.SendPeople},
 	}, nil
@@ -395,7 +413,11 @@ func (s *Service) TryAi(ctx context.Context, _ *aiv1.TryAiRequest) (*aiv1.TryAiR
 }
 
 var (
-	kindOf  = map[string]aiv1.QuestionKind{"try": aiv1.QuestionKind_QUESTION_KIND_TRY, "question": aiv1.QuestionKind_QUESTION_KIND_QUESTION, "advice": aiv1.QuestionKind_QUESTION_KIND_ADVICE}
+	kindOf = map[string]aiv1.QuestionKind{
+		"try": aiv1.QuestionKind_QUESTION_KIND_TRY, "question": aiv1.QuestionKind_QUESTION_KIND_QUESTION, "advice": aiv1.QuestionKind_QUESTION_KIND_ADVICE,
+		kindDraft: aiv1.QuestionKind_QUESTION_KIND_DRAFT, kindFirstLook: aiv1.QuestionKind_QUESTION_KIND_FIRST_LOOK, kindSummary: aiv1.QuestionKind_QUESTION_KIND_SUMMARY,
+		kindHelpPage: aiv1.QuestionKind_QUESTION_KIND_HELP_PAGE, kindNames: aiv1.QuestionKind_QUESTION_KIND_NAMES,
+	}
 	stateOf = map[string]aiv1.QuestionState{"open": aiv1.QuestionState_QUESTION_STATE_OPEN, "answered": aiv1.QuestionState_QUESTION_STATE_ANSWERED, "failed": aiv1.QuestionState_QUESTION_STATE_FAILED}
 )
 
@@ -403,6 +425,7 @@ func questionProto(r db.ListAiQuestionsRow) *aiv1.Question {
 	return &aiv1.Question{
 		Id: r.ID.String(), Kind: kindOf[r.Kind], State: stateOf[r.State], At: timestamppb.New(r.At), By: r.ByName, Provider: setupv1.AiProvider(r.Provider), Model: r.Model, About: r.About,
 		Rounds: uint32(max(r.Rounds, 0)), TokensRead: r.TokensRead, TokensWritten: r.TokensWritten, Cost: r.Cost, Problem: r.Problem, ConversationId: r.ConversationID.String(), //nolint:gosec // it counts up from 0
+		TicketId: idText(r.TicketID), TicketNumber: r.TicketNumber, ByItself: r.ByItself, Forgotten: r.Forgotten,
 	}
 }
 
@@ -427,6 +450,13 @@ func (s *Service) ListQuestions(ctx context.Context, req *aiv1.ListQuestionsRequ
 	return out, nil
 }
 
+func idText(id *uuid.UUID) string {
+	if id == nil {
+		return ""
+	}
+	return id.String()
+}
+
 // ReadQuestion returns all that went out and came back for a question.
 func (s *Service) ReadQuestion(ctx context.Context, req *aiv1.ReadQuestionRequest) (*aiv1.ReadQuestionResponse, error) {
 	id, err := uuid.Parse(req.GetId())
@@ -440,6 +470,10 @@ func (s *Service) ReadQuestion(ctx context.Context, req *aiv1.ReadQuestionReques
 	if err != nil {
 		return nil, s.fail(ctx, "read a question", err)
 	}
+	// Who may read the audit log may not read what customers wrote for that.
+	if p, ok := auth.PrincipalFrom(ctx); r.TicketID != nil && (!ok || !p.Can(auth.PermSupportRead)) {
+		return nil, connect.NewError(connect.CodePermissionDenied, "this is about a ticket, and your role does not read those")
+	}
 	var kept []exchanged
 	if err := json.Unmarshal(r.Exchange, &kept); err != nil {
 		return nil, s.fail(ctx, "read a question", err)
@@ -447,6 +481,7 @@ func (s *Service) ReadQuestion(ctx context.Context, req *aiv1.ReadQuestionReques
 	out := &aiv1.ReadQuestionResponse{Question: questionProto(db.ListAiQuestionsRow{
 		ID: r.ID, ConversationID: r.ConversationID, Kind: r.Kind, State: r.State, At: r.At, Provider: r.Provider, Model: r.Model, About: r.About,
 		Rounds: r.Rounds, TokensRead: r.TokensRead, TokensWritten: r.TokensWritten, Cost: r.Cost, Problem: r.Problem, ByName: r.ByName,
+		TicketID: r.TicketID, TicketNumber: r.TicketNumber, ByItself: r.ByItself, Forgotten: r.Forgotten,
 	})}
 	for _, e := range kept {
 		out.Exchange = append(out.Exchange, &aiv1.Exchanged{Kind: exchangeKinds[e.Kind], Title: e.Title, Text: e.Text})

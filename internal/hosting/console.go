@@ -119,6 +119,9 @@ func (s *Service) projectsOf(ctx context.Context, q *db.Queries, p *auth.Princip
 	}
 	res := &hostingv1.ListAccountsResponse{Accounts: make([]*hostingv1.Account, 0, len(rows))}
 	for _, r := range rows {
+		if p.Look != nil && p.Look.Project != uuid.Nil && p.Look.Project != r.ID {
+			continue
+		}
 		res.Accounts = append(res.Accounts, accountMessage(r, p, why[r.ID]))
 	}
 	return res, nil

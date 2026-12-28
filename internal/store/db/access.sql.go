@@ -13,7 +13,7 @@ import (
 )
 
 const getLook = `-- name: GetLook :one
-SELECT l.id, l.customer_id, l.ends_at, o.name AS customer_name
+SELECT l.id, l.customer_id, l.project_id, l.ends_at, o.name AS customer_name
 FROM customer_looks l JOIN organizations o ON o.id = l.customer_id
 WHERE l.id = $1 AND l.user_id = $2 AND l.session_id = $3 AND l.ended_at IS NULL AND l.ends_at > $4::timestamptz
 `
@@ -28,6 +28,7 @@ type GetLookParams struct {
 type GetLookRow struct {
 	ID           uuid.UUID
 	CustomerID   uuid.UUID
+	ProjectID    *uuid.UUID
 	EndsAt       time.Time
 	CustomerName string
 }
@@ -44,6 +45,7 @@ func (q *Queries) GetLook(ctx context.Context, arg GetLookParams) (GetLookRow, e
 	err := row.Scan(
 		&i.ID,
 		&i.CustomerID,
+		&i.ProjectID,
 		&i.EndsAt,
 		&i.CustomerName,
 	)

@@ -29,7 +29,7 @@ type outer struct {
 }
 
 func (o *outer) ListEvents(ctx context.Context, _ *auditv1.ListEventsRequest) (*auditv1.ListEventsResponse, error) {
-	b, err := o.inside.Call(ctx, o.method, []byte("{}"))
+	b, err := o.inside.Call(ctx, "", o.method, []byte("{}"))
 	o.got, o.err = string(b), err
 	return &auditv1.ListEventsResponse{}, nil
 }
@@ -53,7 +53,7 @@ func (byCookie) Authenticate(_ context.Context, h *connect.Header) (*auth.Princi
 // TestInside: a call from within has the rights of whoever calls, and no more.
 func TestInside(t *testing.T) {
 	inside := &Inside{}
-	if _, err := inside.Call(t.Context(), "x", nil); err == nil {
+	if _, err := inside.Call(t.Context(), "", "x", nil); err == nil {
 		t.Error("a call before there is an API")
 	}
 	o := &outer{inside: inside}
@@ -96,7 +96,7 @@ func TestInside(t *testing.T) {
 			t.Errorf("%s: %s, %v", method, o.got, o.err)
 		}
 	}
-	if _, err := inside.Call(t.Context(), "innkeeper.audit.v1.AuditService/VerifyLog", []byte("{}")); err == nil {
+	if _, err := inside.Call(t.Context(), "", "innkeeper.audit.v1.AuditService/VerifyLog", []byte("{}")); err == nil {
 		t.Error("a call for which nobody calls")
 	}
 }

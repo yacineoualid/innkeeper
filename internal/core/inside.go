@@ -11,6 +11,8 @@ import (
 	"sync/atomic"
 
 	"connectrpc.com/connect/v2"
+
+	"github.com/yacineoualid/innkeeper/internal/auth"
 )
 
 // maxInside is how large an answer may be that Inside gets.
@@ -22,9 +24,10 @@ const maxInside = 16 << 20
 type Inside struct{ api atomic.Pointer[http.Handler] }
 
 // Call calls a method, such as "innkeeper.node.v1.NodeService/ListNodes", with a request in
-// JSON, and returns its answer in JSON. ctx is that of the call that it is made for. What
-// the method refuses is a *connect.Error.
-func (i *Inside) Call(ctx context.Context, method string, request []byte) ([]byte, error) {
+// JSON, and returns its answer in JSON. ctx is that of the call that it is made for. With the
+// ID of a look at a customer's panel, the call belongs to that, and has none of the caller's own
+// rights. What the method refuses is a *connect.Error.
+func (i *Inside) Call(ctx context.Context, look, method string, request []byte) ([]byte, error) {
 	api := i.api.Load()
 	info, ok := connect.CallInfoForServerContext(ctx)
 	if api == nil || !ok {
@@ -40,6 +43,9 @@ func (i *Inside) Call(ctx context.Context, method string, request []byte) ([]byt
 	// Who it is, and nothing else of the outer call.
 	for _, c := range info.RequestHeader().Values("Cookie") {
 		r.Header.Add("Cookie", c)
+	}
+	if look != "" {
+		r.Header.Set(auth.LookHeader, look)
 	}
 	w := &kept{header: http.Header{}, status: http.StatusOK}
 	(*api).ServeHTTP(w, r)

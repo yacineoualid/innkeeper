@@ -40,7 +40,7 @@ func calls(list ...string) *llm.Reply {
 // TestLooks: whatever the assistant can look at changes nothing, and has the fields that it
 // says it has.
 func TestLooks(t *testing.T) {
-	list, err := tools()
+	list, err := tools(func(look) bool { return true })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -62,6 +62,17 @@ func TestLooks(t *testing.T) {
 			}
 		}
 	}
+	// What is for the staff is no look at the desk, however a model asks for it.
+	for name, want := range map[string][2]bool{
+		"list_servers": {true, false}, "audit_log": {true, false}, "attacks": {true, false}, "list_advice": {true, false}, "background_jobs": {true, false},
+		"list_alerts": {true, false}, "project_alerts": {false, true}, "site_log": {true, true}, "list_projects": {true, true}, "project_advice": {false, true},
+	} {
+		_, servers := lookOf(name, atServers)
+		_, desk := lookOf(name, atDesk)
+		if servers != want[0] || desk != want[1] {
+			t.Errorf("%s: %v for the servers and %v at the desk", name, servers, desk)
+		}
+	}
 	for _, method := range []string{"innkeeper.hosting.v1.SiteService.RemoveSite", "innkeeper.ai.v1.AiService.Ask", "innkeeper.none.v1.X", "innkeeper.node.v1.Node"} {
 		if _, err := (look{method: method}).descriptor(); err == nil {
 			t.Errorf("%s would do as a look", method)
@@ -70,7 +81,7 @@ func TestLooks(t *testing.T) {
 }
 
 func TestRequest(t *testing.T) {
-	l, _ := lookOf("site_log")
+	l, _ := lookOf("site_log", atDesk)
 	b, _, err := l.request([]byte(`{"siteId":"s1","log":"SITE_LOG_ERROR","lines":5000}`))
 	var got map[string]any
 	if err != nil || json.Unmarshal(b, &got) != nil || got["siteId"] != "s1" || got["log"] != "SITE_LOG_ERROR" || got["lines"] != float64(200) {
@@ -88,7 +99,7 @@ func TestRequest(t *testing.T) {
 			t.Errorf("%s: %v, want %q", in, err, want)
 		}
 	}
-	l, _ = lookOf("audit_log")
+	l, _ = lookOf("audit_log", atServers)
 	if b, _, err := l.request([]byte(`{}`)); err != nil || !strings.Contains(strings.ReplaceAll(string(b), " ", ""), `"pageSize":50`) {
 		t.Errorf("%s, %v", b, err)
 	}
@@ -155,7 +166,7 @@ func TestAsk(t *testing.T) {
 	h.ready(10 * dollar)
 	var mu sync.Mutex
 	var called []string
-	h.svc.cfg.Call = func(_ context.Context, method string, request []byte) ([]byte, error) {
+	h.svc.cfg.Call = func(_ context.Context, _, method string, request []byte) ([]byte, error) {
 		mu.Lock()
 		defer mu.Unlock()
 		called = append(called, method+" "+strings.ReplaceAll(string(request), " ", ""))
@@ -217,7 +228,7 @@ func TestAsk(t *testing.T) {
 		t.Errorf("the pieces: %s", all)
 	}
 	first := h.asked[0]
-	if !strings.Contains(first.Messages[0].Question, "Saturday, 26 December 2026, 10:00 UTC") || !strings.HasSuffix(first.Messages[0].Question, "\n\nWhy is shop slow?") || first.System != about || len(first.Tools) != len(looks) {
+	if !strings.Contains(first.Messages[0].Question, "Saturday, 26 December 2026, 10:00 UTC") || !strings.HasSuffix(first.Messages[0].Question, "\n\nWhy is shop slow?") || first.System != about || len(first.Tools) != len(h.svc.tools) {
 		t.Errorf("the first request: %q, %d tools", first.Messages[0].Question, len(first.Tools))
 	}
 
@@ -261,7 +272,7 @@ func TestAskLimits(t *testing.T) {
 	h := newHarness(t)
 	h.ready(100 * dollar)
 	seen := 0
-	h.svc.cfg.Call = func(context.Context, string, []byte) ([]byte, error) { seen++; return []byte(`{}`), nil }
+	h.svc.cfg.Call = func(context.Context, string, string, []byte) ([]byte, error) { seen++; return []byte(`{}`), nil }
 	// A model that never has enough.
 	h.reply = func(_ context.Context, r llm.Request, _ func(string)) (*llm.Reply, error) {
 		return calls(`list_servers {}`), nil
@@ -275,7 +286,9 @@ func TestAskLimits(t *testing.T) {
 	}
 	// Or wants much at once.
 	h.asked, seen = nil, 0
-	h.svc.cfg.Call = func(ctx context.Context, _ string, _ []byte) ([]byte, error) { return nil, errors.New("secret detail") }
+	h.svc.cfg.Call = func(ctx context.Context, _, _ string, _ []byte) ([]byte, error) {
+		return nil, errors.New("secret detail")
+	}
 	h.reply = func(_ context.Context, r llm.Request, text func(string)) (*llm.Reply, error) {
 		if len(r.Messages) == 1 {
 			many := make([]string, 30)
@@ -341,7 +354,7 @@ func TestAskLimits(t *testing.T) {
 		t.Errorf("a page that is gone: %v", err)
 	}
 	// The budget can end in the middle.
-	h.svc.cfg.Call = func(context.Context, string, []byte) ([]byte, error) { return []byte(`{}`), nil }
+	h.svc.cfg.Call = func(context.Context, string, string, []byte) ([]byte, error) { return []byte(`{}`), nil }
 	h.ready(dollar * 95 / 100)
 	h.asked = nil
 	h.reply = func(context.Context, llm.Request, func(string)) (*llm.Reply, error) {

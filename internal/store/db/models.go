@@ -74,17 +74,28 @@ type AiQuestion struct {
 	Cost           int64
 	Problem        string
 	Exchange       []byte
+	TicketID       *uuid.UUID
+	ByItself       bool
+	Forgotten      bool
 }
 
 type AiSetting struct {
-	OnlyOne       bool
-	Provider      int32
-	BaseUrl       string
-	Model         string
-	InputPrice    int64
-	OutputPrice   int64
-	MonthlyBudget int64
-	SendPeople    bool
+	OnlyOne         bool
+	Provider        int32
+	BaseUrl         string
+	Model           string
+	InputPrice      int64
+	OutputPrice     int64
+	MonthlyBudget   int64
+	SendPeople      bool
+	AtDesk          bool
+	FirstLook       bool
+	ShopNames       bool
+	OwnShare        int64
+	AllowedProvider int32
+	AllowedBaseUrl  string
+	AllowedAt       *time.Time
+	AllowedBy       string
 }
 
 type Alert struct {
@@ -361,6 +372,7 @@ type CustomerLook struct {
 	BeganAt    time.Time
 	EndsAt     time.Time
 	EndedAt    *time.Time
+	ProjectID  *uuid.UUID
 }
 
 type CustomerPlace struct {

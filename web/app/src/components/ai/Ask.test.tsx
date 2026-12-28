@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
+import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError, createRouterTransport } from "@connectrpc/connect";
 import {
   AiProvider,
@@ -271,5 +272,37 @@ describe("QuestionsCard", () => {
     const dialog = await screen.findByRole("dialog");
     expect(await within(dialog).findByText("What it saw: Who was kept out")).toBeInTheDocument();
     expect(within(dialog).getByText("[secret]")).toBeInTheDocument();
+  });
+
+  it("say what ran by itself, and of which tickets all is gone", async () => {
+    const at = timestampFromDate(new Date("2026-12-28T10:00:00Z"));
+    const transport = createRouterTransport(({ service }) => {
+      service(AiService, {
+        listQuestions: () => ({
+          questions: [
+            {
+              id: "q1",
+              kind: QuestionKind.FIRST_LOOK,
+              state: QuestionState.ANSWERED,
+              at,
+              about: "A new ticket",
+              ticketId: "t1",
+              ticketNumber: "T-17",
+              byItself: true,
+            },
+            { id: "q2", kind: QuestionKind.DRAFT, state: 2, at, by: "Ada", forgotten: true },
+          ],
+        }),
+      });
+    });
+    renderWithApi(<QuestionsCard />, transport);
+    const [first, second] = await screen.findAllByRole("listitem");
+    expect(first).toHaveTextContent(/A new ticketNew ticket read by itself/);
+    expect(within(first as HTMLElement).getByRole("link", { name: "Ticket T-17" })).toHaveAttribute(
+      "href",
+      "/console/support/t1",
+    );
+    expect(second).toHaveTextContent(/ticket that was deleted.*Answer drafted by Ada/);
+    expect(within(second as HTMLElement).queryByRole("button")).not.toBeInTheDocument();
   });
 });

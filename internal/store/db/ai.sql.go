@@ -13,8 +13,8 @@ import (
 )
 
 const addAiQuestion = `-- name: AddAiQuestion :exec
-INSERT INTO ai_questions (id, conversation_id, user_id, kind, at, provider, model, about)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+INSERT INTO ai_questions (id, conversation_id, user_id, kind, at, provider, model, about, ticket_id, by_itself)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 `
 
 type AddAiQuestionParams struct {
@@ -26,6 +26,8 @@ type AddAiQuestionParams struct {
 	Provider       int32
 	Model          string
 	About          string
+	TicketID       *uuid.UUID
+	ByItself       bool
 }
 
 func (q *Queries) AddAiQuestion(ctx context.Context, arg AddAiQuestionParams) error {
@@ -38,6 +40,8 @@ func (q *Queries) AddAiQuestion(ctx context.Context, arg AddAiQuestionParams) er
 		arg.Provider,
 		arg.Model,
 		arg.About,
+		arg.TicketID,
+		arg.ByItself,
 	)
 	return err
 }
@@ -51,6 +55,68 @@ func (q *Queries) AiSpent(ctx context.Context, since time.Time) (int64, error) {
 	var column_1 int64
 	err := row.Scan(&column_1)
 	return column_1, err
+}
+
+const aiSpentByItself = `-- name: AiSpentByItself :one
+SELECT COALESCE(sum(cost), 0)::bigint FROM ai_questions WHERE at >= $1 AND by_itself
+`
+
+func (q *Queries) AiSpentByItself(ctx context.Context, since time.Time) (int64, error) {
+	row := q.db.QueryRow(ctx, aiSpentByItself, since)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const aiTicket = `-- name: AiTicket :one
+SELECT t.id, t.number, t.thread, t.customer_id, t.asked_by, t.topic, t.subject, t.project_id, t.domain_id, t.invoice_id, t.about, t.state, t.since, t.language, t.taken_by, t.on_top, t.created_at, t.changed_at, t.first_answer_at, t.follows, t.helped, t.helped_why, t.mailbox_id, t.joined_into, COALESCE(o.name, '')::text AS customer_name, EXISTS (
+    SELECT 1 FROM ticket_people p JOIN ticket_readers r ON r.ticket_id = p.ticket_id AND r.user_id = p.user_id
+    WHERE p.ticket_id = t.id AND NOT EXISTS (SELECT 1 FROM memberships m WHERE m.organization_id = t.customer_id AND m.user_id = p.user_id)
+)::boolean AS guests
+FROM tickets t LEFT JOIN organizations o ON o.id = t.customer_id
+WHERE t.id = (SELECT COALESCE(x.joined_into, x.id) FROM tickets x WHERE x.id = $1)
+`
+
+type AiTicketRow struct {
+	Ticket       Ticket
+	CustomerName string
+	Guests       bool
+}
+
+// A ticket, and what whoever reads the answer may see of the panel: all of the customer's, or, if somebody
+// among them is only let into the ticket's project, that project alone.
+func (q *Queries) AiTicket(ctx context.Context, id uuid.UUID) (AiTicketRow, error) {
+	row := q.db.QueryRow(ctx, aiTicket, id)
+	var i AiTicketRow
+	err := row.Scan(
+		&i.Ticket.ID,
+		&i.Ticket.Number,
+		&i.Ticket.Thread,
+		&i.Ticket.CustomerID,
+		&i.Ticket.AskedBy,
+		&i.Ticket.Topic,
+		&i.Ticket.Subject,
+		&i.Ticket.ProjectID,
+		&i.Ticket.DomainID,
+		&i.Ticket.InvoiceID,
+		&i.Ticket.About,
+		&i.Ticket.State,
+		&i.Ticket.Since,
+		&i.Ticket.Language,
+		&i.Ticket.TakenBy,
+		&i.Ticket.OnTop,
+		&i.Ticket.CreatedAt,
+		&i.Ticket.ChangedAt,
+		&i.Ticket.FirstAnswerAt,
+		&i.Ticket.Follows,
+		&i.Ticket.Helped,
+		&i.Ticket.HelpedWhy,
+		&i.Ticket.MailboxID,
+		&i.Ticket.JoinedInto,
+		&i.CustomerName,
+		&i.Guests,
+	)
+	return i, err
 }
 
 const endAiQuestion = `-- name: EndAiQuestion :exec
@@ -70,7 +136,7 @@ func (q *Queries) EndAiQuestion(ctx context.Context, arg EndAiQuestionParams) er
 
 const endAiRound = `-- name: EndAiRound :exec
 UPDATE ai_questions SET cost = GREATEST(cost + $1::bigint, 0), rounds = rounds + 1, tokens_read = tokens_read + $2,
-    tokens_written = tokens_written + $3, exchange = exchange || $4::jsonb
+    tokens_written = tokens_written + $3, exchange = CASE WHEN forgotten THEN exchange ELSE exchange || $4::jsonb END
 WHERE id = $5
 `
 
@@ -82,6 +148,7 @@ type EndAiRoundParams struct {
 	ID            uuid.UUID
 }
 
+// If the ticket was deleted in the meantime, no word comes after it.
 func (q *Queries) EndAiRound(ctx context.Context, arg EndAiRoundParams) error {
 	_, err := q.db.Exec(ctx, endAiRound,
 		arg.Difference,
@@ -134,9 +201,10 @@ func (q *Queries) GetAiAdvice(ctx context.Context) (AiAdvice, error) {
 
 const getAiQuestion = `-- name: GetAiQuestion :one
 SELECT a.id, a.conversation_id, a.kind, a.state, a.at, a.provider, a.model, a.about, a.rounds, a.tokens_read, a.tokens_written, a.cost, a.problem,
-    a.exchange, COALESCE(NULLIF(u.name, ''), u.email, '')::text AS by_name
+    a.exchange, a.ticket_id, a.by_itself, a.forgotten, COALESCE(t.number, '')::text AS ticket_number, COALESCE(NULLIF(u.name, ''), u.email, '')::text AS by_name
 FROM ai_questions a
 LEFT JOIN users u ON u.id = a.user_id
+LEFT JOIN tickets t ON t.id = a.ticket_id
 WHERE a.id = $1
 `
 
@@ -155,6 +223,10 @@ type GetAiQuestionRow struct {
 	Cost           int64
 	Problem        string
 	Exchange       []byte
+	TicketID       *uuid.UUID
+	ByItself       bool
+	Forgotten      bool
+	TicketNumber   string
 	ByName         string
 }
 
@@ -176,6 +248,10 @@ func (q *Queries) GetAiQuestion(ctx context.Context, id uuid.UUID) (GetAiQuestio
 		&i.Cost,
 		&i.Problem,
 		&i.Exchange,
+		&i.TicketID,
+		&i.ByItself,
+		&i.Forgotten,
+		&i.TicketNumber,
 		&i.ByName,
 	)
 	return i, err
@@ -183,7 +259,7 @@ func (q *Queries) GetAiQuestion(ctx context.Context, id uuid.UUID) (GetAiQuestio
 
 const getAiSettings = `-- name: GetAiSettings :one
 
-SELECT only_one, provider, base_url, model, input_price, output_price, monthly_budget, send_people FROM ai_settings
+SELECT only_one, provider, base_url, model, input_price, output_price, monthly_budget, send_people, at_desk, first_look, shop_names, own_share, allowed_provider, allowed_base_url, allowed_at, allowed_by FROM ai_settings
 `
 
 // SPDX-License-Identifier: AGPL-3.0-only
@@ -200,15 +276,24 @@ func (q *Queries) GetAiSettings(ctx context.Context) (AiSetting, error) {
 		&i.OutputPrice,
 		&i.MonthlyBudget,
 		&i.SendPeople,
+		&i.AtDesk,
+		&i.FirstLook,
+		&i.ShopNames,
+		&i.OwnShare,
+		&i.AllowedProvider,
+		&i.AllowedBaseUrl,
+		&i.AllowedAt,
+		&i.AllowedBy,
 	)
 	return i, err
 }
 
 const listAiQuestions = `-- name: ListAiQuestions :many
 SELECT a.id, a.conversation_id, a.kind, a.state, a.at, a.provider, a.model, a.about, a.rounds, a.tokens_read, a.tokens_written, a.cost, a.problem,
-    COALESCE(NULLIF(u.name, ''), u.email, '')::text AS by_name
+    a.ticket_id, a.by_itself, a.forgotten, COALESCE(t.number, '')::text AS ticket_number, COALESCE(NULLIF(u.name, ''), u.email, '')::text AS by_name
 FROM ai_questions a
 LEFT JOIN users u ON u.id = a.user_id
+LEFT JOIN tickets t ON t.id = a.ticket_id
 WHERE $1::uuid IS NULL OR (a.at, a.id) < (SELECT b.at, b.id FROM ai_questions b WHERE b.id = $1)
 ORDER BY a.at DESC, a.id DESC
 LIMIT $2
@@ -233,6 +318,10 @@ type ListAiQuestionsRow struct {
 	TokensWritten  int64
 	Cost           int64
 	Problem        string
+	TicketID       *uuid.UUID
+	ByItself       bool
+	Forgotten      bool
+	TicketNumber   string
 	ByName         string
 }
 
@@ -259,6 +348,10 @@ func (q *Queries) ListAiQuestions(ctx context.Context, arg ListAiQuestionsParams
 			&i.TokensWritten,
 			&i.Cost,
 			&i.Problem,
+			&i.TicketID,
+			&i.ByItself,
+			&i.Forgotten,
+			&i.TicketNumber,
 			&i.ByName,
 		); err != nil {
 			return nil, err
@@ -272,7 +365,7 @@ func (q *Queries) ListAiQuestions(ctx context.Context, arg ListAiQuestionsParams
 }
 
 const lockAiSettings = `-- name: LockAiSettings :one
-SELECT only_one, provider, base_url, model, input_price, output_price, monthly_budget, send_people FROM ai_settings FOR UPDATE
+SELECT only_one, provider, base_url, model, input_price, output_price, monthly_budget, send_people, at_desk, first_look, shop_names, own_share, allowed_provider, allowed_base_url, allowed_at, allowed_by FROM ai_settings FOR UPDATE
 `
 
 func (q *Queries) LockAiSettings(ctx context.Context) (AiSetting, error) {
@@ -287,6 +380,14 @@ func (q *Queries) LockAiSettings(ctx context.Context) (AiSetting, error) {
 		&i.OutputPrice,
 		&i.MonthlyBudget,
 		&i.SendPeople,
+		&i.AtDesk,
+		&i.FirstLook,
+		&i.ShopNames,
+		&i.OwnShare,
+		&i.AllowedProvider,
+		&i.AllowedBaseUrl,
+		&i.AllowedAt,
+		&i.AllowedBy,
 	)
 	return i, err
 }
@@ -351,6 +452,36 @@ func (q *Queries) SaveAiSettings(ctx context.Context, arg SaveAiSettingsParams) 
 		arg.OutputPrice,
 		arg.MonthlyBudget,
 		arg.SendPeople,
+	)
+	return err
+}
+
+const saveAiUses = `-- name: SaveAiUses :exec
+UPDATE ai_settings SET at_desk = $1, first_look = $2, shop_names = $3, own_share = $4,
+    allowed_provider = $5, allowed_base_url = $6, allowed_at = $7, allowed_by = $8
+`
+
+type SaveAiUsesParams struct {
+	AtDesk          bool
+	FirstLook       bool
+	ShopNames       bool
+	OwnShare        int64
+	AllowedProvider int32
+	AllowedBaseUrl  string
+	AllowedAt       *time.Time
+	AllowedBy       string
+}
+
+func (q *Queries) SaveAiUses(ctx context.Context, arg SaveAiUsesParams) error {
+	_, err := q.db.Exec(ctx, saveAiUses,
+		arg.AtDesk,
+		arg.FirstLook,
+		arg.ShopNames,
+		arg.OwnShare,
+		arg.AllowedProvider,
+		arg.AllowedBaseUrl,
+		arg.AllowedAt,
+		arg.AllowedBy,
 	)
 	return err
 }

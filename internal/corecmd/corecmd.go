@@ -32,6 +32,7 @@ import (
 
 	catalogfiles "github.com/yacineoualid/innkeeper/catalog"
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
+	customerv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/customer/v1"
 	setupv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/setup/v1"
 	"github.com/yacineoualid/innkeeper/internal/access"
 	"github.com/yacineoualid/innkeeper/internal/advice"
@@ -665,6 +666,11 @@ func newServices(ctx context.Context, o options, st *store.Store, keyring *secre
 	inside := &core.Inside{}
 	aiSvc, err := ai.New(st, ai.Config{
 		Call: inside.Call,
+		Look: customerSvc.LookAt,
+		EndLook: func(ctx context.Context, look string) error {
+			_, err := customerSvc.EndLook(ctx, &customerv1.EndLookRequest{Id: look})
+			return err
+		},
 		Answers: func(ctx context.Context, q *db.Queries) (*setupv1.AISettings, string, error) {
 			return setup.AI(ctx, q, keyring)
 		},
