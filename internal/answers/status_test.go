@@ -72,6 +72,9 @@ func (h *harness) status(ctx context.Context) string {
 	h.t.Helper()
 	res, err := h.s.ReadStatus(ctx, nil)
 	h.ok(err)
+	if res.GetShown() && !res.GetNow().AsTime().Equal(h.now) {
+		h.t.Errorf("it says that it is %v, at %v", res.GetNow().AsTime(), h.now)
+	}
 	var out []string
 	for _, e := range res.GetEntries() {
 		out = append(out, h.inShort(e))
@@ -107,6 +110,9 @@ func (h *harness) desk() *answersv1.ReadStatusDeskResponse {
 	h.t.Helper()
 	res, err := h.s.ReadStatusDesk(h.ben, nil)
 	h.ok(err)
+	if !res.GetNow().AsTime().Equal(h.now) {
+		h.t.Errorf("the desk says that it is %v, at %v", res.GetNow().AsTime(), h.now)
+	}
 	return res
 }
 
