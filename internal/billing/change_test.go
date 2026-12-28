@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/yacineoualid/innkeeper/internal/store/storetest"
+
 	"connectrpc.com/connect/v2"
 	"github.com/google/uuid"
 
@@ -276,6 +278,7 @@ func TestAnotherPeriod(t *testing.T) {
 	_, err = h.changes(h.ctx, h.anna, ids[0], month, true)
 	h.ok("take the smaller one at once", err)
 	h.want("the smaller one", h.newest(h.anna), "Small 2028-03-15 to 2028-04-09 8.39 EUR") // 26 of 31 days
+	storetest.Happened(t, h.st, "customer.created subscription.started bill.issued subscription.changed bill.issued bill.issued credit_note.issued subscription.changed bill.issued credit_note.issued subscription.changed bill.issued")
 }
 
 // TestChangeWithoutBills: where nobody said until when something is paid, only the plan

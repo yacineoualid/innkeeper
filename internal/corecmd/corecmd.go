@@ -48,6 +48,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/edges"
 	"github.com/yacineoualid/innkeeper/internal/firewall"
 	"github.com/yacineoualid/innkeeper/internal/guard"
+	"github.com/yacineoualid/innkeeper/internal/hooks"
 	"github.com/yacineoualid/innkeeper/internal/hosting"
 	"github.com/yacineoualid/innkeeper/internal/hosting/catalog"
 	"github.com/yacineoualid/innkeeper/internal/hosting/post"
@@ -455,6 +456,7 @@ type services struct {
 	leaving *leaving.Service
 	// programs are those of others (ADR-0057).
 	programs *programs.Service
+	hooks    *hooks.Service
 	shop     *shop.Service
 	jobs     *jobs.Runner
 	nodes    *nodes.Service
@@ -498,6 +500,7 @@ func (s *services) register(server *connect.Server, st *store.Store, log *slog.L
 	s.shop.Register(server)
 	s.ai.Register(server)
 	s.programs.Register(server)
+	s.hooks.Register(server)
 }
 
 // routes are the services' plain HTTP handlers, such as for downloads.
@@ -705,7 +708,8 @@ func newServices(ctx context.Context, o options, st *store.Store, keyring *secre
 		inside: inside,
 		advice: adviceSvc, sales: salesSvc, billing: billingSvc, reports: reportSvc, support: supportSvc, answers: answerSvc, domains: domainSvc, leaving: leavingSvc,
 		shop: shopSvc, programs: programs.New(st, programs.Config{PublicURL: o.publicURL, Keyring: keyring, Tell: noticeSvc.TellOwners}, log),
-		jobs: runner, nodes: nodeSvc, hosting: hostingSvc, backups: backupSvc, setup: setupSvc, monitor: monitorSvc, firewall: firewallSvc, guard: guardSvc, quota: quotaSvc, updates: updateSvc,
+		hooks: hooks.New(st, hooks.Config{PublicURL: o.publicURL, Keyring: keyring, Tell: noticeSvc.TellOwners}, log),
+		jobs:  runner, nodes: nodeSvc, hosting: hostingSvc, backups: backupSvc, setup: setupSvc, monitor: monitorSvc, firewall: firewallSvc, guard: guardSvc, quota: quotaSvc, updates: updateSvc,
 		access: accessSvc, customers: customerSvc, backIn: backInSvc, notices: noticeSvc,
 	}, nil
 }
@@ -847,6 +851,7 @@ func serve(ctx context.Context, o options, log *slog.Logger) int {
 	background.Go(func() { all.updates.Run(serveCtx) })
 	background.Go(func() { all.ai.Run(serveCtx) })
 	background.Go(func() { all.programs.Run(serveCtx) })
+	background.Go(func() { all.hooks.Run(serveCtx) })
 	background.Go(func() { all.ai.RunFirstLooks(serveCtx) })
 	background.Go(func() { all.updates.RunUpdates(serveCtx) })
 	agentErr := make(chan error, 1)

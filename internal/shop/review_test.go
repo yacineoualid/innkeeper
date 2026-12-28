@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/yacineoualid/innkeeper/internal/store/storetest"
+
 	"connectrpc.com/connect/v2"
 	"github.com/google/uuid"
 
@@ -296,6 +298,7 @@ func TestNobodyLooks(t *testing.T) {
 	if sent := h.post(); len(sent) != 1 || !strings.Contains(sent[0].Text, "could not accept") {
 		t.Errorf("sent %v", sent)
 	}
+	storetest.Happened(t, h.st, "order.waiting order.refused")
 }
 
 // TestBuyerCancels before anybody has looked. It works only then.
@@ -496,6 +499,7 @@ func TestTookBack(t *testing.T) {
 	if s := h.row(second).Signs; len(s) != 1 || !strings.Contains(s[0], "took a payment back") {
 		t.Errorf("the signs are %q", s)
 	}
+	storetest.Happened(t, h.st, "customer.created subscription.started bill.issued order.accepted payment.received bill.settled payment.taken_back bill.reopened order.waiting")
 }
 
 // TestWarnedOrder: a bank warns of a card while an order waits, and of one that was accepted.

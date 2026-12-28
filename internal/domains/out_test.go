@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/yacineoualid/innkeeper/internal/store/storetest"
+
 	"connectrpc.com/connect/v2"
 
 	domainv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/domain/v1"
@@ -118,6 +120,7 @@ func TestRunsOut(t *testing.T) {
 			if h.at(name).Asked("restore") != 0 {
 				t.Error("somebody wanted it back")
 			}
+			storetest.Happened(t, h.st, "customer.created project.created site.created subscription.started domain.registered subscription.ending domain.ran_out domain.ended subscription.ended")
 		})
 	}
 }
@@ -296,6 +299,9 @@ func TestPaidTooLate(t *testing.T) {
 		a.refused("give it up twice", give(), connect.CodeFailedPrecondition, "nothing to do")
 		_, err := h.s.RenewSoldDomain(h.ctx, &domainv1.RenewSoldDomainRequest{Id: a.id.String()})
 		a.refused("have it back without a contract", err, connect.CodeFailedPrecondition, "contract")
+		if back {
+			storetest.Happened(t, h.st, "customer.created project.created site.created subscription.started domain.registered bill.issued payment.received bill.settled domain.ran_out domain.recovered")
+		}
 	}
 }
 

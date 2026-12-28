@@ -228,6 +228,7 @@ func TestCustomers(t *testing.T) {
 	if got := h.audited("customers."); !slices.Equal(got, []string{"customers.created", "customers.renamed", "customers.removed", "customers.removed"}) {
 		t.Errorf("audited %q", got)
 	}
+	storetest.Happened(t, h.st, "customer.created customer.created project.created customer.changed project.removed customer.removed customer.removed")
 }
 
 func TestMoveProject(t *testing.T) {

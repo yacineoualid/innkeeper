@@ -689,6 +689,7 @@ func TestDesk(t *testing.T) {
 	if details != `{"number": "`+number+`"}` {
 		t.Errorf("the log has %s", details)
 	}
+	storetest.Happened(t, h.st, "customer.created customer.created project.created project.created ticket.opened ticket.opened ticket.opened ticket.opened site.created alert.began alert.ended ticket.answered ticket.closed ticket.removed")
 }
 
 // TestMeanwhile: nobody answers past what somebody else has just written, and what they wrote is kept.

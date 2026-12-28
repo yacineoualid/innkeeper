@@ -25,7 +25,7 @@ A key that somebody finds does whatever it can do, at any hour, and without a pa
 ### What programs can call
 
 1. **The contract says it of each method** (Q2). A method gets an option with its path and its *area*, such as DNS. Without one, no key can call it, whatever its rights. So a new method is closed to programs until somebody decides otherwise, as it is closed to people until its contract says who may call it.
-2. **144 of the 562 methods are in**: customers, projects, sites, DNS, mail, apps, databases, backups, what is sold, bills and payments, domains, tickets, and how the servers are.
+2. **145 methods are in** (of 577): customers, projects, sites, DNS, mail, apps, databases, backups, what is sold, bills and payments, domains, tickets, and how the servers are.
 3. **Never in**: the staff and their roles, passkeys and sessions, the settings, the recovery kit, keys and passwords of any kind that Innkeeper keeps, terminals, what is in files, looks at a customer's panel, language models, and programs themselves. A key can make no other key, and no person.
 4. **Paths as others have them**, below `/api/v1`: `GET /api/v1/projects/{projectId}/sites`. It is the same method that the page calls, with the same checks. In between is a small layer of our own, which makes a call of a path. Whoever likes types better uses the contract with the same key.
 5. **A description for tools and for people.** `/api/v1/openapi.json` is made from the contract (OpenAPI 3.1), with its words. A page in the console and in the panel shows it, with the area that each call needs.
@@ -48,12 +48,12 @@ A key that somebody finds does whatever it can do, at any hour, and without a pa
 
 ### What happened, for programs
 
-19. **A list of what happened**: a customer, a project, an order, a subscription, a bill, a payment, a domain, a ticket has come, changed or gone; a backup failed; something is wrong on a server, or is right again. About 30 kinds. Each entry is written together with the change itself, so none is lost and none is made up.
+19. **A list of what happened**: a customer, a project, an order, a subscription, a bill, a payment, a domain, a ticket has come, changed or gone; a backup failed; something is wrong on a server, or is right again. There are 44 kinds. Each entry is written together with the change itself, so none is lost and none is made up.
 20. **An entry has IDs, and nothing of people** (Q5): what kind, when, which project, which customer. Whoever wants to know more asks with a key, and gets what that key may see. So no name and no sum goes to an address that somebody mistyped, and it does not matter if two entries arrive in the wrong order.
 21. **Two ways to hear of it.** A program asks for all since the last one that it knows, for up to 30 days. Or Innkeeper calls an address of the program: a *webhook*.
 22. **Signed as others do it.** Webhooks go by [Standard Webhooks](https://github.com/standard-webhooks/standard-webhooks/blob/main/spec/standard-webhooks.md), for which there are libraries in most languages. Each address has a secret of its own. If it is changed, both count for a day.
-23. **If nobody answers**, it tries again ten times over three days, later each time. If an address has failed for five days, it is turned off, and the owners get an email. Meanwhile it gets one try at a time, so a dead one costs nothing and holds up nobody.
-24. **It cannot be used to reach inside.** Only `https`, and only public addresses. That is checked at the moment of connecting, so a name that changes its address does not help. An owner can allow a machine in their own network by name. This server itself, and what clouds have at `169.254.169.254`, never. It does not go where an answer sends it.
+23. **If nobody answers**, it tries ten times within three days, later each time. If an address has failed for five days, it is turned off, and the owners get an email. Meanwhile it gets one try at a time, so a dead one costs nothing and holds up nobody.
+24. **It cannot be used to reach inside.** Only `https`, and only public addresses. That is checked at the moment of connecting, so a name that changes its address does not help. An owner can allow a machine in their own network by name. What clouds have at `169.254.169.254`, never. This server itself only at its public address and port 443, where every visitor comes, too: so a site that runs here can take webhooks. It does not go where an answer sends it.
 25. **The page shows each delivery** for 30 days: what was sent, what came back, and *Send again*. *Try it* sends an entry that says that it is a trial.
 26. **They are for the host at first** (Q4).
 
@@ -79,7 +79,7 @@ A key that somebody finds does whatever it can do, at any hour, and without a pa
 - **The layer for paths** is `internal/rest`: Go's own router, and about 300 lines that put path, query and body into the method's request. [Vanguard](https://pkg.go.dev/connectrpc.com/vanguard) does that too, and much more. It says of itself that it is not stable yet.
 - **A program is a row among the users**, without an email address and without a passkey, so everything that says who did something works as it is. It has a role of its own, `program`, in the host's organisation or in a customer. Lists of people, notices, and the counts of owners leave it out.
 - **`internal/programs`** has programs and keys, and `internal/hooks` what happened and the webhooks. The contract is `innkeeper.program.v1`.
-- **What happened** comes from the audit log's own function, for each action that is on a list, and from four places that write no audit event, such as alerts. The audit log is written one change after the other, so the numbers of the list have no gaps that fill up later.
+- **What happened** is written by triggers of the database, on the tables themselves. The design had the audit log's own function do it. But some changes have no audit event, some events do not name what they are about, and a new part of Innkeeper could forget it. One place gives out the order afterwards, one transaction at a time: two changes that overlap could otherwise have a program miss one.
 - Tables: `programs`, `program_keys`, `program_answers` (sealed, for a day), `happenings`, `hooks`, `hook_deliveries`.
 - **Tests**: every method is called with a key that has nothing ticked, with one that has the wrong area, and as a customer's program about somebody else's project. The OpenAPI document is compared with the one before. A made-up receiver answers too late, too much, somewhere else, and from an address inside.
 

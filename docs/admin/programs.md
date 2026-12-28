@@ -80,6 +80,10 @@ Then a program does not know whether the customer was made. **Send an `Idempoten
 
 New calls and new fields come without notice, so **a program must not mind fields that it does not know**. What is there stays as it is: our checks compare each change with what was there before. Until Innkeeper 1.0 we may have to break that. Then the release notes say so one release before.
 
+### To hear of what happens
+
+A program need not ask again and again whether something is new. It can ask for [what happened](webhooks.md#the-list) since the last time, or have you call it with a [webhook](webhooks.md).
+
 ## Your customers' programs
 
 A customer's owners can make programs, too, on their page **Programs**. Those see that customer's projects and bills and nothing of others: the same check decides as for people. They can be for one project only, and then have no part in bills.

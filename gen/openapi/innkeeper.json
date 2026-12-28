@@ -75,6 +75,10 @@
   {
    "name": "Tickets",
    "description": "What customers asked, and the answers. Never what they sent as a secret."
+  },
+  {
+   "name": "What happened",
+   "description": "That something happened, such as a new customer or a payment: with IDs, and nothing of people."
   }
  ],
  "paths": {
@@ -3857,6 +3861,77 @@
        "application/json": {
         "schema": {
          "type": "object"
+        }
+       }
+      },
+      "description": "It was done."
+     },
+     "default": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      },
+      "description": "It was not done."
+     }
+    }
+   }
+  },
+  "/events": {
+   "get": {
+    "operationId": "readEvents",
+    "tags": [
+     "What happened"
+    ],
+    "summary": "Returns what happened in the last 30 days, the oldest first: with IDs, and nothing of people",
+    "description": "Ask again with the ID of the last event that you got, and you get all that came since. If that event is not there any more, you have missed some, and get an error.",
+    "x-innkeeper-needs": {
+     "area": "events",
+     "level": "see",
+     "for": [
+      "host"
+     ]
+    },
+    "parameters": [
+     {
+      "name": "after",
+      "in": "query",
+      "description": "The ID of the last event that you know. Empty for the first that there is.",
+      "schema": {
+       "type": "string"
+      }
+     },
+     {
+      "name": "most",
+      "in": "query",
+      "description": "How many at most: up to 1000, and 100 if you do not say.",
+      "schema": {
+       "type": "integer",
+       "format": "int64",
+       "minimum": 0
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "events": {
+           "type": "array",
+           "items": {
+            "$ref": "#/components/schemas/Event"
+           }
+          },
+          "more": {
+           "type": "boolean",
+           "description": "There are more already: ask again."
+          }
+         }
         }
        }
       },
@@ -10457,6 +10532,31 @@
    }
   }
  },
+ "webhooks": {
+  "event": {
+   "post": {
+    "description": "What happened, as we send it to the addresses that the host's owners have chosen. It goes by Standard Webhooks (https://www.standardwebhooks.com), with the headers webhook-id, webhook-timestamp and webhook-signature. Look at the signature before you believe it. The same event can come twice, with the same ID, and events can come in another order.",
+    "operationId": "event",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Event"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "2XX": {
+      "description": "It has arrived. With anything else, it comes again."
+     }
+    },
+    "security": [],
+    "summary": "Tells you what happened"
+   }
+  }
+ },
  "components": {
   "securitySchemes": {
    "key": {
@@ -11972,6 +12072,45 @@
      "value": {
       "type": "string",
       "description": "A setting's value; empty for a secret, which is never shown."
+     }
+    }
+   },
+   "Event": {
+    "type": "object",
+    "description": "Event is something that happened. A webhook has the same in its body.",
+    "properties": {
+     "data": {
+      "$ref": "#/components/schemas/EventData"
+     },
+     "id": {
+      "type": "string",
+      "description": "The same one can come twice. It has the same ID then."
+     },
+     "timestamp": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "type": {
+      "type": "string",
+      "description": "What happened, such as \"bill.settled\". There is: customer.created, customer.changed, customer.removed, project.created, project.changed, project.moved, project.suspended, project.resumed, project.removed, project.restored, site.created, site.removed, site.restored, order.waiting, order.accepted, order.refused, order.lapsed, subscription.started, subscription.changed, subscription.ending, subscription.goes_on, subscription.ended, bill.issued, bill.settled, bill.reopened, credit_note.issued, payment.received, payment.takenBack, refund.made, domain.registered, domain.renewed, domain.ran_out, domain.recovered, domain.failed, domain.ended, ticket.opened, ticket.customer_wrote, ticket.answered, ticket.closed, ticket.removed, backup.incomplete, backup.failed, alert.began, alert.ended."
+     }
+    }
+   },
+   "EventData": {
+    "type": "object",
+    "description": "EventData says what an event is about, with IDs only.",
+    "properties": {
+     "customerId": {
+      "type": "string",
+      "description": "Whose it is. Empty if it is nobody's."
+     },
+     "id": {
+      "type": "string",
+      "description": "Of what the type names before its dot: of the bill for \"bill.settled\"."
+     },
+     "projectId": {
+      "type": "string",
+      "description": "Empty if it is about no single project."
      }
     }
    },

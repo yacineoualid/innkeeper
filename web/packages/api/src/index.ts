@@ -60,6 +60,7 @@ export * from "./gen/innkeeper/node/v1/node_pb.ts";
 export * from "./gen/innkeeper/notice/v1/notice_pb.ts";
 export * from "./gen/innkeeper/options/v1/options_pb.ts";
 export * from "./gen/innkeeper/plan/v1/plan_pb.ts";
+export * from "./gen/innkeeper/program/v1/hooks_pb.ts";
 export * from "./gen/innkeeper/program/v1/program_pb.ts";
 export * from "./gen/innkeeper/quota/v1/quota_pb.ts";
 export * from "./gen/innkeeper/report/v1/report_pb.ts";

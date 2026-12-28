@@ -704,6 +704,17 @@ type GuardSetting struct {
 	Enabled   bool
 }
 
+type Happening struct {
+	Seq        int64
+	ID         uuid.UUID
+	N          pgtype.Int8
+	Kind       string
+	At         time.Time
+	SubjectID  uuid.UUID
+	CustomerID *uuid.UUID
+	ProjectID  *uuid.UUID
+}
+
 type HelpPage struct {
 	ID            uuid.UUID
 	Slug          string
@@ -726,6 +737,40 @@ type HelpPicture struct {
 	Kind    string
 	Content []byte
 	AddedAt time.Time
+}
+
+type Hook struct {
+	ID           uuid.UUID
+	Name         string
+	Url          string
+	Kinds        []string
+	Inside       bool
+	Secret       []byte
+	OldSecret    []byte
+	OldUntil     *time.Time
+	CreatedBy    *uuid.UUID
+	CreatedAt    time.Time
+	WorkedAt     *time.Time
+	FailingSince *time.Time
+	Failures     int32
+	PauseUntil   *time.Time
+	StoppedAt    *time.Time
+	StoppedFor   string
+}
+
+type HookDelivery struct {
+	ID          uuid.UUID
+	HookID      uuid.UUID
+	HappeningID *uuid.UUID
+	CreatedAt   time.Time
+	State       string
+	NextAt      *time.Time
+	Tries       int32
+	TriedAt     *time.Time
+	Status      pgtype.Int4
+	Problem     string
+	Answer      string
+	TookMs      pgtype.Int4
 }
 
 type HostingAccount struct {

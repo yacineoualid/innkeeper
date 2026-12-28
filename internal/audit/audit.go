@@ -51,6 +51,12 @@ const (
 	ActionProgramGoesOn           = "programs.goes_on"
 	ActionProgramRemoved          = "programs.removed"
 	ActionProgramsForCustomers    = "programs.for_customers"
+	ActionHookCreated             = "programs.hook_created"
+	ActionHookChanged             = "programs.hook_changed"
+	ActionHookSecret              = "programs.hook_secret_changed" //nolint:gosec // an action name, not a credential
+	ActionHookStopped             = "programs.hook_stopped"
+	ActionHookGoesOn              = "programs.hook_goes_on"
+	ActionHookRemoved             = "programs.hook_removed"
 	ActionCustomerKnown           = "customers.known"
 	ActionCustomerNew             = "customers.new_again"
 	ActionCustomerCreated         = "customers.created"

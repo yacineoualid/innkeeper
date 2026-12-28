@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/yacineoualid/innkeeper/internal/store/storetest"
+
 	"connectrpc.com/connect/v2"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -357,4 +359,5 @@ func TestSuspendForTheLaw(t *testing.T) {
 	if _, err := h.h.ResumeAccount(h.owner, &hostingv1.ResumeAccountRequest{Id: shop}); err != nil || len(told) != 3 || !strings.HasPrefix(told[2], "Ihr Projekt shop läuft weiter") {
 		t.Errorf("it goes on: %q, %v", told, err)
 	}
+	storetest.Happened(t, h.st, "customer.created project.created project.suspended project.resumed")
 }

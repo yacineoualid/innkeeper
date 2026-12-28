@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/yacineoualid/innkeeper/internal/store/storetest"
+
 	"connectrpc.com/connect/v2"
 	"github.com/google/uuid"
 
@@ -440,6 +442,7 @@ func TestWithdrawBeforeATransfer(t *testing.T) {
 	if w := h.withdrawal(); w.State != "done" || w.Back != 0 {
 		t.Errorf("in the end: %+v", w)
 	}
+	storetest.Happened(t, h.st, "customer.created subscription.started bill.issued order.accepted credit_note.issued bill.settled order.lapsed subscription.ended")
 }
 
 // TestWithdrawAfterATransfer: Innkeeper cannot send a transfer, so the staff do.

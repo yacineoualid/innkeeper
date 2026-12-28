@@ -255,7 +255,7 @@ func TestList(t *testing.T) {
 		return out, l
 	}
 	names, l := ls(olive, "")
-	if !slices.Equal(names, []string{"Books"}) || len(l.GetAreas()) != 14 || l.GetMost() != mostOfHost || l.GetUrl() != "https://panel.example.com/api/v1" || len(l.GetProjects()) != 1 || l.GetProjects()[0].GetName() != "own" {
+	if !slices.Equal(names, []string{"Books"}) || len(l.GetAreas()) != 15 || l.GetMost() != mostOfHost || l.GetUrl() != "https://panel.example.com/api/v1" || len(l.GetProjects()) != 1 || l.GetProjects()[0].GetName() != "own" {
 		t.Errorf("the host's: %v, %v", names, l)
 	}
 	names, l = ls(anna, h.bakery.String())
