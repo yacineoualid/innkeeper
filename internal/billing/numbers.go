@@ -299,7 +299,7 @@ func then(subs []db.LivingSubscriptionsRow, prices []db.ProductPrice) []db.Livin
 		// It begins anew, at the price of the list, and without what the old one had.
 		n := r
 		n.ProductPrice = prices[i]
-		n.Subscription.ID = uuid.New()
+		n.Subscription.ID, n.Subscription.StartedAt = uuid.New(), sub.EndsOn.AddDate(0, 0, 1)
 		n.Subscription.BilledTo, n.Subscription.EndsOn, n.Subscription.BecomesPriceID = sub.EndsOn, nil, nil
 		n.Subscription.Fresh, n.Subscription.AgreedAmount.Valid, n.Subscription.VoucherLeft.Valid = false, false, false
 		n.Subscription.Anchor.Int16, n.Subscription.Anchor.Valid = int16(sub.EndsOn.AddDate(0, 0, 1).Day()), true //nolint:gosec // a day of a month

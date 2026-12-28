@@ -79,6 +79,45 @@ func TestBillsForDomains(t *testing.T) {
 	h.want("a year later", h.newest(h.anna), "Domain tulips.de 2029-01-04 to 2030-01-03 11.90 EUR")
 }
 
+// TestBillsForDomainRegisteredLater: an order can wait for some days, and then the registrar's year
+// begins later than that of the contract. The bill comes when the page of renewals says so, 30 days
+// before the contract's next year, and the reminder a week before that.
+func TestBillsForDomainRegisteredLater(t *testing.T) {
+	h := newHarness(t) // it is 4 January 2027
+	_, year := h.product("domain", ".com", "year", 1190, 0)
+	h.automatic(7)
+	h.domain(h.anna, year, "tulips.com", ymd(2028, 1, 20))
+	h.run()
+	h.paysAll(h.anna)
+	_, err := h.s.SaveReminders(h.ctx, &billingv1.SaveRemindersRequest{Days: 14})
+	h.ok("remind them", err)
+	for _, day := range []struct {
+		on             time.Time
+		letters, bills int
+	}{{ymd(2027, 11, 27), 0, 1}, {ymd(2027, 11, 28), 1, 1}, {ymd(2027, 12, 4), 0, 1}, {ymd(2027, 12, 5), 0, 2}} {
+		h.now = day.on.Add(10 * time.Hour)
+		res, err := h.s.ReadRenewals(h.ctx, &billingv1.ReadRenewalsRequest{CustomerId: h.anna.String()})
+		h.ok("read what comes", err)
+		if on := res.GetComing()[0].GetBillOn().AsTime(); on != ymd(2027, 12, 5) {
+			t.Errorf("the page says that the bill comes on %s", on)
+		}
+		h.wrote = nil
+		h.run()
+		if n := len(h.bills(h.anna)); n != day.bills {
+			t.Errorf("on %s, there are %d bills, want %d", day.on, n, day.bills)
+		}
+		letters := 0
+		for _, w := range h.wrote {
+			if strings.Contains(w, "tulips.com") {
+				letters++
+			}
+		}
+		if letters != day.letters {
+			t.Errorf("on %s, there are %d letters, want %d: %v", day.on, letters, day.letters, h.wrote)
+		}
+	}
+}
+
 // TestLateBillForDomain: whoever is billed late has a week to pay, and somebody whose host takes less
 // than that has that. With other things on the same bill, the domain's day counts.
 func TestLateBillForDomain(t *testing.T) {

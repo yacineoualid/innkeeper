@@ -25,6 +25,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/auth"
 	"github.com/yacineoualid/innkeeper/internal/hosting/suspend"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
+	"github.com/yacineoualid/innkeeper/internal/ledger/ledgertest"
 	"github.com/yacineoualid/innkeeper/internal/mailer"
 	"github.com/yacineoualid/innkeeper/internal/pay/stripe/stripetest"
 	"github.com/yacineoualid/innkeeper/internal/sales"
@@ -710,22 +711,5 @@ func TestMadeUpYears(t *testing.T) {
 // sums looks whether the ledger, the bills and the accounts say the same.
 func (h *harness) sums(step int) {
 	h.t.Helper()
-	for what, sql := range map[string]string{
-		"all sides are zero together": `SELECT coalesce(sum(amount), 0) FROM ledger_entries`,
-		"the income is that of the bills": `SELECT coalesce((SELECT sum(amount) FROM ledger_entries WHERE account = 'income'), 0)
-			+ coalesce((SELECT sum(CASE kind WHEN 'invoice' THEN net ELSE -net END) FROM invoices WHERE number IS NOT NULL), 0)`,
-		"the tax is that of the bills": `SELECT coalesce((SELECT sum(amount) FROM ledger_entries WHERE account = 'tax'), 0)
-			+ coalesce((SELECT sum(CASE kind WHEN 'invoice' THEN tax ELSE -tax END) FROM invoices WHERE number IS NOT NULL), 0)`,
-		"no bill is paid twice":           `SELECT count(*) FROM (SELECT invoice_id FROM ledger_entries WHERE invoice_id IS NOT NULL GROUP BY invoice_id HAVING sum(amount) < 0) x`,
-		"no bill is owed more than it is": `SELECT count(*) FROM (SELECT e.invoice_id FROM ledger_entries e JOIN invoices i ON i.id = e.invoice_id GROUP BY e.invoice_id, i.gross HAVING sum(e.amount) > i.gross) x`,
-		"nobody has credit beside an open bill": `SELECT count(*) FROM (SELECT customer_id FROM ledger_entries GROUP BY customer_id
-			HAVING sum(amount) FILTER (WHERE account = 'credit') < 0 AND sum(amount) FILTER (WHERE account = 'receivable') > 0) x`,
-		"no more is taken back than was billed": `SELECT count(*) FROM (SELECT i.id FROM invoices i JOIN invoices n ON n.corrects_id = i.id GROUP BY i.id HAVING sum(n.net) > i.net OR sum(n.tax) > i.tax) x`,
-		"the lines are the net":                 `SELECT count(*) FROM (SELECT i.id FROM invoices i JOIN invoice_lines l ON l.invoice_id = i.id GROUP BY i.id HAVING sum(l.net) <> i.net) x`,
-		"the taxes are the tax":                 `SELECT count(*) FROM (SELECT i.id FROM invoices i JOIN invoice_taxes x ON x.invoice_id = i.id GROUP BY i.id HAVING sum(x.tax) <> i.tax OR sum(x.net) <> i.net) x`,
-	} {
-		if n := h.number(sql); n != 0 {
-			h.t.Fatalf("step %d: %s: off by %d", step, what, n)
-		}
-	}
+	ledgertest.Check(h.t, h.st.Pool(), fmt.Sprintf("step %d", step))
 }

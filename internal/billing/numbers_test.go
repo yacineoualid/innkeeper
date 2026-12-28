@@ -269,6 +269,9 @@ func TestNumbersToCome(t *testing.T) {
 	_, err = h.changes(h.ctx, h.anna, ids[0], month, false)
 	h.ok("change to the smaller plan", err)
 	h.same2("with a smaller plan to come", come(), "03 0.00, 04 10.00, 05 10.00, 06 10.00, 07 10.00, 08 10.00, 09 10.00, 10 10.00, 11 10.00, 12 10.00, 01 210.00, 02 10.00")
+	// Its first bill comes on the day on which it begins, and the others two weeks ahead.
+	h.automatic(14)
+	h.same2("two weeks ahead", come(), "03 0.00, 04 20.00, 05 10.00, 06 10.00, 07 10.00, 08 10.00, 09 10.00, 10 10.00, 11 10.00, 12 210.00, 01 10.00, 02 10.00")
 	c := h.euros()
 	h.same2("what ends with a smaller plan to come", cents(c.GetEnding())+" of "+cents(c.GetMonthly()), "0.00 of 46.67")
 }
