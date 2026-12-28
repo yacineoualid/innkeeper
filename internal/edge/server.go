@@ -184,7 +184,9 @@ func (c Config) tls() map[string]any {
 		maps.Copy(m, more)
 		return m
 	}
-	policies := []any{map[string]any{"issuers": []any{issuer(nil)}, "on_demand": true}}
+	policies := []any{map[string]any{
+		"issuers": []any{issuer(nil)}, "on_demand": true, "get_certificate": []any{map[string]any{"via": "innkeeper"}},
+	}}
 	out := map[string]any{}
 	if len(c.Wildcards) > 0 {
 		byDNS := map[string]any{"challenges": map[string]any{"dns": map[string]any{

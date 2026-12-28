@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"flag"
+	"io"
 	"math/rand"
 	"os"
 	"path/filepath"
@@ -226,6 +227,11 @@ func TestReadRefuses(t *testing.T) {
 			m, err := Read(bytes.NewReader(archive(t, true, c.entries...)), c.lim)
 			if !errors.Is(err, c.want) {
 				t.Fatalf("err = %v, want %v (manifest %+v)", err, c.want, m)
+			}
+			// Whoever walks through it is not led out of it either.
+			err = opened(t, archive(t, true, c.entries...)).Walk(c.lim, func(string, *tar.Header, io.Reader) error { return nil })
+			if errors.Is(c.want, ErrUnsafe) && !errors.Is(err, ErrUnsafe) {
+				t.Errorf("Walk: %v", err)
 			}
 		})
 	}

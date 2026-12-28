@@ -16,6 +16,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -38,6 +39,8 @@ type fakeEngine struct {
 	// data is what is in each database, as far as restores go.
 	data map[string]string
 	load func(db string) error
+	// foreign is what another server wrote, by database.
+	foreign map[string]string
 	// watcher looks at its connections; nil for a server that does not answer.
 	watcher database.Watcher
 	watches int
@@ -62,6 +65,15 @@ func (f *fakeEngine) Reset(_ context.Context, name string) error {
 	f.calls = append(f.calls, "reset "+name)
 	delete(f.data, name)
 	return f.fail
+}
+
+func (f *fakeEngine) LoadForeign(_ context.Context, name string, from io.Reader, _ *syscall.Credential) (dump.Foreign, error) {
+	b, err := io.ReadAll(from)
+	if f.foreign == nil {
+		f.foreign = map[string]string{}
+	}
+	f.foreign[name] = string(b)
+	return dump.Foreign{Expected: 1, Tables: 1}, err
 }
 
 func (f *fakeEngine) Load(_ context.Context, r dump.LoadRequest) error {

@@ -52,10 +52,6 @@ func (s *Server) Load(ctx context.Context, r dump.LoadRequest) error {
 	if _, err := checkName(r.Database); err != nil {
 		return err
 	}
-	fam, err := familyOf(s.OS)
-	if err != nil {
-		return err
-	}
 	f, err := r.Open(DumpSuffix)
 	if err != nil {
 		return err
@@ -66,16 +62,10 @@ func (s *Server) Load(ctx context.Context, r dump.LoadRequest) error {
 		return err
 	}
 	defer func() { _ = s.DropTemporaryUser(context.WithoutCancel(ctx), user) }()
-	//nolint:gosec // no shell, and the names were checked
-	cmd := exec.CommandContext(ctx, filepath.Join(filepath.Dir(layouts[fam].binary), "pg_restore"),
-		"--host="+SocketDir, "--port="+strconv.Itoa(Port), "--username="+user, "--no-password", "--role="+r.Database,
-		"--no-owner", "--no-privileges", "--single-transaction", "--exit-on-error", "--dbname="+r.Database)
-	cmd.Dir = "/"
-	cmd.Env = []string{"PATH=/usr/bin:/bin", "LANG=C.UTF-8", "PGPASSWORD=" + password, "PGCONNECT_TIMEOUT=30"}
-	if r.As != nil {
-		cmd.SysProcAttr = &syscall.SysProcAttr{Credential: r.As}
+	cmd, err := s.restoreCommand(ctx, r.Database, user, password, r.As, "--single-transaction", "--exit-on-error")
+	if err != nil {
+		return err
 	}
-	cmd.WaitDelay = 10 * time.Second
 	stderr := &dump.Tail{}
 	cmd.Stdin, cmd.Stderr = f, stderr
 	if err := cmd.Run(); err != nil {
@@ -88,6 +78,27 @@ func (s *Server) Load(ctx context.Context, r dump.LoadRequest) error {
 		return fmt.Errorf("pg_restore: %w", err)
 	}
 	return nil
+}
+
+// restoreCommand is pg_restore, which reads an archive and loads it into a
+// database as a user, in the database's owner role.
+func (s *Server) restoreCommand(ctx context.Context, db, user, password string, as *syscall.Credential, more ...string) (*exec.Cmd, error) {
+	fam, err := familyOf(s.OS)
+	if err != nil {
+		return nil, err
+	}
+	//nolint:gosec // no shell, and the names were checked
+	cmd := exec.CommandContext(ctx, filepath.Join(filepath.Dir(layouts[fam].binary), "pg_restore"), append([]string{
+		"--host=" + SocketDir, "--port=" + strconv.Itoa(Port), "--username=" + user, "--no-password", "--role=" + db,
+		"--no-owner", "--no-privileges", "--dbname=" + db,
+	}, more...)...)
+	cmd.Dir = "/"
+	cmd.Env = []string{"PATH=/usr/bin:/bin", "LANG=C.UTF-8", "PGPASSWORD=" + password, "PGCONNECT_TIMEOUT=30"}
+	if as != nil {
+		cmd.SysProcAttr = &syscall.SysProcAttr{Credential: as}
+	}
+	cmd.WaitDelay = 10 * time.Second
+	return cmd, nil
 }
 
 // Script writes a dump as SQL, for psql. pg_restore only reads the archive for

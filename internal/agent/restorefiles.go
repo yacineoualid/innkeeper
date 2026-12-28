@@ -541,25 +541,31 @@ func unpackInCage(sd Systemd) func(ctx context.Context, uid uint32, dir string, 
 	return func(ctx context.Context, uid uint32, dir string, how backup.Unpacking, archive io.Reader) error {
 		//nolint:contextcheck // it is stopped below when ctx ends
 		sh := inCage(sd, uid, "innkeeper-restore-"+randomHex(6), "TERM=dumb", append([]string{"--"}, backup.UnpackCommand(dir, how)...)...)
-		stderr := &dump.Tail{}
-		sh.cmd.Stdin, sh.cmd.Stderr, sh.cmd.WaitDelay = archive, stderr, 10*time.Second
-		if err := sh.cmd.Start(); err != nil {
-			return fmt.Errorf("start the unpacking: %w", err)
-		}
-		ended := context.AfterFunc(ctx, func() {
-			sh.stop()
-			_ = sh.cmd.Process.Kill()
-		})
-		err := sh.cmd.Wait()
-		ended()
-		switch {
-		case ctx.Err() != nil:
-			return ctx.Err()
-		case err != nil && stderr.String() != "":
-			return errors.New(strings.TrimPrefix(stderr.String(), "innkeeperd: "))
-		}
-		return err
+		return runUnpack(ctx, sh, archive, nil)
 	}
+}
+
+// runUnpack runs a program that unpacks an archive, until it or ctx ends, and
+// keeps what it writes in said, if that is given.
+func runUnpack(ctx context.Context, sh shell, archive io.Reader, said io.Writer) error {
+	stderr := &dump.Tail{}
+	sh.cmd.Stdin, sh.cmd.Stdout, sh.cmd.Stderr, sh.cmd.WaitDelay = archive, said, stderr, 10*time.Second
+	if err := sh.cmd.Start(); err != nil {
+		return fmt.Errorf("start the unpacking: %w", err)
+	}
+	ended := context.AfterFunc(ctx, func() {
+		sh.stop()
+		_ = sh.cmd.Process.Kill()
+	})
+	err := sh.cmd.Wait()
+	ended()
+	switch {
+	case ctx.Err() != nil:
+		return ctx.Err()
+	case err != nil && stderr.String() != "":
+		return errors.New(strings.TrimPrefix(stderr.String(), "innkeeperd: "))
+	}
+	return err
 }
 
 // putFiles has what was gathered take its place.

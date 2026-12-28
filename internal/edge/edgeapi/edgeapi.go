@@ -260,6 +260,14 @@ type Certificate struct {
 	NotAfter time.Time `json:"not_after"`
 }
 
+// Brought is a certificate that a site had on another server (ADR-0060).
+type Brought struct {
+	// Owner names the project that brought it: it goes with the project.
+	Owner string `json:"owner"`
+	// PEM is its key, the certificate, and those of the authorities above it.
+	PEM string `json:"pem"`
+}
+
 // Above is the name for all names beside a host that a certificate may have instead of the
 // host's own: *.example.com for shop.example.com.
 func Above(host string) string {
@@ -366,6 +374,21 @@ func (c *Client) Certificates(ctx context.Context) ([]Certificate, error) {
 	var out []Certificate
 	err := c.do(ctx, http.MethodGet, "/certificates", nil, &out)
 	return out, err
+}
+
+// Bring has the edge use a certificate from another server until a week before it
+// ends, for those of its names that are sites here.
+func (c *Client) Bring(ctx context.Context, b Brought) error {
+	body, err := json.Marshal(b)
+	if err != nil {
+		return err
+	}
+	return c.do(ctx, http.MethodPut, "/brought", body, nil)
+}
+
+// ForgetBrought forgets the certificates that a project brought.
+func (c *Client) ForgetBrought(ctx context.Context, owner string) error {
+	return c.do(ctx, http.MethodDelete, "/brought?owner="+url.QueryEscape(owner), nil, nil)
 }
 
 // Challenges returns the records that the certificate authority wants to see now.

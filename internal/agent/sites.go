@@ -43,6 +43,10 @@ type SiteEdge interface {
 	PutRoutes(ctx context.Context, routes []edgeapi.Route) error
 	EmptyCache(ctx context.Context, site string) error
 	EmptyAccountCache(ctx context.Context, account uint32) error
+	// Bring has it use a certificate from another server, and ForgetBrought
+	// forgets those of a project.
+	Bring(ctx context.Context, b edgeapi.Brought) error
+	ForgetBrought(ctx context.Context, owner string) error
 }
 
 // Modes of a site's directories (ADR-0017, ADR-0020): the web servers'

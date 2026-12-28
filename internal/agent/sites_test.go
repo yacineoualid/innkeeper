@@ -30,6 +30,21 @@ type fakeSiteEdge struct {
 	err    error
 	// emptied are the sites and accounts whose pages were forgotten.
 	emptied []string
+	// brought are the certificates from other servers, by owner.
+	brought map[string][]string
+}
+
+func (f *fakeSiteEdge) Bring(_ context.Context, b edgeapi.Brought) error {
+	if f.brought == nil {
+		f.brought = map[string][]string{}
+	}
+	f.brought[b.Owner] = append(f.brought[b.Owner], b.PEM)
+	return f.err
+}
+
+func (f *fakeSiteEdge) ForgetBrought(_ context.Context, owner string) error {
+	delete(f.brought, owner)
+	return f.err
 }
 
 func (f *fakeSiteEdge) EmptyCache(_ context.Context, site string) error {

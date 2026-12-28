@@ -74,9 +74,16 @@ func Read(r io.Reader, lim Limits) (*Manifest, error) {
 func (a *Archive) Read(lim Limits) (*Manifest, error) { return a.read(lim, nil) }
 
 func (a *Archive) read(lim Limits, w watcher) (*Manifest, error) {
-	lim = lim.withDefaults()
+	s, err := a.scan(lim, w)
+	if err != nil {
+		return nil, err
+	}
+	return s.m, nil
+}
+
+func (a *Archive) scan(lim Limits, w watcher) (*scanner, error) {
 	m := &Manifest{Compressed: a.Kind == KindGzip, Folder: a.Kind == KindFolder, Parts: a.Parts}
-	s := newScanner(m, lim)
+	s := newScanner(m, lim.withDefaults())
 	s.watch = w
 	if err := s.all(a.Source, ""); err != nil {
 		return nil, err
@@ -84,7 +91,10 @@ func (a *Archive) read(lim Limits, w watcher) (*Manifest, error) {
 	if s.entries == 0 {
 		return nil, fmt.Errorf("%w: the archive is empty", ErrFormat)
 	}
-	return s.finish()
+	if _, err := s.finish(); err != nil {
+		return nil, err
+	}
+	return s, nil
 }
 
 // watcher is told of all that an archive holds, besides the scanner: the
@@ -168,10 +178,13 @@ type scanner struct {
 	autorespond map[string]bool     // addresses with an autoresponder
 	pgsql       []Database
 	mysql       []Database
+	sshKeys     []byte
+	secrets     map[string][]byte // of database users, by name and host
 
 	warnings []string
 	dropped  int
 	watch    watcher
+	walk     WalkFunc
 }
 
 type mailEtc struct{ passwd, shadow, quota []byte }
@@ -194,6 +207,7 @@ func newScanner(m *Manifest, lim Limits) *scanner {
 		mailEtc:     map[string]*mailEtc{},
 		mailboxes:   map[string]*mailbox{},
 		autorespond: map[string]bool{},
+		secrets:     map[string][]byte{},
 	}
 }
 
@@ -314,11 +328,17 @@ func (s *scanner) entry(h *tar.Header, r io.Reader) error {
 
 	switch h.Typeflag {
 	case tar.TypeDir:
+		if s.walk != nil {
+			return s.walk(rel, h, nil)
+		}
 		if home {
 			s.m.Home.Dirs++
 		}
 	case tar.TypeSymlink:
 		s.links[rel] = true
+		if s.walk != nil {
+			return s.walk(rel, h, nil)
+		}
 		if !home {
 			s.warn("%s is a symbolic link; it is ignored", rel)
 			return nil
@@ -345,6 +365,11 @@ func (s *scanner) entry(h *tar.Header, r io.Reader) error {
 		if l := s.beneathLink(target); l != "" {
 			return fmt.Errorf("%w: hard link %q points beneath the symbolic link %q", ErrUnsafe, rel, l)
 		}
+		if s.walk != nil {
+			below := *h
+			below.Linkname = target
+			return s.walk(rel, &below, nil)
+		}
 		if !home || !strings.HasPrefix(target, "homedir/") {
 			s.warn("%s is a hard link to %s; it is ignored", rel, target)
 			return nil
@@ -358,6 +383,9 @@ func (s *scanner) entry(h *tar.Header, r io.Reader) error {
 			// The home directory as an archive of its own. Its files count,
 			// not the archive.
 			return s.all(tar.NewReader(r), strings.TrimPrefix(s.top+"/homedir/", "/"))
+		}
+		if s.walk != nil {
+			return s.walk(rel, h, r)
 		}
 		s.bytes += h.Size
 		it.Bytes += h.Size
@@ -374,6 +402,9 @@ func (s *scanner) entry(h *tar.Header, r io.Reader) error {
 		}
 		return s.metaFile(rel, top, sub, h, r)
 	case tar.TypeChar, tar.TypeBlock, tar.TypeFifo:
+		if s.walk != nil {
+			return s.walk(rel, h, nil)
+		}
 		if home {
 			s.m.Home.Special++
 		}
@@ -495,6 +526,7 @@ func (s *scanner) homeFile(sub string, h *tar.Header, r io.Reader) error {
 		if err != nil {
 			return err
 		}
+		s.sshKeys = b
 		s.m.SSHKeys = countLines(b, func(l string) bool { return !strings.HasPrefix(l, "#") })
 	case len(parts) == 2 && parts[0] == ".autorespond":
 		a := strings.TrimSuffix(strings.TrimSuffix(parts[1], ".json"), ".conf")

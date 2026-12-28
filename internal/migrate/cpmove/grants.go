@@ -3,6 +3,7 @@
 package cpmove
 
 import (
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"maps"
@@ -112,11 +113,15 @@ func quoted(s string) (string, int, error) {
 		switch {
 		case c == '\\' && q != '`' && i+1 < len(s):
 			i++
-			switch s[i] {
+			switch c := s[i]; c {
 			case '_', '%':
 				b.WriteByte('\\') // MySQL keeps \_ and \% as they are
+				b.WriteByte(c)
+			case '0', 'b', 'n', 'r', 't', 'Z': // as hashes of MySQL 8 have them
+				b.WriteByte(map[byte]byte{'0': 0, 'b': '\b', 'n': '\n', 'r': '\r', 't': '\t', 'Z': 26}[c])
+			default:
+				b.WriteByte(c)
 			}
-			b.WriteByte(s[i])
 		case c == q && i+1 < len(s) && s[i+1] == q:
 			b.WriteByte(q)
 			i++
@@ -207,22 +212,44 @@ func (p *grantParser) auth(u *DatabaseUser, st []token, i int) int {
 	switch {
 	case i+2 < len(st) && st[i].is("BY") && st[i+1].is("PASSWORD") && st[i+2].kind == tokString:
 		u.PasswordScheme = HashScheme(st[i+2].text)
+		p.keep(u, st[i+2])
 		return i + 3
 	case i+1 < len(st) && st[i].is("BY") && st[i+1].kind == tokString:
 		u.PasswordScheme = "plaintext"
+		p.keep(u, st[i+1])
 		return i + 2
-	case i+1 < len(st) && st[i].is("WITH") && st[i+1].name():
+	case i+1 < len(st) && (st[i].is("WITH") || st[i].is("VIA")) && st[i+1].name(): // VIA is MariaDB's
 		u.PasswordScheme = pluginScheme(st[i+1].text)
 		i += 2
-		if i+1 < len(st) && (st[i].is("AS") || st[i].is("BY")) {
+		if i+1 < len(st) && (st[i].is("AS") || st[i].is("USING") || st[i].is("BY")) {
 			if st[i].is("BY") {
 				u.PasswordScheme = "plaintext"
 			}
+			p.keep(u, st[i+1])
 			i += 2
 		}
 		return i
 	}
 	return i
+}
+
+// maxSecret is longer than any hash.
+const maxSecret = 512
+
+// keep notes a user's hash or password for an import (Contents), which may be
+// written as a string or as a number such as 0x2441.
+func (p *grantParser) keep(u *DatabaseUser, t token) {
+	secret := []byte(t.text)
+	if hexed, ok := strings.CutPrefix(t.text, "0x"); ok && t.kind == tokWord {
+		b, err := hex.DecodeString(hexed)
+		if err != nil {
+			return
+		}
+		secret = b
+	}
+	if len(secret) <= maxSecret {
+		p.s.secrets[u.Name+"\x00"+u.Host] = secret
+	}
 }
 
 func pluginScheme(plugin string) string {

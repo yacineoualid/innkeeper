@@ -46,8 +46,11 @@ func certificates(storage string) ([]edgeapi.Certificate, error) {
 		}
 		out = append(out, edgeapi.Certificate{Host: host, Issuer: c.Issuer.CommonName, NotAfter: c.NotAfter.UTC()})
 	}
-	slices.SortFunc(out, func(a, b edgeapi.Certificate) int {
-		return cmp.Or(a.NotAfter.Compare(b.NotAfter), cmp.Compare(a.Host, b.Host))
-	})
+	slices.SortFunc(out, soonest)
 	return out, nil
+}
+
+// soonest compares two certificates: the one that ends first comes first.
+func soonest(a, b edgeapi.Certificate) int {
+	return cmp.Or(a.NotAfter.Compare(b.NotAfter), cmp.Compare(a.Host, b.Host))
 }

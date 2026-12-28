@@ -72,6 +72,9 @@ type restores struct {
 	// waitDatabase is how long a new database may take to be there.
 	waitDatabase time.Duration
 
+	// moving reports whether an account is moved here, or any with "".
+	moving func(acct string) bool
+
 	mu     sync.Mutex // taken after backups.mu
 	states map[string]*restoreState
 	loaded bool
@@ -231,8 +234,15 @@ func (r *restores) change(acct string, st *restoreState, change func()) error {
 
 var errRemoved = errors.New("the project was removed")
 
-// goesOn reports whether something is put back into an account.
+// goesOn reports whether something is put back into an account, or all of it is
+// moved here.
 func (r *restores) goesOn(acct string) bool {
+	return r.moving != nil && r.moving(acct) || r.puts(acct)
+}
+
+// puts reports whether something of a backup is put back into an account, and
+// nothing else.
+func (r *restores) puts(acct string) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.load()
@@ -242,6 +252,9 @@ func (r *restores) goesOn(acct string) bool {
 
 // goesOnAnywhere reports whether anything is being put back.
 func (r *restores) goesOnAnywhere() bool {
+	if r.moving != nil && r.moving("") {
+		return true
+	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.load()
@@ -534,6 +547,9 @@ func (r *restores) start(q *agentv1.StartRestoreRequest) *agentv1.AgentResponse 
 	}
 	if r.backups.goesOnLocked(acct) {
 		return refusal(agentv1.AgentError_CODE_BUSY, "the project is being backed up")
+	}
+	if r.moving != nil && r.moving(acct) {
+		return refusal(agentv1.AgentError_CODE_BUSY, "the project is being moved here")
 	}
 	err = os.RemoveAll(r.dir(acct))
 	if err == nil {

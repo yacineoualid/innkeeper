@@ -14,8 +14,8 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/hosting/site"
 )
 
-// A held project's data is still to come back from a backup (ADR-0028, decision
-// 11). A site that met an empty database could offer strangers its app's
+// A held project's data is still to come, from a backup (ADR-0028, decision 11)
+// or from another server (ADR-0060). A site that met an empty database could offer strangers its app's
 // installer, and a program that finds its files missing gives up. So until the
 // control plane says that all is there, its sites are closed to visitors,
 // nothing of it runs, and nobody signs in as it.
@@ -30,7 +30,7 @@ var heldLock = make([]byte, 32)
 
 const (
 	reasonHeld       = "Restoring"
-	messageHeld      = "the project waits for its data from a backup"
+	messageHeld      = "the project waits for its data"
 	reasonSuspended  = "Suspended"
 	messageSuspended = "the project is suspended"
 )
@@ -211,5 +211,5 @@ func (r *requests) refuseResting(req *agentv1.AgentRequest) *agentv1.AgentRespon
 		// that yet, and will in a moment.
 		return requestError(req, agentv1.AgentError_CODE_BUSY, "the server has not heard yet that the project may run again")
 	}
-	return requestError(req, agentv1.AgentError_CODE_INVALID, "the project waits for its data from a backup: nothing can be done in it until that is there")
+	return requestError(req, agentv1.AgentError_CODE_INVALID, "the project waits for its data: nothing can be done in it until that is there")
 }
