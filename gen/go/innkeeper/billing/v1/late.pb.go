@@ -1292,10 +1292,11 @@ const file_innkeeper_billing_v1_late_proto_rawDesc = "" +
 	"\x13LATE_WAIT_OLD_BOOKS\x10\x05\x12\x17\n" +
 	"\x13LATE_WAIT_NO_ANSWER\x10\x06\x12\x16\n" +
 	"\x12LATE_WAIT_TRANSFER\x10\a\x12\x18\n" +
-	"\x14LATE_WAIT_OTHER_BILL\x10\b2\xd9\x05\n" +
-	"\vLateService\x12l\n" +
-	"\bListLate\x12%.innkeeper.billing.v1.ListLateRequest\x1a&.innkeeper.billing.v1.ListLateResponse\"\x11\xd2\xf3\x18\n" +
-	"sales.read\x90\x02\x01\x12z\n" +
+	"\x14LATE_WAIT_OTHER_BILL\x10\b2\xf2\x05\n" +
+	"\vLateService\x12\x84\x01\n" +
+	"\bListLate\x12%.innkeeper.billing.v1.ListLateRequest\x1a&.innkeeper.billing.v1.ListLateResponse\")\xd2\xf3\x18\n" +
+	"sales.read\xea\xf3\x18\x14\n" +
+	"\x05bills\x12\v/late-bills\x90\x02\x01\x12z\n" +
 	"\rSaveLateRules\x12*.innkeeper.billing.v1.SaveLateRulesRequest\x1a+.innkeeper.billing.v1.SaveLateRulesResponse\"\x10\xd2\xf3\x18\fsales.manage\x12w\n" +
 	"\fGiveMoreTime\x12).innkeeper.billing.v1.GiveMoreTimeRequest\x1a*.innkeeper.billing.v1.GiveMoreTimeResponse\"\x10\xd2\xf3\x18\fsales.manage\x12n\n" +
 	"\tRemindNow\x12&.innkeeper.billing.v1.RemindNowRequest\x1a'.innkeeper.billing.v1.RemindNowResponse\"\x10\xd2\xf3\x18\fsales.manage\x12\x89\x01\n" +

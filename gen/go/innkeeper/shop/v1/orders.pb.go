@@ -1713,16 +1713,19 @@ const file_innkeeper_shop_v1_orders_proto_rawDesc = "" +
 	"\x12NEED_KIND_RENEWALS\x10\x0f\x12\x15\n" +
 	"\x11NEED_KIND_BACKUPS\x10\x10\x12\x1c\n" +
 	"\x18NEED_KIND_SITE_ADDRESSES\x10\x11\x12\x16\n" +
-	"\x12NEED_KIND_PREPARED\x10\x122\x8e\a\n" +
+	"\x12NEED_KIND_PREPARED\x10\x122\xee\a\n" +
 	"\fOrderService\x12f\n" +
 	"\bReadShop\x12\".innkeeper.shop.v1.ReadShopRequest\x1a#.innkeeper.shop.v1.ReadShopResponse\"\x11\xd2\xf3\x18\n" +
 	"sales.read\x90\x02\x01\x12b\n" +
-	"\aSetShop\x12!.innkeeper.shop.v1.SetShopRequest\x1a\".innkeeper.shop.v1.SetShopResponse\"\x10\xd2\xf3\x18\fsales.manage\x12l\n" +
+	"\aSetShop\x12!.innkeeper.shop.v1.SetShopRequest\x1a\".innkeeper.shop.v1.SetShopResponse\"\x10\xd2\xf3\x18\fsales.manage\x12\x83\x01\n" +
 	"\n" +
-	"ListOrders\x12$.innkeeper.shop.v1.ListOrdersRequest\x1a%.innkeeper.shop.v1.ListOrdersResponse\"\x11\xd2\xf3\x18\n" +
-	"sales.read\x90\x02\x01\x12n\n" +
-	"\vAcceptOrder\x12%.innkeeper.shop.v1.AcceptOrderRequest\x1a&.innkeeper.shop.v1.AcceptOrderResponse\"\x10\xd2\xf3\x18\fsales.manage\x12n\n" +
-	"\vRefuseOrder\x12%.innkeeper.shop.v1.RefuseOrderRequest\x1a&.innkeeper.shop.v1.RefuseOrderResponse\"\x10\xd2\xf3\x18\fsales.manage\x12u\n" +
+	"ListOrders\x12$.innkeeper.shop.v1.ListOrdersRequest\x1a%.innkeeper.shop.v1.ListOrdersResponse\"(\xd2\xf3\x18\n" +
+	"sales.read\xea\xf3\x18\x13\n" +
+	"\bproducts\x12\a/orders\x90\x02\x01\x12\x91\x01\n" +
+	"\vAcceptOrder\x12%.innkeeper.shop.v1.AcceptOrderRequest\x1a&.innkeeper.shop.v1.AcceptOrderResponse\"3\xd2\xf3\x18\fsales.manage\xea\xf3\x18\x1f\n" +
+	"\bproducts\x1a\x13/orders/{id}/accept\x12\x91\x01\n" +
+	"\vRefuseOrder\x12%.innkeeper.shop.v1.RefuseOrderRequest\x1a&.innkeeper.shop.v1.RefuseOrderResponse\"3\xd2\xf3\x18\fsales.manage\xea\xf3\x18\x1f\n" +
+	"\bproducts\x1a\x13/orders/{id}/refuse\x12u\n" +
 	"\rListUnwelcome\x12'.innkeeper.shop.v1.ListUnwelcomeRequest\x1a(.innkeeper.shop.v1.ListUnwelcomeResponse\"\x11\xd2\xf3\x18\n" +
 	"sales.read\x90\x02\x01\x12q\n" +
 	"\fAddUnwelcome\x12&.innkeeper.shop.v1.AddUnwelcomeRequest\x1a'.innkeeper.shop.v1.AddUnwelcomeResponse\"\x10\xd2\xf3\x18\fsales.manage\x12z\n" +

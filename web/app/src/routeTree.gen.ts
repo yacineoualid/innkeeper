@@ -30,6 +30,7 @@ import { Route as ConsoleCustomersRouteImport } from './routes/console/customers
 import { Route as ConsoleGuardRouteImport } from './routes/console/guard'
 import { Route as ConsoleJobsRouteImport } from './routes/console/jobs'
 import { Route as ConsolePlansRouteImport } from './routes/console/plans'
+import { Route as ConsoleProgramsRouteImport } from './routes/console/programs'
 import { Route as ConsoleReportsRouteImport } from './routes/console/reports'
 import { Route as ConsoleServersRouteImport } from './routes/console/servers'
 import { Route as ConsoleSettingsRouteImport } from './routes/console/settings'
@@ -42,6 +43,7 @@ import { Route as PanelNewsRouteImport } from './routes/panel/news'
 import { Route as PanelOrderRouteImport } from './routes/panel/order'
 import { Route as PanelPeopleRouteImport } from './routes/panel/people'
 import { Route as PanelProductsRouteImport } from './routes/panel/products'
+import { Route as PanelProgramsRouteImport } from './routes/panel/programs'
 import { Route as PrototypesPanelRouteImport } from './routes/prototypes/panel'
 import { Route as ConsoleAnswersNewsRouteImport } from './routes/console/answers.news'
 import { Route as ConsoleAnswersStatusRouteImport } from './routes/console/answers.status'
@@ -165,6 +167,11 @@ const ConsolePlansRoute = ConsolePlansRouteImport.update({
   path: '/plans',
   getParentRoute: () => ConsoleRouteRoute,
 } as any)
+const ConsoleProgramsRoute = ConsoleProgramsRouteImport.update({
+  id: '/programs',
+  path: '/programs',
+  getParentRoute: () => ConsoleRouteRoute,
+} as any)
 const ConsoleReportsRoute = ConsoleReportsRouteImport.update({
   id: '/reports',
   path: '/reports',
@@ -223,6 +230,11 @@ const PanelPeopleRoute = PanelPeopleRouteImport.update({
 const PanelProductsRoute = PanelProductsRouteImport.update({
   id: '/products',
   path: '/products',
+  getParentRoute: () => PanelRouteRoute,
+} as any)
+const PanelProgramsRoute = PanelProgramsRouteImport.update({
+  id: '/programs',
+  path: '/programs',
   getParentRoute: () => PanelRouteRoute,
 } as any)
 const PrototypesPanelRoute = PrototypesPanelRouteImport.update({
@@ -339,6 +351,7 @@ export interface FileRoutesByFullPath {
   '/console/guard': typeof ConsoleGuardRoute
   '/console/jobs': typeof ConsoleJobsRoute
   '/console/plans': typeof ConsolePlansRoute
+  '/console/programs': typeof ConsoleProgramsRoute
   '/console/reports': typeof ConsoleReportsRoute
   '/console/servers': typeof ConsoleServersRoute
   '/console/settings': typeof ConsoleSettingsRoute
@@ -350,6 +363,7 @@ export interface FileRoutesByFullPath {
   '/panel/order': typeof PanelOrderRoute
   '/panel/people': typeof PanelPeopleRoute
   '/panel/products': typeof PanelProductsRoute
+  '/panel/programs': typeof PanelProgramsRoute
   '/prototypes/panel': typeof PrototypesPanelRoute
   '/console/': typeof ConsoleIndexRoute
   '/panel/': typeof PanelIndexRoute
@@ -389,6 +403,7 @@ export interface FileRoutesByTo {
   '/console/guard': typeof ConsoleGuardRoute
   '/console/jobs': typeof ConsoleJobsRoute
   '/console/plans': typeof ConsolePlansRoute
+  '/console/programs': typeof ConsoleProgramsRoute
   '/console/reports': typeof ConsoleReportsRoute
   '/console/servers': typeof ConsoleServersRoute
   '/console/settings': typeof ConsoleSettingsRoute
@@ -400,6 +415,7 @@ export interface FileRoutesByTo {
   '/panel/order': typeof PanelOrderRoute
   '/panel/people': typeof PanelPeopleRoute
   '/panel/products': typeof PanelProductsRoute
+  '/panel/programs': typeof PanelProgramsRoute
   '/prototypes/panel': typeof PrototypesPanelRoute
   '/console': typeof ConsoleIndexRoute
   '/panel': typeof PanelIndexRoute
@@ -442,6 +458,7 @@ export interface FileRoutesById {
   '/console/guard': typeof ConsoleGuardRoute
   '/console/jobs': typeof ConsoleJobsRoute
   '/console/plans': typeof ConsolePlansRoute
+  '/console/programs': typeof ConsoleProgramsRoute
   '/console/reports': typeof ConsoleReportsRoute
   '/console/servers': typeof ConsoleServersRoute
   '/console/settings': typeof ConsoleSettingsRoute
@@ -453,6 +470,7 @@ export interface FileRoutesById {
   '/panel/order': typeof PanelOrderRoute
   '/panel/people': typeof PanelPeopleRoute
   '/panel/products': typeof PanelProductsRoute
+  '/panel/programs': typeof PanelProgramsRoute
   '/prototypes/panel': typeof PrototypesPanelRoute
   '/console/': typeof ConsoleIndexRoute
   '/panel/': typeof PanelIndexRoute
@@ -496,6 +514,7 @@ export interface FileRouteTypes {
     | '/console/guard'
     | '/console/jobs'
     | '/console/plans'
+    | '/console/programs'
     | '/console/reports'
     | '/console/servers'
     | '/console/settings'
@@ -507,6 +526,7 @@ export interface FileRouteTypes {
     | '/panel/order'
     | '/panel/people'
     | '/panel/products'
+    | '/panel/programs'
     | '/prototypes/panel'
     | '/console/'
     | '/panel/'
@@ -546,6 +566,7 @@ export interface FileRouteTypes {
     | '/console/guard'
     | '/console/jobs'
     | '/console/plans'
+    | '/console/programs'
     | '/console/reports'
     | '/console/servers'
     | '/console/settings'
@@ -557,6 +578,7 @@ export interface FileRouteTypes {
     | '/panel/order'
     | '/panel/people'
     | '/panel/products'
+    | '/panel/programs'
     | '/prototypes/panel'
     | '/console'
     | '/panel'
@@ -598,6 +620,7 @@ export interface FileRouteTypes {
     | '/console/guard'
     | '/console/jobs'
     | '/console/plans'
+    | '/console/programs'
     | '/console/reports'
     | '/console/servers'
     | '/console/settings'
@@ -609,6 +632,7 @@ export interface FileRouteTypes {
     | '/panel/order'
     | '/panel/people'
     | '/panel/products'
+    | '/panel/programs'
     | '/prototypes/panel'
     | '/console/'
     | '/panel/'
@@ -794,6 +818,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ConsolePlansRouteImport
       parentRoute: typeof ConsoleRouteRoute
     }
+    '/console/programs': {
+      id: '/console/programs'
+      path: '/programs'
+      fullPath: '/console/programs'
+      preLoaderRoute: typeof ConsoleProgramsRouteImport
+      parentRoute: typeof ConsoleRouteRoute
+    }
     '/console/reports': {
       id: '/console/reports'
       path: '/reports'
@@ -876,6 +907,13 @@ declare module '@tanstack/react-router' {
       path: '/products'
       fullPath: '/panel/products'
       preLoaderRoute: typeof PanelProductsRouteImport
+      parentRoute: typeof PanelRouteRoute
+    }
+    '/panel/programs': {
+      id: '/panel/programs'
+      path: '/programs'
+      fullPath: '/panel/programs'
+      preLoaderRoute: typeof PanelProgramsRouteImport
       parentRoute: typeof PanelRouteRoute
     }
     '/prototypes/panel': {
@@ -1010,6 +1048,7 @@ interface ConsoleRouteRouteChildren {
   ConsoleGuardRoute: typeof ConsoleGuardRoute
   ConsoleJobsRoute: typeof ConsoleJobsRoute
   ConsolePlansRoute: typeof ConsolePlansRoute
+  ConsoleProgramsRoute: typeof ConsoleProgramsRoute
   ConsoleReportsRoute: typeof ConsoleReportsRoute
   ConsoleServersRoute: typeof ConsoleServersRoute
   ConsoleSettingsRoute: typeof ConsoleSettingsRoute
@@ -1038,6 +1077,7 @@ const ConsoleRouteRouteChildren: ConsoleRouteRouteChildren = {
   ConsoleGuardRoute: ConsoleGuardRoute,
   ConsoleJobsRoute: ConsoleJobsRoute,
   ConsolePlansRoute: ConsolePlansRoute,
+  ConsoleProgramsRoute: ConsoleProgramsRoute,
   ConsoleReportsRoute: ConsoleReportsRoute,
   ConsoleServersRoute: ConsoleServersRoute,
   ConsoleSettingsRoute: ConsoleSettingsRoute,
@@ -1068,6 +1108,7 @@ interface PanelRouteRouteChildren {
   PanelOrderRoute: typeof PanelOrderRoute
   PanelPeopleRoute: typeof PanelPeopleRoute
   PanelProductsRoute: typeof PanelProductsRoute
+  PanelProgramsRoute: typeof PanelProgramsRoute
   PanelIndexRoute: typeof PanelIndexRoute
   PanelHelpTicketIdRoute: typeof PanelHelpTicketIdRoute
   PanelBillsIndexRoute: typeof PanelBillsIndexRoute
@@ -1084,6 +1125,7 @@ const PanelRouteRouteChildren: PanelRouteRouteChildren = {
   PanelOrderRoute: PanelOrderRoute,
   PanelPeopleRoute: PanelPeopleRoute,
   PanelProductsRoute: PanelProductsRoute,
+  PanelProgramsRoute: PanelProgramsRoute,
   PanelIndexRoute: PanelIndexRoute,
   PanelHelpTicketIdRoute: PanelHelpTicketIdRoute,
   PanelBillsIndexRoute: PanelBillsIndexRoute,

@@ -863,6 +863,9 @@ SELECT oid::regclass::text FROM t ORDER BY 1`)
 		if strings.HasPrefix(table, "status_") {
 			continue // about servers, by way of their alerts
 		}
+		if strings.HasPrefix(table, "program") {
+			continue // the customer's, or the host's: a key that was ended does not come back with a backup
+		}
 		if table == "reported_projects" {
 			continue // the staff's: the customer does not read what was reported, and when
 		}

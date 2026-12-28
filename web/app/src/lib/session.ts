@@ -46,6 +46,8 @@ export const Permission = {
   SupportRead: "support.read",
   SupportAnswer: "support.answer",
   AnswersManage: "answers.manage",
+  /** Programs of others and their keys (ADR-0057): a customer's owners for their own. */
+  ProgramsManage: "programs.manage",
 } as const;
 
 export type PermissionName = (typeof Permission)[keyof typeof Permission];

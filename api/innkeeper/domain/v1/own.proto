@@ -18,11 +18,19 @@ service OwnDomainService {
   rpc ListOwnDomains(ListOwnDomainsRequest) returns (ListOwnDomainsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "billing.read";
+    option (innkeeper.options.v1.program) = {
+      area: "domains"
+      get: "/customers/{customer_id}/domains"
+    };
   }
   // ReadOwnDomain returns one with its holder. If the registrar did not say within some minutes
   // how it is, it is asked.
   rpc ReadOwnDomain(ReadOwnDomainRequest) returns (ReadOwnDomainResponse) {
     option (innkeeper.options.v1.permission) = "billing.read";
+    option (innkeeper.options.v1.program) = {
+      area: "domains"
+      get: "/customers/{customer_id}/domains/{id}"
+    };
   }
   // LeadOwnDomain has a domain lead to a project here, or to name servers elsewhere. That takes a
   // while, and about two days if its DNS is signed and is to be elsewhere. To where it leads

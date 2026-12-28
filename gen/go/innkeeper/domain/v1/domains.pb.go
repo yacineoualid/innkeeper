@@ -1799,13 +1799,15 @@ const file_innkeeper_domain_v1_domains_proto_rawDesc = "" +
 	"\x16MOVE_NEEDS_UNSPECIFIED\x10\x00\x12\x13\n" +
 	"\x0fMOVE_NEEDS_CODE\x10\x01\x12\x15\n" +
 	"\x11MOVE_NEEDS_UNLOCK\x10\x02\x12\x14\n" +
-	"\x10MOVE_NEEDS_AGAIN\x10\x032\xbc\n" +
+	"\x10MOVE_NEEDS_AGAIN\x10\x032\xf7\n" +
 	"\n" +
-	"\x11SoldDomainService\x12\x7f\n" +
-	"\x0fListSoldDomains\x12+.innkeeper.domain.v1.ListSoldDomainsRequest\x1a,.innkeeper.domain.v1.ListSoldDomainsResponse\"\x11\xd2\xf3\x18\n" +
-	"sales.read\x90\x02\x01\x12~\n" +
-	"\x0fRetrySoldDomain\x12+.innkeeper.domain.v1.RetrySoldDomainRequest\x1a,.innkeeper.domain.v1.RetrySoldDomainResponse\"\x10\xd2\xf3\x18\fsales.manage\x12~\n" +
-	"\x0fRenewSoldDomain\x12+.innkeeper.domain.v1.RenewSoldDomainRequest\x1a,.innkeeper.domain.v1.RenewSoldDomainResponse\"\x10\xd2\xf3\x18\fsales.manage\x12{\n" +
+	"\x11SoldDomainService\x12\x96\x01\n" +
+	"\x0fListSoldDomains\x12+.innkeeper.domain.v1.ListSoldDomainsRequest\x1a,.innkeeper.domain.v1.ListSoldDomainsResponse\"(\xd2\xf3\x18\n" +
+	"sales.read\xea\xf3\x18\x13\n" +
+	"\adomains\x12\b/domains\x90\x02\x01\x12~\n" +
+	"\x0fRetrySoldDomain\x12+.innkeeper.domain.v1.RetrySoldDomainRequest\x1a,.innkeeper.domain.v1.RetrySoldDomainResponse\"\x10\xd2\xf3\x18\fsales.manage\x12\xa0\x01\n" +
+	"\x0fRenewSoldDomain\x12+.innkeeper.domain.v1.RenewSoldDomainRequest\x1a,.innkeeper.domain.v1.RenewSoldDomainResponse\"2\xd2\xf3\x18\fsales.manage\xea\xf3\x18\x1e\n" +
+	"\adomains\x1a\x13/domains/{id}/renew\x12{\n" +
 	"\x0eSeenSoldDomain\x12*.innkeeper.domain.v1.SeenSoldDomainRequest\x1a+.innkeeper.domain.v1.SeenSoldDomainResponse\"\x10\xd2\xf3\x18\fsales.manage\x12\x84\x01\n" +
 	"\x11SaveDomainRenewal\x12-.innkeeper.domain.v1.SaveDomainRenewalRequest\x1a..innkeeper.domain.v1.SaveDomainRenewalResponse\"\x10\xd2\xf3\x18\fsales.manage\x12\x81\x01\n" +
 	"\x10GiveUpSoldDomain\x12,.innkeeper.domain.v1.GiveUpSoldDomainRequest\x1a-.innkeeper.domain.v1.GiveUpSoldDomainResponse\"\x10\xd2\xf3\x18\fsales.manage\x12\x85\x01\n" +

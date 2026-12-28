@@ -1,0 +1,232 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.program.v1;
+
+import "google/protobuf/timestamp.proto";
+import "innkeeper/options/v1/options.proto";
+
+// ProgramService looks after programs of others and their keys (ADR-0057). A
+// program is somebody of its own: with a name in the audit log, and without a
+// passkey. It is the host's, or a customer's.
+service ProgramService {
+  // ListPrograms returns the programs of a customer, or those of the host.
+  rpc ListPrograms(ListProgramsRequest) returns (ListProgramsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "programs.manage";
+  }
+  // CreateProgram makes a program with its first key.
+  rpc CreateProgram(CreateProgramRequest) returns (CreateProgramResponse) {
+    option (innkeeper.options.v1.permission) = "programs.manage";
+    option (innkeeper.options.v1.step_up) = true;
+  }
+  // ChangeProgram gives a program another name, and says anew what it may do.
+  rpc ChangeProgram(ChangeProgramRequest) returns (ChangeProgramResponse) {
+    option (innkeeper.options.v1.permission) = "programs.manage";
+    option (innkeeper.options.v1.step_up) = true;
+  }
+  // AddKey makes one more key. A program has two at most, so that one can be
+  // changed without a gap.
+  rpc AddKey(AddKeyRequest) returns (AddKeyResponse) {
+    option (innkeeper.options.v1.permission) = "programs.manage";
+    option (innkeeper.options.v1.step_up) = true;
+  }
+  // EndKey ends a key at once.
+  rpc EndKey(EndKeyRequest) returns (EndKeyResponse) {
+    option (innkeeper.options.v1.permission) = "programs.manage";
+  }
+  // StopProgram has all keys of a program do nothing until somebody lets it go
+  // on. If the host stopped it, only the host can.
+  rpc StopProgram(StopProgramRequest) returns (StopProgramResponse) {
+    option (innkeeper.options.v1.permission) = "programs.manage";
+  }
+  // LetProgramGoOn is the way back.
+  rpc LetProgramGoOn(LetProgramGoOnRequest) returns (LetProgramGoOnResponse) {
+    option (innkeeper.options.v1.permission) = "programs.manage";
+    option (innkeeper.options.v1.step_up) = true;
+  }
+  // RemoveProgram ends all its keys for good. The audit log keeps its name.
+  rpc RemoveProgram(RemoveProgramRequest) returns (RemoveProgramResponse) {
+    option (innkeeper.options.v1.permission) = "programs.manage";
+  }
+  // SetCustomersPrograms says whether customers can have programs. If not, those
+  // that they have do nothing.
+  rpc SetCustomersPrograms(SetCustomersProgramsRequest) returns (SetCustomersProgramsResponse) {
+    option (innkeeper.options.v1.permission) = "settings.manage";
+    option (innkeeper.options.v1.step_up) = true;
+  }
+}
+
+// Level is how much a program may do in an area.
+enum Level {
+  LEVEL_UNSPECIFIED = 0;
+  // Look at things.
+  LEVEL_SEE = 1;
+  // Change them, too.
+  LEVEL_CHANGE = 2;
+  // Also what people have to confirm with their passkey, such as removing a
+  // project.
+  LEVEL_ALL = 3;
+}
+
+// May is what a program may do in one area.
+message May {
+  // The area's ID, such as "dns".
+  string area = 1;
+  Level level = 2;
+}
+
+// Area is a part of the interface.
+message Area {
+  string id = 1;
+  string name = 2;
+  // What belongs to it, for people.
+  string about = 3;
+  // The most that there is in it.
+  Level most = 4;
+  // What LEVEL_ALL has that LEVEL_CHANGE has not, for people. Empty if there is
+  // nothing.
+  string all = 5;
+  // The most that there is in it for a program that is for a single project.
+  // LEVEL_UNSPECIFIED if there is nothing.
+  Level most_in_project = 6;
+}
+
+// ProgramKey is a key, without the key itself.
+message ProgramKey {
+  string id = 1;
+  // How it ends, to tell it from others.
+  string ending = 2;
+  google.protobuf.Timestamp made_at = 3;
+  // Unset for one that does not end.
+  google.protobuf.Timestamp ends_at = 4;
+  // Unset if nobody has used it yet.
+  google.protobuf.Timestamp used_at = 5;
+  // The address from which it was used last.
+  string used_from = 6;
+}
+
+message ProgramOfOthers {
+  string id = 1;
+  string name = 2;
+  repeated May may = 3;
+  // The project that it is for. Empty for one that is for all.
+  string project_id = 4;
+  string project_name = 5;
+  // The project is somebody else's by now, or gone. The program can do nothing.
+  bool project_gone = 6;
+  // Addresses and networks from which its keys work. Empty for all.
+  repeated string only_from = 7;
+  repeated ProgramKey keys = 8;
+  google.protobuf.Timestamp made_at = 9;
+  string made_by = 10;
+  // Whoever made one of its keys is no longer somebody who could, and may have
+  // kept it.
+  bool maker_left = 11;
+  // Set while it is stopped.
+  google.protobuf.Timestamp stopped_at = 12;
+  bool stopped_by_host = 13;
+}
+
+message ListProgramsRequest {
+  // Empty for the host's programs.
+  string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
+}
+
+message ListProgramsResponse {
+  repeated ProgramOfOthers programs = 1;
+  // What can be ticked for a program here.
+  repeated Area areas = 2;
+  // Whether customers can have programs.
+  bool customers_can = 3;
+  // How many there can be here.
+  uint32 most = 4;
+  // The address below which all paths are, such as
+  // https://panel.example.com/api/v1.
+  string url = 5;
+  // The projects that one can be for.
+  repeated ProgramProject projects = 6;
+}
+
+message ProgramProject {
+  string id = 1;
+  string name = 2;
+}
+
+// KeyLife says how long a key is good.
+message KeyLife {
+  // From 1 to 3650. Leave it out only with no_end.
+  uint32 days = 1;
+  bool no_end = 2;
+}
+
+message CreateProgramRequest {
+  // Empty for one of the host's.
+  string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
+  string name = 2;
+  repeated May may = 3;
+  // Only for this project, which has to be the customer's.
+  string project_id = 4 [(innkeeper.options.v1.names) = NAMES_PART];
+  repeated string only_from = 5;
+  KeyLife key_life = 6;
+}
+
+message CreateProgramResponse {
+  ProgramOfOthers program = 1;
+  // The key. Nobody can read it again.
+  string key = 2;
+}
+
+message ChangeProgramRequest {
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_PROGRAM];
+  string name = 2;
+  repeated May may = 3;
+  repeated string only_from = 4;
+}
+
+message ChangeProgramResponse {
+  ProgramOfOthers program = 1;
+}
+
+message AddKeyRequest {
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_PROGRAM];
+  KeyLife key_life = 2;
+}
+
+message AddKeyResponse {
+  ProgramOfOthers program = 1;
+  // The key. Nobody can read it again.
+  string key = 2;
+}
+
+message EndKeyRequest {
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_PROGRAM];
+  string key_id = 2 [(innkeeper.options.v1.names) = NAMES_PART];
+}
+
+message EndKeyResponse {}
+
+message StopProgramRequest {
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_PROGRAM];
+}
+
+message StopProgramResponse {}
+
+message LetProgramGoOnRequest {
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_PROGRAM];
+}
+
+message LetProgramGoOnResponse {}
+
+message RemoveProgramRequest {
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_PROGRAM];
+}
+
+message RemoveProgramResponse {}
+
+message SetCustomersProgramsRequest {
+  bool can = 1;
+}
+
+message SetCustomersProgramsResponse {}

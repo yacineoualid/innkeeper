@@ -17,6 +17,10 @@ service CatalogService {
   rpc ListCatalogApps(ListCatalogAppsRequest) returns (ListCatalogAppsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "hosting.read";
+    option (innkeeper.options.v1.program) = {
+      area: "sites"
+      get: "/projects/{project_id}/catalog"
+    };
   }
   // InstallCatalogApp makes an app with passwords of its own, and a site
   // that leads to it. Either both are made, or nothing. An app that is
@@ -24,6 +28,10 @@ service CatalogService {
   // its server then installs it: Site.installation says how far it is.
   rpc InstallCatalogApp(InstallCatalogAppRequest) returns (InstallCatalogAppResponse) {
     option (innkeeper.options.v1.permission) = "hosting.manage";
+    option (innkeeper.options.v1.program) = {
+      area: "sites"
+      post: "/projects/{project_id}/catalog/{catalog_app_id}"
+    };
   }
   // RetryInstallation has the server try an installation that failed again.
   // Removing the site removes the installation, with its database.

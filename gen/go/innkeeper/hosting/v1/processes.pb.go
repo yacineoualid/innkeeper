@@ -2538,23 +2538,39 @@ const file_innkeeper_hosting_v1_processes_proto_rawDesc = "" +
 	"\x18PROCESS_RUN_STATE_FAILED\x10\x03\x12\x1f\n" +
 	"\x1bPROCESS_RUN_STATE_TIMED_OUT\x10\x04\x12#\n" +
 	"\x1fPROCESS_RUN_STATE_OUT_OF_MEMORY\x10\x05\x12\x1d\n" +
-	"\x19PROCESS_RUN_STATE_STOPPED\x10\x062\xce\x10\n" +
-	"\x0eProcessService\x12}\n" +
-	"\rListProcesses\x12*.innkeeper.hosting.v1.ListProcessesRequest\x1a+.innkeeper.hosting.v1.ListProcessesResponse\"\x13\xd2\xf3\x18\fhosting.read\x90\x02\x01\x12|\n" +
-	"\rCreateProcess\x12*.innkeeper.hosting.v1.CreateProcessRequest\x1a+.innkeeper.hosting.v1.CreateProcessResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12|\n" +
-	"\rUpdateProcess\x12*.innkeeper.hosting.v1.UpdateProcessRequest\x1a+.innkeeper.hosting.v1.UpdateProcessResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12|\n" +
-	"\rRemoveProcess\x12*.innkeeper.hosting.v1.RemoveProcessRequest\x1a+.innkeeper.hosting.v1.RemoveProcessResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\x97\x01\n" +
-	"\x16SetEnvironmentVariable\x123.innkeeper.hosting.v1.SetEnvironmentVariableRequest\x1a4.innkeeper.hosting.v1.SetEnvironmentVariableResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\xa0\x01\n" +
-	"\x19RemoveEnvironmentVariable\x126.innkeeper.hosting.v1.RemoveEnvironmentVariableRequest\x1a7.innkeeper.hosting.v1.RemoveEnvironmentVariableResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12y\n" +
-	"\fStartProcess\x12).innkeeper.hosting.v1.StartProcessRequest\x1a*.innkeeper.hosting.v1.StartProcessResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12v\n" +
-	"\vStopProcess\x12(.innkeeper.hosting.v1.StopProcessRequest\x1a).innkeeper.hosting.v1.StopProcessResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\x7f\n" +
-	"\x0eRestartProcess\x12+.innkeeper.hosting.v1.RestartProcessRequest\x1a,.innkeeper.hosting.v1.RestartProcessResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\x80\x01\n" +
-	"\x0eReadProcessLog\x12+.innkeeper.hosting.v1.ReadProcessLogRequest\x1a,.innkeeper.hosting.v1.ReadProcessLogResponse\"\x13\xd2\xf3\x18\fhosting.read\x90\x02\x01\x12s\n" +
+	"\x19PROCESS_RUN_STATE_STOPPED\x10\x062\x97\x14\n" +
+	"\x0eProcessService\x12\xa4\x01\n" +
+	"\rListProcesses\x12*.innkeeper.hosting.v1.ListProcessesRequest\x1a+.innkeeper.hosting.v1.ListProcessesResponse\":\xd2\xf3\x18\fhosting.read\xea\xf3\x18#\n" +
+	"\x04apps\x12\x1b/projects/{project_id}/apps\x90\x02\x01\x12\xa3\x01\n" +
+	"\rCreateProcess\x12*.innkeeper.hosting.v1.CreateProcessRequest\x1a+.innkeeper.hosting.v1.CreateProcessResponse\"9\xd2\xf3\x18\x0ehosting.manage\xea\xf3\x18#\n" +
+	"\x04apps\x1a\x1b/projects/{project_id}/apps\x12\x92\x01\n" +
+	"\rUpdateProcess\x12*.innkeeper.hosting.v1.UpdateProcessRequest\x1a+.innkeeper.hosting.v1.UpdateProcessResponse\"(\xd2\xf3\x18\x0ehosting.manage\xea\xf3\x18\x12\n" +
+	"\x04apps*\n" +
+	"/apps/{id}\x12\x92\x01\n" +
+	"\rRemoveProcess\x12*.innkeeper.hosting.v1.RemoveProcessRequest\x1a+.innkeeper.hosting.v1.RemoveProcessResponse\"(\xd2\xf3\x18\x0ehosting.manage\xea\xf3\x18\x12\n" +
+	"\x04apps2\n" +
+	"/apps/{id}\x12\xcc\x01\n" +
+	"\x16SetEnvironmentVariable\x123.innkeeper.hosting.v1.SetEnvironmentVariableRequest\x1a4.innkeeper.hosting.v1.SetEnvironmentVariableResponse\"G\xd2\xf3\x18\x0ehosting.manage\xea\xf3\x181\n" +
+	"\x04apps\")/projects/{project_id}/environment/{name}\x12\xd5\x01\n" +
+	"\x19RemoveEnvironmentVariable\x126.innkeeper.hosting.v1.RemoveEnvironmentVariableRequest\x1a7.innkeeper.hosting.v1.RemoveEnvironmentVariableResponse\"G\xd2\xf3\x18\x0ehosting.manage\xea\xf3\x181\n" +
+	"\x04apps2)/projects/{project_id}/environment/{name}\x12\x95\x01\n" +
+	"\fStartProcess\x12).innkeeper.hosting.v1.StartProcessRequest\x1a*.innkeeper.hosting.v1.StartProcessResponse\".\xd2\xf3\x18\x0ehosting.manage\xea\xf3\x18\x18\n" +
+	"\x04apps\x1a\x10/apps/{id}/start\x12\x91\x01\n" +
+	"\vStopProcess\x12(.innkeeper.hosting.v1.StopProcessRequest\x1a).innkeeper.hosting.v1.StopProcessResponse\"-\xd2\xf3\x18\x0ehosting.manage\xea\xf3\x18\x17\n" +
+	"\x04apps\x1a\x0f/apps/{id}/stop\x12\x9d\x01\n" +
+	"\x0eRestartProcess\x12+.innkeeper.hosting.v1.RestartProcessRequest\x1a,.innkeeper.hosting.v1.RestartProcessResponse\"0\xd2\xf3\x18\x0ehosting.manage\xea\xf3\x18\x1a\n" +
+	"\x04apps\x1a\x12/apps/{id}/restart\x12\x9a\x01\n" +
+	"\x0eReadProcessLog\x12+.innkeeper.hosting.v1.ReadProcessLogRequest\x1a,.innkeeper.hosting.v1.ReadProcessLogResponse\"-\xd2\xf3\x18\fhosting.read\xea\xf3\x18\x16\n" +
+	"\x04apps\x12\x0e/apps/{id}/log\x90\x02\x01\x12\x8d\x01\n" +
 	"\n" +
-	"RunProcess\x12'.innkeeper.hosting.v1.RunProcessRequest\x1a(.innkeeper.hosting.v1.RunProcessResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\x83\x01\n" +
-	"\x0fListProcessRuns\x12,.innkeeper.hosting.v1.ListProcessRunsRequest\x1a-.innkeeper.hosting.v1.ListProcessRunsResponse\"\x13\xd2\xf3\x18\fhosting.read\x90\x02\x01\x12y\n" +
-	"\fBuildProcess\x12).innkeeper.hosting.v1.BuildProcessRequest\x1a*.innkeeper.hosting.v1.BuildProcessResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\x86\x01\n" +
-	"\x10ReadProcessBuild\x12-.innkeeper.hosting.v1.ReadProcessBuildRequest\x1a..innkeeper.hosting.v1.ReadProcessBuildResponse\"\x13\xd2\xf3\x18\fhosting.read\x90\x02\x01\x12\x85\x01\n" +
+	"RunProcess\x12'.innkeeper.hosting.v1.RunProcessRequest\x1a(.innkeeper.hosting.v1.RunProcessResponse\",\xd2\xf3\x18\x0ehosting.manage\xea\xf3\x18\x16\n" +
+	"\x04apps\x1a\x0e/apps/{id}/run\x12\x9e\x01\n" +
+	"\x0fListProcessRuns\x12,.innkeeper.hosting.v1.ListProcessRunsRequest\x1a-.innkeeper.hosting.v1.ListProcessRunsResponse\".\xd2\xf3\x18\fhosting.read\xea\xf3\x18\x17\n" +
+	"\x04apps\x12\x0f/apps/{id}/runs\x90\x02\x01\x12\x95\x01\n" +
+	"\fBuildProcess\x12).innkeeper.hosting.v1.BuildProcessRequest\x1a*.innkeeper.hosting.v1.BuildProcessResponse\".\xd2\xf3\x18\x0ehosting.manage\xea\xf3\x18\x18\n" +
+	"\x04apps\x1a\x10/apps/{id}/build\x12\xa2\x01\n" +
+	"\x10ReadProcessBuild\x12-.innkeeper.hosting.v1.ReadProcessBuildRequest\x1a..innkeeper.hosting.v1.ReadProcessBuildResponse\"/\xd2\xf3\x18\fhosting.read\xea\xf3\x18\x18\n" +
+	"\x04apps\x12\x10/apps/{id}/build\x90\x02\x01\x12\x85\x01\n" +
 	"\x10StopProcessBuild\x12-.innkeeper.hosting.v1.StopProcessBuildRequest\x1a..innkeeper.hosting.v1.StopProcessBuildResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\x87\x01\n" +
 	"\x0fPreviewSchedule\x12,.innkeeper.hosting.v1.PreviewScheduleRequest\x1a-.innkeeper.hosting.v1.PreviewScheduleResponse\"\x17\xd2\xf3\x18\fhosting.read\xe0\xf3\x18\x01\x90\x02\x01B\xe5\x01\n" +
 	"\x18com.innkeeper.hosting.v1B\x0eProcessesProtoP\x01ZGgithub.com/yacineoualid/innkeeper/gen/go/innkeeper/hosting/v1;hostingv1\xa2\x02\x03IHX\xaa\x02\x14Innkeeper.Hosting.V1\xca\x02\x14Innkeeper\\Hosting\\V1\xe2\x02 Innkeeper\\Hosting\\V1\\GPBMetadata\xea\x02\x16Innkeeper::Hosting::V1b\x06proto3"

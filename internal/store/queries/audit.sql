@@ -24,7 +24,7 @@ SELECT * FROM audit_events WHERE id > @after_id ORDER BY id LIMIT @max_count;
 SELECT
     e.id, e.occurred_at, e.actor_user_id, e.actor_ip, e.action,
     e.target_type, e.target_id, e.details,
-    u.name AS actor_name, u.email AS actor_email
+    u.name AS actor_name, u.email AS actor_email, coalesce(u.program, false)::boolean AS actor_is_program
 FROM audit_events e
 LEFT JOIN users u ON u.id = e.actor_user_id
 WHERE (@before_id::bigint = 0 OR e.id < @before_id::bigint)

@@ -39,6 +39,26 @@ extend google.protobuf.MethodOptions {
   // to that. Without this, a method that names no project is for staff only
   // (ADR-0034).
   bool own = 51004;
+  // That programs may call the method with a key (ADR-0057), and by which path.
+  // Without this, no key can call it.
+  Program program = 51005;
+}
+
+// How programs call a method: by which path below /api/v1, and what has to be
+// ticked for them. How much that is, the method says itself: "see" for one that
+// changes nothing, "all" for one with step_up, "change" for all others.
+message Program {
+  // The area that a key needs, such as "dns".
+  string area = 1;
+  // Fields of the request stand in braces, such as /projects/{project_id}/sites.
+  // For get and delete, all others are in the query; otherwise in the body.
+  oneof path {
+    string get = 2;
+    string post = 3;
+    string put = 4;
+    string patch = 5;
+    string delete = 6;
+  }
 }
 
 // Names says what the ID in a request's field belongs to. The control plane
@@ -77,6 +97,8 @@ enum Names {
   // A domain with mail, and one of its mailboxes.
   NAMES_MAIL_DOMAIN = 16;
   NAMES_MAILBOX = 17;
+  // A program of a customer's (ADR-0057).
+  NAMES_PROGRAM = 18;
 }
 
 extend google.protobuf.FieldOptions {

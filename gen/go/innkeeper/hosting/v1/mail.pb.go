@@ -3906,28 +3906,38 @@ const file_innkeeper_hosting_v1_mail_proto_rawDesc = "" +
 	"\x1dMAIL_RECORD_STATE_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x17MAIL_RECORD_STATE_THERE\x10\x01\x12\x1d\n" +
 	"\x19MAIL_RECORD_STATE_MISSING\x10\x02\x12\x1b\n" +
-	"\x17MAIL_RECORD_STATE_OTHER\x10\x032\xa4\x14\n" +
-	"\vMailService\x12n\n" +
-	"\bListMail\x12%.innkeeper.hosting.v1.ListMailRequest\x1a&.innkeeper.hosting.v1.ListMailResponse\"\x13\xd2\xf3\x18\fhosting.read\x90\x02\x01\x12|\n" +
-	"\rAddMailDomain\x12*.innkeeper.hosting.v1.AddMailDomainRequest\x1a+.innkeeper.hosting.v1.AddMailDomainResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\x85\x01\n" +
-	"\x10LookAtMailDomain\x12-.innkeeper.hosting.v1.LookAtMailDomainRequest\x1a..innkeeper.hosting.v1.LookAtMailDomainResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\x80\x01\n" +
-	"\x0fListMailRecords\x12,.innkeeper.hosting.v1.ListMailRecordsRequest\x1a-.innkeeper.hosting.v1.ListMailRecordsResponse\"\x10\xd2\xf3\x18\fhosting.read\x12\x88\x01\n" +
+	"\x17MAIL_RECORD_STATE_OTHER\x10\x032\xe1\x17\n" +
+	"\vMailService\x12\x95\x01\n" +
+	"\bListMail\x12%.innkeeper.hosting.v1.ListMailRequest\x1a&.innkeeper.hosting.v1.ListMailResponse\":\xd2\xf3\x18\fhosting.read\xea\xf3\x18#\n" +
+	"\x04mail\x12\x1b/projects/{project_id}/mail\x90\x02\x01\x12\xab\x01\n" +
+	"\rAddMailDomain\x12*.innkeeper.hosting.v1.AddMailDomainRequest\x1a+.innkeeper.hosting.v1.AddMailDomainResponse\"A\xd2\xf3\x18\x0ehosting.manage\xea\xf3\x18+\n" +
+	"\x04mail\x1a#/projects/{project_id}/mail/domains\x12\x85\x01\n" +
+	"\x10LookAtMailDomain\x12-.innkeeper.hosting.v1.LookAtMailDomainRequest\x1a..innkeeper.hosting.v1.LookAtMailDomainResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\xad\x01\n" +
+	"\x0fListMailRecords\x12,.innkeeper.hosting.v1.ListMailRecordsRequest\x1a-.innkeeper.hosting.v1.ListMailRecordsResponse\"=\xd2\xf3\x18\fhosting.read\xea\xf3\x18)\n" +
+	"\x04mail\x12!/mail/domains/{domain_id}/records\x12\x88\x01\n" +
 	"\x11ChangeMailRecords\x12..innkeeper.hosting.v1.ChangeMailRecordsRequest\x1a/.innkeeper.hosting.v1.ChangeMailRecordsResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12j\n" +
-	"\aSetRest\x12$.innkeeper.hosting.v1.SetRestRequest\x1a%.innkeeper.hosting.v1.SetRestResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\x89\x01\n" +
-	"\x10RemoveMailDomain\x12-.innkeeper.hosting.v1.RemoveMailDomainRequest\x1a..innkeeper.hosting.v1.RemoveMailDomainResponse\"\x16\xd2\xf3\x18\x0ehosting.manage\xd8\xf3\x18\x01\x12|\n" +
-	"\rCreateMailbox\x12*.innkeeper.hosting.v1.CreateMailboxRequest\x1a+.innkeeper.hosting.v1.CreateMailboxResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12|\n" +
-	"\rUpdateMailbox\x12*.innkeeper.hosting.v1.UpdateMailboxRequest\x1a+.innkeeper.hosting.v1.UpdateMailboxResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\x85\x01\n" +
-	"\x10SetMailboxFilter\x12-.innkeeper.hosting.v1.SetMailboxFilterRequest\x1a..innkeeper.hosting.v1.SetMailboxFilterResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\x80\x01\n" +
-	"\rRemoveMailbox\x12*.innkeeper.hosting.v1.RemoveMailboxRequest\x1a+.innkeeper.hosting.v1.RemoveMailboxResponse\"\x16\xd2\xf3\x18\x0ehosting.manage\xd8\xf3\x18\x01\x12\x86\x01\n" +
+	"\aSetRest\x12$.innkeeper.hosting.v1.SetRestRequest\x1a%.innkeeper.hosting.v1.SetRestResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\xae\x01\n" +
+	"\x10RemoveMailDomain\x12-.innkeeper.hosting.v1.RemoveMailDomainRequest\x1a..innkeeper.hosting.v1.RemoveMailDomainResponse\";\xd2\xf3\x18\x0ehosting.manage\xd8\xf3\x18\x01\xea\xf3\x18!\n" +
+	"\x04mail2\x19/mail/domains/{domain_id}\x12\xab\x01\n" +
+	"\rCreateMailbox\x12*.innkeeper.hosting.v1.CreateMailboxRequest\x1a+.innkeeper.hosting.v1.CreateMailboxResponse\"A\xd2\xf3\x18\x0ehosting.manage\xea\xf3\x18+\n" +
+	"\x04mail\x1a#/mail/domains/{domain_id}/mailboxes\x12\x9f\x01\n" +
+	"\rUpdateMailbox\x12*.innkeeper.hosting.v1.UpdateMailboxRequest\x1a+.innkeeper.hosting.v1.UpdateMailboxResponse\"5\xd2\xf3\x18\x0ehosting.manage\xea\xf3\x18\x1f\n" +
+	"\x04mail*\x17/mailboxes/{mailbox_id}\x12\x85\x01\n" +
+	"\x10SetMailboxFilter\x12-.innkeeper.hosting.v1.SetMailboxFilterRequest\x1a..innkeeper.hosting.v1.SetMailboxFilterResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\xa3\x01\n" +
+	"\rRemoveMailbox\x12*.innkeeper.hosting.v1.RemoveMailboxRequest\x1a+.innkeeper.hosting.v1.RemoveMailboxResponse\"9\xd2\xf3\x18\x0ehosting.manage\xd8\xf3\x18\x01\xea\xf3\x18\x1f\n" +
+	"\x04mail2\x17/mailboxes/{mailbox_id}\x12\x86\x01\n" +
 	"\x0fAddMailPassword\x12,.innkeeper.hosting.v1.AddMailPasswordRequest\x1a-.innkeeper.hosting.v1.AddMailPasswordResponse\"\x16\xd2\xf3\x18\x0ehosting.manage\xd8\xf3\x18\x01\x12\x8b\x01\n" +
-	"\x12RemoveMailPassword\x12/.innkeeper.hosting.v1.RemoveMailPasswordRequest\x1a0.innkeeper.hosting.v1.RemoveMailPasswordResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\x82\x01\n" +
-	"\x0fSaveMailAddress\x12,.innkeeper.hosting.v1.SaveMailAddressRequest\x1a-.innkeeper.hosting.v1.SaveMailAddressResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12z\n" +
-	"\fListMessages\x12).innkeeper.hosting.v1.ListMessagesRequest\x1a*.innkeeper.hosting.v1.ListMessagesResponse\"\x13\xd2\xf3\x18\fhosting.read\x90\x02\x01\x12\x80\x01\n" +
+	"\x12RemoveMailPassword\x12/.innkeeper.hosting.v1.RemoveMailPasswordRequest\x1a0.innkeeper.hosting.v1.RemoveMailPasswordResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\xb1\x01\n" +
+	"\x0fSaveMailAddress\x12,.innkeeper.hosting.v1.SaveMailAddressRequest\x1a-.innkeeper.hosting.v1.SaveMailAddressResponse\"A\xd2\xf3\x18\x0ehosting.manage\xea\xf3\x18+\n" +
+	"\x04mail\x1a#/mail/domains/{domain_id}/addresses\x12\xaa\x01\n" +
+	"\fListMessages\x12).innkeeper.hosting.v1.ListMessagesRequest\x1a*.innkeeper.hosting.v1.ListMessagesResponse\"C\xd2\xf3\x18\fhosting.read\xea\xf3\x18,\n" +
+	"\x04mail\x12$/projects/{project_id}/mail/messages\x90\x02\x01\x12\x80\x01\n" +
 	"\x0eGetMailReports\x12+.innkeeper.hosting.v1.GetMailReportsRequest\x1a,.innkeeper.hosting.v1.GetMailReportsResponse\"\x13\xd2\xf3\x18\fhosting.read\x90\x02\x01\x12y\n" +
 	"\fSetMailFakes\x12).innkeeper.hosting.v1.SetMailFakesRequest\x1a*.innkeeper.hosting.v1.SetMailFakesResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12v\n" +
 	"\vOpenMailbox\x12(.innkeeper.hosting.v1.OpenMailboxRequest\x1a).innkeeper.hosting.v1.OpenMailboxResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12y\n" +
-	"\fLetSendAgain\x12).innkeeper.hosting.v1.LetSendAgainRequest\x1a*.innkeeper.hosting.v1.LetSendAgainResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\x88\x01\n" +
-	"\x11RemoveMailAddress\x12..innkeeper.hosting.v1.RemoveMailAddressRequest\x1a/.innkeeper.hosting.v1.RemoveMailAddressResponse\"\x12\xd2\xf3\x18\x0ehosting.manageB\xe0\x01\n" +
+	"\fLetSendAgain\x12).innkeeper.hosting.v1.LetSendAgainRequest\x1a*.innkeeper.hosting.v1.LetSendAgainResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\xc4\x01\n" +
+	"\x11RemoveMailAddress\x12..innkeeper.hosting.v1.RemoveMailAddressRequest\x1a/.innkeeper.hosting.v1.RemoveMailAddressResponse\"N\xd2\xf3\x18\x0ehosting.manage\xea\xf3\x188\n" +
+	"\x04mail20/mail/domains/{domain_id}/addresses/{address_id}B\xe0\x01\n" +
 	"\x18com.innkeeper.hosting.v1B\tMailProtoP\x01ZGgithub.com/yacineoualid/innkeeper/gen/go/innkeeper/hosting/v1;hostingv1\xa2\x02\x03IHX\xaa\x02\x14Innkeeper.Hosting.V1\xca\x02\x14Innkeeper\\Hosting\\V1\xe2\x02 Innkeeper\\Hosting\\V1\\GPBMetadata\xea\x02\x16Innkeeper::Hosting::V1b\x06proto3"
 
 var (

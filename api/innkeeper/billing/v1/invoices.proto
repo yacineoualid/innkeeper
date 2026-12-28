@@ -21,55 +21,99 @@ service InvoiceService {
   rpc ListInvoices(ListInvoicesRequest) returns (ListInvoicesResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "billing.read";
+    option (innkeeper.options.v1.program) = {
+      area: "bills"
+      get: "/customers/{customer_id}/bills"
+    };
   }
   // ListAllInvoices returns those of all customers, the newest first, up to 100 at once.
   rpc ListAllInvoices(ListAllInvoicesRequest) returns (ListAllInvoicesResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "sales.read";
+    option (innkeeper.options.v1.program) = {
+      area: "bills"
+      get: "/bills"
+    };
   }
   // ReadInvoice returns one with its lines.
   rpc ReadInvoice(ReadInvoiceRequest) returns (ReadInvoiceResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "billing.read";
+    option (innkeeper.options.v1.program) = {
+      area: "bills"
+      get: "/customers/{customer_id}/bills/{invoice_id}"
+    };
   }
   // ReadAnyInvoice returns any, also of a customer who is gone.
   rpc ReadAnyInvoice(ReadAnyInvoiceRequest) returns (ReadAnyInvoiceResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "sales.read";
+    option (innkeeper.options.v1.program) = {
+      area: "bills"
+      get: "/bills/{invoice_id}"
+    };
   }
   // ReadPaper returns the paper of one that was issued, as a file. It was made once, and is
   // the same each time.
   rpc ReadPaper(ReadPaperRequest) returns (ReadPaperResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "billing.read";
+    option (innkeeper.options.v1.program) = {
+      area: "bills"
+      get: "/customers/{customer_id}/bills/{invoice_id}/paper"
+    };
   }
   // ReadAnyPaper returns that of any, also of a customer who is gone.
   rpc ReadAnyPaper(ReadAnyPaperRequest) returns (ReadAnyPaperResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "sales.read";
+    option (innkeeper.options.v1.program) = {
+      area: "bills"
+      get: "/bills/{invoice_id}/paper"
+    };
   }
   // SendInvoice sends the paper to the customer by email once more.
   rpc SendInvoice(SendInvoiceRequest) returns (SendInvoiceResponse) {
     option (innkeeper.options.v1.permission) = "sales.manage";
+    option (innkeeper.options.v1.program) = {
+      area: "bills"
+      post: "/customers/{customer_id}/bills/{invoice_id}/send"
+    };
   }
   // SaveDraft makes a draft, or replaces all that is on one.
   rpc SaveDraft(SaveDraftRequest) returns (SaveDraftResponse) {
     option (innkeeper.options.v1.permission) = "sales.manage";
+    option (innkeeper.options.v1.program) = {
+      area: "bills"
+      post: "/customers/{customer_id}/bills"
+    };
   }
   // RemoveDraft throws one away. It never had a number, so nothing is missing.
   rpc RemoveDraft(RemoveDraftRequest) returns (RemoveDraftResponse) {
     option (innkeeper.options.v1.permission) = "sales.manage";
+    option (innkeeper.options.v1.program) = {
+      area: "bills"
+      delete: "/customers/{customer_id}/bills/{invoice_id}"
+    };
   }
   // IssueInvoice gives a draft its number and its day. Credit that the customer has is used
   // for it at once. FailedPrecondition as long as the seller's or the customer's billing
   // details are missing.
   rpc IssueInvoice(IssueInvoiceRequest) returns (IssueInvoiceResponse) {
     option (innkeeper.options.v1.permission) = "sales.manage";
+    option (innkeeper.options.v1.program) = {
+      area: "bills"
+      post: "/customers/{customer_id}/bills/{invoice_id}/issue"
+    };
   }
   // CreditInvoice takes a bill back, or a part of it, with a credit note. What was paid for
   // it already is the customer's credit.
   rpc CreditInvoice(CreditInvoiceRequest) returns (CreditInvoiceResponse) {
     option (innkeeper.options.v1.permission) = "sales.manage";
+    option (innkeeper.options.v1.program) = {
+      area: "bills"
+      post: "/customers/{customer_id}/bills/{invoice_id}/credit"
+    };
   }
 }
 

@@ -61,6 +61,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/notices"
 	"github.com/yacineoualid/innkeeper/internal/pay"
 	"github.com/yacineoualid/innkeeper/internal/pay/stripe"
+	"github.com/yacineoualid/innkeeper/internal/programs"
 	"github.com/yacineoualid/innkeeper/internal/quota"
 	"github.com/yacineoualid/innkeeper/internal/reports"
 	"github.com/yacineoualid/innkeeper/internal/sales"
@@ -452,13 +453,15 @@ type services struct {
 	answers *answers.Service
 	domains *domains.Service
 	leaving *leaving.Service
-	shop    *shop.Service
-	jobs    *jobs.Runner
-	nodes   *nodes.Service
-	hosting *hosting.Service
-	backups *backups.Service
-	setup   *setup.Service
-	monitor *monitor.Service
+	// programs are those of others (ADR-0057).
+	programs *programs.Service
+	shop     *shop.Service
+	jobs     *jobs.Runner
+	nodes    *nodes.Service
+	hosting  *hosting.Service
+	backups  *backups.Service
+	setup    *setup.Service
+	monitor  *monitor.Service
 
 	firewall  *firewall.Service
 	quota     *quota.Service
@@ -494,6 +497,7 @@ func (s *services) register(server *connect.Server, st *store.Store, log *slog.L
 	s.leaving.Register(server)
 	s.shop.Register(server)
 	s.ai.Register(server)
+	s.programs.Register(server)
 }
 
 // routes are the services' plain HTTP handlers, such as for downloads.
@@ -700,7 +704,7 @@ func newServices(ctx context.Context, o options, st *store.Store, keyring *secre
 		ai:     aiSvc,
 		inside: inside,
 		advice: adviceSvc, sales: salesSvc, billing: billingSvc, reports: reportSvc, support: supportSvc, answers: answerSvc, domains: domainSvc, leaving: leavingSvc,
-		shop: shopSvc,
+		shop: shopSvc, programs: programs.New(st, programs.Config{PublicURL: o.publicURL, Tell: noticeSvc.TellOwners}, log),
 		jobs: runner, nodes: nodeSvc, hosting: hostingSvc, backups: backupSvc, setup: setupSvc, monitor: monitorSvc, firewall: firewallSvc, guard: guardSvc, quota: quotaSvc, updates: updateSvc,
 		access: accessSvc, customers: customerSvc, backIn: backInSvc, notices: noticeSvc,
 	}, nil
@@ -786,7 +790,7 @@ func serve(ctx context.Context, o options, log *slog.Logger) int {
 		Edge:          core.EdgeDoor{Socket: o.edgeSocket, User: edgeUser, Banned: all.guard.Banned},
 		WebAssets:     assets,
 		Pay:           stripe.Sources(o.stripeURL),
-		Authenticator: svc,
+		Authenticator: all.programs.Beside(svc),
 		Access:        all.access,
 		Looks:         all.access.Look,
 		Routes:        all.routes(),
@@ -841,6 +845,7 @@ func serve(ctx context.Context, o options, log *slog.Logger) int {
 	background.Go(func() { all.guard.Run(serveCtx) })
 	background.Go(func() { all.updates.Run(serveCtx) })
 	background.Go(func() { all.ai.Run(serveCtx) })
+	background.Go(func() { all.programs.Run(serveCtx) })
 	background.Go(func() { all.ai.RunFirstLooks(serveCtx) })
 	background.Go(func() { all.updates.RunUpdates(serveCtx) })
 	agentErr := make(chan error, 1)

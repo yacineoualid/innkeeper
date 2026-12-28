@@ -2334,13 +2334,20 @@ const file_innkeeper_customer_v1_customer_proto_rawDesc = "" +
 	"customerId\x12\x1d\n" +
 	"\n" +
 	"project_id\x18\x02 \x01(\tR\tprojectId\"\x0f\n" +
-	"\rLeaveResponse2\x9d\b\n" +
-	"\x0fCustomerService\x12\x81\x01\n" +
-	"\rListCustomers\x12+.innkeeper.customer.v1.ListCustomersRequest\x1a,.innkeeper.customer.v1.ListCustomersResponse\"\x15\xd2\xf3\x18\x0ecustomers.read\x90\x02\x01\x12\x87\x01\n" +
-	"\x0eCreateCustomer\x12,.innkeeper.customer.v1.CreateCustomerRequest\x1a-.innkeeper.customer.v1.CreateCustomerResponse\"\x18\xd2\xf3\x18\x10customers.manage\xd8\xf3\x18\x01\x12\x83\x01\n" +
-	"\x0eRenameCustomer\x12,.innkeeper.customer.v1.RenameCustomerRequest\x1a-.innkeeper.customer.v1.RenameCustomerResponse\"\x14\xd2\xf3\x18\x10customers.manage\x12\x89\x01\n" +
-	"\x10SetCustomerKnown\x12..innkeeper.customer.v1.SetCustomerKnownRequest\x1a/.innkeeper.customer.v1.SetCustomerKnownResponse\"\x14\xd2\xf3\x18\x10customers.manage\x12\x87\x01\n" +
-	"\x0eRemoveCustomer\x12,.innkeeper.customer.v1.RemoveCustomerRequest\x1a-.innkeeper.customer.v1.RemoveCustomerResponse\"\x18\xd2\xf3\x18\x10customers.manage\xd8\xf3\x18\x01\x12r\n" +
+	"\rLeaveResponse2\xb9\t\n" +
+	"\x0fCustomerService\x12\x9c\x01\n" +
+	"\rListCustomers\x12+.innkeeper.customer.v1.ListCustomersRequest\x1a,.innkeeper.customer.v1.ListCustomersResponse\"0\xd2\xf3\x18\x0ecustomers.read\xea\xf3\x18\x17\n" +
+	"\tcustomers\x12\n" +
+	"/customers\x90\x02\x01\x12\xa2\x01\n" +
+	"\x0eCreateCustomer\x12,.innkeeper.customer.v1.CreateCustomerRequest\x1a-.innkeeper.customer.v1.CreateCustomerResponse\"3\xd2\xf3\x18\x10customers.manage\xd8\xf3\x18\x01\xea\xf3\x18\x17\n" +
+	"\tcustomers\x1a\n" +
+	"/customers\x12\xa3\x01\n" +
+	"\x0eRenameCustomer\x12,.innkeeper.customer.v1.RenameCustomerRequest\x1a-.innkeeper.customer.v1.RenameCustomerResponse\"4\xd2\xf3\x18\x10customers.manage\xea\xf3\x18\x1c\n" +
+	"\tcustomers*\x0f/customers/{id}\x12\xaf\x01\n" +
+	"\x10SetCustomerKnown\x12..innkeeper.customer.v1.SetCustomerKnownRequest\x1a/.innkeeper.customer.v1.SetCustomerKnownResponse\":\xd2\xf3\x18\x10customers.manage\xea\xf3\x18\"\n" +
+	"\tcustomers\"\x15/customers/{id}/known\x12\xa7\x01\n" +
+	"\x0eRemoveCustomer\x12,.innkeeper.customer.v1.RemoveCustomerRequest\x1a-.innkeeper.customer.v1.RemoveCustomerResponse\"8\xd2\xf3\x18\x10customers.manage\xd8\xf3\x18\x01\xea\xf3\x18\x1c\n" +
+	"\tcustomers2\x0f/customers/{id}\x12r\n" +
 	"\tBeginLook\x12'.innkeeper.customer.v1.BeginLookRequest\x1a(.innkeeper.customer.v1.BeginLookResponse\"\x12\xd2\xf3\x18\x0ecustomers.read\x12l\n" +
 	"\aEndLook\x12%.innkeeper.customer.v1.EndLookRequest\x1a&.innkeeper.customer.v1.EndLookResponse\"\x12\xd2\xf3\x18\x0ecustomers.read\x12~\n" +
 	"\vMoveProject\x12).innkeeper.customer.v1.MoveProjectRequest\x1a*.innkeeper.customer.v1.MoveProjectResponse\"\x18\xd2\xf3\x18\x10customers.manage\xd8\xf3\x18\x012\xea\b\n" +

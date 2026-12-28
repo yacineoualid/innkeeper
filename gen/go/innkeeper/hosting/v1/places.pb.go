@@ -722,12 +722,14 @@ const file_innkeeper_hosting_v1_places_proto_rawDesc = "" +
 	"\x12KeepProjectRequest\x12#\n" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x01R\tprojectId\"\x15\n" +
-	"\x13KeepProjectResponse2\xed\x04\n" +
-	"\fPlaceService\x12t\n" +
+	"\x13KeepProjectResponse2\xcf\x05\n" +
+	"\fPlaceService\x12\xa3\x01\n" +
 	"\n" +
-	"ListPlaces\x12'.innkeeper.hosting.v1.ListPlacesRequest\x1a(.innkeeper.hosting.v1.ListPlacesResponse\"\x13\xd2\xf3\x18\fhosting.read\x90\x02\x01\x12r\n" +
-	"\tSetPlaces\x12&.innkeeper.hosting.v1.SetPlacesRequest\x1a'.innkeeper.hosting.v1.SetPlacesResponse\"\x14\xd2\xf3\x18\x10customers.manage\x12{\n" +
-	"\rCreateProject\x12*.innkeeper.hosting.v1.CreateProjectRequest\x1a+.innkeeper.hosting.v1.CreateProjectResponse\"\x11\xd2\xf3\x18\rprojects.make\x12\x7f\n" +
+	"ListPlaces\x12'.innkeeper.hosting.v1.ListPlacesRequest\x1a(.innkeeper.hosting.v1.ListPlacesResponse\"B\xd2\xf3\x18\fhosting.read\xea\xf3\x18+\n" +
+	"\bprojects\x12\x1f/customers/{customer_id}/places\x90\x02\x01\x12r\n" +
+	"\tSetPlaces\x12&.innkeeper.hosting.v1.SetPlacesRequest\x1a'.innkeeper.hosting.v1.SetPlacesResponse\"\x14\xd2\xf3\x18\x10customers.manage\x12\xac\x01\n" +
+	"\rCreateProject\x12*.innkeeper.hosting.v1.CreateProjectRequest\x1a+.innkeeper.hosting.v1.CreateProjectResponse\"B\xd2\xf3\x18\rprojects.make\xea\xf3\x18-\n" +
+	"\bprojects\x1a!/customers/{customer_id}/projects\x12\x7f\n" +
 	"\rRemoveProject\x12*.innkeeper.hosting.v1.RemoveProjectRequest\x1a+.innkeeper.hosting.v1.RemoveProjectResponse\"\x15\xd2\xf3\x18\rprojects.make\xd8\xf3\x18\x01\x12u\n" +
 	"\vKeepProject\x12(.innkeeper.hosting.v1.KeepProjectRequest\x1a).innkeeper.hosting.v1.KeepProjectResponse\"\x11\xd2\xf3\x18\rprojects.makeB\xe2\x01\n" +
 	"\x18com.innkeeper.hosting.v1B\vPlacesProtoP\x01ZGgithub.com/yacineoualid/innkeeper/gen/go/innkeeper/hosting/v1;hostingv1\xa2\x02\x03IHX\xaa\x02\x14Innkeeper.Hosting.V1\xca\x02\x14Innkeeper\\Hosting\\V1\xe2\x02 Innkeeper\\Hosting\\V1\\GPBMetadata\xea\x02\x16Innkeeper::Hosting::V1b\x06proto3"

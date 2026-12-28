@@ -15,17 +15,29 @@ service BackupService {
   rpc ListBackups(ListBackupsRequest) returns (ListBackupsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "hosting.read";
+    option (innkeeper.options.v1.program) = {
+      area: "backups"
+      get: "/projects/{account_id}/backups"
+    };
   }
   // StartBackup backs a project up now, or as soon as its server is done with
   // another. It fails with FailedPrecondition if there is no place for
   // backups, or if the project is being backed up already.
   rpc StartBackup(StartBackupRequest) returns (StartBackupResponse) {
     option (innkeeper.options.v1.permission) = "hosting.manage";
+    option (innkeeper.options.v1.program) = {
+      area: "backups"
+      post: "/projects/{account_id}/backups"
+    };
   }
   // SetNightlyBackups turns a project's nightly backups on or off. The
   // backups that it has are kept.
   rpc SetNightlyBackups(SetNightlyBackupsRequest) returns (SetNightlyBackupsResponse) {
     option (innkeeper.options.v1.permission) = "hosting.manage";
+    option (innkeeper.options.v1.program) = {
+      area: "backups"
+      put: "/projects/{account_id}/backups/nightly"
+    };
   }
   // ListBackupFiles returns what is in a folder of a backup. The project's
   // server reads it, which takes a second or more.
@@ -92,6 +104,10 @@ service BackupService {
   rpc ListBackupProblems(ListBackupProblemsRequest) returns (ListBackupProblemsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "projects.read";
+    option (innkeeper.options.v1.program) = {
+      area: "alerts"
+      get: "/backup-problems"
+    };
   }
   // GetOwnBackup returns how Innkeeper itself is backed up, and whether
   // anybody has the recovery kit.

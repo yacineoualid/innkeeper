@@ -14,7 +14,68 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file innkeeper/options/v1/options.proto.
  */
 export const file_innkeeper_options_v1_options: GenFile = /*@__PURE__*/
-  fileDesc("CiJpbm5rZWVwZXIvb3B0aW9ucy92MS9vcHRpb25zLnByb3RvEhRpbm5rZWVwZXIub3B0aW9ucy52MSIQCg5TdGVwVXBSZXF1aXJlZCIKCghMb29rT3ZlcipaCgZBY2Nlc3MSFgoSQUNDRVNTX1VOU1BFQ0lGSUVEEAASFAoQQUNDRVNTX1NJR05FRF9JThABEhEKDUFDQ0VTU19QVUJMSUMQAhIPCgtBQ0NFU1NfTk9ERRADKuUCCgVOYW1lcxIVChFOQU1FU19VTlNQRUNJRklFRBAAEhEKDU5BTUVTX1BST0pFQ1QQARIOCgpOQU1FU19TSVRFEAISEQoNTkFNRVNfUFJPQ0VTUxADEhcKE05BTUVTX0NPTlRBSU5FUl9BUFAQBBISCg5OQU1FU19EQVRBQkFTRRAFEhcKE05BTUVTX0RBVEFCQVNFX1VTRVIQBhIRCg1OQU1FU19TU0hfS0VZEAcSEAoMTkFNRVNfQkFDS1VQEAgSDQoJTkFNRVNfT1dOEAkSDgoKTkFNRVNfUEFSVBAKEhAKDE5BTUVTX1BVQkxJQxALEg8KC05BTUVTX1NUQUZGEAwSEgoOTkFNRVNfQ1VTVE9NRVIQDRIUChBOQU1FU19JTlZJVEFUSU9OEA4SDgoKTkFNRVNfWk9ORRAPEhUKEU5BTUVTX01BSUxfRE9NQUlOEBASEQoNTkFNRVNfTUFJTEJPWBAROlYKBmFjY2VzcxIeLmdvb2dsZS5wcm90b2J1Zi5NZXRob2RPcHRpb25zGLmOAyABKA4yHC5pbm5rZWVwZXIub3B0aW9ucy52MS5BY2Nlc3NSBmFjY2VzczpACgpwZXJtaXNzaW9uEh4uZ29vZ2xlLnByb3RvYnVmLk1ldGhvZE9wdGlvbnMYuo4DIAEoCVIKcGVybWlzc2lvbjo5CgdzdGVwX3VwEh4uZ29vZ2xlLnByb3RvYnVmLk1ldGhvZE9wdGlvbnMYu44DIAEoCFIGc3RlcFVwOjIKA293bhIeLmdvb2dsZS5wcm90b2J1Zi5NZXRob2RPcHRpb25zGLyOAyABKAhSA293bjpSCgVuYW1lcxIdLmdvb2dsZS5wcm90b2J1Zi5GaWVsZE9wdGlvbnMYw44DIAEoDjIbLmlubmtlZXBlci5vcHRpb25zLnYxLk5hbWVzUgVuYW1lczo+CgpzdGFmZl9vbmx5Eh0uZ29vZ2xlLnByb3RvYnVmLkZpZWxkT3B0aW9ucxjEjgMgASgIUglzdGFmZk9ubHlC4wEKGGNvbS5pbm5rZWVwZXIub3B0aW9ucy52MUIMT3B0aW9uc1Byb3RvUAFaR2dpdGh1Yi5jb20veWFjaW5lb3VhbGlkL2lubmtlZXBlci9nZW4vZ28vaW5ua2VlcGVyL29wdGlvbnMvdjE7b3B0aW9uc3YxogIDSU9YqgIUSW5ua2VlcGVyLk9wdGlvbnMuVjHKAhRJbm5rZWVwZXJcT3B0aW9uc1xWMeICIElubmtlZXBlclxPcHRpb25zXFYxXEdQQk1ldGFkYXRh6gIWSW5ua2VlcGVyOjpPcHRpb25zOjpWMWIGcHJvdG8z", [file_google_protobuf_descriptor]);
+  fileDesc("CiJpbm5rZWVwZXIvb3B0aW9ucy92MS9vcHRpb25zLnByb3RvEhRpbm5rZWVwZXIub3B0aW9ucy52MSJwCgdQcm9ncmFtEgwKBGFyZWEYASABKAkSDQoDZ2V0GAIgASgJSAASDgoEcG9zdBgDIAEoCUgAEg0KA3B1dBgEIAEoCUgAEg8KBXBhdGNoGAUgASgJSAASEAoGZGVsZXRlGAYgASgJSABCBgoEcGF0aCIQCg5TdGVwVXBSZXF1aXJlZCIKCghMb29rT3ZlcipaCgZBY2Nlc3MSFgoSQUNDRVNTX1VOU1BFQ0lGSUVEEAASFAoQQUNDRVNTX1NJR05FRF9JThABEhEKDUFDQ0VTU19QVUJMSUMQAhIPCgtBQ0NFU1NfTk9ERRADKvgCCgVOYW1lcxIVChFOQU1FU19VTlNQRUNJRklFRBAAEhEKDU5BTUVTX1BST0pFQ1QQARIOCgpOQU1FU19TSVRFEAISEQoNTkFNRVNfUFJPQ0VTUxADEhcKE05BTUVTX0NPTlRBSU5FUl9BUFAQBBISCg5OQU1FU19EQVRBQkFTRRAFEhcKE05BTUVTX0RBVEFCQVNFX1VTRVIQBhIRCg1OQU1FU19TU0hfS0VZEAcSEAoMTkFNRVNfQkFDS1VQEAgSDQoJTkFNRVNfT1dOEAkSDgoKTkFNRVNfUEFSVBAKEhAKDE5BTUVTX1BVQkxJQxALEg8KC05BTUVTX1NUQUZGEAwSEgoOTkFNRVNfQ1VTVE9NRVIQDRIUChBOQU1FU19JTlZJVEFUSU9OEA4SDgoKTkFNRVNfWk9ORRAPEhUKEU5BTUVTX01BSUxfRE9NQUlOEBASEQoNTkFNRVNfTUFJTEJPWBAREhEKDU5BTUVTX1BST0dSQU0QEjpWCgZhY2Nlc3MSHi5nb29nbGUucHJvdG9idWYuTWV0aG9kT3B0aW9ucxi5jgMgASgOMhwuaW5ua2VlcGVyLm9wdGlvbnMudjEuQWNjZXNzUgZhY2Nlc3M6QAoKcGVybWlzc2lvbhIeLmdvb2dsZS5wcm90b2J1Zi5NZXRob2RPcHRpb25zGLqOAyABKAlSCnBlcm1pc3Npb246OQoHc3RlcF91cBIeLmdvb2dsZS5wcm90b2J1Zi5NZXRob2RPcHRpb25zGLuOAyABKAhSBnN0ZXBVcDoyCgNvd24SHi5nb29nbGUucHJvdG9idWYuTWV0aG9kT3B0aW9ucxi8jgMgASgIUgNvd246WQoHcHJvZ3JhbRIeLmdvb2dsZS5wcm90b2J1Zi5NZXRob2RPcHRpb25zGL2OAyABKAsyHS5pbm5rZWVwZXIub3B0aW9ucy52MS5Qcm9ncmFtUgdwcm9ncmFtOlIKBW5hbWVzEh0uZ29vZ2xlLnByb3RvYnVmLkZpZWxkT3B0aW9ucxjDjgMgASgOMhsuaW5ua2VlcGVyLm9wdGlvbnMudjEuTmFtZXNSBW5hbWVzOj4KCnN0YWZmX29ubHkSHS5nb29nbGUucHJvdG9idWYuRmllbGRPcHRpb25zGMSOAyABKAhSCXN0YWZmT25seULjAQoYY29tLmlubmtlZXBlci5vcHRpb25zLnYxQgxPcHRpb25zUHJvdG9QAVpHZ2l0aHViLmNvbS95YWNpbmVvdWFsaWQvaW5ua2VlcGVyL2dlbi9nby9pbm5rZWVwZXIvb3B0aW9ucy92MTtvcHRpb25zdjGiAgNJT1iqAhRJbm5rZWVwZXIuT3B0aW9ucy5WMcoCFElubmtlZXBlclxPcHRpb25zXFYx4gIgSW5ua2VlcGVyXE9wdGlvbnNcVjFcR1BCTWV0YWRhdGHqAhZJbm5rZWVwZXI6Ok9wdGlvbnM6OlYxYgZwcm90bzM", [file_google_protobuf_descriptor]);
+
+/**
+ * How programs call a method: by which path below /api/v1, and what has to be
+ * ticked for them. How much that is, the method says itself: "see" for one that
+ * changes nothing, "all" for one with step_up, "change" for all others.
+ *
+ * @generated from message innkeeper.options.v1.Program
+ */
+export type Program = Message<"innkeeper.options.v1.Program"> & {
+  /**
+   * The area that a key needs, such as "dns".
+   *
+   * @generated from field: string area = 1;
+   */
+  area: string;
+
+  /**
+   * Fields of the request stand in braces, such as /projects/{project_id}/sites.
+   * For get and delete, all others are in the query; otherwise in the body.
+   *
+   * @generated from oneof innkeeper.options.v1.Program.path
+   */
+  path: {
+    /**
+     * @generated from field: string get = 2;
+     */
+    value: string;
+    case: "get";
+  } | {
+    /**
+     * @generated from field: string post = 3;
+     */
+    value: string;
+    case: "post";
+  } | {
+    /**
+     * @generated from field: string put = 4;
+     */
+    value: string;
+    case: "put";
+  } | {
+    /**
+     * @generated from field: string patch = 5;
+     */
+    value: string;
+    case: "patch";
+  } | {
+    /**
+     * @generated from field: string delete = 6;
+     */
+    value: string;
+    case: "delete";
+  } | { case: undefined; value?: undefined };
+};
+
+/**
+ * Describes the message innkeeper.options.v1.Program.
+ * Use `create(ProgramSchema)` to create a new message.
+ */
+export const ProgramSchema: GenMessage<Program> = /*@__PURE__*/
+  messageDesc(file_innkeeper_options_v1_options, 0);
 
 /**
  * StepUpRequired is an error detail. The call needs a recent passkey
@@ -31,7 +92,7 @@ export type StepUpRequired = Message<"innkeeper.options.v1.StepUpRequired"> & {
  * Use `create(StepUpRequiredSchema)` to create a new message.
  */
 export const StepUpRequiredSchema: GenMessage<StepUpRequired> = /*@__PURE__*/
-  messageDesc(file_innkeeper_options_v1_options, 0);
+  messageDesc(file_innkeeper_options_v1_options, 1);
 
 /**
  * LookOver is an error detail. The call was made while looking at a customer's
@@ -48,7 +109,7 @@ export type LookOver = Message<"innkeeper.options.v1.LookOver"> & {
  * Use `create(LookOverSchema)` to create a new message.
  */
 export const LookOverSchema: GenMessage<LookOver> = /*@__PURE__*/
-  messageDesc(file_innkeeper_options_v1_options, 1);
+  messageDesc(file_innkeeper_options_v1_options, 2);
 
 /**
  * Access says who may call a method. Together with the permission option it
@@ -218,6 +279,13 @@ export enum Names {
    * @generated from enum value: NAMES_MAILBOX = 17;
    */
   MAILBOX = 17,
+
+  /**
+   * A program of a customer's (ADR-0057).
+   *
+   * @generated from enum value: NAMES_PROGRAM = 18;
+   */
+  PROGRAM = 18,
 }
 
 /**
@@ -265,13 +333,22 @@ export const own: GenExtension<MethodOptions, boolean> = /*@__PURE__*/
   extDesc(file_innkeeper_options_v1_options, 3);
 
 /**
+ * That programs may call the method with a key (ADR-0057), and by which path.
+ * Without this, no key can call it.
+ *
+ * @generated from extension: innkeeper.options.v1.Program program = 51005;
+ */
+export const program: GenExtension<MethodOptions, Program> = /*@__PURE__*/
+  extDesc(file_innkeeper_options_v1_options, 4);
+
+/**
  * In a request: what the ID in this field belongs to. Every field with an ID
  * has it, in methods that customers can call.
  *
  * @generated from extension: innkeeper.options.v1.Names names = 51011;
  */
 export const names: GenExtension<FieldOptions, Names> = /*@__PURE__*/
-  extDesc(file_innkeeper_options_v1_options, 4);
+  extDesc(file_innkeeper_options_v1_options, 5);
 
 /**
  * In an answer: only staff get this field. The control plane empties it in
@@ -280,5 +357,5 @@ export const names: GenExtension<FieldOptions, Names> = /*@__PURE__*/
  * @generated from extension: bool staff_only = 51012;
  */
 export const staff_only: GenExtension<FieldOptions, boolean> = /*@__PURE__*/
-  extDesc(file_innkeeper_options_v1_options, 5);
+  extDesc(file_innkeeper_options_v1_options, 6);
 

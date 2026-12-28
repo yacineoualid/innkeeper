@@ -325,7 +325,14 @@ describe("a project's plan", () => {
 
     renderWithApi(
       <StepUpProvider>
-        <CustomerPage id="c1" canManage canManagePeople canManageProjects myId="u1" />
+        <CustomerPage
+          id="c1"
+          canManage
+          canManagePeople
+          canManagePrograms={false}
+          canManageProjects
+          myId="u1"
+        />
       </StepUpProvider>,
       server({ on: { account: onCreate } }),
     );

@@ -16,62 +16,110 @@ service ProcessService {
   rpc ListProcesses(ListProcessesRequest) returns (ListProcessesResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "hosting.read";
+    option (innkeeper.options.v1.program) = {
+      area: "apps"
+      get: "/projects/{project_id}/apps"
+    };
   }
   // CreateProcess adds a process. A web app gets its port.
   rpc CreateProcess(CreateProcessRequest) returns (CreateProcessResponse) {
     option (innkeeper.options.v1.permission) = "hosting.manage";
+    option (innkeeper.options.v1.program) = {
+      area: "apps"
+      post: "/projects/{project_id}/apps"
+    };
   }
   // UpdateProcess changes a process's settings; its name and kind stay.
   rpc UpdateProcess(UpdateProcessRequest) returns (UpdateProcessResponse) {
     option (innkeeper.options.v1.permission) = "hosting.manage";
+    option (innkeeper.options.v1.program) = {
+      area: "apps"
+      patch: "/apps/{id}"
+    };
   }
   // RemoveProcess stops a process and removes it from its server.
   rpc RemoveProcess(RemoveProcessRequest) returns (RemoveProcessResponse) {
     option (innkeeper.options.v1.permission) = "hosting.manage";
+    option (innkeeper.options.v1.program) = {
+      area: "apps"
+      delete: "/apps/{id}"
+    };
   }
   // SetEnvironmentVariable sets a variable of the project's environment,
   // or of one process's own. A secret's value is sealed and never shown
   // again.
   rpc SetEnvironmentVariable(SetEnvironmentVariableRequest) returns (SetEnvironmentVariableResponse) {
     option (innkeeper.options.v1.permission) = "hosting.manage";
+    option (innkeeper.options.v1.program) = {
+      area: "apps"
+      put: "/projects/{project_id}/environment/{name}"
+    };
   }
   // RemoveEnvironmentVariable removes one.
   rpc RemoveEnvironmentVariable(RemoveEnvironmentVariableRequest) returns (RemoveEnvironmentVariableResponse) {
     option (innkeeper.options.v1.permission) = "hosting.manage";
+    option (innkeeper.options.v1.program) = {
+      area: "apps"
+      delete: "/projects/{project_id}/environment/{name}"
+    };
   }
   // StartProcess starts a process that was stopped: it runs again, at the
   // server's start too.
   rpc StartProcess(StartProcessRequest) returns (StartProcessResponse) {
     option (innkeeper.options.v1.permission) = "hosting.manage";
+    option (innkeeper.options.v1.program) = {
+      area: "apps"
+      post: "/apps/{id}/start"
+    };
   }
   // StopProcess stops a process until it is started again; it keeps its
   // settings, its environment and its port.
   rpc StopProcess(StopProcessRequest) returns (StopProcessResponse) {
     option (innkeeper.options.v1.permission) = "hosting.manage";
+    option (innkeeper.options.v1.program) = {
+      area: "apps"
+      post: "/apps/{id}/stop"
+    };
   }
   // RestartProcess restarts a process that runs, or that stopped on its own,
   // through its server at once. A server that is not connected answers
   // FailedPrecondition.
   rpc RestartProcess(RestartProcessRequest) returns (RestartProcessResponse) {
     option (innkeeper.options.v1.permission) = "hosting.manage";
+    option (innkeeper.options.v1.program) = {
+      area: "apps"
+      post: "/apps/{id}/restart"
+    };
   }
   // ReadProcessLog returns the end of a process's output, which its server's
   // journal keeps, read when asked (ADR-0022, ADR-0025).
   rpc ReadProcessLog(ReadProcessLogRequest) returns (ReadProcessLogResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "hosting.read";
+    option (innkeeper.options.v1.program) = {
+      area: "apps"
+      get: "/apps/{id}/log"
+    };
   }
   // RunProcess runs a scheduled job at once, besides its schedule, through
   // its server. A job that runs already is refused; a stopped one, or a
   // server that is not connected, answers FailedPrecondition.
   rpc RunProcess(RunProcessRequest) returns (RunProcessResponse) {
     option (innkeeper.options.v1.permission) = "hosting.manage";
+    option (innkeeper.options.v1.program) = {
+      area: "apps"
+      post: "/apps/{id}/run"
+    };
   }
   // ListProcessRuns returns a scheduled job's last runs, read from its
   // server's journal when asked.
   rpc ListProcessRuns(ListProcessRunsRequest) returns (ListProcessRunsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "hosting.read";
+    option (innkeeper.options.v1.program) = {
+      area: "apps"
+      get: "/apps/{id}/runs"
+    };
   }
   // BuildProcess runs a process's build command once, through its server, as
   // the project's user in its cage. A build that succeeds restarts the
@@ -81,12 +129,20 @@ service ProcessService {
   // FailedPrecondition.
   rpc BuildProcess(BuildProcessRequest) returns (BuildProcessResponse) {
     option (innkeeper.options.v1.permission) = "hosting.manage";
+    option (innkeeper.options.v1.program) = {
+      area: "apps"
+      post: "/apps/{id}/build"
+    };
   }
   // ReadProcessBuild returns a process's last build and the end of its
   // output, read from its server's journal when asked.
   rpc ReadProcessBuild(ReadProcessBuildRequest) returns (ReadProcessBuildResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "hosting.read";
+    option (innkeeper.options.v1.program) = {
+      area: "apps"
+      get: "/apps/{id}/build"
+    };
   }
   // StopProcessBuild ends a build that goes on; the process is not
   // restarted. Without one, it is refused.

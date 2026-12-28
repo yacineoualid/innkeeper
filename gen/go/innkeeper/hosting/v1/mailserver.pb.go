@@ -761,13 +761,14 @@ const file_innkeeper_hosting_v1_mailserver_proto_rawDesc = "" +
 	"\x15MAIL_LIST_STATE_CLEAN\x10\x01\x12\x1a\n" +
 	"\x16MAIL_LIST_STATE_LISTED\x10\x02\x12\x1d\n" +
 	"\x19MAIL_LIST_STATE_NO_SENDER\x10\x03\x12\x1a\n" +
-	"\x16MAIL_LIST_STATE_SILENT\x10\x042\x8c\x04\n" +
+	"\x16MAIL_LIST_STATE_SILENT\x10\x042\xb9\x04\n" +
 	"\x11MailServerService\x12{\n" +
 	"\rGetMailServer\x12*.innkeeper.hosting.v1.GetMailServerRequest\x1a+.innkeeper.hosting.v1.GetMailServerResponse\"\x11\xd2\xf3\x18\n" +
 	"nodes.read\x90\x02\x01\x12z\n" +
-	"\rSetSpamFilter\x12*.innkeeper.hosting.v1.SetSpamFilterRequest\x1a+.innkeeper.hosting.v1.SetSpamFilterResponse\"\x10\xd2\xf3\x18\fnodes.manage\x12{\n" +
-	"\rListMailQueue\x12*.innkeeper.hosting.v1.ListMailQueueRequest\x1a+.innkeeper.hosting.v1.ListMailQueueResponse\"\x11\xd2\xf3\x18\n" +
-	"nodes.read\x90\x02\x01\x12\x80\x01\n" +
+	"\rSetSpamFilter\x12*.innkeeper.hosting.v1.SetSpamFilterRequest\x1a+.innkeeper.hosting.v1.SetSpamFilterResponse\"\x10\xd2\xf3\x18\fnodes.manage\x12\xa7\x01\n" +
+	"\rListMailQueue\x12*.innkeeper.hosting.v1.ListMailQueueRequest\x1a+.innkeeper.hosting.v1.ListMailQueueResponse\"=\xd2\xf3\x18\n" +
+	"nodes.read\xea\xf3\x18(\n" +
+	"\aservers\x12\x1d/servers/{node_id}/mail-queue\x90\x02\x01\x12\x80\x01\n" +
 	"\x0fChangeMailQueue\x12,.innkeeper.hosting.v1.ChangeMailQueueRequest\x1a-.innkeeper.hosting.v1.ChangeMailQueueResponse\"\x10\xd2\xf3\x18\fnodes.manageB\xe6\x01\n" +
 	"\x18com.innkeeper.hosting.v1B\x0fMailserverProtoP\x01ZGgithub.com/yacineoualid/innkeeper/gen/go/innkeeper/hosting/v1;hostingv1\xa2\x02\x03IHX\xaa\x02\x14Innkeeper.Hosting.V1\xca\x02\x14Innkeeper\\Hosting\\V1\xe2\x02 Innkeeper\\Hosting\\V1\\GPBMetadata\xea\x02\x16Innkeeper::Hosting::V1b\x06proto3"
 

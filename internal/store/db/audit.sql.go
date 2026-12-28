@@ -106,7 +106,7 @@ const listAuditEventsNewestFirst = `-- name: ListAuditEventsNewestFirst :many
 SELECT
     e.id, e.occurred_at, e.actor_user_id, e.actor_ip, e.action,
     e.target_type, e.target_id, e.details,
-    u.name AS actor_name, u.email AS actor_email
+    u.name AS actor_name, u.email AS actor_email, coalesce(u.program, false)::boolean AS actor_is_program
 FROM audit_events e
 LEFT JOIN users u ON u.id = e.actor_user_id
 WHERE ($1::bigint = 0 OR e.id < $1::bigint)
@@ -120,16 +120,17 @@ type ListAuditEventsNewestFirstParams struct {
 }
 
 type ListAuditEventsNewestFirstRow struct {
-	ID          int64
-	OccurredAt  time.Time
-	ActorUserID *uuid.UUID
-	ActorIp     *netip.Addr
-	Action      string
-	TargetType  string
-	TargetID    string
-	Details     []byte
-	ActorName   *string
-	ActorEmail  *string
+	ID             int64
+	OccurredAt     time.Time
+	ActorUserID    *uuid.UUID
+	ActorIp        *netip.Addr
+	Action         string
+	TargetType     string
+	TargetID       string
+	Details        []byte
+	ActorName      *string
+	ActorEmail     *string
+	ActorIsProgram bool
 }
 
 // A page of events older than before_id (0 for the newest), with the actor's
@@ -154,6 +155,7 @@ func (q *Queries) ListAuditEventsNewestFirst(ctx context.Context, arg ListAuditE
 			&i.Details,
 			&i.ActorName,
 			&i.ActorEmail,
+			&i.ActorIsProgram,
 		); err != nil {
 			return nil, err
 		}

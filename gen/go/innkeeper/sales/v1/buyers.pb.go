@@ -662,10 +662,12 @@ const file_innkeeper_sales_v1_buyers_proto_rawDesc = "" +
 	"\x13NUMBER_STATE_ASKING\x10\x02\x12\x15\n" +
 	"\x11NUMBER_STATE_GOOD\x10\x03\x12\x14\n" +
 	"\x10NUMBER_STATE_BAD\x10\x04\x12\x19\n" +
-	"\x15NUMBER_STATE_ACCEPTED\x10\x052\xe6\x03\n" +
-	"\fBuyerService\x12m\n" +
-	"\tReadBuyer\x12$.innkeeper.sales.v1.ReadBuyerRequest\x1a%.innkeeper.sales.v1.ReadBuyerResponse\"\x13\xd2\xf3\x18\fbilling.read\x90\x02\x01\x12l\n" +
-	"\tSaveBuyer\x12$.innkeeper.sales.v1.SaveBuyerRequest\x1a%.innkeeper.sales.v1.SaveBuyerResponse\"\x12\xd2\xf3\x18\x0ebilling.manage\x12{\n" +
+	"\x15NUMBER_STATE_ACCEPTED\x10\x052\xbe\x04\n" +
+	"\fBuyerService\x12\x98\x01\n" +
+	"\tReadBuyer\x12$.innkeeper.sales.v1.ReadBuyerRequest\x1a%.innkeeper.sales.v1.ReadBuyerResponse\">\xd2\xf3\x18\fbilling.read\xea\xf3\x18'\n" +
+	"\x05bills\x12\x1e/customers/{customer_id}/buyer\x90\x02\x01\x12\x97\x01\n" +
+	"\tSaveBuyer\x12$.innkeeper.sales.v1.SaveBuyerRequest\x1a%.innkeeper.sales.v1.SaveBuyerResponse\"=\xd2\xf3\x18\x0ebilling.manage\xea\xf3\x18'\n" +
+	"\x05bills\"\x1e/customers/{customer_id}/buyer\x12{\n" +
 	"\x0eCheckTaxNumber\x12).innkeeper.sales.v1.CheckTaxNumberRequest\x1a*.innkeeper.sales.v1.CheckTaxNumberResponse\"\x12\xd2\xf3\x18\x0ebilling.manage\x12|\n" +
 	"\x0fAcceptTaxNumber\x12*.innkeeper.sales.v1.AcceptTaxNumberRequest\x1a+.innkeeper.sales.v1.AcceptTaxNumberResponse\"\x10\xd2\xf3\x18\fsales.manageB\xd4\x01\n" +
 	"\x16com.innkeeper.sales.v1B\vBuyersProtoP\x01ZCgithub.com/yacineoualid/innkeeper/gen/go/innkeeper/sales/v1;salesv1\xa2\x02\x03ISX\xaa\x02\x12Innkeeper.Sales.V1\xca\x02\x12Innkeeper\\Sales\\V1\xe2\x02\x1eInnkeeper\\Sales\\V1\\GPBMetadata\xea\x02\x14Innkeeper::Sales::V1b\x06proto3"

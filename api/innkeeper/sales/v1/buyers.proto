@@ -16,11 +16,19 @@ service BuyerService {
   rpc ReadBuyer(ReadBuyerRequest) returns (ReadBuyerResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "billing.read";
+    option (innkeeper.options.v1.program) = {
+      area: "bills"
+      get: "/customers/{customer_id}/buyer"
+    };
   }
   // SaveBuyer replaces them. Another tax number of the EU is asked about with VIES, which
   // may take a while.
   rpc SaveBuyer(SaveBuyerRequest) returns (SaveBuyerResponse) {
     option (innkeeper.options.v1.permission) = "billing.manage";
+    option (innkeeper.options.v1.program) = {
+      area: "bills"
+      put: "/customers/{customer_id}/buyer"
+    };
   }
   // CheckTaxNumber has VIES asked about the number again. FailedPrecondition if that was
   // done a moment ago, or for a number about which VIES knows nothing.

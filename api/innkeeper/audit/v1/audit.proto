@@ -42,6 +42,9 @@ message AuditEvent {
   string target_id = 9;
   // Extra facts about the event.
   map<string, string> details = 10;
+  // Whether the actor is a program with a key (ADR-0057). It has no email
+  // address then.
+  bool actor_is_program = 11;
 }
 
 // ListEventsRequest asks for a page of events.

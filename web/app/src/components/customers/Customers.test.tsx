@@ -97,7 +97,14 @@ function server(calls: unknown[], projects = 1, isNew = false) {
 function page(calls: unknown[], projects?: number, isNew?: boolean, canManage = true) {
   renderWithApi(
     <StepUpProvider>
-      <CustomerPage id="c1" canManage={canManage} canManagePeople canManageProjects myId="me" />
+      <CustomerPage
+        id="c1"
+        canManage={canManage}
+        canManagePeople
+        canManagePrograms={false}
+        canManageProjects
+        myId="me"
+      />
     </StepUpProvider>,
     server(calls, projects, isNew),
   );

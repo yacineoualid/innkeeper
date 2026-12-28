@@ -16,16 +16,28 @@ service VoucherService {
   rpc ListVouchers(ListVouchersRequest) returns (ListVouchersResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "sales.read";
+    option (innkeeper.options.v1.program) = {
+      area: "products"
+      get: "/vouchers"
+    };
   }
   // CreateVoucher makes one. What it promises cannot be changed afterwards. AlreadyExists if
   // there was one with this code.
   rpc CreateVoucher(CreateVoucherRequest) returns (CreateVoucherResponse) {
     option (innkeeper.options.v1.permission) = "sales.manage";
+    option (innkeeper.options.v1.program) = {
+      area: "products"
+      post: "/vouchers"
+    };
   }
   // StopVoucher has nobody use it any more. Who did keeps what it promised. One that nobody
   // has used is gone after it.
   rpc StopVoucher(StopVoucherRequest) returns (StopVoucherResponse) {
     option (innkeeper.options.v1.permission) = "sales.manage";
+    option (innkeeper.options.v1.program) = {
+      area: "products"
+      post: "/vouchers/{id}/stop"
+    };
   }
 }
 

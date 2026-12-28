@@ -14,26 +14,46 @@ service SiteService {
   rpc ListSites(ListSitesRequest) returns (ListSitesResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "hosting.read";
+    option (innkeeper.options.v1.program) = {
+      area: "sites"
+      get: "/projects/{project_id}/sites"
+    };
   }
   // CreateSite creates a site in a project, with a first domain if given.
   rpc CreateSite(CreateSiteRequest) returns (CreateSiteResponse) {
     option (innkeeper.options.v1.permission) = "hosting.manage";
+    option (innkeeper.options.v1.program) = {
+      area: "sites"
+      post: "/projects/{project_id}/sites"
+    };
   }
   // AddDomain adds a domain to a site. A site's first domain is its
   // primary one.
   rpc AddDomain(AddDomainRequest) returns (AddDomainResponse) {
     option (innkeeper.options.v1.permission) = "hosting.manage";
+    option (innkeeper.options.v1.program) = {
+      area: "sites"
+      post: "/sites/{site_id}/domains"
+    };
   }
   // RemoveDomain takes a domain off a site, with the www. alias that
   // redirects to it.
   rpc RemoveDomain(RemoveDomainRequest) returns (RemoveDomainResponse) {
     option (innkeeper.options.v1.permission) = "hosting.manage";
+    option (innkeeper.options.v1.program) = {
+      area: "sites"
+      delete: "/sites/{site_id}/domains/{domain}"
+    };
   }
   // CheckDomains looks up where a site's domains point: whether their A
   // and AAAA records lead to the server's public addresses.
   rpc CheckDomains(CheckDomainsRequest) returns (CheckDomainsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "hosting.read";
+    option (innkeeper.options.v1.program) = {
+      area: "sites"
+      get: "/sites/{site_id}/domains/check"
+    };
   }
   // LookAtDomain looks now whether the record is there that shows whose a domain is (ADR-0052).
   rpc LookAtDomain(LookAtDomainRequest) returns (LookAtDomainResponse) {
@@ -48,22 +68,38 @@ service SiteService {
   // domains stay as they are.
   rpc UpdateSite(UpdateSiteRequest) returns (UpdateSiteResponse) {
     option (innkeeper.options.v1.permission) = "hosting.manage";
+    option (innkeeper.options.v1.program) = {
+      area: "sites"
+      patch: "/sites/{id}"
+    };
   }
   // AddPathRoute sends a path prefix of a site, such as /api, to one of the
   // project's web apps (ADR-0025, decision 4) or container apps (ADR-0026,
   // decision 6).
   rpc AddPathRoute(AddPathRouteRequest) returns (AddPathRouteResponse) {
     option (innkeeper.options.v1.permission) = "hosting.manage";
+    option (innkeeper.options.v1.program) = {
+      area: "sites"
+      post: "/sites/{site_id}/path-routes"
+    };
   }
   // RemovePathRoute takes a path prefix off a site.
   rpc RemovePathRoute(RemovePathRouteRequest) returns (RemovePathRouteResponse) {
     option (innkeeper.options.v1.permission) = "hosting.manage";
+    option (innkeeper.options.v1.program) = {
+      area: "sites"
+      post: "/sites/{site_id}/path-routes/remove"
+    };
   }
   // SetSiteLock closes a site to visitors, who then see only that it is being
   // set up, or opens it to everyone (ADR-0027, decision 4). Closing a site
   // again makes a new key, so whoever had the old one is a visitor too.
   rpc SetSiteLock(SetSiteLockRequest) returns (SetSiteLockResponse) {
     option (innkeeper.options.v1.permission) = "hosting.manage";
+    option (innkeeper.options.v1.program) = {
+      area: "sites"
+      put: "/sites/{site_id}/lock"
+    };
   }
   // OpenLockedSite returns what lets the caller's browser in to a site that
   // is closed to visitors. It is audited.
@@ -74,11 +110,19 @@ service SiteService {
   // them.
   rpc GetSiteRules(GetSiteRulesRequest) returns (GetSiteRulesResponse) {
     option (innkeeper.options.v1.permission) = "hosting.read";
+    option (innkeeper.options.v1.program) = {
+      area: "sites"
+      get: "/sites/{site_id}/rules"
+    };
   }
   // SetSiteRules replaces a site's rules. Aborted if somebody else changed them since they
   // were read.
   rpc SetSiteRules(SetSiteRulesRequest) returns (SetSiteRulesResponse) {
     option (innkeeper.options.v1.permission) = "hosting.manage";
+    option (innkeeper.options.v1.program) = {
+      area: "sites"
+      put: "/sites/{site_id}/rules"
+    };
   }
   // ListSiteAttacks returns the requests that looked like an attack, newest first, from the
   // site's server. FailedPrecondition while it is offline.
@@ -90,11 +134,19 @@ service SiteService {
   // everybody is kept.
   rpc SetSiteCache(SetSiteCacheRequest) returns (SetSiteCacheResponse) {
     option (innkeeper.options.v1.permission) = "hosting.manage";
+    option (innkeeper.options.v1.program) = {
+      area: "sites"
+      put: "/sites/{site_id}/cache"
+    };
   }
   // EmptySiteCache has the server forget the pages that it keeps of a site. It
   // must be connected.
   rpc EmptySiteCache(EmptySiteCacheRequest) returns (EmptySiteCacheResponse) {
     option (innkeeper.options.v1.permission) = "hosting.manage";
+    option (innkeeper.options.v1.program) = {
+      area: "sites"
+      post: "/sites/{site_id}/cache/empty"
+    };
   }
   // ListPhpVersions returns the PHP versions a site can use, newest first
   // (ADR-0021).
@@ -102,6 +154,10 @@ service SiteService {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "hosting.read";
     option (innkeeper.options.v1.own) = true;
+    option (innkeeper.options.v1.program) = {
+      area: "sites"
+      get: "/php-versions"
+    };
   }
   // ReadSiteLog returns the end of a PHP site's access or error log, read
   // from its server when asked (ADR-0022). A server that is not connected
@@ -109,12 +165,20 @@ service SiteService {
   rpc ReadSiteLog(ReadSiteLogRequest) returns (ReadSiteLogResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "hosting.read";
+    option (innkeeper.options.v1.program) = {
+      area: "sites"
+      get: "/sites/{site_id}/log"
+    };
   }
   // RemoveSite removes a site and frees its domains. Its files stay in the
   // project's home. While an app is being installed into it, the app's
   // database and its user go too.
   rpc RemoveSite(RemoveSiteRequest) returns (RemoveSiteResponse) {
     option (innkeeper.options.v1.permission) = "hosting.manage";
+    option (innkeeper.options.v1.program) = {
+      area: "sites"
+      delete: "/sites/{id}"
+    };
   }
   // PutSiteBack adds a site again that was removed within 30 days, as it was:
   // with its settings, its domains but for those that somebody else has by now,
@@ -122,6 +186,10 @@ service SiteService {
   // are in its folder.
   rpc PutSiteBack(PutSiteBackRequest) returns (PutSiteBackResponse) {
     option (innkeeper.options.v1.permission) = "hosting.manage";
+    option (innkeeper.options.v1.program) = {
+      area: "sites"
+      post: "/sites/{site_id}/put-back"
+    };
   }
 }
 

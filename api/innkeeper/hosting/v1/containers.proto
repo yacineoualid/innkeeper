@@ -18,6 +18,10 @@ service ContainerAppService {
   rpc ListContainerApps(ListContainerAppsRequest) returns (ListContainerAppsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "hosting.read";
+    option (innkeeper.options.v1.program) = {
+      area: "apps"
+      get: "/projects/{project_id}/container-apps"
+    };
   }
   // CheckComposeFile reads a Compose file without saving it, and returns
   // its services, what in it has no effect or is refused, and the variables
@@ -29,32 +33,56 @@ service ContainerAppService {
   // answers InvalidArgument.
   rpc CreateContainerApp(CreateContainerAppRequest) returns (CreateContainerAppResponse) {
     option (innkeeper.options.v1.permission) = "hosting.manage";
+    option (innkeeper.options.v1.program) = {
+      area: "apps"
+      post: "/projects/{project_id}/container-apps"
+    };
   }
   // UpdateContainerApp changes an app's file and its variables; its name
   // stays, and so do the server's ports of the services it keeps.
   rpc UpdateContainerApp(UpdateContainerAppRequest) returns (UpdateContainerAppResponse) {
     option (innkeeper.options.v1.permission) = "hosting.manage";
+    option (innkeeper.options.v1.program) = {
+      area: "apps"
+      patch: "/container-apps/{id}"
+    };
   }
   // RemoveContainerApp stops an app and removes it from its server, with its
   // volumes if asked.
   rpc RemoveContainerApp(RemoveContainerAppRequest) returns (RemoveContainerAppResponse) {
     option (innkeeper.options.v1.permission) = "hosting.manage";
+    option (innkeeper.options.v1.program) = {
+      area: "apps"
+      delete: "/container-apps/{id}"
+    };
   }
   // StartContainerApp starts an app that was stopped: its services run
   // again, at the server's start too.
   rpc StartContainerApp(StartContainerAppRequest) returns (StartContainerAppResponse) {
     option (innkeeper.options.v1.permission) = "hosting.manage";
+    option (innkeeper.options.v1.program) = {
+      area: "apps"
+      post: "/container-apps/{id}/start"
+    };
   }
   // StopContainerApp stops an app's services until it is started again; it
   // keeps its file, its data and its ports.
   rpc StopContainerApp(StopContainerAppRequest) returns (StopContainerAppResponse) {
     option (innkeeper.options.v1.permission) = "hosting.manage";
+    option (innkeeper.options.v1.program) = {
+      area: "apps"
+      post: "/container-apps/{id}/stop"
+    };
   }
   // RestartContainerApp has an app's server restart one of its services, or
   // all of them, at once. A server that is not connected answers
   // FailedPrecondition.
   rpc RestartContainerApp(RestartContainerAppRequest) returns (RestartContainerAppResponse) {
     option (innkeeper.options.v1.permission) = "hosting.manage";
+    option (innkeeper.options.v1.program) = {
+      area: "apps"
+      post: "/container-apps/{id}/restart"
+    };
   }
   // UpdateContainerImages has an app's server download the newest image of
   // each tag in its file, and restart the services that got another one. It
@@ -62,12 +90,20 @@ service ContainerAppService {
   // is not connected answers FailedPrecondition.
   rpc UpdateContainerImages(UpdateContainerImagesRequest) returns (UpdateContainerImagesResponse) {
     option (innkeeper.options.v1.permission) = "hosting.manage";
+    option (innkeeper.options.v1.program) = {
+      area: "apps"
+      post: "/container-apps/{id}/update-images"
+    };
   }
   // ReadContainerLog returns the end of a service's output, which its
   // server's journal keeps, read when asked (ADR-0022, ADR-0026).
   rpc ReadContainerLog(ReadContainerLogRequest) returns (ReadContainerLogResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "hosting.read";
+    option (innkeeper.options.v1.program) = {
+      area: "apps"
+      get: "/container-apps/{id}/log"
+    };
   }
   // ReadVolumeSizes asks an app's server how much its named volumes take on
   // the disk, such as before they are deleted.

@@ -1114,12 +1114,15 @@ const file_innkeeper_guard_v1_guard_proto_rawDesc = "" +
 	"\x14SPARED_REASON_SERVER\x10\x01\x12\x18\n" +
 	"\x14SPARED_REASON_LISTED\x10\x02\x12\x17\n" +
 	"\x13SPARED_REASON_PANEL\x10\x03\x12\x15\n" +
-	"\x11SPARED_REASON_SSH\x10\x042\xc6\x04\n" +
-	"\fGuardService\x12h\n" +
-	"\bGetGuard\x12#.innkeeper.guard.v1.GetGuardRequest\x1a$.innkeeper.guard.v1.GetGuardResponse\"\x11\xd2\xf3\x18\n" +
-	"nodes.read\x90\x02\x01\x12k\n" +
-	"\bSetGuard\x12#.innkeeper.guard.v1.SetGuardRequest\x1a$.innkeeper.guard.v1.SetGuardResponse\"\x14\xd2\xf3\x18\fnodes.manage\xd8\xf3\x18\x01\x12d\n" +
-	"\aLiftBan\x12\".innkeeper.guard.v1.LiftBanRequest\x1a#.innkeeper.guard.v1.LiftBanResponse\"\x10\xd2\xf3\x18\fnodes.manage\x12|\n" +
+	"\x11SPARED_REASON_SSH\x10\x042\xf3\x04\n" +
+	"\fGuardService\x12|\n" +
+	"\bGetGuard\x12#.innkeeper.guard.v1.GetGuardRequest\x1a$.innkeeper.guard.v1.GetGuardResponse\"%\xd2\xf3\x18\n" +
+	"nodes.read\xea\xf3\x18\x10\n" +
+	"\aservers\x12\x05/bans\x90\x02\x01\x12k\n" +
+	"\bSetGuard\x12#.innkeeper.guard.v1.SetGuardRequest\x1a$.innkeeper.guard.v1.SetGuardResponse\"\x14\xd2\xf3\x18\fnodes.manage\xd8\xf3\x18\x01\x12}\n" +
+	"\aLiftBan\x12\".innkeeper.guard.v1.LiftBanRequest\x1a#.innkeeper.guard.v1.LiftBanResponse\")\xd2\xf3\x18\fnodes.manage\xea\xf3\x18\x15\n" +
+	"\aservers2\n" +
+	"/bans/{id}\x12|\n" +
 	"\x0eGetSiteSignIns\x12).innkeeper.guard.v1.GetSiteSignInsRequest\x1a*.innkeeper.guard.v1.GetSiteSignInsResponse\"\x13\xd2\xf3\x18\fhosting.read\x90\x02\x01\x12{\n" +
 	"\x0eSetSiteSignIns\x12).innkeeper.guard.v1.SetSiteSignInsRequest\x1a*.innkeeper.guard.v1.SetSiteSignInsResponse\"\x12\xd2\xf3\x18\x0ehosting.manageB\xd3\x01\n" +
 	"\x16com.innkeeper.guard.v1B\n" +

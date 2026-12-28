@@ -204,6 +204,8 @@ UNION ALL (SELECT 'confirmations_of_an_address', jsonb_build_object('email', t.e
 UNION ALL (SELECT 'ways_back_in', jsonb_build_object('asked_at', t.created_at) FROM recovery_requests t WHERE t.user_id = $1 ORDER BY t.created_at)
 UNION ALL (SELECT 'invitations', jsonb_build_object('email', t.email, 'role', t.role, 'invited_at', t.created_at, 'accepted_at', t.accepted_at) FROM invitations t, me WHERE t.accepted_by = me.id OR me.theirs AND t.email = me.email ORDER BY t.created_at)
 UNION ALL (SELECT 'ssh_keys', jsonb_build_object('name', t.name, 'fingerprint', t.fingerprint, 'added_at', t.created_at) FROM ssh_keys t WHERE t.created_by = $1 ORDER BY t.created_at)
+UNION ALL (SELECT 'programs', jsonb_build_object('name', u.name, 'made_at', t.created_at, 'keys', (SELECT jsonb_agg(jsonb_build_object('ending', k.ending, 'made_at', k.created_at, 'ends_at', k.ends_at, 'ended_at', k.ended_at, 'used_at', k.used_at, 'used_from', k.used_from) ORDER BY k.created_at) FROM program_keys k WHERE k.program_id = t.id))
+    FROM programs t JOIN users u ON u.id = t.id WHERE t.made_by = $1 OR t.customer_id IN (SELECT mine.id FROM mine) ORDER BY t.created_at)
 UNION ALL (SELECT 'agreements', to_jsonb(t) - 'user_id' - 'customer_id' FROM agreements t, me WHERE t.user_id = me.id OR me.theirs AND t.user_email = me.email ORDER BY t.agreed_at)
 UNION ALL (SELECT 'orders', jsonb_build_object('number', t.number, 'ordered_at', t.created_at, 'state', t.state, 'buyer', t.buyer, 'domain', t.domain, 'currency', t.currency, 'gross', t.gross, 'agreed', t.agreed, 'ip', t.ip,
         'registers', (SELECT jsonb_build_object('name', r.name, 'holder', r.holder) FROM order_domains r WHERE r.order_id = t.id))

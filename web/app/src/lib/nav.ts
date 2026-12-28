@@ -58,6 +58,7 @@ export function consoleNav(
       ? [{ label: "Help and news", to: "/console/answers", sections: true }]
       : []),
     ...(can(me, Permission.StaffRead) ? [{ label: "Staff and roles", to: "/console/staff" }] : []),
+    ...(can(me, Permission.StaffManage) ? [{ label: "Programs", to: "/console/programs" }] : []),
     ...(can(me, Permission.AuditRead) ? [{ label: "Audit log", to: "/console/audit" }] : []),
     ...(can(me, Permission.JobsRead) ? [{ label: "Jobs", to: "/console/jobs" }] : []),
     { label: "Your account", to: "/console/account" },
@@ -90,6 +91,9 @@ export function panelNav(
         : []),
       ...(customersWith(me, Permission.PeopleRead).length > 0
         ? [{ label: "People", to: "/panel/people" }]
+        : []),
+      ...(customersWith(me, Permission.ProgramsManage).length > 0
+        ? [{ label: "Programs", to: "/panel/programs" }]
         : []),
       ...(!me.look && help && (help.offered || help.tickets > 0)
         ? [{ label: "Help", to: "/panel/help", sections: true, waits: help.answered }]

@@ -16,6 +16,10 @@ service PlanService {
   rpc ListPlans(ListPlansRequest) returns (ListPlansResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "plans.read";
+    option (innkeeper.options.v1.program) = {
+      area: "projects"
+      get: "/plans"
+    };
   }
   // CreatePlan adds a plan. AlreadyExists if one has its name.
   rpc CreatePlan(CreatePlanRequest) returns (CreatePlanResponse) {
@@ -41,11 +45,19 @@ service PlanService {
   rpc ReadProjectLimits(ReadProjectLimitsRequest) returns (ReadProjectLimitsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "hosting.read";
+    option (innkeeper.options.v1.program) = {
+      area: "projects"
+      get: "/projects/{project_id}/limits"
+    };
   }
   // SetProjectLimits gives a project a plan with exceptions, or limits of its
   // own. It replaces what the project had.
   rpc SetProjectLimits(SetProjectLimitsRequest) returns (SetProjectLimitsResponse) {
     option (innkeeper.options.v1.permission) = "projects.manage";
+    option (innkeeper.options.v1.program) = {
+      area: "projects"
+      put: "/projects/{project_id}/limits"
+    };
   }
 }
 

@@ -245,13 +245,22 @@ func (s *Service) SendToStaff(ctx context.Context, tx pgx.Tx, q *db.Queries, use
 // Tell has an email sent to a customer's owners that they get whatever they chose. It
 // reports false if there are none, or if there is no relay.
 func (s *Service) Tell(ctx context.Context, tx pgx.Tx, q *db.Queries, customer uuid.UUID, subject, text string) (bool, error) {
-	people, err := s.People(ctx, q, &customer)
+	return s.TellOwners(ctx, tx, q, &customer, subject, text)
+}
+
+// TellOwners is Tell to the owners of a customer, or with nil to those of the installation.
+func (s *Service) TellOwners(ctx context.Context, tx pgx.Tx, q *db.Queries, customer *uuid.UUID, subject, text string) (bool, error) {
+	people, err := s.People(ctx, q, customer)
 	if err != nil {
 		return false, err
 	}
+	owner := auth.CustomerOwner
+	if customer == nil {
+		owner = auth.RoleOwner
+	}
 	sent := false
 	for _, p := range people {
-		if p.Role != auth.CustomerOwner {
+		if p.Role != owner {
 			continue
 		}
 		if err := s.Write(ctx, tx, p, Notice{Subject: subject, Text: text}); err != nil {

@@ -17,6 +17,7 @@ import { CustomerWarnings } from "../billing/FraudWarnings.tsx";
 import { Looks } from "../people/Looks.tsx";
 import { People } from "../people/People.tsx";
 import { PlanChoice, usePlanChoice } from "../plans/PlanChoice.tsx";
+import { Programs } from "../programs/Programs.tsx";
 import { useStepUp } from "../StepUp.tsx";
 import { CustomerBuyer } from "../sales/CustomerBuyer.tsx";
 import { CustomerProducts } from "../sales/CustomerProducts.tsx";
@@ -29,12 +30,14 @@ export function CustomerPage({
   id,
   canManage,
   canManagePeople,
+  canManagePrograms,
   canManageProjects,
   myId,
 }: {
   id: string;
   canManage: boolean;
   canManagePeople: boolean;
+  canManagePrograms: boolean;
   canManageProjects: boolean;
   myId: string | undefined;
 }) {
@@ -81,6 +84,13 @@ export function CustomerPage({
         canManage={canManagePeople}
         myId={myId}
       />
+      {canManagePrograms && (
+        <Programs
+          customerId={id}
+          title="Programs"
+          intro={`Programs of ${customer.name}, with keys of their own. Its owners make them on their page Programs, and you can stop them.`}
+        />
+      )}
       <Projects
         customer={customer}
         others={data.customers.filter((c) => c.id !== id)}

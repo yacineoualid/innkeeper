@@ -1584,10 +1584,13 @@ const file_innkeeper_domain_v1_own_proto_rawDesc = "" +
 	"\vHolderProof\x12\x1c\n" +
 	"\x18HOLDER_PROOF_UNSPECIFIED\x10\x00\x12\x15\n" +
 	"\x11HOLDER_PROOF_OPEN\x10\x01\x12\x15\n" +
-	"\x11HOLDER_PROOF_LATE\x10\x022\x9c\t\n" +
-	"\x10OwnDomainService\x12~\n" +
-	"\x0eListOwnDomains\x12*.innkeeper.domain.v1.ListOwnDomainsRequest\x1a+.innkeeper.domain.v1.ListOwnDomainsResponse\"\x13\xd2\xf3\x18\fbilling.read\x90\x02\x01\x12x\n" +
-	"\rReadOwnDomain\x12).innkeeper.domain.v1.ReadOwnDomainRequest\x1a*.innkeeper.domain.v1.ReadOwnDomainResponse\"\x10\xd2\xf3\x18\fbilling.read\x12~\n" +
+	"\x11HOLDER_PROOF_LATE\x10\x022\x81\n" +
+	"\n" +
+	"\x10OwnDomainService\x12\xad\x01\n" +
+	"\x0eListOwnDomains\x12*.innkeeper.domain.v1.ListOwnDomainsRequest\x1a+.innkeeper.domain.v1.ListOwnDomainsResponse\"B\xd2\xf3\x18\fbilling.read\xea\xf3\x18+\n" +
+	"\adomains\x12 /customers/{customer_id}/domains\x90\x02\x01\x12\xac\x01\n" +
+	"\rReadOwnDomain\x12).innkeeper.domain.v1.ReadOwnDomainRequest\x1a*.innkeeper.domain.v1.ReadOwnDomainResponse\"D\xd2\xf3\x18\fbilling.read\xea\xf3\x180\n" +
+	"\adomains\x12%/customers/{customer_id}/domains/{id}\x12~\n" +
 	"\rLeadOwnDomain\x12).innkeeper.domain.v1.LeadOwnDomainRequest\x1a*.innkeeper.domain.v1.LeadOwnDomainResponse\"\x16\xd2\xf3\x18\x0ebilling.manage\xd8\xf3\x18\x01\x12\x84\x01\n" +
 	"\x0fChangeOwnHolder\x12+.innkeeper.domain.v1.ChangeOwnHolderRequest\x1a,.innkeeper.domain.v1.ChangeOwnHolderResponse\"\x16\xd2\xf3\x18\x0ebilling.manage\xd8\xf3\x18\x01\x12\x89\x01\n" +
 	"\x12MoveOwnDomainAgain\x12..innkeeper.domain.v1.MoveOwnDomainAgainRequest\x1a/.innkeeper.domain.v1.MoveOwnDomainAgainResponse\"\x12\xd2\xf3\x18\x0ebilling.manage\x12t\n" +

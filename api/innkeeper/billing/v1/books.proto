@@ -23,6 +23,10 @@ service BooksService {
   rpc ReadFigures(ReadFiguresRequest) returns (ReadFiguresResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "sales.read";
+    option (innkeeper.options.v1.program) = {
+      area: "bills"
+      get: "/figures"
+    };
   }
   // ExportBooks returns an archive (ZIP) for the bookkeeper: all bills and credit notes of a
   // time and all that moved, as tables, and the papers.

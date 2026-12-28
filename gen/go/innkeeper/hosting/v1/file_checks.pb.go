@@ -1555,10 +1555,11 @@ const file_innkeeper_hosting_v1_file_checks_proto_rawDesc = "" +
 	"\x1bFOUND_FILE_SIGN_KNOWN_SHELL\x10\x04\x12#\n" +
 	"\x1fFOUND_FILE_SIGN_CODE_IN_PICTURE\x10\x05\x12!\n" +
 	"\x1dFOUND_FILE_SIGN_RUNS_PICTURES\x10\x06\x12\x1e\n" +
-	"\x1aFOUND_FILE_SIGN_FALSE_PAGE\x10\a2\x81\n" +
+	"\x1aFOUND_FILE_SIGN_FALSE_PAGE\x10\a2\xb4\n" +
 	"\n" +
-	"\x10FileCheckService\x12z\n" +
-	"\fGetFileCheck\x12).innkeeper.hosting.v1.GetFileCheckRequest\x1a*.innkeeper.hosting.v1.GetFileCheckResponse\"\x13\xd2\xf3\x18\fhosting.read\x90\x02\x01\x12\x7f\n" +
+	"\x10FileCheckService\x12\xac\x01\n" +
+	"\fGetFileCheck\x12).innkeeper.hosting.v1.GetFileCheckRequest\x1a*.innkeeper.hosting.v1.GetFileCheckResponse\"E\xd2\xf3\x18\fhosting.read\xea\xf3\x18.\n" +
+	"\x06alerts\x12$/projects/{project_id}/harmful-files\x90\x02\x01\x12\x7f\n" +
 	"\x0eStartFileCheck\x12+.innkeeper.hosting.v1.StartFileCheckRequest\x1a,.innkeeper.hosting.v1.StartFileCheckResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12y\n" +
 	"\fSetFileAside\x12).innkeeper.hosting.v1.SetFileAsideRequest\x1a*.innkeeper.hosting.v1.SetFileAsideResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12\x82\x01\n" +
 	"\x0fPutOriginalBack\x12,.innkeeper.hosting.v1.PutOriginalBackRequest\x1a-.innkeeper.hosting.v1.PutOriginalBackResponse\"\x12\xd2\xf3\x18\x0ehosting.manage\x12s\n" +

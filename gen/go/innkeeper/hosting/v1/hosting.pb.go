@@ -1885,15 +1885,22 @@ const file_innkeeper_hosting_v1_hosting_proto_rawDesc = "" +
 	"\x1cSUSPENSION_FOUND_UNSPECIFIED\x10\x00\x12\x1d\n" +
 	"\x19SUSPENSION_FOUND_REPORTED\x10\x01\x12\x1b\n" +
 	"\x17SUSPENSION_FOUND_LOOKED\x10\x02\x12\x1c\n" +
-	"\x18SUSPENSION_FOUND_PROGRAM\x10\x032\x96\a\n" +
-	"\x0eHostingService\x12~\n" +
-	"\fListAccounts\x12).innkeeper.hosting.v1.ListAccountsRequest\x1a*.innkeeper.hosting.v1.ListAccountsResponse\"\x17\xd2\xf3\x18\fhosting.read\xe0\xf3\x18\x01\x90\x02\x01\x12}\n" +
-	"\rCreateAccount\x12*.innkeeper.hosting.v1.CreateAccountRequest\x1a+.innkeeper.hosting.v1.CreateAccountResponse\"\x13\xd2\xf3\x18\x0fprojects.manage\x12}\n" +
-	"\rUpdateAccount\x12*.innkeeper.hosting.v1.UpdateAccountRequest\x1a+.innkeeper.hosting.v1.UpdateAccountResponse\"\x13\xd2\xf3\x18\x0fprojects.manage\x12\x81\x01\n" +
-	"\rRemoveAccount\x12*.innkeeper.hosting.v1.RemoveAccountRequest\x1a+.innkeeper.hosting.v1.RemoveAccountResponse\"\x17\xd2\xf3\x18\x0fprojects.manage\xd8\xf3\x18\x01\x12w\n" +
-	"\vKeepAccount\x12(.innkeeper.hosting.v1.KeepAccountRequest\x1a).innkeeper.hosting.v1.KeepAccountResponse\"\x13\xd2\xf3\x18\x0fprojects.manage\x12\x84\x01\n" +
-	"\x0eSuspendAccount\x12+.innkeeper.hosting.v1.SuspendAccountRequest\x1a,.innkeeper.hosting.v1.SuspendAccountResponse\"\x17\xd2\xf3\x18\x0fprojects.manage\xd8\xf3\x18\x01\x12\x81\x01\n" +
-	"\rResumeAccount\x12*.innkeeper.hosting.v1.ResumeAccountRequest\x1a+.innkeeper.hosting.v1.ResumeAccountResponse\"\x17\xd2\xf3\x18\x0fprojects.manage\xd8\xf3\x18\x01B\xe3\x01\n" +
+	"\x18SUSPENSION_FOUND_PROGRAM\x10\x032\xf6\b\n" +
+	"\x0eHostingService\x12\x97\x01\n" +
+	"\fListAccounts\x12).innkeeper.hosting.v1.ListAccountsRequest\x1a*.innkeeper.hosting.v1.ListAccountsResponse\"0\xd2\xf3\x18\fhosting.read\xe0\xf3\x18\x01\xea\xf3\x18\x15\n" +
+	"\bprojects\x12\t/projects\x90\x02\x01\x12\x96\x01\n" +
+	"\rCreateAccount\x12*.innkeeper.hosting.v1.CreateAccountRequest\x1a+.innkeeper.hosting.v1.CreateAccountResponse\",\xd2\xf3\x18\x0fprojects.manage\xea\xf3\x18\x15\n" +
+	"\bprojects\x1a\t/projects\x12\x9b\x01\n" +
+	"\rUpdateAccount\x12*.innkeeper.hosting.v1.UpdateAccountRequest\x1a+.innkeeper.hosting.v1.UpdateAccountResponse\"1\xd2\xf3\x18\x0fprojects.manage\xea\xf3\x18\x1a\n" +
+	"\bprojects*\x0e/projects/{id}\x12\x9f\x01\n" +
+	"\rRemoveAccount\x12*.innkeeper.hosting.v1.RemoveAccountRequest\x1a+.innkeeper.hosting.v1.RemoveAccountResponse\"5\xd2\xf3\x18\x0fprojects.manage\xd8\xf3\x18\x01\xea\xf3\x18\x1a\n" +
+	"\bprojects2\x0e/projects/{id}\x12\x9a\x01\n" +
+	"\vKeepAccount\x12(.innkeeper.hosting.v1.KeepAccountRequest\x1a).innkeeper.hosting.v1.KeepAccountResponse\"6\xd2\xf3\x18\x0fprojects.manage\xea\xf3\x18\x1f\n" +
+	"\bprojects\x1a\x13/projects/{id}/keep\x12\xaa\x01\n" +
+	"\x0eSuspendAccount\x12+.innkeeper.hosting.v1.SuspendAccountRequest\x1a,.innkeeper.hosting.v1.SuspendAccountResponse\"=\xd2\xf3\x18\x0fprojects.manage\xd8\xf3\x18\x01\xea\xf3\x18\"\n" +
+	"\bprojects\x1a\x16/projects/{id}/suspend\x12\xa6\x01\n" +
+	"\rResumeAccount\x12*.innkeeper.hosting.v1.ResumeAccountRequest\x1a+.innkeeper.hosting.v1.ResumeAccountResponse\"<\xd2\xf3\x18\x0fprojects.manage\xd8\xf3\x18\x01\xea\xf3\x18!\n" +
+	"\bprojects\x1a\x15/projects/{id}/resumeB\xe3\x01\n" +
 	"\x18com.innkeeper.hosting.v1B\fHostingProtoP\x01ZGgithub.com/yacineoualid/innkeeper/gen/go/innkeeper/hosting/v1;hostingv1\xa2\x02\x03IHX\xaa\x02\x14Innkeeper.Hosting.V1\xca\x02\x14Innkeeper\\Hosting\\V1\xe2\x02 Innkeeper\\Hosting\\V1\\GPBMetadata\xea\x02\x16Innkeeper::Hosting::V1b\x06proto3"
 
 var (

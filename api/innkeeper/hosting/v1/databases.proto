@@ -19,31 +19,55 @@ service DatabaseService {
   rpc ListDatabases(ListDatabasesRequest) returns (ListDatabasesResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "hosting.read";
+    option (innkeeper.options.v1.program) = {
+      area: "databases"
+      get: "/projects/{project_id}/databases"
+    };
   }
   // CreateDatabase creates a database, and with user_name a user with all
   // privileges on it, whose password the answer holds once.
   rpc CreateDatabase(CreateDatabaseRequest) returns (CreateDatabaseResponse) {
     option (innkeeper.options.v1.permission) = "hosting.manage";
+    option (innkeeper.options.v1.program) = {
+      area: "databases"
+      post: "/projects/{project_id}/databases"
+    };
   }
   // RemoveDatabase drops a database with all its data, and takes it out of
   // its users' grants. There are no backups yet.
   rpc RemoveDatabase(RemoveDatabaseRequest) returns (RemoveDatabaseResponse) {
     option (innkeeper.options.v1.permission) = "hosting.manage";
     option (innkeeper.options.v1.step_up) = true;
+    option (innkeeper.options.v1.program) = {
+      area: "databases"
+      delete: "/databases/{id}"
+    };
   }
   // CreateDatabaseUser creates a user with grants on the project's
   // databases of the same engine. The answer holds its password once.
   rpc CreateDatabaseUser(CreateDatabaseUserRequest) returns (CreateDatabaseUserResponse) {
     option (innkeeper.options.v1.permission) = "hosting.manage";
+    option (innkeeper.options.v1.program) = {
+      area: "databases"
+      post: "/projects/{project_id}/database-users"
+    };
   }
   // SetDatabaseGrants replaces a user's grants.
   rpc SetDatabaseGrants(SetDatabaseGrantsRequest) returns (SetDatabaseGrantsResponse) {
     option (innkeeper.options.v1.permission) = "hosting.manage";
+    option (innkeeper.options.v1.program) = {
+      area: "databases"
+      put: "/database-users/{user_id}/grants"
+    };
   }
   // ResetDatabasePassword gives a user a new password, which the answer
   // holds once. The old one stops working.
   rpc ResetDatabasePassword(ResetDatabasePasswordRequest) returns (ResetDatabasePasswordResponse) {
     option (innkeeper.options.v1.permission) = "hosting.manage";
+    option (innkeeper.options.v1.program) = {
+      area: "databases"
+      post: "/database-users/{user_id}/new-password"
+    };
   }
   // ReadDatabaseSizes asks the project's server for the size of each of
   // its databases (ADR-0022). Databases whose engine the server does not
@@ -51,6 +75,10 @@ service DatabaseService {
   rpc ReadDatabaseSizes(ReadDatabaseSizesRequest) returns (ReadDatabaseSizesResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "hosting.read";
+    option (innkeeper.options.v1.program) = {
+      area: "databases"
+      get: "/projects/{project_id}/database-sizes"
+    };
   }
   // OpenDatabaseTool signs the caller in to the project's databases of an
   // engine in its tool (phpMyAdmin for MariaDB, Adminer for PostgreSQL),
@@ -62,6 +90,10 @@ service DatabaseService {
   // RemoveDatabaseUser removes a user. Its databases stay.
   rpc RemoveDatabaseUser(RemoveDatabaseUserRequest) returns (RemoveDatabaseUserResponse) {
     option (innkeeper.options.v1.permission) = "hosting.manage";
+    option (innkeeper.options.v1.program) = {
+      area: "databases"
+      delete: "/database-users/{id}"
+    };
   }
 }
 

@@ -83,7 +83,7 @@ func eventMessage(r db.ListAuditEventsNewestFirstRow) *auditv1.AuditEvent {
 	if r.ActorName != nil {
 		e.ActorName = *r.ActorName
 	}
-	if r.ActorEmail != nil {
+	if e.ActorIsProgram = r.ActorIsProgram; r.ActorEmail != nil && !r.ActorIsProgram {
 		e.ActorEmail = *r.ActorEmail
 	}
 	if r.ActorIp != nil {

@@ -1474,14 +1474,15 @@ const file_innkeeper_billing_v1_endings_proto_rawDesc = "" +
 	"\x15ENDED_WAIT_NO_BACKUPS\x10\x01\x12\x14\n" +
 	"\x10ENDED_WAIT_STAFF\x10\x02\x12\x15\n" +
 	"\x11ENDED_WAIT_NOBODY\x10\x03\x12\x1c\n" +
-	"\x18ENDED_WAIT_BACKUP_FAILED\x10\x042\xcf\b\n" +
+	"\x18ENDED_WAIT_BACKUP_FAILED\x10\x042\x9b\t\n" +
 	"\rEndingService\x12t\n" +
 	"\n" +
 	"ReadEnding\x12'.innkeeper.billing.v1.ReadEndingRequest\x1a(.innkeeper.billing.v1.ReadEndingResponse\"\x13\xd2\xf3\x18\fbilling.read\x90\x02\x01\x12s\n" +
 	"\n" +
 	"PlanEnding\x12'.innkeeper.billing.v1.PlanEndingRequest\x1a(.innkeeper.billing.v1.PlanEndingResponse\"\x12\xd2\xf3\x18\x0ebilling.manage\x12\x7f\n" +
-	"\x0eTakeBackEnding\x12+.innkeeper.billing.v1.TakeBackEndingRequest\x1a,.innkeeper.billing.v1.TakeBackEndingResponse\"\x12\xd2\xf3\x18\x0ebilling.manage\x12\x80\x01\n" +
-	"\x0fEndSubscription\x12,.innkeeper.billing.v1.EndSubscriptionRequest\x1a-.innkeeper.billing.v1.EndSubscriptionResponse\"\x10\xd2\xf3\x18\fsales.manage\x12u\n" +
+	"\x0eTakeBackEnding\x12+.innkeeper.billing.v1.TakeBackEndingRequest\x1a,.innkeeper.billing.v1.TakeBackEndingResponse\"\x12\xd2\xf3\x18\x0ebilling.manage\x12\xcc\x01\n" +
+	"\x0fEndSubscription\x12,.innkeeper.billing.v1.EndSubscriptionRequest\x1a-.innkeeper.billing.v1.EndSubscriptionResponse\"\\\xd2\xf3\x18\fsales.manage\xea\xf3\x18H\n" +
+	"\bproducts\x1a</customers/{customer_id}/subscriptions/{subscription_id}/end\x12u\n" +
 	"\vListEndings\x12(.innkeeper.billing.v1.ListEndingsRequest\x1a).innkeeper.billing.v1.ListEndingsResponse\"\x11\xd2\xf3\x18\n" +
 	"sales.read\x90\x02\x01\x12\x80\x01\n" +
 	"\x0fSaveEndingRules\x12,.innkeeper.billing.v1.SaveEndingRulesRequest\x1a-.innkeeper.billing.v1.SaveEndingRulesResponse\"\x10\xd2\xf3\x18\fsales.manage\x12o\n" +

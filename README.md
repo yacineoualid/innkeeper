@@ -56,6 +56,7 @@ The business side: a shop, invoices, taxes and a support desk. Then moving accou
 | [Renewals and endings](docs/admin/renewals.md) | Bills that come by themselves before each new period, what happens when somebody ends something, and what to do after a restore |
 | [When somebody does not pay](docs/admin/late-bills.md) | Letters about late bills, when a card is tried again, and more time for somebody |
 | [Cards and other ways to pay](docs/admin/cards.md) | An account at Stripe, the key that Innkeeper gets, and how to try it without real money |
+| [Programs](docs/admin/programs.md) | Keys for other programs, such as one for the books: what they can do, and how to change a key |
 | [Staff and roles](docs/admin/staff-and-roles.md) | Inviting staff, roles, passkeys and sessions, account recovery and the audit log |
 | [Projects and hosting accounts](docs/admin/hosting-accounts.md) | Projects, their limits and their sites, and what each state means |
 | [App catalogue](docs/admin/app-catalogue.md) and [WordPress](docs/admin/wordpress.md) | Apps that Innkeeper sets up for you; signing in to WordPress, updating and moving it |
