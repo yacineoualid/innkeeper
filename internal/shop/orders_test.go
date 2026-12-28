@@ -861,6 +861,9 @@ func TestTransfer(t *testing.T) {
 		h.ok("look after the orders", h.s.Tend(t.Context()))
 	}
 	h.state(never, orderLapsed)
+	if n := h.count(`SELECT count(*) FROM income_ends WHERE how = 'unpaid'`); n == 0 || n != h.count(`SELECT count(*) FROM subscriptions WHERE ended_at IS NOT NULL`) {
+		t.Errorf("%d contracts are said to have ended as nobody paid", n)
+	}
 	if h.owed(never) != 0 || h.count(`SELECT count(*) FROM invoices WHERE corrects_id = $1 AND gross = 6500`, h.row(never).InvoiceID) != 1 {
 		t.Errorf("%d are still owed", h.owed(never))
 	}

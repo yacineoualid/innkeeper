@@ -4635,6 +4635,71 @@
     }
    }
   },
+  "/numbers": {
+   "get": {
+    "operationId": "readNumbers",
+    "tags": [
+     "Bills and payments"
+    ],
+    "summary": "Returns what comes in each month, who left, what is open and what is to come, for the last twelve months and the next ones",
+    "x-innkeeper-needs": {
+     "area": "bills",
+     "level": "see",
+     "for": [
+      "host"
+     ]
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "type": "object",
+         "properties": {
+          "currencies": {
+           "type": "array",
+           "description": "Each currency for itself, by its code: two in one sum would rise and fall with the rate of exchange.",
+           "items": {
+            "$ref": "#/components/schemas/CurrencyNumbers"
+           }
+          },
+          "knownSince": {
+           "type": "string",
+           "format": "date-time",
+           "description": "The first month of which Innkeeper knows what came in again. Unset if there is none yet: it writes that down each night."
+          },
+          "undated": {
+           "type": "integer",
+           "format": "int64",
+           "description": "How many things have no day from which they are billed, so that they are not in what is to come.",
+           "minimum": 0
+          },
+          "words": {
+           "type": "array",
+           "description": "What people wrote when they ended something, the newest first.",
+           "items": {
+            "$ref": "#/components/schemas/LeavingWords"
+           }
+          }
+         }
+        }
+       }
+      },
+      "description": "It was done."
+     },
+     "default": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Problem"
+        }
+       }
+      },
+      "description": "It was not done."
+     }
+    }
+   }
+  },
   "/orders": {
    "get": {
     "operationId": "listOrders",
@@ -11486,6 +11551,67 @@
      }
     }
    },
+   "CurrencyNumbers": {
+    "type": "object",
+    "description": "CurrencyNumbers are the numbers in one currency.",
+    "properties": {
+     "currency": {
+      "type": "string"
+     },
+     "customers": {
+      "type": "integer",
+      "format": "int64",
+      "description": "How many customers pay that.",
+      "minimum": 0
+     },
+     "ending": {
+      "$ref": "#/components/schemas/Money",
+      "description": "How much of it ends on a day that is known, and how much belongs to projects that are suspended because a bill is not paid."
+     },
+     "lost": {
+      "type": "array",
+      "description": "In which ways customers left in these months: those with nothing any more.",
+      "items": {
+       "$ref": "#/components/schemas/IncomeLost"
+      }
+     },
+     "monthly": {
+      "$ref": "#/components/schemas/Money",
+      "description": "What customers pay again and again, brought to a month: a year counts as a twelfth of its price. It is without tax, and less what a voucher takes off now. What is paid once does not count."
+     },
+     "months": {
+      "type": "array",
+      "description": "The last twelve months, the oldest first. The last one is this month, as it is now.",
+      "items": {
+       "$ref": "#/components/schemas/IncomeMonth"
+      }
+     },
+     "owed": {
+      "type": "array",
+      "description": "What is owed, by how late it is. It is with tax.",
+      "items": {
+       "$ref": "#/components/schemas/OwedByAge"
+      }
+     },
+     "products": {
+      "type": "array",
+      "description": "What each product brings now, the most first.",
+      "items": {
+       "$ref": "#/components/schemas/ProductIncome"
+      }
+     },
+     "toCome": {
+      "type": "array",
+      "description": "The next twelve months, beginning with what is left of this one.",
+      "items": {
+       "$ref": "#/components/schemas/IncomeToCome"
+      }
+     },
+     "unpaid": {
+      "$ref": "#/components/schemas/Money"
+     }
+    }
+   },
    "Customer": {
     "type": "object",
     "description": "Customer is an organisation that has projects here, or somebody who does.",
@@ -12387,6 +12513,123 @@
      "IMAGE_UPDATE_STATE_FAILED"
     ]
    },
+   "IncomeChange": {
+    "type": "object",
+    "description": "IncomeChange has five parts that are the whole change together.",
+    "properties": {
+     "customersBack": {
+      "type": "integer",
+      "format": "int64",
+      "minimum": 0
+     },
+     "customersBefore": {
+      "type": "integer",
+      "format": "int64",
+      "description": "How many there were before.",
+      "minimum": 0
+     },
+     "customersLeft": {
+      "type": "integer",
+      "format": "int64",
+      "minimum": 0
+     },
+     "customersNew": {
+      "type": "integer",
+      "format": "int64",
+      "minimum": 0
+     },
+     "fromBack": {
+      "$ref": "#/components/schemas/Money"
+     },
+     "fromLeft": {
+      "$ref": "#/components/schemas/Money",
+      "description": "What those paid who left: below zero."
+     },
+     "fromLess": {
+      "$ref": "#/components/schemas/Money"
+     },
+     "fromMore": {
+      "$ref": "#/components/schemas/Money",
+      "description": "From those who pay more than before, and from those who pay less: below zero."
+     },
+     "fromNew": {
+      "$ref": "#/components/schemas/Money",
+      "description": "From those who paid nothing before, and from those who had left and are back."
+     }
+    }
+   },
+   "IncomeLost": {
+    "type": "object",
+    "properties": {
+     "customers": {
+      "type": "integer",
+      "format": "int64",
+      "minimum": 0
+     },
+     "monthly": {
+      "$ref": "#/components/schemas/Money",
+      "description": "What they paid each month."
+     },
+     "way": {
+      "$ref": "#/components/schemas/LeavingWay",
+      "description": "Unspecified if they still have something, but nothing that they pay again and again."
+     }
+    }
+   },
+   "IncomeMonth": {
+    "type": "object",
+    "description": "IncomeMonth is what came in again in a month, how that changed, and what moved.",
+    "properties": {
+     "billed": {
+      "$ref": "#/components/schemas/Money",
+      "description": "What bills of the month were for, and what credit notes took back, without tax."
+     },
+     "change": {
+      "$ref": "#/components/schemas/IncomeChange",
+      "description": "What changed since the month before of which it is known. Unset if there is none."
+     },
+     "credited": {
+      "$ref": "#/components/schemas/Money"
+     },
+     "customers": {
+      "type": "integer",
+      "format": "int64",
+      "minimum": 0
+     },
+     "fees": {
+      "$ref": "#/components/schemas/Money",
+      "description": "What the payment service kept."
+     },
+     "month": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "monthly": {
+      "$ref": "#/components/schemas/Money",
+      "description": "How it was at its end. Unset if Innkeeper did not write it down."
+     },
+     "received": {
+      "$ref": "#/components/schemas/Money",
+      "description": "What came to the bank, the cash box and the payment service, and what went back, with tax."
+     },
+     "returned": {
+      "$ref": "#/components/schemas/Money"
+     }
+    }
+   },
+   "IncomeToCome": {
+    "type": "object",
+    "properties": {
+     "month": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "net": {
+      "$ref": "#/components/schemas/Money",
+      "description": "What will be billed if everybody stays, without tax. What ends on a day that is known is not in it, nor what belongs to projects that are suspended because a bill is not paid."
+     }
+    }
+   },
    "InstallationState": {
     "type": "string",
     "description": "InstallationState is how far an installation is.\n\n- INSTALLATION_STATE_WAITING: Its server has not begun, or has not got it yet.\n- INSTALLATION_STATE_FAILED: It can be tried again.",
@@ -12872,6 +13115,41 @@
      "LATE_WAIT_TRANSFER",
      "LATE_WAIT_OTHER_BILL"
     ]
+   },
+   "LeavingWay": {
+    "type": "string",
+    "description": "LeavingWay is how the last thing of a customer's ended.\n\n- LEAVING_WAY_CANCELLED: The customer ended it.\n- LEAVING_WAY_WITHDRAWN: The customer withdrew from the contract.\n- LEAVING_WAY_UNPAID: A bill was not paid.\n- LEAVING_WAY_HOST: The host ended it.\n- LEAVING_WAY_STOLEN: A bank warned that the card was stolen, or the staff found that it was.\n- LEAVING_WAY_GONE: Their domain moved to another provider, or ran out.",
+    "enum": [
+     "LEAVING_WAY_UNSPECIFIED",
+     "LEAVING_WAY_CANCELLED",
+     "LEAVING_WAY_WITHDRAWN",
+     "LEAVING_WAY_UNPAID",
+     "LEAVING_WAY_HOST",
+     "LEAVING_WAY_STOLEN",
+     "LEAVING_WAY_GONE"
+    ]
+   },
+   "LeavingWords": {
+    "type": "object",
+    "properties": {
+     "at": {
+      "type": "string",
+      "format": "date-time"
+     },
+     "customerId": {
+      "type": "string",
+      "description": "Empty if it is not known whose words they are."
+     },
+     "customerName": {
+      "type": "string"
+     },
+     "product": {
+      "type": "string"
+     },
+     "words": {
+      "type": "string"
+     }
+    }
    },
    "LeftOut": {
     "type": "object",
@@ -13777,6 +14055,31 @@
      "ORDER_STATE_REVIEW",
      "ORDER_STATE_REFUSED"
     ]
+   },
+   "OwedByAge": {
+    "type": "object",
+    "description": "OwedByAge is what is owed for bills that are as late as each other.",
+    "properties": {
+     "bills": {
+      "type": "integer",
+      "format": "int64",
+      "minimum": 0
+     },
+     "customers": {
+      "type": "integer",
+      "format": "int64",
+      "minimum": 0
+     },
+     "lateFrom": {
+      "type": "integer",
+      "format": "int64",
+      "description": "From how many days after the day on which they were due: 0 for those that are not late, then 1, 31, 61 and 91.",
+      "minimum": 0
+     },
+     "owed": {
+      "$ref": "#/components/schemas/Money"
+     }
+    }
    },
    "OwnDomain": {
     "type": "object",
@@ -14722,6 +15025,27 @@
       "items": {
        "$ref": "#/components/schemas/ProductWords"
       }
+     }
+    }
+   },
+   "ProductIncome": {
+    "type": "object",
+    "properties": {
+     "monthly": {
+      "$ref": "#/components/schemas/Money"
+     },
+     "name": {
+      "type": "string",
+      "description": "As the host calls it."
+     },
+     "productId": {
+      "type": "string"
+     },
+     "times": {
+      "type": "integer",
+      "format": "int64",
+      "description": "How often customers have it.",
+      "minimum": 0
      }
     }
    },

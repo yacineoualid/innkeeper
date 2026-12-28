@@ -33,6 +33,8 @@ const (
 	// EndingServiceTakeBackEndingProcedure is the procedure name of the EndingService's TakeBackEnding
 	// RPC.
 	EndingServiceTakeBackEndingProcedure = "/innkeeper.billing.v1.EndingService/TakeBackEnding"
+	// EndingServiceSayWhyItEndsProcedure is the procedure name of the EndingService's SayWhyItEnds RPC.
+	EndingServiceSayWhyItEndsProcedure = "/innkeeper.billing.v1.EndingService/SayWhyItEnds"
 	// EndingServiceEndSubscriptionProcedure is the procedure name of the EndingService's
 	// EndSubscription RPC.
 	EndingServiceEndSubscriptionProcedure = "/innkeeper.billing.v1.EndingService/EndSubscription"
@@ -70,6 +72,13 @@ var (
 			StreamType: connect.StreamTypeUnary,
 			Schema:     v1.File_innkeeper_billing_v1_endings_proto.Services().ByName("EndingService").Methods().ByName("TakeBackEnding"),
 			Procedure:  EndingServiceTakeBackEndingProcedure,
+		}
+	})
+	endingServiceSayWhyItEndsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_billing_v1_endings_proto.Services().ByName("EndingService").Methods().ByName("SayWhyItEnds"),
+			Procedure:  EndingServiceSayWhyItEndsProcedure,
 		}
 	})
 	endingServiceEndSubscriptionSpec = sync.OnceValue(func() connect.Spec {
@@ -128,6 +137,8 @@ type EndingServiceClient interface {
 	PlanEnding(context.Context, *v1.PlanEndingRequest) (*v1.PlanEndingResponse, error)
 	// TakeBackEnding lets it go on.
 	TakeBackEnding(context.Context, *v1.TakeBackEndingRequest) (*v1.TakeBackEndingResponse, error)
+	// SayWhyItEnds writes down why somebody ended something, in their own words. Nobody has to.
+	SayWhyItEnds(context.Context, *v1.SayWhyItEndsRequest) (*v1.SayWhyItEndsResponse, error)
 	// EndSubscription ends something that a customer has, now or on a day of your
 	// choice.
 	EndSubscription(context.Context, *v1.EndSubscriptionRequest) (*v1.EndSubscriptionResponse, error)
@@ -162,6 +173,8 @@ type EndingServiceHandler interface {
 	PlanEnding(context.Context, *v1.PlanEndingRequest) (*v1.PlanEndingResponse, error)
 	// TakeBackEnding lets it go on.
 	TakeBackEnding(context.Context, *v1.TakeBackEndingRequest) (*v1.TakeBackEndingResponse, error)
+	// SayWhyItEnds writes down why somebody ended something, in their own words. Nobody has to.
+	SayWhyItEnds(context.Context, *v1.SayWhyItEndsRequest) (*v1.SayWhyItEndsResponse, error)
 	// EndSubscription ends something that a customer has, now or on a day of your
 	// choice.
 	EndSubscription(context.Context, *v1.EndSubscriptionRequest) (*v1.EndSubscriptionResponse, error)
@@ -188,6 +201,7 @@ func RegisterEndingServiceHandler(server *connect.Server, svc EndingServiceHandl
 		connect.Method{Spec: endingServiceReadEndingSpec(), Handler: adapter.readEnding},
 		connect.Method{Spec: endingServicePlanEndingSpec(), Handler: adapter.planEnding},
 		connect.Method{Spec: endingServiceTakeBackEndingSpec(), Handler: adapter.takeBackEnding},
+		connect.Method{Spec: endingServiceSayWhyItEndsSpec(), Handler: adapter.sayWhyItEnds},
 		connect.Method{Spec: endingServiceEndSubscriptionSpec(), Handler: adapter.endSubscription},
 		connect.Method{Spec: endingServiceListEndingsSpec(), Handler: adapter.listEndings},
 		connect.Method{Spec: endingServiceSaveEndingRulesSpec(), Handler: adapter.saveEndingRules},
@@ -210,6 +224,10 @@ func (UnimplementedEndingServiceHandler) PlanEnding(context.Context, *v1.PlanEnd
 
 func (UnimplementedEndingServiceHandler) TakeBackEnding(context.Context, *v1.TakeBackEndingRequest) (*v1.TakeBackEndingResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.billing.v1.EndingService.TakeBackEnding is not implemented")
+}
+
+func (UnimplementedEndingServiceHandler) SayWhyItEnds(context.Context, *v1.SayWhyItEndsRequest) (*v1.SayWhyItEndsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.billing.v1.EndingService.SayWhyItEnds is not implemented")
 }
 
 func (UnimplementedEndingServiceHandler) EndSubscription(context.Context, *v1.EndSubscriptionRequest) (*v1.EndSubscriptionResponse, error) {
@@ -259,6 +277,14 @@ func (c *endingServiceClient) PlanEnding(ctx context.Context, req *v1.PlanEnding
 func (c *endingServiceClient) TakeBackEnding(ctx context.Context, req *v1.TakeBackEndingRequest) (*v1.TakeBackEndingResponse, error) {
 	var res v1.TakeBackEndingResponse
 	if err := c.client.CallUnary(ctx, endingServiceTakeBackEndingSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *endingServiceClient) SayWhyItEnds(ctx context.Context, req *v1.SayWhyItEndsRequest) (*v1.SayWhyItEndsResponse, error) {
+	var res v1.SayWhyItEndsResponse
+	if err := c.client.CallUnary(ctx, endingServiceSayWhyItEndsSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -344,6 +370,18 @@ func (h endingServiceHandler) takeBackEnding(ctx context.Context, _ connect.Spec
 		return err
 	}
 	res, err := h.svc.TakeBackEnding(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h endingServiceHandler) sayWhyItEnds(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SayWhyItEndsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SayWhyItEnds(ctx, &req)
 	if err != nil {
 		return err
 	}

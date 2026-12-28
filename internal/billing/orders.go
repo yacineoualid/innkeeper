@@ -490,7 +490,7 @@ func (s *Service) lapse(ctx context.Context, tx pgx.Tx, q *db.Queries, org db.Or
 		return err
 	}
 	now := s.now()
-	details, err := s.cfg.Sales.End(ctx, tx, q, sub, org, sales.End{Now: now, Reason: reason})
+	details, err := s.cfg.Sales.End(ctx, tx, q, sub, org, sales.End{Now: now, How: sales.EndUnpaid, Reason: reason})
 	if err != nil {
 		return err
 	}

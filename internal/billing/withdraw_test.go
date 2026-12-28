@@ -109,6 +109,7 @@ func TestWithdrawFromARenewal(t *testing.T) {
 	if n := h.read(h.anna, first.GetId()).GetCreditNotes(); len(n) != 0 {
 		t.Error("the first year comes back, too")
 	}
+	h.endedBy("withdrawn")
 }
 
 // TestRenewalUntold: whoever does not hear of it on the day has longer, and pays nothing.

@@ -62,7 +62,7 @@ func (s *Service) TakeBack(ctx context.Context, tx pgx.Tx, q *db.Queries, custom
 		return nil, err
 	}
 	language := languageOf(h.deal, h.set)
-	details, err := s.cfg.Sales.End(ctx, tx, q, r.Subscription, org, sales.End{Now: h.now, Reason: reason(language)})
+	details, err := s.cfg.Sales.End(ctx, tx, q, r.Subscription, org, sales.End{Now: h.now, How: sales.EndGone, Reason: reason(language)})
 	if err != nil {
 		return nil, err
 	}
@@ -119,7 +119,7 @@ func (s *Service) EndDomain(ctx context.Context, tx pgx.Tx, q *db.Queries, custo
 	if _, err := s.giveBack(ctx, tx, q, org, all, reason, nil); err != nil {
 		return err
 	}
-	details, err := s.cfg.Sales.End(ctx, tx, q, r.Subscription, org, sales.End{Now: h.now, Reason: reason(languageOf(h.deal, h.set))})
+	details, err := s.cfg.Sales.End(ctx, tx, q, r.Subscription, org, sales.End{Now: h.now, How: sales.EndGone, Reason: reason(languageOf(h.deal, h.set))})
 	if err != nil {
 		return err
 	}

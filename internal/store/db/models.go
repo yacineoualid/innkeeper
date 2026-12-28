@@ -808,6 +808,30 @@ type HostingAccount struct {
 	EndedWith      *uuid.UUID
 }
 
+type IncomeEnd struct {
+	SubscriptionID uuid.UUID
+	CustomerID     uuid.UUID
+	EndedAt        time.Time
+	How            string
+}
+
+type IncomeMark struct {
+	Month          time.Time
+	SubscriptionID uuid.UUID
+	CustomerID     uuid.UUID
+	ProductID      uuid.UUID
+	Currency       string
+	Amount         int64
+	Unpaid         bool
+	Ends           bool
+}
+
+type IncomeMonth struct {
+	Month   time.Time
+	TakenOn time.Time
+	TakenAt time.Time
+}
+
 type Installation struct {
 	ID              bool
 	CreatedAt       time.Time
@@ -1994,6 +2018,7 @@ type Subscription struct {
 	RemindedAt     *time.Time
 	VoucherID      *uuid.UUID
 	VoucherLeft    pgtype.Int4
+	EndingWhy      string
 }
 
 type SupportEmail struct {

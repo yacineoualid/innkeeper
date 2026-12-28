@@ -247,23 +247,35 @@ export function LineChart({
         </div>
       )}
       {points.length > 0 && (
-        <AsTable title={title} series={series} points={points} format={format} limit={limit} />
+        <AsTable
+          title={title}
+          head="From"
+          heads={series.map((s) => s.name)}
+          rows={() =>
+            points.toReversed().map((p) => ({ label: momentLabel(p.at), values: p.values }))
+          }
+          format={format}
+          limit={limit}
+        />
       )}
     </figure>
   );
 }
 
-/** The same values as a table, newest first. It is made only when opened. */
+/** The same values as a table. It is made only when opened. */
 function AsTable({
   title,
-  series,
-  points,
+  head,
+  heads,
+  rows,
   format,
   limit,
 }: {
   title: string;
-  series: readonly ChartSeries[];
-  points: readonly ChartPoint[];
+  /** What the first column has. */
+  head: string;
+  heads: readonly string[];
+  rows: () => { label: string; values: readonly (number | undefined)[] }[];
   format: (value: number) => string;
   limit?: { name: string; value: number };
 }) {
@@ -288,24 +300,24 @@ function AsTable({
             <thead className="sticky top-0 bg-surface text-fg-muted">
               <tr>
                 <th scope="col" className="px-2.5 py-1.5 text-start font-medium">
-                  From
+                  {head}
                 </th>
-                {series.map((s) => (
-                  <th key={s.name} scope="col" className="px-2.5 py-1.5 text-end font-medium">
-                    {s.name}
+                {heads.map((h) => (
+                  <th key={h} scope="col" className="px-2.5 py-1.5 text-end font-medium">
+                    {h}
                   </th>
                 ))}
               </tr>
             </thead>
             <tbody>
-              {points.toReversed().map((p) => (
-                <tr key={p.at} className="border-line border-t">
+              {rows().map((r) => (
+                <tr key={r.label} className="border-line border-t">
                   <th scope="row" className="px-2.5 py-1 text-start font-normal whitespace-nowrap">
-                    {momentLabel(p.at)}
+                    {r.label}
                   </th>
-                  {series.map((s, i) => (
-                    <td key={s.name} className="px-2.5 py-1 text-end whitespace-nowrap">
-                      {written(p.values[i], format)}
+                  {heads.map((h, i) => (
+                    <td key={h} className="px-2.5 py-1 text-end whitespace-nowrap">
+                      {written(r.values[i], format)}
                     </td>
                   ))}
                 </tr>
@@ -344,6 +356,176 @@ function runs(points: readonly ChartPoint[], i: number, step: number): [number, 
     last = p.at;
   }
   return out;
+}
+
+/** One column of a chart: a value from 0 on, or none if it is not known. */
+export interface ChartColumn {
+  /** In full, such as "December 2026". */
+  label: string;
+  /** For the axis, such as "Dec". */
+  short: string;
+  value?: number;
+}
+
+/**
+ * How much there was in each of some months, as columns that begin at 0. What is
+ * not known has no column. Pointing at one, or moving through them with the arrow
+ * keys, shows its value, and a table has them all.
+ */
+export function ColumnChart({
+  title,
+  description,
+  head,
+  name,
+  columns,
+  format = String,
+  empty = "There is nothing to show yet.",
+}: {
+  title: string;
+  description?: ReactNode;
+  /** What a column stands for, such as "Month", and what is counted. */
+  head: string;
+  name: string;
+  columns: readonly ChartColumn[];
+  /** Writes a value with its unit, such as "€420.00". */
+  format?: (value: number) => string;
+  empty?: ReactNode;
+}) {
+  const id = useId();
+  const [plot, width] = useWidth(560);
+  const [chosen, setChosen] = useState<number>();
+  const top = niceMax(Math.max(0, ...columns.map((c) => c.value ?? 0)));
+  const slot = Math.max(width - margin.start - margin.end, 1) / Math.max(columns.length, 1);
+  const wide = Math.min(24, Math.max(slot - 2, 1));
+  const middle = (i: number) => margin.start + (i + 0.5) * slot;
+  const floor = height - margin.bottom;
+  const y = (v: number) => margin.top + (1 - v / top) * (floor - margin.top);
+  const every = Math.max(Math.ceil(40 / slot), 1);
+  const current = chosen === undefined ? undefined : columns[chosen];
+
+  function point(e: PointerEvent<HTMLDivElement>) {
+    const box = e.currentTarget.getBoundingClientRect();
+    const i = Math.floor((e.clientX - box.left - margin.start) / slot);
+    setChosen(Math.min(Math.max(i, 0), columns.length - 1));
+  }
+
+  return (
+    <figure aria-labelledby={`${id}-title`} className="flex min-w-0 flex-col gap-2">
+      <figcaption className="flex flex-col gap-1">
+        <h3 id={`${id}-title`} className="text-sm font-medium">
+          {title}
+        </h3>
+        {description && <div className="text-xs text-fg-muted">{description}</div>}
+      </figcaption>
+      {columns.every((c) => c.value === undefined) ? (
+        <p
+          className="flex items-center justify-center rounded-lg border border-line border-dashed px-3 text-center text-sm text-fg-muted"
+          style={{ height }}
+        >
+          {empty}
+        </p>
+      ) : (
+        <>
+          <div
+            ref={plot}
+            className="relative rounded-md has-focus-visible:outline-2 has-focus-visible:outline-focus has-focus-visible:outline-offset-2"
+            onPointerMove={point}
+            onPointerDown={point}
+            onPointerLeave={() => setChosen(undefined)}
+          >
+            <svg aria-hidden width="100%" height={height} className="block overflow-visible">
+              {[0, 0.5, 1].map((share) => (
+                <line
+                  key={share}
+                  x1={margin.start}
+                  x2={width - margin.end}
+                  y1={y(share * top)}
+                  y2={y(share * top)}
+                  className="stroke-line"
+                />
+              ))}
+              {columns.map((c, i) => (
+                <g key={c.label}>
+                  {c.value !== undefined && c.value > 0 && (
+                    <path
+                      d={column(middle(i) - wide / 2, y(c.value), wide, floor)}
+                      className={cx(fills[0], chosen !== undefined && chosen !== i && "opacity-60")}
+                    />
+                  )}
+                  {(columns.length - 1 - i) % every === 0 && (
+                    <text
+                      x={middle(i)}
+                      y={height - 6}
+                      textAnchor="middle"
+                      className="fill-fg-muted text-[11px]"
+                    >
+                      {c.short}
+                    </text>
+                  )}
+                </g>
+              ))}
+              {/* Over the columns, with the colour of the page around the words. */}
+              {[0.5, 1].map((share) => (
+                <text
+                  key={share}
+                  x={margin.start}
+                  y={y(share * top) - 3}
+                  strokeWidth={3}
+                  paintOrder="stroke"
+                  className="fill-fg-muted stroke-surface text-[11px] tabular-nums"
+                >
+                  {format(share * top)}
+                </text>
+              ))}
+            </svg>
+            <input
+              type="range"
+              aria-label={`${title}, one after the other`}
+              aria-valuetext={
+                current ? `${current.label}: ${written(current.value, format)}` : "None chosen"
+              }
+              min={0}
+              max={columns.length - 1}
+              value={chosen ?? columns.length - 1}
+              onFocus={() => setChosen((c) => c ?? columns.length - 1)}
+              onBlur={() => setChosen(undefined)}
+              onChange={(e) => setChosen(Number(e.target.value))}
+              className="pointer-events-none absolute inset-0 h-full w-full opacity-0"
+            />
+            {current && chosen !== undefined && (
+              <div
+                aria-hidden
+                className="pointer-events-none absolute top-0 z-10 rounded-md border border-line bg-raised px-2.5 py-1.5 text-xs shadow-md"
+                style={
+                  middle(chosen) > width / 2
+                    ? { right: width - middle(chosen) + wide / 2 + 6 }
+                    : { left: middle(chosen) + wide / 2 + 6 }
+                }
+              >
+                <p className="whitespace-nowrap text-fg-muted">{current.label}</p>
+                <strong className="font-semibold tabular-nums">
+                  {written(current.value, format)}
+                </strong>
+              </div>
+            )}
+          </div>
+          <AsTable
+            title={title}
+            head={head}
+            heads={[name]}
+            rows={() => columns.map((c) => ({ label: c.label, values: [c.value] }))}
+            format={format}
+          />
+        </>
+      )}
+    </figure>
+  );
+}
+
+/** A column that stands on the floor, with round corners at its upper end. */
+function column(left: number, upper: number, wide: number, floor: number): string {
+  const r = Math.min(4, wide / 2, floor - upper);
+  return `M${at(left)},${at(floor)}V${at(upper + r)}q0,${at(-r)} ${at(r)},${at(-r)}h${at(wide - 2 * r)}q${at(r)},0 ${at(r)},${at(r)}V${at(floor)}Z`;
 }
 
 type Place = (v: number) => number;

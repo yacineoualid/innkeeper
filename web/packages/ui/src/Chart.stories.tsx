@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { LineChart } from "./Chart.tsx";
+import { ColumnChart, LineChart } from "./Chart.tsx";
 
 const minute = 60_000;
 const until = Date.UTC(2026, 11, 24, 12, 0);
@@ -68,3 +68,30 @@ export const Small: Story = {
 };
 
 export const Empty: Story = {};
+
+const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+export const Columns: Story = {
+  render: () => (
+    <ColumnChart
+      title="What comes in again each month"
+      description="In December as it is now."
+      head="Month"
+      name="Each month"
+      columns={months.map((m, i) => ({
+        label: `${m} 2026`,
+        short: m,
+        value: i < 3 ? undefined : 180 + i * i * 4,
+      }))}
+      format={(v) => `€${v.toFixed(2)}`}
+    />
+  ),
+};
+
+export const SmallColumns: Story = {
+  render: () => <div className="max-w-64">{Columns.render?.({} as never, {} as never)}</div>,
+};
+
+export const NoColumns: Story = {
+  render: () => <ColumnChart title="What is to come" head="Month" name="Billed" columns={[]} />,
+};

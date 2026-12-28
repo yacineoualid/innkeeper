@@ -8,6 +8,7 @@ import { BillsPage } from "../billing/BillsPage.tsx";
 import { BooksPage } from "../billing/BooksPage.tsx";
 import { GatewayPage } from "../billing/GatewayPage.tsx";
 import { LatePage } from "../billing/LatePage.tsx";
+import { NumbersPage } from "../billing/NumbersPage.tsx";
 import { RenewalsPage } from "../billing/RenewalsPage.tsx";
 import { DomainsPage } from "../domains/DomainsPage.tsx";
 import { SectionRow, sectionClasses } from "../SectionRow.tsx";
@@ -59,6 +60,7 @@ export function SalesPage({
       {current === "payments" && <BankPage canManage={canManage} />}
       {current === "not-paid" && <LatePage canManage={canManage} />}
       {current === "ways-to-pay" && <GatewayPage canManage={canManage} />}
+      {current === "numbers" && <NumbersPage />}
       {current === "books" && <BooksPage />}
       {current === "taxes" && <TaxesPage canManage={canManage} />}
       {current === "terms" && <TermsList canManage={canManage} />}

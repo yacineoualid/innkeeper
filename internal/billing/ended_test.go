@@ -119,6 +119,7 @@ func TestTwoMonthsWithoutPaying(t *testing.T) {
 	if h.hears("what will be suspended, ended or removed this week") < 3 {
 		t.Errorf("the staff heard %q", h.told)
 	}
+	h.endedBy("unpaid")
 }
 
 func TestPaidBeforeTheEnd(t *testing.T) {

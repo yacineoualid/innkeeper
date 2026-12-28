@@ -7,7 +7,9 @@ import (
 	"context"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
+	"unicode/utf8"
 
 	"connectrpc.com/connect/v2"
 	"github.com/google/uuid"
@@ -45,6 +47,9 @@ const (
 
 // longestFirst is how long consumers can be bound at first (§ 309 no. 9 BGB).
 const longestFirst = period.TwoYears
+
+// mostWhy is how many characters somebody can write about why something ends.
+const mostWhy = 1000
 
 // having is all that a customer has, for whoever ends a part of it.
 type having struct {
@@ -629,6 +634,29 @@ func (s *Service) TakeBackEnding(ctx context.Context, req *billingv1.TakeBackEnd
 	return &billingv1.TakeBackEndingResponse{}, nil
 }
 
+// SayWhyItEnds implements the EndingService.
+func (s *Service) SayWhyItEnds(ctx context.Context, req *billingv1.SayWhyItEndsRequest) (*billingv1.SayWhyItEndsResponse, error) {
+	words := strings.TrimSpace(req.GetWords())
+	if utf8.RuneCountInString(words) > mostWhy {
+		return nil, form.Invalid("write up to 1,000 characters")
+	}
+	customer, sub, err := ids(req.GetCustomerId(), req.GetSubscriptionId(), errNoSubscription)
+	if err != nil {
+		return nil, err
+	}
+	if err := form.Open(ctx, s.store.Queries()); err != nil {
+		return nil, s.fail(ctx, "write down why something ends", err)
+	}
+	n, err := s.store.Queries().SayWhyItEnds(ctx, db.SayWhyItEndsParams{ID: sub, CustomerID: customer, Why: words})
+	if err != nil {
+		return nil, s.fail(ctx, "write down why something ends", err)
+	}
+	if n == 0 {
+		return nil, errDoesNotEnd
+	}
+	return &billingv1.SayWhyItEndsResponse{}, nil
+}
+
 // EndSubscription implements the EndingService.
 func (s *Service) EndSubscription(ctx context.Context, req *billingv1.EndSubscriptionRequest) (*billingv1.EndSubscriptionResponse, error) {
 	by, err := form.CallerOf(ctx)
@@ -672,7 +700,13 @@ func (s *Service) endNow(ctx context.Context, tx pgx.Tx, q *db.Queries, h having
 			r.Subscription.EndsOn, r.Subscription.KeepProject, r.Subscription.KeepMoney = x.on, x.keepProject, x.keepMoney
 		}
 		last := *r.Subscription.EndsOn
-		how := sales.End{Now: h.now, KeepProject: r.Subscription.KeepProject, By: by}
+		how := sales.End{Now: h.now, KeepProject: r.Subscription.KeepProject, By: by, How: sales.EndHost}
+		switch {
+		case x != nil && x.unpaid != "":
+			how.How = sales.EndUnpaid
+		case x == nil && *r.Subscription.EndingHow != howStaff:
+			how.How = sales.EndCancelled
+		}
 		letter := s.letter(h, r, last)
 		how.Reason, letter.AtOnce = letter.Reason(), by != nil
 		if x != nil {

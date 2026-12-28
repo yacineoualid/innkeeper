@@ -54,6 +54,7 @@ The business side: a shop, invoices, taxes and a support desk. Then moving accou
 | [Taxes](docs/admin/taxes.md) | How you stand with the tax office, who pays which tax, what a price with tax means abroad, and your own rates |
 | [Bills and payments](docs/admin/bills.md) | Whether your country allows these bills, numbers, writing and taking back bills, the paper, payments and the bank's file, and what the tax office wants |
 | [Renewals and endings](docs/admin/renewals.md) | Bills that come by themselves before each new period, what happens when somebody ends something, and what to do after a restore |
+| [Numbers](docs/admin/numbers.md) | What comes in each month, who left and why, what customers owe, and what is to come |
 | [When somebody does not pay](docs/admin/late-bills.md) | Letters about late bills, when a card is tried again, and more time for somebody |
 | [Cards and other ways to pay](docs/admin/cards.md) | An account at Stripe, the key that Innkeeper gets, and how to try it without real money |
 | [Programs](docs/admin/programs.md) | Keys for other programs, such as one for the books: what they can do, and how to change a key |

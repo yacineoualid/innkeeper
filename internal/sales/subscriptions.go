@@ -633,10 +633,26 @@ type End struct {
 	// it is suspended, and Reason is what its people read.
 	KeepProject bool
 	Reason      string
+	// How it came to that, for the numbers of the business.
+	How string
 	// By is nil for Innkeeper itself.
 	By  *uuid.UUID
 	Now time.Time
 }
+
+// How something can end (ADR-0058).
+const (
+	// EndCancelled is by the customer, and EndWithdrawn makes the contract undone.
+	EndCancelled = "cancelled"
+	EndWithdrawn = "withdrawn"
+	// EndUnpaid is for a bill that nobody paid.
+	EndUnpaid = "unpaid"
+	// EndHost is by the staff, and EndStolen for a card that was not the customer's.
+	EndHost   = "host"
+	EndStolen = "stolen"
+	// EndGone is for a domain that is not here any more, or that never came.
+	EndGone = "gone"
+)
 
 // End takes something from a customer, in a transaction that has both locks. What an extra
 // gave is gone, but nothing that is there is taken away. It returns what the audit log is to
@@ -667,6 +683,9 @@ func (s *Service) End(ctx context.Context, tx pgx.Tx, q *db.Queries, sub db.Subs
 		}
 	}
 	if err := q.EndSubscription(ctx, db.EndSubscriptionParams{ID: sub.ID, Now: e.Now, By: e.By}); err != nil {
+		return nil, err
+	}
+	if err := q.IncomeEnded(ctx, db.IncomeEndedParams{SubscriptionID: sub.ID, CustomerID: sub.CustomerID, Now: e.Now, How: e.How}); err != nil {
 		return nil, err
 	}
 	if sub.AccountID != nil {

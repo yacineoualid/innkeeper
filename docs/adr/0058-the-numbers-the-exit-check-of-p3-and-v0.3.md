@@ -33,7 +33,7 @@ P3 is done when this is true ([development plan](../02-development-plan.md)):
 ### Who leaves
 
 7. **How many of those who had something a month ago have nothing now**, and what they paid. And in which way it ended: they cancelled, they withdrew from the contract, they did not pay, the host ended it, or a bank warned of a stolen card.
-8. **What they wrote when they cancelled** stands below, the newest first. That says more than any share.
+8. **What they wrote when they cancelled** stands below, the newest first. That says more than any share. The panel asks for it only once it is done, and nobody has to answer: whoever wants to leave is not held up.
 
 ### What is open, and what is to come
 
@@ -75,7 +75,7 @@ P3 is done when this is true ([development plan](../02-development-plan.md)):
 
 ## How
 
-- **`internal/income`** has the numbers. Migration 00132: `income_marks` (month, contract, customer, product, currency, amount for six years without tax, whether it is unpaid) and `income_ends` (month, contract, customer, how). The amount is for six years, as everything that one can sell, from a month to three years, goes into that without a rest. It is divided by 72 only where it is shown.
+- **`internal/billing`** has the numbers, beside what writes the bills. Migration 00132: `income_months`, `income_marks` (month, contract, customer, product, currency, amount for six years without tax, whether it is unpaid or ends) and `income_ends` (contract, customer, when, how). The amount is for six years, as everything that one can sell, from a month to three years, goes into that without a rest. It is divided by 72 only where it is shown.
 - **The tax inside a price** is taken out with the decision that the customer's next bill would have. Whoever cannot be decided, such as in the USA without an answer of the tax service, counts with the price before tax, which prices there are anyway.
 - **All else is reckoned when somebody asks**: from the bills, the ledger, the contracts and the tickets. Closed tickets are kept for a year at least, so twelve months are always there.
 - The contract gets `ReadNumbers` and `ReadSupportNumbers`, both for programs, too.

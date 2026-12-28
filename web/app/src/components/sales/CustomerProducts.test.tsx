@@ -35,6 +35,7 @@ import {
   ProductService,
   ReadRenewalsResponseSchema,
   RenewalService,
+  type SayWhyItEndsRequest,
   type SetBilledToRequest,
   SetupService,
   Shelf,
@@ -102,6 +103,7 @@ type On = {
   end?: (r: EndSubscriptionRequest) => void;
   plan?: (r: PlanEndingRequest) => void;
   keep?: (id: string) => void;
+  why?: (r: SayWhyItEndsRequest) => void;
   change?: (r: ChangeSubscriptionRequest) => void;
   answer?: (agree: boolean) => void;
   project?: (r: CreateProjectRequest) => void;
@@ -265,6 +267,10 @@ function server({
       }),
       planEnding: (r) => {
         on.plan?.(r);
+        return {};
+      },
+      sayWhyItEnds: (r) => {
+        on.why?.(r);
         return {};
       },
       takeBackEnding: (r) => {
@@ -502,6 +508,36 @@ describe("what a customer has, for its owners", () => {
     await waitFor(() => expect(keep).toHaveBeenCalledWith("s4"));
     // What was paid once does not go on.
     expect(screen.queryByRole("button", { name: /End… An hour/ })).toBeNull();
+  });
+
+  it("asks why once it is done, and nobody has to answer", async () => {
+    const why = vi.fn();
+    const subscriptions = [hosting];
+    const plan = () => {
+      subscriptions[0] = { ...hosting, endsOn: timestampFromMs(Date.UTC(2027, 1, 3)) };
+    };
+    const { container } = renderWithApi(
+      <OwnProducts customerId="c1" title="Products" canManage />,
+      server({ customer: true, subscriptions, on: { plan, why } }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "End… Small hosting (bakery)" }));
+    expect(screen.queryByRole("form", { name: /^Why/ })).toBeNull();
+    fireEvent.click(await screen.findByRole("button", { name: /^End it on / }));
+    const form = within(
+      await screen.findByRole("form", { name: "Why you end Small hosting (bakery)" }),
+    );
+    // It has ended already.
+    expect(screen.getByRole("button", { name: /^Let it go on/ })).toBeVisible();
+    await expectAccessible(container);
+    fireEvent.click(form.getByRole("button", { name: "Tell your host" }));
+    expect(form.getByText("Write something first, or leave it.")).toBeVisible();
+    expect(why).not.toHaveBeenCalled();
+    fireEvent.change(form.getByRole("textbox"), { target: { value: "Too dear." } });
+    fireEvent.click(form.getByRole("button", { name: "Tell your host" }));
+    expect(await screen.findByText("Thank you. Your host can read it now.")).toBeVisible();
+    expect(why).toHaveBeenCalledWith(
+      expect.objectContaining({ customerId: "c1", subscriptionId: "s1", words: "Too dear." }),
+    );
   });
 
   it("lets them withdraw within 14 days, and stop what was not them", async () => {
