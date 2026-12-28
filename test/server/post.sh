@@ -60,6 +60,8 @@
 #       the project is suspended: nobody signs in to the mailbox, and mail comes in
 #   post.sh post-resumed NAME UID DOMAIN BOX PASSWORD
 #       it goes on, and what came meanwhile is there
+#   post.sh post-far NAME UID
+#       the DNS of dns.sh knows far.iktest again, once it has begun anew
 #   post.sh post-unlisted NAME UID
 #       no list of senders of spam has it; dns.sh begins with that
 #   post.sh post-php NAME UID DOMAIN SITE-DOMAIN FOLDER
@@ -85,6 +87,8 @@
 #   post.sh post-away NAME UID DOMAIN BOX PASSWORD
 #       the mailbox is gone: nobody signs in, mail to it is refused, and its folder is
 #       put away
+#   post.sh post-ports NAME UID open|close
+#       the system's own firewall, if it runs, lets others reach the mail server
 #   post.sh post-end NAME UID
 #       the other mail server stops
 #
@@ -115,7 +119,7 @@ die() {
 	exit 2
 }
 usage() {
-	sed -n '9,86p' "$0" >&2
+	sed -n '9,93p' "$0" >&2
 	exit 2
 }
 
@@ -190,10 +194,9 @@ no_lists() {
 	printf '  local-zone: "%s." static\n' zen.spamhaus.org bl.spamcop.net psbl.surriel.com >>/etc/unbound/innkeeper.d/listed.conf
 }
 
-post_world() {
-	(($# == 1)) || usage
-	mkdir -p "$state"
-	chmod 700 "$state"
+# post_far: the DNS of dns.sh knows far.iktest, from where others write, and away.iktest. It has
+# forgotten them if it began anew.
+post_far() {
 	grep -q '^lead far.iktest ' "$world" || cat >>"$world" <<-W
 		lead far.iktest ns1.old.iktest ns2.old.iktest
 		old far.iktest MX 10 mail.far.iktest
@@ -205,6 +208,13 @@ post_world() {
 		old far.iktest TXT v=spf1 ip4:$visitor -all
 		back $visitor far.iktest
 	W
+}
+
+post_world() {
+	(($# == 1)) || usage
+	mkdir -p "$state"
+	chmod 700 "$state"
+	post_far
 	# The spam filter asks the DNS of the real internet itself. It has to know that
 	# far.iktest is a proper sender, and where this server is.
 	mkdir -p /etc/unbound/innkeeper.d
@@ -884,6 +894,7 @@ post-freed) post_freed "$@" ;;
 post-reports) post_reports "$@" ;;
 post-listed) post_listed "$@" ;;
 post-unlisted) no_lists ;;
+post-far) post_far ;;
 post-webmail) post_webmail "$@" ;;
 post-arrived) post_arrived "$@" ;;
 post-php) post_php "$@" ;;
@@ -896,6 +907,10 @@ post-regained) post_regained "$@" ;;
 post-whole) post_whole "$@" ;;
 post-settings) post_settings "$@" ;;
 post-away) post_away "$@" ;;
+post-ports)
+	[[ $# -eq 1 && ($1 == open || $1 == close) ]] || usage
+	ports_of_mail "$1"
+	;;
 post-end) post_end ;;
 *) usage ;;
 esac

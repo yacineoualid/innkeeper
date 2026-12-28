@@ -2,7 +2,7 @@
 
 Your customers ask you for help in their panel, and you answer in the console, with their projects beside it. A question with its answers is a **ticket** ([ADR-0054](../adr/0054-the-support-desk.md)).
 
-> **Being built.** Asking and answering in the panel, in the console and by email are there, also with files, saved answers, and what Innkeeper knows about whoever asks. Still to come: the threat note, and checks on real servers.
+What could go wrong with it, and what stands against that, is in the [threat note](../security/threat-note-support.md).
 
 ## What your customers see
 

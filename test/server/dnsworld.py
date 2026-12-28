@@ -59,7 +59,7 @@ def rdata(typ, data):
     if typ == MX:
         n, to = data.split()
         return struct.pack("!H", int(n)) + pack(to)
-    if typ == TXT: return bytes([len(data)]) + data.encode()
+    if typ == TXT: return b"".join(bytes([len(p)]) + p.encode() for p in re.findall(".{1,255}", data))
     if typ == DS: return struct.pack("!HBB", int(data[0]), int(data[1]), int(data[2])) + bytes.fromhex(data[3])
     if typ == SOA: return pack(data) + pack("x." + data) + struct.pack("!5I", 1, 60, 60, 60, 60)
 

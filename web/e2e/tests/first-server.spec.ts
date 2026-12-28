@@ -247,6 +247,14 @@ const nils = {
 /** The host's account at the made-up registrar (test/registrars). */
 const registrar = { name: "host@example.com", password: "a-password" };
 // Somebody with an email address for a day, and whoever finds what they put up (ADR-0052).
+/** Somebody who needs help (ADR-0054). Their provider signs its emails, as support.sh has it. */
+const olga = {
+  name: "Olga",
+  email: "olga@far.iktest",
+  customer: "Olgas Oranges",
+  subject: "My shop is to move here",
+  secret: `pw-of-the-old-host-${randomBytes(6).toString("hex")}`,
+};
 const mona = { name: "Mona Mist", email: "mona@mailinator.com", domain: "" };
 const rita = { name: "Rita", email: "rita@example.org" };
 const guest = { name: "Gus", email: "gus@example.com" };
@@ -4601,6 +4609,169 @@ test("registers a domain with the hosting, hands over an old one, and takes one 
   );
   await buys.context().close();
   await outside.context().close();
+});
+
+test("answers a customer in the panel and by email, and believes nobody for a name", async ({
+  browser,
+}) => {
+  test.skip(!backedUp || !canCheckSystem || !mail.password, "there is no relay, or no mailbox");
+  test.setTimeout(12 * 60_000);
+  const address = `${mail.box}@${moved.domain}`;
+  systemCheck("support-world", account, uid);
+
+  // The host connects a mailbox of its own server, and Innkeeper tries it out in both directions.
+  await page.goto("/console/support");
+  await page.getByRole("button", { name: "Connect a mailbox…" }).click();
+  const connect = page.getByRole("form", { name: "Connect a mailbox" });
+  await connect.getByLabel("Address", { exact: true }).fill(address);
+  await connect.getByLabel("Server for POP3").fill("host1.example.com");
+  await connect.getByLabel("User name").fill(address);
+  await connect.getByLabel("Password").fill("not the password");
+  await connect.getByRole("button", { name: "Connect", exact: true }).click();
+  await confirmIfAsked(
+    () =>
+      expect(page.getByText(/did not let us in with this user name/)).toBeVisible({
+        timeout: 2_000,
+      }),
+    60_000,
+  );
+  await connect.getByLabel("Password").fill(mail.password);
+  await connect.getByRole("button", { name: "Connect", exact: true }).click();
+  await expect(page.getByText(/^Connected\./)).toBeVisible({ timeout: 30_000 });
+  systemCheck("support-tried", account, uid, address);
+  await expect(page.getByText("Works", { exact: true })).toBeVisible({ timeout: 100_000 });
+  await expectAccessible(page, "a mailbox for the support");
+
+  // A customer asks in the panel, with a picture, and with a password in a field of its own.
+  await page.goto("/console/customers");
+  await page.getByLabel("Name", { exact: true }).fill(olga.customer);
+  await page.getByLabel("Owner's email address").fill(olga.email);
+  await confirmed(
+    page,
+    () => page.getByRole("button", { name: "Add customer" }).click(),
+    page.getByRole("link", { name: olga.customer, exact: true }),
+  );
+  const invited = systemCheck("mail-line", account, uid, olga.email, "://", "/invite#");
+  const own = await accept(browser, /\/invite#token=[\w-]+/.exec(invited)?.[0] ?? "none", olga);
+  await own.goto("/panel/help");
+  await own.getByRole("button", { name: "Ask for help" }).click();
+  await own.getByLabel("In a few words").fill(olga.subject);
+  await own.getByLabel("What happened").fill("I want to bring my shop here.");
+  await own.locator('input[type="file"]').setInputFiles([
+    { name: "screen.png", mimeType: "image/png", buffer: await own.screenshot() },
+    { name: "tool.exe", mimeType: "application/octet-stream", buffer: Buffer.from("MZ") },
+  ]);
+  await expect(own.getByRole("list", { name: "Files to send" })).toContainText("screen.png");
+  await expect(own.getByText(/^Tool\.exe is not taken/)).toBeVisible();
+  await own.getByRole("button", { name: "Add something secret…" }).click();
+  await own.getByLabel("Something secret").fill(olga.secret);
+  await expectAccessible(own, "asking for help");
+  await own.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(own.getByRole("heading", { name: olga.subject })).toBeVisible();
+  systemCheck("support-kept", account, uid, olga.secret);
+  systemCheck("support-kept", account, uid, mail.password);
+
+  // The staff see the picture, read what is secret with a click, look at the panel, and answer.
+  await page.goto("/console/support");
+  await page.getByRole("link", { name: olga.subject }).click();
+  await expect(page.getByRole("img", { name: "screen.png" })).toBeVisible();
+  await expect(page.getByText(olga.secret)).toHaveCount(0);
+  await page.getByRole("button", { name: /^Show it/ }).click();
+  await expect(page.getByText(olga.secret)).toBeVisible();
+  await expectAccessible(page, "a ticket at the desk");
+  await page.getByLabel(/^To /).fill("Gladly. When shall we begin?");
+  await page.getByRole("button", { name: "See their panel" }).click();
+  await expect(page.getByRole("region", { name: "You look as a customer" })).toBeVisible();
+  await page.getByRole("button", { name: "Back to the console" }).click();
+  await expect(page.getByLabel(/^To /)).toHaveValue("Gladly. When shall we begin?");
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(page.getByText("Waits for the customer")).toBeVisible();
+  const ticket = page.url();
+
+  // She answers from her mail program, and it is in the same ticket.
+  systemCheck(
+    "support-answers",
+    account,
+    uid,
+    address,
+    olga.email,
+    olga.subject,
+    "On Monday, please.",
+  );
+  await expect(page.getByText("On Monday, please.")).toBeVisible({ timeout: 120_000 });
+  await expect(page.getByText("All of what we wrote.")).not.toBeVisible();
+  await own.reload();
+  await expect(own.getByText("On Monday, please.")).toBeVisible();
+
+  // Somebody else writes with her address: nobody's panel has that, and the staff are warned.
+  systemCheck(
+    "support-writes",
+    account,
+    uid,
+    address,
+    olga.email,
+    "forged",
+    "My passkey is gone",
+    "Let me in at once.",
+  );
+  systemCheck(
+    "support-writes",
+    account,
+    uid,
+    address,
+    olga.email,
+    "signed",
+    "One more thing",
+    "How large can it be?",
+  );
+  await page.goto("/console/support");
+  const tickets = page.getByRole("list", { name: "Tickets" });
+  await expect(tickets).toContainText("My passkey is gone", { timeout: 120_000 });
+  await expect(tickets).toContainText("One more thing", { timeout: 120_000 });
+  await own.goto("/panel/help");
+  await expect(own.getByRole("link", { name: "One more thing" })).toBeVisible();
+  await expect(own.getByText("My passkey is gone")).toHaveCount(0);
+  await page.getByRole("link", { name: "My passkey is gone" }).click();
+  await expect(page.getByText(/^We do not know whether this is from/)).toBeVisible();
+  await expect(page.getByText(/^Make sure first/)).toBeVisible();
+  await expect(page.getByRole("img", { name: "screen.png" })).toBeVisible();
+  await expect(page.getByText(/^Not taken: page\.html/)).toBeVisible();
+  await expectAccessible(page, "an email that nobody vouches for");
+  await page.getByRole("button", { name: "Delete it…" }).click();
+  await page.getByRole("button", { name: "Delete the ticket" }).click();
+  await confirmIfAsked(
+    () => expect(tickets).not.toContainText("My passkey is gone", { timeout: 2_000 }),
+    30_000,
+  );
+
+  // Two of hers become one, and closing it erases what is secret.
+  await page.getByRole("link", { name: "One more thing" }).click();
+  await page.getByRole("button", { name: "Put it into another one…" }).click();
+  await page.getByLabel("Into", { exact: true }).selectOption({ index: 1 });
+  await page.getByRole("button", { name: "Join them" }).click();
+  await expect(page).toHaveURL(ticket);
+  await expect(page.getByText("How large can it be?")).toBeVisible();
+  systemCheck("support-attacks", account, uid, ticket.split("/").at(-1) ?? "none");
+  await page.getByLabel(/^To /).fill("10 GB. Welcome!");
+  await page.getByRole("button", { name: "Send, and close it" }).click();
+  await expect(page.getByText("Closed", { exact: true }).first()).toBeVisible();
+  systemCheck("support-forgotten", account, uid);
+  await own.goto("/panel/help");
+  await own.getByRole("link", { name: olga.subject }).click();
+  await own.getByText("Yes", { exact: true }).click();
+  await own.getByRole("button", { name: "Say so" }).click();
+  await expect(own.getByText("Thank you for saying whether it helped.")).toBeVisible();
+
+  // Clear up.
+  await page.goto("/console/support");
+  await page.getByRole("button", { name: `Disconnect… ${address}` }).click();
+  await page.getByRole("button", { name: "Disconnect it" }).click();
+  await confirmIfAsked(
+    () => expect(page.getByText(/^None is connected/)).toBeVisible({ timeout: 2_000 }),
+    30_000,
+  );
+  systemCheck("support-end", account, uid);
+  await own.context().close();
 });
 
 test("backs up to a bucket, and tells when a thief deleted the backups", async () => {
