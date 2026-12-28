@@ -54,7 +54,7 @@ With a name and a password, a program still gets at most mailboxes of hosters, a
 10. **It is tried out when it is entered.** Innkeeper sends an email to the address through its relay, and waits for it to arrive. That shows in a minute whether both ways work.
 11. **Emails stay in the mailbox for 30 days**, and are deleted there afterwards. Each is taken in once. So nothing is lost when Innkeeper is put back from a backup: what came since is fetched again.
 12. **Who wrote it is checked, and not believed** (Q2). The address in *From* is easy to make up. Innkeeper checks the signature (DKIM) with which most providers sign, and whether it is that of the sender's own domain. Only then is it sure. Then a ticket belongs to the customer whose confirmed address that is, and is in their panel. Otherwise it stands in the staff's list with *We do not know whether this is from them*, is in nobody's panel, and they can say whose it is.
-13. **To which ticket it belongs** follows from the email that it answers: each that we send has a long random name, which mail programs send back. The number in the subject counts only together with the address of somebody who takes part. What fits neither is a new ticket. If the name fits, but somebody else wrote, the staff see it, and the customer does not.
+13. **To which ticket it belongs** follows from the email that it answers: each that we send has a long random name of its ticket in it, where mail programs repeat it in an answer. The number in the subject counts only together with the address of somebody who takes part. What fits neither is a new ticket. If the name fits, but somebody else wrote, the staff see it, and the customer does not.
 14. **Cc adds nobody**, and *Reply-To* is not looked at. Answers go to those who take part, at the address that they wrote from. The staff can add somebody by hand.
 15. **Only text is kept.** From an email in HTML, Innkeeper takes the words, and writes the real address behind each link. There are no pictures from elsewhere, which would tell the sender that somebody reads. What is quoted from before is folded away. The whole email can be downloaded as a file, for whoever looks into something odd.
 16. **Automatic emails get no answer**, and make no ticket if they answer one of ours. Whoever writes a first time gets a short confirmation with the number, if it is sure who they are, and once a day at most. More than 20 emails an hour from one address are kept back, and the list says so.
@@ -84,7 +84,7 @@ With a name and a password, a program still gets at most mailboxes of hosters, a
 ### What is kept
 
 33. **Closed tickets are deleted after two years** (Q6). The host chooses between one and ten.
-34. **They belong to the customer's data**: they are in *Download my data*, and are deleted with the account. If a customer is removed, so are their tickets.
+34. **They belong to the customer's data**: they are in *Download my data*, and go when the customer goes. If somebody deletes their account and the customer stays, their name goes, and what they wrote stays with the owners. Notes of the staff are in no download.
 35. **The audit log** says who read something secret, joined or deleted tickets, and changed the mailbox. It has no word of what people wrote.
 36. **The time until the first answer**, and whether it helped, are kept without names, for the numbers of the last slice.
 

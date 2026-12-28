@@ -32,6 +32,10 @@ var choices = []struct {
 	{Updates, noticev1.NoticeKind_NOTICE_KIND_UPDATES},
 	{Reports, noticev1.NoticeKind_NOTICE_KIND_REPORTS},
 	{Billing, noticev1.NoticeKind_NOTICE_KIND_BILLING},
+	{TicketsTrouble, noticev1.NoticeKind_NOTICE_KIND_TICKETS_TROUBLE},
+	{TicketsBilling, noticev1.NoticeKind_NOTICE_KIND_TICKETS_BILLING},
+	{TicketsOther, noticev1.NoticeKind_NOTICE_KIND_TICKETS_OTHER},
+	{TicketsMine, noticev1.NoticeKind_NOTICE_KIND_TICKETS_MINE},
 }
 
 const customersChoices = 5

@@ -213,10 +213,10 @@ func TestPrincipalPermissions(t *testing.T) {
 		{"owner", []string{
 			"staff.read", "staff.manage", "audit.read", "jobs.read", "jobs.manage", "nodes.read", "nodes.manage",
 			"hosting.read", "hosting.manage", "backups.take", "projects.read", "projects.manage", "projects.make",
-			"customers.read", "customers.manage", "plans.read", "plans.manage", "sales.read", "sales.manage", "billing.read", "billing.manage", "people.read", "people.manage", "settings.read", "settings.manage", "recovery.kit", "ai.use",
+			"customers.read", "customers.manage", "plans.read", "plans.manage", "sales.read", "sales.manage", "billing.read", "billing.manage", "people.read", "people.manage", "settings.read", "settings.manage", "recovery.kit", "ai.use", "support.read", "support.answer",
 		}},
 		{"auditor", []string{"staff.read", "audit.read", "jobs.read", "nodes.read", "hosting.read", "projects.read", "customers.read", "plans.read", "sales.read", "billing.read", "people.read", "settings.read"}},
-		{"billing", []string{"staff.read", "hosting.read", "projects.read", "customers.read", "plans.read", "people.read", "sales.read", "sales.manage", "billing.read", "billing.manage"}},
+		{"billing", []string{"staff.read", "hosting.read", "projects.read", "customers.read", "plans.read", "people.read", "sales.read", "sales.manage", "billing.read", "billing.manage", "support.read", "support.answer"}},
 		{"no-role", []string{}},
 		{"odd-role", []string{}},
 	}

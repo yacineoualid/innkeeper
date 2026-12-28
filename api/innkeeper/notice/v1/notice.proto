@@ -48,6 +48,13 @@ enum NoticeKind {
   // Somebody reported what is hosted here (ADR-0052). Only for those of the staff who run
   // projects.
   NOTICE_KIND_REPORTS = 9;
+  // Somebody asks for help (ADR-0054): because something does not work, about bills and contracts,
+  // or about something else. Only for the staff.
+  NOTICE_KIND_TICKETS_TROUBLE = 10;
+  NOTICE_KIND_TICKETS_BILLING = 11;
+  NOTICE_KIND_TICKETS_OTHER = 12;
+  // Something new in a ticket that one looks after. Only for the staff.
+  NOTICE_KIND_TICKETS_MINE = 13;
 }
 
 message ListNoticeChoicesRequest {}

@@ -1,0 +1,268 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.support.v1;
+
+import "google/protobuf/timestamp.proto";
+import "innkeeper/options/v1/options.proto";
+import "innkeeper/support/v1/help.proto";
+
+// DeskService is where the staff answer (ADR-0054).
+service DeskService {
+  rpc ListTickets(ListTicketsRequest) returns (ListTicketsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "support.read";
+  }
+
+  // CountTickets says how many wait, for the menu.
+  rpc CountTickets(CountTicketsRequest) returns (CountTicketsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "support.read";
+  }
+
+  rpc ReadTicket(ReadTicketRequest) returns (ReadTicketResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "support.read";
+  }
+
+  // WriteTicket begins one for a customer, such as after a call.
+  rpc WriteTicket(WriteTicketRequest) returns (WriteTicketResponse) {
+    option (innkeeper.options.v1.permission) = "support.answer";
+  }
+
+  // AnswerTicket writes to whoever asked. It is refused if somebody has written since the caller
+  // last read the ticket.
+  rpc AnswerTicket(AnswerTicketRequest) returns (AnswerTicketResponse) {
+    option (innkeeper.options.v1.permission) = "support.answer";
+  }
+
+  // NoteTicket writes something down that only the staff read.
+  rpc NoteTicket(NoteTicketRequest) returns (NoteTicketResponse) {
+    option (innkeeper.options.v1.permission) = "support.answer";
+  }
+
+  // KeepAnswer keeps an answer that somebody has begun, so that others see that.
+  rpc KeepAnswer(KeepAnswerRequest) returns (KeepAnswerResponse) {
+    option (innkeeper.options.v1.permission) = "support.answer";
+  }
+
+  // TakeTicket says who of the staff looks after a ticket.
+  rpc TakeTicket(TakeTicketRequest) returns (TakeTicketResponse) {
+    option (innkeeper.options.v1.permission) = "support.answer";
+  }
+
+  rpc ChangeTicket(ChangeTicketRequest) returns (ChangeTicketResponse) {
+    option (innkeeper.options.v1.permission) = "support.answer";
+  }
+
+  // CloseTicket closes one, or has it wait for the host again.
+  rpc CloseTicket(CloseTicketRequest) returns (CloseTicketResponse) {
+    option (innkeeper.options.v1.permission) = "support.answer";
+  }
+
+  rpc DeleteTicket(DeleteTicketRequest) returns (DeleteTicketResponse) {
+    option (innkeeper.options.v1.permission) = "support.answer";
+    option (innkeeper.options.v1.step_up) = true;
+  }
+
+  rpc ReadDeskSettings(ReadDeskSettingsRequest) returns (ReadDeskSettingsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "support.read";
+  }
+
+  rpc SaveDeskSettings(SaveDeskSettingsRequest) returns (SaveDeskSettingsResponse) {
+    option (innkeeper.options.v1.permission) = "settings.manage";
+  }
+}
+
+// Ticket is a ticket as the staff see it.
+message Ticket {
+  string id = 1;
+  string number = 2;
+  string subject = 3;
+  TicketTopic topic = 4;
+  TicketState state = 5;
+  // Empty as long as nobody knows whose it is.
+  string customer_id = 6;
+  string customer_name = 7;
+  // Who asked. Empty for one that the staff began, and once the account is deleted.
+  string asked_by = 8;
+  string project_id = 9;
+  string about = 10;
+  // Who looks after it.
+  string taken_by_id = 11;
+  string taken_by = 12;
+  // Somebody has put it on top.
+  bool on_top = 13;
+  // A site of the project, or of the customer, is down at this moment.
+  bool down = 14;
+  // Since when it is in its state.
+  google.protobuf.Timestamp since = 15;
+  google.protobuf.Timestamp created_at = 16;
+  google.protobuf.Timestamp changed_at = 17;
+}
+
+message ListTicketsRequest {
+  // Unspecified for all.
+  TicketState state = 1;
+  TicketTopic topic = 2;
+  // Only those that the caller looks after.
+  bool mine = 3;
+  string customer_id = 4;
+  // A number, or words in the subject and the texts.
+  string text = 5;
+  // From 0, with 50 on each.
+  uint32 page = 6;
+}
+
+message ListTicketsResponse {
+  repeated Ticket tickets = 1;
+  bool more = 2;
+}
+
+message CountTicketsRequest {}
+
+message CountTicketsResponse {
+  // Those that wait for the host.
+  uint32 open = 1;
+  // And of those, the ones that the caller looks after.
+  uint32 mine = 2;
+}
+
+message ReadTicketRequest {
+  string id = 1;
+}
+
+message ReadTicketResponse {
+  Ticket ticket = 1;
+  repeated TicketMessage messages = 2;
+  // To whom an answer goes.
+  repeated TicketPerson people = 3;
+  // What the caller has begun to answer.
+  string draft = 4;
+  // Who else has.
+  repeated TicketDraft drafts = 5;
+  TicketName follows = 6;
+  repeated TicketName followed_by = 7;
+  // Whether it has helped, if somebody said so.
+  optional bool helped = 8;
+  string helped_why = 9;
+  // Whether emails go out from here.
+  bool emails = 10;
+}
+
+message TicketMessage {
+  string id = 1;
+  TicketMessageKind kind = 2;
+  string name = 3;
+  string text = 4;
+  google.protobuf.Timestamp at = 5;
+}
+
+enum TicketMessageKind {
+  TICKET_MESSAGE_KIND_UNSPECIFIED = 0;
+  TICKET_MESSAGE_KIND_CUSTOMER = 1;
+  TICKET_MESSAGE_KIND_STAFF = 2;
+  // Only the staff read it.
+  TICKET_MESSAGE_KIND_NOTE = 3;
+}
+
+message TicketPerson {
+  string name = 1;
+  string email = 2;
+  // Why no email goes there, if none does.
+  string problem = 3;
+}
+
+message TicketDraft {
+  string name = 1;
+  google.protobuf.Timestamp at = 2;
+}
+
+message WriteTicketRequest {
+  string customer_id = 1;
+  TicketTopic topic = 2;
+  string subject = 3;
+  string text = 4;
+  string project_id = 5;
+}
+
+message WriteTicketResponse {
+  string id = 1;
+}
+
+message AnswerTicketRequest {
+  string id = 1;
+  string text = 2;
+  // The last message that the caller has seen.
+  string seen_id = 3;
+  // Closes it with the answer.
+  bool close = 4;
+}
+
+message AnswerTicketResponse {}
+
+message NoteTicketRequest {
+  string id = 1;
+  string text = 2;
+}
+
+message NoteTicketResponse {}
+
+message KeepAnswerRequest {
+  string id = 1;
+  // Empty for none.
+  string text = 2;
+}
+
+message KeepAnswerResponse {}
+
+message TakeTicketRequest {
+  string id = 1;
+  // Empty for nobody.
+  string user_id = 2;
+}
+
+message TakeTicketResponse {}
+
+message ChangeTicketRequest {
+  string id = 1;
+  TicketTopic topic = 2;
+  bool on_top = 3;
+}
+
+message ChangeTicketResponse {}
+
+message CloseTicketRequest {
+  string id = 1;
+  // Whether it is closed; otherwise it waits for the host again.
+  bool closed = 2;
+}
+
+message CloseTicketResponse {}
+
+message DeleteTicketRequest {
+  string id = 1;
+}
+
+message DeleteTicketResponse {}
+
+message DeskSettings {
+  // Whether customers can ask in the panel.
+  bool offered = 1;
+  // For how many years closed tickets are kept.
+  uint32 keep_years = 2;
+}
+
+message ReadDeskSettingsRequest {}
+
+message ReadDeskSettingsResponse {
+  DeskSettings settings = 1;
+}
+
+message SaveDeskSettingsRequest {
+  DeskSettings settings = 1;
+}
+
+message SaveDeskSettingsResponse {}

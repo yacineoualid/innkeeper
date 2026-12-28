@@ -64,6 +64,23 @@ func TestSend(t *testing.T) {
 	}
 }
 
+// TestThread: emails about one thing share a name, in what they are called and in what they answer.
+func TestThread(t *testing.T) {
+	r := mailertest.New(t, false)
+	for range 2 {
+		if err := through(r).Send(t.Context(), mailer.Email{To: "olive@example.org", Subject: "s", Text: "t", At: at, Thread: "a-long-name", Person: true}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	one, two := r.Emails()[0].Header, r.Emails()[1].Header
+	if a, b := one.Get("Message-ID"), two.Get("Message-ID"); a == b || !strings.HasSuffix(a, ".a-long-name@example.com>") || !strings.HasSuffix(b, ".a-long-name@example.com>") {
+		t.Errorf("they are %s and %s", a, b)
+	}
+	if one.Get("References") != "<a-long-name@example.com>" || one.Get("Auto-Submitted") != "" {
+		t.Errorf("the first has %v", one)
+	}
+}
+
 // TestFiles: an email from a host to its customer, with a file.
 func TestFiles(t *testing.T) {
 	r := mailertest.New(t, false)

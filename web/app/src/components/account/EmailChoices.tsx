@@ -39,6 +39,22 @@ const kinds: Record<NoticeKind, { label: string; hint: string } | undefined> = {
     label: "Updates",
     hint: "Your version has a security problem, or an update failed.",
   },
+  [NoticeKind.TICKETS_TROUBLE]: {
+    label: "Tickets: something does not work",
+    hint: "A customer asks for help, and nobody looks after the ticket yet.",
+  },
+  [NoticeKind.TICKETS_BILLING]: {
+    label: "Tickets: bills and contracts",
+    hint: "A customer asks, and nobody looks after the ticket yet.",
+  },
+  [NoticeKind.TICKETS_OTHER]: {
+    label: "Tickets: something else",
+    hint: "A customer asks, and nobody looks after the ticket yet.",
+  },
+  [NoticeKind.TICKETS_MINE]: {
+    label: "Your tickets",
+    hint: "A customer has written in a ticket that you look after.",
+  },
 };
 
 /** What one wants to get emails about, for each place where one can (ADR-0034). */

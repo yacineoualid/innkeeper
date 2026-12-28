@@ -144,6 +144,8 @@ const actions: Record<string, string> = {
   "reports.received": "Report received",
   "reports.decided": "Report decided",
   "reports.contacts_saved": "Addresses for reports changed",
+  "support.ticket_deleted": "Ticket deleted",
+  "support.settings_saved": "Settings of the support changed",
   "nodes.inside_changed": "Private addresses opened or closed for customers",
   "nodes.node_restarted": "Server restarted",
   "nodes.quotas_changed": "Disk limits turned on or off",

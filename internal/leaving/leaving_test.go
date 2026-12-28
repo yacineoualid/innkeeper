@@ -136,6 +136,14 @@ func TestDeleteAccount(t *testing.T) {
 	key := h.one(`INSERT INTO ssh_keys (id, account_id, name, type, public_key, fingerprint, created_by, created_at) VALUES (gen_random_uuid(), $1, 'laptop', 'ssh-ed25519', 'x', 'SHA256:x', $2, now()) RETURNING id`, others, anna)
 	h.exec(`INSERT INTO invitations (organization_id, email, role, token_hash, created_at, expires_at) VALUES ($1, 'anna@example.org', 'member', 'x', now(), now())`, team)
 
+	ticket := func(number string, customer *uuid.UUID) {
+		id := h.one(`INSERT INTO tickets (number, thread, customer_id, asked_by, topic, subject, since, language, created_at, changed_at) VALUES ($1, $1, $2, $3, 'other', 's', now(), 'en', now(), now()) RETURNING id`, number, customer, anna)
+		h.exec(`INSERT INTO ticket_messages (ticket_id, kind, user_id, name, body, at) VALUES ($1, 'customer', $2, 'Anna', 't', now())`, id, anna)
+	}
+	ticket("tulips", &shop)
+	ticket("team", &team)
+	ticket("nobody's", nil)
+
 	is := h.leaving(as)
 	if len(is.GetCloses()) != 1 || is.GetCloses()[0].GetName() != "Tulips" || is.GetCloses()[0].GetOthers() != 1 || is.GetStaff() || !slices.Equal(is.GetSshKeys(), []string{"laptop in team"}) {
 		t.Errorf("what ends: %v", is)
@@ -163,6 +171,9 @@ func TestDeleteAccount(t *testing.T) {
 		"their sessions":               {h.count(`SELECT count(*) FROM sessions WHERE user_id = $1`, anna), 0},
 		"invitations to them":          {h.count(`SELECT count(*) FROM invitations`), 0},
 		"the customer that was theirs": {h.count(`SELECT count(*) FROM organizations WHERE id = $1`, shop), 0},
+		"tickets that others read":     {h.count(`SELECT count(*) FROM tickets WHERE number = 'team' AND asked_by IS NULL`), 1},
+		"tickets":                      {h.count(`SELECT count(*) FROM tickets`), 1},
+		"their name in them":           {h.count(`SELECT count(*) FROM ticket_messages WHERE name <> ''`), 0},
 		"the other one":                {h.count(`SELECT count(*) FROM memberships WHERE organization_id = $1`, team), 1},
 		"its project":                  {h.count(`SELECT count(*) FROM hosting_accounts WHERE customer_id = $1`, team), 1},
 		"the removed project":          {h.count(`SELECT count(*) FROM hosting_accounts WHERE id = $1 AND customer_id IS NULL`, project), 1},
@@ -251,6 +262,9 @@ func TestMyData(t *testing.T) {
 	has(tulips, "tulips.example", "Anna@example.org")
 	has(bikes, "bikes.example", "bert@example.org")
 	has(bikes, "roses.example", "anna@example.org")
+	// Anna has asked, and somebody of the staff has noted something that nobody gets.
+	ticket := h.one(`INSERT INTO tickets (number, thread, customer_id, asked_by, topic, subject, since, language, created_at, changed_at) VALUES ('T-1', 'x', $1, $2, 'other', 'By Anna', now(), 'en', now(), now()) RETURNING id`, tulips, anna)
+	h.exec(`INSERT INTO ticket_messages (ticket_id, kind, name, user_id, body, at) VALUES ($1, 'customer', 'Anna', $2, 'My question', now()), ($1, 'note', 'Ben', NULL, 'about bert', now()), ($1, 'staff', 'Ben', NULL, 'Our answer', now())`, ticket, anna)
 	read := func(ctx context.Context) (string, map[string][]map[string]any) {
 		t.Helper()
 		res, err := h.s.ReadMyData(ctx, nil)
@@ -266,7 +280,7 @@ func TestMyData(t *testing.T) {
 		return res.GetFile(), got.Kept
 	}
 	file, kept := read(as)
-	if kept["account"][0]["email"] != "anna@example.org" || kept["sessions"][0]["ip_address"] != "192.0.2.7" || kept["roles"][0]["in"] != "Tulips" || kept["customers"][0]["name"] != "Tulips" || len(kept["reports"]) != 1 ||
+	if kept["account"][0]["email"] != "anna@example.org" || kept["sessions"][0]["ip_address"] != "192.0.2.7" || kept["roles"][0]["in"] != "Tulips" || kept["customers"][0]["name"] != "Tulips" || len(kept["reports"]) != 1 || len(kept["tickets"]) != 1 || len(kept["tickets"][0]["messages"].([]any)) != 2 || len(kept["what_you_wrote_in_tickets"]) != 1 ||
 		len(kept["domains"]) != 2 || kept["domains"][0]["name"] != "roses.example" || kept["domains"][1]["name"] != "tulips.example" {
 		t.Errorf("Anna gets\n%s", file)
 	}
@@ -302,6 +316,7 @@ func TestMyDataHasEveryTable(t *testing.T) {
 		"the host's own, which only says who of the staff did it": {
 			"advice_put_away", "join_tokens", "mail_let_go", "name_server_copies", "payment_services", "price_changes", "recovery_key", "registrars", "term_versions", "unwelcome", "update_runs", "vouchers", "left_out", "customer_places",
 		},
+		"who gets the answers in a ticket, and what the staff have begun to answer: the ticket itself is there": {"ticket_people", "ticket_drafts"},
 		"over within hours": {"database_tool_sessions", "mailbox_openings", "webauthn_ceremonies", "recovery_tokens", "keep_links"},
 		"about a bill or a payment that is there already": {
 			"bank_entries", "billing_problems", "fraud_warnings", "gateway_refunds", "late_bills", "ledger_entries", "ledger_movements", "lost_payments", "notices", "payers", "price_offers",

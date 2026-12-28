@@ -1742,6 +1742,13 @@ type Subscription struct {
 	VoucherLeft    pgtype.Int4
 }
 
+type SupportSetting struct {
+	OnlyOne   bool
+	Offered   bool
+	KeepYears int32
+	UpdatedAt time.Time
+}
+
 type Suspension struct {
 	AccountID uuid.UUID
 	Kind      string
@@ -1793,6 +1800,59 @@ type TermWord struct {
 	Language  string
 	Name      string
 	Body      string
+}
+
+type Ticket struct {
+	ID            uuid.UUID
+	Number        string
+	Thread        string
+	CustomerID    *uuid.UUID
+	AskedBy       *uuid.UUID
+	Topic         string
+	Subject       string
+	ProjectID     *uuid.UUID
+	DomainID      *uuid.UUID
+	InvoiceID     *uuid.UUID
+	About         string
+	State         string
+	Since         time.Time
+	Language      string
+	TakenBy       *uuid.UUID
+	OnTop         bool
+	CreatedAt     time.Time
+	ChangedAt     time.Time
+	FirstAnswerAt *time.Time
+	Follows       *uuid.UUID
+	Helped        pgtype.Bool
+	HelpedWhy     string
+}
+
+type TicketDraft struct {
+	TicketID  uuid.UUID
+	UserID    uuid.UUID
+	Body      string
+	UpdatedAt time.Time
+}
+
+type TicketMessage struct {
+	ID       uuid.UUID
+	Position pgtype.Int8
+	TicketID uuid.UUID
+	Kind     string
+	UserID   *uuid.UUID
+	Name     string
+	Body     string
+	At       time.Time
+}
+
+type TicketPerson struct {
+	TicketID uuid.UUID
+	UserID   uuid.UUID
+}
+
+type TicketReader struct {
+	TicketID uuid.UUID
+	UserID   uuid.UUID
 }
 
 type UnsoldDomain struct {
