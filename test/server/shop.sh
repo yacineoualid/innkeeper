@@ -99,7 +99,10 @@ shop-open)
 shop-pages)
 	(($# == 3)) || usage
 	for path in /store /store/order/x /store/done/x /store/text/x; do
-		expect "$path may call the shop's service, and nothing else of the panel" "$(may $path connect-src | grep '/rpc/\|self' | sed 's|.*/rpc/|/rpc/|' | sort -u)" /rpc/innkeeper.shop.v1.ShopService/
+		# The page with the card's number calls nothing but the shop.
+		services="ShopService"
+		[[ $path == /store/order/x ]] || services="HelpPageService ShopService"
+		expect "$path may call these services, and nothing else of the panel" "$(may $path connect-src | grep '/rpc/\|self' | sed 's|.*/rpc/innkeeper\.[a-z]*\.v1\.||; s|/$||' | sort -u | xargs)" "$services"
 		expect "$path cannot stand in a frame of others" "$(may $path frame-ancestors)" "'none'"
 	done
 	expect "the page for an order loads the payment service's program" "$(may /store/order/x script-src | grep -c '12111\|stripe')" 1
