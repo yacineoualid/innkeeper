@@ -19,6 +19,49 @@ export interface DomainWords {
     lost: (name: string) => string;
     lostText: string;
   };
+  /** For one that they have with somebody else, and move here. */
+  move: {
+    button: string;
+    title: string;
+    looking: (name: string) => string;
+    intro: string;
+    yearAdded: string;
+    yearUnsure: string;
+    code: string;
+    codeHint: string;
+    codeMissing: string;
+    hereHint: string;
+    inProject: string;
+    stays: string;
+    staysHint: string;
+    signed: string;
+    siteHint: string;
+    noSite: string;
+    serversHint: string;
+    records: (n: number) => string;
+    showRecords: string;
+    recordsTable: string;
+    recordName: string;
+    recordType: string;
+    recordData: string;
+    recordsLooking: string;
+    recordsFailed: string;
+    recordsAgain: string;
+    leftBehind: string;
+    incomplete: string;
+
+    making: string;
+    registry: string;
+    takes: string;
+    holder: string;
+    needsYou: string;
+    needsText: string;
+    toIt: string;
+    ready: (name: string) => string;
+    readyText: string;
+    lost: (name: string) => string;
+    lostText: string;
+  };
   title: string;
   intro: string;
   search: string;
@@ -127,6 +170,59 @@ export const domainWords: Record<Language, DomainWords> = {
       lostText:
         "This order has ended with that, and what you paid for it goes back to you. We wrote you an email.",
     },
+    move: {
+      button: "Move it here",
+      title: "Move a domain here",
+      looking: (name) => `Looking at ${name}…`,
+      intro:
+        "You have this domain with another provider. With the code from there, it moves to us, and you pay for a year.",
+      yearAdded: "That year is added to what is left of the one that you have paid there.",
+      yearUnsure:
+        "Its registry decides whether what is left of the year that you have paid there comes along.",
+      code: "Code for moving",
+      codeHint:
+        "You get it from its present provider. Some call it auth code, EPP code or transfer key. Have the domain unlocked there, too.",
+      codeMissing: "Enter the code that you got from its present provider.",
+      hereHint: "We make its DNS here before it moves, with the records that it has.",
+      inProject: "That project has its DNS already. So nothing about it changes.",
+      stays: "Where it leads now",
+      staysHint:
+        "Its site and its mail go on as they are. Only who looks after the domain changes.",
+      signed:
+        "It can only go on leading where it leads now, as its DNS is signed there (DNSSEC). If it is to lead to a project here, have its present provider turn that off, wait a day, and come back.",
+      siteHint:
+        "It gets the domain as soon as that is here. Until then, visitors see what they see now.",
+      noSite: "None: its site stays where it is",
+      serversHint: "These are the ones that it has now. Leave them as they are, and all goes on.",
+      records: (n) =>
+        `${n === 0 ? "We found no records" : n === 1 ? "One record goes along" : `${n} records go along`}. We looked at the names that most domains have. If yours has others, add them to the project, under Domains, right after your order.`,
+      showRecords: "Show them",
+      recordsTable: "Records that go along",
+      recordName: "Name",
+      recordType: "Type",
+      recordData: "Value",
+      recordsLooking: "Reading the records that it has…",
+      recordsFailed: "Its records could not be read",
+      recordsAgain: "Try again",
+      leftBehind: "This cannot go along",
+      incomplete:
+        "Its name servers did not answer everything. Compare the records with those at its present provider.",
+
+      making: "Your domain moves to us",
+      registry: "Its registry and its present provider let it go",
+      takes:
+        "Some registries take minutes for this, and others some days. Until then, the domain stays as it is. You can close this page: we write to you once it is here.",
+      holder:
+        "The registrar has written to the holder of the domain. It moves only once they have said yes there.",
+      needsYou: "It cannot move yet, and needs something from you.",
+      needsText: "Its page says what is missing.",
+      toIt: "Go to the domain",
+      ready: (name) => `${name} is here`,
+      readyText: "From now on, we look after it.",
+      lost: (name) => `${name} did not move to us`,
+      lostText:
+        "It is with its present provider as before. What you paid for it goes back to you. We wrote you an email.",
+    },
     title: "Order a domain",
     intro: "Look for a name. You see which ones are free, and what they cost.",
     search: "The name that you want",
@@ -156,7 +252,8 @@ export const domainWords: Record<Language, DomainWords> = {
     register: "Register a new one",
     registerHint: "You find a name here. A year of it comes on the same bill.",
     mine: "Use one that I have",
-    mineHint: "It stays where it is. You see which records it needs.",
+    mineHint:
+      "It stays where it is, and you see which records it needs. You can move it here later.",
     mineName: "The domain that you have",
     mineMissing: "Enter a domain such as example.com, or choose something else above.",
     later: "Decide that later",
@@ -273,6 +370,59 @@ export const domainWords: Record<Language, DomainWords> = {
       lostText:
         "Diese Bestellung ist damit beendet, und was Sie dafür bezahlt haben, geht an Sie zurück. Wir haben Ihnen eine E-Mail geschrieben.",
     },
+    move: {
+      button: "Hierher umziehen",
+      title: "Eine Domain hierher umziehen",
+      looking: (name) => `Wir sehen uns ${name} an…`,
+      intro:
+        "Sie haben diese Domain bei einem anderen Anbieter. Mit dem Code von dort zieht sie zu uns um, und Sie bezahlen ein Jahr.",
+      yearAdded: "Dieses Jahr kommt zu dem dazu, was von dem dort bezahlten noch übrig ist.",
+      yearUnsure: "Die Vergabestelle entscheidet, ob der Rest des dort bezahlten Jahres mitkommt.",
+      code: "Code für den Umzug",
+      codeHint:
+        "Sie bekommen ihn von ihrem bisherigen Anbieter. Er heißt auch Auth-Code, EPP-Code oder AuthInfo. Lassen Sie die Domain dort auch entsperren.",
+      codeMissing: "Geben Sie den Code ein, den Sie vom bisherigen Anbieter bekommen haben.",
+      hereHint: "Wir legen ihr DNS vor dem Umzug hier an, mit den Einträgen, die sie hat.",
+      inProject: "Dieses Projekt hat ihr DNS schon. Daran ändert sich also nichts.",
+      stays: "Dorthin, wohin sie jetzt führt",
+      staysHint:
+        "Ihre Website und ihre E-Mail laufen weiter wie bisher. Nur wer sich um die Domain kümmert, ändert sich.",
+      signed:
+        "Sie kann nur weiter dorthin führen, wohin sie jetzt führt, denn ihr DNS ist dort signiert (DNSSEC). Soll sie zu einem Projekt hier führen, lassen Sie das beim bisherigen Anbieter abschalten, warten Sie einen Tag, und kommen Sie dann wieder.",
+      siteHint:
+        "Sie bekommt die Domain, sobald diese hier ist. Bis dahin sehen Besucher, was sie jetzt sehen.",
+      noSite: "Keine: Ihre Website bleibt, wo sie ist",
+      serversHint:
+        "Das sind die, die sie jetzt hat. Lassen Sie sie stehen, dann läuft alles weiter.",
+      records: (n) =>
+        `${n === 0 ? "Wir haben keine Einträge gefunden" : n === 1 ? "Ein Eintrag kommt mit" : `${n} Einträge kommen mit`}. Wir haben bei den Namen nachgesehen, die die meisten Domains haben. Hat Ihre noch andere, tragen Sie sie gleich nach der Bestellung im Projekt unter „Domains“ ein.`,
+      showRecords: "Einträge zeigen",
+      recordsTable: "Einträge, die mitkommen",
+      recordName: "Name",
+      recordType: "Typ",
+      recordData: "Wert",
+      recordsLooking: "Wir lesen die Einträge, die sie hat…",
+      recordsFailed: "Ihre Einträge ließen sich nicht lesen",
+      recordsAgain: "Noch einmal versuchen",
+      leftBehind: "Das kann nicht mitkommen",
+      incomplete:
+        "Ihre Nameserver haben nicht auf alles geantwortet. Vergleichen Sie die Einträge mit denen beim bisherigen Anbieter.",
+
+      making: "Ihre Domain zieht zu uns um",
+      registry: "Die Vergabestelle und der bisherige Anbieter geben sie frei",
+      takes:
+        "Bei manchen Vergabestellen dauert das Minuten, bei anderen einige Tage. Bis dahin bleibt die Domain, wie sie ist. Sie können diese Seite schließen: Wir schreiben Ihnen, sobald sie hier ist.",
+      holder:
+        "Der Registrar hat dem Inhaber der Domain geschrieben. Sie zieht erst um, wenn er dort zugestimmt hat.",
+      needsYou: "Sie kann noch nicht umziehen und braucht etwas von Ihnen.",
+      needsText: "Auf ihrer Seite steht, was fehlt.",
+      toIt: "Zur Domain",
+      ready: (name) => `${name} ist da`,
+      readyText: "Ab jetzt kümmern wir uns um sie.",
+      lost: (name) => `${name} ist nicht zu uns umgezogen`,
+      lostText:
+        "Sie ist wie bisher bei ihrem Anbieter. Was Sie dafür bezahlt haben, bekommen Sie zurück. Wir haben Ihnen eine E-Mail geschrieben.",
+    },
     title: "Eine Domain bestellen",
     intro: "Suchen Sie einen Namen. Sie sehen, welche frei sind und was sie kosten.",
     search: "Der Name, den Sie möchten",
@@ -305,7 +455,8 @@ export const domainWords: Record<Language, DomainWords> = {
     register: "Eine neue registrieren",
     registerHint: "Den Namen finden Sie hier. Ein Jahr davon kommt auf dieselbe Rechnung.",
     mine: "Eine verwenden, die ich habe",
-    mineHint: "Sie bleibt, wo sie ist. Sie sehen, welche Einträge sie braucht.",
+    mineHint:
+      "Sie bleibt, wo sie ist, und Sie sehen, welche Einträge sie braucht. Hierher umziehen können Sie sie später.",
     mineName: "Die Domain, die Sie haben",
     mineMissing: "Geben Sie eine Domain wie example.com ein, oder wählen Sie oben etwas anderes.",
     later: "Das später entscheiden",

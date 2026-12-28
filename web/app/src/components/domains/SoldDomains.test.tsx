@@ -7,6 +7,7 @@ import {
   DomainKey,
   DomainNotice,
   DomainRenewal,
+  MoveNeeds,
   RegistrarKind,
   SoldDomainSchema,
   SoldDomainService,
@@ -131,6 +132,36 @@ describe("the domains of customers", () => {
     expect(await screen.findByText("Over (1)")).toBeVisible();
     expect(s.calls.given).toEqual(["tulips.de"]);
     expect(within(way).getAllByRole("listitem")).toHaveLength(1);
+  });
+
+  it("says what those need that move here", async () => {
+    const until = timestampFromMs(Date.UTC(2027, 1, 3, 12));
+    const moves = (name: string, needs: MoveNeeds, more: object = {}) =>
+      domain(name, { state: SoldDomainState.ORDERED, move: { needs, until, ...more } });
+    renderWithApi(
+      <SoldDomains canManage />,
+      server([
+        moves("code.de", MoveNeeds.CODE),
+        moves("holder.com", MoveNeeds.UNSPECIFIED, { waitsForHolder: true }),
+        domain("money.com", {
+          state: SoldDomainState.ORDERED,
+          stuck: true,
+          problem: "there is not enough money",
+          move: { until },
+        }),
+      ]).transport,
+    );
+    const way = await screen.findByRole("list", { name: "On their way" });
+    const [code, holder, money] = within(way).getAllByRole("listitem");
+    expect(code).toHaveTextContent(/code\.de\s*Waits for the customer/);
+    expect(code).toHaveTextContent(
+      "they have to enter another one. If it is not here by February 3, 2027",
+    );
+    expect(holder).toHaveTextContent(/holder\.com\s*Moves here/);
+    expect(holder).toHaveTextContent("Its holder has to agree by email.");
+    // What the staff have to do comes first.
+    expect(money).toHaveTextContent(/money\.com\s*Needs you/);
+    expect(money).not.toHaveTextContent("the money goes back");
   });
 
   it("does not give up one that is there, and leaves readers without buttons", async () => {

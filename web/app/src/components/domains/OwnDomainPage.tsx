@@ -36,9 +36,10 @@ import { asked, holderDraft, holderOf, missingInHolder } from "../../shop/holder
 import { addressesIn } from "../../shop/parts.tsx";
 import { shopWords } from "../../shop/words.ts";
 import { CopyField } from "../panel/CopyField.tsx";
-import { useStepUp } from "../StepUp.tsx";
+import { Moving } from "./Moving.tsx";
 import { AGAIN, badgeOf } from "./OwnDomains.tsx";
 import { isMoving, serversOf, targetText } from "./target.ts";
+import { useAction } from "./useAction.ts";
 
 /** One domain that a customer has: where it leads, whose it is, and how it moves away. */
 export function OwnDomainPage({
@@ -78,7 +79,8 @@ export function OwnDomainPage({
           the name servers as they are.
         </p>
       )}
-      {d.state === OwnDomainState.COMING && (
+      {d.move && <Moving {...part} move={d.move} />}
+      {d.state === OwnDomainState.COMING && !d.move && (
         <Notice tone="info">
           {d.late
             ? "This takes longer than usual. We know of it, and see to it."
@@ -88,7 +90,9 @@ export function OwnDomainPage({
       {d.proof !== HolderProof.UNSPECIFIED && <Proof {...part} />}
       {d.state === OwnDomainState.THERE && <NextYear customerId={customerId} domain={d} />}
       {d.state === OwnDomainState.THERE && <Leads {...part} />}
-      {[OwnDomainState.COMING, OwnDomainState.THERE].includes(d.state) && <Whose {...part} />}
+      {[OwnDomainState.COMING, OwnDomainState.THERE].includes(d.state) && !d.move && (
+        <Whose {...part} />
+      )}
       {d.state === OwnDomainState.OUT && (
         <RanOut customerId={customerId} domain={d} canManage={canManage} />
       )}
@@ -117,30 +121,10 @@ function about(d: OwnDomain, registrar: string): string {
   if (d.state === OwnDomainState.GONE) {
     return `It ran out${ran}, and nobody had it back in time. The registry has it again, and anybody can register it.`;
   }
+  if (d.move)
+    return `You have it with another provider. It is to move to ${registrar}, where we look after it.`;
   if (d.state === OwnDomainState.COMING) return `It is ordered, and comes from ${registrar}.`;
   return `Registered${d.endsAt ? ` until ${formatDate(d.endsAt)}` : ""}, with ${registrar}.`;
-}
-
-/** Runs what a button does, with a passkey if that is wanted, and says what went wrong. */
-function useAction(onChange: () => Promise<unknown>) {
-  const stepUp = useStepUp();
-  const [busy, setBusy] = useState("");
-  const [error, setError] = useState<string>();
-  async function run(what: string, action: () => Promise<unknown>): Promise<boolean> {
-    setBusy(what);
-    setError(undefined);
-    try {
-      await stepUp(action);
-      await onChange();
-      return true;
-    } catch (e) {
-      setError(errorMessage(e));
-      return false;
-    } finally {
-      setBusy("");
-    }
-  }
-  return { busy, error, run };
 }
 
 /** The holder has to confirm their address. */

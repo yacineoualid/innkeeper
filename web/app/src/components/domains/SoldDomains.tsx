@@ -7,6 +7,7 @@ import {
   DomainKey,
   DomainNotice,
   DomainRenewal,
+  MoveNeeds,
   type SoldDomain,
   SoldDomainService,
   SoldDomainState,
@@ -176,6 +177,14 @@ const notices: Record<DomainNotice, string> = {
     "Your registrar renews it by itself, whoever pays. Turn that off there.",
 };
 
+/** Of one that moves here: what its customer has to do. They got an email about it. */
+const waitsFor: Record<MoveNeeds, string> = {
+  [MoveNeeds.UNSPECIFIED]: "",
+  [MoveNeeds.CODE]: "The code is not right, and they have to enter another one. ",
+  [MoveNeeds.UNLOCK]: "It is locked at its present provider, or too young to move. ",
+  [MoveNeeds.AGAIN]: "Its present provider did not let it go, and they have to try again. ",
+};
+
 /** How long before its end the staff can have a domain renewed. */
 const SOON = 60 * 24 * 60 * 60 * 1000;
 
@@ -239,6 +248,10 @@ function Item({
         <span className="font-medium break-all">{d.name}</span>
         {d.stuck ? (
           <Badge tone="warning">Needs you</Badge>
+        ) : d.move ? (
+          <Badge tone="info">
+            {d.move.needs === MoveNeeds.UNSPECIFIED ? "Moves here" : "Waits for the customer"}
+          </Badge>
         ) : (
           <Badge tone={state.tone}>{state.text}</Badge>
         )}
@@ -263,6 +276,12 @@ function Item({
       <p className="break-words text-fg-muted">{sentence(facts.join(", "))}</p>
       {d.problem && !over(d) && (
         <Notice tone={d.stuck ? "warning" : "info"}>{sentence(d.problem)}</Notice>
+      )}
+      {d.move && !d.stuck && (
+        <p className="text-fg-muted">
+          {d.move.waitsForHolder ? "Its holder has to agree by email. " : waitsFor[d.move.needs]}
+          {d.move.until && `If it is not here by ${formatDate(d.move.until)}, the money goes back.`}
+        </p>
       )}
       {d.proofBy && (
         <Notice tone="warning">

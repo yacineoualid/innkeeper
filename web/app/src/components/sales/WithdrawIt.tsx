@@ -98,7 +98,21 @@ export function WithdrawIt({
       )}
       {right.domainName && (
         <p>
-          {right.domainTaken ? (
+          {right.domainStays ? (
+            <>
+              The domain <strong>{right.domainName}</strong> stays {whose}: {they} had it before. If
+              it is here, it stays registered to its end, and is not renewed. Until then, {they} can
+              move it on to another provider. The code for that is under{" "}
+              {whose === "yours" ? (
+                <Link to="/panel/domains" className="underline underline-offset-4">
+                  Domains
+                </Link>
+              ) : (
+                "Domains in their panel"
+              )}
+              .
+            </>
+          ) : right.domainTaken ? (
             <>
               {They} have the code to move the domain <strong>{right.domainName}</strong>. It stays
               registered until {they} have done that, and is not renewed.

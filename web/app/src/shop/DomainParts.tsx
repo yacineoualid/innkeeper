@@ -19,12 +19,15 @@ import { type Language, shopWords } from "./words.ts";
 export function Finder({
   find,
   onChoose,
+  onMove,
   quiet = false,
   error: missing,
   language,
 }: {
   find: (text: string, page: number) => Promise<FoundDomains | undefined>;
   onChoose: (domain: FoundDomain) => void;
+  /** For one that they have with somebody else, where that is possible. */
+  onMove?: (domain: FoundDomain) => void;
   /** There is another button on the page that matters more. */
   quiet?: boolean;
   /** Said at the field, if nothing was chosen that has to be. */
@@ -110,7 +113,13 @@ export function Finder({
             className="divide-y divide-line rounded-xl border border-line bg-surface px-5"
           >
             {found.domains.map((d) => (
-              <Found key={d.name} domain={d} onChoose={onChoose} language={language} />
+              <Found
+                key={d.name}
+                domain={d}
+                onChoose={onChoose}
+                onMove={onMove}
+                language={language}
+              />
             ))}
           </ul>
         )}
@@ -132,10 +141,12 @@ export function Finder({
 function Found({
   domain: d,
   onChoose,
+  onMove,
   language,
 }: {
   domain: FoundDomain;
   onChoose: (domain: FoundDomain) => void;
+  onMove?: (domain: FoundDomain) => void;
   language: Language;
 }) {
   const w = domainWords[language];
@@ -152,6 +163,11 @@ function Found({
       {free && (
         <Button aria-label={`${w.choose}: ${d.name}`} onClick={() => onChoose(d)}>
           {w.choose}
+        </Button>
+      )}
+      {onMove && d.canMove && (
+        <Button aria-label={`${w.move.button}: ${d.name}`} onClick={() => onMove(d)}>
+          {w.move.button}
         </Button>
       )}
     </li>

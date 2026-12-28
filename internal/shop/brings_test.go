@@ -54,7 +54,7 @@ func bringsOne(t *testing.T, code string) (h *both, placed *shopv1.OrderAgainRes
 	}
 	req, q := h.wishes(h.ctx, h.customer, d.GetDomain().GetPriceId(), wish)
 	facts := strings.Join(q.GetFacts(), "\n")
-	for _, want := range []string{"Domain tulips.de", "Preis: 8,90 € im Jahr", "Sie zieht mit dem Code ihres bisherigen Anbieters zu uns um.", "nach 30 Tagen nicht hier, bekommen Sie Ihr Geld zurück"} {
+	for _, want := range []string{"Domain tulips.de", "Preis: 8,90 € im Jahr", "Sie zieht mit dem Code ihres bisherigen Anbieters zu uns um.", "nach 30 Tagen nicht hier, bekommen Sie Ihr Geld zurück", "kommt Ihre nächste Rechnung erst für die Zeit danach"} {
 		if !strings.Contains(facts, want) {
 			t.Errorf("without %q, the facts are\n%s", want, facts)
 		}

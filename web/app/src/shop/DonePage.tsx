@@ -336,8 +336,14 @@ function Registers({
   language: Language;
 }) {
   const w = domainWords[language];
-  const [title, text] =
-    d.step === DomainStep.READY
+  const m = w.move;
+  const [title, text] = d.moves
+    ? d.step === DomainStep.READY
+      ? [m.ready(d.name), m.readyText]
+      : d.step === DomainStep.LOST
+        ? [m.lost(d.name), m.lostText]
+        : [m.making, d.needsThem ? "" : m.takes]
+    : d.step === DomainStep.READY
       ? [w.ready(d.name), wordPress && !d.leftOut ? `${w.moves} ${w.readyText}` : w.readyText]
       : d.step === DomainStep.LOST
         ? d.back
@@ -357,14 +363,28 @@ function Registers({
           language={language}
           steps={domainSteps.map(([name, step]) => ({
             name,
-            label: w.steps[name],
+            label: d.moves && name === "registry" ? m.registry : w.steps[name],
             step: step < d.step ? "done" : step === d.step ? "now" : "later",
           }))}
         />
       )}
-      <p role="status" className="text-fg-muted">
+      <p role="status" className="text-fg-muted empty:hidden">
         {text}
       </p>
+      {d.waitsForHolder && <Notice tone="warning">{m.holder}</Notice>}
+      {d.needsThem && (
+        <Notice tone="warning" title={m.needsYou}>
+          <div className="flex flex-col items-start gap-3">
+            <p>{m.needsText}</p>
+            <a
+              href={`/panel/domains/${d.customerId}/${d.domainId}`}
+              className={buttonClasses({ variant: "primary" })}
+            >
+              {m.toIt}
+            </a>
+          </div>
+        </Notice>
+      )}
       {d.leftOut && <Notice tone="warning">{sentence(w.leftOut(d.leftOut))}</Notice>}
       {d.proofOpen && d.step !== DomainStep.LOST && (
         <Notice tone="warning">{w.proof(d.name)}</Notice>
