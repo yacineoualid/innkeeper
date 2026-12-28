@@ -44,7 +44,7 @@ late-bill)
 	# Nothing in Innkeeper can change a bill that was issued, so its triggers rest for this.
 	got=$(sql "$4" <<-'SQL'
 		ALTER TABLE invoices DISABLE TRIGGER USER;
-		UPDATE invoices SET issued_on = issued_on - (due_on - current_date + 26), due_at = due_at - make_interval(days => due_on - current_date + 26), due_on = current_date - 26
+		UPDATE invoices SET issued_on = issued_on - (due_on - current_date + 26), issued_at = issued_at - make_interval(days => due_on - current_date + 26), due_at = due_at - make_interval(days => due_on - current_date + 26), due_on = current_date - 26
 		WHERE number = :'number' RETURNING current_date - due_on;
 		ALTER TABLE invoices ENABLE TRIGGER USER;
 	SQL
