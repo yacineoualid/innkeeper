@@ -27,12 +27,13 @@ ON CONFLICT (seller_id) DO UPDATE SET copied_at = @copied_at::timestamptz;
 
 -- name: CustomersToBill :many
 -- Those who have something whose next period begins on a day or before it, or that was never
--- billed, the longest waiting first. A domain is billed by the day of its registrar, as long as
--- that is about the one on which its next period begins (see aheadOf).
+-- billed, the longest waiting first. A domain is billed by the day of its registrar, or by that on
+-- which its next period begins if that is earlier: it was registered some days after it was ordered
+-- (see renewBy).
 SELECT s.customer_id FROM subscriptions s LEFT JOIN domains d ON d.subscription_id = s.id
 WHERE s.ended_at IS NULL AND s.billed_to IS NOT NULL AND (s.ends_on IS NULL OR s.billed_to < s.ends_on)
     AND (s.fresh OR s.billed_to < @before::date
-        OR (d.ends_at AT TIME ZONE 'UTC')::date <= @domains_before::date AND s.billed_to < (d.ends_at AT TIME ZONE 'UTC')::date + 60)
+        OR least((d.ends_at AT TIME ZONE 'UTC')::date, s.billed_to + 1) <= @domains_before::date AND s.billed_to < (d.ends_at AT TIME ZONE 'UTC')::date + 60)
     AND EXISTS (SELECT 1 FROM product_prices c WHERE c.id = s.price_id AND (c.period <> 'once' OR s.fresh))
 GROUP BY s.customer_id ORDER BY min(s.billed_to), s.customer_id;
 

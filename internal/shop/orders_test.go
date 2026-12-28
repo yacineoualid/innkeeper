@@ -3,6 +3,7 @@
 package shop
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -62,6 +63,8 @@ type openShop struct {
 	lastTold string
 
 	small, yearly string // prices
+	// logged is what went wrong, for whoever has to find out why.
+	logged bytes.Buffer
 	// valid is what the made-up tax office says of a VAT number.
 	valid bool
 }
@@ -70,7 +73,7 @@ func newShop(t *testing.T) *openShop {
 	t.Helper()
 	h := &openShop{harness: newHarness(t)}
 	clock := func() time.Time { return h.now }
-	log := slog.New(slog.DiscardHandler)
+	log := slog.New(slog.NewTextHandler(&h.logged, &slog.HandlerOptions{Level: slog.LevelError}))
 	h.stripe = stripetest.New(clock)
 	service := httptest.NewServer(h.stripe)
 	t.Cleanup(service.Close)
@@ -101,7 +104,7 @@ func newShop(t *testing.T) *openShop {
 		_, err := suspend.Set(ctx, q, id, kind, reason, by, nil, now)
 		return true, err
 	}
-	h.sales = sales.New(h.st, sales.Config{Now: clock, Access: access.New(h.st, nil), PublicURL: "https://panel.example.com", Publish: publish, Suspend: stop, Renew: func() {}, VIES: &vies.Client{URL: office.URL}}, log)
+	h.sales = sales.New(h.st, sales.Config{Now: clock, Access: access.New(h.st, nil), PublicURL: "https://panel.example.com", Publish: publish, Suspend: stop, Renew: func() {}, ProjectChanged: func(context.Context, pgx.Tx, uuid.UUID) error { return nil }, VIES: &vies.Client{URL: office.URL}}, log)
 	h.billing = billing.New(h.st, billing.Config{
 		Now: clock, Keyring: keyring, StripeURL: service.URL, Rates: &ecb.Client{URL: bank.URL}, PublicURL: "https://panel.example.com", Sales: h.sales, Suspend: stop, Publish: publish, Emails: emails, Send: send,
 		HasPlace: func(context.Context, *db.Queries) (bool, error) { return true, nil },

@@ -76,8 +76,8 @@ func (m *madeUpHost) MakeOrdered(ctx context.Context, tx pgx.Tx, _ *db.Queries, 
 	}
 	m.made = append(m.made, o)
 	name := fmt.Sprintf("project%d", len(m.made))
-	if err := tx.QueryRow(ctx, `INSERT INTO hosting_accounts (name, node_id, cpu_percent, memory_bytes, processes, disk_bytes, customer_id, subscription_id, created_at, updated_at)
-		SELECT $1, id, 100, 1073741824, 100, 1073741824, $2, $3, $4, $4 FROM nodes LIMIT 1 RETURNING id`, name, o.Customer, o.Subscription, now).Scan(&out.Project); err != nil {
+	if err := tx.QueryRow(ctx, `INSERT INTO hosting_accounts (name, node_id, cpu_percent, memory_bytes, processes, disk_bytes, customer_id, subscription_id, plan_id, created_at, updated_at)
+		SELECT $1, id, 100, 1073741824, 100, 1073741824, $2, $3, (SELECT p.plan_id FROM subscriptions s JOIN products p ON p.id = s.product_id WHERE s.id = $3), $4, $4 FROM nodes LIMIT 1 RETURNING id`, name, o.Customer, o.Subscription, now).Scan(&out.Project); err != nil {
 		return out, err
 	}
 	if m.leftOut != "" && o.Domain != "" {

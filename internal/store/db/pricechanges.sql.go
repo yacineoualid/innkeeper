@@ -51,7 +51,7 @@ const customersToRemind = `-- name: CustomersToRemind :many
 SELECT DISTINCT s.customer_id FROM subscriptions s JOIN product_prices c ON c.id = s.price_id LEFT JOIN domains d ON d.subscription_id = s.id
 WHERE s.ended_at IS NULL AND s.ends_on IS NULL AND s.billed_to IS NOT NULL AND NOT s.fresh AND (
     c.period NOT IN ('once', 'month', 'quarter') AND (s.billed_to < $1::date
-            OR (d.ends_at AT TIME ZONE 'UTC')::date <= $2::date AND s.billed_to < (d.ends_at AT TIME ZONE 'UTC')::date + 60)
+            OR least((d.ends_at AT TIME ZONE 'UTC')::date, s.billed_to + 1) <= $2::date AND s.billed_to < (d.ends_at AT TIME ZONE 'UTC')::date + 60)
         AND (s.reminded_for IS NULL OR s.reminded_for <= s.billed_to)
     OR c.period IN ('month', 'quarter') AND $3::boolean AND coalesce(s.reminded_at, s.contract_since, s.started_at) < $4::timestamptz)
 ORDER BY s.customer_id

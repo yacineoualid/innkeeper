@@ -5,6 +5,7 @@ package billing
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -190,6 +191,9 @@ func comes(subs []db.LivingSubscriptionsRow, today, before time.Time, lead int, 
 			i := item{sub: r, line: l, begins: first, billOn: first.AddDate(0, 0, -lead-earlierBy(r, first, lead))}
 			if i.billOn.Before(today) || sub.Fresh {
 				i.billOn = today
+			}
+			if starts := day(sub.StartedAt); i.billOn.Before(starts) {
+				i.billOn = starts // what somebody will have in the place of something is billed once they have it
 			}
 			if by := renewBy(r, first); by != nil && !sub.Fresh {
 				until := by.AddDate(0, 0, -domainPaid)
@@ -411,7 +415,7 @@ func (s *Service) bill(ctx context.Context, tx pgx.Tx, q *db.Queries, h having, 
 	return i.ID, *i.Number, err
 }
 
-// Run bills customers for what is due, until ctx ends.
+// Run does once an hour what Round does, until ctx ends.
 func (s *Service) Run(ctx context.Context) {
 	for wait := calm; ; wait = renewEvery {
 		select {
@@ -420,22 +424,32 @@ func (s *Service) Run(ctx context.Context) {
 		case <-s.wake:
 		case <-time.After(wait):
 		}
-		if err := s.renewAll(ctx); err != nil && ctx.Err() == nil {
-			s.log.ErrorContext(ctx, "bill what is due", "error", err)
-		}
-		if err := s.takeDue(ctx); err != nil && ctx.Err() == nil {
-			s.log.ErrorContext(ctx, "take what is due", "error", err)
-		}
-		if err := s.remindLate(ctx); err != nil && ctx.Err() == nil {
-			s.log.ErrorContext(ctx, "write about what is late", "error", err)
-		}
-		if err := s.removeEnded(ctx); err != nil && ctx.Err() == nil {
-			s.log.ErrorContext(ctx, "remove projects whose product has ended", "error", err)
-		}
-		if err := s.markIncome(ctx); err != nil && ctx.Err() == nil {
-			s.log.ErrorContext(ctx, "write down what comes in each month", "error", err)
+		if err := s.Round(ctx); err != nil && ctx.Err() == nil {
+			s.log.ErrorContext(ctx, "bill customers and look after their bills", "error", err)
 		}
 	}
+}
+
+// Round bills customers for what is due and takes the money, writes about what is late, removes
+// projects whose product has ended, and writes down what comes in. What fails does not keep the
+// rest from it.
+func (s *Service) Round(ctx context.Context) error {
+	var failed []error
+	for _, step := range []struct {
+		what string
+		do   func(context.Context) error
+	}{
+		{"bill what is due", s.renewAll},
+		{"take what is due", s.takeDue},
+		{"write about what is late", s.remindLate},
+		{"remove projects whose product has ended", s.removeEnded},
+		{"write down what comes in each month", s.markIncome},
+	} {
+		if err := step.do(ctx); err != nil {
+			failed = append(failed, fmt.Errorf("%s: %w", step.what, err))
+		}
+	}
+	return errors.Join(failed...)
 }
 
 // Wake has what is due billed now, and not within the hour.

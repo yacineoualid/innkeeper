@@ -225,6 +225,16 @@ IK_SETUP_URL='https://panel.innkeeper.test/setup#token=…' IK_TRUST='…' IK_HT
 
 **What no made-up internet shows** is whether the big providers take your server's mail. For that, install the pre-release on a rented server with a name, reverse DNS and port 25 open, go the way of [the guide](admin/first-customer.md) by hand, and write from the new mailbox to addresses at Google, at Microsoft and at one more. Their page for a message ("Show original", "View message source") has the results for SPF, DKIM and DMARC.
 
+## The year of a made-up host
+
+`TestAYear` in `internal/shop` is no server check, but a Go test. It lets a made-up host live through a year and a half: customers order, pay or not, change, leave, withdraw and dispute by chance, and after each day the ledger, the bills, the made-up Stripe and the numbers have to agree ([ADR-0058](adr/0058-the-numbers-the-exit-check-of-p3-and-v0.3.md), decision 18). One such year takes about a minute. After a change in the billing, let more of them live, each with other chances:
+
+```bash
+INNKEEPER_YEARS=1-24 go test ./internal/shop -run TestAYear -timeout 40m
+```
+
+If one fails, its test says what happened in the weeks before. The same number always has the same chances.
+
 ## The scripts
 
 | Script | Runs on | What it does |
