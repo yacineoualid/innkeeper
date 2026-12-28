@@ -4760,6 +4760,7 @@ test("registers a domain with the hosting, hands over an old one, and takes one 
     uid,
     nils.email,
     `The code of ${nils.domain}`,
+    `From: Ada Hosting GmbH <${relay.sender}>`,
     "It is not locked any more.",
   );
   await buys.getByRole("button", { name: "Lock it" }).click();
@@ -4780,6 +4781,7 @@ test("registers a domain with the hosting, hands over an old one, and takes one 
     uid,
     nils.email,
     `${nils.old} is in your panel now`,
+    `From: Ada Hosting GmbH <${relay.sender}>`,
     "We look after your domain",
   );
   await buys.goto("/panel/domains");
@@ -5388,6 +5390,7 @@ test("looks twice at a stranger, hears what is wrong with their site, and lets t
     uid,
     mona.email,
     `Your project ${project} is suspended`,
+    `From: Ada Hosting GmbH <${relay.sender}>`,
     "This is against our terms: 5.2, nothing false",
     "Somebody reported it to us. A person decided about it, and not a program.",
     "write to us at hello@ada.example and say why",
@@ -5444,7 +5447,15 @@ test("looks twice at a stranger, hears what is wrong with their site, and lets t
     if (await ask.isVisible()) await ask.getByRole("button", { name: "Use passkey" }).click();
     await expect(buys.getByText("Your account is deleted")).toBeVisible({ timeout: 2_000 });
   }).toPass({ timeout: 30_000 });
-  systemCheck("mail", account, uid, mona.email, "Your account is deleted", "as you asked for");
+  systemCheck(
+    "mail",
+    account,
+    uid,
+    mona.email,
+    "Your account is deleted",
+    `From: Ada Hosting GmbH <${relay.sender}>`,
+    "as you asked for",
+  );
   await page.goto("/console/customers");
   await expect(page.getByRole("heading", { name: "Customers", level: 1 })).toBeVisible();
   await expect(page.getByRole("link", { name: mona.name, exact: true })).toHaveCount(0);

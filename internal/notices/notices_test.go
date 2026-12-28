@@ -5,8 +5,10 @@ package notices
 import (
 	"context"
 	"crypto/rand"
+	"errors"
 	"log/slog"
 	"net/netip"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -18,7 +20,9 @@ import (
 	noticev1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/notice/v1"
 	setupv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/setup/v1"
 	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/hosting/suspend"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
+	"github.com/yacineoualid/innkeeper/internal/mailer"
 	"github.com/yacineoualid/innkeeper/internal/mailer/mailertest"
 	"github.com/yacineoualid/innkeeper/internal/secrets"
 	"github.com/yacineoualid/innkeeper/internal/setup"
@@ -104,6 +108,75 @@ func (h *harness) status() *setupv1.EmailStatus {
 		h.t.Fatal(err)
 	}
 	return r.GetSetup().GetEmailStatus()
+}
+
+// TestFromTheHost: customers know their host, and not Innkeeper. So what they get comes from the
+// host, and answers go there. The staff's own comes from Innkeeper.
+func TestFromTheHost(t *testing.T) {
+	h := newHarness(t)
+	h.saveRelay("s3cret")
+	customer := uuid.MustParse("00000000-0000-0000-0000-0000000000bb")
+	host := suspend.Host{Name: "Ada Hosting", Email: "hello@ada.example", Language: "de"}
+	var asked []uuid.UUID
+	h.svc.cfg.Host = func(_ context.Context, _ *db.Queries, of uuid.UUID) (suspend.Host, error) {
+		asked = append(asked, of)
+		return host, nil
+	}
+	if err := h.st.TxPgx(bg, func(tx pgx.Tx, q *db.Queries) error {
+		for _, tell := range []func(context.Context, pgx.Tx, *db.Queries, uuid.UUID, string, string) (bool, error){h.svc.Tell, h.svc.TellInTheirs} {
+			if ok, err := tell(bg, tx, q, customer, "A letter", "Words.\n"); err != nil || !ok {
+				t.Errorf("tell: %v, %v", ok, err)
+			}
+		}
+		_, err := h.svc.TellOwners(bg, tx, q, nil, "For the staff", "Words.\n")
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range h.events {
+		if err := h.svc.Subscribers()[0].Handle(bg, e); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := errors.Join(
+		h.svc.SendTo(bg, "new@example.org", "An invitation", "Words.\n"),
+		h.svc.Deliver(bg, mailer.Email{To: "new@example.org", From: "Somebody", ReplyTo: "somebody@example.org", Subject: "Who says who it is from", Text: "Words.\n"}),
+		h.svc.SendTest(bg, "olive@example.org"),
+	); err != nil {
+		t.Fatal(err)
+	}
+	// Without a host whom people know, it is Innkeeper.
+	host = suspend.Host{}
+	if err := h.svc.SendTo(bg, "new@example.org", "Another invitation", "Words.\n"); err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, m := range h.relay.Emails() {
+		got = append(got, m.To+": "+m.Header.Get("Subject")+" | "+m.Header.Get("From")+" | "+m.Header.Get("Reply-To"))
+	}
+	want := []string{
+		`cleo@example.org: A letter | "Ada Hosting" <panel@example.com> | <hello@ada.example>`,
+		`cleo@example.org: A letter | "Ada Hosting" <panel@example.com> | <hello@ada.example>`,
+		`olive@example.org: For the staff | "Innkeeper" <panel@example.com> | `,
+		`new@example.org: An invitation | "Ada Hosting" <panel@example.com> | <hello@ada.example>`,
+		`new@example.org: Who says who it is from | "Somebody" <panel@example.com> | <somebody@example.org>`,
+		`olive@example.org: Innkeeper: a test email | "Innkeeper" <panel@example.com> | `,
+		`new@example.org: Another invitation | "Innkeeper" <panel@example.com> | `,
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("emails\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+	if slices.Contains(asked[:3], uuid.Nil) || !slices.Contains(asked, uuid.Nil) {
+		t.Errorf("asked who hosts %v", asked)
+	}
+	for i, end := range []string{
+		"You get this email, whichever emails you chose, as an owner of Customer at https://panel.example.com.\n",
+		"Sie bekommen diese E-Mail, gleich welche E-Mails Sie gewählt haben, weil Ihnen das Kundenkonto „Customer“ bei https://panel.example.com gehört.\n",
+	} {
+		if text := h.events[i].Data["text"]; text != "Words.\n\n"+end {
+			t.Errorf("text %d: %q", i, text)
+		}
+	}
 }
 
 func TestNotices(t *testing.T) {

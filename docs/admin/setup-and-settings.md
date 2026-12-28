@@ -120,6 +120,8 @@ Under **Settings → Email**, or in the setup wizard:
 
 **Send a test email** sends one to your own address, through what is saved. If the relay refuses it, the page shows the relay's own words, which often say what to do.
 
+**Customers get their emails from you**: the name of the sender is the one under **Sales → Seller**, and answers go to the email address there. They know you, and not Innkeeper. The address of the sender is the relay's, so take one of your own domain. What you and your staff get comes from *Innkeeper*, as it does for everybody if you sell nothing.
+
 **The connection is always encrypted.** On port 465, TLS begins at once. So it does on other ports that end in 465, such as 2465. On every other port the relay must offer STARTTLS. The certificate must be valid for the relay's name and from an authority that this server trusts. For a relay of your own with an authority of your own, add that authority to the server's trust store and restart `innkeeper-core`.
 
 The password goes only to the relay that it was entered for: with another host, port or user name, Settings asks for it again.
