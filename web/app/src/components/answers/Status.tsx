@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { timestampDate } from "@bufbuild/protobuf/wkt";
+import { type Timestamp, timestampDate } from "@bufbuild/protobuf/wkt";
 import { useQuery } from "@connectrpc/connect-query";
 import { type StatusEntry, StatusService, StatusState } from "@innkeeper/api";
 import { Notice } from "@innkeeper/ui";
@@ -25,7 +25,7 @@ export function StatusNotices() {
         <Notice
           key={e.id}
           tone={e.work ? "info" : e.state === StatusState.AWAY ? "danger" : "warning"}
-          title={titleOf(e)}
+          title={titleOf(e, data?.now)}
         >
           <p>{timesOf(e)}</p>
           <LastWords entry={e} />
@@ -40,10 +40,11 @@ export function StatusNotices() {
   );
 }
 
-function titleOf(e: StatusEntry): string {
+/** What it is about. The server says what time it is: the reader's clock may be wrong. */
+function titleOf(e: StatusEntry, now: Timestamp | undefined): string {
   const what = `${partsOf(e)}: ${statusStates[e.state].label.toLowerCase()}`;
   if (!e.work) return what;
-  const comes = e.beganAt && timestampDate(e.beganAt) > new Date();
+  const comes = e.beganAt && timestampDate(e.beganAt) > (now ? timestampDate(now) : new Date());
   return `${comes ? "Planned work" : "We are working on it"}: ${partsOf(e)}`;
 }
 
