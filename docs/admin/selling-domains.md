@@ -2,7 +2,7 @@
 
 Your customers can have a domain with their hosting, without going to somebody else for it. You sell it as a reseller of a **registrar**: that is who may register domains with the registries ([ADR-0053](../adr/0053-domains.md)). It is for a [commercial hosting service](products-and-prices.md).
 
-> **Being built.** Now people can find a domain and order it: in the shop together with hosting, and in their panel. They can also change where it leads and whose it is, and move it away. Domains are renewed each year, and one that ran out can be had back. Whoever orders one can withdraw from that. Still to come: moving one here, and those that you have already. So **do not sell domains to real customers yet**.
+> **Not tried with a real registrar yet.** All of this works with made-up ones, which we wrote from the documentation of Openprovider and OpenSRS. So **do not sell domains to real customers yet**. If you have an account for trying out at one of the two, [tell us](https://github.com/yacineoualid/innkeeper/issues) what you see with it.
 
 What you do with domains that you or your customers have already is in [Domains and DNS](domains.md).
 
@@ -281,3 +281,13 @@ You reach the same page from your own list, with **Holder and more**. What you c
 **If the registry does not like the holder**, before a domain is registered, your customer can put that right on the same page. It goes on by itself.
 
 **DNSSEC follows by itself**: if somebody turns the signatures of the DNS off, or removes the DNS, Innkeeper takes the key from the registry. If they turn it on again, it brings the new one.
+
+## What stays yours to do
+
+- **Answer your registrar.** If somebody complains about a domain of a customer of yours, such as for false pages or spam, the registrar writes to you and expects an answer soon. [Reports](reports.md) that reach you by yourself are in the console.
+- **Do not call yourself accredited**, and do not use ICANN's logo. You sell for a registrar who is. The shop names it on the page of prices, with its contract and the rights of holders. ICANN wants to have that there, and also what a late renewal costs and how you warn people.
+- **Keep money in the account.** Nothing is registered or renewed without it.
+- **Protect the account.** Whoever has it has all of your customers' domains. Turn on the second factor at the registrar, make a contact person or key for Innkeeper alone, and let only the server's address in, where that can be said.
+- **Have a lawyer read** what customers agree to when they order a domain, and what comes back when they withdraw.
+
+The threats and what is done about them are in the [threat note](../security/threat-note-domains.md). Your registrar is not among the two? [Another one](../registrars.md) can be written.

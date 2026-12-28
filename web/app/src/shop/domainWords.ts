@@ -106,6 +106,7 @@ export interface DomainWords {
   year: string;
   back: string;
   backText: string;
+  warnText: string;
   noBack: string;
   registrar: (names: string) => string;
   agreement: string;
@@ -272,7 +273,9 @@ export const domainWords: Record<Language, DomainWords> = {
     year: "A year",
     back: "Getting it back",
     backText:
-      "If a domain ran out, you can have it back for some weeks. That costs this once, besides the next year.",
+      "If a domain ran out, you can have it back for some weeks. With many endings, the first days cost only the price of a year. After that, it costs this once, besides the next year.",
+    warnText:
+      "We write to you by email: about a month before your domain ends, about a week before if it will not be renewed, and within a day after it ran out.",
     noBack: "Not possible here",
     registrar: (names) => `We register domains with ${names}.`,
     agreement: "Their agreement with holders",
@@ -476,7 +479,9 @@ export const domainWords: Record<Language, DomainWords> = {
     year: "Ein Jahr",
     back: "Zurückholen",
     backText:
-      "Eine abgelaufene Domain können Sie noch einige Wochen lang zurückholen. Das kostet einmal so viel, zusätzlich zum nächsten Jahr.",
+      "Eine abgelaufene Domain können Sie noch einige Wochen lang zurückholen. Bei vielen Endungen zahlen Sie in den ersten Tagen nur den Preis für ein Jahr. Danach kostet es einmal so viel, zusätzlich zum nächsten Jahr.",
+    warnText:
+      "Wir schreiben Ihnen per E-Mail: etwa einen Monat, bevor Ihre Domain endet, etwa eine Woche vorher, wenn sie nicht verlängert wird, und spätestens einen Tag, nachdem sie abgelaufen ist.",
     noBack: "Hier nicht möglich",
     registrar: (names) => `Wir registrieren Domains bei ${names}.`,
     agreement: "Deren Vertrag mit Inhabern",

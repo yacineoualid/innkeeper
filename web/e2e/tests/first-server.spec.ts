@@ -20,7 +20,16 @@ import { entry as entryOf, type Section, openSection as showSection } from "../l
 import { addVirtualAuthenticator } from "../lib/passkey.ts";
 import { MadeUpProvider, shown } from "../lib/provider.ts";
 import { settings } from "../lib/settings.ts";
-import { closeShop, numberOf, openShop, order, place, stranger, withdraw } from "../lib/shop.ts";
+import {
+  closeShop,
+  numberOf,
+  openShop,
+  order,
+  place,
+  placeWithDomain,
+  stranger,
+  withdraw,
+} from "../lib/shop.ts";
 import { canCheckSystem, secondServer, systemCheck, systemCheckFor } from "../lib/system.ts";
 
 /**
@@ -227,6 +236,16 @@ const buyer = {
 };
 // Whether that shop is open, for whoever comes after them.
 let shopOpen = false;
+// Somebody who wants hosting with a domain, and has one from long ago (ADR-0053).
+const nils = {
+  name: "Nils Nelke",
+  email: "nils@nelken.example",
+  domain: "nelken-und-mehr.de",
+  phone: "+49 89 1234567",
+  old: "nils-nelke.de",
+};
+/** The host's account at the made-up registrar (test/registrars). */
+const registrar = { name: "host@example.com", password: "a-password" };
 // Somebody with an email address for a day, and whoever finds what they put up (ADR-0052).
 const mona = { name: "Mona Mist", email: "mona@mailinator.com", domain: "" };
 const rita = { name: "Rita", email: "rita@example.org" };
@@ -4454,6 +4473,134 @@ test("sells hosting to a stranger, who has a site at once, orders more, and with
     await item.getByRole("button", { name: `Remove ${name}` }).click();
     await confirmIfAsked(() => expect(item).toHaveCount(0, { timeout: 2_000 }), 120_000);
   }
+});
+
+test("registers a domain with the hosting, hands over an old one, and takes one back", async ({
+  browser,
+}) => {
+  test.skip(!shopOpen, "there is no shop");
+  test.setTimeout(15 * 60_000);
+  systemCheck("names-world", account, uid);
+  systemCheck("names-old", account, uid, nils.old);
+
+  // The host connects a registrar, and puts two endings on sale.
+  await page.goto("/console/sales/domains");
+  await page.getByRole("button", { name: "Connect Openprovider…" }).click();
+  const connect = page.getByRole("form", { name: "Connect Openprovider" });
+  await connect.getByLabel("Name").fill(registrar.name);
+  await connect.getByLabel("Password").fill(registrar.password);
+  await connect.getByRole("button", { name: "Connect" }).click();
+  await confirmIfAsked(
+    () => expect(page.getByText("Ada Hosting GmbH (4711)")).toBeVisible({ timeout: 2_000 }),
+    30_000,
+  );
+  systemCheck("names-kept", account, uid, registrar.password);
+  const add = page.getByRole("form", { name: "Add endings" });
+  await add.getByLabel("Add endings").fill(".de .com");
+  await add.getByRole("button", { name: "Add" }).click();
+  await expect(page.getByText(/^Added: \.de, \.com/)).toBeVisible({ timeout: 20_000 });
+  const propose = page.getByRole("form", { name: "Propose prices" });
+  await propose.getByLabel("On top, in percent").fill("35");
+  await propose.getByRole("button", { name: "Propose prices" }).click();
+  await page.getByRole("button", { name: "Save the prices" }).click();
+  await page.getByRole("button", { name: "Put 2 on sale" }).click();
+  await expect(page.getByRole("switch", { name: "On sale", checked: true })).toHaveCount(2);
+  await expectAccessible(page, "domains on sale");
+
+  // One order, one payment, and a WordPress at a name that nobody had before.
+  const buys = await stranger(browser);
+  await placeWithDomain(
+    buys,
+    { ...nils, product: "Small hosting", begins: "With WordPress", card: payments.card },
+    expectAccessible,
+  );
+  await expect(buys.getByRole("heading", { name: "Thank you for your order" })).toBeVisible();
+  const number = await numberOf(buys);
+  systemCheck("names-there", account, uid, nils.domain, "120");
+  await expect(buys.getByRole("heading", { name: `${nils.domain} is yours` })).toBeVisible({
+    timeout: 60_000,
+  });
+  await expectAccessible(buys, "a domain that is registered");
+  systemCheck("shop-site", account, uid, nils.domain, "180");
+  systemCheck("names-attacks", account, uid, nils.domain);
+
+  // It is theirs: they can take it anywhere, and hear of it if somebody does.
+  await buys.getByRole("button", { name: "Set up my access" }).click();
+  await buys.getByRole("button", { name: /passkey/ }).click();
+  await expect(buys).toHaveURL(/\/panel/);
+  await buys.goto("/panel/domains");
+  await buys.getByRole("link", { name: nils.domain }).click();
+  await buys.getByRole("button", { name: "Get the code…" }).click();
+  await buys.getByRole("button", { name: "Show me the code" }).click();
+  const code = buys.getByLabel("Code", { exact: true });
+  await expect(code).toBeVisible({ timeout: 20_000 });
+  await expectAccessible(buys, "the page of a domain");
+  systemCheck("names-code", account, uid, nils.domain, await code.inputValue());
+  systemCheck(
+    "mail",
+    account,
+    uid,
+    nils.email,
+    `The code of ${nils.domain}`,
+    "It is not locked any more.",
+  );
+  await buys.getByRole("button", { name: "Lock it" }).click();
+  await expect(buys.getByText("It is locked: nobody can move it away.")).toBeVisible();
+
+  // The other one was in the host's account before Innkeeper.
+  await page.goto("/console/sales/domains");
+  await page.getByRole("button", { name: "Look now" }).click();
+  await page.getByRole("button", { name: `Give to a customer…: ${nils.old}` }).click();
+  const give = page.getByRole("form", { name: `Give ${nils.old} to a customer` });
+  await give.getByLabel("Customer").selectOption({ label: nils.name });
+  await expectAccessible(page, "domains that nobody has");
+  await give.getByRole("button", { name: "Give it to them" }).click();
+  await expect(page.getByText(`${nils.old} is with your customer now.`)).toBeVisible();
+  systemCheck(
+    "mail",
+    account,
+    uid,
+    nils.email,
+    `${nils.old} is in your panel now`,
+    "We look after your domain",
+  );
+  await buys.goto("/panel/domains");
+  await expect(buys.getByRole("list", { name: "Your domains" }).getByRole("listitem")).toHaveCount(
+    2,
+  );
+
+  // They withdraw from the order. The domain goes back to its registry, and the old one stays.
+  const outside = await stranger(browser);
+  await withdraw(outside, { ...nils, number });
+  systemCheck("shop-day", account, uid, number);
+  systemCheck("names-back", account, uid, nils.domain, "150");
+  systemCheck("shop-back", account, uid, number, nils.domain, "150");
+  await buys.goto("/panel/domains");
+  await expect(buys.getByRole("link", { name: nils.old })).toBeVisible();
+
+  // Clear up: whatever comes later must not ask the registrar for anything.
+  await page.goto("/console/customers");
+  await page.getByRole("link", { name: nils.name, exact: true }).click();
+  const project = page.getByRole("list", { name: "Projects", exact: true }).getByRole("link");
+  const name = (await project.textContent()) ?? "";
+  await page.goto("/console/accounts");
+  const item = accountItem(name);
+  await item.getByRole("button", { name: `Remove ${name}` }).click();
+  await item.getByRole("radio", { name: /with its backups/ }).check();
+  await item.getByRole("button", { name: `Remove ${name}` }).click();
+  await confirmIfAsked(() => expect(item).toHaveCount(0, { timeout: 2_000 }), 120_000);
+  await page.goto("/console/sales/domains");
+  await page.getByRole("button", { name: "Disconnect…" }).click();
+  await page.getByRole("button", { name: "Disconnect Openprovider" }).click();
+  await confirmIfAsked(
+    () =>
+      expect(page.getByRole("button", { name: "Connect Openprovider…" })).toBeVisible({
+        timeout: 2_000,
+      }),
+    30_000,
+  );
+  await buys.context().close();
+  await outside.context().close();
 });
 
 test("backs up to a bucket, and tells when a thief deleted the backups", async () => {
