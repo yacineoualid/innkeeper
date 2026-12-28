@@ -4985,7 +4985,7 @@ test("answers a customer in the panel and by email, and believes nobody for a na
 });
 
 test("lets programs of others work here, and tells them what happens", async () => {
-  test.skip(!canCheckSystem || !billing || !mail.password, "there is no zone, or nothing is sold");
+  test.skip(!canCheckSystem || !billing || !mail.password, "no DNS here, or nothing is sold");
   test.setTimeout(8 * 60_000);
   /** Makes a program with a key, and returns the key. */
   const make = async (name: string, only: string, may: Record<string, string>) => {
@@ -5042,7 +5042,20 @@ test("lets programs of others work here, and tells them what happens", async () 
 
   systemCheckFor(3, "programs-host", account, uid, books);
   systemCheck("programs-heard", account, uid, "15", "customer.removed ");
+  // It proves a domain, and a step above removed the project's.
+  await openProject("Domains");
+  const back = page.getByRole("button", { name: `Put ${moved.domain} back` });
+  const state = page.getByRole("heading", { name: moved.domain, exact: true }).locator("..");
+  await back.click();
+  await expect(state.getByText("Ready", { exact: true })).toBeVisible({ timeout: 2 * 60_000 });
   systemCheckFor(5, "programs-project", account, uid, builds, moved.domain);
+  await page.getByRole("button", { name: "Remove…" }).click();
+  await confirmed(
+    page,
+    () => page.getByRole("button", { name: `Remove ${moved.domain}` }).click(),
+    page.getByText("No domains yet"),
+  );
+  await page.goto("/console/programs/webhooks");
   systemCheck("programs-attacks", account, uid, books);
 
   // The page has what was sent, and the audit log who it was.
