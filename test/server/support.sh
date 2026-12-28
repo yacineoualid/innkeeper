@@ -110,6 +110,8 @@ support-world)
 	openssl genrsa -out "$state/key.pem" 2048 2>/dev/null
 	# The shop's part of the browser test has begun the DNS anew.
 	bash "$here/post.sh" post-far "$name" "$uid"
+	# And its part about mail has closed the mail server's ports.
+	bash "$here/post.sh" post-ports "$name" "$uid" open
 	sed -i '/^old s\._domainkey\.far\.iktest /d' "$world"
 	echo "old s._domainkey.far.iktest TXT v=DKIM1; k=rsa; p=$(openssl rsa -in "$state/key.pem" -pubout -outform DER 2>/dev/null | base64 -w 0)" >>"$world"
 	expect "the DNS has the key of far.iktest" "$(dig +short +time=3 s._domainkey.far.iktest TXT | grep -c 'v=DKIM1' || true)" 1
@@ -188,6 +190,7 @@ support-forgotten)
 support-end)
 	(($# == 0)) || usage
 	sed -i '/^old s\._domainkey\.far\.iktest /d' "$world"
+	bash "$here/post.sh" post-ports "$name" "$uid" close
 	trust no
 	;;
 *) usage ;;

@@ -87,6 +87,8 @@
 #   post.sh post-away NAME UID DOMAIN BOX PASSWORD
 #       the mailbox is gone: nobody signs in, mail to it is refused, and its folder is
 #       put away
+#   post.sh post-ports NAME UID open|close
+#       the system's own firewall, if it runs, lets others reach the mail server
 #   post.sh post-end NAME UID
 #       the other mail server stops
 #
@@ -117,7 +119,7 @@ die() {
 	exit 2
 }
 usage() {
-	sed -n '9,86p' "$0" >&2
+	sed -n '9,93p' "$0" >&2
 	exit 2
 }
 
@@ -905,6 +907,10 @@ post-regained) post_regained "$@" ;;
 post-whole) post_whole "$@" ;;
 post-settings) post_settings "$@" ;;
 post-away) post_away "$@" ;;
+post-ports)
+	[[ $# -eq 1 && ($1 == open || $1 == close) ]] || usage
+	ports_of_mail "$1"
+	;;
 post-end) post_end ;;
 *) usage ;;
 esac
