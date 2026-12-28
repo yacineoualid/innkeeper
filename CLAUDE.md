@@ -17,7 +17,7 @@ Innkeeper is an open-source hosting platform that replaces WHM, cPanel and WHMCS
 | `internal/` | All Go packages, by domain (`core`, `corecmd`, `identity`, `auth`, `audit`, `store`, `agent`, `cli`, …) |
 | `internal/store/` | PostgreSQL: `migrations/` (goose), `queries/` (SQL for sqlc), `db/` (generated, never edit), `storetest/` |
 | `docs/admin/`, `docs/security/` | Admin guides, `first-server.md` first; threat notes for sensitive areas |
-| `docs/alpha.md` | What people may count on in v0.1, and what is missing: update it when something arrives |
+| `docs/alpha.md` | What people may count on now, what is missing, and what the beta will promise: update it when something arrives |
 | `web/` | pnpm workspace: `app` (the one web app: `/console`, `/panel`, `/store`), `e2e` (the browser test and the exit check, Playwright), `packages/tokens`, `packages/api`, `packages/ui` (components and Storybook; see `docs/design-system.md`) |
 | `web/assets*.go` | Embeds `web/app/dist` into `innkeeper-core` when built with `-tags webui` |
 | `packaging/` | nFPM definitions, systemd units, install scripts |
@@ -41,6 +41,7 @@ make dev-setup-url    # a new setup link for the dev web app
 make storybook        # the component catalogue on 127.0.0.1:6006
 make e2e              # the browser test against an installed Innkeeper (docs/testing.md)
 make exit-check       # the exit check against a new server, with its setup link (docs/testing.md)
+make sale-check       # the one of P3: from an empty server to the first sale, and a month later
 make host-check       # P2's exit check: a first customer, and 200 projects (docs/testing.md)
 ```
 

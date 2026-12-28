@@ -6,6 +6,7 @@ How a release of Innkeeper is made and checked. The decisions behind it are in [
 
 - Versions follow [Semantic Versioning](https://semver.org/). A release is a tag on a commit of `main`: `v0.1.0`, or `v0.2.0-alpha.1` or `v0.2.0-rc.1` for a pre-release.
 - Before 1.0, a minor version (`v0.2.0`) may change the API, the commands and the settings. The release notes say what changed. The data survives: from `v0.1.0` on, every release can be installed over the one before it. What users may count on is in [What "alpha" means](alpha.md).
+- `v0.1` and `v0.2` are alphas, and so are the pre-releases `v0.3.0-alpha.N`. **`v0.3.0` is the first beta** ([ADR-0058](adr/0058-the-numbers-the-exit-check-of-p3-and-v0.3.md), decision 19). It has a [list of its own](STATUS.md#what-v030-waits-for) of what has to happen before.
 - A pre-release (a tag with `-alpha.N`, `-beta.N` or `-rc.N`) is marked as such on GitHub. The installer's default, the latest release, skips it; install it with `--version v0.2.0-rc.1`.
 - What is built from a later commit has a higher version than the release before it, such as `0.1.1-dev.5` for the fifth commit after `v0.1.0` (`scripts/version.sh`). So its packages can be installed over the release's.
 - Only the owner pushes release tags. Claude prepares a release and suggests the tag, and never pushes one without the owner's go-ahead.
@@ -25,7 +26,7 @@ The release notes list the commits since the previous release, grouped by their 
 
 A stable release counts from the previous stable release, so `v0.2.0` covers everything since `v0.1.0`, its release candidates included. A pre-release counts from the previous tag of any kind.
 
-Until 1.0, the notes begin with what "alpha" means. The first release has its commits folded away, as there are hundreds.
+Until 1.0, the notes begin with what "alpha" means, or "beta" from `v0.3.0` on. The first release has its commits folded away, as there are hundreds.
 
 A commit that fixes a security problem says so in a line of its own in the body, for people who run a server. It must say what could happen, not how:
 

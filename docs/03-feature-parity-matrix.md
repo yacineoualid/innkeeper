@@ -29,18 +29,18 @@ Maps every group in the [feature inventory](01-feature-inventory-whm-cpanel-whmc
 | WHM-2 | Support (vendor support) | Community support, temporary support access | P7 | *Replaced*: audited, time-limited maintainer access |
 | WHM-3 | Networking Setup | §3 Setup, node settings | P1 | *Match* |
 | WHM-4 | Security Center | §7.12 Security, §7.1 Identity, §7.3 Isolation | P1 (firewall, Guard), P2 (WAF, malware, advisor), P7 (full advisor) | *Better*: Guard bans across all nodes, cgroups replace fork-bomb protection, passkeys |
-| WHM-5 | Server Contacts | §7.22 Notifications, §7.13 Alerts | P1 (email alerts), P3 (rules and all channels) | *Better*: more channels, rules, on-call rotations |
+| WHM-5 | Server Contacts | §7.22 Notifications, §7.13 Alerts | P1 (email alerts), P3 (webhooks, through which other programs bring them to chats and telephones), P7 (rules, and more channels of our own) | *Better*: a watchdog outside the server; later rules and on-call rotations |
 | WHM-6 | Resellers | §7.21 Resellers | P4 | *Better*: white-label panel domain, own catalogue and billing |
 | WHM-7 | Service Configuration | Infrastructure → role settings | P1–P2 | *Better*: managed per role and per node. FTP server choice: *Dropped* |
 | WHM-8 | Locales | §7.25 Localisation | P0 (framework), P7 (first 8 languages) | *Better*: community translations in Weblate, RTL support |
 | WHM-9 | Backup | §7.11 Backups | P1 (backup nodes P5) | *Better*: per-account encrypted repositories, self-service granular restore, verification, `cpmove` export |
 | WHM-10 | Clusters | §4 Architecture, §7.2 Cluster | P5 | *Better*: one control plane for all roles instead of separate WHM instances |
 | WHM-11 | Reboot, Restart Services, Server Status | §7.13 Monitoring, node actions | P1 | *Match*, plus automatic service recovery |
-| WHM-12 | Account Information | Admin console → Services | P2 | *Match*: search, those that are suspended, at their limits or not in order. Saved views: P3, with the shop's lists |
+| WHM-12 | Account Information | Admin console → Services | P2 | *Match*: search, those that are suspended, at their limits or not in order. Saved views: P7 |
 | WHM-13 | Account Functions | Admin console → Services, §7.3, §7.14 | P2 (suspension by itself P3; writing to all customers P3; Rearrange → live migration P5; demo mode P7) | *Better*: a suspended project keeps its mail and can be repaired ([ADR-0044](adr/0044-suspending-a-project.md)); plan changes apply live |
 | WHM-14 | Multi Account Functions | Actions on several projects | P2 (owner in bulk P4) | *Match* ([ADR-0044](adr/0044-suspending-a-project.md), decision 9) |
 | WHM-15 | Transfers | §7.15 Migration suite | P4 | *Better*: live delta sync, package mapping, before-and-after site checks |
-| WHM-16 | Themes and branding | §7.25 Theming, §7.21 White-label | P3 (host branding), P4 (reseller white-label) | *Better*: per brand and per reseller |
+| WHM-16 | Themes and branding | §7.25 Theming, §7.21 White-label | P3 (the host's name in the shop, the bills and the emails), P4 (reseller white-label), P7 (colours and a logo) | *Better*: per brand and per reseller |
 | WHM-17 | Packages and Feature Manager | Plans and plan features (§7.16, §7.3) | P2 | *Better*: plans include isolation limits and app, container and preview quotas |
 | WHM-18 | DNS Functions | §7.9 DNS | P2 (vanity nameservers P4, DNS nodes P5, other providers' DNS P7) | *Better*: DNSSEC, history with undo, templates, vanity nameservers per reseller |
 | WHM-19 | SQL Services | §7.7 Databases | P1 (database nodes P5, guided upgrades P7) | *Better*: databases placed on database nodes by the scheduler |
@@ -50,7 +50,7 @@ Maps every group in the [feature inventory](01-feature-inventory-whm-cpanel-whmc
 | WHM-23 | System Health | §7.13 Monitoring, §7.3 Isolation | P1–P2 | *Replaced*: cgroups make the Background Process Killer unnecessary |
 | WHM-24 | cPanel product menu | §7.26 Updates, §7.23 Extensibility, §7.19 Announcements | P1–P7 | *Match* |
 | WHM-25 | SSL/TLS | §7.4 Web | P1 (certificate sales: *Plugin*, P7) | *Better*: three ACME providers, DNS-01 wildcards, inventory with alerts |
-| WHM-26 | Development and automation | §7.23 Extensibility | P0 (API), P3 (webhooks, compiled-in plugins), Post (plugin runtimes) | *Better*: one API for everything, OAuth 2.1, signed webhooks, CLI, SDKs |
+| WHM-26 | Development and automation | §7.23 Extensibility | P0 (API), P3 (REST with keys, webhooks, compiled-in payment services and registrars), P7 (OAuth 2.1, SDKs), Post (plugin runtimes) | *Better*: one API for everything, keys that can do only what is ticked, signed webhooks |
 | WHM-27 | Licensing and editions | – | – | *Dropped*: Innkeeper is open source with no per-account licence |
 
 ## WHMCS
@@ -68,7 +68,7 @@ Maps every group in the [feature inventory](01-feature-inventory-whm-cpanel-whmc
 | WHMCS-9 | Support | §7.19 Support desk | P3 (SLAs, live chat P7) | *Better*: context sidebar, macros, AI drafts and triage |
 | WHMCS-10 | Client area | §8.3 Customer panel | P2 (hosting), P3 (billing) | *Better*: merged with the hosting panel |
 | WHMCS-11 | Affiliates and marketing | §7.16 promotions and affiliates, §7.22 campaigns | P3 (vouchers), P7 (affiliates, gift cards and campaigns) | *Match* |
-| WHMCS-12 | Reports | §7.24 Reports | P3 (v1), P7 | *Better*: MRR, churn, cohorts, margin per node |
+| WHMCS-12 | Reports | §7.24 Reports | P3 (what comes in, who leaves and why, what is owed and to come, the support desk), P7 (more of them) | *Better*: MRR and churn from the contracts; later cohorts and the margin of each server |
 | WHMCS-13 | Utilities and logs | §7.13 logs, §7.1 audit, §7.15 import | P1–P7 (ImportAssist → WHMCS importer, P4) | *Better*: hash-chained audit log, log explorer |
 | WHMCS-14 | Setup and configuration | Settings, §7.1, §7.22 | P0–P3 | *Match* |
 | WHMCS-15 | Extensibility | §7.23 Extensibility | P3 (webhooks, compiled-in plugins), Post (plugin runtimes and marketplace) | *Better*: one API, remote apps, UI extension points |

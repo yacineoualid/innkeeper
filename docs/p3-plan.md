@@ -1,6 +1,6 @@
 # P3 · Commerce and support: the plan in slices
 
-**Status**: accepted. The owner took the recommendations D1 to D9 on 2026-12-26, and later that day those of all slices to come: each design decides its questions as it recommends, and says so. The second language (D9) is German ([ADR-0047](adr/0047-invoices-and-the-ledger.md), Q1).
+**Status**: accepted. The owner took the recommendations D1 to D9 on 2026-12-26, and later that day those of all slices to come: each design decides its questions as it recommends, and says so. The second language (D9) is German ([ADR-0047](adr/0047-invoices-and-the-ledger.md), Q1). All fourteen slices are built, as pull requests one on top of the other (2026-12-28). What `v0.3.0` still waits for is [in the status](STATUS.md#what-v030-waits-for).
 
 After P2 a host can let customers in whom they know. P3 lets them live from it: sell to people whom they do not know, take their money, write their invoices, and answer their questions. The [development plan](02-development-plan.md#113-milestone-contents-and-exit-criteria) sets its scope and its exit:
 

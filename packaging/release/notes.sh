@@ -8,10 +8,10 @@
 # prints Markdown notes for the release TAG, built from the commit REF (TAG by
 # default; a dry run passes HEAD for a tag that does not exist yet): how to
 # install the release, the commits since the previous one, grouped by type, and
-# how to check it. Until 1.0 they begin with what "alpha" means. A stable
-# release counts from the previous stable tag, a pre-release from the previous
-# tag of any kind. --unsigned says that the release has no signature, as while
-# the repository is private.
+# how to check it. Until 1.0 they begin with what "alpha" means, or "beta" from
+# 0.3.0 on (ADR-0058). A stable release counts from the previous stable tag, a
+# pre-release from the previous tag of any kind. --unsigned says that the release
+# has no signature, as while the repository is private.
 
 set -euo pipefail
 
@@ -95,9 +95,14 @@ commit=$(git rev-parse "$ref^{commit}")
 identity="https://github.com/$repo/.github/workflows/release.yml@refs/tags/$tag"
 
 docs=https://github.com/$repo/blob/$tag/docs
-if [[ $version == 0.* ]]; then
+case $version in
+0.[12].* | 0.*-alpha.*) what="an alpha**: for your own sites and apps" ;;
+0.*) what="a beta**: for your own sites and apps, and those of your customers" ;;
+*) what="" ;;
+esac
+if [[ -n $what ]]; then
 	cat <<EOF
-**Innkeeper is an alpha**: for your own sites and apps, on one server, with backups somewhere else. Read [what that means and what is missing]($docs/alpha.md).
+**Innkeeper is $what, on one server, with backups somewhere else. Read [what that means and what is missing]($docs/alpha.md).
 
 EOF
 fi

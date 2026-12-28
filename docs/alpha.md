@@ -1,10 +1,11 @@
-# What "alpha" means
+# What "alpha" means, and what a beta will
 
-Innkeeper `v0.2` is an alpha. It runs websites, apps, DNS and mail on one server, for you and for others whom you let in, and it has been tested for that. It is not finished, and it is young: few people have used it yet.
+Innkeeper `v0.3` is an alpha. It runs websites, apps, DNS and mail on one server, for you and for others. And it sells that: a shop, bills, payments, domains and a support desk. It has been tested for all of this, but with made-up customers, a made-up payment service and made-up registrars. **Nobody has sold with it yet.** It is not finished, and it is young.
 
 ## Use it for
 
 - **your own sites and apps**, your team's, or those of [people whom you know](admin/first-customer.md), who sign in themselves and see only theirs. Each project is apart from the others, and [has its share of the server](admin/plans.md). But nobody outside has tried yet to break that ([known gaps](security/threat-note-strangers.md#known-gaps-accepted-for-now)). So think twice before you let strangers sign up, and read [what that takes](admin/shop.md#before-you-open-it-to-everybody);
+- **getting ready to sell**: [your first sale](admin/first-sale.md), first with [Stripe's test mode](admin/cards.md#try-it-without-real-money), then with a card of yours. If you want to sell with it before the beta, [tell us](#tell-us). We would like to hear how it goes, and to help;
 - **one server**, with Ubuntu 24.04 or AlmaLinux 9;
 - **things that you can put back**: keep [backups](admin/backups.md) somewhere else than on the server, and [the recovery kit](admin/recovery.md) somewhere else again.
 
@@ -14,13 +15,14 @@ Innkeeper `v0.2` is an alpha. It runs websites, apps, DNS and mail on one server
 - **Your sites do not need the panel.** They keep running while the control plane is stopped or updated.
 - **You can leave.** A project's files are ordinary files in its home, its databases are ordinary MariaDB and PostgreSQL databases, and [a backup can be downloaded](admin/backups.md) as ZIP and SQL files. A domain's records can be saved as a zone file, and mailboxes are read by every mail program. Or take [everything at once](admin/backups.md#everything-at-once), as one file.
 - **What you remove comes back.** Files, databases and mail from a backup; a site, a domain or a project for 30 days ([how](admin/backups.md#putting-something-back)).
+- **The books are right.** Every movement of money has two sides that are zero together, and the database refuses one that has not. Tests let a made-up host live through a year and a half, day by day, in which customers order, leave and dispute by chance, and compare the books, the bills and the payment service each day.
 - **One project does not stop the others.** The checks fill a server with 200 projects, have 20 of them behave badly at once, and ask the others for their pages.
 
 ## What may change
 
 Until 1.0, there is no promise that these stay as they are. The [release notes](https://github.com/yacineoualid/innkeeper/releases) say what changed:
 
-- the API;
+- the API. What is in [`/api/v1`](admin/programs.md) changes only if it has to, and the release notes say so one release before;
 - the commands `innkeeper-core`, `innkeeperd` and `ik`, and their options;
 - the settings in `/etc/innkeeper` and the answers in a setup file.
 
@@ -34,13 +36,28 @@ Until 1.0, there is no promise that these stay as they are. The [release notes](
 | **Deploying with Git**: a push that builds and publishes | `git pull` in the project's terminal, then **Build and restart** |
 | **Moving from cPanel** | Copy files and databases by hand |
 | **A second mail server** that takes over when the first is off | Others try again for days, so nothing is lost when a server is off for a night |
-| **Orders, invoices and support** for customers | They come after the hosting. You write down [products and prices](admin/products-and-prices.md), and give them to [customers](admin/customers.md) by hand. [Bills](admin/bills.md) can come [by themselves](admin/renewals.md), and are paid by transfer or [by card](admin/cards.md), also by themselves. Those who do not pay get [letters](admin/late-bills.md), then what they did not pay for is suspended until they do, and in the end it ends. People can order for themselves in [a shop](admin/shop.md), and have their site within seconds. Orders that look wrong wait for you, new customers begin small, and anybody can [report](admin/reports.md) what is wrong. Read [what it takes](admin/shop.md#before-you-open-it-to-everybody) before you open it to everybody. [Domains](admin/selling-domains.md) can be sold there, too, but nobody has tried that with a real registrar yet. They ask you for help [in their panel and by email](admin/support.md) |
+| **A try with real registrars** | Do not [sell domains](admin/selling-domains.md) to real customers yet. Hosting, with domains that they have already, is fine |
+| **PayPal outside Europe, and other payment services than Stripe** | Transfers, and payments that you write down |
+| **Paying by use**, such as traffic | A price for each month or year |
+| **Several shops or brands** on one server | One Innkeeper for each |
 
 **Mail needs a server that may send it.** Its address needs a name that leads back to it, and a hoster who lets port 25 out. New addresses are distrusted for weeks, whatever one does. A [relay](admin/mail.md#through-a-relay) is the way round that.
 
 **Memory**: Innkeeper with both databases, DNS, mail and its spam filter takes about 600 MB before the first visitor. The rest is for the sites. 4 GB is a good start.
 
 The [development plan](02-development-plan.md) says in which order these come, and the [status](STATUS.md) what is being worked on.
+
+## What the beta will promise
+
+`v0.3.0` will be the first beta. Until then, there are pre-releases: `v0.3.0-alpha.1` and so on. The beta comes when hosts have sold with it for some weeks, and what they found is mended. Besides, [some things](STATUS.md#what-v030-waits-for) have to happen that no test of ours can replace: a payment with a real card, a domain at a real registrar, a lawyer and a tax adviser who have read what Innkeeper writes, and somebody from outside who has tried to break out of a project.
+
+From then on:
+
+- **You can sell with it.** What we know to be missing stands here, and nothing that is there is only for trying out.
+- **What is in `/api/v1` stays**, or a release says beforehand what will change.
+- **Your data survives updates**, as before.
+
+Not before 1.0 come security fixes for older releases, and a promise that commands and settings stay as they are.
 
 ## Updates
 
