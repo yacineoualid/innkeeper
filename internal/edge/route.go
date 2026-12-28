@@ -132,7 +132,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request, next caddyht
 			if s.redirect == "" {
 				out := newShaped(w, s.rules)
 				w = out
-				defer func() { err = failed(out, r, s.rules, err) }()
+				defer func() { err = h.app.sh.failed(out, r, s.rules, err) }()
 				if s.rules != nil {
 					if done, err := h.follow(w, r, t, s.rules); done || err != nil {
 						return err

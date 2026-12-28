@@ -291,6 +291,29 @@ func TestRecoveryKit(t *testing.T) {
 	if own := h.own(); !own.GetKitTakenAt().AsTime().Equal(h.now) || own.GetKitTakenBy() != "Olive Owner" || own.GetKitOutdated() {
 		t.Errorf("afterwards %v", own)
 	}
+	if strings.Contains(kit.GetContent(), "YOUR CUSTOMERS") {
+		t.Error("it speaks of a status page that is nowhere else")
+	}
+	if _, err := h.st.Pool().Exec(bg, `INSERT INTO status_place (id, endpoint, region, bucket, access_key_id, secret_sealed, address, connected_at, version, page_at, right_at)
+		VALUES (gen_random_uuid(), 'https://s3.elsewhere.example', '', 'tulips-status', 'AK9', 'x', 'https://status.example.com/', now(), 'v', now(), now())`); err != nil {
+		t.Fatal(err)
+	}
+	if kit, err = h.svc.GetRecoveryKit(h.owner, nil); err != nil {
+		t.Fatal(err)
+	}
+	if want := "TO TELL YOUR CUSTOMERS\n\nYour status page is at another provider. While the server says nothing, it says\nso by itself:\n\n    Page         https://status.example.com/index.html\n    Endpoint     https://s3.elsewhere.example\n    Bucket       tulips-status\n"; !strings.Contains(kit.GetContent(), want) || !strings.Contains(kit.GetContent(), "note.txt") {
+		t.Errorf("no word of the status page in\n%s", kit.GetContent())
+	}
+	if got := ownbackup.ParseKit(kit.GetContent()); got.Repository != repository || got.AccessKeyID != "AKIA1" {
+		t.Errorf("with a status page a restore reads %+v", got)
+	}
+	// Backups do not go to where everybody can read them.
+	public := bucket("tulips-status", "AKIA1")
+	public.S3.Endpoint = "https://s3.elsewhere.example/"
+	tried := len(sv.tried)
+	if err := h.svc.TryPlace(bg, public, "s3-secret", false); err == nil || !strings.Contains(err.Error(), "everybody can read it") || len(sv.tried) != tried {
+		t.Errorf("backups to the bucket of the status page: %v, and the server tried it %d times", err, len(sv.tried)-tried)
+	}
 	// Backups go elsewhere: the kit names the old place, until another is taken.
 	h.mustSave(directory("/srv/b"), "")
 	if !h.own().GetKitOutdated() {
@@ -307,7 +330,7 @@ func TestRecoveryKit(t *testing.T) {
 	if err := h.st.Pool().QueryRow(bg, "SELECT string_agg(action || ' ' || details::text, E'\n' ORDER BY id) FROM audit_events WHERE action LIKE 'backup.%'").Scan(&actions); err != nil {
 		t.Fatal(err)
 	}
-	if strings.Count(actions, "backup.recovery_kit_taken ") != 2 || strings.Contains(actions, key) || !strings.Contains(actions, `"source": "cli"`) {
+	if strings.Count(actions, "backup.recovery_kit_taken ") != 3 || strings.Contains(actions, key) || !strings.Contains(actions, `"source": "cli"`) {
 		t.Errorf("audited\n%s", actions)
 	}
 	var sealed []byte

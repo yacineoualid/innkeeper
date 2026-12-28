@@ -93,6 +93,18 @@ func (p *place) message() *backupv1.BackupPlace {
 func placeAAD(id uuid.UUID) []byte      { return []byte("innkeeper/backups/place/" + id.String()) }
 func repositoryAAD(id uuid.UUID) []byte { return []byte("innkeeper/backups/repository/" + id.String()) }
 
+// notPublic refuses the bucket in which the status page is: everybody can read it (ADR-0055).
+func notPublic(ctx context.Context, q *db.Queries, at db.FindBackupPlaceParams) error {
+	if at.Kind != placeS3 {
+		return nil
+	}
+	has, err := q.BucketHasStatusPage(ctx, db.BucketHasStatusPageParams{Endpoint: at.Endpoint, Bucket: at.Bucket})
+	if err != nil || !has {
+		return err
+	}
+	return &placeError{"the status page is in this bucket, and everybody can read it. Make another bucket for backups"}
+}
+
 // keep writes a place down, with the key it has now.
 func (s *Service) keep(ctx context.Context, q *db.Queries, b *setupv1.Backups, secret string) (db.BackupPlace, error) {
 	at, now := location(b), s.cfg.Now()
@@ -104,6 +116,9 @@ func (s *Service) keep(ctx context.Context, q *db.Queries, b *setupv1.Backups, s
 			return nil, errors.New("no key-encryption key to seal secrets with")
 		}
 		return s.cfg.Keyring.Seal([]byte(secret), placeAAD(id))
+	}
+	if err := notPublic(ctx, q, at); err != nil {
+		return db.BackupPlace{}, err
 	}
 	row, err := q.FindBackupPlace(ctx, at)
 	if store.IsNotFound(err) {
@@ -241,6 +256,9 @@ const agentTooOld = "the server's agent is too old to make backups; update the i
 func (s *Service) TryPlace(ctx context.Context, b *setupv1.Backups, secret string, required bool) error {
 	if !usable(b) {
 		return nil
+	}
+	if err := notPublic(ctx, s.store.Queries(), location(b)); err != nil {
+		return err
 	}
 	servers, err := s.store.Queries().ControlNodes(ctx)
 	if err != nil {

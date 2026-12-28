@@ -37,6 +37,14 @@ func TestSettingsCheck(t *testing.T) {
 			t.Errorf("Check(%q) = %v, want ok %v", names, err, ok)
 		}
 	}
+	for at, ok := range map[string]bool{"": true, "https://status.example.com/index.html": true, "http://localhost:8443/status/": true, "javascript:alert(1)": false, "ftp://status.example.com/": false, "status.example.com": false, "https://": false} {
+		if err := (Settings{StatusURL: at}).Check(); (err == nil) != ok {
+			t.Errorf("Check(%q) = %v, want ok %v", at, err, ok)
+		}
+	}
+	if (Settings{StatusURL: "https://status.example.com/"}).Equal(Settings{}) {
+		t.Error("settings with a status page are the same")
+	}
 	if (Settings{Names: []string{"host1.example.com"}}).Equal(Settings{}) {
 		t.Error("settings with another name are the same")
 	}

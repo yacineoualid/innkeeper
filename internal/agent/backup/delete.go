@@ -4,18 +4,18 @@ package backup
 
 import (
 	"context"
-	"encoding/xml"
 	"errors"
 	"fmt"
 	"io/fs"
 	"net/http"
-	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/yacineoualid/innkeeper/internal/bucket"
 )
 
 // The backups of a removed project are deleted without restic: all that is in
@@ -79,17 +79,17 @@ func (s *S3) delete(ctx context.Context, client *http.Client, now func() time.Ti
 	if err := s.check(); err != nil {
 		return false, err
 	}
-	c := &s3Client{s: *s, http: client, now: now}
+	c := s.client(client, now)
 	for _, in := range []string{s3Folder + folder + "/" + keysFolder + "/", s3Folder + folder + "/"} {
 		for {
-			names, err := c.list(ctx, in)
+			names, err := ownFiles(ctx, c, in)
 			if err != nil {
 				return false, fmt.Errorf("the files there cannot be listed: %w", err)
 			}
 			if len(names) == 0 {
 				break
 			}
-			if left, err := c.deleteAll(ctx, names, until); err != nil || left {
+			if left, err := deleteAll(ctx, c, names, until); err != nil || left {
 				return left, err
 			}
 		}
@@ -97,35 +97,24 @@ func (s *S3) delete(ctx context.Context, client *http.Client, now func() time.Ti
 	return false, nil
 }
 
-// list returns the first files whose names begin with a prefix.
-func (c *s3Client) list(ctx context.Context, prefix string) ([]string, error) {
-	b, err := c.do(ctx, http.MethodGet, "", "list-type=2&max-keys=1000&prefix="+url.QueryEscape(prefix), nil)
+// ownFiles returns the first files whose names begin with a prefix.
+func ownFiles(ctx context.Context, c *bucket.Client, prefix string) ([]string, error) {
+	names, err := c.List(ctx, prefix, 1000)
 	if err != nil {
 		return nil, err
 	}
-	var found struct {
-		XMLName  xml.Name `xml:"ListBucketResult"`
-		Contents []struct {
-			Key string `xml:"Key"`
-		} `xml:"Contents"`
-	}
-	if err := xml.Unmarshal(b, &found); err != nil {
-		return nil, errors.New("the storage's answer is not a list of files")
-	}
-	names := make([]string, 0, len(found.Contents))
-	for _, f := range found.Contents {
+	for _, name := range names {
 		// What it names goes: only what was asked for may.
-		if name, ok := strings.CutPrefix(f.Key, prefix); !ok || !objectForm.MatchString(name) {
+		if rest, ok := strings.CutPrefix(name, prefix); !ok || !objectForm.MatchString(rest) {
 			return nil, errors.New("it has files there that are not of the backups")
 		}
-		names = append(names, f.Key)
 	}
 	return names, nil
 }
 
 // deleteAll deletes some files, several at once, and reports whether time ran
 // out before the last.
-func (c *s3Client) deleteAll(ctx context.Context, names []string, until time.Time) (left bool, err error) {
+func deleteAll(ctx context.Context, c *bucket.Client, names []string, until time.Time) (left bool, err error) {
 	next := make(chan string)
 	failed := make(chan error, deleters)
 	var wg sync.WaitGroup
@@ -133,7 +122,7 @@ func (c *s3Client) deleteAll(ctx context.Context, names []string, until time.Tim
 		one := *c // it may learn the region
 		wg.Go(func() {
 			for name := range next {
-				if _, err := one.do(ctx, http.MethodDelete, name, "", nil); err != nil {
+				if err := one.Delete(ctx, name); err != nil {
 					failed <- err
 					return
 				}

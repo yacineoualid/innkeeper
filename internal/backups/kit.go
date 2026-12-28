@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/yacineoualid/innkeeper/internal/statuspage"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
 
@@ -24,6 +25,8 @@ type kitFacts struct {
 	by              string
 	key, repository string
 	place           db.BackupPlace
+	// status is where the status page is at another provider, if it is.
+	status *db.StatusPlace
 }
 
 // recoveryKit writes the recovery kit. Somebody reads it on the worst day of
@@ -109,6 +112,22 @@ func recoveryKit(f kitFacts) string {
 	line("comes back, and asks before it changes anything.")
 	line("")
 	line("")
+	if p := f.status; p != nil {
+		line("TO TELL YOUR CUSTOMERS")
+		line("")
+		line("Your status page is at another provider. While the server says nothing, it says")
+		line("so by itself:")
+		line("")
+		line("    Page         %s%s", p.Address, statuspage.IndexFile)
+		line("    Endpoint     %s", p.Endpoint)
+		line("    Bucket       %s", p.Bucket)
+		line("")
+		line("To say more there, write a file note.txt, and put it into that bucket on the")
+		line("provider's own page, beside index.html. Visitors read it within a minute. To")
+		line("change it, put the changed file there.")
+		line("")
+		line("")
+	}
 	line("HOW TO OPEN THE BACKUPS WITHOUT INNKEEPER")
 	line("")
 	line("With restic (https://restic.net), version 0.14 or later, on any computer:")

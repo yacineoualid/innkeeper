@@ -16,6 +16,7 @@ import (
 
 	agentv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/agent/v1"
 	setupv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/setup/v1"
+	"github.com/yacineoualid/innkeeper/internal/answers"
 	"github.com/yacineoualid/innkeeper/internal/hosting"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
 	"github.com/yacineoualid/innkeeper/internal/store"
@@ -77,7 +78,7 @@ func TestSync(t *testing.T) {
 	edge := addNode(t, q, "main", "control", "edge", "web")
 	web := addNode(t, q, "web1", "web")
 	n := &notifier{}
-	svc := New(st, n, slog.New(slog.DiscardHandler))
+	svc := New(st, n, nil, slog.New(slog.DiscardHandler))
 
 	// Before setup has an email, the edge gets an empty one.
 	if err := svc.SyncAll(bg); err != nil {
@@ -137,12 +138,41 @@ func TestSync(t *testing.T) {
 	}
 }
 
+// TestStatusURL: the edge hears where the status page is, for the page of a site that does not answer.
+func TestStatusURL(t *testing.T) {
+	st := storetest.New(t)
+	q := st.Queries()
+	node := addNode(t, q, "main", "control", "edge")
+	at := ""
+	svc := New(st, &notifier{}, func(context.Context, *db.Queries) (string, error) { return at, nil }, slog.New(slog.DiscardHandler))
+	if !slices.Contains(svc.Subscribers()[0].Types, answers.EventStatusMoved) {
+		t.Error("nobody hears of another address")
+	}
+	for i, address := range []string{"", "https://panel.example.com/status/", "https://status.example.com/index.html", ""} {
+		at = address
+		if err := svc.SyncAll(bg); err != nil {
+			t.Fatal(err)
+		}
+		row, err := q.GetNodeObject(bg, db.GetNodeObjectParams{NodeID: node, Kind: Kind, ObjectID: node})
+		if err != nil {
+			t.Fatal(err)
+		}
+		o := &agentv1.DesiredObject{}
+		if err := proto.Unmarshal(row.Spec, o); err != nil {
+			t.Fatal(err)
+		}
+		if o.GetEdge().GetStatusUrl() != address || row.Generation != int64(i+1) {
+			t.Errorf("%q: %v, generation %d", address, o, row.Generation)
+		}
+	}
+}
+
 // The edge has a certificate for the mail server's name, once there is mail.
 func TestMailHost(t *testing.T) {
 	st := storetest.New(t)
 	q := st.Queries()
 	node := addNode(t, q, "main", "control", "edge", "web", "mail-mx", "mail-store", "mail-out")
-	svc := New(st, &notifier{}, slog.New(slog.DiscardHandler))
+	svc := New(st, &notifier{}, nil, slog.New(slog.DiscardHandler))
 	names := func() string {
 		t.Helper()
 		if err := svc.SyncAll(bg); err != nil {
@@ -190,7 +220,7 @@ func TestNewSites(t *testing.T) {
 	account := uuid.New()
 	exec(`INSERT INTO hosting_accounts (id, name, node_id, cpu_percent, memory_bytes, processes, disk_bytes, created_at, updated_at) VALUES ($1, 'host', $2, 100, 1073741824, 100, 1073741824, now(), now())`, account, edge)
 	exec(`INSERT INTO zones (account_id, name, leads, serial, version, created_at, updated_at) VALUES ($1, 'example.com', 'used', 1, 1, now(), now())`, account)
-	sub := New(st, nil, slog.New(slog.DiscardHandler)).Subscribers()[0]
+	sub := New(st, nil, nil, slog.New(slog.DiscardHandler)).Subscribers()[0]
 	if !slices.Contains(sub.Types, hosting.EventNewSitesChanged) {
 		t.Errorf("it hears of %v", sub.Types)
 	}

@@ -48,6 +48,8 @@ type Config struct {
 	Hosting Hosting
 	// Domains registers domains; nil to sell none.
 	Domains *domains.Service
+	// StatusURL is where the status page is, or empty if there is none; nil says that, too.
+	StatusURL func(ctx context.Context, q *db.Queries) (string, error)
 }
 
 // Hosting makes what was ordered; *hosting.Service does.

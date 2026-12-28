@@ -232,6 +232,8 @@ const (
 	ActionStatusJudged               = "answers.status_judged"
 	ActionStatusDeleted              = "answers.status_deleted"
 	ActionStatusEmailed              = "answers.status_emailed"
+	ActionStatusPlaceConnected       = "answers.status_place_connected"
+	ActionStatusPlaceDisconnected    = "answers.status_place_disconnected"
 	ActionTicketsJoined              = "support.tickets_joined"
 	ActionTicketSecretRead           = "support.secret_read"
 	ActionTicketCustomerSet          = "support.ticket_customer_set"

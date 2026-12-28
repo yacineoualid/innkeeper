@@ -62,11 +62,11 @@ Emails that a contract needs may go out without anybody's consent. [Two guides](
 
 ### When the server is away
 
-16. **The page is two small files.** Innkeeper has them at `/status`, and puts them into a **bucket at another provider** that the host connects (Q4): the page when it changes, and how things are each minute. It writes with a key of its own, reads the file back as a stranger does, and says what is wrong if it cannot.
+16. **The page is two small files.** Innkeeper has them at `/status`, and puts them into a **bucket at another provider** that the host connects (Q4): the page when it changes, and how things are each minute. It writes with a key of its own, reads the file back as a stranger does, and says what is wrong if it cannot. That everybody can read the bucket is set on the provider's page, as each has another way for that. So backups never go into the same bucket: Innkeeper refuses both.
 17. **It notices by itself that nobody writes any more.** The page asks for the second file each minute. If that is older than four minutes, it says in large letters since when nothing was heard from the server, and that the host knows, if the [watchdog](0029-monitoring-firewall-and-guard.md) is set. So the worst case needs neither a program elsewhere nor somebody awake.
-18. **A word from the phone.** If the host puts a file `note.txt` into the bucket with their provider's own page, the status page shows it as text. The guide for recovery says so, and so does the recovery kit.
+18. **A word from the phone.** If the host puts a file `note.txt` into the bucket with their provider's own page, the status page shows it as text, while it hears nothing from the server. A note that is older than that is from the last time, and is not shown. The guide for recovery says so, and so does the recovery kit.
 19. **Nothing comes from elsewhere**, no cookie is set, and nobody is counted. The page has its own rules for the browser, as a bucket sends none.
-20. **Its address** stands in the panel, in the shop, on the page that a stopped site shows, and in emails about faults. It has a feed. Strangers cannot leave an address: the emails could not leave when it counts.
+20. **Its address** stands in the panel, in the shop, on the page that a stopped site shows, and in emails about faults. It is the one of the bucket. If that is not right for an hour, the staff get an email, and links lead to the page on the server. It has a feed. Strangers cannot leave an address: the emails could not leave when it counts.
 
 ### Who may what
 
@@ -85,7 +85,7 @@ Emails that a contract needs may go out without anybody's consent. [Two guides](
 ## Consequences
 
 - Tables: `help_pages`, `help_pictures`, `news`, `news_texts`, `news_read`, `status_settings`, `status_servers`, `status_entries`, `status_words`, `status_place`.
-- New: `internal/answers` (help pages, news, and what stands on the status page), and `internal/statuspage`, which makes its files. A file goes into a bucket with the small client that backups have already, and no new dependency. The contract is `innkeeper.answers.v1`.
+- New: `internal/answers` (help pages, news, and what stands on the status page), and `internal/statuspage`, which makes its files. A file goes into a bucket with the small client that backups have already, now `internal/bucket`, and no new dependency. The contract is `innkeeper.answers.v1`.
 - **A status page that is always green is a promise.** What Innkeeper does not look at, it cannot tell: from outside, only the watchdog looks.
 - **A wrong word on it is public.** There is no page before the host turns it on, and each word on it can be changed or taken away at once.
 

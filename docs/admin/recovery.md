@@ -13,7 +13,8 @@ It is a short text file with:
 - the **recovery key**: eight groups of four letters and digits, such as `7K2M-9QXT-…`. There is no other copy of it outside the server;
 - where the backups are;
 - how to [rebuild the server](#when-the-server-is-lost) with them;
-- how to open them, on any computer, without Innkeeper.
+- how to open them, on any computer, without Innkeeper;
+- how to say something on your [status page](status-page.md#when-your-server-is-away) meanwhile, if it is in a bucket at another provider.
 
 The secret of a bucket's access key is not in it. If you do not have it any longer, make a new key at the provider.
 
@@ -55,6 +56,8 @@ A backup takes a few seconds, and Innkeeper runs meanwhile.
 ## When the server is lost
 
 You need the recovery kit, the backups, and a new server with Ubuntu 24.04 or AlmaLinux 9 that has nothing on it. If the backups were in a directory, connect their disk to the new server and mount it. If they were in a bucket, have the secret of its access key at hand, or make a new key at the provider.
+
+**Tell your customers first**, if your status page is in a bucket at another provider: put a file `note.txt` there ([more](status-page.md#a-word-from-your-phone)). After the restore, the page there is right again by itself.
 
 **Make sure that the old server is off, and stays off.** Two servers must not use the same backups. If the old one was stolen or broken into, delete its access key at the provider, and use a new one.
 

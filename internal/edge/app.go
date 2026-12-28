@@ -259,6 +259,13 @@ func (sh *shared) putSettings(s edgeapi.Settings) error {
 			return err
 		}
 	}
+	// Where the status page is, only our own pages have to know.
+	same := sh.settings
+	same.StatusURL = s.StatusURL
+	if sh.saved && s.Equal(same) {
+		sh.settings = s
+		return nil
+	}
 	if err := sh.apply(s); err != nil {
 		if sh.settingsFile != "" {
 			if sh.saved {

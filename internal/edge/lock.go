@@ -209,6 +209,17 @@ func sourceHash(s string) string {
 	return "'sha256-" + base64.StdEncoding.EncodeToString(sum[:]) + "'"
 }
 
+// withStatus returns the page with a link to where the host says how its servers are, if there is
+// such a page.
+func (p page) withStatus(at string) page {
+	link := ""
+	if at != "" {
+		link = `<p><a href="` + html.EscapeString(at) + `" rel="nofollow">How the server is</a></p>` + "\n"
+	}
+	p.body = strings.Replace(p.body, "{{status}}", link, 1)
+	return p
+}
+
 func (p page) serve(w http.ResponseWriter, r *http.Request, status int) {
 	h := w.Header()
 	h.Set("Content-Type", "text/html; charset=utf-8")

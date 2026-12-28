@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/url"
 	"path/filepath"
 	"sync"
 	"time"
@@ -40,7 +41,11 @@ func (a *App) servePanel(w http.ResponseWriter, r *http.Request, next caddyhttp.
 	if errors.As(err, &failed) && failed.StatusCode >= http.StatusInternalServerError {
 		slog.Warn("the panel does not answer", "error", err)
 		w.Header().Set("Retry-After", "5")
-		awayPage.serve(w, r, http.StatusBadGateway)
+		s, _ := a.sh.current()
+		if u, err := url.Parse(s.StatusURL); err != nil || a.isPanel(u.Host) {
+			s.StatusURL = "" // it is away, too
+		}
+		awayPage.withStatus(s.StatusURL).serve(w, r, http.StatusBadGateway)
 		return nil
 	}
 	return err

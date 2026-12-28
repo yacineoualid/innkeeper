@@ -1784,6 +1784,24 @@ type StatusEntry struct {
 	CreatedAt        time.Time
 }
 
+type StatusPlace struct {
+	OnlyOne      bool
+	ID           uuid.UUID
+	Endpoint     string
+	Region       string
+	Bucket       string
+	AccessKeyID  string
+	SecretSealed []byte
+	Address      string
+	ConnectedAt  time.Time
+	Version      string
+	PageAt       time.Time
+	RightAt      time.Time
+	Problem      string
+	ProblemSince *time.Time
+	LeftOut      bool
+}
+
 type StatusServer struct {
 	NodeID uuid.UUID
 	Name   string

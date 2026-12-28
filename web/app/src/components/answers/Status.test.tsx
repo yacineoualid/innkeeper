@@ -4,6 +4,7 @@ import type { MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError, createRouterTransport } from "@connectrpc/connect";
 import {
+  type ConnectStatusPlaceRequest,
   type DeleteStatusEntryRequest,
   type DeskEntrySchema,
   type JudgeFaultRequest,
@@ -95,7 +96,10 @@ describe("how things are, in the panel", () => {
   });
 });
 
-function desk(more: MessageInitShape<typeof ReadStatusDeskResponseSchema> = {}) {
+function desk(
+  more: MessageInitShape<typeof ReadStatusDeskResponseSchema> = {},
+  permissions = ["settings.manage"],
+) {
   const calls = {
     settings: [] as SaveStatusSettingsRequest[],
     faults: [] as SaveFaultRequest[],
@@ -103,10 +107,13 @@ function desk(more: MessageInitShape<typeof ReadStatusDeskResponseSchema> = {}) 
     said: [] as SayOnStatusRequest[],
     judged: [] as JudgeFaultRequest[],
     deleted: [] as DeleteStatusEntryRequest[],
+    connected: [] as ConnectStatusPlaceRequest[],
+    tried: 0,
+    gone: 0,
   };
   const now = { refuse: undefined as ConnectError | undefined };
   const transport = createRouterTransport(({ service }) => {
-    signedIn(service);
+    signedIn(service, { role: "owner", permissions });
     service(StatusEditorService, {
       readStatusDesk: () => ({
         shown: true,
@@ -156,6 +163,19 @@ function desk(more: MessageInitShape<typeof ReadStatusDeskResponseSchema> = {}) 
       deleteStatusEntry: (r) => {
         calls.deleted.push(r);
         return {};
+      },
+      connectStatusPlace: (r) => {
+        if (now.refuse) throw now.refuse;
+        calls.connected.push(r);
+        return {};
+      },
+      tryStatusPlace: () => {
+        calls.tried++;
+        return {};
+      },
+      disconnectStatusPlace: () => {
+        calls.gone++;
+        return { left: ["index.html", "state.json"] };
       },
     });
   });
@@ -370,5 +390,93 @@ describe("the status page's desk", () => {
     type("What you do, and what one notices in English", "x");
     click("Save");
     await waitFor(() => expect(calls.work[0]).toMatchObject({ serverId: "s1", email: false }));
+  });
+
+  const place = {
+    endpoint: "https://s3.example.com",
+    bucket: "tulips-status",
+    accessKeyId: "AK1",
+    address: "https://status.example.com/",
+    connectedAt: minutes(-900),
+    rightAt: minutes(-1),
+  };
+
+  it("connects a bucket at another provider", async () => {
+    const { calls, now, container } = desk();
+    fireEvent.click(await screen.findByRole("button", { name: "Connect a bucket…" }));
+    await expectAccessible(container);
+    type("Endpoint", "https://s3.example.com");
+    type("Bucket", "tulips-status");
+    type("Access key", "AK1");
+    type("Secret key", "secret");
+    now.refuse = new ConnectError("strangers may not read it", Code.InvalidArgument);
+    click("Connect it");
+    // What was entered stays, so that somebody can go on once the bucket is public.
+    expect(await screen.findByText(/strangers may not read it/i)).toBeVisible();
+    expect(screen.getByLabelText("Secret key")).toHaveValue("secret");
+    now.refuse = undefined;
+    click("Connect it");
+    await waitFor(() => expect(calls.connected).toHaveLength(1));
+    expect(calls.connected[0]).toMatchObject({
+      endpoint: "https://s3.example.com",
+      bucket: "tulips-status",
+      region: "",
+      accessKeyId: "AK1",
+      secretAccessKey: "secret",
+      address: "",
+    });
+    await waitFor(() => expect(screen.queryByLabelText("Secret key")).toBeNull());
+  });
+
+  it("leaves the bucket to those who may change the settings", async () => {
+    desk({}, ["answers.manage"]);
+    expect(await screen.findByText("An administrator can connect one here.")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Connect a bucket…" })).toBeNull();
+  });
+
+  it("says how the page in the bucket is, and gets rid of it", async () => {
+    const { calls, container } = desk({ place });
+    const link = await screen.findByRole("link", {
+      name: "https://status.example.com/index.html",
+    });
+    expect(link).toHaveAttribute("href", "https://status.example.com/index.html");
+    expect(screen.getByText(/^In the bucket tulips-status at https:/)).toBeVisible();
+    expect(screen.queryByText("The page in the bucket is not right")).toBeNull();
+    await expectAccessible(container);
+    click("Write it there now");
+    await waitFor(() => expect(calls.tried).toBe(1));
+    // Another key is for the same bucket, and the old one is never shown.
+    click("Another key or address…");
+    expect(screen.getByLabelText("Bucket")).toBeDisabled();
+    expect(screen.getByLabelText("Address for visitors")).toHaveValue(place.address);
+    expect(screen.getByLabelText("Secret key")).toHaveValue("");
+    click("Cancel");
+    click("Disconnect the bucket…");
+    click("Disconnect it");
+    expect(
+      await screen.findByText(/could not delete these files.*index.html, state.json/),
+    ).toBeVisible();
+    expect(calls.gone).toBe(1);
+  });
+
+  it("says at the top what is wrong there", async () => {
+    const { container } = desk(
+      {
+        place: {
+          ...place,
+          problem: "the page cannot be written there: there is no such bucket",
+          problemSince: minutes(-70),
+          leftOut: true,
+        },
+      },
+      ["answers.manage"],
+    );
+    expect(await screen.findByText("The page in the bucket is not right")).toBeVisible();
+    expect(
+      screen.getByText("What is wrong: the page cannot be written there: there is no such bucket."),
+    ).toBeVisible();
+    expect(screen.getByText(/Until it works, links lead to the page on your server/)).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Disconnect the bucket…" })).toBeNull();
+    await expectAccessible(container);
   });
 });

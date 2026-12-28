@@ -17,6 +17,7 @@ import (
 	answersv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/answers/v1"
 	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/jobs"
 	"github.com/yacineoualid/innkeeper/internal/sales/form"
 	"github.com/yacineoualid/innkeeper/internal/statuspage"
 	"github.com/yacineoualid/innkeeper/internal/store"
@@ -88,7 +89,10 @@ func (s *Service) ReadStatus(ctx context.Context, _ *answersv1.ReadStatusRequest
 			return nil, s.fail(ctx, "see which servers concern somebody", err)
 		}
 	}
-	out.Shown, out.Url = true, s.cfg.PublicURL+statusPath
+	out.Shown = true
+	if out.Url, err = StatusURL(ctx, q, s.cfg.PublicURL); err != nil {
+		return nil, s.fail(ctx, "see where the status page is", err)
+	}
 	for _, e := range k.entries {
 		if !public(e) || e.EndsAt != nil && !e.EndsAt.After(now) || e.BeganAt.After(now.Add(tellBefore)) {
 			continue
@@ -107,7 +111,7 @@ func (s *Service) ReadStatusDesk(ctx context.Context, _ *answersv1.ReadStatusDes
 	if err != nil {
 		return nil, s.fail(ctx, "read how the servers are", err)
 	}
-	out := &answersv1.ReadStatusDeskResponse{Shown: k.settings.Shown, ByItself: k.settings.ByItself, Url: s.cfg.PublicURL + statusPath, Common: partMessages(commonParts(k.servers))}
+	out := &answersv1.ReadStatusDeskResponse{Shown: k.settings.Shown, ByItself: k.settings.ByItself, Url: ownStatusURL(s.cfg.PublicURL), Common: partMessages(commonParts(k.servers))}
 	for _, v := range k.servers {
 		out.Servers = append(out.Servers, &answersv1.StatusServer{Id: v.ID.String(), HostName: v.HostName, Name: v.Name, ShownAs: v.shownAs, Parts: partMessages(v.parts), Customers: uint32(v.Customers)}) //nolint:gosec // it counts
 	}
@@ -118,6 +122,12 @@ func (s *Service) ReadStatusDesk(ctx context.Context, _ *answersv1.ReadStatusDes
 	}
 	if out.Emails, err = s.cfg.Emails(ctx, q); err != nil {
 		return nil, s.fail(ctx, "see whether emails can be sent", err)
+	}
+	p, err := q.GetStatusPlace(ctx)
+	if err == nil {
+		out.Place = placeMessage(p)
+	} else if !store.IsNotFound(err) {
+		return nil, s.fail(ctx, "read which bucket has the status page", err)
 	}
 	return out, nil
 }
@@ -138,7 +148,7 @@ func (s *Service) SaveStatusSettings(ctx context.Context, req *answersv1.SaveSta
 			return nil, err
 		}
 	}
-	err = s.store.Tx(ctx, func(q *db.Queries) error {
+	err = s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
 		was, err := q.LockStatusSettings(ctx)
 		if err != nil {
 			return err
@@ -164,6 +174,11 @@ func (s *Service) SaveStatusSettings(ctx context.Context, req *answersv1.SaveSta
 				return err
 			}
 		}
+		if req.GetShown() != was.Shown {
+			if err := s.cfg.Publish(ctx, tx, jobs.Event{Type: EventStatusMoved}); err != nil {
+				return err
+			}
+		}
 		_, err = audit.Append(ctx, q, s.cfg.Now(), audit.Event{
 			Action: audit.ActionStatusSettingsSaved, ActorUserID: &by.User, ActorIP: &by.IP, TargetType: "status_settings",
 			Details: map[string]string{"shown": strconv.FormatBool(req.GetShown()), "by_itself": strconv.FormatBool(req.GetByItself())},
@@ -173,6 +188,7 @@ func (s *Service) SaveStatusSettings(ctx context.Context, req *answersv1.SaveSta
 	if err != nil {
 		return nil, s.fail(ctx, "save the settings of the status page", err)
 	}
+	s.statusChanged()
 	return &answersv1.SaveStatusSettingsResponse{}, nil
 }
 
@@ -314,6 +330,7 @@ func (s *Service) SaveFault(ctx context.Context, req *answersv1.SaveFaultRequest
 	if err != nil {
 		return nil, s.fail(ctx, "save a fault", err)
 	}
+	s.statusChanged()
 	return out, nil
 }
 
@@ -391,10 +408,7 @@ func (s *Service) SaveWork(ctx context.Context, req *answersv1.SaveWorkRequest) 
 	if err != nil {
 		return nil, s.fail(ctx, "save planned work", err)
 	}
-	select {
-	case s.planned <- struct{}{}:
-	default:
-	}
+	s.statusChanged()
 	return out, nil
 }
 
@@ -435,6 +449,7 @@ func (s *Service) SayOnStatus(ctx context.Context, req *answersv1.SayOnStatusReq
 	if err != nil {
 		return nil, s.fail(ctx, "say something on the status page", err)
 	}
+	s.statusChanged()
 	return &answersv1.SayOnStatusResponse{}, nil
 }
 
@@ -460,6 +475,7 @@ func (s *Service) JudgeFault(ctx context.Context, req *answersv1.JudgeFaultReque
 	if err != nil {
 		return nil, s.fail(ctx, "judge a fault", err)
 	}
+	s.statusChanged()
 	return &answersv1.JudgeFaultResponse{}, nil
 }
 
@@ -492,5 +508,6 @@ func (s *Service) DeleteStatusEntry(ctx context.Context, req *answersv1.DeleteSt
 	if err != nil {
 		return nil, s.fail(ctx, "delete something from the status page", err)
 	}
+	s.statusChanged()
 	return &answersv1.DeleteStatusEntryResponse{}, nil
 }

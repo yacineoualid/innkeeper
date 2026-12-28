@@ -142,6 +142,12 @@ func (s *Service) tellThem(ctx context.Context, customer *uuid.UUID) error {
 		if err != nil || len(people) == 0 && !slices.ContainsFunc(all.begun, forStaff) {
 			return err // without a relay, it is told once there is one
 		}
+		status := ""
+		if customer != nil && s.cfg.StatusURL != nil {
+			if status, err = s.cfg.StatusURL(ctx, q); err != nil {
+				return err
+			}
+		}
 		told := map[uuid.UUID]bool{}
 		if customer != nil {
 			if err := s.tellStaff(ctx, tx, q, all.begun, told); err != nil {
@@ -154,7 +160,7 @@ func (s *Service) tellThem(ctx context.Context, customer *uuid.UUID) error {
 			if len(theirs.begun) == 0 && len(theirs.over) == 0 && !remind {
 				continue
 			}
-			subject, text := s.write(theirs, customer != nil)
+			subject, text := s.write(theirs, customer != nil, status)
 			if err := s.cfg.Post.Write(ctx, tx, p, notices.Notice{Subject: subject, Text: text, Kinds: about}); err != nil {
 				return err
 			}
@@ -205,7 +211,7 @@ func (s *Service) tellStaff(ctx context.Context, tx pgx.Tx, q *db.Queries, begun
 		if len(theirs.begun) == 0 {
 			continue
 		}
-		subject, text := s.write(theirs, false)
+		subject, text := s.write(theirs, false, "")
 		if err := s.cfg.Post.Write(ctx, tx, p, notices.Notice{Subject: subject, Text: text, Kinds: about}); err != nil {
 			return err
 		}
@@ -216,8 +222,8 @@ func (s *Service) tellStaff(ctx context.Context, tx pgx.Tx, q *db.Queries, begun
 	return nil
 }
 
-// write writes an email, to the staff or to a customer.
-func (s *Service) write(n news, customer bool) (subject, text string) {
+// write writes an email, to the staff or to a customer, who hears where the status page is if there is one.
+func (s *Service) write(n news, customer bool, status string) (subject, text string) {
 	first := func(list []db.AlertsToTellRow, more string) string {
 		line := sentence(list[0].Summary)
 		line = strings.TrimSuffix(line, ".")
@@ -289,6 +295,9 @@ func (s *Service) write(n news, customer bool) (subject, text string) {
 		b.WriteString("\n\n")
 	}
 	if customer {
+		if status != "" && len(n.begun)+len(n.still) > 0 {
+			b.WriteString("Whether something is wrong with the server: " + status + "\n\n")
+		}
 		b.WriteString("If you do not know what to do, ask your host.")
 	} else {
 		b.WriteString("What to do: " + guide)

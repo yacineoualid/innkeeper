@@ -119,6 +119,38 @@ func (q *Queries) AlertsForStatus(ctx context.Context) ([]AlertsForStatusRow, er
 	return items, nil
 }
 
+const bucketHasBackups = `-- name: BucketHasBackups :one
+SELECT EXISTS (SELECT 1 FROM backup_places WHERE kind = 's3' AND lower(endpoint) = lower($1::text) AND bucket = $2)
+`
+
+type BucketHasBackupsParams struct {
+	Endpoint string
+	Bucket   string
+}
+
+func (q *Queries) BucketHasBackups(ctx context.Context, arg BucketHasBackupsParams) (bool, error) {
+	row := q.db.QueryRow(ctx, bucketHasBackups, arg.Endpoint, arg.Bucket)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
+const bucketHasStatusPage = `-- name: BucketHasStatusPage :one
+SELECT EXISTS (SELECT 1 FROM status_place WHERE lower(endpoint) = lower($1::text) AND bucket = $2)
+`
+
+type BucketHasStatusPageParams struct {
+	Endpoint string
+	Bucket   string
+}
+
+func (q *Queries) BucketHasStatusPage(ctx context.Context, arg BucketHasStatusPageParams) (bool, error) {
+	row := q.db.QueryRow(ctx, bucketHasStatusPage, arg.Endpoint, arg.Bucket)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const changeStatusEntry = `-- name: ChangeStatusEntry :exec
 UPDATE status_entries SET node_id = $1, parts = $2, state = $3, began_at = $4, ends_at = $5, email = $6 WHERE id = $7
 `
@@ -210,6 +242,42 @@ func (q *Queries) FirstStatusWords(ctx context.Context, entryID uuid.UUID) (Stat
 	return i, err
 }
 
+const forgetStatusPlace = `-- name: ForgetStatusPlace :exec
+DELETE FROM status_place
+`
+
+func (q *Queries) ForgetStatusPlace(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, forgetStatusPlace)
+	return err
+}
+
+const getStatusPlace = `-- name: GetStatusPlace :one
+SELECT only_one, id, endpoint, region, bucket, access_key_id, secret_sealed, address, connected_at, version, page_at, right_at, problem, problem_since, left_out FROM status_place
+`
+
+func (q *Queries) GetStatusPlace(ctx context.Context) (StatusPlace, error) {
+	row := q.db.QueryRow(ctx, getStatusPlace)
+	var i StatusPlace
+	err := row.Scan(
+		&i.OnlyOne,
+		&i.ID,
+		&i.Endpoint,
+		&i.Region,
+		&i.Bucket,
+		&i.AccessKeyID,
+		&i.SecretSealed,
+		&i.Address,
+		&i.ConnectedAt,
+		&i.Version,
+		&i.PageAt,
+		&i.RightAt,
+		&i.Problem,
+		&i.ProblemSince,
+		&i.LeftOut,
+	)
+	return i, err
+}
+
 const getStatusSettings = `-- name: GetStatusSettings :one
 
 SELECT only_one, shown, by_itself, looked_at FROM status_settings
@@ -240,6 +308,15 @@ type JudgeStatusEntryParams struct {
 
 func (q *Queries) JudgeStatusEntry(ctx context.Context, arg JudgeStatusEntryParams) error {
 	_, err := q.db.Exec(ctx, judgeStatusEntry, arg.Shown, arg.FalseAlarm, arg.ID)
+	return err
+}
+
+const leaveStatusPlaceOut = `-- name: LeaveStatusPlaceOut :exec
+UPDATE status_place SET left_out = true WHERE id = $1
+`
+
+func (q *Queries) LeaveStatusPlaceOut(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, leaveStatusPlaceOut, id)
 	return err
 }
 
@@ -442,6 +519,41 @@ func (q *Queries) NextWorkToTell(ctx context.Context, arg NextWorkToTellParams) 
 	return i, err
 }
 
+const putStatusPlace = `-- name: PutStatusPlace :exec
+INSERT INTO status_place (id, endpoint, region, bucket, access_key_id, secret_sealed, address, connected_at, version, page_at, right_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $8, $8)
+ON CONFLICT (only_one) DO UPDATE SET id = excluded.id, region = excluded.region, access_key_id = excluded.access_key_id, secret_sealed = excluded.secret_sealed,
+    address = excluded.address, version = excluded.version, page_at = excluded.page_at, right_at = excluded.right_at, problem = '', problem_since = NULL, left_out = false
+`
+
+type PutStatusPlaceParams struct {
+	ID           uuid.UUID
+	Endpoint     string
+	Region       string
+	Bucket       string
+	AccessKeyID  string
+	SecretSealed []byte
+	Address      string
+	Now          time.Time
+	Version      string
+}
+
+// Connects the bucket, or gives it another key.
+func (q *Queries) PutStatusPlace(ctx context.Context, arg PutStatusPlaceParams) error {
+	_, err := q.db.Exec(ctx, putStatusPlace,
+		arg.ID,
+		arg.Endpoint,
+		arg.Region,
+		arg.Bucket,
+		arg.AccessKeyID,
+		arg.SecretSealed,
+		arg.Address,
+		arg.Now,
+		arg.Version,
+	)
+	return err
+}
+
 const sendWorkAgain = `-- name: SendWorkAgain :exec
 UPDATE status_entries SET emailed_at = NULL, again = true WHERE id = $1
 `
@@ -528,4 +640,61 @@ type SetWorkToldParams struct {
 func (q *Queries) SetWorkTold(ctx context.Context, arg SetWorkToldParams) error {
 	_, err := q.db.Exec(ctx, setWorkTold, arg.Now, arg.Customers, arg.ID)
 	return err
+}
+
+const statusPlaceIsRight = `-- name: StatusPlaceIsRight :one
+WITH was AS (SELECT p.id, p.left_out FROM status_place p WHERE p.id = $4 FOR UPDATE)
+UPDATE status_place SET version = $1, page_at = $2, right_at = $3, problem = '', problem_since = NULL, left_out = false
+FROM was WHERE status_place.id = was.id RETURNING was.left_out
+`
+
+type StatusPlaceIsRightParams struct {
+	Version string
+	PageAt  time.Time
+	Now     time.Time
+	ID      uuid.UUID
+}
+
+// The page is there as it is to be, or is gone if the version is empty. It returns whether links lead there
+// again. The ID is another one if somebody gave it another key meanwhile.
+func (q *Queries) StatusPlaceIsRight(ctx context.Context, arg StatusPlaceIsRightParams) (bool, error) {
+	row := q.db.QueryRow(ctx, statusPlaceIsRight,
+		arg.Version,
+		arg.PageAt,
+		arg.Now,
+		arg.ID,
+	)
+	var left_out bool
+	err := row.Scan(&left_out)
+	return left_out, err
+}
+
+const statusPlaceIsWrong = `-- name: StatusPlaceIsWrong :one
+UPDATE status_place SET problem = $1, problem_since = coalesce(problem_since, $2::timestamptz), version = $3, page_at = 'epoch' WHERE id = $4
+RETURNING problem_since, left_out
+`
+
+type StatusPlaceIsWrongParams struct {
+	Problem string
+	Now     time.Time
+	Version string
+	ID      uuid.UUID
+}
+
+type StatusPlaceIsWrongRow struct {
+	ProblemSince *time.Time
+	LeftOut      bool
+}
+
+// Says since when something is wrong there. All of the page is written anew then.
+func (q *Queries) StatusPlaceIsWrong(ctx context.Context, arg StatusPlaceIsWrongParams) (StatusPlaceIsWrongRow, error) {
+	row := q.db.QueryRow(ctx, statusPlaceIsWrong,
+		arg.Problem,
+		arg.Now,
+		arg.Version,
+		arg.ID,
+	)
+	var i StatusPlaceIsWrongRow
+	err := row.Scan(&i.ProblemSince, &i.LeftOut)
+	return i, err
 }

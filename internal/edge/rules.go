@@ -287,7 +287,7 @@ func (s *shaped) ReadFrom(r io.Reader) (int64, error) {
 
 // failed shows a page for an error of the edge's own, the site's if it has one. Who is no
 // browser gets the status alone.
-func failed(w *shaped, r *http.Request, s *rules, err error) error {
+func (sh *shared) failed(w *shaped, r *http.Request, s *rules, err error) error {
 	var he caddyhttp.HandlerError
 	if err == nil || w.begun || !errors.As(err, &he) {
 		return err
@@ -306,7 +306,8 @@ func failed(w *shaped, r *http.Request, s *rules, err error) error {
 			name = s.Pages.Forbidden
 		}
 	case he.StatusCode >= http.StatusBadGateway && he.StatusCode <= http.StatusGatewayTimeout:
-		page = brokenPage
+		set, _ := sh.current()
+		page = brokenPage.withStatus(set.StatusURL)
 		if s != nil {
 			name = s.Pages.Broken
 		}

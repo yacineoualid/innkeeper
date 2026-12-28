@@ -154,6 +154,11 @@ export function ShopApp({
                 {newsWords[language].title}
               </a>
             )}
+            {front?.statusUrl && (
+              <a href={front.statusUrl} className="underline underline-offset-4">
+                {w.status}
+              </a>
+            )}
             {front?.helpPages && (
               <a href={at("/store/help", language)} className="underline underline-offset-4">
                 {helpWords[language].title}

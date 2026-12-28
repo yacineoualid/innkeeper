@@ -8,6 +8,7 @@ import {
   HelpService,
   type HelpThing,
   type MyTicket,
+  StatusService,
   TicketState,
   TicketTopic,
 } from "@innkeeper/api";
@@ -43,6 +44,7 @@ export function Help() {
     { language: helpLanguage() },
     { retry: false },
   ).data?.pages.length;
+  const status = useQuery(StatusService.method.readStatus, {}, { retry: false }).data?.url;
   const [asks, setAsks] = useState(false);
   const error = help.error ?? mine.error;
   if (error) return <Notice tone="danger">{errorMessage(error)}</Notice>;
@@ -73,6 +75,11 @@ export function Help() {
             <Link to="/panel/news" className="underline underline-offset-4">
               News
             </Link>
+            {status && (
+              <a href={status} className="underline underline-offset-4">
+                How the servers are
+              </a>
+            )}
           </p>
         </div>
         {offered && !asks && (

@@ -118,6 +118,13 @@ func TestHTML(t *testing.T) {
 			t.Errorf("there is no %s", want)
 		}
 	}
+	const alarm = "Whoever looks after the server gets an alarm when that happens."
+	if p.Watched = true; strings.Contains(string(html), alarm) {
+		t.Error("it promises an alarm without a watchdog")
+	} else if watched, _, err := p.HTML(now); err != nil || !strings.Contains(string(watched), alarm) {
+		t.Errorf("it is silent about the alarm, %v", err)
+	}
+	p.Watched = false
 	// Nothing of it comes from elsewhere, and the browser may do nothing else.
 	if m := regexp.MustCompile(`(src=|url\(|@import)`).Find(html); m != nil {
 		t.Errorf("it has %s", m)

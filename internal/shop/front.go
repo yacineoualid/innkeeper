@@ -106,7 +106,11 @@ func (s *Service) ReadShopfront(ctx context.Context, req *shopv1.ReadShopfrontRe
 		if err != nil {
 			return nil, s.fail(ctx, "see whether there is news", err)
 		}
-		return &shopv1.ReadShopfrontResponse{Host: at.host(), Language: req.GetLanguage(), Withdraw: withdraw, HelpPages: pages, News: news}, nil
+		status, err := s.statusURL(ctx, q)
+		if err != nil {
+			return nil, s.fail(ctx, "see where the status page is", err)
+		}
+		return &shopv1.ReadShopfrontResponse{Host: at.host(), Language: req.GetLanguage(), Withdraw: withdraw, HelpPages: pages, News: news, StatusUrl: status}, nil
 	}
 	if err != nil {
 		return nil, s.fail(ctx, "open the shop", err)
@@ -116,6 +120,13 @@ func (s *Service) ReadShopfront(ctx context.Context, req *shopv1.ReadShopfrontRe
 		return nil, s.fail(ctx, "read what is on sale", err)
 	}
 	return out, nil
+}
+
+func (s *Service) statusURL(ctx context.Context, q *db.Queries) (string, error) {
+	if s.cfg.StatusURL == nil {
+		return "", nil
+	}
+	return s.cfg.StatusURL(ctx, q)
 }
 
 // front is what is on sale. The prices are those for a buyer, or for a consumer at home.
@@ -139,6 +150,9 @@ func (s *Service) front(ctx context.Context, q *db.Queries, at place, wanted str
 		return nil, err
 	}
 	if out.News, err = q.IsThereNews(ctx, s.cfg.Now()); err != nil {
+		return nil, err
+	}
+	if out.StatusUrl, err = s.statusURL(ctx, q); err != nil {
 		return nil, err
 	}
 	out.HelpEmail, err = q.AnswersGoTo(ctx, db.AnswersGoToParams{Topic: "other"})

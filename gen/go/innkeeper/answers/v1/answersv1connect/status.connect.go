@@ -48,6 +48,15 @@ const (
 	// StatusEditorServiceJudgeFaultProcedure is the procedure name of the StatusEditorService's
 	// JudgeFault RPC.
 	StatusEditorServiceJudgeFaultProcedure = "/innkeeper.answers.v1.StatusEditorService/JudgeFault"
+	// StatusEditorServiceConnectStatusPlaceProcedure is the procedure name of the StatusEditorService's
+	// ConnectStatusPlace RPC.
+	StatusEditorServiceConnectStatusPlaceProcedure = "/innkeeper.answers.v1.StatusEditorService/ConnectStatusPlace"
+	// StatusEditorServiceDisconnectStatusPlaceProcedure is the procedure name of the
+	// StatusEditorService's DisconnectStatusPlace RPC.
+	StatusEditorServiceDisconnectStatusPlaceProcedure = "/innkeeper.answers.v1.StatusEditorService/DisconnectStatusPlace"
+	// StatusEditorServiceTryStatusPlaceProcedure is the procedure name of the StatusEditorService's
+	// TryStatusPlace RPC.
+	StatusEditorServiceTryStatusPlaceProcedure = "/innkeeper.answers.v1.StatusEditorService/TryStatusPlace"
 	// StatusEditorServiceDeleteStatusEntryProcedure is the procedure name of the StatusEditorService's
 	// DeleteStatusEntry RPC.
 	StatusEditorServiceDeleteStatusEntryProcedure = "/innkeeper.answers.v1.StatusEditorService/DeleteStatusEntry"
@@ -170,6 +179,27 @@ var (
 			Procedure:  StatusEditorServiceJudgeFaultProcedure,
 		}
 	})
+	statusEditorServiceConnectStatusPlaceSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_answers_v1_status_proto.Services().ByName("StatusEditorService").Methods().ByName("ConnectStatusPlace"),
+			Procedure:  StatusEditorServiceConnectStatusPlaceProcedure,
+		}
+	})
+	statusEditorServiceDisconnectStatusPlaceSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_answers_v1_status_proto.Services().ByName("StatusEditorService").Methods().ByName("DisconnectStatusPlace"),
+			Procedure:  StatusEditorServiceDisconnectStatusPlaceProcedure,
+		}
+	})
+	statusEditorServiceTryStatusPlaceSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_answers_v1_status_proto.Services().ByName("StatusEditorService").Methods().ByName("TryStatusPlace"),
+			Procedure:  StatusEditorServiceTryStatusPlaceProcedure,
+		}
+	})
 	statusEditorServiceDeleteStatusEntrySpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
@@ -192,6 +222,14 @@ type StatusEditorServiceClient interface {
 	SayOnStatus(context.Context, *v1.SayOnStatusRequest) (*v1.SayOnStatusResponse, error)
 	// JudgeFault shows a fault that Innkeeper found, or takes it away as a false alarm.
 	JudgeFault(context.Context, *v1.JudgeFaultRequest) (*v1.JudgeFaultResponse, error)
+	// ConnectStatusPlace has the page kept in a bucket at another provider, too, from where visitors read it
+	// when the server is away (decisions 16 to 20). It puts the page there and reads it as a stranger does,
+	// and refuses the bucket if that does not work. If it is connected already, it gets another key.
+	ConnectStatusPlace(context.Context, *v1.ConnectStatusPlaceRequest) (*v1.ConnectStatusPlaceResponse, error)
+	// DisconnectStatusPlace takes the page out of the bucket, and forgets the key.
+	DisconnectStatusPlace(context.Context, *v1.DisconnectStatusPlaceRequest) (*v1.DisconnectStatusPlaceResponse, error)
+	// TryStatusPlace puts the page there now, and says whether that worked.
+	TryStatusPlace(context.Context, *v1.TryStatusPlaceRequest) (*v1.TryStatusPlaceResponse, error)
 	// DeleteStatusEntry deletes a fault that the staff wrote down, or work. It can tell those who got a
 	// letter about it that the work does not take place.
 	DeleteStatusEntry(context.Context, *v1.DeleteStatusEntryRequest) (*v1.DeleteStatusEntryResponse, error)
@@ -217,6 +255,14 @@ type StatusEditorServiceHandler interface {
 	SayOnStatus(context.Context, *v1.SayOnStatusRequest) (*v1.SayOnStatusResponse, error)
 	// JudgeFault shows a fault that Innkeeper found, or takes it away as a false alarm.
 	JudgeFault(context.Context, *v1.JudgeFaultRequest) (*v1.JudgeFaultResponse, error)
+	// ConnectStatusPlace has the page kept in a bucket at another provider, too, from where visitors read it
+	// when the server is away (decisions 16 to 20). It puts the page there and reads it as a stranger does,
+	// and refuses the bucket if that does not work. If it is connected already, it gets another key.
+	ConnectStatusPlace(context.Context, *v1.ConnectStatusPlaceRequest) (*v1.ConnectStatusPlaceResponse, error)
+	// DisconnectStatusPlace takes the page out of the bucket, and forgets the key.
+	DisconnectStatusPlace(context.Context, *v1.DisconnectStatusPlaceRequest) (*v1.DisconnectStatusPlaceResponse, error)
+	// TryStatusPlace puts the page there now, and says whether that worked.
+	TryStatusPlace(context.Context, *v1.TryStatusPlaceRequest) (*v1.TryStatusPlaceResponse, error)
 	// DeleteStatusEntry deletes a fault that the staff wrote down, or work. It can tell those who got a
 	// letter about it that the work does not take place.
 	DeleteStatusEntry(context.Context, *v1.DeleteStatusEntryRequest) (*v1.DeleteStatusEntryResponse, error)
@@ -233,6 +279,9 @@ func RegisterStatusEditorServiceHandler(server *connect.Server, svc StatusEditor
 		connect.Method{Spec: statusEditorServiceSaveWorkSpec(), Handler: adapter.saveWork},
 		connect.Method{Spec: statusEditorServiceSayOnStatusSpec(), Handler: adapter.sayOnStatus},
 		connect.Method{Spec: statusEditorServiceJudgeFaultSpec(), Handler: adapter.judgeFault},
+		connect.Method{Spec: statusEditorServiceConnectStatusPlaceSpec(), Handler: adapter.connectStatusPlace},
+		connect.Method{Spec: statusEditorServiceDisconnectStatusPlaceSpec(), Handler: adapter.disconnectStatusPlace},
+		connect.Method{Spec: statusEditorServiceTryStatusPlaceSpec(), Handler: adapter.tryStatusPlace},
 		connect.Method{Spec: statusEditorServiceDeleteStatusEntrySpec(), Handler: adapter.deleteStatusEntry},
 	)
 }
@@ -262,6 +311,18 @@ func (UnimplementedStatusEditorServiceHandler) SayOnStatus(context.Context, *v1.
 
 func (UnimplementedStatusEditorServiceHandler) JudgeFault(context.Context, *v1.JudgeFaultRequest) (*v1.JudgeFaultResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.answers.v1.StatusEditorService.JudgeFault is not implemented")
+}
+
+func (UnimplementedStatusEditorServiceHandler) ConnectStatusPlace(context.Context, *v1.ConnectStatusPlaceRequest) (*v1.ConnectStatusPlaceResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.answers.v1.StatusEditorService.ConnectStatusPlace is not implemented")
+}
+
+func (UnimplementedStatusEditorServiceHandler) DisconnectStatusPlace(context.Context, *v1.DisconnectStatusPlaceRequest) (*v1.DisconnectStatusPlaceResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.answers.v1.StatusEditorService.DisconnectStatusPlace is not implemented")
+}
+
+func (UnimplementedStatusEditorServiceHandler) TryStatusPlace(context.Context, *v1.TryStatusPlaceRequest) (*v1.TryStatusPlaceResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.answers.v1.StatusEditorService.TryStatusPlace is not implemented")
 }
 
 func (UnimplementedStatusEditorServiceHandler) DeleteStatusEntry(context.Context, *v1.DeleteStatusEntryRequest) (*v1.DeleteStatusEntryResponse, error) {
@@ -315,6 +376,30 @@ func (c *statusEditorServiceClient) SayOnStatus(ctx context.Context, req *v1.Say
 func (c *statusEditorServiceClient) JudgeFault(ctx context.Context, req *v1.JudgeFaultRequest) (*v1.JudgeFaultResponse, error) {
 	var res v1.JudgeFaultResponse
 	if err := c.client.CallUnary(ctx, statusEditorServiceJudgeFaultSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *statusEditorServiceClient) ConnectStatusPlace(ctx context.Context, req *v1.ConnectStatusPlaceRequest) (*v1.ConnectStatusPlaceResponse, error) {
+	var res v1.ConnectStatusPlaceResponse
+	if err := c.client.CallUnary(ctx, statusEditorServiceConnectStatusPlaceSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *statusEditorServiceClient) DisconnectStatusPlace(ctx context.Context, req *v1.DisconnectStatusPlaceRequest) (*v1.DisconnectStatusPlaceResponse, error) {
+	var res v1.DisconnectStatusPlaceResponse
+	if err := c.client.CallUnary(ctx, statusEditorServiceDisconnectStatusPlaceSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *statusEditorServiceClient) TryStatusPlace(ctx context.Context, req *v1.TryStatusPlaceRequest) (*v1.TryStatusPlaceResponse, error) {
+	var res v1.TryStatusPlaceResponse
+	if err := c.client.CallUnary(ctx, statusEditorServiceTryStatusPlaceSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -396,6 +481,42 @@ func (h statusEditorServiceHandler) judgeFault(ctx context.Context, _ connect.Sp
 		return err
 	}
 	res, err := h.svc.JudgeFault(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h statusEditorServiceHandler) connectStatusPlace(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ConnectStatusPlaceRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ConnectStatusPlace(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h statusEditorServiceHandler) disconnectStatusPlace(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.DisconnectStatusPlaceRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.DisconnectStatusPlace(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h statusEditorServiceHandler) tryStatusPlace(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.TryStatusPlaceRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.TryStatusPlace(ctx, &req)
 	if err != nil {
 		return err
 	}

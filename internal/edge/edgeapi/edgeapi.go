@@ -54,11 +54,14 @@ type Settings struct {
 	// Names are the server's own, such as its mail server's, for which the edge
 	// gets a certificate before anybody visits. Sorted.
 	Names []string `json:"names,omitempty"`
+	// StatusURL is where the host says how its servers are, for the page that
+	// visitors see when a site does not answer. It may be empty.
+	StatusURL string `json:"status_url,omitempty"`
 }
 
 // Equal reports whether two settings are the same.
 func (s Settings) Equal(o Settings) bool {
-	return s.ACMEEmail == o.ACMEEmail && slices.Equal(s.Wildcards, o.Wildcards) && slices.Equal(s.Names, o.Names)
+	return s.ACMEEmail == o.ACMEEmail && slices.Equal(s.Wildcards, o.Wildcards) && slices.Equal(s.Names, o.Names) && s.StatusURL == o.StatusURL
 }
 
 // maxWildcards is how many of them there can be.
@@ -93,6 +96,9 @@ func (s Settings) Check() error {
 		if !strings.Contains(n, ".") || strings.ContainsAny(n, "*/ \t:") || strings.ToLower(n) != n || i > 0 && s.Names[i-1] >= n || i > 10 {
 			return fmt.Errorf("edge: %q is not a name of the server, or not at its place", n)
 		}
+	}
+	if u, err := url.Parse(s.StatusURL); s.StatusURL != "" && (err != nil || u.Scheme != "https" && u.Scheme != "http" || u.Host == "") {
+		return fmt.Errorf("edge: %q is no address for a page", s.StatusURL)
 	}
 	e := s.ACMEEmail
 	if e == "" {

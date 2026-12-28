@@ -40,6 +40,26 @@
     say(time, new Date(since));
     root.dataset.silent = "";
     box.hidden = false;
+    note(since);
+  }
+  // What whoever looks after the server says without it, in a file that they put beside this one. One from
+  // before is about something else.
+  function note(since) {
+    fetch("note.txt", { cache: "no-store" })
+      .then(function (r) {
+        var at = Date.parse(r.headers.get("Last-Modified"));
+        var is = r.ok && at >= since && !/html/.test(r.headers.get("Content-Type"));
+        return (is ? r.text() : Promise.resolve("")).then(function (text) {
+          text = text.trim().slice(0, 5000);
+          document.getElementById("note").hidden = !text;
+          if (!text) return;
+          var time = document.getElementById("noted");
+          time.dateTime = new Date(at).toISOString();
+          say(time, new Date(at));
+          document.getElementById("said").textContent = text;
+        });
+      })
+      .catch(function () {}); // it is asked for again in a minute
   }
   function look() {
     fetch("state.json", { cache: "no-store" })

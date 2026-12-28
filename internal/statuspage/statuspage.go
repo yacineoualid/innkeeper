@@ -76,6 +76,8 @@ type Page struct {
 	Host string
 	// Panel is where the host's panel is.
 	Panel string
+	// Watched says that somebody is woken if the server says nothing any more.
+	Watched bool
 	// Language is in which the page is for whoever has no other wish.
 	Language string
 	Servers  []Server

@@ -159,6 +159,8 @@ const actions: Record<string, string> = {
   "answers.status_judged": "Found fault judged",
   "answers.status_deleted": "Fault or planned work deleted",
   "answers.status_emailed": "Planned work announced by email",
+  "answers.status_place_connected": "Bucket for the status page connected",
+  "answers.status_place_disconnected": "Bucket for the status page disconnected",
   "support.tickets_joined": "Two tickets joined",
   "support.secret_read": "Read something secret in a ticket",
   "support.ticket_customer_set": "Said whose a ticket is",
