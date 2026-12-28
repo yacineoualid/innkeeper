@@ -24,6 +24,10 @@ interface Answers {
   nameServers?: string;
   /** Who sells, for a commercial hosting service. */
   business?: { name: string; address: string; country: string; currency: string };
+  /** Takes the emails. Without it, nobody is written to. */
+  relay?: { host: string; port: string; sender: string; user: string; password: string };
+  /** Where the backups go. Without it, to a directory on the server. */
+  bucket?: { endpoint: string; name: string; keyId: string; key: string };
 }
 
 /** Answers the wizard as a newcomer does. */
@@ -57,7 +61,20 @@ export async function wizard(page: Page, answers: Answers = {}) {
         await page.getByLabel("Name servers").fill(answers.nameServers);
       }
     }
-    if (step === "Backups") {
+    if (step === "Email" && answers.relay) {
+      await page.getByLabel("Relay", { exact: true }).fill(answers.relay.host);
+      await page.getByLabel("Port", { exact: true }).fill(answers.relay.port);
+      await page.getByLabel("Emails are from").fill(answers.relay.sender);
+      await page.getByLabel("User name").fill(answers.relay.user);
+      await page.getByLabel("Password").fill(answers.relay.password);
+    }
+    if (step === "Backups" && answers.bucket) {
+      await page.getByRole("radio", { name: "An S3-compatible bucket" }).check();
+      await page.getByLabel("Endpoint").fill(answers.bucket.endpoint);
+      await page.getByLabel("Bucket", { exact: true }).fill(answers.bucket.name);
+      await page.getByLabel("Access key ID").fill(answers.bucket.keyId);
+      await page.getByLabel("Secret key").fill(answers.bucket.key);
+    } else if (step === "Backups") {
       await page.getByRole("radio", { name: "A directory on this server" }).check();
       await page.getByLabel("Directory", { exact: true }).fill("/var/backups/innkeeper");
     }

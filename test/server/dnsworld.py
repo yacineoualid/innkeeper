@@ -11,7 +11,8 @@ the others in another network. FILE is read again for each question:
     lead DOMAIN NAMESERVER...       the registry has these name servers
     signed DOMAIN TAG ALG TYPE HASH and this DS record
     at NAME ADDRESS                 the address of a name, such as a name server's
-    old NAME TYPE DATA...           a record at the old provider
+    old NAME TYPE DATA...           a record at the old provider; a name such as *.DOMAIN is for
+                                    all names below it that have none
     back ADDRESS NAME               the name of an address
 
     listed ADDRESS LIST ANSWER      a list of senders of spam has this address
@@ -105,7 +106,7 @@ def registry(q):
 def provider(q):
     name, typ, _ = question(q)
     _, _, old, _ = world()
-    here = [r for r in old if r[0] == name]
+    here = [r for r in old if r[0] == name] or [(name, t, d) for n, t, d in old if n[:2] == "*." and name.endswith(n[1:])]
     if not here:
         return reply(q, rcode=3 if any(under(name, r[0]) for r in old) else 5)
     return reply(q, [rr(n, t, d) for n, t, d in here if t in (typ, CNAME)])
