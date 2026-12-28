@@ -49,6 +49,9 @@ func TestUnpackForeign(t *testing.T) {
 	old := syscall.Umask(0)
 	defer syscall.Umask(old)
 	dir := t.TempDir()
+	// Whoever is not root cannot empty a folder that is closed.
+	closed := filepath.Join(dir, "closed")
+	t.Cleanup(func() { _ = os.Chmod(closed, 0o700) })
 	outside := filepath.Join(t.TempDir(), "outside")
 	b := foreignTar(t,
 		foreignFile{name: "public_html/", typ: tar.TypeDir, mode: 0o750},
