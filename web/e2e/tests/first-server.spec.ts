@@ -5380,16 +5380,15 @@ async function connectAi(ai: MadeUpProvider, key: string) {
   await chooseProvider("OpenAI-compatible endpoint (such as Ollama)");
   await page.getByLabel("Base URL").fill(address);
   await page.getByLabel("API key").fill(key);
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  const save = page.getByRole("button", { name: "Save", exact: true });
+  await save.click();
+  // What comes next is there before this form is gone, and then there are two of these.
+  await expect(save).toHaveCount(0);
   await page.getByRole("button", { name: "Change the model and its costs" }).click();
   const model = page.getByLabel("Model");
   await expect(model.getByRole("option", { name: "made-up-large" })).toBeAttached();
   await model.selectOption("made-up-large");
-  await confirmed(
-    page,
-    () => page.getByRole("button", { name: "Save", exact: true }).click(),
-    page.getByRole("button", { name: "Try it" }),
-  );
+  await confirmed(page, () => save.click(), page.getByRole("button", { name: "Try it" }));
 }
 
 /** Takes the provider out again, and its key with it. */
