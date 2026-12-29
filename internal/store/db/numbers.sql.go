@@ -576,6 +576,23 @@ func (q *Queries) ServerRequests(ctx context.Context, arg ServerRequestsParams) 
 	return items, nil
 }
 
+const setSitesLed = `-- name: SetSitesLed :exec
+UPDATE sites s SET led_at = $1::timestamptz FROM hosting_accounts a
+WHERE s.id = ANY($2::uuid[]) AND a.id = s.account_id AND a.node_id = $3 AND (s.led_at IS NULL OR s.led_at < $1)
+`
+
+type SetSitesLedParams struct {
+	At      time.Time
+	SiteIds []uuid.UUID
+	NodeID  uuid.UUID
+}
+
+// Visitors came by way of an old server (ADR-0064), only to sites on the node that says so.
+func (q *Queries) SetSitesLed(ctx context.Context, arg SetSitesLedParams) error {
+	_, err := q.db.Exec(ctx, setSitesLed, arg.At, arg.SiteIds, arg.NodeID)
+	return err
+}
+
 const siteAndServer = `-- name: SiteAndServer :one
 SELECT s.id, s.name, s.account_id, a.node_id
 FROM sites s

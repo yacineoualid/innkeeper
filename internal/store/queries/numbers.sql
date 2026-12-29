@@ -136,6 +136,11 @@ JOIN hosting_accounts a ON a.id = s.account_id
 WHERE a.node_id = @node_id
 ON CONFLICT DO NOTHING;
 
+-- name: SetSitesLed :exec
+-- Visitors came by way of an old server (ADR-0064), only to sites on the node that says so.
+UPDATE sites s SET led_at = @at::timestamptz FROM hosting_accounts a
+WHERE s.id = ANY(@site_ids::uuid[]) AND a.id = s.account_id AND a.node_id = @node_id AND (s.led_at IS NULL OR s.led_at < @at);
+
 -- name: RollUpSiteSamples :exec
 INSERT INTO site_samples (site_id, minutes, at, seconds, answered, redirected, refused, failed, sent, kept,
     time1, time2, time3, time4, time5, time6, time7, time8)

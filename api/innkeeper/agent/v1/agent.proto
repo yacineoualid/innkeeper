@@ -150,6 +150,8 @@ message SiteSample {
   repeated uint64 times = 7;
   // How many of the answers came from the edge's page cache (ADR-0032).
   uint64 kept = 8;
+  // How many went to visitors who came by way of an old server (ADR-0064).
+  uint64 led = 9;
 }
 
 // ServerSample is what the node as a whole did in a minute. Amounts are the
@@ -1523,6 +1525,9 @@ message MailDomainSpec {
   // PEM (PKCS 8).
   string selector = 8;
   SealedValue key = 9;
+  // The addresses of the old server that brings mail for it, too (ADR-0064). It took the
+  // mail already, so spam goes into Junk, and is not refused.
+  repeated string led_from = 10;
 }
 
 message MailboxSpec {
@@ -1884,6 +1889,9 @@ message SiteSpec {
   uint32 page_cache_seconds = 13;
   // What the edge does before the site sees a request (ADR-0040).
   SiteRulesSpec rules = 14;
+  // The addresses of the old server that leads visitors on to this one (ADR-0064). The edge
+  // takes a visitor's own address from what that server says.
+  repeated string led_from = 15;
 }
 
 // SiteRulesSpec are a site's rules, as innkeeper.hosting.v1.SiteRules has them.

@@ -6,6 +6,8 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -281,6 +283,34 @@ func TestSiteRoutesHostOnce(t *testing.T) {
 		s.useDesired(func(string) []*agentv1.DesiredObject { return objects })
 		if got := s.routes(); !slices.EqualFunc(got, want, edgeapi.Route.Equal) {
 			t.Errorf("routes = %+v, want %+v", got, want)
+		}
+	}
+}
+
+// An old server leads visitors on to every name of a project, and to no other project's
+// (ADR-0064).
+func TestSiteRoutesVia(t *testing.T) {
+	blog := siteObject("alice", "blog", 100000, false, &agentv1.SiteDomain{Name: "example.com"}, &agentv1.SiteDomain{Name: "www.example.com", RedirectTo: "example.com"})
+	blog.GetSite().LedFrom = []string{"203.0.113.7", "2001:db8::7"}
+	shop := siteObject("bob", "shop", 100001, false, &agentv1.SiteDomain{Name: "shop.example"})
+	s := &sites{}
+	s.useDesired(func(kind string) []*agentv1.DesiredObject {
+		if kind == site.Kind {
+			return []*agentv1.DesiredObject{blog, shop}
+		}
+		return nil
+	})
+	got := map[string]string{}
+	for _, r := range s.routes() {
+		got[r.Host] = fmt.Sprint(r.Via)
+	}
+	if want := map[string]string{"example.com": "[203.0.113.7 2001:db8::7]", "www.example.com": "[203.0.113.7 2001:db8::7]", "shop.example": "[]"}; !maps.Equal(got, want) {
+		t.Errorf("by way of %v", got)
+	}
+	for _, bad := range [][]string{{"127.0.0.1"}, {"0.0.0.0"}, {"::ffff:203.0.113.7"}, {"203.0.113.0/24"}, {"old.example"}, {""}, make([]string, edgeapi.MaxVia+1)} {
+		blog.GetSite().LedFrom = bad
+		if _, r := siteOf(blog); r == nil {
+			t.Errorf("an old server at %q", bad)
 		}
 	}
 }

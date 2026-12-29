@@ -145,3 +145,13 @@ SELECT result FROM move_comparisons WHERE move_id = @move_id;
 SELECT s.id, d.name AS domain FROM sites s JOIN site_domains d ON d.site_id = s.id
 WHERE s.id = ANY (@ids::uuid[]) AND s.removed_at IS NULL
 ORDER BY s.name, s.id, d.is_primary DESC, d.name;
+
+-- name: SetLedFrom :execrows
+-- An old server leads visitors and mail on to a project, or no longer does.
+UPDATE hosting_accounts SET led_from = @led_from::inet[], updated_at = @now WHERE id = @id AND removed_at IS NULL AND led_from <> @led_from::inet[];
+
+-- name: PlaceSitesAgain :many
+UPDATE sites SET generation = generation + 1, updated_at = @now WHERE account_id = @account_id AND removed_at IS NULL RETURNING id;
+
+-- name: PlaceMailDomainsAgain :many
+UPDATE mail_domains SET generation = generation + 1, updated_at = @now WHERE account_id = @account_id AND removed_at IS NULL RETURNING id;

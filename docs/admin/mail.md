@@ -157,6 +157,8 @@ Nothing is thrown away without a word.
 
 **The filter learns from people.** Whoever moves spam from the inbox into Junk, or a good message out of it, teaches the server, in any mail program. It uses that once it knows 200 of each kind. What one mailbox teaches goes for all on the server, up to 50 messages a day.
 
+**What an old server brings is never refused as spam**, after a project was switched over from there, and while that server still leads its mail on. It took the message already, and could only send it back to somebody who most likely never wrote it. So spam and programs go into Junk. The filter looks at who brought the message to the old server, as the old server says.
+
 **What looks like spam is not passed on** to addresses at other providers. They would hold it against your server. If the address leads to a mailbox here as well, that one has it in Junk.
 
 ### For whoever looks after the server

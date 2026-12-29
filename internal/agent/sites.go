@@ -12,6 +12,7 @@ import (
 	"io"
 	"log/slog"
 	"net"
+	"net/netip"
 	"os"
 	"path"
 	"path/filepath"
@@ -32,6 +33,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/edge/visit"
 	"github.com/yacineoualid/innkeeper/internal/hosting/account"
 	"github.com/yacineoualid/innkeeper/internal/hosting/database"
+	"github.com/yacineoualid/innkeeper/internal/hosting/post"
 	"github.com/yacineoualid/innkeeper/internal/hosting/process"
 	"github.com/yacineoualid/innkeeper/internal/hosting/site"
 )
@@ -405,6 +407,9 @@ func siteOf(obj *agentv1.DesiredObject) (*agentv1.SiteSpec, *Result) {
 	case spec.GetPageCacheSeconds() > edgeapi.MaxCacheSeconds:
 		return bad("the edge keeps pages for at most an hour")
 	}
+	if _, err := ledFrom(spec.GetLedFrom()); err != nil {
+		return bad(err.Error())
+	}
 	if _, ok := site.FolderOf(spec.GetAccount(), spec.GetDocumentRoot()); !ok {
 		return bad(fmt.Sprintf("document root %q is not one that a site can have", spec.GetDocumentRoot()))
 	}
@@ -565,8 +570,9 @@ func (s *sites) routes() []edgeapi.Route {
 			paths = nil
 		}
 		rules := s.edgeRules(o.GetId(), spec, home, root)
+		via, _ := ledFrom(spec.GetLedFrom()) // siteOf looked at it
 		for _, d := range spec.GetDomains() {
-			r := edgeapi.Route{Host: d.GetName(), Unlisted: d.GetUnlisted()}
+			r := edgeapi.Route{Host: d.GetName(), Unlisted: d.GetUnlisted(), Via: via}
 			switch {
 			case d.GetRedirectTo() != "":
 				r.Redirect = d.GetRedirectTo()
@@ -596,6 +602,12 @@ func (s *sites) routes() []edgeapi.Route {
 		})
 	}
 	// Webmail, at names that no site has, served by Apache.
+	led := map[string][]netip.Addr{}
+	for _, o := range s.objects(post.DomainKind) {
+		if d, err := mailDomain(o); err == nil && !o.GetDeleted() {
+			led[d.Account] = d.LedFrom
+		}
+	}
 	mail, _, _, shut := s.webmails()
 	for _, h := range shut {
 		out = append(out, edgeapi.Route{Host: h, Backend: webstack.ApacheAddr, Lock: hex.EncodeToString(heldLock), Suspended: true})
@@ -605,7 +617,7 @@ func (s *sites) routes() []edgeapi.Route {
 			continue
 		}
 		for _, h := range w.Hosts {
-			out = append(out, edgeapi.Route{Host: h, Backend: webstack.ApacheAddr, Places: atApache(webstack.WebmailName(w.Account), webstack.WebmailWorkers), Webmail: true})
+			out = append(out, edgeapi.Route{Host: h, Backend: webstack.ApacheAddr, Places: atApache(webstack.WebmailName(w.Account), webstack.WebmailWorkers), Webmail: true, Via: led[w.Account]})
 		}
 	}
 	// The settings for mail programs, at a name that no site has (ADR-0037).

@@ -90,6 +90,7 @@ ON CONFLICT (network) DO UPDATE SET at = greatest(ssh_sign_ins.at, excluded.at);
 SELECT CASE
     WHEN EXISTS (SELECT 1 FROM nodes n WHERE n.removed_at IS NULL AND n.last_address <<= @network::cidr) THEN 'server'
     WHEN EXISTS (SELECT 1 FROM guard_never g WHERE g.network && @network::cidr) THEN 'listed'
+    WHEN EXISTS (SELECT 1 FROM hosting_accounts h, unnest(h.led_from) AS f (address) WHERE h.removed_at IS NULL AND f.address <<= @network::cidr) THEN 'old_server'
     WHEN EXISTS (
         SELECT 1 FROM sessions s JOIN memberships m ON m.user_id = s.user_id JOIN users u ON u.id = s.user_id
         WHERE s.ip_address <<= @network::cidr AND s.created_at > @since AND m.role = ANY(@roles::text[]) AND u.disabled_at IS NULL

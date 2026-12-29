@@ -137,12 +137,17 @@ func (m *incoming) end(id string) (change, verdict) {
 		}
 	}
 	slices.Reverse(c.remove) // the last first, as the numbers of those after it change
-	log := m.f.log.With("message", id, "from", m.from, "client", m.client.from.Addr().String())
+	log, by, led := m.f.log.With("message", id, "from", m.from, "client", m.client.from.Addr().String()), m.client, m.led()
+	if led {
+		by = m.origin()
+		log = log.With("by_way_of_old_server", true, "origin", by.ip())
+	}
 	author, targets := m.author(), m.targets()
 	blocks := func(t target) bool {
 		return t.here && (Names(t.rule.Block, author) || Names(t.rule.Block, m.from))
 	}
-	if len(targets) > 0 && !slices.ContainsFunc(targets, func(t target) bool { return !blocks(t) }) {
+	// What an old server brings goes into Junk then.
+	if !led && len(targets) > 0 && !slices.ContainsFunc(targets, func(t target) bool { return !blocks(t) }) {
 		log.Info("a message is refused", "why", "the recipient does not want mail from there")
 		return c, refuse("550 5.7.1 The recipient does not take mail from this sender")
 	}
@@ -153,7 +158,7 @@ func (m *incoming) end(id string) (change, verdict) {
 	var found finding
 	if err == nil {
 		found, err = m.f.judge.look(context.Background(), map[string]string{
-			"IP": m.client.from.Addr().String(), "Hostname": m.client.name, "Helo": m.client.helo, "From": m.from,
+			"IP": by.ip(), "Hostname": by.name, "Helo": by.helo, "From": m.from,
 			"Rcpt": strings.Join(m.to[:min(len(m.to), 1)], ""), "Queue-Id": id, "MTA-Name": m.view.Host,
 		}, m.text.size, body)
 	}
@@ -171,6 +176,10 @@ func (m *incoming) end(id string) (change, verdict) {
 		log.Info("a report of failure comes in", "score", score, "signs", why)
 		return c, goOn
 	case slices.ContainsFunc(targets, wants):
+	case led:
+		if found.refuses() || found.program() != "" {
+			score = max(score, RefuseFrom) // into Junk, whatever a mailbox calls spam
+		}
 	case found.program() != "":
 		log.Info("a message is refused", "why", "it has a program with it", "kind", found.program(), "score", score, "signs", why)
 		return c, refuse("550 5.7.1 Programs (.%s) are not taken as attachments: please send a link to it", found.program())

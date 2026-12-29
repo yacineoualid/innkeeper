@@ -86,6 +86,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request, next caddyht
 	var (
 		answer *tally
 		under  string
+		led    bool
 	)
 	defer func() {
 		if answer != nil {
@@ -93,6 +94,9 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request, next caddyht
 			h.count(answer.end(err))
 			if answer.kept() {
 				h.kept.Add(1)
+			}
+			if led {
+				h.led.Add(1)
 			}
 		}
 	}()
@@ -104,6 +108,9 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request, next caddyht
 		if r.URL.Path == edgeapi.HerePath {
 			serveHere(w, r)
 			return nil
+		}
+		if !led {
+			r, led = ledBy(r, s.via)
 		}
 		if s.mail != nil {
 			return serveMail(w, r, s.mail)

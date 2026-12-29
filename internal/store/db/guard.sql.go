@@ -580,6 +580,7 @@ const whyNeverBanned = `-- name: WhyNeverBanned :one
 SELECT CASE
     WHEN EXISTS (SELECT 1 FROM nodes n WHERE n.removed_at IS NULL AND n.last_address <<= $1::cidr) THEN 'server'
     WHEN EXISTS (SELECT 1 FROM guard_never g WHERE g.network && $1::cidr) THEN 'listed'
+    WHEN EXISTS (SELECT 1 FROM hosting_accounts h, unnest(h.led_from) AS f (address) WHERE h.removed_at IS NULL AND f.address <<= $1::cidr) THEN 'old_server'
     WHEN EXISTS (
         SELECT 1 FROM sessions s JOIN memberships m ON m.user_id = s.user_id JOIN users u ON u.id = s.user_id
         WHERE s.ip_address <<= $1::cidr AND s.created_at > $2 AND m.role = ANY($3::text[]) AND u.disabled_at IS NULL

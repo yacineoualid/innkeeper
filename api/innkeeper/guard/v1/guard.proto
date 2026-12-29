@@ -111,6 +111,8 @@ enum SparedReason {
   SPARED_REASON_PANEL = 3;
   // Somebody who is not a project signed in over SSH from it.
   SPARED_REASON_SSH = 4;
+  // It is an old server, which leads visitors and mail on to a project (ADR-0064).
+  SPARED_REASON_OLD_SERVER = 5;
 }
 
 message FailedSignIns {

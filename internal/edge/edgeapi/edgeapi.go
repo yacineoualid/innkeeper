@@ -16,6 +16,7 @@ import (
 	"net"
 	"net/http"
 	"net/mail"
+	"net/netip"
 	"net/url"
 	"slices"
 	"strconv"
@@ -189,6 +190,17 @@ type Route struct {
 	Mail *Mail `json:"mail,omitempty"`
 	// Rules are the site's own (ADR-0040); nil for none, and for a redirect.
 	Rules *Rules `json:"rules,omitempty"`
+	// Via are the addresses of an old server that leads visitors on to this host
+	// (ADR-0064). What it says of a visitor's address is believed.
+	Via []netip.Addr `json:"via,omitempty"`
+}
+
+// MaxVia is how many addresses an old server may have.
+const MaxVia = 16
+
+// Leads reports whether an address can be that of an old server: one of another machine.
+func Leads(a netip.Addr) bool {
+	return a.IsValid() && a == a.Unmap().WithZone("") && !a.IsLoopback() && !a.IsUnspecified() && !a.IsMulticast() && !a.IsLinkLocalUnicast()
 }
 
 // Rules are what the edge does before a site sees a request.
@@ -247,7 +259,7 @@ type PathRoute struct {
 // Equal reports whether two routes say the same, owners by their value.
 func (r Route) Equal(o Route) bool {
 	return r.Host == o.Host && r.Backend == o.Backend && sameOwner(r.Owner, o.Owner) && r.Home == o.Home &&
-		r.Root == o.Root && r.Redirect == o.Redirect && r.Lock == o.Lock && r.Suspended == o.Suspended && r.Unlisted == o.Unlisted && r.FreeSignIns == o.FreeSignIns && r.Webmail == o.Webmail && sameCache(r.Cache, o.Cache) && samePlaces(r.Places, o.Places) && sameMail(r.Mail, o.Mail) && sameRules(r.Rules, o.Rules) && slices.EqualFunc(r.Paths, o.Paths, func(a, b PathRoute) bool {
+		r.Root == o.Root && r.Redirect == o.Redirect && r.Lock == o.Lock && r.Suspended == o.Suspended && r.Unlisted == o.Unlisted && r.FreeSignIns == o.FreeSignIns && r.Webmail == o.Webmail && sameCache(r.Cache, o.Cache) && samePlaces(r.Places, o.Places) && sameMail(r.Mail, o.Mail) && sameRules(r.Rules, o.Rules) && slices.Equal(r.Via, o.Via) && slices.EqualFunc(r.Paths, o.Paths, func(a, b PathRoute) bool {
 		return a.Prefix == b.Prefix && a.Backend == b.Backend && sameOwner(a.Owner, b.Owner)
 	})
 }

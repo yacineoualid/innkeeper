@@ -951,6 +951,7 @@ func (s *Service) syncSite(ctx context.Context, e jobs.Event) error {
 			if err != nil {
 				return err
 			}
+			spec.LedFrom = addressTexts(a.LedFrom)
 			waits, err := waiting(ctx, q, a.CustomerID)
 			if err != nil {
 				return err

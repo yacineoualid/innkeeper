@@ -16414,13 +16414,14 @@
    },
    "SparedReason": {
     "type": "string",
-    "description": "SparedReason is why an address is not banned.\n\n- SPARED_REASON_SERVER: It is one of the servers.\n- SPARED_REASON_LISTED: It is on the list in the settings.\n- SPARED_REASON_PANEL: An owner or a system administrator signed in to the panel from it.\n- SPARED_REASON_SSH: Somebody who is not a project signed in over SSH from it.",
+    "description": "SparedReason is why an address is not banned.\n\n- SPARED_REASON_SERVER: It is one of the servers.\n- SPARED_REASON_LISTED: It is on the list in the settings.\n- SPARED_REASON_PANEL: An owner or a system administrator signed in to the panel from it.\n- SPARED_REASON_SSH: Somebody who is not a project signed in over SSH from it.\n- SPARED_REASON_OLD_SERVER: It is an old server, which leads visitors and mail on to a project.",
     "enum": [
      "SPARED_REASON_UNSPECIFIED",
      "SPARED_REASON_SERVER",
      "SPARED_REASON_LISTED",
      "SPARED_REASON_PANEL",
-     "SPARED_REASON_SSH"
+     "SPARED_REASON_SSH",
+     "SPARED_REASON_OLD_SERVER"
     ]
    },
    "StopReason": {

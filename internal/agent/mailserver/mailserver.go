@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"io/fs"
 	"net"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"slices"
@@ -131,6 +132,8 @@ type Domain struct {
 	Account  string
 	UID      uint32
 	Receives bool
+	// LedFrom are the addresses of an old server that brings its mail, too (ADR-0064).
+	LedFrom []netip.Addr
 	// Closed says that its project is suspended (ADR-0044): nobody signs in to its
 	// mailboxes or sends from them, and mail comes in.
 	Closed   bool
@@ -205,7 +208,7 @@ func (s Settings) known() maild.World {
 				w.Stopped = append(w.Stopped, b.Name+"@"+d.Name)
 			}
 		}
-		in := maild.Domain{Name: d.Name, Project: d.Account, Receives: d.Receives, Forwards: d.Forwards, Rest: d.Rest, Selector: d.Selector, Key: d.Key}
+		in := maild.Domain{Name: d.Name, Project: d.Account, Receives: d.Receives, LedFrom: d.LedFrom, Forwards: d.Forwards, Rest: d.Rest, Selector: d.Selector, Key: d.Key}
 		for _, b := range d.Boxes {
 			in.Boxes = append(in.Boxes, b.Name)
 			if in.Rules == nil {

@@ -177,6 +177,10 @@ func mailDomain(obj *agentv1.DesiredObject) (mailserver.Domain, error) {
 			Rule: maild.Rule{Junk: int(b.GetJunkFrom()), Allow: b.GetAllow(), Block: b.GetBlock()},
 		})
 	}
+	var err error
+	if d.LedFrom, err = ledFrom(spec.GetLedFrom()); err != nil {
+		return d, err
+	}
 	for _, a := range spec.GetAddresses() {
 		d.Forwards = append(d.Forwards, maild.Forward{Name: a.GetName(), To: a.GetTo()})
 	}
