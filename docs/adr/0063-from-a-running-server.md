@@ -103,6 +103,16 @@ A home with 20,000 small files and one of 1 GB, on Ubuntu 24.04, from an `sshd` 
 6. What was made there meanwhile.
 7. The threat note, the guide, and the checks on both systems.
 
+## What building it showed
+
+- **As root, a customer's link would have led us into `/etc`.** A trial with `rsync` as root on the old server brought the whole of `/etc` along, as a folder in a home was a link to it. As the account's own user, only what that user may read comes (decision 14).
+- **A dump is another one each time it is made**, as its last line has the date. The agent leaves that line out when it compares.
+- **`rsync` gives folders the rights of the old system.** A home came with those that cPanel gives it, with which our web servers read nothing. The agent keeps the home's own, and gives the folders of sites theirs again after each fetch.
+- **Whose word counts, if both sides changed something?** Innkeeper compares the account with what it had the last time (decision 18), and not with the project. So a mailbox that somebody removed here does not come back each night, and an address that somebody changed here stays. What changed on both sides stays as it is here, and is said.
+- **One thing that cannot come must not hold up the rest.** A domain that somebody else has, or a plan that is full, is said, and tried again the next time.
+- **After Innkeeper came back from a backup, nothing may be fetched.** The database may be a day old, and take a project for a new one that has been live since. The nightly fetch would have overwritten what its customers did.
+- **The line for `authorized_keys` names no address if ours is a private one**, and Innkeeper knows no public one: the old server would keep us out.
+
 ## Alternatives considered
 
 - **Innkeeper's agent on the old server.** It would have to run on systems that we do not support, as root, beside cPanel.

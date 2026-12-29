@@ -1,6 +1,6 @@
 # Threat note: cPanel account archives
 
-This note covers reading cPanel account archives (`cpmove-USER.tar.gz` and the like) with `internal/migrate/cpmove` and `ik cpmove inspect` ([ADR-0018](../adr/0018-cpanel-account-archives.md)), and [bringing an account here](#bringing-an-account-here).
+This note covers reading cPanel account archives (`cpmove-USER.tar.gz` and the like) with `internal/migrate/cpmove` and `ik cpmove inspect` ([ADR-0018](../adr/0018-cpanel-account-archives.md)), [bringing an account here](#bringing-an-account-here), and [fetching accounts from a running server](#from-a-running-server).
 
 It is listed for the external security audit.
 
@@ -91,10 +91,32 @@ Who attacks: a customer who uploads an archive, or someone who controls the sour
 | A huge archive fills the disk or the memory | Nothing is unpacked twice, and nothing outside the project, whose disk limit holds. The room is looked at before. Metadata has the limits above | `TestMoveFails` |
 | Two moves at once, or a restart in between, mix things up | One move at a time on each server, and one for each project. One that was cut short begins anew, with an empty project | `TestMoveGoesOn`, `TestMoveFails` |
 
+## From a running server
+
+*Console → Moves → Connect* brings accounts from a server that still runs ([guide](../admin/moving-a-server.md), [ADR-0063](../adr/0063-from-a-running-server.md)). Two things are new: we have a key to the root user of another server, and whoever has a site there can prepare a trap for us. The old server is the host's, and may be broken into. So all that comes from it is read as hostile, and all rules above hold here, too.
+
+| Threat | Mitigation | Test |
+|---|---|---|
+| Somebody answers in the old server's place, and gives us accounts of their own | Nothing is asked before somebody has compared the fingerprint. The key of the host is kept, and every connection is refused that has another one | `TestConnect` in `internal/migrate/oldserver`, `TestConnectOldServer`, the browser test |
+| Our key to the old server is stolen | It is made by the agent for this one server, lies where only root reads it, and is in no backup and not in the control plane. The line for it has `restrict`, and `from=` with our address. It is deleted when the server is forgotten | `TestOldServers` in `internal/agent`, `source.sh` (`source-forgotten`) |
+| Somebody without the right for it connects a server or brings accounts | `nodes.manage`, and a passkey just before for connecting, confirming, bringing and forgetting. No key of a program can have it | `TestStrangers` and the tests beside it in `internal/corecmd` |
+| A name in the lists of the old server becomes a command there, as root | Every argument is quoted, and names of accounts, domains and folders are checked before. Those that are not valid are left out | `TestRun`, `TestAnswers` in `internal/migrate/oldserver` |
+| The old server sends lists without an end, or in another form | Each command has a limit for its answer. What cannot be read is said, and the rest is used | `TestRun`, `TestAnswers`, `TestPackFails` |
+| **A customer there leads us to files of others**: a folder of theirs is a link to `/etc` or to another home, and root would follow it | Their home is read as the account's own user, never as root. A trial with root showed that `/etc` would have come along | `TestCopy`, `source.sh` (`source-traps`) |
+| The sender of `rsync` writes outside of the target, which [older versions allowed](https://kb.cert.org/vuls/id/952657) | The receiver runs as the project, in its cage, and for mail in the sandbox for mail. It sees nothing of others | `TestCopy`, `source.sh` (`source-traps`) |
+| The program in the cage asks the agent for another command over there | It passes on bytes, and one word with the options of `rsync`, which has to have the form that we expect. The rest of the command is the agent's own | `TestSender` |
+| Set-ID bits, devices, pipes and sockets come along | They are left out, and rights are cut to what files here may have | `TestCopy`, `source.sh` (`source-traps`) |
+| **An old state overwrites what people do here** | Files and databases are only fetched while the project is marked as arriving, which ends with *Go live*. The agent looks at that mark itself, before the databases and again before the files. After Innkeeper came back from a backup, no project has it | `TestFetchChanges`, `TestMoveAgain`, `TestRebuildOnTheSameServer` |
+| What is made there after the first copy gets more than the panel would give | It goes through the panel's own doors, with the plan's limits and the rules for whose domain it is. What a door refuses is not made | `TestKeepUp`, `TestKeepUpLimits` |
+| Somebody who may no longer sign in there still can here | Keys and FTP accounts that are gone there are named, with the advice to remove them. They are not removed by themselves, as nobody knows whether they are wanted here | `TestKeepUp` |
+| We bring the old server to its knees | The lowest priority for all that runs there, one to five accounts at once, a limit for the speed, and 1 GB that stays free there | `TestPace`, `TestPackLeavesRoom` |
+| Names of accounts and commands with secrets get into logs | The journal has the commands that ran there, which have names of accounts and folders, and nothing of their content | `source.sh` (`source-forgotten`) |
+
 ## Known gaps (accepted for now)
 
 - **An archive of a site that was broken into brings the intruder's files along.** The nightly look for [harmful files](threat-note-web-files.md) finds what it knows. Look at old sites before they go live.
 - A database dump is SQL from the archive. Loaded as the owner of its database, it can do what that user can do there, and no more. Triggers and views in it run later with the rights of that same owner.
+- **While accounts come, our server has a key to the root user of the old one.** Whoever breaks into ours as root meanwhile has the old one, too. Forget it when the last account is here.
 - Nothing proves that a domain in an archive is the customer's. The staff who move an account vouch for it, as when they add a domain in the panel.
 - `nodes.manage` lets somebody make projects from archives without the permission to manage projects. Whoever may manage servers can do more than that already.
 - The formats inside an archive are assumed from cPanel servers until real archives are tested (ADR-0018). A format the reader misreads gives a wrong manifest or warnings, not a write.

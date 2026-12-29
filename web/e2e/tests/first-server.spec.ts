@@ -141,6 +141,12 @@ const arriving = {
   other: "e2emallet",
   others: "mallet.iktest",
 };
+/** A server that still runs, with two accounts. The home of the second one has traps. */
+const running = {
+  host: "old.iktest",
+  first: { name: "e2egero", domain: "gero.iktest" },
+  second: { name: "e2ehedi", domain: "hedi.iktest" },
+};
 /** An FTP account of the project; the password is there once it has one. */
 const ftp = { login: `camera@${account}`, password: "" };
 /** What post.sh is asked of the mailbox. */
@@ -4082,14 +4088,126 @@ test("keeps what a hostile archive has in its own project", async () => {
     await confirmIfAsked(() => expect(remove).toHaveCount(0, { timeout: 2_000 }), 30_000);
   }
   await expect(page.getByText("No archives there").first()).toBeVisible();
-  for (const project of [name, other]) {
-    await page.goto("/console/accounts");
-    const item = accountItem(project);
-    await item.getByRole("button", { name: `Remove ${project}` }).click();
-    await item.getByRole("button", { name: `Remove ${project}` }).click();
-    await confirmIfAsked(() => expect(item).toHaveCount(0, { timeout: 2_000 }), 120_000);
-    systemCheck("move-gone", project, project === name ? arriving.uid : theirs);
+  await removeMoved(name, arriving.uid);
+  await removeMoved(other, theirs);
+});
+
+/** Removes a project that came from another server, and looks that nothing of it is left. */
+async function removeMoved(project: string, uid: string) {
+  await page.goto("/console/accounts");
+  const item = accountItem(project);
+  await item.getByRole("button", { name: `Remove ${project}` }).click();
+  await item.getByRole("button", { name: `Remove ${project}` }).click();
+  await confirmIfAsked(() => expect(item).toHaveCount(0, { timeout: 2_000 }), 120_000);
+  systemCheck("move-gone", project, uid);
+}
+
+// ADR-0063. The old server is a copy of this system that says it has cPanel (source.sh).
+test("brings the accounts of a running server here, and what changes there meanwhile", async () => {
+  test.skip(!canCheckSystem || siteState !== "Ready", "IK_SYSTEM_CHECK is not set, or no edge");
+  test.setTimeout(25 * 60_000);
+  const { host, first: gero, second: hedi } = running;
+  const both = [gero.name, "0", gero.domain, hedi.name, hedi.domain];
+  systemCheck("source-plant", ...both);
+  await page.goto("/console/moves");
+  await page.getByRole("button", { name: "Connect", exact: true }).click();
+  await page.getByLabel("Its name or address").fill(host);
+  await expectAccessible(page, "connecting an old server");
+  await page.getByRole("button", { name: "Connect it" }).click();
+  await confirmIfAsked(
+    () => expect(page.getByRole("heading", { name: host })).toBeVisible({ timeout: 2_000 }),
+    30_000,
+  );
+
+  // Whoever answers there is the one that we mean. The key is not let in yet.
+  const [, fingerprint = ""] = systemCheck("source-fingerprint", gero.name, "0").split(" ");
+  await expect(page.getByText(fingerprint, { exact: true })).toBeVisible();
+  const line = await page.getByLabel("Line for authorized_keys", { exact: true }).inputValue();
+  expect(line).toMatch(/^restrict,from="11\.22\.44\.1" ssh-ed25519 [A-Za-z0-9+/=]+ /);
+  await expectAccessible(page, "two steps to connect an old server");
+  await page.getByRole("button", { name: "It is the same: go on" }).click();
+  const keptOut = page.getByText("Does not let us in", { exact: true });
+  await confirmIfAsked(() => expect(keptOut).toBeVisible({ timeout: 10_000 }), 60_000);
+  systemCheck("source-let", gero.name, "0", Buffer.from(line).toString("base64"));
+  await page.getByRole("button", { name: "Try it again" }).click();
+
+  const accounts = page.getByRole("list", { name: "Accounts", exact: true });
+  const row = (name: string) =>
+    accounts
+      .getByRole("listitem")
+      .filter({ has: page.getByLabel(`Choose ${name}`, { exact: true }) });
+  await expect(row(gero.name)).toContainText(gero.domain, { timeout: 60_000 });
+  await expect(row(hedi.name)).toContainText("small");
+  await page.getByRole("button", { name: "Make a plan for small" }).click();
+  const plan = page.getByLabel("Plan for small", { exact: true });
+  // This installation has a plan Small already, with other limits: the new one is called after
+  // the old server, too.
+  await expect(plan.locator("option:checked")).toHaveText(/^small( from old\.iktest)?$/);
+  await page.getByLabel("Choose all 2 of these").check();
+  await expectAccessible(page, "the accounts of an old server");
+  await page.getByRole("button", { name: "Bring 2 accounts here" }).click();
+  await page.getByLabel("Time zone of their jobs").fill("Europe/Paris");
+  await expectAccessible(page, "bringing accounts here");
+  await page.getByRole("button", { name: "Put them into the queue" }).click();
+  await confirmIfAsked(
+    () =>
+      expect(page.getByText("2 accounts are in the queue.")).toBeVisible({
+        timeout: 2_000,
+      }),
+    30_000,
+  );
+  for (const a of [gero, hedi]) {
+    await expect(row(a.name).getByText("Here, not live", { exact: true })).toBeVisible({
+      timeout: 8 * 60_000,
+    });
   }
+  const serverUrl = page.url();
+  const uids = [await ensureAccount(gero.name), await ensureAccount(hedi.name)];
+  const [geros = "", hedis = ""] = uids;
+  systemCheck("source-here", gero.name, geros, gero.domain);
+  systemCheck("source-here", hedi.name, hedis, hedi.domain);
+  systemCheck("source-traps", hedi.name, hedis, hedi.domain, gero.name);
+
+  // Some days go by over there. All that is new comes along with the next fetch.
+  systemCheck("source-later", ...both);
+  await page.goto(serverUrl);
+  await page.getByLabel("Choose all 2 of these").check();
+  await page.getByRole("button", { name: "Fetch what has changed for 2" }).click();
+  await expect(page.getByText("What has changed is in the queue.")).toBeVisible();
+  const changes = page.getByRole("list", { name: "What has changed there since" });
+  for (const a of [hedi, gero]) {
+    await page.goto(serverUrl);
+    await expect(row(a.name).getByText("Here, not live", { exact: true })).toBeVisible({
+      timeout: 6 * 60_000,
+    });
+    await page.getByRole("link", { name: `Show ${a.name}` }).click();
+    await expect(changes.getByText(`newcomer@${a.domain}`)).toBeVisible();
+    await expect(changes.getByText(`${a.name}_later`).first()).toBeVisible();
+    await expect(changes.getByText(`later-${a.domain}`).first()).toBeVisible();
+    await expect(page.getByText("The changes could not be fetched the last time")).toHaveCount(0);
+  }
+  await expectAccessible(page, "what has changed on an old server");
+  const moveUrl = page.url();
+  systemCheck("source-changed", gero.name, geros, gero.domain);
+  systemCheck("source-changed", hedi.name, hedis, hedi.domain);
+  systemCheck("source-traps", hedi.name, hedis, hedi.domain, gero.name);
+
+  // From now on, what people do here counts, and nothing is fetched into it any more.
+  await page.goto(moveUrl);
+  await goLive();
+  systemCheck("source-live", gero.name, geros, gero.domain);
+  await page.goto(serverUrl);
+  await expect(page.getByLabel(`Choose ${gero.name}`, { exact: true })).toBeDisabled();
+  await page.getByRole("button", { name: "Forget this server" }).click();
+  await page.getByRole("button", { name: "Forget it" }).click();
+  await confirmIfAsked(
+    () => expect(page.getByText("No old server yet")).toBeVisible({ timeout: 2_000 }),
+    30_000,
+  );
+  systemCheck("source-forgotten", gero.name, geros);
+  systemCheck("source-gone", gero.name, geros);
+  await removeMoved(gero.name, geros);
+  await removeMoved(hedi.name, hedis);
 });
 
 // ADR-0043, decision 4: neither is in the project's backups as such, and both come back.

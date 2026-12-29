@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -323,5 +324,33 @@ func TestPackStopped(t *testing.T) {
 	}
 	if got := p.left(); len(got) > 0 {
 		t.Errorf("left there: %v", got)
+	}
+}
+
+// nearlyFull is an old server that says how little space it has, in KiB.
+type nearlyFull struct {
+	oldserver.Runner
+	free string
+	ran  []string
+}
+
+func (n *nearlyFull) Run(ctx context.Context, c oldserver.Command, in io.Reader, out io.Writer) error {
+	if c.Argv[0] == "df" {
+		_, err := io.WriteString(out, "Filesystem 1024-blocks Used Available Capacity Mounted on\n/dev/a 100000000 98000000 "+n.free+" 98% /home2\n")
+		return err
+	}
+	n.ran = append(n.ran, path.Base(c.Argv[0]))
+	return n.Runner.Run(ctx, c, in, out)
+}
+
+// TestPackLeavesRoom packs nothing where the old server's own sites need the space.
+func TestPackLeavesRoom(t *testing.T) {
+	p := newPacking(t, carla())
+	for free, want := range map[string]error{"2097151": oldserver.ErrFull, "0": oldserver.ErrFull, "2097152": nil} {
+		n := &nearlyFull{Runner: p.conn, free: free}
+		err := oldserver.CPanel{}.Pack(t.Context(), n, oldserver.Packing{User: "carla", Server: serverID, To: t.TempDir(), Busy: func(string) bool { return false }, At: func(string, int64) {}})
+		if !errors.Is(err, want) || slices.Contains(n.ran, "pkgacct") != (want == nil) || slices.Contains(n.ran, "mktemp") != (want == nil) {
+			t.Errorf("with %s KiB: %v; it ran %v", free, err, n.ran)
+		}
 	}
 }

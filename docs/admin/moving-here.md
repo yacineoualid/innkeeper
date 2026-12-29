@@ -2,6 +2,8 @@
 
 An account of cPanel becomes a project: its websites, mail, databases, scheduled jobs, SSH keys, FTP logins, certificates and DNS. The old server does not notice, and goes on working until you change the DNS. The design is in [ADR-0060](../adr/0060-an-account-becomes-a-project.md), and for mail in [ADR-0061](../adr/0061-its-mail.md).
 
+**For a whole server**, let Innkeeper [fetch its accounts by itself](moving-a-server.md), and what changes there meanwhile, too. This guide is for a single account from its archive. What becomes of each part is the same.
+
 > **This is new.** Nobody has moved a real account with it yet, only [made-up ones](../testing.md). Look at each site before it goes live. And please send us [a report of the form of your archives](cpanel-form.md), which names nobody: it shows us what we have not thought of.
 
 You need the role owner or administrator on the [staff](staff-and-roles.md).
@@ -69,9 +71,9 @@ Until now, the sites are closed to visitors, and the jobs do not run. So a newsl
 
 HTTPS works at once, as the certificates came along. A site gets its own a week before they end.
 
-**Mail comes here once the DNS leads here.** Before, look into a mailbox with a mail program or webmail: the messages and the old password should be there. **What comes to the old server after you made the archive is not in it.** So make the archive shortly before the change, and look into the old mailboxes some days later: other servers go by the old DNS for a while. In one of the next versions, Innkeeper fetches such messages by itself.
+**Mail comes here once the DNS leads here.** Before, look into a mailbox with a mail program or webmail: the messages and the old password should be there. **What comes to the old server after you made the archive is not in it.** So make the archive shortly before the change, and look into the old mailboxes some days later: other servers go by the old DNS for a while. For a mailbox whose password you know, Innkeeper [fetches them](mail.md#mail-from-another-server).
 
-**What visitors enter in between is not copied.** An order in a shop that somebody placed on the old server after you made the archive is only there. So move shops at a quiet hour, and close them on the old server first. A later version compares both and fetches what is new.
+**What visitors enter in between is not copied.** An order in a shop that somebody placed on the old server after you made the archive is only there. So move shops at a quiet hour, and close them on the old server first. From [a server that still runs](moving-a-server.md), Innkeeper fetches what is new until you go live.
 
 ## 6. Its mail
 
@@ -116,7 +118,7 @@ On **Moves**, choose **Delete** beside the archive. The project stays. Keep the 
 | **A suspended account** | becomes a [suspended](suspending.md) project |
 | **Old messages in another form** | A few servers keep mail as *mdbox*. Then the mailboxes come empty. [Fetch their mail](mail.md#mail-from-another-server) from the old server |
 | **Calendars, contacts and mailing lists** | There are none here. Save them in cPanel first |
-| **Resellers** | Their account comes along as one project. Their customers' accounts have archives of their own |
+| **Resellers** | Their account comes along as one project. Their customers' accounts have archives of their own, or come [from the server](moving-a-server.md) |
 
 ## When something does not work
 
