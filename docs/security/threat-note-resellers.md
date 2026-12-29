@@ -1,6 +1,6 @@
 # Threat note: resellers
 
-**Date**: 2026-12-29. **Covers**: customers who have customers, what they may have, their name, their tickets, what they buy, and being stopped ([ADR-0068](../adr/0068-resellers.md)).
+**Date**: 2026-12-29. **Covers**: customers who have customers, what they may have, their name, their tickets, what they buy, and being stopped ([ADR-0068](../adr/0068-resellers.md)). Resellers who sell to their customers here, and their programs, are in [several sellers](threat-note-several-sellers.md).
 
 Until now, there were two kinds of people: the staff, who may touch everything, and customers, who may touch what is theirs. A reseller stands between them, and does with some customers what the staff do with all. So the danger is a method that was written for the staff, opened for resellers, and forgets to ask **whose**. The second danger is somebody who buys this in the shop in order to have many accounts at once.
 
@@ -23,8 +23,8 @@ Until now, there were two kinds of people: the staff, who may touch everything, 
 | Threat | Mitigation | Test |
 |---|---|---|
 | A reseller's customer reads who the host is | Pages and emails have the name of the reseller's brand, as with [several names](threat-note-brands.md) | browser test; `brands.sh brand-pages` and `brand-emails` with the reseller's customer |
-| They read the host's terms, or leave a card for its bills | The host sells them nothing, so nobody there has the rights for it, whatever their role. Whoever was the host's customer before still reads old bills | `TestWhatTheHostSells`; `reseller-attacks` |
-| They cancel or withdraw at the reseller's address, and believe that the reseller knows | These pages take nothing there, and nothing links to them | `TestNothingIsSoldAtAReseller`; browser test |
+| They read the host's terms, or leave a card for its bills | The host sells them nothing. If their reseller sells here, that is what they see, and otherwise nobody there has the rights for it, whatever their role. Whoever was the host's customer before still reads old bills | `TestWhatTheHostSells`; `reseller-attacks` |
+| They cancel or withdraw at the address of a reseller who sells nothing here, and believe that the reseller knows | These pages take nothing there, and nothing links to them | `TestNothingIsSoldAtAReseller`; browser test |
 | A reseller sees servers, or the host's plans | The largest project has numbers, and not the name of the host's plan. Lists for resellers leave servers out | `TestReadReseller`, `TestListOfReseller` |
 | Their customer hears how much a reseller has, and that it is used up | The answer says only that there is no room at the moment, and whom to ask | `TestPlacesOfResellers` |
 | What a customer writes about their reseller goes to the host, or the other way round | A ticket belongs to whoever looks after the customer. *Pass it on* makes another one, of which the customer hears nothing | `TestTicketsOfAReseller`, `TestPassOn`; browser test |

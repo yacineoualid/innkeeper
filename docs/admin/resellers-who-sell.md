@@ -55,6 +55,8 @@ If they knew the panel by the name of the reseller, they [need new passkeys](bra
 
 **Whoever has no customers any more can stop being a reseller.** Their firm stays, as the law wants its books kept for years. Their owners still sign in, find **What you sold**, and can take the books along. So such a customer cannot be removed.
 
+The threats and what is done about them are in the [threat note](../security/threat-note-several-sellers.md).
+
 ## For the reseller
 
 Your host lets you sell here. Then your customers order at your address, get their bills from you and pay you, and their website is there a minute later.

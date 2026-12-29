@@ -17,7 +17,7 @@ import {
   sayWhoSells,
   stranger,
 } from "../lib/shop.ts";
-import { canCheckSystem, systemCheck } from "../lib/system.ts";
+import { canCheckSystem, systemCheck, systemCheckFor } from "../lib/system.ts";
 
 // The exit check of P3 (docs/p3-plan.md, ADR-0058): a new server sells hosting to a stranger, as the
 // guide has it (docs/admin/first-sale.md). Then it goes on as a host's month does: the customer asks
@@ -25,7 +25,7 @@ import { canCheckSystem, systemCheck } from "../lib/system.ts";
 // on. The numbers have to say all of that. Then the host gets a second brand (ADR-0067), whose
 // customers must find nothing of the first. Then somebody buys a plan for resellers and has
 // customers of their own (ADR-0068), another firm sells beside the first, and at last the reseller
-// does (ADR-0069). It needs a new server of its own, and its setup link.
+// does (ADR-0069), here and in a WHMCS of her own. It needs a new server of its own, and its setup link.
 // The payment service, the relay, the bucket and the DNS are made up, as in the other checks.
 
 const host = {
@@ -86,6 +86,8 @@ const atelier = {
   sites: "sites.studio.iktest",
 };
 const nora = { name: "Nora Example", email: "nora@violin.example" };
+/** What somebody orders in Rosa's WHMCS. */
+const shoes = { domain: "shoes.iktest", name: "John O'Neill" };
 /** How long a sale may take, from the click on the button to a website that answers. */
 const mostSeconds = 60;
 /** The scripts on the server want a project's name. What they do before there is one has none. */
@@ -114,8 +116,9 @@ test.describe.configure({ mode: "serial" });
 /** The host's browser and the customer's: both stay signed in. */
 let page: Page;
 let buyer: Page;
-/** That of whoever is a reseller here. */
+/** That of whoever is a reseller here, and the project of her first customer with its user ID. */
 let rosas: Page | undefined;
+let carls: readonly [string, string] | undefined;
 /** What was sold: the project, its user ID on the server, and where its site is. */
 let sold: { project: string; uid: string; site: string } | undefined;
 
@@ -510,6 +513,7 @@ test("somebody buys a plan for resellers, and has customers under a name of thei
   await expect(about).toBeVisible();
   const uid = /\(UID (\d+)\)/.exec((await about.textContent()) ?? "")?.[1] ?? "0";
   const theirs = [carl.project, uid] as const;
+  carls = theirs;
   const [site = "none"] = carl.domains;
   await openSection(guest, "Domains");
   for (const name of carl.domains) {
@@ -859,6 +863,97 @@ test("the reseller sells to her own customers, and the host sees nothing of it",
   await seller.goto("/console/customers");
   await expect(entry(seller, "Customers", carl.company)).toBeVisible();
   await expect(seller.getByText(nora.name)).toHaveCount(0);
+});
+
+test("programs of the reseller sell and read what is hers, and nothing else", async ({
+  browser,
+}) => {
+  const seller = rosas;
+  if (!seller || !carls || !sold) return test.skip(true, "nobody is a reseller");
+  test.setTimeout(20 * 60_000);
+  const first = new URL(settings.baseURL).host;
+  systemCheck(
+    ...["reseller-sells", ...carls, first, studio.host],
+    ...["ada@example.com", rosa.email, carl.email],
+  );
+
+  // One that reads.
+  await seller.goto("/console");
+  await seller.getByRole("link", { name: "Programs", exact: true }).click();
+  const form = seller.getByRole("form", { name: "Make a program" });
+  const key = async () => {
+    const shown = seller.getByLabel("Key", { exact: true });
+    await confirmed(
+      seller,
+      () => form.getByRole("button", { name: "Make it, with a key" }).click(),
+      shown,
+    );
+    const value = await shown.inputValue();
+    expect(value).toMatch(/^ikp_[0-9A-Za-z]{49}$/);
+    await seller.getByRole("button", { name: "I have it" }).click();
+    return value;
+  };
+  await seller.getByRole("button", { name: "Make a program…" }).click();
+  await form.getByLabel("Name", { exact: true }).fill("Bookkeeping");
+  await expect(form.getByRole("group", { name: "Servers" })).toHaveCount(0);
+  for (const area of ["Customers", "Projects", "Bills and payments", "What happened"]) {
+    const levels = form.getByRole("group", { name: area, exact: true });
+    await levels.getByText("See", { exact: true }).click();
+  }
+  systemCheck("reseller-key", ...carls, await key(), sold.project);
+
+  // One that sells, such as a WHMCS of her own.
+  await seller.getByRole("button", { name: "Make a program…" }).click();
+  await seller.getByRole("button", { name: "Tick what WHMCS needs" }).click();
+  const shop = await key();
+  systemCheck("dns-says", ...nobody, shoes.domain, "A", settings.publicIPv4);
+  systemCheck("whmcs-start", ...carls, shop, "Coffee house");
+  systemCheck("whmcs-order", ...carls, shop, shoes.domain);
+  const project = systemCheck("whmcs-name", ...carls, shop).trim();
+  await seller.getByRole("button", { name: "What it sells: WHMCS" }).click();
+  await expect(
+    seller.getByRole("list", { name: "Projects of WHMCS" }).getByRole("listitem"),
+  ).toHaveText([/Number 4711 there · John O'Neill/]);
+  await seller.goto("/console/customers");
+  await expect(entry(seller, "Customers", shoes.name)).toBeVisible();
+
+  // The click there opens the panel at her address, and there is no word of the host.
+  const link = new URL(systemCheck("whmcs-click", ...carls, shop).trim());
+  expect(link.host).toBe(studio.host);
+  const client = await stranger(browser, `https://${studio.host}`);
+  await client.goto(`${link.pathname}${link.hash}`);
+  await expect(client.getByRole("heading", { name: project, level: 1 })).toBeVisible();
+  await expect(client.getByText("You came here from WHMCS")).toBeVisible();
+  await client.goto("/panel");
+  await expect(client.getByRole("list", { name: "Projects" }).getByRole("link")).toHaveText([
+    project,
+  ]);
+  await client.waitForLoadState("networkidle");
+  for (const words of [first, host.name]) expect(await client.content()).not.toContain(words);
+
+  // The host sees that there are such programs, and stops one: whoever came with it is out.
+  await page.goto("/console/customers");
+  await entry(page, "Customers", rosa.name).getByRole("link").first().click();
+  const programs = page.getByRole("list", { name: "Programs for their customers" });
+  await expect(programs.getByRole("listitem").filter({ hasText: "Bookkeeping" })).toBeVisible();
+  await page.getByRole("button", { name: "Stop it: WHMCS" }).click();
+  await expect(page.getByRole("button", { name: "Let it go on: WHMCS" })).toBeVisible();
+  await client.reload();
+  await expect(client).toHaveURL(/\/sign-in/);
+  await client.context().close();
+  await seller.goto("/console/programs");
+  await expect(seller.getByText("Stopped by the host")).toBeVisible();
+  await confirmed(
+    page,
+    () => page.getByRole("button", { name: "Let it go on: WHMCS" }).click(),
+    page.getByRole("button", { name: "Stop it: WHMCS" }),
+  );
+  systemCheckFor(8, "whmcs-end", ...carls, shop);
+  await seller.reload();
+  await seller.getByRole("button", { name: "Remove…: WHMCS" }).click();
+  await seller.getByRole("button", { name: "Remove WHMCS", exact: true }).click();
+  await expect(seller.getByRole("button", { name: "Remove…: WHMCS" })).toHaveCount(0);
+  systemCheck("whmcs-over", ...carls, shop);
 });
 
 /** The link in the invitation that somebody got by email. */

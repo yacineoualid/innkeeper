@@ -45,7 +45,7 @@
 #   account.sh late-bill|late-stopped|late-runs NAME UID ...  a bill that nobody pays, and its project: see late.sh
 #   account.sh sale-month|sale-due|sale-even NAME UID ...  a month passes for what somebody bought: see sale.sh
 #   account.sh brand-pages|brand-pictures|brand-emails|brand-attacks|brand-stopped NAME UID ...  a second brand beside the installation's own: see brands.sh
-#   account.sh reseller-attacks|reseller-held|reseller-site NAME UID ...  what a reseller, and a customer of theirs, cannot do: see resellers.sh
+#   account.sh reseller-attacks|reseller-held|reseller-site|reseller-sells|reseller-key NAME UID ...  what a reseller, a customer of theirs, and a program of theirs cannot do: see resellers.sh
 #   account.sh names-world|names-old|names-there|names-kept|names-code|names-attacks|names-back NAME UID ...  the domains that are sold: see names.sh
 #   account.sh support-world|support-tried|support-writes|support-answers|support-kept|support-attacks|support-forgotten|support-end NAME UID ...  the support desk: see support.sh
 #   account.sh answers-world|answers-open|answers-there|answers-away|answers-attacks|answers-gone NAME UID ...  help pages and the status page: see answers.sh
@@ -260,7 +260,7 @@ sale-month | sale-due | sale-even)
 brand-pages | brand-pictures | brand-emails | brand-attacks | brand-stopped)
 	exec bash "$(dirname "$0")/brands.sh" "$@"
 	;;
-reseller-attacks | reseller-held | reseller-site)
+reseller-attacks | reseller-held | reseller-site | reseller-sells | reseller-key)
 	exec bash "$(dirname "$0")/resellers.sh" "$@"
 	;;
 names-world | names-old | names-there | names-kept | names-code | names-attacks | names-back)
