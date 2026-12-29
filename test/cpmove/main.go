@@ -16,7 +16,8 @@
 //	cpmove server DIR LATER NAME DOMAIN [NAME DOMAIN]...
 //	    a server with such accounts, whose files are below DIR: their homes, and programs
 //	    with the names of cPanel's (ADR-0063). With "later" as LATER, it is as some days
-//	    after that: there are new sites, mailboxes and messages, and others are gone
+//	    after that: there are new sites, mailboxes and messages, and others are gone. The
+//	    homes of all but the first have links and files that want what is not theirs
 package main
 
 import (
@@ -31,6 +32,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/yacineoualid/innkeeper/internal/migrate/cpmovetest"
@@ -159,7 +161,46 @@ func server(dir string, later bool, names []string) error {
 			return os.Lchown(p, users[user], users[user]) //nolint:gosec // a home that this program has just made
 		})
 	}
-	return w.Plant()
+	if err := w.Plant(); err != nil {
+		return err
+	}
+	for _, a := range w.Accounts[1:] {
+		if err := traps(dir, a, w.Accounts[0]); err != nil {
+			return fmt.Errorf("traps for %s: %w", a.User, err)
+		}
+	}
+	return nil
+}
+
+// traps puts into a home over there what its owner could put into it to get what is the
+// server's, or somebody else's. The first account's home can be read by all there.
+func traps(dir string, a, other cpmovetest.Account) error {
+	home := filepath.Join(dir, oldservertest.Home(a))
+	uid := 0
+	if fi, err := os.Stat(home); err == nil {
+		if st, ok := fi.Sys().(*syscall.Stat_t); ok {
+			uid = int(st.Uid)
+		}
+	}
+	for name, to := range map[string]string{
+		"public_html/passwd.txt": "/etc/passwd", "public_html/others": oldservertest.Home(other), "loot": "/etc", "up": "../../../../etc",
+		"mail/" + a.Domain + "/info/cur/8.link:2,S": "/etc/passwd", "mail/" + a.Domain + "/info/.Up": "../../../../" + other.User,
+	} {
+		p := filepath.Join(home, name)
+		_ = os.Remove(p)
+		if err := errors.Join(os.Symlink(to, p), os.Lchown(p, uid, uid)); err != nil {
+			return err
+		}
+	}
+	pipe, rights := filepath.Join(home, "pipe"), filepath.Join(home, "rights")
+	_ = os.Remove(pipe)
+	return errors.Join(
+		syscall.Mkfifo(pipe, 0o666),
+		os.WriteFile(rights, []byte("#!/bin/sh\n"), 0o600), os.Chown(rights, uid, uid), syscall.Chmod(rights, 0o6755),
+		// Root's own, in the customer's home: only root can read it there.
+		os.WriteFile(filepath.Join(home, "closed.txt"), []byte("Only root may read this.\n"), 0o600),
+		os.WriteFile(filepath.Join(home, "public_html", "a line\nand another.txt"), []byte("an odd name\n"), 0o644), //nolint:gosec // others read it, too
+	)
 }
 
 // hostile is an account whose owner tries what an archive can have.

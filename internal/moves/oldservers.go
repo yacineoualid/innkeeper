@@ -29,6 +29,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/hosting/process"
 	"github.com/yacineoualid/innkeeper/internal/hosting/site"
 	"github.com/yacineoualid/innkeeper/internal/migrate/oldserver"
+	"github.com/yacineoualid/innkeeper/internal/plans"
 	"github.com/yacineoualid/innkeeper/internal/setup"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
@@ -615,23 +616,82 @@ func (s oldServers) MakePlans(ctx context.Context, req *movesv1.MakePlansRequest
 		if i < 0 {
 			return nil, precondition("what the package %s has is not known: choose a plan for it", name)
 		}
-		id, err := s.store.Queries().PlanOfName(ctx, name)
-		if store.IsNotFound(err) {
-			var made *planv1.CreatePlanResponse
-			if made, err = s.plans.CreatePlan(ctx, &planv1.CreatePlanRequest{Name: name, Limits: limitsOf(l.Packages[i])}); err != nil {
-				return nil, err
-			}
-			out.PlanNames = append(out.PlanNames, made.GetPlan().GetName())
-			id, err = uuid.Parse(made.GetPlan().GetId())
-		}
-		if err == nil {
-			err = s.store.Queries().SaveOldServerPackage(ctx, db.SaveOldServerPackageParams{OldServerID: r.OldServer.ID, Name: name, PlanID: &id})
-		}
+		id, made, err := s.planFor(ctx, r.OldServer.Host, l.Packages[i])
 		if err != nil {
+			return nil, err
+		}
+		if made != "" {
+			out.PlanNames = append(out.PlanNames, made)
+		}
+		if err := s.store.Queries().SaveOldServerPackage(ctx, db.SaveOldServerPackageParams{OldServerID: r.OldServer.ID, Name: name, PlanID: &id}); err != nil {
 			return nil, s.fail(ctx, "make plans of packages", err)
 		}
 	}
 	return out, nil
+}
+
+// maxPlanName is what a plan's name may have.
+const maxPlanName = 60
+
+// planFor returns a plan that has what a package has, and the name of one that it had to
+// make. There may be a plan of the package's name: of another old server with the same
+// packages, or one that has nothing to do with it. The limits tell them apart.
+func (s oldServers) planFor(ctx context.Context, host string, k oldserver.Package) (uuid.UUID, string, error) {
+	fail := func(err error) (uuid.UUID, string, error) {
+		return uuid.Nil, "", s.fail(ctx, "make plans of packages", err)
+	}
+	want := limitsOf(k)
+	for n := 0; ; n++ {
+		end := ""
+		switch {
+		case n == 1:
+			end = " from " + host
+		case n > 1:
+			end = fmt.Sprintf(" from %s %d", host, n)
+		}
+		name := []rune(k.Name)
+		name = append(name[:min(len(name), max(maxPlanName-len([]rune(end)), 1))], []rune(end)...)
+		full := strings.TrimSpace(string(name[:min(len(name), maxPlanName)]))
+		id, err := s.store.Queries().PlanOfName(ctx, full)
+		if store.IsNotFound(err) || n > 100 {
+			made, err := s.plans.CreatePlan(ctx, &planv1.CreatePlanRequest{Name: full, Limits: want})
+			if err != nil {
+				return uuid.Nil, "", err
+			}
+			id, err := uuid.Parse(made.GetPlan().GetId())
+			return id, made.GetPlan().GetName(), err
+		}
+		if err != nil {
+			return fail(err)
+		}
+		has, err := plans.LimitsOfPlans(ctx, s.store.Queries(), id)
+		if err != nil {
+			return fail(err)
+		}
+		if fits(has[id].Messages(), want) {
+			return id, "", nil
+		}
+	}
+}
+
+// ofPackages are the kinds of limits that packages have.
+var ofPackages = []planv1.LimitKind{
+	planv1.LimitKind_LIMIT_KIND_DISK_SPACE, planv1.LimitKind_LIMIT_KIND_SITES, planv1.LimitKind_LIMIT_KIND_DOMAINS, planv1.LimitKind_LIMIT_KIND_DATABASES, planv1.LimitKind_LIMIT_KIND_MAILBOXES,
+}
+
+// fits reports whether a plan has the limits of a package. Those that cPanel does not know
+// can be others: people change them.
+func fits(plan, want []*planv1.Limit) bool {
+	of := func(all []*planv1.Limit, kind planv1.LimitKind) *uint64 {
+		if i := slices.IndexFunc(all, func(l *planv1.Limit) bool { return l.GetKind() == kind }); i >= 0 {
+			return all[i].Most
+		}
+		return nil
+	}
+	return !slices.ContainsFunc(ofPackages, func(kind planv1.LimitKind) bool {
+		a, b := of(plan, kind), of(want, kind)
+		return (a == nil) != (b == nil) || a != nil && *a != *b
+	})
 }
 
 const maxQueued = 5000

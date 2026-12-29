@@ -1099,7 +1099,8 @@ export const OldServerService: GenService<{
   },
   /**
    * MakePlans makes a plan for each of these packages, with the same limits, and chooses
-   * it. A plan that has the package's name already is chosen as it is.
+   * it. A plan that has the package's name and its limits already is chosen as it is. One
+   * that has the name and other limits stays, and the new one gets a longer name.
    *
    * @generated from rpc innkeeper.moves.v1.OldServerService.MakePlans
    */

@@ -174,7 +174,8 @@ type OldServerServiceClient interface {
 	// ChoosePlan says which plan the accounts of a package get here.
 	ChoosePlan(context.Context, *v1.ChoosePlanRequest) (*v1.ChoosePlanResponse, error)
 	// MakePlans makes a plan for each of these packages, with the same limits, and chooses
-	// it. A plan that has the package's name already is chosen as it is.
+	// it. A plan that has the package's name and its limits already is chosen as it is. One
+	// that has the name and other limits stays, and the new one gets a longer name.
 	MakePlans(context.Context, *v1.MakePlansRequest) (*v1.MakePlansResponse, error)
 	// BringAccounts puts accounts into the queue. One that is here already, or on its way,
 	// is left out.
@@ -216,7 +217,8 @@ type OldServerServiceHandler interface {
 	// ChoosePlan says which plan the accounts of a package get here.
 	ChoosePlan(context.Context, *v1.ChoosePlanRequest) (*v1.ChoosePlanResponse, error)
 	// MakePlans makes a plan for each of these packages, with the same limits, and chooses
-	// it. A plan that has the package's name already is chosen as it is.
+	// it. A plan that has the package's name and its limits already is chosen as it is. One
+	// that has the name and other limits stays, and the new one gets a longer name.
 	MakePlans(context.Context, *v1.MakePlansRequest) (*v1.MakePlansResponse, error)
 	// BringAccounts puts accounts into the queue. One that is here already, or on its way,
 	// is left out.

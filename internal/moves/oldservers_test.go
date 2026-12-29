@@ -325,6 +325,16 @@ func TestPackages(t *testing.T) {
 	if made, err = s.MakePlans(b.owner, &movesv1.MakePlansRequest{Id: id, Packages: []string{"small"}}); err != nil || len(made.GetPlanNames()) != 0 {
 		t.Errorf("%v, %v", made, err)
 	}
+	// A plan of the same name that has nothing to do with it is not taken. One that somebody
+	// gave more memory is.
+	b.exec(`UPDATE plan_limits SET most = 7 WHERE kind = 'databases'`)
+	if made, err = s.MakePlans(b.owner, &movesv1.MakePlansRequest{Id: id, Packages: []string{"small"}}); err != nil || !slices.Equal(made.GetPlanNames(), []string{"small from Old.example"}) || b.server(s, id).GetPackages()[1].GetPlanName() != "small from Old.example" {
+		t.Errorf("%v, %v", made, err)
+	}
+	b.exec(`UPDATE plan_limits SET most = 2147483648 WHERE kind = 'memory'`)
+	if made, err = s.MakePlans(b.owner, &movesv1.MakePlansRequest{Id: id, Packages: []string{"small"}}); err != nil || len(made.GetPlanNames()) != 0 {
+		t.Errorf("%v, %v", made, err)
+	}
 	if _, err := s.MakePlans(b.owner, &movesv1.MakePlansRequest{Id: id, Packages: []string{"Large one"}}); connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Errorf("a package that nobody knows: %v", err)
 	}
@@ -335,7 +345,7 @@ func TestPackages(t *testing.T) {
 		t.Errorf("a plan that is not there: %v", err)
 	}
 	p := b.server(s, id).GetPackages()
-	if len(p) != 2 || !p[0].GetWithoutPlan() || p[1].GetPlanName() != "small" || p[1].GetWithoutPlan() {
+	if len(p) != 2 || !p[0].GetWithoutPlan() || p[1].GetPlanName() != "small from Old.example" || p[1].GetWithoutPlan() {
 		t.Errorf("%v", p)
 	}
 	res, err := s.BringAccounts(b.owner, &movesv1.BringAccountsRequest{Id: id, Users: []string{"anna", "other", "nobody"}, TimeZone: "Europe/Paris"})
