@@ -13,11 +13,12 @@
 //	    What it does where it should not makes files that begin with MARK
 //	cpmove unsafe FILE NAME MARK
 //	    an archive that writes through a link
-//	cpmove server DIR LATER NAME DOMAIN [NAME DOMAIN]...
+//	cpmove server DIR ADDRESS LATER NAME DOMAIN [NAME DOMAIN]...
 //	    a server with such accounts, whose files are below DIR: their homes, and programs
-//	    with the names of cPanel's (ADR-0063). With "later" as LATER, it is as some days
-//	    after that: there are new sites, mailboxes and messages, and others are gone. The
-//	    homes of all but the first have links and files that want what is not theirs
+//	    with the names of cPanel's (ADR-0063, ADR-0064). Its sites are at ADDRESS, by this
+//	    system's Apache, with PHP at /run/made-up-php-NAME.sock. With "later" as LATER, it is
+//	    as some days after that: there are new sites, mailboxes and messages, and others are
+//	    gone. The homes of all but the first have links and files that want what is not theirs
 package main
 
 import (
@@ -29,6 +30,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"os"
 	"path/filepath"
 	"strings"
@@ -51,7 +53,7 @@ func run(args []string) error {
 		return errors.New("see the comment in test/cpmove/main.go")
 	}
 	if args[0] == "server" {
-		return server(args[1], args[2] == "later", args[3:])
+		return server(args[1], args[2], args[3] == "later", args[4:])
 	}
 	kind, file, name, rest := args[0], args[1], args[2], args[3:]
 	var a cpmovetest.Account
@@ -129,18 +131,56 @@ func account(name string, rest []string) (cpmovetest.Account, error) {
 	return a, nil
 }
 
+// What a site says of where it runs: only the old server has a panel. The second page takes
+// orders, each with a number.
+const (
+	where  = `<?php echo is_dir('/usr/local/cpanel') ? 'there' : 'here', ' ', $_SERVER['REMOTE_ADDR'], "\n";` + "\n"
+	orders = `<?php file_put_contents(dirname(__DIR__) . '/orders.txt', (int) $_GET['n'] . "\n", FILE_APPEND | LOCK_EX);
+echo is_dir('/usr/local/cpanel') ? 'there' : 'here', "\n";` + "\n"
+)
+
+// program is where a copy of this program stands behind cPanel's programs that change
+// something, on the made-up server.
+const program = "/usr/local/cpanel/made-up/program"
+
+// web is the web server that this system has.
+func web(address string) (oldservertest.Web, error) {
+	w := oldservertest.Web{
+		HTTP: net.JoinHostPort(address, "80"), HTTPS: net.JoinHostPort(address, "443"),
+		More: "<FilesMatch \"\\.(php|phtml)$\">\nSetHandler \"proxy:unix:/run/made-up-php-USER.sock|fcgi://localhost\"\n</FilesMatch>",
+	}
+	for _, a := range []struct{ program, modules, user string }{
+		{"/usr/sbin/apache2", "/usr/lib/apache2/modules", "www-data"}, {"/usr/sbin/httpd", "/usr/lib64/httpd/modules", "apache"},
+	} {
+		if _, err := os.Stat(a.program); err == nil {
+			w.Program, w.Modules, w.User = a.program, a.modules, a.user
+			return w, nil
+		}
+	}
+	return w, errors.New("there is no Apache on this system")
+}
+
 // server makes up a running server.
-func server(dir string, later bool, names []string) error {
+func server(dir, address string, later bool, names []string) error {
 	if len(names)%2 != 0 {
 		return errors.New("an account has a name and a domain")
 	}
-	w := &oldservertest.World{Dir: dir, Packages: map[string]map[string]any{"small": {"QUOTA": "10240", "MAXPOP": "25", "MAXSQL": "5", "MAXADDON": "3"}}}
+	w := &oldservertest.World{Dir: dir, Rooted: true, Program: program, Packages: map[string]map[string]any{"small": {"QUOTA": "10240", "MAXPOP": "25", "MAXSQL": "5", "MAXADDON": "3"}}}
+	var err error
+	if w.Web, err = web(address); err != nil {
+		return err
+	}
+	if err := copySelf(filepath.Join(dir, program)); err != nil {
+		return err
+	}
 	users := map[string]int{}
 	for i := 0; i < len(names); i += 2 {
 		a, err := account(names[i], names[i+1:i+2])
 		if err != nil {
 			return err
 		}
+		a.IP = address
+		a.Files["homedir/public_html/where.php"], a.Files["homedir/public_html/order.php"] = where, orders
 		if later {
 			a.Mailboxes[0].Messages += 2
 			a.Mailboxes = append(a.Mailboxes, cpmovetest.Mailbox{Name: "newcomer", Messages: 1})
@@ -170,6 +210,19 @@ func server(dir string, later bool, names []string) error {
 		}
 	}
 	return nil
+}
+
+func copySelf(to string) error {
+	self, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	b, err := os.ReadFile(self) //nolint:gosec // this program
+	if err != nil {
+		return err
+	}
+	// In its place at once: it may run just now.
+	return errors.Join(os.MkdirAll(filepath.Dir(to), 0o755), os.WriteFile(to+".new", b, 0o755), os.Rename(to+".new", to)) //nolint:gosec // nothing in it is secret
 }
 
 // traps puts into a home over there what its owner could put into it to get what is the

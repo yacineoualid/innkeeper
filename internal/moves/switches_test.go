@@ -464,6 +464,29 @@ func TestSwitchLastCopy(t *testing.T) {
 	}
 }
 
+// The last copy is there, and our server has yet to open the project for us again, such as
+// because it installs a version of PHP.
+func TestSwitchWaitsForSites(t *testing.T) {
+	b, _, _, moves := newSwitchBed(t, busy())
+	b.want(&movesv1.SwitchOverRequest{Ids: moves})
+	step := func() movesv1.SwitchStep { return b.sw(moves[0]).GetSwitch().GetStep() }
+	for range 60 {
+		if b.goes(2 * time.Second); step() == movesv1.SwitchStep_SWITCH_STEP_LAST_COPY {
+			break
+		}
+	}
+	b.exec(`UPDATE node_objects SET state = 'degraded', reason = 'Restoring' WHERE kind = 'site'`)
+	b.goes(4 * time.Minute)
+	if step() != movesv1.SwitchStep_SWITCH_STEP_CHECK || strings.Contains(b.over1(), "answer") {
+		t.Fatalf("%v, %s", step(), b.over1())
+	}
+	b.exec(`UPDATE node_objects SET state = 'ready', reason = '' WHERE kind = 'site'`)
+	b.goes(time.Minute)
+	if got := b.sw(moves[0]).GetSwitch(); !got.GetHere() || got.GetState() != movesv1.SwitchState_SWITCH_STATE_DONE {
+		t.Errorf("%v, %s", got, b.over1())
+	}
+}
+
 // Once the project is open, there is one truth. What does not work then is tried again, by
 // itself and by somebody.
 func TestSwitchLeads(t *testing.T) {

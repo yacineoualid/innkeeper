@@ -22,7 +22,7 @@
 #   account.sh files-break|files-mended|files-back|files-clean NAME UID SITE  harmful files in it: see harmful-files.sh
 #   account.sh assistant-plant|assistant-kept|assistant-worker|assistant-desk|assistant-forgotten NAME UID SITE DOMAIN ...  what an AI gets to see: see assistant.sh
 #   account.sh move-plant|move-closed|move-mail|move-live|move-hostile|move-secrets|move-gone NAME UID ...  accounts of cPanel that become projects: see move.sh
-#   account.sh source-plant|source-let|source-fingerprint|source-later|source-here|source-changed|source-traps|source-live|source-forgotten|source-gone NAME UID ...  accounts of a running server with cPanel: see source.sh
+#   account.sh source-plant|source-let|source-fingerprint|source-later|source-here|source-changed|source-traps|source-live|source-visitors|source-tied|source-stays|source-led|source-orders|source-back|source-older|source-forgotten|source-gone NAME UID ...  accounts of a running server with cPanel: see source.sh
 #   account.sh fetch-plant|fetch-same|fetch-changes|fetch-used|fetch-added|fetch-other|fetch-other-same|fetch-closed|fetch-gone NAME UID ...  mail that comes from other servers: see fetch.sh
 #   account.sh ftp-off|ftp-programs|ftp-reads|ftp-attacks|ftp-busy|ftp-ended|ftp-refused|ftp-old|ftp-outside|ftp-guess|ftp-secrets NAME UID ...  FTP with encryption: see ftp.sh
 #   account.sh programs-listen|programs-heard|programs-host|programs-project|programs-attacks|programs-over NAME UID ...  programs of others, and webhooks: see programs.sh
@@ -268,7 +268,7 @@ shop-open | shop-pages | shop-site | shop-waits | shop-attacks | shop-reports | 
 move-plant | move-closed | move-mail | move-live | move-hostile | move-secrets | move-gone)
 	exec bash "$(dirname "$0")/move.sh" "$@"
 	;;
-source-plant | source-let | source-fingerprint | source-later | source-here | source-changed | source-traps | source-live | source-forgotten | source-gone)
+source-plant | source-let | source-fingerprint | source-later | source-here | source-changed | source-traps | source-live | source-visitors | source-tied | source-stays | source-led | source-orders | source-back | source-older | source-forgotten | source-gone)
 	exec bash "$(dirname "$0")/source.sh" "$@"
 	;;
 fetch-plant | fetch-same | fetch-changes | fetch-used | fetch-added | fetch-other | fetch-other-same | fetch-closed | fetch-gone)

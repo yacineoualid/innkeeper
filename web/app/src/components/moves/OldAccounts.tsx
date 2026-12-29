@@ -379,7 +379,7 @@ function Row({
             <Link
               to="/console/moves/$moveId"
               params={{ moveId: m.id }}
-              aria-label={`Show ${a.user}`}
+              aria-label={`Show it: ${a.user}`}
               className="font-medium underline underline-offset-4"
             >
               Show it

@@ -112,7 +112,32 @@ Who attacks: a customer who uploads an archive, or someone who controls the sour
 | We bring the old server to its knees | The lowest priority for all that runs there, one to five accounts at once, a limit for the speed, and 1 GB that stays free there | `TestPace`, `TestPackLeavesRoom` |
 | Names of accounts and commands with secrets get into logs | The journal has the commands that ran there, which have names of accounts and folders, and nothing of their content | `source.sh` (`source-forgotten`) |
 
+## The switch
+
+A [switch](../admin/moving-a-server.md#6-switch-over) takes an account's visitors, mail and DNS from the old server to here ([ADR-0064](../adr/0064-the-switch.md)). Three things are new. We change something over there, as root. For some weeks, we believe that server when it says who a visitor is. And a program of ours decides at night whether a site is open here or there.
+
+| Threat | Mitigation | Test |
+|---|---|---|
+| Somebody without the right for it has accounts switched, or changes DNS records on the old server | `nodes.manage`, and a passkey just before for getting ready, switching, leading on and going back. No key of a program can have it. Each is in the audit log | `TestStrangers` and the tests beside it in `internal/corecmd` |
+| A name in a zone or in the lists of the old server becomes a command there | Every argument is quoted. Names of accounts and domains are checked. Rules for Apache hold nothing of what came from the old server but for the account's checked name and our address | `TestRun`, `TestHostileZones`, `TestLeadWeb` in `internal/migrate/oldserver` |
+| Our rules stop the old web server, and with it all others' sites | cPanel tests them before Apache reads them. If it refuses, they are taken away again. Apache goes on with its old ones meanwhile, and ends what is under way | `TestPauseRefused` |
+| A switch breaks off, and the old site stays closed | The rule for the pause has a time in it, ten minutes from the last renewal. Apache looks at the clock itself, so it needs nobody to end it | `TestPause`, `TestSwitchFails` |
+| **An order is taken in both places, or lost** | The old sites are closed before the last copy, and it is checked that they are, also just before the project opens. If the pause did not hold, nothing opens. Once it is open here, the old site never takes an order again, unless somebody goes back | `TestSwitchLastCopy`, `TestOldTasksPauseHolds`, `source.sh` (`source-orders`: visitors who order five times a second all the while) |
+| An old copy overwrites what was written here since | Nothing is fetched into a project that was live here, by night or by a click, before somebody says so | `TestFetchChanges`, `TestSwitchOver` |
+| After Innkeeper came back from a backup, it goes on with a switch that is long over | It does not go on with any | `TestSwitchesAfterRestore` |
+| **A visitor says that they come by way of the old server**, with another address, to get round limits and locks | Only a connection from the old server's own address may name a visitor, only for sites that were switched over from there, and only the last entry counts, which that server wrote | `TestLedBy`, `TestLedVisitors` in `internal/edge` |
+| Somebody with an account on the old server says so from there | They can: programs of its customers have the same address. So nobody is ever locked out of this server for what came by way of the old one: otherwise they could lock out whom they like. It ends when the old server is switched off | `TestLedBy`; see the gaps below |
+| The old server is locked out, and with it all visitors that it leads here | Its address is never locked out while it leads somebody on | `TestOldServerIsSpared` in `internal/guard`, `TestLeadFrom` in `internal/hosting` |
+| Spam comes through the old server, or is sent back by it to people who never wrote it | Mail is judged by who gave it to the old server, as Exim's own line says. Spam goes into Junk instead of being refused | The tests of `internal/maild`, `source.sh` (`source-led`) |
+| Whoever stands between both servers reads what visitors send | The old server passes requests on with encryption. It does not check our certificate, as a name may have none here yet. So somebody who can take over our address in between could read them. They could do that to visitors, too | Accepted; see the gaps below |
+| The letter to a customer has them take their domain apart | It names records that the domain's own name servers have now, and our name servers only for a domain whose zone is here. The staff reads it before it goes out | `TestSwitchLetter` |
+| Records on the old server that somebody changed meanwhile are overwritten | A record is changed only if it is still what it was when we read it. What was there before is kept, for the way back | `TestChanges` |
+
 ## Known gaps (accepted for now)
+
+- **If our server cannot reach the old one for more than an hour, just after a project opened here, the pause over there ends** before it could be made lasting. Then the old site answers again to whoever still comes there, until the next try, a minute after the connection is back. The page says that visitors are not led on.
+- **While an old server leads on, its customers can pretend to be any visitor** to sites that came from there: their programs have the server's address. They get round the limits for sign-ins of these sites with it. Switch the old server off soon.
+- **The way between both servers is encrypted, but the old one does not check who answers here.**
 
 - **An archive of a site that was broken into brings the intruder's files along.** The nightly look for [harmful files](threat-note-web-files.md) finds what it knows. Look at old sites before they go live.
 - A database dump is SQL from the archive. Loaded as the owner of its database, it can do what that user can do there, and no more. Triggers and views in it run later with the rights of that same owner.

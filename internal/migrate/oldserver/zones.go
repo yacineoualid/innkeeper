@@ -273,7 +273,13 @@ func (p CPanel) Names(ctx context.Context, c Runner) (Names, error) {
 	if err != nil {
 		return out, err
 	}
+	// With -f, it asks the DNS, or /etc/hosts, and fails if neither knows the server's own
+	// name. Without a name, records that lead to it by that name stay, as nobody knows them.
 	b, err := output(ctx, c, maxPassed, "hostname", "-f")
+	var failed *FailedError
+	if errors.As(err, &failed) && failed.Status > 0 {
+		b, err = output(ctx, c, maxPassed, "hostname")
+	}
 	if err != nil {
 		return out, err
 	}
@@ -383,6 +389,8 @@ func (z Zone) Changes(t Target) []Change {
 			continue
 		}
 		if !after.same(r) {
+			// If somebody goes back, others notice that soon, too.
+			after.TTL = min(after.TTL, ShortTTL)
 			change(&r, &after)
 		}
 	}

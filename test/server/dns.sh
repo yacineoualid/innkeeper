@@ -212,7 +212,7 @@ dns_says() {
 	local domain got
 	domain=$(awk -F. '{print $(NF - 1) "." $NF}' <<<"$1")
 	grep -q "^lead $domain " "$state/world" || echo "lead $domain ns1.old.iktest ns2.old.iktest" >>"$state/world"
-	echo "old $1 $2 $3" >>"$state/world"
+	grep -qxF "old $1 $2 $3" "$state/world" || echo "old $1 $2 $3" >>"$state/world"
 	got=$(dig +short +time=3 "$1" "$2" | tr -d '"')
 	if [[ $got == "$3" ]]; then ok "$1 has a record $2: $3"; else fail "$2 of $1: ${got:-nothing}, want $3"; fi
 }

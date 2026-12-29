@@ -4103,9 +4103,9 @@ async function removeMoved(project: string, uid: string) {
 }
 
 // ADR-0063. The old server is a copy of this system that says it has cPanel (source.sh).
-test("brings the accounts of a running server here, and what changes there meanwhile", async () => {
+test("brings the accounts of a running server here, and switches them over", async () => {
   test.skip(!canCheckSystem || siteState !== "Ready", "IK_SYSTEM_CHECK is not set, or no edge");
-  test.setTimeout(25 * 60_000);
+  test.setTimeout(45 * 60_000);
   const { host, first: gero, second: hedi } = running;
   const both = [gero.name, "0", gero.domain, hedi.name, hedi.domain];
   systemCheck("source-plant", ...both);
@@ -4180,7 +4180,7 @@ test("brings the accounts of a running server here, and what changes there meanw
     await expect(row(a.name).getByText("Here, not live", { exact: true })).toBeVisible({
       timeout: 6 * 60_000,
     });
-    await page.getByRole("link", { name: `Show ${a.name}` }).click();
+    await page.getByRole("link", { name: `Show it: ${a.name}` }).click();
     await expect(changes.getByText(`newcomer@${a.domain}`)).toBeVisible();
     await expect(changes.getByText(`${a.name}_later`).first()).toBeVisible();
     await expect(changes.getByText(`later-${a.domain}`).first()).toBeVisible();
@@ -4192,12 +4192,91 @@ test("brings the accounts of a running server here, and what changes there meanw
   systemCheck("source-changed", hedi.name, hedis, hedi.domain);
   systemCheck("source-traps", hedi.name, hedis, hedi.domain, gero.name);
 
-  // From now on, what people do here counts, and nothing is fetched into it any more.
+  // ADR-0064. Both look as they do over there. The DNS of one is with somebody else.
+  systemCheck("dns-says", gero.name, geros, gero.domain, "A", "11.22.44.44");
+  await page.goto(serverUrl);
+  for (const a of [gero, hedi]) {
+    await expect(row(a.name).getByText("The same", { exact: true })).toBeVisible({
+      timeout: 3 * 60_000,
+    });
+  }
   await page.goto(moveUrl);
-  await goLive();
+  await page.getByRole("button", { name: "Get ready", exact: true }).click();
+  const records = page.getByRole("list", { name: `What changes in the DNS on ${host}` });
+  await confirmIfAsked(
+    () => expect(records.getByText(gero.domain).first()).toBeVisible({ timeout: 10_000 }),
+    60_000,
+  );
+  await expect(page.getByText(/^The records are ready since/)).toBeVisible({ timeout: 60_000 });
+  await expectAccessible(page, "a project before its switch");
+
+  // Visitors order something all the while. Nothing may be lost, and nobody may see an error.
+  systemCheck("source-visitors", gero.name, "0", gero.domain);
+  const switchOver = async (name: string, overwrite = false) => {
+    await page.getByRole("button", { name: `Switch ${name} over` }).click();
+    const dialog = page.getByRole("dialog", { name: `Switch ${name} over?` });
+    if (overwrite) await dialog.getByLabel("Overwrite what was written here").check();
+    await expectAccessible(page, "switching an account over");
+    await dialog.getByRole("button", { name: "Switch over now" }).click();
+    await confirmIfAsked(() => expect(dialog).toBeHidden({ timeout: 5_000 }), 60_000);
+  };
+  const switched = page.getByText(/^It was switched over on/);
+  await switchOver(gero.name);
+  await expect(switched).toBeVisible({ timeout: 8 * 60_000 });
+  await expect(page.getByText("Not all of it worked")).toHaveCount(0);
+  await expect(page.getByText("This could not be done")).toHaveCount(0);
+  systemCheck("source-orders", gero.name, geros, gero.domain);
+  systemCheck("source-led", gero.name, geros, gero.domain, "panel");
   systemCheck("source-live", gero.name, geros, gero.domain);
+
+  // Whoever has the DNS elsewhere reads what to change.
+  const domains = page.getByRole("list", { name: "Where its domains lead" });
+  await expect(async () => {
+    await page.reload();
+    await expect(domains.getByText(gero.domain, { exact: true })).toBeVisible({ timeout: 5_000 });
+  }).toPass({ timeout: 2 * 60_000 });
+  await page.getByRole("button", { name: "Read the letter" }).click();
+  await expect(page.getByLabel("Text", { exact: true })).toHaveValue(
+    /A record of gero\.iktest\n {4}now: {2}11\.22\.44\.44\n {4}then: 192\.0\.2\.10\n/,
+  );
+  await expectAccessible(page, "the letter about the DNS");
+  await page.getByRole("button", { name: "Close", exact: true }).first().click();
+  await expectAccessible(page, "a project after its switch");
+
+  // The other one has a program that only works over there. So its old site goes on.
+  systemCheck("source-tied", hedi.name, "0", hedi.domain);
+  await page.goto(serverUrl);
+  await page.getByRole("link", { name: `Show it: ${hedi.name}` }).click();
+  await switchOver(hedi.name);
+  await expect(page.getByText("It did not work the last time")).toBeVisible({
+    timeout: 8 * 60_000,
+  });
+  await expect(page.getByText(`${hedi.domain} has an error on this server`)).toBeVisible();
+  systemCheck("source-stays", hedi.name, hedis, hedi.domain);
+
+  // Back again, and what was written here since is said before.
+  await page.goto(moveUrl);
+  await page.getByRole("button", { name: "Go back", exact: true }).click();
+  const back = page.getByRole("dialog", { name: `Go back to ${host}?` });
+  await expect(back.getByText(/files?, such as/)).toBeVisible({ timeout: 60_000 });
+  await expect(back.getByText(/messages? in info@gero\.iktest/)).toBeVisible();
+  await expectAccessible(page, "going back to the old server");
+  await back.getByRole("button", { name: "Go back", exact: true }).click();
+  await confirmIfAsked(() => expect(back).toBeHidden({ timeout: 5_000 }), 60_000);
+  await expect(page.getByText("It is here, and not live yet")).toBeVisible({ timeout: 5 * 60_000 });
+  systemCheck("source-back", gero.name, geros, gero.domain);
+
+  // Once more, with an older cPanel. By now, the project here has something that is not there.
+  systemCheck("source-older", gero.name, "0");
+  await switchOver(gero.name, true);
+  await expect(switched).toBeVisible({ timeout: 8 * 60_000 });
+  systemCheck("source-led", gero.name, geros, gero.domain, "rules");
+
+  // From now on, what people do here counts, and nothing is fetched into it any more.
   await page.goto(serverUrl);
   await expect(page.getByLabel(`Choose ${gero.name}`, { exact: true })).toBeDisabled();
+  await expect(page.getByText("Who still needs this server")).toBeVisible();
+  await expectAccessible(page, "an old server that leads on");
   await page.getByRole("button", { name: "Forget this server" }).click();
   await page.getByRole("button", { name: "Forget it" }).click();
   await confirmIfAsked(

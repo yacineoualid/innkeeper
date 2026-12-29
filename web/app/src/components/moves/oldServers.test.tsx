@@ -322,7 +322,7 @@ describe("OldServerPage", () => {
     expect(list.getByText("bert.example is here already.")).toBeInTheDocument();
     expect(list.getByText("its files are being fetched, 1.0 MiB")).toBeInTheDocument();
     expect(list.getByRole("checkbox", { name: "Choose dora" })).toBeDisabled();
-    expect(list.getByRole("link", { name: "Show carl" })).toHaveAttribute(
+    expect(list.getByRole("link", { name: "Show it: carl" })).toHaveAttribute(
       "href",
       "/console/moves/m-carl",
     );

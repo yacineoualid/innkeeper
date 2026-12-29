@@ -210,6 +210,27 @@ func TestCompare(t *testing.T) {
 	}
 }
 
+// A server that looked at the sites last while their data was still to come has not opened
+// them for us yet.
+func TestCompareWaits(t *testing.T) {
+	b, s, id := newOldBed(t, person("bert", "bert.example"))
+	b.confirmed(s, id)
+	b.both.found = &comparison.Result{}
+	b.here(s, id, "bert")
+	b.reported()
+	b.exec(`UPDATE node_objects SET state = 'degraded', reason = 'Restoring' WHERE kind = 'site'`)
+	b.steps(6)
+	state := func() string { return b.text(`SELECT state FROM move_comparisons`) }
+	if got := state(); got != "waiting" {
+		t.Errorf("while its data is to come: %s", got)
+	}
+	b.exec(`UPDATE node_objects SET state = 'ready', reason = '' WHERE kind = 'site'`)
+	b.steps(6)
+	if got := state(); got != "compared" {
+		t.Errorf("then: %s", got)
+	}
+}
+
 // Three at a time, and one that is not here is not compared.
 func TestCompareMany(t *testing.T) {
 	b, s, id := newOldBed(t, person("anna", "anna.example"), person("bert", "bert.example"), person("carl", "carl.example"), person("dora", "dora.example"), person("emil", "emil.example"))

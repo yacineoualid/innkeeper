@@ -70,6 +70,8 @@ type Account struct {
 	Suspended bool
 	// Home is where the home was; empty for /home/USER.
 	Home string
+	// IP is the address of its sites there; empty for the one above.
+	IP string
 	// MySQL8 has the databases come from MySQL 8 instead of MariaDB.
 	MySQL8 bool
 
@@ -174,6 +176,8 @@ func (a Account) Names() []string {
 
 func (a Account) home() string { return cmp.Or(a.Home, "/home/"+a.User) }
 
+func (a Account) ip() string { return cmp.Or(a.IP, IP) }
+
 // contents returns the archive's files by their path. A name that ends with /
 // is a folder.
 func (a Account) contents() map[string]string {
@@ -187,7 +191,7 @@ func (a Account) contents() map[string]string {
 	}
 	kv := []string{
 		"BWLIMIT=unlimited", "CONTACTEMAIL=" + a.Contact, "CONTACTEMAIL2=", "DEMO=0", "DNS=" + a.Domain, "FEATURELIST=default",
-		"HASCGI=0", "HASDKIM=1", "HASSPF=1", "IP=" + IP, "LANG=english", "LOCALE=en", "MAILBOX_FORMAT=maildir", "MAXPOP=unlimited",
+		"HASCGI=0", "HASDKIM=1", "HASSPF=1", "IP=" + a.ip(), "LANG=english", "LOCALE=en", "MAILBOX_FORMAT=maildir", "MAXPOP=unlimited",
 		"MAXSQL=10", "MAX_EMAIL_PER_HOUR=0", "MTIME=1700000000", "OWNER=" + a.Owner, "PLAN=" + a.Plan, "RS=jupiter",
 		fmt.Sprintf("STARTDATE=%d", a.Since.Unix()), "USER=" + a.User,
 	}
@@ -255,7 +259,7 @@ func (a Account) web(f map[string]string) {
 	site := func(name, folder string, aliases []string) {
 		slices.Sort(aliases)
 		f["userdata/"+name] = "---\ndocumentroot: " + a.home() + "/" + folder + "\ngroup: " + a.User + "\nhascgi: 0\nhomedir: " + a.home() +
-			"\nip: " + IP + "\nowner: " + a.Owner + "\nphpversion: " + a.PHP + "\nport: 80\nserveradmin: webmaster@" + name +
+			"\nip: " + a.ip() + "\nowner: " + a.Owner + "\nphpversion: " + a.PHP + "\nport: 80\nserveradmin: webmaster@" + name +
 			"\nserveralias: " + strings.Join(aliases, " ") + "\nservername: " + name + "\nusecanonicalname: Off\nuser: " + a.User + "\n"
 		f["userdata/"+name+"_SSL"] = strings.Replace(f["userdata/"+name], "port: 80", "port: 443", 1)
 		f["userdata/"+name+".cache"] = "\x04\x11"
@@ -277,7 +281,7 @@ func (a Account) web(f map[string]string) {
 		site(via, d, []string{d, "www." + d, "www." + via})
 	}
 	for _, d := range slices.Concat([]string{a.Domain}, a.Addons, a.Parked) {
-		f["dnszones/"+d+".db"] = zone(d)
+		f["dnszones/"+d+".db"] = zone(d, a.ip())
 		key := Certificate(d, "www."+d)
 		f["apache_tls/"+d] = key
 		f["domainkeys/private/"+d], f["domainkeys/public/"+d] = signingKey()
@@ -319,14 +323,14 @@ foreach ($db->query('SELECT name FROM guests ORDER BY id') as $row) {
 }
 `
 
-func zone(d string) string {
+func zone(d, ip string) string {
 	return "; cPanel first:110.0.5 latest:110.0.5\n; Zone file for " + d + "\n$TTL 14400\n" +
 		d + ".\t86400\tIN\tSOA\tns1.host.example.\troot.host.example.\t(\n\t\t2026122801 ;Serial Number\n\t\t3600 ;refresh\n\t\t1800 ;retry\n\t\t1209600 ;expire\n\t\t86400 ;minimum\n\t)\n" +
 		d + ".\t86400\tIN\tNS\tns1.host.example.\n" + d + ".\t86400\tIN\tNS\tns2.host.example.\n" +
-		d + ".\t14400\tIN\tA\t" + IP + "\n" + d + ".\t14400\tIN\tMX\t0\t" + d + ".\n" +
-		"mail\t14400\tIN\tCNAME\t" + d + ".\nwww\t14400\tIN\tCNAME\t" + d + ".\nftp\t14400\tIN\tA\t" + IP + "\n" +
-		"cpanel\t14400\tIN\tA\t" + IP + "\nwebmail\t14400\tIN\tA\t" + IP + "\nshop\t14400\tIN\tCNAME\tshops.example.net.\n" +
-		d + ".\t14400\tIN\tTXT\t\"v=spf1 +a +mx +ip4:" + IP + " ~all\"\n" +
+		d + ".\t14400\tIN\tA\t" + ip + "\n" + d + ".\t14400\tIN\tMX\t0\t" + d + ".\n" +
+		"mail\t14400\tIN\tCNAME\t" + d + ".\nwww\t14400\tIN\tCNAME\t" + d + ".\nftp\t14400\tIN\tA\t" + ip + "\n" +
+		"cpanel\t14400\tIN\tA\t" + ip + "\nwebmail\t14400\tIN\tA\t" + ip + "\nshop\t14400\tIN\tCNAME\tshops.example.net.\n" +
+		d + ".\t14400\tIN\tTXT\t\"v=spf1 +a +mx +ip4:" + ip + " ~all\"\n" +
 		d + ".\t14400\tIN\tTXT\t\"some-verification=abc123\"\n" +
 		"default._domainkey\t14400\tIN\tTXT\t\"v=DKIM1; k=rsa; p=MIIB\"\n"
 }
