@@ -27,7 +27,8 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-// Look is a member of the staff who looks at the panel as a customer sees it.
+// Look is a member of the staff, or of a reseller's people, who looks at the panel as a customer sees
+// it.
 type Look struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -131,7 +132,12 @@ type Customer struct {
 	// Until when it is new. Unset for one whom the host knows.
 	NewUntil *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=new_until,json=newUntil,proto3" json:"new_until,omitempty"`
 	// The brand by which it knows the host (ADR-0067).
-	BrandId       string `protobuf:"bytes,8,opt,name=brand_id,json=brandId,proto3" json:"brand_id,omitempty"`
+	BrandId string `protobuf:"bytes,8,opt,name=brand_id,json=brandId,proto3" json:"brand_id,omitempty"`
+	// The reseller who looks after it; empty for the host.
+	ResellerId string `protobuf:"bytes,9,opt,name=reseller_id,json=resellerId,proto3" json:"reseller_id,omitempty"`
+	// Whether it is a reseller itself, and how many customers it has then.
+	Reseller      bool  `protobuf:"varint,10,opt,name=reseller,proto3" json:"reseller,omitempty"`
+	Customers     int32 `protobuf:"varint,11,opt,name=customers,proto3" json:"customers,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -220,6 +226,27 @@ func (x *Customer) GetBrandId() string {
 		return x.BrandId
 	}
 	return ""
+}
+
+func (x *Customer) GetResellerId() string {
+	if x != nil {
+		return x.ResellerId
+	}
+	return ""
+}
+
+func (x *Customer) GetReseller() bool {
+	if x != nil {
+		return x.Reseller
+	}
+	return false
+}
+
+func (x *Customer) GetCustomers() int32 {
+	if x != nil {
+		return x.Customers
+	}
+	return 0
 }
 
 type SetCustomerKnownRequest struct {
@@ -319,7 +346,9 @@ func (x *SetCustomerKnownResponse) GetCustomer() *Customer {
 }
 
 type ListCustomersRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Those of this reseller only. The staff can leave it empty, for all.
+	ResellerId    string `protobuf:"bytes,1,opt,name=reseller_id,json=resellerId,proto3" json:"reseller_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -352,6 +381,13 @@ func (x *ListCustomersRequest) ProtoReflect() protoreflect.Message {
 // Deprecated: Use ListCustomersRequest.ProtoReflect.Descriptor instead.
 func (*ListCustomersRequest) Descriptor() ([]byte, []int) {
 	return file_innkeeper_customer_v1_customer_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *ListCustomersRequest) GetResellerId() string {
+	if x != nil {
+		return x.ResellerId
+	}
+	return ""
 }
 
 type ListCustomersResponse struct {
@@ -400,12 +436,14 @@ func (x *ListCustomersResponse) GetCustomers() []*Customer {
 
 type CreateCustomerRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// 1 to 100 characters, and no other customer's.
+	// 1 to 100 characters, and that of no other customer of the same reseller, or of the host.
 	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
 	// The address of its first owner, who gets an invitation.
 	OwnerEmail string `protobuf:"bytes,2,opt,name=owner_email,json=ownerEmail,proto3" json:"owner_email,omitempty"`
 	// The brand by which it is to know the host; empty for the first.
-	BrandId       string `protobuf:"bytes,3,opt,name=brand_id,json=brandId,proto3" json:"brand_id,omitempty"`
+	BrandId string `protobuf:"bytes,3,opt,name=brand_id,json=brandId,proto3" json:"brand_id,omitempty"`
+	// The reseller whose customer it is; empty for the host's own. Then it has that one's brand.
+	ResellerId    string `protobuf:"bytes,4,opt,name=reseller_id,json=resellerId,proto3" json:"reseller_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -457,6 +495,13 @@ func (x *CreateCustomerRequest) GetOwnerEmail() string {
 func (x *CreateCustomerRequest) GetBrandId() string {
 	if x != nil {
 		return x.BrandId
+	}
+	return ""
+}
+
+func (x *CreateCustomerRequest) GetResellerId() string {
+	if x != nil {
+		return x.ResellerId
 	}
 	return ""
 }
@@ -2214,7 +2259,7 @@ const file_innkeeper_customer_v1_customer_proto_rawDesc = "" +
 	"\x06reason\x18\x03 \x01(\tR\x06reason\x125\n" +
 	"\bbegan_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\abeganAt\x123\n" +
 	"\aends_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\x06endsAt\x12,\n" +
-	"\x04face\x18\x06 \x01(\v2\x18.innkeeper.brand.v1.FaceR\x04face\"\x89\x02\n" +
+	"\x04face\x18\x06 \x01(\v2\x18.innkeeper.brand.v1.FaceR\x04face\"\xe4\x02\n" +
 	"\bCustomer\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x129\n" +
@@ -2224,20 +2269,29 @@ const file_innkeeper_customer_v1_customer_proto_rawDesc = "" +
 	"\x06people\x18\x05 \x01(\x05R\x06people\x12\x16\n" +
 	"\x06owners\x18\x06 \x03(\tR\x06owners\x127\n" +
 	"\tnew_until\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\bnewUntil\x12\x19\n" +
-	"\bbrand_id\x18\b \x01(\tR\abrandId\"E\n" +
+	"\bbrand_id\x18\b \x01(\tR\abrandId\x12\x1f\n" +
+	"\vreseller_id\x18\t \x01(\tR\n" +
+	"resellerId\x12\x1a\n" +
+	"\breseller\x18\n" +
+	" \x01(\bR\breseller\x12\x1c\n" +
+	"\tcustomers\x18\v \x01(\x05R\tcustomers\"E\n" +
 	"\x17SetCustomerKnownRequest\x12\x14\n" +
 	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\rR\x02id\x12\x14\n" +
 	"\x05known\x18\x02 \x01(\bR\x05known\"W\n" +
 	"\x18SetCustomerKnownResponse\x12;\n" +
-	"\bcustomer\x18\x01 \x01(\v2\x1f.innkeeper.customer.v1.CustomerR\bcustomer\"\x16\n" +
-	"\x14ListCustomersRequest\"V\n" +
+	"\bcustomer\x18\x01 \x01(\v2\x1f.innkeeper.customer.v1.CustomerR\bcustomer\"=\n" +
+	"\x14ListCustomersRequest\x12%\n" +
+	"\vreseller_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x14R\n" +
+	"resellerId\"V\n" +
 	"\x15ListCustomersResponse\x12=\n" +
-	"\tcustomers\x18\x01 \x03(\v2\x1f.innkeeper.customer.v1.CustomerR\tcustomers\"m\n" +
+	"\tcustomers\x18\x01 \x03(\v2\x1f.innkeeper.customer.v1.CustomerR\tcustomers\"\x94\x01\n" +
 	"\x15CreateCustomerRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1f\n" +
 	"\vowner_email\x18\x02 \x01(\tR\n" +
 	"ownerEmail\x12\x1f\n" +
-	"\bbrand_id\x18\x03 \x01(\tB\x04\x98\xf4\x18\fR\abrandId\"\xb0\x01\n" +
+	"\bbrand_id\x18\x03 \x01(\tB\x04\x98\xf4\x18\fR\abrandId\x12%\n" +
+	"\vreseller_id\x18\x04 \x01(\tB\x04\x98\xf4\x18\x14R\n" +
+	"resellerId\"\xb0\x01\n" +
 	"\x16CreateCustomerResponse\x12;\n" +
 	"\bcustomer\x18\x01 \x01(\v2\x1f.innkeeper.customer.v1.CustomerR\bcustomer\x12G\n" +
 	"\n" +
@@ -2258,7 +2312,7 @@ const file_innkeeper_customer_v1_customer_proto_rawDesc = "" +
 	"\x11BeginLookResponse\x12/\n" +
 	"\x04look\x18\x01 \x01(\v2\x1b.innkeeper.customer.v1.LookR\x04look\"&\n" +
 	"\x0eEndLookRequest\x12\x14\n" +
-	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\fR\x02id\"\x11\n" +
+	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\tR\x02id\"\x11\n" +
 	"\x0fEndLookResponse\"9\n" +
 	"\x10ListLooksRequest\x12%\n" +
 	"\vcustomer_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\rR\n" +
@@ -2365,22 +2419,22 @@ const file_innkeeper_customer_v1_customer_proto_rawDesc = "" +
 	"customerId\x12\x1d\n" +
 	"\n" +
 	"project_id\x18\x02 \x01(\tR\tprojectId\"\x0f\n" +
-	"\rLeaveResponse2\xb9\t\n" +
-	"\x0fCustomerService\x12\x9c\x01\n" +
-	"\rListCustomers\x12+.innkeeper.customer.v1.ListCustomersRequest\x1a,.innkeeper.customer.v1.ListCustomersResponse\"0\xd2\xf3\x18\x0ecustomers.read\xea\xf3\x18\x17\n" +
+	"\rLeaveResponse2\xd1\t\n" +
+	"\x0fCustomerService\x12\xa0\x01\n" +
+	"\rListCustomers\x12+.innkeeper.customer.v1.ListCustomersRequest\x1a,.innkeeper.customer.v1.ListCustomersResponse\"4\xd2\xf3\x18\x0ecustomers.read\xea\xf3\x18\x17\n" +
 	"\tcustomers\x12\n" +
-	"/customers\x90\x02\x01\x12\xa2\x01\n" +
-	"\x0eCreateCustomer\x12,.innkeeper.customer.v1.CreateCustomerRequest\x1a-.innkeeper.customer.v1.CreateCustomerResponse\"3\xd2\xf3\x18\x10customers.manage\xd8\xf3\x18\x01\xea\xf3\x18\x17\n" +
+	"/customers\xf0\xf3\x18\x01\x90\x02\x01\x12\xa6\x01\n" +
+	"\x0eCreateCustomer\x12,.innkeeper.customer.v1.CreateCustomerRequest\x1a-.innkeeper.customer.v1.CreateCustomerResponse\"7\xd2\xf3\x18\x10customers.manage\xd8\xf3\x18\x01\xea\xf3\x18\x17\n" +
 	"\tcustomers\x1a\n" +
-	"/customers\x12\xa3\x01\n" +
-	"\x0eRenameCustomer\x12,.innkeeper.customer.v1.RenameCustomerRequest\x1a-.innkeeper.customer.v1.RenameCustomerResponse\"4\xd2\xf3\x18\x10customers.manage\xea\xf3\x18\x1c\n" +
-	"\tcustomers*\x0f/customers/{id}\x12\xaf\x01\n" +
+	"/customers\xf0\xf3\x18\x01\x12\xa7\x01\n" +
+	"\x0eRenameCustomer\x12,.innkeeper.customer.v1.RenameCustomerRequest\x1a-.innkeeper.customer.v1.RenameCustomerResponse\"8\xd2\xf3\x18\x10customers.manage\xea\xf3\x18\x1c\n" +
+	"\tcustomers*\x0f/customers/{id}\xf0\xf3\x18\x01\x12\xaf\x01\n" +
 	"\x10SetCustomerKnown\x12..innkeeper.customer.v1.SetCustomerKnownRequest\x1a/.innkeeper.customer.v1.SetCustomerKnownResponse\":\xd2\xf3\x18\x10customers.manage\xea\xf3\x18\"\n" +
-	"\tcustomers\"\x15/customers/{id}/known\x12\xa7\x01\n" +
-	"\x0eRemoveCustomer\x12,.innkeeper.customer.v1.RemoveCustomerRequest\x1a-.innkeeper.customer.v1.RemoveCustomerResponse\"8\xd2\xf3\x18\x10customers.manage\xd8\xf3\x18\x01\xea\xf3\x18\x1c\n" +
-	"\tcustomers2\x0f/customers/{id}\x12r\n" +
-	"\tBeginLook\x12'.innkeeper.customer.v1.BeginLookRequest\x1a(.innkeeper.customer.v1.BeginLookResponse\"\x12\xd2\xf3\x18\x0ecustomers.read\x12l\n" +
-	"\aEndLook\x12%.innkeeper.customer.v1.EndLookRequest\x1a&.innkeeper.customer.v1.EndLookResponse\"\x12\xd2\xf3\x18\x0ecustomers.read\x12~\n" +
+	"\tcustomers\"\x15/customers/{id}/known\x12\xab\x01\n" +
+	"\x0eRemoveCustomer\x12,.innkeeper.customer.v1.RemoveCustomerRequest\x1a-.innkeeper.customer.v1.RemoveCustomerResponse\"<\xd2\xf3\x18\x10customers.manage\xd8\xf3\x18\x01\xea\xf3\x18\x1c\n" +
+	"\tcustomers2\x0f/customers/{id}\xf0\xf3\x18\x01\x12v\n" +
+	"\tBeginLook\x12'.innkeeper.customer.v1.BeginLookRequest\x1a(.innkeeper.customer.v1.BeginLookResponse\"\x16\xd2\xf3\x18\x0ecustomers.read\xf0\xf3\x18\x01\x12p\n" +
+	"\aEndLook\x12%.innkeeper.customer.v1.EndLookRequest\x1a&.innkeeper.customer.v1.EndLookResponse\"\x16\xd2\xf3\x18\x0ecustomers.read\xf0\xf3\x18\x01\x12~\n" +
 	"\vMoveProject\x12).innkeeper.customer.v1.MoveProjectRequest\x1a*.innkeeper.customer.v1.MoveProjectResponse\"\x18\xd2\xf3\x18\x10customers.manage\xd8\xf3\x18\x012\xea\b\n" +
 	"\rPeopleService\x12u\n" +
 	"\n" +

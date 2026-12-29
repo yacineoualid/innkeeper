@@ -72,7 +72,7 @@ var scoped = []optionsv1.Names{
 	optionsv1.Names_NAMES_PROJECT, optionsv1.Names_NAMES_SITE, optionsv1.Names_NAMES_PROCESS, optionsv1.Names_NAMES_CONTAINER_APP,
 	optionsv1.Names_NAMES_DATABASE, optionsv1.Names_NAMES_DATABASE_USER, optionsv1.Names_NAMES_SSH_KEY, optionsv1.Names_NAMES_BACKUP,
 	optionsv1.Names_NAMES_CUSTOMER, optionsv1.Names_NAMES_INVITATION, optionsv1.Names_NAMES_ZONE, optionsv1.Names_NAMES_MAIL_DOMAIN, optionsv1.Names_NAMES_MAILBOX,
-	optionsv1.Names_NAMES_PROGRAM, optionsv1.Names_NAMES_FTP_ACCOUNT,
+	optionsv1.Names_NAMES_PROGRAM, optionsv1.Names_NAMES_FTP_ACCOUNT, optionsv1.Names_NAMES_RESELLER,
 }
 
 // about reports whether a method is about a project or something in one, or
@@ -146,7 +146,11 @@ func fill(m protoreflect.Message, t things, depth int) {
 			continue
 		}
 		if id, ok := t[namesOf(fd)]; ok {
-			m.Set(fd, protoreflect.ValueOfString(id))
+			if fd.IsList() {
+				m.Mutable(fd).List().Append(protoreflect.ValueOfString(id))
+			} else {
+				m.Set(fd, protoreflect.ValueOfString(id))
+			}
 			continue
 		}
 		if fd.Message() == nil || fd.IsMap() || depth == 4 || !strings.HasPrefix(string(fd.Message().FullName()), "innkeeper.") {
@@ -187,6 +191,8 @@ type hotel struct {
 	keys map[string]string
 	// routes are what there is beside the API.
 	routes map[string]http.Handler
+	// node and place are where projects and their backups are.
+	node, place uuid.UUID
 }
 
 func (h *hotel) one(sql string, args ...any) uuid.UUID {
@@ -373,6 +379,7 @@ func newHotel(t *testing.T) (h *hotel, annas, berts, berts2 things) {
 	h.one(`INSERT INTO project_members (account_id, user_id, role, created_at) VALUES ($1, $2, 'member', now()) RETURNING user_id`,
 		berts[optionsv1.Names_NAMES_PROJECT], h.person("gus"))
 	h.person("nobody")
+	h.node, h.place = node, place
 	return h, annas, berts, berts2
 }
 
@@ -394,6 +401,16 @@ func TestStrangers(t *testing.T) {
 		switch {
 		case m.rule.Permission == "":
 			continue // everybody's, or about one's own account
+		case m.rule.Resellers:
+			// For the people of a reseller, and to others as if there were no such thing.
+			for _, who := range []string{"anna", "nobody", "gus"} {
+				if a := h.call(who, m, request(t, m, berts)); m.about() && !a.refused() || !m.about() && a.code == "" && strings.Contains(a.body, "berts") {
+					t.Errorf("%s, for resellers, as %s = %+v", m.name(), who, a)
+				}
+				if a := h.call(who, m, []byte("{}")); a.code == "" && len(m.names) > 0 && !slices.Contains(m.names, optionsv1.Names_NAMES_OWN) {
+					t.Errorf("%s, for resellers, with no ID as %s answers %s", m.name(), who, a.body)
+				}
+			}
 		case !m.forAll:
 			staffs++
 			for _, who := range []string{"anna", "nobody"} {

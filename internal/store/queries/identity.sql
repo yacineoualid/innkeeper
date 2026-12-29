@@ -44,8 +44,8 @@ SELECT * FROM users WHERE brand_id = @brand_id AND lower(email) = lower(@email) 
 SELECT id FROM users WHERE id = @id FOR UPDATE;
 
 -- name: InsertOrganization :one
-INSERT INTO organizations (name, kind, brand_id, created_at)
-VALUES (@name, @kind, @brand_id, @now)
+INSERT INTO organizations (name, kind, brand_id, reseller_id, created_at)
+VALUES (@name, @kind, @brand_id, sqlc.narg('reseller_id'), @now)
 RETURNING *;
 
 -- name: InsertMembership :exec

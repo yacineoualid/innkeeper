@@ -107,6 +107,7 @@ var (
 	errFirstHost  = connect.NewError(connect.CodeInvalidArgument, "the address of the first brand comes from the installer: the guide says how to change it")
 	errPeople     = connect.NewError(connect.CodeFailedPrecondition, "it has customers, or people with an account: give them another brand first")
 	errOrdering   = connect.NewError(connect.CodeFailedPrecondition, "somebody is ordering at its address: see to the orders that wait, and try it again tomorrow")
+	errResellers  = connect.NewError(connect.CodeFailedPrecondition, "a reseller looks after this customer, who has the brand that goes with that")
 	errMailboxes  = connect.NewError(connect.CodeFailedPrecondition, "its customers write to a mailbox of the support: disconnect that first, or give it to another brand")
 	errNoName     = connect.NewError(connect.CodeFailedPrecondition, "your own panel has no name yet, such as panel.example.com, and so no other one can have any: run the installer again on the server with --domain")
 	errTooMany    = connect.NewError(connect.CodeResourceExhausted, "there are 1,000 brands already")
@@ -674,66 +675,97 @@ func (s *Service) Run(ctx context.Context) {
 
 // GiveCustomer implements the BrandService.
 func (s *Service) GiveCustomer(ctx context.Context, req *brandv1.GiveCustomerRequest) (*brandv1.GiveCustomerResponse, error) {
-	by, err := callerOf(ctx)
-	if err != nil {
-		return nil, err
-	}
 	id, err1 := uuid.Parse(req.GetCustomerId())
 	to, err2 := uuid.Parse(req.GetBrandId())
 	if err1 != nil || err2 != nil {
 		return nil, errNoCustomer
 	}
 	out := &brandv1.GiveCustomerResponse{}
-	err = s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
-		if _, err := q.LockBrand(ctx, to); store.IsNotFound(err) {
-			return errNoBrand
-		} else if err != nil {
-			return err
-		}
+	err := s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
 		org, err := q.LockCustomer(ctx, id)
 		if store.IsNotFound(err) {
 			return errNoCustomer
 		}
-		if err != nil || org.BrandID == to {
-			return err
-		}
-		brands, err := s.All(ctx, q)
 		if err != nil {
 			return err
 		}
-		people, err := q.PeopleOfBrandMove(ctx, db.PeopleOfBrandMoveParams{CustomerID: id, BrandID: to})
+		if org.ResellerID != nil {
+			return errResellers
+		}
+		// The customers of a reseller know the host by the same name.
+		theirs, err := q.LockCustomersOf(ctx, org.ID)
 		if err != nil {
 			return err
 		}
-		if err := q.SetBrandOfCustomer(ctx, db.SetBrandOfCustomerParams{ID: id, BrandID: to}); err != nil {
+		if out.NewPasskeys, err = s.Give(ctx, tx, q, org, to); err != nil {
 			return err
 		}
-		all := make([]person, 0, len(people))
-		for _, u := range people {
-			p, err := s.goOver(ctx, q, u, id, to)
+		for _, c := range theirs {
+			more, err := s.Give(ctx, tx, q, c, to)
 			if err != nil {
 				return err
 			}
-			if p != nil {
-				all = append(all, *p)
+			if more != nil {
+				if out.NewPasskeys == nil {
+					out.NewPasskeys = &brandv1.NewPasskeys{}
+				}
+				out.NewPasskeys.Emailed += more.GetEmailed()
+				out.NewPasskeys.NotReached = append(out.NewPasskeys.NotReached, more.GetNotReached()...)
 			}
 		}
-		if out.NewPasskeys, err = s.letInAnew(ctx, tx, q, by, all); err != nil {
-			return err
-		}
-		_, err = audit.Append(ctx, q, s.cfg.Now(), audit.Event{
-			Action: audit.ActionCustomerBrand, ActorUserID: &by.id, ActorIP: &by.ip, TargetType: "customer", TargetID: id.String(),
-			Details: map[string]string{"customer": org.Name, "to": Pick(brands, to).Name, "from": Pick(brands, org.BrandID).Name},
-		})
-		if err != nil {
-			return err
-		}
-		return s.cfg.Events.Publish(ctx, tx, jobs.Event{Type: EventCustomer, Subject: id.String()})
+		return nil
 	})
 	if err != nil {
 		return nil, s.fail(ctx, "give a customer another brand", err)
 	}
 	return out, nil
+}
+
+// Give has a customer, whom the transaction has locked, belong to a brand from now on, and its people
+// with it. It returns what becomes of their passkeys; nil if it belongs there already.
+func (s *Service) Give(ctx context.Context, tx pgx.Tx, q *db.Queries, org db.Organization, to uuid.UUID) (*brandv1.NewPasskeys, error) {
+	by, err := callerOf(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := q.LockBrand(ctx, to); store.IsNotFound(err) {
+		return nil, errNoBrand
+	} else if err != nil || org.BrandID == to {
+		return nil, err
+	}
+	brands, err := s.All(ctx, q)
+	if err != nil {
+		return nil, err
+	}
+	people, err := q.PeopleOfBrandMove(ctx, db.PeopleOfBrandMoveParams{CustomerID: org.ID, BrandID: to})
+	if err != nil {
+		return nil, err
+	}
+	if err := q.SetBrandOfCustomer(ctx, db.SetBrandOfCustomerParams{ID: org.ID, BrandID: to}); err != nil {
+		return nil, err
+	}
+	all := make([]person, 0, len(people))
+	for _, u := range people {
+		p, err := s.goOver(ctx, q, u, org.ID, to)
+		if err != nil {
+			return nil, err
+		}
+		if p != nil {
+			all = append(all, *p)
+		}
+	}
+	out, err := s.letInAnew(ctx, tx, q, by, all)
+	if err != nil {
+		return nil, err
+	}
+	_, err = audit.Append(ctx, q, s.cfg.Now(), audit.Event{
+		Action: audit.ActionCustomerBrand, ActorUserID: &by.id, ActorIP: &by.ip, TargetType: "customer", TargetID: org.ID.String(),
+		Details: map[string]string{"customer": org.Name, "to": Pick(brands, to).Name, "from": Pick(brands, org.BrandID).Name},
+	})
+	if err != nil {
+		return nil, err
+	}
+	return out, s.cfg.Events.Publish(ctx, tx, jobs.Event{Type: EventCustomer, Subject: org.ID.String()})
 }
 
 // EventCustomer is published when a customer belongs to another brand. Its subject is the

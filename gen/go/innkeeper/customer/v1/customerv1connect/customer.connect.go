@@ -134,9 +134,10 @@ var (
 
 // CustomerServiceClient is a client for the innkeeper.customer.v1.CustomerService service.
 type CustomerServiceClient interface {
-	// ListCustomers returns the customers, by name.
+	// ListCustomers returns the customers, by name: all of them, or those of a reseller.
 	ListCustomers(context.Context, *v1.ListCustomersRequest) (*v1.ListCustomersResponse, error)
-	// CreateCustomer adds a customer, and invites its first owner.
+	// CreateCustomer adds a customer, and invites its first owner. A reseller can add 50 at once, and
+	// then two an hour: each writes an email to an address that they enter.
 	CreateCustomer(context.Context, *v1.CreateCustomerRequest) (*v1.CreateCustomerResponse, error)
 	// RenameCustomer changes a customer's name.
 	RenameCustomer(context.Context, *v1.RenameCustomerRequest) (*v1.RenameCustomerResponse, error)
@@ -144,7 +145,8 @@ type CustomerServiceClient interface {
 	// now on: then they send less mail, and Innkeeper looks closer (ADR-0052).
 	SetCustomerKnown(context.Context, *v1.SetCustomerKnownRequest) (*v1.SetCustomerKnownResponse, error)
 	// RemoveCustomer removes a customer that has no projects. Its people lose
-	// their role in it; their accounts stay. FailedPrecondition if it has any.
+	// their role in it; their accounts stay. FailedPrecondition if it has any, or
+	// customers of its own.
 	RemoveCustomer(context.Context, *v1.RemoveCustomerRequest) (*v1.RemoveCustomerResponse, error)
 	// BeginLook lets the caller look at the panel as the customer sees it, for an
 	// hour. Calls that have the look's ID in the header Innkeeper-Look are
@@ -166,9 +168,10 @@ func NewCustomerServiceClient(client *connect.Client) CustomerServiceClient {
 
 // CustomerServiceHandler is an implementation of the innkeeper.customer.v1.CustomerService service.
 type CustomerServiceHandler interface {
-	// ListCustomers returns the customers, by name.
+	// ListCustomers returns the customers, by name: all of them, or those of a reseller.
 	ListCustomers(context.Context, *v1.ListCustomersRequest) (*v1.ListCustomersResponse, error)
-	// CreateCustomer adds a customer, and invites its first owner.
+	// CreateCustomer adds a customer, and invites its first owner. A reseller can add 50 at once, and
+	// then two an hour: each writes an email to an address that they enter.
 	CreateCustomer(context.Context, *v1.CreateCustomerRequest) (*v1.CreateCustomerResponse, error)
 	// RenameCustomer changes a customer's name.
 	RenameCustomer(context.Context, *v1.RenameCustomerRequest) (*v1.RenameCustomerResponse, error)
@@ -176,7 +179,8 @@ type CustomerServiceHandler interface {
 	// now on: then they send less mail, and Innkeeper looks closer (ADR-0052).
 	SetCustomerKnown(context.Context, *v1.SetCustomerKnownRequest) (*v1.SetCustomerKnownResponse, error)
 	// RemoveCustomer removes a customer that has no projects. Its people lose
-	// their role in it; their accounts stay. FailedPrecondition if it has any.
+	// their role in it; their accounts stay. FailedPrecondition if it has any, or
+	// customers of its own.
 	RemoveCustomer(context.Context, *v1.RemoveCustomerRequest) (*v1.RemoveCustomerResponse, error)
 	// BeginLook lets the caller look at the panel as the customer sees it, for an
 	// hour. Calls that have the look's ID in the header Innkeeper-Look are

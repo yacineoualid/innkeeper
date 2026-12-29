@@ -14,7 +14,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file innkeeper/options/v1/options.proto.
  */
 export const file_innkeeper_options_v1_options: GenFile = /*@__PURE__*/
-  fileDesc("CiJpbm5rZWVwZXIvb3B0aW9ucy92MS9vcHRpb25zLnByb3RvEhRpbm5rZWVwZXIub3B0aW9ucy52MSJwCgdQcm9ncmFtEgwKBGFyZWEYASABKAkSDQoDZ2V0GAIgASgJSAASDgoEcG9zdBgDIAEoCUgAEg0KA3B1dBgEIAEoCUgAEg8KBXBhdGNoGAUgASgJSAASEAoGZGVsZXRlGAYgASgJSABCBgoEcGF0aCIQCg5TdGVwVXBSZXF1aXJlZCIKCghMb29rT3ZlcipaCgZBY2Nlc3MSFgoSQUNDRVNTX1VOU1BFQ0lGSUVEEAASFAoQQUNDRVNTX1NJR05FRF9JThABEhEKDUFDQ0VTU19QVUJMSUMQAhIPCgtBQ0NFU1NfTk9ERRADKo8DCgVOYW1lcxIVChFOQU1FU19VTlNQRUNJRklFRBAAEhEKDU5BTUVTX1BST0pFQ1QQARIOCgpOQU1FU19TSVRFEAISEQoNTkFNRVNfUFJPQ0VTUxADEhcKE05BTUVTX0NPTlRBSU5FUl9BUFAQBBISCg5OQU1FU19EQVRBQkFTRRAFEhcKE05BTUVTX0RBVEFCQVNFX1VTRVIQBhIRCg1OQU1FU19TU0hfS0VZEAcSEAoMTkFNRVNfQkFDS1VQEAgSDQoJTkFNRVNfT1dOEAkSDgoKTkFNRVNfUEFSVBAKEhAKDE5BTUVTX1BVQkxJQxALEg8KC05BTUVTX1NUQUZGEAwSEgoOTkFNRVNfQ1VTVE9NRVIQDRIUChBOQU1FU19JTlZJVEFUSU9OEA4SDgoKTkFNRVNfWk9ORRAPEhUKEU5BTUVTX01BSUxfRE9NQUlOEBASEQoNTkFNRVNfTUFJTEJPWBAREhEKDU5BTUVTX1BST0dSQU0QEhIVChFOQU1FU19GVFBfQUNDT1VOVBATOlYKBmFjY2VzcxIeLmdvb2dsZS5wcm90b2J1Zi5NZXRob2RPcHRpb25zGLmOAyABKA4yHC5pbm5rZWVwZXIub3B0aW9ucy52MS5BY2Nlc3NSBmFjY2VzczpACgpwZXJtaXNzaW9uEh4uZ29vZ2xlLnByb3RvYnVmLk1ldGhvZE9wdGlvbnMYuo4DIAEoCVIKcGVybWlzc2lvbjo5CgdzdGVwX3VwEh4uZ29vZ2xlLnByb3RvYnVmLk1ldGhvZE9wdGlvbnMYu44DIAEoCFIGc3RlcFVwOjIKA293bhIeLmdvb2dsZS5wcm90b2J1Zi5NZXRob2RPcHRpb25zGLyOAyABKAhSA293bjpZCgdwcm9ncmFtEh4uZ29vZ2xlLnByb3RvYnVmLk1ldGhvZE9wdGlvbnMYvY4DIAEoCzIdLmlubmtlZXBlci5vcHRpb25zLnYxLlByb2dyYW1SB3Byb2dyYW06UgoFbmFtZXMSHS5nb29nbGUucHJvdG9idWYuRmllbGRPcHRpb25zGMOOAyABKA4yGy5pbm5rZWVwZXIub3B0aW9ucy52MS5OYW1lc1IFbmFtZXM6PgoKc3RhZmZfb25seRIdLmdvb2dsZS5wcm90b2J1Zi5GaWVsZE9wdGlvbnMYxI4DIAEoCFIJc3RhZmZPbmx5QuMBChhjb20uaW5ua2VlcGVyLm9wdGlvbnMudjFCDE9wdGlvbnNQcm90b1ABWkdnaXRodWIuY29tL3lhY2luZW91YWxpZC9pbm5rZWVwZXIvZ2VuL2dvL2lubmtlZXBlci9vcHRpb25zL3YxO29wdGlvbnN2MaICA0lPWKoCFElubmtlZXBlci5PcHRpb25zLlYxygIUSW5ua2VlcGVyXE9wdGlvbnNcVjHiAiBJbm5rZWVwZXJcT3B0aW9uc1xWMVxHUEJNZXRhZGF0YeoCFklubmtlZXBlcjo6T3B0aW9uczo6VjFiBnByb3RvMw", [file_google_protobuf_descriptor]);
+  fileDesc("CiJpbm5rZWVwZXIvb3B0aW9ucy92MS9vcHRpb25zLnByb3RvEhRpbm5rZWVwZXIub3B0aW9ucy52MSJwCgdQcm9ncmFtEgwKBGFyZWEYASABKAkSDQoDZ2V0GAIgASgJSAASDgoEcG9zdBgDIAEoCUgAEg0KA3B1dBgEIAEoCUgAEg8KBXBhdGNoGAUgASgJSAASEAoGZGVsZXRlGAYgASgJSABCBgoEcGF0aCIQCg5TdGVwVXBSZXF1aXJlZCIKCghMb29rT3ZlcipaCgZBY2Nlc3MSFgoSQUNDRVNTX1VOU1BFQ0lGSUVEEAASFAoQQUNDRVNTX1NJR05FRF9JThABEhEKDUFDQ0VTU19QVUJMSUMQAhIPCgtBQ0NFU1NfTk9ERRADKqMDCgVOYW1lcxIVChFOQU1FU19VTlNQRUNJRklFRBAAEhEKDU5BTUVTX1BST0pFQ1QQARIOCgpOQU1FU19TSVRFEAISEQoNTkFNRVNfUFJPQ0VTUxADEhcKE05BTUVTX0NPTlRBSU5FUl9BUFAQBBISCg5OQU1FU19EQVRBQkFTRRAFEhcKE05BTUVTX0RBVEFCQVNFX1VTRVIQBhIRCg1OQU1FU19TU0hfS0VZEAcSEAoMTkFNRVNfQkFDS1VQEAgSDQoJTkFNRVNfT1dOEAkSDgoKTkFNRVNfUEFSVBAKEhAKDE5BTUVTX1BVQkxJQxALEg8KC05BTUVTX1NUQUZGEAwSEgoOTkFNRVNfQ1VTVE9NRVIQDRIUChBOQU1FU19JTlZJVEFUSU9OEA4SDgoKTkFNRVNfWk9ORRAPEhUKEU5BTUVTX01BSUxfRE9NQUlOEBASEQoNTkFNRVNfTUFJTEJPWBAREhEKDU5BTUVTX1BST0dSQU0QEhIVChFOQU1FU19GVFBfQUNDT1VOVBATEhIKDk5BTUVTX1JFU0VMTEVSEBQ6VgoGYWNjZXNzEh4uZ29vZ2xlLnByb3RvYnVmLk1ldGhvZE9wdGlvbnMYuY4DIAEoDjIcLmlubmtlZXBlci5vcHRpb25zLnYxLkFjY2Vzc1IGYWNjZXNzOkAKCnBlcm1pc3Npb24SHi5nb29nbGUucHJvdG9idWYuTWV0aG9kT3B0aW9ucxi6jgMgASgJUgpwZXJtaXNzaW9uOjkKB3N0ZXBfdXASHi5nb29nbGUucHJvdG9idWYuTWV0aG9kT3B0aW9ucxi7jgMgASgIUgZzdGVwVXA6MgoDb3duEh4uZ29vZ2xlLnByb3RvYnVmLk1ldGhvZE9wdGlvbnMYvI4DIAEoCFIDb3duOlkKB3Byb2dyYW0SHi5nb29nbGUucHJvdG9idWYuTWV0aG9kT3B0aW9ucxi9jgMgASgLMh0uaW5ua2VlcGVyLm9wdGlvbnMudjEuUHJvZ3JhbVIHcHJvZ3JhbTo+CglyZXNlbGxlcnMSHi5nb29nbGUucHJvdG9idWYuTWV0aG9kT3B0aW9ucxi+jgMgASgIUglyZXNlbGxlcnM6UgoFbmFtZXMSHS5nb29nbGUucHJvdG9idWYuRmllbGRPcHRpb25zGMOOAyABKA4yGy5pbm5rZWVwZXIub3B0aW9ucy52MS5OYW1lc1IFbmFtZXM6PgoKc3RhZmZfb25seRIdLmdvb2dsZS5wcm90b2J1Zi5GaWVsZE9wdGlvbnMYxI4DIAEoCFIJc3RhZmZPbmx5QuMBChhjb20uaW5ua2VlcGVyLm9wdGlvbnMudjFCDE9wdGlvbnNQcm90b1ABWkdnaXRodWIuY29tL3lhY2luZW91YWxpZC9pbm5rZWVwZXIvZ2VuL2dvL2lubmtlZXBlci9vcHRpb25zL3YxO29wdGlvbnN2MaICA0lPWKoCFElubmtlZXBlci5PcHRpb25zLlYxygIUSW5ua2VlcGVyXE9wdGlvbnNcVjHiAiBJbm5rZWVwZXJcT3B0aW9uc1xWMVxHUEJNZXRhZGF0YeoCFklubmtlZXBlcjo6T3B0aW9uczo6VjFiBnByb3RvMw", [file_google_protobuf_descriptor]);
 
 /**
  * How programs call a method: by which path below /api/v1, and what has to be
@@ -291,6 +291,14 @@ export enum Names {
    * @generated from enum value: NAMES_FTP_ACCOUNT = 19;
    */
   FTP_ACCOUNT = 19,
+
+  /**
+   * A reseller: a customer who has customers (ADR-0068). The request is about these, such as a list
+   * of them, and not about the reseller's own projects.
+   *
+   * @generated from enum value: NAMES_RESELLER = 20;
+   */
+  RESELLER = 20,
 }
 
 /**
@@ -347,13 +355,24 @@ export const program: GenExtension<MethodOptions, Program> = /*@__PURE__*/
   extDesc(file_innkeeper_options_v1_options, 4);
 
 /**
+ * That the people of a reseller may call the method about their customers, with the permission from
+ * their role there (ADR-0068). It is for methods whose permission no customer has: without this,
+ * such a method is for staff only. What customers may do in their own projects, a reseller's people
+ * may do in those of their customers anyway.
+ *
+ * @generated from extension: bool resellers = 51006;
+ */
+export const resellers: GenExtension<MethodOptions, boolean> = /*@__PURE__*/
+  extDesc(file_innkeeper_options_v1_options, 5);
+
+/**
  * In a request: what the ID in this field belongs to. Every field with an ID
  * has it, in methods that customers can call.
  *
  * @generated from extension: innkeeper.options.v1.Names names = 51011;
  */
 export const names: GenExtension<FieldOptions, Names> = /*@__PURE__*/
-  extDesc(file_innkeeper_options_v1_options, 5);
+  extDesc(file_innkeeper_options_v1_options, 6);
 
 /**
  * In an answer: only staff get this field. The control plane empties it in
@@ -362,5 +381,5 @@ export const names: GenExtension<FieldOptions, Names> = /*@__PURE__*/
  * @generated from extension: bool staff_only = 51012;
  */
 export const staff_only: GenExtension<FieldOptions, boolean> = /*@__PURE__*/
-  extDesc(file_innkeeper_options_v1_options, 6);
+  extDesc(file_innkeeper_options_v1_options, 7);
 

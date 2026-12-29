@@ -131,6 +131,12 @@ function First({ what: w }: { what: InTheWay }) {
           , and wait until they have ended.
         </>
       );
+    case InTheWayKind.CUSTOMERS:
+      return (
+        <>
+          {w.customerName} still has customers. Ask your host who is to look after them from now on.
+        </>
+      );
     case InTheWayKind.ORDERS:
       return (
         <>

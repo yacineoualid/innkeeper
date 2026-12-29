@@ -55,6 +55,9 @@ type Config struct {
 	// as notices.Service does.
 	Emails func(ctx context.Context, q *db.Queries) (bool, error)
 	Send   func(ctx context.Context, brand uuid.UUID, to, subject, text string) error
+	// Added caps how many customers a reseller adds, each of which sends an email to somebody. nil
+	// is 50 at once, and then two an hour.
+	Added *auth.Limiter
 	// SendBackIn has an email with a way back in sent to somebody, as
 	// identity.BackIn.Ask does.
 	SendBackIn func(ctx context.Context, tx pgx.Tx, q *db.Queries, user uuid.UUID, by *uuid.UUID, from *netip.Addr) error
@@ -83,6 +86,9 @@ func New(st *store.Store, cfg Config, log *slog.Logger) *Service {
 	if cfg.Now == nil {
 		cfg.Now = time.Now
 	}
+	if cfg.Added == nil {
+		cfg.Added = auth.NewLimiter(50, 30*time.Minute, cfg.Now)
+	}
 	return &Service{store: st, cfg: cfg, log: log}
 }
 
@@ -95,6 +101,7 @@ func (s *Service) Register(server *connect.Server) {
 var (
 	errNoCustomer = connect.NewError(connect.CodeNotFound, "no customer has this ID")
 	errNoBrand    = connect.NewError(connect.CodeNotFound, "no brand has this ID")
+	errNoReseller = connect.NewError(connect.CodeNotFound, "no reseller has this ID")
 	errNoProject  = connect.NewError(connect.CodeNotFound, "no project has this ID, or it is being removed")
 	errNameTaken  = connect.NewError(connect.CodeAlreadyExists, "another customer has this name")
 )
@@ -132,8 +139,12 @@ func (s *Service) record(ctx context.Context, q *db.Queries, by caller, action, 
 }
 
 // ListCustomers implements the CustomerService.
-func (s *Service) ListCustomers(ctx context.Context, _ *customerv1.ListCustomersRequest) (*customerv1.ListCustomersResponse, error) {
-	rows, err := s.store.Queries().ListCustomers(ctx)
+func (s *Service) ListCustomers(ctx context.Context, req *customerv1.ListCustomersRequest) (*customerv1.ListCustomersResponse, error) {
+	of, err := resellerOf(req.GetResellerId())
+	if err != nil {
+		return nil, err
+	}
+	rows, err := s.store.Queries().ListCustomers(ctx, of)
 	if err != nil {
 		return nil, s.fail(ctx, "list the customers", err)
 	}
@@ -141,12 +152,28 @@ func (s *Service) ListCustomers(ctx context.Context, _ *customerv1.ListCustomers
 	for _, r := range rows {
 		out.Customers = append(out.Customers, &customerv1.Customer{
 			Id: r.ID.String(), Name: r.Name, CreatedAt: timestamppb.New(r.CreatedAt), Projects: r.Projects, People: r.People, Owners: r.Owners, BrandId: r.BrandID.String(),
+			Reseller: r.Reseller, Customers: r.Customers,
 		})
+		if r.ResellerID != nil {
+			out.Customers[len(out.Customers)-1].ResellerId = r.ResellerID.String()
+		}
 		if r.NewUntil != nil {
 			out.Customers[len(out.Customers)-1].NewUntil = timestamppb.New(*r.NewUntil)
 		}
 	}
 	return out, nil
+}
+
+// resellerOf returns whom a request names as a reseller; nil for nobody.
+func resellerOf(id string) (*uuid.UUID, error) {
+	if id == "" {
+		return nil, nil
+	}
+	of, err := uuid.Parse(id)
+	if err != nil {
+		return nil, errNoReseller
+	}
+	return &of, nil
 }
 
 // CreateCustomer implements the CustomerService.
@@ -159,6 +186,15 @@ func (s *Service) CreateCustomer(ctx context.Context, req *customerv1.CreateCust
 	if err != nil {
 		return nil, err
 	}
+	of, err := resellerOf(req.GetResellerId())
+	if err != nil {
+		return nil, err
+	}
+	if of != nil && by.Role == "" {
+		if ok, _ := s.cfg.Added.AllowPerson(*of); !ok {
+			return nil, connect.NewError(connect.CodeResourceExhausted, "you have added many customers in a short time: try again in an hour")
+		}
+	}
 	brand := brands.First
 	if req.GetBrandId() != "" {
 		if brand, err = uuid.Parse(req.GetBrandId()); err != nil {
@@ -167,6 +203,18 @@ func (s *Service) CreateCustomer(ctx context.Context, req *customerv1.CreateCust
 	}
 	out := &customerv1.CreateCustomerResponse{}
 	err = s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
+		details := map[string]string{"name": name}
+		if of != nil {
+			r, err := q.LockReseller(ctx, *of)
+			if store.IsNotFound(err) {
+				return errNoReseller
+			}
+			if err != nil {
+				return err
+			}
+			// They know the host by the name by which the reseller does.
+			brand, details["reseller"] = r.BrandID, r.Name
+		}
 		if _, err := q.LockBrand(ctx, brand); store.IsNotFound(err) {
 			return errNoBrand
 		} else if err != nil {
@@ -179,17 +227,17 @@ func (s *Service) CreateCustomer(ctx context.Context, req *customerv1.CreateCust
 		if profile == setup.ProfilePersonalServer {
 			return connect.NewError(connect.CodeFailedPrecondition, "this is a personal server: let customers in first, in Settings under Profile")
 		}
-		org, err := q.InsertOrganization(ctx, db.InsertOrganizationParams{Name: name, Kind: "customer", BrandID: brand, Now: s.cfg.Now()})
+		org, err := q.InsertOrganization(ctx, db.InsertOrganizationParams{Name: name, Kind: "customer", BrandID: brand, ResellerID: of, Now: s.cfg.Now()})
 		if store.IsUniqueViolation(err) {
 			return errNameTaken
 		}
 		if err != nil {
 			return err
 		}
-		if err := s.record(ctx, q, by, audit.ActionCustomerCreated, "customer", org.ID, map[string]string{"name": name}); err != nil {
+		if err := s.record(ctx, q, by, audit.ActionCustomerCreated, "customer", org.ID, details); err != nil {
 			return err
 		}
-		out.Customer = &customerv1.Customer{Id: org.ID.String(), Name: name, CreatedAt: timestamppb.New(org.CreatedAt), BrandId: brand.String()}
+		out.Customer = &customerv1.Customer{Id: org.ID.String(), Name: name, CreatedAt: timestamppb.New(org.CreatedAt), BrandId: brand.String(), ResellerId: req.GetResellerId()}
 		out.Invitation, out.Url, err = s.invite(ctx, tx, q, by, place{org: org}, req.GetOwnerEmail(), auth.CustomerOwner)
 		return err
 	})
@@ -244,6 +292,8 @@ func (s *Service) RemoveCustomer(ctx context.Context, req *customerv1.RemoveCust
 		}
 		first := ""
 		switch {
+		case left.Customers:
+			first = " still has customers: give them to somebody else first"
 		case len(left.Projects) > 0:
 			first = " still has projects: remove them, or give them to somebody else, first"
 		case len(left.Products) > 0:
@@ -271,6 +321,8 @@ func (s *Service) RemoveCustomer(ctx context.Context, req *customerv1.RemoveCust
 type Left struct {
 	// Projects, Products and Orders are named.
 	Projects, Products, Orders []string
+	// Customers says that it is a reseller, and still has some.
+	Customers bool
 	// Bills says that there are bills that are not paid, or money that is theirs. Nobody could
 	// settle that any more.
 	Bills bool
@@ -278,7 +330,7 @@ type Left struct {
 
 // Nothing reports whether a customer can be closed.
 func (l Left) Nothing() bool {
-	return len(l.Projects)+len(l.Products)+len(l.Orders) == 0 && !l.Bills
+	return len(l.Projects)+len(l.Products)+len(l.Orders) == 0 && !l.Bills && !l.Customers
 }
 
 // WhatIsLeft returns what stands in the way of closing a customer.
@@ -298,7 +350,11 @@ func WhatIsLeft(ctx context.Context, q *db.Queries, customer uuid.UUID) (Left, e
 			l.Orders = append(l.Orders, r.Name)
 		}
 	}
-	l.Bills, err = q.AccountIsOpen(ctx, customer)
+	if l.Bills, err = q.AccountIsOpen(ctx, customer); err != nil {
+		return l, err
+	}
+	n, err := q.CustomersOfReseller(ctx, customer)
+	l.Customers = n > 0
 	return l, err
 }
 

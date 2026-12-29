@@ -96,7 +96,14 @@ type Rule struct {
 	StepUp     bool
 	// Own is whether the method answers only about what its caller may see.
 	Own bool
+	// Resellers is whether the people of a reseller may call it about their customers, although no
+	// customer has the permission.
+	Resellers bool
 }
+
+// forOthers reports whether somebody who is not on the staff may call the method, about what is
+// theirs.
+func (r Rule) forOthers() bool { return forCustomers(r.Permission) || r.Resellers }
 
 // RuleOf returns the access rule of the method md.
 func RuleOf(md protoreflect.MethodDescriptor) Rule {
@@ -109,6 +116,7 @@ func RuleOf(md protoreflect.MethodDescriptor) Rule {
 	r.Permission, _ = proto.GetExtension(opts, optionsv1.E_Permission).(string)
 	r.StepUp, _ = proto.GetExtension(opts, optionsv1.E_StepUp).(bool)
 	r.Own, _ = proto.GetExtension(opts, optionsv1.E_Own).(bool)
+	r.Resellers, _ = proto.GetExtension(opts, optionsv1.E_Resellers).(bool)
 	return r
 }
 
@@ -140,6 +148,9 @@ func (r Rule) Check() error {
 	if r.Own && !forCustomers(r.Permission) {
 		return errors.New("own is for methods that need a permission which customers can have")
 	}
+	if r.Resellers && (forCustomers(r.Permission) || !forResellers(r.Permission)) {
+		return errors.New("resellers is for methods that need a permission which a reseller's people can have, and customers cannot")
+	}
 	return nil
 }
 
@@ -147,7 +158,7 @@ func (r Rule) Check() error {
 // be checked, or nil if it can, or if none can make it. request is the type of
 // the method's request.
 func (r Rule) checkProject(request protoreflect.MessageDescriptor) error {
-	if r.Permission == "" || !forCustomers(r.Permission) {
+	if r.Permission == "" || !r.forOthers() {
 		return nil
 	}
 	return checkNames(request, r.Own)

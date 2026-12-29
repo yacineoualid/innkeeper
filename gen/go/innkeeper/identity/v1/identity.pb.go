@@ -709,9 +709,13 @@ type CustomerRole struct {
 	// Their role there, such as "owner".
 	Role string `protobuf:"bytes,3,opt,name=role,proto3" json:"role,omitempty"`
 	// What it grants in the customer and in its projects.
-	Permissions   []string `protobuf:"bytes,4,rep,name=permissions,proto3" json:"permissions,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Permissions []string `protobuf:"bytes,4,rep,name=permissions,proto3" json:"permissions,omitempty"`
+	// Whether the customer is a reseller, who has customers (ADR-0068).
+	Reseller bool `protobuf:"varint,5,opt,name=reseller,proto3" json:"reseller,omitempty"`
+	// What the role grants with these customers and in their projects.
+	ResellerPermissions []string `protobuf:"bytes,6,rep,name=reseller_permissions,json=resellerPermissions,proto3" json:"reseller_permissions,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *CustomerRole) Reset() {
@@ -768,6 +772,20 @@ func (x *CustomerRole) GetRole() string {
 func (x *CustomerRole) GetPermissions() []string {
 	if x != nil {
 		return x.Permissions
+	}
+	return nil
+}
+
+func (x *CustomerRole) GetReseller() bool {
+	if x != nil {
+		return x.Reseller
+	}
+	return false
+}
+
+func (x *CustomerRole) GetResellerPermissions() []string {
+	if x != nil {
+		return x.ResellerPermissions
 	}
 	return nil
 }
@@ -1005,13 +1023,15 @@ const file_innkeeper_identity_v1_identity_proto_rawDesc = "" +
 	"\vcustomer_id\x18\x02 \x01(\tR\n" +
 	"customerId\x12#\n" +
 	"\rcustomer_name\x18\x03 \x01(\tR\fcustomerName\x123\n" +
-	"\aends_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\x06endsAt\"y\n" +
+	"\aends_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\x06endsAt\"\xc8\x01\n" +
 	"\fCustomerRole\x12\x1f\n" +
 	"\vcustomer_id\x18\x01 \x01(\tR\n" +
 	"customerId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x12\n" +
 	"\x04role\x18\x03 \x01(\tR\x04role\x12 \n" +
-	"\vpermissions\x18\x04 \x03(\tR\vpermissions\"\x1a\n" +
+	"\vpermissions\x18\x04 \x03(\tR\vpermissions\x12\x1a\n" +
+	"\breseller\x18\x05 \x01(\bR\breseller\x121\n" +
+	"\x14reseller_permissions\x18\x06 \x03(\tR\x13resellerPermissions\"\x1a\n" +
 	"\x18BeginVerificationRequest\"n\n" +
 	"\x19BeginVerificationResponse\x12\x1f\n" +
 	"\vceremony_id\x18\x01 \x01(\tR\n" +

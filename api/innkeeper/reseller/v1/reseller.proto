@@ -1,0 +1,91 @@
+// SPDX-License-Identifier: Apache-2.0
+
+syntax = "proto3";
+
+package innkeeper.reseller.v1;
+
+import "google/protobuf/timestamp.proto";
+import "innkeeper/brand/v1/brand.proto";
+import "innkeeper/options/v1/options.proto";
+
+// ResellerService is about customers who have customers (ADR-0068): who is one, and whose a customer
+// is. It is for the staff.
+service ResellerService {
+  // ListResellers returns the resellers, by name.
+  rpc ListResellers(ListResellersRequest) returns (ListResellersResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "customers.read";
+  }
+  // MakeReseller lets a customer of the host's have customers. FailedPrecondition for one that a
+  // reseller looks after: there is one level.
+  rpc MakeReseller(MakeResellerRequest) returns (MakeResellerResponse) {
+    option (innkeeper.options.v1.permission) = "customers.manage";
+    option (innkeeper.options.v1.step_up) = true;
+  }
+  // EndReseller takes that back. They stay a customer. FailedPrecondition as long as they have
+  // customers: give these to somebody else first.
+  rpc EndReseller(EndResellerRequest) returns (EndResellerResponse) {
+    option (innkeeper.options.v1.permission) = "customers.manage";
+    option (innkeeper.options.v1.step_up) = true;
+  }
+  // GiveCustomers has a reseller look after customers from now on, or the host. Each is given or not
+  // for itself, and the answer says why not: a customer who has products, orders or bills here stays
+  // with whoever sells these. If another brand comes with it, its people need new passkeys, as with
+  // BrandService.GiveCustomer.
+  rpc GiveCustomers(GiveCustomersRequest) returns (GiveCustomersResponse) {
+    option (innkeeper.options.v1.permission) = "customers.manage";
+    option (innkeeper.options.v1.step_up) = true;
+  }
+}
+
+// Reseller is a customer who has customers.
+message Reseller {
+  // The customer's ID.
+  string id = 1;
+  string name = 2;
+  google.protobuf.Timestamp since = 3;
+  // How many customers they have, and how many projects these have together.
+  int32 customers = 4;
+  int32 projects = 5;
+}
+
+message ListResellersRequest {}
+
+message ListResellersResponse {
+  repeated Reseller resellers = 1;
+}
+
+message MakeResellerRequest {
+  string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
+}
+
+message MakeResellerResponse {
+  Reseller reseller = 1;
+}
+
+message EndResellerRequest {
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_RESELLER];
+}
+
+message EndResellerResponse {}
+
+message GiveCustomersRequest {
+  // At most 200 at once.
+  repeated string customer_ids = 1 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
+  // Who looks after them from now on; empty for the host.
+  string reseller_id = 2 [(innkeeper.options.v1.names) = NAMES_RESELLER];
+}
+
+message GiveCustomersResponse {
+  // As they were asked for.
+  repeated GivenCustomer customers = 1;
+}
+
+message GivenCustomer {
+  string id = 1;
+  string name = 2;
+  // Why it stayed where it is, as a sentence; empty if it did not.
+  string problem = 3;
+  // What becomes of its people if another brand came with it.
+  innkeeper.brand.v1.NewPasskeys new_passkeys = 4;
+}

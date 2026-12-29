@@ -54,6 +54,8 @@ enum InTheWayKind {
   IN_THE_WAY_KIND_BILLS = 4;
   // Or an order that is not done.
   IN_THE_WAY_KIND_ORDERS = 5;
+  // Or customers of its own, as it is a reseller.
+  IN_THE_WAY_KIND_CUSTOMERS = 6;
 }
 
 message InTheWay {

@@ -28,26 +28,38 @@ UNION ALL
 SELECT d.account_id FROM mailboxes t JOIN mail_domains d ON d.id = t.domain_id WHERE @kind = 'mailbox' AND t.id = @id;
 
 -- name: RolesInProject :many
--- What lets a person into a project: a role in the customer that has it, and
--- one in the project itself.
-SELECT m.role, true AS in_customer, (a.suspended_at IS NOT NULL)::boolean AS suspended,
+-- What lets a person into a project: a role in the customer that has it, one in
+-- the project itself, and one in the reseller who looks after that customer.
+SELECT m.role, 'customer'::text AS in_what, (a.suspended_at IS NOT NULL)::boolean AS suspended,
     EXISTS (SELECT 1 FROM suspensions s WHERE s.account_id = a.id AND s.kind IN ('staff', 'fraud'))::boolean AS by_staff FROM hosting_accounts a
 JOIN memberships m ON m.organization_id = a.customer_id AND m.user_id = @user_id
 WHERE a.id = @account_id
 UNION ALL
-SELECT p.role, false AS in_customer, (a.suspended_at IS NOT NULL)::boolean AS suspended,
+SELECT p.role, 'project' AS in_what, (a.suspended_at IS NOT NULL)::boolean AS suspended,
     EXISTS (SELECT 1 FROM suspensions s WHERE s.account_id = a.id AND s.kind IN ('staff', 'fraud'))::boolean AS by_staff FROM project_members p
 JOIN hosting_accounts a ON a.id = p.account_id
-WHERE p.account_id = @account_id AND p.user_id = @user_id;
+WHERE p.account_id = @account_id AND p.user_id = @user_id
+UNION ALL
+SELECT m.role, 'reseller' AS in_what, (a.suspended_at IS NOT NULL)::boolean AS suspended,
+    EXISTS (SELECT 1 FROM suspensions s WHERE s.account_id = a.id AND s.kind IN ('staff', 'fraud'))::boolean AS by_staff FROM hosting_accounts a
+JOIN organizations c ON c.id = a.customer_id
+JOIN memberships m ON m.organization_id = c.reseller_id AND m.user_id = @user_id
+WHERE a.id = @account_id;
 
 -- name: SuspendedByStaff :one
 -- Whether the staff have a reason of their own to keep a project suspended, or a bank warned
 -- them of its customer.
 SELECT EXISTS (SELECT 1 FROM suspensions WHERE account_id = @account_id AND kind IN ('staff', 'fraud'))::boolean;
 
--- name: RoleInCustomer :one
-SELECT m.role FROM memberships m JOIN organizations o ON o.id = m.organization_id AND o.kind = 'customer'
-WHERE m.organization_id = @customer_id AND m.user_id = @user_id;
+-- name: RolesInCustomer :one
+-- What somebody is in a customer, and in the reseller who looks after it; empty for nothing.
+SELECT coalesce((SELECT m.role FROM memberships m WHERE m.organization_id = o.id AND m.user_id = @user_id), '')::text AS in_customer,
+    coalesce((SELECT m.role FROM memberships m WHERE m.organization_id = o.reseller_id AND m.user_id = @user_id), '')::text AS in_reseller
+FROM organizations o WHERE o.id = @customer_id AND o.kind = 'customer';
+
+-- name: RoleInReseller :one
+SELECT m.role FROM memberships m JOIN resellers r ON r.organization_id = m.organization_id
+WHERE m.organization_id = @reseller_id AND m.user_id = @user_id;
 
 -- name: GetSessionNow :one
 -- As GetActiveSession, for a session that somebody has something open in.

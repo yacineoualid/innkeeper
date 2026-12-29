@@ -568,12 +568,14 @@ func mayLetBackIn(ctx context.Context, q *db.Queries, by caller, who person) err
 		return err
 	}
 	for _, c := range closed {
-		role, err := q.RoleInCustomer(ctx, db.RoleInCustomerParams{CustomerID: c.ID, UserID: by.UserID})
-		if err != nil && !store.IsNotFound(err) {
+		is, err := q.RolesInCustomer(ctx, db.RolesInCustomerParams{CustomerID: c.ID, UserID: by.UserID})
+		if err != nil {
 			return err
 		}
 		switch {
-		case role != auth.CustomerOwner:
+		case auth.ResellerCan(is.InReseller, auth.PermPeopleManage):
+			// For this customer, they are the host.
+		case is.InCustomer != auth.CustomerOwner:
 			return connect.NewError(connect.CodePermissionDenied, who.name+" has to do with another customer too, who wants to decide this: ask your host")
 		case c.Role == auth.CustomerOwner:
 			return connect.NewError(connect.CodePermissionDenied, "only your host can send a link to an owner, as "+c.Name+" has turned the way back in by email off")
