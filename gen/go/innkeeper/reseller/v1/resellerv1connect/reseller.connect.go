@@ -29,15 +29,30 @@ const (
 	// ResellerServiceListResellersProcedure is the procedure name of the ResellerService's
 	// ListResellers RPC.
 	ResellerServiceListResellersProcedure = "/innkeeper.reseller.v1.ResellerService/ListResellers"
+	// ResellerServiceReadResellerProcedure is the procedure name of the ResellerService's ReadReseller
+	// RPC.
+	ResellerServiceReadResellerProcedure = "/innkeeper.reseller.v1.ResellerService/ReadReseller"
 	// ResellerServiceMakeResellerProcedure is the procedure name of the ResellerService's MakeReseller
 	// RPC.
 	ResellerServiceMakeResellerProcedure = "/innkeeper.reseller.v1.ResellerService/MakeReseller"
 	// ResellerServiceEndResellerProcedure is the procedure name of the ResellerService's EndReseller
 	// RPC.
 	ResellerServiceEndResellerProcedure = "/innkeeper.reseller.v1.ResellerService/EndReseller"
+	// ResellerServiceSetResellerPlanProcedure is the procedure name of the ResellerService's
+	// SetResellerPlan RPC.
+	ResellerServiceSetResellerPlanProcedure = "/innkeeper.reseller.v1.ResellerService/SetResellerPlan"
 	// ResellerServiceGiveCustomersProcedure is the procedure name of the ResellerService's
 	// GiveCustomers RPC.
 	ResellerServiceGiveCustomersProcedure = "/innkeeper.reseller.v1.ResellerService/GiveCustomers"
+	// ResellerServiceListResellerPlansProcedure is the procedure name of the ResellerService's
+	// ListResellerPlans RPC.
+	ResellerServiceListResellerPlansProcedure = "/innkeeper.reseller.v1.ResellerService/ListResellerPlans"
+	// ResellerServiceSaveResellerPlanProcedure is the procedure name of the ResellerService's
+	// SaveResellerPlan RPC.
+	ResellerServiceSaveResellerPlanProcedure = "/innkeeper.reseller.v1.ResellerService/SaveResellerPlan"
+	// ResellerServiceRemoveResellerPlanProcedure is the procedure name of the ResellerService's
+	// RemoveResellerPlan RPC.
+	ResellerServiceRemoveResellerPlanProcedure = "/innkeeper.reseller.v1.ResellerService/RemoveResellerPlan"
 )
 
 var (
@@ -46,6 +61,14 @@ var (
 			StreamType:       connect.StreamTypeUnary,
 			Schema:           v1.File_innkeeper_reseller_v1_reseller_proto.Services().ByName("ResellerService").Methods().ByName("ListResellers"),
 			Procedure:        ResellerServiceListResellersProcedure,
+			IdempotencyLevel: connect.IdempotencyNoSideEffects,
+		}
+	})
+	resellerServiceReadResellerSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType:       connect.StreamTypeUnary,
+			Schema:           v1.File_innkeeper_reseller_v1_reseller_proto.Services().ByName("ResellerService").Methods().ByName("ReadReseller"),
+			Procedure:        ResellerServiceReadResellerProcedure,
 			IdempotencyLevel: connect.IdempotencyNoSideEffects,
 		}
 	})
@@ -63,11 +86,40 @@ var (
 			Procedure:  ResellerServiceEndResellerProcedure,
 		}
 	})
+	resellerServiceSetResellerPlanSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_reseller_v1_reseller_proto.Services().ByName("ResellerService").Methods().ByName("SetResellerPlan"),
+			Procedure:  ResellerServiceSetResellerPlanProcedure,
+		}
+	})
 	resellerServiceGiveCustomersSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
 			Schema:     v1.File_innkeeper_reseller_v1_reseller_proto.Services().ByName("ResellerService").Methods().ByName("GiveCustomers"),
 			Procedure:  ResellerServiceGiveCustomersProcedure,
+		}
+	})
+	resellerServiceListResellerPlansSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType:       connect.StreamTypeUnary,
+			Schema:           v1.File_innkeeper_reseller_v1_reseller_proto.Services().ByName("ResellerService").Methods().ByName("ListResellerPlans"),
+			Procedure:        ResellerServiceListResellerPlansProcedure,
+			IdempotencyLevel: connect.IdempotencyNoSideEffects,
+		}
+	})
+	resellerServiceSaveResellerPlanSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_reseller_v1_reseller_proto.Services().ByName("ResellerService").Methods().ByName("SaveResellerPlan"),
+			Procedure:  ResellerServiceSaveResellerPlanProcedure,
+		}
+	})
+	resellerServiceRemoveResellerPlanSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_innkeeper_reseller_v1_reseller_proto.Services().ByName("ResellerService").Methods().ByName("RemoveResellerPlan"),
+			Procedure:  ResellerServiceRemoveResellerPlanProcedure,
 		}
 	})
 )
@@ -76,17 +128,30 @@ var (
 type ResellerServiceClient interface {
 	// ListResellers returns the resellers, by name.
 	ListResellers(context.Context, *v1.ListResellersRequest) (*v1.ListResellersResponse, error)
-	// MakeReseller lets a customer of the host's have customers. FailedPrecondition for one that a
-	// reseller looks after: there is one level.
+	// ReadReseller returns what a reseller may have, and what they have of it.
+	ReadReseller(context.Context, *v1.ReadResellerRequest) (*v1.ReadResellerResponse, error)
+	// MakeReseller lets a customer of the host's have customers, as much as a plan for resellers says.
+	// FailedPrecondition for one that a reseller looks after: there is one level.
 	MakeReseller(context.Context, *v1.MakeResellerRequest) (*v1.MakeResellerResponse, error)
 	// EndReseller takes that back. They stay a customer. FailedPrecondition as long as they have
 	// customers: give these to somebody else first.
 	EndReseller(context.Context, *v1.EndResellerRequest) (*v1.EndResellerResponse, error)
+	// SetResellerPlan gives a reseller another plan. What they have already stays, also if it is more
+	// than that says.
+	SetResellerPlan(context.Context, *v1.SetResellerPlanRequest) (*v1.SetResellerPlanResponse, error)
 	// GiveCustomers has a reseller look after customers from now on, or the host. Each is given or not
 	// for itself, and the answer says why not: a customer who has products, orders or bills here stays
 	// with whoever sells these. If another brand comes with it, its people need new passkeys, as with
-	// BrandService.GiveCustomer.
+	// BrandService.GiveCustomer. Their projects keep what their plans said as limits of their own, as
+	// far as the largest project of the reseller goes.
 	GiveCustomers(context.Context, *v1.GiveCustomersRequest) (*v1.GiveCustomersResponse, error)
+	// ListResellerPlans returns the plans for resellers, by name.
+	ListResellerPlans(context.Context, *v1.ListResellerPlansRequest) (*v1.ListResellerPlansResponse, error)
+	// SaveResellerPlan adds a plan for resellers, or changes one, and with it at once all resellers who
+	// have it. What they have already stays.
+	SaveResellerPlan(context.Context, *v1.SaveResellerPlanRequest) (*v1.SaveResellerPlanResponse, error)
+	// RemoveResellerPlan removes one. FailedPrecondition if a reseller has it.
+	RemoveResellerPlan(context.Context, *v1.RemoveResellerPlanRequest) (*v1.RemoveResellerPlanResponse, error)
 }
 
 // NewResellerServiceClient constructs a client for the innkeeper.reseller.v1.ResellerService
@@ -99,17 +164,30 @@ func NewResellerServiceClient(client *connect.Client) ResellerServiceClient {
 type ResellerServiceHandler interface {
 	// ListResellers returns the resellers, by name.
 	ListResellers(context.Context, *v1.ListResellersRequest) (*v1.ListResellersResponse, error)
-	// MakeReseller lets a customer of the host's have customers. FailedPrecondition for one that a
-	// reseller looks after: there is one level.
+	// ReadReseller returns what a reseller may have, and what they have of it.
+	ReadReseller(context.Context, *v1.ReadResellerRequest) (*v1.ReadResellerResponse, error)
+	// MakeReseller lets a customer of the host's have customers, as much as a plan for resellers says.
+	// FailedPrecondition for one that a reseller looks after: there is one level.
 	MakeReseller(context.Context, *v1.MakeResellerRequest) (*v1.MakeResellerResponse, error)
 	// EndReseller takes that back. They stay a customer. FailedPrecondition as long as they have
 	// customers: give these to somebody else first.
 	EndReseller(context.Context, *v1.EndResellerRequest) (*v1.EndResellerResponse, error)
+	// SetResellerPlan gives a reseller another plan. What they have already stays, also if it is more
+	// than that says.
+	SetResellerPlan(context.Context, *v1.SetResellerPlanRequest) (*v1.SetResellerPlanResponse, error)
 	// GiveCustomers has a reseller look after customers from now on, or the host. Each is given or not
 	// for itself, and the answer says why not: a customer who has products, orders or bills here stays
 	// with whoever sells these. If another brand comes with it, its people need new passkeys, as with
-	// BrandService.GiveCustomer.
+	// BrandService.GiveCustomer. Their projects keep what their plans said as limits of their own, as
+	// far as the largest project of the reseller goes.
 	GiveCustomers(context.Context, *v1.GiveCustomersRequest) (*v1.GiveCustomersResponse, error)
+	// ListResellerPlans returns the plans for resellers, by name.
+	ListResellerPlans(context.Context, *v1.ListResellerPlansRequest) (*v1.ListResellerPlansResponse, error)
+	// SaveResellerPlan adds a plan for resellers, or changes one, and with it at once all resellers who
+	// have it. What they have already stays.
+	SaveResellerPlan(context.Context, *v1.SaveResellerPlanRequest) (*v1.SaveResellerPlanResponse, error)
+	// RemoveResellerPlan removes one. FailedPrecondition if a reseller has it.
+	RemoveResellerPlan(context.Context, *v1.RemoveResellerPlanRequest) (*v1.RemoveResellerPlanResponse, error)
 }
 
 // RegisterResellerServiceHandler registers svc as the innkeeper.reseller.v1.ResellerService
@@ -118,9 +196,14 @@ func RegisterResellerServiceHandler(server *connect.Server, svc ResellerServiceH
 	adapter := resellerServiceHandler{svc: svc}
 	server.Register(
 		connect.Method{Spec: resellerServiceListResellersSpec(), Handler: adapter.listResellers},
+		connect.Method{Spec: resellerServiceReadResellerSpec(), Handler: adapter.readReseller},
 		connect.Method{Spec: resellerServiceMakeResellerSpec(), Handler: adapter.makeReseller},
 		connect.Method{Spec: resellerServiceEndResellerSpec(), Handler: adapter.endReseller},
+		connect.Method{Spec: resellerServiceSetResellerPlanSpec(), Handler: adapter.setResellerPlan},
 		connect.Method{Spec: resellerServiceGiveCustomersSpec(), Handler: adapter.giveCustomers},
+		connect.Method{Spec: resellerServiceListResellerPlansSpec(), Handler: adapter.listResellerPlans},
+		connect.Method{Spec: resellerServiceSaveResellerPlanSpec(), Handler: adapter.saveResellerPlan},
+		connect.Method{Spec: resellerServiceRemoveResellerPlanSpec(), Handler: adapter.removeResellerPlan},
 	)
 }
 
@@ -131,6 +214,10 @@ func (UnimplementedResellerServiceHandler) ListResellers(context.Context, *v1.Li
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.reseller.v1.ResellerService.ListResellers is not implemented")
 }
 
+func (UnimplementedResellerServiceHandler) ReadReseller(context.Context, *v1.ReadResellerRequest) (*v1.ReadResellerResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.reseller.v1.ResellerService.ReadReseller is not implemented")
+}
+
 func (UnimplementedResellerServiceHandler) MakeReseller(context.Context, *v1.MakeResellerRequest) (*v1.MakeResellerResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.reseller.v1.ResellerService.MakeReseller is not implemented")
 }
@@ -139,8 +226,24 @@ func (UnimplementedResellerServiceHandler) EndReseller(context.Context, *v1.EndR
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.reseller.v1.ResellerService.EndReseller is not implemented")
 }
 
+func (UnimplementedResellerServiceHandler) SetResellerPlan(context.Context, *v1.SetResellerPlanRequest) (*v1.SetResellerPlanResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.reseller.v1.ResellerService.SetResellerPlan is not implemented")
+}
+
 func (UnimplementedResellerServiceHandler) GiveCustomers(context.Context, *v1.GiveCustomersRequest) (*v1.GiveCustomersResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.reseller.v1.ResellerService.GiveCustomers is not implemented")
+}
+
+func (UnimplementedResellerServiceHandler) ListResellerPlans(context.Context, *v1.ListResellerPlansRequest) (*v1.ListResellerPlansResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.reseller.v1.ResellerService.ListResellerPlans is not implemented")
+}
+
+func (UnimplementedResellerServiceHandler) SaveResellerPlan(context.Context, *v1.SaveResellerPlanRequest) (*v1.SaveResellerPlanResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.reseller.v1.ResellerService.SaveResellerPlan is not implemented")
+}
+
+func (UnimplementedResellerServiceHandler) RemoveResellerPlan(context.Context, *v1.RemoveResellerPlanRequest) (*v1.RemoveResellerPlanResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "innkeeper.reseller.v1.ResellerService.RemoveResellerPlan is not implemented")
 }
 
 type resellerServiceClient struct {
@@ -150,6 +253,14 @@ type resellerServiceClient struct {
 func (c *resellerServiceClient) ListResellers(ctx context.Context, req *v1.ListResellersRequest) (*v1.ListResellersResponse, error) {
 	var res v1.ListResellersResponse
 	if err := c.client.CallUnary(ctx, resellerServiceListResellersSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *resellerServiceClient) ReadReseller(ctx context.Context, req *v1.ReadResellerRequest) (*v1.ReadResellerResponse, error) {
+	var res v1.ReadResellerResponse
+	if err := c.client.CallUnary(ctx, resellerServiceReadResellerSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -171,9 +282,41 @@ func (c *resellerServiceClient) EndReseller(ctx context.Context, req *v1.EndRese
 	return &res, nil
 }
 
+func (c *resellerServiceClient) SetResellerPlan(ctx context.Context, req *v1.SetResellerPlanRequest) (*v1.SetResellerPlanResponse, error) {
+	var res v1.SetResellerPlanResponse
+	if err := c.client.CallUnary(ctx, resellerServiceSetResellerPlanSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
 func (c *resellerServiceClient) GiveCustomers(ctx context.Context, req *v1.GiveCustomersRequest) (*v1.GiveCustomersResponse, error) {
 	var res v1.GiveCustomersResponse
 	if err := c.client.CallUnary(ctx, resellerServiceGiveCustomersSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *resellerServiceClient) ListResellerPlans(ctx context.Context, req *v1.ListResellerPlansRequest) (*v1.ListResellerPlansResponse, error) {
+	var res v1.ListResellerPlansResponse
+	if err := c.client.CallUnary(ctx, resellerServiceListResellerPlansSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *resellerServiceClient) SaveResellerPlan(ctx context.Context, req *v1.SaveResellerPlanRequest) (*v1.SaveResellerPlanResponse, error) {
+	var res v1.SaveResellerPlanResponse
+	if err := c.client.CallUnary(ctx, resellerServiceSaveResellerPlanSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *resellerServiceClient) RemoveResellerPlan(ctx context.Context, req *v1.RemoveResellerPlanRequest) (*v1.RemoveResellerPlanResponse, error) {
+	var res v1.RemoveResellerPlanResponse
+	if err := c.client.CallUnary(ctx, resellerServiceRemoveResellerPlanSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -187,6 +330,18 @@ func (h resellerServiceHandler) listResellers(ctx context.Context, _ connect.Spe
 		return err
 	}
 	res, err := h.svc.ListResellers(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h resellerServiceHandler) readReseller(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ReadResellerRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ReadReseller(ctx, &req)
 	if err != nil {
 		return err
 	}
@@ -217,12 +372,60 @@ func (h resellerServiceHandler) endReseller(ctx context.Context, _ connect.Spec,
 	return stream.Send(res)
 }
 
+func (h resellerServiceHandler) setResellerPlan(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SetResellerPlanRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SetResellerPlan(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
 func (h resellerServiceHandler) giveCustomers(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
 	var req v1.GiveCustomersRequest
 	if err := stream.Receive(&req); err != nil {
 		return err
 	}
 	res, err := h.svc.GiveCustomers(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h resellerServiceHandler) listResellerPlans(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListResellerPlansRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.ListResellerPlans(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h resellerServiceHandler) saveResellerPlan(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SaveResellerPlanRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SaveResellerPlan(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h resellerServiceHandler) removeResellerPlan(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.RemoveResellerPlanRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.RemoveResellerPlan(ctx, &req)
 	if err != nil {
 		return err
 	}

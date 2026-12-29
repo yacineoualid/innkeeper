@@ -333,13 +333,13 @@ func TestConsoleRules(t *testing.T) {
 	methods := hostingv1.File_innkeeper_hosting_v1_hosting_proto.Services().ByName("HostingService").Methods()
 	tests := map[string]auth.Rule{
 		"ListAccounts":  {Permission: auth.PermHostingRead, Own: true},
-		"CreateAccount": {Permission: auth.PermProjectsManage},
+		"CreateAccount": {Permission: auth.PermProjectsManage, Resellers: true},
 		"UpdateAccount": {Permission: auth.PermProjectsManage},
-		"RemoveAccount": {Permission: auth.PermProjectsManage, StepUp: true},
-		"KeepAccount":   {Permission: auth.PermProjectsManage},
+		"RemoveAccount": {Permission: auth.PermProjectsManage, StepUp: true, Resellers: true},
+		"KeepAccount":   {Permission: auth.PermProjectsManage, Resellers: true},
 
-		"SuspendAccount": {Permission: auth.PermProjectsManage, StepUp: true},
-		"ResumeAccount":  {Permission: auth.PermProjectsManage, StepUp: true},
+		"SuspendAccount": {Permission: auth.PermProjectsManage, StepUp: true, Resellers: true},
+		"ResumeAccount":  {Permission: auth.PermProjectsManage, StepUp: true, Resellers: true},
 	}
 	if methods.Len() != len(tests) {
 		t.Errorf("HostingService has %d methods, the test knows %d", methods.Len(), len(tests))

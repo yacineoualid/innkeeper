@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const customerSoldElsewhere = `-- name: CustomerSoldElsewhere :one
@@ -47,6 +48,15 @@ func (q *Queries) DeleteReseller(ctx context.Context, id uuid.UUID) (int64, erro
 	return result.RowsAffected(), nil
 }
 
+const deleteResellerPlan = `-- name: DeleteResellerPlan :exec
+DELETE FROM reseller_plans WHERE id = $1
+`
+
+func (q *Queries) DeleteResellerPlan(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteResellerPlan, id)
+	return err
+}
+
 const getReseller = `-- name: GetReseller :one
 
 SELECT r.organization_id, r.since, o.name, o.brand_id FROM resellers r JOIN organizations o ON o.id = r.organization_id WHERE r.organization_id = $1
@@ -74,54 +84,121 @@ func (q *Queries) GetReseller(ctx context.Context, id uuid.UUID) (GetResellerRow
 }
 
 const insertReseller = `-- name: InsertReseller :exec
-INSERT INTO resellers (organization_id, since) VALUES ($1, $2)
+INSERT INTO resellers (organization_id, plan_id, since) VALUES ($1, $2::uuid, $3)
 `
 
 type InsertResellerParams struct {
-	ID  uuid.UUID
-	Now time.Time
+	ID     uuid.UUID
+	PlanID uuid.UUID
+	Now    time.Time
 }
 
 func (q *Queries) InsertReseller(ctx context.Context, arg InsertResellerParams) error {
-	_, err := q.db.Exec(ctx, insertReseller, arg.ID, arg.Now)
+	_, err := q.db.Exec(ctx, insertReseller, arg.ID, arg.PlanID, arg.Now)
 	return err
 }
 
+const insertResellerPlan = `-- name: InsertResellerPlan :one
+INSERT INTO reseller_plans (name, description, most_customers, most_projects, disk_bytes, promise_more, largest_id, own_brand, created_at, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9)
+RETURNING id
+`
+
+type InsertResellerPlanParams struct {
+	Name          string
+	Description   string
+	MostCustomers pgtype.Int4
+	MostProjects  pgtype.Int4
+	DiskBytes     pgtype.Int8
+	PromiseMore   bool
+	LargestID     uuid.UUID
+	OwnBrand      bool
+	Now           time.Time
+}
+
+func (q *Queries) InsertResellerPlan(ctx context.Context, arg InsertResellerPlanParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, insertResellerPlan,
+		arg.Name,
+		arg.Description,
+		arg.MostCustomers,
+		arg.MostProjects,
+		arg.DiskBytes,
+		arg.PromiseMore,
+		arg.LargestID,
+		arg.OwnBrand,
+		arg.Now,
+	)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
+const listResellerPlans = `-- name: ListResellerPlans :many
+SELECT p.id, p.name, p.description, p.most_customers, p.most_projects, p.disk_bytes, p.promise_more, p.largest_id, p.own_brand, p.created_at, p.updated_at, l.name AS largest_name, (SELECT count(*) FROM resellers r WHERE r.plan_id = p.id)::integer AS resellers
+FROM reseller_plans p JOIN plans l ON l.id = p.largest_id
+WHERE $1::uuid = '00000000-0000-0000-0000-000000000000' OR p.id = $1
+ORDER BY lower(p.name)
+`
+
+type ListResellerPlansRow struct {
+	ResellerPlan ResellerPlan
+	LargestName  string
+	Resellers    int32
+}
+
+// One, or with a zero ID all.
+func (q *Queries) ListResellerPlans(ctx context.Context, id uuid.UUID) ([]ListResellerPlansRow, error) {
+	rows, err := q.db.Query(ctx, listResellerPlans, id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListResellerPlansRow{}
+	for rows.Next() {
+		var i ListResellerPlansRow
+		if err := rows.Scan(
+			&i.ResellerPlan.ID,
+			&i.ResellerPlan.Name,
+			&i.ResellerPlan.Description,
+			&i.ResellerPlan.MostCustomers,
+			&i.ResellerPlan.MostProjects,
+			&i.ResellerPlan.DiskBytes,
+			&i.ResellerPlan.PromiseMore,
+			&i.ResellerPlan.LargestID,
+			&i.ResellerPlan.OwnBrand,
+			&i.ResellerPlan.CreatedAt,
+			&i.ResellerPlan.UpdatedAt,
+			&i.LargestName,
+			&i.Resellers,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listResellers = `-- name: ListResellers :many
-SELECT r.organization_id AS id, r.since, o.name,
-    (SELECT count(*) FROM organizations c WHERE c.reseller_id = o.id)::integer AS customers,
-    (SELECT count(*) FROM hosting_accounts a JOIN organizations c ON c.id = a.customer_id WHERE c.reseller_id = o.id AND a.removed_at IS NULL)::integer AS projects
-FROM resellers r JOIN organizations o ON o.id = r.organization_id
+SELECT r.organization_id FROM resellers r JOIN organizations o ON o.id = r.organization_id
 ORDER BY lower(o.name), o.id
 `
 
-type ListResellersRow struct {
-	ID        uuid.UUID
-	Since     time.Time
-	Name      string
-	Customers int32
-	Projects  int32
-}
-
-func (q *Queries) ListResellers(ctx context.Context) ([]ListResellersRow, error) {
+func (q *Queries) ListResellers(ctx context.Context) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, listResellers)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []ListResellersRow{}
+	items := []uuid.UUID{}
 	for rows.Next() {
-		var i ListResellersRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.Since,
-			&i.Name,
-			&i.Customers,
-			&i.Projects,
-		); err != nil {
+		var organization_id uuid.UUID
+		if err := rows.Scan(&organization_id); err != nil {
 			return nil, err
 		}
-		items = append(items, i)
+		items = append(items, organization_id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -188,6 +265,41 @@ func (q *Queries) LockReseller(ctx context.Context, id uuid.UUID) (LockResellerR
 	return i, err
 }
 
+const lockResellerPlan = `-- name: LockResellerPlan :one
+SELECT id, name, description, most_customers, most_projects, disk_bytes, promise_more, largest_id, own_brand, created_at, updated_at FROM reseller_plans WHERE id = $1 FOR UPDATE
+`
+
+func (q *Queries) LockResellerPlan(ctx context.Context, id uuid.UUID) (ResellerPlan, error) {
+	row := q.db.QueryRow(ctx, lockResellerPlan, id)
+	var i ResellerPlan
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Description,
+		&i.MostCustomers,
+		&i.MostProjects,
+		&i.DiskBytes,
+		&i.PromiseMore,
+		&i.LargestID,
+		&i.OwnBrand,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const lockResellerToCount = `-- name: LockResellerToCount :one
+SELECT organization_id FROM resellers WHERE organization_id = $1 FOR UPDATE
+`
+
+// One who gets no more customers and projects until the end of the transaction.
+func (q *Queries) LockResellerToCount(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, lockResellerToCount, id)
+	var organization_id uuid.UUID
+	err := row.Scan(&organization_id)
+	return organization_id, err
+}
+
 const lockResellerToEnd = `-- name: LockResellerToEnd :one
 SELECT r.organization_id, r.since, o.name FROM resellers r JOIN organizations o ON o.id = r.organization_id WHERE r.organization_id = $1 FOR UPDATE OF r
 `
@@ -205,6 +317,92 @@ func (q *Queries) LockResellerToEnd(ctx context.Context, id uuid.UUID) (LockRese
 	return i, err
 }
 
+const numbersOfReseller = `-- name: NumbersOfReseller :one
+SELECT r.since, r.plan_id, o.id, o.name, o.kind, o.created_at, o.email_recovery, o.new_until, o.brand_id, o.reseller_id,
+    (SELECT count(*) FROM organizations c WHERE c.reseller_id = o.id) AS customers,
+    (SELECT count(*) FROM hosting_accounts a JOIN organizations c ON c.id = a.customer_id WHERE c.reseller_id = o.id AND a.removed_at IS NULL) AS projects,
+    coalesce((SELECT sum(a.disk_bytes) FROM hosting_accounts a JOIN organizations c ON c.id = a.customer_id WHERE c.reseller_id = o.id AND a.removed_at IS NULL), 0)::bigint AS promised,
+    (SELECT count(*) FROM hosting_accounts a JOIN organizations c ON c.id = a.customer_id WHERE c.reseller_id = o.id AND a.removed_at IS NULL AND a.disk_bytes = 0) AS endless,
+    coalesce((SELECT sum(m.disk_used) FROM hosting_accounts a JOIN organizations c ON c.id = a.customer_id
+        CROSS JOIN LATERAL (SELECT s.disk_used FROM project_samples s WHERE s.account_id = a.id AND s.minutes = 1 ORDER BY s.at DESC LIMIT 1) m
+        WHERE c.reseller_id = o.id AND a.removed_at IS NULL AND m.disk_used > 0), 0)::bigint AS used
+FROM resellers r JOIN organizations o ON o.id = r.organization_id WHERE r.organization_id = $1
+`
+
+type NumbersOfResellerRow struct {
+	Since        time.Time
+	PlanID       *uuid.UUID
+	Organization Organization
+	Customers    int64
+	Projects     int64
+	Promised     int64
+	Endless      int64
+	Used         int64
+}
+
+// What a reseller has, and what they may have. Of a project that has no limit on its disk space,
+// nothing is promised.
+func (q *Queries) NumbersOfReseller(ctx context.Context, id uuid.UUID) (NumbersOfResellerRow, error) {
+	row := q.db.QueryRow(ctx, numbersOfReseller, id)
+	var i NumbersOfResellerRow
+	err := row.Scan(
+		&i.Since,
+		&i.PlanID,
+		&i.Organization.ID,
+		&i.Organization.Name,
+		&i.Organization.Kind,
+		&i.Organization.CreatedAt,
+		&i.Organization.EmailRecovery,
+		&i.Organization.NewUntil,
+		&i.Organization.BrandID,
+		&i.Organization.ResellerID,
+		&i.Customers,
+		&i.Projects,
+		&i.Promised,
+		&i.Endless,
+		&i.Used,
+	)
+	return i, err
+}
+
+const resellerPlansWithLargest = `-- name: ResellerPlansWithLargest :many
+SELECT name FROM reseller_plans WHERE largest_id = $1 ORDER BY lower(name)
+`
+
+func (q *Queries) ResellerPlansWithLargest(ctx context.Context, planID uuid.UUID) ([]string, error) {
+	rows, err := q.db.Query(ctx, resellerPlansWithLargest, planID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, err
+		}
+		items = append(items, name)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const setPlanOfReseller = `-- name: SetPlanOfReseller :exec
+UPDATE resellers SET plan_id = $1::uuid WHERE organization_id = $2
+`
+
+type SetPlanOfResellerParams struct {
+	PlanID uuid.UUID
+	ID     uuid.UUID
+}
+
+func (q *Queries) SetPlanOfReseller(ctx context.Context, arg SetPlanOfResellerParams) error {
+	_, err := q.db.Exec(ctx, setPlanOfReseller, arg.PlanID, arg.ID)
+	return err
+}
+
 const setResellerOfCustomer = `-- name: SetResellerOfCustomer :exec
 UPDATE organizations SET reseller_id = $1 WHERE id = $2
 `
@@ -216,5 +414,40 @@ type SetResellerOfCustomerParams struct {
 
 func (q *Queries) SetResellerOfCustomer(ctx context.Context, arg SetResellerOfCustomerParams) error {
 	_, err := q.db.Exec(ctx, setResellerOfCustomer, arg.ResellerID, arg.ID)
+	return err
+}
+
+const updateResellerPlan = `-- name: UpdateResellerPlan :exec
+UPDATE reseller_plans SET name = $1, description = $2, most_customers = $3, most_projects = $4,
+    disk_bytes = $5, promise_more = $6, largest_id = $7, own_brand = $8, updated_at = $9
+WHERE id = $10
+`
+
+type UpdateResellerPlanParams struct {
+	Name          string
+	Description   string
+	MostCustomers pgtype.Int4
+	MostProjects  pgtype.Int4
+	DiskBytes     pgtype.Int8
+	PromiseMore   bool
+	LargestID     uuid.UUID
+	OwnBrand      bool
+	Now           time.Time
+	ID            uuid.UUID
+}
+
+func (q *Queries) UpdateResellerPlan(ctx context.Context, arg UpdateResellerPlanParams) error {
+	_, err := q.db.Exec(ctx, updateResellerPlan,
+		arg.Name,
+		arg.Description,
+		arg.MostCustomers,
+		arg.MostProjects,
+		arg.DiskBytes,
+		arg.PromiseMore,
+		arg.LargestID,
+		arg.OwnBrand,
+		arg.Now,
+		arg.ID,
+	)
 	return err
 }

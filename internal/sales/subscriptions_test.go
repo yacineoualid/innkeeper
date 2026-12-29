@@ -268,11 +268,19 @@ func TestStartSubscriptionRefused(t *testing.T) {
 		_, err := h.s.StartSubscription(h.ctx, r)
 		h.code(words, err, tc.code, words)
 	}
+	// A reseller's customers buy from the reseller.
+	agency := h.one(`INSERT INTO organizations (name, kind) VALUES ('Agency', 'customer') RETURNING id`)
+	h.exec(`INSERT INTO resellers (organization_id, since) VALUES ($1, now())`, agency)
+	h.exec(`UPDATE organizations SET reseller_id = $1 WHERE id = $2`, agency, other)
+	resold := h.start(h.work, "")
+	resold.CustomerId = other.String()
+	_, err := h.s.StartSubscription(h.ctx, resold)
+	h.code("a reseller's customer", err, connect.CodeFailedPrecondition, "a reseller looks after Somebody else")
 	// Nobody owes in two currencies.
 	h.give(h.work, "")
 	r := h.start(h.hosting, "")
 	r.PriceId = h.hosting.GetPrices()[1].GetId()
-	_, err := h.s.StartSubscription(h.ctx, r)
+	_, err = h.s.StartSubscription(h.ctx, r)
 	h.code("dollars besides euros", err, connect.CodeFailedPrecondition, "Annas Bakery pays in EUR")
 	// What is retired, nobody gets.
 	_, err = h.s.UpdateProduct(h.ctx, &salesv1.UpdateProductRequest{Id: h.work.GetId(), Details: &salesv1.ProductDetails{Name: "An hour of work", Shelf: salesv1.Shelf_SHELF_RETIRED}})

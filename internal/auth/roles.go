@@ -231,13 +231,13 @@ var guestRoles = []Role{
 var resellerPermissions = map[string][]string{
 	CustomerOwner: {
 		PermHostingRead, PermHostingManage, PermBackupsTake, PermProjectsRead, PermProjectsManage, PermProjectsMake,
-		PermCustomersRead, PermCustomersManage, PermPeopleRead, PermPeopleManage,
+		PermCustomersRead, PermCustomersManage, PermPeopleRead, PermPeopleManage, PermPlansRead, PermPlansManage,
 	},
 	CustomerMember: {
 		PermHostingRead, PermHostingManage, PermBackupsTake, PermProjectsRead, PermProjectsManage, PermProjectsMake,
-		PermCustomersRead, PermCustomersManage, PermPeopleRead,
+		PermCustomersRead, PermCustomersManage, PermPeopleRead, PermPlansRead,
 	},
-	CustomerReadOnly: {PermHostingRead, PermProjectsRead, PermCustomersRead, PermPeopleRead},
+	CustomerReadOnly: {PermHostingRead, PermProjectsRead, PermCustomersRead, PermPeopleRead, PermPlansRead},
 }
 
 // ResellerPermissions returns what a role in a reseller grants with its customers.
@@ -276,6 +276,13 @@ func GuestCan(role, p string) bool { return has(guestRoles, role, p) }
 // their data along.
 func WhileSuspended(p string, byStaff bool) bool {
 	return p == PermHostingRead || p == PermPeopleRead || p == PermBackupsTake && !byStaff
+}
+
+// ResellerWhileSuspended is WhileSuspended for the people of the reseller who looks after the project's
+// customer, if somebody else than they suspended it. They work in it no more than the customer does,
+// and look after it as before: they see who has it, and can suspend it for reasons of their own.
+func ResellerWhileSuspended(p string, byStaff bool) bool {
+	return WhileSuspended(p, byStaff) || !forCustomers(p)
 }
 
 func has(roles []Role, id, p string) bool {

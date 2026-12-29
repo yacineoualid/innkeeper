@@ -26,6 +26,7 @@ service HostingService {
   // user shortly after.
   rpc CreateAccount(CreateAccountRequest) returns (CreateAccountResponse) {
     option (innkeeper.options.v1.permission) = "projects.manage";
+    option (innkeeper.options.v1.resellers) = true;
     option (innkeeper.options.v1.program) = {
       area: "projects"
       post: "/projects"
@@ -47,6 +48,7 @@ service HostingService {
   // can bring it back.
   rpc RemoveAccount(RemoveAccountRequest) returns (RemoveAccountResponse) {
     option (innkeeper.options.v1.permission) = "projects.manage";
+    option (innkeeper.options.v1.resellers) = true;
     option (innkeeper.options.v1.step_up) = true;
     option (innkeeper.options.v1.program) = {
       area: "projects"
@@ -56,6 +58,7 @@ service HostingService {
   // KeepAccount keeps a project that waits for its last backup to be removed.
   rpc KeepAccount(KeepAccountRequest) returns (KeepAccountResponse) {
     option (innkeeper.options.v1.permission) = "projects.manage";
+    option (innkeeper.options.v1.resellers) = true;
     option (innkeeper.options.v1.program) = {
       area: "projects"
       post: "/projects/{id}/keep"
@@ -67,6 +70,7 @@ service HostingService {
   // is suspended already, it changes the reason.
   rpc SuspendAccount(SuspendAccountRequest) returns (SuspendAccountResponse) {
     option (innkeeper.options.v1.permission) = "projects.manage";
+    option (innkeeper.options.v1.resellers) = true;
     option (innkeeper.options.v1.step_up) = true;
     option (innkeeper.options.v1.program) = {
       area: "projects"
@@ -77,6 +81,7 @@ service HostingService {
   // stays suspended for that: FailedPrecondition if that is the only reason.
   rpc ResumeAccount(ResumeAccountRequest) returns (ResumeAccountResponse) {
     option (innkeeper.options.v1.permission) = "projects.manage";
+    option (innkeeper.options.v1.resellers) = true;
     option (innkeeper.options.v1.step_up) = true;
     option (innkeeper.options.v1.program) = {
       area: "projects"
@@ -166,6 +171,8 @@ enum SuspensionKind {
   SUSPENSION_KIND_FRAUD = 4;
   // The program in which it was sold says so (ADR-0065). It goes on once that says so.
   SUSPENSION_KIND_ELSEWHERE = 5;
+  // The reseller who looks after the customer wrote why (ADR-0068). It goes on once they say so.
+  SUSPENSION_KIND_RESELLER = 6;
 }
 
 // SuspensionReason is one of the reasons for which an account is suspended.
@@ -272,8 +279,11 @@ message Server {
   uint64 memory_bytes = 6;
 }
 
-// ListAccountsRequest has no fields.
-message ListAccountsRequest {}
+message ListAccountsRequest {
+  // The projects of this reseller's customers. Empty for all that the caller sees: the staff all, and
+  // others those of their own customers and those that they are let into.
+  string reseller_id = 1 [(innkeeper.options.v1.names) = NAMES_RESELLER];
+}
 
 // ListAccountsResponse holds the accounts.
 message ListAccountsResponse {
@@ -297,8 +307,9 @@ message CreateAccountRequest {
   Limits limits = 3;
   // The customer that gets it; empty for the host's own.
   string customer_id = 4 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
-  // Its plan (innkeeper.plan.v1), instead of limits; empty for none.
-  string plan_id = 5 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  // Its plan (innkeeper.plan.v1), instead of limits; empty for none. It is one of whoever looks after
+  // the customer. The people of a reseller have to give one, and no server.
+  string plan_id = 5 [(innkeeper.options.v1.names) = NAMES_PLAN];
 }
 
 // CreateAccountResponse holds the new account.

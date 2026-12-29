@@ -2419,7 +2419,7 @@ const file_innkeeper_customer_v1_customer_proto_rawDesc = "" +
 	"customerId\x12\x1d\n" +
 	"\n" +
 	"project_id\x18\x02 \x01(\tR\tprojectId\"\x0f\n" +
-	"\rLeaveResponse2\xd1\t\n" +
+	"\rLeaveResponse2\xd6\t\n" +
 	"\x0fCustomerService\x12\xa0\x01\n" +
 	"\rListCustomers\x12+.innkeeper.customer.v1.ListCustomersRequest\x1a,.innkeeper.customer.v1.ListCustomersResponse\"4\xd2\xf3\x18\x0ecustomers.read\xea\xf3\x18\x17\n" +
 	"\tcustomers\x12\n" +
@@ -2434,8 +2434,8 @@ const file_innkeeper_customer_v1_customer_proto_rawDesc = "" +
 	"\x0eRemoveCustomer\x12,.innkeeper.customer.v1.RemoveCustomerRequest\x1a-.innkeeper.customer.v1.RemoveCustomerResponse\"<\xd2\xf3\x18\x10customers.manage\xd8\xf3\x18\x01\xea\xf3\x18\x1c\n" +
 	"\tcustomers2\x0f/customers/{id}\xf0\xf3\x18\x01\x12v\n" +
 	"\tBeginLook\x12'.innkeeper.customer.v1.BeginLookRequest\x1a(.innkeeper.customer.v1.BeginLookResponse\"\x16\xd2\xf3\x18\x0ecustomers.read\xf0\xf3\x18\x01\x12p\n" +
-	"\aEndLook\x12%.innkeeper.customer.v1.EndLookRequest\x1a&.innkeeper.customer.v1.EndLookResponse\"\x16\xd2\xf3\x18\x0ecustomers.read\xf0\xf3\x18\x01\x12~\n" +
-	"\vMoveProject\x12).innkeeper.customer.v1.MoveProjectRequest\x1a*.innkeeper.customer.v1.MoveProjectResponse\"\x18\xd2\xf3\x18\x10customers.manage\xd8\xf3\x18\x012\xea\b\n" +
+	"\aEndLook\x12%.innkeeper.customer.v1.EndLookRequest\x1a&.innkeeper.customer.v1.EndLookResponse\"\x16\xd2\xf3\x18\x0ecustomers.read\xf0\xf3\x18\x01\x12\x82\x01\n" +
+	"\vMoveProject\x12).innkeeper.customer.v1.MoveProjectRequest\x1a*.innkeeper.customer.v1.MoveProjectResponse\"\x1c\xd2\xf3\x18\x10customers.manage\xd8\xf3\x18\x01\xf0\xf3\x18\x012\xea\b\n" +
 	"\rPeopleService\x12u\n" +
 	"\n" +
 	"ListPeople\x12(.innkeeper.customer.v1.ListPeopleRequest\x1a).innkeeper.customer.v1.ListPeopleResponse\"\x12\xd2\xf3\x18\vpeople.read\x90\x02\x01\x12~\n" +

@@ -72,13 +72,16 @@ var scoped = []optionsv1.Names{
 	optionsv1.Names_NAMES_PROJECT, optionsv1.Names_NAMES_SITE, optionsv1.Names_NAMES_PROCESS, optionsv1.Names_NAMES_CONTAINER_APP,
 	optionsv1.Names_NAMES_DATABASE, optionsv1.Names_NAMES_DATABASE_USER, optionsv1.Names_NAMES_SSH_KEY, optionsv1.Names_NAMES_BACKUP,
 	optionsv1.Names_NAMES_CUSTOMER, optionsv1.Names_NAMES_INVITATION, optionsv1.Names_NAMES_ZONE, optionsv1.Names_NAMES_MAIL_DOMAIN, optionsv1.Names_NAMES_MAILBOX,
-	optionsv1.Names_NAMES_PROGRAM, optionsv1.Names_NAMES_FTP_ACCOUNT, optionsv1.Names_NAMES_RESELLER,
+	optionsv1.Names_NAMES_PROGRAM, optionsv1.Names_NAMES_FTP_ACCOUNT, optionsv1.Names_NAMES_RESELLER, optionsv1.Names_NAMES_PLAN,
 }
 
 // about reports whether a method is about a project or something in one, or
-// about a customer.
+// about a customer. One that lists what the caller has is not, although a reseller
+// can be named, too (TestResellers).
 func (m method) about() bool {
-	return slices.ContainsFunc(m.names, func(n optionsv1.Names) bool { return slices.Contains(scoped, n) })
+	return slices.ContainsFunc(m.names, func(n optionsv1.Names) bool {
+		return slices.Contains(scoped, n) && (!m.rule.Own || n != optionsv1.Names_NAMES_RESELLER)
+	})
 }
 
 // ways are the things that a method can be called with: one that is about a

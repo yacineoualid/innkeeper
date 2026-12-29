@@ -7,17 +7,24 @@ package innkeeper.reseller.v1;
 import "google/protobuf/timestamp.proto";
 import "innkeeper/brand/v1/brand.proto";
 import "innkeeper/options/v1/options.proto";
+import "innkeeper/plan/v1/plan.proto";
 
-// ResellerService is about customers who have customers (ADR-0068): who is one, and whose a customer
-// is. It is for the staff.
+// ResellerService is about customers who have customers (ADR-0068): who is one, what they may have,
+// and whose a customer is. It is for the staff, but for ReadReseller.
 service ResellerService {
   // ListResellers returns the resellers, by name.
   rpc ListResellers(ListResellersRequest) returns (ListResellersResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "customers.read";
   }
-  // MakeReseller lets a customer of the host's have customers. FailedPrecondition for one that a
-  // reseller looks after: there is one level.
+  // ReadReseller returns what a reseller may have, and what they have of it.
+  rpc ReadReseller(ReadResellerRequest) returns (ReadResellerResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "customers.read";
+    option (innkeeper.options.v1.resellers) = true;
+  }
+  // MakeReseller lets a customer of the host's have customers, as much as a plan for resellers says.
+  // FailedPrecondition for one that a reseller looks after: there is one level.
   rpc MakeReseller(MakeResellerRequest) returns (MakeResellerResponse) {
     option (innkeeper.options.v1.permission) = "customers.manage";
     option (innkeeper.options.v1.step_up) = true;
@@ -28,14 +35,58 @@ service ResellerService {
     option (innkeeper.options.v1.permission) = "customers.manage";
     option (innkeeper.options.v1.step_up) = true;
   }
+  // SetResellerPlan gives a reseller another plan. What they have already stays, also if it is more
+  // than that says.
+  rpc SetResellerPlan(SetResellerPlanRequest) returns (SetResellerPlanResponse) {
+    option (innkeeper.options.v1.permission) = "customers.manage";
+  }
   // GiveCustomers has a reseller look after customers from now on, or the host. Each is given or not
   // for itself, and the answer says why not: a customer who has products, orders or bills here stays
   // with whoever sells these. If another brand comes with it, its people need new passkeys, as with
-  // BrandService.GiveCustomer.
+  // BrandService.GiveCustomer. Their projects keep what their plans said as limits of their own, as
+  // far as the largest project of the reseller goes.
   rpc GiveCustomers(GiveCustomersRequest) returns (GiveCustomersResponse) {
     option (innkeeper.options.v1.permission) = "customers.manage";
     option (innkeeper.options.v1.step_up) = true;
   }
+  // ListResellerPlans returns the plans for resellers, by name.
+  rpc ListResellerPlans(ListResellerPlansRequest) returns (ListResellerPlansResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+    option (innkeeper.options.v1.permission) = "plans.read";
+  }
+  // SaveResellerPlan adds a plan for resellers, or changes one, and with it at once all resellers who
+  // have it. What they have already stays.
+  rpc SaveResellerPlan(SaveResellerPlanRequest) returns (SaveResellerPlanResponse) {
+    option (innkeeper.options.v1.permission) = "plans.manage";
+  }
+  // RemoveResellerPlan removes one. FailedPrecondition if a reseller has it.
+  rpc RemoveResellerPlan(RemoveResellerPlanRequest) returns (RemoveResellerPlanResponse) {
+    option (innkeeper.options.v1.permission) = "plans.manage";
+  }
+}
+
+// ResellerPlan is how much a reseller may have (ADR-0068, decision 9).
+message ResellerPlan {
+  string id = 1;
+  // 1 to 60 characters.
+  string name = 2;
+  // At most 200 characters, for the reseller to read.
+  string description = 3;
+  // How many customers, how many projects, and how many bytes on the disk these projects have
+  // together. Unset is no limit.
+  optional uint32 customers = 4;
+  optional uint32 projects = 5;
+  optional uint64 disk_bytes = 6;
+  // They may promise more disk space than that, as long as their customers do not use it. Otherwise
+  // what all projects may use has to fit into it.
+  bool promise_more = 7;
+  // The host's plan than which no project gets more, of anything.
+  string largest_plan_id = 8;
+  string largest_plan_name = 9;
+  // They may have a name of their own.
+  bool own_brand = 10;
+  // How many resellers have it.
+  uint32 resellers = 11;
 }
 
 // Reseller is a customer who has customers.
@@ -47,7 +98,55 @@ message Reseller {
   // How many customers they have, and how many projects these have together.
   int32 customers = 4;
   int32 projects = 5;
+  // How much disk space these may use together, and how much they use, as it was measured last.
+  // Those without a limit count nothing in the first, and are counted here.
+  uint64 promised_bytes = 6;
+  uint64 used_bytes = 7;
+  int32 projects_without_limit = 8;
+  // What they may have. Unset for one who has no plan yet, who can add nothing. For the reseller's
+  // people, without its ID and that of the largest plan.
+  ResellerPlan plan = 9;
 }
+
+message ReadResellerRequest {
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_RESELLER];
+}
+
+message ReadResellerResponse {
+  Reseller reseller = 1;
+  // The largest project that they can make: each kind once.
+  repeated innkeeper.plan.v1.Limit largest = 2;
+}
+
+message SetResellerPlanRequest {
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_RESELLER];
+  string plan_id = 2 [(innkeeper.options.v1.names) = NAMES_STAFF];
+}
+
+message SetResellerPlanResponse {
+  Reseller reseller = 1;
+}
+
+message ListResellerPlansRequest {}
+
+message ListResellerPlansResponse {
+  repeated ResellerPlan plans = 1;
+}
+
+message SaveResellerPlanRequest {
+  // With an empty ID it is a new one.
+  ResellerPlan plan = 1;
+}
+
+message SaveResellerPlanResponse {
+  ResellerPlan plan = 1;
+}
+
+message RemoveResellerPlanRequest {
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+}
+
+message RemoveResellerPlanResponse {}
 
 message ListResellersRequest {}
 
@@ -57,6 +156,8 @@ message ListResellersResponse {
 
 message MakeResellerRequest {
   string customer_id = 1 [(innkeeper.options.v1.names) = NAMES_CUSTOMER];
+  // How much they may have.
+  string plan_id = 2 [(innkeeper.options.v1.names) = NAMES_STAFF];
 }
 
 message MakeResellerResponse {

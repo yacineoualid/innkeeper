@@ -20,11 +20,21 @@ import (
 // Dana.
 func (h *hotel) agencies() (rosas, carls, pits, danas things) {
 	h.t.Helper()
+	plan := func(name string, of *uuid.UUID) uuid.UUID {
+		id := h.one(`INSERT INTO plans (name, reseller_id, created_at, updated_at) VALUES ($1, $2, now(), now()) RETURNING id`, name, of)
+		for kind, most := range map[string]int64{"cpu": 200, "memory": 4 << 30, "processes": 500, "disk_space": 50 << 30} {
+			h.one(`INSERT INTO plan_limits (plan_id, kind, most) VALUES ($1, $2, $3) RETURNING plan_id`, id, kind, most)
+		}
+		return id
+	}
+	hosts := plan("berts largest", nil)
+	much := h.one(`INSERT INTO reseller_plans (name, largest_id, created_at, updated_at) VALUES ('Much', $1, now(), now()) RETURNING id`, hosts)
 	agency := func(name string, roles map[uuid.UUID]string) (things, uuid.UUID) {
 		org := h.organization("customer", name+"s agency", roles)
-		h.one(`INSERT INTO resellers (organization_id, since) VALUES ($1, now()) RETURNING organization_id`, org)
+		h.one(`INSERT INTO resellers (organization_id, plan_id, since) VALUES ($1, $2, now()) RETURNING organization_id`, org, much)
 		own := h.project(name+"s", h.node, org, h.place)
 		own[optionsv1.Names_NAMES_RESELLER] = org.String()
+		own[optionsv1.Names_NAMES_PLAN] = hosts.String()
 		return own, org
 	}
 	customer := func(name string, of uuid.UUID) things {
@@ -32,6 +42,7 @@ func (h *hotel) agencies() (rosas, carls, pits, danas things) {
 		h.one(`UPDATE organizations SET reseller_id = $2 WHERE id = $1 RETURNING id`, org, of)
 		theirs := h.project(name+"s", h.node, org, h.place)
 		theirs[optionsv1.Names_NAMES_RESELLER] = of.String()
+		theirs[optionsv1.Names_NAMES_PLAN] = plan(name+"s plan", &of).String()
 		return theirs
 	}
 	rosas, rosa := agency("rosa", map[uuid.UUID]string{h.person("rosa"): auth.CustomerOwner, h.person("max"): auth.CustomerMember, h.person("lea"): auth.CustomerReadOnly})
@@ -66,9 +77,9 @@ func (m method) kinds(t things) []things {
 // TestResellers calls every method as the people of a reseller: with the things of their customer, as
 // far as their role goes; and with those of others, which do not exist for them.
 func TestResellers(t *testing.T) {
-	read := []string{auth.PermHostingRead, auth.PermProjectsRead, auth.PermCustomersRead, auth.PermPeopleRead}
+	read := []string{auth.PermHostingRead, auth.PermProjectsRead, auth.PermCustomersRead, auth.PermPeopleRead, auth.PermPlansRead}
 	work := append([]string{auth.PermHostingManage, auth.PermBackupsTake, auth.PermProjectsManage, auth.PermProjectsMake, auth.PermCustomersManage}, read...)
-	for who, may := range map[string][]string{"rosa": append([]string{auth.PermPeopleManage}, work...), "max": work, "lea": read} {
+	for who, may := range map[string][]string{"rosa": append([]string{auth.PermPeopleManage, auth.PermPlansManage}, work...), "max": work, "lea": read} {
 		t.Run(who, func(t *testing.T) {
 			t.Parallel()
 			h, _, berts, _ := newHotel(t)

@@ -80,7 +80,8 @@ LEFT JOIN LATERAL (
     WHERE l.account_id = a.id AND l.snapshot <> '' AND l.gone_at IS NULL
     ORDER BY l.created_at DESC, l.id LIMIT 1
 ) b ON true
-WHERE a.kept_until IS NOT NULL AND (@id::uuid = '00000000-0000-0000-0000-000000000000' OR a.id = @id)
+WHERE (sqlc.narg('reseller_id')::uuid IS NULL OR EXISTS (SELECT 1 FROM organizations c WHERE c.id = a.customer_id AND c.reseller_id = sqlc.narg('reseller_id')))
+    AND a.kept_until IS NOT NULL AND (@id::uuid = '00000000-0000-0000-0000-000000000000' OR a.id = @id)
 ORDER BY a.removed_at DESC, a.id;
 
 -- name: ReviveHostingAccount :one

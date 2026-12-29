@@ -702,7 +702,7 @@ const file_innkeeper_hosting_v1_places_proto_rawDesc = "" +
 	"\x06places\x18\x02 \x03(\v2 .innkeeper.hosting.v1.PlaceCountR\x06places\"C\n" +
 	"\n" +
 	"PlaceCount\x12\x1d\n" +
-	"\aplan_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\fR\x06planId\x12\x16\n" +
+	"\aplan_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x15R\x06planId\x12\x16\n" +
 	"\x06places\x18\x02 \x01(\rR\x06places\"\x13\n" +
 	"\x11SetPlacesResponse\"\x9f\x01\n" +
 	"\x14CreateProjectRequest\x12%\n" +
@@ -722,12 +722,12 @@ const file_innkeeper_hosting_v1_places_proto_rawDesc = "" +
 	"\x12KeepProjectRequest\x12#\n" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x01R\tprojectId\"\x15\n" +
-	"\x13KeepProjectResponse2\xcf\x05\n" +
+	"\x13KeepProjectResponse2\xd3\x05\n" +
 	"\fPlaceService\x12\xa3\x01\n" +
 	"\n" +
 	"ListPlaces\x12'.innkeeper.hosting.v1.ListPlacesRequest\x1a(.innkeeper.hosting.v1.ListPlacesResponse\"B\xd2\xf3\x18\fhosting.read\xea\xf3\x18+\n" +
-	"\bprojects\x12\x1f/customers/{customer_id}/places\x90\x02\x01\x12r\n" +
-	"\tSetPlaces\x12&.innkeeper.hosting.v1.SetPlacesRequest\x1a'.innkeeper.hosting.v1.SetPlacesResponse\"\x14\xd2\xf3\x18\x10customers.manage\x12\xac\x01\n" +
+	"\bprojects\x12\x1f/customers/{customer_id}/places\x90\x02\x01\x12v\n" +
+	"\tSetPlaces\x12&.innkeeper.hosting.v1.SetPlacesRequest\x1a'.innkeeper.hosting.v1.SetPlacesResponse\"\x18\xd2\xf3\x18\x10customers.manage\xf0\xf3\x18\x01\x12\xac\x01\n" +
 	"\rCreateProject\x12*.innkeeper.hosting.v1.CreateProjectRequest\x1a+.innkeeper.hosting.v1.CreateProjectResponse\"B\xd2\xf3\x18\rprojects.make\xea\xf3\x18-\n" +
 	"\bprojects\x1a!/customers/{customer_id}/projects\x12\x7f\n" +
 	"\rRemoveProject\x12*.innkeeper.hosting.v1.RemoveProjectRequest\x1a+.innkeeper.hosting.v1.RemoveProjectResponse\"\x15\xd2\xf3\x18\rprojects.make\xd8\xf3\x18\x01\x12u\n" +

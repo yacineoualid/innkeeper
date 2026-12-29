@@ -524,9 +524,15 @@ LEFT JOIN LATERAL (
     WHERE l.account_id = a.id AND l.snapshot <> '' AND l.gone_at IS NULL
     ORDER BY l.created_at DESC, l.id LIMIT 1
 ) b ON true
-WHERE a.kept_until IS NOT NULL AND ($1::uuid = '00000000-0000-0000-0000-000000000000' OR a.id = $1)
+WHERE ($1::uuid IS NULL OR EXISTS (SELECT 1 FROM organizations c WHERE c.id = a.customer_id AND c.reseller_id = $1))
+    AND a.kept_until IS NOT NULL AND ($2::uuid = '00000000-0000-0000-0000-000000000000' OR a.id = $2)
 ORDER BY a.removed_at DESC, a.id
 `
+
+type RemovedProjectsParams struct {
+	ResellerID *uuid.UUID
+	ID         uuid.UUID
+}
 
 type RemovedProjectsRow struct {
 	ID            uuid.UUID
@@ -550,8 +556,8 @@ type RemovedProjectsRow struct {
 // The removed projects whose backups are kept, with the newest that can be
 // used, made in 1970 if there is none, and why the project may not come back
 // now.
-func (q *Queries) RemovedProjects(ctx context.Context, id uuid.UUID) ([]RemovedProjectsRow, error) {
-	rows, err := q.db.Query(ctx, removedProjects, id)
+func (q *Queries) RemovedProjects(ctx context.Context, arg RemovedProjectsParams) ([]RemovedProjectsRow, error) {
+	rows, err := q.db.Query(ctx, removedProjects, arg.ResellerID, arg.ID)
 	if err != nil {
 		return nil, err
 	}

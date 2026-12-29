@@ -13,6 +13,104 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const allProjectsOfCustomer = `-- name: AllProjectsOfCustomer :many
+SELECT id, name, uid, node_id, generation, cpu_percent, memory_bytes, processes, created_by, created_at, updated_at, removed_at, deleted_at, container_ids, nightly_backups, leaving_since, leaving_by, removal_problem, kept_until, delete_tried_at, delete_problem, held, disk_bytes, customer_id, plan_id, domains_added, domains_since, suspended_at, suspended_by, suspended_for, subscription_id, ended_with, old_home, arriving, led_from FROM hosting_accounts WHERE customer_id = $1::uuid ORDER BY id FOR UPDATE
+`
+
+// With those that are removed and can come back.
+func (q *Queries) AllProjectsOfCustomer(ctx context.Context, customerID uuid.UUID) ([]HostingAccount, error) {
+	rows, err := q.db.Query(ctx, allProjectsOfCustomer, customerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []HostingAccount{}
+	for rows.Next() {
+		var i HostingAccount
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Uid,
+			&i.NodeID,
+			&i.Generation,
+			&i.CpuPercent,
+			&i.MemoryBytes,
+			&i.Processes,
+			&i.CreatedBy,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.RemovedAt,
+			&i.DeletedAt,
+			&i.ContainerIds,
+			&i.NightlyBackups,
+			&i.LeavingSince,
+			&i.LeavingBy,
+			&i.RemovalProblem,
+			&i.KeptUntil,
+			&i.DeleteTriedAt,
+			&i.DeleteProblem,
+			&i.Held,
+			&i.DiskBytes,
+			&i.CustomerID,
+			&i.PlanID,
+			&i.DomainsAdded,
+			&i.DomainsSince,
+			&i.SuspendedAt,
+			&i.SuspendedBy,
+			&i.SuspendedFor,
+			&i.SubscriptionID,
+			&i.EndedWith,
+			&i.OldHome,
+			&i.Arriving,
+			&i.LedFrom,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const ceilingsOfProjects = `-- name: CeilingsOfProjects :many
+SELECT a.id AS account_id, l.kind, l.most
+FROM hosting_accounts a JOIN organizations c ON c.id = a.customer_id
+JOIN resellers r ON r.organization_id = c.reseller_id
+JOIN reseller_plans p ON p.id = r.plan_id
+JOIN plan_limits l ON l.plan_id = p.largest_id
+WHERE a.id = ANY ($1::uuid[])
+`
+
+type CeilingsOfProjectsRow struct {
+	AccountID uuid.UUID
+	Kind      string
+	Most      pgtype.Int8
+}
+
+// What projects of resellers' customers can have at the most: the largest that the reseller may make.
+// NULL is no limit, and a kind that is not there is as in any plan that does not speak of it.
+func (q *Queries) CeilingsOfProjects(ctx context.Context, accountIds []uuid.UUID) ([]CeilingsOfProjectsRow, error) {
+	rows, err := q.db.Query(ctx, ceilingsOfProjects, accountIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CeilingsOfProjectsRow{}
+	for rows.Next() {
+		var i CeilingsOfProjectsRow
+		if err := rows.Scan(&i.AccountID, &i.Kind, &i.Most); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const customersWithPlaces = `-- name: CustomersWithPlaces :one
 SELECT count(*) FROM customer_places WHERE plan_id = $1
 `
@@ -76,18 +174,24 @@ func (q *Queries) InsertPlaces(ctx context.Context, arg InsertPlacesParams) erro
 }
 
 const insertPlan = `-- name: InsertPlan :one
-INSERT INTO plans (name, description, created_at, updated_at) VALUES ($1, $2, $3, $3)
-RETURNING id, name, description, created_at, updated_at
+INSERT INTO plans (name, description, reseller_id, created_at, updated_at) VALUES ($1, $2, $3, $4, $4)
+RETURNING id, name, description, created_at, updated_at, reseller_id
 `
 
 type InsertPlanParams struct {
 	Name        string
 	Description string
+	ResellerID  *uuid.UUID
 	Now         time.Time
 }
 
 func (q *Queries) InsertPlan(ctx context.Context, arg InsertPlanParams) (Plan, error) {
-	row := q.db.QueryRow(ctx, insertPlan, arg.Name, arg.Description, arg.Now)
+	row := q.db.QueryRow(ctx, insertPlan,
+		arg.Name,
+		arg.Description,
+		arg.ResellerID,
+		arg.Now,
+	)
 	var i Plan
 	err := row.Scan(
 		&i.ID,
@@ -95,6 +199,7 @@ func (q *Queries) InsertPlan(ctx context.Context, arg InsertPlanParams) (Plan, e
 		&i.Description,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.ResellerID,
 	)
 	return i, err
 }
@@ -346,7 +451,7 @@ func (q *Queries) LimitsThatHarmed(ctx context.Context, since time.Time) ([]Limi
 }
 
 const listPlaces = `-- name: ListPlaces :many
-SELECT p.id, p.name, p.description, p.created_at, p.updated_at, c.places, (
+SELECT p.id, p.name, p.description, p.created_at, p.updated_at, p.reseller_id, c.places, (
         SELECT count(*) FROM hosting_accounts a
         WHERE a.plan_id = p.id AND a.customer_id = c.customer_id AND a.removed_at IS NULL AND a.subscription_id IS NULL
     )::integer AS taken
@@ -378,6 +483,7 @@ func (q *Queries) ListPlaces(ctx context.Context, customerID uuid.UUID) ([]ListP
 			&i.Plan.Description,
 			&i.Plan.CreatedAt,
 			&i.Plan.UpdatedAt,
+			&i.Plan.ResellerID,
 			&i.Places,
 			&i.Taken,
 		); err != nil {
@@ -417,11 +523,16 @@ func (q *Queries) ListPlanLimits(ctx context.Context, planIds []uuid.UUID) ([]Pl
 
 const listPlans = `-- name: ListPlans :many
 
-SELECT p.id, p.name, p.description, p.created_at, p.updated_at, (SELECT count(*) FROM hosting_accounts a WHERE a.plan_id = p.id AND a.removed_at IS NULL)::integer AS projects
+SELECT p.id, p.name, p.description, p.created_at, p.updated_at, p.reseller_id, (SELECT count(*) FROM hosting_accounts a WHERE a.plan_id = p.id AND a.removed_at IS NULL)::integer AS projects
 FROM plans p
-WHERE $1::uuid = '00000000-0000-0000-0000-000000000000' OR p.id = $1
+WHERE $1::uuid = '00000000-0000-0000-0000-000000000000' AND p.reseller_id IS NOT DISTINCT FROM $2::uuid OR p.id = $1
 ORDER BY (SELECT l.most FROM plan_limits l WHERE l.plan_id = p.id AND l.kind = 'memory'), lower(p.name)
 `
+
+type ListPlansParams struct {
+	ID         uuid.UUID
+	ResellerID *uuid.UUID
+}
 
 type ListPlansRow struct {
 	Plan     Plan
@@ -430,9 +541,10 @@ type ListPlansRow struct {
 
 // SPDX-License-Identifier: AGPL-3.0-only
 // Plans, and what projects may have (ADR-0035).
-// With how many projects have each, removed ones left out. A zero ID is all.
-func (q *Queries) ListPlans(ctx context.Context, id uuid.UUID) ([]ListPlansRow, error) {
-	rows, err := q.db.Query(ctx, listPlans, id)
+// With how many projects have each, removed ones left out. One of anybody's, or with a zero ID all of
+// a reseller's, or of the host's.
+func (q *Queries) ListPlans(ctx context.Context, arg ListPlansParams) ([]ListPlansRow, error) {
+	rows, err := q.db.Query(ctx, listPlans, arg.ID, arg.ResellerID)
 	if err != nil {
 		return nil, err
 	}
@@ -446,6 +558,7 @@ func (q *Queries) ListPlans(ctx context.Context, id uuid.UUID) ([]ListPlansRow, 
 			&i.Plan.Description,
 			&i.Plan.CreatedAt,
 			&i.Plan.UpdatedAt,
+			&i.Plan.ResellerID,
 			&i.Projects,
 		); err != nil {
 			return nil, err
@@ -483,7 +596,7 @@ func (q *Queries) LivingProjectsOfPlan(ctx context.Context, planID *uuid.UUID) (
 }
 
 const lockPlan = `-- name: LockPlan :one
-SELECT id, name, description, created_at, updated_at FROM plans WHERE id = $1 FOR UPDATE
+SELECT id, name, description, created_at, updated_at, reseller_id FROM plans WHERE id = $1 FOR UPDATE
 `
 
 func (q *Queries) LockPlan(ctx context.Context, id uuid.UUID) (Plan, error) {
@@ -495,6 +608,7 @@ func (q *Queries) LockPlan(ctx context.Context, id uuid.UUID) (Plan, error) {
 		&i.Description,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.ResellerID,
 	)
 	return i, err
 }
@@ -576,6 +690,84 @@ func (q *Queries) ProjectsMadeSince(ctx context.Context, arg ProjectsMadeSincePa
 	var count int64
 	err := row.Scan(&count)
 	return count, err
+}
+
+const projectsOfReseller = `-- name: ProjectsOfReseller :many
+SELECT a.id FROM hosting_accounts a JOIN organizations c ON c.id = a.customer_id
+WHERE c.reseller_id = $1::uuid AND a.removed_at IS NULL ORDER BY a.id FOR UPDATE OF a
+`
+
+func (q *Queries) ProjectsOfReseller(ctx context.Context, resellerID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, projectsOfReseller, resellerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const projectsUnderPlan = `-- name: ProjectsUnderPlan :many
+SELECT a.id FROM hosting_accounts a JOIN organizations c ON c.id = a.customer_id
+JOIN resellers r ON r.organization_id = c.reseller_id JOIN reseller_plans p ON p.id = r.plan_id
+WHERE p.largest_id = $1 AND a.removed_at IS NULL ORDER BY a.id FOR UPDATE OF a
+`
+
+// Those that get no more than a plan has, as it is the largest that their resellers may make.
+func (q *Queries) ProjectsUnderPlan(ctx context.Context, planID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, projectsUnderPlan, planID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const projectsUnderResellerPlan = `-- name: ProjectsUnderResellerPlan :many
+SELECT a.id FROM hosting_accounts a JOIN organizations c ON c.id = a.customer_id
+JOIN resellers r ON r.organization_id = c.reseller_id
+WHERE r.plan_id = $1::uuid AND a.removed_at IS NULL ORDER BY a.id FOR UPDATE OF a
+`
+
+func (q *Queries) ProjectsUnderResellerPlan(ctx context.Context, planID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, projectsUnderResellerPlan, planID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const setDomainsAdded = `-- name: SetDomainsAdded :exec

@@ -9,8 +9,9 @@
 package resellerv1
 
 import (
-	v1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/brand/v1"
+	v11 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/brand/v1"
 	_ "github.com/yacineoualid/innkeeper/gen/go/innkeeper/options/v1"
+	v1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/plan/v1"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
@@ -26,6 +27,140 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+// ResellerPlan is how much a reseller may have (ADR-0068, decision 9).
+type ResellerPlan struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// 1 to 60 characters.
+	Name string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	// At most 200 characters, for the reseller to read.
+	Description string `protobuf:"bytes,3,opt,name=description,proto3" json:"description,omitempty"`
+	// How many customers, how many projects, and how many bytes on the disk these projects have
+	// together. Unset is no limit.
+	Customers *uint32 `protobuf:"varint,4,opt,name=customers,proto3,oneof" json:"customers,omitempty"`
+	Projects  *uint32 `protobuf:"varint,5,opt,name=projects,proto3,oneof" json:"projects,omitempty"`
+	DiskBytes *uint64 `protobuf:"varint,6,opt,name=disk_bytes,json=diskBytes,proto3,oneof" json:"disk_bytes,omitempty"`
+	// They may promise more disk space than that, as long as their customers do not use it. Otherwise
+	// what all projects may use has to fit into it.
+	PromiseMore bool `protobuf:"varint,7,opt,name=promise_more,json=promiseMore,proto3" json:"promise_more,omitempty"`
+	// The host's plan than which no project gets more, of anything.
+	LargestPlanId   string `protobuf:"bytes,8,opt,name=largest_plan_id,json=largestPlanId,proto3" json:"largest_plan_id,omitempty"`
+	LargestPlanName string `protobuf:"bytes,9,opt,name=largest_plan_name,json=largestPlanName,proto3" json:"largest_plan_name,omitempty"`
+	// They may have a name of their own.
+	OwnBrand bool `protobuf:"varint,10,opt,name=own_brand,json=ownBrand,proto3" json:"own_brand,omitempty"`
+	// How many resellers have it.
+	Resellers     uint32 `protobuf:"varint,11,opt,name=resellers,proto3" json:"resellers,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ResellerPlan) Reset() {
+	*x = ResellerPlan{}
+	mi := &file_innkeeper_reseller_v1_reseller_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ResellerPlan) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ResellerPlan) ProtoMessage() {}
+
+func (x *ResellerPlan) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_reseller_v1_reseller_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ResellerPlan.ProtoReflect.Descriptor instead.
+func (*ResellerPlan) Descriptor() ([]byte, []int) {
+	return file_innkeeper_reseller_v1_reseller_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *ResellerPlan) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *ResellerPlan) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *ResellerPlan) GetDescription() string {
+	if x != nil {
+		return x.Description
+	}
+	return ""
+}
+
+func (x *ResellerPlan) GetCustomers() uint32 {
+	if x != nil && x.Customers != nil {
+		return *x.Customers
+	}
+	return 0
+}
+
+func (x *ResellerPlan) GetProjects() uint32 {
+	if x != nil && x.Projects != nil {
+		return *x.Projects
+	}
+	return 0
+}
+
+func (x *ResellerPlan) GetDiskBytes() uint64 {
+	if x != nil && x.DiskBytes != nil {
+		return *x.DiskBytes
+	}
+	return 0
+}
+
+func (x *ResellerPlan) GetPromiseMore() bool {
+	if x != nil {
+		return x.PromiseMore
+	}
+	return false
+}
+
+func (x *ResellerPlan) GetLargestPlanId() string {
+	if x != nil {
+		return x.LargestPlanId
+	}
+	return ""
+}
+
+func (x *ResellerPlan) GetLargestPlanName() string {
+	if x != nil {
+		return x.LargestPlanName
+	}
+	return ""
+}
+
+func (x *ResellerPlan) GetOwnBrand() bool {
+	if x != nil {
+		return x.OwnBrand
+	}
+	return false
+}
+
+func (x *ResellerPlan) GetResellers() uint32 {
+	if x != nil {
+		return x.Resellers
+	}
+	return 0
+}
+
 // Reseller is a customer who has customers.
 type Reseller struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -34,15 +169,23 @@ type Reseller struct {
 	Name  string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
 	Since *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=since,proto3" json:"since,omitempty"`
 	// How many customers they have, and how many projects these have together.
-	Customers     int32 `protobuf:"varint,4,opt,name=customers,proto3" json:"customers,omitempty"`
-	Projects      int32 `protobuf:"varint,5,opt,name=projects,proto3" json:"projects,omitempty"`
+	Customers int32 `protobuf:"varint,4,opt,name=customers,proto3" json:"customers,omitempty"`
+	Projects  int32 `protobuf:"varint,5,opt,name=projects,proto3" json:"projects,omitempty"`
+	// How much disk space these may use together, and how much they use, as it was measured last.
+	// Those without a limit count nothing in the first, and are counted here.
+	PromisedBytes        uint64 `protobuf:"varint,6,opt,name=promised_bytes,json=promisedBytes,proto3" json:"promised_bytes,omitempty"`
+	UsedBytes            uint64 `protobuf:"varint,7,opt,name=used_bytes,json=usedBytes,proto3" json:"used_bytes,omitempty"`
+	ProjectsWithoutLimit int32  `protobuf:"varint,8,opt,name=projects_without_limit,json=projectsWithoutLimit,proto3" json:"projects_without_limit,omitempty"`
+	// What they may have. Unset for one who has no plan yet, who can add nothing. For the reseller's
+	// people, without its ID and that of the largest plan.
+	Plan          *ResellerPlan `protobuf:"bytes,9,opt,name=plan,proto3" json:"plan,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Reseller) Reset() {
 	*x = Reseller{}
-	mi := &file_innkeeper_reseller_v1_reseller_proto_msgTypes[0]
+	mi := &file_innkeeper_reseller_v1_reseller_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -54,7 +197,7 @@ func (x *Reseller) String() string {
 func (*Reseller) ProtoMessage() {}
 
 func (x *Reseller) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_reseller_v1_reseller_proto_msgTypes[0]
+	mi := &file_innkeeper_reseller_v1_reseller_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -67,7 +210,7 @@ func (x *Reseller) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Reseller.ProtoReflect.Descriptor instead.
 func (*Reseller) Descriptor() ([]byte, []int) {
-	return file_innkeeper_reseller_v1_reseller_proto_rawDescGZIP(), []int{0}
+	return file_innkeeper_reseller_v1_reseller_proto_rawDescGZIP(), []int{1}
 }
 
 func (x *Reseller) GetId() string {
@@ -105,6 +248,476 @@ func (x *Reseller) GetProjects() int32 {
 	return 0
 }
 
+func (x *Reseller) GetPromisedBytes() uint64 {
+	if x != nil {
+		return x.PromisedBytes
+	}
+	return 0
+}
+
+func (x *Reseller) GetUsedBytes() uint64 {
+	if x != nil {
+		return x.UsedBytes
+	}
+	return 0
+}
+
+func (x *Reseller) GetProjectsWithoutLimit() int32 {
+	if x != nil {
+		return x.ProjectsWithoutLimit
+	}
+	return 0
+}
+
+func (x *Reseller) GetPlan() *ResellerPlan {
+	if x != nil {
+		return x.Plan
+	}
+	return nil
+}
+
+type ReadResellerRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReadResellerRequest) Reset() {
+	*x = ReadResellerRequest{}
+	mi := &file_innkeeper_reseller_v1_reseller_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReadResellerRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReadResellerRequest) ProtoMessage() {}
+
+func (x *ReadResellerRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_reseller_v1_reseller_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReadResellerRequest.ProtoReflect.Descriptor instead.
+func (*ReadResellerRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_reseller_v1_reseller_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *ReadResellerRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+type ReadResellerResponse struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Reseller *Reseller              `protobuf:"bytes,1,opt,name=reseller,proto3" json:"reseller,omitempty"`
+	// The largest project that they can make: each kind once.
+	Largest       []*v1.Limit `protobuf:"bytes,2,rep,name=largest,proto3" json:"largest,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ReadResellerResponse) Reset() {
+	*x = ReadResellerResponse{}
+	mi := &file_innkeeper_reseller_v1_reseller_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ReadResellerResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ReadResellerResponse) ProtoMessage() {}
+
+func (x *ReadResellerResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_reseller_v1_reseller_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ReadResellerResponse.ProtoReflect.Descriptor instead.
+func (*ReadResellerResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_reseller_v1_reseller_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *ReadResellerResponse) GetReseller() *Reseller {
+	if x != nil {
+		return x.Reseller
+	}
+	return nil
+}
+
+func (x *ReadResellerResponse) GetLargest() []*v1.Limit {
+	if x != nil {
+		return x.Largest
+	}
+	return nil
+}
+
+type SetResellerPlanRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	PlanId        string                 `protobuf:"bytes,2,opt,name=plan_id,json=planId,proto3" json:"plan_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetResellerPlanRequest) Reset() {
+	*x = SetResellerPlanRequest{}
+	mi := &file_innkeeper_reseller_v1_reseller_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetResellerPlanRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetResellerPlanRequest) ProtoMessage() {}
+
+func (x *SetResellerPlanRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_reseller_v1_reseller_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetResellerPlanRequest.ProtoReflect.Descriptor instead.
+func (*SetResellerPlanRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_reseller_v1_reseller_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *SetResellerPlanRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *SetResellerPlanRequest) GetPlanId() string {
+	if x != nil {
+		return x.PlanId
+	}
+	return ""
+}
+
+type SetResellerPlanResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Reseller      *Reseller              `protobuf:"bytes,1,opt,name=reseller,proto3" json:"reseller,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetResellerPlanResponse) Reset() {
+	*x = SetResellerPlanResponse{}
+	mi := &file_innkeeper_reseller_v1_reseller_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetResellerPlanResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetResellerPlanResponse) ProtoMessage() {}
+
+func (x *SetResellerPlanResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_reseller_v1_reseller_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetResellerPlanResponse.ProtoReflect.Descriptor instead.
+func (*SetResellerPlanResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_reseller_v1_reseller_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *SetResellerPlanResponse) GetReseller() *Reseller {
+	if x != nil {
+		return x.Reseller
+	}
+	return nil
+}
+
+type ListResellerPlansRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListResellerPlansRequest) Reset() {
+	*x = ListResellerPlansRequest{}
+	mi := &file_innkeeper_reseller_v1_reseller_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListResellerPlansRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListResellerPlansRequest) ProtoMessage() {}
+
+func (x *ListResellerPlansRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_reseller_v1_reseller_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListResellerPlansRequest.ProtoReflect.Descriptor instead.
+func (*ListResellerPlansRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_reseller_v1_reseller_proto_rawDescGZIP(), []int{6}
+}
+
+type ListResellerPlansResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Plans         []*ResellerPlan        `protobuf:"bytes,1,rep,name=plans,proto3" json:"plans,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListResellerPlansResponse) Reset() {
+	*x = ListResellerPlansResponse{}
+	mi := &file_innkeeper_reseller_v1_reseller_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListResellerPlansResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListResellerPlansResponse) ProtoMessage() {}
+
+func (x *ListResellerPlansResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_reseller_v1_reseller_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListResellerPlansResponse.ProtoReflect.Descriptor instead.
+func (*ListResellerPlansResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_reseller_v1_reseller_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *ListResellerPlansResponse) GetPlans() []*ResellerPlan {
+	if x != nil {
+		return x.Plans
+	}
+	return nil
+}
+
+type SaveResellerPlanRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// With an empty ID it is a new one.
+	Plan          *ResellerPlan `protobuf:"bytes,1,opt,name=plan,proto3" json:"plan,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SaveResellerPlanRequest) Reset() {
+	*x = SaveResellerPlanRequest{}
+	mi := &file_innkeeper_reseller_v1_reseller_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SaveResellerPlanRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SaveResellerPlanRequest) ProtoMessage() {}
+
+func (x *SaveResellerPlanRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_reseller_v1_reseller_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SaveResellerPlanRequest.ProtoReflect.Descriptor instead.
+func (*SaveResellerPlanRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_reseller_v1_reseller_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *SaveResellerPlanRequest) GetPlan() *ResellerPlan {
+	if x != nil {
+		return x.Plan
+	}
+	return nil
+}
+
+type SaveResellerPlanResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Plan          *ResellerPlan          `protobuf:"bytes,1,opt,name=plan,proto3" json:"plan,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SaveResellerPlanResponse) Reset() {
+	*x = SaveResellerPlanResponse{}
+	mi := &file_innkeeper_reseller_v1_reseller_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SaveResellerPlanResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SaveResellerPlanResponse) ProtoMessage() {}
+
+func (x *SaveResellerPlanResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_reseller_v1_reseller_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SaveResellerPlanResponse.ProtoReflect.Descriptor instead.
+func (*SaveResellerPlanResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_reseller_v1_reseller_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *SaveResellerPlanResponse) GetPlan() *ResellerPlan {
+	if x != nil {
+		return x.Plan
+	}
+	return nil
+}
+
+type RemoveResellerPlanRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RemoveResellerPlanRequest) Reset() {
+	*x = RemoveResellerPlanRequest{}
+	mi := &file_innkeeper_reseller_v1_reseller_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RemoveResellerPlanRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RemoveResellerPlanRequest) ProtoMessage() {}
+
+func (x *RemoveResellerPlanRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_reseller_v1_reseller_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RemoveResellerPlanRequest.ProtoReflect.Descriptor instead.
+func (*RemoveResellerPlanRequest) Descriptor() ([]byte, []int) {
+	return file_innkeeper_reseller_v1_reseller_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *RemoveResellerPlanRequest) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+type RemoveResellerPlanResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RemoveResellerPlanResponse) Reset() {
+	*x = RemoveResellerPlanResponse{}
+	mi := &file_innkeeper_reseller_v1_reseller_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RemoveResellerPlanResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RemoveResellerPlanResponse) ProtoMessage() {}
+
+func (x *RemoveResellerPlanResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_innkeeper_reseller_v1_reseller_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RemoveResellerPlanResponse.ProtoReflect.Descriptor instead.
+func (*RemoveResellerPlanResponse) Descriptor() ([]byte, []int) {
+	return file_innkeeper_reseller_v1_reseller_proto_rawDescGZIP(), []int{11}
+}
+
 type ListResellersRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -113,7 +726,7 @@ type ListResellersRequest struct {
 
 func (x *ListResellersRequest) Reset() {
 	*x = ListResellersRequest{}
-	mi := &file_innkeeper_reseller_v1_reseller_proto_msgTypes[1]
+	mi := &file_innkeeper_reseller_v1_reseller_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -125,7 +738,7 @@ func (x *ListResellersRequest) String() string {
 func (*ListResellersRequest) ProtoMessage() {}
 
 func (x *ListResellersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_reseller_v1_reseller_proto_msgTypes[1]
+	mi := &file_innkeeper_reseller_v1_reseller_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -138,7 +751,7 @@ func (x *ListResellersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListResellersRequest.ProtoReflect.Descriptor instead.
 func (*ListResellersRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_reseller_v1_reseller_proto_rawDescGZIP(), []int{1}
+	return file_innkeeper_reseller_v1_reseller_proto_rawDescGZIP(), []int{12}
 }
 
 type ListResellersResponse struct {
@@ -150,7 +763,7 @@ type ListResellersResponse struct {
 
 func (x *ListResellersResponse) Reset() {
 	*x = ListResellersResponse{}
-	mi := &file_innkeeper_reseller_v1_reseller_proto_msgTypes[2]
+	mi := &file_innkeeper_reseller_v1_reseller_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -162,7 +775,7 @@ func (x *ListResellersResponse) String() string {
 func (*ListResellersResponse) ProtoMessage() {}
 
 func (x *ListResellersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_reseller_v1_reseller_proto_msgTypes[2]
+	mi := &file_innkeeper_reseller_v1_reseller_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -175,7 +788,7 @@ func (x *ListResellersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListResellersResponse.ProtoReflect.Descriptor instead.
 func (*ListResellersResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_reseller_v1_reseller_proto_rawDescGZIP(), []int{2}
+	return file_innkeeper_reseller_v1_reseller_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *ListResellersResponse) GetResellers() []*Reseller {
@@ -186,15 +799,17 @@ func (x *ListResellersResponse) GetResellers() []*Reseller {
 }
 
 type MakeResellerRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	CustomerId    string                 `protobuf:"bytes,1,opt,name=customer_id,json=customerId,proto3" json:"customer_id,omitempty"`
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	CustomerId string                 `protobuf:"bytes,1,opt,name=customer_id,json=customerId,proto3" json:"customer_id,omitempty"`
+	// How much they may have.
+	PlanId        string `protobuf:"bytes,2,opt,name=plan_id,json=planId,proto3" json:"plan_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *MakeResellerRequest) Reset() {
 	*x = MakeResellerRequest{}
-	mi := &file_innkeeper_reseller_v1_reseller_proto_msgTypes[3]
+	mi := &file_innkeeper_reseller_v1_reseller_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -206,7 +821,7 @@ func (x *MakeResellerRequest) String() string {
 func (*MakeResellerRequest) ProtoMessage() {}
 
 func (x *MakeResellerRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_reseller_v1_reseller_proto_msgTypes[3]
+	mi := &file_innkeeper_reseller_v1_reseller_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -219,12 +834,19 @@ func (x *MakeResellerRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MakeResellerRequest.ProtoReflect.Descriptor instead.
 func (*MakeResellerRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_reseller_v1_reseller_proto_rawDescGZIP(), []int{3}
+	return file_innkeeper_reseller_v1_reseller_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *MakeResellerRequest) GetCustomerId() string {
 	if x != nil {
 		return x.CustomerId
+	}
+	return ""
+}
+
+func (x *MakeResellerRequest) GetPlanId() string {
+	if x != nil {
+		return x.PlanId
 	}
 	return ""
 }
@@ -238,7 +860,7 @@ type MakeResellerResponse struct {
 
 func (x *MakeResellerResponse) Reset() {
 	*x = MakeResellerResponse{}
-	mi := &file_innkeeper_reseller_v1_reseller_proto_msgTypes[4]
+	mi := &file_innkeeper_reseller_v1_reseller_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -250,7 +872,7 @@ func (x *MakeResellerResponse) String() string {
 func (*MakeResellerResponse) ProtoMessage() {}
 
 func (x *MakeResellerResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_reseller_v1_reseller_proto_msgTypes[4]
+	mi := &file_innkeeper_reseller_v1_reseller_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -263,7 +885,7 @@ func (x *MakeResellerResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MakeResellerResponse.ProtoReflect.Descriptor instead.
 func (*MakeResellerResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_reseller_v1_reseller_proto_rawDescGZIP(), []int{4}
+	return file_innkeeper_reseller_v1_reseller_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *MakeResellerResponse) GetReseller() *Reseller {
@@ -282,7 +904,7 @@ type EndResellerRequest struct {
 
 func (x *EndResellerRequest) Reset() {
 	*x = EndResellerRequest{}
-	mi := &file_innkeeper_reseller_v1_reseller_proto_msgTypes[5]
+	mi := &file_innkeeper_reseller_v1_reseller_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -294,7 +916,7 @@ func (x *EndResellerRequest) String() string {
 func (*EndResellerRequest) ProtoMessage() {}
 
 func (x *EndResellerRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_reseller_v1_reseller_proto_msgTypes[5]
+	mi := &file_innkeeper_reseller_v1_reseller_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -307,7 +929,7 @@ func (x *EndResellerRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EndResellerRequest.ProtoReflect.Descriptor instead.
 func (*EndResellerRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_reseller_v1_reseller_proto_rawDescGZIP(), []int{5}
+	return file_innkeeper_reseller_v1_reseller_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *EndResellerRequest) GetId() string {
@@ -325,7 +947,7 @@ type EndResellerResponse struct {
 
 func (x *EndResellerResponse) Reset() {
 	*x = EndResellerResponse{}
-	mi := &file_innkeeper_reseller_v1_reseller_proto_msgTypes[6]
+	mi := &file_innkeeper_reseller_v1_reseller_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -337,7 +959,7 @@ func (x *EndResellerResponse) String() string {
 func (*EndResellerResponse) ProtoMessage() {}
 
 func (x *EndResellerResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_reseller_v1_reseller_proto_msgTypes[6]
+	mi := &file_innkeeper_reseller_v1_reseller_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -350,7 +972,7 @@ func (x *EndResellerResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EndResellerResponse.ProtoReflect.Descriptor instead.
 func (*EndResellerResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_reseller_v1_reseller_proto_rawDescGZIP(), []int{6}
+	return file_innkeeper_reseller_v1_reseller_proto_rawDescGZIP(), []int{17}
 }
 
 type GiveCustomersRequest struct {
@@ -365,7 +987,7 @@ type GiveCustomersRequest struct {
 
 func (x *GiveCustomersRequest) Reset() {
 	*x = GiveCustomersRequest{}
-	mi := &file_innkeeper_reseller_v1_reseller_proto_msgTypes[7]
+	mi := &file_innkeeper_reseller_v1_reseller_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -377,7 +999,7 @@ func (x *GiveCustomersRequest) String() string {
 func (*GiveCustomersRequest) ProtoMessage() {}
 
 func (x *GiveCustomersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_reseller_v1_reseller_proto_msgTypes[7]
+	mi := &file_innkeeper_reseller_v1_reseller_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -390,7 +1012,7 @@ func (x *GiveCustomersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GiveCustomersRequest.ProtoReflect.Descriptor instead.
 func (*GiveCustomersRequest) Descriptor() ([]byte, []int) {
-	return file_innkeeper_reseller_v1_reseller_proto_rawDescGZIP(), []int{7}
+	return file_innkeeper_reseller_v1_reseller_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *GiveCustomersRequest) GetCustomerIds() []string {
@@ -417,7 +1039,7 @@ type GiveCustomersResponse struct {
 
 func (x *GiveCustomersResponse) Reset() {
 	*x = GiveCustomersResponse{}
-	mi := &file_innkeeper_reseller_v1_reseller_proto_msgTypes[8]
+	mi := &file_innkeeper_reseller_v1_reseller_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -429,7 +1051,7 @@ func (x *GiveCustomersResponse) String() string {
 func (*GiveCustomersResponse) ProtoMessage() {}
 
 func (x *GiveCustomersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_reseller_v1_reseller_proto_msgTypes[8]
+	mi := &file_innkeeper_reseller_v1_reseller_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -442,7 +1064,7 @@ func (x *GiveCustomersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GiveCustomersResponse.ProtoReflect.Descriptor instead.
 func (*GiveCustomersResponse) Descriptor() ([]byte, []int) {
-	return file_innkeeper_reseller_v1_reseller_proto_rawDescGZIP(), []int{8}
+	return file_innkeeper_reseller_v1_reseller_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *GiveCustomersResponse) GetCustomers() []*GivenCustomer {
@@ -459,14 +1081,14 @@ type GivenCustomer struct {
 	// Why it stayed where it is, as a sentence; empty if it did not.
 	Problem string `protobuf:"bytes,3,opt,name=problem,proto3" json:"problem,omitempty"`
 	// What becomes of its people if another brand came with it.
-	NewPasskeys   *v1.NewPasskeys `protobuf:"bytes,4,opt,name=new_passkeys,json=newPasskeys,proto3" json:"new_passkeys,omitempty"`
+	NewPasskeys   *v11.NewPasskeys `protobuf:"bytes,4,opt,name=new_passkeys,json=newPasskeys,proto3" json:"new_passkeys,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *GivenCustomer) Reset() {
 	*x = GivenCustomer{}
-	mi := &file_innkeeper_reseller_v1_reseller_proto_msgTypes[9]
+	mi := &file_innkeeper_reseller_v1_reseller_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -478,7 +1100,7 @@ func (x *GivenCustomer) String() string {
 func (*GivenCustomer) ProtoMessage() {}
 
 func (x *GivenCustomer) ProtoReflect() protoreflect.Message {
-	mi := &file_innkeeper_reseller_v1_reseller_proto_msgTypes[9]
+	mi := &file_innkeeper_reseller_v1_reseller_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -491,7 +1113,7 @@ func (x *GivenCustomer) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GivenCustomer.ProtoReflect.Descriptor instead.
 func (*GivenCustomer) Descriptor() ([]byte, []int) {
-	return file_innkeeper_reseller_v1_reseller_proto_rawDescGZIP(), []int{9}
+	return file_innkeeper_reseller_v1_reseller_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *GivenCustomer) GetId() string {
@@ -515,7 +1137,7 @@ func (x *GivenCustomer) GetProblem() string {
 	return ""
 }
 
-func (x *GivenCustomer) GetNewPasskeys() *v1.NewPasskeys {
+func (x *GivenCustomer) GetNewPasskeys() *v11.NewPasskeys {
 	if x != nil {
 		return x.NewPasskeys
 	}
@@ -526,19 +1148,63 @@ var File_innkeeper_reseller_v1_reseller_proto protoreflect.FileDescriptor
 
 const file_innkeeper_reseller_v1_reseller_proto_rawDesc = "" +
 	"\n" +
-	"$innkeeper/reseller/v1/reseller.proto\x12\x15innkeeper.reseller.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1einnkeeper/brand/v1/brand.proto\x1a\"innkeeper/options/v1/options.proto\"\x9a\x01\n" +
+	"$innkeeper/reseller/v1/reseller.proto\x12\x15innkeeper.reseller.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1einnkeeper/brand/v1/brand.proto\x1a\"innkeeper/options/v1/options.proto\x1a\x1cinnkeeper/plan/v1/plan.proto\"\x98\x03\n" +
+	"\fResellerPlan\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12 \n" +
+	"\vdescription\x18\x03 \x01(\tR\vdescription\x12!\n" +
+	"\tcustomers\x18\x04 \x01(\rH\x00R\tcustomers\x88\x01\x01\x12\x1f\n" +
+	"\bprojects\x18\x05 \x01(\rH\x01R\bprojects\x88\x01\x01\x12\"\n" +
+	"\n" +
+	"disk_bytes\x18\x06 \x01(\x04H\x02R\tdiskBytes\x88\x01\x01\x12!\n" +
+	"\fpromise_more\x18\a \x01(\bR\vpromiseMore\x12&\n" +
+	"\x0flargest_plan_id\x18\b \x01(\tR\rlargestPlanId\x12*\n" +
+	"\x11largest_plan_name\x18\t \x01(\tR\x0flargestPlanName\x12\x1b\n" +
+	"\town_brand\x18\n" +
+	" \x01(\bR\bownBrand\x12\x1c\n" +
+	"\tresellers\x18\v \x01(\rR\tresellersB\f\n" +
+	"\n" +
+	"_customersB\v\n" +
+	"\t_projectsB\r\n" +
+	"\v_disk_bytes\"\xcf\x02\n" +
 	"\bReseller\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x120\n" +
 	"\x05since\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\x05since\x12\x1c\n" +
 	"\tcustomers\x18\x04 \x01(\x05R\tcustomers\x12\x1a\n" +
-	"\bprojects\x18\x05 \x01(\x05R\bprojects\"\x16\n" +
+	"\bprojects\x18\x05 \x01(\x05R\bprojects\x12%\n" +
+	"\x0epromised_bytes\x18\x06 \x01(\x04R\rpromisedBytes\x12\x1d\n" +
+	"\n" +
+	"used_bytes\x18\a \x01(\x04R\tusedBytes\x124\n" +
+	"\x16projects_without_limit\x18\b \x01(\x05R\x14projectsWithoutLimit\x127\n" +
+	"\x04plan\x18\t \x01(\v2#.innkeeper.reseller.v1.ResellerPlanR\x04plan\"+\n" +
+	"\x13ReadResellerRequest\x12\x14\n" +
+	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x14R\x02id\"\x87\x01\n" +
+	"\x14ReadResellerResponse\x12;\n" +
+	"\breseller\x18\x01 \x01(\v2\x1f.innkeeper.reseller.v1.ResellerR\breseller\x122\n" +
+	"\alargest\x18\x02 \x03(\v2\x18.innkeeper.plan.v1.LimitR\alargest\"M\n" +
+	"\x16SetResellerPlanRequest\x12\x14\n" +
+	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x14R\x02id\x12\x1d\n" +
+	"\aplan_id\x18\x02 \x01(\tB\x04\x98\xf4\x18\fR\x06planId\"V\n" +
+	"\x17SetResellerPlanResponse\x12;\n" +
+	"\breseller\x18\x01 \x01(\v2\x1f.innkeeper.reseller.v1.ResellerR\breseller\"\x1a\n" +
+	"\x18ListResellerPlansRequest\"V\n" +
+	"\x19ListResellerPlansResponse\x129\n" +
+	"\x05plans\x18\x01 \x03(\v2#.innkeeper.reseller.v1.ResellerPlanR\x05plans\"R\n" +
+	"\x17SaveResellerPlanRequest\x127\n" +
+	"\x04plan\x18\x01 \x01(\v2#.innkeeper.reseller.v1.ResellerPlanR\x04plan\"S\n" +
+	"\x18SaveResellerPlanResponse\x127\n" +
+	"\x04plan\x18\x01 \x01(\v2#.innkeeper.reseller.v1.ResellerPlanR\x04plan\"1\n" +
+	"\x19RemoveResellerPlanRequest\x12\x14\n" +
+	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\fR\x02id\"\x1c\n" +
+	"\x1aRemoveResellerPlanResponse\"\x16\n" +
 	"\x14ListResellersRequest\"V\n" +
 	"\x15ListResellersResponse\x12=\n" +
-	"\tresellers\x18\x01 \x03(\v2\x1f.innkeeper.reseller.v1.ResellerR\tresellers\"<\n" +
+	"\tresellers\x18\x01 \x03(\v2\x1f.innkeeper.reseller.v1.ResellerR\tresellers\"[\n" +
 	"\x13MakeResellerRequest\x12%\n" +
 	"\vcustomer_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\rR\n" +
-	"customerId\"S\n" +
+	"customerId\x12\x1d\n" +
+	"\aplan_id\x18\x02 \x01(\tB\x04\x98\xf4\x18\fR\x06planId\"S\n" +
 	"\x14MakeResellerResponse\x12;\n" +
 	"\breseller\x18\x01 \x01(\v2\x1f.innkeeper.reseller.v1.ResellerR\breseller\"*\n" +
 	"\x12EndResellerRequest\x12\x14\n" +
@@ -554,12 +1220,18 @@ const file_innkeeper_reseller_v1_reseller_proto_rawDesc = "" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x18\n" +
 	"\aproblem\x18\x03 \x01(\tR\aproblem\x12B\n" +
-	"\fnew_passkeys\x18\x04 \x01(\v2\x1f.innkeeper.brand.v1.NewPasskeysR\vnewPasskeys2\xa0\x04\n" +
+	"\fnew_passkeys\x18\x04 \x01(\v2\x1f.innkeeper.brand.v1.NewPasskeysR\vnewPasskeys2\xd0\t\n" +
 	"\x0fResellerService\x12\x81\x01\n" +
-	"\rListResellers\x12+.innkeeper.reseller.v1.ListResellersRequest\x1a,.innkeeper.reseller.v1.ListResellersResponse\"\x15\xd2\xf3\x18\x0ecustomers.read\x90\x02\x01\x12\x81\x01\n" +
+	"\rListResellers\x12+.innkeeper.reseller.v1.ListResellersRequest\x1a,.innkeeper.reseller.v1.ListResellersResponse\"\x15\xd2\xf3\x18\x0ecustomers.read\x90\x02\x01\x12\x82\x01\n" +
+	"\fReadReseller\x12*.innkeeper.reseller.v1.ReadResellerRequest\x1a+.innkeeper.reseller.v1.ReadResellerResponse\"\x19\xd2\xf3\x18\x0ecustomers.read\xf0\xf3\x18\x01\x90\x02\x01\x12\x81\x01\n" +
 	"\fMakeReseller\x12*.innkeeper.reseller.v1.MakeResellerRequest\x1a+.innkeeper.reseller.v1.MakeResellerResponse\"\x18\xd2\xf3\x18\x10customers.manage\xd8\xf3\x18\x01\x12~\n" +
-	"\vEndReseller\x12).innkeeper.reseller.v1.EndResellerRequest\x1a*.innkeeper.reseller.v1.EndResellerResponse\"\x18\xd2\xf3\x18\x10customers.manage\xd8\xf3\x18\x01\x12\x84\x01\n" +
-	"\rGiveCustomers\x12+.innkeeper.reseller.v1.GiveCustomersRequest\x1a,.innkeeper.reseller.v1.GiveCustomersResponse\"\x18\xd2\xf3\x18\x10customers.manage\xd8\xf3\x18\x01B\xeb\x01\n" +
+	"\vEndReseller\x12).innkeeper.reseller.v1.EndResellerRequest\x1a*.innkeeper.reseller.v1.EndResellerResponse\"\x18\xd2\xf3\x18\x10customers.manage\xd8\xf3\x18\x01\x12\x86\x01\n" +
+	"\x0fSetResellerPlan\x12-.innkeeper.reseller.v1.SetResellerPlanRequest\x1a..innkeeper.reseller.v1.SetResellerPlanResponse\"\x14\xd2\xf3\x18\x10customers.manage\x12\x84\x01\n" +
+	"\rGiveCustomers\x12+.innkeeper.reseller.v1.GiveCustomersRequest\x1a,.innkeeper.reseller.v1.GiveCustomersResponse\"\x18\xd2\xf3\x18\x10customers.manage\xd8\xf3\x18\x01\x12\x89\x01\n" +
+	"\x11ListResellerPlans\x12/.innkeeper.reseller.v1.ListResellerPlansRequest\x1a0.innkeeper.reseller.v1.ListResellerPlansResponse\"\x11\xd2\xf3\x18\n" +
+	"plans.read\x90\x02\x01\x12\x85\x01\n" +
+	"\x10SaveResellerPlan\x12..innkeeper.reseller.v1.SaveResellerPlanRequest\x1a/.innkeeper.reseller.v1.SaveResellerPlanResponse\"\x10\xd2\xf3\x18\fplans.manage\x12\x8b\x01\n" +
+	"\x12RemoveResellerPlan\x120.innkeeper.reseller.v1.RemoveResellerPlanRequest\x1a1.innkeeper.reseller.v1.RemoveResellerPlanResponse\"\x10\xd2\xf3\x18\fplans.manageB\xeb\x01\n" +
 	"\x19com.innkeeper.reseller.v1B\rResellerProtoP\x01ZIgithub.com/yacineoualid/innkeeper/gen/go/innkeeper/reseller/v1;resellerv1\xa2\x02\x03IRX\xaa\x02\x15Innkeeper.Reseller.V1\xca\x02\x15Innkeeper\\Reseller\\V1\xe2\x02!Innkeeper\\Reseller\\V1\\GPBMetadata\xea\x02\x17Innkeeper::Reseller::V1b\x06proto3"
 
 var (
@@ -574,40 +1246,69 @@ func file_innkeeper_reseller_v1_reseller_proto_rawDescGZIP() []byte {
 	return file_innkeeper_reseller_v1_reseller_proto_rawDescData
 }
 
-var file_innkeeper_reseller_v1_reseller_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
+var file_innkeeper_reseller_v1_reseller_proto_msgTypes = make([]protoimpl.MessageInfo, 21)
 var file_innkeeper_reseller_v1_reseller_proto_goTypes = []any{
-	(*Reseller)(nil),              // 0: innkeeper.reseller.v1.Reseller
-	(*ListResellersRequest)(nil),  // 1: innkeeper.reseller.v1.ListResellersRequest
-	(*ListResellersResponse)(nil), // 2: innkeeper.reseller.v1.ListResellersResponse
-	(*MakeResellerRequest)(nil),   // 3: innkeeper.reseller.v1.MakeResellerRequest
-	(*MakeResellerResponse)(nil),  // 4: innkeeper.reseller.v1.MakeResellerResponse
-	(*EndResellerRequest)(nil),    // 5: innkeeper.reseller.v1.EndResellerRequest
-	(*EndResellerResponse)(nil),   // 6: innkeeper.reseller.v1.EndResellerResponse
-	(*GiveCustomersRequest)(nil),  // 7: innkeeper.reseller.v1.GiveCustomersRequest
-	(*GiveCustomersResponse)(nil), // 8: innkeeper.reseller.v1.GiveCustomersResponse
-	(*GivenCustomer)(nil),         // 9: innkeeper.reseller.v1.GivenCustomer
-	(*timestamppb.Timestamp)(nil), // 10: google.protobuf.Timestamp
-	(*v1.NewPasskeys)(nil),        // 11: innkeeper.brand.v1.NewPasskeys
+	(*ResellerPlan)(nil),               // 0: innkeeper.reseller.v1.ResellerPlan
+	(*Reseller)(nil),                   // 1: innkeeper.reseller.v1.Reseller
+	(*ReadResellerRequest)(nil),        // 2: innkeeper.reseller.v1.ReadResellerRequest
+	(*ReadResellerResponse)(nil),       // 3: innkeeper.reseller.v1.ReadResellerResponse
+	(*SetResellerPlanRequest)(nil),     // 4: innkeeper.reseller.v1.SetResellerPlanRequest
+	(*SetResellerPlanResponse)(nil),    // 5: innkeeper.reseller.v1.SetResellerPlanResponse
+	(*ListResellerPlansRequest)(nil),   // 6: innkeeper.reseller.v1.ListResellerPlansRequest
+	(*ListResellerPlansResponse)(nil),  // 7: innkeeper.reseller.v1.ListResellerPlansResponse
+	(*SaveResellerPlanRequest)(nil),    // 8: innkeeper.reseller.v1.SaveResellerPlanRequest
+	(*SaveResellerPlanResponse)(nil),   // 9: innkeeper.reseller.v1.SaveResellerPlanResponse
+	(*RemoveResellerPlanRequest)(nil),  // 10: innkeeper.reseller.v1.RemoveResellerPlanRequest
+	(*RemoveResellerPlanResponse)(nil), // 11: innkeeper.reseller.v1.RemoveResellerPlanResponse
+	(*ListResellersRequest)(nil),       // 12: innkeeper.reseller.v1.ListResellersRequest
+	(*ListResellersResponse)(nil),      // 13: innkeeper.reseller.v1.ListResellersResponse
+	(*MakeResellerRequest)(nil),        // 14: innkeeper.reseller.v1.MakeResellerRequest
+	(*MakeResellerResponse)(nil),       // 15: innkeeper.reseller.v1.MakeResellerResponse
+	(*EndResellerRequest)(nil),         // 16: innkeeper.reseller.v1.EndResellerRequest
+	(*EndResellerResponse)(nil),        // 17: innkeeper.reseller.v1.EndResellerResponse
+	(*GiveCustomersRequest)(nil),       // 18: innkeeper.reseller.v1.GiveCustomersRequest
+	(*GiveCustomersResponse)(nil),      // 19: innkeeper.reseller.v1.GiveCustomersResponse
+	(*GivenCustomer)(nil),              // 20: innkeeper.reseller.v1.GivenCustomer
+	(*timestamppb.Timestamp)(nil),      // 21: google.protobuf.Timestamp
+	(*v1.Limit)(nil),                   // 22: innkeeper.plan.v1.Limit
+	(*v11.NewPasskeys)(nil),            // 23: innkeeper.brand.v1.NewPasskeys
 }
 var file_innkeeper_reseller_v1_reseller_proto_depIdxs = []int32{
-	10, // 0: innkeeper.reseller.v1.Reseller.since:type_name -> google.protobuf.Timestamp
-	0,  // 1: innkeeper.reseller.v1.ListResellersResponse.resellers:type_name -> innkeeper.reseller.v1.Reseller
-	0,  // 2: innkeeper.reseller.v1.MakeResellerResponse.reseller:type_name -> innkeeper.reseller.v1.Reseller
-	9,  // 3: innkeeper.reseller.v1.GiveCustomersResponse.customers:type_name -> innkeeper.reseller.v1.GivenCustomer
-	11, // 4: innkeeper.reseller.v1.GivenCustomer.new_passkeys:type_name -> innkeeper.brand.v1.NewPasskeys
-	1,  // 5: innkeeper.reseller.v1.ResellerService.ListResellers:input_type -> innkeeper.reseller.v1.ListResellersRequest
-	3,  // 6: innkeeper.reseller.v1.ResellerService.MakeReseller:input_type -> innkeeper.reseller.v1.MakeResellerRequest
-	5,  // 7: innkeeper.reseller.v1.ResellerService.EndReseller:input_type -> innkeeper.reseller.v1.EndResellerRequest
-	7,  // 8: innkeeper.reseller.v1.ResellerService.GiveCustomers:input_type -> innkeeper.reseller.v1.GiveCustomersRequest
-	2,  // 9: innkeeper.reseller.v1.ResellerService.ListResellers:output_type -> innkeeper.reseller.v1.ListResellersResponse
-	4,  // 10: innkeeper.reseller.v1.ResellerService.MakeReseller:output_type -> innkeeper.reseller.v1.MakeResellerResponse
-	6,  // 11: innkeeper.reseller.v1.ResellerService.EndReseller:output_type -> innkeeper.reseller.v1.EndResellerResponse
-	8,  // 12: innkeeper.reseller.v1.ResellerService.GiveCustomers:output_type -> innkeeper.reseller.v1.GiveCustomersResponse
-	9,  // [9:13] is the sub-list for method output_type
-	5,  // [5:9] is the sub-list for method input_type
-	5,  // [5:5] is the sub-list for extension type_name
-	5,  // [5:5] is the sub-list for extension extendee
-	0,  // [0:5] is the sub-list for field type_name
+	21, // 0: innkeeper.reseller.v1.Reseller.since:type_name -> google.protobuf.Timestamp
+	0,  // 1: innkeeper.reseller.v1.Reseller.plan:type_name -> innkeeper.reseller.v1.ResellerPlan
+	1,  // 2: innkeeper.reseller.v1.ReadResellerResponse.reseller:type_name -> innkeeper.reseller.v1.Reseller
+	22, // 3: innkeeper.reseller.v1.ReadResellerResponse.largest:type_name -> innkeeper.plan.v1.Limit
+	1,  // 4: innkeeper.reseller.v1.SetResellerPlanResponse.reseller:type_name -> innkeeper.reseller.v1.Reseller
+	0,  // 5: innkeeper.reseller.v1.ListResellerPlansResponse.plans:type_name -> innkeeper.reseller.v1.ResellerPlan
+	0,  // 6: innkeeper.reseller.v1.SaveResellerPlanRequest.plan:type_name -> innkeeper.reseller.v1.ResellerPlan
+	0,  // 7: innkeeper.reseller.v1.SaveResellerPlanResponse.plan:type_name -> innkeeper.reseller.v1.ResellerPlan
+	1,  // 8: innkeeper.reseller.v1.ListResellersResponse.resellers:type_name -> innkeeper.reseller.v1.Reseller
+	1,  // 9: innkeeper.reseller.v1.MakeResellerResponse.reseller:type_name -> innkeeper.reseller.v1.Reseller
+	20, // 10: innkeeper.reseller.v1.GiveCustomersResponse.customers:type_name -> innkeeper.reseller.v1.GivenCustomer
+	23, // 11: innkeeper.reseller.v1.GivenCustomer.new_passkeys:type_name -> innkeeper.brand.v1.NewPasskeys
+	12, // 12: innkeeper.reseller.v1.ResellerService.ListResellers:input_type -> innkeeper.reseller.v1.ListResellersRequest
+	2,  // 13: innkeeper.reseller.v1.ResellerService.ReadReseller:input_type -> innkeeper.reseller.v1.ReadResellerRequest
+	14, // 14: innkeeper.reseller.v1.ResellerService.MakeReseller:input_type -> innkeeper.reseller.v1.MakeResellerRequest
+	16, // 15: innkeeper.reseller.v1.ResellerService.EndReseller:input_type -> innkeeper.reseller.v1.EndResellerRequest
+	4,  // 16: innkeeper.reseller.v1.ResellerService.SetResellerPlan:input_type -> innkeeper.reseller.v1.SetResellerPlanRequest
+	18, // 17: innkeeper.reseller.v1.ResellerService.GiveCustomers:input_type -> innkeeper.reseller.v1.GiveCustomersRequest
+	6,  // 18: innkeeper.reseller.v1.ResellerService.ListResellerPlans:input_type -> innkeeper.reseller.v1.ListResellerPlansRequest
+	8,  // 19: innkeeper.reseller.v1.ResellerService.SaveResellerPlan:input_type -> innkeeper.reseller.v1.SaveResellerPlanRequest
+	10, // 20: innkeeper.reseller.v1.ResellerService.RemoveResellerPlan:input_type -> innkeeper.reseller.v1.RemoveResellerPlanRequest
+	13, // 21: innkeeper.reseller.v1.ResellerService.ListResellers:output_type -> innkeeper.reseller.v1.ListResellersResponse
+	3,  // 22: innkeeper.reseller.v1.ResellerService.ReadReseller:output_type -> innkeeper.reseller.v1.ReadResellerResponse
+	15, // 23: innkeeper.reseller.v1.ResellerService.MakeReseller:output_type -> innkeeper.reseller.v1.MakeResellerResponse
+	17, // 24: innkeeper.reseller.v1.ResellerService.EndReseller:output_type -> innkeeper.reseller.v1.EndResellerResponse
+	5,  // 25: innkeeper.reseller.v1.ResellerService.SetResellerPlan:output_type -> innkeeper.reseller.v1.SetResellerPlanResponse
+	19, // 26: innkeeper.reseller.v1.ResellerService.GiveCustomers:output_type -> innkeeper.reseller.v1.GiveCustomersResponse
+	7,  // 27: innkeeper.reseller.v1.ResellerService.ListResellerPlans:output_type -> innkeeper.reseller.v1.ListResellerPlansResponse
+	9,  // 28: innkeeper.reseller.v1.ResellerService.SaveResellerPlan:output_type -> innkeeper.reseller.v1.SaveResellerPlanResponse
+	11, // 29: innkeeper.reseller.v1.ResellerService.RemoveResellerPlan:output_type -> innkeeper.reseller.v1.RemoveResellerPlanResponse
+	21, // [21:30] is the sub-list for method output_type
+	12, // [12:21] is the sub-list for method input_type
+	12, // [12:12] is the sub-list for extension type_name
+	12, // [12:12] is the sub-list for extension extendee
+	0,  // [0:12] is the sub-list for field type_name
 }
 
 func init() { file_innkeeper_reseller_v1_reseller_proto_init() }
@@ -615,13 +1316,14 @@ func file_innkeeper_reseller_v1_reseller_proto_init() {
 	if File_innkeeper_reseller_v1_reseller_proto != nil {
 		return
 	}
+	file_innkeeper_reseller_v1_reseller_proto_msgTypes[0].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_innkeeper_reseller_v1_reseller_proto_rawDesc), len(file_innkeeper_reseller_v1_reseller_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   10,
+			NumMessages:   21,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

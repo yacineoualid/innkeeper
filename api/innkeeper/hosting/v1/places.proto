@@ -26,6 +26,7 @@ service PlaceService {
   // are there stay, also if they are more.
   rpc SetPlaces(SetPlacesRequest) returns (SetPlacesResponse) {
     option (innkeeper.options.v1.permission) = "customers.manage";
+    option (innkeeper.options.v1.resellers) = true;
   }
   // CreateProject makes a project in a free place of the customer, on the server
   // that Innkeeper chooses. ResourceExhausted if there is none, or if the
@@ -90,7 +91,7 @@ message SetPlacesRequest {
 }
 
 message PlaceCount {
-  string plan_id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  string plan_id = 1 [(innkeeper.options.v1.names) = NAMES_PLAN];
   uint32 places = 2;
 }
 

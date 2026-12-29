@@ -296,7 +296,7 @@ const listProductPlaces = `-- name: ListProductPlaces :many
 SELECT s.id, s.started_at,
     -- As they know it.
     coalesce((SELECT w.name FROM product_words w JOIN buyers b ON b.language = w.language WHERE w.product_id = p.id AND b.customer_id = s.customer_id), p.name)::text AS product_name,
-    l.id, l.name, l.description, l.created_at, l.updated_at, a.id AS project_id, a.name AS project_name
+    l.id, l.name, l.description, l.created_at, l.updated_at, l.reseller_id, a.id AS project_id, a.name AS project_name
 FROM subscriptions s
 JOIN products p ON p.id = s.product_id
 JOIN plans l ON l.id = p.plan_id
@@ -333,6 +333,7 @@ func (q *Queries) ListProductPlaces(ctx context.Context, customerID uuid.UUID) (
 			&i.Plan.Description,
 			&i.Plan.CreatedAt,
 			&i.Plan.UpdatedAt,
+			&i.Plan.ResellerID,
 			&i.ProjectID,
 			&i.ProjectName,
 		); err != nil {

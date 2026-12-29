@@ -73,7 +73,7 @@ So the check that keeps customers apart can keep resellers apart, too. Those 69 
 
 ### Many at once
 
-21. **Give many projects or customers to somebody**: tick them in the list, choose who gets them. The page says for each whether it worked, and why not. A customer who has bills from the host stays with the host until these contracts have ended, as nobody can sell what is somebody else's.
+21. **Give many projects or customers to somebody**: tick them in the list, choose who gets them. The page says for each whether it worked, and why not. A customer who has bills from the host stays with the host until these contracts have ended, as nobody can sell what is somebody else's. For the same reason the host sells nothing to a reseller's customer: no order in the shop, and no product, domain or bill by hand.
 22. **Resellers from the old server.** A server with cPanel knows whose each account was. After a move, a page lists these names with their projects, and gives them all to the new reseller at once.
 23. **Change many domains at once**: an address, or another record, in all zones that somebody ticks, each with its undo. For registered domains the name servers, the lock, and whether they renew.
 

@@ -74,6 +74,16 @@ func (q *Queries) DeleteSuspension(ctx context.Context, arg DeleteSuspensionPara
 	return result.RowsAffected(), nil
 }
 
+const forgetResellersReasons = `-- name: ForgetResellersReasons :exec
+DELETE FROM suspensions WHERE kind = 'reseller' AND account_id = ANY ($1::uuid[])
+`
+
+// Those of projects that the staff have suspended, too.
+func (q *Queries) ForgetResellersReasons(ctx context.Context, accountIds []uuid.UUID) error {
+	_, err := q.db.Exec(ctx, forgetResellersReasons, accountIds)
+	return err
+}
+
 const getHostingAccount = `-- name: GetHostingAccount :one
 SELECT id, name, uid, node_id, generation, cpu_percent, memory_bytes, processes, created_by, created_at, updated_at, removed_at, deleted_at, container_ids, nightly_backups, leaving_since, leaving_by, removal_problem, kept_until, delete_tried_at, delete_problem, held, disk_bytes, customer_id, plan_id, domains_added, domains_since, suspended_at, suspended_by, suspended_for, subscription_id, ended_with, old_home, arriving, led_from FROM hosting_accounts WHERE id = $1
 `
@@ -200,12 +210,17 @@ func (q *Queries) InsertHostingAccount(ctx context.Context, arg InsertHostingAcc
 const listHostingAccounts = `-- name: ListHostingAccounts :many
 SELECT a.id, a.name, a.uid, a.node_id, a.generation, a.cpu_percent, a.memory_bytes, a.processes, a.disk_bytes,
     a.created_at, a.updated_at, a.removed_at, a.leaving_since, a.removal_problem, a.held, a.customer_id, c.name AS customer_name,
-    a.suspended_at, EXISTS (SELECT 1 FROM suspensions s WHERE s.account_id = a.id AND s.kind IN ('staff', 'fraud'))::boolean AS suspended_by_staff,
+    a.suspended_at, EXISTS (SELECT 1 FROM suspensions s WHERE s.account_id = a.id AND s.kind IN ('staff', 'fraud', 'reseller'))::boolean AS suspended_by_staff,
+    -- For the people of the reseller: whether anybody else than they suspended it, and whether the host did.
+    EXISTS (SELECT 1 FROM suspensions s WHERE s.account_id = a.id AND s.kind <> 'reseller')::boolean AS suspended_by_others,
+    EXISTS (SELECT 1 FROM suspensions s WHERE s.account_id = a.id AND s.kind IN ('staff', 'fraud'))::boolean AS suspended_by_host,
     a.plan_id, p.name AS plan_name,
     COALESCE((SELECT u.name FROM elsewhere_services e JOIN users u ON u.id = e.program_id WHERE e.project_id = a.id), '')::text AS sold_in,
     -- What lets that person in: roles in the customer, and in the project.
     COALESCE((SELECT m.role FROM memberships m WHERE m.organization_id = a.customer_id AND m.user_id = $1::uuid), '')::text AS customer_role,
     COALESCE((SELECT p.role FROM project_members p WHERE p.account_id = a.id AND p.user_id = $1), '')::text AS guest_role,
+    COALESCE((SELECT m.role FROM memberships m WHERE m.organization_id = c.reseller_id AND m.user_id = $1), '')::text AS reseller_role,
+    c.reseller_id,
     EXISTS (SELECT 1 FROM restores r WHERE r.account_id = a.id AND r.state IN ('waiting', 'running')) AS restoring,
     n.name AS node_name, n.removed_at AS node_removed_at,
     (o.object_id IS NOT NULL)::boolean AS placed,
@@ -235,6 +250,8 @@ WHERE a.deleted_at IS NULL AND ($2::uuid = '00000000-0000-0000-0000-000000000000
     AND (NOT $3::boolean OR a.customer_id = $4::uuid
         OR EXISTS (SELECT 1 FROM memberships m WHERE m.organization_id = a.customer_id AND m.user_id = $1)
         OR EXISTS (SELECT 1 FROM project_members p WHERE p.account_id = a.id AND p.user_id = $1))
+    -- Those of a reseller's customers.
+    AND ($5::uuid IS NULL OR c.reseller_id = $5)
 ORDER BY a.name
 `
 
@@ -243,6 +260,7 @@ type ListHostingAccountsParams struct {
 	ID         uuid.UUID
 	OnlyTheirs bool
 	CustomerID *uuid.UUID
+	ResellerID *uuid.UUID
 }
 
 type ListHostingAccountsRow struct {
@@ -265,11 +283,15 @@ type ListHostingAccountsRow struct {
 	CustomerName       *string
 	SuspendedAt        *time.Time
 	SuspendedByStaff   bool
+	SuspendedByOthers  bool
+	SuspendedByHost    bool
 	PlanID             *uuid.UUID
 	PlanName           *string
 	SoldIn             string
 	CustomerRole       string
 	GuestRole          string
+	ResellerRole       string
+	ResellerID         *uuid.UUID
 	Restoring          bool
 	NodeName           string
 	NodeRemovedAt      *time.Time
@@ -292,6 +314,7 @@ func (q *Queries) ListHostingAccounts(ctx context.Context, arg ListHostingAccoun
 		arg.ID,
 		arg.OnlyTheirs,
 		arg.CustomerID,
+		arg.ResellerID,
 	)
 	if err != nil {
 		return nil, err
@@ -320,11 +343,15 @@ func (q *Queries) ListHostingAccounts(ctx context.Context, arg ListHostingAccoun
 			&i.CustomerName,
 			&i.SuspendedAt,
 			&i.SuspendedByStaff,
+			&i.SuspendedByOthers,
+			&i.SuspendedByHost,
 			&i.PlanID,
 			&i.PlanName,
 			&i.SoldIn,
 			&i.CustomerRole,
 			&i.GuestRole,
+			&i.ResellerRole,
+			&i.ResellerID,
 			&i.Restoring,
 			&i.NodeName,
 			&i.NodeRemovedAt,
@@ -352,7 +379,7 @@ func (q *Queries) ListHostingAccounts(ctx context.Context, arg ListHostingAccoun
 
 const listSuspensions = `-- name: ListSuspensions :many
 SELECT s.account_id, s.kind, s.at, s.by, s.reason, s.ground, s.basis, s.because, s.found, s.for_good, COALESCE(u.name, '')::text AS by_name FROM suspensions s LEFT JOIN users u ON u.id = s.by
-WHERE s.account_id = ANY ($1::uuid[]) ORDER BY s.account_id, array_position(ARRAY['staff', 'fraud', 'elsewhere', 'unpaid', 'ended'], s.kind)
+WHERE s.account_id = ANY ($1::uuid[]) ORDER BY s.account_id, array_position(ARRAY['staff', 'reseller', 'fraud', 'elsewhere', 'unpaid', 'ended'], s.kind)
 `
 
 type ListSuspensionsRow struct {
@@ -467,6 +494,18 @@ func (q *Queries) RemoveHostingAccount(ctx context.Context, arg RemoveHostingAcc
 		&i.LedFrom,
 	)
 	return i, err
+}
+
+const resellersReasonsToStaff = `-- name: ResellersReasonsToStaff :exec
+UPDATE suspensions s SET kind = 'staff' WHERE s.kind = 'reseller' AND s.account_id = ANY ($1::uuid[])
+    AND NOT EXISTS (SELECT 1 FROM suspensions o WHERE o.account_id = s.account_id AND o.kind = 'staff')
+`
+
+// Projects that come from a reseller to the host stay suspended for what the reseller wrote, and it
+// is the staff who let them go on. Where these have a reason already, that one stays.
+func (q *Queries) ResellersReasonsToStaff(ctx context.Context, accountIds []uuid.UUID) error {
+	_, err := q.db.Exec(ctx, resellersReasonsToStaff, accountIds)
+	return err
 }
 
 const resumeHostingAccount = `-- name: ResumeHostingAccount :one

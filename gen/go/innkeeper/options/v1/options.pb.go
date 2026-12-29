@@ -131,6 +131,8 @@ const (
 	// A reseller: a customer who has customers (ADR-0068). The request is about these, such as a list
 	// of them, and not about the reseller's own projects.
 	Names_NAMES_RESELLER Names = 20
+	// A plan. Those of the host are for the staff, and a reseller's for the reseller's people.
+	Names_NAMES_PLAN Names = 21
 )
 
 // Enum value maps for Names.
@@ -157,6 +159,7 @@ var (
 		18: "NAMES_PROGRAM",
 		19: "NAMES_FTP_ACCOUNT",
 		20: "NAMES_RESELLER",
+		21: "NAMES_PLAN",
 	}
 	Names_value = map[string]int32{
 		"NAMES_UNSPECIFIED":   0,
@@ -180,6 +183,7 @@ var (
 		"NAMES_PROGRAM":       18,
 		"NAMES_FTP_ACCOUNT":   19,
 		"NAMES_RESELLER":      20,
+		"NAMES_PLAN":          21,
 	}
 )
 
@@ -532,7 +536,8 @@ var (
 	// That the people of a reseller may call the method about their customers, with the permission from
 	// their role there (ADR-0068). It is for methods whose permission no customer has: without this,
 	// such a method is for staff only. What customers may do in their own projects, a reseller's people
-	// may do in those of their customers anyway.
+	// may do in those of their customers anyway. Such a method can name several things of one reseller,
+	// such as a customer and a plan.
 	//
 	// optional bool resellers = 51006;
 	E_Resellers = &file_innkeeper_options_v1_options_proto_extTypes[5]
@@ -572,7 +577,7 @@ const file_innkeeper_options_v1_options_proto_rawDesc = "" +
 	"\x12ACCESS_UNSPECIFIED\x10\x00\x12\x14\n" +
 	"\x10ACCESS_SIGNED_IN\x10\x01\x12\x11\n" +
 	"\rACCESS_PUBLIC\x10\x02\x12\x0f\n" +
-	"\vACCESS_NODE\x10\x03*\xa3\x03\n" +
+	"\vACCESS_NODE\x10\x03*\xb3\x03\n" +
 	"\x05Names\x12\x15\n" +
 	"\x11NAMES_UNSPECIFIED\x10\x00\x12\x11\n" +
 	"\rNAMES_PROJECT\x10\x01\x12\x0e\n" +
@@ -598,7 +603,9 @@ const file_innkeeper_options_v1_options_proto_rawDesc = "" +
 	"\rNAMES_MAILBOX\x10\x11\x12\x11\n" +
 	"\rNAMES_PROGRAM\x10\x12\x12\x15\n" +
 	"\x11NAMES_FTP_ACCOUNT\x10\x13\x12\x12\n" +
-	"\x0eNAMES_RESELLER\x10\x14:V\n" +
+	"\x0eNAMES_RESELLER\x10\x14\x12\x0e\n" +
+	"\n" +
+	"NAMES_PLAN\x10\x15:V\n" +
 	"\x06access\x12\x1e.google.protobuf.MethodOptions\x18\xb9\x8e\x03 \x01(\x0e2\x1c.innkeeper.options.v1.AccessR\x06access:@\n" +
 	"\n" +
 	"permission\x12\x1e.google.protobuf.MethodOptions\x18\xba\x8e\x03 \x01(\tR\n" +

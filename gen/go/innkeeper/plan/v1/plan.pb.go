@@ -216,9 +216,11 @@ type Plan struct {
 	// Each kind once, in the order of LimitKind.
 	Limits []*Limit `protobuf:"bytes,4,rep,name=limits,proto3" json:"limits,omitempty"`
 	// How many projects have it.
-	Projects      uint32                 `protobuf:"varint,5,opt,name=projects,proto3" json:"projects,omitempty"`
-	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
-	UpdatedAt     *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	Projects  uint32                 `protobuf:"varint,5,opt,name=projects,proto3" json:"projects,omitempty"`
+	CreatedAt *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	UpdatedAt *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	// The reseller whose plan it is; empty for the host's.
+	ResellerId    string `protobuf:"bytes,8,opt,name=reseller_id,json=resellerId,proto3" json:"reseller_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -302,8 +304,17 @@ func (x *Plan) GetUpdatedAt() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *Plan) GetResellerId() string {
+	if x != nil {
+		return x.ResellerId
+	}
+	return ""
+}
+
 type ListPlansRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Those of this reseller; empty for the host's own, which only the staff see.
+	ResellerId    string `protobuf:"bytes,1,opt,name=reseller_id,json=resellerId,proto3" json:"reseller_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -336,6 +347,13 @@ func (x *ListPlansRequest) ProtoReflect() protoreflect.Message {
 // Deprecated: Use ListPlansRequest.ProtoReflect.Descriptor instead.
 func (*ListPlansRequest) Descriptor() ([]byte, []int) {
 	return file_innkeeper_plan_v1_plan_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *ListPlansRequest) GetResellerId() string {
+	if x != nil {
+		return x.ResellerId
+	}
+	return ""
 }
 
 type ListPlansResponse struct {
@@ -389,7 +407,9 @@ type CreatePlanRequest struct {
 	// At most 200 characters.
 	Description string `protobuf:"bytes,2,opt,name=description,proto3" json:"description,omitempty"`
 	// A kind that is left out has no limit.
-	Limits        []*Limit `protobuf:"bytes,3,rep,name=limits,proto3" json:"limits,omitempty"`
+	Limits []*Limit `protobuf:"bytes,3,rep,name=limits,proto3" json:"limits,omitempty"`
+	// The reseller whose plan it is to be; empty for the host's.
+	ResellerId    string `protobuf:"bytes,4,opt,name=reseller_id,json=resellerId,proto3" json:"reseller_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -443,6 +463,13 @@ func (x *CreatePlanRequest) GetLimits() []*Limit {
 		return x.Limits
 	}
 	return nil
+}
+
+func (x *CreatePlanRequest) GetResellerId() string {
+	if x != nil {
+		return x.ResellerId
+	}
+	return ""
 }
 
 type CreatePlanResponse struct {
@@ -1477,7 +1504,7 @@ const file_innkeeper_plan_v1_plan_proto_rawDesc = "" +
 	"\x05Limit\x120\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\x1c.innkeeper.plan.v1.LimitKindR\x04kind\x12\x17\n" +
 	"\x04most\x18\x02 \x01(\x04H\x00R\x04most\x88\x01\x01B\a\n" +
-	"\x05_most\"\x90\x02\n" +
+	"\x05_most\"\xb1\x02\n" +
 	"\x04Plan\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12 \n" +
@@ -1487,25 +1514,31 @@ const file_innkeeper_plan_v1_plan_proto_rawDesc = "" +
 	"\n" +
 	"created_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
 	"\n" +
-	"updated_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\"\x12\n" +
-	"\x10ListPlansRequest\"B\n" +
+	"updated_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12\x1f\n" +
+	"\vreseller_id\x18\b \x01(\tR\n" +
+	"resellerId\"9\n" +
+	"\x10ListPlansRequest\x12%\n" +
+	"\vreseller_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x14R\n" +
+	"resellerId\"B\n" +
 	"\x11ListPlansResponse\x12-\n" +
-	"\x05plans\x18\x01 \x03(\v2\x17.innkeeper.plan.v1.PlanR\x05plans\"{\n" +
+	"\x05plans\x18\x01 \x03(\v2\x17.innkeeper.plan.v1.PlanR\x05plans\"\xa2\x01\n" +
 	"\x11CreatePlanRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12 \n" +
 	"\vdescription\x18\x02 \x01(\tR\vdescription\x120\n" +
-	"\x06limits\x18\x03 \x03(\v2\x18.innkeeper.plan.v1.LimitR\x06limits\"A\n" +
+	"\x06limits\x18\x03 \x03(\v2\x18.innkeeper.plan.v1.LimitR\x06limits\x12%\n" +
+	"\vreseller_id\x18\x04 \x01(\tB\x04\x98\xf4\x18\x14R\n" +
+	"resellerId\"A\n" +
 	"\x12CreatePlanResponse\x12+\n" +
 	"\x04plan\x18\x01 \x01(\v2\x17.innkeeper.plan.v1.PlanR\x04plan\"\x91\x01\n" +
 	"\x11UpdatePlanRequest\x12\x14\n" +
-	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\fR\x02id\x12\x12\n" +
+	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x15R\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12 \n" +
 	"\vdescription\x18\x03 \x01(\tR\vdescription\x120\n" +
 	"\x06limits\x18\x04 \x03(\v2\x18.innkeeper.plan.v1.LimitR\x06limits\"A\n" +
 	"\x12UpdatePlanResponse\x12+\n" +
 	"\x04plan\x18\x01 \x01(\v2\x17.innkeeper.plan.v1.PlanR\x04plan\"\\\n" +
 	"\x12PreviewPlanRequest\x12\x14\n" +
-	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\fR\x02id\x120\n" +
+	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x15R\x02id\x120\n" +
 	"\x06limits\x18\x02 \x03(\v2\x18.innkeeper.plan.v1.LimitR\x06limits\"\xaa\x01\n" +
 	"\x06Excess\x12#\n" +
 	"\n" +
@@ -1517,7 +1550,7 @@ const file_innkeeper_plan_v1_plan_proto_rawDesc = "" +
 	"\x13PreviewPlanResponse\x125\n" +
 	"\bexcesses\x18\x01 \x03(\v2\x19.innkeeper.plan.v1.ExcessR\bexcesses\")\n" +
 	"\x11RemovePlanRequest\x12\x14\n" +
-	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\fR\x02id\"\x14\n" +
+	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x15R\x02id\"\x14\n" +
 	"\x12RemovePlanResponse\"?\n" +
 	"\x18ReadProjectLimitsRequest\x12#\n" +
 	"\n" +
@@ -1559,7 +1592,7 @@ const file_innkeeper_plan_v1_plan_proto_rawDesc = "" +
 	"\x17SetProjectLimitsRequest\x12#\n" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x01R\tprojectId\x12\x1d\n" +
-	"\aplan_id\x18\x02 \x01(\tB\x04\x98\xf4\x18\fR\x06planId\x120\n" +
+	"\aplan_id\x18\x02 \x01(\tB\x04\x98\xf4\x18\x15R\x06planId\x120\n" +
 	"\x06limits\x18\x03 \x03(\v2\x18.innkeeper.plan.v1.LimitR\x06limits\"T\n" +
 	"\x18SetProjectLimitsResponse\x128\n" +
 	"\x06limits\x18\x01 \x01(\v2 .innkeeper.plan.v1.ProjectLimitsR\x06limits\"T\n" +
@@ -1587,23 +1620,23 @@ const file_innkeeper_plan_v1_plan_proto_rawDesc = "" +
 	"\x16LIMIT_KIND_DIRECT_MAIL\x10\x10\x12#\n" +
 	"\x1fLIMIT_KIND_DATABASE_CONNECTIONS\x10\x11\x12\x18\n" +
 	"\x14LIMIT_KIND_MAILBOXES\x10\x12\x12\x1e\n" +
-	"\x1aLIMIT_KIND_MAIL_RECIPIENTS\x10\x132\xa9\a\n" +
-	"\vPlanService\x12\x7f\n" +
-	"\tListPlans\x12#.innkeeper.plan.v1.ListPlansRequest\x1a$.innkeeper.plan.v1.ListPlansResponse\"'\xd2\xf3\x18\n" +
+	"\x1aLIMIT_KIND_MAIL_RECIPIENTS\x10\x132\xc2\a\n" +
+	"\vPlanService\x12\x83\x01\n" +
+	"\tListPlans\x12#.innkeeper.plan.v1.ListPlansRequest\x1a$.innkeeper.plan.v1.ListPlansResponse\"+\xd2\xf3\x18\n" +
 	"plans.read\xea\xf3\x18\x12\n" +
-	"\bprojects\x12\x06/plans\x90\x02\x01\x12k\n" +
+	"\bprojects\x12\x06/plans\xf0\xf3\x18\x01\x90\x02\x01\x12o\n" +
 	"\n" +
-	"CreatePlan\x12$.innkeeper.plan.v1.CreatePlanRequest\x1a%.innkeeper.plan.v1.CreatePlanResponse\"\x10\xd2\xf3\x18\fplans.manage\x12k\n" +
+	"CreatePlan\x12$.innkeeper.plan.v1.CreatePlanRequest\x1a%.innkeeper.plan.v1.CreatePlanResponse\"\x14\xd2\xf3\x18\fplans.manage\xf0\xf3\x18\x01\x12o\n" +
 	"\n" +
-	"UpdatePlan\x12$.innkeeper.plan.v1.UpdatePlanRequest\x1a%.innkeeper.plan.v1.UpdatePlanResponse\"\x10\xd2\xf3\x18\fplans.manage\x12o\n" +
-	"\vPreviewPlan\x12%.innkeeper.plan.v1.PreviewPlanRequest\x1a&.innkeeper.plan.v1.PreviewPlanResponse\"\x11\xd2\xf3\x18\n" +
-	"plans.read\x90\x02\x01\x12k\n" +
+	"UpdatePlan\x12$.innkeeper.plan.v1.UpdatePlanRequest\x1a%.innkeeper.plan.v1.UpdatePlanResponse\"\x14\xd2\xf3\x18\fplans.manage\xf0\xf3\x18\x01\x12s\n" +
+	"\vPreviewPlan\x12%.innkeeper.plan.v1.PreviewPlanRequest\x1a&.innkeeper.plan.v1.PreviewPlanResponse\"\x15\xd2\xf3\x18\n" +
+	"plans.read\xf0\xf3\x18\x01\x90\x02\x01\x12o\n" +
 	"\n" +
-	"RemovePlan\x12$.innkeeper.plan.v1.RemovePlanRequest\x1a%.innkeeper.plan.v1.RemovePlanResponse\"\x10\xd2\xf3\x18\fplans.manage\x12\xb0\x01\n" +
+	"RemovePlan\x12$.innkeeper.plan.v1.RemovePlanRequest\x1a%.innkeeper.plan.v1.RemovePlanResponse\"\x14\xd2\xf3\x18\fplans.manage\xf0\xf3\x18\x01\x12\xb0\x01\n" +
 	"\x11ReadProjectLimits\x12+.innkeeper.plan.v1.ReadProjectLimitsRequest\x1a,.innkeeper.plan.v1.ReadProjectLimitsResponse\"@\xd2\xf3\x18\fhosting.read\xea\xf3\x18)\n" +
-	"\bprojects\x12\x1d/projects/{project_id}/limits\x90\x02\x01\x12\xad\x01\n" +
-	"\x10SetProjectLimits\x12*.innkeeper.plan.v1.SetProjectLimitsRequest\x1a+.innkeeper.plan.v1.SetProjectLimitsResponse\"@\xd2\xf3\x18\x0fprojects.manage\xea\xf3\x18)\n" +
-	"\bprojects\"\x1d/projects/{project_id}/limitsB\xcb\x01\n" +
+	"\bprojects\x12\x1d/projects/{project_id}/limits\x90\x02\x01\x12\xb1\x01\n" +
+	"\x10SetProjectLimits\x12*.innkeeper.plan.v1.SetProjectLimitsRequest\x1a+.innkeeper.plan.v1.SetProjectLimitsResponse\"D\xd2\xf3\x18\x0fprojects.manage\xea\xf3\x18)\n" +
+	"\bprojects\"\x1d/projects/{project_id}/limits\xf0\xf3\x18\x01B\xcb\x01\n" +
 	"\x15com.innkeeper.plan.v1B\tPlanProtoP\x01ZAgithub.com/yacineoualid/innkeeper/gen/go/innkeeper/plan/v1;planv1\xa2\x02\x03IPX\xaa\x02\x11Innkeeper.Plan.V1\xca\x02\x11Innkeeper\\Plan\\V1\xe2\x02\x1dInnkeeper\\Plan\\V1\\GPBMetadata\xea\x02\x13Innkeeper::Plan::V1b\x06proto3"
 
 var (

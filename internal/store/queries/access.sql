@@ -31,25 +31,26 @@ SELECT d.account_id FROM mailboxes t JOIN mail_domains d ON d.id = t.domain_id W
 -- What lets a person into a project: a role in the customer that has it, one in
 -- the project itself, and one in the reseller who looks after that customer.
 SELECT m.role, 'customer'::text AS in_what, (a.suspended_at IS NOT NULL)::boolean AS suspended,
-    EXISTS (SELECT 1 FROM suspensions s WHERE s.account_id = a.id AND s.kind IN ('staff', 'fraud'))::boolean AS by_staff FROM hosting_accounts a
+    EXISTS (SELECT 1 FROM suspensions s WHERE s.account_id = a.id AND s.kind IN ('staff', 'fraud', 'reseller'))::boolean AS by_staff FROM hosting_accounts a
 JOIN memberships m ON m.organization_id = a.customer_id AND m.user_id = @user_id
 WHERE a.id = @account_id
 UNION ALL
 SELECT p.role, 'project' AS in_what, (a.suspended_at IS NOT NULL)::boolean AS suspended,
-    EXISTS (SELECT 1 FROM suspensions s WHERE s.account_id = a.id AND s.kind IN ('staff', 'fraud'))::boolean AS by_staff FROM project_members p
+    EXISTS (SELECT 1 FROM suspensions s WHERE s.account_id = a.id AND s.kind IN ('staff', 'fraud', 'reseller'))::boolean AS by_staff FROM project_members p
 JOIN hosting_accounts a ON a.id = p.account_id
 WHERE p.account_id = @account_id AND p.user_id = @user_id
 UNION ALL
-SELECT m.role, 'reseller' AS in_what, (a.suspended_at IS NOT NULL)::boolean AS suspended,
+-- What the reseller suspended themselves does not hold them up.
+SELECT m.role, 'reseller' AS in_what, EXISTS (SELECT 1 FROM suspensions s WHERE s.account_id = a.id AND s.kind <> 'reseller')::boolean AS suspended,
     EXISTS (SELECT 1 FROM suspensions s WHERE s.account_id = a.id AND s.kind IN ('staff', 'fraud'))::boolean AS by_staff FROM hosting_accounts a
 JOIN organizations c ON c.id = a.customer_id
 JOIN memberships m ON m.organization_id = c.reseller_id AND m.user_id = @user_id
 WHERE a.id = @account_id;
 
 -- name: SuspendedByStaff :one
--- Whether the staff have a reason of their own to keep a project suspended, or a bank warned
--- them of its customer.
-SELECT EXISTS (SELECT 1 FROM suspensions WHERE account_id = @account_id AND kind IN ('staff', 'fraud'))::boolean;
+-- Whether the staff, or the reseller who looks after its customer, have a reason of their own to keep
+-- a project suspended, or a bank warned them of its customer.
+SELECT EXISTS (SELECT 1 FROM suspensions WHERE account_id = @account_id AND kind IN ('staff', 'fraud', 'reseller'))::boolean;
 
 -- name: RolesInCustomer :one
 -- What somebody is in a customer, and in the reseller who looks after it; empty for nothing.
@@ -60,6 +61,18 @@ FROM organizations o WHERE o.id = @customer_id AND o.kind = 'customer';
 -- name: RoleInReseller :one
 SELECT m.role FROM memberships m JOIN resellers r ON r.organization_id = m.organization_id
 WHERE m.organization_id = @reseller_id AND m.user_id = @user_id;
+
+-- name: SuspendedByHost :one
+-- As before, for the reseller: their own reason does not hold them up.
+SELECT EXISTS (SELECT 1 FROM suspensions WHERE account_id = @account_id AND kind IN ('staff', 'fraud'))::boolean;
+
+-- name: ResellerOf :one
+-- Who looks after the customer who has a project, or after a customer.
+SELECT o.reseller_id FROM organizations o
+WHERE o.kind = 'customer' AND (o.id = @customer_id::uuid OR o.id = (SELECT a.customer_id FROM hosting_accounts a WHERE a.id = @project_id::uuid));
+
+-- name: ResellerOfPlan :one
+SELECT reseller_id FROM plans WHERE id = @id;
 
 -- name: GetSessionNow :one
 -- As GetActiveSession, for a session that somebody has something open in.

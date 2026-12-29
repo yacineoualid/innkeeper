@@ -22,6 +22,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/auth"
 	"github.com/yacineoualid/innkeeper/internal/customers"
+	"github.com/yacineoualid/innkeeper/internal/plans"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
@@ -35,6 +36,8 @@ type Config struct {
 	Now func() time.Time
 	// Brand has a customer belong to a brand, and its people with it, as brands.Service.Give does.
 	Brand func(ctx context.Context, tx pgx.Tx, q *db.Queries, org db.Organization, to uuid.UUID) (*brandv1.NewPasskeys, error)
+	// Apply has projects learn what they may have by now, as plans.Service.ApplyTo does.
+	Apply func(ctx context.Context, tx pgx.Tx, q *db.Queries, projects []uuid.UUID, now time.Time) error
 }
 
 // Service serves innkeeper.reseller.v1.ResellerService.
@@ -90,22 +93,85 @@ func callerOf(ctx context.Context) (caller, error) {
 	return caller{p.UserID, auth.PeerAddr(ctx)}, nil
 }
 
-func (s *Service) record(ctx context.Context, q *db.Queries, by caller, action string, customer uuid.UUID, details map[string]string) error {
+func (s *Service) record(ctx context.Context, q *db.Queries, by caller, action, kind string, id uuid.UUID, details map[string]string) error {
 	_, err := audit.Append(ctx, q, s.cfg.Now(), audit.Event{
-		Action: action, ActorUserID: &by.id, ActorIP: &by.ip, TargetType: "customer", TargetID: customer.String(), Details: details,
+		Action: action, ActorUserID: &by.id, ActorIP: &by.ip, TargetType: kind, TargetID: id.String(), Details: details,
 	})
 	return err
 }
 
 // ListResellers implements the ResellerService.
 func (s *Service) ListResellers(ctx context.Context, _ *resellerv1.ListResellersRequest) (*resellerv1.ListResellersResponse, error) {
-	rows, err := s.store.Queries().ListResellers(ctx)
+	out := &resellerv1.ListResellersResponse{}
+	err := s.store.Tx(ctx, func(q *db.Queries) error {
+		ids, err := q.ListResellers(ctx)
+		if err != nil {
+			return err
+		}
+		for _, id := range ids {
+			r, err := s.read(ctx, q, id)
+			if err != nil {
+				return err
+			}
+			out.Resellers = append(out.Resellers, r)
+		}
+		return nil
+	})
 	if err != nil {
 		return nil, s.fail(ctx, "list the resellers", err)
 	}
-	out := &resellerv1.ListResellersResponse{}
-	for _, r := range rows {
-		out.Resellers = append(out.Resellers, &resellerv1.Reseller{Id: r.ID.String(), Name: r.Name, Since: timestamppb.New(r.Since), Customers: r.Customers, Projects: r.Projects})
+	return out, nil
+}
+
+// read is what a reseller has, and may have.
+func (s *Service) read(ctx context.Context, q *db.Queries, id uuid.UUID) (*resellerv1.Reseller, error) {
+	n, err := plans.NumbersOf(ctx, q, id, false)
+	if store.IsNotFound(err) {
+		return nil, errNoReseller
+	}
+	if err != nil {
+		return nil, err
+	}
+	r := n.Row
+	out := &resellerv1.Reseller{
+		Id: r.Organization.ID.String(), Name: r.Organization.Name, Since: timestamppb.New(r.Since),
+		Customers: int32(r.Customers), Projects: int32(r.Projects), ProjectsWithoutLimit: int32(r.Endless), //nolint:gosec // counts
+		PromisedBytes: uint64(r.Promised), UsedBytes: uint64(r.Used), //nolint:gosec // never negative
+	}
+	if r.PlanID != nil {
+		all, err := q.ListResellerPlans(ctx, *r.PlanID)
+		if err != nil {
+			return nil, err
+		}
+		for _, p := range all {
+			out.Plan = planMessage(p)
+		}
+	}
+	return out, nil
+}
+
+// ReadReseller implements the ResellerService. The reseller's people do not hear of the host's plans.
+func (s *Service) ReadReseller(ctx context.Context, req *resellerv1.ReadResellerRequest) (*resellerv1.ReadResellerResponse, error) {
+	id, err := uuid.Parse(req.GetId())
+	if err != nil {
+		return nil, errNoReseller
+	}
+	out := &resellerv1.ReadResellerResponse{}
+	err = s.store.Tx(ctx, func(q *db.Queries) error {
+		if out.Reseller, err = s.read(ctx, q, id); err != nil {
+			return err
+		}
+		most, err := plans.Ceiling(ctx, q, id)
+		if err == nil && out.Reseller.GetPlan() != nil {
+			out.Largest = most.Messages()
+		}
+		return err
+	})
+	if err != nil {
+		return nil, s.fail(ctx, "read what a reseller has", err)
+	}
+	if p := out.GetReseller().GetPlan(); p != nil && plans.Held(ctx) {
+		p.Id, p.LargestPlanId, p.LargestPlanName, p.Resellers = "", "", "", 0
 	}
 	return out, nil
 }
@@ -121,8 +187,12 @@ func (s *Service) MakeReseller(ctx context.Context, req *resellerv1.MakeReseller
 		return nil, errNoCustomer
 	}
 	now := s.cfg.Now()
-	var name string
+	out := &resellerv1.MakeResellerResponse{}
 	err = s.store.Tx(ctx, func(q *db.Queries) error {
+		plan, err := lockPlan(ctx, q, req.GetPlanId())
+		if err != nil {
+			return err
+		}
 		org, err := q.LockCustomer(ctx, id)
 		if store.IsNotFound(err) {
 			return errNoCustomer
@@ -138,16 +208,73 @@ func (s *Service) MakeReseller(ctx context.Context, req *resellerv1.MakeReseller
 		} else if !store.IsNotFound(err) {
 			return err
 		}
-		if err := q.InsertReseller(ctx, db.InsertResellerParams{ID: id, Now: now}); err != nil {
+		if err := q.InsertReseller(ctx, db.InsertResellerParams{ID: id, PlanID: plan.ID, Now: now}); err != nil {
 			return err
 		}
-		name = org.Name
-		return s.record(ctx, q, by, audit.ActionResellerMade, id, map[string]string{"name": org.Name})
+		if err := s.record(ctx, q, by, audit.ActionResellerMade, "customer", id, map[string]string{"name": org.Name, "plan": plan.Name}); err != nil {
+			return err
+		}
+		out.Reseller, err = s.read(ctx, q, id)
+		return err
 	})
 	if err != nil {
 		return nil, s.fail(ctx, "make a customer a reseller", err)
 	}
-	return &resellerv1.MakeResellerResponse{Reseller: &resellerv1.Reseller{Id: id.String(), Name: name, Since: timestamppb.New(now)}}, nil
+	return out, nil
+}
+
+// SetResellerPlan implements the ResellerService.
+func (s *Service) SetResellerPlan(ctx context.Context, req *resellerv1.SetResellerPlanRequest) (*resellerv1.SetResellerPlanResponse, error) {
+	by, err := callerOf(ctx)
+	if err != nil {
+		return nil, err
+	}
+	id, err := uuid.Parse(req.GetId())
+	if err != nil {
+		return nil, errNoReseller
+	}
+	out := &resellerv1.SetResellerPlanResponse{}
+	err = s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
+		plan, err := lockPlan(ctx, q, req.GetPlanId())
+		if err != nil {
+			return err
+		}
+		if _, err := q.LockResellerToCount(ctx, id); store.IsNotFound(err) {
+			return errNoReseller
+		} else if err != nil {
+			return err
+		}
+		was, err := s.read(ctx, q, id)
+		if err != nil {
+			return err
+		}
+		if was.GetPlan().GetId() != plan.ID.String() {
+			if err := q.SetPlanOfReseller(ctx, db.SetPlanOfResellerParams{ID: id, PlanID: plan.ID}); err != nil {
+				return err
+			}
+			if err := s.applyTo(ctx, tx, q, id); err != nil {
+				return err
+			}
+			if err := s.record(ctx, q, by, audit.ActionResellerPlan, "customer", id, map[string]string{"name": was.GetName(), "plan": plan.Name, "was": was.GetPlan().GetName()}); err != nil {
+				return err
+			}
+		}
+		out.Reseller, err = s.read(ctx, q, id)
+		return err
+	})
+	if err != nil {
+		return nil, s.fail(ctx, "give a reseller another plan", err)
+	}
+	return out, nil
+}
+
+// applyTo has all projects of a reseller's customers learn what they may have by now.
+func (s *Service) applyTo(ctx context.Context, tx pgx.Tx, q *db.Queries, reseller uuid.UUID) error {
+	projects, err := q.ProjectsOfReseller(ctx, reseller)
+	if err != nil {
+		return err
+	}
+	return s.cfg.Apply(ctx, tx, q, projects, s.cfg.Now())
 }
 
 // EndReseller implements the ResellerService.
@@ -177,7 +304,7 @@ func (s *Service) EndReseller(ctx context.Context, req *resellerv1.EndResellerRe
 		if _, err := q.DeleteReseller(ctx, id); err != nil {
 			return err
 		}
-		return s.record(ctx, q, by, audit.ActionResellerEnded, id, map[string]string{"name": r.Name})
+		return s.record(ctx, q, by, audit.ActionResellerEnded, "customer", id, map[string]string{"name": r.Name})
 	})
 	if err != nil {
 		return nil, s.fail(ctx, "take back that a customer is a reseller", err)
@@ -269,7 +396,11 @@ func (s *Service) give(ctx context.Context, by caller, id uuid.UUID, to *uuid.UU
 			brand = org.BrandID
 		}
 		// What one gave them, the other has not.
-		if err := q.DeletePlaces(ctx, id); err != nil {
+		projects, err := plans.GoesTo(ctx, q, id)
+		if err != nil {
+			return err
+		}
+		if err := errors.Join(q.DeletePlaces(ctx, id), customers.OtherSide(ctx, q, projects, to == nil)); err != nil {
 			return err
 		}
 		if err := q.SetResellerOfCustomer(ctx, db.SetResellerOfCustomerParams{ID: id, ResellerID: to}); store.IsUniqueViolation(err) {
@@ -277,10 +408,13 @@ func (s *Service) give(ctx context.Context, by caller, id uuid.UUID, to *uuid.UU
 		} else if err != nil {
 			return err
 		}
+		if err := s.cfg.Apply(ctx, tx, q, projects, s.cfg.Now()); err != nil {
+			return err
+		}
 		if out.NewPasskeys, err = s.cfg.Brand(ctx, tx, q, org, brand); err != nil {
 			return err
 		}
-		return s.record(ctx, q, by, audit.ActionResellerGiven, id, details)
+		return s.record(ctx, q, by, audit.ActionResellerGiven, "customer", id, details)
 	})
 }
 

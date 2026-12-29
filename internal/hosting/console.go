@@ -35,17 +35,25 @@ var (
 	errNoID       = connect.NewError(connect.CodeInvalidArgument, "an account ID is required")
 )
 
-func (h handler) ListAccounts(ctx context.Context, _ *hostingv1.ListAccountsRequest) (*hostingv1.ListAccountsResponse, error) {
+func (h handler) ListAccounts(ctx context.Context, req *hostingv1.ListAccountsRequest) (*hostingv1.ListAccountsResponse, error) {
 	s := h.s
 	p, ok := auth.PrincipalFrom(ctx)
 	if !ok {
 		return nil, connect.NewError(connect.CodeUnauthenticated, "sign in to continue")
 	}
 	q := s.store.Queries()
-	if !p.Can(auth.PermHostingRead) {
-		return s.projectsOf(ctx, q, p)
+	var of *uuid.UUID
+	if req.GetResellerId() != "" {
+		id, err := uuid.Parse(req.GetResellerId())
+		if err != nil {
+			return nil, connect.NewError(connect.CodeNotFound, "no reseller has this ID")
+		}
+		of = &id
 	}
-	rows, err := q.ListHostingAccounts(ctx, db.ListHostingAccountsParams{Person: p.UserID})
+	if !p.Can(auth.PermHostingRead) {
+		return s.projectsOf(ctx, q, p, of)
+	}
+	rows, err := q.ListHostingAccounts(ctx, db.ListHostingAccountsParams{Person: p.UserID, ResellerID: of})
 	if err != nil {
 		return nil, s.fail(ctx, "list accounts", err)
 	}
@@ -103,8 +111,9 @@ func (h handler) ListAccounts(ctx context.Context, _ *hostingv1.ListAccountsRequ
 
 // projectsOf is ListAccounts for somebody who is not on the staff: the
 // projects that they are let into, and nothing about the servers.
-func (s *Service) projectsOf(ctx context.Context, q *db.Queries, p *auth.Principal) (*hostingv1.ListAccountsResponse, error) {
-	params := db.ListHostingAccountsParams{Person: p.UserID, OnlyTheirs: true}
+func (s *Service) projectsOf(ctx context.Context, q *db.Queries, p *auth.Principal, of *uuid.UUID) (*hostingv1.ListAccountsResponse, error) {
+	// Those of a reseller's customers, if that was asked: whether they may was checked before.
+	params := db.ListHostingAccountsParams{Person: p.UserID, OnlyTheirs: of == nil, ResellerID: of}
 	customer, project, placed := p.Place()
 	if placed {
 		// Whatever roles of their own they have do not count.
@@ -155,6 +164,9 @@ func (h handler) CreateAccount(ctx context.Context, req *hostingv1.CreateAccount
 		if n.node, err = uuid.Parse(req.GetNodeId()); err != nil {
 			return nil, connect.NewError(connect.CodeInvalidArgument, "the server ID is not valid")
 		}
+	}
+	if plans.Held(ctx) && (n.customer == nil || n.plan == nil) {
+		return nil, connect.NewError(connect.CodeInvalidArgument, "choose the customer that gets the project, and one of your plans")
 	}
 	a, err := h.make(ctx, n)
 	if err != nil {
@@ -229,17 +241,43 @@ func (s *Service) insertProject(ctx context.Context, tx pgx.Tx, q *db.Queries, n
 		return none, err
 	}
 	own, planName := plans.Of(l.cpuPercent, l.memoryBytes, l.processes, l.diskBytes), ""
+	var pl db.Plan
+	may := own
 	if n.plan != nil {
-		pl, may, err := plans.OfPlan(ctx, q, *n.plan)
-		if err != nil {
+		if pl, may, err = plans.OfPlan(ctx, q, *n.plan); err != nil {
 			return none, err
 		}
-		l, own, planName = limitsOfPlan(may), nil, pl.Name
+		own, planName = nil, pl.Name
 	}
+	// The plan first, then the reseller, and then the customer: see plans.NumbersOf.
+	reseller, err := plans.Reseller(ctx, q, n.customer)
+	if err != nil {
+		return none, err
+	}
+	created := none
+	err = plans.WithRoom(ctx, q, reseller, func() error {
+		if reseller != nil {
+			most, err := plans.Ceiling(ctx, q, *reseller)
+			if err != nil {
+				return err
+			}
+			may = may.Within(most)
+		}
+		created, err = s.putProject(ctx, tx, q, n, node, reseller, pl, planName, may, own, by, ip, now)
+		return err
+	})
+	return created, err
+}
+
+// putProject writes a project down, on a server and with limits that were chosen.
+func (s *Service) putProject(ctx context.Context, tx pgx.Tx, q *db.Queries, n newProject, node uuid.UUID, reseller *uuid.UUID, pl db.Plan, planName string, may, own plans.Limits, by *uuid.UUID, ip *netip.Addr, now time.Time) (db.HostingAccount, error) {
+	var none db.HostingAccount
+	l := limitsOfPlan(may)
 	details := l.details()
 	if planName != "" {
 		details["plan"] = planName
 	}
+	var customer *db.Organization
 	if n.customer != nil {
 		org, err := q.LockCustomer(ctx, *n.customer)
 		if store.IsNotFound(err) {
@@ -248,7 +286,15 @@ func (s *Service) insertProject(ctx context.Context, tx pgx.Tx, q *db.Queries, n
 		if err != nil {
 			return none, err
 		}
-		details["customer"] = org.Name
+		if idText(org.ResellerID) != idText(reseller) {
+			return none, connect.NewError(connect.CodeAborted, "somebody else looks after this customer since a moment ago: try again")
+		}
+		customer, details["customer"] = &org, org.Name
+	}
+	if n.plan != nil {
+		if err := plans.SameSide(pl, customer); err != nil {
+			return none, err
+		}
 	}
 	if n.may != nil {
 		if err := n.may(ctx, q, now); err != nil {

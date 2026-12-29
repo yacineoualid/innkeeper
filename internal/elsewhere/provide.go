@@ -185,7 +185,7 @@ func (s *Service) settle(ctx context.Context, tx pgx.Tx, q *db.Queries, by calle
 // planNamed returns the plan of this name, or says which there are.
 func planNamed(ctx context.Context, q *db.Queries, name string) (db.Plan, error) {
 	name = strings.TrimSpace(name)
-	rows, err := q.ListPlans(ctx, uuid.Nil)
+	rows, err := q.ListPlans(ctx, db.ListPlansParams{})
 	if err != nil {
 		return db.Plan{}, err
 	}

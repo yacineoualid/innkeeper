@@ -562,7 +562,7 @@ func (s oldServers) ChoosePlan(ctx context.Context, req *movesv1.ChoosePlanReque
 	}
 	_, err := s.change(ctx, req.GetId(), "choose a plan for a package", func(_ pgx.Tx, q *db.Queries, o db.OldServer, _ *auth.Principal, _ netip.Addr, _ time.Time) error {
 		if plan != nil {
-			if _, err := q.LockPlan(ctx, *plan); store.IsNotFound(err) {
+			if p, err := q.LockPlan(ctx, *plan); store.IsNotFound(err) || err == nil && p.ResellerID != nil {
 				return connect.NewError(connect.CodeNotFound, "there is no such plan")
 			} else if err != nil {
 				return err

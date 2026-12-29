@@ -301,7 +301,7 @@ func checkPlan(ctx context.Context, q *db.Queries, plan *uuid.UUID) (string, err
 	if plan == nil {
 		return "", nil
 	}
-	p, _, err := plans.OfPlan(ctx, q, *plan)
+	p, _, err := plans.OfHost(ctx, q, *plan)
 	return p.Name, err
 }
 

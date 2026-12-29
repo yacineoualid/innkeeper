@@ -23,13 +23,15 @@ func TestCustomersOfReseller(t *testing.T) {
 	h := newHarness(t)
 	h.relay = true
 	blue := h.one(`INSERT INTO brands (name, host, created_at, updated_at) VALUES ('Blue', 'panel.blue.example', now(), now()) RETURNING id`)
+	large := h.one(`INSERT INTO plans (name, created_at, updated_at) VALUES ('Large', now(), now()) RETURNING id`)
+	much := h.one(`INSERT INTO reseller_plans (name, most_customers, largest_id, created_at, updated_at) VALUES ('Much', 52, $1, now(), now()) RETURNING id`, large)
 	reseller := func(name, owner string, brand uuid.UUID) string {
 		id := h.customer(name)
 		h.one(`UPDATE organizations SET brand_id = $2 WHERE id = $1 RETURNING id`, id, brand)
 		h.id(owner)
 		h.one(`UPDATE users SET brand_id = $2 WHERE id = $1 RETURNING id`, h.id(owner), brand)
 		h.member(id, owner, auth.CustomerOwner)
-		h.one(`INSERT INTO resellers (organization_id, since) VALUES ($1, now()) RETURNING organization_id`, id)
+		h.one(`INSERT INTO resellers (organization_id, plan_id, since) VALUES ($1, $2, now()) RETURNING organization_id`, id, much)
 		return id.String()
 	}
 	agency, other := reseller("Agency", "Rosa", blue), reseller("Other", "Pit", brands.First)
@@ -90,6 +92,18 @@ func TestCustomersOfReseller(t *testing.T) {
 		t.Errorf("half an hour later: %v", err)
 	}
 
+	_, err = h.s.CreateCustomer(pit, &customerv1.CreateCustomerRequest{Name: "Too many", OwnerEmail: "x@example.com", ResellerId: other})
+	if h.now = h.now.Add(time.Hour); connect.CodeOf(err) != connect.CodeResourceExhausted {
+		t.Errorf("too soon: %v", err)
+	}
+	_, err = h.s.CreateCustomer(pit, &customerv1.CreateCustomerRequest{Name: "Too many", OwnerEmail: "x@example.com", ResellerId: other})
+	if connect.CodeOf(err) != connect.CodeResourceExhausted || !strings.Contains(err.Error(), "at most 52 customers") {
+		t.Errorf("one more than the plan has: %v", err)
+	}
+	if _, err = h.s.CreateCustomer(h.staff, &customerv1.CreateCustomerRequest{Name: "Too many", OwnerEmail: "x@example.com", ResellerId: other}); err != nil {
+		t.Errorf("the staff are not held to it: %v", err)
+	}
+
 	// Whoever has customers is not removed, not even by the staff.
 	_, err = h.s.RemoveCustomer(h.staff, &customerv1.RemoveCustomerRequest{Id: agency})
 	if connect.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "still has customers") {
@@ -129,4 +143,48 @@ func TestResellerLetsBackIn(t *testing.T) {
 	if err := send("Rosa"); connect.CodeOf(err) != connect.CodePermissionDenied {
 		t.Errorf("with a customer of the host's: %v", err)
 	}
+}
+
+// TestMoveToAReseller: a project that goes to the customer of somebody else takes no plan along, and
+// one that stays with the same keeps it.
+func TestMoveToAReseller(t *testing.T) {
+	h := newHarness(t)
+	agency, bakery, cafe, bikes := h.customer("Agency"), h.customer("Bakery"), h.customer("Cafe"), h.customer("Bikes")
+	h.member(agency, "Rosa", auth.CustomerOwner)
+	h.one(`INSERT INTO resellers (organization_id, since) VALUES ($1, now()) RETURNING organization_id`, agency)
+	for _, c := range []uuid.UUID{bakery, cafe} {
+		h.one(`UPDATE organizations SET reseller_id = $1 WHERE id = $2 RETURNING id`, agency, c)
+	}
+	theirs := h.one(`INSERT INTO plans (name, reseller_id, created_at, updated_at) VALUES ('Small', $1, now(), now()) RETURNING id`, agency)
+	h.one(`INSERT INTO plan_limits (plan_id, kind, most) VALUES ($1, 'disk_space', 5368709120) RETURNING plan_id`, theirs)
+	p := h.project("shop", &bakery)
+	h.one(`UPDATE hosting_accounts SET plan_id = $1 WHERE id = $2 RETURNING id`, theirs, p)
+	h.one(`INSERT INTO suspensions (account_id, kind, at, reason) VALUES ($1, 'reseller', now(), 'A bill.') RETURNING account_id`, p)
+	is := func(what, want string) {
+		t.Helper()
+		var got string
+		if err := h.st.Pool().QueryRow(t.Context(), `SELECT coalesce((SELECT name FROM plans WHERE id = plan_id), 'no plan') || ', ' || disk_bytes || ', ' || (SELECT string_agg(kind, ' ') FROM suspensions WHERE account_id = a.id) FROM hosting_accounts a WHERE id = $1`, p).Scan(&got); err != nil {
+			t.Fatal(err)
+		}
+		if got != want {
+			t.Errorf("%s: %s, want %s", what, got, want)
+		}
+	}
+	move := func(to string) error {
+		_, err := h.s.MoveProject(h.as("Rosa"), &customerv1.MoveProjectRequest{ProjectId: p.String(), CustomerId: to})
+		return err
+	}
+	h.ok("to another customer of hers", move(cafe.String()))
+	is("with the reseller still", "Small, 5368709120, reseller")
+	h.code("to nobody", move(""), connect.CodeInvalidArgument, "choose the customer")
+	_, err := h.s.MoveProject(h.staff, &customerv1.MoveProjectRequest{ProjectId: p.String(), CustomerId: bikes.String()})
+	h.ok("the staff take it", err)
+	is("with the host", "no plan, 5368709120, staff")
+
+	// Of a customer who is removed, what can come back is the host's.
+	gone := h.project("gone", &bakery)
+	h.one(`UPDATE hosting_accounts SET plan_id = $1, removed_at = now(), kept_until = now() + interval '1 day' WHERE id = $2 RETURNING id`, theirs, gone)
+	_, err = h.s.RemoveCustomer(h.staff, &customerv1.RemoveCustomerRequest{Id: bakery.String()})
+	h.ok("remove the customer", err)
+	h.one(`SELECT id FROM hosting_accounts WHERE id = $1 AND plan_id IS NULL AND customer_id IS NULL`, gone)
 }

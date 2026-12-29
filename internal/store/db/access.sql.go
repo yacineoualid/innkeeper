@@ -135,6 +135,35 @@ func (q *Queries) ProjectOf(ctx context.Context, arg ProjectOfParams) (uuid.UUID
 	return id, err
 }
 
+const resellerOf = `-- name: ResellerOf :one
+SELECT o.reseller_id FROM organizations o
+WHERE o.kind = 'customer' AND (o.id = $1::uuid OR o.id = (SELECT a.customer_id FROM hosting_accounts a WHERE a.id = $2::uuid))
+`
+
+type ResellerOfParams struct {
+	CustomerID uuid.UUID
+	ProjectID  uuid.UUID
+}
+
+// Who looks after the customer who has a project, or after a customer.
+func (q *Queries) ResellerOf(ctx context.Context, arg ResellerOfParams) (*uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, resellerOf, arg.CustomerID, arg.ProjectID)
+	var reseller_id *uuid.UUID
+	err := row.Scan(&reseller_id)
+	return reseller_id, err
+}
+
+const resellerOfPlan = `-- name: ResellerOfPlan :one
+SELECT reseller_id FROM plans WHERE id = $1
+`
+
+func (q *Queries) ResellerOfPlan(ctx context.Context, id uuid.UUID) (*uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, resellerOfPlan, id)
+	var reseller_id *uuid.UUID
+	err := row.Scan(&reseller_id)
+	return reseller_id, err
+}
+
 const roleInReseller = `-- name: RoleInReseller :one
 SELECT m.role FROM memberships m JOIN resellers r ON r.organization_id = m.organization_id
 WHERE m.organization_id = $1 AND m.user_id = $2
@@ -178,16 +207,16 @@ func (q *Queries) RolesInCustomer(ctx context.Context, arg RolesInCustomerParams
 
 const rolesInProject = `-- name: RolesInProject :many
 SELECT m.role, 'customer'::text AS in_what, (a.suspended_at IS NOT NULL)::boolean AS suspended,
-    EXISTS (SELECT 1 FROM suspensions s WHERE s.account_id = a.id AND s.kind IN ('staff', 'fraud'))::boolean AS by_staff FROM hosting_accounts a
+    EXISTS (SELECT 1 FROM suspensions s WHERE s.account_id = a.id AND s.kind IN ('staff', 'fraud', 'reseller'))::boolean AS by_staff FROM hosting_accounts a
 JOIN memberships m ON m.organization_id = a.customer_id AND m.user_id = $1
 WHERE a.id = $2
 UNION ALL
 SELECT p.role, 'project' AS in_what, (a.suspended_at IS NOT NULL)::boolean AS suspended,
-    EXISTS (SELECT 1 FROM suspensions s WHERE s.account_id = a.id AND s.kind IN ('staff', 'fraud'))::boolean AS by_staff FROM project_members p
+    EXISTS (SELECT 1 FROM suspensions s WHERE s.account_id = a.id AND s.kind IN ('staff', 'fraud', 'reseller'))::boolean AS by_staff FROM project_members p
 JOIN hosting_accounts a ON a.id = p.account_id
 WHERE p.account_id = $2 AND p.user_id = $1
 UNION ALL
-SELECT m.role, 'reseller' AS in_what, (a.suspended_at IS NOT NULL)::boolean AS suspended,
+SELECT m.role, 'reseller' AS in_what, EXISTS (SELECT 1 FROM suspensions s WHERE s.account_id = a.id AND s.kind <> 'reseller')::boolean AS suspended,
     EXISTS (SELECT 1 FROM suspensions s WHERE s.account_id = a.id AND s.kind IN ('staff', 'fraud'))::boolean AS by_staff FROM hosting_accounts a
 JOIN organizations c ON c.id = a.customer_id
 JOIN memberships m ON m.organization_id = c.reseller_id AND m.user_id = $1
@@ -208,6 +237,7 @@ type RolesInProjectRow struct {
 
 // What lets a person into a project: a role in the customer that has it, one in
 // the project itself, and one in the reseller who looks after that customer.
+// What the reseller suspended themselves does not hold them up.
 func (q *Queries) RolesInProject(ctx context.Context, arg RolesInProjectParams) ([]RolesInProjectRow, error) {
 	rows, err := q.db.Query(ctx, rolesInProject, arg.UserID, arg.AccountID)
 	if err != nil {
@@ -233,12 +263,24 @@ func (q *Queries) RolesInProject(ctx context.Context, arg RolesInProjectParams) 
 	return items, nil
 }
 
-const suspendedByStaff = `-- name: SuspendedByStaff :one
+const suspendedByHost = `-- name: SuspendedByHost :one
 SELECT EXISTS (SELECT 1 FROM suspensions WHERE account_id = $1 AND kind IN ('staff', 'fraud'))::boolean
 `
 
-// Whether the staff have a reason of their own to keep a project suspended, or a bank warned
-// them of its customer.
+// As before, for the reseller: their own reason does not hold them up.
+func (q *Queries) SuspendedByHost(ctx context.Context, accountID uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, suspendedByHost, accountID)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const suspendedByStaff = `-- name: SuspendedByStaff :one
+SELECT EXISTS (SELECT 1 FROM suspensions WHERE account_id = $1 AND kind IN ('staff', 'fraud', 'reseller'))::boolean
+`
+
+// Whether the staff, or the reseller who looks after its customer, have a reason of their own to keep
+// a project suspended, or a bank warned them of its customer.
 func (q *Queries) SuspendedByStaff(ctx context.Context, accountID uuid.UUID) (bool, error) {
 	row := q.db.QueryRow(ctx, suspendedByStaff, accountID)
 	var column_1 bool
