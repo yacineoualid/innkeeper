@@ -14,6 +14,7 @@ import {
   type Parameter,
   type Schema,
   typeOf,
+  type Whose,
 } from "../../lib/openapi.ts";
 
 const address = "/api/v1/openapi.json";
@@ -25,7 +26,7 @@ async function load(): Promise<Document> {
 }
 
 /** What programs can call, out of the description that tools read, too (ADR-0057). */
-export function Interface({ whose }: { whose: "host" | "customer" }) {
+export function Interface({ whose }: { whose: Whose }) {
   const { data, error } = useQuery({ queryKey: [address], queryFn: load, staleTime: Infinity });
   const [search, setSearch] = useState("");
   const url = `${window.location.origin}/api/v1`;
@@ -120,7 +121,7 @@ function OneCall({
   call: Call;
   doc: Document;
   url: string;
-  whose: "host" | "customer";
+  whose: Whose;
 }) {
   const needs = c["x-innkeeper-needs"];
   const body = c.requestBody?.content["application/json"].schema;
@@ -144,7 +145,9 @@ function OneCall({
           {c.description && <p className="whitespace-pre-line">{c.description}</p>}
           <p>
             Needs <strong>{needs.level}</strong> for {c.tags[0]}.
-            {!needs.for.includes("project") && " It is not for a program of a single project."}
+            {whose !== "reseller" &&
+              !needs.for.includes("project") &&
+              " It is not for a program of a single project."}
             {whose === "host" && !needs.for.includes("customer") && " Only for your own programs."}
           </p>
           <Values title="In the path" doc={doc} of={parts("path")} />

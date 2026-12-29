@@ -286,7 +286,10 @@ type ReadEventsRequest struct {
 	// The ID of the last event that you know. Empty for the first that there is.
 	After string `protobuf:"bytes,1,opt,name=after,proto3" json:"after,omitempty"`
 	// How many at most: up to 1000, and 100 if you do not say.
-	Most          uint32 `protobuf:"varint,2,opt,name=most,proto3" json:"most,omitempty"`
+	Most uint32 `protobuf:"varint,2,opt,name=most,proto3" json:"most,omitempty"`
+	// Only what the customers of this reseller have to do with, and what they sell. Empty for the host. For a
+	// reseller's program, it is the reseller without that.
+	ResellerId    string `protobuf:"bytes,3,opt,name=reseller_id,json=resellerId,proto3" json:"reseller_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -333,6 +336,13 @@ func (x *ReadEventsRequest) GetMost() uint32 {
 		return x.Most
 	}
 	return 0
+}
+
+func (x *ReadEventsRequest) GetResellerId() string {
+	if x != nil {
+		return x.ResellerId
+	}
+	return ""
 }
 
 type ReadEventsResponse struct {
@@ -601,7 +611,9 @@ func (x *Hook) GetOldSecretUntil() *timestamppb.Timestamp {
 }
 
 type ListHooksRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Whose; empty for the host's.
+	ResellerId    string `protobuf:"bytes,1,opt,name=reseller_id,json=resellerId,proto3" json:"reseller_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -634,6 +646,13 @@ func (x *ListHooksRequest) ProtoReflect() protoreflect.Message {
 // Deprecated: Use ListHooksRequest.ProtoReflect.Descriptor instead.
 func (*ListHooksRequest) Descriptor() ([]byte, []int) {
 	return file_innkeeper_program_v1_hooks_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *ListHooksRequest) GetResellerId() string {
+	if x != nil {
+		return x.ResellerId
+	}
+	return ""
 }
 
 type ListHooksResponse struct {
@@ -702,9 +721,12 @@ type CreateHookRequest struct {
 	// At most 60 letters.
 	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
 	// With https.
-	Url           string   `protobuf:"bytes,2,opt,name=url,proto3" json:"url,omitempty"`
-	Types         []string `protobuf:"bytes,3,rep,name=types,proto3" json:"types,omitempty"`
-	Inside        bool     `protobuf:"varint,4,opt,name=inside,proto3" json:"inside,omitempty"`
+	Url   string   `protobuf:"bytes,2,opt,name=url,proto3" json:"url,omitempty"`
+	Types []string `protobuf:"bytes,3,rep,name=types,proto3" json:"types,omitempty"`
+	// Only for one of the host's.
+	Inside bool `protobuf:"varint,4,opt,name=inside,proto3" json:"inside,omitempty"`
+	// Whose; empty for the host's.
+	ResellerId    string `protobuf:"bytes,5,opt,name=reseller_id,json=resellerId,proto3" json:"reseller_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -765,6 +787,13 @@ func (x *CreateHookRequest) GetInside() bool {
 		return x.Inside
 	}
 	return false
+}
+
+func (x *CreateHookRequest) GetResellerId() string {
+	if x != nil {
+		return x.ResellerId
+	}
+	return ""
 }
 
 type CreateHookResponse struct {
@@ -1729,11 +1758,13 @@ const file_innkeeper_program_v1_hooks_proto_rawDesc = "" +
 	"\vcustomer_id\x18\x02 \x01(\tR\n" +
 	"customerId\x12\x1d\n" +
 	"\n" +
-	"project_id\x18\x03 \x01(\tR\tprojectId\"C\n" +
+	"project_id\x18\x03 \x01(\tR\tprojectId\"j\n" +
 	"\x11ReadEventsRequest\x12\x1a\n" +
 	"\x05after\x18\x01 \x01(\tB\x04\x98\xf4\x18\n" +
 	"R\x05after\x12\x12\n" +
-	"\x04most\x18\x02 \x01(\rR\x04most\"]\n" +
+	"\x04most\x18\x02 \x01(\rR\x04most\x12%\n" +
+	"\vreseller_id\x18\x03 \x01(\tB\x04\x98\xf4\x18\x14R\n" +
+	"resellerId\"]\n" +
 	"\x12ReadEventsResponse\x123\n" +
 	"\x06events\x18\x01 \x03(\v2\x1b.innkeeper.program.v1.EventR\x06events\x12\x12\n" +
 	"\x04more\x18\x02 \x01(\bR\x04more\"1\n" +
@@ -1756,22 +1787,26 @@ const file_innkeeper_program_v1_hooks_proto_rawDesc = "" +
 	"stopped_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\tstoppedAt\x12\x18\n" +
 	"\awaiting\x18\f \x01(\rR\awaiting\x12\x16\n" +
 	"\x06failed\x18\r \x01(\rR\x06failed\x12D\n" +
-	"\x10old_secret_until\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampR\x0eoldSecretUntil\"\x12\n" +
-	"\x10ListHooksRequest\"\x90\x01\n" +
+	"\x10old_secret_until\x18\x0e \x01(\v2\x1a.google.protobuf.TimestampR\x0eoldSecretUntil\"9\n" +
+	"\x10ListHooksRequest\x12%\n" +
+	"\vreseller_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x14R\n" +
+	"resellerId\"\x90\x01\n" +
 	"\x11ListHooksResponse\x120\n" +
 	"\x05hooks\x18\x01 \x03(\v2\x1a.innkeeper.program.v1.HookR\x05hooks\x125\n" +
 	"\x05types\x18\x02 \x03(\v2\x1f.innkeeper.program.v1.EventTypeR\x05types\x12\x12\n" +
-	"\x04most\x18\x03 \x01(\rR\x04most\"g\n" +
+	"\x04most\x18\x03 \x01(\rR\x04most\"\x8e\x01\n" +
 	"\x11CreateHookRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x10\n" +
 	"\x03url\x18\x02 \x01(\tR\x03url\x12\x14\n" +
 	"\x05types\x18\x03 \x03(\tR\x05types\x12\x16\n" +
-	"\x06inside\x18\x04 \x01(\bR\x06inside\"\\\n" +
+	"\x06inside\x18\x04 \x01(\bR\x06inside\x12%\n" +
+	"\vreseller_id\x18\x05 \x01(\tB\x04\x98\xf4\x18\x14R\n" +
+	"resellerId\"\\\n" +
 	"\x12CreateHookResponse\x12.\n" +
 	"\x04hook\x18\x01 \x01(\v2\x1a.innkeeper.program.v1.HookR\x04hook\x12\x16\n" +
 	"\x06secret\x18\x02 \x01(\tR\x06secret\"}\n" +
 	"\x11ChangeHookRequest\x12\x14\n" +
-	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\fR\x02id\x12\x12\n" +
+	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18(R\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x10\n" +
 	"\x03url\x18\x03 \x01(\tR\x03url\x12\x14\n" +
 	"\x05types\x18\x04 \x03(\tR\x05types\x12\x16\n" +
@@ -1779,20 +1814,20 @@ const file_innkeeper_program_v1_hooks_proto_rawDesc = "" +
 	"\x12ChangeHookResponse\x12.\n" +
 	"\x04hook\x18\x01 \x01(\v2\x1a.innkeeper.program.v1.HookR\x04hook\",\n" +
 	"\x14NewHookSecretRequest\x12\x14\n" +
-	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\fR\x02id\"_\n" +
+	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18(R\x02id\"_\n" +
 	"\x15NewHookSecretResponse\x12.\n" +
 	"\x04hook\x18\x01 \x01(\v2\x1a.innkeeper.program.v1.HookR\x04hook\x12\x16\n" +
 	"\x06secret\x18\x02 \x01(\tR\x06secret\"'\n" +
 	"\x0fStopHookRequest\x12\x14\n" +
-	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\fR\x02id\"B\n" +
+	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18(R\x02id\"B\n" +
 	"\x10StopHookResponse\x12.\n" +
 	"\x04hook\x18\x01 \x01(\v2\x1a.innkeeper.program.v1.HookR\x04hook\"*\n" +
 	"\x12LetHookGoOnRequest\x12\x14\n" +
-	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\fR\x02id\"E\n" +
+	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18(R\x02id\"E\n" +
 	"\x13LetHookGoOnResponse\x12.\n" +
 	"\x04hook\x18\x01 \x01(\v2\x1a.innkeeper.program.v1.HookR\x04hook\")\n" +
 	"\x11RemoveHookRequest\x12\x14\n" +
-	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\fR\x02id\"\x14\n" +
+	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18(R\x02id\"\x14\n" +
 	"\x12RemoveHookResponse\"\x81\x03\n" +
 	"\bDelivery\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x121\n" +
@@ -1808,7 +1843,7 @@ const file_innkeeper_program_v1_hooks_proto_rawDesc = "" +
 	" \x01(\tR\aproblem\x12\x17\n" +
 	"\atook_ms\x18\v \x01(\rR\x06tookMs\"k\n" +
 	"\x15ListDeliveriesRequest\x12\x1d\n" +
-	"\ahook_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\fR\x06hookId\x12\x1f\n" +
+	"\ahook_id\x18\x01 \x01(\tB\x04\x98\xf4\x18(R\x06hookId\x12\x1f\n" +
 	"\vonly_failed\x18\x02 \x01(\bR\n" +
 	"onlyFailed\x12\x12\n" +
 	"\x04page\x18\x03 \x01(\rR\x04page\"l\n" +
@@ -1818,11 +1853,11 @@ const file_innkeeper_program_v1_hooks_proto_rawDesc = "" +
 	"deliveries\x12\x12\n" +
 	"\x04more\x18\x02 \x01(\bR\x04more\"&\n" +
 	"\x0eTryHookRequest\x12\x14\n" +
-	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\fR\x02id\"M\n" +
+	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18(R\x02id\"M\n" +
 	"\x0fTryHookResponse\x12:\n" +
 	"\bdelivery\x18\x01 \x01(\v2\x1e.innkeeper.program.v1.DeliveryR\bdelivery\"(\n" +
 	"\x10SendAgainRequest\x12\x14\n" +
-	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\fR\x02id\"O\n" +
+	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18)R\x02id\"O\n" +
 	"\x11SendAgainResponse\x12:\n" +
 	"\bdelivery\x18\x01 \x01(\v2\x1e.innkeeper.program.v1.DeliveryR\bdelivery*d\n" +
 	"\bHookStop\x12\x19\n" +
@@ -1834,25 +1869,25 @@ const file_innkeeper_program_v1_hooks_proto_rawDesc = "" +
 	"\x1aDELIVERY_STATE_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14DELIVERY_STATE_WAITS\x10\x01\x12\x17\n" +
 	"\x13DELIVERY_STATE_DONE\x10\x02\x12\x19\n" +
-	"\x15DELIVERY_STATE_FAILED\x10\x032\x9c\x01\n" +
-	"\fEventService\x12\x8b\x01\n" +
+	"\x15DELIVERY_STATE_FAILED\x10\x032\xa0\x01\n" +
+	"\fEventService\x12\x8f\x01\n" +
 	"\n" +
-	"ReadEvents\x12'.innkeeper.program.v1.ReadEventsRequest\x1a(.innkeeper.program.v1.ReadEventsResponse\"*\xd2\xf3\x18\x0ecustomers.read\xea\xf3\x18\x11\n" +
-	"\x06events\x12\a/events\x90\x02\x012\xa1\t\n" +
-	"\vHookService\x12q\n" +
-	"\tListHooks\x12&.innkeeper.program.v1.ListHooksRequest\x1a'.innkeeper.program.v1.ListHooksResponse\"\x13\xd2\xf3\x18\fstaff.manage\x90\x02\x01\x12u\n" +
+	"ReadEvents\x12'.innkeeper.program.v1.ReadEventsRequest\x1a(.innkeeper.program.v1.ReadEventsResponse\".\xd2\xf3\x18\x0ecustomers.read\xea\xf3\x18\x11\n" +
+	"\x06events\x12\a/events\xf0\xf3\x18\x01\x90\x02\x012\xc0\t\n" +
+	"\vHookService\x12t\n" +
+	"\tListHooks\x12&.innkeeper.program.v1.ListHooksRequest\x1a'.innkeeper.program.v1.ListHooksResponse\"\x16\xd2\xf3\x18\x0fprograms.manage\x90\x02\x01\x12x\n" +
 	"\n" +
-	"CreateHook\x12'.innkeeper.program.v1.CreateHookRequest\x1a(.innkeeper.program.v1.CreateHookResponse\"\x14\xd2\xf3\x18\fstaff.manage\xd8\xf3\x18\x01\x12u\n" +
+	"CreateHook\x12'.innkeeper.program.v1.CreateHookRequest\x1a(.innkeeper.program.v1.CreateHookResponse\"\x17\xd2\xf3\x18\x0fprograms.manage\xd8\xf3\x18\x01\x12x\n" +
 	"\n" +
-	"ChangeHook\x12'.innkeeper.program.v1.ChangeHookRequest\x1a(.innkeeper.program.v1.ChangeHookResponse\"\x14\xd2\xf3\x18\fstaff.manage\xd8\xf3\x18\x01\x12~\n" +
-	"\rNewHookSecret\x12*.innkeeper.program.v1.NewHookSecretRequest\x1a+.innkeeper.program.v1.NewHookSecretResponse\"\x14\xd2\xf3\x18\fstaff.manage\xd8\xf3\x18\x01\x12k\n" +
-	"\bStopHook\x12%.innkeeper.program.v1.StopHookRequest\x1a&.innkeeper.program.v1.StopHookResponse\"\x10\xd2\xf3\x18\fstaff.manage\x12t\n" +
-	"\vLetHookGoOn\x12(.innkeeper.program.v1.LetHookGoOnRequest\x1a).innkeeper.program.v1.LetHookGoOnResponse\"\x10\xd2\xf3\x18\fstaff.manage\x12q\n" +
+	"ChangeHook\x12'.innkeeper.program.v1.ChangeHookRequest\x1a(.innkeeper.program.v1.ChangeHookResponse\"\x17\xd2\xf3\x18\x0fprograms.manage\xd8\xf3\x18\x01\x12\x81\x01\n" +
+	"\rNewHookSecret\x12*.innkeeper.program.v1.NewHookSecretRequest\x1a+.innkeeper.program.v1.NewHookSecretResponse\"\x17\xd2\xf3\x18\x0fprograms.manage\xd8\xf3\x18\x01\x12n\n" +
+	"\bStopHook\x12%.innkeeper.program.v1.StopHookRequest\x1a&.innkeeper.program.v1.StopHookResponse\"\x13\xd2\xf3\x18\x0fprograms.manage\x12w\n" +
+	"\vLetHookGoOn\x12(.innkeeper.program.v1.LetHookGoOnRequest\x1a).innkeeper.program.v1.LetHookGoOnResponse\"\x13\xd2\xf3\x18\x0fprograms.manage\x12t\n" +
 	"\n" +
-	"RemoveHook\x12'.innkeeper.program.v1.RemoveHookRequest\x1a(.innkeeper.program.v1.RemoveHookResponse\"\x10\xd2\xf3\x18\fstaff.manage\x12\x80\x01\n" +
-	"\x0eListDeliveries\x12+.innkeeper.program.v1.ListDeliveriesRequest\x1a,.innkeeper.program.v1.ListDeliveriesResponse\"\x13\xd2\xf3\x18\fstaff.manage\x90\x02\x01\x12h\n" +
-	"\aTryHook\x12$.innkeeper.program.v1.TryHookRequest\x1a%.innkeeper.program.v1.TryHookResponse\"\x10\xd2\xf3\x18\fstaff.manage\x12n\n" +
-	"\tSendAgain\x12&.innkeeper.program.v1.SendAgainRequest\x1a'.innkeeper.program.v1.SendAgainResponse\"\x10\xd2\xf3\x18\fstaff.manageB\xe1\x01\n" +
+	"RemoveHook\x12'.innkeeper.program.v1.RemoveHookRequest\x1a(.innkeeper.program.v1.RemoveHookResponse\"\x13\xd2\xf3\x18\x0fprograms.manage\x12\x83\x01\n" +
+	"\x0eListDeliveries\x12+.innkeeper.program.v1.ListDeliveriesRequest\x1a,.innkeeper.program.v1.ListDeliveriesResponse\"\x16\xd2\xf3\x18\x0fprograms.manage\x90\x02\x01\x12k\n" +
+	"\aTryHook\x12$.innkeeper.program.v1.TryHookRequest\x1a%.innkeeper.program.v1.TryHookResponse\"\x13\xd2\xf3\x18\x0fprograms.manage\x12q\n" +
+	"\tSendAgain\x12&.innkeeper.program.v1.SendAgainRequest\x1a'.innkeeper.program.v1.SendAgainResponse\"\x13\xd2\xf3\x18\x0fprograms.manageB\xe1\x01\n" +
 	"\x18com.innkeeper.program.v1B\n" +
 	"HooksProtoP\x01ZGgithub.com/yacineoualid/innkeeper/gen/go/innkeeper/program/v1;programv1\xa2\x02\x03IPX\xaa\x02\x14Innkeeper.Program.V1\xca\x02\x14Innkeeper\\Program\\V1\xe2\x02 Innkeeper\\Program\\V1\\GPBMetadata\xea\x02\x16Innkeeper::Program::V1b\x06proto3"
 

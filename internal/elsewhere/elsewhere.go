@@ -91,13 +91,15 @@ func (s *Service) Register(server *connect.Server) {
 }
 
 var (
-	errProgramsOnly = connect.NewError(connect.CodePermissionDenied, "only a program of the host calls this, with its key")
+	errProgramsOnly = connect.NewError(connect.CodePermissionDenied, "only a program of the host or of a reseller calls this, with its key")
 	errNumber       = connect.NewError(connect.CodeInvalidArgument, "give the number that you have for it: at most 64 letters, digits, dots, dashes and underscores")
 	errNoService    = connect.NewError(connect.CodeNotFound, "there is no project for this service. If it was here before you sold it there, give it to the program first, in the console under Programs")
 	errLeaving      = connect.NewError(connect.CodeFailedPrecondition, "its project is about to be removed, once the last backup is made: try again in a while, or keep the project in the console")
+	errNotYours     = connect.NewError(connect.CodeFailedPrecondition, "somebody else looks after this client's customer here by now, so the program can do nothing for them")
 	errPersonal     = connect.NewError(connect.CodeFailedPrecondition, "this is a personal server: let customers in first, in the console under Settings, Profile")
 	errAgain        = connect.NewError(connect.CodeAborted, "somebody else did the same at this moment: try again")
 	errNoProgram    = connect.NewError(connect.CodeNotFound, "there is no such program")
+	errOwnerOnly    = connect.NewError(connect.CodePermissionDenied, "only an owner of the installation says what its programs sell")
 	errNotFor       = connect.NewError(connect.CodeFailedPrecondition, "this program may not look after projects: let it see and change what is sold in another program first")
 	errNoProject    = connect.NewError(connect.CodeNotFound, "the program does not look after this project")
 	errTooMany      = connect.NewError(connect.CodeInvalidArgument, "give at most 2000 projects at a time")
@@ -119,16 +121,32 @@ func (s *Service) fail(ctx context.Context, doing string, err error) error {
 type caller struct {
 	*auth.Principal
 	ip netip.Addr
+	// reseller is whose program it is, and so whose customers its clients are; nil for the host.
+	reseller *uuid.UUID
 }
 
 // programOf returns the program that calls. People have the console for all this, and a customer's
 // program has no business here.
 func programOf(ctx context.Context) (caller, error) {
 	p, ok := auth.PrincipalFrom(ctx)
-	if !ok || p.Program == nil || !p.Program.OfHost() {
+	if !ok || p.Program == nil {
 		return caller{}, errProgramsOnly
 	}
-	return caller{p, auth.PeerAddr(ctx)}, nil
+	by := caller{Principal: p, ip: auth.PeerAddr(ctx)}
+	switch p.Program.Where() {
+	case auth.ForHost:
+	case auth.ForReseller:
+		by.reseller = &p.Program.Reseller
+	default:
+		return caller{}, errProgramsOnly
+	}
+	return by, nil
+}
+
+// has reports whether a customer is one of those whom the owner of the program looks after. Whoever went to
+// somebody else is none, whatever the program knows of them.
+func (c caller) has(org db.Organization) bool {
+	return c.reseller == nil && org.ResellerID == nil || c.reseller != nil && org.ResellerID != nil && *org.ResellerID == *c.reseller
 }
 
 func (s *Service) record(ctx context.Context, q *db.Queries, by caller, action, kind string, id uuid.UUID, details map[string]string) error {

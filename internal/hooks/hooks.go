@@ -60,7 +60,7 @@ type Config struct {
 	PublicURL string
 	// Keyring seals the secrets.
 	Keyring *secrets.Keyring
-	// Tell has an email sent to the owners, as notices.Service.TellOwners does.
+	// Tell has an email sent to the owners, or to those of a reseller, as notices.Service.TellOwners does.
 	Tell func(ctx context.Context, tx pgx.Tx, q *db.Queries, customer *uuid.UUID, subject, text string) (bool, error)
 	// Reach says what can be called; nil for what is right for a server on the internet. Tests have
 	// their own.
@@ -113,6 +113,9 @@ var (
 	errNoEvent    = connect.NewError(connect.CodeNotFound, "the event with this ID is not there any more, so you may have missed some: they are kept for 30 days. Look anew at what you follow, and ask without an ID")
 	errName       = connect.NewError(connect.CodeInvalidArgument, "give it a name of at most 60 letters")
 	errTaken      = connect.NewError(connect.CodeAlreadyExists, "another webhook has this name")
+	errHostOnly   = connect.NewError(connect.CodePermissionDenied, "only an owner of the installation looks after its webhooks")
+	errInside     = connect.NewError(connect.CodePermissionDenied, "your webhook has to be on the internet: only your host can have one in the network of this server")
+	errStopped    = connect.NewError(connect.CodePermissionDenied, "your host has turned off programs for its customers, and with them your webhooks")
 	errMost       = connect.NewError(connect.CodeFailedPrecondition, "there are 20 webhooks already")
 	errURL        = connect.NewError(connect.CodeInvalidArgument, "write the whole address, such as https://books.example.com/innkeeper. It has to begin with https://")
 )
@@ -140,6 +143,31 @@ func (s *Service) record(ctx context.Context, q *db.Queries, action string, h db
 	return err
 }
 
+// caller returns who calls, if they look after the webhooks of a reseller, or of the host. That they do for a
+// reseller was checked before the call came here.
+func caller(ctx context.Context, reseller *uuid.UUID) (*auth.Principal, error) {
+	p, ok := auth.PrincipalFrom(ctx)
+	switch {
+	case !ok:
+		return nil, connect.NewError(connect.CodeUnauthenticated, "sign in to continue")
+	case reseller == nil && !p.Can(auth.PermStaffManage):
+		return nil, errHostOnly
+	}
+	return p, nil
+}
+
+// resellerOf reads the ID of a reseller in a request; nil for the host.
+func resellerOf(id string) (*uuid.UUID, error) {
+	if id == "" {
+		return nil, nil
+	}
+	r, err := uuid.Parse(id)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeNotFound, "no reseller has this ID")
+	}
+	return &r, nil
+}
+
 func at(t *time.Time) *timestamppb.Timestamp {
 	if t == nil {
 		return nil
@@ -160,6 +188,10 @@ func event(h db.Happening) *programv1.Event {
 
 // ReadEvents implements the EventService.
 func (s *Service) ReadEvents(ctx context.Context, req *programv1.ReadEventsRequest) (*programv1.ReadEventsResponse, error) {
+	reseller, err := resellerOf(req.GetResellerId())
+	if err != nil {
+		return nil, err
+	}
 	q, after := s.store.Queries(), int64(0)
 	if req.GetAfter() != "" {
 		id, err := uuid.Parse(req.GetAfter())
@@ -178,7 +210,7 @@ func (s *Service) ReadEvents(ctx context.Context, req *programv1.ReadEventsReque
 	if req.GetMost() > 0 {
 		most = int32(min(req.GetMost(), mostEvents)) //nolint:gosec // bounded
 	}
-	rows, err := q.ListHappenings(ctx, db.ListHappeningsParams{After: after, Most: most + 1})
+	rows, err := q.ListHappenings(ctx, db.ListHappeningsParams{After: after, ResellerID: reseller, Most: most + 1})
 	if err != nil {
 		return nil, s.fail(ctx, "list events", err)
 	}
@@ -205,8 +237,15 @@ func (s *Service) message(r db.ListHooksRow) *programv1.Hook {
 }
 
 // ListHooks implements the HookService.
-func (s *Service) ListHooks(ctx context.Context, _ *programv1.ListHooksRequest) (*programv1.ListHooksResponse, error) {
-	rows, err := s.store.Queries().ListHooks(ctx)
+func (s *Service) ListHooks(ctx context.Context, req *programv1.ListHooksRequest) (*programv1.ListHooksResponse, error) {
+	reseller, err := resellerOf(req.GetResellerId())
+	if err != nil {
+		return nil, err
+	}
+	if _, err := caller(ctx, reseller); err != nil {
+		return nil, err
+	}
+	rows, err := s.store.Queries().ListHooks(ctx, db.ListHooksParams{ResellerID: reseller})
 	if err != nil {
 		return nil, s.fail(ctx, "list webhooks", err)
 	}
@@ -222,16 +261,14 @@ func (s *Service) ListHooks(ctx context.Context, _ *programv1.ListHooksRequest) 
 
 // one returns a webhook as the API has it.
 func (s *Service) one(ctx context.Context, q *db.Queries, id uuid.UUID) (*programv1.Hook, error) {
-	rows, err := q.ListHooks(ctx)
+	rows, err := q.ListHooks(ctx, db.ListHooksParams{ID: &id})
 	if err != nil {
 		return nil, err
 	}
-	for _, r := range rows {
-		if r.Hook.ID == id {
-			return s.message(r), nil
-		}
+	if len(rows) != 1 {
+		return nil, errNoHook
 	}
-	return nil, errNoHook
+	return s.message(rows[0]), nil
 }
 
 // wish is what somebody wants of a webhook.
@@ -294,13 +331,29 @@ func (s *Service) CreateHook(ctx context.Context, req *programv1.CreateHookReque
 	if err != nil {
 		return nil, err
 	}
-	p, ok := auth.PrincipalFrom(ctx)
-	if !ok {
-		return nil, connect.NewError(connect.CodeUnauthenticated, "sign in to continue")
+	reseller, err := resellerOf(req.GetResellerId())
+	if err != nil {
+		return nil, err
+	}
+	p, err := caller(ctx, reseller)
+	if err != nil {
+		return nil, err
+	}
+	if reseller != nil && req.GetInside() {
+		return nil, errInside
 	}
 	out := &programv1.CreateHookResponse{}
 	err = s.store.Tx(ctx, func(q *db.Queries) error {
-		n, err := q.CountHooks(ctx)
+		if reseller != nil {
+			// Two at once wait for each other here.
+			if _, err := q.LockReseller(ctx, *reseller); err != nil {
+				return err
+			}
+			if can, err := q.CustomersHavePrograms(ctx); err != nil || !can {
+				return errors.Join(err, errStopped)
+			}
+		}
+		n, err := q.CountHooks(ctx, reseller)
 		if err != nil {
 			return err
 		}
@@ -312,7 +365,7 @@ func (s *Service) CreateHook(ctx context.Context, req *programv1.CreateHookReque
 		if err != nil {
 			return err
 		}
-		h, err := q.InsertHook(ctx, db.InsertHookParams{ID: id, Name: w.name, Url: w.url, Kinds: w.kinds, Inside: req.GetInside(), Secret: sealed, CreatedBy: &p.UserID, Now: s.cfg.Now()})
+		h, err := q.InsertHook(ctx, db.InsertHookParams{ID: id, Name: w.name, Url: w.url, Kinds: w.kinds, Inside: req.GetInside(), ResellerID: reseller, Secret: sealed, CreatedBy: &p.UserID, Now: s.cfg.Now()})
 		if store.IsUniqueViolation(err) {
 			return errTaken
 		} else if err != nil {
@@ -356,6 +409,9 @@ func (s *Service) change(ctx context.Context, doing, id string, f func(q *db.Que
 		} else if err != nil {
 			return err
 		}
+		if _, err := caller(ctx, h.ResellerID); err != nil {
+			return err
+		}
 		if err := f(q, h); err != nil {
 			return err
 		}
@@ -377,6 +433,9 @@ func (s *Service) ChangeHook(ctx context.Context, req *programv1.ChangeHookReque
 	h, err := s.change(ctx, "change a webhook", req.GetId(), func(q *db.Queries, h db.Hook) error {
 		if h.Name == w.name && h.Url == w.url && slices.Equal(h.Kinds, w.kinds) && h.Inside == req.GetInside() {
 			return nil
+		}
+		if h.ResellerID != nil && req.GetInside() {
+			return errInside
 		}
 		if err := q.ChangeHook(ctx, db.ChangeHookParams{ID: h.ID, Name: w.name, Url: w.url, Kinds: w.kinds, Inside: req.GetInside()}); store.IsUniqueViolation(err) {
 			return errTaken
@@ -452,6 +511,9 @@ func (s *Service) RemoveHook(ctx context.Context, req *programv1.RemoveHookReque
 		if store.IsNotFound(err) {
 			return errNoHook
 		} else if err != nil {
+			return err
+		}
+		if _, err := caller(ctx, h.ResellerID); err != nil {
 			return err
 		}
 		if err := q.RemoveHook(ctx, id); err != nil {

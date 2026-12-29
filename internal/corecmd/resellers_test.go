@@ -59,6 +59,9 @@ func (h *hotel) agencies() (rosas, carls, pits, danas things) {
 		theirs[optionsv1.Names_NAMES_PLAN] = plan(name+"s plan", &of).String()
 		theirs[optionsv1.Names_NAMES_BRAND] = h.one(`INSERT INTO brands (seller_id, name, host, reseller_id, created_at, updated_at) VALUES ((SELECT seller_id FROM brands WHERE host IS NULL), $1, $2, $3, now(), now()) RETURNING id`, name+"s hosting", "panel."+name+".example", of).String()
 		ticket(theirs, name, org.String(), &of)
+		// The reseller's own program and webhook, for this customer and all others of theirs.
+		h.one(`UPDATE programs SET customer_id = $2, of_reseller = true WHERE id = $1 RETURNING id`, theirs[optionsv1.Names_NAMES_PROGRAM], of)
+		h.webhook(theirs, name+"s reseller", &of)
 		return theirs
 	}
 	rosas, rosa := agency("rosa", map[uuid.UUID]string{h.person("rosa"): auth.CustomerOwner, h.person("max"): auth.CustomerMember, h.person("lea"): auth.CustomerReadOnly})
@@ -95,7 +98,7 @@ func (m method) kinds(t things) []things {
 func TestResellers(t *testing.T) {
 	read := []string{auth.PermHostingRead, auth.PermProjectsRead, auth.PermCustomersRead, auth.PermPeopleRead, auth.PermPlansRead, auth.PermSupportRead}
 	work := append([]string{auth.PermHostingManage, auth.PermBackupsTake, auth.PermProjectsManage, auth.PermProjectsMake, auth.PermCustomersManage, auth.PermSupportAnswer}, read...)
-	for who, may := range map[string][]string{"rosa": append([]string{auth.PermPeopleManage, auth.PermPlansManage, auth.PermBrandsManage}, work...), "max": work, "lea": read} {
+	for who, may := range map[string][]string{"rosa": append([]string{auth.PermPeopleManage, auth.PermPlansManage, auth.PermBrandsManage, auth.PermProgramsManage}, work...), "max": work, "lea": read} {
 		t.Run(who, func(t *testing.T) {
 			t.Parallel()
 			h, _, berts, _ := newHotel(t)
@@ -182,7 +185,7 @@ func TestResellers(t *testing.T) {
 				}
 			}
 			// The numbers only grow: a method that is skipped by mistake shows here.
-			if least := map[string]int{"rosa": 220, "max": 200, "lea": 55}[who]; let < least || closed < 210 {
+			if least := map[string]int{"rosa": 260, "max": 210, "lea": 58}[who]; let < least || closed < 195 {
 				t.Errorf("only %d methods let %s in, and %d were for the staff", let, who, closed)
 			}
 			t.Logf("%d let them in, %d are for the staff", let, closed)

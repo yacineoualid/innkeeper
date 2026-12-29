@@ -76,7 +76,7 @@ type Operation struct {
 type Needs struct {
 	Area  string `json:"area"`
 	Level string `json:"level"`
-	// For has "host", "customer" and "project", as far as it is for programs there.
+	// For has "host", "reseller", "customer" and "project", as far as it is for programs there.
 	For []string `json:"for"`
 }
 
@@ -178,19 +178,19 @@ func (m *maker) learn(ms protoreflect.MessageDescriptors) {
 
 var braces = regexp.MustCompile(`\{([a-z0-9_]+)\}`)
 
+// whose is what programs besides the host's are called.
+var whose = map[auth.Where]string{auth.ForReseller: "reseller", auth.ForCustomer: "customer", auth.ForProject: "project"}
+
 func (m *maker) operation(md protoreflect.MethodDescriptor) auth.Area {
 	verb, path := auth.PathOf(auth.ProgramOf(md))
-	area, level, customers, project := auth.Needs(md)
+	area, level, also := auth.Needs(md)
 	fields := md.Input().Fields()
 	op := &Operation{
 		OperationID: strings.ToLower(string(md.Name())[:1]) + string(md.Name())[1:], Tags: []string{area.Name},
 		Needs: Needs{Area: area.ID, Level: level.String(), For: []string{"host"}},
 	}
-	if customers {
-		op.Needs.For = append(op.Needs.For, "customer")
-	}
-	if project {
-		op.Needs.For = append(op.Needs.For, "project")
+	for _, w := range also {
+		op.Needs.For = append(op.Needs.For, whose[w])
 	}
 	op.Summary, op.Description = split(string(md.Name()), m.wordsOf(md))
 	inPath := map[protoreflect.Name]bool{}

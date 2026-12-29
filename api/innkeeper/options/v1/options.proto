@@ -37,7 +37,8 @@ extend google.protobuf.MethodOptions {
   // The method names nobody's things, and answers only about what its caller
   // may see, such as a list of the caller's projects: the method itself sees
   // to that. Without this, a method that names no project is for staff only
-  // (ADR-0034).
+  // (ADR-0034). For the program of a reseller, a request that names nothing is about the reseller, and the
+  // program needs the method's permission there.
   bool own = 51004;
   // That programs may call the method with a key (ADR-0057), and by which path.
   // Without this, no key can call it.
@@ -147,6 +148,10 @@ enum Names {
   NAMES_UNWELCOME = 38;
   // An entry in the books, such as a payment.
   NAMES_MOVEMENT = 39;
+  // A webhook, and something that was sent to one. Those of the host are for the staff, and a reseller's for
+  // the reseller's owners.
+  NAMES_HOOK = 40;
+  NAMES_DELIVERY = 41;
 }
 
 extend google.protobuf.FieldOptions {

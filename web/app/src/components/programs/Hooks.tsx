@@ -26,12 +26,12 @@ interface Made {
   secret: string;
 }
 
-/** Addresses that are told what happened (ADR-0057). */
-export function Hooks() {
+/** Addresses that are told what happened (ADR-0057), by the host or for a reseller (ADR-0069). */
+export function Hooks({ resellerId = "" }: { resellerId?: string }) {
   const transport = useTransport();
   const { data, error, isPending, refetch } = useQuery(
     HookService.method.listHooks,
-    {},
+    { resellerId },
     { refetchInterval: 15_000 },
   );
   const { busy, error: failed, run } = useAction(refetch);
@@ -53,7 +53,14 @@ export function Hooks() {
         {data && data.hooks.length > 0 && (
           <ul aria-label="Webhooks" className="divide-y divide-line rounded-md border border-line">
             {data.hooks.map((h) => (
-              <Item key={h.id} hook={h} types={data.types} onChange={refetch} onMade={setMade} />
+              <Item
+                key={h.id}
+                hook={h}
+                types={data.types}
+                mayBeInside={resellerId === ""}
+                onChange={refetch}
+                onMade={setMade}
+              />
             ))}
           </ul>
         )}
@@ -61,12 +68,16 @@ export function Hooks() {
           (making ? (
             <HookForm
               types={data.types}
+              mayBeInside={resellerId === ""}
               busy={busy !== ""}
               error={failed}
               onCancel={() => setMaking(false)}
               onSave={(w) =>
                 void run("make", async () => {
-                  const res = await createClient(HookService, transport).createHook(w);
+                  const res = await createClient(HookService, transport).createHook({
+                    ...w,
+                    resellerId,
+                  });
                   setMade({ hook: res.hook?.name ?? w.name, secret: res.secret });
                 }).then((ok) => ok && setMaking(false))
               }
@@ -110,11 +121,13 @@ function NewSecret({ made, onDone }: { made: Made; onDone: () => void }) {
 function Item({
   hook: h,
   types,
+  mayBeInside,
   onChange,
   onMade,
 }: {
   hook: Hook;
   types: EventType[];
+  mayBeInside: boolean;
   onChange: () => Promise<unknown>;
   onMade: (made: Made) => void;
 }) {
@@ -130,6 +143,7 @@ function Item({
         <HookForm
           types={types}
           hook={h}
+          mayBeInside={mayBeInside}
           busy={busy !== ""}
           error={error}
           onCancel={() => setOpen(undefined)}

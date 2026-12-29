@@ -55,7 +55,13 @@ func (s *Service) Provide(ctx context.Context, req *elsewherev1.ProvideRequest) 
 		customer db.Organization
 	)
 	err = s.tx(ctx, by, func(tx pgx.Tx, q *db.Queries) error {
-		if plan, err = planNamed(ctx, q, req.GetPlan()); err != nil {
+		if by.reseller != nil {
+			// They stay a reseller until it is done, and nobody else counts what they have.
+			if _, err := q.LockResellerToCount(ctx, *by.reseller); err != nil {
+				return err
+			}
+		}
+		if plan, err = planNamed(ctx, q, by.reseller, req.GetPlan()); err != nil {
 			return err
 		}
 		p, ok, err := s.take(ctx, q, by, k)
@@ -69,6 +75,9 @@ func (s *Service) Provide(ctx context.Context, req *elsewherev1.ProvideRequest) 
 			if _, err = q.SiteToName(ctx, p.ID); store.IsNotFound(err) {
 				domain, err = "", nil // it has one, or no site that could
 			}
+			return err
+		}
+		if err := s.room(ctx, q, by, who, plan); err != nil {
 			return err
 		}
 		if customer, err = s.customerOf(ctx, q, by, who); err != nil {
@@ -97,13 +106,20 @@ func (s *Service) Provide(ctx context.Context, req *elsewherev1.ProvideRequest) 
 				problem, err = s.cfg.Hosting.NameSold(ctx, tx, q, id, domain, s.cfg.Now())
 			}
 		default:
-			var made hosting.MadeSite
-			made, err = s.cfg.Hosting.MakeSold(ctx, tx, q, hosting.Sold{Customer: customer.ID, Plan: plan.ID, Domain: domain, By: by.UserID, IP: by.ip}, s.cfg.Now())
-			if err != nil {
-				return err
-			}
-			id, problem, out.Made = made.Project, made.LeftOut, true
-			err = q.InsertElsewhereService(ctx, db.InsertElsewhereServiceParams{ProjectID: id, ProgramID: by.UserID, Number: k.number, ClientNumber: who.number, Now: s.cfg.Now()})
+			// A reseller has no more than the host lets them.
+			err = plans.WithRoom(ctx, q, by.reseller, func() error {
+				if customer, err := q.LockCustomer(ctx, customer.ID); err != nil {
+					return err
+				} else if !by.has(customer) {
+					return errAgain // somebody else looks after them since a moment ago
+				}
+				made, err := s.cfg.Hosting.MakeSold(ctx, tx, q, hosting.Sold{Customer: customer.ID, Plan: plan.ID, Domain: domain, By: by.UserID, IP: by.ip}, s.cfg.Now())
+				if err != nil {
+					return err
+				}
+				id, problem, out.Made = made.Project, made.LeftOut, true
+				return q.InsertElsewhereService(ctx, db.InsertElsewhereServiceParams{ProjectID: id, ProgramID: by.UserID, Number: k.number, ClientNumber: who.number, Now: s.cfg.Now()})
+			})
 		}
 		if err != nil {
 			return err
@@ -123,6 +139,27 @@ func (s *Service) Provide(ctx context.Context, req *elsewherev1.ProvideRequest) 
 		return nil, s.fail(ctx, "make what was sold in a program", err)
 	}
 	return out, nil
+}
+
+// room says no before there is a customer for nothing: a reseller may have no room for the project.
+func (s *Service) room(ctx context.Context, q *db.Queries, by caller, who client, plan db.Plan) error {
+	if by.reseller == nil {
+		return nil
+	}
+	_, err := q.ElsewhereClient(ctx, db.ElsewhereClientParams{ProgramID: by.UserID, Number: who.number})
+	if ignoreNotFound(err) != nil {
+		return err
+	}
+	newcomer := err != nil
+	has, err := plans.NumbersOf(ctx, q, *by.reseller, true)
+	if err != nil {
+		return err
+	}
+	limits, err := plans.LimitsOfPlans(ctx, q, plan.ID)
+	if err != nil {
+		return err
+	}
+	return has.RoomToSell(limits[plan.ID], newcomer)
 }
 
 // sentence ends a text as people expect it.
@@ -182,10 +219,10 @@ func (s *Service) settle(ctx context.Context, tx pgx.Tx, q *db.Queries, by calle
 	return org, s.meet(ctx, q, by, who, org)
 }
 
-// planNamed returns the plan of this name, or says which there are.
-func planNamed(ctx context.Context, q *db.Queries, name string) (db.Plan, error) {
+// planNamed returns the plan of this name, of the host's or a reseller's, or says which there are.
+func planNamed(ctx context.Context, q *db.Queries, of *uuid.UUID, name string) (db.Plan, error) {
 	name = strings.TrimSpace(name)
-	rows, err := q.ListPlans(ctx, db.ListPlansParams{})
+	rows, err := q.ListPlans(ctx, db.ListPlansParams{ResellerID: of})
 	if err != nil {
 		return db.Plan{}, err
 	}
@@ -207,7 +244,11 @@ func planNamed(ctx context.Context, q *db.Queries, name string) (db.Plan, error)
 func (s *Service) customerOf(ctx context.Context, q *db.Queries, by caller, who client) (db.Organization, error) {
 	c, err := q.ElsewhereClient(ctx, db.ElsewhereClientParams{ProgramID: by.UserID, Number: who.number})
 	if err == nil {
-		return q.LockCustomer(ctx, c.CustomerID)
+		org, err := q.LockCustomer(ctx, c.CustomerID)
+		if err == nil && !by.has(org) {
+			err = errNotYours
+		}
+		return org, err
 	}
 	if ignoreNotFound(err) != nil {
 		return db.Organization{}, err
@@ -227,7 +268,7 @@ func (s *Service) customerOf(ctx context.Context, q *db.Queries, by caller, who 
 		} else {
 			name = who.name + more
 		}
-		taken, err := q.CustomerNameTaken(ctx, name)
+		taken, err := q.CustomerNameTaken(ctx, db.CustomerNameTakenParams{ResellerID: by.reseller, Name: name})
 		if err != nil {
 			return db.Organization{}, err
 		}
@@ -235,9 +276,23 @@ func (s *Service) customerOf(ctx context.Context, q *db.Queries, by caller, who 
 			break
 		}
 	}
-	org, err := q.InsertOrganization(ctx, db.InsertOrganizationParams{Name: name, Kind: "customer", BrandID: brands.Here(ctx).ID, Now: s.cfg.Now()})
+	brand := brands.Here(ctx).ID
+	if by.reseller != nil {
+		r, err := q.GetReseller(ctx, *by.reseller)
+		if err != nil {
+			return db.Organization{}, err
+		}
+		brand = r.BrandID
+	} else if brands.Here(ctx).OfReseller {
+		brand = brands.First // a program of the host's that calls at the address of a reseller
+	}
+	var org db.Organization
+	err = plans.WithRoom(ctx, q, by.reseller, func() (err error) {
+		org, err = q.InsertOrganization(ctx, db.InsertOrganizationParams{Name: name, Kind: "customer", BrandID: brand, ResellerID: by.reseller, Now: s.cfg.Now()})
+		return err
+	})
 	if err != nil {
-		return org, err // somebody else took the name at this moment
+		return org, err // somebody else took the name at this moment, or a reseller has no room
 	}
 	if err := s.record(ctx, q, by, audit.ActionCustomerCreated, "customer", org.ID, map[string]string{"name": name, "number": who.number}); err != nil {
 		return org, err

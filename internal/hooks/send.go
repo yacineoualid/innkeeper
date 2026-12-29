@@ -354,7 +354,7 @@ func (s *Service) keep(ctx context.Context, d db.NextDeliveryRow, o outcome) err
 		if _, err := audit.Append(ctx, q, now, audit.Event{Action: audit.ActionHookStopped, TargetType: "hook", TargetID: h.ID.String(), Details: map[string]string{"name": h.Name, "why": o.problem}}); err != nil {
 			return err
 		}
-		_, err = s.cfg.Tell(ctx, tx, q, nil, fmt.Sprintf("The webhook “%s” is stopped", h.Name), s.stoppedText(h, reason, o.problem))
+		_, err = s.cfg.Tell(ctx, tx, q, h.ResellerID, fmt.Sprintf("The webhook “%s” is stopped", h.Name), s.stoppedText(h, reason, o.problem))
 		return err
 	})
 }
@@ -386,10 +386,8 @@ func (s *Service) ListDeliveries(ctx context.Context, req *programv1.ListDeliver
 		return nil, errNoHook
 	}
 	q := s.store.Queries()
-	if _, err := q.GetHook(ctx, id); store.IsNotFound(err) {
-		return nil, errNoHook
-	} else if err != nil {
-		return nil, s.fail(ctx, "find a webhook", err)
+	if err := s.mine(ctx, q, id); err != nil {
+		return nil, err
 	}
 	rows, err := q.ListDeliveries(ctx, db.ListDeliveriesParams{HookID: id, OnlyFailed: req.GetOnlyFailed(), Most: deliveriesOnPage + 1, Skip: int32(min(req.GetPage(), 1<<20)) * deliveriesOnPage}) //nolint:gosec // bounded
 	if err != nil {
@@ -404,6 +402,18 @@ func (s *Service) ListDeliveries(ctx context.Context, req *programv1.ListDeliver
 		out.Deliveries = append(out.Deliveries, d)
 	}
 	return out, nil
+}
+
+// mine says no if there is no such webhook, or if it is not for whoever calls to look after.
+func (s *Service) mine(ctx context.Context, q *db.Queries, id uuid.UUID) error {
+	h, err := q.GetHook(ctx, id)
+	if store.IsNotFound(err) {
+		return errNoHook
+	} else if err != nil {
+		return s.fail(ctx, "find a webhook", err)
+	}
+	_, err = caller(ctx, h.ResellerID)
+	return err
 }
 
 func delivery(r db.ListDeliveriesRow) (*programv1.Delivery, error) {
@@ -424,10 +434,8 @@ func (s *Service) TryHook(ctx context.Context, req *programv1.TryHookRequest) (*
 		return nil, errNoHook
 	}
 	q := s.store.Queries()
-	if _, err := q.GetHook(ctx, id); store.IsNotFound(err) {
-		return nil, errNoHook
-	} else if err != nil {
-		return nil, s.fail(ctx, "find a webhook", err)
+	if err := s.mine(ctx, q, id); err != nil {
+		return nil, err
 	}
 	made, err := q.InsertTrial(ctx, db.InsertTrialParams{HookID: id, Now: s.cfg.Now()})
 	if err != nil {
@@ -462,6 +470,9 @@ func (s *Service) byHand(ctx context.Context, id uuid.UUID) (*programv1.Delivery
 		return nil, errNoDelivery
 	} else if err != nil {
 		return nil, s.fail(ctx, "find what was sent", err)
+	}
+	if _, err := caller(ctx, d.Hook.ResellerID); err != nil {
+		return nil, err
 	}
 	c, stop := client(s.cfg, d.Hook.Inside)
 	defer stop()

@@ -813,6 +813,7 @@ type Happening struct {
 	CustomerID *uuid.UUID
 	ProjectID  *uuid.UUID
 	SellerID   *uuid.UUID
+	ResellerID *uuid.UUID
 }
 
 type HelpPage struct {
@@ -857,6 +858,7 @@ type Hook struct {
 	PauseUntil   *time.Time
 	StoppedAt    *time.Time
 	StoppedFor   string
+	ResellerID   *uuid.UUID
 }
 
 type HookDelivery struct {
@@ -1646,6 +1648,12 @@ type PaymentService struct {
 	MissedSince     *time.Time
 }
 
+type PeopleOfReseller struct {
+	UserID     uuid.UUID
+	ResellerID uuid.UUID
+	Role       string
+}
+
 type Plan struct {
 	ID          uuid.UUID
 	Name        string
@@ -1746,15 +1754,17 @@ type ProductWord struct {
 }
 
 type Program struct {
-	ID            uuid.UUID
-	CustomerID    *uuid.UUID
-	ProjectID     *uuid.UUID
-	May           []byte
-	OnlyFrom      []string
-	MadeBy        *uuid.UUID
-	CreatedAt     time.Time
-	StoppedAt     *time.Time
-	StoppedByHost bool
+	ID                uuid.UUID
+	CustomerID        *uuid.UUID
+	ProjectID         *uuid.UUID
+	May               []byte
+	OnlyFrom          []string
+	MadeBy            *uuid.UUID
+	CreatedAt         time.Time
+	StoppedAt         *time.Time
+	StoppedByHost     bool
+	OfReseller        bool
+	StoppedByReseller bool
 }
 
 type ProgramAnswer struct {

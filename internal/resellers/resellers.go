@@ -24,6 +24,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/customers"
 	"github.com/yacineoualid/innkeeper/internal/hosting/suspend"
 	"github.com/yacineoualid/innkeeper/internal/plans"
+	"github.com/yacineoualid/innkeeper/internal/programs"
 	"github.com/yacineoualid/innkeeper/internal/sales/form"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
@@ -362,7 +363,7 @@ func (s *Service) EndReseller(ctx context.Context, req *resellerv1.EndResellerRe
 // noMore takes back that somebody is a reseller, who has no customers. Their brand is the host's from now on.
 // If they sold here, their firm stays theirs with its books, as the law wants these kept (ADR-0069).
 func noMore(ctx context.Context, q *db.Queries, reseller uuid.UUID, now time.Time) error {
-	if err := q.LeaveBrandToHost(ctx, db.LeaveBrandToHostParams{ID: reseller, Now: now}); err != nil {
+	if err := errors.Join(q.LeaveBrandToHost(ctx, db.LeaveBrandToHostParams{ID: reseller, Now: now}), programs.OfNobody(ctx, q, reseller, now)); err != nil {
 		return err
 	}
 	_, err := q.DeleteReseller(ctx, reseller)
@@ -468,7 +469,7 @@ func (s *Service) give(ctx context.Context, by caller, id uuid.UUID, to *uuid.UU
 			}
 			details["contracts"] = "ended"
 		}
-		if err := errors.Join(q.DeletePlaces(ctx, id), customers.OtherSide(ctx, q, projects, to == nil)); err != nil {
+		if err := errors.Join(q.DeletePlaces(ctx, id), customers.OtherSide(ctx, q, projects, to == nil), q.ForgetClient(ctx, db.ForgetClientParams{CustomerID: id, Now: s.cfg.Now()})); err != nil {
 			return err
 		}
 		// They do not stand still for that one any more.
@@ -535,8 +536,14 @@ func mayGo(ctx context.Context, q *db.Queries, org db.Organization, ends bool) (
 		if err != nil {
 			return false, err
 		}
-		if sold != "" {
+		switch {
+		case sold == "":
+		case org.ResellerID == nil:
 			has = "their project " + sold + " is sold in another program: take it back from that first, under Programs"
+		case ends:
+			return true, nil
+		default:
+			has = "their reseller sells the project " + sold + " in a program of their own: say that this ends today, or have the reseller take it back from that program"
 		}
 	}
 	if has != "" {

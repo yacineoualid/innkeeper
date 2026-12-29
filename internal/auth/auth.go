@@ -149,8 +149,8 @@ func (r Rule) Check() error {
 	default:
 		return fmt.Errorf("unknown access value %d", r.Access)
 	}
-	if r.Own && !forCustomers(r.Permission) {
-		return errors.New("own is for methods that need a permission which customers can have")
+	if r.Own && !r.forOthers() {
+		return errors.New("own is for methods that somebody else than the staff can call")
 	}
 	if r.Resellers && (forCustomers(r.Permission) || !forResellers(r.Permission)) {
 		return errors.New("resellers is for methods that need a permission which a reseller's people can have, and customers cannot")
@@ -332,6 +332,9 @@ func NewInterceptor(c Checks) connect.ServerInterceptor {
 				}
 				if rule.aboutBuying() {
 					ctx = context.WithValue(ctx, firmsKey{}, firms)
+				}
+				if theirs := aboutThem(p); theirs != nil {
+					stream = &aboutStream{ServerStream: stream, about: theirs}
 				}
 				if inProject {
 					// Whose project it is about, the request says.

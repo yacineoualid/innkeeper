@@ -76,6 +76,7 @@ WHMCS has one seller for an installation, and [says itself](https://requests.whm
 ### Programs of theirs
 
 21. **A reseller can have programs with keys**, which may do with their customers what their owners can, within what is ticked. So a WHMCS of their own can make projects here with [the module](0065-behind-whmcs.md), as a host's can.
+    *(As built: they have webhooks, too, on the internet alone. A call that could say whose something is, and does not, is about the reseller. A list that cannot say it is refused, as it would be of everybody's. A reseller's owners look after the programs of their customers as the host does. Program and webhooks go with the reseller. A customer who goes to somebody else is out of all programs of the one before.)*
 
 ### Whose thing it is
 

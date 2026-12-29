@@ -65,11 +65,16 @@ func (q *Queries) ChangeProgram(ctx context.Context, arg ChangeProgramParams) er
 }
 
 const countPrograms = `-- name: CountPrograms :one
-SELECT count(*) FROM programs p JOIN users u ON u.id = p.id WHERE p.customer_id IS NOT DISTINCT FROM $1::uuid AND u.disabled_at IS NULL
+SELECT count(*) FROM programs p JOIN users u ON u.id = p.id WHERE p.customer_id IS NOT DISTINCT FROM $1::uuid AND p.of_reseller = $2 AND u.disabled_at IS NULL
 `
 
-func (q *Queries) CountPrograms(ctx context.Context, customerID *uuid.UUID) (int64, error) {
-	row := q.db.QueryRow(ctx, countPrograms, customerID)
+type CountProgramsParams struct {
+	CustomerID *uuid.UUID
+	OfReseller bool
+}
+
+func (q *Queries) CountPrograms(ctx context.Context, arg CountProgramsParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countPrograms, arg.CustomerID, arg.OfReseller)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
@@ -187,13 +192,15 @@ func (q *Queries) GetProgramAnswer(ctx context.Context, arg GetProgramAnswerPara
 
 const getProgramByKey = `-- name: GetProgramByKey :one
 
-SELECT k.id AS key_id, k.used_at, k.used_from, u.id, u.name, p.customer_id, p.project_id, p.may, p.only_from
+SELECT k.id AS key_id, k.used_at, k.used_from, u.id, u.name, p.customer_id, p.project_id, p.of_reseller, p.may, p.only_from,
+    coalesce((SELECT s.id FROM sellers s WHERE p.of_reseller AND s.reseller_id = p.customer_id), '00000000-0000-0000-0000-000000000000')::uuid AS firm_id
 FROM program_keys k
 JOIN programs p ON p.id = k.program_id
 JOIN users u ON u.id = p.id
 WHERE k.hash = $1 AND k.ended_at IS NULL AND (k.ends_at IS NULL OR k.ends_at > $2::timestamptz)
     AND p.stopped_at IS NULL AND u.disabled_at IS NULL
     AND (p.customer_id IS NULL OR (SELECT s.customers FROM program_settings s))
+    AND (NOT p.of_reseller OR EXISTS (SELECT 1 FROM resellers r WHERE r.organization_id = p.customer_id))
 `
 
 type GetProgramByKeyParams struct {
@@ -209,13 +216,16 @@ type GetProgramByKeyRow struct {
 	Name       string
 	CustomerID *uuid.UUID
 	ProjectID  *uuid.UUID
+	OfReseller bool
 	May        []byte
 	OnlyFrom   []string
+	FirmID     uuid.UUID
 }
 
 // SPDX-License-Identifier: AGPL-3.0-only
 // Programs of others, and their keys (ADR-0057).
-// Who has a key that is good. A project that is somebody else's by now is none of a program's.
+// Who has a key that is good. A project that is somebody else's by now is none of a program's. That of a reseller is
+// good as long as they are one.
 func (q *Queries) GetProgramByKey(ctx context.Context, arg GetProgramByKeyParams) (GetProgramByKeyRow, error) {
 	row := q.db.QueryRow(ctx, getProgramByKey, arg.Hash, arg.Now)
 	var i GetProgramByKeyRow
@@ -227,21 +237,24 @@ func (q *Queries) GetProgramByKey(ctx context.Context, arg GetProgramByKeyParams
 		&i.Name,
 		&i.CustomerID,
 		&i.ProjectID,
+		&i.OfReseller,
 		&i.May,
 		&i.OnlyFrom,
+		&i.FirmID,
 	)
 	return i, err
 }
 
 const insertProgram = `-- name: InsertProgram :one
-INSERT INTO programs (id, customer_id, project_id, may, only_from, made_by, created_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id, customer_id, project_id, may, only_from, made_by, created_at, stopped_at, stopped_by_host
+INSERT INTO programs (id, customer_id, project_id, of_reseller, may, only_from, made_by, created_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id, customer_id, project_id, may, only_from, made_by, created_at, stopped_at, stopped_by_host, of_reseller, stopped_by_reseller
 `
 
 type InsertProgramParams struct {
 	ID         uuid.UUID
 	CustomerID *uuid.UUID
 	ProjectID  *uuid.UUID
+	OfReseller bool
 	May        []byte
 	OnlyFrom   []string
 	MadeBy     *uuid.UUID
@@ -253,6 +266,7 @@ func (q *Queries) InsertProgram(ctx context.Context, arg InsertProgramParams) (P
 		arg.ID,
 		arg.CustomerID,
 		arg.ProjectID,
+		arg.OfReseller,
 		arg.May,
 		arg.OnlyFrom,
 		arg.MadeBy,
@@ -269,6 +283,8 @@ func (q *Queries) InsertProgram(ctx context.Context, arg InsertProgramParams) (P
 		&i.CreatedAt,
 		&i.StoppedAt,
 		&i.StoppedByHost,
+		&i.OfReseller,
+		&i.StoppedByReseller,
 	)
 	return i, err
 }
@@ -340,7 +356,7 @@ func (q *Queries) InsertProgramUser(ctx context.Context, arg InsertProgramUserPa
 }
 
 const keysThatEnd = `-- name: KeysThatEnd :many
-SELECT k.id, k.program_id, k.hash, k.ending, k.made_by, k.created_at, k.ends_at, k.ended_at, k.used_at, k.used_from, k.told_days, p.customer_id, u.name FROM program_keys k
+SELECT k.id, k.program_id, k.hash, k.ending, k.made_by, k.created_at, k.ends_at, k.ended_at, k.used_at, k.used_from, k.told_days, p.customer_id, p.of_reseller, u.name FROM program_keys k
 JOIN programs p ON p.id = k.program_id JOIN users u ON u.id = p.id
 WHERE k.ended_at IS NULL AND k.ends_at > $1::timestamptz AND k.ends_at <= $2::timestamptz AND u.disabled_at IS NULL
     AND (k.told_days IS NULL OR k.told_days > $3::integer)
@@ -356,6 +372,7 @@ type KeysThatEndParams struct {
 type KeysThatEndRow struct {
 	ProgramKey ProgramKey
 	CustomerID *uuid.UUID
+	OfReseller bool
 	Name       string
 }
 
@@ -382,6 +399,7 @@ func (q *Queries) KeysThatEnd(ctx context.Context, arg KeysThatEndParams) ([]Key
 			&i.ProgramKey.UsedFrom,
 			&i.ProgramKey.ToldDays,
 			&i.CustomerID,
+			&i.OfReseller,
 			&i.Name,
 		); err != nil {
 			return nil, err
@@ -395,7 +413,7 @@ func (q *Queries) KeysThatEnd(ctx context.Context, arg KeysThatEndParams) ([]Key
 }
 
 const listPrograms = `-- name: ListPrograms :many
-SELECT p.id, p.customer_id, p.project_id, p.may, p.only_from, p.made_by, p.created_at, p.stopped_at, p.stopped_by_host, u.name, coalesce(m.name, '')::text AS maker,
+SELECT p.id, p.customer_id, p.project_id, p.may, p.only_from, p.made_by, p.created_at, p.stopped_at, p.stopped_by_host, p.of_reseller, p.stopped_by_reseller, u.name, coalesce(m.name, '')::text AS maker,
     coalesce(a.name, '')::text AS project_name,
     (p.project_id IS NOT NULL AND (a.removed_at IS NOT NULL OR a.customer_id IS DISTINCT FROM p.customer_id))::boolean AS project_gone,
     (EXISTS (SELECT 1 FROM program_keys k WHERE k.program_id = p.id AND k.ended_at IS NULL AND (k.ends_at IS NULL OR k.ends_at > $1::timestamptz)
@@ -405,7 +423,7 @@ FROM programs p
 JOIN users u ON u.id = p.id AND u.disabled_at IS NULL
 LEFT JOIN users m ON m.id = p.made_by
 LEFT JOIN hosting_accounts a ON a.id = p.project_id
-WHERE CASE WHEN $2::uuid IS NOT NULL THEN p.id = $2 ELSE p.customer_id IS NOT DISTINCT FROM $3::uuid END
+WHERE CASE WHEN $2::uuid IS NOT NULL THEN p.id = $2 ELSE p.customer_id IS NOT DISTINCT FROM $3::uuid AND p.of_reseller = $4 END
 ORDER BY lower(u.name), p.id
 `
 
@@ -413,6 +431,7 @@ type ListProgramsParams struct {
 	Now        time.Time
 	ID         *uuid.UUID
 	CustomerID *uuid.UUID
+	OfReseller bool
 }
 
 type ListProgramsRow struct {
@@ -424,10 +443,15 @@ type ListProgramsRow struct {
 	MakerLeft   bool
 }
 
-// Those of a customer, or of the host, or one. Whoever made a key that is good may have kept it: they
+// Those of a customer, of a reseller for what they look after, or of the host, or one. Whoever made a key that is good may have kept it: they
 // have left if they are no longer an owner there, or on the staff.
 func (q *Queries) ListPrograms(ctx context.Context, arg ListProgramsParams) ([]ListProgramsRow, error) {
-	rows, err := q.db.Query(ctx, listPrograms, arg.Now, arg.ID, arg.CustomerID)
+	rows, err := q.db.Query(ctx, listPrograms,
+		arg.Now,
+		arg.ID,
+		arg.CustomerID,
+		arg.OfReseller,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -445,6 +469,8 @@ func (q *Queries) ListPrograms(ctx context.Context, arg ListProgramsParams) ([]L
 			&i.Program.CreatedAt,
 			&i.Program.StoppedAt,
 			&i.Program.StoppedByHost,
+			&i.Program.OfReseller,
+			&i.Program.StoppedByReseller,
 			&i.Name,
 			&i.Maker,
 			&i.ProjectName,
@@ -462,7 +488,7 @@ func (q *Queries) ListPrograms(ctx context.Context, arg ListProgramsParams) ([]L
 }
 
 const lockProgram = `-- name: LockProgram :one
-SELECT p.id, p.customer_id, p.project_id, p.may, p.only_from, p.made_by, p.created_at, p.stopped_at, p.stopped_by_host, u.name FROM programs p JOIN users u ON u.id = p.id
+SELECT p.id, p.customer_id, p.project_id, p.may, p.only_from, p.made_by, p.created_at, p.stopped_at, p.stopped_by_host, p.of_reseller, p.stopped_by_reseller, u.name FROM programs p JOIN users u ON u.id = p.id
 WHERE p.id = $1 AND u.disabled_at IS NULL FOR UPDATE OF p
 `
 
@@ -484,6 +510,8 @@ func (q *Queries) LockProgram(ctx context.Context, id uuid.UUID) (LockProgramRow
 		&i.Program.CreatedAt,
 		&i.Program.StoppedAt,
 		&i.Program.StoppedByHost,
+		&i.Program.OfReseller,
+		&i.Program.StoppedByReseller,
 		&i.Name,
 	)
 	return i, err
@@ -551,14 +579,49 @@ func (q *Queries) ProgramNameTaken(ctx context.Context, arg ProgramNameTakenPara
 }
 
 const programScope = `-- name: ProgramScope :one
-SELECT p.customer_id FROM programs p JOIN users u ON u.id = p.id WHERE p.id = $1 AND u.disabled_at IS NULL
+SELECT p.customer_id, p.of_reseller FROM programs p JOIN users u ON u.id = p.id WHERE p.id = $1 AND u.disabled_at IS NULL
 `
 
-func (q *Queries) ProgramScope(ctx context.Context, id uuid.UUID) (*uuid.UUID, error) {
+type ProgramScopeRow struct {
+	CustomerID *uuid.UUID
+	OfReseller bool
+}
+
+func (q *Queries) ProgramScope(ctx context.Context, id uuid.UUID) (ProgramScopeRow, error) {
 	row := q.db.QueryRow(ctx, programScope, id)
-	var customer_id *uuid.UUID
-	err := row.Scan(&customer_id)
-	return customer_id, err
+	var i ProgramScopeRow
+	err := row.Scan(&i.CustomerID, &i.OfReseller)
+	return i, err
+}
+
+const programsOfReseller = `-- name: ProgramsOfReseller :many
+SELECT p.id, u.name FROM programs p JOIN users u ON u.id = p.id WHERE p.customer_id = $1::uuid AND p.of_reseller AND u.disabled_at IS NULL ORDER BY u.name
+`
+
+type ProgramsOfResellerRow struct {
+	ID   uuid.UUID
+	Name string
+}
+
+// Those that are for what a reseller looks after.
+func (q *Queries) ProgramsOfReseller(ctx context.Context, resellerID uuid.UUID) ([]ProgramsOfResellerRow, error) {
+	rows, err := q.db.Query(ctx, programsOfReseller, resellerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ProgramsOfResellerRow{}
+	for rows.Next() {
+		var i ProgramsOfResellerRow
+		if err := rows.Scan(&i.ID, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const projectsForPrograms = `-- name: ProjectsForPrograms :many
@@ -629,17 +692,23 @@ func (q *Queries) SetKeyTold(ctx context.Context, arg SetKeyToldParams) error {
 }
 
 const setProgramStopped = `-- name: SetProgramStopped :exec
-UPDATE programs SET stopped_at = $1, stopped_by_host = $2 WHERE id = $3
+UPDATE programs SET stopped_at = $1, stopped_by_host = $2, stopped_by_reseller = $3 WHERE id = $4
 `
 
 type SetProgramStoppedParams struct {
-	StoppedAt *time.Time
-	ByHost    bool
-	ID        uuid.UUID
+	StoppedAt  *time.Time
+	ByHost     bool
+	ByReseller bool
+	ID         uuid.UUID
 }
 
 func (q *Queries) SetProgramStopped(ctx context.Context, arg SetProgramStoppedParams) error {
-	_, err := q.db.Exec(ctx, setProgramStopped, arg.StoppedAt, arg.ByHost, arg.ID)
+	_, err := q.db.Exec(ctx, setProgramStopped,
+		arg.StoppedAt,
+		arg.ByHost,
+		arg.ByReseller,
+		arg.ID,
+	)
 	return err
 }
 

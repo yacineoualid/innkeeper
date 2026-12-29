@@ -11,7 +11,7 @@ import { Interface } from "./Interface.tsx";
 // The real one, as the control plane has it.
 const doc = JSON.parse(readFileSync("../../gen/openapi/innkeeper.json", "utf8")) as Document;
 
-function show(whose: "host" | "customer", ok = true) {
+function show(whose: "host" | "reseller" | "customer", ok = true) {
   vi.stubGlobal("fetch", async () => ({ ok, json: async () => doc }));
   renderWithApi(
     <Interface whose={whose} />,
@@ -54,6 +54,14 @@ describe("what programs can call", () => {
     expect(within(call).getByText(/curl -X POST/)).toHaveTextContent(
       `/api/v1/zones/{zoneId}/records' \\ -H "Authorization: Bearer $KEY"`,
     );
+  });
+
+  it("shows resellers what is for them", async () => {
+    show("reseller");
+    await screen.findByRole("list", { name: "DNS" });
+    expect(screen.getByText("/bills")).toBeVisible();
+    expect(screen.queryByRole("list", { name: "Servers" })).toBeNull();
+    expect(open(/^Returns a customer's bills/)).not.toHaveTextContent(/single project/);
   });
 
   it("shows customers what is for them", async () => {

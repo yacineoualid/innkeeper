@@ -155,7 +155,7 @@ type ElsewhereServiceClient interface {
 	// a passkey. What is sensitive still asks for one there. PermissionDenied for somebody of the
 	// staff, or who has other customers here: they sign in with their passkey.
 	LetIn(context.Context, *v1.LetInRequest) (*v1.LetInResponse, error)
-	// ListSold is for the staff: what a program looks after, and which projects it could be given.
+	// ListSold is for whoever looks after the program: what it sells, and which projects it could be given.
 	ListSold(context.Context, *v1.ListSoldRequest) (*v1.ListSoldResponse, error)
 	// GiveProjects gives projects to a program that are here already, such as those that came from
 	// cPanel. The program finds each by its name and one of its domains, and tells its own number.
@@ -196,7 +196,7 @@ type ElsewhereServiceHandler interface {
 	// a passkey. What is sensitive still asks for one there. PermissionDenied for somebody of the
 	// staff, or who has other customers here: they sign in with their passkey.
 	LetIn(context.Context, *v1.LetInRequest) (*v1.LetInResponse, error)
-	// ListSold is for the staff: what a program looks after, and which projects it could be given.
+	// ListSold is for whoever looks after the program: what it sells, and which projects it could be given.
 	ListSold(context.Context, *v1.ListSoldRequest) (*v1.ListSoldResponse, error)
 	// GiveProjects gives projects to a program that are here already, such as those that came from
 	// cPanel. The program finds each by its name and one of its domains, and tells its own number.

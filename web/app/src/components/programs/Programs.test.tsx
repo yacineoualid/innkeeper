@@ -38,12 +38,20 @@ const ago = (days: number) => timestampFromDate(new Date(Date.now() - days * 24 
 
 function show(over: {
   customerId?: string;
+  resellerId?: string;
   programs?: object[];
   customersCan?: boolean;
   calls?: unknown[];
   fails?: string;
 }) {
-  const { customerId = "", programs = [], customersCan = true, calls = [], fails } = over;
+  const {
+    customerId = "",
+    resellerId = "",
+    programs = [],
+    customersCan = true,
+    calls = [],
+    fails,
+  } = over;
   const does = (what: string) => (req: object) => {
     const plain = (k: string, v: unknown) => (k === "$typeName" ? undefined : v);
     calls.push({ [what]: JSON.parse(JSON.stringify(req, plain)) });
@@ -57,8 +65,13 @@ function show(over: {
   });
   renderWithApi(
     <StepUpProvider>
-      <Programs customerId={customerId} title="Your programs" intro="They work with it." />
-      {customerId === "" && <CustomersPrograms />}
+      <Programs
+        customerId={customerId}
+        resellerId={resellerId}
+        title="Your programs"
+        intro="They work with it."
+      />
+      {customerId === "" && resellerId === "" && <CustomersPrograms />}
     </StepUpProvider>,
     createRouterTransport(({ service }) => {
       service(ProgramService, {
@@ -105,6 +118,24 @@ const deploy = {
 };
 
 describe("the programs", () => {
+  it("makes one of a reseller's, for what they look after", async () => {
+    const calls: unknown[] = [];
+    show({
+      calls,
+      resellerId: "agency",
+      programs: [{ ...deploy, stoppedAt: ago(1), stoppedByHost: true }],
+    });
+    expect(await screen.findByText("Stopped by the host")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Make a program…" }));
+    const form = screen.getByRole("form", { name: "Make a program" });
+    fireEvent.change(within(form).getByLabelText("Name"), { target: { value: "Shop" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Make it, with a key" }));
+    expect(await screen.findByLabelText("Key")).toHaveValue("ikp_secret");
+    expect(calls).toMatchObject([
+      { create: { customerId: "", resellerId: "agency", name: "Shop" } },
+    ]);
+  });
+
   it("makes one with only what is ticked, and shows its key once", async () => {
     const calls: unknown[] = [];
     show({ calls });
@@ -131,6 +162,7 @@ describe("the programs", () => {
       {
         create: {
           customerId: "",
+          resellerId: "",
           name: "Books",
           projectId: "",
           may: [

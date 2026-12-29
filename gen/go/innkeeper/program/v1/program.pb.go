@@ -464,8 +464,10 @@ func (x *ProgramOfOthers) GetStoppedByHost() bool {
 
 type ListProgramsRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Empty for the host's programs.
-	CustomerId    string `protobuf:"bytes,1,opt,name=customer_id,json=customerId,proto3" json:"customer_id,omitempty"`
+	// Those of a customer, for what is their own. Empty for the host's programs.
+	CustomerId string `protobuf:"bytes,1,opt,name=customer_id,json=customerId,proto3" json:"customer_id,omitempty"`
+	// Those of a reseller, for what they look after here.
+	ResellerId    string `protobuf:"bytes,2,opt,name=reseller_id,json=resellerId,proto3" json:"reseller_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -503,6 +505,13 @@ func (*ListProgramsRequest) Descriptor() ([]byte, []int) {
 func (x *ListProgramsRequest) GetCustomerId() string {
 	if x != nil {
 		return x.CustomerId
+	}
+	return ""
+}
+
+func (x *ListProgramsRequest) GetResellerId() string {
+	if x != nil {
+		return x.ResellerId
 	}
 	return ""
 }
@@ -705,14 +714,17 @@ func (x *KeyLife) GetNoEnd() bool {
 
 type CreateProgramRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Empty for one of the host's.
+	// Whose it is, for what is their own. Empty for one of the host's.
 	CustomerId string `protobuf:"bytes,1,opt,name=customer_id,json=customerId,proto3" json:"customer_id,omitempty"`
 	Name       string `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
 	May        []*May `protobuf:"bytes,3,rep,name=may,proto3" json:"may,omitempty"`
 	// Only for this project, which has to be the customer's.
-	ProjectId     string   `protobuf:"bytes,4,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
-	OnlyFrom      []string `protobuf:"bytes,5,rep,name=only_from,json=onlyFrom,proto3" json:"only_from,omitempty"`
-	KeyLife       *KeyLife `protobuf:"bytes,6,opt,name=key_life,json=keyLife,proto3" json:"key_life,omitempty"`
+	ProjectId string   `protobuf:"bytes,4,opt,name=project_id,json=projectId,proto3" json:"project_id,omitempty"`
+	OnlyFrom  []string `protobuf:"bytes,5,rep,name=only_from,json=onlyFrom,proto3" json:"only_from,omitempty"`
+	KeyLife   *KeyLife `protobuf:"bytes,6,opt,name=key_life,json=keyLife,proto3" json:"key_life,omitempty"`
+	// The reseller whose it is, for what they look after here (ADR-0069): it does with their customers what
+	// their owners can, as far as it is ticked.
+	ResellerId    string `protobuf:"bytes,7,opt,name=reseller_id,json=resellerId,proto3" json:"reseller_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -787,6 +799,13 @@ func (x *CreateProgramRequest) GetKeyLife() *KeyLife {
 		return x.KeyLife
 	}
 	return nil
+}
+
+func (x *CreateProgramRequest) GetResellerId() string {
+	if x != nil {
+		return x.ResellerId
+	}
+	return ""
 }
 
 type CreateProgramResponse struct {
@@ -1507,10 +1526,12 @@ const file_innkeeper_program_v1_program_proto_rawDesc = "" +
 	"maker_left\x18\v \x01(\bR\tmakerLeft\x129\n" +
 	"\n" +
 	"stopped_at\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\tstoppedAt\x12&\n" +
-	"\x0fstopped_by_host\x18\r \x01(\bR\rstoppedByHost\"<\n" +
+	"\x0fstopped_by_host\x18\r \x01(\bR\rstoppedByHost\"c\n" +
 	"\x13ListProgramsRequest\x12%\n" +
 	"\vcustomer_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\rR\n" +
-	"customerId\"\x98\x02\n" +
+	"customerId\x12%\n" +
+	"\vreseller_id\x18\x02 \x01(\tB\x04\x98\xf4\x18\x14R\n" +
+	"resellerId\"\x98\x02\n" +
 	"\x14ListProgramsResponse\x12A\n" +
 	"\bprograms\x18\x01 \x03(\v2%.innkeeper.program.v1.ProgramOfOthersR\bprograms\x120\n" +
 	"\x05areas\x18\x02 \x03(\v2\x1a.innkeeper.program.v1.AreaR\x05areas\x12#\n" +
@@ -1523,7 +1544,7 @@ const file_innkeeper_program_v1_program_proto_rawDesc = "" +
 	"\x04name\x18\x02 \x01(\tR\x04name\"4\n" +
 	"\aKeyLife\x12\x12\n" +
 	"\x04days\x18\x01 \x01(\rR\x04days\x12\x15\n" +
-	"\x06no_end\x18\x02 \x01(\bR\x05noEnd\"\xfa\x01\n" +
+	"\x06no_end\x18\x02 \x01(\bR\x05noEnd\"\xa1\x02\n" +
 	"\x14CreateProgramRequest\x12%\n" +
 	"\vcustomer_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\rR\n" +
 	"customerId\x12\x12\n" +
@@ -1533,7 +1554,9 @@ const file_innkeeper_program_v1_program_proto_rawDesc = "" +
 	"project_id\x18\x04 \x01(\tB\x04\x98\xf4\x18\n" +
 	"R\tprojectId\x12\x1b\n" +
 	"\tonly_from\x18\x05 \x03(\tR\bonlyFrom\x128\n" +
-	"\bkey_life\x18\x06 \x01(\v2\x1d.innkeeper.program.v1.KeyLifeR\akeyLife\"j\n" +
+	"\bkey_life\x18\x06 \x01(\v2\x1d.innkeeper.program.v1.KeyLifeR\akeyLife\x12%\n" +
+	"\vreseller_id\x18\a \x01(\tB\x04\x98\xf4\x18\x14R\n" +
+	"resellerId\"j\n" +
 	"\x15CreateProgramResponse\x12?\n" +
 	"\aprogram\x18\x01 \x01(\v2%.innkeeper.program.v1.ProgramOfOthersR\aprogram\x12\x10\n" +
 	"\x03key\x18\x02 \x01(\tR\x03key\"\x8a\x01\n" +

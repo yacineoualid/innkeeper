@@ -13,11 +13,16 @@ import (
 )
 
 const customerNameTaken = `-- name: CustomerNameTaken :one
-SELECT EXISTS (SELECT 1 FROM organizations WHERE kind = 'customer' AND lower(name) = lower($1::text))
+SELECT EXISTS (SELECT 1 FROM organizations WHERE kind = 'customer' AND reseller_id IS NOT DISTINCT FROM $1::uuid AND lower(name) = lower($2::text))
 `
 
-func (q *Queries) CustomerNameTaken(ctx context.Context, name string) (bool, error) {
-	row := q.db.QueryRow(ctx, customerNameTaken, name)
+type CustomerNameTakenParams struct {
+	ResellerID *uuid.UUID
+	Name       string
+}
+
+func (q *Queries) CustomerNameTaken(ctx context.Context, arg CustomerNameTakenParams) (bool, error) {
+	row := q.db.QueryRow(ctx, customerNameTaken, arg.ResellerID, arg.Name)
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err
@@ -190,7 +195,7 @@ type ElsewhereServicesRow struct {
 }
 
 // SPDX-License-Identifier: AGPL-3.0-only
-// What a program of the host's sells of what runs here (ADR-0065).
+// What a program of the host's, or of a reseller's, sells of what runs here (ADR-0065, ADR-0069).
 // The projects that a program looks after and that are there, or one of them: with what they
 // use, and why they are suspended. The address is the one that the program itself told.
 func (q *Queries) ElsewhereServices(ctx context.Context, arg ElsewhereServicesParams) ([]ElsewhereServicesRow, error) {
@@ -251,6 +256,27 @@ func (q *Queries) EndSessionsOfProgram(ctx context.Context, arg EndSessionsOfPro
 	return err
 }
 
+const forgetClient = `-- name: ForgetClient :exec
+WITH links AS (
+    DELETE FROM sign_in_links l USING memberships m WHERE m.organization_id = $1::uuid AND m.user_id = l.user_id
+), sessions AS (
+    UPDATE sessions s SET revoked_at = $2::timestamptz FROM memberships m WHERE m.organization_id = $1 AND m.user_id = s.user_id AND s.program_id IS NOT NULL AND s.revoked_at IS NULL
+)
+DELETE FROM elsewhere_clients c WHERE c.customer_id = $1
+`
+
+type ForgetClientParams struct {
+	CustomerID uuid.UUID
+	Now        time.Time
+}
+
+// A customer who goes to somebody else is no client of these programs any more, and whoever came from there has to
+// sign in again.
+func (q *Queries) ForgetClient(ctx context.Context, arg ForgetClientParams) error {
+	_, err := q.db.Exec(ctx, forgetClient, arg.CustomerID, arg.Now)
+	return err
+}
+
 const forgetElsewhere = `-- name: ForgetElsewhere :exec
 DELETE FROM elsewhere_services WHERE program_id = $1
 `
@@ -264,15 +290,16 @@ const giveElsewhere = `-- name: GiveElsewhere :many
 INSERT INTO elsewhere_services (project_id, program_id, created_at, given_at, given_by)
 SELECT a.id, $1, $2::timestamptz, $2, $3::uuid FROM hosting_accounts a
 WHERE a.id = ANY ($4::uuid[]) AND a.removed_at IS NULL AND a.leaving_since IS NULL AND a.subscription_id IS NULL
-    AND NOT EXISTS (SELECT 1 FROM organizations o WHERE o.id = a.customer_id AND o.reseller_id IS NOT NULL)
+    AND (SELECT o.reseller_id FROM organizations o WHERE o.id = a.customer_id) IS NOT DISTINCT FROM $5::uuid
 ON CONFLICT (project_id) DO NOTHING RETURNING project_id
 `
 
 type GiveElsewhereParams struct {
-	ProgramID uuid.UUID
-	Now       *time.Time
-	GivenBy   uuid.UUID
-	Projects  []uuid.UUID
+	ProgramID  uuid.UUID
+	Now        *time.Time
+	GivenBy    uuid.UUID
+	Projects   []uuid.UUID
+	ResellerID *uuid.UUID
 }
 
 // Those of the projects that can be given to a program are.
@@ -282,6 +309,7 @@ func (q *Queries) GiveElsewhere(ctx context.Context, arg GiveElsewhereParams) ([
 		arg.Now,
 		arg.GivenBy,
 		arg.Projects,
+		arg.ResellerID,
 	)
 	if err != nil {
 		return nil, err
@@ -409,7 +437,8 @@ WITH gone AS (
     WHERE e.program_id = $1 AND s.account_id = e.project_id AND s.kind = 'elsewhere' AND ($2::uuid IS NULL OR e.project_id = $2)
     RETURNING s.account_id, s.at, s.by, s.reason
 )
-INSERT INTO suspensions (account_id, kind, at, by, reason) SELECT account_id, 'staff', at, by, reason FROM gone
+INSERT INTO suspensions (account_id, kind, at, by, reason)
+SELECT account_id, CASE WHEN (SELECT p.of_reseller FROM programs p WHERE p.id = $1) THEN 'reseller' ELSE 'staff' END, at, by, reason FROM gone
 ON CONFLICT (account_id, kind) DO NOTHING
 `
 
@@ -418,10 +447,32 @@ type KeepSuspendedParams struct {
 	ProjectID *uuid.UUID
 }
 
-// What a program suspended stays so when it does not look after it any more, for the staff to
-// decide. A nil project is all of the program's.
+// What a program suspended stays so when it does not look after it any more, for whoever has the program to
+// decide: the staff, or the reseller. A nil project is all of the program's.
 func (q *Queries) KeepSuspended(ctx context.Context, arg KeepSuspendedParams) error {
 	_, err := q.db.Exec(ctx, keepSuspended, arg.ProgramID, arg.ProjectID)
+	return err
+}
+
+const leavePrograms = `-- name: LeavePrograms :exec
+WITH gone AS (
+    DELETE FROM elsewhere_services e WHERE e.project_id = ANY ($2::uuid[]) RETURNING e.project_id
+), reasons AS (
+    DELETE FROM suspensions s USING gone g WHERE s.account_id = g.project_id AND s.kind = 'elsewhere' RETURNING s.account_id, s.at, s.by, s.reason
+)
+INSERT INTO suspensions (account_id, kind, at, by, reason) SELECT account_id, $1::text, at, by, reason FROM reasons
+ON CONFLICT (account_id, kind) DO NOTHING
+`
+
+type LeaveProgramsParams struct {
+	Becomes  string
+	Projects []uuid.UUID
+}
+
+// Projects that go to somebody else, whose programs these are not. What one of them suspended stays so, for whoever
+// looks after it then: staff, or reseller.
+func (q *Queries) LeavePrograms(ctx context.Context, arg LeaveProgramsParams) error {
+	_, err := q.db.Exec(ctx, leavePrograms, arg.Becomes, arg.Projects)
 	return err
 }
 
@@ -430,7 +481,7 @@ SELECT a.id, a.name, COALESCE(o.name, '')::text AS customer_name,
     COALESCE((SELECT d.name FROM site_domains d JOIN sites s ON s.id = d.site_id WHERE s.account_id = a.id AND s.removed_at IS NULL AND d.is_primary ORDER BY s.created_at, s.id LIMIT 1), '')::text AS domain,
     COALESCE((SELECT v.host FROM moves m JOIN old_servers v ON v.id = m.old_server_id WHERE m.account_id = a.id ORDER BY m.created_at DESC LIMIT 1), '')::text AS old_server
 FROM hosting_accounts a LEFT JOIN organizations o ON o.id = a.customer_id
-WHERE a.removed_at IS NULL AND a.leaving_since IS NULL AND a.subscription_id IS NULL AND o.reseller_id IS NULL
+WHERE a.removed_at IS NULL AND a.leaving_since IS NULL AND a.subscription_id IS NULL AND o.reseller_id IS NOT DISTINCT FROM $1::uuid
     AND NOT EXISTS (SELECT 1 FROM elsewhere_services e WHERE e.project_id = a.id)
 ORDER BY a.name
 `
@@ -443,10 +494,9 @@ type ListFreeProjectsRow struct {
 	OldServer    string
 }
 
-// Projects that no program looks after and nobody pays for here. Those of resellers' customers are
-// not the host's to sell.
-func (q *Queries) ListFreeProjects(ctx context.Context) ([]ListFreeProjectsRow, error) {
-	rows, err := q.db.Query(ctx, listFreeProjects)
+// Projects of the host's customers, or of a reseller's, that no program looks after and nobody pays for here.
+func (q *Queries) ListFreeProjects(ctx context.Context, resellerID *uuid.UUID) ([]ListFreeProjectsRow, error) {
+	rows, err := q.db.Query(ctx, listFreeProjects, resellerID)
 	if err != nil {
 		return nil, err
 	}

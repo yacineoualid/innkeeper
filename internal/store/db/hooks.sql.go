@@ -40,11 +40,11 @@ func (q *Queries) ChangeHook(ctx context.Context, arg ChangeHookParams) error {
 }
 
 const countHooks = `-- name: CountHooks :one
-SELECT count(*) FROM hooks
+SELECT count(*) FROM hooks WHERE reseller_id IS NOT DISTINCT FROM $1::uuid
 `
 
-func (q *Queries) CountHooks(ctx context.Context) (int64, error) {
-	row := q.db.QueryRow(ctx, countHooks)
+func (q *Queries) CountHooks(ctx context.Context, resellerID *uuid.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, countHooks, resellerID)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
@@ -54,7 +54,8 @@ const deliverHappenings = `-- name: DeliverHappenings :execrows
 INSERT INTO hook_deliveries (hook_id, happening_id, created_at, next_at)
 SELECT k.id, h.id, $1, $1::timestamptz FROM hooks k JOIN happenings h ON k.kinds = '{}' OR h.kind = ANY (k.kinds)
 WHERE k.stopped_at IS NULL AND h.n = ANY ($2::bigint[])
-    AND NOT EXISTS (SELECT 1 FROM sellers s WHERE s.id = h.seller_id AND s.reseller_id IS NOT NULL)
+    AND CASE WHEN k.reseller_id IS NULL THEN NOT EXISTS (SELECT 1 FROM sellers s WHERE s.id = h.seller_id AND s.reseller_id IS NOT NULL)
+        ELSE h.reseller_id = k.reseller_id AND (SELECT s.customers FROM program_settings s) END
 `
 
 type DeliverHappeningsParams struct {
@@ -62,7 +63,8 @@ type DeliverHappeningsParams struct {
 	Numbers []int64
 }
 
-// Each address that wants to hear of them gets what has these numbers. What resellers sell is not for the host.
+// Each address that wants to hear of them gets what has these numbers. What resellers sell is not for the host, and
+// a reseller hears of what is theirs.
 func (q *Queries) DeliverHappenings(ctx context.Context, arg DeliverHappeningsParams) (int64, error) {
 	result, err := q.db.Exec(ctx, deliverHappenings, arg.Now, arg.Numbers)
 	if err != nil {
@@ -91,7 +93,7 @@ func (q *Queries) ForgetTrials(ctx context.Context, before time.Time) error {
 }
 
 const getDelivery = `-- name: GetDelivery :one
-SELECT k.id, k.name, k.url, k.kinds, k.inside, k.secret, k.old_secret, k.old_until, k.created_by, k.created_at, k.worked_at, k.failing_since, k.failures, k.pause_until, k.stopped_at, k.stopped_for, d.id AS delivery_id, d.created_at, d.tries, h.id AS happening_id, h.kind, h.at, h.subject_id, h.customer_id, h.project_id
+SELECT k.id, k.name, k.url, k.kinds, k.inside, k.secret, k.old_secret, k.old_until, k.created_by, k.created_at, k.worked_at, k.failing_since, k.failures, k.pause_until, k.stopped_at, k.stopped_for, k.reseller_id, d.id AS delivery_id, d.created_at, d.tries, h.id AS happening_id, h.kind, h.at, h.subject_id, h.customer_id, h.project_id
 FROM hook_deliveries d JOIN hooks k ON k.id = d.hook_id LEFT JOIN happenings h ON h.id = d.happening_id
 WHERE d.id = $1
 `
@@ -129,6 +131,7 @@ func (q *Queries) GetDelivery(ctx context.Context, id uuid.UUID) (GetDeliveryRow
 		&i.Hook.PauseUntil,
 		&i.Hook.StoppedAt,
 		&i.Hook.StoppedFor,
+		&i.Hook.ResellerID,
 		&i.DeliveryID,
 		&i.CreatedAt,
 		&i.Tries,
@@ -143,7 +146,7 @@ func (q *Queries) GetDelivery(ctx context.Context, id uuid.UUID) (GetDeliveryRow
 }
 
 const getHappening = `-- name: GetHappening :one
-SELECT seq, id, n, kind, at, subject_id, customer_id, project_id, seller_id FROM happenings WHERE id = $1 AND n IS NOT NULL
+SELECT seq, id, n, kind, at, subject_id, customer_id, project_id, seller_id, reseller_id FROM happenings WHERE id = $1 AND n IS NOT NULL
 `
 
 func (q *Queries) GetHappening(ctx context.Context, id uuid.UUID) (Happening, error) {
@@ -159,12 +162,13 @@ func (q *Queries) GetHappening(ctx context.Context, id uuid.UUID) (Happening, er
 		&i.CustomerID,
 		&i.ProjectID,
 		&i.SellerID,
+		&i.ResellerID,
 	)
 	return i, err
 }
 
 const getHook = `-- name: GetHook :one
-SELECT id, name, url, kinds, inside, secret, old_secret, old_until, created_by, created_at, worked_at, failing_since, failures, pause_until, stopped_at, stopped_for FROM hooks WHERE id = $1
+SELECT id, name, url, kinds, inside, secret, old_secret, old_until, created_by, created_at, worked_at, failing_since, failures, pause_until, stopped_at, stopped_for, reseller_id FROM hooks WHERE id = $1
 `
 
 func (q *Queries) GetHook(ctx context.Context, id uuid.UUID) (Hook, error) {
@@ -187,12 +191,13 @@ func (q *Queries) GetHook(ctx context.Context, id uuid.UUID) (Hook, error) {
 		&i.PauseUntil,
 		&i.StoppedAt,
 		&i.StoppedFor,
+		&i.ResellerID,
 	)
 	return i, err
 }
 
 const hookFailed = `-- name: HookFailed :one
-UPDATE hooks SET failing_since = coalesce(failing_since, $1::timestamptz), failures = failures + 1, pause_until = $2::timestamptz WHERE id = $3 RETURNING id, name, url, kinds, inside, secret, old_secret, old_until, created_by, created_at, worked_at, failing_since, failures, pause_until, stopped_at, stopped_for
+UPDATE hooks SET failing_since = coalesce(failing_since, $1::timestamptz), failures = failures + 1, pause_until = $2::timestamptz WHERE id = $3 RETURNING id, name, url, kinds, inside, secret, old_secret, old_until, created_by, created_at, worked_at, failing_since, failures, pause_until, stopped_at, stopped_for, reseller_id
 `
 
 type HookFailedParams struct {
@@ -221,6 +226,7 @@ func (q *Queries) HookFailed(ctx context.Context, arg HookFailedParams) (Hook, e
 		&i.PauseUntil,
 		&i.StoppedAt,
 		&i.StoppedFor,
+		&i.ResellerID,
 	)
 	return i, err
 }
@@ -265,18 +271,19 @@ func (q *Queries) HooksWithWork(ctx context.Context, now time.Time) ([]uuid.UUID
 }
 
 const insertHook = `-- name: InsertHook :one
-INSERT INTO hooks (id, name, url, kinds, inside, secret, created_by, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id, name, url, kinds, inside, secret, old_secret, old_until, created_by, created_at, worked_at, failing_since, failures, pause_until, stopped_at, stopped_for
+INSERT INTO hooks (id, name, url, kinds, inside, reseller_id, secret, created_by, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id, name, url, kinds, inside, secret, old_secret, old_until, created_by, created_at, worked_at, failing_since, failures, pause_until, stopped_at, stopped_for, reseller_id
 `
 
 type InsertHookParams struct {
-	ID        uuid.UUID
-	Name      string
-	Url       string
-	Kinds     []string
-	Inside    bool
-	Secret    []byte
-	CreatedBy *uuid.UUID
-	Now       time.Time
+	ID         uuid.UUID
+	Name       string
+	Url        string
+	Kinds      []string
+	Inside     bool
+	ResellerID *uuid.UUID
+	Secret     []byte
+	CreatedBy  *uuid.UUID
+	Now        time.Time
 }
 
 func (q *Queries) InsertHook(ctx context.Context, arg InsertHookParams) (Hook, error) {
@@ -286,6 +293,7 @@ func (q *Queries) InsertHook(ctx context.Context, arg InsertHookParams) (Hook, e
 		arg.Url,
 		arg.Kinds,
 		arg.Inside,
+		arg.ResellerID,
 		arg.Secret,
 		arg.CreatedBy,
 		arg.Now,
@@ -308,6 +316,7 @@ func (q *Queries) InsertHook(ctx context.Context, arg InsertHookParams) (Hook, e
 		&i.PauseUntil,
 		&i.StoppedAt,
 		&i.StoppedFor,
+		&i.ResellerID,
 	)
 	return i, err
 }
@@ -417,17 +426,21 @@ func (q *Queries) ListDeliveries(ctx context.Context, arg ListDeliveriesParams) 
 }
 
 const listHappenings = `-- name: ListHappenings :many
-SELECT seq, id, n, kind, at, subject_id, customer_id, project_id, seller_id FROM happenings h WHERE h.n > $1::bigint AND NOT EXISTS (SELECT 1 FROM sellers s WHERE s.id = h.seller_id AND s.reseller_id IS NOT NULL)
-ORDER BY h.n LIMIT $2
+SELECT seq, id, n, kind, at, subject_id, customer_id, project_id, seller_id, reseller_id FROM happenings h WHERE h.n > $1::bigint
+    AND CASE WHEN $2::uuid IS NULL THEN NOT EXISTS (SELECT 1 FROM sellers s WHERE s.id = h.seller_id AND s.reseller_id IS NOT NULL)
+        ELSE h.reseller_id = $2 END
+ORDER BY h.n LIMIT $3
 `
 
 type ListHappeningsParams struct {
-	After int64
-	Most  int32
+	After      int64
+	ResellerID *uuid.UUID
+	Most       int32
 }
 
+// Those of the host, or of a reseller.
 func (q *Queries) ListHappenings(ctx context.Context, arg ListHappeningsParams) ([]Happening, error) {
-	rows, err := q.db.Query(ctx, listHappenings, arg.After, arg.Most)
+	rows, err := q.db.Query(ctx, listHappenings, arg.After, arg.ResellerID, arg.Most)
 	if err != nil {
 		return nil, err
 	}
@@ -445,6 +458,7 @@ func (q *Queries) ListHappenings(ctx context.Context, arg ListHappeningsParams) 
 			&i.CustomerID,
 			&i.ProjectID,
 			&i.SellerID,
+			&i.ResellerID,
 		); err != nil {
 			return nil, err
 		}
@@ -457,11 +471,17 @@ func (q *Queries) ListHappenings(ctx context.Context, arg ListHappeningsParams) 
 }
 
 const listHooks = `-- name: ListHooks :many
-SELECT k.id, k.name, k.url, k.kinds, k.inside, k.secret, k.old_secret, k.old_until, k.created_by, k.created_at, k.worked_at, k.failing_since, k.failures, k.pause_until, k.stopped_at, k.stopped_for, coalesce(u.name, '')::text AS maker,
+SELECT k.id, k.name, k.url, k.kinds, k.inside, k.secret, k.old_secret, k.old_until, k.created_by, k.created_at, k.worked_at, k.failing_since, k.failures, k.pause_until, k.stopped_at, k.stopped_for, k.reseller_id, coalesce(u.name, '')::text AS maker,
     (SELECT count(*) FROM hook_deliveries d WHERE d.hook_id = k.id AND d.state = 'waits') AS waiting,
     (SELECT count(*) FROM hook_deliveries d WHERE d.hook_id = k.id AND d.state = 'failed' AND d.happening_id IS NOT NULL) AS failed
-FROM hooks k LEFT JOIN users u ON u.id = k.created_by ORDER BY lower(k.name)
+FROM hooks k LEFT JOIN users u ON u.id = k.created_by
+WHERE CASE WHEN $1::uuid IS NOT NULL THEN k.id = $1 ELSE k.reseller_id IS NOT DISTINCT FROM $2::uuid END ORDER BY lower(k.name)
 `
+
+type ListHooksParams struct {
+	ID         *uuid.UUID
+	ResellerID *uuid.UUID
+}
 
 type ListHooksRow struct {
 	Hook    Hook
@@ -470,8 +490,9 @@ type ListHooksRow struct {
 	Failed  int64
 }
 
-func (q *Queries) ListHooks(ctx context.Context) ([]ListHooksRow, error) {
-	rows, err := q.db.Query(ctx, listHooks)
+// Those of the host or of a reseller, or one.
+func (q *Queries) ListHooks(ctx context.Context, arg ListHooksParams) ([]ListHooksRow, error) {
+	rows, err := q.db.Query(ctx, listHooks, arg.ID, arg.ResellerID)
 	if err != nil {
 		return nil, err
 	}
@@ -496,6 +517,7 @@ func (q *Queries) ListHooks(ctx context.Context) ([]ListHooksRow, error) {
 			&i.Hook.PauseUntil,
 			&i.Hook.StoppedAt,
 			&i.Hook.StoppedFor,
+			&i.Hook.ResellerID,
 			&i.Maker,
 			&i.Waiting,
 			&i.Failed,
@@ -523,7 +545,7 @@ func (q *Queries) LockHappenings(ctx context.Context) error {
 }
 
 const lockHook = `-- name: LockHook :one
-SELECT id, name, url, kinds, inside, secret, old_secret, old_until, created_by, created_at, worked_at, failing_since, failures, pause_until, stopped_at, stopped_for FROM hooks WHERE id = $1 FOR UPDATE
+SELECT id, name, url, kinds, inside, secret, old_secret, old_until, created_by, created_at, worked_at, failing_since, failures, pause_until, stopped_at, stopped_for, reseller_id FROM hooks WHERE id = $1 FOR UPDATE
 `
 
 func (q *Queries) LockHook(ctx context.Context, id uuid.UUID) (Hook, error) {
@@ -546,12 +568,13 @@ func (q *Queries) LockHook(ctx context.Context, id uuid.UUID) (Hook, error) {
 		&i.PauseUntil,
 		&i.StoppedAt,
 		&i.StoppedFor,
+		&i.ResellerID,
 	)
 	return i, err
 }
 
 const nextDelivery = `-- name: NextDelivery :one
-SELECT k.id, k.name, k.url, k.kinds, k.inside, k.secret, k.old_secret, k.old_until, k.created_by, k.created_at, k.worked_at, k.failing_since, k.failures, k.pause_until, k.stopped_at, k.stopped_for, d.id AS delivery_id, d.created_at, d.tries, h.id AS happening_id, h.kind, h.at, h.subject_id, h.customer_id, h.project_id
+SELECT k.id, k.name, k.url, k.kinds, k.inside, k.secret, k.old_secret, k.old_until, k.created_by, k.created_at, k.worked_at, k.failing_since, k.failures, k.pause_until, k.stopped_at, k.stopped_for, k.reseller_id, d.id AS delivery_id, d.created_at, d.tries, h.id AS happening_id, h.kind, h.at, h.subject_id, h.customer_id, h.project_id
 FROM hook_deliveries d JOIN hooks k ON k.id = d.hook_id LEFT JOIN happenings h ON h.id = d.happening_id
 WHERE d.hook_id = $1 AND d.next_at <= $2::timestamptz AND k.stopped_at IS NULL AND (k.pause_until IS NULL OR k.pause_until <= $2::timestamptz)
 ORDER BY h.n NULLS FIRST, d.created_at LIMIT 1
@@ -596,6 +619,7 @@ func (q *Queries) NextDelivery(ctx context.Context, arg NextDeliveryParams) (Nex
 		&i.Hook.PauseUntil,
 		&i.Hook.StoppedAt,
 		&i.Hook.StoppedFor,
+		&i.Hook.ResellerID,
 		&i.DeliveryID,
 		&i.CreatedAt,
 		&i.Tries,
@@ -699,6 +723,15 @@ DELETE FROM hooks WHERE id = $1
 
 func (q *Queries) RemoveHook(ctx context.Context, id uuid.UUID) error {
 	_, err := q.db.Exec(ctx, removeHook, id)
+	return err
+}
+
+const removeHooksOfReseller = `-- name: RemoveHooksOfReseller :exec
+DELETE FROM hooks WHERE reseller_id = $1::uuid
+`
+
+func (q *Queries) RemoveHooksOfReseller(ctx context.Context, resellerID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, removeHooksOfReseller, resellerID)
 	return err
 }
 

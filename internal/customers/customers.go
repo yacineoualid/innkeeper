@@ -24,6 +24,7 @@ import (
 	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/auth"
 	"github.com/yacineoualid/innkeeper/internal/brands"
+	"github.com/yacineoualid/innkeeper/internal/hosting/suspend"
 	"github.com/yacineoualid/innkeeper/internal/identity"
 	"github.com/yacineoualid/innkeeper/internal/jobs"
 	"github.com/yacineoualid/innkeeper/internal/plans"
@@ -450,7 +451,13 @@ func (s *Service) Move(ctx context.Context, tx pgx.Tx, q *db.Queries, by *auth.P
 		return connect.NewError(connect.CodeFailedPrecondition,
 			a.Name+" belongs to what its customer has ("+strings.Join(has, ", ")+"): end that first, and keep the project")
 	}
-	if to != nil && to.ResellerID != nil {
+	was, err := plans.Reseller(ctx, q, a.CustomerID)
+	if err != nil {
+		return err
+	}
+	// Whoever else looks after it has other plans, did not suspend it, and does not sell it in the same program.
+	otherSide := to == nil && was != nil || to != nil && ((was == nil) != (to.ResellerID == nil) || was != nil && *was != *to.ResellerID)
+	if otherSide && to != nil && to.ResellerID != nil {
 		if sold, err := q.SoldElsewhereBy(ctx, a.ID); err != nil {
 			return err
 		} else if sold != "" {
@@ -470,12 +477,6 @@ func (s *Service) Move(ctx context.Context, tx pgx.Tx, q *db.Queries, by *auth.P
 		details["from"] = org.Name
 	}
 	now := s.cfg.Now()
-	was, err := plans.Reseller(ctx, q, a.CustomerID)
-	if err != nil {
-		return err
-	}
-	// Whoever else looks after it has other plans, and did not suspend it.
-	otherSide := to == nil && was != nil || to != nil && ((was == nil) != (to.ResellerID == nil) || was != nil && *was != *to.ResellerID)
 	if otherSide {
 		if err := errors.Join(plans.Detach(ctx, q, a.ID), OtherSide(ctx, q, []uuid.UUID{a.ID}, to == nil || to.ResellerID == nil)); err != nil {
 			return err
@@ -511,10 +512,15 @@ func (s *Service) Move(ctx context.Context, tx pgx.Tx, q *db.Queries, by *auth.P
 }
 
 // OtherSide has projects that a reseller suspended stay so when they go to the host: then it is the
-// staff who let them go on. With another reseller, it is that one.
+// staff who let them go on. With another reseller, it is that one. No program sells them any more: those of the
+// one before reach nothing of the next.
 func OtherSide(ctx context.Context, q *db.Queries, projects []uuid.UUID, toHost bool) error {
-	if !toHost {
-		return nil
+	becomes := suspend.Reseller
+	if toHost {
+		becomes = suspend.Staff
+	}
+	if err := q.LeavePrograms(ctx, db.LeaveProgramsParams{Projects: projects, Becomes: string(becomes)}); err != nil || !toHost {
+		return err
 	}
 	return errors.Join(q.ResellersReasonsToStaff(ctx, projects), q.ForgetResellersReasons(ctx, projects))
 }

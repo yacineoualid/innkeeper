@@ -34,7 +34,11 @@ func (h *hotel) program(by, name string, level auth.Level, in map[string]string)
 		req[k] = v
 	}
 	var may []map[string]any
-	for _, a := range auth.ProgramAreas(auth.WhereOf(in["customerId"] != "", in["projectId"] != "")) {
+	where := auth.WhereOf(in["customerId"] != "", in["projectId"] != "")
+	if in["resellerId"] != "" {
+		where = auth.ForReseller
+	}
+	for _, a := range auth.ProgramAreas(where) {
 		if l := min(level, a.Most); l > 0 {
 			may = append(may, map[string]any{"area": a.ID, "level": int(l)})
 		}

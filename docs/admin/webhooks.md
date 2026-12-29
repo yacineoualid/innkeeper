@@ -7,7 +7,7 @@ Another program can hear of it when something happens here: there is a new custo
 
 Both say **what happened, and IDs. There is nothing of people in it**: no name, no address, no sum of money. If the program wants to know more, it asks for it with its key, and gets what that key may see. So nothing of your customers' goes to an address that somebody mistyped.
 
-This is for your own programs. Your customers cannot have webhooks.
+This is for your own programs, and for those of your [resellers](programs.md#your-resellers-programs), who hear of their customers and their sales and of nothing else. You hear of their customers, too, and not of what they sell. Other customers cannot have webhooks.
 
 ## Make one
 
@@ -18,7 +18,7 @@ This is for your own programs. Your customers cannot have webhooks.
 | **Name** | For you, such as *Bookkeeping* |
 | **Address** | Where the program listens. It says so itself, often under *Webhooks* or *Triggers*. It has to begin with `https://` |
 | **It hears of** | Everything, or only what you choose |
-| **It may be a machine in a private network** | Only if the program runs in your own network, such as at `192.168.1.20` |
+| **It may be a machine in a private network** | Only if the program runs in your own network, such as at `192.168.1.20`. Resellers do not have this: theirs has to be on the internet |
 
 **Then a secret is shown, once.** Copy it into the program. With it, the program can tell that it was your Innkeeper who called, and nobody else.
 

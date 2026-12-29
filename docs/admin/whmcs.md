@@ -79,6 +79,18 @@ They come to the page where one signs in with a passkey instead. So does everybo
 
 **A new email address** in WHMCS comes here with the next click or change, as long as the person has no passkey here. After that, they change it here themselves.
 
+## For a reseller
+
+A [reseller](resellers.md) of yours can sell in a WHMCS of their own what runs on your server. All on this page is the same for them, but for three things:
+
+- They make the program in **their** console, under **Programs**. Its key reaches their customers alone.
+- **Plan** is the name of one of their own plans. What you let them have is the limit: if it is used up, *Create* fails, and says why.
+- Their clients come to the panel at the reseller's address, if they have [a name of their own](resellers.md#a-name-of-their-own).
+
+**Hostname** can be your panel's address or theirs. They need no *They may sell to their customers here* for this: that is for [selling here](resellers-who-sell.md), and this is selling there.
+
+If you [take a customer over](resellers-who-sell.md#take-their-customers-over), the reseller's WHMCS finds nothing of them here any more. It may go on billing for it, so the reseller has to end the service there.
+
 ## Accounts that came from cPanel
 
 WHMCS sells them already, and is to go on doing so, with their prices and bills.

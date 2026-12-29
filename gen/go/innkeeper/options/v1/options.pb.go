@@ -164,6 +164,10 @@ const (
 	Names_NAMES_UNWELCOME Names = 38
 	// An entry in the books, such as a payment.
 	Names_NAMES_MOVEMENT Names = 39
+	// A webhook, and something that was sent to one. Those of the host are for the staff, and a reseller's for
+	// the reseller's owners.
+	Names_NAMES_HOOK     Names = 40
+	Names_NAMES_DELIVERY Names = 41
 )
 
 // Enum value maps for Names.
@@ -209,6 +213,8 @@ var (
 		37: "NAMES_PRICE_CHANGE",
 		38: "NAMES_UNWELCOME",
 		39: "NAMES_MOVEMENT",
+		40: "NAMES_HOOK",
+		41: "NAMES_DELIVERY",
 	}
 	Names_value = map[string]int32{
 		"NAMES_UNSPECIFIED":    0,
@@ -251,6 +257,8 @@ var (
 		"NAMES_PRICE_CHANGE":   37,
 		"NAMES_UNWELCOME":      38,
 		"NAMES_MOVEMENT":       39,
+		"NAMES_HOOK":           40,
+		"NAMES_DELIVERY":       41,
 	}
 )
 
@@ -599,7 +607,8 @@ var (
 	// The method names nobody's things, and answers only about what its caller
 	// may see, such as a list of the caller's projects: the method itself sees
 	// to that. Without this, a method that names no project is for staff only
-	// (ADR-0034).
+	// (ADR-0034). For the program of a reseller, a request that names nothing is about the reseller, and the
+	// program needs the method's permission there.
 	//
 	// optional bool own = 51004;
 	E_Own = &file_innkeeper_options_v1_options_proto_extTypes[3]
@@ -659,7 +668,7 @@ const file_innkeeper_options_v1_options_proto_rawDesc = "" +
 	"\x12ACCESS_UNSPECIFIED\x10\x00\x12\x14\n" +
 	"\x10ACCESS_SIGNED_IN\x10\x01\x12\x11\n" +
 	"\rACCESS_PUBLIC\x10\x02\x12\x0f\n" +
-	"\vACCESS_NODE\x10\x03*\x9f\x06\n" +
+	"\vACCESS_NODE\x10\x03*\xc3\x06\n" +
 	"\x05Names\x12\x15\n" +
 	"\x11NAMES_UNSPECIFIED\x10\x00\x12\x11\n" +
 	"\rNAMES_PROJECT\x10\x01\x12\x0e\n" +
@@ -705,7 +714,10 @@ const file_innkeeper_options_v1_options_proto_rawDesc = "" +
 	"\x10NAMES_WITHDRAWAL\x10$\x12\x16\n" +
 	"\x12NAMES_PRICE_CHANGE\x10%\x12\x13\n" +
 	"\x0fNAMES_UNWELCOME\x10&\x12\x12\n" +
-	"\x0eNAMES_MOVEMENT\x10':V\n" +
+	"\x0eNAMES_MOVEMENT\x10'\x12\x0e\n" +
+	"\n" +
+	"NAMES_HOOK\x10(\x12\x12\n" +
+	"\x0eNAMES_DELIVERY\x10):V\n" +
 	"\x06access\x12\x1e.google.protobuf.MethodOptions\x18\xb9\x8e\x03 \x01(\x0e2\x1c.innkeeper.options.v1.AccessR\x06access:@\n" +
 	"\n" +
 	"permission\x12\x1e.google.protobuf.MethodOptions\x18\xba\x8e\x03 \x01(\tR\n" +

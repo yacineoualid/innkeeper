@@ -251,7 +251,8 @@ func checkNames(md protoreflect.MessageDescriptor, own bool) error {
 // inProject checks a request of somebody who is not let in by a role on the
 // staff: all that it names is in one project, or of one customer, where they
 // have the method's permission. A method that is open to resellers can name
-// several things, if they are all of one reseller's where they have it.
+// several things, if they are all of one reseller's where they have it. So can any method about something that
+// is a reseller's own, such as a program, and their customers' projects.
 func (r Rule) inScope(ctx context.Context, a Access, p *Principal, m proto.Message) error {
 	// What is not theirs does not exist, for whoever cannot see all projects.
 	refused := errNotYours
@@ -287,7 +288,7 @@ func (r Rule) inScope(ctx context.Context, a Access, p *Principal, m proto.Messa
 		case scope == (Scope{}):
 			scope = of
 		case of == scope:
-		case !r.Resellers:
+		case !r.Resellers && scope.Reseller == uuid.Nil && of.Reseller == uuid.Nil:
 			return refused
 		default:
 			more = append(more, of)
@@ -308,10 +309,16 @@ func (r Rule) inScope(ctx context.Context, a Access, p *Principal, m proto.Messa
 		return refused
 	}
 	if scope == (Scope{}) {
-		if own || r.Own {
+		// A list that names nobody is of everybody's, unless the method itself sees to whose it is.
+		theirs := aboutThem(p)
+		switch {
+		case theirs != nil && r.Own:
+			scope = OfReseller(theirs.reseller) // whose program it is
+		case own || r.Own && forCustomers(r.Permission):
 			return nil
+		default:
+			return errNotRole
 		}
-		return errNotRole
 	}
 	switch ok, err := a.May(ctx, p, scope, r.Permission); {
 	case err != nil:

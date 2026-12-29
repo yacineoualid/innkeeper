@@ -7,7 +7,7 @@ package innkeeper.elsewhere.v1;
 import "google/protobuf/timestamp.proto";
 import "innkeeper/options/v1/options.proto";
 
-// ElsewhereService is the door for a program in which the host sells what runs here, such as
+// ElsewhereService is the door for a program in which the host, or a reseller, sells what runs here, such as
 // WHMCS (ADR-0065). The program calls what it sold a service, and its buyers clients, and has a
 // number of its own for each. It reaches only the projects that came by this door, or that
 // somebody of the staff gave to it: all others are not there for it.
@@ -17,6 +17,8 @@ service ElsewhereService {
   // Whoever hears no answer asks again: nothing is made twice.
   rpc Provide(ProvideRequest) returns (ProvideResponse) {
     option (innkeeper.options.v1.permission) = "projects.manage";
+    option (innkeeper.options.v1.own) = true;
+    option (innkeeper.options.v1.resellers) = true;
     option (innkeeper.options.v1.program) = {
       area: "elsewhere"
       put: "/elsewhere/services/{number}"
@@ -27,6 +29,8 @@ service ElsewhereService {
   rpc ListServices(ListServicesRequest) returns (ListServicesResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "projects.read";
+    option (innkeeper.options.v1.own) = true;
+    option (innkeeper.options.v1.resellers) = true;
     option (innkeeper.options.v1.program) = {
       area: "elsewhere"
       get: "/elsewhere/services"
@@ -36,6 +40,8 @@ service ElsewhereService {
   rpc GetService(GetServiceRequest) returns (GetServiceResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "projects.read";
+    option (innkeeper.options.v1.own) = true;
+    option (innkeeper.options.v1.resellers) = true;
     option (innkeeper.options.v1.program) = {
       area: "elsewhere"
       get: "/elsewhere/services/{number}"
@@ -45,6 +51,8 @@ service ElsewhereService {
   // hear nothing of it from here.
   rpc SuspendService(SuspendServiceRequest) returns (SuspendServiceResponse) {
     option (innkeeper.options.v1.permission) = "projects.manage";
+    option (innkeeper.options.v1.own) = true;
+    option (innkeeper.options.v1.resellers) = true;
     option (innkeeper.options.v1.program) = {
       area: "elsewhere"
       post: "/elsewhere/services/{number}/suspend"
@@ -54,6 +62,8 @@ service ElsewhereService {
   // one, such as the staff's: still_suspended says so.
   rpc ResumeService(ResumeServiceRequest) returns (ResumeServiceResponse) {
     option (innkeeper.options.v1.permission) = "projects.manage";
+    option (innkeeper.options.v1.own) = true;
+    option (innkeeper.options.v1.resellers) = true;
     option (innkeeper.options.v1.program) = {
       area: "elsewhere"
       post: "/elsewhere/services/{number}/resume"
@@ -63,6 +73,8 @@ service ElsewhereService {
   // staff can bring it back for 30 days. One that is gone already is no error.
   rpc EndService(EndServiceRequest) returns (EndServiceResponse) {
     option (innkeeper.options.v1.permission) = "projects.manage";
+    option (innkeeper.options.v1.own) = true;
+    option (innkeeper.options.v1.resellers) = true;
     option (innkeeper.options.v1.step_up) = true;
     option (innkeeper.options.v1.program) = {
       area: "elsewhere"
@@ -74,26 +86,28 @@ service ElsewhereService {
   // staff, or who has other customers here: they sign in with their passkey.
   rpc LetIn(LetInRequest) returns (LetInResponse) {
     option (innkeeper.options.v1.permission) = "projects.manage";
+    option (innkeeper.options.v1.own) = true;
+    option (innkeeper.options.v1.resellers) = true;
     option (innkeeper.options.v1.program) = {
       area: "letting_in"
       post: "/elsewhere/services/{number}/let-in"
     };
   }
-  // ListSold is for the staff: what a program looks after, and which projects it could be given.
+  // ListSold is for whoever looks after the program: what it sells, and which projects it could be given.
   rpc ListSold(ListSoldRequest) returns (ListSoldResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
-    option (innkeeper.options.v1.permission) = "staff.manage";
+    option (innkeeper.options.v1.permission) = "programs.manage";
   }
   // GiveProjects gives projects to a program that are here already, such as those that came from
   // cPanel. The program finds each by its name and one of its domains, and tells its own number.
   rpc GiveProjects(GiveProjectsRequest) returns (GiveProjectsResponse) {
-    option (innkeeper.options.v1.permission) = "staff.manage";
+    option (innkeeper.options.v1.permission) = "programs.manage";
     option (innkeeper.options.v1.step_up) = true;
   }
   // TakeProject takes a project from a program: it cannot reach it any more. The project stays as
   // it is. If the program suspended it, it stays suspended, and the staff can let it go on.
   rpc TakeProject(TakeProjectRequest) returns (TakeProjectResponse) {
-    option (innkeeper.options.v1.permission) = "staff.manage";
+    option (innkeeper.options.v1.permission) = "programs.manage";
   }
 }
 
@@ -245,12 +259,12 @@ message FreeProject {
   string domain = 3;
   string customer_name = 4;
   // It came from this old server; empty for others.
-  string from = 5;
+  string from = 5 [(innkeeper.options.v1.staff_only) = true];
 }
 
 message GiveProjectsRequest {
   string program_id = 1 [(innkeeper.options.v1.names) = NAMES_PROGRAM];
-  repeated string project_ids = 2 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  repeated string project_ids = 2 [(innkeeper.options.v1.names) = NAMES_PROJECT];
 }
 
 message GiveProjectsResponse {
@@ -259,7 +273,7 @@ message GiveProjectsResponse {
 
 message TakeProjectRequest {
   string program_id = 1 [(innkeeper.options.v1.names) = NAMES_PROGRAM];
-  string project_id = 2 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  string project_id = 2 [(innkeeper.options.v1.names) = NAMES_PROJECT];
 }
 
 message TakeProjectResponse {}

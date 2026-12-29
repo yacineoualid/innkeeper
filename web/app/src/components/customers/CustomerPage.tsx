@@ -110,6 +110,13 @@ export function CustomerPage({
           intro={`Programs of ${customer.name}, with keys of their own. Its owners make them on their page Programs, and you can stop them.`}
         />
       )}
+      {canManagePrograms && side.staff && customer.reseller && (
+        <Programs
+          resellerId={id}
+          title="Programs for their customers"
+          intro={`They do with the customers of ${customer.name} what its owners can. These make them on their page Programs, and you can stop them.`}
+        />
+      )}
       <Projects
         customer={customer}
         others={named(data.customers).filter((c) => c.id !== id)}
