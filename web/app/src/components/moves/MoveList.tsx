@@ -59,7 +59,14 @@ export function MoveList() {
                     {m.projectName}
                   </Link>
                   <p className="text-xs break-words text-fg-muted">
-                    {[m.domain, m.archive, formatTime(m.startedAt)].filter(Boolean).join(" · ")}
+                    {[
+                      m.domain,
+                      m.archive,
+                      formatTime(m.startedAt ?? m.createdAt),
+                      m.brought ? "brought by its customer" : "",
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
                   </p>
                 </div>
                 <State move={m} />
@@ -96,7 +103,9 @@ function Folder({
   onChange: () => Promise<unknown>;
 }) {
   const moveOf = (a: MoveArchive) =>
-    all.moves.find((m) => m.nodeId === f.nodeId && m.archive === a.name && open.includes(m.state));
+    all.moves.find(
+      (m) => !m.brought && m.nodeId === f.nodeId && m.archive === a.name && open.includes(m.state),
+    );
   return (
     <Card
       title={all.folders.length === 1 ? "Archives" : `Archives on ${f.nodeName}`}

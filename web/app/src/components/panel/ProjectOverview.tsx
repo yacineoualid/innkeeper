@@ -12,6 +12,7 @@ import { isStaff, useCurrentUser } from "../../lib/session.ts";
 import { describeSiteState, kindLabel, siteRefreshInterval } from "../../lib/sites.ts";
 import { SuspendCard } from "../hosting/Suspend.tsx";
 import { ProjectNumbers } from "../monitor/ProjectNumbers.tsx";
+import { BringOffer } from "./Bring.tsx";
 import { RemoveOwnProject } from "./OwnProjects.tsx";
 import { SectionLink } from "./ProjectNav.tsx";
 import { ProjectPlan } from "./ProjectPlan.tsx";
@@ -20,6 +21,7 @@ import { ProjectPlan } from "./ProjectPlan.tsx";
 export function ProjectOverview({ project, canManage }: { project: Account; canManage: boolean }) {
   return (
     <>
+      <BringOffer project={project} />
       <SitesAtAGlance projectId={project.id} canManage={canManage} />
       <ProjectPlan project={project} />
       <ProjectNumbers projectId={project.id} limits={project.limits} />

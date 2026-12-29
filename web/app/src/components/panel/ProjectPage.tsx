@@ -14,6 +14,7 @@ import { ProjectSuspended } from "../hosting/Suspend.tsx";
 import { AlertNotices } from "../monitor/Alerts.tsx";
 import { SiteRequests } from "../monitor/SiteRequests.tsx";
 import { Backups } from "./Backups.tsx";
+import { BringPage } from "./Bring.tsx";
 import { CatalogueCard } from "./Catalogue.tsx";
 import { ContainerAppsCard } from "./ContainerApps.tsx";
 import { Databases } from "./Databases.tsx";
@@ -173,6 +174,8 @@ function Section({
       );
     case "backups":
       return <Backups {...props} canTake={project.permissions.includes(Permission.BackupsTake)} />;
+    case "bring":
+      return <BringPage project={project} />;
     case "security":
       return (
         <>

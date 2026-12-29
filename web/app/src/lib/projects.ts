@@ -14,7 +14,9 @@ export const projectSections = [
   { id: "files", label: "Files and access" },
   { id: "backups", label: "Backups" },
   { id: "security", label: "Security" },
-] as const;
+  // Only for a project that is empty, or was filled so: the overview leads there.
+  { id: "bring", label: "Bring your site", quiet: true },
+] as const satisfies { id: string; label: string; quiet?: boolean }[];
 
 export type ProjectSection = (typeof projectSections)[number]["id"];
 
