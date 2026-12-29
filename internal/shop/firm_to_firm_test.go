@@ -4,6 +4,7 @@ package shop
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"connectrpc.com/connect/v2"
@@ -14,6 +15,7 @@ import (
 	shopv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/shop/v1"
 	"github.com/yacineoualid/innkeeper/internal/brands"
 	"github.com/yacineoualid/innkeeper/internal/ledger/ledgertest"
+	"github.com/yacineoualid/innkeeper/internal/mailer"
 	"github.com/yacineoualid/innkeeper/internal/sellers"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
@@ -156,9 +158,15 @@ func TestFromFirmToFirm(t *testing.T) {
 	// again there.
 	h.pass(20)
 	n := payments.GetPayments()[0].GetAmount().GetUnits()
+	h.exec(`UPDATE organizations SET new_until = $2 WHERE id = $1`, id, h.now.AddDate(0, 0, 9))
+	project := h.one(`INSERT INTO hosting_accounts (name, node_id, cpu_percent, memory_bytes, processes, customer_id, created_at, updated_at) SELECT 'zoes', id, 100, 1073741824, 100, $1, now(), now() FROM nodes LIMIT 1 RETURNING id`, id)
 	one.account.Dispute(paid, n, "fraudulent", false)
 	_, err = h.billing.AskGateway(one.ctx, &billingv1.AskGatewayRequest{})
 	h.ok("ask Stripe what is new", err)
+	// That a stolen card may have paid the first firm stops nothing that the second one sells them.
+	if h.count(`SELECT count(*) FROM fraud_warnings`) != 1 || h.count(`SELECT count(*) FROM suspensions WHERE account_id = $1`, project) != 0 {
+		t.Error("a warning about the first firm's money stops what the second one sells")
+	}
 	h.ok("look after the bills", h.billing.Round(t.Context()))
 	if n := -credit(); n != two.month {
 		t.Errorf("they owe the second firm %d after the bank took the money of the first one back, want %d", n, two.month)
@@ -216,6 +224,28 @@ func TestFromFirmToFirm(t *testing.T) {
 	h.ok("pay it out from the first firm", pay(one))
 	if res, err = h.billing.ReadAccount(h.ctx, of(zoe.id)); len(res.GetOthers()) != 0 || err != nil {
 		t.Errorf("open with the first firm is still %v, %v", res.GetOthers(), err)
+	}
+	// The first firm takes a part of its bill back. That is a paper of its own, with its next number, and it writes that
+	// itself.
+	h.delivers()
+	h.sees = func(brand uuid.UUID, m mailer.Email) {
+		if brand != brands.First || m.From != "Red Hosting" || !strings.HasPrefix(m.Subject, "Credit note CN-2027-") {
+			t.Errorf("%q goes to %s from %q of the brand %s", m.Subject, m.To, m.From, brand)
+		}
+	}
+	half := func(f *firm, number string) *billingv1.InvoiceDetails {
+		res, err := h.billing.CreditInvoice(f.ctx, &billingv1.CreditInvoiceRequest{CustomerId: zoe.id, InvoiceId: invoiceOf(t, h, f, number), Reason: "We talked.", Lines: []*billingv1.CreditLine{{Line: 1, Amount: euros(100)}}})
+		h.ok("take a part of a bill back", err)
+		return res.GetDetails()
+	}
+	note := half(one, first[0])
+	if s := note.GetParties().GetSeller(); s.GetName() != "Red Hosting GmbH" || s.GetTradeName() != "Red Hosting" || s.GetEmail() != "hello@red.example" || s.GetBank().GetNumber() != one.seller.GetBank().GetNumber() || note.GetInvoice().GetSellerId() != one.id.String() {
+		t.Errorf("the credit note is from %v", s)
+	}
+	h.delivers()
+	h.sees = nil
+	if again := half(two, numbers(two)[0]); again.GetParties().GetSeller().GetName() != "Blue Hosting Limited" {
+		t.Errorf("that of the second firm is from %v", again.GetParties().GetSeller())
 	}
 	ledgertest.Check(t, h.st.Pool(), "after somebody went from one firm to the other")
 }

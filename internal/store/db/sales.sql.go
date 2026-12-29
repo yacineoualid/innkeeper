@@ -42,6 +42,26 @@ func (q *Queries) AllSellers(ctx context.Context) ([]AllSellersRow, error) {
 	return items, nil
 }
 
+const brandForBill = `-- name: BrandForBill :one
+SELECT coalesce((SELECT b.id FROM brands b JOIN organizations o ON o.brand_id = b.id WHERE o.id = $1::uuid AND b.seller_id = $2),
+    (SELECT b.id FROM brands b WHERE b.seller_id = $2 AND b.removed_at IS NULL ORDER BY b.host IS NOT NULL, b.created_at, b.id LIMIT 1),
+    (SELECT b.id FROM brands b WHERE b.host IS NULL))::uuid AS brand_id
+`
+
+type BrandForBillParams struct {
+	CustomerID uuid.UUID
+	SellerID   uuid.UUID
+}
+
+// The brand under which a firm writes to a customer: the one by which they know it, or if they buy from another
+// firm by now, one at which it sells. The first one if there is none any more.
+func (q *Queries) BrandForBill(ctx context.Context, arg BrandForBillParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, brandForBill, arg.CustomerID, arg.SellerID)
+	var brand_id uuid.UUID
+	err := row.Scan(&brand_id)
+	return brand_id, err
+}
+
 const buysFrom = `-- name: BuysFrom :one
 SELECT (b.seller_id = $1 OR EXISTS (SELECT 1 FROM invoices i WHERE i.customer_id = o.id AND i.seller_id = $1))::boolean
 FROM organizations o JOIN brands b ON b.id = o.brand_id WHERE o.id = $2

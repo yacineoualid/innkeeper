@@ -22,6 +22,7 @@ import (
 	resell "github.com/yacineoualid/innkeeper/internal/resellers"
 	"github.com/yacineoualid/innkeeper/internal/sales"
 	"github.com/yacineoualid/innkeeper/internal/sales/form"
+	"github.com/yacineoualid/innkeeper/internal/sellers"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
 )
@@ -116,7 +117,12 @@ func (s *Service) warned(ctx context.Context, tx pgx.Tx, q *db.Queries, org db.O
 	if err != nil {
 		return false, false, err
 	}
-	if org.NewUntil != nil && !held && s.cfg.Suspend != nil {
+	// What another firm sells them by now has nothing to do with it.
+	buys, err := sellers.IDOf(ctx, q, org.ID)
+	if err != nil {
+		return false, false, err
+	}
+	if org.NewUntil != nil && !held && buys == i.SellerID && s.cfg.Suspend != nil {
 		stopped = true
 		if err := s.stopWarned(ctx, tx, q, org, i, a.Amount, taken, now); err != nil {
 			return false, false, err

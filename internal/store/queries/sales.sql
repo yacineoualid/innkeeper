@@ -11,6 +11,13 @@ SELECT s.* FROM brands b JOIN sellers s ON s.id = b.seller_id WHERE b.id = @bran
 -- Whom a customer buys from: that is up to their brand.
 SELECT s.* FROM organizations o JOIN brands b ON b.id = o.brand_id JOIN sellers s ON s.id = b.seller_id WHERE o.id = @customer_id;
 
+-- name: BrandForBill :one
+-- The brand under which a firm writes to a customer: the one by which they know it, or if they buy from another
+-- firm by now, one at which it sells. The first one if there is none any more.
+SELECT coalesce((SELECT b.id FROM brands b JOIN organizations o ON o.brand_id = b.id WHERE o.id = @customer_id::uuid AND b.seller_id = @seller_id),
+    (SELECT b.id FROM brands b WHERE b.seller_id = @seller_id AND b.removed_at IS NULL ORDER BY b.host IS NOT NULL, b.created_at, b.id LIMIT 1),
+    (SELECT b.id FROM brands b WHERE b.host IS NULL))::uuid AS brand_id;
+
 -- name: ListSellers :many
 -- All of whom somebody has said who they are, the first one first.
 SELECT * FROM sellers WHERE legal_name <> '' ORDER BY created_at, id;
