@@ -122,7 +122,9 @@ func (f *Fetcher) Fetch(ctx context.Context, t Task, image string, uid uint32, r
 		return err
 	}
 	defer func() { _ = os.RemoveAll(dir) }()
-	if err := os.Mkdir(out, 0o711); err != nil { //nolint:gosec // the folder above is root's alone
+	// The sandbox's user has to get through, whatever the agent's umask is. The folder
+	// above is root's alone.
+	if err := errors.Join(os.Mkdir(out, 0o711), os.Chmod(out, 0o711)); err != nil { //nolint:gosec // as above
 		return err
 	}
 	ln, err := (&net.ListenConfig{}).Listen(ctx, "unix", filepath.Join(out, wayName))

@@ -16,6 +16,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"math/big"
 	"net"
 	"net/netip"
@@ -23,6 +24,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"syscall"
 	"sync"
 	"testing"
 	"time"
@@ -139,6 +141,12 @@ func newBed(t *testing.T, o *old, doveadm string) *bed {
 			return []netip.Addr{netip.MustParseAddr("9.9.9.9")}, nil
 		},
 		Run: func(ctx context.Context, _ string, task []byte, way, image string, _ uint32) error {
+			// Its user is not the agent's.
+			for name, mode := range map[string]fs.FileMode{way: 0o711, filepath.Join(way, wayName): 0o666} {
+				if fi, err := os.Stat(name); err != nil || fi.Mode().Perm() != mode {
+					t.Errorf("%s: %v, %v", name, fi.Mode(), err)
+				}
+			}
 			in := &caged{image: image, way: way, tmp: t.TempDir(), dovecot: program}
 			if err := in.read(bytes.NewReader(task)); err != nil {
 				return err
@@ -166,6 +174,7 @@ f = socket.create_connection(("127.0.0.1", int(sys.argv[1])), 10).makefile("rw",
 print(f.readline().strip()); f.write("x1 NOOP\r\n"); f.flush(); print(f.readline().strip())' "$port" > "$(dirname "$0")/image/heard"`
 
 func TestFetch(t *testing.T) {
+	defer syscall.Umask(syscall.Umask(0o077)) // as the agent's unit has it
 	for _, port := range []uint16{portTLS, portSTARTTLS} {
 		o := newOld(t)
 		b := newBed(t, o, talk)
