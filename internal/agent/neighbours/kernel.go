@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"runtime"
 	"strings"
 	"unsafe"
 
@@ -71,7 +72,7 @@ func attach(dir *os.File, name string, code []byte) error {
 			a.logLevel, a.logLen, a.log = level, uint32(len(log)), unsafe.Pointer(&log[0])
 		}
 		copy(a.name[:len(a.name)-1], name)
-		return bpf(unix.BPF_PROG_LOAD, unsafe.Pointer(&a), unsafe.Sizeof(a))
+		return undisturbed(func() (int, error) { return bpf(unix.BPF_PROG_LOAD, unsafe.Pointer(&a), unsafe.Sizeof(a)) })
 	}
 	fd, err := load(0)
 	if errors.Is(err, unix.EACCES) || errors.Is(err, unix.EINVAL) {
@@ -90,6 +91,23 @@ func attach(dir *os.File, name string, code []byte) error {
 		return fmt.Errorf("attach the program: %w", err)
 	}
 	return nil
+}
+
+// undisturbed calls f on a thread that no signal reaches meanwhile. The kernel stops looking
+// through a program when one comes, and answers EAGAIN (bpf(2)). Go sends signals to its own
+// threads, to have goroutines take turns.
+func undisturbed(f func() (int, error)) (int, error) {
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	var all, before unix.Sigset_t
+	for i := range all.Val {
+		all.Val[i] = ^all.Val[i]
+	}
+	if err := unix.PthreadSigmask(unix.SIG_BLOCK, &all, &before); err != nil {
+		return 0, err
+	}
+	defer func() { _ = unix.PthreadSigmask(unix.SIG_SETMASK, &before, nil) }()
+	return f()
 }
 
 // attached returns the programs at a control group: their IDs by name.
