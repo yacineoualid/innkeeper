@@ -644,6 +644,7 @@ func newServices(ctx context.Context, o options, st *store.Store, book *brands.B
 			}
 			return noticeSvc.Send(ctx, tx, q, nil, k, subject, text)
 		},
+		TellReseller: noticeSvc.SendToReseller,
 		Answered: func(ctx context.Context, q *db.Queries, ticket, user uuid.UUID, text string) error {
 			return ai.Answered(ctx, q, ticket, user, text, time.Now())
 		},

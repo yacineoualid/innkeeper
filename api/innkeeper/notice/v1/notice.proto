@@ -49,11 +49,11 @@ enum NoticeKind {
   // projects.
   NOTICE_KIND_REPORTS = 9;
   // Somebody asks for help (ADR-0054): because something does not work, about bills and contracts,
-  // or about something else. Only for the staff.
+  // or about something else. Only for those who answer: the staff, and the people of a reseller.
   NOTICE_KIND_TICKETS_TROUBLE = 10;
   NOTICE_KIND_TICKETS_BILLING = 11;
   NOTICE_KIND_TICKETS_OTHER = 12;
-  // Something new in a ticket that one looks after. Only for the staff.
+  // Something new in a ticket that one looks after. Only for those who answer.
   NOTICE_KIND_TICKETS_MINE = 13;
 }
 

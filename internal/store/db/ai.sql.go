@@ -233,7 +233,7 @@ func (q *Queries) AiTheirNames(ctx context.Context, arg AiTheirNamesParams) ([]s
 }
 
 const aiTicket = `-- name: AiTicket :one
-SELECT t.id, t.number, t.thread, t.customer_id, t.asked_by, t.topic, t.subject, t.project_id, t.domain_id, t.invoice_id, t.about, t.state, t.since, t.language, t.taken_by, t.on_top, t.created_at, t.changed_at, t.first_answer_at, t.follows, t.helped, t.helped_why, t.mailbox_id, t.joined_into, COALESCE(o.name, '')::text AS customer_name, EXISTS (
+SELECT t.id, t.number, t.thread, t.customer_id, t.asked_by, t.topic, t.subject, t.project_id, t.domain_id, t.invoice_id, t.about, t.state, t.since, t.language, t.taken_by, t.on_top, t.created_at, t.changed_at, t.first_answer_at, t.follows, t.helped, t.helped_why, t.mailbox_id, t.joined_into, t.reseller_id, t.passed_from, COALESCE(o.name, '')::text AS customer_name, EXISTS (
     SELECT 1 FROM ticket_people p JOIN ticket_readers r ON r.ticket_id = p.ticket_id AND r.user_id = p.user_id
     WHERE p.ticket_id = t.id AND NOT EXISTS (SELECT 1 FROM memberships m WHERE m.organization_id = t.customer_id AND m.user_id = p.user_id)
 )::boolean AS guests
@@ -277,6 +277,8 @@ func (q *Queries) AiTicket(ctx context.Context, id uuid.UUID) (AiTicketRow, erro
 		&i.Ticket.HelpedWhy,
 		&i.Ticket.MailboxID,
 		&i.Ticket.JoinedInto,
+		&i.Ticket.ResellerID,
+		&i.Ticket.PassedFrom,
 		&i.CustomerName,
 		&i.Guests,
 	)
@@ -893,7 +895,7 @@ func (q *Queries) TakeAiProposal(ctx context.Context, arg TakeAiProposalParams) 
 
 const ticketsToLookAt = `-- name: TicketsToLookAt :many
 SELECT t.id FROM tickets t LEFT JOIN ai_first_looks l ON l.ticket_id = t.id
-WHERE t.created_at >= $1::timestamptz AND t.joined_into IS NULL AND t.state <> 'closed'
+WHERE t.created_at >= $1::timestamptz AND t.joined_into IS NULL AND t.reseller_id IS NULL AND t.state <> 'closed'
     AND (l.ticket_id IS NULL OR l.line = '' AND l.tries < 3 AND l.at < $2::timestamptz)
     AND (SELECT m.kind FROM ticket_messages m WHERE m.ticket_id = t.id ORDER BY m.position LIMIT 1) = 'customer'
 ORDER BY t.created_at LIMIT 20
@@ -905,7 +907,7 @@ type TicketsToLookAtParams struct {
 }
 
 // New tickets that a customer or a stranger began, and that nobody has looked at. After a failure, one is tried
-// again somewhat later, and at most three times.
+// again somewhat later, and at most three times. What a reseller answers, the host's model does not read.
 func (q *Queries) TicketsToLookAt(ctx context.Context, arg TicketsToLookAtParams) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, ticketsToLookAt, arg.Since, arg.Again)
 	if err != nil {

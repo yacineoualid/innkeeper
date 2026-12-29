@@ -75,7 +75,13 @@ export function consoleNav(
 }
 
 /** The console's sections for a reseller's people: what is theirs, and nothing of the host's. */
-export function resellerNav(side: Side): NavItem[] {
+export function resellerNav(
+  side: Side,
+  /** Whether customers can ask here. */
+  support = false,
+  /** How many tickets wait for them. */
+  tickets = 0,
+): NavItem[] {
   return [
     { label: "Overview", to: "/console" },
     ...(side.can(Permission.CustomersRead)
@@ -83,6 +89,9 @@ export function resellerNav(side: Side): NavItem[] {
       : []),
     ...(side.can(Permission.ProjectsRead) ? [{ label: "Projects", to: "/console/accounts" }] : []),
     ...(side.can(Permission.PlansRead) ? [{ label: "Plans", to: "/console/plans" }] : []),
+    ...(support && side.can(Permission.SupportRead)
+      ? [{ label: "Support", to: "/console/support", sections: true, waits: tickets }]
+      : []),
     ...(side.can(Permission.BrandsManage)
       ? [{ label: "Name and look", to: "/console/brands" }]
       : []),

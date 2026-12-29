@@ -126,12 +126,14 @@ type Person struct {
 	// Customer is nil for the staff.
 	Customer     *uuid.UUID
 	CustomerName string
+	// Reseller says that the customer is one, whose people hear of the tickets of their customers.
+	Reseller bool
 	// Chosen is what they said they want, or do not want.
 	Chosen map[Kind]bool
 }
 
 // Wants reports whether they want to hear about something. Whoever did not
-// choose does, but for a customer's members: its owners do.
+// choose does, but for a customer's members: its owners do. Of tickets, all hear who answer them.
 func (p Person) Wants(k Kind) bool {
 	if !p.hears(k) {
 		return false
@@ -139,7 +141,7 @@ func (p Person) Wants(k Kind) bool {
 	if wanted, ok := p.Chosen[k]; ok {
 		return wanted
 	}
-	return p.Customer == nil || p.Role == auth.CustomerOwner
+	return p.Customer == nil || p.Role == auth.CustomerOwner || aboutTickets[k] != nil
 }
 
 // hears reports whether something is their business: whoever does the billing hears of
@@ -149,7 +151,10 @@ func (p Person) hears(k Kind) bool {
 	who, ticket := aboutTickets[k]
 	switch {
 	case ticket:
-		return p.Customer == nil && slices.Contains(who, p.Role)
+		if p.Customer != nil {
+			return p.Reseller && auth.ResellerCan(p.Role, auth.PermSupportAnswer)
+		}
+		return slices.Contains(who, p.Role)
 	case p.Customer == nil && p.Role == auth.RoleSupport:
 		return false
 	case p.Customer != nil:
@@ -176,7 +181,7 @@ func (s *Service) people(ctx context.Context, q *db.Queries, customer *uuid.UUID
 	}
 	out := make([]Person, len(rows))
 	for i, r := range rows {
-		p := Person{ID: r.ID, Email: r.Email, Role: r.Role, Customer: customer, CustomerName: r.OrganizationName, Chosen: map[Kind]bool{}}
+		p := Person{ID: r.ID, Email: r.Email, Role: r.Role, Customer: customer, CustomerName: r.OrganizationName, Reseller: r.Reseller, Chosen: map[Kind]bool{}}
 		for _, k := range r.Wanted {
 			p.Chosen[Kind(k)] = true
 		}
@@ -222,6 +227,10 @@ func (s *Service) footer(to Person, n Notice) string {
 		return "You get this email as one of those who run Innkeeper at " + s.cfg.PublicURL +
 			". Which emails you get, you choose there under Your account: " + s.cfg.PublicURL + "/console/account\n"
 	}
+	if slices.ContainsFunc(n.Kinds, func(k Kind) bool { return aboutTickets[k] != nil }) {
+		return "You get this email as one of those who look after the customers of " + to.CustomerName + " at " + s.cfg.PublicURL +
+			". Which emails you get, you choose there under Your account: " + s.cfg.PublicURL + "/console/account\n"
+	}
 	return "You get this email about the projects of " + to.CustomerName + " at " + s.cfg.PublicURL +
 		". Which emails you get, you choose there under Your account: " + s.cfg.PublicURL + "/panel/account\n"
 }
@@ -256,6 +265,28 @@ func (s *Service) SendToStaff(ctx context.Context, tx pgx.Tx, q *db.Queries, use
 		return false, err
 	}
 	return true, s.Write(ctx, tx, people[0], Notice{Subject: subject, Text: text, Kinds: []Kind{k}})
+}
+
+// SendToReseller is Send to those of a reseller's people who answer tickets, or with user to one of them.
+func (s *Service) SendToReseller(ctx context.Context, tx pgx.Tx, q *db.Queries, reseller, user uuid.UUID, k Kind, subject, text string) (bool, error) {
+	if ok, err := s.Emails(ctx, q); err != nil || !ok {
+		return false, err
+	}
+	people, err := s.people(ctx, q, &reseller, user)
+	if err != nil {
+		return false, err
+	}
+	sent := false
+	for _, p := range people {
+		if !p.Wants(k) {
+			continue
+		}
+		if err := s.Write(ctx, tx, p, Notice{Subject: subject, Text: text, Kinds: []Kind{k}}); err != nil {
+			return false, err
+		}
+		sent = true
+	}
+	return sent, nil
 }
 
 // Tell has an email sent to a customer's owners that they get whatever they chose. It

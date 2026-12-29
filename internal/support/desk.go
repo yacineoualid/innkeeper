@@ -16,6 +16,7 @@ import (
 	supportv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/support/v1"
 	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/plans"
 	"github.com/yacineoualid/innkeeper/internal/sales/form"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
@@ -30,7 +31,8 @@ const (
 func ticketMessage(r db.ListTicketsRow) *supportv1.Ticket {
 	t := r.Ticket
 	out := &supportv1.Ticket{
-		Id: t.ID.String(), Number: t.Number, Subject: t.Subject, Topic: keyOf(topics, t.Topic), State: keyOf(states, t.State), CustomerName: r.CustomerName, AskedBy: r.AskedByName, About: t.About,
+		ResellerName: r.ResellerName,
+		Id:           t.ID.String(), Number: t.Number, Subject: t.Subject, Topic: keyOf(topics, t.Topic), State: keyOf(states, t.State), CustomerName: r.CustomerName, AskedBy: r.AskedByName, About: t.About,
 		TakenBy: r.TakenByName, OnTop: t.OnTop, Down: r.Down, Since: timestamppb.New(t.Since), CreatedAt: timestamppb.New(t.CreatedAt), ChangedAt: timestamppb.New(t.ChangedAt),
 		Unsure: r.Unsure, LastMessageId: r.LastMessage.String(),
 	}
@@ -40,7 +42,7 @@ func ticketMessage(r db.ListTicketsRow) *supportv1.Ticket {
 	if r.LookLine != "" {
 		out.FirstLook = &supportv1.FirstLook{Line: r.LookLine, Language: r.LookLanguage, Topic: keyOf(topics, r.LookTopic), Urgent: r.LookUrgent}
 	}
-	for to, id := range map[*string]*uuid.UUID{&out.CustomerId: t.CustomerID, &out.ProjectId: t.ProjectID, &out.TakenById: t.TakenBy} {
+	for to, id := range map[*string]*uuid.UUID{&out.CustomerId: t.CustomerID, &out.ProjectId: t.ProjectID, &out.TakenById: t.TakenBy, &out.ResellerId: t.ResellerID} {
 		if id != nil {
 			*to = id.String()
 		}
@@ -70,7 +72,11 @@ func (s *Service) ListTickets(ctx context.Context, req *supportv1.ListTicketsReq
 		}
 		p.CustomerID = &id
 	}
-	rows, err := s.store.Queries().ListTickets(ctx, p)
+	q := s.store.Queries()
+	if p.Desk, p.ResellerID, err = desk(ctx, q, req); err != nil {
+		return nil, s.fail(ctx, "see whose tickets somebody lists", err)
+	}
+	rows, err := q.ListTickets(ctx, p)
 	if err != nil {
 		return nil, s.fail(ctx, "list the tickets", err)
 	}
@@ -82,14 +88,21 @@ func (s *Service) ListTickets(ctx context.Context, req *supportv1.ListTicketsReq
 }
 
 // CountTickets implements the DeskService.
-func (s *Service) CountTickets(ctx context.Context, _ *supportv1.CountTicketsRequest) (*supportv1.CountTicketsResponse, error) {
+func (s *Service) CountTickets(ctx context.Context, req *supportv1.CountTicketsRequest) (*supportv1.CountTicketsResponse, error) {
 	by, err := form.CallerOf(ctx)
 	if err != nil {
 		return nil, err
 	}
-	n, err := s.store.Queries().CountOpenTickets(ctx, by.User)
+	of, err := parseID(req.GetResellerId())
+	if err != nil {
+		return nil, err
+	}
+	n, err := s.store.Queries().CountOpenTickets(ctx, db.CountOpenTicketsParams{UserID: by.User, ResellerID: of})
 	if err != nil {
 		return nil, s.fail(ctx, "count the tickets", err)
+	}
+	if of != nil {
+		return &supportv1.CountTicketsResponse{Open: uint32(n.Open), Mine: uint32(n.Mine)}, nil //nolint:gosec // far below that
 	}
 	aside, err := s.store.Queries().CountSetAside(ctx)
 	if err != nil {
@@ -139,9 +152,11 @@ func (s *Service) ReadTicket(ctx context.Context, req *supportv1.ReadTicketReque
 		if err != nil {
 			return err
 		}
-		whole, err := q.WholeEmailsOf(ctx, id)
-		if err != nil {
-			return err
+		var whole []uuid.UUID
+		if !plans.Held(ctx) { // how it came to the host's mailbox is the host's
+			if whole, err = q.WholeEmailsOf(ctx, id); err != nil {
+				return err
+			}
 		}
 		files, err := filesIn(ctx, q, id)
 		if err != nil {
@@ -200,6 +215,9 @@ func (s *Service) ReadTicket(ctx context.Context, req *supportv1.ReadTicketReque
 			}
 			out.Drafts = append(out.Drafts, &supportv1.TicketDraft{Name: d.Name, At: timestamppb.New(d.UpdatedAt)})
 		}
+		if err := beyond(ctx, q, t, out); err != nil {
+			return err
+		}
 		after, err := q.TicketsAfter(ctx, id)
 		if err != nil {
 			return err
@@ -211,7 +229,7 @@ func (s *Service) ReadTicket(ctx context.Context, req *supportv1.ReadTicketReque
 			return nil
 		}
 		before, err := q.ListTickets(ctx, db.ListTicketsParams{ID: t.Follows, Most: 1})
-		if err == nil && len(before) > 0 {
+		if err == nil && len(before) > 0 && (t.ResellerID == nil || before[0].Ticket.ResellerID != nil && *before[0].Ticket.ResellerID == *t.ResellerID) {
 			out.Follows = &supportv1.TicketName{Id: before[0].Ticket.ID.String(), Number: before[0].Ticket.Number}
 		}
 		return err
@@ -255,9 +273,11 @@ func (s *Service) WriteTicket(ctx context.Context, req *supportv1.WriteTicketReq
 	}
 	out := &supportv1.WriteTicketResponse{}
 	err = s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
-		if _, err := q.GetCustomer(ctx, customer); store.IsNotFound(err) {
+		if c, err := q.GetCustomer(ctx, customer); store.IsNotFound(err) {
 			return form.Invalid("there is no such customer")
 		} else if err != nil {
+			return err
+		} else if err := answers(ctx, db.Ticket{ResellerID: c.ResellerID}); err != nil {
 			return err
 		}
 		if req.GetProjectId() != "" {
@@ -304,7 +324,7 @@ func (s *Service) WriteTicket(ctx context.Context, req *supportv1.WriteTicketReq
 
 var errNotTheirs = form.Invalid("this project is not this customer's")
 
-// locked locks a ticket for one of the staff.
+// locked locks a ticket for one of those who answer it.
 func locked(ctx context.Context, q *db.Queries, id string) (db.Ticket, error) {
 	at, err := ticketID(id)
 	if err != nil {
@@ -313,6 +333,9 @@ func locked(ctx context.Context, q *db.Queries, id string) (db.Ticket, error) {
 	t, err := q.LockTicket(ctx, at)
 	if t, err = whereItIs(ctx, q, t, err); store.IsNotFound(err) {
 		err = errNoTicket
+	}
+	if err == nil {
+		err = answers(ctx, t)
 	}
 	return t, err
 }
@@ -464,10 +487,6 @@ func (s *Service) KeepAnswer(ctx context.Context, req *supportv1.KeepAnswerReque
 
 // TakeTicket implements the DeskService.
 func (s *Service) TakeTicket(ctx context.Context, req *supportv1.TakeTicketRequest) (*supportv1.TakeTicketResponse, error) {
-	id, err := ticketID(req.GetId())
-	if err != nil {
-		return nil, err
-	}
 	var to *uuid.UUID
 	if req.GetUserId() != "" {
 		u, err := uuid.Parse(req.GetUserId())
@@ -476,21 +495,17 @@ func (s *Service) TakeTicket(ctx context.Context, req *supportv1.TakeTicketReque
 		}
 		to = &u
 	}
-	err = s.store.Tx(ctx, func(q *db.Queries) error {
+	err := s.store.Tx(ctx, func(q *db.Queries) error {
+		t, err := locked(ctx, q, req.GetId())
+		if err != nil {
+			return err
+		}
 		if to != nil {
-			row, err := q.HostRoleOf(ctx, *to)
-			if err != nil && !store.IsNotFound(err) {
+			if err := inTeam(ctx, q, t.ResellerID, *to); err != nil {
 				return err
 			}
-			if !(&auth.Principal{Role: row.Role}).Can(auth.PermSupportAnswer) {
-				return errNotStaff
-			}
 		}
-		n, err := q.SetTicketTaken(ctx, db.SetTicketTakenParams{ID: id, UserID: to})
-		if err == nil && n == 0 {
-			err = errNoTicket
-		}
-		return err
+		return q.SetTicketTaken(ctx, db.SetTicketTakenParams{ID: t.ID, UserID: to})
 	})
 	if err != nil {
 		return nil, s.fail(ctx, "give a ticket to somebody", err)
@@ -502,18 +517,17 @@ var errNotStaff = form.Invalid("this person does not answer tickets")
 
 // ChangeTicket implements the DeskService.
 func (s *Service) ChangeTicket(ctx context.Context, req *supportv1.ChangeTicketRequest) (*supportv1.ChangeTicketResponse, error) {
-	id, err := ticketID(req.GetId())
-	if err != nil {
-		return nil, err
-	}
 	topic, err := topicOf(req.GetTopic())
 	if err != nil {
 		return nil, err
 	}
-	n, err := s.store.Queries().ChangeTicket(ctx, db.ChangeTicketParams{ID: id, Topic: topic, OnTop: req.GetOnTop()})
-	if err == nil && n == 0 {
-		err = errNoTicket
-	}
+	err = s.store.Tx(ctx, func(q *db.Queries) error {
+		t, err := locked(ctx, q, req.GetId())
+		if err != nil {
+			return err
+		}
+		return q.ChangeTicket(ctx, db.ChangeTicketParams{ID: t.ID, Topic: topic, OnTop: req.GetOnTop()})
+	})
 	if err != nil {
 		return nil, s.fail(ctx, "change a ticket", err)
 	}

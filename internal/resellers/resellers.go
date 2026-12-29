@@ -418,6 +418,9 @@ func (s *Service) give(ctx context.Context, by caller, id uuid.UUID, to *uuid.UU
 		if err := s.cfg.Apply(ctx, tx, q, projects, s.cfg.Now()); err != nil {
 			return err
 		}
+		if _, err := q.TicketsGoAlong(ctx, db.TicketsGoAlongParams{CustomerID: id}); err != nil {
+			return err
+		}
 		org.ResellerID = to
 		if out.NewPasskeys, err = s.cfg.Brand(ctx, tx, q, org, brand); err != nil {
 			return err

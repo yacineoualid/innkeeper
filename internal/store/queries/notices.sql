@@ -5,7 +5,7 @@
 -- name: NoticePeople :many
 -- The staff in some roles, or with customer_id a customer's people, by address,
 -- with what they chose.
-SELECT u.id, u.email, m.role, o.id AS organization_id, o.name AS organization_name,
+SELECT u.id, u.email, m.role, o.id AS organization_id, o.name AS organization_name, EXISTS (SELECT 1 FROM resellers r WHERE r.organization_id = o.id)::boolean AS reseller,
     COALESCE(array_agg(c.kind) FILTER (WHERE c.wanted), '{}')::text[] AS wanted,
     COALESCE(array_agg(c.kind) FILTER (WHERE NOT c.wanted), '{}')::text[] AS unwanted
 FROM memberships m

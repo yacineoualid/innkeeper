@@ -5,6 +5,7 @@ package notices
 import (
 	"context"
 	"errors"
+	"slices"
 
 	"connectrpc.com/connect/v2"
 	"github.com/google/uuid"
@@ -18,7 +19,7 @@ import (
 var _ noticev1connect.NoticeServiceHandler = (*Service)(nil)
 
 // choices are the kinds that people can choose, in the order that they see: a
-// customer's people the first five.
+// customer's people the first five, and a reseller's also those about tickets, which are the last.
 var choices = []struct {
 	kind Kind
 	name noticev1.NoticeKind
@@ -38,7 +39,13 @@ var choices = []struct {
 	{TicketsMine, noticev1.NoticeKind_NOTICE_KIND_TICKETS_MINE},
 }
 
-const customersChoices = 5
+const (
+	customersChoices = 5
+	ticketChoices    = 4
+)
+
+// forCustomers are the choices of a customer's people.
+var forCustomers = slices.Concat(choices[:customersChoices], choices[len(choices)-ticketChoices:])
 
 // Register adds the service to the web API's server.
 func (s *Service) Register(server *connect.Server) {
@@ -82,7 +89,7 @@ func (s *Service) ListNoticeChoices(ctx context.Context, _ *noticev1.ListNoticeC
 			for _, me := range people {
 				m, offered := &noticev1.NoticePlace{}, choices
 				if at != nil {
-					m.CustomerId, m.CustomerName, offered = at.String(), me.CustomerName, choices[:customersChoices]
+					m.CustomerId, m.CustomerName, offered = at.String(), me.CustomerName, forCustomers
 				}
 				for _, c := range offered {
 					if !me.hears(c.kind) {
@@ -114,7 +121,7 @@ func (s *Service) SetNoticeChoice(ctx context.Context, req *noticev1.SetNoticeCh
 		if err != nil {
 			return nil, connect.NewError(connect.CodeNotFound, "you are not in this customer")
 		}
-		customer, offered = &id, choices[:customersChoices]
+		customer, offered = &id, forCustomers
 	}
 	var kind Kind
 	for _, c := range offered {
@@ -130,7 +137,7 @@ func (s *Service) SetNoticeChoice(ctx context.Context, req *noticev1.SetNoticeCh
 		if err != nil {
 			return err
 		}
-		if len(rows) == 0 || !(Person{Role: rows[0].Role, Customer: customer}).hears(kind) {
+		if len(rows) == 0 || !(Person{Role: rows[0].Role, Customer: customer, Reseller: rows[0].Reseller}).hears(kind) {
 			return connect.NewError(connect.CodeNotFound, "you get no such emails: they go to those whom they are about")
 		}
 		return q.SetNoticeChoice(ctx, db.SetNoticeChoiceParams{

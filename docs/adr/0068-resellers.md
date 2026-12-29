@@ -64,11 +64,12 @@ So the check that keeps customers apart can keep resellers apart, too. Those 69 
 ### Their name
 
 17. **A reseller can have one brand**, if their plan says so, and look after it: name, look, address for emails, name servers. Their customers belong to it. Without one, they see the host's.
-18. **What could harm others is checked more strictly than for the staff.** The address of the panel is taken only when it leads here already, so nobody keeps a name from its owner. The host's relay sends only for the domain of that address. A relay or a mailbox of theirs has to be on the internet, and not in the host's network.
+18. **What could harm others is checked more strictly than for the staff.** The address of the panel is taken only when it leads here already, so nobody keeps a name from its owner. The host's relay sends only for the domain of that address. A relay of theirs has to be on the internet, and not in the host's network.
 
 ### Tickets
 
 19. **A ticket goes to whoever looks after the customer.** The reseller's people answer under their brand. The host's staff see these tickets under a filter of its own, and are not counted as waiting for them.
+    A mailbox of a reseller's that the desk reads is left out for now: with a name of their own, answers by email go to the address of their brand, and without one they arrive in the ticket through the host's mailbox.
 20. **Pass it on.** From a ticket, a reseller asks the host. That is a new ticket between the two, with a link to the first. The customer hears nothing of it, and the answer comes from the reseller.
 
 ### Many at once
@@ -95,6 +96,7 @@ Each on top of the one before, as before.
 3. **What they may have**: plans for resellers, plans of resellers, projects, places, suspending.
 4. **The console for resellers**, and giving many at once, also those from an old server.
 5. **Their name and their tickets**: a brand, the stricter checks, the desk, passing on.
+   In two pull requests: first the name, then the tickets.
 6. **In the shop**, and when they do not pay.
 7. **Many domains at once.**
 8. **Threat note, guide, browser test, server checks.**

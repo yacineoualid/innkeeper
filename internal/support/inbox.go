@@ -535,6 +535,9 @@ func (s *Service) file(ctx context.Context, tx pgx.Tx, q *db.Queries, box db.Sup
 		return kept{}, err
 	}
 	if !isNew {
+		if err := arrives(ctx, q, t); err != nil {
+			return kept{}, err
+		}
 		if err := q.SetTicketState(ctx, db.SetTicketStateParams{ID: t.ID, State: stateOpen, Now: now}); err != nil {
 			return kept{}, err
 		}

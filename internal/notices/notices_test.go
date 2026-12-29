@@ -632,3 +632,73 @@ func TestSendTestWithoutRelay(t *testing.T) {
 		t.Error(err)
 	}
 }
+
+// TestReseller: whoever answers the customers of a reseller hears of their tickets, and chooses that
+// (ADR-0068, decision 19).
+func TestReseller(t *testing.T) {
+	h := newHarness(t)
+	h.saveRelay("s3cret")
+	one := func(sql string, args ...any) (id uuid.UUID) {
+		t.Helper()
+		if err := h.st.Pool().QueryRow(bg, sql, args...).Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	agency := one(`INSERT INTO organizations (name, kind) VALUES ('Agency', 'customer') RETURNING id`)
+	plan := one(`INSERT INTO plans (name, created_at, updated_at) VALUES ('Large', now(), now()) RETURNING id`)
+	plan = one(`INSERT INTO reseller_plans (name, largest_id, created_at, updated_at) VALUES ('Much', $1, now(), now()) RETURNING id`, plan)
+	one(`INSERT INTO resellers (organization_id, plan_id, since) VALUES ($1, $2, now()) RETURNING organization_id`, agency, plan)
+	people := map[string]uuid.UUID{}
+	for name, role := range map[string]string{"rosa": "owner", "max": "member", "lea": "read_only"} {
+		people[name] = one(`INSERT INTO users (email, name, webauthn_handle) VALUES ($1 || '@example.org', $1, $2) RETURNING id`, name, []byte(name))
+		one(`INSERT INTO memberships (user_id, organization_id, role) VALUES ($1, $2, $3) RETURNING user_id`, people[name], agency, role)
+	}
+	as := func(name string) context.Context {
+		return auth.WithPrincipal(bg, &auth.Principal{UserID: people[name]})
+	}
+	for name, want := range map[string]int{"rosa": 9, "max": 9, "lea": 5} {
+		res, err := h.svc.ListNoticeChoices(as(name), &noticev1.ListNoticeChoicesRequest{})
+		if err != nil || len(res.GetPlaces()) != 1 || len(res.GetPlaces()[0].GetChoices()) != want {
+			t.Errorf("%s: %v, %v", name, res, err)
+		}
+	}
+	send := func(to uuid.UUID, k Kind) string {
+		t.Helper()
+		h.events = nil
+		if err := h.st.TxPgx(bg, func(tx pgx.Tx, q *db.Queries) error {
+			_, err := h.svc.SendToReseller(bg, tx, q, agency, to, k, "Carl asks", "Hello\n")
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		had := len(h.relay.Emails())
+		for _, e := range h.events {
+			if err := h.svc.deliver(bg, e); err != nil {
+				t.Fatal(err)
+			}
+		}
+		var out []string
+		for _, m := range h.relay.Emails()[had:] {
+			name, _, _ := strings.Cut(m.To, "@")
+			out = append(out, name)
+			if !strings.Contains(m.Text, "one of those who look after the customers of Agency") || !strings.Contains(m.Text, "/console/account") {
+				t.Errorf("%s got %q", name, m.Text)
+			}
+		}
+		return strings.Join(out, " ")
+	}
+	if got := send(uuid.Nil, TicketsOther); got != "max rosa" {
+		t.Errorf("a ticket is told to %q", got)
+	}
+	if _, err := h.svc.SetNoticeChoice(as("max"), &noticev1.SetNoticeChoiceRequest{CustomerId: agency.String(), Kind: noticev1.NoticeKind_NOTICE_KIND_TICKETS_OTHER}); err != nil {
+		t.Fatal(err)
+	}
+	if got := send(uuid.Nil, TicketsOther) + ", " + send(people["max"], TicketsMine) + ", " + send(people["lea"], TicketsMine); got != "rosa, max, " {
+		t.Errorf("then %q", got)
+	}
+	_, err := h.svc.SetNoticeChoice(as("lea"), &noticev1.SetNoticeChoiceRequest{CustomerId: agency.String(), Kind: noticev1.NoticeKind_NOTICE_KIND_TICKETS_OTHER, Wanted: true})
+	if connect.CodeOf(err) != connect.CodeNotFound {
+		t.Errorf("Lea chooses: %v", err)
+	}
+}

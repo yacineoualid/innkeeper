@@ -669,7 +669,9 @@ type ReadMyTicketResponse struct {
 	Ticket   *MyTicket              `protobuf:"bytes,1,opt,name=ticket,proto3" json:"ticket,omitempty"`
 	Messages []*MyMessage           `protobuf:"bytes,2,rep,name=messages,proto3" json:"messages,omitempty"`
 	// The one before it, if the caller may read that.
-	Follows       *TicketName `protobuf:"bytes,3,opt,name=follows,proto3" json:"follows,omitempty"`
+	Follows *TicketName `protobuf:"bytes,3,opt,name=follows,proto3" json:"follows,omitempty"`
+	// The one about which the caller's people ask here, as a reseller (ADR-0068).
+	PassedFrom    *TicketName `protobuf:"bytes,4,opt,name=passed_from,json=passedFrom,proto3" json:"passed_from,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -721,6 +723,13 @@ func (x *ReadMyTicketResponse) GetMessages() []*MyMessage {
 func (x *ReadMyTicketResponse) GetFollows() *TicketName {
 	if x != nil {
 		return x.Follows
+	}
+	return nil
+}
+
+func (x *ReadMyTicketResponse) GetPassedFrom() *TicketName {
+	if x != nil {
+		return x.PassedFrom
 	}
 	return nil
 }
@@ -1387,11 +1396,13 @@ const file_innkeeper_support_v1_help_proto_rawDesc = "" +
 	"changed_at\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\tchangedAt\x12\x14\n" +
 	"\x05rated\x18\r \x01(\bR\x05rated\"%\n" +
 	"\x13ReadMyTicketRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\"\xc7\x01\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"\x8a\x02\n" +
 	"\x14ReadMyTicketResponse\x126\n" +
 	"\x06ticket\x18\x01 \x01(\v2\x1e.innkeeper.support.v1.MyTicketR\x06ticket\x12;\n" +
 	"\bmessages\x18\x02 \x03(\v2\x1f.innkeeper.support.v1.MyMessageR\bmessages\x12:\n" +
-	"\afollows\x18\x03 \x01(\v2 .innkeeper.support.v1.TicketNameR\afollows\"4\n" +
+	"\afollows\x18\x03 \x01(\v2 .innkeeper.support.v1.TicketNameR\afollows\x12A\n" +
+	"\vpassed_from\x18\x04 \x01(\v2 .innkeeper.support.v1.TicketNameR\n" +
+	"passedFrom\"4\n" +
 	"\n" +
 	"TicketName\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
@@ -1510,28 +1521,29 @@ var file_innkeeper_support_v1_help_proto_depIdxs = []int32{
 	8,  // 9: innkeeper.support.v1.ReadMyTicketResponse.ticket:type_name -> innkeeper.support.v1.MyTicket
 	12, // 10: innkeeper.support.v1.ReadMyTicketResponse.messages:type_name -> innkeeper.support.v1.MyMessage
 	11, // 11: innkeeper.support.v1.ReadMyTicketResponse.follows:type_name -> innkeeper.support.v1.TicketName
-	21, // 12: innkeeper.support.v1.MyMessage.at:type_name -> google.protobuf.Timestamp
-	22, // 13: innkeeper.support.v1.MyMessage.files:type_name -> innkeeper.support.v1.TicketFile
-	0,  // 14: innkeeper.support.v1.AskForHelpRequest.topic:type_name -> innkeeper.support.v1.TicketTopic
-	2,  // 15: innkeeper.support.v1.HelpService.ReadHelp:input_type -> innkeeper.support.v1.ReadHelpRequest
-	6,  // 16: innkeeper.support.v1.HelpService.ListMyTickets:input_type -> innkeeper.support.v1.ListMyTicketsRequest
-	9,  // 17: innkeeper.support.v1.HelpService.ReadMyTicket:input_type -> innkeeper.support.v1.ReadMyTicketRequest
-	13, // 18: innkeeper.support.v1.HelpService.AskForHelp:input_type -> innkeeper.support.v1.AskForHelpRequest
-	15, // 19: innkeeper.support.v1.HelpService.AnswerMyTicket:input_type -> innkeeper.support.v1.AnswerMyTicketRequest
-	17, // 20: innkeeper.support.v1.HelpService.CloseMyTicket:input_type -> innkeeper.support.v1.CloseMyTicketRequest
-	19, // 21: innkeeper.support.v1.HelpService.RateMyTicket:input_type -> innkeeper.support.v1.RateMyTicketRequest
-	3,  // 22: innkeeper.support.v1.HelpService.ReadHelp:output_type -> innkeeper.support.v1.ReadHelpResponse
-	7,  // 23: innkeeper.support.v1.HelpService.ListMyTickets:output_type -> innkeeper.support.v1.ListMyTicketsResponse
-	10, // 24: innkeeper.support.v1.HelpService.ReadMyTicket:output_type -> innkeeper.support.v1.ReadMyTicketResponse
-	14, // 25: innkeeper.support.v1.HelpService.AskForHelp:output_type -> innkeeper.support.v1.AskForHelpResponse
-	16, // 26: innkeeper.support.v1.HelpService.AnswerMyTicket:output_type -> innkeeper.support.v1.AnswerMyTicketResponse
-	18, // 27: innkeeper.support.v1.HelpService.CloseMyTicket:output_type -> innkeeper.support.v1.CloseMyTicketResponse
-	20, // 28: innkeeper.support.v1.HelpService.RateMyTicket:output_type -> innkeeper.support.v1.RateMyTicketResponse
-	22, // [22:29] is the sub-list for method output_type
-	15, // [15:22] is the sub-list for method input_type
-	15, // [15:15] is the sub-list for extension type_name
-	15, // [15:15] is the sub-list for extension extendee
-	0,  // [0:15] is the sub-list for field type_name
+	11, // 12: innkeeper.support.v1.ReadMyTicketResponse.passed_from:type_name -> innkeeper.support.v1.TicketName
+	21, // 13: innkeeper.support.v1.MyMessage.at:type_name -> google.protobuf.Timestamp
+	22, // 14: innkeeper.support.v1.MyMessage.files:type_name -> innkeeper.support.v1.TicketFile
+	0,  // 15: innkeeper.support.v1.AskForHelpRequest.topic:type_name -> innkeeper.support.v1.TicketTopic
+	2,  // 16: innkeeper.support.v1.HelpService.ReadHelp:input_type -> innkeeper.support.v1.ReadHelpRequest
+	6,  // 17: innkeeper.support.v1.HelpService.ListMyTickets:input_type -> innkeeper.support.v1.ListMyTicketsRequest
+	9,  // 18: innkeeper.support.v1.HelpService.ReadMyTicket:input_type -> innkeeper.support.v1.ReadMyTicketRequest
+	13, // 19: innkeeper.support.v1.HelpService.AskForHelp:input_type -> innkeeper.support.v1.AskForHelpRequest
+	15, // 20: innkeeper.support.v1.HelpService.AnswerMyTicket:input_type -> innkeeper.support.v1.AnswerMyTicketRequest
+	17, // 21: innkeeper.support.v1.HelpService.CloseMyTicket:input_type -> innkeeper.support.v1.CloseMyTicketRequest
+	19, // 22: innkeeper.support.v1.HelpService.RateMyTicket:input_type -> innkeeper.support.v1.RateMyTicketRequest
+	3,  // 23: innkeeper.support.v1.HelpService.ReadHelp:output_type -> innkeeper.support.v1.ReadHelpResponse
+	7,  // 24: innkeeper.support.v1.HelpService.ListMyTickets:output_type -> innkeeper.support.v1.ListMyTicketsResponse
+	10, // 25: innkeeper.support.v1.HelpService.ReadMyTicket:output_type -> innkeeper.support.v1.ReadMyTicketResponse
+	14, // 26: innkeeper.support.v1.HelpService.AskForHelp:output_type -> innkeeper.support.v1.AskForHelpResponse
+	16, // 27: innkeeper.support.v1.HelpService.AnswerMyTicket:output_type -> innkeeper.support.v1.AnswerMyTicketResponse
+	18, // 28: innkeeper.support.v1.HelpService.CloseMyTicket:output_type -> innkeeper.support.v1.CloseMyTicketResponse
+	20, // 29: innkeeper.support.v1.HelpService.RateMyTicket:output_type -> innkeeper.support.v1.RateMyTicketResponse
+	23, // [23:30] is the sub-list for method output_type
+	16, // [16:23] is the sub-list for method input_type
+	16, // [16:16] is the sub-list for extension type_name
+	16, // [16:16] is the sub-list for extension extendee
+	0,  // [0:16] is the sub-list for field type_name
 }
 
 func init() { file_innkeeper_support_v1_help_proto_init() }

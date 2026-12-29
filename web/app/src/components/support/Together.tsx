@@ -5,6 +5,7 @@ import { useTransport } from "@connectrpc/connect-query";
 import { type AnswerTogetherResponse, BesideService, type Ticket } from "@innkeeper/api";
 import { Button, Checkbox, Notice, TextArea } from "@innkeeper/ui";
 import { type FormEvent, useState } from "react";
+import { useSide } from "../../lib/side.tsx";
 import { useAction } from "../domains/useAction.ts";
 import { PutPage } from "./Pages.tsx";
 import { PutIn, wordsHint } from "./Saved.tsx";
@@ -19,6 +20,7 @@ export function Together({
   onDone: () => Promise<unknown>;
   onCancel: () => void;
 }) {
+  const { staff } = useSide();
   const client = createClient(BesideService, useTransport());
   const [text, setText] = useState("");
   const [close, setClose] = useState(false);
@@ -64,7 +66,7 @@ export function Together({
           : `For ${tickets.map((t) => t.subject).join(", ")}`}
       </p>
       <PutIn ticketId="" text={text} onText={setText} />
-      <PutPage text={text} onText={setText} />
+      {staff && <PutPage text={text} onText={setText} />}
       <TextArea
         label="The answer for each"
         hint={wordsHint}

@@ -6,6 +6,7 @@ import { BesideService, type SavedAnswer } from "@innkeeper/api";
 import { Button, Card, Field, Notice, SelectField, TextArea } from "@innkeeper/ui";
 import { type FormEvent, useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
+import { useSide } from "../../lib/side.tsx";
 import { useAction } from "../domains/useAction.ts";
 
 const languages: Record<string, string> = { en: "English", de: "German" };
@@ -32,7 +33,8 @@ export function PutIn({
   text: string;
   onText: (text: string) => void;
 }) {
-  const { data } = useQuery(BesideService.method.listSavedAnswers, { ticketId });
+  const { resellerId } = useSide();
+  const { data } = useQuery(BesideService.method.listSavedAnswers, { ticketId, resellerId });
   const answers = data?.answers ?? [];
   if (answers.length === 0) return null;
   return (
@@ -60,9 +62,10 @@ export function leftIn(text: string): string[] {
   return Object.keys(words).filter((w) => text.includes(w));
 }
 
-/** The answers that the staff write often. */
+/** The answers that the staff write often, or a reseller's people. */
 export function SavedAnswers() {
-  const { data, error, refetch } = useQuery(BesideService.method.listSavedAnswers, {});
+  const { resellerId } = useSide();
+  const { data, error, refetch } = useQuery(BesideService.method.listSavedAnswers, { resellerId });
   const [open, setOpen] = useState<string>();
   const answers = data?.answers ?? [];
   const done = async () => {
@@ -123,6 +126,7 @@ function Edit({
   onDone: () => Promise<unknown>;
   onCancel: () => void;
 }) {
+  const { resellerId, staff } = useSide();
   const client = createClient(BesideService, useTransport());
   const [name, setName] = useState(a?.name ?? "");
   const [language, setLanguage] = useState(a?.language ?? "en");
@@ -135,7 +139,10 @@ function Edit({
       onSubmit={(e: FormEvent) => {
         e.preventDefault();
         void run("save", () =>
-          client.saveSavedAnswer({ answer: { id: a?.id ?? "", name, language, text } }),
+          client.saveSavedAnswer({
+            answer: { id: a?.id ?? "", name, language, text },
+            resellerId,
+          }),
         );
       }}
       className="flex flex-col gap-4"
@@ -143,7 +150,7 @@ function Edit({
       <div className="grid items-start gap-4 sm:grid-cols-[1fr_auto]">
         <Field
           label="Name"
-          hint="Only the staff read it."
+          hint={`Only ${staff ? "the staff read" : "your team reads"} it.`}
           required
           maxLength={100}
           autoComplete="off"
@@ -180,7 +187,9 @@ function Edit({
         {a && (
           <Button
             busy={busy === "delete"}
-            onClick={() => void run("delete", () => client.deleteSavedAnswer({ id: a.id }))}
+            onClick={() =>
+              void run("delete", () => client.deleteSavedAnswer({ id: a.id, resellerId }))
+            }
           >
             Delete it
           </Button>

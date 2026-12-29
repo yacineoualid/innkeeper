@@ -19,17 +19,19 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { type FormEvent, type RefObject, useCallback, useEffect, useRef, useState } from "react";
 import { errorMessage } from "../../lib/errors.ts";
 import { formatTime } from "../../lib/format.ts";
-import { deskStates, topicLabels, topics } from "../../lib/support.ts";
+import { useSide } from "../../lib/side.tsx";
+import { topicLabels, topics } from "../../lib/support.ts";
 import { Draft } from "../ai/Draft.tsx";
 import { FirstLookLine, OtherTopic, Summary } from "../ai/FirstLook.tsx";
 import { useAction } from "../domains/useAction.ts";
 import { useStepUp } from "../StepUp.tsx";
 import { Beside, useBeside } from "./Beside.tsx";
 import { ByEmail, WhoseIsIt, Writers } from "./ByEmail.tsx";
-import { whoOf } from "./Desk.tsx";
+import { deskState, whoOf } from "./Desk.tsx";
 import { AddFiles, FilesOf, filesWait, useAddedFiles } from "./Files.tsx";
 import { type From, Message, Messages } from "./Messages.tsx";
 import { PutPage } from "./Pages.tsx";
+import { PassOn } from "./PassOn.tsx";
 import { leftIn, PutIn } from "./Saved.tsx";
 
 type Desk = Client<typeof DeskService>;
@@ -41,10 +43,10 @@ const fromOf: Record<TicketMessageKind, From> = {
   [TicketMessageKind.NOTE]: "note",
 };
 
-/** One ticket, for the staff. */
+/** One ticket, for those who answer it, and for the staff who read what a reseller answers. */
 export function DeskTicket({
   id,
-  canAnswer,
+  canAnswer: mayAnswer,
   canLook,
   canBill,
   canWrite = false,
@@ -60,6 +62,7 @@ export function DeskTicket({
   canWrite?: boolean;
   myId: string | undefined;
 }) {
+  const { staff } = useSide();
   // Keeps the answer that somebody has begun.
   const keep = useRef(async () => {});
   const desk = createClient(DeskService, useTransport());
@@ -90,9 +93,17 @@ export function DeskTicket({
   // What is there from before has no draft that was kept since.
   if (!data?.ticket || !isFetchedAfterMount) return <p className="text-fg-muted">Loading…</p>;
   const t = data.ticket;
-  const state = deskStates[t.state];
+  const state = deskState(t, staff);
+  // Two who answer know nothing of each other.
+  const canAnswer = mayAnswer && (!staff || t.resellerId === "");
   return (
     <div className="flex flex-col gap-6">
+      {staff && t.resellerId !== "" && (
+        <Notice tone="info">
+          {t.resellerName} looks after this customer, and answers here. Write to them if something
+          is to change.
+        </Notice>
+      )}
       <div className="flex flex-col gap-2">
         <p>{back}</p>
         <div className="flex flex-wrap items-center gap-3">
@@ -119,7 +130,7 @@ export function DeskTicket({
           />
         )}
       </div>
-      {canAnswer && <Summary ticketId={t.id} messages={data.messages.length} />}
+      {canAnswer && staff && <Summary ticketId={t.id} messages={data.messages.length} />}
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_20rem] xl:items-start">
         <div className="flex min-w-0 flex-col gap-6">
           <Messages>
@@ -130,7 +141,7 @@ export function DeskTicket({
                 name={m.name || "Somebody who left"}
                 about={
                   m.kind === TicketMessageKind.NOTE
-                    ? "noted for the staff"
+                    ? `noted for ${!staff ? "your team" : t.resellerId ? "their team" : "the staff"}`
                     : m.kind === TicketMessageKind.STAFF
                       ? "answered"
                       : m.sender
@@ -169,8 +180,12 @@ export function DeskTicket({
             <>
               {!t.customerId && <WhoseIsIt data={data} onChange={refetch} />}
               <Answer key={t.id} data={data} ticket={t} keep={keep} onDone={refetch} />
+              {!staff && <PassOn data={data} ticket={t} canAnswer onDone={refetch} />}
               <Manage data={data} ticket={t} myId={myId} onDone={refetch} />
             </>
+          )}
+          {!canAnswer && !staff && (
+            <PassOn data={data} ticket={t} canAnswer={false} onDone={refetch} />
           )}
         </div>
         <aside aria-label="Who asks" className="min-w-0">
@@ -259,6 +274,9 @@ function Before({ data }: { data: ReadTicketResponse }) {
   const all = [
     ...(data.follows ? [{ ...data.follows, what: "It goes on from" }] : []),
     ...data.followedBy.map((f) => ({ ...f, what: "It goes on in" })),
+    ...(data.passedFrom
+      ? [{ ...data.passedFrom, what: "It is about something that a customer of theirs asked:" }]
+      : []),
   ];
   if (all.length === 0) return null;
   return (
@@ -321,6 +339,7 @@ function Answer({
   keep: RefObject<() => Promise<void>>;
   onDone: () => Promise<unknown>;
 }) {
+  const { staff } = useSide();
   const transport = useTransport();
   const [desk] = useState(() => createClient(DeskService, transport));
   const queries = useQueryClient();
@@ -337,6 +356,7 @@ function Answer({
   useEffect(() => {
     keep.current = keepNow;
   }, [keep, keepNow]);
+  const noteFor = `A note for ${staff ? "the staff" : "your team"}`;
   const writing = text.trim() !== "";
   const since = data.messages.slice(data.messages.findIndex((m) => m.id === seen) + 1);
   const news = writing ? since.findLast((m) => !m.mine) : undefined;
@@ -366,7 +386,7 @@ function Answer({
       added.clear();
     });
   return (
-    <Card title={notes ? "A note for the staff" : "Your answer"}>
+    <Card title={notes ? noteFor : "Your answer"}>
       <div className="flex flex-col gap-4">
         {data.drafts.map((d) => (
           <Notice key={d.name} tone="warning">
@@ -375,7 +395,7 @@ function Answer({
         ))}
         {notes ? (
           <form
-            aria-label="A note for the staff"
+            aria-label={noteFor}
             onSubmit={(e: FormEvent) => {
               e.preventDefault();
               void run("note", async () => {
@@ -387,7 +407,11 @@ function Answer({
             className="flex flex-col gap-3 rounded-lg border border-warning bg-warning-soft p-4"
           >
             <TextArea
-              label="Only the staff read this"
+              label={
+                staff
+                  ? "Only the staff read this"
+                  : "Only your team and your host’s staff read this"
+              }
               required
               rows={4}
               maxLength={20_000}
@@ -430,9 +454,9 @@ function Answer({
               onChange={(e) => setText(e.target.value)}
               onPaste={added.paste}
             />
-            <Draft ticketId={t.id} text={text} onText={setText} />
+            {staff && <Draft ticketId={t.id} text={text} onText={setText} />}
             <PutIn ticketId={t.id} text={text} onText={setText} />
-            <PutPage text={text} onText={setText} />
+            {staff && <PutPage text={text} onText={setText} />}
             {leftIn(text).length > 0 && (
               <p className="text-sm text-warning-fg">
                 Nobody knows what to put in for {leftIn(text).join(" and ")}. Write it yourself.
@@ -517,7 +541,13 @@ function Manage({
   const queries = useQueryClient();
   const stepUp = useStepUp();
   const navigate = useNavigate();
-  const members = useQuery(TeamService.method.listMembers, {}).data?.members ?? [];
+  const { staff } = useSide();
+  const members = useQuery(TeamService.method.listMembers, {}, { enabled: staff }).data?.members;
+  const takers = staff
+    ? (members ?? [])
+        .filter((m) => m.role !== "auditor")
+        .map((m) => ({ userId: m.user?.id ?? "", name: m.user?.name ?? "" }))
+    : data.takers;
   const [asked, setAsked] = useState<"delete" | "join">();
   const others = useBeside(t.id).data?.others ?? [];
   const [busy, setBusy] = useState("");
@@ -550,16 +580,14 @@ function Manage({
             }
           >
             <option value="">Nobody</option>
-            {t.takenById && !members.some((m) => m.user?.id === t.takenById) && (
+            {t.takenById && !takers.some((p) => p.userId === t.takenById) && (
               <option value={t.takenById}>{t.takenBy}</option>
             )}
-            {members
-              .filter((m) => m.role !== "auditor")
-              .map((m) => (
-                <option key={m.user?.id} value={m.user?.id}>
-                  {m.user?.id === myId ? `${m.user?.name} (you)` : m.user?.name}
-                </option>
-              ))}
+            {takers.map((p) => (
+              <option key={p.userId} value={p.userId}>
+                {p.userId === myId ? `${p.name} (you)` : p.name}
+              </option>
+            ))}
           </SelectField>
           <SelectField
             label="About"

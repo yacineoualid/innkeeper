@@ -91,7 +91,9 @@ export function EmailChoices() {
           <fieldset key={place.customerId} className="flex flex-col gap-4">
             <legend className="mb-3 font-medium">
               {place.customerId
-                ? `About the projects of ${place.customerName}`
+                ? place.choices.some((c) => c.kind === NoticeKind.TICKETS_MINE)
+                  ? `About the projects and the customers of ${place.customerName}`
+                  : `About the projects of ${place.customerName}`
                 : "About your servers and your own projects"}
             </legend>
             {place.choices.map((c) => {

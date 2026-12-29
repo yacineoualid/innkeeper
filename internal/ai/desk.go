@@ -59,8 +59,10 @@ type HelpPage struct{ Title, Address, Text string }
 
 var (
 	errNoTicket = connect.NewError(connect.CodeNotFound, "there is no such ticket")
-	errUnusable = connect.NewError(connect.CodeUnavailable, "the model's answer cannot be used; try again")
-	errDeskOff  = connect.NewError(connect.CodeFailedPrecondition, "nobody has turned on AI for the support desk")
+	// What the customers of others write does not go to a provider whom the host has chosen.
+	errResellers = connect.NewError(connect.CodeFailedPrecondition, "a reseller answers this ticket")
+	errUnusable  = connect.NewError(connect.CodeUnavailable, "the model's answer cannot be used; try again")
+	errDeskOff   = connect.NewError(connect.CodeFailedPrecondition, "nobody has turned on AI for the support desk")
 )
 
 // draftForm is an answer as a JSON schema.
@@ -296,10 +298,13 @@ func (s *Service) deskTicket(ctx context.Context, q *db.Queries, id uuid.UUID) (
 		return nil, err
 	}
 	t := d.row.Ticket
+	if t.ResellerID != nil {
+		return nil, errResellers
+	}
 	if d.messages, err = q.AiTicketMessages(ctx, t.ID); err != nil {
 		return nil, err
 	}
-	if d.saved, err = q.ListSavedAnswers(ctx, t.Language); err != nil {
+	if d.saved, err = q.ListSavedAnswers(ctx, db.ListSavedAnswersParams{Language: t.Language}); err != nil {
 		return nil, err
 	}
 	if t.CustomerID != nil {

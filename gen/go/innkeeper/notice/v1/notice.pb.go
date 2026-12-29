@@ -53,11 +53,11 @@ const (
 	// projects.
 	NoticeKind_NOTICE_KIND_REPORTS NoticeKind = 9
 	// Somebody asks for help (ADR-0054): because something does not work, about bills and contracts,
-	// or about something else. Only for the staff.
+	// or about something else. Only for those who answer: the staff, and the people of a reseller.
 	NoticeKind_NOTICE_KIND_TICKETS_TROUBLE NoticeKind = 10
 	NoticeKind_NOTICE_KIND_TICKETS_BILLING NoticeKind = 11
 	NoticeKind_NOTICE_KIND_TICKETS_OTHER   NoticeKind = 12
-	// Something new in a ticket that one looks after. Only for the staff.
+	// Something new in a ticket that one looks after. Only for those who answer.
 	NoticeKind_NOTICE_KIND_TICKETS_MINE NoticeKind = 13
 )
 

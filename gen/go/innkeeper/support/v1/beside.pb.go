@@ -894,7 +894,9 @@ func (x *SavedAnswer) GetText() string {
 type ListSavedAnswersRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Fills in the words for this ticket. Empty for the answers as they were saved.
-	TicketId      string `protobuf:"bytes,1,opt,name=ticket_id,json=ticketId,proto3" json:"ticket_id,omitempty"`
+	TicketId string `protobuf:"bytes,1,opt,name=ticket_id,json=ticketId,proto3" json:"ticket_id,omitempty"`
+	// Whose answers; empty for those of whoever answers the ticket, or for the host's.
+	ResellerId    string `protobuf:"bytes,2,opt,name=reseller_id,json=resellerId,proto3" json:"reseller_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -932,6 +934,13 @@ func (*ListSavedAnswersRequest) Descriptor() ([]byte, []int) {
 func (x *ListSavedAnswersRequest) GetTicketId() string {
 	if x != nil {
 		return x.TicketId
+	}
+	return ""
+}
+
+func (x *ListSavedAnswersRequest) GetResellerId() string {
+	if x != nil {
+		return x.ResellerId
 	}
 	return ""
 }
@@ -981,8 +990,10 @@ func (x *ListSavedAnswersResponse) GetAnswers() []*SavedAnswer {
 }
 
 type SaveSavedAnswerRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Answer        *SavedAnswer           `protobuf:"bytes,1,opt,name=answer,proto3" json:"answer,omitempty"`
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Answer *SavedAnswer           `protobuf:"bytes,1,opt,name=answer,proto3" json:"answer,omitempty"`
+	// Whose it is; empty for the host's.
+	ResellerId    string `protobuf:"bytes,2,opt,name=reseller_id,json=resellerId,proto3" json:"reseller_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1022,6 +1033,13 @@ func (x *SaveSavedAnswerRequest) GetAnswer() *SavedAnswer {
 		return x.Answer
 	}
 	return nil
+}
+
+func (x *SaveSavedAnswerRequest) GetResellerId() string {
+	if x != nil {
+		return x.ResellerId
+	}
+	return ""
 }
 
 type SaveSavedAnswerResponse struct {
@@ -1071,6 +1089,7 @@ func (x *SaveSavedAnswerResponse) GetId() string {
 type DeleteSavedAnswerRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	ResellerId    string                 `protobuf:"bytes,2,opt,name=reseller_id,json=resellerId,proto3" json:"reseller_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1108,6 +1127,13 @@ func (*DeleteSavedAnswerRequest) Descriptor() ([]byte, []int) {
 func (x *DeleteSavedAnswerRequest) GetId() string {
 	if x != nil {
 		return x.Id
+	}
+	return ""
+}
+
+func (x *DeleteSavedAnswerRequest) GetResellerId() string {
+	if x != nil {
+		return x.ResellerId
 	}
 	return ""
 }
@@ -1152,9 +1178,9 @@ var File_innkeeper_support_v1_beside_proto protoreflect.FileDescriptor
 
 const file_innkeeper_support_v1_beside_proto_rawDesc = "" +
 	"\n" +
-	"!innkeeper/support/v1/beside.proto\x12\x14innkeeper.support.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"innkeeper/options/v1/options.proto\x1a\x1einnkeeper/sales/v1/money.proto\x1a\x1finnkeeper/support/v1/desk.proto\"0\n" +
-	"\x11ReadBesideRequest\x12\x1b\n" +
-	"\tticket_id\x18\x01 \x01(\tR\bticketId\"\xd6\x03\n" +
+	"!innkeeper/support/v1/beside.proto\x12\x14innkeeper.support.v1\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"innkeeper/options/v1/options.proto\x1a\x1einnkeeper/sales/v1/money.proto\x1a\x1finnkeeper/support/v1/desk.proto\"6\n" +
+	"\x11ReadBesideRequest\x12!\n" +
+	"\tticket_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x17R\bticketId\"\xd6\x03\n" +
 	"\x12ReadBesideResponse\x12A\n" +
 	"\x0ecustomer_since\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\rcustomerSince\x124\n" +
 	"\x06others\x18\x02 \x03(\v2\x1c.innkeeper.support.v1.TicketR\x06others\x12?\n" +
@@ -1164,9 +1190,9 @@ const file_innkeeper_support_v1_beside_proto_rawDesc = "" +
 	"\n" +
 	"late_bills\x18\x06 \x03(\v2 .innkeeper.support.v1.BesideBillR\tlateBills\x12#\n" +
 	"\rmore_projects\x18\a \x01(\rR\fmoreProjects\x12!\n" +
-	"\fmore_domains\x18\b \x01(\rR\vmoreDomains\"4\n" +
-	"\x15ReadBesideJobsRequest\x12\x1b\n" +
-	"\tticket_id\x18\x01 \x01(\tR\bticketId\"s\n" +
+	"\fmore_domains\x18\b \x01(\rR\vmoreDomains\":\n" +
+	"\x15ReadBesideJobsRequest\x12!\n" +
+	"\tticket_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x17R\bticketId\"s\n" +
 	"\x16ReadBesideJobsResponse\x12?\n" +
 	"\btroubles\x18\x01 \x03(\v2#.innkeeper.support.v1.BesideTroubleR\btroubles\x12\x18\n" +
 	"\aunknown\x18\x02 \x03(\tR\aunknown\"\xab\x01\n" +
@@ -1193,47 +1219,56 @@ const file_innkeeper_support_v1_beside_proto_rawDesc = "" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
 	"\x06number\x18\x02 \x01(\tR\x06number\x121\n" +
 	"\x06due_on\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\x05dueOn\x12-\n" +
-	"\x04owed\x18\x04 \x01(\v2\x19.innkeeper.sales.v1.MoneyR\x04owed\"F\n" +
-	"\x12JoinTicketsRequest\x12\x17\n" +
-	"\afrom_id\x18\x01 \x01(\tR\x06fromId\x12\x17\n" +
-	"\ainto_id\x18\x02 \x01(\tR\x06intoId\"\x15\n" +
-	"\x13JoinTicketsResponse\"B\n" +
+	"\x04owed\x18\x04 \x01(\v2\x19.innkeeper.sales.v1.MoneyR\x04owed\"R\n" +
+	"\x12JoinTicketsRequest\x12\x1d\n" +
+	"\afrom_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x17R\x06fromId\x12\x1d\n" +
+	"\ainto_id\x18\x02 \x01(\tB\x04\x98\xf4\x18\x17R\x06intoId\"\x15\n" +
+	"\x13JoinTicketsResponse\"N\n" +
 	"\n" +
-	"TicketSeen\x12\x1b\n" +
-	"\tticket_id\x18\x01 \x01(\tR\bticketId\x12\x17\n" +
-	"\aseen_id\x18\x02 \x01(\tR\x06seenId\"}\n" +
+	"TicketSeen\x12!\n" +
+	"\tticket_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x17R\bticketId\x12\x1d\n" +
+	"\aseen_id\x18\x02 \x01(\tB\x04\x98\xf4\x18\n" +
+	"R\x06seenId\"}\n" +
 	"\x15AnswerTogetherRequest\x12:\n" +
 	"\atickets\x18\x01 \x03(\v2 .innkeeper.support.v1.TicketSeenR\atickets\x12\x12\n" +
 	"\x04text\x18\x02 \x01(\tR\x04text\x12\x14\n" +
 	"\x05close\x18\x03 \x01(\bR\x05close\"O\n" +
 	"\x16AnswerTogetherResponse\x12\x1a\n" +
 	"\banswered\x18\x01 \x01(\rR\banswered\x12\x19\n" +
-	"\bleft_out\x18\x02 \x03(\tR\aleftOut\"a\n" +
-	"\vSavedAnswer\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\bleft_out\x18\x02 \x03(\tR\aleftOut\"g\n" +
+	"\vSavedAnswer\x12\x14\n" +
+	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\n" +
+	"R\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1a\n" +
 	"\blanguage\x18\x03 \x01(\tR\blanguage\x12\x12\n" +
-	"\x04text\x18\x04 \x01(\tR\x04text\"6\n" +
-	"\x17ListSavedAnswersRequest\x12\x1b\n" +
-	"\tticket_id\x18\x01 \x01(\tR\bticketId\"W\n" +
+	"\x04text\x18\x04 \x01(\tR\x04text\"c\n" +
+	"\x17ListSavedAnswersRequest\x12!\n" +
+	"\tticket_id\x18\x01 \x01(\tB\x04\x98\xf4\x18\x17R\bticketId\x12%\n" +
+	"\vreseller_id\x18\x02 \x01(\tB\x04\x98\xf4\x18\x14R\n" +
+	"resellerId\"W\n" +
 	"\x18ListSavedAnswersResponse\x12;\n" +
-	"\aanswers\x18\x01 \x03(\v2!.innkeeper.support.v1.SavedAnswerR\aanswers\"S\n" +
+	"\aanswers\x18\x01 \x03(\v2!.innkeeper.support.v1.SavedAnswerR\aanswers\"z\n" +
 	"\x16SaveSavedAnswerRequest\x129\n" +
-	"\x06answer\x18\x01 \x01(\v2!.innkeeper.support.v1.SavedAnswerR\x06answer\")\n" +
+	"\x06answer\x18\x01 \x01(\v2!.innkeeper.support.v1.SavedAnswerR\x06answer\x12%\n" +
+	"\vreseller_id\x18\x02 \x01(\tB\x04\x98\xf4\x18\x14R\n" +
+	"resellerId\")\n" +
 	"\x17SaveSavedAnswerResponse\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\"*\n" +
-	"\x18DeleteSavedAnswerRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\"\x1b\n" +
-	"\x19DeleteSavedAnswerResponse2\x9a\a\n" +
-	"\rBesideService\x12t\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"W\n" +
+	"\x18DeleteSavedAnswerRequest\x12\x14\n" +
+	"\x02id\x18\x01 \x01(\tB\x04\x98\xf4\x18\n" +
+	"R\x02id\x12%\n" +
+	"\vreseller_id\x18\x02 \x01(\tB\x04\x98\xf4\x18\x14R\n" +
+	"resellerId\"\x1b\n" +
+	"\x19DeleteSavedAnswerResponse2\xb7\a\n" +
+	"\rBesideService\x12x\n" +
 	"\n" +
-	"ReadBeside\x12'.innkeeper.support.v1.ReadBesideRequest\x1a(.innkeeper.support.v1.ReadBesideResponse\"\x13\xd2\xf3\x18\fsupport.read\x90\x02\x01\x12\x80\x01\n" +
-	"\x0eReadBesideJobs\x12+.innkeeper.support.v1.ReadBesideJobsRequest\x1a,.innkeeper.support.v1.ReadBesideJobsResponse\"\x13\xd2\xf3\x18\fsupport.read\x90\x02\x01\x12v\n" +
-	"\vJoinTickets\x12(.innkeeper.support.v1.JoinTicketsRequest\x1a).innkeeper.support.v1.JoinTicketsResponse\"\x12\xd2\xf3\x18\x0esupport.answer\x12\x7f\n" +
-	"\x0eAnswerTogether\x12+.innkeeper.support.v1.AnswerTogetherRequest\x1a,.innkeeper.support.v1.AnswerTogetherResponse\"\x12\xd2\xf3\x18\x0esupport.answer\x12\x86\x01\n" +
-	"\x10ListSavedAnswers\x12-.innkeeper.support.v1.ListSavedAnswersRequest\x1a..innkeeper.support.v1.ListSavedAnswersResponse\"\x13\xd2\xf3\x18\fsupport.read\x90\x02\x01\x12\x82\x01\n" +
-	"\x0fSaveSavedAnswer\x12,.innkeeper.support.v1.SaveSavedAnswerRequest\x1a-.innkeeper.support.v1.SaveSavedAnswerResponse\"\x12\xd2\xf3\x18\x0esupport.answer\x12\x88\x01\n" +
-	"\x11DeleteSavedAnswer\x12..innkeeper.support.v1.DeleteSavedAnswerRequest\x1a/.innkeeper.support.v1.DeleteSavedAnswerResponse\"\x12\xd2\xf3\x18\x0esupport.answerB\xe2\x01\n" +
+	"ReadBeside\x12'.innkeeper.support.v1.ReadBesideRequest\x1a(.innkeeper.support.v1.ReadBesideResponse\"\x17\xd2\xf3\x18\fsupport.read\xf0\xf3\x18\x01\x90\x02\x01\x12\x84\x01\n" +
+	"\x0eReadBesideJobs\x12+.innkeeper.support.v1.ReadBesideJobsRequest\x1a,.innkeeper.support.v1.ReadBesideJobsResponse\"\x17\xd2\xf3\x18\fsupport.read\xf0\xf3\x18\x01\x90\x02\x01\x12z\n" +
+	"\vJoinTickets\x12(.innkeeper.support.v1.JoinTicketsRequest\x1a).innkeeper.support.v1.JoinTicketsResponse\"\x16\xd2\xf3\x18\x0esupport.answer\xf0\xf3\x18\x01\x12\x83\x01\n" +
+	"\x0eAnswerTogether\x12+.innkeeper.support.v1.AnswerTogetherRequest\x1a,.innkeeper.support.v1.AnswerTogetherResponse\"\x16\xd2\xf3\x18\x0esupport.answer\xf0\xf3\x18\x01\x12\x8a\x01\n" +
+	"\x10ListSavedAnswers\x12-.innkeeper.support.v1.ListSavedAnswersRequest\x1a..innkeeper.support.v1.ListSavedAnswersResponse\"\x17\xd2\xf3\x18\fsupport.read\xf0\xf3\x18\x01\x90\x02\x01\x12\x86\x01\n" +
+	"\x0fSaveSavedAnswer\x12,.innkeeper.support.v1.SaveSavedAnswerRequest\x1a-.innkeeper.support.v1.SaveSavedAnswerResponse\"\x16\xd2\xf3\x18\x0esupport.answer\xf0\xf3\x18\x01\x12\x8c\x01\n" +
+	"\x11DeleteSavedAnswer\x12..innkeeper.support.v1.DeleteSavedAnswerRequest\x1a/.innkeeper.support.v1.DeleteSavedAnswerResponse\"\x16\xd2\xf3\x18\x0esupport.answer\xf0\xf3\x18\x01B\xe2\x01\n" +
 	"\x18com.innkeeper.support.v1B\vBesideProtoP\x01ZGgithub.com/yacineoualid/innkeeper/gen/go/innkeeper/support/v1;supportv1\xa2\x02\x03ISX\xaa\x02\x14Innkeeper.Support.V1\xca\x02\x14Innkeeper\\Support\\V1\xe2\x02 Innkeeper\\Support\\V1\\GPBMetadata\xea\x02\x16Innkeeper::Support::V1b\x06proto3"
 
 var (

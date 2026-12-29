@@ -119,9 +119,9 @@ SELECT outcome, sum(drafts)::integer AS drafts FROM ai_draft_outcomes WHERE mont
 
 -- name: TicketsToLookAt :many
 -- New tickets that a customer or a stranger began, and that nobody has looked at. After a failure, one is tried
--- again somewhat later, and at most three times.
+-- again somewhat later, and at most three times. What a reseller answers, the host's model does not read.
 SELECT t.id FROM tickets t LEFT JOIN ai_first_looks l ON l.ticket_id = t.id
-WHERE t.created_at >= @since::timestamptz AND t.joined_into IS NULL AND t.state <> 'closed'
+WHERE t.created_at >= @since::timestamptz AND t.joined_into IS NULL AND t.reseller_id IS NULL AND t.state <> 'closed'
     AND (l.ticket_id IS NULL OR l.line = '' AND l.tries < 3 AND l.at < @again::timestamptz)
     AND (SELECT m.kind FROM ticket_messages m WHERE m.ticket_id = t.id ORDER BY m.position LIMIT 1) = 'customer'
 ORDER BY t.created_at LIMIT 20;

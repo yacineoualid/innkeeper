@@ -113,6 +113,10 @@ enum Names {
   NAMES_PLAN = 21;
   // A brand. Those of the host are for the staff, and a reseller's for the reseller's people.
   NAMES_BRAND = 22;
+  // A ticket, and a message in one. They are for whoever answers there: the host's staff, or the people
+  // of the reseller who looks after the customer.
+  NAMES_TICKET = 23;
+  NAMES_TICKET_MESSAGE = 24;
 }
 
 extend google.protobuf.FieldOptions {

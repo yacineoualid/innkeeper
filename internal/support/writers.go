@@ -7,6 +7,7 @@ import (
 
 	"connectrpc.com/connect/v2"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 
 	supportv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/support/v1"
 	"github.com/yacineoualid/innkeeper/internal/audit"
@@ -28,7 +29,7 @@ func (s *Service) SetTicketCustomer(ctx context.Context, req *supportv1.SetTicke
 	if err != nil {
 		return nil, form.Invalid("choose a customer")
 	}
-	err = s.store.Tx(ctx, func(q *db.Queries) error {
+	err = s.store.TxPgx(ctx, func(tx pgx.Tx, q *db.Queries) error {
 		t, err := locked(ctx, q, req.GetId())
 		if err != nil {
 			return err
@@ -37,7 +38,8 @@ func (s *Service) SetTicketCustomer(ctx context.Context, req *supportv1.SetTicke
 			// The one before may have read it already.
 			return connect.NewError(connect.CodeFailedPrecondition, "this ticket has a customer already")
 		}
-		if _, err := q.GetCustomer(ctx, customer); store.IsNotFound(err) {
+		c, err := q.GetCustomer(ctx, customer)
+		if store.IsNotFound(err) {
 			return form.Invalid("there is no such customer")
 		} else if err != nil {
 			return err
@@ -68,12 +70,33 @@ func (s *Service) SetTicketCustomer(ctx context.Context, req *supportv1.SetTicke
 				return err
 			}
 		}
+		if c.ResellerID != nil {
+			if err := s.goesTo(ctx, tx, q, t.ID, c); err != nil {
+				return err
+			}
+		}
 		return by.Record(ctx, q, audit.ActionTicketCustomerSet, "ticket", t.ID, s.cfg.Now(), map[string]string{"number": t.Number, "customer": customer.String()})
 	})
 	if err != nil {
 		return nil, s.fail(ctx, "say whose a ticket is", err)
 	}
 	return &supportv1.SetTicketCustomerResponse{}, nil
+}
+
+// goesTo has a ticket go to the reseller who looks after its customer, and tells them.
+func (s *Service) goesTo(ctx context.Context, tx pgx.Tx, q *db.Queries, id uuid.UUID, c db.Organization) error {
+	t, err := q.LockTicket(ctx, id)
+	if err != nil {
+		return err
+	}
+	if err := arrives(ctx, q, &t); err != nil {
+		return err
+	}
+	m, err := q.FirstTicketMessage(ctx, id)
+	if err != nil || t.State == stateClosed {
+		return err
+	}
+	return s.tellStaff(ctx, tx, q, news{ticket: t, isNew: true, customer: c.Name, name: m.Name, body: m.Body, sender: m.Sender})
 }
 
 // AddTicketWriter implements the DeskService.
@@ -119,11 +142,14 @@ func (s *Service) AddTicketWriter(ctx context.Context, req *supportv1.AddTicketW
 
 // RemoveTicketWriter implements the DeskService.
 func (s *Service) RemoveTicketWriter(ctx context.Context, req *supportv1.RemoveTicketWriterRequest) (*supportv1.RemoveTicketWriterResponse, error) {
-	id, err := ticketID(req.GetId())
+	err := s.store.Tx(ctx, func(q *db.Queries) error {
+		t, err := locked(ctx, q, req.GetId())
+		if err != nil {
+			return err
+		}
+		return q.RemoveTicketWriter(ctx, db.RemoveTicketWriterParams{TicketID: t.ID, Email: req.GetAddress()})
+	})
 	if err != nil {
-		return nil, err
-	}
-	if _, err := s.store.Queries().RemoveTicketWriter(ctx, db.RemoveTicketWriterParams{TicketID: id, Email: req.GetAddress()}); err != nil {
 		return nil, s.fail(ctx, "remove an address from a ticket", err)
 	}
 	return &supportv1.RemoveTicketWriterResponse{}, nil
