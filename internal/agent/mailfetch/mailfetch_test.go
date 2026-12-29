@@ -228,6 +228,13 @@ func TestFetchFails(t *testing.T) {
 		{"nobody there", func(_ *old, b *bed) {
 			b.Dial = func(context.Context, netip.AddrPort) (net.Conn, error) { return nil, errors.New("refused") }
 		}, "old.example does not answer at port 993"},
+		{"hangs up at once", func(_ *old, b *bed) {
+			b.Dial = func(context.Context, netip.AddrPort) (net.Conn, error) {
+				ours, theirs := net.Pipe()
+				_ = theirs.Close()
+				return ours, nil
+			}
+		}, "old.example ended the connection before it was encrypted"},
 		{"another port", func(_ *old, b *bed) { b.task.Port = 22 }, "the port has to be 993, or 143"},
 		{"a name with an address", func(_ *old, b *bed) { b.task.Host = "[::1]:993" }, "the server's name is not valid"},
 		{"a password over two lines", func(_ *old, b *bed) { b.task.Password = "a\r\nx LOGOUT" }, "the password is not valid"},

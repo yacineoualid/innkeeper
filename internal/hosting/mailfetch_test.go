@@ -290,6 +290,16 @@ func TestFetchMailTakesTurns(t *testing.T) {
 	}
 }
 
+func TestSentenceOf(t *testing.T) {
+	for in, want := range map[string]string{
+		"": "", "it was ended": "It was ended.", "mail.old.example does not answer": "mail.old.example does not answer.", "wrong.": "Wrong.",
+	} {
+		if got := sentenceOf(in); got != want {
+			t.Errorf("%q becomes %q", in, got)
+		}
+	}
+}
+
 func TestCreateMailboxes(t *testing.T) {
 	b := newFetchBed(t, "anna")
 	must[*hostingv1.AddMailDomainResponse](b.harness)(b.mail.AddMailDomain(b.owner, &hostingv1.AddMailDomainRequest{ProjectId: b.project, Name: "example.org"}))
