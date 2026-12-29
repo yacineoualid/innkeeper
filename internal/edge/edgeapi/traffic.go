@@ -67,6 +67,8 @@ type Traffic struct {
 	Bytes uint64 `json:"bytes"`
 	// Kept is how many of the answers came from the page cache.
 	Kept uint64 `json:"kept,omitempty"`
+	// Led is how many of them went to visitors who came by way of an old server.
+	Led uint64 `json:"led,omitempty"`
 }
 
 // Since returns what was counted after an earlier count of the same host.
@@ -85,6 +87,7 @@ func (t Traffic) Since(before Traffic) Traffic {
 	}
 	t.Bytes -= min(t.Bytes, before.Bytes)
 	t.Kept -= min(t.Kept, before.Kept)
+	t.Led -= min(t.Led, before.Led)
 	return t
 }
 
@@ -98,6 +101,7 @@ func (t Traffic) Add(o Traffic) Traffic {
 	}
 	t.Bytes += o.Bytes
 	t.Kept += o.Kept
+	t.Led += o.Led
 	return t
 }
 

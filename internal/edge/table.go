@@ -28,6 +28,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"net/netip"
 	"path"
 	"slices"
 	"strings"
@@ -73,6 +74,8 @@ type site struct {
 	mail *edgeapi.Mail
 	// rules are the site's own; nil for none.
 	rules *rules
+	// via are the addresses of an old server that leads visitors on to the host.
+	via []netip.Addr
 	// hold is closed when the hold ends; nil when the site is not held.
 	hold chan struct{}
 }
@@ -232,6 +235,14 @@ func CheckRoutes(routes []Route) error {
 				return fmt.Errorf("edge: the rules of %s: %w", h, err)
 			}
 		}
+		if len(r.Via) > edgeapi.MaxVia {
+			return fmt.Errorf("edge: %d addresses that lead to %s are more than %d", len(r.Via), h, edgeapi.MaxVia)
+		}
+		for _, a := range r.Via {
+			if !edgeapi.Leads(a) {
+				return fmt.Errorf("edge: %s cannot lead visitors to %s", a, h)
+			}
+		}
 		prefixes := map[string]bool{}
 		for _, p := range r.Paths {
 			if err := checkPrefix(p.Prefix); err != nil {
@@ -295,7 +306,7 @@ func (s *site) route(host string) Route {
 	}
 	return Route{
 		Host: host, Backend: s.backend, Owner: s.owner, Home: s.home, Root: s.root, Redirect: s.redirect, Paths: s.paths,
-		Lock: hex.EncodeToString(s.lock), Suspended: s.suspended, Unlisted: s.unlisted, FreeSignIns: s.freeSignIns, Webmail: s.webmail, Cache: s.cache, Places: s.places, Mail: s.mail, Rules: own,
+		Lock: hex.EncodeToString(s.lock), Suspended: s.suspended, Unlisted: s.unlisted, FreeSignIns: s.freeSignIns, Webmail: s.webmail, Cache: s.cache, Places: s.places, Mail: s.mail, Rules: own, Via: s.via,
 	}
 }
 
@@ -308,7 +319,7 @@ func (t *Table) Replace(routes []Route) {
 	m, projects := make(map[string]*site, len(routes)), map[string]bool{}
 	for _, r := range routes {
 		h := normalise(r.Host)
-		s := &site{backend: r.Backend, owner: r.Owner, home: r.Home, root: r.Root, redirect: r.Redirect, suspended: r.Suspended, unlisted: r.Unlisted, freeSignIns: r.FreeSignIns, webmail: r.Webmail, cache: r.Cache, places: r.Places, mail: r.Mail, rules: newRules(r.Rules)}
+		s := &site{backend: r.Backend, owner: r.Owner, home: r.Home, root: r.Root, redirect: r.Redirect, suspended: r.Suspended, unlisted: r.Unlisted, freeSignIns: r.FreeSignIns, webmail: r.Webmail, cache: r.Cache, places: r.Places, mail: r.Mail, rules: newRules(r.Rules), via: r.Via}
 		if r.Places != nil {
 			projects[r.Places.Project] = true
 		}

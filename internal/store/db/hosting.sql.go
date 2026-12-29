@@ -75,7 +75,7 @@ func (q *Queries) DeleteSuspension(ctx context.Context, arg DeleteSuspensionPara
 }
 
 const getHostingAccount = `-- name: GetHostingAccount :one
-SELECT id, name, uid, node_id, generation, cpu_percent, memory_bytes, processes, created_by, created_at, updated_at, removed_at, deleted_at, container_ids, nightly_backups, leaving_since, leaving_by, removal_problem, kept_until, delete_tried_at, delete_problem, held, disk_bytes, customer_id, plan_id, domains_added, domains_since, suspended_at, suspended_by, suspended_for, subscription_id, ended_with, old_home, arriving FROM hosting_accounts WHERE id = $1
+SELECT id, name, uid, node_id, generation, cpu_percent, memory_bytes, processes, created_by, created_at, updated_at, removed_at, deleted_at, container_ids, nightly_backups, leaving_since, leaving_by, removal_problem, kept_until, delete_tried_at, delete_problem, held, disk_bytes, customer_id, plan_id, domains_added, domains_since, suspended_at, suspended_by, suspended_for, subscription_id, ended_with, old_home, arriving, led_from FROM hosting_accounts WHERE id = $1
 `
 
 func (q *Queries) GetHostingAccount(ctx context.Context, id uuid.UUID) (HostingAccount, error) {
@@ -116,6 +116,7 @@ func (q *Queries) GetHostingAccount(ctx context.Context, id uuid.UUID) (HostingA
 		&i.EndedWith,
 		&i.OldHome,
 		&i.Arriving,
+		&i.LedFrom,
 	)
 	return i, err
 }
@@ -124,7 +125,7 @@ const insertHostingAccount = `-- name: InsertHostingAccount :one
 
 INSERT INTO hosting_accounts (name, node_id, cpu_percent, memory_bytes, processes, disk_bytes, customer_id, subscription_id, created_by, created_at, updated_at)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10)
-RETURNING id, name, uid, node_id, generation, cpu_percent, memory_bytes, processes, created_by, created_at, updated_at, removed_at, deleted_at, container_ids, nightly_backups, leaving_since, leaving_by, removal_problem, kept_until, delete_tried_at, delete_problem, held, disk_bytes, customer_id, plan_id, domains_added, domains_since, suspended_at, suspended_by, suspended_for, subscription_id, ended_with, old_home, arriving
+RETURNING id, name, uid, node_id, generation, cpu_percent, memory_bytes, processes, created_by, created_at, updated_at, removed_at, deleted_at, container_ids, nightly_backups, leaving_since, leaving_by, removal_problem, kept_until, delete_tried_at, delete_problem, held, disk_bytes, customer_id, plan_id, domains_added, domains_since, suspended_at, suspended_by, suspended_for, subscription_id, ended_with, old_home, arriving, led_from
 `
 
 type InsertHostingAccountParams struct {
@@ -191,6 +192,7 @@ func (q *Queries) InsertHostingAccount(ctx context.Context, arg InsertHostingAcc
 		&i.EndedWith,
 		&i.OldHome,
 		&i.Arriving,
+		&i.LedFrom,
 	)
 	return i, err
 }
@@ -411,7 +413,7 @@ UPDATE hosting_accounts
 SET removed_at = $1::timestamptz, generation = generation + 1, updated_at = $1, kept_until = $2,
     leaving_since = NULL, leaving_by = NULL, removal_problem = '', held = false
 WHERE id = $3 AND removed_at IS NULL
-RETURNING id, name, uid, node_id, generation, cpu_percent, memory_bytes, processes, created_by, created_at, updated_at, removed_at, deleted_at, container_ids, nightly_backups, leaving_since, leaving_by, removal_problem, kept_until, delete_tried_at, delete_problem, held, disk_bytes, customer_id, plan_id, domains_added, domains_since, suspended_at, suspended_by, suspended_for, subscription_id, ended_with, old_home, arriving
+RETURNING id, name, uid, node_id, generation, cpu_percent, memory_bytes, processes, created_by, created_at, updated_at, removed_at, deleted_at, container_ids, nightly_backups, leaving_since, leaving_by, removal_problem, kept_until, delete_tried_at, delete_problem, held, disk_bytes, customer_id, plan_id, domains_added, domains_since, suspended_at, suspended_by, suspended_for, subscription_id, ended_with, old_home, arriving, led_from
 `
 
 type RemoveHostingAccountParams struct {
@@ -459,6 +461,7 @@ func (q *Queries) RemoveHostingAccount(ctx context.Context, arg RemoveHostingAcc
 		&i.EndedWith,
 		&i.OldHome,
 		&i.Arriving,
+		&i.LedFrom,
 	)
 	return i, err
 }
@@ -467,7 +470,7 @@ const resumeHostingAccount = `-- name: ResumeHostingAccount :one
 UPDATE hosting_accounts
 SET suspended_at = NULL, suspended_by = NULL, suspended_for = '', ended_with = NULL, generation = generation + 1, updated_at = $1
 WHERE id = $2
-RETURNING id, name, uid, node_id, generation, cpu_percent, memory_bytes, processes, created_by, created_at, updated_at, removed_at, deleted_at, container_ids, nightly_backups, leaving_since, leaving_by, removal_problem, kept_until, delete_tried_at, delete_problem, held, disk_bytes, customer_id, plan_id, domains_added, domains_since, suspended_at, suspended_by, suspended_for, subscription_id, ended_with, old_home, arriving
+RETURNING id, name, uid, node_id, generation, cpu_percent, memory_bytes, processes, created_by, created_at, updated_at, removed_at, deleted_at, container_ids, nightly_backups, leaving_since, leaving_by, removal_problem, kept_until, delete_tried_at, delete_problem, held, disk_bytes, customer_id, plan_id, domains_added, domains_since, suspended_at, suspended_by, suspended_for, subscription_id, ended_with, old_home, arriving, led_from
 `
 
 type ResumeHostingAccountParams struct {
@@ -513,6 +516,7 @@ func (q *Queries) ResumeHostingAccount(ctx context.Context, arg ResumeHostingAcc
 		&i.EndedWith,
 		&i.OldHome,
 		&i.Arriving,
+		&i.LedFrom,
 	)
 	return i, err
 }
@@ -558,7 +562,7 @@ UPDATE hosting_accounts
 SET suspended_at = COALESCE(suspended_at, $1::timestamptz), suspended_by = $2, suspended_for = $3,
     generation = generation + 1, updated_at = $1
 WHERE id = $4
-RETURNING id, name, uid, node_id, generation, cpu_percent, memory_bytes, processes, created_by, created_at, updated_at, removed_at, deleted_at, container_ids, nightly_backups, leaving_since, leaving_by, removal_problem, kept_until, delete_tried_at, delete_problem, held, disk_bytes, customer_id, plan_id, domains_added, domains_since, suspended_at, suspended_by, suspended_for, subscription_id, ended_with, old_home, arriving
+RETURNING id, name, uid, node_id, generation, cpu_percent, memory_bytes, processes, created_by, created_at, updated_at, removed_at, deleted_at, container_ids, nightly_backups, leaving_since, leaving_by, removal_problem, kept_until, delete_tried_at, delete_problem, held, disk_bytes, customer_id, plan_id, domains_added, domains_since, suspended_at, suspended_by, suspended_for, subscription_id, ended_with, old_home, arriving, led_from
 `
 
 type SuspendHostingAccountParams struct {
@@ -612,6 +616,7 @@ func (q *Queries) SuspendHostingAccount(ctx context.Context, arg SuspendHostingA
 		&i.EndedWith,
 		&i.OldHome,
 		&i.Arriving,
+		&i.LedFrom,
 	)
 	return i, err
 }
@@ -638,7 +643,7 @@ UPDATE hosting_accounts
 SET cpu_percent = $1, memory_bytes = $2, processes = $3, disk_bytes = $4,
     generation = generation + 1, updated_at = $5
 WHERE id = $6 AND removed_at IS NULL
-RETURNING id, name, uid, node_id, generation, cpu_percent, memory_bytes, processes, created_by, created_at, updated_at, removed_at, deleted_at, container_ids, nightly_backups, leaving_since, leaving_by, removal_problem, kept_until, delete_tried_at, delete_problem, held, disk_bytes, customer_id, plan_id, domains_added, domains_since, suspended_at, suspended_by, suspended_for, subscription_id, ended_with, old_home, arriving
+RETURNING id, name, uid, node_id, generation, cpu_percent, memory_bytes, processes, created_by, created_at, updated_at, removed_at, deleted_at, container_ids, nightly_backups, leaving_since, leaving_by, removal_problem, kept_until, delete_tried_at, delete_problem, held, disk_bytes, customer_id, plan_id, domains_added, domains_since, suspended_at, suspended_by, suspended_for, subscription_id, ended_with, old_home, arriving, led_from
 `
 
 type UpdateHostingAccountLimitsParams struct {
@@ -695,6 +700,7 @@ func (q *Queries) UpdateHostingAccountLimits(ctx context.Context, arg UpdateHost
 		&i.EndedWith,
 		&i.OldHome,
 		&i.Arriving,
+		&i.LedFrom,
 	)
 	return i, err
 }

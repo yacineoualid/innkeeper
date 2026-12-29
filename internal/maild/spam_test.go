@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -167,6 +168,55 @@ func TestIncoming(t *testing.T) {
 	}
 	if q.URL.Path != "/checkv2" || !strings.HasPrefix(text, "From: X <x@far.example>\r\nTo: ") || !strings.HasSuffix(text, "\r\n\r\nHello\r\n") {
 		t.Errorf("Rspamd at %s gets %q", q.URL.Path, text)
+	}
+
+	// What an old server brings is not refused, and judged by whom it has it from
+	// (ADR-0064).
+	const old = "198.51.100.44:4000"
+	w.Domains[0].LedFrom = []netip.Addr{netip.MustParseAddr("198.51.100.44")}
+	f2 := filterOf(t, w)
+	f2.judge = j
+	p2 := connect(t, f2)
+	by := func(received, rest string) string { return "Received: " + received + "\n" + rest }
+	const stranger = "from mx.far.example ([203.0.113.9]:4711 helo=mail.far.example)\n\tby old.example with esmtps  (TLS1.3) tls TLS_AES_256_GCM_SHA384\n\t(Exim 4.97)\n\tid 1abc-0; Tue, 29 Dec 2026 05:00:00 +0000"
+	for _, tc := range []struct {
+		name string
+		m    sent
+		want string
+	}{
+		{"spam", sent{old, "", "x@far.example", to("anna"), by(stranger, message("x@far.example", clear))}, "X-Innkeeper-Spam: 20 URL_BAD"},
+		{"a program", sent{old, "", "x@far.example", to("anna"), by(stranger, message("x@far.example", `{"score":3,"symbols":{"MIME_DOUBLE_BAD_EXTENSION":{"score":3,"options":[".pdf.exe"]}}}`))}, "X-Innkeeper-Spam: 15 MIME_DOUBLE_BAD_EXTENSION"},
+		{"from one that is not wanted", sent{old, "", "x@pest.example", to("careful"), by(stranger, message("x@pest.example", good))}, "X-Innkeeper-Spam: 0"},
+		{"what would go on", sent{old, "", "x@far.example", to("away"), by(stranger, message("x@far.example", likely))}, "X-Innkeeper-Spam: 8 URL_BAD NO_DATE"},
+		{"a good one", sent{old, "", "x@far.example", to("anna"), by(stranger, message("x@far.example", good))}, "X-Innkeeper-Spam: 0"},
+		{"from another server", sent{client, "", "x@far.example", to("anna"), by(stranger, message("x@far.example", clear))}, "y550 5.7.1 This message looks like spam, and was not delivered (20)"},
+	} {
+		if got := p2.send(tc.m); !strings.Contains("\n"+strings.ReplaceAll(got, "\x00", "\n")+"\n", "\n"+tc.want+"\n") {
+			t.Errorf("by way of the old server, %s: %q", tc.name, got)
+		}
+	}
+	for _, tc := range []struct{ name, received, ip, host, helo string }{
+		{"a server that has a name", stranger, "203.0.113.9", "mx.far.example", "mail.far.example"},
+		{"one that says its name", "from mx.far.example ([203.0.113.9]) by old.example with esmtp (Exim 4.97)", "203.0.113.9", "mx.far.example", "mx.far.example"},
+		{"one without a name", "from [203.0.113.9] (port=4711 helo=[198.51.100.44]) by old.example with esmtp (Exim 4.97)", "203.0.113.9", "", "[198.51.100.44]"},
+		{"one that lies about it", "from [203.0.113.9] (helo=local) by old.example with esmtps (Exim 4.97)", "203.0.113.9", "", "local"},
+		{"IPv6", "from [2001:db8::9] (helo=x.example) by old.example with utf8esmtps (Exim 4.97)", "2001:db8::9", "", "x.example"},
+		{"a program over there", "from anna by old.example with local (Exim 4.97)", "198.51.100.44", "host", "helo.far.example"},
+		{"a mailbox over there", "from [203.0.113.9] (port=5 helo=phone) by old.example with esmtpsa (TLS1.3) tls X (Exim 4.97)", "198.51.100.44", "host", "helo.far.example"},
+		{"a program that uses SMTP", "from localhost ([127.0.0.1]:5 helo=x) by old.example with esmtp (Exim 4.97)", "198.51.100.44", "host", "helo.far.example"},
+		{"a filter before it", "from [10.0.0.5] (helo=filter) by old.example with esmtp (Exim 4.97)", "", "", ""},
+		{"what nobody can read", "(qmail 1 invoked by uid 0); 29 Dec 2026 05:00:00 -0000", "", "", ""},
+	} {
+		p2.send(sent{old, "", "x@far.example", to("anna"), by(tc.received, message("x@far.example", good))})
+		q, _ := r.last()
+		if ip, host, helo := q.Header.Get("Ip"), q.Header.Get("Hostname"), q.Header.Get("Helo"); ip != tc.ip || host != tc.host || helo != tc.helo {
+			t.Errorf("%s: Rspamd is told of %q, %q and %q", tc.name, ip, host, helo)
+		}
+	}
+	// What a stranger brings themselves is theirs, whatever they write.
+	p2.send(sent{client, "", "x@far.example", to("anna"), by("from anna by old.example with local (Exim 4.97)", message("x@far.example", good))})
+	if q, _ := r.last(); q.Header.Get("Ip") != "203.0.113.5" {
+		t.Errorf("a stranger is taken for %s", q.Header.Get("Ip"))
 	}
 
 	// What it does not look at.

@@ -45,6 +45,7 @@ const reasonServer = "server"
 var reasons = map[string]guardv1.SparedReason{
 	reasonServer: guardv1.SparedReason_SPARED_REASON_SERVER, "listed": guardv1.SparedReason_SPARED_REASON_LISTED,
 	"panel": guardv1.SparedReason_SPARED_REASON_PANEL, "ssh": guardv1.SparedReason_SPARED_REASON_SSH,
+	"old_server": guardv1.SparedReason_SPARED_REASON_OLD_SERVER,
 }
 
 // GetGuard returns the bans, and what else is known of failed sign-ins.

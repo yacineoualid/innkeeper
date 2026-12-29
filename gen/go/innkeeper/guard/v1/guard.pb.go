@@ -100,6 +100,8 @@ const (
 	SparedReason_SPARED_REASON_PANEL SparedReason = 3
 	// Somebody who is not a project signed in over SSH from it.
 	SparedReason_SPARED_REASON_SSH SparedReason = 4
+	// It is an old server, which leads visitors and mail on to a project (ADR-0064).
+	SparedReason_SPARED_REASON_OLD_SERVER SparedReason = 5
 )
 
 // Enum value maps for SparedReason.
@@ -110,6 +112,7 @@ var (
 		2: "SPARED_REASON_LISTED",
 		3: "SPARED_REASON_PANEL",
 		4: "SPARED_REASON_SSH",
+		5: "SPARED_REASON_OLD_SERVER",
 	}
 	SparedReason_value = map[string]int32{
 		"SPARED_REASON_UNSPECIFIED": 0,
@@ -117,6 +120,7 @@ var (
 		"SPARED_REASON_LISTED":      2,
 		"SPARED_REASON_PANEL":       3,
 		"SPARED_REASON_SSH":         4,
+		"SPARED_REASON_OLD_SERVER":  5,
 	}
 )
 
@@ -1112,13 +1116,14 @@ const file_innkeeper_guard_v1_guard_proto_rawDesc = "" +
 	"\x15SIGN_IN_SERVICE_PANEL\x10\x02\x12\x1b\n" +
 	"\x17SIGN_IN_SERVICE_SERVERS\x10\x03\x12\x18\n" +
 	"\x14SIGN_IN_SERVICE_MAIL\x10\x04\x12\x17\n" +
-	"\x13SIGN_IN_SERVICE_FTP\x10\x05*\x91\x01\n" +
+	"\x13SIGN_IN_SERVICE_FTP\x10\x05*\xaf\x01\n" +
 	"\fSparedReason\x12\x1d\n" +
 	"\x19SPARED_REASON_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14SPARED_REASON_SERVER\x10\x01\x12\x18\n" +
 	"\x14SPARED_REASON_LISTED\x10\x02\x12\x17\n" +
 	"\x13SPARED_REASON_PANEL\x10\x03\x12\x15\n" +
-	"\x11SPARED_REASON_SSH\x10\x042\xf3\x04\n" +
+	"\x11SPARED_REASON_SSH\x10\x04\x12\x1c\n" +
+	"\x18SPARED_REASON_OLD_SERVER\x10\x052\xf3\x04\n" +
 	"\fGuardService\x12|\n" +
 	"\bGetGuard\x12#.innkeeper.guard.v1.GetGuardRequest\x1a$.innkeeper.guard.v1.GetGuardResponse\"%\xd2\xf3\x18\n" +
 	"nodes.read\xea\xf3\x18\x10\n" +

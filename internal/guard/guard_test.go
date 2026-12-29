@@ -198,6 +198,29 @@ func TestFTPSignIns(t *testing.T) {
 	}
 }
 
+// An old server that leads visitors and mail on to a project is one address for all of them
+// (ADR-0064).
+func TestOldServerIsSpared(t *testing.T) {
+	h := newHarness(t)
+	const old, others = "203.0.113.77", "203.0.113.78"
+	h.exec(`INSERT INTO hosting_accounts (name, node_id, cpu_percent, memory_bytes, processes, created_at, updated_at, led_from)
+		VALUES ('shop', $1, 100, 1073741824, 100, now(), now(), ARRAY[$2, '2001:db8:7::1']::inet[])`, h.other, old)
+	h.fail(old, 50)
+	h.fail(others, 50)
+	h.fail("2001:db8:7::99", 50) // the same network of 64 bits, as one has it
+	if got := h.bans(); !strings.HasPrefix(got, others+" ") || strings.Contains(got, ",") {
+		t.Errorf("banned: %s", got)
+	}
+	if got := h.spared(); !strings.Contains(got, old+" 50 OLD_SERVER") || !strings.Contains(got, "2001:db8:7::/64 50 OLD_SERVER") {
+		t.Errorf("spared: %s", got)
+	}
+	h.exec(`UPDATE hosting_accounts SET led_from = '{}'`)
+	h.fail(old, 50)
+	if got := h.bans(); !strings.Contains(got, old+" ") {
+		t.Errorf("once it leads nobody any longer: %s", got)
+	}
+}
+
 func TestBans(t *testing.T) {
 	h := newHarness(t)
 	h.fail(stranger, 2)

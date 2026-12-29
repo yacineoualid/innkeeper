@@ -29,6 +29,7 @@ The panel shares port 443 with the sites, so there it is Innkeeper that turns a 
 - Addresses from which **an owner or a system administrator signed in to the panel** in the last 30 days.
 - Addresses from which **somebody signed in over SSH** in the last 30 days, unless as a project. So your own mistakes do not lock you out.
 - The addresses and networks that you put on the list, such as your office's.
+- **An old server**, for as long as it leads visitors and mail on to a project here. Behind its address are all of them. The limit for tries to sign in to a WordPress counts each by their own address.
 
 If such an address fails as often as others that are banned, it is listed under **Failed often, but not banned**. Look into it: a program may use an old key, or somebody may be inside one of your servers.
 

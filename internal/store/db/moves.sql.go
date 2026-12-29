@@ -7,6 +7,7 @@ package db
 
 import (
 	"context"
+	"net/netip"
 	"time"
 
 	"github.com/google/uuid"
@@ -818,6 +819,64 @@ func (q *Queries) OpenMoves(ctx context.Context) ([]OpenMovesRow, error) {
 	return items, nil
 }
 
+const placeMailDomainsAgain = `-- name: PlaceMailDomainsAgain :many
+UPDATE mail_domains SET generation = generation + 1, updated_at = $1 WHERE account_id = $2 AND removed_at IS NULL RETURNING id
+`
+
+type PlaceMailDomainsAgainParams struct {
+	Now       time.Time
+	AccountID uuid.UUID
+}
+
+func (q *Queries) PlaceMailDomainsAgain(ctx context.Context, arg PlaceMailDomainsAgainParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, placeMailDomainsAgain, arg.Now, arg.AccountID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const placeSitesAgain = `-- name: PlaceSitesAgain :many
+UPDATE sites SET generation = generation + 1, updated_at = $1 WHERE account_id = $2 AND removed_at IS NULL RETURNING id
+`
+
+type PlaceSitesAgainParams struct {
+	Now       time.Time
+	AccountID uuid.UUID
+}
+
+func (q *Queries) PlaceSitesAgain(ctx context.Context, arg PlaceSitesAgainParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, placeSitesAgain, arg.Now, arg.AccountID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const queueComparisons = `-- name: QueueComparisons :many
 INSERT INTO move_comparisons (move_id, created_at)
 SELECT m.id, $1::timestamptz FROM moves m JOIN hosting_accounts a ON a.id = m.account_id
@@ -870,7 +929,7 @@ func (q *Queries) SetComparisonProgress(ctx context.Context, arg SetComparisonPr
 }
 
 const setHomeBefore = `-- name: SetHomeBefore :one
-UPDATE hosting_accounts SET old_home = $1, updated_at = $2 WHERE id = $3 RETURNING id, name, uid, node_id, generation, cpu_percent, memory_bytes, processes, created_by, created_at, updated_at, removed_at, deleted_at, container_ids, nightly_backups, leaving_since, leaving_by, removal_problem, kept_until, delete_tried_at, delete_problem, held, disk_bytes, customer_id, plan_id, domains_added, domains_since, suspended_at, suspended_by, suspended_for, subscription_id, ended_with, old_home, arriving
+UPDATE hosting_accounts SET old_home = $1, updated_at = $2 WHERE id = $3 RETURNING id, name, uid, node_id, generation, cpu_percent, memory_bytes, processes, created_by, created_at, updated_at, removed_at, deleted_at, container_ids, nightly_backups, leaving_since, leaving_by, removal_problem, kept_until, delete_tried_at, delete_problem, held, disk_bytes, customer_id, plan_id, domains_added, domains_since, suspended_at, suspended_by, suspended_for, subscription_id, ended_with, old_home, arriving, led_from
 `
 
 type SetHomeBeforeParams struct {
@@ -917,8 +976,28 @@ func (q *Queries) SetHomeBefore(ctx context.Context, arg SetHomeBeforeParams) (H
 		&i.EndedWith,
 		&i.OldHome,
 		&i.Arriving,
+		&i.LedFrom,
 	)
 	return i, err
+}
+
+const setLedFrom = `-- name: SetLedFrom :execrows
+UPDATE hosting_accounts SET led_from = $1::inet[], updated_at = $2 WHERE id = $3 AND removed_at IS NULL AND led_from <> $1::inet[]
+`
+
+type SetLedFromParams struct {
+	LedFrom []netip.Addr
+	Now     time.Time
+	ID      uuid.UUID
+}
+
+// An old server leads visitors and mail on to a project, or no longer does.
+func (q *Queries) SetLedFrom(ctx context.Context, arg SetLedFromParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setLedFrom, arg.LedFrom, arg.Now, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const setMoveProgress = `-- name: SetMoveProgress :exec

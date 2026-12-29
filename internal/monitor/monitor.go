@@ -261,6 +261,7 @@ func insert(ctx context.Context, q *db.Queries, node uuid.UUID, at time.Time, se
 
 func insertSites(ctx context.Context, q *db.Queries, node uuid.UUID, at time.Time, seconds int32, sites []*agentv1.SiteSample) error {
 	p := db.InsertSiteSamplesParams{NodeID: node, At: at, Seconds: seconds}
+	var led []uuid.UUID
 	times := [...]*[]int64{&p.Time1, &p.Time2, &p.Time3, &p.Time4, &p.Time5, &p.Time6, &p.Time7, &p.Time8}
 	for _, s := range sites[:min(len(sites), maxSites)] {
 		id, err := uuid.Parse(s.GetSiteId())
@@ -274,12 +275,20 @@ func insertSites(ctx context.Context, q *db.Queries, node uuid.UUID, at time.Tim
 		p.Failed = append(p.Failed, requests(s.GetFailed()))
 		p.Sent = append(p.Sent, amount(s.GetSentBytes()))
 		p.Kept = append(p.Kept, requests(s.GetKept()))
+		if s.GetLed() > 0 {
+			led = append(led, id)
+		}
 		for i, t := range times {
 			*t = append(*t, requests(s.GetTimes()[i]))
 		}
 	}
 	if len(p.SiteIds) == 0 {
 		return nil
+	}
+	if len(led) > 0 {
+		if err := q.SetSitesLed(ctx, db.SetSitesLedParams{At: at, SiteIds: led, NodeID: node}); err != nil {
+			return err
+		}
 	}
 	return q.InsertSiteSamples(ctx, p)
 }

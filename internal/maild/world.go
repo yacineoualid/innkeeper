@@ -14,6 +14,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"net/netip"
 	"os"
 	"slices"
 	"strings"
@@ -60,6 +61,9 @@ type Domain struct {
 	// Receives says that the domain's mail leads here. Until then, mailboxes and
 	// addresses are not used: mail for them goes to where the domain leads.
 	Receives bool `json:"receives"`
+	// LedFrom are the addresses of an old server that brings the domain's mail, too
+	// (ADR-0064).
+	LedFrom []netip.Addr `json:"led_from,omitempty"`
 	// Boxes are the names of mailboxes, such as anna, by which Dovecot has them.
 	Boxes []string `json:"boxes,omitempty"`
 	// Rules say how mailboxes want their mail sorted, by their names.

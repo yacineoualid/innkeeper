@@ -819,6 +819,7 @@ type HostingAccount struct {
 	EndedWith      *uuid.UUID
 	OldHome        string
 	Arriving       bool
+	LedFrom        []netip.Addr
 }
 
 type IncomeEnd struct {
@@ -1979,6 +1980,7 @@ type Site struct {
 	Had                    []byte
 	Preview                string
 	Folder                 string
+	LedAt                  *time.Time
 }
 
 type SiteCheck struct {

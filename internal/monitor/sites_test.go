@@ -47,7 +47,16 @@ func TestSiteTraffic(t *testing.T) {
 	odd.Times = odd.Times[:3]
 	first.Sites = []*agentv1.SiteSample{visits(blog, 97, 0), visits(theirs, 5, 5), {SiteId: "x"}, {SiteId: uuid.NewString(), Times: make([]uint64, 8)}}
 	second.Sites = []*agentv1.SiteSample{odd}
+	first.Sites[0].Led, first.Sites[1].Led = 3, 3
 	h.record(n, first, second)
+
+	// Three came by way of an old server (ADR-0064). Only a site's own server says so.
+	for id, want := range map[uuid.UUID]bool{blog: true, quiet: false, theirs: false} {
+		var led *time.Time
+		if err := h.st.Pool().QueryRow(bg, "SELECT led_at FROM sites WHERE id = $1", id).Scan(&led); err != nil || (led != nil) != want || want && !led.Equal(at) {
+			t.Errorf("the last visitor who was led to %s: %v, %v", id, led, err)
+		}
+	}
 
 	p := h.points(blog, hour)
 	if len(p) != 2 {

@@ -23,6 +23,7 @@ const reasons: Record<SparedReason, string> = {
   [SparedReason.LISTED]: "It is on your list",
   [SparedReason.PANEL]: "An administrator signed in to the panel from there",
   [SparedReason.SSH]: "Somebody signed in over SSH from there",
+  [SparedReason.OLD_SERVER]: "It is an old server, which leads visitors and mail on to here",
 };
 
 export const sparedReason = (r: SparedReason) => reasons[r] ?? reasons[SparedReason.UNSPECIFIED];

@@ -30,6 +30,7 @@ type hostTraffic struct {
 	times   [edgeapi.TimeKinds]atomic.Uint64
 	bytes   atomic.Uint64
 	kept    atomic.Uint64
+	led     atomic.Uint64
 }
 
 func (t *traffic) of(host string) *hostTraffic {
@@ -61,7 +62,7 @@ func (t *traffic) report() edgeapi.TrafficReport {
 	r := edgeapi.TrafficReport{Started: t.started.UnixNano(), Hosts: map[string]edgeapi.Traffic{}}
 	t.hosts.Range(func(host, v any) bool {
 		h := v.(*hostTraffic) //nolint:forcetypeassert // only *hostTraffic is stored
-		c := edgeapi.Traffic{Bytes: h.bytes.Load(), Kept: h.kept.Load()}
+		c := edgeapi.Traffic{Bytes: h.bytes.Load(), Kept: h.kept.Load(), Led: h.led.Load()}
 		for i := range h.answers {
 			c.Answers[i] = h.answers[i].Load()
 		}

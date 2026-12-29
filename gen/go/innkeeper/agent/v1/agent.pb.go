@@ -1746,7 +1746,9 @@ type SiteSample struct {
 	// 5 s, and later: each is in the first of these 8 steps that it fits.
 	Times []uint64 `protobuf:"varint,7,rep,packed,name=times,proto3" json:"times,omitempty"`
 	// How many of the answers came from the edge's page cache (ADR-0032).
-	Kept          uint64 `protobuf:"varint,8,opt,name=kept,proto3" json:"kept,omitempty"`
+	Kept uint64 `protobuf:"varint,8,opt,name=kept,proto3" json:"kept,omitempty"`
+	// How many went to visitors who came by way of an old server (ADR-0064).
+	Led           uint64 `protobuf:"varint,9,opt,name=led,proto3" json:"led,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1833,6 +1835,13 @@ func (x *SiteSample) GetTimes() []uint64 {
 func (x *SiteSample) GetKept() uint64 {
 	if x != nil {
 		return x.Kept
+	}
+	return 0
+}
+
+func (x *SiteSample) GetLed() uint64 {
+	if x != nil {
+		return x.Led
 	}
 	return 0
 }
@@ -11758,8 +11767,11 @@ type MailDomainSpec struct {
 	Rest string `protobuf:"bytes,7,opt,name=rest,proto3" json:"rest,omitempty"`
 	// The key that signs what the domain sends: its name in the DNS, and the key as
 	// PEM (PKCS 8).
-	Selector      string       `protobuf:"bytes,8,opt,name=selector,proto3" json:"selector,omitempty"`
-	Key           *SealedValue `protobuf:"bytes,9,opt,name=key,proto3" json:"key,omitempty"`
+	Selector string       `protobuf:"bytes,8,opt,name=selector,proto3" json:"selector,omitempty"`
+	Key      *SealedValue `protobuf:"bytes,9,opt,name=key,proto3" json:"key,omitempty"`
+	// The addresses of the old server that brings mail for it, too (ADR-0064). It took the
+	// mail already, so spam goes into Junk, and is not refused.
+	LedFrom       []string `protobuf:"bytes,10,rep,name=led_from,json=ledFrom,proto3" json:"led_from,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -11853,6 +11865,13 @@ func (x *MailDomainSpec) GetSelector() string {
 func (x *MailDomainSpec) GetKey() *SealedValue {
 	if x != nil {
 		return x.Key
+	}
+	return nil
+}
+
+func (x *MailDomainSpec) GetLedFrom() []string {
+	if x != nil {
+		return x.LedFrom
 	}
 	return nil
 }
@@ -14117,7 +14136,10 @@ type SiteSpec struct {
 	// visitors, up to an hour (ADR-0032). 0 for not at all.
 	PageCacheSeconds uint32 `protobuf:"varint,13,opt,name=page_cache_seconds,json=pageCacheSeconds,proto3" json:"page_cache_seconds,omitempty"`
 	// What the edge does before the site sees a request (ADR-0040).
-	Rules         *SiteRulesSpec `protobuf:"bytes,14,opt,name=rules,proto3" json:"rules,omitempty"`
+	Rules *SiteRulesSpec `protobuf:"bytes,14,opt,name=rules,proto3" json:"rules,omitempty"`
+	// The addresses of the old server that leads visitors on to this one (ADR-0064). The edge
+	// takes a visitor's own address from what that server says.
+	LedFrom       []string `protobuf:"bytes,15,rep,name=led_from,json=ledFrom,proto3" json:"led_from,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -14246,6 +14268,13 @@ func (x *SiteSpec) GetPageCacheSeconds() uint32 {
 func (x *SiteSpec) GetRules() *SiteRulesSpec {
 	if x != nil {
 		return x.Rules
+	}
+	return nil
+}
+
+func (x *SiteSpec) GetLedFrom() []string {
+	if x != nil {
+		return x.LedFrom
 	}
 	return nil
 }
@@ -24771,7 +24800,7 @@ const file_innkeeper_agent_v1_agent_proto_rawDesc = "" +
 	"\bmeasured\x18\x02 \x01(\v2\x19.google.protobuf.DurationR\bmeasured\x128\n" +
 	"\x06server\x18\x03 \x01(\v2 .innkeeper.agent.v1.ServerSampleR\x06server\x12=\n" +
 	"\bprojects\x18\x04 \x03(\v2!.innkeeper.agent.v1.ProjectSampleR\bprojects\x124\n" +
-	"\x05sites\x18\x05 \x03(\v2\x1e.innkeeper.agent.v1.SiteSampleR\x05sites\"\xdc\x01\n" +
+	"\x05sites\x18\x05 \x03(\v2\x1e.innkeeper.agent.v1.SiteSampleR\x05sites\"\xee\x01\n" +
 	"\n" +
 	"SiteSample\x12\x17\n" +
 	"\asite_id\x18\x01 \x01(\tR\x06siteId\x12\x1a\n" +
@@ -24784,7 +24813,8 @@ const file_innkeeper_agent_v1_agent_proto_rawDesc = "" +
 	"\n" +
 	"sent_bytes\x18\x06 \x01(\x04R\tsentBytes\x12\x14\n" +
 	"\x05times\x18\a \x03(\x04R\x05times\x12\x12\n" +
-	"\x04kept\x18\b \x01(\x04R\x04kept\"\xc5\x04\n" +
+	"\x04kept\x18\b \x01(\x04R\x04kept\x12\x10\n" +
+	"\x03led\x18\t \x01(\x04R\x03led\"\xc5\x04\n" +
 	"\fServerSample\x12\x10\n" +
 	"\x03cpu\x18\x01 \x01(\x01R\x03cpu\x12\x1f\n" +
 	"\vcpu_waiting\x18\x02 \x01(\x01R\n" +
@@ -25537,7 +25567,7 @@ const file_innkeeper_agent_v1_agent_proto_rawDesc = "" +
 	"\aaccount\x18\x01 \x01(\tR\aaccount\x12\x10\n" +
 	"\x03uid\x18\x02 \x01(\rR\x03uid\x12,\n" +
 	"\x12recipients_an_hour\x18\x03 \x01(\rR\x10recipientsAnHour\x12(\n" +
-	"\x10together_an_hour\x18\x04 \x01(\rR\x0etogetherAnHour\"\xd1\x02\n" +
+	"\x10together_an_hour\x18\x04 \x01(\rR\x0etogetherAnHour\"\xec\x02\n" +
 	"\x0eMailDomainSpec\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x18\n" +
 	"\aaccount\x18\x02 \x01(\tR\aaccount\x12\x10\n" +
@@ -25547,7 +25577,9 @@ const file_innkeeper_agent_v1_agent_proto_rawDesc = "" +
 	"\taddresses\x18\x06 \x03(\v2#.innkeeper.agent.v1.MailAddressSpecR\taddresses\x12\x12\n" +
 	"\x04rest\x18\a \x01(\tR\x04rest\x12\x1a\n" +
 	"\bselector\x18\b \x01(\tR\bselector\x121\n" +
-	"\x03key\x18\t \x01(\v2\x1f.innkeeper.agent.v1.SealedValueR\x03key\"\xc2\x01\n" +
+	"\x03key\x18\t \x01(\v2\x1f.innkeeper.agent.v1.SealedValueR\x03key\x12\x19\n" +
+	"\bled_from\x18\n" +
+	" \x03(\tR\aledFrom\"\xc2\x01\n" +
 	"\vMailboxSpec\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1d\n" +
@@ -25687,7 +25719,7 @@ const file_innkeeper_agent_v1_agent_proto_rawDesc = "" +
 	"\twildcards\x18\x02 \x03(\tR\twildcards\x12\x14\n" +
 	"\x05names\x18\x03 \x03(\tR\x05names\x12\x1d\n" +
 	"\n" +
-	"status_url\x18\x04 \x01(\tR\tstatusUrl\"\x9f\x04\n" +
+	"status_url\x18\x04 \x01(\tR\tstatusUrl\"\xba\x04\n" +
 	"\bSiteSpec\x12\x18\n" +
 	"\aaccount\x18\x01 \x01(\tR\aaccount\x12\x10\n" +
 	"\x03uid\x18\x02 \x01(\rR\x03uid\x12\x12\n" +
@@ -25705,7 +25737,8 @@ const file_innkeeper_agent_v1_agent_proto_rawDesc = "" +
 	"\tunwatched\x18\v \x01(\bR\tunwatched\x12,\n" +
 	"\x12unlimited_sign_ins\x18\f \x01(\bR\x10unlimitedSignIns\x12,\n" +
 	"\x12page_cache_seconds\x18\r \x01(\rR\x10pageCacheSeconds\x127\n" +
-	"\x05rules\x18\x0e \x01(\v2!.innkeeper.agent.v1.SiteRulesSpecR\x05rules\"\xad\x03\n" +
+	"\x05rules\x18\x0e \x01(\v2!.innkeeper.agent.v1.SiteRulesSpecR\x05rules\x12\x19\n" +
+	"\bled_from\x18\x0f \x03(\tR\aledFrom\"\xad\x03\n" +
 	"\rSiteRulesSpec\x12B\n" +
 	"\tredirects\x18\x01 \x03(\v2$.innkeeper.agent.v1.SiteRedirectSpecR\tredirects\x12:\n" +
 	"\x06access\x18\x02 \x03(\v2\".innkeeper.agent.v1.SiteAccessSpecR\x06access\x12<\n" +
