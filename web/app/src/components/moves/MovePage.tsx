@@ -15,6 +15,7 @@ import {
   MoveService,
   MoveState,
   MoveWord,
+  OldServerService,
 } from "@innkeeper/api";
 import {
   Badge,
@@ -44,6 +45,7 @@ import {
   mailboxWords,
   reportText,
 } from "../../lib/moves.ts";
+import { formatBytes } from "../../lib/nodes.ts";
 import { saveText } from "../../lib/saveFile.ts";
 import { can, Permission, useCurrentUser } from "../../lib/session.ts";
 import { useAction } from "../domains/useAction.ts";
@@ -53,13 +55,26 @@ import { State } from "./MoveList.tsx";
 
 /** An account of another server, and how it becomes a project here (ADR-0060). */
 export function MovePage({ id }: { id: string }) {
+  const { data, error } = useQuery(MoveService.method.getMove, { id }, { staleTime: Infinity });
+  if (!data) {
+    return error ? (
+      <Notice tone="danger">{errorMessage(error)}</Notice>
+    ) : (
+      <p className="text-fg-muted">Loading…</p>
+    );
+  }
+  // For an account of a running server, something was chosen when it was put into the queue.
+  return <Chosen id={id} before={data.move?.oldServerId ? data.choices : undefined} />;
+}
+
+function Chosen({ id, before }: { id: string; before: MoveChoices | undefined }) {
   const [name, setName] = useState<string>();
-  const [customerId, setCustomerId] = useState("");
+  const [customerId, setCustomerId] = useState(before?.customerId ?? "");
   const [timeZone, setTimeZone] = useState(
-    () => Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
+    () => before?.timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
   );
-  const [leaveOut, setLeaveOut] = useState<string[]>([]);
-  const choice = usePlanChoice();
+  const [leaveOut, setLeaveOut] = useState<string[]>(before?.leaveOut ?? []);
+  const choice = usePlanChoice(before?.planId);
   const wanted = useDebounced(name?.trim() ?? "", 400);
   const zone = useDebounced(timeZone.trim(), 400);
   const choices = create(MoveChoicesSchema, {
@@ -144,7 +159,16 @@ export function MovePage({ id }: { id: string }) {
           />
         </Card>
       )}
-      {data.report && <Report data={data} report={data.report} />}
+      {data.againReport && (
+        <Report data={data} report={data.againReport} title="What came the last time" again />
+      )}
+      {data.report && (
+        <Report
+          data={data}
+          report={data.report}
+          title={data.againReport ? "What came the first time" : "What came of it"}
+        />
+      )}
       {data.lines.length > 0 && (
         <Lines
           lines={data.lines}
@@ -164,9 +188,22 @@ function Head({ move: m }: { move: Move }) {
         <State move={m} />
       </div>
       <p className="break-words text-fg-muted">
+        {m.oldServerId && (
+          <>
+            From{" "}
+            <Link
+              to="/console/moves/from/$serverId"
+              params={{ serverId: m.oldServerId }}
+              className="underline underline-offset-4"
+            >
+              {m.oldServerHost}
+            </Link>
+            {" · "}
+          </>
+        )}
         {[
           m.domain,
-          m.accountName ? m.archive : "",
+          m.accountName && m.archive !== m.accountName ? m.archive : "",
           m.startedAt
             ? `begun ${formatTime(m.startedAt)}`
             : `looked into ${formatTime(m.createdAt)}`,
@@ -289,7 +326,8 @@ function Now({
       Open the project {m.projectName}
     </Link>
   );
-  const actions = (...what: ("live" | "again" | "giveUp")[]) => (
+  const servers = createClient(OldServerService, useTransport());
+  const actions = (...what: ("live" | "again" | "changes" | "giveUp")[]) => (
     <div className="mt-3 flex flex-wrap items-center gap-2">
       {what.includes("live") && (
         <Button
@@ -309,9 +347,22 @@ function Now({
           Try it again
         </Button>
       )}
+      {what.includes("changes") && (
+        <Button
+          busy={busy === "changes"}
+          onClick={() =>
+            run("changes", () =>
+              servers.fetchChanges({ id: m.oldServerId, users: [m.accountName] }),
+            )
+          }
+        >
+          Fetch what has changed
+        </Button>
+      )}
       {what.includes("giveUp") && (
         <GiveUp
           name={m.projectName}
+          from={m.oldServerHost}
           busy={busy === "giveUp"}
           onGiveUp={() => run("giveUp", () => client.giveUp({ id }))}
         />
@@ -323,7 +374,33 @@ function Now({
       <Notice tone="danger">{error}</Notice>
     </div>
   );
+  if (m.again) {
+    return (
+      <Card title="It gets what has changed">
+        <div role="status" className="flex items-start gap-3">
+          <Spinner />
+          <p>{atWords(m)}</p>
+        </div>
+        <p className="mt-2 text-fg-muted">
+          Its files and databases become what they are on {m.oldServerHost} by now, also where
+          somebody changed them here. {project}
+        </p>
+        {m.state === MoveState.WAITING && actions("live", "giveUp")}
+        {wrong}
+      </Card>
+    );
+  }
   switch (m.state) {
+    case MoveState.WAITING:
+      return (
+        <Card title="It is in the queue">
+          <p>{atWords(m)}</p>
+          <div className="mt-3">
+            <Forget id={id} />
+          </div>
+          {wrong}
+        </Card>
+      );
     case MoveState.LOOKING:
     case MoveState.MOVING:
       return (
@@ -345,7 +422,10 @@ function Now({
     case MoveState.UNUSABLE:
       return (
         <div className="flex flex-col items-start gap-3">
-          <Notice tone="danger" title="This archive cannot be taken">
+          <Notice
+            tone="danger"
+            title={m.oldServerId ? "This account cannot be taken" : "This archive cannot be taken"}
+          >
             {m.problem}
           </Notice>
           <Forget id={id} />
@@ -356,8 +436,10 @@ function Now({
         <Card title="It broke off">
           <Notice tone="danger">{m.problem}</Notice>
           <p className="mt-3">
-            The project {m.projectName} is there, and still held. If you try it again, the server
-            empties it and begins anew.
+            The project {m.projectName} is there, and still held.{" "}
+            {m.oldServerId
+              ? "If you try it again, it goes back into the queue, and files that are here already do not come again."
+              : "If you try it again, the server empties it and begins anew."}
           </p>
           {m.projectRemoved ? actions("giveUp") : actions("again", "giveUp")}
           {wrong}
@@ -373,7 +455,20 @@ function Now({
             Then go live. This opens its sites to visitors and starts its jobs. Visitors come here
             once the DNS of its domains leads here, and its jobs should not run on both servers.
           </p>
-          {actions("live", "giveUp")}
+          {m.oldServerId && (
+            <p className="mt-2">
+              Until then, you can fetch what has changed on {m.oldServerHost}, as often as you like.
+              This is how it was there {formatTime(m.fetchedAt)}.
+            </p>
+          )}
+          {m.problem && (
+            <div className="mt-3">
+              <Notice tone="danger" title="The changes could not be fetched the last time">
+                {m.problem}
+              </Notice>
+            </div>
+          )}
+          {m.oldServerId ? actions("live", "changes", "giveUp") : actions("live", "giveUp")}
           {wrong}
         </Card>
       );
@@ -386,8 +481,10 @@ function Now({
     case MoveState.GIVEN_UP:
       return (
         <Notice tone="info" title="It was given up">
-          The project was removed. The archive can be looked into again, for as long as it is on the
-          server.
+          The project was removed.{" "}
+          {m.oldServerId
+            ? "The account can be brought here again from the old server."
+            : "The archive can be looked into again, for as long as it is on the server."}
         </Notice>
       );
     default:
@@ -397,10 +494,13 @@ function Now({
 
 function GiveUp({
   name,
+  from,
   busy,
   onGiveUp,
 }: {
   name: string;
+  /** The running server that it comes from; empty for an archive. */
+  from: string;
   busy: boolean;
   onGiveUp: () => Promise<unknown>;
 }) {
@@ -408,7 +508,7 @@ function GiveUp({
   return (
     <Dialog
       title="Give this move up?"
-      description={`The project ${name} is removed, with all that is in it here. The archive stays, and the old server does not notice.`}
+      description={`The project ${name} is removed, with all that is in it here. ${from ? `The account stays on ${from}, which does not notice.` : "The archive stays, and the old server does not notice."}`}
       open={asking}
       onOpenChange={setAsking}
       trigger={<Button>Give it up</Button>}
@@ -434,35 +534,62 @@ function GiveUp({
 }
 
 /** What came of it, with what somebody has to look at first. */
-function Report({ data, report: r }: { data: GetMoveResponse; report: MoveReport }) {
+function Report({
+  data,
+  report: r,
+  title,
+  again = false,
+}: {
+  data: GetMoveResponse;
+  report: MoveReport;
+  title: string;
+  /** It says what has changed. */
+  again?: boolean;
+}) {
   const broken = r.databases.filter((d) => databaseTrouble(d) !== "");
+  const same = r.databases.filter((d) => d.same);
+  const loaded = r.databases.length - broken.length - same.length;
   const changed = r.users.filter((u) => !u.found);
   const filled = r.mailboxes.filter((m) => !m.problem);
   const lacking = r.mailboxes.filter((m) => m.problem);
   const messages = filled.reduce((n, m) => n + m.messages, 0n);
+  const newMessages = filled.reduce((n, m) => n + m.newMessages, 0n);
   return (
     <Card
-      title="What came of it"
+      title={title}
       actions={
-        <Button
-          size="sm"
-          onClick={() =>
-            saveText(`${data.move?.projectName || "move"}-report.txt`, reportText(data))
-          }
-        >
-          <Download aria-hidden size={14} />
-          Save as a text
-        </Button>
+        !again && (
+          <Button
+            size="sm"
+            onClick={() =>
+              saveText(`${data.move?.projectName || "move"}-report.txt`, reportText(data))
+            }
+          >
+            <Download aria-hidden size={14} />
+            Save as a text
+          </Button>
+        )
       }
     >
       <div className="flex flex-col gap-3">
-        {data.move?.state !== MoveState.FAILED && <p>{cameAlong(r)}</p>}
-        {r.databases.length > broken.length && (
+        {again && r.files > 0n && (
           <p>
-            {r.databases.length - broken.length === 1
-              ? "One database is"
-              : `${r.databases.length - broken.length} databases are`}{" "}
-            here whole.
+            Its files are as they were on the old server: {r.files.toLocaleString("en-GB")}{" "}
+            {r.files === 1n ? "file" : "files"}, {formatBytes(r.bytes)}.
+          </p>
+        )}
+        {!again && data.move?.state !== MoveState.FAILED && <p>{cameAlong(r)}</p>}
+        {loaded > 0 && (
+          <p>
+            {again
+              ? `${loaded === 1 ? "One database had" : `${loaded} databases had`} changed, and ${loaded === 1 ? "was" : "were"} loaded again.`
+              : `${loaded === 1 ? "One database is" : `${loaded} databases are`} here whole.`}
+          </p>
+        )}
+        {same.length > 0 && (
+          <p>
+            {same.length === 1 ? "One database is" : `${same.length} databases are`} as the last
+            time.
           </p>
         )}
         {broken.length > 0 && (
@@ -494,9 +621,10 @@ function Report({ data, report: r }: { data: GetMoveResponse; report: MoveReport
         )}
         {filled.length > 0 && (
           <p>
-            {filled.length === 1 ? "One mailbox has" : `${filled.length} mailboxes have`} what is in
-            the archive: {messages.toLocaleString("en-GB")}{" "}
-            {messages === 1n ? "message" : "messages"}.
+            {filled.length === 1 ? "One mailbox has" : `${filled.length} mailboxes have`} what is{" "}
+            {data.move?.oldServerId ? "on the old server" : "in the archive"}:{" "}
+            {messages.toLocaleString("en-GB")} {messages === 1n ? "message" : "messages"}
+            {again && `, of which ${newMessages.toLocaleString("en-GB")} came now`}.
           </p>
         )}
         {lacking.length > 0 && (

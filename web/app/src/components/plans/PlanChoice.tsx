@@ -12,13 +12,16 @@ import { Feature, useInstallation } from "../../lib/setup.ts";
 export const useHasPlans = () =>
   useInstallation().data?.features.includes(Feature.Customers) ?? false;
 
-/** The plan for a new project: the smallest one until somebody chooses. */
-export function usePlanChoice() {
+/**
+ * The plan for a new project: the smallest one until somebody chooses, or the one that was chosen
+ * before; "" is none.
+ */
+export function usePlanChoice(before?: string) {
   const me = useCurrentUser().data;
   const enabled = useHasPlans() && can(me, Permission.PlansRead);
   const { data } = useQuery(PlanService.method.listPlans, {}, { enabled });
   const plans = data?.plans ?? [];
-  const [chosen, choose] = useState<string>();
+  const [chosen, choose] = useState(before);
   const planId = chosen ?? plans[0]?.id ?? "";
   return { plans, plan: plans.find((p) => p.id === planId), choose };
 }

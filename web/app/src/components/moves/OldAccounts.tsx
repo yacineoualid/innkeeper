@@ -1,0 +1,383 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+import { createClient } from "@connectrpc/connect";
+import { useQuery, useTransport } from "@connectrpc/connect-query";
+import {
+  CustomerService,
+  type GetOldServerResponse,
+  type OldAccount,
+  OldAccountNoteKind,
+  OldServerService,
+} from "@innkeeper/api";
+import {
+  Button,
+  Card,
+  Checkbox,
+  Dialog,
+  DialogClose,
+  Field,
+  Notice,
+  SelectField,
+} from "@innkeeper/ui";
+import { Link } from "@tanstack/react-router";
+import { useState } from "react";
+import { formatTime } from "../../lib/format.ts";
+import { formatBytes } from "../../lib/nodes.ts";
+import {
+  canCome,
+  canFetch,
+  find,
+  type Shown,
+  type Sorting,
+  shortWords,
+  shownAs,
+} from "../../lib/oldServers.ts";
+import { can, Permission, useCurrentUser } from "../../lib/session.ts";
+import { useAction } from "../domains/useAction.ts";
+import { TimeZones } from "../panel/TimeZones.tsx";
+import { useHasPlans } from "../plans/PlanChoice.tsx";
+import { State } from "./MoveList.tsx";
+
+const filters: { value: Shown; label: string }[] = [
+  { value: "all", label: "All" },
+  { value: "there", label: "Not here yet" },
+  { value: "coming", label: "Coming" },
+  { value: "decide", label: "Wait for you" },
+  { value: "here", label: "Here, not live" },
+  { value: "live", label: "Live" },
+];
+
+/** How many rows are shown before somebody asks for more. */
+const page = 100;
+
+/** The accounts of an old server, to choose from (ADR-0063, decisions 6 to 12). */
+export function OldAccounts({
+  data,
+  onChange,
+}: {
+  data: GetOldServerResponse;
+  onChange: () => Promise<unknown>;
+}) {
+  const client = createClient(OldServerService, useTransport());
+  const { busy, error, run } = useAction(onChange);
+  const [words, setWords] = useState("");
+  const [shown, setShown] = useState<Shown>("all");
+  const [by, setBy] = useState<Sorting>("name");
+  const [most, setMost] = useState(page);
+  const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
+  const [told, setTold] = useState("");
+  const id = data.server?.id ?? "";
+  const found = find(data.accounts, words, shown, by);
+  // An account that went on meanwhile is no longer among those that were chosen.
+  const picked = data.accounts.filter((a) => chosen.has(a.user));
+  const come = picked.filter(canCome);
+  const fetch = picked.filter(canFetch);
+  const open = found.filter((a) => canCome(a) || canFetch(a));
+  const all = open.length > 0 && open.every((a) => chosen.has(a.user));
+  const undecided = [
+    ...new Set(
+      come
+        .map((a) => data.packages.find((p) => p.name === a.package))
+        .filter((p) => p && !p.planId && !p.withoutPlan)
+        .map((p) => p?.name ?? ""),
+    ),
+  ];
+  const choose = (users: string[], on: boolean) => {
+    const next = new Set(chosen);
+    for (const u of users) {
+      if (on) next.add(u);
+      else next.delete(u);
+    }
+    setChosen(next);
+    setTold("");
+  };
+  const done = (what: string) => {
+    setChosen(new Set());
+    setTold(what);
+  };
+  return (
+    <Card title="Accounts">
+      <div className="flex flex-col gap-4">
+        <div className="grid gap-4 sm:grid-cols-[1fr_12rem_12rem]">
+          <Field
+            label="Find"
+            placeholder="a name, a domain or a package"
+            value={words}
+            onChange={(e) => {
+              setWords(e.target.value);
+              setMost(page);
+            }}
+            type="search"
+            autoComplete="off"
+            spellCheck={false}
+          />
+          <SelectField
+            label="Show"
+            value={shown}
+            onChange={(e) => {
+              setShown(e.target.value as Shown);
+              setMost(page);
+            }}
+          >
+            {filters.map((f) => (
+              <option key={f.value} value={f.value}>
+                {f.label} (
+                {f.value === "all"
+                  ? data.accounts.length
+                  : data.accounts.filter((a) => shownAs(a) === f.value).length}
+                )
+              </option>
+            ))}
+          </SelectField>
+          <SelectField
+            label="In order of"
+            value={by}
+            onChange={(e) => setBy(e.target.value as Sorting)}
+          >
+            <option value="name">Name</option>
+            <option value="domain">Domain</option>
+            <option value="size">Size</option>
+          </SelectField>
+        </div>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <Checkbox
+            label={`Choose all ${open.length} of these`}
+            checked={all}
+            disabled={open.length === 0}
+            onChange={(e) =>
+              choose(
+                open.map((a) => a.user),
+                e.target.checked,
+              )
+            }
+          />
+          <Bring
+            accounts={come}
+            undecided={undecided}
+            busy={busy === "bring"}
+            onBring={async (what) => {
+              const ok = await run("bring", () =>
+                client.bringAccounts({ id, users: come.map((a) => a.user), ...what }),
+              );
+              if (ok) {
+                done(
+                  come.length === 1
+                    ? "It is in the queue."
+                    : `${come.length} accounts are in the queue.`,
+                );
+              }
+            }}
+          />
+          <Button
+            disabled={fetch.length === 0}
+            busy={busy === "fetch"}
+            onClick={async () => {
+              const ok = await run("fetch", () =>
+                client.fetchChanges({ id, users: fetch.map((a) => a.user) }),
+              );
+              if (ok) done("What has changed is in the queue.");
+            }}
+          >
+            Fetch what has changed{fetch.length > 0 ? ` for ${fetch.length}` : ""}
+          </Button>
+        </div>
+        {error && <Notice tone="danger">{error}</Notice>}
+        {told && <Notice tone="success">{told}</Notice>}
+        {found.length === 0 ? (
+          <p className="text-fg-muted">There is no such account.</p>
+        ) : (
+          <ul aria-label="Accounts" className="divide-y divide-line">
+            {found.slice(0, most).map((a) => (
+              <Row
+                key={a.user}
+                account={a}
+                checked={chosen.has(a.user)}
+                onCheck={(on) => choose([a.user], on)}
+              />
+            ))}
+          </ul>
+        )}
+        {found.length > most && (
+          <Button className="self-start" onClick={() => setMost(most + page)}>
+            Show {Math.min(page, found.length - most)} more of {found.length}
+          </Button>
+        )}
+      </div>
+    </Card>
+  );
+}
+
+function Row({
+  account: a,
+  checked,
+  onCheck,
+}: {
+  account: OldAccount;
+  checked: boolean;
+  onCheck: (on: boolean) => void;
+}) {
+  const m = a.move;
+  const more = a.domains.length;
+  return (
+    <li className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 py-3">
+      <div className="flex min-w-0 flex-1 basis-72 items-start gap-3">
+        <input
+          type="checkbox"
+          aria-label={`Choose ${a.user}`}
+          checked={checked}
+          disabled={!canCome(a) && !canFetch(a)}
+          onChange={(e) => onCheck(e.target.checked)}
+          className="mt-1 size-4 shrink-0 accent-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:opacity-60"
+        />
+        <div className="min-w-0">
+          <p className="break-words">
+            <span className="font-medium">{a.user}</span>{" "}
+            <span className="text-fg-muted">
+              {a.domain}
+              {more > 0 && ` and ${more} more`}
+            </span>
+          </p>
+          <p className="text-xs break-words text-fg-muted">
+            {[
+              formatBytes(a.bytes),
+              a.package || "no package",
+              a.phpVersions.length > 0 ? `PHP ${a.phpVersions.join(", ")}` : "",
+              a.owns > 0 ? `reseller of ${a.owns} ${a.owns === 1 ? "account" : "accounts"}` : "",
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
+          {a.notes.map((n) => (
+            <p key={n.text} className="mt-1 text-xs break-words">
+              <span
+                className={
+                  n.kind === OldAccountNoteKind.DECIDE
+                    ? "font-medium text-danger-fg"
+                    : "font-medium text-fg-muted"
+                }
+              >
+                {n.kind === OldAccountNoteKind.DECIDE ? "To decide:" : "Good to know:"}
+              </span>{" "}
+              {n.text}
+            </p>
+          ))}
+          {m?.problem && <p className="mt-1 text-xs break-words text-danger-fg">{m.problem}</p>}
+        </div>
+      </div>
+      {m && (
+        <div className="flex flex-col items-start gap-1 sm:items-end">
+          <span className="flex flex-wrap items-center gap-2">
+            <State move={m} />
+            <Link
+              to="/console/moves/$moveId"
+              params={{ moveId: m.id }}
+              aria-label={`Show ${a.user}`}
+              className="font-medium underline underline-offset-4"
+            >
+              Show it
+            </Link>
+          </span>
+          <span className="text-xs text-fg-muted">
+            {[
+              shortWords(m),
+              m.bytesRead > 0n ? formatBytes(m.bytesRead) : "",
+              shortWords(m) === "" && m.fetchedAt ? `as of ${formatTime(m.fetchedAt)}` : "",
+            ]
+              .filter(Boolean)
+              .join(", ")}
+          </span>
+        </div>
+      )}
+    </li>
+  );
+}
+
+function Bring({
+  accounts,
+  undecided,
+  busy,
+  onBring,
+}: {
+  accounts: OldAccount[];
+  undecided: string[];
+  busy: boolean;
+  onBring: (what: { customerId: string; timeZone: string }) => Promise<void>;
+}) {
+  const me = useCurrentUser().data;
+  const enabled = useHasPlans() && can(me, Permission.CustomersRead);
+  const { data } = useQuery(CustomerService.method.listCustomers, {}, { enabled });
+  const [asking, setAsking] = useState(false);
+  const [customerId, setCustomerId] = useState("");
+  const [timeZone, setTimeZone] = useState(
+    () => Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
+  );
+  const n = accounts.length;
+  const total = accounts.reduce((sum, a) => sum + a.bytes, 0n);
+  const what = n === 1 ? (accounts[0]?.user ?? "") : `${n} accounts`;
+  return (
+    <Dialog
+      title={`Bring ${what} here?`}
+      description={`${formatBytes(total)} in all. Each becomes a project that is closed to visitors, with its jobs stopped, until it goes live. If something has to be decided about one, it waits for you, and the next one goes on.`}
+      open={asking}
+      onOpenChange={setAsking}
+      trigger={
+        <Button variant="primary" disabled={n === 0}>
+          Bring {n === 0 ? "accounts" : what} here
+        </Button>
+      }
+      footer={
+        <>
+          <DialogClose asChild>
+            <Button>Not now</Button>
+          </DialogClose>
+          <Button
+            variant="primary"
+            busy={busy}
+            disabled={undecided.length > 0}
+            onClick={async () => {
+              await onBring({ customerId, timeZone: timeZone.trim() });
+              setAsking(false);
+            }}
+          >
+            Put {n === 1 ? "it" : "them"} into the queue
+          </Button>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-4">
+        {undecided.length > 0 && (
+          <Notice tone="warning">
+            Say first which plan the accounts of{" "}
+            {undecided.length === 1 ? "this package" : "these packages"} get: {undecided.join(", ")}
+            .
+          </Notice>
+        )}
+        {enabled && (
+          <SelectField
+            label="Customer"
+            hint="You can give each project to a customer later, too."
+            value={customerId}
+            onChange={(e) => setCustomerId(e.target.value)}
+          >
+            <option value="">Nobody yet</option>
+            {data?.customers.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </SelectField>
+        )}
+        <Field
+          label="Time zone of their jobs"
+          hint="That of the old server."
+          value={timeZone}
+          onChange={(e) => setTimeZone(e.target.value)}
+          list="ik-time-zones"
+          autoComplete="off"
+          spellCheck={false}
+        />
+        <TimeZones />
+      </div>
+    </Dialog>
+  );
+}

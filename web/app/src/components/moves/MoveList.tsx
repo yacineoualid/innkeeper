@@ -29,8 +29,9 @@ export function MoveList() {
   );
   if (error) return <Notice tone="danger">{errorMessage(error)}</Notice>;
   if (isPending) return <p className="text-fg-muted">Loading…</p>;
-  // A look that nobody went on with is shown beside its archive.
-  const begun = data.moves.filter((m) => m.projectId !== "");
+  // A look that nobody went on with is shown beside its archive. An account of an old server is
+  // on that one's page.
+  const begun = data.moves.filter((m) => m.projectId !== "" && !m.oldServerId);
   return (
     <>
       {data.folders.length === 0 && (
@@ -72,7 +73,7 @@ export function MoveList() {
 }
 
 export function State({ move }: { move: Move }) {
-  const { label, tone } = describeMove(move.state);
+  const { label, tone } = describeMove(move);
   return <Badge tone={tone}>{label}</Badge>;
 }
 

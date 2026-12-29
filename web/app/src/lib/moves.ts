@@ -27,11 +27,23 @@ const states: Record<MoveState, { label: string; tone: Tone }> = {
   [MoveState.WAITING]: { label: "In the queue", tone: "neutral" },
 };
 
-export const describeMove = (state: MoveState) => states[state] ?? states[MoveState.UNSPECIFIED];
+export function describeMove(
+  m: Pick<Move, "state"> & Partial<Pick<Move, "again" | "oldServerId">>,
+): { label: string; tone: Tone } {
+  if (m.again) {
+    return m.state === MoveState.WAITING
+      ? { label: "Waits for changes", tone: "neutral" }
+      : { label: "Gets changes", tone: "info" };
+  }
+  if (m.oldServerId && m.state === MoveState.LOOKED) {
+    return { label: "Waits for you", tone: "warning" };
+  }
+  return states[m.state] ?? states[MoveState.UNSPECIFIED];
+}
 
 /** Whether the server is at it. */
 export const goesOn = (m: Pick<Move, "state"> | undefined) =>
-  m?.state === MoveState.LOOKING || m?.state === MoveState.MOVING;
+  m?.state === MoveState.LOOKING || m?.state === MoveState.MOVING || m?.state === MoveState.WAITING;
 
 const parts: Record<MovePart, string> = {
   [MovePart.UNSPECIFIED]: "Other",
@@ -72,7 +84,10 @@ export function byPart(lines: readonly MoveLine[]): { part: string; lines: MoveL
 }
 
 /** What the server is at, in words. */
-export function atWords(m: Pick<Move, "state" | "at" | "bytesRead" | "bytes">): string {
+export function atWords(
+  m: Pick<Move, "state" | "at" | "bytesRead" | "bytes" | "oldServerHost">,
+): string {
+  if (m.oldServerHost) return fromServerWords(m);
   const read =
     m.bytesRead > 0n
       ? m.bytes > 0n
@@ -96,6 +111,44 @@ export function atWords(m: Pick<Move, "state" | "at" | "bytesRead" | "bytes">): 
       return "The server takes over the certificates.";
     default:
       return `The server loads the database ${m.at}.${read}`;
+  }
+}
+
+/** What goes on with an account of a running server (ADR-0063). */
+function fromServerWords(
+  m: Pick<Move, "state" | "at" | "bytesRead" | "bytes" | "oldServerHost">,
+): string {
+  const came = m.bytesRead > 0n ? ` ${formatBytes(m.bytesRead)} came so far.` : "";
+  if (m.state === MoveState.WAITING) {
+    return "It waits for its turn. The page of the old server says what is before it.";
+  }
+  if (m.state === MoveState.LOOKING) {
+    if (m.at === "packing") {
+      return `cPanel packs it on ${m.oldServerHost}, without its files and its mail.`;
+    }
+    if (m.at === "fetching") return `What was packed is being fetched.${came}`;
+    return "What was packed is being read.";
+  }
+  switch (m.at) {
+    case "":
+    case "starting":
+      return "The server begins.";
+    case "waiting":
+      return "It waits for the server, which makes the project first.";
+    case "files":
+      return `Its files are being fetched from ${m.oldServerHost}.${came}${
+        m.bytes > 0n
+          ? ` It has ${formatBytes(m.bytes)} there: what is here already does not come again.`
+          : ""
+      }`;
+    case "places":
+      return "The files are being looked through.";
+    case "mail":
+      return `Its mail is being fetched from ${m.oldServerHost}.`;
+    case "certificates":
+      return "The server takes over the certificates.";
+    default:
+      return `The server loads the database ${m.at}.`;
   }
 }
 
@@ -137,8 +190,8 @@ export const mailboxWords = (m: MoveMailboxReport) =>
 export function reportText(r: Pick<GetMoveResponse, "move" | "lines" | "report">): string {
   const m = r.move;
   const out = [
-    `The account ${m?.accountName} (${m?.domain}), from ${m?.archive}`,
-    `Project here: ${m?.projectName}. ${describeMove(m?.state ?? MoveState.UNSPECIFIED).label}.`,
+    `The account ${m?.accountName} (${m?.domain}), from ${m?.oldServerHost || m?.archive}`,
+    `Project here: ${m?.projectName}. ${describeMove(m ?? { state: MoveState.UNSPECIFIED }).label}.`,
   ];
   if (m?.problem) out.push(m.problem);
   if (r.report) {
