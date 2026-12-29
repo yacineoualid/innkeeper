@@ -17,47 +17,56 @@ service BrandService {
   rpc ListBrands(ListBrandsRequest) returns (ListBrandsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "customers.read";
+    option (innkeeper.options.v1.resellers) = true;
   }
   // CreateBrand adds a brand. Its address is served as soon as it leads here.
   rpc CreateBrand(CreateBrandRequest) returns (CreateBrandResponse) {
     option (innkeeper.options.v1.permission) = "brands.manage";
     option (innkeeper.options.v1.step_up) = true;
+    option (innkeeper.options.v1.resellers) = true;
   }
   // ChangeBrand changes what a brand is called and where it is. Passkeys belong to an address: if
   // that changes, its people get a link to make a new one.
   rpc ChangeBrand(ChangeBrandRequest) returns (ChangeBrandResponse) {
     option (innkeeper.options.v1.permission) = "brands.manage";
     option (innkeeper.options.v1.step_up) = true;
+    option (innkeeper.options.v1.resellers) = true;
   }
   // RemoveBrand removes a brand that nobody belongs to. FailedPrecondition otherwise.
   rpc RemoveBrand(RemoveBrandRequest) returns (RemoveBrandResponse) {
     option (innkeeper.options.v1.permission) = "brands.manage";
     option (innkeeper.options.v1.step_up) = true;
+    option (innkeeper.options.v1.resellers) = true;
   }
   // TryColor returns what would be made of a colour, before anybody saves it.
   rpc TryColor(TryColorRequest) returns (TryColorResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
     option (innkeeper.options.v1.permission) = "brands.manage";
+    option (innkeeper.options.v1.resellers) = true;
   }
   // SetLook changes the colour of a brand, and whether its pages say what runs them.
   rpc SetLook(SetLookRequest) returns (SetLookResponse) {
     option (innkeeper.options.v1.permission) = "brands.manage";
+    option (innkeeper.options.v1.resellers) = true;
   }
   // SetPicture gives a brand a logo or an icon, or takes it away. Innkeeper writes the picture
   // anew, so that nothing else that was in the file reaches a browser.
   rpc SetPicture(SetPictureRequest) returns (SetPictureResponse) {
     option (innkeeper.options.v1.permission) = "brands.manage";
+    option (innkeeper.options.v1.resellers) = true;
   }
   // SetSender says from which address the emails of a brand come, and through which relay. Whoever
   // has the relay can read them, and there are links in them that let people in.
   rpc SetSender(SetSenderRequest) returns (SetSenderResponse) {
     option (innkeeper.options.v1.permission) = "brands.manage";
     option (innkeeper.options.v1.step_up) = true;
+    option (innkeeper.options.v1.resellers) = true;
   }
   // LookAtNameServers looks whether names lead to the name servers here, before a brand gets them.
   // FailedPrecondition if there are none here.
   rpc LookAtNameServers(LookAtNameServersRequest) returns (LookAtNameServersResponse) {
     option (innkeeper.options.v1.permission) = "brands.manage";
+    option (innkeeper.options.v1.resellers) = true;
   }
   // SetNameServers gives the name servers here names of a brand's own, or takes them away. All of its
   // customers' domains whose DNS is here say them from then on. FailedPrecondition as long as one of
@@ -65,6 +74,7 @@ service BrandService {
   rpc SetNameServers(SetNameServersRequest) returns (SetNameServersResponse) {
     option (innkeeper.options.v1.permission) = "brands.manage";
     option (innkeeper.options.v1.step_up) = true;
+    option (innkeeper.options.v1.resellers) = true;
   }
   // OpenShop has the shop open at a brand's address, too, or closes it there. The first one's is open
   // whenever the shop is.
@@ -75,11 +85,13 @@ service BrandService {
   // FailedPrecondition says why it could not be sent.
   rpc SendTest(SendTestRequest) returns (SendTestResponse) {
     option (innkeeper.options.v1.permission) = "brands.manage";
+    option (innkeeper.options.v1.resellers) = true;
   }
   // LookAtBrand looks at once where a brand's address leads. Innkeeper looks every ten minutes
   // besides.
   rpc LookAtBrand(LookAtBrandRequest) returns (LookAtBrandResponse) {
     option (innkeeper.options.v1.permission) = "brands.manage";
+    option (innkeeper.options.v1.resellers) = true;
   }
   // GiveCustomer gives a customer another brand, with its people. Their passkeys belong to the
   // old address, so that they get a link to make a new one.
@@ -123,6 +135,11 @@ message Brand {
   repeated string name_servers = 18;
   // Whether the shop is open at its address while it is open at all. Always so for the first one.
   bool shop_open = 19;
+  // The reseller whose brand it is; empty for the host's (ADR-0068). The shop of such a brand is closed.
+  // Its emails go out by the relay of the installation only from the domain of its own address, and
+  // otherwise by one on the internet.
+  string reseller_id = 20;
+  string reseller_name = 21 [(innkeeper.options.v1.staff_only) = true];
 }
 
 // Sender is from where the emails of a brand come.
@@ -197,10 +214,15 @@ message NewPasskeys {
   repeated string not_reached = 2;
 }
 
-message ListBrandsRequest {}
+message ListBrandsRequest {
+  // That of this reseller only. The staff can leave it empty, for all.
+  string reseller_id = 1 [(innkeeper.options.v1.names) = NAMES_RESELLER];
+}
 
 message ListBrandsResponse {
   repeated Brand brands = 1;
+  // Where the address of a panel has to lead: those of the server that serves them.
+  repeated string addresses = 2;
 }
 
 message CreateBrandRequest {
@@ -208,14 +230,19 @@ message CreateBrandRequest {
   string name = 1;
   string host = 2;
   string email = 3;
+  // The reseller whose brand it is to be; empty for the host's. All their customers belong to it at
+  // once, so its address has to lead here already. A reseller can have one, if their plan says so.
+  string reseller_id = 4 [(innkeeper.options.v1.names) = NAMES_RESELLER];
 }
 
 message CreateBrandResponse {
   Brand brand = 1;
+  // Set for a reseller's: what becomes of the people of their customers.
+  NewPasskeys new_passkeys = 2;
 }
 
 message ChangeBrandRequest {
-  string id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_BRAND];
   // Empty for the first one to have that of the seller.
   string name = 2;
   // Empty for the first one, whose address does not change here.
@@ -230,7 +257,7 @@ message ChangeBrandResponse {
 }
 
 message RemoveBrandRequest {
-  string id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_BRAND];
 }
 
 message RemoveBrandResponse {}
@@ -238,6 +265,8 @@ message RemoveBrandResponse {}
 message TryColorRequest {
   // Such as "#1A5FB4".
   string color = 1;
+  // Who asks: a reseller's people for that reseller. It changes nothing in the answer.
+  string reseller_id = 2 [(innkeeper.options.v1.names) = NAMES_RESELLER];
 }
 
 message TryColorResponse {
@@ -250,7 +279,7 @@ message TryColorResponse {
 }
 
 message SetLookRequest {
-  string id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_BRAND];
   // Empty for the colours of Innkeeper.
   string color = 2;
   bool says_innkeeper = 3;
@@ -261,7 +290,7 @@ message SetLookResponse {
 }
 
 message SetPictureRequest {
-  string id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_BRAND];
   PictureKind kind = 2;
   // A PNG or a JPEG of at most 1 MB; empty to take away the one that is there.
   bytes content = 3;
@@ -272,7 +301,7 @@ message SetPictureResponse {
 }
 
 message SetSenderRequest {
-  string id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_BRAND];
   // Its address empty to have the emails come from that of the installation again. What came of
   // them is not read.
   Sender sender = 2;
@@ -288,6 +317,8 @@ message LookAtNameServersRequest {
   // At least two, such as "ns1.example.net". Each stands for the server at the same place: those here
   // first, and then those elsewhere that copy the zones.
   repeated string names = 1;
+  // Who asks: a reseller's people for that reseller. It changes nothing in the answer.
+  string reseller_id = 2 [(innkeeper.options.v1.names) = NAMES_RESELLER];
 }
 
 message LookAtNameServersResponse {
@@ -295,7 +326,7 @@ message LookAtNameServersResponse {
 }
 
 message SetNameServersRequest {
-  string id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_BRAND];
   // Empty for those of the installation.
   repeated string names = 2;
 }
@@ -314,7 +345,7 @@ message OpenShopResponse {
 }
 
 message SendTestRequest {
-  string id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_BRAND];
 }
 
 message SendTestResponse {
@@ -323,7 +354,7 @@ message SendTestResponse {
 }
 
 message LookAtBrandRequest {
-  string id = 1 [(innkeeper.options.v1.names) = NAMES_STAFF];
+  string id = 1 [(innkeeper.options.v1.names) = NAMES_BRAND];
 }
 
 message LookAtBrandResponse {

@@ -10,10 +10,16 @@ import { StepUpCancelled } from "../../lib/stepup.ts";
 import { useStepUp } from "../StepUp.tsx";
 import { Passkeys } from "./Brands.tsx";
 
-/** The brands, if there is more than one: otherwise nobody has to choose. */
-export function useBrands(enabled = true) {
+/** All brands, if there is more than one: otherwise nobody has to choose. */
+export function useAllBrands(enabled = true) {
   const { data } = useQuery(BrandService.method.listBrands, {}, { enabled });
   return data && data.brands.length > 1 ? data.brands : undefined;
+}
+
+/** Those of the host itself: a reseller's are for the reseller's customers alone. */
+export function useBrands(enabled = true) {
+  const own = useAllBrands(enabled)?.filter((b) => b.resellerId === "");
+  return own && own.length > 1 ? own : undefined;
 }
 
 /** Which brand a customer belongs to, and another one for them (ADR-0067, decision 11). */

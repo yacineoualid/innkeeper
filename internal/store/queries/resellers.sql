@@ -2,12 +2,17 @@
 -- Resellers: customers who have customers (ADR-0068).
 
 -- name: GetReseller :one
-SELECT r.organization_id, r.since, o.name, o.brand_id FROM resellers r JOIN organizations o ON o.id = r.organization_id WHERE r.organization_id = @id;
+-- brand_id is that of their customers: their own, or else the one by which they know the host themselves.
+SELECT r.organization_id, r.since, o.name, o.brand_id AS own_brand_id,
+    coalesce((SELECT b.id FROM brands b WHERE b.reseller_id = r.organization_id AND b.removed_at IS NULL), o.brand_id)::uuid AS brand_id
+FROM resellers r JOIN organizations o ON o.id = r.organization_id WHERE r.organization_id = @id;
 
 -- name: LockReseller :one
 -- One that stays a reseller until the end of the transaction. Locks no more than that: many can get
 -- customers at the same time.
-SELECT r.organization_id, r.since, o.name, o.brand_id FROM resellers r JOIN organizations o ON o.id = r.organization_id WHERE r.organization_id = @id FOR SHARE OF r;
+SELECT r.organization_id, r.since, o.name, o.brand_id AS own_brand_id,
+    coalesce((SELECT b.id FROM brands b WHERE b.reseller_id = r.organization_id AND b.removed_at IS NULL), o.brand_id)::uuid AS brand_id
+FROM resellers r JOIN organizations o ON o.id = r.organization_id WHERE r.organization_id = @id FOR SHARE OF r;
 
 -- name: LockResellerToEnd :one
 SELECT r.organization_id, r.since, o.name FROM resellers r JOIN organizations o ON o.id = r.organization_id WHERE r.organization_id = @id FOR UPDATE OF r;

@@ -111,6 +111,8 @@ enum Names {
   NAMES_RESELLER = 20;
   // A plan. Those of the host are for the staff, and a reseller's for the reseller's people.
   NAMES_PLAN = 21;
+  // A brand. Those of the host are for the staff, and a reseller's for the reseller's people.
+  NAMES_BRAND = 22;
 }
 
 extend google.protobuf.FieldOptions {

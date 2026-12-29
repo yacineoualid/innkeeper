@@ -71,6 +71,13 @@ func (s *Service) ScopeOf(ctx context.Context, kind optionsv1.Names, id uuid.UUI
 		} else if err == nil {
 			return scope, false, nil // the host's
 		}
+	case optionsv1.Names_NAMES_BRAND:
+		var of *uuid.UUID
+		if of, err = q.ResellerOfBrand(ctx, id); of != nil {
+			scope = auth.OfReseller(*of)
+		} else if err == nil {
+			return scope, false, nil // the host's
+		}
 	case optionsv1.Names_NAMES_PROGRAM:
 		var customer *uuid.UUID
 		if customer, err = q.ProgramScope(ctx, id); customer != nil {

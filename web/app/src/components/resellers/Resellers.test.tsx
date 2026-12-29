@@ -6,8 +6,13 @@ import {
   AccountSchema,
   AccountState,
   BackupService,
+  type Brand,
+  BrandSchema,
+  BrandService,
   type CreateAccountRequest,
   CreateAccountResponseSchema,
+  type CreateBrandRequest,
+  CreateBrandResponseSchema,
   type CreateCustomerRequest,
   CreateCustomerResponseSchema,
   type CreatePlanRequest,
@@ -26,6 +31,7 @@ import {
   HostingService,
   LimitKind,
   ListAccountsResponseSchema,
+  ListBrandsResponseSchema,
   ListCustomersResponseSchema,
   ListPlansResponseSchema,
   ListRemovedProjectsResponseSchema,
@@ -64,6 +70,7 @@ import { describePlan, starterPlans } from "../../lib/plans.ts";
 import { describeResellerPlan, within as inside } from "../../lib/resellers.ts";
 import { useCurrentUser } from "../../lib/session.ts";
 import { Feature } from "../../lib/setup.ts";
+import { Brands } from "../brands/Brands.tsx";
 import { CustomerList } from "../customers/CustomerList.tsx";
 import { CustomerPage } from "../customers/CustomerPage.tsx";
 import { AccountList } from "../hosting/AccountList.tsx";
@@ -164,6 +171,7 @@ type Asked = {
   resumed: ResumeAccountRequest[];
   removed: RemoveAccountRequest[];
   moved: MoveProjectRequest[];
+  brands: CreateBrandRequest[];
 };
 
 function show(
@@ -174,12 +182,16 @@ function show(
     own = [],
     resellerPlans = [agencyPlan],
     problem = "",
+    ownBrand = false,
+    brands = [],
   }: {
     me?: MessageInitShape<typeof GetCurrentUserResponseSchema>;
     accounts?: (typeof shop)[];
     own?: typeof plans;
     resellerPlans?: (typeof agencyPlan)[];
     problem?: string;
+    ownBrand?: boolean;
+    brands?: Brand[];
   } = {},
 ) {
   const asked: Asked = {
@@ -197,6 +209,7 @@ function show(
     resumed: [],
     removed: [],
     moved: [],
+    brands: [],
   };
   const services = ({ service }: ConnectRouter) => {
     signedIn(service, me);
@@ -255,13 +268,31 @@ function show(
         return create(CreatePlanResponseSchema, {});
       },
     });
+    service(BrandService, {
+      listBrands: ({ resellerId }) => {
+        asked.lists.push(`brands ${resellerId}`);
+        const first = create(BrandSchema, { id: "b0", first: true, host: "panel.example.com" });
+        return create(ListBrandsResponseSchema, {
+          brands: resellerId === "" ? [first, ...brands] : brands,
+          addresses: ["203.0.113.5", "2001:db8::5"],
+        });
+      },
+      createBrand: (req) => {
+        asked.brands.push(req);
+        return create(CreateBrandResponseSchema, {});
+      },
+    });
     service(PlaceService, {});
     service(PeopleService, {});
     service(BackupService, {
       listRemovedProjects: () => create(ListRemovedProjectsResponseSchema, {}),
     });
     service(ResellerService, {
-      readReseller: () => create(ReadResellerResponseSchema, { reseller: agency, largest: medium }),
+      readReseller: () => {
+        const plan = create(ResellerPlanSchema, { ...agencyPlan, ownBrand });
+        const reseller = create(ResellerSchema, { ...agency, plan });
+        return create(ReadResellerResponseSchema, { reseller, largest: medium });
+      },
       listResellers: () => create(ListResellersResponseSchema, { resellers: [agency] }),
       listResellerPlans: () => create(ListResellerPlansResponseSchema, { plans: resellerPlans }),
       saveResellerPlan: (req) => {
@@ -625,6 +656,66 @@ describe("resellers of an old server", () => {
       />,
     );
     expect(view.container).not.toHaveTextContent("Resellers over there");
+  });
+});
+
+describe("a name of their own", () => {
+  const brand = create(BrandSchema, {
+    id: "b1",
+    name: "Rosa Hosting",
+    host: "panel.rosa.example",
+    url: "https://panel.rosa.example",
+    leadsHere: true,
+    customers: 1,
+    people: 2,
+    resellerId: "agency",
+    resellerName: "Rosas Agency",
+  });
+
+  it("is made once its address leads here, and all their customers go there", async () => {
+    const { asked, view } = show(<Brands />, { me: rosa, ownBrand: true });
+    const form = await screen.findByRole("form", { name: "A name of your own" });
+    fireEvent.change(within(form).getByLabelText("Name"), { target: { value: "Rosa Hosting" } });
+    fireEvent.change(within(form).getByLabelText("Address of its panel"), {
+      target: { value: "panel.rosa.example" },
+    });
+    const records = within(form).getByRole("list", { name: "Records to enter" });
+    expect(records).toHaveTextContent("panel.rosa.example A 203.0.113.5");
+    expect(records).toHaveTextContent("panel.rosa.example AAAA 2001:db8::5");
+    expect(form).toHaveTextContent("All your customers go there at once");
+    await expectAccessible(view.container);
+    fireEvent.click(within(form).getByRole("button", { name: "Add it" }));
+    await waitFor(() => expect(asked.brands).toHaveLength(1));
+    expect(asked.brands[0]).toMatchObject({
+      name: "Rosa Hosting",
+      host: "panel.rosa.example",
+      resellerId: "agency",
+    });
+    expect(asked.lists).toContain("brands agency");
+    expect(asked.lists).not.toContain("brands ");
+  });
+
+  it("is asked of the host where the plan has none", async () => {
+    show(<Brands />, { me: rosa });
+    expect(await screen.findByText(/ask your host for it/)).toBeVisible();
+    expect(screen.queryByRole("form")).toBeNull();
+  });
+
+  it("speaks of the host, and has no shop", async () => {
+    show(<Brands />, { me: rosa, ownBrand: true, brands: [brand] });
+    expect(await screen.findByRole("heading", { name: "Rosa Hosting" })).toBeVisible();
+    expect(screen.getByText(/the address that those of your host come from/)).toBeVisible();
+    expect(screen.getByText(/have your host’s names/)).toBeVisible();
+    expect(screen.queryByRole("button", { name: /shop/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Add a brand" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Remove Rosa Hosting" }));
+    expect(screen.getByText(/by your host’s name again/)).toBeVisible();
+  });
+
+  it("is no choice for customers of the host's", async () => {
+    show(<CustomerList canManage />, { brands: [brand] });
+    await screen.findByRole("list", { name: "Customers" });
+    expect(screen.queryByLabelText("Brand")).toBeNull();
   });
 });
 

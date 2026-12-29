@@ -30,6 +30,7 @@ import (
 
 	programv1 "github.com/yacineoualid/innkeeper/gen/go/innkeeper/program/v1"
 	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/inside"
 	"github.com/yacineoualid/innkeeper/internal/secrets"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
@@ -113,7 +114,7 @@ func newHarness(t *testing.T) *harness {
 			if to.Addr().IsLoopback() {
 				return nil
 			}
-			return errNever
+			return inside.ErrNever
 		},
 		Trust: &tls.Config{RootCAs: h.trust, MinVersion: tls.VersionTLS12},
 		Tell: func(_ context.Context, _ pgx.Tx, _ *db.Queries, customer *uuid.UUID, subject, text string) (bool, error) {
@@ -261,7 +262,7 @@ func TestEvents(t *testing.T) {
 	_ = h.st.TxPgx(t.Context(), func(tx pgx.Tx, _ *db.Queries) error {
 		_, err := tx.Exec(t.Context(), `INSERT INTO organizations (name, kind) VALUES ('Nobody', 'customer')`)
 		h.ok(err)
-		return errNever
+		return inside.ErrNever
 	})
 	h.looks()
 	all := h.events("")
@@ -598,7 +599,7 @@ func TestNotReached(t *testing.T) {
 		t.Errorf("a name that nobody has: %s", p)
 	}
 	h.trust.AddCert(r.Certificate())
-	h.s.cfg.Reach = outside
+	h.s.cfg.Reach = inside.Reach
 	for _, url := range []string{r.URL + "/", "https://localhost:" + port, "https://[::1]:" + port + "/", "https://[::ffff:127.0.0.1]:" + port, "https://2130706433:" + port} {
 		if p := try(url); !strings.HasPrefix(p, "This is the server itself") && !strings.HasPrefix(p, "Nobody knows the name") && !strings.HasPrefix(p, "It could not be reached: lookup") && !strings.Contains(p, "address family not supported") {
 			t.Errorf("%s: %s", url, p)
@@ -609,60 +610,6 @@ func TestNotReached(t *testing.T) {
 	}
 	if p := try("https://192.168.77.77/"); p != "This is a machine in a private network: say that it may be one." {
 		t.Errorf("a machine inside: %s", p)
-	}
-}
-
-func TestReach(t *testing.T) {
-	own := []netip.Addr{netip.MustParseAddr("127.0.0.1"), netip.MustParseAddr("5.9.1.2"), netip.MustParseAddr("10.0.0.5"), netip.MustParseAddr("2a01:4f8::2")}
-	for to, want := range map[string][2]error{ // without a word about private networks, and with it
-		"9.9.9.9:443":              {},
-		"9.9.9.9:8443":             {},
-		"[2620:fe::fe]:443":        {},
-		"[64:ff9b::909:909]:443":   {},
-		"5.9.1.2:443":              {},
-		"5.9.1.2:5432":             {errHere, errHere},
-		"[::ffff:5.9.1.2]:8443":    {errHere, errHere},
-		"[2a01:4f8::2]:22":         {errHere, errHere},
-		"[2a01:4f8::2]:443":        {},
-		"10.0.0.5:443":             {errInside, nil},
-		"10.0.0.5:8443":            {errHere, errHere},
-		"10.0.0.6:8443":            {errInside, nil},
-		"192.168.1.10:443":         {errInside, nil},
-		"100.64.0.9:443":           {errInside, nil},
-		"[fd12:3456::1]:443":       {errInside, nil},
-		"[64:ff9b::a00:6]:443":     {errInside, nil},
-		"127.0.0.1:443":            {errHere, errHere},
-		"127.8.8.8:443":            {errHere, errHere},
-		"[::1]:443":                {errHere, errHere},
-		"[::ffff:127.0.0.1]:443":   {errHere, errHere},
-		"[64:ff9b::7f00:1]:443":    {errHere, errHere},
-		"169.254.169.254:443":      {errNever, errNever},
-		"[64:ff9b::a9fe:a9fe]:443": {errNever, errNever},
-		"[fd00:ec2::254]:443":      {errNever, errNever},
-		"100.100.100.200:443":      {errNever, errNever},
-		"168.63.129.16:443":        {errNever, errNever},
-		"[fe80::1%eth0]:443":       {errNever, errNever},
-		"0.0.0.0:443":              {errNever, errNever},
-		"0.1.2.3:443":              {errNever, errNever},
-		"[::]:443":                 {errNever, errNever},
-		"224.0.0.1:443":            {errNever, errNever},
-		"255.255.255.255:443":      {errNever, errNever},
-		"240.0.0.1:443":            {errNever, errNever},
-		"[ff02::1]:443":            {errNever, errNever},
-		"[2002:7f00:1::]:443":      {errNever, errNever},
-		"[2001:0:a00:1::]:443":     {errNever, errNever},
-		"192.0.2.1:443":            {errNever, errNever},
-		"[64:ff9b:1::7f00:1]:443":  {errNever, errNever},
-		"[2001:db8::1]:443":        {errNever, errNever},
-	} {
-		for i, private := range []bool{false, true} {
-			if got := reach(netip.MustParseAddrPort(to), private, own); got != want[i] { //nolint:errorlint // the very one
-				t.Errorf("%s, %t: %v, want %v", to, private, got, want[i])
-			}
-		}
-	}
-	if mine, err := ownAddresses(); err != nil || !slices.Contains(mine, netip.MustParseAddr("127.0.0.1")) {
-		t.Errorf("this machine has %v, %v", mine, err)
 	}
 }
 

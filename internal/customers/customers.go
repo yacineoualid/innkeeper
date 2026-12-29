@@ -216,8 +216,8 @@ func (s *Service) CreateCustomer(ctx context.Context, req *customerv1.CreateCust
 			// They know the host by the name by which the reseller does.
 			brand, details["reseller"] = r.BrandID, r.Name
 		}
-		if _, err := q.LockBrand(ctx, brand); store.IsNotFound(err) {
-			return errNoBrand
+		if b, err := q.LockBrand(ctx, brand); store.IsNotFound(err) || err == nil && b.ResellerID != nil && of == nil {
+			return errNoBrand // or it is a reseller's, and so for their customers
 		} else if err != nil {
 			return err
 		}

@@ -7,6 +7,7 @@ import { Button, Checkbox, Field, Notice } from "@innkeeper/ui";
 import { type FormEvent, useId, useRef, useState } from "react";
 import { useDebounced } from "../../lib/debounce.ts";
 import { errorMessage } from "../../lib/errors.ts";
+import { useSide } from "../../lib/side.tsx";
 
 const usual = "#76232F";
 const isColour = (s: string) => /^#?[0-9a-f]{6}$/i.test(s.trim());
@@ -138,9 +139,10 @@ const grounds = {
 /** What would be made of a colour, on a light ground and on a dark one. */
 function Preview({ color }: { color: string }) {
   const asked = useDebounced(isColour(color) ? color.trim() : "", 200);
+  const { resellerId } = useSide();
   const { data, error } = useQuery(
     BrandService.method.tryColor,
-    { color: asked },
+    { color: asked, resellerId },
     { enabled: asked !== "" },
   );
   if (asked === "") return null;

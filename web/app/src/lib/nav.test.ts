@@ -180,6 +180,7 @@ describe("a reseller's sections", () => {
       "Your account",
     ]);
     expect(names(resellerNav(side()))).toEqual(["Overview", "What is your own", "Your account"]);
+    expect(names(resellerNav(side("brands.manage")))).toContain("Name and look");
   });
 
   it("are one click from the panel, but not for whoever looks as a customer", () => {

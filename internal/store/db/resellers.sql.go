@@ -78,18 +78,22 @@ func (q *Queries) FreeCustomerName(ctx context.Context, arg FreeCustomerNamePara
 
 const getReseller = `-- name: GetReseller :one
 
-SELECT r.organization_id, r.since, o.name, o.brand_id FROM resellers r JOIN organizations o ON o.id = r.organization_id WHERE r.organization_id = $1
+SELECT r.organization_id, r.since, o.name, o.brand_id AS own_brand_id,
+    coalesce((SELECT b.id FROM brands b WHERE b.reseller_id = r.organization_id AND b.removed_at IS NULL), o.brand_id)::uuid AS brand_id
+FROM resellers r JOIN organizations o ON o.id = r.organization_id WHERE r.organization_id = $1
 `
 
 type GetResellerRow struct {
 	OrganizationID uuid.UUID
 	Since          time.Time
 	Name           string
+	OwnBrandID     uuid.UUID
 	BrandID        uuid.UUID
 }
 
 // SPDX-License-Identifier: AGPL-3.0-only
 // Resellers: customers who have customers (ADR-0068).
+// brand_id is that of their customers: their own, or else the one by which they know the host themselves.
 func (q *Queries) GetReseller(ctx context.Context, id uuid.UUID) (GetResellerRow, error) {
 	row := q.db.QueryRow(ctx, getReseller, id)
 	var i GetResellerRow
@@ -97,6 +101,7 @@ func (q *Queries) GetReseller(ctx context.Context, id uuid.UUID) (GetResellerRow
 		&i.OrganizationID,
 		&i.Since,
 		&i.Name,
+		&i.OwnBrandID,
 		&i.BrandID,
 	)
 	return i, err
@@ -260,13 +265,16 @@ func (q *Queries) LockCustomersOf(ctx context.Context, resellerID uuid.UUID) ([]
 }
 
 const lockReseller = `-- name: LockReseller :one
-SELECT r.organization_id, r.since, o.name, o.brand_id FROM resellers r JOIN organizations o ON o.id = r.organization_id WHERE r.organization_id = $1 FOR SHARE OF r
+SELECT r.organization_id, r.since, o.name, o.brand_id AS own_brand_id,
+    coalesce((SELECT b.id FROM brands b WHERE b.reseller_id = r.organization_id AND b.removed_at IS NULL), o.brand_id)::uuid AS brand_id
+FROM resellers r JOIN organizations o ON o.id = r.organization_id WHERE r.organization_id = $1 FOR SHARE OF r
 `
 
 type LockResellerRow struct {
 	OrganizationID uuid.UUID
 	Since          time.Time
 	Name           string
+	OwnBrandID     uuid.UUID
 	BrandID        uuid.UUID
 }
 
@@ -279,6 +287,7 @@ func (q *Queries) LockReseller(ctx context.Context, id uuid.UUID) (LockResellerR
 		&i.OrganizationID,
 		&i.Since,
 		&i.Name,
+		&i.OwnBrandID,
 		&i.BrandID,
 	)
 	return i, err

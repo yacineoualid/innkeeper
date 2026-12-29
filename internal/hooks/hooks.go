@@ -30,6 +30,7 @@ import (
 	"github.com/yacineoualid/innkeeper/gen/go/innkeeper/program/v1/programv1connect"
 	"github.com/yacineoualid/innkeeper/internal/audit"
 	"github.com/yacineoualid/innkeeper/internal/auth"
+	"github.com/yacineoualid/innkeeper/internal/inside"
 	"github.com/yacineoualid/innkeeper/internal/secrets"
 	"github.com/yacineoualid/innkeeper/internal/store"
 	"github.com/yacineoualid/innkeeper/internal/store/db"
@@ -92,7 +93,7 @@ func New(st *store.Store, cfg Config, log *slog.Logger) *Service {
 		cfg.Now = time.Now
 	}
 	if cfg.Reach == nil {
-		cfg.Reach = outside
+		cfg.Reach = inside.Reach
 	}
 	if cfg.Patience == 0 {
 		cfg.Patience = longestTry

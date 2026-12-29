@@ -329,6 +329,7 @@ type Brand struct {
 	SaysInnkeeper bool
 	NameServers   []string
 	ShopOpen      bool
+	ResellerID    *uuid.UUID
 }
 
 type BrandPicture struct {
