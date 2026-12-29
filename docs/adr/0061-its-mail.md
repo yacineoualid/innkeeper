@@ -57,14 +57,15 @@ With Dovecot 2.3.21 on Ubuntu 24.04. The old servers were another Dovecot, with 
     - **After that, only what is new is added**, and nothing here is changed or deleted. A message that was brought once and deleted here does not come back.
     - A mailbox that was filled from an archive counts as unused, too, until somebody uses it.
     - **New messages here get numbers that begin 10,000 further on.** The old server goes on numbering while the DNS changes, and so do we. Otherwise one number would mean two messages for a mail program that has seen both servers, and it would show the wrong one.
+    - **An image is of one mailbox.** If somebody enters another one, it begins anew, and the mailbox here gets the messages of both.
 14. **A message is known by what is in it**, not by a number or a name of a file. So nothing comes twice, whether it was in an archive or on the old server, and also if the old server numbers its messages anew.
 15. **Both share the same files** (hard links). The image takes no space of its own.
-16. **It can be repeated**, with one click, or by itself once an hour for up to 14 days. The password is kept sealed for as long, and goes when that is over. After 30 days without a fetch, the image goes, too.
+16. **It can be repeated**, with one click, or by itself once an hour for up to 14 days. The password is kept sealed for as long, and goes when that is over. After 30 days without a fetch, the image goes, too, and so does what Innkeeper wrote down about it. A backup of the project does not have the password.
 17. **Google** wants two-step sign-in and [a password for apps](https://support.google.com/accounts/answer/185833) for this. **Microsoft 365** [takes no passwords over IMAP](https://learn.microsoft.com/en-us/exchange/clients-and-mobile-in-exchange-online/deprecation-of-basic-authentication-exchange-online) any more, so nothing can be fetched from there this way. The page says so.
 
 ### Many at once
 
-18. **A table with a mailbox in each line**: its address, and if one wants, its size, its password, and where to fetch from. It is pasted or read from a file, with commas, semicolons or tabs. Before anything is made, a list shows what each line becomes, and what is wrong with it. Passwords that Innkeeper makes can be saved once as a table.
+18. **A table with a mailbox in each line**: its address, and if one wants, its size, its password, and where to fetch from. It is pasted or read from a file, with commas, semicolons or tabs. One says what each column is; Innkeeper guesses it by the names or by what is in them, so tables of other panels fit, too. Before anything is made, a list shows what each line becomes, and what is wrong with it. Passwords that Innkeeper makes can be saved once as a table.
 
 ### Safety
 

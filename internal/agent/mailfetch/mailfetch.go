@@ -29,6 +29,7 @@ import (
 
 	"github.com/yacineoualid/innkeeper/internal/agent/dump"
 	"github.com/yacineoualid/innkeeper/internal/agent/sysfile"
+	"github.com/yacineoualid/innkeeper/internal/hosting/post"
 	"github.com/yacineoualid/innkeeper/internal/inside"
 )
 
@@ -43,12 +44,6 @@ type Task struct {
 	Roots []byte `json:"roots,omitempty"`
 }
 
-// The ports of IMAP: encrypted from the first byte on, and with STARTTLS.
-const (
-	portTLS      = 993
-	portSTARTTLS = 143
-)
-
 const (
 	// Longest is how long a fetch may take, and quiet how long nothing may come.
 	Longest = 12 * time.Hour
@@ -62,24 +57,7 @@ const (
 )
 
 // Check reports why something cannot be fetched.
-func (t Task) Check() error {
-	host := strings.TrimSuffix(t.Host, ".")
-	switch {
-	case t.Port != portTLS && t.Port != portSTARTTLS:
-		return fmt.Errorf("the port has to be %d, or %d with STARTTLS", portTLS, portSTARTTLS)
-	case host == "" || len(host) > 253 || strings.ContainsAny(host, "/:@%\"\\ ") || !printable(host):
-		return errors.New("the server's name is not valid")
-	case t.User == "" || len(t.User) > 320 || !printable(t.User):
-		return errors.New("the user name is not valid")
-	case t.Password == "" || len(t.Password) > 1024 || !printable(t.Password):
-		return errors.New("the password is not valid")
-	}
-	return nil
-}
-
-func printable(s string) bool {
-	return strings.ToValidUTF8(s, "") == s && !strings.ContainsFunc(s, func(r rune) bool { return r < ' ' || r == 0x7f })
-}
+func (t Task) Check() error { return post.CheckSource(t.Host, uint32(t.Port), t.User, t.Password) }
 
 // Fetcher does fetches on a server.
 type Fetcher struct {

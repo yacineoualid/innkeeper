@@ -356,6 +356,10 @@ func TestFullProject(t *testing.T) {
 			_, err := mails.CreateMailbox(h.owner, &hostingv1.CreateMailboxRequest{DomainId: domain, Name: "anna"})
 			return err
 		}},
+		{"CreateMailboxes", kindMailboxes, func(p string) error {
+			_, err := mails.CreateMailboxes(h.owner, &hostingv1.CreateMailboxesRequest{ProjectId: p, Mailboxes: []*hostingv1.NewMailbox{{Address: "bert@b" + p[:8] + ".example"}}})
+			return err
+		}},
 		{"AddSshKey", kindSSH, func(p string) error {
 			_, err := keys.AddSshKey(h.owner, &hostingv1.AddSshKeyRequest{ProjectId: p, Name: "laptop", PublicKey: newSSHKey(t)})
 			return err

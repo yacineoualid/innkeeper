@@ -214,6 +214,52 @@ func TestBringAfterAnArchive(t *testing.T) {
 	b.want("somebody used it", ".Sent/cur/3.old.example,S=6:2,S cur/1.old.example,S=4:2,S cur/2.b.h,S=5,W=6:2, new/9.here.h")
 }
 
+// Mail of a second mailbox comes beside that of the first.
+func TestBringFromAnother(t *testing.T) {
+	b := newImageBed(t)
+	from := func(source string) {
+		t.Helper()
+		if err := b.open().From(source); err != nil {
+			t.Fatal(err)
+		}
+	}
+	from("anna at old.example")
+	b.put(inImage+"cur/1.a.h,S=5,W=6:2,S", "one\r\n")
+	b.put(inImage+"dovecot-uidlist", "3 V1700000000 N2 Gabc\n1 :1.a.h,S=5,W=6\n")
+	if got := b.bring(); !got.Same || got.Messages != 1 {
+		t.Errorf("%+v", got)
+	}
+	from("anna at old.example")
+	if _, err := os.Stat(b.path(inImage + "cur/1.a.h,S=5,W=6:2,S")); err != nil {
+		t.Error("the image did not stay:", err)
+	}
+	from("bert at old.example")
+	if _, err := os.Stat(b.path(inImage)); err == nil {
+		t.Error("the image of another mailbox is still there")
+	}
+	b.put(inImage+"cur/9.z.h,S=5,W=6:2,", "two\r\n")
+	b.put(inImage+"dovecot-uidlist", "3 V1800000000 N2 Gdef\n1 :9.z.h,S=5,W=6\n")
+	got := b.bring()
+	if got.Same || got.Messages != 1 || strings.Count(b.has(), ",S=5,W=6") != 2 {
+		t.Errorf("%+v, the mailbox has %s", got, b.has())
+	}
+}
+
+// A first try elsewhere that brought nothing does not count.
+func TestBringAfterAWrongServer(t *testing.T) {
+	b := newImageBed(t)
+	b.put(inBox+"cur/1.a.h,S=5,W=6:2,", "one\r\n")
+	i := b.open()
+	if err := errors.Join(i.Left(), i.From("anna at wrong.example"), i.From("anna at old.example")); err != nil {
+		t.Fatal(err)
+	}
+	b.put(inImage+"cur/5.b.h,S=5,W=6:2,S", "two\r\n")
+	b.put(inImage+"dovecot-uidlist", "3 V1700000000 N9 Gabc\n8 :5.b.h,S=5,W=6\n")
+	if got := b.bring(); !got.Same || got.Messages != 1 || strings.Contains(b.has(), "1.a.h") {
+		t.Errorf("%+v, the mailbox has %s", got, b.has())
+	}
+}
+
 func TestBringWithoutRoom(t *testing.T) {
 	b := newImageBed(t)
 	b.old()

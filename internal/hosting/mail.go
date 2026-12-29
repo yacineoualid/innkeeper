@@ -168,11 +168,19 @@ func (h mailHandler) fill(ctx context.Context, q *db.Queries, rows []db.ListMail
 		}
 		of[p.MailboxID] = append(of[p.MailboxID], m)
 	}
+	rowsOfFetches, err := q.MailFetchesOfDomains(ctx, ids)
+	if err != nil {
+		return h.s.fail(ctx, "list the mail that is fetched", err)
+	}
+	fetches := map[uuid.UUID]*hostingv1.MailFetch{}
+	for _, f := range rowsOfFetches {
+		fetches[f.MailboxID] = mailFetchMessage(f)
+	}
 	for _, b := range boxes {
 		m := &hostingv1.Mailbox{
 			Id: b.ID.String(), DomainId: b.DomainID.String(), Address: b.Name + "@" + b.Domain, SizeBytes: uint64(b.SizeBytes), //nolint:gosec // positive
 			Passwords: of[b.ID], CreatedAt: timestamppb.New(b.CreatedAt),
-			Filter: &hostingv1.MailFilter{Level: spamLevels[b.SpamLevel], Allow: b.AllowFrom, Block: b.BlockFrom},
+			Filter: &hostingv1.MailFilter{Level: spamLevels[b.SpamLevel], Allow: b.AllowFrom, Block: b.BlockFrom}, Fetch: fetches[b.ID],
 		}
 		if u := uses[m.GetId()]; u != nil {
 			m.UsedBytes, m.Messages, m.CountedAt = u.GetBytes(), u.GetMessages(), at[b.DomainID]

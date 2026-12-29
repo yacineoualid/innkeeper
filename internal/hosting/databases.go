@@ -861,6 +861,7 @@ func (s *Service) Run(ctx context.Context) {
 	defer wg.Wait()
 	wg.Go(func() { s.watchZones(ctx) })
 	wg.Go(func() { s.watchMail(ctx) })
+	wg.Go(func() { s.watchFetches(ctx) })
 	wg.Go(func() { s.watchNewSites(ctx) })
 	wg.Go(func() { s.watchClaims(ctx) })
 	t := time.NewTicker(toolsEvery)

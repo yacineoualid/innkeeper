@@ -4,6 +4,8 @@ import { timestampDate } from "@bufbuild/protobuf/wkt";
 import {
   type Mailbox,
   type MailDomain,
+  type MailFetch,
+  MailFetchState,
   MailListState,
   type MailPassword,
   type MailRecord,
@@ -19,7 +21,8 @@ import {
   StopReason,
 } from "@innkeeper/api";
 import type { Tone } from "@innkeeper/ui";
-import { formatDay } from "./format.ts";
+import { formatDay, formatTime } from "./format.ts";
+import { formatBytes } from "./nodes.ts";
 
 /** How mail programs connect (ADR-0037, decision 3). */
 export const mailPorts = { imap: 993, sending: 465, pop3: 995 } as const;
@@ -49,8 +52,76 @@ export function describeMailState(state: MailState): { label: string; tone: Tone
 }
 
 /** Often while something is under way, and now and then for what others change. */
-export function mailRefreshInterval(domains: Pick<MailDomain, "state">[]): number {
-  return domains.some((d) => d.state !== MailState.READY) ? 3_000 : 30_000;
+export function mailRefreshInterval(
+  domains: Pick<MailDomain, "state">[],
+  boxes: Pick<Mailbox, "fetch">[] = [],
+): number {
+  return domains.some((d) => d.state !== MailState.READY) || boxes.some((b) => fetchGoesOn(b.fetch))
+    ? 3_000
+    : 30_000;
+}
+
+/** Whether mail comes from another server, or waits for that. */
+export function fetchGoesOn(f: Pick<MailFetch, "state"> | undefined): boolean {
+  return f?.state === MailFetchState.WAITING || f?.state === MailFetchState.FETCHING;
+}
+
+const messagesCame = (n: bigint) =>
+  n === 1n ? "1 message came" : `${n.toLocaleString("en")} messages came`;
+
+/** What goes on with mail of another server, in a sentence or two. */
+export function describeFetch(f: MailFetch): { text: string; tone: Tone } {
+  switch (f.state) {
+    case MailFetchState.WAITING:
+      return { text: `Mail from ${f.host} is fetched as soon as it is its turn.`, tone: "info" };
+    case MailFetchState.FETCHING:
+      if (f.placing) {
+        return {
+          text: `The mail from ${f.host} is here, and goes into the mailbox.`,
+          tone: "info",
+        };
+      }
+      return {
+        text: f.bytes
+          ? `Fetching mail from ${f.host}: ${formatBytes(f.bytes)} so far.`
+          : `Fetching mail from ${f.host}.`,
+        tone: "info",
+      };
+    case MailFetchState.FAILED:
+      return { text: f.problem, tone: "danger" };
+  }
+  // Done, or over.
+  const parts = f.fetchedAt
+    ? [`${messagesCame(f.brought)} from ${f.host}, the last time at ${formatTime(f.fetchedAt)}.`]
+    : [`Nothing came from ${f.host}.`];
+  if (f.state === MailFetchState.ENDED) parts.push("Nothing is fetched any more.");
+  else if (f.nextAt) parts.push(`Again at ${formatTime(f.nextAt)}.`);
+  return { text: parts.join(" "), tone: "success" };
+}
+
+/** What to know of some providers before one tries to fetch from them. */
+export function fetchAdvice(
+  host: string,
+): { tone: "info" | "warning"; text: string; link?: { text: string; href: string } } | undefined {
+  const name = host.trim().toLowerCase().replace(/\.$/, "");
+  const of = (...ends: string[]) => ends.some((e) => name === e || name.endsWith(`.${e}`));
+  if (of("gmail.com", "googlemail.com", "google.com")) {
+    return {
+      tone: "info",
+      text: "Google wants two-step verification, and a password for apps, which you make in your Google account. The usual password does not work. Messages with several labels come once for each.",
+      link: {
+        text: "How to make one",
+        href: "https://support.google.com/accounts/answer/185833",
+      },
+    };
+  }
+  if (of("office365.com", "outlook.com", "office.com", "hotmail.com")) {
+    return {
+      tone: "warning",
+      text: "Microsoft takes no passwords over IMAP any more, so nothing can be fetched from there this way. Copy the folders with a mail program that has both mailboxes, such as Thunderbird or Outlook.",
+    };
+  }
+  return undefined;
 }
 
 /** What each record is for, in a few words. */

@@ -870,6 +870,9 @@ SELECT oid::regclass::text FROM t ORDER BY 1`)
 		if table == "reported_projects" {
 			continue // the staff's: the customer does not read what was reported, and when
 		}
+		if table == "mail_fetches" {
+			continue // with somebody's password for another server, and over within weeks: nothing is fetched by itself after a restore
+		}
 		if table == "moves" {
 			continue // the staff's: how the project came here. What it has is in its own tables
 		}

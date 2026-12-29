@@ -1076,6 +1076,30 @@ type MailDomain struct {
 	RefuseFakes  bool
 }
 
+type MailFetch struct {
+	MailboxID      uuid.UUID
+	Host           string
+	Port           int32
+	Username       string
+	PasswordSealed []byte
+	ForgetAt       time.Time
+	Hourly         bool
+	State          string
+	Problem        string
+	NextAt         *time.Time
+	Attempt        uuid.UUID
+	BeganAt        *time.Time
+	At             string
+	BytesRead      int64
+	FetchedAt      *time.Time
+	Messages       int64
+	There          int64
+	Same           bool
+	Brought        int64
+	CreatedBy      *uuid.UUID
+	CreatedAt      time.Time
+}
+
 type MailLetGo struct {
 	StopID    uuid.UUID
 	NodeID    uuid.UUID

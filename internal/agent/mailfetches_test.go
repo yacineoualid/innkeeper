@@ -25,6 +25,7 @@ type fakeImage struct {
 	brought   mailserver.Brought
 	fail      error
 	forgotten bool
+	from      string
 }
 
 func (f *fakeImage) Folder() string { return "/image" }
@@ -36,6 +37,13 @@ func (f *fakeImage) Bring(_ context.Context, size uint64) (mailserver.Brought, e
 }
 func (f *fakeImage) Forget() error { f.forgotten = true; return nil }
 func (f *fakeImage) Close() error  { return nil }
+
+func (f *fakeImage) From(source string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.from = source
+	return nil
+}
 
 func TestFetches(t *testing.T) {
 	image := &fakeImage{brought: mailserver.Brought{Messages: 3, Bytes: 17, There: 5, Same: true}}
@@ -182,6 +190,24 @@ func TestFetches(t *testing.T) {
 	}
 	if resp, _ := f.answer(&agentv1.AgentRequest{Body: &agentv1.AgentRequest_ReadFetch{ReadFetch: &agentv1.ReadFetchRequest{Id: id(99)}}}); resp.GetError().GetCode() != agentv1.AgentError_CODE_NOT_FOUND {
 		t.Errorf("%v", resp)
+	}
+
+	// Somebody enters something else while it goes on.
+	image.brought, image.fail = mailserver.Brought{}, nil
+	if e := start(8, nil); e != nil {
+		t.Fatal(e)
+	}
+	other := func(q *agentv1.StartFetchRequest) { q.Host, q.User = "other.example", "a.miller" }
+	busy("another order", start(9, other), "is being ended")
+	if r := ended(8); r.GetProblem() != "It was ended." {
+		t.Errorf("%v", r)
+	}
+	if e := start(9, other); e != nil {
+		t.Fatal(e)
+	}
+	goOn <- nil
+	if ended(9); image.from != "a.miller at other.example" {
+		t.Errorf("the image is of %q", image.from)
 	}
 	if b := f.boxes(); len(b) != 3 || !b["shop"]["b1"] || !b["blog"]["b2-bert"] {
 		t.Errorf("%v", b)

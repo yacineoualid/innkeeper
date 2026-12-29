@@ -14,7 +14,9 @@ import { StepUpCancelled } from "../../lib/stepup.ts";
 import { openInNewTab } from "../../lib/tabs.ts";
 import { useStepUp } from "../StepUp.tsx";
 import { CopyField } from "./CopyField.tsx";
+import { FetchLine, MailboxFetch } from "./MailboxFetch.tsx";
 import { MailboxFilter } from "./MailboxFilter.tsx";
+import { MailboxList } from "./MailboxList.tsx";
 
 /** A password that is shown once. */
 export interface NewPassword {
@@ -48,7 +50,7 @@ export function Mailboxes({
   onChange: () => Promise<unknown>;
   onPassword: (made: NewPassword | undefined) => void;
 }) {
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState<"one" | "list">();
   return (
     <Card
       title="Mailboxes"
@@ -56,23 +58,29 @@ export function Mailboxes({
       actions={
         canManage &&
         !adding && (
-          <Button variant="primary" onClick={() => setAdding(true)}>
-            <Plus aria-hidden size={16} />
-            Add a mailbox
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button onClick={() => setAdding("list")}>Add from a list</Button>
+            <Button variant="primary" onClick={() => setAdding("one")}>
+              <Plus aria-hidden size={16} />
+              Add a mailbox
+            </Button>
+          </div>
         )
       }
     >
       <div className="flex flex-col gap-4">
-        {adding && (
+        {adding === "list" && (
+          <MailboxList domain={d} onChange={onChange} onClose={() => setAdding(undefined)} />
+        )}
+        {adding === "one" && (
           <NewMailbox
             domain={d}
             usual={usual}
-            onCancel={() => setAdding(false)}
+            onCancel={() => setAdding(undefined)}
             onCreated={async (made) => {
               onPassword(made);
               await onChange();
-              setAdding(false);
+              setAdding(undefined);
             }}
           />
         )}
@@ -278,7 +286,7 @@ function MailboxItem({
   onChange: () => Promise<unknown>;
   onPassword: (made: NewPassword | undefined) => void;
 }) {
-  const [open, setOpen] = useState<"passwords" | "spam" | "size" | "remove">();
+  const [open, setOpen] = useState<"passwords" | "fetch" | "spam" | "size" | "remove">();
   const toggle = (what: typeof open) => setOpen((was) => (was === what ? undefined : what));
   const full = m.usedBytes >= m.sizeBytes;
   const transport = useTransport();
@@ -350,6 +358,13 @@ function MailboxItem({
               Passwords
             </Button>
             <Button
+              aria-label={`Fetch mail into ${m.address}`}
+              aria-expanded={open === "fetch"}
+              onClick={() => toggle("fetch")}
+            >
+              Fetch mail
+            </Button>
+            <Button
               aria-label={`Spam of ${m.address}`}
               aria-expanded={open === "spam"}
               onClick={() => toggle("spam")}
@@ -389,6 +404,10 @@ function MailboxItem({
         </Notice>
       )}
       {problem && <Notice tone="danger">{problem}</Notice>}
+      {m.fetch && <FetchLine fetch={m.fetch} />}
+      {open === "fetch" && (
+        <MailboxFetch mailbox={m} onChange={onChange} onClose={() => setOpen(undefined)} />
+      )}
       {open === "passwords" && (
         <Passwords mailbox={m} onChange={onChange} onPassword={onPassword} />
       )}

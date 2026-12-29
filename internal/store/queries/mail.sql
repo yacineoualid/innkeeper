@@ -235,3 +235,66 @@ SELECT o.*, a.name AS account_name, a.node_id FROM mailbox_openings o JOIN hosti
 
 -- name: DeleteMailboxOpening :exec
 DELETE FROM mailbox_openings WHERE id = @id;
+
+-- name: SaveMailFetch :exec
+-- Begins to fetch, or begins anew with what somebody entered.
+INSERT INTO mail_fetches (mailbox_id, host, port, username, password_sealed, forget_at, hourly, state, next_at, created_by, created_at)
+VALUES (@mailbox_id, @host, @port, @username, @password_sealed, @forget_at, @hourly, 'waiting', @now, @created_by, @now)
+ON CONFLICT (mailbox_id) DO UPDATE SET host = excluded.host, port = excluded.port, username = excluded.username, password_sealed = excluded.password_sealed, forget_at = excluded.forget_at,
+    hourly = excluded.hourly, state = 'waiting', problem = '', next_at = excluded.next_at, attempt = gen_random_uuid(), began_at = NULL, at = '', bytes_read = 0,
+    created_by = excluded.created_by, created_at = excluded.created_at;
+
+-- name: GetMailFetch :one
+SELECT * FROM mail_fetches WHERE mailbox_id = @mailbox_id;
+
+-- name: MailFetchesOfDomains :many
+SELECT f.* FROM mail_fetches f JOIN mailboxes b ON b.id = f.mailbox_id WHERE b.domain_id = ANY (@domains::uuid[]);
+
+-- name: MailFetchAgain :execrows
+-- Nothing if the password is gone, or it goes on already.
+UPDATE mail_fetches SET state = 'waiting', problem = '', next_at = @now, attempt = gen_random_uuid(), began_at = NULL, at = '', bytes_read = 0
+WHERE mailbox_id = @mailbox_id AND password_sealed IS NOT NULL AND forget_at > @now AND state NOT IN ('waiting', 'fetching');
+
+-- name: EndMailFetch :execrows
+UPDATE mail_fetches SET state = 'ended', problem = '', password_sealed = NULL, forget_at = @now, next_at = NULL, hourly = false, at = '', attempt = gen_random_uuid()
+WHERE mailbox_id = @mailbox_id AND state <> 'ended';
+
+-- name: OpenMailFetches :many
+-- What goes on, and what is to begin, the longest first. Those of projects that rest wait.
+SELECT sqlc.embed(f), b.name AS mailbox, d.name AS domain, a.id AS account_id, a.name AS project, a.node_id
+FROM mail_fetches f
+JOIN mailboxes b ON b.id = f.mailbox_id
+JOIN mail_domains d ON d.id = b.domain_id AND d.removed_at IS NULL
+JOIN hosting_accounts a ON a.id = d.account_id AND a.removed_at IS NULL
+WHERE f.state = 'fetching' OR f.next_at <= @now AND f.password_sealed IS NOT NULL AND NOT a.held AND a.suspended_at IS NULL
+ORDER BY f.state = 'fetching' DESC, f.next_at, f.mailbox_id;
+
+-- name: MailFetchBegan :exec
+UPDATE mail_fetches SET state = 'fetching', began_at = @now, at = 'fetching', bytes_read = 0 WHERE mailbox_id = @mailbox_id AND attempt = @attempt;
+
+-- name: MailFetchBegins :one
+-- A time of its own for one that comes round again.
+UPDATE mail_fetches SET state = 'waiting', attempt = gen_random_uuid(), began_at = NULL, at = '', bytes_read = 0 WHERE mailbox_id = @mailbox_id AND state IN ('done', 'failed') RETURNING attempt;
+
+-- name: SetMailFetchProgress :exec
+UPDATE mail_fetches SET at = @at, bytes_read = @bytes_read WHERE mailbox_id = @mailbox_id AND attempt = @attempt AND state = 'fetching';
+
+-- name: MailFetchLost :exec
+-- The server does not know it any more: it is asked anew.
+UPDATE mail_fetches SET state = 'waiting', next_at = @now, attempt = gen_random_uuid(), at = '' WHERE mailbox_id = @mailbox_id AND attempt = @attempt AND state = 'fetching';
+
+-- name: MailFetchDone :execrows
+UPDATE mail_fetches SET state = 'done', problem = '', next_at = @next_at, at = '', fetched_at = @now, messages = @messages, there = @there, same = @same, brought = brought + @messages
+WHERE mailbox_id = @mailbox_id AND attempt = @attempt AND state = 'fetching';
+
+-- name: MailFetchFailed :execrows
+UPDATE mail_fetches SET state = 'failed', problem = @problem, next_at = @next_at, at = '' WHERE mailbox_id = @mailbox_id AND attempt = @attempt AND state IN ('waiting', 'fetching');
+
+-- name: ForgetMailFetches :execrows
+-- Passwords go when their time is over. What goes on then still ends.
+UPDATE mail_fetches SET state = 'ended', password_sealed = NULL, next_at = NULL, hourly = false
+WHERE password_sealed IS NOT NULL AND forget_at <= @now AND state <> 'fetching';
+
+-- name: RemoveMailFetches :exec
+-- What came of them is said for a while longer.
+DELETE FROM mail_fetches WHERE state = 'ended' AND forget_at <= @before;
