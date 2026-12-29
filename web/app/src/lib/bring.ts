@@ -99,7 +99,8 @@ export function checkArchive(file: Pick<File, "name" | "size">, most: bigint): s
 }
 
 /** Whether the server is at it, so that the page asks again soon. */
-export const bringGoesOn = (r: Pick<ReadBringingResponse, "state"> | undefined) =>
+export const bringGoesOn = (r: Pick<ReadBringingResponse, "state" | "archive"> | undefined) =>
+  !!r?.archive?.going ||
   r?.state === BringState.LOOKING ||
   r?.state === BringState.FILLING ||
   r?.state === BringState.EMPTYING;
