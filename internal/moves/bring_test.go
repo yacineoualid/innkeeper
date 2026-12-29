@@ -183,7 +183,7 @@ func TestBring(t *testing.T) {
 	if n, err := b.part(500, b.file[500:900]); err != nil || n != 1000 {
 		t.Errorf("a part that is there: %d, %v", n, err)
 	}
-	if a := b.read(nil).GetArchive(); a.GetName() != name || a.GetHave() != 1000 || a.GetSize() != uint64(len(b.file)) || !a.GetDeletedOn().AsTime().Equal(b.now.Add(keptUnused)) {
+	if a := b.read(nil).GetArchive(); a.GetName() != name || a.GetHave() != 1000 || a.GetSize() != uint64(len(b.file)) || !a.GetDeletedOn().AsTime().Equal(b.now.Add(keptUnused)) || a.GetGoing() {
 		t.Errorf("%v", a)
 	}
 	// Another day, in another browser.
@@ -520,6 +520,9 @@ func TestBringingBounds(t *testing.T) {
 	for range broughtADay - 1 {
 		if _, err := b.s.GiveUpBringing(b.tina, &movesv1.GiveUpBringingRequest{ProjectId: b.project}); err != nil {
 			t.Fatal(err)
+		}
+		if !b.read(nil).GetArchive().GetGoing() {
+			t.Error("nobody can see that it is being deleted")
 		}
 		_, err = b.begin(b.tina, "a.tar.gz", b.file)
 		wantNo(t, "before the server deleted it", err, connect.CodeFailedPrecondition, "try again in a moment")

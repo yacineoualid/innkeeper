@@ -124,6 +124,9 @@ message Brought {
   google.protobuf.Timestamp begun_at = 4;
   // When it is deleted by itself; not set while the project is filled from it.
   google.protobuf.Timestamp deleted_on = 5;
+  // It is being deleted: that day has come, or somebody asked for it. Then it is gone in a moment, unless its
+  // server is away.
+  bool going = 6;
 }
 
 enum BringState {
